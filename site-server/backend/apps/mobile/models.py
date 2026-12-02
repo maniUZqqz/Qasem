@@ -1,4 +1,7 @@
-"""NM-Mobile: paired phones, the SMS queue, calls, product floor prices and guarded messenger lookups.
+"""NM-Mobile: گوشی‌های جفت‌شده، صفِ پیامک، تماس‌ها، قیمتِ کفِ محصول و جست‌وجوهای حفاظت‌شدهٔ
+پیام‌رسان.
+
+NM-Mobile: paired phones, the SMS queue, calls, product floor prices and guarded messenger lookups.
 
 Everything here is staff-only. The phone never holds a password: it pairs once with a staff login and then
 carries a revocable device token (only its SHA-256 is stored).
@@ -23,16 +26,32 @@ LOOKUP_PLATFORMS = ("telegram", "whatsapp", "eitaa", "bale", "soroush", "rubika"
 
 
 def new_device_token() -> str:
+    """ایجادِ «device token»
+
+    خروجی: str.
+    فراخوانی‌شده از: فایل‌های دیگر: mobile/views.py.
+    """
     return "nmd_" + secrets.token_urlsafe(32)
 
 
 def hash_token(token: str) -> str:
+    """تابعِ «hash token»
+
+    ورودی: token؛ خروجی: str.
+    فراخوانی‌شده از: فایل‌های دیگر: mobile/base.py, mobile/views.py؛ آزمون‌ها.
+    """
     return hashlib.sha256((token or "").encode("utf-8")).hexdigest()
 
 
 # ------------------------------------------------------------------ settings (one row)
 
 class MobileSettings(models.Model):
+    """تنظیماتِ سراسریِ اپِ موبایل (پیامک فعال؟ بارگذاریِ تماس؟ ASR؟ سقف‌های ارسال در ساعت/روز).
+
+    فیلدها: sms_enabled, forward_incoming_sms, calls_upload_enabled, asr_enabled, max_sms_per_hour,
+    max_sms_per_day, max_marketing_per_hour, claim_batch, poll_interval_s, lease_seconds (+13).
+    روابط: default_store⇒stores.Store.
+    """
     sms_enabled = models.BooleanField("صفِ پیامک روشن است", default=True,
                                       help_text="خاموش = هیچ پیامکی به گوشی‌ها داده نمی‌شود (توقفِ کلیِ صف).")
     forward_incoming_sms = models.BooleanField("پیامک‌های دریافتی به NM فرستاده شود", default=False,
@@ -68,24 +87,42 @@ class MobileSettings(models.Model):
         help_text="بیشتر از این یعنی انگار فهرست می‌گردد؛ مسدود می‌شود.")
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "تنظیماتِ موبایل"
         verbose_name_plural = "تنظیماتِ موبایل"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return "تنظیماتِ موبایل"
 
     @classmethod
     def get(cls) -> "MobileSettings":
+        """دریافت (متدِ «get»)
+
+        خروجی: 'MobileSettings'.
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         obj, _ = cls.objects.get_or_create(pk=1)
         return obj
 
     def platform_enabled(self, key: str) -> bool:
+        """تابعِ «platform enabled»
+
+        ورودی: key؛ خروجی: bool.
+        """
         return (self.lookup_platforms or {}).get(key) is True
 
 
 # ------------------------------------------------------------------ devices
 
 class MobileDevice(TimeStampedModel):
+    """یک گوشیِ جفت‌شده (uid، کاربر، نام، مدل، نسخهٔ اندروید) با وضعیتِ فعال/آنلاین.
+
+    فیلدها: uid, user, name, install_id, model, android_version, app_version, token_hash,
+    token_prefix, last_seen_at (+10).
+    روابط: user⇒User، revoked_by⇒User.
+    ترتیبِ پیش‌فرض: ['-created_at'].
+    """
     uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="mobile_devices")
     name = models.CharField("نام گوشی", max_length=120)
@@ -109,19 +146,29 @@ class MobileDevice(TimeStampedModel):
     heartbeat_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "گوشیِ جفت‌شده"
         verbose_name_plural = "گوشی‌های جفت‌شده"
         ordering = ["-created_at"]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.name} ({self.user})"
 
     @property
     def active(self) -> bool:
+        """ویژگیِ محاسبه‌شدهٔ «active» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: bool.
+        """
         return self.revoked_at is None
 
     @property
     def online(self) -> bool:
+        """ویژگیِ محاسبه‌شدهٔ «online» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: bool.
+        """
         return bool(self.active and self.last_seen_at and (timezone.now() - self.last_seen_at) < timedelta(seconds=150))
 
 
@@ -139,6 +186,7 @@ class MobileActionLog(models.Model):
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "ثبتِ اقدام"
         verbose_name_plural = "ثبتِ اقدام‌های موبایل"
         ordering = ["-created_at", "-id"]
@@ -150,6 +198,7 @@ class SmsOptOut(models.Model):
     """Global «never message again» list. A number replies لغو / stop once and is never messaged again."""
 
     class Reason(models.TextChoices):
+        """گزینه‌های ثابتِ «Reason»"""
         STOP_REPLY = "stop_reply", "پاسخِ لغو/stop"
         MANUAL = "manual", "ثبتِ دستی"
         IMPORT = "import", "واردشده"
@@ -163,6 +212,7 @@ class SmsOptOut(models.Model):
     device = models.ForeignKey(MobileDevice, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "شمارهٔ لغوشده"
         verbose_name_plural = "فهرستِ «پیامک نفرست»"
         ordering = ["-created_at"]
@@ -185,15 +235,21 @@ class SmsCampaignApproval(models.Model):
     revoked_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "تأییدِ کمپینِ پیامکی"
         verbose_name_plural = "تأییدهای کمپینِ پیامکی"
         ordering = ["-approved_at"]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.ref} — {self.title}"
 
     @property
     def active(self) -> bool:
+        """ویژگیِ محاسبه‌شدهٔ «active» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: bool.
+        """
         if self.revoked_at:
             return False
         if self.valid_until and self.valid_until <= timezone.now():
@@ -204,12 +260,21 @@ class SmsCampaignApproval(models.Model):
 
 
 class SmsMessage(TimeStampedModel):
+    """یک پیامکِ خروجی در صف (شمارهٔ مقصد، متن، نوع، کلیدِ idempotency).
+
+    فیلدها: uid, idempotency_key, to_number, to_raw, body, kind, campaign_ref, state, device,
+    claimed_at (+12).
+    روابط: device⇒MobileDevice، created_by⇒User.
+    ترتیبِ پیش‌فرض: ['-id'].
+    """
     class Kind(models.TextChoices):
+        """گزینه‌های ثابتِ «Kind»"""
         OTP = "otp", "کد تأیید"
         TRANSACTIONAL = "transactional", "اطلاع‌رسانی"
         MARKETING = "marketing", "تبلیغاتی"
 
     class State(models.TextChoices):
+        """گزینه‌های ثابتِ «State»"""
         QUEUED = "QUEUED", "در صف"
         CLAIMED = "CLAIMED", "در دستِ گوشی"
         SENT = "SENT", "فرستاده شد"
@@ -242,16 +307,24 @@ class SmsMessage(TimeStampedModel):
     expires_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "پیامک"
         verbose_name_plural = "صفِ پیامک"
         ordering = ["-id"]
         indexes = [models.Index(fields=["state", "id"]), models.Index(fields=["device", "claimed_at"])]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.to_number} [{self.state}]"
 
 
 class SmsInbound(models.Model):
+    """یک پیامکِ دریافتیِ گزارش‌شده توسطِ گوشی.
+
+    فیلدها: device, dedupe_key, from_number, body, received_at, sim_slot, is_stop, created_at.
+    روابط: device⇒MobileDevice.
+    ترتیبِ پیش‌فرض: ['-id'].
+    """
     device = models.ForeignKey(MobileDevice, on_delete=models.CASCADE, related_name="inbound")
     dedupe_key = models.CharField(max_length=80)
     from_number = models.CharField(max_length=20, db_index=True)
@@ -262,6 +335,7 @@ class SmsInbound(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "پیامکِ دریافتی"
         verbose_name_plural = "پیامک‌های دریافتی"
         ordering = ["-id"]
@@ -277,6 +351,7 @@ class MobileContact(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         constraints = [models.UniqueConstraint(fields=["device", "number"], name="mobile_contact_once")]
 
 
@@ -286,6 +361,7 @@ class MobileCallConsent(TimeStampedModel):
     """Consent to record this person. NM's rule (same as «بازاریابی تلفنی»): no consent row, no stored recording."""
 
     class How(models.TextChoices):
+        """گزینه‌های ثابتِ «How»"""
         VERBAL = "verbal", "شفاهی، سر همان تماس و بعد از اعلام"
         WRITTEN = "written", "کتبی — پیام یا ایمیل"
         CONTRACT = "contract", "در قرارداد"
@@ -300,22 +376,36 @@ class MobileCallConsent(TimeStampedModel):
     device = models.ForeignKey(MobileDevice, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "رضایتِ ضبطِ تماس (موبایل)"
         verbose_name_plural = "رضایت‌های ضبطِ تماس (موبایل)"
 
     @property
     def active(self) -> bool:
+        """ویژگیِ محاسبه‌شدهٔ «active» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: bool.
+        """
         return bool(self.granted and not self.revoked_at)
 
 
 class MobileCall(TimeStampedModel):
+    """یک تماسِ ثبت‌شده توسطِ گوشی (شماره، دستگاه، ضبط، رونویسی).
+
+    فیلدها: uid, device, user, client_id, number_raw, number, direction, started_at, duration_s,
+    contact_name (+16).
+    روابط: device⇒MobileDevice، user⇒User.
+    ترتیبِ پیش‌فرض: ['-started_at', '-id'].
+    """
     class Direction(models.TextChoices):
+        """گزینه‌های ثابتِ «Direction»"""
         IN = "in", "ورودی"
         OUT = "out", "خروجی"
         MISSED = "missed", "بی‌پاسخ"
         REJECTED = "rejected", "ردشده"
 
     class Status(models.TextChoices):
+        """گزینه‌های ثابتِ «Status»"""
         LOGGED = "LOGGED", "ثبت شد"
         NO_CONSENT = "NO_CONSENT", "رضایت ثبت نشده"
         UPLOADED = "UPLOADED", "ضبط رسید"
@@ -352,6 +442,7 @@ class MobileCall(TimeStampedModel):
     error = models.CharField(max_length=400, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "تماس"
         verbose_name_plural = "تماس‌های موبایل"
         ordering = ["-started_at", "-id"]
@@ -376,6 +467,7 @@ class ProductPricing(TimeStampedModel):
     updated_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "قیمتِ پایینِ محصول"
         verbose_name_plural = "قیمت‌های پایینِ محصولات"
 
@@ -400,6 +492,7 @@ class LookupTicket(models.Model):
     refunded = models.BooleanField(default=False)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         indexes = [models.Index(fields=["device", "created_at"]), models.Index(fields=["platform", "created_at"])]
 
 
@@ -407,6 +500,7 @@ class ProfileLookup(models.Model):
     """One row per lookup (history, not just the latest). Only what a normal user of the platform sees."""
 
     class Status(models.TextChoices):
+        """گزینه‌های ثابتِ «Status»"""
         FOUND = "found", "پیدا شد"
         NOT_FOUND = "not_found", "در این پیام‌رسان نیست"
         HIDDEN = "hidden", "پنهان/محدود"
@@ -435,6 +529,7 @@ class ProfileLookup(models.Model):
     refresh = models.BooleanField(default=False)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "نتیجهٔ جستجوی پیام‌رسان"
         verbose_name_plural = "نتیجه‌های جستجوی پیام‌رسان"
         ordering = ["-looked_up_at", "-id"]

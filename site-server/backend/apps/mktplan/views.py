@@ -30,23 +30,48 @@ MAX_PER_DAY = 200
 
 
 def _err(msg: str, code: int = 400, **extra):
+    """تابعِ «err»
+
+    ورودی: msg, code=400, **extra؛ خروجی: Response(…).
+    """
     return Response({"detail": msg, **extra}, status=code)
 
 
 def _store(request, store_id, *, write: bool):
+    """ذخیره (متدِ «store»)
+
+    ورودی: request, store_id, write؛ خروجی: access.get_store(…).
+    """
     return access.get_store(request.user, store_id, access.CAMPAIGNS, write=write)
 
 
 def _plan(store) -> MarketingPlan | None:
+    """تابعِ «plan»
+
+    ورودی: store؛ خروجی: MarketingPlan | None.
+    مدل‌ها ⇐ خواندن: MarketingPlan.
+    """
     return MarketingPlan.objects.filter(store=store, key=PLAN_KEY).first()
 
 
 # ----------------------------------------------------------------------------- برنامه
 
 class PlanView(APIView):
+    """ViewSet/APIِ «PlanView»
+
+    متدها: get, post.
+    مسیر: GET / POST /api/v1/stores/<int:store_id>/marketing-plan/.
+    permission_classes = [IsAuthenticated].
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/stores/<int:store_id>/marketing-plan/.
+        ورودی: request, store_id؛ خروجی: Response(…).
+        فراخوانی می‌کند: _store, _plan.
+        """
         store = _store(request, store_id, write=False)
         plan = _plan(store)
         if plan is None:
@@ -85,9 +110,23 @@ class PlanView(APIView):
 
 
 class ItemView(APIView):
+    """ViewSet/APIِ «ItemView»
+
+    متدها: patch, post.
+    مسیر: PATCH / POST /api/v1/stores/<int:store_id>/marketing-plan/items/<int:item_id>/.
+    permission_classes = [IsAuthenticated].
+    """
     permission_classes = [IsAuthenticated]
 
     def patch(self, request, store_id, item_id):
+        """پاسخ به درخواستِ PATCH
+
+        مسیر: PATCH /api/v1/stores/<int:store_id>/marketing-plan/items/<int:item_id>/.
+        ورودی: request, store_id, item_id؛ خروجی: Response(…) | _err(…).
+        مدل‌ها ⇐ خواندن: PlanItem.
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: _store, _err.
+        """
         store = _store(request, store_id, write=True)
         item = get_object_or_404(PlanItem.objects.select_related("plan"), pk=item_id, plan__store=store)
         d = request.data.get("decision")
@@ -115,9 +154,22 @@ class ItemView(APIView):
 # ----------------------------------------------------------------------------- راهنمای آزمون
 
 class GuideView(APIView):
+    """ViewSet/APIِ «GuideView»
+
+    متدها: get.
+    مسیر: GET /api/v1/stores/<int:store_id>/test-guide/.
+    permission_classes = [IsAuthenticated].
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """«راهنمای آزمونِ بخش‌ها» همراهِ وضعیتِ گزارش‌های ایرادِ فروشگاه.
+
+        مسیر: GET /api/v1/stores/<int:store_id>/test-guide/.
+        ورودی: request, store_id؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: BugReport.
+        فراخوانی می‌کند: _store, _plan.
+        """
         store = _store(request, store_id, write=False)
         plan = _plan(store)
         by_kind: dict[str, dict] = {}
@@ -145,6 +197,10 @@ class GuideView(APIView):
 # ----------------------------------------------------------------------------- گزارشِ ایراد
 
 def _clean_context(raw) -> dict:
+    """پاک‌سازیِ «context»
+
+    ورودی: raw؛ خروجی: dict.
+    """
     if isinstance(raw, str):
         try:
             raw = json.loads(raw)
@@ -177,6 +233,11 @@ def _check_image(f) -> str | None:
 
 
 def bug_public(b: BugReport) -> dict:
+    """تابعِ «bug public»
+
+    ورودی: b؛ خروجی: dict.
+    فراخوانی‌شده از: فایل‌های دیگر: mktplan/management/commands/bug_reports.py.
+    """
     shot = ""
     if b.screenshot:
         try:
@@ -195,6 +256,13 @@ class BugReportsView(APIView):
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get(self, request, store_id=None):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/stores/<int:store_id>/bug-reports/ ؛ GET /api/v1/bug-reports/.
+        ورودی: request, store_id=None؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: BugReport.
+        فراخوانی می‌کند: _store, bug_public.
+        """
         qs = BugReport.objects.select_related("user")
         if store_id is not None:
             store = _store(request, store_id, write=False)
@@ -208,6 +276,14 @@ class BugReportsView(APIView):
         return Response({"results": [bug_public(b) for b in rows], "open": qs.filter(state__in=("new", "seen")).count()})
 
     def post(self, request, store_id=None):
+        """ثبتِ گزارشِ باگِ کاربر (برای یک فروشگاه یا عمومی).
+
+        مسیر: POST /api/v1/stores/<int:store_id>/bug-reports/ ؛ POST /api/v1/bug-reports/.
+        ورودی: request, store_id=None؛ خروجی: Response(…) | _err(…).
+        مدل‌ها ⇐ نوشتن: BugReport.
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: _store, _err, _check_image, _clean_context, bug_public.
+        """
         store = None
         if store_id is not None:
             store = _store(request, store_id, write=False)
@@ -248,15 +324,33 @@ class BugSectionsView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/bug-reports/sections/.
+        ورودی: request؛ خروجی: Response(…).
+        """
         staff = bool(request.user.is_staff)
         rows = [{"key": g["key"], "title": g["title"], "phase_title": g["phase_title"], "covers": g["covers"]} for g in guide.all_sections() if staff or not g["staff"]]
         return Response({"sections": rows + [{"key": "other", "title": "جای دیگر / نامشخص", "phase_title": "", "covers": []}]})
 
 
 class BugReportDetailView(APIView):
+    """ViewSet/APIِ «BugReportDetailView»
+
+    متدها: patch.
+    مسیر: PATCH /api/v1/bug-reports/<int:pk>/.
+    permission_classes = [IsAuthenticated].
+    """
     permission_classes = [IsAuthenticated]
 
     def patch(self, request, pk):
+        """پاسخ به درخواستِ PATCH
+
+        مسیر: PATCH /api/v1/bug-reports/<int:pk>/.
+        ورودی: request, pk؛ خروجی: Response(…) | _err(…).
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: _err, bug_public.
+        """
         if not request.user.is_staff:
             return _err("فقط کارکنان وضعیتِ گزارش را عوض می‌کنند.", 403)
         b = get_object_or_404(BugReport, pk=pk)

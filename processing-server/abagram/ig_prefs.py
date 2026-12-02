@@ -1,4 +1,6 @@
-"""Settings the person changes in the site that the engine itself reads (data/settings.json)."""
+"""تنظیماتی که کاربر در سایت عوض می‌کند و خودِ موتور می‌خواند (data/settings.json).
+
+Settings the person changes in the site that the engine itself reads (data/settings.json)."""
 import json
 import re
 
@@ -16,6 +18,10 @@ DEFAULTS = {"show_browser": False,   # Chromium works without a window unless he
 
 
 def load():
+    """بارگذاری (متدِ «load»)
+
+    خروجی: dict.
+    """
     saved = read_json(FILE, {}, backup=True)   # a damaged file must not quietly turn «تقسیم کار» back into "1 of 1"
     if not isinstance(saved, dict):
         saved = {}
@@ -40,6 +46,12 @@ def valid(values):
 
 
 def save(values):
+    """ذخیره (متدِ «save»)
+
+    ورودی: values؛ خروجی: merged.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: load.
+    """
     values = {**values, "proxy": values["proxy"].strip()} if isinstance(values.get("proxy"), str) else values
     merged = {**load(), **{k: v for k, v in values.items() if k in DEFAULTS and isinstance(v, type(DEFAULTS[k]))}}
     DATA.mkdir(parents=True, exist_ok=True)

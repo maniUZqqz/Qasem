@@ -1,4 +1,6 @@
-"""Ambience and sound effects: MOSS-SoundEffect v2.0 (DiT + DAC + Qwen3 text encoder, Apache-2.0).
+"""فضاسازی و جلوه‌های صوتی با MOSS-SoundEffect v2.0.
+
+Ambience and sound effects: MOSS-SoundEffect v2.0 (DiT + DAC + Qwen3 text encoder, Apache-2.0).
 
 Run by agent.py inside venvs\\moss-sfx (Download-Models.bat makes it):
 
@@ -21,9 +23,18 @@ MAX_SECONDS = 30.0
 
 
 class MossSFX(Worker):
+    """کارگرِ تولیدِ جلوه‌های صوتی با مدلِ MOSS (بارگذاری، پارامترها، اجرا و نسخهٔ ساختگی برای آزمون).
+
+    متدها: load, _params, run, fake_run.
+    """
     name = "moss-sfx"
 
     def load(self, args):
+        """بارگذاری (متدِ «load»)
+
+        ورودی: args.
+        خطا: RuntimeError.
+        """
         os.environ.setdefault("TORCHDYNAMO_DISABLE", "1")
         os.environ.setdefault("TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD", "1")
         import soundfile as sf
@@ -45,6 +56,12 @@ class MossSFX(Worker):
 
     @staticmethod
     def _params(body):
+        """تابعِ «params»
+
+        ورودی: body؛ خروجی: tuple(2).
+        خطا: WorkerError.
+        فراخوانی‌شده از: متدهای همین کلاس: run, fake_run.
+        """
         prompt = str(body.get("prompt") or "").strip()
         if not prompt:
             raise WorkerError("prompt is empty", 400)
@@ -57,6 +74,12 @@ class MossSFX(Worker):
         return prompt, seconds
 
     def run(self, body):
+        """اجرای (متدِ «run»)
+
+        ورودی: body؛ خروجی: dict(ok, seconds, sample_rate, seed).
+        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+        فراخوانی می‌کند: self._params.
+        """
         prompt, seconds = self._params(body)
         seed = int(body.get("seed") or 0)
         with self.torch.inference_mode():
@@ -72,6 +95,11 @@ class MossSFX(Worker):
         return {"ok": True, "seconds": seconds, "sample_rate": self.pipe.sample_rate, "seed": seed}
 
     def fake_run(self, body):
+        """اجرایِ «fake»
+
+        ورودی: body؛ خروجی: dict(ok, seconds, sample_rate, fake).
+        فراخوانی می‌کند: self._params.
+        """
         _prompt, seconds = self._params(body)
         write_wav(body["out"], fake_tone(seconds, 16000, 440.0), 16000)
         return {"ok": True, "seconds": seconds, "sample_rate": 16000, "fake": True}

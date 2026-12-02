@@ -1,4 +1,6 @@
-"""Run a finder mission from the command line (for a real run on the server, or a repeat run by hand).
+"""اجرای یک ماموریتِ یابنده از خطِ فرمان (اجرای واقعی روی سرور یا تکرارِ دستی).
+
+Run a finder mission from the command line (for a real run on the server, or a repeat run by hand).
 
     python manage.py crawl_run --preset chagher_gyms_tehran
     python manage.py crawl_run --mission 3 --resume-run 12
@@ -20,9 +22,14 @@ from apps.growth_engine.leads.services.editing import ValidationFailed
 
 
 class Command(BaseCommand):
+    """دستورِ manage.py crawl_run: ماموریتِ خزش را از خطِ فرمان اجرا یا فهرست می‌کند."""
     help = "Create (or reuse) a mission from a preset and run it here, printing the diary."
 
     def add_arguments(self, parser):
+        """تعریفِ گزینه‌های خطِ فرمانِ دستور
+
+        ورودی: parser.
+        """
         parser.add_argument("--preset", help="preset key: " + ", ".join(presets.PRESETS))
         parser.add_argument("--mission", type=int, help="run an existing mission")
         parser.add_argument("--resume-run", type=int, help="continue an unfinished run")
@@ -33,6 +40,15 @@ class Command(BaseCommand):
         parser.add_argument("--list", action="store_true", help="list presets and exit")
 
     def handle(self, *args, **opts):
+        """ماموریت را می‌یابد، اجرا می‌سازد، تا پایان منتظر می‌ماند و لاگ‌ها را چاپ می‌کند؛ ورودیِ نادرست ⇒
+        CommandError.
+
+        ورودی: *args, **opts.
+        مدل‌ها ⇐ خواندن: CrawlLog؛ نوشتن: CrawlRun.
+        اثر جانبی: انتظار (sleep)، نوشتن در دیتابیس.
+        خطا: CommandError.
+        فراخوانی می‌کند: self._mission.
+        """
         if opts["list"]:
             for p in presets.preset_listing():
                 self.stdout.write(f"{p['key']:28} {p['name']}")
@@ -70,6 +86,13 @@ class Command(BaseCommand):
         )
 
     def _mission(self, opts) -> CrawlMission:
+        """تابعِ «mission»
+
+        ورودی: opts؛ خروجی: CrawlMission.
+        مدل‌ها ⇐ خواندن: CrawlMission.
+        خطا: CommandError.
+        فراخوانی‌شده از: متدهای همین کلاس: handle.
+        """
         if opts["mission"]:
             return CrawlMission.objects.get(pk=opts["mission"])
         key = opts["preset"]

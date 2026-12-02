@@ -1,4 +1,6 @@
-"""Reading and changing the settings of the channels (enabled, priority, caps, spacing, default template, SMTP).
+"""خواندن و تغییرِ تنظیماتِ کانال‌ها (فعال، اولویت، سقف، فاصله، قالبِ پیش‌فرض، SMTP).
+
+Reading and changing the settings of the channels (enabled, priority, caps, spacing, default template, SMTP).
 
 Secret rules (the SMTP password): stored only in ``ChannelConfig.secrets`` (the database) or, as the default, in the server's
 ``EMAIL_HOST_PASSWORD`` (``.env``); never in code, fixtures or documents; NEVER returned (the panel is told only that one is
@@ -27,10 +29,17 @@ SECRET_MAX = 300
 
 
 class UnknownChannel(Exception):
+    """استثناءِ «UnknownChannel»"""
     pass
 
 
 def spec_or_404(key: str):
+    """تابعِ «spec or 404»
+
+    ورودی: key؛ خروجی: مقدار.
+    خطا: UnknownChannel.
+    فراخوانی‌شده از: همین فایل: update؛ فایل‌های دیگر: growth_engine/outreach/views.py.
+    """
     if key not in channel_registry.SPECS:
         raise UnknownChannel(key)
     return channel_registry.SPECS[key]
@@ -38,6 +47,7 @@ def spec_or_404(key: str):
 
 @dataclass
 class Effective:
+    """ساختارِ دادهٔ «Effective» (dataclass)"""
     channel: str
     enabled: bool
     priority: int
@@ -51,6 +61,11 @@ class Effective:
 
 
 def effective(channel: str) -> Effective:
+    """تابعِ «effective»
+
+    ورودی: channel؛ خروجی: Effective.
+    مدل‌ها ⇐ خواندن: ChannelConfig.
+    """
     spec = channel_registry.spec(channel)
     row = ChannelConfig.objects.filter(channel=channel).first()
     if row is None:
@@ -62,6 +77,12 @@ def effective(channel: str) -> Effective:
 
 
 def all_effective() -> list[Effective]:
+    """تابعِ «all effective»
+
+    خروجی: list[Effective].
+    مدل‌ها ⇐ خواندن: ChannelConfig.
+    فراخوانی‌شده از: همین فایل: ordered_enabled, snapshot_all, reorder.
+    """
     rows = {r.channel: r for r in ChannelConfig.objects.all()}
     out = []
     for key, spec in channel_registry.SPECS.items():
@@ -75,6 +96,11 @@ def all_effective() -> list[Effective]:
 
 
 def is_enabled(channel: str) -> bool:
+    """بررسیِ اینکه «enabled» (خروجی True/False)
+
+    ورودی: channel؛ خروجی: bool.
+    فراخوانی می‌کند: effective.
+    """
     return effective(channel).enabled
 
 
@@ -107,6 +133,13 @@ def smtp_settings(eff: Effective | None = None) -> dict:
 
 
 def email_problems(eff: Effective | None = None) -> list[str]:
+    """تابعِ «email problems»
+
+    ورودی: eff=None؛ خروجی: list[str].
+    فراخوانی می‌کند: smtp_settings.
+    فراخوانی‌شده از: همین فایل: readiness, update؛ فایل‌های دیگر:
+    growth_engine/outreach/channels/email.py.
+    """
     cfg = smtp_settings(eff)
     problems = []
     if not cfg["host"]:
@@ -129,6 +162,11 @@ def email_problems(eff: Effective | None = None) -> list[str]:
 
 
 def sms_availability() -> tuple[bool, str, dict]:
+    """تابعِ «sms availability»
+
+    خروجی: tuple[bool, str, dict].
+    فراخوانی‌شده از: همین فایل: readiness.
+    """
     from ..channels import sms
 
     return sms.availability()
@@ -149,6 +187,11 @@ def readiness(channel: str) -> tuple[bool, str]:
 
 
 def sent_today(channel: str) -> int:
+    """تابعِ «sent today»
+
+    ورودی: channel؛ خروجی: int.
+    مدل‌ها ⇐ خواندن: SendAttempt.
+    """
     from django.utils import timezone
 
     return SendAttempt.objects.filter(channel=channel, attempted_at__date=timezone.localdate()).count()
@@ -191,6 +234,14 @@ def view_config(channel: str, eff: Effective) -> dict:
 
 
 def sms_max_parts(eff: Effective | None = None) -> int:
+    """تابعِ «sms max parts»
+
+    ورودی: eff=None؛ خروجی: int.
+    فراخوانی می‌کند: effective.
+    فراخوانی‌شده از: همین فایل: view_config؛ فایل‌های دیگر: growth_engine/outreach/serializers.py,
+    growth_engine/outreach/services/templates.py, growth_engine/outreach/channels/sms.py (+3)؛
+    آزمون‌ها.
+    """
     eff = eff or effective(Channel.SMS)
     try:
         return max(1, min(3, int(eff.config.get("max_parts") or 2)))
@@ -199,6 +250,12 @@ def sms_max_parts(eff: Effective | None = None) -> int:
 
 
 def snapshot(channel: str) -> dict:
+    """تابعِ «snapshot»
+
+    ورودی: channel؛ خروجی: dict.
+    مدل‌ها ⇐ خواندن: MessageTemplate.
+    فراخوانی می‌کند: effective, readiness, view_config, sent_today, cap_remaining.
+    """
     spec = channel_registry.spec(channel)
     eff = effective(channel)
     ready, reason = readiness(channel)
@@ -220,6 +277,11 @@ def snapshot(channel: str) -> dict:
 
 
 def snapshot_all() -> list[dict]:
+    """تابعِ «snapshot all»
+
+    خروجی: list[dict].
+    فراخوانی می‌کند: snapshot, all_effective.
+    """
     order = {e.channel: i for i, e in enumerate(all_effective())}
     return sorted((snapshot(c) for c in channel_registry.SPECS), key=lambda s: order[s["key"]])
 
@@ -228,6 +290,10 @@ def snapshot_all() -> list[dict]:
 
 
 def _int(value, low, high, label, field_name, errors, *, allow_none=False):
+    """تابعِ «int»
+
+    ورودی: value, low, high, label, field_name, errors, allow_none=False؛ خروجی: number | None.
+    """
     if value in (None, "") and allow_none:
         return None
     try:
@@ -242,6 +308,12 @@ def _int(value, low, high, label, field_name, errors, *, allow_none=False):
 
 
 def _clean_config(channel: str, values: Mapping, errors: list[dict]) -> dict:
+    """تنظیماتِ یک کانال را طبقِ طرحِ آن کانال اعتبارسنجی و پاک‌سازی می‌کند؛ خطاها در errors.
+
+    ورودی: channel, values, errors؛ خروجی: dict.
+    فراخوانی می‌کند: _int.
+    فراخوانی‌شده از: همین فایل: update.
+    """
     spec = channel_registry.spec(channel)
     schema = {s["name"]: s for s in spec.config_schema}
     out: dict = {}
@@ -376,6 +448,12 @@ def update(channel: str, data: Mapping, actor) -> ChannelConfig:
         changed.append("enabled")
 
     def save() -> ChannelConfig:
+        """ذخیره (متدِ «save»)
+
+        خروجی: ChannelConfig.
+        مدل‌ها ⇐ نوشتن: ChannelConfig.
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         with transaction.atomic():
             row, _ = ChannelConfig.objects.get_or_create(channel=channel, defaults={"priority": spec.default_priority, "enabled": spec.default_enabled})
             row.enabled = enabled
@@ -409,6 +487,12 @@ def reorder(order: list[str], actor) -> None:
     final = [*order, *rest]
 
     def save() -> None:
+        """ذخیره (متدِ «save»)
+
+        خروجی: None.
+        مدل‌ها ⇐ نوشتن: ChannelConfig.
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         with transaction.atomic():
             for position, key in enumerate(final, 1):
                 spec = channel_registry.spec(key)
@@ -431,4 +515,9 @@ def default_template(channel: str) -> MessageTemplate | None:
 
 
 def in_use_count(channel: str) -> int:
+    """شمارشِ «in use»
+
+    ورودی: channel؛ خروجی: int.
+    مدل‌ها ⇐ خواندن: OutreachItem.
+    """
     return OutreachItem.objects.filter(channel=channel).count()

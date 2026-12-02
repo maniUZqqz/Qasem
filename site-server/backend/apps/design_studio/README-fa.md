@@ -1,0 +1,118 @@
+# استودیوی طراحی (design_studio)
+
+> مسیر: `backend/apps/design_studio/` — این فایل را کسی که بخواهد این بخش را **بدونِ کمکِ Claude** بفهمد و تغییر بدهد می‌خواند. فهرستِ کاملِ فایل‌ها: `docs/FILES-fa.md`.
+
+## این بخش چه می‌کند
+
+ساختِ سندهای طراحی: کاتالوگِ محصول، ارائه (اسلاید) و طراحیِ UI/UX («Figma-lite») با «صحنه» (`scene.py`) به‌عنوان قراردادِ مشترکِ هندسه. چیدمان (`layout.py`) ⇒ حروف‌چینی (`typeset.py`) ⇒ خروجی‌ها: PDF (`pdf.py`)، PPTX (`pptx.py`)، PNG/JPG (`render_png.py`)، SVG (`render_svg.py`). ویدئو/سایت از راهِ `bridges.py` به نودِ پردازش و سایت‌ساز می‌روند.
+
+هر عددِ متنِ هوش مصنوعی باید در منبعِ واقعی باشد (`guard.py`)؛ فونت‌ها فقط SIL OFL (`fonts.py`).
+
+## ساختارِ فایل‌ها
+
+| فایل | کار |
+|---|---|
+| `ai.py` | هوش مصنوعیِ استودیوی طراحی: همان مسیریابِ پروژه (Ollama روی سرورِ پردازش ⇐ متیس) با بازگشتِ قاعده‌ای. |
+| `apps.py` | پیکربندیِ AppConfig این اپ در Django (اپ «design_studio»). |
+| `brand.py` | کیتِ برند + «سبک» (look) + «پرسونا» برای استودیوی طراحی — از همان منبع‌هایی که ادیتورِ عکس و ایجنت می‌خوانند. |
+| `bridges.py` | پل‌ها: «ویرایش در طراح» (ادیتورِ عکس)، «ساخت ویدیو» (سرورِ پردازش)، «ساختِ سایت از این طرح» (سایت‌ساز). |
+| `catalog_doc.py` | سندِ کاتالوگ: ساختِ خودکارِ صفحه‌ها از محصولات، ساختنِ صحنه، و «چک‌لیستِ چاپخانه» (همان چک‌لیستِ راهنمای فایل‌ها). |
+| `catalog_pages.py` | قالب‌های صفحهٔ کاتالوگ: جلد، فهرست، متن، شبکهٔ محصول، محصولِ ویژه (hero)، فهرستِ قیمت، لوک‌بوک، گام‌ها، جداکننده و پشتِ جلد. |
+| `chagher.py` | «چغر» — بررسیِ واقعیِ کیفیتِ استودیوی طراحی با محصولِ خودِ مالک: یک کاتالوگ، یک ارائهٔ کوتاه و یک طرحِ UI صفحهٔ فرود که به سایت‌ساز (پیش‌نویس) می‌رود. |
+| `colors.py` | رنگ: ابزارهای کوچکِ هگز، تباینِ WCAG و ساختنِ «پالتِ نقش‌ها» از کیتِ برند + «تمِ سبک» (looks). |
+| `deck_doc.py` | سندِ ارائه (اسلاید): پیش‌نویسِ قاعده‌ای از محصولات و واقعیت‌های واقعی، پیش‌نویسِ هوش مصنوعی (با نگهبانِ عددِ ساختگی)، ساختنِ صحنه و بازبینی. |
+| `deck_slides.py` | قالب‌های اسلاید (۱۹۲۰×۱۰۸۰ پیکسل): عنوان، فهرست، متن، محصول، مقایسه، آمار، خط زمان، تیم، دعوت به اقدام، جداکننده و تصویر. |
+| `exports.py` | خروجی‌ها و «کدام فایل را به چه کسی بده»: PDF چاپی، PDF نمایشی، PNG/JPG هر صفحه، PPTX/PPSX، SVG، توکن‌ها و بسته‌های تحویل (چاپخانه، شبکه‌های اجتماعی، طراحِ بعدی، مشتری… |
+| `fixtures.py` | دادهٔ ساختگیِ آزمون و خودآزمون (هیچ دادهٔ واقعیِ آدم‌ها نیست؛ فقط نام‌های نمونه، عکسِ تولیدشده و قیمتِ نمونه). |
+| `fonts.py` | فونت‌های فارسیِ استودیوی طراحی: همان فونت‌های ادیتورِ عکس (همه SIL OFL 1.1) + مجوزِ هر کدام. |
+| `guard.py` | نگهبانِ «عددِ ساختگی»: هر عددی که در متنِ هوش مصنوعی هست باید در منبعِ واقعی (محصولات، واقعیت‌های برند، شرحِ کاربر) هم باشد. |
+| `images.py` | تصویرهای صحنه: مرجعِ متنی (``product:12``، ``photo:7``، ``logo``) ⇒ فایلِ واقعیِ همان فروشگاه. |
+| `layout.py` | چیدمانِ خودکار (Auto Layout) شبیهِ Figma: قاب‌های «پشته» (عمودی/افقی) و «شبکه» با فاصلهٔ داخلی، فاصله و ترازِ فرزندها. |
+| `models.py` | استودیوی طراحی: سندها (کاتالوگ، ارائه، طراحیِ UI)، خروجی‌های ساخته‌شده و نظرها. |
+| `outline.py` | متن ⇒ منحنی (outline): هر خطِ متن با همان شکل‌دهیِ Pillow + raqm به ماسکِ پرجزئیات تبدیل و به چندضلعیِ دقیق برگردانده می‌شود. |
+| `pdf.py` | نویسندهٔ PDF (بی‌وابستگی؛ فقط zlib + Pillow): صفحهٔ برداری با متنِ منحنی‌شده، عکسِ JPEG، شیب، خونریزی، علامتِ برش، پیوند و نشانک. |
+| `pptx.py` | نویسندهٔ PPTX (بی‌وابستگی؛ فقط zipfile): هر صفحه/اسلاید یک اسلایدِ قابل‌ویرایش — متنِ زنده (راست‌به‌چپ)، شکل، تصویر، یادداشتِ گوینده و پیوند. |
+| `products.py` | محصولاتِ فروشگاه ⇒ «عکسِ لحظه‌ای» (snapshot) برای کاتالوگ و ارائه. |
+| `render_png.py` | رندرِ صحنه به PNG/JPG با Pillow: شکل، شیب، سایه، تصویر (cover/contain)، متنِ فارسی (raqm)، چرخش و علامتِ برش. |
+| `render_svg.py` | رندرِ صحنه به SVG (خروجیِ فریم‌های UI): خودکفا، با تصویرِ جاسازی‌شده و متنِ منحنی (پیش‌فرض) یا متنِ زنده. |
+| `scene.py` | «صحنه»: قراردادِ مشترکِ هندسه بینِ چیدمان‌ها و همهٔ خروجی‌ها. |
+| `selftest.py` | خودآزمونِ استودیوی طراحی (برای «آزمونِ خودکارِ سرورِ پردازش» و دستِ‌ما). |
+| `services.py` | لایهٔ سرویسِ استودیوی طراحی: ساخت و ذخیرهٔ سند، ویرایش‌ها (ops)، پیش‌نمایش، خروجی‌ها و نظرها. |
+| `tasks.py` | کارهای Celery ِ استودیوی طراحی: ساختِ خروجی‌ها (PDF چاپی، بسته‌ها…) پشتِ صف تا درخواستِ وب منتظر نماند. |
+| `typeset.py` | حروف‌چینی: اندازه‌گیری، شکستنِ خط، ترازِ دوطرفه و جاگیری با Pillow + raqm (همان موتورِ ادیتورِ عکس). |
+| `ui_blocks.py` | بلوک‌های سایت‌ساز ⇒ گره‌های Auto Layout (طرحِ تقریباً نهایی برای فریم‌های UI). |
+| `ui_doc.py` | سندِ طراحیِ UI/UX («Figma-lite» پیش از سایت‌ساز): فریم‌های دسکتاپ/تبلت/گوشی، قطعه‌های سایت‌ساز، توکن‌ها، پیوندِ نمونهٔ اولیه و «ساختِ سایت از این طرح». |
+| `ui_frames.py` | فریم‌های UI ⇒ صحنه: توکن‌های طراحی (سبکِ ui-ux-pro-max + رنگِ برند)، متغیرهای روشن/تیره، Auto Layout، راهنمای سبک و نقطه‌های کلیکِ نمونهٔ اولیه. |
+| `urls.py` | مسیرهای URLِ این اپ (به urls اصلی include می‌شود) (اپ «design_studio»). استفاده‌کننده‌ها: config/urls.py. |
+| `views.py` | استودیوی طراحی — API پنل (همه زیرِ ``stores/<id>/design/``). |
+
+زیرپوشه‌ها:
+
+- `licenses/` — 0 فایلِ پایتون
+- `management/` — 2 فایلِ پایتون
+
+## مدل‌های دیتابیس
+
+- `DesignDoc` — یک سندِ طراحی (ارائه/کاتالوگ/پوستر…) با داده‌های JSON و شمارندهٔ نسخه.
+- `DesignExport` — یک درخواستِ خروجی‌گرفتن (PDF/PNG/ویدئو/…) از یک سند با وضعیت و پیشرفت.
+- `DesignComment` — نظر روی یک فریم (و جای دقیق روی آن) — برای بازبینیِ طرح پیش از سایت‌ساز.
+
+> تغییرِ مدل یعنی مهاجرت: `cd backend && ../venv/bin/python manage.py makemigrations <app>` سپس `migrate`؛ پیش از مهاجرتِ دیتابیسِ زنده نسخهٔ پشتیبان بگیرید.
+
+## مسیرهای API/صفحه (از urlهای واقعیِ Django)
+
+- `GET /api/v1/design/fonts/<str:key>/<int:weight>.ttf` ⇐ FontFileView
+- `GET /api/v1/stores/<int:store_id>/design/` ⇐ OverviewView
+- `POST /api/v1/stores/<int:store_id>/design/sample/` ⇐ SampleView
+- `GET /api/v1/stores/<int:store_id>/design/ui/catalog/` ⇐ UiCatalogView
+- `GET / POST /api/v1/stores/<int:store_id>/design/docs/` ⇐ DocListView
+- `DELETE / GET / PATCH /api/v1/stores/<int:store_id>/design/docs/<int:pk>/` ⇐ DocView
+- `POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/ops/` ⇐ OpsView
+- `GET /api/v1/stores/<int:store_id>/design/docs/<int:pk>/scene/` ⇐ SceneView
+- `GET /api/v1/stores/<int:store_id>/design/docs/<int:pk>/preview/<str:page>.png` ⇐ PreviewView
+- `GET / POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/exports/` ⇐ ExportListView
+- `POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/designer/` ⇐ DesignerView
+- `POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/video/` ⇐ VideoView
+- `POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/site/` ⇐ SiteView
+- `POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/ai/` ⇐ AiView
+- `GET / POST /api/v1/stores/<int:store_id>/design/docs/<int:pk>/comments/` ⇐ CommentListView
+- `DELETE / PATCH /api/v1/stores/<int:store_id>/design/comments/<int:cid>/` ⇐ CommentView
+- `DELETE / GET /api/v1/stores/<int:store_id>/design/exports/<int:pk>/` ⇐ ExportView
+- `GET /api/v1/stores/<int:store_id>/design/exports/<int:pk>/download/` ⇐ ExportDownloadView
+
+## کارهای پس‌زمینه (Celery)
+
+- تسک `run_export_task` در `tasks.py`
+
+## دستورهای manage.py
+
+- `python manage.py design_chagher_drafts` — ساختِ سه پیش‌نویسِ «چغر» در استودیوی طراحی (کاتالوگ، ارائهٔ کوتاه، طرحِ صفحهٔ فرود) و فرستادنِ طرحِ UI به سایت‌ساز به‌صورتِ پیش‌نویس.
+- `python manage.py design_selftest` — خودآزمونِ بی‌گره: ``python manage.py design_selftest`` (خروجی ۰ = قبول).
+
+## وابستگی به اپ‌های دیگر
+
+از این اپ‌ها import می‌کند (تعدادِ importها): `projects` (12)، `photoedit` (10)، `compute` (6)، `products` (3)، `ai` (2)، `looks` (2)، `common` (2)، `stores` (2)، `ideabank` (1).
+
+## آزمون‌ها
+
+5 فایلِ آزمون: `tests_c21.py`، `tests_docs.py`، `tests_engine.py`، `tests_exports.py`، `tests_fixture_paths.py`.
+
+اجرا:
+
+```
+cd backend && ../venv/bin/python -X utf8 manage.py test apps.design_studio --noinput
+```
+
+(روی سرور، کارهای سنگین با `flock -w 3600 /root/nm-heavy.lock <دستور>` پشتِ هم اجرا شوند.)
+
+## اگر خواستید X را عوض کنید ⇐ این فایل‌ها
+
+- **قالبِ صفحهٔ کاتالوگ/اسلاید تازه** ⇐ catalog_pages.py یا deck_slides.py + ثبت در catalog_doc.py / deck_doc.py
+- **نوعِ خروجیِ تازه** ⇐ exports.py + services.run_export + یک نویسندهٔ جدید مثل pdf.py
+- **بلوکِ سایت‌ساز ⇒ طراحیِ UI** ⇐ ui_blocks.py و ui_frames.py
+- **APIِ پنل** ⇐ views.py و urls.py
+- **مدل‌ها** ⇐ models.py (+ مهاجرت)
+
+## قراردادِ مستندسازی
+
+هر فایل یک docstring ماژول (کارِ فایل، اجزای اصلی، چه کسی آن را صدا می‌زند) و هر کلاس/تابع یک docstring (کار، ورودی/خروجی، اثرِ جانبی) دارد. اگر کدی را عوض کردید، docstringِ همان تابع را هم به‌روز کنید. بررسیِ اینکه یک تغییرِ مستندسازی «فقط کامنت» بوده: `python tools/check_comments_only.py`.

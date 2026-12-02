@@ -56,39 +56,48 @@ TELEGRAM_MESSAGE = {
 
 
 class SecretTests(TestCase):
+    """مجموعه آزمون‌های «SecretTests» (4 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         owner = User.objects.create_user("hook-owner", password="x")
         self.store = Store.objects.create(owner=owner, name="فروشگاه")
 
     def test_a_secret_is_created_once_and_reused(self):
+        """آزمون: «a secret is created once and reused»"""
         first = webhooks.secret_for(self.store)
         self.assertGreaterEqual(len(first), 16)
         self.assertEqual(first, webhooks.secret_for(self.store))
 
     def test_the_secret_finds_its_store(self):
+        """آزمون: «the secret finds its store»"""
         secret = webhooks.secret_for(self.store)
         self.assertEqual(webhooks.store_for(secret), self.store)
 
     def test_a_wrong_or_short_secret_is_refused(self):
+        """آزمون: «a wrong or short secret is refused»"""
         webhooks.secret_for(self.store)
         for bad in ("", "short", "x" * 40):
             with self.assertRaises(webhooks.WebhookRefused):
                 webhooks.store_for(bad)
 
     def test_two_stores_do_not_share_one(self):
+        """آزمون: «two stores do not share one»"""
         other_owner = User.objects.create_user("hook-owner-2", password="x")
         other = Store.objects.create(owner=other_owner, name="دیگری")
         self.assertNotEqual(webhooks.secret_for(self.store), webhooks.secret_for(other))
 
 
 class TelegramTests(TestCase):
+    """مجموعه آزمون‌های «TelegramTests» (10 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         owner = User.objects.create_user("tg-owner", password="x")
         self.store = Store.objects.create(owner=owner, name="فروشگاه")
         self.secret = webhooks.secret_for(self.store)
         self.url = reverse("inbound-webhook", args=["telegram", self.secret])
 
     def post(self, payload=None, *, header=True):
+        """تابعِ کمکیِ آزمون: ارسال (متدِ «post»)"""
         headers = {"HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN": self.secret} if header else {}
         return self.client.post(
             self.url,
@@ -100,6 +109,7 @@ class TelegramTests(TestCase):
     @patch("apps.customers.turn.run_sales_agent", return_value=dict(AI_REPLY))
     @patch("apps.customers.views_webhook._send")
     def test_a_message_becomes_a_conversation_and_gets_answered(self, send, agent):
+        """آزمون: «a message becomes a conversation and gets answered»"""
         res = self.post()
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["accepted"], 1)
@@ -117,6 +127,7 @@ class TelegramTests(TestCase):
     @patch("apps.customers.turn.run_sales_agent", return_value=dict(AI_REPLY))
     @patch("apps.customers.views_webhook._send")
     def test_a_retried_delivery_does_not_answer_twice(self, send, agent):
+        """آزمون: «a retried delivery does not answer twice»"""
         self.post()
         res = self.post()
         self.assertEqual(res.status_code, 200)
@@ -125,14 +136,17 @@ class TelegramTests(TestCase):
         self.assertEqual(agent.call_count, 1)
 
     def test_a_missing_secret_header_is_refused(self):
+        """آزمون: «a missing secret header is refused»"""
         self.assertEqual(self.post(header=False).status_code, 403)
 
     def test_a_wrong_url_secret_is_refused(self):
+        """آزمون: «a wrong url secret is refused»"""
         url = reverse("inbound-webhook", args=["telegram", "y" * 30])
         res = self.client.post(url, data="{}", content_type="application/json")
         self.assertEqual(res.status_code, 403)
 
     def test_an_unknown_channel_is_404_not_500(self):
+        """آزمون: «an unknown channel is 404 not 500»"""
         url = reverse("inbound-webhook", args=["fax", self.secret])
         self.assertEqual(
             self.client.post(url, data="{}", content_type="application/json").status_code,
@@ -150,6 +164,7 @@ class TelegramTests(TestCase):
         agent.assert_not_called()
 
     def test_unparseable_json_is_accepted_not_retried(self):
+        """آزمون: «unparseable json is accepted not retried»"""
         res = self.client.post(
             self.url, data=b"{not json", content_type="application/json",
             HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN=self.secret,
@@ -159,6 +174,7 @@ class TelegramTests(TestCase):
     @patch("apps.customers.turn.run_sales_agent", return_value=dict(AI_REPLY))
     @patch("apps.customers.views_webhook._send")
     def test_a_conversation_a_human_took_over_gets_no_ai_reply(self, send, agent):
+        """آزمون: «a conversation a human took over gets no ai reply»"""
         self.post()
         conversation = Conversation.objects.get(store=self.store)
         conversation.state = Conversation.State.HUMAN
@@ -175,6 +191,7 @@ class TelegramTests(TestCase):
     @patch("apps.customers.turn.run_sales_agent", return_value=dict(AI_REPLY))
     @patch("apps.customers.views_webhook._send")
     def test_the_same_person_writing_again_stays_one_thread(self, send, agent):
+        """آزمون: «the same person writing again stays one thread»"""
         self.post()
         second = dict(TELEGRAM_MESSAGE)
         second["message"] = {**TELEGRAM_MESSAGE["message"], "message_id": 79,
@@ -184,18 +201,22 @@ class TelegramTests(TestCase):
         self.assertEqual(Customer.objects.filter(store=self.store).count(), 1)
 
     def test_get_is_not_a_handshake_on_telegram(self):
+        """آزمون: «get is not a handshake on telegram»"""
         self.assertEqual(self.client.get(self.url).status_code, 404)
 
 
 @override_settings(UPMARKET_AI={"META_APP_SECRET": "app-secret", "META_VERIFY_TOKEN": "vt"})
 class MetaTests(TestCase):
+    """مجموعه آزمون‌های «MetaTests» (6 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         owner = User.objects.create_user("ig-owner", password="x")
         self.store = Store.objects.create(owner=owner, name="فروشگاه")
         self.secret = webhooks.secret_for(self.store)
         self.url = reverse("inbound-webhook", args=["instagram", self.secret])
 
     def signed(self, payload: dict):
+        """تابعِ کمکیِ آزمون: تابعِ «signed»"""
         body = json.dumps(payload).encode()
         digest = hmac.new(b"app-secret", body, hashlib.sha256).hexdigest()
         return self.client.post(
@@ -204,6 +225,7 @@ class MetaTests(TestCase):
         )
 
     def message(self, text="سلام", mid="m1", echo=False):
+        """تابعِ کمکیِ آزمون: تابعِ «message»"""
         return {
             "entry": [{
                 "messaging": [{
@@ -216,12 +238,14 @@ class MetaTests(TestCase):
     @patch("apps.customers.turn.run_sales_agent", return_value=dict(AI_REPLY))
     @patch("apps.customers.views_webhook._send")
     def test_a_signed_message_is_accepted(self, send, agent):
+        """آزمون: «a signed message is accepted»"""
         res = self.signed(self.message())
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["accepted"], 1)
         self.assertEqual(Conversation.objects.get(store=self.store).channel, "INSTAGRAM")
 
     def test_a_wrong_signature_is_refused(self):
+        """آزمون: «a wrong signature is refused»"""
         body = json.dumps(self.message()).encode()
         res = self.client.post(
             self.url, data=body, content_type="application/json",
@@ -230,6 +254,7 @@ class MetaTests(TestCase):
         self.assertEqual(res.status_code, 403)
 
     def test_no_signature_is_refused(self):
+        """آزمون: «no signature is refused»"""
         res = self.client.post(
             self.url, data=json.dumps(self.message()), content_type="application/json",
         )
@@ -244,6 +269,7 @@ class MetaTests(TestCase):
         agent.assert_not_called()
 
     def test_the_verification_handshake_answers_the_challenge(self):
+        """آزمون: «the verification handshake answers the challenge»"""
         res = self.client.get(
             self.url, {"hub.verify_token": "vt", "hub.challenge": "12345"},
         )
@@ -251,6 +277,7 @@ class MetaTests(TestCase):
         self.assertEqual(res.content.decode(), "12345")
 
     def test_the_handshake_refuses_a_wrong_token(self):
+        """آزمون: «the handshake refuses a wrong token»"""
         res = self.client.get(
             self.url, {"hub.verify_token": "nope", "hub.challenge": "12345"},
         )
@@ -259,19 +286,24 @@ class MetaTests(TestCase):
 
 @override_settings(UPMARKET_AI={})
 class MetaWithoutCredentialsTests(TestCase):
+    """مجموعه آزمون‌های «MetaWithoutCredentialsTests» (1 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         owner = User.objects.create_user("ig-owner-2", password="x")
         self.store = Store.objects.create(owner=owner, name="فروشگاه")
         self.secret = webhooks.secret_for(self.store)
 
     def test_an_unconfigured_integration_refuses_rather_than_trusting(self):
+        """آزمون: «an unconfigured integration refuses rather than trusting»"""
         url = reverse("inbound-webhook", args=["instagram", self.secret])
         res = self.client.post(url, data="{}", content_type="application/json")
         self.assertEqual(res.status_code, 403)
 
 
 class ProfileTests(TestCase):
+    """مجموعه آزمون‌های «ProfileTests» (1 تست)"""
     def test_the_secret_lives_on_the_profile(self):
+        """آزمون: «the secret lives on the profile»"""
         owner = User.objects.create_user("prof-owner", password="x")
         store = Store.objects.create(owner=owner, name="فروشگاه")
         secret = webhooks.secret_for(store)

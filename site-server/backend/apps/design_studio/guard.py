@@ -24,6 +24,12 @@ def numbers_in(text: str) -> set[str]:
 
 
 def corpus_numbers(*texts) -> set[str]:
+    """تابعِ «corpus numbers»
+
+    ورودی: *texts؛ خروجی: set[str].
+    فراخوانی می‌کند: numbers_in.
+    فراخوانی‌شده از: فایل‌های دیگر: design_studio/selftest.py, design_studio/deck_doc.py؛ آزمون‌ها.
+    """
     s: set[str] = set()
     for t in texts:
         s |= numbers_in(t)
@@ -41,4 +47,9 @@ def unsupported(text: str, allowed: set[str]) -> set[str]:
 
 
 def clean_text(text: str, allowed: set[str], fallback: str = "") -> str:
+    """پاک‌سازیِ «text»
+
+    ورودی: text, allowed, fallback=''؛ خروجی: str.
+    فراخوانی می‌کند: unsupported.
+    """
     return fallback if unsupported(text, allowed) else text

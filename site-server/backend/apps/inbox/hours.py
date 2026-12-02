@@ -1,4 +1,6 @@
-"""Working hours - one definition shared by the bot, the SLA clock and the UI.
+"""ساعتِ کاری: یک تعریف که ربات، ساعتِ SLA و رابط مشترکاً استفاده می‌کنند.
+
+Working hours - one definition shared by the bot, the SLA clock and the UI.
 
 Stored as `{"days": [5, 6, 0, 1, 2], "start": "09:00", "end": "18:00"}` with
 Python weekday numbers (Monday = 0) in Tehran time. An empty value means "always
@@ -18,6 +20,10 @@ DEFAULT_HOURS = {"days": [5, 6, 0, 1, 2], "start": "09:00", "end": "18:00"}
 
 
 def _hm(text: str, fallback: str) -> tuple[int, int]:
+    """تابعِ «hm»
+
+    ورودی: text, fallback؛ خروجی: tuple[int, int].
+    """
     try:
         h, m = (text or fallback).split(":")
         return int(h), int(m)
@@ -27,10 +33,21 @@ def _hm(text: str, fallback: str) -> tuple[int, int]:
 
 
 def configured(hours: dict | None) -> bool:
+    """تابعِ «configured»
+
+    ورودی: hours؛ خروجی: bool.
+    """
     return bool(hours and hours.get("days"))
 
 
 def is_open(hours: dict | None, now: datetime | None = None) -> bool:
+    """بررسیِ اینکه «open» (خروجی True/False)
+
+    ورودی: hours, now=None؛ خروجی: bool.
+    فراخوانی می‌کند: _hm, configured.
+    فراخوانی‌شده از: همین فایل: next_open؛ فایل‌های دیگر: inbox/bot.py, inbox/views_widget.py,
+    inbox/views_team.py؛ آزمون‌ها.
+    """
     if not configured(hours):
         return True
     local = (now or datetime.now(TEHRAN)).astimezone(TEHRAN)

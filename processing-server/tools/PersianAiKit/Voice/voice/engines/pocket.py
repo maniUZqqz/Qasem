@@ -1,3 +1,11 @@
+"""موتورِ تبدیلِ متن به گفتارِ Pocket با کلونِ صدا از نمونهٔ مرجع (آماده‌سازیِ مرجع، سکوت‌بُری،
+synthesize).
+
+شامل: کلاس‌ها: Voice, Pocket؛ توابع: read_audio, prepare_reference, trim_silence, longest_pause,
+voiced_seconds, shorten_pauses, stitch, _frames_rms, _speech_mask, _runs (+1).
+استفاده‌کننده: (importِ ایستا یافت نشد؛ نقطهٔ ورود/اجرای مستقیم، یا با نامِ رشته‌ای فراخوانی
+می‌شود).
+"""
 # Pocket-TTS-Farsi v2 (ONNX): گفتارِ فارسی با کلونِ صدا از ~۵ ثانیه، روی CPU و بی torch.
 # مدل: huggingface.co/Nimaone/pocket-tts-farsi-v2-onnx — CC-BY-NC-4.0 (فقط غیرتجاری)؛ G2P: MIT.
 # این کد از روی manifest.jsonِ همان بسته نوشته شده است.
@@ -35,13 +43,25 @@ _FUNCTION = {"dar", "be", "?az", "tA", "bA", "barAye", "bedune", "va", "ke", "yA
 class Voice:
     """صدای مرجع ⇒ حافظهٔ KVِ آماده (یک بار حساب می‌شود و برای هر تکه کپی می‌شود)."""
     def __init__(self, cache, offset, seconds):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: cache, offset, seconds.
+        """
         self.cache, self.offset, self.seconds = cache, offset, seconds
 
 
 class Pocket:
+    """موتورِ TTS: واج‌سازی، تکه‌کردن، و ساختِ صدا با ثبتِ صدای مرجع.
+
+    متدها: phonemize, _g2p, _ntok, chunk, voice, _step, _generate, _chunk_audio, synthesize.
+    """
     sample_rate = 24000
 
     def __init__(self, model_dir, threads=2, workers=2):
+        """مدل را از پوشه می‌خواند (مانیفست، توکنایزر) و نخ‌ها/کارگرها را تنظیم می‌کند.
+
+        ورودی: model_dir, threads=2, workers=2.
+        """
         self.dir = Path(model_dir)
         man = json.loads((self.dir / "manifest.json").read_text(encoding="utf-8"))
         c = man["constants"]
@@ -84,6 +104,11 @@ class Pocket:
 
     # ───────────── G2P: متنِ فارسی ⇒ آوا («1» پس از واژه یعنی کسرهٔ اضافه) ─────────────
     def phonemize(self, text: str) -> str:
+        """تابعِ «phonemize»
+
+        ورودی: text؛ خروجی: str.
+        فراخوانی می‌کند: self._g2p.
+        """
         with self._lock:
             hit = self._g2p_cache.get(text)
         if hit is not None:
@@ -100,6 +125,11 @@ class Pocket:
         return res
 
     def _g2p(self, text):
+        """تابعِ «g 2 p»
+
+        ورودی: text؛ خروجی: raw.translate(…).
+        فراخوانی‌شده از: متدهای همین کلاس: phonemize.
+        """
         ids = [b + 3 for b in text.encode("utf-8")]            # ByT5: شناسه = بایت + ۳
         enc = self.g2p_enc.run(None, {"input_ids": np.asarray([ids], np.int64)})[0]
         seq = [0]
@@ -115,6 +145,11 @@ class Pocket:
 
     # ───────────── تقسیم به تکه‌های اندازهٔ مدل ─────────────
     def _ntok(self, s):
+        """تابعِ «ntok»
+
+        ورودی: s؛ خروجی: len(…).
+        فراخوانی‌شده از: متدهای همین کلاس: chunk, synthesize.
+        """
         return len(self.sp.encode(s, out_type=int))
 
     def chunk(self, phonemes: str):
@@ -130,6 +165,10 @@ class Pocket:
             return [" ".join(plain)]
 
         def joint(i):          # هزینهٔ بریدن پس از واژهٔ i
+            """هزینهٔ بریدن پس از واژهٔ i
+
+            ورودی: i؛ خروجی: int | مقدار.
+            """
             a, b = words[i], plain[i + 1] if i + 1 < n else ""
             if a.endswith("1"):
                 return 12       # «کتابِ | من»
@@ -165,6 +204,11 @@ class Pocket:
 
     # ───────────── صدای مرجع ─────────────
     def voice(self, wav_path) -> Voice:
+        """صدای مرجع را (از cache یا با آماده‌سازیِ فایلِ wav) برمی‌گرداند.
+
+        ورودی: wav_path؛ خروجی: Voice.
+        فراخوانی می‌کند: prepare_reference, self._step, read_audio.
+        """
         p = Path(wav_path)
         st = p.stat()
         key = (str(p.resolve()), st.st_mtime, st.st_size)
@@ -187,6 +231,12 @@ class Pocket:
         return v
 
     def _step(self, seq, text_emb, off, noise, cache):
+        """یک گام (متدِ «step»)
+
+        ورودی: seq, text_emb, off, noise, cache؛ خروجی: tuple(3).
+        خطا: RuntimeError.
+        فراخوانی‌شده از: متدهای همین کلاس: voice, _generate.
+        """
         lat, eos, kv = self.flow.run(None, {"sequence": seq, "text_emb": text_emb, "offset": np.array(off, np.int64),
                                             "noise": noise, "cache": cache})
         kv = kv.reshape(self.L, 2, -1, self.H, self.D)
@@ -209,6 +259,10 @@ class Pocket:
         dec_off = [0]
 
         def decode(lt):
+            """رمزگشایی (متدِ «decode»)
+
+            ورودی: lt؛ خروجی: res[0].reshape(…).
+            """
             feeds = {"latent": (lt.reshape(1, 1, self.ldim) * self.emb_std + self.emb_mean).astype(np.float32)}
             for i, a in enumerate(st):
                 feeds[self.dec_in[1 + i]] = a
@@ -275,6 +329,11 @@ class Pocket:
 
     # ───────────── ورودی ─────────────
     def synthesize(self, text: str, voice_wav, seed=None) -> np.ndarray:
+        """متن را با صدای مرجع و seed به آرایهٔ صوتی می‌سازد.
+
+        ورودی: text, voice_wav, seed=None؛ خروجی: np.ndarray.
+        فراخوانی می‌کند: self.voice, stitch, self.phonemize, self._ntok, self.chunk, self._chunk_audio.
+        """
         v = self.voice(voice_wav)
         # عبارت‌ها (جایی که نویسنده مکث گذاشته) با مکثِ پیش از هر کدام
         units = []                                  # [آوا، مکثِ پیش از آن]
@@ -310,10 +369,19 @@ class Pocket:
 
 # ───────────── صدا: خواندن، آماده‌سازیِ مرجع، برش و چسباندن ─────────────
 def read_audio(path, sr):
+    """خواندنِ «audio»
+
+    ورودی: path, sr؛ خروجی: wavio.load(…).
+    """
     return wavio.load(str(path), sr)
 
 
 def _frames_rms(a, sr, win=0.01):
+    """تابعِ «frames rms»
+
+    ورودی: a, sr, win=0.01؛ خروجی: tuple(2).
+    فراخوانی‌شده از: همین فایل: _speech_mask, prepare_reference.
+    """
     h = max(1, int(win * sr))
     n = len(a) // h
     if n == 0:
@@ -377,6 +445,13 @@ def prepare_reference(a, sr, max_s=5.0):
 
 
 def trim_silence(a, sr, keep=0.04):
+    """کوتاه‌کردنِ «silence»
+
+    ورودی: a, sr, keep=0.04؛ خروجی: مقدار | a.
+    فراخوانی می‌کند: _speech_mask.
+    فراخوانی‌شده از: همین فایل: prepare_reference؛ فایل‌های دیگر:
+    processing/tools/PersianAiKit/Voice/voice/gateway.py.
+    """
     mask, h = _speech_mask(a, sr)
     idx = np.where(mask)[0]
     if not len(idx):
@@ -387,21 +462,43 @@ def trim_silence(a, sr, keep=0.04):
 
 
 def _quiet_runs(a, sr):
+    """تابعِ «quiet runs»
+
+    ورودی: a, sr؛ خروجی: tuple(2).
+    فراخوانی می‌کند: _speech_mask, _runs.
+    فراخوانی‌شده از: همین فایل: longest_pause, voiced_seconds, shorten_pauses.
+    """
     mask, h = _speech_mask(a, sr)
     return _runs(~mask), h
 
 
 def longest_pause(a, sr):
+    """تابعِ «longest pause»
+
+    ورودی: a, sr؛ خروجی: مقدار.
+    فراخوانی می‌کند: _quiet_runs.
+    """
     runs, h = _quiet_runs(a, sr)
     return max(((e - s) * h for s, e in runs), default=0) / sr
 
 
 def voiced_seconds(a, sr):
+    """تابعِ «voiced seconds»
+
+    ورودی: a, sr؛ خروجی: مقدار.
+    فراخوانی می‌کند: _quiet_runs.
+    """
     runs, h = _quiet_runs(a, sr)
     return max(0.0, len(a) - sum((e - s) * h for s, e in runs)) / sr
 
 
 def shorten_pauses(a, sr, max_pause=0.38, keep=0.24):
+    """کوتاه‌کردنِ «pauses»
+
+    ورودی: a, sr, max_pause=0.38, keep=0.24؛ خروجی: np.concatenate(…) | a.
+    فراخوانی می‌کند: _quiet_runs.
+    فراخوانی‌شده از: همین فایل: prepare_reference.
+    """
     runs, h = _quiet_runs(a, sr)
     runs = [(s * h, e * h) for s, e in runs if (e - s) * h > max_pause * sr and s > 0 and e * h < len(a)]
     if not runs:

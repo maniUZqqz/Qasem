@@ -39,7 +39,16 @@ class NodeNotReady(Exception):
 
 
 def producer(*names: str):
+    """تابعِ «producer»
+
+    ورودی: *names؛ خروجی: deco | fn.
+    فراخوانی‌شده از: همین فایل: p_profile, p_content, p_testimonial, p_ideas….
+    """
     def deco(fn):
+        """تابعِ «deco»
+
+        ورودی: fn؛ خروجی: fn.
+        """
         for n in names:
             PRODUCERS[n] = fn
         return fn
@@ -49,6 +58,10 @@ def producer(*names: str):
 
 @dataclass
 class Ctx:
+    """ساختارِ دادهٔ «Ctx» (dataclass)
+
+    متدها: owner, sibling, url.
+    """
     plan: object
     store: object
     user: object
@@ -58,6 +71,10 @@ class Ctx:
 
     @property
     def owner(self):
+        """ویژگیِ محاسبه‌شدهٔ «owner» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: self.user.
+        """
         return self.user if getattr(self.user, "is_authenticated", False) else (self.plan.created_by or self.store.owner)
 
     def sibling(self, key: str):
@@ -68,6 +85,10 @@ class Ctx:
         return self.plan.items.filter(key=key).first()
 
     def url(self, page_key: str) -> str:
+        """تابعِ «url»
+
+        ورودی: page_key؛ خروجی: str.
+        """
         return kinds.url_for(page_key, self.store.pk)
 
 
@@ -84,12 +105,21 @@ def _alive(item, type_: str) -> list[dict]:
 
 
 def _drop_dead(item, type_: str) -> None:
+    """حذفِ «dead»
+
+    ورودی: item, type_؛ خروجی: None.
+    فراخوانی‌شده از: همین فایل: p_content, p_video_edit, p_motion, p_voiceover….
+    """
     for r in refs.of_type(item, type_):
         if refs.state_of(r)[0] in (refs.MISSING, refs.CANCELLED):
             refs.remove(item, type_, r["id"])
 
 
 def _checks(item, text: str, f: dict) -> None:
+    """تابعِ «checks»
+
+    ورودی: item, text, f؛ خروجی: None.
+    """
     item.meta = {**(item.meta or {}), "checks": drafts.check(text, f)}
 
 
@@ -102,6 +132,12 @@ def _set_draft(ctx: Ctx, item: PlanItem, text: str) -> None:
 
 
 def _owner_product(ctx: Ctx):
+    """تابعِ «owner product»
+
+    ورودی: ctx؛ خروجی: prod | …(…).
+    مدل‌ها ⇐ خواندن: Product.
+    فراخوانی‌شده از: همین فایل: _plan_campaign.
+    """
     from apps.products.models import Product
 
     prod = None
@@ -111,6 +147,15 @@ def _owner_product(ctx: Ctx):
 
 
 def _plan_campaign(ctx: Ctx, suffix: str):
+    """تابعِ «plan campaign»
+
+    ورودی: ctx, suffix؛ خروجی: Campaign.objects.create(…) | c.
+    مدل‌ها ⇐ نوشتن: Campaign.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: NeedsYou.
+    فراخوانی می‌کند: _owner_product.
+    فراخوانی‌شده از: همین فایل: p_profile, p_content.
+    """
     from apps.campaigns.models import Campaign
 
     name = f"{ctx.store.name} — برنامهٔ بازاریابی — {suffix}"[:200]
@@ -125,6 +170,12 @@ def _plan_campaign(ctx: Ctx, suffix: str):
 
 
 def _retime_task(task, when) -> None:
+    """تسکِ «retime»
+
+    ورودی: task, when؛ خروجی: None.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: همین فایل: p_profile, p_content, p_testimonial, p_image.
+    """
     from apps.campaigns.tasks_board import CampaignTask
 
     if task.state in (CampaignTask.State.DONE, CampaignTask.State.DROPPED):
@@ -144,10 +195,21 @@ def _retime_now(item: PlanItem) -> bool:
 
 
 def _task_ref(ctx: Ctx, task) -> dict:
+    """تابعِ «task ref»
+
+    ورودی: ctx, task؛ خروجی: dict.
+    فراخوانی‌شده از: همین فایل: p_profile, p_content, p_testimonial, p_image.
+    """
     return refs.make("campaign_task", task.pk, task.title, ctx.url("campaigns"))
 
 
 def _candidate_tasks(ctx: Ctx, item: PlanItem, prefixes: tuple[str, ...], *, skip_words: tuple[str, ...] = ()) -> list:
+    """تابعِ «candidate tasks»
+
+    ورودی: ctx, item, prefixes, skip_words=()؛ خروجی: list.
+    مدل‌ها ⇐ خواندن: CampaignTask.
+    فراخوانی‌شده از: همین فایل: p_content, p_testimonial, p_image.
+    """
     from apps.campaigns.tasks_board import CampaignTask
 
     linked = refs.linked_ids(ctx.plan, "campaign_task", exclude_item=item)
@@ -167,6 +229,13 @@ def _candidate_tasks(ctx: Ctx, item: PlanItem, prefixes: tuple[str, ...], *, ski
 
 @producer("profile")
 def p_profile(ctx: Ctx, item: PlanItem):
+    """تولیدکنندهٔ «پروفایل/کمپین»: کمپین و پیش‌نویسِ متن را برای کارِ طرح می‌سازد یا همگام می‌کند.
+
+    ورودی: ctx, item.
+    مدل‌ها ⇐ خواندن: CampaignTask؛ نوشتن: CT.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: producer, _alive, _plan_campaign, _set_draft, _task_ref, _retime_now….
+    """
     from apps.campaigns.tasks_board import CampaignTask
 
     existing = list(CampaignTask.objects.filter(store=ctx.store, campaign__name__icontains="پروفایل").order_by("campaign_id", "order", "id")[:12])
@@ -200,6 +269,13 @@ _RESERVED = ("نظرِ واقعی", "ویدیوی واقعی")
 
 @producer("post", "carousel", "story", "reel")
 def p_content(ctx: Ctx, item: PlanItem):
+    """تولیدکنندهٔ «محتوا»: پیش‌نویسِ آمادهٔ کپشن/کمپین را برای یک کارِ طرح فراهم می‌کند.
+
+    ورودی: ctx, item.
+    مدل‌ها ⇐ نوشتن: CT.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: producer, _drop_dead, _alive, _candidate_tasks, _plan_campaign, _set_draft….
+    """
     from apps.campaigns.tasks_board import CampaignTask as CT
 
     _drop_dead(item, "campaign_task")
@@ -233,6 +309,11 @@ def p_content(ctx: Ctx, item: PlanItem):
 
 @producer("testimonial")
 def p_testimonial(ctx: Ctx, item: PlanItem):
+    """تابعِ «p testimonial»
+
+    ورودی: ctx, item.
+    فراخوانی می‌کند: producer, _alive, _candidate_tasks, _retime_task, _task_ref.
+    """
     from apps.campaigns.tasks_board import CampaignTask as CT
 
     live = _alive(item, "campaign_task")
@@ -252,6 +333,12 @@ def p_testimonial(ctx: Ctx, item: PlanItem):
 
 @producer("ideas")
 def p_ideas(ctx: Ctx, item: PlanItem):
+    """تولیدکنندهٔ «ایده‌ها»: ایده‌های بانکِ ایده را برای فروشگاه می‌سازد.
+
+    ورودی: ctx, item.
+    مدل‌ها ⇐ خواندن: StoreIdea.
+    فراخوانی می‌کند: producer, _alive.
+    """
     from apps.ideabank import bank, fill, generator
     from apps.ideabank.models import StoreIdea
 
@@ -275,6 +362,13 @@ def p_ideas(ctx: Ctx, item: PlanItem):
 
 @producer("trends")
 def p_trends(ctx: Ctx, item: PlanItem):
+    """تابعِ «p trends»
+
+    ورودی: ctx, item.
+    مدل‌ها ⇐ خواندن: IgSeed، IgScanRun.
+    خطا: NeedsYou، NodeNotReady.
+    فراخوانی می‌کند: producer.
+    """
     from apps.igtrends import dispatch, seeds
     from apps.igtrends.models import IgScanRun, IgSeed
 
@@ -297,6 +391,13 @@ def p_trends(ctx: Ctx, item: PlanItem):
 
 @producer("finder")
 def p_finder(ctx: Ctx, item: PlanItem):
+    """تابعِ «p finder»
+
+    ورودی: ctx, item.
+    مدل‌ها ⇐ خواندن: CrawlMission.
+    خطا: NeedsYou.
+    فراخوانی می‌کند: producer.
+    """
     from apps.growth_engine.crawler.models import CrawlMission
 
     linked = refs.linked_ids(ctx.plan, "mission", exclude_item=item)
@@ -317,6 +418,13 @@ def p_finder(ctx: Ctx, item: PlanItem):
 
 @producer("leads_review")
 def p_leads_review(ctx: Ctx, item: PlanItem):
+    """تابعِ «p leads review»
+
+    ورودی: ctx, item.
+    مدل‌ها ⇐ خواندن: CrawlMission.
+    خطا: NeedsYou.
+    فراخوانی می‌کند: producer.
+    """
     from apps.growth_engine.crawler.models import CrawlMission
 
     ms = list(CrawlMission.objects.filter(store=ctx.store, is_archived=False).order_by("id")[:3])
@@ -330,6 +438,12 @@ def p_leads_review(ctx: Ctx, item: PlanItem):
 
 @producer("dm")
 def p_dm(ctx: Ctx, item: PlanItem):
+    """تابعِ «p dm»
+
+    ورودی: ctx, item.
+    مدل‌ها ⇐ خواندن: CrawlMission، OutreachDraft.
+    فراخوانی می‌کند: producer, _set_draft.
+    """
     from apps.growth_engine.crawler.models import CrawlMission, OutreachDraft
 
     mids = list(CrawlMission.objects.filter(store=ctx.store).values_list("pk", flat=True))
@@ -348,6 +462,13 @@ def p_dm(ctx: Ctx, item: PlanItem):
 
 @producer("inbox")
 def p_inbox(ctx: Ctx, item: PlanItem):
+    """تولیدکنندهٔ «صندوقِ ورودی»: کانال و پاسخ‌های آماده/تنظیماتِ صندوق را برای فروشگاه راه می‌اندازد.
+
+    ورودی: ctx, item.
+    مدل‌ها ⇐ خواندن: ChannelConnection؛ نوشتن: InboxSettings، CannedReply.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: producer.
+    """
     from apps.inbox.models import CannedReply, ChannelConnection, InboxSettings
 
     st, _ = InboxSettings.objects.get_or_create(store=ctx.store)
@@ -470,6 +591,13 @@ def apply_price_hold(ctx: Ctx, doc) -> list[str]:
 
 
 def _design(ctx: Ctx, item: PlanItem, kind: str, title: str, options: dict):
+    """یک سندِ طراحی (نوعِ مشخص) را برای کارِ طرح می‌سازد؛ منتظرِ کاربر ⇒ NeedsYou.
+
+    ورودی: ctx, item, kind, title, options؛ خروجی: doc.
+    مدل‌ها ⇐ خواندن: DesignDoc.
+    خطا: NeedsYou.
+    فراخوانی می‌کند: _alive, _hold_prices.
+    """
     from apps.design_studio import services as S
     from apps.design_studio.models import DesignDoc
 
@@ -495,12 +623,22 @@ def _design(ctx: Ctx, item: PlanItem, kind: str, title: str, options: dict):
 
 @producer("catalog")
 def p_catalog(ctx: Ctx, item: PlanItem):
+    """تابعِ «p catalog»
+
+    ورودی: ctx, item.
+    فراخوانی می‌کند: producer, _design.
+    """
     _design(ctx, item, "catalog", f"کاتالوگِ {ctx.f['name']} (پیش‌نویس)", {})
     item.draft = item.draft or "خروجی‌ها: PDF چاپی، PDF نمایشی، PNG/JPG و PPTX از «استودیوی طراحی ⇐ کاتالوگ محصولات»."
 
 
 @producer("deck")
 def p_deck(ctx: Ctx, item: PlanItem):
+    """تابعِ «p deck»
+
+    ورودی: ctx, item.
+    فراخوانی می‌کند: producer, _design.
+    """
     _design(ctx, item, "deck", f"ارائهٔ کوتاهِ {ctx.f['name']} (پیش‌نویس)",
             {"brief": f"معرفیِ {ctx.f['name']} به {ctx.f['audience_short']}: چه کاری می‌کند و چطور شروع کنیم.", "use_ai": False})
     item.draft = item.draft or "خروجی‌ها: PPTX، PDF، PNG و ویدیو (همین برنامه، روزِ ۶) از «استودیوی طراحی ⇐ ارائه»."
@@ -508,6 +646,11 @@ def p_deck(ctx: Ctx, item: PlanItem):
 
 @producer("landing")
 def p_landing(ctx: Ctx, item: PlanItem):
+    """تولیدِ طرحِ UI و پیش‌نویسِ صفحهٔ فرود (چیزی منتشر نمی‌شود).
+
+    ورودی: ctx, item.
+    فراخوانی می‌کند: producer, _design.
+    """
     from apps.design_studio import bridges
 
     doc = _design(ctx, item, "ui", f"طرحِ صفحهٔ فرودِ {ctx.f['name']} (UI/UX)", {"template": "landing"})
@@ -531,6 +674,14 @@ def p_landing(ctx: Ctx, item: PlanItem):
 
 @producer("video_edit")
 def p_video_edit(ctx: Ctx, item: PlanItem):
+    """تولیدکنندهٔ «ویرایشِ ویدئو»: سند/خروجیِ ویدئو را می‌سازد یا وضعیتش را پی می‌گیرد؛ نودِ خاموش ⇒
+    NodeNotReady.
+
+    ورودی: ctx, item.
+    مدل‌ها ⇐ خواندن: DesignDoc، DesignExport.
+    خطا: NeedsYou، NodeNotReady.
+    فراخوانی می‌کند: producer, _drop_dead, _alive, apply_price_hold, _cancel_queued_export.
+    """
     from apps.design_studio import bridges, services as S
     from apps.design_studio.models import DesignDoc, DesignExport
 
@@ -626,6 +777,13 @@ def _motion_fits(render, item: PlanItem, ctx: Ctx) -> bool:
 
 @producer("motion")
 def p_motion(ctx: Ctx, item: PlanItem):
+    """تولیدکنندهٔ «موشن»: رندرِ موشن را فراهم یا پی‌گیری می‌کند.
+
+    ورودی: ctx, item.
+    مدل‌ها ⇐ خواندن: R.
+    خطا: RuntimeError، NodeNotReady.
+    فراخوانی می‌کند: producer, _drop_dead, _alive, _motion_fits.
+    """
     from apps.motion import services as M
     from apps.motion.models import MotionRender as R
 
@@ -660,6 +818,13 @@ def p_motion(ctx: Ctx, item: PlanItem):
 
 @producer("voiceover")
 def p_voiceover(ctx: Ctx, item: PlanItem):
+    """تولیدکنندهٔ «گویندگی»: متنِ گویندگی را می‌سازد و صدا را (روی نود) تولید می‌کند.
+
+    ورودی: ctx, item.
+    مدل‌ها ⇐ خواندن: AudioAsset.
+    خطا: NodeNotReady.
+    فراخوانی می‌کند: producer, _drop_dead, _script_for, _checks, _alive, _retire_pending_voice.
+    """
     from apps.ai.models import AudioAsset
     from services.audio import studio
 
@@ -705,6 +870,13 @@ def _retire_pending_voice(asset) -> None:
 
 @producer("music")
 def p_music(ctx: Ctx, item: PlanItem):
+    """تولیدِ موسیقیِ بی‌کلام (ACE-Step) برای زیرِ ویدئو؛ نودِ خاموش ⇒ NodeNotReady.
+
+    ورودی: ctx, item.
+    مدل‌ها ⇐ خواندن: AudioAsset.
+    خطا: NodeNotReady.
+    فراخوانی می‌کند: producer, _drop_dead, _alive.
+    """
     from apps.ai.models import AudioAsset
     from services.audio import studio
 
@@ -737,6 +909,13 @@ _THUMB_STYLE = {"intro": "magazine_cover", "how": "number_list", "objection": "q
 
 
 def _thumb(ctx: Ctx, item: PlanItem, fmt: str, label: str):
+    """تامنیلِ یک قالب را برای کارِ طرح می‌سازد یا آمادگی‌اش را بررسی می‌کند.
+
+    ورودی: ctx, item, fmt, label.
+    مدل‌ها ⇐ خواندن: Thumbnail.
+    خطا: NodeNotReady.
+    فراخوانی می‌کند: _drop_dead, _alive.
+    """
     from apps.thumbs import aibg, services as T
     from apps.thumbs.models import Thumbnail
 
@@ -770,12 +949,22 @@ def _thumb(ctx: Ctx, item: PlanItem, fmt: str, label: str):
 
 @producer("thumbnail")
 def p_thumbnail(ctx: Ctx, item: PlanItem):
+    """تابعِ «p thumbnail»
+
+    ورودی: ctx, item.
+    فراخوانی می‌کند: producer, _thumb.
+    """
     _thumb(ctx, item, "story", "کاورِ ریلز")
     item.draft = item.draft or "کاورِ ۹:۱۶ با تیترِ قلاب‌دار؛ بعد از آماده شدن در ادیتورِ عکس هم قابل‌ویرایش است."
 
 
 @producer("image")
 def p_image(ctx: Ctx, item: PlanItem):
+    """تابعِ «p image»
+
+    ورودی: ctx, item.
+    فراخوانی می‌کند: producer, _thumb, _alive, _candidate_tasks, _retime_task, _task_ref.
+    """
     from apps.campaigns.tasks_board import CampaignTask as CT
 
     # کارِ «تصویرِ زمینهٔ هوش مصنوعی» که کمپین‌های قبلی نوشته‌اند به همین کار وصل می‌شود
@@ -804,6 +993,13 @@ def _cancel_char_job(row) -> None:
 
 @producer("character")
 def p_character(ctx: Ctx, item: PlanItem):
+    """تولیدکنندهٔ «شخصیتِ برند»: کارِ ساختِ شخصیت را می‌سازد/پی می‌گیرد.
+
+    ورودی: ctx, item.
+    مدل‌ها ⇐ خواندن: CharacterAIJob، BrandCharacter.
+    خطا: NodeNotReady.
+    فراخوانی می‌کند: producer, _drop_dead, _alive, _cancel_char_job.
+    """
     from apps.brandchar import ai_render, services as S
     from apps.brandchar.models import BrandCharacter, CharacterAIJob
 
@@ -881,6 +1077,13 @@ def _fix_default_cta(ctx: Ctx, proj) -> bool:
 
 @producer("up3d")
 def p_up3d(ctx: Ctx, item: PlanItem):
+    """تولیدکنندهٔ «ویدئوی سه‌بعدی» (UP3D): بریفِ پروژه را می‌سازد و پروژه را رندر می‌کند.
+
+    ورودی: ctx, item.
+    مدل‌ها ⇐ خواندن: Project.
+    خطا: RuntimeError.
+    فراخوانی می‌کند: producer, _drop_dead, _alive, _fix_default_cta, _up3d_brief.
+    """
     from apps.up3d import services as U
     from apps.up3d.models import Project
 
@@ -928,12 +1131,24 @@ def p_up3d(ctx: Ctx, item: PlanItem):
 
 @producer("email")
 def p_email(ctx: Ctx, item: PlanItem):
+    """تابعِ «p email»
+
+    ورودی: ctx, item.
+    فراخوانی می‌کند: producer, _set_draft.
+    """
     _set_draft(ctx, item, drafts.email_draft(ctx.f, (item.meta or {}).get("pillar") or "intro"))
     item.message = "متنِ ایمیل آماده است؛ چیزی نرفته است. موضوع و متن را بخوانید و از همین‌جا کپی کنید."
 
 
 @producer("sms")
 def p_sms(ctx: Ctx, item: PlanItem):
+    """تابعِ «p sms»
+
+    ورودی: ctx, item.
+    مدل‌ها ⇐ نوشتن: Broadcast.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: producer, _set_draft.
+    """
     from apps.inbox.models import Broadcast
 
     text = item.draft or drafts.sms_text(ctx.f)
@@ -948,6 +1163,11 @@ def p_sms(ctx: Ctx, item: PlanItem):
 
 @producer("review")
 def p_review(ctx: Ctx, item: PlanItem):
+    """تابعِ «p review»
+
+    ورودی: ctx, item.
+    فراخوانی می‌کند: producer.
+    """
     wk = (item.meta or {}).get("week") or 1
     lo, hi = (1, 7) if wk == 1 else (8, 14)
     items = [i for i in ctx.plan.items.all() if lo <= i.day <= hi and i.kind != "review"]

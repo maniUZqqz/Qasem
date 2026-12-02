@@ -1,4 +1,6 @@
-"""Story reels: a person's active story and the items of a highlight, from the JSON a story page carries inside its HTML.
+"""رییل‌های استوری: استوریِ فعال و آیتم‌های هایلایت از JSONِ داخلِ HTMLِ صفحه.
+
+Story reels: a person's active story and the items of a highlight, from the JSON a story page carries inside its HTML.
 Reading them never presses Instagram's "View story" button. Pure functions, no browser."""
 import json
 
@@ -44,6 +46,10 @@ def web_addresses(stickers):
 
 
 def music_of(item):
+    """تابعِ «music of»
+
+    ورودی: item؛ خروجی: None | dict(title, artist).
+    """
     for sticker in item.get("story_music_stickers") or []:
         info = sticker.get("music_asset_info") if isinstance(sticker, dict) else None
         if isinstance(info, dict) and (info.get("title") or info.get("display_artist")):

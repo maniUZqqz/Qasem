@@ -1,4 +1,6 @@
-"""Outreach drafts in the brand's own voice: SMS, e-mail, the site's contact form, and Instagram / WhatsApp / Telegram messages.
+"""پیش‌نویسِ پیام به لحنِ برند: پیامک، ایمیل، فرمِ تماسِ سایت و پیام اینستاگرام/واتس‌اپ/تلگرام.
+
+Outreach drafts in the brand's own voice: SMS, e-mail, the site's contact form, and Instagram / WhatsApp / Telegram messages.
 
 Writing a draft sends nothing and reaches nobody. The chain is:
 
@@ -72,6 +74,10 @@ def pitch_of(mission: CrawlMission) -> dict:
 
 
 def _short(text: str, n: int) -> str:
+    """تابعِ «short»
+
+    ورودی: text, n؛ خروجی: str.
+    """
     text = nz.normalize_text(text)
     first = re.split(r"(?<=[.!؟?])\s", text)[0]
     return first if len(first) <= n else first[: n - 1].rstrip() + "…"
@@ -82,6 +88,10 @@ _FA = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
 
 
 def _fa(n) -> str:
+    """تابعِ «fa»
+
+    ورودی: n؛ خروجی: str.
+    """
     return str(n).translate(_FA)
 
 
@@ -159,6 +169,14 @@ def template_text(pitch: dict, channel: str, sms_chars: int | None = None) -> tu
 
 
 def ensure_template(mission: CrawlMission, channel: str, pitch: dict) -> MessageTemplate:
+    """اطمینان از وجودِ «template»
+
+    ورودی: mission, channel, pitch؛ خروجی: MessageTemplate.
+    مدل‌ها ⇐ نوشتن: MessageTemplate.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: template_text, sms_budget.
+    فراخوانی‌شده از: همین فایل: generate, _campaign_for.
+    """
     subject, body = template_text(pitch, channel, sms_budget(GrowthSettings.load()) if channel == Channel.SMS else None)
     seed = f"crawler:{mission.pk}:{channel}"[:60]
     tpl_channel = channel if channel in (Channel.SMS, Channel.EMAIL, Channel.CONTACT_FORM, Channel.WHATSAPP, Channel.TELEGRAM) else ANY
@@ -187,6 +205,12 @@ def _recipient(lead: Lead, channel: str):
 
 
 def _warnings(pitch: dict, channel: str, text: str) -> list[str]:
+    """تابعِ «warnings»
+
+    ورودی: pitch, channel, text؛ خروجی: list[str].
+    فراخوانی می‌کند: _fa.
+    فراخوانی‌شده از: همین فایل: generate, edit؛ آزمون‌ها.
+    """
     out: list[str] = []
     for word in pitch.get("avoid") or ():
         if word and word in text:
@@ -261,6 +285,13 @@ EDITABLE = (OutreachDraft.Status.DRAFT, OutreachDraft.Status.APPROVED, OutreachD
 
 
 def edit(draft: OutreachDraft, *, body: str | None = None, subject: str | None = None) -> OutreachDraft:
+    """متن/موضوعِ یک پیش‌نویس را ویرایش و هشدارهایش را دوباره حساب می‌کند.
+
+    ورودی: draft, body=None, subject=None؛ خروجی: OutreachDraft.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: ValidationFailed.
+    فراخوانی می‌کند: _warnings, pitch_of.
+    """
     if draft.status not in EDITABLE:
         raise ValidationFailed([{"field": "status", "code": "not_editable", "message": "این پیش‌نویس دیگر قابل ویرایش نیست."}])
     errors = []
@@ -287,6 +318,13 @@ def edit(draft: OutreachDraft, *, body: str | None = None, subject: str | None =
 
 
 def approve(draft: OutreachDraft, user=None) -> OutreachDraft:
+    """تابعِ «approve»
+
+    ورودی: draft, user=None؛ خروجی: OutreachDraft.
+    مدل‌ها ⇐ نوشتن: OutreachDraft.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: ValidationFailed.
+    """
     if draft.status == OutreachDraft.Status.BLOCKED:
         raise ValidationFailed([{"field": "status", "code": "blocked", "message": draft.block_reason or "این پیش‌نویس مسدود است."}])
     if draft.status in (OutreachDraft.Status.QUEUED, OutreachDraft.Status.SENT_MANUAL):
@@ -302,6 +340,12 @@ def approve(draft: OutreachDraft, user=None) -> OutreachDraft:
 
 
 def reject(draft: OutreachDraft, user=None) -> OutreachDraft:
+    """تابعِ «reject»
+
+    ورودی: draft, user=None؛ خروجی: OutreachDraft.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: ValidationFailed.
+    """
     if draft.status in (OutreachDraft.Status.QUEUED, OutreachDraft.Status.SENT_MANUAL):
         raise ValidationFailed([{"field": "status", "code": "used", "message": "این پیش‌نویس قبلاً استفاده شده است."}])
     draft.status, draft.approved_by, draft.approved_at = OutreachDraft.Status.REJECTED, None, None
@@ -351,6 +395,14 @@ def queue(draft: OutreachDraft, user=None) -> OutreachDraft:
 
 
 def _campaign_for(mission: CrawlMission, channel: str, user=None) -> Campaign:
+    """تابعِ «campaign for»
+
+    ورودی: mission, channel, user=None؛ خروجی: Campaign.
+    مدل‌ها ⇐ خواندن: Campaign؛ نوشتن: CrawlMission.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: ensure_template, pitch_of.
+    فراخوانی‌شده از: همین فایل: queue.
+    """
     key = str(channel)
     cid = (mission.outreach or {}).get(key)
     campaign = Campaign.objects.filter(pk=cid).exclude(status__in=[Campaign.Status.COMPLETED, Campaign.Status.CANCELLED]).first() if cid else None
@@ -366,6 +418,11 @@ def _campaign_for(mission: CrawlMission, channel: str, user=None) -> Campaign:
 
 
 def draft_dict(d: OutreachDraft) -> dict:
+    """دیکشنریِ «draft»
+
+    ورودی: d؛ خروجی: dict.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/crawler/views.py.
+    """
     return {
         "id": d.pk, "mission_id": d.mission_id, "lead_id": d.lead_id, "lead_name": d.lead.display_name, "city": d.lead.city, "channel": d.channel,
         "channel_label": CHANNELS.get(d.channel, d.channel), "manual": d.channel in MANUAL, "recipient": d.recipient, "subject": d.subject, "body": d.body, "warnings": d.warnings,

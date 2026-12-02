@@ -26,6 +26,7 @@ DARK = dict(CC.PAGE_COLORS["dark"])
 
 
 def make_record(key="x123456789", css=None, cid="acme/card", **kw):
+    """تابعِ کمکیِ آزمون: ساختنِ «record»"""
     scope = "nbc21-" + key
     rec = {"id": cid, "key": key, "scope": scope, "title": "Card", "description": "", "cats": ["card"], "license": "mit", "author": "Acme", "library": "Acme UI", "url": "",
            "source": {}, "template": '<div class="grid"><h2 data-nbt="0">{{T0}}</h2></div>', "css": css if css is not None else ".%s .grid{display:grid}" % scope, "texts": ["Big title"],
@@ -37,9 +38,11 @@ def make_record(key="x123456789", css=None, cid="acme/card", **kw):
 # ───────────────────────────── CSSِ ترمیم‌شده
 
 class CssRepairTests(SimpleTestCase):
+    """مجموعه آزمون‌های «CssRepairTests» (5 تست)"""
     S = "nbc21-xabc123456"
 
     def test_nested_variant_selectors_are_joined_back_to_the_element(self):
+        """آزمون: «nested variant selectors are joined back to the element»"""
         s = self.S
         broken = ".%s .hover\\:bg-black .%s :hover{background:#000}" % (s, s)
         self.assertEqual(CV.repair_nested(broken, s), ".%s .hover\\:bg-black:hover{background:#000}" % s)
@@ -51,6 +54,7 @@ class CssRepairTests(SimpleTestCase):
         self.assertIn(".aria-expanded\\:rotate-180[aria-expanded=true]{", CV.repair_nested(attr, s))
 
     def test_repair_is_idempotent_and_leaves_normal_rules_alone(self):
+        """آزمون: «repair is idempotent and leaves normal rules alone»"""
         s = self.S
         good = ".%s .flex{display:flex}.%s *,.%s ::before,.%s ::after{box-sizing:border-box}.%s .a,.%s .b{color:red}" % ((s,) * 6)
         self.assertEqual(CV.repair_nested(good, s), good)
@@ -60,6 +64,7 @@ class CssRepairTests(SimpleTestCase):
         self.assertNotIn(" .%s :hover" % s, once)
 
     def test_centring_stays_physical_but_other_insets_stay_logical(self):
+        """آزمون: «centring stays physical but other insets stay logical»"""
         css = ".x{inset-inline-start:50%}.y{inset-inline-start:calc(1/2*100%)}.z{inset-inline-end:50%}.w{inset-inline-start:10px}"
         out = CV.fix_css(css, "")
         self.assertIn(".x{left:50%}", out)
@@ -68,12 +73,14 @@ class CssRepairTests(SimpleTestCase):
         self.assertIn(".w{inset-inline-start:10px}", out)             # ⇒ در RTL آینه می‌شود (درست)
 
     def test_self_referencing_card_variable_is_dropped(self):
+        """آزمون: «self referencing card variable is dropped»"""
         css = ".s{--background:var(--bg,#fff);--card:var(--card,#fff);--card-foreground:var(--ink,#111827)}"
         out = CV.fix_css(css, "")
         self.assertNotIn("--card:var(--card", out)
         self.assertIn("--card-foreground:var(--ink,#111827)", out)
 
     def test_records_are_repaired_on_load_and_the_library_loses_its_markdown(self):
+        """آزمون: «records are repaired on load and the library loses its markdown»"""
         rec = make_record(css=".nbc21-x123456789 .a .nbc21-x123456789 :hover{color:red}", library="[Spectrum UI](https://21st.dev/@a/library/spectrum-ui)", author="[Arihant](https://21st.dev/@a)")
         out = CV.normalize_record(rec)
         self.assertIn(".a:hover{", out["css"])
@@ -85,7 +92,9 @@ class CssRepairTests(SimpleTestCase):
 # ───────────────────────────── جزیره، سنجش و برنامهٔ نمایش
 
 class ContrastPlanTests(SimpleTestCase):
+    """مجموعه آزمون‌های «ContrastPlanTests» (7 تست)"""
     def test_polarity_follows_text_versus_background(self):
+        """آزمون: «polarity follows text versus background»"""
         self.assertEqual(CC.polarity(LIGHT), "light")
         self.assertEqual(CC.polarity(DARK), "dark")
         self.assertEqual(CC.polarity(None), "light")
@@ -93,6 +102,7 @@ class ContrastPlanTests(SimpleTestCase):
         self.assertEqual(CC.polarity({"bg": "#101010", "text": "#fafafa"}), "dark")
 
     def test_island_palettes_are_readable_for_any_brand_colour(self):
+        """آزمون: «island palettes are readable for any brand colour»"""
         for brand in ("#126f85", "#ffd700", "#0a0a2a", "#ff0000", "#ffffff", "#000000", "not-a-colour"):
             for mode in ("light", "dark"):
                 v = CC.island_vars(mode, {"primary": brand})
@@ -104,6 +114,7 @@ class ContrastPlanTests(SimpleTestCase):
                 self.assertGreaterEqual(contrast(v["--brand-ink"], v["--brand"]), 4.5, (brand, mode, "متنِ روی دکمهٔ برند"))
 
     def test_island_css_sits_on_the_root_element_of_the_component(self):
+        """آزمون: «island css sits on the root element of the component»"""
         css = CC.island_css("nbc21-xabc", "dark", LIGHT)
         self.assertTrue(css.startswith(".nbc21-xabc.nbc21-xabc{"))
         self.assertIn("--bg:#0b1020", css)
@@ -111,6 +122,7 @@ class ContrastPlanTests(SimpleTestCase):
         self.assertNotIn("url(", css)
 
     def test_dark_variants_are_switched_on_only_for_dark(self):
+        """آزمون: «dark variants are switched on only for dark»"""
         css = ".s .dark\\:bg-black:where(.dark,.dark *){background:#000}.s .not-dark\\:x:not(:where(.dark,.dark *)){y:1}"
         self.assertEqual(CC.dark_variants(css, False), css)
         on = CC.dark_variants(css, True)
@@ -119,6 +131,7 @@ class ContrastPlanTests(SimpleTestCase):
         self.assertNotIn(":where(.dark", on)
 
     def test_make_plan_prefers_the_theme_then_the_same_polarity_island(self):
+        """آزمون: «make plan prefers the theme then the same polarity island»"""
         ok = {"n": 10, "hard": 0, "soft": 0, "worst": 9}
         bad = {"n": 10, "hard": 3, "soft": 0, "worst": 1.1}
         soft = {"n": 10, "hard": 0, "soft": 2, "worst": 3.5}
@@ -144,6 +157,7 @@ class ContrastPlanTests(SimpleTestCase):
         self.assertFalse(none["ok"])
 
     def test_plan_for_falls_back_to_the_theme_when_nothing_was_measured(self):
+        """آزمون: «plan for falls back to the theme when nothing was measured»"""
         self.assertEqual(CC.plan_for(make_record(), "dark"), "theme")
         self.assertEqual(CC.plan_for(None, "light"), "theme")
         rec = make_record(contrast={"plan": {"light": "theme", "dark": "light"}})
@@ -153,6 +167,7 @@ class ContrastPlanTests(SimpleTestCase):
         self.assertEqual(CC.plan_for(rec, "light"), "dark")
 
     def test_measure_reads_the_real_pixels_behind_each_text(self):
+        """آزمون: «measure reads the real pixels behind each text»"""
         import tempfile
         from PIL import Image
         with tempfile.TemporaryDirectory() as td:
@@ -172,7 +187,9 @@ class ContrastPlanTests(SimpleTestCase):
 # ───────────────────────────── CSSِ سایت‌ساز برای یک قطعه
 
 class EmbedCssTests(DataDirMixin, SimpleTestCase):
+    """مجموعه آزمون‌های «EmbedCssTests» (6 تست)"""
     def test_site_classes_cannot_leak_into_the_component(self):
+        """آزمون: «site classes cannot leak into the component»"""
         CV.save_record(make_record())
         css = EM.css_for(["x123456789"], LIGHT)
         self.assertIn('[class*="nbc21-x"] .grid{grid-template-columns:none;gap:normal}', css)      # `.grid` ِ پایهٔ سایت gap و ستون‌های خودکار می‌داد
@@ -180,6 +197,7 @@ class EmbedCssTests(DataDirMixin, SimpleTestCase):
         self.assertEqual(EM.css_for([], LIGHT), "")
 
     def test_dark_theme_turns_the_dark_variants_on_and_light_keeps_them_off(self):
+        """آزمون: «dark theme turns the dark variants on and light keeps them off»"""
         css = ".nbc21-x123456789 .dark\\:text-white:where(.dark,.dark *){color:#fff}"
         CV.save_record(make_record(css=css))
         self.assertIn(":where(*)", EM.css_for(["x123456789"], DARK))
@@ -187,6 +205,7 @@ class EmbedCssTests(DataDirMixin, SimpleTestCase):
         self.assertNotIn(":where(*)", EM.css_for(["x123456789"], None))
 
     def test_the_measured_plan_decides_between_theme_and_island(self):
+        """آزمون: «the measured plan decides between theme and island»"""
         rec = make_record(contrast={"plan": {"light": "theme", "dark": "light"}, "ctx": {}})
         CV.save_record(rec)
         dark_css = EM.css_for(["x123456789"], DARK)
@@ -198,6 +217,7 @@ class EmbedCssTests(DataDirMixin, SimpleTestCase):
         self.assertEqual(EM.css_for(["x123456789"], DARK, {"x123456789": "theme"}).count(".nbc21-x123456789.nbc21-x123456789{"), 0)
 
     def test_island_brand_colour_stays_readable_for_the_project_brand(self):
+        """آزمون: «island brand colour stays readable for the project brand»"""
         CV.save_record(make_record(contrast={"plan": {"light": "dark", "dark": "dark"}}))
         navy = dict(LIGHT, primary="#0a0a2a")
         css = EM.css_for(["x123456789"], navy)
@@ -205,6 +225,7 @@ class EmbedCssTests(DataDirMixin, SimpleTestCase):
         self.assertGreaterEqual(contrast(brand, "#0b1020"), 4.5)
 
     def test_ai_mode_css_follows_the_style_of_the_project(self):
+        """آزمون: «ai mode css follows the style of the project»"""
         CV.save_record(make_record(contrast={"plan": {"light": "theme", "dark": "light"}}))
         html = '<div class="nbc21-x123456789">x</div>'
         dark_style = next(k for k, st in S.STYLES.items() if CC.polarity(st["theme"]["colors"]) == "dark")
@@ -214,6 +235,7 @@ class EmbedCssTests(DataDirMixin, SimpleTestCase):
         self.assertNotIn(".nbc21-x123456789.nbc21-x123456789{", ai_context.attach_css(html, ""))        # بی‌سبک ⇒ روشن
 
     def test_preview_page_honours_colours_and_mode(self):
+        """آزمون: «preview page honours colours and mode»"""
         CV.save_record(make_record(contrast={"plan": {"light": "theme", "dark": "dark"}}))
         pv = EM.preview_page("x123456789", colors=DARK, mode="light")
         self.assertIn("--bg:#ffffff", pv["css"])
@@ -229,6 +251,7 @@ NO_IMG = '<div id="c21-root"><section class="p-4"><h2>Big title</h2><p>Some text
 
 
 def _png(path, color, size=(1280, 300)):
+    """تابعِ کمکیِ آزمون: تابعِ «png»"""
     from PIL import Image
     Image.new("RGB", size, color).save(path)
 
@@ -236,6 +259,7 @@ def _png(path, color, size=(1280, 300)):
 def fake_contrast_browser(spec):
     """subprocess.run ِ ساختگی برای rtl_check.py. spec[key] = {ctx: (text_color, bg, occ)} یا 'tiny'؛ rtl.json + فایل‌های <key>~<ctx>.json/png می‌نویسد."""
     def run(cmd, **kw):
+        """تابعِ کمکیِ آزمون: اجرای (متدِ «run»)"""
         d = Path(cmd[2])
         res = {}
         for f in sorted(d.glob("*.html")):
@@ -261,7 +285,14 @@ def fake_contrast_browser(spec):
 
 
 class BrowserContrastGateTests(DataDirMixin, Base):
+    """کلاسِ «BrowserContrastGateTests»
+
+    متدها: convert, run_checks, test_four_contexts_choose_theme_island_or_block,
+    test_tiny_and_overlapping_components_are_closed_with_a_reason,
+    test_pipeline_counts_separate_converted_from_insertable, test_library_is_plain_text_everywhere.
+    """
     def convert(self, cid, title, cats=("pricing-section",)):
+        """تابعِ کمکیِ آزمون: تبدیل (متدِ «convert»)"""
         rec = CV.convert_bundle(cid, {"entry": {"path": "U.tsx", "code": "x"}, "files": {}, "aliases": {}, "roots": [], "source": {"kind": "upstream", "repo": "https://github.com/acme/ui", "license": "MIT"}},
                                 meta={"title": title, "license": "mit", "author": "Acme", "library": "[Acme UI](https://21st.dev/@acme/library/acme-ui)", "cats": list(cats)}, runner=FakeNode(html=NO_IMG))
         CV.save_record(rec)
@@ -270,10 +301,12 @@ class BrowserContrastGateTests(DataDirMixin, Base):
         return rec
 
     def run_checks(self, spec_by_key):
+        """تابعِ کمکیِ آزمون: اجرایِ «checks»"""
         with mock.patch.object(c21_rtl, "available", return_value=(True, "")):
             return c21_rtl.apply(list(spec_by_key), runner=fake_contrast_browser(spec_by_key))
 
     def test_four_contexts_choose_theme_island_or_block(self):
+        """آزمون: «four contexts choose theme island or block»"""
         white = (255, 255, 255)
         a = self.convert("acme/safe", "Safe Pricing Table")
         b = self.convert("acme/white-card", "White Card")             # متنِ سفید روی کارتِ سفید فقط روی پوستهٔ تیره (و جزیرهٔ تیره)
@@ -297,6 +330,7 @@ class BrowserContrastGateTests(DataDirMixin, Base):
         self.assertEqual(ra["rtl"]["v"], c21_rtl.CHECK_VERSION)
 
     def test_tiny_and_overlapping_components_are_closed_with_a_reason(self):
+        """آزمون: «tiny and overlapping components are closed with a reason»"""
         tiny = self.convert("acme/badge", "Badge")
         over = self.convert("acme/action-bar", "Action Bar")
         fine = self.convert("acme/hero", "Hero", ("hero",))
@@ -319,6 +353,7 @@ class BrowserContrastGateTests(DataDirMixin, Base):
         self.assertEqual(self.c.get("/api/v1/studio/c21st/preview/%s/" % tiny["key"]).status_code, 409)
 
     def test_pipeline_counts_separate_converted_from_insertable(self):
+        """آزمون: «pipeline counts separate converted from insertable»"""
         for i, st in enumerate(("ok", "ok", "fail")):
             rec = self.convert("acme/c%d" % i, "C%d" % i)
             rec["rtl"] = {"status": st, "kind": "section"}
@@ -334,6 +369,7 @@ class BrowserContrastGateTests(DataDirMixin, Base):
         self.assertEqual(only_sections["total"], 0)
 
     def test_library_is_plain_text_everywhere(self):
+        """آزمون: «library is plain text everywhere»"""
         rec = self.convert("acme/lib", "Lib")
         self.assertEqual(CV.load_record(rec["key"])["library"], "Acme UI")
         self.assertEqual(CV.load_index()["acme/lib"]["library"], "Acme UI")
@@ -346,7 +382,9 @@ class BrowserContrastGateTests(DataDirMixin, Base):
 # ───────────────────────────── جست‌وجو و فارسی‌کردنِ متن
 
 class PersianSearchTests(DataDirMixin, SimpleTestCase):
+    """مجموعه آزمون‌های «PersianSearchTests» (2 تست)"""
     def seed(self):
+        """تابعِ کمکیِ آزمون: بذرگذاری (متدِ «seed»)"""
         rows = []
         for cid, title, cats, tags in (("a/banner-tiers", "Banner Tiers Pricing Table", ["pricing-section"], ["pricing"]), ("a/faq", "FAQ Accordion", ["accordion"], ["faq"]),
                                        ("a/nav", "Navbar Dock", ["navigation"], []), ("a/btn", "Shiny Button", ["button"], []), ("a/foot", "Footer Links", ["footer"], [])):
@@ -359,6 +397,7 @@ class PersianSearchTests(DataDirMixin, SimpleTestCase):
         c21st.save(rows)
 
     def test_persian_queries_find_english_components(self):
+        """آزمون: «persian queries find english components»"""
         self.seed()
         self.assertIn("pricing", c21st.expand_query("قیمت"))
         self.assertEqual(c21st.expand_query("pricing"), "pricing")                       # متنِ لاتین دست نمی‌خورد
@@ -372,6 +411,7 @@ class PersianSearchTests(DataDirMixin, SimpleTestCase):
         self.assertIn("pricing", c21st.search("قیمت")["query_en"])
 
     def test_kind_filter_and_section_first_order(self):
+        """آزمون: «kind filter and section first order»"""
         self.seed()
         rows = c21st.load()
         rec = CV.load_record(rows[0]["conv"]["key"])
@@ -385,7 +425,14 @@ class PersianSearchTests(DataDirMixin, SimpleTestCase):
 
 
 class TranslateTests(DataDirMixin, Base):
+    """کلاسِ «TranslateTests»
+
+    متدها: test_dictionary_translates_ui_chrome_and_leaves_everything_else,
+    test_ai_translation_returns_the_same_count_or_falls_back_with_a_persian_reason,
+    test_block_endpoint_applies_the_dictionary_and_never_fails_on_ai.
+    """
     def test_dictionary_translates_ui_chrome_and_leaves_everything_else(self):
+        """آزمون: «dictionary translates ui chrome and leaves everything else»"""
         new, n = TR.apply_dictionary(["Get started", "Pricing", "/ mo", "3 projects", "Starter", "Hirael", "pass@1", "$24", "What is your return policy?", "Unlimited projects"])
         self.assertEqual(new[:4], ["شروع کنید", "قیمت‌ها", "/ ماه", "۳ پروژه"])
         self.assertEqual(new[4], "شروع")
@@ -396,6 +443,7 @@ class TranslateTests(DataDirMixin, Base):
         self.assertIsNone(TR.fa_text("Some long marketing sentence nobody translated"))
 
     def test_ai_translation_returns_the_same_count_or_falls_back_with_a_persian_reason(self):
+        """آزمون: «ai translation returns the same count or falls back with a persian reason»"""
         texts = ["Hello there friend", "ok", "Build faster"]
         got, info = TR.ai_translate(texts, complete=lambda s, u: json.dumps({"t": ["سلام دوست من", "باشه"]}, ensure_ascii=False))
         self.assertEqual((got, info["ok"], info["translated"]), (["سلام دوست من", "ok", "باشه"], True, 2))      # «ok» کمتر از سه حرف است ⇒ فرستاده نشد
@@ -405,6 +453,7 @@ class TranslateTests(DataDirMixin, Base):
         self.assertTrue(info["message"])
 
         def boom(system, user):
+            """تابعِ کمکیِ آزمون: تابعِ «boom»"""
             raise RuntimeError("HTTP 402 insufficient credit")
         got, info = TR.ai_translate(texts, complete=boom)
         self.assertEqual(got, texts)                                                      # متیس بی‌اعتبار ⇒ هیچ استثنایی، متنِ اصلی می‌ماند
@@ -413,6 +462,7 @@ class TranslateTests(DataDirMixin, Base):
         self.assertEqual(TR.ai_translate(["۱۲۳", "https://x.io/a.png"])[1]["translated"], 0)
 
     def test_block_endpoint_applies_the_dictionary_and_never_fails_on_ai(self):
+        """آزمون: «block endpoint applies the dictionary and never fails on ai»"""
         rec = CV.convert_bundle("acme/pricing", {"entry": {"path": "U.tsx", "code": "x"}, "files": {}, "aliases": {}, "roots": [], "source": {}},
                                 meta={"title": "Pricing", "license": "mit", "author": "A", "library": "L", "cats": ["pricing-section"]},
                                 runner=FakeNode(html='<div id="c21-root"><section><h2>Pricing</h2><p>Get started</p><p>A long English sentence for you</p></section></div>'))
@@ -437,7 +487,9 @@ class TranslateTests(DataDirMixin, Base):
 # ───────────────────────────── نوعِ محصول، لایه‌های استودیو، قلم‌ها
 
 class ProductRowTests(SimpleTestCase):
+    """مجموعه آزمون‌های «ProductRowTests» (1 تست)"""
     def test_travel_agency_and_photography_briefs_get_a_product_row(self):
+        """آزمون: «travel agency and photography briefs get a product row»"""
         hint = lambda b: ai_context.uiux_hints(b, "landing").get("product", {}).get("type", "")      # noqa: E731
         self.assertEqual(hint("آژانس مسافرتی"), "Travel/Tourism Agency")
         self.assertEqual(hint("وب‌سایت برای استودیوی عکاسی"), "Photography Studio")
@@ -447,7 +499,9 @@ class ProductRowTests(SimpleTestCase):
 
 
 class CompositeFontTests(SimpleTestCase):
+    """مجموعه آزمون‌های «CompositeFontTests» (2 تست)"""
     def test_monospace_and_pixel_fonts_are_bundled_with_open_licences(self):
+        """آزمون: «monospace and pixel fonts are bundled with open licences»"""
         for key in ("plexmono", "pixelfa"):
             self.assertIn(key, T.FONTS)
             for entry in T.FONTS[key]["files"]:
@@ -475,7 +529,9 @@ class CompositeFontTests(SimpleTestCase):
 
 
 class ClassifyTests(SimpleTestCase):
+    """مجموعه آزمون‌های «ClassifyTests» (1 تست)"""
     def test_sections_widgets_and_tiny(self):
+        """آزمون: «sections widgets and tiny»"""
         big = {"chars": 140, "height": 360}
         cl = lambda row, **rec: c21_rtl.classify(row, dict({"title": "", "cats": [], "images": []}, **rec))      # noqa: E731
         self.assertEqual(cl(big, title="Banner Tiers Pricing Table", cats=["pricing-section"]), ("section", ""))

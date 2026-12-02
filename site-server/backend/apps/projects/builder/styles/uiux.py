@@ -71,6 +71,10 @@ def rows(kind):
 
 
 def index():
+    """تابعِ «index»
+
+    خروجی: dict | json.load(…).
+    """
     try:
         with open(os.path.join(DATA_DIR, 'index.json'), encoding='utf-8') as fh:
             return json.load(fh)
@@ -84,6 +88,11 @@ def data():
 
 
 def attribution():
+    """تابعِ «attribution»
+
+    خروجی: dict(source, license, copyright, commit, commit_date, retrieved, mirror…).
+    فراخوانی می‌کند: index, rows.
+    """
     d = index()
     return {'source': d.get('source', ''), 'license': d.get('license', ''), 'copyright': d.get('copyright', ''), 'commit': d.get('commit', ''),
             'commit_date': d.get('commit_date', ''), 'retrieved': d.get('retrieved', ''), 'mirror': d.get('mirror', ''),
@@ -104,6 +113,11 @@ def fold(text):
 
 
 def _words(text):
+    """تابعِ «words»
+
+    ورودی: text؛ خروجی: list.
+    فراخوانی می‌کند: fold.
+    """
     return [w for w in re.split(r'[^\w؀-ۿ]+', fold(text)) if len(w) > 1]
 
 
@@ -121,6 +135,11 @@ def _hay(row, fields):
 
 
 def _score(row, q_words, fields, extra=''):
+    """امتیازدهی (متدِ «score»)
+
+    ورودی: row, q_words, fields, extra=''؛ خروجی: score | int.
+    فراخوانی می‌کند: _hay, fold.
+    """
     hay, first = _hay(row, fields)
     ex = fold(extra)
     hay, first = hay + ' ' + ex, first + ' ' + ex
@@ -153,6 +172,11 @@ def search(kind, query, limit=8, offset=0, where=None, extra=None):
 
 
 def count(kind, query='', where=None, extra=None):
+    """شمارش (متدِ «count»)
+
+    ورودی: kind, query='', where=None, extra=None؛ خروجی: n | len(…).
+    فراخوانی می‌کند: _words, rows, _score.
+    """
     if not _words(query) and not where:
         return len(rows(kind))
     words = _words(query)
@@ -166,6 +190,11 @@ def count(kind, query='', where=None, extra=None):
 
 
 def by_id(kind, key, value):
+    """شناسهٔ «by»
+
+    ورودی: kind, key, value؛ خروجی: None | r.
+    فراخوانی می‌کند: rows.
+    """
     for r in rows(kind):
         if str(r.get(key, '')).lower() == str(value).lower():
             return r

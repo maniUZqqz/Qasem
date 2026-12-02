@@ -1,4 +1,6 @@
-"""Lead intake.
+"""اعتبارسنجیِ ورودیِ فرمِ سرنخ.
+
+Lead intake.
 
 Two rules shape this file:
 
@@ -23,6 +25,7 @@ class LeadCreateSerializer(serializers.ModelSerializer):
     website = serializers.CharField(required=False, allow_blank=True, write_only=True)
 
     class Meta:
+        """تعیینِ مدل و فیلدهای سریالایزر"""
         model = Lead
         fields = [
             "name",
@@ -46,12 +49,22 @@ class LeadCreateSerializer(serializers.ModelSerializer):
         }
 
     def validate_name(self, value: str) -> str:
+        """اعتبارسنجیِ فیلدِ «name» (مقدارِ نادرست ⇒ ValidationError)
+
+        ورودی: value؛ خروجی: str.
+        خطا: ValidationError.
+        """
         value = value.strip()
         if len(value) < 2:
             raise serializers.ValidationError("نام را کامل بنویسید.")
         return value
 
     def validate_message(self, value: str) -> str:
+        """اعتبارسنجیِ فیلدِ «message» (مقدارِ نادرست ⇒ ValidationError)
+
+        ورودی: value؛ خروجی: str.
+        خطا: ValidationError.
+        """
         value = value.strip()
         if len(value) < 10:
             raise serializers.ValidationError(
@@ -78,6 +91,7 @@ class LeadAdminSerializer(serializers.ModelSerializer):
     subject_display = serializers.CharField(source="get_subject_display", read_only=True)
 
     class Meta:
+        """تعیینِ مدل و فیلدهای سریالایزر"""
         model = Lead
         fields = "__all__"
         read_only_fields = ["created_at", "updated_at", "ip", "user_agent"]

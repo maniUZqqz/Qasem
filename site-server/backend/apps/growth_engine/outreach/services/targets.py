@@ -1,4 +1,6 @@
-"""Where do we send the message? The lead's own contact / ticket page found by extraction."""
+"""پیام به کجا می‌رود؟ صفحهٔ تماس/تیکتِ خودِ سرنخ که استخراج یافته است.
+
+Where do we send the message? The lead's own contact / ticket page found by extraction."""
 from __future__ import annotations
 
 from apps.growth_engine.core import normalization as nz
@@ -10,6 +12,10 @@ TICKET_LABEL = "تیکت/پشتیبانی"
 
 
 def _rank(contact: ContactPoint) -> tuple[int, int, int]:
+    """رتبه‌بندی (متدِ «rank»)
+
+    ورودی: contact؛ خروجی: tuple[int, int, int].
+    """
     label = contact.label or ""
     kind_rank = 3 if label.startswith(FORM_LABEL) else 2 if label.startswith(TICKET_LABEL) else 1
     return kind_rank, contact.confidence or 0, -contact.pk
@@ -22,6 +28,12 @@ def pick_target(lead: Lead) -> ContactPoint | None:
 
 
 def target_url(lead: Lead) -> str:
+    """نشانیِ «target»
+
+    ورودی: lead؛ خروجی: str.
+    فراخوانی می‌کند: pick_target.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/outreach/services/preparing.py؛ آزمون‌ها.
+    """
     contact = pick_target(lead)
     return contact.value if contact else ""
 

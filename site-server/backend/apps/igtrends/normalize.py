@@ -1,4 +1,6 @@
-"""One shape for everything that arrives: the node's batch, a pushed batch and an Abagram «abagram-page» JSON export.
+"""یک شکلِ یکسان برای هر چیزی که می‌رسد: دستهٔ نود، دستهٔ push و خروجیِ JSON اباگرام.
+
+One shape for everything that arrives: the node's batch, a pushed batch and an Abagram «abagram-page» JSON export.
 
 The batch format ("nm-ig-batch", version 1) is what the node job `ig.scrape` writes:
 
@@ -32,6 +34,10 @@ class BatchError(ValueError):
 
 
 def _int(value, lo=0, hi=10 ** 13):
+    """تابعِ «int»
+
+    ورودی: value, lo=0, hi=10 ** 13؛ خروجی: v | None.
+    """
     if isinstance(value, bool) or value is None:
         return None
     try:
@@ -42,6 +48,10 @@ def _int(value, lo=0, hi=10 ** 13):
 
 
 def _text(value, limit):
+    """تابعِ «text»
+
+    ورودی: value, limit؛ خروجی: مقدار.
+    """
     return str(value or "")[:limit]
 
 
@@ -66,6 +76,12 @@ def to_epoch(value):
 
 
 def clean_account(raw: dict) -> dict | None:
+    """پاک‌سازیِ «account»
+
+    ورودی: raw؛ خروجی: dict | None.
+    فراخوانی می‌کند: _text, _int, to_epoch.
+    فراخوانی‌شده از: همین فایل: clean_batch, from_abagram_page.
+    """
     name = str((raw or {}).get("username") or "").strip().lstrip("@").lower()
     if not USERNAME_RE.match(name):
         return None
@@ -79,6 +95,12 @@ def clean_account(raw: dict) -> dict | None:
 
 
 def clean_post(raw: dict, default_account: str = "") -> dict | None:
+    """یک پستِ خام را به دیکشنریِ یکدست تبدیل می‌کند؛ ناقص ⇒ None.
+
+    ورودی: raw, default_account=''؛ خروجی: dict | None.
+    فراخوانی می‌کند: to_epoch, _text, _int.
+    فراخوانی‌شده از: همین فایل: clean_batch, from_abagram_page.
+    """
     code = str((raw or {}).get("code") or "").strip()
     name = str(raw.get("account") or default_account or "").strip().lstrip("@").lower()
     taken = to_epoch(raw.get("taken_at") if raw.get("taken_at") is not None else raw.get("taken_iso"))

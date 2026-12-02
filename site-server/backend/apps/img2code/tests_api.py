@@ -33,18 +33,21 @@ SCORES = {"ssim": 0.9123, "pixel_similarity": 0.9301, "editable_share": 0.998, "
 
 
 def png_bytes(w=640, h=480, color=(240, 244, 250)):
+    """تابعِ کمکیِ آزمون: تابعِ «png bytes»"""
     buf = io.BytesIO()
     Image.new("RGB", (w, h), color).save(buf, "PNG")
     return buf.getvalue()
 
 
 def upload(data=None, name="shot.png", ctype="image/png"):
+    """تابعِ کمکیِ آزمون: آپلود (متدِ «upload»)"""
     return SimpleUploadedFile(name, data if data is not None else png_bytes(), content_type=ctype)
 
 
 def fake_runner(calls=None, fail=None):
     """همان فایل‌هایی را می‌نویسد که runner.py می‌نویسد."""
     def fn(args, timeout, mem=0, tick=None):
+        """تابعِ کمکیِ آزمون: تابعِ «fn»"""
         args = [str(a) for a in args]
         if calls is not None:
             calls.append(args)
@@ -81,9 +84,11 @@ def fake_runner(calls=None, fail=None):
 
 
 class Base(APITestCase):
+    """مجموعه آزمون‌های «Base» (0 تست)"""
     databases = {"default", "studio"}          # سایت‌ساز پایگاهِ جدا دارد
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         services._PROBE.update(at=0.0, data=None)
         self.tmp = Path(tempfile.mkdtemp(prefix="nm-img2code-"))
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
@@ -104,9 +109,11 @@ class Base(APITestCase):
         self.addCleanup(p.stop)
 
     def url(self, store, tail=""):
+        """تابعِ کمکیِ آزمون: تابعِ «url»"""
         return "/api/v1/stores/%d/image-to-code/%s" % (store.pk, tail)
 
     def make(self, store, user, **extra):
+        """تابعِ کمکیِ آزمون: ساختن (متدِ «make»)"""
         self.client.force_authenticate(user)
         with self.captureOnCommitCallbacks(execute=True):
             r = self.client.post(self.url(store), {"image": upload(), **extra}, format="multipart")
@@ -115,7 +122,15 @@ class Base(APITestCase):
 
 
 class PermissionTests(Base):
+    """کلاسِ «PermissionTests»
+
+    متدها: test_a_stranger_cannot_see_or_touch_another_stores_conversions,
+    test_anonymous_is_refused, test_a_viewer_can_read_but_not_create_delete_or_cancel,
+    test_history_is_per_store, test_site_draft_is_for_staff_only_even_for_the_stores_owner,
+    test_overview_tells_the_ui_whether_the_site_builder_button_applies.
+    """
     def test_a_stranger_cannot_see_or_touch_another_stores_conversions(self):
+        """آزمون: «a stranger cannot see or touch another stores conversions»"""
         item = self.make(self.store, self.owner)
         self.client.force_authenticate(self.stranger)
         self.assertEqual(self.client.get(self.url(self.store)).status_code, 404)
@@ -126,10 +141,12 @@ class PermissionTests(Base):
         self.assertEqual(self.client.get(self.url(self.other, "%d/" % item["id"])).status_code, 404)
 
     def test_anonymous_is_refused(self):
+        """آزمون: «anonymous is refused»"""
         self.client.force_authenticate(None)
         self.assertIn(self.client.get(self.url(self.store)).status_code, (401, 403))
 
     def test_a_viewer_can_read_but_not_create_delete_or_cancel(self):
+        """آزمون: «a viewer can read but not create delete or cancel»"""
         item = self.make(self.store, self.owner)
         self.client.force_authenticate(self.viewer)
         self.assertEqual(self.client.get(self.url(self.store)).status_code, 200)
@@ -139,6 +156,7 @@ class PermissionTests(Base):
         self.assertEqual(self.client.post(self.url(self.store, "%d/cancel/" % item["id"])).status_code, 403)
 
     def test_history_is_per_store(self):
+        """آزمون: «history is per store»"""
         a = self.make(self.store, self.owner)
         b = self.make(self.other, self.stranger)
         self.client.force_authenticate(self.owner)
@@ -147,6 +165,7 @@ class PermissionTests(Base):
         self.assertNotIn(b["id"], ids)
 
     def test_site_draft_is_for_staff_only_even_for_the_stores_owner(self):
+        """آزمون: «site draft is for staff only even for the stores owner»"""
         item = self.make(self.store, self.owner)
         self.client.force_authenticate(self.owner)
         r = self.client.post(self.url(self.store, "%d/site-draft/" % item["id"]), {}, format="json")
@@ -156,6 +175,7 @@ class PermissionTests(Base):
         self.assertFalse(Project.objects.exists())
 
     def test_overview_tells_the_ui_whether_the_site_builder_button_applies(self):
+        """آزمون: «overview tells the ui whether the site builder button applies»"""
         self.client.force_authenticate(self.owner)
         self.assertFalse(self.client.get(self.url(self.store)).json()["can_draft"])
         self.client.force_authenticate(self.staff)
@@ -163,7 +183,18 @@ class PermissionTests(Base):
 
 
 class CreateTests(Base):
+    """کلاسِ «CreateTests»
+
+    متدها: test_upload_runs_the_whole_pipeline_in_the_background_and_scores_are_persian,
+    test_mode_and_lang_reach_the_runner, test_bad_inputs_are_refused_with_persian_messages,
+    test_url_to_internal_addresses_is_refused_before_any_work,
+    test_url_conversion_takes_the_screenshot_then_reads_the_text_from_the_page,
+    test_runner_failure_is_reported_in_persian_and_the_row_is_failed,
+    test_a_failed_render_keeps_the_code_and_says_so, test_engine_missing_gives_a_clear_503,
+    test_history_cap_and_active_cap, test_again_reuses_the_same_image_with_the_other_mode.
+    """
     def test_upload_runs_the_whole_pipeline_in_the_background_and_scores_are_persian(self):
+        """آزمون: «upload runs the whole pipeline in the background and scores are persian»"""
         item = self.make(self.store, self.owner, mode="exact", lang="fa", title="آزمون")
         self.assertEqual(item["mode"], "exact")
         self.assertEqual(item["lang"], "fa")
@@ -182,6 +213,7 @@ class CreateTests(Base):
         self.assertIn("render", cmds)
 
     def test_mode_and_lang_reach_the_runner(self):
+        """آزمون: «mode and lang reach the runner»"""
         calls = []
         self.runner.side_effect = fake_runner(calls)
         self.make(self.store, self.owner, mode="exact", lang="en")
@@ -190,6 +222,7 @@ class CreateTests(Base):
         self.assertEqual(conv_args[conv_args.index("--lang") + 1], "en")
 
     def test_bad_inputs_are_refused_with_persian_messages(self):
+        """آزمون: «bad inputs are refused with persian messages»"""
         self.client.force_authenticate(self.owner)
         for data, code in ((b"not an image at all", "bad_image"), (png_bytes(20, 20), "small_image")):
             r = self.client.post(self.url(self.store), {"image": upload(data)}, format="multipart")
@@ -207,6 +240,7 @@ class CreateTests(Base):
         self.assertEqual(Conversion.objects.count(), 0)
 
     def test_url_to_internal_addresses_is_refused_before_any_work(self):
+        """آزمون: «url to internal addresses is refused before any work»"""
         self.client.force_authenticate(self.owner)
         for u in ("http://127.0.0.1:8041/admin/", "http://169.254.169.254/latest/", "http://localhost/", "file:///etc/passwd", "https://u:p@example.com/"):
             r = self.client.post(self.url(self.store), {"url": u}, format="json")
@@ -215,6 +249,7 @@ class CreateTests(Base):
         self.assertEqual(Conversion.objects.count(), 0)
 
     def test_url_conversion_takes_the_screenshot_then_reads_the_text_from_the_page(self):
+        """آزمون: «url conversion takes the screenshot then reads the text from the page»"""
         calls = []
         self.runner.side_effect = fake_runner(calls)
         self.client.force_authenticate(self.owner)
@@ -235,6 +270,7 @@ class CreateTests(Base):
         self.assertFalse(any("OCR" in w for w in conv.warnings))
 
     def test_runner_failure_is_reported_in_persian_and_the_row_is_failed(self):
+        """آزمون: «runner failure is reported in persian and the row is failed»"""
         self.runner.side_effect = fake_runner(fail={"convert": {"ok": False, "error": "bad_image", "message": "این فایل تصویرِ قابلِ خواندنی نیست."}})
         item = self.make(self.store, self.owner)
         conv = Conversion.objects.get(pk=item["id"])
@@ -242,6 +278,7 @@ class CreateTests(Base):
         self.assertIn("تصویرِ قابلِ خواندنی نیست", conv.error)
 
     def test_a_failed_render_keeps_the_code_and_says_so(self):
+        """آزمون: «a failed render keeps the code and says so»"""
         self.runner.side_effect = fake_runner(fail={"render": {"ok": False, "error": "render_failed", "message": "نتیجه در مرورگر نمایش داده نشد."}})
         item = self.make(self.store, self.owner)
         conv = Conversion.objects.get(pk=item["id"])
@@ -250,6 +287,7 @@ class CreateTests(Base):
         self.assertFalse(conv.scores and any(s["key"] == "ssim" for s in conv.scores))
 
     def test_engine_missing_gives_a_clear_503(self):
+        """آزمون: «engine missing gives a clear 503»"""
         self.runner.side_effect = fake_runner(fail={"probe": {"ok": True, "mv2code": None}})
         self.client.force_authenticate(self.owner)
         r = self.client.post(self.url(self.store), {"image": upload()}, format="multipart")
@@ -258,6 +296,7 @@ class CreateTests(Base):
         self.assertIn("install-img2code", r.json()["error"]["message"])
 
     def test_history_cap_and_active_cap(self):
+        """آزمون: «history cap and active cap»"""
         self.client.force_authenticate(self.owner)
         with mock.patch.object(services, "HISTORY_CAP", 2):
             self.make(self.store, self.owner)
@@ -272,6 +311,7 @@ class CreateTests(Base):
         self.assertEqual(r.json()["error"]["code"], "too_many_active")
 
     def test_again_reuses_the_same_image_with_the_other_mode(self):
+        """آزمون: «again reuses the same image with the other mode»"""
         item = self.make(self.store, self.owner, mode="responsive")
         self.client.force_authenticate(self.owner)
         with self.captureOnCommitCallbacks(execute=True):
@@ -284,13 +324,23 @@ class CreateTests(Base):
 
 
 class ResultTests(Base):
+    """کلاسِ «ResultTests»
+
+    متدها: setUp, test_files_zip_and_code, test_html_is_only_ever_a_sandboxed_download,
+    test_only_listed_files_are_served_and_no_path_tricks, test_delete_removes_row_and_files,
+    test_cancel_stops_a_queued_job_and_the_runner_is_not_started,
+    test_sweep_fails_stuck_jobs_and_removes_orphan_directories,
+    test_only_one_conversion_runs_at_a_time.
+    """
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         self.item = self.make(self.store, self.owner)
         self.conv = Conversion.objects.get(pk=self.item["id"])
         self.client.force_authenticate(self.owner)
 
     def test_files_zip_and_code(self):
+        """آزمون: «files zip and code»"""
         r = self.client.get(self.url(self.store, "%d/files/original.png" % self.conv.pk))
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r["Content-Type"], "image/png")
@@ -306,6 +356,7 @@ class ResultTests(Base):
         self.assertIn('"role"', code["tree"])
 
     def test_html_is_only_ever_a_sandboxed_download(self):
+        """آزمون: «html is only ever a sandboxed download»"""
         r = self.client.get(self.url(self.store, "%d/files/index.html" % self.conv.pk))
         self.assertEqual(r.status_code, 200)
         self.assertIn("attachment", r["Content-Disposition"])
@@ -313,10 +364,12 @@ class ResultTests(Base):
         self.assertEqual(r["X-Content-Type-Options"], "nosniff")
 
     def test_only_listed_files_are_served_and_no_path_tricks(self):
+        """آزمون: «only listed files are served and no path tricks»"""
         for name in ("..%2F..%2Fsource.png", "passwd", "run.lock", "fonts", "lines.json", "%2e%2e/original.png"):
             self.assertIn(self.client.get(self.url(self.store, "%d/files/%s" % (self.conv.pk, name))).status_code, (404, 301))
 
     def test_delete_removes_row_and_files(self):
+        """آزمون: «delete removes row and files»"""
         d = self.conv.dir
         self.assertTrue(d.exists())
         self.assertEqual(self.client.delete(self.url(self.store, "%d/" % self.conv.pk)).status_code, 204)
@@ -324,6 +377,7 @@ class ResultTests(Base):
         self.assertFalse(d.exists())
 
     def test_cancel_stops_a_queued_job_and_the_runner_is_not_started(self):
+        """آزمون: «cancel stops a queued job and the runner is not started»"""
         c = Conversion.objects.create(store=self.store, state="QUEUED")
         r = self.client.post(self.url(self.store, "%d/cancel/" % c.pk))
         self.assertEqual(r.json()["item"]["state"], "CANCELLED")
@@ -333,6 +387,7 @@ class ResultTests(Base):
         self.runner.assert_not_called()
 
     def test_sweep_fails_stuck_jobs_and_removes_orphan_directories(self):
+        """آزمون: «sweep fails stuck jobs and removes orphan directories»"""
         from datetime import timedelta
         from django.utils import timezone
         stuck = Conversion.objects.create(store=self.store, state="RUNNING")
@@ -348,6 +403,7 @@ class ResultTests(Base):
         self.assertTrue(self.conv.dir.exists())
 
     def test_only_one_conversion_runs_at_a_time(self):
+        """آزمون: «only one conversion runs at a time»"""
         lock = services.RunLock()
         self.assertTrue(lock.acquire())
         try:
@@ -368,9 +424,11 @@ class QueueOrderAndCleanupTests(Base):
     """صف «اولین وارد، اولین خارج»، حذفِ تبدیلِ در حال اجرا بی‌ردِ خطا، و پیش‌نمایشِ سبک."""
 
     def queued(self, n):
+        """تابعِ کمکیِ آزمون: تابعِ «queued»"""
         return [Conversion.objects.create(store=self.store, state="QUEUED") for _ in range(n)]
 
     def test_a_newer_conversion_never_jumps_ahead_of_an_older_waiting_one(self):
+        """آزمون: «a newer conversion never jumps ahead of an older waiting one»"""
         a, b, c = self.queued(3)
         self.assertTrue(services.is_my_turn(a))
         self.assertFalse(services.is_my_turn(b))
@@ -381,6 +439,7 @@ class QueueOrderAndCleanupTests(Base):
         self.assertFalse(services.is_my_turn(c))
 
     def test_a_dead_waiter_does_not_block_the_line_forever(self):
+        """آزمون: «a dead waiter does not block the line forever»"""
         from datetime import timedelta
         from django.utils import timezone
         a, b = self.queued(2)
@@ -388,6 +447,7 @@ class QueueOrderAndCleanupTests(Base):
         self.assertTrue(services.is_my_turn(b))
 
     def test_the_task_waits_while_an_older_one_is_queued_and_says_so(self):
+        """آزمون: «the task waits while an older one is queued and says so»"""
         from celery.exceptions import Retry
         from . import tasks
         a, b = self.queued(2)
@@ -398,10 +458,12 @@ class QueueOrderAndCleanupTests(Base):
         self.assertEqual(b.state, "QUEUED")
 
     def test_queue_position_follows_creation_order(self):
+        """آزمون: «queue position follows creation order»"""
         a, b, c = self.queued(3)
         self.assertEqual([services.queue_position(x) for x in (a, b, c)], [1, 2, 3])
 
     def test_deleting_a_conversion_while_it_runs_ends_quietly(self):
+        """آزمون: «deleting a conversion while it runs ends quietly»"""
         item = self.make(self.store, self.owner)
         conv = Conversion.objects.get(pk=item["id"])
         Conversion.objects.filter(pk=conv.pk).update(state="QUEUED")
@@ -409,6 +471,7 @@ class QueueOrderAndCleanupTests(Base):
         base = fake_runner()
 
         def deleting(args, timeout, mem=0, tick=None):
+            """تابعِ کمکیِ آزمون: تابعِ «deleting»"""
             r = base(args, timeout, mem, tick)
             if args[0] == "convert":
                 services.delete(Conversion.objects.get(pk=conv.pk))          # کاربر وسطِ کار «حذف» را زد
@@ -420,6 +483,9 @@ class QueueOrderAndCleanupTests(Base):
         self.assertFalse(lg.exception.called)
 
     def test_upload_conversion_passes_the_store_name_as_brand_glossary_but_a_url_with_dom_text_does_not(self):
+        """آزمون: «upload conversion passes the store name as brand glossary but a url with dom text does
+        not»
+        """
         calls = []
         self.runner.side_effect = fake_runner(calls)
         self.make(self.store, self.owner)
@@ -437,17 +503,20 @@ class QueueOrderAndCleanupTests(Base):
         self.assertNotIn("--glossary", conv_args)
 
     def test_brand_words_are_clean_and_bounded(self):
+        """آزمون: «brand words are clean and bounded»"""
         c = Conversion(store=Store(name="چغر | مربی هوشمند — Chagher"), source_kind="upload", title="x")
         self.assertEqual(services.brand_words(c)[:3], ["چغر", "مربی", "هوشمند"])
         self.assertLessEqual(len(services.brand_words(Conversion(store=Store(name=" ".join("واژه%d" % i for i in range(40))), source_kind="upload"))), 12)
 
     def test_set_returns_false_for_a_deleted_row_instead_of_raising(self):
+        """آزمون: «set returns false for a deleted row instead of raising»"""
         c = Conversion.objects.create(store=self.store, state="RUNNING")
         ghost = Conversion.objects.get(pk=c.pk)
         c.delete()
         self.assertFalse(services._set(ghost, message="x"))
 
     def test_previews_are_small_webp_and_made_on_demand(self):
+        """آزمون: «previews are small webp and made on demand»"""
         item = self.make(self.store, self.owner)
         conv = Conversion.objects.get(pk=item["id"])
         big = Image.fromarray(np.random.default_rng(1).integers(0, 255, (1600, 1800, 3), dtype=np.uint8))
@@ -464,6 +533,7 @@ class QueueOrderAndCleanupTests(Base):
         self.assertEqual(self.client.get(self.url(self.store, "%d/files/nothing.preview.webp" % conv.pk)).status_code, 404)
 
     def test_a_conversion_made_by_the_pipeline_has_its_previews(self):
+        """آزمون: «a conversion made by the pipeline has its previews»"""
         item = self.make(self.store, self.owner)
         conv = Conversion.objects.get(pk=item["id"])
         self.assertEqual(conv.state, "READY")
@@ -471,13 +541,24 @@ class QueueOrderAndCleanupTests(Base):
         self.assertTrue((conv.out_dir / "rendered.preview.webp").is_file())
 
     def test_a_stranger_cannot_read_previews(self):
+        """آزمون: «a stranger cannot read previews»"""
         item = self.make(self.store, self.owner)
         self.client.force_authenticate(self.stranger)
         self.assertEqual(self.client.get(self.url(self.store, "%d/files/original.preview.webp" % item["id"])).status_code, 404)
 
 
 class SiteDraftTests(Base):
+    """کلاسِ «SiteDraftTests»
+
+    متدها: setUp, draft, test_new_project_gets_page_header_footer_theme_and_stays_a_draft,
+    test_texts_and_colours_reach_the_draft_and_images_go_to_the_media_library, walk,
+    test_existing_bound_project_only_gets_a_new_page_and_keeps_its_theme,
+    test_a_project_not_bound_to_this_store_is_refused,
+    test_not_ready_conversion_cannot_become_a_draft, test_targets_list_only_this_stores_projects,
+    _second_conversion (+2).
+    """
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         self.item = self.make(self.staff_store, self.staff)
         self.conv = Conversion.objects.get(pk=self.item["id"])
@@ -490,9 +571,11 @@ class SiteDraftTests(Base):
         self.client.force_authenticate(self.staff)
 
     def draft(self, **body):
+        """تابعِ کمکیِ آزمون: تابعِ «draft»"""
         return self.client.post(self.url(self.staff_store, "%d/site-draft/" % self.conv.pk), body, format="json")
 
     def test_new_project_gets_page_header_footer_theme_and_stays_a_draft(self):
+        """آزمون: «new project gets page header footer theme and stays a draft»"""
         r = self.draft()
         self.assertEqual(r.status_code, 201, r.content)
         out = r.json()
@@ -518,6 +601,7 @@ class SiteDraftTests(Base):
         self.assertEqual((conv.draft_project_slug, conv.draft_page_id), (p.slug, page.pk))
 
     def test_texts_and_colours_reach_the_draft_and_images_go_to_the_media_library(self):
+        """آزمون: «texts and colours reach the draft and images go to the media library»"""
         out = self.draft().json()
         d = Design.objects.get(page_id=out["page_id"])
         flat = json.dumps(d.draft, ensure_ascii=False)
@@ -530,11 +614,13 @@ class SiteDraftTests(Base):
         self.assertTrue(1 <= n <= out["stats"]["images"])           # تکه‌های هم‌محتوا یک فایل می‌شوند
 
     def walk(self, blocks):
+        """تابعِ کمکیِ آزمون: تابعِ «walk»"""
         for b in blocks:
             yield b
             yield from self.walk(b.get("children") or [])
 
     def test_existing_bound_project_only_gets_a_new_page_and_keeps_its_theme(self):
+        """آزمون: «existing bound project only gets a new page and keeps its theme»"""
         first = self.draft().json()
         theme_before = SiteTheme.objects.get(project__slug=first["project_slug"]).draft
         with self.captureOnCommitCallbacks(execute=True):
@@ -564,6 +650,7 @@ class SiteDraftTests(Base):
         self.assertNotIn("site_header", body)                   # هیچ سربرگِ دومی در بدنه نیست
 
     def test_a_project_not_bound_to_this_store_is_refused(self):
+        """آزمون: «a project not bound to this store is refused»"""
         stranger_project = Project.objects.create(name="دیگری")
         SiteBinding.objects.create(project_slug=stranger_project.slug, store=self.other)
         r = self.draft(project=stranger_project.slug)
@@ -573,12 +660,14 @@ class SiteDraftTests(Base):
         self.assertEqual(r.status_code, 404)
 
     def test_not_ready_conversion_cannot_become_a_draft(self):
+        """آزمون: «not ready conversion cannot become a draft»"""
         c = Conversion.objects.create(store=self.staff_store, state="RUNNING")
         r = self.client.post(self.url(self.staff_store, "%d/site-draft/" % c.pk), {}, format="json")
         self.assertEqual(r.status_code, 409)
         self.assertEqual(r.json()["error"]["code"], "not_ready")
 
     def test_targets_list_only_this_stores_projects(self):
+        """آزمون: «targets list only this stores projects»"""
         first = self.draft().json()
         other = Project.objects.create(name="دیگری")
         SiteBinding.objects.create(project_slug=other.slug, store=self.other)
@@ -587,6 +676,7 @@ class SiteDraftTests(Base):
         self.assertTrue(t[0]["has_header"] and t[0]["has_footer"])          # رابط به کاربر می‌گوید سربرگ/پابرگِ تصویر نمی‌آید
 
     def _second_conversion(self):
+        """تابعِ کمکیِ آزمون: تابعِ «second conversion»"""
         with self.captureOnCommitCallbacks(execute=True):
             again = self.client.post(self.url(self.staff_store, "%d/again/" % self.conv.pk), {}, format="json").json()["item"]
         conv2 = Conversion.objects.get(pk=again["id"])
@@ -633,6 +723,7 @@ class UiDesignTests(Base):
     """«باز کردن در طراحیِ UI»: سندِ UI/UX در استودیوی طراحی (اگر روشن باشد)؛ همان بلوک‌های سایت‌ساز، تصویرها جای‌تصویر، چیزی منتشر نمی‌شود."""
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         self.item = self.make(self.store, self.owner)
         self.conv = Conversion.objects.get(pk=self.item["id"])
@@ -643,9 +734,11 @@ class UiDesignTests(Base):
         self.client.force_authenticate(self.owner)
 
     def ui(self, store=None, conv=None, **body):
+        """تابعِ کمکیِ آزمون: تابعِ «ui»"""
         return self.client.post(self.url(store or self.store, "%d/ui-design/" % (conv or self.conv).pk), body, format="json")
 
     def test_button_is_absent_when_the_design_studio_is_off(self):
+        """آزمون: «button is absent when the design studio is off»"""
         with override_settings(IMG2CODE_UI_DESIGN=False):
             got = self.client.get(self.url(self.store, "%d/" % self.conv.pk)).json()["item"]
             self.assertIsNone(got.get("ui_design"))
@@ -654,6 +747,7 @@ class UiDesignTests(Base):
             self.assertEqual(r.json()["error"]["code"], "no_design_studio")
 
     def test_button_is_offered_when_the_studio_is_on_and_a_doc_is_made_from_the_tree(self):
+        """آزمون: «button is offered when the studio is on and a doc is made from the tree»"""
         from apps.design_studio.models import DesignDoc
         with override_settings(IMG2CODE_UI_DESIGN=True):
             got = self.client.get(self.url(self.store, "%d/" % self.conv.pk)).json()["item"]["ui_design"]
@@ -688,6 +782,7 @@ class UiDesignTests(Base):
         self.assertEqual(out.rev, doc.rev + 1)
 
     def test_asking_twice_opens_the_same_doc_and_new_makes_another(self):
+        """آزمون: «asking twice opens the same doc and new makes another»"""
         from apps.design_studio.models import DesignDoc
         with override_settings(IMG2CODE_UI_DESIGN=True):
             a = self.ui()
@@ -704,6 +799,7 @@ class UiDesignTests(Base):
             self.assertIsNone(again["path"])
 
     def test_permissions_follow_the_studio_content_access(self):
+        """آزمون: «permissions follow the studio content access»"""
         with override_settings(IMG2CODE_UI_DESIGN=True):
             self.client.force_authenticate(self.viewer)
             self.assertEqual(self.ui().status_code, 403)                                  # بیننده نمی‌نویسد
@@ -715,6 +811,7 @@ class UiDesignTests(Base):
             self.assertEqual(self.ui().status_code, 201)                                  # مالک (غیرکارمند) هم می‌تواند: طراحیِ UI مثلِ استودیوست
 
     def test_not_ready_conversion_is_refused_and_nothing_is_published(self):
+        """آزمون: «not ready conversion is refused and nothing is published»"""
         from apps.design_studio.models import DesignDoc
         c = Conversion.objects.create(store=self.store, state="RUNNING")
         with override_settings(IMG2CODE_UI_DESIGN=True):
@@ -728,6 +825,7 @@ class DemoCommandTests(Base):
     """«manage.py img2code_demo --store 34»: نمونهٔ زنده برای مالک؛ فقط پیش‌نویس و ردیفِ تاریخچه می‌سازد."""
 
     def test_demo_command_builds_conversion_site_draft_and_ui_doc_without_publishing(self):
+        """آزمون: «demo command builds conversion site draft and ui doc without publishing»"""
         from io import StringIO
 
         from django.core.management import call_command
@@ -749,6 +847,7 @@ class DemoCommandTests(Base):
         self.assertEqual(DesignDoc.objects.filter(store=self.staff_store).count(), 1)
 
     def test_demo_command_refuses_unknown_store(self):
+        """آزمون: «demo command refuses unknown store»"""
         from django.core.management import CommandError, call_command
         with self.assertRaises(CommandError):
             call_command("img2code_demo", "--store", "999999")
@@ -756,6 +855,7 @@ class DemoCommandTests(Base):
 
 # ───────────────────────────────────────────────────────────────── آزمونِ واقعی (بی‌ماک): runner + mv2code + Tesseract (+ مرورگر)
 def _real_engine() -> dict:
+    """تابعِ کمکیِ آزمون: تابعِ «real engine»"""
     services._PROBE.update(at=0.0, data=None)
     return services.engine_status(refresh=True)
 
@@ -767,10 +867,12 @@ class RealConversionTests(APITestCase):
 
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌بارهٔ کلاسِ آزمون"""
         super().setUpClass()
         cls.eng = _real_engine()
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.tmp = Path(tempfile.mkdtemp(prefix="nm-img2code-real-"))
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.override = override_settings(NM_DATA_DIR=self.tmp / "data", WORKSPACES_ROOT=self.tmp / "work")
@@ -782,6 +884,7 @@ class RealConversionTests(APITestCase):
         self.client.force_authenticate(self.user)
 
     def page_png(self) -> bytes:
+        """تابعِ کمکیِ آزمون: تابعِ «page png»"""
         im = Image.new("RGB", (900, 560), (241, 245, 249))
         d = ImageDraw.Draw(im)
         d.rectangle([0, 0, 900, 70], fill=(255, 255, 255))
@@ -796,6 +899,7 @@ class RealConversionTests(APITestCase):
         return buf.getvalue()
 
     def test_real_small_conversion_end_to_end(self):
+        """آزمون: «real small conversion end to end»"""
         if not self.eng.get("ready") or not self.eng.get("ocr"):
             self.skipTest("mv2code/Tesseract روی این ماشین نیست: %s" % self.eng.get("messages"))
         with self.captureOnCommitCallbacks(execute=True):
@@ -807,6 +911,7 @@ class RealConversionTests(APITestCase):
         roles = []
 
         def walk(n):
+            """تابعِ کمکیِ آزمون: تابعِ «walk»"""
             roles.append(n["role"])
             for c in n.get("children", []):
                 walk(c)
@@ -879,9 +984,11 @@ class ReviewLinesTests(Base):
     ]
 
     def runner_with_review(self, review=None, lines=2, **extra):
+        """تابعِ کمکیِ آزمون: تابعِ «runner with review»"""
         base = fake_runner()
 
         def fn(args, timeout, mem=0, tick=None):
+            """تابعِ کمکیِ آزمون: تابعِ «fn»"""
             res = base(args, timeout, mem, tick)
             if str(args[0]) == "convert":
                 res["report"] = dict(res["report"], review_lines=lines, review=self.REVIEW if review is None else review, **extra)
@@ -894,6 +1001,7 @@ class ReviewLinesTests(Base):
         return self.client.get(self.url(self.store, "%d/" % item["id"])).json()["item"]
 
     def test_ocr_text_keeps_its_doubtful_lines_and_says_so_in_persian(self):
+        """آزمون: «ocr text keeps its doubtful lines and says so in persian»"""
         self.runner.side_effect = self.runner_with_review()
         item = self.fetch(self.make(self.store, self.owner))
         self.assertEqual(item["review"]["count"], 2)
@@ -909,6 +1017,7 @@ class ReviewLinesTests(Base):
         self.assertIn("۲", draft_warn)                          # عددِ فارسی
 
     def test_no_review_for_text_read_from_the_page_itself(self):
+        """آزمون: «no review for text read from the page itself»"""
         self.runner.side_effect = self.runner_with_review()
         self.client.force_authenticate(self.owner)
         with mock.patch("apps.img2code.netguard.socket.getaddrinfo", return_value=[(2, 1, 6, "", ("93.184.216.34", 0))]):
@@ -921,11 +1030,13 @@ class ReviewLinesTests(Base):
         self.assertNotIn("review", {s["key"] for s in conv.scores})
 
     def test_an_older_engine_without_review_data_still_works(self):
+        """آزمون: «an older engine without review data still works»"""
         item = self.fetch(self.make(self.store, self.owner))
         self.assertEqual(item["state"], "READY")
         self.assertNotIn("review", item)
 
     def test_all_clear_gives_no_warning_and_a_good_card(self):
+        """آزمون: «all clear gives no warning and a good card»"""
         self.runner.side_effect = self.runner_with_review(review=[], lines=0)
         item = self.fetch(self.make(self.store, self.owner))
         self.assertNotIn("review", item)
@@ -935,6 +1046,7 @@ class ReviewLinesTests(Base):
         self.assertFalse(any("بررسی کن" in w for w in conv.warnings))
 
     def test_the_report_is_slimmed_and_garbage_is_ignored(self):
+        """آزمون: «the report is slimmed and garbage is ignored»"""
         rows = [{"box": [i, i, 10, 10], "text": "x" * 500, "conf": 0.5, "why": ["conf"] * 9} for i in range(60)] + [{"box": "bad"}, {"text": "no box"}]
         rep = services._slim_report({"ocr": "tesseract", "review_lines": 62, "review": rows, "secret": "no"})
         self.assertEqual(len(rep["review"]), services.REVIEW_KEEP)
@@ -944,6 +1056,7 @@ class ReviewLinesTests(Base):
         self.assertEqual(rep["review_lines"], 62)
 
     def test_review_lines_are_visible_to_members_of_the_store_only(self):
+        """آزمون: «review lines are visible to members of the store only»"""
         self.runner.side_effect = self.runner_with_review()
         item = self.make(self.store, self.owner)
         self.client.force_authenticate(self.viewer)
@@ -952,6 +1065,7 @@ class ReviewLinesTests(Base):
         self.assertEqual(self.client.get(self.url(self.store, "%d/" % item["id"])).status_code, 404)
 
     def test_the_queue_message_uses_persian_digits(self):
+        """آزمون: «the queue message uses persian digits»"""
         from .tasks import run_conversion
         older = Conversion.objects.create(store=self.store, created_by=self.owner, state=Conversion.State.QUEUED)
         newer = Conversion.objects.create(store=self.store, created_by=self.owner, state=Conversion.State.QUEUED)
@@ -969,12 +1083,15 @@ class PastedPictureAlertTests(Base):
     کدِ قابل‌ویرایش کم باشد یا جزءها اندک) هشدارِ قرمزِ فارسی می‌آید، در نتیجه و در پنجرهٔ ساختِ پیش‌نویس؛ تا ۳۰٪ زرد؛ صفحهٔ سالم بی‌هشدار."""
 
     def img_node(self, w=1280, h=1400, x=0, y=0):
+        """تابعِ کمکیِ آزمون: تابعِ «img node»"""
         return {"id": 99, "role": "image", "box": [x, y, w, h], "embedded_raster": True}
 
     def runner_with(self, tree_children=None, editable=None, nodes=None):
+        """تابعِ کمکیِ آزمون: تابعِ «runner with»"""
         base = fake_runner()
 
         def fn(args, timeout, mem=0, tick=None):
+            """تابعِ کمکیِ آزمون: تابعِ «fn»"""
             res = base(args, timeout, mem, tick)
             cmd = str(args[0])
             if cmd == "convert":
@@ -991,10 +1108,12 @@ class PastedPictureAlertTests(Base):
         return fn
 
     def fetch(self, item):
+        """تابعِ کمکیِ آزمون: دریافت (متدِ «fetch»)"""
         self.client.force_authenticate(self.owner)
         return self.client.get(self.url(self.store, "%d/" % item["id"])).json()["item"]
 
     def test_a_page_that_is_one_big_picture_gets_a_red_persian_alert_and_a_weak_card(self):
+        """آزمون: «a page that is one big picture gets a red persian alert and a weak card»"""
         self.runner.side_effect = self.runner_with([self.img_node()])
         item = self.fetch(self.make(self.store, self.owner))
         self.assertEqual(item["state"], "READY")
@@ -1008,6 +1127,7 @@ class PastedPictureAlertTests(Base):
         self.assertEqual(Conversion.objects.get(pk=item["id"]).report["image_share"], 1.0)
 
     def test_the_alert_for_a_url_conversion_does_not_ask_for_the_url_again(self):
+        """آزمون: «the alert for a url conversion does not ask for the url again»"""
         self.runner.side_effect = self.runner_with([self.img_node()])
         self.client.force_authenticate(self.owner)
         with mock.patch("apps.img2code.netguard.socket.getaddrinfo", return_value=[(2, 1, 6, "", ("93.184.216.34", 0))]):
@@ -1019,18 +1139,21 @@ class PastedPictureAlertTests(Base):
         self.assertIn("حالتِ دیگر", item["alert"]["text"])
 
     def test_a_healthy_page_has_no_alert_and_a_good_card(self):
+        """آزمون: «a healthy page has no alert and a good card»"""
         item = self.fetch(self.make(self.store, self.owner))
         self.assertIsNone(item["alert"])
         card = {s["key"]: s for s in item["scores"]}["image_share"]
         self.assertEqual((card["verdict"], card["value"]), ("good", 0.0))
 
     def test_between_fifteen_and_thirty_percent_is_a_yellow_note(self):
+        """آزمون: «between fifteen and thirty percent is a yellow note»"""
         self.runner.side_effect = self.runner_with([self.img_node(w=1280, h=400)])        # 1280x400 از 1280x1400 ≈ ۲۹٪
         item = self.fetch(self.make(self.store, self.owner))
         self.assertEqual(item["alert"]["level"], "warn")
         self.assertIn("۲۹٪", item["alert"]["text"])
 
     def test_low_editable_share_or_very_few_parts_are_red_too(self):
+        """آزمون: «low editable share or very few parts are red too»"""
         self.runner.side_effect = self.runner_with(editable=0.12)
         item = self.fetch(self.make(self.store, self.owner))
         self.assertEqual(item["alert"]["level"], "bad")
@@ -1041,6 +1164,7 @@ class PastedPictureAlertTests(Base):
         self.assertIn("فقط ۳ جزء", item["alert"]["text"])
 
     def test_measure_is_the_union_of_picture_boxes_and_ignores_garbage(self):
+        """آزمون: «measure is the union of picture boxes and ignores garbage»"""
         d = Path(tempfile.mkdtemp(prefix="nm-img2code-share-"))
         self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         tree = {"role": "page", "box": [0, 0, 1000, 1000], "width": 1000, "height": 1000, "children": [
@@ -1057,6 +1181,7 @@ class PastedPictureAlertTests(Base):
         self.assertIsNone(services.measure_image_share(f))
 
     def test_the_alert_belongs_to_members_only(self):
+        """آزمون: «the alert belongs to members only»"""
         self.runner.side_effect = self.runner_with([self.img_node()])
         item = self.make(self.store, self.owner)
         self.client.force_authenticate(self.viewer)
@@ -1065,6 +1190,7 @@ class PastedPictureAlertTests(Base):
         self.assertEqual(self.client.get(self.url(self.store, "%d/" % item["id"])).status_code, 404)
 
     def test_an_older_conversion_without_the_measure_has_no_alert(self):
+        """آزمون: «an older conversion without the measure has no alert»"""
         conv = Conversion.objects.create(store=self.store, created_by=self.owner, state=Conversion.State.READY, report={"nodes": 30, "size": [1280, 1400]}, raw_scores={"editable_share": 0.99})
         self.client.force_authenticate(self.owner)
         item = self.client.get(self.url(self.store, "%d/" % conv.pk)).json()["item"]
@@ -1075,6 +1201,7 @@ class ProcessCapTests(APITestCase):
     """سقفِ زمان/حافظه و لغو روی پردازهٔ واقعی (با یک runner ِ ساختگی که می‌خوابد یا حافظه می‌خورد؛ بدونِ نیاز به موتور)."""
 
     def dummy(self, body):
+        """تابعِ کمکیِ آزمون: تابعِ «dummy»"""
         root = Path(tempfile.mkdtemp(prefix="nm-img2code-dummy-"))
         self.addCleanup(shutil.rmtree, root, ignore_errors=True)
         (root / "apps" / "img2code").mkdir(parents=True)
@@ -1084,6 +1211,7 @@ class ProcessCapTests(APITestCase):
         return root
 
     def test_time_cap_kills_the_process(self):
+        """آزمون: «time cap kills the process»"""
         import time
         root = self.dummy(SLEEPER)
         t0 = time.monotonic()
@@ -1094,6 +1222,7 @@ class ProcessCapTests(APITestCase):
         self.assertIn("زمان", res["message"])
 
     def test_memory_cap_stops_a_runaway_process(self):
+        """آزمون: «memory cap stops a runaway process»"""
         if services.fcntl is None:
             self.skipTest("فقط لینوکس")
         root = self.dummy(HOG)
@@ -1103,6 +1232,7 @@ class ProcessCapTests(APITestCase):
         self.assertIn(res["error"], ("crashed", "killed"))
 
     def test_cancel_tick_kills_the_process(self):
+        """آزمون: «cancel tick kills the process»"""
         import time
         root = self.dummy(SLEEPER)
         t0 = time.monotonic()
@@ -1112,6 +1242,7 @@ class ProcessCapTests(APITestCase):
         self.assertEqual(res["error"], "cancelled")
 
     def test_result_line_is_parsed_even_with_log_noise(self):
+        """آزمون: «result line is parsed even with log noise»"""
         root = self.dummy(NOISY)
         with mock.patch.object(services, "BACKEND_DIR", root):
             self.assertEqual(services.run_process(["probe"], timeout=30), {"ok": True, "n": 3})

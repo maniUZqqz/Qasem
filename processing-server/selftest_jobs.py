@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Node-side kinds of the automatic acceptance run (agent 2.11): small real jobs that prove the GPU path of this computer.
+"""انواعِ کارِ نودیِ آزمونِ پذیرشِ خودکار: کارهای کوچکِ واقعی که مسیرِ GPU این کامپیوتر را ثابت
+می‌کنند.
+
+Node-side kinds of the automatic acceptance run (agent 2.11): small real jobs that prove the GPU path of this computer.
 
   selftest.gpu     nvidia-smi sees the card, driver >= 527, VRAM, torch.cuda in every environment that has torch,
                    onnxruntime GPU provider in the node environment, the ffmpeg that would be used          -> gpu.json
@@ -22,6 +25,11 @@ KINDS = ("selftest.gpu", "selftest.ffmpeg")
 
 
 def _venv_pythons(data):
+    """تابعِ «venv pythons»
+
+    ورودی: data؛ خروجی: out.
+    فراخوانی‌شده از: همین فایل: h_gpu.
+    """
     out = []
     for d in sorted(glob.glob(os.path.join(data, "venvs", "*"))):
         py = gpu.venv_python(d)
@@ -31,6 +39,13 @@ def _venv_pythons(data):
 
 
 def h_gpu(job, agent):
+    """خودآزماییِ GPU: دستگاهِ قابلِ استفاده را می‌سنجد و گزارش می‌دهد.
+
+    ورودی: job, agent؛ خروجی: dict(primary, engine, device, device_note).
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: _venv_pythons.
+    فراخوانی‌شده از: همین فایل: install.
+    """
     t0 = time.time()
     rep = gpu.node_gpu_report(agent.DATA)
     rep["envs"] = {}
@@ -56,6 +71,13 @@ def h_gpu(job, agent):
 
 
 def h_ffmpeg(job, agent):
+    """خودآزماییِ ffmpeg: کدگذار/دستگاه را می‌سنجد و نتیجه را برمی‌گرداند.
+
+    ورودی: job, agent؛ خروجی: dict(primary, engine, device, device_note, encoder).
+    اثر جانبی: اجرای فرایندِ خارجی، نوشتن/تغییرِ فایل یا پوشه.
+    خطا: JobError.
+    فراخوانی‌شده از: همین فایل: install.
+    """
     ff, rep = gpu.best_ffmpeg(agent.DATA)
     if not ff:
         raise agent.JobError("ffmpeg was not found on this node", retryable=False)
@@ -88,5 +110,10 @@ def h_ffmpeg(job, agent):
 
 
 def install(agent):
+    """نصب (متدِ «install»)
+
+    ورودی: agent.
+    فراخوانی می‌کند: h_gpu, h_ffmpeg.
+    """
     agent.HANDLERS["selftest.gpu"] = lambda job: h_gpu(job, agent)
     agent.HANDLERS["selftest.ffmpeg"] = lambda job: h_ffmpeg(job, agent)

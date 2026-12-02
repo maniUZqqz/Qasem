@@ -1,4 +1,6 @@
-"""Bulk actions on selected leads: a handful of queries, whatever the selection size."""
+"""عملیاتِ دسته‌ایِ روی سرنخ‌های انتخاب‌شده با تعدادِ ثابتی پرس‌وجو.
+
+Bulk actions on selected leads: a handful of queries, whatever the selection size."""
 from __future__ import annotations
 
 from django.db import transaction

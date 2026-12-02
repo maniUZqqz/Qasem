@@ -1,4 +1,6 @@
-"""Messages arriving from outside. The half of the inbox that never existed.
+"""پیام‌هایی که از بیرون می‌رسند: اعتبارسنجیِ فرستنده و تبدیل به گفتگوی صندوقِ ورودی.
+
+Messages arriving from outside. The half of the inbox that never existed.
 
 `services/publishing/channels.py` has said `can_receive=True` for Telegram
 since it was written, and **nothing implemented it**. Messages only ever
@@ -151,6 +153,10 @@ class Inbound:
     __slots__ = ("external_id", "thread_id", "sender_id", "name", "text", "image")
 
     def __init__(self, *, external_id, thread_id, sender_id, name, text, image=None):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: external_id, thread_id, sender_id, name, text, image=None.
+        """
         self.external_id = str(external_id)
         self.thread_id = str(thread_id)
         self.sender_id = str(sender_id)
@@ -176,6 +182,11 @@ def parse(channel: str, payload: dict) -> list[Inbound]:
 
 
 def _telegram(payload: dict) -> list[Inbound]:
+    """بارِ webhookِ تلگرام را به فهرستی از پیام‌های ورودیِ یکدست (Inbound) تبدیل می‌کند.
+
+    ورودی: payload؛ خروجی: list[Inbound].
+    فراخوانی می‌کند: _telegram_image.
+    """
     message = payload.get("message") or payload.get("edited_message") or {}
     text = (message.get("text") or message.get("caption") or "").strip()
     chat = message.get("chat") or {}

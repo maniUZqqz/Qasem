@@ -1,4 +1,6 @@
-"""«Who is waiting for an answer?» - one definition, used by every number on screen.
+"""«چه کسی منتظرِ جواب است؟»: یک تعریف که همهٔ عددهای صفحه استفاده می‌کنند.
+
+«Who is waiting for an answer?» - one definition, used by every number on screen.
 
 The inbox's «منتظر پاسخ» tab, the «بدون مسئول» tab, the Team page tiles and
 `stats/` all answered this question in their own way (a thread stayed «waiting»

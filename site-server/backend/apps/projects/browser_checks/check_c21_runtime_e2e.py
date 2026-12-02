@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Real-browser end-to-end check of the PUBLISHED page of interactive 21st.dev parts (round 5, 2026-11-18).
+"""بررسیِ سرتاسریِ مرورگری صفحهٔ منتشرشدهٔ بخش‌های تعاملیِ 21st.dev.
+
+Real-browser end-to-end check of the PUBLISHED page of interactive 21st.dev parts (round 5, 2026-11-18).
 
 The converted parts are static HTML; the site's tiny runtime (builder/c21_runtime.py) makes accordions, tabs, switches and banners work on the published site. This script builds
 the page exactly as publishing does (``chagher_draft.static_page`` with ``canvas=False``: renderer + Django template rendering of the block HTML), opens it in Chromium and
@@ -89,10 +91,20 @@ json.dump(res, open(os.path.join(d, '__result.json'), 'w'))
 
 
 def arg(name, default=None):
+    """تابعِ «arg»
+
+    ورودی: name, default=None؛ خروجی: مقدار.
+    """
     return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else default
 
 
 def main():
+    """آزمونِ سرتاسریِ زمانِ اجرای کامپوننت‌های c21 در مرورگر (با --ids)؛ تعدادِ خطاها را چاپ می‌کند.
+
+    خروجی: int.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه، اجرای فرایندِ خارجی.
+    فراخوانی می‌کند: arg.
+    """
     ids = [x for x in (arg("--ids") or ",".join(DEFAULT_IDS)).split(",") if x]
     style = arg("--style", "dark-luxury")
     idx = CV.load_index()

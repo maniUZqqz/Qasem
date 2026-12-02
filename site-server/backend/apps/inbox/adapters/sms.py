@@ -1,4 +1,6 @@
-"""SMS through the owner's paired phones (`apps.mobile`).
+"""پیامک از طریقِ گوشی‌های جفت‌شدهٔ مالک (apps.mobile).
+
+SMS through the owner's paired phones (`apps.mobile`).
 
 Sending queues a message on the phone gateway; a phone claims it and sends from
 its SIM, so "delivered" here means *queued*, and the connect page says so. The
@@ -11,6 +13,10 @@ from .base import Adapter, Health, SendResult
 
 
 class SmsAdapter(Adapter):
+    """آداپتورِ پیامک: ارسال و سلامتِ سرویس.
+
+    متدها: send, health.
+    """
     key = "SMS"
     slug = "sms"
     title = "پیامک"
@@ -20,6 +26,10 @@ class SmsAdapter(Adapter):
     max_chars = 480
 
     def send(self, to: str, text: str) -> SendResult:
+        """ارسال (متدِ «send»)
+
+        ورودی: to, text؛ خروجی: SendResult.
+        """
         problem = self.too_long(text)
         if problem:
             return SendResult(False, problem)
@@ -34,6 +44,10 @@ class SmsAdapter(Adapter):
         return SendResult(True, "", str(message.uid))
 
     def health(self) -> Health:
+        """تابعِ «health»
+
+        خروجی: Health.
+        """
         from apps.inbox import sms_gateway
 
         store = getattr(self.connection, "store", None)

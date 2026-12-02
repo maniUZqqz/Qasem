@@ -22,16 +22,33 @@ MAX_IMG_SIDE = 2200
 
 
 def _hex(c: str) -> str:
+    """تابعِ «hex»
+
+    ورودی: c؛ خروجی: str.
+    """
     return colors.norm(c).lstrip("#").upper()
 
 
 def _x(s) -> str:
+    """تابعِ «x»
+
+    ورودی: s؛ خروجی: str.
+    """
     return escape(str(s), {'"': "&quot;"})
 
 
 class Deck:
+    """سازندهٔ فایلِ PowerPoint (اندازهٔ اسلاید و تبدیلِ واحد به EMU).
+
+    متدها: emu.
+    """
     def __init__(self, width: float, height: float, unit: str, *, title: str = "", author: str = "NMarketing", rtl: bool = True, accent: str = "#126f85",
                  body_font: str = "vazirmatn", head_font: str = "vazirmatn"):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: width, height, unit, title='', author='NMarketing', rtl=True, accent='#126f85',
+        body_font='vazirmatn'….
+        """
         self.unit = unit
         self.k = 36000.0 if unit == "mm" else 6350.0                  # EMU بر واحدِ صحنه
         self.pt = (72.0 / 25.4) if unit == "mm" else 0.5               # پوینت بر واحدِ صحنه
@@ -42,12 +59,22 @@ class Deck:
         self.media: dict[str, bytes] = {}
 
     def emu(self, v: float) -> int:
+        """تابعِ «emu»
+
+        ورودی: v؛ خروجی: int.
+        """
         return int(round(v * self.k))
 
 
 # ───────────────────────────── عنصرها
 
 def _fill_xml(fill, opacity: float = 1.0) -> str:
+    """پرکردنِ «xml»
+
+    ورودی: fill, opacity=1.0؛ خروجی: str.
+    فراخوانی می‌کند: _hex.
+    فراخوانی‌شده از: همین فایل: _shape, _text, _bg_xml.
+    """
     if not fill:
         return "<a:noFill/>"
     if isinstance(fill, dict):
@@ -65,6 +92,12 @@ def _fill_xml(fill, opacity: float = 1.0) -> str:
 
 
 def _ln_xml(d: Deck, stroke, dash=None) -> str:
+    """تابعِ «ln xml»
+
+    ورودی: d, stroke, dash=None؛ خروجی: str.
+    فراخوانی می‌کند: _hex.
+    فراخوانی‌شده از: همین فایل: _shape, _line, _picture.
+    """
     if not stroke or not stroke.get("w"):
         return "<a:ln><a:noFill/></a:ln>"
     ds = '<a:prstDash val="dash"/>' if dash else ""
@@ -72,6 +105,12 @@ def _ln_xml(d: Deck, stroke, dash=None) -> str:
 
 
 def _shadow_xml(d: Deck, sh) -> str:
+    """تابعِ «shadow xml»
+
+    ورودی: d, sh؛ خروجی: str.
+    فراخوانی می‌کند: _hex.
+    فراخوانی‌شده از: همین فایل: _shape, _picture.
+    """
     if not sh or sh.get("opacity", 0) <= 0:
         return ""
     dist = math.hypot(sh.get("dx", 0), sh.get("dy", 0))
@@ -81,17 +120,33 @@ def _shadow_xml(d: Deck, sh) -> str:
 
 
 class SlideBuilder:
+    """سازندهٔ XML یک اسلاید (شناسه‌ها و رابطه‌ها).
+
+    متدها: sid, rel, hlink.
+    """
     def __init__(self, deck: Deck, index: int):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: deck, index.
+        """
         self.d, self.i = deck, index
         self.shapes: list[str] = []
         self.rels: list[tuple[str, str, str, bool]] = []          # (rId، type، target، external)
         self.next_id = 2
 
     def sid(self) -> int:
+        """تابعِ «sid»
+
+        خروجی: int.
+        """
         self.next_id += 1
         return self.next_id
 
     def rel(self, typ: str, target: str, external: bool = False) -> str:
+        """تابعِ «rel»
+
+        ورودی: typ, target, external=False؛ خروجی: str.
+        """
         for rid, t, tg, ext in self.rels:
             if t == typ and tg == target:
                 return rid
@@ -100,6 +155,11 @@ class SlideBuilder:
         return rid
 
     def hlink(self, link: dict | None, page_ids: dict[str, int]) -> str:
+        """تابعِ «hlink»
+
+        ورودی: link, page_ids؛ خروجی: str.
+        فراخوانی می‌کند: self.rel.
+        """
         if not link:
             return ""
         if link.get("url"):
@@ -113,11 +173,21 @@ class SlideBuilder:
 
 
 def _xfrm(d: Deck, e: dict, tag: str = "a:xfrm") -> str:
+    """تابعِ «xfrm»
+
+    ورودی: d, e, tag='a:xfrm'؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: _shape, _picture, _text.
+    """
     rot = f' rot="{int(round(float(e["rot"]) * 60000))}"' if e.get("rot") else ""
     return (f'<{tag}{rot}><a:off x="{d.emu(e["x"])}" y="{d.emu(e["y"])}"/><a:ext cx="{max(1, d.emu(e["w"]))}" cy="{max(1, d.emu(e["h"]))}"/></{tag}>')
 
 
 def _geom(d: Deck, e: dict, kind: str) -> str:
+    """تابعِ «geom»
+
+    ورودی: d, e, kind؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: _shape, _picture.
+    """
     if kind == "ellipse":
         return '<a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom>'
     rs = render_png._radii(e.get("radius", 0), e["w"], e["h"])
@@ -128,6 +198,11 @@ def _geom(d: Deck, e: dict, kind: str) -> str:
 
 
 def _shape(sb: SlideBuilder, e: dict, page_ids: dict) -> None:
+    """تابعِ «shape»
+
+    ورودی: sb, e, page_ids؛ خروجی: None.
+    فراخوانی می‌کند: _x, _xfrm, _geom, _fill_xml, _ln_xml, _shadow_xml.
+    """
     d = sb.d
     i = sb.sid()
     kind = "ellipse" if e["type"] == "ellipse" else "rect"
@@ -140,6 +215,11 @@ def _shape(sb: SlideBuilder, e: dict, page_ids: dict) -> None:
 
 
 def _line(sb: SlideBuilder, e: dict) -> None:
+    """تابعِ «line»
+
+    ورودی: sb, e؛ خروجی: None.
+    فراخوانی می‌کند: _x, _ln_xml.
+    """
     d = sb.d
     i = sb.sid()
     x, y, w, h = e["x"], e["y"], e["w"], e["h"]
@@ -151,6 +231,12 @@ def _line(sb: SlideBuilder, e: dict) -> None:
 
 
 def _picture(sb: SlideBuilder, e: dict, src: images.ImageSource, page_ids: dict) -> None:
+    """عنصرِ تصویر را به XMLِ اسلاید تبدیل می‌کند.
+
+    ورودی: sb, e, src, page_ids؛ خروجی: None.
+    فراخوانی می‌کند: _x, _shape, _xfrm, _geom, _ln_xml, _shadow_xml.
+    فراخوانی‌شده از: همین فایل: add_slide.
+    """
     d = sb.d
     im = src.open(e.get("src", ""), MAX_IMG_SIDE)
     if im is None:
@@ -184,6 +270,11 @@ def _picture(sb: SlideBuilder, e: dict, src: images.ImageSource, page_ids: dict)
 
 
 def _text(sb: SlideBuilder, e: dict, page_ids: dict) -> None:
+    """عنصرِ متن را به XMLِ اسلاید (با قالبِ هر بخش) تبدیل می‌کند.
+
+    ورودی: sb, e, page_ids؛ خروجی: None.
+    فراخوانی می‌کند: _fill_xml, _shape, _x, _xfrm.
+    """
     d = sb.d
     lay = e.get("lay")
     if not lay or not str(e.get("text", "")).strip():
@@ -232,6 +323,12 @@ def _text(sb: SlideBuilder, e: dict, page_ids: dict) -> None:
 # ───────────────────────────── بسته
 
 def add_slide(deck: Deck, page: dict, src: images.ImageSource, *, page_ids: dict[str, int], notes: str = "") -> None:
+    """افزودنِ «slide»
+
+    ورودی: deck, page, src, page_ids, notes=''؛ خروجی: None.
+    فراخوانی می‌کند: _shape, _line, _picture, _text.
+    فراخوانی‌شده از: همین فایل: build_pptx.
+    """
     sb = SlideBuilder(deck, len(deck.slides) + 1)
     for e in page["elements"]:
         if e.get("hidden"):
@@ -249,12 +346,24 @@ def add_slide(deck: Deck, page: dict, src: images.ImageSource, *, page_ids: dict
 
 
 def _bg_xml(bg) -> str:
+    """تابعِ «bg xml»
+
+    ورودی: bg؛ خروجی: str.
+    فراخوانی می‌کند: _fill_xml.
+    فراخوانی‌شده از: همین فایل: _slide_xml.
+    """
     if not bg:
         return '<p:bg><p:bgPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>'
     return f"<p:bg><p:bgPr>{_fill_xml(bg)}<a:effectLst/></p:bgPr></p:bg>"
 
 
 def _slide_xml(sl: dict) -> str:
+    """تابعِ «slide xml»
+
+    ورودی: sl؛ خروجی: str.
+    فراخوانی می‌کند: _x, _bg_xml.
+    فراخوانی‌شده از: همین فایل: save.
+    """
     sb: SlideBuilder = sl["sb"]
     return (f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<p:sld {NS}><p:cSld name="{_x(sl["page"].get("name", ""))}">{_bg_xml(sl["page"].get("bg"))}<p:spTree>'
             f'<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/>'
@@ -263,11 +372,23 @@ def _slide_xml(sl: dict) -> str:
 
 
 def _rels_xml(items: list[tuple[str, str, str, bool]]) -> str:
+    """تابعِ «rels xml»
+
+    ورودی: items؛ خروجی: str.
+    فراخوانی می‌کند: _x.
+    فراخوانی‌شده از: همین فایل: save.
+    """
     rows = "".join(f'<Relationship Id="{rid}" Type="{typ}" Target="{_x(tg)}"{" TargetMode=" + chr(34) + "External" + chr(34) if ext else ""}/>' for rid, typ, tg, ext in items)
     return f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">{rows}</Relationships>'
 
 
 def _theme_xml(deck: Deck, name: str = "NM") -> str:
+    """تابعِ «theme xml»
+
+    ورودی: deck, name='NM'؛ خروجی: str.
+    فراخوانی می‌کند: _hex.
+    فراخوانی‌شده از: همین فایل: save.
+    """
     a = _hex(deck.accent)
     sec = _hex(colors.darken(deck.accent, 0.35))
     return f'''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -275,6 +396,11 @@ def _theme_xml(deck: Deck, name: str = "NM") -> str:
 
 
 def _master_xml() -> str:
+    """تابعِ «master xml»
+
+    خروجی: str.
+    فراخوانی‌شده از: همین فایل: save.
+    """
     lvl = '<a:lvl1pPr algn="r" rtl="1" defTabSz="914400"><a:defRPr sz="1800"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:cs typeface="+mn-cs"/></a:defRPr></a:lvl1pPr>'
     return (f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<p:sldMaster {NS}><p:cSld><p:bg><p:bgRef idx="1001"><a:schemeClr val="bg1"/></p:bgRef></p:bg><p:spTree>'
             f'<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>'
@@ -283,11 +409,21 @@ def _master_xml() -> str:
 
 
 def _layout_xml() -> str:
+    """تابعِ «layout xml»
+
+    خروجی: str.
+    فراخوانی‌شده از: همین فایل: save.
+    """
     return (f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<p:sldLayout {NS} type="blank" preserve="1"><p:cSld name="Blank"><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>'
             f'<p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>')
 
 
 def _notes_master_xml(deck: Deck) -> str:
+    """تابعِ «notes master xml»
+
+    ورودی: deck؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: save.
+    """
     return (f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<p:notesMaster {NS}><p:cSld><p:bg><p:bgRef idx="1001"><a:schemeClr val="bg1"/></p:bgRef></p:bg><p:spTree>'
             f'<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>'
             f'<p:sp><p:nvSpPr><p:cNvPr id="2" name="Slide Image Placeholder 1"/><p:cNvSpPr><a:spLocks noGrp="1" noRot="1" noChangeAspect="1"/></p:cNvSpPr><p:nvPr><p:ph type="sldImg" idx="2"/></p:nvPr></p:nvSpPr>'
@@ -300,6 +436,12 @@ def _notes_master_xml(deck: Deck) -> str:
 
 
 def _notes_xml(text: str) -> str:
+    """تابعِ «notes xml»
+
+    ورودی: text؛ خروجی: str.
+    فراخوانی می‌کند: _x.
+    فراخوانی‌شده از: همین فایل: save.
+    """
     paras = "".join(f'<a:p><a:pPr algn="r" rtl="1"/><a:r><a:rPr lang="fa-IR" dirty="0"/><a:t>{_x(t)}</a:t></a:r></a:p>' for t in (text.split("\n") if text else [""]))
     return (f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<p:notes {NS}><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>'
             f'<p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>'
@@ -309,6 +451,11 @@ def _notes_xml(text: str) -> str:
 
 
 def save(deck: Deck) -> bytes:
+    """فایلِ pptx (zip از XMLها) را می‌سازد و bytes برمی‌گرداند.
+
+    ورودی: deck؛ خروجی: bytes.
+    فراخوانی می‌کند: _x, _rels_xml, _theme_xml, _master_xml, _layout_xml, _notes_master_xml….
+    """
     n = len(deck.slides)
     ct = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
           '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'

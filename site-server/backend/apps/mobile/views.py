@@ -1,4 +1,7 @@
-"""The mobile API (/api/v1/mobile/…): endpoints used by the phone (device token) and, where noted, by the panel (staff login)."""
+"""APIِ موبایل (/api/v1/mobile/…): نقطه‌هایی که گوشی (با توکنِ دستگاه) و در جاهای مشخص پنل (کارمند)
+استفاده می‌کند.
+
+The mobile API (/api/v1/mobile/…): endpoints used by the phone (device token) and, where noted, by the panel (staff login)."""
 from __future__ import annotations
 
 import logging
@@ -22,6 +25,10 @@ API_VERSION = 1
 
 
 def _limit(request, default=30, cap=100):
+    """تابعِ «limit»
+
+    ورودی: request, default=30, cap=100؛ خروجی: tuple(2).
+    """
     try:
         limit = max(1, min(int(request.query_params.get("limit") or default), cap))
         offset = max(0, int(request.query_params.get("offset") or 0))
@@ -31,6 +38,10 @@ def _limit(request, default=30, cap=100):
 
 
 def settings_payload(s: MobileSettings) -> dict:
+    """محتوایِ «settings»
+
+    ورودی: s؛ خروجی: dict.
+    """
     return {
         "sms_enabled": s.sms_enabled, "forward_incoming_sms": s.forward_incoming_sms,
         "calls_upload_enabled": s.calls_upload_enabled, "asr_enabled": s.asr_enabled,
@@ -40,23 +51,48 @@ def settings_payload(s: MobileSettings) -> dict:
 
 
 def device_dict(d: MobileDevice) -> dict:
+    """دیکشنریِ «device»
+
+    ورودی: d؛ خروجی: dict.
+    فراخوانی‌شده از: فایل‌های دیگر: mobile/views_admin.py.
+    """
     return {"uid": str(d.uid), "name": d.name, "model": d.model, "android_version": d.android_version, "app_version": d.app_version,
             "created_at": d.created_at, "last_seen_at": d.last_seen_at, "sms_enabled": d.sms_enabled,
             "user": {"id": d.user_id, "username": d.user.get_username()}}
 
 
 def user_dict(u) -> dict:
+    """دیکشنریِ «user»
+
+    ورودی: u؛ خروجی: dict.
+    """
     return {"id": u.pk, "username": u.get_username(), "display_name": u.get_full_name() or u.get_username()}
 
 
 # ------------------------------------------------------------------ pairing
 
 class PairView(MobileAPIView):
+    """ViewSet/APIِ «PairView»
+
+    متدها: post.
+    مسیر: POST /api/v1/mobile/pair/.
+    permission_classes = [AllowAny].
+    """
     authentication_classes = []
     permission_classes = [AllowAny]
     throttle_classes = [PairThrottle]
 
     def post(self, request):
+        """جفت‌سازیِ گوشی با حسابِ کاربر با کدِ یک‌بارمصرف؛ MobileDevice می‌سازد و توکنِ دستگاه را
+        برمی‌گرداند.
+
+        مسیر: POST /api/v1/mobile/pair/.
+        ورودی: request؛ خروجی: Response(…).
+        مدل‌ها ⇐ نوشتن: MobileDevice.
+        اثر جانبی: نوشتن در کش، نوشتن در دیتابیس.
+        خطا: MobileError.
+        فراخوانی می‌کند: device_dict, user_dict, settings_payload.
+        """
         data = request.data
         require_fields(data, "username", "password", "device_name", "install_id")
         username = str(data["username"]).strip()
@@ -92,9 +128,21 @@ class PairView(MobileAPIView):
 
 
 class MeView(MobileAPIView):
+    """ViewSet/APIِ «MeView»
+
+    متدها: get.
+    مسیر: GET /api/v1/mobile/me/.
+    permission_classes = [IsDevice].
+    """
     permission_classes = [IsDevice]
 
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/mobile/me/.
+        ورودی: request؛ خروجی: Response(…).
+        فراخوانی می‌کند: device_dict, user_dict, settings_payload.
+        """
         s = MobileSettings.get()
         use = sms.usage(self.device, s)
         return Response({"device": device_dict(self.device), "user": user_dict(request.user), "server_time": timezone.now(),
@@ -103,9 +151,23 @@ class MeView(MobileAPIView):
 
 
 class HeartbeatView(MobileAPIView):
+    """ViewSet/APIِ «HeartbeatView»
+
+    متدها: post.
+    مسیر: POST /api/v1/mobile/heartbeat/.
+    permission_classes = [IsDevice].
+    """
     permission_classes = [IsDevice]
 
     def post(self, request):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/mobile/heartbeat/.
+        ورودی: request؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: SmsMessage.
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: settings_payload.
+        """
         d, data = self.device, request.data
         batt = data.get("battery_percent")
         d.battery_percent = batt if isinstance(batt, int) and 0 <= batt <= 100 else None
@@ -123,9 +185,21 @@ class HeartbeatView(MobileAPIView):
 
 
 class UnpairView(MobileAPIView):
+    """ViewSet/APIِ «UnpairView»
+
+    متدها: post.
+    مسیر: POST /api/v1/mobile/unpair/.
+    permission_classes = [IsDevice].
+    """
     permission_classes = [IsDevice]
 
     def post(self, request):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/mobile/unpair/.
+        ورودی: request؛ خروجی: Response(…).
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         d = self.device
         d.revoked_at, d.revoked_by = timezone.now(), request.user
         d.save(update_fields=["revoked_at", "revoked_by", "updated_at"])
@@ -136,12 +210,34 @@ class UnpairView(MobileAPIView):
 # ------------------------------------------------------------------ monitoring
 
 class MonitorSummaryView(MobileAPIView):
+    """ViewSet/APIِ «MonitorSummaryView»
+
+    متدها: get.
+    مسیر: GET /api/v1/mobile/monitor/summary/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/mobile/monitor/summary/.
+        ورودی: request؛ خروجی: Response(…).
+        """
         return Response(monitor.summary())
 
 
 class MonitorActionsView(MobileAPIView):
+    """ViewSet/APIِ «MonitorActionsView»
+
+    متدها: get, post.
+    مسیر: GET / POST /api/v1/mobile/monitor/actions/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/mobile/monitor/actions/.
+        ورودی: request؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: MobileActionLog.
+        فراخوانی می‌کند: _limit.
+        """
         limit, offset = _limit(request)
         qs = MobileActionLog.objects.select_related("user", "device")
         rows = qs[offset:offset + limit]
@@ -150,6 +246,11 @@ class MonitorActionsView(MobileAPIView):
             "action": r.action, "target": r.target, "ok": r.ok, "message": r.message} for r in rows]})
 
     def post(self, request):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/mobile/monitor/actions/.
+        ورودی: request؛ خروجی: Response(…).
+        """
         require_fields(request.data, "action")
         return Response(monitor.run_action(request, str(request.data["action"]), request.data.get("target"), request.data.get("params")))
 
@@ -157,9 +258,21 @@ class MonitorActionsView(MobileAPIView):
 # ------------------------------------------------------------------ SMS
 
 class SmsClaimView(MobileAPIView):
+    """ViewSet/APIِ «SmsClaimView»
+
+    متدها: post.
+    مسیر: POST /api/v1/mobile/sms/claim/.
+    permission_classes = [IsDevice].
+    """
     permission_classes = [IsDevice]
 
     def post(self, request):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/mobile/sms/claim/.
+        ورودی: request؛ خروجی: Response(…).
+        خطا: MobileError.
+        """
         data = request.data
         try:
             max_n = int(data["max"]) if data.get("max") not in (None, "") else None
@@ -170,9 +283,22 @@ class SmsClaimView(MobileAPIView):
 
 
 class SmsReportView(MobileAPIView):
+    """ViewSet/APIِ «SmsReportView»
+
+    متدها: post.
+    مسیر: POST /api/v1/mobile/sms/<uuid:uid>/report/.
+    permission_classes = [IsDevice].
+    """
     permission_classes = [IsDevice]
 
     def post(self, request, uid):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/mobile/sms/<uuid:uid>/report/.
+        ورودی: request, uid؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: SmsMessage.
+        خطا: MobileError.
+        """
         msg = SmsMessage.objects.filter(uid=uid).first()
         if msg is None:
             raise MobileError("not_found", "پیامک پیدا نشد.", 404)
@@ -183,9 +309,21 @@ class SmsReportView(MobileAPIView):
 
 
 class SmsIncomingView(MobileAPIView):
+    """ViewSet/APIِ «SmsIncomingView»
+
+    متدها: post.
+    مسیر: POST /api/v1/mobile/sms/incoming/.
+    permission_classes = [IsDevice].
+    """
     permission_classes = [IsDevice]
 
     def post(self, request):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/mobile/sms/incoming/.
+        ورودی: request؛ خروجی: Response(…).
+        خطا: MobileError.
+        """
         items = request.data.get("messages")
         if not isinstance(items, list):
             raise MobileError("invalid", "messages باید فهرست باشد.", 400)
@@ -198,6 +336,12 @@ class OptOutsFeedView(MobileAPIView):
     permission_classes = [IsDevice]
 
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/mobile/sms/optouts/.
+        ورودی: request؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: SmsOptOut.
+        """
         from .models import SmsOptOut
 
         try:
@@ -217,6 +361,10 @@ class OptOutsFeedView(MobileAPIView):
 
 
 def sms_dict(m: SmsMessage) -> dict:
+    """دیکشنریِ «sms»
+
+    ورودی: m؛ خروجی: dict.
+    """
     return {"uid": str(m.uid), "to": m.to_raw or phone.national(m.to_number), "normalized": m.to_number, "body": m.body, "kind": m.kind,
             "campaign_ref": m.campaign_ref, "state": m.state, "state_label": m.get_state_display(), "attempts": m.attempts,
             "device": m.device.name if m.device else None, "created_at": m.created_at, "sent_at": m.sent_at,
@@ -227,10 +375,22 @@ class SmsQueueView(MobileAPIView):
     """Staff (panel / other NM apps): queue an SMS, list the queue. The phone itself does not call this."""
 
     def _panel_only(self):
+        """تابعِ «panel only»
+
+        خطا: MobileError.
+        فراخوانی‌شده از: متدهای همین کلاس: post.
+        """
         if self.device is not None:
             raise MobileError("panel_only", "این بخش از پنل است، نه از گوشی.", 403)
 
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/mobile/sms/queue/.
+        ورودی: request؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: SmsMessage.
+        فراخوانی می‌کند: _limit, sms_dict.
+        """
         limit, offset = _limit(request)
         qs = SmsMessage.objects.select_related("device")
         if request.query_params.get("state"):
@@ -241,6 +401,12 @@ class SmsQueueView(MobileAPIView):
         return Response({"count": qs.count(), "results": [sms_dict(m) for m in qs[offset:offset + limit]]})
 
     def post(self, request):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/mobile/sms/queue/.
+        ورودی: request؛ خروجی: Response(…).
+        فراخوانی می‌کند: self._panel_only.
+        """
         self._panel_only()
         data = request.data
         require_fields(data, "to", "body")
@@ -260,9 +426,21 @@ class SmsQueueView(MobileAPIView):
 # ------------------------------------------------------------------ calls
 
 class CallsLogView(MobileAPIView):
+    """ViewSet/APIِ «CallsLogView»
+
+    متدها: post.
+    مسیر: POST /api/v1/mobile/calls/log/.
+    permission_classes = [IsDevice].
+    """
     permission_classes = [IsDevice]
 
     def post(self, request):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/mobile/calls/log/.
+        ورودی: request؛ خروجی: Response(…).
+        خطا: MobileError.
+        """
         entries = request.data.get("calls")
         if not isinstance(entries, list):
             raise MobileError("invalid", "calls باید فهرست باشد.", 400)
@@ -270,9 +448,20 @@ class CallsLogView(MobileAPIView):
 
 
 class CallsLiveView(MobileAPIView):
+    """ViewSet/APIِ «CallsLiveView»
+
+    متدها: post.
+    مسیر: POST /api/v1/mobile/calls/live/.
+    permission_classes = [IsDevice].
+    """
     permission_classes = [IsDevice]
 
     def post(self, request):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/mobile/calls/live/.
+        ورودی: request؛ خروجی: Response(…).
+        """
         data = request.data
         require_fields(data, "number")
         call, created = calls.register_live(self.device, data["number"], data.get("direction") or "in", data.get("started_at"),
@@ -282,7 +471,19 @@ class CallsLiveView(MobileAPIView):
 
 
 class CallsListView(MobileAPIView):
+    """ViewSet/APIِ «CallsListView»
+
+    متدها: get.
+    مسیر: GET /api/v1/mobile/calls/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/mobile/calls/.
+        ورودی: request؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: MobileCall.
+        فراخوانی می‌کند: _limit.
+        """
         limit, offset = _limit(request)
         qs = MobileCall.objects.all()
         number = request.query_params.get("number")
@@ -296,6 +497,12 @@ class CallsListView(MobileAPIView):
 
 
 def _call_or_404(uid) -> MobileCall:
+    """فراخوانیِ «or 404»
+
+    ورودی: uid؛ خروجی: MobileCall.
+    مدل‌ها ⇐ خواندن: MobileCall.
+    خطا: MobileError.
+    """
     try:
         c = MobileCall.objects.filter(uid=uid).first()
     except Exception:  # noqa: BLE001
@@ -306,7 +513,18 @@ def _call_or_404(uid) -> MobileCall:
 
 
 class CallDetailView(MobileAPIView):
+    """ViewSet/APIِ «CallDetailView»
+
+    متدها: get.
+    مسیر: GET /api/v1/mobile/calls/<uuid:uid>/.
+    """
     def get(self, request, uid):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/mobile/calls/<uuid:uid>/.
+        ورودی: request, uid؛ خروجی: Response(…).
+        فراخوانی می‌کند: _call_or_404.
+        """
         c = _call_or_404(uid)
         data = calls.call_dict(c, detail=True)
         data["profiles"] = lookups.latest_profiles(c.number)
@@ -315,7 +533,19 @@ class CallDetailView(MobileAPIView):
 
 
 class CallAudioView(MobileAPIView):
+    """ViewSet/APIِ «CallAudioView»
+
+    متدها: get.
+    مسیر: GET /api/v1/mobile/calls/<uuid:uid>/audio/.
+    """
     def get(self, request, uid):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/mobile/calls/<uuid:uid>/audio/.
+        ورودی: request, uid؛ خروجی: resp.
+        خطا: MobileError.
+        فراخوانی می‌کند: _call_or_404.
+        """
         c = _call_or_404(uid)
         path = calls.audio_file(c)
         if path is None:
@@ -328,10 +558,23 @@ class CallAudioView(MobileAPIView):
 
 
 class CallRecordingView(MobileAPIView):
+    """ViewSet/APIِ «CallRecordingView»
+
+    متدها: post.
+    مسیر: POST /api/v1/mobile/calls/<uuid:uid>/recording/.
+    permission_classes = [IsDevice].
+    """
     permission_classes = [IsDevice]
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request, uid):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/mobile/calls/<uuid:uid>/recording/.
+        ورودی: request, uid؛ خروجی: Response(…).
+        خطا: MobileError.
+        فراخوانی می‌کند: _call_or_404, _dispatch_processing.
+        """
         c = _call_or_404(uid)
         upload = request.FILES.get("audio")
         if upload is None:
@@ -342,6 +585,11 @@ class CallRecordingView(MobileAPIView):
 
 
 def _dispatch_processing(call: MobileCall):
+    """ارسال/توزیعِ «processing»
+
+    ورودی: call.
+    اثر جانبی: صف‌کردنِ تسک Celery، نوشتن در دیتابیس.
+    """
     from . import tasks
 
     try:
@@ -353,7 +601,20 @@ def _dispatch_processing(call: MobileCall):
 
 
 class CallReprocessView(MobileAPIView):
+    """ViewSet/APIِ «CallReprocessView»
+
+    متدها: post.
+    مسیر: POST /api/v1/mobile/calls/<uuid:uid>/reprocess/.
+    """
     def post(self, request, uid):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/mobile/calls/<uuid:uid>/reprocess/.
+        ورودی: request, uid؛ خروجی: Response(…).
+        اثر جانبی: نوشتن در دیتابیس.
+        خطا: MobileError.
+        فراخوانی می‌کند: _call_or_404, _dispatch_processing.
+        """
         c = _call_or_404(uid)
         if not c.audio_path:
             raise MobileError("bad_state", "این تماس فایلِ صدا ندارد.", 409)
@@ -365,13 +626,29 @@ class CallReprocessView(MobileAPIView):
 
 
 class ConsentView(MobileAPIView):
+    """ViewSet/APIِ «ConsentView»
+
+    متدها: get, post.
+    مسیر: GET / POST /api/v1/mobile/calls/consent/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/mobile/calls/consent/.
+        ورودی: request؛ خروجی: Response(…).
+        خطا: MobileError.
+        """
         number = request.query_params.get("number") or ""
         if not phone.is_valid(phone.normalize(number)):
             raise MobileError("bad_number", "شماره درست نیست.", 400)
         return Response(calls.consent_state(number))
 
     def post(self, request):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/mobile/calls/consent/.
+        ورودی: request؛ خروجی: Response(…).
+        """
         data = request.data
         require_fields(data, "number")
         row = calls.grant_consent(data["number"], data.get("how"), data.get("obtained_how"), request.user, self.device)
@@ -380,7 +657,17 @@ class ConsentView(MobileAPIView):
 
 
 class ConsentRevokeView(MobileAPIView):
+    """ViewSet/APIِ «ConsentRevokeView»
+
+    متدها: post.
+    مسیر: POST /api/v1/mobile/calls/consent/revoke/.
+    """
     def post(self, request):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/mobile/calls/consent/revoke/.
+        ورودی: request؛ خروجی: Response(…).
+        """
         require_fields(request.data, "number")
         calls.revoke_consent(request.data["number"])
         log_action(request, "consent.revoke", phone.normalize(request.data["number"]), message="رضایتِ ضبط پس گرفته شد")
@@ -390,7 +677,18 @@ class ConsentRevokeView(MobileAPIView):
 # ------------------------------------------------------------------ helpers for the call screen
 
 class ProductSearchView(MobileAPIView):
+    """ViewSet/APIِ «ProductSearchView»
+
+    متدها: get.
+    مسیر: GET /api/v1/mobile/products/search/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/mobile/products/search/.
+        ورودی: request؛ خروجی: Response(…).
+        فراخوانی می‌کند: _limit.
+        """
         q = request.query_params.get("q") or ""
         limit, _ = _limit(request, 20, 50)
         results = products.search(request.user, q, limit) if q.strip() else []
@@ -398,7 +696,18 @@ class ProductSearchView(MobileAPIView):
 
 
 class CallerIdView(MobileAPIView):
+    """ViewSet/APIِ «CallerIdView»
+
+    متدها: get.
+    مسیر: GET /api/v1/mobile/callerid/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/mobile/callerid/.
+        ورودی: request؛ خروجی: Response(…).
+        خطا: MobileError.
+        """
         number = request.query_params.get("number") or ""
         if not phone.is_valid(phone.normalize(number)):
             raise MobileError("bad_number", "شماره درست نیست.", 400)
@@ -411,7 +720,18 @@ class CallerIdView(MobileAPIView):
 
 
 class AssistantAskView(MobileAPIView):
+    """ViewSet/APIِ «AssistantAskView»
+
+    متدها: post.
+    مسیر: POST /api/v1/mobile/assistant/ask/.
+    """
     def post(self, request):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/mobile/assistant/ask/.
+        ورودی: request؛ خروجی: Response(…).
+        خطا: MobileError.
+        """
         from . import notes
 
         data = request.data
@@ -427,9 +747,23 @@ class AssistantAskView(MobileAPIView):
 
 
 class ContactsSyncView(MobileAPIView):
+    """ViewSet/APIِ «ContactsSyncView»
+
+    متدها: post, delete.
+    مسیر: DELETE / POST /api/v1/mobile/contacts/sync/.
+    permission_classes = [IsDevice].
+    """
     permission_classes = [IsDevice]
 
     def post(self, request):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/mobile/contacts/sync/.
+        ورودی: request؛ خروجی: Response(…).
+        مدل‌ها ⇐ نوشتن: MobileContact.
+        اثر جانبی: نوشتن در دیتابیس.
+        خطا: MobileError.
+        """
         items = request.data.get("contacts")
         if not isinstance(items, list):
             raise MobileError("invalid", "contacts باید فهرست باشد.", 400)
@@ -448,6 +782,13 @@ class ContactsSyncView(MobileAPIView):
         return Response({"count": MobileContact.objects.filter(device=self.device).count()})
 
     def delete(self, request):
+        """پاسخ به درخواستِ DELETE
+
+        مسیر: DELETE /api/v1/mobile/contacts/sync/.
+        ورودی: request؛ خروجی: Response(…).
+        مدل‌ها ⇐ نوشتن: MobileContact.
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         n, _ = MobileContact.objects.filter(device=self.device).delete()
         return Response({"count": 0, "deleted": n})
 
@@ -455,14 +796,35 @@ class ContactsSyncView(MobileAPIView):
 # ------------------------------------------------------------------ messenger lookups
 
 class LookupConfigView(MobileAPIView):
+    """ViewSet/APIِ «LookupConfigView»
+
+    متدها: get.
+    مسیر: GET /api/v1/mobile/lookups/config/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/mobile/lookups/config/.
+        ورودی: request؛ خروجی: Response(…).
+        """
         return Response(lookups.config_for(self.device))
 
 
 class LookupAuthorizeView(MobileAPIView):
+    """ViewSet/APIِ «LookupAuthorizeView»
+
+    متدها: post.
+    مسیر: POST /api/v1/mobile/lookups/authorize/.
+    permission_classes = [IsDevice].
+    """
     permission_classes = [IsDevice]
 
     def post(self, request):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/mobile/lookups/authorize/.
+        ورودی: request؛ خروجی: Response(…).
+        """
         d = request.data
         require_fields(d, "number", "platform", "trigger")
         out = lookups.authorize(request.user, self.device, d["number"], d["platform"], d["trigger"], d.get("call_uid"),
@@ -473,6 +835,11 @@ class LookupAuthorizeView(MobileAPIView):
 
 
 class LookupListView(MobileAPIView):
+    """ViewSet/APIِ «LookupListView»
+
+    متدها: post, get.
+    مسیر: GET / POST /api/v1/mobile/lookups/.
+    """
     def post(self, request):
         """The phone submits what it read in a messenger WebView (needs a ticket from `authorize`)."""
         if self.device is None:
@@ -482,6 +849,12 @@ class LookupListView(MobileAPIView):
         return Response(lookups.profile_dict(row), status=201)
 
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/mobile/lookups/.
+        ورودی: request؛ خروجی: Response(…).
+        خطا: MobileError.
+        """
         number = request.query_params.get("number") or ""
         if not phone.is_valid(phone.normalize(number)):
             raise MobileError("bad_number", "شماره درست نیست.", 400)
@@ -490,7 +863,18 @@ class LookupListView(MobileAPIView):
 
 
 class LookupLatestView(MobileAPIView):
+    """ViewSet/APIِ «LookupLatestView»
+
+    متدها: get.
+    مسیر: GET /api/v1/mobile/lookups/latest/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/mobile/lookups/latest/.
+        ورودی: request؛ خروجی: Response(…).
+        خطا: MobileError.
+        """
         number = request.query_params.get("number") or ""
         if not phone.is_valid(phone.normalize(number)):
             raise MobileError("bad_number", "شماره درست نیست.", 400)
@@ -498,9 +882,20 @@ class LookupLatestView(MobileAPIView):
 
 
 class LookupServerView(MobileAPIView):
+    """ViewSet/APIِ «LookupServerView»
+
+    متدها: post.
+    مسیر: POST /api/v1/mobile/lookups/server/.
+    permission_classes = [IsDevice].
+    """
     permission_classes = [IsDevice]
 
     def post(self, request):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/mobile/lookups/server/.
+        ورودی: request؛ خروجی: Response(…).
+        """
         require_fields(request.data, "ticket")
         row = lookups.run_server(self.device, request.data["ticket"])
         log_action(request, "lookup.server", row.number, {"platform": row.platform, "status": row.status}, message=row.status)
@@ -508,7 +903,19 @@ class LookupServerView(MobileAPIView):
 
 
 class LookupAvatarView(MobileAPIView):
+    """ViewSet/APIِ «LookupAvatarView»
+
+    متدها: get.
+    مسیر: GET /api/v1/mobile/lookups/<uuid:uid>/avatar/.
+    """
     def get(self, request, uid):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/mobile/lookups/<uuid:uid>/avatar/.
+        ورودی: request, uid؛ خروجی: resp.
+        مدل‌ها ⇐ خواندن: ProfileLookup.
+        خطا: Http404.
+        """
         from .models import ProfileLookup
 
         row = ProfileLookup.objects.filter(uid=uid).first()

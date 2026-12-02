@@ -32,6 +32,12 @@ ORDER = sorted(COMPONENTS, key=lambda k: (_cat_rank.get(COMPONENTS[k]['cat'], 99
 
 
 def block_type(key):
+    """تابعِ «block type»
+
+    ورودی: key؛ خروجی: مقدار.
+    فراخوانی‌شده از: همین فایل: register, meta؛ فایل‌های دیگر: compute/selftests/site_styles.py,
+    projects/builder/c21st.py, projects/builder/chagher_draft.py (+2)؛ آزمون‌ها.
+    """
     return PREFIX + key
 
 
@@ -42,6 +48,10 @@ def key_of(btype):
 
 
 def class_of(key):
+    """تابعِ «class of»
+
+    ورودی: key؛ خروجی: مقدار.
+    """
     return 'nbc-' + key.replace('_', '-')
 
 
@@ -49,10 +59,20 @@ _BY_CLASS = {class_of(k): k for k in COMPONENTS}
 
 
 def _field(slot):
+    """تابعِ «field»
+
+    ورودی: slot؛ خروجی: dict.
+    """
     return {k: v for k, v in slot.items() if k not in ('default', '_row_defaults')}
 
 
 def catalog_entry(comp, section_style):
+    """تابعِ «catalog entry»
+
+    ورودی: comp, section_style؛ خروجی: dict(…).
+    فراخوانی می‌کند: _field.
+    فراخوانی‌شده از: همین فایل: register.
+    """
     fields = [_field(s) for s in comp['slots']]
     defaults = {s['key']: copy.deepcopy(s['default']) for s in comp['slots']}
     if comp['root'] == 'header':
@@ -72,18 +92,33 @@ def register(blocks, section_style):
 
 
 def meta(key):
+    """تابعِ «meta»
+
+    ورودی: key؛ خروجی: dict(key, type, cat, label, desc, tags, styles…).
+    فراخوانی می‌کند: block_type.
+    """
     c = COMPONENTS[key]
     return {'key': key, 'type': block_type(key), 'cat': c['cat'], 'label': c['label'], 'desc': c['desc'], 'tags': c['tags'], 'styles': c['styles'],
             'root': c['root'], 'scope': c['scope'], 'src': provenance.public(provenance.src_of(c))}
 
 
 def public_json():
+    """خروجیِ JSONِ «public»
+
+    خروجی: dict(categories, items).
+    فراخوانی می‌کند: meta.
+    """
     return {'categories': [{'key': k, 'label': l, 'icon': i, 'count': sum(1 for c in COMPONENTS.values() if c['cat'] == k)} for k, l, i in CATEGORIES],
             'items': [meta(k) for k in ORDER]}
 
 
 # ─────────────────────────────── رندر
 def render(r, b):
+    """ساختِ خروجی (متدِ «render»)
+
+    ورودی: r, b؛ خروجی: r.shell(…) | مقدار.
+    فراخوانی می‌کند: key_of, class_of.
+    """
     from . import engine
     comp = COMPONENTS[key_of(b['type'])]
     r.use_component(comp['key'])

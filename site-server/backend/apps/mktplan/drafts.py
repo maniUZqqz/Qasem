@@ -16,10 +16,20 @@ SLOT = "[پیشنهادِ واقعیِ شما]"
 
 
 def _name(f) -> str:
+    """تابعِ «name»
+
+    ورودی: f؛ خروجی: str.
+    """
     return f["name"] or "فروشگاه ما"
 
 
 def _one_liner(f) -> str:
+    """تابعِ «one liner»
+
+    ورودی: f؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: bio_versions, _pillar_lines, caption_block, _spoken_beats…؛ فایل‌های
+    دیگر: mktplan/producers.py.
+    """
     return (f.get("one_liner") or f.get("about") or f.get("summary") or f.get("business") or "").strip()
 
 
@@ -33,16 +43,32 @@ def _clip(text: str, n: int) -> str:
 
 
 def _product(f) -> str:
+    """تابعِ «product»
+
+    ورودی: f؛ خروجی: str.
+    """
     return f["flagship"] or "محصولِ ما"
 
 
 def _site(f) -> str:
+    """تابعِ «site»
+
+    ورودی: f؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: highlights, profile_draft, _pillar_lines, email_draft؛ فایل‌های
+    دیگر: mktplan/producers.py.
+    """
     return f["site"] or "[نشانیِ سایت یا اپِ شما]"
 
 
 # ----------------------------------------------------------------- پروفایل
 
 def bio_versions(f: dict) -> list[dict]:
+    """تابعِ «bio versions»
+
+    ورودی: f؛ خروجی: list[dict].
+    فراخوانی می‌کند: _name, _one_liner.
+    فراخوانی‌شده از: همین فایل: profile_draft.
+    """
     name, one, aud, cta = _name(f), _one_liner(f), f["audience_short"], f["cta"]
     first = re.split(r"[.؛:]", one)[0].strip() if one else ""
     cands = [
@@ -58,6 +84,12 @@ def bio_versions(f: dict) -> list[dict]:
 
 
 def highlights(f: dict) -> list[dict]:
+    """تابعِ «highlights»
+
+    ورودی: f؛ خروجی: list[dict].
+    فراخوانی می‌کند: _product, _name, _site.
+    فراخوانی‌شده از: همین فایل: profile_draft.
+    """
     p = _product(f)
     return [
         {"name": "معرفی", "what": f"چند اسلاید: {_name(f)} چیست و برای چه کسی است."},
@@ -69,6 +101,12 @@ def highlights(f: dict) -> list[dict]:
 
 
 def profile_draft(f: dict) -> str:
+    """تابعِ «profile draft»
+
+    ورودی: f؛ خروجی: str.
+    فراخوانی می‌کند: bio_versions, highlights, _site.
+    فراخوانی‌شده از: فایل‌های دیگر: mktplan/producers.py.
+    """
     lines = ["بایو (سقفِ ۱۵۰ نویسه؛ هر سه نسخه زیرِ سقف است):", ""]
     for v in bio_versions(f):
         lines += [f"نسخهٔ «{v['label']}» ({v['chars']} نویسه):", v["text"], ""]
@@ -83,6 +121,12 @@ def profile_draft(f: dict) -> str:
 # ----------------------------------------------------------------- محتوا (پست / کاروسل / استوری / ریلز)
 
 def _pillar_lines(pillar: str, f: dict) -> tuple[str, list[str], str]:
+    """برای یک ستونِ محتوایی (pillar) عنوان، خطوطِ متن و فراخوان را از دادهٔ فروشگاه می‌سازد.
+
+    ورودی: pillar, f؛ خروجی: tuple[str, list[str], str].
+    فراخوانی می‌کند: _name, _product, _one_liner, _site.
+    فراخوانی‌شده از: همین فایل: caption_block, content_draft, reel_script, motion_spec….
+    """
     n, p, aud, one = _name(f), _product(f), f["audience_short"], _one_liner(f)
     cta = f["cta"]
     if pillar == "intro":
@@ -131,6 +175,12 @@ def hashtags_for(f: dict, limit: int = 6) -> list[str]:
 
 
 def caption_block(f: dict, pillar: str) -> str:
+    """تابعِ «caption block»
+
+    ورودی: f, pillar؛ خروجی: str.
+    فراخوانی می‌کند: _pillar_lines, hashtags_for, _one_liner.
+    فراخوانی‌شده از: همین فایل: content_draft.
+    """
     hook, _beats, cta = _pillar_lines(pillar, f)
     cap = "\n".join([hook, _one_liner(f) or "[یک جمله دربارهٔ کارتان]", cta])
     tags = " ".join(hashtags_for(f))
@@ -138,6 +188,12 @@ def caption_block(f: dict, pillar: str) -> str:
 
 
 def content_draft(kind: str, pillar: str, f: dict) -> str:
+    """تابعِ «content draft»
+
+    ورودی: kind, pillar, f؛ خروجی: str.
+    فراخوانی می‌کند: _pillar_lines, caption_block.
+    فراخوانی‌شده از: فایل‌های دیگر: mktplan/producers.py.
+    """
     hook, beats, cta = _pillar_lines(pillar, f)
     frames = {"carousel": "اسلاید", "story": "فریم", "reel": "صحنه", "post": "نکته"}.get(kind, "نکته")
     head = {"carousel": "کاروسل (قابِ ۴:۵)", "story": "استوری (۹:۱۶)", "reel": "ریلز (۹:۱۶، ۱۵ تا ۲۵ ثانیه)", "post": "پستِ تصویری"}.get(kind, kind)
@@ -258,6 +314,12 @@ def bg_preset(f: dict, pillar: str) -> str:
 # ----------------------------------------------------------------- پیام‌ها
 
 def email_draft(f: dict, pillar: str) -> str:
+    """تابعِ «email draft»
+
+    ورودی: f, pillar؛ خروجی: str.
+    فراخوانی می‌کند: _pillar_lines, _name, _site, _one_liner.
+    فراخوانی‌شده از: فایل‌های دیگر: mktplan/producers.py.
+    """
     n, aud, site = _name(f), f["audience_short"], _site(f)
     hook, beats, cta = _pillar_lines(pillar, f)
     subject = hook[:70]
@@ -269,23 +331,47 @@ def email_draft(f: dict, pillar: str) -> str:
 
 
 def sms_text(f: dict, pillar: str = "offer") -> str:
+    """متنِ «sms»
+
+    ورودی: f, pillar='offer'؛ خروجی: str.
+    فراخوانی می‌کند: _name, _clip, _one_liner.
+    فراخوانی‌شده از: فایل‌های دیگر: mktplan/producers.py.
+    """
     n, site = _name(f), f["site"] or "[لینک]"
     base = f"{n}: {_clip(f['tagline'] or _one_liner(f) or '[پیامِ کوتاه]', 70).rstrip('.')}. {site}"
     return f"{base}\n{OPT_OUT}"
 
 
 def dm_text(f: dict) -> str:
+    """متنِ «dm»
+
+    ورودی: f؛ خروجی: str.
+    فراخوانی می‌کند: _name, _clip, _one_liner.
+    فراخوانی‌شده از: فایل‌های دیگر: mktplan/producers.py.
+    """
     n, aud = _name(f), f["audience_short"]
     return (f"سلام، وقتتان بخیر. من از طرفِ {n} پیام می‌دهم؛ {_clip(_one_liner(f), 190) or '[یک جملهٔ معرفی]'} "
             f"فکر کردم شاید برای {aud} مفید باشد. اگر خواستید توضیحِ کوتاهی بفرستم، بنویسید. (برای نفرستادنِ پیام‌های بعدی، «لغو» را بنویسید.)")
 
 
 def testimonial_request(f: dict) -> str:
+    """درخواستِ «testimonial»
+
+    ورودی: f؛ خروجی: str.
+    فراخوانی می‌کند: _name.
+    فراخوانی‌شده از: فایل‌های دیگر: mktplan/producers.py.
+    """
     return (f"سلام! از اینکه از {_name(f)} استفاده کردید ممنونیم. اگر راضی بودید، می‌شود یکی دو جمله دربارهٔ تجربهٔ خودتان بنویسید "
             "و اجازه بدهید با نامِ شما (یا بی‌نام) در شبکه‌ها بگذاریم؟ هر چه نوشتید همان را منتشر می‌کنیم؛ چیزی تغییر نمی‌کند.")
 
 
 def thumb_content(f: dict, pillar: str) -> dict:
+    """تابعِ «thumb content»
+
+    ورودی: f, pillar؛ خروجی: dict.
+    فراخوانی می‌کند: _pillar_lines, _name, _one_liner.
+    فراخوانی‌شده از: فایل‌های دیگر: mktplan/producers.py.
+    """
     hook, _beats, _cta = _pillar_lines(pillar, f)
     return {"title": hook[:60], "subtitle": (f["tagline"] or _one_liner(f))[:70], "kicker": _name(f)[:24]}
 

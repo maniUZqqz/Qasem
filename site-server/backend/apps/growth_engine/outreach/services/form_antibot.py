@@ -1,4 +1,6 @@
-"""Detection of everything that makes a form NOT eligible for automated submission.
+"""تشخیصِ هر چیزی که فرم را برای ارسالِ خودکار نامناسب می‌کند (ضدِ ربات و …).
+
+Detection of everything that makes a form NOT eligible for automated submission.
 
 DETECTION ONLY. Nothing here solves, bypasses or works around a CAPTCHA, a honeypot, a login, an OTP or a
 challenge page: when any of them is seen the form is skipped and a person handles it.
@@ -61,6 +63,10 @@ def visible_text(node) -> str:
 
 
 def _attr(el: Tag, name: str) -> str:
+    """تابعِ «attr»
+
+    ورودی: el, name؛ خروجی: str.
+    """
     value = el.get(name, "")
     if isinstance(value, list):
         value = " ".join(value)
@@ -246,6 +252,11 @@ def captcha_kinds_in_form(form: Tag) -> set[str]:
 
 
 def is_captcha_field(label_hay: str) -> bool:
+    """بررسیِ اینکه «captcha field» (خروجی True/False)
+
+    ورودی: label_hay؛ خروجی: bool.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/outreach/services/form_mapping.py.
+    """
     return bool(CAPTCHA_FIELD.search(label_hay)) or bool(_MATH.search(label_hay))
 
 
@@ -356,4 +367,9 @@ def form_has_send_code_button(form: Tag) -> bool:
 
 
 def form_has_password(form: Tag) -> bool:
+    """تابعِ «form has password»
+
+    ورودی: form؛ خروجی: bool.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/outreach/services/form_analysis.py.
+    """
     return form.find("input", attrs={"type": re.compile(r"^password$", re.I)}) is not None

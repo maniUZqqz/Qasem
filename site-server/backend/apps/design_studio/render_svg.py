@@ -18,11 +18,20 @@ CSS_FAMILY = {"vazirmatn": "Vazirmatn", "estedad": "Estedad", "lalezar": "Laleza
 
 
 def _n(v: float) -> str:
+    """تابعِ «n»
+
+    ورودی: v؛ خروجی: str.
+    """
     s = f"{v:.2f}".rstrip("0").rstrip(".")
     return s if s not in ("", "-0") else "0"
 
 
 def _data_uri(im: Image.Image, quality: int = 82) -> str:
+    """تابعِ «data uri»
+
+    ورودی: im, quality=82؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: _element.
+    """
     buf = io.BytesIO()
     if im.mode == "RGBA" and im.getchannel("A").getextrema()[0] < 255:
         im.save(buf, "PNG", optimize=True)
@@ -34,11 +43,20 @@ def _data_uri(im: Image.Image, quality: int = 82) -> str:
 
 
 class _Defs:
+    """کلاسِ «_Defs»
+
+    متدها: add.
+    """
     def __init__(self):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.items: list[str] = []
         self.n = 0
 
     def add(self, body: str, prefix: str) -> str:
+        """افزودن (متدِ «add»)
+
+        ورودی: body, prefix؛ خروجی: str.
+        """
         self.n += 1
         ident = f"{prefix}{self.n}"
         self.items.append(body.replace("{id}", ident))
@@ -64,6 +82,12 @@ def _paint(fill, defs: _Defs, w: float, h: float) -> tuple[str, str]:
 
 
 def _round_path(x, y, w, h, radius) -> str:
+    """گردکردنِ «path»
+
+    ورودی: x, y, w, h, radius؛ خروجی: str.
+    فراخوانی می‌کند: _n.
+    فراخوانی‌شده از: همین فایل: _element.
+    """
     rs = render_png._radii(radius, w, h)
     tl, tr, br, bl = rs
     return (f"M{_n(x + tl)} {_n(y)}H{_n(x + w - tr)}A{_n(tr)} {_n(tr)} 0 0 1 {_n(x + w)} {_n(y + tr)}V{_n(y + h - br)}"
@@ -72,6 +96,12 @@ def _round_path(x, y, w, h, radius) -> str:
 
 
 def _shadow_filter(defs: _Defs, sh: dict) -> str:
+    """فیلترِ «shadow»
+
+    ورودی: defs, sh؛ خروجی: str.
+    فراخوانی می‌کند: _n.
+    فراخوانی‌شده از: همین فایل: _element.
+    """
     fid = defs.add(f'<filter id="{{id}}" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="{_n(sh.get("dx", 0))}" dy="{_n(sh.get("dy", 2))}" '
                    f'stdDeviation="{_n(float(sh.get("blur", 6)) / 2)}" flood-color="{sh.get("color", "#000000")}" flood-opacity="{_n(sh.get("opacity", 0.2))}"/></filter>', "f")
     return f' filter="url(#{fid})"'
@@ -79,6 +109,13 @@ def _shadow_filter(defs: _Defs, sh: dict) -> str:
 
 def page_svg(page: dict, src: images.ImageSource | None = None, *, text_mode: str = "outline", max_image_px: int = 1600, with_bleed: bool = False,
              title: str = "") -> str:
+    """یک صفحهٔ طراحی را به SVG تبدیل می‌کند (متن به‌صورتِ outline یا متن، با/بدونِ bleed).
+
+    ورودی: page, src=None, text_mode='outline', max_image_px=1600, with_bleed=False, title=''؛
+    خروجی: str.
+    فراخوانی می‌کند: _paint, _element, _n.
+    فراخوانی‌شده از: فایل‌های دیگر: design_studio/exports.py؛ آزمون‌ها.
+    """
     src = src or images.ImageSource()
     b = float(page.get("bleed", 0)) if with_bleed else 0.0
     W, H = page["w"] + 2 * b, page["h"] + 2 * b
@@ -110,6 +147,12 @@ def page_svg(page: dict, src: images.ImageSource | None = None, *, text_mode: st
 
 
 def _element(e: dict, src: images.ImageSource, defs: _Defs, text_mode: str, max_image_px: int) -> str:
+    """یک عنصرِ طراحی را به قطعهٔ SVG تبدیل می‌کند.
+
+    ورودی: e, src, defs, text_mode, max_image_px؛ خروجی: str.
+    فراخوانی می‌کند: _shadow_filter, _paint, _data_uri, _text, _n, _round_path.
+    فراخوانی‌شده از: همین فایل: page_svg.
+    """
     t = e["type"]
     x, y, w, h = e["x"], e["y"], e["w"], e["h"]
     op = float(e.get("opacity", 1))
@@ -156,6 +199,11 @@ def _element(e: dict, src: images.ImageSource, defs: _Defs, text_mode: str, max_
 
 
 def _text(e: dict, defs: _Defs, text_mode: str) -> str:
+    """متنِ چیده‌شده را به عناصرِ SVG تبدیل می‌کند.
+
+    ورودی: e, defs, text_mode؛ خروجی: str.
+    فراخوانی می‌کند: _paint, _n.
+    """
     lay = e.get("lay")
     if not lay or not lay["lines"]:
         return ""

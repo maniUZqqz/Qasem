@@ -1,4 +1,7 @@
-"""Tags: created on the fly, matched ignoring spaces / ZWNJ / case."""
+"""برچسب‌ها: در لحظه ساخته می‌شوند و بدونِ توجه به فاصله/نیم‌فاصله/حروفِ بزرگ و کوچک تطبیق
+می‌خورند.
+
+Tags: created on the fly, matched ignoring spaces / ZWNJ / case."""
 from __future__ import annotations
 
 from collections.abc import Iterable

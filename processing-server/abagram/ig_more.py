@@ -1,4 +1,6 @@
-"""The profile page's other replies: the highlights tray and the list of similar accounts. Pure functions, no browser."""
+"""پاسخ‌های دیگرِ صفحهٔ پروفایل: نوارِ هایلایت و فهرستِ حساب‌های مشابه (توابعِ خالص).
+
+The profile page's other replies: the highlights tray and the list of similar accounts. Pure functions, no browser."""
 from ig_profile import parse_body, pick
 
 MAX_SIMILAR = 30

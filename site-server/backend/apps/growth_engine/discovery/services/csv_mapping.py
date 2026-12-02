@@ -1,4 +1,6 @@
-"""Column mapping for CSV imports: what the importer understands, and a first guess from the header names."""
+"""نگاشتِ ستون‌های CSV: آنچه واردکننده می‌فهمد و حدسِ اولیه از روی سرستون‌ها.
+
+Column mapping for CSV imports: what the importer understands, and a first guess from the header names."""
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
@@ -61,6 +63,7 @@ _IGNORED = {nz.search_key(w) for w in ("id", "شناسه", "ردیف", "row", "i
 
 
 class MappingError(ValueError):
+    """استثناءِ «MappingError»"""
     pass
 
 

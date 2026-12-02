@@ -57,19 +57,34 @@ class CrawlBlocked(RuntimeError):
 # ───────────────────────────── robots.txt (طبقِ RFC 9309: بلندترین تطبیق برنده است؛ مساوی ⇒ Allow)
 
 class Robots:
+    """تجزیه و تطبیقِ robots.txt (allowed و crawl_delay).
+
+    متدها: _parse, _group, _match, allowed, crawl_delay.
+    """
     def __init__(self, text: str = "", *, ok: bool = True):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: text='', ok=True.
+        فراخوانی می‌کند: self._parse.
+        """
         self.groups: list[tuple[list[str], list[tuple[bool, str]], dict]] = []
         self.sitemaps: list[str] = []
         self.ok = ok                         # false = robots.txt خوانده نشد ⇒ محتاطانه همه‌چیز ممنوع
         self._parse(text or "")
 
     def _parse(self, text: str) -> None:
+        """متنِ robots.txt را به گروه‌های user-agent و قاعده‌های Allow/Disallow می‌شکند.
+
+        ورودی: text؛ خروجی: None.
+        فراخوانی‌شده از: متدهای همین کلاس: __init__.
+        """
         agents: list[str] = []
         rules: list[tuple[bool, str]] = []
         extra: dict = {}
         seen_rule = False
 
         def flush():
+            """تابعِ «flush»"""
             if agents:
                 self.groups.append((list(agents), list(rules), dict(extra)))
 
@@ -98,6 +113,11 @@ class Robots:
         flush()
 
     def _group(self, ua: str):
+        """گروه‌بندی (متدِ «group»)
+
+        ورودی: ua؛ خروجی: tuple(2) | best.
+        فراخوانی‌شده از: متدهای همین کلاس: allowed, crawl_delay.
+        """
         ua = ua.lower()
         best, best_len = None, -1
         for agents, rules, extra in self.groups:
@@ -123,6 +143,11 @@ class Robots:
         return len(pat) if m else -1
 
     def allowed(self, url_or_path: str, ua: str = UA_TOKEN) -> bool:
+        """تابعِ «allowed»
+
+        ورودی: url_or_path, ua=UA_TOKEN؛ خروجی: bool.
+        فراخوانی می‌کند: self._group, self._match.
+        """
         if not self.ok:
             return False
         parts = urlsplit(url_or_path)
@@ -138,6 +163,11 @@ class Robots:
         return best_allow if best_len >= 0 else True
 
     def crawl_delay(self, ua: str = UA_TOKEN) -> float:
+        """خزشِ «delay»
+
+        ورودی: ua=UA_TOKEN؛ خروجی: float.
+        فراخوانی می‌کند: self._group.
+        """
         return float(self._group(ua)[1].get("crawl_delay") or 0)
 
 
@@ -148,6 +178,11 @@ class Session:
 
     def __init__(self, *, fetch=None, sleep=time.sleep, clock=time.monotonic, delay: float = DELAY, jitter: float = 0.4, robots: Robots | None = None,
                  rng=random.random, robots_cache: bool = False):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: fetch=None, sleep=time.sleep, clock=time.monotonic, delay=DELAY, jitter=0.4, robots=None,
+        rng=random.random, robots_cache=False.
+        """
         self.fetch = fetch or c21_net.get              # اتصالِ هم‌زمانِ چندتایی + Keep-Alive برای 21st.dev (c21_net)؛ میزبانِ دیگر ⇒ safenet.get
         self.robots_cache = robots_cache               # robots.txt روی دیسک می‌ماند (۲۴ ساعت تازه؛ تا ۷ روز اگر خواندنِ تازه شکست خورد)
         self.sleep, self.clock, self.delay, self.jitter, self.rng = sleep, clock, delay, jitter, rng
@@ -161,9 +196,19 @@ class Session:
     # ── robots.txt روی دیسک (از نوبتی به نوبتِ دیگر؛ خواندنِ هر بارهٔ آن از ایران گاهی شکست می‌خورد و کلِ نوبت را هدر می‌داد)
     @staticmethod
     def robots_cache_path() -> Path:
+        """مسیرِ «robots cache»
+
+        خروجی: Path.
+        """
         return c21st.root() / "robots.txt"
 
     def _read_robots_cache(self, max_age: float) -> str | None:
+        """خواندنِ «robots cache»
+
+        ورودی: max_age؛ خروجی: str | None.
+        فراخوانی می‌کند: self.robots_cache_path.
+        فراخوانی‌شده از: متدهای همین کلاس: load_robots.
+        """
         try:
             p = self.robots_cache_path()
             if time.time() - p.stat().st_mtime <= max_age:
@@ -174,12 +219,23 @@ class Session:
         return None
 
     def _write_robots_cache(self, text: str) -> None:
+        """نوشتنِ «robots cache»
+
+        ورودی: text؛ خروجی: None.
+        فراخوانی می‌کند: self.robots_cache_path.
+        فراخوانی‌شده از: متدهای همین کلاس: load_robots.
+        """
         try:
             c21st._atomic(self.robots_cache_path(), text)
         except OSError:
             pass
 
     def load_robots(self, *, cached_text: str | None = None) -> Robots:
+        """robots.txtِ سایتِ هدف را (از کش یا شبکه) می‌خواند و Robots برمی‌گرداند.
+
+        ورودی: cached_text=None؛ خروجی: Robots.
+        فراخوانی می‌کند: self._read_robots_cache, self._write_robots_cache.
+        """
         if self.robots is not None:
             return self.robots
         if cached_text:
@@ -219,6 +275,11 @@ class Session:
         return self.robots
 
     def _pace(self) -> None:
+        """تابعِ «pace»
+
+        خروجی: None.
+        فراخوانی‌شده از: متدهای همین کلاس: get.
+        """
         wait = self.delay + max(self.robots.crawl_delay() if self.robots else 0, 0) + self.jitter * self.rng()
         now = self.clock()
         if self._last is not None and now - self._last < wait:
@@ -285,6 +346,12 @@ def parse_sitemap(xml: str) -> dict:
 
 
 def title_from_slug(slug: str) -> str:
+    """تابعِ «title from slug»
+
+    ورودی: slug؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: add_sitemap_rows, run_turn؛ فایل‌های دیگر:
+    projects/builder/c21_node.py.
+    """
     return re.sub(r"\s+", " ", re.sub(r"[-_]+", " ", slug.split("/")[-1])).strip().title()[:120]
 
 
@@ -319,6 +386,11 @@ def library_id_of(md_library_field: str) -> str:
 
 
 def tag_slug(tag: str) -> str:
+    """برچسب‌زدنِ «slug»
+
+    ورودی: tag؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: infer_cats؛ آزمون‌ها.
+    """
     return re.sub(r"[^a-z0-9]+", "-", (tag or "").lower()).strip("-")
 
 
@@ -387,10 +459,22 @@ def infer_cats(row: dict) -> list[str]:
 # ───────────────────────────── ذخیره‌های جانبی
 
 def libs_path() -> Path:
+    """مسیرِ «libs»
+
+    خروجی: Path.
+    فراخوانی‌شده از: همین فایل: load_libs, save_libs.
+    """
     return c21st.root() / "libraries.json"
 
 
 def load_libs() -> dict:
+    """بارگذاریِ «libs»
+
+    خروجی: dict.
+    فراخوانی می‌کند: libs_path.
+    فراخوانی‌شده از: همین فایل: run_turn؛ فایل‌های دیگر: projects/c21_api.py,
+    projects/builder/c21_pipeline.py, projects/builder/c21_node.py؛ آزمون‌ها.
+    """
     try:
         return json.loads(libs_path().read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -398,16 +482,33 @@ def load_libs() -> dict:
 
 
 def save_libs(libs: dict) -> None:
+    """ذخیرهٔ «libs»
+
+    ورودی: libs؛ خروجی: None.
+    فراخوانی می‌کند: libs_path.
+    فراخوانی‌شده از: همین فایل: run_turn؛ فایل‌های دیگر: projects/builder/c21_pipeline.py؛ آزمون‌ها.
+    """
     c21st._atomic(libs_path(), json.dumps(libs, ensure_ascii=False, separators=(",", ":")))
 
 
 def previews_dir() -> Path:
+    """تابعِ «previews dir»
+
+    خروجی: Path.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی‌شده از: همین فایل: preview_path.
+    """
     d = c21st.root() / "previews"
     d.mkdir(parents=True, exist_ok=True)
     return d
 
 
 def preview_path(cid: str) -> Path:
+    """مسیرِ «preview»
+
+    ورودی: cid؛ خروجی: Path.
+    فراخوانی می‌کند: previews_dir.
+    """
     return previews_dir() / (c21st.safe_name(cid) + ".webp")
 
 
@@ -432,12 +533,22 @@ PRIORITY_CATS = list(c21st.CATEGORIES)
 
 
 def _prio(row: dict) -> tuple:
+    """تابعِ «prio»
+
+    ورودی: row؛ خروجی: tuple.
+    """
     cats = row.get("cats") or []
     best = min((PRIORITY_CATS.index(c) for c in cats if c in PRIORITY_CATS), default=99)
     return (0 if row.get("lib_known") else 1, best, row["id"])
 
 
 def add_sitemap_rows(rows: dict, sm: dict) -> int:
+    """افزودنِ «sitemap rows»
+
+    ورودی: rows, sm؛ خروجی: int.
+    فراخوانی می‌کند: title_from_slug.
+    فراخوانی‌شده از: همین فایل: run_turn.
+    """
     new = 0
     for cid, mod in sm["components"]:
         if not _ID_RE.match(cid):
@@ -488,9 +599,17 @@ def run_turn(*, session: Session | None = None, max_seconds: float = 240.0, deta
     marker0 = marker()
 
     def out_of_time() -> bool:
+        """تابعِ «out of time»
+
+        خروجی: bool.
+        """
         return clock() - started > max_seconds
 
     def note(msg: str) -> None:
+        """تابعِ «note»
+
+        ورودی: msg؛ خروجی: None.
+        """
         errors.append(msg[:200])
 
     try:

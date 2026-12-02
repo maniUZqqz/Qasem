@@ -13,6 +13,10 @@ EASES = ('smooth', 'linear', 'ease_in', 'ease_out', 'step', 'auto')
 
 
 def ease(kind, u):
+    """تابعِ «ease»
+
+    ورودی: kind, u؛ خروجی: مقدار | float | u.
+    """
     u = 0.0 if u < 0.0 else (1.0 if u > 1.0 else u)
     if kind in ('linear', 'auto'):
         return u
@@ -26,15 +30,27 @@ def ease(kind, u):
 
 
 def _lerp(a, b, w):
+    """تابعِ «lerp»
+
+    ورودی: a, b, w؛ خروجی: مقدار | list.
+    """
     if isinstance(a, (list, tuple)):
         return [x + (y - x) * w for x, y in zip(a, b)]
     return a + (b - a) * w
 
 
 def _catmull(p0, p1, p2, p3, u):
+    """تابعِ «catmull»
+
+    ورودی: p0, p1, p2, p3, u؛ خروجی: one(…) | list | مقدار.
+    """
     u2, u3 = u * u, u * u * u
 
     def one(a, b, c, d):
+        """تابعِ «one»
+
+        ورودی: a, b, c, d؛ خروجی: مقدار.
+        """
         return 0.5 * (2 * b + (-a + c) * u + (2 * a - 5 * b + 4 * c - d) * u2 + (-a + 3 * b - 3 * c + d) * u3)
     if isinstance(p1, (list, tuple)):
         return [one(a, b, c, d) for a, b, c, d in zip(p0, p1, p2, p3)]
@@ -42,6 +58,11 @@ def _catmull(p0, p1, p2, p3, u):
 
 
 def sample(keys, f, channel, default=None):
+    """تابعِ «sample»
+
+    ورودی: keys, f, channel, default=None؛ خروجی: _lerp(…) | _catmull(…) | مقدار.
+    فراخوانی می‌کند: _lerp, _catmull, ease.
+    """
     ks = [k for k in keys or () if k.get(channel) is not None]
     if not ks:
         return default
@@ -63,6 +84,11 @@ def sample(keys, f, channel, default=None):
 
 
 def has_channel(keys, channel):
+    """بررسیِ داشتنِ «channel» (خروجی True/False)
+
+    ورودی: keys, channel؛ خروجی: any(…).
+    فراخوانی‌شده از: همین فایل: key_object؛ فایل‌های دیگر: processing/engine/up3d_engine/camera.py.
+    """
     return any(k.get(channel) is not None for k in keys or ())
 
 
@@ -76,6 +102,10 @@ def transform(base, keys, f):
 
 
 def matrix(pos, rot_deg, scale=(1.0, 1.0, 1.0)):
+    """تابعِ «matrix»
+
+    ورودی: pos, rot_deg, scale=(1.0, 1.0, 1.0)؛ خروجی: Matrix.LocRotScale(…).
+    """
     q = Euler([math.radians(a) for a in rot_deg], 'XYZ').to_quaternion()
     return Matrix.LocRotScale(Vector(pos), q, Vector(scale))
 

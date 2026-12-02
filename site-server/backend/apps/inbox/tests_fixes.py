@@ -38,7 +38,9 @@ from .tests_base import InboxTestCase
 
 @patch("apps.customers.views_webhook._respond_later")
 class WidgetFloodTests(InboxTestCase):
+    """مجموعه آزمون‌های «WidgetFloodTests» (11 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         cache.clear()
         self.row = self.connect("WEBCHAT", token="", config={})
@@ -46,23 +48,32 @@ class WidgetFloodTests(InboxTestCase):
         self.http = Client()
 
     def post(self, path, body=None, **extra):
+        """تابعِ کمکیِ آزمون: ارسال (متدِ «post»)"""
         return self.http.post(f"{self.base}/{path}/", data=json.dumps(body or {}), content_type="application/json", **extra)
 
     def rows(self):
+        """تابعِ کمکیِ آزمون: تابعِ «rows»"""
         return (Customer.objects.count(), Conversation.objects.count(), Contact.objects.count(), WidgetSession.objects.count())
 
     def test_a_forged_forwarded_for_does_not_buy_more_sessions(self, _):
+        """آزمون: «a forged forwarded for does not buy more sessions» — یادداشتِ کد: nginx *appends* to
+        X-Forwarded-For, so its first entry belongs to the caller: it must never count.
+        """
         # nginx *appends* to X-Forwarded-For, so its first entry belongs to the caller: it must never count.
         codes = [self.post("session", HTTP_X_FORWARDED_FOR=f"203.0.113.{i}").status_code for i in range(1, 31)]
         self.assertEqual(codes.count(200), views_widget.SESSIONS_PER_HOUR_IP)
         self.assertEqual(codes.count(429), 30 - views_widget.SESSIONS_PER_HOUR_IP)
 
     def test_the_proxys_real_ip_separates_visitors(self, _):
+        """آزمون: «the proxys real ip separates visitors» — یادداشتِ کد: our nginx overwrites X-Real-IP
+        with the socket address: behind it, visitors really are different people
+        """
         # our nginx overwrites X-Real-IP with the socket address: behind it, visitors really are different people
         codes = [self.post("session", HTTP_X_REAL_IP=f"198.51.100.{i}").status_code for i in range(1, 31)]
         self.assertEqual(codes.count(429), 0)
 
     def test_x_real_ip_is_ignored_when_the_caller_is_not_our_proxy(self, _):
+        """آزمون: «x real ip is ignored when the caller is not our proxy»"""
         codes = [
             self.post("session", HTTP_X_REAL_IP=f"198.51.100.{i}", REMOTE_ADDR="8.8.8.8").status_code
             for i in range(1, 31)
@@ -70,6 +81,7 @@ class WidgetFloodTests(InboxTestCase):
         self.assertEqual(codes.count(200), views_widget.SESSIONS_PER_HOUR_IP)
 
     def test_client_ip_rules(self, _):
+        """آزمون: «client ip rules»"""
         from django.test import RequestFactory
 
         rf = RequestFactory()
@@ -83,6 +95,7 @@ class WidgetFloodTests(InboxTestCase):
         self.assertEqual(views_widget.client_ip(public), "8.8.4.4")
 
     def test_opening_a_session_writes_nothing(self, _):
+        """آزمون: «opening a session writes nothing»"""
         token = self.post("session", {"name": "مریم", "phone": "09121234567"}).json()["token"]
         self.assertTrue(token.startswith("w_"))
         self.assertLessEqual(len(token), 64)
@@ -94,6 +107,7 @@ class WidgetFloodTests(InboxTestCase):
         self.assertEqual((got.status_code, got.json()["messages"]), (200, []))
 
     def test_the_first_message_is_what_creates_the_chat_and_only_once(self, respond):
+        """آزمون: «the first message is what creates the chat and only once»"""
         token = self.post("session").json()["token"]
         first = self.post("send", {"token": token, "text": "سلام", "name": "مریم", "phone": "۰۹۱۲۱۲۳۴۵۶۷"})
         self.assertEqual(first.status_code, 200)
@@ -106,6 +120,7 @@ class WidgetFloodTests(InboxTestCase):
         respond.assert_called()
 
     def test_a_forged_or_foreign_ticket_is_not_a_session(self, _):
+        """آزمون: «a forged or foreign ticket is not a session»"""
         forged = "w_" + "a" * 20 + "_" + "b" * 24
         self.assertEqual(self.post("send", {"token": forged, "text": "سلام"}).status_code, 404)
         self.assertEqual(self.http.get(f"{self.base}/messages/", {"token": forged, "after": 0}).status_code, 404)
@@ -115,6 +130,7 @@ class WidgetFloodTests(InboxTestCase):
         self.assertEqual(self.rows(), (0, 0, 0, 0))
 
     def test_new_chats_per_address_are_limited(self, _):
+        """آزمون: «new chats per address are limited»"""
         codes = []
         for i in range(views_widget.NEW_CHATS_PER_HOUR_IP + 3):
             token = self.post("session").json()["token"]
@@ -124,12 +140,14 @@ class WidgetFloodTests(InboxTestCase):
         self.assertEqual(Conversation.objects.count(), views_widget.NEW_CHATS_PER_HOUR_IP)
 
     def test_a_visitor_with_a_chat_is_not_a_new_chat(self, _):
+        """آزمون: «a visitor with a chat is not a new chat»"""
         token = self.post("session").json()["token"]
         for i in range(views_widget.SEND_PER_MINUTE):
             self.assertEqual(self.post("send", {"token": token, "text": f"پیام {i}"}).status_code, 200)
         self.assertEqual(Conversation.objects.count(), 1)
 
     def test_a_session_from_before_the_change_keeps_working(self, _):
+        """آزمون: «a session from before the change keeps working»"""
         customer = Customer.objects.create(store=self.store, channel="webchat", external_id="v_old", name="قدیمی")
         conversation = Conversation.objects.create(
             store=self.store, customer=customer, channel="WEBCHAT", external_id="v_old", state=Conversation.State.AI,
@@ -141,6 +159,7 @@ class WidgetFloodTests(InboxTestCase):
         self.assertEqual(Customer.objects.count(), 1)
 
     def test_the_widget_promises_nothing_the_store_did_not_say(self, _):
+        """آزمون: «the widget promises nothing the store did not say»"""
         data = self.http.get(f"{self.base}/config/").json()
         self.assertEqual(data["subtitle"], "پیامتان را بنویسید")
         self.assertNotIn("دقیقه", data["subtitle"])
@@ -152,7 +171,9 @@ class WidgetFloodTests(InboxTestCase):
 
 
 class RelationshipMessageTests(InboxTestCase):
+    """مجموعه آزمون‌های «RelationshipMessageTests» (6 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         cfg = team.settings_for(self.store)
         cfg.survey_enabled = True
@@ -163,10 +184,12 @@ class RelationshipMessageTests(InboxTestCase):
         self._n = 0
 
     def incoming(self, text):
+        """تابعِ کمکیِ آزمون: تابعِ «incoming»"""
         self._n += 1
         return Incoming(external_id=f"m{self._n}", thread_id="500", sender_id="500", name="مریم", text=text)
 
     def closed_and_surveyed(self):
+        """تابعِ کمکیِ آزمون: تابعِ «closed and surveyed»"""
         out = ingest.receive(self.conn, self.incoming("مشکل دارم"))
         conversation = out.conversation
         replies.reply(conversation, self.sara, "حل شد")
@@ -178,9 +201,11 @@ class RelationshipMessageTests(InboxTestCase):
         return conversation
 
     def events(self):
+        """تابعِ کمکیِ آزمون: تابعِ «events»"""
         return set(WebhookDelivery.objects.values_list("event", flat=True))
 
     def test_a_survey_answer_does_not_reopen_the_closed_conversation(self):
+        """آزمون: «a survey answer does not reopen the closed conversation»"""
         conversation = self.closed_and_surveyed()
         out = ingest.receive(self.conn, self.incoming("۵"))
         self.assertEqual(out.handled, "survey")
@@ -199,6 +224,7 @@ class RelationshipMessageTests(InboxTestCase):
         self.assertIn("ممنون", self.sent[-1][2])
 
     def test_it_stays_out_of_the_resolved_numbers_and_the_open_list(self):
+        """آزمون: «it stays out of the resolved numbers and the open list»"""
         conversation = self.closed_and_surveyed()
         ingest.receive(self.conn, self.incoming("۴ ممنون"))
         data = self.api(self.sara).get(self.url("v2/")).json()
@@ -209,6 +235,7 @@ class RelationshipMessageTests(InboxTestCase):
         self.assertEqual((stats["open"], stats["resolved"]), (0, 1))
 
     def test_a_real_message_after_the_survey_still_reopens_it(self):
+        """آزمون: «a real message after the survey still reopens it»"""
         conversation = self.closed_and_surveyed()
         ingest.receive(self.conn, self.incoming("۵"))
         out = ingest.receive(self.conn, self.incoming("ولی یک سؤال دیگر دارم"))
@@ -218,6 +245,7 @@ class RelationshipMessageTests(InboxTestCase):
         self.assertIn("conversation.reopened", self.events())
 
     def test_the_opt_out_word_does_not_reopen_it_either(self):
+        """آزمون: «the opt out word does not reopen it either»"""
         conversation = self.closed_and_surveyed()
         SatisfactionSurvey.objects.all().delete()
         out = ingest.receive(self.conn, self.incoming("لغو"))
@@ -238,6 +266,7 @@ class RelationshipMessageTests(InboxTestCase):
         self.assertEqual(ConversationMeta.objects.get(conversation=conversation).unread_count, 0)
 
     def test_the_peek_changes_nothing(self):
+        """آزمون: «the peek changes nothing»"""
         conversation = self.closed_and_surveyed()
         message = Message.objects.create(conversation=conversation, role=Message.Role.CUSTOMER, text="5")
         self.assertTrue(surveys.is_answer(conversation, message))
@@ -248,10 +277,13 @@ class RelationshipMessageTests(InboxTestCase):
 
 
 class PlaceholderTests(InboxTestCase):
+    """مجموعه آزمون‌های «PlaceholderTests» (6 تست)"""
     def say(self, conversation, text, **extra):
+        """تابعِ کمکیِ آزمون: تابعِ «say»"""
         return self.api(self.sara).post(self.url(f"v2/{conversation.pk}/reply/"), {"text": text, **extra}, format="json").json()
 
     def test_a_canned_reply_with_name_reaches_the_customer_filled_in(self):
+        """آزمون: «a canned reply with name reaches the customer filled in»"""
         canned = CannedReply.objects.create(store=self.store, title="سلام", shortcut="hi", text="سلام {name}، ممنون که پیام دادید.")
         conversation = self.conversation(name="مریم رضایی", sender="u9")
         out = self.say(conversation, canned.text, canned_id=canned.pk)
@@ -261,27 +293,32 @@ class PlaceholderTests(InboxTestCase):
         self.assertNotIn("{", self.sent[-1][2])
 
     def test_an_unknown_name_is_a_friendly_word_never_braces_or_a_label(self):
+        """آزمون: «an unknown name is a friendly word never braces or a label»"""
         for index, name in enumerate(["", "مشتری", "بازدیدکنندهٔ سایت", "09121234567"]):
             conversation = self.conversation(name=name, sender=f"x{index}")
             self.say(conversation, "سلام {name}، چه کمکی از ما برمی‌آید؟")
             self.assertEqual(self.sent[-1][2], "سلام دوست عزیز، چه کمکی از ما برمی‌آید؟", name)
 
     def test_the_persian_spelling_and_spaces_work_too(self):
+        """آزمون: «the persian spelling and spaces work too»"""
         conversation = self.conversation(name="علی", sender="u1")
         self.say(conversation, "درود { نام }!")
         self.assertEqual(self.sent[-1][2], "درود علی!")
 
     def test_a_text_without_braces_is_untouched(self):
+        """آزمون: «a text without braces is untouched»"""
         conversation = self.conversation(name="علی", sender="u1")
         self.say(conversation, "سلام؛ {این} یک متن عادی است")
         self.assertEqual(self.sent[-1][2], "سلام؛ {این} یک متن عادی است")
 
     def test_system_messages_get_the_name_too(self):
+        """آزمون: «system messages get the name too»"""
         conversation = self.conversation(name="سارا", sender="u2")
         replies.system_reply(conversation, "{name} عزیز، یادآوری!")
         self.assertEqual(self.sent[-1][2], "سارا عزیز، یادآوری!")
 
     def test_it_uses_the_contact_name_when_the_customer_has_none(self):
+        """آزمون: «it uses the contact name when the customer has none»"""
         conversation = self.conversation(name="", sender="u3")
         contacts.identify(conversation.customer, name="نیلوفر احمدی")
         conversation.customer.refresh_from_db()
@@ -293,11 +330,14 @@ class PlaceholderTests(InboxTestCase):
 
 
 class WaitingClockTests(InboxTestCase):
+    """مجموعه آزمون‌های «WaitingClockTests» (4 تست)"""
     def row(self, conversation):
+        """تابعِ کمکیِ آزمون: تابعِ «row»"""
         conversation = Conversation.objects.select_related("customer", "assigned_to", "store").get(pk=conversation.pk)
         return serializers.conversation_row(conversation)
 
     def test_the_clock_stops_when_the_team_answers(self):
+        """آزمون: «the clock stops when the team answers»"""
         conversation = self.conversation()
         self.customer_says(conversation, "اپراتور")
         self.assertIsNotNone(self.row(conversation)["waiting_minutes"])
@@ -309,6 +349,7 @@ class WaitingClockTests(InboxTestCase):
         self.assertIsNone(data[0]["waiting_minutes"])
 
     def test_a_thread_without_a_clock_is_judged_by_who_spoke_last(self):
+        """آزمون: «a thread without a clock is judged by who spoke last»"""
         with signals.suppressed():  # an old thread, or a demo one: the SLA clock never ran
             conversation = self.conversation(state=Conversation.State.HUMAN)
             Message.objects.create(conversation=conversation, role=Message.Role.CUSTOMER, text="سلام")
@@ -320,6 +361,7 @@ class WaitingClockTests(InboxTestCase):
         self.assertGreaterEqual(self.row(conversation)["waiting_minutes"], 119)
 
     def test_the_demo_thread_the_owner_saw_no_longer_counts(self):
+        """آزمون: «the demo thread the owner saw no longer counts»"""
         demo.seed(self.store, owner=self.owner)
         rows = self.api(self.sara).get(self.url("v2/?test=only")).json()["conversations"]
         by_name = {r["customer"]["name"]: r for r in rows}
@@ -327,6 +369,7 @@ class WaitingClockTests(InboxTestCase):
         self.assertIsNotNone(by_name["مربی نمونه ۲"]["waiting_minutes"])  # Telegram: still owed an answer
 
     def test_the_unassigned_tab_count_is_the_list_it_opens(self):
+        """آزمون: «the unassigned tab count is the list it opens»"""
         for i in range(2):
             self.customer_says(self.conversation(sender=f"p{i}"), "اپراتور")
         failed = self.conversation(sender="f1")
@@ -343,7 +386,9 @@ class WaitingClockTests(InboxTestCase):
 
 
 class DemoVisibilityTests(InboxTestCase):
+    """مجموعه آزمون‌های «DemoVisibilityTests» (9 تست)"""
     def test_a_test_chat_does_not_put_a_real_looking_contact_in_the_crm(self):
+        """آزمون: «a test chat does not put a real looking contact in the crm»"""
         customer = Customer.objects.create(store=self.store, channel="web-test", external_id="t1", name="مشتری آزمایشی")
         conversation = Conversation.objects.create(store=self.store, customer=customer, channel="WEB", external_id="t1")
         r = self.api(self.sara).get(self.url(f"v2/{conversation.pk}/contact/"))
@@ -357,6 +402,7 @@ class DemoVisibilityTests(InboxTestCase):
         self.assertEqual(segments.count_in(self.store, {"rules": []}), 0)  # never in an audience
 
     def test_the_demo_contacts_and_followup_can_be_looked_at(self):
+        """آزمون: «the demo contacts and followup can be looked at»"""
         demo.seed(self.store, owner=self.owner)
         c = self.api(self.owner)
         plain = c.get(self.url("contacts/")).json()
@@ -369,6 +415,7 @@ class DemoVisibilityTests(InboxTestCase):
         self.assertTrue(shown[0]["is_test"])
 
     def test_a_followup_made_from_a_test_conversation_is_found_under_show_test(self):
+        """آزمون: «a followup made from a test conversation is found under show test»"""
         customer = Customer.objects.create(store=self.store, channel="web-test", external_id="t2", name="آزمون")
         conversation = Conversation.objects.create(store=self.store, customer=customer, channel="WEB", external_id="t2")
         made = self.api(self.sara).post(self.url(f"v2/{conversation.pk}/followup/"), {"text": "فردا", "in_hours": 24}, format="json")
@@ -378,6 +425,7 @@ class DemoVisibilityTests(InboxTestCase):
         self.assertEqual(len(self.api(self.sara).get(self.url("followups/?test=1")).json()["followups"]), 1)
 
     def test_seeding_again_never_overwrites_what_the_owner_changed(self):
+        """آزمون: «seeding again never overwrites what the owner changed»"""
         demo.seed(self.store, owner=self.owner)
         cfg = team.settings_for(self.store)
         cfg.survey_enabled = False
@@ -391,6 +439,7 @@ class DemoVisibilityTests(InboxTestCase):
         self.assertEqual(cfg.widget["color"], "#000000")
 
     def test_the_draft_invents_no_hours_and_promises_no_minutes(self):
+        """آزمون: «the draft invents no hours and promises no minutes»"""
         demo.seed(self.store, owner=self.owner)
         cfg = team.settings_for(self.store)
         self.assertEqual(cfg.working_hours, {})
@@ -399,6 +448,7 @@ class DemoVisibilityTests(InboxTestCase):
         self.assertTrue(inbox_open_always(cfg))
 
     def test_no_demo_text_uses_the_phrase_the_brand_forbids(self):
+        """آزمون: «no demo text uses the phrase the brand forbids»"""
         texts = [t for _, _, t in demo.CANNED] + [t for t, _, _ in demo.CANNED]
         for _, _, _, _, lines, _, _ in demo.CONVERSATIONS:
             texts += [t for _, t in lines]
@@ -407,6 +457,7 @@ class DemoVisibilityTests(InboxTestCase):
             self.assertNotIn("جایگزینِ مربی", text)
 
     def test_the_data_migration_fixes_what_the_first_release_left_and_only_that(self):
+        """آزمون: «the data migration fixes what the first release left and only that»"""
         fix = importlib.import_module("apps.inbox.migrations.0003_fix_test_data_and_demo_wording").fix
         stale = importlib.import_module("apps.inbox.migrations.0003_fix_test_data_and_demo_wording")
         # a contact that only a test chat ever created
@@ -448,6 +499,7 @@ class DemoVisibilityTests(InboxTestCase):
         self.assertEqual(other_store_cfg.offhours_message, "ساعت کاری ما ۹ تا ۱۸")
 
     def test_the_data_migration_repairs_the_demo_threads_the_first_seed_made(self):
+        """آزمون: «the data migration repairs the demo threads the first seed made»"""
         mig = importlib.import_module("apps.inbox.migrations.0003_fix_test_data_and_demo_wording")
         demo.seed(self.store, owner=self.owner)
         sms = Conversation.objects.get(store=self.store, external_id="989120000003")
@@ -474,6 +526,7 @@ class DemoVisibilityTests(InboxTestCase):
         self.assertEqual(real_message.text, old_customer_line)
 
     def test_the_data_migration_clears_a_stale_channel_error_only_when_a_later_check_passed(self):
+        """آزمون: «the data migration clears a stale channel error only when a later check passed»"""
         fix = importlib.import_module("apps.inbox.migrations.0003_fix_test_data_and_demo_wording").fix
         now = timezone.now()
         ok = self.connect("BALE", enabled=True)
@@ -492,6 +545,7 @@ class DemoVisibilityTests(InboxTestCase):
 
 
 def inbox_open_always(cfg) -> bool:
+    """تابعِ کمکیِ آزمون: تابعِ «inbox open always»"""
     from . import hours
 
     return hours.is_open(cfg.working_hours)
@@ -501,11 +555,14 @@ def inbox_open_always(cfg) -> bool:
 
 
 class HandoffNoticeTests(InboxTestCase):
+    """مجموعه آزمون‌های «HandoffNoticeTests» (6 تست)"""
     def say(self, conversation, text):
+        """تابعِ کمکیِ آزمون: تابعِ «say»"""
         with self.captureOnCommitCallbacks(execute=True):
             return self.customer_says(conversation, text)
 
     def test_asking_for_a_person_is_acknowledged_once(self):
+        """آزمون: «asking for a person is acknowledged once»"""
         conversation = self.conversation()
         self.say(conversation, "می‌خواهم با اپراتور صحبت کنم")
         self.assertEqual(self.sent[-1][2], bot.DEFAULT_HANDOFF_NOTICE)
@@ -515,6 +572,7 @@ class HandoffNoticeTests(InboxTestCase):
         self.assertEqual(notice.role, Message.Role.AI)  # the bot's own line, not a customer message
 
     def test_the_bot_being_off_is_acknowledged_too(self):
+        """آزمون: «the bot being off is acknowledged too»"""
         cfg = team.settings_for(self.store)
         cfg.bot_enabled = False
         cfg.save()
@@ -523,6 +581,7 @@ class HandoffNoticeTests(InboxTestCase):
         self.assertEqual(self.sent[-1][2], bot.DEFAULT_RECEIVED_NOTICE)
 
     def test_the_store_can_say_it_in_its_own_words(self):
+        """آزمون: «the store can say it in its own words»"""
         cfg = team.settings_for(self.store)
         cfg.handoff_message = "پیامتان را به همکارمان دادم."
         cfg.save()
@@ -536,6 +595,7 @@ class HandoffNoticeTests(InboxTestCase):
         self.assertEqual(saved["handoff_message"], "")
 
     def test_a_test_chat_is_never_answered_on_a_real_channel(self):
+        """آزمون: «a test chat is never answered on a real channel»"""
         customer = Customer.objects.create(store=self.store, channel="web-test", external_id="t5", name="آزمون")
         conversation = Conversation.objects.create(store=self.store, customer=customer, channel="WEB", external_id="t5")
         before = list(self.sent)
@@ -543,10 +603,12 @@ class HandoffNoticeTests(InboxTestCase):
         self.assertEqual(self.sent, before)
 
     def test_the_demo_line_is_what_the_real_code_says(self):
+        """آزمون: «the demo line is what the real code says»"""
         demo_lines = [t for _, _, _, _, lines, _, _ in demo.CONVERSATIONS for _, t in lines]
         self.assertIn(bot.DEFAULT_HANDOFF_NOTICE, demo_lines)
 
     def test_off_hours_queue_stays_silent_by_design(self):
+        """آزمون: «off hours queue stays silent by design»"""
         cfg = team.settings_for(self.store)
         cfg.working_hours = {"days": [5], "start": "09:00", "end": "10:00"}
         cfg.bot_offhours = InboxSettings.OffHours.QUEUE
@@ -566,7 +628,9 @@ class HandoffNoticeTests(InboxTestCase):
 
 
 class PersianLabelTests(InboxTestCase):
+    """مجموعه آزمون‌های «PersianLabelTests» (2 تست)"""
     def test_the_team_table_has_role_titles(self):
+        """آزمون: «the team table has role titles»"""
         members = self.api(self.sara).get(self.url("team/")).json()["members"]
         titles = {m["username"]: m["role_title"] for m in members}
         self.assertEqual(titles["boss"], "مالک")
@@ -576,6 +640,7 @@ class PersianLabelTests(InboxTestCase):
             self.assertFalse(member["role_title"].isascii(), member)
 
     def test_broadcast_recipients_come_with_words(self):
+        """آزمون: «broadcast recipients come with words»"""
         self.connect("BALE")
         broadcast = Broadcast.objects.create(
             store=self.store, name="ب", text="سلام", created_by=self.sara, status=Broadcast.Status.SENT, channels=["BALE"],
@@ -601,7 +666,9 @@ class PersianLabelTests(InboxTestCase):
 
 
 class ApproveButtonTests(InboxTestCase):
+    """مجموعه آزمون‌های «ApproveButtonTests» (2 تست)"""
     def test_an_admin_is_not_offered_the_approval_of_their_own_broadcast(self):
+        """آزمون: «an admin is not offered the approval of their own broadcast»"""
         self.connect("BALE")
         for i in range(2):
             contact = Contact.objects.create(store=self.store, name=f"م{i}", phone=f"0912111111{i}")
@@ -643,7 +710,9 @@ class ApproveButtonTests(InboxTestCase):
 
 
 class LittleThingsTests(InboxTestCase):
+    """مجموعه آزمون‌های «LittleThingsTests» (9 تست)"""
     def test_a_manual_contact_is_new_not_also_dormant(self):
+        """آزمون: «a manual contact is new not also dormant»"""
         segments.ensure_builtin(self.store)
         contact = Contact.objects.create(store=self.store, name="دستی", source="manual")
         facts = segments.facts_for([contact])[contact.pk]
@@ -657,6 +726,7 @@ class LittleThingsTests(InboxTestCase):
         self.assertNotIn("غیرفعال", names)
 
     def test_a_contact_that_stayed_quiet_for_two_months_is_dormant(self):
+        """آزمون: «a contact that stayed quiet for two months is dormant»"""
         contact = Contact.objects.create(
             store=self.store, name="قدیمی", source="manual", first_seen_at=timezone.now() - timedelta(days=90),
         )
@@ -664,6 +734,7 @@ class LittleThingsTests(InboxTestCase):
         self.assertGreaterEqual(facts["last_activity_days"], 60)
 
     def test_unlinking_takes_the_phone_that_came_with_it(self):
+        """آزمون: «unlinking takes the phone that came with it»"""
         a = self.conversation("TELEGRAM", sender="t1")
         b = self.conversation("BALE", sender="b1")
         one = contacts.identify(a.customer, username="same_handle", name="الف")
@@ -679,6 +750,7 @@ class LittleThingsTests(InboxTestCase):
         self.assertEqual(contacts.identify(again.customer, phone="09121234567").pk, fresh.pk)
 
     def test_unlinking_leaves_a_phone_both_identities_share(self):
+        """آزمون: «unlinking leaves a phone both identities share»"""
         a = self.conversation("TELEGRAM", sender="t1")
         b = self.conversation("BALE", sender="b1")
         one = contacts.identify(a.customer, phone="09121234567")
@@ -688,6 +760,7 @@ class LittleThingsTests(InboxTestCase):
         self.assertEqual(one.phone, "09121234567")
 
     def test_unlinking_takes_a_handle_only_this_identity_had(self):
+        """آزمون: «unlinking takes a handle only this identity had»"""
         a = self.conversation("TELEGRAM", sender="t1")
         b = self.conversation("BALE", sender="b1")
         one = contacts.identify(a.customer, phone="09121234567", name="الف")
@@ -700,11 +773,17 @@ class LittleThingsTests(InboxTestCase):
         self.assertEqual(fresh.usernames, ["only_mine"])
 
     def test_a_channel_error_is_cleared_by_a_later_success(self):
+        """آزمون: «a channel error is cleared by a later success»"""
         row = self.connect("TELEGRAM")
         ChannelConnection.objects.filter(pk=row.pk).update(last_error="خطای قدیمی", last_error_at=timezone.now())
 
         class Healthy:
+            """کلاسِ «Healthy»
+
+            متدها: health.
+            """
             def health(self):
+                """تابعِ کمکیِ آزمون: تابعِ «health»"""
                 return adapters.Health(True, "سالم است", "@bot")
 
         with patch.object(dispatch, "adapter_for", return_value=Healthy()):
@@ -721,10 +800,16 @@ class LittleThingsTests(InboxTestCase):
         self.assertEqual(row.last_error, "")
 
     def test_a_failed_check_still_records_the_error(self):
+        """آزمون: «a failed check still records the error»"""
         row = self.connect("TELEGRAM")
 
         class Broken:
+            """کلاسِ «Broken»
+
+            متدها: health.
+            """
             def health(self):
+                """تابعِ کمکیِ آزمون: تابعِ «health»"""
                 return adapters.Health(False, "توکن پذیرفته نشد", "")
 
         with patch.object(dispatch, "adapter_for", return_value=Broken()):
@@ -734,6 +819,7 @@ class LittleThingsTests(InboxTestCase):
         self.assertIsNotNone(row.last_error_at)
 
     def test_a_good_poll_clears_the_error(self):
+        """آزمون: «a good poll clears the error»"""
         row = self.connect("BALE")
         ChannelConnection.objects.filter(pk=row.pk).update(last_error="قدیمی", last_error_at=timezone.now())
         row.refresh_from_db()
@@ -744,5 +830,6 @@ class LittleThingsTests(InboxTestCase):
         self.assertEqual((row.last_error, row.last_error_at), ("", None))
 
     def test_the_dead_api_key_module_is_gone(self):
+        """آزمون: «the dead api key module is gone»"""
         self.assertIsNone(importlib.util.find_spec("apps.inbox.apikeys"))
 

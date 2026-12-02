@@ -1,4 +1,6 @@
-"""A small .xlsx writer (no extra package): one right-to-left sheet, a bold header row that stays on top, a filter on every
+"""نویسندهٔ ساده‌ی xlsx (بدونِ بستهٔ اضافه): یک برگهٔ راست‌به‌چپ با سرستونِ ثابت و فیلتر.
+
+A small .xlsx writer (no extra package): one right-to-left sheet, a bold header row that stays on top, a filter on every
 column, column widths, text kept as text (a phone like «+98 912…» never becomes a number) and numbers as numbers."""
 import io
 import re
@@ -37,6 +39,10 @@ STYLES = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 
 
 def _col(i):
+    """تابعِ «col»
+
+    ورودی: i؛ خروجی: s.
+    """
     s = ""
     i += 1
     while i:
@@ -46,6 +52,10 @@ def _col(i):
 
 
 def _cell(ref, value, style=0):
+    """تابعِ «cell»
+
+    ورودی: ref, value, style=0؛ خروجی: str.
+    """
     st = f' s="{style}"' if style else ""
     if isinstance(value, bool) or value is None:
         value = "" if value is None else ("بله" if value else "")

@@ -26,10 +26,16 @@ TOP_LEVEL_SKIP = ('venv/', '.venv/', 'node_modules/', '__pycache__/', 'staticfil
 
 
 class ImportError_(Exception):
+    """استثناءِ «ImportError_»"""
     pass
 
 
 def _safe_members(zf):
+    """اعضای ZIP را با بررسیِ مسیرِ ناامن و سقفِ حجمِ بازشده برمی‌گرداند؛ ناامن ⇒ ImportError_.
+
+    ورودی: zf؛ خروجی: members.
+    خطا: ImportError_.
+    """
     total = 0
     members = []
     for info in zf.infolist():

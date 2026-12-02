@@ -20,6 +20,7 @@ class FakeSite:
     """Just enough of agent.Site for run_job: package download, progress, upload, finish. `down` calls fail like a dead line."""
 
     def __init__(self, payload=None):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.payload = payload or {}
         self.down = 0
         self.finished = []
@@ -27,11 +28,13 @@ class FakeSite:
         self.progress_calls = []
 
     def _fail(self):
+        """تابعِ کمکیِ آزمون: تابعِ «fail»"""
         if self.down > 0:
             self.down -= 1
             raise agent.SiteError("site unreachable (http://x): <urlopen error [WinError 10060] timed out>")
 
     def download(self, path, dest, timeout=600, attempts=5):
+        """تابعِ کمکیِ آزمون: دانلود (متدِ «download»)"""
         b = io.BytesIO()
         with zipfile.ZipFile(b, "w") as z:
             z.writestr("payload.json", json.dumps({"payload": self.payload, "timeout_s": 60}))
@@ -39,6 +42,7 @@ class FakeSite:
             fh.write(b.getvalue())
 
     def post(self, path, data=None, timeout=60):
+        """تابعِ کمکیِ آزمون: ارسال (متدِ «post»)"""
         if path.endswith("/progress/"):
             self.progress_calls.append(data)
             return {"cancel": False}
@@ -48,22 +52,27 @@ class FakeSite:
         return {"ok": True}
 
     def upload(self, path, files, timeout=1800, attempts=8, sleep=None):
+        """تابعِ کمکیِ آزمون: آپلود (متدِ «upload»)"""
         self._fail()
         for k, (name, content) in files.items():
             self.uploaded[name] = content
         return {"ok": True}
 
     def get_json(self, path, timeout=30):
+        """تابعِ کمکیِ آزمون: دریافتِ «json»"""
         self._fail()
         return {"size": 0}
 
     def _req(self, *a, **kw):
+        """تابعِ کمکیِ آزمون: تابعِ «req»"""
         self._fail()
         return {"size": 0, "complete": True}
 
 
 class Base(unittest.TestCase):
+    """مجموعه آزمون‌های «Base» (0 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.tmp = tempfile.mkdtemp()
         self.work = os.path.join(self.tmp, "work")
         os.makedirs(os.path.join(self.tmp, "logs"))
@@ -78,11 +87,13 @@ class Base(unittest.TestCase):
         os.makedirs(self.work, exist_ok=True)
 
     def tearDown(self):
+        """پاک‌سازی پس از هر تست"""
         for p in self.patches:
             p.stop()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def run_with(self, kind, handler, site=None, payload=None):
+        """تابعِ کمکیِ آزمون: اجرایِ «with»"""
         site = site or FakeSite(payload)
         with mock.patch.dict(agent.HANDLERS, {kind: handler}):
             agent.run_job(site, {"uid": "11111111-2222-3333-4444-555555555555", "kind": kind, "payload": payload or {}, "timeout_s": 60})
@@ -90,15 +101,19 @@ class Base(unittest.TestCase):
 
 
 class KindsAndCapsTests(unittest.TestCase):
+    """مجموعه آزمون‌های «KindsAndCapsTests» (4 تست)"""
     def test_the_new_modules_registered_their_kinds(self):
+        """آزمون: «the new modules registered their kinds»"""
         for kind in ("selftest.gpu", "selftest.ffmpeg", "asr.transcribe", "ollama.chat", "ollama.generate", "photo.matting", "edit.render"):
             self.assertIn(kind, agent.HANDLERS, kind)
 
     def test_ollama_kinds_use_the_streaming_handler(self):
+        """آزمون: «ollama kinds use the streaming handler»"""
         self.assertIs(agent.HANDLERS["ollama.generate"], agent.h_ollama_stream)
         self.assertIs(agent.HANDLERS["ollama.chat"], agent.h_ollama_stream)
 
     def test_the_heartbeat_advertises_kinds_lanes_and_relays(self):
+        """آزمون: «the heartbeat advertises kinds lanes and relays»"""
         tmp = tempfile.mkdtemp()
         try:
             with mock.patch.object(agent, "DATA", tmp), mock.patch.object(agent, "LOGS", tmp):
@@ -115,6 +130,7 @@ class KindsAndCapsTests(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
     def test_the_light_lane_takes_only_gpu_neutral_kinds(self):
+        """آزمون: «the light lane takes only gpu neutral kinds»"""
         for kind in agent.LIGHT_KINDS:
             self.assertFalse(agent.gpu.expects_gpu(kind) and kind != "selftest.gpu", kind)
         for heavy in ("comfy.graph", "comfy.profile", "edit.render", "voice.music", "ollama.generate"):
@@ -122,8 +138,20 @@ class KindsAndCapsTests(unittest.TestCase):
 
 
 class RunJobTests(Base):
+    """کلاسِ «RunJobTests»
+
+    متدها: test_a_finished_job_carries_the_device_verdict_and_leaves_nothing_behind,
+    test_a_cpu_fallback_of_a_gpu_job_is_a_visible_warning_with_its_reason,
+    test_gpu_samples_are_recorded_when_nvidia_smi_answers,
+    test_a_dead_line_at_the_end_keeps_the_result_which_arrives_when_the_line_is_back,
+    test_a_failed_job_is_reported_through_the_outbox_with_retryable,
+    test_a_failed_job_report_waits_in_the_outbox_when_the_line_is_down,
+    test_without_the_outbox_module_the_old_path_still_works.
+    """
     def test_a_finished_job_carries_the_device_verdict_and_leaves_nothing_behind(self):
+        """آزمون: «a finished job carries the device verdict and leaves nothing behind»"""
         def handler(job):
+            """تابعِ کمکیِ آزمون: تابعِ «handler»"""
             with open(job.out("r.json"), "w") as fh:
                 fh.write("{}")
             return {"primary": "r.json", "device": "cuda", "device_note": "ComfyUI: RTX 3060"}
@@ -139,7 +167,9 @@ class RunJobTests(Base):
         self.assertFalse(os.path.isdir(os.path.join(self.work, "11111111-2222-3333-4444-555555555555")))
 
     def test_a_cpu_fallback_of_a_gpu_job_is_a_visible_warning_with_its_reason(self):
+        """آزمون: «a cpu fallback of a gpu job is a visible warning with its reason»"""
         def handler(job):
+            """تابعِ کمکیِ آزمون: تابعِ «handler»"""
             with open(job.out("r.png"), "wb") as fh:
                 fh.write(b"x")
             return {"primary": "r.png", "device": "cpu", "device_note": "ComfyUI started with --cpu"}
@@ -152,15 +182,18 @@ class RunJobTests(Base):
         self.assertTrue(any("comfy.graph" in str(c) for c in warn.call_args_list))
 
     def test_gpu_samples_are_recorded_when_nvidia_smi_answers(self):
+        """آزمون: «gpu samples are recorded when nvidia smi answers»"""
         seq = [{"util": 5, "vram_used_mb": 1000, "vram_total_mb": 12288, "temp_c": 40, "power_w": 30.0, "name": "RTX"},
                {"util": 95, "vram_used_mb": 9000, "vram_total_mb": 12288, "temp_c": 70, "power_w": 150.0, "name": "RTX"}]
         calls = {"n": 0}
 
         def snap():
+            """تابعِ کمکیِ آزمون: تابعِ «snap»"""
             calls["n"] += 1
             return seq[min(calls["n"] - 1, 1)]
 
         def handler(job):
+            """تابعِ کمکیِ آزمون: تابعِ «handler»"""
             time.sleep(0.2)
             with open(job.out("r.png"), "wb") as fh:
                 fh.write(b"x")
@@ -174,7 +207,9 @@ class RunJobTests(Base):
         self.assertEqual(meta["gpu"]["vram_max_mb"], 9000)
 
     def test_a_dead_line_at_the_end_keeps_the_result_which_arrives_when_the_line_is_back(self):
+        """آزمون: «a dead line at the end keeps the result which arrives when the line is back»"""
         def handler(job):
+            """تابعِ کمکیِ آزمون: تابعِ «handler»"""
             with open(job.out("speech.wav"), "wb") as fh:
                 fh.write(b"RIFF")
             return {"primary": "speech.wav"}
@@ -182,6 +217,7 @@ class RunJobTests(Base):
         site.down = 0
 
         def flaky_handler(job):
+            """تابعِ کمکیِ آزمون: مدیریتِ «flaky»"""
             r = handler(job)
             site.down = 4                                        # the line drops right after the work is done
             return r
@@ -198,7 +234,9 @@ class RunJobTests(Base):
         self.assertEqual(site.finished[0]["meta"]["files"], ["speech.wav"])
 
     def test_a_failed_job_is_reported_through_the_outbox_with_retryable(self):
+        """آزمون: «a failed job is reported through the outbox with retryable»"""
         def handler(job):
+            """تابعِ کمکیِ آزمون: تابعِ «handler»"""
             raise agent.JobError("model not installed", retryable=False)
         site = self.run_with("photo.edit", handler)
         body = site.finished[0]
@@ -207,12 +245,15 @@ class RunJobTests(Base):
         self.assertEqual(body["meta"]["retryable"], False)
 
     def test_a_failed_job_report_waits_in_the_outbox_when_the_line_is_down(self):
+        """آزمون: «a failed job report waits in the outbox when the line is down»"""
         def handler(job):
+            """تابعِ کمکیِ آزمون: تابعِ «handler»"""
             raise RuntimeError("boom")
         site = FakeSite()
         real_post = site.post
 
         def post(path, data=None, timeout=60):
+            """تابعِ کمکیِ آزمون: ارسال (متدِ «post»)"""
             if path.endswith("/finish/"):
                 raise agent.SiteError("site unreachable")
             return real_post(path, data, timeout)
@@ -221,8 +262,10 @@ class RunJobTests(Base):
         self.assertEqual(self.box.count(), 1)
 
     def test_without_the_outbox_module_the_old_path_still_works(self):
+        """آزمون: «without the outbox module the old path still works»"""
         with mock.patch.object(agent, "OUTBOX", None):
             def handler(job):
+                """تابعِ کمکیِ آزمون: تابعِ «handler»"""
                 with open(job.out("a.txt"), "w") as fh:
                     fh.write("hi")
                 return {"primary": "a.txt"}
@@ -232,7 +275,13 @@ class RunJobTests(Base):
 
 
 class CommandAndAutostartTests(Base):
+    """کلاسِ «CommandAndAutostartTests»
+
+    متدها: test_the_bootstrap_command_retries_the_failed_steps,
+    test_autostart_is_applied_once_and_the_panel_can_switch_it_off.
+    """
     def test_the_bootstrap_command_retries_the_failed_steps(self):
+        """آزمون: «the bootstrap command retries the failed steps»"""
         fake = mock.Mock()
         fake.retry.return_value = 2
         fake.status.return_value = {"summary": {"failed": 1}, "features": {"asr-gpu": {"state": "failed", "items": [
@@ -246,6 +295,7 @@ class CommandAndAutostartTests(Base):
             self.assertFalse(agent.cmd_bootstrap()[0])
 
     def test_autostart_is_applied_once_and_the_panel_can_switch_it_off(self):
+        """آزمون: «autostart is applied once and the panel can switch it off»"""
         calls = []
         with mock.patch.object(agent.autostart_mod, "ensure", lambda here, data, enabled=True, force=False, **kw: calls.append((enabled, force)) or {"state": "registered"}), \
                 mock.patch.dict(agent.STATE, {"autostart_applied": None}, clear=False):
@@ -260,6 +310,7 @@ class PackageResumeTests(unittest.TestCase):
     """The job package breaks half-way on a bad line: the next try asks for the rest (Range) and the file is whole at the end."""
 
     def serve(self, data, honour_range=True, break_first_at=100000):
+        """تابعِ کمکیِ آزمون: تابعِ «serve»"""
         import http.server
         import socketserver
         import threading
@@ -267,10 +318,16 @@ class PackageResumeTests(unittest.TestCase):
         seen = {"requests": [], "broke": 0}
 
         class H(http.server.BaseHTTPRequestHandler):
+            """کلاسِ «H»
+
+            متدها: log_message, do_GET.
+            """
             def log_message(self, *a):
+                """تابعِ کمکیِ آزمون: لاگِ «message»"""
                 pass
 
             def do_GET(self):
+                """تابعِ کمکیِ آزمون: انجامِ «get»"""
                 rng = self.headers.get("Range")
                 seen["requests"].append(rng)
                 start = 0
@@ -298,6 +355,7 @@ class PackageResumeTests(unittest.TestCase):
         return "http://127.0.0.1:%d" % srv.server_address[1], seen
 
     def run_download(self, honour_range):
+        """تابعِ کمکیِ آزمون: اجرایِ «download»"""
         data = os.urandom(300000)
         base, seen = self.serve(data, honour_range)
         tmp = tempfile.mkdtemp()
@@ -311,18 +369,25 @@ class PackageResumeTests(unittest.TestCase):
         return seen
 
     def test_a_broken_download_continues_from_where_it_stopped(self):
+        """آزمون: «a broken download continues from where it stopped»"""
         seen = self.run_download(True)
         self.assertEqual(len(seen["requests"]), 2)
         self.assertIsNone(seen["requests"][0])
         self.assertRegex(seen["requests"][1], r"^bytes=\d{5,6}-$")
 
     def test_a_site_that_ignores_range_just_sends_the_whole_file_again(self):
+        """آزمون: «a site that ignores range just sends the whole file again»"""
         seen = self.run_download(False)
         self.assertEqual(len(seen["requests"]), 2)
 
 
 class PortableNodeTests(Base):
+    """کلاسِ «PortableNodeTests»
+
+    متدها: test_the_unpacked_node_goes_to_the_front_of_path_once.
+    """
     def test_the_unpacked_node_goes_to_the_front_of_path_once(self):
+        """آزمون: «the unpacked node goes to the front of path once»"""
         d = os.path.join(self.tmp, "vendor", "node")
         os.makedirs(d)
         with mock.patch.dict(os.environ, {"PATH": "/usr/bin"}):
@@ -343,6 +408,7 @@ class VramHandOverTests(unittest.TestCase):
     stopped with it off, but the other engine's models are still let go of - otherwise the next engine is pushed onto the CPU)."""
 
     def manager(self, running):
+        """تابعِ کمکیِ آزمون: تابعِ «manager»"""
         m = agent.ServiceManager.__new__(agent.ServiceManager)
         m.running = lambda key: key in running
         m.calls = []
@@ -353,20 +419,24 @@ class VramHandOverTests(unittest.TestCase):
         return m
 
     def run_prepare(self, m, kind, auto_switch):
+        """تابعِ کمکیِ آزمون: اجرایِ «prepare»"""
         with mock.patch.object(agent, "vram_mb", lambda: (9000, 12288)), mock.patch.object(agent.gpu, "settle_vram", lambda before, **kw: 4000),                 mock.patch.object(agent.gpu, "free_peers", lambda data, post: ["InstAI"]), mock.patch.object(agent, "log", lambda *a, **k: None):
             return m.prepare_for(kind, auto_switch)
 
     def test_a_comfy_job_unloads_ollama_models_with_auto_switch_on(self):
+        """آزمون: «a comfy job unloads ollama models with auto switch on»"""
         m = self.manager({"ollama", "comfyui"})
         self.run_prepare(m, "comfy.graph", True)
         self.assertEqual(m.calls, ["stop_audio", "unload_ollama"])
 
     def test_an_ollama_job_frees_comfy_with_auto_switch_on(self):
+        """آزمون: «an ollama job frees comfy with auto switch on»"""
         m = self.manager({"ollama", "comfyui"})
         self.run_prepare(m, "ollama.generate", True)
         self.assertEqual(m.calls, ["stop_audio", "free_comfy"])
 
     def test_with_auto_switch_off_the_models_are_still_let_go_of_but_nothing_is_started_or_stopped(self):
+        """آزمون: «with auto switch off the models are still let go of but nothing is started or stopped»"""
         m = self.manager({"ollama", "comfyui"})
         self.run_prepare(m, "comfy.graph", False)
         self.assertEqual(m.calls, ["unload_ollama"])
@@ -375,12 +445,14 @@ class VramHandOverTests(unittest.TestCase):
         self.assertEqual(m.calls, ["free_comfy"])
 
     def test_with_auto_switch_off_a_service_that_is_not_running_is_still_an_error(self):
+        """آزمون: «with auto switch off a service that is not running is still an error»"""
         m = self.manager({"ollama"})
         with self.assertRaises(RuntimeError):
             self.run_prepare(m, "comfy.graph", False)
         self.assertEqual(m.calls, [])
 
     def test_a_card_that_is_still_full_after_the_hand_over_is_said_out_loud(self):
+        """آزمون: «a card that is still full after the hand over is said out loud»"""
         m = self.manager({"ollama", "comfyui"})
         said = []
         with mock.patch.object(agent, "warn", lambda msg, *a: said.append(msg)),                 mock.patch.object(agent.gpu, "compute_apps", lambda **kw: [{"pid": 7, "name": "Blender.exe", "vram_mb": 3000}]):
@@ -388,6 +460,7 @@ class VramHandOverTests(unittest.TestCase):
         self.assertTrue(any("still in use" in x and "Blender.exe (3000 MB)" in x for x in said), said)
 
     def test_auto_switch_on_starts_the_missing_engine_after_the_hand_over(self):
+        """آزمون: «auto switch on starts the missing engine after the hand over»"""
         m = self.manager({"ollama"})
         self.run_prepare(m, "comfy.graph", True)
         self.assertEqual(m.calls, ["stop_audio", "unload_ollama", "start:comfyui"])

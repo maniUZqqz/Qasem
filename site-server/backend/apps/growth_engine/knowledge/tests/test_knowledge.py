@@ -19,13 +19,16 @@ G = "/api/v1/growth"
 
 
 class DefaultsTests(NoNetworkMixin, TestCase):
+    """مجموعه آزمون‌های «DefaultsTests» (12 تست)"""
     def test_the_test_database_starts_without_defaults_and_seeding_is_explicit(self):
+        """آزمون: «the test database starts without defaults and seeding is explicit»"""
         self.assertEqual(KnowledgeItem.objects.count(), 0)
         self.assertEqual(MessageTemplate.objects.count(), 0)
         seed.seed_after_migrate()  # under IS_TEST this must not seed (tests seed on purpose)
         self.assertEqual(KnowledgeItem.objects.count(), 0)
 
     def test_seeding_is_idempotent_and_never_touches_what_was_edited_or_deleted(self):
+        """آزمون: «seeding is idempotent and never touches what was edited or deleted»"""
         first = seed.restore_defaults()
         self.assertEqual((first["knowledge"], first["templates"]), (len(seed_data.KNOWLEDGE), len(seed_data.TEMPLATES)))
         self.assertEqual(seed.restore_defaults(), {"knowledge": 0, "templates": 0})
@@ -40,6 +43,7 @@ class DefaultsTests(NoNetworkMixin, TestCase):
         self.assertEqual(MessageTemplate.objects.get(seed_key="sms").body, "ویرایش")
 
     def test_the_price_is_empty_until_a_person_types_it(self):
+        """آزمون: «the price is empty until a person types it»"""
         seed.restore_defaults()
         price = KnowledgeItem.objects.get(section="price")
         self.assertEqual(price.body, "")
@@ -48,6 +52,7 @@ class DefaultsTests(NoNetworkMixin, TestCase):
         self.assertIn("قیمت را وارد کنید", price.note)
 
     def test_nothing_invented_no_currency_no_percentages_no_customer_counts_no_testimonials(self):
+        """آزمون: «nothing invented no currency no percentages no customer counts no testimonials»"""
         seed.restore_defaults()
         every_text = " ".join(f"{k.title} {k.body}" for k in KnowledgeItem.objects.exclude(section="price")) + " " + " ".join(f"{t.subject} {t.body}" for t in MessageTemplate.objects.all())
         for forbidden in ("تومان", "ریال", "%", "٪", "تخفیف", "مشتری راضی", "هزار مشتری", "رتبه", "جایزه", "تضمین"):
@@ -57,6 +62,7 @@ class DefaultsTests(NoNetworkMixin, TestCase):
         self.assertLessEqual(digits - {""}, {"5", "24", "2"})
 
     def test_internal_tools_are_seeded_inactive_for_the_owner_to_decide(self):
+        """آزمون: «internal tools are seeded inactive for the owner to decide»"""
         seed.restore_defaults()
         for key in ("site_builder", "video3d"):
             item = KnowledgeItem.objects.get(seed_key=key)
@@ -65,6 +71,7 @@ class DefaultsTests(NoNetworkMixin, TestCase):
         self.assertTrue(KnowledgeItem.objects.get(seed_key="trial").is_active)
 
     def test_limitations_are_there_and_say_so_plainly(self):
+        """آزمون: «limitations are there and say so plainly»"""
         seed.restore_defaults()
         limits = KnowledgeItem.objects.filter(section="limitation", is_active=True)
         self.assertGreaterEqual(limits.count(), 3)
@@ -72,6 +79,7 @@ class DefaultsTests(NoNetworkMixin, TestCase):
         self.assertTrue(any("صفِ رندر" in k.body for k in limits))
 
     def test_one_default_template_per_channel_each_tied_to_its_channel(self):
+        """آزمون: «one default template per channel each tied to its channel»"""
         seed.restore_defaults()
         self.assertEqual({t.channel for t in MessageTemplate.objects.all()}, {c.value for c in Channel})
         for template in MessageTemplate.objects.all():
@@ -80,11 +88,13 @@ class DefaultsTests(NoNetworkMixin, TestCase):
             self.assertEqual(template.language, "fa")
 
     def test_every_default_template_passes_the_template_rules(self):
+        """آزمون: «every default template passes the template rules»"""
         seed.restore_defaults()
         for template in MessageTemplate.objects.all():
             templates.validate({"name": template.name, "body": template.body, "subject": template.subject, "channel": template.channel})
 
     def test_every_default_template_renders_for_a_real_lead_in_its_channel_form(self):
+        """آزمون: «every default template renders for a real lead in its channel form»"""
         configure()
         seed.restore_defaults()
         lead = make_lead("def.ir", email="info@def.ir", name="فروشگاه رها", city="همدان", category="پوشاک")
@@ -106,6 +116,7 @@ class DefaultsTests(NoNetworkMixin, TestCase):
         self.assertIn("پوشاک می‌فروشد", call.text)
 
     def test_the_default_sms_fits_two_parts_with_the_short_closing_block(self):
+        """آزمون: «the default sms fits two parts with the short closing block»"""
         configure()
         seed.restore_defaults()
         lead = make_lead("sms.ir", phone="09125550099")
@@ -115,6 +126,7 @@ class DefaultsTests(NoNetworkMixin, TestCase):
         self.assertTrue(built.text.endswith("«لغو»."))
 
     def test_placeholders_company_and_sender_name_come_from_growth_settings(self):
+        """آزمون: «placeholders company and sender name come from growth settings»"""
         configure(sender_company="شرکتِ نمونه", sender_name="علی رضایی")
         lead = make_lead("ph.ir")
         template = MessageTemplate.objects.create(name="ت", body="از {company}، {sender_name}")
@@ -124,6 +136,7 @@ class DefaultsTests(NoNetworkMixin, TestCase):
         self.assertIn("sender_name", keys)
 
     def test_the_default_templates_are_not_deleted_by_accident(self):
+        """آزمون: «the default templates are not deleted by accident»"""
         seed.restore_defaults()
         template = MessageTemplate.objects.get(seed_key="email")
         from apps.growth_engine.outreach.services import campaigns
@@ -134,13 +147,16 @@ class DefaultsTests(NoNetworkMixin, TestCase):
 
 
 class KnowledgeApiTests(NoNetworkMixin, TestCase):
+    """مجموعه آزمون‌های «KnowledgeApiTests» (7 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         self.staff = make_staff()
         self.client = client_for(self.staff)
         seed.restore_defaults()
 
     def test_listing_is_grouped_and_summarised(self):
+        """آزمون: «listing is grouped and summarised»"""
         data = self.client.get(f"{G}/knowledge/").json()
         self.assertEqual({s["key"] for s in data["sections"]}, {"feature", "benefit", "limitation", "audience", "demo", "offer", "price", "note"})
         self.assertEqual(data["summary"]["total"], len(seed_data.KNOWLEDGE))
@@ -150,6 +166,7 @@ class KnowledgeApiTests(NoNetworkMixin, TestCase):
         self.assertEqual(first_sections, sorted(first_sections, key=seed_data.SECTION_ORDER.index))
 
     def test_create_edit_delete(self):
+        """آزمون: «create edit delete»"""
         created = self.client.post(f"{G}/knowledge/", {"section": "offer", "title": "پیشنهادِ تازه", "body": "متنِ پیشنهاد", "url": "https://example.test/offer"}, format="json")
         self.assertEqual(created.status_code, 201, created.content)
         pk = created.json()["id"]
@@ -159,6 +176,7 @@ class KnowledgeApiTests(NoNetworkMixin, TestCase):
         self.assertFalse(KnowledgeItem.objects.filter(pk=pk).exists())
 
     def test_validation(self):
+        """آزمون: «validation»"""
         for body in (
             {"section": "nope", "title": "x", "body": "y"}, {"section": "feature", "title": "", "body": "y"}, {"section": "feature", "title": "x", "body": ""},
             {"section": "feature", "title": "x", "body": "y", "url": "javascript:alert(1)"}, {"section": "feature", "title": "x" * 201, "body": "y"},
@@ -167,6 +185,7 @@ class KnowledgeApiTests(NoNetworkMixin, TestCase):
             self.assertEqual(self.client.post(f"{G}/knowledge/", body, format="json").status_code, 400, body)
 
     def test_a_price_may_be_created_empty_and_gets_its_value_later(self):
+        """آزمون: «a price may be created empty and gets its value later»"""
         created = self.client.post(f"{G}/knowledge/", {"section": "price", "title": "سایت‌ساز"}, format="json")
         self.assertEqual(created.status_code, 201, created.content)
         self.assertTrue(created.json()["needs_value"])
@@ -174,6 +193,7 @@ class KnowledgeApiTests(NoNetworkMixin, TestCase):
         self.assertFalse(filled["needs_value"])
 
     def test_the_section_of_a_default_item_cannot_change_but_its_text_can_be_reset(self):
+        """آزمون: «the section of a default item cannot change but its text can be reset»"""
         item = KnowledgeItem.objects.get(seed_key="trial")
         self.assertEqual(self.client.patch(f"{G}/knowledge/{item.pk}/", {"section": "feature"}, format="json").status_code, 400)
         self.client.patch(f"{G}/knowledge/{item.pk}/", {"body": "ویرایش"}, format="json")
@@ -183,6 +203,7 @@ class KnowledgeApiTests(NoNetworkMixin, TestCase):
         self.assertEqual(self.client.post(f"{G}/knowledge/{custom.pk}/reset/").status_code, 400)
 
     def test_restore_defaults_puts_back_what_was_deleted(self):
+        """آزمون: «restore defaults puts back what was deleted»"""
         KnowledgeItem.objects.filter(seed_key__in=["poster", "video"]).delete()
         MessageTemplate.objects.filter(seed_key="whatsapp").delete()
         response = self.client.post(f"{G}/knowledge/restore-defaults/").json()
@@ -190,6 +211,7 @@ class KnowledgeApiTests(NoNetworkMixin, TestCase):
         self.assertEqual(self.client.get(f"{G}/knowledge/").json()["summary"]["defaults_missing"], 0)
 
     def test_staff_only(self):
+        """آزمون: «staff only»"""
         self.assertEqual(client_for().get(f"{G}/knowledge/").status_code, 401)
         plain = client_for(make_plain_user("ge-plain-kb"))
         self.assertEqual(plain.get(f"{G}/knowledge/").status_code, 403)

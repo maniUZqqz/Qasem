@@ -16,27 +16,56 @@ GAP = 0.05
 
 
 def _issue(level, code, path, message):
+    """تابعِ «issue»
+
+    ورودی: level, code, path, message؛ خروجی: dict(level, code, path, message).
+    فراخوانی‌شده از: همین فایل: simulate, validate.
+    """
     return {'level': level, 'code': code, 'path': path, 'message': message}
 
 
 class Report:
+    """گزارشِ اعتبارسنجی (خطاها، هشدارها، ok).
+
+    متدها: errors, warnings, ok, to_dict.
+    """
     def __init__(self, issues=None, timeline=None):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: issues=None, timeline=None.
+        """
         self.issues = issues or []
         self.timeline = timeline or []   # وضعیتِ محصول/دست بعد از هر حرکت (برای پنل و آزمون)
 
     @property
     def errors(self):
+        """ویژگیِ محاسبه‌شدهٔ «errors» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: list.
+        """
         return [i for i in self.issues if i['level'] == 'error']
 
     @property
     def warnings(self):
+        """ویژگیِ محاسبه‌شدهٔ «warnings» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: list.
+        """
         return [i for i in self.issues if i['level'] == 'warning']
 
     @property
     def ok(self):
+        """ویژگیِ محاسبه‌شدهٔ «ok» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: bool.
+        """
         return not self.errors
 
     def to_dict(self):
+        """تبدیل به «dict»
+
+        خروجی: dict(ok, errors, warnings, issues, timeline).
+        """
         return {'ok': self.ok, 'errors': len(self.errors), 'warnings': len(self.warnings),
                 'issues': self.issues, 'timeline': self.timeline}
 
@@ -119,6 +148,11 @@ def simulate(doc, reg):
 # ───────────────────────── وارسی
 
 def validate(doc, reg):
+    """سند را اعتبارسنجی می‌کند (fps، بازیگر/محصول، شات‌ها، نگاشتِ حرکت) و Report برمی‌گرداند.
+
+    ورودی: doc, reg؛ خروجی: Report(…).
+    فراخوانی می‌کند: simulate, _issue.
+    """
     doc = S.normalize(doc)
     issues = []
     out = doc['output']
@@ -312,11 +346,22 @@ def repair(doc, reg, max_rounds=4):
 
 
 def _default_id(reg, kind):
+    """مقدارِ پیش‌فرضِ «id»
+
+    ورودی: reg, kind؛ خروجی: a.id.
+    فراخوانی‌شده از: همین فایل: _repair_round.
+    """
     a = reg.default(kind)
     return a.id if a else None
 
 
 def _repair_round(doc, reg, rep, changes):
+    """یک دورِ ترمیمِ خودکارِ سند (گراف، دست‌ها، شناسه‌ها، شات‌ها) و ثبتِ تغییرات.
+
+    ورودی: doc, reg, rep, changes.
+    فراخوانی می‌کند: _repair_graph, _repair_hands, _default_id, _shot_for.
+    فراخوانی‌شده از: همین فایل: repair.
+    """
     out = doc['output']
     if out['duration'] < MIN_DURATION or out['duration'] > MAX_DURATION:
         out['duration'] = min(MAX_DURATION, max(MIN_DURATION, out['duration']))
@@ -490,6 +535,10 @@ def _repair_round(doc, reg, rep, changes):
 
 
 def _shot_for(reg, kind):
+    """تابعِ «shot for»
+
+    ورودی: reg, kind؛ خروجی: None | a.id.
+    """
     for a in reg.list('shot'):
         if a.get('subject', 'any') in ('any', kind) and a.get('default_for') == kind:
             return a.id
@@ -585,6 +634,11 @@ def _repair_graph(doc, reg, changes):
 # ───────────────────────── موتورِ ۱٫۳
 
 def _ver(v):
+    """تابعِ «ver»
+
+    ورودی: v؛ خروجی: tuple(1) | tuple(…).
+    فراخوانی‌شده از: همین فایل: needs_v13.
+    """
     try:
         return tuple(int(x) for x in str(v).split('.')[:3])
     except (TypeError, ValueError):

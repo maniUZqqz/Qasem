@@ -22,11 +22,19 @@ REPO_URL = 'https://github.com/nextlevelbuilder/ui-ux-pro-max-skill'
 
 
 def rows(path):
+    """تابعِ «rows»
+
+    ورودی: path؛ خروجی: list(…).
+    """
     with open(path, encoding='utf-8', newline='') as fh:
         return list(csv.DictReader(fh))
 
 
 def pick(row, mapping, limit=420):
+    """انتخاب (متدِ «pick»)
+
+    ورودی: row, mapping, limit=420؛ خروجی: out.
+    """
     out = {}
     for src, dst in mapping.items():
         v = (row.get(src) or '').strip()
@@ -36,6 +44,12 @@ def pick(row, mapping, limit=420):
 
 
 def main(repo):
+    """نسخهٔ سبکِ واردکردنِ سبک‌های UI/UX (رنگ‌ها، فونت‌ها) از یک مخزن.
+
+    ورودی: repo.
+    اثر جانبی: اجرای فرایندِ خارجی، نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: rows, pick.
+    """
     data = os.path.join(repo, 'src', 'ui-ux-pro-max', 'data')
     commit = subprocess.run(['git', '-C', repo, 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
     styles = []

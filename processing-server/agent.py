@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""UpMarket processing node (GPU machine agent).
+"""عاملِ نودِ پردازشِ UpMarket (کامپیوترِ GPU): از سرور کار می‌گیرد، اجرا می‌کند و نتیجه را
+برمی‌گرداند.
+
+UpMarket processing node (GPU machine agent).
 
 Runs on the GPU computer. It needs NO public IP and opens NO port: it connects out to the site
 with its own token, claims jobs, runs them on local services (ComfyUI, Ollama, PersianAiKit photo/
@@ -146,7 +149,7 @@ import uuid
 import zipfile
 from datetime import datetime, timezone
 
-VERSION = "2.35"
+VERSION = "2.36"
 START_TIME = time.time()                                          # this process started now (the panel checks the agent really restarted)
 HERE = os.path.dirname(os.path.abspath(__file__))                 # the code (replaced by every update)
 if HERE not in sys.path:
@@ -156,6 +159,11 @@ import nm_fetch  # noqa: E402
 
 # agent 2.11 modules: each one is optional - a broken file never stops the agent (the old behaviour is used instead)
 def _optional(name):
+    """تابعِ «optional» — یادداشتِ کد: agent 2.11 modules: each one is optional - a broken file never
+    stops the agent (the old behaviour is used instead)
+
+    ورودی: name؛ خروجی: None | __import__(…).
+    """
     try:
         return __import__(name)
     except Exception as _e:  # noqa: BLE001
@@ -254,6 +262,13 @@ def find_comfy_start():
 
 
 def load_services_cfg():
+    """تنظیمِ سرویس‌های محلیِ نود (ComfyUI، Ollama، …) را می‌خواند و در صورتِ نبودن می‌سازد (مسیرِ
+    ComfyUI خودکار پیدا می‌شود).
+
+    خروجی: cfg.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: find_comfy_start.
+    """
     path = os.path.join(DATA, "services.json")
     cfg = {k: dict(v) for k, v in DEFAULT_SERVICES.items()}
     existed = os.path.isfile(path)
@@ -294,6 +309,10 @@ KIT_APP_PACK = {"voice": "kit-app-voice.zip", "photo": "kit-app-photo.zip", "vid
 
 
 def site_base():
+    """تابعِ «site base»
+
+    خروجی: get…(…) | v.rstrip(…).
+    """
     for path in (os.path.join(DATA, "node.json"), os.path.join(HERE, "site.json")):
         try:
             v = json.load(open(path, encoding="utf-8")).get("site")
@@ -329,10 +348,23 @@ def find_dotnet():
 
 
 def ffmpeg_ok():
+    """تابعِ «ffmpeg ok»
+
+    خروجی: bool(…) | os.path.isfile(…).
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: kit_dir.
+    فراخوانی‌شده از: همین فایل: ensure_editor, _editor_needs_work, preflight.
+    """
     return bool(shutil.which("ffmpeg")) or os.path.isfile(kit_dir("Video", "tools", "ffmpeg", "bin", "ffmpeg.exe"))
 
 
 def voice_models_ok():
+    """تابعِ «voice models ok»
+
+    خروجی: os.path.isfile(…) | os.path.isdir(…) | any(…).
+    فراخوانی می‌کند: kit_dir.
+    فراخوانی‌شده از: همین فایل: ensure_editor, _editor_needs_work.
+    """
     m = kit_dir("Voice", "models")
     v = os.path.join(m, "piper", "voices")
     return (os.path.isfile(os.path.join(m, "piper", "piper", "piper.exe")) and os.path.isdir(os.path.join(m, "vosk"))
@@ -355,6 +387,11 @@ def download_resumable(url, dest, tick=None, attempts=None):
         size, sha = nm_fetch.site_file_info(base, token, url.rsplit("/", 1)[1])
 
     def say(msg):
+        """تابعِ «say»
+
+        ورودی: msg.
+        فراخوانی می‌کند: warn.
+        """
         if tick:
             tick(msg.strip())
         if "problem" in msg or "again" in msg or "checksum" in msg:
@@ -443,6 +480,12 @@ def ensure_editor(key, tick=None, background=False):
     root = kit_dir(kit)
 
     def gate(what):
+        """تابعِ «gate»
+
+        ورودی: what.
+        خطا: DownloadDeferred.
+        فراخوانی می‌کند: download_allowed.
+        """
         if background and not download_allowed():
             raise DownloadDeferred("%s editor: %s waits for the download window" % (key, what))
 
@@ -516,6 +559,13 @@ def decode_log(raw):
 
 
 def tail_lines(path, n=15):
+    """تابعِ «tail lines»
+
+    ورودی: path, n=15؛ خروجی: list | مقدار.
+    فراخوانی می‌کند: decode_log.
+    فراخوانی‌شده از: همین فایل: ensure_editor, setup_voice_service, ensure_voice_service, cmd_logs؛
+    آزمون‌ها.
+    """
     try:
         with open(path, "rb") as fh:
             fh.seek(0, 2)
@@ -535,12 +585,17 @@ class SiteLog:
     """Buffers WARNING/ERROR lines and ships them to the site so problems are visible in the panel."""
 
     def __init__(self):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.site = None
         self.buf = []
         self.lock = threading.Lock()
         self.last_flush = 0.0
 
     def add(self, level, message):
+        """افزودن (متدِ «add»)
+
+        ورودی: level, message.
+        """
         with self.lock:
             self.buf.append({"level": level, "message": message[:3000],
                              "ts": datetime.now(timezone.utc).isoformat()})
@@ -552,9 +607,18 @@ class SiteLog:
     failures = 0
 
     def ship(self, lines):
+        """تابعِ «ship»
+
+        ورودی: lines.
+        """
         self.site.post("/api/v1/compute/log/", {"lines": lines}, timeout=30)
 
     def flush(self, force=False):
+        """لاگ‌های انباشته را (در صورتِ force یا گذشتنِ زمان) به سایت می‌فرستد.
+
+        ورودی: force=False.
+        فراخوانی می‌کند: self.ship.
+        """
         if self.site is None:
             return
         with self.lock:
@@ -584,6 +648,11 @@ SITE_LOG = SiteLog()
 
 
 def log(msg, level="INFO"):
+    """لاگ (متدِ «log»)
+
+    ورودی: msg, level='INFO'.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    """
     line = "%s  %s%s" % (time.strftime("%H:%M:%S"), ("" if level == "INFO" else level + ": "), msg)
     print(line, flush=True)
     try:
@@ -597,16 +666,33 @@ def log(msg, level="INFO"):
 
 
 def warn(msg):
+    """تابعِ «warn»
+
+    ورودی: msg.
+    فراخوانی می‌کند: log.
+    """
     log(msg, "WARNING")
 
 
 def error(msg):
+    """تابعِ «error»
+
+    ورودی: msg.
+    فراخوانی می‌کند: log.
+    """
     log(msg, "ERROR")
 
 
 # ───────────────────────────────────────────── config & helpers
 
 def save_node_json(cfg):
+    """ذخیرهٔ «node json»
+
+    ورودی: cfg.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: log, warn.
+    فراخوانی‌شده از: همین فایل: enroll, load_config.
+    """
     path = os.path.join(DATA, "node.json")
     try:
         os.makedirs(DATA, exist_ok=True)
@@ -664,6 +750,10 @@ def load_config(interactive=False):
     except ValueError:
         cfg["slots"] = 1
     def ask(question):
+        """پرسیدن (متدِ «ask»)
+
+        ورودی: question؛ خروجی: str | input(question).strip(…).
+        """
         try:
             return input(question).strip()
         except (EOFError, KeyboardInterrupt):
@@ -686,11 +776,20 @@ def load_config(interactive=False):
 
 
 def service_url(key):
+    """نشانیِ «service»
+
+    ورودی: key؛ خروجی: rstrip(…).
+    """
     env, default = SERVICES[key]
     return os.environ.get(env, default).rstrip("/")
 
 
 def listening(url, timeout=1.0):
+    """تابعِ «listening»
+
+    ورودی: url, timeout=1.0؛ خروجی: bool.
+    اثر جانبی: درخواستِ شبکه (HTTP).
+    """
     p = urllib.parse.urlparse(url)
     try:
         with socket.create_connection((p.hostname or "127.0.0.1", p.port or 80), timeout=timeout):
@@ -735,6 +834,7 @@ def multipart(fields, files):
 
 
 class SiteError(Exception):
+    """استثناءِ «SiteError»"""
     pass
 
 
@@ -742,10 +842,21 @@ class Site:
     """The main site (static IP)."""
 
     def __init__(self, base, token):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: base, token.
+        """
         self.base = base
         self.token = token
 
     def _req(self, method, path, data=None, headers=None, timeout=60, raw=False):
+        """تابعِ «req»
+
+        ورودی: method, path, data=None, headers=None, timeout=60, raw=False؛ خروجی: http(…).
+        خطا: SiteError، JobLost.
+        فراخوانی می‌کند: http.
+        فراخوانی‌شده از: متدهای همین کلاس: post, get_json, upload.
+        """
         h = {"Authorization": "Node " + self.token}
         h.update(headers or {})
         try:
@@ -763,9 +874,19 @@ class Site:
             raise SiteError("site unreachable (%s): %s" % (self.base, e)) from e
 
     def post(self, path, data=None, timeout=60):
+        """ارسال (متدِ «post»)
+
+        ورودی: path, data=None, timeout=60؛ خروجی: self._req(…).
+        فراخوانی می‌کند: self._req.
+        """
         return self._req("POST", path, data if data is not None else {}, timeout=timeout)
 
     def get_json(self, path, timeout=30):
+        """دریافتِ «json»
+
+        ورودی: path, timeout=30؛ خروجی: self._req(…).
+        فراخوانی می‌کند: self._req.
+        """
         return self._req("GET", path, timeout=timeout)
 
     def download(self, path, dest, timeout=600, attempts=5):
@@ -838,6 +959,12 @@ class Site:
 # ───────────────────────────────────────────── capabilities
 
 def gpu_names():
+    """تابعِ «gpu names»
+
+    خروجی: list.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه، اجرای فرایندِ خارجی.
+    فراخوانی‌شده از: همین فایل: check, preflight, h_node_bench.
+    """
     exe = shutil.which("nvidia-smi")
     if not exe:
         return []
@@ -850,6 +977,12 @@ def gpu_names():
 
 
 def blender_path():
+    """مسیرِ «blender»
+
+    خروجی: None | c.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی‌شده از: همین فایل: check؛ فایل‌های دیگر: processing/up3d_jobs.py.
+    """
     cands = [os.environ.get("UP3D_BLENDER", ""), os.path.join(DATA, "vendor", "blender", "blender.exe"),
              os.path.join(DATA, "vendor", "blender", "blender")]
     pf = os.environ.get("ProgramFiles", r"C:\Program Files")
@@ -864,6 +997,10 @@ def blender_path():
 
 
 def load_profiles():
+    """بارگذاریِ «profiles»
+
+    خروجی: list | json.load(…).
+    """
     path = os.path.join(BRIDGE_DIR, "profiles.json")
     try:
         return json.load(open(path, encoding="utf-8"))
@@ -878,6 +1015,7 @@ def memory_mb():
             import ctypes
 
             class MS(ctypes.Structure):
+                """کلاسِ «MS»"""
                 _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong), ("ullTotalPhys", ctypes.c_ulonglong),
                             ("ullAvailPhys", ctypes.c_ulonglong), ("ullTotalPageFile", ctypes.c_ulonglong),
                             ("ullAvailPageFile", ctypes.c_ulonglong), ("ullTotalVirtual", ctypes.c_ulonglong),
@@ -916,6 +1054,10 @@ class ServiceManager:
     for Ollama we can still unload its models, for ComfyUI we can free its VRAM, others are left alone."""
 
     def __init__(self):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        فراخوانی می‌کند: load_services_cfg.
+        """
         self.cfg = load_services_cfg()
         self.procs = {}          # key -> Popen we started
         self.warned = set()
@@ -925,6 +1067,11 @@ class ServiceManager:
 
     # ---- state
     def running(self, key):
+        """تابعِ «running»
+
+        ورودی: key؛ خروجی: bool(…) | listening(…).
+        فراخوانی می‌کند: listening, service_url.
+        """
         url_key = self.cfg.get(key, {}).get("url")
         if url_key:
             return listening(service_url(url_key), 0.8)
@@ -932,6 +1079,11 @@ class ServiceManager:
         return bool(p and p.poll() is None)
 
     def startable(self, key):
+        """تابعِ «startable»
+
+        ورودی: key؛ خروجی: bool | audio_installed(…).
+        فراخوانی می‌کند: audio_installed.
+        """
         if key in AUDIO_ENGINES:
             return audio_installed(key)
         cmd = (self.cfg.get(key, {}).get("start") or "").strip()
@@ -942,9 +1094,19 @@ class ServiceManager:
         return True
 
     def startable_map(self):
+        """نگاشتِ «startable»
+
+        خروجی: dict.
+        فراخوانی می‌کند: self.startable.
+        """
         return {key: self.startable(key) for key in SERVICE_KEYS}
 
     def managed_map(self):
+        """نگاشتِ «managed»
+
+        خروجی: out.
+        فراخوانی می‌کند: self.running.
+        """
         out = {}
         for key in SERVICE_KEYS:
             p = self.procs.get(key)
@@ -958,6 +1120,12 @@ class ServiceManager:
 
     # ---- commands
     def _command(self, key):
+        """تابعِ «command»
+
+        ورودی: key؛ خروجی: cmd | None.
+        فراخوانی می‌کند: resolve_here.
+        فراخوانی‌شده از: متدهای همین کلاس: start.
+        """
         cmd = (self.cfg.get(key, {}).get("start") or "").strip()
         for var in ("NM_COMFY_BAT",):
             cmd = cmd.replace("${%s}" % var, os.environ.get(var, ""))
@@ -976,6 +1144,10 @@ class ServiceManager:
         return cmd
 
     def log_path(self, key):
+        """لاگِ «path»
+
+        ورودی: key؛ خروجی: os.path.join(…).
+        """
         return os.path.join(LOGS, "service-%s.log" % key)
 
     @staticmethod
@@ -990,6 +1162,11 @@ class ServiceManager:
 
     @staticmethod
     def _program_of(cmd):
+        """تابعِ «program of»
+
+        ورودی: cmd؛ خروجی: مقدار.
+        فراخوانی‌شده از: متدهای همین کلاس: _start_windows.
+        """
         if cmd.startswith('"'):
             return cmd[1:].split('"', 1)[0]
         return cmd.split(" ", 1)[0]
@@ -1095,6 +1272,13 @@ class ServiceManager:
         return False
 
     def stop(self, key):
+        """یک سرویسِ محلی (ComfyUI/Ollama/…) را متوقف و حافظهٔ GPU را آزاد می‌کند؛ موفق‌بودن را
+        برمی‌گرداند.
+
+        ورودی: key؛ خروجی: bool | self.free_comfy(…) | self.unload_ollama(…).
+        اثر جانبی: اجرای فرایندِ خارجی.
+        فراخوانی می‌کند: self.running, log, self.unload_ollama, self.free_comfy, warn.
+        """
         p = self.procs.get(key)
         if p and p.poll() is None:
             log("stopping %s (pid %s)" % (key, p.pid))
@@ -1229,6 +1413,13 @@ class ServiceManager:
 
     # ---- GPU audio engines (moss / sfx / music): on demand, one at a time, stopped when idle
     def prepare_audio(self, key, auto_switch, tick=None, purpose=None):
+        """خدمتِ صوتیِ مناسب را آماده می‌کند (با سوییچِ خودکارِ مدل)؛ خطا ⇒ JobError.
+
+        ورودی: key, auto_switch, tick=None, purpose=None.
+        خطا: JobError.
+        فراخوانی می‌کند: self.running, log, audio_allowed, audio_installed, self.unload_ollama,
+        self.free_comfy….
+        """
         if not audio_allowed(key, purpose):
             raise JobError(audio_disabled_message(key, purpose), retryable=False)
         if not audio_installed(key):
@@ -1261,6 +1452,11 @@ class ServiceManager:
                 AUDIO_ENGINES[key]["label"], key, "\n".join(tail_lines(self.log_path(key), 8)) or "(empty)"))
 
     def stop_audio(self, keep=None):
+        """توقفِ «audio»
+
+        ورودی: keep=None.
+        فراخوانی می‌کند: self.stop.
+        """
         for k in AUDIO_ENGINES:
             if k != keep and k in self.procs and self.procs[k].poll() is None and not AUDIO_BUSY.get(k):
                 self.stop(k)
@@ -1353,10 +1549,20 @@ def download_allowed(now=None, window=None):
 
 
 def seconds_until_window(now=None, window=None):
+    """تابعِ «seconds until window»
+
+    ورودی: now=None, window=None؛ خروجی: seconds_to_window(…).
+    فراخوانی می‌کند: seconds_to_window, effective_window.
+    """
     return seconds_to_window(effective_window(window), now)
 
 
 def hhmm_tehran(epoch):
+    """تابعِ «hhmm tehran»
+
+    ورودی: epoch؛ خروجی: مقدار.
+    فراخوانی‌شده از: همین فایل: fa_clock, preflight, _pull_wait_window؛ آزمون‌ها.
+    """
     t = int(epoch + TZ_OFFSET_S)
     return "%02d:%02d" % (t % 86400 // 3600, t % 3600 // 60)
 
@@ -1385,10 +1591,19 @@ def _iso_epoch(text):
 
 
 def _iso_utc(epoch):
+    """تابعِ «iso utc»
+
+    ورودی: epoch؛ خروجی: u…(…).
+    """
     return datetime.fromtimestamp(epoch, timezone.utc).isoformat()
 
 
 def window_file():
+    """تابعِ «window file»
+
+    خروجی: os.path.join(…).
+    فراخوانی‌شده از: همین فایل: set_download_settings, load_download_settings؛ آزمون‌ها.
+    """
     return os.path.join(DATA, WINDOW_FILE)
 
 
@@ -1430,6 +1645,11 @@ def load_download_settings():
 
 
 def banner_text():
+    """متنِ «banner»
+
+    خروجی: مقدار.
+    فراخوانی‌شده از: همین فایل: absorb_control, preflight, main؛ آزمون‌ها.
+    """
     sv = STATE.get("site_version")
     return "NMarketing processing node v%s%s" % (VERSION, (" (site v%s)" % sv) if sv else "")
 
@@ -1479,6 +1699,12 @@ def wait_first_control(timeout=None):
 
 
 def _editor_needs_work(key):
+    """تابعِ «editor needs work»
+
+    ورودی: key؛ خروجی: bool.
+    فراخوانی می‌کند: editor_published, ffmpeg_ok, voice_models_ok.
+    فراخوانی‌شده از: همین فایل: background_setup.
+    """
     return (not editor_published(key) or (key == "video" and not ffmpeg_ok()) or (key == "voice" and not voice_models_ok()))
 
 
@@ -1488,6 +1714,10 @@ _GPU = {"at": 0.0, "util": None, "temp": None}
 
 
 def _number(text):
+    """تابعِ «number»
+
+    ورودی: text؛ خروجی: None | int(…).
+    """
     try:
         return int(round(float(str(text).strip())))
     except (ValueError, OverflowError):
@@ -1574,6 +1804,7 @@ def gpu_info_cached(max_age=300):
         _GPU_INFO["busy"] = True
 
         def work():
+            """تابعِ «work»"""
             try:
                 _GPU_INFO["val"] = gpu.node_gpu_report(DATA)
                 _GPU_INFO["at"] = time.time()
@@ -1602,6 +1833,10 @@ def use_portable_node():
 
 
 def autostart_status():
+    """وضعیتِ «autostart»
+
+    خروجی: dict(supported, error) | autostart_mod.status(…) | dict(supported).
+    """
     if autostart_mod is None:
         return {"supported": False}
     try:
@@ -1649,7 +1884,15 @@ def start_bootstrap():
 
 
 class Capabilities:
+    """توانمندی‌های این نود (GPU، حافظه، دیسک، موتورهای نصب‌شده) که به سرور NM گزارش می‌شود.
+
+    متدها: probe, changed.
+    """
     def __init__(self, name, slots):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: name, slots.
+        """
         self.name = name
         self.slots = slots
         self.cache = {}
@@ -1658,6 +1901,12 @@ class Capabilities:
         self.last_hash = ""
 
     def probe(self):
+        """سخت‌افزار و نرم‌افزارِ نود را می‌سنجد (GPU، VRAM، RAM، دیسک، ابزارها) و دیکشنریِ توانمندی‌ها را
+        برمی‌گرداند.
+
+        خروجی: caps.
+        فراخوانی می‌کند: gpu_names, voice_clone_installed, memory_mb, vram_mb, disk_numbers, gpu_stats….
+        """
         caps = {"agent": VERSION, "commands": list(COMMANDS), "hostname": socket.gethostname(), "platform": platform.platform(), "slots": self.slots,
                 "data_dir": DATA}
         try:                       # which package of the code this folder has (Update.bat writes it); none = a zip copy
@@ -1795,9 +2044,19 @@ class Capabilities:
 # ───────────────────────────────────────────── diagnostics (--check)
 
 def check(cfg):
+    """خودآزماییِ نود (پیکربندی، پروفایل‌ها، GPU، حافظه، سرویس‌ها) و چاپِ گزارش؛ کدِ خروج.
+
+    ورودی: cfg؛ خروجی: int.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه، اجرای فرایندِ خارجی.
+    فراخوانی می‌کند: listening, load_profiles, gpu_names, vram_mb, memory_mb, load_services_cfg….
+    """
     ok_all = True
 
     def row(ok, label, detail=""):
+        """تابعِ «row»
+
+        ورودی: ok, label, detail=''.
+        """
         nonlocal ok_all
         ok_all = ok_all and (ok is not False)
         mark = "OK " if ok else ("-- " if ok is None else "!! ")
@@ -1917,6 +2176,14 @@ def check(cfg):
 # ───────────────────────────────────────────── ComfyUI
 
 def comfy_upload(name, content):
+    """آپلودِ «comfy»
+
+    ورودی: name, content؛ خروجی: r.get(…).
+    خطا: service_error.
+    فراخوانی می‌کند: multipart, http, service_error, service_url.
+    فراخوانی‌شده از: همین فایل: h_comfy_graph, h_comfy_profile؛ فایل‌های دیگر:
+    processing/brandchar_jobs.py؛ آزمون‌ها.
+    """
     body, ctype = multipart({"overwrite": "true"}, {"image": (name, content)})
     try:
         r = http("POST", service_url("comfyui") + "/upload/image", body, {"Content-Type": ctype}, timeout=120)
@@ -2004,6 +2271,10 @@ def comfy_run(graph, job):
 
 
 def set_node_input(graph, node_id, input_name, value):
+    """تنظیمِ «node input»
+
+    ورودی: graph, node_id, input_name, value؛ خروجی: bool.
+    """
     node = graph.get(str(node_id))
     if not node:
         return False
@@ -2063,13 +2334,22 @@ class JobLost(Exception):
 
 
 class Cancelled(Exception):
+    """استثناءِ «Cancelled»"""
     pass
 
 
 class Job:
+    """یک کارِ دریافتی از سرور: ورودی/خروجی، پیشرفت و دانلودِ فایل‌های لازم.
+
+    متدها: out, input_path, input_bytes, progress, fetch, upload_outputs, finish.
+    """
     last_progress_warn = 0.0
 
     def __init__(self, site, data):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: site, data.
+        """
         self.site = site
         self.uid = data["uid"]
         self.kind = data["kind"]
@@ -2081,22 +2361,43 @@ class Job:
         self.cancelled = False
 
     def out(self, name):
+        """تابعِ «out»
+
+        ورودی: name؛ خروجی: os.path.join(…).
+        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+        """
         os.makedirs(self.outputs, exist_ok=True)
         return os.path.join(self.outputs, os.path.basename(name))
 
     def input_path(self, name):
+        """مسیرِ «input»
+
+        ورودی: name؛ خروجی: p | None.
+        """
         if not name:
             return None
         p = os.path.join(self.inputs, os.path.basename(name))
         return p if os.path.isfile(p) else None
 
     def input_bytes(self, name):
+        """تابعِ «input bytes»
+
+        ورودی: name؛ خروجی: open(p, 'rb').read(…).
+        خطا: RuntimeError.
+        فراخوانی می‌کند: self.input_path.
+        """
         p = self.input_path(name)
         if not p:
             raise RuntimeError("input file '%s' is not in the job package" % name)
         return open(p, "rb").read()
 
     def progress(self, fraction, message="", meta=None):
+        """تابعِ «progress»
+
+        ورودی: fraction, message='', meta=None.
+        خطا: Cancelled.
+        فراخوانی می‌کند: warn.
+        """
         try:
             data = {"progress": fraction, "message": message}
             if meta:
@@ -2112,6 +2413,11 @@ class Job:
             raise Cancelled()
 
     def fetch(self):
+        """دریافت (متدِ «fetch»)
+
+        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+        فراخوانی می‌کند: self.progress.
+        """
         shutil.rmtree(self.dir, ignore_errors=True)
         os.makedirs(self.inputs, exist_ok=True)
         os.makedirs(self.outputs, exist_ok=True)
@@ -2131,6 +2437,10 @@ class Job:
                 pass
 
     def upload_outputs(self):
+        """آپلودِ «outputs»
+
+        خروجی: names.
+        """
         names = sorted(os.listdir(self.outputs)) if os.path.isdir(self.outputs) else []
         for i in range(0, len(names), 4):
             files = {}
@@ -2165,6 +2475,10 @@ class JobError(RuntimeError):
     """A failure meant for the panel. retryable=False: the site should not hand the same job out again."""
 
     def __init__(self, message, retryable=True):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: message, retryable=True.
+        """
         super().__init__(message)
         self.retryable = retryable
 
@@ -2173,6 +2487,10 @@ class VoiceMissing(JobError):
     """The kit does not have the voice the job names (built on another node, or its folder was wiped)."""
 
     def __init__(self, message):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: message.
+        """
         super().__init__(message, retryable=False)
 
 
@@ -2220,15 +2538,32 @@ _VOICE_GATEWAY = {}
 
 
 def voice_venv_python():
+    """تابعِ «voice venv python»
+
+    خروجی: os.path.join(…).
+    فراخوانی‌شده از: همین فایل: voice_clone_installed, setup_voice_service, start_voice_gateway؛
+    فایل‌های دیگر: processing/edit_rvm.py؛ آزمون‌ها.
+    """
     sub = ("Scripts", "python.exe") if sys.platform.startswith("win") else ("bin", "python")
     return os.path.join(VOICE_ROOT, "voice", ".venv", *sub)
 
 
 def pocket_model_ok():
+    """تابعِ «pocket model ok»
+
+    خروجی: os.path.isfile(…).
+    فراخوانی‌شده از: همین فایل: voice_clone_installed, setup_voice_service.
+    """
     return os.path.isfile(os.path.join(VOICE_ROOT, "models", "tts", "pocket-fa", "flow_lm_step.onnx.data"))
 
 
 def voice_clone_installed():
+    """تابعِ «voice clone installed»
+
+    خروجی: os.path.isfile(…) | pocket_model_ok(…).
+    فراخوانی می‌کند: pocket_model_ok, voice_venv_python.
+    فراخوانی‌شده از: همین فایل: check, ensure_voice_service؛ آزمون‌ها.
+    """
     return os.path.isfile(voice_venv_python()) and pocket_model_ok()
 
 
@@ -2389,6 +2724,10 @@ def _job_tick(job, fraction):
     last = [0.0]
 
     def tick(msg):
+        """یک گامِ زمان‌بندی (متدِ «tick»)
+
+        ورودی: msg.
+        """
         if time.time() - last[0] >= 25:
             last[0] = time.time()
             job.progress(fraction, str(msg)[:120])
@@ -2396,6 +2735,10 @@ def _job_tick(job, fraction):
 
 
 def _header(headers, name):
+    """تابعِ «header»
+
+    ورودی: headers, name؛ خروجی: (headers or {}).get(…).
+    """
     return (headers or {}).get(name.lower())
 
 
@@ -2582,6 +2925,12 @@ def audio_settings():
 
 
 def audio_allowed(key, purpose=None):
+    """تابعِ «audio allowed»
+
+    ورودی: key, purpose=None؛ خروجی: any(…) | مقدار.
+    فراخوانی می‌کند: audio_settings.
+    فراخوانی‌شده از: همین فایل: h_node_bench؛ آزمون‌ها.
+    """
     s = audio_settings()
     if purpose in AUDIO_ROWS:
         return s[purpose]
@@ -2589,6 +2938,11 @@ def audio_allowed(key, purpose=None):
 
 
 def audio_purpose(kind, payload=None):
+    """تابعِ «audio purpose»
+
+    ورودی: kind, payload=None؛ خروجی: str.
+    فراخوانی‌شده از: آزمون‌ها.
+    """
     p = payload or {}
     if kind == "voice.sfx":
         return "sfx"
@@ -2600,12 +2954,22 @@ def audio_purpose(kind, payload=None):
 
 
 def audio_disabled_message(key, purpose=None):
+    """تابعِ «audio disabled message»
+
+    ورودی: key, purpose=None؛ خروجی: مقدار.
+    فراخوانی‌شده از: همین فایل: h_node_bench.
+    """
     row = purpose if purpose in AUDIO_ROWS else next((r for r, k in AUDIO_ROWS.items() if k == key), "speech")
     return ("DISABLED: %s is switched off for this node in the panel (Processing servers > voice models) | «%s» برای "
             "این سرورِ پردازش در پنل خاموش است (سرورهای پردازش › مدل‌های صدا)" % (ROW_LABEL[row], ROW_FA[row]))
 
 
 def audio_engine_for(kind, payload=None):
+    """تابعِ «audio engine for»
+
+    ورودی: kind, payload=None؛ خروجی: None | str.
+    فراخوانی‌شده از: همین فایل: device_extras؛ آزمون‌ها.
+    """
     if kind == "voice.sfx":
         return "sfx"
     if kind == "voice.music":
@@ -2616,6 +2980,11 @@ def audio_engine_for(kind, payload=None):
 
 
 def audio_venv_python(key):
+    """تابعِ «audio venv python»
+
+    ورودی: key؛ خروجی: os.path.join(…).
+    فراخوانی‌شده از: همین فایل: audio_missing؛ آزمون‌ها.
+    """
     venv = os.path.join(DATA, "venvs", AUDIO_ENGINES[key]["venv"])
     return os.path.join(venv, "Scripts", "python.exe") if sys.platform.startswith("win") else os.path.join(venv, "bin", "python")
 
@@ -2632,10 +3001,22 @@ def audio_missing(key):
 
 
 def audio_installed(key):
+    """تابعِ «audio installed»
+
+    ورودی: key؛ خروجی: bool.
+    فراخوانی می‌کند: audio_missing.
+    فراخوانی‌شده از: همین فایل: h_node_bench؛ آزمون‌ها.
+    """
     return not audio_missing(key)
 
 
 def audio_missing_message(key):
+    """تابعِ «audio missing message»
+
+    ورودی: key؛ خروجی: مقدار.
+    فراخوانی می‌کند: audio_missing.
+    فراخوانی‌شده از: همین فایل: h_node_bench.
+    """
     eng = AUDIO_ENGINES[key]
     miss = audio_missing(key)
     return ("MODELS_MISSING: %s is not installed on this node (missing: %s). In the processing folder run "
@@ -2722,6 +3103,13 @@ def moss_reference(job, p):
 
 
 def h_moss_tts(job):
+    """تابعِ «h moss tts»
+
+    ورودی: job؛ خروجی: dict(primary, engine, seconds, voice, license).
+    خطا: JobError.
+    فراخوانی می‌کند: moss_reference, audio_ready, audio_run.
+    فراخوانی‌شده از: همین فایل: h_voice_tts.
+    """
     p = job.payload
     text = str(p.get("text", "")).strip()
     if not text:
@@ -2768,6 +3156,13 @@ def h_moss_clone(job):
 
 
 def h_voice_sfx(job):
+    """تابعِ «h voice sfx»
+
+    ورودی: job؛ خروجی: dict(primary, engine, seconds, license).
+    خطا: JobError.
+    فراخوانی می‌کند: audio_ready, audio_run.
+    فراخوانی‌شده از: آزمون‌ها.
+    """
     p = job.payload
     prompt = str(p.get("prompt") or "").strip()
     if not prompt:
@@ -2786,6 +3181,13 @@ def h_voice_sfx(job):
 
 
 def _ace(url, method, path, body=None, timeout=120):
+    """تابعِ «ace»
+
+    ورودی: url, method, path, body=None, timeout=120؛ خروجی: r | r.get(…).
+    خطا: JobError.
+    فراخوانی می‌کند: http.
+    فراخوانی‌شده از: همین فایل: h_voice_music.
+    """
     r = http(method, url + path, body, timeout=timeout)
     if isinstance(r, dict) and "data" in r and ("code" in r or "error" in r):
         if r.get("code") not in (None, 200) or r.get("error"):
@@ -2795,6 +3197,15 @@ def _ace(url, method, path, body=None, timeout=120):
 
 
 def h_voice_music(job):
+    """کارگزارِ کارِ «موسیقی/صدا»: با ACE-Step موسیقی می‌سازد و مشخصات (مدت، bpm، مجوز) را برمی‌گرداند؛
+    خطا ⇒ JobError.
+
+    ورودی: job؛ خروجی: dict(primary, engine, seconds, bpm, license).
+    اثر جانبی: انتظار (sleep)، نوشتن/تغییرِ فایل یا پوشه.
+    خطا: JobError.
+    فراخوانی می‌کند: audio_ready, _ace, _job_tick, http.
+    فراخوانی‌شده از: آزمون‌ها.
+    """
     p = job.payload
     prompt = str(p.get("prompt") or "").strip()
     if not prompt:
@@ -2871,6 +3282,7 @@ class DownloadManager:
     after an hour. `window` of start() is the job payload's own window ("" = no limit, None = the site's global one)."""
 
     def __init__(self):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.proc = None
         self.packages = None            # None = the default set
         self.queue = []
@@ -2888,6 +3300,10 @@ class DownloadManager:
         self.wait_since = 0.0
 
     def available(self):
+        """تابعِ «available»
+
+        خروجی: os.path.isfile(…).
+        """
         return os.path.isfile(DOWNLOADER)
 
     def refresh(self, force=False):
@@ -2906,6 +3322,11 @@ class DownloadManager:
         return self.status
 
     def running(self):
+        """تابعِ «running»
+
+        خروجی: bool(…) | _pid_alive(…) | bool.
+        فراخوانی می‌کند: _pid_alive.
+        """
         if self.proc is not None and self.proc.poll() is None:
             return True
         try:   # a Download-Models.bat the owner started by hand holds the same lock
@@ -2915,12 +3336,21 @@ class DownloadManager:
         return bool(pid) and _pid_alive(pid)
 
     def progress(self):
+        """تابعِ «progress»
+
+        خروجی: None | json.load(…).
+        """
         try:
             return json.load(open(self.status_file, encoding="utf-8"))
         except (OSError, ValueError):
             return None
 
     def percent_text(self):
+        """متنِ «percent»
+
+        خروجی: مقدار | str.
+        فراخوانی می‌کند: self.waiting, self.progress, self.running.
+        """
         if self.waiting() and not self.running():
             return "waiting for the download window"
         pr = self.progress() or {}
@@ -2928,12 +3358,21 @@ class DownloadManager:
         return "%d%%" % (100 * (pr.get("bytes_done") or 0) / total) if total else "starting"
 
     def downloading(self, package):
+        """تابعِ «downloading»
+
+        ورودی: package؛ خروجی: bool.
+        فراخوانی می‌کند: self.running, self.progress.
+        """
         if not self.running():
             return False
         pr = self.progress() or {}
         return self.packages is None or package in (pr.get("packages") or self.packages or [])
 
     def waiting(self):
+        """تابعِ «waiting»
+
+        خروجی: bool(…).
+        """
         return bool(self.wait_pkgs or self.wait_default)
 
     def waiting_for(self, package):
@@ -2941,6 +3380,11 @@ class DownloadManager:
         return self.wait_default or package in self.wait_pkgs
 
     def missing_default(self):
+        """مقدارِ پیش‌فرضِ «missing»
+
+        خروجی: list.
+        فراخوانی می‌کند: self.refresh.
+        """
         st = self.refresh() or {}
         return [p for p, row in (st.get("packages") or {}).items() if not row.get("optional") and not row.get("installed")]
 
@@ -3073,6 +3517,11 @@ class DownloadManager:
         self._resume()
 
     def caps(self):
+        """وضعیتِ بسته‌ها و دانلودها (نصب‌شده، در انتظار، پیشرفت) را برای گزارش به سرور می‌سازد.
+
+        خروجی: out.
+        فراخوانی می‌کند: self.waiting_info, self.running, self.progress.
+        """
         st = self.status or {}
         pkgs = {p: {"installed": bool(r.get("installed")), "optional": bool(r.get("optional")), "title": r.get("title", ""),
                     "missing_mb": int((r.get("bytes_missing") or 0) // 2 ** 20), "total_mb": int((r.get("bytes_total") or 0) // 2 ** 20),
@@ -3099,6 +3548,11 @@ class DownloadManager:
 
 
 def _pid_alive(pid):
+    """بررسیِ زنده‌بودنِ یک پردازه با شناسه.
+
+    ورودی: pid؛ خروجی: bool | bool(…) | bool.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    """
     try:
         pid = int(pid)
     except (TypeError, ValueError):
@@ -3127,6 +3581,10 @@ DOWNLOADS = DownloadManager()
 # ───────────────────────────────────────────── start-up checklist (START.bat) + background repair
 
 def _mark(ok):
+    """علامت‌گذاری (متدِ «mark»)
+
+    ورودی: ok؛ خروجی: str.
+    """
     fancy = bool(os.environ.get("WT_SESSION")) or not sys.platform.startswith("win")
     if ok is True:
         return "[✓]" if fancy else "[OK]"
@@ -3136,6 +3594,12 @@ def _mark(ok):
 
 
 def nvidia_driver():
+    """تابعِ «nvidia driver»
+
+    خروجی: None | out[0].strip(…).
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه، اجرای فرایندِ خارجی.
+    فراخوانی‌شده از: همین فایل: preflight.
+    """
     exe = shutil.which("nvidia-smi")
     if not exe:
         return None
@@ -3153,6 +3617,11 @@ def preflight(cfg, site=None, out=print):
     rows = []
 
     def row(key, ok, label, detail):
+        """تابعِ «row»
+
+        ورودی: key, ok, label, detail.
+        فراخوانی می‌کند: _mark.
+        """
         rows.append({"key": key, "ok": ok, "label": label, "detail": detail})
         try:
             out("  %s %-22s %s" % (_mark(ok), label, detail))
@@ -3266,11 +3735,18 @@ class Sampler:
     """Peak VRAM, GPU use and system RAM while a test runs (nvidia-smi every half second)."""
 
     def __init__(self):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.vram, self.util, self.ram_used = [], [], []
         self.stop_flag = threading.Event()
         self.thread = None
 
     def _gpu(self):
+        """تابعِ «gpu»
+
+        خروجی: tuple(2).
+        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه، اجرای فرایندِ خارجی.
+        فراخوانی‌شده از: متدهای همین کلاس: _loop.
+        """
         exe = shutil.which("nvidia-smi")
         if not exe:
             return None, None
@@ -3283,6 +3759,10 @@ class Sampler:
             return None, None
 
     def _loop(self):
+        """تابعِ «loop»
+
+        فراخوانی می‌کند: self._gpu, memory_mb.
+        """
         while not self.stop_flag.is_set():
             used, util = self._gpu()
             if used is not None:
@@ -3294,10 +3774,15 @@ class Sampler:
             self.stop_flag.wait(0.5)
 
     def start(self):
+        """شروع (متدِ «start»)"""
         self.thread = threading.Thread(target=self._loop, daemon=True)
         self.thread.start()
 
     def stop(self):
+        """توقف (متدِ «stop»)
+
+        خروجی: dict(vram_peak_mb, gpu_util_peak, gpu_util_avg, ram_peak_used_mb).
+        """
         self.stop_flag.set()
         if self.thread:
             self.thread.join(timeout=15)
@@ -3319,6 +3804,10 @@ BENCH = {
 
 
 def wav_seconds(path):
+    """تابعِ «wav seconds»
+
+    ورودی: path؛ خروجی: None | مقدار.
+    """
     import wave
 
     try:
@@ -3424,6 +3913,11 @@ def code_changed_since_start():
 
 
 def _updater():
+    """تابعِ «updater»
+
+    خروجی: importlib.reload(…).
+    فراخوانی‌شده از: همین فایل: h_node_update, _confirm_update, main.
+    """
     import importlib
     import update as upd                                 # update.py next to this file
     return importlib.reload(upd)
@@ -3448,6 +3942,11 @@ def h_node_update(job):
 # ───────────────────────────────────────────── handlers
 
 def h_echo(job):
+    """تابعِ «h echo»
+
+    ورودی: job؛ خروجی: dict(primary).
+    اثر جانبی: انتظار (sleep)، نوشتن/تغییرِ فایل یا پوشه.
+    """
     time.sleep(min(30, float(job.payload.get("sleep", 1) or 0)))
     with open(job.out("echo.json"), "w", encoding="utf-8") as fh:
         json.dump({"node": CONFIG["name"], "payload": job.payload, "inputs": sorted(os.listdir(job.inputs))}, fh,
@@ -3456,6 +3955,13 @@ def h_echo(job):
 
 
 def h_comfy_graph(job):
+    """تابعِ «h comfy graph»
+
+    ورودی: job؛ خروجی: dict(primary, engine).
+    خطا: RuntimeError.
+    فراخوانی می‌کند: comfy_run, comfy_upload.
+    فراخوانی‌شده از: آزمون‌ها.
+    """
     graph = job.payload.get("graph")
     if not isinstance(graph, dict):
         raise RuntimeError("payload.graph is missing")
@@ -3467,6 +3973,13 @@ def h_comfy_graph(job):
 
 
 def h_comfy_profile(job):
+    """کارِ ComfyUI با یک پروفایلِ از پیش‌تعریف‌شده: ورودی‌ها را آپلود می‌کند، گردش‌کار را اجرا و خروجی
+    را برمی‌گرداند.
+
+    ورودی: job؛ خروجی: dict(primary, engine, profile).
+    خطا: RuntimeError.
+    فراخوانی می‌کند: load_profiles, apply_profile, comfy_run, comfy_upload.
+    """
     p = job.payload
     pid = p.get("profile") or p.get("profile_id") or ""
     profiles = load_profiles()
@@ -3547,6 +4060,10 @@ def prefer_vision(names, preferred=""):
     """The kit tries the models in order and the first one that answers wins, so order matters: the vision model chosen
     on the site (Tools > AI priority > local vision model) first, then qwen3-vl, then the rest in Ollama's own order."""
     def rank(n):
+        """رتبه‌بندی (متدِ «rank»)
+
+        ورودی: n؛ خروجی: int.
+        """
         if preferred and n == preferred:
             return 0
         return 1 if n.lower().startswith("qwen3-vl") else 2
@@ -3564,6 +4081,10 @@ def ollama_vision_models():
 
 
 def _header(rh, name):
+    """تابعِ «header»
+
+    ورودی: rh, name؛ خروجی: None | v.
+    """
     for k, v in (rh or {}).items():
         if k.lower() == name.lower():
             return v
@@ -3618,9 +4139,23 @@ def h_photo_edit(job):
 
 
 def _photo_smart_edit(job, img, recipe, goal, stem):
+    """ویرایشِ هوشمندِ عکس: با هوش مصنوعیِ محلی دستورِ ویرایش را می‌سازد و روی عکس اعمال می‌کند.
+
+    ورودی: job, img, recipe, goal, stem؛ خروجی: dict(primary, engine, smart) | http(…).
+    اثر جانبی: درخواستِ شبکه (HTTP)، نوشتن/تغییرِ فایل یا پوشه.
+    خطا: RuntimeError، service_error.
+    فراخوانی می‌کند: service_url, multipart, _photo_sidecar, http, service_error, _header.
+    فراخوانی‌شده از: همین فایل: h_photo_edit؛ آزمون‌ها.
+    """
     base = service_url("photo")
 
     def call(method, path, data=None, headers=None, timeout=1800):
+        """فراخوانی (متدِ «call»)
+
+        ورودی: method, path, data=None, headers=None, timeout=1800؛ خروجی: http(…).
+        خطا: RuntimeError، service_error.
+        فراخوانی می‌کند: http, service_error.
+        """
         try:
             return http(method, base + path, data, headers, timeout=timeout, raw=True)
         except urllib.error.HTTPError as e:
@@ -3661,6 +4196,13 @@ def _photo_smart_edit(job, img, recipe, goal, stem):
 
 
 def h_photo_analyze(job):
+    """تحلیلِ «h photo»
+
+    ورودی: job؛ خروجی: dict(primary, engine).
+    خطا: RuntimeError.
+    فراخوانی می‌کند: _relay.
+    فراخوانی‌شده از: آزمون‌ها.
+    """
     img = job.payload.get("image") or (job.payload.get("files") or {}).get("image")
     if not img:
         raise RuntimeError("input image (image) is required")
@@ -3680,6 +4222,14 @@ def _video_http(base, method, path, body=None, headers=None, timeout=60, raw=Fal
 
 
 def h_video_edit(job):
+    """کارگزارِ «ویرایشِ ویدئو»: با FFmpeg و ابزارها تایم‌لاین را رندر می‌کند؛ لغو ⇒ Cancelled.
+
+    ورودی: job؛ خروجی: dict(primary, engine).
+    اثر جانبی: انتظار (sleep)، درخواستِ شبکه (HTTP)، نوشتن/تغییرِ فایل یا پوشه.
+    خطا: RuntimeError، Cancelled.
+    فراخوانی می‌کند: service_url, multipart, _video_http, http.
+    فراخوانی‌شده از: آزمون‌ها.
+    """
     p = job.payload
     vid = p.get("video") or (p.get("files") or {}).get("video")
     if not vid or not job.input_path(vid):
@@ -3732,6 +4282,13 @@ def h_video_edit(job):
 
 
 def h_voice_tts(job):
+    """کارگزارِ «تبدیل متن به گفتار»: موتورِ مناسب (MOSS/طبیعی/رله) را انتخاب و صدا تولید می‌کند.
+
+    ورودی: job؛ خروجی: dict(primary, engine) | _natural_tts(…) | h_moss_tts(…).
+    خطا: JobError.
+    فراخوانی می‌کند: _relay, h_moss_tts, _natural_tts, warn.
+    فراخوانی‌شده از: آزمون‌ها.
+    """
     p = job.payload
     if str(p.get("engine") or "").lower() in MOSS_ENGINES:
         return h_moss_tts(job)              # never falls back to Piper: the site chose MOSS on purpose
@@ -3765,6 +4322,13 @@ def h_voice_tts(job):
 
 
 def h_voice_asr(job):
+    """تابعِ «h voice asr»
+
+    ورودی: job؛ خروجی: dict(primary, engine).
+    اثر جانبی: درخواستِ شبکه (HTTP).
+    خطا: RuntimeError.
+    فراخوانی می‌کند: _relay.
+    """
     p = job.payload
     aud = p.get("audio") or (p.get("files") or {}).get("audio")
     if not aud or not job.input_path(aud):
@@ -3786,10 +4350,20 @@ CMD = {"seen": set(), "restart": None}
 
 
 def _last_command_path():
+    """مسیرِ «last command»
+
+    خروجی: os.path.join(…).
+    فراخوانی‌شده از: همین فایل: run_command.
+    """
     return os.path.join(DATA, "last-command.txt")
 
 
 def command_report(site, cid, state, ok=None, output=""):
+    """گزارشِ «command»
+
+    ورودی: site, cid, state, ok=None, output=''.
+    فراخوانی می‌کند: warn.
+    """
     try:
         site.post("/api/v1/compute/commands/%s/" % cid, {"state": state, "ok": ok, "output": str(output or "")[-30000:]},
                   timeout=30)
@@ -3798,6 +4372,12 @@ def command_report(site, cid, state, ok=None, output=""):
 
 
 def cmd_status():
+    """وضعیتِ «cmd»
+
+    خروجی: tuple(2).
+    اثر جانبی: اجرای فرایندِ خارجی، نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: listening, service_url.
+    """
     lines = ["agent v%s on %s (%s)" % (VERSION, socket.gethostname(), platform.platform()),
              "code folder: %s" % HERE, "data folder: %s" % DATA,
              "services: " + ", ".join("%s %s" % (k, "up" if listening(service_url(k), 0.5) else "-") for k in SERVICES),
@@ -3817,6 +4397,12 @@ def cmd_status():
 
 
 def cmd_logs(n=60):
+    """تابعِ «cmd logs»
+
+    ورودی: n=60؛ خروجی: tuple(2).
+    فراخوانی می‌کند: tail_lines.
+    فراخوانی‌شده از: آزمون‌ها.
+    """
     out = []
     names = ["agent.log"] + sorted(f for f in (os.listdir(LOGS) if os.path.isdir(LOGS) else [])
                                    if f.startswith("service-") and f.endswith(".log") and not f.endswith(".prev.log"))
@@ -3829,6 +4415,11 @@ def cmd_logs(n=60):
 
 
 def cmd_build():
+    """ساختنِ «cmd»
+
+    خروجی: tuple(2).
+    اثر جانبی: اجرای فرایندِ خارجی.
+    """
     if not sys.platform.startswith("win"):
         return False, "Build-Editors.bat runs on Windows only"
     p = subprocess.run(["cmd.exe", "/d", "/c", os.path.join(HERE, "Build-Editors.bat")], cwd=HERE, stdin=subprocess.DEVNULL,
@@ -3891,6 +4482,10 @@ def run_command(site, cmd):
     fn = {"status": cmd_status, "logs": cmd_logs, "build": cmd_build, "bootstrap": cmd_bootstrap}.get(action)
 
     def work():
+        """تابعِ «work»
+
+        فراخوانی می‌کند: command_report.
+        """
         try:
             ok, out = fn() if fn else (False, "unknown command '%s'" % action)
         except Exception as e:  # noqa: BLE001
@@ -3901,6 +4496,12 @@ def run_command(site, cmd):
 
 
 def h_ollama(job):
+    """کارِ ollama.chat/generate (غیرجریانی) از راهِ رلهٔ HTTP.
+
+    ورودی: job؛ خروجی: dict(primary, engine).
+    فراخوانی می‌کند: _relay.
+    فراخوانی‌شده از: همین فایل: h_ollama_stream.
+    """
     import base64
 
     p = dict(job.payload)
@@ -3908,6 +4509,10 @@ def h_ollama(job):
     p.setdefault("stream", False)
 
     def fix_images(obj):  # images may be input file names -> base64
+        """تابعِ «fix images» — یادداشتِ کد: images may be input file names -> base64
+
+        ورودی: obj.
+        """
         if isinstance(obj, dict):
             if isinstance(obj.get("images"), list):
                 obj["images"] = [base64.b64encode(job.input_bytes(x)).decode() if job.input_path(x) else x for x in obj["images"]]
@@ -3941,6 +4546,11 @@ def valid_pull_tag(tag):
 
 
 def ollama_models_dir():
+    """تابعِ «ollama models dir»
+
+    خروجی: …(…) | os.path.join(…).
+    فراخوانی‌شده از: همین فایل: ollama_models_on_disk.
+    """
     return (os.environ.get("OLLAMA_MODELS") or "").strip() or os.path.join(os.path.expanduser("~"), ".ollama", "models")
 
 
@@ -4012,6 +4622,10 @@ class PullTracker:
     """Per-layer bytes of one download + what the panel shows: percent / MB / speed / phase (progress(meta=...))."""
 
     def __init__(self, job, tag, expected=0, max_attempts=1, interval=None):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: job, tag, expected=0, max_attempts=1, interval=None.
+        """
         if interval is None:                    # one report to the site every ~4 s (NM_PULL_REPORT_S; the tests use 0)
             try:
                 interval = float(os.environ.get("NM_PULL_REPORT_S") or 4.0)
@@ -4025,6 +4639,10 @@ class PullTracker:
         self._last_at, self._last_done, self._reported = time.time(), 0, 0.0
 
     def feed(self, obj):
+        """تابعِ «feed»
+
+        ورودی: obj.
+        """
         status = str(obj.get("status") or "")
         digest = obj.get("digest")
         if digest and obj.get("total"):
@@ -4042,12 +4660,25 @@ class PullTracker:
             self.phase = "done"
 
     def done(self):
+        """تابعِ «done»
+
+        خروجی: sum(…).
+        """
         return sum(c for c, _t in self.layers.values())
 
     def total(self):
+        """تابعِ «total»
+
+        خروجی: max(…).
+        """
         return max(sum(t for _c, t in self.layers.values()), self.expected)
 
     def report(self, force=False):
+        """پیشرفتِ دانلودِ مدلِ Ollama را (مگابایت) در بازه‌های زمانی گزارش می‌کند.
+
+        ورودی: force=False.
+        فراخوانی می‌کند: self.done, self.total, _iso_utc, fa_clock.
+        """
         now = time.time()
         if not force and now - self._reported < self.interval:
             return
@@ -4072,6 +4703,12 @@ class PullTracker:
 
 
 def _ollama_up_for_pull():
+    """تابعِ «ollama up for pull»
+
+    خطا: PullBroken.
+    فراخوانی می‌کند: service_url, listening.
+    فراخوانی‌شده از: همین فایل: h_ollama_pull.
+    """
     base = service_url("ollama")
     if listening(base, 1.0):
         return
@@ -4092,6 +4729,11 @@ def pull_window(job):
 
 
 def _window_sleep(seconds):
+    """تابعِ «window sleep»
+
+    ورودی: seconds.
+    اثر جانبی: انتظار (sleep).
+    """
     time.sleep(seconds)                 # one place the tests replace to move a fake clock
 
 
@@ -4113,6 +4755,11 @@ def _pull_wait_window(job, tracker, window, sleep=None):
 
 
 def _take_pull_lock(tracker):
+    """قفل‌کردنِ «take pull»
+
+    ورودی: tracker؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: h_ollama_pull.
+    """
     while not PULL_LOCK.acquire(timeout=5):         # another download is running: wait (and keep the lease alive)
         tracker.phase = "waiting"
         tracker.report(force=True)
@@ -4233,6 +4880,11 @@ def h_ollama_pull(job):
 
 
 def h_relay(job):
+    """تابعِ «h relay»
+
+    ورودی: job؛ خروجی: dict(primary, engine).
+    فراخوانی می‌کند: _relay.
+    """
     service = job.kind.split(".", 1)[0]
     if service == "comfy":
         service = "comfyui"
@@ -4264,18 +4916,30 @@ HANDLERS = {
 }
 
 def h_edit_render(job):
+    """ساختِ خروجیِ «h edit»
+
+    ورودی: job؛ خروجی: edit_render.run(…).
+    """
     import edit_render
 
     return edit_render.run(job, sys.modules[__name__])
 
 
 def h_edit_track(job):
+    """پیگیریِ «h edit»
+
+    ورودی: job؛ خروجی: edit_jobs.run_track(…).
+    """
     import edit_jobs
 
     return edit_jobs.run_track(job, sys.modules[__name__])
 
 
 def h_edit_matte(job):
+    """تابعِ «h edit matte»
+
+    ورودی: job؛ خروجی: edit_jobs.run_matte(…).
+    """
     import edit_jobs
 
     return edit_jobs.run_matte(job, sys.modules[__name__])
@@ -4285,6 +4949,10 @@ HANDLERS.update({"edit.render": h_edit_render, "edit.track": h_edit_track, "edit
 
 
 def h_photo_matting(job):
+    """تابعِ «h photo matting»
+
+    ورودی: job؛ خروجی: photo_matting.run(…).
+    """
     import photo_matting
 
     return photo_matting.run(job, sys.modules[__name__])
@@ -4427,6 +5095,14 @@ except Exception as e:  # noqa: BLE001 - a broken optional module must never sto
 
 
 def run_job(site, data):
+    """یک کار را از سرور اجرا می‌کند: ثبتِ لاگ، فراخوانیِ کارگزارِ نوعِ آن و تحویلِ نتیجه؛ شکست را
+    گزارش می‌دهد.
+
+    ورودی: site, data.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    خطا: RuntimeError.
+    فراخوانی می‌کند: log, finish_result, device_extras, warn, error.
+    """
     job = Job(site, data)
     t0 = time.time()
     log("job %s (%s) claimed" % (job.uid[:8], job.kind))
@@ -4443,6 +5119,11 @@ def run_job(site, data):
             last = [0.0]
 
             def tick(msg):
+                """یک گامِ زمان‌بندی (متدِ «tick») — یادداشتِ کد: keep the site's lease on this job alive while
+                services are prepared / started (it re-queues after 10 min)
+
+                ورودی: msg.
+                """
                 # keep the site's lease on this job alive while services are prepared / started (it re-queues after 10 min)
                 if time.time() - last[0] >= 25:
                     last[0] = time.time()
@@ -4542,6 +5223,12 @@ def prepare_data():
 
 
 def _confirm_update():
+    """به‌روزرسانیِ «confirm»
+
+    خروجی: bool.
+    فراخوانی می‌کند: log, warn, _updater.
+    فراخوانی‌شده از: همین فایل: main.
+    """
     try:
         if _updater().confirm():
             log("update confirmed: agent v%s reached the site" % VERSION)
@@ -4568,6 +5255,14 @@ def take_instance_lock():
 
 
 def main():
+    """حلقهٔ اصلیِ نودِ پردازش: پیکربندی، قفلِ تک‌نمونه، ارتباط با سرور، گرفتنِ کار و اجرا؛ کدِ
+    راه‌اندازیِ مجدد را برمی‌گرداند.
+
+    خروجی: RESTART_CODE | None | int.
+    اثر جانبی: تغییر متغیر سراسری، نوشتن/تغییرِ فایل یا پوشه، انتظار (sleep).
+    فراخوانی می‌کند: set_console_title, load_config, take_instance_lock, load_download_settings,
+    log, banner_text….
+    """
     global CONFIG
     if "--version" in sys.argv:                   # START.bat prints this line
         print(banner_text(), flush=True)
@@ -4645,6 +5340,11 @@ def main():
     threading.Thread(target=background_setup, daemon=True).start()
 
     def late_start():
+        """شروعِ «late»
+
+        اثر جانبی: انتظار (sleep).
+        فراخوانی می‌کند: wait_first_control, start_bootstrap.
+        """
         wait_first_control(60)
         time.sleep(8)                                  # let the first jobs claim before the installer starts spawning processes
         start_bootstrap()

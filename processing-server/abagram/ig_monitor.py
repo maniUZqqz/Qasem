@@ -19,14 +19,31 @@ SEEN_MAX = 2000       # post codes / story ids remembered per page
 
 
 def now():
+    """تابعِ «now»
+
+    خروجی: time.time(…).
+    """
     return time.time()
 
 
 class Monitors:
+    """فهرستِ حساب‌های تحتِ پایش (فایلی): افزودن/حذف/خواندن.
+
+    متدها: _read, _write, get, add, remove, update, due, schedule, after_check, mark_seen (+1).
+    """
     def __init__(self):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        فراخوانی می‌کند: self._read.
+        """
         self.data = self._read()
 
     def _read(self):
+        """خواندن (متدِ «read»)
+
+        خروجی: data.
+        فراخوانی‌شده از: متدهای همین کلاس: __init__.
+        """
         data = pr.read_json(FILE, {}, backup=True)
         if not isinstance(data, dict):
             data = {}
@@ -34,13 +51,27 @@ class Monitors:
         return data
 
     def _write(self):
+        """نوشتن (متدِ «write»)
+
+        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+        فراخوانی‌شده از: متدهای همین کلاس: add, remove, update, schedule.
+        """
         DATA.mkdir(parents=True, exist_ok=True)
         pr.write_atomic(FILE, json.dumps(self.data, ensure_ascii=False, indent=1).encode("utf-8"), backup=True)
 
     def get(self, username):
+        """دریافت (متدِ «get»)
+
+        ورودی: username؛ خروجی: next(…).
+        """
         return next((p for p in self.data["pages"] if p["username"] == username.lower()), None)
 
     def add(self, username, harvest=False):
+        """افزودن (متدِ «add»)
+
+        ورودی: username, harvest=False؛ خروجی: rec.
+        فراخوانی می‌کند: self.get, self._write, now.
+        """
         rec = self.get(username)
         if rec is None:
             rec = {"username": username.lower(), "added_at": int(now()), "enabled": True, "every_h": EVERY_H,
@@ -53,10 +84,20 @@ class Monitors:
         return rec
 
     def remove(self, username):
+        """حذف (متدِ «remove»)
+
+        ورودی: username.
+        فراخوانی می‌کند: self._write.
+        """
         self.data["pages"] = [p for p in self.data["pages"] if p["username"] != username.lower()]
         self._write()
 
     def update(self, username, **fields):
+        """به‌روزرسانی (متدِ «update»)
+
+        ورودی: username, **fields؛ خروجی: rec.
+        فراخوانی می‌کند: self.get, self._write.
+        """
         rec = self.get(username)
         if rec:
             rec.update(fields)
@@ -64,6 +105,11 @@ class Monitors:
         return rec
 
     def due(self):
+        """تابعِ «due»
+
+        خروجی: list.
+        فراخوانی می‌کند: now.
+        """
         return [p for p in self.data["pages"] if p["enabled"] and p["next_at"] <= now()]
 
     def schedule(self, username):
@@ -101,6 +147,11 @@ class Monitors:
         return sum(n["kind"] == "post" for n in news), sum(n["kind"] == "story" for n in news)
 
     def mark_seen(self, username, ids=None):
+        """علامت‌گذاریِ «seen»
+
+        ورودی: username, ids=None؛ خروجی: rec.
+        فراخوانی می‌کند: self.get, self._write.
+        """
         rec = self.get(username)
         if rec:
             for n in rec["news"]:

@@ -66,6 +66,11 @@ def strip_caption(caption: str) -> str:
 
 
 def _stem(word: str) -> str:
+    """تابعِ «stem»
+
+    ورودی: word؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: words.
+    """
     if len(word) > 4 and word.endswith("ها"):
         return word[:-2]
     return word
@@ -96,6 +101,12 @@ def terms(caption: str, tags: list[str] | None = None) -> set[str]:
 
 
 def display_term(term: str) -> str:
+    """تابعِ «display term»
+
+    ورودی: term؛ خروجی: str.
+    فراخوانی می‌کند: tag_phrase.
+    فراخوانی‌شده از: فایل‌های دیگر: igtrends/clustering.py؛ آزمون‌ها.
+    """
     return tag_phrase(term[1:]) if term.startswith("#") else term
 
 
@@ -112,6 +123,12 @@ HOOK_TYPES = {"question": "پرسش", "number": "فهرستِ عددی", "contra
 
 
 def hook_type(text: str) -> str:
+    """تابعِ «hook type»
+
+    ورودی: text؛ خروجی: str.
+    فراخوانی می‌کند: normalize.
+    فراخوانی‌شده از: همین فایل: extract_hook؛ فایل‌های دیگر: igtrends/ideas.py؛ آزمون‌ها.
+    """
     t = normalize(text).replace("‌", " ")          # «هیچ‌وقت» = «هیچ وقت»
     if not t:
         return "statement"

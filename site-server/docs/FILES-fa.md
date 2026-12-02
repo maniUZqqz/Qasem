@@ -232,6 +232,7 @@
 
 ### `backend/apps/brandchar/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتونیِ «brandchar»؛ جز علامتِ بسته بودن چیزِ دیگری در این فایل نیست.
 - `admin.py` — ثبتِ مدل‌های اپِ «brandchar» در ادمینِ جنگو (/admin/): BrandPersona، BrandCharacter، CharacterRender، UsageEvent.
 - `ai_render.py` — تصویرِ هوش مصنوعی از روی همین شخصیت (سه‌بعدی‌نما / تصویرسازی / یکی از ۱۱۶ سبک) روی ComfyUI ِ سرورِ پردازش.
@@ -257,6 +258,7 @@
 
 ### `backend/apps/brandchar/engine/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتونیِ «engine»؛ جز علامتِ بسته بودن چیزِ دیگری در این فایل نیست.
 - `doc.py` — سندِ شخصیتِ برند: همهٔ ظاهرِ شخصیت یک دیکشنریِ ساده است (داده، نه تصویر).
 - `figure.py` — شخصیتِ برداری: همان اسکلت و همان ۲۹ ژستِ ماسکوت، با تنِ پوشیده، چهرهٔ کامل و سه سبکِ کشیدن (تخت، چیبی، استیکرِ خط‌دور).
@@ -288,6 +290,7 @@
 
 ### `backend/apps/campaigns/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتون «campaigns» (فایلِ خالی؛ فقط برای شناساییِ پوشه به‌عنوان package).
 - `admin.py` — تنظیمِ پنلِ ادمینِ کمپین‌ها: Campaign و PublishJob (کارِ انتشار) با ردیفِ درون‌خطیِ کارهای انتشار.
 - `apps.py` — پیکربندیِ AppConfig این اپ در Django (اپ «campaigns»).
@@ -313,6 +316,7 @@
 
 ### `backend/apps/cms/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتون «cms» (فایلِ خالی؛ فقط برای شناساییِ پوشه به‌عنوان package).
 - `admin.py` — ادمینِ CMS: نوشتنِ مقاله با یک فرم به‌جای کامیتِ git و دیپلوی.
 - `apps.py` — پیکربندیِ AppConfig این اپ در Django (اپ «cms»).
@@ -345,6 +349,7 @@
 
 ### `backend/apps/code_generation/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتونیِ «code_generation»؛ جز علامتِ بسته بودن چیزِ دیگری در این فایل نیست.
 - `apps.py` — پیکربندیِ اپِ Django «code_generation»: نام، برچسب و (در صورتِ وجود) کارهای هنگامِ بالا آمدنِ اپ.
 - `envs.py` — محیطِ پایتونِ جدا برای هر پروژه (idea.md §۸: «نصبِ وابستگی‌ها در محیطِ ایزوله»).
@@ -379,6 +384,7 @@
 
 ### `backend/apps/compute/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتونیِ «compute»؛ جز علامتِ بسته بودن چیزِ دیگری در این فایل نیست.
 - `admin.py` — ثبتِ مدل‌های گره/کار/لاگ/تنظیمات/آزمون‌ها در ادمینِ جنگو.
 - `api.py` — پروتکلِ گره‌های پردازش (همه با سرآیندِ Authorization: Node <token>) + API ِ کارکنان.
@@ -473,6 +479,7 @@
 
 ### `backend/apps/compute/selftests/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — نشانگرِ بستهٔ پایتون (معمولاً خالی).
 - `asr.py` — آزمونِ تشخیصِ گفتار: صدای Piper (آزمونِ tts_piper) به Vosk و به faster-whisper روی کارت داده می‌شود و متن با …
 - `audiofx.py` — آزمونِ صدای محیط (MOSS-SoundEffect) و موسیقی (ACE-Step) — اختیاری؛ موسیقی فقط در «آزمونِ عمیق».
@@ -521,6 +528,7 @@
 
 ### `backend/apps/content/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتونیِ «content»؛ جز علامتِ بسته بودن چیزِ دیگری در این فایل نیست.
 - `admin.py` — ثبتِ مدل‌های اپِ «content» در ادمینِ جنگو (/admin/): Caption، GeneratedImage، VideoScript.
 - `apps.py` — پیکربندیِ اپِ Django «content»: نام، برچسب و (در صورتِ وجود) کارهای هنگامِ بالا آمدنِ اپ.
@@ -600,6 +608,7 @@
 
 ### `backend/apps/customers/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتون «customers» (فایلِ خالی؛ فقط برای شناساییِ پوشه به‌عنوان package).
 - `admin.py` — تنظیمِ ادمینِ مشتری‌ها، گفتگوها (با پیام‌های درون‌خطی)، سفارش‌ها (با اقلام و رسیدها) و پیگیری‌ها.
 - `agent.py` — هماهنگیِ عاملِ فروش: داده‌های واقعیِ فروشگاه را می‌گیرد، یک بار مدل (qwq) را صدا می‌زند و سپس در کد پاسخ را به واقعیت‌ها گره می‌زند (اعتبارسنجیِ شناسهٔ محصول و …).
@@ -636,6 +645,7 @@
 
 ### `backend/apps/design_studio/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — استودیوی طراحی: کاتالوگ محصولات، ارائه (اسلاید) و طراحیِ UI/UX پیش از سایت‌ساز.
 - `ai.py` — هوش مصنوعیِ استودیوی طراحی: همان مسیریابِ پروژه (Ollama روی سرورِ پردازش ⇐ متیس) با بازگشتِ قاعده‌ای.
 - `apps.py` — پیکربندیِ AppConfig این اپ در Django (اپ «design_studio»).
@@ -696,6 +706,7 @@
 
 ### `backend/apps/egress/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتون «egress» (فایلِ خالی؛ فقط برای شناساییِ پوشه به‌عنوان package).
 - `apps.py` — پیکربندیِ AppConfig این اپ در Django (اپ «egress»).
 - `fakes.py` — پراکسی‌ها و مقصدهای جعلیِ محلی برای آزمون‌های egress؛ هیچ‌چیز به اینترنتِ واقعی نمی‌رود.
@@ -715,12 +726,14 @@
 
 ### `backend/apps/growth_engine/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — UpMarket Growth Engine — an internal customer-acquisition tool (staff only).
 - `meta.py` — GET /growth/meta/: واژگان و محدودیت‌هایی که فرانت لازم دارد، از یک منبعِ واحد.
 - `urls.py` — همهٔ مسیرهای موتورِ رشد زیرِ /api/v1/growth/ (از config/urls.py).
 
 ### `backend/apps/growth_engine/analytics/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — Analytics: the Growth Dashboard numbers (and, later, funnel and conversion reports).
 - `registry.py` — نقطهٔ توسعهٔ داشبورد: هر بخش بلوکِ خودش را ثبت می‌کند.
 - `services.py` — اعدادِ داشبوردِ موتورِ رشد؛ هر عدد شمارشی از دیتابیس است و چیزی تخمینی نیست.
@@ -734,6 +747,7 @@
 
 ### `backend/apps/growth_engine/compliance/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — Compliance: Growth Settings, the do-not-contact list, the daily cap and the audit trail.
 - `admin.py` — ادمینِ بخشِ انطباق (compliance): تنظیماتِ رشد، فهرستِ مسدودها (suppression) و سابقهٔ حسابرسی.
 - `apps.py` — پیکربندیِ AppConfig این اپ در Django (اپ «growth_engine/compliance»).
@@ -761,6 +775,7 @@
 
 ### `backend/apps/growth_engine/core/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — Shared building blocks: permissions, throttles, pagination, normalisation, CSV, job base.
 - `conf.py` — تنظیماتِ موتورِ رشد با پیش‌فرض‌های امن (از settings و محیط خوانده می‌شود).
 - `csvio.py` — خواندن و نوشتنِ CSV برای موتورِ رشد (رمزگذاری‌های ایرانی و محافظِ فرمول).
@@ -783,6 +798,7 @@
 
 ### `backend/apps/growth_engine/crawler/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتون «crawler» (فایلِ خالی؛ فقط برای شناساییِ پوشه به‌عنوان package).
 - `admin.py` — ادمینِ خزنده (crawler): ماموریت‌ها (CrawlMission)، اجراها (CrawlRun) و کارها (CrawlTask).
 - `apps.py` — پیکربندیِ AppConfig این اپ در Django (اپ «growth_engine/crawler»).
@@ -855,6 +871,7 @@
 
 ### `backend/apps/growth_engine/discovery/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — Discovery: how businesses enter the lead database - manual entry and CSV import (provider framework: M3).
 - `admin.py` — ادمینِ کارهای کشف (DiscoveryJob) با ردیف‌های درون‌خطی.
 - `apps.py` — پیکربندیِ AppConfig این اپ در Django (اپ «growth_engine/discovery»).
@@ -900,6 +917,7 @@
 
 ### `backend/apps/growth_engine/extraction/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — Extraction: contact data read from a lead's OWN website (phones, e-mails, social links, address, contact form).
 - `admin.py` — ادمینِ کارها و اجراهای استخراجِ اطلاعاتِ تماس از وب‌سایتِ سرنخ‌ها.
 - `apps.py` — پیکربندیِ AppConfig این اپ در Django (اپ «growth_engine/extraction»).
@@ -948,6 +966,7 @@
 
 ### `backend/apps/growth_engine/integrations/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — Integrations: adapters for talking to the outside world (outbound HTTP today; providers later).
 - `safe_http.py` — HTTP خروجیِ امنِ موتورِ رشد: تنها جایی که می‌داند با وب‌سایتِ غریبه چطور حرف بزند (ضدِ SSRF، egress، محدودیتِ اندازه).
 
@@ -958,6 +977,7 @@
 
 ### `backend/apps/growth_engine/knowledge/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتون «knowledge» (فایلِ خالی؛ فقط برای شناساییِ پوشه به‌عنوان package).
 - `admin.py` — ادمینِ پایگاهِ دانش و پیام‌های تولیدشده.
 - `apps.py` — پیکربندیِ AppConfig این اپ در Django (اپ «growth_engine/knowledge»).
@@ -991,6 +1011,7 @@
 
 ### `backend/apps/growth_engine/leads/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — Leads: the businesses we might sell to, their contact points, notes and history.
 - `admin.py` — ادمینِ سرنخ‌ها با راه‌های تماس و پروفایل درون‌خطی، برچسب‌ها، یادداشت‌ها و فعالیت‌ها.
 - `api_utils.py` — کمک‌های پاسخ که بینِ viewهای سرنخ و کشف مشترک است.
@@ -1029,6 +1050,7 @@
 
 ### `backend/apps/growth_engine/outreach/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — Outreach: message templates, campaigns, approved automated submission of plain contact forms, the manual queue.
 - `admin.py` — ادمینِ ارتباط‌گیری (outreach): قالب‌ها، کمپین‌ها، موردها، تأییدها و تلاش‌های ارسال (بیشترش فقط‌خواندنی).
 - `apps.py` — پیکربندیِ AppConfig این اپ در Django (اپ «growth_engine/outreach»).
@@ -1105,6 +1127,7 @@
 
 ### `backend/apps/growth_engine/sources/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — Sources: where lead data came from (LeadSource) and field-level provenance helpers.
 - `apps.py` — پیکربندیِ AppConfig این اپ در Django (اپ «growth_engine/sources»).
 - `models.py` — LeadSource: اطلاعاتِ یک سرنخ از کجا (و چطور) آمده است.
@@ -1120,6 +1143,7 @@
 
 ### `backend/apps/ideabank/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتون «ideabank» (فایلِ خالی؛ فقط برای شناساییِ پوشه به‌عنوان package).
 - `ai.py` — مسیرِ هوش مصنوعیِ «ایده بساز»: همان مسیریابِ پروژه (Ollama روی سرورِ پردازش ⇐ متیس، به ترتیبِ تنظیمِ مالک).
 - `apps.py` — پیکربندیِ AppConfig این اپ در Django (اپ «ideabank»).
@@ -1164,6 +1188,7 @@
 
 ### `backend/apps/igtrends/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتون «igtrends» (فایلِ خالی؛ فقط برای شناساییِ پوشه به‌عنوان package).
 - `admin.py` — ادمینِ ترندهای اینستاگرام: seed، حساب، پست، خوشهٔ ترند و اجرای اسکن.
 - `apps.py` — پیکربندیِ AppConfig این اپ در Django (اپ «igtrends»).
@@ -1207,6 +1232,7 @@
 
 ### `backend/apps/img2code/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتون «img2code» (فایلِ خالی؛ فقط برای شناساییِ پوشه به‌عنوان package).
 - `admin.py` — ادمینِ تبدیل‌های تصویر به کد (Conversion).
 - `apps.py` — پیکربندیِ AppConfig این اپ در Django (اپ «img2code»).
@@ -1242,6 +1268,7 @@
 
 ### `backend/apps/inbox/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتون «inbox» (فایلِ خالی؛ فقط برای شناساییِ پوشه به‌عنوان package).
 - `admin.py` — ادمینِ صندوقِ ورودی: اتصالِ کانال‌ها، تنظیمات، پروفایلِ عامل، مخاطب‌ها و ارسالِ گروهی.
 - `apps.py` — پیکربندیِ AppConfig این اپ در Django (اپ «inbox»).
@@ -1328,6 +1355,7 @@
 
 ### `backend/apps/jobs/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتونیِ «jobs»؛ جز علامتِ بسته بودن چیزِ دیگری در این فایل نیست.
 - `admin.py` — ثبتِ مدل‌های اپِ «jobs» در ادمینِ جنگو (/admin/): Job.
 - `apps.py` — پیکربندیِ اپِ «کارها و صفِ پردازش» (jobs).
@@ -1376,6 +1404,7 @@
 
 ### `backend/apps/looks/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتونیِ «looks»؛ جز علامتِ بسته بودن چیزِ دیگری در این فایل نیست.
 - `aliases.py` — نام‌های مستعارِ سبک‌ها (هم‌معنی‌ها) — از InstAI برداشته و برای تبلیغِ فروشگاه تطبیق داده شده.
 - `apps.py` — پیکربندیِ اپِ Django «looks»: نام، برچسب و (در صورتِ وجود) کارهای هنگامِ بالا آمدنِ اپ.
@@ -1402,6 +1431,7 @@
 
 ### `backend/apps/marketing/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتون «marketing» (فایلِ خالی؛ فقط برای شناساییِ پوشه به‌عنوان package).
 - `admin.py` — ادمینِ صندوقِ سرنخ‌های سایتِ عمومی (Lead).
 - `apps.py` — پیکربندیِ AppConfig این اپ در Django (اپ «marketing»).
@@ -1428,6 +1458,7 @@
 
 ### `backend/apps/mascot/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتونیِ «mascot»؛ جز علامتِ بسته بودن چیزِ دیگری در این فایل نیست.
 - `admin.py` — ثبتِ مدل‌های اپِ «mascot» در ادمینِ جنگو (/admin/): Mascot، MascotRender.
 - `apps.py` — پیکربندیِ اپِ Django «mascot»: نام، برچسب و (در صورتِ وجود) کارهای هنگامِ بالا آمدنِ اپ.
@@ -1442,6 +1473,7 @@
 
 ### `backend/apps/mascot/engine/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — موتورِ ماسکوتِ برند: آدمک‌چوبیِ کدمحور (فقط Pillow؛ بدونِ GPU و بدونِ هوش مصنوعی). منبع: InstAI instai/render/stick (نگاه کنید به «SOURCE» در هر ماژول).
 - `brand.py` — ماسکوتِ فروشگاه: نقش‌های آماده (مربی، فروشنده، آشپز، پیک، مشاور) و ساختنِ spec از رنگ‌های برند.
 - `compose.py` — ساختِ تصویر از ماسکوت: پست و استوری با پس‌زمینه، حبابِ گفتار، کپشن، استیکرِ شفاف، برگهٔ مدل و برگهٔ نمونه.
@@ -1471,6 +1503,7 @@
 
 ### `backend/apps/mktplan/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتون «mktplan» (فایلِ خالی؛ فقط برای شناساییِ پوشه به‌عنوان package).
 - `ai.py` — پولیشِ متنِ پیش‌نویس‌ها با هوش مصنوعی — به ترتیبِ تنظیمِ مالک: اول گرهٔ پردازش (Ollama روی GPU)، بعد متیس.
 - `apps.py` — پیکربندیِ AppConfig این اپ در Django (اپ «mktplan»).
@@ -1511,6 +1544,7 @@
 
 ### `backend/apps/mobile/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتون «mobile» (فایلِ خالی؛ فقط برای شناساییِ پوشه به‌عنوان package).
 - `admin.py` — ادمینِ موبایل: دستگاه‌ها، پیامک‌ها، opt-out و تماس‌ها.
 - `api.py` — APIِ پایدارِ پایتونِ NM-Mobile برای اپ‌های دیگرِ NM (موتورِ رشد، کمپین…)؛ از همین‌جا import شود، نه از اجزای داخلی.
@@ -1547,6 +1581,7 @@
 
 ### `backend/apps/motion/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتونیِ «motion»؛ جز علامتِ بسته بودن چیزِ دیگری در این فایل نیست.
 - `admin.py` — ثبتِ مدل‌های اپِ «motion» در ادمینِ جنگو (/admin/): MotionRender، MotionAsset.
 - `ai.py` — حالتِ «هوش مصنوعی»: ایده به فارسی ⇒ پارامترهای ترکیب (یا کدِ Remotion).
@@ -1631,6 +1666,7 @@
 
 ### `backend/apps/multiangle/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتونیِ «multiangle»؛ جز علامتِ بسته بودن چیزِ دیگری در این فایل نیست.
 - `admin.py` — ثبتِ مدل‌های اپِ «multiangle» در ادمینِ جنگو (/admin/): MultiAngleRun.
 - `apps.py` — پیکربندیِ اپِ Django «multiangle»: نام، برچسب و (در صورتِ وجود) کارهای هنگامِ بالا آمدنِ اپ.
@@ -1677,6 +1713,7 @@
 
 ### `backend/apps/photoedit/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتونیِ «photoedit»؛ جز علامتِ بسته بودن چیزِ دیگری در این فایل نیست.
 - `admin.py` — ثبتِ مدل‌های اپِ «photoedit» در ادمینِ جنگو (/admin/): PhotoAsset، PhotoEdit، PhotoProject، PhotoPreset.
 - `apps.py` — پیکربندیِ اپِ Django «photoedit»: نام، برچسب و (در صورتِ وجود) کارهای هنگامِ بالا آمدنِ اپ.
@@ -1749,6 +1786,7 @@
 
 ### `backend/apps/photoedit/designer/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — طراحِ خودکار (نیمه‌خودکارِ دستوری) ادیتورِ عکس. همه‌چیز لایهٔ قطعی است؛ هوش مصنوعی فقط پر می‌کند (ai.py).
 - `ai.py` — بخش‌های هوش مصنوعیِ طراحِ خودکار: برنامه‌ریز (planner) و منتقد (critic).
 - `analyze.py` — تحلیلِ قطعیِ عکس برای طراحی (بی هوشِ مصنوعی): روشنایی، پالتِ محصول، زمینه، جای سوژه و جاهای «آرام» برای متن.
@@ -1790,6 +1828,7 @@
 
 ### `backend/apps/products/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتون «products» (فایلِ خالی؛ فقط برای شناساییِ پوشه به‌عنوان package).
 - `admin.py` — تنظیمِ پنلِ ادمینِ Django برای مدل‌های این اپ (اپ «products»).
 - `apps.py` — پیکربندیِ AppConfig این اپ در Django (اپ «products»).
@@ -1809,6 +1848,7 @@
 
 ### `backend/apps/project_importer/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتون «project_importer» (فایلِ خالی؛ فقط برای شناساییِ پوشه به‌عنوان package).
 - `admin.py` — تنظیمِ پنلِ ادمینِ Django برای مدل‌های این اپ (اپ «project_importer»).
 - `analyzer.py` — تحلیلِ ایستای یک پروژهٔ جنگوی موجود (idea.md §۸) — فقط با `ast`، بدونِ اجرای کد.
@@ -1823,6 +1863,7 @@
 
 ### `backend/apps/projects/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتون «projects» (فایلِ خالی؛ فقط برای شناساییِ پوشه به‌عنوان package).
 - `admin.py` — تنظیمِ پنلِ ادمینِ Django برای مدل‌های این اپ (اپ «projects»).
 - `api.py` — APIِ JSONِ استودیو (زیرِ /api/v1/studio/) — همان منطقِ رابطِ HTML ِ قدیمی، بی‌قالب.
@@ -1852,6 +1893,7 @@
 
 ### `backend/apps/projects/browser_checks/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `check_all_styles.py` — بررسیِ مرورگریِ همهٔ سبک‌های سایت‌ساز (۱۴ دست‌ساز + تولیدشده از ui-ux-pro-max) از جمله پیش‌نویسِ فرودِ چغر.
 - `check_c21_in_styles.py` — بررسیِ مرورگری: آیا کامپوننت‌های واردشدهٔ 21st.dev داخلِ صفحه‌های تم‌دار خوانا می‌مانند؟
 - `check_c21_runtime_e2e.py` — بررسیِ سرتاسریِ مرورگری صفحهٔ منتشرشدهٔ بخش‌های تعاملیِ 21st.dev.
@@ -1862,6 +1904,7 @@
 
 ### `backend/apps/projects/builder/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتون «builder» (فایلِ خالی؛ فقط برای شناساییِ پوشه به‌عنوان package).
 - `ai_context.py` — آنچه در «حالتِ AI» به مدل می‌رسد: سبکِ انتخاب‌شده (توکن‌ها) + چند قطعهٔ کم‌وبیش مرتبط به‌عنوان آجر — نه کلِ کتابخانه.
 - `api.py` — APIِ ویرایشگرِ دیداری — زیرِ /api/v1/studio/projects/<slug>/builder/…
@@ -1970,6 +2013,7 @@
 
 ### `backend/apps/projects/hosting/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `api.py` — APIِ انتشار روی اینترنت — زیرِ /api/v1/studio/projects/<slug>/hosting/ . فقط کارمند (مثلِ بقیهٔ سایت‌ساز).
 - `domains.py` — دامنهٔ سفارشی: پاک‌سازیِ ورودی، سایت‌های ممنوع، بررسیِ DNS و متنِ راهنمای فارسی.
 - `publisher.py` — انتشارِ واقعیِ سایت روی اینترنت: نسخه‌سازی، مهاجرت، جابه‌جاییِ اتمی، آزمایشِ سلامت، بازگشتِ خودکار.
@@ -2001,6 +2045,7 @@
 
 ### `backend/apps/pronunciation/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتون «pronunciation» (فایلِ خالی؛ فقط برای شناساییِ پوشه به‌عنوان package).
 - `admin.py` — تنظیمِ پنلِ ادمینِ Django برای مدل‌های این اپ (اپ «pronunciation»).
 - `apps.py` — پیکربندیِ AppConfig این اپ در Django (اپ «pronunciation»).
@@ -2024,6 +2069,7 @@
 
 ### `backend/apps/regen/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتونیِ «regen»؛ جز علامتِ بسته بودن چیزِ دیگری در این فایل نیست.
 - `admin.py` — ثبتِ مدل‌های اپِ «regen» در ادمینِ جنگو (/admin/): RegenSession، RegenVersion.
 - `apps.py` — پیکربندیِ اپِ Django «regen»: نام، برچسب و (در صورتِ وجود) کارهای هنگامِ بالا آمدنِ اپ.
@@ -2043,6 +2089,7 @@
 
 ### `backend/apps/shoot/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتونیِ «shoot»؛ جز علامتِ بسته بودن چیزِ دیگری در این فایل نیست.
 - `admin.py` — ثبتِ مدل‌های اپِ «shoot» در ادمینِ جنگو (/admin/): ShootSession، ShootTake، ShootOutput.
 - `apps.py` — پیکربندیِ اپِ Django «shoot»: نام، برچسب و (در صورتِ وجود) کارهای هنگامِ بالا آمدنِ اپ.
@@ -2095,6 +2142,7 @@
 
 ### `backend/apps/template_editor/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتونیِ «template_editor»؛ جز علامتِ بسته بودن چیزِ دیگری در این فایل نیست.
 - `apps.py` — پیکربندیِ اپِ «ویرایشگرِ قالب» (template_editor). این اپ مدلِ دیتابیسِ خودش را ندارد؛ مدل‌های صفحه در apps.projects اند.
 - `models.py` — بی‌مدل؛ فقط برای قراردادِ جنگو (مدل‌های صفحه در apps.projects اند).
@@ -2105,6 +2153,7 @@
 
 ### `backend/apps/thumbs/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتونیِ «thumbs»؛ جز علامتِ بسته بودن چیزِ دیگری در این فایل نیست.
 - `admin.py` — ثبتِ مدل‌های اپِ «thumbs» در ادمینِ جنگو (/admin/): Thumbnail، IdeaSet.
 - `aibg.py` — پس‌زمینهٔ هوش مصنوعی برای تامنیل: FLUX روی کارتِ گرافیکِ سرورِ پردازش (ComfyUI)، از همان مسیرِ «پرکردنِ هوشمند».
@@ -2155,6 +2204,7 @@
 
 ### `backend/apps/up3d/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتونیِ «up3d»؛ جز علامتِ بسته بودن چیزِ دیگری در این فایل نیست.
 - `admin.py` — ثبتِ مدل‌های اپِ «up3d» در ادمینِ جنگو (/admin/): AiSettings، Project، SceneVersion، Job، Worker، Upload.
 - `api.py` — REST API (DRF) — زیرِ /api/v1/up3d/ (api_urls.py). پروتکلِ کارگر زیرِ /3d/api/worker/ (urls.py).
@@ -3870,6 +3920,7 @@
 - `Install-Matting.bat` — ================================================================
 - `Open-Abagram.bat` — ================================================================
 - `README-FA.md` — سرورِ پردازش — راهنمای کوتاه (نسخهٔ ۲٫۱)
+- `README-dev-fa.md` — نودِ پردازش (processing)
 - `README.md` — UpMarket Processing Node
 - `START.bat` — ================================================================
 - `Setup-Services.bat` — UpMarket processing node - one-time setup of the photo / video / voice editors (PersianAiKit).
@@ -3917,6 +3968,7 @@
 ### `processing/abagram/`
 
 - `NM-NODE.patch` — وصلهٔ (patch) مخصوصِ اتصالِ اباگرام به نودِ NM نسبت به نسخهٔ اصلی.
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `SOURCE.md` — Abagram (آباگرام) — vendored copy for the NMarketing processing node
 - `app.py` — سایتِ آزمایشیِ محلیِ اباگرام: ورود به اینستاگرام از راهِ پنجرهٔ مرورگرِ واقعی و خواندنِ پروفایل‌ها با همان نشست.
 - `ig_accounts.py` — حساب‌های اینستاگرامِ کاربر که هر بار یکی‌شان فعال است؛ هر حساب پوشهٔ مرورگر و نشستِ خودش را دارد.
@@ -4316,6 +4368,7 @@
 
 ### `processing/audio/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `_common.py` — اسکلتِ مشترکِ کارگرهای صوتیِ GPU (MOSS-TTS و MOSS-SoundEffect).
 - `acestep_server.py` — موسیقیِ پس‌زمینه با ACE-Step 1.5 از راهِ REST API خودش.
 - `moss_sfx_server.py` — فضاسازی و جلوه‌های صوتی با MOSS-SoundEffect v2.0.
@@ -4334,15 +4387,16 @@
 - `video.json` — دادهٔ JSON (پیکربندی/دارایی).
 - `voice.json` — دادهٔ JSON (پیکربندی/دارایی).
 
+### `processing/engine/`
+
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
+- `run.py` — ورودیِ Blender: blender -b --python engine/run.py -- --mode render --compiled job/compiled.json --out job/
+
 ### `processing/engine/rigs/`
 
 - `cmu.json` — دادهٔ JSON (پیکربندی/دارایی).
 - `mixamo.json` — دادهٔ JSON (پیکربندی/دارایی).
 - `mpfb_default.json` — دادهٔ JSON (پیکربندی/دارایی).
-
-### `processing/engine/`
-
-- `run.py` — ورودیِ Blender: blender -b --python engine/run.py -- --mode render --compiled job/compiled.json --out job/
 
 ### `processing/engine/up3d_engine/`
 
@@ -4643,6 +4697,7 @@
 
 ### `processing/up3d/`
 
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — UpMarket 3D — هستهٔ مستقل از موتور.
 - `__main__.py` — اجرای مستقیمِ بستهٔ up3d (python -m up3d) که به cli.main می‌رود. استفاده‌کننده: (importِ ایستا یافت نشد؛ نقطهٔ ورود/اجرای مستقیم، یا با نامِ رشته‌ای فراخوانی می‌شود).
 - `assemble.py` — مونتاژِ نهایی با FFmpeg: ویدئوی رندرشده + گفتار (هر جمله سرِ زمانش) + موسیقی (زیرِ گفتار آرام می‌شود) + نوشته‌ها با محو شدنِ نرم ⇐ MP4 (H.264 + AAC، آمادهٔ…
@@ -5361,6 +5416,7 @@
 - `ARCHITECTURE-fa.md` — معماریِ کلِ NMarketing برای توسعه‌دهنده: نمودارِ متنی، مسیرِ درخواست و دادهٔ AI، کارهای پس‌زمینه، نود، استقرار و «اگر خواستید X را عوض کنید».
 - `ARCHITECTURE.md` — معماری آپ‌مارکت
 - `DATABASE.md` — نقشه‌ی دیتابیس
+- `DOCS-PROGRESS-nm3.md` — پیشرفتِ مستندسازی — دستهٔ ۳ (NM: اپ‌های projects … egress + processing)
 - `DOCS-PROGRESS.md` — پیشرفتِ مستندسازیِ کد: کدام پوشه‌ها کامنت‌گذاری و اثبات شده‌اند و چطور تکرار شود.
 - `VERIFICATION.md` — UpMarket — چطور بدون مدل‌ها، کل پروژه را تست کنیم
 - `brand-character.md` — شخصیتِ برند (پنل ⇐ بخشِ «شخصیتِ برند»)
@@ -5547,6 +5603,13 @@
 - `check_comments_only_tokens.mjs` — کمکیِ check_comments_only.py: دنبالهٔ توکن‌های درختِ TypeScript (بدونِ کامنت/JSDoc) را برای فایل‌های TS/JS مقایسه می‌کند.
 - `test_check_comments_only.py` — آزمونِ واحدِ `check_comments_only.py` (۱۲ مورد: Python، TS/TSX، CSS، sh، Dart؛ حالتِ مثبت و منفی). اجرا: `python tools/test_check_comments_only.py`.
 
+### `tools/docgen/`
+
+- `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
+- `docgen.py` — Docstring/comment generator for the NM "docs batch 2" job.
+- `fa_vocab.py` — Persian vocabulary for the docstring generator (verbs -> verbal nouns, nouns -> bare words).
+- `fa_vocab_extra.py` — More words for the docstring generator (merged into fa_vocab.VERBS / NOUNS by docgen.py).
+
 ## توضیحِ پوشه‌ای (داده و دارایی‌هایی که فهرستِ تک‌تکِ فایل ندارند)
 
 - `backend/services/media/__init__.py` — رسانه: `files.py` (مسیرها و ذخیره) و `api_media.py` (تولیدِ تصویر/ویدیو از طریقِ API به‌جای ComfyUI).
@@ -5561,5 +5624,5 @@
 - `processing/abagram/static/` — رابطِ وبِ اباگرام (JS/CSS)؛ `processing/tools/PersianAiKit/**/*.cs` — بخش‌های C# کیتِ هوشِ فارسی (مستندسازیِ آن‌ها در این دسته نیست).
 
 ---
-ساخته‌شده با `merge_files.py` از فهرستِ دسته‌ها؛ جمعِ فایل‌های فهرست‌شده: 4388.
+ساخته‌شده با `merge_files.py` از فهرستِ دسته‌ها؛ جمعِ فایل‌های فهرست‌شده: 4448.
 

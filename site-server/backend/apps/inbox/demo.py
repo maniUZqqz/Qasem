@@ -83,6 +83,12 @@ def seed(store, *, owner=None) -> dict:
 
 
 def _seed(store, owner) -> dict:
+    """دادهٔ نمایشیِ صندوقِ ورودی (کانال، پاسخ‌های آماده، مشتری و گفتگو) را برای یک فروشگاه می‌سازد.
+
+    ورودی: store, owner؛ خروجی: dict.
+    مدل‌ها ⇐ نوشتن: ChannelConnection، CannedReply، Customer، Conversation، ConversationMeta.
+    اثر جانبی: نوشتن در دیتابیس.
+    """
     made = {"conversations": 0, "canned": 0, "contacts": 0}
     cfg = team.settings_for(store)
     if not cfg.widget:
@@ -164,4 +170,8 @@ def _seed(store, owner) -> dict:
 
 
 def is_demo(contact: Contact) -> bool:
+    """بررسیِ اینکه «demo» (خروجی True/False)
+
+    ورودی: contact؛ خروجی: bool.
+    """
     return contact.source == "demo"

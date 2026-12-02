@@ -38,6 +38,10 @@ WEIGHTS = (300, 400, 500, 600, 700, 800)
 
 
 def available() -> list[str]:
+    """تابعِ «available»
+
+    خروجی: list[str].
+    """
     out = []
     for key in FONT_INFO:
         if key == "vazirmatn":
@@ -49,10 +53,20 @@ def available() -> list[str]:
 
 
 def known(key) -> bool:
+    """تابعِ «known»
+
+    ورودی: key؛ خروجی: bool.
+    فراخوانی می‌کند: available.
+    """
     return isinstance(key, str) and key in available()
 
 
 def clean(key, fallback: str = DEFAULT) -> str:
+    """پاک‌سازی (متدِ «clean»)
+
+    ورودی: key, fallback=DEFAULT؛ خروجی: str.
+    فراخوانی می‌کند: known.
+    """
     return key if known(key) else fallback
 
 
@@ -62,12 +76,23 @@ def resolve(key: str, weight: int = 400) -> str:
 
 
 def weights_of(key: str) -> list[int]:
+    """تابعِ «weights of»
+
+    ورودی: key؛ خروجی: list[int].
+    فراخوانی می‌کند: known.
+    فراخوانی‌شده از: همین فایل: catalogue, license_files؛ فایل‌های دیگر: design_studio/views.py.
+    """
     if key == "vazirmatn":
         return sorted(textlayer.font_files())
     return fontreg.weights(key) if known(key) else []
 
 
 def catalogue() -> list[dict]:
+    """تابعِ «catalogue»
+
+    خروجی: list[dict].
+    فراخوانی می‌کند: available, weights_of.
+    """
     rows = []
     for key in available():
         i = FONT_INFO[key]

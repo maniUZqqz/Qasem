@@ -35,12 +35,14 @@ class CrawlMission(TimeStampedModel):
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", verbose_name="ساخته‌شده توسط")
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "مأموریتِ مشتری‌یاب"
         verbose_name_plural = "مأموریت‌های مشتری‌یاب"
         ordering = ["-id"]
         indexes = [models.Index(fields=["is_archived", "enabled", "next_run_at"], name="gc_mission_due_idx")]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return self.name
 
 
@@ -48,6 +50,7 @@ class CrawlRun(BackgroundJob):
     """One execution of a mission. ``status`` is the shared job vocabulary; ``paused`` / ``stage`` / ``message`` say more."""
 
     class Stage(models.TextChoices):
+        """گزینه‌های ثابتِ «Stage»"""
         PLAN = "plan", "برنامه‌ریزی"
         DISCOVER = "discover", "پیدا کردن"
         DEDUPE = "dedupe", "یکی‌کردنِ تکراری‌ها"
@@ -56,6 +59,7 @@ class CrawlRun(BackgroundJob):
         DONE = "done", "پایان"
 
     class Trigger(models.TextChoices):
+        """گزینه‌های ثابتِ «Trigger»"""
         MANUAL = "manual", "دستی"
         SCHEDULE = "schedule", "زمان‌بندی"
         PRESET = "preset", "پیش‌تنظیم"
@@ -84,12 +88,14 @@ class CrawlRun(BackgroundJob):
     finished_ok = models.BooleanField("بی‌خطا تمام شد", default=False)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "اجرای مشتری‌یاب"
         verbose_name_plural = "اجراهای مشتری‌یاب"
         ordering = ["-id"]
         indexes = [models.Index(fields=["mission", "-id"], name="gc_run_mission_idx"), models.Index(fields=["status", "-id"], name="gc_run_status_idx")]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"اجرای {self.pk} · {self.mission_id}"
 
     @property
@@ -108,6 +114,7 @@ class CrawlTask(models.Model):
     ``key`` is unique per run, so asking for the same thing twice (two seeds that lead to one page) does it once."""
 
     class Status(models.TextChoices):
+        """گزینه‌های ثابتِ «Status»"""
         PENDING = "pending", "در انتظار"
         RUNNING = "running", "در حال اجرا"
         DONE = "done", "انجام شد"
@@ -134,6 +141,7 @@ class CrawlTask(models.Model):
     node_job_uid = models.CharField("کارِ سرورِ پردازش", max_length=64, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "کارِ برنامهٔ مشتری‌یاب"
         verbose_name_plural = "کارهای برنامهٔ مشتری‌یاب"
         ordering = ["priority", "id"]
@@ -141,6 +149,7 @@ class CrawlTask(models.Model):
         indexes = [models.Index(fields=["run", "status", "stage", "priority"], name="gc_task_pick_idx")]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.source}:{self.kind}:{self.key[:60]}"
 
 
@@ -153,6 +162,7 @@ class CrawlLog(models.Model):
     created_at = models.DateTimeField("زمان", default=timezone.now)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "گزارشِ اجرا"
         verbose_name_plural = "گزارشِ اجراها"
         ordering = ["id"]
@@ -163,6 +173,7 @@ class CrawlCandidate(models.Model):
     """A business as the sources described it, merged across sources, before (and after) it becomes a lead."""
 
     class State(models.TextChoices):
+        """گزینه‌های ثابتِ «State»"""
         NEW = "new", "تازه"
         CREATED = "created", "لید ساخته شد"
         MERGED = "merged", "با لیدِ موجود ادغام شد"
@@ -195,12 +206,14 @@ class CrawlCandidate(models.Model):
     created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "نامزدِ مشتری‌یاب"
         verbose_name_plural = "نامزدهای مشتری‌یاب"
         ordering = ["id"]
         indexes = [models.Index(fields=["run", "state"], name="gc_cand_state_idx")]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return self.name
 
 
@@ -213,6 +226,7 @@ class CandidateKey(models.Model):
     candidate = models.ForeignKey(CrawlCandidate, on_delete=models.CASCADE, related_name="keys")
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         constraints = [models.UniqueConstraint(fields=["run", "key"], name="gc_candkey_unique")]
 
 
@@ -233,6 +247,7 @@ class FetchCache(models.Model):
     expires_at = models.DateTimeField(db_index=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "حافظهٔ صفحه‌ها"
         verbose_name_plural = "حافظهٔ صفحه‌ها"
 
@@ -252,6 +267,7 @@ class CrawlFinding(TimeStampedModel):
     seen_count = models.PositiveSmallIntegerField("دفعاتِ دیده‌شدن", default=1)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "یافتهٔ مشتری‌یاب"
         verbose_name_plural = "یافته‌های مشتری‌یاب"
         ordering = ["-score", "-id"]
@@ -272,6 +288,7 @@ class LeadInsight(TimeStampedModel):
     signals = models.JSONField("نشانه‌ها", default=dict, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "اطلاعاتِ تکمیلیِ لید"
         verbose_name_plural = "اطلاعاتِ تکمیلیِ لیدها"
         indexes = [models.Index(fields=["lat", "lon"], name="gc_insight_geo_idx")]
@@ -287,6 +304,7 @@ class LeadReminder(TimeStampedModel):
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", verbose_name="ساخته‌شده توسط")
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "یادآوریِ پیگیری"
         verbose_name_plural = "یادآوری‌های پیگیری"
         ordering = ["due_at", "id"]
@@ -302,6 +320,7 @@ class OutreachDraft(TimeStampedModel):
     copies the text and sends it by hand."""
 
     class Status(models.TextChoices):
+        """گزینه‌های ثابتِ «Status»"""
         DRAFT = "draft", "پیش‌نویس"
         APPROVED = "approved", "متن تأیید شد"
         QUEUED = "queued", "در کمپین گذاشته شد"
@@ -323,6 +342,7 @@ class OutreachDraft(TimeStampedModel):
     approved_at = models.DateTimeField("زمانِ تأیید", null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "پیش‌نویسِ پیام"
         verbose_name_plural = "پیش‌نویس‌های پیام"
         ordering = ["-id"]

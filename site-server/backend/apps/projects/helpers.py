@@ -30,13 +30,26 @@ class FormData:
     """`request.data` (dict ِ JSON یا QueryDict ِ فرم) ⇒ رابطِ request.POST."""
 
     def __init__(self, data):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: data.
+        """
         self.data = data if data is not None else {}
 
     def __contains__(self, key):
+        """بررسیِ عضویت (in)
+
+        ورودی: key؛ خروجی: bool.
+        """
         return key in self.data
 
     @staticmethod
     def _s(v):
+        """تابعِ «s»
+
+        ورودی: v؛ خروجی: str(…) | FormData._s(…) | str.
+        فراخوانی‌شده از: متدهای همین کلاس: get, getlist.
+        """
         if v is None:
             return ''
         if v is True:
@@ -48,11 +61,21 @@ class FormData:
         return str(v)
 
     def get(self, key, default=None):
+        """دریافت (متدِ «get»)
+
+        ورودی: key, default=None؛ خروجی: self._s(…) | default.
+        فراخوانی می‌کند: self._s.
+        """
         if key not in self.data:
             return default
         return self._s(self.data.get(key))
 
     def getlist(self, key):
+        """تابعِ «getlist»
+
+        ورودی: key؛ خروجی: list.
+        فراخوانی می‌کند: self._s.
+        """
         if hasattr(self.data, 'getlist'):
             return [self._s(x) for x in self.data.getlist(key)]
         v = self.data.get(key)
@@ -64,10 +87,19 @@ class FormData:
 
 
 def _dt(v):
+    """تابعِ «dt»
+
+    ورودی: v؛ خروجی: v.isoformat(…).
+    """
     return v.isoformat() if v else None
 
 
 def preview_url(request, port):
+    """نشانیِ «preview»
+
+    ورودی: request, port؛ خروجی: مقدار.
+    فراخوانی‌شده از: فایل‌های دیگر: projects/api.py, projects/builder/api.py.
+    """
     host = request.get_host().split(':')[0]
     return 'http://%s:%d/' % (host, port)
 
@@ -85,6 +117,10 @@ def shared_parts(p):
 
 # ──────────────────────────────────────────────── فایل‌ها
 def read_text(p, rel):
+    """خواندنِ «text»
+
+    ورودی: p, rel؛ خروجی: مقدار | str.
+    """
     root = str(p.path)
     target = os.path.normpath(os.path.join(root, rel))
     # با جداکننده، مثلِ file_content؛ وگرنه «proj2/» کنارِ «proj/» هم قبول می‌شد
@@ -95,6 +131,11 @@ def read_text(p, rel):
 
 
 def file_count(p):
+    """شمارشِ «file»
+
+    ورودی: p؛ خروجی: n.
+    فراخوانی‌شده از: فایل‌های دیگر: projects/api.py.
+    """
     n = 0
     if os.path.isdir(str(p.path)):
         for dp, dn, fn in os.walk(str(p.path)):
@@ -223,6 +264,13 @@ def apply_field_post(fld, post, project):
 
 
 def apply_route_post(route, post, p):
+    """اعمالِ «route post»
+
+    ورودی: route, post, p؛ خروجی: route.
+    مدل‌ها ⇐ خواندن: App، View، Route.
+    خطا: ValueError.
+    فراخوانی‌شده از: فایل‌های دیگر: projects/api.py.
+    """
     app_id = post.get('app') or ''
     route.app = App.objects.filter(pk=int(app_id), project=p, managed=True).first() if app_id.isdigit() else None
     route.pattern = V.url_pattern(post.get('pattern'))
@@ -243,6 +291,11 @@ def apply_route_post(route, post, p):
 
 
 def safe_view_code(v):
+    """نسخهٔ امنِ «view code»
+
+    ورودی: v؛ خروجی: مقدار | generator._view_code(…).
+    فراخوانی‌شده از: فایل‌های دیگر: projects/api.py.
+    """
     try:
         return generator._view_code(v, generator._route_names(v.app))
     except generator.GenerationError as exc:
@@ -269,6 +322,11 @@ def route_rows(p, base=''):
 
 # ──────────────────────────────────────────────── سریال‌سازی
 def project_json(p, detail=False):
+    """خروجیِ JSONِ «project»
+
+    ورودی: p, detail=False؛ خروجی: d.
+    فراخوانی می‌کند: _dt.
+    """
     d = {
         'id': p.id, 'name': p.name, 'slug': p.slug, 'description': p.description,
         'status': p.status, 'status_display': p.get_status_display(),
@@ -290,6 +348,12 @@ def project_json(p, detail=False):
 
 
 def app_json(a, models=False, views=False, routes=False, counts=False):
+    """خروجیِ JSONِ «app»
+
+    ورودی: a, models=False, views=False, routes=False, counts=False؛ خروجی: d.
+    فراخوانی می‌کند: model_json, view_json, route_json.
+    فراخوانی‌شده از: فایل‌های دیگر: project_importer/api.py, projects/api.py.
+    """
     d = {
         'id': a.id, 'name': a.name, 'verbose_name_fa': a.verbose_name_fa, 'description': a.description,
         'is_core': a.is_core, 'managed': a.managed, 'path': a.path, 'url_prefix': a.url_prefix,
@@ -309,11 +373,22 @@ def app_json(a, models=False, views=False, routes=False, counts=False):
 
 
 def model_option(m):
+    """تابعِ «model option»
+
+    ورودی: m؛ خروجی: dict(id, app_id, app_name, name, verbose_name_fa, label).
+    فراخوانی‌شده از: فایل‌های دیگر: projects/api.py.
+    """
     return {'id': m.id, 'app_id': m.app_id, 'app_name': m.app.name, 'name': m.name,
             'verbose_name_fa': m.verbose_name_fa, 'label': '%s.%s' % (m.app.name, m.name)}
 
 
 def model_json(m, fields=False, views=False):
+    """خروجیِ JSONِ «model»
+
+    ورودی: m, fields=False, views=False؛ خروجی: d.
+    فراخوانی می‌کند: field_json, view_json.
+    فراخوانی‌شده از: همین فایل: app_json؛ فایل‌های دیگر: projects/api.py.
+    """
     d = {
         'id': m.id, 'app': m.app_id, 'app_name': m.app.name, 'name': m.name, 'label': '%s.%s' % (m.app.name, m.name),
         'verbose_name_fa': m.verbose_name_fa, 'verbose_plural_fa': m.verbose_plural_fa,
@@ -334,6 +409,12 @@ def model_json(m, fields=False, views=False):
 
 
 def field_json(f):
+    """خروجیِ JSONِ «field»
+
+    ورودی: f؛ خروجی: dict(id, model, name, verbose_name_fa, field_type, field_type_display,
+    max_length…).
+    فراخوانی‌شده از: همین فایل: model_json؛ فایل‌های دیگر: projects/api.py.
+    """
     rel = ''
     if f.related_model_id:
         rel = '%s.%s' % (f.related_model.app.name, f.related_model.name)
@@ -351,11 +432,21 @@ def field_json(f):
 
 
 def view_option(v):
+    """تابعِ «view option»
+
+    ورودی: v؛ خروجی: dict(id, app_id, app_name, name, kind_display, label).
+    فراخوانی‌شده از: فایل‌های دیگر: projects/api.py.
+    """
     return {'id': v.id, 'app_id': v.app_id, 'app_name': v.app.name, 'name': v.name,
             'kind_display': v.get_kind_display(), 'label': '%s.%s' % (v.app.name, v.name)}
 
 
 def view_json(v, with_routes=True):
+    """خروجیِ JSONِ «view»
+
+    ورودی: v, with_routes=True؛ خروجی: d.
+    فراخوانی‌شده از: همین فایل: app_json, model_json؛ فایل‌های دیگر: projects/api.py.
+    """
     d = {
         'id': v.id, 'app': v.app_id, 'app_name': v.app.name, 'name': v.name, 'label': '%s.%s' % (v.app.name, v.name),
         'kind': v.kind, 'kind_display': v.get_kind_display(),
@@ -374,6 +465,11 @@ def view_json(v, with_routes=True):
 
 
 def route_json(r):
+    """خروجیِ JSONِ «route»
+
+    ورودی: r؛ خروجی: dict(id, app, app_name, pattern, full_pattern, name, view…).
+    فراخوانی‌شده از: همین فایل: app_json؛ فایل‌های دیگر: projects/api.py.
+    """
     return {
         'id': r.id, 'app': r.app_id, 'app_name': r.app.name if r.app_id else '',
         'pattern': r.pattern, 'full_pattern': r.full_pattern, 'name': r.name,
@@ -384,6 +480,11 @@ def route_json(r):
 
 
 def page_json(pg, body=False):
+    """خروجیِ JSONِ «page»
+
+    ورودی: pg, body=False؛ خروجی: d.
+    فراخوانی‌شده از: فایل‌های دیگر: project_importer/api.py, projects/api.py, ai_engine/api.py.
+    """
     d = {
         'id': pg.id, 'title': pg.title, 'slug': pg.slug, 'kind': pg.kind, 'kind_display': pg.get_kind_display(),
         'in_menu': pg.in_menu, 'file_path': pg.file_path, 'order': pg.order, 'is_imported': pg.is_imported,
@@ -398,10 +499,21 @@ def page_json(pg, body=False):
 
 
 def shared_json(s):
+    """خروجیِ JSONِ «shared»
+
+    ورودی: s؛ خروجی: dict(kind, kind_display, content).
+    فراخوانی‌شده از: فایل‌های دیگر: projects/api.py.
+    """
     return {'kind': s.kind, 'kind_display': s.get_kind_display(), 'content': s.content}
 
 
 def build_json(b):
+    """ساختنِ «json»
+
+    ورودی: b؛ خروجی: dict(id, ok, summary, detail, files_written, created_at).
+    فراخوانی می‌کند: _dt.
+    فراخوانی‌شده از: فایل‌های دیگر: projects/api.py.
+    """
     return {'id': b.id, 'ok': b.ok, 'summary': b.summary, 'detail': b.detail,
             'files_written': b.files_written, 'created_at': _dt(b.created_at)}
 
@@ -422,6 +534,12 @@ def _parked(pk):
 
 
 def proposal_json(pr):
+    """خروجیِ JSONِ «proposal»
+
+    ورودی: pr؛ خروجی: dict(id, task, task_display, title, prompt_text, summary, status…).
+    فراخوانی می‌کند: _answer_label, _dt, _parked.
+    فراخوانی‌شده از: فایل‌های دیگر: projects/api.py, ai_engine/api.py.
+    """
     return {
         'id': pr.id, 'task': pr.task, 'task_display': pr.get_task_display(), 'title': pr.title,
         'prompt_text': pr.prompt_text, 'summary': pr.summary, 'status': pr.status,
@@ -436,6 +554,11 @@ def proposal_json(pr):
 
 
 def change_json(ch):
+    """خروجیِ JSONِ «change»
+
+    ورودی: ch؛ خروجی: dict(id, target, target_display, label, page, view, old…).
+    فراخوانی‌شده از: فایل‌های دیگر: ai_engine/api.py.
+    """
     return {
         'id': ch.id, 'target': ch.target, 'target_display': ch.get_target_display(), 'label': ch.label,
         'page': ch.page_id, 'view': ch.view_id, 'old': ch.old_content, 'new': ch.new_content,

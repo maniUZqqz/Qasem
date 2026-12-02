@@ -1,4 +1,6 @@
-"""Lead, ContactPoint, BusinessProfile, LeadTag, LeadNote, LeadActivity.
+"""مدل‌های سرنخ: Lead، ContactPoint، BusinessProfile، LeadTag، LeadNote و LeadActivity.
+
+Lead, ContactPoint, BusinessProfile, LeadTag, LeadNote, LeadActivity.
 
 Design notes
 ------------
@@ -29,25 +31,44 @@ from .choices import (
 
 
 class LeadTag(TimeStampedModel):
+    """برچسبِ سرنخ (نام، کلیدِ یکتا و رنگ).
+
+    فیلدها: name, name_key, color.
+    ترتیبِ پیش‌فرض: ['name'].
+    """
     name = models.CharField("نام", max_length=50)
     name_key = models.CharField("کلیدِ مقایسه", max_length=60, unique=True, editable=False)
     color = models.CharField("رنگ", max_length=10, default="neutral")
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "برچسبِ لید"
         verbose_name_plural = "برچسب‌های لید"
         ordering = ["name"]
 
     def save(self, *args, **kwargs):
+        """ذخیرهٔ شیء در دیتابیس (با منطقِ اضافه پیش از/پس از ذخیره، در صورتِ وجود)
+
+        ورودی: *args, **kwargs.
+        """
         self.name = nz.normalize_text(self.name)[:50]
         self.name_key = nz.search_key(self.name)[:60]
         super().save(*args, **kwargs)
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return self.name
 
 
 class Lead(TimeStampedModel):
+    """سرنخِ فروش (کسب‌وکار): نام، وب‌سایت، اینستاگرام، دسته، توضیح، مرحله و …؛ save کلیدِ یکتای نام را
+    می‌سازد.
+
+    فیلدها: business_name, name_key, website, instagram_url, category, description, country, city,
+    status, origin (+4).
+    روابط: created_by⇒settings.AUTH_USER_MODEL، tags⇒LeadTag.
+    ترتیبِ پیش‌فرض: ['-created_at', '-id'].
+    """
     business_name = models.CharField("نام کسب‌وکار", max_length=200, blank=True)
     name_key = models.CharField("کلیدِ جست‌وجوی نام", max_length=200, blank=True, editable=False, db_index=True)
     website = models.CharField("وب‌سایت", max_length=500, blank=True)
@@ -66,6 +87,7 @@ class Lead(TimeStampedModel):
     tags = models.ManyToManyField(LeadTag, blank=True, related_name="leads", verbose_name="برچسب‌ها")
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "لیدِ جذب مشتری"
         verbose_name_plural = "لیدهای جذب مشتری"
         ordering = ["-created_at", "-id"]
@@ -79,6 +101,10 @@ class Lead(TimeStampedModel):
         ]
 
     def save(self, *args, **kwargs):
+        """ذخیرهٔ شیء در دیتابیس (با منطقِ اضافه پیش از/پس از ذخیره، در صورتِ وجود)
+
+        ورودی: *args, **kwargs.
+        """
         self.name_key = nz.search_key(self.business_name)[:200]
         update_fields = kwargs.get("update_fields")
         if update_fields is not None and "business_name" in update_fields and "name_key" not in update_fields:
@@ -103,10 +129,18 @@ class Lead(TimeStampedModel):
         return f"لید #{self.pk}"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return self.display_name
 
 
 class ContactPoint(TimeStampedModel):
+    """یک راهِ تماسِ سرنخ (تلفن/ایمیل/…)؛ مقدارِ نرمال‌شده و برچسب و اولیه‌بودن.
+
+    فیلدها: lead, kind, value, normalized, label, is_primary, source_ref, source_url, evidence,
+    confidence.
+    روابط: lead⇒Lead.
+    ترتیبِ پیش‌فرض: ['-is_primary', 'kind', 'id'].
+    """
     lead = models.ForeignKey(Lead, on_delete=models.CASCADE, related_name="contacts", verbose_name="لید")
     kind = models.CharField("نوع", max_length=16, choices=ContactKind.choices)
     value = models.CharField("مقدار", max_length=500)
@@ -119,6 +153,7 @@ class ContactPoint(TimeStampedModel):
     confidence = models.PositiveSmallIntegerField("اطمینان (۰ تا ۱۰۰)", null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "راهِ تماس"
         verbose_name_plural = "راه‌های تماس"
         ordering = ["-is_primary", "kind", "id"]
@@ -135,6 +170,7 @@ class ContactPoint(TimeStampedModel):
         ]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.get_kind_display()}: {self.value}"
 
 
@@ -152,14 +188,22 @@ class BusinessProfile(TimeStampedModel):
     provenance = models.JSONField("منبعِ هر فیلد", default=dict, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "پروفایلِ کسب‌وکار"
         verbose_name_plural = "پروفایل‌های کسب‌وکار"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"پروفایل {self.lead_id}"
 
 
 class LeadNote(TimeStampedModel):
+    """یادداشتِ یک کاربر روی سرنخ.
+
+    فیلدها: lead, author, body.
+    روابط: lead⇒Lead، author⇒settings.AUTH_USER_MODEL.
+    ترتیبِ پیش‌فرض: ['-created_at', '-id'].
+    """
     lead = models.ForeignKey(Lead, on_delete=models.CASCADE, related_name="notes", verbose_name="لید")
     author = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", verbose_name="نویسنده"
@@ -167,11 +211,13 @@ class LeadNote(TimeStampedModel):
     body = models.TextField("متن")
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "یادداشتِ لید"
         verbose_name_plural = "یادداشت‌های لید"
         ordering = ["-created_at", "-id"]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return self.body[:40]
 
 
@@ -189,6 +235,7 @@ class LeadActivity(models.Model):
     created_at = models.DateTimeField("زمان", auto_now_add=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "رویدادِ لید"
         verbose_name_plural = "تاریخچهٔ لید"
         ordering = ["-created_at", "-id"]
@@ -198,9 +245,15 @@ class LeadActivity(models.Model):
         ]
 
     def save(self, *args, **kwargs):
+        """ذخیرهٔ شیء در دیتابیس (با منطقِ اضافه پیش از/پس از ذخیره، در صورتِ وجود)
+
+        ورودی: *args, **kwargs.
+        خطا: ValueError.
+        """
         if not self._state.adding:
             raise ValueError("تاریخچهٔ لید قابل ویرایش نیست.")
         super().save(*args, **kwargs)
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.get_kind_display()} · {self.lead_id}"

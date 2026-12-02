@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Real-browser check: do the INSERTED 21st.dev components stay readable inside themed pages? (review round 3, 2026-11-17)
+"""بررسیِ مرورگری: آیا کامپوننت‌های واردشدهٔ 21st.dev داخلِ صفحه‌های تم‌دار خوانا می‌مانند؟
+
+Real-browser check: do the INSERTED 21st.dev components stay readable inside themed pages? (review round 3, 2026-11-17)
 
 The reviewer measured 40 random insertable components in four styles through the same render path the builder canvas uses and found text under 3:1 contrast
 (a white FAQ card with white text on a dark style, ...). This script repeats exactly that: every sampled component is put alone into a page (c21 block ->
@@ -34,6 +36,10 @@ EMPTY = {"v": 1, "blocks": []}
 
 
 def arg(name, default=None):
+    """تابعِ «arg»
+
+    ورودی: name, default=None؛ خروجی: مقدار.
+    """
     return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else default
 
 
@@ -74,6 +80,12 @@ def run_chagher(styles_list):
 
 
 def main():
+    """آزمونِ مرورگریِ نمایشِ کامپوننت‌های c21 داخلِ سبک‌ها (با گزینهٔ --hard)؛ کدِ خروج.
+
+    خروجی: int | run_chagher(…).
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه، اجرای فرایندِ خارجی.
+    فراخوانی می‌کند: arg, run_chagher.
+    """
     if arg("--hard"):                                    # e.g. --hard 4.5 lists every text under AA, not only the invisible ones
         CC.HARD = float(arg("--hard"))
     if "--chagher" in sys.argv:

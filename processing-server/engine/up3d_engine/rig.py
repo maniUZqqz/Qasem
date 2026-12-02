@@ -35,6 +35,10 @@ CURL_MAX = (0.9, 1.4, 1.0)      # بیشترین خمِ هر بندِ انگشت
 
 
 def _norm(name):
+    """یکدست‌سازی (متدِ «norm»)
+
+    ورودی: name؛ خروجی: re.sub(…).
+    """
     n = str(name).split(':')[-1].split('|')[-1].lower()
     return re.sub(r'[^a-z0-9]', '', n)
 
@@ -47,6 +51,11 @@ class BoneResolver:
     """نامِ استخوانِ نقشه ⇐ نامِ واقعی در این اسکلت: دقیق، بی‌پیشوند (mixamorig: / Armature|)، یا پسوندِ یکتا."""
 
     def __init__(self, names):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: names.
+        فراخوانی می‌کند: _norm.
+        """
         self.names = list(names)
         self.exact = set(self.names)
         self.by_norm = {}
@@ -54,6 +63,11 @@ class BoneResolver:
             self.by_norm.setdefault(_norm(n), []).append(n)
 
     def __call__(self, name):
+        """فراخوانیِ شیء مانندِ تابع
+
+        ورودی: name؛ خروجی: None | مقدار | name.
+        فراخوانی می‌کند: _norm.
+        """
         if not name:
             return None
         if name in self.exact:
@@ -77,6 +91,10 @@ def resolve_rigmap(bone_names, rigmap):
     missing = []
 
     def one(v, path, required=False):
+        """تابعِ «one»
+
+        ورودی: v, path, required=False؛ خروجی: r.
+        """
         r = res(v) if isinstance(v, str) else None
         if r is None and required:
             missing.append('%s (%s)' % (path, v))
@@ -122,7 +140,18 @@ def resolve_rigmap(bone_names, rigmap):
 
 
 class ActorRig:
+    """اسکلتِ بازیگر و هدف‌های IK (دست‌ها، پاها، نقطه‌های مرجع) برای اجرای حرکت‌ها.
+
+    متدها: bone, _landmarks, neutral_pos, neutral_rot, pole_for, hand_rot, wrist_for_palm,
+    _build_targets, _chain, _axis_toward (+23).
+    """
     def __init__(self, ctx, actor, built):
+        """نگاشتِ استخوان‌ها را می‌یابد، نقاطِ مرجع و هدف‌ها را می‌سازد و حالتِ خنثی را کالیبره می‌کند.
+
+        ورودی: ctx, actor, built.
+        فراخوانی می‌کند: resolve_rigmap, self._landmarks, self._build_targets, self._calibrate,
+        self.neutral_rot, self.neutral_pos.
+        """
         self.ctx = ctx
         self.id = actor['id']
         self.arm = built['armature']
@@ -160,9 +189,17 @@ class ActorRig:
 
     # ───────── اندازه‌ها
     def bone(self, name):
+        """تابعِ «bone»
+
+        ورودی: name؛ خروجی: مقدار.
+        """
         return self.arm.data.bones[name]
 
     def _landmarks(self):
+        """نقطه‌های مرجعِ بدن (شانه، لگن، …) را از نقش‌های استخوان محاسبه می‌کند.
+
+        فراخوانی‌شده از: متدهای همین کلاس: __init__.
+        """
         r = self.roles
         B = self.bone
         L = {}
@@ -221,6 +258,11 @@ class ActorRig:
         return L['shoulder.' + s] + Vector((SIGN[s] * 0.045, -0.055, -0.955 * L['arm_len.' + s]))
 
     def neutral_rot(self, s):
+        """کفِ دست رو به ران و کمی رو به عقب، انگشت‌ها پایین و کمی جلو
+
+        ورودی: s؛ خروجی: self.hand_rot(…).
+        فراخوانی می‌کند: self.hand_rot.
+        """
         # کفِ دست رو به ران و کمی رو به عقب، انگشت‌ها پایین و کمی جلو
         return self.hand_rot(s, Vector((-SIGN[s] * 0.05, -0.2, -1)), Vector((-SIGN[s], 0.35, 0)))
 
@@ -244,6 +286,12 @@ class ActorRig:
 
     # ───────── ساختِ هدف‌ها و قیدها
     def _build_targets(self, coll):
+        """هدف‌ها و قطب‌های IK را برای زنجیره‌ها می‌سازد.
+
+        ورودی: coll.
+        فراخوانی می‌کند: self._chain, self._axis_toward, self.pole_for, self.neutral_pos, self.bone.
+        فراخوانی‌شده از: متدهای همین کلاس: __init__.
+        """
         r = self.roles
         self.t = {}
         for s in SIDES:
@@ -331,6 +379,11 @@ class ActorRig:
         return mw @ (hb.matrix @ off)
 
     def _world(self, bone_name, tail=False):
+        """تابعِ «world»
+
+        ورودی: bone_name, tail=False؛ خروجی: مقدار.
+        فراخوانی‌شده از: متدهای همین کلاس: _calibrate, foot_world, head_world.
+        """
         pb = self.pb[bone_name]
         return self.arm.matrix_world @ (pb.tail if tail else pb.head)
 
@@ -390,23 +443,43 @@ class ActorRig:
 
     # ───────── API ِ حرکت‌ها (همه در فضای بازیگر، زمان = فریم)
     def key_hand(self, s, frame, pos=None, rot=None, mode='auto'):
+        """تابعِ «key hand»
+
+        ورودی: s, frame, pos=None, rot=None, mode='auto'.
+        """
         if pos is not None:
             self.ch['hand.' + s].key(frame, Vector(pos)[:], mode)
         if rot is not None:
             self.ch['handrot.' + s].key(frame, rot, mode)
 
     def key_fingers(self, s, frame, preset='relaxed', mode='auto', **override):
+        """تابعِ «key fingers»
+
+        ورودی: s, frame, preset='relaxed', mode='auto', **override.
+        """
         vals = dict(FINGER_PRESETS.get(preset, FINGER_PRESETS['relaxed']) if isinstance(preset, str) else preset)
         vals.update(override)
         self.ch['fingers.' + s].key(frame, [vals[f] for f in FINGERS], mode)
 
     def key_spine(self, frame, pitch=0.0, yaw=0.0, roll=0.0, mode='auto'):
+        """تابعِ «key spine»
+
+        ورودی: frame, pitch=0.0, yaw=0.0, roll=0.0, mode='auto'.
+        """
         self.ch['spine'].key(frame, (pitch, yaw, roll), mode)
 
     def key_hips(self, frame, offset=(0, 0, 0), yaw=0.0, mode='auto'):
+        """تابعِ «key hips»
+
+        ورودی: frame, offset=(0, 0, 0), yaw=0.0, mode='auto'.
+        """
         self.ch['hips'].key(frame, (offset[0], offset[1], offset[2], yaw), mode)
 
     def key_head(self, frame, tilt=None, offset=None, follow=None, mode='auto'):
+        """تابعِ «key head»
+
+        ورودی: frame, tilt=None, offset=None, follow=None, mode='auto'.
+        """
         if tilt is not None:
             self.ch['head_tilt'].key(frame, tilt, mode)
         if offset is not None:
@@ -415,9 +488,17 @@ class ActorRig:
             self.ch['head_follow'].key(frame, follow, mode)
 
     def key_clav(self, s, frame, deg, mode='auto'):
+        """تابعِ «key clav»
+
+        ورودی: s, frame, deg, mode='auto'.
+        """
         self.ch['clav.' + s].key(frame, deg, mode)
 
     def key_noise(self, s, frame, amount):
+        """تابعِ «key noise»
+
+        ورودی: s, frame, amount.
+        """
         self.ch['noise.' + s].key(frame, amount, 'flat')
 
     def hand_state(self, s, frame):
@@ -426,6 +507,11 @@ class ActorRig:
 
     # ───────── لایه‌های افزودنی (زندگی)
     def _speaking(self):
+        """تابعِ «speaking»
+
+        خروجی: list.
+        فراخوانی‌شده از: متدهای همین کلاس: _breath.
+        """
         return [tuple(x) for x in (self.ctx.c.get('face', {}).get(self.id, {}) or {}).get('speaking', [])]
 
     def _breath(self, frame):
@@ -443,6 +529,11 @@ class ActorRig:
         return b
 
     def _sway(self, frame):
+        """تابعِ «sway»
+
+        ورودی: frame؛ خروجی: tuple(3).
+        فراخوانی‌شده از: متدهای همین کلاس: realize.
+        """
         t = frame / self.ctx.fps
         sd = self.ctx.seed(self.id)
         return (anim.noise1(t * 0.35, sd) * 0.006, anim.noise1(t * 0.3, sd + 3) * 0.005, anim.noise1(t * 0.22, sd + 5) * 1.2)
@@ -667,24 +758,54 @@ class ActorRig:
 
     # ───────── اندازه‌گیری
     def wrist_matrix_world(self, s):
+        """تابعِ «wrist matrix world»
+
+        ورودی: s؛ خروجی: مقدار.
+        """
         pb = self.pb[self.roles['arm.%s' % s]['hand']]
         return self.arm.matrix_world @ pb.matrix
 
     def foot_world(self, s):
+        """تابعِ «foot world»
+
+        ورودی: s؛ خروجی: self._world(…).
+        فراخوانی می‌کند: self._world.
+        """
         return self._world(self.roles['leg.%s' % s]['foot'])
 
     def head_world(self):
+        """تابعِ «head world»
+
+        خروجی: self._world(…).
+        فراخوانی می‌کند: self._world.
+        """
         return self._world(self.roles['head'])
 
     def point_world(self, local):
+        """تابعِ «point world»
+
+        ورودی: local؛ خروجی: مقدار.
+        """
         return self.root.matrix_world @ Vector(local)
 
     def world_to_actor(self, p):
+        """تابعِ «world to actor»
+
+        ورودی: p؛ خروجی: مقدار.
+        """
         return self.root.matrix_world.inverted() @ Vector(p)
 
     def rot_world_to_actor(self, q):
+        """تابعِ «rot world to actor»
+
+        ورودی: q؛ خروجی: مقدار.
+        """
         return self.root.matrix_world.to_quaternion().inverted() @ q
 
     def hide_meshes(self, hide=True):
+        """تابعِ «hide meshes»
+
+        ورودی: hide=True.
+        """
         for o in self.meshes:
             o.hide_viewport = hide

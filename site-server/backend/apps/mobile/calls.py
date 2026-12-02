@@ -1,4 +1,6 @@
-"""Calls: live registration, call-log upload, consent, recordings.
+"""تماس‌ها: ثبتِ زنده، بارگذاریِ فهرستِ تماس، رضایت و ضبط‌ها.
+
+Calls: live registration, call-log upload, consent, recordings.
 
 NM's rule (the same one the existing «بازاریابی تلفنی» module enforces): **no consent row, no stored recording.**
 Call-log METADATA (number, time, duration) is kept without a recording; audio is refused until the marketer
@@ -26,12 +28,23 @@ DIRECTIONS = {"in", "out", "missed", "rejected"}
 
 
 def data_dir() -> Path:
+    """تابعِ «data dir»
+
+    خروجی: Path.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    """
     base = Path(getattr(dj_settings, "NM_DATA_DIR", Path(dj_settings.BASE_DIR) / "data")) / "mobile"
     base.mkdir(parents=True, exist_ok=True)
     return base
 
 
 def parse_time(value, default=None):
+    """تجزیهٔ «time»
+
+    ورودی: value, default=None؛ خروجی: dt | default | timezone.now(…).
+    فراخوانی‌شده از: همین فایل: register_live, log_calls؛ فایل‌های دیگر: mobile/views_admin.py,
+    mobile/views.py.
+    """
     if not value:
         return default or timezone.now()
     dt = parse_datetime(str(value))
@@ -52,6 +65,10 @@ def _reconcile(device, norm, started_at, direction):
 
 
 def _label(user, norm) -> str:
+    """برچسب‌گذاری (متدِ «label»)
+
+    ورودی: user, norm؛ خروجی: str.
+    """
     try:
         return callerid.display_for(user, norm)
     except Exception:  # noqa: BLE001 - a lookup failure must never lose a call
@@ -60,6 +77,16 @@ def _label(user, norm) -> str:
 
 
 def register_live(device: MobileDevice, number, direction="in", started_at=None, client_id="") -> tuple[MobileCall, bool]:
+    """ثبتِ «live»
+
+    ورودی: device, number, direction='in', started_at=None, client_id=''؛ خروجی: tuple[MobileCall,
+    bool].
+    مدل‌ها ⇐ نوشتن: MobileCall.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: MobileError.
+    فراخوانی می‌کند: parse_time, _label.
+    فراخوانی‌شده از: فایل‌های دیگر: mobile/views.py.
+    """
     norm = phone.normalize(number)
     if not phone.is_valid(norm):
         raise MobileError("bad_number", "شمارهٔ تماس درست نیست.", 400)
@@ -80,6 +107,14 @@ def register_live(device: MobileDevice, number, direction="in", started_at=None,
 
 
 def log_calls(device: MobileDevice, entries) -> list[dict]:
+    """دسته‌ای از تماس‌های گزارش‌شدهٔ دستگاه را ثبت و با تماس‌های موجود مطابقت می‌دهد (reconcile).
+
+    ورودی: device, entries؛ خروجی: list[dict].
+    مدل‌ها ⇐ خواندن: MobileCall.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: parse_time, _reconcile, _label.
+    فراخوانی‌شده از: فایل‌های دیگر: mobile/views.py.
+    """
     results = []
     for it in (entries or [])[:200]:
         if not isinstance(it, dict):
@@ -121,6 +156,13 @@ def log_calls(device: MobileDevice, entries) -> list[dict]:
 # ------------------------------------------------------------------ consent
 
 def consent_state(number) -> dict:
+    """وضعیتِ «consent»
+
+    ورودی: number؛ خروجی: dict.
+    مدل‌ها ⇐ خواندن: MobileCallConsent.
+    فراخوانی می‌کند: _prospect_consent.
+    فراخوانی‌شده از: همین فایل: save_recording؛ فایل‌های دیگر: mobile/views.py؛ آزمون‌ها.
+    """
     norm = phone.normalize(number)
     row = MobileCallConsent.objects.filter(number=norm).first()
     if row and row.active:
@@ -149,6 +191,14 @@ def _prospect_consent(norm):
 
 
 def grant_consent(number, how, obtained_how, user=None, device=None) -> MobileCallConsent:
+    """تابعِ «grant consent»
+
+    ورودی: number, how, obtained_how, user=None, device=None؛ خروجی: MobileCallConsent.
+    مدل‌ها ⇐ نوشتن: MobileCallConsent.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: MobileError.
+    فراخوانی‌شده از: فایل‌های دیگر: mobile/views.py.
+    """
     norm = phone.normalize(number)
     if not phone.is_valid(norm):
         raise MobileError("bad_number", "شماره درست نیست.", 400)
@@ -164,6 +214,13 @@ def grant_consent(number, how, obtained_how, user=None, device=None) -> MobileCa
 
 
 def revoke_consent(number) -> bool:
+    """تابعِ «revoke consent»
+
+    ورودی: number؛ خروجی: bool.
+    مدل‌ها ⇐ نوشتن: MobileCallConsent.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: فایل‌های دیگر: mobile/views.py.
+    """
     norm = phone.normalize(number)
     return bool(MobileCallConsent.objects.filter(number=norm, revoked_at__isnull=True).update(revoked_at=timezone.now()))
 
@@ -188,6 +245,14 @@ def sniff_audio(head: bytes, ext: str) -> bool:
 
 
 def save_recording(call: MobileCall, upload, source="builtin_recorder", duration_s=None) -> MobileCall:
+    """فایلِ ضبطِ تماس را ذخیره و به MobileCall وصل می‌کند.
+
+    ورودی: call, upload, source='builtin_recorder', duration_s=None؛ خروجی: MobileCall.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه، نوشتن در دیتابیس.
+    خطا: MobileError.
+    فراخوانی می‌کند: consent_state, data_dir, sniff_audio.
+    فراخوانی‌شده از: فایل‌های دیگر: mobile/views.py.
+    """
     settings = MobileSettings.get()
     if not settings.calls_upload_enabled:
         raise MobileError("uploads_disabled", "بارگذاریِ ضبط تماس از پنل خاموش است.", 409)
@@ -232,6 +297,12 @@ def save_recording(call: MobileCall, upload, source="builtin_recorder", duration
 
 
 def audio_file(call: MobileCall) -> Path | None:
+    """تابعِ «audio file»
+
+    ورودی: call؛ خروجی: Path | None.
+    فراخوانی می‌کند: data_dir.
+    فراخوانی‌شده از: فایل‌های دیگر: mobile/tasks.py, mobile/views.py؛ آزمون‌ها.
+    """
     if not call.audio_path:
         return None
     p = (data_dir() / call.audio_path).resolve()
@@ -243,6 +314,11 @@ def audio_file(call: MobileCall) -> Path | None:
 # ------------------------------------------------------------------ serialisation
 
 def call_dict(c: MobileCall, detail=False) -> dict:
+    """فراخوانیِ «dict»
+
+    ورودی: c, detail=False؛ خروجی: dict.
+    فراخوانی‌شده از: فایل‌های دیگر: mobile/views.py.
+    """
     d = {
         "uid": str(c.uid), "number": c.number_raw or phone.national(c.number), "normalized": c.number,
         "direction": c.direction, "started_at": c.started_at, "duration_s": c.duration_s, "contact_name": c.contact_name,

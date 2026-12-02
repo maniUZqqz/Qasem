@@ -54,6 +54,11 @@ SYSTEM = (
 
 
 def _topic(cluster: IgTrendCluster) -> str:
+    """تابعِ «topic»
+
+    ورودی: cluster؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: template_brief.
+    """
     label = cluster.label.split(" · ")[0].strip()
     return label.lstrip("#") if label else "این موضوع"
 
@@ -76,6 +81,12 @@ def pick_product(store, cluster: IgTrendCluster, products=None):
 
 
 def examples(cluster: IgTrendCluster, limit: int = 4) -> list[dict]:
+    """تابعِ «examples»
+
+    ورودی: cluster, limit=4؛ خروجی: list[dict].
+    مدل‌ها ⇐ خواندن: IgPost.
+    فراخوانی‌شده از: همین فایل: make_idea؛ آزمون‌ها.
+    """
     posts = IgPost.objects.filter(pk__in=cluster.post_ids or []).select_related("account").order_by("-score")[:limit]
     return [{"id": p.pk, "account": p.account.username, "url": p.url, "fmt": p.fmt, "hook": p.hook, "hook_type": p.hook_type,
              "likes": p.likes, "comments": p.comments, "views": p.views, "score": p.score, "ratio": p.ratio, "taken_at": p.taken_at.isoformat(),
@@ -83,6 +94,12 @@ def examples(cluster: IgTrendCluster, limit: int = 4) -> list[dict]:
 
 
 def template_brief(store, cluster: IgTrendCluster, product=None, matched: bool = True) -> dict:
+    """تابعِ «template brief»
+
+    ورودی: store, cluster, product=None, matched=True؛ خروجی: dict.
+    فراخوانی می‌کند: _topic.
+    فراخوانی‌شده از: همین فایل: make_idea؛ آزمون‌ها.
+    """
     stats = cluster.stats or {}
     fmt = cluster.fmt if cluster.fmt in OUTLINES else "reel"
     types = Counter(h.get("type") for h in stats.get("hooks", []) if h.get("type"))
@@ -101,6 +118,10 @@ def template_brief(store, cluster: IgTrendCluster, product=None, matched: bool =
 
 
 def build_prompt(store, cluster: IgTrendCluster, products, product) -> str:
+    """پرامپتِ ساختِ ایده از یک خوشهٔ ترند و محصول‌های فروشگاه.
+
+    ورودی: store, cluster, products, product؛ خروجی: str.
+    """
     import json
     dumps = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"))
     profile = getattr(store, "profile", None)
@@ -124,6 +145,10 @@ def build_prompt(store, cluster: IgTrendCluster, products, product) -> str:
 
 
 def _valid(parsed) -> tuple[bool, list[str]]:
+    """تابعِ «valid»
+
+    ورودی: parsed؛ خروجی: tuple[bool, list[str]].
+    """
     p = parsed or {}
     problems = []
     if len(str(p.get("hook", "")).strip()) < 6:
@@ -138,6 +163,12 @@ def _valid(parsed) -> tuple[bool, list[str]]:
 
 
 def ai_brief(store, cluster: IgTrendCluster, products, product) -> dict:
+    """تابعِ «ai brief»
+
+    ورودی: store, cluster, products, product؛ خروجی: dict.
+    فراخوانی می‌کند: build_prompt.
+    فراخوانی‌شده از: همین فایل: make_idea؛ آزمون‌ها.
+    """
     parsed = research_llm.ask_json(store, prompt_id="ig_trend_brief", prompt=build_prompt(store, cluster, products, product), system=with_persona(store, SYSTEM, "ideas"), validate=_valid)
     kind = str(parsed.get("kind", "")).upper()
     fmt = cluster.fmt if cluster.fmt in OUTLINES else "reel"

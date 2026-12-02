@@ -117,10 +117,19 @@ OVERRIDE: dict[str, tuple[str, str]] = {
 
 
 def _fill(text: str, f: dict) -> str:
+    """پرکردن (متدِ «fill»)
+
+    ورودی: text, f؛ خروجی: str.
+    """
     return idea_fill.fill_text(text, {"values": f["placeholders"]})
 
 
 def week_of(day: int) -> int:
+    """تابعِ «week of»
+
+    ورودی: day؛ خروجی: int.
+    فراخوانی‌شده از: همین فایل: slot_items.
+    """
     return 1 if day <= 7 else 2
 
 
@@ -152,6 +161,11 @@ def slot_items(f: dict, start: dt.date) -> list[dict[str, Any]]:
 
 
 def default_goal(f: dict) -> str:
+    """مقدارِ پیش‌فرضِ «goal»
+
+    ورودی: f؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: ensure_plan.
+    """
     return (f"در دو هفته {f['name'] or 'فروشگاه'} را به {f['audience_short']} معرفی کنیم، اعتماد بسازیم و اولین خریدهای واقعی را بگیریم. "
             "همه‌چیز پیش‌نویس است؛ انتشار و ارسال فقط با تأییدِ شما انجام می‌شود.")
 

@@ -24,8 +24,10 @@ def nap(seconds):
 
 
 def check(n, c, extra=""):
+    """تابعِ کمکیِ آزمون: بررسی (متدِ «check»)"""
     res.append(bool(c)); print(("PASS  " if c else "FAIL  ") + n + ("" if c else "   <- %r" % (extra,)), flush=True)
 def call(m, p, **kw):
+    """تابعِ کمکیِ آزمون: فراخوانی (متدِ «call»)"""
     return httpx.request(m, f"http://127.0.0.1:{APP}{p}", headers=H, timeout=20, **kw)
 procs = [subprocess.Popen([sys.executable, str(ROOT / "tests" / "mock_ig.py"), str(MOCK)], cwd=ROOT, env=ENV),
          subprocess.Popen([sys.executable, "app.py"], cwd=ROOT, env=ENV)]

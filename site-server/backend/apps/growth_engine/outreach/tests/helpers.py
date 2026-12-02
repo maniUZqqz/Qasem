@@ -29,18 +29,26 @@ _counter = itertools.count(1)
 
 
 def page(name: str) -> str:
+    """تابعِ کمکیِ آزمون: تابعِ «page»"""
     return (PAGES / name).read_text(encoding="utf-8")
 
 
 class FakeClock:
+    """کلاسِ «FakeClock»
+
+    متدها: time, sleep.
+    """
     def __init__(self):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.now = 1000.0
         self.slept: list[float] = []
 
     def time(self):
+        """تابعِ کمکیِ آزمون: تابعِ «time»"""
         return self.now
 
     def sleep(self, seconds):
+        """تابعِ کمکیِ آزمون: تابعِ «sleep»"""
         self.slept.append(seconds)
         self.now += seconds
 
@@ -50,15 +58,18 @@ class Site:
     A route body may be a callable ``(request) -> str`` so a page can change between two fetches (a captcha appearing...)."""
 
     def __init__(self):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.routes: dict[tuple[str, str, str], dict] = {}
         self.requests: list[httpx.Request] = []
         self.token = "TOKEN-1"
 
     def add(self, method, host, path, body="", status=200, ctype="text/html; charset=utf-8", headers=None, error=None):
+        """تابعِ کمکیِ آزمون: افزودن (متدِ «add»)"""
         self.routes[(method, host, path)] = {"body": body, "status": status, "ctype": ctype, "headers": headers or {}, "error": error}
         return self
 
     def robots(self, host, text="User-agent: *\nAllow: /\n", status=200):
+        """تابعِ کمکیِ آزمون: تابعِ «robots»"""
         return self.add("GET", host, "/robots.txt", text, status=status, ctype="text/plain")
 
     def form_page(self, host, path="/contact", fixture="contact_ok.html"):
@@ -66,6 +77,7 @@ class Site:
         return self.add("GET", host, path, lambda request: page(fixture).replace("{token}", self.token))
 
     def accept_posts(self, host, path="/send-message", fixture="thanks.html", status=200, headers=None):
+        """تابعِ کمکیِ آزمون: تابعِ «accept posts»"""
         return self.add("POST", host, path, page(fixture), status=status, headers=headers)
 
     def shop(self, host, *, robots=True):
@@ -77,6 +89,7 @@ class Site:
         return self
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
+        """فراخوانیِ شیء مانندِ تابع"""
         self.requests.append(request)
         route = self.routes.get((request.method, request.headers["host"], request.url.path))
         if route is None:
@@ -89,16 +102,20 @@ class Site:
 
     # ---- what the test wants to know
     def posts(self):
+        """تابعِ کمکیِ آزمون: تابعِ «posts»"""
         return [r for r in self.requests if r.method == "POST"]
 
     def post_fields(self, index=-1) -> list[tuple[str, str]]:
+        """تابعِ کمکیِ آزمون: ارسالِ «fields»"""
         return parse_qsl(self.posts()[index].content.decode(), keep_blank_values=True)
 
     def paths(self, method=None):
+        """تابعِ کمکیِ آزمون: تابعِ «paths»"""
         return [r.url.path for r in self.requests if method in (None, r.method)]
 
 
 def make_fetcher(site: Site, resolver=None, **kwargs):
+    """تابعِ کمکیِ آزمون: ساختنِ «fetcher»"""
     clock = FakeClock()
     throttle = sh.DomainThrottle(clock=clock.time, sleep=clock.sleep)
     return sh.SafeFetcher(
@@ -117,16 +134,19 @@ class FakeSleep:
     """An injectable sleep: records every pause and can run a callback after the n-th one (to simulate a stop request)."""
 
     def __init__(self, after=None, callback=None):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.calls: list[float] = []
         self.after, self.callback = after, callback
 
     def __call__(self, seconds):
+        """فراخوانیِ شیء مانندِ تابع"""
         self.calls.append(seconds)
         if self.callback and self.after is not None and len(self.calls) == self.after:
             self.callback()
 
     @property
     def total(self):
+        """ویژگیِ محاسبه‌شدهٔ «total» (بدونِ پرانتز خوانده می‌شود)"""
         return sum(self.calls)
 
 
@@ -134,6 +154,7 @@ class MidRng:
     """rng.uniform(low, high) -> the exact middle, so a test can assert on the spacing."""
 
     def uniform(self, low, high):
+        """تابعِ کمکیِ آزمون: تابعِ «uniform»"""
         return (low + high) / 2
 
 
@@ -169,10 +190,12 @@ def make_lead(host="shop-a.ir", *, form=True, name=None, city="تهران", **ra
 
 
 def make_template(name="معرفی", body="سلام {business_name}\nما آپ‌مارکت هستیم؛ برای {city|شهر شما} پیشنهادی داریم.", subject="معرفی آپ‌مارکت", **kw):
+    """تابعِ کمکیِ آزمون: ساختنِ «template»"""
     return MessageTemplate.objects.create(name=name, body=body, subject=subject, **kw)
 
 
 def make_campaign(template=None, mode=Campaign.Mode.AUTO, name="کمپین آزمایشی", user=None) -> Campaign:
+    """تابعِ کمکیِ آزمون: ساختنِ «campaign»"""
     return campaigns.create_campaign(name=name, template=template or make_template(), mode=mode, user=user)
 
 
@@ -191,6 +214,7 @@ def ready_item(site: Site, campaign: Campaign, host="shop-a.ir", settings_obj=No
 
 
 def approved_item(site, campaign, host="shop-a.ir", staff=None, **lead_kw) -> OutreachItem:
+    """تابعِ کمکیِ آزمون: تابعِ «approved item»"""
     item = ready_item(site, campaign, host, **lead_kw)
     outcome = approval.approve_items(campaign, item_ids=[item.pk], actor=staff)
     assert outcome["approved"] == 1, outcome

@@ -1,4 +1,6 @@
-"""Persian speech and voice cloning: MOSS-TTS-Realtime (1.7B, Apache-2.0) + the Persian LoRA (Apache-2.0).
+"""گفتارِ فارسی و کلونِ صدا با MOSS-TTS-Realtime به‌همراهِ LoRA فارسی.
+
+Persian speech and voice cloning: MOSS-TTS-Realtime (1.7B, Apache-2.0) + the Persian LoRA (Apache-2.0).
 
 Run by agent.py inside venvs\\moss-tts (Download-Models.bat makes it):
 
@@ -25,9 +27,18 @@ SR = 24000
 
 
 class MossTTS(Worker):
+    """کارگرِ تبدیلِ متن به گفتار با مدلِ MOSS (بارگذاری، تکه‌کردن، اجرا و نسخهٔ ساختگی).
+
+    متدها: load, _pieces, run, fake_run.
+    """
     name = "moss-fa"
 
     def load(self, args):
+        """مدل و codec را بارگذاری می‌کند؛ نبودِ فایل ⇒ RuntimeError با راهنمای دانلود.
+
+        ورودی: args؛ خروجی: مقدار | wav.
+        خطا: RuntimeError.
+        """
         os.environ.setdefault("TORCHDYNAMO_DISABLE", "1")
         import numpy as np
         import soundfile as sf
@@ -66,6 +77,11 @@ class MossTTS(Worker):
         codec = AutoModel.from_pretrained(codec_dir, trust_remote_code=True, torch_dtype=codec_dtype).eval().to(device)
 
         def load_audio(_self, path, target_sample_rate):
+            """بارگذاریِ «audio» — یادداشتِ کد: torchaudio.load needs torchcodec + FFmpeg DLLs on Windows;
+            soundfile reads WAV/FLAC/OGG without them
+
+            ورودی: _self, path, target_sample_rate؛ خروجی: wav.
+            """
             # torchaudio.load needs torchcodec + FFmpeg DLLs on Windows; soundfile reads WAV/FLAC/OGG without them
             data, sr = sf.read(path, dtype="float32", always_2d=True)
             wav = torch.from_numpy(np.ascontiguousarray(data.T))
@@ -86,6 +102,10 @@ class MossTTS(Worker):
         original_encode = MossTTSRealtimeInference._encode_reference_audio
 
         def encode_cached(_self, path, device):
+            """کدگذاریِ «cached»
+
+            ورودی: _self, path, device؛ خروجی: مقدار.
+            """
             st = os.stat(path)
             key = (os.path.abspath(path), st.st_size, int(st.st_mtime))
             if key not in cache:
@@ -105,10 +125,22 @@ class MossTTS(Worker):
         self.device = "%s %s (codec %s)" % (device, str(dtype).replace("torch.", ""), str(codec_dtype).replace("torch.", ""))
 
     def _pieces(self, text):
+        """تابعِ «pieces»
+
+        ورودی: text؛ خروجی: list.
+        فراخوانی‌شده از: متدهای همین کلاس: run.
+        """
         pieces = [p.strip() for p in self.chunk(self.normalize(text.strip())) if p.strip()]
         return [p if p[0] in "،.؛!؟…," else "، " + p for p in pieces]
 
     def run(self, body):
+        """متن را تکه‌تکه صدا می‌کند، wav را می‌نویسد و (ok، مدت، تعدادِ تکه، نرخِ نمونه) برمی‌گرداند.
+
+        ورودی: body؛ خروجی: dict(ok, seconds, chunks, sample_rate).
+        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+        خطا: WorkerError.
+        فراخوانی می‌کند: self._pieces.
+        """
         torch = self.torch
         text = str(body.get("text") or "").strip()
         ref = body.get("reference")
@@ -143,6 +175,11 @@ class MossTTS(Worker):
         return {"ok": True, "seconds": round(len(wav) / SR, 2), "chunks": len(pieces), "sample_rate": SR}
 
     def fake_run(self, body):
+        """اجرایِ «fake»
+
+        ورودی: body؛ خروجی: dict(ok, seconds, chunks, sample_rate, fake).
+        خطا: WorkerError.
+        """
         if not str(body.get("text") or "").strip():
             raise WorkerError("text is empty", 400)
         ref = body.get("reference")

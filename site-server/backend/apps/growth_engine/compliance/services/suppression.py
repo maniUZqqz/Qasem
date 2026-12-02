@@ -1,4 +1,6 @@
-"""The do-not-contact list: anyone on it is never queued and never sent anything.
+"""فهرستِ «تماس نگیر»: هر کس در آن باشد هرگز صف یا پیامی نمی‌گیرد.
+
+The do-not-contact list: anyone on it is never queued and never sent anything.
 
 Entries are identifiers (phone / e-mail / website host / Instagram handle), matched against every
 contact point of a lead, so «تماس نگیر» follows the business whichever way it is reached.
@@ -66,10 +68,22 @@ def add_entries(items: Iterable[tuple[str, str, str]], reason: str, note: str, a
 
 
 def _lead_identifiers(lead: Lead) -> list[ContactPoint]:
+    """تابعِ «lead identifiers»
+
+    ورودی: lead؛ خروجی: list[ContactPoint].
+    فراخوانی‌شده از: همین فایل: suppress_lead, unsuppress_lead, matches_for_lead.
+    """
     return list(lead.contacts.filter(kind__in=list(IDENTIFIER_KINDS)).exclude(normalized=""))
 
 
 def suppress_lead(lead: Lead, reason: str, note: str, actor) -> list[SuppressionEntry]:
+    """تابعِ «suppress lead»
+
+    ورودی: lead, reason, note, actor؛ خروجی: list[SuppressionEntry].
+    خطا: NothingToSuppress.
+    فراخوانی می‌کند: _lead_identifiers, add_entries.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/compliance/views.py؛ آزمون‌ها.
+    """
     contacts = _lead_identifiers(lead)
     if not contacts:
         raise NothingToSuppress()
@@ -83,6 +97,14 @@ def suppress_lead(lead: Lead, reason: str, note: str, actor) -> list[Suppression
 
 
 def unsuppress_lead(lead: Lead, actor) -> int:
+    """تابعِ «unsuppress lead»
+
+    ورودی: lead, actor؛ خروجی: int.
+    مدل‌ها ⇐ نوشتن: SuppressionEntry.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _lead_identifiers.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/compliance/views.py؛ آزمون‌ها.
+    """
     contacts = _lead_identifiers(lead)
     removed = 0
     with transaction.atomic():
@@ -95,6 +117,12 @@ def unsuppress_lead(lead: Lead, actor) -> int:
 
 
 def remove_entry(entry: SuppressionEntry, actor) -> None:
+    """حذفِ «entry»
+
+    ورودی: entry, actor؛ خروجی: None.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/compliance/views.py.
+    """
     with transaction.atomic():
         audit.log(AuditKind.SUPPRESS_REMOVED, actor, f"«{entry.value}» از فهرستِ «تماس نگیر» برداشته شد", {"kind": entry.kind, "value": entry.value})
         entry.delete()

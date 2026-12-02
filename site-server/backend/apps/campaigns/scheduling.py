@@ -1,4 +1,6 @@
-"""Publishing at a time nobody has to be awake for. Phase 24.
+"""انتشار در زمانِ آینده (فاز ۲۴): زمان‌بندیِ انتشارِ کمپین بی‌آنکه کسی بیدار باشد.
+
+Publishing at a time nobody has to be awake for. Phase 24.
 
 The DoD is blunt about what counts: "یک پست زمان‌بندی‌شده در ساعت مقرر **بدون
 دخالت انسان** منتشر شود." Everything here follows from that sentence.
@@ -55,6 +57,10 @@ class ScheduleError(ValueError):
     """
 
     def __init__(self, code: str, message: str):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: code, message.
+        """
         super().__init__(message)
         self.code = code
 
@@ -92,6 +98,11 @@ def due(now=None):
 
 
 def too_late(job, now=None) -> bool:
+    """تابعِ «too late»
+
+    ورودی: job, now=None؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: run_due.
+    """
     now = now or timezone.now()
     return bool(job.scheduled_for and (now - job.scheduled_for) > LATE_LIMIT)
 

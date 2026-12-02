@@ -12,7 +12,15 @@ from apps.common.models import TimeStampedModel
 
 
 class Conversion(TimeStampedModel):
+    """یک کارِ تبدیلِ تصویر/صفحه به کد (منبع، حالت، وضعیت، پوشهٔ ورودی/خروجی).
+
+    فیلدها: store, created_by, title, source_kind, source_url, mode, lang, width, dom_text, state
+    (+17).
+    روابط: store⇒stores.Store، created_by⇒settings.AUTH_USER_MODEL.
+    ترتیبِ پیش‌فرض: ['-created_at', '-id'].
+    """
     class State(models.TextChoices):
+        """گزینه‌های ثابتِ «State»"""
         QUEUED = "QUEUED", "در صف"
         RUNNING = "RUNNING", "در حال تبدیل"
         READY = "READY", "آماده"
@@ -22,14 +30,17 @@ class Conversion(TimeStampedModel):
     ACTIVE = ("QUEUED", "RUNNING")
 
     class Source(models.TextChoices):
+        """گزینه‌های ثابتِ «Source»"""
         UPLOAD = "upload", "تصویرِ بارگذاری‌شده"
         URL = "url", "نشانیِ صفحه"
 
     class Mode(models.TextChoices):
+        """گزینه‌های ثابتِ «Mode»"""
         EXACT = "exact", "دقیق"
         RESPONSIVE = "responsive", "واکنش‌گرا"
 
     class Lang(models.TextChoices):
+        """گزینه‌های ثابتِ «Lang»"""
         AUTO = "auto", "خودکار"
         FA = "fa", "فارسی"
         EN = "en", "انگلیسی"
@@ -68,22 +79,36 @@ class Conversion(TimeStampedModel):
     finished_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["-created_at", "-id"]
         verbose_name = "تبدیلِ تصویر به کد"
         verbose_name_plural = "تبدیل‌های تصویر به کد"
         indexes = [models.Index(fields=["store", "-created_at"])]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return self.title or "تبدیل #%s" % self.pk
 
     @property
     def active(self) -> bool:
+        """ویژگیِ محاسبه‌شدهٔ «active» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: bool.
+        """
         return self.state in self.ACTIVE
 
     @property
     def dir(self) -> Path:
+        """ویژگیِ محاسبه‌شدهٔ «dir» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: Path.
+        """
         return Path(settings.NM_DATA_DIR) / "img2code" / ("conv%d" % self.pk)
 
     @property
     def out_dir(self) -> Path:
+        """ویژگیِ محاسبه‌شدهٔ «out dir» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: Path.
+        """
         return self.dir / "out"

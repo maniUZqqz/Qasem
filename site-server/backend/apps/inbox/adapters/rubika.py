@@ -1,4 +1,6 @@
-"""Rubika bot API (`botapi.rubika.ir/v3/<token>/<method>`).
+"""آداپتورِ API ربات روبیکا.
+
+Rubika bot API (`botapi.rubika.ir/v3/<token>/<method>`).
 
 Not Telegram-shaped: every call is a JSON POST that answers
 `{"status": "OK", "data": {...}}`, updates carry `type: "NewMessage"` with the
@@ -19,6 +21,10 @@ from .base import Adapter, AdapterError, Health, Incoming, PollResult, SendResul
 
 
 class RubikaAdapter(Adapter):
+    """آداپتورِ روبیکا: ارسال، ثبتِ وب‌هوک، poll و دریافتِ فایل.
+
+    متدها: _call, send, health, register_webhook, poll, file_url, parse.
+    """
     key = "RUBIKA"
     slug = "rubika"
     title = "روبیکا"
@@ -28,6 +34,13 @@ class RubikaAdapter(Adapter):
     max_chars = 4096
 
     def _call(self, method: str, payload: dict | None = None, timeout: int = TIMEOUT, *, _probe: bool = False) -> dict:
+        """یک فراخوانیِ متدِ API روبیکا (HTTP)؛ خطا ⇒ AdapterError.
+
+        ورودی: method, payload=None, timeout=TIMEOUT, _probe=False؛ خروجی: dict.
+        اثر جانبی: درخواستِ شبکه (HTTP).
+        خطا: AdapterError.
+        فراخوانی‌شده از: متدهای همین کلاس: send, health, register_webhook, poll.
+        """
         if not self.token:
             raise AdapterError("توکن ربات روبیکا وارد نشده است.")
         root = base.api_base_override(self.key) or self.host
@@ -60,6 +73,11 @@ class RubikaAdapter(Adapter):
         return data.get("data") or {}
 
     def send(self, to: str, text: str) -> SendResult:
+        """ارسال (متدِ «send»)
+
+        ورودی: to, text؛ خروجی: SendResult.
+        فراخوانی می‌کند: self._call.
+        """
         problem = self.too_long(text)
         if problem:
             return SendResult(False, problem)
@@ -70,6 +88,11 @@ class RubikaAdapter(Adapter):
         return SendResult(True, "", str(data.get("message_id", "")))
 
     def health(self) -> Health:
+        """تابعِ «health»
+
+        خروجی: Health.
+        فراخوانی می‌کند: self._call.
+        """
         try:
             data = self._call("getMe", timeout=10)
         except AdapterError as exc:
@@ -79,6 +102,11 @@ class RubikaAdapter(Adapter):
         return Health(True, "ربات پاسخ می‌دهد.", f"@{handle}" if bot.get("username") else handle)
 
     def register_webhook(self, url: str) -> SendResult:
+        """ثبتِ «webhook»
+
+        ورودی: url؛ خروجی: SendResult.
+        فراخوانی می‌کند: self._call.
+        """
         try:
             self._call("updateBotEndpoints", {"url": url, "type": "ReceiveUpdate"})
         except AdapterError as exc:
@@ -86,6 +114,11 @@ class RubikaAdapter(Adapter):
         return SendResult(True, "")
 
     def poll(self, cursor: str = "") -> PollResult:
+        """پایشِ دوره‌ای (متدِ «poll»)
+
+        ورودی: cursor=''؛ خروجی: PollResult.
+        فراخوانی می‌کند: self._call, self.parse.
+        """
         payload: dict = {"limit": 100}
         if cursor:
             payload["offset_id"] = cursor
@@ -96,6 +129,11 @@ class RubikaAdapter(Adapter):
         return PollResult(messages, str(data.get("next_offset_id") or cursor or ""))
 
     def file_url(self, descriptor: dict) -> tuple[str, dict] | None:
+        """نشانیِ «file»
+
+        ورودی: descriptor؛ خروجی: tuple[str, dict] | None.
+        فراخوانی می‌کند: self._call.
+        """
         try:
             data = self._call("getFile", {"file_id": descriptor.get("file_id", "")}, timeout=10)
         except AdapterError:
@@ -104,6 +142,10 @@ class RubikaAdapter(Adapter):
         return (url, {}) if url else None
 
     def parse(self, payload: dict) -> list[Incoming]:
+        """بارِ (payload) روبیکا را به فهرستی از پیام‌های ورودیِ یکدست (Incoming) تبدیل می‌کند.
+
+        ورودی: payload؛ خروجی: list[Incoming].
+        """
         update = payload.get("update")
         if update is None and payload.get("inline_message"):
             # Button callbacks are not customer messages.

@@ -1,4 +1,6 @@
-"""LeadDraft: a validated, normalised description of a lead, before it touches the database.
+"""LeadDraft: توصیفِ اعتبارسنجی‌شدهٔ یک سرنخ پیش از رسیدن به دیتابیس.
+
+LeadDraft: a validated, normalised description of a lead, before it touches the database.
 
 Manual entry, CSV rows (and later: search providers, website extraction) all build a
 ``LeadDraft`` through ``build_draft``. Validation errors are collected per field so a CSV
@@ -29,6 +31,10 @@ FIELD_LABELS = {
 
 @dataclass
 class ContactDraft:
+    """ساختارِ دادهٔ «ContactDraft» (dataclass)
+
+    متدها: from_dict.
+    """
     kind: str
     value: str
     normalized: str
@@ -40,11 +46,19 @@ class ContactDraft:
 
     @classmethod
     def from_dict(cls, data: Mapping) -> "ContactDraft":
+        """دیکشنریِ «from»
+
+        ورودی: data؛ خروجی: 'ContactDraft'.
+        """
         return cls(**{k: v for k, v in data.items() if k in cls.__dataclass_fields__})
 
 
 @dataclass
 class LeadDraft:
+    """ساختارِ دادهٔ «LeadDraft» (dataclass)
+
+    متدها: contacts_of, website, instagram, identifiers, has_content, to_payload, from_payload.
+    """
     business_name: str = ""
     category: str = ""
     description: str = ""
@@ -57,14 +71,28 @@ class LeadDraft:
 
     # ---------------------------------------------------------------- derived
     def contacts_of(self, kind: str) -> list[ContactDraft]:
+        """تابعِ «contacts of»
+
+        ورودی: kind؛ خروجی: list[ContactDraft].
+        """
         return [c for c in self.contacts if c.kind == kind]
 
     @property
     def website(self) -> ContactDraft | None:
+        """ویژگیِ محاسبه‌شدهٔ «website» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: ContactDraft | None.
+        فراخوانی می‌کند: self.contacts_of.
+        """
         return next(iter(self.contacts_of(ContactKind.WEBSITE)), None)
 
     @property
     def instagram(self) -> ContactDraft | None:
+        """ویژگیِ محاسبه‌شدهٔ «instagram» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: ContactDraft | None.
+        فراخوانی می‌کند: self.contacts_of.
+        """
         return next(iter(self.contacts_of(ContactKind.INSTAGRAM)), None)
 
     def identifiers(self) -> list[tuple[str, str]]:
@@ -78,14 +106,27 @@ class LeadDraft:
 
     @property
     def has_content(self) -> bool:
+        """ویژگیِ محاسبه‌شدهٔ «has content» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: bool.
+        فراخوانی می‌کند: self.identifiers.
+        """
         return bool(self.business_name or self.identifiers())
 
     # ---------------------------------------------------------------- (de)serialisation for DiscoveryJobRow
     def to_payload(self) -> dict:
+        """تبدیل به «payload»
+
+        خروجی: dict.
+        """
         return asdict(self)
 
     @classmethod
     def from_payload(cls, payload: Mapping) -> "LeadDraft":
+        """محتوایِ «from»
+
+        ورودی: payload؛ خروجی: 'LeadDraft'.
+        """
         return cls(
             business_name=payload.get("business_name", ""),
             category=payload.get("category", ""),
@@ -103,6 +144,10 @@ class FieldErrors(list):
     """A list of ``{"field", "code", "message"}`` dicts."""
 
     def add(self, field_name: str, code: str, message: str) -> None:
+        """افزودن (متدِ «add»)
+
+        ورودی: field_name, code, message؛ خروجی: None.
+        """
         self.append({"field": field_name, "code": code, "message": message})
 
 
@@ -145,6 +190,11 @@ def normalize_contact(kind: str, raw: str) -> tuple[str, str]:
 
 
 def _is_instagram_url(text: str) -> bool:
+    """بررسیِ اینکه «instagram url» (خروجی True/False)
+
+    ورودی: text؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: build_draft.
+    """
     return bool(re.search(r"(^|//|\.)(instagram\.com|instagr\.am)(/|$)", text.strip(), re.I))
 
 
@@ -164,6 +214,11 @@ def build_draft(
     draft = LeadDraft()
 
     def text_field(key: str, multiline: bool = False) -> str:
+        """تابعِ «text field»
+
+        ورودی: key, multiline=False؛ خروجی: str.
+        فراخوانی می‌کند: _as_text.
+        """
         value = nz.normalize_text(_as_text(raw.get(key)), multiline=multiline)
         limit = LIMITS.get(key)
         if limit and len(value) > limit:
@@ -186,6 +241,11 @@ def build_draft(
     contacts: list[ContactDraft] = []
 
     def add_contact(kind: str, field_name: str, value: str) -> None:
+        """افزودنِ «contact»
+
+        ورودی: kind, field_name, value؛ خروجی: None.
+        فراخوانی می‌کند: normalize_contact.
+        """
         try:
             normalized_value, key = normalize_contact(kind, value)
         except nz.NormalizationError as exc:
@@ -265,6 +325,11 @@ def build_draft(
 
 
 def _as_text(value) -> str:
+    """تبدیل به «text»
+
+    ورودی: value؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: build_draft.
+    """
     if value is None:
         return ""
     if isinstance(value, (list, tuple)):

@@ -56,6 +56,13 @@ class RuleError(ValueError):
 
 
 def ensure_builtin(store) -> list[Segment]:
+    """اطمینان از وجودِ «builtin»
+
+    ورودی: store؛ خروجی: list[Segment].
+    مدل‌ها ⇐ نوشتن: Segment.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: فایل‌های دیگر: inbox/views_crm.py, inbox/views_dev.py, inbox/demo.py؛ آزمون‌ها.
+    """
     out = []
     for key, name, desc, rules in BUILTIN:
         seg, _ = Segment.objects.get_or_create(
@@ -87,6 +94,11 @@ def validate(rules: dict) -> dict:
 
 
 def _days_since(moment: datetime | None, now: datetime):
+    """تابعِ «days since»
+
+    ورودی: moment, now؛ خروجی: max(…) | None.
+    فراخوانی‌شده از: همین فایل: facts_for.
+    """
     if moment is None:
         return None
     return max(0, (now - moment).days)
@@ -129,10 +141,21 @@ def facts_for(contacts: list[Contact], now: datetime | None = None) -> dict[int,
 
 
 def _truthy(value) -> bool:
+    """تابعِ «truthy»
+
+    ورودی: value؛ خروجی: bool.
+    """
     return value in (None, True, "true", "True", 1, "1")
 
 
 def _match_rule(rule: dict, facts: dict) -> bool:
+    """یک قاعدهٔ بخش‌بندی (فیلد، عملگر، مقدار) را روی حقایقِ مخاطب می‌سنجد؛ عملگرِ نامعتبر ⇒ RuleError.
+
+    ورودی: rule, facts؛ خروجی: bool.
+    خطا: RuleError.
+    فراخوانی می‌کند: _truthy.
+    فراخوانی‌شده از: همین فایل: matches.
+    """
     field, op, want = rule["field"], rule["op"], rule.get("value")
     have = facts[field]
     kind, label = FIELDS[field]
@@ -181,6 +204,11 @@ def _match_rule(rule: dict, facts: dict) -> bool:
 
 
 def matches(rules: dict, facts: dict) -> bool:
+    """تابعِ «matches»
+
+    ورودی: rules, facts؛ خروجی: bool.
+    فراخوانی می‌کند: _match_rule.
+    """
     rule_list = rules.get("rules") or []
     if not rule_list:
         return True
@@ -200,4 +228,10 @@ def contacts_in(store, rules: dict, *, include_test: bool = False) -> list[Conta
 
 
 def count_in(store, rules: dict, **kw) -> int:
+    """شمارشِ «in»
+
+    ورودی: store, rules, **kw؛ خروجی: int.
+    فراخوانی می‌کند: contacts_in.
+    فراخوانی‌شده از: فایل‌های دیگر: inbox/views_crm.py؛ آزمون‌ها.
+    """
     return len(contacts_in(store, rules, **kw))

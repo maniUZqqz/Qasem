@@ -1,4 +1,6 @@
-"""Satisfaction survey after a conversation is closed.
+"""نظرسنجیِ رضایت پس از بسته‌شدنِ گفتگو.
+
+Satisfaction survey after a conversation is closed.
 
 Deliberately text-based: «با یک عدد از ۱ تا ۵ جواب بدهید». A survey that needs a
 link or a button works on one channel; a digit works on all of them (Telegram,
@@ -85,6 +87,13 @@ def parse_answer(text: str) -> tuple[int, str] | None:
 
 
 def schedule(conversation: Conversation, closed_by=None) -> FollowUp | None:
+    """پس از بسته‌شدنِ گفتگو، ارسالِ نظرسنجیِ رضایت را به‌صورتِ FollowUp زمان‌بندی می‌کند (اگر مجاز
+    باشد).
+
+    ورودی: conversation, closed_by=None؛ خروجی: FollowUp | None.
+    مدل‌ها ⇐ خواندن: SatisfactionSurvey، MessageMeta؛ نوشتن: FollowUp.
+    اثر جانبی: نوشتن در دیتابیس.
+    """
     from .team import settings_for
 
     cfg = settings_for(conversation.store)
@@ -115,6 +124,13 @@ def schedule(conversation: Conversation, closed_by=None) -> FollowUp | None:
 
 
 def mark_sent(conversation: Conversation, agent=None) -> SatisfactionSurvey:
+    """علامت‌گذاریِ «sent»
+
+    ورودی: conversation, agent=None؛ خروجی: SatisfactionSurvey.
+    مدل‌ها ⇐ نوشتن: SatisfactionSurvey.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: فایل‌های دیگر: inbox/followups.py.
+    """
     return SatisfactionSurvey.objects.create(
         conversation=conversation, store=conversation.store, sent_at=timezone.now(),
         agent=agent or conversation.assigned_to,
@@ -171,6 +187,11 @@ def try_answer(conversation: Conversation, message: Message) -> bool:
 
 
 def summary(store, *, days: int = 30) -> dict:
+    """تابعِ «summary»
+
+    ورودی: store, days=30؛ خروجی: dict.
+    مدل‌ها ⇐ خواندن: SatisfactionSurvey.
+    """
     since = timezone.now() - timedelta(days=days)
     rows = SatisfactionSurvey.objects.filter(store=store, answered_at__gte=since).exclude(
         Q(conversation__inbox_meta__is_test=True) | Q(conversation__customer__channel="web-test")

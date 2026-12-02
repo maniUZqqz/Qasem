@@ -1,4 +1,7 @@
-"""
+"""هماهنگیِ عاملِ فروش: داده‌های واقعیِ فروشگاه را می‌گیرد، یک بار مدل (qwq) را صدا می‌زند و سپس در
+کد پاسخ را به واقعیت‌ها گره می‌زند (اعتبارسنجیِ شناسهٔ محصول و …).
+
+
 Sales-agent orchestration: retrieve real store data → one structured qwq call →
 code-side grounding (validate product ids, create orders ONLY from DB data).
 """
@@ -91,6 +94,12 @@ def relevant_products(store, text, limit=CATALOG_LIMIT):
 
 
 def catalog_payload(products):
+    """کاتالوگِ محصول‌ها را به فهرستِ سادهٔ دیکشنری (شناسه، نام، قیمت، موجودی) برای دادن به مدل تبدیل
+    می‌کند.
+
+    ورودی: products؛ خروجی: payload.
+    فراخوانی‌شده از: همین فایل: run_sales_agent؛ آزمون‌ها.
+    """
     payload = []
     for product in products:
         payload.append(
@@ -121,6 +130,11 @@ def catalog_payload(products):
 
 
 def history_text(conversation, limit=HISTORY_LIMIT):
+    """متنِ «history»
+
+    ورودی: conversation, limit=HISTORY_LIMIT؛ خروجی: '/n'.join(…).
+    فراخوانی‌شده از: همین فایل: run_sales_agent.
+    """
     messages = list(conversation.messages.order_by("-created_at")[:limit])[::-1]
     labels = {Message.Role.CUSTOMER: "Customer", Message.Role.AI: "Agent", Message.Role.HUMAN: "Human agent"}
     return "\n".join(f"{labels.get(m.role, m.role)}: {m.text}" for m in messages)

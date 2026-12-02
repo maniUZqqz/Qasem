@@ -1,4 +1,6 @@
-"""Optional search-engine providers that use an OFFICIAL, keyed API (never a scraped result page):
+"""ارائه‌دهنده‌های اختیاریِ جست‌وجو با API رسمیِ کلیددار (هرگز صفحهٔ نتایجِ خزیده‌شده).
+
+Optional search-engine providers that use an OFFICIAL, keyed API (never a scraped result page):
 
 * Brave Search API        - ``https://api.search.brave.com/res/v1/web/search``       (header ``X-Subscription-Token``)
 * Google Programmable Search JSON API - ``https://www.googleapis.com/customsearch/v1``  (``key`` + ``cx``)
@@ -34,6 +36,10 @@ _TITLE_SPLIT = re.compile(r"\s*[|–—»«:•·]\s*|\s+-\s+")
 
 
 def host_of(url: str) -> str:
+    """تابعِ «host of»
+
+    ورودی: url؛ خروجی: str.
+    """
     try:
         host = (urlsplit(url).hostname or "").lower().strip(".")
     except ValueError:
@@ -42,6 +48,11 @@ def host_of(url: str) -> str:
 
 
 def is_blocked(host: str) -> bool:
+    """بررسیِ اینکه «blocked» (خروجی True/False)
+
+    ورودی: host؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: candidates_from_results.
+    """
     return any(host == blocked or host.endswith("." + blocked) for blocked in BLOCKED_HOSTS)
 
 
@@ -72,6 +83,11 @@ def candidates_from_results(results: list[dict], *, provider: str, category: str
 
 
 def _json(result, what: str):
+    """تابعِ «json»
+
+    ورودی: result, what؛ خروجی: json.loads(…).
+    خطا: ProviderError.
+    """
     try:
         return json.loads(result.text)
     except ValueError as exc:
@@ -79,6 +95,10 @@ def _json(result, what: str):
 
 
 class _KeyedSearch(SearchProvider):
+    """پایهٔ ارائه‌دهنده‌های جست‌وجوی نیازمندِ کلیدِ API (طرحِ تنظیمات، صفحه‌ها، سقفِ روزانه).
+
+    متدها: settings_schema, pages_for, search_text, daily_cap.
+    """
     kind = "search"
     needs_key = True
     max_results_limit = 30
@@ -86,16 +106,32 @@ class _KeyedSearch(SearchProvider):
     default_daily_cap = 20
 
     def settings_schema(self) -> list[dict]:
+        """تابعِ «settings schema»
+
+        خروجی: list[dict].
+        """
         return [{"name": "daily_cap", "label": "حداکثر درخواست در روز", "type": "int", "default": self.default_daily_cap,
                  "help": "برای اینکه سهمیهٔ رایگانِ شما تمام نشود. هر صفحهٔ نتیجه یک درخواست حساب می‌شود."}]
 
     def pages_for(self, max_results: int) -> int:
+        """تابعِ «pages for»
+
+        ورودی: max_results؛ خروجی: int.
+        """
         return max(1, -(-int(max_results) // self.per_page))
 
     def search_text(self, query: SearchQuery) -> str:
+        """جست‌وجوی «text»
+
+        ورودی: query؛ خروجی: str.
+        """
         return " ".join(p for p in (query.category.strip(), query.city.strip()) if p)
 
     def daily_cap(self, settings: dict) -> int:
+        """تابعِ «daily cap»
+
+        ورودی: settings؛ خروجی: int.
+        """
         try:
             return max(1, min(1000, int((settings or {}).get("daily_cap") or self.default_daily_cap)))
         except (TypeError, ValueError):
@@ -103,6 +139,10 @@ class _KeyedSearch(SearchProvider):
 
 
 class BraveProvider(_KeyedSearch):
+    """جست‌وجوی وب با Brave Search API.
+
+    متدها: fetch.
+    """
     key = "brave"
     label = "جست‌وجوی Brave (با کلیدِ API)"
     description = "نتیجه‌های وب برای یک عبارتِ جست‌وجو، از راهِ API رسمیِ Brave. تا وقتی کلید ندهید خاموش است."
@@ -115,6 +155,13 @@ class BraveProvider(_KeyedSearch):
     endpoint = "https://api.search.brave.com/res/v1/web/search"
 
     def fetch(self, query: SearchQuery, ctx: ProviderContext) -> list[Candidate]:
+        """پرس‌وجو را به Brave می‌فرستد و نتیجه‌ها را به Candidate تبدیل می‌کند؛ نبودِ کلید ⇒
+        ProviderError.
+
+        ورودی: query, ctx؛ خروجی: list[Candidate].
+        خطا: ProviderError.
+        فراخوانی می‌کند: candidates_from_results, _json.
+        """
         api_key = (ctx.secrets or {}).get("api_key", "")
         if not api_key:
             raise ProviderError("no_key", "کلیدِ API برِیو وارد نشده است.")
@@ -150,6 +197,10 @@ class BraveProvider(_KeyedSearch):
 
 
 class GoogleCseProvider(_KeyedSearch):
+    """جست‌وجوی وب با Google Custom Search.
+
+    متدها: fetch.
+    """
     key = "google_cse"
     label = "جست‌وجوی گوگل (Programmable Search، با کلید)"
     description = "نتیجه‌های موتورِ جست‌وجوی سفارشیِ شما از راهِ API رسمیِ گوگل (روزی ۱۰۰ درخواستِ رایگان). تا وقتی کلید و شناسهٔ موتور ندهید خاموش است."
@@ -163,6 +214,13 @@ class GoogleCseProvider(_KeyedSearch):
     default_daily_cap = 50
 
     def fetch(self, query: SearchQuery, ctx: ProviderContext) -> list[Candidate]:
+        """پرس‌وجو را به Google CSE می‌فرستد و نتیجه‌ها را به Candidate تبدیل می‌کند؛ نبودِ کلید/cx ⇒
+        ProviderError.
+
+        ورودی: query, ctx؛ خروجی: list[Candidate].
+        خطا: ProviderError.
+        فراخوانی می‌کند: candidates_from_results, _json.
+        """
         api_key, cx = (ctx.secrets or {}).get("api_key", ""), (ctx.secrets or {}).get("cx", "")
         if not api_key or not cx:
             raise ProviderError("no_key", "کلیدِ API و شناسهٔ موتورِ جست‌وجو (cx) هر دو لازم است.")

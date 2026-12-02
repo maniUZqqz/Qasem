@@ -1,4 +1,6 @@
-"""City lookup through Nominatim (OpenStreetMap's geocoder) - used ONLY to turn a city name into the area the map query
+"""تبدیلِ نامِ شهر به ناحیهٔ جست‌وجو با Nominatim (فقط برای همین کار).
+
+City lookup through Nominatim (OpenStreetMap's geocoder) - used ONLY to turn a city name into the area the map query
 runs in. Usage policy followed: at most one request per second (``delay`` below), an honest User-Agent (``SafeFetcher``), the
 result cached by the caller (``services/geo.py``), never used for bulk geocoding or autocomplete.
 """
@@ -19,6 +21,14 @@ _PLACE_CLASSES = ("boundary", "place")
 
 
 def validate_url(url: str) -> str:
+    """اعتبارسنجیِ «url»
+
+    ورودی: url؛ خروجی: str.
+    خطا: ProviderError.
+    فراخوانی‌شده از: همین فایل: lookup؛ فایل‌های دیگر:
+    growth_engine/discovery/services/providers_config.py, growth_engine/discovery/providers/osm.py؛
+    آزمون‌ها.
+    """
     parts = urlsplit(url or "")
     if parts.scheme not in ("http", "https") or not parts.hostname:
         raise ProviderError("bad_endpoint", "نشانیِ سرویسِ جست‌وجوی شهر معتبر نیست.")

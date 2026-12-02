@@ -1,3 +1,10 @@
+"""تنظیمِ ادمینِ مشتری‌ها، گفتگوها (با پیام‌های درون‌خطی)، سفارش‌ها (با اقلام و رسیدها) و
+پیگیری‌ها.
+
+شامل: کلاس‌ها: MessageInline, ConversationAdmin, CustomerAdmin, OrderItemInline,
+PaymentReceiptInline, OrderAdmin, SupportTicketAdmin, NotificationAdmin (+3).
+استفاده‌کننده: Django هنگامِ بالا آمدن آن را خودکار بارگذاری می‌کند (admin autodiscover).
+"""
 from django.contrib import admin
 from django.utils import timezone
 
@@ -16,6 +23,7 @@ from .models import (
 
 
 class MessageInline(admin.TabularInline):
+    """تنظیمِ ادمینِ «MessageInline»"""
     model = Message
     extra = 0
     readonly_fields = ["role", "text", "intent", "grounding", "created_at"]
@@ -23,6 +31,10 @@ class MessageInline(admin.TabularInline):
 
 @admin.register(Conversation)
 class ConversationAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ «ConversationAdmin»
+
+    list_display: ['id', 'store', 'customer', 'state', 'updated_at'].
+    """
     name_en = "Conversations"
     description = (
         "گفتگوهای چت فروش. هر گفتگو وضعیتی دارد: دست هوش مصنوعی است، دست آدم، "
@@ -35,6 +47,10 @@ class ConversationAdmin(admin.ModelAdmin):
 
 @admin.register(Customer)
 class CustomerAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ «CustomerAdmin»
+
+    list_display: ['id', 'name', 'store', 'channel', 'created_at'].
+    """
     name_en = "Customers"
     description = (
         "مشتری‌های نهاییِ هر فروشگاه — کسانی که در چت پیام داده‌اند یا سفارش ثبت "
@@ -44,11 +60,13 @@ class CustomerAdmin(admin.ModelAdmin):
 
 
 class OrderItemInline(admin.TabularInline):
+    """تنظیمِ ادمینِ «OrderItemInline»"""
     model = OrderItem
     extra = 0
 
 
 class PaymentReceiptInline(admin.TabularInline):
+    """تنظیمِ ادمینِ «PaymentReceiptInline»"""
     model = PaymentReceipt
     extra = 0
     readonly_fields = ["image", "note", "status", "review_note", "reviewed_at", "created_at"]
@@ -56,6 +74,11 @@ class PaymentReceiptInline(admin.TabularInline):
 
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ «OrderAdmin»
+
+    متدها: save_model.
+    list_display: ['id', 'store', 'customer', 'status', 'total', 'created_at'].
+    """
     name_en = "Orders"
     description = (
         "سفارش‌ها. فقط از داده‌ی واقعی ساخته می‌شوند، نه از ادعای هوش مصنوعی. چرخه: "
@@ -87,6 +110,10 @@ class OrderAdmin(admin.ModelAdmin):
 
 @admin.register(SupportTicket)
 class SupportTicketAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ «SupportTicketAdmin»
+
+    list_display: ['id', 'store', 'subject', 'status', 'priority', 'created_at'].
+    """
     name_en = "Support tickets"
     description = (
         "شکایت یا مشکلی که پیگیری می‌شود؛ معمولاً وقتی ساخته می‌شود که ایجنت فروش "
@@ -98,6 +125,10 @@ class SupportTicketAdmin(admin.ModelAdmin):
 
 @admin.register(Notification)
 class NotificationAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ «NotificationAdmin»
+
+    list_display: ['id', 'store', 'type', 'title', 'is_read', 'created_at'].
+    """
     name_en = "Notifications"
     description = (
         "اعلان‌های داخل پنل برای صاحب فروشگاه — هر وقت هوش مصنوعی به آدم نیاز پیدا کند: "
@@ -115,6 +146,11 @@ class NotificationAdmin(admin.ModelAdmin):
 
 @admin.register(Prospect)
 class ProspectAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ «ProspectAdmin»
+
+    متدها: is_due.
+    list_display: ['company', 'person', 'stage', 'next_action_at', 'is_due'].
+    """
     name_en = "Prospects"
     description = (
         "کسب‌وکارهایی که این فروشگاه می‌خواهد به آن‌ها بفروشد، و اینکه کار به کجا "
@@ -127,11 +163,19 @@ class ProspectAdmin(admin.ModelAdmin):
 
     @admin.display(description="سررسید گذشته", boolean=True)
     def is_due(self, obj):
+        """بررسیِ اینکه «due» (خروجی True/False)
+
+        ورودی: obj؛ خروجی: obj.is_due.
+        """
         return obj.is_due
 
 
 @admin.register(CallConsent)
 class CallConsentAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ «CallConsentAdmin»
+
+    list_display: ['prospect', 'granted', 'how', 'obtained_at', 'revoked_at'].
+    """
     name_en = "Call consent"
     description = (
         "اجازه‌ی ضبط تماس، ثبت‌شده. یک ردیف به ازای هر سرنخ. «چطور گرفته شد» متن آزاد و "
@@ -145,6 +189,11 @@ class CallConsentAdmin(admin.ModelAdmin):
 
 @admin.register(Recording)
 class RecordingAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ «RecordingAdmin»
+
+    متدها: has_add_permission.
+    list_display: ['prospect', 'happened_at', 'seconds', 'status', 'error'].
+    """
     name_en = "Call recordings"
     description = (
         "تماس‌های ضبط‌شده و آنچه از دلشان درآمده."
@@ -158,6 +207,11 @@ class RecordingAdmin(admin.ModelAdmin):
     ]
 
     def has_add_permission(self, request):
+        """اجازهٔ افزودن در ادمین — یادداشتِ کد: Adding one here would skip nothing — `save` still checks
+        consent — but an admin form for uploading somebody's call recording is not a thing…
+
+        ورودی: request؛ خروجی: bool.
+        """
         # Adding one here would skip nothing — `save` still checks consent —
         # but an admin form for uploading somebody's call recording is not a
         # thing this product should make convenient.

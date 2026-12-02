@@ -31,6 +31,11 @@ PHASES = {
 
 
 def _g(key, phase, title, covers, steps, expect, node="", kinds=(), minutes=5, staff=False, note=""):
+    """تابعِ «g»
+
+    ورودی: key, phase, title, covers, steps, expect, node='', kinds=()…؛ خروجی: dict(key, phase,
+    phase_title, title, covers, steps, expect…).
+    """
     return {"key": key, "phase": phase, "phase_title": PHASES[phase], "title": title, "covers": list(covers), "steps": list(steps),
             "expect": list(expect), "node": node, "kinds": list(kinds), "minutes": minutes, "staff": staff, "note": note}
 
@@ -320,10 +325,22 @@ def all_sections() -> list[dict]:
 
 
 def by_key() -> dict[str, dict]:
+    """کلیدِ «by»
+
+    خروجی: dict[str, dict].
+    فراخوانی می‌کند: all_sections.
+    فراخوانی‌شده از: فایل‌های دیگر: mktplan/views.py؛ آزمون‌ها.
+    """
     return {g["key"]: g for g in all_sections()}
 
 
 def section_for_page(page_key: str) -> dict | None:
+    """صفحهٔ «section for»
+
+    ورودی: page_key؛ خروجی: dict | None.
+    فراخوانی می‌کند: all_sections.
+    فراخوانی‌شده از: فایل‌های دیگر: mktplan/views.py؛ آزمون‌ها.
+    """
     for g in all_sections():
         if page_key in g["covers"]:
             return g
@@ -336,6 +353,11 @@ def covered_pages() -> set[str]:
 
 
 def _page_url(page_key: str, store_id: int | None, product_id: int | None) -> str:
+    """نشانیِ «page»
+
+    ورودی: page_key, store_id, product_id؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: public.
+    """
     path = kinds_mod.page_paths().get(page_key, "")
     if not path or not store_id:
         return path
@@ -367,6 +389,12 @@ def public(store_id: int | None = None, *, live: bool = True, generic: bool = Tr
 
 
 def render_markdown(store_name: str = "فروشگاه", store_id: int | None = None, *, generic: bool = True) -> str:
+    """«راهنمای آزمونِ بخش‌ها» را به متنِ Markdown برای یک فروشگاه (یا حالتِ عمومی) تبدیل می‌کند.
+
+    ورودی: store_name='فروشگاه', store_id=None, generic=True؛ خروجی: str.
+    فراخوانی می‌کند: public.
+    فراخوانی‌شده از: فایل‌های دیگر: mktplan/management/commands/mktplan_guide_md.py؛ آزمون‌ها.
+    """
     lines = [f"# راهنمای آزمونِ بخش‌ها — {store_name}", "",
              "این راهنما برای آزمونِ همهٔ بخش‌های NMarketing با یک فروشگاهِ واقعی است؛ **به همین ترتیب** پیش بروید. "
              "هر جا ایرادی دیدید دکمهٔ «گزارشِ ایراد» (گوشهٔ پایینِ هر صفحه) را بزنید تا بخش، نشانی، یادداشت و عکس روی سرور ذخیره شود. "

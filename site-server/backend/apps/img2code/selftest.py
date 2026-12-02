@@ -15,6 +15,10 @@ from pathlib import Path
 
 
 def _page(path: Path) -> None:
+    """تابعِ «page»
+
+    ورودی: path؛ خروجی: None.
+    """
     from PIL import Image, ImageDraw, ImageFont
     im = Image.new("RGB", (900, 560), (241, 245, 249))
     d = ImageDraw.Draw(im)
@@ -90,10 +94,18 @@ def run_engine(url: str = "", wait_s: int = 150) -> dict:
     steps: list = []
 
     def step(name: str, ok: bool, detail="") -> bool:
+        """یک گام (متدِ «step»)
+
+        ورودی: name, ok, detail=''؛ خروجی: bool.
+        """
         steps.append({"name": name, "ok": bool(ok), "detail": str(detail)[:300]})
         return bool(ok)
 
     def done() -> dict:
+        """تابعِ «done»
+
+        خروجی: dict.
+        """
         return {"ok": all(s["ok"] for s in steps), "steps": steps, "seconds": round(time.monotonic() - t0, 1)}
 
     eng = services.engine_status(refresh=True)

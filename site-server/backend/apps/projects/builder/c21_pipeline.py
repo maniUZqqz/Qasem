@@ -28,16 +28,33 @@ GITHUB_RE = r"^https://github\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$"
 
 
 def repos_dir() -> Path:
+    """تابعِ «repos dir»
+
+    خروجی: Path.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی‌شده از: همین فایل: _run, reconvert؛ آزمون‌ها.
+    """
     d = c21st.root() / "_repos"
     d.mkdir(parents=True, exist_ok=True)
     return d
 
 
 def state_path() -> Path:
+    """مسیرِ «state»
+
+    خروجی: Path.
+    """
     return c21st.root() / "pipeline.json"
 
 
 def pipeline_state() -> dict:
+    """وضعیتِ «pipeline»
+
+    خروجی: dict.
+    فراخوانی می‌کند: state_path.
+    فراخوانی‌شده از: همین فایل: run, _run؛ فایل‌های دیگر: projects/c21_api.py,
+    projects/builder/c21_crawl.py.
+    """
     try:
         return json.loads(state_path().read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -45,6 +62,10 @@ def pipeline_state() -> dict:
 
 
 def _git(args, *, cwd=None, timeout=CLONE_TIMEOUT, runner=subprocess.run):
+    """تابعِ «git»
+
+    ورودی: args, cwd=None, timeout=CLONE_TIMEOUT, runner=subprocess.run؛ خروجی: r.
+    """
     r = runner(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=timeout, env={"GIT_TERMINAL_PROMPT": "0", "PATH": "/usr/bin:/bin:/usr/local/bin", "HOME": "/tmp"})
     return r
 
@@ -68,6 +89,11 @@ def clone_repo(url: str, dest: Path, *, runner=subprocess.run) -> str:
 
 
 def _candidates(rows: dict, lib: dict, now: float):
+    """تابعِ «candidates»
+
+    ورودی: rows, lib, now؛ خروجی: out.
+    فراخوانی‌شده از: همین فایل: _run؛ آزمون‌ها.
+    """
     out = []
     for cid in lib.get("component_ids") or []:
         r = rows.get(cid)
@@ -100,6 +126,13 @@ def run(*, max_seconds: float = 900.0, session: c21_crawl.Session | None = None,
 
 
 def _run(started, max_seconds, session, libs_limit, only_libs, runner, clock, rtl):
+    """حلقهٔ اصلیِ خطِ تولیدِ کتابخانهٔ c21 (خزش، تبدیل، بازبینیِ RTL) در محدودهٔ زمان؛ وضعیتِ نهایی را
+    برمی‌گرداند.
+
+    ورودی: started, max_seconds, session, libs_limit, only_libs, runner, clock, rtl؛ خروجی: st.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: _save, repos_dir, clone_repo, _candidates, pipeline_state, _one.
+    """
     s = session or c21_crawl.Session()
     rows = {r["id"]: r for r in c21st.load()}
     libs = c21_crawl.load_libs()
@@ -161,6 +194,10 @@ def _run(started, max_seconds, session, libs_limit, only_libs, runner, clock, rt
 
 
 def _one(r: dict, dest: Path, idx: dict, lic: dict, lib: dict, commit: str, s, st: dict, runner, new_keys: list) -> None:
+    """یک کامپوننت را از ابتدا تا انتها پردازش می‌کند (دریافت، مجوز، تبدیل، ثبت).
+
+    ورودی: r, dest, idx, lic, lib, commit, s, st…؛ خروجی: None.
+    """
     cid = r["id"]
     parts = cid.split("/")
     rel0 = SRC.find_component(idx, parts[1])
@@ -362,4 +399,9 @@ def sync_catalog_conv() -> int:
 
 
 def _save(st: dict) -> None:
+    """ذخیره (متدِ «save»)
+
+    ورودی: st؛ خروجی: None.
+    فراخوانی می‌کند: state_path.
+    """
     c21st._atomic(state_path(), json.dumps(st, ensure_ascii=False))

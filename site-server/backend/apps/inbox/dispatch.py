@@ -1,4 +1,6 @@
-"""Glue between a conversation's channel key and the adapter that can talk to it.
+"""چسب میانِ کلیدِ کانالِ یک گفتگو و آداپتوری که می‌تواند با آن حرف بزند.
+
+Glue between a conversation's channel key and the adapter that can talk to it.
 
 `services.publishing.channels.send()` is what the rest of the product already
 calls to deliver a reply (the sales agent, the old inbox reply, receipts). For
@@ -38,6 +40,12 @@ TITLES = {
 
 
 def connection_for(store, kind: str) -> ChannelConnection | None:
+    """تابعِ «connection for»
+
+    ورودی: store, kind؛ خروجی: ChannelConnection | None.
+    مدل‌ها ⇐ خواندن: ChannelConnection.
+    فراخوانی‌شده از: همین فایل: configured, send؛ فایل‌های دیگر: inbox/files.py.
+    """
     return ChannelConnection.objects.filter(store=store, kind=(kind or "").upper()).first()
 
 
@@ -55,6 +63,11 @@ class _Bound:
     """A connection with its effective token, so adapters need no special case."""
 
     def __init__(self, connection: ChannelConnection):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: connection.
+        فراخوانی می‌کند: token_for.
+        """
         self._c = connection
         self.token = token_for(connection)
         self.config = connection.config or {}
@@ -71,15 +84,30 @@ class _Bound:
         self.pk = connection.pk
 
     def __getattr__(self, name):
+        """دسترسیِ پویا به صفت
+
+        ورودی: name؛ خروجی: getattr(…).
+        """
         return getattr(self._c, name)
 
 
 def adapter_for(connection: ChannelConnection):
+    """تابعِ «adapter for»
+
+    ورودی: connection؛ خروجی: cls(…).
+    فراخوانی‌شده از: همین فایل: send, check_health؛ فایل‌های دیگر:
+    panel/management/commands/nm_domain.py, inbox/views_channels.py, inbox/ingest.py (+2).
+    """
     cls = adapters.adapter_class(connection.kind)
     return cls(_Bound(connection)) if cls else None
 
 
 def is_ready(connection: ChannelConnection | None) -> bool:
+    """بررسیِ اینکه «ready» (خروجی True/False)
+
+    ورودی: connection؛ خروجی: bool.
+    فراخوانی می‌کند: token_for.
+    """
     if connection is None or not connection.enabled:
         return False
     cls = adapters.adapter_class(connection.kind)
@@ -89,6 +117,11 @@ def is_ready(connection: ChannelConnection | None) -> bool:
 
 
 def configured(kind: str, store) -> bool:
+    """تابعِ «configured»
+
+    ورودی: kind, store؛ خروجی: bool.
+    فراخوانی می‌کند: is_ready, connection_for.
+    """
     return is_ready(connection_for(store, kind))
 
 

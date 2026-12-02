@@ -48,6 +48,7 @@ MODEL_DIRS = [os.environ.get("NM_MULTIANGLE_TEST_MODELS", ""), os.path.join(os.e
 
 
 def test_models():
+    """آزمون: «models»"""
     for d in MODEL_DIRS:
         if d and all(os.path.isfile(os.path.join(d, spec["file"])) and os.path.getsize(os.path.join(d, spec["file"])) == spec["size"] for spec in mj.MODELS.values()):
             return d
@@ -55,30 +56,44 @@ def test_models():
 
 
 class FakeDownloads:
+    """کلاسِ «FakeDownloads»
+
+    متدها: available, start, caps.
+    """
     def __init__(self, available=True):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.calls = []
         self._available = available
         self.queue = []
 
     def available(self):
+        """تابعِ کمکیِ آزمون: تابعِ «available»"""
         return self._available
 
     def start(self, packages=None, reason="", window=None):
+        """تابعِ کمکیِ آزمون: شروع (متدِ «start»)"""
         self.calls.append({"packages": list(packages or []), "reason": reason, "window": window})
         return "started"
 
     def caps(self):
+        """تابعِ کمکیِ آزمون: تابعِ «caps»"""
         return {"running": False, "packages": {}, "error": ""}
 
 
 def fake_agent(data, downloads=None):
+    """تابعِ کمکیِ آزمون: تابعِ «fake agent»"""
     ns = types.SimpleNamespace(DATA=data, DOWNLOADS=downloads or FakeDownloads(), JobError=agent.JobError, log=lambda m: None, warn=lambda m: None,
                                kit_dir=agent.kit_dir, wait_first_control=lambda timeout=None: True)
     return ns
 
 
 class FakeJob:
+    """کلاسِ «FakeJob»
+
+    متدها: input_path, out, progress.
+    """
     def __init__(self, kind, payload, inputs=None):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.kind, self.payload = kind, payload
         self.dir = tempfile.mkdtemp(prefix="nm-job-")
         self.inputs = os.path.join(self.dir, "inputs")
@@ -92,28 +107,35 @@ class FakeJob:
             shutil.copyfile(path, os.path.join(self.inputs, name))
 
     def input_path(self, name):
+        """تابعِ کمکیِ آزمون: مسیرِ «input»"""
         p = os.path.join(self.inputs, os.path.basename(name or ""))
         return p if name and os.path.isfile(p) else None
 
     def out(self, name):
+        """تابعِ کمکیِ آزمون: تابعِ «out»"""
         return os.path.join(self.outputs, os.path.basename(name))
 
     def progress(self, frac, msg="", meta=None):
+        """تابعِ کمکیِ آزمون: تابعِ «progress»"""
         self.log.append((round(frac, 3), msg))
 
 
 class Logic(unittest.TestCase):
+    """مجموعه آزمون‌های «Logic» (15 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.data = tempfile.mkdtemp(prefix="nm-ma-data-")
         self.addCleanup(shutil.rmtree, self.data, True)
 
     def install_models(self, keys=("yunet", "yolos", "depth")):
+        """تابعِ کمکیِ آزمون: نصبِ «models»"""
         os.makedirs(mj.model_dir(self.data), exist_ok=True)
         for k in keys:
             with open(mj.model_file(self.data, k), "wb") as fh:
                 fh.truncate(mj.MODELS[k]["size"])
 
     def test_model_states_follow_the_files(self):
+        """آزمون: «model states follow the files»"""
         ag = fake_agent(self.data)
         st = mj.model_states(ag)
         self.assertEqual({k: v["state"] for k, v in st.items()}, {"yunet": "missing", "yolos": "missing", "depth": "missing"})
@@ -126,6 +148,7 @@ class Logic(unittest.TestCase):
         self.assertEqual(mj.model_states(ag)["yunet"]["state"], "missing")
 
     def test_ready_for_needs_runtime_and_models(self):
+        """آزمون: «ready for needs runtime and models»"""
         models = {k: {"state": "installed"} for k in mj.MODELS}
         self.assertTrue(mj.ready_for("multiangle.virtual", models, {"ok": True}))
         self.assertFalse(mj.ready_for("multiangle.virtual", models, {"ok": None}))
@@ -136,6 +159,7 @@ class Logic(unittest.TestCase):
         self.assertFalse(mj.ready_for("multiangle.selftest", models, {"ok": True}))
 
     def test_caps_shape(self):
+        """آزمون: «caps shape»"""
         ag = fake_agent(self.data)
         c = mj.caps(ag)
         self.assertTrue(c["multiangle"])
@@ -145,6 +169,7 @@ class Logic(unittest.TestCase):
         self.assertTrue(json.dumps(c))                                                      # the heartbeat is JSON
 
     def test_switch_off(self):
+        """آزمون: «switch off»"""
         os.environ["NM_MULTIANGLE"] = "0"
         try:
             self.assertEqual(mj.caps(fake_agent(self.data)), {"multiangle": False})
@@ -153,6 +178,7 @@ class Logic(unittest.TestCase):
             del os.environ["NM_MULTIANGLE"]
 
     def test_register_adds_handlers_and_heartbeat_keys(self):
+        """آزمون: «register adds handlers and heartbeat keys»"""
         orig = agent.Capabilities.probe
         os.environ["NM_MULTIANGLE_AUTOINSTALL"] = "0"
         try:
@@ -168,10 +194,12 @@ class Logic(unittest.TestCase):
             del os.environ["NM_MULTIANGLE_AUTOINSTALL"]
 
     def test_the_agent_itself_registered_the_kinds(self):
+        """آزمون: «the agent itself registered the kinds»"""
         for kind in mj.KINDS:
             self.assertIn(kind, agent.HANDLERS)
 
     def test_the_background_installer_stays_quiet_in_tests_and_before_the_site_answered(self):
+        """آزمون: «the background installer stays quiet in tests and before the site answered»"""
         ag = fake_agent(self.data, FakeDownloads())
         self.assertFalse(mj.may_install_now(ag))                       # inside a unit-test run: never (importing agent.py must not start a download)
         os.environ["NM_MULTIANGLE_INSTALL_IN_TESTS"] = "1"
@@ -185,6 +213,7 @@ class Logic(unittest.TestCase):
             os.environ.pop("NM_MULTIANGLE_INSTALL_IN_TESTS", None)
 
     def test_install_asks_for_what_is_missing_without_the_night_window(self):
+        """آزمون: «install asks for what is missing without the night window»"""
         dl = FakeDownloads()
         ag = fake_agent(self.data, dl)
         orig = mj.find_python
@@ -203,6 +232,7 @@ class Logic(unittest.TestCase):
             os.environ.pop("NM_MULTIANGLE_AUTOINSTALL", None)
 
     def test_install_does_nothing_when_everything_is_there_or_switched_off(self):
+        """آزمون: «install does nothing when everything is there or switched off»"""
         dl = FakeDownloads()
         ag = fake_agent(self.data, dl)
         self.install_models()
@@ -218,10 +248,12 @@ class Logic(unittest.TestCase):
             os.environ.pop("NM_MULTIANGLE_AUTOINSTALL", None)
 
     def test_install_survives_a_node_without_the_downloader(self):
+        """آزمون: «install survives a node without the downloader»"""
         ag = fake_agent(self.data, FakeDownloads(available=False))
         self.assertIn("download_models", mj.ensure_installed(ag))
 
     def test_manifest_packages_match_the_module(self):
+        """آزمون: «manifest packages match the module»"""
         doc = json.load(open(os.path.join(PROC, "downloads", "multiangle.json"), encoding="utf-8"))
         by_pkg = {}
         for it in doc["items"]:
@@ -244,6 +276,7 @@ class Logic(unittest.TestCase):
         self.assertIn("apache-2.0", text)
 
     def test_engine_names_match_the_manifest(self):
+        """آزمون: «engine names match the manifest»"""
         try:
             import multiangle_engine as me
         except ModuleNotFoundError as e:                 # numpy / OpenCV live in the node's own venv; a plain Python running the tests may not have them
@@ -251,6 +284,7 @@ class Logic(unittest.TestCase):
         self.assertEqual({k: v["file"] for k, v in mj.MODELS.items()}, me.MODEL_FILES)
 
     def test_command_line_is_clamped_and_whitelisted(self):
+        """آزمون: «command line is clamped and whitelisted»"""
         files = {"video": "/tmp/in.mp4"}
         cmd = mj.build_command("multiangle.virtual", {"angles": ["wide", "evil; rm -rf /", "close"], "format": "`id`", "pace": "turbo", "handheld": 99, "seed": -5,
                                                      "rhythm": "$(x)", "max_seconds": 1e9, "max_upscale": 0, "out_height": 99999}, "py", files, "/out", "/models", "ffmpeg", "auto")
@@ -279,6 +313,7 @@ class Logic(unittest.TestCase):
         self.assertEqual(st[4], "selftest")
 
     def test_missing_inputs_are_refused_without_a_retry(self):
+        """آزمون: «missing inputs are refused without a retry»"""
         d = tempfile.mkdtemp(prefix="nm-ma-data-")
         self.addCleanup(shutil.rmtree, d, True)
         os.makedirs(mj.model_dir(d), exist_ok=True)
@@ -298,6 +333,7 @@ class Logic(unittest.TestCase):
             mj.find_python = orig
 
     def test_a_job_for_a_missing_model_waits_instead_of_failing(self):
+        """آزمون: «a job for a missing model waits instead of failing»"""
         ag = fake_agent(self.data)
         if not FF:
             self.skipTest("no ffmpeg")
@@ -340,6 +376,7 @@ class ChangingBarsOnRealVideo(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌بارهٔ کلاسِ آزمون"""
         cls.work = tempfile.mkdtemp(prefix="nm-ma-bars-")
         cls.clip = os.path.join(cls.work, "bars.mp4")
         make_bars_clip(cls.clip)
@@ -348,9 +385,11 @@ class ChangingBarsOnRealVideo(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌بارهٔ کلاسِ آزمون"""
         shutil.rmtree(cls.work, ignore_errors=True)
 
     def test_the_scan_finds_the_switch_on_its_own_frame(self):
+        """آزمون: «the scan finds the switch on its own frame»"""
         me = self.me
         info = me.probe(FF, self.clip)
         union = me.sample_active_area(FF, self.clip, info, 4.0)
@@ -366,6 +405,7 @@ class ChangingBarsOnRealVideo(unittest.TestCase):
         self.assertAlmostEqual(segs[1]["px"][2], 252, delta=5)
 
     def test_no_angle_shows_a_black_strip_and_the_angles_stay_in_sync(self):
+        """آزمون: «no angle shows a black strip and the angles stay in sync»"""
         models = os.path.join(self.work, "no-models")
         os.makedirs(models, exist_ok=True)
         out = os.path.join(self.work, "out")
@@ -391,8 +431,10 @@ class ChangingBarsOnRealVideo(unittest.TestCase):
 
 @unittest.skipUnless(HAVE_RT and FF and test_models(), "needs numpy + OpenCV + onnxruntime, ffmpeg and the model files (NM_MULTIANGLE_TEST_MODELS)")
 class RealEngine(unittest.TestCase):
+    """مجموعه آزمون‌های «RealEngine» (6 تست)"""
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌بارهٔ کلاسِ آزمون"""
         cls.models = test_models()
         cls.work = tempfile.mkdtemp(prefix="nm-ma-real-")
         cls.clip = os.path.join(cls.work, "clip.mp4")
@@ -406,9 +448,11 @@ class RealEngine(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌بارهٔ کلاسِ آزمون"""
         shutil.rmtree(cls.work, ignore_errors=True)
 
     def agent_for(self):
+        """تابعِ کمکیِ آزمون: تابعِ «agent for»"""
         d = tempfile.mkdtemp(prefix="nm-ma-data-")
         self.addCleanup(shutil.rmtree, d, True)
         os.makedirs(mj.model_dir(d), exist_ok=True)
@@ -417,10 +461,12 @@ class RealEngine(unittest.TestCase):
         return fake_agent(d)
 
     def run_kind(self, kind, payload, inputs):
+        """تابعِ کمکیِ آزمون: اجرایِ «kind»"""
         old = edit_render.upload_resumable
         sent = {}
 
         def fake_upload(job, ag, path, name, say):
+            """تابعِ کمکیِ آزمون: آپلودِ «fake»"""
             dst = os.path.join(job.dir, "uploaded", name)
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             shutil.copyfile(path, dst)
@@ -448,6 +494,7 @@ class RealEngine(unittest.TestCase):
             os.environ.pop("NM_MULTIANGLE_NVENC", None)
 
     def test_virtual_cameras_end_to_end(self):
+        """آزمون: «virtual cameras end to end»"""
         job, meta, sent = self.run_kind("multiangle.virtual", {"video": "clip.mp4", "angles": ["wide", "medium", "close"], "format": "source", "pace": "fast", "out_height": 360},
                                         {"clip.mp4": self.clip})
         plan = json.load(open(job.out("plan.json"), encoding="utf-8"))
@@ -478,6 +525,7 @@ class RealEngine(unittest.TestCase):
         self.assertIn("Audio:", probe)
 
     def test_a_2_5d_move_end_to_end(self):
+        """آزمون: «a 2 5 d move end to end»"""
         job, meta, sent = self.run_kind("multiangle.move", {"input": "photo.png", "move": "truck_right", "amount": 0.9, "duration": 1.5, "fps": 20, "out_height": 288},
                                         {"photo.png": self.photo})
         with open(job.out("plan.json"), encoding="utf-8") as fh:
@@ -506,6 +554,7 @@ class RealEngine(unittest.TestCase):
         self.assertLess(max(step), 6 * (sum(step) / len(step)) + 1.0)                      # no flicker: no frame jumps against its neighbours
 
     def test_a_2_5d_move_on_a_video_whose_bars_change_shows_no_strip(self):
+        """آزمون: «a 2 5 d move on a video whose bars change shows no strip»"""
         clip = os.path.join(self.work, "bars.mp4")
         make_bars_clip(clip)
         job, meta, sent = self.run_kind("multiangle.move", {"input": "bars.mp4", "move": "truck_right", "amount": 0.6, "duration": 4.0, "fps": 15, "out_height": 240, "max_seconds": 4.0},
@@ -518,6 +567,7 @@ class RealEngine(unittest.TestCase):
         self.assertGreater(min(low), 40.0, "frame %d has a strip" % low.index(min(low)))
 
     def test_the_self_test_job(self):
+        """آزمون: «the self test job»"""
         job, meta, sent = self.run_kind("multiangle.selftest", {"selftest": True}, {})
         res = json.load(open(job.out("selftest.json"), encoding="utf-8"))
         names = {c["name"] for c in res["checks"]}
@@ -526,11 +576,13 @@ class RealEngine(unittest.TestCase):
         self.assertTrue(meta["ok"])
 
     def test_a_cancelled_job_leaves_no_engine_running(self):
+        """آزمون: «a cancelled job leaves no engine running»"""
         job = FakeJob("multiangle.virtual", {"video": "clip.mp4"}, {"clip.mp4": self.clip})
 
         calls = []
 
         def cancel(frac, msg="", meta=None):
+            """تابعِ کمکیِ آزمون: لغو (متدِ «cancel»)"""
             calls.append(msg)
             if msg != "multiangle|prepare":                                              # the engine is running now
                 raise agent.Cancelled()
@@ -552,6 +604,7 @@ class RealEngine(unittest.TestCase):
         self.assertEqual(left.strip(), b"")
 
     def test_a_garbage_video_is_a_clean_non_retryable_error(self):
+        """آزمون: «a garbage video is a clean non retryable error»"""
         bad = os.path.join(self.work, "bad.mp4")
         with open(bad, "wb") as fh:
             fh.write(b"this is not a video" * 100)

@@ -17,9 +17,11 @@ TMP_DATA = tempfile.mkdtemp(prefix="nm-mobile-test-")
 
 @override_settings(NM_DATA_DIR=TMP_DATA, PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
 class MobileTestCase(TestCase):
+    """مجموعه آزمون‌های «MobileTestCase» (0 تست)"""
     password = "S3cret-pass-123"
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         self.staff = User.objects.create_user("marketer", "m@example.com", self.password, is_staff=True)
         self.boss = User.objects.create_user("boss", "b@example.com", self.password, is_staff=True, is_superuser=True)
@@ -31,12 +33,14 @@ class MobileTestCase(TestCase):
 
     # ---- clients
     def pair(self, username="marketer", install_id="inst-1", name="گوشی آزمون", **extra):
+        """تابعِ کمکیِ آزمون: تابعِ «pair»"""
         c = APIClient()
         r = c.post(BASE + "pair/", {"username": username, "password": self.password, "device_name": name, "install_id": install_id, **extra},
                    format="json")
         return r
 
     def device_client(self, username="marketer", install_id="inst-1"):
+        """تابعِ کمکیِ آزمون: تابعِ «device client»"""
         r = self.pair(username, install_id)
         assert r.status_code == 201, r.content
         c = APIClient()
@@ -46,12 +50,15 @@ class MobileTestCase(TestCase):
         return c
 
     def panel_client(self, user=None):
+        """تابعِ کمکیِ آزمون: تابعِ «panel client»"""
         c = APIClient()
         c.force_authenticate(user or self.boss)
         return c
 
     def post(self, client, path, data=None, **kw):
+        """تابعِ کمکیِ آزمون: ارسال (متدِ «post»)"""
         return client.post(BASE + path, data or {}, format=kw.pop("format", "json"), **kw)
 
     def get(self, client, path, **params):
+        """تابعِ کمکیِ آزمون: دریافت (متدِ «get»)"""
         return client.get(BASE + path, params)

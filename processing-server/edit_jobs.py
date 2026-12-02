@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""edit.track and edit.matte - the two smaller video-editor jobs of the node (agent 2.2).
+"""edit.track و edit.matte: دو کارِ کوچکترِ ویرایشگرِ ویدئو روی نود.
+
+edit.track and edit.matte - the two smaller video-editor jobs of the node (agent 2.2).
 
 edit.track   follow a point/region with OpenCV (edit_track.py - an identical copy of the site's tracking.py; the site's
              tests fail when they differ). Needs cv2 + numpy in the agent's Python; caps.edit.track says whether they are.
@@ -36,6 +38,13 @@ MODEL_NEEDED = (
 
 
 def run_track(job, agent):
+    """کارِ edit.track: ردگیریِ یک نقطه/ناحیه در ویدئو و برگرداندنِ مسیرِ فریم‌ها.
+
+    ورودی: job, agent؛ خروجی: dict(primary, engine, frames).
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    خطا: JobError.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/agent.py؛ آزمون‌ها.
+    """
     import edit_track
 
     p = job.payload
@@ -77,6 +86,12 @@ def _photo_ready(agent):
 
 
 def run_matte(job, agent):
+    """کارِ edit.matte: جداسازیِ سوژه از پس‌زمینهٔ ویدئو با RVM یا BiRefNet.
+
+    ورودی: job, agent؛ خروجی: _matte_birefnet(…) | _matte_rvm(…).
+    خطا: JobError.
+    فراخوانی می‌کند: _matte_birefnet, _matte_rvm.
+    """
     p = job.payload
     video = job.input_path(p.get("video"))
     if not video:

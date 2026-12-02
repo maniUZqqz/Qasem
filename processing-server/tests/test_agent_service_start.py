@@ -21,7 +21,9 @@ PS_NOISE = ("\ufeffpython.exe : Traceback (most recent call last):\r\n"
 
 
 class DecodeLogTests(unittest.TestCase):
+    """مجموعه آزمون‌های «DecodeLogTests» (4 تست)"""
     def test_an_old_utf16_powershell_log_reads_as_text(self):
+        """آزمون: «an old utf 16 powershell log reads as text»"""
         text = agent.decode_log(PS_NOISE.encode("utf-16-le"))
         self.assertIn("is not recognized as an internal or external command", text)
         self.assertNotIn("FullyQualifiedErrorId", text)
@@ -29,13 +31,16 @@ class DecodeLogTests(unittest.TestCase):
         self.assertNotIn("\x00", text)
 
     def test_a_tail_that_starts_mid_character(self):
+        """آزمون: «a tail that starts mid character»"""
         raw = PS_NOISE.encode("utf-16-le")
         self.assertIn("is not recognized", agent.decode_log(raw[7:]))
 
     def test_utf8_is_unchanged(self):
+        """آزمون: «utf 8 is unchanged»"""
         self.assertEqual(agent.decode_log("خطا: no module\nline 2".encode("utf-8")), "خطا: no module\nline 2")
 
     def test_tail_lines_uses_it(self):
+        """آزمون: «tail lines uses it»"""
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, "service-comfyui.log")
             with open(p, "wb") as fh:
@@ -45,7 +50,9 @@ class DecodeLogTests(unittest.TestCase):
 
 
 class StartWindowsTests(unittest.TestCase):
+    """مجموعه آزمون‌های «StartWindowsTests» (3 تست)"""
     def _start(self, cmd, logf):
+        """تابعِ کمکیِ آزمون: شروع (متدِ «start»)"""
         fake = types.SimpleNamespace(_program_of=agent.ServiceManager._program_of)
         with mock.patch.object(agent.subprocess, "Popen") as popen:
             popen.return_value = "proc"
@@ -54,6 +61,7 @@ class StartWindowsTests(unittest.TestCase):
         return popen.call_args
 
     def test_a_bat_runs_in_its_own_folder_through_cmd_not_powershell(self):
+        """آزمون: «a bat runs in its own folder through cmd not powershell»"""
         with tempfile.TemporaryDirectory() as d:
             bat = os.path.join(d, "Comfy UI", "run_nvidia_gpu.bat")
             os.makedirs(os.path.dirname(bat))
@@ -75,6 +83,7 @@ class StartWindowsTests(unittest.TestCase):
                 self.assertEqual(fh.read(), b"old run")          # the previous run's log is kept
 
     def test_other_programs_keep_the_code_folder(self):
+        """آزمون: «other programs keep the code folder»"""
         with tempfile.TemporaryDirectory() as d:
             args, kw = self._start('"C:\\data\\venvs\\moss-tts\\Scripts\\python.exe" audio\\moss_tts_server.py --port 5640',
                                    os.path.join(d, "service-moss.log"))
@@ -84,6 +93,7 @@ class StartWindowsTests(unittest.TestCase):
             self.assertEqual(args[0], 'cmd.exe /d /s /c "ollama serve"')
 
     def test_start_no_longer_builds_a_powershell_tee(self):
+        """آزمون: «start no longer builds a powershell tee»"""
         import inspect
         src = inspect.getsource(agent.ServiceManager.start)
         self.assertNotIn("Tee-Object", src)
@@ -91,7 +101,9 @@ class StartWindowsTests(unittest.TestCase):
 
 
 class MossDtypeTests(unittest.TestCase):
+    """مجموعه آزمون‌های «MossDtypeTests» (1 تست)"""
     def test_the_moss_worker_runs_under_autocast(self):
+        """آزمون: «the moss worker runs under autocast»"""
         p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "audio", "moss_tts_server.py")
         with open(p, encoding="utf-8") as fh:
             src = fh.read()

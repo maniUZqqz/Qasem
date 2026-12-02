@@ -47,14 +47,31 @@ class ConvertError(RuntimeError):
 
 
 def key_for(cid: str) -> str:
+    """تابعِ «key for»
+
+    ورودی: cid؛ خروجی: str.
+    """
     return "x" + hashlib.sha1(cid.encode("utf-8")).hexdigest()[:9]
 
 
 def scope_for(key: str) -> str:
+    """تابعِ «scope for»
+
+    ورودی: key؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: convert_bundle؛ فایل‌های دیگر: projects/builder/ai_context.py؛
+    آزمون‌ها.
+    """
     return SCOPE_PREFIX + key
 
 
 def toolchain_ready() -> bool:
+    """تابعِ «toolchain ready»
+
+    خروجی: bool.
+    فراخوانی‌شده از: همین فایل: run_node؛ فایل‌های دیگر: projects/c21_api.py,
+    projects/management/commands/c21_reconvert.py, projects/management/commands/c21_pipeline.py
+    (+1).
+    """
     return (TOOLCHAIN / "convert.mjs").is_file() and (TOOLCHAIN / "node_modules" / "esbuild").is_dir()
 
 
@@ -83,6 +100,7 @@ def _net_isolation() -> list[str]:
 
 
 def _drop_privileges():                                # در فرزند، پیش از exec
+    """در فرزند، پیش از exec"""
     if os.geteuid() == 0:
         os.setgroups([])
         os.setgid(65534)
@@ -95,6 +113,12 @@ def _drop_ok() -> bool:
 
 
 def sandbox_kwargs(tmp: Path, prefix: list[str] | None = None) -> dict:
+    """تابعِ «sandbox kwargs»
+
+    ورودی: tmp, prefix=None؛ خروجی: dict.
+    فراخوانی می‌کند: _drop_ok.
+    فراخوانی‌شده از: همین فایل: run_node.
+    """
     kw = {"env": dict(SAFE_ENV), "cwd": str(TOOLCHAIN)}
     if _drop_ok():
         os.chown(tmp, 65534, 65534)
@@ -156,20 +180,34 @@ CSS_BAD = re.compile(r"@import|expression\(|</style|javascript:|(?<![\w-])behavi
 
 
 class _Node:
+    """گرهٔ درختِ HTMLِ تجزیه‌شده برای تبدیلِ کامپوننتِ c21."""
     __slots__ = ("tag", "attrs", "kids", "svg", "noslot")
 
     def __init__(self, tag, attrs, svg):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: tag, attrs, svg.
+        """
         self.tag, self.attrs, self.kids, self.svg = tag, attrs, [], svg
         self.noslot = False
 
 
 class _Tree(HTMLParser):
+    """تجزیه‌گرِ HTML به درختِ _Node.
+
+    متدها: handle_starttag, handle_startendtag, handle_endtag, handle_data.
+    """
     def __init__(self):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         super().__init__(convert_charrefs=True)
         self.root = _Node("root", {}, False)
         self.stack = [self.root]
 
     def handle_starttag(self, tag, attrs):
+        """مدیریتِ «starttag»
+
+        ورودی: tag, attrs.
+        """
         parent = self.stack[-1]
         node = _Node(tag.lower(), {k.lower(): (v if v is not None else "") for k, v in attrs}, parent.svg or tag.lower() == "svg")
         parent.kids.append(node)
@@ -177,10 +215,18 @@ class _Tree(HTMLParser):
             self.stack.append(node)
 
     def handle_startendtag(self, tag, attrs):
+        """مدیریتِ «startendtag»
+
+        ورودی: tag, attrs.
+        """
         parent = self.stack[-1]
         parent.kids.append(_Node(tag.lower(), {k.lower(): (v if v is not None else "") for k, v in attrs}, parent.svg or tag.lower() == "svg"))
 
     def handle_endtag(self, tag):
+        """مدیریتِ «endtag»
+
+        ورودی: tag.
+        """
         tag = tag.lower()
         for i in range(len(self.stack) - 1, 0, -1):
             if self.stack[i].tag == tag:
@@ -188,10 +234,18 @@ class _Tree(HTMLParser):
                 return
 
     def handle_data(self, data):
+        """مدیریتِ «data»
+
+        ورودی: data.
+        """
         self.stack[-1].kids.append(data)
 
 
 def esc(text: str) -> str:
+    """تابعِ «esc»
+
+    ورودی: text؛ خروجی: str.
+    """
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
 
 
@@ -203,6 +257,11 @@ def esc(text: str) -> str:
 # رولرِ بی‌همزاد: رقم‌ها شکاف نمی‌شوند (همان‌طور که هستند می‌مانند).
 
 def _plain_text(node) -> str:
+    """متنِ «plain»
+
+    ورودی: node؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: _digit_cells, unroll.
+    """
     if isinstance(node, str):
         return node
     return "".join(_plain_text(k) for k in node.kids)
@@ -223,12 +282,23 @@ def is_roller(node) -> bool:
 
 
 def _has_roller(node) -> bool:
+    """بررسیِ داشتنِ «roller» (خروجی True/False)
+
+    ورودی: node؛ خروجی: bool.
+    فراخوانی می‌کند: is_roller.
+    فراخوانی‌شده از: همین فایل: unroll.
+    """
     if isinstance(node, str):
         return False
     return is_roller(node) or any(_has_roller(k) for k in node.kids)
 
 
 def _mark_noslot(node) -> None:
+    """علامت‌گذاریِ «noslot»
+
+    ورودی: node؛ خروجی: None.
+    فراخوانی‌شده از: همین فایل: unroll.
+    """
     if isinstance(node, str):
         return
     node.noslot = True
@@ -259,6 +329,10 @@ def unroll(node) -> int:
 
 
 def clean_style(value: str) -> str:
+    """پاک‌سازیِ «style»
+
+    ورودی: value؛ خروجی: str.
+    """
     out = []
     for decl in (value or "").split(";"):
         if ":" not in decl:
@@ -279,6 +353,7 @@ class Slots:
     """متن‌ها، تصویرها و پیوندهای یک قطعه؛ مقدارِ تکراری یک شکاف می‌گیرد (نوارِ متحرکِ دوبل‌شده با یک ویرایش عوض می‌شود)."""
 
     def __init__(self):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.texts: list[str] = []
         self.links: list[str] = []
         self.images: list[dict] = []
@@ -287,6 +362,10 @@ class Slots:
         self.warnings: list[str] = []
 
     def text(self, value: str):
+        """تابعِ «text»
+
+        ورودی: value؛ خروجی: مقدار | None.
+        """
         if value in self._t:
             return self._t[value]
         if len(self.texts) >= MAX_TEXTS:
@@ -296,12 +375,20 @@ class Slots:
         return self._t[value]
 
     def link(self):
+        """پیوند (متدِ «link»)
+
+        خروجی: مقدار | None.
+        """
         if len(self.links) >= MAX_LINKS:
             return None
         self.links.append("#")
         return len(self.links) - 1
 
     def image(self, alt: str, key: str):
+        """تابعِ «image»
+
+        ورودی: alt, key؛ خروجی: مقدار | None.
+        """
         if key in self._i:
             return self._i[key]
         if len(self.images) >= MAX_IMAGES:
@@ -312,6 +399,11 @@ class Slots:
 
 
 def _attr_ok(node: _Node, name: str) -> bool:
+    """تابعِ «attr ok»
+
+    ورودی: node, name؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: _emit.
+    """
     if name.startswith("data-") and re.fullmatch(r"data-[a-z0-9-]{1,40}", name):
         return True
     if name.startswith("aria-"):
@@ -322,6 +414,12 @@ def _attr_ok(node: _Node, name: str) -> bool:
 
 
 def _emit(node, slots: Slots, scope: str, ids: dict) -> str:
+    """یک گره را به HTMLِ پاک‌سازی‌شده با برچسب‌های data-nbi/nbl و شناسه‌ها برمی‌گرداند.
+
+    ورودی: node, slots, scope, ids؛ خروجی: str.
+    فراخوانی می‌کند: clean_style, esc, _attr_ok.
+    فراخوانی‌شده از: همین فایل: sanitize.
+    """
     if isinstance(node, str):
         return esc(node)
     tag = node.tag
@@ -462,6 +560,12 @@ def fix_css(css: str, scope: str = "") -> str:
 
 
 def check_css(css: str) -> str:
+    """بررسیِ «css»
+
+    ورودی: css؛ خروجی: str.
+    خطا: ConvertError.
+    فراخوانی‌شده از: همین فایل: convert_bundle؛ آزمون‌ها.
+    """
     if len(css) > MAX_CSS:
         raise ConvertError("CSS خیلی بزرگ است (%d نویسه)" % len(css))
     if CSS_BAD.search(css) or css.count("{") != css.count("}"):
@@ -474,16 +578,36 @@ def check_css(css: str) -> str:
 # ───────────────────────────── ذخیره
 
 def converted_dir() -> Path:
+    """تابعِ «converted dir»
+
+    خروجی: Path.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی‌شده از: همین فایل: record_path, load_index, save_record, remove_record.
+    """
     d = c21st.root() / "converted"
     d.mkdir(parents=True, exist_ok=True)
     return d
 
 
 def record_path(key: str) -> Path:
+    """ثبتِ «path»
+
+    ورودی: key؛ خروجی: Path.
+    فراخوانی می‌کند: converted_dir.
+    فراخوانی‌شده از: همین فایل: load_record, relicense_all, save_record, remove_record؛ آزمون‌ها.
+    """
     return converted_dir() / (key + ".json")
 
 
 def load_record(key: str) -> dict | None:
+    """بارگذاریِ «record»
+
+    ورودی: key؛ خروجی: dict | None.
+    فراخوانی می‌کند: normalize_record, record_path.
+    فراخوانی‌شده از: همین فایل: recategorize_records, repair_attribution, get_record؛ فایل‌های دیگر:
+    projects/management/commands/c21_recheck.py, projects/builder/c21_rtl.py,
+    projects/builder/c21_pipeline.py؛ آزمون‌ها.
+    """
     if not re.fullmatch(r"x[0-9a-f]{9}", key or ""):
         return None
     try:
@@ -526,6 +650,11 @@ def relicense_all() -> int:
 
 
 def load_index() -> dict:
+    """بارگذاریِ «index»
+
+    خروجی: dict.
+    فراخوانی می‌کند: converted_dir.
+    """
     try:
         return json.loads((converted_dir() / "index.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -574,6 +703,13 @@ def interact_state(rec: dict) -> str:
 
 
 def save_record(rec: dict) -> None:
+    """ذخیرهٔ «record»
+
+    ورودی: rec؛ خروجی: None.
+    فراخوانی می‌کند: load_index, record_path, converted_dir.
+    فراخوانی‌شده از: همین فایل: relicense_all, recategorize_records, repair_attribution؛ فایل‌های
+    دیگر: projects/builder/c21_rtl.py, projects/builder/c21_pipeline.py؛ آزمون‌ها.
+    """
     c21st._atomic(record_path(rec["key"]), json.dumps(rec, ensure_ascii=False, separators=(",", ":")))
     idx = load_index()
     idx[rec["id"]] = {"key": rec["key"], "title": rec.get("title", ""), "cats": rec.get("cats", []), "license": rec.get("license", ""), "author": rec.get("author", ""),
@@ -623,6 +759,13 @@ def repair_attribution() -> dict:
 
 
 def remove_record(cid: str) -> bool:
+    """حذفِ «record»
+
+    ورودی: cid؛ خروجی: bool.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: load_index, converted_dir, record_path.
+    فراخوانی‌شده از: آزمون‌ها.
+    """
     idx = load_index()
     ent = idx.pop(cid, None)
     if not ent:

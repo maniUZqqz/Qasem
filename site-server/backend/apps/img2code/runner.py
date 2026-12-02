@@ -27,15 +27,30 @@ MAX_SHOT_PIXELS = 30_000_000
 
 
 def emit(obj: dict) -> None:
+    """انتشار (متدِ «emit»)
+
+    ورودی: obj؛ خروجی: None.
+    """
     print("RESULT " + json.dumps(obj, ensure_ascii=False), flush=True)
 
 
 def fail(code: str, message: str, **extra) -> None:
+    """تابعِ «fail»
+
+    ورودی: code, message, **extra؛ خروجی: None.
+    فراخوانی می‌کند: emit.
+    """
     emit({"ok": False, "error": code, "message": message, **extra})
 
 
 # ----------------------------------------------------------------------------------------------- probe
 def cmd_probe(_args) -> None:
+    """زیرفرمانِ probe: نصب‌بودنِ mv2code و ابزارها را می‌سنجد و نتیجه را JSON چاپ می‌کند.
+
+    ورودی: _args؛ خروجی: None.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه، اجرای فرایندِ خارجی.
+    فراخوانی می‌کند: emit.
+    """
     out: dict = {"ok": True}
     try:
         import mv2code
@@ -104,11 +119,23 @@ def _dom_lines(page, width: int, height: int) -> list:
 
 
 def _chrome_args() -> list[str]:
+    """تابعِ «chrome args»
+
+    خروجی: list[str].
+    فراخوانی‌شده از: همین فایل: cmd_shot.
+    """
     return ["--no-sandbox", "--disable-gpu", "--force-device-scale-factor=1", "--font-render-hinting=none", "--hide-scrollbars",
             "--disable-dev-shm-usage", "--mute-audio"]
 
 
 def cmd_shot(args) -> None:
+    """زیرفرمانِ shot: صفحه را با کروم می‌گشاید، عکس می‌گیرد و خطوطِ متنِ واقعیِ DOM را ثبت می‌کند؛
+    ریدایرکت به شبکهٔ داخلی رد می‌شود.
+
+    ورودی: args؛ خروجی: None.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: emit, fail, _chrome_args, _dom_lines.
+    """
     from apps.img2code import netguard
     try:
         url = netguard.check_url(args.url)
@@ -125,6 +152,10 @@ def cmd_shot(args) -> None:
     verdicts: dict[str, bool] = {}
 
     def host_ok(u: str) -> bool:
+        """تابعِ «host ok»
+
+        ورودی: u؛ خروجی: bool.
+        """
         from urllib.parse import urlsplit
         p = urlsplit(u)
         if p.scheme in ("data", "blob", "about"):
@@ -143,6 +174,10 @@ def cmd_shot(args) -> None:
     blocked = []
 
     def guard(route):
+        """تابعِ «guard»
+
+        ورودی: route؛ خروجی: route.continue_(…) | route.abort(…).
+        """
         req = route.request
         if req.resource_type in ("media", "websocket", "eventsource") or not host_ok(req.url):
             if req.resource_type not in ("media", "websocket", "eventsource"):
@@ -220,6 +255,13 @@ def cmd_shot(args) -> None:
 
 # ----------------------------------------------------------------------------------------------- convert
 def cmd_convert(args) -> None:
+    """زیرفرمانِ convert: تصویر را با موتورِ mv2code به درختِ اجزا تبدیل می‌کند؛ نبودِ موتور یا تصویرِ
+    نامناسب ⇒ خطا.
+
+    ورودی: args؛ خروجی: None.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: emit, fail.
+    """
     try:
         from mv2code import ImageError, convert
         from mv2code.bundle import write_bundle
@@ -250,6 +292,12 @@ def cmd_convert(args) -> None:
 
 # ----------------------------------------------------------------------------------------------- render + score
 def cmd_render(args) -> None:
+    """زیرفرمانِ render: نتیجه را در مرورگر رندر و با تصویرِ اصلی مقایسه می‌کند.
+
+    ورودی: args؛ خروجی: None.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: emit, fail.
+    """
     try:
         import cv2
         from mv2code.browser import Browser
@@ -278,6 +326,11 @@ def cmd_render(args) -> None:
 
 
 def main(argv=None) -> int:
+    """نقطهٔ ورودیِ خطِ فرمانِ runner (probe/shot/…)؛ کدِ خروج را برمی‌گرداند.
+
+    ورودی: argv=None؛ خروجی: int.
+    فراخوانی می‌کند: fail.
+    """
     ap = argparse.ArgumentParser(prog="img2code-runner")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("probe")

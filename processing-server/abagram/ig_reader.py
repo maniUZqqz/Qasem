@@ -1,4 +1,6 @@
-"""Reading one profile with the signed-in browser. A mixin for LoginJob (ig_login.py): it works through the
+"""خواندنِ یک پروفایل با مرورگرِ واردشده؛ mixin برای LoginJob (ig_login.py).
+
+Reading one profile with the signed-in browser. A mixin for LoginJob (ig_login.py): it works through the
 job's browser, log and steps (self._page, self.say, self.step, ...), so it has its own file but not its own life."""
 import asyncio
 import json
@@ -28,7 +30,13 @@ DUMP = DATA / "last_read.json"   # what the last read saw, kept for a human to l
 
 
 class ProfileReader:
+    """خواندنِ پروفایل (بیو، شمارنده‌ها) و سرو از ذخیره.
+
+    متدها: _reset_reader, _grab, _profile, _serve_saved, _open_profile, _read_page, _texts, _settle,
+    _wait_posts, _say_sources (+5).
+    """
     def _reset_reader(self):
+        """بازنشانیِ «reader»"""
         self._bodies, self._limited, self._want, self._said, self._posts = [], False, None, None, []
         self._highlights, self._similar = [], []
 
@@ -53,6 +61,11 @@ class ProfileReader:
             return
 
     async def _profile(self, username, proxy, fresh):
+        """تابعِ «profile»
+
+        ورودی: username, proxy, fresh؛ خروجی: self._serve_saved(…).
+        فراخوانی می‌کند: self._serve_saved, self._open_profile, self._read_page, self._keep, self._grab.
+        """
         store = pr.Store(DATA)
         self._want = username.lower()
         self._said = re.compile(r'"username"\s*:\s*"' + re.escape(self._want) + '"')  # JSON may or may not have spaces
@@ -79,6 +92,12 @@ class ProfileReader:
         self.outcome, self.state = {"kind": "ok"}, "success"
 
     async def _open_profile(self, username):
+        """صفحهٔ پروفایل را باز می‌کند؛ اگر اینستاگرام صفحهٔ ورود نشان داد (نشستِ نامعتبر) ⇒ Fail.
+
+        ورودی: username.
+        خطا: Fail.
+        فراخوانی‌شده از: متدهای همین کلاس: _profile.
+        """
         url = f"{BASE}/{username}/"
         where = await self._open(url, "رفتن به پروفایل " + ltr("@" + username), chooser="continue")
         if where == "form" or (where == "other" and await d.page_kind(self._page) == "chooser"):
@@ -160,6 +179,11 @@ class ProfileReader:
             await asyncio.sleep(0.5)
 
     def _say_sources(self, merged, had_api):
+        """تابعِ «say sources»
+
+        ورودی: merged, had_api.
+        فراخوانی‌شده از: متدهای همین کلاس: _read_page.
+        """
         by = {}
         for source in merged["sources"].values():
             by[source] = by.get(source, 0) + 1
@@ -237,6 +261,12 @@ class ProfileReader:
             self.say(f"{fa(len(self._similar))} حساب مشابه خوانده شد", "ok")
 
     async def _keep(self, store, merged):
+        """تابعِ «keep»
+
+        ورودی: store, merged.
+        فراخوانی می‌کند: self._download, self._keep_posts, self._keep_extras.
+        فراخوانی‌شده از: متدهای همین کلاس: _profile.
+        """
         self.step("save", "active")
         avatar = await self._download(merged.get("avatar"))
         rec = store.save(pr.build(merged), avatar)

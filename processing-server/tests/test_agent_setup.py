@@ -45,12 +45,14 @@ class AgentSetupTests(AgentAudioTests):
     """Reuses AgentAudioTests' fake workers (moss / sfx in --fake mode, the fake ACE-Step API) and fixtures."""
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         agent.STATE["desired"] = {}
         agent.STATE["auto_switch"] = True
 
     # ------------------------------------------------------------ switches
     def test_switches_default_on_and_per_purpose(self):
+        """آزمون: «switches default on and per purpose»"""
         s = agent.audio_settings()
         self.assertTrue(all(s[k] for k in ("speech", "clone", "sfx", "music")))
         self.assertEqual(s["idle_min"], 15)
@@ -64,6 +66,7 @@ class AgentSetupTests(AgentAudioTests):
         self.assertEqual(agent.audio_purpose("voice.tts", {"engine": "moss-fa", "voice": "mana"}), "speech")
 
     def test_switched_off_model_never_starts_and_stops_at_once(self):
+        """آزمون: «switched off model never starts and stops at once»"""
         self.install("moss", "music")
         m, calls = self.manager(running={"music"})
         m.procs["music"] = Proc()
@@ -78,6 +81,7 @@ class AgentSetupTests(AgentAudioTests):
         self.assertIn(("stop", "music"), calls, "a model switched off in the panel is stopped at once (VRAM freed)")
 
     def test_disabled_job_is_reported_as_final(self):
+        """آزمون: «disabled job is reported as final»"""
         self.install("sfx")
         agent.STATE["desired"] = {"audio": {"sfx": False}}
         site = FakeSite({"prompt": "rain", "seconds": 5})
@@ -89,6 +93,7 @@ class AgentSetupTests(AgentAudioTests):
         self.assertIs(finish["meta"]["retryable"], False)
 
     def test_idle_minutes_come_from_the_panel(self):
+        """آزمون: «idle minutes come from the panel»"""
         with mock.patch.object(agent, "find_comfy_start", lambda: None):
             m = agent.ServiceManager()
         stopped = []
@@ -105,6 +110,7 @@ class AgentSetupTests(AgentAudioTests):
 
     # ------------------------------------------------------------ benchmark
     def bench(self, model, running=()):
+        """تابعِ کمکیِ آزمون: تابعِ «bench»"""
         self.install("moss", "sfx", "music")
         site = FakeSite({"model": model})
         m, calls = self.manager(running=set(running))
@@ -117,6 +123,7 @@ class AgentSetupTests(AgentAudioTests):
         return finish, calls, site
 
     def test_bench_speech_measures_a_cold_load(self):
+        """آزمون: «bench speech measures a cold load»"""
         finish, calls, site = self.bench("speech", running={"moss"})
         self.assertTrue(finish["ok"], finish)
         b = finish["meta"]["bench"]
@@ -128,6 +135,7 @@ class AgentSetupTests(AgentAudioTests):
         self.assertEqual(site.uploads, [["file_bench.json", "file_bench.wav"]])
 
     def test_bench_music_and_clone(self):
+        """آزمون: «bench music and clone»"""
         finish, _calls, _site = self.bench("music")
         self.assertTrue(finish["ok"], finish)
         self.assertEqual(finish["meta"]["bench"]["model"], "music")
@@ -135,6 +143,7 @@ class AgentSetupTests(AgentAudioTests):
         self.assertTrue(finish["ok"], finish)
 
     def test_bench_refuses_a_switched_off_model(self):
+        """آزمون: «bench refuses a switched off model»"""
         agent.STATE["desired"] = {"audio": {"sfx": False}}
         finish, calls, _site = self.bench("sfx")
         self.assertFalse(finish["ok"])
@@ -143,6 +152,7 @@ class AgentSetupTests(AgentAudioTests):
 
     # ------------------------------------------------------------ downloads
     def test_panel_download_starts_the_downloader(self):
+        """آزمون: «panel download starts the downloader»"""
         fake = mock.Mock()
         fake.start.return_value = "started"
         fake.caps.return_value = {"running": True}
@@ -155,6 +165,7 @@ class AgentSetupTests(AgentAudioTests):
         self.assertTrue(finish["ok"])
 
     def test_download_manager_with_a_stand_in_downloader(self):
+        """آزمون: «download manager with a stand in downloader»"""
         script = os.path.join(self.home, "download_models.py")
         open(script, "w").write(FAKE_DOWNLOADER)
         os.makedirs(os.path.join(self.home, "logs"), exist_ok=True)
@@ -178,6 +189,7 @@ class AgentSetupTests(AgentAudioTests):
             self.assertEqual(dm.progress()["packages"], ["fun-inp"], "the queued package runs when the first run ends")
 
     def test_jobs_wait_while_their_model_downloads(self):
+        """آزمون: «jobs wait while their model downloads»"""
         fake = mock.Mock()
         fake.downloading.return_value = True
         fake.percent_text.return_value = "45%"
@@ -190,6 +202,7 @@ class AgentSetupTests(AgentAudioTests):
 
     # ------------------------------------------------------------ start-up checklist
     def test_checklist(self):
+        """آزمون: «checklist»"""
         lines = []
         fake = mock.Mock()
         fake.available.return_value = True
@@ -217,6 +230,7 @@ class AgentSetupTests(AgentAudioTests):
         self.assertEqual(agent.STATE["preflight"][0]["key"], "python")
 
     def test_no_nuget_means_no_build(self):
+        """آزمون: «no nuget means no build»"""
         agent._NUGET["ok"] = False
         built = []
         with mock.patch.object(agent, "editor_published", side_effect=[False, False, True]), \

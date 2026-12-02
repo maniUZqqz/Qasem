@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""up3d.render - the 3D video engine (Blender 4.5, Cycles on the GPU) as a compute-queue job (agent 2.12). Python 3.8+ standard library only.
+"""up3d.render: موتورِ ویدئوی سه‌بعدی (Blender 4.5، Cycles روی GPU) به‌عنوان کارِ صفِ پردازش.
+
+up3d.render - the 3D video engine (Blender 4.5, Cycles on the GPU) as a compute-queue job (agent 2.12). Python 3.8+ standard library only.
 
 Why a compute job and not the old separate `worker-3d.bat` process: the node has ONE graphics card. Ollama, ComfyUI, the voice engines and
 Blender must not fight over its 12 GB. Every other heavy job already takes the node's main slot (one at a time); a 3D render is now one of
@@ -82,10 +84,18 @@ class _Hooks:
     """Mirrors the 3D worker's progress into the compute job (which also keeps the site's lease on it alive) and lets the agent cancel."""
 
     def __init__(self, job):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: job.
+        """
         self.job = job
         self.last = 0.0
 
     def progress(self, state, data):
+        """تابعِ «progress»
+
+        ورودی: state, data.
+        """
         total, frame = data.get("total"), data.get("frame")
         if total:
             frac = 0.06 + 0.9 * min(1.0, float(frame or 0) / float(total))
@@ -103,15 +113,29 @@ class _Hooks:
             pass
 
     def cancelled(self):
+        """تابعِ «cancelled»
+
+        خروجی: bool(…).
+        """
         return bool(self.job.cancelled)
 
 
 def _worker_class(agent):
+    """تابعِ «worker class»
+
+    ورودی: agent؛ خروجی: Worker.
+    فراخوانی‌شده از: همین فایل: _make_worker.
+    """
     from up3d.worker import Worker
     return Worker
 
 
 def _caps_key(exe):
+    """کلیدِ «caps»
+
+    ورودی: exe؛ خروجی: exe | مقدار.
+    فراخوانی‌شده از: همین فایل: _make_worker, _heartbeat_loop.
+    """
     try:
         return "%s|%s" % (exe, os.path.getmtime(exe))
     except OSError:
@@ -128,6 +152,12 @@ def _fresh(caps):
 
 
 def _make_worker(agent, site_base, token, **kw):
+    """ساختنِ «worker»
+
+    ورودی: agent, site_base, token, **kw؛ خروجی: tuple(2).
+    فراخوانی می‌کند: _worker_class, _caps_key, _fresh.
+    فراخوانی‌شده از: همین فایل: _run_site_job, _heartbeat_loop.
+    """
     Worker = _worker_class(agent)
     w = Worker(site_base.rstrip("/") + "/3d", token, name=agent.CONFIG.get("name"), nice=0,
                work_dir=os.path.join(os.environ["UP3D_DATA"], "worker"), log=agent.log, **kw)
@@ -138,6 +168,11 @@ def _make_worker(agent, site_base, token, **kw):
 
 
 def _device_meta(report):
+    """فراداده‌یِ «device»
+
+    ورودی: report؛ خروجی: meta.
+    فراخوانی‌شده از: همین فایل: _run_package.
+    """
     dev = (report or {}).get("device") or {}
     t = str(dev.get("type") or "").upper()
     meta = {}
@@ -159,6 +194,11 @@ def _device_meta(report):
 
 
 def _safe_extract(zpath, dest):
+    """نسخهٔ امنِ «extract»
+
+    ورودی: zpath, dest.
+    خطا: RuntimeError.
+    """
     base = os.path.abspath(dest)
     with zipfile.ZipFile(zpath) as z:
         for m in z.namelist():
@@ -191,6 +231,10 @@ def _run_package(job, agent, exe):
     hooks = _Hooks(job)
 
     def ev(kind, data):
+        """تابعِ «ev»
+
+        ورودی: kind, data.
+        """
         if kind == "progress":
             hooks.progress("RENDERING", {"frame": data.get("frame"), "total": data.get("total")})
         elif kind == "stage":
@@ -271,6 +315,12 @@ def _run_site_job(job, agent, exe):
 
 
 def run(job, agent):
+    """اجرای (متدِ «run»)
+
+    ورودی: job, agent؛ خروجی: meta.
+    خطا: JobError.
+    فراخوانی می‌کند: _env, _free_gpu, _run_package, _run_site_job.
+    """
     exe = _env(agent)
     if not exe or not os.path.isfile(exe):
         raise agent.JobError("DOWNLOADING: Blender is still being installed on this node (see the install panel) | "
@@ -285,6 +335,12 @@ def run(job, agent):
 # ───────────────────────────────────────────── the node tells the site it can render 3D
 
 def _heartbeat_loop(agent):
+    """حلقهٔ ضربانِ قلب: توانمندی‌های نود را برای بخشِ سه‌بعدیِ پنل گزارش می‌دهد.
+
+    ورودی: agent.
+    اثر جانبی: انتظار (sleep).
+    فراخوانی می‌کند: _env, _fresh, _make_worker, _caps_key.
+    """
     time.sleep(60)               # let the agent settle and the first jobs claim
     w = None
     while True:
@@ -315,6 +371,10 @@ def _take_over_service(agent):
     orig_load = agent.load_services_cfg
 
     def load_services_cfg():
+        """بارگذاریِ «services cfg»
+
+        خروجی: cfg.
+        """
         cfg = orig_load()
         if isinstance(cfg.get("worker3d"), dict):
             cfg["worker3d"] = dict(cfg["worker3d"], start="", note="3D renders run as compute jobs (up3d.render) inside the agent")
@@ -325,6 +385,10 @@ def _take_over_service(agent):
         orig_boot = SM.default_boot
 
         def default_boot(self, desired):
+            """مقدارِ پیش‌فرضِ «boot»
+
+            ورودی: desired؛ خروجی: orig_boot(…).
+            """
             d = dict(desired or {})
             d.setdefault("worker3d", False)       # "decided already": the first-boot default must not start worker-3d.bat
             return orig_boot(self, d)
@@ -333,6 +397,11 @@ def _take_over_service(agent):
 
 
 def install(agent):
+    """نصب (متدِ «install»)
+
+    ورودی: agent.
+    فراخوانی می‌کند: _take_over_service, run.
+    """
     agent.HANDLERS[KIND] = lambda job: run(job, agent)
     _take_over_service(agent)
     threading.Thread(target=_heartbeat_loop, args=(agent,), daemon=True, name="up3d-heartbeat").start()

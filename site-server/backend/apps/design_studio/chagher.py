@@ -43,10 +43,19 @@ ABOUT = ("چغر دستیار هوش مصنوعیِ مربی‌هاست: برن�
 
 
 def is_chagher(store) -> bool:
+    """بررسیِ اینکه «chagher» (خروجی True/False)
+
+    ورودی: store؛ خروجی: bool.
+    فراخوانی‌شده از: فایل‌های دیگر: design_studio/services.py.
+    """
     return "چغر" in (store.name or "")
 
 
 def _find(items: list[dict], needle: str) -> int | None:
+    """یافتن (متدِ «find»)
+
+    ورودی: items, needle؛ خروجی: int | None.
+    """
     for p in items:
         if needle in p["name"]:
             return p["id"]
@@ -54,6 +63,11 @@ def _find(items: list[dict], needle: str) -> int | None:
 
 
 def _landing_blocks() -> list[dict]:
+    """تابعِ «landing blocks»
+
+    خروجی: list[dict].
+    فراخوانی‌شده از: همین فایل: ensure_drafts.
+    """
     from apps.projects.builder import chagher_draft
 
     nav, page, foot = chagher_draft.blocks()
@@ -68,6 +82,11 @@ def ensure_drafts(store, user=None, *, send_to_site: bool = True, ask=None) -> d
     existing = {d.meta.get("sample"): d for d in DesignDoc.objects.filter(store=store, source=DesignDoc.Source.SAMPLE)}
 
     def make(key, kind, title, opts):
+        """ساختن (متدِ «make»)
+
+        ورودی: key, kind, title, opts؛ خروجی: tuple(2).
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         if key in existing:
             return existing[key], False
         doc = services.create_doc(store, user, kind, title=title, options={**opts, "sample": True}, ask=ask)

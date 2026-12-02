@@ -19,7 +19,9 @@ from .models import Campaign, PublishJob
 
 
 class ScheduleTests(TestCase):
+    """مجموعه آزمون‌های «ScheduleTests» (9 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.owner = User.objects.create_user("sched-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه زمان‌بندی")
         product = Product.objects.create(store=self.store, name="کفش", price=1000)
@@ -30,6 +32,7 @@ class ScheduleTests(TestCase):
         )
 
     def _queue(self, minutes_from_now):
+        """تابعِ کمکیِ آزمون: صف‌کردن (متدِ «queue»)"""
         return PublishJob.objects.create(
             store=self.store, campaign=self.campaign, platform="instagram",
             scheduled_for=timezone.now() + timedelta(minutes=minutes_from_now),
@@ -44,10 +47,12 @@ class ScheduleTests(TestCase):
             )
 
     def test_a_future_post_is_not_due_yet(self):
+        """آزمون: «a future post is not due yet»"""
         self._queue(60)
         self.assertEqual(list(scheduling.due()), [])
 
     def test_a_post_whose_time_has_passed_is_due(self):
+        """آزمون: «a post whose time has passed is due»"""
         job = self._queue(-1)
         self.assertIn(job, list(scheduling.due()))
 
@@ -111,7 +116,9 @@ class ScheduleTests(TestCase):
 
 
 class ScheduleAPITests(TestCase):
+    """مجموعه آزمون‌های «ScheduleAPITests» (6 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.owner = User.objects.create_user("sapi-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه API زمان")
         product = Product.objects.create(store=self.store, name="کفش", price=1)
@@ -122,6 +129,7 @@ class ScheduleAPITests(TestCase):
         self.client.force_login(self.owner)
 
     def test_scheduling_from_the_panel(self):
+        """آزمون: «scheduling from the panel»"""
         when = (timezone.now() + timedelta(days=1)).isoformat()
         response = self.client.post(
             f"/api/v1/campaigns/{self.campaign.pk}/schedule/",
@@ -132,6 +140,7 @@ class ScheduleAPITests(TestCase):
         self.assertEqual(len(response.json()["scheduled"]), 1)
 
     def test_a_past_time_is_refused_with_a_readable_reason(self):
+        """آزمون: «a past time is refused with a readable reason»"""
         when = (timezone.now() - timedelta(days=1)).isoformat()
         response = self.client.post(
             f"/api/v1/campaigns/{self.campaign.pk}/schedule/",
@@ -141,6 +150,7 @@ class ScheduleAPITests(TestCase):
         self.assertEqual(response.json()["error"]["code"], "past_time")
 
     def test_an_unreadable_time_is_refused(self):
+        """آزمون: «an unreadable time is refused»"""
         response = self.client.post(
             f"/api/v1/campaigns/{self.campaign.pk}/schedule/",
             {"when": "فردا صبح"}, content_type="application/json",
@@ -148,6 +158,7 @@ class ScheduleAPITests(TestCase):
         self.assertEqual(response.status_code, 400)
 
     def test_the_queue_is_visible(self):
+        """آزمون: «the queue is visible»"""
         self.client.post(
             f"/api/v1/campaigns/{self.campaign.pk}/schedule/",
             {"when": (timezone.now() + timedelta(days=1)).isoformat()},
@@ -158,6 +169,7 @@ class ScheduleAPITests(TestCase):
         self.assertEqual(rows[0]["status"], "PENDING")
 
     def test_a_queued_post_can_be_cancelled(self):
+        """آزمون: «a queued post can be cancelled»"""
         created = self.client.post(
             f"/api/v1/campaigns/{self.campaign.pk}/schedule/",
             {"when": (timezone.now() + timedelta(days=1)).isoformat()},
@@ -170,6 +182,7 @@ class ScheduleAPITests(TestCase):
         self.assertEqual(response.status_code, 204)
 
     def test_cancelling_something_already_sent_is_refused(self):
+        """آزمون: «cancelling something already sent is refused»"""
         job = PublishJob.objects.create(
             store=self.store, campaign=self.campaign, platform="instagram",
             scheduled_for=timezone.now() + timedelta(days=1),
@@ -182,7 +195,9 @@ class ScheduleAPITests(TestCase):
 
 
 class LearningTests(TestCase):
+    """مجموعه آزمون‌های «LearningTests» (9 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.owner = User.objects.create_user("learn-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه یادگیری")
         self.product = Product.objects.create(store=self.store, name="کفش", price=1000)
@@ -191,6 +206,7 @@ class LearningTests(TestCase):
         )
 
     def _published(self, platform="instagram", days_ago=1):
+        """تابعِ کمکیِ آزمون: تابعِ «published»"""
         return PublishJob.objects.create(
             store=self.store, campaign=self.campaign, platform=platform,
             status=PublishJob.Status.SENT,
@@ -199,6 +215,7 @@ class LearningTests(TestCase):
         )
 
     def _performance(self, **numbers):
+        """تابعِ کمکیِ آزمون: تابعِ «performance»"""
         job = self._published()
         return learning.PostPerformance.objects.create(
             publish_job=job, store=self.store, platform=job.platform, **numbers,
@@ -211,10 +228,12 @@ class LearningTests(TestCase):
         self.assertIsNone(row.engagement)
 
     def test_engagement_adds_up_what_is_known(self):
+        """آزمون: «engagement adds up what is known»"""
         row = self._performance(likes=10, comments=3, saves=2)
         self.assertEqual(row.engagement, 15)
 
     def test_the_rate_needs_views(self):
+        """آزمون: «the rate needs views»"""
         self.assertIsNone(self._performance(likes=5).engagement_rate)
         self.assertEqual(self._performance(likes=5, views=100).engagement_rate, 5.0)
 
@@ -235,6 +254,7 @@ class LearningTests(TestCase):
         self.assertIsNotNone(row.fetched_at)
 
     def test_old_posts_stop_being_tracked(self):
+        """آزمون: «old posts stop being tracked»"""
         self._published(days_ago=30)
         self.assertEqual(list(learning.due_for_refresh()), [])
 
@@ -249,6 +269,7 @@ class LearningTests(TestCase):
         self.assertIn("الگو نیست", report["message"])
 
     def test_a_real_difference_between_platforms_is_reported(self):
+        """آزمون: «a real difference between platforms is reported»"""
         for _ in range(4):
             job = self._published(platform="instagram")
             learning.PostPerformance.objects.create(

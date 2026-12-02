@@ -25,6 +25,10 @@ DEVICE_SIZES = {"desktop": (1440.0, 900.0), "tablet": (834.0, 1112.0), "phone": 
 
 
 def _num(v, lo, hi, default):
+    """تابعِ «num»
+
+    ورودی: v, lo, hi, default؛ خروجی: max(…) | default.
+    """
     try:
         x = float(v)
     except (TypeError, ValueError):
@@ -35,33 +39,57 @@ def _num(v, lo, hi, default):
 
 
 def _r(x, n=3):
+    """تابعِ «r»
+
+    ورودی: x, n=3؛ خروجی: round(…).
+    """
     return round(float(x), n)
 
 
 # ───────────────────────────── سازنده‌ها
 
 def rect(id, x, y, w, h, fill=None, *, radius=0, stroke=None, opacity=1.0, shadow=None, **kw) -> dict:
+    """تابعِ «rect»
+
+    ورودی: id, x, y, w, h, fill=None, radius=0, stroke=None…؛ خروجی: dict.
+    """
     return {"id": id, "type": "rect", "x": x, "y": y, "w": w, "h": h, "fill": fill, "radius": radius, "stroke": stroke, "opacity": opacity,
             "shadow": shadow, **kw}
 
 
 def ellipse(id, x, y, w, h, fill=None, *, stroke=None, opacity=1.0, **kw) -> dict:
+    """تابعِ «ellipse»
+
+    ورودی: id, x, y, w, h, fill=None, stroke=None, opacity=1.0…؛ خروجی: dict.
+    """
     return {"id": id, "type": "ellipse", "x": x, "y": y, "w": w, "h": h, "fill": fill, "stroke": stroke, "opacity": opacity, **kw}
 
 
 def line(id, x1, y1, x2, y2, color="#000000", width=0.3, *, dash=None, opacity=1.0, **kw) -> dict:
+    """تابعِ «line»
+
+    ورودی: id, x1, y1, x2, y2, color='#000000', width=0.3, dash=None…؛ خروجی: dict.
+    """
     return {"id": id, "type": "line", "x": x1, "y": y1, "w": x2 - x1, "h": y2 - y1, "stroke": {"color": color, "w": width}, "dash": dash,
             "opacity": opacity, **kw}
 
 
 def text(id, x, y, w, h, value, *, font="vazirmatn", weight=400, size=4.0, color="#000000", align="auto", dir="auto", lh=1.5, max_lines=None,
          shrink=0.0, justify=False, valign="top", opacity=1.0, **kw) -> dict:
+    """تابعِ «text»
+
+    ورودی: id, x, y, w, h, value, font='vazirmatn', weight=400…؛ خروجی: dict.
+    """
     return {"id": id, "type": "text", "x": x, "y": y, "w": w, "h": h, "text": value, "font": font, "weight": weight, "size": size, "color": color,
             "align": align, "dir": dir, "lh": lh, "max_lines": max_lines, "shrink": shrink, "justify": justify, "valign": valign,
             "opacity": opacity, **kw}
 
 
 def image(id, x, y, w, h, src, *, fit="cover", focus=(0.5, 0.5), radius=0, opacity=1.0, stroke=None, shadow=None, **kw) -> dict:
+    """تابعِ «image»
+
+    ورودی: id, x, y, w, h, src, fit='cover', focus=(0.5, 0.5)…؛ خروجی: dict.
+    """
     return {"id": id, "type": "image", "x": x, "y": y, "w": w, "h": h, "src": src, "fit": fit, "focus": list(focus), "radius": radius,
             "opacity": opacity, "stroke": stroke, "shadow": shadow, **kw}
 
@@ -74,6 +102,12 @@ def gradient(angle: float, *stops, kind: str = "linear") -> dict:
 # ───────────────────────────── وارسی
 
 def _clean_color(v, default=None):
+    """پاک‌سازیِ «color»
+
+    ورودی: v, default=None؛ خروجی: colors.norm(…) | clean_gradient(…) | default.
+    فراخوانی می‌کند: clean_gradient.
+    فراخوانی‌شده از: همین فایل: clean_element.
+    """
     if v is None or v == "":
         return default
     if isinstance(v, dict):
@@ -82,6 +116,12 @@ def _clean_color(v, default=None):
 
 
 def clean_gradient(g: dict, default=None):
+    """پاک‌سازیِ «gradient»
+
+    ورودی: g, default=None؛ خروجی: dict(type, angle, stops) | default.
+    فراخوانی می‌کند: _r, _num.
+    فراخوانی‌شده از: همین فایل: _clean_color.
+    """
     stops = []
     for s in (g.get("stops") or [])[:8]:
         if isinstance(s, (list, tuple)) and len(s) >= 2 and isinstance(s[1], str):
@@ -92,6 +132,12 @@ def clean_gradient(g: dict, default=None):
 
 
 def _clean_stroke(s):
+    """پاک‌سازیِ «stroke»
+
+    ورودی: s؛ خروجی: dict(color, w) | None.
+    فراخوانی می‌کند: _num, _r.
+    فراخوانی‌شده از: همین فایل: clean_element.
+    """
     if not isinstance(s, dict):
         return None
     w = _num(s.get("w"), 0, 200, 0)
@@ -101,6 +147,12 @@ def _clean_stroke(s):
 
 
 def _clean_shadow(s):
+    """پاک‌سازیِ «shadow»
+
+    ورودی: s؛ خروجی: dict(dx, dy, blur, color, opacity) | None.
+    فراخوانی می‌کند: _r, _num.
+    فراخوانی‌شده از: همین فایل: clean_element.
+    """
     if not isinstance(s, dict):
         return None
     return {"dx": _r(_num(s.get("dx"), -200, 200, 0)), "dy": _r(_num(s.get("dy"), -200, 200, 2)), "blur": _r(_num(s.get("blur"), 0, 400, 6)),
@@ -108,6 +160,12 @@ def _clean_shadow(s):
 
 
 def _clean_radius(v):
+    """پاک‌سازیِ «radius»
+
+    ورودی: v؛ خروجی: _r(…) | list.
+    فراخوانی می‌کند: _r, _num.
+    فراخوانی‌شده از: همین فایل: clean_element.
+    """
     if isinstance(v, (list, tuple)) and len(v) == 4:
         return [_r(_num(x, 0, 5000, 0)) for x in v]
     return _r(_num(v, 0, 5000, 0))
@@ -194,6 +252,12 @@ def clean_element(src: dict, *, allow_images: bool = True) -> dict | None:
 
 
 def clean_elements(items, *, limit: int = MAX_ELEMENTS, allow_images: bool = True) -> list[dict]:
+    """پاک‌سازیِ «elements»
+
+    ورودی: items, limit=MAX_ELEMENTS, allow_images=True؛ خروجی: list[dict].
+    فراخوانی می‌کند: clean_element.
+    فراخوانی‌شده از: همین فایل: apply_overrides.
+    """
     out, seen = [], set()
     for it in (items if isinstance(items, list) else [])[:limit]:
         e = clean_element(it, allow_images=allow_images)
@@ -258,6 +322,10 @@ def finalize_page(page: dict, *, digits_mode: str = "keep") -> dict:
 
 
 def bbox(e: dict) -> tuple[float, float, float, float]:
+    """تابعِ «bbox»
+
+    ورودی: e؛ خروجی: tuple[float, float, float, float].
+    """
     x, y, w, h = e["x"], e["y"], e["w"], e["h"]
     if e["type"] == "line":
         return min(x, x + w), min(y, y + h), abs(w), abs(h)
@@ -288,4 +356,10 @@ def public_page(page: dict) -> dict:
 
 
 def deepcopy(x):
+    """تابعِ «deepcopy»
+
+    ورودی: x؛ خروجی: copy.deepcopy(…).
+    فراخوانی‌شده از: فایل‌های دیگر: thumbs/services.py, mktplan/producers.py, common/versioning.py
+    (+22)؛ آزمون‌ها.
+    """
     return copy.deepcopy(x)

@@ -20,9 +20,14 @@ from apps.stores.models import Store
 
 
 class Command(BaseCommand):
+    """دستورِ manage.py marketing_plan_run: طرحِ بازاریابیِ یک فروشگاه را اجرا و گزارش می‌دهد."""
     help = "ساخت و اجرای برنامهٔ بازاریابیِ دو‌هفته‌ای یک فروشگاه"
 
     def add_arguments(self, parser):
+        """تعریفِ گزینه‌های خطِ فرمانِ دستور
+
+        ورودی: parser.
+        """
         parser.add_argument("--store", type=int, default=0)
         parser.add_argument("--name", default="", help="بخشی از نامِ فروشگاه (اگر شناسه را نمی‌دانید)")
         parser.add_argument("--start", default="", help="تاریخِ شروع (YYYY-MM-DD)؛ پیش‌فرض فردا")
@@ -33,6 +38,13 @@ class Command(BaseCommand):
         parser.add_argument("--tick", action="store_true", help="یک تیکِ پس‌زمینه (همگام + پیش‌بردنِ کارهای منتظر)")
 
     def handle(self, *args, **o):
+        """برنامهٔ بازاریابیِ یک فروشگاه را (با --store) می‌سازد/اجرا می‌کند و گزارش را چاپ می‌کند.
+
+        ورودی: *args, **o؛ خروجی: self._report(…).
+        مدل‌ها ⇐ خواندن: Store، MarketingPlan.
+        خطا: CommandError.
+        فراخوانی می‌کند: self._report.
+        """
         qs = Store.objects.filter(pk=o["store"]) if o["store"] else Store.objects.filter(name__contains=o["name"]) if o["name"] else None
         if qs is None:
             raise CommandError("--store یا --name را بدهید.")
@@ -57,6 +69,11 @@ class Command(BaseCommand):
         self._report(plan)
 
     def _report(self, plan: MarketingPlan):
+        """تابعِ «report»
+
+        ورودی: plan.
+        فراخوانی‌شده از: متدهای همین کلاس: handle.
+        """
         plan.refresh_from_db()
         node = runner.node_state()
         self.stdout.write(f"\nسرورِ پردازش: {'روشن' if node['online'] else 'خاموش'} ({node['name'] or '—'})")

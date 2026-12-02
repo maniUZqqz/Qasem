@@ -23,6 +23,10 @@ MODEL_BASES = {'Model', 'AbstractUser', 'AbstractBaseUser', 'PermissionsMixin', 
 
 
 def _read(path):
+    """خواندن (متدِ «read»)
+
+    ورودی: path؛ خروجی: str | fh.read(…).
+    """
     try:
         with open(path, encoding='utf-8', errors='replace') as fh:
             return fh.read()
@@ -31,6 +35,11 @@ def _read(path):
 
 
 def _unparse(node):
+    """تابعِ «unparse»
+
+    ورودی: node؛ خروجی: str | ast.unparse(…).
+    فراخوانی‌شده از: همین فایل: analyze_models, analyze_urls.
+    """
     try:
         return ast.unparse(node)
     except Exception:  # noqa
@@ -38,6 +47,11 @@ def _unparse(node):
 
 
 def _const(node):
+    """تابعِ «const»
+
+    ورودی: node؛ خروجی: node.value.
+    فراخوانی‌شده از: همین فایل: analyze_settings, analyze_models, analyze_urls.
+    """
     return node.value if isinstance(node, ast.Constant) else None
 
 
@@ -62,6 +76,13 @@ def find_manage(root):
 
 # ──────────────────────────────────────────────── settings
 def analyze_settings(project_root, settings_module):
+    """ماژولِ settings پروژهٔ Django را بدونِ اجرا تحلیل می‌کند (اپ‌ها، پایگاه‌داده، ثابت‌ها) و بخشی از
+    گزارش را برمی‌گرداند.
+
+    ورودی: project_root, settings_module؛ خروجی: out.
+    فراخوانی می‌کند: _read, _const.
+    فراخوانی‌شده از: همین فایل: analyze_project.
+    """
     out = {'installed_apps': [], 'root_urlconf': '', 'template_dirs': [], 'auth_user_model': '',
            'db_engine': '', 'warnings': []}
     if not settings_module:
@@ -134,6 +155,11 @@ def _local_apps(project_root, installed):
 
 # ──────────────────────────────────────────────── models.py
 def _base_names(cls):
+    """تابعِ «base names»
+
+    خروجی: names.
+    فراخوانی‌شده از: همین فایل: analyze_models, analyze_views.
+    """
     names = []
     for b in cls.bases:
         if isinstance(b, ast.Attribute):
@@ -144,6 +170,10 @@ def _base_names(cls):
 
 
 def _kw(call, key):
+    """تابعِ «kw»
+
+    ورودی: call, key؛ خروجی: None | k.value.
+    """
     for k in call.keywords:
         if k.arg == key:
             return k.value
@@ -151,6 +181,12 @@ def _kw(call, key):
 
 
 def analyze_models(path, src=None):
+    """models.py را با AST تحلیل می‌کند (مدل‌ها، فیلدها، روابط) و (مدل‌ها، هشدارها) برمی‌گرداند.
+
+    ورودی: path, src=None؛ خروجی: tuple(2).
+    فراخوانی می‌کند: _last_wins, _read, _base_names, _kw, _unparse, _const.
+    فراخوانی‌شده از: همین فایل: analyze_project.
+    """
     src = src if src is not None else _read(path)
     try:
         tree = ast.parse(src)
@@ -251,6 +287,12 @@ def _last_wins(items, what):
 
 # ──────────────────────────────────────────────── urls.py / views.py
 def analyze_urls(path):
+    """urls.py پروژه را با AST تحلیل می‌کند (الگوها و viewها) و (نتیجه، هشدارها) برمی‌گرداند.
+
+    ورودی: path؛ خروجی: tuple(2).
+    فراخوانی می‌کند: _read, _const, _unparse, _kw.
+    فراخوانی‌شده از: همین فایل: analyze_project.
+    """
     src = _read(path)
     if not src:
         return [], []
@@ -277,6 +319,12 @@ def analyze_urls(path):
 
 
 def analyze_views(path):
+    """تحلیلِ «views»
+
+    ورودی: path؛ خروجی: _last_wins(…) | tuple(2).
+    فراخوانی می‌کند: _read, _last_wins, _base_names.
+    فراخوانی‌شده از: همین فایل: analyze_project.
+    """
     src = _read(path)
     if not src:
         return [], []
@@ -322,6 +370,14 @@ def find_templates(project_root, template_dirs, app_dirs):
 
 # ──────────────────────────────────────────────── همه با هم
 def analyze_project(root):
+    """کلِ پروژهٔ Django را تحلیل می‌کند (manage.py، تنظیمات، اپ‌ها، قالب‌ها، urlها، viewها) و گزارشِ
+    یکپارچه می‌سازد.
+
+    ورودی: root؛ خروجی: report.
+    فراخوانی می‌کند: find_manage, analyze_settings, _local_apps, find_templates, analyze_urls,
+    analyze_views….
+    فراخوانی‌شده از: فایل‌های دیگر: project_importer/importer.py.
+    """
     project_root, settings_module = find_manage(root)
     report = {'ok': bool(project_root), 'project_root': project_root, 'settings_module': settings_module,
               'apps': [], 'templates': [], 'warnings': [], 'unsupported': [], 'requirements': False}

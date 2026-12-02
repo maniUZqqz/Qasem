@@ -30,6 +30,10 @@ def available(store) -> tuple[bool, str]:
 
 
 def _prompt(f: dict, draft: str, kind: str) -> str:
+    """تابعِ «prompt»
+
+    ورودی: f, draft, kind؛ خروجی: str.
+    """
     facts = {k: f[k] for k in ("name", "business", "about", "audience", "tone", "tagline", "values", "do_words", "dont_words", "site") if f.get(k)}
     facts["products"] = [p["name"] for p in f.get("products", [])][:6]
     return (f"Content kind: {kind}\nBrand facts (use ONLY these): {json.dumps(facts, ensure_ascii=False)}\n"

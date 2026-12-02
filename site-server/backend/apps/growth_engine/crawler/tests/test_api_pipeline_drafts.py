@@ -24,6 +24,7 @@ class Fixture(Base):
     """A finished run with three leads, an API client and a mission with a pitch."""
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         self.staff = make_staff()
         self.client = client_for(self.staff)
@@ -41,7 +42,9 @@ class Fixture(Base):
 
 
 class PermissionTests(Fixture, TestCase):
+    """مجموعه آزمون‌های «PermissionTests» (1 تست)"""
     def test_staff_only(self):
+        """آزمون: «staff only»"""
         anon = client_for(None)
         self.assertEqual(anon.get("/api/v1/growth/finder/meta/").status_code, 401)
         plain = client_for(make_plain_user())
@@ -51,7 +54,9 @@ class PermissionTests(Fixture, TestCase):
 
 
 class MetaAndMissionApiTests(Fixture, TestCase):
+    """مجموعه آزمون‌های «MetaAndMissionApiTests» (4 تست)"""
     def test_meta_lists_types_presets_sources_stages(self):
+        """آزمون: «meta lists types presets sources stages»"""
         data = self.client.get("/api/v1/growth/finder/meta/").json()
         self.assertGreaterEqual(len(data["types"]), 40)
         self.assertEqual([s["key"] for s in data["stages"]], ["new", "researched", "contacted", "interested", "customer", "rejected"])
@@ -62,6 +67,7 @@ class MetaAndMissionApiTests(Fixture, TestCase):
         self.assertFalse(data["outreach"]["sending_enabled"])  # automatic sending is off by default
 
     def test_create_mission_validates_and_from_preset_starts_a_run(self):
+        """آزمون: «create mission validates and from preset starts a run»"""
         bad = self.client.post("/api/v1/growth/finder/missions/", {"name": "x", "spec": {"cities": []}}, format="json")
         self.assertEqual(bad.status_code, 400)
         self.assertTrue(bad.json()["errors"])
@@ -75,6 +81,7 @@ class MetaAndMissionApiTests(Fixture, TestCase):
         self.assertEqual(again.status_code, 400)  # one active run per mission
 
     def test_run_controls_and_logs(self):
+        """آزمون: «run controls and logs»"""
         r = self.client.get(f"/api/v1/growth/finder/runs/{self.run.pk}/").json()
         self.assertEqual(r["status"], "completed")
         self.assertTrue(r["logs"])
@@ -88,13 +95,16 @@ class MetaAndMissionApiTests(Fixture, TestCase):
         self.assertEqual(tasks["count"], 1)
 
     def test_archive_mission(self):
+        """آزمون: «archive mission»"""
         r = self.client.delete(f"/api/v1/growth/finder/missions/{self.mission.pk}/")
         self.assertEqual(r.status_code, 204)
         self.assertEqual(self.client.get("/api/v1/growth/finder/missions/").json()["count"], 0)
 
 
 class ResultsTests(Fixture, TestCase):
+    """مجموعه آزمون‌های «ResultsTests» (4 تست)"""
     def test_list_filters_and_ordering(self):
+        """آزمون: «list filters and ordering»"""
         url = "/api/v1/growth/finder/results/"
         data = self.client.get(url).json()
         self.assertEqual(data["count"], 3)
@@ -114,11 +124,13 @@ class ResultsTests(Fixture, TestCase):
         self.assertEqual(self.client.get(url + "?bbox=35.69,51.39,35.705,51.41").json()["count"], 1)
 
     def test_map_points_have_positions(self):
+        """آزمون: «map points have positions»"""
         data = self.client.get("/api/v1/growth/finder/results/map/").json()
         self.assertEqual(data["total"], 3)
         self.assertTrue(all(-90 < p["lat"] < 90 and p["name"] for p in data["points"]))
 
     def test_csv_export_is_excel_safe_and_complete(self):
+        """آزمون: «csv export is excel safe and complete»"""
         r = self.client.get("/api/v1/growth/finder/results/export/")
         self.assertEqual(r.status_code, 200)
         body = b"".join(r.streaming_content).decode("utf-8-sig")
@@ -128,13 +140,16 @@ class ResultsTests(Fixture, TestCase):
         self.assertIn("arman-gym.ir", body)
 
     def test_summary(self):
+        """آزمون: «summary»"""
         data = self.client.get("/api/v1/growth/finder/results/summary/").json()
         self.assertEqual(data["total"], 3)
         self.assertEqual(data["by_stage"]["new"], 3)
 
 
 class PipelineTests(Fixture, TestCase):
+    """مجموعه آزمون‌های «PipelineTests» (4 تست)"""
     def test_move_between_stages_writes_history(self):
+        """آزمون: «move between stages writes history»"""
         r = self.client.post(f"/api/v1/growth/finder/leads/{self.arman.pk}/stage/", {"stage": "contacted"}, format="json").json()
         self.assertEqual(r["stage"], "contacted")
         self.arman.refresh_from_db()
@@ -150,6 +165,7 @@ class PipelineTests(Fixture, TestCase):
         self.assertEqual(pipeline.stage_of("lost"), "rejected")
 
     def test_finer_status_is_kept_when_the_stage_is_the_same(self):
+        """آزمون: «finer status is kept when the stage is the same»"""
         Lead.objects.filter(pk=self.arman.pk).update(status="replied")
         self.arman.refresh_from_db()
         pipeline.move(self.arman, "contacted")
@@ -157,6 +173,7 @@ class PipelineTests(Fixture, TestCase):
         self.assertEqual(self.arman.status, "replied")
 
     def test_reminders_overdue_today_done(self):
+        """آزمون: «reminders overdue today done»"""
         c = self.client
         r = c.post(f"/api/v1/growth/finder/leads/{self.arman.pk}/reminders/", {"in_days": 0, "note": "زنگ بزن"}, format="json")
         self.assertEqual(r.status_code, 201)
@@ -176,6 +193,7 @@ class PipelineTests(Fixture, TestCase):
         self.assertTrue(any("یادآوری" in k for k in kinds))
 
     def test_board_in_overdue_reminder_card(self):
+        """آزمون: «board in overdue reminder card»"""
         pipeline.add_reminder(self.arman, {"in_days": 0})
         LeadReminder.objects.update(due_at=timezone.now() - timedelta(days=1))
         cards = [c for s in pipeline.board()["stages"] for c in s["cards"]]
@@ -183,10 +201,13 @@ class PipelineTests(Fixture, TestCase):
 
 
 class DraftTests(Fixture, TestCase):
+    """مجموعه آزمون‌های «DraftTests» (10 تست)"""
     def generate(self, channels, ids=None):
+        """تابعِ کمکیِ آزمون: تولید (متدِ «generate»)"""
         return draft_service.generate(self.mission, ids or [self.arman.pk, self.sepehr.pk], channels)
 
     def test_drafts_use_only_the_pitch_and_end_with_the_opt_out_line(self):
+        """آزمون: «drafts use only the pitch and end with the opt out line»"""
         out = self.generate(["sms", "email", "instagram_dm", "contact_form"])
         self.assertEqual(out["created"], 4)  # sms for both, e-mail + DM for the one that has them; no site form was found for either
         sms = OutreachDraft.objects.get(lead=self.sepehr, channel="sms")
@@ -203,11 +224,13 @@ class DraftTests(Fixture, TestCase):
         self.assertEqual(SendAttempt.objects.count(), 0)
 
     def test_a_lead_without_that_channel_is_skipped_with_a_reason(self):
+        """آزمون: «a lead without that channel is skipped with a reason»"""
         out = self.generate(["email"], [self.sepehr.pk])
         self.assertEqual(out["created"], 0)
         self.assertEqual(out["skipped"][0]["reason"], "no_email")
 
     def test_do_not_contact_blocks_the_draft_and_its_approval(self):
+        """آزمون: «do not contact blocks the draft and its approval»"""
         entries = [suppression.classify("09121112222")]
         suppression.add_entries(entries, "other", "", None)
         out = self.generate(["sms"], [self.sepehr.pk])
@@ -220,11 +243,13 @@ class DraftTests(Fixture, TestCase):
             draft_service.approve(d, self.staff)
 
     def test_sms_opt_out_list_of_the_phone_app_blocks(self):
+        """آزمون: «sms opt out list of the phone app blocks»"""
         with mock.patch.object(draft_service.sms_channel, "is_opted_out", return_value=True):
             out = self.generate(["sms"], [self.sepehr.pk])
         self.assertEqual(out["blocked"], 1)
 
     def test_edit_cannot_drop_the_opt_out_line_and_needs_a_new_approval(self):
+        """آزمون: «edit cannot drop the opt out line and needs a new approval»"""
         self.generate(["sms"], [self.sepehr.pk])
         d = OutreachDraft.objects.get(lead=self.sepehr, channel="sms")
         from apps.growth_engine.leads.services.editing import ValidationFailed
@@ -237,6 +262,7 @@ class DraftTests(Fixture, TestCase):
         self.assertEqual(d.status, "draft")
 
     def test_queue_needs_approval_and_only_creates_a_campaign_item_never_a_send(self):
+        """آزمون: «queue needs approval and only creates a campaign item never a send»"""
         self.generate(["sms"], [self.sepehr.pk])
         d = OutreachDraft.objects.get(lead=self.sepehr, channel="sms")
         from apps.growth_engine.leads.services.editing import ValidationFailed
@@ -255,6 +281,7 @@ class DraftTests(Fixture, TestCase):
         self.assertFalse(GrowthSettings.load().sending_enabled)
 
     def test_manual_channel_is_copied_and_marked_by_hand(self):
+        """آزمون: «manual channel is copied and marked by hand»"""
         self.generate(["instagram_dm"], [self.arman.pk])
         d = OutreachDraft.objects.get(lead=self.arman, channel="instagram_dm")
         from apps.growth_engine.leads.services.editing import ValidationFailed
@@ -268,6 +295,7 @@ class DraftTests(Fixture, TestCase):
         self.assertEqual(d.status, "sent_manual")
 
     def test_api_flow_generate_list_approve_bulk(self):
+        """آزمون: «api flow generate list approve bulk»"""
         c = self.client
         r = c.post(f"/api/v1/growth/finder/missions/{self.mission.pk}/drafts/", {"top": 3, "channels": ["sms", "instagram_dm"]}, format="json")
         self.assertEqual(r.status_code, 201)
@@ -284,6 +312,7 @@ class DraftTests(Fixture, TestCase):
         self.assertEqual(c.post(f"/api/v1/growth/finder/drafts/{ids[0]}/oops/").status_code, 404)
 
     def test_no_pitch_means_no_invented_text(self):
+        """آزمون: «no pitch means no invented text»"""
         bare = make_mission(pitch={})
         from apps.growth_engine.leads.services.editing import ValidationFailed
 
@@ -292,6 +321,7 @@ class DraftTests(Fixture, TestCase):
         self.assertEqual(ctx.exception.errors[0]["code"], "no_pitch")
 
     def test_pitch_comes_from_the_store_when_the_mission_has_none(self):
+        """آزمون: «pitch comes from the store when the mission has none»"""
         from apps.stores.models import Store
 
         owner = make_plain_user("store-owner")
@@ -306,7 +336,9 @@ class DraftTests(Fixture, TestCase):
 
 
 class NeshanKeyTests(Fixture, TestCase):
+    """مجموعه آزمون‌های «NeshanKeyTests» (2 تست)"""
     def test_key_is_stored_never_returned_and_can_be_removed(self):
+        """آزمون: «key is stored never returned and can be removed»"""
         c = self.client
         self.assertFalse(c.get("/api/v1/growth/finder/neshan-key/").json()["set"])
         self.assertEqual(c.put("/api/v1/growth/finder/neshan-key/", {"api_key": "short"}, format="json").status_code, 400)
@@ -323,6 +355,7 @@ class NeshanKeyTests(Fixture, TestCase):
         self.assertFalse(c.get("/api/v1/growth/finder/neshan-key/").json()["set"])
 
     def test_the_neshan_source_uses_the_key_and_asks_for_one_when_missing(self):
+        """آزمون: «the neshan source uses the key and asks for one when missing»"""
         import json as _json
 
         import httpx
@@ -335,6 +368,7 @@ class NeshanKeyTests(Fixture, TestCase):
         seen = {}
 
         def api(req: httpx.Request):
+            """تابعِ کمکیِ آزمون: تابعِ «api»"""
             seen["key"] = req.headers.get("api-key")
             return httpx.Response(200, text=_json.dumps({"count": 1, "items": [{"title": "باشگاه نشانی", "address": "تهران، ونک", "category": "gym", "region": "x", "location": {"x": 51.4, "y": 35.7}}]}),
                                   headers={"content-type": "application/json"})
@@ -354,7 +388,9 @@ class NeshanKeyTests(Fixture, TestCase):
 
 
 class DashboardBlockTests(Fixture, TestCase):
+    """مجموعه آزمون‌های «DashboardBlockTests» (1 تست)"""
     def test_dashboard_block_counts_real_rows(self):
+        """آزمون: «dashboard block counts real rows»"""
         from ..services import dashboard
 
         block = dashboard.block()

@@ -1,4 +1,6 @@
-"""Put the public site's content into the database, once.
+"""دستورِ یک‌باره: محتوای سایتِ عمومی را در دیتابیس می‌ریزد.
+
+Put the public site's content into the database, once.
 
 Until now the site's name, its FAQ and its showcase lived in TypeScript files
 and a JSON file next to them, which meant that changing a sentence — or
@@ -118,9 +120,17 @@ EN = {
 
 
 class Command(BaseCommand):
+    """دستورِ manage.py seed_site_content: محتوای اولیهٔ سایتِ عمومی (تنظیمات، پرسش‌های متداول،
+    نمونه‌کارها) را از پوشهٔ website می‌ریزد.
+    """
     help = "محتوای سایت عمومی (تنظیمات، سؤالات متداول، نمونه‌کارها) را وارد دیتابیس می‌کند"
 
     def handle(self, *args, **options):
+        """منطقِ اصلیِ دستورِ manage.py
+
+        ورودی: *args, **options.
+        فراخوانی می‌کند: self._settings, self._faq, self._showcase.
+        """
         self._settings()
         self._faq()
         self._showcase()
@@ -130,6 +140,11 @@ class Command(BaseCommand):
 
     # ------------------------------------------------------------- settings
     def _settings(self):
+        """تابعِ «settings»
+
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی‌شده از: متدهای همین کلاس: handle.
+        """
         row = SiteSettings.load()
         # Only fills what is still empty. Somebody who already changed the
         # tagline in the admin did it on purpose.
@@ -147,6 +162,12 @@ class Command(BaseCommand):
 
     # ------------------------------------------------------------------ faq
     def _faq(self):
+        """تابعِ «faq»
+
+        مدل‌ها ⇐ نوشتن: FaqItem.
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی‌شده از: متدهای همین کلاس: handle.
+        """
         made = 0
         for order, (group, on_home, q, a, q_en, a_en) in enumerate(FAQ, start=1):
             _, created = FaqItem.objects.get_or_create(
@@ -165,6 +186,12 @@ class Command(BaseCommand):
 
     # ------------------------------------------------------------- showcase
     def _showcase(self):
+        """نمونه‌کارها را از website/content/showcase/works.json می‌خواند و ShowcaseItem/Segment می‌سازد.
+
+        مدل‌ها ⇐ خواندن: ShowcaseSegment؛ نوشتن: ShowcaseItem.
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی‌شده از: متدهای همین کلاس: handle.
+        """
         source = WEBSITE / "content" / "showcase" / "works.json"
         if not source.exists():
             self.stderr.write(self.style.WARNING(f"! {source} نیست — نمونه‌کار وارد نشد"))

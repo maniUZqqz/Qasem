@@ -1,4 +1,6 @@
-"""/api/v1/mobile/ — see docs/api-contract.md in the NM-Mobile repository."""
+"""مسیرهای /api/v1/mobile/ (قرارداد در مخزنِ NM-Mobile).
+
+/api/v1/mobile/ — see docs/api-contract.md in the NM-Mobile repository."""
 from django.urls import path
 
 from . import views as v

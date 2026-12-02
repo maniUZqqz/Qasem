@@ -1,4 +1,6 @@
-"""The shared vocabulary of the sources: a task to do, the context a task runs in, the ways it can end."""
+"""واژگانِ مشترکِ منبع‌ها: کار (Task)، زمینهٔ اجرا (Context) و راه‌های پایانِ یک کار.
+
+The shared vocabulary of the sources: a task to do, the context a task runs in, the ways it can end."""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -26,6 +28,10 @@ class RetryLater(Exception):
     """A busy public service: the task goes back to the queue after ``delay_s`` (it is tried ``MAX_ATTEMPTS`` times in all)."""
 
     def __init__(self, message: str, delay_s: int = 300):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: message, delay_s=300.
+        """
         super().__init__(message)
         self.message = message
         self.delay_s = delay_s
@@ -35,6 +41,10 @@ class TaskFailed(Exception):
     """This task cannot succeed (a bad address, a refused page). It is recorded and the run goes on."""
 
     def __init__(self, message: str):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: message.
+        """
         super().__init__(message)
         self.message = message
 
@@ -43,6 +53,10 @@ class WaitForNode(Exception):
     """The work is handed to the processing node; the task waits (durable queue) and is finished by ``node.sync``."""
 
     def __init__(self, job_uid: str, message: str = ""):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: job_uid, message=''.
+        """
         super().__init__(message or "منتظرِ سرورِ پردازش")
         self.job_uid = job_uid
         self.message = message or "منتظرِ سرورِ پردازش"
@@ -50,6 +64,10 @@ class WaitForNode(Exception):
 
 @dataclass
 class SourceContext:
+    """ساختارِ دادهٔ «SourceContext» (dataclass)
+
+    متدها: types, cities, budget.
+    """
     run: object  # CrawlRun
     spec: dict
     web: WebClient
@@ -62,12 +80,24 @@ class SourceContext:
 
     # convenience
     def types(self) -> list[str]:
+        """تابعِ «types» — یادداشتِ کد: convenience
+
+        خروجی: list[str].
+        """
         return [t for t in (self.spec.get("business_types") or []) if t]
 
     def cities(self) -> list[str]:
+        """تابعِ «cities»
+
+        خروجی: list[str].
+        """
         return [c for c in (self.spec.get("cities") or []) if c]
 
     def budget(self, name: str, default: int) -> int:
+        """تابعِ «budget»
+
+        ورودی: name, default؛ خروجی: int.
+        """
         try:
             return int((self.spec.get("budget") or {}).get(name) or default)
         except (TypeError, ValueError):

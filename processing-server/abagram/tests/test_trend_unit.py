@@ -16,7 +16,9 @@ from nm_fixture import post, write_page  # noqa: E402
 
 
 class RecentTests(unittest.TestCase):
+    """مجموعه آزمون‌های «RecentTests» (5 تست)"""
     def test_returns_profile_numbers_and_posts_newest_first(self):
+        """آزمون: «returns profile numbers and posts newest first»"""
         write_page(TMP, "demo_fit_page", [post("A1", age_h=50), post("A2", age_h=5), post("A3", age_h=20)])
         out = ig_trend.recent("demo_fit_page", TMP)
         self.assertEqual(out["format"], "nm-ig-page")
@@ -25,6 +27,7 @@ class RecentTests(unittest.TestCase):
         self.assertEqual(out["profile"]["username"], "demo_fit_page")
 
     def test_only_the_trend_fields_leave(self):
+        """آزمون: «only the trend fields leave»"""
         write_page(TMP, "demo_two", [post("B1", music={"kind": "music", "title": "آهنگ", "artist": "هنرمند"})])
         out = ig_trend.recent("demo_two", TMP)
         one = out["posts"][0]
@@ -35,6 +38,7 @@ class RecentTests(unittest.TestCase):
         self.assertEqual(one["views"], 15000)
 
     def test_limit_and_caption_cap(self):
+        """آزمون: «limit and caption cap»"""
         write_page(TMP, "demo_three", [post(f"C{i}", age_h=i + 1, caption="ک" * 5000) for i in range(30)])
         out = ig_trend.recent("demo_three", TMP, limit=5)
         self.assertEqual(len(out["posts"]), 5)
@@ -42,11 +46,13 @@ class RecentTests(unittest.TestCase):
         self.assertEqual(len(out["posts"][0]["caption"]), ig_trend.MAX_CAPTION)
 
     def test_nothing_saved_or_bad_name_is_none(self):
+        """آزمون: «nothing saved or bad name is none»"""
         self.assertIsNone(ig_trend.recent("never_read_page", TMP))
         self.assertIsNone(ig_trend.recent("../../etc/passwd", TMP))
         self.assertIsNone(ig_trend.recent("", TMP))
 
     def test_posts_without_code_or_time_are_dropped(self):
+        """آزمون: «posts without code or time are dropped»"""
         write_page(TMP, "demo_four", [post("D1"), {"caption": "no code", "taken_at": 5}, {"code": "x"}])
         self.assertEqual([p["code"] for p in ig_trend.recent("demo_four", TMP)["posts"]], ["D1"])
 

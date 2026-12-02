@@ -36,6 +36,11 @@ def _fake_ai(store, prompt: str, system: str):
 
 
 def _unavailable(store, prompt: str, system: str):
+    """تابعِ «unavailable»
+
+    ورودی: store, prompt, system.
+    خطا: AIUnavailable.
+    """
     raise generator.ai.AIUnavailable("اعتبارِ سرویسِ ابری (متیس) تمام شده است (۴۰۲)")
 
 
@@ -44,6 +49,10 @@ def run_offline() -> dict:
     checks: list[dict] = []
 
     def check(key: str, ok: bool, detail: str):
+        """بررسی (متدِ «check»)
+
+        ورودی: key, ok, detail.
+        """
         checks.append({"key": key, "ok": bool(ok), "detail": detail})
 
     # ۱) ایده‌های آماده
@@ -95,6 +104,10 @@ def node_spec(model: str) -> dict:
 
 
 def parse_json(text: str):
+    """تجزیهٔ «json»
+
+    ورودی: text؛ خروجی: None | json.loads(…).
+    """
     t = _FENCE.sub("", str(text or "").strip())
     try:
         return json.loads(t)

@@ -1,3 +1,10 @@
+"""مدل‌های کمپین: Campaign (کمپینِ محتوایی روی یک فروشگاه) و PublishJob (یک کارِ انتشارِ
+زمان‌بندی‌شده یا فوریِ یک محتوا در یک کانال).
+
+شامل: کلاس‌ها: Campaign, PublishJob.
+استفاده‌کننده‌ها: analytics/services.py، analytics/tests.py، campaigns/admin.py،
+campaigns/learning.py، campaigns/scheduling.py (+17 فایلِ دیگر).
+"""
 from django.db import models
 
 from apps.common.models import TimeStampedModel
@@ -10,6 +17,7 @@ class Campaign(TimeStampedModel):
     """Groups approved marketing content for one product (Phase 14)."""
 
     class ApprovalState(models.TextChoices):
+        """گزینه‌های ثابتِ «ApprovalState»"""
         DRAFT = "DRAFT", "پیش‌نویس"
         APPROVED = "APPROVED", "تأییدشده"
         REJECTED = "REJECTED", "ردشده"
@@ -39,11 +47,13 @@ class Campaign(TimeStampedModel):
     )
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "کمپین"
         verbose_name_plural = "کمپین‌ها"
         ordering = ["-created_at"]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.name} ({self.store.name})"
 
 
@@ -51,6 +61,7 @@ class PublishJob(TimeStampedModel):
     """One delivery attempt of a campaign package to n8n for one platform."""
 
     class Status(models.TextChoices):
+        """گزینه‌های ثابتِ «Status»"""
         PENDING = "PENDING", "در انتظار"
         # Claimed by a worker. Exists so two workers scanning the same minute
         # cannot both publish the same post — the shop's followers see that.
@@ -74,6 +85,7 @@ class PublishJob(TimeStampedModel):
     scheduled_for = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "کار انتشار"
         verbose_name_plural = "کارهای انتشار"
         ordering = ["-created_at"]
@@ -82,6 +94,7 @@ class PublishJob(TimeStampedModel):
         ]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"Publish {self.platform} for campaign #{self.campaign_id} [{self.status}]"
 
 

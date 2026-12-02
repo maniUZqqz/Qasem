@@ -1,4 +1,6 @@
-"""The acceptance check of the Instagram reader on a processing node (for the automatic node self-test run).
+"""آزمونِ پذیرشِ خواننده‌ی اینستاگرام روی نودِ پردازش (برای اجرای خودکارِ خودآزماییِ نود).
+
+The acceptance check of the Instagram reader on a processing node (for the automatic node self-test run).
 
 Two small jobs, in this order. Nothing here posts, follows or messages anyone; the page read is ONE public page, only when the node
 reports itself signed in and ready.
@@ -28,6 +30,10 @@ PROBLEM_FA = {
 
 
 def evaluate(step: str, meta: dict) -> dict:
+    """تابعِ «evaluate»
+
+    ورودی: step, meta؛ خروجی: dict.
+    """
     meta = meta or {}
     rep = meta.get("report") or {}
     if step == "health":

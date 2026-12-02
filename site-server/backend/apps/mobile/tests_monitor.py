@@ -1,3 +1,7 @@
+"""آزمون‌های «monitor» (Django TestCase)؛ اجرا: manage.py test
+
+شامل: کلاس‌ها: SummaryTests, ActionTests, ComputeQueueFieldsTests.
+"""
 import json
 
 from apps.compute.models import ComputeJob, ComputeNode
@@ -9,7 +13,9 @@ from .tests_base import BASE, MobileTestCase
 
 
 class SummaryTests(MobileTestCase):
+    """مجموعه آزمون‌های «SummaryTests» (3 تست)"""
     def test_summary_shape_and_no_secrets(self):
+        """آزمون: «summary shape and no secrets»"""
         node = ComputeNode.objects.create(name="گره آزمون", capabilities={"gpu": "RTX 3060", "voice": True, "ollama": True})
         ComputeJob.objects.create(kind="voice.asr", state=ComputeJob.State.FAILED, error="boom " * 100)
         ComputeJob.objects.create(kind="echo", state=ComputeJob.State.QUEUED)
@@ -35,6 +41,7 @@ class SummaryTests(MobileTestCase):
             self.assertNotIn(needle, blob)
 
     def test_unknown_values_are_null_not_invented(self):
+        """آزمون: «unknown values are null not invented»"""
         d = self.device_client().get(BASE + "monitor/summary/").data
         if d["queue"]["celery"] is None:                 # no Redis in the test runner => unknown, honestly
             self.assertIsNone(d["queue"]["celery"])
@@ -43,6 +50,7 @@ class SummaryTests(MobileTestCase):
         self.assertIn(d["health"]["status"], ("degraded", "ok", "down"))
 
     def test_staff_only(self):
+        """آزمون: «staff only»"""
         from rest_framework.test import APIClient
 
         self.assertEqual(APIClient().get(BASE + "monitor/summary/").status_code, 401)
@@ -50,10 +58,13 @@ class SummaryTests(MobileTestCase):
 
 
 class ActionTests(MobileTestCase):
+    """مجموعه آزمون‌های «ActionTests» (6 تست)"""
     def act(self, client, action, target=None, **params):
+        """تابعِ کمکیِ آزمون: تابعِ «act»"""
         return client.post(BASE + "monitor/actions/", {"action": action, "target": target, "params": params}, format="json")
 
     def test_unknown_and_dangerous_actions_are_refused(self):
+        """آزمون: «unknown and dangerous actions are refused»"""
         c = self.device_client()
         for bad in ("shell.run", "service.restart", "systemctl", "compute_node.delete", "user.delete", ""):
             r = self.act(c, bad)
@@ -63,6 +74,7 @@ class ActionTests(MobileTestCase):
         self.assertNotIn("shell", " ".join(monitor.ACTION_KEYS))
 
     def test_compute_job_cancel_retry_and_audit_with_user_and_device(self):
+        """آزمون: «compute job cancel retry and audit with user and device»"""
         c = self.device_client()
         queued = ComputeJob.objects.create(kind="echo", state=ComputeJob.State.QUEUED)
         r = self.act(c, "compute_job.cancel", str(queued.uid))
@@ -87,6 +99,7 @@ class ActionTests(MobileTestCase):
         self.assertEqual(log["results"][0]["user"], "marketer")
 
     def test_node_disable_enable(self):
+        """آزمون: «node disable enable»"""
         node = ComputeNode.objects.create(name="n1")
         c = self.device_client()
         self.act(c, "compute_node.disable", node.pk)
@@ -99,6 +112,7 @@ class ActionTests(MobileTestCase):
         self.assertEqual(self.act(c, "compute_node.disable").data["error"]["code"], "missing_fields")
 
     def test_job_cancel_goes_through_nm_cancellation(self):
+        """آزمون: «job cancel goes through nm cancellation»"""
         job = Job.objects.create(store=self.store, type=Job.Type.VIDEO_GENERATION, state=Job.State.PROCESSING)
         c = self.device_client()
         self.assertEqual(self.act(c, "job.cancel", job.pk).status_code, 200)
@@ -107,6 +121,7 @@ class ActionTests(MobileTestCase):
         self.assertEqual(self.act(c, "job.cancel", job.pk).data["error"]["code"], "bad_state")
 
     def test_sms_pause_resume_and_ai_reset(self):
+        """آزمون: «sms pause resume and ai reset»"""
         c = self.device_client()
         self.act(c, "sms.pause")
         self.assertFalse(MobileSettings.get().sms_enabled)
@@ -115,6 +130,7 @@ class ActionTests(MobileTestCase):
         self.assertEqual(self.act(c, "ai.reset_circuit").status_code, 200)
 
     def test_actions_need_staff(self):
+        """آزمون: «actions need staff»"""
         self.assertEqual(self.act(self.panel_client(self.plain), "sms.pause").status_code, 403)
         self.assertTrue(MobileSettings.get().sms_enabled)
 
@@ -123,6 +139,7 @@ class ComputeQueueFieldsTests(MobileTestCase):
     """The phone's monitor still works with the durable queue's new job fields and kinds (compute-r1)."""
 
     def test_phone_retry_resets_the_queue_bookkeeping(self):
+        """آزمون: «phone retry resets the queue bookkeeping»"""
         from datetime import timedelta
 
         from django.utils import timezone
@@ -138,6 +155,7 @@ class ComputeQueueFieldsTests(MobileTestCase):
         self.assertGreater(failed.queued_at, old + timedelta(days=1))
 
     def test_summary_and_cancel_work_with_parked_and_matting_jobs(self):
+        """آزمون: «summary and cancel work with parked and matting jobs»"""
         c = self.device_client()
         ComputeJob.objects.create(kind="wait.node", state=ComputeJob.State.QUEUED, payload={"capability": "comfyui", "ref": {"model": "jobs.Job", "id": 0}})
         ComputeJob.objects.create(kind="photo.matting", state=ComputeJob.State.FAILED, error="x")

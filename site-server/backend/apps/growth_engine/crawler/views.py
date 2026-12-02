@@ -55,10 +55,18 @@ STAGE_WEIGHT = {"plan": 0, "discover": 5, "dedupe": 55, "enrich": 60, "finalize"
 
 
 class FinderView(APIView):
+    """پایهٔ APIهای «یابندهٔ مشتری»؛ فقط کارمند.
+
+    permission_classes = [IsGrowthStaff].
+    """
     permission_classes = [IsGrowthStaff]
 
 
 def _bad(code: str, message: str, http=status.HTTP_400_BAD_REQUEST) -> Response:
+    """تابعِ «bad»
+
+    ورودی: code, message, http=…؛ خروجی: Response.
+    """
     return Response({"code": code, "detail": message}, status=http)
 
 
@@ -66,6 +74,12 @@ def _bad(code: str, message: str, http=status.HTTP_400_BAD_REQUEST) -> Response:
 
 
 def mission_dict(m: CrawlMission, *, with_last: bool = True) -> dict:
+    """دیکشنریِ «mission»
+
+    ورودی: m, with_last=True؛ خروجی: dict.
+    مدل‌ها ⇐ خواندن: CrawlFinding، OutreachDraft.
+    فراخوانی می‌کند: run_dict.
+    """
     last = m.runs.order_by("-id").first() if with_last else None
     spec = m.spec or {}
     return {
@@ -78,6 +92,10 @@ def mission_dict(m: CrawlMission, *, with_last: bool = True) -> dict:
 
 
 def run_dict(r: CrawlRun) -> dict:
+    """اجرایِ «dict»
+
+    ورودی: r؛ خروجی: dict.
+    """
     stage = r.stage
     pct = r.progress if r.status == CrawlRun.Status.COMPLETED else min(99, STAGE_WEIGHT.get(stage, 0) + int(r.progress * 0.4))
     report = (r.usage or {}).get("city_report") or {}
@@ -93,11 +111,19 @@ def run_dict(r: CrawlRun) -> dict:
 
 
 def task_dict(t: CrawlTask) -> dict:
+    """دیکشنریِ «task»
+
+    ورودی: t؛ خروجی: dict.
+    """
     return {"id": t.pk, "stage": t.stage, "source": t.source, "kind": t.kind, "label": t.label or t.key[:80], "status": t.status, "attempts": t.attempts, "error": t.error,
             "result": t.result, "not_before": t.not_before, "finished_at": t.finished_at, "waiting_job": bool(t.node_job_uid)}
 
 
 def _node_status() -> dict:
+    """وضعیتِ نودِ پردازش برای خزش و اینستاگرام (آنلاین؟ آماده؟) بی‌آنکه خطا پرتاب شود.
+
+    خروجی: dict.
+    """
     out = {"crawl": {"known": False, "online": False, "ready": False, "message": ""}, "instagram": {"known": False, "online": False, "ready": False, "message": ""}}
     try:
         from apps.compute import services as SV
@@ -121,6 +147,11 @@ def _node_status() -> dict:
 
 
 def _engines_state() -> dict:
+    """وضعیتِ «engines»
+
+    خروجی: dict.
+    مدل‌ها ⇐ خواندن: ProviderConfig.
+    """
     from apps.growth_engine.discovery.models import ProviderConfig
 
     row = ProviderConfig.objects.filter(provider="crawler_engines").first()
@@ -134,7 +165,19 @@ def _engines_state() -> dict:
 
 
 class MetaView(FinderView):
+    """فراداده‌یِ یابنده: انواعِ ماموریت، منبع‌ها، مرحله‌ها و پیش‌تنظیم‌ها.
+
+    متدها: get.
+    مسیر: GET /api/v1/growth/finder/meta/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/finder/meta/.
+        ورودی: request؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: Store.
+        فراخوانی می‌کند: _node_status, _engines_state.
+        """
         from apps.stores.models import Store
 
         sets = GrowthSettings.load()
@@ -158,9 +201,22 @@ class NeshanKeyView(FinderView):
     """The owner's Neshan API key (the one source that needs a key). Stored in the provider settings; the key itself is never returned or logged."""
 
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/finder/neshan-key/.
+        ورودی: request؛ خروجی: Response(…).
+        """
         return Response({"set": bool(neshan.api_key())})
 
     def put(self, request):
+        """پاسخ به درخواستِ PUT
+
+        مسیر: PUT /api/v1/growth/finder/neshan-key/.
+        ورودی: request؛ خروجی: Response(…) | _bad(…).
+        مدل‌ها ⇐ نوشتن: ProviderConfig.
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: _bad.
+        """
         from apps.growth_engine.discovery.models import ProviderConfig
 
         key = str(request.data.get("api_key") or "").strip()
@@ -173,6 +229,13 @@ class NeshanKeyView(FinderView):
         return Response({"set": True})
 
     def delete(self, request):
+        """پاسخ به درخواستِ DELETE
+
+        مسیر: DELETE /api/v1/growth/finder/neshan-key/.
+        ورودی: request؛ خروجی: Response(…).
+        مدل‌ها ⇐ نوشتن: ProviderConfig.
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         from apps.growth_engine.discovery.models import ProviderConfig
 
         ProviderConfig.objects.filter(provider=neshan.PROVIDER_KEY).update(secrets={}, enabled=False)
@@ -186,6 +249,12 @@ class EnginesProbeView(FinderView):
     throttle_classes = [GrowthBulkThrottle]
 
     def post(self, request):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/growth/finder/engines/probe/.
+        ورودی: request؛ خروجی: Response(…).
+        فراخوانی می‌کند: _engines_state.
+        """
         from apps.growth_engine.discovery.models import ProviderConfig
 
         fetcher = fetch.make_fetcher(read_timeout=20.0, domain_delay=2.0)
@@ -202,13 +271,31 @@ class EnginesProbeView(FinderView):
 
 
 class MissionListView(FinderView):
+    """فهرستِ ماموریت‌ها (GET) و ساختِ ماموریت (POST).
+
+    متدها: get, post.
+    مسیر: GET / POST /api/v1/growth/finder/missions/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/finder/missions/.
+        ورودی: request؛ خروجی: get_paginated_response(…).
+        مدل‌ها ⇐ خواندن: CrawlMission.
+        فراخوانی می‌کند: mission_dict.
+        """
         qs = CrawlMission.objects.select_related("store").filter(is_archived=request.query_params.get("archived") == "1")
         paginator = GrowthPagination()
         page = paginator.paginate_queryset(qs, request, view=self)
         return paginator.get_paginated_response([mission_dict(m) for m in page])
 
     def post(self, request):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/growth/finder/missions/.
+        ورودی: request؛ خروجی: Response(…) | validation_response(…).
+        فراخوانی می‌کند: mission_dict.
+        """
         try:
             mission = missions.create_mission(request.data, request.user)
         except ValidationFailed as exc:
@@ -217,7 +304,18 @@ class MissionListView(FinderView):
 
 
 class MissionFromPresetView(FinderView):
+    """ساختِ ماموریت از روی یک پیش‌تنظیم (POST).
+
+    متدها: post.
+    مسیر: POST /api/v1/growth/finder/missions/from-preset/.
+    """
     def post(self, request):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/growth/finder/missions/from-preset/.
+        ورودی: request؛ خروجی: Response(…) | validation_response(…).
+        فراخوانی می‌کند: mission_dict, run_dict.
+        """
         try:
             mission = missions.create_from_preset(str(request.data.get("preset") or ""), request.user, request.data.get("overrides") if isinstance(request.data.get("overrides"), dict) else None)
             run = missions.start_run(mission, request.user, trigger=CrawlRun.Trigger.PRESET) if request.data.get("start") else None
@@ -227,10 +325,28 @@ class MissionFromPresetView(FinderView):
 
 
 class MissionDetailView(FinderView):
+    """خواندن/ویرایش/حذفِ یک ماموریت.
+
+    متدها: get, patch, delete.
+    مسیر: DELETE / GET / PATCH /api/v1/growth/finder/missions/<int:pk>/.
+    """
     def get(self, request, pk):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/finder/missions/<int:pk>/.
+        ورودی: request, pk؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: CrawlMission.
+        فراخوانی می‌کند: mission_dict.
+        """
         return Response(mission_dict(get_object_or_404(CrawlMission.objects.select_related("store"), pk=pk)))
 
     def patch(self, request, pk):
+        """پاسخ به درخواستِ PATCH
+
+        مسیر: PATCH /api/v1/growth/finder/missions/<int:pk>/.
+        ورودی: request, pk؛ خروجی: Response(…) | validation_response(…).
+        فراخوانی می‌کند: mission_dict.
+        """
         mission = get_object_or_404(CrawlMission, pk=pk)
         try:
             mission = missions.update_mission(mission, request.data)
@@ -239,6 +355,12 @@ class MissionDetailView(FinderView):
         return Response(mission_dict(mission))
 
     def delete(self, request, pk):
+        """پاسخ به درخواستِ DELETE
+
+        مسیر: DELETE /api/v1/growth/finder/missions/<int:pk>/.
+        ورودی: request, pk؛ خروجی: Response(…) | _bad(…).
+        فراخوانی می‌کند: _bad.
+        """
         mission = get_object_or_404(CrawlMission, pk=pk)
         if missions.active_run(mission):
             return _bad("running", "این مأموریت اجرای فعال دارد؛ اول آن را لغو کنید.", status.HTTP_409_CONFLICT)
@@ -247,7 +369,18 @@ class MissionDetailView(FinderView):
 
 
 class MissionRunView(FinderView):
+    """شروعِ یک اجرای ماموریت (POST).
+
+    متدها: post.
+    مسیر: POST /api/v1/growth/finder/missions/<int:pk>/run/.
+    """
     def post(self, request, pk):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/growth/finder/missions/<int:pk>/run/.
+        ورودی: request, pk؛ خروجی: Response(…) | validation_response(…).
+        فراخوانی می‌کند: run_dict.
+        """
         mission = get_object_or_404(CrawlMission, pk=pk)
         try:
             run = missions.start_run(mission, request.user)
@@ -260,7 +393,19 @@ class MissionRunView(FinderView):
 
 
 class RunListView(FinderView):
+    """فهرستِ اجراها.
+
+    متدها: get.
+    مسیر: GET /api/v1/growth/finder/runs/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/finder/runs/.
+        ورودی: request؛ خروجی: get_paginated_response(…).
+        مدل‌ها ⇐ خواندن: CrawlRun.
+        فراخوانی می‌کند: run_dict.
+        """
         qs = CrawlRun.objects.select_related("mission")
         if request.query_params.get("mission", "").isdigit():
             qs = qs.filter(mission_id=int(request.query_params["mission"]))
@@ -272,7 +417,19 @@ class RunListView(FinderView):
 
 
 class RunDetailView(FinderView):
+    """جزئیاتِ یک اجرا (شمارنده‌ها و وضعیت).
+
+    متدها: get.
+    مسیر: GET /api/v1/growth/finder/runs/<int:pk>/.
+    """
     def get(self, request, pk):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/finder/runs/<int:pk>/.
+        ورودی: request, pk؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: CrawlRun، CrawlTask، CrawlCandidate، CrawlLog.
+        فراخوانی می‌کند: run_dict.
+        """
         run = get_object_or_404(CrawlRun.objects.select_related("mission"), pk=pk)
         by_source: dict[str, dict[str, int]] = {}
         for source, st, n in CrawlTask.objects.filter(run=run).values_list("source", "status").annotate(n=Count("id")):
@@ -284,7 +441,18 @@ class RunDetailView(FinderView):
 
 
 class RunLogsView(FinderView):
+    """لاگ‌های یک اجرا.
+
+    متدها: get.
+    مسیر: GET /api/v1/growth/finder/runs/<int:pk>/logs/.
+    """
     def get(self, request, pk):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/finder/runs/<int:pk>/logs/.
+        ورودی: request, pk؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: CrawlLog.
+        """
         run = get_object_or_404(CrawlRun, pk=pk)
         after = int(request.query_params["after"]) if request.query_params.get("after", "").isdigit() else 0
         rows = list(CrawlLog.objects.filter(run=run, id__gt=after).order_by("id")[:200].values("id", "level", "message", "created_at"))
@@ -292,7 +460,19 @@ class RunLogsView(FinderView):
 
 
 class RunTasksView(FinderView):
+    """کارهای (task) یک اجرا.
+
+    متدها: get.
+    مسیر: GET /api/v1/growth/finder/runs/<int:pk>/tasks/.
+    """
     def get(self, request, pk):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/finder/runs/<int:pk>/tasks/.
+        ورودی: request, pk؛ خروجی: get_paginated_response(…).
+        مدل‌ها ⇐ خواندن: CrawlTask.
+        فراخوانی می‌کند: task_dict.
+        """
         run = get_object_or_404(CrawlRun, pk=pk)
         qs = CrawlTask.objects.filter(run=run)
         for param in ("status", "source", "stage"):
@@ -307,6 +487,13 @@ class RunActionView(FinderView):
     """POST runs/<id>/<action>/ where action is pause | resume | cancel | sync-node."""
 
     def post(self, request, pk, action):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/growth/finder/runs/<int:pk>/<str:action>/.
+        ورودی: request, pk, action؛ خروجی: Response(…) | validation_response(…) | _bad(…).
+        مدل‌ها ⇐ خواندن: CrawlRun.
+        فراخوانی می‌کند: run_dict, _bad.
+        """
         run = get_object_or_404(CrawlRun.objects.select_related("mission"), pk=pk)
         try:
             if action == "pause":
@@ -328,7 +515,17 @@ class RunActionView(FinderView):
 
 
 class ResultListView(FinderView):
+    """نتیجه‌های خزش با فیلتر.
+
+    متدها: get.
+    مسیر: GET /api/v1/growth/finder/results/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/finder/results/.
+        ورودی: request؛ خروجی: get_paginated_response(…).
+        """
         qs = results.order(results.filter_findings(results.base_queryset(request.query_params), request.query_params), request.query_params.get("ordering"))
         paginator = GrowthPagination()
         page = paginator.paginate_queryset(results.with_prefetch(qs), request, view=self)
@@ -336,15 +533,35 @@ class ResultListView(FinderView):
 
 
 class ResultMapView(FinderView):
+    """نتیجه‌ها برای نمایش روی نقشه.
+
+    متدها: get.
+    مسیر: GET /api/v1/growth/finder/results/map/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/finder/results/map/.
+        ورودی: request؛ خروجی: Response(…).
+        """
         qs = results.filter_findings(results.base_queryset(request.query_params), request.query_params)
         return Response(results.map_points(qs.order_by("-score")))
 
 
 class ResultExportView(FinderView):
+    """خروجیِ نتیجه‌ها (CSV).
+
+    متدها: get.
+    مسیر: GET /api/v1/growth/finder/results/export/.
+    """
     throttle_classes = [GrowthExportThrottle]
 
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/finder/results/export/.
+        ورودی: request؛ خروجی: response.
+        """
         qs = results.order(results.filter_findings(results.base_queryset(request.query_params), request.query_params), request.query_params.get("ordering"))
         response = StreamingHttpResponse(results.stream_csv(qs), content_type="text/csv; charset=utf-8")
         response["Content-Disposition"] = f'attachment; filename="moshtari-yab-{date.today().isoformat()}.csv"'
@@ -355,6 +572,11 @@ class ResultSummaryView(FinderView):
     """Counts for the header of the results page: per level, per stage, per source."""
 
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/finder/results/summary/.
+        ورودی: request؛ خروجی: Response(…).
+        """
         qs = results.filter_findings(results.base_queryset(request.query_params), request.query_params)
         by_level = dict(qs.values_list("level").annotate(n=Count("id")))
         by_status = dict(qs.values_list("lead__status").annotate(n=Count("id")))
@@ -367,7 +589,17 @@ class ResultSummaryView(FinderView):
 
 
 class PipelineView(FinderView):
+    """قیفِ مرحله‌های سرنخ‌ها.
+
+    متدها: get.
+    مسیر: GET /api/v1/growth/finder/pipeline/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/finder/pipeline/.
+        ورودی: request؛ خروجی: Response(…).
+        """
         mission = request.query_params.get("mission")
         return Response(pipeline.board(
             mission_id=int(mission) if mission and mission.isdigit() else None, q=request.query_params.get("q", ""), scope=request.query_params.get("scope", "finder"),
@@ -376,7 +608,17 @@ class PipelineView(FinderView):
 
 
 class LeadStageView(FinderView):
+    """تغییرِ مرحلهٔ یک سرنخ.
+
+    متدها: post.
+    مسیر: POST /api/v1/growth/finder/leads/<int:pk>/stage/.
+    """
     def post(self, request, pk):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/growth/finder/leads/<int:pk>/stage/.
+        ورودی: request, pk؛ خروجی: Response(…) | validation_response(…).
+        """
         lead = get_object_or_404(Lead, pk=pk)
         try:
             lead = pipeline.move(lead, str(request.data.get("stage") or ""), request.user)
@@ -386,13 +628,33 @@ class LeadStageView(FinderView):
 
 
 class ReminderListView(FinderView):
+    """فهرستِ یادآورها.
+
+    متدها: get.
+    مسیر: GET /api/v1/growth/finder/reminders/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/finder/reminders/.
+        ورودی: request؛ خروجی: Response(…).
+        """
         lead_id = request.query_params.get("lead")
         return Response(pipeline.reminders(when=request.query_params.get("when", "open"), lead_id=int(lead_id) if lead_id and lead_id.isdigit() else None))
 
 
 class LeadReminderCreateView(FinderView):
+    """ساختِ یادآور برای یک سرنخ.
+
+    متدها: post.
+    مسیر: POST /api/v1/growth/finder/leads/<int:pk>/reminders/.
+    """
     def post(self, request, pk):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/growth/finder/leads/<int:pk>/reminders/.
+        ورودی: request, pk؛ خروجی: Response(…) | validation_response(…).
+        """
         lead = get_object_or_404(Lead, pk=pk)
         try:
             reminder = pipeline.add_reminder(lead, request.data, request.user)
@@ -402,7 +664,18 @@ class LeadReminderCreateView(FinderView):
 
 
 class ReminderDetailView(FinderView):
+    """ویرایش/حذفِ یک یادآور.
+
+    متدها: patch, delete.
+    مسیر: DELETE / PATCH /api/v1/growth/finder/reminders/<int:pk>/.
+    """
     def patch(self, request, pk):
+        """پاسخ به درخواستِ PATCH
+
+        مسیر: PATCH /api/v1/growth/finder/reminders/<int:pk>/.
+        ورودی: request, pk؛ خروجی: Response(…) | validation_response(…).
+        مدل‌ها ⇐ خواندن: LeadReminder.
+        """
         reminder = get_object_or_404(LeadReminder.objects.select_related("lead"), pk=pk)
         try:
             reminder = pipeline.update_reminder(reminder, request.data, request.user)
@@ -411,6 +684,12 @@ class ReminderDetailView(FinderView):
         return Response(pipeline.reminder_dict(reminder))
 
     def delete(self, request, pk):
+        """پاسخ به درخواستِ DELETE
+
+        مسیر: DELETE /api/v1/growth/finder/reminders/<int:pk>/.
+        ورودی: request, pk؛ خروجی: Response(…).
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         get_object_or_404(LeadReminder, pk=pk).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -419,9 +698,21 @@ class ReminderDetailView(FinderView):
 
 
 class DraftGenerateView(FinderView):
+    """تولیدِ پیش‌نویسِ پیام برای سرنخ‌ها.
+
+    متدها: post.
+    مسیر: POST /api/v1/growth/finder/missions/<int:pk>/drafts/.
+    """
     throttle_classes = [GrowthBulkThrottle]
 
     def post(self, request, pk):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/growth/finder/missions/<int:pk>/drafts/.
+        ورودی: request, pk؛ خروجی: Response(…) | validation_response(…) | _bad(…).
+        مدل‌ها ⇐ خواندن: CrawlMission، CrawlFinding.
+        فراخوانی می‌کند: _bad.
+        """
         mission = get_object_or_404(CrawlMission.objects.select_related("store"), pk=pk)
         lead_ids = request.data.get("lead_ids") or []
         if request.data.get("top"):  # «بهترین N لید»
@@ -438,7 +729,18 @@ class DraftGenerateView(FinderView):
 
 
 class DraftListView(FinderView):
+    """فهرستِ پیش‌نویس‌ها.
+
+    متدها: get.
+    مسیر: GET /api/v1/growth/finder/drafts/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/finder/drafts/.
+        ورودی: request؛ خروجی: resp.
+        مدل‌ها ⇐ خواندن: OutreachDraft.
+        """
         qs = OutreachDraft.objects.select_related("lead", "item", "mission")
         for param, field in (("mission", "mission_id"), ("lead", "lead_id")):
             if request.query_params.get(param, "").isdigit():
@@ -455,7 +757,18 @@ class DraftListView(FinderView):
 
 
 class DraftDetailView(FinderView):
+    """ویرایشِ یک پیش‌نویس.
+
+    متدها: patch.
+    مسیر: PATCH /api/v1/growth/finder/drafts/<int:pk>/.
+    """
     def patch(self, request, pk):
+        """پاسخ به درخواستِ PATCH
+
+        مسیر: PATCH /api/v1/growth/finder/drafts/<int:pk>/.
+        ورودی: request, pk؛ خروجی: Response(…) | validation_response(…).
+        مدل‌ها ⇐ خواندن: OutreachDraft.
+        """
         draft = get_object_or_404(OutreachDraft.objects.select_related("lead", "mission", "item"), pk=pk)
         try:
             draft = draft_service.edit(draft, body=request.data.get("body"), subject=request.data.get("subject"))
@@ -468,6 +781,13 @@ class DraftActionView(FinderView):
     """POST drafts/<id>/<action>/ - approve | reject | queue | sent (manual channels)."""
 
     def post(self, request, pk, action):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/growth/finder/drafts/<int:pk>/<str:action>/.
+        ورودی: request, pk, action؛ خروجی: Response(…) | validation_response(…) | _bad(…).
+        مدل‌ها ⇐ خواندن: OutreachDraft.
+        فراخوانی می‌کند: _bad.
+        """
         draft = get_object_or_404(OutreachDraft.objects.select_related("lead", "mission", "item"), pk=pk)
         fn = {"approve": draft_service.approve, "reject": draft_service.reject, "queue": draft_service.queue, "sent": draft_service.mark_sent_manually}.get(action)
         if fn is None:
@@ -480,9 +800,21 @@ class DraftActionView(FinderView):
 
 
 class DraftBulkView(FinderView):
+    """عملیاتِ دسته‌ایِ پیش‌نویس‌ها (تأیید/رد/…).
+
+    متدها: post.
+    مسیر: POST /api/v1/growth/finder/drafts/bulk/.
+    """
     throttle_classes = [GrowthBulkThrottle]
 
     def post(self, request):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/growth/finder/drafts/bulk/.
+        ورودی: request؛ خروجی: Response(…) | _bad(…).
+        مدل‌ها ⇐ خواندن: OutreachDraft.
+        فراخوانی می‌کند: _bad.
+        """
         ids = [int(i) for i in (request.data.get("ids") or []) if str(i).isdigit()][:200]
         action = str(request.data.get("action") or "")
         fn = {"approve": draft_service.approve, "reject": draft_service.reject, "queue": draft_service.queue}.get(action)
@@ -499,5 +831,16 @@ class DraftBulkView(FinderView):
 
 
 class NodeStatusView(FinderView):
+    """وضعیتِ نودِ پردازش (روشن/خاموش) برای کارهای نیازمندِ مرورگر.
+
+    متدها: get.
+    مسیر: GET /api/v1/growth/finder/node/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/finder/node/.
+        ورودی: request؛ خروجی: Response(…).
+        فراخوانی می‌کند: _node_status.
+        """
         return Response(_node_status())

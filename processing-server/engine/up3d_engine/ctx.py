@@ -7,7 +7,16 @@ from mathutils import Matrix, Quaternion, Vector
 
 
 class Context:
+    """زمینهٔ ساختِ صحنه (مجموعه‌ها، seed، ماتریسِ سطح، نگه‌داشتنِ محصول).
+
+    متدها: coll, seed, surface_matrix, holding, begin_hold, end_hold, set_energy, energy_at,
+    energy_peaks, warn.
+    """
     def __init__(self, compiled, out_dir):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: compiled, out_dir.
+        """
         self.c = compiled
         self.out = out_dir
         self.fps = compiled['fps']
@@ -27,6 +36,10 @@ class Context:
         self.energy = {}        # actor -> {frame: 0..1}
 
     def coll(self, name):
+        """تابعِ «coll»
+
+        ورودی: name؛ خروجی: مقدار.
+        """
         if name not in self._colls:
             c = bpy.data.collections.new(name)
             self.root_coll.children.link(c)
@@ -34,10 +47,18 @@ class Context:
         return self._colls[name]
 
     def seed(self, key):
+        """بذرگذاری (متدِ «seed»)
+
+        ورودی: key؛ خروجی: مقدار.
+        """
         return int(hashlib.md5(str(key).encode()).hexdigest()[:6], 16) / float(0xFFFFFF) * 10.0
 
     # ── محیط
     def surface_matrix(self, sid):
+        """تابعِ «surface matrix»
+
+        ورودی: sid؛ خروجی: Matrix.LocRotScale(…).
+        """
         sp = self.c['environment']['surfaces'][sid]
         if sp.get('rot'):
             from mathutils import Euler
@@ -61,11 +82,19 @@ class Context:
         return None
 
     def begin_hold(self, pid, actor, side, f_grasp, gp):
+        """تابعِ «begin hold»
+
+        ورودی: pid, actor, side, f_grasp, gp.
+        """
         self._holding.setdefault((actor, side), []).append([f_grasp, None, pid])
         self.products[pid].holds.append({'actor': actor, 'side': side, 'f_grasp': f_grasp, 'f_release': None,
                                          'gp': gp, 'release_world': None})
 
     def end_hold(self, pid, f_release, release_world, surface_id):
+        """تابعِ «end hold»
+
+        ورودی: pid, f_release, release_world, surface_id.
+        """
         for spans in self._holding.values():
             for sp in spans:
                 if sp[2] == pid and sp[1] is None:
@@ -79,15 +108,27 @@ class Context:
 
     # ── صدا
     def set_energy(self, actor, segments):
+        """تنظیمِ «energy»
+
+        ورودی: actor, segments.
+        """
         d = self.energy.setdefault(actor, {})
         for seg in segments or []:
             for i, v in enumerate(seg['values']):
                 d[seg['f0'] + i] = max(v, d.get(seg['f0'] + i, 0.0))
 
     def energy_at(self, actor, frame):
+        """تابعِ «energy at»
+
+        ورودی: actor, frame؛ خروجی: get(…).
+        """
         return self.energy.get(actor, {}).get(int(frame), 0.0)
 
     def energy_peaks(self, actor, f0, f1, min_gap=12, thresh=0.55):
+        """قله‌های انرژیِ صوتیِ یک بازیگر را در بازهٔ فریم (با حداقل فاصله و آستانه) برمی‌گرداند.
+
+        ورودی: actor, f0, f1, min_gap=12, thresh=0.55؛ خروجی: peaks.
+        """
         e = self.energy.get(actor, {})
         if not e:
             # بی‌صدا: از بازه‌های گفتار در compiled
@@ -109,4 +150,8 @@ class Context:
         return peaks
 
     def warn(self, msg):
+        """تابعِ «warn»
+
+        ورودی: msg.
+        """
         self.report['warnings'].append(msg)

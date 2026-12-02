@@ -1,4 +1,6 @@
-"""The funnel, computed from real events.
+"""قیفِ بازاریابی از روی رویدادهای واقعی.
+
+The funnel, computed from real events.
 
 The marketing spec asks a specific question:
 
@@ -27,6 +29,12 @@ from .models import Lead
 
 
 def _sessions(name: str, since) -> set[str]:
+    """تابعِ «sessions»
+
+    ورودی: name, since؛ خروجی: set[str].
+    مدل‌ها ⇐ خواندن: Event.
+    فراخوانی‌شده از: همین فایل: funnel, by_channel.
+    """
     return set(
         Event.objects.filter(name=name, created_at__gte=since)
         .values_list("session", flat=True)
@@ -143,6 +151,12 @@ def by_channel(days: int = 30, limit: int = 10) -> list[dict]:
 
 
 def top_pages(days: int = 30, limit: int = 15) -> list[dict]:
+    """تابعِ «top pages»
+
+    ورودی: days=30, limit=15؛ خروجی: list[dict].
+    مدل‌ها ⇐ خواندن: Event.
+    فراخوانی‌شده از: فایل‌های دیگر: marketing/admin.py.
+    """
     since = timezone.now() - timedelta(days=days)
     return list(
         Event.objects.filter(name=Event.Name.PAGE_VIEW, created_at__gte=since)

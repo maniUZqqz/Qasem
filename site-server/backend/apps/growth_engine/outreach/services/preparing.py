@@ -1,4 +1,7 @@
-"""Preparing items: fetch the lead's contact page, decide whether its form may be submitted, store the dry run.
+"""آماده‌سازیِ موردها: صفحهٔ تماسِ سرنخ را می‌گیرد، تصمیم می‌گیرد فرمش قابلِ ارسال هست یا نه و
+اجرای آزمایشی را ذخیره می‌کند.
+
+Preparing items: fetch the lead's contact page, decide whether its form may be submitted, store the dry run.
 
 ``analyse`` (no database writes) is shared with the send job, which runs it again on a FRESH copy of the page right before
 posting. The prepare job (``run_prepare``) walks the items of a campaign with the same per-item transaction + counters +
@@ -40,6 +43,11 @@ def make_fetcher() -> SafeFetcher:
 
 
 def sender_identity(settings_obj: GrowthSettings) -> SenderIdentity:
+    """تابعِ «sender identity»
+
+    ورودی: settings_obj؛ خروجی: SenderIdentity.
+    فراخوانی‌شده از: همین فایل: analyse.
+    """
     return SenderIdentity(
         name=settings_obj.sender_name, company=settings_obj.sender_company, phone=settings_obj.sender_phone,
         email=settings_obj.sender_email, website=settings_obj.sender_website,
@@ -48,6 +56,10 @@ def sender_identity(settings_obj: GrowthSettings) -> SenderIdentity:
 
 @dataclass
 class Analysis:
+    """ساختارِ دادهٔ «Analysis» (dataclass)
+
+    متدها: eligible.
+    """
     plan: FormPlan | None
     code: str = ""  # "" = eligible, else the reason code
     text: str = ""
@@ -55,6 +67,10 @@ class Analysis:
 
     @property
     def eligible(self) -> bool:
+        """ویژگیِ محاسبه‌شدهٔ «eligible» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: bool.
+        """
         return self.plan is not None and self.plan.eligible and not self.code
 
 
@@ -114,6 +130,12 @@ def prepare_item(item: OutreachItem, fetcher: SafeFetcher, settings_obj: GrowthS
     analysis = analyse(item, fetcher, settings_obj)  # the slow part: no transaction is open
 
     def store() -> None:
+        """ذخیره (متدِ «store»)
+
+        خروجی: None.
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: store_analysis.
+        """
         with transaction.atomic():
             store_analysis(item, analysis)
             item.save()
@@ -158,6 +180,11 @@ def _prepare_other_channel(item: OutreachItem, settings_obj: GrowthSettings) -> 
     item.fingerprint = fingerprint.compute(item)
 
     def store() -> None:
+        """ذخیره (متدِ «store»)
+
+        خروجی: None.
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         with transaction.atomic():
             item.save()
 
@@ -188,11 +215,22 @@ def create_prepare_job(campaign: Campaign, user=None) -> OutreachJob:
 
 
 def _bump(job_id: int, index: int, **counters: int) -> None:
+    """افزایش (متدِ «bump»)
+
+    ورودی: job_id, index, **counters؛ خروجی: None.
+    مدل‌ها ⇐ نوشتن: OutreachJob.
+    اثر جانبی: نوشتن در دیتابیس.
+    """
     updates = {name: F(name) + n for name, n in counters.items()}
     OutreachJob.objects.filter(pk=job_id).update(processed_items=F("processed_items") + 1, cursor=index, heartbeat_at=timezone.now(), **updates)
 
 
 def _stop_requested(job_id: int) -> bool:
+    """توقفِ «requested»
+
+    ورودی: job_id؛ خروجی: bool.
+    مدل‌ها ⇐ خواندن: OutreachJob.
+    """
     row = OutreachJob.objects.filter(pk=job_id).values_list("cancel_requested", "status").first()
     return bool(row and (row[0] or row[1] == OutreachJob.Status.CANCELLED))
 

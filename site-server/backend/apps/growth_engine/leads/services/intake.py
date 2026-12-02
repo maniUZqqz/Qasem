@@ -1,4 +1,6 @@
-"""Putting a ``LeadDraft`` into the database: create a lead, or merge into an existing one.
+"""گذاشتنِ LeadDraft در دیتابیس: ساختِ سرنخِ تازه یا ادغام در سرنخِ موجود.
+
+Putting a ``LeadDraft`` into the database: create a lead, or merge into an existing one.
 
 The rules that matter:
 
@@ -44,12 +46,17 @@ class DuplicateError(Exception):
     """The draft's identifiers already belong to existing lead(s)."""
 
     def __init__(self, matches: list[DuplicateMatch]):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: matches.
+        """
         super().__init__("duplicate lead")
         self.matches = matches
 
 
 @dataclass
 class SourceInfo:
+    """ساختارِ دادهٔ «SourceInfo» (dataclass)"""
     provider: str
     source_ref: str = provenance.MANUAL
     source_url: str = ""
@@ -59,6 +66,10 @@ class SourceInfo:
 
 @dataclass
 class FieldDecision:
+    """ساختارِ دادهٔ «FieldDecision» (dataclass)
+
+    متدها: label.
+    """
     field: str
     existing: object
     incoming: object
@@ -66,11 +77,16 @@ class FieldDecision:
 
     @property
     def label(self) -> str:
+        """ویژگیِ محاسبه‌شدهٔ «label» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: str.
+        """
         return FIELD_LABELS_FA.get(self.field, self.field)
 
 
 @dataclass
 class MergePlan:
+    """ساختارِ دادهٔ «MergePlan» (dataclass)"""
     decisions: list[FieldDecision] = field(default_factory=list)
     new_contacts: list[ContactDraft] = field(default_factory=list)
     known_contacts: list[ContactDraft] = field(default_factory=list)  # already on this lead
@@ -80,6 +96,7 @@ class MergePlan:
 
 @dataclass
 class MergeResult:
+    """ساختارِ دادهٔ «MergeResult» (dataclass)"""
     lead: Lead
     filled: list[str] = field(default_factory=list)
     overwritten: list[str] = field(default_factory=list)
@@ -91,6 +108,10 @@ class MergeResult:
 
 
 def _actor(actor):
+    """تابعِ «actor»
+
+    ورودی: actor؛ خروجی: actor.
+    """
     return actor if actor is not None and getattr(actor, "is_authenticated", False) else None
 
 
@@ -99,6 +120,11 @@ SEARCH_PROVIDERS = ("osm_overpass", "brave_search", "google_cse", "crawl_osm", "
 
 
 def _origin_for(provider: str) -> str:
+    """تابعِ «origin for»
+
+    ورودی: provider؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: _insert.
+    """
     if provider in SEARCH_PROVIDERS:
         return LeadOrigin.SEARCH
     return provider if provider in LeadOrigin.values else LeadOrigin.MANUAL
@@ -125,6 +151,14 @@ def create_from_draft(draft: LeadDraft, source: SourceInfo, actor=None) -> Lead:
 
 
 def _insert(draft: LeadDraft, source: SourceInfo, actor) -> Lead:
+    """یک پیش‌نویسِ سرنخ (draft) را به‌صورتِ Lead جدید با راه‌های تماس، منبع و یادداشتِ ورود ذخیره
+    می‌کند.
+
+    ورودی: draft, source, actor؛ خروجی: Lead.
+    مدل‌ها ⇐ نوشتن: ContactPoint، LeadSource، LeadNote.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _create_profile, _origin_for, _contact_row.
+    """
     ref = source.source_ref
     actor_id = actor.pk if actor else None
     website = draft.website
@@ -183,6 +217,11 @@ def _insert(draft: LeadDraft, source: SourceInfo, actor) -> Lead:
 
 
 def _contact_row(lead: Lead, contact: ContactDraft, ref: str, primary: bool) -> ContactPoint:
+    """ردیفِ «contact»
+
+    ورودی: lead, contact, ref, primary؛ خروجی: ContactPoint.
+    فراخوانی‌شده از: همین فایل: _insert.
+    """
     return ContactPoint(
         lead=lead, kind=contact.kind, value=contact.value, normalized=contact.normalized, label=contact.label,
         is_primary=primary, source_ref=contact.source_ref or ref, source_url=contact.source_url,
@@ -191,6 +230,13 @@ def _contact_row(lead: Lead, contact: ContactDraft, ref: str, primary: bool) -> 
 
 
 def _create_profile(lead: Lead, profile: dict, ref: str, actor_id) -> BusinessProfile:
+    """ایجادِ «profile»
+
+    ورودی: lead, profile, ref, actor_id؛ خروجی: BusinessProfile.
+    مدل‌ها ⇐ نوشتن: BusinessProfile.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: همین فایل: _insert.
+    """
     prov: dict = {}
     for name in profile:
         provenance.stamp(prov, name, ref, actor_id)
@@ -201,12 +247,20 @@ def _create_profile(lead: Lead, profile: dict, ref: str, actor_id) -> BusinessPr
 
 
 def _same(name: str, existing, incoming) -> bool:
+    """تابعِ «same»
+
+    ورودی: name, existing, incoming؛ خروجی: bool.
+    """
     if isinstance(existing, str) and isinstance(incoming, str):
         return nz.search_key(existing) == nz.search_key(incoming)
     return existing == incoming
 
 
 def _website_same(existing: str, incoming: ContactDraft) -> bool:
+    """تابعِ «website same»
+
+    ورودی: existing, incoming؛ خروجی: bool.
+    """
     try:
         return nz.clean_url(existing).identity == incoming.normalized
     except nz.NormalizationError:
@@ -214,6 +268,10 @@ def _website_same(existing: str, incoming: ContactDraft) -> bool:
 
 
 def _instagram_same(existing: str, incoming: ContactDraft) -> bool:
+    """تابعِ «instagram same»
+
+    ورودی: existing, incoming؛ خروجی: bool.
+    """
     try:
         return nz.parse_instagram(existing).handle == incoming.normalized
     except nz.NormalizationError:
@@ -358,6 +416,13 @@ def merge_draft_into(
 
 
 def _merge_profile(lead: Lead, draft: LeadDraft, changes: dict, result: MergeResult, ref: str, actor_id):
+    """پروفایلِ پیش‌نویس را بدونِ بازنویسیِ دادهٔ دستی در پروفایلِ موجود ادغام و تغییرها را ثبت می‌کند.
+
+    ورودی: lead, draft, changes, result, ref, actor_id؛ خروجی: profile | None.
+    مدل‌ها ⇐ نوشتن: BusinessProfile.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: همین فایل: merge_draft_into.
+    """
     list_additions = {
         name: [v for v in draft.profile.get(name, []) if v]
         for name in LIST_PROFILE_FIELDS

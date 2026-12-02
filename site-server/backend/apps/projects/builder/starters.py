@@ -4,6 +4,10 @@ from .clean import new_block as B
 
 
 def _section(*children, bg=None, py=None, align=None, full=False):
+    """تابعِ «section»
+
+    ورودی: *children, bg=None, py=None, align=None, full=False؛ خروجی: B(…).
+    """
     d = {}
     if bg:
         d['bg'] = bg
@@ -15,14 +19,28 @@ def _section(*children, bg=None, py=None, align=None, full=False):
 
 
 def _cols(*cols, ratio='equal', gap=32, valign='center'):
+    """تابعِ «cols»
+
+    ورودی: *cols, ratio='equal', gap=32, valign='center'؛ خروجی: B(…).
+    """
     return B('columns', children=[B('column', children=list(c)) for c in cols], count=len(cols), ratio=ratio, gap=gap, valign=valign)
 
 
 def _center(text, level=2):
+    """تابعِ «center»
+
+    ورودی: text, level=2؛ خروجی: B(…).
+    فراخوانی‌شده از: همین فایل: home_shop.
+    """
     return B('heading', text=text, level=level, style={'d': {'align': 'center'}})
 
 
 def home(ctx=None):
+    """تابعِ «home»
+
+    ورودی: ctx=None؛ خروجی: list.
+    فراخوانی می‌کند: _section, _cols.
+    """
     return [
         B('hero', title='کسب‌وکارت را با یک سایتِ خوب شروع کن',
           subtitle='این متن نمونه است. روی هر نوشته بزن و متنِ خودت را بنویس؛ رنگ‌ها را هم از «پوسته» عوض کن.',
@@ -43,6 +61,11 @@ def home(ctx=None):
 
 
 def about(ctx=None):
+    """تابعِ «about»
+
+    ورودی: ctx=None؛ خروجی: list.
+    فراخوانی می‌کند: _section, _cols.
+    """
     return [
         B('hero', eyebrow='دربارهٔ ما', title='ما که هستیم و چرا این کار را می‌کنیم',
           subtitle='در یک جمله بگو مأموریتت چیست.', btn1='', btn2=''),
@@ -62,6 +85,11 @@ def about(ctx=None):
 
 
 def contact(ctx=None):
+    """تابعِ «contact»
+
+    ورودی: ctx=None؛ خروجی: list.
+    فراخوانی می‌کند: _section, _cols.
+    """
     return [
         _section(
             B('heading', text='تماس با ما', level=1, style={'d': {'align': 'center'}}),
@@ -80,6 +108,11 @@ def contact(ctx=None):
 
 
 def shop(ctx=None):
+    """صفحهٔ شروعِ «فروشگاه» با بخش‌های آماده (متن‌های فارسیِ نمونه).
+
+    ورودی: ctx=None؛ خروجی: list.
+    فراخوانی می‌کند: ref_has, _section.
+    """
     model = ''
     fields = []
     add = False
@@ -107,10 +140,20 @@ def shop(ctx=None):
 
 
 def ref_has(ctx, model):
+    """تابعِ «ref has»
+
+    ورودی: ctx, model؛ خروجی: bool(…).
+    فراخوانی‌شده از: همین فایل: shop.
+    """
     return bool(model and model in ctx.models)
 
 
 def home_shop(ctx=None):
+    """تابعِ «home shop»
+
+    ورودی: ctx=None؛ خروجی: list.
+    فراخوانی می‌کند: _section, _center, shop.
+    """
     list_block = shop(ctx)[0]['children'][-1]
     list_block['props']['count'] = 8
     return [
@@ -127,6 +170,11 @@ def home_shop(ctx=None):
 
 
 def blank(ctx=None):
+    """تابعِ «blank»
+
+    ورودی: ctx=None؛ خروجی: list.
+    فراخوانی می‌کند: _section.
+    """
     return [_section(B('heading', text='عنوانِ صفحه', level=1), B('text'))]
 
 
@@ -142,20 +190,44 @@ BY_KEY = {s['key']: s for s in STARTERS}
 
 
 def starter_doc(key, ctx=None):
+    """تابعِ «starter doc»
+
+    ورودی: key, ctx=None؛ خروجی: dict(v, blocks).
+    فراخوانی‌شده از: فایل‌های دیگر: projects/browser_checks/render_style_pages.py,
+    projects/builder/placeholders.py, projects/builder/api.py؛ آزمون‌ها.
+    """
     s = BY_KEY.get(key) or BY_KEY['blank']
     return {'v': 1, 'blocks': s['fn'](ctx)}
 
 
 def starters_json():
+    """خروجیِ JSONِ «starters»
+
+    خروجی: list.
+    فراخوانی‌شده از: فایل‌های دیگر: projects/builder/api.py.
+    """
     return [{k: s[k] for k in ('key', 'title', 'desc', 'icon', 'slug')} for s in STARTERS]
 
 
 def header_doc(ctx=None):
+    """تابعِ «header doc»
+
+    ورودی: ctx=None؛ خروجی: dict(v, blocks).
+    فراخوانی‌شده از: فایل‌های دیگر: projects/browser_checks/render_style_pages.py,
+    projects/builder/placeholders.py, projects/builder/publish.py؛ آزمون‌ها.
+    """
     show_cart = bool(ctx and ctx.has_cart)
     return {'v': 1, 'blocks': [B('site_header', show_cart=show_cart)]}
 
 
 def footer_doc(ctx=None):
+    """تابعِ «footer doc»
+
+    ورودی: ctx=None؛ خروجی: dict(v, blocks).
+    فراخوانی می‌کند: _section, _cols.
+    فراخوانی‌شده از: فایل‌های دیگر: projects/browser_checks/render_style_pages.py,
+    projects/builder/placeholders.py, projects/builder/publish.py.
+    """
     return {'v': 1, 'blocks': [
         _section(
             _cols(

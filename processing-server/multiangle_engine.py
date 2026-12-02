@@ -49,24 +49,48 @@ class EngineError(Exception):
     """A failure the panel can show as it is (message in English, `code` for the site to translate)."""
 
     def __init__(self, message, code="engine"):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: message, code='engine'.
+        """
         super().__init__(message)
         self.code = code
 
 
 def log(msg):
+    """لاگ (متدِ «log»)
+
+    ورودی: msg.
+    """
     sys.stderr.write("[multiangle] %s\n" % msg)
     sys.stderr.flush()
 
 
 class Progress:
+    """گزارشِ پیشرفتِ چندمرحله‌ای.
+
+    متدها: sub.
+    """
     def __init__(self, lo=0.0, hi=1.0):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: lo=0.0, hi=1.0.
+        """
         self.lo, self.hi = lo, hi
         self.t = 0.0
 
     def sub(self, lo, hi):
+        """تابعِ «sub»
+
+        ورودی: lo, hi؛ خروجی: Progress(…).
+        """
         return Progress(self.lo + (self.hi - self.lo) * lo, self.lo + (self.hi - self.lo) * hi)
 
     def __call__(self, frac, msg=""):
+        """فراخوانیِ شیء مانندِ تابع
+
+        ورودی: frac, msg=''.
+        """
         now = time.time()
         if now - self.t < 0.7 and frac < 0.999:
             return
@@ -110,6 +134,11 @@ class Decoder:
     """Raw BGR frames out of ffmpeg: optional crop (the active picture), constant frame rate, optional scale. Iterate over it."""
 
     def __init__(self, ff, path, size, fps, crop=None, scale=None, start=0.0, duration=None, extra_vf=None):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: ff, path, size, fps, crop=None, scale=None, start=0.0, duration=None….
+        اثر جانبی: اجرای فرایندِ خارجی.
+        """
         vf = []
         if crop:
             x0, y0, x1, y1 = crop
@@ -130,6 +159,11 @@ class Decoder:
         self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, creationflags=NO_WINDOW)
 
     def __iter__(self):
+        """فریم‌های ویدئو را یکی‌یکی (آرایهٔ numpy) می‌دهد و در پایان می‌بندد.
+
+        خروجی: generator.
+        فراخوانی می‌کند: self.close.
+        """
         import numpy as np
 
         h, w = self.shape
@@ -151,6 +185,7 @@ class Decoder:
             self.close()
 
     def close(self):
+        """بستن (متدِ «close»)"""
         try:
             self.proc.stdout.close()
         except OSError:
@@ -179,6 +214,10 @@ def read_audio(ff, path, seconds, sr=16000, start=0.0):
 
 
 def encoder_args(use_nvenc, crf=19):
+    """تابعِ «encoder args»
+
+    ورودی: use_nvenc, crf=19؛ خروجی: list.
+    """
     if use_nvenc:
         return ["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", str(crf + 2), "-b:v", "0", "-pix_fmt", "yuv420p"]
     return ["-c:v", "libx264", "-preset", "fast", "-crf", str(crf), "-pix_fmt", "yuv420p"]
@@ -203,6 +242,11 @@ class Encoder:
     """One output file: raw BGR frames in, H.264 (+ the source's sound, trimmed to the same stretch) out."""
 
     def __init__(self, ff, out, size, fps, audio_from=None, start=0.0, duration=None, nvenc=False):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: ff, out, size, fps, audio_from=None, start=0.0, duration=None, nvenc=False.
+        فراخوانی می‌کند: self._open.
+        """
         self.out, self.size, self.nvenc = out, size, nvenc
         self.ff, self.fps, self.audio_from, self.start, self.duration = ff, fps, audio_from, start, duration
         self.proc = None
@@ -210,6 +254,13 @@ class Encoder:
         self._open(nvenc)
 
     def _open(self, nvenc):
+        """بازکردن (متدِ «open»)
+
+        ورودی: nvenc.
+        اثر جانبی: اجرای فرایندِ خارجی.
+        فراخوانی می‌کند: encoder_args.
+        فراخوانی‌شده از: متدهای همین کلاس: __init__.
+        """
         w, h = self.size
         cmd = [self.ff, "-v", "error", "-nostdin", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", "%dx%d" % (w, h), "-r", "%.6f" % self.fps, "-i", "-"]
         if self.audio_from:
@@ -225,6 +276,12 @@ class Encoder:
         self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, creationflags=NO_WINDOW)
 
     def write(self, frame):
+        """نوشتن (متدِ «write»)
+
+        ورودی: frame.
+        خطا: EngineError.
+        فراخوانی می‌کند: self._finish_err.
+        """
         try:
             self.proc.stdin.write(frame.tobytes() if not frame.flags["C_CONTIGUOUS"] else memoryview(frame))
             self.frames += 1
@@ -233,6 +290,11 @@ class Encoder:
             raise EngineError("the encoder stopped: %s" % err[-300:], "encode")
 
     def _finish_err(self):
+        """پایانِ «err»
+
+        خروجی: err.
+        فراخوانی‌شده از: متدهای همین کلاس: write, close.
+        """
         try:
             self.proc.stdin.close()
         except OSError:
@@ -245,6 +307,12 @@ class Encoder:
         return err
 
     def close(self):
+        """بستن (متدِ «close»)
+
+        خروجی: self.out.
+        خطا: EngineError.
+        فراخوانی می‌کند: self._finish_err.
+        """
         err = self._finish_err()
         if self.proc.returncode != 0 or not os.path.isfile(self.out) or os.path.getsize(self.out) <= 0:
             raise EngineError("the encoder failed: %s" % err[-300:], "encode")
@@ -257,6 +325,11 @@ class Session:
     """An onnxruntime session on the best provider, with a logged fallback to the CPU when the GPU fails mid-job."""
 
     def __init__(self, path, provider="auto", name=""):
+        """نشستِ مدل ONNX را با فراهم‌کنندهٔ دلخواه (GPU/CPU) می‌سازد؛ در شکستِ GPU به CPU برمی‌گردد.
+
+        ورودی: path, provider='auto', name=''.
+        فراخوانی می‌کند: self._make, log.
+        """
         import onnxruntime as ort
 
         self.ort, self.path, self.name = ort, path, name
@@ -285,6 +358,11 @@ class Session:
         self.inputs = [i.name for i in self.session.get_inputs()]
 
     def _make(self, providers):
+        """ساختن (متدِ «make»)
+
+        ورودی: providers؛ خروجی: self.ort.InferenceSession(…).
+        فراخوانی‌شده از: متدهای همین کلاس: __init__, run.
+        """
         so = self.ort.SessionOptions()
         so.graph_optimization_level = self.ort.GraphOptimizationLevel.ORT_ENABLE_ALL
         so.log_severity_level = 3
@@ -296,6 +374,11 @@ class Session:
         return self.ort.InferenceSession(self.path, so, providers=providers)
 
     def run(self, feed):
+        """اجرای (متدِ «run»)
+
+        ورودی: feed؛ خروجی: self.session.run(…).
+        فراخوانی می‌کند: log, self._make.
+        """
         try:
             return self.session.run(None, feed)
         except Exception as e:  # noqa: BLE001
@@ -310,18 +393,40 @@ class Session:
 
 
 class Models:
+    """مدیرِ مدل‌های تشخیص (چهره/نفر) با بارگذاریِ تنبل.
+
+    متدها: path, have, face_detector, faces, persons, depth_map, devices.
+    """
     def __init__(self, folder, provider="auto"):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: folder, provider='auto'.
+        """
         self.folder, self.provider = folder, provider
         self.yunet = self.yolos = self.depth = None
         self._depth_size = 392
 
     def path(self, key):
+        """تابعِ «path»
+
+        ورودی: key؛ خروجی: os.path.join(…).
+        """
         return os.path.join(self.folder or "", MODEL_FILES[key])
 
     def have(self, key):
+        """تابعِ «have»
+
+        ورودی: key؛ خروجی: bool(…) | os.path.isfile(…).
+        فراخوانی می‌کند: self.path.
+        """
         return bool(self.folder) and os.path.isfile(self.path(key))
 
     def face_detector(self, w, h):
+        """تابعِ «face detector»
+
+        ورودی: w, h؛ خروجی: self.yunet | None.
+        فراخوانی می‌کند: self.have, self.path.
+        """
         import cv2
 
         if not self.have("yunet"):
@@ -399,6 +504,10 @@ class Models:
         return np.asarray(out, dtype=np.float32).reshape(out.shape[-2], out.shape[-1])
 
     def devices(self):
+        """تابعِ «devices»
+
+        خروجی: tuple(2).
+        """
         d = {}
         for k in ("yolos", "depth"):
             s = getattr(self, k)
@@ -537,6 +646,11 @@ def subject_series(track, n, fps_a):
 
 
 def series_row(box, face, yaw, top, i):
+    """ردیفِ «series»
+
+    ورودی: box, face, yaw, top, i؛ خروجی: dict(box, face, yaw, top) | None.
+    فراخوانی‌شده از: همین فایل: run_virtual.
+    """
     import numpy as np
 
     b = box[i]
@@ -605,6 +719,15 @@ def cut_window(frame, win, out_size, pre_cache=None):
 
 
 def run_virtual(a, progress):
+    """حالتِ «دوربینِ مجازی»: ناحیهٔ فعال را می‌یابد و ویدئوی بازقاب‌بندی‌شده می‌سازد؛ خطا ⇒
+    EngineError.
+
+    ورودی: a, progress؛ خروجی: result.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    خطا: EngineError.
+    فراخوانی می‌کند: probe, sample_active_area, scan_rects, analyse, pick_subjects, log….
+    فراخوانی‌شده از: همین فایل: run_selftest, main.
+    """
     import cv2
     import numpy as np
 
@@ -787,6 +910,11 @@ def run_virtual(a, progress):
 # ───────────────────────────────────────────────────────────── 2.5D camera moves
 
 def load_image(path):
+    """بارگذاریِ «image»
+
+    ورودی: path؛ خروجی: img.
+    خطا: EngineError.
+    """
     import cv2
 
     img = cv2.imread(path, cv2.IMREAD_COLOR)
@@ -811,6 +939,10 @@ class Warper:
     """Everything a 2.5D move needs per frame: depth (from keys, guided to the picture), pose, splat, fill, remap."""
 
     def __init__(self, out_size, grid_long, move, amount, relief, focus_d, zoom_extra, hole_inpaint):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: out_size, grid_long, move, amount, relief, focus_d, zoom_extra, hole_inpaint.
+        """
         import numpy as np
 
         self.ow, self.oh = out_size
@@ -828,9 +960,18 @@ class Warper:
         self._maps = None
 
     def depth_z(self, d):
+        """تابعِ «depth z»
+
+        ورودی: d؛ خروجی: mc.depth_to_z(…).
+        """
         return mc.depth_to_z(d, self.focus_d, self.relief)
 
     def pose_flow(self, d, u):
+        """تابعِ «pose flow»
+
+        ورودی: d, u؛ خروجی: mc.project_flow(…).
+        فراخوانی می‌کند: self.depth_z.
+        """
         np = self.np
         pose = mc.camera_pose(self.move, np.asarray(u), self.amount)
         c = tuple(float(np.asarray(v)) for v in pose["c"])
@@ -846,6 +987,10 @@ class Warper:
         return self.zoom
 
     def _build_maps(self):
+        """ساختنِ «maps»
+
+        فراخوانی‌شده از: متدهای همین کلاس: render.
+        """
         np = self.np
         ys, xs = np.mgrid[0:self.oh, 0:self.ow].astype(np.float32)
         cxo, cyo = (self.ow - 1) / 2.0, (self.oh - 1) / 2.0
@@ -889,6 +1034,11 @@ class Warper:
 
 
 def depth_grid(models, bgr, gw, gh, size):
+    """تابعِ «depth grid»
+
+    ورودی: models, bgr, gw, gh, size؛ خروجی: cv2.resize(…).
+    فراخوانی‌شده از: همین فایل: run_move.
+    """
     import cv2
 
     d = models.depth_map(bgr, size)
@@ -896,6 +1046,14 @@ def depth_grid(models, bgr, gw, gh, size):
 
 
 def run_move(a, progress):
+    """حالتِ «حرکتِ دوربین»: برش/زومِ هدایت‌شده روی ویدئو؛ خطا ⇒ EngineError.
+
+    ورودی: a, progress؛ خروجی: result | guided(…) | np.clip(…).
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    خطا: EngineError.
+    فراخوانی می‌کند: crop_to_aspect, nvenc_ok, probe, sample_active_area, scan_rects, load_image….
+    فراخوانی‌شده از: همین فایل: run_selftest, main.
+    """
     import cv2
     import numpy as np
 
@@ -941,6 +1099,10 @@ def run_move(a, progress):
         ux0, uy0, ux1, uy1 = union
 
         def frame_box(i):
+            """تابعِ «frame box»
+
+            ورودی: i؛ خروجی: tuple(4).
+            """
             r = rects[min(i, len(rects) - 1)]
             x0, y0 = ux0 + int(round(r[0] * (ux1 - ux0))) // 2 * 2, uy0 + int(round(r[1] * (uy1 - uy0))) // 2 * 2
             x1, y1 = ux0 + int(round(r[2] * (ux1 - ux0))) // 2 * 2, uy0 + int(round(r[3] * (uy1 - uy0))) // 2 * 2
@@ -950,6 +1112,10 @@ def run_move(a, progress):
         bx0, by0, bx1, by1 = bx0 // 2 * 2, by0 // 2 * 2, max(bx0 // 2 * 2 + 64, bx1 // 2 * 2), max(by0 // 2 * 2 + 64, by1 // 2 * 2)
 
         def frame_box(i):
+            """تابعِ «frame box»
+
+            ورودی: i؛ خروجی: tuple(4).
+            """
             return bx0, by0, bx1, by1
     box0 = frame_box(0)
     bars_vary = rects is not None and mc.rects_vary(rects)
@@ -976,6 +1142,11 @@ def run_move(a, progress):
     focus_px = (box0[0] + focus_xy[0] * bw, box0[1] + focus_xy[1] * bh)
 
     def prep(frame, fi=0):
+        """تابعِ «prep»
+
+        ورودی: frame, fi=0؛ خروجی: cv2.resize(…).
+        فراخوانی می‌کند: crop_to_aspect.
+        """
         x0, y0, x1, y1 = frame_box(fi)
         frame = frame[y0:y1, x0:x1]
         if (x0, y0, x1, y1) == box0:
@@ -994,11 +1165,20 @@ def run_move(a, progress):
         raise EngineError("the depth model is not installed on this node", "no_model")
 
     def depth_for(frame_small, smoother, prev_gray, gray_now):
+        """تابعِ «depth for»
+
+        ورودی: frame_small, smoother, prev_gray, gray_now؛ خروجی: smoother.push(…).
+        فراخوانی می‌کند: depth_grid.
+        """
         raw = depth_grid(models, frame_small, gw, gh, depth_px)
         cut = mc.DepthSmoother.is_cut(prev_gray, gray_now)
         return smoother.push(raw, cut=cut)
 
     def guided(d, bgr_small):
+        """تابعِ «guided»
+
+        ورودی: d, bgr_small؛ خروجی: np.clip(…).
+        """
         g = cv2.cvtColor(cv2.resize(bgr_small, (gw, gh), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY).astype(np.float32) / 255.0
         d = cv2.medianBlur(np.ascontiguousarray(d, dtype=np.float32), 3)            # salt-and-pepper out before the edge-aware step
         return np.clip(mc.guided_filter(g, d, r=max(3, gw // 64), eps=1e-3), 0.0, 1.0)
@@ -1034,6 +1214,11 @@ def run_move(a, progress):
     enc = Encoder(ff, os.path.join(a.out_dir, "move.mp4"), (ow, oh), fps, a.input if is_video else None, 0.0, duration if is_video else None, use_nv)
 
     def depth_at(fi, frame_small):
+        """تابعِ «depth at» — یادداشتِ کد: between two depth keys: linear blend, then pull the edges to
+        this frame's picture
+
+        ورودی: fi, frame_small؛ خروجی: guided(…).
+        """
         # between two depth keys: linear blend, then pull the edges to this frame's picture
         j = 0
         while j + 1 < len(keys) and keys[j + 1][0] <= fi:
@@ -1088,6 +1273,11 @@ def run_move(a, progress):
 # ───────────────────────────────────────────────────────────── status + self test
 
 def run_status(a):
+    """وضعیتِ وابستگی‌ها (numpy، cv2، …) و نسخه‌ها را برمی‌گرداند.
+
+    ورودی: a؛ خروجی: info.
+    فراخوانی‌شده از: همین فایل: run_selftest, main.
+    """
     info = {"engine": VERSION, "core": mc.VERSION, "python": sys.version.split()[0]}
     try:
         import numpy
@@ -1144,6 +1334,10 @@ def run_selftest(a, progress):
     checks = []
 
     def check(name, ok, detail=""):
+        """بررسی (متدِ «check»)
+
+        ورودی: name, ok, detail=''.
+        """
         checks.append({"name": name, "ok": bool(ok), "detail": str(detail)[:300]})
 
     st = run_status(a)
@@ -1203,6 +1397,12 @@ def run_selftest(a, progress):
 
 
 def _selftest_done(a, checks):
+    """تابعِ «selftest done»
+
+    ورودی: a, checks؛ خروجی: res.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی‌شده از: همین فایل: run_selftest.
+    """
     res = {"v": 1, "engine": "multiangle", "mode": "selftest", "ok": all(c["ok"] for c in checks), "checks": checks, "version": VERSION}
     with open(os.path.join(a.out_dir, "selftest.json"), "w", encoding="utf-8") as fh:
         json.dump(res, fh, ensure_ascii=False, indent=1)
@@ -1212,10 +1412,19 @@ def _selftest_done(a, checks):
 # ───────────────────────────────────────────────────────────── command line
 
 def build_parser():
+    """پارسرِ آرگومان‌های خطِ فرمانِ موتورِ چندزاویه.
+
+    خروجی: p.
+    فراخوانی‌شده از: همین فایل: main؛ آزمون‌ها.
+    """
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
 
     def common(s):
+        """تابعِ «common»
+
+        ورودی: s.
+        """
         s.add_argument("--models", default="")
         s.add_argument("--ffmpeg", default="ffmpeg")
         s.add_argument("--out-dir", default="out")
@@ -1263,6 +1472,11 @@ def build_parser():
 
 
 def main(argv=None):
+    """نقطهٔ ورودیِ خطِ فرمان (virtual/move/selftest/status)؛ نتیجه را با پیشوندِ NMRESULT چاپ می‌کند.
+
+    ورودی: argv=None؛ خروجی: int.
+    فراخوانی می‌کند: build_parser, run_virtual, run_move, run_selftest, run_status.
+    """
     a = build_parser().parse_args(argv)
     if a.cmd == "status":
         print("NMRESULT " + json.dumps(run_status(a)))

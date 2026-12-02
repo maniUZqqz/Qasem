@@ -33,6 +33,10 @@ _fails = {}     # address -> [times of wrong passwords]
 
 
 def _read(path):
+    """خواندن (متدِ «read»)
+
+    ورودی: path؛ خروجی: data | مقدار | dict.
+    """
     try:
         stamp = path.stat().st_mtime
     except OSError:
@@ -48,21 +52,42 @@ def _read(path):
 
 
 def _write(path, data):
+    """نوشتن (متدِ «write»)
+
+    ورودی: path, data.
+    """
     write_atomic(path, json.dumps(data, ensure_ascii=False, indent=1).encode("utf-8"), backup=path == USERS)
     _cache.pop(path, None)
 
 
 def clean_name(raw):
+    """پاک‌سازیِ «name»
+
+    ورودی: raw؛ خروجی: name.
+    """
     name = str(raw or "").strip().lower()
     return name if NAME_RE.match(name) else None
 
 
 # ---- the people he added ----
 def users():
+    """تابعِ «users»
+
+    خروجی: dict(…).
+    فراخوانی می‌کند: _read.
+    فراخوانی‌شده از: همین فایل: add_user, remove_user, role_of, start_session؛ فایل‌های دیگر:
+    processing/abagram/app.py.
+    """
     return dict(_read(USERS).get("users") or {})
 
 
 def add_user(username, role, by):
+    """افزودنِ «user»
+
+    ورودی: username, role, by؛ خروجی: مقدار | None.
+    فراخوانی می‌کند: clean_name, _write, users.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/abagram/app.py.
+    """
     name = clean_name(username)
     if not name or role not in ROLES:
         return None
@@ -75,6 +100,12 @@ def add_user(username, role, by):
 
 
 def remove_user(username):
+    """حذفِ «user»
+
+    ورودی: username؛ خروجی: bool.
+    فراخوانی می‌کند: _write, clean_name, users, _read.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/abagram/app.py.
+    """
     name, data = clean_name(username), {"users": users()}
     if not name or data["users"].pop(name, None) is None:
         return False
@@ -96,6 +127,11 @@ def role_of(username, uid):
 
 # ---- AbaOne's own login (LoginApi) ----
 def _jalali_year(today=None):
+    """تابعِ «jalali year»
+
+    ورودی: today=None؛ خروجی: مقدار.
+    فراخوانی‌شده از: همین فایل: abaone_login.
+    """
     d = today or date.today()
     return d.year - 621 if (d.month, d.day) >= (3, 21) else d.year - 622
 
@@ -106,6 +142,10 @@ async def abaone_login(username, password, transport=None):
     jar = {}     # LoginApi's cookies, carried by hand (like otp-api): a Secure cookie over plain http is never sent by a jar
 
     async def call(c, method, path, **kw):
+        """فراخوانی (متدِ «call»)
+
+        ورودی: c, method, path, **kw؛ خروجی: r.
+        """
         r = await c.request(method, path, headers={**kw.pop("headers", {}), **({"Cookie": "; ".join(f"{k}={v}" for k, v in jar.items())} if jar else {})}, **kw)
         jar.update({k: v for k, v in r.cookies.items()})
         c.cookies.clear()
@@ -152,11 +192,20 @@ def waiting(address, now=None):
 
 
 def failed(address, now=None):
+    """تابعِ «failed»
+
+    ورودی: address, now=None.
+    """
     _fails.setdefault(address, []).append(now or time.time())
 
 
 # ---- our sessions ----
 def _hash(key):
+    """تابعِ «hash»
+
+    ورودی: key؛ خروجی: hexdig…(…).
+    فراخوانی‌شده از: همین فایل: start_session, session, end_session.
+    """
     return hashlib.sha256(str(key).encode()).hexdigest()
 
 
@@ -189,6 +238,12 @@ def session(key, now=None):
 
 
 def end_session(key):
+    """تابعِ «end session»
+
+    ورودی: key.
+    فراخوانی می‌کند: _read, _write, _hash.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/abagram/app.py.
+    """
     data = dict(_read(SESSIONS))
     if data.pop(_hash(key or ""), None) is not None:
         _write(SESSIONS, data)
@@ -203,4 +258,9 @@ JSON_ROLE = [("GET", re.compile(p)) for p in (
 
 
 def json_may(method, path):
+    """تابعِ «json may»
+
+    ورودی: method, path؛ خروجی: any(…).
+    فراخوانی‌شده از: فایل‌های دیگر: processing/abagram/app.py.
+    """
     return any(m == method and rx.match(path) for m, rx in JSON_ROLE)

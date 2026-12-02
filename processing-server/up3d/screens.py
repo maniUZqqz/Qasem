@@ -15,22 +15,42 @@ from . import paths
 
 
 def _is_rtl(text):
+    """بررسیِ اینکه «rtl» (خروجی True/False)
+
+    ورودی: text؛ خروجی: is_rtl(…).
+    فراخوانی‌شده از: همین فایل: _kw.
+    """
     from .text3d import is_rtl
     return is_rtl(text)
 
 
 def _kw(text):
+    """تابعِ «kw»
+
+    ورودی: text؛ خروجی: dict(direction, language) | dict.
+    فراخوانی می‌کند: _is_rtl.
+    """
     if not T._has_raqm():
         return {}
     return {'direction': 'rtl', 'language': 'fa'} if _is_rtl(text) else {'direction': 'ltr', 'language': 'en'}
 
 
 def _size(d, text, fnt):
+    """تابعِ «size»
+
+    ورودی: d, text, fnt؛ خروجی: tuple(3).
+    فراخوانی می‌کند: _kw.
+    """
     box = d.textbbox((0, 0), T.shape(text), font=fnt, **_kw(text))
     return box[2] - box[0], box[3] - box[1], box
 
 
 def _wrap(d, text, fnt, max_w):
+    """پوشاندن (متدِ «wrap»)
+
+    ورودی: d, text, fnt, max_w؛ خروجی: lines.
+    فراخوانی می‌کند: _size.
+    """
     words = (text or '').split()
     lines, cur = [], ''
     for w in words:
@@ -65,6 +85,11 @@ def _shape(im, op, *args, fill, **kw):
 
 
 def _gradient(size, c1, c2, angle='diag'):
+    """تابعِ «gradient»
+
+    ورودی: size, c1, c2, angle='diag'؛ خروجی: Image.composite(…).
+    فراخوانی‌شده از: همین فایل: _splash, _summary.
+    """
     from PIL import Image
     w, h = size
     base = Image.new('RGB', (w, h), c1)
@@ -76,6 +101,11 @@ def _gradient(size, c1, c2, angle='diag'):
 
 
 def _shadow_card(im, box, radius, fill, blur=26, offset=14, alpha=60):
+    """تابعِ «shadow card»
+
+    ورودی: im, box, radius, fill, blur=26, offset=14, alpha=60.
+    فراخوانی‌شده از: همین فایل: _logo_tile, _splash, _cards.
+    """
     from PIL import Image, ImageDraw, ImageFilter
     w, h = im.size
     sh = Image.new('RGBA', (w, h), (0, 0, 0, 0))
@@ -95,6 +125,11 @@ def _status_bar(d, w, color):
 
 
 def _logo_tile(im, cx, cy, side, logo, initial, color):
+    """تابعِ «logo tile»
+
+    ورودی: im, cx, cy, side, logo, initial, color.
+    فراخوانی می‌کند: _shadow_card, _size, _kw.
+    """
     from PIL import Image, ImageDraw
     d = ImageDraw.Draw(im)
     x0, y0 = cx - side / 2, cy - side / 2
@@ -114,6 +149,11 @@ def _logo_tile(im, cx, cy, side, logo, initial, color):
 
 
 def _splash(brand, tagline, lines, c1, c2, logo, size, cta_label):
+    """تصویرِ صفحهٔ آغازین (splash) گوشی را می‌کشد.
+
+    ورودی: brand, tagline, lines, c1, c2, logo, size, cta_label؛ خروجی: im.
+    فراخوانی می‌کند: _status_bar, _logo_tile, _draw, _shadow_card, _size, _shape….
+    """
     from PIL import Image, ImageDraw
     w, h = size
     im = _gradient(size, c1, c2).convert('RGBA')
@@ -137,6 +177,11 @@ def _splash(brand, tagline, lines, c1, c2, logo, size, cta_label):
 
 
 def _cards(brand, tagline, lines, c1, c2, logo, size, cta_label):
+    """کارت‌های صفحهٔ گوشی (برند، شعار، متن‌ها، دکمه) را می‌کشد.
+
+    ورودی: brand, tagline, lines, c1, c2, logo, size, cta_label؛ خروجی: im.
+    فراخوانی می‌کند: _status_bar, _draw, _size, _shadow_card, _wrap, _kw.
+    """
     from PIL import Image, ImageDraw
     w, h = size
     im = Image.new('RGBA', size, (247, 250, 255, 255))
@@ -172,6 +217,11 @@ def _cards(brand, tagline, lines, c1, c2, logo, size, cta_label):
 
 
 def _summary(brand, tagline, lines, c1, c2, logo, size, cta_label):
+    """تصویرِ صفحهٔ «خلاصه/دعوت به اقدام» گوشی را می‌کشد.
+
+    ورودی: brand, tagline, lines, c1, c2, logo, size, cta_label؛ خروجی: im.
+    فراخوانی می‌کند: _shape, _status_bar, _draw, _size, _gradient, _kw….
+    """
     from PIL import Image, ImageDraw
     w, h = size
     im = _gradient(size, c2, _mix(c2, '#000000', 0.5)).convert('RGBA')
@@ -201,6 +251,10 @@ def _summary(brand, tagline, lines, c1, c2, logo, size, cta_label):
 
 
 def _mix(a, b, t):
+    """تابعِ «mix»
+
+    ورودی: a, b, t؛ خروجی: tuple(…).
+    """
     ra, rb = T.hex_rgb(a)[:3], T.hex_rgb(b)[:3]
     return tuple(int(x + (y - x) * t) for x, y in zip(ra, rb))
 

@@ -26,14 +26,27 @@ MAX_NODES = 300          # ui_doc.MAX_NODES (سقفِ گره‌های یک سن�
 
 
 def enabled() -> bool:
+    """تابعِ «enabled»
+
+    خروجی: bool.
+    """
     return bool(getattr(settings, "IMG2CODE_UI_DESIGN", False)) and "apps.design_studio" in settings.INSTALLED_APPS
 
 
 def path_for(store_id: int, doc_id: int) -> str:
+    """تابعِ «path for»
+
+    ورودی: store_id, doc_id؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: create_doc؛ فایل‌های دیگر: img2code/services.py.
+    """
     return "/stores/%d/design/ui/%d" % (store_id, doc_id)
 
 
 def _count(blocks) -> int:
+    """شمارش (متدِ «count»)
+
+    ورودی: blocks؛ خروجی: int.
+    """
     n = 0
     for b in blocks or []:
         n += 1 + _count(b.get("children"))
@@ -51,6 +64,11 @@ def _blank_crops(blocks) -> None:
 
 
 def _is_dark(hex_color: str) -> bool:
+    """بررسیِ اینکه «dark» (خروجی True/False)
+
+    ورودی: hex_color؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: create_doc.
+    """
     try:
         return mapping._lum(mapping._hex_to_rgb(hex_color)) < 0.3
     except Exception:  # noqa: BLE001
@@ -58,6 +76,12 @@ def _is_dark(hex_color: str) -> bool:
 
 
 def existing_doc(conv: Conversion):
+    """تابعِ «existing doc»
+
+    ورودی: conv؛ خروجی: ui_doc_…(…) | None.
+    مدل‌ها ⇐ خواندن: DesignDoc.
+    فراخوانی‌شده از: همین فایل: create_doc؛ فایل‌های دیگر: img2code/services.py.
+    """
     if not conv.ui_doc_id:
         return None
     from apps.design_studio.models import DesignDoc

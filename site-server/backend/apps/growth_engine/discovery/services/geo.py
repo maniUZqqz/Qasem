@@ -1,4 +1,6 @@
-"""City -> map area, with a database cache so the same city is never asked of Nominatim twice within ``CACHE_DAYS``."""
+"""شهر ⇐ ناحیهٔ نقشه با کشِ دیتابیس تا یک شهر در بازهٔ CACHE_DAYS دوبار از Nominatim پرسیده نشود.
+
+City -> map area, with a database cache so the same city is never asked of Nominatim twice within ``CACHE_DAYS``."""
 from __future__ import annotations
 
 from datetime import timedelta
@@ -14,6 +16,11 @@ CACHE_DAYS = 90
 
 
 def cache_key(city: str, country: str) -> str:
+    """کش‌کردنِ «key»
+
+    ورودی: city, country؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: geocode.
+    """
     return f"nominatim:{(country or '').lower()}:{nz.search_key(city)}"[:250]
 
 

@@ -1,4 +1,6 @@
-"""Reading one website: the home page, then the contact / about / support pages it links to.
+"""خواندنِ یک وب‌سایت: صفحهٔ اصلی و سپس صفحه‌های تماس/درباره/پشتیبانیِ لینک‌شده.
+
+Reading one website: the home page, then the contact / about / support pages it links to.
 
 All fetching goes through ``SafeFetcher`` (SSRF guard, robots.txt, per-host spacing, timeouts, GET-only
 retries). The crawler never submits anything, never logs in, never follows an off-site redirect, and reads
@@ -38,6 +40,7 @@ ROBOTS_NOTES = {
 
 @dataclass
 class PageLogEntry:
+    """ساختارِ دادهٔ «PageLogEntry» (dataclass)"""
     url: str
     kind: str
     status: int = 0
@@ -49,6 +52,7 @@ class PageLogEntry:
 
 @dataclass
 class CrawlResult:
+    """ساختارِ دادهٔ «CrawlResult» (dataclass)"""
     status: str = "done"  # done | failed
     reason: str = ""  # "" | robots_blocked | robots_unavailable | fetch_failed | no_pages
     findings: list[Finding] = field(default_factory=list)
@@ -105,6 +109,12 @@ def select_candidates(home: PageResult, home_url: str, budget: int) -> list[tupl
 
 
 def guess_candidates(home_url: str, budget: int) -> list[tuple[str, str]]:
+    """حدسِ «candidates»
+
+    ورودی: home_url, budget؛ خروجی: list[tuple[str, str]].
+    فراخوانی‌شده از: همین فایل: crawl_site؛ فایل‌های دیگر:
+    growth_engine/crawler/engine/sources/website.py.
+    """
     parts = urlsplit(home_url)
     base = f"{parts.scheme}://{parts.netloc}"
     return [(base + path, category) for category, path in GUESS_PATHS[:budget]]
@@ -114,6 +124,11 @@ def guess_candidates(home_url: str, budget: int) -> list[tuple[str, str]]:
 
 
 def _log_from_result(result: sh.FetchResult, kind: str, note: str = "") -> PageLogEntry:
+    """لاگِ «from result»
+
+    ورودی: result, kind, note=''؛ خروجی: PageLogEntry.
+    فراخوانی‌شده از: همین فایل: crawl_site.
+    """
     return PageLogEntry(
         url=(result.final_url or result.url)[:500], kind=kind, status=result.status, outcome=result.outcome,
         elapsed_ms=result.elapsed_ms, bytes=result.bytes_read, note=(note or ("" if result.ok else result.label))[:300],

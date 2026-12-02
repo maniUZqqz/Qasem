@@ -1,4 +1,7 @@
-"""Discovery jobs (CSV imports, provider searches - one vocabulary), the stored settings of the discovery providers
+"""مدل‌های کشف: کارِ کشف (وارد کردنِ CSV و جست‌وجوی ارائه‌دهنده)، تنظیماتِ ذخیره‌شدهٔ
+ارائه‌دهنده‌ها و کشِ جغرافیایی.
+
+Discovery jobs (CSV imports, provider searches - one vocabulary), the stored settings of the discovery providers
 and the geocoding cache."""
 from django.conf import settings
 from django.db import models
@@ -9,7 +12,15 @@ from apps.growth_engine.core.models import BackgroundJob
 
 
 class DiscoveryJob(BackgroundJob):
+    """یک کارِ کشفِ سرنخ (نوع، فایلِ ورودی، رمزگذاری، شمارندهٔ ساخته/ادغام‌شده) که از BackgroundJob ارث
+    می‌برد.
+
+    فیلدها: kind, file_name, stored_name, encoding, created_count, merged_count, skipped_count,
+    duplicate_count, error_count.
+    ترتیبِ پیش‌فرض: ['-id'].
+    """
     class Kind(models.TextChoices):
+        """گزینه‌های ثابتِ «Kind»"""
         CSV_IMPORT = "csv_import", "ورود از فایل CSV"
         SEARCH = "search", "کشفِ خودکار (نقشه / جست‌وجو)"
 
@@ -24,12 +35,14 @@ class DiscoveryJob(BackgroundJob):
     error_count = models.PositiveIntegerField("ردیفِ خطادار", default=0)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "کارِ کشف"
         verbose_name_plural = "کارهای کشف"
         ordering = ["-id"]
         indexes = [models.Index(fields=["status", "-id"], name="gd_job_status_idx")]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.get_kind_display()} #{self.pk} · {self.file_name or '—'} · {self.get_status_display()}"
 
 
@@ -38,6 +51,7 @@ class DiscoveryJobRow(models.Model):
     waiting for a decision (and, afterwards, how that decision went)."""
 
     class Status(models.TextChoices):
+        """گزینه‌های ثابتِ «Status»"""
         ERROR = "error", "خطا"
         DUPLICATE = "duplicate", "تکراری (منتظرِ تصمیم)"
         MERGED = "merged", "ادغام شد"
@@ -60,6 +74,7 @@ class DiscoveryJobRow(models.Model):
     resolved_at = models.DateTimeField("زمانِ تصمیم", null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "ردیفِ کارِ کشف"
         verbose_name_plural = "ردیف‌های کارِ کشف"
         ordering = ["row_number"]
@@ -67,6 +82,7 @@ class DiscoveryJobRow(models.Model):
         indexes = [models.Index(fields=["job", "status", "row_number"], name="gd_row_job_status_idx")]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.job_id}:{self.row_number} {self.status}"
 
 
@@ -86,10 +102,12 @@ class ProviderConfig(TimeStampedModel):
     )
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "تنظیماتِ ارائه‌دهندهٔ کشف"
         verbose_name_plural = "تنظیماتِ ارائه‌دهنده‌های کشف"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.provider} ({'on' if self.enabled else 'off'})"
 
 
@@ -101,8 +119,10 @@ class GeoCache(models.Model):
     fetched_at = models.DateTimeField("زمانِ دریافت", default=timezone.now)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "حافظهٔ جست‌وجوی شهر"
         verbose_name_plural = "حافظهٔ جست‌وجوی شهر"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return self.key

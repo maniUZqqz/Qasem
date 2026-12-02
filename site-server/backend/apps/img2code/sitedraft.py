@@ -52,12 +52,22 @@ def targets(store) -> list[dict]:
 
 
 def _walk(blocks, fn) -> None:
+    """تابعِ «walk»
+
+    ورودی: blocks, fn؛ خروجی: None.
+    """
     for b in blocks or []:
         fn(b)
         _walk(b.get("children"), fn)
 
 
 def _load_image(conv: Conversion):
+    """بارگذاریِ «image»
+
+    ورودی: conv؛ خروجی: tuple(2).
+    خطا: Img2CodeError.
+    فراخوانی‌شده از: همین فایل: create_draft؛ فایل‌های دیگر: img2code/uidesign.py.
+    """
     import numpy as np
     from PIL import Image
     p = conv.out_dir / "original.png"
@@ -88,10 +98,20 @@ def _upload_crops(project, im, crops: list, warnings: list) -> dict:
 
 
 def _apply_refs(doc: Optional[dict], refs: dict) -> None:
+    """اعمالِ «refs»
+
+    ورودی: doc, refs؛ خروجی: None.
+    فراخوانی می‌کند: _walk.
+    فراخوانی‌شده از: همین فایل: create_draft.
+    """
     if not doc:
         return
 
     def fix(b):
+        """تابعِ «fix»
+
+        ورودی: b.
+        """
         for k, v in list(b.get("props", {}).items()):
             if isinstance(v, str) and v.startswith("crop:"):
                 b["props"][k] = refs.get(v, "")
@@ -184,6 +204,10 @@ def create_draft(conv: Conversion, user, project_slug: str = "", page_title: str
     blocks = 0
 
     def count(_b):
+        """شمارش (متدِ «count»)
+
+        ورودی: _b.
+        """
         nonlocal blocks
         blocks += 1
     _walk(docs["page"]["blocks"], count)

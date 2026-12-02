@@ -1,4 +1,6 @@
-"""Lead → Customer → Onboarding → Support → Retention, as one thing. Phase 26.
+"""سرنخ ⇐ مشتری ⇐ آغاز به کار ⇐ پشتیبانی ⇐ نگهداشت، به‌صورتِ یک چیز (فاز ۲۶).
+
+Lead → Customer → Onboarding → Support → Retention, as one thing. Phase 26.
 
 Every piece of this already existed and none of it was joined up: a `Lead` from
 the contact form, an `Attribution` written at signup, a `Subscription` that is
@@ -50,6 +52,7 @@ ACTIVATION_OUTPUTS = 3
 
 
 class Stage:
+    """مرحله‌های قیفِ مشتری در CRM."""
     LEAD = "LEAD"                # asked about us, no account
     SIGNED_UP = "SIGNED_UP"      # account, no store or no products
     ONBOARDING = "ONBOARDING"    # setting up, nothing published
@@ -83,11 +86,19 @@ class Risk:
     level: str = "watch"
 
     def as_dict(self) -> dict:
+        """تبدیل به «dict»
+
+        خروجی: dict.
+        """
         return {"key": self.key, "what": self.what, "level": self.level}
 
 
 @dataclass
 class Row:
+    """ساختارِ دادهٔ «Row» (dataclass)
+
+    متدها: worst, as_dict.
+    """
     store_id: int
     name: str
     owner: str
@@ -104,11 +115,19 @@ class Row:
 
     @property
     def worst(self) -> str:
+        """ویژگیِ محاسبه‌شدهٔ «worst» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: str.
+        """
         return "high" if any(r.level == "high" for r in self.risks) else (
             "watch" if self.risks else "ok"
         )
 
     def as_dict(self) -> dict:
+        """تبدیل به «dict»
+
+        خروجی: dict.
+        """
         return {
             "store_id": self.store_id,
             "name": self.name,
@@ -133,6 +152,11 @@ class Row:
 
 def _stage_for(*, paying, subscription_over, outputs, published, quiet_days,
                has_products) -> str:
+    """تابعِ «stage for»
+
+    ورودی: paying, subscription_over, outputs, published, quiet_days, has_products؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: customers.
+    """
     if subscription_over:
         return Stage.LAPSED
     if not has_products:
@@ -147,6 +171,11 @@ def _stage_for(*, paying, subscription_over, outputs, published, quiet_days,
 
 
 def _risks(row: Row, subscription, now) -> list[Risk]:
+    """ریسک‌های ریزشِ یک مشتری (روزهای بی‌فعالیت، گذشتِ زمان از ثبت‌نام بدونِ انتشار) را فهرست می‌کند.
+
+    ورودی: row, subscription, now؛ خروجی: list[Risk].
+    فراخوانی‌شده از: همین فایل: customers.
+    """
     risks: list[Risk] = []
 
     if subscription is not None and subscription.period_end:
@@ -274,6 +303,12 @@ def customers(limit: int = 200) -> list[Row]:
 
 
 def _attribution_map() -> dict[int, str]:
+    """نگاشتِ «attribution»
+
+    خروجی: dict[int, str].
+    مدل‌ها ⇐ خواندن: Attribution.
+    فراخوانی‌شده از: همین فایل: customers.
+    """
     from .gtm import Attribution
 
     return {

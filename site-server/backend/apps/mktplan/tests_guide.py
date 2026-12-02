@@ -11,7 +11,9 @@ from .models import MarketingPlan
 
 
 class GuideCoverageTests(TestCase):
+    """مجموعه آزمون‌های «GuideCoverageTests» (9 تست)"""
     def _registry_keys(self):
+        """تابعِ کمکیِ آزمون: تابعِ «registry keys»"""
         return {p[0] for _sk, _t, _s, _d, pages in panel_registry.SECTIONS for p in pages}
 
     def test_every_panel_page_is_covered_by_some_guide_section(self):
@@ -21,6 +23,7 @@ class GuideCoverageTests(TestCase):
         self.assertEqual(missing, [], f"صفحه‌هایی که در راهنمای آزمون نیستند: {missing}")
 
     def test_domain_and_egress_pages_have_hand_written_sections(self):
+        """آزمون: «domain and egress pages have hand written sections»"""
         for key in ("domain_ssl", "egress"):
             sec = guide.section_for_page(key)
             self.assertIsNotNone(sec, key)
@@ -50,6 +53,7 @@ class GuideCoverageTests(TestCase):
             self.assertNotIn("صفحهٔ آزمایشیِ تازه", guide.render_markdown("نمونه", 34, generic=False))
 
     def test_guide_only_covers_real_pages_and_keys_are_unique(self):
+        """آزمون: «guide only covers real pages and keys are unique»"""
         reg = self._registry_keys()
         self.assertEqual(sorted(guide.covered_pages() - reg), [])
         keys = [g["key"] for g in guide.all_sections()]
@@ -58,6 +62,7 @@ class GuideCoverageTests(TestCase):
         self.assertEqual(len(covers), len(set(covers)), "یک صفحه در دو بخش")
 
     def test_each_section_is_complete_and_ordered(self):
+        """آزمون: «each section is complete and ordered»"""
         last_phase = -1
         for g in guide.all_sections():
             self.assertTrue(g["steps"] and g["expect"], g["key"])
@@ -68,12 +73,14 @@ class GuideCoverageTests(TestCase):
             self.assertGreater(g["minutes"], 0)
 
     def test_every_node_dependent_plan_kind_is_explained_somewhere(self):
+        """آزمون: «every node dependent plan kind is explained somewhere»"""
         explained = {k for g in guide.GUIDE if g["node"] for k in g["kinds"]}
         for kind, (_label, _section, node, _group) in kinds.KINDS.items():
             if node:
                 self.assertIn(kind, explained, f"«{kind}» به سرورِ پردازش نیاز دارد ولی در هیچ بخشِ راهنما «منتظرِ سرور» توضیح داده نشده")
 
     def test_urls_resolve_for_a_store(self):
+        """آزمون: «urls resolve for a store»"""
         for s in guide.public(34):
             self.assertTrue(s["url"], s["key"])
             self.assertNotIn(":id", s["url"])
@@ -106,7 +113,9 @@ class GuideCoverageTests(TestCase):
 
 
 class SelfTestRegistrationTests(TestCase):
+    """مجموعه آزمون‌های «SelfTestRegistrationTests» (2 تست)"""
     def test_virtual_selftest_is_registered_and_passes_with_no_plans(self):
+        """آزمون: «virtual selftest is registered and passes with no plans»"""
         from apps.compute.selftests import Ctx, REGISTRY, load_all
 
         load_all(force=True)
@@ -115,6 +124,7 @@ class SelfTestRegistrationTests(TestCase):
         self.assertTrue(t.virtual(Ctx(None, None)).ok)
 
     def test_virtual_selftest_reports_waiting_then_fails_after_the_window(self):
+        """آزمون: «virtual selftest reports waiting then fails after the window»"""
         import datetime as dt
 
         from django.utils import timezone
@@ -134,6 +144,7 @@ class SelfTestRegistrationTests(TestCase):
         t = REGISTRY["mktplan"]
 
         class R:
+            """کلاسِ «R»"""
             started_at = timezone.now()
 
         v = t.virtual(Ctx(None, None, result=R()))

@@ -36,10 +36,12 @@ SITE_COPY = os.path.join(os.path.dirname(os.path.dirname(HERE)), "backend", "ser
 
 
 def run_ff(*args):
+    """تابعِ کمکیِ آزمون: اجرایِ «ff»"""
     subprocess.run([FF, "-v", "error", "-y", *args], check=True, stdin=subprocess.DEVNULL, capture_output=True)
 
 
 def sha(path):
+    """تابعِ کمکیِ آزمون: تابعِ «sha»"""
     h = hashlib.sha256()
     with open(path, "rb") as fh:
         for b in iter(lambda: fh.read(1 << 20), b""):
@@ -51,6 +53,7 @@ class Site:
     """The site's side of the transfer protocol (compute/transfer.py), with faults on demand."""
 
     def __init__(self):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.files = {}
         self.received = {}
         self.gets = []
@@ -68,12 +71,18 @@ SITE = Site()
 
 
 class Handler(BaseHTTPRequestHandler):
+    """کلاسِ «Handler»
+
+    متدها: log_message, _send, do_GET, do_POST, do_PUT.
+    """
     protocol_version = "HTTP/1.1"
 
     def log_message(self, *a):
+        """تابعِ کمکیِ آزمون: لاگِ «message»"""
         pass
 
     def _send(self, code, body=b"", ctype="application/json", headers=None):
+        """تابعِ کمکیِ آزمون: ارسال (متدِ «send»)"""
         if isinstance(body, (dict, list)):
             body = json.dumps(body).encode()
         self.send_response(code)
@@ -85,6 +94,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        """تابعِ کمکیِ آزمون: انجامِ «get»"""
         u = urllib.parse.urlsplit(self.path)
         m = re.match(r"^/api/v1/compute/jobs/([^/]+)/files/([^/]+)/$", u.path)
         if m:
@@ -122,6 +132,7 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(404, {"error": "no"})
 
     def do_POST(self):
+        """تابعِ کمکیِ آزمون: انجامِ «post»"""
         n = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(n) if n else b""
         if self.path.endswith("/progress/"):
@@ -133,6 +144,7 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(200, {"ok": True})
 
     def do_PUT(self):
+        """تابعِ کمکیِ آزمون: انجامِ «put»"""
         u = urllib.parse.urlsplit(self.path)
         q = dict(urllib.parse.parse_qsl(u.query))
         m = re.match(r"^/api/v1/compute/jobs/([^/]+)/chunks/([^/]+)/$", u.path)
@@ -161,6 +173,7 @@ class Node:
 
     @classmethod
     def start(cls):
+        """تابعِ کمکیِ آزمون: شروع (متدِ «start»)"""
         cls.srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
         cls.base = "http://127.0.0.1:%d" % cls.srv.server_address[1]
@@ -175,6 +188,7 @@ class Node:
 
     @classmethod
     def stop(cls):
+        """تابعِ کمکیِ آزمون: توقف (متدِ «stop»)"""
         for p in cls.patches:
             p.stop()
         cls.srv.shutdown()
@@ -182,6 +196,7 @@ class Node:
 
     @classmethod
     def job(cls, uid, kind, payload):
+        """تابعِ کمکیِ آزمون: تابعِ «job»"""
         site = agent.Site(cls.base, "tok")
         job = agent.Job(site, {"uid": uid, "kind": kind, "payload": payload})
         shutil.rmtree(job.dir, ignore_errors=True)
@@ -192,8 +207,10 @@ class Node:
 
 @unittest.skipUnless(HAVE_FF, "ffmpeg is not installed")
 class RenderTests(unittest.TestCase):
+    """مجموعه آزمون‌های «RenderTests» (7 تست)"""
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌بارهٔ کلاسِ آزمون"""
         Node.start()
         cls.src = os.path.join(Node.tmp, "a.mp4")
         run_ff("-f", "lavfi", "-i", "testsrc2=size=320x240:rate=25:duration=3", "-f", "lavfi", "-i", "sine=frequency=440:duration=3",
@@ -202,15 +219,18 @@ class RenderTests(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌بارهٔ کلاسِ آزمون"""
         Node.stop()
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         SITE.__init__()
         SITE.files = {"f0": self.data}
         edit_render._INFO.clear()
         shutil.rmtree(edit_render.cache_dir(agent), ignore_errors=True)
 
     def payload(self, **extra):
+        """تابعِ کمکیِ آزمون: تابعِ «payload»"""
         p = {
             "v": 1, "graph": "[0:v]scale=160:120,format=yuv420p[vout];[0:a]anull[aout]", "inputs": [{"file": "f0", "args": []}], "texts": {},
             "assets": {}, "fonts": [], "audio": True, "audio_args": ["-c:a", "aac", "-b:a", "96k"], "length": 3.0, "out": "render.mp4",
@@ -222,11 +242,13 @@ class RenderTests(unittest.TestCase):
         return p
 
     def run_job(self, uid, payload=None):
+        """تابعِ کمکیِ آزمون: اجرایِ «job»"""
         job = Node.job(uid, "edit.render", payload or self.payload())
         with mock.patch.object(edit_render, "caps", lambda *_a, **_k: {"nvenc": {"h264": False, "h265": False}}):
             return job, edit_render.run(job, agent)
 
     def test_download_resumes_after_a_cut_and_the_upload_survives_a_lost_ack_and_a_failed_chunk(self):
+        """آزمون: «download resumes after a cut and the upload survives a lost ack and a failed chunk»"""
         SITE.cut_first_get_after = 20_000
         SITE.fail_put_numbers = {2}
         SITE.lose_ack_put_numbers = {3}
@@ -253,6 +275,7 @@ class RenderTests(unittest.TestCase):
         self.assertEqual(max(o + n for o, n in SITE.puts), len(got))
 
     def test_the_second_export_of_the_same_files_downloads_nothing(self):
+        """آزمون: «the second export of the same files downloads nothing»"""
         self.run_job("t-cache-1")
         first = SITE.get_count
         self.assertGreaterEqual(first, 1)
@@ -262,6 +285,7 @@ class RenderTests(unittest.TestCase):
         self.assertIn("render.mp4", SITE.received)
 
     def test_a_corrupt_download_is_refused_by_the_checksum(self):
+        """آزمون: «a corrupt download is refused by the checksum»"""
         bad = self.payload()
         bad["files"]["f0"]["sha256"] = "0" * 64
         with mock.patch.object(nm_fetch_stall(), "STALL_DEFAULT", 1):
@@ -271,6 +295,7 @@ class RenderTests(unittest.TestCase):
         self.assertRegex(str(ctx.exception).lower(), "checksum|sha|download")
 
     def test_cancel_stops_ffmpeg_and_raises_cancelled(self):
+        """آزمون: «cancel stops ffmpeg and raises cancelled»"""
         long_src = os.path.join(Node.tmp, "long.mp4")
         run_ff("-f", "lavfi", "-i", "testsrc2=size=640x480:rate=25:duration=40", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", long_src)
         data = open(long_src, "rb").read()
@@ -283,6 +308,7 @@ class RenderTests(unittest.TestCase):
         real = job.site.post
 
         def post(path, data=None, timeout=60):
+            """تابعِ کمکیِ آزمون: ارسال (متدِ «post»)"""
             calls["n"] += 1
             if "render|" in json.dumps(data or {}):
                 SITE.cancel = True
@@ -299,6 +325,7 @@ class RenderTests(unittest.TestCase):
         self.assertNotIn("render.mp4", SITE.received)
 
     def test_nvenc_that_fails_falls_back_to_the_cpu_encoder(self):
+        """آزمون: «nvenc that fails falls back to the cpu encoder»"""
         warned = []
         with mock.patch.object(agent, "warn", lambda m: warned.append(m)), \
                 mock.patch.object(edit_render, "caps", lambda *_a, **_k: {"nvenc": {"h264": True, "h265": False}}):
@@ -312,6 +339,7 @@ class RenderTests(unittest.TestCase):
             self.assertEqual(meta["encoder"], "H.264", "no GPU here: the CPU encoder made the file")
 
     def test_a_filter_the_ffmpeg_lacks_is_reported_and_refused(self):
+        """آزمون: «a filter the ffmpeg lacks is reported and refused»"""
         fake = {"version": (8, 0), "filters": {"scale"}, "encoders": {"libx264"}}
         with mock.patch.object(edit_render, "ffmpeg_info", lambda ff: fake):
             with self.assertRaises(agent.JobError) as ctx:
@@ -326,6 +354,7 @@ class RenderTests(unittest.TestCase):
         edit_render._CAPS["state"] = None
 
     def test_caps_report_the_filters_the_editor_needs_and_nvenc(self):
+        """آزمون: «caps report the filters the editor needs and nvenc»"""
         edit_render._CAPS["state"] = None
         c = edit_render.caps(agent, wait=True)
         self.assertEqual(c["v"], 1)
@@ -340,6 +369,7 @@ class RenderTests(unittest.TestCase):
 
 
 def nm_fetch_stall():
+    """تابعِ کمکیِ آزمون: تابعِ «nm fetch stall»"""
     import nm_fetch
 
     return nm_fetch
@@ -347,6 +377,7 @@ def nm_fetch_stall():
 
 @unittest.skipUnless(HAVE_FF and os.path.isdir(FONTS), "ffmpeg or the bundled fonts are missing")
 class SelftestTests(unittest.TestCase):
+    """مجموعه آزمون‌های «SelftestTests» (2 تست)"""
     ASS = ("[Script Info]\nScriptType: v4.00+\nPlayResX: 320\nPlayResY: 120\n\n[V4+ Styles]\n"
            "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, "
            "ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
@@ -355,6 +386,7 @@ class SelftestTests(unittest.TestCase):
            "Dialogue: 0,0:00:00.00,0:00:01.00,T,,0,0,0,,سلام دنیا ABC\n")
 
     def measure(self, fonts):
+        """تابعِ کمکیِ آزمون: اندازه‌گیری (متدِ «measure»)"""
         work = tempfile.mkdtemp(prefix="nm-st-")
         try:
             f = os.path.join(work, "t.ass")
@@ -367,6 +399,7 @@ class SelftestTests(unittest.TestCase):
             shutil.rmtree(work, ignore_errors=True)
 
     def test_the_same_fonts_pass_and_a_different_layout_is_refused(self):
+        """آزمون: «the same fonts pass and a different layout is refused»"""
         want = self.measure(FONTS)
         self.assertGreater(want["count"], 500, "the Persian line was drawn")
         test = {"ass": self.ASS, "w": 320, "h": 120, "expect": want, "count_tol": 0.12, "width_tol": 0.04, "at": 0.3}
@@ -380,6 +413,7 @@ class SelftestTests(unittest.TestCase):
             shutil.rmtree(work, ignore_errors=True)
 
     def test_a_render_with_titles_checks_itself_and_succeeds(self):
+        """آزمون: «a render with titles checks itself and succeeds»"""
         Node.start()
         try:
             SITE.__init__()
@@ -422,8 +456,10 @@ class SelftestTests(unittest.TestCase):
 
 @unittest.skipUnless(HAVE_FF, "ffmpeg is not installed")
 class TrackAndMatteTests(unittest.TestCase):
+    """مجموعه آزمون‌های «TrackAndMatteTests» (2 تست)"""
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌بارهٔ کلاسِ آزمون"""
         Node.start()
         cls.has_cv = bool(__import__("importlib").util.find_spec("cv2") and __import__("importlib").util.find_spec("numpy"))
         if cls.has_cv:
@@ -450,9 +486,11 @@ class TrackAndMatteTests(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌بارهٔ کلاسِ آزمون"""
         Node.stop()
 
     def test_tracking_runs_on_the_node_and_the_copy_is_the_sites_file(self):
+        """آزمون: «tracking runs on the node and the copy is the sites file»"""
         if not self.has_cv:
             self.skipTest("cv2/numpy are not in this Python (the site tracks instead)")
         job = Node.job("t-track", "edit.track", {"video": "clip.mp4", "region": {"x": 40 / 320, "y": 100 / 240, "w": 40 / 320, "h": 40 / 240}, "fps": 15,
@@ -469,6 +507,7 @@ class TrackAndMatteTests(unittest.TestCase):
             self.assertEqual(open(TRACK_COPY, "rb").read(), open(SITE_COPY, "rb").read(), "edit_track.py must stay identical to services/editing/tracking.py")
 
     def test_matte_goes_frame_by_frame_through_the_photo_kit(self):
+        """آزمون: «matte goes frame by frame through the photo kit»"""
         import http.server
 
         mask = os.path.join(Node.tmp, "mask.png")
@@ -476,10 +515,16 @@ class TrackAndMatteTests(unittest.TestCase):
         seen = {"docs": 0, "masks": 0, "deleted": 0, "methods": []}
 
         class Kit(http.server.BaseHTTPRequestHandler):
+            """کلاسِ «Kit»
+
+            متدها: log_message, _send, do_GET, do_POST, do_DELETE.
+            """
             def log_message(self, *a):
+                """تابعِ کمکیِ آزمون: لاگِ «message»"""
                 pass
 
             def _send(self, code, body, ctype="application/json"):
+                """تابعِ کمکیِ آزمون: ارسال (متدِ «send»)"""
                 body = json.dumps(body).encode() if isinstance(body, (dict, list)) else body
                 self.send_response(code)
                 self.send_header("Content-Type", ctype)
@@ -488,6 +533,7 @@ class TrackAndMatteTests(unittest.TestCase):
                 self.wfile.write(body)
 
             def do_GET(self):
+                """تابعِ کمکیِ آزمون: انجامِ «get»"""
                 if self.path == "/api/health":
                     return self._send(200, {"background": {"ai": {"installed": True, "enabled": True, "canRun": True}}})
                 if re.match(r"^/api/docs/d\d+/mask$", self.path):
@@ -496,6 +542,7 @@ class TrackAndMatteTests(unittest.TestCase):
                 self._send(404, {})
 
             def do_POST(self):
+                """تابعِ کمکیِ آزمون: انجامِ «post»"""
                 n = int(self.headers.get("Content-Length") or 0)
                 self.rfile.read(n)
                 if self.path.startswith("/api/docs?"):
@@ -507,6 +554,7 @@ class TrackAndMatteTests(unittest.TestCase):
                 self._send(404, {})
 
             def do_DELETE(self):
+                """تابعِ کمکیِ آزمون: انجامِ «delete»"""
                 seen["deleted"] += 1
                 self._send(200, {"ok": True})
 

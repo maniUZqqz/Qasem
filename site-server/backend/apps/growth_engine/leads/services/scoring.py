@@ -38,6 +38,10 @@ MESSENGERS = (ContactKind.TELEGRAM, ContactKind.EITAA, ContactKind.BALE, Contact
 
 
 def _is_mobile(value: str) -> bool:
+    """بررسیِ اینکه «mobile» (خروجی True/False)
+
+    ورودی: value؛ خروجی: bool.
+    """
     try:
         return nz.normalize_phone(value).kind == "mobile"
     except nz.NormalizationError:
@@ -45,6 +49,10 @@ def _is_mobile(value: str) -> bool:
 
 
 def level(value: int) -> str:
+    """تابعِ «level»
+
+    ورودی: value؛ خروجی: str.
+    """
     return "high" if value >= 70 else "medium" if value >= 40 else "low"
 
 

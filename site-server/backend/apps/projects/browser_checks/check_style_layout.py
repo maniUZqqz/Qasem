@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Real-browser layout check of the 14 site-builder styles (Persian / RTL).
+"""بررسیِ چیدمانِ ۱۴ سبکِ سایت‌ساز در مرورگرِ واقعی (فارسی/راست‌به‌چپ).
+
+Real-browser layout check of the 14 site-builder styles (Persian / RTL).
 
 usage:  python check_style_layout.py DIR [--shots OUT] [--theme dark|light]
 DIR holds <style>.html pages rendered by render_style_pages.py (fonts/ next to them).
@@ -62,6 +64,11 @@ JS = r"""
 
 
 def main():
+    """چیدمانِ سبک‌ها را در مرورگر می‌سنجد (روی‌هم‌افتادنِ عنوان/زیرعنوان، حرفِ درشتِ آغازینِ
+    راست‌به‌چپ).
+
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    """
     d = sys.argv[1]
     shots = None
     theme = None

@@ -20,7 +20,9 @@ except Exception:  # noqa: BLE001
 
 @unittest.skipUnless(HAVE_NP, "numpy is needed")
 class WindowMath(unittest.TestCase):
+    """مجموعه آزمون‌های «WindowMath» (9 تست)"""
     def test_critically_damped_step_never_overshoots(self):
+        """آزمون: «critically damped step never overshoots»"""
         x, v = 0.0, 0.0
         peak = 0.0
         for _ in range(400):
@@ -30,6 +32,7 @@ class WindowMath(unittest.TestCase):
         self.assertAlmostEqual(x, 1.0, places=3)
 
     def test_cd_step_is_dt_independent(self):
+        """آزمون: «cd step is dt independent»"""
         a = (0.0, 0.0)
         for _ in range(60):
             a = mc.cd_step(*a, 1.0, 3.0, 1 / 60)
@@ -39,6 +42,7 @@ class WindowMath(unittest.TestCase):
         self.assertAlmostEqual(a[0], b[0], places=6)
 
     def test_ease_ends(self):
+        """آزمون: «ease ends»"""
         for fn in mc.EASINGS.values():
             self.assertAlmostEqual(float(fn(0.0)), 0.0)
             self.assertAlmostEqual(float(fn(1.0)), 1.0)
@@ -48,6 +52,7 @@ class WindowMath(unittest.TestCase):
         self.assertGreater(float(mc.ease_in_out(1 - eps)), 1 - 3e-6)
 
     def test_clamp_window_stays_inside(self):
+        """آزمون: «clamp window stays inside»"""
         cx, cy, ch = mc.clamp_window(np.array([-1.0, 2.0, 0.5]), np.array([0.0, 1.5, 0.5]), np.array([5.0, 5.0, 0.4]), 16 / 9, 9 / 16, margin=0.01)
         cw = mc.window_width(ch, 16 / 9, 9 / 16)
         self.assertTrue(np.all(cx - cw / 2 >= 0.01 - 1e-9) and np.all(cx + cw / 2 <= 0.99 + 1e-9))
@@ -55,11 +60,13 @@ class WindowMath(unittest.TestCase):
         self.assertTrue(np.all(ch <= mc.max_window_height(16 / 9, 9 / 16)))
 
     def test_max_window_height(self):
+        """آزمون: «max window height»"""
         self.assertAlmostEqual(mc.max_window_height(16 / 9, 16 / 9), 1.0)
         self.assertAlmostEqual(mc.max_window_height(9 / 16, 16 / 9), (9 / 16) / (16 / 9))     # vertical source, wide output
         self.assertAlmostEqual(mc.max_window_height(16 / 9, 9 / 16), 1.0)
 
     def test_affine_maps_centre_and_corners(self):
+        """آزمون: «affine maps centre and corners»"""
         m = mc.window_to_affine(1920, 1080, 0.5, 0.5, 1.0, 0.0, 1920, 1080)
         self.assertTrue(np.allclose(m, [[1, 0, 0], [0, 1, 0]], atol=1e-9))
         # a half-height window centred at (0.25, 0.5): its centre must land on the output centre
@@ -74,6 +81,7 @@ class WindowMath(unittest.TestCase):
         self.assertAlmostEqual(y, 0, places=6)
 
     def test_affine_roll_keeps_centre(self):
+        """آزمون: «affine roll keeps centre»"""
         m = mc.window_to_affine(1000, 800, 0.4, 0.6, 0.5, 3.0, 500, 400)
         x, y = mc.apply_affine(m, 400, 480)
         self.assertAlmostEqual(x, 250, places=6)
@@ -82,6 +90,7 @@ class WindowMath(unittest.TestCase):
         self.assertAlmostEqual(abs(np.linalg.det(m[:, :2])), (400 / (0.5 * 800)) ** 2, places=9)
 
     def test_output_size_is_even_and_never_above_the_wide_crop(self):
+        """آزمون: «output size is even and never above the wide crop»"""
         w, h = mc.pick_output_size(1920, 1080, 9 / 16, req_h=1920, max_h=1080)
         self.assertEqual((w % 2, h % 2), (0, 0))
         self.assertLessEqual(h, 1080)
@@ -90,6 +99,7 @@ class WindowMath(unittest.TestCase):
         self.assertEqual(h, 360)
 
     def test_upscale_report_and_min_window(self):
+        """آزمون: «upscale report and min window»"""
         st = mc.upscale_stats(np.array([0.2, 0.2, 0.25]), 720, 720)
         self.assertAlmostEqual(st["max"], 1 / (0.2), places=3)
         self.assertGreater(st["share_over_soft"], 0.9)
@@ -98,9 +108,11 @@ class WindowMath(unittest.TestCase):
 
 @unittest.skipUnless(HAVE_NP, "numpy is needed")
 class Framing(unittest.TestCase):
+    """مجموعه آزمون‌های «Framing» (7 تست)"""
     subj = {"box": (0.40, 0.12, 0.22, 0.80), "face": (0.47, 0.14, 0.07, 0.10), "yaw": 0.0}
 
     def test_shot_sizes_are_ordered(self):
+        """آزمون: «shot sizes are ordered»"""
         sa, oa = 16 / 9, 16 / 9
         chs = {k: mc.frame_for(k, self.subj, sa, oa)[2] for k in ("wide", "medium", "close")}
         self.assertGreater(chs["wide"], chs["medium"])
@@ -108,6 +120,7 @@ class Framing(unittest.TestCase):
         self.assertLessEqual(chs["wide"], 1.0 + 1e-9)
 
     def test_eye_line_on_the_upper_third(self):
+        """آزمون: «eye line on the upper third»"""
         sa = oa = 16 / 9
         cx, cy, ch = mc.frame_for("close", self.subj, sa, oa)
         eye_y = 0.14 + 0.4 * 0.10
@@ -115,6 +128,7 @@ class Framing(unittest.TestCase):
         self.assertAlmostEqual(pos, 0.37, places=3)
 
     def test_lead_room_follows_the_face_direction(self):
+        """آزمون: «lead room follows the face direction»"""
         sa = oa = 16 / 9
         right = dict(self.subj, yaw=1.0)
         left = dict(self.subj, yaw=-1.0)
@@ -127,6 +141,7 @@ class Framing(unittest.TestCase):
             self.assertGreater((ex - (cx_l - cw / 2)) / cw, 0.5)
 
     def test_two_shot_holds_both(self):
+        """آزمون: «two shot holds both»"""
         sa = oa = 16 / 9
         a = {"box": (0.10, 0.2, 0.2, 0.7), "face": (0.17, 0.22, 0.06, 0.09), "yaw": 0.0}
         b = {"box": (0.65, 0.2, 0.2, 0.7), "face": (0.72, 0.22, 0.06, 0.09), "yaw": 0.0}
@@ -137,6 +152,7 @@ class Framing(unittest.TestCase):
             self.assertTrue(cx - cw / 2 <= fx <= cx + cw / 2)
 
     def test_over_shoulder_puts_the_subject_on_the_far_side(self):
+        """آزمون: «over shoulder puts the subject on the far side»"""
         sa = oa = 16 / 9
         a = {"box": (0.55, 0.2, 0.2, 0.7), "face": (0.62, 0.22, 0.06, 0.09), "yaw": 0.0}
         b = {"box": (0.10, 0.2, 0.2, 0.7), "face": (0.17, 0.22, 0.06, 0.09), "yaw": 0.0}     # the other person is on the left
@@ -146,11 +162,13 @@ class Framing(unittest.TestCase):
         self.assertGreater(pos, 0.55)
 
     def test_no_subject_falls_back_to_a_centre_zoom(self):
+        """آزمون: «no subject falls back to a centre zoom»"""
         cx, cy, ch = mc.frame_for("close", None, 16 / 9, 9 / 16)
         self.assertEqual((cx, cy), (0.5, 0.5))
         self.assertLess(ch, mc.max_window_height(16 / 9, 9 / 16))
 
     def test_available_angles_need_a_second_subject(self):
+        """آزمون: «available angles need a second subject»"""
         subjects = [{"coverage": 0.9}]
         act, skipped = mc.available_angles(("wide", "medium", "two_shot", "over_shoulder"), subjects, "person")
         self.assertEqual(act, ["wide", "medium"])
@@ -161,24 +179,29 @@ class Framing(unittest.TestCase):
 
 @unittest.skipUnless(HAVE_NP, "numpy is needed")
 class CameraPaths(unittest.TestCase):
+    """مجموعه آزمون‌های «CameraPaths» (9 تست)"""
     sa = oa = 16 / 9
 
     def path(self, targets, n=150, fps=30, shot="medium", **kw):
+        """تابعِ کمکیِ آزمون: تابعِ «path»"""
         t = np.linspace(0, (n - 1) / fps, len(targets))
         return mc.build_path(shot, t, targets, n, fps, self.sa, self.oa, **kw)
 
     def test_static_subject_gives_a_steady_shot(self):
+        """آزمون: «static subject gives a steady shot»"""
         p = self.path([[0.5, 0.5, 0.5]] * 6, handheld_amount=0.0)
         self.assertLess(float(np.ptp(p["cx"])), 1e-6)
         self.assertLess(float(np.ptp(p["ch"])), 1e-6)
 
     def test_dead_zone_ignores_small_wobbles(self):
+        """آزمون: «dead zone ignores small wobbles»"""
         rng = np.random.default_rng(3)
         tg = [[0.5 + rng.uniform(-0.01, 0.01), 0.5, 0.5] for _ in range(20)]
         p = self.path(tg, n=150, handheld_amount=0.0)
         self.assertLess(float(np.ptp(p["cx"])), 1e-9)
 
     def test_follows_a_walking_subject_without_overshoot_or_jitter(self):
+        """آزمون: «follows a walking subject without overshoot or jitter»"""
         xs = np.linspace(0.3, 0.7, 30)
         tg = [[x, 0.5, 0.45] for x in xs]
         p = self.path(tg, n=150, handheld_amount=0.0)
@@ -191,6 +214,7 @@ class CameraPaths(unittest.TestCase):
         self.assertTrue(np.all(v >= -1e-6))                              # never moves backwards
 
     def test_velocity_limit(self):
+        """آزمون: «velocity limit»"""
         tg = [[0.2, 0.5, 0.45], [0.2, 0.5, 0.45], [0.8, 0.5, 0.45], [0.8, 0.5, 0.45]]
         p = self.path(tg, n=120, handheld_amount=0.0, shot="wide")
         cw = mc.window_width(p["ch"], self.sa, self.oa)
@@ -198,6 +222,7 @@ class CameraPaths(unittest.TestCase):
         self.assertLessEqual(float(speed.max()), mc.CAMERA["wide"]["vmax"][0] * 1.02)
 
     def test_handheld_is_subtle_deterministic_and_smooth(self):
+        """آزمون: «handheld is subtle deterministic and smooth»"""
         a = mc.handheld(300, 30, 1.0, seed=5)
         b = mc.handheld(300, 30, 1.0, seed=5)
         c = mc.handheld(300, 30, 1.0, seed=6)
@@ -211,6 +236,7 @@ class CameraPaths(unittest.TestCase):
         self.assertEqual(float(np.abs(z[0]).max()), 0.0)
 
     def test_every_window_stays_inside_the_picture(self):
+        """آزمون: «every window stays inside the picture»"""
         rng = np.random.default_rng(1)
         tg = rng.uniform(0.0, 1.0, size=(40, 3)) * np.array([1.0, 1.0, 0.8]) + np.array([0, 0, 0.1])
         for shot in mc.CAMERA:
@@ -220,15 +246,18 @@ class CameraPaths(unittest.TestCase):
             self.assertTrue(np.all(p["cy"] - p["ch"] / 2 >= -1e-9) and np.all(p["cy"] + p["ch"] / 2 <= 1 + 1e-9))
 
     def test_min_window_height_is_respected(self):
+        """آزمون: «min window height is respected»"""
         p = self.path([[0.5, 0.5, 0.1]] * 5, min_ch=0.3, handheld_amount=0.0)
         self.assertGreaterEqual(float(p["ch"].min()), 0.3 - 1e-9)
 
     def test_median_filter_removes_a_one_frame_glitch(self):
+        """آزمون: «median filter removes a one frame glitch»"""
         x = np.array([0.5] * 10)
         x[4] = 0.95
         self.assertAlmostEqual(float(mc.median_filter(x, 5)[4]), 0.5)
 
     def test_fill_gaps(self):
+        """آزمون: «fill gaps»"""
         x = np.array([1.0, np.nan, np.nan, 4.0, np.nan, np.nan, np.nan, np.nan, 9.0])
         out = mc.fill_gaps(x, max_gap=2)
         self.assertEqual(list(out[:4]), [1.0, 2.0, 3.0, 4.0])
@@ -241,12 +270,15 @@ class CameraPaths(unittest.TestCase):
 
 @unittest.skipUnless(HAVE_NP, "numpy is needed")
 class Tracking(unittest.TestCase):
+    """مجموعه آزمون‌های «Tracking» (3 تست)"""
     def test_iou(self):
+        """آزمون: «iou»"""
         self.assertAlmostEqual(mc.iou((0, 0, 1, 1), (0, 0, 1, 1)), 1.0)
         self.assertEqual(mc.iou((0, 0, 1, 1), (2, 2, 1, 1)), 0.0)
         self.assertAlmostEqual(mc.iou((0, 0, 2, 1), (1, 0, 2, 1)), 1 / 3)
 
     def test_tracker_keeps_two_people_apart_and_fills_the_face(self):
+        """آزمون: «tracker keeps two people apart and fills the face»"""
         n = 20
         tr = mc.Tracker(n)
         for i in range(n):
@@ -264,6 +296,7 @@ class Tracking(unittest.TestCase):
         self.assertAlmostEqual(float(left["yaw"][5]), 0.3)
 
     def test_a_face_without_a_person_box_still_becomes_a_subject(self):
+        """آزمون: «a face without a person box still becomes a subject»"""
         tr = mc.Tracker(6)
         for i in range(6):
             tr.update(i, [{"box": (0.4, 0.2, 0.1, 0.14), "kind": "face", "score": 0.9, "yaw": 0.0}])
@@ -272,9 +305,11 @@ class Tracking(unittest.TestCase):
 
 @unittest.skipUnless(HAVE_NP, "numpy is needed")
 class Sound(unittest.TestCase):
+    """مجموعه آزمون‌های «Sound» (6 تست)"""
     sr = 16000
 
     def speech_like(self, phrases, gap=0.5, total=None):
+        """تابعِ کمکیِ آزمون: تابعِ «speech like»"""
         rng = np.random.default_rng(0)
         chunks = []
         for dur in phrases:
@@ -285,6 +320,7 @@ class Sound(unittest.TestCase):
         return np.concatenate(chunks)
 
     def test_pauses_are_found_between_phrases(self):
+        """آزمون: «pauses are found between phrases»"""
         pcm = self.speech_like([2.0, 1.5, 2.5, 1.8], gap=0.5)
         env, hop = mc.energy_db(pcm, self.sr)
         pauses = mc.pause_boundaries(env, hop)
@@ -295,6 +331,7 @@ class Sound(unittest.TestCase):
             self.assertAlmostEqual(w, g, delta=0.08)
 
     def test_no_pause_in_silence_or_continuous_sound(self):
+        """آزمون: «no pause in silence or continuous sound»"""
         env, hop = mc.energy_db(np.zeros(self.sr * 5, dtype=np.float32), self.sr)
         self.assertEqual(mc.pause_boundaries(env, hop), [])
         rng = np.random.default_rng(1)
@@ -302,6 +339,7 @@ class Sound(unittest.TestCase):
         self.assertEqual(mc.pause_boundaries(env, hop), [])
 
     def test_beat_grid_finds_the_tempo(self):
+        """آزمون: «beat grid finds the tempo»"""
         rng = np.random.default_rng(2)
         bpm = 120.0
         n = self.sr * 12
@@ -319,26 +357,32 @@ class Sound(unittest.TestCase):
         self.assertLess(float(np.median(errs)), 0.05)
 
     def test_beat_grid_of_noise_has_no_confidence(self):
+        """آزمون: «beat grid of noise has no confidence»"""
         rng = np.random.default_rng(4)
         g = mc.beat_grid((0.3 * rng.standard_normal(self.sr * 8)).astype(np.float32), self.sr)
         self.assertLess(g["confidence"], 0.5)
 
     def test_sentences_become_cut_points_in_the_gaps(self):
+        """آزمون: «sentences become cut points in the gaps»"""
         b = mc.boundaries_from_sentences([{"start": 0.0, "end": 3.0}, {"start": 3.6, "end": 7.0}, {"start": 7.0, "end": 9.0}], 10.0)
         self.assertEqual([x["t"] for x in b], [3.3, 7.0])
         self.assertTrue(all(x["kind"] == "sentence" for x in b))
 
     def test_merge_boundaries_keeps_the_stronger(self):
+        """آزمون: «merge boundaries keeps the stronger»"""
         m = mc.merge_boundaries([{"t": 1.0, "w": 0.4, "kind": "beat"}], [{"t": 1.1, "w": 0.9, "kind": "pause"}, {"t": 3.0, "w": 0.5, "kind": "beat"}])
         self.assertEqual([(x["t"], x["kind"]) for x in m], [(1.1, "pause"), (3.0, "beat")])
 
 
 @unittest.skipUnless(HAVE_NP, "numpy is needed")
 class AutoEdit(unittest.TestCase):
+    """مجموعه آزمون‌های «AutoEdit» (11 تست)"""
     def points(self, step=2.7, kind="pause", total=30.0):
+        """تابعِ کمکیِ آزمون: تابعِ «points»"""
         return [{"t": round(i * step, 3), "w": 0.8, "kind": kind} for i in range(1, int(total / step))]
 
     def test_cuts_fall_only_on_cut_points_when_they_exist(self):
+        """آزمون: «cuts fall only on cut points when they exist»"""
         pts = self.points()
         times = mc.plan_cut_times(30.0, pts, "medium", 30.0)
         self.assertGreaterEqual(len(times), 4)
@@ -346,6 +390,7 @@ class AutoEdit(unittest.TestCase):
         self.assertTrue(all(t["t"] in allowed and t["reason"] == "pause" for t in times))
 
     def test_shot_lengths_respect_the_pace(self):
+        """آزمون: «shot lengths respect the pace»"""
         for pace, (lo, _pref, hi) in mc.PACE.items():
             times = mc.plan_cut_times(60.0, self.points(0.6), pace, 30.0)
             edges = [0.0] + [t["t"] for t in times] + [60.0]
@@ -354,12 +399,14 @@ class AutoEdit(unittest.TestCase):
             self.assertLessEqual(float(lens.max()), hi + 1e-6, pace)
 
     def test_forced_cut_when_there_are_no_points(self):
+        """آزمون: «forced cut when there are no points»"""
         times = mc.plan_cut_times(20.0, [], "medium", 30.0)
         self.assertTrue(times and all(t["reason"] == "forced" for t in times))
         lens = np.diff([0.0] + [t["t"] for t in times] + [20.0])
         self.assertLessEqual(float(lens.max()), mc.PACE["medium"][2] + 1e-6)
 
     def test_forced_cut_falls_on_the_quietest_moment(self):
+        """آزمون: «forced cut falls on the quietest moment»"""
         hop = 0.02
         env = np.full(int(20 / hop), -20.0)
         env[int(4.1 / hop)] = -80.0                    # one quiet frame near the wanted time (3.8 s)
@@ -367,14 +414,17 @@ class AutoEdit(unittest.TestCase):
         self.assertAlmostEqual(times[0]["t"], mc._snap(4.1, 30.0), delta=0.04)
 
     def test_a_short_clip_still_gets_cuts(self):
+        """آزمون: «a short clip still gets cuts»"""
         out = mc.plan_edit(7.0, ["wide", "close"], self.points(1.6, total=7.0), "medium")
         self.assertGreaterEqual(len(out["segments"]), 2)
 
     def test_too_short_to_cut(self):
+        """آزمون: «too short to cut»"""
         out = mc.plan_edit(2.5, ["wide", "close"], [], "medium")
         self.assertEqual(len(out["segments"]), 1)
 
     def test_angles_never_repeat_and_never_jump_cut(self):
+        """آزمون: «angles never repeat and never jump cut»"""
         out = mc.plan_edit(60.0, ["wide", "medium", "close"], self.points(2.0, total=60.0), "medium", seed=3)
         segs = out["segments"]
         self.assertGreater(len(segs), 6)
@@ -387,11 +437,13 @@ class AutoEdit(unittest.TestCase):
         self.assertEqual(set(out["quality"]["angles_used"]), {"wide", "medium", "close"})
 
     def test_two_angles_alternate(self):
+        """آزمون: «two angles alternate»"""
         out = mc.plan_edit(40.0, ["wide", "close"], self.points(3.0, total=40.0), "medium")
         names = [s["angle"] for s in out["segments"]]
         self.assertTrue(all(a != b for a, b in zip(names, names[1:])))
 
     def test_louder_shots_get_closer_angles(self):
+        """آزمون: «louder shots get closer angles»"""
         hop = 0.02
         n = int(40 / hop)
         env = np.full(n, -40.0)
@@ -403,11 +455,13 @@ class AutoEdit(unittest.TestCase):
         self.assertGreaterEqual(sum(second) / len(second), sum(first) / len(first))
 
     def test_same_seed_same_edit(self):
+        """آزمون: «same seed same edit»"""
         a = mc.plan_edit(50.0, ["wide", "medium", "close", "two_shot"], self.points(2.2, total=50.0), seed=9)
         b = mc.plan_edit(50.0, ["wide", "medium", "close", "two_shot"], self.points(2.2, total=50.0), seed=9)
         self.assertEqual(a, b)
 
     def test_cuts_are_merged_and_start_at_zero(self):
+        """آزمون: «cuts are merged and start at zero»"""
         out = mc.plan_edit(30.0, ["wide", "medium"], self.points(), "medium")
         self.assertEqual(out["cuts"][0]["t"], 0.0)
         self.assertTrue(all(a["angle"] != b["angle"] for a, b in zip(out["cuts"], out["cuts"][1:])))
@@ -415,7 +469,9 @@ class AutoEdit(unittest.TestCase):
 
 @unittest.skipUnless(HAVE_NP, "numpy is needed")
 class Picture(unittest.TestCase):
+    """مجموعه آزمون‌های «Picture» (2 تست)"""
     def test_active_area_finds_black_bars(self):
+        """آزمون: «active area finds black bars»"""
         g = np.zeros((108, 192), dtype=np.uint8)
         rng = np.random.default_rng(1)
         g[:, 60:130] = rng.integers(40, 255, size=(108, 70))
@@ -425,6 +481,7 @@ class Picture(unittest.TestCase):
         self.assertEqual(mc.active_area([np.zeros((10, 10), dtype=np.uint8)]), (0, 0, 10, 10))
 
     def test_saliency_points_at_the_odd_one_out(self):
+        """آزمون: «saliency points at the odd one out»"""
         rng = np.random.default_rng(5)
         g = (rng.random((64, 64)) * 0.1 + 0.3).astype(np.float32)
         g[10:20, 40:50] = 1.0
@@ -440,6 +497,7 @@ class HeadTop(unittest.TestCase):
     H, W = 270, 480
 
     def scene(self, head_cy=0.40, ry=0.15, rx=30, left=200.0, right=200.0, wall_to=None):
+        """تابعِ کمکیِ آزمون: تابعِ «scene»"""
         g = np.zeros((self.H, self.W), dtype=np.float32)
         xs = np.linspace(0, 1, self.W, dtype=np.float32)[None, :]
         g[:, :] = (left + (right - left) * xs) if wall_to is None else (left + (wall_to - left) * xs)
@@ -452,41 +510,49 @@ class HeadTop(unittest.TestCase):
     face = (0.465, 0.36, 0.07, 0.12)           # boxed low: the real hair top is at 0.25
 
     def test_a_bowed_head_has_its_hair_top_found_above_the_detector_estimate(self):
+        """آزمون: «a bowed head has its hair top found above the detector estimate»"""
         top = mc.find_head_top(self.scene(), self.face, None)
         self.assertIsNotNone(top)
         self.assertAlmostEqual(top, 0.25 - 0.012, delta=0.02)
         self.assertLess(top, 0.36 - 0.45 * 0.12)                                           # higher than the prior (the brows - half a face)
 
     def test_an_anchor_that_is_already_above_the_hair_stands(self):
+        """آزمون: «an anchor that is already above the hair stands»"""
         self.assertIsNone(mc.find_head_top(self.scene(), (0.465, 0.20, 0.07, 0.12), None))
 
     def test_a_head_that_touches_the_top_of_the_frame(self):
+        """آزمون: «a head that touches the top of the frame»"""
         top = mc.find_head_top(self.scene(head_cy=0.10, ry=0.12), (0.465, 0.13, 0.07, 0.12), None)
         self.assertIsNotNone(top)
         self.assertLessEqual(top, 0.01)
 
     def test_a_person_box_without_a_face_works_too(self):
+        """آزمون: «a person box without a face works too»"""
         box = (0.38, 0.30, 0.24, 0.70)                                                      # starts at the forehead; the hair reaches 0.25
         top = mc.find_head_top(self.scene(), None, box)
         self.assertIsNotNone(top)
         self.assertLess(top, 0.30)
 
     def test_a_monitor_beside_the_head_or_a_wall_gradient_is_not_a_head(self):
+        """آزمون: «a monitor beside the head or a wall gradient is not a head»"""
         self.assertAlmostEqual(mc.find_head_top(self.scene(left=255.0, right=200.0), self.face, None), 0.25 - 0.012, delta=0.02)
         empty = self.scene(ry=0.0001, rx=0.01, left=150.0, right=230.0)                    # no head, only a lit wall gradient
         self.assertIsNone(mc.find_head_top(empty, self.face, None))
 
     def test_a_lamp_above_the_head_is_not_part_of_it(self):
+        """آزمون: «a lamp above the head is not part of it»"""
         g = self.scene()
         g[50:58, 220:260] = 20.0                                                            # a dark lamp, separated from the hair by plain wall
         self.assertAlmostEqual(mc.find_head_top(g, self.face, None), 0.25 - 0.012, delta=0.02)
 
     def test_garbage_in_is_none(self):
+        """آزمون: «garbage in is none»"""
         self.assertIsNone(mc.find_head_top(np.zeros((0, 0)), self.face, None))
         self.assertIsNone(mc.find_head_top(self.scene(), None, None))
         self.assertIsNone(mc.find_head_top(self.scene(), (0.0, 0.3, 0.001, 0.001), None))
 
     def test_the_tracker_keeps_the_measurement_per_sample(self):
+        """آزمون: «the tracker keeps the measurement per sample»"""
         tr = mc.Tracker(6, max_miss=3)
         for i in range(4):
             tr.update(i, [{"box": (0.3, 0.2, 0.3, 0.7), "kind": "person", "score": 0.9}])
@@ -497,6 +563,7 @@ class HeadTop(unittest.TestCase):
         self.assertTrue(np.isnan(trk["tops"][2]) and np.isnan(trk["tops"][5]))
 
     def test_the_close_up_keeps_the_whole_head_when_the_top_is_known(self):
+        """آزمون: «the close up keeps the whole head when the top is known»"""
         sa = oa = 788 / 1080.0
         subj = {"box": (0.137, 0.266, 0.484, 0.729), "face": (0.344, 0.353, 0.118, 0.116), "yaw": 0.0}
         for shot in ("medium", "close"):
@@ -509,6 +576,7 @@ class HeadTop(unittest.TestCase):
         self.assertEqual(measured_lower, mc.frame_for("close", subj, sa, oa))               # a measurement below the estimate changes nothing
 
     def test_the_head_top_series_is_the_highest_head_of_the_neighbourhood(self):
+        """آزمون: «the head top series is the highest head of the neighbourhood»"""
         t = np.arange(10) / 5.0
         tops = np.array([0.30, 0.30, np.nan, 0.20, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30])
         s = mc.head_top_series(t, tops, 60, 30.0, span=0.4)
@@ -518,6 +586,7 @@ class HeadTop(unittest.TestCase):
         self.assertTrue(np.all(np.isnan(mc.head_top_series([0.0, 1.0], [np.nan, np.nan], 5, 30.0))))
 
     def test_headroom_is_a_hard_rule_that_glides_in(self):
+        """آزمون: «headroom is a hard rule that glides in»"""
         n, fps = 90, 30.0
         cy, ch = np.full(n, 0.5), np.full(n, 0.4)                                           # the window top sits at 0.30
         self.assertTrue(np.array_equal(mc.keep_headroom(cy, ch, np.full(n, 0.35), fps), cy))   # plenty of room: untouched
@@ -530,6 +599,7 @@ class HeadTop(unittest.TestCase):
         self.assertLess(float(np.abs(np.diff(out)).max()), 0.02)                            # a glide, not a jump
 
     def test_build_path_lifts_the_window_to_keep_the_hair(self):
+        """آزمون: «build path lifts the window to keep the hair»"""
         sa = oa = 16 / 9.0
         t = np.linspace(0, 2.9, 4)
         tg = [[0.5, 0.5, 0.4]] * 4
@@ -542,6 +612,7 @@ class HeadTop(unittest.TestCase):
         self.assertTrue(np.allclose(plain["cy"], again["cy"]))
 
     def test_a_nan_top_is_ignored(self):
+        """آزمون: «a nan top is ignored»"""
         subj = {"box": (0.3, 0.2, 0.3, 0.7), "face": (0.4, 0.25, 0.1, 0.12), "yaw": 0.0}
         self.assertEqual(mc._anatomy(dict(subj, top=float("nan"))), mc._anatomy(subj))
         self.assertEqual(mc._anatomy(dict(subj, top=None)), mc._anatomy(subj))
@@ -553,14 +624,17 @@ class ChangingBars(unittest.TestCase):
     frame gets its own picture rectangle, and no virtual camera window may leave it."""
 
     def lit(self, x0, x1, w=192, h=108, seed=1):
+        """تابعِ کمکیِ آزمون: تابعِ «lit»"""
         g = np.zeros((h, w), dtype=np.uint8)
         g[:, x0:x1] = np.random.default_rng(seed).integers(60, 255, size=(h, x1 - x0))
         return g
 
     def two_layouts(self, n=90, switch=45, a=(0.10, 0.90), b=(0.25, 0.75)):
+        """تابعِ کمکیِ آزمون: تابعِ «two layouts»"""
         return [(a[0], 0.0, a[1], 1.0)] * switch + [(b[0], 0.0, b[1], 1.0)] * (n - switch)
 
     def test_frame_rect_finds_the_picture_of_one_frame(self):
+        """آزمون: «frame rect finds the picture of one frame»"""
         r = mc.frame_rect(self.lit(60, 130))
         self.assertAlmostEqual(r[0], 60 / 192.0)
         self.assertAlmostEqual(r[2], 130 / 192.0)
@@ -568,12 +642,14 @@ class ChangingBars(unittest.TestCase):
         self.assertIsNone(mc.frame_rect(np.zeros((20, 20), dtype=np.uint8)))              # a black frame: unknown, not "empty picture"
 
     def test_a_caption_lying_over_a_bar_is_not_picture(self):
+        """آزمون: «a caption lying over a bar is not picture»"""
         g = self.lit(60, 130)
         g[50:54, 10:50] = 255                                                             # four bright rows of text on the left bar
         r = mc.frame_rect(g)
         self.assertAlmostEqual(r[0], 60 / 192.0)
 
     def test_the_layout_switch_stays_where_it_is_and_noise_does_not_move_it(self):
+        """آزمون: «the layout switch stays where it is and noise does not move it»"""
         rng = np.random.default_rng(3)
         noisy = [tuple(np.array(r) + rng.normal(0, 0.003, 4) * np.array([1, 0, 1, 0])) for r in self.two_layouts()]
         out = mc.clean_rects(noisy, 30.0)
@@ -584,6 +660,7 @@ class ChangingBars(unittest.TestCase):
         self.assertAlmostEqual(segs[1]["rect"][0], 0.25, delta=0.01)
 
     def test_glitches_and_black_frames_are_ignored(self):
+        """آزمون: «glitches and black frames are ignored»"""
         rects = self.two_layouts()
         rects[10] = None                                                                  # a dark frame
         rects[20] = (0.0, 0.0, 1.0, 1.0)                                                  # one frame of everything lit
@@ -593,22 +670,26 @@ class ChangingBars(unittest.TestCase):
         self.assertEqual(len(mc.rect_segments(out, 30.0)), 2)
 
     def test_a_hair_of_dark_picture_at_the_border_is_the_border(self):
+        """آزمون: «a hair of dark picture at the border is the border»"""
         out = mc.clean_rects([(0.012, 0.0, 0.99, 1.0)] * 30, 30.0)
         self.assertEqual(tuple(out[0]), (0.0, 0.0, 1.0, 1.0))
         self.assertFalse(mc.rects_vary(out))
 
     def test_only_the_real_bars_move_inwards_by_the_padding(self):
+        """آزمون: «only the real bars move inwards by the padding»"""
         out = mc.clean_rects([(0.2, 0.0, 1.0, 1.0)] * 30, 30.0, pad=(0.01, 0.02))
         self.assertAlmostEqual(out[0][0], 0.21)
         self.assertEqual((out[0][1], out[0][2], out[0][3]), (0.0, 1.0, 1.0))
         self.assertTrue(mc.rects_vary(out))
 
     def test_a_clip_that_is_all_dark_means_no_bars(self):
+        """آزمون: «a clip that is all dark means no bars»"""
         out = mc.clean_rects([None] * 20, 30.0)
         self.assertEqual(tuple(out[5]), mc.FULL_RECT)
         self.assertEqual(len(mc.clean_rects([], 30.0)), 0)
 
     def test_the_window_never_leaves_the_rectangle_of_its_frame(self):
+        """آزمون: «the window never leaves the rectangle of its frame»"""
         sa = oa = 788 / 1080.0
         n = 90
         rects = mc.clean_rects(self.two_layouts(n), 30.0)
@@ -624,12 +705,14 @@ class ChangingBars(unittest.TestCase):
         self.assertGreaterEqual(float(cx2[-1] - mc.window_width(0.3, sa, oa) / 2), 0.25 - 1e-9)   # a close-up that wanted the old left edge is pulled in
 
     def test_a_reel_from_a_narrow_layout_loses_less_height(self):
+        """آزمون: «a reel from a narrow layout loses less height»"""
         sa, oa = 788 / 1080.0, 9 / 16.0
         rects = np.tile(np.array([0.25, 0.0, 0.75, 1.0]), (10, 1))
         cx, cy, ch = mc.fit_to_rects([0.5] * 10, [0.5] * 10, [mc.max_window_height(sa, oa)] * 10, rects, sa, oa)
         self.assertAlmostEqual(float(ch[0]), 0.5 * sa / oa, places=3)
 
     def test_build_path_with_rects_keeps_every_frame_inside_and_cuts_only_at_the_switch(self):
+        """آزمون: «build path with rects keeps every frame inside and cuts only at the switch»"""
         sa = oa = 788 / 1080.0
         n, fps = 90, 30.0
         rects = mc.clean_rects(self.two_layouts(n), fps)
@@ -645,6 +728,7 @@ class ChangingBars(unittest.TestCase):
             self.assertLess(float(np.delete(step, 44).max()), 0.02, shot)                    # no jump anywhere but the frame where the layout switches
 
     def test_without_rects_the_path_is_exactly_what_it_was(self):
+        """آزمون: «without rects the path is exactly what it was»"""
         sa = oa = 16 / 9.0
         t = np.linspace(0, 2.9, 4)
         tg = [[0.5, 0.5, 0.5]] * 4
@@ -654,6 +738,7 @@ class ChangingBars(unittest.TestCase):
             self.assertTrue(np.allclose(a[k], b[k]), k)
 
     def test_the_output_size_follows_the_typical_frame_not_the_widest(self):
+        """آزمون: «the output size follows the typical frame not the widest»"""
         sa = oa = 788 / 1080.0
         rects = np.tile(np.array([0.25, 0.0, 0.75, 1.0]), (50, 1))
         scale = mc.effective_wide_scale(rects, sa, oa)
@@ -666,6 +751,7 @@ class ChangingBars(unittest.TestCase):
         self.assertEqual((w_nar % 2, h_nar % 2), (0, 0))
 
     def test_rect_segments_and_resample(self):
+        """آزمون: «rect segments and resample»"""
         out = mc.clean_rects(self.two_layouts(60, 20), 30.0)
         segs = mc.rect_segments(out, 30.0, size=(788, 1080))
         self.assertEqual([round(x["t0"], 3) for x in segs], [0.0, round(20 / 30.0, 3)])
@@ -678,20 +764,24 @@ class ChangingBars(unittest.TestCase):
 
 @unittest.skipUnless(HAVE_NP, "numpy is needed")
 class Warp25D(unittest.TestCase):
+    """مجموعه آزمون‌های «Warp25D» (14 تست)"""
     H, W = 60, 80
 
     def scene(self):
+        """تابعِ کمکیِ آزمون: تابعِ «scene»"""
         d = np.zeros((self.H, self.W), dtype=np.float32)           # far background
         d[20:40, 30:50] = 1.0                                      # a near block in the middle
         return d
 
     def flow(self, move, u, amount=1.0, focus=0.5):
+        """تابعِ کمکیِ آزمون: تابعِ «flow»"""
         z = mc.depth_to_z(self.scene(), focus)
         pose = mc.camera_pose(move, u, amount)
         c = tuple(float(np.asarray(v)) for v in pose["c"])
         return mc.project_flow(z, c, float(pose["yaw"]), float(pose["pitch"]), mc.FOCAL * self.W)
 
     def test_depth_to_z_puts_the_focus_plane_at_one(self):
+        """آزمون: «depth to z puts the focus plane at one»"""
         d = np.array([[0.0, 0.5, 1.0]], dtype=np.float32)
         z = mc.depth_to_z(d, 0.5)
         self.assertAlmostEqual(float(z[0, 1]), 1.0, places=5)
@@ -699,6 +789,7 @@ class Warp25D(unittest.TestCase):
         self.assertLess(float(z[0, 2]), 1.0)
 
     def test_no_move_is_the_identity(self):
+        """آزمون: «no move is the identity»"""
         for move in mc.MOVE_ORDER:
             z = mc.depth_to_z(self.scene(), 0.5)
             pose = mc.camera_pose(move, np.array(0.5 if mc.MOVES[move]["kind"] in ("truck", "crane", "orbit") else (0.0 if move != "dolly_out" else 1.0)), 1.0)
@@ -708,6 +799,7 @@ class Warp25D(unittest.TestCase):
             self.assertLess(float(np.abs(dy).max()), 1e-3, move)
 
     def test_truck_shifts_near_pixels_more_than_far_ones_in_opposite_directions(self):
+        """آزمون: «truck shifts near pixels more than far ones in opposite directions»"""
         dx, dy, z = self.flow("truck_right", 1.0)
         near = float(dx[30, 40])
         far = float(dx[5, 5])
@@ -716,6 +808,7 @@ class Warp25D(unittest.TestCase):
         self.assertLess(float(np.abs(dy).max()), 1e-3)
 
     def test_dolly_in_expands_and_near_things_expand_faster(self):
+        """آزمون: «dolly in expands and near things expand faster»"""
         dx, dy, z = self.flow("dolly_in", 1.0)
         near_edge = float(dx[30, 49] - dx[30, 31])                  # width growth of the near block
         far_edge = float(dx[5, 79] - dx[5, 0])
@@ -724,6 +817,7 @@ class Warp25D(unittest.TestCase):
         self.assertGreater(near_edge / 18.0, far_edge / 79.0)
 
     def test_orbit_keeps_the_focus_point_still(self):
+        """آزمون: «orbit keeps the focus point still»"""
         d = np.full((self.H, self.W), 0.5, dtype=np.float32)
         z = mc.depth_to_z(d, 0.5)
         pose = mc.camera_pose("orbit_right", np.array(1.0), 1.0)
@@ -733,11 +827,13 @@ class Warp25D(unittest.TestCase):
         self.assertAlmostEqual(float(zn[self.H // 2, self.W // 2]), 1.0, delta=0.01)
 
     def test_move_amounts_scale_the_motion(self):
+        """آزمون: «move amounts scale the motion»"""
         a = np.abs(self.flow("truck_left", 1.0, 0.25)[0]).max()
         b = np.abs(self.flow("truck_left", 1.0, 1.0)[0]).max()
         self.assertGreater(b, 3.0 * a)
 
     def test_splat_of_zero_flow_is_the_identity(self):
+        """آزمون: «splat of zero flow is the identity»"""
         dx = np.zeros((self.H, self.W), dtype=np.float32)
         z = np.ones((self.H, self.W), dtype=np.float32)
         bx, by, filled, _zb = mc.splat_backward(dx, dx.copy(), z, self.scene())
@@ -746,6 +842,7 @@ class Warp25D(unittest.TestCase):
         self.assertLess(float(np.abs(by).max()), 1e-6)
 
     def test_splat_keeps_the_nearest_and_leaves_the_disocclusion_open(self):
+        """آزمون: «splat keeps the nearest and leaves the disocclusion open»"""
         d = self.scene()
         z = mc.depth_to_z(d, 0.5)
         pose = mc.camera_pose("truck_right", 1.0, 1.0)
@@ -760,6 +857,7 @@ class Warp25D(unittest.TestCase):
         self.assertGreaterEqual(len(block_landed), 15)
 
     def test_holes_fill_from_the_background_not_the_foreground(self):
+        """آزمون: «holes fill from the background not the foreground»"""
         h, w = 7, 15
         bx = np.zeros((h, w), dtype=np.float32)
         by = np.zeros((h, w), dtype=np.float32)
@@ -774,6 +872,7 @@ class Warp25D(unittest.TestCase):
         self.assertTrue(np.allclose(out_x[:, 6:9], -1.0, atol=1e-3))      # the far (background) displacement filled it
 
     def test_hole_fill_follows_the_motion_axis_and_is_smooth(self):
+        """آزمون: «hole fill follows the motion axis and is smooth»"""
         h, w = 9, 20
         z = np.full((h, w), 3.0, dtype=np.float32)
         z[:, :4] = 1.0
@@ -788,11 +887,13 @@ class Warp25D(unittest.TestCase):
         self.assertLess(float(np.abs(np.diff(out_x[:, 5], axis=0)).max()), 0.2)
 
     def test_unfillable_holes_are_reported(self):
+        """آزمون: «unfillable holes are reported»"""
         z = np.ones((4, 4), dtype=np.float32)
         out = mc.fill_holes_far(np.zeros((4, 4), np.float32), np.zeros((4, 4), np.float32), z, np.zeros((4, 4), dtype=bool))
         self.assertTrue(out[2].all())
 
     def test_safe_zoom_grows_with_the_move_and_is_capped(self):
+        """آزمون: «safe zoom grows with the move and is capped»"""
         small = mc.safe_zoom(*self.flow("truck_right", 1.0, 0.2)[:2], self.scene())
         big = mc.safe_zoom(*self.flow("truck_right", 1.0, 1.0)[:2], self.scene())
         self.assertGreater(big, small)
@@ -800,12 +901,14 @@ class Warp25D(unittest.TestCase):
         self.assertEqual(mc.safe_zoom(np.zeros((4, 4), np.float32), np.zeros((4, 4), np.float32), np.zeros((4, 4))), 1.0)
 
     def test_dolly_out_ends_on_the_original_framing(self):
+        """آزمون: «dolly out ends on the original framing»"""
         a = mc.camera_pose("dolly_out", np.array(1.0), 1.0)["c"][2]
         b = mc.camera_pose("dolly_out", np.array(0.0), 1.0)["c"][2]
         self.assertAlmostEqual(float(a), 0.0)
         self.assertLess(float(b), 0.0)                    # it starts pushed in? (z = trav * (u - 1) = -trav at u = 0)
 
     def test_move_progress_endpoints(self):
+        """آزمون: «move progress endpoints»"""
         u = mc.move_progress(30)
         self.assertEqual(float(u[0]), 0.0)
         self.assertAlmostEqual(float(u[-1]), 1.0)
@@ -814,7 +917,9 @@ class Warp25D(unittest.TestCase):
 
 @unittest.skipUnless(HAVE_NP, "numpy is needed")
 class DepthCleanup(unittest.TestCase):
+    """مجموعه آزمون‌های «DepthCleanup» (5 تست)"""
     def test_box_filter_matches_a_slow_mean(self):
+        """آزمون: «box filter matches a slow mean»"""
         rng = np.random.default_rng(0)
         a = rng.random((9, 11))
         r = 2
@@ -824,6 +929,7 @@ class DepthCleanup(unittest.TestCase):
         self.assertTrue(np.allclose(out, slow))
 
     def test_guided_filter_keeps_the_edge_of_the_picture(self):
+        """آزمون: «guided filter keeps the edge of the picture»"""
         guide = np.zeros((40, 40))
         guide[:, 20:] = 1.0
         rng = np.random.default_rng(0)
@@ -834,6 +940,7 @@ class DepthCleanup(unittest.TestCase):
         self.assertLess(abs(float(out[20, 19] - out[20, 20])), 1.2)
 
     def test_depth_smoother_is_steady_and_resets_on_a_cut(self):
+        """آزمون: «depth smoother is steady and resets on a cut»"""
         rng = np.random.default_rng(1)
         base = np.linspace(0, 1, 400, dtype=np.float32).reshape(20, 20)
         sm = mc.DepthSmoother(alpha=0.5, scale_alpha=0.2)
@@ -847,6 +954,7 @@ class DepthCleanup(unittest.TestCase):
         self.assertIsNone(sm.prev if False else None)
 
     def test_depth_smoother_constant_in_constant_out(self):
+        """آزمون: «depth smoother constant in constant out»"""
         sm = mc.DepthSmoother()
         d = np.random.default_rng(0).random((10, 10)).astype(np.float32)
         a = sm.push(d)
@@ -854,6 +962,7 @@ class DepthCleanup(unittest.TestCase):
         self.assertTrue(np.allclose(a, b, atol=1e-5))
 
     def test_scene_cut_detector(self):
+        """آزمون: «scene cut detector»"""
         a = np.zeros((8, 8), dtype=np.uint8)
         b = np.full((8, 8), 200, dtype=np.uint8)
         self.assertTrue(mc.DepthSmoother.is_cut(a, b))
@@ -863,7 +972,9 @@ class DepthCleanup(unittest.TestCase):
 
 @unittest.skipUnless(HAVE_NP, "numpy is needed")
 class Warnings(unittest.TestCase):
+    """مجموعه آزمون‌های «Warnings» (1 تست)"""
     def test_structured_warnings(self):
+        """آزمون: «structured warnings»"""
         w = mc.warnings_for({"close": {"median": 1.6, "max": 2.4}, "wide": {"median": 1.0, "max": 1.0}}, "person", [], {"two_shot": "one_subject"}, ["pause"], 20.0)
         codes = {(x["code"], x.get("angle")) for x in w}
         self.assertIn(("upscale_hard", "close"), codes)

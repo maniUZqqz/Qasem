@@ -31,6 +31,10 @@ PLACEHOLDER_IMG = ('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/sv
 
 
 def color_css(v):
+    """تابعِ «color css»
+
+    ورودی: v؛ خروجی: v | TOKENS.get(…) | str.
+    """
     if not v:
         return ''
     if v.startswith('t:'):
@@ -44,6 +48,11 @@ class Ctx:
 
     def __init__(self, project=None, canvas=False, media=None, pages=None, models=None, has_cart=False, routes=None,
                  theme=None, target='page', css_prefix='../../'):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: project=None, canvas=False, media=None, pages=None, models=None, has_cart=False,
+        routes=None, theme=None….
+        """
         self.project = project
         self.canvas = canvas
         self.media = media or {}
@@ -62,6 +71,14 @@ class Ctx:
 
 
 def build_ctx(project, canvas=False, target='page', theme=None):
+    """ساختنِ «ctx»
+
+    ورودی: project, canvas=False, target='page', theme=None؛ خروجی: ctx.
+    مدل‌ها ⇐ خواندن: MediaAsset، Page، Route، SiteTheme.
+    فراخوانی می‌کند: model_index.
+    فراخوانی‌شده از: فایل‌های دیگر: projects/builder/canvas.py, projects/builder/publish.py,
+    projects/builder/api.py؛ آزمون‌ها.
+    """
     from apps.projects.models import MediaAsset, Page, Route
     media = {a.pk: a for a in MediaAsset.objects.filter(project=project)}
     pages = {p.pk: p.slug for p in Page.objects.filter(project=project)}
@@ -124,7 +141,15 @@ def default_fields(model):
 
 # ─────────────────────────────── رندرکننده
 class Renderer:
+    """رندرگرِ بلوک‌های سازنده به HTML/CSS (واریانت‌ها، کامپوننت‌ها، c21، ویرایشگر).
+
+    متدها: use_variant, use_component, use_c21, attrs, ed, line, txt, _get, link, asset (+47).
+    """
     def __init__(self, ctx):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: ctx.
+        """
         self.ctx = ctx
         self.rules = []
         self.warnings = []
@@ -136,14 +161,26 @@ class Renderer:
         self.c21_runtime = False      # قطعه‌ای که با رانتایمِ باز/بسته زنده می‌شود (c21_runtime) در سند هست ⇒ یک اسکریپتِ کوچک به صفحه می‌چسبد
 
     def use_variant(self, btype, key):
+        """تابعِ «use variant»
+
+        ورودی: btype, key.
+        """
         if (btype, key) not in self.used_variants:
             self.used_variants.append((btype, key))
 
     def use_component(self, key):
+        """تابعِ «use component»
+
+        ورودی: key.
+        """
         if key not in self.used_components:
             self.used_components.append(key)
 
     def use_c21(self, key):
+        """تابعِ «use c 21»
+
+        ورودی: key.
+        """
         if key not in self.used_c21:
             self.used_c21.append(key)
 
@@ -164,12 +201,20 @@ class Renderer:
         return out
 
     def ed(self, path, rich=False, multi=False):
+        """تابعِ «ed»
+
+        ورودی: path, rich=False, multi=False؛ خروجی: مقدار | str.
+        """
         if not (self.ctx.mark or (self.ctx.canvas and not self.ctx.chrome_only)):
             return ''
         mode = 'rich' if rich else ('multi' if multi else 'plain')
         return ' data-nb-edit="%s" data-nb-mode="%s"' % (esc(path), mode)
 
     def line(self, text):
+        """تابعِ «line»
+
+        ورودی: text؛ خروجی: esc(text).replace(…).
+        """
         return esc(text).replace('\n', '<br>')
 
     def txt(self, b, path, tag, cls='', multi=False, base=None):
@@ -184,9 +229,18 @@ class Renderer:
 
     @staticmethod
     def _get(obj, key):
+        """دریافت (متدِ «get»)
+
+        ورودی: obj, key؛ خروجی: (obj or {}).get(…) | str.
+        فراخوانی‌شده از: متدهای همین کلاس: txt.
+        """
         return (obj or {}).get(key) or ''
 
     def link(self, value):
+        """پیوند (متدِ «link»)
+
+        ورودی: value؛ خروجی: u | str | مقدار | str.
+        """
         u = safe_url(value)
         m = re.match(r'^page:(\d+)$', u or '')
         if m:
@@ -197,10 +251,18 @@ class Renderer:
         return u or '#'
 
     def asset(self, ref):
+        """تابعِ «asset»
+
+        ورودی: ref؛ خروجی: self.ctx.media.get(…).
+        """
         m = re.match(r'^m:(\d+)$', ref or '')
         return self.ctx.media.get(int(m.group(1))) if m else None
 
     def media_url(self, asset, rel=None):
+        """نشانیِ «media»
+
+        ورودی: asset, rel=None؛ خروجی: مقدار.
+        """
         rel = rel or asset.rel_path
         name = rel[len('static/'):] if rel.startswith('static/') else rel
         if self.ctx.canvas:
@@ -208,6 +270,11 @@ class Renderer:
         return "{%% static '%s' %%}" % name
 
     def css_url(self, ref):
+        """نشانیِ «css»
+
+        ورودی: ref؛ خروجی: esc(…) | مقدار.
+        فراخوانی می‌کند: self.asset.
+        """
         asset = self.asset(ref)
         if asset:
             name = asset.rel_path[len('static/'):]
@@ -217,6 +284,11 @@ class Renderer:
         return esc(ref) if re.match(r'^(https?://|/)', ref or '') else ''
 
     def img(self, ref, alt='', cls='', sizes='100vw', lazy=True, extra=''):
+        """تابعِ «img»
+
+        ورودی: ref, alt='', sizes='100vw', lazy=True, extra=''؛ خروجی: str | مقدار.
+        فراخوانی می‌کند: self.asset, self.media_url.
+        """
         k = ' class="%s"' % cls if cls else ''
         asset = self.asset(ref)
         lz = ' loading="lazy" decoding="async"' if lazy else ''
@@ -240,12 +312,21 @@ class Renderer:
         self.warnings.append({'id': b['id'], 'type': b['type'], 'text': text, 'kind': kind})
 
     def rule(self, selector, decls):
+        """تابعِ «rule»
+
+        ورودی: selector, decls.
+        """
         decls = [d for d in decls if d]
         if decls:
             self.rules.append((selector, ';'.join(decls)))
 
     # ── تنظیماتِ ظاهری ──
     def style_css(self, b):
+        """CSS یک بلوک را با نقطه‌شکست‌های واکنش‌گرا (دسکتاپ/تبلت/موبایل) می‌سازد.
+
+        ورودی: b.
+        فراخوانی می‌کند: self.rule_at, self.css_url, color_css.
+        """
         st = b.get('style') or {}
         sel = '.b-%s' % b['id']
         is_section = BLOCKS[b['type']].get('root') and b['type'] != 'site_header'
@@ -314,11 +395,20 @@ class Renderer:
                 self.rule_at(media, sel, ['display:none!important'])
 
     def rule_at(self, media, selector, decls):
+        """تابعِ «rule at»
+
+        ورودی: media, selector, decls.
+        """
         decls = [x for x in decls if x]
         if decls:
             self.rules.append((media, selector, ';'.join(decls)))
 
     def css(self):
+        """تابعِ «css»
+
+        خروجی: '/n'.join(…).
+        فراخوانی می‌کند: self.extra_css.
+        """
         groups = {None: [], TABLET: [], PHONE: []}
         for row in self.rules:
             media, sel, decls = row if len(row) == 3 else (None, row[0], row[1])
@@ -348,6 +438,11 @@ class Renderer:
 
     # ── درخت ──
     def children(self, b):
+        """تابعِ «children»
+
+        ورودی: b؛ خروجی: str | '/n'.join(…).
+        فراخوانی می‌کند: self.block.
+        """
         kids = b.get('children') or []
         if kids:
             return '\n'.join(self.block(k) for k in kids)
@@ -356,6 +451,11 @@ class Renderer:
         return ''
 
     def block(self, b):
+        """تابعِ «block»
+
+        ورودی: b؛ خروجی: fn(…) | c21_embed.render(…) | comps.render(…).
+        فراخوانی می‌کند: self.style_css.
+        """
         self.style_css(b)
         if comps.key_of(b['type']):
             return comps.render(self, b)
@@ -376,6 +476,11 @@ class Renderer:
         return '<div class="nb-head">%s</div>' % ''.join(parts) if parts else ''
 
     def cols_css(self, b, cls, key='cols', default=3):
+        """تابعِ «cols css»
+
+        ورودی: b, key='cols', default=3.
+        فراخوانی می‌کند: self.rule_at.
+        """
         c = b['props'].get(key)
         if not isinstance(c, dict):
             c = {'d': c or default}
@@ -386,6 +491,11 @@ class Renderer:
 
     # ── چیدمان ──
     def r_section(self, b):
+        """تابعِ «r section»
+
+        ورودی: b؛ خروجی: مقدار.
+        فراخوانی می‌کند: self.children, self.attrs.
+        """
         p = b['props']
         cls = '' if p.get('legacy') else 'nb-section' + (' is-full' if p.get('full') else '')
         inner_cls = p.get('inner_cls')
@@ -395,6 +505,11 @@ class Renderer:
         return '<section %s>\n<div class="%s">\n%s\n</div>\n</section>' % (self.attrs(b, cls), esc(inner_cls or 'nb-wrap'), kids)
 
     def r_columns(self, b):
+        """تابعِ «r columns»
+
+        ورودی: b؛ خروجی: مقدار.
+        فراخوانی می‌کند: self.rule_at, self.block, self.attrs.
+        """
         p = b['props']
         n = len(b.get('children') or []) or 1
         ratio = p.get('ratio') or 'equal'
@@ -413,10 +528,20 @@ class Renderer:
         return '<div %s>\n%s\n</div>' % (self.attrs(b, 'nb-cols'), kids)
 
     def r_column(self, b):
+        """تابعِ «r column»
+
+        ورودی: b؛ خروجی: مقدار.
+        فراخوانی می‌کند: self.attrs, self.children.
+        """
         return '<div %s>\n%s\n</div>' % (self.attrs(b, 'nb-col'), self.children(b))
 
     # ── پایه ──
     def r_heading(self, b):
+        """تابعِ «r heading»
+
+        ورودی: b؛ خروجی: مقدار.
+        فراخوانی می‌کند: self.attrs, self.ed, self.line.
+        """
         p = b['props']
         lv = int(p.get('level') or 2)
         self.headings.append((lv, b))
@@ -424,10 +549,20 @@ class Renderer:
         return '<h%d %s%s>%s</h%d>' % (lv, self.attrs(b, base), self.ed('text'), self.line(p.get('text') or ''), lv)
 
     def r_text(self, b):
+        """متنِ «r»
+
+        ورودی: b؛ خروجی: مقدار.
+        فراخوانی می‌کند: self.attrs, self.ed.
+        """
         html = neutralize(b['props'].get('html') or '')
         return '<div %s%s>%s</div>' % (self.attrs(b, '' if b['props'].get('legacy') else 'nb-text'), self.ed('html', rich=True), html)
 
     def r_image(self, b):
+        """تابعِ «r image»
+
+        ورودی: b؛ خروجی: مقدار | str.
+        فراخوانی می‌کند: self.img, self.warn, self.attrs, self.asset, self.link.
+        """
         p = b['props']
         src = p.get('src')
         if not src:
@@ -443,17 +578,32 @@ class Renderer:
         return '<figure %s>%s%s</figure>' % (self.attrs(b, 'nb-image'), img, cap)
 
     def btn(self, text, link, cls='nb-btn', path=None, new_tab=False):
+        """تابعِ «btn»
+
+        ورودی: text, link, path=None, new_tab=False؛ خروجی: مقدار | str.
+        فراخوانی می‌کند: self.link, self.ed.
+        """
         if not text:
             return ''              # دکمهٔ بی‌متن نه در سایت هست نه روی بوم؛ از تنظیمات اضافه می‌شود
         k = ' target="_blank" rel="noopener"' if new_tab else ''
         return '<a class="%s" href="%s"%s%s>%s</a>' % (cls, esc(self.link(link)), k, self.ed(path) if path else '', esc(text or ''))
 
     def r_button(self, b):
+        """تابعِ «r button»
+
+        ورودی: b؛ خروجی: مقدار.
+        فراخوانی می‌کند: self.attrs, self.btn.
+        """
         p = b['props']
         cls = esc(p['btn_cls']) if p.get('btn_cls') else 'nb-btn is-%s is-%s' % (p.get('variant') or 'filled', p.get('btn_size') or 'md')
         return '<div %s>%s</div>' % (self.attrs(b, 'nb-button'), self.btn(p.get('text'), p.get('link'), cls, 'text', p.get('new_tab')))
 
     def r_video(self, b):
+        """بلوکِ ویدئو (جاسازی یا فایل).
+
+        ورودی: b؛ خروجی: مقدار | str.
+        فراخوانی می‌کند: self.asset, video_embed, self.warn, self.attrs, self.media_url.
+        """
         p = b['props']
         asset = self.asset(p.get('source'))
         poster = self.asset(p.get('poster'))
@@ -475,15 +625,30 @@ class Renderer:
         return '<div %s>%s</div>' % (self.attrs(b, 'nb-video'), inner)
 
     def r_spacer(self, b):
+        """تابعِ «r spacer»
+
+        ورودی: b؛ خروجی: مقدار.
+        فراخوانی می‌کند: self.rule_at, self.attrs.
+        """
         self.rule_at(None, '.b-%s' % b['id'], ['height:%dpx' % (b['props'].get('height') or 40)])
         return '<div %s aria-hidden="true"></div>' % self.attrs(b, 'nb-spacer')
 
     def r_divider(self, b):
+        """تابعِ «r divider»
+
+        ورودی: b؛ خروجی: مقدار.
+        فراخوانی می‌کند: self.rule_at, self.attrs, color_css.
+        """
         p = b['props']
         self.rule_at(None, '.b-%s' % b['id'], ['border-top:%dpx solid %s' % (p.get('thickness') or 1, color_css(p.get('line')) or 'var(--line)')])
         return '<hr %s>' % self.attrs(b, 'nb-divider')
 
     def r_icon(self, b):
+        """تابعِ «r icon»
+
+        ورودی: b؛ خروجی: مقدار.
+        فراخوانی می‌کند: self.rule_at, self.attrs, color_css, self.link.
+        """
         p = b['props']
         self.rule_at(None, '.b-%s .nb-svg' % b['id'], ['width:%dpx' % (p.get('icon_size') or 48), 'height:%dpx' % (p.get('icon_size') or 48),
                                                        'color:%s' % (color_css(p.get('tint')) or 'var(--brand)')])
@@ -493,6 +658,11 @@ class Renderer:
         return '<div %s>%s</div>' % (self.attrs(b, 'nb-icon'), inner)
 
     def r_gallery(self, b):
+        """بلوکِ گالری تصویر با ستون‌های واکنش‌گرا.
+
+        ورودی: b؛ خروجی: مقدار | str.
+        فراخوانی می‌کند: self.cols_css, self.rule_at, self.img, self.warn, self.attrs.
+        """
         p = b['props']
         self.cols_css(b, 'nb-gallery-in')
         self.rule_at(None, '.b-%s .nb-gallery-in' % b['id'], ['gap:%dpx' % (p.get('gap') if p.get('gap') is not None else 12)])
@@ -514,6 +684,11 @@ class Renderer:
         return '<div %s><div class="nb-gallery-in">%s</div></div>' % (self.attrs(b, 'nb-gallery'), ''.join(cells))
 
     def r_custom_html(self, b):
+        """HTMLِ «r custom»
+
+        ورودی: b؛ خروجی: مقدار.
+        فراخوانی می‌کند: canvas_safe, self.attrs.
+        """
         code = b['props'].get('code') or ''
         if self.ctx.canvas:
             code = canvas_safe(code)
@@ -524,6 +699,11 @@ class Renderer:
 
     # ── بخش‌های آماده ──
     def r_hero(self, b):
+        """تابعِ «r hero»
+
+        ورودی: b؛ خروجی: self.shell(…).
+        فراخوانی می‌کند: self.shell, self.img, self.warn, self.btn, self.txt, self.asset.
+        """
         p = b['props']
         split = p.get('layout') == 'split'
         self.headings.append((1, b))
@@ -544,6 +724,11 @@ class Renderer:
         return self.shell(b, 'nb-hero', inner)
 
     def r_brand_hero(self, b):
+        """تابعِ «r brand hero»
+
+        ورودی: b؛ خروجی: self.shell(…).
+        فراخوانی می‌کند: self.btn, self.shell, self.txt, self.warn, self.img, self.asset.
+        """
         p = b['props']
         self.headings.append((1, b))
         actions = self.btn(p.get('btn1'), p.get('btn1_link'), 'nb-btn is-filled is-lg', 'btn1')
@@ -561,6 +746,11 @@ class Renderer:
         return self.shell(b, 'nb-hero nb-hero-brand', inner)
 
     def r_features(self, b):
+        """تابعِ «r features»
+
+        ورودی: b؛ خروجی: self.shell(…).
+        فراخوانی می‌کند: self.cols_css, self.shell, self.head, self.txt.
+        """
         p = b['props']
         self.cols_css(b, 'nb-grid')
         cards = []
@@ -573,6 +763,11 @@ class Renderer:
         return self.shell(b, 'nb-features', '%s<div class="nb-grid">%s</div>' % (self.head(b), '\n'.join(cards)))
 
     def r_pricing(self, b):
+        """تابعِ «r pricing»
+
+        ورودی: b؛ خروجی: self.shell(…).
+        فراخوانی می‌کند: self.rule_at, self.shell, self.head, self.txt, self.btn.
+        """
         p = b['props']
         items = p.get('items') or []
         self.rule_at(None, '.b-%s .nb-grid' % b['id'], ['grid-template-columns:repeat(%d,minmax(0,1fr))' % (min(len(items), 4) or 1)])
@@ -593,6 +788,11 @@ class Renderer:
         return self.shell(b, 'nb-pricing', '%s<div class="nb-grid">%s</div>' % (self.head(b), '\n'.join(cards)))
 
     def r_testimonials(self, b):
+        """تابعِ «r testimonials»
+
+        ورودی: b؛ خروجی: self.shell(…).
+        فراخوانی می‌کند: self.shell, self.img, self.head, self.txt.
+        """
         p = b['props']
         cards = []
         for i, row in enumerate(p.get('items') or []):
@@ -606,6 +806,11 @@ class Renderer:
         return self.shell(b, 'nb-testimonials', '%s<div class="nb-grid">%s</div>' % (self.head(b), '\n'.join(cards)))
 
     def r_faq(self, b):
+        """تابعِ «r faq»
+
+        ورودی: b؛ خروجی: self.shell(…).
+        فراخوانی می‌کند: self.shell, self.head, self.txt.
+        """
         p = b['props']
         rows = []
         for i, row in enumerate(p.get('items') or []):
@@ -616,12 +821,22 @@ class Renderer:
         return self.shell(b, 'nb-faq', '%s<div class="nb-faq-list">%s</div>' % (self.head(b), '\n'.join(rows)))
 
     def r_cta(self, b):
+        """تابعِ «r cta»
+
+        ورودی: b؛ خروجی: self.shell(…).
+        فراخوانی می‌کند: self.shell, self.txt, self.btn.
+        """
         p = b['props']
         inner = ''.join(x for x in (self.txt(b, 'title', 'h2', 'nb-title'), self.txt(b, 'text', 'p', 'nb-sub', multi=True),
                                     '<div class="nb-actions">%s</div>' % self.btn(p.get('btn'), p.get('btn_link'), 'nb-btn is-ghost is-lg', 'btn')) if x)
         return self.shell(b, 'nb-cta', '<div class="nb-cta-box">%s</div>' % inner)
 
     def r_contact_form(self, b):
+        """بلوکِ فرمِ تماس با فیلدها و برچسب‌ها.
+
+        ورودی: b؛ خروجی: self.shell(…).
+        فراخوانی می‌کند: self.shell, self.warn, self.ed, self.line, self.head_text.
+        """
         p = b['props']
         self.uses_form = True
         spec, rows = [], []
@@ -650,6 +865,11 @@ class Renderer:
         return self.shell(b, 'nb-contact', '%s%s' % (self.head_text(b), form))
 
     def head_text(self, b):
+        """متنِ «head»
+
+        ورودی: b؛ خروجی: مقدار.
+        فراخوانی می‌کند: self.txt.
+        """
         parts = [self.txt(b, 'title', 'h2', 'nb-title'), self.txt(b, 'text', 'p', 'nb-sub', multi=True)]
         parts = [p for p in parts if p]
         return '<div class="nb-head">%s</div>' % ''.join(parts) if parts else ''
@@ -683,6 +903,12 @@ class Renderer:
 
     # ── دادهٔ سایت ──
     def _model(self, b):
+        """تابعِ «model»
+
+        ورودی: b؛ خروجی: tuple(2).
+        فراخوانی می‌کند: self.warn.
+        فراخوانی‌شده از: متدهای همین کلاس: r_data_list, r_data_detail.
+        """
         ref = b['props'].get('model')
         model = self.ctx.models.get(ref) if ref else None
         if not model:
@@ -691,12 +917,22 @@ class Renderer:
 
     @staticmethod
     def _pick(b, model):
+        """انتخاب (متدِ «pick»)
+
+        ورودی: b, model؛ خروجی: list.
+        فراخوانی می‌کند: default_fields.
+        فراخوانی‌شده از: متدهای همین کلاس: r_data_list, r_data_detail.
+        """
         names = b['props'].get('fields') or default_fields(model)
         by = {f['name']: f for f in model['fields']}
         return [by[n] for n in names if n in by]
 
     @staticmethod
     def data_var(model, sort=''):
+        """تابعِ «data var»
+
+        ورودی: model, sort=''؛ خروجی: var.
+        """
         var = 'DATA.%s.%s' % (model['app'], model['name'])
         if sort:
             desc = sort.startswith('-')
@@ -707,6 +943,10 @@ class Renderer:
 
     @staticmethod
     def field_value(f, v, long=False, digits='fa'):
+        """مقدارِ یک فیلدِ مدل را به عبارتِ قالبِ Django برای نمایش (با رقمِ فارسی/بلند) تبدیل می‌کند.
+
+        ورودی: f, v, long=False, digits='fa'؛ خروجی: مقدار.
+        """
         t = f['type']
         if f.get('choices'):
             return '{{ %s_display }}' % v
@@ -734,6 +974,12 @@ class Renderer:
         return '{{ %s }}' % v
 
     def r_data_list(self, b):
+        """بلوکِ فهرستِ داده (ستون‌ها، فیلدها، مدل) را به HTML تبدیل می‌کند.
+
+        ورودی: b؛ خروجی: مقدار | str.
+        فراخوانی می‌کند: self._model, self.cols_css, self._pick, self.data_var, self.field_value,
+        self.attrs….
+        """
         p = b['props']
         ref, model = self._model(b)
         self.cols_css(b, 'nb-cards')
@@ -783,6 +1029,11 @@ class Renderer:
         return '<div %s>%s</div>' % (self.attrs(b, 'nb-data'), tpl)
 
     def r_data_detail(self, b):
+        """بلوکِ جزئیاتِ یک رکوردِ داده.
+
+        ورودی: b؛ خروجی: مقدار | str.
+        فراخوانی می‌کند: self._model, self._pick, self.field_value, self.attrs, self.data_var.
+        """
         p = b['props']
         ref, model = self._model(b)
         if not model:
@@ -813,6 +1064,11 @@ class Renderer:
 
     # ── سربرگ و پابرگ ──
     def r_site_header(self, b):
+        """بلوکِ سربرگِ سایت (لوگو، منو، دکمه).
+
+        ورودی: b؛ خروجی: مقدار.
+        فراخوانی می‌کند: self.rule_at, self.img, self.btn, self.attrs.
+        """
         p = b['props']
         self.rule_at(None, '.b-%s .nb-logo' % b['id'], ['height:%dpx' % (p.get('logo_h') or 40)])
         brand = ''
@@ -838,10 +1094,20 @@ class Renderer:
                 % (self.attrs(b, cls), brand, nav, extra))
 
     def r_menu_links(self, b):
+        """تابعِ «r menu links»
+
+        ورودی: b؛ خروجی: مقدار.
+        فراخوانی می‌کند: self.attrs.
+        """
         return ('<nav %s aria-label="پیوندها">{%% for title, href in MENU %%}<a href="{{ href }}">{{ title }}</a>{%% endfor %%}</nav>'
                 % self.attrs(b, 'nb-menu-links'))
 
     def r_copyright(self, b):
+        """تابعِ «r copyright»
+
+        ورودی: b؛ خروجی: مقدار.
+        فراخوانی می‌کند: self.attrs, self.ed.
+        """
         return '<p %s>© {{ SITE_TITLE }} — <span%s>%s</span></p>' % (self.attrs(b, 'nb-copy'), self.ed('text'), esc(b['props'].get('text')))
 
 
@@ -866,6 +1132,11 @@ def map_tiles(lat, lng, height):
 
 
 def video_embed(url):
+    """نشانیِ ویدئو (یوتیوب/آپارات/…) را به نشانیِ جاسازیِ امن تبدیل می‌کند؛ ناشناخته ⇒ ''.
+
+    ورودی: url؛ خروجی: str | مقدار.
+    فراخوانی‌شده از: آزمون‌ها.
+    """
     u = (url or '').strip()
     if not u:
         return ''
@@ -907,6 +1178,10 @@ def canvas_safe(code):
 
 # ─────────────────────────────── وارسیِ دسترس‌پذیری
 def _lum(hexv):
+    """تابعِ «lum»
+
+    ورودی: hexv؛ خروجی: مقدار.
+    """
     h = hexv.lstrip('#')
     if len(h) == 3:
         h = ''.join(c * 2 for c in h)
@@ -916,12 +1191,23 @@ def _lum(hexv):
 
 
 def contrast(a, b):
+    """تابعِ «contrast»
+
+    ورودی: a, b؛ خروجی: مقدار.
+    فراخوانی می‌کند: _lum.
+    """
     la, lb = _lum(a), _lum(b)
     hi, lo = max(la, lb), min(la, lb)
     return (hi + .05) / (lo + .05)
 
 
 def _hex_of(v, theme):
+    """تابعِ «hex of»
+
+    ورودی: v, theme؛ خروجی: مقدار | {'white': '#ffffff', 'black': '#000000'}…(…) | theme.get(…) |
+    None.
+    فراخوانی‌شده از: همین فایل: check_contrast.
+    """
     if not v:
         return None
     if v.startswith('t:'):
@@ -930,6 +1216,12 @@ def _hex_of(v, theme):
 
 
 def check_contrast(blocks, r, bg=None, fg=None):
+    """بررسیِ «contrast»
+
+    ورودی: blocks, r, bg=None, fg=None.
+    فراخوانی می‌کند: _hex_of, contrast.
+    فراخوانی‌شده از: همین فایل: render_doc.
+    """
     theme = r.ctx.theme or {}
     for b in blocks or []:
         d = (b.get('style') or {}).get('d') or {}
@@ -947,6 +1239,11 @@ def check_contrast(blocks, r, bg=None, fg=None):
 
 
 def check_headings(r):
+    """بررسیِ «headings»
+
+    ورودی: r؛ خروجی: levels.
+    فراخوانی‌شده از: همین فایل: render_doc.
+    """
     levels = [lv for lv, _ in r.headings]
     h1 = [b for lv, b in r.headings if lv == 1]
     if len(h1) > 1:
@@ -961,7 +1258,12 @@ def check_headings(r):
 
 # ─────────────────────────────── ورودی‌های اصلی
 class Rendered:
+    """نتیجهٔ رندر (HTML، CSS و فراداده)."""
     def __init__(self, html, css, warnings, uses_form, parts):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: html, css, warnings, uses_form, parts.
+        """
         self.html = html
         self.css = css
         self.warnings = warnings
@@ -970,6 +1272,13 @@ class Rendered:
 
 
 def render_doc(doc, ctx):
+    """ساختِ خروجیِ «doc»
+
+    ورودی: doc, ctx؛ خروجی: Rendered(…).
+    فراخوانی می‌کند: check_contrast, check_headings.
+    فراخوانی‌شده از: فایل‌های دیگر: compute/selftests/site_styles.py,
+    projects/builder/chagher_draft.py, projects/builder/canvas.py (+1)؛ آزمون‌ها.
+    """
     r = Renderer(ctx)
     parts = []
     for b in (doc or {}).get('blocks') or []:
@@ -1006,6 +1315,11 @@ def split_page_css(css):
 
 
 def has_block(doc, btype):
+    """بررسیِ داشتنِ «block» (خروجی True/False)
+
+    ورودی: doc, btype؛ خروجی: any(…).
+    فراخوانی‌شده از: فایل‌های دیگر: projects/builder/publish.py.
+    """
     return any(b['type'] == btype for b in walk((doc or {}).get('blocks')))
 
 

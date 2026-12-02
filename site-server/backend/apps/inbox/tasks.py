@@ -1,4 +1,6 @@
-"""Celery tasks - every one safe to run twice and to run late.
+"""تسک‌های Celery صندوق؛ همه امنِ اجرای دوباره و اجرای دیرهنگام‌اند.
+
+Celery tasks - every one safe to run twice and to run late.
 
 The beat schedule lives in `config/settings.py` (`CELERY_BEAT_SCHEDULE`): polling
 every 30 s, SLA / follow-ups / broadcasts / webhooks every minute, channel
@@ -38,6 +40,12 @@ HEALTH_EVERY = timedelta(minutes=10)
 
 
 def _polling_connections():
+    """تابعِ «polling connections»
+
+    خروجی: generator.
+    مدل‌ها ⇐ خواندن: ChannelConnection.
+    فراخوانی‌شده از: همین فایل: poll_channels.
+    """
     for connection in ChannelConnection.objects.filter(enabled=True).select_related("store", "store__profile"):
         adapter = dispatch.adapter_for(connection)
         if adapter is None or not adapter.can_poll:
@@ -86,12 +94,24 @@ def poll_channels() -> dict:
 
 @shared_task(name="inbox.sla_tick")
 def sla_tick() -> dict:
+    """تسکِ Celery «sla_tick»
+
+    خروجی: dict.
+    فراخوانی می‌کند: _fresh_connection.
+    فراخوانی‌شده از: آزمون‌ها.
+    """
     _fresh_connection()
     return sla.tick()
 
 
 @shared_task(name="inbox.followups_tick")
 def followups_tick() -> dict:
+    """تسکِ Celery «followups_tick»
+
+    خروجی: dict.
+    فراخوانی می‌کند: _fresh_connection.
+    فراخوانی‌شده از: آزمون‌ها.
+    """
     _fresh_connection()
     queued = followups.scan_payment_reminders()
     result = followups.run_due()
@@ -101,12 +121,24 @@ def followups_tick() -> dict:
 
 @shared_task(name="inbox.broadcast_tick")
 def broadcast_tick() -> dict:
+    """تسکِ Celery «broadcast_tick»
+
+    خروجی: dict.
+    فراخوانی می‌کند: _fresh_connection.
+    فراخوانی‌شده از: آزمون‌ها.
+    """
     _fresh_connection()
     return broadcast.send_tick()
 
 
 @shared_task(name="inbox.deliver_webhooks")
 def deliver_webhooks() -> dict:
+    """تسکِ Celery «deliver_webhooks»
+
+    خروجی: dict.
+    فراخوانی می‌کند: _fresh_connection.
+    فراخوانی‌شده از: آزمون‌ها.
+    """
     _fresh_connection()
     return events.deliver_due()
 

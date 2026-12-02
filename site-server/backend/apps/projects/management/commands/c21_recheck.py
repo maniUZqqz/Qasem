@@ -15,14 +15,23 @@ from apps.projects.builder import c21_convert as CV, c21_rtl
 
 
 class Command(BaseCommand):
+    """دستورِ manage.py c21_recheck: کامپوننت‌های c21 را دوباره بررسی می‌کند."""
     help = "سنجشِ دوبارهٔ قطعه‌های 21st.dev در مرورگر (خوانایی روی روشن و تیره، سرریز، خالی، رویِ‌هم‌افتاده)"
 
     def add_arguments(self, parser):
+        """تعریفِ گزینه‌های خطِ فرمانِ دستور
+
+        ورودی: parser.
+        """
         parser.add_argument("--all", action="store_true", help="همه را بسنج، نه فقط نسخهٔ کهنه‌ها")
         parser.add_argument("--batch", type=int, default=20)
         parser.add_argument("--max-minutes", type=float, default=90.0)
 
     def handle(self, *a, **o):
+        """همهٔ قطعه‌ها را دوباره می‌سنجد (مجوز و مرورگر) و خلاصه را JSON چاپ می‌کند.
+
+        ورودی: *a, **o.
+        """
         n = CV.relicense_all()                                    # بی‌مرورگر: مجوزِ مخزن در رکورد و فهرست (کاتالوگ «MIT»، مخزن «Apache-2.0»)
         self.stdout.write(json.dumps({"relicensed": n}))
         ok, why = c21_rtl.available()

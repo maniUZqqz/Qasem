@@ -33,16 +33,32 @@ from .models import App, BuildLog, Field, Model, Page, Project, Route, SharedPar
 
 # ──────────────────────────────────────────────── ابزار
 def studio_api(*methods):
+    """APIِ «studio»
+
+    ورودی: *methods؛ خروجی: deco | api_view(list(methods))(…).
+    """
     def deco(fn):
+        """تابعِ «deco»
+
+        ورودی: fn؛ خروجی: api_view(list(methods))(…).
+        """
         return api_view(list(methods))(permission_classes([permissions.IsAdminUser])(fn))
     return deco
 
 
 def _p(slug):
+    """تابعِ «p»
+
+    ورودی: slug؛ خروجی: get_object_or_404(…).
+    """
     return get_object_or_404(Project, slug=slug)
 
 
 def bad(msg, field=None, code=400):
+    """تابعِ «bad»
+
+    ورودی: msg, field=None, code=400؛ خروجی: Response(…).
+    """
     body = {'error': str(msg)}
     if field:
         body['errors'] = {field: str(msg)}
@@ -50,20 +66,42 @@ def bad(msg, field=None, code=400):
 
 
 def read_only():
+    """خواندنِ «only»
+
+    خروجی: Response(…).
+    فراخوانی‌شده از: همین فایل: app_detail, model_add, model_detail, model_crud….
+    """
     return Response({'error': READ_ONLY_MSG}, status=403)
 
 
 def _form(request):
+    """تابعِ «form»
+
+    ورودی: request؛ خروجی: FormData(…).
+    فراخوانی‌شده از: همین فایل: _project_create, project_settings, app_add, app_detail….
+    """
     return FormData(request.data)
 
 
 def _is_write(request):
+    """بررسیِ اینکه «write» (خروجی True/False)
+
+    ورودی: request؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: project_settings, app_detail, model_detail, field_detail….
+    """
     return request.method in ('POST', 'PUT', 'PATCH')
 
 
 # ──────────────────────────────────────────────── پروژه‌ها
 @studio_api('GET', 'POST')
 def project_list(request):
+    """فهرستِ «project»
+
+    مسیر: GET / POST /api/v1/studio/projects/.
+    ورودی: request؛ خروجی: Response(…) | _project_create(…).
+    مدل‌ها ⇐ خواندن: Project.
+    فراخوانی می‌کند: studio_api, _project_create.
+    """
     if request.method == 'POST':
         return _project_create(request)
     out = []
@@ -77,6 +115,14 @@ def project_list(request):
 
 
 def _project_create(request):
+    """ساختِ پروژهٔ تازه از فرمِ استودیو (نام، slug، نوع)؛ ورودیِ نامعتبر ⇒ ۴۰۰.
+
+    ورودی: request؛ خروجی: Response(…) | bad(…).
+    مدل‌ها ⇐ نوشتن: Project.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _form, bad.
+    فراخوانی‌شده از: همین فایل: project_list.
+    """
     post = _form(request)
     name = (post.get('name') or '').strip()
     if not name:
@@ -114,6 +160,14 @@ def _project_create(request):
 
 @studio_api('GET', 'DELETE')
 def project_detail(request, slug):
+    """خواندن (GET) یا حذفِ (DELETE) یک پروژه با خلاصهٔ مدل‌ها/فیلدها/viewها.
+
+    مسیر: DELETE / GET /api/v1/studio/projects/<slug:slug>/.
+    ورودی: request, slug؛ خروجی: Response(…) | bad(…).
+    مدل‌ها ⇐ خواندن: Model، Field، View، PublishedSite.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: studio_api, _p, bad.
+    """
     p = _p(slug)
     if request.method == 'DELETE':
         from .models import PublishedSite
@@ -145,6 +199,13 @@ def project_detail(request, slug):
 # ──────────────────────────────────────────────── تنظیمات (settings.py گرافیکی)
 @studio_api('GET', 'POST', 'PUT')
 def project_settings(request, slug):
+    """خواندن (GET) و ذخیرهٔ (POST/PUT) تنظیماتِ پروژه (مثل نام، دامنه، پیش‌فرض‌ها).
+
+    مسیر: GET / POST / PUT /api/v1/studio/projects/<slug:slug>/settings/.
+    ورودی: request, slug؛ خروجی: Response(…) | bad(…).
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: studio_api, _p, _is_write, _form, bad.
+    """
     p = _p(slug)
     if _is_write(request):
         post = _form(request)
@@ -181,6 +242,12 @@ def project_settings(request, slug):
 # ──────────────────────────────────────────────── بک‌اندِ گرافیکی
 @studio_api('GET')
 def backend_studio(request, slug):
+    """تابعِ «backend studio»
+
+    مسیر: GET /api/v1/studio/projects/<slug:slug>/backend/.
+    ورودی: request, slug؛ خروجی: Response(…).
+    فراخوانی می‌کند: studio_api, _p.
+    """
     p = _p(slug)
     apps = list(p.apps.prefetch_related('models__fields', 'views', 'routes'))
     return Response({
@@ -192,6 +259,14 @@ def backend_studio(request, slug):
 
 @studio_api('POST')
 def app_add(request, slug):
+    """افزودنِ «app»
+
+    مسیر: POST /api/v1/studio/projects/<slug:slug>/apps/.
+    ورودی: request, slug؛ خروجی: Response(…) | bad(…).
+    مدل‌ها ⇐ نوشتن: App.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: studio_api, _p, _form, bad.
+    """
     p = _p(slug)
     post = _form(request)
     try:
@@ -212,6 +287,14 @@ def app_add(request, slug):
 
 @studio_api('GET', 'POST', 'PUT', 'DELETE')
 def app_detail(request, slug, pk):
+    """خواندن/ویرایش/حذفِ یک «اپ» داخلِ پروژه (و تنظیمِ مدل‌های آن)؛ بخشِ فقط‌خواندنیِ واردشده ⇒ ۴۰۳.
+
+    مسیر: DELETE / GET / POST / PUT /api/v1/studio/projects/<slug:slug>/apps/<int:pk>/.
+    ورودی: request, slug, pk؛ خروجی: Response(…) | bad(…) | read_only(…).
+    مدل‌ها ⇐ خواندن: Field، Model.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: studio_api, _p, _is_write, _form, read_only, bad.
+    """
     p = _p(slug)
     app = get_object_or_404(App, pk=pk, project=p)
     if request.method == 'DELETE':
@@ -257,6 +340,14 @@ def app_detail(request, slug, pk):
 
 @studio_api('POST')
 def model_add(request, slug):
+    """افزودنِ مدلِ داده (و فیلدهای پیش‌فرض) به پروژه.
+
+    مسیر: POST /api/v1/studio/projects/<slug:slug>/models/.
+    ورودی: request, slug؛ خروجی: Response(…) | bad(…) | read_only(…).
+    مدل‌ها ⇐ نوشتن: Model، Field.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: studio_api, _p, _form, read_only, bad.
+    """
     p = _p(slug)
     post = _form(request)
     app = get_object_or_404(App, pk=post.get('app') or 0, project=p)
@@ -284,6 +375,14 @@ def model_add(request, slug):
 
 @studio_api('GET', 'POST', 'PUT', 'DELETE')
 def model_detail(request, slug, pk):
+    """خواندن/ویرایش/حذفِ یک مدلِ داده در پروژه (به‌همراهِ فیلدهایش).
+
+    مسیر: DELETE / GET / POST / PUT /api/v1/studio/projects/<slug:slug>/models/<int:pk>/.
+    ورودی: request, slug, pk؛ خروجی: Response(…) | bad(…) | read_only(…).
+    مدل‌ها ⇐ خواندن: Model، Field.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: studio_api, _p, _is_write, _form, read_only, bad.
+    """
     p = _p(slug)
     m = get_object_or_404(Model.objects.select_related('app'), pk=pk, app__project=p)
     editable = m.managed and m.app.managed
@@ -335,6 +434,12 @@ def model_detail(request, slug, pk):
 
 @studio_api('POST')
 def model_crud(request, slug, pk):
+    """مدیریتِ (ساخت/خواندن/ویرایش/حذف) «model»
+
+    مسیر: POST /api/v1/studio/projects/<slug:slug>/models/<int:pk>/crud/.
+    ورودی: request, slug, pk؛ خروجی: Response(…) | read_only(…).
+    فراخوانی می‌کند: studio_api, _p, _form, read_only.
+    """
     p = _p(slug)
     m = get_object_or_404(Model, pk=pk, app__project=p)
     if not m.app.managed:
@@ -352,6 +457,15 @@ def model_crud(request, slug, pk):
 # ──────────────────────────────────────────────── فیلدها
 @studio_api('POST')
 def field_add(request, slug):
+    """افزودنِ «field»
+
+    مسیر: POST /api/v1/studio/projects/<slug:slug>/fields/.
+    ورودی: request, slug؛ خروجی: Response(…) | bad(…) | read_only(…).
+    مدل‌ها ⇐ خواندن: Field.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: ValueError.
+    فراخوانی می‌کند: studio_api, _p, _form, read_only, bad.
+    """
     p = _p(slug)
     post = _form(request)
     mdl = get_object_or_404(Model, pk=post.get('model') or 0, app__project=p)
@@ -371,6 +485,15 @@ def field_add(request, slug):
 
 @studio_api('GET', 'POST', 'PUT', 'DELETE')
 def field_detail(request, slug, pk):
+    """خواندن/ویرایش/حذفِ یک فیلدِ مدل؛ تغییرِ نوعِ فیلد را اعتبارسنجی می‌کند.
+
+    مسیر: DELETE / GET / POST / PUT /api/v1/studio/projects/<slug:slug>/fields/<int:pk>/.
+    ورودی: request, slug, pk؛ خروجی: Response(…) | bad(…) | read_only(…).
+    مدل‌ها ⇐ خواندن: Field، Model.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: ValueError.
+    فراخوانی می‌کند: studio_api, _p, _is_write, read_only, _form, bad.
+    """
     p = _p(slug)
     fld = get_object_or_404(Field.objects.select_related('model__app'), pk=pk, model__app__project=p)
     editable = fld.model.managed and fld.model.app.managed
@@ -404,6 +527,14 @@ def field_detail(request, slug, pk):
 
 @studio_api('POST')
 def field_move(request, slug, pk):
+    """جابه‌جاییِ «field»
+
+    مسیر: POST /api/v1/studio/projects/<slug:slug>/fields/<int:pk>/move/.
+    ورودی: request, slug, pk؛ خروجی: Response(…).
+    مدل‌ها ⇐ نوشتن: Field.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: studio_api, _p, _form.
+    """
     p = _p(slug)
     fld = get_object_or_404(Field, pk=pk, model__app__project=p)
     fields = list(fld.model.fields.all())
@@ -420,6 +551,13 @@ def field_move(request, slug, pk):
 # ──────────────────────────────────────────────── ویوها
 @studio_api('POST')
 def view_add(request, slug):
+    """افزودنِ view (فهرست/جزئیات/فرم…) برای یک مدل و ساختِ مسیرش.
+
+    مسیر: POST /api/v1/studio/projects/<slug:slug>/views/.
+    ورودی: request, slug؛ خروجی: Response(…) | bad(…) | read_only(…).
+    مدل‌ها ⇐ خواندن: Model.
+    فراخوانی می‌کند: studio_api, _p, _form, read_only, bad.
+    """
     p = _p(slug)
     post = _form(request)
     app = get_object_or_404(App, pk=post.get('app') or 0, project=p)
@@ -452,6 +590,15 @@ def view_add(request, slug):
 
 @studio_api('GET', 'POST', 'PUT', 'DELETE')
 def view_detail(request, slug, pk):
+    """خواندن/ویرایش/حذفِ یک view (صفحه/API) و مسیرِ آن در پروژه.
+
+    مسیر: DELETE / GET / POST / PUT /api/v1/studio/projects/<slug:slug>/views/<int:pk>/.
+    ورودی: request, slug, pk؛ خروجی: Response(…) | bad(…) | read_only(…).
+    مدل‌ها ⇐ خواندن: View، Model؛ نوشتن: Route.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: ValueError.
+    فراخوانی می‌کند: studio_api, _p, _is_write, _form, read_only, bad.
+    """
     p = _p(slug)
     v = get_object_or_404(View.objects.select_related('app', 'model'), pk=pk, app__project=p)
     editable = v.managed and v.app.managed
@@ -517,6 +664,13 @@ def view_detail(request, slug, pk):
 
 @studio_api('POST')
 def view_reset(request, slug, pk):
+    """بازنشانیِ «view»
+
+    مسیر: POST /api/v1/studio/projects/<slug:slug>/views/<int:pk>/reset/.
+    ورودی: request, slug, pk؛ خروجی: Response(…).
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: studio_api, _p.
+    """
     p = _p(slug)
     v = get_object_or_404(View, pk=pk, app__project=p)
     msg = ''
@@ -529,6 +683,12 @@ def view_reset(request, slug, pk):
 
 # ──────────────────────────────────────────────── نشانی‌ها (URL)
 def _routes_ctx(p):
+    """contextِ «routes»
+
+    ورودی: p؛ خروجی: dict(apps, views).
+    مدل‌ها ⇐ خواندن: View.
+    فراخوانی‌شده از: همین فایل: routes_page, route_detail.
+    """
     return {
         'apps': [app_json(a) for a in p.apps.filter(managed=True)],
         'views': [view_option(v) for v in View.objects.filter(app__project=p, app__managed=True).select_related('app')],
@@ -537,6 +697,13 @@ def _routes_ctx(p):
 
 @studio_api('GET', 'POST')
 def routes_page(request, slug):
+    """صفحهٔ «routes»
+
+    مسیر: GET / POST /api/v1/studio/projects/<slug:slug>/routes/.
+    ورودی: request, slug؛ خروجی: Response(…) | bad(…).
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: studio_api, _p, _routes_ctx, _form, bad.
+    """
     p = _p(slug)
     if request.method == 'POST':
         r = Route(project=p, order=(p.routes.count() + 1) * 10)
@@ -556,6 +723,13 @@ def routes_page(request, slug):
 
 @studio_api('GET', 'POST', 'PUT', 'DELETE')
 def route_detail(request, slug, pk):
+    """خواندن/ویرایش/حذفِ یک مسیر (URL) پروژه.
+
+    مسیر: DELETE / GET / POST / PUT /api/v1/studio/projects/<slug:slug>/routes/<int:pk>/.
+    ورودی: request, slug, pk؛ خروجی: Response(…) | bad(…) | read_only(…).
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: studio_api, _p, _is_write, _routes_ctx, read_only, _form….
+    """
     p = _p(slug)
     r = get_object_or_404(Route, pk=pk, project=p)
     if request.method == 'DELETE':
@@ -580,6 +754,13 @@ def route_detail(request, slug, pk):
 # ──────────────────────────────────────────────── فرانتِ سه‌بخشی
 @studio_api('GET')
 def frontend_studio(request, slug):
+    """تابعِ «frontend studio»
+
+    مسیر: GET /api/v1/studio/projects/<slug:slug>/frontend/.
+    ورودی: request, slug؛ خروجی: Response(…).
+    مدل‌ها ⇐ خواندن: View.
+    فراخوانی می‌کند: studio_api, _p.
+    """
     p = _p(slug)
     parts = {s.kind: True for s in p.shared_parts.all() if s.content.strip()}
     return Response({
@@ -593,6 +774,14 @@ def frontend_studio(request, slug):
 
 @studio_api('POST')
 def page_add(request, slug):
+    """افزودنِ صفحهٔ تازه به پروژه.
+
+    مسیر: POST /api/v1/studio/projects/<slug:slug>/pages/.
+    ورودی: request, slug؛ خروجی: Response(…) | bad(…).
+    مدل‌ها ⇐ نوشتن: Page.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: studio_api, _p, _form, bad.
+    """
     p = _p(slug)
     if p.is_imported:
         return bad('در پروژهٔ واردشده صفحهٔ تازه را با «ویوی قالبی» در یک اپِ تازه بساز.')
@@ -617,6 +806,13 @@ def page_add(request, slug):
 
 @studio_api('GET', 'POST', 'PUT', 'DELETE')
 def page_detail(request, slug, pk):
+    """خواندن/ویرایش/حذفِ یک صفحه.
+
+    مسیر: DELETE / GET / POST / PUT /api/v1/studio/projects/<slug:slug>/pages/<int:pk>/.
+    ورودی: request, slug, pk؛ خروجی: Response(…) | bad(…).
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: studio_api, _p, _is_write, _form, bad.
+    """
     p = _p(slug)
     page = get_object_or_404(Page, pk=pk, project=p)
     if request.method == 'DELETE':
@@ -654,6 +850,15 @@ SHARED_TARGETS = {
 
 @studio_api('GET', 'POST', 'PUT')
 def shared_detail(request, slug, kind):
+    """خواندن/ویرایشِ بخش‌های مشترکِ پروژه (سربرگ، پابرگ، …).
+
+    مسیر: GET / POST / PUT /api/v1/studio/projects/<slug:slug>/shared/<str:kind>/.
+    ورودی: request, slug, kind؛ خروجی: Response(…).
+    مدل‌ها ⇐ نوشتن: SharedPart.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: Http404.
+    فراخوانی می‌کند: studio_api, _p, _is_write, _form.
+    """
     p = _p(slug)
     if kind not in dict(SharedPart.KIND):
         raise Http404
@@ -678,6 +883,12 @@ def shared_detail(request, slug, kind):
 # ──────────────────────────────────────────────── فایل‌ها
 @studio_api('GET')
 def file_browser(request, slug):
+    """تابعِ «file browser»
+
+    مسیر: GET /api/v1/studio/projects/<slug:slug>/files/.
+    ورودی: request, slug؛ خروجی: Response(…).
+    فراخوانی می‌کند: studio_api, _p.
+    """
     p = _p(slug)
     tree, groups = file_tree(p)
     return Response({'project': project_json(p), 'tree': tree, 'groups': groups, 'mark': generator.CUSTOM_MARK})
@@ -685,6 +896,13 @@ def file_browser(request, slug):
 
 @studio_api('GET')
 def file_read(request, slug):
+    """خواندنِ «file»
+
+    مسیر: GET /api/v1/studio/projects/<slug:slug>/files/content/.
+    ورودی: request, slug؛ خروجی: Response(…).
+    خطا: Http404.
+    فراخوانی می‌کند: studio_api, _p.
+    """
     p = _p(slug)
     rel = request.query_params.get('f') or ''
     if not rel:
@@ -696,12 +914,25 @@ def file_read(request, slug):
 # ──────────────────────────────────────────────── تاریخچه (Git)
 @studio_api('GET')
 def history(request, slug):
+    """تابعِ «history»
+
+    مسیر: GET /api/v1/studio/projects/<slug:slug>/history/.
+    ورودی: request, slug؛ خروجی: Response(…).
+    فراخوانی می‌کند: studio_api, _p.
+    """
     p = _p(slug)
     return Response({'project': project_json(p), 'commits': vcs.log(p, 80), 'git': vcs.available()})
 
 
 @studio_api('GET')
 def history_commit(request, slug, sha):
+    """ثبتِ نهاییِ «history»
+
+    مسیر: GET /api/v1/studio/projects/<slug:slug>/history/<str:sha>/.
+    ورودی: request, slug, sha؛ خروجی: Response(…).
+    خطا: Http404.
+    فراخوانی می‌کند: studio_api, _p.
+    """
     p = _p(slug)
     commit = vcs.show(p, sha)
     if commit is None:
@@ -711,6 +942,11 @@ def history_commit(request, slug, sha):
 
 # ──────────────────────────────────────────────── پیش‌نمایشِ زنده
 def _preview_state(request, p):
+    """وضعیتِ «preview»
+
+    ورودی: request, p؛ خروجی: dict(project, running, port, pid, url, log, admin_user…).
+    فراخوانی‌شده از: همین فایل: preview, preview_start, preview_stop.
+    """
     running, port, pid = preview_runner.status(p)
     user, password = preview_runner.admin_login(p)
     return {
@@ -724,11 +960,23 @@ def _preview_state(request, p):
 
 @studio_api('GET')
 def preview(request, slug):
+    """تابعِ «preview»
+
+    مسیر: GET /api/v1/studio/projects/<slug:slug>/preview/.
+    ورودی: request, slug؛ خروجی: Response(…).
+    فراخوانی می‌کند: studio_api, _preview_state, _p.
+    """
     return Response(_preview_state(request, _p(slug)))
 
 
 @studio_api('POST')
 def preview_start(request, slug):
+    """شروعِ «preview»
+
+    مسیر: POST /api/v1/studio/projects/<slug:slug>/preview/start/.
+    ورودی: request, slug؛ خروجی: Response(…) | bad(…).
+    فراخوانی می‌کند: studio_api, _p, _preview_state, bad.
+    """
     p = _p(slug)
     if not p.exists_on_disk:
         return bad('اول «تولیدِ کد» را بزن.')
@@ -748,6 +996,12 @@ def preview_start(request, slug):
 
 @studio_api('POST')
 def preview_stop(request, slug):
+    """توقفِ «preview»
+
+    مسیر: POST /api/v1/studio/projects/<slug:slug>/preview/stop/.
+    ورودی: request, slug؛ خروجی: Response(…).
+    فراخوانی می‌کند: studio_api, _p, _preview_state.
+    """
     p = _p(slug)
     preview_runner.stop(p)
     d = _preview_state(request, p)
@@ -758,6 +1012,12 @@ def preview_stop(request, slug):
 # ──────────────────────────────────────────────── عملیات
 @studio_api('POST')
 def do_build(request, slug):
+    """انجامِ «build»
+
+    مسیر: POST /api/v1/studio/projects/<slug:slug>/build/.
+    ورودی: request, slug؛ خروجی: Response(…).
+    فراخوانی می‌کند: studio_api, _p, _form.
+    """
     p = _p(slug)
     ok, summary, detail = services.generate(p, (_form(request).get('message') or '').strip() or None)
     msg = ('کد تولید و وارسی شد — %s.' % summary) if ok else 'تولید/وارسی خطا داد — جزئیات در «نمای کلی».'
@@ -775,6 +1035,14 @@ def do_build(request, slug):
 
 @studio_api('POST')
 def do_migrate(request, slug):
+    """انجامِ «migrate»
+
+    مسیر: POST /api/v1/studio/projects/<slug:slug>/migrate/.
+    ورودی: request, slug؛ خروجی: Response(…) | bad(…).
+    مدل‌ها ⇐ نوشتن: BuildLog.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: studio_api, _p, bad.
+    """
     p = _p(slug)
     if not p.exists_on_disk:
         return bad('اول «تولیدِ کد» را بزن.')
@@ -786,6 +1054,12 @@ def do_migrate(request, slug):
 
 @studio_api('GET')
 def do_export(request, slug):
+    """انجامِ «export»
+
+    مسیر: GET /api/v1/studio/projects/<slug:slug>/export/.
+    ورودی: request, slug؛ خروجی: FileResponse(…) | bad(…).
+    فراخوانی می‌کند: studio_api, _p, bad.
+    """
     p = _p(slug)
     if not p.exists_on_disk:
         return bad('اول «تولیدِ کد» را بزن.')

@@ -14,6 +14,10 @@ CLEAN_EVERY_S = 3600
 
 @shared_task(name="apps.pronunciation.tasks.step", ignore_result=True, soft_time_limit=120)
 def step() -> dict:
+    """تسکِ Celery «step»
+
+    خروجی: dict.
+    """
     out: dict = {}
     try:
         from . import evalrun

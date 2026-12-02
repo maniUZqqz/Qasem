@@ -36,6 +36,10 @@ def clip_phrase(text: str, max_words: int = 6, max_chars: int = 48) -> str:
     words = [w for w in re.sub(r"\s+", " ", str(text or "")).strip(_EDGE).split(" ") if w]
 
     def fits(ws: list[str]) -> bool:
+        """تابعِ «fits»
+
+        ورودی: ws؛ خروجی: bool.
+        """
         return len(ws) <= max_words and len(" ".join(ws)) <= max_chars
 
     if not fits(words):
@@ -66,6 +70,12 @@ PRODUCT_WORDS, PRODUCT_CHARS = 14, 80
 
 
 def product_phrase(name: str) -> str:
+    """تابعِ «product phrase»
+
+    ورودی: name؛ خروجی: str.
+    فراخوانی می‌کند: clip_phrase.
+    فراخوانی‌شده از: همین فایل: context؛ فایل‌های دیگر: ideabank/formulas.py؛ آزمون‌ها.
+    """
     return clip_phrase(name, PRODUCT_WORDS, PRODUCT_CHARS)
 
 
@@ -83,6 +93,11 @@ def is_slogan(fact: str) -> bool:
 
 
 def tone_of(store) -> str:
+    """تابعِ «tone of»
+
+    ورودی: store؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: context.
+    """
     prof = getattr(store, "profile", None) if store is not None else None
     return str(getattr(prof, "tone", "") or getattr(prof, "brand_voice", "") or "").strip()[:100] if prof else ""
 
@@ -106,15 +121,29 @@ def context(store, product=None) -> dict:
 
 
 def fill_text(text: str, ctx: dict | None) -> str:
+    """پرکردنِ «text»
+
+    ورودی: text, ctx؛ خروجی: str.
+    فراخوانی‌شده از: فایل‌های دیگر: mktplan/planner.py, ideabank/selftest.py, ideabank/bank.py؛
+    آزمون‌ها.
+    """
     values = (ctx or {}).get("values") or {}
 
     def repl(m):
+        """تابعِ «repl»
+
+        ورودی: m؛ خروجی: values.get(…).
+        """
         return values.get(m.group(1), m.group(0))
 
     return guard.PLACEHOLDER.sub(repl, str(text or ""))
 
 
 def used_placeholders(*texts: str) -> list[str]:
+    """تابعِ «used placeholders»
+
+    ورودی: *texts؛ خروجی: list[str].
+    """
     found: dict[str, None] = {}
     for t in texts:
         for m in guard.PLACEHOLDER.findall(str(t or "")):

@@ -51,6 +51,10 @@ STOP_NOTE = {"cancelled": "لغو شد؛ برای ادامه «ادامه» را
 
 
 def now():
+    """تابعِ «now»
+
+    خروجی: time.time(…).
+    """
     return time.time()
 
 
@@ -72,15 +76,32 @@ def next_morning(hour=8):
 
 
 def ip_page():
+    """صفحهٔ «ip»
+
+    خروجی: int.
+    """
     return 12   # people on one page of a list (ig_people.PAGE)
 
 
 def hhmm(ts):
+    """تابعِ «hhmm»
+
+    ورودی: ts؛ خروجی: fa(…).
+    """
     return fa(time.strftime("%H:%M", time.localtime(ts)))
 
 
 class Queue:
+    """صفِ کارهای اینستاگرام با وضعیت، مراحل و اعلان‌ها (فایلی).
+
+    متدها: _read, _write, task, active, notice, _new, add_full, add_watch, add_harvest, add_process
+    (+20).
+    """
     def __init__(self):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        فراخوانی می‌کند: self._read.
+        """
         self.data = self._read()
         self.last_end = 0.0
         self.job = None
@@ -89,6 +110,11 @@ class Queue:
 
     # ---- storage ----
     def _read(self):
+        """خواندن (متدِ «read»)
+
+        خروجی: data.
+        فراخوانی‌شده از: متدهای همین کلاس: __init__.
+        """
         data = pr.read_json(FILE, {}, backup=True)   # damaged after a power cut: its .bak, never an empty queue
         if not isinstance(data, dict):
             data = {}
@@ -101,23 +127,47 @@ class Queue:
         return data
 
     def _write(self):
+        """نوشتن (متدِ «write»)
+
+        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+        فراخوانی‌شده از: متدهای همین کلاس: _new, add_harvest, add_process, act.
+        """
         DATA.mkdir(parents=True, exist_ok=True)
         pr.write_atomic(FILE, json.dumps(self.data, ensure_ascii=False, indent=1).encode("utf-8"), backup=True)
 
     def task(self, tid):
+        """تابعِ «task»
+
+        ورودی: tid؛ خروجی: next(…).
+        """
         return next((t for t in self.data["tasks"] if t["id"] == tid), None)
 
     def active(self, kind, username):
+        """تابعِ «active»
+
+        ورودی: kind, username؛ خروجی: next(…).
+        """
         return next((t for t in self.data["tasks"] if t["kind"] == kind and t["username"] == username.lower()
                      and t["state"] in ("waiting", "running", "paused")), None)
 
     def notice(self, kind, username, title, text=""):
+        """تابعِ «notice»
+
+        ورودی: kind, username, title, text=''.
+        فراخوانی می‌کند: now.
+        """
         self.data["notices"].append({"id": f"n{int(now() * 1000)}", "at": int(now()), "kind": kind, "username": username,
                                      "title": title, "text": text, "read": False})
         self.data["notices"] = self.data["notices"][-60:]
 
     # ---- adding work ----
     def _new(self, kind, username, steps):
+        """ایجاد (متدِ «new»)
+
+        ورودی: kind, username, steps؛ خروجی: t.
+        فراخوانی می‌کند: self._write, now.
+        فراخوانی‌شده از: متدهای همین کلاس: add_full, add_watch, add_harvest, add_process.
+        """
         stamp, taken = int(now() * 1000), {x["id"] for x in self.data["tasks"]}
         while f"t{stamp}" in taken:   # two tasks in the same millisecond (the watched pages' checks, made in one go): never one id
             stamp += 1
@@ -131,9 +181,19 @@ class Queue:
         return t
 
     def add_full(self, username):
+        """افزودنِ «full»
+
+        ورودی: username؛ خروجی: self.active(…) | self._new(…).
+        فراخوانی می‌کند: self.active, self._new.
+        """
         return self.active("full", username) or self._new("full", username, FULL)
 
     def add_watch(self, username):
+        """افزودنِ «watch»
+
+        ورودی: username؛ خروجی: self.active(…) | self._new(…).
+        فراخوانی می‌کند: self.active, self._new.
+        """
         return self.active("watch", username) or self._new("watch", username, WATCH)
 
     def add_harvest(self, username, which):
@@ -161,6 +221,11 @@ class Queue:
         return t
 
     def act(self, tid, action):
+        """تابعِ «act»
+
+        ورودی: tid, action؛ خروجی: t | None.
+        فراخوانی می‌کند: self.task, self._write, now.
+        """
         t = self.task(tid)
         if not t:
             return None
@@ -177,12 +242,22 @@ class Queue:
         return t
 
     def read_notices(self, ids=None):
+        """خواندنِ «notices»
+
+        ورودی: ids=None.
+        فراخوانی می‌کند: self._write.
+        """
         for n in self.data["notices"]:
             if ids is None or n["id"] in ids:
                 n["read"] = True
         self._write()
 
     def summary(self):
+        """تابعِ «summary»
+
+        خروجی: dict(tasks, recent, unread, notices, signed_in, watched, watch_unseen).
+        فراخوانی می‌کند: signed_in.
+        """
         tasks = [t for t in self.data["tasks"] if t["state"] in ("waiting", "running", "paused")]
         recent = [t for t in self.data["tasks"] if t["state"] not in ("waiting", "running", "paused")][-5:]
         notes = self.data["notices"]
@@ -195,6 +270,11 @@ class Queue:
     # ---- what to do next ----
     @staticmethod
     def _step(t, key):
+        """یک گام (متدِ «step»)
+
+        ورودی: t, key؛ خروجی: next(…).
+        فراخوانی‌شده از: متدهای همین کلاس: add_harvest, _plan, tick, finished.
+        """
         return next((s for s in t["steps"] if s["key"] == key), None)
 
     def _plan(self, t):
@@ -293,6 +373,11 @@ class Queue:
         return "unit"
 
     def add_check(self, username):
+        """افزودنِ «check»
+
+        ورودی: username؛ خروجی: self.active(…) | self._new(…).
+        فراخوانی می‌کند: self.active, self._new.
+        """
         return self.active("check", username) or self._new("check", username, CHECK)
 
     def _watched(self):
@@ -303,6 +388,13 @@ class Queue:
             self.monitors.schedule(m["username"])
 
     def tick(self):
+        """یک گامِ صف: کارِ در حالِ نظارت را پیش می‌برد، کارِ بعدی را برنامه می‌ریزد و برداشت‌های سررسیده
+        را می‌گیرد.
+
+        خروجی: None | self._done(…).
+        فراخوانی می‌کند: self._watched, self._plan, self._write, self._harvest_due, signed_in,
+        self._done….
+        """
         job = self.job
         if job is not None and job.busy and job.mode == "browse" and not getattr(job, "_yield", False) and self._harvest_due():
             job._yield = True   # the followers list is due: the one-window «پردازش» steps aside after this person (ig_browse)
@@ -333,6 +425,12 @@ class Queue:
         return signed_in() and any(t["kind"] == "harvest" and t["state"] == "waiting" and t["next_at"] <= now() for t in self.data["tasks"])
 
     def _done(self, t):
+        """کار را تمام‌شده علامت می‌زند، ذخیره می‌کند و اعلانِ پایان می‌دهد.
+
+        ورودی: t.
+        فراخوانی می‌کند: self._write, self.notice, now.
+        فراخوانی‌شده از: متدهای همین کلاس: tick.
+        """
         t["state"], t["updated_at"] = "done", int(now())
         if t["kind"] in ("check", "full") and self.monitors.get(t["username"]):
             posts, story = self.monitors.after_check(t["username"])
@@ -356,6 +454,11 @@ class Queue:
 
     # ---- a unit ended ----
     def finished(self, s):
+        """پایانِ یک مرحلهٔ صف: وضعیت را ثبت و مرحلهٔ بعد را آماده می‌کند.
+
+        ورودی: s؛ خروجی: self._processed(…) | None.
+        فراخوانی می‌کند: now, self.task, self._step, self._write, self._processed, self._advance….
+        """
         self.last_end = now()
         ig_health.record(s)      # every job's end feeds the account-health log (monitoring tab)
         t = self.task(s.get("queued") or "")
@@ -521,6 +624,12 @@ class Queue:
         t["note"] = f"اینستاگرام امروز دیدن فهرست را برای این حساب محدود کرده؛ خودش ساعت {hhmm(t['next_at'])} فردا دوباره امتحان می‌کند"
 
     def _advance(self, t, step, s, opts):
+        """کار را به مرحلهٔ بعد می‌برد یا برای صبحِ بعد/ساعتِ مجاز زمان‌بندی می‌کند.
+
+        ورودی: t, step, s, opts؛ خروجی: None | self._watch(…).
+        فراخوانی می‌کند: self._watch, self._next_morning, ip_page, now, hhmm.
+        فراخوانی‌شده از: متدهای همین کلاس: finished.
+        """
         res = s.get("result") or {}
         if t["kind"] == "watch":
             return self._watch(t, step, res)
@@ -550,6 +659,12 @@ class Queue:
             step["state"] = "done"
 
     def _watch(self, t, step, res):
+        """نتیجهٔ یک مرحله را بررسی می‌کند و اعلان یا پذیرش را ثبت می‌کند.
+
+        ورودی: t, step, res؛ خروجی: self.notice(…) | self._accepted(…) | None.
+        فراخوانی می‌کند: self._accepted, self.notice, now, hhmm, self._step.
+        فراخوانی‌شده از: متدهای همین کلاس: _advance.
+        """
         every = Budget(DATA).limits()["request_check_min"] * 60
         if step["key"] == "request":
             state = (res.get("request") or {}).get("state")
@@ -573,6 +688,12 @@ class Queue:
         ig_request.save_request(t["username"], checked_at=ig_request.now_iso())
 
     def _accepted(self, t, why):
+        """تابعِ «accepted»
+
+        ورودی: t, why.
+        فراخوانی می‌کند: self.notice, self.add_full.
+        فراخوانی‌شده از: متدهای همین کلاس: finished, _watch.
+        """
         t["state"], t["note"] = "done", why
         for s in t["steps"]:
             s["state"] = "done"
@@ -581,6 +702,11 @@ class Queue:
         self.add_full(t["username"])
 
     async def loop(self, job):
+        """تابعِ «loop»
+
+        ورودی: job.
+        فراخوانی می‌کند: self.tick.
+        """
         self.job = job
         job.on_finish = self.finished
         while True:

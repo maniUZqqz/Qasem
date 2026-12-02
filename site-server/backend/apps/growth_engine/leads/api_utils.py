@@ -1,4 +1,6 @@
-"""Response helpers shared by the leads and discovery views."""
+"""کمک‌های پاسخ که بینِ viewهای سرنخ و کشف مشترک است.
+
+Response helpers shared by the leads and discovery views."""
 from __future__ import annotations
 
 from rest_framework import status
@@ -12,6 +14,12 @@ from .services.intake import DuplicateError, MergePlan, plan_merge
 
 
 def validation_response(exc: ValidationFailed) -> Response:
+    """پاسخِ «validation»
+
+    ورودی: exc؛ خروجی: Response.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/discovery/views.py,
+    growth_engine/outreach/views.py, growth_engine/leads/views.py (+4).
+    """
     first = exc.errors[0]["message"] if exc.errors else "ورودی معتبر نیست."
     return Response({"code": "validation", "detail": first, "errors": exc.errors}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -31,6 +39,12 @@ def describe_plan(plan: MergePlan) -> dict:
 
 
 def duplicate_payload(matches: list[DuplicateMatch], draft: LeadDraft | None = None) -> list[dict]:
+    """محتوایِ «duplicate»
+
+    ورودی: matches, draft=None؛ خروجی: list[dict].
+    فراخوانی می‌کند: describe_plan.
+    فراخوانی‌شده از: همین فایل: duplicate_response؛ فایل‌های دیگر: growth_engine/discovery/views.py.
+    """
     out = []
     for match in matches:
         item = {
@@ -44,6 +58,12 @@ def duplicate_payload(matches: list[DuplicateMatch], draft: LeadDraft | None = N
 
 
 def duplicate_response(exc: DuplicateError, draft: LeadDraft | None = None) -> Response:
+    """پاسخِ «duplicate»
+
+    ورودی: exc, draft=None؛ خروجی: Response.
+    فراخوانی می‌کند: duplicate_payload.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/discovery/views.py, growth_engine/leads/views.py.
+    """
     return Response(
         {
             "code": "duplicate",

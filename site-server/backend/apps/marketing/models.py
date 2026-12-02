@@ -1,4 +1,6 @@
-"""Leads from the public website.
+"""مدل‌های سرنخ‌های سایتِ عمومی و رویدادهای بازاریابی.
+
+Leads from the public website.
 
 A Lead is platform-level, not store-level: it arrives before the person has an
 account, so it cannot hang off a Store the way Notification does. It belongs to
@@ -17,6 +19,7 @@ class Lead(TimeStampedModel):
     """Someone who filled the contact form on the public site."""
 
     class Status(models.TextChoices):
+        """گزینه‌های ثابتِ «Status»"""
         NEW = "NEW", "جدید"
         CONTACTED = "CONTACTED", "تماس گرفته شد"
         QUALIFIED = "QUALIFIED", "واجد شرایط"
@@ -25,6 +28,7 @@ class Lead(TimeStampedModel):
         CLOSED = "CLOSED", "بسته‌شده"
 
     class Subject(models.TextChoices):
+        """گزینه‌های ثابتِ «Subject»"""
         DEMO = "DEMO", "درخواست دمو"
         PRICING = "PRICING", "سؤال درباره قیمت"
         SUPPORT = "SUPPORT", "پشتیبانی"
@@ -57,6 +61,7 @@ class Lead(TimeStampedModel):
     user_agent = models.CharField(max_length=300, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["-created_at"]
         indexes = [
             models.Index(fields=["status", "-created_at"]),
@@ -66,6 +71,7 @@ class Lead(TimeStampedModel):
         verbose_name_plural = "لیدها"
 
     def __str__(self) -> str:
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.name} <{self.email}> — {self.get_status_display()}"
 
 

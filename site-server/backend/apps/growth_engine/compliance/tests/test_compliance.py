@@ -1,3 +1,7 @@
+"""آزمون‌های «compliance» (Django TestCase)؛ اجرا: manage.py test
+
+شامل: کلاس‌ها: SettingsServiceTests, LimitsTests, SuppressionServiceTests, ComplianceApiTests.
+"""
 from datetime import date
 
 from django.test import TestCase
@@ -20,6 +24,7 @@ IDENTITY = {
 
 
 def make_lead(**raw):
+    """تابعِ کمکیِ آزمون: ساختنِ «lead»"""
     raw.setdefault("business_name", "فروشگاه")
     d, errors = build_draft(raw)
     assert not errors, errors
@@ -27,11 +32,14 @@ def make_lead(**raw):
 
 
 class SettingsServiceTests(NoNetworkMixin, TestCase):
+    """مجموعه آزمون‌های «SettingsServiceTests» (9 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         self.staff = make_staff()
 
     def test_defaults_are_safe(self):
+        """آزمون: «defaults are safe»"""
         s = settings_service.get_settings()
         self.assertEqual((s.sending_enabled, s.emergency_stop, s.daily_cap, s.spacing_min_seconds, s.spacing_max_seconds), (False, False, 40, 60, 120))
         self.assertIn("لغو", s.opt_out_line)
@@ -39,11 +47,13 @@ class SettingsServiceTests(NoNetworkMixin, TestCase):
         self.assertEqual(len(s.identity_problems()), 4)
 
     def test_it_is_a_singleton(self):
+        """آزمون: «it is a singleton»"""
         GrowthSettings.load()
         GrowthSettings(sender_name="x").save()
         self.assertEqual(GrowthSettings.objects.count(), 1)
 
     def test_identity_is_validated_and_normalised_and_audited(self):
+        """آزمون: «identity is validated and normalised and audited»"""
         s = settings_service.update_settings(IDENTITY, self.staff)
         self.assertEqual((s.sender_email, s.sender_name), ("ali@upmarket.ir", "علی رضایی"))
         self.assertTrue(s.readiness()["ok"])
@@ -52,6 +62,7 @@ class SettingsServiceTests(NoNetworkMixin, TestCase):
         self.assertEqual(entry.actor_id, self.staff.pk)
 
     def test_bad_values_save_nothing(self):
+        """آزمون: «bad values save nothing»"""
         with self.assertRaises(settings_service.SettingsInvalid) as ctx:
             settings_service.update_settings({"sender_name": "x", "sender_phone": "12", "sender_email": "bad", "daily_cap": 0, "spacing_min_seconds": 5, "sender_website": "not a url"}, self.staff)
         self.assertEqual(sorted(e["field"] for e in ctx.exception.errors), ["daily_cap", "sender_email", "sender_phone", "sender_website", "spacing_min_seconds"])
@@ -59,6 +70,7 @@ class SettingsServiceTests(NoNetworkMixin, TestCase):
         self.assertEqual(AuditEntry.objects.count(), 0)
 
     def test_spacing_range(self):
+        """آزمون: «spacing range»"""
         with self.assertRaises(settings_service.SettingsInvalid):
             settings_service.update_settings({"spacing_min_seconds": 200, "spacing_max_seconds": 100}, self.staff)
         settings_service.update_settings({"spacing_min_seconds": 30, "spacing_max_seconds": 45, "daily_cap": 25}, self.staff)
@@ -66,10 +78,12 @@ class SettingsServiceTests(NoNetworkMixin, TestCase):
         self.assertEqual((s.spacing_min_seconds, s.spacing_max_seconds, s.daily_cap), (30, 45, 25))
 
     def test_the_opt_out_line_cannot_be_empty(self):
+        """آزمون: «the opt out line cannot be empty»"""
         with self.assertRaises(settings_service.SettingsInvalid):
             settings_service.update_settings({"opt_out_line": "  "}, self.staff)
 
     def test_sending_cannot_be_enabled_while_the_identity_is_incomplete(self):
+        """آزمون: «sending cannot be enabled while the identity is incomplete»"""
         with self.assertRaises(settings_service.SettingsInvalid) as ctx:
             settings_service.update_settings({"sending_enabled": True}, self.staff)
         self.assertEqual(ctx.exception.errors[0]["code"], "identity_incomplete")
@@ -78,6 +92,7 @@ class SettingsServiceTests(NoNetworkMixin, TestCase):
         self.assertTrue(settings_service.get_settings().sending_enabled)
 
     def test_emergency_stop_toggles_and_is_audited(self):
+        """آزمون: «emergency stop toggles and is audited»"""
         settings_service.set_emergency_stop(True, self.staff)
         self.assertTrue(settings_service.get_settings().emergency_stop)
         self.assertFalse(settings_service.get_settings().readiness()["ok"])
@@ -86,6 +101,7 @@ class SettingsServiceTests(NoNetworkMixin, TestCase):
         self.assertEqual(list(AuditEntry.objects.order_by("id").values_list("kind", flat=True)), ["emergency_stop", "emergency_resume"])
 
     def test_audit_entries_are_append_only(self):
+        """آزمون: «audit entries are append only»"""
         settings_service.set_emergency_stop(True, self.staff)
         entry = AuditEntry.objects.get()
         entry.summary = "tampered"
@@ -94,10 +110,13 @@ class SettingsServiceTests(NoNetworkMixin, TestCase):
 
 
 class LimitsTests(NoNetworkMixin, TestCase):
+    """مجموعه آزمون‌های «LimitsTests» (1 تست)"""
     def test_cap_remaining_uses_registered_counters(self):
+        """آزمون: «cap remaining uses registered counters»"""
         calls = []
 
         def counter(day: date) -> int:
+            """تابعِ کمکیِ آزمون: تابعِ «counter»"""
             calls.append(day)
             return 15
 
@@ -113,11 +132,14 @@ class LimitsTests(NoNetworkMixin, TestCase):
 
 
 class SuppressionServiceTests(NoNetworkMixin, TestCase):
+    """مجموعه آزمون‌های «SuppressionServiceTests» (7 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         self.staff = make_staff()
 
     def test_classify_what_people_paste(self):
+        """آزمون: «classify what people paste»"""
         cases = [
             ("0912 123 4567", ("phone", "09121234567")), ("۰۹۱۲۱۲۳۴۵۶۷", ("phone", "09121234567")), ("+98 21 1234 5678", ("phone", "02112345678")),
             ("Info@Shop.IR", ("email", "info@shop.ir")), ("@my.shop", ("instagram", "my.shop")), ("https://instagram.com/My.Shop/", ("instagram", "my.shop")),
@@ -132,6 +154,7 @@ class SuppressionServiceTests(NoNetworkMixin, TestCase):
                 suppression.classify(bad)
 
     def test_suppressing_a_lead_covers_every_identifier_and_follows_the_business(self):
+        """آزمون: «suppressing a lead covers every identifier and follows the business»"""
         lead = make_lead(website="shop.ir", instagram="@shop", phone="09121234567", email="a@shop.ir")
         created = suppression.suppress_lead(lead, "opt_out", "گفت لغو", self.staff)
         self.assertEqual(sorted(e.kind for e in created), ["email", "instagram", "phone", "website"])
@@ -141,6 +164,7 @@ class SuppressionServiceTests(NoNetworkMixin, TestCase):
         self.assertEqual(suppression.suppressed_lead_ids([lead.pk]), {lead.pk})
 
     def test_a_different_lead_sharing_one_identifier_is_blocked_too(self):
+        """آزمون: «a different lead sharing one identifier is blocked too»"""
         a = make_lead(business_name="الف", phone="09121234567")
         suppression.suppress_lead(a, "opt_out", "", self.staff)
         b = make_lead(business_name="ب", email="b@b.ir")
@@ -149,11 +173,13 @@ class SuppressionServiceTests(NoNetworkMixin, TestCase):
         self.assertEqual(suppression.suppressed_lead_ids([a.pk, b.pk]), {a.pk, b.pk})
 
     def test_a_lead_with_nothing_to_list_says_so(self):
+        """آزمون: «a lead with nothing to list says so»"""
         lead = make_lead(business_name="فقط نام")
         with self.assertRaises(suppression.NothingToSuppress):
             suppression.suppress_lead(lead, "opt_out", "", self.staff)
 
     def test_unsuppress_removes_only_that_leads_identifiers(self):
+        """آزمون: «unsuppress removes only that leads identifiers»"""
         a = make_lead(business_name="الف", phone="09121234567")
         b = make_lead(business_name="ب", phone="09350000000")
         suppression.suppress_lead(a, "opt_out", "", self.staff)
@@ -163,11 +189,13 @@ class SuppressionServiceTests(NoNetworkMixin, TestCase):
         self.assertTrue(LeadActivity.objects.filter(lead=a, kind="unsuppressed").exists())
 
     def test_adding_twice_does_not_duplicate(self):
+        """آزمون: «adding twice does not duplicate»"""
         suppression.add_entries([("phone", "09121234567", "09121234567")], "other", "", self.staff)
         self.assertEqual(suppression.add_entries([("phone", "09121234567", "09121234567")], "other", "", self.staff), [])
         self.assertEqual(SuppressionEntry.objects.count(), 1)
 
     def test_bulk_lookup_is_one_query(self):
+        """آزمون: «bulk lookup is one query»"""
         leads = [make_lead(business_name=f"n{i}", phone=f"091200000{i:02d}") for i in range(20)]
         suppression.suppress_lead(leads[3], "opt_out", "", self.staff)
         with self.assertNumQueries(1):
@@ -176,12 +204,15 @@ class SuppressionServiceTests(NoNetworkMixin, TestCase):
 
 
 class ComplianceApiTests(NoNetworkMixin, TestCase):
+    """مجموعه آزمون‌های «ComplianceApiTests» (8 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         self.staff = make_staff()
         self.client = client_for(self.staff)
 
     def test_every_endpoint_is_staff_only(self):
+        """آزمون: «every endpoint is staff only»"""
         lead = make_lead(phone="09121234567")
         entry = SuppressionEntry.objects.create(kind="phone", normalized="09350000000", value="09350000000")
         endpoints = [
@@ -198,6 +229,7 @@ class ComplianceApiTests(NoNetworkMixin, TestCase):
         self.assertTrue(SuppressionEntry.objects.filter(pk=entry.pk).exists())
 
     def test_settings_get_and_patch(self):
+        """آزمون: «settings get and patch»"""
         data = self.client.get(f"{API}/settings/").json()
         self.assertEqual((data["sending_enabled"], data["daily_cap"], data["sent_today"], data["cap_remaining"]), (False, 40, 0, 40))
         self.assertFalse(data["ready"]["ok"])
@@ -209,6 +241,7 @@ class ComplianceApiTests(NoNetworkMixin, TestCase):
         self.assertEqual(sorted(e["field"] for e in refused.json()["errors"]), ["daily_cap", "sender_email"])
 
     def test_enabling_sending_is_refused_until_the_identity_is_complete(self):
+        """آزمون: «enabling sending is refused until the identity is complete»"""
         refused = self.client.patch(f"{API}/settings/", {"sending_enabled": True}, format="json")
         self.assertEqual(refused.status_code, 400)
         self.assertIn("مشخصات", refused.json()["detail"])
@@ -216,6 +249,7 @@ class ComplianceApiTests(NoNetworkMixin, TestCase):
         self.assertEqual(self.client.patch(f"{API}/settings/", {"sending_enabled": True}, format="json").json()["sending_enabled"], True)
 
     def test_emergency_stop_and_audit(self):
+        """آزمون: «emergency stop and audit»"""
         stopped = self.client.post(f"{API}/settings/emergency-stop/", {"stop": True}, format="json").json()
         self.assertTrue(stopped["emergency_stop"])
         self.assertFalse(stopped["ready"]["ok"])
@@ -226,6 +260,7 @@ class ComplianceApiTests(NoNetworkMixin, TestCase):
         self.assertEqual(self.client.post(f"{API}/settings/emergency-stop/", {}, format="json").status_code, 400)
 
     def test_suppression_list_add_search_remove(self):
+        """آزمون: «suppression list add search remove»"""
         added = self.client.post(f"{API}/compliance/suppression/", {"value": "۰۹۱۲ ۱۲۳ ۴۵۶۷", "reason": "opt_out", "note": "تلفنی گفت"}, format="json")
         self.assertEqual(added.status_code, 201, added.content)
         entry = added.json()["entries"][0]
@@ -241,6 +276,7 @@ class ComplianceApiTests(NoNetworkMixin, TestCase):
         self.assertEqual(SuppressionEntry.objects.count(), 1)
 
     def test_lead_do_not_contact_roundtrip_and_flag_on_the_lead(self):
+        """آزمون: «lead do not contact roundtrip and flag on the lead»"""
         lead = make_lead(website="shop.ir", phone="09121234567")
         other = make_lead(business_name="دیگری", phone="09350000000")
         self.assertFalse(self.client.get(f"{API}/leads/{lead.pk}/").json()["do_not_contact"])
@@ -254,12 +290,14 @@ class ComplianceApiTests(NoNetworkMixin, TestCase):
         self.assertFalse(self.client.get(f"{API}/leads/{lead.pk}/").json()["do_not_contact"])
 
     def test_a_lead_with_nothing_to_list_is_a_clear_400(self):
+        """آزمون: «a lead with nothing to list is a clear 400»"""
         lead = make_lead(business_name="فقط نام")
         response = self.client.post(f"{API}/leads/{lead.pk}/do-not-contact/", {}, format="json")
         self.assertEqual(response.status_code, 400)
         self.assertIn("ندارد", response.json()["detail"])
 
     def test_dashboard_block(self):
+        """آزمون: «dashboard block»"""
         suppression.add_entries([("phone", "09121234567", "09121234567")], "other", "", self.staff)
         block = self.client.get(f"{API}/dashboard/").json()["extra"]["compliance"]
         self.assertEqual(block, {"suppressed": 1, "emergency_stop": False, "sending_enabled": False})

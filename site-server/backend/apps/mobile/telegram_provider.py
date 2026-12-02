@@ -1,4 +1,6 @@
-"""Telegram caller lookup through the OFFICIAL MTProto API (Telethon), with the owner's OWN Telegram account.
+"""جست‌وجوی تلگرامیِ تماس‌گیرنده با MTProto رسمی (Telethon) و با حسابِ تلگرامِ خودِ مالک.
+
+Telegram caller lookup through the OFFICIAL MTProto API (Telethon), with the owner's OWN Telegram account.
 
 The owner links his account himself from the NM panel (phone -> code -> 2FA password if set). The login session and the
 api_id/api_hash live in `<NM_DATA_DIR>/mobile/telegram/` (mode 600), never in a repository and never in logs.
@@ -27,12 +29,22 @@ AVATAR_MAX = 300 * 1024
 
 
 class ProviderError(Exception):
+    """استثناءِ «ProviderError»"""
     def __init__(self, message, code="telegram_error", refund=False):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: message, code='telegram_error', refund=False.
+        """
         super().__init__(message)
         self.code, self.refund = code, refund
 
 
 def _dir() -> Path:
+    """تابعِ «dir»
+
+    خروجی: Path.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    """
     d = calls_service.data_dir() / "telegram"
     d.mkdir(parents=True, exist_ok=True)
     try:
@@ -43,6 +55,11 @@ def _dir() -> Path:
 
 
 def _read(name, default=None):
+    """خواندن (متدِ «read»)
+
+    ورودی: name, default=None؛ خروجی: default | json.loads(…).
+    فراخوانی می‌کند: _dir.
+    """
     p = _dir() / name
     try:
         return json.loads(p.read_text(encoding="utf-8"))
@@ -51,6 +68,12 @@ def _read(name, default=None):
 
 
 def _write(name, data):
+    """نوشتن (متدِ «write»)
+
+    ورودی: name, data.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: _dir.
+    """
     p = _dir() / name
     p.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     try:
@@ -60,6 +83,12 @@ def _write(name, data):
 
 
 def _remove(*names):
+    """حذف (متدِ «remove»)
+
+    ورودی: *names.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: _dir.
+    """
     for n in names:
         try:
             (_dir() / n).unlink()
@@ -68,10 +97,20 @@ def _remove(*names):
 
 
 def session_path() -> str:
+    """مسیرِ «session»
+
+    خروجی: str.
+    فراخوانی می‌کند: _dir.
+    فراخوانی‌شده از: همین فایل: _backend.
+    """
     return str(_dir() / "owner")
 
 
 def installed() -> bool:
+    """تابعِ «installed»
+
+    خروجی: bool.
+    """
     try:
         import telethon  # noqa: F401
         return True
@@ -85,9 +124,18 @@ class TelethonBackend:
     """Thin async wrapper; every call connects, does one thing and disconnects (the session file keeps the login)."""
 
     def __init__(self, api_id: int, api_hash: str, session: str):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: api_id, api_hash, session.
+        """
         self.api_id, self.api_hash, self.session = api_id, api_hash, session
 
     def _client(self):
+        """تابعِ «client»
+
+        خروجی: TelegramClient(…).
+        فراخوانی‌شده از: متدهای همین کلاس: send_code, sign_in, sign_in_password, is_authorized.
+        """
         from telethon import TelegramClient
 
         from services import egress
@@ -97,6 +145,11 @@ class TelethonBackend:
         return TelegramClient(self.session, self.api_id, self.api_hash, **egress.telethon_kwargs("telegram"))
 
     async def send_code(self, phone: str) -> str:
+        """ارسالِ «code»
+
+        ورودی: phone؛ خروجی: str.
+        فراخوانی می‌کند: self._client.
+        """
         c = self._client()
         await c.connect()
         try:
@@ -106,6 +159,11 @@ class TelethonBackend:
             await c.disconnect()
 
     async def sign_in(self, phone: str, code: str, code_hash: str):
+        """تابعِ «sign in»
+
+        ورودی: phone, code, code_hash؛ خروجی: مقدار | str.
+        فراخوانی می‌کند: self._client, self._me.
+        """
         from telethon import errors
 
         c = self._client()
@@ -120,6 +178,11 @@ class TelethonBackend:
             await c.disconnect()
 
     async def sign_in_password(self, password: str):
+        """تابعِ «sign in password»
+
+        ورودی: password؛ خروجی: مقدار.
+        فراخوانی می‌کند: self._client, self._me.
+        """
         c = self._client()
         await c.connect()
         try:
@@ -129,11 +192,21 @@ class TelethonBackend:
             await c.disconnect()
 
     async def _me(self, c):
+        """تابعِ «me»
+
+        ورودی: c؛ خروجی: dict(id, name, username).
+        فراخوانی‌شده از: متدهای همین کلاس: sign_in, sign_in_password.
+        """
         me = await c.get_me()
         name = " ".join(x for x in [getattr(me, "first_name", ""), getattr(me, "last_name", "")] if x)
         return {"id": me.id, "name": name, "username": getattr(me, "username", "") or ""}
 
     async def is_authorized(self) -> bool:
+        """بررسیِ اینکه «authorized» (خروجی True/False)
+
+        خروجی: bool.
+        فراخوانی می‌کند: self._client.
+        """
         c = self._client()
         await c.connect()
         try:
@@ -142,6 +215,10 @@ class TelethonBackend:
             await c.disconnect()
 
     async def logout(self):
+        """خروج (متدِ «logout»)
+
+        فراخوانی می‌کند: self._client.
+        """
         c = self._client()
         await c.connect()
         try:
@@ -151,6 +228,13 @@ class TelethonBackend:
             await c.disconnect()
 
     async def resolve_phone(self, digits: str):
+        """با Telethon یک شماره را به حسابِ تلگرام (شناسه، نام، بیو، عکس) تبدیل می‌کند؛ محدودیتِ سرعت ⇒
+        ProviderError.
+
+        ورودی: digits؛ خروجی: dict(id, first_name, last_name, username, about, photo, premium…) | None.
+        خطا: ProviderError، _flood.
+        فراخوانی می‌کند: self._client, _flood.
+        """
         from telethon import errors, functions
 
         c = self._client()
@@ -190,6 +274,12 @@ class TelethonBackend:
 
 
 def _flood(seconds) -> ProviderError:
+    """تابعِ «flood»
+
+    ورودی: seconds؛ خروجی: ProviderError.
+    فراخوانی می‌کند: _write.
+    فراخوانی‌شده از: آزمون‌ها.
+    """
     until = time.time() + int(seconds)
     _write("cooldown.json", {"until": until})
     return ProviderError(f"تلگرام برای حفاظت از حساب {int(seconds)} ثانیه جستجو را متوقف کرده؛ بعداً دوباره.", "flood_wait", refund=True)
@@ -200,6 +290,13 @@ BACKEND_FACTORY = None
 
 
 def _backend() -> TelethonBackend:
+    """تابعِ «backend»
+
+    خروجی: TelethonBackend.
+    خطا: ProviderError.
+    فراخوانی می‌کند: _read, session_path.
+    فراخوانی‌شده از: همین فایل: start, confirm_code, confirm_password, unlink….
+    """
     if BACKEND_FACTORY is not None:
         return BACKEND_FACTORY()
     api = _read("api.json")
@@ -213,12 +310,21 @@ def _backend() -> TelethonBackend:
 
 
 def _run(coro):
+    """اجرای (متدِ «run»)
+
+    ورودی: coro؛ خروجی: asyncio.run(…).
+    """
     return asyncio.run(coro)
 
 
 # ------------------------------------------------------------------ linking (panel)
 
 def status() -> dict:
+    """تابعِ «status»
+
+    خروجی: dict.
+    فراخوانی می‌کند: _read, installed, _mask.
+    """
     account = _read("account.json")
     pending = _read("pending.json")
     api = _read("api.json")
@@ -230,14 +336,30 @@ def status() -> dict:
 
 
 def _mask(p: str) -> str:
+    """تابعِ «mask»
+
+    ورودی: p؛ خروجی: str.
+    """
     return (p[:4] + "****" + p[-3:]) if len(p) > 8 else ""
 
 
 def is_ready() -> bool:
+    """بررسیِ اینکه «ready» (خروجی True/False)
+
+    خروجی: bool.
+    فراخوانی می‌کند: _read.
+    """
     return bool(_read("account.json"))
 
 
 def save_api(api_id, api_hash):
+    """ذخیرهٔ «api»
+
+    ورودی: api_id, api_hash.
+    خطا: ProviderError.
+    فراخوانی می‌کند: _write.
+    فراخوانی‌شده از: فایل‌های دیگر: mobile/views_admin.py.
+    """
     try:
         api_id = int(str(api_id).strip())
     except (TypeError, ValueError) as exc:
@@ -249,6 +371,12 @@ def save_api(api_id, api_hash):
 
 
 def start(phone_input: str):
+    """شروع (متدِ «start»)
+
+    ورودی: phone_input.
+    خطا: ProviderError.
+    فراخوانی می‌کند: _backend, _write, _run, _nice.
+    """
     norm = phonelib.normalize(phone_input)
     if not phonelib.is_valid(norm):
         raise ProviderError("شماره درست نیست؛ با کد کشور بنویسید، مثل 989121234567.", "bad_input")
@@ -264,6 +392,13 @@ def start(phone_input: str):
 
 
 def confirm_code(code: str):
+    """تابعِ «confirm code»
+
+    ورودی: code؛ خروجی: dict(stage, account) | dict(stage).
+    خطا: ProviderError.
+    فراخوانی می‌کند: _read, _backend, _finish, _run, _write, _nice.
+    فراخوانی‌شده از: فایل‌های دیگر: mobile/views_admin.py.
+    """
     pending = _read("pending.json")
     if not pending:
         raise ProviderError("اول شماره را بفرستید تا کد بیاید.", "bad_input")
@@ -281,6 +416,13 @@ def confirm_code(code: str):
 
 
 def confirm_password(password: str):
+    """تابعِ «confirm password»
+
+    ورودی: password؛ خروجی: dict(stage, account).
+    خطا: ProviderError.
+    فراخوانی می‌کند: _read, _backend, _finish, _run, _nice.
+    فراخوانی‌شده از: فایل‌های دیگر: mobile/views_admin.py.
+    """
     pending = _read("pending.json")
     if not pending or pending.get("stage") != "password":
         raise ProviderError("رمزِ دومرحله‌ای الان لازم نیست.", "bad_input")
@@ -294,12 +436,21 @@ def confirm_password(password: str):
 
 
 def _finish(account: dict):
+    """پایان (متدِ «finish»)
+
+    ورودی: account.
+    فراخوانی می‌کند: _write, _remove.
+    """
     _write("account.json", {"id": account.get("id"), "name": account.get("name", ""), "username": account.get("username", ""),
                             "linked_at": time.strftime("%Y-%m-%dT%H:%M:%S%z")})
     _remove("pending.json", "cooldown.json")
 
 
 def unlink():
+    """قطعِ پیوند (متدِ «unlink»)
+
+    فراخوانی می‌کند: _remove, _run, _backend.
+    """
     try:
         _run(_backend().logout())
     except Exception:  # noqa: BLE001 - even if Telegram refuses, forget the local session
@@ -308,6 +459,10 @@ def unlink():
 
 
 def _nice(exc: Exception) -> str:
+    """تابعِ «nice»
+
+    ورودی: exc؛ خروجی: str.
+    """
     from services import egress
 
     reason = egress.reason(exc)          # the proxy itself failed: say it in Persian (never the exception text)

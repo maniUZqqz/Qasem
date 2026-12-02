@@ -16,6 +16,10 @@ READY, DRAFT, WAITING, RUNNING, FAILED, CANCELLED, MISSING, DONE = (
 
 
 def make(type_: str, id_, label: str = "", url: str = "", **extra) -> dict:
+    """ساختن (متدِ «make»)
+
+    ورودی: type_, id_, label='', url='', **extra؛ خروجی: dict.
+    """
     return {"type": type_, "id": id_, "label": str(label or "")[:160], "url": url, **extra}
 
 
@@ -34,10 +38,19 @@ def add(item, ref: dict) -> bool:
 
 
 def remove(item, type_: str, id_=None) -> None:
+    """حذف (متدِ «remove»)
+
+    ورودی: item, type_, id_=None؛ خروجی: None.
+    """
     item.refs = [r for r in (item.refs or []) if not (r.get("type") == type_ and (id_ is None or str(r.get("id")) == str(id_)))]
 
 
 def of_type(item, type_: str) -> list[dict]:
+    """تابعِ «of type»
+
+    ورودی: item, type_؛ خروجی: list[dict].
+    فراخوانی‌شده از: فایل‌های دیگر: mktplan/runner.py, mktplan/producers.py؛ آزمون‌ها.
+    """
     return [r for r in (item.refs or []) if r.get("type") == type_]
 
 
@@ -59,6 +72,12 @@ _JOB = {"QUEUED": WAITING, "CLAIMED": RUNNING, "RUNNING": RUNNING, "COMPLETED": 
 
 
 def _job_state(uid) -> tuple[str, str]:
+    """وضعیتِ «job»
+
+    ورودی: uid؛ خروجی: tuple[str, str].
+    مدل‌ها ⇐ خواندن: ComputeJob.
+    فراخوانی می‌کند: node_online.
+    """
     from apps.compute.models import ComputeJob
 
     job = ComputeJob.objects.filter(uid=uid).first() if uid else None
@@ -72,12 +91,23 @@ def _job_state(uid) -> tuple[str, str]:
 
 
 def node_online() -> bool:
+    """تابعِ «node online»
+
+    خروجی: bool.
+    مدل‌ها ⇐ خواندن: ComputeNode.
+    فراخوانی‌شده از: همین فایل: _job_state.
+    """
     from apps.compute.models import ComputeNode
 
     return any(n.online for n in ComputeNode.objects.filter(enabled=True))
 
 
 def _campaign_task(ref) -> tuple[str, str]:
+    """تسکِ «campaign»
+
+    ورودی: ref؛ خروجی: tuple[str, str].
+    مدل‌ها ⇐ خواندن: CampaignTask.
+    """
     from apps.campaigns.tasks_board import CampaignTask
 
     t = CampaignTask.objects.filter(pk=ref["id"]).first()
@@ -91,6 +121,11 @@ def _campaign_task(ref) -> tuple[str, str]:
 
 
 def _motion(ref) -> tuple[str, str]:
+    """تابعِ «motion»
+
+    ورودی: ref؛ خروجی: tuple[str, str].
+    مدل‌ها ⇐ خواندن: M.
+    """
     from apps.motion.models import MotionRender as M
 
     r = M.objects.filter(pk=ref["id"]).first()
@@ -109,6 +144,11 @@ def _motion(ref) -> tuple[str, str]:
 
 
 def _thumbnail(ref) -> tuple[str, str]:
+    """تابعِ «thumbnail»
+
+    ورودی: ref؛ خروجی: tuple[str, str].
+    مدل‌ها ⇐ خواندن: T.
+    """
     from apps.thumbs.models import Thumbnail as T
 
     t = T.objects.filter(pk=ref["id"]).first()
@@ -122,6 +162,11 @@ def _thumbnail(ref) -> tuple[str, str]:
 
 
 def _audio(ref) -> tuple[str, str]:
+    """تابعِ «audio»
+
+    ورودی: ref؛ خروجی: tuple[str, str].
+    مدل‌ها ⇐ خواندن: A.
+    """
     from apps.ai.models import AudioAsset as A
 
     a = A.objects.filter(pk=ref["id"]).first()
@@ -138,6 +183,11 @@ def _audio(ref) -> tuple[str, str]:
 
 
 def _char_job(ref) -> tuple[str, str]:
+    """کارِ «char»
+
+    ورودی: ref؛ خروجی: tuple[str, str].
+    مدل‌ها ⇐ خواندن: J.
+    """
     from apps.brandchar.models import CharacterAIJob as J
 
     j = J.objects.filter(pk=ref["id"]).first()
@@ -153,12 +203,23 @@ def _char_job(ref) -> tuple[str, str]:
 
 
 def _design_doc(ref) -> tuple[str, str]:
+    """تابعِ «design doc»
+
+    ورودی: ref؛ خروجی: tuple[str, str].
+    مدل‌ها ⇐ خواندن: DesignDoc.
+    """
     from apps.design_studio.models import DesignDoc
 
     return (READY, "پیش‌نویس در استودیوی طراحی") if DesignDoc.objects.filter(pk=ref["id"]).exists() else (MISSING, "سند پاک شده")
 
 
 def _design_export(ref) -> tuple[str, str]:
+    """برون‌بریِ «design»
+
+    ورودی: ref؛ خروجی: tuple[str, str].
+    مدل‌ها ⇐ خواندن: E.
+    فراخوانی می‌کند: _job_state.
+    """
     from apps.design_studio.models import DesignExport as E
 
     e = E.objects.filter(pk=ref["id"]).first()
@@ -179,6 +240,11 @@ def _design_export(ref) -> tuple[str, str]:
 
 
 def _mission(ref) -> tuple[str, str]:
+    """تابعِ «mission»
+
+    ورودی: ref؛ خروجی: tuple[str, str].
+    مدل‌ها ⇐ خواندن: CrawlMission.
+    """
     from apps.growth_engine.crawler.models import CrawlMission
 
     m = CrawlMission.objects.filter(pk=ref["id"]).first()
@@ -195,6 +261,11 @@ def _mission(ref) -> tuple[str, str]:
 
 
 def _broadcast(ref) -> tuple[str, str]:
+    """پخش (متدِ «broadcast»)
+
+    ورودی: ref؛ خروجی: tuple[str, str].
+    مدل‌ها ⇐ خواندن: Broadcast.
+    """
     from apps.inbox.models import Broadcast
 
     b = Broadcast.objects.filter(pk=ref["id"]).first()
@@ -208,6 +279,11 @@ def _broadcast(ref) -> tuple[str, str]:
 
 
 def _scan(ref) -> tuple[str, str]:
+    """پویش (متدِ «scan»)
+
+    ورودی: ref؛ خروجی: tuple[str, str].
+    مدل‌ها ⇐ خواندن: R.
+    """
     from apps.igtrends.models import IgScanRun as R
 
     r = R.objects.filter(pk=ref["id"]).first()
@@ -225,6 +301,11 @@ def _scan(ref) -> tuple[str, str]:
 
 
 def _up3d_job(ref) -> tuple[str, str]:
+    """کارِ «up 3 d»
+
+    ورودی: ref؛ خروجی: tuple[str, str].
+    مدل‌ها ⇐ خواندن: Job.
+    """
     from apps.up3d.models import Job
 
     j = Job.objects.filter(pk=ref["id"]).first()
@@ -244,7 +325,15 @@ def _up3d_job(ref) -> tuple[str, str]:
 
 
 def _exists(model_path: str, label: str, state: str = READY):
+    """تابعِ «exists»
+
+    ورودی: model_path, label, state=READY؛ خروجی: check | tuple(2).
+    """
     def check(ref):
+        """بررسی (متدِ «check»)
+
+        ورودی: ref؛ خروجی: tuple(2).
+        """
         mod, _, name = model_path.rpartition(".")
         model = getattr(__import__(mod, fromlist=[name]), name)
         return (state, label) if model.objects.filter(pk=ref["id"]).exists() else (MISSING, "پاک شده")
@@ -279,6 +368,11 @@ CHECKS = {
 
 
 def state_of(ref: dict) -> tuple[str, str]:
+    """تابعِ «state of»
+
+    ورودی: ref؛ خروجی: tuple[str, str].
+    فراخوانی‌شده از: فایل‌های دیگر: mktplan/runner.py, mktplan/producers.py.
+    """
     check = CHECKS.get(ref.get("type"))
     if check is None:
         return DRAFT, ""

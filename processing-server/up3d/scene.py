@@ -70,6 +70,13 @@ FA_CHARS_PER_SEC = 13.0
 
 
 def new_scene(title='', duration=12.0, aspect='9:16', fps=24, language='fa'):
+    """ایجادِ «scene»
+
+    ورودی: title='', duration=12.0, aspect='9:16', fps=24, language='fa'؛ خروجی: dict(format, meta,
+    output, environment, lighting, actors, products…).
+    فراخوانی‌شده از: همین فایل: from_nested_plan, normalize؛ فایل‌های دیگر:
+    compute/selftests/up3d.py, up3d/services.py, processing/up3d/templates.py (+2).
+    """
     return {
         'format': SCENE_FORMAT,
         'meta': {'title': title, 'language': language, 'source': 'code', 'brief': {}},
@@ -84,10 +91,18 @@ def new_scene(title='', duration=12.0, aspect='9:16', fps=24, language='fa'):
 
 
 def end_of(item):
+    """تابعِ «end of»
+
+    ورودی: item؛ خروجی: مقدار.
+    """
     return float(item.get('start', 0)) + float(item.get('duration', 0))
 
 
 def _num(v, default=0.0):
+    """تابعِ «num»
+
+    ورودی: v, default=0.0؛ خروجی: default | float(…).
+    """
     try:
         return float(v)
     except (TypeError, ValueError):
@@ -95,6 +110,12 @@ def _num(v, default=0.0):
 
 
 def _vec(v, default):
+    """تابعِ «vec»
+
+    ورودی: v, default؛ خروجی: list | list(…).
+    فراخوانی می‌کند: _num.
+    فراخوانی‌شده از: همین فایل: norm_transform, norm_keys.
+    """
     if not isinstance(v, (list, tuple)) or len(v) < 3:
         return list(default)
     return [round(_num(x, d), 4) for x, d in zip(v[:3], default)]
@@ -131,6 +152,12 @@ def norm_keys(keys, channels=('pos', 'rot', 'scale')):
 
 
 def _norm_free(obj, channels=('pos', 'rot', 'scale')):
+    """یکدست‌سازیِ «free»
+
+    ورودی: obj, channels=….
+    فراخوانی می‌کند: norm_transform, norm_keys.
+    فراخوانی‌شده از: همین فایل: normalize.
+    """
     if 'transform' in obj:
         tr = norm_transform(obj.get('transform'))
         if tr:
@@ -144,6 +171,11 @@ def _norm_free(obj, channels=('pos', 'rot', 'scale')):
 
 
 def _unique_ids(items, prefix, used):
+    """یکتاسازیِ «ids»
+
+    ورودی: items, prefix, used.
+    فراخوانی‌شده از: همین فایل: normalize.
+    """
     for i, it in enumerate(items):
         if not it.get('id') or it['id'] in used:
             n = i + 1
@@ -177,6 +209,12 @@ def has_v13_features(doc):
 
 
 def estimate_speech_seconds(text):
+    """تخمینِ «speech seconds»
+
+    ورودی: text؛ خروجی: مقدار.
+    فراخوانی‌شده از: همین فایل: normalize؛ فایل‌های دیگر: processing/up3d/templates.py,
+    processing/up3d/validate.py, processing/up3d/compiler.py (+2).
+    """
     clean = re.sub(r'\s+', ' ', text or '').strip()
     pauses = len(re.findall(r'[.!?؟،,;:]', clean)) * 0.25
     return len(clean) / FA_CHARS_PER_SEC + pauses + 0.2
@@ -302,6 +340,11 @@ def normalize(doc):
 
 
 def subject_kind(doc, sid):
+    """تابعِ «subject kind»
+
+    ورودی: doc, sid؛ خروجی: None | str.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/up3d/validate.py, processing/up3d/compiler.py.
+    """
     if any(a['id'] == sid for a in doc.get('actors', [])):
         return 'actor'
     if any(p['id'] == sid for p in doc.get('products', [])):

@@ -10,13 +10,24 @@ from apps.ideabank import ai, selftest
 
 
 class Command(BaseCommand):
+    """دستورِ manage.py ideabank_selftest: خودآزماییِ بانکِ ایده (با گزینهٔ آزمونِ زنده)."""
     help = "خودآزمونِ بانکِ ایده (آفلاین، و با --live یک پرسشِ واقعی از هوش مصنوعی)"
 
     def add_arguments(self, parser):
+        """تعریفِ گزینه‌های خطِ فرمانِ دستور
+
+        ورودی: parser.
+        """
         parser.add_argument("--live", action="store_true", help="یک پرسشِ واقعی از مسیریابِ هوش مصنوعی")
         parser.add_argument("--store", type=int, default=34, help="شناسهٔ فروشگاه برای --live (پیش‌فرض ۳۴)")
 
     def handle(self, *args, **opts):
+        """منطقِ اصلیِ دستورِ manage.py
+
+        ورودی: *args, **opts.
+        خطا: SystemExit.
+        فراخوانی می‌کند: self._live.
+        """
         res = selftest.run_offline()
         for c in res["checks"]:
             self.stdout.write(f"{'OK  ' if c['ok'] else 'FAIL'} {c['key']}: {c['detail']}")
@@ -26,6 +37,12 @@ class Command(BaseCommand):
         raise SystemExit(code)
 
     def _live(self, store_id: int) -> int:
+        """تابعِ «live»
+
+        ورودی: store_id؛ خروجی: int.
+        مدل‌ها ⇐ خواندن: Store.
+        فراخوانی‌شده از: متدهای همین کلاس: handle.
+        """
         from apps.stores.models import Store
 
         store = Store.objects.filter(pk=store_id).first()

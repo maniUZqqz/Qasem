@@ -18,6 +18,10 @@ LINK_KEYS = ("btn_link", "btn1_link", "link", "cta_link", "announce_link")
 
 
 def new_id(prefix: str = "n") -> str:
+    """ایجادِ «id»
+
+    ورودی: prefix='n'؛ خروجی: str.
+    """
     import uuid
 
     return prefix + uuid.uuid4().hex[:8]
@@ -56,6 +60,11 @@ def block_catalog() -> dict:
 
 
 def _mark_blocks(node: dict) -> None:
+    """علامت‌گذاریِ «blocks»
+
+    ورودی: node؛ خروجی: None.
+    فراخوانی‌شده از: همین فایل: _from_builder_blocks.
+    """
     node["t"] = "block"
     for c in node.get("children") or []:
         if isinstance(c, dict):
@@ -63,6 +72,12 @@ def _mark_blocks(node: dict) -> None:
 
 
 def _from_builder_blocks(blocks: list[dict]) -> list[dict]:
+    """تابعِ «from builder blocks»
+
+    ورودی: blocks؛ خروجی: list[dict].
+    فراخوانی می‌کند: _mark_blocks.
+    فراخوانی‌شده از: همین فایل: new_doc؛ آزمون‌ها.
+    """
     out = []
     for b in blocks:
         nb = copy.deepcopy(b)
@@ -84,6 +99,12 @@ def starter_blocks(kind: str, info) -> list[dict]:
 
 
 def new_frame(name: str, device: str, children: list[dict], *, of: str = "", mode: str = "", fid: str = "") -> dict:
+    """ایجادِ «frame»
+
+    ورودی: name, device, children, of='', mode='', fid=''؛ خروجی: dict.
+    فراخوانی می‌کند: new_id.
+    فراخوانی‌شده از: همین فایل: new_doc, apply_ops؛ آزمون‌ها.
+    """
     f = {"id": fid or new_id("f"), "name": name, "device": device if device in ub.DEVICES else "desktop", "children": children}
     if of:
         f["of"] = of
@@ -94,6 +115,12 @@ def new_frame(name: str, device: str, children: list[dict], *, of: str = "", mod
 
 def new_doc(info, *, template: str = "landing", settings: dict | None = None, devices: tuple = ("desktop", "phone"), blocks: list[dict] | None = None,
             name: str = "صفحهٔ اصلی") -> dict:
+    """ایجادِ «doc»
+
+    ورودی: info, template='landing', settings=None, devices=…, blocks=None, name='صفحهٔ اصلی'؛
+    خروجی: dict.
+    فراخوانی می‌کند: _from_builder_blocks, starter_blocks, new_frame, new_id.
+    """
     s = {**uf.DEFAULTS, **(settings or {})}
     nodes = _from_builder_blocks(blocks) if blocks is not None else starter_blocks(template, info)
     frames = []
@@ -114,10 +141,18 @@ def new_doc(info, *, template: str = "landing", settings: dict | None = None, de
 # ───────────────────────────── ویرایش‌ها (ops)
 
 def _frame(data: dict, fid: str) -> dict | None:
+    """تابعِ «frame»
+
+    ورودی: data, fid؛ خروجی: dict | None.
+    """
     return next((f for f in data["frames"] if f.get("id") == fid), None)
 
 
 def _walk(nodes: list[dict]):
+    """تابعِ «walk»
+
+    ورودی: nodes؛ خروجی: generator.
+    """
     for n in nodes:
         yield n
         for c in n.get("children", []) or []:
@@ -128,6 +163,10 @@ def _walk(nodes: list[dict]):
 def find_node(frame: dict, nid: str) -> tuple[list, int] | None:
     """(فهرستِ والد، شاخص) برای یک گره."""
     def rec(lst):
+        """تابعِ «rec»
+
+        ورودی: lst؛ خروجی: None | r | tuple(2).
+        """
         for i, n in enumerate(lst):
             if n.get("id") == nid:
                 return lst, i
@@ -141,6 +180,12 @@ def find_node(frame: dict, nid: str) -> tuple[list, int] | None:
 
 
 def count_nodes(data: dict) -> int:
+    """شمارشِ «nodes»
+
+    ورودی: data؛ خروجی: int.
+    فراخوانی می‌کند: _walk.
+    فراخوانی‌شده از: همین فایل: apply_ops؛ آزمون‌ها.
+    """
     return sum(1 for f in data["frames"] for _ in _walk(f.get("children", [])))
 
 
@@ -167,6 +212,11 @@ def clean_node(n, depth: int = 0) -> dict | None:
 
 
 def _block_family(n: dict) -> str:
+    """تابعِ «block family»
+
+    ورودی: n؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: _default_index.
+    """
     t = str(n.get("type") or "") if n.get("t") in (None, "block") else ""
     key = t[2:] if t.startswith("c_") else t
     return "nav" if t == "site_header" else key.split("_")[0] if key else ""
@@ -301,6 +351,12 @@ def apply_ops(data: dict, ops: list[dict]) -> dict:
 
 
 def _regen_ids(nodes: list[dict]) -> None:
+    """تابعِ «regen ids»
+
+    ورودی: nodes؛ خروجی: None.
+    فراخوانی می‌کند: new_id.
+    فراخوانی‌شده از: همین فایل: apply_ops.
+    """
     for n in nodes:
         n["id"] = new_id("b" if n.get("t") == "block" else "n")
         if isinstance(n.get("children"), list):
@@ -321,10 +377,19 @@ def links(data: dict) -> list[dict]:
 
 
 def review(data: dict, sc: dict) -> list[dict]:
+    """بازبینیِ خودکارِ سندِ طراحی UI (تباینِ متن، دکمه و …) و فهرستِ ایرادها.
+
+    ورودی: data, sc؛ خروجی: list[dict].
+    فراخوانی می‌کند: links, _frame.
+    """
     out = []
     fa = lambda v: typeset.digits(str(v), "fa")  # noqa: E731
 
     def add(key, level, title, detail=""):
+        """افزودن (متدِ «add»)
+
+        ورودی: key, level, title, detail=''.
+        """
         out.append({"key": key, "level": level, "title": title, "detail": detail})
 
     t = sc["tokens"]
@@ -345,15 +410,29 @@ def review(data: dict, sc: dict) -> list[dict]:
 # ───────────────────────────── توکن‌ها (خروجی برای برنامه‌نویس)
 
 def tokens_json(tokens: dict, settings: dict) -> dict:
+    """خروجیِ JSONِ «tokens»
+
+    ورودی: tokens, settings؛ خروجی: dict.
+    فراخوانی‌شده از: فایل‌های دیگر: design_studio/exports.py.
+    """
     return {"style": tokens["style"], "colors": {"light": tokens["light"], "dark": tokens["dark"]}, "radius": tokens["radius"], "space": tokens["space"], "type": tokens["type"],
             "fonts": {"heading": fonts.clean(settings.get("font_head")), "body": fonts.clean(settings.get("font_body"))}}
 
 
 def tokens_css(tokens: dict, settings: dict) -> str:
+    """تابعِ «tokens css»
+
+    ورودی: tokens, settings؛ خروجی: str.
+    فراخوانی‌شده از: فایل‌های دیگر: design_studio/exports.py.
+    """
     fh, fb = fonts.clean(settings.get("font_head")), fonts.clean(settings.get("font_body"))
     fam = lambda k: fonts.FONT_INFO.get(k, {}).get("family", "Vazirmatn")  # noqa: E731
 
     def block(sel, pal):
+        """تابعِ «block»
+
+        ورودی: sel, pal؛ خروجی: str.
+        """
         rows = "\n".join(f"  --{k.replace('_', '-')}: {v};" for k, v in pal.items())
         return f"{sel} {{\n{rows}\n}}"
 
@@ -366,10 +445,16 @@ def tokens_css(tokens: dict, settings: dict) -> str:
 # ───────────────────────────── ساختِ سایت از این طرح
 
 class SiteError(ValueError):
+    """استثناءِ «SiteError»"""
     pass
 
 
 def _unique_slug(base: str) -> str:
+    """یکتاسازیِ «slug»
+
+    ورودی: base؛ خروجی: str.
+    مدل‌ها ⇐ خواندن: Project.
+    """
     from apps.projects.models import Project
 
     base = re.sub(r"[^a-z0-9-]+", "-", base.lower()).strip("-") or "design"
@@ -381,6 +466,11 @@ def _unique_slug(base: str) -> str:
 
 
 def _slug_for(name: str, used: set[str], i: int) -> str:
+    """تابعِ «slug for»
+
+    ورودی: name, used, i؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: site_plan.
+    """
     base = re.sub(r"[^a-z0-9-]+", "-", name.lower()).strip("-")
     if not base:
         base = f"page-{i + 1}"
@@ -462,6 +552,11 @@ def to_site(data: dict, info, *, name: str = "", slug: str = "", logo_bytes: byt
             logo_ref = ""
 
     def fix(block):
+        """تابعِ «fix»
+
+        ورودی: block؛ خروجی: b.
+        فراخوانی می‌کند: _apply_links.
+        """
         b = _apply_links(block, plan["path_of"])
         if logo_ref and "logo" in (b.get("props") or {}) and not b["props"].get("logo"):
             b["props"]["logo"] = logo_ref

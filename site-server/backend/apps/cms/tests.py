@@ -25,16 +25,20 @@ from .models import Article, Category, Redirect
 
 
 class SlugTests(TestCase):
+    """مجموعه آزمون‌های «SlugTests» (4 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.category = Category.objects.create(name="بازاریابی")
 
     def _article(self, title, **kwargs):
+        """تابعِ کمکیِ آزمون: تابعِ «article»"""
         return Article.objects.create(
             title=title, description="x", body="متن",
             category=self.category, **kwargs,
         )
 
     def test_a_slug_is_made_from_the_title(self):
+        """آزمون: «a slug is made from the title»"""
         self.assertEqual(self._article("سئوی فروشگاه").slug, "سئوی-فروشگاه")
 
     def test_the_slug_does_not_follow_a_retitle(self):
@@ -47,19 +51,24 @@ class SlugTests(TestCase):
         self.assertEqual(article.slug, original)
 
     def test_two_articles_with_the_same_title_get_different_slugs(self):
+        """آزمون: «two articles with the same title get different slugs»"""
         first = self._article("راهنما")
         second = self._article("راهنما")
         self.assertNotEqual(first.slug, second.slug)
 
     def test_a_category_slug_is_made_from_its_name(self):
+        """آزمون: «a category slug is made from its name»"""
         self.assertEqual(Category.objects.create(name="تولید محتوا").slug, "تولید-محتوا")
 
 
 class PublishingTests(TestCase):
+    """مجموعه آزمون‌های «PublishingTests» (6 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.category = Category.objects.create(name="بازاریابی")
 
     def _article(self, **kwargs):
+        """تابعِ کمکیِ آزمون: تابعِ «article»"""
         return Article.objects.create(
             title=kwargs.pop("title", "مقاله"), description="x", body="متن",
             category=self.category, **kwargs,
@@ -73,6 +82,7 @@ class PublishingTests(TestCase):
         self.assertTrue(article.is_live)
 
     def test_a_future_date_means_scheduled_not_live(self):
+        """آزمون: «a future date means scheduled not live»"""
         article = self._article(
             status=Article.Status.PUBLISHED,
             published_at=timezone.now() + timedelta(days=2),
@@ -81,12 +91,15 @@ class PublishingTests(TestCase):
         self.assertFalse(article.is_live)
 
     def test_a_draft_is_never_live(self):
+        """آزمون: «a draft is never live»"""
         self.assertFalse(self._article(status=Article.Status.DRAFT).is_live)
 
     def test_reading_time_is_at_least_a_minute(self):
+        """آزمون: «reading time is at least a minute»"""
         self.assertGreaterEqual(self._article(title="کوتاه").reading_minutes, 1)
 
     def test_rubbish_tags_are_cleaned_not_rendered(self):
+        """آزمون: «rubbish tags are cleaned not rendered»"""
         article = self._article()
         article.tags = ["  سئو  ", "سئو", "", "x" * 200]
         self.assertEqual(len(article.clean_tags), 2)
@@ -105,7 +118,9 @@ class PublishingTests(TestCase):
 
 
 class PublicAPITests(TestCase):
+    """مجموعه آزمون‌های «PublicAPITests» (9 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.category = Category.objects.create(name="بازاریابی")
         self.live = Article.objects.create(
             title="زنده", description="x", body="# متن", category=self.category,
@@ -122,22 +137,26 @@ class PublicAPITests(TestCase):
         )
 
     def test_the_list_shows_only_live_articles(self):
+        """آزمون: «the list shows only live articles»"""
         rows = self.client.get("/api/v1/blog/articles/").json()
         self.assertEqual([r["title"] for r in rows], ["زنده"])
 
     def test_a_draft_is_not_reachable_by_its_slug(self):
+        """آزمون: «a draft is not reachable by its slug»"""
         draft = Article.objects.get(title="پیش‌نویس")
         self.assertEqual(
             self.client.get(f"/api/v1/blog/articles/{draft.slug}/").status_code, 404,
         )
 
     def test_a_scheduled_article_is_not_reachable_yet(self):
+        """آزمون: «a scheduled article is not reachable yet»"""
         future = Article.objects.get(title="آینده")
         self.assertEqual(
             self.client.get(f"/api/v1/blog/articles/{future.slug}/").status_code, 404,
         )
 
     def test_the_detail_carries_the_markdown_body(self):
+        """آزمون: «the detail carries the markdown body»"""
         body = self.client.get(f"/api/v1/blog/articles/{self.live.slug}/").json()
         self.assertEqual(body["body"], "# متن")
 
@@ -148,6 +167,7 @@ class PublicAPITests(TestCase):
         self.assertNotIn("body", rows[0])
 
     def test_filtering_by_category(self):
+        """آزمون: «filtering by category»"""
         other = Category.objects.create(name="فروش")
         Article.objects.create(
             title="دیگر", description="x", body="متن", category=other,
@@ -159,6 +179,7 @@ class PublicAPITests(TestCase):
         self.assertEqual([r["title"] for r in rows], ["دیگر"])
 
     def test_filtering_by_tag(self):
+        """آزمون: «filtering by tag»"""
         rows = self.client.get("/api/v1/blog/articles/?tag=سئو").json()
         self.assertEqual(len(rows), 1)
 
@@ -178,7 +199,9 @@ class PublicAPITests(TestCase):
 
 
 class RedirectTests(TestCase):
+    """مجموعه آزمون‌های «RedirectTests» (2 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.staff = User.objects.create_superuser(
             "cms-staff", "s@x.ir", "x" * 12,
         )
@@ -214,6 +237,7 @@ class RedirectTests(TestCase):
         self.assertTrue(Redirect.objects.filter(new_path="/blog/آدرس-تازه").exists())
 
     def test_redirects_are_served_to_the_site(self):
+        """آزمون: «redirects are served to the site»"""
         Redirect.objects.create(old_path="/blog/قدیم", new_path="/blog/جدید")
         self.client.logout()
         rows = self.client.get("/api/v1/blog/redirects/").json()
@@ -221,7 +245,9 @@ class RedirectTests(TestCase):
 
 
 class ImportTests(TestCase):
+    """مجموعه آزمون‌های «ImportTests» (2 تست)"""
     def test_front_matter_parses_without_a_yaml_library(self):
+        """آزمون: «front matter parses without a yaml library»"""
         from apps.cms.management.commands.import_articles import parse
 
         meta, body = parse(
@@ -237,6 +263,7 @@ class ImportTests(TestCase):
         self.assertEqual(body, "متن مقاله")
 
     def test_a_file_with_no_front_matter_is_all_body(self):
+        """آزمون: «a file with no front matter is all body»"""
         from apps.cms.management.commands.import_articles import parse
 
         meta, body = parse("فقط متن")
@@ -257,6 +284,7 @@ class TagFilterPortabilityTests(TestCase):
     """
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.category = Category.objects.create(name="بازاریابی")
         self.tagged = Article.objects.create(
             title="با برچسب", description="x", body="متن", category=self.category,
@@ -268,6 +296,7 @@ class TagFilterPortabilityTests(TestCase):
         )
 
     def test_a_persian_tag_matches_on_this_database(self):
+        """آزمون: «a persian tag matches on this database»"""
         rows = self.client.get("/api/v1/blog/articles/?tag=سئو").json()
         self.assertEqual([r["title"] for r in rows], ["با برچسب"])
 
@@ -281,13 +310,16 @@ class TagFilterPortabilityTests(TestCase):
         self.assertEqual([r["title"] for r in rows], ["با برچسب"])
 
     def test_an_unknown_tag_matches_nothing(self):
+        """آزمون: «an unknown tag matches nothing»"""
         self.assertEqual(self.client.get("/api/v1/blog/articles/?tag=هیچ").json(), [])
 
     def test_an_empty_tag_filters_nothing_out(self):
+        """آزمون: «an empty tag filters nothing out»"""
         rows = self.client.get("/api/v1/blog/articles/?tag=").json()
         self.assertEqual(len(rows), 2)
 
     def test_an_ascii_tag_works_too(self):
+        """آزمون: «an ascii tag works too»"""
         self.tagged.tags = ["seo"]
         self.tagged.save()
         rows = self.client.get("/api/v1/blog/articles/?tag=seo").json()

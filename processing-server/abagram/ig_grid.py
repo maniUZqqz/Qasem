@@ -1,4 +1,6 @@
-"""Reading more posts than a profile page carries at first: the page is scrolled the way a thumb would, and each batch of twelve
+"""خواندنِ پست‌های بیشتر از آنچه صفحهٔ پروفایل در ابتدا دارد، با اسکرولِ شبیهِ شستِ دست.
+
+Reading more posts than a profile page carries at first: the page is scrolled the way a thumb would, and each batch of twelve
 that Instagram's page asks for arrives as a reply (PolarisProfilePostsTabContentQuery_connection) that ig_posts already reads.
 A mixin for LoginJob. The saved posts are never cut down: what is read is merged into what is there."""
 import asyncio
@@ -22,10 +24,20 @@ QUERY = re.compile(r"fb_api_req_friendly_name=(PolarisProfilePosts[A-Za-z0-9_]*)
 
 
 class GridReader:
+    """خواندنِ شبکهٔ پست‌های یک پروفایل (اسکرولِ شبکه و جمع‌آوری).
+
+    متدها: _reset_grid, _grab_grid, _more_posts, _first_posts, _scroll_grid, _keep_grid.
+    """
     def _reset_grid(self):
+        """بازنشانیِ «grid»"""
         self._grid = []     # texts of the replies that carry posts, in the order they came
 
     async def _grab_grid(self, resp):
+        """تابعِ «grab grid»
+
+        ورودی: resp.
+        فراخوانی‌شده از: متدهای همین کلاس: _more_posts.
+        """
         try:
             path = urlparse(resp.url).path
             if resp.status == 429 and path.startswith("/api/"):

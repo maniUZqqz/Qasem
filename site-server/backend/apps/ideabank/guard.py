@@ -44,10 +44,20 @@ PLACEHOLDER = re.compile(r"\{([^{}]{1,20})\}")
 
 
 def _norm(text: str) -> str:
+    """یکدست‌سازی (متدِ «norm»)
+
+    ورودی: text؛ خروجی: str.
+    """
     return str(text or "").translate(_FOLD_DIGITS)
 
 
 def digit_runs(text: str) -> list[str]:
+    """تابعِ «digit runs»
+
+    ورودی: text؛ خروجی: list[str].
+    فراخوانی می‌کند: _norm.
+    فراخوانی‌شده از: همین فایل: problems؛ آزمون‌ها.
+    """
     return [_norm(m) for m in _DIGITS.findall(str(text or ""))]
 
 
@@ -71,6 +81,11 @@ def problems(text: str, source: str = "") -> list[str]:
 
 
 def is_clean(text: str, source: str = "") -> bool:
+    """بررسیِ اینکه «clean» (خروجی True/False)
+
+    ورودی: text, source=''؛ خروجی: bool.
+    فراخوانی می‌کند: problems.
+    """
     return not problems(text, source)
 
 

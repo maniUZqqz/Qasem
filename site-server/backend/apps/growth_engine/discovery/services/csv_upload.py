@@ -1,4 +1,6 @@
-"""Receiving a CSV file safely, and previewing it before anything is imported.
+"""دریافتِ امنِ فایلِ CSV و پیش‌نمایشِ آن پیش از هر وارد کردن.
+
+Receiving a CSV file safely, and previewing it before anything is imported.
 
 The upload is validated (size, extension, text not binary), stored under a random name that
 includes the uploader's id, and referred to afterwards only by an opaque ``upload_id``.
@@ -25,7 +27,12 @@ _TOKEN = re.compile(r"^[0-9a-f]{32}$")
 
 
 class UploadError(ValueError):
+    """استثناءِ «UploadError»"""
     def __init__(self, code: str, message: str):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: code, message.
+        """
         super().__init__(message)
         self.code = code
         self.message = message
@@ -39,6 +46,10 @@ def safe_file_name(name: str) -> str:
 
 
 def _paths(user_id: int, token: str) -> tuple[str, str]:
+    """تابعِ «paths»
+
+    ورودی: user_id, token؛ خروجی: tuple[str, str].
+    """
     return f"{UPLOAD_DIR}/u{user_id}-{token}.csv", f"{UPLOAD_DIR}/u{user_id}-{token}.json"
 
 

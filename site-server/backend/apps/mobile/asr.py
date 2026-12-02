@@ -1,4 +1,6 @@
-"""Call audio -> text, through NM's existing AI routing.
+"""صدای تماس ⇐ متن، از طریقِ مسیریابِ هوش مصنوعیِ موجودِ NM.
+
+Call audio -> text, through NM's existing AI routing.
 
 Order follows the owner's setting (`services.ai.priority`): «اول لوکال» tries the processing node's `voice.asr`
 (then the site's own Whisper) and falls back to Metis; «اول متیس» does the reverse. The Metis leg is customer audio
@@ -27,16 +29,32 @@ class AsrUnavailable(Exception):
     data policy forbids the cloud); None = unknown. ``file_problem`` marks the unreadable-audio case (no engine could read it either)."""
 
     def __init__(self, *args, parkable: bool | None = None, file_problem: bool = False):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: *args, parkable=None, file_problem=False.
+        """
         super().__init__(*args)
         self.parkable = None if parkable is None else bool(parkable)
         self.file_problem = bool(file_problem)
 
 
 def _ffmpeg() -> str:
+    """تابعِ «ffmpeg»
+
+    خروجی: str.
+    """
     return os.getenv("FFMPEG_BIN") or getattr(dj_settings, "FFMPEG_BIN", "") or "ffmpeg"
 
 
 def to_wav(src: Path, dst: Path) -> None:
+    """تبدیل به «wav»
+
+    ورودی: src, dst؛ خروجی: None.
+    اثر جانبی: اجرای فرایندِ خارجی.
+    خطا: AsrUnavailable.
+    فراخوانی می‌کند: _ffmpeg.
+    فراخوانی‌شده از: همین فایل: _local.
+    """
     try:
         subprocess.run([_ffmpeg(), "-y", "-v", "error", "-i", str(src), "-ac", "1", "-ar", "16000", "-f", "wav", str(dst)],
                        check=True, timeout=300, capture_output=True)
@@ -49,6 +67,11 @@ def to_wav(src: Path, dst: Path) -> None:
 
 
 def segments_from_words(words, per=10) -> list[dict]:
+    """تابعِ «segments from words»
+
+    ورودی: words, per=10؛ خروجی: list[dict].
+    فراخوانی‌شده از: همین فایل: _local؛ آزمون‌ها.
+    """
     segs = []
     for i in range(0, len(words), per):
         chunk = words[i:i + per]
@@ -58,6 +81,13 @@ def segments_from_words(words, per=10) -> list[dict]:
 
 
 def _local(path: Path, store) -> dict:
+    """تابعِ «local»
+
+    ورودی: path, store؛ خروجی: dict.
+    خطا: AsrUnavailable.
+    فراخوانی می‌کند: to_wav, segments_from_words.
+    فراخوانی‌شده از: همین فایل: transcribe.
+    """
     from services.editing import captions
 
     with tempfile.TemporaryDirectory(prefix="nm-mobile-asr-") as tmp:
@@ -74,6 +104,14 @@ def _local(path: Path, store) -> dict:
 
 
 def _metis(path: Path, store) -> dict:
+    """ضبطِ تماس را با سرویسِ «متیس» به متن تبدیل می‌کند (ffmpeg برای تبدیلِ صدا)؛ نبودِ تنظیم ⇒
+    AsrUnavailable.
+
+    ورودی: path, store؛ خروجی: dict.
+    اثر جانبی: اجرای فرایندِ خارجی، درخواستِ شبکه (HTTP).
+    خطا: AsrUnavailable.
+    فراخوانی می‌کند: _ffmpeg.
+    """
     import requests
 
     from services.ai import gateway, priority, providers
@@ -123,6 +161,10 @@ def _metis(path: Path, store) -> dict:
 
 
 def order() -> list[str]:
+    """تابعِ «order»
+
+    خروجی: list[str].
+    """
     from services.ai import priority
 
     try:

@@ -1,4 +1,6 @@
-"""CSV reading and writing for the Growth Engine.
+"""خواندن و نوشتنِ CSV برای موتورِ رشد (رمزگذاری‌های ایرانی و محافظِ فرمول).
+
+CSV reading and writing for the Growth Engine.
 
 Reading
     * decodes UTF-8, UTF-8 with BOM, UTF-16 (Excel "Unicode text") and
@@ -29,6 +31,10 @@ class CsvError(ValueError):
     """The file cannot be read as a table. ``message`` is Persian, for the user."""
 
     def __init__(self, code: str, message: str):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: code, message.
+        """
         super().__init__(message)
         self.code = code
         self.message = message
@@ -134,6 +140,11 @@ def read_table(text: str, *, max_rows: int | None = None) -> tuple[list[str], li
 
 
 def _unique_headers(headers: list[str]) -> list[str]:
+    """یکتاسازیِ «headers»
+
+    ورودی: headers؛ خروجی: list[str].
+    فراخوانی‌شده از: همین فایل: read_table.
+    """
     seen: dict[str, int] = {}
     out = []
     for index, name in enumerate(headers, 1):
@@ -169,4 +180,10 @@ def stream_csv(header: list[str], rows: Iterable[list[object]]) -> Iterator[byte
 
 
 def build_csv_bytes(header: list[str], rows: Iterable[list[object]]) -> bytes:
+    """ساختنِ «csv bytes»
+
+    ورودی: header, rows؛ خروجی: bytes.
+    فراخوانی می‌کند: stream_csv.
+    فراخوانی‌شده از: آزمون‌ها.
+    """
     return b"".join(stream_csv(header, rows))

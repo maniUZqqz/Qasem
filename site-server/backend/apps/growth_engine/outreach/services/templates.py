@@ -1,4 +1,6 @@
-"""Message templates: validation, preview, deleting."""
+"""قالب‌های پیام: اعتبارسنجی، پیش‌نمایش و حذف.
+
+Message templates: validation, preview, deleting."""
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -19,6 +21,10 @@ def validate(data: Mapping, *, partial: bool = False) -> dict:
     clean: dict = {}
 
     def err(field: str, code: str, message: str) -> None:
+        """تابعِ «err»
+
+        ورودی: field, code, message؛ خروجی: None.
+        """
         errors.append({"field": field, "code": code, "message": message})
 
     if "name" in data or not partial:
@@ -66,11 +72,24 @@ def validate(data: Mapping, *, partial: bool = False) -> dict:
 
 
 def create(data: Mapping, user=None) -> MessageTemplate:
+    """ایجاد (متدِ «create»)
+
+    ورودی: data, user=None؛ خروجی: MessageTemplate.
+    مدل‌ها ⇐ نوشتن: MessageTemplate.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: validate.
+    """
     clean = validate(data)
     return MessageTemplate.objects.create(created_by=user if getattr(user, "is_authenticated", False) else None, **clean)
 
 
 def update(template: MessageTemplate, data: Mapping) -> MessageTemplate:
+    """به‌روزرسانی (متدِ «update»)
+
+    ورودی: template, data؛ خروجی: MessageTemplate.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: validate.
+    """
     clean = validate(data, partial=True)
     for key, value in clean.items():
         setattr(template, key, value)

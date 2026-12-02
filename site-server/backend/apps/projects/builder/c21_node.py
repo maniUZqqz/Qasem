@@ -28,10 +28,19 @@ MAX_PENDING = 4
 
 
 def state_path() -> Path:
+    """مسیرِ «state»
+
+    خروجی: Path.
+    """
     return c21st.root() / "node_jobs.json"
 
 
 def state() -> dict:
+    """تابعِ «state»
+
+    خروجی: dict.
+    فراخوانی می‌کند: state_path.
+    """
     try:
         return json.loads(state_path().read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -39,20 +48,44 @@ def state() -> dict:
 
 
 def _save(st: dict) -> None:
+    """ذخیره (متدِ «save»)
+
+    ورودی: st؛ خروجی: None.
+    فراخوانی می‌کند: state_path.
+    """
     c21st._atomic(state_path(), json.dumps(st, ensure_ascii=False))
 
 
 def demos_dir() -> Path:
+    """تابعِ «demos dir»
+
+    خروجی: Path.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی‌شده از: همین فایل: save_demo, load_demo.
+    """
     d = c21st.root() / "demos"
     d.mkdir(parents=True, exist_ok=True)
     return d
 
 
 def save_demo(cid: str, demo: dict) -> None:
+    """ذخیرهٔ «demo»
+
+    ورودی: cid, demo؛ خروجی: None.
+    فراخوانی می‌کند: demos_dir.
+    فراخوانی‌شده از: همین فایل: ingest_results؛ فایل‌های دیگر: projects/builder/c21_pipeline.py؛
+    آزمون‌ها.
+    """
     c21st._atomic(demos_dir() / (c21st.safe_name(cid) + ".json"), json.dumps(demo, ensure_ascii=False))
 
 
 def load_demo(cid: str) -> dict:
+    """بارگذاریِ «demo»
+
+    ورودی: cid؛ خروجی: dict.
+    فراخوانی می‌کند: demos_dir.
+    فراخوانی‌شده از: همین فایل: pick_ids؛ فایل‌های دیگر: projects/builder/c21_pipeline.py؛ آزمون‌ها.
+    """
     try:
         return json.loads((demos_dir() / (c21st.safe_name(cid) + ".json")).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -79,6 +112,10 @@ def pick_ids(limit: int = BATCH) -> list[str]:
 
 
 def build_payload(ids: list[str], robots_text: str = "") -> dict:
+    """ساختنِ «payload»
+
+    ورودی: ids, robots_text=''؛ خروجی: dict.
+    """
     return {"ids": ids, "urls": ["%s/@%s/components/%s" % (c21st.BASE, i.split("/")[0], i.split("/")[1]) for i in ids if len(i.split("/")) == 2], "want": "md,page",
             "delay_s": 1.5, "robots": (robots_text or "")[:20000], "ua": c21_crawl.UA_TOKEN}
 

@@ -18,13 +18,28 @@ BUILDERS = {}
 
 
 def builder(name):
+    """تابعِ «builder»
+
+    ورودی: name؛ خروجی: deco | fn.
+    فراخوانی‌شده از: همین فایل: perfume_bottle, cream_jar, box_package, can_drink…؛ فایل‌های دیگر:
+    jobs/retry.py.
+    """
     def deco(fn):
+        """تابعِ «deco»
+
+        ورودی: fn؛ خروجی: fn.
+        """
         BUILDERS[name] = fn
         return fn
     return deco
 
 
 def _obj(name, mesh, coll, parent=None, mats=()):
+    """تابعِ «obj»
+
+    ورودی: name, mesh, coll, parent=None, mats=()؛ خروجی: o.
+    فراخوانی‌شده از: همین فایل: _rounded_box, _cylinder, _label_plane, _slab….
+    """
     o = bpy.data.objects.new(name, mesh)
     link(o, coll)
     if parent:
@@ -35,6 +50,12 @@ def _obj(name, mesh, coll, parent=None, mats=()):
 
 
 def _rounded_box(name, w, d, h, bevel, coll, parent, mat, z0=0.0, segments=4):
+    """جعبهٔ گوشه‌گرد (bevel) برای بدنهٔ محصول می‌سازد.
+
+    ورودی: name, w, d, h, bevel, coll, parent, mat…؛ خروجی: o.
+    فراخوانی می‌کند: _obj.
+    فراخوانی‌شده از: همین فایل: perfume_bottle, box_package, phone.
+    """
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
     for v in bm.verts:
@@ -58,6 +79,12 @@ def _rounded_box(name, w, d, h, bevel, coll, parent, mat, z0=0.0, segments=4):
 
 
 def _cylinder(name, r, h, coll, parent, mat, z0=0.0, verts=48, bevel=0.0, cap_uv=True):
+    """تابعِ «cylinder»
+
+    ورودی: name, r, h, coll, parent, mat, z0=0.0, verts=48…؛ خروجی: o.
+    فراخوانی می‌کند: _obj.
+    فراخوانی‌شده از: همین فایل: perfume_bottle, cream_jar, can_drink.
+    """
     bm = bmesh.new()
     bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=verts, radius1=r, radius2=r, depth=h,
                           calc_uvs=cap_uv)
@@ -78,6 +105,12 @@ def _cylinder(name, r, h, coll, parent, mat, z0=0.0, verts=48, bevel=0.0, cap_uv
 
 
 def _label_plane(name, w, h, z, y, coll, parent, img, curve=0.0):
+    """برچسبِ تصویری را روی یک صفحهٔ (خمیده) روی بدنهٔ محصول می‌گذارد.
+
+    ورودی: name, w, h, z, y, coll, parent, img…؛ خروجی: o.
+    فراخوانی می‌کند: _obj.
+    فراخوانی‌شده از: همین فایل: perfume_bottle, cream_jar, box_package.
+    """
     bm = bmesh.new()
     nx, ny = (16 if curve else 1), 1
     verts = []
@@ -142,6 +175,11 @@ def _wrap_uv_cylinder(obj, img_mat, side_mat):
 
 @builder('perfume_bottle')
 def perfume_bottle(entry, coll, root):
+    """محصولِ «عطر»: بدنه، درپوش و برچسب را می‌سازد.
+
+    ورودی: entry, coll, root.
+    فراخوانی می‌کند: builder, _cylinder, _label_plane, _rounded_box.
+    """
     p = entry['params']
     w, d, h = entry['dimensions']
     glass = M.glass(p.get('glass_color', '#ffffff'), rough=0.015, name='glass:' + entry['id'], tint=0.25)
@@ -174,6 +212,11 @@ def perfume_bottle(entry, coll, root):
 
 @builder('cream_jar')
 def cream_jar(entry, coll, root):
+    """تابعِ «cream jar»
+
+    ورودی: entry, coll, root.
+    فراخوانی می‌کند: builder, _cylinder, _label_plane.
+    """
     p = entry['params']
     w, d, h = entry['dimensions']
     r = w / 2
@@ -196,6 +239,12 @@ def cream_jar(entry, coll, root):
 
 @builder('box_package')
 def box_package(entry, coll, root):
+    """تابعِ «box package»
+
+    ورودی: entry, coll, root.
+    فراخوانی می‌کند: builder, _rounded_box, _label_plane.
+    فراخوانی‌شده از: همین فایل: from_file.
+    """
     p = entry['params']
     w, d, h = entry['dimensions']
     col = M.plastic(p.get('box_color', '#f1e6d6'), 0.45, 'box:' + entry['id'], coat=0.25)
@@ -206,6 +255,11 @@ def box_package(entry, coll, root):
 
 @builder('can_drink')
 def can_drink(entry, coll, root):
+    """بررسیِ امکانِ «drink» (خروجی True/False)
+
+    ورودی: entry, coll, root.
+    فراخوانی می‌کند: builder, _cylinder, _wrap_uv_cylinder.
+    """
     p = entry['params']
     w, d, h = entry['dimensions']
     r = w / 2
@@ -448,6 +502,12 @@ def _flat_image(name, w, h, y, img, coll, parent, mat=None):
 
 
 def _outline_product(entry, coll, root, default_finish):
+    """تابعِ «outline product»
+
+    ورودی: entry, coll, root, default_finish.
+    فراخوانی می‌کند: _outline_mesh, _flat_image.
+    فراخوانی‌شده از: همین فایل: text3d, logo3d.
+    """
     p = entry['params']
     o = entry.get('outline')
     depth = float(p.get('depth_m', 0.05))
@@ -468,11 +528,21 @@ def _outline_product(entry, coll, root, default_finish):
 
 @builder('text3d')
 def text3d(entry, coll, root):
+    """تابعِ «text 3 d»
+
+    ورودی: entry, coll, root.
+    فراخوانی می‌کند: builder, _outline_product.
+    """
     _outline_product(entry, coll, root, 'gold')
 
 
 @builder('logo3d')
 def logo3d(entry, coll, root):
+    """تابعِ «logo 3 d»
+
+    ورودی: entry, coll, root.
+    فراخوانی می‌کند: builder, _outline_product.
+    """
     _outline_product(entry, coll, root, 'white_gloss')
 
 
@@ -547,7 +617,15 @@ def primitive(entry, coll, root):
 
 
 class Product:
+    """یک محصولِ سه‌بعدی در صحنه با نقطه‌های گرفتن/مرکز در مختصاتِ جهان.
+
+    متدها: grasp_center_world, center_world, keyed_world, matrix_at.
+    """
     def __init__(self, ctx, entry):
+        """محصول را با نقطه‌های گرفتن/مرکز از روی ورودیِ entry آماده می‌کند.
+
+        ورودی: ctx, entry.
+        """
         self.ctx = ctx
         self.entry = entry
         self.id = entry['id']
@@ -578,10 +656,18 @@ class Product:
 
     # موقعیت‌های مهم (جهان)
     def grasp_center_world(self, mat=None):
+        """موقعیت‌های مهم (جهان)
+
+        ورودی: mat=None؛ خروجی: مقدار.
+        """
         mat = mat or self.rest_world
         return mat @ Vector((0, 0, self.dims[2] * self.grasp.get('height', 0.4)))
 
     def center_world(self, frame=None):
+        """تابعِ «center world»
+
+        ورودی: frame=None؛ خروجی: مقدار.
+        """
         mat = self.baked.get(frame, self.rest_world) if frame is not None else self.rest_world
         return mat @ Vector((0, 0, self.dims[2] * 0.5))
 
@@ -591,6 +677,10 @@ class Product:
         return K.matrix(pos, rot, scl)
 
     def matrix_at(self, frame):
+        """تابعِ «matrix at»
+
+        ورودی: frame؛ خروجی: مقدار.
+        """
         if frame in self.baked:
             return self.baked[frame]
         ks = sorted(k for k in self.baked if k <= frame)

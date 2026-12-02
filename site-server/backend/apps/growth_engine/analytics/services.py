@@ -1,4 +1,6 @@
-"""Numbers for the Growth Dashboard. Every figure is a count from the database; nothing is estimated."""
+"""اعدادِ داشبوردِ موتورِ رشد؛ هر عدد شمارشی از دیتابیس است و چیزی تخمینی نیست.
+
+Numbers for the Growth Dashboard. Every figure is a count from the database; nothing is estimated."""
 from __future__ import annotations
 
 from datetime import timedelta
@@ -25,6 +27,13 @@ COMING_SOON = [
 
 
 def build_dashboard() -> dict:
+    """دادهٔ داشبوردِ موتورِ رشد را از سرنخ‌ها، کارهای کشف، فعالیت‌ها و راه‌های تماس می‌سازد (شمارش
+    امروز/ماه، قیف و …).
+
+    خروجی: dict.
+    مدل‌ها ⇐ خواندن: Lead، DiscoveryJob، LeadActivity، ContactPoint.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/analytics/views.py.
+    """
     now = timezone.now()
     today = timezone.localdate()
     active = Lead.objects.filter(is_archived=False)

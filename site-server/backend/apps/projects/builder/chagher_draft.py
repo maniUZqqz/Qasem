@@ -26,6 +26,10 @@ LOGO_CSS = '.nbc .nb-brand .nb-logo,.nbc .nbc-fc-logo{background:#fff;border-rad
 
 
 def _b(key, **props):
+    """تابعِ «b»
+
+    ورودی: key, **props؛ خروجی: new_block(…).
+    """
     return new_block(C.block_type(key), **props)
 
 
@@ -76,6 +80,11 @@ def blocks(logo=''):
 
 
 def _lighten(hexv, k):
+    """تابعِ «lighten»
+
+    ورودی: hexv, k؛ خروجی: مقدار.
+    فراخوانی‌شده از: همین فایل: readable_colors.
+    """
     h = hexv.lstrip('#')
     rgb = [int(h[i:i + 2], 16) for i in (0, 2, 4)]
     return '#%02x%02x%02x' % tuple(round(c + (255 - c) * k) for c in rgb)
@@ -111,6 +120,11 @@ def theme(style=DEFAULT_STYLE):
 
 
 def menu():
+    """تابعِ «menu»
+
+    خروجی: list.
+    فراخوانی‌شده از: همین فایل: build.
+    """
     return [{'id': 'm1', 'url': BRAND['panel'], 'label': 'پنلِ چغر'}, {'id': 'm2', 'url': BRAND['site'], 'label': 'سایتِ چغر'}]
 
 

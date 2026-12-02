@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Robust Video Matting on the node - the fast, steady way to cut the subject out of a video (agent 2.5).
+"""Robust Video Matting روی نود: روشِ سریع و پایدارِ جداکردنِ سوژه از ویدئو.
+
+Robust Video Matting on the node - the fast, steady way to cut the subject out of a video (agent 2.5).
 
 RVM (PeterL1n/RobustVideoMatting, mobilenetv3, ONNX fp32, ~14 MB) is a model made for VIDEO: it carries a small recurrent
 state from frame to frame, so the edge of the subject stays put instead of flickering the way a per-frame model (BiRefNet)
@@ -74,6 +76,10 @@ def even_size(width, height):
 
 
 def enabled():
+    """تابعِ «enabled»
+
+    خروجی: bool.
+    """
     return (os.environ.get("NM_RVM") or "1").strip().lower() not in ("0", "off", "no", "false")
 
 
@@ -105,6 +111,10 @@ def have_model(data_root):
 
 
 def _sha256(path):
+    """تابعِ «sha 256»
+
+    ورودی: path؛ خروجی: h.hexdigest(…).
+    """
     import hashlib
 
     h = hashlib.sha256()
@@ -298,6 +308,7 @@ def run(job, agent, ff, video, size, fps, frames, out_path, say, limit=3600.0):
     state = {"done": 0, "result": None}
 
     def read():
+        """خواندن (متدِ «read»)"""
         for raw in proc.stdout:
             line = raw.decode("utf-8", "replace").strip()
             if line.startswith("PROGRESS "):
@@ -348,6 +359,11 @@ class Matter:
     the recurrent state is carried from call to call (`stateful=False` forgets it every frame - only for comparisons)."""
 
     def __init__(self, model, provider="auto", threads=0, stateful=True, ratio=None):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: model, provider='auto', threads=0, stateful=True, ratio=None.
+        فراخوانی می‌کند: self._open, self.reset.
+        """
         import numpy as np
         import onnxruntime as ort
 
@@ -359,6 +375,11 @@ class Matter:
         self.reset()
 
     def _open(self, wanted):
+        """بازکردن (متدِ «open»)
+
+        ورودی: wanted؛ خروجی: ort.InferenceSession(…).
+        فراخوانی‌شده از: متدهای همین کلاس: __init__, step.
+        """
         ort = self.ort
         opts = ort.SessionOptions()
         opts.log_severity_level = 3
@@ -377,10 +398,16 @@ class Matter:
         return ort.InferenceSession(self.model, sess_options=opts, providers=chain)
 
     def reset(self):
+        """بازنشانی (متدِ «reset»)"""
         z = self.np.zeros((1, 1, 1, 1), dtype=self.np.float32)
         self.rec = [z, z, z, z]
 
     def step(self, rgb):
+        """یک فریمِ RGB را با حالتِ بازگشتیِ مدل ماسک می‌کند.
+
+        ورودی: rgb؛ خروجی: 0 + …(…).
+        فراخوانی می‌کند: downsample_ratio, self.reset, self._open.
+        """
         np = self.np
         h, w = rgb.shape[:2]
         ratio = self.fixed_ratio or downsample_ratio(w, h)
@@ -422,6 +449,13 @@ def probe_size(ff, video):
 
 
 def main(argv=None):
+    """حذفِ پس‌زمینهٔ ویدئو با RVM (Robust Video Matting) از خطِ فرمان؛ کدِ خروج.
+
+    ورودی: argv=None؛ خروجی: int.
+    اثر جانبی: اجرای فرایندِ خارجی.
+    خطا: RuntimeError.
+    فراخوانی می‌کند: even_size, probe_size, downsample_ratio.
+    """
     import argparse
 
     ap = argparse.ArgumentParser(description="Robust Video Matting: a clip -> a grey matte video")

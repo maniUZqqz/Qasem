@@ -31,6 +31,7 @@ class _World:
     """A fake foreign service with an HTTP and a SOCKS5 proxy in front of it, for a test case that has its own base class."""
 
     def start(self):
+        """تابعِ کمکیِ آزمون: شروع (متدِ «start»)"""
         self.target = fakes.Target()
         self.http = fakes.HttpProxy(self.target.port)
         self.socks = fakes.SocksProxy(self.target.port)
@@ -38,6 +39,7 @@ class _World:
             self.addCleanup(fake.stop)
 
     def route(self, service, *, scheme="http", port=None, name="VPN دفتر", host="127.0.0.1"):
+        """تابعِ کمکیِ آزمون: تابعِ «route»"""
         port = port or (self.http.port if scheme in ("http", "https") else self.socks.port)
         proxy = EgressProxy.objects.create(name=name, scheme=scheme, host=host, port=port)
         EgressRoute.objects.update_or_create(service=service, defaults={"proxy": proxy})
@@ -46,6 +48,7 @@ class _World:
 
 
 def bases(**kw):
+    """تابعِ کمکیِ آزمون: تابعِ «bases»"""
     out = {k: "http://127.0.0.1:1" for k in ("BALE", "EITAA", "RUBIKA", "WHATSAPP", "TELEGRAM")}
     out.update(kw)
     return out
@@ -54,15 +57,19 @@ def bases(**kw):
 # ============================================================================================ inbox
 
 class InboxRoutingTests(_World, InboxTestCase):
+    """مجموعه آزمون‌های «InboxRoutingTests» (10 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         self.start()
         cache.clear()
 
     def adapter(self, kind, **kw):
+        """تابعِ کمکیِ آزمون: تابعِ «adapter»"""
         return adapters.for_connection(self.connect(kind, **kw))
 
     def test_telegram_calls_leave_through_the_proxy(self):
+        """آزمون: «telegram calls leave through the proxy»"""
         self.route("telegram")
         with override_settings(INBOX_API_BASES=bases(TELEGRAM="http://api.telegram.org")):
             adapter = self.adapter("TELEGRAM", token=BOT_TOKEN)
@@ -78,6 +85,7 @@ class InboxRoutingTests(_World, InboxTestCase):
         self.assertTrue(all(u.startswith(f"http://api.telegram.org/bot{BOT_TOKEN}/") for _m, u in self.http.forwards))
 
     def test_bale_eitaa_and_rubika_never_use_the_proxy_even_when_everything_else_does(self):
+        """آزمون: «bale eitaa and rubika never use the proxy even when everything else does»"""
         for key in ("telegram", "instagram", "whatsapp", "meta", "brave", "google", "ai_foreign"):
             self.route(key, name=f"p-{key}")
         local = self.target.url("")
@@ -89,6 +97,7 @@ class InboxRoutingTests(_World, InboxTestCase):
         self.assertEqual(self.socks.events, [])
 
     def test_a_wrong_proxy_is_named_in_persian_and_the_token_stays_out(self):
+        """آزمون: «a wrong proxy is named in persian and the token stays out»"""
         self.route("telegram", port=fakes.closed_port())
         with override_settings(INBOX_API_BASES=bases(TELEGRAM="http://api.telegram.org")):
             adapter = self.adapter("TELEGRAM", token=BOT_TOKEN)
@@ -102,6 +111,7 @@ class InboxRoutingTests(_World, InboxTestCase):
         self.assertFalse(sent.ok)
 
     def test_without_a_proxy_the_error_points_at_the_settings_page(self):
+        """آزمون: «without a proxy the error points at the settings page»"""
         adapter = self.adapter("TELEGRAM", token=BOT_TOKEN)                         # INBOX_API_BASES: a closed port, no route
         health = adapter.health()
         self.assertFalse(health.ok)
@@ -110,6 +120,7 @@ class InboxRoutingTests(_World, InboxTestCase):
         self.assertIn("بله، ایتا یا روبیکا", health.detail)
 
     def test_whatsapp_send_and_health_leave_through_the_proxy(self):
+        """آزمون: «whatsapp send and health leave through the proxy»"""
         self.route("whatsapp")
         with override_settings(INBOX_API_BASES=bases(WHATSAPP="http://graph.facebook.com")):
             adapter = self.adapter("WHATSAPP", token="EAAB-test-token", config={"phone_number_id": "1234567890"})
@@ -124,6 +135,7 @@ class InboxRoutingTests(_World, InboxTestCase):
         self.assertTrue(any(u.endswith("/v20.0/1234567890?fields=display_phone_number%2Cverified_name") for u in urls), urls)
 
     def test_whatsapp_through_a_wrong_proxy_says_so(self):
+        """آزمون: «whatsapp through a wrong proxy says so»"""
         self.route("whatsapp", port=fakes.closed_port())
         with override_settings(INBOX_API_BASES=bases(WHATSAPP="http://graph.facebook.com")):
             adapter = self.adapter("WHATSAPP", token="EAAB-test-token", config={"phone_number_id": "1234567890"})
@@ -135,6 +147,7 @@ class InboxRoutingTests(_World, InboxTestCase):
         self.assertNotIn("EAAB-test-token", sent.reason + health.detail)
 
     def test_the_card_message_says_to_connect_a_proxy_and_links_to_the_settings(self):
+        """آزمون: «the card message says to connect a proxy and links to the settings»"""
         got = dispatch.probe_host(adapters.TelegramAdapter)                          # INBOX_API_BASES = a closed port, no route
         self.assertFalse(got["reachable"])
         self.assertEqual(got["via"], "direct")
@@ -146,6 +159,7 @@ class InboxRoutingTests(_World, InboxTestCase):
         self.assertEqual(got["settings_path"], "/tools/egress?service=telegram")
 
     def test_the_card_turns_green_through_a_working_proxy_and_names_a_broken_one(self):
+        """آزمون: «the card turns green through a working proxy and names a broken one»"""
         self.route("telegram")
         with override_settings(INBOX_API_BASES=bases(TELEGRAM="http://api.telegram.org")):
             ok = dispatch.probe_host(adapters.TelegramAdapter)
@@ -163,9 +177,11 @@ class InboxRoutingTests(_World, InboxTestCase):
         self.assertNotIn("با پراکسی وصل کنید", bad["message"])
 
     def rows(self):
+        """تابعِ کمکیِ آزمون: تابعِ «rows»"""
         return {c["kind"]: c for c in self.api(self.admin).get(self.url("channels/")).json()["channels"]}
 
     def test_the_channel_cards_carry_the_route_and_the_health(self):
+        """آزمون: «the channel cards carry the route and the health»"""
         rows = self.rows()
         for kind in ("BALE", "EITAA", "RUBIKA", "SMS", "WEBCHAT"):
             self.assertNotIn("egress", rows[kind], kind)
@@ -191,6 +207,7 @@ class InboxRoutingTests(_World, InboxTestCase):
         self.assertEqual((card["state"], card["stale"]), ("down", False))
 
     def test_the_card_row_never_holds_a_proxy_secret(self):
+        """آزمون: «the card row never holds a proxy secret»"""
         proxy = self.route("telegram")
         proxy.username, proxy.password = "ali", SECRET
         proxy.save()
@@ -201,7 +218,18 @@ class InboxRoutingTests(_World, InboxTestCase):
 # ============================================================================================ legacy senders, receipts, feeds
 
 class LegacySiteTests(EgressCase):
+    """کلاسِ «LegacySiteTests»
+
+    متدها: test_the_legacy_telegram_sender_and_receipts_go_through_the_proxy,
+    test_the_legacy_telegram_sender_names_a_broken_proxy_and_hides_the_token,
+    test_a_receipt_photo_from_an_ordinary_url_is_fetched_directly,
+    test_the_research_feeds_use_the_right_service,
+    test_the_trends_feed_through_a_proxy_and_a_broken_one,
+    test_the_media_and_ai_apis_follow_their_host,
+    test_the_instagram_status_text_points_at_the_one_central_place.
+    """
     def test_the_legacy_telegram_sender_and_receipts_go_through_the_proxy(self):
+        """آزمون: «the legacy telegram sender and receipts go through the proxy»"""
         from apps.customers import receipts
         from services.publishing import channels
 
@@ -213,6 +241,7 @@ class LegacySiteTests(EgressCase):
         self.assertEqual(self.http.connects, ["api.telegram.org:443", "api.telegram.org:443"])
 
     def test_the_legacy_telegram_sender_names_a_broken_proxy_and_hides_the_token(self):
+        """آزمون: «the legacy telegram sender names a broken proxy and hides the token»"""
         from services.publishing import channels
 
         self.route("telegram", port=fakes.closed_port())
@@ -229,6 +258,7 @@ class LegacySiteTests(EgressCase):
         self.assertEqual(result["reason"], "تلگرام در دسترس نبود؛ کمی بعد دوباره امتحان کنید.")      # unchanged without a proxy
 
     def test_a_receipt_photo_from_an_ordinary_url_is_fetched_directly(self):
+        """آزمون: «a receipt photo from an ordinary url is fetched directly»"""
         from apps.customers import receipts
 
         self.route("telegram")
@@ -237,6 +267,7 @@ class LegacySiteTests(EgressCase):
         self.assertEqual(self.http.events, [])
 
     def test_the_research_feeds_use_the_right_service(self):
+        """آزمون: «the research feeds use the right service»"""
         from services.research import trends, web
 
         response = mock.Mock(content=b"<rss><channel></channel></rss>")
@@ -252,6 +283,7 @@ class LegacySiteTests(EgressCase):
         self.assertEqual(get.call_args_list[2].args[1], "https://api.search.brave.com/res/v1/web/search")
 
     def test_the_trends_feed_through_a_proxy_and_a_broken_one(self):
+        """آزمون: «the trends feed through a proxy and a broken one»"""
         from services.research import trends
 
         self.route("google", port=fakes.closed_port())
@@ -260,6 +292,7 @@ class LegacySiteTests(EgressCase):
         self.assertIn("پراکسی", str(ctx.exception))
 
     def test_the_media_and_ai_apis_follow_their_host(self):
+        """آزمون: «the media and ai apis follow their host»"""
         from services.media import api_media
 
         resolved = types.SimpleNamespace(base_url="http://api.replicate.com/v1/predictions", options={}, api_key="key", timeout_s=10)
@@ -273,6 +306,7 @@ class LegacySiteTests(EgressCase):
         self.assertEqual(self.target.requests[-1][1], "/v1/run")
 
     def test_the_instagram_status_text_points_at_the_one_central_place(self):
+        """آزمون: «the instagram status text points at the one central place»"""
         from apps.igtrends import status
 
         for problem in ("not_signed_in", "unreachable"):
@@ -282,18 +316,34 @@ class LegacySiteTests(EgressCase):
 # ============================================================================================ the growth engine's fetcher
 
 class FetcherTests(EgressCase):
+    """کلاسِ «FetcherTests»
+
+    متدها: fetcher, api,
+    test_a_routed_search_api_goes_through_the_proxy_without_resolving_the_name_here,
+    test_a_routed_search_api_goes_through_socks5h_with_the_name,
+    test_every_search_engine_host_of_the_crawler_has_a_route,
+    test_a_wrong_proxy_is_said_in_persian_in_the_result_label,
+    test_other_hosts_keep_the_ssrf_guard_and_never_see_the_proxy,
+    test_a_catalogue_host_without_a_route_still_goes_the_old_way,
+    test_an_injected_transport_always_wins,
+    test_the_crawler_fetcher_shares_its_timeout_with_the_proxied_client.
+    """
     def fetcher(self, **kw):
+        """تابعِ کمکیِ آزمون: تابعِ «fetcher»"""
         from apps.growth_engine.integrations import safe_http as sh
 
         def boom(host, port):
+            """تابعِ کمکیِ آزمون: تابعِ «boom»"""
             raise AssertionError("a proxied host must not be resolved here: %s" % host)
 
         return sh.SafeFetcher(resolver=kw.pop("resolver", boom), respect_robots=False, **kw)
 
     def api(self, fetcher, url="http://api.search.brave.com/res/v1/web/search", **kw):
+        """تابعِ کمکیِ آزمون: تابعِ «api»"""
         return fetcher.get_api(url, params={"q": "باشگاه"}, retries=0, delay=0, **kw)
 
     def test_a_routed_search_api_goes_through_the_proxy_without_resolving_the_name_here(self):
+        """آزمون: «a routed search api goes through the proxy without resolving the name here»"""
         self.route("brave")
         with self.fetcher() as f:
             r = self.api(f, headers={"X-Subscription-Token": "k"})
@@ -304,6 +354,7 @@ class FetcherTests(EgressCase):
         self.assertEqual(self.target.requests[0][2], "api.search.brave.com")
 
     def test_a_routed_search_api_goes_through_socks5h_with_the_name(self):
+        """آزمون: «a routed search api goes through socks 5 h with the name»"""
         self.route("brave", scheme="socks5h")
         with self.fetcher() as f:
             r = self.api(f)
@@ -311,6 +362,7 @@ class FetcherTests(EgressCase):
         self.assertEqual(self.socks.connects, [("api.search.brave.com", 80)])
 
     def test_every_search_engine_host_of_the_crawler_has_a_route(self):
+        """آزمون: «every search engine host of the crawler has a route»"""
         for url, service in (("https://api.search.brave.com/res/v1/web/search", "brave"), ("https://search.brave.com/search", "brave"),
                              ("https://www.googleapis.com/customsearch/v1", "google"), ("https://www.bing.com/search", "search_other"),
                              ("https://html.duckduckgo.com/html/", "search_other"), ("https://www.instagram.com/someone/", "instagram"),
@@ -320,6 +372,7 @@ class FetcherTests(EgressCase):
             self.assertIsNone(catalog.service_for_url(url), url)
 
     def test_a_wrong_proxy_is_said_in_persian_in_the_result_label(self):
+        """آزمون: «a wrong proxy is said in persian in the result label»"""
         self.route("brave", port=fakes.closed_port())
         from apps.growth_engine.integrations import safe_http as sh
 
@@ -331,6 +384,7 @@ class FetcherTests(EgressCase):
         self.assertEqual(self.http.events, [])
 
     def test_other_hosts_keep_the_ssrf_guard_and_never_see_the_proxy(self):
+        """آزمون: «other hosts keep the ssrf guard and never see the proxy»"""
         from apps.growth_engine.integrations import safe_http as sh
 
         self.route("brave")
@@ -342,6 +396,7 @@ class FetcherTests(EgressCase):
         self.assertEqual(self.http.events, [])
 
     def test_a_catalogue_host_without_a_route_still_goes_the_old_way(self):
+        """آزمون: «a catalogue host without a route still goes the old way»"""
         from apps.growth_engine.integrations import safe_http as sh
 
         with self.fetcher(resolver=lambda h, p: ["10.0.0.5"]) as f:                  # direct: resolved here, the guard refuses a private address
@@ -349,12 +404,14 @@ class FetcherTests(EgressCase):
         self.assertEqual(r.outcome, sh.SSRF_BLOCKED)
 
     def test_an_injected_transport_always_wins(self):
+        """آزمون: «an injected transport always wins»"""
         import httpx
 
         self.route("brave")
         seen = []
 
         def handler(request):
+            """تابعِ کمکیِ آزمون: تابعِ «handler»"""
             seen.append(str(request.url))
             return httpx.Response(200, json={"ok": True})
 
@@ -365,6 +422,7 @@ class FetcherTests(EgressCase):
         self.assertTrue(seen)
 
     def test_the_crawler_fetcher_shares_its_timeout_with_the_proxied_client(self):
+        """آزمون: «the crawler fetcher shares its timeout with the proxied client»"""
         from apps.growth_engine.crawler.engine import fetch
 
         f = fetch.CrawlFetcher(read_timeout=7, resolver=lambda h, p: ["93.184.216.34"])
@@ -385,7 +443,13 @@ CALL = re.compile(r"\brequests\.(get|post|put|patch|delete|request|head)\(|\bhtt
 
 
 class AuditTests(EgressCase):
+    """کلاسِ «AuditTests»
+
+    متدها: test_no_direct_call_to_a_catalogue_host_is_left,
+    test_the_helper_is_what_the_call_sites_import.
+    """
     def test_no_direct_call_to_a_catalogue_host_is_left(self):
+        """آزمون: «no direct call to a catalogue host is left»"""
         root = Path(settings.BASE_DIR)
         offenders = []
         for folder in ("apps", "services"):
@@ -402,6 +466,7 @@ class AuditTests(EgressCase):
         self.assertEqual(offenders, [], "send these calls through services.egress (get / post / get_for_url ...):\n" + "\n".join(offenders))
 
     def test_the_helper_is_what_the_call_sites_import(self):
+        """آزمون: «the helper is what the call sites import»"""
         root = Path(settings.BASE_DIR)
         for rel in ("apps/inbox/adapters/tgcompat.py", "apps/inbox/adapters/whatsapp.py", "apps/inbox/dispatch.py", "apps/customers/receipts.py",
                     "services/publishing/channels.py", "services/research/web.py", "services/research/trends.py",

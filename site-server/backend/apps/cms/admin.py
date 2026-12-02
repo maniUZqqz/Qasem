@@ -1,4 +1,6 @@
-"""Writing an article. This is the whole point of the app — it replaces a
+"""ادمینِ CMS: نوشتنِ مقاله با یک فرم به‌جای کامیتِ git و دیپلوی.
+
+Writing an article. This is the whole point of the app — it replaces a
 git commit and a deploy with a form.
 """
 from django.contrib import admin
@@ -27,6 +29,10 @@ from .models import (
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ «CategoryAdmin»
+
+    list_display: ['name', 'slug', 'live_count', 'order'].
+    """
     name_en = "Blog categories"
     description = (
         "قفسه‌های وبلاگ. هر مقاله دقیقاً در یکی می‌نشیند، و همین دسته است "
@@ -39,6 +45,11 @@ class CategoryAdmin(admin.ModelAdmin):
 
 @admin.register(Article)
 class ArticleAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ «ArticleAdmin»
+
+    متدها: state, save_model.
+    list_display: ['title', 'category', 'state', 'display_date', 'reading_minutes'].
+    """
     name_en = "Blog articles"
     description = (
         "پست‌های وبلاگ سایت عمومی. چیزی که اینجا ذخیره می‌شود، همان است که در "
@@ -66,6 +77,10 @@ class ArticleAdmin(admin.ModelAdmin):
 
     @admin.display(description="وضعیت")
     def state(self, obj):
+        """تابعِ «state»
+
+        ورودی: obj؛ خروجی: obj.get_status_display(…) | format_html(…).
+        """
         if obj.is_scheduled:
             return format_html(
                 '<span style="color:#b26b00">زمان‌بندی‌شده — {}</span>',
@@ -97,6 +112,10 @@ class ArticleAdmin(admin.ModelAdmin):
 
 @admin.register(Redirect)
 class RedirectAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ «RedirectAdmin»
+
+    list_display: ['old_path', 'new_path', 'note', 'created_at'].
+    """
     name_en = "Redirects"
     description = (
         "آدرس‌های قدیمی که باید کار کنند. وقتی نشانی یک مقاله عوض می‌شود خودکار ساخته "
@@ -115,6 +134,10 @@ class RedirectAdmin(admin.ModelAdmin):
 
 @admin.register(SiteSettings)
 class SiteSettingsAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ «SiteSettingsAdmin»
+
+    متدها: has_add_permission, has_delete_permission.
+    """
     name_en = "Site settings"
     description = (
         "همان چند رشته‌ای که در تمام صفحه‌های سایت عمومی تکرار می‌شوند: نام، "
@@ -131,15 +154,27 @@ class SiteSettingsAdmin(admin.ModelAdmin):
     ]
 
     def has_add_permission(self, request):
+        """اجازهٔ افزودن در ادمین — یادداشتِ کد: One row. The link in the sidebar goes straight to editing
+        it.
+
+        ورودی: request؛ خروجی: bool.
+        مدل‌ها ⇐ خواندن: SiteSettings.
+        """
         # One row. The link in the sidebar goes straight to editing it.
         return not SiteSettings.objects.exists()
 
     def has_delete_permission(self, request, obj=None):
+        """اجازهٔ حذف در ادمین — یادداشتِ کد: Deleting it would leave every page of the site without a
+        name.
+
+        ورودی: request, obj=None؛ خروجی: bool.
+        """
         # Deleting it would leave every page of the site without a name.
         return False
 
 
 class ShowcaseSegmentInline(admin.TabularInline):
+    """تنظیمِ ادمینِ «ShowcaseSegmentInline»"""
     model = ShowcaseSegment
     extra = 0
     fields = ["order", "clip"]
@@ -147,6 +182,12 @@ class ShowcaseSegmentInline(admin.TabularInline):
 
 @admin.register(ShowcaseItem)
 class ShowcaseItemAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ «ShowcaseItemAdmin»
+
+    متدها: has_video, segment_count.
+    list_display: ['product', 'category', 'has_video', 'segment_count', 'featured', 'published',
+    'order'].
+    """
     name_en = "Showcase"
     description = (
         "نمونه‌کارهای واقعی: یک محصول با پوستر و ویدیو و کپشنش. همان چیزی که در صفحه‌ی "
@@ -176,15 +217,27 @@ class ShowcaseItemAdmin(admin.ModelAdmin):
 
     @admin.display(description="ویدیو", boolean=True)
     def has_video(self, obj):
+        """بررسیِ داشتنِ «video» (خروجی True/False)
+
+        ورودی: obj؛ خروجی: bool(…).
+        """
         return bool(obj.video)
 
     @admin.display(description="قطعه‌ها")
     def segment_count(self, obj):
+        """شمارشِ «segment»
+
+        ورودی: obj؛ خروجی: obj.segments.count(…).
+        """
         return obj.segments.count()
 
 
 @admin.register(FaqItem)
 class FaqItemAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ «FaqItemAdmin»
+
+    list_display: ['question', 'group', 'on_home', 'published', 'order'].
+    """
     name_en = "FAQ"
     description = (
         "پرسش‌های متداول سایت، گروه‌بندی‌شده (محصول، قیمت، امنیت…) چون صفحه‌ی /faq "
@@ -208,18 +261,21 @@ class FaqItemAdmin(admin.ModelAdmin):
 
 
 class SeoBulletInline(admin.TabularInline):
+    """تنظیمِ ادمینِ «SeoBulletInline»"""
     model = SeoBullet
     extra = 0
     fields = ["group", "order", "text"]
 
 
 class SeoStepInline(admin.TabularInline):
+    """تنظیمِ ادمینِ «SeoStepInline»"""
     model = SeoStep
     extra = 0
     fields = ["order", "title", "description", "soon"]
 
 
 class SeoRowInline(admin.TabularInline):
+    """تنظیمِ ادمینِ «SeoRowInline»"""
     model = SeoRow
     extra = 0
     fields = ["order", "aspect", "us", "them"]
@@ -228,6 +284,10 @@ class SeoRowInline(admin.TabularInline):
 
 @admin.register(SeoPage)
 class SeoPageAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ «SeoPageAdmin»
+
+    list_display: ['title', 'kind', 'slug', 'locale', 'published', 'order'].
+    """
     name_en = "SEO pages"
     description = (
         "صفحه‌های بازاریابی سایت که متنشان از همین‌جا نوشته می‌شود — بدون دست‌زدن به "
@@ -264,6 +324,10 @@ class SeoPageAdmin(admin.ModelAdmin):
 
 @admin.register(CustomerLogo)
 class CustomerLogoAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ «CustomerLogoAdmin»
+
+    list_display: ['name', 'industry', 'consented', 'order'].
+    """
     name_en = "Customer logos"
     description = (
         "کسب‌وکارهایی که از محصول استفاده می‌کنند. ستون «رضایت» تزئینی نیست: لوگوی کسی "
@@ -277,6 +341,7 @@ class CustomerLogoAdmin(admin.ModelAdmin):
 
 
 class TestimonialInline(admin.StackedInline):
+    """تنظیمِ ادمینِ «TestimonialInline»"""
     model = Testimonial
     extra = 0
     fields = ["quote", "name", "business", "role", "outcome", "consented", "order"]
@@ -284,6 +349,11 @@ class TestimonialInline(admin.StackedInline):
 
 @admin.register(CaseStudy)
 class CaseStudyAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ «CaseStudyAdmin»
+
+    متدها: who.
+    list_display: ['title', 'who', 'published', 'order'].
+    """
     name_en = "Case studies"
     description = (
         "قبل و بعدِ یک مشتری. ترتیب فیلدها عمدی است — مشکل، وضع قبل، راه‌حل، نتیجه — "
@@ -313,11 +383,19 @@ class CaseStudyAdmin(admin.ModelAdmin):
 
     @admin.display(description="مشتری")
     def who(self, obj):
+        """تابعِ «who»
+
+        ورودی: obj؛ خروجی: obj.who | str.
+        """
         return obj.who or "—"
 
 
 @admin.register(Testimonial)
 class TestimonialAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ «TestimonialAdmin»
+
+    list_display: ['name', 'business', 'outcome', 'consented', 'order'].
+    """
     name_en = "Testimonials"
     description = (
         "آنچه مشتری گفته، با کلمات خودش."
@@ -330,6 +408,11 @@ class TestimonialAdmin(admin.ModelAdmin):
 
 @admin.register(Resource)
 class ResourceAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ «ResourceAdmin»
+
+    متدها: has_file.
+    list_display: ['title', 'kind', 'has_file', 'published', 'order'].
+    """
     name_en = "Resources"
     description = (
         "راهنما، قالب، چک‌لیست و کتابچه‌ی قابل دانلود. ابزار جذب سرنخ است، پس باید "
@@ -351,4 +434,8 @@ class ResourceAdmin(admin.ModelAdmin):
 
     @admin.display(description="فایل", boolean=True)
     def has_file(self, obj):
+        """بررسیِ داشتنِ «file» (خروجی True/False)
+
+        ورودی: obj؛ خروجی: bool(…).
+        """
         return bool(obj.file)

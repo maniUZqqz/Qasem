@@ -47,6 +47,12 @@ def packs_stamp():
 
 
 def blender_binary():
+    """تابعِ «blender binary»
+
+    خروجی: None | c.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/up3d/blender.py, processing/up3d/worker.py؛ آزمون‌ها.
+    """
     cand = [os.environ.get('UP3D_BLENDER', '')]
     if sys.platform.startswith('win'):
         cand += [os.path.join(VENDOR, 'blender', 'blender.exe')]
@@ -69,6 +75,13 @@ def blender_user_resources():
 
 
 def ffmpeg_binary():
+    """تابعِ «ffmpeg binary»
+
+    خروجی: shutil.which(…) | local | مقدار.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی‌شده از: همین فایل: ffprobe_binary؛ فایل‌های دیگر: processing/up3d/qc.py,
+    processing/up3d/tts.py, processing/up3d/pipeline.py (+1).
+    """
     if os.environ.get('UP3D_FFMPEG'):
         return os.environ['UP3D_FFMPEG']
     local = os.path.join(VENDOR, 'ffmpeg', 'ffmpeg.exe' if sys.platform.startswith('win') else 'ffmpeg')
@@ -78,6 +91,13 @@ def ffmpeg_binary():
 
 
 def ffprobe_binary():
+    """تابعِ «ffprobe binary»
+
+    خروجی: shutil.which(…) | str | cand.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: ffmpeg_binary.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/up3d/lipsync.py, processing/up3d/qc.py.
+    """
     ff = ffmpeg_binary()
     if ff:
         d, b = os.path.split(ff)
@@ -88,16 +108,31 @@ def ffprobe_binary():
 
 
 def fonts_dir():
+    """تابعِ «fonts dir»
+
+    خروجی: os.path.join(…).
+    فراخوانی‌شده از: فایل‌های دیگر: processing/up3d/text3d.py, processing/up3d/fatext.py.
+    """
     return os.path.join(ROOT, 'assets', 'fonts')
 
 
 def job_dir(job_id):
+    """تابعِ «job dir»
+
+    ورودی: job_id؛ خروجی: d.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    """
     d = os.path.join(DATA, 'jobs', str(job_id))
     os.makedirs(d, exist_ok=True)
     return d
 
 
 def cache_dir(kind):
+    """کش‌کردنِ «dir»
+
+    ورودی: kind؛ خروجی: d.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    """
     d = os.path.join(DATA, 'cache', kind)
     os.makedirs(d, exist_ok=True)
     return d

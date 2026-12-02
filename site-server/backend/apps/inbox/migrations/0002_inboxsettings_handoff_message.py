@@ -1,7 +1,9 @@
+"""مهاجرتِ دیتابیس (تولیدشده توسط Django): AddField(inboxsettings.handoff_message)."""
 from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
+    """مهاجرتِ دیتابیس"""
 
     dependencies = [
         ('inbox', '0001_initial'),

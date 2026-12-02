@@ -1,3 +1,10 @@
+"""دانلودِ مدل‌های صدای PersianAiKit (راهنما: VOICE-SETUP): برنامه‌ریزی، دانلودِ ادامه‌پذیر و
+بررسیِ sha256.
+
+شامل: کلاس‌ها: Gated؛ توابع: hf, url, human, request, hf_tree, plan, sha256_of, fetch, main.
+استفاده‌کننده: (importِ ایستا یافت نشد؛ نقطهٔ ورود/اجرای مستقیم، یا با نامِ رشته‌ای فراخوانی
+می‌شود).
+"""
 # دانلودِ مدل‌های صدا (VOICE-SETUP.md) — فقط کتابخانهٔ استانداردِ پایتون (۳٫۸ به بالا)، بی pip.
 #
 #   python tools/download_voice_models.py --list                      فهرستِ مدل‌ها، حجم و مجوز
@@ -113,12 +120,17 @@ MODELS = [
 
 
 class Gated(Exception):
+    """استثناءِ «Gated»"""
     pass
 
 
 # ─────────────────────────── کمکی ───────────────────────────
 
 def human(n):
+    """تابعِ «human»
+
+    ورودی: n؛ خروجی: str.
+    """
     for unit in ("B", "KB", "MB", "GB"):
         if n < 1024 or unit == "GB":
             return f"{n:.0f} {unit}" if unit in ("B", "KB") else f"{n:.1f} {unit}"
@@ -126,6 +138,11 @@ def human(n):
 
 
 def request(u, token=None, method="GET", headers=None):
+    """درخواست (متدِ «request»)
+
+    ورودی: u, token=None, method='GET', headers=None؛ خروجی: urllib.request.Request(…).
+    اثر جانبی: درخواستِ شبکه (HTTP).
+    """
     h = {"User-Agent": "PersianAiKit-downloader/1.0"}
     if token and ("huggingface" in u or "hf-mirror" in u):
         h["Authorization"] = "Bearer " + token
@@ -181,6 +198,11 @@ def plan(model, endpoint, token):
 
 
 def sha256_of(path):
+    """تابعِ «sha 256 of»
+
+    ورودی: path؛ خروجی: h.hexdigest(…).
+    فراخوانی‌شده از: همین فایل: fetch.
+    """
     h = hashlib.sha256()
     with open(path, "rb") as fh:
         for block in iter(lambda: fh.read(1 << 20), b""):
@@ -248,6 +270,12 @@ def fetch(src, dst, size, sha, token):
 
 
 def main():
+    """نقطهٔ ورودیِ دانلودِ مدل‌های صدا؛ در خطا SystemExit.
+
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    خطا: SystemExit.
+    فراخوانی می‌کند: fetch, plan, human.
+    """
     ap = argparse.ArgumentParser(description="دانلودِ مدل‌های صدای PersianAiKit (راهنما: VOICE-SETUP.md)")
     ap.add_argument("--tier", choices=["light", "heavy", "all"], help="کدام سطح")
     ap.add_argument("--only", help="فقط این‌ها (شناسه‌ها با ویرگول)")

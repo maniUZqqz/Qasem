@@ -1,10 +1,17 @@
-"""The extraction block of the Growth Dashboard (``extra.extraction``): counts straight from the database."""
+"""بلوکِ «استخراج» در داشبوردِ رشد (extra.extraction): شمارش‌های مستقیم از دیتابیس.
+
+The extraction block of the Growth Dashboard (``extra.extraction``): counts straight from the database."""
 from apps.growth_engine.leads.models import ContactPoint
 
 from ..models import ExtractionJob, ExtractionRun
 
 
 def block() -> dict:
+    """تابعِ «block»
+
+    خروجی: dict.
+    مدل‌ها ⇐ خواندن: ExtractionJob، ExtractionRun، ContactPoint.
+    """
     last = ExtractionJob.objects.first()
     return {
         "leads_extracted": ExtractionRun.objects.filter(status=ExtractionRun.Status.DONE).values("lead").distinct().count(),

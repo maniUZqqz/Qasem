@@ -18,11 +18,13 @@ TOOLS = os.path.join(HERE, 'browser_checks')
 
 
 def _all_style_css():
+    """تابعِ کمکیِ آزمون: تابعِ «all style css»"""
     for key in S.ORDER:
         yield key, S.style_css(key)
 
 
 class StyleCssRootCauseTests(SimpleTestCase):
+    """مجموعه آزمون‌های «StyleCssRootCauseTests» (7 تست)"""
     def test_no_style_uses_a_first_letter_drop_cap(self):
         """::first-letter یک ترفندِ لاتین است؛ روی فارسی حرفِ اولِ کلمه از بقیه جدا می‌افتد."""
         for key, st in S.STYLES.items():
@@ -32,6 +34,7 @@ class StyleCssRootCauseTests(SimpleTestCase):
         self.assertNotIn('first-letter', components.BASE)
 
     def test_editorial_title_is_a_block_so_the_subtitle_never_sits_beside_it(self):
+        """آزمون: «editorial title is a block so the subtitle never sits beside it»"""
         extra = S.STYLES['editorial']['extra']
         self.assertRegex(extra, r'\.nb-head \.nb-title\{display:block;width:fit-content')
         self.assertNotRegex(extra, r'(?<!\.nb-head )\.nb-title\{[^}]*display:block;width:fit-content', 'فقط داخلِ سرتیتر؛ تیترِ وسط‌چینِ CTA جابه‌جا نشود')
@@ -47,6 +50,7 @@ class StyleCssRootCauseTests(SimpleTestCase):
             self.assertNotRegex(css, r'\.nb-hero-title\{[^}]*line-height:1\.12', key)
 
     def test_block_css_balances_titles_and_prettifies_paragraphs(self):
+        """آزمون: «block css balances titles and prettifies paragraphs»"""
         css = blocks_css.BLOCK_CSS
         self.assertRegex(css, r'h1,h2,h3,\.nb-hero-title,\.nb-title\{text-wrap:balance\}')
         self.assertRegex(css, r'p,\.nb-sub\{text-wrap:pretty\}')
@@ -64,6 +68,7 @@ class StyleCssRootCauseTests(SimpleTestCase):
         self.assertIn('<div class="nb-sub"><a href=', R.NAV_TREE)
 
     def test_theme_css_of_every_style_carries_the_text_wrap_rules(self):
+        """آزمون: «theme css of every style carries the text wrap rules»"""
         th = T.clean_theme(S.apply_to_theme(T.default_theme(), 'editorial'))
         css = T.blocks_css(th, '../fonts/')
         self.assertIn('text-wrap:balance', css)
@@ -71,6 +76,7 @@ class StyleCssRootCauseTests(SimpleTestCase):
         self.assertNotIn('::first-letter', css)
 
     def test_every_style_still_renders_its_home_starter(self):
+        """آزمون: «every style still renders its home starter»"""
         for key in S.ORDER:
             doc = S.apply_to_doc(clean_doc(starters.starter_doc('home'), 'page'), key)
             out = R.render_doc(doc, R.Ctx(canvas=False, target='page', theme=S.STYLES[key]['theme']['colors']))
@@ -82,6 +88,7 @@ class StyleBrowserLayoutTests(SimpleTestCase):
     فقط جایی که Playwright و کرومیوم هست اجرا می‌شود (روی سرور نیست؛ روی ماشینِ توسعه یا QA)."""
 
     def test_home_starter_of_every_style_has_no_overlap_and_no_drop_cap(self):
+        """آزمون: «home starter of every style has no overlap and no drop cap»"""
         try:
             from playwright.sync_api import sync_playwright
             with sync_playwright() as p:

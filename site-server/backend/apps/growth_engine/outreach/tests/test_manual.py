@@ -12,17 +12,21 @@ from .helpers import configure, make_campaign, make_lead
 
 
 class ManualOutcomeTests(NoNetworkMixin, TestCase):
+    """مجموعه آزمون‌های «ManualOutcomeTests» (9 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         configure()
         self.staff = make_staff()
         self.campaign = make_campaign(mode="manual", user=self.staff)
 
     def add(self, host, **kw):
+        """تابعِ کمکیِ آزمون: افزودن (متدِ «add»)"""
         lead = make_lead(host, **kw)
         return OutreachItem.objects.select_related("lead", "campaign", "campaign__template").get(pk=campaigns.add_leads(self.campaign, [lead.pk]).added[0].pk)
 
     def test_each_outcome_sets_its_status_and_logs_the_exact_message(self):
+        """آزمون: «each outcome sets its status and logs the exact message»"""
         expected = {"sent": "manual_sent", "no_form": "no_form", "needs_login": "needs_login", "skipped": "skipped"}
         pending = {outcome: self.add(f"{outcome.replace('_', '-')}.ir") for outcome in expected}  # all four first: the campaign stays open
         for outcome, status in expected.items():
@@ -41,6 +45,7 @@ class ManualOutcomeTests(NoNetworkMixin, TestCase):
                 self.assertIn("یادداشتِ من", activity.summary)
 
     def test_a_manual_send_moves_a_fresh_lead_to_contacted_but_not_a_further_one(self):
+        """آزمون: «a manual send moves a fresh lead to contacted but not a further one»"""
         fresh, advanced, no_form = self.add("a.ir"), self.add("b.ir"), self.add("c.ir")  # all added first: the campaign stays open
         Lead.objects.filter(pk=advanced.lead_id).update(status="interested")
         manual.record_outcome(fresh, "sent", "", self.staff)
@@ -52,6 +57,7 @@ class ManualOutcomeTests(NoNetworkMixin, TestCase):
         self.assertEqual(Lead.objects.get(pk=no_form.lead_id).status, "new")
 
     def test_a_suppressed_lead_can_never_be_recorded_as_sent(self):
+        """آزمون: «a suppressed lead can never be recorded as sent»"""
         item = self.add("a.ir")
         suppression.suppress_lead(item.lead, "opt_out", "", self.staff)
         with self.assertRaises(ValidationFailed) as ctx:
@@ -62,6 +68,7 @@ class ManualOutcomeTests(NoNetworkMixin, TestCase):
         self.assertEqual(OutreachItem.objects.get(pk=item.pk).status, "skipped")
 
     def test_the_same_lead_and_template_at_most_once_unless_forced(self):
+        """آزمون: «the same lead and template at most once unless forced»"""
         first = self.add("a.ir")
         manual.record_outcome(first, "sent", "", self.staff)
         second_campaign = make_campaign(self.campaign.template, mode="manual", name="second")
@@ -81,6 +88,7 @@ class ManualOutcomeTests(NoNetworkMixin, TestCase):
         self.assertEqual(ctx.exception.errors[0]["code"], "already_contacted")
 
     def test_an_outcome_can_be_recorded_once(self):
+        """آزمون: «an outcome can be recorded once»"""
         item, _other = self.add("a.ir"), self.add("b.ir")  # a second open item keeps the campaign open
         manual.record_outcome(item, "no_form", "", self.staff)
         with self.assertRaises(ValidationFailed) as ctx:
@@ -88,6 +96,7 @@ class ManualOutcomeTests(NoNetworkMixin, TestCase):
         self.assertEqual(ctx.exception.errors[0]["code"], "not_open")
 
     def test_validation(self):
+        """آزمون: «validation»"""
         item = self.add("a.ir")
         for outcome, note in [("explode", ""), ("sent", "x" * 501)]:
             with self.subTest(outcome=outcome), self.assertRaises(ValidationFailed):
@@ -98,6 +107,7 @@ class ManualOutcomeTests(NoNetworkMixin, TestCase):
             manual.record_outcome(item, "skipped", "", self.staff)
 
     def test_working_the_queue_starts_the_campaign_and_finishing_it_completes_it(self):
+        """آزمون: «working the queue starts the campaign and finishing it completes it»"""
         a, b = self.add("a.ir"), self.add("b.ir")
         self.assertEqual(Campaign.objects.get(pk=self.campaign.pk).status, "draft")
         manual.record_outcome(a, "sent", "", self.staff)
@@ -108,6 +118,7 @@ class ManualOutcomeTests(NoNetworkMixin, TestCase):
         self.assertIsNotNone(done.finished_at)
 
     def test_the_skipped_leads_of_an_automatic_campaign_use_the_same_queue(self):
+        """آزمون: «the skipped leads of an automatic campaign use the same queue»"""
         auto = make_campaign(self.campaign.template, name="auto")
         lead = make_lead("auto.ir")
         item = campaigns.add_leads(auto, [lead.pk]).added[0]
@@ -117,6 +128,7 @@ class ManualOutcomeTests(NoNetworkMixin, TestCase):
         self.assertEqual(OutreachItem.objects.get(pk=item.pk).status, "manual_sent")
 
     def test_an_approved_item_must_be_revoked_first(self):
+        """آزمون: «an approved item must be revoked first»"""
         item = self.add("a.ir")
         OutreachItem.objects.filter(pk=item.pk).update(status=ItemStatus.APPROVED)
         item.refresh_from_db()

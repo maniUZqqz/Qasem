@@ -32,6 +32,11 @@ S = PlanItem.Status
 # ----------------------------------------------------------------------------- گره
 
 def node_state() -> dict:
+    """وضعیتِ «node»
+
+    خروجی: dict.
+    مدل‌ها ⇐ خواندن: ComputeNode.
+    """
     from apps.compute.models import ComputeNode
 
     nodes = list(ComputeNode.objects.filter(enabled=True))
@@ -134,6 +139,13 @@ def derive(item: PlanItem, *, refresh: bool = False) -> tuple[str, str]:
 
 
 def sync_item(item: PlanItem, *, refresh: bool = False) -> bool:
+    """همگام‌سازیِ «item»
+
+    ورودی: item, refresh=False؛ خروجی: bool.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: derive.
+    فراخوانی‌شده از: همین فایل: sync_plan؛ فایل‌های دیگر: mktplan/views.py؛ آزمون‌ها.
+    """
     status, msg = derive(item, refresh=refresh)
     changed = status != item.status or (msg and msg != item.message and status in (S.WAITING_NODE, S.RUNNING, S.FAILED, S.NEEDS_YOU, S.READY))
     if status in (S.WAITING_NODE, S.RUNNING, S.FAILED, S.NEEDS_YOU, S.READY) and msg:
@@ -144,6 +156,13 @@ def sync_item(item: PlanItem, *, refresh: bool = False) -> bool:
 
 
 def sync_plan(plan: MarketingPlan, *, refresh: bool = False) -> dict:
+    """همگام‌سازیِ «plan»
+
+    ورودی: plan, refresh=False؛ خروجی: dict.
+    فراخوانی می‌کند: sync_item.
+    فراخوانی‌شده از: همین فایل: run_plan, tick؛ فایل‌های دیگر: mktplan/views.py,
+    mktplan/management/commands/marketing_plan_run.py؛ آزمون‌ها.
+    """
     n = 0
     for item in plan.items.all():
         if sync_item(item, refresh=refresh):
@@ -154,12 +173,25 @@ def sync_plan(plan: MarketingPlan, *, refresh: bool = False) -> dict:
 # ----------------------------------------------------------------------------- اجرا
 
 def _lock(plan: MarketingPlan, now) -> bool:
+    """قفل‌کردن (متدِ «lock»)
+
+    ورودی: plan, now؛ خروجی: bool.
+    مدل‌ها ⇐ نوشتن: MarketingPlan.
+    اثر جانبی: نوشتن در دیتابیس.
+    """
     cutoff = now - timedelta(seconds=LOCK_S)
     got = MarketingPlan.objects.filter(pk=plan.pk).filter(Q(running_since__isnull=True) | Q(running_since__lt=cutoff)).update(running_since=now)
     return bool(got)
 
 
 def _unlock(plan: MarketingPlan) -> None:
+    """بازکردنِ قفل (متدِ «unlock»)
+
+    ورودی: plan؛ خروجی: None.
+    مدل‌ها ⇐ نوشتن: MarketingPlan.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: همین فایل: run_plan؛ فایل‌های دیگر: processing/instance_lock.py.
+    """
     MarketingPlan.objects.filter(pk=plan.pk).update(running_since=None)
 
 
@@ -171,6 +203,10 @@ def run_plan(plan: MarketingPlan, *, user=None, keys=None, kinds_only=None, log=
     lines: list[str] = []
 
     def say(msg: str) -> None:
+        """تابعِ «say»
+
+        ورودی: msg؛ خروجی: None.
+        """
         lines.append(msg)
         if log:
             log(msg)
@@ -215,6 +251,10 @@ def run_background(plan: MarketingPlan, user=None, keys=None) -> str:
         return "celery"
     except Exception:  # noqa: BLE001 — بروکر نیست
         def work():
+            """تابعِ «work»
+
+            فراخوانی می‌کند: run_plan.
+            """
             try:
                 run_plan(plan, user=user, keys=set(keys) if keys else None)
             except Exception:  # noqa: BLE001
@@ -232,6 +272,10 @@ def run_background(plan: MarketingPlan, user=None, keys=None) -> str:
 
 
 def counts(plan: MarketingPlan) -> dict:
+    """تابعِ «counts»
+
+    ورودی: plan؛ خروجی: dict.
+    """
     by: dict[str, int] = {}
     decided = 0
     for i in plan.items.all():
@@ -298,6 +342,11 @@ def polish_item(plan: MarketingPlan, item: PlanItem, f: dict, *, ask=None) -> st
 # ----------------------------------------------------------------------------- تیکِ پس‌زمینه
 
 def _needs_rerun(item: PlanItem, node_on: bool) -> bool:
+    """بررسیِ نیازِ «rerun» (خروجی True/False)
+
+    ورودی: item, node_on؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: tick؛ آزمون‌ها.
+    """
     if item.decision:
         return False
     tries = int((item.meta or {}).get("tries") or 0)
@@ -345,6 +394,11 @@ def tick(plan_id: int | None = None, *, ask=None) -> dict:
 # ----------------------------------------------------------------------------- خروجیِ API
 
 def item_public(i: PlanItem) -> dict:
+    """تابعِ «item public»
+
+    ورودی: i؛ خروجی: dict.
+    فراخوانی‌شده از: همین فایل: plan_public؛ فایل‌های دیگر: mktplan/views.py.
+    """
     meta = i.meta or {}
     date = meta.get("date") or ""
     return {
@@ -364,6 +418,12 @@ def item_public(i: PlanItem) -> dict:
 
 
 def plan_public(plan: MarketingPlan) -> dict:
+    """تابعِ «plan public»
+
+    ورودی: plan؛ خروجی: dict.
+    فراخوانی می‌کند: item_public, counts, node_state.
+    فراخوانی‌شده از: فایل‌های دیگر: mktplan/views.py؛ آزمون‌ها.
+    """
     ok, why = plan_ai.available(plan.store)
     items = [item_public(i) for i in plan.items.select_related("plan").order_by("day", "order", "id")]
     return {

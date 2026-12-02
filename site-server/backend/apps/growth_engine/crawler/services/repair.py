@@ -1,4 +1,6 @@
-"""Cleaning up what EARLIER runs of the finder left in the lead tables (before the place / contact rules existed).
+"""پاک‌سازیِ آنچه اجراهای قدیمی (پیش از قاعده‌های مکان/تماس) در جدول‌های سرنخ گذاشته‌اند.
+
+Cleaning up what EARLIER runs of the finder left in the lead tables (before the place / contact rules existed).
 
 Run through ``python manage.py crawl_repair`` (a dry run that only reports; ``--apply`` writes). It touches only leads that the finder made or
 enriched (every source of the lead is a ``crawl_*`` provider) and never what a person has worked on:
@@ -52,11 +54,22 @@ TRAINER_WORDS = ("مربی", "کوچ", "coach", "trainer", "pt")
 
 
 def is_finder_lead(lead: Lead) -> bool:
+    """بررسیِ اینکه «finder lead» (خروجی True/False)
+
+    ورودی: lead؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: repair_lead.
+    """
     providers = [s.provider for s in lead.sources.all()]
     return bool(providers) and all(p.startswith("crawl_") for p in providers)
 
 
 def touched_by_person(lead: Lead) -> bool:
+    """تابعِ «touched by person»
+
+    ورودی: lead؛ خروجی: bool.
+    مدل‌ها ⇐ خواندن: OutreachDraft، LeadReminder، OutreachItem.
+    فراخوانی‌شده از: همین فایل: repair_lead.
+    """
     if lead.status != LeadStatus.NEW:
         return True
     if lead.notes.exists() or LeadReminder.objects.filter(lead=lead).exists():
@@ -76,6 +89,12 @@ def touched_by_person(lead: Lead) -> bool:
 
 
 def _directory_hosts(lead: Lead) -> list[str]:
+    """تابعِ «directory hosts»
+
+    ورودی: lead؛ خروجی: list[str].
+    فراخوانی‌شده از: همین فایل: bad_contacts, trainer_tag_is_wrong, trainer_type_is_wrong,
+    repair_lead.
+    """
     from urllib.parse import urlsplit
 
     hosts = []
@@ -133,6 +152,10 @@ def bad_contacts(lead: Lead, *, touched: bool = False) -> list[tuple[ContactPoin
 
 
 def _address_of(lead: Lead) -> str:
+    """تابعِ «address of»
+
+    ورودی: lead؛ خروجی: str.
+    """
     try:
         return lead.profile.address or ""
     except Exception:  # noqa: BLE001
@@ -140,6 +163,12 @@ def _address_of(lead: Lead) -> str:
 
 
 def _insight_of(lead: Lead):
+    """تابعِ «insight of»
+
+    ورودی: lead؛ خروجی: None | lead.insight.
+    فراخوانی‌شده از: همین فایل: geo_contradicts_address, verdict_for, lead_types,
+    trainer_type_is_wrong….
+    """
     try:
         return lead.insight
     except LeadInsight.DoesNotExist:
@@ -147,6 +176,11 @@ def _insight_of(lead: Lead):
 
 
 def has_reach(lead: Lead) -> bool:
+    """بررسیِ داشتنِ «reach» (خروجی True/False)
+
+    ورودی: lead؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: repair_lead.
+    """
     return bool(lead.website or lead.instagram_url or lead.contacts.exists())
 
 
@@ -161,6 +195,11 @@ def geo_contradicts_address(lead: Lead) -> bool:
 
 
 def verdict_for(lead: Lead, mission: CrawlMission):
+    """تابعِ «verdict for»
+
+    ورودی: lead, mission؛ خروجی: place.verdict(…).
+    فراخوانی می‌کند: _insight_of, _address_of.
+    """
     ins = _insight_of(lead)
     phones = [c.normalized or c.value for c in lead.contacts.all() if c.kind == ContactKind.PHONE]
     return place.verdict(
@@ -170,6 +209,11 @@ def verdict_for(lead: Lead, mission: CrawlMission):
 
 
 def mission_tag(mission: CrawlMission) -> str:
+    """برچسب‌زدنِ «mission»
+
+    ورودی: mission؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: drop_mission_tags؛ آزمون‌ها.
+    """
     return finalize.clean_tag(str((mission.spec or {}).get("tag") or "")) or f"مأموریت {mission.pk}"
 
 
@@ -192,6 +236,12 @@ def trainer_tag_is_wrong(lead: Lead) -> bool:
 
 
 def lead_types(lead: Lead, finding: CrawlFinding | None = None) -> list[str]:
+    """تابعِ «lead types»
+
+    ورودی: lead, finding=None؛ خروجی: list[str].
+    فراخوانی می‌کند: _insight_of.
+    فراخوانی‌شده از: همین فایل: not_the_asked_type, type_label_of.
+    """
     ins = _insight_of(lead)
     return list(dict.fromkeys([*(((finding.matched or {}).get("types") or []) if finding else []), *(ins.types if ins else [])]))
 
@@ -232,6 +282,12 @@ def trainer_type_is_wrong(lead: Lead) -> bool:
 
 
 def type_label_of(lead: Lead) -> str:
+    """تابعِ «type label of»
+
+    ورودی: lead؛ خروجی: str.
+    فراخوانی می‌کند: lead_types.
+    فراخوانی‌شده از: همین فایل: repair_lead.
+    """
     for key in lead_types(lead, lead.crawl_findings.order_by("-score").first()):
         bt = presets.get_type(key)
         if bt:
@@ -240,6 +296,16 @@ def type_label_of(lead: Lead) -> str:
 
 
 def repair_lead(lead: Lead, *, apply: bool, report: Counter, notes: list[str]) -> None:
+    """یک سرنخ را بازبینی می‌کند (تناقضِ جغرافیایی، برچسب‌ها، یافته‌ها) و در حالتِ apply اصلاح را
+    می‌نویسد؛ گزارش در report.
+
+    ورودی: lead, apply, report, notes؛ خروجی: None.
+    مدل‌ها ⇐ نوشتن: Lead، LeadTag، CrawlFinding، LeadInsight.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: is_finder_lead, touched_by_person, geo_contradicts_address,
+    foreign_site_points, reach_after, bad_contacts….
+    فراخوانی‌شده از: همین فایل: run.
+    """
     finder = is_finder_lead(lead)
     touched = touched_by_person(lead)
     # 1. a lead whose address and position contradict each other
@@ -378,6 +444,13 @@ def repair_lead(lead: Lead, *, apply: bool, report: Counter, notes: list[str]) -
 
 
 def resync_presets(*, apply: bool, report: Counter) -> None:
+    """تابعِ «resync presets»
+
+    ورودی: apply, report؛ خروجی: None.
+    مدل‌ها ⇐ نوشتن: CrawlMission.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: همین فایل: run.
+    """
     keep = ("tag", "pitch", "exclude_words", "min_score")
     for mission in CrawlMission.objects.exclude(preset_key=""):
         preset = presets.PRESETS.get(mission.preset_key)
@@ -413,6 +486,12 @@ def refresh_cut_drafts(*, apply: bool, report: Counter) -> None:
 
 
 def run(*, apply: bool = False, limit: int | None = None) -> dict:
+    """اجرای (متدِ «run»)
+
+    ورودی: apply=False, limit=None؛ خروجی: dict.
+    مدل‌ها ⇐ خواندن: Lead.
+    فراخوانی می‌کند: resync_presets, refresh_cut_drafts, repair_lead.
+    """
     report: Counter = Counter()
     notes: list[str] = []
     resync_presets(apply=apply, report=report)

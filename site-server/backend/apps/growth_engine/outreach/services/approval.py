@@ -1,4 +1,7 @@
-"""Human approval of items: the exact message + target + form, bound to a fingerprint, recorded immutably."""
+"""تأییدِ انسانیِ موردها: همان پیام + مقصد + فرم، گره‌خورده به اثرانگشت و ثبت‌شده به‌صورتِ
+تغییرناپذیر.
+
+Human approval of items: the exact message + target + form, bound to a fingerprint, recorded immutably."""
 from __future__ import annotations
 
 from django.db import transaction
@@ -47,6 +50,14 @@ def approve_items(campaign: Campaign, *, item_ids: list[int] | None = None, all_
 
 
 def _approve_one(item: OutreachItem, actor) -> None:
+    """تابعِ «approve one»
+
+    ورودی: item, actor؛ خروجی: None.
+    مدل‌ها ⇐ نوشتن: ApprovalRecord، OutreachItem.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: _Raced.
+    فراخوانی‌شده از: همین فایل: approve_items.
+    """
     form = (item.channel or Channel.CONTACT_FORM) == Channel.CONTACT_FORM
     plan = FormPlan.from_dict(item.plan) if form else None
     current = fingerprint.compute(item, plan)  # other channels: from the fresh plan the guard just put on the item
@@ -65,6 +76,7 @@ def _approve_one(item: OutreachItem, actor) -> None:
 
 
 class _Raced(Exception):
+    """استثناءِ «_Raced»"""
     pass
 
 

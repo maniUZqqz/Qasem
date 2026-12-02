@@ -37,6 +37,7 @@ from .gtm import (
 
 
 class CodeTests(TestCase):
+    """مجموعه آزمون‌های «CodeTests» (4 تست)"""
     def test_codes_avoid_characters_people_mistype(self):
         """Read over the phone and written by hand. 0/O and 1/I are the two
         pairs that generate support tickets."""
@@ -45,9 +46,11 @@ class CodeTests(TestCase):
             self.assertNotIn(confusable, code)
 
     def test_two_codes_are_never_the_same(self):
+        """آزمون: «two codes are never the same»"""
         self.assertNotEqual(make_code(), make_code())
 
     def test_a_code_is_generated_when_none_is_given(self):
+        """آزمون: «a code is generated when none is given»"""
         owner = User.objects.create_user("code-owner", password="x")
         self.assertTrue(ReferralCode.objects.create(owner=owner).code)
 
@@ -59,7 +62,9 @@ class CodeTests(TestCase):
 
 
 class DiscountTests(TestCase):
+    """مجموعه آزمون‌های «DiscountTests» (9 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.plan = Plan.objects.create(slug="pro", name="حرفه‌ای", price_toman=500_000)
         self.other = Plan.objects.create(slug="lite", name="سبک", price_toman=100_000)
         owner = User.objects.create_user("disc-owner", password="x")
@@ -67,6 +72,7 @@ class DiscountTests(TestCase):
         self.code = DiscountCode.objects.create(code="OFF20", value=20)
 
     def test_a_live_code_is_usable(self):
+        """آزمون: «a live code is usable»"""
         self.assertIsNone(self.code.unusable_because(plan=self.plan, store=self.store))
 
     def test_each_refusal_says_which_one_it_is(self):
@@ -84,21 +90,25 @@ class DiscountTests(TestCase):
         self.assertIn("فعال نیست", self.code.unusable_because())
 
     def test_a_code_limited_to_one_plan_is_refused_on_another(self):
+        """آزمون: «a code limited to one plan is refused on another»"""
         self.code.save()
         self.code.plans.add(self.plan)
         self.assertIsNone(self.code.unusable_because(plan=self.plan))
         self.assertIn("حرفه‌ای", self.code.unusable_because(plan=self.other))
 
     def test_a_full_code_is_refused(self):
+        """آزمون: «a full code is refused»"""
         self.code.max_uses = 2
         self.code.used_count = 2
         self.assertIn("ظرفیت", self.code.unusable_because())
 
     def test_the_same_store_cannot_use_a_code_twice(self):
+        """آزمون: «the same store cannot use a code twice»"""
         redeem(self.code, self.store, self.plan, 500_000)
         self.assertIn("قبلاً", self.code.unusable_because(store=self.store))
 
     def test_a_percentage_comes_off_correctly(self):
+        """آزمون: «a percentage comes off correctly»"""
         self.assertEqual(self.code.discount_on(500_000), 100_000)
 
     def test_a_fixed_amount_never_exceeds_the_price(self):
@@ -109,17 +119,21 @@ class DiscountTests(TestCase):
         self.assertEqual(big.discount_on(100_000), 100_000)
 
     def test_over_a_hundred_percent_is_still_only_free(self):
+        """آزمون: «over a hundred percent is still only free»"""
         silly = DiscountCode.objects.create(code="OOPS", value=250)
         self.assertEqual(silly.discount_on(100_000), 100_000)
 
     def test_redeeming_counts_against_the_limit(self):
+        """آزمون: «redeeming counts against the limit»"""
         redeem(self.code, self.store, self.plan, 500_000)
         self.code.refresh_from_db()
         self.assertEqual(self.code.used_count, 1)
 
 
 class ResolveTests(TestCase):
+    """مجموعه آزمون‌های «ResolveTests» (5 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.owner = User.objects.create_user("res-owner", password="x")
 
     def test_one_box_recognises_all_three_kinds(self):
@@ -136,16 +150,20 @@ class ResolveTests(TestCase):
         self.assertEqual(resolve_code("OFF10"), ("discount", discount))
 
     def test_case_and_spaces_do_not_matter(self):
+        """آزمون: «case and spaces do not matter»"""
         DiscountCode.objects.create(code="OFF10", value=10)
         self.assertEqual(resolve_code("  off10 ")[0], "discount")
 
     def test_an_unknown_code_is_not_an_error(self):
+        """آزمون: «an unknown code is not an error»"""
         self.assertEqual(resolve_code("NOPE"), ("unknown", None))
 
     def test_an_empty_code_is_its_own_answer(self):
+        """آزمون: «an empty code is its own answer»"""
         self.assertEqual(resolve_code("")[0], "none")
 
     def test_a_paused_affiliate_code_is_not_resolved(self):
+        """آزمون: «a paused affiliate code is not resolved»"""
         Affiliate.objects.create(
             name="شریک", code="AFF-OFF", status=Affiliate.Status.PAUSED,
         )
@@ -153,29 +171,36 @@ class ResolveTests(TestCase):
 
 
 class AttributionTests(TestCase):
+    """مجموعه آزمون‌های «AttributionTests» (8 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.owner = User.objects.create_user("attr-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه منبع")
 
     def test_a_signup_with_no_code_is_direct(self):
+        """آزمون: «a signup with no code is direct»"""
         row = record_signup(self.store)
         self.assertEqual(row.channel, Attribution.Channel.DIRECT)
 
     def test_a_referral_code_sets_the_channel(self):
+        """آزمون: «a referral code sets the channel»"""
         code = ReferralCode.objects.create(owner=self.owner, code="REF-XYZ")
         row = record_signup(self.store, code="REF-XYZ")
         self.assertEqual(row.channel, Attribution.Channel.REFERRAL)
         self.assertEqual(row.referral, code)
 
     def test_utm_decides_the_channel_when_there_is_no_code(self):
+        """آزمون: «utm decides the channel when there is no code»"""
         row = record_signup(self.store, utm={"utm_medium": "cpc"})
         self.assertEqual(row.channel, Attribution.Channel.ADS)
 
     def test_a_social_source_is_recognised(self):
+        """آزمون: «a social source is recognised»"""
         row = record_signup(self.store, utm={"utm_source": "instagram"})
         self.assertEqual(row.channel, Attribution.Channel.SOCIAL)
 
     def test_arriving_from_the_blog_counts_as_content(self):
+        """آزمون: «arriving from the blog counts as content»"""
         row = record_signup(self.store, referrer="https://nmarketing.ir/blog/x")
         self.assertEqual(row.channel, Attribution.Channel.CONTENT)
 
@@ -194,6 +219,7 @@ class AttributionTests(TestCase):
         self.assertEqual(row.campaign, "nowruz-1404")
 
     def test_history_survives_the_referral_code_being_deleted(self):
+        """آزمون: «history survives the referral code being deleted»"""
         ReferralCode.objects.create(owner=self.owner, code="REF-GONE")
         row = record_signup(self.store, code="REF-GONE")
         ReferralCode.objects.all().delete()
@@ -202,7 +228,9 @@ class AttributionTests(TestCase):
 
 
 class PayoutTests(TestCase):
+    """مجموعه آزمون‌های «PayoutTests» (9 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.referrer = User.objects.create_user("pay-referrer", password="x")
         self.owner = User.objects.create_user("pay-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه پرداخت")
@@ -221,6 +249,7 @@ class PayoutTests(TestCase):
         self.assertEqual(Reward.objects.first().amount_toman, 100_000)
 
     def test_a_referral_reward_is_paid_once_however_often_they_renew(self):
+        """آزمون: «a referral reward is paid once however often they renew»"""
         ReferralCode.objects.create(
             owner=self.referrer, code="REF-ONCE", reward_toman=100_000,
         )
@@ -232,6 +261,7 @@ class PayoutTests(TestCase):
         )
 
     def test_commission_accrues_on_every_payment_inside_the_window(self):
+        """آزمون: «commission accrues on every payment inside the window»"""
         Affiliate.objects.create(
             name="شریک", code="AFF-PAY", status=Affiliate.Status.ACTIVE,
             commission_percent=20,
@@ -260,6 +290,7 @@ class PayoutTests(TestCase):
         )
 
     def test_a_banned_affiliate_earns_nothing(self):
+        """آزمون: «a banned affiliate earns nothing»"""
         Affiliate.objects.create(
             name="شریک", code="AFF-BAD", status=Affiliate.Status.ACTIVE,
         )
@@ -279,6 +310,7 @@ class PayoutTests(TestCase):
         self.assertIsNone(reward.paid_at)
 
     def test_paying_records_who_did_it(self):
+        """آزمون: «paying records who did it»"""
         ReferralCode.objects.create(
             owner=self.referrer, code="REF-W", reward_toman=50_000,
         )
@@ -290,9 +322,11 @@ class PayoutTests(TestCase):
         self.assertIsNotNone(reward.paid_at)
 
     def test_a_payment_from_an_unattributed_store_is_not_an_error(self):
+        """آزمون: «a payment from an unattributed store is not an error»"""
         self.assertEqual(record_payment(self.store, 500_000), [])
 
     def test_every_reward_says_why_it_exists(self):
+        """آزمون: «every reward says why it exists»"""
         ReferralCode.objects.create(
             owner=self.referrer, code="REF-E", reward_toman=50_000,
         )
@@ -301,10 +335,13 @@ class PayoutTests(TestCase):
 
 
 class IntelligenceTests(TestCase):
+    """مجموعه آزمون‌های «IntelligenceTests» (6 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.owner = User.objects.create_user("intel-owner", password="x")
 
     def _store(self, name, **signup):
+        """تابعِ کمکیِ آزمون: ذخیره (متدِ «store»)"""
         store = Store.objects.create(owner=self.owner, name=name)
         return store, record_signup(store, **signup)
 
@@ -346,23 +383,28 @@ class IntelligenceTests(TestCase):
         self.assertIn("هزینه", intelligence.report()["caveat"])
 
     def test_the_report_runs_on_an_empty_database(self):
+        """آزمون: «the report runs on an empty database»"""
         report = intelligence.report()
         self.assertEqual(report["acquisition"]["signups"], 0)
         self.assertIsNone(report["acquisition"]["conversion"])
 
 
 class GTMAPITests(TestCase):
+    """مجموعه آزمون‌های «GTMAPITests» (10 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.owner = User.objects.create_user("gtm-api", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه GTM")
         self.client.force_login(self.owner)
 
     def _check(self, code):
+        """تابعِ کمکیِ آزمون: بررسی (متدِ «check»)"""
         return self.client.post(
             "/api/v1/codes/check/", {"code": code}, content_type="application/json",
         ).json()
 
     def test_an_unknown_code_is_reported_as_unknown(self):
+        """آزمون: «an unknown code is reported as unknown»"""
         self.assertFalse(self._check("NOPE")["valid"])
 
     def test_a_disabled_code_looks_the_same_as_a_nonexistent_one(self):
@@ -383,6 +425,7 @@ class GTMAPITests(TestCase):
         self.assertNotIn("فروشگاه GTM", str(answer))
 
     def test_checking_a_code_needs_no_account(self):
+        """آزمون: «checking a code needs no account»"""
         self.client.logout()
         self.assertEqual(
             self.client.post(
@@ -392,11 +435,13 @@ class GTMAPITests(TestCase):
         )
 
     def test_a_shop_can_make_its_own_referral_code(self):
+        """آزمون: «a shop can make its own referral code»"""
         response = self.client.post(f"/api/v1/stores/{self.store.pk}/referral/")
         self.assertEqual(response.status_code, 201)
         self.assertTrue(response.json()["code"])
 
     def test_asking_twice_returns_the_same_code(self):
+        """آزمون: «asking twice returns the same code»"""
         first = self.client.post(f"/api/v1/stores/{self.store.pk}/referral/").json()
         second = self.client.post(f"/api/v1/stores/{self.store.pk}/referral/").json()
         self.assertEqual(first["code"], second["code"])
@@ -406,6 +451,7 @@ class GTMAPITests(TestCase):
         self.assertEqual(self.client.get("/api/v1/marketing/report/").status_code, 403)
 
     def test_a_staff_user_can_read_the_report(self):
+        """آزمون: «a staff user can read the report»"""
         staff = User.objects.create_user("gtm-staff", password="x", is_staff=True)
         self.client.force_login(staff)
         self.assertEqual(self.client.get("/api/v1/marketing/report/").status_code, 200)
@@ -421,6 +467,7 @@ class GTMAPITests(TestCase):
         self.assertEqual(response.status_code, 405)
 
     def test_a_stranger_sees_no_referral_code(self):
+        """آزمون: «a stranger sees no referral code»"""
         stranger = User.objects.create_user("gtm-stranger", password="x")
         self.client.force_login(stranger)
         self.assertEqual(
@@ -438,6 +485,7 @@ class ReferralOwnershipTests(TestCase):
     """
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         from apps.stores.models import Membership
 
         self.owner = User.objects.create_user("ref-owner", password="x")
@@ -449,6 +497,7 @@ class ReferralOwnershipTests(TestCase):
         self.url = f"/api/v1/stores/{self.store.pk}/referral/"
 
     def test_two_colleagues_get_the_same_code(self):
+        """آزمون: «two colleagues get the same code»"""
         self.client.force_login(self.owner)
         first = self.client.post(self.url).json()["code"]
         self.client.force_login(self.admin)
@@ -457,11 +506,13 @@ class ReferralOwnershipTests(TestCase):
         self.assertEqual(ReferralCode.objects.filter(store=self.store).count(), 1)
 
     def test_the_reward_goes_to_the_account_that_pays_the_bills(self):
+        """آزمون: «the reward goes to the account that pays the bills»"""
         self.client.force_login(self.admin)
         self.client.post(self.url)
         self.assertEqual(ReferralCode.objects.get(store=self.store).owner, self.owner)
 
     def test_a_colleague_sees_the_shops_numbers_not_their_own(self):
+        """آزمون: «a colleague sees the shops numbers not their own»"""
         self.client.force_login(self.owner)
         self.client.post(self.url)
         self.client.force_login(self.admin)
@@ -478,17 +529,20 @@ class RefusalOrderTests(TestCase):
     """
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         owner = User.objects.create_user("order-owner", password="x")
         self.store = Store.objects.create(owner=owner, name="فروشگاه ترتیب")
         self.plan = Plan.objects.create(slug="ord", name="پلن", price_toman=100_000)
         self.code = DiscountCode.objects.create(code="LAST1", value=10, max_uses=1)
 
     def test_using_the_last_use_yourself_says_you_already_used_it(self):
+        """آزمون: «using the last use yourself says you already used it»"""
         redeem(self.code, self.store, self.plan, 100_000)
         self.code.refresh_from_db()
         self.assertIn("قبلاً", self.code.unusable_because(store=self.store))
 
     def test_someone_else_using_the_last_one_is_told_it_is_full(self):
+        """آزمون: «someone else using the last one is told it is full»"""
         other_owner = User.objects.create_user("order-other", password="x")
         other = Store.objects.create(owner=other_owner, name="فروشگاه دیگر")
         redeem(self.code, other, self.plan, 100_000)

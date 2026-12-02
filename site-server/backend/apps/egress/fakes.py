@@ -1,4 +1,6 @@
-"""Local fakes for the proxy tests: nothing here (or in the tests that use it) touches the real internet.
+"""پراکسی‌ها و مقصدهای جعلیِ محلی برای آزمون‌های egress؛ هیچ‌چیز به اینترنتِ واقعی نمی‌رود.
+
+Local fakes for the proxy tests: nothing here (or in the tests that use it) touches the real internet.
 
 * ``Target``      - plays the «foreign service» (api.telegram.org, graph.facebook.com, an IP-echo site ...): a tiny HTTP(S) server that records
                     what it served;
@@ -28,6 +30,10 @@ HOSTS = ("api.telegram.org", "graph.facebook.com", "api.search.brave.com", "grap
 
 
 def free_port() -> int:
+    """تابعِ «free port»
+
+    خروجی: int.
+    """
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
@@ -60,16 +66,29 @@ class Target:
     """What the fake proxies connect to. ``self.requests`` = [(method, path, host_header, body)]."""
 
     def __init__(self, cert: tuple[str, str] | None = None):
+        """هدفِ آزمونی (سروری محلی که درخواست‌های رسیده را ثبت می‌کند) را با گواهیِ اختیاری راه می‌اندازد.
+
+        ورودی: cert=None.
+        """
         self.requests: list[tuple[str, str, str, bytes]] = []
         outer = self
 
         class Handler(BaseHTTPRequestHandler):
+            """handler HTTPِ هدفِ جعلی که درخواست‌ها را ثبت می‌کند.
+
+            متدها: log_message, _answer.
+            """
             protocol_version = "HTTP/1.0"
 
             def log_message(self, *args):
+                """لاگِ «message»
+
+                ورودی: *args.
+                """
                 pass
 
             def _answer(self):
+                """درخواست را می‌خواند، در requests ثبت می‌کند و پاسخِ آزمونی می‌دهد."""
                 length = int(self.headers.get("Content-Length") or 0)
                 body = self.rfile.read(length) if length else b""
                 outer.requests.append((self.command, self.path, self.headers.get("Host", ""), body))
@@ -112,9 +131,14 @@ class Target:
         self.thread.start()
 
     def url(self, path="/") -> str:
+        """تابعِ «url»
+
+        ورودی: path='/'؛ خروجی: str.
+        """
         return f"{'https' if self.tls else 'http'}://127.0.0.1:{self.port}{path}"
 
     def stop(self):
+        """توقف (متدِ «stop»)"""
         self.server.shutdown()
         self.server.server_close()
 
@@ -122,6 +146,10 @@ class Target:
 # ------------------------------------------------------------------------------------------------ shared helpers
 
 def _pipe(a: socket.socket, b: socket.socket, idle: float = 20.0) -> None:
+    """تابعِ «pipe»
+
+    ورودی: a, b, idle=20.0؛ خروجی: None.
+    """
     pair = (a, b)
     try:
         while True:
@@ -138,12 +166,21 @@ def _pipe(a: socket.socket, b: socket.socket, idle: float = 20.0) -> None:
 
 
 class _Server(socketserver.ThreadingTCPServer):
+    """سرور TCP چندنخیِ پایهٔ پراکسی‌های آزمونی."""
     allow_reuse_address = True
     daemon_threads = True
 
 
 class _Base:
+    """پایهٔ پراکسی‌های جعلی آزمونی: راه‌اندازی، توقف و ثبتِ رویدادها.
+
+    متدها: stop, upstream.
+    """
     def __init__(self, upstream_port: int | None, handler_cls):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: upstream_port, handler_cls.
+        """
         self.upstream_port = upstream_port
         self.events: list[tuple] = []
         self.server = _Server(("127.0.0.1", 0), handler_cls)
@@ -153,17 +190,30 @@ class _Base:
         self.thread.start()
 
     def stop(self):
+        """توقف (متدِ «stop»)"""
         self.server.shutdown()
         self.server.server_close()
 
     def upstream(self) -> socket.socket:
+        """تابعِ «upstream»
+
+        خروجی: socket.socket.
+        """
         return socket.create_connection(("127.0.0.1", self.upstream_port), timeout=5)
 
 
 # ------------------------------------------------------------------------------------------------ HTTP proxy
 
 class _HttpHandler(socketserver.StreamRequestHandler):
+    """handlerِ پراکسیِ HTTP جعلی.
+
+    متدها: handle.
+    """
     def handle(self):
+        """یک اتصالِ پراکسیِ HTTP/CONNECT را مدیریت می‌کند (احرازِ هویت، اتصال به مقصد و رله).
+
+        فراخوانی می‌کند: _pipe.
+        """
         owner: HttpProxy = self.server.owner
         try:
             line = self.rfile.readline(65536).decode("latin-1").strip()
@@ -219,11 +269,23 @@ class _HttpHandler(socketserver.StreamRequestHandler):
 
 
 class HttpProxy(_Base):
+    """پراکسیِ HTTP جعلی برای آزمون؛ می‌شود ورود را موفق/ناموفق کرد.
+
+    متدها: login_ok, connects, forwards.
+    """
     def __init__(self, upstream_port: int | None, credentials: tuple[str, str] | None = None, reject: bool = False):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: upstream_port, credentials=None, reject=False.
+        """
         self.credentials, self.reject = credentials, reject
         super().__init__(upstream_port, _HttpHandler)
 
     def login_ok(self, header: str) -> bool:
+        """ورودِ «ok»
+
+        ورودی: header؛ خروجی: bool.
+        """
         if not header.lower().startswith("basic "):
             return False
         try:
@@ -234,17 +296,35 @@ class HttpProxy(_Base):
 
     @property
     def connects(self) -> list[str]:
+        """ویژگیِ محاسبه‌شدهٔ «connects» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: list[str].
+        """
         return [e[1] for e in self.events if e[0] == "connect"]
 
     @property
     def forwards(self) -> list[tuple[str, str]]:
+        """ویژگیِ محاسبه‌شدهٔ «forwards» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: list[tuple[str, str]].
+        """
         return [(e[1], e[2]) for e in self.events if e[0] == "forward"]
 
 
 # ------------------------------------------------------------------------------------------------ SOCKS5 proxy
 
 class _SocksHandler(socketserver.BaseRequestHandler):
+    """handlerِ پراکسیِ SOCKS5 جعلی.
+
+    متدها: _recv, handle.
+    """
     def _recv(self, n):
+        """تابعِ «recv»
+
+        ورودی: n؛ خروجی: data.
+        خطا: OSError.
+        فراخوانی‌شده از: متدهای همین کلاس: handle.
+        """
         data = b""
         while len(data) < n:
             chunk = self.request.recv(n - len(data))
@@ -254,6 +334,10 @@ class _SocksHandler(socketserver.BaseRequestHandler):
         return data
 
     def handle(self):
+        """دست‌دهیِ SOCKS5 را انجام می‌دهد و ترافیک را به مقصد رله می‌کند.
+
+        فراخوانی می‌کند: self._recv, _pipe.
+        """
         owner: SocksProxy = self.server.owner
         try:
             first = self._recv(2)
@@ -302,12 +386,24 @@ class _SocksHandler(socketserver.BaseRequestHandler):
 
 
 class SocksProxy(_Base):
+    """پراکسیِ SOCKS5 جعلی برای آزمون.
+
+    متدها: connects.
+    """
     def __init__(self, upstream_port: int | None, credentials: tuple[str, str] | None = None, fail_reply: int = 0):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: upstream_port, credentials=None, fail_reply=0.
+        """
         self.credentials, self.fail_reply = credentials, fail_reply
         super().__init__(upstream_port, _SocksHandler)
 
     @property
     def connects(self) -> list[tuple[str, int]]:
+        """ویژگیِ محاسبه‌شدهٔ «connects» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: list[tuple[str, int]].
+        """
         return [(e[1], e[2]) for e in self.events if e[0] == "connect"]
 
 
@@ -315,6 +411,7 @@ class SilentServer:
     """Accepts connections and never answers (a proxy that hangs)."""
 
     def __init__(self):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.sock = socket.socket()
         self.sock.bind(("127.0.0.1", 0))
         self.sock.listen(8)
@@ -324,6 +421,7 @@ class SilentServer:
         self.thread.start()
 
     def _run(self):
+        """اجرای (متدِ «run»)"""
         while True:
             try:
                 conn, _ = self.sock.accept()
@@ -332,10 +430,15 @@ class SilentServer:
             self.held.append(conn)
 
     def stop(self):
+        """توقف (متدِ «stop»)"""
         self.sock.close()
         for c in self.held:
             c.close()
 
 
 def tmpdir() -> str:
+    """تابعِ «tmpdir»
+
+    خروجی: str.
+    """
     return tempfile.mkdtemp(prefix="nm-egress-test-")

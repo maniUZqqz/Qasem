@@ -9,6 +9,7 @@ class NoNetworkMixin:
     """Fails the test if anything opens a real network connection (nothing may leave the machine)."""
 
     def setUp(self):  # noqa: N802
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         patcher = mock.patch("socket.socket.connect", side_effect=AssertionError("a test tried to open a network connection"))
         patcher.start()
@@ -16,14 +17,17 @@ class NoNetworkMixin:
 
 
 def make_staff(username="ge-staff", **extra):
+    """تابعِ کمکیِ آزمون: ساختنِ «staff»"""
     return get_user_model().objects.create_user(username, f"{username}@example.com", "pw", is_staff=True, **extra)
 
 
 def make_plain_user(username="ge-user"):
+    """تابعِ کمکیِ آزمون: ساختنِ «plain user»"""
     return get_user_model().objects.create_user(username, f"{username}@example.com", "pw")
 
 
 def client_for(user=None) -> APIClient:
+    """تابعِ کمکیِ آزمون: تابعِ «client for»"""
     client = APIClient()
     if user is not None:
         client.force_authenticate(user)
@@ -34,6 +38,7 @@ class TempMediaMixin:
     """Uploads go to a throw-away MEDIA_ROOT that is deleted after each test."""
 
     def setUp(self):  # noqa: N802
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         import shutil
         import tempfile
 

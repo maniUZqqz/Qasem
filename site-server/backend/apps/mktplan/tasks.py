@@ -10,6 +10,11 @@ logger = logging.getLogger(__name__)
 
 @shared_task(name="apps.mktplan.tasks.run_plan_task")
 def run_plan_task(plan_id: int, user_id: int | None = None, keys: list[str] | None = None) -> dict:
+    """تسکِ Celery «run_plan_task»
+
+    ورودی: plan_id, user_id=None, keys=None؛ خروجی: dict.
+    مدل‌ها ⇐ خواندن: User، MarketingPlan.
+    """
     from django.contrib.auth.models import User
 
     from . import runner

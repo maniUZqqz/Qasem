@@ -13,6 +13,7 @@ from apps.stores.models import Store, StoreProfile
 
 
 def make_store(*, products: bool = True, name: str = "باشگاه نمونه", staff: bool = False):
+    """تابعِ کمکیِ آزمون: ساختنِ «store»"""
     owner = User.objects.create_user(f"owner-{User.objects.count()}", password="x", is_staff=staff)
     store = Store.objects.create(
         owner=owner, name=name, business_type="خدمات ورزشی برای مربیان",

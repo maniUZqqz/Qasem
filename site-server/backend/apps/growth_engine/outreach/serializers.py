@@ -1,4 +1,6 @@
-"""Serializers of the outreach module. Output shapes are what the panel pages read (see frontend/outreach/types.ts)."""
+"""سریالایزرهای ارتباط‌گیری؛ شکلِ خروجی همان است که صفحه‌های پنل می‌خوانند.
+
+Serializers of the outreach module. Output shapes are what the panel pages read (see frontend/outreach/types.ts)."""
 from __future__ import annotations
 
 from rest_framework import serializers
@@ -7,10 +9,21 @@ from .models import AUTO, CAMPAIGN_CHANNEL_CHOICES, TEMPLATE_CHANNEL_CHOICES, Ca
 
 
 def channel_label(channel: str) -> str:
+    """برچسب‌گذاریِ «channel»
+
+    ورودی: channel؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: template_json, campaign_json, item_json.
+    """
     return dict(TEMPLATE_CHANNEL_CHOICES + [(AUTO, "خودکار (بر اساسِ اولویت)")]).get(channel, channel)
 
 
 def template_json(template: MessageTemplate, used_by: int | None = None) -> dict:
+    """خروجیِ JSONِ «template»
+
+    ورودی: template, used_by=None؛ خروجی: dict.
+    فراخوانی می‌کند: channel_label.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/outreach/views.py.
+    """
     used = used_by if used_by is not None else template.campaigns.count()
     return {
         "id": template.pk, "name": template.name, "subject": template.subject, "body": template.body, "language": template.language,
@@ -22,6 +35,10 @@ def template_json(template: MessageTemplate, used_by: int | None = None) -> dict
 
 
 def job_json(job: OutreachJob | None) -> dict | None:
+    """خروجیِ JSONِ «job»
+
+    ورودی: job؛ خروجی: dict | None.
+    """
     if job is None:
         return None
     return {
@@ -35,12 +52,23 @@ def job_json(job: OutreachJob | None) -> dict | None:
 
 
 def _product_label(key: str) -> str:
+    """برچسب‌گذاریِ «product»
+
+    ورودی: key؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: campaign_json.
+    """
     from apps.growth_engine.knowledge import products
 
     return products.PRODUCTS.get(products.normalize(key), {}).get("short", key)
 
 
 def campaign_json(campaign: Campaign, counts: dict[str, int] | None = None) -> dict:
+    """خروجیِ JSONِ «campaign»
+
+    ورودی: campaign, counts=None؛ خروجی: dict.
+    فراخوانی می‌کند: channel_label, _product_label.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/outreach/views.py.
+    """
     counts = counts or {}
     return {
         "id": campaign.pk, "name": campaign.name, "template": {"id": campaign.template_id, "name": campaign.template.name},
@@ -54,6 +82,11 @@ def campaign_json(campaign: Campaign, counts: dict[str, int] | None = None) -> d
 
 
 def attempt_json(attempt: SendAttempt) -> dict:
+    """خروجیِ JSONِ «attempt»
+
+    ورودی: attempt؛ خروجی: dict.
+    فراخوانی‌شده از: همین فایل: item_json.
+    """
     return {
         "attempted_at": attempt.attempted_at, "url": attempt.url, "method": attempt.method, "payload": attempt.payload,
         "status_code": attempt.status_code, "response_snippet": attempt.response_snippet, "success_guess": attempt.success_guess,
@@ -84,6 +117,11 @@ def manual_block(item: OutreachItem) -> dict | None:
 
 
 def sms_block(item: OutreachItem) -> dict | None:
+    """تابعِ «sms block»
+
+    ورودی: item؛ خروجی: dict | None.
+    فراخوانی‌شده از: همین فایل: item_json.
+    """
     if item.channel != Channel.SMS:
         return None
     from .channels import sms
@@ -118,6 +156,7 @@ def item_json(item: OutreachItem) -> dict:
 
 
 class TemplateInputSerializer(serializers.Serializer):
+    """سریالایزرِ DRF «TemplateInputSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی"""
     name = serializers.CharField(required=False, allow_blank=True, max_length=2000)
     subject = serializers.CharField(required=False, allow_blank=True, max_length=2000)
     body = serializers.CharField(required=False, allow_blank=True, max_length=20000)
@@ -128,6 +167,7 @@ class TemplateInputSerializer(serializers.Serializer):
 
 
 class PreviewSerializer(serializers.Serializer):
+    """سریالایزرِ DRF «PreviewSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی"""
     body = serializers.CharField(allow_blank=True, max_length=20000)
     subject = serializers.CharField(required=False, allow_blank=True, max_length=2000, default="")
     lead_id = serializers.IntegerField(required=False, allow_null=True, min_value=1)
@@ -135,6 +175,7 @@ class PreviewSerializer(serializers.Serializer):
 
 
 class CampaignCreateSerializer(serializers.Serializer):
+    """سریالایزرِ DRF «CampaignCreateSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی"""
     name = serializers.CharField(max_length=2000, allow_blank=True)
     template_id = serializers.IntegerField(min_value=1)
     mode = serializers.ChoiceField(choices=Campaign.Mode.choices, default=Campaign.Mode.AUTO)
@@ -145,30 +186,36 @@ class CampaignCreateSerializer(serializers.Serializer):
 
 
 class CampaignPatchSerializer(serializers.Serializer):
+    """سریالایزرِ DRF «CampaignPatchSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی"""
     name = serializers.CharField(max_length=2000)
 
 
 class AddLeadsSerializer(serializers.Serializer):
+    """سریالایزرِ DRF «AddLeadsSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی"""
     lead_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), allow_empty=False, max_length=5000)
     force = serializers.BooleanField(required=False)
 
 
 class ItemIdsSerializer(serializers.Serializer):
+    """سریالایزرِ DRF «ItemIdsSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی"""
     item_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), required=False, max_length=5000)
     all_ready = serializers.BooleanField(required=False)
 
 
 class ItemPatchSerializer(serializers.Serializer):
+    """سریالایزرِ DRF «ItemPatchSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی"""
     rendered_text = serializers.CharField(required=False, allow_blank=True, max_length=20000)
     subject = serializers.CharField(required=False, allow_blank=True, max_length=2000)
 
 
 class OutcomeSerializer(serializers.Serializer):
+    """سریالایزرِ DRF «OutcomeSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی"""
     outcome = serializers.CharField(max_length=20)
     note = serializers.CharField(required=False, allow_blank=True, max_length=2000, default="")
 
 
 class ChannelUpdateSerializer(serializers.Serializer):
+    """سریالایزرِ DRF «ChannelUpdateSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی"""
     enabled = serializers.BooleanField(required=False)
     priority = serializers.IntegerField(required=False)
     daily_cap = serializers.IntegerField(required=False, allow_null=True)
@@ -181,4 +228,5 @@ class ChannelUpdateSerializer(serializers.Serializer):
 
 
 class ChannelReorderSerializer(serializers.Serializer):
+    """سریالایزرِ DRF «ChannelReorderSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی"""
     order = serializers.ListField(child=serializers.CharField(max_length=16), allow_empty=False, max_length=20)

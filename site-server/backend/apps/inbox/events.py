@@ -1,4 +1,6 @@
-"""Outgoing webhooks: the inbox tells the shop's own systems what happened.
+"""وب‌هوک‌های خروجی: صندوق به سیستم‌های خودِ فروشگاه خبر می‌دهد چه شد (امضا، تلاشِ دوباره).
+
+Outgoing webhooks: the inbox tells the shop's own systems what happened.
 
 `emit(store, "message.received", {...})` writes one `WebhookDelivery` row per
 active endpoint subscribed to that event; `deliver_due()` (Celery beat, every
@@ -69,6 +71,12 @@ class UnsafeURL(ValueError):
 
 
 def _reject_credentials(url: str) -> None:
+    """تابعِ «reject credentials»
+
+    ورودی: url؛ خروجی: None.
+    خطا: UnsafeURL.
+    فراخوانی‌شده از: همین فایل: check_url, _post.
+    """
     from urllib.parse import urlsplit
 
     try:
@@ -114,6 +122,12 @@ def _post(url: str, body: bytes, headers: dict, *, resolver=None, transport=None
 
 
 def sign(secret: str, body: bytes, timestamp: int | None = None) -> str:
+    """تابعِ «sign»
+
+    ورودی: secret, body, timestamp=None؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: verify_signature, deliver_one؛ فایل‌های دیگر:
+    services/video/product_region.py؛ آزمون‌ها.
+    """
     stamp = int(timestamp if timestamp is not None else time.time())
     digest = hmac.new(secret.encode(), f"{stamp}.".encode() + body, hashlib.sha256).hexdigest()
     return f"t={stamp},v1={digest}"
@@ -159,6 +173,10 @@ def emit(store, event: str, data: dict) -> int:
 def _kick() -> None:
     """Try to deliver right after the surrounding transaction commits."""
     def run():
+        """اجرای (متدِ «run»)
+
+        اثر جانبی: صف‌کردنِ تسک Celery.
+        """
         try:
             from .tasks import deliver_webhooks
 
@@ -173,6 +191,14 @@ def _kick() -> None:
 
 
 def deliver_one(delivery: WebhookDelivery, *, resolver=None, transport=None) -> bool:
+    """یک رویدادِ وب‌هوکِ خروجی را با امضا به نشانیِ مشترک می‌فرستد و وضعیتِ تحویل را ثبت می‌کند؛
+    موفق‌بودن را برمی‌گرداند.
+
+    ورودی: delivery, resolver=None, transport=None؛ خروجی: bool.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _post, sign.
+    فراخوانی‌شده از: همین فایل: deliver_due؛ فایل‌های دیگر: inbox/views_dev.py.
+    """
     endpoint = delivery.endpoint
     body = json.dumps(delivery.payload, ensure_ascii=False, separators=(",", ":")).encode()
     delivery.attempts += 1
@@ -221,6 +247,14 @@ def deliver_one(delivery: WebhookDelivery, *, resolver=None, transport=None) -> 
 
 
 def deliver_due(limit: int = 50, *, resolver=None, transport=None) -> dict:
+    """تحویل‌های وب‌هوکِ سررسیده را (تا limit) می‌فرستد و شمارنده‌ها را برمی‌گرداند.
+
+    ورودی: limit=50, resolver=None, transport=None؛ خروجی: dict.
+    مدل‌ها ⇐ نوشتن: WebhookDelivery.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: deliver_one.
+    فراخوانی‌شده از: فایل‌های دیگر: inbox/tasks.py؛ آزمون‌ها.
+    """
     now = timezone.now()
     sent = failed = 0
     due = (

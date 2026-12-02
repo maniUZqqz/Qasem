@@ -1,4 +1,6 @@
-"""Celery tasks of the outreach module (long work never runs inside a request)."""
+"""تسک‌های Celeryِ ارتباط‌گیری (کارِ بلند هرگز در خودِ درخواست اجرا نمی‌شود).
+
+Celery tasks of the outreach module (long work never runs inside a request)."""
 from celery import shared_task
 
 
@@ -31,6 +33,7 @@ def enqueue(job) -> None:
     job_id = job.pk
 
     def _send():
+        """ارسال (متدِ «send»)"""
         dispatch(task, OutreachJob, job_id)
 
     transaction.on_commit(_send)

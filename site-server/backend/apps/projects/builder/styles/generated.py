@@ -180,11 +180,21 @@ TABLE = {
 
 
 def _hex(row, key):
+    """تابعِ «hex»
+
+    ورودی: row, key؛ خروجی: v.strip(…).
+    """
     v = (row or {}).get(key, '')
     return v.strip() if isinstance(v, str) and len(v.strip()) == 7 and v.strip().startswith('#') else ''
 
 
 def _palette_for(spec: dict, crow: dict):
+    """پالتِ یک سبکِ خودکار را از مشخصات و ردیفِ دادهٔ ui-ux-pro-max می‌سازد.
+
+    ورودی: spec, crow؛ خروجی: make_palette(…).
+    فراخوانی می‌کند: _hex.
+    فراخوانی‌شده از: همین فایل: build_all.
+    """
     dark = spec.get('mode') == 'dark'
     acc = spec.get('acc') or _hex(crow, 'primary') or ('#7c8cff' if dark else '#2563eb')
     acc2 = spec.get('acc2') or _hex(crow, 'accent') or None

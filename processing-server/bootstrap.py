@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Automatic, idempotent installation of everything a feature needs on the node (agent 2.11). Python 3.8+ stdlib only.
+"""نصبِ خودکار و idempotentِ هرچه یک قابلیت روی نود لازم دارد.
+
+Automatic, idempotent installation of everything a feature needs on the node (agent 2.11). Python 3.8+ stdlib only.
 
 The owner's goal: update the GPU computer, switch it on - and everything works by itself. So nothing a feature needs is
 installed by hand. Each feature drops ONE small declarative file into `requirements.d/<feature>.json` (it travels with the
@@ -54,10 +56,15 @@ BIG_BYTES = 200 << 20
 
 
 class BootstrapError(Exception):
+    """استثناءِ «BootstrapError»"""
     pass
 
 
 def norm(name):
+    """یکدست‌سازی (متدِ «norm»)
+
+    ورودی: name؛ خروجی: lower(…).
+    """
     return re.sub(r"[-_.]+", "-", name).lower()
 
 
@@ -70,6 +77,11 @@ def parse_req(req):
 
 
 def _vkey(v):
+    """تابعِ «vkey»
+
+    ورودی: v؛ خروجی: parts.
+    فراخوانی‌شده از: همین فایل: satisfied.
+    """
     parts = []
     for p in re.split(r"[.+\-]", v):
         parts.append((0, int(p)) if p.isdigit() else (-1, 0))
@@ -77,6 +89,12 @@ def _vkey(v):
 
 
 def satisfied(installed, op, wanted):
+    """تابعِ «satisfied»
+
+    ورودی: installed, op, wanted؛ خروجی: {'>=': a >= b, '<=': a <= b, '>': a > b,…(…) | bool.
+    فراخوانی می‌کند: _vkey.
+    فراخوانی‌شده از: همین فایل: _pip_check؛ آزمون‌ها.
+    """
     if installed is None:
         return False
     if not op or not wanted:
@@ -92,6 +110,12 @@ class Ctx:
 
     def __init__(self, data, agent=None, run=None, fetch=None, site=None, token="", download_allowed=None, say=None,
                  py=None, gpu_present=None, plat=None):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: data, agent=None, run=None, fetch=None, site=None, token='', download_allowed=None,
+        say=None….
+        فراخوانی می‌کند: self._has_gpu.
+        """
         self.data = data
         self.agent = agent
         self.site = (site or "").rstrip("/")
@@ -107,6 +131,12 @@ class Ctx:
 
     @staticmethod
     def _has_gpu():
+        """بررسیِ داشتنِ «gpu» (خروجی True/False)
+
+        خروجی: bool(…).
+        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+        فراخوانی‌شده از: متدهای همین کلاس: __init__.
+        """
         import shutil
         return bool(shutil.which("nvidia-smi"))
 
@@ -117,12 +147,26 @@ class Ctx:
         return bool(self.exempt) or bool(self.download_allowed())
 
     def path(self, *parts):
+        """تابعِ «path»
+
+        ورودی: *parts؛ خروجی: os.path.join(…).
+        """
         return os.path.join(self.data, *parts)
 
     def venv_dir(self, name):
+        """تابعِ «venv dir»
+
+        ورودی: name؛ خروجی: self.path(…).
+        فراخوانی می‌کند: self.path.
+        """
         return self.path("venvs", name)
 
     def venv_python(self, name):
+        """تابعِ «venv python»
+
+        ورودی: name؛ خروجی: str | p.
+        فراخوانی می‌کند: self.venv_dir.
+        """
         for rel in (("Scripts", "python.exe"), ("bin", "python")):
             p = os.path.join(self.venv_dir(name), *rel)
             if os.path.isfile(p):
@@ -141,6 +185,7 @@ class Ctx:
         last_out = [time.time()]
 
         def reader():
+            """تابعِ «reader»"""
             for line in p.stdout:
                 line = line.rstrip()
                 if line:
@@ -166,6 +211,10 @@ class Ctx:
         return (p.returncode if p.returncode is not None else -9), "\n".join(tail)
 
     def fetch(self, url, dest, size=None, sha256=None, label=None):
+        """دریافت (متدِ «fetch»)
+
+        ورودی: url, dest, size=None, sha256=None, label=None؛ خروجی: dest | self._fetch(…).
+        """
         if self._fetch is not None:
             return self._fetch(url, dest, size=size, sha256=sha256, label=label)
         import nm_fetch
@@ -180,11 +229,21 @@ class Ctx:
 # ───────────────────────────────────────────── item types: each has check(ctx, item) -> (ok, detail) and install(ctx, item)
 
 def _venv_check(ctx, item):
+    """بررسیِ «venv»
+
+    ورودی: ctx, item؛ خروجی: tuple(2).
+    """
     py = ctx.venv_python(item["name"])
     return bool(py), py or "venv %s is not created" % item["name"]
 
 
 def _venv_install(ctx, item):
+    """نصبِ «venv»
+
+    ورودی: ctx, item.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    خطا: BootstrapError.
+    """
     d = ctx.venv_dir(item["name"])
     os.makedirs(os.path.dirname(d), exist_ok=True)
     ctx.say("creating the Python environment %s" % item["name"], 0.2)
@@ -208,6 +267,12 @@ DIST_PROBE = (
 
 
 def installed_versions(ctx, py, names):
+    """تابعِ «installed versions»
+
+    ورودی: ctx, py, names؛ خروجی: dict.
+    فراخوانی می‌کند: norm.
+    فراخوانی‌شده از: همین فایل: _pip_check.
+    """
     rc, tail = ctx.run([py, "-I", "-c", DIST_PROBE, json.dumps(list(names))], timeout=120)
     for line in reversed(tail.splitlines()):
         if line.startswith("{"):
@@ -219,6 +284,11 @@ def installed_versions(ctx, py, names):
 
 
 def _pip_check(ctx, item):
+    """بررسیِ «pip»
+
+    ورودی: ctx, item؛ خروجی: tuple(2).
+    فراخوانی می‌کند: installed_versions, parse_req, satisfied.
+    """
     py = ctx.venv_python(item["venv"]) if item.get("venv") else ctx.py
     if not py:
         return False, "venv %s missing" % item.get("venv")
@@ -245,6 +315,13 @@ def index_order(ctx, indexes=PYPI_INDEXES, timeout=6.0):
 
 
 def _pip_install(ctx, item):
+    """بستهٔ پایتونی یک قلمِ نصب را با pip (با ترتیبِ آینه‌ها) نصب می‌کند؛ شکست ⇒ BootstrapError.
+
+    ورودی: ctx, item.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    خطا: BootstrapError.
+    فراخوانی می‌کند: index_order.
+    """
     py = ctx.venv_python(item["venv"]) if item.get("venv") else ctx.py
     if not py:
         raise BootstrapError("venv %s is missing" % item.get("venv"))
@@ -266,6 +343,10 @@ def _pip_install(ctx, item):
         cmd += pkgs
 
         def on_line(line):
+            """واکنش به «line»
+
+            ورودی: line.
+            """
             seen["n"] += 1
             if line.startswith(("Downloading", "Collecting", "Installing collected", "Successfully")):
                 ctx.say("pip: " + line[:100], min(0.9, 0.2 + seen["n"] * 0.02))
@@ -280,6 +361,11 @@ def _pip_install(ctx, item):
 
 
 def _sha256_file(path, chunk=1 << 20):
+    """تابعِ «sha 256 file»
+
+    ورودی: path, chunk=1 << 20؛ خروجی: h.hexdigest(…).
+    فراخوانی‌شده از: همین فایل: _archive_install.
+    """
     import hashlib
     h = hashlib.sha256()
     with open(path, "rb") as fh:
@@ -289,6 +375,11 @@ def _sha256_file(path, chunk=1 << 20):
 
 
 def _source_urls(ctx, sources):
+    """تابعِ «source urls»
+
+    ورودی: ctx, sources؛ خروجی: urls.
+    فراخوانی‌شده از: همین فایل: _archive_install, _files_install.
+    """
     urls = []
     for s in sources or []:
         if isinstance(s, str):
@@ -304,6 +395,12 @@ def _source_urls(ctx, sources):
 
 
 def _fetch_any(ctx, urls, dest, size=None, sha256=None, label=None):
+    """دریافتِ «any»
+
+    ورودی: ctx, urls, dest, size=None, sha256=None, label=None؛ خروجی: u.
+    خطا: BootstrapError.
+    فراخوانی‌شده از: همین فایل: _archive_install, _files_install.
+    """
     last = "no source"
     for u in urls:
         try:
@@ -316,6 +413,10 @@ def _fetch_any(ctx, urls, dest, size=None, sha256=None, label=None):
 
 
 def _marker(path):
+    """تابعِ «marker»
+
+    ورودی: path؛ خروجی: dict | json.load(…).
+    """
     try:
         with open(path, encoding="utf-8") as fh:
             return json.load(fh)
@@ -324,6 +425,11 @@ def _marker(path):
 
 
 def _archive_check(ctx, item):
+    """بررسیِ «archive»
+
+    ورودی: ctx, item؛ خروجی: tuple(2).
+    فراخوانی می‌کند: _marker.
+    """
     dest = ctx.path(*item["dest"].split("/"))
     cf = item.get("check_file")
     if cf and not os.path.isfile(ctx.path(*cf.split("/"))):
@@ -337,6 +443,14 @@ def _archive_check(ctx, item):
 
 
 def _archive_install(ctx, item):
+    """یک آرشیو را از منبع‌های جایگزین دانلود، با sha256 بررسی و باز می‌کند؛ شکست ⇒ BootstrapError.
+
+    ورودی: ctx, item.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    خطا: BootstrapError.
+    فراخوانی می‌کند: _source_urls, _fetch_any, _sha256_file.
+    فراخوانی‌شده از: همین فایل: _ffmpeg_install.
+    """
     if item.get("big", True) and not ctx.may_download():
         raise BootstrapError("WAIT: waiting for the download window")
     dest = ctx.path(*item["dest"].split("/"))
@@ -377,6 +491,10 @@ def _archive_install(ctx, item):
 
 
 def _files_check(ctx, item):
+    """بررسیِ «files»
+
+    ورودی: ctx, item؛ خروجی: tuple(2).
+    """
     base = ctx.path(*item["dest"].split("/"))
     for f in item["files"]:
         p = os.path.join(base, *f["path"].split("/"))
@@ -388,6 +506,13 @@ def _files_check(ctx, item):
 
 
 def _files_install(ctx, item):
+    """نصبِ «files»
+
+    ورودی: ctx, item.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    خطا: BootstrapError.
+    فراخوانی می‌کند: _fetch_any, _source_urls.
+    """
     base = ctx.path(*item["dest"].split("/"))
     total = sum(int(f.get("size") or 0) for f in item["files"])
     if (item.get("big") or total >= BIG_BYTES) and not ctx.may_download():
@@ -405,6 +530,11 @@ def _files_install(ctx, item):
 
 
 def _ffmpeg_check(ctx, item):
+    """بررسیِ «ffmpeg»
+
+    ورودی: ctx, item؛ خروجی: tuple(2).
+    فراخوانی‌شده از: همین فایل: _ffmpeg_install.
+    """
     if not ctx.gpu_present:
         return True, "skipped: no NVIDIA GPU"
     import gpu
@@ -415,6 +545,12 @@ def _ffmpeg_check(ctx, item):
 
 
 def _ffmpeg_install(ctx, item):
+    """نصبِ «ffmpeg»
+
+    ورودی: ctx, item.
+    خطا: BootstrapError.
+    فراخوانی می‌کند: _archive_install, _ffmpeg_check.
+    """
     sub = dict(item, type="archive", dest="tools/PersianAiKit", strip=1, big=True, id=item["id"],
                check_file="tools/PersianAiKit/Video/tools/ffmpeg/bin/ffmpeg.exe",
                sources=item.get("sources") or [{"site": item.get("from_site") or "kit-ffmpeg.zip"}])
@@ -429,6 +565,11 @@ def _ffmpeg_install(ctx, item):
 
 
 def _ort_check(ctx, item):
+    """بررسیِ «ort»
+
+    ورودی: ctx, item؛ خروجی: tuple(2).
+    فراخوانی‌شده از: همین فایل: _ort_install.
+    """
     py = ctx.venv_python(item["venv"])
     if not py:
         return False, "venv %s missing" % item["venv"]
@@ -443,15 +584,31 @@ def _ort_check(ctx, item):
 
 
 class _Res:
+    """نتیجهٔ ساده برای منبعِ دانلود (کنترل‌شده)."""
     def __init__(self, rc, text):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: rc, text.
+        """
         self.returncode, self.stdout = rc, text
 
 
 def _ort_install(ctx, item):
+    """نصبِ «ort»
+
+    ورودی: ctx, item.
+    خطا: BootstrapError.
+    فراخوانی می‌کند: _ort_check.
+    """
     raise BootstrapError("onnxruntime has no GPU provider: %s" % _ort_check(ctx, item)[1])
 
 
 def _cmd_check(ctx, item):
+    """بررسیِ «cmd»
+
+    ورودی: ctx, item؛ خروجی: tuple(2).
+    فراخوانی می‌کند: _expand.
+    """
     if not item.get("check"):
         return False, "no check"
     rc, tail = ctx.run(_expand(ctx, item["check"]), timeout=int(item.get("check_timeout_s") or 120))
@@ -459,6 +616,12 @@ def _cmd_check(ctx, item):
 
 
 def _cmd_install(ctx, item):
+    """نصبِ «cmd»
+
+    ورودی: ctx, item.
+    خطا: BootstrapError.
+    فراخوانی می‌کند: _expand.
+    """
     if not item.get("install"):
         raise BootstrapError("nothing to install")
     rc, tail = ctx.run(_expand(ctx, item["install"]), timeout=int(item.get("timeout_s") or 3600), stall_s=1800)
@@ -467,6 +630,11 @@ def _cmd_install(ctx, item):
 
 
 def _expand(ctx, cmd):
+    """تابعِ «expand»
+
+    ورودی: ctx, cmd؛ خروجی: out.
+    فراخوانی‌شده از: همین فایل: _cmd_check, _cmd_install.
+    """
     out = []
     for a in cmd:
         a = a.replace("{DATA}", ctx.data).replace("{PY}", ctx.py).replace("{HERE}", HERE)
@@ -510,6 +678,10 @@ def load_specs(folder):
 
 
 def applicable(spec, ctx):
+    """تابعِ «applicable»
+
+    ورودی: spec, ctx؛ خروجی: tuple(2).
+    """
     if spec.get("needs_gpu") and not ctx.gpu_present:
         return False, "no NVIDIA GPU on this computer"
     plats = spec.get("platform")
@@ -519,7 +691,17 @@ def applicable(spec, ctx):
 
 
 class Bootstrap:
+    """نصبِ خودکارِ وابستگی‌ها و مدل‌های نود با نگهداریِ وضعیتِ هر قلم و بخشِ مجاز.
+
+    متدها: _forgive_failures, _load, _save, item_state, _set, reload, feature_ready, _due,
+    first_install, _remember_ready (+8).
+    """
     def __init__(self, ctx, specs_dir, state_path=None, clock=time.time, sleep=time.sleep):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: ctx, specs_dir, state_path=None, clock=time.time, sleep=time.sleep.
+        فراخوانی می‌کند: self._load, load_specs, self._forgive_failures.
+        """
         self.ctx = ctx
         self.specs_dir = specs_dir
         self.state_path = state_path or os.path.join(ctx.data, STATE_FILE)
@@ -546,6 +728,11 @@ class Bootstrap:
 
     # ---- state
     def _load(self):
+        """بارگذاری (متدِ «load»)
+
+        خروجی: dict | d.
+        فراخوانی‌شده از: متدهای همین کلاس: __init__.
+        """
         try:
             with open(self.state_path, encoding="utf-8") as fh:
                 d = json.load(fh)
@@ -554,6 +741,11 @@ class Bootstrap:
             return {}
 
     def _save(self):
+        """ذخیره (متدِ «save»)
+
+        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+        فراخوانی‌شده از: متدهای همین کلاس: _set, _remember_ready, retry.
+        """
         try:
             tmp = self.state_path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as fh:
@@ -563,9 +755,19 @@ class Bootstrap:
             pass
 
     def item_state(self, feature, item_id):
+        """وضعیتِ «item»
+
+        ورودی: feature, item_id؛ خروجی: setde…(…).
+        """
         return self.state.setdefault(feature, {}).setdefault(item_id, {"state": "idle"})
 
     def _set(self, feature, item_id, **kw):
+        """تنظیم (متدِ «set»)
+
+        ورودی: feature, item_id, **kw.
+        فراخوانی می‌کند: self.item_state, self._save.
+        فراخوانی‌شده از: متدهای همین کلاس: process_item, _fail, run_once.
+        """
         with self.lock:
             st = self.item_state(feature, item_id)
             st.update(kw)
@@ -574,9 +776,18 @@ class Bootstrap:
 
     # ---- the work
     def reload(self):
+        """تابعِ «reload»
+
+        فراخوانی می‌کند: load_specs.
+        """
         self.specs, self.spec_errors = load_specs(self.specs_dir)
 
     def feature_ready(self, feature):
+        """تابعِ «feature ready»
+
+        ورودی: feature؛ خروجی: all(…) | bool.
+        فراخوانی می‌کند: applicable, self.item_state.
+        """
         spec = next((s for s in self.specs if s["feature"] == feature), None)
         if not spec:
             return False
@@ -601,6 +812,12 @@ class Bootstrap:
         return not spec.get("respect_window") and spec["feature"] not in (self.state.get("_ready_once") or {})
 
     def _remember_ready(self, feature):
+        """تابعِ «remember ready»
+
+        ورودی: feature.
+        فراخوانی می‌کند: self._save.
+        فراخوانی‌شده از: متدهای همین کلاس: run_once.
+        """
         with self.lock:
             seen = self.state.setdefault("_ready_once", {})
             if feature not in seen:
@@ -615,6 +832,10 @@ class Bootstrap:
         ctx = self.ctx
 
         def say(msg, frac=None):
+            """تابعِ «say»
+
+            ورودی: msg, frac=None.
+            """
             self._set(f, iid, state="installing", detail=str(msg)[:160],
                       **({"progress": round(frac * 20) / 20.0} if frac is not None else {}))
 
@@ -654,6 +875,12 @@ class Bootstrap:
         return True
 
     def _fail(self, f, iid, st, msg):
+        """تابعِ «fail»
+
+        ورودی: f, iid, st, msg.
+        فراخوانی می‌کند: self._set.
+        فراخوانی‌شده از: متدهای همین کلاس: process_item.
+        """
         tries = int(st.get("tries") or 0) + 1
         lines = [ln for ln in msg.splitlines() if ln.strip()][-TAIL_LINES:]
         self._set(f, iid, state="failed", error=lines[-1][:300] if lines else msg[:300], tail=lines, tries=tries,
@@ -694,6 +921,10 @@ class Bootstrap:
         return pending
 
     def loop(self):
+        """تابعِ «loop»
+
+        فراخوانی می‌کند: self.run_once.
+        """
         while not self.stop_flag.is_set():
             try:
                 pending = self.run_once()
@@ -704,12 +935,14 @@ class Bootstrap:
             self.wake.clear()
 
     def start(self):
+        """شروع (متدِ «start»)"""
         if self.thread and self.thread.is_alive():
             return
         self.thread = threading.Thread(target=self.loop, daemon=True, name="bootstrap")
         self.thread.start()
 
     def stop(self):
+        """توقف (متدِ «stop»)"""
         self.stop_flag.set()
         self.wake.set()
 
@@ -730,6 +963,11 @@ class Bootstrap:
 
     # ---- what the heartbeat and the panel read
     def status(self):
+        """وضعیتِ کلیِ نصب (قابلیت‌ها، خلاصه، دسته‌های مسدود، خطاها، در حال اجرا؟) را برمی‌گرداند.
+
+        خروجی: dict(v, features, summary, blocked_kinds, errors, running).
+        فراخوانی می‌کند: applicable, self.item_state.
+        """
         feats, blocked, summary = {}, {}, collections.Counter()
         for spec in self.specs:
             f = spec["feature"]

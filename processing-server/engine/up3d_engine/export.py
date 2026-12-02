@@ -11,6 +11,11 @@ from .util import log, stage
 
 
 def _bake_constraints(ctx):
+    """تابعِ «bake constraints»
+
+    ورودی: ctx.
+    فراخوانی‌شده از: همین فایل: export.
+    """
     sc = bpy.context.scene
     for rig in ctx.rigs.values():
         bpy.ops.object.select_all(action='DESELECT')
@@ -30,6 +35,11 @@ def _bake_constraints(ctx):
 
 
 def _drop_helpers(ctx):
+    """حذفِ «helpers»
+
+    ورودی: ctx.
+    فراخوانی‌شده از: همین فایل: export.
+    """
     for rig in ctx.rigs.values():
         for o in list(rig.t.values()):
             if isinstance(o, bpy.types.Object):
@@ -87,6 +97,10 @@ def preview_glb(ctx, path, max_px=512):
         origin = next(iter(ctx.products.values())).root.matrix_world.inverted()
 
     def wanted(o):
+        """تابعِ «wanted»
+
+        ورودی: o؛ خروجی: any(…) | bool.
+        """
         if o.type not in ('MESH', 'CURVE', 'SURFACE', 'META', 'FONT') or o.hide_render:
             return False
         return any(c.name == p or c.name.startswith(p) for c in o.users_collection for p in prefixes)
@@ -132,6 +146,14 @@ def preview_glb(ctx, path, max_px=512):
 
 
 def export(ctx, fmt, path):
+    """صحنه را در قالبِ خواسته (مثلاً بستهٔ بازی یا پیش‌نمایشِ glb) می‌نویسد؛ قالبِ ناشناخته ⇒
+    ValueError.
+
+    ورودی: ctx, fmt, path؛ خروجی: path | game_pack(…) | preview_glb(…).
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    خطا: ValueError.
+    فراخوانی می‌کند: _bake_constraints, _drop_helpers, preview_glb, game_pack.
+    """
     stage('export')
     if fmt == 'preview_glb':
         return preview_glb(ctx, path)

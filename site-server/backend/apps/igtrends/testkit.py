@@ -12,12 +12,14 @@ NOW = 1_800_000_000          # a fixed «now» (epoch) for the pure functions
 
 
 def make_store(name="باشگاه آزمایشی", owner="ig-owner", business_type="gym"):
+    """تابعِ کمکیِ آزمون: ساختنِ «store»"""
     user = User.objects.create_user(owner, password="x")
     return user, Store.objects.create(owner=user, name=name, business_type=business_type)
 
 
 def abagram_post(code, age_h=10, kind="reel", likes=900, comments=40, views=15000, caption="تمرین سینه در خانه #بدنسازی #تمرین_در_خانه",
                  music=None, now=None, **kw):
+    """تابعِ کمکیِ آزمون: ارسالِ «abagram»"""
     now = now or int(time.time())
     p = {"code": code, "id": "9" + str(abs(hash(code)) % 10 ** 8), "kind": kind, "taken_at": now - int(age_h * 3600), "caption": caption,
          "hashtags": [w[1:] for w in caption.split() if w.startswith("#")], "mentions": ["someone_else"], "likes": likes, "comments": comments,
@@ -28,6 +30,7 @@ def abagram_post(code, age_h=10, kind="reel", likes=900, comments=40, views=1500
 
 
 def abagram_profile(username, followers=20000, **kw):
+    """تابعِ کمکیِ آزمون: تابعِ «abagram profile»"""
     p = {"username": username, "user_id": "700" + str(len(username)), "full_name": "صفحهٔ ساختگی", "biography": "نمونه", "followers": followers,
          "following": 100, "posts": 200, "is_private": False, "is_verified": False, "is_business": True, "category": "Gym",
          "fetched_at": "2026-11-10T08:00:00+00:00"}

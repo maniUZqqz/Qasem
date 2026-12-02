@@ -34,6 +34,7 @@ CATEGORY_PRICING = """# Pricing
 
 
 def comp_md(title, lic, tags="Hero, Landing", deps="motion, lucide-react", lib="trove/cn", author="Someone"):
+    """تابعِ کمکیِ آزمون: تابعِ «comp md»"""
     return f"""# {title}
 
 > A great {title.lower()} with a spring animation and a gradient background.
@@ -54,10 +55,13 @@ npx shadcn@latest add "https://21st.dev/r/x/y?api_key=$API_KEY_21ST"
 
 
 class FakeFetch:
+    """کلاسِ «FakeFetch»"""
     def __init__(self, routes):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.routes, self.calls = routes, []
 
     def __call__(self, url, **kw):
+        """فراخوانیِ شیء مانندِ تابع"""
         self.calls.append((url, kw))
         for key, val in self.routes.items():
             if url.startswith(key):
@@ -79,24 +83,30 @@ ROUTES = {
 
 
 class TmpData(SimpleTestCase):
+    """مجموعه آزمون‌های «TmpData» (0 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.tmp = Path(tempfile.mkdtemp(prefix="nm-c21st-"))
         self.ov = override_settings(NM_DATA_DIR=self.tmp)
         self.ov.enable()
         c21st._cache.update(mtime=0.0, rows=[], path="")
 
     def tearDown(self):
+        """پاک‌سازی پس از هر تست"""
         self.ov.disable()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
 
 class ParseTests(SimpleTestCase):
+    """مجموعه آزمون‌های «ParseTests» (3 تست)"""
     def test_category_page(self):
+        """آزمون: «category page»"""
         rows = c21st.parse_category_md(CATEGORY_HERO)
         self.assertEqual([r["id"] for r in rows], ["sensewood8/responsive-hero-banner", "ncdai/hero-01", "ibelick/background-snippets/background-radial-dark-gray"])
         self.assertEqual(rows[0]["author_name"], "Saifullah Channa")
 
     def test_component_page(self):
+        """آزمون: «component page»"""
         d = c21st.parse_component_md(comp_md("Proximity Accordion", "MIT", "Accordion, FAQ", "motion, lucide-react, @base-ui/react"))
         self.assertEqual(d["title"], "Proximity Accordion")
         self.assertEqual(d["license"], "MIT")
@@ -105,6 +115,7 @@ class ParseTests(SimpleTestCase):
         self.assertIn("spring animation", d["description"])
 
     def test_licence_policy(self):
+        """آزمون: «licence policy»"""
         for ok in ("MIT", "mit", "Apache-2.0", "BSD-3-Clause", "ISC", "CC0", "Unlicense"):
             self.assertTrue(c21st.is_permissive(ok), ok)
         for bad in ("no-license", "", "GPL-3.0", "CC BY-NC", "proprietary", "unknown"):
@@ -112,10 +123,19 @@ class ParseTests(SimpleTestCase):
 
 
 class CrawlTests(TmpData):
+    """کلاسِ «CrawlTests»
+
+    متدها: crawl, test_full_crawl_builds_the_catalog_with_licences,
+    test_only_markdown_pages_are_fetched_never_the_registry,
+    test_resume_after_a_time_budget_and_no_refetch, test_failures_are_recorded_not_fatal,
+    test_a_dead_worker_does_not_leave_the_crawl_running_forever, test_time_budget_stops_the_turn.
+    """
     def crawl(self, ff=None, **kw):
+        """تابعِ کمکیِ آزمون: خزش (متدِ «crawl»)"""
         return c21st.crawl(fetch=ff or FakeFetch(ROUTES), categories=["hero", "pricing-section"], delay=0, sleep=lambda s: None, **kw)
 
     def test_full_crawl_builds_the_catalog_with_licences(self):
+        """آزمون: «full crawl builds the catalog with licences»"""
         st = self.crawl()
         self.assertTrue(st["finished"], st)
         self.assertEqual(st["total"], 4)
@@ -127,6 +147,7 @@ class CrawlTests(TmpData):
         self.assertEqual(rows["acme/pricing-cards"]["license"], "MIT")
 
     def test_only_markdown_pages_are_fetched_never_the_registry(self):
+        """آزمون: «only markdown pages are fetched never the registry»"""
         ff = FakeFetch(ROUTES)
         self.crawl(ff)
         urls = [u for u, _ in ff.calls]
@@ -136,6 +157,7 @@ class CrawlTests(TmpData):
         self.assertTrue(all(u.startswith("https://21st.dev/") for u in urls))
 
     def test_resume_after_a_time_budget_and_no_refetch(self):
+        """آزمون: «resume after a time budget and no refetch»"""
         ff = FakeFetch(ROUTES)
         first = self.crawl(ff, detail_limit=1)
         self.assertFalse(first["finished"])
@@ -151,6 +173,7 @@ class CrawlTests(TmpData):
         self.assertEqual(len(c21st.load()), 4)
 
     def test_failures_are_recorded_not_fatal(self):
+        """آزمون: «failures are recorded not fatal»"""
         routes = dict(ROUTES)
         routes["https://21st.dev/@acme/components/pricing-cards.md"] = safenet.FetchError("سایت به‌موقع جواب نداد.", "timeout")
         st = self.crawl(FakeFetch(routes))
@@ -160,6 +183,7 @@ class CrawlTests(TmpData):
         self.assertTrue(any("pricing-cards" in e for e in st["errors"]))
 
     def test_a_dead_worker_does_not_leave_the_crawl_running_forever(self):
+        """آزمون: «a dead worker does not leave the crawl running forever»"""
         self.crawl()
         st = c21st.crawl_state()
         st.update(running=True, running_at=time.time())
@@ -170,17 +194,25 @@ class CrawlTests(TmpData):
         self.assertFalse(c21st.is_running(), "a turn that started 10 minutes ago and never ended is dead")
 
     def test_time_budget_stops_the_turn(self):
+        """آزمون: «time budget stops the turn»"""
         ticks = iter(range(0, 1000, 100))
         st = c21st.crawl(fetch=FakeFetch(ROUTES), categories=["hero", "pricing-section"], delay=0, sleep=lambda s: None, max_seconds=150, clock=lambda: next(ticks))
         self.assertFalse(st["finished"])
 
 
 class SearchTests(TmpData):
+    """کلاسِ «SearchTests»
+
+    متدها: setUp, test_search_filters_and_ranks,
+    test_every_result_says_licence_and_the_nearest_of_our_components.
+    """
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         CrawlTests.crawl(self)
 
     def test_search_filters_and_ranks(self):
+        """آزمون: «search filters and ranks»"""
         r = c21st.search("pricing")
         self.assertEqual(r["items"][0]["id"], "acme/pricing-cards", "a title match ranks first")
         self.assertEqual(r["total"], 2, "the hero banner is also listed under the pricing category in this fixture")
@@ -190,6 +222,7 @@ class SearchTests(TmpData):
         self.assertEqual(sum(c["count"] for c in c21st.search("")["categories"]), 5)
 
     def test_every_result_says_licence_and_the_nearest_of_our_components(self):
+        """آزمون: «every result says licence and the nearest of our components»"""
         for item in c21st.search("")["items"]:
             self.assertTrue(item["license"])
             self.assertTrue(item["url"].startswith("https://21st.dev/@"))
@@ -202,24 +235,37 @@ class SearchTests(TmpData):
 
 
 class CodeAndKeyTests(TmpData):
+    """کلاسِ «CodeAndKeyTests»
+
+    متدها: setUp, tearDown, test_without_a_key_the_message_explains,
+    test_key_validation_and_storage_is_private,
+    test_unlicensed_component_is_refused_even_with_a_key,
+    test_fetch_uses_the_header_not_the_url_and_respects_the_daily_limit, test_bad_key_message,
+    test_ai_context_sends_few_small_inspirations_under_the_cap,
+    test_cap_holds_even_when_everything_is_huge.
+    """
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         CrawlTests.crawl(self)
         self.env = mock.patch.dict("os.environ", {"API_KEY_21ST": ""}, clear=False)
         self.env.start()
 
     def tearDown(self):
+        """پاک‌سازی پس از هر تست"""
         self.env.stop()
         super().tearDown()
 
     REG = {"name": "responsive-hero-banner", "dependencies": ["motion"], "files": [{"path": "components/ui/hero.tsx", "content": "export function Hero(){ return <section/> }\n" * 30}]}
 
     def test_without_a_key_the_message_explains(self):
+        """آزمون: «without a key the message explains»"""
         with self.assertRaises(c21st.CatalogError) as cm:
             c21st.fetch_code("sensewood8/responsive-hero-banner", fetch=FakeFetch({}))
         self.assertIn("کلیدِ API", str(cm.exception))
 
     def test_key_validation_and_storage_is_private(self):
+        """آزمون: «key validation and storage is private»"""
         with self.assertRaises(c21st.CatalogError):
             c21st.set_key("short")
         with self.assertRaises(c21st.CatalogError):
@@ -235,6 +281,7 @@ class CodeAndKeyTests(TmpData):
         self.assertFalse(c21st.key_status()["has_key"])
 
     def test_unlicensed_component_is_refused_even_with_a_key(self):
+        """آزمون: «unlicensed component is refused even with a key»"""
         c21st.set_key("abcdef0123456789abcdef")
         ff = FakeFetch({"https://21st.dev/r/": self.REG})
         with self.assertRaises(c21st.CatalogError) as cm:
@@ -243,6 +290,7 @@ class CodeAndKeyTests(TmpData):
         self.assertFalse(ff.calls)
 
     def test_fetch_uses_the_header_not_the_url_and_respects_the_daily_limit(self):
+        """آزمون: «fetch uses the header not the url and respects the daily limit»"""
         c21st.set_key("abcdef0123456789abcdef")
         ff = FakeFetch({"https://21st.dev/r/": self.REG})
         out = c21st.fetch_code("sensewood8/responsive-hero-banner", fetch=ff)
@@ -261,6 +309,7 @@ class CodeAndKeyTests(TmpData):
         self.assertEqual(len(ff.calls), 2, "the third request must never be sent")
 
     def test_bad_key_message(self):
+        """آزمون: «bad key message»"""
         c21st.set_key("abcdef0123456789abcdef")
         ff = FakeFetch({"https://21st.dev/r/": safenet.FetchError("سایت جواب 403 داد.", "http_403")})
         with self.assertRaises(c21st.CatalogError) as cm:
@@ -269,6 +318,7 @@ class CodeAndKeyTests(TmpData):
         self.assertEqual(c21st.key_status()["used_today"], 0, "a failed call must not use the quota")
 
     def test_ai_context_sends_few_small_inspirations_under_the_cap(self):
+        """آزمون: «ai context sends few small inspirations under the cap»"""
         c21st.set_key("abcdef0123456789abcdef")
         big = {"files": [{"path": "a.tsx", "content": "const x = 1; // " + ("y" * 80 + "\n") * 400}]}
         c21st.fetch_code("sensewood8/responsive-hero-banner", fetch=FakeFetch({"https://21st.dev/r/": big}))
@@ -287,6 +337,7 @@ class CodeAndKeyTests(TmpData):
         self.assertNotIn("inspiration", ai_context.build("bento-grid", "اپ ورزشی", "home", ()))
 
     def test_cap_holds_even_when_everything_is_huge(self):
+        """آزمون: «cap holds even when everything is huge»"""
         c21st.set_key("abcdef0123456789abcdef")
         big = {"files": [{"path": "a.tsx", "content": "z" * 50_000}]}
         c21st.fetch_code("sensewood8/responsive-hero-banner", fetch=FakeFetch({"https://21st.dev/r/": big}))
@@ -300,7 +351,15 @@ class CodeAndKeyTests(TmpData):
 
 
 class ApiTests(Base):
+    """کلاسِ «ApiTests»
+
+    متدها: setUp, tearDown, test_admin_only, test_list_and_filters,
+    test_crawl_is_queued_not_run_inline, test_key_endpoints_never_return_the_key,
+    test_code_without_key_is_a_clear_409, test_the_ai_form_sends_refs_and_unknown_ones_are_dropped,
+    test_refresh_task_skips_when_fresh_and_requeues_when_unfinished.
+    """
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         self.dtmp = Path(tempfile.mkdtemp(prefix="nm-c21st-api-"))
         self.ov = override_settings(NM_DATA_DIR=self.dtmp)
@@ -309,15 +368,18 @@ class ApiTests(Base):
         CrawlTests.crawl(self)
 
     def tearDown(self):
+        """پاک‌سازی پس از هر تست"""
         self.ov.disable()
         shutil.rmtree(self.dtmp, ignore_errors=True)
         super().tearDown()
 
     def test_admin_only(self):
+        """آزمون: «admin only»"""
         for path in ("c21st/", "c21st/crawl/", "c21st/key/", "c21st/code/"):
             self.assertIn(self.client.get("/api/v1/studio/" + path).status_code, (401, 403), path)
 
     def test_list_and_filters(self):
+        """آزمون: «list and filters»"""
         r = self.c.get("/api/v1/studio/c21st/?q=pricing")
         self.assertEqual(r.status_code, 200, r.content)
         d = r.json()
@@ -329,12 +391,14 @@ class ApiTests(Base):
         self.assertEqual(self.c.get("/api/v1/studio/c21st/?usable=1").json()["total"], 3)
 
     def test_crawl_is_queued_not_run_inline(self):
+        """آزمون: «crawl is queued not run inline»"""
         with mock.patch("apps.projects.tasks.c21st_refresh.delay") as delay:
             r = self.c.post("/api/v1/studio/c21st/crawl/", {}, format="json")
         self.assertEqual(r.status_code, 202, r.content)
         delay.assert_called_once_with(force=True)
 
     def test_key_endpoints_never_return_the_key(self):
+        """آزمون: «key endpoints never return the key»"""
         with mock.patch.dict("os.environ", {"API_KEY_21ST": ""}):
             bad = self.c.post("/api/v1/studio/c21st/key/", {"key": "x"}, format="json")
             self.assertEqual(bad.status_code, 400)
@@ -346,12 +410,14 @@ class ApiTests(Base):
             self.assertFalse(gone.json()["key"]["has_key"])
 
     def test_code_without_key_is_a_clear_409(self):
+        """آزمون: «code without key is a clear 409»"""
         with mock.patch.dict("os.environ", {"API_KEY_21ST": ""}):
             r = self.c.post("/api/v1/studio/c21st/code/", {"id": "sensewood8/responsive-hero-banner"}, format="json")
         self.assertEqual(r.status_code, 409)
         self.assertIn("کلیدِ API", r.json()["error"])
 
     def test_the_ai_form_sends_refs_and_unknown_ones_are_dropped(self):
+        """آزمون: «the ai form sends refs and unknown ones are dropped»"""
         from apps.ai_engine import api as ai_api
         from apps.projects.helpers import FormData
 
@@ -362,6 +428,7 @@ class ApiTests(Base):
         self.assertNotIn("refs21", ai_api._design(FormData({"style": "aurora"})))
 
     def test_refresh_task_skips_when_fresh_and_requeues_when_unfinished(self):
+        """آزمون: «refresh task skips when fresh and requeues when unfinished»"""
         from apps.projects import tasks
 
         self.assertEqual(tasks.c21st_refresh(), {"skipped": "fresh"})

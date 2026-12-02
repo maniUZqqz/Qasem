@@ -1,4 +1,6 @@
-"""Reading a person's active story and the items of their highlights with the signed-in browser. A mixin for LoginJob.
+"""خواندنِ استوریِ فعال و آیتم‌های هایلایت با مرورگرِ واردشده؛ mixin برای LoginJob.
+
+Reading a person's active story and the items of their highlights with the signed-in browser. A mixin for LoginJob.
 A story page carries its reel inside its own HTML, so the page is opened and read and NOTHING is pressed: Instagram's
 "View story" button (the one that tells the owner who looked) is never clicked. Every "seen" request is counted anyway."""
 import asyncio
@@ -30,7 +32,12 @@ def find_reel(reels, kind, path, username):
 
 
 class ReelReader:
+    """خواندنِ ریل‌ها.
+
+    متدها: _reset_reels, _grab_seen, _reels, _goto, _read_reel, _keep_pictures, _keep_reel.
+    """
     def _reset_reels(self):
+        """بازنشانیِ «reels»"""
         self._seen_marks = 0
 
     async def _grab_seen(self, resp):
@@ -42,6 +49,12 @@ class ReelReader:
             return
 
     async def _reels(self, mode, username, proxy, options):
+        """ریل‌های یک حساب را می‌خواند و تصاویر را نگه می‌دارد.
+
+        ورودی: mode, username, proxy, options.
+        خطا: Fail.
+        فراخوانی می‌کند: self._read_reel, self._keep_reel, self._grab_seen.
+        """
         limits = Budget(DATA).limits()
         saved = (ig_store.Section(DATA, "highlights").load(username) or {}).get("items") or []
         if mode == "stories":

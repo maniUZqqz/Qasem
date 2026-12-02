@@ -28,13 +28,16 @@ from .models import Article, Category
 
 
 class ExportTests(TestCase):
+    """مجموعه آزمون‌های «ExportTests» (15 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self._dir = tempfile.TemporaryDirectory()
         self.folder = Path(self._dir.name)
         self.addCleanup(self._dir.cleanup)
         self.category = Category.objects.create(name="بازاریابی")
 
     def _article(self, **kwargs):
+        """تابعِ کمکیِ آزمون: تابعِ «article»"""
         kwargs.setdefault("title", "مقاله")
         kwargs.setdefault("description", "توضیح")
         kwargs.setdefault("body", "متن مقاله")
@@ -42,19 +45,23 @@ class ExportTests(TestCase):
         return Article.objects.create(category=self.category, **kwargs)
 
     def _export(self, **options):
+        """تابعِ کمکیِ آزمون: برون‌بری (متدِ «export»)"""
         call_command("export_articles", path=str(self.folder), **options)
 
     def _files(self):
+        """تابعِ کمکیِ آزمون: تابعِ «files»"""
         return sorted(f.name for f in self.folder.glob("*.md"))
 
     # ------------------------------------------------------------ writing
 
     def test_a_published_article_is_written(self):
+        """آزمون: «a published article is written»"""
         article = self._article()
         self._export()
         self.assertEqual(self._files(), [f"{article.slug}.md"])
 
     def test_the_body_survives_the_round_trip(self):
+        """آزمون: «the body survives the round trip»"""
         article = self._article(body="# تیتر\n\nپاراگراف اول.")
         self._export()
         written = (self.folder / f"{article.slug}.md").read_text(encoding="utf-8")
@@ -110,6 +117,7 @@ class ExportTests(TestCase):
         self.assertEqual(self._files(), [])
 
     def test_an_archived_article_never_reaches_the_disk(self):
+        """آزمون: «an archived article never reaches the disk»"""
         self._article(title="بایگانی", status=Article.Status.ARCHIVED)
         self._export()
         self.assertEqual(self._files(), [])
@@ -117,6 +125,7 @@ class ExportTests(TestCase):
     # -------------------------------------------------------------- check
 
     def test_the_check_passes_when_the_files_match(self):
+        """آزمون: «the check passes when the files match»"""
         self._article()
         self._export()
         self._export(check=True)  # must not raise
@@ -131,6 +140,7 @@ class ExportTests(TestCase):
             self._export(check=True)
 
     def test_the_check_catches_a_new_article(self):
+        """آزمون: «the check catches a new article»"""
         self._article()
         self._export()
         self._article(title="مقاله‌ی دوم")
@@ -157,6 +167,7 @@ class ExportTests(TestCase):
     # -------------------------------------------------------------- prune
 
     def test_pruning_removes_a_file_whose_article_is_gone(self):
+        """آزمون: «pruning removes a file whose article is gone»"""
         article = self._article()
         self._export()
         Article.objects.filter(pk=article.pk).delete()
@@ -173,5 +184,6 @@ class ExportTests(TestCase):
         self.assertEqual(self._files(), [f"{article.slug}.md"])
 
     def test_an_empty_database_writes_nothing_and_does_not_crash(self):
+        """آزمون: «an empty database writes nothing and does not crash»"""
         self._export()
         self.assertEqual(self._files(), [])

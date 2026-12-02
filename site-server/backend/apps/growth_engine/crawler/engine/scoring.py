@@ -25,14 +25,26 @@ LEVELS = {"high": "مناسب", "medium": "متوسط", "low": "کم"}
 
 
 def level(value: int) -> str:
+    """تابعِ «level»
+
+    ورودی: value؛ خروجی: str.
+    """
     return "high" if value >= 70 else "medium" if value >= 45 else "low"
 
 
 def _fa(n) -> str:
+    """تابعِ «fa»
+
+    ورودی: n؛ خروجی: str.
+    """
     return str(n).translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
 
 
 def _is_mobile(value: str) -> bool:
+    """بررسیِ اینکه «mobile» (خروجی True/False)
+
+    ورودی: value؛ خروجی: bool.
+    """
     try:
         return nz.normalize_phone(value).kind == "mobile"
     except nz.NormalizationError:
@@ -44,6 +56,10 @@ def score(c, spec: dict) -> dict:
     reasons: list[dict] = []
 
     def add(points: int, text: str) -> None:
+        """افزودن (متدِ «add»)
+
+        ورودی: points, text؛ خروجی: None.
+        """
         reasons.append({"text": text, "points": points})
 
     wanted = [presets.get_type(t) for t in spec.get("business_types", []) if presets.get_type(t)]

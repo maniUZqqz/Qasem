@@ -20,10 +20,12 @@ class StoreIdea(TimeStampedModel):
     origin = models.CharField(max_length=12, default="user")          # user | duplicate | generated | trend | imported
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["-id"]
         constraints = [models.UniqueConstraint(fields=["store", "key"], name="ideabank_idea_unique_per_store")]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.key} ({self.store_id})"
 
 
@@ -37,6 +39,7 @@ class IdeaMark(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         constraints = [models.UniqueConstraint(fields=["store", "key"], name="ideabank_mark_unique_per_store")]
 
 
@@ -50,5 +53,6 @@ class IdeaUse(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["-id"]
         indexes = [models.Index(fields=["store", "key"])]

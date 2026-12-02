@@ -1,4 +1,6 @@
-"""Shared by every step: settings from the environment, the two exceptions, small text helpers."""
+"""مشترکِ همهٔ گام‌ها: تنظیمات از محیط، دو استثنا و ابزارهای کوچکِ متن.
+
+Shared by every step: settings from the environment, the two exceptions, small text helpers."""
 import os
 from pathlib import Path
 
@@ -24,6 +26,7 @@ CHALLENGE_MSG = "اینستاگرام این حساب را تا «تأیید ا�
 
 
 class Busy(Exception):
+    """استثناءِ «Busy»"""
     pass
 
 
@@ -31,11 +34,21 @@ class Fail(Exception):
     """An attempt that ended without what it came for; kind is what the UI explains."""
 
     def __init__(self, kind, msg="", ig_message=None, detail=None):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: kind, msg='', ig_message=None, detail=None.
+        """
         super().__init__(msg)
         self.kind, self.msg, self.ig_message, self.detail = kind, msg, ig_message, detail
 
 
 def first_line(e):
+    """تابعِ «first line»
+
+    ورودی: e؛ خروجی: مقدار.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/abagram/ig_login.py, processing/abagram/ig_reels.py,
+    processing/abagram/ig_reader.py.
+    """
     text = str(e).strip()
     return text.splitlines()[0][:300] if text else e.__class__.__name__
 

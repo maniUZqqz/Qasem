@@ -1,4 +1,6 @@
-"""Everything the settings page, the inbox cards and the GPU node need to know - assembled from the rows, with NO secret in any of it.
+"""وضعیتِ egress برای صفحهٔ تنظیمات، کارت‌های صندوق و نودِ GPU (بدونِ هیچ رمزی).
+
+Everything the settings page, the inbox cards and the GPU node need to know - assembled from the rows, with NO secret in any of it.
 
 The only thing here that can hold a password is ``node_payload`` (the GPU node needs the real proxy URL to use it) and it is served
 only to an authenticated node (see ``views.NodeView``).
@@ -20,6 +22,13 @@ SETTINGS_PATH = "/tools/egress"
 
 
 def ensure_rows() -> dict[str, EgressRoute]:
+    """اطمینان از وجودِ «rows»
+
+    خروجی: dict[str, EgressRoute].
+    مدل‌ها ⇐ نوشتن: EgressRoute.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: همین فایل: overview, set_routes, record_health.
+    """
     rows = {r.service: r for r in EgressRoute.objects.select_related("proxy")}
     for key in catalog.CATALOG:
         if key not in rows:
@@ -40,6 +49,11 @@ def proxy_json(proxy: EgressProxy) -> dict:
 
 
 def _health(row: EgressRoute, via: str, proxy_name: str) -> dict:
+    """تابعِ «health»
+
+    ورودی: row, via, proxy_name؛ خروجی: dict.
+    فراخوانی‌شده از: همین فایل: service_json.
+    """
     health = dict(row.health or {})
     if not health:
         return {"state": "unknown", "detail": "هنوز آزمایش نشده است.", "checked_at": None, "stale": False, "targets": []}
@@ -50,6 +64,12 @@ def _health(row: EgressRoute, via: str, proxy_name: str) -> dict:
 
 
 def service_json(svc: catalog.Service, row: EgressRoute, master: bool = True) -> dict:
+    """خروجیِ JSONِ «service»
+
+    ورودی: svc, row, master=True؛ خروجی: dict.
+    فراخوانی می‌کند: _health.
+    فراخوانی‌شده از: همین فایل: overview, status_for.
+    """
     proxy = row.proxy if row.proxy_id else None
     effective = "proxy" if proxy is not None and proxy.enabled and master else "direct"
     proxy_name = proxy.name if effective == "proxy" else ""
@@ -88,6 +108,12 @@ def node_status() -> list[dict]:
 
 
 def overview() -> dict:
+    """تابعِ «overview»
+
+    خروجی: dict.
+    مدل‌ها ⇐ خواندن: EgressProxy.
+    فراخوانی می‌کند: ensure_rows, service_json, node_status, proxy_json.
+    """
     rows = ensure_rows()
     proxies = list(EgressProxy.objects.prefetch_related("routes"))
     master = EgressSwitch.get().enabled
@@ -170,6 +196,11 @@ def apply_proxy_fields(proxy: EgressProxy, data: dict, *, creating: bool) -> Non
 
 
 def route_of(proxy: EgressProxy, service: str = "") -> egress.Route:
+    """تابعِ «route of»
+
+    ورودی: proxy, service=''؛ خروجی: egress.Route.
+    فراخوانی‌شده از: فایل‌های دیگر: egress/views.py.
+    """
     return egress.Route(service, proxy.pk, proxy.name, proxy.scheme, proxy.host, int(proxy.port), proxy.username, proxy.password)
 
 
@@ -208,6 +239,13 @@ def set_master(enabled: bool, user=None) -> bool:
 
 
 def record_health(service: str, health: dict) -> None:
+    """ثبتِ «health»
+
+    ورودی: service, health؛ خروجی: None.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: ensure_rows.
+    فراخوانی‌شده از: همین فایل: check_service؛ آزمون‌ها.
+    """
     row = ensure_rows()[service]
     row.health = health
     row.checked_at = timezone.now()
@@ -215,6 +253,12 @@ def record_health(service: str, health: dict) -> None:
 
 
 def record_proxy_test(proxy: EgressProxy, result: dict) -> None:
+    """ثبتِ «proxy test»
+
+    ورودی: proxy, result؛ خروجی: None.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: فایل‌های دیگر: egress/views.py.
+    """
     proxy.last_test = result
     proxy.last_test_at = timezone.now()
     proxy.save(update_fields=["last_test", "last_test_at", "updated_at"])

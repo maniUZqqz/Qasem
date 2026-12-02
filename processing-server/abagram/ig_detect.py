@@ -1,4 +1,6 @@
-"""Page probes for the Instagram login flow: selectors, error reading, state classification."""
+"""سنجه‌های صفحه برای جریانِ ورود به اینستاگرام: انتخابگرها، خواندنِ خطا و طبقه‌بندیِ وضعیت.
+
+Page probes for the Instagram login flow: selectors, error reading, state classification."""
 import asyncio
 import random
 import re
@@ -169,16 +171,30 @@ JS_WHO = """() => {
 
 
 async def pause(lo=0.5, hi=1.2):
+    """تابعِ «pause»
+
+    ورودی: lo=0.5, hi=1.2.
+    """
     await asyncio.sleep(random.uniform(lo, hi))
 
 
 async def human_type(page, text):
+    """تابعِ «human type»
+
+    ورودی: page, text.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/abagram/ig_login.py.
+    """
     for ch in text:
         await page.keyboard.type(ch)
         await asyncio.sleep(random.uniform(0.05, 0.16))
 
 
 async def is_visible(page, selector):
+    """بررسیِ اینکه «visible» (خروجی True/False)
+
+    ورودی: page, selector؛ خروجی: bool | مقدار.
+    فراخوانی‌شده از: همین فایل: code_locator, page_kind, ui_logged_in, probe.
+    """
     try:
         return await page.locator(selector).first.is_visible()
     except Exception:
@@ -210,6 +226,12 @@ async def find_visible(page, pattern):
 
 
 async def dismiss_cookie_banner(page):
+    """تابعِ «dismiss cookie banner»
+
+    ورودی: page؛ خروجی: None | pattern.
+    فراخوانی می‌کند: click_button.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/abagram/ig_login.py, processing/abagram/ig_reels.py.
+    """
     for pattern in COOKIE_BUTTONS:
         if await click_button(page, pattern):
             return pattern
@@ -239,12 +261,23 @@ async def mark_code_input(page):
 
 
 async def code_locator(page):
+    """تابعِ «code locator»
+
+    ورودی: page؛ خروجی: page.locator('[data-igs-code="… | page.locator(SEL_CODE).first.
+    فراخوانی می‌کند: is_visible.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/abagram/ig_login.py.
+    """
     if await is_visible(page, SEL_CODE):
         return page.locator(SEL_CODE).first
     return page.locator('[data-igs-code="1"]').first
 
 
 async def page_lines(page):
+    """تابعِ «page lines»
+
+    ورودی: page؛ خروجی: list | مقدار.
+    فراخوانی‌شده از: همین فایل: not_found_text, page_text, chooser_account.
+    """
     try:
         return await page.evaluate(JS_LINES)
     except Exception:
@@ -325,6 +358,12 @@ async def auth_cookies(ctx, base):
 
 
 async def ui_logged_in(page):
+    """تابعِ «ui logged in»
+
+    ورودی: page؛ خروجی: مقدار | bool.
+    فراخوانی می‌کند: is_visible.
+    فراخوانی‌شده از: همین فایل: page_kind.
+    """
     return await is_visible(page, SEL_HOME) and not await is_visible(page, SEL_USER)
 
 
@@ -345,6 +384,7 @@ async def read_identity(page, wait=8.0):
 
 @dataclass
 class Probe:
+    """ساختارِ دادهٔ «Probe» (dataclass)"""
     kind: str                 # logged_in | need_code | need_manual | error | pending
     text: str | None = None   # on-screen alert text, calm or not; error_text() tells which
     form: bool = False        # the login form is still on screen
@@ -356,6 +396,13 @@ def on_challenge(page):
 
 
 async def probe(page, ctx, base):
+    """وضعیتِ صفحهٔ ورودِ اینستاگرام را می‌سنجد (چالش، کوکیِ احراز، هشدار، فیلدِ کد) و Probe
+    برمی‌گرداند.
+
+    ورودی: page, ctx, base؛ خروجی: Probe(…).
+    فراخوانی می‌کند: error_text, on_challenge, auth_cookies, is_visible, read_alert,
+    mark_code_input.
+    """
     # Before the cookies: a suspended account keeps them, yet every page is "confirm you're human" (2026-11-10).
     if on_challenge(page) and await auth_cookies(ctx, base):
         alert = await read_alert(page)

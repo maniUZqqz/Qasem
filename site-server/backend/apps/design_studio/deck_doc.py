@@ -44,6 +44,10 @@ def auto_facts(items: list[dict], digits: str = "fa") -> list[dict]:
 
 
 def _sentences(text: str, n: int = 4) -> list[str]:
+    """تابعِ «sentences»
+
+    ورودی: text, n=4؛ خروجی: list[str].
+    """
     import re
 
     parts = [p.strip() for p in re.split(r"(?<=[.!؟?])\s+|\n+", text or "") if p.strip()]
@@ -58,6 +62,10 @@ def rule_slides(info: StoreInfo, items: list[dict], settings: dict, options: dic
     slides: list[dict] = []
 
     def add(**spec):
+        """افزودن (متدِ «add»)
+
+        ورودی: **spec.
+        """
         spec["id"] = f"s{len(slides) + 1}"
         slides.append(spec)
 
@@ -111,6 +119,11 @@ def rule_slides(info: StoreInfo, items: list[dict], settings: dict, options: dic
 
 
 def _note_title(persona: dict) -> str:
+    """تابعِ «note title»
+
+    ورودی: persona؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: rule_slides.
+    """
     bits = []
     if persona.get("tone"):
         bits.append(f"لحنِ برند: {persona['tone']}")
@@ -120,10 +133,20 @@ def _note_title(persona: dict) -> str:
 
 
 def _note_text(persona: dict) -> str:
+    """متنِ «note»
+
+    ورودی: persona؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: rule_slides.
+    """
     return f"توضیحِ ثبت‌شدهٔ فروشگاه: {persona['about']}" if persona.get("about") else ""
 
 
 def _note_product(p: dict, s: dict) -> str:
+    """تابعِ «note product»
+
+    ورودی: p, s؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: rule_slides.
+    """
     bits = []
     if p.get("desc") or p.get("short"):
         bits.append(f"توضیحِ ثبت‌شده: {p.get('desc') or p.get('short')}"[:600])
@@ -141,6 +164,10 @@ SYSTEM = ("تو دستیارِ نوشتنِ ارائهٔ فارسیِ یک کس�
 
 
 def build_prompt(info: StoreInfo, items: list[dict], facts: list[dict], brief: str, settings: dict, max_slides: int = 9) -> str:
+    """ساختنِ «prompt»
+
+    ورودی: info, items, facts, brief, settings, max_slides=9؛ خروجی: str.
+    """
     persona = info.persona or {}
     prods = [{"id": p["id"], "name": p["name"], "price": typeset.price_text(p.get("price"), p.get("currency", "IRT"), "fa", settings.get("zero_price_label", "رایگان")),
               "short": (p.get("short") or "")[:200]} for p in items[:12]]
@@ -172,6 +199,10 @@ def clean_ai(parsed, items: list[dict], facts: list[dict], brief: str, info: Sto
     out: list[dict] = []
 
     def txt(v, n=200):
+        """تابعِ «txt»
+
+        ورودی: v, n=200؛ خروجی: str.
+        """
         v = typeset.clean_text(v, n)
         return "" if guard.unsupported(v, allowed) else v
 
@@ -277,6 +308,10 @@ def new_deck(info: StoreInfo, items: list[dict], settings: dict | None = None, o
 # ───────────────────────────── صحنه و بازبینی
 
 def build_scene(data: dict, info: StoreInfo, src: images.ImageSource | None = None) -> dict:
+    """ساختنِ «scene»
+
+    ورودی: data, info, src=None؛ خروجی: dict.
+    """
     s = {**ds.DEFAULTS, **(data.get("settings") or {})}
     kit = info.kit_for(s)
     items = {int(p["id"]): p for p in data.get("products", [])}
@@ -296,6 +331,10 @@ def review(data: dict, sc: dict) -> list[dict]:
     fa = lambda v: typeset.digits(str(v), "fa")  # noqa: E731
 
     def add(key, level, title, detail=""):
+        """افزودن (متدِ «add»)
+
+        ورودی: key, level, title, detail=''.
+        """
         out.append({"key": key, "level": level, "title": title, "detail": detail})
 
     phs = [p["name"] for p in sc["pages"] if any(e.get("ph") for e in p["elements"])]

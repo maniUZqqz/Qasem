@@ -1,8 +1,13 @@
-"""Vocabulary of the leads module (values are stored, labels are shown to the team)."""
+"""واژگانِ ماژولِ سرنخ (مقدارها ذخیره و برچسب‌ها به تیم نشان داده می‌شوند).
+
+Vocabulary of the leads module (values are stored, labels are shown to the team)."""
 from django.db import models
 
 
 class LeadStatus(models.TextChoices):
+    """گزینه‌های ثابتِ «LeadStatus» — یادداشتِ کد: The sales-pipeline statuses of the spec. The
+    pipeline board comes later; the field exists now and can be changed by hand.
+    """
     # The sales-pipeline statuses of the spec. The pipeline board comes later; the field exists now
     # and can be changed by hand.
     NEW = "new", "جدید"
@@ -29,6 +34,7 @@ PRE_CONTACT_STATUSES = (
 
 
 class LeadOrigin(models.TextChoices):
+    """گزینه‌های ثابتِ «LeadOrigin»"""
     MANUAL = "manual", "ثبت دستی"
     WEBSITE_URL = "website_url", "آدرس وب‌سایت"
     INSTAGRAM_URL = "instagram_url", "پیج اینستاگرام"
@@ -38,6 +44,7 @@ class LeadOrigin(models.TextChoices):
 
 
 class BusinessType(models.TextChoices):
+    """گزینه‌های ثابتِ «BusinessType»"""
     UNKNOWN = "unknown", "نامشخص"
     INSTAGRAM_SHOP = "instagram_shop", "فروشگاه اینستاگرامی"
     ONLINE_STORE = "online_store", "فروشگاه اینترنتی"
@@ -48,6 +55,7 @@ class BusinessType(models.TextChoices):
 
 
 class ContactKind(models.TextChoices):
+    """گزینه‌های ثابتِ «ContactKind»"""
     PHONE = "phone", "تلفن"
     EMAIL = "email", "ایمیل"
     WEBSITE = "website", "وب‌سایت"
@@ -72,6 +80,7 @@ IDENTIFIER_KINDS = (
 
 
 class ActivityKind(models.TextChoices):
+    """گزینه‌های ثابتِ «ActivityKind»"""
     CREATED = "created", "ساخته شد"
     UPDATED = "updated", "ویرایش شد"
     STATUS_CHANGED = "status_changed", "وضعیت عوض شد"

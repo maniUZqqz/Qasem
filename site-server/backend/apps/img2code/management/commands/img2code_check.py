@@ -14,12 +14,21 @@ from apps.img2code import selftest
 
 
 class Command(BaseCommand):
+    """دستورِ manage.py img2code_check: سلامتِ ابزارها و وابستگی‌های تبدیلِ تصویر به کد را می‌سنجد."""
     help = "آزمونِ پذیرشِ «تصویر به کد»: یک تبدیلِ واقعیِ کوچک از آغاز تا سندِ سایت‌ساز (بی‌پایگاه‌داده)."
 
     def add_arguments(self, parser):
+        """تعریفِ گزینه‌های خطِ فرمانِ دستور
+
+        ورودی: parser.
+        """
         parser.add_argument("--url", default="", help="اگر داده شود از این نشانیِ عمومی هم عکس می‌گیرد و تبدیل می‌کند")
 
     def handle(self, *args, **opts):
+        """منطقِ اصلیِ دستورِ manage.py
+
+        ورودی: *args, **opts.
+        """
         res = selftest.run_engine(opts["url"])
         for s in res["steps"]:
             self.stdout.write(("PASS " if s["ok"] else "FAIL ") + s["name"] + ((" :: " + s["detail"]) if s["detail"] else ""))

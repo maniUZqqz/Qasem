@@ -1,4 +1,6 @@
-"""Join a showcase item's five-second segments into one video.
+"""دستور: بخش‌های پنج‌ثانیه‌ایِ یک نمونه‌کار را به یک ویدئو می‌چسباند.
+
+Join a showcase item's five-second segments into one video.
 
 The pipeline renders in five-second shots because that is what the video model
 produces in one pass, and the last frame of each shot is the first frame of the
@@ -30,9 +32,14 @@ from services.video.ffmpeg import VideoProcessingError, concat_videos
 
 
 class Command(BaseCommand):
+    """دستورِ manage.py stitch_showcase: بخش‌های ویدئوییِ هر نمونه‌کار را به هم می‌چسباند."""
     help = "قطعه‌های ۵ ثانیه‌ای نمونه‌کارها را به هم می‌چسباند و یک ویدیو می‌سازد"
 
     def add_arguments(self, parser):
+        """تعریفِ گزینه‌های خطِ فرمانِ دستور
+
+        ورودی: parser.
+        """
         parser.add_argument("--slug", help="فقط همین نمونه‌کار")
         parser.add_argument(
             "--force",
@@ -41,6 +48,11 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        """برای هر ShowcaseItem (یا یک slug) بخش‌ها را می‌چسباند و نتیجه را چاپ می‌کند.
+
+        ورودی: *args, **options.
+        مدل‌ها ⇐ خواندن: ShowcaseItem.
+        """
         rows = ShowcaseItem.objects.prefetch_related("segments")
         if options["slug"]:
             rows = rows.filter(slug=options["slug"])

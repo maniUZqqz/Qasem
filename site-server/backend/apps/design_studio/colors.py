@@ -11,10 +11,18 @@ HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
 def is_hex(v) -> bool:
+    """بررسیِ اینکه «hex» (خروجی True/False)
+
+    ورودی: v؛ خروجی: bool.
+    """
     return isinstance(v, str) and bool(HEX_RE.match(v))
 
 
 def norm(v, default="#000000") -> str:
+    """یکدست‌سازی (متدِ «norm»)
+
+    ورودی: v, default='#000000'؛ خروجی: str.
+    """
     if isinstance(v, str):
         s = v.strip().lower()
         if re.fullmatch(r"#[0-9a-f]{3}", s):
@@ -25,11 +33,21 @@ def norm(v, default="#000000") -> str:
 
 
 def rgb(h: str) -> tuple[int, int, int]:
+    """تابعِ «rgb»
+
+    ورودی: h؛ خروجی: tuple[int, int, int].
+    فراخوانی می‌کند: norm.
+    """
     h = norm(h).lstrip("#")
     return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
 
 
 def to_hex(r, g, b) -> str:
+    """تبدیل به «hex»
+
+    ورودی: r, g, b؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: mix.
+    """
     return "#%02x%02x%02x" % tuple(max(0, min(255, int(round(x)))) for x in (r, g, b))
 
 
@@ -40,15 +58,35 @@ def mix(a: str, b: str, t: float) -> str:
 
 
 def lighten(c: str, t: float) -> str:
+    """تابعِ «lighten»
+
+    ورودی: c, t؛ خروجی: str.
+    فراخوانی می‌کند: mix.
+    فراخوانی‌شده از: همین فایل: role_palette؛ فایل‌های دیگر: design_studio/ui_frames.py.
+    """
     return mix(c, "#ffffff", t)
 
 
 def darken(c: str, t: float) -> str:
+    """تابعِ «darken»
+
+    ورودی: c, t؛ خروجی: str.
+    فراخوانی می‌کند: mix.
+    """
     return mix(c, "#000000", t)
 
 
 def luminance(c: str) -> float:
+    """تابعِ «luminance»
+
+    ورودی: c؛ خروجی: float.
+    فراخوانی می‌کند: rgb.
+    """
     def lin(v):
+        """تابعِ «lin»
+
+        ورودی: v؛ خروجی: مقدار.
+        """
         v /= 255
         return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
 
@@ -57,6 +95,11 @@ def luminance(c: str) -> float:
 
 
 def contrast(a: str, b: str) -> float:
+    """تابعِ «contrast»
+
+    ورودی: a, b؛ خروجی: float.
+    فراخوانی می‌کند: luminance.
+    """
     la, lb = luminance(a), luminance(b)
     hi, lo = max(la, lb), min(la, lb)
     return (hi + 0.05) / (lo + 0.05)
@@ -68,6 +111,11 @@ def on_color(bg: str) -> str:
 
 
 def ensure_contrast(fg: str, bg: str, minimum: float = 4.5) -> str:
+    """اطمینان از وجودِ «contrast»
+
+    ورودی: fg, bg, minimum=4.5؛ خروجی: str.
+    فراخوانی می‌کند: on_color, contrast, mix, luminance.
+    """
     if contrast(fg, bg) >= minimum:
         return fg
     target = "#000000" if luminance(bg) > 0.4 else "#ffffff"
@@ -79,6 +127,11 @@ def ensure_contrast(fg: str, bg: str, minimum: float = 4.5) -> str:
 
 
 def rgba(c: str, a: float) -> tuple[int, int, int, int]:
+    """تابعِ «rgba»
+
+    ورودی: c, a؛ خروجی: tuple[int, int, int, int].
+    فراخوانی می‌کند: rgb.
+    """
     r, g, b = rgb(c)
     return r, g, b, max(0, min(255, int(round(a * 255))))
 

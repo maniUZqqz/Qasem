@@ -15,6 +15,11 @@ from apps.common.models import TimeStampedModel
 
 
 class PronSettings(TimeStampedModel):
+    """تنظیمِ تلفظِ هر فروشگاه (فعال؟ اضافه، عمق).
+
+    فیلدها: store, enabled, ezafe, depth.
+    روابط: store⇒stores.Store.
+    """
     store = models.OneToOneField("stores.Store", on_delete=models.CASCADE, related_name="pron_settings")
     enabled = models.BooleanField("لایهٔ تلفظ روشن", default=True)
     ezafe = models.BooleanField("افزودنِ اضافه (-ِ / -یِ) بین واژه‌ها", default=True)
@@ -22,11 +27,18 @@ class PronSettings(TimeStampedModel):
     depth = models.JSONField(default=dict, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "تنظیمِ تلفظ"
         verbose_name_plural = "تنظیم‌های تلفظ"
 
 
 class LexiconEntry(TimeStampedModel):
+    """یک واژهٔ فرهنگِ تلفظ (کلمه، بازنویسی، توضیح) که فروشگاه اصلاح کرده است.
+
+    فیلدها: store, created_by, word, respelling, pn, note, enabled.
+    روابط: store⇒stores.Store، created_by⇒settings.AUTH_USER_MODEL.
+    ترتیبِ پیش‌فرض: ['word', 'id'].
+    """
     store = models.ForeignKey("stores.Store", null=True, blank=True, on_delete=models.CASCADE, related_name="pron_entries")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     word = models.CharField("واژه", max_length=80)
@@ -38,23 +50,33 @@ class LexiconEntry(TimeStampedModel):
     enabled = models.BooleanField(default=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["word", "id"]
         constraints = [models.UniqueConstraint(fields=["store", "word"], name="pron_entry_store_word")]
         verbose_name = "واژهٔ تلفظ"
         verbose_name_plural = "واژه‌های تلفظ"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.word} → {self.respelling}"
 
 
 class ProblemWord(TimeStampedModel):
+    """واژهٔ مشکل‌دار گزارش‌شده یا خودکارِ تلفظ (منبع، وضعیت، موتور).
+
+    فیلدها: store, word, source, status, context, engine, detail, count.
+    روابط: store⇒stores.Store.
+    ترتیبِ پیش‌فرض: ['-count', '-updated_at'].
+    """
     class Source(models.TextChoices):
+        """گزینه‌های ثابتِ «Source»"""
         LATIN = "latin", "واژهٔ لاتینِ ناشناخته"
         ASR = "asr", "تشخیصِ گفتار نشنید"
         MANUAL = "manual", "گزارشِ دستی"
         UNKNOWN = "unknown", "در واژه‌نامه نیست"
 
     class Status(models.TextChoices):
+        """گزینه‌های ثابتِ «Status»"""
         OPEN = "open", "باز"
         FIXED = "fixed", "حل شد"
         IGNORED = "ignored", "نادیده"
@@ -70,6 +92,7 @@ class ProblemWord(TimeStampedModel):
     count = models.PositiveIntegerField(default=1)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["-count", "-updated_at"]
         constraints = [models.UniqueConstraint(fields=["store", "word", "source"], name="pron_problem_unique")]
         verbose_name = "واژهٔ مشکل‌دار"
@@ -77,7 +100,14 @@ class ProblemWord(TimeStampedModel):
 
 
 class EvalRun(TimeStampedModel):
+    """یک اجرای ارزیابیِ کیفیتِ تلفظ برای یک موتور/صدا/نمونه.
+
+    فیلدها: store, created_by, engine, voice, sample, depth, state, message, asr, where (+7).
+    روابط: store⇒stores.Store، created_by⇒settings.AUTH_USER_MODEL.
+    ترتیبِ پیش‌فرض: ['-created_at', '-id'].
+    """
     class State(models.TextChoices):
+        """گزینه‌های ثابتِ «State»"""
         WAITING = "waiting", "منتظرِ سرورِ پردازش"
         RUNNING = "running", "در حالِ اجرا"
         DONE = "done", "تمام"
@@ -104,6 +134,7 @@ class EvalRun(TimeStampedModel):
     finished_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["-created_at", "-id"]
         verbose_name = "سنجشِ تلفظ"
         verbose_name_plural = "سنجش‌های تلفظ"

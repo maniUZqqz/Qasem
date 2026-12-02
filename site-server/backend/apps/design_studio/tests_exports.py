@@ -24,6 +24,7 @@ def boxes(pdf_bytes: bytes, page: int = 0) -> dict:
 
 
 def streams(pdf_bytes: bytes) -> list[bytes]:
+    """تابعِ کمکیِ آزمون: تابعِ «streams»"""
     out = []
     for m in re.finditer(rb"stream\n(.*?)\nendstream", pdf_bytes, re.S):
         try:
@@ -34,8 +35,10 @@ def streams(pdf_bytes: bytes) -> list[bytes]:
 
 
 class Base(SimpleTestCase):
+    """مجموعه آزمون‌های «Base» (0 تست)"""
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌بارهٔ کلاسِ آزمون"""
         super().setUpClass()
         cls.refs = fixtures.make_images(6, size=(2700, 1900))
         cls.items = fixtures.products(cls.refs)
@@ -51,7 +54,16 @@ class Base(SimpleTestCase):
 
 
 class PdfTests(Base):
+    """کلاسِ «PdfTests»
+
+    متدها: test_print_pdf_has_trim_bleed_and_crop_marks,
+    test_print_pdf_without_bleed_or_marks_is_exactly_the_trim_size, test_a5_page_size_and_landscape,
+    test_screen_pdf_is_small_has_links_bookmarks_and_rtl_viewer,
+    test_images_are_never_placed_above_300_dpi, test_text_is_outlined_not_embedded_fonts,
+    test_slide_pdf_page_is_16_by_9.
+    """
     def test_print_pdf_has_trim_bleed_and_crop_marks(self):
+        """آزمون: «print pdf has trim bleed and crop marks»"""
         data, rep = exports.print_pdf(self.cat_bundle)
         self.assertTrue(data.startswith(b"%PDF-1.7"))
         b = boxes(data)
@@ -71,6 +83,7 @@ class PdfTests(Base):
         self.assertIn(b"0.25 w", content)
 
     def test_print_pdf_without_bleed_or_marks_is_exactly_the_trim_size(self):
+        """آزمون: «print pdf without bleed or marks is exactly the trim size»"""
         data, rep = exports.print_pdf(self.cat_bundle, {"bleed": False, "marks": False})
         b = boxes(data)
         self.assertAlmostEqual(b["MediaBox"][2], 210 * MM, delta=0.05)
@@ -78,6 +91,7 @@ class PdfTests(Base):
         self.assertFalse(rep["marks"])
 
     def test_a5_page_size_and_landscape(self):
+        """آزمون: «a 5 page size and landscape»"""
         s = {"page_size": "A5"}
         cat = catalog_doc.new_doc(self.info, self.items, s, {}, self.src)
         b5 = exports.make_bundle("catalog", cat, self.info, self.src, "x", 9, with_checks=False)
@@ -90,6 +104,7 @@ class PdfTests(Base):
         self.assertEqual((bl.pages[0]["w"], bl.pages[0]["h"]), (210.0, 148.0))
 
     def test_screen_pdf_is_small_has_links_bookmarks_and_rtl_viewer(self):
+        """آزمون: «screen pdf is small has links bookmarks and rtl viewer»"""
         big, _ = exports.print_pdf(self.cat_bundle)
         small, rep = exports.screen_pdf(self.cat_bundle)
         self.assertLess(len(small), len(big))
@@ -102,12 +117,14 @@ class PdfTests(Base):
         self.assertEqual(boxes(small)["MediaBox"], boxes(small)["TrimBox"])
 
     def test_images_are_never_placed_above_300_dpi(self):
+        """آزمون: «images are never placed above 300 dpi»"""
         _, rep = exports.print_pdf(self.cat_bundle)
         self.assertTrue(rep["images"])
         for m in re.finditer(rb"/Width (\d+) /Height (\d+) /ColorSpace /DeviceRGB", exports.print_pdf(self.cat_bundle)[0]):
             self.assertLessEqual(int(m.group(1)), 2600)               # بزرگ‌ترین عکسِ تمام‌صفحه: ۲۴۸۰ پیکسل + خونریزی
 
     def test_text_is_outlined_not_embedded_fonts(self):
+        """آزمون: «text is outlined not embedded fonts»"""
         data, _ = exports.screen_pdf(self.cat_bundle)
         self.assertNotIn(b"/FontFile", data)                           # هیچ فونتی جاسازی نمی‌شود: شکلِ حرف‌ها منحنی است
         for m in re.finditer(rb"/Type /Font[^>]*", data):                # تنها «فونت»: لایهٔ نامرئیِ متن (Helvetica غیرِ جاسازی‌شده + ToUnicode) برای جست‌وجو و کپی
@@ -120,6 +137,7 @@ class PdfTests(Base):
         self.assertNotIn(b"3 Tr", b"\n".join(streams(printed)))
 
     def test_slide_pdf_page_is_16_by_9(self):
+        """آزمون: «slide pdf page is 16 by 9»"""
         data, _ = exports.screen_pdf(self.deck_bundle)
         b = boxes(data)["MediaBox"]
         self.assertAlmostEqual(b[2] / b[3], 16 / 9, places=3)
@@ -127,7 +145,13 @@ class PdfTests(Base):
 
 
 class PngTests(Base):
+    """کلاسِ «PngTests»
+
+    متدها: test_catalog_page_png_sizes_follow_dpi_and_bleed, test_slide_and_frame_sizes,
+    test_png_zip_names_and_jpg_zip, test_every_page_type_and_slide_type_renders.
+    """
     def test_catalog_page_png_sizes_follow_dpi_and_bleed(self):
+        """آزمون: «catalog page png sizes follow dpi and bleed»"""
         p = self.cat_bundle.pages[0]
         self.assertEqual(render_png.render_page(p, self.src, scale=render_png.px_per_mm(150)).size, (1240, 1754))
         self.assertEqual(render_png.render_page(p, self.src, scale=render_png.px_per_mm(300)).size, (2480, 3508))
@@ -136,6 +160,7 @@ class PngTests(Base):
         self.assertEqual(marks.size, (round(230 * render_png.px_per_mm(100)), round(317 * render_png.px_per_mm(100))))
 
     def test_slide_and_frame_sizes(self):
+        """آزمون: «slide and frame sizes»"""
         self.assertEqual(render_png.render_page(self.deck_bundle.pages[0], self.src, scale=1.0).size, (1920, 1080))
         by_dev = {p["device"]: p for p in self.ui_bundle.pages}
         self.assertEqual(render_png.render_page(by_dev["desktop"], self.src, scale=1.0).width, 1440)
@@ -144,6 +169,7 @@ class PngTests(Base):
         self.assertEqual(render_png.render_page(by_dev["phone"], self.src, scale=2.0).width, 780)
 
     def test_png_zip_names_and_jpg_zip(self):
+        """آزمون: «png zip names and jpg zip»"""
         data = exports.pages_zip(self.cat_bundle, "PNG", {"dpi": 72})
         z = zipfile.ZipFile(io.BytesIO(data))
         names = z.namelist()
@@ -176,7 +202,14 @@ class PngTests(Base):
 
 
 class PptxTests(Base):
+    """کلاسِ «PptxTests»
+
+    متدها: check_package, test_catalog_pptx_opens_and_keeps_text_live_and_rtl,
+    test_deck_pptx_has_speaker_notes_and_16x9_size, test_ppsx_is_a_slideshow_package,
+    test_internal_and_external_links_become_hyperlinks.
+    """
     def check_package(self, data: bytes, slides: int, size: tuple[int, int]):
+        """تابعِ کمکیِ آزمون: بررسیِ «package»"""
         z = zipfile.ZipFile(io.BytesIO(data))
         self.assertIsNone(z.testzip())
         names = set(z.namelist())
@@ -209,6 +242,7 @@ class PptxTests(Base):
         return z
 
     def test_catalog_pptx_opens_and_keeps_text_live_and_rtl(self):
+        """آزمون: «catalog pptx opens and keeps text live and rtl»"""
         data = exports.pptx_bytes(self.cat_bundle)
         z = self.check_package(data, len(self.cat_bundle.pages), (7560000, 10692000))
         slide1 = z.read("ppt/slides/slide5.xml").decode()
@@ -219,18 +253,21 @@ class PptxTests(Base):
         self.assertTrue([n for n in z.namelist() if n.startswith("ppt/media/")])
 
     def test_deck_pptx_has_speaker_notes_and_16x9_size(self):
+        """آزمون: «deck pptx has speaker notes and 16 x 9 size»"""
         data = exports.pptx_bytes(self.deck_bundle)
         z = self.check_package(data, len(self.deck_bundle.pages), (12192000, 6858000))
         notes = "".join(z.read(f"ppt/notesSlides/notesSlide{i}.xml").decode() for i in range(1, len(self.deck_bundle.pages) + 1))
         self.assertIn("توضیحِ ثبت‌شده", notes)                            # یادداشتِ گوینده از دادهٔ واقعی
 
     def test_ppsx_is_a_slideshow_package(self):
+        """آزمون: «ppsx is a slideshow package»"""
         data = exports.pptx_bytes(self.deck_bundle, slideshow=True)
         z = zipfile.ZipFile(io.BytesIO(data))
         self.assertIn("presentationml.slideshow.main+xml", z.read("[Content_Types].xml").decode())
         self.assertNotIn("presentationml.presentation.main+xml", z.read("[Content_Types].xml").decode())
 
     def test_internal_and_external_links_become_hyperlinks(self):
+        """آزمون: «internal and external links become hyperlinks»"""
         page = {"id": "a", "name": "الف", "w": 100, "h": 100, "elements": [scene.rect("r1", 0, 0, 10, 10, "#111", link={"page": "b"}),
                                                                               scene.rect("r2", 20, 0, 10, 10, "#222", link={"url": "https://example.com/x"})]}
         page2 = {"id": "b", "name": "ب", "w": 100, "h": 100, "elements": []}
@@ -243,7 +280,16 @@ class PptxTests(Base):
 
 
 class SvgAndPackTests(Base):
+    """کلاسِ «SvgAndPackTests»
+
+    متدها: test_svg_is_valid_and_sized, test_printer_pack_has_what_the_guide_asks_for,
+    test_social_pack_has_the_three_instagram_sizes,
+    test_source_pack_has_document_fonts_licences_and_editable_pptx,
+    test_customer_meeting_kiosk_and_dev_packs, test_wrong_kind_for_document_is_refused,
+    test_recipients_table_matches_the_guide, test_preflight_checklist_covers_the_guides_print_list.
+    """
     def test_svg_is_valid_and_sized(self):
+        """آزمون: «svg is valid and sized»"""
         page = self.ui_bundle.pages[0]
         svg = render_svg.page_svg(page, self.src)
         dom = xml.dom.minidom.parseString(svg)
@@ -255,6 +301,7 @@ class SvgAndPackTests(Base):
         self.assertIn('direction="rtl"', live)
 
     def test_printer_pack_has_what_the_guide_asks_for(self):
+        """آزمون: «printer pack has what the guide asks for»"""
         data, name, info = exports.build("pack_printer", self.cat_bundle)
         z = zipfile.ZipFile(io.BytesIO(data))
         names = z.namelist()
@@ -268,6 +315,7 @@ class SvgAndPackTests(Base):
         self.assertTrue(name.endswith(".zip"))
 
     def test_social_pack_has_the_three_instagram_sizes(self):
+        """آزمون: «social pack has the three instagram sizes»"""
         data, _, _ = exports.build("pack_social", self.cat_bundle)
         z = zipfile.ZipFile(io.BytesIO(data))
         for folder, size in (("square-1080x1080", (1080, 1080)), ("portrait-1080x1350", (1080, 1350)), ("story-1080x1920", (1080, 1920))):
@@ -278,6 +326,7 @@ class SvgAndPackTests(Base):
         self.assertTrue([n for n in deck.namelist() if "/landscape-1920x1080/" in n])
 
     def test_source_pack_has_document_fonts_licences_and_editable_pptx(self):
+        """آزمون: «source pack has document fonts licences and editable pptx»"""
         z = zipfile.ZipFile(io.BytesIO(exports.build("pack_source", self.cat_bundle)[0]))
         names = z.namelist()
         self.assertIn("source/document.json", names)
@@ -288,6 +337,7 @@ class SvgAndPackTests(Base):
         self.assertTrue([n for n in names if n.startswith("preview/")])
 
     def test_customer_meeting_kiosk_and_dev_packs(self):
+        """آزمون: «customer meeting kiosk and dev packs»"""
         c = zipfile.ZipFile(io.BytesIO(exports.build("pack_customer", self.cat_bundle)[0])).namelist()
         self.assertTrue(any(n.endswith("-preview.pdf") for n in c) and any(n.startswith("preview/") for n in c))
         m = zipfile.ZipFile(io.BytesIO(exports.build("pack_meeting", self.deck_bundle)[0])).namelist()
@@ -304,6 +354,7 @@ class SvgAndPackTests(Base):
         self.assertTrue([n for n in names if n.startswith("svg/")] and [n for n in names if n.startswith("png/")])
 
     def test_wrong_kind_for_document_is_refused(self):
+        """آزمون: «wrong kind for document is refused»"""
         with self.assertRaises(exports.ExportError):
             exports.build("print_pdf", self.deck_bundle)
         with self.assertRaises(exports.ExportError):
@@ -312,12 +363,14 @@ class SvgAndPackTests(Base):
             exports.build("nope", self.cat_bundle)
 
     def test_recipients_table_matches_the_guide(self):
+        """آزمون: «recipients table matches the guide»"""
         keys = {r["key"] for r in exports.RECIPIENTS}
         self.assertEqual(keys, {"printer", "social", "designer", "customer", "meeting", "kiosk", "dev"})
         for r in exports.RECIPIENTS:
             self.assertIn(r["pack"], exports.KINDS)
 
     def test_preflight_checklist_covers_the_guides_print_list(self):
+        """آزمون: «preflight checklist covers the guides print list»"""
         keys = {c["key"] for c in self.cat_bundle.checks}
         self.assertTrue({"size", "bleed", "marks", "dpi", "fonts", "color", "safe", "single", "mult4"} <= keys)
         by = {c["key"]: c for c in self.cat_bundle.checks}
@@ -328,7 +381,9 @@ class SvgAndPackTests(Base):
 
 
 class UiBlockCoverageTests(SimpleTestCase):
+    """مجموعه آزمون‌های «UiBlockCoverageTests» (2 تست)"""
     def test_every_site_builder_block_and_component_renders_in_all_devices(self):
+        """آزمون: «every site builder block and component renders in all devices»"""
         cat = ui_doc.block_catalog()
         self.assertGreater(len(cat["blocks"]), 50)                       # ۱۴ پایه + ۴۹ قطعه
         info = fixtures.info()
@@ -346,6 +401,7 @@ class UiBlockCoverageTests(SimpleTestCase):
         self.assertGreaterEqual(len(top), len(cat["blocks"]) - 4)
 
     def test_dark_mode_swaps_only_variables_and_phone_uses_one_column(self):
+        """آزمون: «dark mode swaps only variables and phone uses one column»"""
         info = fixtures.info()
         nodes = [ui_doc.block_node("c_feat_icon_grid")]
         d = {"settings": {}, "frames": [ui_doc.new_frame("d", "desktop", nodes, fid="d"), ui_doc.new_frame("p", "phone", nodes, fid="p"), ui_doc.new_frame("n", "desktop", nodes, mode="dark", fid="n")]}

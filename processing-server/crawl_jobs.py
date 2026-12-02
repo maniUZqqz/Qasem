@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""crawl_jobs.py - the customer finder's heavy half on the processing node: job kinds crawl.run / crawl.render / crawl.selftest (agent 2.13).
+"""نیمهٔ سنگینِ «مشتری‌یاب» روی نودِ پردازش: کارهای crawl.run / crawl.render / crawl.selftest.
+
+crawl_jobs.py - the customer finder's heavy half on the processing node: job kinds crawl.run / crawl.render / crawl.selftest (agent 2.13).
 
 WHY IT IS HERE: the site's server has 2 CPUs and a little RAM. Reading hundreds of business websites politely (a couple of seconds between two
 requests to one host), and rendering the sites that are only a JavaScript shell, belongs on the GPU computer, which is on a good line and has a
@@ -67,12 +69,21 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def say(msg):
+    """تابعِ «say»
+
+    ورودی: msg.
+    """
     print("[crawl] %s" % msg, flush=True)
 
 
 # ───────────────────────────────────────────── addresses and the SSRF guard
 
 def is_public(addr):
+    """بررسیِ اینکه «public» (خروجی True/False)
+
+    ورودی: addr؛ خروجی: bool(…).
+    فراخوانی‌شده از: همین فایل: resolve_public.
+    """
     ip = ipaddress.ip_address(addr)
     mapped = getattr(ip, "ipv4_mapped", None)
     if mapped is not None:
@@ -99,25 +110,49 @@ def resolve_public(host, port, allow_private=False):
 
 
 class _PinnedHTTP(http.client.HTTPConnection):
+    """اتصالِ HTTP که به IPِ از پیش‌تعیین‌شده وصل می‌شود (ضدِ DNS rebinding).
+
+    متدها: connect.
+    """
     def __init__(self, host, ip, **kw):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: host, ip, **kw.
+        """
         http.client.HTTPConnection.__init__(self, host, **kw)
         self._ip = ip
 
     def connect(self):
+        """اتصال (متدِ «connect»)"""
         self.sock = socket.create_connection((self._ip, self.port), self.timeout)
 
 
 class _PinnedHTTPS(http.client.HTTPSConnection):
+    """اتصالِ HTTPS که به IPِ از پیش‌تعیین‌شده وصل می‌شود (ضدِ DNS rebinding).
+
+    متدها: connect.
+    """
     def __init__(self, host, ip, **kw):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: host, ip, **kw.
+        """
         http.client.HTTPSConnection.__init__(self, host, context=ssl.create_default_context(), **kw)
         self._ip = ip
 
     def connect(self):
+        """اتصال (متدِ «connect»)"""
         sock = socket.create_connection((self._ip, self.port), self.timeout)
         self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
 
 
 def _split(url):
+    """شکستن (متدِ «split»)
+
+    ورودی: url؛ خروجی: tuple(4).
+    اثر جانبی: درخواستِ شبکه (HTTP).
+    خطا: ValueError.
+    """
     parts = urllib.parse.urlsplit(url)
     scheme = (parts.scheme or "").lower()
     host = (parts.hostname or "").lower().strip(".")
@@ -131,7 +166,17 @@ def _split(url):
 
 
 def same_site(a, b):
+    """تابعِ «same site»
+
+    ورودی: a, b؛ خروجی: bool | مقدار.
+    اثر جانبی: درخواستِ شبکه (HTTP).
+    """
     def key(u):
+        """تابعِ «key»
+
+        ورودی: u؛ خروجی: مقدار.
+        اثر جانبی: درخواستِ شبکه (HTTP).
+        """
         h = (urllib.parse.urlsplit(u).hostname or "").lower()
         return h[4:] if h.startswith("www.") else h
 
@@ -144,6 +189,10 @@ class Fetcher(object):
     """GET with robots.txt, per-host spacing, SSRF guard, pinned address, same-site redirects, size cap. Never raises for network problems."""
 
     def __init__(self, delay=2.0, allow_private=False, sleep=time.sleep, clock=time.monotonic):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: delay=2.0, allow_private=False, sleep=time.sleep, clock=time.monotonic.
+        """
         self.delay = float(delay)
         self.allow_private = allow_private
         self._sleep, self._clock = sleep, clock
@@ -151,6 +200,11 @@ class Fetcher(object):
         self._robots = {}
 
     def _wait(self, host):
+        """انتظار (متدِ «wait»)
+
+        ورودی: host.
+        فراخوانی‌شده از: متدهای همین کلاس: _raw.
+        """
         now = self._clock()
         ready = self._next.get(host, now)
         wait = max(0.0, ready - now)
@@ -273,7 +327,12 @@ class Fetcher(object):
 # ───────────────────────────────────────────── reading a page's links and telling a JavaScript shell
 
 class _Scan(HTMLParser):
+    """تجزیه‌گرِ HTML برای استخراجِ لینک‌ها/متن.
+
+    متدها: handle_starttag, handle_endtag, handle_data.
+    """
     def __init__(self):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         HTMLParser.__init__(self, convert_charrefs=True)
         self.links, self.text, self.scripts, self.shell_root = [], [], 0, False
         self._a = None
@@ -281,6 +340,10 @@ class _Scan(HTMLParser):
         self.lang = ""
 
     def handle_starttag(self, tag, attrs):
+        """مدیریتِ «starttag»
+
+        ورودی: tag, attrs.
+        """
         a = dict(attrs)
         if tag == "html":
             self.lang = (a.get("lang") or "")[:8]
@@ -294,6 +357,10 @@ class _Scan(HTMLParser):
             self._a = {"url": a["href"], "text": ""}
 
     def handle_endtag(self, tag):
+        """مدیریتِ «endtag»
+
+        ورودی: tag.
+        """
         if tag in ("script", "style", "noscript", "svg", "template") and self._skip:
             self._skip -= 1
         if tag == "a" and self._a is not None:
@@ -301,6 +368,10 @@ class _Scan(HTMLParser):
             self._a = None
 
     def handle_data(self, data):
+        """مدیریتِ «data»
+
+        ورودی: data.
+        """
         if self._skip:
             return
         data = data.strip()
@@ -311,6 +382,10 @@ class _Scan(HTMLParser):
 
 
 def scan(html):
+    """پویش (متدِ «scan»)
+
+    ورودی: html؛ خروجی: s.
+    """
     s = _Scan()
     try:
         s.feed(html or "")
@@ -320,6 +395,12 @@ def scan(html):
 
 
 def looks_like_shell(html):
+    """بررسیِ ظاهرِ «like shell» (خروجی True/False)
+
+    ورودی: html؛ خروجی: bool | s.shell_root | bool | bool.
+    فراخوانی می‌کند: scan.
+    فراخوانی‌شده از: همین فایل: crawl_sites؛ آزمون‌ها.
+    """
     s = scan(html)
     visible = len(" ".join(s.text))
     return (visible < 300 and (s.shell_root or s.scripts >= 2)) or (visible < 80 and s.scripts >= 1)
@@ -333,6 +414,11 @@ _SKIP_EXT = (".pdf", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg", ".zip", "
 
 
 def classify(url, text):
+    """دسته‌بندی (متدِ «classify»)
+
+    ورودی: url, text؛ خروجی: str | cat.
+    اثر جانبی: درخواستِ شبکه (HTTP).
+    """
     path = urllib.parse.unquote(urllib.parse.urlsplit(url).path).lower().strip("/")
     last = path.split("/")[-1] if path else ""
     t = (text or "").strip()
@@ -398,6 +484,10 @@ def clean_html(html, limit):
 # ───────────────────────────────────────────── the browser (a child process in the crawl venv)
 
 def data_root():
+    """تابعِ «data root»
+
+    خروجی: os.environ.get(…) | os.path.join(…) | nm_data.data_root(…).
+    """
     try:
         import nm_data
 
@@ -407,11 +497,22 @@ def data_root():
 
 
 def venv_python(root=None):
+    """تابعِ «venv python»
+
+    ورودی: root=None؛ خروجی: os.path.join(…).
+    فراخوانی می‌کند: data_root.
+    """
     base = os.path.join(root or data_root(), "venvs", "crawl")
     return os.path.join(base, "Scripts", "python.exe") if IS_WIN else os.path.join(base, "bin", "python")
 
 
 def playwright_installed(root=None):
+    """تابعِ «playwright installed»
+
+    ورودی: root=None؛ خروجی: any(…).
+    فراخوانی می‌کند: data_root.
+    فراخوانی‌شده از: همین فایل: state.
+    """
     base = os.path.join(root or data_root(), "venvs", "crawl")
     pats = [os.path.join(base, "Lib", "site-packages", "playwright"), os.path.join(base, "lib", "python*", "site-packages", "playwright")]
     return any(glob.glob(p) for p in pats)
@@ -514,6 +615,11 @@ def worker_render(infile, outfile):
                 start_host = (urllib.parse.urlsplit(item["url"]).hostname or "").lower()
 
                 def guard(route, request, _host=start_host):
+                    """تابعِ «guard»
+
+                    ورودی: route, request, _host=start_host؛ خروجی: route.continue_(…) | route.abort(…).
+                    اثر جانبی: درخواستِ شبکه (HTTP).
+                    """
                     if request.resource_type in ("image", "media", "font"):
                         return route.abort()
                     if request.is_navigation_request() and request.frame == request.frame.page.main_frame:
@@ -552,6 +658,12 @@ def worker_render(infile, outfile):
 # ───────────────────────────────────────────── crawling the sites
 
 def _page(url, kind, res, rendered=False, limit=150_000, note=""):
+    """تابعِ «page»
+
+    ورودی: url, kind, res, rendered=False, limit=150000, note=''؛ خروجی: dict(url, kind, status,
+    outcome, rendered, html, note).
+    فراخوانی می‌کند: clean_html.
+    """
     return {"url": res.get("final_url") or url, "kind": kind, "status": res.get("status", 0), "outcome": res.get("outcome", "ok"), "rendered": rendered,
             "html": clean_html(res.get("html", ""), limit) if res.get("html") else "", "note": note}
 
@@ -668,6 +780,11 @@ def crawl_sites(sites, opts, progress=lambda f, m: None, fetcher=None, renderer=
 # ───────────────────────────────────────────── the job handlers
 
 def _opts(p, kind):
+    """تابعِ «opts»
+
+    ورودی: p, kind؛ خروجی: dict(render, max_pages_per_site, domain_delay, max_html_bytes,
+    total_bytes).
+    """
     return {
         "render": "always" if kind == "crawl.render" else (p.get("render") if p.get("render") in ("never", "auto", "always") else "auto"),
         "max_pages_per_site": max(1, min(10, int(p.get("max_pages_per_site") or 5))), "domain_delay": max(1.0, min(30.0, float(p.get("domain_delay") or 2.0))),
@@ -676,6 +793,12 @@ def _opts(p, kind):
 
 
 def run(job, agent=None, kind="crawl.run"):
+    """اجرای (متدِ «run»)
+
+    ورودی: job, agent=None, kind='crawl.run'؛ خروجی: dict(primary, engine, sites, ok, rendered,
+    run_id, state) | selftest(…).
+    فراخوانی می‌کند: _opts, say, crawl_sites, selftest, state.
+    """
     p = job.payload or {}
     if kind == "crawl.selftest" or p.get("selftest"):
         return selftest(job)
@@ -684,6 +807,10 @@ def run(job, agent=None, kind="crawl.run"):
     say("%s: %d site(s), render=%s" % (kind, len(sites), opts["render"]))
 
     def progress(f, m):
+        """تابعِ «progress»
+
+        ورودی: f, m.
+        """
         job.progress(max(0.02, min(0.97, f)), m[:100])
 
     results = crawl_sites(sites, opts, progress=progress)
@@ -708,7 +835,12 @@ def selftest(job=None):
     }
 
     class H(BaseHTTPRequestHandler):
+        """handlerِ سرورِ آزمونِ خودآزمایی.
+
+        متدها: do_GET, log_message.
+        """
         def do_GET(self):  # noqa: N802
+            """انجامِ «get»"""
             body = pages.get(self.path.split("?")[0])
             if self.path == "/robots.txt":
                 self.send_response(404)
@@ -726,6 +858,10 @@ def selftest(job=None):
             self.wfile.write(data)
 
         def log_message(self, *a):  # noqa: D401
+            """لاگِ «message»
+
+            ورودی: *a.
+            """
             return
 
     srv = HTTPServer(("127.0.0.1", 0), H)
@@ -766,6 +902,11 @@ def selftest(job=None):
 # ───────────────────────────────────────────── registration into agent.py (one guarded line there)
 
 def caps(agent=None):
+    """تابعِ «caps»
+
+    ورودی: agent=None؛ خروجی: dict(crawl, crawl_ready, crawl_runtime).
+    فراخوانی می‌کند: state.
+    """
     st = state()
     return {"crawl": True, "crawl_ready": bool(st.get("ready")), "crawl_runtime": st}
 
@@ -784,6 +925,11 @@ def register(handlers, agent):
     orig = getattr(cls, "probe", None)
     if orig is not None and not getattr(orig, "_crawl", False):
         def probe(self):
+            """سنجش (متدِ «probe»)
+
+            خروجی: out.
+            فراخوانی می‌کند: caps, say.
+            """
             out = orig(self)
             try:
                 out.update(caps(agent))
@@ -801,6 +947,11 @@ def register(handlers, agent):
 # ───────────────────────────────────────────── command line (the install list uses check-browser; render-urls is the child process)
 
 def main(argv=None):
+    """تابعِ «main»
+
+    ورودی: argv=None؛ خروجی: int | worker_render(…).
+    فراخوانی می‌کند: worker_render, find_browser, selftest, state.
+    """
     argv = list(sys.argv[1:] if argv is None else argv)
     cmd = argv[0] if argv else "status"
     if cmd == "render-urls" and len(argv) == 3:

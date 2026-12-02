@@ -29,6 +29,10 @@ DETAIL_MAX = 500
 
 
 def _cut(text: str, limit: int) -> str:
+    """تابعِ «cut»
+
+    ورودی: text, limit؛ خروجی: str.
+    """
     if len(text) <= limit:
         return text
     cut = text[:limit]
@@ -51,6 +55,11 @@ def detail_text(idea: dict) -> str:
 
 
 def studio(idea: dict, *, product_id: int | None = None) -> dict:
+    """تابعِ «studio»
+
+    ورودی: idea, product_id=None؛ خروجی: dict.
+    فراخوانی می‌کند: brief_text, detail_text.
+    """
     fmt = FORMATS[idea["format"]]
     return {"tab": fmt["studio_tab"], "tabs": [{"key": k, "label": v} for k, v in STUDIO_TABS], "product_id": product_id, "brief": brief_text(idea),
             "detail": detail_text(idea), "needs_data": idea["slots"]}
@@ -95,6 +104,11 @@ def thumbnail(idea: dict) -> dict:
 
 
 def task_detail(idea: dict) -> str:
+    """جزئیات و ویرایشِ «task»
+
+    ورودی: idea؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: plan.
+    """
     f = idea["filled"]
     lines = [f["logline"], ""]
     if f["hook"]:
@@ -179,6 +193,11 @@ BRIEF_FORMAT = {"reel": "reel", "video": "reel", "carousel": "carousel", "photo"
 
 
 def _title_from(text: str) -> str:
+    """تابعِ «title from»
+
+    ورودی: text؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: save_trend_idea, save_cluster_brief.
+    """
     return fill.clip_phrase(str(text or "").replace("«", "").replace("»", ""), 9, 80)
 
 
@@ -205,6 +224,12 @@ def save_cluster_brief(store, cluster, ctx: dict | None = None) -> tuple[dict, b
 
 
 def _save_trend(store, data: dict, ctx: dict | None) -> tuple[dict, bool]:
+    """ذخیرهٔ «trend»
+
+    ورودی: store, data, ctx؛ خروجی: tuple[dict, bool].
+    خطا: BankError.
+    فراخوانی‌شده از: همین فایل: save_trend_idea, save_cluster_brief.
+    """
     if not data["logline"]:
         data["logline"] = data["hook"] or data["title"]
     made = bank.add_generated(store, [data], origin="trend", ctx=ctx)

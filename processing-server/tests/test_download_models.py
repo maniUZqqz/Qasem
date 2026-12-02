@@ -27,6 +27,7 @@ SMALL = b"hello model"
 
 
 def zip_bytes():
+    """تابعِ کمکیِ آزمون: تابعِ «zip bytes»"""
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:
         z.writestr("repo-abc123/README.md", "code")
@@ -36,6 +37,7 @@ def zip_bytes():
 
 
 class Net:
+    """کلاسِ «Net»"""
     files = {}
     flaky = set()
     log = []
@@ -43,12 +45,18 @@ class Net:
 
 
 class Handler(BaseHTTPRequestHandler):
+    """کلاسِ «Handler»
+
+    متدها: log_message, do_GET, _send.
+    """
     protocol_version = "HTTP/1.1"
 
     def log_message(self, *a):
+        """تابعِ کمکیِ آزمون: لاگِ «message»"""
         pass
 
     def do_GET(self):
+        """تابعِ کمکیِ آزمون: انجامِ «get»"""
         path = self.path.split("?", 1)[0]
         Net.log.append((path, self.headers.get("Range")))
         Net.hits[path] = Net.hits.get(path, 0) + 1
@@ -110,6 +118,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _send(self, code, body, ctype, headers=None):
+        """تابعِ کمکیِ آزمون: ارسال (متدِ «send»)"""
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
@@ -120,17 +129,21 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class DownloaderTests(unittest.TestCase):
+    """مجموعه آزمون‌های «DownloaderTests» (27 تست)"""
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌بارهٔ کلاسِ آزمون"""
         cls.srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
         cls.base = "http://127.0.0.1:%d" % cls.srv.server_address[1]
 
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌بارهٔ کلاسِ آزمون"""
         cls.srv.shutdown()
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.home = tempfile.mkdtemp(prefix="nm-dl-")
         for name, value in {"NM_HOME": self.home, "MANIFEST_DIR": os.path.join(self.home, "downloads"),
                             "LOGS": os.path.join(self.home, "logs"),
@@ -158,19 +171,23 @@ class DownloaderTests(unittest.TestCase):
         self.state = dm.State()
 
     def tearDown(self):
+        """پاک‌سازی پس از هر تست"""
         shutil.rmtree(self.home, ignore_errors=True)
 
     def manifest(self, items, group="voice", name="voice.json"):
+        """تابعِ کمکیِ آزمون: تابعِ «manifest»"""
         with open(os.path.join(dm.MANIFEST_DIR, name), "w", encoding="utf-8") as fh:
             json.dump({"group": group, "title": "t", "items": items}, fh)
 
     def file_item(self, path="big.bin", data=BIG, **extra):
+        """تابعِ کمکیِ آزمون: تابعِ «file item»"""
         return dict({"id": "voice:" + path, "package": "moss-tts", "kind": "file",
                      "urls": ["{HF}/org/m/resolve/r1/" + path], "dest": "{MODELS}\\m\\" + path,
                      "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}, **extra)
 
     # ------------------------------------------------------------ files
     def test_download_verify_and_skip_on_rerun(self):
+        """آزمون: «download verify and skip on rerun»"""
         it = self.file_item()
         self.assertEqual(dm.do_file(it, self.ctx, self.state), "downloaded")
         dest = self.ctx.expand(it["dest"])
@@ -181,6 +198,7 @@ class DownloaderTests(unittest.TestCase):
         self.assertEqual(len(Net.log), n, "a verified file must not be fetched again")
 
     def test_resume_from_part(self):
+        """آزمون: «resume from part»"""
         it = self.file_item()
         dest = self.ctx.expand(it["dest"])
         os.makedirs(os.path.dirname(dest))
@@ -190,6 +208,7 @@ class DownloaderTests(unittest.TestCase):
         self.assertIn(("/hf/org/m/resolve/r1/big.bin", "bytes=100000-"), Net.log)
 
     def test_flaky_connection_is_retried_and_resumed(self):
+        """آزمون: «flaky connection is retried and resumed»"""
         Net.flaky.add("/hf/org/m/resolve/r1/big.bin")
         it = self.file_item()
         dm.do_file(it, self.ctx, self.state)
@@ -197,6 +216,7 @@ class DownloaderTests(unittest.TestCase):
         self.assertTrue(any(r and r.startswith("bytes=") for p, r in Net.log if p.endswith("big.bin")))
 
     def test_sha_mismatch_keeps_the_file_and_fails(self):
+        """آزمون: «sha mismatch keeps the file and fails»"""
         it = self.file_item(sha256="0" * 64)
         with self.assertRaises(dm.Fail) as ctx:
             dm.do_file(it, self.ctx, self.state)
@@ -205,6 +225,7 @@ class DownloaderTests(unittest.TestCase):
         self.assertTrue(any(".bad-" in n for n in os.listdir(folder)), "the bad download is renamed, never deleted")
 
     def test_existing_wrong_file_is_set_aside_not_deleted(self):
+        """آزمون: «existing wrong file is set aside not deleted»"""
         it = self.file_item()
         dest = self.ctx.expand(it["dest"])
         os.makedirs(os.path.dirname(dest))
@@ -214,6 +235,7 @@ class DownloaderTests(unittest.TestCase):
         self.assertTrue(any(".bad-" in n for n in os.listdir(os.path.dirname(dest))))
 
     def test_hf_falls_back_to_the_mirror_and_next_url(self):
+        """آزمون: «hf falls back to the mirror and next url»"""
         it = self.file_item("only-mirror.bin", SMALL)
         self.assertEqual(dm.do_file(it, self.ctx, self.state), "downloaded")
         it2 = self.file_item("big.bin", BIG, urls=[self.base + "/missing.bin", "{HF}/org/m/resolve/r1/big.bin"])
@@ -222,12 +244,14 @@ class DownloaderTests(unittest.TestCase):
         self.assertEqual(dm.do_file(it2, self.ctx, self.state), "downloaded")
 
     def test_zero_byte_file(self):
+        """آزمون: «zero byte file»"""
         it = {"id": "e", "kind": "file", "urls": [self.base + "/empty"], "dest": "{MODELS}\\e\\__init__.py", "size": 0,
               "sha256": hashlib.sha256(b"").hexdigest()}
         dm.do_file(it, self.ctx, self.state)
         self.assertEqual(os.path.getsize(self.ctx.expand(it["dest"])), 0)
 
     def test_wrong_size_on_server_is_reported(self):
+        """آزمون: «wrong size on server is reported»"""
         it = self.file_item(size=123)
         with self.assertRaises(dm.Fail) as ctx:
             dm.do_file(it, self.ctx, self.state)
@@ -235,6 +259,7 @@ class DownloaderTests(unittest.TestCase):
 
     # ------------------------------------------------------------ snapshot, git
     def test_hf_snapshot_with_globs(self):
+        """آزمون: «hf snapshot with globs»"""
         it = {"id": "snap", "kind": "hf_snapshot", "repo": "org/snap", "revision": "rev1",
               "files": ["*.bin", "cfg/*"], "dest": "{MODELS}\\snap"}
         self.assertEqual(dm.do_snapshot(it, self.ctx, self.state), "downloaded")
@@ -244,6 +269,7 @@ class DownloaderTests(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(root, "skip.md")))
 
     def test_git_without_git_uses_the_commit_zip(self):
+        """آزمون: «git without git uses the commit zip»"""
         it = {"id": "code", "kind": "git", "url": "https://github.com/o/repo", "ref": "abc123",
               "dest": "{NM_HOME}\\vendor\\repo"}
         with mock.patch.object(dm.shutil, "which", lambda name: None):
@@ -254,6 +280,7 @@ class DownloaderTests(unittest.TestCase):
             self.assertEqual(dm.do_git(it, self.ctx, self.state), "skipped")
 
     def test_git_never_touches_a_foreign_folder(self):
+        """آزمون: «git never touches a foreign folder»"""
         it = {"id": "code", "kind": "git", "url": "https://github.com/o/repo", "ref": "abc123",
               "dest": "{NM_HOME}\\vendor\\repo"}
         dest = self.ctx.expand(it["dest"])
@@ -266,6 +293,7 @@ class DownloaderTests(unittest.TestCase):
 
     # ------------------------------------------------------------ pip
     def fake_venv(self, name="x"):
+        """تابعِ کمکیِ آزمون: تابعِ «fake venv»"""
         venv = os.path.join(self.home, "venvs", name)
         py = os.path.join(venv, "Scripts" if dm.IS_WIN else "bin", "python.exe" if dm.IS_WIN else "python")
         os.makedirs(os.path.dirname(py))
@@ -279,6 +307,7 @@ class DownloaderTests(unittest.TestCase):
         calls = []
 
         def fake_run(cmd, label="", env=None, cwd=None):
+            """تابعِ کمکیِ آزمون: اجرایِ «fake»"""
             calls.append(cmd)
             self.assertTrue(env["PIP_CACHE_DIR"].startswith(self.home), "one shared pip cache in the data folder")
             self.assertEqual(env["PIP_CONFIG_FILE"], os.devnull, "no pip.ini of this computer can add an index")
@@ -338,6 +367,7 @@ class DownloaderTests(unittest.TestCase):
         self.assertIn("which does not resolve here", text)
 
     def test_requirements_file_loses_index_options_and_torch_lines(self):
+        """آزمون: «requirements file loses index options and torch lines»"""
         self.fake_venv("ace")
         req = os.path.join(self.home, "vendor", "ACE", "requirements.txt")
         os.makedirs(os.path.dirname(req))
@@ -391,6 +421,7 @@ class DownloaderTests(unittest.TestCase):
             self.assertEqual([k for k, _u in dm.torch_sources(i)], ["index", "index", "find-links"], i["id"])
 
     def test_pip_venv_needs_a_matching_python(self):
+        """آزمون: «pip venv needs a matching python»"""
         it = {"id": "venv-y", "kind": "pip", "python": "{VENV:y}", "python_version": "3.12", "packages": ["numpy"]}
         with mock.patch.object(dm, "find_python", lambda spec: None):
             with self.assertRaises(dm.Fail) as ctx:
@@ -399,6 +430,7 @@ class DownloaderTests(unittest.TestCase):
 
     # ------------------------------------------------------------ placeholders, selection
     def test_placeholders(self):
+        """آزمون: «placeholders»"""
         open(os.path.join(self.home, "site.json"), "w").write('{"site": "http://example:8040/"}')
         comfy = os.path.join(self.home, "ComfyUI")
         os.makedirs(os.path.join(comfy, "custom_nodes"))
@@ -413,6 +445,7 @@ class DownloaderTests(unittest.TestCase):
                 dm.Context(interactive=False, check=True).expand("{COMFYUI}\\custom_nodes")
 
     def test_selection(self):
+        """آزمون: «selection»"""
         g = {"group": "voice"}
         it = {"id": "moss-tts:MOSS-TTS-Realtime/model.safetensors", "package": "moss-tts"}
         self.assertTrue(dm.selected(it, "voice", ["voice"], []))
@@ -423,6 +456,7 @@ class DownloaderTests(unittest.TestCase):
 
     # ------------------------------------------------------------ main
     def test_main_end_to_end_and_rerun(self):
+        """آزمون: «main end to end and rerun»"""
         self.manifest([self.file_item(), {"id": "code", "package": "c", "kind": "git", "url": "https://github.com/o/repo",
                                           "ref": "abc123", "dest": "{NM_HOME}\\vendor\\repo"}])
         self.manifest([{"id": "snap", "kind": "hf_snapshot", "repo": "org/snap", "revision": "rev1", "files": ["*.bin"],
@@ -437,6 +471,7 @@ class DownloaderTests(unittest.TestCase):
         self.assertIn("skipped (already complete): 3", log)
 
     def test_main_reports_failures_and_keeps_going(self):
+        """آزمون: «main reports failures and keeps going»"""
         self.manifest([{"id": "gone", "kind": "file", "urls": [self.base + "/nothing"], "dest": "{MODELS}\\g", "size": 5},
                        self.file_item()])
         self.assertEqual(dm.main(["--yes"]), 2)
@@ -446,6 +481,7 @@ class DownloaderTests(unittest.TestCase):
         self.assertIn("do  :", log)
 
     def test_disk_check_stops_before_downloading(self):
+        """آزمون: «disk check stops before downloading»"""
         self.manifest([self.file_item()])
         fake = mock.Mock(free=10)
         with mock.patch.object(dm.shutil, "disk_usage", lambda p: fake):
@@ -453,6 +489,7 @@ class DownloaderTests(unittest.TestCase):
         self.assertFalse(Net.log, "nothing may be downloaded when the disk is too small")
 
     def test_check_mode(self):
+        """آزمون: «check mode»"""
         self.manifest([self.file_item(), {"id": "gone", "kind": "file", "urls": [self.base + "/nothing"],
                                           "dest": "{MODELS}\\g", "size": 5},
                        {"id": "venv-x", "kind": "pip", "python": "{VENV:x}",
@@ -466,18 +503,21 @@ class DownloaderTests(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.home, "models")), "--check downloads nothing")
 
     def test_list_mode(self):
+        """آزمون: «list mode»"""
         self.manifest([self.file_item()])
         self.assertEqual(dm.main(["--list"]), 0)
         self.assertIn("will download", open(dm.LOG_PATH, encoding="utf-8").read())
 
     # ------------------------------------------------------------ 1.1: never twice, status for the panel
     def comfy(self):
+        """تابعِ کمکیِ آزمون: تابعِ «comfy»"""
         comfy = os.path.join(self.home, "ComfyUI")
         os.makedirs(os.path.join(comfy, "custom_nodes"))
         os.makedirs(os.path.join(comfy, "models", "unet"))
         return comfy
 
     def test_extra_model_paths_yaml(self):
+        """آزمون: «extra model paths yaml»"""
         comfy = self.comfy()
         other = os.path.join(self.home, "D_models")
         os.makedirs(os.path.join(other, "wan"))
@@ -498,6 +538,7 @@ class DownloaderTests(unittest.TestCase):
         self.assertFalse(any(p == "/nothing" for p, _r in Net.log), "a model ComfyUI can load is never downloaded")
 
     def test_same_file_for_two_items_is_fetched_once(self):
+        """آزمون: «same file for two items is fetched once»"""
         a = self.file_item()
         b = dict(self.file_item(), id="voice:copy", dest="{MODELS}\\other\\big.bin")
         self.manifest([a, b])
@@ -507,6 +548,7 @@ class DownloaderTests(unittest.TestCase):
         self.assertEqual(open(self.ctx.expand(b["dest"]), "rb").read(), BIG)
 
     def test_status_json_and_status_file(self):
+        """آزمون: «status json and status file»"""
         opt = dict(self.file_item("only-mirror.bin", SMALL), id="fx:small", package="fx", optional=True)
         self.manifest([self.file_item(), opt])
         out = io.StringIO()
@@ -529,6 +571,7 @@ class DownloaderTests(unittest.TestCase):
         self.assertFalse(os.path.exists(dm.lock_path()), "the lock is released at the end")
 
     def test_one_download_at_a_time(self):
+        """آزمون: «one download at a time»"""
         self.manifest([self.file_item()])
         os.makedirs(dm.LOGS, exist_ok=True)
         json.dump({"pid": os.getppid()}, open(dm.lock_path(), "w"))

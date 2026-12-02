@@ -1,3 +1,7 @@
+"""آزمون‌های «dashboard» (Django TestCase)؛ اجرا: manage.py test
+
+شامل: کلاس‌ها: DashboardTests.
+"""
 from datetime import timedelta
 
 from django.test import TestCase
@@ -15,17 +19,21 @@ URL = "/api/v1/growth/dashboard/"
 
 
 def make_lead(**raw):
+    """تابعِ کمکیِ آزمون: ساختنِ «lead»"""
     d, errors = build_draft(raw)
     assert not errors
     return intake.create_from_draft(d, intake.SourceInfo(SourceProvider.MANUAL, "manual"), None)
 
 
 class DashboardTests(NoNetworkMixin, TestCase):
+    """مجموعه آزمون‌های «DashboardTests» (5 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         self.client = client_for(make_staff())
 
     def test_empty_database_reads_zero_not_a_placeholder(self):
+        """آزمون: «empty database reads zero not a placeholder»"""
         data = self.client.get(URL).json()
         self.assertEqual(data["totals"]["leads"], 0)
         self.assertEqual(sum(s["count"] for s in data["by_status"]), 0)
@@ -36,6 +44,7 @@ class DashboardTests(NoNetworkMixin, TestCase):
         self.assertTrue(data["coming_soon"])
 
     def test_numbers_are_the_database_truth(self):
+        """آزمون: «numbers are the database truth»"""
         a = make_lead(business_name="الف", website="a.ir", phone="09121111111", city="تهران")
         make_lead(business_name="ب", instagram="@b", email="b@b.ir", city="تهران")
         c = make_lead(business_name="ج", city="شیراز")
@@ -62,6 +71,7 @@ class DashboardTests(NoNetworkMixin, TestCase):
         self.assertTrue(data["recent_activity"][0]["lead_name"])
 
     def test_extra_blocks_come_from_registered_providers_and_a_broken_one_does_not_blank_the_page(self):
+        """آزمون: «extra blocks come from registered providers and a broken one does not blank the page»"""
         registry.register("t_good", lambda: {"n": 7})
         registry.register("t_bad", lambda: 1 / 0)
         try:
@@ -73,10 +83,12 @@ class DashboardTests(NoNetworkMixin, TestCase):
         self.assertEqual(extra["t_bad"], {"error": True})
 
     def test_staff_only(self):
+        """آزمون: «staff only»"""
         self.assertEqual(client_for().get(URL).status_code in (401, 403), True)
         self.assertEqual(client_for(make_plain_user()).get(URL).status_code, 403)
 
     def test_meta_endpoint_is_the_single_vocabulary(self):
+        """آزمون: «meta endpoint is the single vocabulary»"""
         meta = self.client.get("/api/v1/growth/meta/").json()
         self.assertEqual(len(meta["statuses"]), 12)
         self.assertIn("IR", [c["code"] for c in meta["countries"]])

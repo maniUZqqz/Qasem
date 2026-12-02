@@ -1,4 +1,6 @@
-"""Messenger profile lookup for CALLER IDENTIFICATION (owner-approved, tightly scoped).
+"""جست‌وجوی پروفایلِ پیام‌رسان برای شناساییِ تماس‌گیرنده (با تأییدِ مالک و محدوده‌ی باریک).
+
+Messenger profile lookup for CALLER IDENTIFICATION (owner-approved, tightly scoped).
 
 Guardrails enforced on the server — the phone cannot skip them:
 * there is no endpoint that takes several numbers; each lookup is `authorize` (one number, one platform) -> single-use
@@ -46,6 +48,10 @@ FIELD_KEYS = {"display_name", "username", "bio", "avatar", "on_platform", "deep_
 
 
 def _telegram():
+    """تابعِ «telegram»
+
+    خروجی: telegram_provider.
+    """
     from . import telegram_provider
 
     return telegram_provider
@@ -54,6 +60,13 @@ def _telegram():
 # ------------------------------------------------------------------ config
 
 def config_for(device: MobileDevice | None) -> dict:
+    """تنظیمِ جست‌وجوی پیام‌رسان برای یک دستگاه (مجاز بودن، سهمیه، ticketها) را برمی‌گرداند.
+
+    ورودی: device؛ خروجی: dict.
+    مدل‌ها ⇐ خواندن: LookupTicket.
+    فراخوانی می‌کند: _telegram.
+    فراخوانی‌شده از: فایل‌های دیگر: mobile/views.py.
+    """
     s = MobileSettings.get()
     now = timezone.now()
     out = []
@@ -79,6 +92,11 @@ def config_for(device: MobileDevice | None) -> dict:
 # ------------------------------------------------------------------ authorize
 
 def _latest(norm, platform, newer_than=None):
+    """تابعِ «latest»
+
+    ورودی: norm, platform, newer_than=None؛ خروجی: firs…(…).
+    مدل‌ها ⇐ خواندن: ProfileLookup.
+    """
     qs = ProfileLookup.objects.filter(number=norm, platform=platform,
                                       status__in=[ProfileLookup.Status.FOUND, ProfileLookup.Status.NOT_FOUND, ProfileLookup.Status.HIDDEN])
     if newer_than:
@@ -87,6 +105,17 @@ def _latest(norm, platform, newer_than=None):
 
 
 def authorize(user, device: MobileDevice, number, platform, trigger, call_uid=None, refresh=False, now=None) -> dict:
+    """اجازهٔ جست‌وجوی یک شماره (برای نمایشِ اطلاعاتِ مشتری هنگامِ تماس) را بر اساسِ دستگاه/کاربر/محرک
+    می‌سنجد و دادهٔ مجاز را برمی‌گرداند.
+
+    ورودی: user, device, number, platform, trigger, call_uid=None, refresh=False, now=None؛ خروجی:
+    dict.
+    مدل‌ها ⇐ خواندن: MobileCall؛ نوشتن: LookupTicket.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: MobileError.
+    فراخوانی می‌کند: _latest, _is_uuid, profile_dict, _telegram.
+    فراخوانی‌شده از: فایل‌های دیگر: mobile/views.py.
+    """
     now = now or timezone.now()
     s = MobileSettings.get()
     platform = str(platform or "").lower()
@@ -151,6 +180,11 @@ def authorize(user, device: MobileDevice, number, platform, trigger, call_uid=No
 
 
 def _is_uuid(value) -> bool:
+    """بررسیِ اینکه «uuid» (خروجی True/False)
+
+    ورودی: value؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: authorize.
+    """
     import uuid
 
     try:
@@ -163,6 +197,14 @@ def _is_uuid(value) -> bool:
 # ------------------------------------------------------------------ submit
 
 def _take_ticket(device: MobileDevice, token, now) -> LookupTicket:
+    """تابعِ «take ticket»
+
+    ورودی: device, token, now؛ خروجی: LookupTicket.
+    مدل‌ها ⇐ نوشتن: LookupTicket.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: MobileError.
+    فراخوانی‌شده از: همین فایل: submit, run_server.
+    """
     t = LookupTicket.objects.filter(token=str(token or ""), device=device).first()
     if t is None:
         raise MobileError("bad_ticket", "این مجوزِ جستجو معتبر نیست.", 403)
@@ -178,10 +220,19 @@ def _take_ticket(device: MobileDevice, token, now) -> LookupTicket:
 
 
 def _clip(value, n):
+    """تابعِ «clip»
+
+    ورودی: value, n؛ خروجی: مقدار.
+    """
     return str(value).strip()[:n] if value not in (None, "") else ""
 
 
 def _safe_extra(extra) -> dict:
+    """نسخهٔ امنِ «extra»
+
+    ورودی: extra؛ خروجی: dict.
+    فراخوانی‌شده از: همین فایل: _record.
+    """
     if not isinstance(extra, dict):
         return {}
     out = {}
@@ -192,6 +243,12 @@ def _safe_extra(extra) -> dict:
 
 
 def _save_avatar(uid, b64, platform) -> str:
+    """عکسِ پروفایلِ base64 را روی دیسک ذخیره و نشانیِ آن را برمی‌گرداند.
+
+    ورودی: uid, b64, platform؛ خروجی: str.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی‌شده از: همین فایل: _record.
+    """
     if not b64:
         return ""
     try:
@@ -217,6 +274,13 @@ def _save_avatar(uid, b64, platform) -> str:
 
 def _record(ticket: LookupTicket, status, on_platform, display_name, username, bio, deep_link_id, avatar_b64, extra, sources, error,
             now) -> ProfileLookup:
+    """ثبت (متدِ «record»)
+
+    ورودی: ticket, status, on_platform, display_name, username, bio, deep_link_id, avatar_b64…؛
+    خروجی: ProfileLookup.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _save_avatar, _clip, _safe_extra.
+    """
     row = ProfileLookup(number=ticket.number, platform=ticket.platform, method=ticket.method, status=status, on_platform=on_platform,
                         display_name=_clip(display_name, 200), username=_clip(username, 100).lstrip("@"), bio=_clip(bio, 1000),
                         deep_link_id=_clip(deep_link_id, 120), extra=_safe_extra(extra), error=_clip(error, 300),
@@ -233,6 +297,14 @@ def _record(ticket: LookupTicket, status, on_platform, display_name, username, b
 
 
 def submit(device: MobileDevice, payload: dict, now=None) -> ProfileLookup:
+    """ثبت و ارسال (متدِ «submit»)
+
+    ورودی: device, payload, now=None؛ خروجی: ProfileLookup.
+    مدل‌ها ⇐ نوشتن: LookupTicket.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: MobileError.
+    فراخوانی می‌کند: _take_ticket, _record.
+    """
     now = now or timezone.now()
     ticket = _take_ticket(device, payload.get("ticket"), now)
     if ticket.method != "webview":
@@ -252,6 +324,14 @@ def submit(device: MobileDevice, payload: dict, now=None) -> ProfileLookup:
 
 
 def run_server(device: MobileDevice, token, now=None) -> ProfileLookup:
+    """اجرایِ «server»
+
+    ورودی: device, token, now=None؛ خروجی: ProfileLookup.
+    مدل‌ها ⇐ نوشتن: LookupTicket.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: MobileError.
+    فراخوانی می‌کند: _take_ticket, _telegram, _record.
+    """
     now = now or timezone.now()
     ticket = _take_ticket(device, token, now)
     if ticket.method != "server":
@@ -271,6 +351,12 @@ def run_server(device: MobileDevice, token, now=None) -> ProfileLookup:
 # ------------------------------------------------------------------ read
 
 def profile_dict(row: ProfileLookup, now=None) -> dict:
+    """دیکشنریِ «profile»
+
+    ورودی: row, now=None؛ خروجی: dict.
+    فراخوانی‌شده از: همین فایل: authorize, latest_profiles, timeline؛ فایل‌های دیگر:
+    mobile/views_admin.py, mobile/views.py.
+    """
     now = now or timezone.now()
     age = max(0, (now - row.looked_up_at).days)
     s = MobileSettings.get()
@@ -286,6 +372,13 @@ def profile_dict(row: ProfileLookup, now=None) -> dict:
 
 
 def latest_profiles(number, now=None) -> list[dict]:
+    """تابعِ «latest profiles»
+
+    ورودی: number, now=None؛ خروجی: list[dict].
+    مدل‌ها ⇐ خواندن: ProfileLookup.
+    فراخوانی می‌کند: profile_dict.
+    فراخوانی‌شده از: فایل‌های دیگر: mobile/views.py.
+    """
     norm = phone.normalize(number)
     out = []
     for key in LOOKUP_PLATFORMS:
@@ -297,6 +390,12 @@ def latest_profiles(number, now=None) -> list[dict]:
 
 
 def timeline(number, platform=None, limit=50) -> list[dict]:
+    """تابعِ «timeline»
+
+    ورودی: number, platform=None, limit=50؛ خروجی: list[dict].
+    مدل‌ها ⇐ خواندن: ProfileLookup.
+    فراخوانی می‌کند: profile_dict.
+    """
     qs = ProfileLookup.objects.filter(number=phone.normalize(number))
     if platform:
         qs = qs.filter(platform=platform)
@@ -304,6 +403,11 @@ def timeline(number, platform=None, limit=50) -> list[dict]:
 
 
 def avatar_file(row: ProfileLookup):
+    """تابعِ «avatar file»
+
+    ورودی: row؛ خروجی: p | None.
+    فراخوانی‌شده از: فایل‌های دیگر: mobile/views.py.
+    """
     if not row.avatar_path:
         return None
     base = calls_service.data_dir().resolve()

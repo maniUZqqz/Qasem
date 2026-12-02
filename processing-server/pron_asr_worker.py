@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Batch speech-to-text for the pronunciation check. Runs INSIDE the `asr` environment (venvs/asr), started by pron_jobs.py.
+"""گفتار به متنِ دسته‌ای برای بررسیِ تلفظ؛ داخلِ محیطِ asr اجرا می‌شود.
+
+Batch speech-to-text for the pronunciation check. Runs INSIDE the `asr` environment (venvs/asr), started by pron_jobs.py.
 
     pron_asr_worker.py --dir wavs/ --model-dir DIR --out hyps.json [--cpu-model-dir DIR]
 
@@ -18,6 +20,10 @@ import asr_worker  # same folder: CUDA DLL paths
 
 
 def load(model_dir, cpu_model_dir, device="auto"):
+    """بارگذاری (متدِ «load»)
+
+    ورودی: model_dir, cpu_model_dir, device='auto'؛ خروجی: tuple(5).
+    """
     from faster_whisper import WhisperModel
     import ctranslate2
 
@@ -36,6 +42,12 @@ def load(model_dir, cpu_model_dir, device="auto"):
 
 
 def main(argv=None):
+    """کارگرِ ASR ارزیابیِ تلفظ: فایل‌ها را رونویسی و نتیجه را در خروجی می‌نویسد؛ کدِ خروج.
+
+    ورودی: argv=None؛ خروجی: int.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: load.
+    """
     ap = argparse.ArgumentParser()
     ap.add_argument("--dir", required=True)
     ap.add_argument("--model-dir", required=True)

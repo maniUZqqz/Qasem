@@ -1,4 +1,6 @@
-"""Which contact values are really a BUSINESS's own? (pure functions)
+"""قاعده‌هایی که تعیین می‌کنند کدام مقدارِ تماس واقعاً مالِ خودِ کسب‌وکار است (توابعِ خالص).
+
+Which contact values are really a BUSINESS's own? (pure functions)
 
 The finder keeps only public business contact details. A web page is full of other people's: a blog commenter's e-mail, a customer's number in
 a testimonial, the web agency that built the site, the example number a template ships with. The rules here keep the first kind and drop the
@@ -48,6 +50,10 @@ _CREDIT = re.compile(
 
 
 def is_mobile(value: str) -> bool:
+    """بررسیِ اینکه «mobile» (خروجی True/False)
+
+    ورودی: value؛ خروجی: bool.
+    """
     try:
         return nz.normalize_phone(value).kind == "mobile"
     except nz.NormalizationError:
@@ -76,10 +82,21 @@ def is_placeholder_phone(value: str) -> bool:
 
 
 def email_domain(address: str) -> str:
+    """تابعِ «email domain»
+
+    ورودی: address؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: is_free_mail, same_site_domain.
+    """
     return address.rsplit("@", 1)[-1].lower()
 
 
 def is_free_mail(address: str) -> bool:
+    """بررسیِ اینکه «free mail» (خروجی True/False)
+
+    ورودی: address؛ خروجی: bool.
+    فراخوانی می‌کند: email_domain.
+    فراخوانی‌شده از: همین فایل: email_ok؛ فایل‌های دیگر: growth_engine/crawler/services/repair.py.
+    """
     return email_domain(address) in FREE_MAIL
 
 
@@ -90,6 +107,11 @@ def looks_like_agency_mail(address: str) -> bool:
 
 
 def _registrable(host: str) -> str:
+    """تابعِ «registrable»
+
+    ورودی: host؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: same_site_domain, own_handle.
+    """
     host = (host or "").lower().strip(".")
     if host.startswith("www."):
         host = host[4:]
@@ -100,6 +122,13 @@ def _registrable(host: str) -> str:
 
 
 def same_site_domain(address: str, site_host: str) -> bool:
+    """تابعِ «same site domain»
+
+    ورودی: address, site_host؛ خروجی: bool.
+    فراخوانی می‌کند: _registrable, email_domain.
+    فراخوانی‌شده از: همین فایل: email_ok؛ فایل‌های دیگر:
+    growth_engine/crawler/engine/sources/directory.py.
+    """
     return bool(site_host) and _registrable(email_domain(address)) == _registrable(site_host)
 
 
@@ -185,6 +214,10 @@ _TG_HANDLE = re.compile(r"[a-z][a-z0-9_]{4,31}")
 
 
 def handle_of(value: str) -> str:
+    """مدیریتِ «of»
+
+    ورودی: value؛ خروجی: str.
+    """
     return (value or "").strip().split("?")[0].rstrip("/").rsplit("/", 1)[-1].lstrip("@").lower()
 
 

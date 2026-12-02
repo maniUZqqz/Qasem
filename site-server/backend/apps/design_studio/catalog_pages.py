@@ -19,6 +19,10 @@ DEFAULTS = {"page_size": "A4", "orientation": "portrait", "bleed": 3.0, "margin"
 
 
 def page_geometry(settings: dict) -> tuple[float, float, float]:
+    """تابعِ «page geometry»
+
+    ورودی: settings؛ خروجی: tuple[float, float, float].
+    """
     w, h = scene.PAGE_SIZES.get(settings.get("page_size"), scene.PAGE_SIZES["A4"])
     if settings.get("orientation") == "landscape":
         w, h = h, w
@@ -26,8 +30,17 @@ def page_geometry(settings: dict) -> tuple[float, float, float]:
 
 
 class Ctx:
+    """زمینهٔ ساختِ صفحه‌های کاتالوگ (اندازه، پالت، واحد، قیمت/متنِ محلی).
+
+    متدها: cw, T, price.
+    """
     def __init__(self, settings: dict, kit: dict, products: dict[int, dict], store_name: str, contacts: list[dict], *, toc: list | None = None,
                  total: int = 1, has_logo: bool = False):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: settings, kit, products, store_name, contacts, toc=None, total=1, has_logo=False.
+        فراخوانی می‌کند: page_geometry.
+        """
         self.s = {**DEFAULTS, **(settings or {})}
         self.W, self.H, self.bleed = page_geometry(self.s)
         self.u = min(self.W, self.H) / 210.0
@@ -45,12 +58,24 @@ class Ctx:
 
     @property
     def cw(self) -> float:
+        """ویژگیِ محاسبه‌شدهٔ «cw» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: float.
+        """
         return self.W - 2 * self.m
 
     def T(self, text) -> str:
+        """تابعِ «t»
+
+        ورودی: text؛ خروجی: str.
+        """
         return typeset.digits(text, self.digits)
 
     def price(self, p: dict) -> str:
+        """تابعِ «price»
+
+        ورودی: p؛ خروجی: str.
+        """
         if not self.s.get("show_prices", True):
             return ""
         return typeset.price_text(p.get("price"), p.get("currency", "IRT"), self.digits, self.s.get("zero_price_label", "رایگان"))
@@ -59,6 +84,11 @@ class Ctx:
 # ───────────────────────────── اجزای مشترک
 
 def _footer(c: Ctx, els: list, dark: bool = False) -> None:
+    """تابعِ «footer»
+
+    ورودی: c, els, dark=False؛ خروجی: None.
+    فراخوانی‌شده از: همین فایل: toc, text_page, steps_page, divider….
+    """
     pal, u = c.pal, c.u
     y = c.H - c.m - 4.5 * u
     col = "#ffffff" if dark else pal["muted"]
@@ -85,6 +115,10 @@ def _heading(c: Ctx, els: list, title: str, kicker: str = "", dark: bool = False
 
 
 def _logo_tile(c: Ctx, els: list, x: float, y: float, size: float, *, id: str = "logo") -> None:
+    """تابعِ «logo tile»
+
+    ورودی: c, els, x, y, size, id='logo'؛ خروجی: None.
+    """
     if not c.has_logo:
         return
     u = c.u
@@ -104,6 +138,11 @@ def _pill(c: Ctx, els: list, id: str, x: float, y: float, text: str, *, size: fl
 
 
 def _placeholder(c: Ctx, els: list, id: str, x: float, y: float, w: float, h: float, label: str, radius: float) -> None:
+    """تابعِ «placeholder»
+
+    ورودی: c, els, id, x, y, w, h, label…؛ خروجی: None.
+    فراخوانی‌شده از: همین فایل: _product_image.
+    """
     pal = c.pal
     els.append(scene.rect(id, x, y, w, h, gradient(135, (0, pal["light"], 1), (1, pal["accent"], 1)), radius=radius))
     els.append(scene.text(id + "-ch", x, y, w, h, (label or "؟")[:1], font=c.hf, weight=800, size=min(w, h) * 0.45, color=pal["primary"], align="center", valign="middle",
@@ -111,6 +150,12 @@ def _placeholder(c: Ctx, els: list, id: str, x: float, y: float, w: float, h: fl
 
 
 def _product_image(c: Ctx, els: list, id: str, p: dict, x, y, w, h, radius) -> None:
+    """تابعِ «product image»
+
+    ورودی: c, els, id, p, x, y, w, h…؛ خروجی: None.
+    فراخوانی می‌کند: _placeholder.
+    فراخوانی‌شده از: همین فایل: grid, price_list.
+    """
     ref = (p.get("images") or [""])[0]
     if ref:
         els.append(scene.image(id, x, y, w, h, ref, radius=radius, role="product-image", alt=p.get("name", "")))
@@ -119,6 +164,11 @@ def _product_image(c: Ctx, els: list, id: str, p: dict, x, y, w, h, radius) -> N
 
 
 def _pids(spec: dict, c: Ctx) -> list[dict]:
+    """تابعِ «pids»
+
+    ورودی: spec, c؛ خروجی: list[dict].
+    فراخوانی‌شده از: همین فایل: grid, hero, price_list.
+    """
     out = []
     for pid in spec.get("products") or []:
         try:
@@ -133,6 +183,11 @@ def _pids(spec: dict, c: Ctx) -> list[dict]:
 # ───────────────────────────── جلد
 
 def cover(spec: dict, c: Ctx) -> dict:
+    """صفحهٔ «جلد» کاتالوگ (لوگو، عنوان).
+
+    ورودی: spec, c؛ خروجی: dict.
+    فراخوانی می‌کند: _logo_tile.
+    """
     pal, u, W, H, m = c.pal, c.u, c.W, c.H, c.m
     els: list[dict] = []
     bg = gradient(150, (0, pal["secondary"], 1), (1, colors.darken(pal["primary"], 0.1), 1))
@@ -162,6 +217,11 @@ def cover(spec: dict, c: Ctx) -> dict:
 # ───────────────────────────── فهرست
 
 def toc(spec: dict, c: Ctx) -> dict:
+    """تابعِ «toc»
+
+    ورودی: spec, c؛ خروجی: dict.
+    فراخوانی می‌کند: _heading, _footer.
+    """
     pal, u = c.pal, c.u
     els: list[dict] = []
     y = _heading(c, els, spec.get("title") or "فهرست مطالب", kicker=c.store_name)
@@ -185,6 +245,11 @@ def toc(spec: dict, c: Ctx) -> dict:
 # ───────────────────────────── صفحهٔ متن و گام‌ها و جداکننده
 
 def text_page(spec: dict, c: Ctx) -> dict:
+    """صفحهٔ متنیِ کاتالوگ (مثل «دربارهٔ ما»).
+
+    ورودی: spec, c؛ خروجی: dict.
+    فراخوانی می‌کند: _heading, _footer.
+    """
     pal, u = c.pal, c.u
     els: list[dict] = []
     y = _heading(c, els, spec.get("title") or "دربارهٔ ما", kicker=spec.get("kicker", ""))
@@ -207,6 +272,11 @@ def text_page(spec: dict, c: Ctx) -> dict:
 
 
 def steps_page(spec: dict, c: Ctx) -> dict:
+    """صفحهٔ «گام‌ها/روند» کاتالوگ.
+
+    ورودی: spec, c؛ خروجی: dict.
+    فراخوانی می‌کند: _heading, _footer.
+    """
     pal, u = c.pal, c.u
     els: list[dict] = []
     y = _heading(c, els, spec.get("title") or "گام‌ها", kicker=spec.get("kicker", ""))
@@ -229,6 +299,11 @@ def steps_page(spec: dict, c: Ctx) -> dict:
 
 
 def divider(spec: dict, c: Ctx) -> dict:
+    """تابعِ «divider»
+
+    ورودی: spec, c؛ خروجی: dict.
+    فراخوانی می‌کند: _footer.
+    """
     pal, u = c.pal, c.u
     els = [scene.ellipse("deco1", -c.W * 0.3, c.H * 0.45, c.W * 0.9, c.W * 0.9, "#ffffff", opacity=0.06, role="decor"),
            scene.rect("bar", c.W - c.m - 30 * u, c.H * 0.42, 30 * u, 1.6 * u, pal["accent"], radius=0.8 * u),
@@ -241,6 +316,11 @@ def divider(spec: dict, c: Ctx) -> dict:
 # ───────────────────────────── شبکه
 
 def grid(spec: dict, c: Ctx) -> dict:
+    """صفحهٔ کاتالوگِ «شبکه‌ای»: محصول‌ها در جدولِ ردیف/ستون؛ خروجی توصیفِ عناصرِ طراحی.
+
+    ورودی: spec, c؛ خروجی: dict.
+    فراخوانی می‌کند: _pids, _heading, _footer, _product_image, _pill.
+    """
     pal, u = c.pal, c.u
     els: list[dict] = []
     items = _pids(spec, c)
@@ -285,6 +365,11 @@ def grid(spec: dict, c: Ctx) -> dict:
 # ───────────────────────────── محصولِ ویژه
 
 def hero(spec: dict, c: Ctx) -> dict:
+    """صفحهٔ کاتالوگِ «هیرو»: یک محصولِ بزرگ با عنوان و پاورقی.
+
+    ورودی: spec, c؛ خروجی: dict.
+    فراخوانی می‌کند: _pids, _footer.
+    """
     pal, u, W, H, m = c.pal, c.u, c.W, c.H, c.m
     els: list[dict] = []
     items = _pids({"products": [spec.get("product")]}, c)
@@ -347,6 +432,11 @@ def hero(spec: dict, c: Ctx) -> dict:
 # ───────────────────────────── فهرستِ قیمت
 
 def price_list(spec: dict, c: Ctx) -> dict:
+    """صفحهٔ «فهرستِ قیمت» کاتالوگ.
+
+    ورودی: spec, c؛ خروجی: dict.
+    فراخوانی می‌کند: _pids, _heading, _footer, _product_image.
+    """
     pal, u = c.pal, c.u
     els: list[dict] = []
     items = _pids(spec, c)
@@ -386,6 +476,11 @@ def price_list(spec: dict, c: Ctx) -> dict:
 # ───────────────────────────── لوک‌بوک
 
 def lookbook(spec: dict, c: Ctx) -> dict:
+    """صفحهٔ «لوک‌بوک»: تصویرِ بزرگ با متن.
+
+    ورودی: spec, c؛ خروجی: dict.
+    فراخوانی می‌کند: _heading, _footer.
+    """
     pal, u, W, H, m = c.pal, c.u, c.W, c.H, c.m
     els: list[dict] = []
     refs = [r for r in (spec.get("images") or []) if r][:5]
@@ -394,6 +489,10 @@ def lookbook(spec: dict, c: Ctx) -> dict:
         return {"bg": pal["bg"], "elements": els}
 
     def cap(i: int, x: float, y: float, w: float, h: float) -> None:
+        """تابعِ «cap»
+
+        ورودی: i, x, y, w, h؛ خروجی: None.
+        """
         t = caps[i] if i < len(caps) else ""
         if t:
             els.append(scene.rect(f"cap{i}-shade", x, y + h - 14 * u, w, 14 * u, gradient(90, (0, "#000000", 0.0), (1, "#000000", 0.65)), radius=[0, 0, 2.5 * u, 2.5 * u], role="decor"))
@@ -434,6 +533,11 @@ def lookbook(spec: dict, c: Ctx) -> dict:
 # ───────────────────────────── پشتِ جلد
 
 def back(spec: dict, c: Ctx) -> dict:
+    """تابعِ «back»
+
+    ورودی: spec, c؛ خروجی: dict.
+    فراخوانی می‌کند: _logo_tile.
+    """
     pal, u, W, H, m = c.pal, c.u, c.W, c.H, c.m
     els = [scene.ellipse("deco1", -W * 0.2, -H * 0.1, W * 0.8, W * 0.8, pal["primary"], opacity=0.30, role="decor"),
            scene.ellipse("deco2", W * 0.5, H * 0.65, W * 0.9, W * 0.9, pal["accent"], opacity=0.07, role="decor")]

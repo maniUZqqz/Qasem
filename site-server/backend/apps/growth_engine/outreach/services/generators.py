@@ -1,4 +1,6 @@
-"""Message generators: how the body of a message is produced for a lead.
+"""مولدهای پیام: بدنهٔ پیام برای یک سرنخ چطور ساخته می‌شود.
+
+Message generators: how the body of a message is produced for a lead.
 
 Today there is exactly one, ``placeholder`` (the author's text with ``{city}`` style placeholders filled in).
 The registry is the hook for a later AI writer: it registers a generator under its own name, a template names it
@@ -15,23 +17,39 @@ from . import rendering
 
 @dataclass
 class Generated:
+    """ساختارِ دادهٔ «Generated» (dataclass)"""
     body: str
     subject: str = ""
     warnings: list[str] = field(default_factory=list)
 
 
 class MessageGenerator(Protocol):
+    """کلاسِ «MessageGenerator»
+
+    متدها: generate.
+    """
     name: str
     label: str
 
+    # تولید (متدِ «generate»)
+    #
+    # ورودی: template, lead, channel=None؛ خروجی: Generated.
     def generate(self, template, lead, channel: str | None = None) -> Generated: ...
 
 
 class PlaceholderGenerator:
+    """مولدِ پیامِ ساده که قالب را با جای‌نگهدارها پر می‌کند (بدونِ هوش مصنوعی).
+
+    متدها: generate.
+    """
     name = "placeholder"
     label = "قالبِ ثابت با جاگذار"
 
     def generate(self, template, lead, channel: str | None = None) -> Generated:
+        """تولید (متدِ «generate»)
+
+        ورودی: template, lead, channel=None؛ خروجی: Generated.
+        """
         from apps.growth_engine.compliance.models import GrowthSettings
 
         values = rendering.lead_values(lead, GrowthSettings.load())
@@ -44,6 +62,10 @@ _REGISTRY: dict[str, MessageGenerator] = {}
 
 
 def register(generator: MessageGenerator) -> None:
+    """ثبت (متدِ «register»)
+
+    ورودی: generator؛ خروجی: None.
+    """
     _REGISTRY[generator.name] = generator
 
 
@@ -53,6 +75,10 @@ def get(name: str) -> MessageGenerator:
 
 
 def names() -> list[str]:
+    """تابعِ «names»
+
+    خروجی: list[str].
+    """
     return list(_REGISTRY)
 
 

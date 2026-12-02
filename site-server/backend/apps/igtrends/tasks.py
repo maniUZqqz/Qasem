@@ -1,3 +1,9 @@
+"""تسک‌های Celery ترندهای اینستاگرام: auto_scan (اسکنِ خودکار) و sync (همگام‌سازیِ نتایجِ نود)؛
+زمان‌بندی در config/settings.py.
+
+شامل: توابع: auto_scan, sync.
+استفاده‌کننده‌ها: config/settings.py.
+"""
 from celery import shared_task
 
 

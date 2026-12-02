@@ -1,4 +1,7 @@
-"""Public business directories (listing sites) as a source - only ones whose robots.txt allows it, only their public listing data.
+"""منبعِ دایرکتوری‌های عمومیِ کسب‌وکار؛ فقط جاهایی که robots.txt اجازه می‌دهد و فقط داده‌های عمومیِ
+فهرست.
+
+Public business directories (listing sites) as a source - only ones whose robots.txt allows it, only their public listing data.
 
 Three adapters:
 
@@ -46,6 +49,11 @@ _SHAPE = re.compile(r"\d+")
 
 
 def _digits(s: str) -> str:
+    """تابعِ «digits»
+
+    ورودی: s؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: parse_badanfit_cards.
+    """
     return nz.to_ascii_digits(s or "")
 
 
@@ -93,6 +101,11 @@ def unsupported_cities(spec: dict) -> list[str]:
 
 
 def _round_robin(groups: list[list[TaskSpec]]) -> list[TaskSpec]:
+    """گردکردنِ «robin»
+
+    ورودی: groups؛ خروجی: list[TaskSpec].
+    فراخوانی‌شده از: همین فایل: plan.
+    """
     out: list[TaskSpec] = []
     for i in range(max((len(g) for g in groups), default=0)):
         out += [g[i] for g in groups if i < len(g)]
@@ -100,6 +113,12 @@ def _round_robin(groups: list[list[TaskSpec]]) -> list[TaskSpec]:
 
 
 def _list_task(directory: str, city: str, slug: str, kind: str, area: str, wanted: list[str] | None = None) -> TaskSpec:
+    """فهرستِ «task»
+
+    ورودی: directory, city, slug, kind, area, wanted=None؛ خروجی: TaskSpec.
+    فراخوانی می‌کند: _types_for_badan.
+    فراخوانی‌شده از: همین فایل: plan؛ آزمون‌ها.
+    """
     url = f"{BADANFIT}/gym-hub.php?city={slug}&type={kind}" + (f"&area={area}" if area else "")
     return TaskSpec(source=SOURCE, kind="list", key=f"dir:{url}", priority=24, label=f"بدن‌فیت: {city} · {kind}" + (f" · {area}" if area else ""),
                     params={"url": url, "directory": directory, "city": city, "dtype": kind, "types": _types_for_badan(kind, wanted)})
@@ -114,6 +133,12 @@ def _types_for_badan(kind: str, wanted: list[str] | None = None) -> list[str]:
 
 
 def parse_badanfit_cards(html: str, base: str) -> list[dict]:
+    """تجزیهٔ «badanfit cards»
+
+    ورودی: html, base؛ خروجی: list[dict].
+    فراخوانی می‌کند: _digits.
+    فراخوانی‌شده از: همین فایل: _list؛ آزمون‌ها.
+    """
     soup = BeautifulSoup(html, "html.parser")
     cards = []
     for a in soup.select("a.gym-card"):
@@ -158,6 +183,11 @@ def detail_links(html: str, page_url: str) -> list[str]:
 
 
 def _geo_of(node: dict) -> tuple[float | None, float | None]:
+    """تابعِ «geo of»
+
+    ورودی: node؛ خروجی: tuple[float | None, float | None].
+    فراخوانی‌شده از: همین فایل: parse_detail.
+    """
     geo = node.get("geo") if isinstance(node.get("geo"), dict) else {}
     try:
         return float(geo.get("latitude")), float(geo.get("longitude"))
@@ -166,6 +196,10 @@ def _geo_of(node: dict) -> tuple[float | None, float | None]:
 
 
 def _address_of(node: dict) -> tuple[str, str]:
+    """تابعِ «address of»
+
+    ورودی: node؛ خروجی: tuple[str, str].
+    """
     addr = node.get("address")
     if isinstance(addr, dict):
         return nz.normalize_text(str(addr.get("streetAddress") or "")), nz.normalize_text(str(addr.get("addressLocality") or ""))
@@ -235,6 +269,12 @@ def parse_detail(html: str, url: str, *, directory: str, types: list[str], city:
 
 
 def execute(task, ctx: SourceContext) -> dict:
+    """اجرای (متدِ «execute»)
+
+    ورودی: task, ctx؛ خروجی: dict.
+    خطا: TaskFailed.
+    فراخوانی می‌کند: _list, _detail.
+    """
     if task.params.get("directory") == coaches.DIRECTORY:
         return coaches.execute(task, ctx)
     if task.kind == "list":
@@ -245,6 +285,11 @@ def execute(task, ctx: SourceContext) -> dict:
 
 
 def _fetch(ctx: SourceContext, url: str):
+    """دریافت (متدِ «fetch»)
+
+    ورودی: ctx, url؛ خروجی: result.
+    خطا: TaskFailed.
+    """
     result = ctx.web.page(url)
     if result.outcome in (sh.ROBOTS_BLOCKED, sh.ROBOTS_UNAVAILABLE):
         ctx.log("warn", f"{urlsplit(url).hostname}: robots.txt اجازهٔ خواندن نمی‌دهد؛ رد شد.")
@@ -255,6 +300,11 @@ def _fetch(ctx: SourceContext, url: str):
 
 
 def _list(task, ctx: SourceContext) -> dict:
+    """صفحهٔ فهرستِ یک دایرکتوری (مثل بدن‌فیت) را می‌خواند و لینکِ جزئیاتِ کارت‌ها را بیرون می‌کشد.
+
+    ورودی: task, ctx؛ خروجی: dict.
+    فراخوانی می‌کند: _fetch, detail_links, parse_badanfit_cards.
+    """
     p = task.params
     url = p["url"]
     result = _fetch(ctx, url)
@@ -287,6 +337,11 @@ def _list(task, ctx: SourceContext) -> dict:
 
 
 def _detail(task, ctx: SourceContext) -> dict:
+    """تابعِ «detail»
+
+    ورودی: task, ctx؛ خروجی: dict.
+    فراخوانی می‌کند: _fetch, parse_detail.
+    """
     p = task.params
     result = _fetch(ctx, p["url"])
     found = parse_detail(result.text, result.final_url or p["url"], directory=p.get("directory", "generic"), types=list(p.get("types") or []), city=p.get("city", ""))

@@ -9,15 +9,26 @@ from apps.ideabank import demo
 
 
 class Command(BaseCommand):
+    """دستورِ manage.py ideabank_demo: ایده‌های نمونه برای یک فروشگاه می‌سازد."""
     help = "ایده‌های نمونه برای چغر از روی واقعیت‌های برند"
 
     def add_arguments(self, parser):
+        """تعریفِ گزینه‌های خطِ فرمانِ دستور
+
+        ورودی: parser.
+        """
         parser.add_argument("--store", type=int, default=0, help="شناسهٔ فروشگاه (پیش‌فرض: فروشگاهِ ساختگیِ چغر بدونِ دیتابیس)")
         parser.add_argument("--ai", action="store_true", help="اول هوش مصنوعی را امتحان کن")
         parser.add_argument("--save", action="store_true", help="ایده‌ها را در بانکِ فروشگاه ذخیره کن (نیازِ --store)")
         parser.add_argument("--count", type=int, default=8)
 
     def handle(self, *args, **opts):
+        """منطقِ اصلیِ دستورِ manage.py
+
+        ورودی: *args, **opts.
+        مدل‌ها ⇐ خواندن: Store.
+        خطا: SystemExit.
+        """
         store = None
         if opts["store"]:
             from apps.stores.models import Store

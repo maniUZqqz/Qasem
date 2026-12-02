@@ -1,4 +1,7 @@
-"""Clean up what earlier runs of the finder left behind (wrong-city leads, filler / personal contact values, city spellings).
+"""دستورِ پاک‌سازیِ آنچه اجراهای قدیمیِ یابنده جا گذاشته‌اند (سرنخ‌های شهرِ غلط، مقدارهای
+پرکننده/شخصی، املای شهرها).
+
+Clean up what earlier runs of the finder left behind (wrong-city leads, filler / personal contact values, city spellings).
 
     python manage.py crawl_repair              # a dry run: only says what it would do
     python manage.py crawl_repair --apply      # does it
@@ -15,12 +18,21 @@ from apps.growth_engine.crawler.services import repair
 
 
 class Command(BaseCommand):
+    """دستورِ manage.py crawl_repair: سرنخ‌های ساخته‌شده از خزنده را بازبینی و اصلاح می‌کند."""
     help = "Repair the leads of earlier finder runs (dry run unless --apply)."
 
     def add_arguments(self, parser):
+        """تعریفِ گزینه‌های خطِ فرمانِ دستور
+
+        ورودی: parser.
+        """
         parser.add_argument("--apply", action="store_true", help="write the changes (default: only report)")
         parser.add_argument("--limit", type=int, help="look at the first N leads only")
 
     def handle(self, *args, **opts):
+        """منطقِ اصلیِ دستورِ manage.py
+
+        ورودی: *args, **opts.
+        """
         out = repair.run(apply=bool(opts["apply"]), limit=opts.get("limit"))
         self.stdout.write(("APPLIED" if out["applied"] else "DRY RUN") + "\n" + json.dumps(out, ensure_ascii=False, indent=2))

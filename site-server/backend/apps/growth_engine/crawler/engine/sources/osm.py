@@ -1,4 +1,6 @@
-"""OpenStreetMap through Overpass (tags per business type) with Nominatim as the fallback.
+"""منبعِ OpenStreetMap از راه Overpass (برچسب برای هر نوعِ کسب‌وکار) با Nominatim به‌عنوان جایگزین.
+
+OpenStreetMap through Overpass (tags per business type) with Nominatim as the fallback.
 
 Why it is the backbone: it is free, its data licence (ODbL) allows this use, and a mapped business carries a real name, a real
 position and - when the mapper wrote them - phone, website, Instagram and opening hours. Nothing is guessed from it.
@@ -51,6 +53,10 @@ WHATSAPP_TAGS = ("contact:whatsapp", "whatsapp")
 
 
 def plan(spec: dict) -> list[TaskSpec]:
+    """تابعِ «plan»
+
+    ورودی: spec؛ خروجی: list[TaskSpec].
+    """
     types = [t for t in spec.get("business_types", []) if presets.get_type(t) and presets.get_type(t).osm]
     if not types:
         return []
@@ -73,6 +79,10 @@ def plan(spec: dict) -> list[TaskSpec]:
 
 
 def area_id(place: dict) -> int | None:
+    """شناسهٔ «area»
+
+    ورودی: place؛ خروجی: int | None.
+    """
     if place.get("osm_type") == "relation":
         return _RELATION_AREA + int(place["osm_id"])
     if place.get("osm_type") == "way":
@@ -81,6 +91,11 @@ def area_id(place: dict) -> int | None:
 
 
 def selectors_for(types: list[str]) -> list[tuple[str, str]]:
+    """تابعِ «selectors for»
+
+    ورودی: types؛ خروجی: list[tuple[str, str]].
+    فراخوانی‌شده از: همین فایل: execute؛ آزمون‌ها.
+    """
     seen: list[tuple[str, str]] = []
     for key in types:
         bt = presets.get_type(key)
@@ -93,6 +108,11 @@ def selectors_for(types: list[str]) -> list[tuple[str, str]]:
 
 
 def build_query(selectors: list[tuple[str, str]], place: dict, limit: int, *, use_area: bool = True) -> str:
+    """ساختنِ «query»
+
+    ورودی: selectors, place, limit, use_area=True؛ خروجی: str.
+    فراخوانی می‌کند: area_id.
+    """
     area = area_id(place) if use_area else None
     south, north, west, east = (float(x) for x in place["bbox"])
     scope = "(area.a)" if area else f"({south:.6f},{west:.6f},{north:.6f},{east:.6f})"
@@ -105,6 +125,10 @@ def build_query(selectors: list[tuple[str, str]], place: dict, limit: int, *, us
 
 
 def _first(tags: dict, names: tuple[str, ...]) -> list[str]:
+    """تابعِ «first»
+
+    ورودی: tags, names؛ خروجی: list[str].
+    """
     out: list[str] = []
     for name in names:
         out.extend(nz.split_multi(tags.get(name)))
@@ -112,6 +136,10 @@ def _first(tags: dict, names: tuple[str, ...]) -> list[str]:
 
 
 def _address(tags: dict) -> str:
+    """تابعِ «address»
+
+    ورودی: tags؛ خروجی: str.
+    """
     if tags.get("addr:full"):
         return nz.normalize_text(tags["addr:full"])[:400]
     parts = []
@@ -124,6 +152,11 @@ def _address(tags: dict) -> str:
 
 
 def parse_elements(elements: list, *, city: str, allowed: list[str]) -> list[Found]:
+    """عنصرهای پاسخِ Overpass را به یافته‌های (Found) مجاز برای شهر تبدیل می‌کند.
+
+    ورودی: elements, city, allowed؛ خروجی: list[Found].
+    فراخوانی می‌کند: _first, _address.
+    """
     out: list[Found] = []
     for el in elements:
         if not isinstance(el, dict):
@@ -154,6 +187,12 @@ def parse_elements(elements: list, *, city: str, allowed: list[str]) -> list[Fou
 
 
 def _geocode(ctx: SourceContext, city: str, country: str) -> dict:
+    """تابعِ «geocode»
+
+    ورودی: ctx, city, country؛ خروجی: dict.
+    خطا: TaskFailed، RetryLater.
+    فراخوانی‌شده از: همین فایل: execute, _execute_nominatim.
+    """
     try:
         ctx.web.budget.check()
         return geo.geocode(ctx.web.fetcher, city, country)
@@ -164,6 +203,13 @@ def _geocode(ctx: SourceContext, city: str, country: str) -> dict:
 
 
 def _overpass(ctx: SourceContext, query: str) -> list:
+    """پرس‌وجو را به سرورهای Overpass می‌فرستد و در شلوغی سرورِ بعدی را امتحان می‌کند؛ همه ناپاسخ ⇒
+    RetryLater.
+
+    ورودی: ctx, query؛ خروجی: list.
+    خطا: RetryLater.
+    فراخوانی‌شده از: همین فایل: execute.
+    """
     last = ""
     for endpoint in ENDPOINTS:
         if ctx.stop():
@@ -190,6 +236,14 @@ def _overpass(ctx: SourceContext, query: str) -> list:
 
 
 def execute(task, ctx: SourceContext) -> dict:
+    """منبعِ OSM: شهر را مکان‌یابی، پرس‌وجو را می‌سازد، Overpass یا Nominatim را اجرا و یافته‌ها را
+    برمی‌گرداند.
+
+    ورودی: task, ctx؛ خروجی: dict.
+    خطا: TaskFailed.
+    فراخوانی می‌کند: _geocode, selectors_for, parse_elements, _execute_nominatim, _overpass,
+    build_query….
+    """
     p = task.params
     if task.kind == "nominatim":
         return _execute_nominatim(task, ctx)
@@ -219,6 +273,13 @@ def execute(task, ctx: SourceContext) -> dict:
 
 
 def _execute_nominatim(task, ctx: SourceContext) -> dict:
+    """جست‌وجوی مکان‌ها از طریقِ Nominatim (OpenStreetMap)؛ ناپاسخی ⇒ RetryLater.
+
+    ورودی: task, ctx؛ خروجی: dict.
+    خطا: RetryLater.
+    فراخوانی می‌کند: _geocode, _first, _f.
+    فراخوانی‌شده از: همین فایل: execute.
+    """
     p = task.params
     city, types, country = p["city"], list(p.get("types") or []), p.get("country") or "IR"
     place = _geocode(ctx, city, country)
@@ -261,6 +322,10 @@ def _execute_nominatim(task, ctx: SourceContext) -> dict:
 
 
 def _f(v):
+    """تابعِ «f»
+
+    ورودی: v؛ خروجی: None | float(…).
+    """
     try:
         return float(v)
     except (TypeError, ValueError):

@@ -1,4 +1,6 @@
-"""Where does a message go on a given channel? The best matching contact point of the lead, or nothing (with the reason)."""
+"""پیام در یک کانال به کجا می‌رود؟ مناسب‌ترین راهِ تماسِ سرنخ یا هیچ (با دلیل).
+
+Where does a message go on a given channel? The best matching contact point of the lead, or nothing (with the reason)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -13,6 +15,7 @@ from . import SPECS
 
 @dataclass
 class Target:
+    """ساختارِ دادهٔ «Target» (dataclass)"""
     channel: str
     recipient: str  # normalised: form URL / e-mail / 09xxxxxxxxx / the messenger page address
     label: str  # shown to the team
@@ -36,15 +39,28 @@ NO_CHANNEL = ("no_channel", "هیچ راهِ تماسِ فعالی برای ای
 
 
 def _rank(contact: ContactPoint) -> tuple[int, int, int]:
+    """رتبه‌بندی (متدِ «rank»)
+
+    ورودی: contact؛ خروجی: tuple[int, int, int].
+    """
     return (1 if contact.is_primary else 0, contact.confidence or 0, -contact.pk)
 
 
 def _best(contacts) -> ContactPoint | None:
+    """تابعِ «best»
+
+    ورودی: contacts؛ خروجی: ContactPoint | None.
+    فراخوانی‌شده از: همین فایل: resolve.
+    """
     contacts = list(contacts)
     return max(contacts, key=_rank) if contacts else None
 
 
 def _mobile(contact: ContactPoint) -> bool:
+    """تابعِ «mobile»
+
+    ورودی: contact؛ خروجی: bool.
+    """
     try:
         return nz.normalize_phone(contact.value).kind == "mobile"
     except nz.NormalizationError:
@@ -88,6 +104,13 @@ def resolve(lead: Lead, channel: str) -> Target | None:
 
 
 def no_target(channel: str) -> tuple[str, str]:
+    """تابعِ «no target»
+
+    ورودی: channel؛ خروجی: tuple[str, str].
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/outreach/services/preparing.py,
+    growth_engine/outreach/services/campaigns.py, growth_engine/outreach/channels/sms.py (+1)؛
+    آزمون‌ها.
+    """
     return NO_TARGET.get(channel, NO_CHANNEL)
 
 

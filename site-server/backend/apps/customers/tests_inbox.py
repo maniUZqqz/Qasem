@@ -20,7 +20,9 @@ from .models import Conversation, Customer, Message
 
 
 class ChannelTests(TestCase):
+    """مجموعه آزمون‌های «ChannelTests» (11 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         owner = User.objects.create_user("chan-owner", password="x")
         self.store = Store.objects.create(owner=owner, name="فروشگاه کانال")
 
@@ -45,6 +47,7 @@ class ChannelTests(TestCase):
         self.assertNotIn("META_APP_SECRET", row["reason"])
 
     def test_instagram_receives_once_meta_credentials_are_set(self):
+        """آزمون: «instagram receives once meta credentials are set»"""
         from django.test import override_settings
 
         with override_settings(UPMARKET_AI={
@@ -74,9 +77,11 @@ class ChannelTests(TestCase):
         self.assertEqual(channels.get("").key, "WEB")
 
     def test_a_channel_with_no_requirements_is_always_configured(self):
+        """آزمون: «a channel with no requirements is always configured»"""
         self.assertTrue(channels.configured(channels.WEBSITE, self.store))
 
     def test_a_channel_missing_its_token_is_not_configured(self):
+        """آزمون: «a channel missing its token is not configured»"""
         from django.test import override_settings
 
         from django.conf import settings
@@ -113,6 +118,7 @@ class ChannelTests(TestCase):
         self.assertNotIn("SMS_API_KEY", outcome["reason"])
 
     def test_a_message_over_the_channel_limit_is_refused(self):
+        """آزمون: «a message over the channel limit is refused»"""
         from apps.inbox.models import ChannelConnection
 
         ChannelConnection.objects.create(store=self.store, kind="SMS", enabled=True)
@@ -128,13 +134,16 @@ class ChannelTests(TestCase):
 
 
 class InboxOrderTests(TestCase):
+    """مجموعه آزمون‌های «InboxOrderTests» (7 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.owner = User.objects.create_user("inbox-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه صندوق")
         self.client.force_login(self.owner)
         self.url = f"/api/v1/stores/{self.store.pk}/inbox/"
 
     def _thread(self, *, minutes_waiting, state=Conversation.State.HUMAN, channel="WEB"):
+        """تابعِ کمکیِ آزمون: تابعِ «thread»"""
         customer = Customer.objects.create(store=self.store, name=f"م{minutes_waiting}")
         conversation = Conversation.objects.create(
             store=self.store, customer=customer, state=state, channel=channel,
@@ -146,6 +155,7 @@ class InboxOrderTests(TestCase):
         return conversation
 
     def test_the_longest_wait_comes_first(self):
+        """آزمون: «the longest wait comes first»"""
         recent = self._thread(minutes_waiting=2)
         old = self._thread(minutes_waiting=180)
 
@@ -175,29 +185,35 @@ class InboxOrderTests(TestCase):
         self.assertIsNone(rows[0]["waiting_minutes"])
 
     def test_waiting_minutes_is_counted_once_a_person_owes_an_answer(self):
+        """آزمون: «waiting minutes is counted once a person owes an answer»"""
         self._thread(minutes_waiting=45)
         rows = self.client.get(self.url).json()["conversations"]
         self.assertGreaterEqual(rows[0]["waiting_minutes"], 44)
 
     def test_filtering_by_channel(self):
+        """آزمون: «filtering by channel»"""
         self._thread(minutes_waiting=5, channel="WEB")
         self._thread(minutes_waiting=5, channel="TELEGRAM")
         rows = self.client.get(f"{self.url}?channel=telegram").json()["conversations"]
         self.assertEqual(len(rows), 1)
 
     def test_unassigned_is_a_real_state_worth_filtering_for(self):
+        """آزمون: «unassigned is a real state worth filtering for»"""
         self._thread(minutes_waiting=5)
         rows = self.client.get(f"{self.url}?assigned=nobody").json()["conversations"]
         self.assertEqual(len(rows), 1)
 
     def test_the_channel_list_travels_with_the_inbox(self):
+        """آزمون: «the channel list travels with the inbox»"""
         body = self.client.get(self.url).json()
         self.assertTrue(body["channels"])
         self.assertIn("counts", body)
 
 
 class AssignAndTagTests(TestCase):
+    """مجموعه آزمون‌های «AssignAndTagTests» (6 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.owner = User.objects.create_user("assign-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه واگذاری")
         customer = Customer.objects.create(store=self.store, name="مشتری")
@@ -208,6 +224,7 @@ class AssignAndTagTests(TestCase):
         self.base = f"/api/v1/stores/{self.store.pk}/inbox/{self.conversation.pk}"
 
     def test_taking_a_conversation(self):
+        """آزمون: «taking a conversation»"""
         response = self.client.post(
             f"{self.base}/assign/", {"username": "me"}, content_type="application/json",
         )
@@ -216,6 +233,7 @@ class AssignAndTagTests(TestCase):
         self.assertEqual(self.conversation.assigned_to, self.owner)
 
     def test_handing_it_to_a_colleague(self):
+        """آزمون: «handing it to a colleague»"""
         colleague = User.objects.create_user("colleague", password="x")
         Membership.objects.create(
             store=self.store, user=colleague, role=Membership.Role.SUPPORT,
@@ -227,6 +245,7 @@ class AssignAndTagTests(TestCase):
         self.assertEqual(response.status_code, 200)
 
     def test_assigning_to_someone_outside_the_shop_is_refused(self):
+        """آزمون: «assigning to someone outside the shop is refused»"""
         User.objects.create_user("outsider", password="x")
         response = self.client.post(
             f"{self.base}/assign/", {"username": "outsider"},
@@ -236,6 +255,7 @@ class AssignAndTagTests(TestCase):
         self.assertEqual(response.json()["error"]["code"], "not_a_member")
 
     def test_putting_it_back(self):
+        """آزمون: «putting it back»"""
         self.conversation.assigned_to = self.owner
         self.conversation.save()
         self.client.post(f"{self.base}/assign/", {}, content_type="application/json")
@@ -243,6 +263,7 @@ class AssignAndTagTests(TestCase):
         self.assertIsNone(self.conversation.assigned_to)
 
     def test_tags_are_deduplicated_and_capped(self):
+        """آزمون: «tags are deduplicated and capped»"""
         response = self.client.post(
             f"{self.base}/tags/",
             {"tags": ["فوری", "فوری", "  ", "پیگیری"]},
@@ -251,6 +272,7 @@ class AssignAndTagTests(TestCase):
         self.assertEqual(response.json()["tags"], ["فوری", "پیگیری"])
 
     def test_tags_must_be_a_list(self):
+        """آزمون: «tags must be a list»"""
         response = self.client.post(
             f"{self.base}/tags/", {"tags": "فوری"}, content_type="application/json",
         )
@@ -258,7 +280,9 @@ class AssignAndTagTests(TestCase):
 
 
 class ReplyTests(TestCase):
+    """مجموعه آزمون‌های «ReplyTests» (5 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.owner = User.objects.create_user("reply-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="فروشگاه پاسخ")
         customer = Customer.objects.create(store=self.store, name="مشتری")
@@ -269,6 +293,7 @@ class ReplyTests(TestCase):
         self.url = f"/api/v1/stores/{self.store.pk}/inbox/{self.conversation.pk}/reply/"
 
     def test_a_reply_is_recorded_and_delivered(self):
+        """آزمون: «a reply is recorded and delivered»"""
         response = self.client.post(
             self.url, {"text": "سلام، فردا ارسال می‌شود"},
             content_type="application/json",
@@ -305,12 +330,14 @@ class ReplyTests(TestCase):
         self.assertEqual(self.conversation.assigned_to, self.owner)
 
     def test_an_empty_reply_is_refused(self):
+        """آزمون: «an empty reply is refused»"""
         response = self.client.post(
             self.url, {"text": "   "}, content_type="application/json",
         )
         self.assertEqual(response.status_code, 400)
 
     def test_a_stranger_cannot_reply(self):
+        """آزمون: «a stranger cannot reply»"""
         stranger = User.objects.create_user("reply-stranger", password="x")
         self.client.force_login(stranger)
         response = self.client.post(

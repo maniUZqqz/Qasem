@@ -26,11 +26,21 @@ TEMPLATES.update({k: dict(v, group='ad') for k, v in AD_TEMPLATES.items()})
 
 
 def _sentences(text):
+    """تابعِ «sentences»
+
+    ورودی: text؛ خروجی: parts.
+    """
     parts = [p.strip() for p in re.split(r'[.!؟?\n]+', text or '') if len(p.strip()) > 3]
     return parts
 
 
 def _brief_defaults(brief, reg):
+    """مقدارهای پیش‌فرضِ بریف (جمله‌ها، فراخوان به اقدام، نامِ محصول) را کامل می‌کند.
+
+    ورودی: brief, reg؛ خروجی: b.
+    فراخوانی می‌کند: _sentences.
+    فراخوانی‌شده از: همین فایل: build.
+    """
     b = dict(brief or {})
     b.setdefault('product_name', b.get('name') or 'محصولِ ما')
     b.setdefault('product_asset', reg.default('product').id)
@@ -54,11 +64,24 @@ def _brief_defaults(brief, reg):
 
 
 class _Beats:
+    """ساختارِ بیت‌های زمانیِ قالب.
+
+    متدها: beat.
+    """
     def __init__(self, doc, reg, actor, pid, voice):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: doc, reg, actor, pid, voice.
+        """
         self.doc, self.reg, self.actor, self.pid, self.voice = doc, reg, actor, pid, voice
         self.t = 0.25
 
     def beat(self, motions=(), text=None, shot=None, subject=None, move=None, min_len=0.0, text_delay=0.15):
+        """یک بیتِ زمانیِ تازه (حرکت‌ها، متن، شات، موضوع) به قالب اضافه می‌کند.
+
+        ورودی: motions=(), text=None, shot=None, subject=None, move=None, min_len=0.0, text_delay=0.15؛
+        خروجی: tuple(2).
+        """
         t0 = self.t
         mt = t0
         for m in motions:
@@ -86,6 +109,11 @@ class _Beats:
 
 
 def build(template, brief, reg=None):
+    """سندِ ویدئو را از قالب و بریفِ کاربر می‌سازد (متن‌های پیش‌فرض فارسی).
+
+    ورودی: template, brief, reg=None؛ خروجی: doc | build_ad(…).
+    فراخوانی می‌کند: _brief_defaults.
+    """
     reg = reg or registry()
     if template in AD_TEMPLATES:
         return build_ad(template, brief, reg)

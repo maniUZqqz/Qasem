@@ -1,4 +1,6 @@
-"""Downloading the pictures and videos of posts, highlights and the active story to disk. A mixin for LoginJob that needs no browser:
+"""دانلودِ عکس و ویدئوی پست‌ها، هایلایت‌ها و استوریِ فعال؛ بدونِ مرورگر.
+
+Downloading the pictures and videos of posts, highlights and the active story to disk. A mixin for LoginJob that needs no browser:
 the addresses come from the saved data, the files from Instagram's picture hosts (the way a page loads them). Only what was asked for
 is fetched, a file or a whole job above the limits is skipped, and an address that has expired says so instead of failing in silence."""
 import asyncio
@@ -22,6 +24,10 @@ WHY = {"expired": "آدرس منقضی شده", "too_big": "از سقف حجم �
 
 
 class MediaReader:
+    """دانلودِ رسانه (عکس/ویدئو) پست‌ها.
+
+    متدها: _media_plan, _media, _fetch.
+    """
     def _media_plan(self, username, options):
         """The files to fetch for what he chose, from the saved data. Highlights are never taken without a choice."""
         target, videos = options.get("target"), options.get("videos", True)
@@ -45,6 +51,13 @@ class MediaReader:
         return plan
 
     async def _media(self, username, proxy, options):
+        """رسانه‌های یک حساب را طبقِ برنامه دانلود می‌کند (HTTP).
+
+        ورودی: username, proxy, options.
+        اثر جانبی: درخواستِ شبکه (HTTP).
+        خطا: Fail.
+        فراخوانی می‌کند: self._media_plan, self._fetch.
+        """
         limits, files = Budget(DATA).limits(), fl.Files(DATA)
         self.step("plan", "active")
         plan = self._media_plan(username, options)

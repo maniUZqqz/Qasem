@@ -66,15 +66,29 @@ def price_text(value, currency: str = "IRT", mode: str = "fa", zero_label: str =
 
 @lru_cache(maxsize=256)
 def _ref_font(path: str):
+    """تابعِ «ref font»
+
+    ورودی: path؛ خروجی: ImageFont.truetype(…).
+    فراخوانی‌شده از: همین فایل: _ref_len, metrics.
+    """
     return ImageFont.truetype(path, REF)
 
 
 @lru_cache(maxsize=64)
 def _px_font(path: str, px: int):
+    """تابعِ «px font»
+
+    ورودی: path, px؛ خروجی: ImageFont.truetype(…).
+    فراخوانی‌شده از: همین فایل: draw_line, line_width_px.
+    """
     return ImageFont.truetype(path, max(4, int(px)))
 
 
 def is_rtl(text: str, direction: str = "auto") -> bool:
+    """بررسیِ اینکه «rtl» (خروجی True/False)
+
+    ورودی: text, direction='auto'؛ خروجی: bool.
+    """
     if direction == "rtl":
         return True
     if direction == "ltr":
@@ -84,6 +98,12 @@ def is_rtl(text: str, direction: str = "auto") -> bool:
 
 @lru_cache(maxsize=20000)
 def _ref_len(path: str, text: str, rtl: bool) -> float:
+    """تابعِ «ref len»
+
+    ورودی: path, text, rtl؛ خروجی: float.
+    فراخوانی می‌کند: _ref_font.
+    فراخوانی‌شده از: همین فایل: measure, _split_long, wrap, _truncate….
+    """
     if not text:
         return 0.0
     return float(textlayer._len(_DRAW, text, _ref_font(path), rtl))
@@ -258,6 +278,11 @@ def draw_line(draw: ImageDraw.ImageDraw, x: float, baseline: float, text: str, f
 
 
 def line_width_px(text: str, font: str, weight: int, px_size: float, rtl: bool) -> float:
+    """تابعِ «line width px»
+
+    ورودی: text, font, weight, px_size, rtl؛ خروجی: float.
+    فراخوانی می‌کند: _px_font.
+    """
     f = _px_font(fonts.resolve(font, weight), round(px_size))
     return float(textlayer._len(_DRAW, text, f, rtl))
 

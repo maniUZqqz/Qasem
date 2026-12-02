@@ -1,4 +1,6 @@
-"""The team: who can take a conversation, who gets the next one, how fast they are.
+"""تیم: چه کسی می‌تواند گفتگو بگیرد، گفتگوی بعدی به که می‌رسد و سرعتِ هر نفر.
+
+The team: who can take a conversation, who gets the next one, how fast they are.
 
 Three questions live here and nowhere else, because three views and two Celery
 tasks all ask them and an answer that differs between the inbox and the report
@@ -35,6 +37,12 @@ OPEN_STATES = (Conversation.State.HUMAN, Conversation.State.ESCALATED)
 
 
 def settings_for(store) -> InboxSettings:
+    """تابعِ «settings for»
+
+    ورودی: store؛ خروجی: InboxSettings.
+    مدل‌ها ⇐ نوشتن: InboxSettings.
+    اثر جانبی: نوشتن در دیتابیس.
+    """
     row, _ = InboxSettings.objects.get_or_create(store=store)
     return row
 
@@ -49,11 +57,25 @@ def members(store) -> list[User]:
 
 
 def profile_for(store, user) -> AgentProfile:
+    """تابعِ «profile for»
+
+    ورودی: store, user؛ خروجی: AgentProfile.
+    مدل‌ها ⇐ نوشتن: AgentProfile.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: همین فایل: eligible, transfer, set_status, heartbeat…؛ فایل‌های دیگر:
+    inbox/views_team.py, inbox/views_conversations.py؛ آزمون‌ها.
+    """
     row, _ = AgentProfile.objects.get_or_create(store=store, user=user)
     return row
 
 
 def open_load(store, user) -> int:
+    """بازکردنِ «load»
+
+    ورودی: store, user؛ خروجی: int.
+    مدل‌ها ⇐ خواندن: Conversation.
+    فراخوانی‌شده از: همین فایل: eligible, performance.
+    """
     return Conversation.objects.filter(store=store, assigned_to=user, state__in=OPEN_STATES).count()
 
 
@@ -78,6 +100,11 @@ def eligible(store, conversation: Conversation | None = None, *, only_online: bo
 
 
 def _least_recent(profiles: list[AgentProfile]) -> AgentProfile | None:
+    """تابعِ «least recent»
+
+    ورودی: profiles؛ خروجی: AgentProfile | None.
+    فراخوانی‌شده از: همین فایل: pick.
+    """
     if not profiles:
         return None
     epoch = timezone.now() - timedelta(days=36500)
@@ -170,6 +197,13 @@ def transfer(conversation: Conversation, to_user, *, by, note: str = "") -> None
 
 
 def set_status(store, user, status: str, note: str = "") -> AgentProfile:
+    """تنظیمِ «status»
+
+    ورودی: store, user, status, note=''؛ خروجی: AgentProfile.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: profile_for.
+    فراخوانی‌شده از: فایل‌های دیگر: inbox/views_team.py؛ آزمون‌ها.
+    """
     profile = profile_for(store, user)
     profile.status = status
     profile.status_note = note[:120]

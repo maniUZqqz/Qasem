@@ -58,5 +58,9 @@ def persian_pair(heading: str, body: str, category: str = '') -> tuple[str, str]
 
 
 def label(key: str) -> str:
+    """برچسب‌گذاری (متدِ «label»)
+
+    ورودی: key؛ خروجی: str.
+    """
     from .. import theme
     return theme.FONTS.get(key, {}).get('label', key)

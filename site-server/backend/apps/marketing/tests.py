@@ -1,3 +1,7 @@
+"""آزمون‌های «tests» (Django TestCase)؛ اجرا: manage.py test
+
+شامل: کلاس‌ها: LeadIntakeTests.
+"""
 from django.test import TestCase
 
 from .models import Lead
@@ -12,6 +16,7 @@ VALID = {
 
 
 class LeadIntakeTests(TestCase):
+    """مجموعه آزمون‌های «LeadIntakeTests» (10 تست)"""
     def test_anonymous_can_submit(self):
         """The whole point: no account needed to reach us."""
         res = self.client.post(URL, VALID, content_type="application/json")
@@ -23,6 +28,7 @@ class LeadIntakeTests(TestCase):
         self.assertEqual(lead.status, Lead.Status.NEW)
 
     def test_optional_fields_are_optional(self):
+        """آزمون: «optional fields are optional»"""
         res = self.client.post(URL, VALID, content_type="application/json")
         self.assertEqual(res.status_code, 201)
         lead = Lead.objects.get()
@@ -39,6 +45,7 @@ class LeadIntakeTests(TestCase):
         self.assertEqual(Lead.objects.count(), 0)
 
     def test_bad_email_rejected(self):
+        """آزمون: «bad email rejected»"""
         res = self.client.post(
             URL, {**VALID, "email": "not-an-email"}, content_type="application/json"
         )
@@ -67,6 +74,7 @@ class LeadIntakeTests(TestCase):
         self.assertEqual(lead.notes, "")
 
     def test_attribution_is_captured(self):
+        """آزمون: «attribution is captured»"""
         res = self.client.post(
             URL,
             {
@@ -94,6 +102,7 @@ class LeadIntakeTests(TestCase):
         self.assertEqual(set(lead.utm), {"source"})
 
     def test_ip_and_user_agent_recorded(self):
+        """آزمون: «ip and user agent recorded»"""
         res = self.client.post(
             URL,
             VALID,

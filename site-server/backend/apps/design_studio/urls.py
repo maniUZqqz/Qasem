@@ -1,3 +1,6 @@
+"""مسیرهای URLِ این اپ (به urls اصلی include می‌شود) (اپ «design_studio»).
+استفاده‌کننده‌ها: config/urls.py.
+"""
 from django.urls import path
 
 from . import views

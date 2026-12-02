@@ -1,4 +1,6 @@
-"""The processing node (the GPU computer) as a helper of the crawler.
+"""نودِ پردازش (کامپیوترِ GPU) به‌عنوان کمک‌کارِ خزنده برای کارهای نیازمندِ مرورگر.
+
+The processing node (the GPU computer) as a helper of the crawler.
 
 Three kinds of work can be handed to it, all through the compute queue's *durable* mode (a job waits there while the node is off and
 runs when it is on; nothing is lost and nobody has to click):
@@ -36,6 +38,7 @@ class NodeUnavailable(Exception):
 
 @dataclass
 class Poll:
+    """ساختارِ دادهٔ «Poll» (dataclass)"""
     state: str  # waiting | running | done | failed | cancelled | missing
     message: str = ""
     job: ComputeJob | None = None
@@ -51,6 +54,10 @@ def capable(kind: str) -> bool:
 
 
 def online(kind: str) -> bool:
+    """تابعِ «online»
+
+    ورودی: kind؛ خروجی: bool.
+    """
     try:
         return bool(SV.online_nodes(capability_for(kind)))
     except Exception:  # noqa: BLE001
@@ -67,6 +74,11 @@ def submit(kind: str, payload: dict, *, timeout_s: int, priority: int = 70) -> s
 
 
 def poll(uid: str) -> Poll:
+    """پایشِ دوره‌ای (متدِ «poll»)
+
+    ورودی: uid؛ خروجی: Poll.
+    مدل‌ها ⇐ خواندن: ComputeJob.
+    """
     job = ComputeJob.objects.filter(uid=uid).first()
     if job is None:
         return Poll("missing", "کارِ پردازشی از صف پاک شده بود.")
@@ -83,6 +95,11 @@ def poll(uid: str) -> Poll:
 
 
 def cancel(uid: str) -> None:
+    """لغو (متدِ «cancel»)
+
+    ورودی: uid؛ خروجی: None.
+    مدل‌ها ⇐ خواندن: ComputeJob.
+    """
     job = ComputeJob.objects.filter(uid=uid).first()
     if job is not None and not job.final:
         try:
@@ -92,6 +109,10 @@ def cancel(uid: str) -> None:
 
 
 def read_json(job: ComputeJob, name: str):
+    """خواندنِ «json»
+
+    ورودی: job, name؛ خروجی: None | json.load(…).
+    """
     try:
         with open(SV.output_path(job, name), encoding="utf-8") as fh:
             return json.load(fh)
@@ -118,4 +139,8 @@ def read_sites(job: ComputeJob, name: str = "pages.jsonl.gz") -> list[dict]:
 
 
 def stamp() -> str:
+    """تابعِ «stamp»
+
+    خروجی: str.
+    """
     return timezone.now().isoformat(timespec="seconds")

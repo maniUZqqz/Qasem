@@ -1,4 +1,6 @@
-"""The campaign board's API. §29.1"""
+"""APIِ بوردِ کارهای کمپین (کارِ مدیریتی روی هر کمپین).
+
+The campaign board's API. §29.1"""
 from django.contrib.auth.models import User
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
@@ -13,6 +15,10 @@ from .tasks_board import CampaignTask, board, seed
 
 
 class CampaignTaskSerializer(serializers.ModelSerializer):
+    """سریالایزرِ DRF «CampaignTaskSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی
+
+    مدل: CampaignTask.
+    """
     kind_label = serializers.CharField(source="get_kind_display", read_only=True)
     #: The state that is actually true — read from the job when one is doing
     #: the work. `state` is still exposed so the panel can tell the two apart.
@@ -28,6 +34,7 @@ class CampaignTaskSerializer(serializers.ModelSerializer):
     machine_owned = serializers.SerializerMethodField()
 
     class Meta:
+        """تعیینِ مدل و فیلدهای سریالایزر"""
         model = CampaignTask
         fields = [
             "id", "kind", "kind_label", "title", "detail", "state",
@@ -37,13 +44,26 @@ class CampaignTaskSerializer(serializers.ModelSerializer):
         ]
 
     def get_state_label(self, obj) -> str:
+        """مقدارِ فیلدِ محاسبه‌شدهٔ «state_label» در خروجیِ سریالایزر
+
+        ورودی: obj؛ خروجی: str.
+        """
         return dict(CampaignTask.State.choices).get(obj.effective_state, obj.state)
 
     def get_machine_owned(self, obj) -> bool:
+        """مقدارِ فیلدِ محاسبه‌شدهٔ «machine_owned» در خروجیِ سریالایزر
+
+        ورودی: obj؛ خروجی: bool.
+        """
         return obj.job_id is not None
 
 
 def _campaign(user, pk, permission=access.CAMPAIGNS, write=True):
+    """تابعِ «campaign»
+
+    ورودی: user, pk, permission=access.CAMPAIGNS, write=True؛ خروجی: campaign.
+    مدل‌ها ⇐ خواندن: Campaign.
+    """
     campaign = get_object_or_404(Campaign.objects.select_related("store"), pk=pk)
     access.get_store(user, campaign.store_id, permission, write=write)
     return campaign
@@ -77,6 +97,10 @@ def _clean_due(value):
 
 
 def _bad_due():
+    """تابعِ «bad due»
+
+    خروجی: Response(…).
+    """
     return Response(
         {"error": {"code": "bad_due", "message": "موعد باید تاریخ و ساعتِ معتبر باشد، مثل 2026-11-13T12:00:00Z."}},
         status=status.HTTP_400_BAD_REQUEST,
@@ -84,6 +108,11 @@ def _bad_due():
 
 
 def _clean_priority(value):
+    """پاک‌سازیِ «priority»
+
+    ورودی: value؛ خروجی: n.
+    خطا: ValueError.
+    """
     try:
         n = int(value or CampaignTask.Priority.NORMAL)
     except (TypeError, ValueError):
@@ -94,6 +123,10 @@ def _clean_priority(value):
 
 
 def _bad_priority():
+    """تابعِ «bad priority»
+
+    خروجی: Response(…).
+    """
     return Response(
         {"error": {"code": "bad_priority", "message": "اولویت باید یکی از ۱ (کم)، ۲ (معمولی) یا ۳ (زیاد) باشد."}},
         status=status.HTTP_400_BAD_REQUEST,
@@ -106,6 +139,12 @@ class CampaignBoardView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, pk):
+        """بوردِ کارهای یک کمپین: ستون‌ها و کارهای هر ستون با مسئول و سررسید.
+
+        مسیر: GET /api/v1/campaigns/<int:pk>/board/.
+        ورودی: request, pk؛ خروجی: Response(…).
+        فراخوانی می‌کند: _campaign.
+        """
         campaign = _campaign(request.user, pk, write=False)
         data = board(campaign)
         return Response({
@@ -190,9 +229,24 @@ class CampaignBoardView(APIView):
 
 
 class CampaignTaskView(APIView):
+    """ویرایش (PATCH) و حذفِ (DELETE) یک کارِ بوردِ کمپین.
+
+    متدها: patch, delete.
+    مسیر: DELETE / PATCH /api/v1/campaigns/<int:pk>/board/<int:task_id>/.
+    permission_classes = [IsAuthenticated].
+    """
     permission_classes = [IsAuthenticated]
 
     def patch(self, request, pk, task_id):
+        """ویرایشِ جزئیِ یک کارِ بورد (عنوان/اولویت/سررسید/مسئول)؛ اولویت و تاریخِ نامعتبر با خطای ۴۰۰ رد
+        می‌شود.
+
+        مسیر: PATCH /api/v1/campaigns/<int:pk>/board/<int:task_id>/.
+        ورودی: request, pk, task_id؛ خروجی: Response(…) | _bad_priority(…) | _bad_due(…).
+        مدل‌ها ⇐ خواندن: User.
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: _campaign, _clean_due, _bad_due, _clean_priority, _bad_priority.
+        """
         campaign = _campaign(request.user, pk)
         task = get_object_or_404(CampaignTask, pk=task_id, campaign=campaign)
 
@@ -261,6 +315,13 @@ class CampaignTaskView(APIView):
         return Response(CampaignTaskSerializer(task).data)
 
     def delete(self, request, pk, task_id):
+        """پاسخ به درخواستِ DELETE
+
+        مسیر: DELETE /api/v1/campaigns/<int:pk>/board/<int:task_id>/.
+        ورودی: request, pk, task_id؛ خروجی: Response(…).
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: _campaign.
+        """
         campaign = _campaign(request.user, pk)
         get_object_or_404(CampaignTask, pk=task_id, campaign=campaign).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -280,6 +341,12 @@ class StorePlannedView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """کارهای برنامه‌ریزی‌شدهٔ همهٔ کمپین‌های یک فروشگاه (نمای تقویمی/فهرستی).
+
+        مسیر: GET /api/v1/stores/<int:store_id>/planned/.
+        ورودی: request, store_id؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: CampaignTask.
+        """
         store = access.get_store(request.user, store_id, access.CAMPAIGNS, write=False)
         rows = (
             CampaignTask.objects

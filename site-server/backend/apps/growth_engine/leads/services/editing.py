@@ -1,4 +1,6 @@
-"""Manual editing of a lead: fields, contact points, notes, tags, status, archive.
+"""ویرایشِ دستیِ سرنخ: فیلدها، راه‌های تماس، یادداشت، برچسب، وضعیت و بایگانی.
+
+Manual editing of a lead: fields, contact points, notes, tags, status, archive.
 
 All of it writes to the lead's history; every changed field is stamped as coming from
 ``manual`` (field-level provenance). Identifier changes (website, Instagram, phone, e-mail)
@@ -25,12 +27,21 @@ from .tags import resolve_tags
 
 
 class ValidationFailed(Exception):
+    """استثناءِ «ValidationFailed»"""
     def __init__(self, errors: list[dict]):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: errors.
+        """
         super().__init__("validation failed")
         self.errors = errors
 
 
 def _actor(actor):
+    """تابعِ «actor»
+
+    ورودی: actor؛ خروجی: actor.
+    """
     return actor if actor is not None and getattr(actor, "is_authenticated", False) else None
 
 
@@ -160,10 +171,19 @@ _LABELS = {
 
 
 def _label(key: str) -> str:
+    """برچسب‌گذاری (متدِ «label»)
+
+    ورودی: key؛ خروجی: str.
+    """
     return _LABELS.get(key, key)
 
 
 def _validate_profile(data: Mapping, errors: FieldErrors) -> dict:
+    """فیلدهای پروفایلِ کسب‌وکار (زبان، نوعِ کسب‌وکار، …) را اعتبارسنجی می‌کند؛ خطاها در errors.
+
+    ورودی: data, errors؛ خروجی: dict.
+    فراخوانی‌شده از: همین فایل: update_lead.
+    """
     values: dict = {}
     if "language" in data:
         language = nz.normalize_text(str(data["language"] or "")).lower()
@@ -188,6 +208,13 @@ def _validate_profile(data: Mapping, errors: FieldErrors) -> dict:
 
 
 def _apply_profile(lead: Lead, values: dict, actor_id) -> dict:
+    """اعمالِ «profile»
+
+    ورودی: lead, values, actor_id؛ خروجی: dict.
+    مدل‌ها ⇐ نوشتن: BusinessProfile.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: همین فایل: update_lead.
+    """
     profile, _ = BusinessProfile.objects.get_or_create(lead=lead)
     prov = dict(profile.provenance or {})
     changes: dict = {}
@@ -230,6 +257,11 @@ def _swap_primary_identifier(lead: Lead, kind: str, old_value: str, new: tuple[s
 
 
 def _set_tags(lead: Lead, names: list[str], actor) -> list[str]:
+    """تنظیمِ «tags»
+
+    ورودی: lead, names, actor؛ خروجی: list[str].
+    فراخوانی‌شده از: همین فایل: update_lead.
+    """
     wanted = resolve_tags(names)
     have = {t.pk: t for t in lead.tags.all()}
     wanted_ids = {t.pk for t in wanted}
@@ -248,6 +280,15 @@ def _set_tags(lead: Lead, names: list[str], actor) -> list[str]:
 
 
 def add_contact(lead: Lead, kind: str, raw_value: str, *, label: str = "", actor=None) -> ContactPoint:
+    """راهِ تماسِ تازه به سرنخ اضافه می‌کند (نرمال‌سازی و جلوگیری از تکراری)؛ خطا ⇒
+    ValidationFailed/DuplicateError.
+
+    ورودی: lead, kind, raw_value, label='', actor=None؛ خروجی: ContactPoint.
+    مدل‌ها ⇐ نوشتن: ContactPoint.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: ValidationFailed، DuplicateError.
+    فراخوانی می‌کند: _actor, _sync_lead_field.
+    """
     actor = _actor(actor)
     if kind not in ContactKind.values:
         raise ValidationFailed([{"field": "kind", "code": "invalid_kind", "message": "نوعِ راه تماس معتبر نیست."}])
@@ -281,6 +322,14 @@ def add_contact(lead: Lead, kind: str, raw_value: str, *, label: str = "", actor
 
 
 def update_contact(contact: ContactPoint, data: Mapping, actor=None) -> ContactPoint:
+    """راهِ تماسِ موجود را ویرایش می‌کند (مقدار، برچسب، اولیه‌بودن) با همان اعتبارسنجی.
+
+    ورودی: contact, data, actor=None؛ خروجی: ContactPoint.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: ValidationFailed، DuplicateError.
+    فراخوانی می‌کند: _actor.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/leads/views.py؛ آزمون‌ها.
+    """
     actor = _actor(actor)
     lead = contact.lead
     old_value = contact.value
@@ -321,6 +370,13 @@ def update_contact(contact: ContactPoint, data: Mapping, actor=None) -> ContactP
 
 
 def remove_contact(contact: ContactPoint, actor=None) -> None:
+    """حذفِ «contact»
+
+    ورودی: contact, actor=None؛ خروجی: None.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _actor, _sync_lead_field.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/leads/views.py؛ آزمون‌ها.
+    """
     actor = _actor(actor)
     lead = contact.lead
     kind, value, was_primary = contact.kind, contact.value, contact.is_primary
@@ -358,6 +414,14 @@ def _sync_lead_field(lead: Lead, kind: str, removed_value: str | None = None) ->
 
 
 def add_note(lead: Lead, body: str, actor=None) -> LeadNote:
+    """افزودنِ «note»
+
+    ورودی: lead, body, actor=None؛ خروجی: LeadNote.
+    مدل‌ها ⇐ نوشتن: LeadNote، Lead.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: ValidationFailed.
+    فراخوانی می‌کند: _actor.
+    """
     actor = _actor(actor)
     body = nz.normalize_text(body, multiline=True)
     if not body:
@@ -372,6 +436,14 @@ def add_note(lead: Lead, body: str, actor=None) -> LeadNote:
 
 
 def edit_note(note: LeadNote, body: str, actor=None) -> LeadNote:
+    """تابعِ «edit note»
+
+    ورودی: note, body, actor=None؛ خروجی: LeadNote.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: ValidationFailed.
+    فراخوانی می‌کند: _actor.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/leads/views.py؛ آزمون‌ها.
+    """
     actor = _actor(actor)
     body = nz.normalize_text(body, multiline=True)
     if not body:
@@ -388,6 +460,13 @@ def edit_note(note: LeadNote, body: str, actor=None) -> LeadNote:
 
 
 def delete_note(note: LeadNote, actor=None) -> None:
+    """حذفِ «note»
+
+    ورودی: note, actor=None؛ خروجی: None.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _actor.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/leads/views.py؛ آزمون‌ها.
+    """
     actor = _actor(actor)
     with transaction.atomic():
         history.log_activity(

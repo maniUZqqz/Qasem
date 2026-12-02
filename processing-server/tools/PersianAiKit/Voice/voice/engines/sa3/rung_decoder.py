@@ -1,4 +1,6 @@
-"""RungDecoder — SAME-L decode via a single multi-signature .tflite (same_l_rungs.tflite: static rung
+"""رمزگشایِ پله‌ایِ SAME-L با یک فایل tflite چندامضایی (زیرگراف‌های ایستا برای rungهای ۱۶ تا ۲۵۶).
+
+RungDecoder — SAME-L decode via a single multi-signature .tflite (same_l_rungs.tflite: static rung
 subgraphs {16,32,64,128,256} sharing weight buffers). On litert>=2.2.0 it loads ONE CompiledModel +
 XNNPACK weight cache and dispatches each decode to the SMALLEST rung signature >= L (pad up, trim),
 tiling at 256 for L>256. Static rungs get a tight, reused arena (unlike the dynamic varlen, which
@@ -15,7 +17,15 @@ TRIM = 8                                 # overlap per side when tiling L>256 (S
 
 
 class RungDecoder:
+    """رمزگشایِ بخش‌بخشِ (rung) صدا برای مصرفِ حافظهٔ کم.
+
+    متدها: _tileable, _rung_le, _nwin, _best_rung, _run_rung, _limit, decode.
+    """
     def __init__(self, path, threads=8, weight_cache_path="auto", limiter=None, trim=TRIM, max_rung=None):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: path, threads=8, weight_cache_path='auto', limiter=None, trim=TRIM, max_rung=None.
+        """
         from ai_edge_litert.compiled_model import CompiledModel, Options
         from ai_edge_litert.cpu_options import CpuOptions
         path = str(path)
@@ -36,6 +46,11 @@ class RungDecoder:
         self._bufs = {}                  # sig_idx -> (in_bufs, out_bufs) (lazy per rung)
 
     def _tileable(self, R):
+        """تابعِ «tileable»
+
+        ورودی: R؛ خروجی: bool.
+        فراخوانی‌شده از: متدهای همین کلاس: _rung_le, _best_rung.
+        """
         return R - 2 * self.trim > 0                   # need a positive core between the 2 overlaps
 
     def _rung_le(self, L):
@@ -48,6 +63,11 @@ class RungDecoder:
         return ge[0] if ge else self.sizes[-1]
 
     def _nwin(self, L, C):
+        """تابعِ «nwin»
+
+        ورودی: L, C؛ خروجی: len(…) | مقدار | int.
+        فراخوانی‌شده از: متدهای همین کلاس: _best_rung.
+        """
         if L <= C:
             return 1
         step = C - 2 * self.trim
@@ -91,6 +111,11 @@ class RungDecoder:
         return y[:, :, :L * SAMPLES_PER_LATENT]
 
     def _limit(self, a):
+        """تابعِ «limit»
+
+        ورودی: a؛ خروجی: self.limiter.apply(…).
+        فراخوانی‌شده از: متدهای همین کلاس: decode.
+        """
         return self.limiter.apply(a) if (self.limiter is not None and a is not None) else a
 
     def decode(self, latents, balance=True):

@@ -20,18 +20,31 @@ _PERSIAN = re.compile(r"[؀-ۿ]")
 
 
 def node_prompt() -> tuple[str, str]:
+    """تابعِ «node prompt»
+
+    خروجی: tuple[str, str].
+    """
     info = chagher.info_offline()
     prompt = deck_doc.build_prompt(info, chagher.ITEMS, chagher.FACTS, "معرفیِ کوتاهِ چغر به مربی‌های باشگاه (۶ تا ۸ اسلاید)", {"zero_price_label": "فعلاً بدونِ هزینه"}, 8)
     return prompt, deck_doc.SYSTEM
 
 
 def node_spec(model: str) -> dict:
+    """تابعِ «node spec»
+
+    ورودی: model؛ خروجی: dict.
+    فراخوانی می‌کند: node_prompt.
+    """
     prompt, system = node_prompt()
     return {"kind": "ollama.generate", "payload": {"model": model, "system": system, "prompt": prompt, "stream": False, "think": False, "format": "json",
                                                    "options": {"num_predict": 2200, "temperature": 0.3}}, "timeout_s": CHECK_TIMEOUT_S}
 
 
 def node_check(text: str) -> tuple[bool, str]:
+    """بررسیِ «node»
+
+    ورودی: text؛ خروجی: tuple[bool, str].
+    """
     parsed = ai_mod.parse_json(text)
     if not isinstance(parsed, dict) or not isinstance(parsed.get("slides"), list):
         return False, "مدل JSON با کلیدِ «slides» نداد."
@@ -81,6 +94,10 @@ def run_offline() -> dict:
     checks: list[dict] = []
 
     def check(key: str, ok: bool, detail: str):
+        """بررسی (متدِ «check»)
+
+        ورودی: key, ok, detail.
+        """
         checks.append({"key": key, "ok": bool(ok), "detail": detail})
 
     # ۱) چیدمان

@@ -1,4 +1,7 @@
-"""Instagram trend data: pages, posts (with numbers over time), hashtags, audio, per-store seeds, topic clusters, scan runs.
+"""دادهٔ ترندِ اینستاگرام: حساب‌ها، پست‌ها (با عددها در زمان)، هشتگ، آهنگ، seedِ هر فروشگاه،
+خوشه‌ها و اجراهای اسکن.
+
+Instagram trend data: pages, posts (with numbers over time), hashtags, audio, per-store seeds, topic clusters, scan runs.
 
 **Pages and posts are shared, trends are per store.** A public page and its posts are the same facts for every shop, so `IgAccount`
 and `IgPost` are stored once. What counts as a trend *for a shop* depends on which pages and hashtags that shop watches (its seeds),
@@ -20,6 +23,7 @@ class IgSeed(TimeStampedModel):
     """A page, hashtag or keyword a store watches. Pages are scanned; hashtags/keywords say what the niche is about."""
 
     class Kind(models.TextChoices):
+        """گزینه‌های ثابتِ «Kind»"""
         ACCOUNT = "account", "صفحه"
         HASHTAG = "hashtag", "هشتگ"
         KEYWORD = "keyword", "واژه"
@@ -37,14 +41,22 @@ class IgSeed(TimeStampedModel):
     fail_count = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["kind", "value"]
         constraints = [models.UniqueConstraint(fields=["store", "kind", "value"], name="uniq_ig_seed")]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.kind}:{self.value}"
 
 
 class IgAccount(TimeStampedModel):
+    """یک حسابِ اینستاگرامِ خوانده‌شده (نام کاربری، بیو، دنبال‌کننده/دنبال‌شونده).
+
+    فیلدها: username, ig_user_id, full_name, biography, followers, following, posts_count,
+    is_verified, is_private, is_business (+6).
+    ترتیبِ پیش‌فرض: ['username'].
+    """
     username = models.CharField(max_length=40, unique=True)
     ig_user_id = models.CharField(max_length=30, blank=True)
     full_name = models.CharField(max_length=120, blank=True)
@@ -64,14 +76,23 @@ class IgAccount(TimeStampedModel):
     baseline_note = models.CharField(max_length=20, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["username"]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return "@" + self.username
 
 
 class IgPost(TimeStampedModel):
+    """یک پستِ اینستاگرام (کد، قالب، نوع، زمان) متعلق به یک حساب.
+
+    فیلدها: account, code, ig_id, fmt, ig_kind, taken_at, caption, hashtags, likes, comments (+20).
+    روابط: account⇒IgAccount.
+    ترتیبِ پیش‌فرض: ['-taken_at'].
+    """
     class Format(models.TextChoices):
+        """گزینه‌های ثابتِ «Format»"""
         REEL = "reel", "ریلز"
         CAROUSEL = "carousel", "کاروسل"
         PHOTO = "photo", "عکس"
@@ -110,14 +131,20 @@ class IgPost(TimeStampedModel):
     scored_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["-taken_at"]
         indexes = [models.Index(fields=["account", "-taken_at"])]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.account.username}/{self.code}"
 
     @property
     def url(self) -> str:
+        """ویژگیِ محاسبه‌شدهٔ «url» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: str.
+        """
         return f"https://www.instagram.com/{'reel' if self.fmt == 'reel' else 'p'}/{self.code}/"
 
 
@@ -131,6 +158,7 @@ class IgPostSnapshot(models.Model):
     views = models.PositiveBigIntegerField(null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["-at"]
         indexes = [models.Index(fields=["post", "-at"])]
 
@@ -150,6 +178,7 @@ class IgHashtag(TimeStampedModel):
     last_seen = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["-score", "tag"]
         constraints = [models.UniqueConstraint(fields=["store", "tag"], name="uniq_ig_hashtag")]
 
@@ -171,6 +200,7 @@ class IgAudio(TimeStampedModel):
     last_seen = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["-score", "title"]
         constraints = [models.UniqueConstraint(fields=["store", "key"], name="uniq_ig_audio")]
 
@@ -197,11 +227,17 @@ class IgTrendCluster(TimeStampedModel):
     computed_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["-score", "label"]
         constraints = [models.UniqueConstraint(fields=["store", "key"], name="uniq_ig_cluster")]
 
 
 class IgStoreConfig(TimeStampedModel):
+    """تنظیمِ اسکنِ خودکارِ ترندها برای هر فروشگاه (فاصله، سقفِ حساب، …).
+
+    فیلدها: store, auto_scan, interval_h, max_accounts, min_reread_h, seeded, dirty, last_auto_at.
+    روابط: store⇒stores.Store.
+    """
     store = models.OneToOneField("stores.Store", on_delete=models.CASCADE, related_name="ig_config")
     auto_scan = models.BooleanField(default=True)
     interval_h = models.PositiveSmallIntegerField(default=8)         # at most one automatic scan this often
@@ -213,7 +249,15 @@ class IgStoreConfig(TimeStampedModel):
 
 
 class IgScanRun(TimeStampedModel):
+    """یک اجرای اسکن (وضعیت، شناسهٔ کارِ نود، تعدادِ حساب‌ها).
+
+    فیلدها: store, source, state, job_uid, accounts, accounts_read, posts_new, posts_updated,
+    stop_code, message (+3).
+    روابط: store⇒stores.Store.
+    ترتیبِ پیش‌فرض: ['-created_at'].
+    """
     class State(models.TextChoices):
+        """گزینه‌های ثابتِ «State»"""
         QUEUED = "queued", "در صف"
         RUNNING = "running", "در حال خواندن"
         OK = "ok", "تمام شد"
@@ -221,6 +265,7 @@ class IgScanRun(TimeStampedModel):
         FAILED = "failed", "ناموفق"
 
     class Source(models.TextChoices):
+        """گزینه‌های ثابتِ «Source»"""
         NODE = "node", "سرورِ پردازش (آباگرام)"
         IMPORT = "import", "واردکردنِ فایلِ آباگرام"
         INGEST = "ingest", "ارسال با کلید"
@@ -240,14 +285,23 @@ class IgScanRun(TimeStampedModel):
     ingested_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["-created_at"]
 
     @property
     def active(self) -> bool:
+        """ویژگیِ محاسبه‌شدهٔ «active» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: bool.
+        """
         return self.state in (self.State.QUEUED, self.State.RUNNING)
 
 
 def new_key() -> str:
+    """ایجادِ «key»
+
+    خروجی: str.
+    """
     return secrets.token_urlsafe(32)
 
 
@@ -258,9 +312,15 @@ class IgSettings(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "تنظیمات اینستاگرام"
 
     @classmethod
     def get(cls) -> "IgSettings":
+        """دریافت (متدِ «get»)
+
+        خروجی: 'IgSettings'.
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         obj, _ = cls.objects.get_or_create(pk=1)
         return obj

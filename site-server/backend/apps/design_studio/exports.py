@@ -51,28 +51,55 @@ SOCIAL_SIZES = [("square-1080x1080", 1080, 1080), ("portrait-1080x1350", 1080, 1
 
 
 class ExportError(ValueError):
+    """استثناءِ «ExportError»"""
     pass
 
 
 class Bundle:
+    """بستهٔ داده‌های لازم برای ساختِ یک خروجی (صفحه‌ها، واحد، عنوان).
+
+    متدها: pages, unit, base.
+    """
     def __init__(self, kind: str, data: dict, sc: dict, info, src: images.ImageSource, title: str = "", doc_id: int = 0, checks: list | None = None):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: kind, data, sc, info, src, title='', doc_id=0, checks=None.
+        """
         self.kind, self.data, self.sc, self.info, self.src = kind, data, sc, info, src
         self.title, self.doc_id, self.checks = title or "design", doc_id, checks or []
 
     @property
     def pages(self) -> list[dict]:
+        """ویژگیِ محاسبه‌شدهٔ «pages» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: list[dict].
+        """
         return self.sc["pages"]
 
     @property
     def unit(self) -> str:
+        """ویژگیِ محاسبه‌شدهٔ «unit» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: str.
+        """
         return self.sc["unit"]
 
     @property
     def base(self) -> str:
+        """ویژگیِ محاسبه‌شدهٔ «base» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: str.
+        """
         return f"{self.kind}-{self.doc_id}" if self.doc_id else self.kind
 
 
 def make_bundle(kind: str, data: dict, info, src: images.ImageSource, title: str = "", doc_id: int = 0, with_checks: bool = True) -> Bundle:
+    """ساختنِ «bundle»
+
+    ورودی: kind, data, info, src, title='', doc_id=0, with_checks=True؛ خروجی: Bundle.
+    خطا: ExportError.
+    فراخوانی‌شده از: فایل‌های دیگر: design_studio/selftest.py, design_studio/services.py؛ آزمون‌ها.
+    """
     if kind == "catalog":
         sc = catalog_doc.build_scene(data, info, src)
         checks = catalog_doc.preflight(data, sc, src) if with_checks else []
@@ -90,11 +117,21 @@ def make_bundle(kind: str, data: dict, info, src: images.ImageSource, title: str
 # ───────────────────────────── رندرها
 
 def page_label(i: int, page: dict) -> str:
+    """برچسب‌گذاریِ «page»
+
+    ورودی: i, page؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: pages_zip, social_files, svg_files, build.
+    """
     t = re.sub(r"[^a-z0-9]+", "-", str(page.get("type") or page.get("section") or "page").lower()).strip("-") or "page"
     return f"page-{i + 1:02d}-{t}"
 
 
 def _bg_color(page: dict) -> tuple:
+    """تابعِ «bg color»
+
+    ورودی: page؛ خروجی: tuple.
+    فراخوانی‌شده از: همین فایل: social_files.
+    """
     bg = page.get("bg")
     if isinstance(bg, dict):
         bg = bg["stops"][0][1]
@@ -105,6 +142,12 @@ def _bg_color(page: dict) -> tuple:
 
 
 def to_bytes(im: Image.Image, fmt: str = "PNG", quality: int = 92, dpi: int | None = None) -> bytes:
+    """تبدیل به «bytes»
+
+    ورودی: im, fmt='PNG', quality=92, dpi=None؛ خروجی: bytes.
+    فراخوانی‌شده از: همین فایل: pages_zip, social_files, build, preview_png؛ فایل‌های دیگر:
+    design_studio/selftest.py, design_studio/bridges.py؛ آزمون‌ها.
+    """
     buf = io.BytesIO()
     if fmt.upper() == "JPEG":
         im.convert("RGB").save(buf, "JPEG", quality=quality, optimize=True, **({"dpi": (dpi, dpi)} if dpi else {}))
@@ -114,12 +157,23 @@ def to_bytes(im: Image.Image, fmt: str = "PNG", quality: int = 92, dpi: int | No
 
 
 def page_scale(b: Bundle, page: dict, params: dict) -> float:
+    """مقیاس‌دهیِ «page»
+
+    ورودی: b, page, params؛ خروجی: float.
+    فراخوانی‌شده از: همین فایل: pages_zip.
+    """
     if b.unit == "mm":
         return render_png.px_per_mm(float(params.get("dpi") or 150))
     return float(params.get("scale") or 1.0)
 
 
 def pages_zip(b: Bundle, fmt: str, params: dict, progress=None) -> bytes:
+    """تابعِ «pages zip»
+
+    ورودی: b, fmt, params, progress=None؛ خروجی: bytes.
+    فراخوانی می‌کند: to_bytes, page_scale, page_label.
+    فراخوانی‌شده از: همین فایل: build؛ آزمون‌ها.
+    """
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for i, p in enumerate(b.pages):
@@ -144,6 +198,12 @@ def fit_canvas(im: Image.Image, w: int, h: int, bg: tuple) -> Image.Image:
 
 
 def social_files(b: Bundle) -> dict[str, bytes]:
+    """تابعِ «social files»
+
+    ورودی: b؛ خروجی: dict[str, bytes].
+    فراخوانی می‌کند: _bg_color, to_bytes, fit_canvas, page_label.
+    فراخوانی‌شده از: همین فایل: build.
+    """
     files = {}
     for i, p in enumerate(b.pages):
         base_px = 1620 if p["w"] <= p["h"] else 1920
@@ -158,6 +218,11 @@ def social_files(b: Bundle) -> dict[str, bytes]:
 
 
 def print_pdf(b: Bundle, params: dict | None = None, marks: bool = True) -> tuple[bytes, dict]:
+    """چاپِ «pdf»
+
+    ورودی: b, params=None, marks=True؛ خروجی: tuple[bytes, dict].
+    فراخوانی‌شده از: همین فایل: build؛ فایل‌های دیگر: design_studio/selftest.py؛ آزمون‌ها.
+    """
     p = params or {}
     opts = dict(pdf.PRINT)
     opts.update(marks=bool(p.get("marks", marks)), bleed=bool(p.get("bleed", True)), dpi=int(p.get("dpi") or 300))
@@ -166,6 +231,11 @@ def print_pdf(b: Bundle, params: dict | None = None, marks: bool = True) -> tupl
 
 
 def screen_pdf(b: Bundle) -> tuple[bytes, dict]:
+    """تابعِ «screen pdf»
+
+    ورودی: b؛ خروجی: tuple[bytes, dict].
+    فراخوانی‌شده از: همین فایل: build؛ آزمون‌ها.
+    """
     pages = list(b.pages)
     if b.kind == "ui":
         sg = b.sc.get("styleguide")
@@ -177,6 +247,11 @@ def screen_pdf(b: Bundle) -> tuple[bytes, dict]:
 
 
 def pptx_bytes(b: Bundle, slideshow: bool = False) -> bytes:
+    """تابعِ «pptx bytes»
+
+    ورودی: b, slideshow=False؛ خروجی: bytes.
+    فراخوانی‌شده از: همین فایل: build؛ فایل‌های دیگر: design_studio/selftest.py؛ آزمون‌ها.
+    """
     fam = b.sc.get("fonts") or {}
     pal = b.sc.get("palette") or {}
     data = pptx.build_pptx(b.pages, b.src, unit=b.unit, title=b.title, author=getattr(b.info, "name", "") or "NMarketing", accent=pal.get("primary", "#126f85"),
@@ -195,6 +270,12 @@ def pptx_bytes(b: Bundle, slideshow: bool = False) -> bytes:
 
 
 def svg_files(b: Bundle, text_mode: str = "outline") -> dict[str, bytes]:
+    """تابعِ «svg files»
+
+    ورودی: b, text_mode='outline'؛ خروجی: dict[str, bytes].
+    فراخوانی می‌کند: page_label.
+    فراخوانی‌شده از: همین فایل: build؛ فایل‌های دیگر: design_studio/selftest.py.
+    """
     files = {}
     pages = list(b.pages)
     for i, p in enumerate(pages):
@@ -206,6 +287,10 @@ def svg_files(b: Bundle, text_mode: str = "outline") -> dict[str, bytes]:
 
 
 def source_files(b: Bundle) -> dict[str, bytes]:
+    """تابعِ «source files»
+
+    ورودی: b؛ خروجی: dict[str, bytes].
+    """
     files: dict[str, bytes] = {"source/document.json": json.dumps(b.data, ensure_ascii=False, indent=1).encode("utf-8")}
     refs = sorted({e.get("src") for p in b.pages for e in p["elements"] if e["type"] == "image" and e.get("src")})
     for ref in refs:
@@ -220,6 +305,11 @@ def source_files(b: Bundle) -> dict[str, bytes]:
 # ───────────────────────────── README
 
 def _checks_text(b: Bundle) -> str:
+    """متنِ «checks»
+
+    ورودی: b؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: readme, build.
+    """
     if not b.checks:
         return ""
     mark = {"ok": "✓", "warn": "⚠", "info": "ℹ"}
@@ -227,6 +317,12 @@ def _checks_text(b: Bundle) -> str:
 
 
 def readme(kind: str, b: Bundle, extra: dict | None = None) -> str:
+    """متنِ README داخلِ بستهٔ چاپخانه (تعدادِ صفحه، یادداشت‌های کنترلِ کیفیت).
+
+    ورودی: kind, b, extra=None؛ خروجی: str.
+    فراخوانی می‌کند: _checks_text.
+    فراخوانی‌شده از: همین فایل: build.
+    """
     n = typeset.digits(str(len(b.pages)), "fa")
     head = f"{b.title}\n{'=' * max(8, len(b.title))}\n"
     if kind == "pack_printer":
@@ -302,6 +398,11 @@ def readme(kind: str, b: Bundle, extra: dict | None = None) -> str:
 # ───────────────────────────── ساختن
 
 def zip_of(files: dict[str, bytes]) -> bytes:
+    """تابعِ «zip of»
+
+    ورودی: files؛ خروجی: bytes.
+    فراخوانی‌شده از: همین فایل: build.
+    """
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for name in sorted(files):
@@ -323,6 +424,10 @@ def build(kind: str, b: Bundle, params: dict | None = None, progress=None) -> tu
     info: dict = {"pages": len(b.pages), "label": label}
 
     def step(f, msg):
+        """یک گام (متدِ «step»)
+
+        ورودی: f, msg.
+        """
         if progress:
             progress(f, msg)
 
@@ -411,12 +516,22 @@ def build(kind: str, b: Bundle, params: dict | None = None, progress=None) -> tu
 # ───────────────────────────── پیش‌نمایش
 
 def preview_png(b: Bundle, index: int, width: int = 900, *, styleguide: bool = False) -> bytes:
+    """تابعِ «preview png»
+
+    ورودی: b, index, width=900, styleguide=False؛ خروجی: bytes.
+    فراخوانی می‌کند: to_bytes.
+    فراخوانی‌شده از: فایل‌های دیگر: design_studio/services.py.
+    """
     page = b.sc["styleguide"] if styleguide else b.pages[index]
     scale = max(0.05, float(width) / page["w"])
     return to_bytes(render_png.render_page(page, b.src, scale=scale, max_image_px=int(width * 1.6) + 16), "PNG")
 
 
 def data_root() -> Path:
+    """تابعِ «data root»
+
+    خروجی: Path.
+    """
     from django.conf import settings
 
     return Path(getattr(settings, "NM_DATA_DIR", Path(settings.MEDIA_ROOT).parent)) / "design"

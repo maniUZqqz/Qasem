@@ -12,7 +12,9 @@ from .tests_base import BASE, MobileTestCase
 
 
 class PanelTests(MobileTestCase):
+    """مجموعه آزمون‌های «PanelTests» (4 تست)"""
     def test_overview_for_pairing_and_no_secrets(self):
+        """آزمون: «overview for pairing and no secrets»"""
         phone = self.device_client()
         d = self.panel_client().get(BASE + "admin/overview/").data
         self.assertTrue(d["server_url"].startswith("http"))
@@ -26,6 +28,7 @@ class PanelTests(MobileTestCase):
         self.assertNotIn(phone.token, json.dumps(devs, default=str))      # only a short prefix is ever shown
 
     def test_settings_validation_and_audit(self):
+        """آزمون: «settings validation and audit»"""
         p = self.panel_client()
         r = p.patch(BASE + "admin/settings/", {"max_sms_per_hour": 10, "forward_incoming_sms": True,
                                                "lookup_platforms": {"whatsapp": True, "nonsense": True}}, format="json")
@@ -41,6 +44,7 @@ class PanelTests(MobileTestCase):
         self.assertEqual(log["results"][0]["user"], "boss")
 
     def test_optouts_and_approvals_roundtrip(self):
+        """آزمون: «optouts and approvals roundtrip»"""
         p = self.panel_client()
         self.assertEqual(p.post(BASE + "admin/optouts/", {"number": "+98 912 111 2233", "note": "تلفنی گفت"}, format="json").status_code, 201)
         self.assertEqual(p.post(BASE + "admin/optouts/", {"number": "09121112233"}, format="json").status_code, 200)       # same number: no duplicate
@@ -55,6 +59,7 @@ class PanelTests(MobileTestCase):
         self.assertEqual(p.post(BASE + "admin/approvals/", {"ref": "x"}, format="json").status_code, 400)
 
     def test_consents_list_and_call_audio_needs_staff(self):
+        """آزمون: «consents list and call audio needs staff»"""
         c = self.device_client()
         c.post(BASE + "calls/consent/", {"number": "09121234567", "how": "written", "obtained_how": "پیامک تأیید"}, format="json")
         rows = self.panel_client().get(BASE + "admin/consents/").data["results"]
@@ -62,17 +67,21 @@ class PanelTests(MobileTestCase):
 
 
 class AssistantTests(MobileTestCase):
+    """مجموعه آزمون‌های «AssistantTests» (4 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         self.c = self.device_client()
         self.p1 = Product.objects.create(store=self.store, name="مانتو کتان", price=Decimal("900000"), cost_price=Decimal("600000"), stock_quantity=4)
         self.p2 = Product.objects.create(store=self.store, name="شال", price=Decimal("300000"), stock_quantity=0)
 
     def ask(self, parsed=None, error=None, **body):
+        """تابعِ کمکیِ آزمون: پرسیدن (متدِ «ask»)"""
         fake_provider = mock.Mock()
         captured = {}
 
         def fake_call(**kw):
+            """تابعِ کمکیِ آزمون: فراخوانیِ «fake»"""
             captured.update(kw)
             if error:
                 raise error
@@ -84,6 +93,7 @@ class AssistantTests(MobileTestCase):
         return r, captured
 
     def test_facts_reach_the_model_with_unknowns_marked_and_cost_forbidden_to_customer(self):
+        """آزمون: «facts reach the model with unknowns marked and cost forbidden to customer»"""
         r, cap = self.ask(product_ids=[self.p1.pk, self.p2.pk], number="09121234567")
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.data["replies"], [{"text": "قیمت ۹۰۰ هزار تومان است."}])
@@ -100,11 +110,13 @@ class AssistantTests(MobileTestCase):
         self.assertIsNone(used["شال"]["floor_price"])
 
     def test_ai_down_gives_clear_503_not_a_made_up_answer(self):
+        """آزمون: «ai down gives clear 503 not a made up answer»"""
         r, _ = self.ask(error=RuntimeError("سرور پردازش خاموش است"))
         self.assertEqual((r.status_code, r.data["error"]["code"]), (503, "ai_unavailable"))
         self.assertIn("خاموش", r.data["error"]["message"])
 
     def test_bad_model_output_is_rejected_by_validation(self):
+        """آزمون: «bad model output is rejected by validation»"""
         from . import notes
 
         self.assertFalse(notes.ask_valid({"replies": []})[0])
@@ -115,6 +127,7 @@ class AssistantTests(MobileTestCase):
         self.assertTrue(notes._valid({"summary": "s", "sentiment": "POSITIVE", "objections": ["a"]})[0])
 
     def test_question_is_required_and_staff_only(self):
+        """آزمون: «question is required and staff only»"""
         self.assertEqual(self.c.post(BASE + "assistant/ask/", {}, format="json").data["error"]["code"], "missing_fields")
         self.assertEqual(self.panel_client(self.plain).post(BASE + "assistant/ask/", {"question": "x"}, format="json").status_code, 403)
 
@@ -123,6 +136,7 @@ class PythonApiTests(MobileTestCase):
     """What Growth Engine (or any NM app) calls: stable, and it enforces the same rules."""
 
     def test_queue_and_approval_hook(self):
+        """آزمون: «queue and approval hook»"""
         with self.assertRaises(MobileError) as cm:
             mobile_api.queue_sms("09121234567", "تبلیغ", kind="marketing", campaign_ref="ge:1")
         self.assertEqual(cm.exception.code, "campaign_not_approved")
@@ -136,6 +150,7 @@ class PythonApiTests(MobileTestCase):
         self.assertEqual(msg.state, "BLOCKED")
 
     def test_opt_out_helpers(self):
+        """آزمون: «opt out helpers»"""
         self.assertFalse(mobile_api.is_opted_out("09121234567"))
         mobile_api.add_opt_out("09121234567")
         self.assertTrue(mobile_api.is_opted_out("+989121234567"))
@@ -148,12 +163,14 @@ class GrowthEngineChannelTests(MobileTestCase):
     """`enqueue_sms` / `sms_status`: the contract Growth Engine uses to send through the owner's phone."""
 
     def claim(self, c):
+        """تابعِ کمکیِ آزمون: برداشتن (متدِ «claim»)"""
         from . import sms as sms_mod
 
         with mock.patch.object(sms_mod, "in_quiet_hours", return_value=False):
             return c.post(BASE + "sms/claim/", {}, format="json").data["messages"]
 
     def test_marketing_needs_approval_then_status_follows_the_phone(self):
+        """آزمون: «marketing needs approval then status follows the phone»"""
         with self.assertRaises(MobileError) as cm:
             mobile_api.enqueue_sms("09121234567", "پیشنهاد", source="growth", ref="item-1", campaign_ref="ge:7")
         self.assertEqual(cm.exception.code, "campaign_not_approved")
@@ -175,6 +192,7 @@ class GrowthEngineChannelTests(MobileTestCase):
         self.assertEqual((mobile_api.sms_status(sid)["state"], mobile_api.sms_status(sid)["final"]), ("delivered", True))
 
     def test_failure_is_reported_with_the_reason(self):
+        """آزمون: «failure is reported with the reason»"""
         sid = mobile_api.enqueue_sms("09121234567", "اطلاع", source="growth", ref="x", kind="transactional")
         phone = self.device_client()
         self.claim(phone)
@@ -183,6 +201,7 @@ class GrowthEngineChannelTests(MobileTestCase):
         self.assertEqual((st["state"], st["final"], st["error_code"]), ("failed", True, "bad_number"))
 
     def test_opt_out_guardrail_at_queue_time_and_at_claim_time(self):
+        """آزمون: «opt out guardrail at queue time and at claim time»"""
         mobile_api.register_campaign_approval("ge:8", "t", approved_by=self.boss)
         sid = mobile_api.enqueue_sms("09125551111", "تبلیغ", source="growth", ref="a", campaign_ref="ge:8")
         mobile_api.add_opt_out("09125551111")                       # replies «لغو» while waiting
@@ -193,6 +212,7 @@ class GrowthEngineChannelTests(MobileTestCase):
         self.assertEqual(mobile_api.sms_status(str(cm.exception.sms.uid))["state"], "blocked")
 
     def test_device_caps_still_apply_and_messages_wait_when_no_phone(self):
+        """آزمون: «device caps still apply and messages wait when no phone»"""
         s = MobileSettings.get()
         s.max_sms_per_hour = 2
         s.save()
@@ -203,6 +223,7 @@ class GrowthEngineChannelTests(MobileTestCase):
         self.assertEqual(sorted(mobile_api.sms_status(i)["state"] for i in ids), ["queued", "queued", "sending", "sending"])
 
     def test_unknown_ids_and_bulk_status(self):
+        """آزمون: «unknown ids and bulk status»"""
         sid = mobile_api.enqueue_sms("09121234567", "x", source="growth", ref="1", kind="transactional")
         self.assertIsNone(mobile_api.sms_status("not-a-uuid"))
         self.assertIsNone(mobile_api.sms_status("00000000-0000-0000-0000-000000000000"))
@@ -210,6 +231,7 @@ class GrowthEngineChannelTests(MobileTestCase):
         self.assertEqual((out[sid]["state"], out["nope"]), ("queued", None))
 
     def test_expiry_drops_a_message_nobody_picked_up(self):
+        """آزمون: «expiry drops a message nobody picked up»"""
         from datetime import timedelta
 
         from django.utils import timezone

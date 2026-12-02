@@ -1,4 +1,6 @@
-"""Prepare the PersianAiKit editors (photo / video / voice) on this node in one go.
+"""آماده‌سازیِ ویرایشگرهای PersianAiKit (عکس/ویدئو/صدا) روی این نود یک‌جا.
+
+Prepare the PersianAiKit editors (photo / video / voice) on this node in one go.
 
 Not required any more: since agent v1.5 each editor prepares itself the first time a job needs it.
 Running this ahead of time just avoids the wait on the first job. For every editor it
@@ -17,6 +19,10 @@ import agent  # noqa: E402
 
 
 def main():
+    """تابعِ «main»
+
+    خروجی: int.
+    """
     ok = True
     agent.prepare_data()          # the data folder (agent 2.0): an older copy's editors are moved there, not fetched again
     for key in ("photo", "video", "voice"):

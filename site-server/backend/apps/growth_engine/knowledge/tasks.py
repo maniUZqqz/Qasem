@@ -1,4 +1,6 @@
-"""Celery task of the AI message writer. It runs on the ``ai`` queue (a model call can take minutes and must not hold up the send job)."""
+"""تسکِ Celeryِ نویسندهٔ هوش مصنوعی؛ روی صفِ ai اجرا می‌شود (تا کارِ ارسال معطل نماند).
+
+Celery task of the AI message writer. It runs on the ``ai`` queue (a model call can take minutes and must not hold up the send job)."""
 from celery import shared_task
 
 
@@ -16,6 +18,10 @@ def enqueue(version_id: int) -> None:
     from django.db import transaction
 
     def _send():
+        """ارسال (متدِ «send»)
+
+        اثر جانبی: صف‌کردنِ تسک Celery.
+        """
         write_version.apply_async(args=[version_id])
 
     transaction.on_commit(_send)

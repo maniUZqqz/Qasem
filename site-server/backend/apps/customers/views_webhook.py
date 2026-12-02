@@ -1,4 +1,6 @@
-"""The endpoint a platform posts to. See `webhooks.py` for why it exists.
+"""نقطهٔ ورودیِ وب‌هوک که پلتفرم‌های پیام‌رسان به آن POST می‌کنند.
+
+The endpoint a platform posts to. See `webhooks.py` for why it exists.
 
 It does as little as possible and then returns. Telegram gives a webhook a few
 seconds before it calls the delivery failed and retries; Meta is stricter and
@@ -76,6 +78,13 @@ class InboundWebhook(View):
         return HttpResponse(request.GET.get("hub.challenge", ""), content_type="text/plain")
 
     def post(self, request, channel, secret):
+        """وب‌هوکِ ورودیِ کانال‌های پیام‌رسان (بدونِ ورودِ کاربر؛ اعتبار با راز در آدرس): پیام را می‌گیرد و
+        پردازشِ پاسخ را به تأخیر می‌اندازد.
+
+        مسیر: POST /api/v1/webhooks/<str:channel>/<str:secret>/.
+        ورودی: request, channel, secret؛ خروجی: JsonResponse(…) | HttpResponse(…).
+        فراخوانی می‌کند: _respond_later.
+        """
         if channel not in webhooks.CHANNELS:
             return HttpResponse(status=404)
 

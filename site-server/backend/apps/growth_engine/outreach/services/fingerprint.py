@@ -1,4 +1,6 @@
-"""The fingerprint an approval is bound to.
+"""اثرانگشتی که هر تأیید به آن گره می‌خورد.
+
+The fingerprint an approval is bound to.
 
 sha256 of the JSON of: lead id, template id, target URL, the message text, the subject, and the form material of the
 plan (action URL, method, enctype, sorted (name, value) of every NON-hidden field, sorted NAMES of hidden fields). Hidden
@@ -15,6 +17,12 @@ from .form_analysis import FormPlan
 
 
 def message_sha256(text: str) -> str:
+    """تابعِ «message sha 256»
+
+    ورودی: text؛ خروجی: str.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/outreach/services/approval.py,
+    growth_engine/outreach/services/sending.py؛ آزمون‌ها.
+    """
     return hashlib.sha256((text or "").encode("utf-8")).hexdigest()
 
 

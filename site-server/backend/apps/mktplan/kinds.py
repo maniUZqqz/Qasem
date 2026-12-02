@@ -60,18 +60,36 @@ DECISION_FA = {"approved": "تأیید شد", "done": "منتشر / انجام �
 
 
 def label(kind: str) -> str:
+    """برچسب‌گذاری (متدِ «label»)
+
+    ورودی: kind؛ خروجی: str.
+    """
     return KINDS.get(kind, (kind,))[0]
 
 
 def default_section(kind: str) -> str:
+    """مقدارِ پیش‌فرضِ «section»
+
+    ورودی: kind؛ خروجی: str.
+    فراخوانی‌شده از: فایل‌های دیگر: mktplan/planner.py.
+    """
     return KINDS[kind][1] if kind in KINDS else ""
 
 
 def needs_node(kind: str) -> bool:
+    """بررسیِ نیازِ «node» (خروجی True/False)
+
+    ورودی: kind؛ خروجی: bool.
+    """
     return bool(KINDS[kind][2]) if kind in KINDS else False
 
 
 def group_of(kind: str) -> str:
+    """گروه‌بندیِ «of»
+
+    ورودی: kind؛ خروجی: str.
+    فراخوانی‌شده از: فایل‌های دیگر: mktplan/runner.py.
+    """
     return KINDS[kind][3] if kind in KINDS else "content"
 
 
@@ -85,6 +103,11 @@ def page_paths() -> dict[str, str]:
 
 
 def page_titles() -> dict[str, str]:
+    """تابعِ «page titles»
+
+    خروجی: dict[str, str].
+    فراخوانی‌شده از: فایل‌های دیگر: mktplan/guide.py.
+    """
     out: dict[str, str] = {}
     for _sk, _st, _staff, _desc, pages in panel_registry.SECTIONS:
         for key, title, _path, _d, _features in pages:
@@ -93,5 +116,12 @@ def page_titles() -> dict[str, str]:
 
 
 def url_for(page_key: str, store_id: int) -> str:
+    """تابعِ «url for»
+
+    ورودی: page_key, store_id؛ خروجی: str.
+    فراخوانی می‌کند: page_paths.
+    فراخوانی‌شده از: فایل‌های دیگر: mktplan/runner.py, mktplan/producers.py, mktplan/guide.py (+1)؛
+    آزمون‌ها.
+    """
     path = page_paths().get(page_key, "")
     return path.replace(":id", str(store_id)) if path else ""

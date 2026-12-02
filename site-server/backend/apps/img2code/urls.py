@@ -1,3 +1,6 @@
+"""مسیرهای URLِ این اپ (به urls اصلی include می‌شود) (اپ «img2code»).
+استفاده‌کننده‌ها: config/urls.py.
+"""
 from django.urls import path
 
 from . import views

@@ -1,4 +1,6 @@
-"""A photo that arrives in a chat, turned into a payment receipt.
+"""تبدیلِ عکسِ رسیده در چت به رسیدِ پرداخت.
+
+A photo that arrives in a chat, turned into a payment receipt.
 
 The whole "a human approves the money" rule rests on the customer being able
 to *send* proof of payment, and until now they could not: the panel's upload

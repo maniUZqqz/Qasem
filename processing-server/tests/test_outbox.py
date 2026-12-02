@@ -13,24 +13,33 @@ import outbox as ob  # noqa: E402
 
 
 class SiteError(Exception):
+    """استثناءِ «SiteError»"""
     pass
 
 
 class JobLost(Exception):
+    """استثناءِ «JobLost»"""
     pass
 
 
 class FakeAgent:
+    """کلاسِ «FakeAgent»
+
+    متدها: log, warn.
+    """
     SiteError = SiteError
     JobLost = JobLost
 
     def __init__(self):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.logs, self.warnings = [], []
 
     def log(self, m, level="INFO"):
+        """تابعِ کمکیِ آزمون: لاگ (متدِ «log»)"""
         self.logs.append(m)
 
     def warn(self, m):
+        """تابعِ کمکیِ آزمون: تابعِ «warn»"""
         self.warnings.append(m)
 
 
@@ -39,6 +48,7 @@ class FakeSite:
     this job; `refuse` = HTTP 4xx; `drop_after_chunks` = break the line after N accepted chunks."""
 
     def __init__(self):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.down = 0
         self.lost = False
         self.refuse = None
@@ -52,6 +62,7 @@ class FakeSite:
         self.upload_calls = 0
 
     def _maybe_fail(self):
+        """تابعِ کمکیِ آزمون: در صورتِ نیاز «fail»"""
         if self.down > 0:
             self.down -= 1
             raise SiteError("site unreachable (http://x): <urlopen error [WinError 10060] timed out>")
@@ -63,6 +74,7 @@ class FakeSite:
             raise SiteError("POST x -> HTTP 502 bad gateway")
 
     def upload(self, path, files, timeout=1800, attempts=8, sleep=None):
+        """تابعِ کمکیِ آزمون: آپلود (متدِ «upload»)"""
         self.upload_calls += 1
         self._maybe_fail()
         for k, (name, data) in files.items():
@@ -70,16 +82,19 @@ class FakeSite:
         return {"ok": True}
 
     def post(self, path, data=None, timeout=60):
+        """تابعِ کمکیِ آزمون: ارسال (متدِ «post»)"""
         self._maybe_fail()
         self.finished.append((path, data))
         return {"ok": True}
 
     def get_json(self, path, timeout=30):
+        """تابعِ کمکیِ آزمون: دریافتِ «json»"""
         self._maybe_fail()
         name = urllib.parse.unquote(path.rstrip("/").rsplit("/", 1)[1])
         return {"size": len(self.parts.get(name, b""))}
 
     def _req(self, method, path, data=None, headers=None, timeout=60, raw=False):
+        """تابعِ کمکیِ آزمون: تابعِ «req»"""
         assert method == "PUT"
         self._maybe_fail()
         self.chunk_calls += 1
@@ -101,7 +116,9 @@ class FakeSite:
 
 
 class OutboxTests(unittest.TestCase):
+    """مجموعه آزمون‌های «OutboxTests» (12 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.tmp = tempfile.mkdtemp()
         self.agent = FakeAgent()
         self.box = ob.Outbox(os.path.join(self.tmp, "outbox"), self.agent)
@@ -109,10 +126,12 @@ class OutboxTests(unittest.TestCase):
         self.old = (ob.SMALL_FILE, ob.CHUNK)
 
     def tearDown(self):
+        """پاک‌سازی پس از هر تست"""
         ob.SMALL_FILE, ob.CHUNK = self.old
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def make_outputs(self, **files):
+        """تابعِ کمکیِ آزمون: ساختنِ «outputs»"""
         d = os.path.join(self.tmp, "job-outputs")
         shutil.rmtree(d, ignore_errors=True)
         os.makedirs(d)
@@ -122,6 +141,7 @@ class OutboxTests(unittest.TestCase):
         return d
 
     def test_a_result_is_delivered_and_the_entry_is_removed(self):
+        """آزمون: «a result is delivered and the entry is removed»"""
         self.box.stash("u1", "comfy.graph", True, "", {"device": "cuda"}, self.make_outputs(**{"a.png": b"PNG", "b.json": b"{}"}))
         self.assertEqual(self.box.count(), 1)
         self.assertEqual(self.box.deliver(self.site, "u1"), "done")
@@ -133,6 +153,7 @@ class OutboxTests(unittest.TestCase):
         self.assertEqual(self.box.count(), 0)
 
     def test_a_dead_line_keeps_the_result_and_it_arrives_later(self):
+        """آزمون: «a dead line keeps the result and it arrives later»"""
         self.box.stash("u2", "voice.tts", True, "", {"x": 1}, self.make_outputs(**{"speech.wav": b"RIFF"}))
         self.site.down = 3
         self.assertEqual(self.box.deliver(self.site, "u2"), "retry")
@@ -144,6 +165,7 @@ class OutboxTests(unittest.TestCase):
         self.assertEqual(self.box.count(), 0)
 
     def test_what_already_reached_the_site_is_not_sent_again(self):
+        """آزمون: «what already reached the site is not sent again»"""
         ob.SMALL_FILE = 1000
         outs = self.make_outputs(**{"a.bin": b"A" * 10, "b.bin": b"B" * 10, "c.bin": b"C" * 10, "d.bin": b"D" * 10, "e.bin": b"E" * 10})
         self.box.stash("u3", "x", True, "", {}, outs)
@@ -151,6 +173,7 @@ class OutboxTests(unittest.TestCase):
         real = self.site.upload
 
         def upload(path, files, timeout=1800, attempts=8, sleep=None):
+            """تابعِ کمکیِ آزمون: آپلود (متدِ «upload»)"""
             calls["n"] += 1
             if calls["n"] == 2:                                       # the second batch (e.bin) hits a dead line
                 raise SiteError("site unreachable")
@@ -165,6 +188,7 @@ class OutboxTests(unittest.TestCase):
         self.assertEqual(len(self.site.uploaded), 5)
 
     def test_a_big_file_resumes_from_where_the_site_has_it(self):
+        """آزمون: «a big file resumes from where the site has it»"""
         ob.SMALL_FILE, ob.CHUNK = 10, 8
         data = bytes(range(60))
         self.box.stash("u4", "edit.render", True, "", {}, self.make_outputs(**{"big.mp4": data}))
@@ -178,6 +202,7 @@ class OutboxTests(unittest.TestCase):
         self.assertEqual(self.site.finished[-1][1]["ok"], True)
 
     def test_a_409_makes_it_continue_from_the_sites_size(self):
+        """آزمون: «a 409 makes it continue from the sites size»"""
         ob.SMALL_FILE, ob.CHUNK = 10, 8
         data = bytes(range(40))
         self.box.stash("u5", "x", True, "", {}, self.make_outputs(**{"f.bin": data}))
@@ -186,6 +211,7 @@ class OutboxTests(unittest.TestCase):
         self.assertEqual(self.site.uploaded["f.bin"], data)
 
     def test_a_job_that_belongs_to_somebody_else_is_dropped_not_retried_forever(self):
+        """آزمون: «a job that belongs to somebody else is dropped not retried forever»"""
         self.box.stash("u6", "x", True, "", {}, self.make_outputs(**{"a": b"1"}))
         self.site.lost = True
         self.assertEqual(self.box.deliver(self.site, "u6"), "dropped")
@@ -193,6 +219,7 @@ class OutboxTests(unittest.TestCase):
         self.assertTrue(any("another attempt" in w for w in self.agent.warnings))
 
     def test_a_refusal_is_dropped_but_a_server_error_is_retried(self):
+        """آزمون: «a refusal is dropped but a server error is retried»"""
         self.box.stash("u7", "x", False, "boom", {}, None)
         self.site.refuse = 400
         self.assertEqual(self.box.deliver(self.site, "u7"), "dropped")
@@ -202,12 +229,14 @@ class OutboxTests(unittest.TestCase):
         self.assertEqual(self.box.count(), 1)
 
     def test_a_failure_report_is_delivered_too(self):
+        """آزمون: «a failure report is delivered too»"""
         self.box.stash("u9", "ollama.generate", False, "RuntimeError: x", {"retryable": False}, None)
         self.assertEqual(self.box.deliver(self.site, "u9"), "done")
         body = self.site.finished[0][1]
         self.assertEqual((body["ok"], body["error"], body["meta"]), (False, "RuntimeError: x", {"retryable": False}))
 
     def test_an_entry_older_than_three_days_is_dropped(self):
+        """آزمون: «an entry older than three days is dropped»"""
         self.box.stash("old", "x", True, "", {}, self.make_outputs(**{"a": b"1"}))
         m = os.path.join(self.box.entry_dir("old"), "manifest.json")
         d = json.load(open(m))
@@ -216,6 +245,7 @@ class OutboxTests(unittest.TestCase):
         self.assertEqual(self.box.deliver(self.site, "old"), "dropped")
 
     def test_flush_stops_at_the_first_dead_line_and_delivers_the_rest_later(self):
+        """آزمون: «flush stops at the first dead line and delivers the rest later»"""
         for i in range(3):
             self.box.stash("f%d" % i, "x", True, "", {}, self.make_outputs(**{"a%d" % i: b"1"}))
         self.site.down = 1
@@ -225,6 +255,7 @@ class OutboxTests(unittest.TestCase):
         self.assertEqual((done, left), (3, 0))
 
     def test_the_flusher_backs_off_and_then_empties_the_outbox(self):
+        """آزمون: «the flusher backs off and then empties the outbox»"""
         self.box.stash("g1", "x", True, "", {}, self.make_outputs(**{"a": b"1"}))
         fl = ob.Flusher(self.box, self.site)
         self.site.down = 2
@@ -238,6 +269,7 @@ class OutboxTests(unittest.TestCase):
         self.assertEqual(fl.step, 0)
 
     def test_the_flusher_ships_spooled_log_lines_when_the_line_is_back(self):
+        """آزمون: «the flusher ships spooled log lines when the line is back»"""
         spool = ob.LogSpool(os.path.join(self.tmp, "unsent.jsonl"))
         spool.add([{"level": "ERROR", "message": "a"}, {"level": "WARNING", "message": "b"}])
         sent = []
@@ -248,7 +280,9 @@ class OutboxTests(unittest.TestCase):
 
 
 class ConnectivityTests(unittest.TestCase):
+    """مجموعه آزمون‌های «ConnectivityTests» (2 تست)"""
     def test_one_message_when_it_drops_a_reminder_each_minute_and_the_downtime_when_back(self):
+        """آزمون: «one message when it drops a reminder each minute and the downtime when back»"""
         now = [1000.0]
         c = ob.Connectivity(now=lambda: now[0], rnd=lambda: 0.5)
         wait, msg = c.fail("WinError 10060")
@@ -274,24 +308,30 @@ class ConnectivityTests(unittest.TestCase):
         self.assertTrue(msg)
 
     def test_waits_have_jitter(self):
+        """آزمون: «waits have jitter»"""
         a = ob.Connectivity(rnd=lambda: 0.0).fail("x")[0]
         b = ob.Connectivity(rnd=lambda: 1.0).fail("x")[0]
         self.assertLess(a, b)
 
 
 class LogSpoolTests(unittest.TestCase):
+    """مجموعه آزمون‌های «LogSpoolTests» (3 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.tmp = tempfile.mkdtemp()
         self.spool = ob.LogSpool(os.path.join(self.tmp, "logs", "unsent.jsonl"), max_lines=5)
 
     def tearDown(self):
+        """پاک‌سازی پس از هر تست"""
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def test_lines_survive_and_the_spool_is_capped(self):
+        """آزمون: «lines survive and the spool is capped»"""
         self.spool.add([{"message": str(i)} for i in range(8)])
         self.assertEqual([x["message"] for x in self.spool.read_all()], ["3", "4", "5", "6", "7"])
 
     def test_drain_sends_in_batches_and_clears(self):
+        """آزمون: «drain sends in batches and clears»"""
         self.spool.add([{"message": str(i)} for i in range(5)])
         batches = []
         self.assertEqual(self.spool.drain(batches.append, batch=2), 5)
@@ -299,9 +339,11 @@ class LogSpoolTests(unittest.TestCase):
         self.assertEqual(self.spool.read_all(), [])
 
     def test_a_failing_drain_keeps_everything(self):
+        """آزمون: «a failing drain keeps everything»"""
         self.spool.add([{"message": "a"}])
 
         def boom(lines):
+            """تابعِ کمکیِ آزمون: تابعِ «boom»"""
             raise OSError("down")
         with self.assertRaises(OSError):
             self.spool.drain(boom)

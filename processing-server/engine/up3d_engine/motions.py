@@ -18,7 +18,15 @@ LIBRARY = {}
 
 
 def motion(name):
+    """تابعِ «motion»
+
+    ورودی: name؛ خروجی: deco | fn.
+    """
     def deco(fn):
+        """تابعِ «deco»
+
+        ورودی: fn؛ خروجی: fn.
+        """
         LIBRARY[name] = fn
         return fn
     return deco
@@ -28,15 +36,27 @@ class M:
     """کمکِ زمان‌بندیِ یک حرکت."""
 
     def __init__(self, ctx, rig, act):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: ctx, rig, act.
+        """
         self.ctx, self.rig, self.act = ctx, rig, act
         self.f0, self.f1 = act['f0'], act['f1']
         self.p = act['params']
         self.fps = ctx.fps
 
     def F(self, u):
+        """تابعِ «f»
+
+        ورودی: u؛ خروجی: مقدار.
+        """
         return self.f0 + (self.f1 - self.f0) * u
 
     def secs(self):
+        """تابعِ «secs»
+
+        خروجی: مقدار.
+        """
         return (self.f1 - self.f0) / self.fps
 
     def anchor(self, *names):
@@ -50,12 +70,26 @@ class M:
                 ch.key(f, ch.value(f))
 
     def anchor_side(self, s):
+        """تابعِ «anchor side»
+
+        ورودی: s.
+        فراخوانی می‌کند: self.anchor.
+        """
         self.anchor('hand.' + s, 'handrot.' + s, 'fingers.' + s)
 
     def free(self, s):
+        """تابعِ «free»
+
+        ورودی: s؛ خروجی: bool.
+        """
         return self.ctx.holding(self.rig.id, s) is None
 
     def pick_side(self, prefer='R'):
+        """انتخابِ «side»
+
+        ورودی: prefer='R'؛ خروجی: other | hand.
+        فراخوانی می‌کند: self.free.
+        """
         hand = self.p.get('hand') if self.p.get('hand') in SIDES else prefer
         if self.free(hand):
             return hand
@@ -63,6 +97,10 @@ class M:
         return other if self.free(other) else hand
 
     def holding_side(self, pid):
+        """تابعِ «holding side»
+
+        ورودی: pid؛ خروجی: None | s.
+        """
         for s in SIDES:
             if self.ctx.holding(self.rig.id, s) == pid:
                 return s
@@ -70,6 +108,11 @@ class M:
 
 
 def _neutral(rig, s, f, mode='auto'):
+    """تابعِ «neutral»
+
+    ورودی: rig, s, f, mode='auto'.
+    فراخوانی‌شده از: همین فایل: idle, wave_hello, present, put_down….
+    """
     rig.key_hand(s, f, rig.neutral_pos(s), rig.neutral_rot(s), mode)
     rig.key_fingers(s, f, 'relaxed', mode)
 
@@ -131,6 +174,10 @@ def talk(ctx, rig, act):
     seed = ctx.seed(act['id'])
 
     def ready(s, k=0.0):
+        """تابعِ «ready»
+
+        ورودی: s, k=0.0؛ خروجی: tuple(2).
+        """
         sg = SIGN[s]
         S = L['shoulder.' + s]
         pos = S + Vector((-sg * 0.06 + sg * 0.015 * k, -0.24 - 0.01 * k, -0.38 + 0.02 * k))
@@ -232,6 +279,11 @@ def wave_hello(ctx, rig, act):
 
 @motion('nod')
 def nod(ctx, rig, act):
+    """تابعِ «nod»
+
+    ورودی: ctx, rig, act.
+    فراخوانی می‌کند: motion.
+    """
     m = M(ctx, rig, act)
     m.anchor('head_off')
     seq = [(0.2, 7), (0.45, -1.5), (0.65, 5), (0.9, 0)]
@@ -256,6 +308,11 @@ def look_at(ctx, rig, act):
 
 @motion('pick_up')
 def pick_up(ctx, rig, act):
+    """حرکتِ «برداشتنِ محصول» را برای بازیگر می‌سازد.
+
+    ورودی: ctx, rig, act.
+    فراخوانی می‌کند: motion, _hold_pose.
+    """
     m = M(ctx, rig, act)
     pid = m.p['product']
     prod = ctx.products[pid]
@@ -299,6 +356,11 @@ def pick_up(ctx, rig, act):
 
 @motion('present')
 def present(ctx, rig, act):
+    """حرکتِ «ارائهٔ محصول» (دست به‌سوی دوربین) را می‌سازد.
+
+    ورودی: ctx, rig, act.
+    فراخوانی می‌کند: motion, _hold_pose, _neutral.
+    """
     m = M(ctx, rig, act)
     pid = m.p['product']
     s = m.holding_side(pid)
@@ -329,6 +391,11 @@ def present(ctx, rig, act):
 
 @motion('rotate_show')
 def rotate_show(ctx, rig, act):
+    """نمایشِ «rotate»
+
+    ورودی: ctx, rig, act.
+    فراخوانی می‌کند: motion, _hold_pose.
+    """
     m = M(ctx, rig, act)
     pid = m.p['product']
     s = m.holding_side(pid)
@@ -344,6 +411,11 @@ def rotate_show(ctx, rig, act):
 
 @motion('put_down')
 def put_down(ctx, rig, act):
+    """حرکتِ «گذاشتنِ محصول» را می‌سازد.
+
+    ورودی: ctx, rig, act.
+    فراخوانی می‌کند: motion, _neutral.
+    """
     m = M(ctx, rig, act)
     pid = m.p['product']
     prod = ctx.products[pid]
@@ -416,6 +488,11 @@ def spray(ctx, rig, act):
 
 @motion('point_at')
 def point_at(ctx, rig, act):
+    """حرکتِ «اشاره به هدف/محصول» را می‌سازد.
+
+    ورودی: ctx, rig, act.
+    فراخوانی می‌کند: motion, _neutral.
+    """
     m = M(ctx, rig, act)
     tgt = m.p.get('target', 'product')
     L = rig.L
@@ -453,6 +530,11 @@ def point_at(ctx, rig, act):
 
 @motion('thumbs_up')
 def thumbs_up(ctx, rig, act):
+    """تابعِ «thumbs up»
+
+    ورودی: ctx, rig, act.
+    فراخوانی می‌کند: motion, _neutral.
+    """
     m = M(ctx, rig, act)
     s = m.pick_side('R')
     sg = SIGN[s]
@@ -475,6 +557,11 @@ def thumbs_up(ctx, rig, act):
 
 @motion('hand_on_chest')
 def hand_on_chest(ctx, rig, act):
+    """حرکتِ «دست روی سینه» را می‌سازد.
+
+    ورودی: ctx, rig, act.
+    فراخوانی می‌کند: motion, _neutral.
+    """
     m = M(ctx, rig, act)
     s = m.pick_side('R')
     sg = SIGN[s]
@@ -528,6 +615,11 @@ def open_arms(ctx, rig, act):
 
 
 def apply(ctx, rig, act):
+    """اعمال (متدِ «apply»)
+
+    ورودی: ctx, rig, act؛ خروجی: clips.apply(…) | fn(…).
+    خطا: KeyError.
+    """
     src = act.get('source') or {}
     if src.get('type', 'procedural') == 'procedural':
         fn = LIBRARY.get(src.get('fn') or act['motion'])

@@ -1,4 +1,6 @@
-"""Applying a batch (from the node, from a pushed request or from an imported Abagram file) to the database. Idempotent: the same batch
+"""اعمالِ یک دسته داده (از نود، درخواستِ push یا فایلِ خروجیِ اباگرام) روی دیتابیس؛ idempotent است.
+
+Applying a batch (from the node, from a pushed request or from an imported Abagram file) to the database. Idempotent: the same batch
 twice changes nothing but the readings count."""
 from __future__ import annotations
 
@@ -16,10 +18,22 @@ GONE_AFTER = 2                     # a page reported «not found» this many tim
 
 
 def _dt(ts):
+    """تابعِ «dt»
+
+    ورودی: ts؛ خروجی: datetime.fromtimestamp(…).
+    """
     return datetime.fromtimestamp(ts, tz=dt_timezone.utc)
 
 
 def _upsert_account(row: dict, read_at) -> IgAccount:
+    """ایجاد/به‌روزرسانیِ «account»
+
+    ورودی: row, read_at؛ خروجی: IgAccount.
+    مدل‌ها ⇐ نوشتن: IgAccount.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _dt.
+    فراخوانی‌شده از: همین فایل: apply_batch.
+    """
     acc, _ = IgAccount.objects.get_or_create(username=row["username"])
     for field in ("ig_user_id", "full_name", "biography", "category"):
         if row.get(field):
@@ -63,6 +77,12 @@ def _upsert_post(acc: IgAccount, row: dict, now) -> str:
 
 
 def _snapshot(post: IgPost, now, force: bool = False) -> None:
+    """تابعِ «snapshot»
+
+    ورودی: post, now, force=False؛ خروجی: None.
+    مدل‌ها ⇐ نوشتن: IgPostSnapshot.
+    اثر جانبی: نوشتن در دیتابیس.
+    """
     last = post.snapshots.order_by("-at").first()
     if not force and last is not None:
         same = (last.likes, last.comments, last.views) == (post.likes, post.comments, post.views)
@@ -72,6 +92,13 @@ def _snapshot(post: IgPost, now, force: bool = False) -> None:
 
 
 def _apply_seed_statuses(store, per_account: dict, now) -> None:
+    """وضعیتِ seedهای هر حساب (خوانده شد/خصوصی/…) را پس از دریافتِ دسته به‌روز می‌کند.
+
+    ورودی: store, per_account, now؛ خروجی: None.
+    مدل‌ها ⇐ خواندن: IgSeed.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: همین فایل: apply_batch.
+    """
     for name, row in per_account.items():
         seed = IgSeed.objects.filter(store=store, kind=IgSeed.Kind.ACCOUNT, value=name).first()
         if seed is None:
@@ -96,6 +123,13 @@ def _apply_seed_statuses(store, per_account: dict, now) -> None:
 
 
 def prune_snapshots(now=None) -> int:
+    """تابعِ «prune snapshots»
+
+    ورودی: now=None؛ خروجی: int.
+    مدل‌ها ⇐ نوشتن: IgPostSnapshot.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: همین فایل: apply_batch؛ فایل‌های دیگر: igtrends/tasks.py؛ آزمون‌ها.
+    """
     now = now or timezone.now()
     n, _ = IgPostSnapshot.objects.filter(at__lt=now - timedelta(days=KEEP_SNAPSHOTS_DAYS)).delete()
     return n

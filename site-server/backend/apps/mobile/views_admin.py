@@ -18,7 +18,16 @@ from .views import _limit, device_dict, settings_payload, sms_dict
 
 
 class PanelView(MobileAPIView):
+    """ViewSet/APIِ «PanelView»
+
+    متدها: initial.
+    """
     def initial(self, request, *args, **kwargs):
+        """کارهای پیش از اجرای view (احراز هویت/دسترسی)
+
+        ورودی: request, *args, **kwargs.
+        خطا: MobileError.
+        """
         super().initial(request, *args, **kwargs)
         if self.device is not None:
             raise MobileError("panel_only", "این بخش از پنل است، نه از گوشی.", 403)
@@ -27,7 +36,19 @@ class PanelView(MobileAPIView):
 # ------------------------------------------------------------------ overview + devices
 
 class OverviewView(PanelView):
+    """ViewSet/APIِ «OverviewView»
+
+    متدها: get.
+    مسیر: GET /api/v1/mobile/admin/overview/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/mobile/admin/overview/.
+        ورودی: request؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: MobileDevice، MobileCall، SmsOptOut، SmsMessage.
+        فراخوانی می‌کند: _settings_full.
+        """
         s = MobileSettings.get()
         devices = list(MobileDevice.objects.filter(revoked_at__isnull=True).select_related("user"))
         server = os.getenv("PUBLIC_BASE_URL") or request.build_absolute_uri("/").rstrip("/")
@@ -46,6 +67,10 @@ class OverviewView(PanelView):
 
 
 def _device_row(d: MobileDevice) -> dict:
+    """ردیفِ «device»
+
+    ورودی: d؛ خروجی: dict.
+    """
     row = device_dict(d)
     row.update({"token_prefix": d.token_prefix, "online": d.online, "revoked_at": d.revoked_at, "last_ip": d.last_ip,
                 "battery_percent": d.battery_percent, "charging": d.charging, "network": d.network, "sims": d.sims,
@@ -55,19 +80,50 @@ def _device_row(d: MobileDevice) -> dict:
 
 
 class DevicesView(PanelView):
+    """ViewSet/APIِ «DevicesView»
+
+    متدها: get.
+    مسیر: GET /api/v1/mobile/admin/devices/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/mobile/admin/devices/.
+        ورودی: request؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: MobileDevice.
+        فراخوانی می‌کند: _device_row.
+        """
         rows = MobileDevice.objects.select_related("user").order_by("revoked_at", "-last_seen_at", "-created_at")
         return Response({"count": rows.count(), "results": [_device_row(d) for d in rows]})
 
 
 class DeviceDetailView(PanelView):
+    """ViewSet/APIِ «DeviceDetailView»
+
+    متدها: _get, patch, delete.
+    مسیر: DELETE / PATCH /api/v1/mobile/admin/devices/<uuid:uid>/.
+    """
     def _get(self, uid):
+        """دریافت (متدِ «get»)
+
+        ورودی: uid؛ خروجی: d.
+        مدل‌ها ⇐ خواندن: MobileDevice.
+        خطا: MobileError.
+        فراخوانی‌شده از: متدهای همین کلاس: patch, delete.
+        """
         d = MobileDevice.objects.filter(uid=uid).select_related("user").first()
         if d is None:
             raise MobileError("not_found", "گوشی پیدا نشد.", 404)
         return d
 
     def patch(self, request, uid):
+        """پاسخ به درخواستِ PATCH
+
+        مسیر: PATCH /api/v1/mobile/admin/devices/<uuid:uid>/.
+        ورودی: request, uid؛ خروجی: Response(…).
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: self._get, _device_row.
+        """
         d = self._get(uid)
         if "name" in request.data and str(request.data["name"]).strip():
             d.name = str(request.data["name"]).strip()[:120]
@@ -78,17 +134,42 @@ class DeviceDetailView(PanelView):
         return Response(_device_row(d))
 
     def delete(self, request, uid):
+        """پاسخ به درخواستِ DELETE
+
+        مسیر: DELETE /api/v1/mobile/admin/devices/<uuid:uid>/.
+        ورودی: request, uid؛ خروجی: DeviceRevokeView().revoke(…).
+        فراخوانی می‌کند: self._get.
+        """
         return DeviceRevokeView().revoke(request, self._get(uid))
 
 
 class DeviceRevokeView(PanelView):
+    """ViewSet/APIِ «DeviceRevokeView»
+
+    متدها: revoke, post.
+    مسیر: POST /api/v1/mobile/admin/devices/<uuid:uid>/revoke/.
+    """
     def revoke(self, request, d: MobileDevice):
+        """تابعِ «revoke»
+
+        ورودی: request, d؛ خروجی: Response(…).
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: _device_row.
+        """
         d.revoked_at, d.revoked_by = timezone.now(), request.user
         d.save(update_fields=["revoked_at", "revoked_by", "updated_at"])
         log_action(request, "device.revoke", str(d.uid), {"name": d.name}, message=f"دسترسیِ «{d.name}» لغو شد")
         return Response(_device_row(d))
 
     def post(self, request, uid):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/mobile/admin/devices/<uuid:uid>/revoke/.
+        ورودی: request, uid؛ خروجی: self.revoke(…).
+        مدل‌ها ⇐ خواندن: MobileDevice.
+        خطا: MobileError.
+        فراخوانی می‌کند: self.revoke.
+        """
         d = MobileDevice.objects.filter(uid=uid).select_related("user").first()
         if d is None:
             raise MobileError("not_found", "گوشی پیدا نشد.", 404)
@@ -98,12 +179,33 @@ class DeviceRevokeView(PanelView):
 # ------------------------------------------------------------------ SMS: cancel, opt-outs, approvals
 
 class SmsCancelView(PanelView):
+    """ViewSet/APIِ «SmsCancelView»
+
+    متدها: post.
+    مسیر: POST /api/v1/mobile/sms/<uuid:uid>/cancel/.
+    """
     def post(self, request, uid):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/mobile/sms/<uuid:uid>/cancel/.
+        ورودی: request, uid؛ خروجی: Response(…).
+        """
         return Response(monitor.run_action(request, "sms.cancel", str(uid)))
 
 
 class OptOutsView(PanelView):
+    """ViewSet/APIِ «OptOutsView»
+
+    متدها: get, post.
+    مسیر: GET / POST /api/v1/mobile/admin/optouts/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/mobile/admin/optouts/.
+        ورودی: request؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: SmsOptOut.
+        """
         limit, offset = _limit(request, 50, 200)
         qs = SmsOptOut.objects.select_related("created_by")
         q = phone.ascii_digits(request.query_params.get("q") or "").strip()
@@ -115,6 +217,11 @@ class OptOutsView(PanelView):
             for o in qs[offset:offset + limit]]})
 
     def post(self, request):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/mobile/admin/optouts/.
+        ورودی: request؛ خروجی: Response(…).
+        """
         require_fields(request.data, "number")
         obj, created = sms.add_opt_out(request.data["number"], SmsOptOut.Reason.MANUAL, str(request.data.get("note") or ""), request.user)
         log_action(request, "optout.add", obj.number, message="به فهرستِ لغو اضافه شد")
@@ -122,7 +229,20 @@ class OptOutsView(PanelView):
 
 
 class OptOutDetailView(PanelView):
+    """ViewSet/APIِ «OptOutDetailView»
+
+    متدها: delete.
+    مسیر: DELETE /api/v1/mobile/admin/optouts/<int:pk>/.
+    """
     def delete(self, request, pk):
+        """پاسخ به درخواستِ DELETE
+
+        مسیر: DELETE /api/v1/mobile/admin/optouts/<int:pk>/.
+        ورودی: request, pk؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: SmsOptOut.
+        اثر جانبی: نوشتن در دیتابیس.
+        خطا: MobileError.
+        """
         obj = SmsOptOut.objects.filter(pk=pk).first()
         if obj is None:
             raise MobileError("not_found", "پیدا نشد.", 404)
@@ -133,16 +253,38 @@ class OptOutDetailView(PanelView):
 
 
 def _approval_dict(a: SmsCampaignApproval) -> dict:
+    """دیکشنریِ «approval»
+
+    ورودی: a؛ خروجی: dict.
+    """
     return {"id": a.pk, "ref": a.ref, "title": a.title, "source": a.source, "approved_by": a.approved_by.get_username() if a.approved_by else None,
             "approved_at": a.approved_at, "valid_until": a.valid_until, "max_messages": a.max_messages, "sent_count": a.sent_count,
             "revoked_at": a.revoked_at, "active": a.active}
 
 
 class ApprovalsView(PanelView):
+    """ViewSet/APIِ «ApprovalsView»
+
+    متدها: get, post.
+    مسیر: GET / POST /api/v1/mobile/admin/approvals/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/mobile/admin/approvals/.
+        ورودی: request؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: SmsCampaignApproval.
+        فراخوانی می‌کند: _approval_dict.
+        """
         return Response({"results": [_approval_dict(a) for a in SmsCampaignApproval.objects.select_related("approved_by")[:100]]})
 
     def post(self, request):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/mobile/admin/approvals/.
+        ورودی: request؛ خروجی: Response(…).
+        فراخوانی می‌کند: _approval_dict.
+        """
         d = request.data
         require_fields(d, "ref", "title")
         mx = d.get("max_messages")
@@ -153,7 +295,20 @@ class ApprovalsView(PanelView):
 
 
 class ApprovalRevokeView(PanelView):
+    """ViewSet/APIِ «ApprovalRevokeView»
+
+    متدها: post.
+    مسیر: POST /api/v1/mobile/admin/approvals/<int:pk>/revoke/.
+    """
     def post(self, request, pk):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/mobile/admin/approvals/<int:pk>/revoke/.
+        ورودی: request, pk؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: SmsCampaignApproval.
+        خطا: MobileError.
+        فراخوانی می‌کند: _approval_dict.
+        """
         a = SmsCampaignApproval.objects.filter(pk=pk).first()
         if a is None:
             raise MobileError("not_found", "پیدا نشد.", 404)
@@ -164,7 +319,18 @@ class ApprovalRevokeView(PanelView):
 
 
 class ConsentsListView(PanelView):
+    """ViewSet/APIِ «ConsentsListView»
+
+    متدها: get.
+    مسیر: GET /api/v1/mobile/admin/consents/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/mobile/admin/consents/.
+        ورودی: request؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: MobileCallConsent.
+        """
         rows = MobileCallConsent.objects.select_related("declared_by").order_by("-obtained_at")[:200]
         return Response({"results": [{"number": phone.national(c.number), "normalized": c.number, "granted": c.granted, "active": c.active, "how": c.how,
                                       "obtained_how": c.obtained_how, "obtained_at": c.obtained_at, "revoked_at": c.revoked_at,
@@ -181,6 +347,10 @@ _INTS = ["max_sms_per_hour", "max_sms_per_day", "max_marketing_per_hour", "claim
 
 
 def _settings_full(s: MobileSettings) -> dict:
+    """تابعِ «settings full»
+
+    ورودی: s؛ خروجی: dict.
+    """
     out = {k: getattr(s, k) for k in _BOOLS + _INTS}
     out["default_store"] = s.default_store_id
     out["lookup_platforms"] = {k: s.platform_enabled(k) for k in LOOKUP_PLATFORMS}
@@ -192,10 +362,29 @@ def _settings_full(s: MobileSettings) -> dict:
 
 
 class SettingsView(PanelView):
+    """ViewSet/APIِ «SettingsView»
+
+    متدها: get, patch.
+    مسیر: GET / PATCH /api/v1/mobile/admin/settings/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/mobile/admin/settings/.
+        ورودی: request؛ خروجی: Response(…).
+        فراخوانی می‌کند: _settings_full.
+        """
         return Response(_settings_full(MobileSettings.get()))
 
     def patch(self, request):
+        """ویرایشِ تنظیماتِ سراسریِ موبایل (کارمند).
+
+        مسیر: PATCH /api/v1/mobile/admin/settings/.
+        ورودی: request؛ خروجی: Response(…).
+        اثر جانبی: نوشتن در دیتابیس.
+        خطا: MobileError.
+        فراخوانی می‌کند: _settings_full.
+        """
         s, data, changed = MobileSettings.get(), request.data, {}
         for k in _BOOLS:
             if k in data:
@@ -229,7 +418,19 @@ class SettingsView(PanelView):
 # ------------------------------------------------------------------ products / prices
 
 class AdminProductsView(PanelView):
+    """ViewSet/APIِ «AdminProductsView»
+
+    متدها: get.
+    مسیر: GET /api/v1/mobile/admin/products/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/mobile/admin/products/.
+        ورودی: request؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: ProductPricing، Product.
+        فراخوانی می‌کند: _n.
+        """
         q = request.query_params.get("q") or ""
         limit, _ = _limit(request, 30, 100)
         from apps.products.models import Product
@@ -248,11 +449,27 @@ class AdminProductsView(PanelView):
 
 
 def _n(v):
+    """تابعِ «n»
+
+    ورودی: v.
+    """
     return None if v is None else (int(v) if v == v.to_integral_value() else float(v))
 
 
 class ProductPricingView(PanelView):
+    """ViewSet/APIِ «ProductPricingView»
+
+    متدها: patch.
+    مسیر: PATCH /api/v1/mobile/admin/products/<int:pk>/pricing/.
+    """
     def patch(self, request, pk):
+        """پاسخ به درخواستِ PATCH
+
+        مسیر: PATCH /api/v1/mobile/admin/products/<int:pk>/pricing/.
+        ورودی: request, pk؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: Product.
+        خطا: MobileError.
+        """
         from apps.products.models import Product
 
         product = Product.objects.filter(pk=pk, store__in=products.scope_stores(request.user)).select_related("store").first()
@@ -270,7 +487,18 @@ class ProductPricingView(PanelView):
 # ------------------------------------------------------------------ lookups (panel)
 
 class AdminLookupsView(PanelView):
+    """ViewSet/APIِ «AdminLookupsView»
+
+    متدها: get.
+    مسیر: GET /api/v1/mobile/admin/lookups/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/mobile/admin/lookups/.
+        ورودی: request؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: ProfileLookup.
+        """
         number = request.query_params.get("number")
         if number:
             return Response({"results": lookups.timeline(number, request.query_params.get("platform"), 100)})
@@ -282,9 +510,21 @@ class TelegramAdminView(PanelView):
     """Link the owner's own Telegram account: api_id/api_hash -> phone -> code -> (2FA password). Nothing secret is ever echoed."""
 
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/mobile/admin/lookups/telegram/.
+        ورودی: request؛ خروجی: Response(…).
+        """
         return Response(telegram_provider.status())
 
     def post(self, request):
+        """تنظیمِ/ورودِ حسابِ تلگرامِ مالک برای جست‌وجوی تماس‌گیرنده.
+
+        مسیر: POST /api/v1/mobile/admin/lookups/telegram/.
+        ورودی: request؛ خروجی: Response(…).
+        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+        خطا: MobileError.
+        """
         action, d = str(request.data.get("action") or ""), request.data
         try:
             if action == "save_api":
@@ -307,7 +547,18 @@ class TelegramAdminView(PanelView):
 
 
 class ActionLogView(PanelView):
+    """ViewSet/APIِ «ActionLogView»
+
+    متدها: get.
+    مسیر: GET /api/v1/mobile/admin/actions-log/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/mobile/admin/actions-log/.
+        ورودی: request؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: MobileActionLog.
+        """
         limit, offset = _limit(request, 50, 200)
         qs = MobileActionLog.objects.select_related("user", "device")
         if request.query_params.get("action"):

@@ -1,4 +1,6 @@
-"""Site-chat widget: nothing to deliver.
+"""ویجتِ چتِ سایت: چیزی برای تحویل ندارد (مشتری خودش می‌خواند).
+
+Site-chat widget: nothing to deliver.
 
 The visitor's browser polls `/widget/<key>/messages/`, so the stored message row
 *is* the delivery. The adapter exists so `send` has one shape on every channel
@@ -10,6 +12,10 @@ from .base import Adapter, Health, SendResult
 
 
 class WebchatAdapter(Adapter):
+    """آداپتورِ ویجتِ چتِ سایت: ارسالِ پاسخ به نشستِ ویجت و سلامتِ کانال.
+
+    متدها: send, health.
+    """
     key = "WEBCHAT"
     slug = "webchat"
     title = "چت سایت"
@@ -19,8 +25,16 @@ class WebchatAdapter(Adapter):
     max_chars = 4000
 
     def send(self, to: str, text: str) -> SendResult:
+        """ارسال (متدِ «send»)
+
+        ورودی: to, text؛ خروجی: SendResult.
+        """
         problem = self.too_long(text)
         return SendResult(False, problem) if problem else SendResult(True, "")
 
     def health(self) -> Health:
+        """تابعِ «health»
+
+        خروجی: Health.
+        """
         return Health(True, "ویجت آماده است.")

@@ -15,9 +15,14 @@ from apps.projects.builder import c21_convert, c21_pipeline, c21st
 
 
 class Command(BaseCommand):
+    """دستورِ manage.py c21_pipeline: خطِ کاملِ تولیدِ کتابخانهٔ c21 را اجرا می‌کند."""
     help = "تبدیلِ قطعه‌های 21st.dev (مجوزِ آزاد + مخزنِ عمومی) به قطعهٔ قابلِ درج"
 
     def add_arguments(self, parser):
+        """تعریفِ گزینه‌های خطِ فرمانِ دستور
+
+        ورودی: parser.
+        """
         parser.add_argument("--max-hours", type=float, default=4.0)
         parser.add_argument("--libs", type=int, default=3, help="چند کتابخانه در هر نوبت")
         parser.add_argument("--only", action="append", default=[], help="فقط این کتابخانه(ها)، مثلاً dillionverma/magic-ui")
@@ -25,6 +30,10 @@ class Command(BaseCommand):
         parser.add_argument("--reset-failed", action="store_true", help="قطعه‌های «failed» دوباره تلاش شوند")
 
     def handle(self, *a, **o):
+        """منطقِ اصلیِ دستورِ manage.py
+
+        ورودی: *a, **o.
+        """
         if not c21_convert.toolchain_ready():
             self.stdout.write("FAILED toolchain missing (/opt/nm-c21): run deploy/c21/install.sh")
             return

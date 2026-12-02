@@ -45,7 +45,18 @@ JS_INAPP = """(path) => {
 
 
 class BrowseReader:
+    """بخشِ «مرورِ» اینستاگرام (مثل کاربرِ واقعی) در LoginJob: باز کردن، اسکرول و برداشتِ پست‌ها.
+
+    متدها: _browse, _browse_sleep, _browse_want, _inapp, _browse_open, _browse_fast, _browse_keep,
+    _browse_room, _browse_trouble, _browse_reopen.
+    """
     async def _browse(self, source, proxy, options):
+        """مرورِ منبعی (فید/اکسپلور) با پراکسی و گزینه‌ها و برداشتِ پست‌ها.
+
+        ورودی: source, proxy, options.
+        فراخوانی می‌کند: self._browse_room, self._browse_keep, self._browse_reopen, self._browse_sleep,
+        self._browse_fast, self._browse_open….
+        """
         which = options.get("which") if options.get("which") in ig_process.WHICH else "followers"
         budget, store = Budget(DATA), pr.Store(DATA)
         budget.check("page")   # before any browser opens: a full hour, a full day or the pause after «wait» stops the job here

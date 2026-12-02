@@ -1,4 +1,6 @@
-"""Missions and runs: validating the brief, starting / pausing / resuming / cancelling a run, the schedule."""
+"""ماموریت‌ها و اجراها: اعتبارسنجیِ بریف، شروع/توقف/ادامه/لغوِ اجرا و زمان‌بندی.
+
+Missions and runs: validating the brief, starting / pausing / resuming / cancelling a run, the schedule."""
 from __future__ import annotations
 
 import logging
@@ -29,10 +31,20 @@ ACTIVE = (CrawlRun.Status.QUEUED, CrawlRun.Status.RUNNING)
 
 
 def _err(errors: list[dict], field: str, code: str, message: str) -> None:
+    """تابعِ «err»
+
+    ورودی: errors, field, code, message؛ خروجی: None.
+    """
     errors.append({"field": field, "code": code, "message": message})
 
 
 def _strings(raw, field: str, errors: list[dict], *, limit: int, max_len: int, label: str) -> list[str]:
+    """تابعِ «strings»
+
+    ورودی: raw, field, errors, limit, max_len, label؛ خروجی: list[str].
+    فراخوانی می‌کند: _err.
+    فراخوانی‌شده از: همین فایل: validate_spec.
+    """
     out: list[str] = []
     for item in raw if isinstance(raw, (list, tuple)) else nz.split_multi(raw):
         text = nz.normalize_text(str(item))
@@ -134,6 +146,12 @@ def validate_spec(data: dict) -> dict:
 
 
 def _store_of(store_id):
+    """ذخیرهٔ «of»
+
+    ورودی: store_id؛ خروجی: first(…) | None.
+    مدل‌ها ⇐ خواندن: Store.
+    فراخوانی‌شده از: همین فایل: create_mission, create_from_preset.
+    """
     if not store_id:
         return None
     from apps.stores.models import Store
@@ -142,6 +160,17 @@ def _store_of(store_id):
 
 
 def create_mission(data: dict, user=None) -> CrawlMission:
+    """ماموریتِ خزشِ تازه را از دادهٔ کاربر اعتبارسنجی و ذخیره می‌کند؛ ValidationFailed اگر مشخصات
+    نادرست باشد.
+
+    ورودی: data, user=None؛ خروجی: CrawlMission.
+    مدل‌ها ⇐ نوشتن: CrawlMission.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: ValidationFailed، ValueError.
+    فراخوانی می‌کند: _store_of, _err, validate_spec.
+    فراخوانی‌شده از: همین فایل: create_from_preset؛ فایل‌های دیگر: growth_engine/crawler/views.py؛
+    آزمون‌ها.
+    """
     name = nz.normalize_text(str(data.get("name") or ""))
     errors: list[dict] = []
     if not name:
@@ -176,6 +205,15 @@ def create_mission(data: dict, user=None) -> CrawlMission:
 
 
 def update_mission(mission: CrawlMission, data: dict) -> CrawlMission:
+    """مشخصاتِ یک ماموریت را اعتبارسنجی و ذخیره می‌کند.
+
+    ورودی: mission, data؛ خروجی: CrawlMission.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: ValidationFailed، ValueError.
+    فراخوانی می‌کند: validate_spec.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/crawler/views.py,
+    growth_engine/crawler/management/commands/crawl_run.py؛ آزمون‌ها.
+    """
     if "name" in data:
         name = nz.normalize_text(str(data["name"]))
         if not name:
@@ -206,6 +244,14 @@ def update_mission(mission: CrawlMission, data: dict) -> CrawlMission:
 
 
 def create_from_preset(key: str, user=None, overrides: dict | None = None) -> CrawlMission:
+    """ایجادِ «from preset»
+
+    ورودی: key, user=None, overrides=None؛ خروجی: CrawlMission.
+    خطا: ValidationFailed.
+    فراخوانی می‌کند: _store_of, create_mission, _default_tag.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/crawler/views.py,
+    growth_engine/crawler/management/commands/crawl_run.py؛ آزمون‌ها.
+    """
     preset = presets.PRESETS.get(key)
     if preset is None:
         raise ValidationFailed([{"field": "preset", "code": "unknown", "message": "پیش‌تنظیم پیدا نشد."}])
@@ -224,6 +270,11 @@ def create_from_preset(key: str, user=None, overrides: dict | None = None) -> Cr
 
 
 def _default_tag(preset: presets.Preset) -> str:
+    """مقدارِ پیش‌فرضِ «tag»
+
+    ورودی: preset؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: create_from_preset.
+    """
     return {"chagher_gyms_tehran": "چغر · تهران", "chagher_coaches_instagram": "چغر · اینستاگرام", "cafes_isfahan": "کافه · اصفهان", "clothing_shops_hamedan": "پوشاک · همدان",
             "dental_clinics_mashhad": "دندانپزشکی · مشهد"}.get(preset.key, "")
 
@@ -232,10 +283,23 @@ def _default_tag(preset: presets.Preset) -> str:
 
 
 def active_run(mission: CrawlMission) -> CrawlRun | None:
+    """اجرایِ «active»
+
+    ورودی: mission؛ خروجی: CrawlRun | None.
+    مدل‌ها ⇐ خواندن: CrawlRun.
+    """
     return CrawlRun.objects.filter(mission=mission, status__in=ACTIVE).first()
 
 
 def start_run(mission: CrawlMission, user=None, *, trigger: str = CrawlRun.Trigger.MANUAL, dispatch: bool = True) -> CrawlRun:
+    """شروعِ «run»
+
+    ورودی: mission, user=None, trigger=…, dispatch=True؛ خروجی: CrawlRun.
+    مدل‌ها ⇐ نوشتن: CrawlRun.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: ValidationFailed.
+    فراخوانی می‌کند: active_run.
+    """
     if mission.is_archived:
         raise ValidationFailed([{"field": "mission", "code": "archived", "message": "این مأموریت بایگانی شده است."}])
     running = active_run(mission)
@@ -252,6 +316,14 @@ def start_run(mission: CrawlMission, user=None, *, trigger: str = CrawlRun.Trigg
 
 
 def pause_run(run: CrawlRun) -> CrawlRun:
+    """اجرایِ «pause»
+
+    ورودی: run؛ خروجی: CrawlRun.
+    مدل‌ها ⇐ نوشتن: CrawlRun.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: ValidationFailed.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/crawler/views.py.
+    """
     if run.is_finished:
         raise ValidationFailed([{"field": "run", "code": "finished", "message": "این اجرا تمام شده است."}])
     if run.status == CrawlRun.Status.QUEUED and not run.paused and not run.celery_task_id:
@@ -263,6 +335,15 @@ def pause_run(run: CrawlRun) -> CrawlRun:
 
 
 def resume_run(run: CrawlRun, *, dispatch: bool = True) -> CrawlRun:
+    """اجرایِ «resume»
+
+    ورودی: run, dispatch=True؛ خروجی: CrawlRun.
+    مدل‌ها ⇐ نوشتن: CrawlRun.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: ValidationFailed.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/crawler/views.py,
+    growth_engine/crawler/management/commands/crawl_run.py؛ آزمون‌ها.
+    """
     if run.status == CrawlRun.Status.CANCELLED:
         raise ValidationFailed([{"field": "run", "code": "cancelled", "message": "اجرای لغوشده ادامه پیدا نمی‌کند؛ یک اجرای تازه شروع کنید."}])
     if run.status == CrawlRun.Status.COMPLETED:
@@ -280,6 +361,14 @@ def resume_run(run: CrawlRun, *, dispatch: bool = True) -> CrawlRun:
 
 
 def cancel_run(run: CrawlRun) -> CrawlRun:
+    """لغوِ «run»
+
+    ورودی: run؛ خروجی: CrawlRun.
+    مدل‌ها ⇐ نوشتن: CrawlRun.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: ValidationFailed.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/crawler/views.py؛ آزمون‌ها.
+    """
     if run.is_finished:
         raise ValidationFailed([{"field": "run", "code": "finished", "message": "این اجرا تمام شده است."}])
     CrawlRun.objects.filter(pk=run.pk).update(cancel_requested=True)
@@ -296,6 +385,12 @@ def cancel_run(run: CrawlRun) -> CrawlRun:
 
 
 def due_missions(now=None):
+    """تابعِ «due missions»
+
+    ورودی: now=None؛ خروجی: CrawlMission.objects.filter(…).
+    مدل‌ها ⇐ خواندن: CrawlMission.
+    فراخوانی‌شده از: همین فایل: tick_schedule.
+    """
     now = now or timezone.now()
     return CrawlMission.objects.filter(is_archived=False, enabled=True, schedule_days__gt=0, next_run_at__lte=now)
 

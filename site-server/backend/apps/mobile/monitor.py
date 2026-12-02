@@ -1,4 +1,6 @@
-"""Monitoring summary and the SAFE actions a phone may take.
+"""خلاصهٔ پایش و کارهای «امن» که گوشی مجاز به انجامشان است.
+
+Monitoring summary and the SAFE actions a phone may take.
 
 Only app-level actions NM already supports for staff (cancel / retry a job, enable/disable a compute node, reset the AI
 route circuit, pause the SMS queue). Never service restarts, never shell access. Every action is audited with user + device.
@@ -33,10 +35,20 @@ ACTION_KEYS = {a["action"] for a in ACTIONS}
 
 
 def _iso(v):
+    """تابعِ «iso»
+
+    ورودی: v؛ خروجی: v.isoformat(…).
+    """
     return v.isoformat() if v else None
 
 
 def _disk(path="/"):
+    """تابعِ «disk»
+
+    ورودی: path='/'؛ خروجی: dict(path, total_gb, used_gb, free_gb, percent_used, low) | None.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی‌شده از: همین فایل: summary.
+    """
     try:
         u = shutil.disk_usage(path)
     except OSError:
@@ -48,6 +60,11 @@ def _disk(path="/"):
 
 
 def _queue_lengths():
+    """صف‌کردنِ «lengths»
+
+    خروجی: None | dict.
+    فراخوانی‌شده از: همین فایل: summary.
+    """
     url = getattr(dj_settings, "CELERY_BROKER_URL", "") or ""
     if not url.startswith("redis"):
         return None
@@ -61,6 +78,10 @@ def _queue_lengths():
 
 
 def _checks(nodes_online, disk, queue):
+    """تابعِ «checks»
+
+    ورودی: nodes_online, disk, queue؛ خروجی: checks.
+    """
     checks = []
     try:
         with connection.cursor() as cur:
@@ -79,6 +100,11 @@ def _checks(nodes_online, disk, queue):
 
 
 def _ai():
+    """وضعیتِ هوش مصنوعی را (با کشِ کوتاه) برای پایش برمی‌گرداند؛ خطا لاگ می‌شود.
+
+    خروجی: out | cached.
+    اثر جانبی: نوشتن در کش.
+    """
     from django.core.cache import cache
 
     cached = cache.get("mobile:ai-status")
@@ -104,6 +130,13 @@ def _ai():
 
 
 def summary() -> dict:
+    """وضعیتِ سلامتِ سامانه (نود پردازش، صف‌ها، دیسک، پیامک، تماس‌ها، هوش مصنوعی) را در یک دیکشنری برای
+    صفحهٔ پایش جمع می‌کند.
+
+    خروجی: dict.
+    مدل‌ها ⇐ خواندن: ComputeNode، Job، ComputeJob، SmsMessage، MobileCall.
+    فراخوانی می‌کند: _disk, _queue_lengths, _checks, _iso, _ai.
+    """
     from apps.compute.models import ComputeJob, ComputeNode
     from apps.jobs.models import Job
 
@@ -153,6 +186,11 @@ def summary() -> dict:
 # ------------------------------------------------------------------ actions
 
 def run_action(request, action: str, target="", params=None) -> dict:
+    """اجرایِ «action»
+
+    ورودی: request, action, target='', params=None؛ خروجی: dict.
+    خطا: MobileError.
+    """
     params = params if isinstance(params, dict) else {}
     target = "" if target is None else str(target).strip()
     if action not in ACTION_KEYS:
@@ -167,11 +205,24 @@ def run_action(request, action: str, target="", params=None) -> dict:
 
 
 def _need_target(target):
+    """بررسیِ نیازِ «target» (خروجی True/False)
+
+    ورودی: target.
+    خطا: MobileError.
+    فراخوانی‌شده از: همین فایل: _job_cancel, _compute_job, _node, _sms_cancel.
+    """
     if not target:
         raise MobileError("missing_fields", "شناسهٔ هدف لازم است.", 400)
 
 
 def _job_cancel(request, target, params):
+    """لغوِ «job»
+
+    ورودی: request, target, params؛ خروجی: str.
+    مدل‌ها ⇐ خواندن: Job.
+    خطا: MobileError.
+    فراخوانی می‌کند: _need_target.
+    """
     from apps.jobs import cancellation
     from apps.jobs.models import Job
 
@@ -186,6 +237,14 @@ def _job_cancel(request, target, params):
 
 
 def _compute_job(target):
+    """محاسبهٔ «job»
+
+    ورودی: target؛ خروجی: job.
+    مدل‌ها ⇐ خواندن: ComputeJob.
+    خطا: MobileError.
+    فراخوانی می‌کند: _need_target.
+    فراخوانی‌شده از: همین فایل: _compute_cancel, _compute_retry.
+    """
     from apps.compute.models import ComputeJob
 
     _need_target(target)
@@ -199,6 +258,12 @@ def _compute_job(target):
 
 
 def _compute_cancel(request, target, params):
+    """محاسبهٔ «cancel»
+
+    ورودی: request, target, params؛ خروجی: str.
+    خطا: MobileError.
+    فراخوانی می‌کند: _compute_job.
+    """
     from apps.compute import services as sv
 
     job = _compute_job(target)
@@ -209,6 +274,13 @@ def _compute_cancel(request, target, params):
 
 
 def _compute_retry(request, target, params):
+    """محاسبهٔ «retry»
+
+    ورودی: request, target, params؛ خروجی: str.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: MobileError.
+    فراخوانی می‌کند: _compute_job.
+    """
     from apps.compute.models import ComputeJob
 
     job = _compute_job(target)
@@ -224,6 +296,13 @@ def _compute_retry(request, target, params):
 
 
 def _node(target):
+    """تابعِ «node»
+
+    ورودی: target؛ خروجی: node.
+    مدل‌ها ⇐ خواندن: ComputeNode.
+    خطا: MobileError.
+    فراخوانی می‌کند: _need_target.
+    """
     from apps.compute.models import ComputeNode
 
     _need_target(target)
@@ -234,6 +313,12 @@ def _node(target):
 
 
 def _node_disable(request, target, params):
+    """غیرفعال‌سازیِ «node»
+
+    ورودی: request, target, params؛ خروجی: str.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _node.
+    """
     node = _node(target)
     node.enabled = False
     node.save(update_fields=["enabled", "updated_at"])
@@ -241,6 +326,12 @@ def _node_disable(request, target, params):
 
 
 def _node_enable(request, target, params):
+    """فعال‌سازیِ «node»
+
+    ورودی: request, target, params؛ خروجی: str.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _node.
+    """
     node = _node(target)
     node.enabled = True
     node.save(update_fields=["enabled", "updated_at"])
@@ -248,6 +339,10 @@ def _node_enable(request, target, params):
 
 
 def _ai_reset(request, target, params):
+    """بازنشانیِ «ai»
+
+    ورودی: request, target, params؛ خروجی: str.
+    """
     from services.ai import priority
 
     provider = params.get("provider")
@@ -256,6 +351,11 @@ def _ai_reset(request, target, params):
 
 
 def _sms_pause(request, target, params):
+    """تابعِ «sms pause»
+
+    ورودی: request, target, params؛ خروجی: str.
+    اثر جانبی: نوشتن در دیتابیس.
+    """
     s = MobileSettings.get()
     s.sms_enabled = False
     s.save(update_fields=["sms_enabled"])
@@ -263,6 +363,11 @@ def _sms_pause(request, target, params):
 
 
 def _sms_resume(request, target, params):
+    """تابعِ «sms resume»
+
+    ورودی: request, target, params؛ خروجی: str.
+    اثر جانبی: نوشتن در دیتابیس.
+    """
     s = MobileSettings.get()
     s.sms_enabled = True
     s.save(update_fields=["sms_enabled"])
@@ -270,6 +375,13 @@ def _sms_resume(request, target, params):
 
 
 def _sms_cancel(request, target, params):
+    """لغوِ «sms»
+
+    ورودی: request, target, params؛ خروجی: str.
+    مدل‌ها ⇐ خواندن: SmsMessage.
+    خطا: MobileError.
+    فراخوانی می‌کند: _need_target.
+    """
     from . import sms
 
     _need_target(target)

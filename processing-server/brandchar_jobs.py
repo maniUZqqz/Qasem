@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Brand character studio on the GPU node (agent 2.27): job kind `brandchar.render` - an AI-illustrated / 3D-look variant of the
+"""استودیوی شخصیتِ برند روی نودِ GPU: کارِ brandchar.render (نسخهٔ تصویرسازی‌شده/سه‌بعدی از شخصیتِ
+مالک).
+
+Brand character studio on the GPU node (agent 2.27): job kind `brandchar.render` - an AI-illustrated / 3D-look variant of the
 owner's code-drawn brand character, rendered by the node's own ComfyUI (FLUX image edit = img2img from the reference picture).
 
 How the identity is kept: the site sends the code-drawn character (the pose the owner picked) as `reference.png` and a prompt built from the
@@ -26,6 +29,11 @@ IDENTITY_NEEDLES = (("ipadapter", "ipadapter"), ("pulid", "pulid"))
 
 
 def _profiles(agent=None):
+    """تابعِ «profiles»
+
+    ورودی: agent=None؛ خروجی: list | json.load(…) | agent.load_profiles(…).
+    فراخوانی‌شده از: همین فایل: run, caps, check.
+    """
     if agent is not None:
         try:
             return agent.load_profiles()
@@ -52,6 +60,11 @@ def pick_profile(profiles, wanted="", has_reference=True):
 
 
 def identity_tools(comfy_nodes):
+    """تابعِ «identity tools»
+
+    ورودی: comfy_nodes؛ خروجی: list.
+    فراخوانی‌شده از: همین فایل: run, caps, register؛ آزمون‌ها.
+    """
     names = [str(n).lower() for n in (comfy_nodes or [])]
     return [key for key, needle in IDENTITY_NEEDLES if any(needle in n for n in names)]
 
@@ -62,6 +75,10 @@ def controls_from(payload, profile):
     out = {}
 
     def put(name, value, lo, hi, cast):
+        """قراردادن (متدِ «put»)
+
+        ورودی: name, value, lo, hi, cast.
+        """
         if name in have and value is not None:
             try:
                 out[name] = max(lo, min(hi, cast(value)))
@@ -79,6 +96,13 @@ def controls_from(payload, profile):
 
 
 def run(job, agent):
+    """کارِ brandchar.render: پروفایلِ مناسب را انتخاب و شخصیتِ برند را (با ComfyUI) می‌سازد؛ مشخصاتِ
+    هویت و seed را برمی‌گرداند.
+
+    ورودی: job, agent؛ خروجی: dict(primary, engine, profile, identity, identity_tools, seed).
+    خطا: RuntimeError.
+    فراخوانی می‌کند: _profiles, pick_profile, controls_from, identity_tools.
+    """
     p = job.payload or {}
     prompt = str(p.get("prompt") or "").strip()
     if not prompt:
@@ -118,6 +142,11 @@ def register(agent, handlers):
     orig = agent.Capabilities.probe
     if not getattr(orig, "_brandchar", False):
         def probe(self):
+            """سنجش (متدِ «probe»)
+
+            خروجی: out.
+            فراخوانی می‌کند: caps, identity_tools.
+            """
             out = orig(self)
             try:
                 nodes = out.get("comfy_nodes") or []
@@ -156,6 +185,11 @@ def _flux_checkpoint_present():
 
 
 def check():
+    """بررسی (متدِ «check»)
+
+    خروجی: int.
+    فراخوانی می‌کند: _profiles, _flux_checkpoint_present.
+    """
     profiles = _profiles()
     if not any(p.get("id") in PREFERRED_PROFILES for p in profiles):
         print("no flux-edit profile in upmarket_comfyui_flask/profiles.json")

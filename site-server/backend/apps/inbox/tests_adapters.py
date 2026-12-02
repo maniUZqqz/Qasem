@@ -30,6 +30,7 @@ class Conn:
     """A connection stand-in for adapters that only read token/config/secret."""
 
     def __init__(self, token=TOKEN, config=None, secret="s3cret"):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.token, self.config, self.secret = token, config or {}, secret
         self.store = None
 
@@ -40,7 +41,9 @@ UPDATE = {"ok": True, "result": [{"update_id": 10, "message": {
 
 
 class BaleTests(InboxTestCase):
+    """مجموعه آزمون‌های «BaleTests» (6 تست)"""
     def test_health_send_and_poll(self):
+        """آزمون: «health send and poll»"""
         with FakePlatform({
             "getMe": {"ok": True, "result": {"username": "shop_bot"}},
             "sendMessage": {"ok": True, "result": {"message_id": 9}},
@@ -65,6 +68,7 @@ class BaleTests(InboxTestCase):
             self.assertEqual(fake.requests[-1]["body"]["offset"], 11)
 
     def test_a_bad_token_is_said_in_words_without_leaking_the_token(self):
+        """آزمون: «a bad token is said in words without leaking the token»"""
         with FakePlatform({"getMe": (401, {"ok": False, "error_code": 401, "description": "Unauthorized"})}) as fake, \
                 override_settings(INBOX_API_BASES={"BALE": fake.url}):
             health = tgcompat.BaleAdapter(Conn()).health()
@@ -73,6 +77,7 @@ class BaleTests(InboxTestCase):
         self.assertNotIn("ABCDEFG", health.detail)
 
     def test_an_unreachable_platform_never_quotes_the_token(self):
+        """آزمون: «an unreachable platform never quotes the token»"""
         with override_settings(INBOX_API_BASES={"BALE": "http://127.0.0.1:1"}):
             result = tgcompat.BaleAdapter(Conn()).send("77", "x")
         self.assertFalse(result.ok)
@@ -80,6 +85,7 @@ class BaleTests(InboxTestCase):
         self.assertNotIn("127.0.0.1", result.reason)
 
     def test_groups_bots_and_empty_updates_are_not_customers(self):
+        """آزمون: «groups bots and empty updates are not customers»"""
         adapter = tgcompat.BaleAdapter(Conn())
         group = {"message": {"message_id": 1, "chat": {"id": 5, "type": "group"}, "from": {"id": 9}, "text": "hi"}}
         bot = {"message": {"message_id": 2, "chat": {"id": 5, "type": "private"}, "from": {"id": 9, "is_bot": True}, "text": "hi"}}
@@ -89,6 +95,7 @@ class BaleTests(InboxTestCase):
         self.assertEqual(adapter.parse(sticker), [])
 
     def test_photo_and_contact_card_are_understood(self):
+        """آزمون: «photo and contact card are understood»"""
         adapter = tgcompat.BaleAdapter(Conn())
         photo = {"message": {"message_id": 1, "chat": {"id": 5}, "from": {"id": 9}, "photo": [
             {"file_id": "small"}, {"file_id": "big"}]}}
@@ -99,13 +106,16 @@ class BaleTests(InboxTestCase):
         self.assertEqual(adapter.parse(card)[0].phone, "+98 912 345 6789")
 
     def test_too_long_is_refused_before_the_network(self):
+        """آزمون: «too long is refused before the network»"""
         result = tgcompat.BaleAdapter(Conn()).send("1", "x" * 5000)
         self.assertFalse(result.ok)
         self.assertIn("بلندتر", result.reason)
 
 
 class EitaaTests(InboxTestCase):
+    """مجموعه آزمون‌های «EitaaTests» (4 تست)"""
     def test_error_comes_back_inside_a_200(self):
+        """آزمون: «error comes back inside a 200»"""
         with FakePlatform({"getMe": (200, {"ok": False, "error_code": 401, "description": "Unauthorized"})}) as fake, \
                 override_settings(INBOX_API_BASES={"EITAA": fake.url}):
             health = eitaa.EitaaAdapter(Conn()).health()
@@ -113,6 +123,7 @@ class EitaaTests(InboxTestCase):
         self.assertIn("پذیرفته نشد", health.detail)
 
     def test_send_carries_the_title_eitaa_shows_and_no_bot_prefix(self):
+        """آزمون: «send carries the title eitaa shows and no bot prefix»"""
         with FakePlatform({"sendMessage": {"ok": True, "result": {"message_id": 3}}}) as fake, \
                 override_settings(INBOX_API_BASES={"EITAA": fake.url}):
             result = eitaa.EitaaAdapter(Conn(config={"message_title": "پشتیبانی چغر"})).send("55", "سلام")
@@ -122,6 +133,7 @@ class EitaaTests(InboxTestCase):
         self.assertEqual(request["body"]["title"], "پشتیبانی چغر")
 
     def test_a_bot_that_cannot_receive_is_reported_as_send_only_not_green(self):
+        """آزمون: «a bot that cannot receive is reported as send only not green»"""
         with FakePlatform({
             "getMe": {"ok": True, "result": {"username": "eb"}},
             "getUpdates": (200, {"ok": False, "error_code": 400, "description": "not enabled"}),
@@ -132,6 +144,7 @@ class EitaaTests(InboxTestCase):
             self.assertFalse(eitaa.probe_receive(eitaa.EitaaAdapter(Conn())))
 
     def test_a_bot_that_can_receive_says_so(self):
+        """آزمون: «a bot that can receive says so»"""
         with FakePlatform({
             "getMe": {"ok": True, "result": {"username": "eb"}},
             "getUpdates": {"ok": True, "result": []},
@@ -149,7 +162,9 @@ RUBIKA_UPDATES = {"status": "OK", "data": {"updates": [
 
 
 class RubikaTests(InboxTestCase):
+    """مجموعه آزمون‌های «RubikaTests» (3 تست)"""
     def test_poll_send_health_and_webhook_registration(self):
+        """آزمون: «poll send health and webhook registration»"""
         with FakePlatform({
             "getMe": {"status": "OK", "data": {"bot": {"username": "my_bot"}}},
             "sendMessage": {"status": "OK", "data": {"message_id": "r1"}},
@@ -167,6 +182,7 @@ class RubikaTests(InboxTestCase):
             self.assertEqual(hook["body"]["type"], "ReceiveUpdate")
 
     def test_wrong_token_is_input_error_on_getme(self):
+        """آزمون: «wrong token is input error on getme»"""
         with FakePlatform({"getMe": (200, {"status": "INVALID_INPUT"})}) as fake, \
                 override_settings(INBOX_API_BASES={"RUBIKA": fake.url}):
             health = rubika.RubikaAdapter(Conn(token="BADTOKENBADTOKENBADTOK")).health()
@@ -174,6 +190,7 @@ class RubikaTests(InboxTestCase):
         self.assertIn("پذیرفته نشد", health.detail)
 
     def test_webhook_body_and_inline_buttons(self):
+        """آزمون: «webhook body and inline buttons»"""
         adapter = rubika.RubikaAdapter(Conn())
         body = {"update": {"type": "NewMessage", "chat_id": "b0q", "new_message": {
             "message_id": "z", "text": "hey", "sender_type": "User", "sender_id": "u0q"}}}
@@ -182,19 +199,23 @@ class RubikaTests(InboxTestCase):
 
 
 class WhatsAppTests(InboxTestCase):
+    """مجموعه آزمون‌های «WhatsAppTests» (5 تست)"""
     PAYLOAD = {"entry": [{"changes": [{"value": {
         "contacts": [{"profile": {"name": "سارا"}, "wa_id": "989121234567"}],
         "messages": [{"from": "989121234567", "id": "wamid.1", "type": "text", "text": {"body": "سلام"}}]}}]}]}
 
     def adapter(self):
+        """تابعِ کمکیِ آزمون: تابعِ «adapter»"""
         return whatsapp.WhatsAppAdapter(Conn(token="T" * 30, config={
             "phone_number_id": "555", "app_secret": "appsec", "verify_token": "vt"}))
 
     def test_parse_uses_the_cloud_api_envelope(self):
+        """آزمون: «parse uses the cloud api envelope»"""
         message = self.adapter().parse(self.PAYLOAD)[0]
         self.assertEqual((message.text, message.name, message.phone), ("سلام", "سارا", "989121234567"))
 
     def test_signature_is_required_and_checked(self):
+        """آزمون: «signature is required and checked»"""
         body = json.dumps(self.PAYLOAD).encode()
         good = "sha256=" + hmac.new(b"appsec", body, hashlib.sha256).hexdigest()
         adapter = self.adapter()
@@ -205,11 +226,13 @@ class WhatsAppTests(InboxTestCase):
         self.assertFalse(no_secret.verify(body, {"X-Hub-Signature-256": good}))  # unconfigured = refuse
 
     def test_handshake(self):
+        """آزمون: «handshake»"""
         adapter = self.adapter()
         self.assertEqual(adapter.handshake({"hub.mode": "subscribe", "hub.verify_token": "vt", "hub.challenge": "42"}), "42")
         self.assertIsNone(adapter.handshake({"hub.mode": "subscribe", "hub.verify_token": "no", "hub.challenge": "42"}))
 
     def test_send_uses_bearer_and_phone_number_id(self):
+        """آزمون: «send uses bearer and phone number id»"""
         with FakePlatform({"messages": {"messages": [{"id": "wamid.out"}]}}) as fake, \
                 override_settings(INBOX_API_BASES={"WHATSAPP": fake.url}):
             result = self.adapter().send("989121234567", "سلام")
@@ -226,7 +249,9 @@ class WhatsAppTests(InboxTestCase):
 
 
 class DispatchTests(InboxTestCase):
+    """مجموعه آزمون‌های «DispatchTests» (6 تست)"""
     def test_send_counts_and_records_failure(self):
+        """آزمون: «send counts and records failure»"""
         self.connect("BALE")
         with FakePlatform({"sendMessage": {"ok": True, "result": {"message_id": 1}}}) as fake, \
                 override_settings(INBOX_API_BASES={"BALE": fake.url}):
@@ -243,6 +268,7 @@ class DispatchTests(InboxTestCase):
         self.assertEqual(row.outbound_count, 1)
 
     def test_a_switched_off_or_missing_channel_refuses_with_words(self):
+        """آزمون: «a switched off or missing channel refuses with words»"""
         self.assertIn("وصل نشده", dispatch.send("RUBIKA", self.store, to="x", text="y")["reason"])
         self.connect("RUBIKA", enabled=False)
         self.assertIn("خاموش", dispatch.send("RUBIKA", self.store, to="x", text="y")["reason"])
@@ -257,6 +283,7 @@ class DispatchTests(InboxTestCase):
         self.assertEqual(len(fake.requests), 1)
 
     def test_status_for_lists_every_new_channel_with_a_reason(self):
+        """آزمون: «status for lists every new channel with a reason»"""
         rows = {r["key"]: r for r in channels.status_for(self.store)}
         for key in ("BALE", "EITAA", "RUBIKA", "WEBCHAT", "SMS", "WHATSAPP"):
             self.assertIn(key, rows)
@@ -264,6 +291,7 @@ class DispatchTests(InboxTestCase):
             self.assertIn("صفحهٔ «کانال‌ها»", rows[key]["reason"])
 
     def test_registry_covers_every_connect_page_channel(self):
+        """آزمون: «registry covers every connect page channel»"""
         from . import guides
 
         for kind in guides.CHANNEL_ORDER:
@@ -272,6 +300,7 @@ class DispatchTests(InboxTestCase):
             self.assertIsNotNone(adapters.adapter_class(kind), kind)
 
     def test_token_for_telegram_falls_back_to_the_store_profile(self):
+        """آزمون: «token for telegram falls back to the store profile»"""
         from apps.stores.models import StoreProfile
 
         profile, _ = StoreProfile.objects.get_or_create(store=self.store)
@@ -283,6 +312,8 @@ class DispatchTests(InboxTestCase):
 
 
 class ConversationStateUntouched(InboxTestCase):
+    """مجموعه آزمون‌های «ConversationStateUntouched» (1 تست)"""
     def test_new_channel_conversations_use_the_same_state_machine(self):
+        """آزمون: «new channel conversations use the same state machine»"""
         conversation = self.conversation("BALE", sender="9")
         self.assertEqual(conversation.state, Conversation.State.AI)

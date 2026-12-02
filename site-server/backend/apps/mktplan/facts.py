@@ -17,6 +17,11 @@ UNCONFIRMED_PRICE = re.compile(r"منتشر[\s\u200c]*نشده|تأیید[\s\u20
 
 
 def _first_sentences(text: str, n: int = 2, limit: int = 220) -> str:
+    """تابعِ «first sentences»
+
+    ورودی: text, n=2, limit=220؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: _products, store_facts.
+    """
     parts = [p.strip() for p in _SENT.split(str(text or "")) if p.strip()]
     out = " ".join(parts[:n])
     return out[:limit].rstrip(" ،؛") if out else ""
@@ -36,6 +41,13 @@ def _persona(store) -> dict:
 
 
 def _products(store, limit: int = 8) -> list[dict]:
+    """تابعِ «products»
+
+    ورودی: store, limit=8؛ خروجی: list[dict].
+    مدل‌ها ⇐ خواندن: Product.
+    فراخوانی می‌کند: _first_sentences.
+    فراخوانی‌شده از: همین فایل: sample_product_id, store_facts.
+    """
     from apps.products.models import Product
 
     out = []
@@ -73,6 +85,13 @@ def sample_product_id(store) -> int | None:
 
 
 def store_facts(store) -> dict[str, Any]:
+    """حقایقِ فروشگاه (پرسونا، محصول‌ها، قیمت‌ها، سایت) را برای ساختِ طرحِ بازاریابی جمع می‌کند.
+
+    ورودی: store؛ خروجی: dict[str, Any].
+    فراخوانی می‌کند: _persona, _products, _first_sentences, price_review.
+    فراخوانی‌شده از: فایل‌های دیگر: mktplan/runner.py, mktplan/planner.py, mktplan/views.py؛
+    آزمون‌ها.
+    """
     prof = getattr(store, "profile", None)
     persona = _persona(store)
     ctx = idea_fill.context(store)

@@ -1,4 +1,6 @@
-"""Phone numbers and STOP words, in one place so every part of NM-Mobile agrees.
+"""شماره‌های تلفن و واژه‌های STOP در یک جا تا همهٔ بخش‌های NM-Mobile هم‌نظر باشند.
+
+Phone numbers and STOP words, in one place so every part of NM-Mobile agrees.
 
 Normal form = digits with country code and no plus: ``989121234567``. Persian/Arabic digits, ``+98``, ``0098``
 and a leading ``0`` all collapse to it. Matching between sources always uses the last 10 digits (``key``),
@@ -12,6 +14,10 @@ _DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890
 
 
 def ascii_digits(value) -> str:
+    """تابعِ «ascii digits»
+
+    ورودی: value؛ خروجی: str.
+    """
     return str(value or "").translate(_DIGITS)
 
 
@@ -30,6 +36,10 @@ def normalize(raw) -> str:
 
 
 def is_valid(norm: str) -> bool:
+    """بررسیِ اینکه «valid» (خروجی True/False)
+
+    ورودی: norm؛ خروجی: bool.
+    """
     return bool(norm) and 8 <= len(norm) <= 15
 
 
@@ -55,6 +65,11 @@ _STOP_PHRASES = {"لغو عضویت", "لغو اشتراک", "opt out", "لغو 
 
 
 def clean_text(value) -> str:
+    """پاک‌سازیِ «text»
+
+    ورودی: value؛ خروجی: str.
+    فراخوانی می‌کند: ascii_digits.
+    """
     text = ascii_digits(value).replace("ي", "ی").replace("ك", "ک").replace("‌", " ")
     text = re.sub(r"[^\w\s]", " ", text.lower(), flags=re.UNICODE)
     return re.sub(r"\s+", " ", text).strip()

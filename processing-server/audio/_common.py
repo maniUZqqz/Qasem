@@ -1,4 +1,6 @@
-"""Shared scaffolding of the GPU audio workers (MOSS-TTS, MOSS-SoundEffect).
+"""اسکلتِ مشترکِ کارگرهای صوتیِ GPU (MOSS-TTS و MOSS-SoundEffect).
+
+Shared scaffolding of the GPU audio workers (MOSS-TTS, MOSS-SoundEffect).
 
 Each worker is a tiny local HTTP server started by agent.py inside its own virtual environment
 (venvs\\<name>, made by Download-Models.bat). The port opens at once and the model loads in the background,
@@ -28,11 +30,21 @@ class WorkerError(Exception):
     """A failure the agent passes on as is: status 400 (bad request) / 500 / 507 (out of GPU memory)."""
 
     def __init__(self, message, status=500):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: message, status=500.
+        """
         super().__init__(message)
         self.status = status
 
 
 def parent_alive(pid):
+    """تابعِ «parent alive»
+
+    ورودی: pid؛ خروجی: bool | bool(…) | bool.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی‌شده از: همین فایل: serve؛ فایل‌های دیگر: processing/audio/acestep_server.py.
+    """
     if not pid:
         return True
     if sys.platform.startswith("win"):
@@ -64,11 +76,21 @@ def write_wav(path, samples, rate):
 
 
 def fake_tone(seconds, rate=24000, freq=220.0):
+    """تابعِ «fake tone»
+
+    ورودی: seconds, rate=24000, freq=220.0؛ خروجی: list.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/audio/moss_tts_server.py,
+    processing/audio/moss_sfx_server.py.
+    """
     n = int(max(0.1, float(seconds)) * rate)
     return [0.2 * math.sin(2 * math.pi * freq * i / rate) for i in range(n)]
 
 
 def is_oom(exc):
+    """بررسیِ اینکه «oom» (خروجی True/False)
+
+    ورودی: exc؛ خروجی: bool.
+    """
     text = "%s %s" % (type(exc).__name__, exc)
     return "OutOfMemory" in text or "out of memory" in text.lower()
 
@@ -79,6 +101,10 @@ class Worker:
     name = "worker"
 
     def __init__(self, args):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: args.
+        """
         self.args = args
         self.status = "loading"
         self.error = ""
@@ -88,7 +114,16 @@ class Worker:
         self.lock = threading.Lock()
 
     def start_loading(self):
+        """شروعِ «loading»
+
+        اثر جانبی: انتظار (sleep).
+        فراخوانی می‌کند: self.load.
+        """
         def target():
+            """تابعِ «target»
+
+            اثر جانبی: انتظار (sleep).
+            """
             t0 = time.time()
             try:
                 if self.args.fake:
@@ -106,10 +141,21 @@ class Worker:
         threading.Thread(target=target, daemon=True).start()
 
     def health(self):
+        """تابعِ «health»
+
+        خروجی: dict(engine, status, error, device, load_seconds, busy, pid).
+        """
         return {"engine": self.name, "status": self.status, "error": self.error, "device": self.device,
                 "load_seconds": self.load_seconds, "busy": self.busy, "pid": os.getpid()}
 
     def handle(self, body):
+        """یک درخواستِ اجرا را مدیریت می‌کند: حالتِ ساختگی، اجرای واقعی و آزادسازیِ حافظه در صورتِ کمبود
+        (OOM).
+
+        ورودی: body؛ خروجی: self.fake_run(…).
+        خطا: WorkerError.
+        فراخوانی می‌کند: self.fake_run, self.run, is_oom, self.free_memory.
+        """
         if self.status == "loading":
             raise WorkerError("model is still loading", 503)
         if self.status == "error":
@@ -133,6 +179,7 @@ class Worker:
                 self.busy -= 1
 
     def free_memory(self):
+        """تابعِ «free memory»"""
         try:
             import torch
 
@@ -142,18 +189,40 @@ class Worker:
 
     # subclasses
     def load(self, args):  # pragma: no cover - needs a GPU
+        """بارگذاری (متدِ «load») — یادداشتِ کد: subclasses
+
+        ورودی: args.
+        خطا: NotImplementedError.
+        """
         raise NotImplementedError
 
     def run(self, body):  # pragma: no cover - needs a GPU
+        """اجرای (متدِ «run»)
+
+        ورودی: body.
+        خطا: NotImplementedError.
+        """
         raise NotImplementedError
 
     def fake_run(self, body):
+        """اجرایِ «fake»
+
+        ورودی: body؛ خروجی: dict(ok, seconds, sample_rate, fake).
+        فراخوانی می‌کند: write_wav, fake_tone.
+        """
         seconds = float(body.get("seconds") or 1.5)
         write_wav(body["out"], fake_tone(seconds), 24000)
         return {"ok": True, "seconds": seconds, "sample_rate": 24000, "fake": True}
 
 
 def serve(worker_cls, default_port, extra_args=None):
+    """سرورِ HTTP ساده برای یک کارگرِ صوتی (GET سلامت، POST اجرا) با پایشِ زنده‌بودنِ پدر.
+
+    ورودی: worker_cls, default_port, extra_args=None.
+    اثر جانبی: انتظار (sleep).
+    خطا: WorkerError.
+    فراخوانی می‌کند: parent_alive.
+    """
     ap = argparse.ArgumentParser(description="UpMarket GPU audio worker: %s" % worker_cls.name)
     ap.add_argument("--port", type=int, default=default_port)
     ap.add_argument("--host", default="127.0.0.1")
@@ -167,12 +236,25 @@ def serve(worker_cls, default_port, extra_args=None):
     worker = worker_cls(args)
 
     class Handler(BaseHTTPRequestHandler):
+        """handler HTTPِ سرورِ کارگر (GET سلامت، POST اجرا).
+
+        متدها: log_message, _send, do_GET, do_POST.
+        """
         protocol_version = "HTTP/1.1"
 
         def log_message(self, fmt, *a):
+            """لاگِ «message»
+
+            ورودی: fmt, *a.
+            """
             sys.stdout.write("[%s] %s\n" % (worker.name, fmt % a))
 
         def _send(self, code, obj):
+            """ارسال (متدِ «send»)
+
+            ورودی: code, obj.
+            فراخوانی‌شده از: متدهای همین کلاس: do_GET, do_POST.
+            """
             body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
             self.send_response(code)
             self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -181,11 +263,22 @@ def serve(worker_cls, default_port, extra_args=None):
             self.wfile.write(body)
 
         def do_GET(self):
+            """انجامِ «get»
+
+            خروجی: self._send(…).
+            فراخوانی می‌کند: self._send.
+            """
             if self.path.split("?")[0] == "/health":
                 return self._send(200, worker.health())
             return self._send(404, {"error": "unknown path"})
 
         def do_POST(self):
+            """انجامِ «post»
+
+            خروجی: self._send(…).
+            خطا: WorkerError.
+            فراخوانی می‌کند: self._send.
+            """
             if self.path.split("?")[0] != "/run":
                 return self._send(404, {"error": "unknown path"})
             try:
@@ -203,6 +296,11 @@ def serve(worker_cls, default_port, extra_args=None):
     worker.start_loading()
 
     def watchdog():
+        """تابعِ «watchdog»
+
+        اثر جانبی: انتظار (sleep).
+        فراخوانی می‌کند: parent_alive.
+        """
         while True:
             time.sleep(5)
             if not parent_alive(args.parent_pid):

@@ -15,14 +15,25 @@ from apps.projects.builder import chagher_draft as D, styles, theme as T
 
 
 class Command(BaseCommand):
+    """دستورِ manage.py chagher_landing_draft: پیش‌نویسِ صفحهٔ فرود «چغر» را می‌سازد."""
     help = 'پیش‌نویسِ صفحهٔ فرودِ چغر با سبکِ طراحی و قطعه‌های آماده (فقط پیش‌نویس).'
 
     def add_arguments(self, parser):
+        """تعریفِ گزینه‌های خطِ فرمانِ دستور
+
+        ورودی: parser.
+        """
         parser.add_argument('--slug', default='chagher-landing')
         parser.add_argument('--style', default=D.DEFAULT_STYLE, help='یکی از: %s' % ', '.join(styles.ORDER))
         parser.add_argument('--html', default='', help='مسیرِ یک فایلِ HTML برای پیش‌نمایشِ مستقل (اختیاری)')
 
     def handle(self, *args, **opts):
+        """منطقِ اصلیِ دستورِ manage.py
+
+        ورودی: *args, **opts.
+        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+        خطا: CommandError.
+        """
         if opts['style'] not in styles.STYLES:
             raise CommandError('سبکِ ناشناخته: %s' % opts['style'])
         project, created = D.create_draft(opts['slug'], opts['style'])

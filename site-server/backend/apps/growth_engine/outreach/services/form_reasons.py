@@ -1,4 +1,6 @@
-"""Why a form (or a lead) is not sent automatically: the reason codes and their Persian texts.
+"""چرایی ارسالِ نشدنِ خودکارِ یک فرم/سرنخ: کدهای دلیل و متنِ فارسیِ آن‌ها.
+
+Why a form (or a lead) is not sent automatically: the reason codes and their Persian texts.
 
 Used by form analysis (``form_analysis.analyze_page``) and by the rest of the outreach module
 (``no_target_url``, ``robots_blocked``, ``robots_unavailable`` and ``fetch_failed`` are decided

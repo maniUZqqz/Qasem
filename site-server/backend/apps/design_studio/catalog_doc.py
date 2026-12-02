@@ -19,6 +19,10 @@ class StoreInfo:
     """هرچه صحنه از فروشگاه لازم دارد (بی‌نیاز از دیتابیس؛ برای آزمون و نمونه‌ها ساخته می‌شود)."""
 
     def __init__(self, name: str = "", kit: dict | None = None, contacts: list | None = None, has_logo: bool = False, persona: dict | None = None, store=None):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: name='', kit=None, contacts=None, has_logo=False, persona=None, store=None.
+        """
         self.name = name
         self.kit = kit
         self.contacts = contacts or []
@@ -28,16 +32,29 @@ class StoreInfo:
 
     @classmethod
     def from_store(cls, store, settings: dict | None = None) -> "StoreInfo":
+        """ذخیرهٔ «from»
+
+        ورودی: store, settings=None؛ خروجی: 'StoreInfo'.
+        """
         k = brand.kit(store, settings)
         return cls(name=store.name, kit=k, contacts=brand.contacts(store), has_logo=k["has_logo"], persona=k["persona"], store=store)
 
     def kit_for(self, settings: dict) -> dict:
+        """تابعِ «kit for»
+
+        ورودی: settings؛ خروجی: dict.
+        """
         if self.store is not None:
             return brand.kit(self.store, settings)
         return self.kit or brand.kit(None, settings)
 
 
 def _jalali_season(now=None) -> str:
+    """تابعِ «jalali season»
+
+    ورودی: now=None؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: default_pages؛ فایل‌های دیگر: design_studio/deck_doc.py.
+    """
     import datetime as dt
 
     try:
@@ -52,6 +69,10 @@ def _jalali_season(now=None) -> str:
 
 
 def new_page_id(data: dict) -> str:
+    """ایجادِ «page id»
+
+    ورودی: data؛ خروجی: str.
+    """
     used = {p.get("id") for p in data.get("pages", [])}
     n = len(used) + 1
     while f"p{n}" in used:
@@ -67,6 +88,10 @@ def default_pages(items: list[dict], settings: dict, info: StoreInfo, options: d
     pages: list[dict] = []
 
     def add(**spec) -> dict:
+        """افزودن (متدِ «add»)
+
+        ورودی: **spec؛ خروجی: dict.
+        """
         spec["id"] = f"p{len(pages) + 1}"
         pages.append(spec)
         return spec
@@ -121,6 +146,11 @@ def default_pages(items: list[dict], settings: dict, info: StoreInfo, options: d
 
 
 def new_doc(info: StoreInfo, items: list[dict], settings: dict | None = None, options: dict | None = None, src: images.ImageSource | None = None) -> dict:
+    """ایجادِ «doc»
+
+    ورودی: info, items, settings=None, options=None, src=None؛ خروجی: dict.
+    فراخوانی می‌کند: default_pages.
+    """
     s = {**cp.DEFAULTS, **(settings or {})}
     if not s.get("title"):
         s["title"] = info.name
@@ -130,6 +160,10 @@ def new_doc(info: StoreInfo, items: list[dict], settings: dict | None = None, op
 # ───────────────────────────── ساختنِ صحنه
 
 def build_scene(data: dict, info: StoreInfo, src: images.ImageSource | None = None) -> dict:
+    """ساختنِ «scene»
+
+    ورودی: data, info, src=None؛ خروجی: dict.
+    """
     s = {**cp.DEFAULTS, **(data.get("settings") or {})}
     kit = info.kit_for(s)
     items = {int(p["id"]): p for p in data.get("products", [])}
@@ -147,6 +181,11 @@ def build_scene(data: dict, info: StoreInfo, src: images.ImageSource | None = No
 
 
 def bookmarks(sc: dict) -> list[tuple[str, int, int]]:
+    """تابعِ «bookmarks»
+
+    ورودی: sc؛ خروجی: list[tuple[str, int, int]].
+    فراخوانی‌شده از: فایل‌های دیگر: design_studio/exports.py.
+    """
     out = []
     for i, p in enumerate(sc["pages"]):
         if p.get("section") in ("cover",):
@@ -189,6 +228,10 @@ def empty_pages(data: dict, sc: dict) -> list[dict]:
             continue
 
     def has_product(v) -> bool:
+        """بررسیِ داشتنِ «product» (خروجی True/False)
+
+        ورودی: v؛ خروجی: bool.
+        """
         try:
             return int(v) in known
         except (TypeError, ValueError):
@@ -227,6 +270,10 @@ def preflight(data: dict, sc: dict, src: images.ImageSource) -> list[dict]:
     out: list[dict] = []
 
     def add(key, level, title, detail=""):
+        """افزودن (متدِ «add»)
+
+        ورودی: key, level, title, detail=''.
+        """
         out.append({"key": key, "level": level, "title": title, "detail": detail})
 
     fa = lambda v: typeset.digits(str(v), "fa")  # noqa: E731

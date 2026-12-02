@@ -11,17 +11,21 @@ from .helpers import Site, fixture, golsorkh_site, keys, make_fetcher, one
 
 
 def crawl(site, url="https://golsorkh.ir/", **kwargs):
+    """تابعِ کمکیِ آزمون: خزش (متدِ «crawl»)"""
     fetcher, clock = make_fetcher(site)
     return crawler.crawl_site(url, fetcher, **kwargs), site, clock
 
 
 def nav_page(*anchors):
+    """تابعِ کمکیِ آزمون: صفحهٔ «nav»"""
     links = "".join(f'<a href="{href}">{text}</a>' for href, text in anchors)
     return f"<html lang='fa'><head><title>x</title></head><body><nav>{links}</nav><p>خوش آمدید به فروشگاه ما، اینجا همه‌چیز پیدا می‌شود.</p></body></html>"
 
 
 class PageSelectionTests(NoNetworkMixin, SimpleTestCase):
+    """مجموعه آزمون‌های «PageSelectionTests» (10 تست)"""
     def test_home_then_contact_about_support_in_that_order(self):
+        """آزمون: «home then contact about support in that order»"""
         result, site, _ = crawl(golsorkh_site())
         self.assertEqual(site.page_paths(), ["/", "/contact-us", "/about", "/support"])
         self.assertEqual((result.status, result.reason, result.pages_fetched), ("done", "", 4))
@@ -31,6 +35,7 @@ class PageSelectionTests(NoNetworkMixin, SimpleTestCase):
         self.assertEqual(site.methods(), {"GET"})
 
     def test_merged_findings_keep_the_most_trusted_value_per_field(self):
+        """آزمون: «merged findings keep the most trusted value per field»"""
         result, _, _ = crawl(golsorkh_site())
         f = result.findings
         self.assertEqual(keys(f, "phone"), ["02112345678", "02187654321", "09120001111", "09123456789"])
@@ -46,6 +51,7 @@ class PageSelectionTests(NoNetworkMixin, SimpleTestCase):
         self.assertEqual(one(f, "contact_form", "https://golsorkh.ir/contact-us").source_url, "https://golsorkh.ir/contact-us")
 
     def test_never_more_than_the_page_budget_even_with_a_huge_menu(self):
+        """آزمون: «never more than the page budget even with a huge menu»"""
         site = Site().robots("big.ir")
         menu = [(f"/contact-{i}", "تماس با ما") for i in range(6)] + [("/contact", "Contact"), ("/about", "About"), ("/about-us", "About us"), ("/support", "Support"), ("/help", "Help")]
         site.add("big.ir", "/", nav_page(*menu))
@@ -58,17 +64,20 @@ class PageSelectionTests(NoNetworkMixin, SimpleTestCase):
         self.assertEqual(result.pages_fetched, 5)
 
     def test_the_budget_can_be_lowered(self):
+        """آزمون: «the budget can be lowered»"""
         fetcher, _ = make_fetcher(golsorkh_site())
         result = crawler.crawl_site("https://golsorkh.ir/", fetcher, max_pages=2)
         self.assertEqual(result.pages_fetched, 2)
 
     def test_only_the_same_host_is_read(self):
+        """آزمون: «only the same host is read»"""
         site = golsorkh_site()
         site.add("other-site.com", "/contact", fixture("contact_with_form.html"))
         _, site, _ = crawl(site)
         self.assertNotIn("other-site.com", [r.headers["host"] for r in site.requests])
 
     def test_english_menu_and_paths_and_the_budget_of_five(self):
+        """آزمون: «english menu and paths and the budget of five»"""
         site = Site().robots("english-shop.com")
         site.page("english-shop.com", "/", "english_home.html")
         for path in ("/get-in-touch", "/contactus", "/company/about-us", "/help"):
@@ -80,6 +89,7 @@ class PageSelectionTests(NoNetworkMixin, SimpleTestCase):
         self.assertNotIn("/products/contact-lens-case", site.paths())
 
     def test_guessing_common_paths_only_when_the_home_page_links_nothing(self):
+        """آزمون: «guessing common paths only when the home page links nothing»"""
         site = Site().robots("bare.ir")
         site.add("bare.ir", "/", nav_page(("/shop", "محصولات"), ("/cart", "سبد")))
         site.page("bare.ir", "/contact", "contact_with_form.html")
@@ -94,6 +104,7 @@ class PageSelectionTests(NoNetworkMixin, SimpleTestCase):
         self.assertNotIn("/contactus", site2.paths())
 
     def test_contact_page_without_form_counts_55_only_when_nothing_better_exists(self):
+        """آزمون: «contact page without form counts 55 only when nothing better exists»"""
         site = Site().robots("nofrm.ir")
         site.add("nofrm.ir", "/", nav_page(("/contact", "تماس با ما")))
         site.page("nofrm.ir", "/contact", "contact_no_form.html")
@@ -109,6 +120,7 @@ class PageSelectionTests(NoNetworkMixin, SimpleTestCase):
         self.assertEqual([(f.value, f.label) for f in result2.findings if f.field == "contact_form"], [("https://nofrm.ir/support", TICKET_LABEL)])
 
     def test_shared_platform_is_read_as_one_page_only(self):
+        """آزمون: «shared platform is read as one page only»"""
         site = Site().robots("linktr.ee")
         site.page("linktr.ee", "/golsorkhshop", "linktree.html")
         site.add("linktr.ee", "/contact", "must not be read")
@@ -118,6 +130,7 @@ class PageSelectionTests(NoNetworkMixin, SimpleTestCase):
         self.assertEqual(one(result.findings, "whatsapp").value, "09351112233")
 
     def test_heartbeat_per_page_and_stop_request(self):
+        """آزمون: «heartbeat per page and stop request»"""
         beats = []
         fetcher, _ = make_fetcher(golsorkh_site())
         crawler.crawl_site("https://golsorkh.ir/", fetcher, heartbeat=lambda: beats.append(1))
@@ -130,7 +143,9 @@ class PageSelectionTests(NoNetworkMixin, SimpleTestCase):
 
 
 class RobotsTests(NoNetworkMixin, SimpleTestCase):
+    """مجموعه آزمون‌های «RobotsTests» (6 تست)"""
     def test_a_site_that_forbids_everything_is_not_fetched_and_the_refusal_is_logged(self):
+        """آزمون: «a site that forbids everything is not fetched and the refusal is logged»"""
         site = golsorkh_site(robots=False).robots("golsorkh.ir", "User-agent: *\nDisallow: /\n")
         result, site, _ = crawl(site)
         self.assertEqual((result.status, result.reason, result.findings), ("failed", "robots_blocked", []))
@@ -140,12 +155,14 @@ class RobotsTests(NoNetworkMixin, SimpleTestCase):
         self.assertEqual(result.robots_state, "ok")
 
     def test_our_own_token_is_obeyed(self):
+        """آزمون: «our own token is obeyed»"""
         site = golsorkh_site(robots=False).robots("golsorkh.ir", "User-agent: NMarketingBot\nDisallow: /\n\nUser-agent: *\nAllow: /\n")
         result, site, _ = crawl(site)
         self.assertEqual(result.reason, "robots_blocked")
         self.assertEqual(site.page_paths(), [])
 
     def test_one_forbidden_page_is_skipped_the_rest_is_read(self):
+        """آزمون: «one forbidden page is skipped the rest is read»"""
         site = golsorkh_site(robots=False).robots("golsorkh.ir", "User-agent: *\nDisallow: /contact-us\n")
         result, site, _ = crawl(site)
         self.assertEqual((result.status, result.reason), ("done", ""))
@@ -155,17 +172,20 @@ class RobotsTests(NoNetworkMixin, SimpleTestCase):
         self.assertEqual(site.page_paths(), ["/", "/about", "/support"])
 
     def test_robots_that_cannot_be_read_stops_the_run_for_safety(self):
+        """آزمون: «robots that cannot be read stops the run for safety»"""
         site = golsorkh_site(robots=False).robots("golsorkh.ir", "oops", status=500)
         result, site, _ = crawl(site)
         self.assertEqual((result.status, result.reason, result.robots_state), ("failed", "robots_unavailable", "unavailable"))
         self.assertEqual(site.page_paths(), [])
 
     def test_robots_403_means_no(self):
+        """آزمون: «robots 403 means no»"""
         site = golsorkh_site(robots=False).robots("golsorkh.ir", "", status=403)
         result, _, _ = crawl(site)
         self.assertEqual((result.reason, result.robots_state), ("robots_blocked", "disallow_all"))
 
     def test_no_robots_file_is_logged_as_such(self):
+        """آزمون: «no robots file is logged as such»"""
         result, _, _ = crawl(golsorkh_site(robots=False))
         self.assertEqual(result.robots_state, "none")
         self.assertEqual(result.logs[0].kind, "robots")
@@ -173,7 +193,9 @@ class RobotsTests(NoNetworkMixin, SimpleTestCase):
 
 
 class FailureTests(NoNetworkMixin, SimpleTestCase):
+    """مجموعه آزمون‌های «FailureTests» (7 تست)"""
     def test_a_timeout_on_one_page_is_logged_and_the_rest_continues(self):
+        """آزمون: «a timeout on one page is logged and the rest continues»"""
         site = golsorkh_site().add("golsorkh.ir", "/contact-us", error=httpx.ReadTimeout("slow"))
         result, site, _ = crawl(site)
         self.assertEqual((result.status, result.reason), ("done", ""))
@@ -183,6 +205,7 @@ class FailureTests(NoNetworkMixin, SimpleTestCase):
         self.assertTrue(all(len(e.note) > 0 for e in timed_out))
 
     def test_home_page_failures_are_a_failed_run_with_the_reason_logged(self):
+        """آزمون: «home page failures are a failed run with the reason logged»"""
         cases = [
             (dict(error=httpx.ConnectError("refused")), "connect_error", 0),
             (dict(body="gone", status=404), "http_error", 404),
@@ -199,6 +222,7 @@ class FailureTests(NoNetworkMixin, SimpleTestCase):
                 self.assertTrue(home.note)
 
     def test_a_challenge_page_is_not_content(self):
+        """آزمون: «a challenge page is not content»"""
         for status in (200, 403, 503):
             with self.subTest(status=status):
                 site = Site().robots("shop.example").add("shop.example", "/", fixture("cloudflare_challenge.html"), status=status)
@@ -207,6 +231,7 @@ class FailureTests(NoNetworkMixin, SimpleTestCase):
                 self.assertIn("چالش", [e for e in result.logs if e.kind == "home"][0].note)
 
     def test_a_javascript_shell_has_no_readable_pages(self):
+        """آزمون: «a javascript shell has no readable pages»"""
         site = Site().robots("spa.ir").page("spa.ir", "/", "spa_shell.html")
         result, site, _ = crawl(site, "https://spa.ir/")
         self.assertEqual((result.status, result.reason), ("failed", "no_pages"))
@@ -214,6 +239,7 @@ class FailureTests(NoNetworkMixin, SimpleTestCase):
         self.assertIn("جاوااسکریپت", [e for e in result.logs if e.kind == "home"][0].note)
 
     def test_a_bad_website_value_is_logged_not_raised(self):
+        """آزمون: «a bad website value is logged not raised»"""
         for bad in ["not a url", "javascript:alert(1)", "ftp://x.ir"]:
             with self.subTest(bad=bad):
                 result, site, _ = crawl(Site(), bad)
@@ -222,6 +248,7 @@ class FailureTests(NoNetworkMixin, SimpleTestCase):
                 self.assertEqual(site.requests, [])
 
     def test_a_website_that_points_inside_the_network_is_refused_before_any_request(self):
+        """آزمون: «a website that points inside the network is refused before any request»"""
         site = golsorkh_site()
         fetcher, _ = make_fetcher(site, resolver=lambda host, port: ["10.0.0.7"])
         result = crawler.crawl_site("https://golsorkh.ir/", fetcher)
@@ -230,6 +257,9 @@ class FailureTests(NoNetworkMixin, SimpleTestCase):
         self.assertEqual([(e.kind, e.outcome) for e in result.logs], [("home", sh.SSRF_BLOCKED)])
 
     def test_only_get_requests_are_ever_issued(self):
+        """آزمون: «only get requests are ever issued» — یادداشتِ کد: the fake web asserts the method of
+        every request it receives (see helpers.Site.__call__)
+        """
         # the fake web asserts the method of every request it receives (see helpers.Site.__call__)
         small = Site().robots("x.ir").add("x.ir", "/", nav_page(("/contact", "تماس با ما"))).page("x.ir", "/contact", "contact_with_form.html")
         for site, url in ((golsorkh_site(), "https://golsorkh.ir/"), (small, "https://x.ir/")):

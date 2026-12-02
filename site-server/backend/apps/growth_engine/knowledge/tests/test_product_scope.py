@@ -20,7 +20,9 @@ ROUTE = {"via": "local", "model": "m", "attempts": [{"via": "local", "ok": True}
 
 
 class ProductRegistryTests(TestCase):
+    """مجموعه آزمون‌های «ProductRegistryTests» (1 تست)"""
     def test_normalize_and_valid(self):
+        """آزمون: «normalize and valid»"""
         self.assertEqual(products.normalize("CHAGHER"), "chagher")
         self.assertEqual(products.normalize("zzz"), "nm")
         self.assertEqual(products.normalize(None), "nm")
@@ -29,12 +31,15 @@ class ProductRegistryTests(TestCase):
 
 
 class ChagherDefaultsTests(NoNetworkMixin, TestCase):
+    """مجموعه آزمون‌های «ChagherDefaultsTests» (5 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         self.staff = make_staff()
         self.client = client_for(self.staff)
 
     def test_nm_defaults_are_untouched_and_chagher_is_seeded_separately(self):
+        """آزمون: «nm defaults are untouched and chagher is seeded separately»"""
         first = seed.restore_defaults()
         self.assertEqual((first["knowledge"], first["templates"]), (len(seed_data.KNOWLEDGE), len(seed_data.TEMPLATES)))
         self.assertEqual(KnowledgeItem.objects.filter(product="chagher").count(), 0, "a plain restore must not add another product")
@@ -44,6 +49,7 @@ class ChagherDefaultsTests(NoNetworkMixin, TestCase):
         self.assertEqual(KnowledgeItem.objects.filter(product="nm").count(), len(seed_data.KNOWLEDGE))
 
     def test_seed_keys_are_prefixed_and_unique(self):
+        """آزمون: «seed keys are prefixed and unique»"""
         keys = [k[0] for k in seed_data.CHAGHER_KNOWLEDGE] + [t[0] for t in seed_data.CHAGHER_TEMPLATES]
         self.assertEqual(len(keys), len(set(keys)))
         self.assertTrue(all(k.startswith("chagher_") for k in keys))
@@ -51,6 +57,7 @@ class ChagherDefaultsTests(NoNetworkMixin, TestCase):
         self.assertTrue(all(products.of_seed_key(k) == "chagher" for k in keys))
 
     def test_only_published_facts_are_active_and_unconfirmed_claims_wait(self):
+        """آزمون: «only published facts are active and unconfirmed claims wait»"""
         seed.seed_product("chagher")
         active = " ".join(f"{k.title} {k.body}" for k in KnowledgeItem.objects.filter(product="chagher", is_active=True).exclude(section="price"))
         for forbidden in ("۹۸", "۵۰۰", "٪", "%", "۲۴/۷", "امنیت ۱۰۰", "تضمین نتیجه", "cheg_her", "Chagherg", "chaghergym"):
@@ -67,6 +74,7 @@ class ChagherDefaultsTests(NoNetworkMixin, TestCase):
         self.assertIn("پیش‌نویس", what.body)
 
     def test_chagher_texts_never_mention_nm_things_and_vice_versa(self):
+        """آزمون: «chagher texts never mention nm things and vice versa»"""
         seed.restore_defaults()
         seed.seed_product("chagher")
         chag = " ".join(f"{k.title} {k.body}" for k in KnowledgeItem.objects.filter(product="chagher"))
@@ -78,6 +86,7 @@ class ChagherDefaultsTests(NoNetworkMixin, TestCase):
         self.assertNotIn("چغر", nm)
 
     def test_the_chagher_template_renders_with_the_leads_own_facts_and_no_unknown_placeholders(self):
+        """آزمون: «the chagher template renders with the leads own facts and no unknown placeholders»"""
         seed.seed_product("chagher")
         tmpl = MessageTemplate.objects.get(seed_key="chagher_intro")
         self.assertEqual(rendering.unknown_placeholders(tmpl.body, tmpl.subject), [])
@@ -91,7 +100,9 @@ class ChagherDefaultsTests(NoNetworkMixin, TestCase):
 
 
 class ProductScopedApiTests(NoNetworkMixin, TestCase):
+    """مجموعه آزمون‌های «ProductScopedApiTests» (5 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         configure()
         self.staff = make_staff()
@@ -99,6 +110,7 @@ class ProductScopedApiTests(NoNetworkMixin, TestCase):
         seed.restore_defaults()
 
     def test_listing_is_per_product_and_first_open_seeds_chagher(self):
+        """آزمون: «listing is per product and first open seeds chagher»"""
         nm = self.client.get(f"{G}/knowledge/").json()
         self.assertEqual(nm["product"], "nm")
         self.assertEqual(nm["summary"]["total"], len(seed_data.KNOWLEDGE))
@@ -115,6 +127,7 @@ class ProductScopedApiTests(NoNetworkMixin, TestCase):
         self.assertEqual(self.client.get(f"{G}/knowledge/?product=bogus").json()["product"], "nm")
 
     def test_new_item_goes_to_the_chosen_product(self):
+        """آزمون: «new item goes to the chosen product»"""
         r = self.client.post(f"{G}/knowledge/", {"section": "note", "title": "نکتهٔ چغر", "body": "متن", "product": "chagher"}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
         self.assertEqual(r.json()["product"], "chagher")
@@ -123,6 +136,7 @@ class ProductScopedApiTests(NoNetworkMixin, TestCase):
         self.assertEqual(self.client.post(f"{G}/knowledge/", {"section": "note", "title": "x", "body": "y", "product": "zzz"}, format="json").status_code, 400)
 
     def test_restore_defaults_can_bring_chagher_back(self):
+        """آزمون: «restore defaults can bring chagher back»"""
         self.client.get(f"{G}/knowledge/?product=chagher")
         KnowledgeItem.objects.filter(seed_key="chagher_pdf").delete()
         out = self.client.post(f"{G}/knowledge/restore-defaults/", {"product": "chagher"}, format="json").json()
@@ -130,6 +144,7 @@ class ProductScopedApiTests(NoNetworkMixin, TestCase):
         self.assertTrue(KnowledgeItem.objects.filter(seed_key="chagher_pdf").exists())
 
     def test_reset_a_chagher_default_item(self):
+        """آزمون: «reset a chagher default item»"""
         self.client.get(f"{G}/knowledge/?product=chagher")
         item = KnowledgeItem.objects.get(seed_key="chagher_what")
         self.client.patch(f"{G}/knowledge/{item.pk}/", {"body": "ویرایش"}, format="json")
@@ -137,6 +152,7 @@ class ProductScopedApiTests(NoNetworkMixin, TestCase):
         self.assertIn("دستیار هوش مصنوعیِ مربی‌ها", back["body"])
 
     def test_campaign_carries_its_product(self):
+        """آزمون: «campaign carries its product»"""
         seed.seed_product("chagher")
         t = MessageTemplate.objects.get(seed_key="chagher_intro")
         r = self.client.post(f"{G}/outreach/campaigns/", {"name": "چغر — باشگاه‌های همدان", "template_id": t.pk, "mode": "manual", "channel": "whatsapp", "product": "chagher"}, format="json")
@@ -149,7 +165,9 @@ class ProductScopedApiTests(NoNetworkMixin, TestCase):
 
 
 class WriterOnlySeesItsProductTests(NoNetworkMixin, TestCase):
+    """مجموعه آزمون‌های «WriterOnlySeesItsProductTests» (2 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         configure()
         self.staff = make_staff()
@@ -158,6 +176,7 @@ class WriterOnlySeesItsProductTests(NoNetworkMixin, TestCase):
         self.lead = make_lead("gym2.ir", name="باشگاه فرزین", city="همدان", category="باشگاه ورزشی")
 
     def item_for(self, product):
+        """تابعِ کمکیِ آزمون: تابعِ «item for»"""
         t = MessageTemplate.objects.get(seed_key="chagher_intro" if product == "chagher" else "contact_form")
         ch = "whatsapp" if product == "chagher" else "contact_form"
         mode = Campaign.Mode.MANUAL if product == "chagher" else Campaign.Mode.AUTO
@@ -167,6 +186,7 @@ class WriterOnlySeesItsProductTests(NoNetworkMixin, TestCase):
         return item
 
     def test_context_has_only_the_campaigns_product_knowledge(self):
+        """آزمون: «context has only the campaigns product knowledge»"""
         chag = context.build(self.item_for("chagher"))
         texts = " ".join(f.text for f in chag.facts if f.kind == "kb")
         self.assertIn("دستیار هوش مصنوعیِ مربی‌ها", texts)
@@ -179,11 +199,13 @@ class WriterOnlySeesItsProductTests(NoNetworkMixin, TestCase):
         self.assertNotIn("چغر", nm_texts)
 
     def test_the_prompt_of_a_chagher_item_carries_chagher_facts_only(self):
+        """آزمون: «the prompt of a chagher item carries chagher facts only»"""
         item = self.item_for("chagher")
         version, _ = versions.request_version(item, self.staff, "")
         seen = {}
 
         def fake(system, prompt):
+            """تابعِ کمکیِ آزمون: تابعِ «fake»"""
             seen["prompt"] = prompt
             return ({"subject": "", "message": "سلام؛ چغر پیش‌نویسِ برنامه می‌دهد و تصمیمِ نهایی با مربی است.", "personalization_reason": "شهرِ شما را دیدم.",
                      "evidence_references": [], "warnings": []}, ROUTE)

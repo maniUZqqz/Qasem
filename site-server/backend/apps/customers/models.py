@@ -1,3 +1,11 @@
+"""مدل‌های مشتری/گفتگو/پیام/سفارش/رسید پرداخت/تیکت پشتیبانی/اعلان؛ تابعِ notify اعلانِ درون‌برنامه
+می‌سازد.
+
+شامل: کلاس‌ها: Customer, Conversation, Message, Order, OrderItem, PaymentReceipt, SupportTicket,
+Notification؛ توابع: notify.
+استفاده‌کننده‌ها: ai/opportunities.py، ai/tests_opportunities.py، analytics/services.py،
+analytics/tests.py، analytics/tests_sales_window.py (+66 فایلِ دیگر).
+"""
 from django.contrib.auth.models import User
 from django.db import models
 from django.utils import timezone
@@ -9,6 +17,11 @@ from apps.stores.models import Store
 
 
 class Customer(TimeStampedModel):
+    """مشتریِ یک فروشگاه (نام، تلفن، شناسهٔ بیرونی در کانال، کانال).
+
+    فیلدها: store, name, phone, external_id, channel, metadata.
+    روابط: store⇒Store.
+    """
     store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="customers")
     name = models.CharField(max_length=200, blank=True)
     phone = models.CharField(max_length=32, blank=True)
@@ -17,15 +30,25 @@ class Customer(TimeStampedModel):
     metadata = models.JSONField(default=dict, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "مشتری"
         verbose_name_plural = "مشتریان"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return self.name or f"Customer #{self.id}"
 
 
 class Conversation(TimeStampedModel):
+    """یک گفتگوی مشتری با فروشگاه؛ وضعیتِ آن (دستِ هوش مصنوعی/اپراتور…) تعیین می‌کند چه کسی جواب بدهد.
+
+    فیلدها: store, customer, state, channel, external_id, assigned_to, tags, last_customer_at,
+    ai_failed_at, ai_failed_reason (+3).
+    روابط: store⇒Store، customer⇒Customer، assigned_to⇒User.
+    ترتیبِ پیش‌فرض: ['-updated_at'].
+    """
     class State(models.TextChoices):
+        """گزینه‌های ثابتِ «State»"""
         AI = "AI", "دست هوش مصنوعی"
         HUMAN = "HUMAN", "دست آدم"
         ESCALATED = "ESCALATED", "ارجاع‌شده به آدم"
@@ -75,6 +98,7 @@ class Conversation(TimeStampedModel):
     ai_ack_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "گفتگو"
         verbose_name_plural = "گفتگوها"
         ordering = ["-updated_at"]
@@ -111,11 +135,19 @@ class Conversation(TimeStampedModel):
         return max(0, int((timezone.now() - since).total_seconds() // 60))
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"Conversation #{self.id} ({self.store.name})"
 
 
 class Message(TimeStampedModel):
+    """یک پیام در گفتگو (مشتری، هوش مصنوعی یا اپراتور).
+
+    فیلدها: conversation, role, text, intent, external_id, grounding, ai_request.
+    روابط: conversation⇒Conversation، ai_request⇒AIRequest.
+    ترتیبِ پیش‌فرض: ['created_at'].
+    """
     class Role(models.TextChoices):
+        """گزینه‌های ثابتِ «Role»"""
         CUSTOMER = "CUSTOMER", "Customer"
         AI = "AI", "AI agent"
         HUMAN = "HUMAN", "Human agent"
@@ -140,6 +172,7 @@ class Message(TimeStampedModel):
     )
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["created_at"]
         constraints = [
             # Blank is the common case (panel chat, AI replies), so the
@@ -152,6 +185,7 @@ class Message(TimeStampedModel):
         ]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.role}: {self.text[:40]}"
 
 
@@ -166,6 +200,7 @@ class Order(TimeStampedModel):
     """
 
     class Status(models.TextChoices):
+        """گزینه‌های ثابتِ «Status»"""
         DRAFT = "DRAFT", "پیش‌نویس"
         AWAITING_RECEIPT = "AWAITING_RECEIPT", "منتظر رسید پرداخت"
         AWAITING_APPROVAL = "AWAITING_APPROVAL", "منتظر تأیید شما"
@@ -205,6 +240,7 @@ class Order(TimeStampedModel):
     )
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "سفارش"
         verbose_name_plural = "سفارش‌ها"
         ordering = ["-created_at"]
@@ -226,10 +262,16 @@ class Order(TimeStampedModel):
         super().save(*args, **kwargs)
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"Order #{self.id} ({self.status})"
 
 
 class OrderItem(models.Model):
+    """یک ردیفِ سفارش: محصول، تنوع، تعداد و قیمتِ واحد.
+
+    فیلدها: order, product, variant, quantity, unit_price.
+    روابط: order⇒Order، product⇒Product، variant⇒ProductVariant.
+    """
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="items")
     product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="+")
     variant = models.ForeignKey(
@@ -239,6 +281,7 @@ class OrderItem(models.Model):
     unit_price = models.DecimalField(max_digits=14, decimal_places=2)
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.quantity}× {self.product.name}"
 
 
@@ -250,6 +293,7 @@ class PaymentReceipt(TimeStampedModel):
     """
 
     class Status(models.TextChoices):
+        """گزینه‌های ثابتِ «Status»"""
         PENDING = "PENDING", "Pending review"
         APPROVED = "APPROVED", "Approved"
         REJECTED = "REJECTED", "Rejected"
@@ -262,9 +306,11 @@ class PaymentReceipt(TimeStampedModel):
     reviewed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["-created_at"]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"Receipt #{self.id} for order #{self.order_id} [{self.status}]"
 
 
@@ -272,11 +318,13 @@ class SupportTicket(TimeStampedModel):
     """A tracked support issue/complaint, usually opened by the AI agent."""
 
     class Status(models.TextChoices):
+        """گزینه‌های ثابتِ «Status»"""
         OPEN = "OPEN", "باز"
         IN_PROGRESS = "IN_PROGRESS", "در حال پیگیری"
         RESOLVED = "RESOLVED", "حل‌شده"
 
     class Priority(models.TextChoices):
+        """گزینه‌های ثابتِ «Priority»"""
         NORMAL = "NORMAL", "عادی"
         URGENT = "URGENT", "فوری"
 
@@ -295,11 +343,13 @@ class SupportTicket(TimeStampedModel):
     resolved_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "تیکت پشتیبانی"
         verbose_name_plural = "تیکت‌های پشتیبانی"
         ordering = ["-created_at"]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"Ticket #{self.id} ({self.status}): {self.subject[:40]}"
 
 
@@ -308,6 +358,7 @@ class Notification(TimeStampedModel):
     human (escalation, receipt review, order approval, ticket, AI failure)."""
 
     class Type(models.TextChoices):
+        """گزینه‌های ثابتِ «Type»"""
         ESCALATION = "ESCALATION", "ارجاع گفتگو"
         ORDER = "ORDER", "سفارش جدید"
         RECEIPT = "RECEIPT", "رسید پرداخت رسید"
@@ -325,12 +376,14 @@ class Notification(TimeStampedModel):
     read_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "اعلان"
         verbose_name_plural = "اعلان‌ها"
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["store", "is_read"])]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"[{self.type}] {self.title}"
 
 

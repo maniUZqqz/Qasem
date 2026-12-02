@@ -1,3 +1,7 @@
+"""آزمون‌های «products callerid» (Django TestCase)؛ اجرا: manage.py test
+
+شامل: کلاس‌ها: ProductTests, CallerIdTests.
+"""
 from decimal import Decimal
 
 from django.contrib.auth.models import User
@@ -14,15 +18,19 @@ from .tests_base import BASE, MobileTestCase
 
 
 class ProductTests(MobileTestCase):
+    """مجموعه آزمون‌های «ProductTests» (7 تست)"""
     def make(self, **kw):
+        """تابعِ کمکیِ آزمون: ساختن (متدِ «make»)"""
         base = dict(store=self.store, name="کفش ورزشی نایکی", sku="NK-1", brand="Nike", price=Decimal("1200000"), stock_quantity=9, reserved_quantity=2)
         base.update(kw)
         return Product.objects.create(**base)
 
     def search(self, q, client=None):
+        """تابعِ کمکیِ آزمون: جست‌وجوی (متدِ «search»)"""
         return (client or self.device_client()).get(BASE + "products/search/", {"q": q})
 
     def test_nothing_is_invented_when_cost_is_unknown(self):
+        """آزمون: «nothing is invented when cost is unknown»"""
         self.make()
         p = self.search("نایکی").data["results"][0]
         self.assertEqual((p["price"], p["stock"]["available"], p["stock"]["on_hand"], p["stock"]["reserved"]), (1200000, 7, 9, 2))
@@ -31,6 +39,7 @@ class ProductTests(MobileTestCase):
         self.assertEqual(p["floor_basis"], "unknown")
 
     def test_floor_is_cost_plus_extra_and_margin(self):
+        """آزمون: «floor is cost plus extra and margin»"""
         prod = self.make(cost_price=Decimal("800000"))
         p = self.search("NK-1").data["results"][0]
         self.assertEqual((p["cost"], p["unit_profit"], p["floor_price"], p["floor_basis"]), (800000, 400000, 800000, "cost_plus"))
@@ -41,18 +50,21 @@ class ProductTests(MobileTestCase):
         self.assertEqual(p["max_discount_amount"], 265000)
 
     def test_owner_override_wins_and_discount_never_negative(self):
+        """آزمون: «owner override wins and discount never negative»"""
         prod = self.make(cost_price=Decimal("800000"))
         ProductPricing.objects.create(product=prod, floor_price_override=Decimal("1300000"))
         p = self.search("نایکی").data["results"][0]
         self.assertEqual((p["floor_price"], p["floor_basis"], p["max_discount_amount"], p["max_discount_percent"]), (1300000, "owner_override", 0, 0.0))
 
     def test_search_normalizes_persian_and_arabic_letters_and_digits(self):
+        """آزمون: «search normalizes persian and arabic letters and digits»"""
         self.make(name="گوشی موبایل ۱۲۸ گیگ")
         self.assertEqual(self.search("گوشي 128").data["count"], 1)
         self.assertEqual(self.search("").data["count"], 0)
         self.assertEqual(self.search("ناموجود-xyz").data["count"], 0)
 
     def test_variants_attributes_and_stock_status(self):
+        """آزمون: «variants attributes and stock status»"""
         prod = self.make(stock_status="OUT_OF_STOCK")
         ProductVariant.objects.create(product=prod, name="سایز ۴۲", stock_quantity=3, reserved_quantity=1, price_override=Decimal("1250000"))
         prod.attributes.create(key="رنگ", value="سیاه")
@@ -62,6 +74,7 @@ class ProductTests(MobileTestCase):
         self.assertEqual(p["stock"]["status_label"], "ناموجود")
 
     def test_staff_only_and_store_scope(self):
+        """آزمون: «staff only and store scope»"""
         self.make()
         from rest_framework.test import APIClient
 
@@ -76,6 +89,7 @@ class ProductTests(MobileTestCase):
         self.assertEqual(self.search("مخفی", self.panel_client(self.boss)).data["count"], 1)
 
     def test_panel_can_edit_cost_stock_and_floor_inputs(self):
+        """آزمون: «panel can edit cost stock and floor inputs»"""
         prod = self.make()
         panel = self.panel_client()
         r = panel.patch(BASE + f"admin/products/{prod.pk}/pricing/", {"cost_price": "700,000", "stock_quantity": "12", "extra_unit_cost": "۲۰۰۰۰",
@@ -93,15 +107,19 @@ class ProductTests(MobileTestCase):
 
 
 class CallerIdTests(MobileTestCase):
+    """مجموعه آزمون‌های «CallerIdTests» (7 تست)"""
     def who(self, number, client=None):
+        """تابعِ کمکیِ آزمون: تابعِ «who»"""
         return (client or self.device_client()).get(BASE + "callerid/", {"number": number}).data
 
     def test_unknown_number(self):
+        """آزمون: «unknown number»"""
         d = self.who("09125550000")
         self.assertEqual((d["display"], d["known"], d["matches"], d["profiles"]), (None, False, [], []))
         self.assertEqual(d["history"]["calls"], 0)
 
     def test_matches_every_spelling_across_nm_sources(self):
+        """آزمون: «matches every spelling across nm sources»"""
         Customer.objects.create(store=self.store, name="مشتری یک", phone="0912 123 4567")
         Prospect.objects.create(store=self.store, company="شرکت پارس", person="خانم رضایی", phone="+98 912 123 4567")
         Lead.objects.create(name="سرنخ وب", email="l@x.com", phone="۰۹۱۲۱۲۳۴۵۶۷", message="سلام")
@@ -112,6 +130,7 @@ class CallerIdTests(MobileTestCase):
         self.assertEqual(self.who("09121239999")["known"], False)       # same prefix, other number
 
     def test_history_and_synced_contacts(self):
+        """آزمون: «history and synced contacts»"""
         c = self.device_client()
         c.post(BASE + "contacts/sync/", {"contacts": [{"name": "داداش مهدی", "numbers": ["0912 000 1111", "09120002222"]}, {"name": "", "numbers": ["09123"]}]}, format="json")
         self.assertEqual(MobileContact.objects.count(), 2)
@@ -128,12 +147,14 @@ class CallerIdTests(MobileTestCase):
         self.assertFalse(self.who("09120001111", c)["matches"] and self.who("09120001111", c)["display"])
 
     def test_synced_contacts_are_private_to_the_user_who_synced(self):
+        """آزمون: «synced contacts are private to the user who synced»"""
         a, b = self.device_client("marketer", "a"), self.device_client("boss", "b")
         a.post(BASE + "contacts/sync/", {"contacts": [{"name": "شخصی", "numbers": ["09127776666"]}]}, format="json")
         self.assertEqual(self.who("09127776666", b)["display"], None)
         self.assertEqual(self.who("09127776666", a)["display"], "شخصی")
 
     def test_growth_engine_leads_are_found_read_only(self):
+        """آزمون: «growth engine leads are found read only»"""
         try:
             from apps.growth_engine.leads.models import ContactPoint, Lead as GLead
         except Exception:
@@ -146,7 +167,9 @@ class CallerIdTests(MobileTestCase):
         self.assertEqual((GLead.objects.count(), ContactPoint.objects.count()), before)
 
     def test_extra_source_can_be_registered_by_other_apps(self):
+        """آزمون: «extra source can be registered by other apps»"""
         def fake(user, norm, key):
+            """تابعِ کمکیِ آزمون: تابعِ «fake»"""
             return [{"source": "custom", "name": "منبع سوم", "detail": "x", "store": "", "id": 1, "last_contact_at": None}] if key == "9121112222" else []
 
         callerid.register_source(fake)
@@ -156,6 +179,7 @@ class CallerIdTests(MobileTestCase):
             callerid._EXTRA_SOURCES.remove(fake)
 
     def test_bad_number_and_auth(self):
+        """آزمون: «bad number and auth»"""
         self.assertEqual(self.device_client().get(BASE + "callerid/", {"number": "1"}).status_code, 400)
         from rest_framework.test import APIClient
 

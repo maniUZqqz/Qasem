@@ -36,6 +36,7 @@ INVISIBLE = re.compile(r"[‌‍‎‏⁦-⁩‪-‮]")
 
 
 def norm(s: str) -> str:
+    """تابعِ کمکیِ آزمون: یکدست‌سازی (متدِ «norm»)"""
     return re.sub(r"\s+", " ", INVISIBLE.sub("", s or "")).strip()
 
 
@@ -45,6 +46,7 @@ def squash(s: str) -> str:
 
 
 def walk(blocks):
+    """تابعِ کمکیِ آزمون: تابعِ «walk»"""
     for b in blocks or []:
         yield b
         yield from walk(b.get("children"))
@@ -68,14 +70,17 @@ def block_texts(doc):
 
 
 def similarity(a: str, b: str) -> float:
+    """تابعِ کمکیِ آزمون: تابعِ «similarity»"""
     return difflib.SequenceMatcher(None, a, b).ratio()
 
 
 @unittest.skipUnless(URL, "سنجشِ «چغر» فقط با IMG2CODE_CHAGHER_URL")
 class ChagherCheck(TestCase):
+    """مجموعه آزمون‌های «ChagherCheck» (1 تست)"""
     databases = {"default", "studio"}
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.tmp = Path(tempfile.mkdtemp(prefix="nm-i2c-chagher-"))
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.o = override_settings(NM_DATA_DIR=self.tmp / "data", WORKSPACES_ROOT=self.tmp / "work")
@@ -93,6 +98,7 @@ class ChagherCheck(TestCase):
             os.makedirs(SHOTS, exist_ok=True)
 
     def convert(self, **body):
+        """تابعِ کمکیِ آزمون: تبدیل (متدِ «convert»)"""
         with self.captureOnCommitCallbacks(execute=True):
             r = self.client.post("/api/v1/stores/%d/image-to-code/" % self.store.pk, body, format="json")
         self.assertEqual(r.status_code, 201, r.content)
@@ -129,6 +135,7 @@ class ChagherCheck(TestCase):
         return png
 
     def test_chagher_landing_page_to_site_builder_draft(self):
+        """آزمون: «chagher landing page to site builder draft»"""
         import cv2
         import numpy as np
         from mv2code.refine import ssim_gray
@@ -226,6 +233,7 @@ class ChagherCheck(TestCase):
         ocr_texts = []
 
         def collect(n):
+            """تابعِ کمکیِ آزمون: جمع‌آوری (متدِ «collect»)"""
             if n.get("role") == "text":
                 ocr_texts.append(norm(n.get("text", "")))
             for c in n.get("children", []):

@@ -30,6 +30,7 @@ AGENT_HEAD = '#!/usr/bin/env python3\n"""UpMarket processing node (GPU machine a
 
 
 def write(path, text="x", mtime=None):
+    """تابعِ کمکیِ آزمون: نوشتن (متدِ «write»)"""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="") as fh:       # byte-exact on Windows too
         fh.write(text)
@@ -39,11 +40,13 @@ def write(path, text="x", mtime=None):
 
 
 def readf(path):
+    """تابعِ کمکیِ آزمون: تابعِ «readf»"""
     with open(path, encoding="utf-8", newline="") as fh:
         return fh.read()
 
 
 def jload(path):
+    """تابعِ کمکیِ آزمون: تابعِ «jload»"""
     with open(path, encoding="utf-8") as fh:
         return json.load(fh)
 
@@ -51,7 +54,9 @@ def jload(path):
 # ═════════════════════════════════════════════ where the data folder is
 
 class DataRootTests(unittest.TestCase):
+    """مجموعه آزمون‌های «DataRootTests» (3 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.tmp = tempfile.mkdtemp(prefix="nm-root-")
         self.code = os.path.join(self.tmp, "Main V5", "processing-server")
         write(os.path.join(self.code, "agent.py"), AGENT_HEAD % "2.0")
@@ -61,6 +66,7 @@ class DataRootTests(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
 
     def test_order_env_then_local_file_then_pointer_then_default(self):
+        """آزمون: «order env then local file then pointer then default»"""
         with mock.patch.object(nm_data, "find_old_installs", lambda code=None, data=None, extra=(): []), \
                 mock.patch("os.path.expanduser", lambda p: p.replace("~", os.path.join(self.tmp, "home"))):
             self.assertEqual(nm_data.data_root(self.code), os.path.join(self.tmp, "home", "NMarketing-data"))
@@ -72,6 +78,7 @@ class DataRootTests(unittest.TestCase):
                 self.assertEqual(nm_data.data_root(self.code), os.path.join(self.tmp, "env"))
 
     def test_default_follows_the_drive_of_older_downloads(self):
+        """آزمون: «default follows the drive of older downloads»"""
         old = os.path.join(self.tmp, "old")
         os.makedirs(os.path.join(old, "models"))
         with mock.patch.object(nm_data, "IS_WIN", True), \
@@ -81,6 +88,7 @@ class DataRootTests(unittest.TestCase):
             self.assertEqual(nm_data.default_root(self.code, []), os.path.join("C:\\Users\\QQz", "NMarketing-data"))
 
     def test_agent_and_downloader_use_the_data_folder(self):
+        """آزمون: «agent and downloader use the data folder»"""
         data = os.path.join(self.tmp, "the data")
         out = subprocess.run([sys.executable, "-c", (
             "import json, agent, download_models as dm\n"
@@ -100,7 +108,9 @@ class DataRootTests(unittest.TestCase):
 # ═════════════════════════════════════════════ moving older copies
 
 class MigrationTests(unittest.TestCase):
+    """مجموعه آزمون‌های «MigrationTests» (5 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.tmp = tempfile.mkdtemp(prefix="nm-mig-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.desk = os.path.join(self.tmp, "Desktop", "N")
@@ -158,10 +168,12 @@ class MigrationTests(unittest.TestCase):
         self.addCleanup(self.env.stop)
 
     def test_finds_older_copies_newest_first_and_ignores_other_programs(self):
+        """آزمون: «finds older copies newest first and ignores other programs»"""
         found = nm_data.find_old_installs(self.new, self.data)
         self.assertEqual(found, [self.v4, self.v3])
 
     def test_moves_instead_of_downloading_and_keeps_the_identity(self):
+        """آزمون: «moves instead of downloading and keeps the identity»"""
         lines = []
         root, res = nm_data.prepare(self.new, out=lines.append, sizes=False)
         d = self.data
@@ -211,9 +223,11 @@ class MigrationTests(unittest.TestCase):
         self.assertFalse([ln for ln in lines2 if "moved" in ln])
 
     def test_never_copies_across_drives_and_reports_busy_folders(self):
+        """آزمون: «never copies across drives and reports busy folders»"""
         real = os.rename
 
         def rename(src, dst):
+            """تابعِ کمکیِ آزمون: تغییرِ نام (متدِ «rename»)"""
             if src.endswith("models"):
                 e = OSError("The system cannot move the file to a different disk drive")
                 e.winerror = 17
@@ -237,6 +251,7 @@ class MigrationTests(unittest.TestCase):
 
     @unittest.skipUnless(nm_data.IS_WIN, "Windows locks open files")
     def test_really_open_file_keeps_its_folder_in_place_on_windows(self):
+        """آزمون: «really open file keeps its folder in place on windows»"""
         fh = open(os.path.join(self.v4, "venvs", "moss-tts", "pyvenv.cfg"), encoding="utf-8")
         try:
             _root, res = nm_data.prepare(self.new, out=lambda m: None, sizes=False)
@@ -249,6 +264,7 @@ class MigrationTests(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(self.data, "venvs", "moss-tts", "pyvenv.cfg")), "moved on the next start")
 
     def test_legacy_layout_when_the_data_folder_is_the_code_folder(self):
+        """آزمون: «legacy layout when the data folder is the code folder»"""
         with mock.patch.dict(os.environ, {"NM_DATA": self.v4}):
             _root, res = nm_data.prepare(self.v4, out=lambda m: None)
         self.assertEqual(res["moved"], [])
@@ -258,6 +274,7 @@ class MigrationTests(unittest.TestCase):
 # ═════════════════════════════════════════════ update from the site
 
 class Site:
+    """کلاسِ «Site»"""
     manifest = None
     zip_bytes = b""
     corrupt = False
@@ -269,10 +286,16 @@ class Site:
 
 
 class SiteHandler(BaseHTTPRequestHandler):
+    """کلاسِ «SiteHandler»
+
+    متدها: log_message, do_GET, do_POST, _send.
+    """
     def log_message(self, *a):
+        """تابعِ کمکیِ آزمون: لاگِ «message»"""
         pass
 
     def do_GET(self):
+        """تابعِ کمکیِ آزمون: انجامِ «get»"""
         Site.hits.append(self.path)
         if self.path.startswith("/api/v1/compute/update/bootstrap/"):          # public, no token
             sha = hashlib.sha256(Site.boot_zip).hexdigest()
@@ -304,6 +327,7 @@ class SiteHandler(BaseHTTPRequestHandler):
         return self._send(404, b"{}")
 
     def do_POST(self):
+        """تابعِ کمکیِ آزمون: انجامِ «post»"""
         Site.hits.append("POST " + self.path)
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
         if self.path.startswith("/api/v1/compute/enroll/"):
@@ -313,6 +337,7 @@ class SiteHandler(BaseHTTPRequestHandler):
         return self._send(404, b"{}")
 
     def _send(self, code, body, ctype="application/json"):
+        """تابعِ کمکیِ آزمون: ارسال (متدِ «send»)"""
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
@@ -336,17 +361,21 @@ def build_package(files, version):
 
 
 class UpdateTests(unittest.TestCase):
+    """مجموعه آزمون‌های «UpdateTests» (12 تست)"""
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌بارهٔ کلاسِ آزمون"""
         cls.srv = ThreadingHTTPServer(("127.0.0.1", 0), SiteHandler)
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
         cls.base = "http://127.0.0.1:%d" % cls.srv.server_address[1]
 
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌بارهٔ کلاسِ آزمون"""
         cls.srv.shutdown()
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.tmp = tempfile.mkdtemp(prefix="nm-upd-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.code = os.path.join(self.tmp, "processing-server")
@@ -369,19 +398,23 @@ class UpdateTests(unittest.TestCase):
         self.addCleanup(p.stop)
 
     def read(self, rel):
+        """تابعِ کمکیِ آزمون: خواندن (متدِ «read»)"""
         return readf(os.path.join(self.code, *rel.split("/")))
 
     def run_update(self, **kw):
+        """تابعِ کمکیِ آزمون: اجرایِ «update»"""
         lines = []
         rc = update.run(out=lines.append, root=self.code, **kw)
         return rc, lines
 
     def test_plan_skips_identical_files_and_keeps_the_local_site_json(self):
+        """آزمون: «plan skips identical files and keeps the local site json»"""
         write_, retire = update.plan(Site.manifest, self.code)
         self.assertEqual(sorted(f["path"] for f in write_), ["START.bat", "agent.py", "nm_data.py", "update.py"])
         self.assertEqual(retire, [])
 
     def test_update_in_place_with_backup_and_untouched_data(self):
+        """آزمون: «update in place with backup and untouched data»"""
         rc, lines = self.run_update()
         self.assertEqual(rc, 0, lines)
         self.assertEqual(self.read("agent.py"), AGENT_HEAD % "2.0")
@@ -404,6 +437,7 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(len(Site.hits), n + 1, "an up-to-date folder downloads only the manifest")
 
     def test_bad_checksum_changes_nothing(self):
+        """آزمون: «bad checksum changes nothing»"""
         Site.corrupt = True
         rc, lines = self.run_update()
         self.assertEqual(rc, 1)
@@ -416,6 +450,7 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(rc, 0, "START.bat never stops because of an update problem")
 
     def test_a_file_that_does_not_match_its_manifest_entry_changes_nothing(self):
+        """آزمون: «a file that does not match its manifest entry changes nothing»"""
         bad = dict(Site.manifest)
         bad["files"] = [dict(f, sha256="0" * 64) if f["path"] == "update.py" else f for f in Site.manifest["files"]]
         Site.manifest = bad
@@ -426,6 +461,7 @@ class UpdateTests(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.code, "update.py")))
 
     def test_broken_update_is_rolled_back_after_two_stops(self):
+        """آزمون: «broken update is rolled back after two stops»"""
         self.run_update()
         with mock.patch.object(update, "HERE", self.code):
             out = []
@@ -444,6 +480,7 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(self.read("agent.py"), AGENT_HEAD % "2.0", "Update.bat by hand may try it again")
 
     def test_confirmed_update_and_restart_flag_are_not_crashes(self):
+        """آزمون: «confirmed update and restart flag are not crashes»"""
         self.run_update()
         self.assertTrue(update.confirm())
         update.request_restart()
@@ -455,6 +492,7 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(self.read("agent.py"), AGENT_HEAD % "2.0")
 
     def test_files_dropped_from_the_package_are_retired_into_the_backup(self):
+        """آزمون: «files dropped from the package are retired into the backup»"""
         self.run_update()
         newer = dict(self.new)
         newer.pop("nm_data.py")
@@ -496,6 +534,7 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(self.read("agent.py"), AGENT_HEAD % "2.1")
 
     def test_not_registered_and_unreachable_site(self):
+        """آزمون: «not registered and unreachable site»"""
         os.remove(os.path.join(self.data, "node.json"))
         rc, lines = self.run_update()
         self.assertEqual(rc, 1)
@@ -543,6 +582,7 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(out.returncode, 0, text)
 
     def test_unsafe_paths_in_a_manifest_are_refused(self):
+        """آزمون: «unsafe paths in a manifest are refused»"""
         for bad in ("../evil.py", "C:/x.py", "/etc/x", "a//b"):
             with self.assertRaises(update.UpdateError):
                 update.safe_join(self.code, bad)
@@ -566,17 +606,21 @@ V4_START = "@echo off\r\nset NM_COMFY_BAT=C:\\ComfyUI\\run_nvidia_gpu.bat\r\nset
 
 
 class UpdateFromV4Tests(unittest.TestCase):
+    """مجموعه آزمون‌های «UpdateFromV4Tests» (9 تست)"""
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌بارهٔ کلاسِ آزمون"""
         cls.srv = ThreadingHTTPServer(("127.0.0.1", 0), SiteHandler)
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
         cls.base = "http://127.0.0.1:%d" % cls.srv.server_address[1]
 
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌بارهٔ کلاسِ آزمون"""
         cls.srv.shutdown()
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.tmp = tempfile.mkdtemp(prefix="nm-v4-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.home = os.path.join(self.tmp, "home")
@@ -614,12 +658,14 @@ class UpdateFromV4Tests(unittest.TestCase):
             self.addCleanup(p.stop)
 
     def go(self, **kw):
+        """تابعِ کمکیِ آزمون: تابعِ «go»"""
         lines = []
         kw.setdefault("bat", True)
         rc = update.run(out=lines.append, root=self.v4, **kw)
         return rc, "\n".join(lines)
 
     def test_v4_is_brought_to_the_newest_version_and_its_downloads_are_moved_not_copied(self):
+        """آزمون: «v 4 is brought to the newest version and its downloads are moved not copied»"""
         rc, text = self.go()
         self.assertEqual(rc, 0, text)
         # the code is the newest, the local site.json and the folder's own files stay
@@ -660,6 +706,7 @@ class UpdateFromV4Tests(unittest.TestCase):
         self.assertEqual([h for h in Site.hits[n:] if "package" in h], [])
 
     def test_a_running_old_node_blocks_the_update_until_it_is_stopped(self):
+        """آزمون: «a running old node blocks the update until it is stopped»"""
         agent = os.path.join(self.v4, "agent.py")
         procs = {"alive": True}
         shell = {"pid": 500, "ppid": 1, "name": "cmd.exe", "cmd": 'cmd /c ""%s" "' % os.path.join(self.v4, "START.bat")}
@@ -667,9 +714,11 @@ class UpdateFromV4Tests(unittest.TestCase):
         killed = []
 
         def processes():
+            """تابعِ کمکیِ آزمون: تابعِ «processes»"""
             return [shell, node] if procs["alive"] else []
 
         def taskkill(pid):
+            """تابعِ کمکیِ آزمون: تابعِ «taskkill»"""
             killed.append(pid)
             procs["alive"] = False
         with mock.patch.object(update, "_processes", processes), mock.patch.object(update, "_taskkill", taskkill):
@@ -686,6 +735,7 @@ class UpdateFromV4Tests(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(self.data, "models", "flux", "flux1-dev.safetensors")))
 
     def test_a_running_node_of_agent_2_restarts_itself_so_nothing_is_stopped(self):
+        """آزمون: «a running node of agent 2 restarts itself so nothing is stopped»"""
         write(os.path.join(self.v4, "agent.py"), AGENT_HEAD % "2.0")
         node = {"pid": 501, "ppid": 500, "name": "python.exe", "cmd": 'python "%s"' % os.path.join(self.v4, "agent.py")}
         with mock.patch.object(update, "_processes", lambda: [node]), mock.patch.object(update, "_taskkill") as kill:
@@ -696,12 +746,14 @@ class UpdateFromV4Tests(unittest.TestCase):
         self.assertEqual(readf(os.path.join(self.v4, "agent.py")), AGENT_HEAD % "2.1")
 
     def test_another_folders_node_is_not_my_business(self):
+        """آزمون: «another folders node is not my business»"""
         other = {"pid": 9, "ppid": 1, "name": "python.exe", "cmd": 'python "%s"' % os.path.join(self.tmp, "elsewhere", "agent.py")}
         with mock.patch.object(update, "_processes", lambda: [other]):
             rc, text = self.go()
         self.assertEqual(rc, 0, text)
 
     def test_an_unregistered_folder_enrolls_with_the_key_then_updates(self):
+        """آزمون: «an unregistered folder enrolls with the key then updates»"""
         os.remove(os.path.join(self.v4, "node.json"))
         rc, text = self.go()
         self.assertEqual(rc, 1)
@@ -718,6 +770,7 @@ class UpdateFromV4Tests(unittest.TestCase):
         self.assertEqual(len([h for h in Site.hits if h.startswith("POST")]), 2, "wrong key + right key; never asked again")
 
     def test_a_site_that_restarts_during_the_check_is_waited_for(self):
+        """آزمون: «a site that restarts during the check is waited for»"""
         Site.manifest_down = 2
         rc, text = self.go()
         self.assertEqual(rc, 0, text)
@@ -728,6 +781,7 @@ class UpdateFromV4Tests(unittest.TestCase):
         self.assertIn("HTTP 503", text)
 
     def test_the_old_version_is_not_restored_automatically_once_its_downloads_moved(self):
+        """آزمون: «the old version is not restored automatically once its downloads moved»"""
         self.go()
         out = []
         with mock.patch.object(update, "HERE", self.v4):
@@ -743,6 +797,7 @@ class UpdateFromV4Tests(unittest.TestCase):
         self.assertIn("will not find them", "\n".join(out))
 
     def test_nothing_changes_when_the_site_cannot_be_reached(self):
+        """آزمون: «nothing changes when the site cannot be reached»"""
         write(os.path.join(self.v4, "node.json"), json.dumps({"site": "http://127.0.0.1:9", "token": "T"}))
         write(os.path.join(self.v4, "site.json"), json.dumps({"site": "http://127.0.0.1:9"}))
         rc, text = self.go()

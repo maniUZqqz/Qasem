@@ -1,4 +1,7 @@
-"""Automatic discovery: a search job asks ONE provider (map / search API) for businesses and feeds each answer through the same
+"""کشفِ خودکار: یک کارِ جست‌وجو از یک ارائه‌دهنده کسب‌وکار می‌خواهد و هر پاسخ از همان خطِ ورودِ
+سرنخ می‌گذرد.
+
+Automatic discovery: a search job asks ONE provider (map / search API) for businesses and feeds each answer through the same
 pipeline as a CSV row.
 
 How a job runs
@@ -49,6 +52,10 @@ def make_fetcher() -> SafeFetcher:
 
 
 def _err(errors: list[dict], field: str, code: str, message: str) -> None:
+    """تابعِ «err»
+
+    ورودی: errors, field, code, message؛ خروجی: None.
+    """
     errors.append({"field": field, "code": code, "message": message})
 
 
@@ -97,6 +104,10 @@ def validate_request(data: Mapping) -> tuple[SearchProvider, SearchQuery, dict]:
 
 
 def describe(provider: SearchProvider, query: SearchQuery) -> str:
+    """توصیف (متدِ «describe»)
+
+    ورودی: provider, query؛ خروجی: str.
+    """
     what = categories.label_of(query.category) or query.category
     return f"{provider.label} · {what}" + (f" · {query.city}" if query.city else "")
 
@@ -142,10 +153,21 @@ def create_job(user, data: Mapping) -> DiscoveryJob:
 
 
 def _path(job_id: int) -> str:
+    """تابعِ «path»
+
+    ورودی: job_id؛ خروجی: str.
+    """
     return f"{SEARCH_DIR}/search-job-{job_id}.json"
 
 
 def _store(job: DiscoveryJob, rows: list[dict]) -> str:
+    """ذخیره (متدِ «store»)
+
+    ورودی: job, rows؛ خروجی: str.
+    مدل‌ها ⇐ نوشتن: DiscoveryJob.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _path.
+    """
     path = _path(job.pk)
     if default_storage.exists(path):
         default_storage.delete(path)
@@ -155,6 +177,10 @@ def _store(job: DiscoveryJob, rows: list[dict]) -> str:
 
 
 def _load(job: DiscoveryJob) -> list[dict] | None:
+    """بارگذاری (متدِ «load»)
+
+    ورودی: job؛ خروجی: list[dict] | None.
+    """
     if not job.stored_name:
         return None
     try:
@@ -166,6 +192,10 @@ def _load(job: DiscoveryJob) -> list[dict] | None:
 
 
 def _fail(job: DiscoveryJob, message: str) -> str:
+    """تابعِ «fail»
+
+    ورودی: job, message؛ خروجی: str.
+    """
     job.refresh_from_db()
     job.mark_finished(DiscoveryJob.Status.FAILED, message)
     return job.status
@@ -235,10 +265,17 @@ def run_search(job_id: int, *, fetcher_factory=None) -> str:
 
 
 class _Cancelled(Exception):
+    """استثناءِ «_Cancelled»"""
     pass
 
 
 def _process(job: DiscoveryJob, rows: list[dict], params: dict) -> None:
+    """ردیف‌های یک کارِ جست‌وجو را یکی‌یکی پردازش می‌کند و پس از لغو (_Cancelled) متوقف می‌شود.
+
+    ورودی: job, rows, params؛ خروجی: None.
+    خطا: _Cancelled.
+    فراخوانی‌شده از: همین فایل: run_search.
+    """
     seen = 0
     for number, row in enumerate(rows, 1):
         if number <= job.cursor:

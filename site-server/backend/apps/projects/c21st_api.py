@@ -13,6 +13,11 @@ from .builder import c21st
 
 
 def _crawl_json() -> dict:
+    """خزشِ «json»
+
+    خروجی: dict.
+    فراخوانی‌شده از: همین فایل: c21st_list, c21st_crawl؛ فایل‌های دیگر: projects/c21_api.py.
+    """
     st = c21st.crawl_state()
     return {"running": c21st.is_running(st), "finished": bool(st.get("finished")), "total": st.get("total", len(c21st.load())), "remaining": st.get("remaining"),
             "details_done": st.get("details_done", 0), "updated_at": st.get("updated_at", ""), "errors": (st.get("errors") or [])[-3:],
@@ -21,6 +26,10 @@ def _crawl_json() -> dict:
 
 
 def _int(v, d):
+    """تابعِ «int»
+
+    ورودی: v, d؛ خروجی: d | int(…).
+    """
     try:
         return int(v)
     except (TypeError, ValueError):
@@ -29,6 +38,12 @@ def _int(v, d):
 
 @studio_api("GET")
 def c21st_list(request):
+    """فهرستِ «c 21 st»
+
+    مسیر: GET /api/v1/studio/c21st/.
+    ورودی: request؛ خروجی: Response(…).
+    فراخوانی می‌کند: _crawl_json, _int.
+    """
     q = request.query_params
     out = c21st.search(q.get("q", "")[:80], q.get("cat", ""), q.get("usable") == "1", _int(q.get("page"), 1), _int(q.get("size"), 24), q.get("insertable") == "1",
                        kind=q.get("kind", "") if q.get("kind", "") in ("section", "widget") else "")
@@ -45,6 +60,13 @@ def c21st_list(request):
 
 @studio_api("POST")
 def c21st_crawl(request):
+    """خزشِ «c 21 st»
+
+    مسیر: POST /api/v1/studio/c21st/crawl/.
+    ورودی: request؛ خروجی: Response(…).
+    اثر جانبی: صف‌کردنِ تسک Celery.
+    فراخوانی می‌کند: _crawl_json.
+    """
     from .tasks import c21st_refresh
 
     if c21st.is_running():
@@ -55,6 +77,11 @@ def c21st_crawl(request):
 
 @studio_api("POST", "DELETE")
 def c21st_key(request):
+    """کلیدِ «c 21 st»
+
+    مسیر: DELETE / POST /api/v1/studio/c21st/key/.
+    ورودی: request؛ خروجی: Response(…) | bad(…).
+    """
     if request.method == "DELETE":
         c21st.clear_key()
         return Response({"ok": True, "key": c21st.key_status()})
@@ -67,6 +94,11 @@ def c21st_key(request):
 
 @studio_api("POST")
 def c21st_code(request):
+    """تابعِ «c 21 st code»
+
+    مسیر: POST /api/v1/studio/c21st/code/.
+    ورودی: request؛ خروجی: Response(…) | bad(…).
+    """
     try:
         out = c21st.fetch_code(str(request.data.get("id") or ""))
     except c21st.CatalogError as exc:

@@ -1,4 +1,6 @@
-"""Public lead intake endpoint.
+"""نقطهٔ عمومیِ دریافتِ سرنخ از سایت.
+
+Public lead intake endpoint.
 
 This is the only anonymous write endpoint in the product, so it carries its own
 throttle rather than riding the global `anon` rate: a contact form legitimately
@@ -32,6 +34,10 @@ class LeadThrottle(AnonRateThrottle):
     scope = "lead"
 
     def allow_request(self, request, view):
+        """بررسیِ اجازهٔ «request» (خروجی True/False)
+
+        ورودی: request, view؛ خروجی: super().allow_request(…) | bool.
+        """
         if getattr(settings, "IS_TEST", False):
             return True
         return super().allow_request(request, view)
@@ -58,6 +64,14 @@ class LeadCreateView(APIView):
     serializer_class = LeadCreateSerializer
 
     def post(self, request):
+        """ثبتِ سرنخ از فرمِ عمومیِ سایت (با IPِ کلاینت) و اطلاع‌رسانی.
+
+        مسیر: POST /api/v1/leads/.
+        ورودی: request؛ خروجی: Response(…).
+        مدل‌ها ⇐ نوشتن: Lead.
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: _client_ip.
+        """
         serializer = LeadCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data

@@ -1,4 +1,6 @@
-"""Reading and changing the settings of the discovery providers.
+"""خواندن و تغییرِ تنظیماتِ ارائه‌دهنده‌های کشف.
+
+Reading and changing the settings of the discovery providers.
 
 Secrets (API keys) rules:
 
@@ -33,10 +35,17 @@ DEFAULT_ENABLED = {"osm": True}
 
 
 class UnknownProvider(Exception):
+    """استثناءِ «UnknownProvider»"""
     pass
 
 
 def provider_or_404(key: str) -> SearchProvider:
+    """تابعِ «provider or 404»
+
+    ورودی: key؛ خروجی: SearchProvider.
+    خطا: UnknownProvider.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/discovery/views.py.
+    """
     provider = providers.get(key)
     if provider is None:
         raise UnknownProvider(key)
@@ -44,6 +53,12 @@ def provider_or_404(key: str) -> SearchProvider:
 
 
 def row_for(key: str) -> ProviderConfig | None:
+    """تابعِ «row for»
+
+    ورودی: key؛ خروجی: ProviderConfig | None.
+    مدل‌ها ⇐ خواندن: ProviderConfig.
+    فراخوانی‌شده از: همین فایل: effective, snapshot, update.
+    """
     return ProviderConfig.objects.filter(provider=key).first()
 
 
@@ -56,6 +71,11 @@ def effective(provider: SearchProvider) -> tuple[bool, dict, dict]:
 
 
 def readiness(provider: SearchProvider) -> tuple[bool, str]:
+    """تابعِ «readiness»
+
+    ورودی: provider؛ خروجی: tuple[bool, str].
+    فراخوانی می‌کند: effective.
+    """
     enabled, settings, secrets = effective(provider)
     return provider.readiness(enabled, settings, secrets)
 
@@ -64,11 +84,21 @@ def readiness(provider: SearchProvider) -> tuple[bool, str]:
 
 
 def usage_today(row: ProviderConfig | None) -> int:
+    """تابعِ «usage today»
+
+    ورودی: row؛ خروجی: int.
+    فراخوانی‌شده از: همین فایل: snapshot.
+    """
     usage = ((row.config if row else {}) or {}).get("_usage") or {}
     return int(usage.get("count", 0)) if usage.get("day") == str(timezone.localdate()) else 0
 
 
 def snapshot(provider: SearchProvider) -> dict:
+    """تابعِ «snapshot»
+
+    ورودی: provider؛ خروجی: dict.
+    فراخوانی می‌کند: effective, row_for, usage_today.
+    """
     enabled, settings, secrets = effective(provider)
     ready, reason = provider.readiness(enabled, settings, secrets)
     row = row_for(provider.key)
@@ -88,6 +118,11 @@ def snapshot(provider: SearchProvider) -> dict:
 
 
 def snapshot_all() -> list[dict]:
+    """تابعِ «snapshot all»
+
+    خروجی: list[dict].
+    فراخوانی می‌کند: snapshot.
+    """
     return [snapshot(p) for p in providers.all_providers()]
 
 
@@ -95,6 +130,12 @@ def snapshot_all() -> list[dict]:
 
 
 def _clean_setting(spec: dict, value, errors: list[dict]):
+    """یک تنظیمِ ارائه‌دهنده (متن/عدد/فهرستِ نشانی) را طبقِ spec اعتبارسنجی و پاک‌سازی می‌کند؛ خطاها در
+    errors جمع می‌شوند.
+
+    ورودی: spec, value, errors؛ خروجی: value | number | None.
+    فراخوانی‌شده از: همین فایل: update.
+    """
     name, label, kind = spec["name"], spec["label"], spec["type"]
     if kind == "lines":
         items = value if isinstance(value, list) else str(value or "").splitlines()
@@ -178,6 +219,12 @@ def update(provider: SearchProvider, data: Mapping, actor) -> ProviderConfig:
         changed.append("enabled")
 
     def save() -> ProviderConfig:
+        """ذخیره (متدِ «save»)
+
+        خروجی: ProviderConfig.
+        مدل‌ها ⇐ نوشتن: ProviderConfig.
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         with transaction.atomic():
             obj, _ = ProviderConfig.objects.get_or_create(provider=provider.key)
             obj.enabled, obj.config, obj.secrets = new_enabled, new_settings, new_secrets
@@ -199,10 +246,25 @@ def note_request_factory(provider: SearchProvider):
     """A function that counts one request of ``provider`` today and refuses (``ProviderError``) when the day's cap is used up."""
 
     def note(_key: str) -> None:
+        """تابعی می‌سازد که هر درخواست به ارائه‌دهنده را می‌شمارد و در رسیدن به سقفِ روزانه ProviderError
+        می‌دهد.
+
+        ورودی: _key؛ خروجی: None.
+        مدل‌ها ⇐ نوشتن: ProviderConfig.
+        اثر جانبی: نوشتن در دیتابیس.
+        خطا: ProviderError.
+        """
         if not provider.needs_key:
             return
 
         def count() -> None:
+            """شمارش (متدِ «count»)
+
+            خروجی: None.
+            مدل‌ها ⇐ نوشتن: ProviderConfig.
+            اثر جانبی: نوشتن در دیتابیس.
+            خطا: ProviderError.
+            """
             with transaction.atomic():
                 row, _ = ProviderConfig.objects.get_or_create(provider=provider.key)
                 settings = dict(row.config or {})
@@ -226,6 +288,12 @@ def note_request_factory(provider: SearchProvider):
 
 
 def context_for(provider: SearchProvider, fetcher, cancelled) -> ProviderContext:
+    """تابعِ «context for»
+
+    ورودی: provider, fetcher, cancelled؛ خروجی: ProviderContext.
+    فراخوانی می‌کند: effective, note_request_factory.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/discovery/services/search.py.
+    """
     enabled, settings, secrets = effective(provider)
     nominatim_url = settings.get("nominatim_url") or None
     kwargs = {"url": nominatim_url} if nominatim_url else {}

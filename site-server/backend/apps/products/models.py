@@ -1,3 +1,10 @@
+"""مدل‌های کاتالوگِ محصول: Category، Product (موجودی/قیمت/سود)، ProductVariant، ProductAttribute و
+ProductImage.
+
+شامل: کلاس‌ها: Category, Product, ProductVariant, ProductAttribute, ProductImage.
+استفاده‌کننده‌ها: ai/competitor_models.py، ai/competitor_research.py، ai/models.py،
+ai/opportunities.py، ai/signals.py (+103 فایلِ دیگر).
+"""
 from django.core.validators import MinValueValidator
 from django.db import models
 
@@ -7,6 +14,11 @@ from apps.stores.models import Store
 
 
 class Category(TimeStampedModel):
+    """دسته‌بندیِ محصولاتِ فروشگاه (درختی با parent).
+
+    فیلدها: store, name, parent.
+    روابط: store⇒Store، parent⇒self.
+    """
     store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="categories")
     name = models.CharField(max_length=100)
     parent = models.ForeignKey(
@@ -14,6 +26,7 @@ class Category(TimeStampedModel):
     )
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "دسته‌بندی محصول"
         verbose_name_plural = "دسته‌بندی‌های محصول"
         constraints = [
@@ -21,11 +34,21 @@ class Category(TimeStampedModel):
         ]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return self.name
 
 
 class Product(TimeStampedModel):
+    """محصولِ فروشگاه (نام، slug، sku، قیمت‌ها، موجودی)؛ موجودیِ در دسترس و سود/حاشیه محاسبه می‌شود؛
+    save slug را می‌سازد.
+
+    فیلدها: store, category, name, slug, sku, description, short_description, brand, price,
+    compare_at_price (+9).
+    روابط: store⇒Store، category⇒Category.
+    ترتیبِ پیش‌فرض: ['-created_at'].
+    """
     class StockStatus(models.TextChoices):
+        """گزینه‌های ثابتِ «StockStatus»"""
         IN_STOCK = "IN_STOCK", "موجود"
         OUT_OF_STOCK = "OUT_OF_STOCK", "ناموجود"
         PREORDER = "PREORDER", "پیش‌سفارش"
@@ -100,21 +123,32 @@ class Product(TimeStampedModel):
         return round(float(profit) / float(self.price) * 100, 1)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "محصول"
         verbose_name_plural = "محصولات"
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["store", "created_at"])]
 
     def save(self, *args, **kwargs):
+        """ذخیرهٔ شیء در دیتابیس (با منطقِ اضافه پیش از/پس از ذخیره، در صورتِ وجود)
+
+        ورودی: *args, **kwargs.
+        """
         if not self.slug:
             self.slug = unique_slug(Product, self.name)
         super().save(*args, **kwargs)
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.name} ({self.store.name})"
 
 
 class ProductVariant(TimeStampedModel):
+    """تنوعِ یک محصول (ویژگی‌ها، قیمتِ جایگزین، موجودی و رزرو).
+
+    فیلدها: product, name, attributes, price_override, stock_quantity, reserved_quantity, sku.
+    روابط: product⇒Product.
+    """
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="variants")
     name = models.CharField(max_length=100)
     attributes = models.JSONField(default=dict, blank=True)
@@ -133,6 +167,7 @@ class ProductVariant(TimeStampedModel):
         return max(0, self.stock_quantity - self.reserved_quantity)
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.product.name} / {self.name}"
 
 
@@ -144,10 +179,17 @@ class ProductAttribute(models.Model):
     value = models.CharField(max_length=300)
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.key}: {self.value}"
 
 
 class ProductImage(models.Model):
+    """تصویرِ یک محصول (اصلی‌بودن، متنِ جایگزین، ترتیب).
+
+    فیلدها: product, image, is_main, alt_text, order, created_at.
+    روابط: product⇒Product.
+    ترتیبِ پیش‌فرض: ['order', 'id'].
+    """
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="images")
     image = models.ImageField(upload_to="products/images/")
     is_main = models.BooleanField(default=False)
@@ -156,7 +198,9 @@ class ProductImage(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["order", "id"]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"Image {self.id} of {self.product.name}"

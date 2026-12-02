@@ -1,4 +1,6 @@
-"""Scoring a page's posts and rebuilding a store's topic clusters, hashtag statistics and audio statistics.
+"""امتیازدهیِ پست‌های یک صفحه و بازسازیِ خوشه‌های موضوعی، آمارِ هشتگ و آمارِ آهنگِ یک فروشگاه.
+
+Scoring a page's posts and rebuilding a store's topic clusters, hashtag statistics and audio statistics.
 
 `rescore_accounts` is called after every ingest for the pages that were read; `rebuild_store` after that (and lazily when a store's
 config is dirty). Both are cheap: a few hundred posts at most.
@@ -22,10 +24,20 @@ RECENT_H = 72
 
 
 def epoch(dt: datetime) -> float:
+    """تابعِ «epoch»
+
+    ورودی: dt؛ خروجی: float.
+    فراخوانی‌شده از: همین فایل: rescore_accounts, growth_of, _post_dict, rebuild_store….
+    """
     return dt.timestamp()
 
 
 def post_interactions(post: IgPost) -> float:
+    """ارسالِ «interactions»
+
+    ورودی: post؛ خروجی: float.
+    فراخوانی‌شده از: همین فایل: rescore_accounts.
+    """
     return scoring.interactions(post.likes, post.comments, post.likes_hidden)[0]
 
 
@@ -72,15 +84,34 @@ def growth_of(post: IgPost, inter_now: float, now) -> float | None:
 # ---- the store's view ---------------------------------------------------------------------------------------------------------
 
 def watched_usernames(store) -> list[str]:
+    """تابعِ «watched usernames»
+
+    ورودی: store؛ خروجی: list[str].
+    مدل‌ها ⇐ خواندن: IgSeed.
+    فراخوانی‌شده از: همین فایل: store_posts؛ فایل‌های دیگر: igtrends/views.py؛ آزمون‌ها.
+    """
     return list(IgSeed.objects.filter(store=store, kind=IgSeed.Kind.ACCOUNT, enabled=True).values_list("value", flat=True))
 
 
 def niche_terms(store) -> set[str]:
+    """تابعِ «niche terms»
+
+    ورودی: store؛ خروجی: set[str].
+    مدل‌ها ⇐ خواندن: IgSeed.
+    فراخوانی‌شده از: همین فایل: rebuild_store.
+    """
     return set(IgSeed.objects.filter(store=store, enabled=True, kind__in=[IgSeed.Kind.HASHTAG, IgSeed.Kind.KEYWORD])
                .values_list("value", flat=True))
 
 
 def store_posts(store, now=None, days: int = WINDOW_DAYS):
+    """ذخیرهٔ «posts»
+
+    ورودی: store, now=None, days=WINDOW_DAYS؛ خروجی: مقدار.
+    مدل‌ها ⇐ خواندن: IgPost.
+    فراخوانی می‌کند: watched_usernames.
+    فراخوانی‌شده از: همین فایل: rebuild_store.
+    """
     now = now or timezone.now()
     names = watched_usernames(store)
     return (IgPost.objects.filter(account__username__in=names, taken_at__gte=now - timedelta(days=days))
@@ -88,6 +119,12 @@ def store_posts(store, now=None, days: int = WINDOW_DAYS):
 
 
 def _post_dict(p: IgPost) -> dict:
+    """ارسالِ «dict»
+
+    ورودی: p؛ خروجی: dict.
+    فراخوانی می‌کند: epoch.
+    فراخوانی‌شده از: همین فایل: rebuild_store.
+    """
     tags = [t for t in (p.hashtags or []) if t]
     return {"id": p.pk, "code": p.code, "account": p.account.username, "terms": textproc.terms(p.caption, tags), "tags": tags,
             "score": p.score, "ratio": p.ratio, "taken_at": epoch(p.taken_at), "fmt": p.fmt,
@@ -120,6 +157,14 @@ def rebuild_store(store, now=None) -> dict:
 
 
 def _rebuild_hashtags(store, posts, now) -> int:
+    """آمارِ هشتگ‌های یک فروشگاه را از پست‌ها بازسازی می‌کند و تعداد را برمی‌گرداند.
+
+    ورودی: store, posts, now؛ خروجی: int.
+    مدل‌ها ⇐ نوشتن: IgHashtag.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: epoch.
+    فراخوانی‌شده از: همین فایل: rebuild_store.
+    """
     by: dict[str, list[IgPost]] = defaultdict(list)
     for p in posts:
         for t in set(p.hashtags or []):
@@ -143,6 +188,14 @@ def _rebuild_hashtags(store, posts, now) -> int:
 
 
 def _rebuild_audio(store, posts, now) -> int:
+    """آمارِ آهنگ‌ها را از پست‌ها بازسازی می‌کند و تعداد را برمی‌گرداند.
+
+    ورودی: store, posts, now؛ خروجی: int.
+    مدل‌ها ⇐ نوشتن: IgAudio.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: epoch.
+    فراخوانی‌شده از: همین فایل: rebuild_store.
+    """
     by: dict[str, list[IgPost]] = defaultdict(list)
     for p in posts:
         if p.music_title:

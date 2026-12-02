@@ -1,4 +1,6 @@
-"""Scheduled follow-ups, payment reminders and the survey send - one runner.
+"""پیگیری‌های زمان‌بندی‌شده، یادآوریِ پرداخت و ارسالِ نظرسنجی — در یک اجراکننده.
+
+Scheduled follow-ups, payment reminders and the survey send - one runner.
 
 A `FollowUp` is a promise with a due time: «فردا به این مشتری یادآوری کن»,
 «اگر تا ۲۴ ساعت رسید نفرستاد، یادآوری کن», «بعد از بستن، نظرسنجی بفرست». The
@@ -43,6 +45,12 @@ def create(
     kind: str = FollowUp.Kind.FOLLOWUP, target: str = FollowUp.Target.CUSTOMER,
     order=None, assigned_to=None, is_test: bool = False,
 ) -> FollowUp:
+    """ایجاد (متدِ «create»)
+
+    ورودی: store, conversation, text, due_at, by, kind=…, target=…, order=None…؛ خروجی: FollowUp.
+    مدل‌ها ⇐ نوشتن: FollowUp.
+    اثر جانبی: نوشتن در دیتابیس.
+    """
     return FollowUp.objects.create(
         store=store, conversation=conversation, order=order, kind=kind, target=target,
         text=text.strip(), due_at=due_at, created_by=by, assigned_to=assigned_to or by,
@@ -51,6 +59,11 @@ def create(
 
 
 def cancel(followup: FollowUp) -> FollowUp:
+    """لغو (متدِ «cancel»)
+
+    ورودی: followup؛ خروجی: FollowUp.
+    اثر جانبی: نوشتن در دیتابیس.
+    """
     if followup.status == FollowUp.Status.PENDING:
         followup.status = FollowUp.Status.CANCELLED
         followup.save(update_fields=["status", "updated_at"])
@@ -88,6 +101,12 @@ def scan_payment_reminders(now: datetime | None = None) -> int:
 
 
 def run_due(now: datetime | None = None, limit: int = 100) -> dict:
+    """پیگیری‌های سررسیده را اجرا و (انجام‌شده/ناموفق/ردشده) را برمی‌گرداند.
+
+    ورودی: now=None, limit=100؛ خروجی: dict.
+    مدل‌ها ⇐ خواندن: FollowUp.
+    فراخوانی می‌کند: _execute.
+    """
     now = now or timezone.now()
     done = failed = skipped = 0
     ids = list(
@@ -110,6 +129,11 @@ def run_due(now: datetime | None = None, limit: int = 100) -> dict:
 
 
 def _finish(row: FollowUp, status: str, error: str = "") -> str:
+    """پایان (متدِ «finish»)
+
+    ورودی: row, status, error=''؛ خروجی: str.
+    اثر جانبی: نوشتن در دیتابیس.
+    """
     row.status = status
     row.error = error[:300]
     if status == FollowUp.Status.SENT:
@@ -119,6 +143,13 @@ def _finish(row: FollowUp, status: str, error: str = "") -> str:
 
 
 def _execute(row: FollowUp, now: datetime) -> str:
+    """یک پیگیریِ سررسیده را اجرا می‌کند (ارسالِ یادآوری در گفتگو) و وضعیتِ نتیجه را برمی‌گرداند.
+
+    ورودی: row, now؛ خروجی: str.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _finish.
+    فراخوانی‌شده از: همین فایل: run_due.
+    """
     from . import replies
 
     conversation = row.conversation

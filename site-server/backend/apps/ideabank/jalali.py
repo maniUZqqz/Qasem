@@ -11,6 +11,11 @@ _BREAKS = (-61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181, 1210, 1635, 2060, 20
 
 
 def _div(a: int, b: int) -> int:
+    """تابعِ «div»
+
+    ورودی: a, b؛ خروجی: int.
+    فراخوانی‌شده از: همین فایل: _jal_cal.
+    """
     return a // b
 
 
@@ -43,10 +48,22 @@ def _jal_cal(jy: int) -> tuple[int, int, int]:
 
 
 def is_leap(jy: int) -> bool:
+    """بررسیِ اینکه «leap» (خروجی True/False)
+
+    ورودی: jy؛ خروجی: bool.
+    فراخوانی می‌کند: _jal_cal.
+    فراخوانی‌شده از: همین فایل: month_length؛ آزمون‌ها.
+    """
     return _jal_cal(jy)[0] == 0
 
 
 def month_length(jy: int, jm: int) -> int:
+    """تابعِ «month length»
+
+    ورودی: jy, jm؛ خروجی: int.
+    فراخوانی می‌کند: is_leap.
+    فراخوانی‌شده از: همین فایل: next_occurrence؛ آزمون‌ها.
+    """
     if jm <= 6:
         return 31
     if jm <= 11:
@@ -55,6 +72,12 @@ def month_length(jy: int, jm: int) -> int:
 
 
 def jalali_to_gregorian(jy: int, jm: int, jd: int) -> _dt.date:
+    """تابعِ «jalali to gregorian»
+
+    ورودی: jy, jm, jd؛ خروجی: _dt.date.
+    فراخوانی می‌کند: _jal_cal.
+    فراخوانی‌شده از: همین فایل: next_occurrence؛ آزمون‌ها.
+    """
     _leap, gy, march = _jal_cal(jy)
     start = _dt.date(gy, 3, march)
     day_of_year = (jm - 1) * 31 + jd - 1 if jm <= 7 else 6 * 31 + (jm - 7) * 30 + jd - 1

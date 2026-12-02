@@ -1,4 +1,6 @@
-"""Manual discovery: one business typed in, pasted as a website / Instagram link, or named.
+"""کشفِ دستی: یک کسب‌وکار تایپ‌شده، لینکِ وب‌سایت/اینستاگرام یا نامِ آن.
+
+Manual discovery: one business typed in, pasted as a website / Instagram link, or named.
 
 Four entry modes share one pipeline; they differ only in what must be present and in the
 ``provider`` recorded as the lead's discovery source:
@@ -35,6 +37,7 @@ MODES = {
 
 
 class UnknownMode(ValueError):
+    """استثناءِ «UnknownMode»"""
     pass
 
 
@@ -94,6 +97,11 @@ def submit(raw: Mapping, mode: str, actor, *, resolution: Mapping | None = None)
 
 
 def _merge_target(draft: LeadDraft, target_id) -> Lead | None:
+    """ادغامِ «target»
+
+    ورودی: draft, target_id؛ خروجی: Lead | None.
+    فراخوانی‌شده از: همین فایل: submit.
+    """
     matches = find_duplicates_for_draft(draft)
     if not matches:
         return None

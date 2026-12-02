@@ -1,3 +1,7 @@
+"""مهاجرتِ دیتابیس (تولیدشده توسط Django): AddField(conversation.ai_failed_at),
+AddField(conversation.ai_failed_reason), AddField(conversation.ai_retries),
+AddField(conversation.ai_retry_at), AddField(conversation.ai_ack_at).
+"""
 from django.db import migrations, models
 
 

@@ -43,12 +43,26 @@ ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,60}/[A-Za-z0-9._-]{1,120}$")
 # ───────────────────────────── robots.txt (RFC 9309: the longest matching rule wins; equal length -> Allow)
 
 class Robots(object):
+    """تجزیه و تطبیقِ robots.txt برای خزنده c21.
+
+    متدها: _parse, _rules, _match, allowed.
+    """
     def __init__(self, text="", ok=True):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: text='', ok=True.
+        فراخوانی می‌کند: self._parse.
+        """
         self.groups = []
         self.ok = ok                      # False = robots.txt could not be read -> everything is refused
         self._parse(text or "")
 
     def _parse(self, text):
+        """تجزیه (متدِ «parse»)
+
+        ورودی: text.
+        فراخوانی‌شده از: متدهای همین کلاس: __init__.
+        """
         agents, rules, seen_rule = [], [], False
         for raw in text.splitlines():
             line = raw.split("#", 1)[0].strip()
@@ -69,6 +83,11 @@ class Robots(object):
             self.groups.append((agents, rules))
 
     def _rules(self, ua):
+        """تابعِ «rules»
+
+        ورودی: ua؛ خروجی: list | rules | best.
+        فراخوانی‌شده از: متدهای همین کلاس: allowed.
+        """
         ua = ua.lower()
         best, best_len = None, -1
         for agents, rules in self.groups:
@@ -84,6 +103,11 @@ class Robots(object):
 
     @staticmethod
     def _match(pattern, path):
+        """تطبیق (متدِ «match»)
+
+        ورودی: pattern, path؛ خروجی: len(…) | مقدار.
+        فراخوانی‌شده از: متدهای همین کلاس: allowed.
+        """
         if not pattern:
             return -1
         anchored = pattern.endswith("$")
@@ -92,6 +116,11 @@ class Robots(object):
         return len(pat) if re.match(rx + ("$" if anchored else ""), path) else -1
 
     def allowed(self, url, ua=UA_TOKEN):
+        """تابعِ «allowed»
+
+        ورودی: url, ua=UA_TOKEN؛ خروجی: best_allow | bool.
+        فراخوانی می‌کند: self._rules, self._match.
+        """
         if not self.ok:
             return False
         m = re.match(r"^(?:[a-z]+://[^/]+)?(/[^#]*)?", url)
@@ -105,6 +134,11 @@ class Robots(object):
 
 
 def is_21st(url):
+    """بررسیِ اینکه «21 st» (خروجی True/False)
+
+    ورودی: url؛ خروجی: bool(…).
+    فراخوانی‌شده از: همین فایل: crawl؛ آزمون‌ها.
+    """
     return bool(re.match(r"^https://(www\.)?21st\.dev(/|$)", url))
 
 
@@ -165,6 +199,11 @@ def crawl(payload, out_path, progress=None, say=print, sync_playwright=None):
             robots = Robots(robots_text, ok=robots_ok)
 
             def gate(route):
+                """تابعِ «gate»
+
+                ورودی: route؛ خروجی: route.continue_(…) | route.abort(…).
+                فراخوانی می‌کند: is_21st.
+                """
                 req = route.request
                 if req.resource_type in ("image", "media", "font"):
                     return route.abort()
@@ -228,6 +267,10 @@ def crawl(payload, out_path, progress=None, say=print, sync_playwright=None):
 # ───────────────────────────── the agent side
 
 def venv_python(agent):
+    """تابعِ «venv python»
+
+    ورودی: agent؛ خروجی: gpu.venv_python(…).
+    """
     import gpu
     return gpu.venv_python(os.path.join(agent.DATA, "venvs", "crawl21"))
 
@@ -286,6 +329,11 @@ def run(job, agent):
 
 
 def install(agent):
+    """نصب (متدِ «install»)
+
+    ورودی: agent.
+    فراخوانی می‌کند: run.
+    """
     agent.HANDLERS[KIND] = lambda job: run(job, agent)
 
 
@@ -332,6 +380,11 @@ def install_browser(say=print):
 
 
 def main(argv):
+    """نقطهٔ ورودیِ خطِ فرمانِ crawl21 (check/install/crawl) با گزارشِ پیشرفت.
+
+    ورودی: argv؛ خروجی: int | install_browser(…) | rc.
+    فراخوانی می‌کند: check, install_browser, crawl.
+    """
     if len(argv) >= 2 and argv[1] == "--check":
         rc = check()
         if rc == 3:                      # no browser at all: try to fetch Chromium, then check again

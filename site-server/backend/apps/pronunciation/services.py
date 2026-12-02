@@ -48,6 +48,11 @@ _LOCK = threading.Lock()
 
 
 def _stamp(store_id) -> tuple:
+    """تابعِ «stamp»
+
+    ورودی: store_id؛ خروجی: tuple.
+    مدل‌ها ⇐ خواندن: LexiconEntry.
+    """
     mine = LexiconEntry.objects.filter(store_id=store_id, enabled=True).aggregate(n=Count("id"), t=Max("updated_at"))
     glob = LexiconEntry.objects.filter(store__isnull=True, enabled=True).aggregate(n=Count("id"), t=Max("updated_at"))
     return (mine["n"], mine["t"], glob["n"], glob["t"])
@@ -73,6 +78,11 @@ def dictionary_for(store) -> fa_pron.Dictionary:
 
 
 def settings_for(store) -> dict:
+    """تابعِ «settings for»
+
+    ورودی: store؛ خروجی: dict.
+    مدل‌ها ⇐ خواندن: PronSettings.
+    """
     row = PronSettings.objects.filter(store=store).first() if store is not None else None
     return {"enabled": True if row is None else row.enabled, "ezafe": True if row is None else row.ezafe,
             "depth": dict(row.depth) if row and isinstance(row.depth, dict) else {}}
@@ -101,6 +111,12 @@ _MEASURED: dict = {}
 
 
 def _measured_depths_uncached() -> dict[str, str]:
+    """تابعِ «measured depths uncached»
+
+    خروجی: dict[str, str].
+    مدل‌ها ⇐ خواندن: EvalRun.
+    فراخوانی‌شده از: همین فایل: measured_depths.
+    """
     out: dict[str, str] = {}
     for engine in ENGINES:
         best: dict[str, float] = {}
@@ -120,6 +136,13 @@ def _measured_depths_uncached() -> dict[str, str]:
 
 
 def effective_default(engine: str) -> str:
+    """مقدارِ پیش‌فرضِ «effective»
+
+    ورودی: engine؛ خروجی: str.
+    فراخوانی می‌کند: measured_depths.
+    فراخوانی‌شده از: همین فایل: preview؛ فایل‌های دیگر: pronunciation/views.py,
+    pronunciation/evalrun.py؛ آزمون‌ها.
+    """
     try:
         return measured_depths().get(engine) or fa_pron.DEFAULT_DEPTH[engine]
     except Exception:  # noqa: BLE001 - no table yet
@@ -137,6 +160,7 @@ def runtime_for(store):
 
 
 class PronError(ValueError):
+    """استثناءِ «PronError»"""
     pass
 
 
@@ -153,6 +177,13 @@ def clean_depth(depth) -> dict:
 
 
 def save_settings(store, *, enabled=None, ezafe=None, depth=None) -> dict:
+    """ذخیرهٔ «settings»
+
+    ورودی: store, enabled=None, ezafe=None, depth=None؛ خروجی: dict.
+    مدل‌ها ⇐ نوشتن: PronSettings.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: settings_for, clean_depth.
+    """
     new_depth = clean_depth(depth) if depth is not None else None     # validate BEFORE anything is written
     row, _ = PronSettings.objects.get_or_create(store=store)
     if enabled is not None:
@@ -187,6 +218,13 @@ def convert(respelling: str) -> dict:
 
 
 def _clean_word(word: str) -> str:
+    """پاک‌سازیِ «word»
+
+    ورودی: word؛ خروجی: str.
+    خطا: PronError.
+    فراخوانی می‌کند: fa_pron_normalize.
+    فراخوانی‌شده از: همین فایل: save_entry.
+    """
     w = D.canon(fa_pron_normalize(word)).strip()
     if not w or len(w) > MAX_WORD:
         raise PronError("واژه خالی یا خیلی بلند است.")
@@ -194,6 +232,11 @@ def _clean_word(word: str) -> str:
 
 
 def fa_pron_normalize(word: str) -> str:
+    """یکدست‌سازیِ «fa pron»
+
+    ورودی: word؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: _clean_word.
+    """
     from services.audio.fa_pron.normalize import unify_letters
 
     return unify_letters(word or "").strip()
@@ -225,6 +268,11 @@ def save_entry(store, word: str, respelling: str, *, note: str = "", user=None, 
 
 
 def entry_dict(e: LexiconEntry) -> dict:
+    """دیکشنریِ «entry»
+
+    ورودی: e؛ خروجی: dict.
+    فراخوانی‌شده از: فایل‌های دیگر: pronunciation/views.py؛ آزمون‌ها.
+    """
     toks = P.parse(e.pn) if P.is_valid(e.pn) else []
     return {"id": e.pk, "word": e.word, "respelling": e.respelling, "pn": e.pn, "note": e.note, "enabled": e.enabled,
             "scope": "store" if e.store_id else "global",
@@ -233,6 +281,11 @@ def entry_dict(e: LexiconEntry) -> dict:
 
 
 def shared_rows(query: str = "", category: str = "", limit: int = 400, offset: int = 0) -> dict:
+    """ردیف‌هایِ «shared»
+
+    ورودی: query='', category='', limit=400, offset=0؛ خروجی: dict.
+    فراخوانی‌شده از: فایل‌های دیگر: pronunciation/views.py؛ آزمون‌ها.
+    """
     rows = D.all_shared_rows()
     cats: dict[str, int] = {}
     for r in rows:
@@ -250,6 +303,14 @@ def shared_rows(query: str = "", category: str = "", limit: int = 400, offset: i
 # ------------------------------------------------------------------ problems
 
 def record_problems(store, words, *, source: str, engine: str = "", context: str = "", detail: str = "") -> int:
+    """واژه‌های مشکل‌دار را (اگر در واژه‌نامه نیستند) ثبت یا شمارنده‌شان را زیاد می‌کند؛ تعدادِ ثبت‌شده
+    را برمی‌گرداند.
+
+    ورودی: store, words, source, engine='', context='', detail=''؛ خروجی: int.
+    مدل‌ها ⇐ خواندن: LexiconEntry؛ نوشتن: ProblemWord.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: فایل‌های دیگر: pronunciation/views.py, services/audio/pronounce.py؛ آزمون‌ها.
+    """
     n = 0
     for w in words:
         w = str(w).strip()
@@ -320,6 +381,11 @@ def refresh_problems(store) -> int:
 
 
 def problem_dict(p: ProblemWord) -> dict:
+    """دیکشنریِ «problem»
+
+    ورودی: p؛ خروجی: dict.
+    فراخوانی‌شده از: فایل‌های دیگر: pronunciation/views.py.
+    """
     return {"id": p.pk, "word": p.word, "source": p.source, "source_label": p.get_source_display(), "status": p.status,
             "context": p.context, "engine": p.engine, "detail": p.detail, "count": p.count,
             "updated_at": p.updated_at.isoformat()}
@@ -411,6 +477,10 @@ def seed_baseline() -> int:
 
 
 def run_dict(r: EvalRun, rows: bool = False) -> dict:
+    """اجرایِ «dict»
+
+    ورودی: r, rows=False؛ خروجی: dict.
+    """
     d = {"id": r.pk, "engine": r.engine, "voice": r.voice, "sample": r.sample, "depth": r.depth, "state": r.state,
          "state_label": r.get_state_display(), "message": r.message, "asr": r.asr, "where": r.where,
          "baseline": r.baseline, "n": r.n_sentences, "summary": r.summary, "created_at": r.created_at.isoformat(),
@@ -482,6 +552,11 @@ _AUDIO_NAME = re.compile(r"^[0-9a-f]{12}\.(wav|mp3)$")
 
 
 def media_dir() -> Path:
+    """تابعِ «media dir»
+
+    خروجی: Path.
+    فراخوانی‌شده از: همین فایل: cleanup_store_audio, remove_run_files, cleanup_media.
+    """
     return Path(settings.MEDIA_ROOT) / "pronunciation"
 
 

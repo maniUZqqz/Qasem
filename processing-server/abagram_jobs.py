@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""abagram_jobs.py - Abagram (the Instagram reader) as a managed local service of this node + the job kinds ig.scrape / ig.health.
+"""اباگرام (خوانندهٔ اینستاگرام) به‌عنوان سرویسِ محلیِ مدیریت‌شدهٔ این نود + انواعِ کارِ ig.scrape
+و ig.health.
+
+abagram_jobs.py - Abagram (the Instagram reader) as a managed local service of this node + the job kinds ig.scrape / ig.health.
 
 WHAT THE NODE DOES BY ITSELF (nothing to click, nothing to install by hand)
   1. installs Abagram's Python packages into its own virtual environment <data folder>\\abagram\\venv - first from the wheels the site
@@ -89,12 +92,18 @@ SKIP_KINDS = {"not_found", "unreadable"}                            # about this
 
 
 class InstallError(RuntimeError):
+    """استثناءِ «InstallError»"""
     def __init__(self, code, message):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: code, message.
+        """
         super().__init__(message)
         self.code = code
 
 
 class ServiceDown(Exception):
+    """استثناءِ «ServiceDown»"""
     pass
 
 
@@ -104,6 +113,10 @@ class Layout:
     """Where everything lives. The CODE (vendored abagram/) is replaced by every site update; the rest lives in the data folder."""
 
     def __init__(self, code_dir, data_dir):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: code_dir, data_dir.
+        """
         self.code = os.path.join(code_dir, "abagram")
         self.root = os.path.join(data_dir, "abagram")
         self.venv = os.path.join(self.root, "venv")
@@ -122,6 +135,10 @@ class Layout:
 
 
 def read_json(path, default=None):
+    """خواندنِ «json»
+
+    ورودی: path, default=None؛ خروجی: default | json.load(…).
+    """
     try:
         with open(path, encoding="utf-8") as fh:
             return json.load(fh)
@@ -130,6 +147,12 @@ def read_json(path, default=None):
 
 
 def write_json(path, data):
+    """نوشتنِ «json»
+
+    ورودی: path, data.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی‌شده از: همین فایل: install؛ آزمون‌ها.
+    """
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = "%s.%d.tmp" % (path, os.getpid())
     with open(tmp, "w", encoding="utf-8") as fh:
@@ -140,6 +163,11 @@ def write_json(path, data):
 
 
 def pid_alive(pid):
+    """تابعِ «pid alive»
+
+    ورودی: pid؛ خروجی: bool.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه، اجرای فرایندِ خارجی.
+    """
     if not pid:
         return False
     try:
@@ -167,6 +195,10 @@ def kill_pid(pid):
 
 
 def port_is_free(port, host="127.0.0.1"):
+    """تابعِ «port is free»
+
+    ورودی: port, host='127.0.0.1'؛ خروجی: bool.
+    """
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.settimeout(0.5)
         return s.connect_ex((host, port)) != 0
@@ -207,6 +239,11 @@ def code_stamp(layout):
 
 
 def lock_spec(layout):
+    """قفل‌کردنِ «spec»
+
+    ورودی: layout؛ خروجی: str | مقدار.
+    فراخوانی‌شده از: همین فایل: venv_ready, install.
+    """
     try:
         with open(layout.lock, "rb") as fh:
             return hashlib.sha1(fh.read()).hexdigest()[:16]
@@ -236,6 +273,11 @@ def system_proxy_hint(winreg=None):
 
 
 def parse_proxy_server(text):
+    """تجزیهٔ «proxy server»
+
+    ورودی: text؛ خروجی: مقدار | str.
+    فراخوانی‌شده از: همین فایل: system_proxy_hint.
+    """
     text = str(text or "").strip()
     if not text:
         return ""
@@ -292,6 +334,11 @@ def fetch_site_proxy(agent, opener=urllib.request.urlopen, timeout=15):
 # ───────────────────────────────────────────── the browser
 
 def edge_paths(env=None):
+    """تابعِ «edge paths»
+
+    ورودی: env=None؛ خروجی: out.
+    فراخوانی‌شده از: همین فایل: find_browser.
+    """
     env = os.environ if env is None else env
     out = []
     for var in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"):
@@ -302,6 +349,11 @@ def edge_paths(env=None):
 
 
 def chrome_paths(env=None):
+    """تابعِ «chrome paths»
+
+    ورودی: env=None؛ خروجی: out.
+    فراخوانی‌شده از: همین فایل: find_browser.
+    """
     env = os.environ if env is None else env
     out = []
     for var in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
@@ -371,6 +423,12 @@ def pack_fits():
 
 
 def venv_ready(layout, run=subprocess.run):
+    """تابعِ «venv ready»
+
+    ورودی: layout, run=subprocess.run؛ خروجی: bool.
+    فراخوانی می‌کند: read_json, lock_spec.
+    فراخوانی‌شده از: همین فایل: install, cli_check_packages.
+    """
     marker = read_json(layout.marker, {}) or {}
     if not os.path.isfile(layout.py) or not marker.get("spec") or marker.get("spec") != lock_spec(layout):
         return False
@@ -414,6 +472,12 @@ def fetch_site_file(agent, name, dest, say=print):
 
 
 def run_pip(layout, args, say, run=subprocess.run, timeout=1800):
+    """اجرایِ «pip»
+
+    ورودی: layout, args, say, run=subprocess.run, timeout=1800؛ خروجی: bool.
+    فراخوانی می‌کند: pip_env.
+    فراخوانی‌شده از: همین فایل: install.
+    """
     cmd = [layout.py, "-m", "pip", "install", "--timeout", "60", "--retries", "3", "--progress-bar", "off"] + args
     r = run(cmd, capture_output=True, text=True, timeout=timeout, env=pip_env(layout), **({"creationflags": 0x08000000} if IS_WIN else {}))
     tail = ((r.stdout or "") + (r.stderr or "")).strip().splitlines()[-4:]
@@ -489,11 +553,21 @@ class Client:
     """The local Abagram over HTTP (127.0.0.1). The key goes in X-Igs-Token; POSTs carry the site's own X-Igs header."""
 
     def __init__(self, port, token, host="127.0.0.1", timeout=20):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: port, token, host='127.0.0.1', timeout=20.
+        """
         self.base = "http://%s:%d" % (host, int(port))
         self.token = token
         self.timeout = timeout
 
     def call(self, method, path, body=None, timeout=None):
+        """فراخوانی (متدِ «call»)
+
+        ورودی: method, path, body=None, timeout=None؛ خروجی: tuple(2).
+        اثر جانبی: درخواستِ شبکه (HTTP).
+        خطا: ServiceDown.
+        """
         headers = {"X-Igs-Token": self.token, "Accept": "application/json"}
         data = None
         if method == "POST":
@@ -514,12 +588,28 @@ class Client:
             raise ServiceDown(str(e)[:200])
 
     def get(self, path, timeout=None):
+        """دریافت (متدِ «get»)
+
+        ورودی: path, timeout=None؛ خروجی: self.call(…).
+        فراخوانی می‌کند: self.call.
+        """
         return self.call("GET", path, timeout=timeout)
 
     def post(self, path, body=None, timeout=None):
+        """ارسال (متدِ «post»)
+
+        ورودی: path, body=None, timeout=None؛ خروجی: self.call(…).
+        فراخوانی می‌کند: self.call.
+        """
         return self.call("POST", path, body, timeout=timeout)
 
     def status(self):
+        """تابعِ «status»
+
+        خروجی: d.
+        خطا: ServiceDown.
+        فراخوانی می‌کند: self.get.
+        """
         code, d = self.get("/api/status?since=1000000")      # since: no log lines, only the state
         if code != 200 or not isinstance(d, dict):
             raise ServiceDown("status answered HTTP %s" % code)
@@ -551,6 +641,11 @@ class Service:
     """Installs, starts, watches and restarts Abagram. One per node. All the slow work happens in its own thread."""
 
     def __init__(self, agent, layout=None, say=None, run=subprocess.run, popen=subprocess.Popen, clock=time.time):
+        """مدیرِ سرویسِ محلیِ اباگرام (راه‌اندازی/توقف/پایش) با تزریقِ وابستگی‌ها برای آزمون.
+
+        ورودی: agent, layout=None, say=None, run=subprocess.run, popen=subprocess.Popen,
+        clock=time.time.
+        """
         self.agent = agent
         self.layout = layout or Layout(agent.HERE, agent.DATA)
         self.say = say or (lambda m: agent.log("abagram: " + m))
@@ -585,6 +680,10 @@ class Service:
 
     # ---- the report the node sends with every heartbeat (cheap: no network)
     def client(self):
+        """تابعِ «client»
+
+        خروجی: Client(…) | None.
+        """
         if not (self.port and self.token):
             return None
         return Client(self.port, self.token)
@@ -608,6 +707,11 @@ class Service:
         return None
 
     def report(self):
+        """تابعِ «report»
+
+        خروجی: rep.
+        فراخوانی می‌کند: self.problem, read_json.
+        """
         last = self.last or {}
         rep = {"version": VERSION, "state": self.state, "step": self.step, "problem": self.problem(),
                "ready": self.problem() is None, "installed": os.path.isfile(self.layout.py) and bool(read_json(self.layout.marker)),
@@ -623,6 +727,7 @@ class Service:
 
     # ---- the supervisor thread
     def ensure_thread(self):
+        """اطمینان از وجودِ «thread»"""
         with self.lock:
             if self.thread is not None and self.thread.is_alive():
                 return
@@ -631,9 +736,15 @@ class Service:
             self.thread.start()
 
     def stop_thread(self):
+        """توقفِ «thread»"""
         self.stop_flag = True
 
     def _loop(self):
+        """تابعِ «loop»
+
+        اثر جانبی: انتظار (sleep).
+        فراخوانی می‌کند: self.tick, self._fail.
+        """
         while not self.stop_flag:
             try:
                 self.tick()
@@ -694,9 +805,18 @@ class Service:
             return None
 
     def _set_step(self, text):
+        """تنظیمِ «step»
+
+        ورودی: text.
+        """
         self.step = text
 
     def _fail(self, code, text, keep_state=False):
+        """تابعِ «fail»
+
+        ورودی: code, text, keep_state=False.
+        فراخوانی‌شده از: متدهای همین کلاس: _loop, tick, _ensure_running, _start.
+        """
         first = (code, text[:80]) not in self.announced
         self.error, self.error_code = text, code
         if not keep_state:
@@ -708,9 +828,20 @@ class Service:
 
     # ---- installing
     def _installed(self):
+        """تابعِ «installed»
+
+        خروجی: venv_ready(…).
+        فراخوانی می‌کند: venv_ready.
+        فراخوانی‌شده از: متدهای همین کلاس: tick.
+        """
         return venv_ready(self.layout, self.run)
 
     def _install(self):
+        """نصب (متدِ «install»)
+
+        فراخوانی می‌کند: self._notify, install.
+        فراخوانی‌شده از: متدهای همین کلاس: tick.
+        """
         self.say("installing (once) - Python packages and the browser")
         self._notify("نصب خودکارِ آباگرام شروع شد (فقط یک بار؛ چند دقیقه طول می‌کشد) | Abagram install started on this node")
         result = install(self.layout, self.agent, self.say, self.run, set_step=self._set_step)
@@ -720,6 +851,11 @@ class Service:
             self._notify("آباگرام نصب شد | Abagram packages installed")
 
     def _notify(self, text):
+        """اطلاع‌رسانی (متدِ «notify»)
+
+        ورودی: text.
+        فراخوانی‌شده از: متدهای همین کلاس: _install.
+        """
         add = getattr(getattr(self.agent, "SITE_LOG", None), "add", None)
         if add:
             try:
@@ -729,9 +865,20 @@ class Service:
 
     # ---- running
     def _service_info(self):
+        """اطلاعاتِ «service»
+
+        خروجی: read_json(…) | dict.
+        فراخوانی می‌کند: read_json.
+        فراخوانی‌شده از: متدهای همین کلاس: _ensure_running.
+        """
         return read_json(self.layout.service_file, {}) or {}
 
     def _env(self):
+        """تابعِ «env»
+
+        خروجی: env.
+        فراخوانی‌شده از: متدهای همین کلاس: _start.
+        """
         env = dict(os.environ)
         env.update(PYTHONUTF8="1", PYTHONIOENCODING="utf-8", IGS_PORT=str(self.port), IGS_HOST="127.0.0.1", IGS_DATA=self.layout.data,
                    IGS_API_TOKEN=self.token, IGS_NODE_MODE="1", IGS_AUTH="0", IGS_NO_BROWSER="1",
@@ -745,6 +892,13 @@ class Service:
         return env
 
     def _ensure_running(self):
+        """اطمینان از اینکه سرویسِ محلیِ اباگرام بالاست؛ در صورتِ نیاز قدیمی‌ها را می‌کُشد و دوباره راه
+        می‌اندازد.
+
+        فراخوانی می‌کند: self._service_info, self._start, self.stop_service, self._fail, pid_alive,
+        kill_pid.
+        فراخوانی‌شده از: متدهای همین کلاس: tick.
+        """
         info = self._service_info()
         if self.token is None:
             saved = info.get("token") or ""
@@ -782,6 +936,12 @@ class Service:
         self._start()
 
     def _start(self):
+        """سرویس را با پورتِ آزاد و کدِ نسخه راه می‌اندازد و منتظرِ آماده‌شدن می‌ماند.
+
+        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه، انتظار (sleep).
+        فراخوانی می‌کند: choose_port, code_stamp, write_json, self._fail, self._env.
+        فراخوانی‌شده از: متدهای همین کلاس: _ensure_running.
+        """
         self.state = "starting"
         self.port = choose_port(self.port)
         os.makedirs(self.layout.logs, exist_ok=True)
@@ -814,6 +974,11 @@ class Service:
         self._fail("start_failed", "the service did not answer after starting (see %s)" % log_path, keep_state=True)
 
     def _poll(self):
+        """پایشِ دوره‌ای (متدِ «poll»)
+
+        فراخوانی می‌کند: summarize_status.
+        فراخوانی‌شده از: متدهای همین کلاس: tick.
+        """
         if not (self.port and self.token):
             return
         try:
@@ -896,6 +1061,11 @@ class Service:
             self.proxy_applied = url
 
     def _maybe_reach(self, force=False):
+        """در صورتِ نیاز «reach»
+
+        ورودی: force=False؛ خروجی: self.reach.
+        فراخوانی‌شده از: متدهای همین کلاس: tick, test_reach.
+        """
         if not force and self.clock() - self.reach_at < REACH_EVERY_S:
             return self.reach
         self.reach_at = self.clock()
@@ -908,6 +1078,11 @@ class Service:
         return self.reach
 
     def test_reach(self):
+        """تابعِ «test reach»
+
+        خروجی: self._maybe_reach(…).
+        فراخوانی می‌کند: self._maybe_reach.
+        """
         return self._maybe_reach(force=True)
 
     def _maybe_restart_for_update(self):
@@ -953,6 +1128,10 @@ _SERVICES = {}
 
 
 def get_service(agent):
+    """دریافتِ «service»
+
+    ورودی: agent؛ خروجی: svc.
+    """
     key = os.path.join(agent.DATA, "abagram")
     svc = _SERVICES.get(key)
     if svc is None:
@@ -963,6 +1142,11 @@ def get_service(agent):
 # ───────────────────────────────────────────── ig.scrape
 
 def clean_accounts(raw, limit=MAX_ACCOUNTS * 4):
+    """پاک‌سازیِ «accounts»
+
+    ورودی: raw, limit=MAX_ACCOUNTS * 4؛ خروجی: مقدار.
+    فراخوانی‌شده از: همین فایل: scrape؛ آزمون‌ها.
+    """
     out, seen = [], set()
     for item in raw or []:
         name = str(item or "").strip().lstrip("@").lower()
@@ -983,6 +1167,11 @@ def page_room(summary, margin=BUDGET_MARGIN):
 
 
 def stopped(code, message, **extra):
+    """تابعِ «stopped»
+
+    ورودی: code, message, **extra؛ خروجی: dict(…).
+    فراخوانی‌شده از: همین فایل: gate, read_one, scrape, _run_scrape.
+    """
     return dict({"code": code, "message": message}, **extra)
 
 
@@ -1048,6 +1237,12 @@ def read_one(client, name, fresh, limit, progress, sleep, timeout_s=READ_TIMEOUT
 
 
 def batch_account(doc):
+    """دسته‌بندیِ «account»
+
+    ورودی: doc؛ خروجی: dict(username, ig_user_id, full_name, biography, followers, following,
+    posts_count…).
+    فراخوانی‌شده از: همین فایل: scrape.
+    """
     prof = doc.get("profile") or {}
     return {"username": doc.get("username") or prof.get("username"), "ig_user_id": prof.get("user_id") or "", "full_name": prof.get("full_name") or "",
             "biography": prof.get("biography") or "", "followers": prof.get("followers"), "following": prof.get("following"),
@@ -1056,6 +1251,11 @@ def batch_account(doc):
 
 
 def batch_posts(doc):
+    """دسته‌بندیِ «posts»
+
+    ورودی: doc؛ خروجی: out.
+    فراخوانی‌شده از: همین فایل: scrape.
+    """
     name = doc.get("username") or (doc.get("profile") or {}).get("username")
     out = []
     for p in doc.get("posts") or []:
@@ -1132,6 +1332,11 @@ def scrape(client, accounts, *, max_accounts=5, pace=DEFAULT_PACE_S, fresh=True,
 # ───────────────────────────────────────────── job handlers
 
 def _rng_from(payload):
+    """تابعِ «rng from»
+
+    ورودی: payload؛ خروجی: random.Random(…).
+    فراخوانی‌شده از: همین فایل: _run_scrape.
+    """
     seed = payload.get("seed")
     return random.Random(seed) if seed is not None else random.Random()
 
@@ -1149,6 +1354,11 @@ def _take_scrape_lock(job, wait_s=3600):
 
 
 def run_scrape(job, agent, service=None, sleep=time.sleep):
+    """اجرایِ «scrape»
+
+    ورودی: job, agent, service=None, sleep=time.sleep؛ خروجی: _run_scrape(…).
+    فراخوانی می‌کند: _take_scrape_lock, _run_scrape.
+    """
     _take_scrape_lock(job)
     try:
         return _run_scrape(job, agent, service, sleep)
@@ -1157,6 +1367,14 @@ def run_scrape(job, agent, service=None, sleep=time.sleep):
 
 
 def _run_scrape(job, agent, service=None, sleep=time.sleep):
+    """یک کارِ اسکرپِ اینستاگرام را با سرویسِ اباگرام اجرا و نتیجه (حساب‌ها، پست‌ها) را برمی‌گرداند.
+
+    ورودی: job, agent, service=None, sleep=time.sleep؛ خروجی: dict(primary, engine, accounts_read,
+    posts, per_account, stopped, not_read…).
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: get_service, stopped, scrape, _rng_from.
+    فراخوانی‌شده از: همین فایل: run_scrape.
+    """
     p = job.payload or {}
     svc = service or get_service(agent)
     client = svc.client()
@@ -1167,6 +1385,10 @@ def _run_scrape(job, agent, service=None, sleep=time.sleep):
         pace = DEFAULT_PACE_S
 
     def progress(fraction, message):
+        """تابعِ «progress»
+
+        ورودی: fraction, message.
+        """
         job.progress(0.05 + 0.9 * max(0.0, min(1.0, fraction)), message[:120])
 
     if client is None:
@@ -1194,6 +1416,12 @@ def _run_scrape(job, agent, service=None, sleep=time.sleep):
 
 
 def run_health(job, agent, service=None, sleep=time.sleep):
+    """اجرایِ «health»
+
+    ورودی: job, agent, service=None, sleep=time.sleep؛ خروجی: meta.
+    فراخوانی می‌کند: get_service, scrape.
+    فراخوانی‌شده از: همین فایل: register؛ آزمون‌ها.
+    """
     p = job.payload or {}
     svc = service or get_service(agent)
     job.progress(0.1, "abagram health")
@@ -1215,6 +1443,11 @@ def run_health(job, agent, service=None, sleep=time.sleep):
 # ───────────────────────────────────────────── registration into agent.py (one guarded line there)
 
 def caps_for(agent):
+    """تابعِ «caps for»
+
+    ورودی: agent؛ خروجی: dict(instagram, abagram).
+    فراخوانی می‌کند: get_service.
+    """
     svc = get_service(agent)
     # under the test runner the agent's heartbeat must not start the real installer (it built a 222 MB venv in a temp
     # data folder on every test run and filled the server disk, 11/13); tests that want it set NM_ABAGRAM_IN_TESTS=1
@@ -1233,6 +1466,11 @@ def register(agent):
         return
 
     def probe_with_abagram(self):
+        """سنجشِ «with abagram»
+
+        خروجی: caps.
+        فراخوانی می‌کند: caps_for.
+        """
         caps = probe(self)
         try:
             caps.update(caps_for(agent))
@@ -1247,6 +1485,11 @@ def register(agent):
 # ───────────────────────────────────────────── command line (Open-Abagram.bat)
 
 def _layout_from_here():
+    """تابعِ «layout from here»
+
+    خروجی: Layout(…).
+    فراخوانی‌شده از: همین فایل: main؛ فایل‌های دیگر: processing/crawl_jobs.py.
+    """
     here = os.path.dirname(os.path.abspath(__file__))
     sys.path.insert(0, here)
     import nm_data
@@ -1258,6 +1501,11 @@ class SiteShim:
     runs the commands below in their own process, where the running agent is not at hand."""
 
     def __init__(self, layout):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: layout.
+        فراخوانی می‌کند: read_json.
+        """
         cfg = {}
         for path in (os.path.join(os.path.dirname(layout.root), "node.json"), os.path.join(os.path.dirname(layout.code), "site.json")):
             d = read_json(path, {}) or {}
@@ -1268,10 +1516,19 @@ class SiteShim:
         self._site = (os.environ.get("NM_SITE") or cfg.get("site") or "").rstrip("/")
 
     def site_base(self):
+        """تابعِ «site base»
+
+        خروجی: self._site.
+        """
         return self._site
 
 
 def cli_check_packages(layout):
+    """تابعِ «cli check packages»
+
+    ورودی: layout؛ خروجی: int.
+    فراخوانی می‌کند: venv_ready.
+    """
     ok = venv_ready(layout)
     print("packages: %s" % ("ready" if ok else "not installed (or the lock file changed)"), flush=True)
     return 0 if ok else 1
@@ -1290,12 +1547,22 @@ def cli_install_packages(layout):
 
 
 def cli_check_browser(layout):
+    """تابعِ «cli check browser»
+
+    ورودی: layout؛ خروجی: int.
+    فراخوانی می‌کند: find_browser.
+    """
     found = find_browser(layout)
     print("browser: %s" % (found.get("name") or "none found"), flush=True)
     return 0 if found else 1
 
 
 def cli_install_browser(layout):
+    """تابعِ «cli install browser»
+
+    ورودی: layout؛ خروجی: int.
+    فراخوانی می‌کند: ensure_browser.
+    """
     found = ensure_browser(layout, SiteShim(layout), say=lambda m: print(m, flush=True), set_step=lambda s: print("step: %s" % s, flush=True))
     if found:
         print("browser: %s" % (found.get("name") or "ok"), flush=True)
@@ -1311,6 +1578,11 @@ CLI_COMMANDS = {"check-packages": "cli_check_packages", "install-packages": "cli
 
 
 def main(argv=None):
+    """خطِ فرمانِ مدیریتِ سرویسِ اباگرام (start/stop/status …) و کدِ خروج.
+
+    ورودی: argv=None؛ خروجی: int | globals()[CLI_COMMANDS[cmd]](…).
+    فراخوانی می‌کند: _layout_from_here, read_json, pid_alive.
+    """
     argv = list(sys.argv[1:] if argv is None else argv)
     cmd = argv[0] if argv else "status"
     layout = _layout_from_here()

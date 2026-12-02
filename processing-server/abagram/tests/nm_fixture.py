@@ -5,6 +5,7 @@ from pathlib import Path
 
 
 def profile(username="demo_fit_page", **kw):
+    """تابعِ کمکیِ آزمون: تابعِ «profile»"""
     base = {"username": username, "user_id": "9001", "full_name": "صفحهٔ آزمایشیِ تناسب اندام", "biography": "نمونهٔ ساختگی",
             "followers": 52000, "following": 120, "posts": 340, "is_private": False, "is_verified": False, "is_business": True,
             "category": "Gym/Physical Fitness Center", "fetched_at": "2026-11-10T08:00:00+00:00"}
@@ -14,6 +15,7 @@ def profile(username="demo_fit_page", **kw):
 
 def post(code, kind="reel", age_h=10, likes=900, comments=40, views=15000, caption="تمرین سینه در خانه #بدنسازی #تمرین_در_خانه",
          music=None, now=None, **kw):
+    """تابعِ کمکیِ آزمون: ارسال (متدِ «post»)"""
     now = now or int(time.time())
     p = {"code": code, "id": "1" + "".join(str(ord(c) % 10) for c in code), "kind": kind, "url": f"/{'reel' if kind == 'reel' else 'p'}/{code}/",
          "taken_at": now - age_h * 3600, "caption": caption, "hashtags": [w[1:] for w in caption.split() if w.startswith("#")],

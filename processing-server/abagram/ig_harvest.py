@@ -1,4 +1,6 @@
-"""Reading a WHOLE followers / following list (thousands of people). A mixin for LoginJob. Like his hand: each run opens the
+"""خواندنِ کاملِ فهرستِ دنبال‌کننده/دنبال‌شونده (هزاران نفر)؛ mixin برای LoginJob.
+
+Reading a WHOLE followers / following list (thousands of people). A mixin for LoginJob. Like his hand: each run opens the
 profile, clicks the list and scrolls it at a person's pace, and Instagram's own page asks for every next page (a position saved
 from an earlier session is never sent: Instagram answers that with «wait»). People saved before are scrolled past; the new ones
 are added at the end. The pages count against their own hourly and daily limits (harvests_hour / harvests_day); a full hour
@@ -88,14 +90,27 @@ JS_LIST_STATE = r"""() => {
 
 
 def clock_fa(ts):
+    """تابعِ «clock fa»
+
+    ورودی: ts؛ خروجی: fa(…).
+    فراخوانی‌شده از: فایل‌های دیگر: processing/abagram/ig_browse.py.
+    """
     return fa(time.strftime("%H:%M", time.localtime(ts)))
 
 
 def now_iso():
+    """تابعِ «now iso»
+
+    خروجی: isoformat(…).
+    """
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 def key_of(p):
+    """تابعِ «key of»
+
+    ورودی: p؛ خروجی: مقدار | p['username'].lower(…).
+    """
     return p["id"] or p["username"].lower()
 
 
@@ -111,7 +126,19 @@ def merge(items, people, front=False):
 
 
 class HarvestReader:
+    """برداشتِ فهرست‌های بزرگِ کاربران (دنبال‌کننده‌ها) در LoginJob.
+
+    متدها: _harvest, _open_list, _harvest_scroll, _harvest_rest, _harvest_signed_out, _no_picture,
+    _scroll_gap, _harvest_reopen, _fetch_list, _list_asked (+6).
+    """
     async def _harvest(self, username, proxy, options):
+        """برداشتِ فهرست از یک حساب با اسکرول؛ توقف/شکست ⇒ Fail؛ نتیجه را ادغام و ذخیره می‌کند.
+
+        ورودی: username, proxy, options؛ خروجی: مقدار.
+        خطا: Fail، stopped.
+        فراخوانی می‌کند: merge, self._open_list, now_iso, self._harvest_save, self._harvest_end,
+        self._harvest_scroll.
+        """
         which = options.get("which") if options.get("which") in WORD else "followers"
         word, budget, store = WORD[which], Budget(DATA), ig_store.Section(DATA, which)
         saved = store.load(username) or {}
@@ -312,6 +339,10 @@ class HarvestReader:
             raise Fail("session_invalid", "اینستاگرام وسط فهرست این حساب را از حساب بیرون کرد؛ دوباره وارد شو تا ادامه دهد")
 
     async def _no_picture(self, route):
+        """تابعِ «no picture»
+
+        ورودی: route.
+        """
         try:
             await (route.abort() if route.request.resource_type == "image" else route.continue_())
         except Exception:
@@ -379,6 +410,10 @@ class HarvestReader:
             pass
 
     def _list_done(self, req):
+        """فهرستِ «done»
+
+        ورودی: req.
+        """
         self._pending.pop(id(req), None)
 
     def _list_failed(self, req):
@@ -426,12 +461,23 @@ class HarvestReader:
         return None
 
     def _harvest_save(self, store, username, saved, rec, h):
+        """ذخیرهٔ «harvest»
+
+        ورودی: store, username, saved, rec, h.
+        فراخوانی می‌کند: now_iso.
+        فراخوانی‌شده از: متدهای همین کلاس: _harvest, _harvest_scroll, _harvest_rest.
+        """
         h["updated_at"] = now_iso()
         store.save(username, dict(saved, items=rec["items"], total=rec.get("total") or saved.get("total"), more=not h.get("done"),
                                   limited=h.get("note") == "limited", reason=None if h.get("done") else h.get("note"),
                                   read_at=h["updated_at"], order="instagram", harvest=h))
 
     async def _harvest_end(self, username, which, saved, h, rec):
+        """تابعِ «harvest end»
+
+        ورودی: username, which, saved, h, rec.
+        فراخوانی‌شده از: متدهای همین کلاس: _harvest.
+        """
         n, total = len(saved.get("items") or []), saved.get("total")
         self.step("read", "done")
         self.step("save", "done")

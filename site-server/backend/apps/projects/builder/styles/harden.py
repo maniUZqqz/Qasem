@@ -26,6 +26,10 @@ _MIX = re.compile(r'color-mix\(\s*in\s+srgb\s*,\s*(#[0-9a-fA-F]{6})\s+(\d+(?:\.\
 
 
 def _full(h: str) -> str:
+    """تابعِ «full»
+
+    ورودی: h؛ خروجی: str.
+    """
     h = h.lower()
     return '#' + ''.join(c * 2 for c in h[1:]) if len(h) == 4 else h
 
@@ -59,6 +63,10 @@ def stops_of(css_value: str, brand: str, backdrop: str = '#ffffff', boost: float
     v = _HEX.sub(lambda m: _full(m.group(0)), v)
 
     def _mix_sub(m):
+        """تابعِ «mix sub»
+
+        ورودی: m؛ خروجی: a.
+        """
         a, pct, b = m.group(1), float(m.group(2)) / 100.0, m.group(3)
         return a if b == 'transparent' else mix(a, b, 1 - pct)
     for _ in range(4):                                         # color-mix تودرتو

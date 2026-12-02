@@ -1,4 +1,6 @@
-"""The small contract every messaging channel keeps.
+"""قراردادِ کوچکی که هر کانالِ پیام‌رسان رعایت می‌کند (Adapter، Incoming، خطاها).
+
+The small contract every messaging channel keeps.
 
 One adapter per platform, and the rest of the inbox (assignment, SLA, bot,
 broadcast) never learns what a platform is: it asks an adapter to `send`,
@@ -48,11 +50,19 @@ class Incoming:
 
 @dataclass
 class SendResult:
+    """ساختارِ دادهٔ «SendResult» (dataclass)
+
+    متدها: as_dict.
+    """
     ok: bool
     reason: str = ""
     external_id: str = ""
 
     def as_dict(self) -> dict:
+        """تبدیل به «dict»
+
+        خروجی: dict.
+        """
         return {"sent": self.ok, "reason": self.reason, "external_id": self.external_id}
 
 
@@ -68,6 +78,7 @@ class Health:
 
 @dataclass
 class PollResult:
+    """ساختارِ دادهٔ «PollResult» (dataclass)"""
     messages: list[Incoming] = field(default_factory=list)
     cursor: str = ""
 
@@ -117,22 +128,48 @@ class Adapter:
     egress_service = ""
 
     def __init__(self, connection=None):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: connection=None.
+        """
         self.connection = connection
 
     # -- what a subclass fills in -------------------------------------------
     def send(self, to: str, text: str) -> SendResult:  # pragma: no cover
+        """ارسال (متدِ «send»)
+
+        ورودی: to, text؛ خروجی: SendResult.
+        خطا: NotImplementedError.
+        """
         raise NotImplementedError
 
     def parse(self, payload: dict) -> list[Incoming]:
+        """تجزیه (متدِ «parse»)
+
+        ورودی: payload؛ خروجی: list[Incoming].
+        """
         return []
 
     def poll(self, cursor: str = "") -> PollResult:
+        """پایشِ دوره‌ای (متدِ «poll»)
+
+        ورودی: cursor=''؛ خروجی: PollResult.
+        """
         return PollResult()
 
     def health(self) -> Health:  # pragma: no cover
+        """تابعِ «health»
+
+        خروجی: Health.
+        خطا: NotImplementedError.
+        """
         raise NotImplementedError
 
     def register_webhook(self, url: str) -> SendResult:
+        """ثبتِ «webhook»
+
+        ورودی: url؛ خروجی: SendResult.
+        """
         return SendResult(False, "این کانال وب‌هوک ندارد.")
 
     def verify(self, body: bytes, headers) -> bool:
@@ -151,13 +188,25 @@ class Adapter:
     # -- helpers ------------------------------------------------------------
     @property
     def token(self) -> str:
+        """ویژگیِ محاسبه‌شدهٔ «token» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: str.
+        """
         return (getattr(self.connection, "token", "") or "").strip()
 
     @property
     def config(self) -> dict:
+        """ویژگیِ محاسبه‌شدهٔ «config» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: dict.
+        """
         return getattr(self.connection, "config", None) or {}
 
     def too_long(self, text: str) -> str:
+        """تابعِ «too long»
+
+        ورودی: text؛ خروجی: str.
+        """
         if self.max_chars and len(text) > self.max_chars:
             return f"پیام از سقف {self.max_chars} کاراکترِ {self.title} بلندتر است."
         return ""

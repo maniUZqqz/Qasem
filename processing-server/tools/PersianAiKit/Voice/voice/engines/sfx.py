@@ -1,3 +1,10 @@
+"""تولیدِ جلوه‌های صوتی: StableAudioSfx، اجراکننده و مترجمِ پرامپتِ فارسی به انگلیسی.
+
+شامل: کلاس‌ها: StableAudioSfx, SfxRunner, PromptTranslator؛ توابع: free_memory_mb,
+_generate_worker.
+استفاده‌کننده: (importِ ایستا یافت نشد؛ نقطهٔ ورود/اجرای مستقیم، یا با نامِ رشته‌ای فراخوانی
+می‌شود).
+"""
 # صدای هر چیز از روی توصیف: Stable Audio 3 Small-SFX روی CPU (LiteRT/TFLite).
 # مدل: Stability AI Community License (رایگان تا درآمدِ سالانهٔ ۱ میلیون دلار) + Gemma Terms برای T5Gemma.
 # مدل فقط انگلیسی می‌فهمد ⇒ توصیفِ فارسی اول از واژه‌نامه (sfx_glossary_fa.json) و بعد ترجمهٔ ماشینی می‌گذرد.
@@ -16,9 +23,19 @@ _FA = re.compile(r"[؀-ۿ]")
 
 
 class StableAudioSfx:
+    """تولیدِ جلوهٔ صوتی با Stable Audio.
+
+    متدها: generate.
+    """
     sample_rate = P.SAMPLE_RATE
 
     def __init__(self, model_dir, threads=4, keep_loaded=False, dit="dit_w8a32.tflite", decoder="dec_w8a8.tflite"):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: model_dir, threads=4, keep_loaded=False, dit='dit_w8a32.tflite',
+        decoder='dec_w8a8.tflite'.
+        خطا: FileNotFoundError.
+        """
         d = Path(model_dir)
         self.paths = {
             "tok": d / "tokenizer.model",
@@ -82,6 +99,7 @@ def free_memory_mb():
             import ctypes
 
             class MS(ctypes.Structure):
+                """کلاسِ «MS»"""
                 _fields_ = [("len", ctypes.c_ulong), ("load", ctypes.c_ulong), ("phys", ctypes.c_ulonglong),
                             ("avail_phys", ctypes.c_ulonglong), ("page", ctypes.c_ulonglong), ("avail_page", ctypes.c_ulonglong),
                             ("virt", ctypes.c_ulonglong), ("avail_virt", ctypes.c_ulonglong), ("ext", ctypes.c_ulonglong)]
@@ -97,6 +115,10 @@ def free_memory_mb():
 
 
 def _generate_worker(args):
+    """تولیدِ «worker»
+
+    ورودی: args؛ خروجی: StableAudioSfx(model_dir, threads=thread…(…).
+    """
     model_dir, prompt_en, seconds, seed, threads = args
     return StableAudioSfx(model_dir, threads=threads).generate(prompt_en, seconds, seed)
 
@@ -107,6 +129,10 @@ class SfxRunner:
     NEED_MB = 3000
 
     def __init__(self, model_dir, threads=4, keep_loaded=False, isolate=True):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: model_dir, threads=4, keep_loaded=False, isolate=True.
+        """
         self.model_dir, self.threads = str(model_dir), threads
         self.isolate = isolate and not keep_loaded
         self.engine = None if self.isolate else StableAudioSfx(model_dir, threads=threads, keep_loaded=keep_loaded)
@@ -114,6 +140,12 @@ class SfxRunner:
             StableAudioSfx(model_dir, threads=threads)      # فقط وارسیِ بودنِ فایل‌ها
 
     def generate(self, prompt_en, seconds=8.0, seed=None):
+        """تولید (متدِ «generate»)
+
+        ورودی: prompt_en, seconds=8.0, seed=None؛ خروجی: pool.apply(…) | self.engine.generate(…).
+        خطا: MemoryError.
+        فراخوانی می‌کند: free_memory_mb.
+        """
         try:
             if not self.isolate:
                 return self.engine.generate(prompt_en, seconds, seed)
@@ -130,6 +162,10 @@ class SfxRunner:
 class PromptTranslator:
     """توصیفِ فارسیِ صدا ⇒ انگلیسی: اول واژه‌نامهٔ صداها (دقیق‌تر برای این کار)، بعد M2M100 (اگر نصب باشد)."""
     def __init__(self, glossary_path, m2m_dir=None, threads=2):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: glossary_path, m2m_dir=None, threads=2.
+        """
         self.glossary = {}
         p = Path(glossary_path)
         if p.exists():
@@ -142,6 +178,11 @@ class PromptTranslator:
         self._tr = self._sp = None
 
     def _mt(self, text):
+        """تابعِ «mt»
+
+        ورودی: text؛ خروجی: None | sub('^(the )?(sound|voice|noise) of (…(…).
+        فراخوانی‌شده از: متدهای همین کلاس: __call__.
+        """
         if not self.m2m_dir or not (self.m2m_dir / "model.bin").exists():
             return None
         try:

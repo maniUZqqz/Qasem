@@ -1,4 +1,6 @@
-"""Eitaa bot API (Eitaa Yar - `eitaayar.ir/api/<token>/<method>`).
+"""آداپتورِ API ربات ایتا (ایتایار).
+
+Eitaa bot API (Eitaa Yar - `eitaayar.ir/api/<token>/<method>`).
 
 What was checked against the live service (a wrong token, no account needed):
 the envelope is Telegram's - `{"ok": false, "error_code": 401, "description":
@@ -23,6 +25,10 @@ from .tgcompat import TelegramCompat
 
 
 class EitaaAdapter(TelegramCompat):
+    """آداپتورِ ایتا (شبیهِ API تلگرام): ارسال پیام، آدرسِ فایل و سلامتِ کانال.
+
+    متدها: file_url, _url, send, health.
+    """
     key = "EITAA"
     slug = "eitaa"
     title = "ایتا"
@@ -32,13 +38,26 @@ class EitaaAdapter(TelegramCompat):
     file_kind = "eitaa_file"
 
     def file_url(self, descriptor: dict):
+        """نشانیِ «file» — یادداشتِ کد: Eitaa Yar documents no way to download what a user sent; say so
+        instead of guessing.
+
+        ورودی: descriptor.
+        """
         # Eitaa Yar documents no way to download what a user sent; say so instead of guessing.
         return None
 
     def _url(self, method: str) -> str:
+        """تابعِ «url»
+
+        ورودی: method؛ خروجی: str.
+        """
         return f"{self._root()}/{self.token}/{method}"
 
     def send(self, to: str, text: str) -> SendResult:
+        """ارسال (متدِ «send»)
+
+        ورودی: to, text؛ خروجی: SendResult.
+        """
         problem = self.too_long(text)
         if problem:
             return SendResult(False, problem)
@@ -51,6 +70,10 @@ class EitaaAdapter(TelegramCompat):
         return SendResult(True, "", str(result.get("message_id", "")))
 
     def health(self) -> Health:
+        """تابعِ «health»
+
+        خروجی: Health.
+        """
         base_health = super().health()
         if not base_health.ok:
             return base_health
@@ -68,6 +91,11 @@ class EitaaAdapter(TelegramCompat):
 
 
 def probe_receive(adapter: EitaaAdapter) -> bool:
+    """سنجشِ «receive»
+
+    ورودی: adapter؛ خروجی: bool.
+    فراخوانی‌شده از: آزمون‌ها.
+    """
     try:
         adapter._call("getUpdates", {"limit": 1, "timeout": 0}, timeout=10)
         return True

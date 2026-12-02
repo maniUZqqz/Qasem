@@ -1,4 +1,6 @@
-"""Background work for the inbox.
+"""کارهای پس‌زمینهٔ صندوقِ ورودی (تسک‌های Celery).
+
+Background work for the inbox.
 
 One task, and it exists for a timing reason rather than a load one: a platform
 webhook gets a few seconds before the delivery counts as failed, and an LLM

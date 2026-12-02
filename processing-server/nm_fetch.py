@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""One robust downloader for everything big this node fetches from the site (update package, editors, Blender ...).
+"""یک دانلودکنندهٔ پایدار برای هر چیزِ بزرگی که نود از سایت می‌گیرد (بستهٔ به‌روزرسانی، ویرایشگرها،
+Blender …).
+
+One robust downloader for everything big this node fetches from the site (update package, editors, Blender ...).
 
 Built for a flaky line (15 KB/s - 3 MB/s, resets, the site unreachable for a minute):
 
@@ -45,10 +48,15 @@ class FetchError(Exception):
 
 
 class _Retry(Exception):
+    """استثناءِ «_Retry»"""
     pass
 
 
 def human(n):
+    """تابعِ «human»
+
+    ورودی: n؛ خروجی: مقدار | str.
+    """
     if n is None:
         return "?"
     for unit in ("B", "KB", "MB", "GB"):
@@ -59,6 +67,10 @@ def human(n):
 
 
 def sha256_file(path, chunk=4 << 20):
+    """تابعِ «sha 256 file»
+
+    ورودی: path, chunk=4 << 20؛ خروجی: h.hexdigest(…).
+    """
     h = hashlib.sha256()
     with open(path, "rb") as fh:
         for b in iter(lambda: fh.read(chunk), b""):
@@ -79,6 +91,11 @@ def _replace(src, dst, attempts=8, sleep=time.sleep):
 
 
 def _open(url, headers, timeout, opener):
+    """بازکردن (متدِ «open»)
+
+    ورودی: url, headers, timeout, opener؛ خروجی: urlopen(…).
+    اثر جانبی: درخواستِ شبکه (HTTP).
+    """
     h = {"User-Agent": UA}
     h.update(headers or {})
     return (opener or urllib.request.urlopen)(urllib.request.Request(url, headers=h), timeout=timeout)
@@ -246,6 +263,10 @@ def fetch_with_progress(url, dest, out=print, every=10.0, **kw):
     size = kw.get("size")
 
     def watch():
+        """تابعِ «watch»
+
+        فراخوانی می‌کند: human.
+        """
         last = None
         while not stop.wait(every):
             try:
@@ -272,6 +293,12 @@ def fetch_with_progress(url, dest, out=print, every=10.0, **kw):
 # ───────────────────────────────────────────── the site's own list of files, and the command line
 
 def site_headers(token):
+    """تابعِ «site headers»
+
+    ورودی: token؛ خروجی: dict(Authorization).
+    فراخوانی‌شده از: همین فایل: site_file_info, main؛ فایل‌های دیگر: processing/edit_rvm.py,
+    processing/abagram_jobs.py, processing/motion_jobs.py.
+    """
     return {"Authorization": "Node " + token} if token else {}
 
 
@@ -295,6 +322,12 @@ def site_file_info(site, token, name, timeout=30, tries=3, sleep=time.sleep):
 
 
 def main(argv=None):
+    """دانلودِ فایل از سرورِ NM با ادامه‌پذیری و بررسیِ صحت؛ کدِ خروج.
+
+    ورودی: argv=None؛ خروجی: int.
+    اثر جانبی: درخواستِ شبکه (HTTP).
+    فراخوانی می‌کند: site_file_info, fetch_with_progress, site_headers.
+    """
     import argparse
     ap = argparse.ArgumentParser(description="resumable, verified download from the site")
     sub = ap.add_subparsers(dest="cmd", required=True)

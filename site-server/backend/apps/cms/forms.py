@@ -1,4 +1,6 @@
-"""Admin forms — mostly one fix, and it is worth the file.
+"""فرم‌های ادمینِ CMS (یک اصلاحِ مهم برای فیلدهای مقاله).
+
+Admin forms — mostly one fix, and it is worth the file.
 
 `Article.tags` is a `JSONField`. Django renders those as a raw textarea that
 demands valid JSON, so writing an article meant typing
@@ -28,6 +30,11 @@ class TagsField(forms.CharField):
     widget = forms.TextInput(attrs={"dir": "auto", "style": "width: 100%"})
 
     def prepare_value(self, value):
+        """آماده‌سازیِ «value» — یادداشتِ کد: Comes back as a list from the model, and as a string when the
+        form is re-rendered after a validation error somewhere else on the page.
+
+        ورودی: value؛ خروجی: value | '، '.join(…).
+        """
         # Comes back as a list from the model, and as a string when the form is
         # re-rendered after a validation error somewhere else on the page.
         if isinstance(value, (list, tuple)):
@@ -42,6 +49,10 @@ class TagsField(forms.CharField):
         return value
 
     def clean(self, value):
+        """پاک‌سازی (متدِ «clean»)
+
+        ورودی: value؛ خروجی: مقدار.
+        """
         text = super().clean(value) or ""
         # Both commas, because a Persian keyboard gives «،» and an English one
         # gives «,» — and the person typing should not have to care which.
@@ -55,6 +66,7 @@ class TagsField(forms.CharField):
 
 
 class ArticleForm(forms.ModelForm):
+    """فرمِ «ArticleForm»"""
     tags = TagsField(
         required=False,
         label="برچسب‌ها",
@@ -62,5 +74,6 @@ class ArticleForm(forms.ModelForm):
     )
 
     class Meta:
+        """گزینه‌های پیکربندیِ کلاسِ بیرونی"""
         model = Article
         fields = "__all__"

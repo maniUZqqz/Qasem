@@ -1,4 +1,6 @@
-"""Pictures and videos of posts, highlights and stories kept on disk, one folder per person: files/p_<username>/<key>.<ext>.
+"""عکس و ویدئوی پست‌ها، هایلایت‌ها و استوری‌ها روی دیسک، یک پوشه برای هر نفر.
+
+Pictures and videos of posts, highlights and stories kept on disk, one folder per person: files/p_<username>/<key>.<ext>.
 What to fetch is decided here from the saved data (a plan: key, address, kind); the fetching is ig_media.py. No browser, no network."""
 import re
 from datetime import datetime, timezone
@@ -60,9 +62,17 @@ class Files:
     """The downloaded files of every person."""
 
     def __init__(self, root):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: root.
+        """
         self.dir = Path(root) / "files"
 
     def folder(self, username):
+        """تابعِ «folder»
+
+        ورودی: username؛ خروجی: مقدار.
+        """
         return self.dir / f"p_{username.lower()}"
 
     def path(self, username, key):
@@ -100,4 +110,8 @@ class Files:
         return out
 
     def total_bytes(self):
+        """تابعِ «total bytes»
+
+        خروجی: sum(…).
+        """
         return sum(p.stat().st_size for p in self.dir.glob("*/*") if p.suffix in TYPES) if self.dir.is_dir() else 0

@@ -1,4 +1,7 @@
-"""Outbound HTTP for the Growth Engine: the one place that knows how to talk to a stranger's website.
+"""HTTP خروجیِ امنِ موتورِ رشد: تنها جایی که می‌داند با وب‌سایتِ غریبه چطور حرف بزند (ضدِ SSRF،
+egress، محدودیتِ اندازه).
+
+Outbound HTTP for the Growth Engine: the one place that knows how to talk to a stranger's website.
 
 Everything that reaches out to a lead's own site (contact extraction, form analysis, form
 submission) goes through ``SafeFetcher``. It enforces, in this order, for every request and every
@@ -80,6 +83,10 @@ ROBOTS_MAX_BYTES = 500_000
 
 @dataclass
 class FetchResult:
+    """ساختارِ دادهٔ «FetchResult» (dataclass)
+
+    متدها: ok, label.
+    """
     url: str
     final_url: str = ""
     status: int = 0  # HTTP status; 0 = no response
@@ -96,10 +103,18 @@ class FetchResult:
 
     @property
     def ok(self) -> bool:
+        """ویژگیِ محاسبه‌شدهٔ «ok» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: bool.
+        """
         return self.outcome == OK
 
     @property
     def label(self) -> str:
+        """ویژگیِ محاسبه‌شدهٔ «label» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: str.
+        """
         return self.error or OUTCOME_LABELS.get(self.outcome, self.outcome)
 
 
@@ -124,11 +139,19 @@ class DomainThrottle:
     """Minimum spacing between requests to one host, safe across threads (the slot is reserved under a lock)."""
 
     def __init__(self, clock: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: clock=time.monotonic, sleep=time.sleep.
+        """
         self._clock, self._sleep = clock, sleep
         self._next_free: dict[str, float] = {}
         self._lock = threading.Lock()
 
     def wait(self, host: str, delay: float) -> float:
+        """انتظار (متدِ «wait»)
+
+        ورودی: host, delay؛ خروجی: float.
+        """
         if delay <= 0:
             return 0.0
         with self._lock:
@@ -145,12 +168,20 @@ GLOBAL_THROTTLE = DomainThrottle()
 
 
 def default_resolver(host: str, port: int) -> list[str]:
+    """مقدارِ پیش‌فرضِ «resolver»
+
+    ورودی: host, port؛ خروجی: list[str].
+    """
     infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     addresses = list(dict.fromkeys(info[4][0] for info in infos))
     return sorted(addresses, key=lambda a: ":" in a)  # IPv4 first: the server may have no IPv6 route
 
 
 def is_public_ip(address: str) -> bool:
+    """بررسیِ اینکه «public ip» (خروجی True/False)
+
+    ورودی: address؛ خروجی: bool.
+    """
     ip = ipaddress.ip_address(address)
     if ip.version == 6 and ip.ipv4_mapped:
         ip = ip.ipv4_mapped
@@ -158,7 +189,15 @@ def is_public_ip(address: str) -> bool:
 
 
 def _same_site(a: str, b: str) -> bool:
+    """تابعِ «same site»
+
+    ورودی: a, b؛ خروجی: bool.
+    """
     def key(u: str) -> str:
+        """تابعِ «key»
+
+        ورودی: u؛ خروجی: str.
+        """
         host = (urlsplit(u).hostname or "").lower()
         return host[4:] if host.startswith("www.") else host
 
@@ -166,6 +205,11 @@ def _same_site(a: str, b: str) -> bool:
 
 
 def _detect_charset(content_type: str, head: bytes) -> str:
+    """تشخیصِ «charset»
+
+    ورودی: content_type, head؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: _decode.
+    """
     match = re.search(r"charset=([\w-]+)", content_type or "", re.I) or re.search(rb"charset=[\"']?([\w-]+)", head[:3000], re.I)
     if match:
         name = match.group(1)
@@ -178,11 +222,20 @@ def _detect_charset(content_type: str, head: bytes) -> str:
 
 
 def _decode(body: bytes, content_type: str) -> str:
+    """رمزگشایی (متدِ «decode»)
+
+    ورودی: body, content_type؛ خروجی: str.
+    فراخوانی می‌کند: _detect_charset.
+    """
     return body.decode(_detect_charset(content_type, body), errors="replace")
 
 
 @dataclass
 class _Target:
+    """ساختارِ دادهٔ «_Target» (dataclass)
+
+    متدها: proxied, request_url, host_header.
+    """
     scheme: str
     host: str
     port: int
@@ -193,10 +246,18 @@ class _Target:
 
     @property
     def proxied(self) -> bool:
+        """ویژگیِ محاسبه‌شدهٔ «proxied» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: bool.
+        """
         return bool(self.service)
 
     @property
     def request_url(self) -> str:
+        """ویژگیِ محاسبه‌شدهٔ «request url» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: str.
+        """
         if self.proxied:                      # the proxy resolves the name and connects; there is no address of ours to pin
             return f"{self.scheme}://{self.host}:{self.port}{self.path_query}"
         ip = f"[{self.ip}]" if ":" in self.ip else self.ip
@@ -204,12 +265,21 @@ class _Target:
 
     @property
     def host_header(self) -> str:
+        """ویژگیِ محاسبه‌شدهٔ «host header» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: str.
+        """
         default = 443 if self.scheme == "https" else 80
         return self.host if self.port == default else f"{self.host}:{self.port}"
 
 
 class _Refused(Exception):
+    """استثناءِ «_Refused»"""
     def __init__(self, outcome: str, message: str = ""):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: outcome, message=''.
+        """
         self.outcome, self.message = outcome, message
 
 
@@ -228,6 +298,10 @@ class SafeFetcher:
         sleep: Callable[[float], None] = time.sleep,
         respect_robots: bool = True,
     ):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: resolver=None, transport=None, throttle=None, sleep=time.sleep, respect_robots=True.
+        """
         self._resolver = resolver or default_resolver
         self._transport = transport
         self._throttle = throttle or GLOBAL_THROTTLE
@@ -239,12 +313,22 @@ class SafeFetcher:
 
     # ------------------------------------------------------------------ plumbing
     def __enter__(self):
+        """ورود به بلوکِ with"""
         return self
 
     def __exit__(self, *exc):
+        """خروج از بلوکِ with (آزادسازی)
+
+        ورودی: *exc.
+        فراخوانی می‌کند: self.close.
+        """
         self.close()
 
     def close(self) -> None:
+        """بستن (متدِ «close»)
+
+        خروجی: None.
+        """
         if self._client is not None:
             self._client.close()
             self._client = None
@@ -253,9 +337,22 @@ class SafeFetcher:
         self._egress_clients = {}
 
     def _timeout(self) -> httpx.Timeout:
+        """تابعِ «timeout»
+
+        خروجی: httpx.Timeout.
+        اثر جانبی: درخواستِ شبکه (HTTP).
+        فراخوانی‌شده از: متدهای همین کلاس: _http, _egress_client.
+        """
         return httpx.Timeout(conf.get("HTTP_READ_TIMEOUT"), connect=conf.get("HTTP_CONNECT_TIMEOUT"))
 
     def _http(self) -> httpx.Client:
+        """تابعِ «http»
+
+        خروجی: httpx.Client.
+        اثر جانبی: درخواستِ شبکه (HTTP).
+        فراخوانی می‌کند: self._timeout.
+        فراخوانی‌شده از: متدهای همین کلاس: _send.
+        """
         if self._client is None:
             self._client = httpx.Client(
                 transport=self._transport or httpx.HTTPTransport(retries=0), timeout=self._timeout(), follow_redirects=False, verify=True
@@ -274,6 +371,12 @@ class SafeFetcher:
         return route if route.proxied else None
 
     def _egress_client(self, target: "_Target") -> httpx.Client:
+        """تابعِ «egress client»
+
+        ورودی: target؛ خروجی: httpx.Client.
+        فراخوانی می‌کند: self._timeout.
+        فراخوانی‌شده از: متدهای همین کلاس: _send.
+        """
         route = egress.route_for(target.service)
         key = (route.service, route.proxy_id, route.public())
         client = self._egress_clients.get(key)
@@ -282,6 +385,14 @@ class SafeFetcher:
         return client
 
     def _prepare(self, url: str) -> _Target:
+        """نشانی را برای واکشیِ امن آماده می‌کند: فقط http/https، تفکیکِ IP عمومی از داخلی (جلوگیری از
+        SSRF) و مسیرِ خروجیِ egress؛ ناامن ⇒ _Refused.
+
+        ورودی: url؛ خروجی: _Target.
+        خطا: _Refused.
+        فراخوانی می‌کند: self._egress_route, is_public_ip.
+        فراخوانی‌شده از: متدهای همین کلاس: get_api, post_form, _fetch.
+        """
         try:
             parts = urlsplit(url)
             port = parts.port
@@ -320,6 +431,11 @@ class SafeFetcher:
         return _Target(scheme=scheme, host=host, port=port, ip=addresses[0], path_query=path_query)
 
     def _headers(self, target: _Target, *, referer: str | None = None, extra: Mapping | None = None) -> dict:
+        """تابعِ «headers»
+
+        ورودی: target, referer=None, extra=None؛ خروجی: dict.
+        فراخوانی‌شده از: متدهای همین کلاس: _send.
+        """
         headers = {
             "Host": target.host_header,
             "User-Agent": conf.get("HTTP_USER_AGENT"),
@@ -394,6 +510,13 @@ class SafeFetcher:
         self, target: _Target, *, html_only: bool, max_bytes: int, extra_headers: Mapping | None = None,
         delay: float | None = None, retries: int | None = None, backoff: Sequence[float] | None = None,
     ) -> FetchResult:
+        """یک GET با چند تلاش، محدودیتِ اندازه و فقط-HTML اختیاری انجام می‌دهد.
+
+        ورودی: target, html_only, max_bytes, extra_headers=None, delay=None, retries=None, backoff=None؛
+        خروجی: FetchResult.
+        فراخوانی می‌کند: self._send.
+        فراخوانی‌شده از: متدهای همین کلاس: get_api, _fetch.
+        """
         retries = int(conf.get("HTTP_RETRIES") if retries is None else retries)
         backoff = tuple(backoff or _BACKOFF)
         attempt = 0
@@ -430,6 +553,12 @@ class SafeFetcher:
         return parser.can_fetch(token, path) and parser.can_fetch("*", path), state
 
     def _load_robots(self, robots_url: str) -> tuple[robotparser.RobotFileParser | None, str]:
+        """بارگذاریِ «robots»
+
+        ورودی: robots_url؛ خروجی: tuple[robotparser.RobotFileParser | None, str].
+        فراخوانی می‌کند: self._fetch.
+        فراخوانی‌شده از: متدهای همین کلاس: robots_allows.
+        """
         result = self._fetch(robots_url, check_robots=False, html_only=False, max_bytes=ROBOTS_MAX_BYTES)
         status = result.status
         if result.outcome in (SSRF_BLOCKED, BLOCKED_PORT, BAD_URL, DNS_ERROR):
@@ -513,6 +642,12 @@ class SafeFetcher:
 
     # ------------------------------------------------------------------ the redirect loop
     def _fetch(self, url: str, *, check_robots: bool, html_only: bool, max_bytes: int) -> FetchResult:
+        """واکشیِ کاملِ یک نشانی: آماده‌سازیِ امن، robots.txt، GET و ساختِ FetchResult.
+
+        ورودی: url, check_robots, html_only, max_bytes؛ خروجی: FetchResult.
+        فراخوانی می‌کند: self._get_with_retries, self._prepare, self.robots_allows, _same_site.
+        فراخوانی‌شده از: متدهای همین کلاس: _load_robots, get_page, post_form.
+        """
         redirects: list[str] = []
         current = url
         origin = url

@@ -68,6 +68,10 @@ def rebrand_text(text, old_hex):
     rgb = tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 
     def rgba(m):
+        """تابعِ «rgba»
+
+        ورودی: m؛ خروجی: m.group(…) | مقدار.
+        """
         if (int(m.group(1)), int(m.group(2)), int(m.group(3))) == rgb:
             return 'color-mix(in srgb,var(--brand) %d%%,transparent)' % round(float(m.group(4)) * 100)
         return m.group(0)
@@ -76,6 +80,13 @@ def rebrand_text(text, old_hex):
 
 
 def root_vars(key, rebrand=False, brand=None):
+    """تابعِ «root vars»
+
+    ورودی: key, rebrand=False, brand=None؛ خروجی: مقدار.
+    فراخوانی می‌کند: tokens_of, rebrand_text.
+    فراخوانی‌شده از: همین فایل: style_css؛ فایل‌های دیگر: projects/design_sources_api.py,
+    projects/builder/ai_context.py.
+    """
     toks = tokens_of(key)
     primary = STYLES[key]['theme']['colors']['primary']
     if rebrand:

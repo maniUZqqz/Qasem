@@ -1,4 +1,6 @@
-"""Caller ID from NM's OWN data only.
+"""شناساییِ تماس‌گیرنده فقط از دادهٔ خودِ NM.
+
+Caller ID from NM's OWN data only.
 
 Sources (all read-only): store customers, sales prospects, website leads, Growth Engine leads (when that app is
 installed), earlier calls / SMS through paired phones, and contacts the user chose to sync from the phone.
@@ -23,16 +25,31 @@ PRIORITY = ["customer", "prospect", "growth_lead", "lead", "synced_contact", "pr
 
 
 def register_source(fn):
+    """ثبتِ «source»
+
+    ورودی: fn؛ خروجی: fn.
+    فراخوانی‌شده از: فایل‌های دیگر: mobile/api.py؛ آزمون‌ها.
+    """
     if fn not in _EXTRA_SOURCES:
         _EXTRA_SOURCES.append(fn)
     return fn
 
 
 def _same(raw, k) -> bool:
+    """تابعِ «same»
+
+    ورودی: raw, k؛ خروجی: bool.
+    """
     return bool(raw) and phone.key(raw) == k
 
 
 def _customers(user, norm, k):
+    """تابعِ «customers»
+
+    ورودی: user, norm, k؛ خروجی: out.
+    مدل‌ها ⇐ خواندن: Customer.
+    فراخوانی می‌کند: _same.
+    """
     from apps.customers.models import Customer
 
     from .products import scope_stores
@@ -47,6 +64,12 @@ def _customers(user, norm, k):
 
 
 def _prospects(user, norm, k):
+    """تابعِ «prospects»
+
+    ورودی: user, norm, k؛ خروجی: out.
+    مدل‌ها ⇐ خواندن: Prospect.
+    فراخوانی می‌کند: _same.
+    """
     from apps.customers.outreach import Prospect
 
     from .products import scope_stores
@@ -61,6 +84,12 @@ def _prospects(user, norm, k):
 
 
 def _website_leads(user, norm, k):
+    """تابعِ «website leads»
+
+    ورودی: user, norm, k؛ خروجی: out.
+    مدل‌ها ⇐ خواندن: Lead.
+    فراخوانی می‌کند: _same.
+    """
     from apps.marketing.models import Lead
 
     out = []
@@ -88,6 +117,11 @@ def _growth_leads(user, norm, k):
 
 
 def _synced_contacts(user, norm, k):
+    """تابعِ «synced contacts»
+
+    ورودی: user, norm, k؛ خروجی: list.
+    مدل‌ها ⇐ خواندن: MobileContact.
+    """
     from .models import MobileContact
 
     return [{"source": "synced_contact", "name": c.name, "detail": "مخاطبِ همگام‌شده از گوشی", "store": "", "id": c.pk,
@@ -96,6 +130,12 @@ def _synced_contacts(user, norm, k):
 
 
 def _history(norm):
+    """تابعِ «history»
+
+    ورودی: norm؛ خروجی: dict(calls, sms_out, sms_in, last_call_at, _last_name).
+    مدل‌ها ⇐ خواندن: MobileCall، SmsMessage، SmsInbound.
+    فراخوانی‌شده از: همین فایل: lookup.
+    """
     from .models import MobileCall, SmsInbound, SmsMessage
 
     calls = MobileCall.objects.filter(number=norm)
@@ -110,6 +150,11 @@ def _history(norm):
 
 
 def lookup(user, number) -> dict:
+    """شناساییِ تماس‌گیرنده فقط از دادهٔ NM (مشتری، تماس و پیامکِ قبلی)؛ دیکشنریِ نتیجه.
+
+    ورودی: user, number؛ خروجی: dict.
+    فراخوانی می‌کند: _history.
+    """
     norm = phone.normalize(number)
     k = phone.key(norm)
     matches = []
@@ -141,4 +186,10 @@ def lookup(user, number) -> dict:
 
 
 def display_for(user, number) -> str:
+    """تابعِ «display for»
+
+    ورودی: user, number؛ خروجی: str.
+    فراخوانی می‌کند: lookup.
+    فراخوانی‌شده از: فایل‌های دیگر: mobile/calls.py.
+    """
     return lookup(user, number).get("display") or ""

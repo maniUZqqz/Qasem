@@ -1,4 +1,6 @@
-"""Comments and likers of a post: from the JSON a post page carries inside its HTML, and from Instagram's own replies
+"""نظرها و لایک‌کننده‌های یک پست: از JSONِ داخلِ HTML پست و از پاسخ‌های خودِ اینستاگرام.
+
+Comments and likers of a post: from the JSON a post page carries inside its HTML, and from Instagram's own replies
 when more are asked for. Pure functions, no browser."""
 import json
 import re
@@ -22,6 +24,11 @@ def docs_from_html(html):
 
 
 def comment_of(node):
+    """تابعِ «comment of»
+
+    ورودی: node؛ خروجی: dict(id, user, user_id, verified, avatar, text, at…).
+    فراخوانی‌شده از: همین فایل: comments_from_docs.
+    """
     who = node.get("user") if isinstance(node.get("user"), dict) else {}
     return {"id": str(node.get("pk") or ""), "user": who.get("username") or "", "user_id": str(who.get("pk") or who.get("id") or ""),
             "verified": bool(who.get("is_verified")), "avatar": who.get("profile_pic_url"), "text": node.get("text") or "",
@@ -58,6 +65,11 @@ def comment_paging(docs):
 
 
 def liker_of(user):
+    """تابعِ «liker of»
+
+    ورودی: user؛ خروجی: dict(username, full_name, id, private, verified, avatar, story_at).
+    فراخوانی‌شده از: همین فایل: likers_from_api.
+    """
     return {"username": user.get("username") or "", "full_name": user.get("full_name") or "", "id": str(user.get("pk") or user.get("id") or ""),
             "private": bool(user.get("is_private")), "verified": bool(user.get("is_verified")),
             "avatar": user.get("profile_pic_url"), "story_at": user.get("latest_reel_media") if isinstance(user.get("latest_reel_media"), int) and user.get("latest_reel_media") else None}

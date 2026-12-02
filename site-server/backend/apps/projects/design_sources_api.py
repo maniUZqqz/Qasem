@@ -25,6 +25,10 @@ FILTER_COLS = ('type', 'status', 'rtl', 'stack', 'category', 'file', 'skill', 's
 
 
 def _int(v, d):
+    """تابعِ «int»
+
+    ورودی: v, d؛ خروجی: d | int(…).
+    """
     try:
         return int(v)
     except (TypeError, ValueError):
@@ -32,6 +36,10 @@ def _int(v, d):
 
 
 def _trim(row: dict, limit: int = TRIM, drop=()) -> dict:
+    """کوتاه‌کردن (متدِ «trim»)
+
+    ورودی: row, limit=TRIM, drop=()؛ خروجی: dict.
+    """
     out = {}
     for k, v in row.items():
         if k in drop:
@@ -41,6 +49,11 @@ def _trim(row: dict, limit: int = TRIM, drop=()) -> dict:
 
 
 def _site_style(style_id: str):
+    """تابعِ «site style»
+
+    ورودی: style_id؛ خروجی: dict(key, label, source, group, primary, bg, text) | None.
+    فراخوانی‌شده از: همین فایل: _decorate.
+    """
     key = S.style_key_for(style_id)
     if not key:
         return None
@@ -50,11 +63,21 @@ def _site_style(style_id: str):
 
 
 def _font_fa(key: str) -> dict:
+    """تابعِ «font fa»
+
+    ورودی: key؛ خروجی: dict.
+    """
     f = T.FONTS.get(key) or {}
     return {'key': key, 'label': f.get('label', key), 'family': f.get('family', '')}
 
 
 def _decorate(kind: str, row: dict) -> dict:
+    """تابعِ «decorate»
+
+    ورودی: kind, row؛ خروجی: dict.
+    فراخوانی می‌کند: _trim, _site_style, _font_fa.
+    فراخوانی‌شده از: همین فایل: sources_kind.
+    """
     out = _trim(row, 520, drop=('text',) if kind == 'docs' else ())
     if kind == 'docs':
         out['snippet'] = re.sub(r'\s+', ' ', row.get('text', ''))[:260]
@@ -74,6 +97,10 @@ def _decorate(kind: str, row: dict) -> dict:
 
 
 def _styles_extra(row):
+    """تابعِ «styles extra»
+
+    ورودی: row؛ خروجی: ' '.join(…) | str.
+    """
     key = S.style_key_for(row.get('id', ''))
     if not key:
         return ''
@@ -82,6 +109,11 @@ def _styles_extra(row):
 
 
 def _facets(kind: str, where: dict, q: str, extra) -> dict:
+    """تابعِ «facets»
+
+    ورودی: kind, where, q, extra؛ خروجی: dict.
+    فراخوانی‌شده از: همین فایل: sources_kind.
+    """
     out = {}
     for col in FACET_COLS.get(kind, ()):
         counts = {}
@@ -106,6 +138,12 @@ def _c21_summary(c21: list) -> dict:
 
 @studio_api('GET')
 def sources_index(request):
+    """تابعِ «sources index»
+
+    مسیر: GET /api/v1/studio/design-sources/.
+    ورودی: request؛ خروجی: Response(…).
+    فراخوانی می‌کند: _c21_summary.
+    """
     info = uiux.attribution()
     kinds = [{'key': k, 'label': uiux.KIND_FA[k][0], 'desc': uiux.KIND_FA[k][1], 'count': info['counts'][k]} for k in uiux.KINDS]
     gen = sum(1 for st in S.STYLES.values() if st.get('source') == 'generated')
@@ -122,6 +160,12 @@ def sources_index(request):
 
 @studio_api('GET')
 def sources_kind(request, kind):
+    """جست‌وجو/فهرستِ یک نوعِ دادهٔ منبع‌های طراحی (سبک، پالت، قلم، …) با facet و صفحه‌بندی.
+
+    مسیر: GET /api/v1/studio/design-sources/<slug:kind>/.
+    ورودی: request, kind؛ خروجی: Response(…) | bad(…).
+    فراخوانی می‌کند: _int, _facets, _decorate.
+    """
     if kind not in uiux.KINDS:
         return bad('نوعِ ناشناخته', code=404)
     q = request.query_params
@@ -147,6 +191,11 @@ def sources_kind(request, kind):
 
 @studio_api('GET')
 def sources_doc(request):
+    """تابعِ «sources doc»
+
+    مسیر: GET /api/v1/studio/design-sources/docs/read/.
+    ورودی: request؛ خروجی: Response(…) | bad(…).
+    """
     path = (request.query_params.get('path') or '')[:200]
     row = uiux.by_id('docs', 'path', path)
     if not row:
@@ -155,6 +204,12 @@ def sources_doc(request):
 
 
 def _tokens_payload(key: str, full: bool = True) -> dict:
+    """محتوایِ «tokens»
+
+    ورودی: key, full=True؛ خروجی: dict.
+    فراخوانی می‌کند: _font_fa.
+    فراخوانی‌شده از: همین فایل: sources_tokens.
+    """
     st = S.STYLES[key]
     th = st['theme']
     out = {'key': key, 'label': st['label'], 'en': st['en'], 'mood': st['mood'], 'group': st.get('group', ''), 'source': st.get('source', 'hand'),
@@ -168,6 +223,13 @@ def _tokens_payload(key: str, full: bool = True) -> dict:
 
 @studio_api('GET')
 def sources_tokens(request, key=None):
+    """تابعِ «sources tokens»
+
+    مسیر: GET /api/v1/studio/design-sources/tokens/ ؛ GET
+    /api/v1/studio/design-sources/tokens/<str:key>/.
+    ورودی: request, key=None؛ خروجی: Response(…) | bad(…).
+    فراخوانی می‌کند: _tokens_payload.
+    """
     if key is None:
         return Response({'count': len(S.ORDER), 'items': [_tokens_payload(k, full=False) for k in S.ORDER]})
     if key not in S.STYLES:
@@ -177,6 +239,11 @@ def sources_tokens(request, key=None):
 
 @studio_api('GET')
 def sources_recommend(request):
+    """پیشنهادِ «sources»
+
+    مسیر: GET /api/v1/studio/design-sources/recommend/.
+    ورودی: request؛ خروجی: Response(…).
+    """
     brief = (request.query_params.get('brief') or '')[:600]
     kind = request.query_params.get('kind') or 'home'
     style = request.query_params.get('style') or ''

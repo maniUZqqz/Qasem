@@ -14,6 +14,11 @@ from .whatsapp import WhatsAppAdapter
 
 
 def _registry() -> dict[str, type[Adapter]]:
+    """تابعِ «registry»
+
+    خروجی: dict[str, type[Adapter]].
+    فراخوانی‌شده از: همین فایل: adapter_class, by_slug.
+    """
     from .sms import SmsAdapter
     from .webchat import WebchatAdapter
 
@@ -27,10 +32,23 @@ def _registry() -> dict[str, type[Adapter]]:
 
 
 def adapter_class(key: str) -> type[Adapter] | None:
+    """تابعِ «adapter class»
+
+    ورودی: key؛ خروجی: type[Adapter] | None.
+    فراخوانی می‌کند: _registry.
+    فراخوانی‌شده از: همین فایل: for_connection؛ فایل‌های دیگر: egress/signals.py,
+    inbox/views_channels.py, inbox/dispatch.py؛ آزمون‌ها.
+    """
     return _registry().get((key or "").upper())
 
 
 def by_slug(slug: str) -> type[Adapter] | None:
+    """تابعِ «by slug»
+
+    ورودی: slug؛ خروجی: type[Adapter] | None.
+    فراخوانی می‌کند: _registry.
+    فراخوانی‌شده از: فایل‌های دیگر: inbox/views_channels.py.
+    """
     for cls in _registry().values():
         if cls.slug == slug:
             return cls
@@ -38,5 +56,11 @@ def by_slug(slug: str) -> type[Adapter] | None:
 
 
 def for_connection(connection) -> Adapter | None:
+    """تابعِ «for connection»
+
+    ورودی: connection؛ خروجی: Adapter | None.
+    فراخوانی می‌کند: adapter_class.
+    فراخوانی‌شده از: آزمون‌ها.
+    """
     cls = adapter_class(connection.kind)
     return cls(connection) if cls else None

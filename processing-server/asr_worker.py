@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Speech to text with faster-whisper on the GPU. Runs INSIDE the `asr` environment (venvs/asr), started by asr_jobs.py.
+"""کارگرِ گفتار به متن با faster-whisper؛ داخلِ محیطِ asr اجرا می‌شود و asr_jobs.py آن را شروع
+می‌کند.
+
+Speech to text with faster-whisper on the GPU. Runs INSIDE the `asr` environment (venvs/asr), started by asr_jobs.py.
 
     asr_worker.py --check                         exit 0 when CTranslate2 sees a CUDA device (prints what it found)
     asr_worker.py --audio in.wav --model-dir DIR --out result.json [--language fa] [--word-timestamps 1] [--device auto]
@@ -39,6 +42,11 @@ def add_cuda_dlls():
 
 
 def check():
+    """بررسی (متدِ «check»)
+
+    خروجی: int.
+    فراخوانی می‌کند: add_cuda_dlls.
+    """
     add_cuda_dlls()
     try:
         import ctranslate2
@@ -52,6 +60,12 @@ def check():
 
 
 def transcribe(args):
+    """رونویسی یک فایلِ صوتی با CTranslate2 (GPU) و نوشتنِ خروجی؛ کدِ خروج.
+
+    ورودی: args؛ خروجی: int.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: add_cuda_dlls.
+    """
     add_cuda_dlls()
     from faster_whisper import WhisperModel
     import ctranslate2
@@ -100,6 +114,11 @@ def transcribe(args):
 
 
 def main(argv=None):
+    """تابعِ «main»
+
+    ورودی: argv=None؛ خروجی: transcribe(…) | check(…).
+    فراخوانی می‌کند: transcribe, check.
+    """
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--audio")

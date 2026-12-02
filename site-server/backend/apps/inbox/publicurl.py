@@ -1,4 +1,6 @@
-"""The address the outside world reaches this site at.
+"""نشانیِ عمومی که دنیای بیرون با آن به این سایت می‌رسد (برای وب‌هوک‌ها و لینک‌ها).
+
+The address the outside world reaches this site at.
 
 Three things we hand out are absolute URLs that *another party* must be able to
 open: the one-line widget snippet (`<script src=...>` on the shop's own website),
@@ -76,6 +78,10 @@ def clean(raw) -> str:
 
 
 def host_of(url: str) -> str:
+    """تابعِ «host of»
+
+    ورودی: url؛ خروجی: str.
+    """
     try:
         return (urlsplit(url).hostname or "").lower()
     except ValueError:
@@ -83,10 +89,22 @@ def host_of(url: str) -> str:
 
 
 def is_local(url: str) -> bool:
+    """بررسیِ اینکه «local» (خروجی True/False)
+
+    ورودی: url؛ خروجی: bool.
+    فراخوانی می‌کند: host_of.
+    """
     return host_of(url) in LOCAL_HOSTS
 
 
 def is_secure(url: str) -> bool:
+    """بررسیِ اینکه «secure» (خروجی True/False)
+
+    ورودی: url؛ خروجی: bool.
+    فراخوانی می‌کند: is_local.
+    فراخوانی‌شده از: همین فایل: resolve؛ فایل‌های دیگر: panel/management/commands/nm_domain.py,
+    accounts/views.py؛ آزمون‌ها.
+    """
     return url.lower().startswith("https://") and not is_local(url)
 
 
@@ -100,6 +118,12 @@ def warning_for(url: str) -> str:
 
 
 def _site_wide() -> str:
+    """تابعِ «site wide»
+
+    خروجی: str.
+    فراخوانی می‌کند: clean.
+    فراخوانی‌شده از: همین فایل: resolve.
+    """
     try:
         raw = (getattr(settings, "UPMARKET_PUBLISHING", {}) or {}).get("PUBLIC_BASE_URL", "")
         return clean(raw)

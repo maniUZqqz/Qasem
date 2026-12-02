@@ -1,4 +1,7 @@
-"""OpenStreetMap through the Overpass API (free, ODbL-licensed data; attribution is required and shown in the panel).
+"""ارائه‌دهندهٔ کشف از OpenStreetMap با Overpass (داده با مجوز ODbL؛ ذکرِ منبع لازم است و در پنل
+نشان داده می‌شود).
+
+OpenStreetMap through the Overpass API (free, ODbL-licensed data; attribution is required and shown in the panel).
 
 What it does: one Overpass query per run - "every object tagged as <preset> inside <city>" - then keeps the objects that carry
 a name (and, by default, at least one way to reach the business). It reads only what the mapper wrote in the tags: website,
@@ -61,6 +64,10 @@ def build_query(tags: list[tuple[str, str]], place: dict, limit: int, *, use_are
 
 
 def _first(tags: dict, names: tuple[str, ...]) -> list[str]:
+    """تابعِ «first»
+
+    ورودی: tags, names؛ خروجی: list[str].
+    """
     out: list[str] = []
     for name in names:
         out.extend(split_multi(tags.get(name)))
@@ -68,6 +75,10 @@ def _first(tags: dict, names: tuple[str, ...]) -> list[str]:
 
 
 def _address(tags: dict) -> str:
+    """تابعِ «address»
+
+    ورودی: tags؛ خروجی: str.
+    """
     parts = []
     street = tags.get("addr:street")
     if street:
@@ -80,6 +91,11 @@ def _address(tags: dict) -> str:
 
 
 def parse_elements(elements: list, *, category_label: str, city: str) -> list[Candidate]:
+    """عنصرهای Overpass را به Candidate با برچسبِ دسته و شهر تبدیل می‌کند.
+
+    ورودی: elements, category_label, city؛ خروجی: list[Candidate].
+    فراخوانی می‌کند: _first, _address.
+    """
     out: list[Candidate] = []
     for element in elements:
         if not isinstance(element, dict):
@@ -107,6 +123,10 @@ def parse_elements(elements: list, *, category_label: str, city: str) -> list[Ca
 
 
 class OsmProvider(SearchProvider):
+    """ارائه‌دهندهٔ کشف از OpenStreetMap: دسته‌ها، نقاطِ پایانی و پرس‌وجوی Overpass.
+
+    متدها: settings_schema, categories, endpoints, fetch, _query.
+    """
     key = "osm"
     label = "نقشهٔ آزاد (OpenStreetMap)"
     description = "فروشگاه‌های ثبت‌شده روی نقشه در یک شهر، با وب‌سایت، تلفن، ایمیل و پیج‌هایی که نقشه‌کش‌ها نوشته‌اند. رایگان و بی‌نیاز از کلید."
@@ -118,6 +138,10 @@ class OsmProvider(SearchProvider):
     source_provider = "osm_overpass"
 
     def settings_schema(self) -> list[dict]:
+        """تابعِ «settings schema»
+
+        خروجی: list[dict].
+        """
         return [
             {"name": "overpass_endpoints", "label": "سرورهای Overpass (هر خط یک نشانی؛ به ترتیب امتحان می‌شود)", "type": "lines",
              "default": list(DEFAULT_ENDPOINTS), "help": "اگر سرورِ اصلی شلوغ بود، آینهٔ دیگری اینجا اضافه کنید."},
@@ -126,15 +150,29 @@ class OsmProvider(SearchProvider):
         ]
 
     def categories(self) -> list[dict]:
+        """تابعِ «categories»
+
+        خروجی: list[dict].
+        """
         return categories.listing()
 
     def endpoints(self, settings: dict) -> list[str]:
+        """تابعِ «endpoints»
+
+        ورودی: settings؛ خروجی: list[str].
+        """
         raw = (settings or {}).get("overpass_endpoints") or DEFAULT_ENDPOINTS
         urls = [validate_url(str(u).strip()) for u in raw if str(u).strip()]
         return urls or list(DEFAULT_ENDPOINTS)
 
     # ------------------------------------------------------------------ fetch
     def fetch(self, query: SearchQuery, ctx: ProviderContext) -> list[Candidate]:
+        """دستهٔ انتخاب‌شده را به برچسب‌های OSM تبدیل و جست‌وجو می‌کند؛ دستهٔ نامعتبر ⇒ ProviderError.
+
+        ورودی: query, ctx؛ خروجی: list[Candidate].
+        خطا: ProviderError.
+        فراخوانی می‌کند: self._query, parse_elements, area_id.
+        """
         tags = categories.tags_of(query.category)
         if tags is None:
             raise ProviderError("bad_category", "دسته‌ای که انتخاب کرده‌اید شناخته نشد.")
@@ -161,6 +199,13 @@ class OsmProvider(SearchProvider):
         return unique[: query.max_results]
 
     def _query(self, ctx: ProviderContext, tags, place, limit, *, use_area: bool) -> list:
+        """پرس‌وجوی Overpass برای برچسب‌ها و مکان (با/بدونِ ناحیه) را اجرا می‌کند.
+
+        ورودی: ctx, tags, place, limit, use_area؛ خروجی: list.
+        خطا: ProviderError.
+        فراخوانی می‌کند: build_query, self.endpoints.
+        فراخوانی‌شده از: متدهای همین کلاس: fetch.
+        """
         if ctx.cancelled():
             raise ProviderError("cancelled", "متوقف شد.")
         ql = build_query(tags, place, limit, use_area=use_area)

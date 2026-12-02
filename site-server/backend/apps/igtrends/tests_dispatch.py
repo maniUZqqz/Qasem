@@ -20,6 +20,7 @@ TMP = tempfile.mkdtemp(prefix="nm-igtrends-dispatch-")
 
 
 def report(**kw):
+    """تابعِ کمکیِ آزمون: تابعِ «report»"""
     rep = {"ready": False, "problem": None, "state": "up", "step": "", "signed_in": False, "account": "", "url": "http://127.0.0.1:8791/",
            "open_with": "Open-Abagram.bat", "error": "", "proxy": ""}
     rep.update(kw)
@@ -27,6 +28,7 @@ def report(**kw):
 
 
 def node(name="home-gpu", online=True, rep=None, instagram=True, **caps):
+    """تابعِ کمکیِ آزمون: تابعِ «node»"""
     c = {"agent": "2.11", "kinds": ["echo"]}              # agent 2.11 advertises the job kinds it has handlers for (caps["kinds"])
     if instagram:
         c["instagram"] = True
@@ -38,7 +40,9 @@ def node(name="home-gpu", online=True, rep=None, instagram=True, **caps):
 
 
 class StatusTests(TestCase):
+    """مجموعه آزمون‌های «StatusTests» (6 تست)"""
     def test_every_state_has_a_clear_persian_instruction(self):
+        """آزمون: «every state has a clear persian instruction»"""
         self.assertEqual(status.node_status()["problem"], "no_node")
         old = node("old-node", instagram=False)
         s = status.node_status()
@@ -78,6 +82,7 @@ class StatusTests(TestCase):
         self.assertEqual(s["message"], "")
 
     def test_an_offline_node_can_still_queue(self):
+        """آزمون: «an offline node can still queue»"""
         node(online=False, rep=report(ready=True))
         s = status.node_status()
         self.assertEqual(s["problem"], "node_offline")
@@ -85,11 +90,13 @@ class StatusTests(TestCase):
         self.assertFalse(s["ready"])
 
     def test_the_best_node_is_the_ready_one(self):
+        """آزمون: «the best node is the ready one»"""
         node("a-node", rep=report(problem="not_signed_in"))
         node("b-node", rep=report(ready=True))
         self.assertEqual(status.node_status()["node"]["name"], "b-node")
 
     def test_the_site_routes_the_kind_to_the_instagram_capability(self):
+        """آزمون: «the site routes the kind to the instagram capability»"""
         self.assertEqual(capability_for("ig.scrape"), "instagram")
         self.assertEqual(capability_for("ig.health"), "instagram")
         old = node("old-node", instagram=False)
@@ -99,6 +106,9 @@ class StatusTests(TestCase):
         self.assertEqual(SV.claim(good).uid, job.uid)
 
     def test_a_node_whose_install_list_still_installs_abagram_does_not_get_the_reading_but_still_the_health_check(self):
+        """آزمون: «a node whose install list still installs abagram does not get the reading but still the
+        health check»
+        """
         n = node("installing-node", rep=report(problem="installing"))
         n.capabilities = {**n.capabilities, "bootstrap": {"blocked_kinds": {"ig.scrape": "abagram: installing"}}}
         n.save()
@@ -112,6 +122,7 @@ class StatusTests(TestCase):
         self.assertEqual(SV.claim(n).uid, scrape.uid)
 
     def test_an_agent_that_does_not_list_the_kind_never_receives_it(self):
+        """آزمون: «an agent that does not list the kind never receives it»"""
         n = node("listless-node", rep=report(ready=True), kinds=["echo"])
         SV.enqueue("ig.scrape", {"accounts": ["a_b"]}, require_online=False)
         self.assertIsNone(SV.claim(n))
@@ -119,11 +130,14 @@ class StatusTests(TestCase):
 
 @override_settings(NM_DATA_DIR=Path(TMP), IS_TEST=True)
 class RequestScanTests(TestCase):
+    """مجموعه آزمون‌های «RequestScanTests» (5 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.user, self.store = make_store()
         seeds.apply_defaults(self.store)
 
     def test_refusals_carry_the_instruction(self):
+        """آزمون: «refusals carry the instruction»"""
         with self.assertRaises(dispatch.ScanRefused) as cm:
             dispatch.request_scan(self.store)
         self.assertEqual(cm.exception.code, "no_node")
@@ -136,12 +150,14 @@ class RequestScanTests(TestCase):
         self.assertEqual(ComputeJob.objects.filter(kind="ig.scrape").count(), 0)
 
     def test_a_node_without_the_capability_is_node_old(self):
+        """آزمون: «a node without the capability is node old»"""
         node("old-node", instagram=False)
         with self.assertRaises(dispatch.ScanRefused) as cm:
             dispatch.request_scan(self.store)
         self.assertEqual(cm.exception.code, "node_old")
 
     def test_manual_scan_queues_for_an_offline_node_but_auto_does_not(self):
+        """آزمون: «manual scan queues for an offline node but auto does not»"""
         node(online=False, rep=report(ready=True))
         with self.assertRaises(dispatch.ScanRefused):
             dispatch.request_scan(self.store, auto=True)
@@ -151,6 +167,7 @@ class RequestScanTests(TestCase):
         self.assertEqual(job.max_wait_s, dispatch.MAX_WAIT_S)
 
     def test_due_pages_come_never_read_first_then_oldest_and_not_again_too_soon(self):
+        """آزمون: «due pages come never read first then oldest and not again too soon»"""
         IgSeed.objects.filter(store=self.store, kind="account").delete()
         now = timezone.now()
         for name, ago in (("never_a", None), ("old_b", 30), ("older_c", 50), ("fresh_d", 1)):
@@ -162,6 +179,7 @@ class RequestScanTests(TestCase):
         self.assertIn("fresh_d", seeds.due_accounts(self.store, now, force=True))
 
     def test_nothing_due_is_a_clear_refusal(self):
+        """آزمون: «nothing due is a clear refusal»"""
         node(rep=report(ready=True))
         IgSeed.objects.filter(store=self.store, kind="account").update(last_read_at=timezone.now())
         with self.assertRaises(dispatch.ScanRefused) as cm:
@@ -171,7 +189,9 @@ class RequestScanTests(TestCase):
 
 @override_settings(NM_DATA_DIR=Path(TMP), IS_TEST=True)
 class SyncTests(TestCase):
+    """مجموعه آزمون‌های «SyncTests» (10 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.user, self.store = make_store()
         self.node = node(rep=report(ready=True))
         seeds.apply_defaults(self.store)
@@ -179,6 +199,7 @@ class SyncTests(TestCase):
         self.job = ComputeJob.objects.get(uid=self.run.job_uid)
 
     def finish(self, batch, ok=True, meta=None, error=""):
+        """تابعِ کمکیِ آزمون: پایان (متدِ «finish»)"""
         claimed = SV.claim(self.node)
         self.assertEqual(claimed.uid, self.job.uid)
         if batch is not None:
@@ -186,15 +207,18 @@ class SyncTests(TestCase):
         return SV.finish(self.job, self.node, ok, error, meta or {"primary": "ig_batch.json", "report": {"state": "up"}})
 
     def batch(self, **kw):
+        """تابعِ کمکیِ آزمون: دسته‌بندی (متدِ «batch»)"""
         pages = {n: niche_pages()[n] for n in list(niche_pages())[:2]}
         return node_batch(self.store.pk, self.run.pk, pages=pages, **kw)
 
     def test_state_follows_the_job(self):
+        """آزمون: «state follows the job»"""
         self.assertEqual(dispatch.sync_run(self.run).state, "queued")
         SV.claim(self.node)
         self.assertEqual(dispatch.sync_run(IgScanRun.objects.get(pk=self.run.pk)).state, "running")
 
     def test_a_completed_job_is_ingested_once(self):
+        """آزمون: «a completed job is ingested once»"""
         self.finish(self.batch())
         run = dispatch.sync_run(IgScanRun.objects.get(pk=self.run.pk))
         self.assertEqual(run.state, "ok")
@@ -207,6 +231,7 @@ class SyncTests(TestCase):
         self.assertEqual(IgPost.objects.count(), 9)
 
     def test_a_stopped_scan_keeps_what_it_read_and_says_why(self):
+        """آزمون: «a stopped scan keeps what it read and says why»"""
         batch = self.batch(stopped={"code": "challenge", "message": "x"})
         self.finish(batch)
         run = dispatch.sync_run(IgScanRun.objects.get(pk=self.run.pk))
@@ -216,6 +241,7 @@ class SyncTests(TestCase):
         self.assertEqual(run.accounts_read, 2)
 
     def test_a_stop_before_anything_was_read(self):
+        """آزمون: «a stop before anything was read»"""
         empty = node_batch(self.store.pk, self.run.pk, pages={}, stopped={"code": "not_signed_in", "message": "x"})
         self.finish(empty)
         run = dispatch.sync_run(IgScanRun.objects.get(pk=self.run.pk))
@@ -223,6 +249,7 @@ class SyncTests(TestCase):
         self.assertIn("وارد", run.message)
 
     def test_failed_or_cancelled_jobs_fail_the_run(self):
+        """آزمون: «failed or cancelled jobs fail the run»"""
         SV.claim(self.node)
         SV.finish(self.job, self.node, False, "boom happened", {"retryable": False})
         run = dispatch.sync_run(IgScanRun.objects.get(pk=self.run.pk))
@@ -230,12 +257,14 @@ class SyncTests(TestCase):
         self.assertIn("boom", run.message)
 
     def test_missing_output_or_garbage_fails_the_run_cleanly(self):
+        """آزمون: «missing output or garbage fails the run cleanly»"""
         self.finish(None)
         run = dispatch.sync_run(IgScanRun.objects.get(pk=self.run.pk))
         self.assertEqual(run.state, "failed")
         self.assertIn("فایلِ نتیجه", run.message)
 
     def test_garbage_batch(self):
+        """آزمون: «garbage batch»"""
         SV.claim(self.node)
         SV.output_path(self.job, "ig_batch.json").write_text("{\"format\": \"nope\"}", encoding="utf-8")
         SV.finish(self.job, self.node, True, {})
@@ -244,6 +273,7 @@ class SyncTests(TestCase):
         self.assertIn("نتیجه خوانده نشد", run.message)
 
     def test_the_finish_endpoint_takes_the_result_in_at_once(self):
+        """آزمون: «the finish endpoint takes the result in at once»"""
         claimed = SV.claim(self.node)
         SV.output_path(claimed, "ig_batch.json").write_text(json.dumps(self.batch(), ensure_ascii=False), encoding="utf-8")
         c = APIClient()
@@ -255,6 +285,7 @@ class SyncTests(TestCase):
         self.assertEqual(IgPost.objects.count(), 9)
 
     def test_a_broken_ingest_never_breaks_the_finish_call(self):
+        """آزمون: «a broken ingest never breaks the finish call»"""
         claimed = SV.claim(self.node)
         from unittest import mock
         with mock.patch("apps.igtrends.dispatch.on_job_finished", side_effect=RuntimeError("db down")):
@@ -265,17 +296,21 @@ class SyncTests(TestCase):
         self.assertEqual(dispatch.sync_runs(), 1, "the periodic sync picks it up")
 
     def test_a_scan_that_vanished_from_the_queue_is_failed(self):
+        """آزمون: «a scan that vanished from the queue is failed»"""
         ComputeJob.objects.filter(pk=self.job.pk).delete()
         self.assertEqual(dispatch.sync_run(IgScanRun.objects.get(pk=self.run.pk)).state, "failed")
 
 
 @override_settings(NM_DATA_DIR=Path(TMP), IS_TEST=True)
 class AutoScanTests(TestCase):
+    """مجموعه آزمون‌های «AutoScanTests» (5 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.user, self.store = make_store()
         seeds.apply_defaults(self.store)
 
     def test_a_fitness_store_nobody_opened_still_gets_its_starter_pack_and_first_scan(self):
+        """آزمون: «a fitness store nobody opened still gets its starter pack and first scan»"""
         user2, store2 = make_store("چغر", "owner-chagher", business_type="gym")
         other_user, other = make_store("فروشگاه لوازم خانگی", "owner-home", business_type="home")
         self.assertFalse(IgStoreConfig.objects.filter(store=store2).exists())
@@ -288,12 +323,14 @@ class AutoScanTests(TestCase):
         self.assertEqual(dispatch.auto_scan_all()["seeded"], [], "seeded once")
 
     def test_nothing_happens_while_the_node_is_not_ready(self):
+        """آزمون: «nothing happens while the node is not ready»"""
         node(rep=report(problem="not_signed_in"))
         out = dispatch.auto_scan_all()
         self.assertEqual(out["started"], [])
         self.assertEqual(out["skipped"]["_node"], "not_signed_in")
 
     def test_one_scan_per_store_per_interval(self):
+        """آزمون: «one scan per store per interval»"""
         node(rep=report(ready=True))
         out = dispatch.auto_scan_all()
         self.assertEqual(len(out["started"]), 1)
@@ -304,6 +341,7 @@ class AutoScanTests(TestCase):
         self.assertEqual(len(dispatch.auto_scan_all()["started"]), 1)
 
     def test_a_store_that_turned_it_off_or_has_no_pages_is_skipped(self):
+        """آزمون: «a store that turned it off or has no pages is skipped»"""
         node(rep=report(ready=True))
         IgStoreConfig.objects.filter(store=self.store).update(auto_scan=False)
         self.assertEqual(dispatch.auto_scan_all()["started"], [])
@@ -313,6 +351,7 @@ class AutoScanTests(TestCase):
         self.assertEqual(out["skipped"][self.store.pk], "no_seeds")
 
     def test_the_budget_is_tiny(self):
+        """آزمون: «the budget is tiny»"""
         node(rep=report(ready=True))
         run = dispatch.auto_scan_all()["started"][0]
         job = ComputeJob.objects.get(uid=IgScanRun.objects.get(pk=run).job_uid)
@@ -321,7 +360,9 @@ class AutoScanTests(TestCase):
 
 
 class SelfTestVerdictTests(TestCase):
+    """مجموعه آزمون‌های «SelfTestVerdictTests» (3 تست)"""
     def test_health(self):
+        """آزمون: «health»"""
         ok = selftest.evaluate("health", {"ok": True, "report": {"ready": True}})
         self.assertEqual(ok["status"], "pass")
         self.assertTrue(ok["ready"])
@@ -333,12 +374,14 @@ class SelfTestVerdictTests(TestCase):
         self.assertIn("pip failed", bad["message"])
 
     def test_scrape(self):
+        """آزمون: «scrape»"""
         self.assertEqual(selftest.evaluate("scrape", {"accounts_read": 1, "posts": 6})["status"], "pass")
         self.assertEqual(selftest.evaluate("scrape", {"accounts_read": 0, "stopped": {"code": "challenge"}})["status"], "skip")
         self.assertEqual(selftest.evaluate("scrape", {"accounts_read": 0, "stopped": {"code": "weird", "message": "m"}})["status"], "fail")
         self.assertEqual(selftest.evaluate("nope", {})["status"], "fail")
 
     def test_the_job_specs_are_minimal(self):
+        """آزمون: «the job specs are minimal»"""
         self.assertEqual(selftest.SCRAPE["payload"]["max_accounts"], 1)
         self.assertEqual(selftest.SCRAPE["payload"]["accounts"], ["instagram"])
         self.assertEqual(selftest.HEALTH["kind"], "ig.health")
@@ -348,6 +391,7 @@ class SelfTestRegistryTests(TestCase):
     """The two checks live in apps/compute/selftests/trends_instagram.py and run in the node's automatic acceptance run."""
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         from types import SimpleNamespace
 
         from apps.compute.selftests import Ctx, load_all
@@ -355,12 +399,15 @@ class SelfTestRegistryTests(TestCase):
         self.ns, self.Ctx = SimpleNamespace, Ctx
 
     def ctx(self, n):
+        """تابعِ کمکیِ آزمون: تابعِ «ctx»"""
         return self.Ctx(n, None)
 
     def job(self, **meta):
+        """تابعِ کمکیِ آزمون: تابعِ «job»"""
         return self.ns(result={"meta": meta})
 
     def test_both_are_registered_with_the_right_shape(self):
+        """آزمون: «both are registered with the right shape»"""
         health, scrape = self.reg["ig_health"], self.reg["ig_scrape"]
         self.assertEqual((health.kind, scrape.kind), ("ig.health", "ig.scrape"))
         self.assertTrue(scrape.optional, "Instagram's mood must not turn the node's overall result red")
@@ -373,6 +420,7 @@ class SelfTestRegistryTests(TestCase):
         self.assertLessEqual(spec.payload["max_accounts"], 1)
 
     def test_availability_follows_what_the_node_reports(self):
+        """آزمون: «availability follows what the node reports»"""
         health, scrape = self.reg["ig_health"], self.reg["ig_scrape"]
         old = node("old-node", instagram=False)
         self.assertFalse(health.available(old)[0])
@@ -386,6 +434,7 @@ class SelfTestRegistryTests(TestCase):
         self.assertTrue(scrape.available(ready)[0])
 
     def test_health_verdicts(self):
+        """آزمون: «health verdicts»"""
         health = self.reg["ig_health"]
         n = node(rep=report(ready=True))
         ctx = self.ctx(n)
@@ -399,6 +448,7 @@ class SelfTestRegistryTests(TestCase):
         self.assertFalse(bad.wait)
 
     def test_scrape_verdicts(self):
+        """آزمون: «scrape verdicts»"""
         scrape = self.reg["ig_scrape"]
         ctx = self.ctx(node(rep=report(ready=True)))
         self.assertTrue(scrape.check(ctx, self.job(accounts_read=1, posts=6, stopped=None)).ok)

@@ -8,18 +8,34 @@ from mathutils import Matrix, Quaternion, Vector
 
 
 def stage(name):
+    """تابعِ «stage»
+
+    ورودی: name.
+    """
     print('UP3D:STAGE %s' % name, flush=True)
 
 
 def info(**kw):
+    """تابعِ «info»
+
+    ورودی: **kw.
+    """
     print('UP3D:INFO %s' % json.dumps(kw, ensure_ascii=False), flush=True)
 
 
 def progress(i, n):
+    """تابعِ «progress»
+
+    ورودی: i, n.
+    """
     print('UP3D:PROGRESS %d %d' % (i, n), flush=True)
 
 
 def log(*a):
+    """لاگ (متدِ «log»)
+
+    ورودی: *a.
+    """
     print('[up3d]', *a, flush=True)
     sys.stdout.flush()
 
@@ -31,6 +47,11 @@ def ease(u):
 
 
 def ease_inout(u, power=2.0):
+    """تابعِ «ease inout»
+
+    ورودی: u, power=2.0؛ خروجی: مقدار.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/engine/up3d_engine/camera.py.
+    """
     u = max(0.0, min(1.0, u))
     if u < 0.5:
         return 0.5 * (2 * u) ** power
@@ -38,10 +59,22 @@ def ease_inout(u, power=2.0):
 
 
 def lerp(a, b, u):
+    """تابعِ «lerp»
+
+    ورودی: a, b, u؛ خروجی: مقدار.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/engine/up3d_engine/bake.py,
+    processing/engine/up3d_engine/anim.py, processing/engine/up3d_engine/camera.py (+1).
+    """
     return a + (b - a) * u
 
 
 def hex_to_linear(h, alpha=1.0):
+    """تابعِ «hex to linear»
+
+    ورودی: h, alpha=1.0؛ خروجی: tuple(4).
+    فراخوانی‌شده از: فایل‌های دیگر: processing/engine/up3d_engine/characters.py,
+    processing/engine/up3d_engine/products.py, processing/engine/up3d_engine/materials.py (+1).
+    """
     h = (h or '#ffffff').lstrip('#')
     if len(h) == 3:
         h = ''.join(c * 2 for c in h)
@@ -78,6 +111,10 @@ def basis(f, p):
 
 
 def keyframe_obj(obj, frame, loc=None, rot=None, interp=None):
+    """تابعِ «keyframe obj»
+
+    ورودی: obj, frame, loc=None, rot=None, interp=None.
+    """
     if loc is not None:
         obj.location = loc
         obj.keyframe_insert('location', frame=frame)
@@ -89,6 +126,11 @@ def keyframe_obj(obj, frame, loc=None, rot=None, interp=None):
 
 
 def set_interp(obj, kind='BEZIER', handle='AUTO_CLAMPED', data_path_prefix=None):
+    """تنظیمِ «interp»
+
+    ورودی: obj, kind='BEZIER', handle='AUTO_CLAMPED', data_path_prefix=None.
+    فراخوانی می‌کند: iter_fcurves.
+    """
     ad = getattr(obj, 'animation_data', None)
     if not ad or not ad.action:
         return
@@ -118,6 +160,12 @@ def iter_fcurves(action):
 
 
 def add_noise(obj, data_path, index, scale=20.0, strength=0.01, phase=0.0, seed_off=0.0):
+    """افزودنِ «noise»
+
+    ورودی: obj, data_path, index, scale=20.0, strength=0.01, phase=0.0, seed_off=0.0؛ خروجی: None |
+    m.
+    فراخوانی می‌کند: iter_fcurves.
+    """
     ad = obj.animation_data
     if not ad or not ad.action:
         obj.keyframe_insert(data_path, index=index, frame=1)
@@ -134,17 +182,30 @@ def add_noise(obj, data_path, index, scale=20.0, strength=0.01, phase=0.0, seed_
 
 
 def link(obj, coll=None):
+    """پیوند (متدِ «link»)
+
+    ورودی: obj, coll=None؛ خروجی: obj.
+    """
     (coll or bpy.context.scene.collection).objects.link(obj)
     return obj
 
 
 def new_collection(name, parent=None):
+    """ایجادِ «collection»
+
+    ورودی: name, parent=None؛ خروجی: c.
+    """
     c = bpy.data.collections.new(name)
     (parent or bpy.context.scene.collection).children.link(c)
     return c
 
 
 def empty(name, loc=(0, 0, 0), size=0.05, coll=None, parent=None, kind='PLAIN_AXES'):
+    """تابعِ «empty»
+
+    ورودی: name, loc=(0, 0, 0), size=0.05, coll=None, parent=None, kind='PLAIN_AXES'؛ خروجی: e.
+    فراخوانی می‌کند: link.
+    """
     e = bpy.data.objects.new(name, None)
     e.empty_display_type = kind
     e.empty_display_size = size

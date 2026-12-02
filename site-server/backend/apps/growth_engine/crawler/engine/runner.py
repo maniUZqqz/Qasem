@@ -1,4 +1,7 @@
-"""Running a crawl: plan -> discover -> dedupe -> enrich -> finalize, with pause / resume / cancel, retries, budgets and a diary.
+"""اجرای یک خزش: برنامه‌ریزی ⇐ کشف ⇐ تکراری‌زدایی ⇐ غنی‌سازی ⇐ نهایی‌سازی؛ با توقف/ادامه/لغو، تلاشِ
+دوباره، بودجه و دفترچهٔ لاگ.
+
+Running a crawl: plan -> discover -> dedupe -> enrich -> finalize, with pause / resume / cancel, retries, budgets and a diary.
 
 The state lives in the database (``CrawlRun`` / ``CrawlTask`` / ``CrawlCandidate``), never in the worker's memory, so a run survives a worker
 restart: calling ``run_crawl(run_id)`` again continues with the tasks that are not done. One task = one request-sized unit; after every task the run's counters,
@@ -46,6 +49,10 @@ class Interrupted(Exception):
     """The run was cancelled or paused by a person (checked between tasks)."""
 
     def __init__(self, kind: str):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: kind.
+        """
         super().__init__(kind)
         self.kind = kind  # cancel | pause
 
@@ -63,7 +70,21 @@ def fa_numbers(text: str) -> str:
 
 
 def log(run_id: int, level: str, message: str) -> None:
+    """لاگ (متدِ «log»)
+
+    ورودی: run_id, level, message؛ خروجی: None.
+    مدل‌ها ⇐ نوشتن: CrawlLog.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: fa_numbers.
+    """
     def write() -> None:
+        """نوشتن (متدِ «write»)
+
+        خروجی: None.
+        مدل‌ها ⇐ نوشتن: CrawlLog.
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: fa_numbers.
+        """
         if CrawlLog.objects.filter(run_id=run_id).count() >= MAX_LOG_ROWS:
             return
         CrawlLog.objects.create(run_id=run_id, level=level, message=fa_numbers(message)[:500])
@@ -75,6 +96,13 @@ def log(run_id: int, level: str, message: str) -> None:
 
 
 def refresh_counters(run: CrawlRun) -> None:
+    """نوسازیِ «counters»
+
+    ورودی: run؛ خروجی: None.
+    مدل‌ها ⇐ خواندن: CrawlCandidate، CrawlTask؛ نوشتن: CrawlRun.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: همین فایل: sync_node, _on_interrupt, _drive, _finalize_and_finish.
+    """
     rows = dict(CrawlTask.objects.filter(run=run).values_list("status").annotate(n=Count("id")))
     total = sum(rows.values())
     done = rows.get("done", 0) + rows.get("skipped", 0)
@@ -86,6 +114,12 @@ def refresh_counters(run: CrawlRun) -> None:
 
 
 def set_state(run_id: int, **fields) -> None:
+    """تنظیمِ «state»
+
+    ورودی: run_id, **fields؛ خروجی: None.
+    مدل‌ها ⇐ نوشتن: CrawlRun.
+    اثر جانبی: نوشتن در دیتابیس.
+    """
     CrawlRun.objects.filter(pk=run_id).update(**fields)
 
 
@@ -93,6 +127,11 @@ def set_state(run_id: int, **fields) -> None:
 
 
 def plan_discovery(spec: dict) -> list[TaskSpec]:
+    """تابعِ «plan discovery»
+
+    ورودی: spec؛ خروجی: list[TaskSpec].
+    فراخوانی‌شده از: همین فایل: _drive.
+    """
     sources = spec.get("sources") or {}
     specs: list[TaskSpec] = []
     if sources.get("osm", True):
@@ -127,7 +166,20 @@ def add_task_specs(run: CrawlRun, specs: list[TaskSpec]) -> int:
 
 
 class Engine:
+    """موتورِ اجرای یک اجرای خزش: وضعیتِ توقف/وقفه را می‌خواند و هر کار (task) را به ماژولِ منبعِ مناسب
+    می‌سپارد.
+
+    متدها: _read_flags, should_stop, check_interrupt, context, execute, pick, pending_delayed,
+    drain, save_usage, close.
+    """
     def __init__(self, run: CrawlRun, *, web_factory=None):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: run, web_factory=None.
+        مدل‌ها ⇐ نوشتن: CrawlRun.
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: log.
+        """
         self.run = run
         self.spec = dict(run.spec or {})
         self.mission: CrawlMission = run.mission
@@ -144,6 +196,12 @@ class Engine:
 
     # -- flags
     def _read_flags(self) -> tuple[bool, bool]:
+        """خواندنِ «flags» — یادداشتِ کد: -- flags
+
+        خروجی: tuple[bool, bool].
+        مدل‌ها ⇐ خواندن: CrawlRun.
+        فراخوانی‌شده از: متدهای همین کلاس: should_stop, check_interrupt.
+        """
         now = time.monotonic()
         if now - self._flags_at > 1.5:
             row = CrawlRun.objects.filter(pk=self.run.pk).values_list("cancel_requested", "pause_requested").first() or (False, False)
@@ -151,10 +209,21 @@ class Engine:
         return self._flags
 
     def should_stop(self) -> bool:
+        """بررسیِ لزومِ «stop» (خروجی True/False)
+
+        خروجی: bool.
+        فراخوانی می‌کند: self._read_flags.
+        """
         cancel, pause = self._read_flags()
         return cancel or pause
 
     def check_interrupt(self) -> None:
+        """بررسیِ «interrupt»
+
+        خروجی: None.
+        خطا: Interrupted.
+        فراخوانی می‌کند: self._read_flags.
+        """
         cancel, pause = self._read_flags()
         if cancel:
             raise Interrupted("cancel")
@@ -163,7 +232,20 @@ class Engine:
 
     # -- context handed to a source
     def context(self) -> SourceContext:
+        """تابعِ «context» — یادداشتِ کد: -- context handed to a source
+
+        خروجی: SourceContext.
+        مدل‌ها ⇐ نوشتن: CrawlRun.
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: add_task_specs, log.
+        """
         def emit(found):
+            """انتشار (متدِ «emit»)
+
+            ورودی: found؛ خروجی: tuple(2).
+            مدل‌ها ⇐ نوشتن: CrawlRun.
+            اثر جانبی: نوشتن در دیتابیس.
+            """
             cand, created = cand_mod.add_found(self.run, found)
             if cand is None:  # its own address / position / landline area code says another city
                 self.out_of_area += 1
@@ -172,6 +254,11 @@ class Engine:
             return cand, created
 
         def add_tasks(specs):
+            """افزودنِ «tasks»
+
+            ورودی: specs؛ خروجی: add_task_specs(…).
+            فراخوانی می‌کند: add_task_specs.
+            """
             return add_task_specs(self.run, specs)
 
         return SourceContext(
@@ -181,6 +268,14 @@ class Engine:
 
     # -- executing one task
     def execute(self, task: CrawlTask, ctx: SourceContext) -> None:
+        """یک کارِ خزش را به ماژولِ منبعِ آن (نقشه، وب‌سایت، فهرست…) می‌دهد و خطای کار را به وضعیتِ کار
+        تبدیل می‌کند.
+
+        ورودی: task, ctx؛ خروجی: None.
+        اثر جانبی: نوشتن در دیتابیس.
+        خطا: TaskFailed.
+        فراخوانی می‌کند: set_state, log.
+        """
         module = SOURCES.get(task.source)
         task.status, task.started_at, task.attempts = CrawlTask.Status.RUNNING, timezone.now(), task.attempts + 1
         task.save(update_fields=["status", "started_at", "attempts"])
@@ -216,11 +311,22 @@ class Engine:
         task.save()
 
     def pick(self, stage: str) -> CrawlTask | None:
+        """انتخاب (متدِ «pick»)
+
+        ورودی: stage؛ خروجی: CrawlTask | None.
+        مدل‌ها ⇐ خواندن: CrawlTask.
+        فراخوانی می‌کند: models_q_ready.
+        """
         now = timezone.now()
         return (CrawlTask.objects.filter(run=self.run, stage=stage, status=CrawlTask.Status.PENDING)
                 .filter(models_q_ready(now)).order_by("priority", "id").first())
 
     def pending_delayed(self, stage: str) -> CrawlTask | None:
+        """تابعِ «pending delayed»
+
+        ورودی: stage؛ خروجی: CrawlTask | None.
+        مدل‌ها ⇐ خواندن: CrawlTask.
+        """
         return CrawlTask.objects.filter(run=self.run, stage=stage, status=CrawlTask.Status.PENDING, not_before__gt=timezone.now()).order_by("not_before").first()
 
     def drain(self, stage: str) -> str:
@@ -242,12 +348,23 @@ class Engine:
             self.save_usage()
 
     def save_usage(self) -> None:
+        """ذخیرهٔ «usage»
+
+        خروجی: None.
+        مدل‌ها ⇐ نوشتن: CrawlRun.
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: refresh_counters.
+        """
         refresh_counters(self.run)
         CrawlRun.objects.filter(pk=self.run.pk).update(
             usage={**(self.run.usage or {}), "budget": self.budget.snapshot(), "out_of_area": self.out_of_area}, pages_fetched=self.budget.requests, bytes_fetched=self.budget.bytes, cache_hits=self.budget.cache_hits,
         )
 
     def close(self) -> None:
+        """بستن (متدِ «close»)
+
+        خروجی: None.
+        """
         try:
             self.web.close()
         except Exception:  # noqa: BLE001
@@ -255,6 +372,10 @@ class Engine:
 
 
 def models_q_ready(now):
+    """تابعِ «models q ready»
+
+    ورودی: now؛ خروجی: مقدار.
+    """
     from django.db.models import Q
 
     return Q(not_before__isnull=True) | Q(not_before__lte=now)
@@ -301,6 +422,12 @@ def plan_enrichment(engine: Engine) -> dict:
 
 
 def _members(run: CrawlRun, kinds: tuple[str, ...]) -> list[CrawlTask]:
+    """تابعِ «members»
+
+    ورودی: run, kinds؛ خروجی: list[CrawlTask].
+    مدل‌ها ⇐ خواندن: CrawlTask.
+    فراخوانی‌شده از: همین فایل: queue_node_work.
+    """
     return list(CrawlTask.objects.filter(run=run, kind__in=kinds, status=CrawlTask.Status.PENDING).order_by("id"))
 
 
@@ -323,6 +450,15 @@ def queue_node_work(run: CrawlRun, spec: dict) -> dict:
 
 
 def _submit_groups(run: CrawlRun, spec: dict, tasks: list[CrawlTask]) -> int:
+    """کارهای نیازمندِ مرورگر را دسته‌دسته به نودِ پردازش می‌سپارد (صفِ ماندگار) و تعدادِ دسته‌ها را
+    برمی‌گرداند.
+
+    ورودی: run, spec, tasks؛ خروجی: int.
+    مدل‌ها ⇐ نوشتن: CrawlTask.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: log.
+    فراخوانی‌شده از: همین فایل: queue_node_work.
+    """
     jobs = 0
     kind = tasks[0].kind
     if kind == "ig_profile":
@@ -396,6 +532,13 @@ def sync_node(run: CrawlRun) -> dict:
 
 
 def _ingest(run: CrawlRun, spec: dict, job, members: list[CrawlTask]) -> tuple[int, int]:
+    """نتیجهٔ نود را دریافت و به‌صورتِ کاندیدا/یافته ذخیره می‌کند؛ (ثبت‌شده، ردشده) را برمی‌گرداند.
+
+    ورودی: run, spec, job, members؛ خروجی: tuple[int, int].
+    مدل‌ها ⇐ خواندن: CrawlCandidate.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: همین فایل: sync_node.
+    """
     ok = bad = 0
     by_cand = {t.params.get("candidate_id"): t for t in members if t.kind == "node_site"}
     by_handle = {t.params.get("handle"): t for t in members if t.kind == "ig_profile"}
@@ -468,6 +611,11 @@ def mark_started(run: CrawlRun) -> bool:
 
 
 def connection_supports_for_update() -> bool:
+    """به‌روزرسانیِ «connection supports for»
+
+    خروجی: bool.
+    فراخوانی‌شده از: همین فایل: mark_started.
+    """
     from django.db import connection
 
     return connection.features.has_select_for_update
@@ -509,6 +657,15 @@ def run_crawl(run_id: int, *, web_factory=None) -> str:
 
 
 def _on_interrupt(run: CrawlRun, kind: str) -> str:
+    """واکنش به «interrupt»
+
+    ورودی: run, kind؛ خروجی: str.
+    مدل‌ها ⇐ نوشتن: CrawlTask، CrawlRun.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: refresh_counters, log.
+    فراخوانی‌شده از: همین فایل: run_crawl؛ فایل‌های دیگر:
+    growth_engine/crawler/services/missions.py.
+    """
     run.refresh_from_db()
     refresh_counters(run)
     if kind == "cancel":
@@ -531,6 +688,14 @@ def _finish_after_budget(run: CrawlRun, engine: Engine) -> str:
 
 
 def _drive(run: CrawlRun, engine: Engine) -> str:
+    """حلقهٔ اصلیِ یک اجرا: برنامه‌ریزیِ کشف، افزودنِ کارها، اجرای نوبتی، پایش و نهایی‌سازی؛ وضعیتِ
+    نهایی را برمی‌گرداند.
+
+    ورودی: run, engine؛ خروجی: str.
+    مدل‌ها ⇐ خواندن: CrawlCandidate، CrawlRun.
+    فراخوانی می‌کند: _finalize_and_finish, plan_discovery, add_task_specs, set_state, log,
+    refresh_counters….
+    """
     spec = engine.spec
     stage = run.stage if run.stage in STAGE_ORDER else "plan"
     # ---- plan
@@ -623,6 +788,14 @@ def city_report(run: CrawlRun, spec: dict) -> dict:
 
 
 def _finalize_and_finish(run: CrawlRun, engine: Engine) -> str:
+    """اجرا را نهایی می‌کند: گزارشِ شهر، شمارنده‌ها و کارهای پس از اجرا؛ وضعیتِ پایانی را برمی‌گرداند.
+
+    ورودی: run, engine؛ خروجی: str.
+    مدل‌ها ⇐ نوشتن: CrawlRun.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: set_state, city_report, refresh_counters, _after_run, log, fa_numbers.
+    فراخوانی‌شده از: همین فایل: _finish_after_budget, _drive.
+    """
     run.refresh_from_db()
     set_state(run.pk, stage="finalize", message="ساختنِ لیدها")
     spec = engine.spec
@@ -651,6 +824,13 @@ def _finalize_and_finish(run: CrawlRun, engine: Engine) -> str:
 
 
 def _after_run(run: CrawlRun) -> None:
+    """اجرایِ «after»
+
+    ورودی: run؛ خروجی: None.
+    مدل‌ها ⇐ نوشتن: CrawlMission.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: همین فایل: _finalize_and_finish.
+    """
     mission = run.mission
     now = timezone.now()
     updates = {"last_run_at": now}

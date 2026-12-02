@@ -1,3 +1,7 @@
+"""آزمون‌های «tests» (Django TestCase)؛ اجرا: manage.py test
+
+شامل: کلاس‌ها: ProductAPITests.
+"""
 import io
 import shutil
 import tempfile
@@ -16,6 +20,7 @@ TEMP_MEDIA = tempfile.mkdtemp(prefix="upmarket-test-media-")
 
 
 def make_test_image(name="test.png"):
+    """تابعِ کمکیِ آزمون: ساختنِ «test image»"""
     buf = io.BytesIO()
     Image.new("RGB", (32, 32), color=(200, 30, 30)).save(buf, format="PNG")
     return SimpleUploadedFile(name, buf.getvalue(), content_type="image/png")
@@ -23,12 +28,15 @@ def make_test_image(name="test.png"):
 
 @override_settings(MEDIA_ROOT=TEMP_MEDIA)
 class ProductAPITests(APITestCase):
+    """مجموعه آزمون‌های «ProductAPITests» (7 تست)"""
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌بارهٔ کلاسِ آزمون"""
         super().tearDownClass()
         shutil.rmtree(TEMP_MEDIA, ignore_errors=True)
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.alice = User.objects.create_user("alice", password="Str0ngPass!x")
         self.bob = User.objects.create_user("bob", password="Str0ngPass!x")
         self.alice_store = Store.objects.create(owner=self.alice, name="Alice Shop")
@@ -36,6 +44,7 @@ class ProductAPITests(APITestCase):
         self.client.force_authenticate(user=self.alice)
 
     def test_create_product_in_own_store(self):
+        """آزمون: «create product in own store»"""
         resp = self.client.post(
             "/api/v1/products/",
             {
@@ -53,6 +62,7 @@ class ProductAPITests(APITestCase):
         self.assertTrue(product.slug)
 
     def test_cannot_create_product_in_foreign_store(self):
+        """آزمون: «cannot create product in foreign store»"""
         resp = self.client.post(
             "/api/v1/products/",
             {"store": self.bob_store.id, "name": "hack", "price": "1"},
@@ -61,6 +71,7 @@ class ProductAPITests(APITestCase):
         self.assertEqual(resp.status_code, 400)
 
     def test_product_list_is_tenant_scoped(self):
+        """آزمون: «product list is tenant scoped»"""
         Product.objects.create(store=self.alice_store, name="A1")
         Product.objects.create(store=self.bob_store, name="B1")
         resp = self.client.get("/api/v1/products/")
@@ -68,6 +79,7 @@ class ProductAPITests(APITestCase):
         self.assertEqual(names, ["A1"])
 
     def test_image_upload_and_delete(self):
+        """آزمون: «image upload and delete»"""
         product = Product.objects.create(store=self.alice_store, name="A1")
         resp = self.client.post(
             f"/api/v1/products/{product.id}/images/",
@@ -98,6 +110,7 @@ class ProductAPITests(APITestCase):
         self.assertEqual(listed["images"][0]["image"], resp.data["image"])
 
     def test_attributes_and_variants(self):
+        """آزمون: «attributes and variants»"""
         product = Product.objects.create(store=self.alice_store, name="A1")
         resp = self.client.post(
             f"/api/v1/products/{product.id}/attributes/", {"key": "رنگ", "value": "مشکی"}
@@ -114,6 +127,7 @@ class ProductAPITests(APITestCase):
         self.assertEqual(len(detail.data["variants"]), 1)
 
     def test_foreign_product_not_visible(self):
+        """آزمون: «foreign product not visible»"""
         foreign = Product.objects.create(store=self.bob_store, name="B1")
         resp = self.client.get(f"/api/v1/products/{foreign.id}/")
         self.assertEqual(resp.status_code, 404)

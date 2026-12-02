@@ -1,4 +1,6 @@
-"""Topic clusters of Instagram posts: «what are the pages in this niche all making right now».
+"""خوشه‌بندیِ موضوعیِ پست‌های اینستاگرام: «صفحه‌های این نیش همین الان چه می‌سازند».
+
+Topic clusters of Instagram posts: «what are the pages in this niche all making right now».
 
 Plain dicts in, plain dicts out (no Django), deterministic (ties are broken by the term itself), tested with synthetic posts.
 
@@ -28,19 +30,40 @@ RECENT_H = 72.0
 
 
 def cluster_key(label_terms: list[str]) -> str:
+    """کلیدِ «cluster»
+
+    ورودی: label_terms؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: cluster_posts؛ آزمون‌ها.
+    """
     return hashlib.sha1("|".join(sorted(label_terms)).encode("utf-8")).hexdigest()[:12]
 
 
 def _weight(term: str, count: int, n: int) -> float:
+    """تابعِ «weight»
+
+    ورودی: term, count, n؛ خروجی: float.
+    فراخوانی‌شده از: همین فایل: cluster_posts.
+    """
     kind = 1.6 if term.startswith("#") else 1.3 if " " in term else 1.0
     return count * kind * math.log(1.0 + n / count)
 
 
 def _top(counter: Counter, k: int):
+    """تابعِ «top»
+
+    ورودی: counter, k؛ خروجی: مقدار.
+    فراخوانی‌شده از: همین فایل: _cluster_stats, cluster_posts.
+    """
     return sorted(counter.items(), key=lambda kv: (-kv[1], kv[0]))[:k]
 
 
 def _cluster_stats(members: list[dict], now_ts: float, term: str | None, kind: str) -> dict:
+    """آمارِ یک خوشهٔ ترند را از پست‌های عضو حساب می‌کند (امتیازها، بالاترین‌ها، تازگی).
+
+    ورودی: members, now_ts, term, kind؛ خروجی: dict.
+    فراخوانی می‌کند: _top.
+    فراخوانی‌شده از: همین فایل: cluster_posts.
+    """
     scores = sorted((m["score"] for m in members), reverse=True)
     top3 = sum(scores[:3]) / max(1, len(scores[:3]))
     accounts = {m["account"] for m in members}

@@ -1,4 +1,6 @@
-"""The one place the AI writer talks to the platform's AI routing (``services.ai.gateway``).
+"""تنها جایی که نویسندهٔ هوش مصنوعی با مسیریابِ هوش مصنوعیِ پلتفرم حرف می‌زند.
+
+The one place the AI writer talks to the platform's AI routing (``services.ai.gateway``).
 
 The gateway is the platform's single door to AI: it tries the processing node first (local gemma3:12b) and Metis after it (or the
 other way round, as the owner's priority setting says), and it classifies every failure in Persian ("اعتبار تمام شده (۴۰۲)",
@@ -22,11 +24,20 @@ class AiUnavailable(Exception):
     """No route could answer (node off, credit gone, policy ...). ``message`` is Persian and says what to do."""
 
     def __init__(self, message: str):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: message.
+        """
         super().__init__(message)
         self.message = message
 
 
 def _reason(exc: Exception) -> str:
+    """تابعِ «reason»
+
+    ورودی: exc؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: complete_json, status.
+    """
     text = " ".join(str(exc).split())
     return text[:500] if text else type(exc).__name__
 

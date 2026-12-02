@@ -18,6 +18,7 @@ SKIP_DIRS = {'.git', '__pycache__'}
 
 
 def tree_hashes(root):
+    """تابعِ کمکیِ آزمون: تابعِ «tree hashes»"""
     out = {}
     for dp, dn, fn in os.walk(str(root)):
         dn[:] = [d for d in dn if d not in SKIP_DIRS]
@@ -31,6 +32,7 @@ def tree_hashes(root):
 
 
 def _run(project):
+    """تابعِ کمکیِ آزمون: اجرای (متدِ «run»)"""
     from apps.code_generation.generator import ProjectGenerator
     with mock.patch.object(timezone, 'now', return_value=FROZEN):
         ProjectGenerator(project).run()
@@ -38,6 +40,7 @@ def _run(project):
 
 
 def case_shop():
+    """تابعِ کمکیِ آزمون: تابعِ «case shop»"""
     from apps.code_generation import services
     from apps.projects.models import Project
     p = Project.objects.create(name='فروشگاهِ نمونه', slug='golden-shop', brand_color='#126F85')
@@ -111,4 +114,5 @@ CASES = {'shop': case_shop, 'custom': case_custom, 'imported': case_imported}
 
 
 def build_all():
+    """تابعِ کمکیِ آزمون: ساختنِ «all»"""
     return {name: fn() for name, fn in CASES.items()}

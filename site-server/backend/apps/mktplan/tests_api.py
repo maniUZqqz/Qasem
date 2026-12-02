@@ -16,18 +16,22 @@ from .testkit import make_store
 
 
 def png_bytes(size=(40, 30)) -> bytes:
+    """تابعِ کمکیِ آزمون: تابعِ «png bytes»"""
     b = io.BytesIO()
     Image.new("RGB", size, (200, 40, 40)).save(b, "PNG")
     return b.getvalue()
 
 
 class PlanApiTests(APITestCase):
+    """مجموعه آزمون‌های «PlanApiTests» (8 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.owner, self.store, self.prod = make_store()
         self.client.force_authenticate(self.owner)
         self.url = f"/api/v1/stores/{self.store.pk}/marketing-plan/"
 
     def test_no_plan_yet_returns_facts_and_gaps_and_default_start(self):
+        """آزمون: «no plan yet returns facts and gaps and default start»"""
         r = self.client.get(self.url)
         self.assertEqual(r.status_code, 200)
         self.assertIsNone(r.data["plan"])
@@ -35,6 +39,7 @@ class PlanApiTests(APITestCase):
         self.assertIn("default_start", r.data)
 
     def test_create_then_get_returns_every_item_with_links(self):
+        """آزمون: «create then get returns every item with links»"""
         r = self.client.post(self.url, {"action": "create"}, format="json")
         self.assertEqual(r.status_code, 200)
         plan = r.data["plan"]
@@ -48,6 +53,7 @@ class PlanApiTests(APITestCase):
         self.assertEqual(g.data["plan"]["id"], plan["id"])
 
     def test_create_run_in_background_produces_drafts_without_publishing_anything(self):
+        """آزمون: «create run in background produces drafts without publishing anything»"""
         r = self.client.post(self.url, {"action": "create_run"}, format="json")
         self.assertEqual(r.status_code, 200)
         plan = MarketingPlan.objects.get(store=self.store)
@@ -59,11 +65,13 @@ class PlanApiTests(APITestCase):
         self.assertEqual(PublishJob.objects.filter(store=self.store).count(), 0)
 
     def test_run_without_a_plan_is_404_and_bad_action_is_400(self):
+        """آزمون: «run without a plan is 404 and bad action is 400»"""
         self.assertEqual(self.client.post(self.url, {"action": "run"}, format="json").status_code, 404)
         self.assertEqual(self.client.post(self.url, {"action": "nope"}, format="json").status_code, 400)
         self.assertEqual(self.client.post(self.url, {"action": "create", "start_date": "نه"}, format="json").status_code, 400)
 
     def test_item_decision_and_draft_edit(self):
+        """آزمون: «item decision and draft edit»"""
         plan, _ = planner.ensure_plan(self.store, self.owner)
         item = plan.items.get(key="d07.email.1")
         url = f"{self.url}items/{item.pk}/"
@@ -80,6 +88,7 @@ class PlanApiTests(APITestCase):
         self.assertEqual(r.data["item"]["decision"], "")
 
     def test_single_item_run(self):
+        """آزمون: «single item run»"""
         plan, _ = planner.ensure_plan(self.store, self.owner)
         item = plan.items.get(key="d09.sms.1")
         r = self.client.post(f"{self.url}items/{item.pk}/", {}, format="json")
@@ -88,6 +97,7 @@ class PlanApiTests(APITestCase):
         self.assertTrue(r.data["item"]["refs"])
 
     def test_stranger_cannot_see_or_change_the_plan(self):
+        """آزمون: «stranger cannot see or change the plan»"""
         planner.ensure_plan(self.store, self.owner)
         other = User.objects.create_user("stranger", password="x")
         self.client.force_authenticate(other)
@@ -95,17 +105,21 @@ class PlanApiTests(APITestCase):
         self.assertEqual(self.client.post(self.url, {"action": "create"}, format="json").status_code, 404)
 
     def test_login_required(self):
+        """آزمون: «login required»"""
         self.client.force_authenticate(None)
         self.assertIn(self.client.get(self.url).status_code, (401, 403))
 
 
 class GuideAndBugApiTests(APITestCase):
+    """مجموعه آزمون‌های «GuideAndBugApiTests» (9 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.owner, self.store, self.prod = make_store()
         self.staff = User.objects.create_user("staffer", password="x", is_staff=True)
         self.client.force_authenticate(self.owner)
 
     def test_guide_lists_sections_with_plan_chips_and_hides_staff_only_from_members(self):
+        """آزمون: «guide lists sections with plan chips and hides staff only from members»"""
         planner.ensure_plan(self.store, self.owner)
         r = self.client.get(f"/api/v1/stores/{self.store.pk}/test-guide/")
         self.assertEqual(r.status_code, 200)
@@ -121,11 +135,13 @@ class GuideAndBugApiTests(APITestCase):
         self.assertIn("node", keys2)
 
     def test_sections_endpoint_for_the_picker(self):
+        """آزمون: «sections endpoint for the picker»"""
         r = self.client.get("/api/v1/bug-reports/sections/")
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.data["sections"][-1]["key"], "other")
 
     def test_bug_report_with_screenshot_is_stored_and_readable(self):
+        """آزمون: «bug report with screenshot is stored and readable»"""
         shot = SimpleUploadedFile("s.png", png_bytes(), content_type="image/png")
         ctx = {"version": "9.9", "ua": "UA", "errors": ["TypeError: x"], "api_failures": [{"url": "/x", "status": 500}]}
         r = self.client.post("/api/v1/bug-reports/", {"section": "motion", "page_url": f"/stores/{self.store.pk}/motion", "note": "رندر خطا داد", "store": self.store.pk,
@@ -143,12 +159,14 @@ class GuideAndBugApiTests(APITestCase):
         self.assertTrue(lst.data["results"][0]["screenshot"])
 
     def test_section_is_guessed_from_the_page_key_and_unknown_becomes_other(self):
+        """آزمون: «section is guessed from the page key and unknown becomes other»"""
         r = self.client.post("/api/v1/bug-reports/", {"page_key": "audio_pronunciation", "note": "تلفظ غلط است"}, format="json")
         self.assertEqual(r.data["report"]["section"], "pron")
         r = self.client.post("/api/v1/bug-reports/", {"section": "ساختگی", "note": "یک چیزی"}, format="json")
         self.assertEqual(r.data["report"]["section"], "other")
 
     def test_bad_input_is_refused(self):
+        """آزمون: «bad input is refused»"""
         self.assertEqual(self.client.post("/api/v1/bug-reports/", {"note": "x"}, format="json").status_code, 400)
         fake = SimpleUploadedFile("s.png", b"not an image", content_type="image/png")
         r = self.client.post("/api/v1/bug-reports/", {"note": "یادداشتِ کافی", "screenshot": fake}, format="multipart")
@@ -156,11 +174,13 @@ class GuideAndBugApiTests(APITestCase):
         self.assertEqual(BugReport.objects.count(), 0)
 
     def test_huge_context_is_cut_down(self):
+        """آزمون: «huge context is cut down»"""
         r = self.client.post("/api/v1/bug-reports/", {"note": "یادداشتِ کافی", "context": json.dumps({"ua": "U", "errors": ["x" * 100] * 600})}, format="json")
         self.assertEqual(r.status_code, 201)
         self.assertTrue(BugReport.objects.get().context.get("truncated"))
 
     def test_member_sees_only_own_reports_but_staff_sees_all_and_can_update(self):
+        """آزمون: «member sees only own reports but staff sees all and can update»"""
         self.client.post("/api/v1/bug-reports/", {"note": "گزارشِ مالک", "section": "plan"}, format="json")
         self.client.force_authenticate(self.staff)
         self.client.post("/api/v1/bug-reports/", {"note": "گزارشِ کارمند", "section": "plan"}, format="json")
@@ -173,11 +193,13 @@ class GuideAndBugApiTests(APITestCase):
         self.assertEqual(self.client.patch(f"/api/v1/bug-reports/{bid}/", {"state": "new"}, format="json").status_code, 403)
 
     def test_store_scoped_list_needs_membership(self):
+        """آزمون: «store scoped list needs membership»"""
         stranger = User.objects.create_user("zed", password="x")
         self.client.force_authenticate(stranger)
         self.assertEqual(self.client.get(f"/api/v1/stores/{self.store.pk}/bug-reports/").status_code, 404)
 
     def test_management_command_lists_reports(self):
+        """آزمون: «management command lists reports»"""
         from django.core.management import call_command
 
         self.client.post("/api/v1/bug-reports/", {"note": "برای فرمانِ خواندن", "section": "plan"}, format="json")
@@ -192,7 +214,9 @@ class GuideAndBugApiTests(APITestCase):
 
 
 class CommandTests(APITestCase):
+    """مجموعه آزمون‌های «CommandTests» (1 تست)"""
     def test_marketing_plan_run_command_is_repeatable(self):
+        """آزمون: «marketing plan run command is repeatable»"""
         from django.core.management import call_command
 
         _owner, store, _p = make_store()

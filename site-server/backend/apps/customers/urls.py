@@ -1,3 +1,7 @@
+"""مسیرهای API مشتری‌ها: چت، صندوقِ ورودی، سفارش‌ها، رسیدها، تیکت‌ها، تماس‌ها، outreach و وب‌هوکِ
+ورودیِ کانال‌ها.
+استفاده‌کننده‌ها: config/urls.py.
+"""
 from django.urls import path
 
 from .views_inbox import (

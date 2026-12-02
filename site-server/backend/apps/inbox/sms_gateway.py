@@ -1,4 +1,6 @@
-"""The bridge between the unified inbox and `apps.mobile`'s phone gateway.
+"""پل میانِ صندوقِ یکپارچه و دروازهٔ گوشیِ apps.mobile.
+
+The bridge between the unified inbox and `apps.mobile`'s phone gateway.
 
 Outbound is the SMS adapter (a queue the phones drain). Inbound is the reverse:
 phones post what they receive into `SmsInbound`, and `pull` turns the *new* rows
@@ -30,11 +32,22 @@ logger = logging.getLogger(__name__)
 
 
 def devices_for(store):
+    """تابعِ «devices for»
+
+    ورودی: store؛ خروجی: MobileDevice.objects.filter(…).
+    مدل‌ها ⇐ خواندن: MobileDevice.
+    فراخوانی‌شده از: همین فایل: status, pull.
+    """
     users = [u.pk for u in team.members(store)]
     return MobileDevice.objects.filter(user_id__in=users, revoked_at__isnull=True)
 
 
 def status(store) -> dict:
+    """تابعِ «status»
+
+    ورودی: store؛ خروجی: dict.
+    فراخوانی می‌کند: devices_for.
+    """
     settings = MobileSettings.get()
     phones = list(devices_for(store))
     online = [d for d in phones if d.online and d.sms_enabled]
@@ -50,6 +63,11 @@ def status(store) -> dict:
 
 
 def available(store) -> bool:
+    """تابعِ «available»
+
+    ورودی: store؛ خروجی: bool.
+    فراخوانی می‌کند: status.
+    """
     info = status(store)
     return bool(info["online"]) and not info["paused"]
 
@@ -62,6 +80,12 @@ def start(connection: ChannelConnection) -> None:
 
 
 def _known(store, number_norm: str) -> bool:
+    """تابعِ «known»
+
+    ورودی: store, number_norm؛ خروجی: bool.
+    مدل‌ها ⇐ خواندن: SmsMessage، Contact.
+    فراخوانی‌شده از: همین فایل: pull.
+    """
     local = norm.normalize_phone(mphone.national(number_norm))
     if local and Contact.objects.filter(store=store, phone=local).exists():
         return True
@@ -69,6 +93,11 @@ def _known(store, number_norm: str) -> bool:
 
 
 def _real_mobile(number_norm: str) -> bool:
+    """تابعِ «real mobile»
+
+    ورودی: number_norm؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: pull.
+    """
     return number_norm.startswith("989") and len(number_norm) == 12
 
 
@@ -130,10 +159,19 @@ def approve_campaign(broadcast, user) -> None:
 
 
 def revoke_campaign(broadcast) -> None:
+    """تابعِ «revoke campaign»
+
+    ورودی: broadcast؛ خروجی: None.
+    فراخوانی می‌کند: campaign_ref.
+    """
     from apps.mobile import sms
 
     sms.revoke_campaign(campaign_ref(broadcast))
 
 
 def campaign_ref(broadcast) -> str:
+    """تابعِ «campaign ref»
+
+    ورودی: broadcast؛ خروجی: str.
+    """
     return f"inbox-broadcast-{broadcast.pk}"

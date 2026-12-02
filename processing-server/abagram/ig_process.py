@@ -21,6 +21,11 @@ DEFAULT_WORDS = ["آبیاری", "کشاورزی", "قطره", "گلخانه", "
                  "tarim", "tarım", "sulama", "damla", "sera", "greenhouse"]
 MAX_WORDS, MAX_WORD = 60, 40
 def clean_words(words):
+    """پاک‌سازیِ «words»
+
+    ورودی: words؛ خروجی: مقدار.
+    فراخوانی‌شده از: همین فایل: run_filter, run_rank؛ فایل‌های دیگر: processing/abagram/app.py.
+    """
     out = []
     for w in words or []:
         w = str(w).strip()[:MAX_WORD]
@@ -33,24 +38,45 @@ _LOCK = threading.RLock()   # read → change → write of process.json, one at 
 
 
 def _locked(fn):
+    """تابعِ «locked»
+
+    ورودی: fn؛ خروجی: run | fn(…).
+    """
     @wraps(fn)
     def run(*a, **kw):
+        """اجرای (متدِ «run»)
+
+        ورودی: *a, **kw؛ خروجی: fn(…).
+        """
         with _LOCK:
             return fn(*a, **kw)
     return run
 
 
 def _read():
+    """خواندن (متدِ «read»)
+
+    خروجی: data.
+    """
     data = pr.read_json(FILE, {}, backup=True)   # damaged (2026-11-07: zeros after a power cut): its .bak, never "nothing"
     return data if isinstance(data, dict) else {}
 
 
 def _write(data):
+    """نوشتن (متدِ «write»)
+
+    ورودی: data.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    """
     DATA.mkdir(parents=True, exist_ok=True)
     pr.write_atomic(FILE, json.dumps(data, ensure_ascii=False, indent=1).encode("utf-8"), backup=True)
 
 
 def key(source, which):
+    """تابعِ «key»
+
+    ورودی: source, which؛ خروجی: str.
+    """
     return f"{source.lower()}/{which}"
 
 
@@ -136,11 +162,20 @@ def _by_score(entry):
     private ones with such a word, then the other public pages, then the other private ones — best score first within each (a
     list ranked before scores existed keeps its order)."""
     def group(p):
+        """گروه‌بندی (متدِ «group»)
+
+        ورودی: p؛ خروجی: مقدار.
+        """
         return (0 if p.get("matched") else 2) + (1 if p.get("private") else 0)
     return sorted(entry["candidates"].items(), key=lambda kv: (group(kv[1]), -(kv[1].get("score") or 0)))
 
 
 def get(source, which):
+    """دریافت (متدِ «get»)
+
+    ورودی: source, which؛ خروجی: _read().get(…).
+    فراخوانی می‌کند: key, _read.
+    """
     return _read().get(key(source, which))
 
 
@@ -166,6 +201,10 @@ LINE_TRIES = 2                  # such a person comes again in his place this ma
 
 
 def _due(p):
+    """تابعِ «due»
+
+    ورودی: p؛ خروجی: bool.
+    """
     return p["state"] == "new" or (p["state"] == "failed" and p.get("note") in LINE and p.get("lost", 0) < LINE_TRIES)
 
 
@@ -218,6 +257,11 @@ def next_candidates(source, which, n):
 
 @_locked
 def mark(source, which, username, state, note=""):
+    """علامت‌گذاری (متدِ «mark»)
+
+    ورودی: source, which, username, state, note=''.
+    فراخوانی می‌کند: _read, _write, key.
+    """
     data = _read()
     p = ((data.get(key(source, which)) or {}).get("candidates") or {}).get(username)
     if p is None:
@@ -232,6 +276,10 @@ _PROFILES = {}   # username -> (file time, saved profile): a page of results nev
 
 
 def _profile(store, name):
+    """تابعِ «profile»
+
+    ورودی: store, name؛ خروجی: prof | مقدار | None.
+    """
     path = DATA / "profiles" / f"p_{name.lower()}.json"
     try:
         stamp = path.stat().st_mtime
@@ -268,6 +316,11 @@ def row(username, p, prof=None, words=()):
 
 
 def rows(source, which):
+    """تابعِ «rows»
+
+    ورودی: source, which؛ خروجی: tuple(2).
+    فراخوانی می‌کند: get, row, _profile.
+    """
     entry = get(source, which)
     if not entry:
         return None, []

@@ -1,4 +1,7 @@
-"""The Instagram accounts that belong to him, one of them active at a time. Each account has its own browser folder and its
+"""حساب‌های اینستاگرامِ کاربر که هر بار یکی‌شان فعال است؛ هر حساب پوشهٔ مرورگر و نشستِ خودش را
+دارد.
+
+The Instagram accounts that belong to him, one of them active at a time. Each account has its own browser folder and its
 own session note, so switching is like switching users on a phone: nothing is typed again. The account he already uses keeps
 its old folder (data/profile, data/session.json); new ones live in data/accounts/<username>/.
 Switching only changes WHICH account the one engine uses. The limits, the pause after "wait" and the queue stay shared by the
@@ -16,10 +19,19 @@ LEGACY_DIR, LEGACY_META = DATA / "profile", DATA / "session.json"
 
 
 def now():
+    """تابعِ «now»
+
+    خروجی: int(…).
+    """
     return int(time.time())
 
 
 def _read():
+    """خواندن (متدِ «read»)
+
+    خروجی: data.
+    فراخوانی می‌کند: now.
+    """
     data = pr.read_json(FILE, {}, backup=True)
     if not isinstance(data, dict):
         data = {}
@@ -37,15 +49,29 @@ def _read():
 
 
 def _write(data):
+    """نوشتن (متدِ «write»)
+
+    ورودی: data.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    """
     DATA.mkdir(parents=True, exist_ok=True)
     pr.write_atomic(FILE, json.dumps(data, ensure_ascii=False, indent=1).encode("utf-8"), backup=True)
 
 
 def _find(data, username):
+    """یافتن (متدِ «find»)
+
+    ورودی: data, username؛ خروجی: next(…).
+    """
     return next((a for a in data["accounts"] if a["username"] == (username or "").lower()), None)
 
 
 def _folder(acc):
+    """تابعِ «folder»
+
+    ورودی: acc؛ خروجی: مقدار.
+    فراخوانی‌شده از: همین فایل: profile_dir, meta_file, listing, remove.
+    """
     return DATA / "accounts" / acc.get("folder", acc["username"])     # fixed when added: a login can change the name, never the folder
 
 
@@ -71,6 +97,13 @@ def profile_dir(name=None):
 
 
 def meta_file(name=None):
+    """تابعِ «meta file»
+
+    ورودی: name=None؛ خروجی: LEGACY_META.
+    خطا: KeyError.
+    فراخوانی می‌کند: _entry, _folder.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/abagram/ig_login.py, processing/abagram/ig_queue.py.
+    """
     acc = _entry(name)
     if acc is None and name is not None:
         raise KeyError(name)
@@ -78,6 +111,11 @@ def meta_file(name=None):
 
 
 def listing():
+    """تابعِ «listing»
+
+    خروجی: dict(active, items).
+    فراخوانی می‌کند: _read, _folder.
+    """
     data = _read()
     out = []
     for acc in data["accounts"]:
@@ -107,6 +145,11 @@ def add(username):
 
 
 def switch(username):
+    """تابعِ «switch»
+
+    ورودی: username؛ خروجی: مقدار | None.
+    فراخوانی می‌کند: _read, _find, _write, now.
+    """
     data = _read()
     acc = _find(data, username)
     if acc is None:

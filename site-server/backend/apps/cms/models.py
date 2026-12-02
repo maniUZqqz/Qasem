@@ -1,4 +1,7 @@
-"""Articles, written in the admin instead of in a git commit.
+"""مدل‌های CMS: مقاله، دسته، تنظیماتِ سایت، پرسش‌های متداول، نمونه‌کار، SEO و شواهدِ اعتماد (در
+ادمین نوشته می‌شوند).
+
+Articles, written in the admin instead of in a git commit.
 
 Markdown files were right for seven articles: versioned with the code,
 reviewable in a pull request, no admin needed. They stop being right at the
@@ -45,20 +48,30 @@ class Category(TimeStampedModel):
     order = models.PositiveSmallIntegerField(default=100)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["order", "name"]
         verbose_name = "دسته"
         verbose_name_plural = "دسته‌ها"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return self.name
 
     def save(self, *args, **kwargs):
+        """ذخیرهٔ شیء در دیتابیس (با منطقِ اضافه پیش از/پس از ذخیره، در صورتِ وجود)
+
+        ورودی: *args, **kwargs.
+        """
         if not self.slug:
             self.slug = slugify(self.name, allow_unicode=True)
         super().save(*args, **kwargs)
 
     @property
     def live_count(self) -> int:
+        """ویژگیِ محاسبه‌شدهٔ «live count» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: int.
+        """
         return self.articles.filter(
             status=Article.Status.PUBLISHED, published_at__lte=timezone.now(),
         ).count()
@@ -68,6 +81,7 @@ class Article(TimeStampedModel):
     """One blog post."""
 
     class Status(models.TextChoices):
+        """گزینه‌های ثابتِ «Status»"""
         DRAFT = "DRAFT", "پیش‌نویس"
         PUBLISHED = "PUBLISHED", "منتشرشده"
         ARCHIVED = "ARCHIVED", "بایگانی"
@@ -102,15 +116,22 @@ class Article(TimeStampedModel):
     )
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["-published_at", "-created_at"]
         indexes = [models.Index(fields=["status", "-published_at"])]
         verbose_name = "مقاله"
         verbose_name_plural = "مقاله‌ها"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return self.title
 
     def save(self, *args, **kwargs):
+        """ذخیرهٔ شیء در دیتابیس (با منطقِ اضافه پیش از/پس از ذخیره، در صورتِ وجود)
+
+        ورودی: *args, **kwargs.
+        فراخوانی می‌کند: self._unique_slug.
+        """
         if not self.slug:
             self.slug = self._unique_slug()
         # Publishing without a date would leave the article invisible on a page
@@ -121,6 +142,12 @@ class Article(TimeStampedModel):
         super().save(*args, **kwargs)
 
     def _unique_slug(self) -> str:
+        """یکتاسازیِ «slug»
+
+        خروجی: str.
+        مدل‌ها ⇐ خواندن: Article.
+        فراخوانی‌شده از: متدهای همین کلاس: save.
+        """
         base = slugify(self.title, allow_unicode=True)[:200] or "article"
         slug, suffix = base, 2
         while Article.objects.filter(slug=slug).exclude(pk=self.pk).exists():
@@ -130,6 +157,10 @@ class Article(TimeStampedModel):
 
     @property
     def is_live(self) -> bool:
+        """ویژگیِ محاسبه‌شدهٔ «is live» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: bool.
+        """
         return (
             self.status == self.Status.PUBLISHED
             and self.published_at is not None
@@ -138,6 +169,10 @@ class Article(TimeStampedModel):
 
     @property
     def is_scheduled(self) -> bool:
+        """ویژگیِ محاسبه‌شدهٔ «is scheduled» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: bool.
+        """
         return (
             self.status == self.Status.PUBLISHED
             and self.published_at is not None
@@ -146,11 +181,19 @@ class Article(TimeStampedModel):
 
     @property
     def reading_minutes(self) -> int:
+        """ویژگیِ محاسبه‌شدهٔ «reading minutes» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: int.
+        """
         words = len(self.body.split())
         return max(1, round(words / WORDS_PER_MINUTE))
 
     @property
     def clean_tags(self) -> list[str]:
+        """ویژگیِ محاسبه‌شدهٔ «clean tags» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: list[str].
+        """
         out = []
         for tag in (self.tags or [])[:12]:
             text = str(tag).strip()[:40]
@@ -172,11 +215,13 @@ class Redirect(TimeStampedModel):
     note = models.CharField(max_length=200, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["-created_at"]
         verbose_name = "ریدایرکت"
         verbose_name_plural = "ریدایرکت‌ها"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.old_path} → {self.new_path}"
 
 
@@ -218,13 +263,21 @@ class SiteSettings(TimeStampedModel):
     keywords_en = models.TextField(blank=True, help_text="با ویرگول جدا کنید")
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "تنظیمات سایت"
         verbose_name_plural = "تنظیمات سایت"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return self.name
 
     def save(self, *args, **kwargs):
+        """ذخیرهٔ شیء در دیتابیس (با منطقِ اضافه پیش از/پس از ذخیره، در صورتِ وجود) — یادداشتِ کد: One row,
+        always. Without this a second row is one misclick away, and then which one the site reads is
+        down to primary-key order.
+
+        ورودی: *args, **kwargs.
+        """
         # One row, always. Without this a second row is one misclick away, and
         # then which one the site reads is down to primary-key order.
         self.pk = 1
@@ -244,15 +297,28 @@ class SiteSettings(TimeStampedModel):
         super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):  # pragma: no cover - blocked in admin too
+        """حذفِ شیء از دیتابیس
+
+        ورودی: *args, **kwargs.
+        """
         pass
 
     @classmethod
     def load(cls) -> "SiteSettings":
+        """بارگذاری (متدِ «load»)
+
+        خروجی: 'SiteSettings'.
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         row, _ = cls.objects.get_or_create(pk=1)
         return row
 
     @staticmethod
     def split(text: str) -> list[str]:
+        """شکستن (متدِ «split»)
+
+        ورودی: text؛ خروجی: list[str].
+        """
         return [part.strip() for part in (text or "").split("،" if "،" in (text or "") else ",") if part.strip()]
 
 
@@ -290,14 +356,22 @@ class ShowcaseItem(TimeStampedModel):
     )
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["order", "id"]
         verbose_name = "نمونه‌کار"
         verbose_name_plural = "نمونه‌کارها"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.category} — {self.product}"
 
     def save(self, *args, **kwargs):
+        """ذخیرهٔ شیء در دیتابیس (با منطقِ اضافه پیش از/پس از ذخیره، در صورتِ وجود)
+
+        ورودی: *args, **kwargs.
+        مدل‌ها ⇐ نوشتن: ShowcaseItem.
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         super().save(*args, **kwargs)
         if self.featured:
             # Two featured samples means the home page picks one by id, which
@@ -322,11 +396,13 @@ class ShowcaseSegment(TimeStampedModel):
     clip = models.FileField(upload_to="showcase/segments/")
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["order", "id"]
         verbose_name = "قطعه‌ی ویدیو"
         verbose_name_plural = "قطعه‌های ویدیو"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.item.product} — قطعه {self.order}"
 
 
@@ -338,6 +414,7 @@ class FaqItem(TimeStampedModel):
     """
 
     class Group(models.TextChoices):
+        """گزینه‌های ثابتِ «Group»"""
         PRODUCT = "PRODUCT", "محصول"
         AI = "AI", "هوش مصنوعی"
         PRICING = "PRICING", "قیمت"
@@ -358,11 +435,13 @@ class FaqItem(TimeStampedModel):
     on_home = models.BooleanField(default=False, verbose_name="در صفحه‌ی اصلی")
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["order", "id"]
         verbose_name = "سؤال متداول"
         verbose_name_plural = "سؤالات متداول"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return self.question
 
 
@@ -389,6 +468,7 @@ class SeoPage(TimeStampedModel):
     """One marketing page, written in the admin."""
 
     class Kind(models.TextChoices):
+        """گزینه‌های ثابتِ «Kind»"""
         SOLUTION = "SOLUTION", "راه‌حل (صنعت)"
         USE_CASE = "USE_CASE", "مورد استفاده"
         FEATURE = "FEATURE", "قابلیت"
@@ -429,6 +509,7 @@ class SeoPage(TimeStampedModel):
     order = models.PositiveSmallIntegerField(default=100)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["order", "id"]
         # One page per slug per language per kind. Without this, two rows for
         # the same URL are one paste away and which one wins is arbitrary.
@@ -441,6 +522,7 @@ class SeoPage(TimeStampedModel):
         verbose_name_plural = "صفحه‌های سئو"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.get_kind_display()} — {self.title}"
 
 
@@ -448,6 +530,7 @@ class SeoBullet(TimeStampedModel):
     """One line in one of a page's lists."""
 
     class Group(models.TextChoices):
+        """گزینه‌های ثابتِ «Group»"""
         PROBLEM = "PROBLEM", "مشکل‌ها"
         DOES = "DOES", "چه کار می‌کند"
         OUTPUT = "OUTPUT", "خروجی"
@@ -463,11 +546,13 @@ class SeoBullet(TimeStampedModel):
     text = models.CharField(max_length=300)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["group", "order", "id"]
         verbose_name = "خط فهرست"
         verbose_name_plural = "خط‌های فهرست"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return self.text
 
 
@@ -483,11 +568,13 @@ class SeoStep(TimeStampedModel):
     soon = models.BooleanField(default=False, verbose_name="هنوز ساخته نشده")
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["order", "id"]
         verbose_name = "گام"
         verbose_name_plural = "گام‌ها"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return self.title
 
 
@@ -501,11 +588,13 @@ class SeoRow(TimeStampedModel):
     them = models.CharField(max_length=300, verbose_name="رقیب")
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["order", "id"]
         verbose_name = "ردیف مقایسه"
         verbose_name_plural = "ردیف‌های مقایسه"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return self.aspect
 
 
@@ -551,14 +640,20 @@ class CustomerLogo(TimeStampedModel):
     order = models.PositiveSmallIntegerField(default=100)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["order", "name"]
         verbose_name = "مشتری"
         verbose_name_plural = "مشتری‌ها"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return self.name
 
     def save(self, *args, **kwargs):
+        """ذخیرهٔ شیء در دیتابیس (با منطقِ اضافه پیش از/پس از ذخیره، در صورتِ وجود)
+
+        ورودی: *args, **kwargs.
+        """
         if not self.slug:
             self.slug = slugify(self.name, allow_unicode=True) or "customer"
         super().save(*args, **kwargs)
@@ -603,14 +698,21 @@ class CaseStudy(TimeStampedModel):
     order = models.PositiveSmallIntegerField(default=100)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["order", "-created_at"]
         verbose_name = "مطالعه‌ی موردی"
         verbose_name_plural = "مطالعات موردی"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return self.title
 
     def save(self, *args, **kwargs):
+        """ذخیرهٔ شیء در دیتابیس (با منطقِ اضافه پیش از/پس از ذخیره، در صورتِ وجود)
+
+        ورودی: *args, **kwargs.
+        مدل‌ها ⇐ خواندن: CaseStudy.
+        """
         if not self.slug:
             base = slugify(self.title, allow_unicode=True)[:200] or "case"
             slug, n = base, 2
@@ -621,6 +723,10 @@ class CaseStudy(TimeStampedModel):
 
     @property
     def who(self) -> str:
+        """ویژگیِ محاسبه‌شدهٔ «who» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: str.
+        """
         return self.customer.name if self.customer else self.customer_name
 
 
@@ -647,11 +753,13 @@ class Testimonial(TimeStampedModel):
     order = models.PositiveSmallIntegerField(default=100)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["order", "-created_at"]
         verbose_name = "نظر مشتری"
         verbose_name_plural = "نظرات مشتریان"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.name} — {self.quote[:40]}"
 
 
@@ -664,6 +772,7 @@ class Resource(TimeStampedModel):
     """
 
     class Kind(models.TextChoices):
+        """گزینه‌های ثابتِ «Kind»"""
         GUIDE = "guides", "راهنما"
         TEMPLATE = "templates", "قالب"
         CHECKLIST = "checklists", "چک‌لیست"
@@ -681,14 +790,21 @@ class Resource(TimeStampedModel):
     order = models.PositiveSmallIntegerField(default=100)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["kind", "order", "title"]
         verbose_name = "منبع"
         verbose_name_plural = "منابع"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return self.title
 
     def save(self, *args, **kwargs):
+        """ذخیرهٔ شیء در دیتابیس (با منطقِ اضافه پیش از/پس از ذخیره، در صورتِ وجود)
+
+        ورودی: *args, **kwargs.
+        مدل‌ها ⇐ خواندن: Resource.
+        """
         if not self.slug:
             base = slugify(self.title, allow_unicode=True)[:200] or "resource"
             slug, n = base, 2

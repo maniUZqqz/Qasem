@@ -59,6 +59,10 @@ PICKABLE = [k for k in ICONS if k not in {
 
 
 def svg(name, size=None):
+    """تابعِ «svg»
+
+    ورودی: name, size=None؛ خروجی: مقدار.
+    """
     body = ICONS.get(name) or ICONS['star']
     sz = ' width="%d" height="%d"' % (size, size) if size else ''
     return ('<svg class="nb-svg" viewBox="0 0 24 24"%s fill="none" stroke="currentColor" stroke-width="1.800" '

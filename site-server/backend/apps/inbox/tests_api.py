@@ -18,7 +18,9 @@ from .tests_base import InboxTestCase
 
 
 class ListAndThreadTests(InboxTestCase):
+    """مجموعه آزمون‌های «ListAndThreadTests» (6 تست)"""
     def test_longest_waiting_first_then_the_rest_by_recency(self):
+        """آزمون: «longest waiting first then the rest by recency»"""
         old = self.conversation(sender="old", name="قدیمی", state=Conversation.State.ESCALATED)
         new = self.conversation(sender="new", name="تازه", state=Conversation.State.ESCALATED)
         quiet = self.conversation(sender="q", name="آرام", state=Conversation.State.AI)
@@ -31,6 +33,7 @@ class ListAndThreadTests(InboxTestCase):
         self.assertEqual(data["counts"]["waiting"], 2)
 
     def test_filters_channel_assignee_unread_state_search_and_sla(self):
+        """آزمون: «filters channel assignee unread state search and sla»"""
         a = self.conversation("TELEGRAM", sender="a", name="سارا", state=Conversation.State.ESCALATED)
         b = self.conversation("BALE", sender="b", name="بهار", state=Conversation.State.HUMAN)
         b.assigned_to = self.sara
@@ -53,6 +56,7 @@ class ListAndThreadTests(InboxTestCase):
         self.assertEqual(get("?sla=breached"), [a.id])
 
     def test_test_conversations_are_hidden_by_default_and_marked_when_shown(self):
+        """آزمون: «test conversations are hidden by default and marked when shown»"""
         real = self.conversation(sender="r", name="واقعی")
         test = self.conversation(sender="t", name="آزمایشی")
         from .sla import meta_for
@@ -67,6 +71,7 @@ class ListAndThreadTests(InboxTestCase):
         self.assertEqual([(x["id"], x["is_test"]) for x in only], [(test.id, True)])
 
     def test_other_stores_are_invisible_and_a_viewer_can_read_but_not_write(self):
+        """آزمون: «other stores are invisible and a viewer can read but not write»"""
         mine = self.conversation(sender="m")
         theirs = self.conversation(sender="t", store=self.other_store)
         self.assertEqual(self.api().get(self.url("v2/", self.other_store)).status_code, 404)
@@ -76,6 +81,7 @@ class ListAndThreadTests(InboxTestCase):
         self.assertEqual(self.api().get(self.url(f"v2/{theirs.pk}/")).status_code, 404)  # id of another store
 
     def test_the_thread_merges_messages_and_notes_and_reading_clears_unread(self):
+        """آزمون: «the thread merges messages and notes and reading clears unread»"""
         conversation = self.conversation(state=Conversation.State.HUMAN)
         self.customer_says(conversation, "سلام")
         replies.reply(conversation, self.sara, "درود")
@@ -87,6 +93,7 @@ class ListAndThreadTests(InboxTestCase):
         self.assertEqual(conversation.inbox_meta.unread_count, 0)
 
     def test_viewing_with_read_zero_does_not_mark_read(self):
+        """آزمون: «viewing with read zero does not mark read»"""
         conversation = self.conversation()
         self.customer_says(conversation)
         self.api().get(self.url(f"v2/{conversation.pk}/?read=0"))
@@ -95,7 +102,9 @@ class ListAndThreadTests(InboxTestCase):
 
 
 class ActionTests(InboxTestCase):
+    """مجموعه آزمون‌های «ActionTests» (10 تست)"""
     def test_reply_delivers_records_the_author_and_takes_the_thread(self):
+        """آزمون: «reply delivers records the author and takes the thread»"""
         conversation = self.conversation(state=Conversation.State.ESCALATED)
         self.customer_says(conversation)
         response = self.api(self.sara).post(self.url(f"v2/{conversation.pk}/reply/"), {"text": "سلام"}, format="json")
@@ -106,6 +115,7 @@ class ActionTests(InboxTestCase):
         self.assertEqual((conversation.state, conversation.assigned_to), (Conversation.State.HUMAN, self.sara))
 
     def test_a_failed_delivery_is_still_recorded_and_said_out_loud(self):
+        """آزمون: «a failed delivery is still recorded and said out loud»"""
         conversation = self.conversation("BALE", sender="9", state=Conversation.State.HUMAN)  # not connected
         response = self.api(self.sara).post(self.url(f"v2/{conversation.pk}/reply/"), {"text": "سلام"}, format="json")
         body = response.json()
@@ -115,6 +125,7 @@ class ActionTests(InboxTestCase):
         self.assertFalse(conversation.messages.first().inbox_meta.delivered)
 
     def test_canned_reply_use_is_counted(self):
+        """آزمون: «canned reply use is counted»"""
         conversation = self.conversation(state=Conversation.State.HUMAN)
         canned = CannedReply.objects.create(store=self.store, title="سلام", text="درود", created_by=self.sara)
         self.api(self.sara).post(self.url(f"v2/{conversation.pk}/reply/"),
@@ -123,12 +134,14 @@ class ActionTests(InboxTestCase):
         self.assertEqual(canned.use_count, 1)
 
     def test_empty_and_huge_replies_are_refused(self):
+        """آزمون: «empty and huge replies are refused»"""
         conversation = self.conversation(state=Conversation.State.HUMAN)
         c = self.api(self.sara)
         self.assertEqual(c.post(self.url(f"v2/{conversation.pk}/reply/"), {"text": "  "}, format="json").status_code, 400)
         self.assertEqual(c.post(self.url(f"v2/{conversation.pk}/reply/"), {"text": "x" * 5000}, format="json").status_code, 400)
 
     def test_note_is_internal_only(self):
+        """آزمون: «note is internal only»"""
         conversation = self.conversation(state=Conversation.State.HUMAN)
         self.api(self.sara).post(self.url(f"v2/{conversation.pk}/note/"), {"text": "@reza نگاه کن"}, format="json")
         self.assertEqual(self.sent, [])
@@ -139,6 +152,7 @@ class ActionTests(InboxTestCase):
         self.assertEqual(self.api(self.sara).get(self.url("mentions/")).json()["mentions"], [])
 
     def test_transfer_and_putting_it_back(self):
+        """آزمون: «transfer and putting it back»"""
         conversation = self.conversation(state=Conversation.State.HUMAN)
         c = self.api(self.sara)
         out = c.post(self.url(f"v2/{conversation.pk}/assign/"), {"username": "reza", "note": "پرداخت"}, format="json").json()
@@ -151,6 +165,7 @@ class ActionTests(InboxTestCase):
         self.assertEqual(mine["assigned_to"]["username"], "sara")
 
     def test_close_reopen_take_and_give_back(self):
+        """آزمون: «close reopen take and give back»"""
         conversation = self.conversation(state=Conversation.State.ESCALATED)
         self.customer_says(conversation)
         c = self.api(self.sara)
@@ -164,6 +179,7 @@ class ActionTests(InboxTestCase):
         self.assertEqual(post("explode").status_code, 400)
 
     def test_tags_are_cleaned_and_capped(self):
+        """آزمون: «tags are cleaned and capped»"""
         conversation = self.conversation()
         out = self.api(self.sara).post(
             self.url(f"v2/{conversation.pk}/tags/"), {"tags": ["پرداخت", "پرداخت", "  ", "x" * 80] + list("abcdefghijklm")},
@@ -173,6 +189,7 @@ class ActionTests(InboxTestCase):
         self.assertEqual(len(out["tags"][1]), 40)
 
     def test_followup_from_a_conversation(self):
+        """آزمون: «followup from a conversation»"""
         conversation = self.conversation(state=Conversation.State.HUMAN)
         c = self.api(self.sara)
         ok = c.post(self.url(f"v2/{conversation.pk}/followup/"), {"text": "پیگیری سفارش", "in_hours": 24}, format="json")
@@ -182,6 +199,7 @@ class ActionTests(InboxTestCase):
         self.assertEqual(len(thread["followups"]), 1)
 
     def test_canned_replies_crud_and_channel_filter(self):
+        """آزمون: «canned replies crud and channel filter»"""
         c = self.api(self.sara)
         made = c.post(self.url("canned/"), {"title": "ساعت کاری", "text": "۹ تا ۱۸", "shortcut": "/hours",
                                             "channels": ["bale"]}, format="json")
@@ -196,7 +214,9 @@ class ActionTests(InboxTestCase):
 
 
 class SettingsAndTeamTests(InboxTestCase):
+    """مجموعه آزمون‌های «SettingsAndTeamTests» (5 تست)"""
     def test_only_admins_change_settings_and_values_are_validated(self):
+        """آزمون: «only admins change settings and values are validated»"""
         self.assertEqual(self.api(self.sara).patch(self.url("settings/"), {"assignment_mode": "ROUND_ROBIN"}, format="json").status_code, 403)
         c = self.api(self.admin)
         ok = c.patch(self.url("settings/"), {
@@ -216,11 +236,13 @@ class SettingsAndTeamTests(InboxTestCase):
             self.assertEqual(c.patch(self.url("settings/"), bad, format="json").status_code, 400, bad)
 
     def test_settings_come_back_with_the_effective_keywords(self):
+        """آزمون: «settings come back with the effective keywords»"""
         data = self.api().get(self.url("settings/")).json()
         self.assertIn("اپراتور", data["bot_handoff_keywords_effective"])
         self.assertEqual(data["default_working_hours"]["start"], "09:00")
 
     def test_presence_endpoint_and_team_view(self):
+        """آزمون: «presence endpoint and team view»"""
         c = self.api(self.sara)
         self.assertEqual(c.post(self.url("presence/"), {"status": "BUSY", "note": "جلسه"}, format="json").json()["status"], "BUSY")
         data = self.api().get(self.url("team/")).json()
@@ -231,6 +253,7 @@ class SettingsAndTeamTests(InboxTestCase):
         self.assertNotIn("viewer", rows)
 
     def test_member_settings_need_settings_permission(self):
+        """آزمون: «member settings need settings permission»"""
         body = {"channels": ["bale", "bogus"], "skills": ["پرداخت"], "max_open": 5, "accepts_chats": False}
         self.assertEqual(self.api(self.sara).patch(self.url("team/reza/"), body, format="json").status_code, 403)
         self.assertEqual(self.api(self.admin).patch(self.url("team/reza/"), body, format="json").status_code, 200)
@@ -240,6 +263,7 @@ class SettingsAndTeamTests(InboxTestCase):
         self.assertEqual(self.api(self.admin).patch(self.url("team/viewer/"), body, format="json").status_code, 400)
 
     def test_stats_summarise_the_queue(self):
+        """آزمون: «stats summarise the queue»"""
         self.conversation(state=Conversation.State.ESCALATED, sender="a")
         self.conversation(state=Conversation.State.AI, sender="b")
         data = self.api().get(self.url("stats/")).json()
@@ -248,7 +272,9 @@ class SettingsAndTeamTests(InboxTestCase):
 
 
 class ChannelPageTests(InboxTestCase):
+    """مجموعه آزمون‌های «ChannelPageTests» (10 تست)"""
     def test_every_channel_has_a_guide_with_steps_fields_and_a_health_story(self):
+        """آزمون: «every channel has a guide with steps fields and a health story»"""
         rows = {c["kind"]: c for c in self.api().get(self.url("channels/")).json()["channels"]}
         self.assertEqual(list(rows), guides.CHANNEL_ORDER)
         for kind, row in rows.items():
@@ -264,6 +290,7 @@ class ChannelPageTests(InboxTestCase):
         self.assertFalse(rows["WHATSAPP"]["enabled"])  # off by default
 
     def test_connecting_bale_checks_the_token_then_turns_it_on(self):
+        """آزمون: «connecting bale checks the token then turns it on»"""
         c = self.api(self.admin)
         with FakePlatform({"getMe": {"ok": True, "result": {"username": "my_bot"}},
                            "getUpdates": {"ok": True, "result": []}}) as fake, \
@@ -278,6 +305,7 @@ class ChannelPageTests(InboxTestCase):
         self.assertIn("پرسش دوره‌ای", body["message"])  # plain http test host: polling, not webhook
 
     def test_a_bad_token_cannot_be_switched_on(self):
+        """آزمون: «a bad token cannot be switched on»"""
         c = self.api(self.admin)
         with FakePlatform({"getMe": (401, {"ok": False, "error_code": 401, "description": "Unauthorized"})}) as fake, \
                 override_settings(INBOX_API_BASES={"BALE": fake.url}):
@@ -286,10 +314,12 @@ class ChannelPageTests(InboxTestCase):
         self.assertIn("پذیرفته نشد", body["enabled_refused"])
 
     def test_support_staff_cannot_touch_credentials(self):
+        """آزمون: «support staff cannot touch credentials»"""
         r = self.api(self.sara).put(self.url("channels/BALE/"), {"token": "x" * 30}, format="json")
         self.assertEqual(r.status_code, 403)
 
     def test_a_masked_or_blank_secret_keeps_the_stored_one(self):
+        """آزمون: «a masked or blank secret keeps the stored one»"""
         self.connect("WHATSAPP", token="T" * 30, enabled=False, config={"app_secret": "keepme", "phone_number_id": "1"})
         self.api(self.admin).put(self.url("channels/WHATSAPP/"), {"token": "••••TTTT", "app_secret": "", "phone_number_id": "2"}, format="json")
         row = ChannelConnection.objects.get(store=self.store, kind="WHATSAPP")
@@ -298,11 +328,13 @@ class ChannelPageTests(InboxTestCase):
         self.assertEqual(row.config["phone_number_id"], "2")
 
     def test_whatsapp_cannot_be_enabled_without_its_account_details(self):
+        """آزمون: «whatsapp cannot be enabled without its account details»"""
         body = self.api(self.admin).put(self.url("channels/WHATSAPP/"), {"token": "T" * 30, "enabled": True}, format="json").json()
         self.assertFalse(body["channel"]["enabled"])
         self.assertIn("App Secret", body["enabled_refused"])
 
     def test_telegram_token_is_stored_where_the_old_sender_reads_it(self):
+        """آزمون: «telegram token is stored where the old sender reads it»"""
         with FakePlatform({"getMe": {"ok": True, "result": {"username": "tg"}}}) as fake, \
                 override_settings(INBOX_API_BASES={"TELEGRAM": fake.url}):
             self.api(self.admin).put(self.url("channels/TELEGRAM/"), {"token": "777:NEWTELEGRAMTOKENNEWTELEGRAM"}, format="json")
@@ -311,6 +343,7 @@ class ChannelPageTests(InboxTestCase):
         self.assertIn("/api/v1/webhooks/telegram/", self.api().get(self.url("channels/")).json()["channels"][0]["hook_url"])
 
     def test_check_poll_and_webhook_registration_endpoints(self):
+        """آزمون: «check poll and webhook registration endpoints»"""
         self.connect("RUBIKA", token="R" * 30)
         c = self.api(self.admin)
         updates = {"status": "OK", "data": {"updates": [{"type": "NewMessage", "chat_id": "b0z", "new_message": {
@@ -331,6 +364,7 @@ class ChannelPageTests(InboxTestCase):
         self.assertTrue(row.config["webhook_registered"])
 
     def test_polling_never_double_delivers_the_same_message(self):
+        """آزمون: «polling never double delivers the same message»"""
         from . import ingest
 
         row = self.connect("BALE")
@@ -345,6 +379,7 @@ class ChannelPageTests(InboxTestCase):
         self.assertEqual(respond.call_count, 1)
 
     def test_a_polling_error_is_recorded_on_the_connection_not_raised(self):
+        """آزمون: «a polling error is recorded on the connection not raised»"""
         from . import ingest
 
         row = self.connect("BALE")
@@ -358,7 +393,9 @@ class ChannelPageTests(InboxTestCase):
 
 
 class ContactApiTests(InboxTestCase):
+    """مجموعه آزمون‌های «ContactApiTests» (5 تست)"""
     def test_the_customer_panel_has_profile_orders_segments_and_history_across_channels(self):
+        """آزمون: «the customer panel has profile orders segments and history across channels»"""
         a = self.conversation("TELEGRAM", sender="t1", name="سارا", state=Conversation.State.HUMAN)
         b = self.conversation("SMS", sender="989121234567", name="", state=Conversation.State.HUMAN)
         contacts.identify(a.customer, phone="09121234567", name="سارا")
@@ -376,6 +413,7 @@ class ContactApiTests(InboxTestCase):
         self.assertEqual([h["channel"] for h in data["history"]], ["TELEGRAM", "SMS"])
 
     def test_edit_tags_notes_and_opt_out(self):
+        """آزمون: «edit tags notes and opt out»"""
         contact = Contact.objects.create(store=self.store, name="آ", phone="09120000001")
         c = self.api(self.sara)
         out = c.patch(self.url(f"contacts/{contact.pk}/"), {
@@ -388,6 +426,7 @@ class ContactApiTests(InboxTestCase):
         self.assertIn("ادغام", r.json()["error"]["message"])
 
     def test_merge_and_unlink_through_the_api(self):
+        """آزمون: «merge and unlink through the api»"""
         a = self.conversation("TELEGRAM", sender="t1")
         b = self.conversation("BALE", sender="b1")
         one = contacts.identify(a.customer, name="یک")
@@ -401,6 +440,7 @@ class ContactApiTests(InboxTestCase):
         self.assertEqual(Contact.objects.filter(store=self.store).count(), 2)
 
     def test_listing_searching_and_upserting_by_phone(self):
+        """آزمون: «listing searching and upserting by phone»"""
         c = self.api(self.sara)
         self.assertEqual(c.post(self.url("contacts/"), {"name": "علی", "phone": "۰۹۱۲۳۴۵۶۷۸۹", "tags": ["gym"]}, format="json").status_code, 201)
         again = c.post(self.url("contacts/"), {"phone": "+98 912 345 6789"}, format="json")
@@ -411,6 +451,7 @@ class ContactApiTests(InboxTestCase):
         self.assertEqual(c.get(self.url("contacts/?tag=GYM")).json()["total"], 1)
 
     def test_segments_api_lists_counts_previews_and_protects_builtins(self):
+        """آزمون: «segments api lists counts previews and protects builtins»"""
         Contact.objects.create(store=self.store, name="دائمی", orders_count=5)
         c = self.api(self.sara)
         listing = c.get(self.url("segments/")).json()
@@ -429,7 +470,9 @@ class ContactApiTests(InboxTestCase):
 
 
 class BroadcastApiTests(InboxTestCase):
+    """مجموعه آزمون‌های «BroadcastApiTests» (4 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         self.connect("BALE")
         for i in range(3):
@@ -438,6 +481,7 @@ class BroadcastApiTests(InboxTestCase):
             ContactLink.objects.create(contact=contact, customer=customer, matched_by="new")
 
     def test_support_drafts_admin_approves_and_it_sends(self):
+        """آزمون: «support drafts admin approves and it sends»"""
         support, admin = self.api(self.sara), self.api(self.admin)
         made = support.post(self.url("broadcasts/"), {"name": "آخر هفته", "text": "سلام {name}", "channels": ["bale"]}, format="json")
         self.assertEqual(made.status_code, 201)
@@ -463,11 +507,13 @@ class BroadcastApiTests(InboxTestCase):
         self.assertEqual(len(detail["recipients_sample"]), 3)
 
     def test_a_viewer_cannot_make_one_and_other_stores_cannot_see_it(self):
+        """آزمون: «a viewer cannot make one and other stores cannot see it»"""
         self.assertEqual(self.api(self.viewer).post(self.url("broadcasts/"), {"name": "x", "text": "y"}, format="json").status_code, 403)
         made = self.api(self.sara).post(self.url("broadcasts/"), {"name": "a", "text": "b"}, format="json").json()
         self.assertEqual(self.api(self.other_owner).get(self.url(f"broadcasts/{made['id']}/", self.other_store)).status_code, 404)
 
     def test_marketing_role_can_draft_but_not_approve(self):
+        """آزمون: «marketing role can draft but not approve»"""
         from apps.stores.models import Membership
         from django.contrib.auth.models import User
 
@@ -481,6 +527,7 @@ class BroadcastApiTests(InboxTestCase):
         self.assertEqual(c.post(self.url(f"broadcasts/{pk}/approve/")).status_code, 403)
 
     def test_followups_list_and_cancel(self):
+        """آزمون: «followups list and cancel»"""
         conversation = self.conversation(state=Conversation.State.HUMAN)
         c = self.api(self.sara)
         made = c.post(self.url(f"v2/{conversation.pk}/followup/"), {"text": "پیگیری", "in_hours": 2}, format="json").json()

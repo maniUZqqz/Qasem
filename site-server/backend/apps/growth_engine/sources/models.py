@@ -1,4 +1,6 @@
-"""LeadSource: where (and how) a lead's information came from.
+"""LeadSource: اطلاعاتِ یک سرنخ از کجا (و چطور) آمده است.
+
+LeadSource: where (and how) a lead's information came from.
 
 One row per discovery event. A lead found by a CSV import and later merged with a
 manual entry has two sources; nothing is overwritten, both stay on record.
@@ -9,6 +11,7 @@ from django.utils import timezone
 
 
 class SourceProvider(models.TextChoices):
+    """گزینه‌های ثابتِ «SourceProvider»"""
     MANUAL = "manual", "ثبت دستی"
     WEBSITE_URL = "website_url", "آدرس وب‌سایت"
     INSTAGRAM_URL = "instagram_url", "پیج اینستاگرام"
@@ -29,6 +32,13 @@ class SourceProvider(models.TextChoices):
 
 
 class LeadSource(models.Model):
+    """منبعِ پیدا شدنِ یک سرنخ (ارائه‌دهنده، شناسه/نشانیِ منبع، کارِ کشف، زمان).
+
+    فیلدها: lead, provider, source_ref, source_url, discovered_at, job, created_by, raw_data.
+    روابط: lead⇒growth_leads.Lead، job⇒growth_discovery.DiscoveryJob،
+    created_by⇒settings.AUTH_USER_MODEL.
+    ترتیبِ پیش‌فرض: ['discovered_at', 'id'].
+    """
     lead = models.ForeignKey("growth_leads.Lead", on_delete=models.CASCADE, related_name="sources", verbose_name="لید")
     provider = models.CharField("روشِ کشف", max_length=24, choices=SourceProvider.choices)
     source_ref = models.CharField("مرجع", max_length=255, blank=True, help_text="manual / csv:<فایل>:<ردیف> / extract:<اجرا> / osm:<نوع/شناسه> / search:<ارائه‌دهنده>:<دامنه>")
@@ -44,6 +54,7 @@ class LeadSource(models.Model):
     raw_data = models.JSONField("دادهٔ خامِ ورودی", default=dict, blank=True, help_text="همان چیزی که کاربر یا فایل داده، بدون دست‌کاری")
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "منبعِ لید"
         verbose_name_plural = "منبع‌های لید"
         ordering = ["discovered_at", "id"]
@@ -54,4 +65,5 @@ class LeadSource(models.Model):
         ]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.get_provider_display()} · {self.source_ref or '—'}"

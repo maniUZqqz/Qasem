@@ -69,10 +69,19 @@ def quality_scale(prof, quality=None):
 
 
 def _frame(t, fps):
+    """تابعِ «frame»
+
+    ورودی: t, fps؛ خروجی: مقدار.
+    """
     return int(round(float(t) * fps)) + 1
 
 
 def resolution_for(profile, aspect):
+    """تابعِ «resolution for»
+
+    ورودی: profile, aspect؛ خروجی: tuple(2).
+    فراخوانی‌شده از: همین فایل: compile_scene.
+    """
     long_side = int((profile or {}).get('resolution', {}).get('long', 640))
     a, b = S.ASPECTS.get(aspect, (9, 16))
     if a >= b:
@@ -99,6 +108,11 @@ def _base(obj):
 
 
 def _asset_block(asset, params, extra=()):
+    """تابعِ «asset block»
+
+    ورودی: asset, params, extra=()؛ خروجی: out.
+    فراخوانی‌شده از: همین فایل: compile_scene.
+    """
     out = {k: v for k, v in asset.items() if not k.startswith('_') and k not in ('name', 'description', 'thumbnail')}
     out['folder'] = asset.folder
     out['params'] = params

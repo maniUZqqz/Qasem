@@ -1,4 +1,6 @@
-"""WhatsApp Business Cloud API (Meta) - OFF by default.
+"""واتس‌اپ Business Cloud API (متا) — به‌طورِ پیش‌فرض خاموش.
+
+WhatsApp Business Cloud API (Meta) - OFF by default.
 
 WhatsApp has no free bot API: it needs an official Business account with a
 verified number, a Meta app, and a permanent access token. None of that can be
@@ -32,6 +34,10 @@ GRAPH_VERSION = "v20.0"
 
 
 class WhatsAppAdapter(Adapter):
+    """آداپتورِ واتس‌اپ (Cloud API): ارسال، تأییدِ webhook، اعتبارسنجیِ امضا و سلامتِ کانال.
+
+    متدها: phone_id, app_secret, _root, send, health, verify, file_url, handshake, parse.
+    """
     key = "WHATSAPP"
     slug = "whatsapp"
     title = "واتساپ"
@@ -44,16 +50,35 @@ class WhatsAppAdapter(Adapter):
 
     @property
     def phone_id(self) -> str:
+        """ویژگیِ محاسبه‌شدهٔ «phone id» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: str.
+        """
         return str(self.config.get("phone_number_id", "") or "").strip()
 
     @property
     def app_secret(self) -> str:
+        """ویژگیِ محاسبه‌شدهٔ «app secret» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: str.
+        """
         return str(self.config.get("app_secret", "") or "").strip()
 
     def _root(self) -> str:
+        """تابعِ «root»
+
+        خروجی: str.
+        فراخوانی‌شده از: متدهای همین کلاس: send, health, file_url.
+        """
         return base.api_base_override(self.key) or self.host
 
     def send(self, to: str, text: str) -> SendResult:
+        """پیام را از طریقِ Cloud API واتس‌اپ می‌فرستد؛ نبودِ تنظیم یا در دسترس نبودنِ سرویس ⇒ SendResult
+        شکست.
+
+        ورودی: to, text؛ خروجی: SendResult.
+        فراخوانی می‌کند: self._root.
+        """
         problem = self.too_long(text)
         if problem:
             return SendResult(False, problem)
@@ -84,6 +109,11 @@ class WhatsAppAdapter(Adapter):
         return SendResult(True, "", str(mid))
 
     def health(self) -> Health:
+        """تابعِ «health»
+
+        خروجی: Health.
+        فراخوانی می‌کند: self._root.
+        """
         if not (self.token and self.phone_id):
             return Health(False, "توکن یا شناسهٔ شمارهٔ واتساپ بیزینس وارد نشده است.")
         try:
@@ -101,6 +131,10 @@ class WhatsAppAdapter(Adapter):
         return Health(True, "حساب واتساپ بیزینس پاسخ می‌دهد.", data.get("display_phone_number", ""))
 
     def verify(self, body: bytes, headers) -> bool:
+        """تأییدِ صحت (متدِ «verify»)
+
+        ورودی: body, headers؛ خروجی: bool.
+        """
         if not self.app_secret:
             return False  # unsigned payloads on an unconfigured channel are probes
         header = headers.get("X-Hub-Signature-256", "")
@@ -110,6 +144,11 @@ class WhatsAppAdapter(Adapter):
         return hmac.compare_digest(header[7:], digest)
 
     def file_url(self, descriptor: dict) -> tuple[str, dict] | None:
+        """نشانیِ «file»
+
+        ورودی: descriptor؛ خروجی: tuple[str, dict] | None.
+        فراخوانی می‌کند: self._root.
+        """
         media_id = descriptor.get("id")
         if not (media_id and self.token):
             return None
@@ -131,6 +170,10 @@ class WhatsAppAdapter(Adapter):
         return None
 
     def parse(self, payload: dict) -> list[Incoming]:
+        """بارِ webhook واتس‌اپ را به فهرستی از پیام‌های ورودیِ یکدست (Incoming) تبدیل می‌کند.
+
+        ورودی: payload؛ خروجی: list[Incoming].
+        """
         out: list[Incoming] = []
         for entry in payload.get("entry") or []:
             for change in entry.get("changes") or []:

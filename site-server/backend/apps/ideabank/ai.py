@@ -23,11 +23,19 @@ class AIUnavailable(RuntimeError):
     """هوش مصنوعی جواب نداد؛ متنِ فارسی برای کاربر. ``parkable`` = با صبر درست می‌شود (گره خاموش/شلوغ، اعتبار، مهلت) ⇒ می‌شود «در صف» گذاشت (compute.deferred)."""
 
     def __init__(self, message="", parkable: bool | None = None):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: message='', parkable=None.
+        """
         super().__init__(message)
         self.parkable = None if parkable is None else bool(parkable)         # None = نامعلوم (از روی متنِ خطا حدس زده می‌شود)
 
 
 def _outage(exc) -> bool:
+    """تابعِ «outage»
+
+    ورودی: exc؛ خروجی: bool.
+    """
     try:
         from apps.compute.deferred import is_outage
 
@@ -82,6 +90,7 @@ def run_bounded(key, fn, timeout: float | None = None):
             raise AIUnavailable("درخواستِ قبلیِ «ایده بساز» هنوز در صفِ سرورِ پردازش است؛ چند دقیقه بعد دوباره امتحان کنید.", parkable=True)
 
         def work():
+            """تابعِ «work»"""
             try:
                 box["value"] = fn()
             except BaseException as exc:  # noqa: BLE001 — به رشتهٔ درخواست پس داده می‌شود

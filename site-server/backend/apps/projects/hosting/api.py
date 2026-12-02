@@ -20,10 +20,19 @@ STALE_MINUTES = 25
 
 
 def _project(slug):
+    """تابعِ «project»
+
+    ورودی: slug؛ خروجی: get_object_or_404(…).
+    """
     return get_object_or_404(Project, slug=slug)
 
 
 def _job_json(job):
+    """خروجیِ JSONِ «job»
+
+    ورودی: job؛ خروجی: dict(id, kind, state, steps, message, technical, created_at…) | None.
+    فراخوانی‌شده از: همین فایل: status, do_publish, _simple, domain….
+    """
     if job is None:
         return None
     return {'id': job.pk, 'kind': job.kind, 'state': job.state, 'steps': job.steps or [], 'message': job.message, 'technical': job.technical,
@@ -31,6 +40,12 @@ def _job_json(job):
 
 
 def _active_job(site):
+    """کارِ «active»
+
+    ورودی: site؛ خروجی: job | None.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: همین فایل: start_job, status؛ آزمون‌ها.
+    """
     job = site.jobs.filter(state__in=(SiteJob.QUEUED, SiteJob.RUNNING)).order_by('-id').first()
     if job is not None and job.updated_at < timezone.now() - datetime.timedelta(minutes=STALE_MINUTES):
         job.state = SiteJob.FAILED
@@ -61,6 +76,11 @@ def start_job(site, kind, user='', payload=None):
 
 
 def _cert_days(text):
+    """تابعِ «cert days»
+
+    ورودی: text؛ خروجی: tuple(2).
+    فراخوانی‌شده از: همین فایل: site_json.
+    """
     try:
         end = datetime.datetime.strptime(text, '%b %d %H:%M:%S %Y %Z').replace(tzinfo=datetime.timezone.utc)
     except (TypeError, ValueError):
@@ -72,6 +92,11 @@ ERROR_LINE = re.compile(r'error|exception|traceback|critical|failed|killed|memor
 
 
 def _recent_errors(site):
+    """تابعِ «recent errors»
+
+    ورودی: site؛ خروجی: مقدار.
+    فراخوانی‌شده از: همین فایل: site_json.
+    """
     out = []
     for line in sysops.journal_tail(site.key, 80).splitlines():
         if ERROR_LINE.search(line) and 'nm-site' in line and 'Started' not in line:
@@ -80,6 +105,12 @@ def _recent_errors(site):
 
 
 def _pending_changes(site):
+    """تابعِ «pending changes»
+
+    ورودی: site؛ خروجی: list.
+    مدل‌ها ⇐ خواندن: Design.
+    فراخوانی‌شده از: همین فایل: site_json.
+    """
     if not site.last_publish_at:
         return []
     rows = Design.objects.filter(project=site.project, published_at__gt=site.last_publish_at).select_related('page')
@@ -87,6 +118,12 @@ def _pending_changes(site):
 
 
 def _other_drafts(site):
+    """تابعِ «other drafts»
+
+    ورودی: site؛ خروجی: out.
+    مدل‌ها ⇐ خواندن: Design.
+    فراخوانی‌شده از: همین فایل: site_json.
+    """
     from apps.projects.builder.clean import canonical
     out = []
     for d in Design.objects.filter(project=site.project).select_related('page'):
@@ -96,6 +133,12 @@ def _other_drafts(site):
 
 
 def site_json(site, light=False):
+    """یک سایتِ میزبانی‌شده را (وضعیت، گواهی، تغییرهای معلق، خطاهای اخیر) به دیکشنریِ API تبدیل می‌کند.
+
+    ورودی: site, light=False؛ خروجی: data.
+    فراخوانی می‌کند: _cert_days, _pending_changes, _other_drafts, _recent_errors.
+    فراخوانی‌شده از: همین فایل: status.
+    """
     project = site.project
     state = site.state
     unit = sysops.unit_active(site.key) if site.port and sysops.unit_exists(site.key) else ''
@@ -138,6 +181,13 @@ def site_json(site, light=False):
 
 @studio_api('GET')
 def status(request, slug):
+    """تابعِ «status»
+
+    مسیر: GET /api/v1/studio/projects/<slug:slug>/hosting/ ؛ GET
+    /api/v1/studio/projects/<slug:slug>/hosting/.
+    ورودی: request, slug؛ خروجی: Response(…).
+    فراخوانی می‌کند: _project, _active_job, site_json, _job_json.
+    """
     p = _project(slug)
     site = publisher.get_site(p)
     light = request.query_params.get('light') == '1'
@@ -147,6 +197,13 @@ def status(request, slug):
 
 @studio_api('POST')
 def do_publish(request, slug):
+    """انجامِ «publish»
+
+    مسیر: POST /api/v1/studio/projects/<slug:slug>/hosting/publish/ ؛ POST
+    /api/v1/studio/projects/<slug:slug>/hosting/publish/.
+    ورودی: request, slug؛ خروجی: Response(…) | err | bad(…).
+    فراخوانی می‌کند: _project, start_job, _job_json.
+    """
     p = _project(slug)
     if p.is_imported:
         return bad('پروژهٔ واردشده هنوز از این راه منتشر نمی‌شود (تنظیمات و دیتابیسِ خودش را دارد). می‌توانی ZIP را بگیری.')
@@ -164,8 +221,18 @@ def do_publish(request, slug):
 
 
 def _simple(kind, need_published=True):
+    """تابعِ «simple»
+
+    ورودی: kind, need_published=True؛ خروجی: view | Response(…) | err.
+    فراخوانی می‌کند: _project, start_job, _job_json.
+    """
     @studio_api('POST')
     def view(request, slug):
+        """تابعِ «view»
+
+        ورودی: request, slug؛ خروجی: Response(…) | err | bad(…).
+        فراخوانی می‌کند: _project, start_job, _job_json.
+        """
         p = _project(slug)
         site = publisher.get_site(p)
         if need_published and not site.port:

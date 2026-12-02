@@ -1,4 +1,6 @@
-"""Telegram-shaped bot APIs: Telegram itself and Bale.
+"""آداپتورِ APIهای ربات هم‌شکلِ تلگرام: خودِ تلگرام و بله.
+
+Telegram-shaped bot APIs: Telegram itself and Bale.
 
 Bale deliberately copied Telegram's Bot API (same method names, same update
 JSON, only the host differs: `tapi.bale.ai`), so one class serves both and a
@@ -39,12 +41,30 @@ class TelegramCompat(Adapter):
     egress_service = ""
 
     def _root(self) -> str:
+        """تابعِ «root»
+
+        خروجی: str.
+        فراخوانی‌شده از: متدهای همین کلاس: _url, file_url.
+        """
         return base.api_base_override(self.key) or self.host
 
     def _url(self, method: str) -> str:
+        """تابعِ «url»
+
+        ورودی: method؛ خروجی: str.
+        فراخوانی می‌کند: self._root.
+        فراخوانی‌شده از: متدهای همین کلاس: _call.
+        """
         return f"{self._root()}/bot{self.token}/{method}"
 
     def _call(self, method: str, payload: dict | None = None, timeout: int = TIMEOUT) -> dict:
+        """یک فراخوانیِ متدِ API ربات (تلگرام/بله) از طریقِ HTTP؛ خطا ⇒ AdapterError.
+
+        ورودی: method, payload=None, timeout=TIMEOUT؛ خروجی: dict.
+        خطا: AdapterError.
+        فراخوانی می‌کند: self._url.
+        فراخوانی‌شده از: متدهای همین کلاس: send, health, register_webhook, clear_webhook.
+        """
         if not self.token:
             raise AdapterError(f"توکن ربات {self.title} وارد نشده است.")
         try:
@@ -72,6 +92,11 @@ class TelegramCompat(Adapter):
 
     # -- verbs ----------------------------------------------------------
     def send(self, to: str, text: str) -> SendResult:
+        """ارسال (متدِ «send»)
+
+        ورودی: to, text؛ خروجی: SendResult.
+        فراخوانی می‌کند: self._call.
+        """
         problem = self.too_long(text)
         if problem:
             return SendResult(False, problem)
@@ -83,6 +108,11 @@ class TelegramCompat(Adapter):
         return SendResult(True, "", str(mid))
 
     def health(self) -> Health:
+        """تابعِ «health»
+
+        خروجی: Health.
+        فراخوانی می‌کند: self._call.
+        """
         try:
             data = self._call("getMe", timeout=10)
         except AdapterError as exc:
@@ -92,6 +122,11 @@ class TelegramCompat(Adapter):
         return Health(True, "ربات پاسخ می‌دهد.", f"@{handle}" if me.get("username") else handle)
 
     def register_webhook(self, url: str) -> SendResult:
+        """ثبتِ «webhook»
+
+        ورودی: url؛ خروجی: SendResult.
+        فراخوانی می‌کند: self._call.
+        """
         payload = {"url": url}
         if self.secret_header and self.connection is not None and getattr(self.connection, "secret", ""):
             payload["secret_token"] = self.connection.secret
@@ -102,6 +137,11 @@ class TelegramCompat(Adapter):
         return SendResult(True, "")
 
     def clear_webhook(self) -> SendResult:
+        """پاک‌کردنِ «webhook»
+
+        خروجی: SendResult.
+        فراخوانی می‌کند: self._call.
+        """
         try:
             self._call("deleteWebhook")
         except AdapterError as exc:
@@ -109,6 +149,10 @@ class TelegramCompat(Adapter):
         return SendResult(True, "")
 
     def verify(self, body: bytes, headers) -> bool:
+        """تأییدِ صحت (متدِ «verify»)
+
+        ورودی: body, headers؛ خروجی: bool.
+        """
         import hmac
 
         if not self.secret_header:
@@ -122,6 +166,11 @@ class TelegramCompat(Adapter):
         return bool(got) and hmac.compare_digest(got, expected)
 
     def poll(self, cursor: str = "") -> PollResult:
+        """پایشِ دوره‌ای (متدِ «poll»)
+
+        ورودی: cursor=''؛ خروجی: PollResult.
+        فراخوانی می‌کند: self._call, self.parse.
+        """
         payload = {"timeout": 0, "limit": 100, "allowed_updates": ["message", "edited_message"]}
         if cursor:
             try:
@@ -142,6 +191,11 @@ class TelegramCompat(Adapter):
 
     # -- parsing --------------------------------------------------------
     def parse(self, payload: dict) -> list[Incoming]:
+        """بارِ سازگار با API تلگرام را به فهرستی از Incoming تبدیل می‌کند (متن، تصویر، ویرایش).
+
+        ورودی: payload؛ خروجی: list[Incoming].
+        فراخوانی می‌کند: self._image.
+        """
         message = payload.get("message") or payload.get("edited_message") or {}
         text = (message.get("text") or message.get("caption") or "").strip()
         chat = message.get("chat") or {}
@@ -173,6 +227,11 @@ class TelegramCompat(Adapter):
         )]
 
     def _image(self, message: dict) -> dict | None:
+        """تابعِ «image»
+
+        ورودی: message؛ خروجی: dict | None.
+        فراخوانی‌شده از: متدهای همین کلاس: parse.
+        """
         photos = message.get("photo") or []
         if photos and photos[-1].get("file_id"):
             return {"kind": self.file_kind, "file_id": photos[-1]["file_id"]}
@@ -182,6 +241,11 @@ class TelegramCompat(Adapter):
         return None
 
     def file_url(self, descriptor: dict) -> tuple[str, dict] | None:
+        """نشانیِ «file»
+
+        ورودی: descriptor؛ خروجی: tuple[str, dict] | None.
+        فراخوانی می‌کند: self._call, self._root.
+        """
         try:
             data = self._call("getFile", {"file_id": descriptor.get("file_id", "")}, timeout=10)
         except AdapterError:
@@ -193,6 +257,7 @@ class TelegramCompat(Adapter):
 
 
 class TelegramAdapter(TelegramCompat):
+    """آداپتورِ تلگرام (روی پایهٔ سازگاریِ TelegramCompat)."""
     key = "TELEGRAM"
     slug = "telegram"
     title = "تلگرام"

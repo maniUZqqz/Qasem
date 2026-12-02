@@ -23,6 +23,11 @@ class Refused(Exception):
 
 
 def _when(rec):
+    """تابعِ «when»
+
+    ورودی: rec؛ خروجی: None | t.
+    فراخوانی‌شده از: همین فایل: _newer.
+    """
     try:
         t = datetime.fromisoformat(str((rec or {}).get("fetched_at")))
         return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
@@ -39,10 +44,18 @@ def _newer(theirs, ours):
 
 
 def _name(value):
+    """تابعِ «name»
+
+    ورودی: value؛ خروجی: value.lower(…).
+    """
     return value.lower() if isinstance(value, str) and ig_profile.USERNAME_RE.match(value) else None
 
 
 def _small(rec):
+    """تابعِ «small»
+
+    ورودی: rec؛ خروجی: isinstance(…) | bool.
+    """
     return isinstance(rec, dict) and len(json.dumps(rec, ensure_ascii=False)) <= MAX_RECORD
 
 
@@ -78,6 +91,11 @@ def _profile(store, rec, counts):
 
 
 def _section(sec, name, rec, counts):
+    """تابعِ «section»
+
+    ورودی: sec, name, rec, counts.
+    فراخوانی می‌کند: _newer, _save_as_is, _small.
+    """
     if not isinstance(rec, dict) or not _small(rec):
         return
     if _newer(rec, sec.load(name)):
@@ -86,6 +104,10 @@ def _section(sec, name, rec, counts):
 
 
 def _keys(p):
+    """تابعِ «keys»
+
+    ورودی: p؛ خروجی: set.
+    """
     return {k for k in (str(p.get("id") or ""), (p.get("username") or "").lower()) if k}
 
 

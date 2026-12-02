@@ -61,16 +61,26 @@ BUILT_SINCE = [
 
 
 class ProspectSerializer(serializers.ModelSerializer):
+    """سریالایزرِ DRF «ProspectSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی
+
+    مدل: Prospect.
+    """
     is_due = serializers.BooleanField(read_only=True)
     is_closed = serializers.BooleanField(read_only=True)
     stage_label = serializers.CharField(source="get_stage_display", read_only=True)
 
     class Meta:
+        """تعیینِ مدل و فیلدهای سریالایزر"""
         model = Prospect
         exclude = ["store"]
         read_only_fields = ["created_at", "updated_at"]
 
     def validate_company(self, value):
+        """اعتبارسنجیِ فیلدِ «company» (مقدارِ نادرست ⇒ ValidationError)
+
+        ورودی: value؛ خروجی: value.
+        خطا: ValidationError.
+        """
         value = (value or "").strip()
         if not value:
             raise serializers.ValidationError("اسم کسب‌وکار لازم است.")
@@ -83,6 +93,12 @@ class ProspectListView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """فهرستِ مشتریان بالقوه (Prospect) یک فروشگاه.
+
+        مسیر: GET /api/v1/stores/<int:store_id>/prospects/.
+        ورودی: request, store_id؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: Prospect.
+        """
         store = access.get_store(request.user, store_id, access.CONVERSATIONS, write=False)
         rows = Prospect.objects.filter(store=store)
 
@@ -104,6 +120,12 @@ class ProspectListView(APIView):
         })
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/stores/<int:store_id>/prospects/.
+        ورودی: request, store_id؛ خروجی: Response(…).
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         store = access.get_store(request.user, store_id, access.CONVERSATIONS)
         serializer = ProspectSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -112,9 +134,21 @@ class ProspectListView(APIView):
 
 
 class ProspectDetailView(APIView):
+    """ویرایش (PATCH) و حذفِ (DELETE) یک مشتریِ بالقوه.
+
+    متدها: patch, delete.
+    مسیر: DELETE / PATCH /api/v1/stores/<int:store_id>/prospects/<int:pk>/.
+    permission_classes = [IsAuthenticated].
+    """
     permission_classes = [IsAuthenticated]
 
     def patch(self, request, store_id, pk):
+        """پاسخ به درخواستِ PATCH
+
+        مسیر: PATCH /api/v1/stores/<int:store_id>/prospects/<int:pk>/.
+        ورودی: request, store_id, pk؛ خروجی: Response(…).
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         store = access.get_store(request.user, store_id, access.CONVERSATIONS)
         row = get_object_or_404(Prospect, pk=pk, store=store)
         serializer = ProspectSerializer(row, data=request.data, partial=True)
@@ -123,6 +157,12 @@ class ProspectDetailView(APIView):
         return Response(serializer.data)
 
     def delete(self, request, store_id, pk):
+        """پاسخ به درخواستِ DELETE
+
+        مسیر: DELETE /api/v1/stores/<int:store_id>/prospects/<int:pk>/.
+        ورودی: request, store_id, pk؛ خروجی: Response(…).
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         store = access.get_store(request.user, store_id, access.CONVERSATIONS)
         get_object_or_404(Prospect, pk=pk, store=store).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)

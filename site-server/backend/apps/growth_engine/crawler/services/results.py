@@ -1,4 +1,6 @@
-"""The results list, the map points and the CSV: one query, three shapes.
+"""فهرستِ نتیجه‌ها، نقطه‌های نقشه و CSV: یک پرس‌وجو در سه شکل.
+
+The results list, the map points and the CSV: one query, three shapes.
 
 A result is a ``CrawlFinding`` (a lead seen by a mission, with that mission's fit score and Persian reasons). Filters are plain
 query parameters so a view can be linked: ``?mission=3&min_score=60&has_phone=1&city=تهران&q=آرمان&ordering=-score``.
@@ -34,10 +36,19 @@ MAP_MAX_POINTS = 3000
 
 
 def _csv(value) -> list[str]:
+    """تابعِ «csv»
+
+    ورودی: value؛ خروجی: list[str].
+    """
     return [v.strip() for v in str(value or "").split(",") if v.strip()]
 
 
 def _has(kind: str):
+    """بررسیِ داشتنِ «has» (خروجی True/False)
+
+    ورودی: kind؛ خروجی: Exists(…).
+    مدل‌ها ⇐ خواندن: ContactPoint.
+    """
     return Exists(ContactPoint.objects.filter(lead=OuterRef("lead_id"), kind=kind))
 
 
@@ -55,6 +66,14 @@ def base_queryset(params: Mapping | None = None) -> QuerySet[CrawlFinding]:
 
 
 def filter_findings(qs: QuerySet[CrawlFinding], params: Mapping) -> QuerySet[CrawlFinding]:
+    """نتیجه‌های خزش (CrawlFinding) را بر اساسِ پارامترهای جست‌وجو/فیلترِ پنل فیلتر می‌کند و queryset
+    برمی‌گرداند.
+
+    ورودی: qs, params؛ خروجی: QuerySet[CrawlFinding].
+    مدل‌ها ⇐ خواندن: LeadSource، LeadReminder.
+    فراخوانی می‌کند: _csv, _has.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/crawler/views.py؛ آزمون‌ها.
+    """
     if params.get("mission"):
         qs = qs.filter(mission_id=int(params["mission"])) if str(params["mission"]).isdigit() else qs.none()
     if str(params.get("lead") or "").isdigit():
@@ -105,10 +124,21 @@ def filter_findings(qs: QuerySet[CrawlFinding], params: Mapping) -> QuerySet[Cra
 
 
 def order(qs: QuerySet[CrawlFinding], ordering: str | None) -> QuerySet[CrawlFinding]:
+    """تابعِ «order»
+
+    ورودی: qs, ordering؛ خروجی: QuerySet[CrawlFinding].
+    """
     return qs.order_by(*ORDERINGS.get(ordering or "-score", ORDERINGS["-score"]))
 
 
 def with_prefetch(qs: QuerySet[CrawlFinding]) -> QuerySet[CrawlFinding]:
+    """تابعِ «with prefetch»
+
+    ورودی: qs؛ خروجی: QuerySet[CrawlFinding].
+    مدل‌ها ⇐ خواندن: CrawlFinding.
+    فراخوانی‌شده از: همین فایل: export_rows؛ فایل‌های دیگر: growth_engine/crawler/views.py؛
+    آزمون‌ها.
+    """
     return (qs.prefetch_related("lead__contacts", "lead__tags", "lead__sources").select_related("lead__insight")
             .annotate(n_missions=Subquery(CrawlFinding.objects.filter(lead_id=OuterRef("lead_id")).values("lead_id").annotate(n=Count("id")).values("n")[:1])))
 
@@ -117,6 +147,11 @@ def with_prefetch(qs: QuerySet[CrawlFinding]) -> QuerySet[CrawlFinding]:
 
 
 def _insight(lead):
+    """تابعِ «insight»
+
+    ورودی: lead؛ خروجی: None | lead.insight.
+    فراخوانی‌شده از: همین فایل: result_dict.
+    """
     try:
         return lead.insight
     except Exception:  # noqa: BLE001 - RelatedObjectDoesNotExist
@@ -124,6 +159,11 @@ def _insight(lead):
 
 
 def phones_of(lead) -> list[dict]:
+    """تابعِ «phones of»
+
+    ورودی: lead؛ خروجی: list[dict].
+    فراخوانی‌شده از: همین فایل: result_dict.
+    """
     out = []
     for c in lead.contacts.all():
         if c.kind == "phone":
@@ -136,6 +176,10 @@ def phones_of(lead) -> list[dict]:
 
 
 def contacts_of(lead, kind: str) -> list[str]:
+    """تابعِ «contacts of»
+
+    ورودی: lead, kind؛ خروجی: list[str].
+    """
     return [c.value for c in lead.contacts.all() if c.kind == kind]
 
 
@@ -151,10 +195,23 @@ def _category(lead, f: CrawlFinding, ins) -> str:
 
 
 def mission_names_of(lead) -> list[str]:
+    """تابعِ «mission names of»
+
+    ورودی: lead؛ خروجی: list[str].
+    مدل‌ها ⇐ خواندن: CrawlFinding.
+    فراخوانی‌شده از: همین فایل: export_rows.
+    """
     return list(CrawlFinding.objects.filter(lead=lead).order_by("-score", "-id").values_list("mission__name", flat=True))
 
 
 def result_dict(f: CrawlFinding) -> dict:
+    """دیکشنریِ «result»
+
+    ورودی: f؛ خروجی: dict.
+    فراخوانی می‌کند: _insight, _category, phones_of, contacts_of, address_of.
+    فراخوانی‌شده از: همین فایل: export_rows؛ فایل‌های دیگر: growth_engine/crawler/views.py؛
+    آزمون‌ها.
+    """
     lead = f.lead
     ins = _insight(lead)
     sources = sorted({s.provider.replace("crawl_", "") for s in lead.sources.all() if s.provider.startswith("crawl_")})
@@ -171,6 +228,11 @@ def result_dict(f: CrawlFinding) -> dict:
 
 
 def address_of(lead) -> str:
+    """تابعِ «address of»
+
+    ورودی: lead؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: result_dict, export_rows.
+    """
     try:
         return lead.profile.address
     except Exception:  # noqa: BLE001
@@ -178,6 +240,11 @@ def address_of(lead) -> str:
 
 
 def map_points(qs: QuerySet[CrawlFinding]) -> dict:
+    """نگاشتِ «points»
+
+    ورودی: qs؛ خروجی: dict.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/crawler/views.py.
+    """
     rows = qs.filter(lead__insight__lat__isnull=False).values_list("pk", "lead_id", "lead__business_name", "score", "lead__status", "lead__insight__lat", "lead__insight__lon", "lead__city")
     total = rows.count()
     points = [{"id": pk, "lead_id": lead_id, "name": name or "—", "score": score, "stage": pipeline.stage_of(status), "lat": lat, "lon": lon, "city": city}
@@ -192,6 +259,11 @@ HEADER = ["نام", "شهر", "نشانی", "دسته", "امتیاز تناسب
 
 
 def export_rows(qs: QuerySet[CrawlFinding]) -> Iterator[list[object]]:
+    """برون‌بریِ «rows»
+
+    ورودی: qs؛ خروجی: Iterator[list[object]].
+    فراخوانی می‌کند: with_prefetch, result_dict, address_of, mission_names_of.
+    """
     for f in with_prefetch(qs)[:EXPORT_MAX_ROWS]:
         d = result_dict(f)
         mobiles = [p["value"] for p in d["phones"] if p["mobile"]]
@@ -206,4 +278,9 @@ def export_rows(qs: QuerySet[CrawlFinding]) -> Iterator[list[object]]:
 
 
 def stream_csv(qs: QuerySet[CrawlFinding]) -> Iterator[bytes]:
+    """تابعِ «stream csv»
+
+    ورودی: qs؛ خروجی: Iterator[bytes].
+    فراخوانی می‌کند: export_rows.
+    """
     return csvio.stream_csv(HEADER, export_rows(qs))

@@ -1,4 +1,6 @@
-"""Versions of an item's message: asking the AI for one, listing them, comparing, approving (replaces the item's text) and rejecting.
+"""نسخه‌های پیامِ یک مورد: درخواست از هوش مصنوعی، فهرست، مقایسه، تأیید (جایگزینِ متن) و رد.
+
+Versions of an item's message: asking the AI for one, listing them, comparing, approving (replaces the item's text) and rejecting.
 
 Approving a version replaces the item's TEXT and subject only. The item still needs its own send approval, and ``items.edit_item``
 voids an earlier one (the fingerprint binds the exact text). Nothing here sends anything.
@@ -28,6 +30,11 @@ CAN_WRITE = (ItemStatus.PENDING, ItemStatus.READY, ItemStatus.NEEDS_MANUAL, Item
 
 
 def _fail(field: str, code: str, message: str):
+    """تابعِ «fail»
+
+    ورودی: field, code, message.
+    خطا: ValidationFailed.
+    """
     raise ValidationFailed([{"field": field, "code": code, "message": message}])
 
 
@@ -74,6 +81,12 @@ def sms_size(version: GeneratedMessage) -> dict | None:
 
 
 def version_json(version: GeneratedMessage, *, current_text: str | None = None) -> dict:
+    """خروجیِ JSONِ «version»
+
+    ورودی: version, current_text=None؛ خروجی: dict.
+    فراخوانی می‌کند: sms_size.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/knowledge/views.py.
+    """
     return {
         "id": version.pk, "item_id": version.item_id, "version": version.version, "status": version.status, "status_label": version.get_status_display(),
         "instructions": version.instructions, "subject": version.subject, "body": version.body, "text": version.text,
@@ -107,6 +120,12 @@ def approve(version: GeneratedMessage, user, *, acknowledge_warnings: bool = Fal
 
 
 def reject(version: GeneratedMessage, user) -> GeneratedMessage:
+    """تابعِ «reject»
+
+    ورودی: version, user؛ خروجی: GeneratedMessage.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _fail.
+    """
     if version.status not in (GeneratedMessage.Status.PROPOSED, GeneratedMessage.Status.FAILED):
         _fail("status", "not_rejectable", "این نسخه پیشنهاد نیست.")
     version.status, version.decided_by, version.decided_at = GeneratedMessage.Status.REJECTED, user if getattr(user, "is_authenticated", False) else None, timezone.now()

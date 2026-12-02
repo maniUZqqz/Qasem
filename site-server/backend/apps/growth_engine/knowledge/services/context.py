@@ -1,4 +1,7 @@
-"""What the AI writer is allowed to know: the active product knowledge + what we really have on the lead.
+"""آنچه نویسندهٔ هوش مصنوعی اجازهٔ دانستنش را دارد: دانشِ فعالِ محصول و واقعیت‌های موجود دربارهٔ
+سرنخ.
+
+What the AI writer is allowed to know: the active product knowledge + what we really have on the lead.
 
 Every fact gets a short reference (``K12`` for a knowledge item, ``F3`` for a fact about the lead, ``S1`` for the sender). The writer
 must cite the references it used; a number that appears in its text but in none of the facts is flagged (see ``writer.check``).
@@ -28,6 +31,7 @@ _WORD = re.compile(r"(?<![\w‌])(" + "|".join(sorted(_WORDS, key=len, reverse=T
 
 @dataclass
 class Fact:
+    """ساختارِ دادهٔ «Fact» (dataclass)"""
     ref: str
     label: str
     text: str
@@ -36,11 +40,19 @@ class Fact:
 
 @dataclass
 class Context:
+    """ساختارِ دادهٔ «Context» (dataclass)
+
+    متدها: by_ref.
+    """
     facts: list[Fact] = field(default_factory=list)
     price_known: bool = False
     numbers: set[str] = field(default_factory=set)
 
     def by_ref(self) -> dict[str, Fact]:
+        """تابعِ «by ref»
+
+        خروجی: dict[str, Fact].
+        """
         return {f.ref: f for f in self.facts}
 
 
@@ -53,6 +65,12 @@ def numbers_in(text: str) -> list[str]:
 
 
 def numbers_known(texts: list[str]) -> set[str]:
+    """تابعِ «numbers known»
+
+    ورودی: texts؛ خروجی: set[str].
+    فراخوانی می‌کند: numbers_in.
+    فراخوانی‌شده از: همین فایل: build.
+    """
     known: set[str] = set()
     for text in texts:
         known.update(numbers_in(text))
@@ -61,6 +79,13 @@ def numbers_known(texts: list[str]) -> set[str]:
 
 
 def build(item) -> Context:
+    """زمینهٔ تولیدِ پیام را از بندهای دانش و دادهٔ سرنخ می‌سازد؛ فقط اطلاعاتِ واقعاً موجود را وارد
+    می‌کند.
+
+    ورودی: item؛ خروجی: Context.
+    مدل‌ها ⇐ خواندن: KnowledgeItem.
+    فراخوانی می‌کند: numbers_known.
+    """
     ctx = Context()
     used = 0
     product = products.normalize(getattr(getattr(item, "campaign", None), "product", ""))
@@ -82,6 +107,10 @@ def build(item) -> Context:
     n = 0
 
     def add(label: str, value: str) -> None:
+        """افزودن (متدِ «add»)
+
+        ورودی: label, value؛ خروجی: None.
+        """
         nonlocal n
         value = nz.normalize_text(str(value or ""))
         if value:

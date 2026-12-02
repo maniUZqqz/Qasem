@@ -1,4 +1,6 @@
-"""Can the node read Instagram right now, and if not, what exactly should a person do. Pure reading of what the node reports
+"""«نود الان می‌تواند اینستاگرام را بخواند؟ اگر نه، آدم دقیقاً چه کند»؛ فقط خواندنِ گزارشِ نود.
+
+Can the node read Instagram right now, and if not, what exactly should a person do. Pure reading of what the node reports
 (`ComputeNode.capabilities["abagram"]`, written by processing/abagram_jobs.py) - this module never calls the node."""
 from __future__ import annotations
 
@@ -17,6 +19,10 @@ EGRESS_HINT = " یا بدونِ دست‌زدن به آباگرام: در «اب
 
 
 def _clock(epoch_s) -> str:
+    """تابعِ «clock»
+
+    ورودی: epoch_s؛ خروجی: str.
+    """
     try:
         t = time.localtime(float(epoch_s))
     except (TypeError, ValueError, OverflowError, OSError):
@@ -60,6 +66,10 @@ def instruction(problem: str, rep: dict | None, node_name: str = "") -> str:
 
 
 def _row(node: ComputeNode) -> dict:
+    """تابعِ «row»
+
+    ورودی: node؛ خروجی: dict.
+    """
     caps = node.capabilities or {}
     rep = caps.get("abagram") if isinstance(caps.get("abagram"), dict) else None
     return {"id": node.pk, "name": node.name, "online": node.online, "last_seen": node.last_seen, "agent": caps.get("agent"),

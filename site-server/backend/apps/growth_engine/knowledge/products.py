@@ -1,4 +1,6 @@
-"""Which product a piece of knowledge (and a campaign) is about.
+"""اینکه هر بندِ دانش (و هر کمپین) دربارهٔ کدام محصول است.
+
+Which product a piece of knowledge (and a campaign) is about.
 
 The growth engine started as NMarketing's own lead-finder. The owner also sells his own product «چغر» (Chagher) to gym owners and personal
 trainers, so every knowledge item and every campaign now carries a ``product``: the AI writer and the templates only ever see the knowledge
@@ -16,17 +18,34 @@ PRODUCTS = {
 
 
 def normalize(value) -> str:
+    """یکدست‌سازی (متدِ «normalize»)
+
+    ورودی: value؛ خروجی: str.
+    """
     v = str(value or "").strip().lower()
     return v if v in PRODUCTS else DEFAULT
 
 
 def valid(value) -> bool:
+    """تابعِ «valid»
+
+    ورودی: value؛ خروجی: bool.
+    """
     return str(value or "").strip().lower() in PRODUCTS
 
 
 def public() -> list[dict]:
+    """تابعِ «public»
+
+    خروجی: list[dict].
+    """
     return [{"key": k, "label": v["label"], "short": v["short"]} for k, v in PRODUCTS.items()]
 
 
 def of_seed_key(seed_key: str) -> str:
+    """کلیدِ «of seed»
+
+    ورودی: seed_key؛ خروجی: str.
+    فراخوانی‌شده از: آزمون‌ها.
+    """
     return "chagher" if str(seed_key or "").startswith("chagher_") else DEFAULT

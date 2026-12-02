@@ -1,4 +1,6 @@
-"""Telling the public website that something it shows has changed.
+"""اطلاع‌دادن به سایتِ عمومی که چیزی که نشان می‌دهد عوض شده (revalidate).
+
+Telling the public website that something it shows has changed.
 
 The site caches each page's data for a couple of minutes (website/lib/api.ts),
 which is what makes it fast. The cost is that an edit in the Django admin
@@ -46,6 +48,11 @@ def _endpoint() -> str:
 
 
 def _post(url: str, secret: str, tags: list[str]) -> None:
+    """ارسال (متدِ «post»)
+
+    ورودی: url, secret, tags؛ خروجی: None.
+    اثر جانبی: درخواستِ شبکه (HTTP).
+    """
     import requests
 
     try:
@@ -80,6 +87,7 @@ def ping(*tags: str) -> None:
         return
 
     def later():
+        """تابعِ «later»"""
         threading.Thread(
             target=_post, args=(url, secret, wanted), daemon=True
         ).start()

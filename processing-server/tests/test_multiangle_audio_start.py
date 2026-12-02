@@ -21,10 +21,13 @@ except Exception:  # noqa: BLE001 - the engine needs numpy; the node has it, a b
 
 @unittest.skipIf(ma is None, "numpy / the engine is not importable here")
 class ReadAudioStartTests(unittest.TestCase):
+    """مجموعه آزمون‌های «ReadAudioStartTests» (3 تست)"""
     def run_read(self, **kw):
+        """تابعِ کمکیِ آزمون: اجرایِ «read»"""
         seen = {}
 
         def fake_run(cmd, **k):
+            """تابعِ کمکیِ آزمون: اجرایِ «fake»"""
             seen["cmd"] = list(cmd)
             return SimpleNamespace(returncode=0, stdout=b"\x00" * (16000 * 4), stderr=b"")
 
@@ -33,12 +36,14 @@ class ReadAudioStartTests(unittest.TestCase):
         return seen["cmd"], pcm
 
     def test_without_start_the_command_is_the_old_one(self):
+        """آزمون: «without start the command is the old one»"""
         cmd, pcm = self.run_read()
         self.assertNotIn("-ss", cmd)
         self.assertEqual(cmd[cmd.index("-i") + 1], "main.mp4")
         self.assertEqual(len(pcm), 16000)
 
     def test_start_seeks_before_the_input_so_the_window_matches_the_video(self):
+        """آزمون: «start seeks before the input so the window matches the video»"""
         cmd, _pcm = self.run_read(start=40.0)
         self.assertIn("-ss", cmd)
         self.assertEqual(cmd[cmd.index("-ss") + 1], "40.000")
@@ -46,6 +51,7 @@ class ReadAudioStartTests(unittest.TestCase):
         self.assertEqual(cmd[cmd.index("-t") + 1], "10.00")
 
     def test_two_starts_give_two_different_commands(self):
+        """آزمون: «two starts give two different commands»"""
         a, _ = self.run_read(start=1.0)
         b, _ = self.run_read(start=40.0)
         self.assertNotEqual(a, b)

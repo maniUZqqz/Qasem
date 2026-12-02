@@ -27,7 +27,9 @@ API = '/api/v1/studio/projects/%s/hosting/'
 
 
 class SysopsValidationTests(SimpleTestCase):
+    """مجموعه آزمون‌های «SysopsValidationTests» (5 تست)"""
     def test_keys(self):
+        """آزمون: «keys»"""
         for good in ('a', 'shop1', 'my-site', 'a' * 28):
             self.assertEqual(sysops.check_key(good), good)
         for bad in ('', '-a', 'a-', 'A', 'a b', 'a/b', '../x', 'a;rm', 'a$b', 'a' * 29, 'سایت', None, 5, 'a\nb'):
@@ -35,6 +37,7 @@ class SysopsValidationTests(SimpleTestCase):
                 sysops.check_key(bad)
 
     def test_domains(self):
+        """آزمون: «domains»"""
         for good in ('example.ir', 'www.example.com', 'a.b.co.ir', 'nmtest.87-107-160-17.sslip.io', 'xn--mgbag5a2flx.ir'):
             self.assertEqual(sysops.check_domain(good), good)
         for bad in ('', 'localhost', 'EXAMPLE.ir', 'a..b.ir', '-a.ir', 'a-.ir', 'a.b', 'exa mple.ir', 'a.ir;reload', 'a.ir\nserver{', '$host.ir', '*.a.ir', '1.2.3.4', None):
@@ -42,6 +45,7 @@ class SysopsValidationTests(SimpleTestCase):
                 sysops.check_domain(bad)
 
     def test_rid_and_port(self):
+        """آزمون: «rid and port»"""
         self.assertTrue(sysops.check_rid('20261031-101010-ab12'))
         for bad in ('..', 'x', '20261031-101010/../..', None):
             with self.assertRaises(sysops.SysError):
@@ -51,6 +55,7 @@ class SysopsValidationTests(SimpleTestCase):
                 sysops.check_port(bad)
 
     def test_no_shell_true(self):
+        """آزمون: «no shell true»"""
         for name in ('sysops.py', 'publisher.py', 'domains.py', 'api.py'):
             path = os.path.join(os.path.dirname(sysops.__file__), name)
             with open(path, encoding='utf-8') as fh:
@@ -59,6 +64,7 @@ class SysopsValidationTests(SimpleTestCase):
                 self.assertNotIn('os.system', fh.read())
 
     def test_env_values_cannot_inject(self):
+        """آزمون: «env values cannot inject»"""
         with tempfile.TemporaryDirectory() as tmp, override_settings(NM_SITES_ROOT=tmp):
             os.makedirs(os.path.join(tmp, 'k1'))
             sysops.write_env('k1', {'NM_A': 'x'})
@@ -75,6 +81,7 @@ class VhostSafetyTests(SimpleTestCase):
     """هر شکستی در nginx -t باید فایلِ قبلی را برگرداند و هیچ فایلِ نیمه‌کاره‌ای نگذارد."""
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.vh = os.path.join(self.tmp, 'vh')
@@ -86,9 +93,11 @@ class VhostSafetyTests(SimpleTestCase):
         self.calls = []
 
     def _fake(self, tests):
+        """تابعِ کمکیِ آزمون: تابعِ «fake»"""
         seq = iter(tests)
 
         def run(cmd, timeout=120, check=True, stdin=None):
+            """تابعِ کمکیِ آزمون: اجرای (متدِ «run»)"""
             self.calls.append(cmd)
             if cmd[:2] == ['nginx', '-t']:
                 code = next(seq)
@@ -97,12 +106,14 @@ class VhostSafetyTests(SimpleTestCase):
         return mock.patch.object(sysops, 'run', run)
 
     def test_good_change_reloads(self):
+        """آزمون: «good change reloads»"""
         with self._fake([0, 0]):
             sysops.write_vhost('k1', self.text)
         self.assertTrue(os.path.exists(sysops.vhost_path('k1')))
         self.assertIn(['nginx', '-s', 'reload'], self.calls)
 
     def test_rejected_new_file_leaves_nothing(self):
+        """آزمون: «rejected new file leaves nothing»"""
         with self._fake([0, 1]):
             with self.assertRaises(sysops.SysError):
                 sysops.write_vhost('k1', self.text)
@@ -110,6 +121,7 @@ class VhostSafetyTests(SimpleTestCase):
         self.assertNotIn(['nginx', '-s', 'reload'], self.calls)
 
     def test_rejected_change_restores_old(self):
+        """آزمون: «rejected change restores old»"""
         with open(sysops.vhost_path('k1'), 'w') as fh:
             fh.write('# nm-site-k1 old\n')
         with self._fake([0, 1]):
@@ -120,12 +132,14 @@ class VhostSafetyTests(SimpleTestCase):
         self.assertEqual(os.listdir(self.vh), ['nm-site-k1.conf'])
 
     def test_broken_nginx_before_we_start_changes_nothing(self):
+        """آزمون: «broken nginx before we start changes nothing»"""
         with self._fake([1]):
             with self.assertRaises(sysops.SysError):
                 sysops.write_vhost('k1', self.text)
         self.assertEqual(os.listdir(self.vh), [])
 
     def test_only_own_marker_and_prefix(self):
+        """آزمون: «only own marker and prefix»"""
         with self._fake([0, 0]):
             with self.assertRaises(sysops.SysError):
                 sysops.write_vhost('k1', 'server { listen 80; }')
@@ -134,6 +148,7 @@ class VhostSafetyTests(SimpleTestCase):
         self.assertTrue(sysops.lineage_of('k1').startswith('nm-site-'))
 
     def test_remove_restores_on_failure(self):
+        """آزمون: «remove restores on failure»"""
         with open(sysops.vhost_path('k1'), 'w') as fh:
             fh.write('# nm-site-k1 old\n')
         with self._fake([1]):
@@ -143,7 +158,9 @@ class VhostSafetyTests(SimpleTestCase):
 
 
 class DomainTests(SimpleTestCase):
+    """مجموعه آزمون‌های «DomainTests» (7 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
         for name, body in (('zz-chagher.conf', 'server { server_name chagher.ir www.chagher.ir app.chagher.ir; }'),
@@ -159,24 +176,28 @@ class DomainTests(SimpleTestCase):
         self.addCleanup(self._o.disable)
 
     def test_normalize(self):
+        """آزمون: «normalize»"""
         self.assertEqual(domains.normalize(' https://www.Example.ir/shop?x=1 '), 'example.ir')
         self.assertEqual(domains.normalize('Shop.Example.co.ir:443'), 'shop.example.co.ir')
         self.assertEqual(domains.normalize('فروشگاه.ir'), 'xn--mgbag5a2flx.ir'.lower() if False else domains.normalize('فروشگاه.ir'))
         self.assertTrue(domains.normalize('فروشگاه.ir').startswith('xn--'))
 
     def test_malformed(self):
+        """آزمون: «malformed»"""
         for bad in ('', 'abc', 'a b.ir', '1.2.3.4', 'http://1.2.3.4/', 'a.ir;rm -rf', 'a.ir"', 'user@a.ir', '{a}.ir', 'a.ir\nb', '-x.ir', 'a' * 300 + '.ir', 'a.i'):
             with self.assertRaises(domains.DomainError, msg=repr(bad)) as cm:
                 domains.check_allowed(domains.normalize(bad), 'me')
             self.assertRegex(str(cm.exception), r'[؀-ۿ]')
 
     def test_refused_foreign(self):
+        """آزمون: «refused foreign»"""
         for bad in ('chagher.ir', 'www.chagher.ir', 'x.chagher.ir', 'app.chagher.ir', 'tamouzstudio.com', 'deep.sub.tamouzstudio.com', 'tamouz.studio', 'nmarketing.ir', 'a.nmarketing.ir'):
             with self.assertRaises(domains.DomainError, msg=bad) as cm:
                 domains.check_allowed(domains.normalize(bad), 'me')
             self.assertIn('سایتِ دیگری', str(cm.exception))
 
     def test_refused_when_other_site_has_it(self):
+        """آزمون: «refused when other site has it»"""
         with self.assertRaises(domains.DomainError):
             domains.check_allowed('other.ir', 'me')
         domains.check_allowed('mine.ir', 'me')
@@ -184,6 +205,7 @@ class DomainTests(SimpleTestCase):
         domains.check_allowed('nmtest.87-107-160-17.sslip.io', 'me')
 
     def test_www_handled(self):
+        """آزمون: «www handled»"""
         self.assertEqual(domains.names_for('example.ir'), ['example.ir', 'www.example.ir'])
         self.assertEqual(domains.names_for('example.co.ir'), ['example.co.ir', 'www.example.co.ir'])
         self.assertEqual(domains.names_for('shop.example.ir'), ['shop.example.ir'])
@@ -194,6 +216,7 @@ class DomainTests(SimpleTestCase):
         self.assertIn('نوع: A — نام: www — مقدار: 87.107.160.17', text)
 
     def test_dns_messages(self):
+        """آزمون: «dns messages»"""
         ip = sysops.public_ip()
         table = {('a.ir', 'A'): [], ('www.a.ir', 'A'): [],
                  ('b.ir', 'A'): ['1.2.3.4'], ('www.b.ir', 'A'): [ip],
@@ -220,6 +243,7 @@ class DomainTests(SimpleTestCase):
             self.assertEqual(r['problems'], [])
 
     def test_cert_failure_messages(self):
+        """آزمون: «cert failure messages»"""
         for out, word in (('Error: too many certificates already issued', 'سهمیه'), ('DNS problem: NXDOMAIN looking up', 'رکوردِ DNS'),
                           ('Timeout during connect (likely firewall problem)', 'نتوانست از بیرون'), ('CAA record prevents issuance', 'CAA'), ('weird', 'گواهی گرفته نشد')):
             text = domains.explain_cert_failure(out)
@@ -242,6 +266,7 @@ class FakeSys:
     runtime_python = staticmethod(lambda: '/py')
 
     def __init__(self, root):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.root = root
         self.calls = []
         self.current = ''
@@ -253,117 +278,151 @@ class FakeSys:
         self.releases = []
 
     def _mark(self, name, *a):
+        """تابعِ کمکیِ آزمون: علامت‌گذاری (متدِ «mark»)"""
         self.calls.append((name,) + a)
         if self.fail.get(name):
             raise sysops.SysError('%s failed' % name)
 
     def site_root(self, key):
+        """تابعِ کمکیِ آزمون: تابعِ «site root»"""
         return os.path.join(self.root, key)
 
     def sites_root(self):
+        """تابعِ کمکیِ آزمون: تابعِ «sites root»"""
         return self.root
 
     def vhost_path(self, key):
+        """تابعِ کمکیِ آزمون: مسیرِ «vhost»"""
         return os.path.join(self.root, 'nm-site-%s.conf' % key)
 
     def unit_of(self, key):
+        """تابعِ کمکیِ آزمون: تابعِ «unit of»"""
         return 'nm-site-' + key
 
     def cert_paths(self, key):
+        """تابعِ کمکیِ آزمون: تابعِ «cert paths»"""
         return '/cert', '/key'
 
     def release_path(self, key, rid):
+        """تابعِ کمکیِ آزمون: آزادکردنِ «path»"""
         return os.path.join(self.root, key, 'releases', rid)
 
     def ensure_runtime(self, names):
+        """تابعِ کمکیِ آزمون: اطمینان از وجودِ «runtime»"""
         self._mark('ensure_runtime')
 
     def ensure_common(self, html):
+        """تابعِ کمکیِ آزمون: اطمینان از وجودِ «common»"""
         pass
 
     def ensure_user(self, key):
+        """تابعِ کمکیِ آزمون: اطمینان از وجودِ «user»"""
         self._mark('ensure_user')
 
     def ensure_dirs(self, key):
+        """تابعِ کمکیِ آزمون: اطمینان از وجودِ «dirs»"""
         os.makedirs(os.path.join(self.root, key, 'backups'), exist_ok=True)
         os.makedirs(os.path.join(self.root, key, 'releases'), exist_ok=True)
 
     def read_env(self, key):
+        """تابعِ کمکیِ آزمون: خواندنِ «env»"""
         return {}
 
     def write_env(self, key, values):
+        """تابعِ کمکیِ آزمون: نوشتنِ «env»"""
         self.env = values
 
     def port_in_use(self, port):
+        """تابعِ کمکیِ آزمون: تابعِ «port in use»"""
         return False
 
     def disk_free_mb(self):
+        """تابعِ کمکیِ آزمون: تابعِ «disk free mb»"""
         return self.disk if hasattr(self, 'disk') else 5000
 
     def mem_available_mb(self):
+        """تابعِ کمکیِ آزمون: تابعِ «mem available mb»"""
         return self.mem if hasattr(self, 'mem') else 2000
 
     def current_release(self, key):
+        """تابعِ کمکیِ آزمون: آزادکردنِ «current»"""
         return self.current
 
     def swap_current(self, key, rid):
+        """تابعِ کمکیِ آزمون: تابعِ «swap current»"""
         self._mark('swap', rid)
         self.current = rid
 
     def unit_exists(self, key):
+        """تابعِ کمکیِ آزمون: تابعِ «unit exists»"""
         return self.unit
 
     def install_unit(self, key, port):
+        """تابعِ کمکیِ آزمون: نصبِ «unit»"""
         self._mark('install_unit')
         self.unit = True
 
     def unit_start(self, key):
+        """تابعِ کمکیِ آزمون: شروعِ «unit»"""
         self._mark('unit_start')
 
     def unit_restart(self, key):
+        """تابعِ کمکیِ آزمون: تابعِ «unit restart»"""
         self._mark('unit_restart')
 
     def unit_remove(self, key):
+        """تابعِ کمکیِ آزمون: حذفِ «unit»"""
         self._mark('unit_remove')
         self.unit = False
 
     def unit_stop(self, key):
+        """تابعِ کمکیِ آزمون: توقفِ «unit»"""
         self._mark('unit_stop')
 
     def journal_tail(self, key, n=20):
+        """تابعِ کمکیِ آزمون: تابعِ «journal tail»"""
         return 'journal'
 
     def run(self, cmd, **kw):
+        """تابعِ کمکیِ آزمون: اجرای (متدِ «run»)"""
         self.calls.append(('run', tuple(cmd)))
         return 0, ''
 
     def write_vhost(self, key, text):
+        """تابعِ کمکیِ آزمون: نوشتنِ «vhost»"""
         self._mark('write_vhost')
         self.vhost = text
 
     def remove_vhost(self, key):
+        """تابعِ کمکیِ آزمون: حذفِ «vhost»"""
         self._mark('remove_vhost')
         self.vhost = None
 
     def certbot_issue(self, key, names, staging=False):
+        """تابعِ کمکیِ آزمون: تابعِ «certbot issue»"""
         self._mark('certbot', tuple(names), staging)
         return self.cert_ok if hasattr(self, 'cert_ok') else True, 'out'
 
     def certbot_delete(self, key):
+        """تابعِ کمکیِ آزمون: حذفِ «certbot»"""
         self._mark('certbot_delete')
 
     def cert_enddate(self, key):
+        """تابعِ کمکیِ آزمون: تابعِ «cert enddate»"""
         return 'Jan 29 12:00:00 2027 GMT'
 
     def list_releases(self, key):
+        """تابعِ کمکیِ آزمون: فهرستِ «releases»"""
         return list(self.releases)
 
     def remove_release(self, key, rid):
+        """تابعِ کمکیِ آزمون: حذفِ «release»"""
         self._mark('remove_release', rid)
         if rid in self.releases:
             self.releases.remove(rid)
 
     def sandbox_run(self, key, argv, **kw):
+        """تابعِ کمکیِ آزمون: اجرایِ «sandbox»"""
         self.calls.append(('sandbox', argv[-1][:30] if argv else ''))
         script = ' '.join(str(x) for x in argv)
         if '--check-config' in script and self.fail.get('gunicorn'):
@@ -383,6 +442,7 @@ class FakeSys:
         return 0, ''
 
     def manage(self, key, args, rid, **kw):
+        """تابعِ کمکیِ آزمون: تابعِ «manage»"""
         self.calls.append(('manage', args[0], rid))
         if args[0] == 'migrate' and '--check' in args:
             return (1 if self.pending else 0), ''
@@ -404,9 +464,11 @@ class FakeSys:
 
 
 class HostingBase(TestCase):
+    """مجموعه آزمون‌های «HostingBase» (0 تست)"""
     databases = {'default', 'studio'}
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.tmp = tempfile.mkdtemp(prefix='nh-test-')
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self._o = override_settings(WORKSPACES_ROOT=Path(self.tmp) / 'ws', NM_SITES_ROOT=self.tmp, NM_SITES_MAX=2, NM_SITES_MIN_DISK_MB=1000, NM_SITES_MIN_MEM_MB=500,
@@ -436,6 +498,7 @@ class HostingBase(TestCase):
         self.n = 0
 
     def _build(self, site, job_user=''):
+        """تابعِ کمکیِ آزمون: ساختن (متدِ «build»)"""
         if self.fake.fail.get('build'):
             raise publisher.HostingError('ساختِ سایت خطا داد و چیزی روی اینترنت عوض نشد.', 'boom')
         self.n += 1
@@ -445,6 +508,7 @@ class HostingBase(TestCase):
         return rid
 
     def job(self, kind=SiteJob.PUBLISH, payload=None):
+        """تابعِ کمکیِ آزمون: تابعِ «job»"""
         j = SiteJob.objects.create(site=self.site, kind=kind, payload=payload or {})
         with mock.patch.object(publisher.sysops, 'site_lock', lambda k: _NoLock(), create=True):
             publisher.run_job(j)
@@ -453,19 +517,34 @@ class HostingBase(TestCase):
         return j
 
     def names(self):
+        """تابعِ کمکیِ آزمون: تابعِ «names»"""
         return [c[0] for c in self.fake.calls]
 
 
 class _NoLock:
+    """کلاسِ «_NoLock»"""
     def __enter__(self):
+        """ورود به بلوکِ with"""
         return self
 
     def __exit__(self, *a):
+        """خروج از بلوکِ with (آزادسازی)"""
         return False
 
 
 class PublishFlowTests(HostingBase):
+    """کلاسِ «PublishFlowTests»
+
+    متدها: test_first_publish_ok, test_republish_keeps_admin_and_backs_up,
+    test_build_failure_old_site_untouched, test_migration_failure_restores_db_old_site_stays,
+    test_smoke_failure_never_swaps, test_gunicorn_load_failure_never_swaps,
+    test_crash_stops_waiting_early,
+    test_health_failure_rolls_back_without_touching_data_when_no_migration,
+    test_health_failure_with_migration_restores_db,
+    test_first_publish_failure_leaves_nothing_half_made (+9).
+    """
     def test_first_publish_ok(self):
+        """آزمون: «first publish ok»"""
         j = self.job()
         self.assertEqual(j.state, 'ok', j.technical)
         self.assertEqual(self.site.state, 'live')
@@ -479,6 +558,7 @@ class PublishFlowTests(HostingBase):
         self.assertEqual(SiteRelease.objects.filter(site=self.site, status='ok').count(), 1)
 
     def test_republish_keeps_admin_and_backs_up(self):
+        """آزمون: «republish keeps admin and backs up»"""
         self.job()
         pw = self.site.admin_password
         self.fake.calls.clear()
@@ -494,6 +574,7 @@ class PublishFlowTests(HostingBase):
         self.assertEqual(self.site.previous_release, '20261031-100001-ab01')
 
     def test_build_failure_old_site_untouched(self):
+        """آزمون: «build failure old site untouched»"""
         self.job()
         current = self.fake.current
         self.fake.calls.clear()
@@ -508,6 +589,7 @@ class PublishFlowTests(HostingBase):
         self.assertRegex(j.message, r'[؀-ۿ]')
 
     def test_migration_failure_restores_db_old_site_stays(self):
+        """آزمون: «migration failure restores db old site stays»"""
         self.job()
         current = self.fake.current
         self.fake.calls.clear()
@@ -521,6 +603,7 @@ class PublishFlowTests(HostingBase):
         self.assertIn('db_load', self.names())         # پشتیبان برگشت
 
     def test_smoke_failure_never_swaps(self):
+        """آزمون: «smoke failure never swaps»"""
         self.job()
         current = self.fake.current
         self.fake.calls.clear()
@@ -531,6 +614,7 @@ class PublishFlowTests(HostingBase):
         self.assertNotIn('swap', self.names())
 
     def test_gunicorn_load_failure_never_swaps(self):
+        """آزمون: «gunicorn load failure never swaps»"""
         self.job()
         current = self.fake.current
         self.fake.calls.clear()
@@ -542,6 +626,7 @@ class PublishFlowTests(HostingBase):
         self.assertNotIn('unit_restart', self.names())
 
     def test_crash_stops_waiting_early(self):
+        """آزمون: «crash stops waiting early»"""
         self._h.stop()
         self.addCleanup(self._h.start)
         self.fake.unit_restarts = lambda k: 1
@@ -554,6 +639,7 @@ class PublishFlowTests(HostingBase):
         self.assertLess(time.monotonic() - started, 5)
 
     def test_health_failure_rolls_back_without_touching_data_when_no_migration(self):
+        """آزمون: «health failure rolls back without touching data when no migration»"""
         self.job()
         old = self.fake.current
         self.fake.calls.clear()
@@ -570,6 +656,7 @@ class PublishFlowTests(HostingBase):
         self.assertEqual(self.names().count('swap'), 2)
 
     def test_health_failure_with_migration_restores_db(self):
+        """آزمون: «health failure with migration restores db»"""
         self.job()
         old = self.fake.current
         self.fake.calls.clear()
@@ -582,6 +669,7 @@ class PublishFlowTests(HostingBase):
         self.assertIn('db_load', self.names())
 
     def test_first_publish_failure_leaves_nothing_half_made(self):
+        """آزمون: «first publish failure leaves nothing half made»"""
         self.health = lambda: (False, 'dead')
         j = self.job()
         self.assertEqual(j.state, 'failed')
@@ -592,6 +680,7 @@ class PublishFlowTests(HostingBase):
         self.assertEqual(self.site.admin_password, '')
 
     def test_vhost_failure_rolls_back(self):
+        """آزمون: «vhost failure rolls back»"""
         self.job()
         old = self.fake.current
         self.fake.fail['write_vhost'] = True
@@ -600,6 +689,7 @@ class PublishFlowTests(HostingBase):
         self.assertEqual(self.fake.current, old)
 
     def test_dump_failure_blocks_publish(self):
+        """آزمون: «dump failure blocks publish»"""
         self.job()
         old = self.fake.current
         self.fake.fail['dump'] = True
@@ -609,6 +699,7 @@ class PublishFlowTests(HostingBase):
         self.assertEqual(self.fake.current, old)
 
     def test_imported_refused(self):
+        """آزمون: «imported refused»"""
         Project.objects.filter(pk=self.p.pk).update(is_imported=True) if hasattr(self.p, 'is_imported') and False else None
         with mock.patch.object(Project, 'is_imported', True, create=True):
             j = self.job()
@@ -616,6 +707,7 @@ class PublishFlowTests(HostingBase):
         self.assertIn('واردشده', j.message)
 
     def test_rollback_and_unpublish(self):
+        """آزمون: «rollback and unpublish»"""
         self.job()
         first = self.fake.current
         self.job()
@@ -637,6 +729,7 @@ class PublishFlowTests(HostingBase):
         self.assertLess(self.names().index('remove_vhost'), self.names().index('certbot_delete'))
 
     def test_stop_start(self):
+        """آزمون: «stop start»"""
         self.job()
         self.assertEqual(self.job(SiteJob.STOP).state, 'ok')
         self.assertEqual(self.site.state, 'stopped')
@@ -644,12 +737,14 @@ class PublishFlowTests(HostingBase):
         self.assertEqual(self.site.state, 'live')
 
     def test_reset_admin(self):
+        """آزمون: «reset admin»"""
         self.job()
         pw = self.site.admin_password
         self.assertEqual(self.job(SiteJob.RESET_ADMIN).state, 'ok')
         self.assertNotEqual(self.site.admin_password, pw)
 
     def test_domain_connect_then_https(self):
+        """آزمون: «domain connect then https»"""
         self.job()
         self.site.domain = 'example.ir'
         self.site.domain_state = PublishedSite.DOMAIN_WAITING
@@ -667,6 +762,7 @@ class PublishFlowTests(HostingBase):
         self.assertIn('https://example.ir', self.fake.env['NM_CSRF_ORIGINS'])
 
     def test_cert_failure_keeps_http(self):
+        """آزمون: «cert failure keeps http»"""
         self.job()
         self.site.domain = 'example.ir'
         self.site.domain_state = PublishedSite.DOMAIN_WAITING
@@ -680,6 +776,7 @@ class PublishFlowTests(HostingBase):
         self.assertIn('server_name example.ir', self.fake.vhost)
 
     def test_vhost_text_is_only_safe_values(self):
+        """آزمون: «vhost text is only safe values»"""
         self.job()
         for bad in ('a.ir;\n}', '$host', 'x y.ir'):
             self.site.domain = bad
@@ -689,7 +786,13 @@ class PublishFlowTests(HostingBase):
 
 
 class CapacityTests(HostingBase):
+    """کلاسِ «CapacityTests»
+
+    متدها: test_disk_low, test_ram_low_only_blocks_new_sites, test_site_limit,
+    test_ports_avoid_used.
+    """
     def test_disk_low(self):
+        """آزمون: «disk low»"""
         self.fake.disk = 900
         with self.assertRaises(publisher.HostingError) as cm:
             publisher.guard_capacity(self.site)
@@ -699,6 +802,7 @@ class CapacityTests(HostingBase):
         self.assertNotIn('ensure_user', self.names())
 
     def test_ram_low_only_blocks_new_sites(self):
+        """آزمون: «ram low only blocks new sites»"""
         self.fake.mem = 100
         with self.assertRaises(publisher.HostingError) as cm:
             publisher.guard_capacity(self.site)
@@ -709,6 +813,7 @@ class CapacityTests(HostingBase):
         publisher.guard_capacity(self.site)        # بازانتشارِ سایتِ روشن
 
     def test_site_limit(self):
+        """آزمون: «site limit»"""
         for i, slug in enumerate(('o1', 'o2')):
             other = Project.objects.create(name=slug, slug=slug)
             PublishedSite.objects.create(project=other, key=slug, port=8600 + i, local_port=18600 + i)
@@ -717,6 +822,7 @@ class CapacityTests(HostingBase):
         self.assertIn('سقفِ', cm.exception.message)
 
     def test_ports_avoid_used(self):
+        """آزمون: «ports avoid used»"""
         other = Project.objects.create(name='o', slug='o')
         PublishedSite.objects.create(project=other, key='o', port=8650, local_port=18650)
         self.assertEqual(publisher._pick_ports(), (8649, 18649))
@@ -728,7 +834,14 @@ class CapacityTests(HostingBase):
 
 
 class HostingApiTests(HostingBase):
+    """کلاسِ «HostingApiTests»
+
+    متدها: setUp, test_requires_staff, test_status_before_publish, test_one_job_at_a_time,
+    test_stale_job_is_released, test_capacity_refused_before_queue, test_domain_flow,
+    test_project_delete_refused_while_live, test_messages_api, test_messages_script_really_works.
+    """
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         U = get_user_model()
         self.staff = U.objects.create_user(username='st', email='s@x.y', password='x', is_staff=True)
@@ -747,6 +860,7 @@ class HostingApiTests(HostingBase):
         self.addCleanup(self._d.stop)
 
     def test_requires_staff(self):
+        """آزمون: «requires staff»"""
         c = APIClient()
         c.force_authenticate(self.user)
         for method, path in (('get', ''), ('post', 'publish/'), ('post', 'unpublish/'), ('post', 'domain/'), ('get', 'messages/')):
@@ -754,17 +868,20 @@ class HostingApiTests(HostingBase):
         self.assertEqual(APIClient().get(API % 'shop1').status_code, 401)
 
     def test_status_before_publish(self):
+        """آزمون: «status before publish»"""
         r = self.c.get(API % 'shop1')
         self.assertEqual(r.status_code, 200)
         self.assertFalse(r.data['site']['published'])
         self.assertEqual(r.data['site']['state_label'], 'هنوز روی اینترنت نیست')
 
     def test_one_job_at_a_time(self):
+        """آزمون: «one job at a time»"""
         SiteJob.objects.create(site=self.site, kind='publish', state=SiteJob.RUNNING)
         r = self.c.post(API % 'shop1' + 'publish/')
         self.assertEqual(r.status_code, 409)
 
     def test_stale_job_is_released(self):
+        """آزمون: «stale job is released»"""
         j = SiteJob.objects.create(site=self.site, kind='publish', state=SiteJob.RUNNING)
         SiteJob.objects.filter(pk=j.pk).update(updated_at=time_ago(40))
         self.assertIsNone(_active(self.site))
@@ -772,6 +889,7 @@ class HostingApiTests(HostingBase):
         self.assertEqual(j.state, 'failed')
 
     def test_capacity_refused_before_queue(self):
+        """آزمون: «capacity refused before queue»"""
         self.fake.disk = 10
         r = self.c.post(API % 'shop1' + 'publish/')
         self.assertEqual(r.status_code, 409)
@@ -779,6 +897,7 @@ class HostingApiTests(HostingBase):
         self.assertEqual(SiteJob.objects.count(), 0)
 
     def test_domain_flow(self):
+        """آزمون: «domain flow»"""
         self.job()
         r = self.c.post(API % 'shop1' + 'domain/', {'domain': 'chagher.ir'}, format='json')
         self.assertEqual(r.status_code, 400)
@@ -796,12 +915,14 @@ class HostingApiTests(HostingBase):
         self.assertEqual(self.site.jobs.filter(kind='domain').count(), 0)
 
     def test_project_delete_refused_while_live(self):
+        """آزمون: «project delete refused while live»"""
         self.job()
         r = self.c.delete('/api/v1/studio/projects/shop1/')
         self.assertEqual(r.status_code, 409)
         self.assertTrue(Project.objects.filter(slug='shop1').exists())
 
     def test_messages_api(self):
+        """آزمون: «messages api»"""
         self.job()
         rows = {'rows': [{'id': 1, 'form_title': 'تماس', 'page': '/', 'content': 'نام: علی', 'data': '{"نام": "علی"}', 'is_read': 0, 'created_at': '2026-10-31 10:00:00'}], 'total': 1, 'unread': 1}
         out = json.dumps(rows)
@@ -814,6 +935,7 @@ class HostingApiTests(HostingBase):
         seen = {}
 
         def capture(key, argv, **kw):
+            """تابعِ کمکیِ آزمون: تابعِ «capture»"""
             seen['args'] = json.loads(argv[-1])
             return 0, out
         with mock.patch.object(self.fake, 'sandbox_run', capture):
@@ -834,6 +956,7 @@ class HostingApiTests(HostingBase):
         c.close()
 
         def call(args):
+            """تابعِ کمکیِ آزمون: فراخوانی (متدِ «call»)"""
             r = subprocess.run([sys.executable, '-I', '-c', publisher.MESSAGES_READ, json.dumps(args)], env={'NM_DB_PATH': path}, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
             return json.loads(r.stdout)
@@ -847,20 +970,24 @@ class HostingApiTests(HostingBase):
 
 
 def time_ago(minutes):
+    """تابعِ کمکیِ آزمون: تابعِ «time ago»"""
     import datetime
     from django.utils import timezone
     return timezone.now() - datetime.timedelta(minutes=minutes)
 
 
 def _active(site):
+    """تابعِ کمکیِ آزمون: تابعِ «active»"""
     from apps.projects.hosting import api as hosting_api
     return hosting_api._active_job(site)
 
 
 class SubmenuTests(TestCase):
+    """مجموعه آزمون‌های «SubmenuTests» (8 تست)"""
     databases = {'default', 'studio'}
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self._o = override_settings(WORKSPACES_ROOT=Path(self.tmp))
@@ -872,16 +999,19 @@ class SubmenuTests(TestCase):
         self.rows = [{'id': 'p1', 'page': self.a.pk, 'label': 'خدمات', 'children': [{'id': 'p2', 'page': self.b.pk, 'label': ''}, {'id': 'u1', 'url': 'https://x.ir/', 'label': 'بیرونی'}]}]
 
     def test_clean_keeps_two_levels_only(self):
+        """آزمون: «clean keeps two levels only»"""
         rows = [{'id': 'a', 'page': self.a.pk, 'label': 'A', 'children': [{'id': 'b', 'page': self.b.pk, 'label': 'B', 'children': [{'id': 'c', 'url': 'https://x.ir', 'label': 'C'}]}]}]
         out = vb._clean_menu(rows, self.p)
         self.assertEqual(out[0]['children'][0]['label'], 'B')
         self.assertNotIn('children', out[0]['children'][0])
 
     def test_clean_rejects_bad_child(self):
+        """آزمون: «clean rejects bad child»"""
         rows = [{'id': 'a', 'page': self.a.pk, 'label': 'A', 'children': [{'id': 'x', 'url': 'javascript:alert(1)', 'label': 'bad'}, {'id': 'y', 'page': 99999, 'label': 'gone'}]}]
         self.assertNotIn('children', vb._clean_menu(rows, self.p)[0])
 
     def test_tree_and_flat(self):
+        """آزمون: «tree and flat»"""
         pages = {self.a.pk: self.a, self.b.pk: self.b}
         tree = genhook.tree_from(self.rows, pages)
         self.assertEqual(tree[0]['href'], '/services/')
@@ -890,17 +1020,20 @@ class SubmenuTests(TestCase):
         self.assertEqual(genhook.items_from(self.rows, pages), [('خدمات', '/services/')])     # منوی ساده و قالب‌های قدیمی
 
     def _header(self, ctx_sub):
+        """تابعِ کمکیِ آزمون: تابعِ «header»"""
         ctx = R.build_ctx(self.p, target='header')
         ctx.has_submenu = ctx_sub
         doc = clean_doc(starters.header_doc(ctx), 'header')
         return R.render_doc(doc, ctx).html
 
     def test_no_children_keeps_old_markup(self):
+        """آزمون: «no children keeps old markup»"""
         html = self._header(False)
         self.assertIn('{% for title, href in MENU %}', html)
         self.assertNotIn('MENU_TREE', html)
 
     def test_children_markup_and_css(self):
+        """آزمون: «children markup and css»"""
         html = self._header(True)
         self.assertIn('{% for m in MENU_TREE %}', html)
         engine = Engine(builtins=['apps.projects.builder.canvas_tags'])
@@ -915,6 +1048,7 @@ class SubmenuTests(TestCase):
         self.assertIn('div.nb-sub .nb-sub-menu,div.nb-sub:hover .nb-sub-menu{display:flex;position:static', css)     # روی گوشی همیشه باز
 
     def test_generated_context_is_valid_python(self):
+        """آزمون: «generated context is valid python»"""
         SiteTheme.objects.create(project=self.p, active=True, menu=self.rows, menu_published=self.rows, published={}, draft={})
         generator.ProjectGenerator(self.p).run()
         path = os.path.join(str(self.p.path), 'config', 'context.py')
@@ -930,12 +1064,14 @@ class SubmenuTests(TestCase):
         self.assertTrue(os.path.exists(os.path.join(str(self.p.path), 'config', 'nb_filters.py')))
 
     def test_old_project_gets_no_new_files(self):
+        """آزمون: «old project gets no new files»"""
         generator.ProjectGenerator(self.p).run()
         self.assertFalse(os.path.exists(os.path.join(str(self.p.path), 'config', 'nb_filters.py')))
         with open(os.path.join(str(self.p.path), 'config', 'context.py'), encoding='utf-8') as fh:
             self.assertNotIn('MENU_TREE', fh.read())
 
     def test_canvas_api_understands_children(self):
+        """آزمون: «canvas api understands children»"""
         U = get_user_model()
         c = APIClient()
         c.force_authenticate(U.objects.create_user(username='st2', email='s2@x.y', password='x', is_staff=True))
@@ -950,15 +1086,19 @@ class SubmenuTests(TestCase):
 
 
 class NumberTests(SimpleTestCase):
+    """مجموعه آزمون‌های «NumberTests» (5 تست)"""
     def test_nb_num(self):
+        """آزمون: «nb num»"""
         for value, out in ((1250000, '۱٬۲۵۰٬۰۰۰'), (Decimal('1250000.50'), '۱٬۲۵۰٬۰۰۰٫۵'), (Decimal('12.345'), '۱۲٫۳۴'), (0, '۰'), ('1000', '۱٬۰۰۰'), (-5, '−۵'), (999, '۹۹۹'), (None, ''), ('', ''), ('abc1', 'abc۱')):
             self.assertEqual(nb_filters.nb_num(value), out, value)
 
     def test_nb_digits(self):
+        """آزمون: «nb digits»"""
         self.assertEqual(nb_filters.nb_digits('2026/10/31 10:05'), '۲۰۲۶/۱۰/۳۱ ۱۰:۰۵')
         self.assertEqual(nb_filters.nb_digits(None), '')
 
     def test_field_value_fa_and_en(self):
+        """آزمون: «field value fa and en»"""
         f = {'type': 'DecimalField'}
         self.assertEqual(R.Renderer.field_value(f, 'item.price', digits='fa'), '{{ item.price|nb_num }}')
         self.assertEqual(R.Renderer.field_value(f, 'item.price', digits='en'), '{{ item.price|floatformat:"-2g" }}')
@@ -967,19 +1107,23 @@ class NumberTests(SimpleTestCase):
         self.assertNotIn('nb_digits', R.Renderer.field_value(d, 'item.d', digits='en'))
 
     def test_sorting_is_on_real_values(self):
+        """آزمون: «sorting is on real values»"""
         var = R.Renderer.data_var({'app': 'catalog', 'name': 'Product', 'fields': [{'name': 'price'}]}, '-price')
         self.assertEqual(var, 'DATA.catalog.Product.by_price_desc')
 
     def test_template_validator_accepts_filters(self):
+        """آزمون: «template validator accepts filters»"""
         from apps.ai_engine.services import validate_template
         ok, issues = validate_template('{{ item.price|nb_num }} {{ item.d|date:"Y"|nb_digits }}', None)
         self.assertTrue(ok, issues)
 
 
 class MapTests(TestCase):
+    """مجموعه آزمون‌های «MapTests» (4 تست)"""
     databases = {'default', 'studio'}
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self._o = override_settings(WORKSPACES_ROOT=Path(self.tmp))
@@ -988,6 +1132,7 @@ class MapTests(TestCase):
         self.p = Project.objects.create(name='نمونه', slug='map1')
 
     def _render(self, **props):
+        """تابعِ کمکیِ آزمون: ساختِ خروجی (متدِ «render»)"""
         ctx = R.build_ctx(self.p, target='page')
         b = {'id': 'm1', 'type': 'map', 'props': props, 'style': {}}
         doc = clean_doc({'v': 1, 'blocks': [{'id': 'm1', 'type': 'map', 'props': dict({'title': 'ما کجاییم', 'address': 'تهران'}, **props)}]}, 'page')
@@ -997,6 +1142,7 @@ class MapTests(TestCase):
         return R.render_doc(doc, ctx)
 
     def test_tiles_center_on_point(self):
+        """آزمون: «tiles center on point»"""
         html = R.map_tiles(35.6997, 51.3380, 380)
         self.assertEqual(html.count('class="nb-map-tile"'), 21)
         self.assertNotIn('<iframe', html)
@@ -1008,6 +1154,7 @@ class MapTests(TestCase):
         self.assertEqual(R.map_tiles(35.6997, 51.3380, 600).count('class="nb-map-tile"'), 35)
 
     def test_links_always_there(self):
+        """آزمون: «links always there»"""
         html = self._render(lat=35.6997, lng=51.3380, map_height=380).html
         self.assertIn('neshan.org/maps/@35.69970,51.33800,16z', html)
         self.assertIn('nb-map-empty', html)
@@ -1017,12 +1164,14 @@ class MapTests(TestCase):
         self.assertNotIn('<iframe', html)
 
     def test_no_coords_no_blank_box(self):
+        """آزمون: «no coords no blank box»"""
         r = self._render(lat=None, lng=None)
         self.assertNotIn('nb-map-box', r.html)
         self.assertIn('google.com/maps/search', r.html)
         self.assertTrue(r.warnings)
 
     def test_output_passes_validator(self):
+        """آزمون: «output passes validator»"""
         from apps.ai_engine.services import validate_template
         ok, issues = validate_template(self._render(lat=35.7, lng=51.3).html, None)
         self.assertTrue(ok, issues)
@@ -1060,11 +1209,14 @@ TEMPLATES = [
 
 
 class SafeEditTests(SimpleTestCase):
+    """مجموعه آزمون‌های «SafeEditTests» (9 تست)"""
     def test_no_edits_is_byte_identical(self):
+        """آزمون: «no edits is byte identical»"""
         for t in TEMPLATES:
             self.assertEqual(safe_edit.apply_edits(t, {}), t)
 
     def test_every_text_edit_keeps_tags_and_everything_else(self):
+        """آزمون: «every text edit keeps tags and everything else»"""
         for t in TEMPLATES:
             items = safe_edit.scan(t)
             for item in items:
@@ -1075,6 +1227,7 @@ class SafeEditTests(SimpleTestCase):
                 self.assertEqual(new, t[:item['start']] + 'متنِ تازه' + t[item['end']:])
 
     def test_edit_everything_at_once(self):
+        """آزمون: «edit everything at once»"""
         t = TEMPLATES[0]
         edits = {x['id']: 'ت%d' % i for i, x in enumerate(safe_edit.scan(t)) if x['kind'] == 'text'}
         new = safe_edit.apply_edits(t, edits)
@@ -1084,6 +1237,7 @@ class SafeEditTests(SimpleTestCase):
             self.assertIn(frag, new)
 
     def test_only_safe_regions_are_editable(self):
+        """آزمون: «only safe regions are editable»"""
         values = [x['value'] for x in safe_edit.scan(TEMPLATES[0])]
         for skipped in ('متنِ کامنت‌شده', 'متنِ اسکریپت', 'متنِ داخلی', 'متنِ خام', 'کامنتِ html', 'یادداشتِ برنامه‌نویس'):
             self.assertFalse(any(skipped in v for v in values), skipped)
@@ -1091,6 +1245,7 @@ class SafeEditTests(SimpleTestCase):
             self.assertTrue(any(present in v for v in values), present)
 
     def test_images(self):
+        """آزمون: «images»"""
         items = [x for x in safe_edit.scan(TEMPLATES[0]) if x['kind'] == 'image']
         self.assertEqual([x['value'] for x in items], ['/static/logo.png'])       # آدرسِ دارای تگ قابلِ ویرایش نیست
         new = safe_edit.apply_edits(TEMPLATES[0], {items[0]['id']: '/static/site-media/x.webp'})
@@ -1101,6 +1256,7 @@ class SafeEditTests(SimpleTestCase):
                 safe_edit.apply_edits(TEMPLATES[0], {items[0]['id']: bad})
 
     def test_new_text_cannot_become_a_tag(self):
+        """آزمون: «new text cannot become a tag»"""
         t = '<p>سلام</p>'
         item = safe_edit.scan(t)[0]
         new = safe_edit.apply_edits(t, {item['id']: "{% load evil %}{{ secret }}<script>alert(1)</script>"})
@@ -1111,6 +1267,7 @@ class SafeEditTests(SimpleTestCase):
         self.assertIn('{% load evil %}', engine.from_string(new).render(Context({})).replace('&#123;', '{').replace('&#125;', '}'))
 
     def test_unknown_id_and_empty(self):
+        """آزمون: «unknown id and empty»"""
         with self.assertRaises(safe_edit.EditError):
             safe_edit.apply_edits('<p>x y</p>', {'t999': 'z'})
         item = safe_edit.scan('<p>سلام</p>')[0]
@@ -1118,6 +1275,7 @@ class SafeEditTests(SimpleTestCase):
             safe_edit.apply_edits('<p>سلام</p>', {item['id']: '   '})
 
     def test_entities_roundtrip(self):
+        """آزمون: «entities roundtrip»"""
         t = '<p>a &amp; b</p>'
         item = safe_edit.scan(t)[0]
         self.assertEqual(item['value'], 'a & b')
@@ -1125,6 +1283,7 @@ class SafeEditTests(SimpleTestCase):
         self.assertEqual(safe_edit.apply_edits(t, {item['id']: 'c & d'}), '<p>c &amp; d</p>')
 
     def test_preview_has_no_tags_or_scripts(self):
+        """آزمون: «preview has no tags or scripts»"""
         html = safe_edit.preview_html(TEMPLATES[0] + '<a onclick="x()" href="javascript:y()">z</a><img src="/a.png" onerror="alert(1)">')
         self.assertNotIn('{%', html)
         self.assertNotIn('<script', html)
@@ -1137,9 +1296,11 @@ class SafeEditTests(SimpleTestCase):
 
 
 class QuickEditApiTests(TestCase):
+    """مجموعه آزمون‌های «QuickEditApiTests» (4 تست)"""
     databases = {'default', 'studio'}
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self._o = override_settings(WORKSPACES_ROOT=Path(self.tmp))
@@ -1153,6 +1314,7 @@ class QuickEditApiTests(TestCase):
         self.view = View.objects.create(app=self.app, name='post_list', kind='list', template_body=TEMPLATES[1])
 
     def test_view_roundtrip(self):
+        """آزمون: «view roundtrip»"""
         url = '/api/v1/studio/projects/q1/quick-edit/view/%d/' % self.view.pk
         r = self.c.get(url)
         self.assertEqual(r.status_code, 200, r.data)
@@ -1163,11 +1325,13 @@ class QuickEditApiTests(TestCase):
         self.assertTrue(self.view.template_body.startswith("<div data-x='a>b'>درود {{ name }} خوش آمدی</div>"))
 
     def test_stale_hash_refused(self):
+        """آزمون: «stale hash refused»"""
         url = '/api/v1/studio/projects/q1/quick-edit/view/%d/' % self.view.pk
         r = self.c.post(url, {'hash': 'old', 'edits': {}}, format='json')
         self.assertEqual(r.status_code, 409)
 
     def test_plain_page_refused_but_imported_ok(self):
+        """آزمون: «plain page refused but imported ok»"""
         page = Page.objects.create(project=self.p, title='p', slug='p', kind='static', body_html='<p>x y</p>')
         self.assertEqual(self.c.get('/api/v1/studio/projects/q1/quick-edit/page/%d/' % page.pk).status_code, 404)
         imp = Page.objects.create(project=self.p, title='i', slug='i', kind='imported', body_html=TEMPLATES[0], file_path='templates/i.html')
@@ -1180,6 +1344,7 @@ class QuickEditApiTests(TestCase):
         self.assertEqual(imp.body_html, TEMPLATES[0].replace('بیشتر بخوانید', 'ادامه'))
 
     def test_shared_roundtrip_check(self):
+        """آزمون: «shared roundtrip check»"""
         Design.objects.create(project=self.p, target='header', draft=clean_doc(starters.header_doc(R.build_ctx(self.p, target='header')), 'header'),
                               published=clean_doc(starters.header_doc(R.build_ctx(self.p, target='header')), 'header'))
         r = self.c.post('/api/v1/studio/projects/q1/builder/shared/header/roundtrip-check/', {'content': '<header><marquee>{{ x }}</marquee></header>'}, format='json')
@@ -1191,9 +1356,11 @@ class QuickEditApiTests(TestCase):
 
 
 class ShopNumbersTests(TestCase):
+    """مجموعه آزمون‌های «ShopNumbersTests» (3 تست)"""
     databases = {'default', 'studio'}
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self._o = override_settings(WORKSPACES_ROOT=Path(self.tmp))
@@ -1201,6 +1368,7 @@ class ShopNumbersTests(TestCase):
         self.addCleanup(self._o.disable)
 
     def _generate(self, slug, active, lang='fa'):
+        """تابعِ کمکیِ آزمون: تولید (متدِ «generate»)"""
         from apps.code_generation import services
         p = Project.objects.create(name=slug, slug=slug, language_code=lang)
         services.scaffold_shop(p)
@@ -1223,16 +1391,19 @@ class ShopNumbersTests(TestCase):
         return models, cart
 
     def test_active_fa_project(self):
+        """آزمون: «active fa project»"""
         models, cart = self._generate('sn1', True)
         self.assertIn('۰۱۲۳۴۵۶۷۸۹', models)
         self.assertIn('{{ row.total|nb_num }}', cart)
 
     def test_english_project_untouched(self):
+        """آزمون: «english project untouched»"""
         models, cart = self._generate('sn2', True, 'en')
         self.assertNotIn('۰۱۲۳۴۵۶۷۸۹', models)
         self.assertIn('floatformat', cart)
 
     def test_old_project_untouched(self):
+        """آزمون: «old project untouched»"""
         models, cart = self._generate('sn3', False)
         self.assertNotIn('۰۱۲۳۴۵۶۷۸۹', models)
         self.assertIn('floatformat', cart)

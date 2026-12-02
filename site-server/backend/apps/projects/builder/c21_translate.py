@@ -117,6 +117,10 @@ _FA_DIGITS = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
 
 
 def _key(text: str) -> str:
+    """تابعِ «key»
+
+    ورودی: text؛ خروجی: str.
+    """
     return re.sub(r"\s+", " ", (text or "").strip()).lower().rstrip(".!:؛").replace("’", "'")
 
 

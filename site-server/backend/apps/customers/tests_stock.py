@@ -32,13 +32,16 @@ from .models import (
 
 
 def an_image() -> bytes:
+    """تابعِ کمکیِ آزمون: تابعِ «an image»"""
     buffer = io.BytesIO()
     Image.new("RGB", (32, 32), (10, 120, 200)).save(buffer, format="PNG")
     return buffer.getvalue()
 
 
 class StockLifecycleTests(TestCase):
+    """مجموعه آزمون‌های «StockLifecycleTests» (7 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.user = User.objects.create_user("alice", password="Str0ngPass!x")
         self.store = Store.objects.create(owner=self.user, name="Alice Shop")
         self.product = Product.objects.create(
@@ -47,6 +50,7 @@ class StockLifecycleTests(TestCase):
         self.customer = Customer.objects.create(store=self.store, name="مشتری")
 
     def an_order(self, quantity=1, variant=None):
+        """تابعِ کمکیِ آزمون: تابعِ «an order»"""
         order = Order.objects.create(
             store=self.store, customer=self.customer, total=Decimal("100") * quantity
         )
@@ -57,6 +61,7 @@ class StockLifecycleTests(TestCase):
         return order
 
     def test_reserving_holds_the_goods_without_emptying_the_shelf(self):
+        """آزمون: «reserving holds the goods without emptying the shelf»"""
         stock.reserve(self.an_order(quantity=2))
         self.product.refresh_from_db()
         self.assertEqual(self.product.stock_quantity, 3, "the shelf did not change")
@@ -64,6 +69,7 @@ class StockLifecycleTests(TestCase):
         self.assertEqual(self.product.available_quantity, 1)
 
     def test_confirming_takes_the_goods_off_the_shelf_once(self):
+        """آزمون: «confirming takes the goods off the shelf once»"""
         order = self.an_order(quantity=2)
         stock.reserve(order)
         stock.apply(order)
@@ -77,6 +83,7 @@ class StockLifecycleTests(TestCase):
         self.assertEqual(self.product.stock_quantity, 1)
 
     def test_cancelling_frees_the_reservation_but_invents_no_stock(self):
+        """آزمون: «cancelling frees the reservation but invents no stock»"""
         order = self.an_order()
         stock.reserve(order)
         stock.release(order)
@@ -91,6 +98,7 @@ class StockLifecycleTests(TestCase):
         self.assertEqual(self.product.stock_quantity, 2)
 
     def test_two_customers_cannot_both_buy_the_last_one(self):
+        """آزمون: «two customers cannot both buy the last one»"""
         self.product.stock_quantity = 1
         self.product.save()
         stock.reserve(self.an_order())
@@ -98,6 +106,7 @@ class StockLifecycleTests(TestCase):
         self.assertEqual(self.product.available_quantity, 0)
 
     def test_an_expired_reservation_goes_back_on_the_shelf(self):
+        """آزمون: «an expired reservation goes back on the shelf»"""
         order = self.an_order()
         stock.reserve(order)
         Order.objects.filter(pk=order.pk).update(
@@ -108,6 +117,7 @@ class StockLifecycleTests(TestCase):
         self.assertEqual(self.product.available_quantity, 3)
 
     def test_a_variant_holds_its_own_stock(self):
+        """آزمون: «a variant holds its own stock»"""
         variant = ProductVariant.objects.create(
             product=self.product, name="سایز ۴۲", stock_quantity=2
         )
@@ -118,6 +128,7 @@ class StockLifecycleTests(TestCase):
         self.assertEqual(self.product.reserved_quantity, 0, "the parent was not touched")
 
     def test_the_catalogue_the_agent_sees_quotes_what_is_sellable(self):
+        """آزمون: «the catalogue the agent sees quotes what is sellable»"""
         from .agent import catalog_payload
 
         stock.reserve(self.an_order(quantity=2))
@@ -130,6 +141,7 @@ class OrderDecisionRuleTests(APITestCase):
     """ب۱۲ — "confirmed" must mean the money arrived."""
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.user = User.objects.create_user("alice", password="Str0ngPass!x")
         self.store = Store.objects.create(owner=self.user, name="Alice Shop")
         self.product = Product.objects.create(
@@ -146,12 +158,14 @@ class OrderDecisionRuleTests(APITestCase):
 
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌بارهٔ کلاسِ آزمون"""
         super().tearDownClass()
         from django.conf import settings as dj_settings
 
         shutil.rmtree(dj_settings.MEDIA_ROOT, ignore_errors=True)
 
     def test_a_draft_with_no_receipt_cannot_be_confirmed(self):
+        """آزمون: «a draft with no receipt cannot be confirmed»"""
         resp = self.client.post(f"/api/v1/orders/{self.order.id}/confirm/")
         self.assertEqual(resp.status_code, 400, resp.content)
         self.assertEqual(resp.json()["error"]["code"], "no_receipt")
@@ -161,6 +175,7 @@ class OrderDecisionRuleTests(APITestCase):
         self.assertEqual(self.product.stock_quantity, 5)
 
     def test_pay_on_delivery_is_its_own_decision_and_holds_the_goods(self):
+        """آزمون: «pay on delivery is its own decision and holds the goods»"""
         resp = self.client.post(f"/api/v1/orders/{self.order.id}/cod/")
         self.assertEqual(resp.status_code, 200, resp.content)
         self.assertEqual(resp.json()["status"], Order.Status.CASH_ON_DELIVERY)
@@ -169,6 +184,7 @@ class OrderDecisionRuleTests(APITestCase):
         self.assertEqual(self.product.stock_quantity, 5)
 
     def test_confirming_a_pay_on_delivery_order_sells_it(self):
+        """آزمون: «confirming a pay on delivery order sells it»"""
         self.client.post(f"/api/v1/orders/{self.order.id}/cod/")
         resp = self.client.post(f"/api/v1/orders/{self.order.id}/confirm/")
         self.assertEqual(resp.status_code, 200, resp.content)
@@ -178,12 +194,14 @@ class OrderDecisionRuleTests(APITestCase):
         self.assertEqual(self.product.reserved_quantity, 0)
 
     def test_cancelling_releases_what_was_held(self):
+        """آزمون: «cancelling releases what was held»"""
         self.client.post(f"/api/v1/orders/{self.order.id}/cod/")
         self.client.post(f"/api/v1/orders/{self.order.id}/cancel/")
         self.product.refresh_from_db()
         self.assertEqual(self.product.available_quantity, 5)
 
     def test_a_confirmed_order_always_carries_its_confirmation_date(self):
+        """آزمون: «a confirmed order always carries its confirmation date»"""
         self.order.status = Order.Status.CONFIRMED
         self.order.save(update_fields=["status", "updated_at"])
         self.order.refresh_from_db()
@@ -195,6 +213,7 @@ class ReceiptFromChatTests(APITestCase):
     """ب۷ — a caption-less photo in Telegram is how a receipt really arrives."""
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.user = User.objects.create_user("alice", password="Str0ngPass!x")
         self.store = Store.objects.create(owner=self.user, name="Alice Shop")
         self.profile, _ = StoreProfile.objects.get_or_create(store=self.store)
@@ -231,18 +250,21 @@ class ReceiptFromChatTests(APITestCase):
 
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌بارهٔ کلاسِ آزمون"""
         super().tearDownClass()
         from django.conf import settings as dj_settings
 
         shutil.rmtree(dj_settings.MEDIA_ROOT, ignore_errors=True)
 
     def test_the_parser_keeps_a_photo_that_has_no_caption(self):
+        """آزمون: «the parser keeps a photo that has no caption»"""
         parsed = webhooks.parse("telegram", self.payload)
         self.assertEqual(len(parsed), 1)
         self.assertEqual(parsed[0].text, "")
         self.assertEqual(parsed[0].image, {"kind": "telegram_file", "file_id": "BIGGEST"})
 
     def test_a_meta_image_attachment_is_kept_too(self):
+        """آزمون: «a meta image attachment is kept too»"""
         parsed = webhooks.parse("instagram", {
             "entry": [{"messaging": [{
                 "sender": {"id": "77"},
@@ -258,6 +280,7 @@ class ReceiptFromChatTests(APITestCase):
         self.assertEqual(parsed[0].image, {"kind": "url", "url": "https://x/y.jpg"})
 
     def _post_the_photo(self, message_id=555):
+        """تابعِ کمکیِ آزمون: ارسالِ «the photo»"""
         from unittest.mock import patch
 
         secret = webhooks.secret_for(self.store)
@@ -272,6 +295,7 @@ class ReceiptFromChatTests(APITestCase):
             )
 
     def test_the_photo_becomes_a_receipt_waiting_for_a_human(self):
+        """آزمون: «the photo becomes a receipt waiting for a human»"""
         resp = self._post_the_photo()
         self.assertEqual(resp.status_code, 200, resp.content)
 
@@ -290,11 +314,13 @@ class ReceiptFromChatTests(APITestCase):
         self.assertNotEqual(self.order.status, Order.Status.CONFIRMED)
 
     def test_a_retried_delivery_does_not_file_the_receipt_twice(self):
+        """آزمون: «a retried delivery does not file the receipt twice»"""
         self._post_the_photo()
         self._post_the_photo()
         self.assertEqual(PaymentReceipt.objects.filter(order=self.order).count(), 1)
 
     def test_a_photo_with_no_open_order_is_not_an_error(self):
+        """آزمون: «a photo with no open order is not an error»"""
         self.order.status = Order.Status.CONFIRMED
         self.order.save()
         resp = self._post_the_photo(message_id=556)
@@ -306,11 +332,13 @@ class PerStoreTelegramTokenTests(TestCase):
     """ب۱۱ — two shops must be able to each have their own bot."""
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.user = User.objects.create_user("alice", password="Str0ngPass!x")
         self.first = Store.objects.create(owner=self.user, name="First")
         self.second = Store.objects.create(owner=self.user, name="Second")
 
     def test_each_store_answers_from_its_own_bot(self):
+        """آزمون: «each store answers from its own bot»"""
         from services.publishing import channels
 
         for store, token in ((self.first, "111:AAA"), (self.second, "222:BBB")):
@@ -327,6 +355,7 @@ class PerStoreTelegramTokenTests(TestCase):
 
     @override_settings(UPMARKET_AI={"TELEGRAM_BOT_TOKEN": "shared-token"})
     def test_an_empty_token_falls_back_to_the_shared_bot(self):
+        """آزمون: «an empty token falls back to the shared bot»"""
         from services.publishing import channels
 
         self.assertEqual(channels.telegram_token(self.first), "shared-token")

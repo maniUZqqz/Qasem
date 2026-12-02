@@ -1,4 +1,6 @@
-"""Publishing tasks (Phase 15) — deliver approved campaign packages to n8n."""
+"""تسک‌های انتشار (فاز ۱۵): بسته‌های تأییدشدهٔ کمپین را برای n8n می‌فرستد.
+
+Publishing tasks (Phase 15) — deliver approved campaign packages to n8n."""
 import logging
 
 from celery import shared_task
@@ -15,6 +17,11 @@ logger = logging.getLogger(__name__)
 
 
 def _absolute_media_url(filefield) -> str | None:
+    """نشانیِ «absolute media»
+
+    ورودی: filefield؛ خروجی: str | None.
+    فراخوانی‌شده از: همین فایل: build_payload.
+    """
     if not filefield:
         return None
     base = settings.UPMARKET_PUBLISHING["PUBLIC_BASE_URL"]
@@ -100,6 +107,16 @@ def _deliver(campaign, publish_job, payload: dict) -> dict:
 
 @shared_task(bind=True)
 def publish_campaign_task(self, job_id, campaign_id, publish_job_ids):
+    """تسکِ Celery انتشارِ کمپین: کارهای انتشارِ (PublishJob) یک کمپین را یکی‌یکی روی کانال‌ها منتشر
+    می‌کند، وضعیتِ هر کدام و کارِ مادر (Job) را به‌روز می‌کند.
+
+    ورودی: job_id, campaign_id, publish_job_ids؛ خروجی: dict(error) | dict(published) |
+    dict(published, failed).
+    مدل‌ها ⇐ خواندن: Job، PublishJob، Campaign.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: RuntimeError.
+    فراخوانی می‌کند: build_payload, _deliver.
+    """
     job = Job.objects.get(id=job_id)
     try:
         campaign = Campaign.objects.select_related("store", "product").get(id=campaign_id)

@@ -1,4 +1,6 @@
-"""Reading and changing Growth Settings (validated, audited)."""
+"""خواندن و تغییرِ تنظیماتِ رشد (اعتبارسنجی‌شده و حسابرسی‌شده).
+
+Reading and changing Growth Settings (validated, audited)."""
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -10,12 +12,21 @@ from . import audit, limits
 
 
 class SettingsInvalid(Exception):
+    """استثناءِ «SettingsInvalid»"""
     def __init__(self, errors: list[dict]):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: errors.
+        """
         super().__init__("invalid settings")
         self.errors = errors
 
 
 def get_settings() -> GrowthSettings:
+    """دریافتِ «settings»
+
+    خروجی: GrowthSettings.
+    """
     return GrowthSettings.load()
 
 
@@ -48,6 +59,10 @@ def update_settings(data: Mapping, actor) -> GrowthSettings:
     new: dict = {}
 
     def err(field: str, code: str, message: str) -> None:
+        """تابعِ «err»
+
+        ورودی: field, code, message؛ خروجی: None.
+        """
         errors.append({"field": field, "code": code, "message": message})
 
     for field, limit, label in (("sender_name", 100, "نام"), ("sender_company", 120, "نام شرکت")):
@@ -126,6 +141,11 @@ def update_settings(data: Mapping, actor) -> GrowthSettings:
 
 
 def snapshot_fields(obj: GrowthSettings) -> dict:
+    """تابعِ «snapshot fields»
+
+    ورودی: obj؛ خروجی: dict.
+    فراخوانی‌شده از: همین فایل: update_settings.
+    """
     return {
         f: getattr(obj, f)
         for f in (
@@ -146,6 +166,13 @@ def register_stop_hook(fn) -> None:
 
 
 def set_emergency_stop(stop: bool, actor) -> GrowthSettings:
+    """تنظیمِ «emergency stop»
+
+    ورودی: stop, actor؛ خروجی: GrowthSettings.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: get_settings.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/compliance/views.py؛ آزمون‌ها.
+    """
     current = get_settings()
     if current.emergency_stop != stop:
         current.emergency_stop = stop

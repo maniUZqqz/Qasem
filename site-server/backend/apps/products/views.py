@@ -1,3 +1,8 @@
+"""viewهای HTTP/API این اپ (اپ «products»).
+
+شامل: کلاس‌ها: CategoryViewSet, ProductViewSet.
+استفاده‌کننده‌ها: products/urls.py.
+"""
 from django.shortcuts import get_object_or_404
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -16,9 +21,20 @@ from apps.stores import access
 
 
 class CategoryViewSet(viewsets.ModelViewSet):
+    """ViewSet/APIِ «CategoryViewSet»
+
+    متدها: get_queryset.
+    مسیر: GET / POST /api/v1/categories/ ؛ GET / PUT / PATCH / DELETE /api/v1/categories/<pk>/.
+    serializer_class = CategorySerializer.
+    """
     serializer_class = CategorySerializer
 
     def get_queryset(self):
+        """تعیینِ queryset (فیلتر دسترسی/جست‌وجو) برای این view
+
+        خروجی: qs.
+        مدل‌ها ⇐ خواندن: Category.
+        """
         qs = Category.objects.filter(store__in=access.stores_for(self.request.user))
         store_id = self.request.query_params.get("store")
         if store_id:
@@ -27,10 +43,22 @@ class CategoryViewSet(viewsets.ModelViewSet):
 
 
 class ProductViewSet(viewsets.ModelViewSet):
+    """ViewSet/APIِ «ProductViewSet»
+
+    متدها: get_queryset, images, delete_image, variants, add_attribute.
+    مسیر: GET / POST /api/v1/products/ ؛ GET / PUT / PATCH / DELETE /api/v1/products/<pk>/ ؛ POST
+    /api/v1/products/<pk>/attributes/ (+3).
+    serializer_class = ProductSerializer.
+    """
     serializer_class = ProductSerializer
     parser_classes = [JSONParser, MultiPartParser, FormParser]
 
     def get_queryset(self):
+        """تعیینِ queryset (فیلتر دسترسی/جست‌وجو) برای این view
+
+        خروجی: qs.
+        مدل‌ها ⇐ خواندن: Product.
+        """
         qs = (
             Product.objects.filter(store__in=access.stores_for(self.request.user))
             .select_related("store", "category")
@@ -43,6 +71,11 @@ class ProductViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"], parser_classes=[MultiPartParser, FormParser])
     def images(self, request, pk=None):
+        """افزودنِ تصویر به محصول (POST آپلودِ چندفایلی).
+
+        مسیر: POST /api/v1/products/<pk>/images/.
+        ورودی: request, pk=None؛ خروجی: Response(…).
+        """
         from django.conf import settings
 
         product = self.get_object()
@@ -93,6 +126,12 @@ class ProductViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["delete"], url_path=r"images/(?P<image_id>\d+)")
     def delete_image(self, request, pk=None, image_id=None):
+        """اکشنِ سفارشیِ ViewSet: «delete image»
+
+        مسیر: DELETE /api/v1/products/<pk>/images/<image_id>/.
+        ورودی: request, pk=None, image_id=None؛ خروجی: Response(…).
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         product = self.get_object()
         image = get_object_or_404(product.images, pk=image_id)
         image.delete()
@@ -100,6 +139,12 @@ class ProductViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"])
     def variants(self, request, pk=None):
+        """اکشنِ سفارشیِ ViewSet: «variants»
+
+        مسیر: POST /api/v1/products/<pk>/variants/.
+        ورودی: request, pk=None؛ خروجی: Response(…).
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         product = self.get_object()
         serializer = ProductVariantSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -108,6 +153,12 @@ class ProductViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"], url_path="attributes")
     def add_attribute(self, request, pk=None):
+        """اکشنِ سفارشیِ ViewSet: «add attribute»
+
+        مسیر: POST /api/v1/products/<pk>/attributes/.
+        ورودی: request, pk=None؛ خروجی: Response(…).
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         product = self.get_object()
         serializer = ProductAttributeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

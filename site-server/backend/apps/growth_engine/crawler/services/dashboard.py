@@ -1,4 +1,6 @@
-"""The finder's block of the Growth dashboard (``extra.finder``): plain counts from the database, nothing estimated."""
+"""بلوکِ «یابنده» در داشبوردِ رشد (extra.finder): شمارش‌های ساده از دیتابیس.
+
+The finder's block of the Growth dashboard (``extra.finder``): plain counts from the database, nothing estimated."""
 from django.db.models import Count
 from django.utils import timezone
 
@@ -6,6 +8,11 @@ from ..models import CrawlFinding, CrawlMission, CrawlRun, LeadReminder, Outreac
 
 
 def block() -> dict:
+    """تابعِ «block»
+
+    خروجی: dict.
+    مدل‌ها ⇐ خواندن: CrawlFinding، CrawlRun، CrawlMission، LeadReminder، OutreachDraft.
+    """
     last = CrawlRun.objects.select_related("mission").first()
     now = timezone.now()
     return {

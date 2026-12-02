@@ -1,4 +1,6 @@
-"""Turning a template into the final message: placeholders, fallbacks, warnings, the sender block and the opt-out line.
+"""تبدیلِ قالب به پیامِ نهایی: جای‌نگهدارها، جایگزین‌ها، هشدارها، بلوکِ فرستنده و خطِ انصراف.
+
+Turning a template into the final message: placeholders, fallbacks, warnings, the sender block and the opt-out line.
 
 Rules (never invent anything):
 
@@ -37,6 +39,7 @@ _TOKEN = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)(?:\|([^{}\n]*))?\}")
 
 @dataclass
 class RenderResult:
+    """ساختارِ دادهٔ «RenderResult» (dataclass)"""
     text: str
     warnings: list[str] = field(default_factory=list)
     unknown: list[str] = field(default_factory=list)
@@ -79,6 +82,10 @@ def unknown_placeholders(*texts: str) -> list[str]:
 
 
 def used_placeholders(text: str) -> list[str]:
+    """تابعِ «used placeholders»
+
+    ورودی: text؛ خروجی: list[str].
+    """
     return list(dict.fromkeys(m.group(1) for m in _TOKEN.finditer(text or "") if m.group(1) in LABELS))
 
 
@@ -88,6 +95,10 @@ def render(text: str, values: dict[str, str]) -> RenderResult:
     unknown: list[str] = []
 
     def fill(match: re.Match) -> str:
+        """پرکردن (متدِ «fill»)
+
+        ورودی: match؛ خروجی: str.
+        """
         key, fallback = match.group(1), match.group(2)
         if key not in LABELS:
             if key not in unknown:
@@ -128,6 +139,7 @@ def closing_block(settings_obj, channel: str | None = None) -> str:
 
 @dataclass
 class BuiltMessage:
+    """ساختارِ دادهٔ «BuiltMessage» (dataclass)"""
     text: str
     subject: str
     warnings: list[str] = field(default_factory=list)

@@ -1,4 +1,6 @@
-"""The provider framework of automatic discovery (M3).
+"""چارچوبِ ارائه‌دهنده‌های کشفِ خودکار (SearchProvider، Candidate و …).
+
+The provider framework of automatic discovery (M3).
 
 A *provider* turns a request («فروشگاه‌های پوشاک در همدان») into a list of ``Candidate`` businesses. It never writes to the
 database and never decides what happens to a candidate: the discovery job feeds every candidate through the same
@@ -29,6 +31,10 @@ class ProviderError(Exception):
     ``retryable`` = trying again later may well work (the service was busy / unreachable)."""
 
     def __init__(self, code: str, message: str, *, retryable: bool = False):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: code, message, retryable=False.
+        """
         super().__init__(message)
         self.code = code
         self.message = message
@@ -70,6 +76,10 @@ class Candidate:
 
     @property
     def has_contact(self) -> bool:
+        """ویژگیِ محاسبه‌شدهٔ «has contact» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: bool.
+        """
         return bool(self.phone or self.email or self.website or self.instagram or self.whatsapp or self.telegram)
 
     def to_raw(self) -> dict:
@@ -92,6 +102,10 @@ class Candidate:
 
     @classmethod
     def from_row(cls, row: dict) -> "Candidate":
+        """ردیفِ «from»
+
+        ورودی: row؛ خروجی: 'Candidate'.
+        """
         src = row.get("_source") or {}
         split = lambda v: [p.strip() for p in str(v or "").split(";") if p.strip()]  # noqa: E731
         return cls(
@@ -180,9 +194,18 @@ class SearchProvider:
         return []
 
     def default_settings(self) -> dict:
+        """مقدارِ پیش‌فرضِ «settings»
+
+        خروجی: dict.
+        فراخوانی می‌کند: self.settings_schema.
+        """
         return {f["name"]: f.get("default") for f in self.settings_schema()}
 
     def categories(self) -> list[dict]:
+        """تابعِ «categories»
+
+        خروجی: list[dict].
+        """
         return []
 
     def readiness(self, enabled: bool, settings: dict, secrets: dict) -> tuple[bool, str]:
@@ -195,4 +218,9 @@ class SearchProvider:
         return True, ""
 
     def fetch(self, query: SearchQuery, ctx: ProviderContext) -> list[Candidate]:  # pragma: no cover - interface
+        """دریافت (متدِ «fetch»)
+
+        ورودی: query, ctx؛ خروجی: list[Candidate].
+        خطا: NotImplementedError.
+        """
         raise NotImplementedError

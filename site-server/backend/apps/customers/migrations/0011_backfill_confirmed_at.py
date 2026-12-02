@@ -14,6 +14,12 @@ from django.db.models import F
 
 
 def backfill(apps, schema_editor):
+    """تابعِ «backfill»
+
+    ورودی: apps, schema_editor.
+    مدل‌ها ⇐ نوشتن: Order.
+    اثر جانبی: نوشتن در دیتابیس.
+    """
     Order = apps.get_model("customers", "Order")
     Order.objects.filter(status="CONFIRMED", confirmed_at__isnull=True).update(
         confirmed_at=F("updated_at")
@@ -22,11 +28,18 @@ def backfill(apps, schema_editor):
 
 
 def unbackfill(apps, schema_editor):
+    """تابعِ «unbackfill»
+
+    ورودی: apps, schema_editor.
+    مدل‌ها ⇐ نوشتن: Order.
+    اثر جانبی: نوشتن در دیتابیس.
+    """
     Order = apps.get_model("customers", "Order")
     Order.objects.update(confirmed_at=None, stock_state="NONE")
 
 
 class Migration(migrations.Migration):
+    """مهاجرتِ دیتابیس"""
 
     dependencies = [
         ("customers", "0010_order_confirmed_at_order_reserved_until_and_more"),

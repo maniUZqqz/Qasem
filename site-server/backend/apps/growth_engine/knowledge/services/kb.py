@@ -1,4 +1,6 @@
-"""The product knowledge: listing, creating, editing, deleting, putting a default back."""
+"""دانشِ محصول: فهرست، ساخت، ویرایش، حذف و برگرداندنِ پیش‌فرض.
+
+The product knowledge: listing, creating, editing, deleting, putting a default back."""
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -16,6 +18,10 @@ PRICE_HINT = "قیمت را وارد کنید"
 
 
 def _url(value: str, errors: list[dict]) -> str:
+    """تابعِ «url»
+
+    ورودی: value, errors؛ خروجی: str.
+    """
     value = (value or "").strip()
     if not value:
         return ""
@@ -26,6 +32,13 @@ def _url(value: str, errors: list[dict]) -> str:
 
 
 def validate(data: Mapping, *, partial: bool = False) -> dict:
+    """دادهٔ فرمِ یک بندِ دانش را اعتبارسنجی می‌کند (بخش، عنوان، نشانی…) و در خطا ValidationFailed
+    می‌دهد.
+
+    ورودی: data, partial=False؛ خروجی: dict.
+    خطا: ValidationFailed.
+    فراخوانی می‌کند: _url.
+    """
     errors: list[dict] = []
     clean: dict = {}
     if "section" in data or not partial:
@@ -67,6 +80,10 @@ def validate(data: Mapping, *, partial: bool = False) -> dict:
 
 
 def item_json(item: KnowledgeItem) -> dict:
+    """خروجیِ JSONِ «item»
+
+    ورودی: item؛ خروجی: dict.
+    """
     return {
         "id": item.pk, "section": item.section, "section_label": item.get_section_display(), "title": item.title, "body": item.body, "url": item.url,
         "sort_order": item.sort_order, "is_active": item.is_active, "note": item.note, "is_default": bool(item.seed_key), "seed_key": item.seed_key or "",
@@ -76,6 +93,12 @@ def item_json(item: KnowledgeItem) -> dict:
 
 
 def listing(product: str = P.DEFAULT) -> dict:
+    """تابعِ «listing»
+
+    ورودی: product=P.DEFAULT؛ خروجی: dict.
+    مدل‌ها ⇐ خواندن: KnowledgeItem.
+    فراخوانی می‌کند: item_json.
+    """
     product = P.normalize(product)
     if product != P.DEFAULT and not KnowledgeItem.objects.filter(product=product).exists():
         from . import seed
@@ -97,11 +120,25 @@ def listing(product: str = P.DEFAULT) -> dict:
 
 
 def create(data: Mapping, actor, product: str = P.DEFAULT) -> KnowledgeItem:
+    """ایجاد (متدِ «create»)
+
+    ورودی: data, actor, product=P.DEFAULT؛ خروجی: KnowledgeItem.
+    مدل‌ها ⇐ نوشتن: KnowledgeItem.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: validate.
+    """
     clean = validate(data)
     return KnowledgeItem.objects.create(updated_by=actor if getattr(actor, "is_authenticated", False) else None, product=P.normalize(product), **clean)
 
 
 def update(item: KnowledgeItem, data: Mapping, actor) -> KnowledgeItem:
+    """به‌روزرسانی (متدِ «update»)
+
+    ورودی: item, data, actor؛ خروجی: KnowledgeItem.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: ValidationFailed.
+    فراخوانی می‌کند: validate.
+    """
     clean = validate(data, partial=True)
     if clean.get("section") and clean["section"] != item.section and item.seed_key:
         raise ValidationFailed([{"field": "section", "code": "default_item", "message": "بخشِ موردهای پیش‌فرض عوض نمی‌شود؛ یک مورد تازه بسازید."}])

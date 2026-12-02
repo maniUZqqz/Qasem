@@ -13,19 +13,28 @@ import agent  # noqa: E402
 
 
 class FakeSite:
+    """کلاسِ «FakeSite»
+
+    متدها: post, states.
+    """
     def __init__(self):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.calls = []
 
     def post(self, path, data=None, timeout=60):
+        """تابعِ کمکیِ آزمون: ارسال (متدِ «post»)"""
         self.calls.append((path, dict(data or {})))
         return {"ok": True}
 
     def states(self):
+        """تابعِ کمکیِ آزمون: تابعِ «states»"""
         return [d.get("state") for _p, d in self.calls]
 
 
 class CommandTests(unittest.TestCase):
+    """مجموعه آزمون‌های «CommandTests» (9 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.tmp = tempfile.mkdtemp()
         os.makedirs(os.path.join(self.tmp, "logs"))
         self.patches = [mock.patch.object(agent, "DATA", self.tmp), mock.patch.object(agent, "LOGS", os.path.join(self.tmp, "logs")),
@@ -34,11 +43,13 @@ class CommandTests(unittest.TestCase):
             p.start()
 
     def tearDown(self):
+        """پاک‌سازی پس از هر تست"""
         for p in self.patches:
             p.stop()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def wait_done(self, site):
+        """تابعِ کمکیِ آزمون: انتظارِ «done»"""
         for _ in range(100):
             if "done" in site.states():
                 return
@@ -46,10 +57,12 @@ class CommandTests(unittest.TestCase):
         self.fail("no answer: %s" % site.calls)
 
     def test_the_version_and_caps(self):
+        """آزمون: «the version and caps»"""
         self.assertGreaterEqual(tuple(int(x) for x in agent.VERSION.split(".")), (2, 13))
         self.assertEqual(tuple(agent.COMMANDS), ("status", "update", "restart", "build", "logs", "bootstrap"))
 
     def test_status_is_acknowledged_then_answered(self):
+        """آزمون: «status is acknowledged then answered»"""
         site = FakeSite()
         agent.run_command(site, {"id": "c1", "action": "status"})
         self.wait_done(site)
@@ -60,6 +73,7 @@ class CommandTests(unittest.TestCase):
         self.assertIn("services:", done["output"])
 
     def test_the_same_command_runs_once(self):
+        """آزمون: «the same command runs once»"""
         site = FakeSite()
         agent.run_command(site, {"id": "c2", "action": "logs"})
         self.wait_done(site)
@@ -68,6 +82,7 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(len(site.calls), n)
 
     def test_a_command_done_before_a_restart_is_not_repeated(self):
+        """آزمون: «a command done before a restart is not repeated»"""
         with open(os.path.join(self.tmp, "last-command.txt"), "w") as fh:
             fh.write("c3")
         site = FakeSite()
@@ -76,12 +91,14 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(site.states(), ["done"])
 
     def test_update_and_restart_are_left_to_the_main_loop(self):
+        """آزمون: «update and restart are left to the main loop»"""
         site = FakeSite()
         agent.run_command(site, {"id": "c4", "action": "update"})
         self.assertEqual(agent.CMD["restart"], {"id": "c4", "action": "update"})
         self.assertEqual(site.states(), ["running"])
 
     def test_logs_include_the_agent_and_service_logs(self):
+        """آزمون: «logs include the agent and service logs»"""
         with open(os.path.join(self.tmp, "logs", "agent.log"), "w", encoding="utf-8") as fh:
             fh.write("line a\nline b\n")
         with open(os.path.join(self.tmp, "logs", "service-comfyui.log"), "wb") as fh:
@@ -93,6 +110,7 @@ class CommandTests(unittest.TestCase):
         self.assertIn("old powershell log", out)
 
     def test_update_runs_update_py_auto_in_place(self):
+        """آزمون: «update runs update py auto in place»"""
         done = subprocess.CompletedProcess([], 0, b"up to date\n", b"")
         with mock.patch.object(agent.subprocess, "run", return_value=done) as run:
             ok, out = agent.run_update_now()
@@ -101,12 +119,14 @@ class CommandTests(unittest.TestCase):
         self.assertIn("up to date", out)
 
     def test_unknown_commands_answer_with_an_error(self):
+        """آزمون: «unknown commands answer with an error»"""
         site = FakeSite()
         agent.run_command(site, {"id": "c5", "action": "format"})
         self.wait_done(site)
         self.assertFalse(site.calls[-1][1]["ok"])
 
     def test_no_remote_access_bits_left_in_the_agent(self):
+        """آزمون: «no remote access bits left in the agent»"""
         self.assertFalse(hasattr(agent, "note_home"))
 
 

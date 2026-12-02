@@ -24,6 +24,10 @@ from .util import info, log, stage
 
 
 def parse(argv):
+    """تجزیه (متدِ «parse»)
+
+    ورودی: argv؛ خروجی: ap.parse_args(…).
+    """
     ap = argparse.ArgumentParser()
     ap.add_argument('--mode', default='render')
     ap.add_argument('--compiled')
@@ -60,6 +64,10 @@ def _localize(c, base):
              'motion': 'motions'}
 
     def folder(blk, kind):
+        """دارایی‌های بسته (asset pack) همراهِ بستهٔ کار می‌آیند (inputs/packs/...) — اول همان
+
+        ورودی: blk, kind؛ خروجی: cand | f | os.path.join(…).
+        """
         # دارایی‌های بسته (asset pack) همراهِ بستهٔ کار می‌آیند (inputs/packs/...) — اول همان
         pr = blk.get('pack_rel')
         if pr and os.path.isdir(os.path.join(base, pr)):
@@ -71,6 +79,10 @@ def _localize(c, base):
         return cand if os.path.isdir(cand) else f
 
     def rel(p):
+        """تابعِ «rel»
+
+        ورودی: p؛ خروجی: q | p.
+        """
         if not p:
             return p
         if os.path.isabs(p) and os.path.exists(p):
@@ -100,6 +112,11 @@ def _localize(c, base):
 
 
 def build_scene(c, out):
+    """صحنه را از سند می‌سازد: محیط، بازیگران، محصول‌ها، نور و حرکت‌ها؛ خطاها لاگ می‌شوند.
+
+    ورودی: c, out؛ خروجی: ctx.
+    فراخوانی می‌کند: _sync_viewport_colors.
+    """
     t0 = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     ctx = Context(c, out)
@@ -172,6 +189,12 @@ def build_scene(c, out):
 
 
 def run(argv):
+    """نقطهٔ ورودیِ موتور (Blender): آرگومان‌ها را می‌خواند، صحنه را می‌سازد و خروجی را می‌نویسد.
+
+    ورودی: argv.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: parse, _localize, build_scene.
+    """
     args = parse(argv)
     os.makedirs(args.out, exist_ok=True)
     if args.mode == 'encode':
@@ -217,6 +240,10 @@ def run(argv):
 
 
 def entry():
+    """تابعِ «entry»
+
+    فراخوانی می‌کند: run.
+    """
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     try:
         run(argv)

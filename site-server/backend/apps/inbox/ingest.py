@@ -1,4 +1,6 @@
-"""One door for every inbound message: webhook, poller, widget, SMS, API.
+"""یک دروازه برای هر پیامِ ورودی: وب‌هوک، poller، ویجت، پیامک و API.
+
+One door for every inbound message: webhook, poller, widget, SMS, API.
 
 The existing `apps.customers.webhooks.deliver` already does the hard, correct
 part - idempotent on the platform's message id, one customer per sender, one
@@ -33,6 +35,7 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class Received:
+    """ساختارِ دادهٔ «Received» (dataclass)"""
     message: Message | None  # None = duplicate delivery
     conversation: Conversation | None
     customer: Customer | None
@@ -40,6 +43,11 @@ class Received:
 
 
 def _to_inbound(incoming: Incoming) -> webhooks.Inbound:
+    """تبدیل به «inbound»
+
+    ورودی: incoming؛ خروجی: webhooks.Inbound.
+    فراخوانی‌شده از: همین فایل: receive.
+    """
     return webhooks.Inbound(
         external_id=incoming.external_id,
         thread_id=incoming.thread_id,
@@ -169,6 +177,13 @@ def poll_connection(connection: ChannelConnection) -> dict:
 
 
 def answer_later(outcome: Received) -> None:
+    """پاسخِ «later»
+
+    ورودی: outcome؛ خروجی: None.
+    فراخوانی می‌کند: _answer_later.
+    فراخوانی‌شده از: فایل‌های دیگر: inbox/views_widget.py, inbox/views_channels.py,
+    inbox/sms_gateway.py (+1).
+    """
     _answer_later(outcome)
 
 
@@ -188,4 +203,8 @@ def _answer_later(outcome: Received) -> None:
 
 
 def text_of(value) -> str:
+    """تابعِ «text of»
+
+    ورودی: value؛ خروجی: str.
+    """
     return norm.ascii_digits(str(value or "")).strip()

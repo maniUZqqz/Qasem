@@ -1,4 +1,6 @@
-"""Growth Engine settings, with safe defaults.
+"""تنظیماتِ موتورِ رشد با پیش‌فرض‌های امن (از settings و محیط خوانده می‌شود).
+
+Growth Engine settings, with safe defaults.
 
 Read from ``settings.GROWTH_ENGINE`` (a dict) so every limit can be tuned from the
 environment without touching code; a missing key falls back to the default here.
@@ -45,4 +47,8 @@ DEFAULTS = {
 
 
 def get(key: str):
+    """دریافت (متدِ «get»)
+
+    ورودی: key؛ خروجی: مقدار.
+    """
     return {**DEFAULTS, **getattr(settings, "GROWTH_ENGINE", {})}[key]

@@ -16,11 +16,20 @@ import sys
 
 
 def _load(path):
+    """بارگذاری (متدِ «load»)
+
+    ورودی: path؛ خروجی: json.load(…).
+    """
     with open(path, encoding='utf-8') as fh:
         return json.load(fh)
 
 
 def _dump(obj, path=None):
+    """خروجی‌گرفتن (متدِ «dump»)
+
+    ورودی: obj, path=None.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    """
     text = json.dumps(obj, ensure_ascii=False, indent=1)
     if path:
         with open(path, 'w', encoding='utf-8') as fh:
@@ -31,12 +40,22 @@ def _dump(obj, path=None):
 
 
 def ai_settings_from_env():
+    """تابعِ «ai settings from env»
+
+    خروجی: dict(api_key, base_url, model).
+    فراخوانی‌شده از: همین فایل: main.
+    """
     return {'api_key': os.environ.get('UP3D_AI_KEY') or os.environ.get('OPENAI_API_KEY', ''),
             'base_url': os.environ.get('UP3D_AI_BASE_URL') or os.environ.get('OPENAI_BASE_URL', ''),
             'model': os.environ.get('UP3D_AI_MODEL', 'gpt-4o-mini')}
 
 
 def main(argv=None):
+    """خطِ فرمانِ «UpMarket 3D»: اعتبارسنجی، ساخت و اجرای سند؛ کدِ خروج.
+
+    ورودی: argv=None؛ خروجی: int.
+    فراخوانی می‌کند: _dump, _load, ai_settings_from_env.
+    """
     if hasattr(sys.stdout, 'reconfigure'):
         sys.stdout.reconfigure(encoding='utf-8')
     ap = argparse.ArgumentParser(prog='up3d', description='UpMarket 3D')

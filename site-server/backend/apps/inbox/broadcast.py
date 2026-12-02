@@ -1,4 +1,6 @@
-"""Broadcast: one message to a segment, across channels, without hurting anyone.
+"""ارسالِ گروهی: یک پیام به یک بخشِ مخاطبان در چند کانال، بدونِ آسیب به کسی.
+
+Broadcast: one message to a segment, across channels, without hurting anyone.
 
 A broadcast is the most dangerous thing this inbox can do - it speaks to
 thousands of people in the shop's voice, and a bot that spams gets banned from
@@ -72,6 +74,11 @@ class BroadcastError(Exception):
 
 
 def rate_for(store, channel: str) -> int:
+    """تابعِ «rate for»
+
+    ورودی: store, channel؛ خروجی: int.
+    فراخوانی‌شده از: همین فایل: preview, send_tick؛ فایل‌های دیگر: inbox/views_crm.py.
+    """
     cfg = team.settings_for(store)
     value = (cfg.rate_limits or {}).get(channel, DEFAULT_RATE.get(channel, 10))
     try:
@@ -208,6 +215,13 @@ def preview(broadcast: Broadcast) -> dict:
 
 
 def submit(broadcast: Broadcast, user) -> Broadcast:
+    """ثبت و ارسال (متدِ «submit»)
+
+    ورودی: broadcast, user؛ خروجی: Broadcast.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: BroadcastError.
+    فراخوانی می‌کند: build_recipients.
+    """
     if broadcast.status not in (Broadcast.Status.DRAFT, Broadcast.Status.REJECTED):
         raise BroadcastError("فقط پیش‌نویس را می‌شود برای تأیید فرستاد.")
     if not (broadcast.text or "").strip():
@@ -229,6 +243,11 @@ def submit(broadcast: Broadcast, user) -> Broadcast:
 
 
 def can_approve(user, broadcast: Broadcast) -> tuple[bool, str]:
+    """بررسیِ امکانِ «approve» (خروجی True/False)
+
+    ورودی: user, broadcast؛ خروجی: tuple[bool, str].
+    فراخوانی‌شده از: همین فایل: approve؛ فایل‌های دیگر: inbox/serializers.py؛ آزمون‌ها.
+    """
     store = broadcast.store
     if not access.can(user, store, access.SETTINGS, write=True):
         return False, "فقط مالک یا مدیر فروشگاه می‌تواند ارسال گروهی را تأیید کند."
@@ -240,6 +259,13 @@ def can_approve(user, broadcast: Broadcast) -> tuple[bool, str]:
 
 
 def approve(broadcast: Broadcast, user) -> Broadcast:
+    """ارسالِ گروهی را تأیید و گیرنده‌ها را می‌سازد؛ فقط از حالتِ «منتظر تأیید»؛ خطا ⇒ BroadcastError.
+
+    ورودی: broadcast, user؛ خروجی: Broadcast.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: BroadcastError.
+    فراخوانی می‌کند: can_approve, build_recipients.
+    """
     ok, why = can_approve(user, broadcast)
     if not ok:
         raise BroadcastError(why)
@@ -262,6 +288,12 @@ def approve(broadcast: Broadcast, user) -> Broadcast:
 
 
 def reject(broadcast: Broadcast, user, note: str = "") -> Broadcast:
+    """تابعِ «reject»
+
+    ورودی: broadcast, user, note=''؛ خروجی: Broadcast.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: BroadcastError.
+    """
     if not access.can(user, broadcast.store, access.SETTINGS, write=True):
         raise BroadcastError("فقط مالک یا مدیر فروشگاه می‌تواند ارسال گروهی را رد کند.")
     if broadcast.status != Broadcast.Status.PENDING:
@@ -273,6 +305,12 @@ def reject(broadcast: Broadcast, user, note: str = "") -> Broadcast:
 
 
 def cancel(broadcast: Broadcast, user) -> Broadcast:
+    """لغو (متدِ «cancel»)
+
+    ورودی: broadcast, user؛ خروجی: Broadcast.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: BroadcastError.
+    """
     if broadcast.status in (Broadcast.Status.SENT, Broadcast.Status.CANCELLED):
         raise BroadcastError("این ارسال تمام یا لغو شده است.")
     broadcast.status = Broadcast.Status.CANCELLED
@@ -287,6 +325,13 @@ def cancel(broadcast: Broadcast, user) -> Broadcast:
 
 
 def _thread_for(row: BroadcastRecipient) -> Conversation:
+    """تابعِ «thread for»
+
+    ورودی: row؛ خروجی: Conversation.
+    مدل‌ها ⇐ نوشتن: Conversation.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: همین فایل: _send_one.
+    """
     conversation, _ = Conversation.objects.get_or_create(
         store=row.broadcast.store, customer=row.customer, channel=row.channel, external_id=row.to,
         defaults={"state": Conversation.State.AI},
@@ -295,6 +340,14 @@ def _thread_for(row: BroadcastRecipient) -> Conversation:
 
 
 def _send_one(row: BroadcastRecipient) -> bool:
+    """یک گیرندهٔ ارسالِ گروهی را می‌فرستد (قالب‌دهی، در صورتِ شکست کانالِ جایگزین) و موفق‌بودن را
+    برمی‌گرداند.
+
+    ورودی: row؛ خروجی: bool.
+    مدل‌ها ⇐ خواندن: Contact؛ نوشتن: MessageMeta.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: render, _fall_back, _thread_for.
+    """
     from services.publishing import channels
 
     contact = Contact.objects.get(pk=row.contact_id)  # fresh: opt-out may have changed
@@ -397,6 +450,11 @@ def send_tick(now: datetime | None = None) -> dict:
 
 
 def _refresh(broadcast: Broadcast, stats: dict, now: datetime) -> None:
+    """شمارنده‌ها و وضعیتِ ارسالِ گروهی را از ردیف‌های گیرنده به‌روز می‌کند.
+
+    ورودی: broadcast, stats, now؛ خروجی: None.
+    اثر جانبی: نوشتن در دیتابیس.
+    """
     rows = broadcast.recipients
     fell_back = rows.filter(status=BroadcastRecipient.Status.SKIPPED, skip_reason="fallback").count()
     counts = {

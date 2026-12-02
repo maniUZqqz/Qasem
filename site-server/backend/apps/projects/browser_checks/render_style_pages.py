@@ -1,5 +1,8 @@
 # -*- coding: utf-8 -*-
-"""Renders the HOME starter of every site style as a standalone HTML page (no database) and copies the fonts next to it.
+"""صفحهٔ خانهٔ هر سبک را بدونِ دیتابیس به‌صورتِ HTML مستقل رندر می‌کند و فونت‌ها را کنارش کپی
+می‌کند.
+
+Renders the HOME starter of every site style as a standalone HTML page (no database) and copies the fonts next to it.
 
     cd backend && ../venv/bin/python apps/projects/browser_checks/render_style_pages.py OUTDIR [style ...]
     python apps/projects/browser_checks/check_style_layout.py OUTDIR            # real-browser check (Playwright, any machine)

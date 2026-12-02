@@ -37,6 +37,7 @@ class EgressCase(TestCase):
     """A fake foreign service, an HTTP proxy and a SOCKS5 proxy in front of it."""
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         self.target = fakes.Target()
         self.http = fakes.HttpProxy(self.target.port)
@@ -59,7 +60,9 @@ class EgressCase(TestCase):
 # ============================================================================================ the table
 
 class CatalogTests(TestCase):
+    """مجموعه آزمون‌های «CatalogTests» (3 تست)"""
     def test_every_filtered_service_the_owner_named_is_in_the_table(self):
+        """آزمون: «every filtered service the owner named is in the table»"""
         for key in ("telegram", "instagram", "whatsapp", "meta", "brave", "google", "search_other", "ai_foreign", "osm"):
             self.assertIn(key, catalog.CATALOG)
         self.assertEqual(catalog.service_for_host("api.telegram.org"), "telegram")
@@ -72,12 +75,14 @@ class CatalogTests(TestCase):
         self.assertEqual(catalog.service_for_host("API.OpenAI.com."), "ai_foreign")
 
     def test_everything_else_is_never_in_the_table(self):
+        """آزمون: «everything else is never in the table»"""
         for host in ("nmarketing.ir", "api.metisai.ir", "tapi.bale.ai", "api.eitaa.com", "botapi.rubika.ir", "api.zarinpal.com",
                      "api.novinhub.com", "pypi.org", "registry.npmjs.org", "127.0.0.1", "localhost", "192.168.1.5", "huggingface.co",
                      "hf-mirror.com", "example.ir", "notbrave.com", "evil-telegram.org", "telegram.org.evil.com"):
             self.assertIsNone(catalog.service_for_host(host), host)
 
     def test_a_catalogue_entry_has_what_the_page_needs(self):
+        """آزمون: «a catalogue entry has what the page needs»"""
         groups = {k for k, _t in catalog.GROUPS}
         for s in catalog.CATALOG.values():
             self.assertIn(s.group, groups)
@@ -85,7 +90,19 @@ class CatalogTests(TestCase):
 
 
 class RoutingTests(EgressCase):
+    """کلاسِ «RoutingTests»
+
+    متدها: test_the_default_is_everything_direct,
+    test_a_configured_service_leaves_through_the_proxy, test_other_services_do_not_use_it,
+    test_the_table_decides_by_service_and_by_host,
+    test_the_proxy_never_becomes_a_process_wide_setting,
+    test_a_proxied_session_ignores_the_environment_and_a_direct_one_is_the_plain_old_call,
+    test_a_disabled_proxy_or_a_deleted_one_means_direct,
+    test_a_route_for_a_name_outside_the_catalogue_is_ignored,
+    test_the_route_never_prints_its_password.
+    """
     def test_the_default_is_everything_direct(self):
+        """آزمون: «the default is everything direct»"""
         self.assertEqual(egress.routes(), {})
         for key in catalog.CATALOG:
             self.assertFalse(egress.route_for(key).proxied, key)
@@ -95,6 +112,7 @@ class RoutingTests(EgressCase):
         self.assertTrue(all(s["effective"] == "direct" and s["mode"] == "direct" for s in data["services"]))
 
     def test_a_configured_service_leaves_through_the_proxy(self):
+        """آزمون: «a configured service leaves through the proxy»"""
         self.route("telegram")
         response = egress.get("telegram", TG, timeout=10)
         self.assertEqual(response.json()["result"]["username"], "testbot")
@@ -102,6 +120,7 @@ class RoutingTests(EgressCase):
         self.assertEqual(self.target.requests[0][2], "api.telegram.org")      # and it reached the target under the right Host
 
     def test_other_services_do_not_use_it(self):
+        """آزمون: «other services do not use it»"""
         self.route("telegram")
         direct_url = self.target.url("/x")
         for service in ("brave", "instagram", "whatsapp", None, "", "not_in_the_catalogue"):
@@ -111,6 +130,7 @@ class RoutingTests(EgressCase):
         self.assertEqual(self.http.events, [], "a service that was not routed must never reach the proxy")
 
     def test_the_table_decides_by_service_and_by_host(self):
+        """آزمون: «the table decides by service and by host»"""
         self.route("telegram")
         self.assertTrue(egress.route_for("telegram").proxied)
         self.assertTrue(egress.route_for_url("https://api.telegram.org/bot1/getMe").proxied)
@@ -119,6 +139,7 @@ class RoutingTests(EgressCase):
             self.assertFalse(egress.route_for_url(url).proxied, url)
 
     def test_the_proxy_never_becomes_a_process_wide_setting(self):
+        """آزمون: «the proxy never becomes a process wide setting»"""
         before = dict(os.environ)
         self.route("telegram")
         egress.get("telegram", TG, timeout=10)
@@ -131,6 +152,7 @@ class RoutingTests(EgressCase):
             self.assertEqual(os.environ.get(name), before.get(name), name)
 
     def test_a_proxied_session_ignores_the_environment_and_a_direct_one_is_the_plain_old_call(self):
+        """آزمون: «a proxied session ignores the environment and a direct one is the plain old call»"""
         self.route("telegram")
         with mock.patch.dict(os.environ, {"HTTP_PROXY": "http://127.0.0.1:1", "NO_PROXY": ""}):
             with egress.session_for("telegram") as session:
@@ -145,6 +167,7 @@ class RoutingTests(EgressCase):
         plain.assert_called_once_with("https://api.telegram.org/x", timeout=5)         # direct = the exact old call
 
     def test_a_disabled_proxy_or_a_deleted_one_means_direct(self):
+        """آزمون: «a disabled proxy or a deleted one means direct»"""
         proxy = self.route("telegram")
         self.assertTrue(egress.route_for("telegram").proxied)
         proxy.enabled = False
@@ -158,6 +181,7 @@ class RoutingTests(EgressCase):
         self.assertEqual(EgressRoute.objects.get(service="telegram").proxy_id, None)
 
     def test_a_route_for_a_name_outside_the_catalogue_is_ignored(self):
+        """آزمون: «a route for a name outside the catalogue is ignored»"""
         proxy = EgressProxy.objects.create(name="x", scheme="http", host="127.0.0.1", port=self.http.port)
         EgressRoute.objects.create(service="my-intranet", proxy=proxy)
         egress.invalidate()
@@ -165,6 +189,7 @@ class RoutingTests(EgressCase):
         self.assertFalse(egress.route_for("my-intranet").proxied)
 
     def test_the_route_never_prints_its_password(self):
+        """آزمون: «the route never prints its password»"""
         proxy = self.route("telegram", username="ali", password=SECRET)
         route = egress.route_for("telegram")
         for text in (repr(route), str(route), str(proxy), repr(proxy), route.public(), "%s" % (route,)):
@@ -174,13 +199,24 @@ class RoutingTests(EgressCase):
 
 
 class HttpProxyTests(EgressCase):
+    """کلاسِ «HttpProxyTests»
+
+    متدها: test_login_is_sent_and_checked, test_a_wrong_password_is_said_in_persian,
+    test_a_closed_port_is_said_in_persian_and_does_not_leak_the_token,
+    test_a_hanging_proxy_times_out_in_persian, test_a_proxy_of_the_wrong_type_is_named,
+    test_a_failing_destination_is_not_blamed_on_the_proxy,
+    test_a_proxy_that_cannot_reach_the_destination_is_named_for_a_tunnel,
+    test_a_proxy_that_refuses_the_connection_is_named_for_denied.
+    """
     def test_login_is_sent_and_checked(self):
+        """آزمون: «login is sent and checked»"""
         self.http.credentials = ("ali", SECRET)
         self.route("telegram", username="ali", password=SECRET)
         self.assertEqual(egress.get("telegram", TG, timeout=10).status_code, 200)
         self.assertEqual(self.http.forwards, [("GET", TG)])
 
     def test_a_wrong_password_is_said_in_persian(self):
+        """آزمون: «a wrong password is said in persian»"""
         self.http.credentials = ("ali", SECRET)
         self.route("telegram", username="ali", password="not-the-password")
         with self.assertRaises(egress.EgressError) as ctx:
@@ -192,6 +228,7 @@ class HttpProxyTests(EgressCase):
         self.assertNotIn(TOKEN, str(ctx.exception))
 
     def test_a_closed_port_is_said_in_persian_and_does_not_leak_the_token(self):
+        """آزمون: «a closed port is said in persian and does not leak the token»"""
         self.route("telegram", port=fakes.closed_port())
         for call in (lambda: egress.get("telegram", TG, timeout=5), lambda: egress.post("telegram", TG, json={"a": 1}, timeout=5)):
             with self.assertRaises(egress.EgressError) as ctx:
@@ -207,6 +244,7 @@ class HttpProxyTests(EgressCase):
         self.assertTrue(issubclass(egress.EgressError, requests.RequestException))
 
     def test_a_hanging_proxy_times_out_in_persian(self):
+        """آزمون: «a hanging proxy times out in persian»"""
         silent = fakes.SilentServer()
         self.addCleanup(silent.stop)
         self.route("telegram", port=silent.port)
@@ -220,6 +258,7 @@ class HttpProxyTests(EgressCase):
             egress.get("telegram", TG, timeout=1.5)
 
     def test_a_proxy_of_the_wrong_type_is_named(self):
+        """آزمون: «a proxy of the wrong type is named»"""
         self.route("telegram", scheme="socks5h", port=self.http.port)          # an HTTP proxy port, declared as SOCKS
         with self.assertRaises(egress.EgressError) as ctx:
             egress.get("telegram", TG, timeout=2)
@@ -232,6 +271,7 @@ class HttpProxyTests(EgressCase):
         self.assertIn("پراکسی", str(ctx.exception))
 
     def test_a_failing_destination_is_not_blamed_on_the_proxy(self):
+        """آزمون: «a failing destination is not blamed on the proxy»"""
         self.route("telegram")
         response = egress.get("telegram", "http://api.telegram.org/missing", timeout=10)
         self.assertEqual(response.status_code, 404)                              # the service's own answer, delivered as it is
@@ -240,6 +280,7 @@ class HttpProxyTests(EgressCase):
         self.assertNotIsInstance(ctx.exception, egress.EgressError)
 
     def test_a_proxy_that_cannot_reach_the_destination_is_named_for_a_tunnel(self):
+        """آزمون: «a proxy that cannot reach the destination is named for a tunnel»"""
         down = fakes.HttpProxy(fakes.closed_port())
         self.addCleanup(down.stop)
         self.route("telegram", port=down.port)
@@ -251,6 +292,7 @@ class HttpProxyTests(EgressCase):
         self.assertIn("api.telegram.org", str(ctx.exception))
 
     def test_a_proxy_that_refuses_the_connection_is_named_for_denied(self):
+        """آزمون: «a proxy that refuses the connection is named for denied»"""
         deny = fakes.HttpProxy(self.target.port, reject=True)
         self.addCleanup(deny.stop)
         self.route("telegram", port=deny.port)
@@ -265,6 +307,7 @@ class TunnelTests(EgressCase):
     """Real TLS through a CONNECT tunnel and through SOCKS5 - the way api.telegram.org is really reached."""
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         directory = fakes.tmpdir()
         self.addCleanup(shutil.rmtree, directory, True)
@@ -277,12 +320,14 @@ class TunnelTests(EgressCase):
         self.addCleanup(self.socks_tls.stop)
 
     def test_https_goes_through_connect(self):
+        """آزمون: «https goes through connect»"""
         self.route("telegram", port=self.http_tls.port)
         response = egress.get("telegram", "https://api.telegram.org/bot1/getMe", timeout=10, verify=self.cert)
         self.assertEqual(response.json()["result"]["username"], "testbot")
         self.assertEqual(self.http_tls.connects, ["api.telegram.org:443"])        # a tunnel to the name, nothing was resolved here
 
     def test_https_goes_through_socks5h_and_the_proxy_gets_the_name(self):
+        """آزمون: «https goes through socks 5 h and the proxy gets the name»"""
         self.route("telegram", scheme="socks5h", port=self.socks_tls.port)
         response = egress.get("telegram", "https://api.telegram.org/bot1/getMe", timeout=10, verify=self.cert)
         self.assertEqual(response.status_code, 200)
@@ -290,6 +335,7 @@ class TunnelTests(EgressCase):
         self.assertEqual(self.socks_tls.events[0][3], 3)                          # ATYP 3 = a domain name
 
     def test_httpx_client_through_connect_and_socks(self):
+        """آزمون: «httpx client through connect and socks»"""
         self.route("telegram", port=self.http_tls.port)
         with egress.client_for("telegram", timeout=10, verify=self.cert) as client:
             self.assertEqual(client.get("https://api.telegram.org/bot1/getMe").status_code, 200)
@@ -301,6 +347,7 @@ class TunnelTests(EgressCase):
         self.assertEqual(self.socks_tls.connects, [("api.telegram.org", 443)])
 
     def test_a_certificate_error_is_not_blamed_on_the_proxy(self):
+        """آزمون: «a certificate error is not blamed on the proxy»"""
         self.route("telegram", port=self.http_tls.port)
         with self.assertRaises(requests.exceptions.SSLError) as ctx:              # the fake CA is not trusted: the destination's problem
             egress.get("telegram", "https://api.telegram.org/bot1/getMe", timeout=10)
@@ -309,13 +356,23 @@ class TunnelTests(EgressCase):
 
 
 class SocksTests(EgressCase):
+    """کلاسِ «SocksTests»
+
+    متدها: test_socks5h_sends_the_name_to_the_proxy,
+    test_socks5_resolves_the_name_here_and_says_so_when_it_cannot, test_socks_login_is_checked,
+    test_a_proxy_that_cannot_reach_the_destination_is_said_in_persian,
+    test_a_closed_socks_port_is_said_in_persian, test_httpx_through_socks,
+    test_httpx_failures_are_translated_for_the_proxied_route.
+    """
     def test_socks5h_sends_the_name_to_the_proxy(self):
+        """آزمون: «socks 5 h sends the name to the proxy»"""
         self.route("telegram", scheme="socks5h")
         self.assertEqual(egress.get("telegram", TG, timeout=10).status_code, 200)
         self.assertEqual(self.socks.connects, [("api.telegram.org", 80)])
         self.assertEqual(self.target.requests[0][2], "api.telegram.org")
 
     def test_socks5_resolves_the_name_here_and_says_so_when_it_cannot(self):
+        """آزمون: «socks 5 resolves the name here and says so when it cannot»"""
         self.route("telegram", scheme="socks5")
         with self.assertRaises(egress.EgressError) as ctx:
             egress.get("telegram", "http://name-that-cannot-exist.invalid/x", timeout=5)
@@ -323,6 +380,7 @@ class SocksTests(EgressCase):
         self.assertIn("socks5h", str(ctx.exception))
 
     def test_socks_login_is_checked(self):
+        """آزمون: «socks login is checked»"""
         self.socks.credentials = ("ali", SECRET)
         self.route("telegram", scheme="socks5h", username="ali", password=SECRET)
         self.assertEqual(egress.get("telegram", TG, timeout=10).status_code, 200)
@@ -335,6 +393,7 @@ class SocksTests(EgressCase):
         self.assertNotIn("wrong-password", str(ctx.exception))
 
     def test_a_proxy_that_cannot_reach_the_destination_is_said_in_persian(self):
+        """آزمون: «a proxy that cannot reach the destination is said in persian»"""
         refusing = fakes.SocksProxy(self.target.port, fail_reply=5)
         self.addCleanup(refusing.stop)
         self.route("telegram", scheme="socks5h", port=refusing.port)
@@ -344,6 +403,7 @@ class SocksTests(EgressCase):
         self.assertIn("نتوانست به مقصد", str(ctx.exception))
 
     def test_a_closed_socks_port_is_said_in_persian(self):
+        """آزمون: «a closed socks port is said in persian»"""
         self.route("telegram", scheme="socks5h", port=fakes.closed_port())
         with self.assertRaises(egress.EgressError) as ctx:
             egress.post("telegram", TG, json={}, timeout=5)
@@ -351,12 +411,14 @@ class SocksTests(EgressCase):
         self.assertNotIn(TOKEN, str(ctx.exception))
 
     def test_httpx_through_socks(self):
+        """آزمون: «httpx through socks»"""
         self.route("telegram", scheme="socks5h")
         with egress.client_for("telegram", timeout=10) as client:
             self.assertEqual(client.get(TG).status_code, 200)
         self.assertEqual(self.socks.connects, [("api.telegram.org", 80)])
 
     def test_httpx_failures_are_translated_for_the_proxied_route(self):
+        """آزمون: «httpx failures are translated for the proxied route»"""
         import httpx
 
         self.route("telegram", scheme="socks5h", port=fakes.closed_port())
@@ -374,7 +436,15 @@ class SocksTests(EgressCase):
 
 @override_settings(EGRESS_IP_ECHO_URLS=("http://ipinfo.test/json",))
 class ProbeTests(EgressCase):
+    """کلاسِ «ProbeTests»
+
+    متدها: test_a_test_says_which_address_and_country_the_services_see_and_what_it_reaches,
+    test_the_real_probe_urls_name_the_services_the_owner_asked_for,
+    test_a_broken_proxy_is_reported_once_in_persian, test_a_service_health_record,
+    test_a_direct_route_can_be_tested_too.
+    """
     def test_a_test_says_which_address_and_country_the_services_see_and_what_it_reaches(self):
+        """آزمون: «a test says which address and country the services see and what it reaches»"""
         self.route("telegram")
         with override_settings(EGRESS_PROBE_URLS=http_probes()):
             result = probe.run(egress.route_for("telegram"), ["telegram", "brave", "instagram", "whatsapp"])
@@ -393,11 +463,13 @@ class ProbeTests(EgressCase):
         self.assertIn("203.0.113.7", result["summary"])
 
     def test_the_real_probe_urls_name_the_services_the_owner_asked_for(self):
+        """آزمون: «the real probe urls name the services the owner asked for»"""
         urls = " ".join(url for s in catalog.CATALOG.values() for _l, url in s.probes)
         for host in ("api.telegram.org", "graph.instagram.com", "graph.facebook.com", "web.whatsapp.com", "api.search.brave.com"):
             self.assertIn(host, urls)
 
     def test_a_broken_proxy_is_reported_once_in_persian(self):
+        """آزمون: «a broken proxy is reported once in persian»"""
         self.route("telegram", port=fakes.closed_port())
         with override_settings(EGRESS_PROBE_URLS=http_probes()):
             result = probe.run(egress.route_for("telegram"), ["telegram", "brave"])
@@ -407,6 +479,7 @@ class ProbeTests(EgressCase):
         self.assertTrue(all(t.get("proxy_failure") for t in result["targets"]))
 
     def test_a_service_health_record(self):
+        """آزمون: «a service health record»"""
         self.route("telegram")
         with override_settings(EGRESS_PROBE_URLS=http_probes()):
             health = probe.check_service("telegram")
@@ -424,6 +497,7 @@ class ProbeTests(EgressCase):
         self.assertEqual(probe.service_state([{"ok": True}, {"ok": False}]), "partial")
 
     def test_a_direct_route_can_be_tested_too(self):
+        """آزمون: «a direct route can be tested too»"""
         with override_settings(EGRESS_PROBE_URLS={"telegram": [("local", self.target.url("/"))]}):
             result = probe.run(egress.direct(), ["telegram"], echo=False)
         self.assertEqual(result["via"], "direct")
@@ -435,7 +509,18 @@ class ProbeTests(EgressCase):
 
 @override_settings(EGRESS_IP_ECHO_URLS=("http://ipinfo.test/json",))
 class ApiTests(EgressCase):
+    """کلاسِ «ApiTests»
+
+    متدها: setUp, call, test_only_staff_may_see_or_change_anything, _as,
+    test_overview_lists_every_service_and_defaults_to_direct,
+    test_add_a_proxy_from_one_address_or_from_fields_and_never_get_the_password_back,
+    test_bad_input_is_refused_in_persian,
+    test_editing_keeps_the_saved_password_unless_told_otherwise,
+    test_routes_are_set_through_the_api_and_really_change_where_calls_go,
+    test_the_master_switch_sends_everything_direct_and_brings_the_routes_back (+9).
+    """
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         self.staff = User.objects.create_user("staffer", "s@example.com", "pw-12345-pw", is_staff=True)
         self.plain = User.objects.create_user("plain", "p@example.com", "pw-12345-pw")
@@ -447,12 +532,14 @@ class ApiTests(EgressCase):
         self.addCleanup(self.probes.disable)
 
     def call(self, method, path, data=None):
+        """تابعِ کمکیِ آزمون: فراخوانی (متدِ «call»)"""
         response = getattr(self.c, method)("/api/v1/egress/" + path, data, format="json") if data is not None else getattr(self.c, method)("/api/v1/egress/" + path)
         if hasattr(response, "content"):
             self.responses.append(response.content.decode("utf-8", "replace"))
         return response
 
     def test_only_staff_may_see_or_change_anything(self):
+        """آزمون: «only staff may see or change anything»"""
         for who in (APIClient(), self._as(self.plain)):
             for method, path in (("get", "overview/"), ("get", "proxies/"), ("put", "routes/"), ("put", "switch/"), ("post", "proxies/test/"),
                                  ("post", "services/telegram/test/"), ("post", "test-direct/"), ("post", "check-routed/")):
@@ -460,11 +547,13 @@ class ApiTests(EgressCase):
                 self.assertIn(response.status_code, (401, 403), (method, path))
 
     def _as(self, user):
+        """تابعِ کمکیِ آزمون: تبدیل به (متدِ «as»)"""
         c = APIClient()
         c.force_authenticate(user)
         return c
 
     def test_overview_lists_every_service_and_defaults_to_direct(self):
+        """آزمون: «overview lists every service and defaults to direct»"""
         data = self.call("get", "overview/").json()
         self.assertEqual([s["key"] for s in data["services"]], list(catalog.CATALOG))
         self.assertTrue(data["all_direct"])
@@ -474,6 +563,7 @@ class ApiTests(EgressCase):
         self.assertEqual((tg["mode"], tg["effective"], tg["health"]["state"]), ("direct", "direct", "unknown"))
 
     def test_add_a_proxy_from_one_address_or_from_fields_and_never_get_the_password_back(self):
+        """آزمون: «add a proxy from one address or from fields and never get the password back»"""
         r = self.call("post", "proxies/", {"name": "VPN دفتر", "url": f"socks5h://ali:{SECRET.replace('/', '%2F').replace('@', '%40')}@127.0.0.1:{self.socks.port}"})
         self.assertEqual(r.status_code, 201, r.content)
         first = r.json()
@@ -497,6 +587,7 @@ class ApiTests(EgressCase):
             self.assertNotIn("SECRET-9x", text)
 
     def test_bad_input_is_refused_in_persian(self):
+        """آزمون: «bad input is refused in persian»"""
         cases = [
             ({"url": "ftp://x:1"}, "نوعِ پراکسی"),
             ({"url": "http://127.0.0.1:99999"}, "پورت"),
@@ -517,6 +608,7 @@ class ApiTests(EgressCase):
         self.assertIn("نامِ دیگری", r.json()["detail"])
 
     def test_editing_keeps_the_saved_password_unless_told_otherwise(self):
+        """آزمون: «editing keeps the saved password unless told otherwise»"""
         pid = self.call("post", "proxies/", {"name": "p", "url": "http://h.example:8080", "username": "ali", "password": SECRET}).json()["id"]
         r = self.call("patch", f"proxies/{pid}/", {"name": "p", "url": "http://h.example:9090", "username": "ali"})
         self.assertEqual(r.status_code, 200, r.content)
@@ -535,6 +627,7 @@ class ApiTests(EgressCase):
             self.assertNotIn("new-pw", text)
 
     def test_routes_are_set_through_the_api_and_really_change_where_calls_go(self):
+        """آزمون: «routes are set through the api and really change where calls go»"""
         pid = self.call("post", "proxies/", {"name": "VPN دفتر", "url": f"http://127.0.0.1:{self.http.port}"}).json()["id"]
         r = self.call("put", "routes/", {"routes": {"telegram": pid, "brave": pid}})
         self.assertEqual(r.status_code, 200, r.content)
@@ -557,6 +650,7 @@ class ApiTests(EgressCase):
         self.assertTrue(egress.route_for("brave").proxied)
 
     def test_the_master_switch_sends_everything_direct_and_brings_the_routes_back(self):
+        """آزمون: «the master switch sends everything direct and brings the routes back»"""
         pid = self.call("post", "proxies/", {"name": "p", "url": f"http://127.0.0.1:{self.http.port}"}).json()["id"]
         self.call("put", "routes/", {"routes": {"telegram": pid, "instagram": pid}})
         self.assertTrue(self.call("get", "overview/").json()["enabled"])
@@ -584,6 +678,7 @@ class ApiTests(EgressCase):
         self.assertEqual(self.call("put", "switch/", {}).status_code, 400)
 
     def test_bad_routes_are_refused(self):
+        """آزمون: «bad routes are refused»"""
         pid = self.call("post", "proxies/", {"name": "p", "url": "http://h.example:8080"}).json()["id"]
         self.assertEqual(self.call("put", "routes/", {"routes": {"my-intranet": pid}}).status_code, 400)
         self.assertEqual(self.call("put", "routes/", {"routes": {"telegram": 9999}}).status_code, 400)
@@ -592,6 +687,7 @@ class ApiTests(EgressCase):
         self.assertEqual(EgressRoute.objects.exclude(proxy=None).count(), 0)
 
     def test_a_disabled_proxy_says_so_and_the_service_goes_direct(self):
+        """آزمون: «a disabled proxy says so and the service goes direct»"""
         pid = self.call("post", "proxies/", {"name": "p", "url": f"http://127.0.0.1:{self.http.port}", "enabled": False}).json()["id"]
         self.call("put", "routes/", {"routes": {"telegram": pid}})
         row = next(s for s in self.call("get", "overview/").json()["services"] if s["key"] == "telegram")
@@ -599,6 +695,7 @@ class ApiTests(EgressCase):
         self.assertIn("خاموش است", row["note"])
 
     def test_deleting_a_proxy_turns_its_services_direct(self):
+        """آزمون: «deleting a proxy turns its services direct»"""
         pid = self.call("post", "proxies/", {"name": "p", "url": f"http://127.0.0.1:{self.http.port}"}).json()["id"]
         self.call("put", "routes/", {"routes": {"telegram": pid}})
         self.assertEqual(self.call("delete", f"proxies/{pid}/").status_code, 204)
@@ -606,6 +703,7 @@ class ApiTests(EgressCase):
         self.assertFalse(egress.route_for("telegram").proxied)
 
     def test_the_test_button_of_a_typed_proxy_and_of_a_saved_one(self):
+        """آزمون: «the test button of a typed proxy and of a saved one»"""
         r = self.call("post", "proxies/test/", {"url": f"http://127.0.0.1:{self.http.port}"})
         self.assertEqual(r.status_code, 200, r.content)
         data = r.json()
@@ -627,6 +725,7 @@ class ApiTests(EgressCase):
             self.assertNotIn(SECRET, text)
 
     def test_the_test_button_with_a_wrong_proxy_says_why(self):
+        """آزمون: «the test button with a wrong proxy says why»"""
         r = self.call("post", "proxies/test/", {"url": f"http://127.0.0.1:{fakes.closed_port()}"})
         data = r.json()
         self.assertEqual(r.status_code, 200)
@@ -638,6 +737,7 @@ class ApiTests(EgressCase):
         self.assertNotIn(SECRET, r.content.decode())
 
     def test_a_service_test_stores_the_health_that_the_page_and_the_cards_show(self):
+        """آزمون: «a service test stores the health that the page and the cards show»"""
         pid = self.call("post", "proxies/", {"name": "p", "url": f"http://127.0.0.1:{self.http.port}"}).json()["id"]
         self.call("put", "routes/", {"routes": {"telegram": pid}})
         r = self.call("post", "services/telegram/test/", {})
@@ -657,6 +757,7 @@ class ApiTests(EgressCase):
         self.assertEqual(short["state"], "unknown")
 
     def test_check_routed_does_nothing_when_everything_is_direct_and_tests_the_routed_ones(self):
+        """آزمون: «check routed does nothing when everything is direct and tests the routed ones»"""
         self.assertEqual(state.check_routed(), {})
         self.assertEqual(self.call("post", "check-routed/", {}).json()["checked"], {})
         pid = self.call("post", "proxies/", {"name": "p", "url": f"http://127.0.0.1:{self.http.port}"}).json()["id"]
@@ -668,6 +769,7 @@ class ApiTests(EgressCase):
         self.assertEqual(check_routed(), {"telegram": "ok", "brave": "ok"})
 
     def test_direct_test_is_the_baseline(self):
+        """آزمون: «direct test is the baseline»"""
         with override_settings(EGRESS_PROBE_URLS={k: [(label, self.target.url("/"))] for k, s in catalog.CATALOG.items() for label, _u in s.probes[:1]},
                                EGRESS_IP_ECHO_URLS=(self.target.url("/json"),)):
             r = self.call("post", "test-direct/", {})
@@ -677,10 +779,16 @@ class ApiTests(EgressCase):
         self.assertEqual(self.http.events, [])
 
     def test_no_response_and_no_log_ever_holds_a_password(self):
+        """آزمون: «no response and no log ever holds a password»"""
         records: list[str] = []
 
         class Catch(logging.Handler):
+            """کلاسِ «Catch»
+
+            متدها: emit.
+            """
             def emit(self, record):
+                """تابعِ کمکیِ آزمون: انتشار (متدِ «emit»)"""
                 records.append(self.format(record) + " " + str(record.args) + " " + str(record.exc_text))
 
         handler = Catch(level=logging.DEBUG)
@@ -710,10 +818,20 @@ class ApiTests(EgressCase):
 # ============================================================================================ the GPU node
 
 class NodeTests(EgressCase):
+    """کلاسِ «NodeTests»
+
+    متدها: test_nothing_is_handed_out_by_default,
+    test_only_a_proxy_the_node_can_really_use_is_handed_out,
+    test_a_service_that_is_not_for_the_node_is_never_handed_out,
+    test_the_node_endpoint_answers_only_an_authenticated_node,
+    test_node_status_shows_what_the_node_reports_without_a_url.
+    """
     def test_nothing_is_handed_out_by_default(self):
+        """آزمون: «nothing is handed out by default»"""
         self.assertEqual(state.node_payload(), {"instagram": {"routed": False}})
 
     def test_only_a_proxy_the_node_can_really_use_is_handed_out(self):
+        """آزمون: «only a proxy the node can really use is handed out»"""
         self.route("instagram", host="203.0.113.5", port=3128, name="خارجی")
         got = state.node_payload()["instagram"]
         self.assertEqual((got["routed"], got["proxy_url"], got["name"]), (True, "http://203.0.113.5:3128", "خارجی"))
@@ -730,10 +848,12 @@ class NodeTests(EgressCase):
         self.assertEqual(state.node_payload()["instagram"]["proxy_url"], "socks5://203.0.113.6:1080")
 
     def test_a_service_that_is_not_for_the_node_is_never_handed_out(self):
+        """آزمون: «a service that is not for the node is never handed out»"""
         self.route("telegram", host="203.0.113.5", port=3128)
         self.assertNotIn("telegram", state.node_payload())
 
     def test_the_node_endpoint_answers_only_an_authenticated_node(self):
+        """آزمون: «the node endpoint answers only an authenticated node»"""
         from apps.compute.models import ComputeNode
 
         self.route("instagram", host="203.0.113.5", port=3128, username="ali", password=SECRET)
@@ -755,6 +875,7 @@ class NodeTests(EgressCase):
         self.assertEqual(bad.get("/api/v1/egress/node/").status_code, 401)
 
     def test_node_status_shows_what_the_node_reports_without_a_url(self):
+        """آزمون: «node status shows what the node reports without a url»"""
         from apps.compute.models import ComputeNode
 
         ComputeNode.objects.create(name="GPU", token="t", capabilities={"abagram": {"proxy": "http://127.0.0.1:10809", "proxy_source": "site", "signed_in": True}})
@@ -766,7 +887,9 @@ class NodeTests(EgressCase):
 # ============================================================================================ small pieces
 
 class ParsingTests(TestCase):
+    """مجموعه آزمون‌های «ParsingTests» (3 تست)"""
     def test_the_formats_people_paste(self):
+        """آزمون: «the formats people paste»"""
         self.assertEqual(util.parse("socks5h://127.0.0.1:10808")["scheme"], "socks5h")
         self.assertEqual(util.parse("127.0.0.1:10808"), {"scheme": "http", "host": "127.0.0.1", "port": 10808, "username": "", "password": ""})
         got = util.parse("user:p%40ss@host.example:8080")
@@ -778,12 +901,14 @@ class ParsingTests(TestCase):
             util.parse("http://nohost")
 
     def test_local_addresses_are_recognised(self):
+        """آزمون: «local addresses are recognised»"""
         for host in ("127.0.0.1", "localhost", "10.1.2.3", "192.168.0.4", "::1", "172.16.0.1", "proxy.local"):
             self.assertTrue(util.is_local_host(host), host)
         for host in ("203.0.113.5", "proxy.example.com", "8.8.8.8"):
             self.assertFalse(util.is_local_host(host), host)
 
     def test_error_text_never_quotes_the_url(self):
+        """آزمون: «error text never quotes the url»"""
         route = egress.Route("telegram", 1, "VPN", "http", "10.0.0.1", 3128)
         exc = requests.exceptions.ProxyError("Cannot connect to proxy: HTTPSConnectionPool(host='api.telegram.org', port=443): "
                                              "Max retries exceeded with url: /bot%s/getMe (Caused by ProxyError('x', ConnectionRefusedError(111, 'Connection refused')))" % TOKEN)

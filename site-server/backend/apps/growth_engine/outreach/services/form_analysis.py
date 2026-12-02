@@ -1,4 +1,6 @@
-"""Reading a contact / ticket page: is there a plain HTML form we may submit, and exactly what would be posted?
+"""خواندنِ صفحهٔ تماس/تیکت: آیا فرمِ HTMLِ سادهٔ قابلِ ارسال هست و دقیقاً چه چیزی ارسال می‌شود؟
+
+Reading a contact / ticket page: is there a plain HTML form we may submit, and exactly what would be posted?
 
 Pure functions over an HTML string (no network, no Django). ``analyze_page`` returns a ``FormPlan``;
 the plan is stored on the outreach item (dry run), re-created right before a send, and its
@@ -40,12 +42,14 @@ class SenderIdentity:
 
 @dataclass
 class Reason:
+    """ساختارِ دادهٔ «Reason» (dataclass)"""
     code: str
     text: str
 
 
 @dataclass
 class PlanField:
+    """ساختارِ دادهٔ «PlanField» (dataclass)"""
     name: str
     type: str  # text | email | tel | textarea | hidden | select | checkbox | radio | url | number | ...
     label: str
@@ -57,6 +61,10 @@ class PlanField:
 
 @dataclass
 class FormPlan:
+    """ساختارِ دادهٔ «FormPlan» (dataclass)
+
+    متدها: eligible, to_dict, from_dict, payload_pairs, fingerprint_material.
+    """
     page_url: str = ""
     action_url: str = ""
     method: str = "POST"
@@ -68,13 +76,25 @@ class FormPlan:
 
     @property
     def eligible(self) -> bool:
+        """ویژگیِ محاسبه‌شدهٔ «eligible» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: bool.
+        """
         return self.verdict == "eligible"
 
     def to_dict(self) -> dict:
+        """تبدیل به «dict»
+
+        خروجی: dict.
+        """
         return asdict(self)
 
     @classmethod
     def from_dict(cls, data: dict) -> "FormPlan":
+        """دیکشنریِ «from»
+
+        ورودی: data؛ خروجی: 'FormPlan'.
+        """
         return cls(
             page_url=data.get("page_url", ""), action_url=data.get("action_url", ""), method=data.get("method", "POST"),
             enctype=data.get("enctype", "urlencoded"), verdict=data.get("verdict", "skip"),
@@ -114,6 +134,11 @@ MIN_FORM_SCORE = 3
 
 
 def _form_attr_hay(form, heading: str) -> str:
+    """تابعِ «form attr hay»
+
+    ورودی: form, heading؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: _score_form.
+    """
     buttons = " ".join(
         (ab._attr(b, "value") if b.name == "input" else b.get_text(" "))
         for b in form.find_all(["button", "input"])
@@ -126,6 +151,11 @@ def _form_attr_hay(form, heading: str) -> str:
 
 
 def _heading_for(form) -> str:
+    """تابعِ «heading for»
+
+    ورودی: form؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: analyze_page.
+    """
     inner = form.find(["h1", "h2", "h3", "h4", "legend"])
     before = form.find_previous(["h1", "h2", "h3", "h4", "legend"])
     texts = [ab.visible_text(n)[:100] for n in (inner, before) if n is not None]
@@ -133,6 +163,13 @@ def _heading_for(form) -> str:
 
 
 def _score_form(form, heading: str, labels_by_for: dict[str, str], hidden_classes: set[str], hidden_ids: set[str]) -> int:
+    """به یک فرمِ HTML برای «فرمِ تماس بودن» امتیاز می‌دهد (برچسب‌ها، فیلدهای پنهان، عنوان) و عدد
+    برمی‌گرداند.
+
+    ورودی: form, heading, labels_by_for, hidden_classes, hidden_ids؛ خروجی: int.
+    فراخوانی می‌کند: _form_attr_hay.
+    فراخوانی‌شده از: همین فایل: analyze_page.
+    """
     controls = form.find_all(["input", "select", "textarea"])
     visible = []
     for c in controls:
@@ -184,10 +221,20 @@ def _score_form(form, heading: str, labels_by_for: dict[str, str], hidden_classe
 
 
 def _strip_fragment(url: str) -> str:
+    """حذفِ حاشیه از «fragment»
+
+    ورودی: url؛ خروجی: str.
+    """
     return urldefrag(url)[0]
 
 
 def _resolve_action(form, base_url: str) -> str:
+    """تعیینِ «action»
+
+    ورودی: form, base_url؛ خروجی: str.
+    فراخوانی می‌کند: _strip_fragment.
+    فراخوانی‌شده از: همین فایل: analyze_page.
+    """
     action = ab._attr(form, "action").strip()
     if not action or action == "#":
         return _strip_fragment(base_url)
@@ -223,11 +270,19 @@ def analyze_page(
     found: list[tuple[str, str]] = []
 
     def add(code: str, label: str = "") -> None:
+        """افزودن (متدِ «add»)
+
+        ورودی: code, label=''؛ خروجی: None.
+        """
         item = (code, text_for(code, label))
         if item not in found:
             found.append(item)
 
     def finish() -> FormPlan:
+        """پایان (متدِ «finish»)
+
+        خروجی: FormPlan.
+        """
         plan.reasons = [Reason(code, text) for code, text in found]
         plan.verdict = "eligible" if not found else "skip"
         return plan

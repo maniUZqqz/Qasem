@@ -1,4 +1,6 @@
-"""Extraction jobs: creating them and running them.
+"""کارهای استخراج: ساخت و اجرای آن‌ها.
+
+Extraction jobs: creating them and running them.
 
 How a job stays correct (same ideas as the CSV import)
 ------------------------------------------------------
@@ -44,6 +46,12 @@ class JobRequestError(ValueError):
 
 
 def _recent_success_ids(lead_ids, *, exclude_job_id: int | None = None) -> set[int]:
+    """تابعِ «recent success ids»
+
+    ورودی: lead_ids, exclude_job_id=None؛ خروجی: set[int].
+    مدل‌ها ⇐ خواندن: ExtractionRun.
+    فراخوانی‌شده از: همین فایل: create_jobs, _recently_extracted.
+    """
     cutoff = timezone.now() - timedelta(days=int(conf.get("EXTRACT_RECENT_DAYS")))
     queryset = ExtractionRun.objects.filter(lead_id__in=list(lead_ids), status=ExtractionRun.Status.DONE, finished_at__gte=cutoff)
     if exclude_job_id:
@@ -104,6 +112,12 @@ def create_jobs(user, *, lead_ids: list[int] | None = None, discovery_job_id: in
 
 
 def _bump(job_id: int, index: int, **counters: int) -> None:
+    """افزایش (متدِ «bump»)
+
+    ورودی: job_id, index, **counters؛ خروجی: None.
+    مدل‌ها ⇐ نوشتن: ExtractionJob.
+    اثر جانبی: نوشتن در دیتابیس.
+    """
     updates = {name: F(name) + n for name, n in counters.items()}
     ExtractionJob.objects.filter(pk=job_id).update(
         processed_items=F("processed_items") + 1, cursor=index, heartbeat_at=timezone.now(), **updates
@@ -111,10 +125,22 @@ def _bump(job_id: int, index: int, **counters: int) -> None:
 
 
 def _heartbeat(job_id: int) -> None:
+    """تابعِ «heartbeat»
+
+    ورودی: job_id؛ خروجی: None.
+    مدل‌ها ⇐ نوشتن: ExtractionJob.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: همین فایل: _process_lead.
+    """
     ExtractionJob.objects.filter(pk=job_id).update(heartbeat_at=timezone.now())
 
 
 def _stop_requested(job_id: int) -> bool:
+    """توقفِ «requested»
+
+    ورودی: job_id؛ خروجی: bool.
+    مدل‌ها ⇐ خواندن: ExtractionJob.
+    """
     row = ExtractionJob.objects.filter(pk=job_id).values_list("cancel_requested", "status").first()
     return bool(row and (row[0] or row[1] == ExtractionJob.Status.CANCELLED))
 
@@ -154,16 +180,36 @@ def run_extraction(job_id: int) -> str:
 
 
 def _cancel(job: ExtractionJob) -> str:
+    """لغو (متدِ «cancel»)
+
+    ورودی: job؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: run_extraction.
+    """
     job.refresh_from_db()
     job.mark_finished(ExtractionJob.Status.CANCELLED, "به درخواستِ کاربر متوقف شد؛ لیدهای قبلاً خوانده‌شده می‌مانند.")
     return job.status
 
 
 def _recently_extracted(lead_id: int, job_id: int) -> bool:
+    """تابعِ «recently extracted»
+
+    ورودی: lead_id, job_id؛ خروجی: bool.
+    فراخوانی می‌کند: _recent_success_ids.
+    فراخوانی‌شده از: همین فایل: _process_lead.
+    """
     return lead_id in _recent_success_ids([lead_id], exclude_job_id=job_id)
 
 
 def _process_lead(job: ExtractionJob, lead_id: int, index: int, fetcher: SafeFetcher, force: bool) -> str:
+    """استخراجِ یک سرنخ: صفحه‌های وبِ آن را می‌خواند، یافته‌ها را اعمال می‌کند و ExtractionRun و
+    لاگ‌های صفحه را می‌نویسد؛ نتیجه (وضعیت) را برمی‌گرداند.
+
+    ورودی: job, lead_id, index, fetcher, force؛ خروجی: str.
+    مدل‌ها ⇐ خواندن: Lead؛ نوشتن: ExtractionRun، ExtractionPageLog.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _bump, _stop_requested, _save_result, _recently_extracted, _heartbeat.
+    فراخوانی‌شده از: همین فایل: run_extraction.
+    """
     lead = Lead.objects.filter(pk=lead_id).first()
     if lead is None:  # deleted after the job was created
         _bump(job.pk, index, runs_skipped=1)
@@ -172,6 +218,13 @@ def _process_lead(job: ExtractionJob, lead_id: int, index: int, fetcher: SafeFet
     reason = "no_website" if not lead.website else ("" if force or not _recently_extracted(lead.pk, job.pk) else "recent")
     if reason:
         def record_skip() -> None:
+            """ثبتِ «skip»
+
+            خروجی: None.
+            مدل‌ها ⇐ نوشتن: ExtractionRun.
+            اثر جانبی: نوشتن در دیتابیس.
+            فراخوانی می‌کند: _bump.
+            """
             with transaction.atomic():
                 ExtractionRun.objects.filter(pk=run.pk).update(status=ExtractionRun.Status.SKIPPED, reason=reason, finished_at=timezone.now())
                 _bump(job.pk, index, runs_skipped=1)
@@ -193,6 +246,13 @@ def _process_lead(job: ExtractionJob, lead_id: int, index: int, fetcher: SafeFet
         logger.exception("growth extraction job %s lead %s failed", job.pk, lead_id)
 
         def record_failure() -> None:
+            """ثبتِ «failure»
+
+            خروجی: None.
+            مدل‌ها ⇐ نوشتن: ExtractionPageLog، ExtractionRun.
+            اثر جانبی: نوشتن در دیتابیس.
+            فراخوانی می‌کند: _bump.
+            """
             with transaction.atomic():
                 ExtractionPageLog.objects.filter(run=run).delete()
                 ExtractionRun.objects.filter(pk=run.pk).update(
@@ -245,6 +305,12 @@ def _save_result(job: ExtractionJob, run: ExtractionRun, lead: Lead, crawl: craw
 
 
 def request_cancel(job: ExtractionJob) -> ExtractionJob:
+    """درخواستِ «cancel»
+
+    ورودی: job؛ خروجی: ExtractionJob.
+    مدل‌ها ⇐ نوشتن: ExtractionJob.
+    اثر جانبی: نوشتن در دیتابیس.
+    """
     if job.is_finished:
         return job
     if job.status == ExtractionJob.Status.QUEUED:
@@ -258,6 +324,10 @@ def request_cancel(job: ExtractionJob) -> ExtractionJob:
 
 
 def can_resume(job: ExtractionJob) -> bool:
+    """بررسیِ امکانِ «resume» (خروجی True/False)
+
+    ورودی: job؛ خروجی: bool.
+    """
     return job.status == ExtractionJob.Status.FAILED or job.is_stalled
 
 

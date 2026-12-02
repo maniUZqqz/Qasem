@@ -17,9 +17,14 @@ from apps.stores.models import Store
 
 
 class Command(BaseCommand):
+    """دستورِ manage.py img2code_demo: یک تبدیلِ نمونه از تصویر به کد می‌سازد."""
     help = "از یک نشانیِ عمومی (پیش‌فرض: چغر) عکس می‌گیرد، تبدیل می‌کند و پیش‌نویسِ سایت‌ساز (+ سندِ UI) را برای یک فروشگاه می‌سازد."
 
     def add_arguments(self, parser):
+        """تعریفِ گزینه‌های خطِ فرمانِ دستور
+
+        ورودی: parser.
+        """
         parser.add_argument("--store", type=int, required=True)
         parser.add_argument("--url", default="https://chagher.ir/")
         parser.add_argument("--user", default="", help="نامِ کاربریِ یک کارمند (پیش‌فرض: اولین ابرکاربر)")
@@ -28,6 +33,14 @@ class Command(BaseCommand):
         parser.add_argument("--wait", type=int, default=300)
 
     def handle(self, *args, **o):
+        """یک تبدیلِ نمونه از یک صفحهٔ واقعی می‌سازد و منتظرِ پایانش می‌ماند؛ نبودِ کاربرِ کارمند ⇒
+        CommandError.
+
+        ورودی: *args, **o.
+        مدل‌ها ⇐ خواندن: Store، User.
+        اثر جانبی: انتظار (sleep).
+        خطا: CommandError.
+        """
         User = get_user_model()
         store = Store.objects.filter(pk=o["store"]).first()
         if store is None:

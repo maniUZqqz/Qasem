@@ -1,4 +1,6 @@
-"""Proxy / VPN settings: the proxies and the per-service routing table (see ``services.egress``).
+"""مدل‌های egress: پراکسی/VPN و جدولِ مسیریابیِ هر سرویس (EgressProxy و مسیرها).
+
+Proxy / VPN settings: the proxies and the per-service routing table (see ``services.egress``).
 
 Secrets are stored the way the project stores its other secrets (a bot token, an API key): a plain column that the API never returns
 - only ``has_password``. Nothing here is ever logged with the password in it.
@@ -9,7 +11,15 @@ from django.db import models
 
 
 class EgressProxy(models.Model):
+    """یک پراکسی/VPNِ خروجی (نوع، میزبان، پورت، کاربر/رمز) که سرویس‌های NM می‌توانند ترافیکِ خروجی‌شان
+    را از آن عبور دهند.
+
+    فیلدها: name, scheme, host, port, username, password, enabled, note, last_test, last_test_at
+    (+2).
+    ترتیبِ پیش‌فرض: ('name',).
+    """
     class Scheme(models.TextChoices):
+        """گزینه‌های ثابتِ «Scheme»"""
         HTTP = "http", "http"
         HTTPS = "https", "https"
         SOCKS5 = "socks5", "socks5"
@@ -31,11 +41,13 @@ class EgressProxy(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ("name",)
         verbose_name = "پراکسی"
         verbose_name_plural = "پراکسی‌ها"
 
     def __str__(self) -> str:  # the admin / shell never shows the password
+        """نمایشِ متنیِ شیء (در ادمین و لاگ) — یادداشتِ کد: the admin / shell never shows the password"""
         return f"{self.name} ({self.scheme}://{self.host}:{self.port})"
 
     @property
@@ -55,14 +67,21 @@ class EgressSwitch(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "کلیدِ کلیِ پراکسی"
         verbose_name_plural = "کلیدِ کلیِ پراکسی"
 
     def __str__(self) -> str:
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return "روشن" if self.enabled else "خاموش (همه مستقیم)"
 
     @classmethod
     def get(cls) -> "EgressSwitch":
+        """دریافت (متدِ «get»)
+
+        خروجی: 'EgressSwitch'.
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         obj, _ = cls.objects.get_or_create(pk=1)
         return obj
 
@@ -79,9 +98,11 @@ class EgressRoute(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ("service",)
         verbose_name = "مسیرِ سرویس"
         verbose_name_plural = "مسیرِ سرویس‌ها"
 
     def __str__(self) -> str:
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.service} → {self.proxy.name if self.proxy_id else 'مستقیم'}"

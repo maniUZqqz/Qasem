@@ -1,3 +1,7 @@
+"""مسیرهای API بازاریابی: رویدادها، CRM و بررسیِ کدِ معرفی/تبلیغ (GTM)؛ کدِ معرفی پیش از ساختِ حساب
+بررسی می‌شود.
+استفاده‌کننده‌ها: config/urls.py.
+"""
 from django.urls import path
 
 from .event_views import EventIngestView

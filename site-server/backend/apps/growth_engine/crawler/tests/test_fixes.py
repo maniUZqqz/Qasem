@@ -30,6 +30,7 @@ from .helpers import BADANFIT_LIST, NOMINATIM_TEHRAN, Base, FakeWeb, bing_page, 
 
 
 def run_it(web: FakeWeb, mission=None, **spec) -> CrawlRun:
+    """تابعِ کمکیِ آزمون: اجرایِ «it»"""
     mission = mission or make_mission(**spec)
     run = missions.start_run(mission, None, dispatch=False)
     runner.run_crawl(run.pk, web_factory=web.factory)
@@ -41,7 +42,9 @@ def run_it(web: FakeWeb, mission=None, **spec) -> CrawlRun:
 
 
 class PlaceTests(TestCase):
+    """مجموعه آزمون‌های «PlaceTests» (8 تست)"""
     def test_city_names_are_made_canonical(self):
+        """آزمون: «city names are made canonical»"""
         for raw in ("شهر تهران", "tehran", "Tehran", "منطقه ۴ شهر تهران", "TEHRAN", "تهران"):
             self.assertEqual(place.canonical_city(raw), "تهران", raw)
         for raw in ("Isfahan", "isfahan", "Esfahan", "اصفهان خوراسگان", "شهر اصفهان"):
@@ -51,12 +54,14 @@ class PlaceTests(TestCase):
         self.assertEqual(place.canonical_city(""), "")
 
     def test_a_zwnj_next_to_a_space_does_not_hide_the_city(self):
+        """آزمون: «a zwnj next to a space does not hide the city»"""
         for text, city in (("نجف‌ آباد، یزدانشهر، بلوار طالقانی", "نجف‌آباد"), ("شاهین‌ شهر، گلدیس", "شاهین‌شهر"), ("خمینی‌  شهر، خیابان", "خمینی‌شهر")):
             self.assertEqual(place.address_cities(text), [city], text)
         # the Najafabad address of a lead labelled «Tehran» is another city's
         self.assertEqual(place.verdict(["تهران"], address="نجف‌ آباد، یزدانشهر، بلوار طالقانی، J8H5+7FG").state, "out")
 
     def test_a_street_named_after_a_city_is_not_the_city(self):
+        """آزمون: «a street named after a city is not the city»"""
         self.assertEqual(place.address_cities("تهران، خیابان شیراز جنوبی، پلاک ۴"), ["تهران"])
         self.assertEqual(place.address_cities("خیابان شیراز، پلاک ۴"), [])
         self.assertEqual(place.address_cities("بلوار اصفهان، کرج"), ["کرج"])
@@ -64,6 +69,7 @@ class PlaceTests(TestCase):
         self.assertEqual(place.address_cities("اتوبان تهران-کرج، کیلومتر ۵"), [])  # the highway's name, both halves
 
     def test_verdict_uses_the_businesss_own_evidence(self):
+        """آزمون: «verdict uses the businesss own evidence»"""
         self.assertEqual(place.verdict(["تهران"], address="اصفهان، سپاهان شهر، HM5H+GJ7").state, "out")
         self.assertEqual(place.verdict(["تهران"], address="تهران، ونک، پلاک ۱۲").state, "in")
         self.assertEqual(place.verdict(["تهران"], address="کرج، گوهردشت").state, "out")
@@ -77,16 +83,19 @@ class PlaceTests(TestCase):
         self.assertEqual(place.verdict([], address="اصفهان").state, "unknown")  # a mission without cities asks for no place
 
     def test_a_listing_url_says_which_city_it_is_about(self):
+        """آزمون: «a listing url says which city it is about»"""
         self.assertEqual(place.city_of_url("https://badanfit.ir/gym-hub.php?city=isfahan"), "اصفهان")
         self.assertEqual(place.city_of_url("https://badanfit.ir/gym-hub.php?city=tehran&type=fitness&area=north"), "تهران")
         self.assertEqual(place.city_of_url("https://www.gymcenter.ir/%D8%A8%D8%A7%D8%B4%DA%AF%D8%A7%D9%87-%D9%87%D8%A7%DB%8C/%D8%A7%D8%B3%D8%AA%D8%A7%D9%86/%D8%A7%D8%B5%D9%81%D9%87%D8%A7%D9%86"), "اصفهان")
         self.assertEqual(place.city_of_url("https://x.ir/gyms"), "")
 
     def test_map_plus_codes_are_not_part_of_an_address(self):
+        """آزمون: «map plus codes are not part of an address»"""
         self.assertEqual(place.strip_plus_code("Q863+VV3، تهران"), "تهران")
         self.assertEqual(place.strip_plus_code("ری، منطقه ۲۰، کوچه پویا، HCQJ+5HF"), "ری، منطقه ۲۰، کوچه پویا")
 
     def test_two_descriptions_of_different_places_conflict(self):
+        """آزمون: «two descriptions of different places conflict»"""
         tehran = place.place_of("تهران، ونک", [], 35.72, 51.41)
         isfahan = place.place_of("اصفهان، چهارباغ")
         self.assertTrue(place.conflicts(tehran, isfahan))
@@ -95,6 +104,7 @@ class PlaceTests(TestCase):
         self.assertFalse(place.conflicts(tehran, place.place_of("تهران، سعادت‌آباد", [], 35.74, 51.37)))
 
     def test_names_that_differ_in_a_number_are_two_businesses(self):
+        """آزمون: «names that differ in a number are two businesses»"""
         a, b = textnorm.name_core("باشگاه بدنسازی 7"), textnorm.name_core("باشگاه بدنسازی 12")
         self.assertEqual(textnorm.similar(a, b), 0.0)
         self.assertEqual(textnorm.similar(textnorm.name_core("باشگاه بدنسازی ۷"), a), 1.0)  # a Persian digit is the same digit
@@ -104,25 +114,31 @@ class PlaceTests(TestCase):
 
 
 class CandidateFixTests(Base, TestCase):
+    """مجموعه آزمون‌های «CandidateFixTests» (11 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         self.run = CrawlRun.objects.create(mission=make_mission(), spec={"cities": ["تهران"]})
 
     def add(self, **kw):
+        """تابعِ کمکیِ آزمون: افزودن (متدِ «add»)"""
         kw.setdefault("source", "osm")
         return candidates.add_found(self.run, Found(**kw))
 
     def test_a_directory_entry_with_an_address_in_another_city_is_not_taken(self):
+        """آزمون: «a directory entry with an address in another city is not taken»"""
         cand, created = self.add(name="باشگاه بدنسازی پردیس", source="directory", city="تهران", address="اصفهان، سپاهان شهر", phones=["03136601234"])
         self.assertIsNone(cand)
         self.assertFalse(created)
         self.assertEqual(CrawlCandidate.objects.filter(run=self.run).count(), 0)
 
     def test_a_map_object_far_from_the_city_is_not_taken(self):
+        """آزمون: «a map object far from the city is not taken»"""
         cand, _ = self.add(name="باشگاه دور", city="تهران", lat=32.65, lon=51.67)
         self.assertIsNone(cand)
 
     def test_a_tehran_map_entry_and_an_isfahan_listing_with_the_same_name_never_merge(self):
+        """آزمون: «a tehran map entry and an isfahan listing with the same name never merge»"""
         self.run.spec = {"cities": ["تهران", "اصفهان"]}
         a, _ = self.add(name="باشگاه بدنسازی 7", city="تهران", lat=35.7189, lon=51.4139, phones=["02126658025"])
         b, created = self.add(name="باشگاه بدنسازی 7", source="directory", city="اصفهان", city_src="evidence", address="اصفهان، سپاهان شهر", phones=["09195062507"])
@@ -133,6 +149,7 @@ class CandidateFixTests(Base, TestCase):
         self.assertEqual(a.address, "")
 
     def test_a_phone_shared_by_two_cities_does_not_merge_them(self):
+        """آزمون: «a phone shared by two cities does not merge them»"""
         self.run.spec = {"cities": ["تهران", "اصفهان"]}
         a, _ = self.add(name="الف", address="تهران، ونک", phones=["09195062507"])
         b, created = self.add(name="ب", address="اصفهان، چهارباغ", phones=["09195062507"], source="directory")
@@ -140,29 +157,34 @@ class CandidateFixTests(Base, TestCase):
         self.assertNotEqual(a.pk, b.pk)
 
     def test_names_that_differ_in_a_number_are_not_merged(self):
+        """آزمون: «names that differ in a number are not merged»"""
         a, _ = self.add(name="باشگاه بدنسازی 7", city="تهران", lat=35.70, lon=51.40)
         b, created = self.add(name="باشگاه بدنسازی 12", city="تهران", lat=35.7002, lon=51.4002)
         self.assertTrue(created)
         self.assertNotEqual(a.pk, b.pk)
 
     def test_placeholder_social_pages_are_dropped(self):
+        """آزمون: «placeholder social pages are dropped»"""
         c, _ = self.add(name="باشگاه نمونه", city="تهران", phones=["02122223333"], instagram="https://www.instagram.com/0/", telegram="https://t.me/test")
         self.assertEqual((c.instagram, c.telegram), ("", ""))
         d, _ = self.add(name="باشگاه واقعی", city="تهران", phones=["02122224444"], instagram="https://www.instagram.com/arman.gym/", telegram="https://t.me/arman_gym")
         self.assertEqual((d.instagram, d.telegram), ("https://www.instagram.com/arman.gym/", "https://t.me/arman_gym"))
 
     def test_city_names_are_stored_canonical(self):
+        """آزمون: «city names are stored canonical»"""
         c, _ = self.add(name="باشگاه آرمان", city="منطقه ۴ شهر تهران", phones=["09121112222"])
         self.assertEqual(c.city, "تهران")
         d, _ = self.add(name="باشگاه سپهر", city="Tehran", phones=["09121113333"])
         self.assertEqual(d.city, "تهران")
 
     def test_filler_numbers_are_dropped(self):
+        """آزمون: «filler numbers are dropped»"""
         c, _ = self.add(name="باشگاه آرمان", phones=["09123456789", "09121112222"], whatsapp=["09123456789"])
         self.assertEqual(c.phones, ["09121112222"])
         self.assertEqual(c.whatsapp, [])
 
     def test_every_contact_value_remembers_its_own_page(self):
+        """آزمون: «every contact value remembers its own page»"""
         c, _ = self.add(name="باشگاه آرمان", url="https://www.openstreetmap.org/node/1", phones=["02122223333"])
         candidates.add_found(self.run, Found(
             name="باشگاه آرمان", source="website", url="https://arman-gym.ir", phones=["02122223333"], emails=["info@arman-gym.ir"],
@@ -174,6 +196,7 @@ class CandidateFixTests(Base, TestCase):
         self.assertEqual(prov["phone:02122223333"]["url"], "https://www.openstreetmap.org/node/1")  # the phone was first read on the map
 
     def test_a_media_site_is_not_a_businesss_website(self):
+        """آزمون: «a media site is not a businesss website»"""
         c, _ = self.add(name="باشگاه یک", website="https://aparatsport.ir", phones=["09121112222"])
         self.assertEqual(c.website, "")
         d, _ = self.add(name="باشگاه دو", website="https://telewebion.ir", phones=["09121113333"])
@@ -181,6 +204,7 @@ class CandidateFixTests(Base, TestCase):
         self.assertTrue(search.blocked_host("telewebion.ir"))
 
     def test_scoring_claims_the_city_only_with_evidence(self):
+        """آزمون: «scoring claims the city only with evidence»"""
         spec = {"business_types": ["gym"], "cities": ["تهران"], "keywords": []}
         cand = self.run.candidates.model(name="باشگاه آرمان", types=["gym"], city="تهران", phones=["09121112222"], address="", lat=None, lon=None, sources=[{"source": "search"}], signals={})
         reasons = " ".join(r["text"] for r in scoring.score(cand, spec)["reasons"])
@@ -204,15 +228,19 @@ CONTACT_OK = """<html lang="fa"><head><script type="application/ld+json">{"@type
 
 
 class ContactHygieneTests(TestCase):
+    """مجموعه آزمون‌های «ContactHygieneTests» (7 تست)"""
     def info(self, pages, home="https://faslesafar.com"):
+        """تابعِ کمکیِ آزمون: تابعِ «info»"""
         return website.analyze_site(pages, home_url=home, type_words=["کافه"], fit_words=[])
 
     def test_strangers_on_a_home_page_are_not_the_businesss_contacts(self):
+        """آزمون: «strangers on a home page are not the businesss contacts»"""
         info = self.info([PageData("https://faslesafar.com/", "home", HOME_WITH_STRANGERS, 200)])
         self.assertEqual(info.fields["emails"], [])
         self.assertEqual(info.fields["phones"], [])  # a customer's number in a testimonial, a template's filler
 
     def test_a_contact_page_gives_the_businesss_own_lines_and_their_page(self):
+        """آزمون: «a contact page gives the businesss own lines and their page»"""
         info = self.info([PageData("https://faslesafar.com/", "home", HOME_WITH_STRANGERS, 200), PageData("https://faslesafar.com/contact", "contact", CONTACT_OK, 200)])
         self.assertEqual(info.fields["emails"], ["info@faslesafar.com"])  # the developer's JSON-LD address and the credit line are not it
         self.assertIn("09133093934", info.fields["phones"])
@@ -222,11 +250,13 @@ class ContactHygieneTests(TestCase):
         self.assertEqual(info.prov["phone:09133093934"]["url"], "https://faslesafar.com/contact")
 
     def test_a_site_gives_at_most_three_mobile_numbers(self):
+        """آزمون: «a site gives at most three mobile numbers»"""
         links = "".join(f'<p><a href="tel:0913{i}00{i}{i}{i}">x</a></p>' for i in (1, 2, 3, 4, 5, 6))
         info = self.info([PageData("https://shop.ir/contact", "contact", f"<html lang='fa'><body><h1>تماس</h1>{links}</body></html>", 200)], home="https://shop.ir")
         self.assertLessEqual(len(info.fields["phones"]), contactrules.MAX_SITE_MOBILES)
 
     def test_rules_of_the_policy(self):
+        """آزمون: «rules of the policy»"""
         self.assertTrue(contactrules.is_placeholder_phone("09123456789"))
         self.assertTrue(contactrules.is_placeholder_phone("۰۹۱۲۱۲۳۴۵۶۷"))
         self.assertTrue(contactrules.is_placeholder_phone("09111111111"))
@@ -239,6 +269,7 @@ class ContactHygieneTests(TestCase):
         self.assertFalse(contactrules.email_ok("info@other.ir", 65, "x.ir"))
 
     def test_a_template_demo_number_is_not_the_businesss(self):
+        """آزمون: «a template demo number is not the businesss»"""
         filler = "<p>" + "باشگاه بدنسازی با مربی شخصی و برنامهٔ تمرینی. " * 12 + "</p>"
         html = f"<html lang='fa'><body><h1>تماس با ما</h1>{filler}<a href='tel:03145264867'>03145264867</a><a href='tel:+989134716857'>0912000000</a></body></html>"
         info = self.info([PageData("https://pw.ir/", "home", f"<html lang='fa'><body><h1>باشگاه</h1>{filler}</body></html>", 200), PageData("https://pw.ir/contact", "contact", html, 200)], home="https://pw.ir")
@@ -246,6 +277,7 @@ class ContactHygieneTests(TestCase):
         self.assertNotIn("09134716857", info.fields["phones"])  # the link dials another number than it shows: the template's own line
 
     def test_placeholder_social_pages(self):
+        """آزمون: «placeholder social pages»"""
         for value, kind in (("https://www.instagram.com/0/", "instagram"), ("https://t.me/test", "telegram"), ("https://t.me/09385824083", "telegram"), ("@username", "instagram")):
             self.assertTrue(contactrules.is_placeholder_handle(value, kind), value)
         self.assertFalse(contactrules.is_placeholder_handle("https://www.instagram.com/arman.gym/", "instagram"))
@@ -253,6 +285,7 @@ class ContactHygieneTests(TestCase):
         self.assertFalse(contactrules.is_placeholder_handle("", "instagram"))
 
     def test_the_directorys_own_handle_is_not_a_listed_businesss(self):
+        """آزمون: «the directorys own handle is not a listed businesss»"""
         self.assertTrue(contactrules.own_handle("badanfitir", "badanfit.ir"))
         self.assertTrue(contactrules.own_social("https://www.instagram.com/badanfitir/", "badanfit.ir"))
         self.assertFalse(contactrules.own_handle("arman.gym", "badanfit.ir"))
@@ -270,7 +303,9 @@ DETAIL_WITH_OWN_HANDLE = """<html><head><title>باشگاه ورزشی نمون�
 
 
 class DirectoryFixTests(Base, TestCase):
+    """مجموعه آزمون‌های «DirectoryFixTests» (6 تست)"""
     def test_a_bodybuilding_list_is_a_list_of_gyms_not_of_trainers(self):
+        """آزمون: «a bodybuilding list is a list of gyms not of trainers»"""
         self.assertNotIn("personal_trainer", directory.BADANFIT_TYPES)
         task = directory._list_task("badanfit", "تهران", "tehran", "bodybuilding", "", ["gym", "personal_trainer", "sports_club"])
         self.assertEqual(task.params["types"], ["gym"])
@@ -278,6 +313,7 @@ class DirectoryFixTests(Base, TestCase):
         self.assertEqual(fitness.params["types"], ["gym", "sports_club"])
 
     def test_every_city_gets_its_share_of_the_directory_pages(self):
+        """آزمون: «every city gets its share of the directory pages»"""
         spec = {"business_types": ["gym", "personal_trainer"], "cities": ["تهران", "اصفهان", "مشهد", "شیراز"], "sources": {"directory": True},
                 "budget": {"max_directory_pages": 12}}
         urls = [t.params["url"] for t in directory.plan(spec) if t.params.get("directory") == "badanfit"]
@@ -290,10 +326,12 @@ class DirectoryFixTests(Base, TestCase):
         self.assertTrue(any(t.params.get("directory") == "morabiyab" for t in directory.plan(spec)))  # the coach directory is planned for personal trainers
 
     def test_search_queries_are_shared_between_the_cities(self):
+        """آزمون: «search queries are shared between the cities»"""
         qs = search.build_queries({"business_types": ["gym"], "cities": ["تهران", "اصفهان", "مشهد", "شیراز"], "keywords": []}, 8)
         self.assertEqual({q["city"] for q in qs}, {"تهران", "اصفهان", "مشهد", "شیراز"})
 
     def test_a_listing_of_another_city_found_by_search_is_not_followed(self):
+        """آزمون: «a listing of another city found by search is not followed»"""
         web = FakeWeb()
         web.add("www.bing.com", "/search", bing_page([("https://badanfit.ir/gym-hub.php?city=isfahan", "باشگاه بدنسازی تهران | بدن فیت", "باشگاه‌های بدنسازی تهران و اصفهان")]))
         run = run_it(web, sources={"osm": False, "search": True, "directory": False, "website": False, "instagram": False, "neshan": False},
@@ -303,6 +341,7 @@ class DirectoryFixTests(Base, TestCase):
         self.assertEqual(web.hits("badanfit.ir"), 0)
 
     def test_a_card_of_another_city_is_not_a_tehran_lead_and_the_directory_footer_is_not_a_contact(self):
+        """آزمون: «a card of another city is not a tehran lead and the directory footer is not a contact»"""
         web = FakeWeb()
         web.add("nominatim.openstreetmap.org", "/search", NOMINATIM_TEHRAN)
         page = BADANFIT_LIST.replace("</div></body>", CARD_ISFAHAN + "</div></body>")
@@ -320,6 +359,7 @@ class DirectoryFixTests(Base, TestCase):
         self.assertTrue(CrawlLog.objects.filter(run=run, message__contains="شهرِ دیگری").exists())
 
     def test_detail_page_drops_the_directorys_own_social_pages(self):
+        """آزمون: «detail page drops the directorys own social pages»"""
         found = directory.parse_detail(DETAIL_WITH_OWN_HANDLE, "https://badanfit.ir/gym-detail.php?id=5", directory="badanfit", types=["gym"], city="تهران")
         self.assertIn("arman.gym", found.instagram)
         self.assertEqual(found.telegram, "")
@@ -344,6 +384,7 @@ COACH_PROFILE = """<html lang="fa"><body><header><a href="tel:09372008782">پش�
 
 
 def coach_web() -> FakeWeb:
+    """تابعِ کمکیِ آزمون: تابعِ «coach web»"""
     web = FakeWeb()
     web.add("morabiyab.com", "/all-coaches/", COACH_LIST, exact=True)
     web.add("morabiyab.com", "/all-coaches/?my_page=2", "<html><body><section class='directory-results'></section></body></html>")
@@ -355,7 +396,9 @@ def coach_web() -> FakeWeb:
 
 
 class CoachNameTests(TestCase):
+    """مجموعه آزمون‌های «CoachNameTests» (1 تست)"""
     def test_the_directorys_badge_is_not_part_of_the_coachs_name(self):
+        """آزمون: «the directorys badge is not part of the coachs name»"""
         html = ('<html><body><h1>مریم فرهادی <span class="icon"><svg></svg></span><span>تایید و توصیه شده از طرف تیم مربی یاب فارس</span></h1>'
                 '<aside class="coach-contact-panel"><a href="tel:09121112233">تماس</a></aside></body></html>')
         found = coaches.parse_profile(html, "https://morabiyab.com/coaches/x/")
@@ -366,9 +409,11 @@ class CoachNameTests(TestCase):
 
 
 class CoachDirectoryTests(Base, TestCase):
+    """مجموعه آزمون‌های «CoachDirectoryTests» (4 تست)"""
     NO_MAP = {"osm": False, "search": False, "directory": True, "website": False, "instagram": False, "neshan": False}
 
     def test_cards_and_profile_are_read(self):
+        """آزمون: «cards and profile are read»"""
         cards = coaches.parse_cards(COACH_LIST)
         self.assertEqual([c["name"] for c in cards][:2], ["علی نمونه‌ی تهرانی", "سارا نمونه‌ی اصفهانی"])
         self.assertEqual((cards[0]["city"], cards[0]["mode"]), ("تهران", "in_person"))
@@ -382,6 +427,7 @@ class CoachDirectoryTests(Base, TestCase):
         self.assertEqual(found.city, "تهران")
 
     def test_trainers_of_the_asked_city_become_leads_and_the_directorys_own_numbers_do_not(self):
+        """آزمون: «trainers of the asked city become leads and the directorys own numbers do not»"""
         run = run_it(coach_web(), business_types=["personal_trainer"], keywords=[], sources=self.NO_MAP, require_contact=True)
         self.assertEqual(run.status, "completed", run.error)
         names = set(CrawlCandidate.objects.filter(run=run).values_list("name", flat=True))
@@ -394,11 +440,13 @@ class CoachDirectoryTests(Base, TestCase):
         self.assertTrue(all(c.source_url.startswith("https://morabiyab.com/coaches/") for c in lead.contacts.all()))
 
     def test_online_coaches_of_other_cities_come_only_when_the_mission_takes_them(self):
+        """آزمون: «online coaches of other cities come only when the mission takes them»"""
         run = run_it(coach_web(), business_types=["personal_trainer"], keywords=[], sources=self.NO_MAP, require_contact=True, include_online=True)
         names = set(CrawlCandidate.objects.filter(run=run).values_list("name", flat=True))
         self.assertEqual(names, {"علی نمونه‌ی تهرانی", "سارا نمونه‌ی اصفهانی"})
 
     def test_no_trainer_directory_is_planned_without_the_trainer_type(self):
+        """آزمون: «no trainer directory is planned without the trainer type»"""
         self.assertEqual(coaches.plan({"business_types": ["gym"]}), [])
 
 
@@ -406,7 +454,9 @@ class CoachDirectoryTests(Base, TestCase):
 
 
 class FinalizeFixTests(Base, TestCase):
+    """مجموعه آزمون‌های «FinalizeFixTests» (5 تست)"""
     def web(self) -> FakeWeb:
+        """تابعِ کمکیِ آزمون: تابعِ «web»"""
         web = FakeWeb()
         web.add("nominatim.openstreetmap.org", "/search", NOMINATIM_TEHRAN)
         web.add("overpass-api.de", "/api/interpreter", overpass_json([
@@ -420,6 +470,7 @@ class FinalizeFixTests(Base, TestCase):
         return web
 
     def test_other_kinds_of_business_and_unreachable_ones_are_not_leads(self):
+        """آزمون: «other kinds of business and unreachable ones are not leads»"""
         run = run_it(self.web(), sources={"osm": True, "search": False, "directory": False, "website": False, "instagram": False, "neshan": False}, require_contact=False)
         self.assertEqual(run.status, "completed", run.error)
         names = set(Lead.objects.filter(crawl_findings__mission=run.mission).values_list("business_name", flat=True))
@@ -429,6 +480,7 @@ class FinalizeFixTests(Base, TestCase):
         self.assertTrue(CrawlLog.objects.filter(run=run, message__contains="شهرِ دیگری").exists())
 
     def test_a_tehran_gym_never_merges_into_an_isfahan_lead_through_a_shared_number(self):
+        """آزمون: «a tehran gym never merges into an isfahan lead through a shared number»"""
         draft, _ = build_draft({"business_name": "باشگاه پرشین وولف", "city": "اصفهان", "phone": "09134716857"}, source_ref="x")
         draft.profile["address"] = "اصفهان، شاهین‌شهر، خیابان سلمان"
         isfahan = create_from_draft(draft, SourceInfo(provider="crawl_search", source_url="https://pw.ir/"))
@@ -447,6 +499,7 @@ class FinalizeFixTests(Base, TestCase):
         self.assertEqual({c.value for c in isfahan.contacts.all()}, {"09134716857"})
 
     def test_a_candidate_whose_only_contact_is_shared_with_another_city_is_skipped(self):
+        """آزمون: «a candidate whose only contact is shared with another city is skipped»"""
         draft, _ = build_draft({"business_name": "باشگاه پرشین وولف", "city": "اصفهان", "phone": "09134716857"}, source_ref="x")
         draft.profile["address"] = "اصفهان، شاهین‌شهر، خیابان سلمان"
         create_from_draft(draft, SourceInfo(provider="crawl_search", source_url="https://pw.ir/"))
@@ -459,6 +512,7 @@ class FinalizeFixTests(Base, TestCase):
         self.assertEqual(finalize.finalize_candidate(run, cand, run.spec, mission), "skipped:shared_contact")
 
     def test_the_activity_line_and_the_diary_use_persian_digits(self):
+        """آزمون: «the activity line and the diary use persian digits»"""
         run = run_it(self.web(), sources={"osm": True, "search": False, "directory": False, "website": False, "instagram": False, "neshan": False})
         line = LeadActivity.objects.filter(kind=ActivityKind.EXTRACTION).first().summary
         self.assertIsNone(re.search(r"[0-9]", line), line)
@@ -466,6 +520,7 @@ class FinalizeFixTests(Base, TestCase):
             self.assertIsNone(re.search(r"(?<![A-Za-z0-9_./=:@#%+-])[0-9]+(?![A-Za-z0-9_])", log.message), log.message)
 
     def test_a_contact_point_names_the_page_it_was_read_from(self):
+        """آزمون: «a contact point names the page it was read from»"""
         web = FakeWeb()
         web.add("nominatim.openstreetmap.org", "/search", NOMINATIM_TEHRAN)
         web.add("overpass-api.de", "/api/interpreter", overpass_json([osm_node(1, "باشگاه آرمان", 35.7001, 51.4001, leisure="fitness_centre", phone="02122223333", website="http://arman-gym.ir")]))
@@ -484,7 +539,9 @@ class FinalizeFixTests(Base, TestCase):
 
 
 class SmsFitTests(Base, TestCase):
+    """مجموعه آزمون‌های «SmsFitTests» (3 تست)"""
     def test_every_preset_sms_fits_the_allowed_parts_with_the_sender_block(self):
+        """آزمون: «every preset sms fits the allowed parts with the sender block»"""
         for company in ("", "شرکت نمونهٔ ایکس‌ایگرگ"):
             settings_obj = GrowthSettings.load()
             settings_obj.sender_company = company
@@ -501,6 +558,7 @@ class SmsFitTests(Base, TestCase):
                 self.assertIn(preset.pitch.brand, body)
 
     def test_a_draft_for_the_chagher_mission_shows_no_length_warning(self):
+        """آزمون: «a draft for the chagher mission shows no length warning»"""
         mission = make_mission(pitch={"brand": "چغر", "what": "چغر دستیارِ هوش مصنوعیِ مربی‌هاست.", "benefit": "وقتِ نوشتنِ برنامه را کم می‌کند.", "cta": "پاسخ بدهید.",
                                        "sms": presets.PRESETS["chagher_gyms_tehran"].pitch.sms})
         draft, _ = build_draft({"business_name": "باشگاه آرمان", "phone": "09121112222", "city": "تهران"}, source_ref="manual")
@@ -512,6 +570,7 @@ class SmsFitTests(Base, TestCase):
         self.assertFalse([w for w in d.warnings if "بخش" in w], d.warnings)
 
     def test_the_length_warning_uses_persian_digits(self):
+        """آزمون: «the length warning uses persian digits»"""
         mission = make_mission()
         warnings = draft_service._warnings({"avoid": ()}, Channel.SMS, "الف " * 200)
         self.assertTrue(warnings and not re.search(r"[0-9]", warnings[0]), warnings)
@@ -522,12 +581,15 @@ class SmsFitTests(Base, TestCase):
 
 
 class RepairTests(Base, TestCase):
+    """مجموعه آزمون‌های «RepairTests» (7 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         self.mission = make_mission(cities=["تهران"])
 
     def lead(self, name, *, city="تهران", address="", phones=(), emails=(), lat=None, lon=None, provider="crawl_osm", touched=False, website="",
              source_url="https://www.openstreetmap.org/node/1"):
+        """تابعِ کمکیِ آزمون: تابعِ «lead»"""
         raw = {"business_name": name, "city": city, "phone": "; ".join(phones), "email": "; ".join(emails), "website": website}
         draft, _ = build_draft({k: v for k, v in raw.items() if v}, source_ref="crawl:1")
         if address:
@@ -541,6 +603,7 @@ class RepairTests(Base, TestCase):
         return lead
 
     def test_a_dry_run_changes_nothing_and_apply_cleans(self):
+        """آزمون: «a dry run changes nothing and apply cleans»"""
         wrong = self.lead("باشگاه اصفهانی", address="اصفهان، چهارباغ", phones=["03132221111"])
         mixed = self.lead("باشگاه بدنسازی 7", address="اصفهان، سپاهان شهر", phones=["09195062507"], lat=35.7189, lon=51.4139)
         unreachable = self.lead("باشگاه بی‌راه", address="تهران، ونک")
@@ -563,6 +626,7 @@ class RepairTests(Base, TestCase):
         self.assertFalse(worked.tags.filter(pk=tag.pk).exists())  # and it no longer wears the Tehran mission's tag
 
     def test_a_gym_of_a_directory_list_loses_the_trainer_tag_but_a_coach_keeps_it(self):
+        """آزمون: «a gym of a directory list loses the trainer tag but a coach keeps it»"""
         tag, _ = LeadTag.objects.get_or_create(name=finalize.clean_tag(presets.get_type("personal_trainer").fa))
         gym = self.lead("باشگاه بدنسازی نمونه", address="تهران، ونک", phones=["02188776655"], provider="crawl_directory", source_url="https://badanfit.ir/gym.php?id=9")
         coach = self.lead("مربی بدنسازی نمونه", address="تهران، ونک", phones=["09121112233"], provider="crawl_directory", source_url="https://morabiyab.com/coach/1/")
@@ -574,6 +638,7 @@ class RepairTests(Base, TestCase):
         self.assertTrue(coach.tags.filter(pk=tag.pk).exists())
 
     def test_placeholder_social_pages_and_a_landline_of_another_province_are_removed(self):
+        """آزمون: «placeholder social pages and a landline of another province are removed»"""
         self.mission = make_mission(cities=["اصفهان"])
         lead = self.lead("باشگاه اصفهانی خوب", city="اصفهان", address="اصفهان، شاهین‌شهر، خیابان سلمان", phones=["03145264867", "02122424055", "09385824083"])
         for kind, value in (("instagram", "https://www.instagram.com/0/"), ("telegram", "https://t.me/test"), ("telegram", "https://t.me/09385824083")):
@@ -587,6 +652,7 @@ class RepairTests(Base, TestCase):
         self.assertGreaterEqual(out["report"]["contact_removed:تلفنِ ثابتِ استانِ دیگر"], 1)
 
     def test_the_activity_line_gets_persian_digits(self):
+        """آزمون: «the activity line gets persian digits»"""
         lead = self.lead("باشگاه خوب", address="تهران، ونک", phones=["09121112222"])
         act = LeadActivity.objects.create(lead=lead, kind=ActivityKind.EXTRACTION, summary="مشتری‌یاب «چغر»: امتیازِ تناسب 59 (متوسط)")
         out = repair.run(apply=True)
@@ -595,6 +661,7 @@ class RepairTests(Base, TestCase):
         self.assertEqual(out["report"]["activity_digits_fixed"], 1)
 
     def test_filler_and_personal_contact_values_are_removed(self):
+        """آزمون: «filler and personal contact values are removed»"""
         lead = self.lead("باشگاه سفر", address="تهران، ونک", phones=["09133093934", "09123456789"], emails=["info@faslesafar.com", "m.dorri@gmail.com", "vanadiumdev.ir@gmail.com"],
                          website="https://faslesafar.com")
         repair.run(apply=True)
@@ -606,6 +673,7 @@ class RepairTests(Base, TestCase):
         self.assertNotIn("vanadiumdev.ir@gmail.com", values)
 
     def test_a_lead_that_a_person_made_is_never_touched(self):
+        """آزمون: «a lead that a person made is never touched»"""
         draft, _ = build_draft({"business_name": "باشگاه دستی", "city": "Tehran", "phone": "09121112222"}, source_ref="manual")
         manual = create_from_draft(draft, SourceInfo(provider="manual"))
         CrawlFinding.objects.create(mission=self.mission, lead=manual, score=10, level="low")
@@ -616,6 +684,7 @@ class RepairTests(Base, TestCase):
         self.assertTrue(ContactPoint.objects.filter(lead=manual, value="09121112222").exists())
 
     def test_preset_missions_get_the_current_preset(self):
+        """آزمون: «preset missions get the current preset»"""
         m = missions.create_from_preset("chagher_coaches_instagram")
         m.spec = {**m.spec, "require_contact": False, "include_online": False}
         m.save()

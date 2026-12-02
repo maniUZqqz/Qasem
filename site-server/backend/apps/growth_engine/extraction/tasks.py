@@ -1,4 +1,6 @@
-"""Celery tasks of the extraction module."""
+"""تسک‌های Celeryِ ماژولِ استخراج.
+
+Celery tasks of the extraction module."""
 from celery import shared_task
 
 
@@ -19,6 +21,7 @@ def enqueue_extraction(job_id: int) -> None:
     from .models import ExtractionJob
 
     def _send():
+        """ارسال (متدِ «send»)"""
         dispatch(run_extraction_job, ExtractionJob, job_id)
 
     transaction.on_commit(_send)

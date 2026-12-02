@@ -1,3 +1,8 @@
+"""آزمون‌های «tests» (Django TestCase)؛ اجرا: manage.py test
+
+شامل: کلاس‌ها: ChatEndpointTests, SalesAgentGroundingTests, PaymentAndTicketAgentTests,
+ReceiptAndOrderDecisionTests, NotificationAndTicketAPITests.
+"""
 import io
 import shutil
 import tempfile
@@ -39,6 +44,7 @@ VALID_AGENT_OUTPUT = {
 
 
 def make_agent_result(**overrides):
+    """تابعِ کمکیِ آزمون: ساختنِ «agent result»"""
     result = {
         "reply": "پاسخ آزمایشی",
         "intent": "PRODUCT_QUESTION",
@@ -57,13 +63,16 @@ def make_agent_result(**overrides):
 
 
 def make_test_image(name="receipt.png"):
+    """تابعِ کمکیِ آزمون: ساختنِ «test image»"""
     buf = io.BytesIO()
     Image.new("RGB", (32, 32), color=(30, 120, 30)).save(buf, format="PNG")
     return SimpleUploadedFile(name, buf.getvalue(), content_type="image/png")
 
 
 class ChatEndpointTests(APITestCase):
+    """مجموعه آزمون‌های «ChatEndpointTests» (6 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.user = User.objects.create_user("alice", password="Str0ngPass!x")
         self.store = Store.objects.create(owner=self.user, name="Alice Shop")
         self.product = Product.objects.create(
@@ -73,6 +82,7 @@ class ChatEndpointTests(APITestCase):
 
     @patch("apps.customers.turn.run_sales_agent")
     def test_chat_creates_conversation_and_messages(self, mock_agent):
+        """آزمون: «chat creates conversation and messages»"""
         mock_agent.return_value = make_agent_result(reply="سلام! چطور می‌تونم کمک کنم؟")
         resp = self.client.post(
             f"/api/v1/stores/{self.store.id}/chat/", {"message": "سلام"}, format="json"
@@ -85,6 +95,7 @@ class ChatEndpointTests(APITestCase):
 
     @patch("apps.customers.turn.run_sales_agent")
     def test_chat_continues_existing_conversation(self, mock_agent):
+        """آزمون: «chat continues existing conversation»"""
         mock_agent.return_value = make_agent_result()
         first = self.client.post(
             f"/api/v1/stores/{self.store.id}/chat/", {"message": "سلام"}, format="json"
@@ -101,6 +112,7 @@ class ChatEndpointTests(APITestCase):
 
     @patch("apps.customers.turn.run_sales_agent")
     def test_escalation_changes_state_and_stops_ai(self, mock_agent):
+        """آزمون: «escalation changes state and stops ai»"""
         mock_agent.return_value = make_agent_result(action="ESCALATE", needs_human=True)
         resp = self.client.post(
             f"/api/v1/stores/{self.store.id}/chat/", {"message": "شکایت دارم"}, format="json"
@@ -118,6 +130,7 @@ class ChatEndpointTests(APITestCase):
         mock_agent.assert_not_called()
 
     def test_chat_foreign_store_404(self):
+        """آزمون: «chat foreign store 404»"""
         bob = User.objects.create_user("bob", password="Str0ngPass!x")
         bob_store = Store.objects.create(owner=bob, name="Bob Shop")
         resp = self.client.post(
@@ -126,6 +139,7 @@ class ChatEndpointTests(APITestCase):
         self.assertEqual(resp.status_code, 404)
 
     def test_empty_message_rejected(self):
+        """آزمون: «empty message rejected»"""
         resp = self.client.post(
             f"/api/v1/stores/{self.store.id}/chat/", {"message": "  "}, format="json"
         )
@@ -133,6 +147,7 @@ class ChatEndpointTests(APITestCase):
 
     @patch("apps.customers.turn.run_sales_agent")
     def test_handoff_and_lists(self, mock_agent):
+        """آزمون: «handoff and lists»"""
         mock_agent.return_value = make_agent_result()
         resp = self.client.post(
             f"/api/v1/stores/{self.store.id}/chat/", {"message": "سلام"}, format="json"
@@ -152,7 +167,9 @@ class ChatEndpointTests(APITestCase):
 
 
 class SalesAgentGroundingTests(APITestCase):
+    """مجموعه آزمون‌های «SalesAgentGroundingTests» (7 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.user = User.objects.create_user("alice", password="Str0ngPass!x")
         self.store = Store.objects.create(owner=self.user, name="Alice Shop")
         self.product = Product.objects.create(
@@ -166,12 +183,14 @@ class SalesAgentGroundingTests(APITestCase):
         self.conversation = Conversation.objects.create(store=self.store, customer=customer)
 
     def _mock_provider(self, mock_provider_cls, output):
+        """تابعِ کمکیِ آزمون: تابعِ «mock provider»"""
         provider = mock_provider_cls.return_value
         provider.generate_json.return_value = (dict(output), "{}")
         return provider
 
     @patch("apps.customers.agent.text_provider")
     def test_answer_records_ai_request(self, mock_provider_cls):
+        """آزمون: «answer records ai request»"""
         self._mock_provider(mock_provider_cls, VALID_AGENT_OUTPUT)
         result = run_sales_agent(self.conversation, "این کفش برای دویدن خوبه؟")
         self.assertEqual(result["action"], "ANSWER")
@@ -180,6 +199,7 @@ class SalesAgentGroundingTests(APITestCase):
 
     @patch("apps.customers.agent.text_provider")
     def test_unknown_product_ids_dropped(self, mock_provider_cls):
+        """آزمون: «unknown product ids dropped»"""
         output = dict(VALID_AGENT_OUTPUT, product_ids=[self.product.id, 9999])
         self._mock_provider(mock_provider_cls, output)
         result = run_sales_agent(self.conversation, "کفش دارید؟")
@@ -187,6 +207,7 @@ class SalesAgentGroundingTests(APITestCase):
 
     @patch("apps.customers.agent.text_provider")
     def test_order_created_with_db_price(self, mock_provider_cls):
+        """آزمون: «order created with db price»"""
         output = dict(
             VALID_AGENT_OUTPUT,
             action="CREATE_ORDER",
@@ -203,6 +224,7 @@ class SalesAgentGroundingTests(APITestCase):
 
     @patch("apps.customers.agent.text_provider")
     def test_order_rejected_when_stock_insufficient(self, mock_provider_cls):
+        """آزمون: «order rejected when stock insufficient»"""
         output = dict(
             VALID_AGENT_OUTPUT,
             action="CREATE_ORDER",
@@ -217,6 +239,7 @@ class SalesAgentGroundingTests(APITestCase):
 
     @patch("apps.customers.agent.text_provider")
     def test_order_with_variant_uses_variant_stock_and_price(self, mock_provider_cls):
+        """آزمون: «order with variant uses variant stock and price»"""
         variant = ProductVariant.objects.create(
             product=self.product,
             name="سایز ۴۲",
@@ -235,6 +258,7 @@ class SalesAgentGroundingTests(APITestCase):
 
     @patch("apps.customers.agent.text_provider")
     def test_invalid_output_marks_validation_failed(self, mock_provider_cls):
+        """آزمون: «invalid output marks validation failed»"""
         self._mock_provider(mock_provider_cls, {"reply": ""})
         from services.ai.ollama import OllamaMalformedOutput
 
@@ -268,6 +292,7 @@ class PaymentAndTicketAgentTests(APITestCase):
     """Grounding of the new REQUEST_PAYMENT / CREATE_TICKET actions."""
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.user = User.objects.create_user("alice", password="Str0ngPass!x")
         self.store = Store.objects.create(owner=self.user, name="Alice Shop")
         self.product = Product.objects.create(
@@ -277,11 +302,13 @@ class PaymentAndTicketAgentTests(APITestCase):
         self.conversation = Conversation.objects.create(store=self.store, customer=customer)
 
     def _mock_provider(self, mock_provider_cls, output):
+        """تابعِ کمکیِ آزمون: تابعِ «mock provider»"""
         provider = mock_provider_cls.return_value
         provider.generate_json.return_value = (dict(output), "{}")
         return provider
 
     def _make_order(self):
+        """تابعِ کمکیِ آزمون: ساختنِ «order»"""
         order = Order.objects.create(
             store=self.store,
             customer=self.conversation.customer,
@@ -295,6 +322,7 @@ class PaymentAndTicketAgentTests(APITestCase):
 
     @patch("apps.customers.agent.text_provider")
     def test_request_payment_moves_order_to_awaiting_receipt(self, mock_provider_cls):
+        """آزمون: «request payment moves order to awaiting receipt»"""
         self.store.profile.payment_info = "کارت 6037-XXXX به نام آپ‌مارکت"
         self.store.profile.save()
         order = self._make_order()
@@ -309,6 +337,7 @@ class PaymentAndTicketAgentTests(APITestCase):
 
     @patch("apps.customers.agent.text_provider")
     def test_request_payment_without_payment_info_escalates(self, mock_provider_cls):
+        """آزمون: «request payment without payment info escalates»"""
         self._make_order()
         self._mock_provider(
             mock_provider_cls, dict(VALID_AGENT_OUTPUT, action="REQUEST_PAYMENT")
@@ -320,6 +349,7 @@ class PaymentAndTicketAgentTests(APITestCase):
 
     @patch("apps.customers.agent.text_provider")
     def test_request_payment_without_order_degrades(self, mock_provider_cls):
+        """آزمون: «request payment without order degrades»"""
         self.store.profile.payment_info = "کارت"
         self.store.profile.save()
         self._mock_provider(
@@ -331,6 +361,7 @@ class PaymentAndTicketAgentTests(APITestCase):
 
     @patch("apps.customers.agent.text_provider")
     def test_create_ticket_creates_row(self, mock_provider_cls):
+        """آزمون: «create ticket creates row»"""
         self._mock_provider(
             mock_provider_cls,
             dict(
@@ -353,7 +384,9 @@ class PaymentAndTicketAgentTests(APITestCase):
 
 @override_settings(MEDIA_ROOT=tempfile.mkdtemp(prefix="upmarket-receipts-test-"))
 class ReceiptAndOrderDecisionTests(APITestCase):
+    """مجموعه آزمون‌های «ReceiptAndOrderDecisionTests» (8 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.user = User.objects.create_user("alice", password="Str0ngPass!x")
         self.store = Store.objects.create(owner=self.user, name="Alice Shop")
         self.product = Product.objects.create(
@@ -374,12 +407,14 @@ class ReceiptAndOrderDecisionTests(APITestCase):
 
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌بارهٔ کلاسِ آزمون"""
         super().tearDownClass()
         from django.conf import settings as dj_settings
 
         shutil.rmtree(dj_settings.MEDIA_ROOT, ignore_errors=True)
 
     def _upload_receipt(self):
+        """تابعِ کمکیِ آزمون: آپلودِ «receipt»"""
         return self.client.post(
             f"/api/v1/orders/{self.order.id}/receipt/",
             {"image": make_test_image(), "note": "کارت به کارت شد"},
@@ -387,6 +422,7 @@ class ReceiptAndOrderDecisionTests(APITestCase):
         )
 
     def test_receipt_upload_moves_order_and_notifies(self):
+        """آزمون: «receipt upload moves order and notifies»"""
         resp = self._upload_receipt()
         self.assertEqual(resp.status_code, 201, resp.content)
         self.order.refresh_from_db()
@@ -397,12 +433,14 @@ class ReceiptAndOrderDecisionTests(APITestCase):
         self.assertIn(str(self.order.id), notification.title)
 
     def test_receipt_rejected_for_cancelled_order(self):
+        """آزمون: «receipt rejected for cancelled order»"""
         self.order.status = Order.Status.CANCELLED
         self.order.save()
         resp = self._upload_receipt()
         self.assertEqual(resp.status_code, 400)
 
     def test_receipt_requires_valid_image(self):
+        """آزمون: «receipt requires valid image»"""
         fake = SimpleUploadedFile("x.png", b"not an image", content_type="image/png")
         resp = self.client.post(
             f"/api/v1/orders/{self.order.id}/receipt/", {"image": fake}, format="multipart"
@@ -410,6 +448,7 @@ class ReceiptAndOrderDecisionTests(APITestCase):
         self.assertEqual(resp.status_code, 400)
 
     def test_confirm_approves_receipt_and_order(self):
+        """آزمون: «confirm approves receipt and order»"""
         self._upload_receipt()
         resp = self.client.post(f"/api/v1/orders/{self.order.id}/confirm/", {"note": "اوکی"})
         self.assertEqual(resp.status_code, 200, resp.content)
@@ -420,6 +459,7 @@ class ReceiptAndOrderDecisionTests(APITestCase):
         self.assertIsNotNone(receipt.reviewed_at)
 
     def test_reject_receipt_returns_to_awaiting_receipt(self):
+        """آزمون: «reject receipt returns to awaiting receipt»"""
         self._upload_receipt()
         resp = self.client.post(
             f"/api/v1/orders/{self.order.id}/reject/", {"note": "مبلغ اشتباه است"}
@@ -432,18 +472,21 @@ class ReceiptAndOrderDecisionTests(APITestCase):
         self.assertIn("اشتباه", receipt.review_note)
 
     def test_confirmed_order_cannot_be_cancelled(self):
+        """آزمون: «confirmed order cannot be cancelled»"""
         self.order.status = Order.Status.CONFIRMED
         self.order.save()
         resp = self.client.post(f"/api/v1/orders/{self.order.id}/cancel/")
         self.assertEqual(resp.status_code, 400)
 
     def test_cancel_draft_order(self):
+        """آزمون: «cancel draft order»"""
         resp = self.client.post(f"/api/v1/orders/{self.order.id}/cancel/")
         self.assertEqual(resp.status_code, 200)
         self.order.refresh_from_db()
         self.assertEqual(self.order.status, Order.Status.CANCELLED)
 
     def test_foreign_order_404(self):
+        """آزمون: «foreign order 404»"""
         bob = User.objects.create_user("bob", password="Str0ngPass!x")
         self.client.force_authenticate(user=bob)
         resp = self.client.post(f"/api/v1/orders/{self.order.id}/confirm/")
@@ -451,13 +494,16 @@ class ReceiptAndOrderDecisionTests(APITestCase):
 
 
 class NotificationAndTicketAPITests(APITestCase):
+    """مجموعه آزمون‌های «NotificationAndTicketAPITests» (4 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.user = User.objects.create_user("alice", password="Str0ngPass!x")
         self.store = Store.objects.create(owner=self.user, name="Alice Shop")
         self.client.force_authenticate(user=self.user)
 
     @patch("apps.customers.turn.run_sales_agent")
     def test_escalation_creates_notification(self, mock_agent):
+        """آزمون: «escalation creates notification»"""
         mock_agent.return_value = make_agent_result(action="ESCALATE", needs_human=True)
         self.client.post(
             f"/api/v1/stores/{self.store.id}/chat/", {"message": "شکایت دارم"}, format="json"
@@ -470,6 +516,7 @@ class NotificationAndTicketAPITests(APITestCase):
 
     @patch("apps.customers.turn.run_sales_agent")
     def test_ai_error_creates_notification(self, mock_agent):
+        """آزمون: «ai error creates notification»"""
         from services.ai.ollama import OllamaError
 
         mock_agent.side_effect = OllamaError("connection refused")
@@ -484,6 +531,7 @@ class NotificationAndTicketAPITests(APITestCase):
         )
 
     def test_notification_list_read_and_tenancy(self):
+        """آزمون: «notification list read and tenancy»"""
         n1 = Notification.objects.create(
             store=self.store, type=Notification.Type.ORDER, title="سفارش جدید"
         )
@@ -512,6 +560,7 @@ class NotificationAndTicketAPITests(APITestCase):
         )
 
     def test_ticket_list_and_resolve(self):
+        """آزمون: «ticket list and resolve»"""
         ticket = SupportTicket.objects.create(store=self.store, subject="مشکل ارسال")
         resp = self.client.get(f"/api/v1/stores/{self.store.id}/tickets/?status=open")
         self.assertEqual(resp.data["count"], 1)

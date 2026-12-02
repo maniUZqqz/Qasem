@@ -26,9 +26,14 @@ LOAD_STATIC = '{% load static %}'
 
 
 class Node:
+    """گرهٔ میانیِ درختِ ورودی‌های صفحه."""
     __slots__ = ('kind', 'tag', 'attrs', 'start', 'end', 'inner_start', 'inner_end', 'children')
 
     def __init__(self, kind, tag='', attrs=None, start=0, end=0):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: kind, tag='', attrs=None, start=0, end=0.
+        """
         self.kind = kind            # el | text | tpl | comment
         self.tag = tag
         self.attrs = attrs or {}
@@ -70,6 +75,10 @@ def parse(src):
     i, n, ok = 0, len(src), True
 
     def add(node):
+        """افزودن (متدِ «add»)
+
+        ورودی: node.
+        """
         stack[-1].children.append(node)
 
     while i < n:
@@ -141,10 +150,19 @@ def parse(src):
 
 
 def norm(s):
+    """یکدست‌سازی (متدِ «norm»)
+
+    ورودی: s؛ خروجی: sub('//s+', ' …(…).
+    """
     return re.sub(r'>\s+<', '><', re.sub(r'\s+', ' ', s or '')).strip()
 
 
 def _net(raw):
+    """تابعِ «net»
+
+    ورودی: raw؛ خروجی: مقدار.
+    فراخوانی‌شده از: همین فایل: _chunks.
+    """
     return len(TPL_OPEN.findall(raw)) - len(TPL_CLOSE.findall(raw))
 
 
@@ -165,15 +183,32 @@ def _chunks(nodes, src):
 
 
 def _klass(node):
+    """تابعِ «klass»
+
+    ورودی: node؛ خروجی: node.attrs.get(…).
+    """
     return node.attrs.get('class', '')
 
 
 def _only(node, allowed):
+    """تابعِ «only»
+
+    ورودی: node, allowed؛ خروجی: all(…).
+    """
     return all(k in allowed for k in node.attrs)
 
 
 class Importer:
+    """واردکنندهٔ صفحهٔ HTML موجود به بلوک‌های سازنده (خام، داخلی، سفارشی، تبدیل، عنصر).
+
+    متدها: raw, inner, custom, convert, element, rendered, from_prev, container_kids, text_merge,
+    _parallel (+3).
+    """
     def __init__(self, src, prev_doc, ctx, target='page'):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: src, prev_doc, ctx, target='page'.
+        """
         self.src = src
         self.ctx = ctx
         self.target = target
@@ -183,12 +218,24 @@ class Importer:
         self.report = {'kept': 0, 'text_merged': 0, 'custom': 0, 'converted': 0, 'custom_labels': []}
 
     def raw(self, node):
+        """تابعِ «raw»
+
+        ورودی: node؛ خروجی: مقدار.
+        """
         return self.src[node.start:node.end]
 
     def inner(self, node):
+        """تابعِ «inner»
+
+        ورودی: node؛ خروجی: مقدار.
+        """
         return self.src[node.inner_start:node.inner_end]
 
     def custom(self, raw, label=''):
+        """تابعِ «custom»
+
+        ورودی: raw, label=''؛ خروجی: new_block(…).
+        """
         code = raw.strip()
         self.report['custom'] += 1
         if label:
@@ -197,10 +244,16 @@ class Importer:
 
     # ── تبدیلِ خواهر و برادرها ──
     def convert(self, nodes, nested=False):
+        """فهرستِ گره‌های HTML را به بلوک‌ها تبدیل می‌کند (عنصرها، سفارشی یا خام).
+
+        ورودی: nodes, nested=False؛ خروجی: blocks.
+        فراخوانی می‌کند: _chunks, self.element, self.custom, self.raw.
+        """
         blocks = []
         buffered = []
 
         def flush():
+            """تابعِ «flush»"""
             if buffered:
                 code = self.src[buffered[0].start:buffered[-1].end]
                 if code.strip():
@@ -225,6 +278,11 @@ class Importer:
         return blocks
 
     def element(self, el, nested):
+        """تابعِ «element»
+
+        ورودی: el, nested؛ خروجی: b.
+        فراخوانی می‌کند: self.heuristic, _klass, self.from_prev.
+        """
         m = BID_RE.search(_klass(el))
         if m and m.group(1) in self.prev and m.group(1) not in self.used:
             b = self.from_prev(el, self.prev[m.group(1)], nested)
@@ -238,6 +296,10 @@ class Importer:
 
     # ── با کمکِ نسخهٔ قبلی ──
     def rendered(self, b, mark=False):
+        """تابعِ «rendered»
+
+        ورودی: b, mark=False؛ خروجی: tuple(2).
+        """
         ctx = copy.copy(self.ctx)
         ctx.canvas = False
         ctx.mark = mark
@@ -245,6 +307,13 @@ class Importer:
         return r.block(b), r
 
     def from_prev(self, el, prev, nested):
+        """یک عنصر را با توجه به بلوکِ پیشین (نسخهٔ قبلیِ ویرایش‌شده) تبدیل/ادغام می‌کند تا ویرایش‌های
+        کاربر حفظ شود.
+
+        ورودی: el, prev, nested؛ خروجی: self.custom(…) | merged | b.
+        فراخوانی می‌کند: self.raw, self.rendered, self.text_merge, self.custom, norm,
+        self.container_kids.
+        """
         raw = self.raw(el)
         html, r = self.rendered(prev)
         if norm(html) == norm(raw):
@@ -269,6 +338,11 @@ class Importer:
         return self.custom(raw, label)
 
     def container_kids(self, el, prev):
+        """فرزندانِ یک بلوکِ حاوی را از روی عنصر و بلوکِ پیشین به‌دست می‌آورد.
+
+        ورودی: el, prev؛ خروجی: kids | None.
+        فراخوانی می‌کند: self.convert, _klass, self.raw.
+        """
         kids_nodes = None
         if prev['type'] == 'section':
             inner = [c for c in el.children if not (c.kind == 'text' and not self.raw(c).strip())]
@@ -310,6 +384,12 @@ class Importer:
         return b
 
     def _parallel(self, a, b, marked, edits):
+        """بررسی می‌کند دو عنصر ساختارِ موازی دارند (برای ادغامِ متن).
+
+        ورودی: a, b, marked, edits؛ خروجی: all(…) | bool.
+        فراخوانی می‌کند: self.inner, norm, self.raw.
+        فراخوانی‌شده از: متدهای همین کلاس: text_merge.
+        """
         if a.kind != b.kind:
             return False
         if a.kind != 'el':
@@ -339,6 +419,11 @@ class Importer:
 
     # ── بدونِ نسخهٔ قبلی: حدس از روی HTML ──
     def heuristic(self, el, nested):
+        """حدسِ بلوکِ مناسب برای یک عنصرِ HTML (بخش، ساده، …)؛ نشناختنی ⇒ None.
+
+        ورودی: el, nested؛ خروجی: None | new_block(…) | self.section(…).
+        فراخوانی می‌کند: self.raw, _klass, _only, self.section, self.simple_inline, self.inner.
+        """
         tag = el.tag
         raw = self.raw(el)
         cls = _klass(el)
@@ -363,6 +448,10 @@ class Importer:
         return None
 
     def simple_inline(self, el):
+        """تابعِ «simple inline»
+
+        ورودی: el؛ خروجی: bool.
+        """
         for c in el.children:
             if c.kind == 'el':
                 if c.tag not in ALLOWED_TAGS or set(c.attrs) - ({'href'} if c.tag == 'a' else set()):
@@ -374,6 +463,11 @@ class Importer:
         return True
 
     def section(self, el, cls):
+        """تابعِ «section»
+
+        ورودی: el؛ خروجی: b.
+        فراخوانی می‌کند: self.convert, _only, _klass, self.raw.
+        """
         inner = [c for c in el.children if not (c.kind == 'text' and not self.raw(c).strip())]
         if len(inner) == 1 and inner[0].kind == 'el' and inner[0].tag == 'div' and _only(inner[0], {'class'}) and _klass(inner[0]):
             inner_cls, nodes = _klass(inner[0]), inner[0].children
@@ -427,6 +521,11 @@ def import_html(html, css='', prev_doc=None, ctx=None, target='page'):
 
 
 def _mark_off(ctx):
+    """علامت‌گذاریِ «off»
+
+    ورودی: ctx؛ خروجی: c.
+    فراخوانی‌شده از: همین فایل: import_html.
+    """
     c = copy.copy(ctx)
     c.canvas = False
     c.mark = False

@@ -1,3 +1,10 @@
+"""دروازهٔ HTTPِ سرویسِ صدا: tts و sfx، بانکِ صدا، سنجشِ کیفیت (WER) و اتصال به موتورها.
+
+شامل: کلاس‌ها: HttpError, VoiceBank, Engines, App؛ توابع: load_config, resolve, trim_edges,
+word_error_rate, clip_quality, make_handler, watch_parent, main, _words.
+استفاده‌کننده: (importِ ایستا یافت نشد؛ نقطهٔ ورود/اجرای مستقیم، یا با نامِ رشته‌ای فراخوانی
+می‌شود).
+"""
 # سرویسِ صدای PersianAiKit — گفتارِ طبیعی (چند صدا)، کلونِ صدا، صدای هر چیز. راهنما: VOICE-SETUP.md
 #
 # فقط روی 127.0.0.1؛ درِ ورود برای برنامه‌ها کیت است (/api/voice/*) که کلید، ToSpeakable و گفتار‌به‌متن را انجام می‌دهد.
@@ -33,7 +40,12 @@ from engines import textfa, wavio  # noqa: E402
 
 
 class HttpError(Exception):
+    """استثناءِ «HttpError»"""
     def __init__(self, code, message):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: code, message.
+        """
         super().__init__(message)
         self.code = code
 
@@ -41,6 +53,10 @@ class HttpError(Exception):
 # ───────────────────────── تنظیمات ─────────────────────────
 
 def load_config(path):
+    """بارگذاریِ «config»
+
+    ورودی: path؛ خروجی: cfg.
+    """
     cfg = {
         "Port": 5620, "ModelsDir": "../models", "DataDir": "../data", "Threads": 4,
         "Engines": {"pocket": {"enabled": True, "threads": 2, "workers": 2},
@@ -58,6 +74,10 @@ def load_config(path):
 
 
 def resolve(p, base=HERE):
+    """تعیین (متدِ «resolve»)
+
+    ورودی: p, base=HERE؛ خروجی: res…(…).
+    """
     p = Path(p)
     return (p if p.is_absolute() else base / p).resolve()
 
@@ -71,16 +91,30 @@ class VoiceBank:
     """صداهای آماده (voice/voices/voices.json) + صداهای کلون‌شده (data/voices/<id>/)."""
 
     def __init__(self, builtin_dir, clone_dir):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: builtin_dir, clone_dir.
+        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+        """
         self.builtin_dir, self.clone_dir = Path(builtin_dir), Path(clone_dir)
         self.clone_dir.mkdir(parents=True, exist_ok=True)
         self.lock = threading.Lock()
 
     def builtin(self):
+        """تابعِ «builtin»
+
+        خروجی: list.
+        """
         p = self.builtin_dir / "voices.json"
         items = json.loads(p.read_text(encoding="utf-8")) if p.exists() else []
         return [dict(v, kind="builtin") for v in items if (self.builtin_dir / v["file"]).exists()]
 
     def cloned(self):
+        """تابعِ «cloned»
+
+        خروجی: out.
+        فراخوانی می‌کند: self._clips.
+        """
         out = []
         for d in sorted(self.clone_dir.iterdir()) if self.clone_dir.exists() else []:
             meta = d / "voice.json"
@@ -92,6 +126,11 @@ class VoiceBank:
         return out
 
     def all(self):
+        """تابعِ «all»
+
+        خروجی: مقدار.
+        فراخوانی می‌کند: self.builtin, self.cloned.
+        """
         return self.builtin() + self.cloned()
 
     def reference(self, voice_id):
@@ -108,6 +147,12 @@ class VoiceBank:
 
     # ── کلون ──
     def create(self, name, person, purpose):
+        """ایجاد (متدِ «create»)
+
+        ورودی: name, person, purpose؛ خروجی: meta.
+        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+        خطا: HttpError.
+        """
         name = (name or "").strip()
         if not name:
             raise HttpError(400, "نامِ صدا لازم است.")
@@ -125,16 +170,34 @@ class VoiceBank:
         return meta
 
     def _dir(self, vid):
+        """تابعِ «dir»
+
+        ورودی: vid؛ خروجی: d.
+        خطا: HttpError.
+        فراخوانی‌شده از: متدهای همین کلاس: add_clip, delete.
+        """
         d = self.clone_dir / vid
         if not (d / "voice.json").exists():
             raise HttpError(404, f"صدای «{vid}» پیدا نشد.")
         return d
 
     def _clips(self, d):
+        """تابعِ «clips»
+
+        ورودی: d؛ خروجی: json.loads(…).
+        فراخوانی‌شده از: متدهای همین کلاس: cloned, add_clip.
+        """
         p = d / "clips.json"
         return json.loads(p.read_text(encoding="utf-8")) if p.exists() else []
 
     def add_clip(self, vid, index, text, wav_bytes, heard=None):
+        """یک کلیپِ صوتی (متن، wav، آنچه شنیده شد) را در بانکِ صدا ذخیره و کیفیتش را می‌سنجد.
+
+        ورودی: vid, index, text, wav_bytes, heard=None؛ خروجی: check.
+        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+        خطا: HttpError.
+        فراخوانی می‌کند: self._dir, clip_quality, trim_edges, self._pick_reference, self._clips.
+        """
         d = self._dir(vid)
         try:
             a, sr = wavio.read_wav(wav_bytes)
@@ -166,6 +229,12 @@ class VoiceBank:
         (d / "ref.txt").write_text(best["text"], encoding="utf-8")
 
     def delete(self, vid):
+        """حذف (متدِ «delete»)
+
+        ورودی: vid؛ خروجی: bool.
+        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+        فراخوانی می‌کند: self._dir.
+        """
         import shutil
         d = self._dir(vid)
         with self.lock:
@@ -174,16 +243,30 @@ class VoiceBank:
 
 
 def trim_edges(a, sr):
+    """کوتاه‌کردنِ «edges»
+
+    ورودی: a, sr؛ خروجی: trim_silence(…).
+    """
     from engines.pocket import trim_silence
     return trim_silence(a, sr, keep=0.15)
 
 
 def _words(s):
+    """تابعِ «words»
+
+    ورودی: s؛ خروجی: list.
+    """
     s = textfa.normalize(s or "")
     return [w for w in re.sub(r"[.،؛؟!:]", " ", s).replace("‌", "").split() if w]
 
 
 def word_error_rate(ref, hyp):
+    """تابعِ «word error rate»
+
+    ورودی: ref, hyp؛ خروجی: min(…) | float.
+    فراخوانی می‌کند: _words.
+    فراخوانی‌شده از: همین فایل: clip_quality.
+    """
     r, h = _words(ref), _words(hyp)
     if not r:
         return 0.0
@@ -236,7 +319,16 @@ ENGINE_INFO = {
 
 
 class Engines:
+    """نگه‌دارندهٔ موتورهای صدا (Pocket و SFX) و وضعیتِ در دسترس‌بودنشان.
+
+    متدها: status, available, pocket, sfx, make_room, translator, run.
+    """
     def __init__(self, cfg):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: cfg.
+        فراخوانی می‌کند: resolve.
+        """
         self.cfg = cfg
         self.models = resolve(cfg["ModelsDir"])
         self._pocket = self._sfx = self._tr = None
@@ -246,6 +338,11 @@ class Engines:
         self._init_lock = threading.Lock()
 
     def status(self):
+        """تابعِ «status»
+
+        خروجی: out.
+        فراخوانی می‌کند: self.available.
+        """
         out = []
         for eid, info in ENGINE_INFO.items():
             e = self.cfg["Engines"].get(eid, {})
@@ -254,6 +351,10 @@ class Engines:
         return out
 
     def available(self, eid):
+        """تابعِ «available»
+
+        ورودی: eid؛ خروجی: bool | …(…) | models / 'tts' / 'pocket-fa' / 'fl…(…).
+        """
         if eid == "pocket":
             return (self.models / "tts" / "pocket-fa" / "flow_lm_step.onnx.data").exists()
         if eid == "sa3-small-sfx":
@@ -262,6 +363,12 @@ class Engines:
         return False
 
     def pocket(self):
+        """تابعِ «pocket»
+
+        خروجی: self._pocket.
+        خطا: HttpError.
+        فراخوانی می‌کند: self.available.
+        """
         with self._init_lock:
             if self._pocket is None:
                 if not self.available("pocket"):
@@ -274,6 +381,12 @@ class Engines:
             return self._pocket
 
     def sfx(self):
+        """تابعِ «sfx»
+
+        خروجی: self._sfx.
+        خطا: HttpError.
+        فراخوانی می‌کند: self.available.
+        """
         with self._init_lock:
             if self._sfx is None:
                 if not self.available("sa3-small-sfx"):
@@ -296,6 +409,10 @@ class Engines:
             print(f"  حافظه کم بود ({free}MB) ⇒ Pocket موقتاً از حافظه بیرون رفت", flush=True)
 
     def translator(self):
+        """تابعِ «translator»
+
+        خروجی: self._tr.
+        """
         with self._init_lock:
             if self._tr is None:
                 from engines.sfx import PromptTranslator
@@ -317,7 +434,17 @@ class Engines:
 # ───────────────────────── HTTP ─────────────────────────
 
 class App:
+    """منطقِ API سرویسِ صدا: tts و sfx.
+
+    متدها: _load_script, tts, sfx.
+    """
     def __init__(self, cfg):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: cfg.
+        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+        فراخوانی می‌کند: resolve, self._load_script.
+        """
         self.cfg = cfg
         self.data = resolve(cfg["DataDir"])
         self.engines = Engines(cfg)
@@ -327,12 +454,23 @@ class App:
         self.script = self._load_script()
 
     def _load_script(self):
+        """بارگذاریِ «script»
+
+        خروجی: list.
+        فراخوانی‌شده از: متدهای همین کلاس: __init__.
+        """
         p = HERE.parent / "tools" / "voice-clone-script-fa.txt"
         if not p.exists():
             return []
         return [l.strip() for l in p.read_text(encoding="utf-8").splitlines() if l.strip() and not l.lstrip().startswith("#")]
 
     def tts(self, body):
+        """متنِ ورودی را به گفتار تبدیل می‌کند (تکه‌تکه برای متنِ بلند)؛ ورودیِ نادرست ⇒ HttpError.
+
+        ورودی: body؛ خروجی: tuple(2).
+        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+        خطا: HttpError.
+        """
         text = (body.get("text") or "").strip()
         if not text:
             raise HttpError(400, "متن خالی است.")
@@ -367,6 +505,12 @@ class App:
                      "X-Voice-Took": f"{time.time() - t0:.2f}", "X-Seed": str(seed)}
 
     def sfx(self, body):
+        """توصیفِ صدا را به جلوهٔ صوتی تبدیل می‌کند (مدت ۱ تا ۴۷ ثانیه)؛ نامعتبر ⇒ HttpError.
+
+        ورودی: body؛ خروجی: tuple(2) | eng.generate(…).
+        اثر جانبی: درخواستِ شبکه (HTTP).
+        خطا: HttpError.
+        """
         prompt = (body.get("prompt") or "").strip()
         en = (body.get("promptEn") or "").strip()
         if not prompt and not en:
@@ -388,6 +532,10 @@ class App:
         t0 = time.time()
 
         def work():
+            """تابعِ «work»
+
+            خروجی: eng.generate(…).
+            """
             if eng.isolate:
                 self.engines.make_room(eng.NEED_MB)
             return eng.generate(en, seconds, None if seed in (None, "") else int(seed))
@@ -401,14 +549,34 @@ class App:
 
 
 def make_handler(app: App):
+    """کلاسِ handler وب‌سرور را با مسیرها و پاسخ‌های JSON برای app می‌سازد.
+
+    ورودی: app؛ خروجی: H.
+    اثر جانبی: درخواستِ شبکه (HTTP).
+    خطا: HttpError.
+    فراخوانی‌شده از: همین فایل: main.
+    """
     class H(BaseHTTPRequestHandler):
+        """کلاسِ handler وب‌سرورِ سرویسِ صدا.
+
+        متدها: log_message, _send, _body, _json, _route, _dispatch, do_GET, do_POST, do_DELETE.
+        """
         protocol_version = "HTTP/1.1"
         server_version = "PersianAiKitVoice/1.0"
 
         def log_message(self, fmt, *args):
+            """لاگِ «message»
+
+            ورودی: fmt, *args.
+            """
             pass
 
         def _send(self, code, body, ctype="application/json; charset=utf-8", headers=None):
+            """ارسال (متدِ «send»)
+
+            ورودی: code, body, ctype=…, headers=None.
+            فراخوانی‌شده از: متدهای همین کلاس: _route, _dispatch.
+            """
             if isinstance(body, (dict, list)):
                 body = json.dumps(body, ensure_ascii=False).encode("utf-8")
             self.send_response(code)
@@ -420,12 +588,25 @@ def make_handler(app: App):
             self.wfile.write(body)
 
         def _body(self):
+            """تابعِ «body»
+
+            خروجی: self.rfile.read(…).
+            خطا: HttpError.
+            فراخوانی‌شده از: متدهای همین کلاس: _json, _dispatch.
+            """
             n = int(self.headers.get("Content-Length") or 0)
             if n > 40 * 1024 * 1024:
                 raise HttpError(413, "بدنه خیلی بزرگ است.")
             return self.rfile.read(n) if n else b""
 
         def _json(self):
+            """تابعِ «json»
+
+            خروجی: v | dict.
+            خطا: HttpError.
+            فراخوانی می‌کند: self._body.
+            فراخوانی‌شده از: متدهای همین کلاس: _dispatch.
+            """
             raw = self._body()
             if not raw:
                 return {}
@@ -438,6 +619,13 @@ def make_handler(app: App):
             return v
 
         def _route(self, method):
+            """تابعِ «route»
+
+            ورودی: method.
+            اثر جانبی: درخواستِ شبکه (HTTP).
+            فراخوانی می‌کند: self._dispatch, self._send.
+            فراخوانی‌شده از: متدهای همین کلاس: do_GET, do_POST, do_DELETE.
+            """
             u = urllib.parse.urlsplit(self.path)
             path = u.path.rstrip("/") or "/"
             q = {k: v[-1] for k, v in urllib.parse.parse_qs(u.query).items()}
@@ -454,6 +642,14 @@ def make_handler(app: App):
                     print(f"{time.strftime('%H:%M:%S')} {method} {path} {time.time() - t0:.1f}s", flush=True)
 
         def _dispatch(self, method, path, q):
+            """یک درخواست (روش، مسیر، پرس‌وجو) را به متدِ مناسب App می‌رساند و پاسخ می‌فرستد.
+
+            ورودی: method, path, q؛ خروجی: self._send(…).
+            اثر جانبی: درخواستِ شبکه (HTTP).
+            خطا: HttpError.
+            فراخوانی می‌کند: self._send, self._json, self._body.
+            فراخوانی‌شده از: متدهای همین کلاس: _route.
+            """
             parts = [urllib.parse.unquote(p) for p in path.strip("/").split("/")]
             if method == "GET" and path in ("/", "/health"):
                 return self._send(200, {"ok": True, "engines": app.engines.status(), "voices": len(app.voices.all())})
@@ -491,12 +687,24 @@ def make_handler(app: App):
             raise HttpError(404, "چنین مسیری نیست.")
 
         def do_GET(self):
+            """انجامِ «get»
+
+            فراخوانی می‌کند: self._route.
+            """
             self._route("GET")
 
         def do_POST(self):
+            """انجامِ «post»
+
+            فراخوانی می‌کند: self._route.
+            """
             self._route("POST")
 
         def do_DELETE(self):
+            """انجامِ «delete»
+
+            فراخوانی می‌کند: self._route.
+            """
             self._route("DELETE")
 
     return H
@@ -521,6 +729,10 @@ def watch_parent(pid):
 
 
 def main():
+    """نقطهٔ ورودیِ سرویسِ صدا: پیکربندی را می‌خواند و سرور را بالا می‌آورد.
+
+    فراخوانی می‌کند: load_config, make_handler.
+    """
     ap = argparse.ArgumentParser(description="سرویسِ صدای PersianAiKit")
     ap.add_argument("--config", default=str(HERE / "config.json"))
     ap.add_argument("--port", type=int)

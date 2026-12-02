@@ -19,6 +19,13 @@ from apps.stores.models import Store
 
 
 class MarketingPlan(TimeStampedModel):
+    """طرحِ بازاریابیِ یک فروشگاه (کلید، نام، هدف، تاریخِ شروع، تعدادِ روز).
+
+    فیلدها: store, key, name, goal, start_date, days, summary, last_run_at, last_run, running_since
+    (+2).
+    روابط: store⇒Store، created_by⇒User.
+    ترتیبِ پیش‌فرض: ['-created_at'].
+    """
     store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="marketing_plans")
     #: چند برنامه برای یک فروشگاه ممکن است؛ کلیدِ پیش‌فرض «starter» است (برنامهٔ دو‌هفتهٔ آغازین).
     key = models.CharField(max_length=40, default="starter")
@@ -38,17 +45,26 @@ class MarketingPlan(TimeStampedModel):
     created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "برنامهٔ بازاریابی"
         verbose_name_plural = "برنامه‌های بازاریابی"
         ordering = ["-created_at"]
         constraints = [models.UniqueConstraint(fields=["store", "key"], name="mktplan_one_plan_per_key")]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.name} ({self.store_id})"
 
 
 class PlanItem(TimeStampedModel):
+    """یک کار در طرحِ بازاریابی (روز، ترتیب، نوع، بخش) که تولیدکننده‌ها آن را اجرا می‌کنند.
+
+    فیلدها: plan, key, day, order, kind, section, title, brief, draft, status (+8).
+    روابط: plan⇒MarketingPlan.
+    ترتیبِ پیش‌فرض: ['day', 'order', 'id'].
+    """
     class Status(models.TextChoices):
+        """گزینه‌های ثابتِ «Status»"""
         PLANNED = "PLANNED", "برنامه‌ریزی شد"
         DRAFTED = "DRAFTED", "پیش‌نویس آماده"
         WAITING_NODE = "WAITING_NODE", "منتظرِ روشن‌شدنِ سرورِ پردازش"
@@ -58,6 +74,7 @@ class PlanItem(TimeStampedModel):
         FAILED = "FAILED", "ناموفق"
 
     class Decision(models.TextChoices):
+        """گزینه‌های ثابتِ «Decision»"""
         NONE = "", "—"
         APPROVED = "approved", "تأیید شد"
         DONE = "done", "منتشر / انجام شد"
@@ -87,6 +104,7 @@ class PlanItem(TimeStampedModel):
     scheduled_for = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "کارِ برنامه"
         verbose_name_plural = "کارهای برنامه"
         ordering = ["day", "order", "id"]
@@ -94,11 +112,20 @@ class PlanItem(TimeStampedModel):
         indexes = [models.Index(fields=["plan", "status"])]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.key} · {self.title}"
 
 
 class BugReport(TimeStampedModel):
+    """گزارشِ باگِ کاربر از یک بخشِ پنل (بخش، نشانیِ صفحه، یادداشت).
+
+    فیلدها: store, user, section, section_title, page_url, note, screenshot, context, state,
+    response.
+    روابط: store⇒Store، user⇒User.
+    ترتیبِ پیش‌فرض: ['-created_at'].
+    """
     class State(models.TextChoices):
+        """گزینه‌های ثابتِ «State»"""
         NEW = "new", "جدید"
         SEEN = "seen", "دیده شد"
         FIXED = "fixed", "رفع شد"
@@ -118,9 +145,11 @@ class BugReport(TimeStampedModel):
     response = models.TextField(blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "گزارشِ ایراد"
         verbose_name_plural = "گزارش‌های ایراد"
         ordering = ["-created_at"]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"#{self.pk} {self.section}: {self.note[:40]}"

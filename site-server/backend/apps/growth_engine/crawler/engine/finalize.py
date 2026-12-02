@@ -1,4 +1,6 @@
-"""From candidates to leads: the last step of a run (and of every late enrichment).
+"""از کاندیدا تا سرنخ: گامِ آخرِ هر اجرا (و هر غنی‌سازیِ دیرهنگام).
+
+From candidates to leads: the last step of a run (and of every late enrichment).
 
 For each candidate:  clean the directory boilerplate -> ``LeadDraft`` -> duplicate check on the Growth Engine's identifiers
 (phone / e-mail / website / Instagram) AND on name + place -> create a lead, or **merge fill-only into the existing one** (a value that
@@ -71,6 +73,11 @@ def strip_boilerplate(run: CrawlRun) -> dict:
 
 
 def _own_social(value: str, directory_host: str) -> bool:
+    """تابعِ «own social»
+
+    ورودی: value, directory_host؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: strip_boilerplate.
+    """
     return contactrules.own_social(value, directory_host)
 
 
@@ -90,6 +97,11 @@ def type_mismatch(c: CrawlCandidate, spec: dict) -> str:
 
 
 def place_verdict(c: CrawlCandidate, spec: dict) -> place.Verdict:
+    """تابعِ «place verdict»
+
+    ورودی: c, spec؛ خروجی: place.Verdict.
+    فراخوانی‌شده از: همین فایل: finalize_candidate.
+    """
     if (c.signals or {}).get("place_free"):
         return place.Verdict("unknown")
     return place.verdict(spec.get("cities") or [], address=c.address, cities_ev=(c.signals or {}).get("city_ev") or [], lat=c.lat, lon=c.lon, phones=c.phones,
@@ -97,6 +109,10 @@ def place_verdict(c: CrawlCandidate, spec: dict) -> place.Verdict:
 
 
 def has_contact(c) -> bool:
+    """بررسیِ داشتنِ «contact» (خروجی True/False)
+
+    ورودی: c؛ خروجی: bool.
+    """
     return bool(c.phones or c.emails or c.website or c.instagram or c.telegram or c.whatsapp or c.contact_form)
 
 
@@ -128,6 +144,12 @@ def category_of(c: CrawlCandidate) -> str:
 
 
 def _raw_for(c: CrawlCandidate, tags: list[str]) -> dict:
+    """تابعِ «raw for»
+
+    ورودی: c, tags؛ خروجی: dict.
+    فراخوانی می‌کند: category_of.
+    فراخوانی‌شده از: همین فایل: finalize_candidate, refresh_lead_from_candidate.
+    """
     raw = {
         "business_name": c.name, "category": category_of(c), "city": c.city, "address": c.address, "website": c.website, "instagram": c.instagram,
         "phone": "; ".join(c.phones), "email": "; ".join(c.emails), "whatsapp": "; ".join(c.whatsapp), "telegram": c.telegram, "tags": tags,
@@ -144,6 +166,12 @@ def clean_tag(text: str) -> str:
 
 
 def _tags_for(mission: CrawlMission, c: CrawlCandidate) -> list[str]:
+    """تابعِ «tags for»
+
+    ورودی: mission, c؛ خروجی: list[str].
+    فراخوانی می‌کند: is_individual, clean_tag.
+    فراخوانی‌شده از: همین فایل: finalize_candidate, refresh_lead_from_candidate.
+    """
     tags = ["مشتری‌یاب", clean_tag(str((mission.spec or {}).get("tag") or "")) or f"مأموریت {mission.pk}"]
     if is_individual(c):
         tags.append(INDIVIDUAL_TAG)
@@ -233,6 +261,14 @@ def _contact_meta(draft, c: CrawlCandidate) -> None:
 
 
 def upsert_insight(lead: Lead, c: CrawlCandidate) -> None:
+    """بینشِ (insight) یک سرنخ را از روی کاندیدا می‌سازد یا به‌روز می‌کند.
+
+    ورودی: lead, c؛ خروجی: None.
+    مدل‌ها ⇐ نوشتن: LeadInsight.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: is_individual.
+    فراخوانی‌شده از: همین فایل: finalize_candidate, refresh_lead_from_candidate.
+    """
     ins, _ = LeadInsight.objects.get_or_create(lead=lead)
     changed = False
     if ins.lat is None and textnorm.valid_geo(c.lat, c.lon):
@@ -261,6 +297,13 @@ def upsert_insight(lead: Lead, c: CrawlCandidate) -> None:
 
 
 def upsert_finding(mission: CrawlMission, run: CrawlRun, lead: Lead, c: CrawlCandidate, result: dict, *, is_new_lead: bool) -> CrawlFinding:
+    """ایجاد/به‌روزرسانیِ «finding»
+
+    ورودی: mission, run, lead, c, result, is_new_lead؛ خروجی: CrawlFinding.
+    مدل‌ها ⇐ نوشتن: CrawlFinding.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: همین فایل: finalize_candidate, refresh_lead_from_candidate.
+    """
     finding, created = CrawlFinding.objects.get_or_create(
         mission=mission, lead=lead, defaults={"first_run": run, "last_run": run, "score": result["value"], "level": result["level"], "reasons": result["reasons"], "matched": result["matched"]},
     )
@@ -276,6 +319,11 @@ def upsert_finding(mission: CrawlMission, run: CrawlRun, lead: Lead, c: CrawlCan
 
 
 def source_info(c: CrawlCandidate, run: CrawlRun) -> SourceInfo:
+    """اطلاعاتِ «source»
+
+    ورودی: c, run؛ خروجی: SourceInfo.
+    فراخوانی‌شده از: همین فایل: finalize_candidate, refresh_lead_from_candidate.
+    """
     first = (c.sources or [{}])[0]
     return SourceInfo(
         provider=PROVIDER_OF.get(first.get("source", ""), "crawl_search"), source_ref=(first.get("ref") or f"crawl:{run.pk}")[:255], source_url=(first.get("url") or "")[:500],
@@ -288,6 +336,11 @@ def finalize_candidate(run: CrawlRun, c: CrawlCandidate, spec: dict, mission: Cr
     result = result or scoring.score(c, spec)
 
     def skip(reason: str) -> str:
+        """تابعِ «skip»
+
+        ورودی: reason؛ خروجی: str.
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         c.state = CrawlCandidate.State.SKIPPED
         c.score = result["value"]
         c.save(update_fields=["state", "score"])
@@ -372,6 +425,11 @@ def finalize_run(run: CrawlRun, spec: dict, *, stop=None, log=lambda level, msg:
             continue
 
         def work(c=c, result=result) -> str:
+            """تابعِ «work»
+
+            ورودی: c=c, result=result؛ خروجی: str.
+            فراخوانی می‌کند: finalize_candidate.
+            """
             with transaction.atomic():
                 return finalize_candidate(run, c, spec, mission, result)
 

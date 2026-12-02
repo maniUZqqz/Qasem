@@ -1,4 +1,6 @@
-"""Ready-made links for the channels a person works by hand. A link is built only from a validated recipient; the only schemes
+"""لینک‌های آمادهٔ کانال‌هایی که آدم دستی با آن‌ها کار می‌کند؛ فقط از گیرندهٔ معتبر ساخته می‌شود.
+
+Ready-made links for the channels a person works by hand. A link is built only from a validated recipient; the only schemes
 are https and tel. Nothing here logs in anywhere or talks to a messenger: the person opens the link, pastes / sends, and records
 what happened.
 """

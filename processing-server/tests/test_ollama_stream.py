@@ -19,6 +19,7 @@ class FakeOllama:
     tokens), status (HTTP error), ps (answer of /api/ps)."""
 
     def __init__(self, **kw):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.cfg = dict(load_delay=0.0, tokens=["سلام", " دنیا", "!"], token_gap=0.0, stall_after=None, status=200, body="",
                         ps={"models": [{"name": "qwen3:8b", "size": 6000000000, "size_vram": 6000000000}]},
                         tags={"models": [{"name": "qwen3:8b", "size": 5200000000}]}, thinking=None)
@@ -27,12 +28,18 @@ class FakeOllama:
         outer = self
 
         class H(BaseHTTPRequestHandler):
+            """کلاسِ «H»
+
+            متدها: log_message, _json, do_GET, do_POST.
+            """
             protocol_version = "HTTP/1.1"
 
             def log_message(self, *a):
+                """تابعِ کمکیِ آزمون: لاگِ «message»"""
                 pass
 
             def _json(self, obj):
+                """تابعِ کمکیِ آزمون: تابعِ «json»"""
                 data = json.dumps(obj).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
@@ -41,6 +48,7 @@ class FakeOllama:
                 self.wfile.write(data)
 
             def do_GET(self):
+                """تابعِ کمکیِ آزمون: انجامِ «get»"""
                 if self.path == "/api/tags":
                     return self._json(outer.cfg["tags"])
                 if self.path == "/api/ps":
@@ -48,6 +56,7 @@ class FakeOllama:
                 self.send_error(404)
 
             def do_POST(self):
+                """تابعِ کمکیِ آزمون: انجامِ «post»"""
                 n = int(self.headers.get("Content-Length") or 0)
                 body = json.loads(self.rfile.read(n) or b"{}")
                 outer.requests.append((self.path, body))
@@ -67,6 +76,7 @@ class FakeOllama:
                 self.end_headers()
 
                 def chunk(obj):
+                    """تابعِ کمکیِ آزمون: تکه‌کردن (متدِ «chunk»)"""
                     line = (json.dumps(obj, ensure_ascii=False) + "\n").encode()
                     self.wfile.write(b"%x\r\n%s\r\n" % (len(line), line))
                     self.wfile.flush()
@@ -96,11 +106,13 @@ class FakeOllama:
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
     def close(self):
+        """تابعِ کمکیِ آزمون: بستن (متدِ «close»)"""
         self.server.shutdown()
         self.server.server_close()
 
 
 def free_port():
+    """تابعِ کمکیِ آزمون: تابعِ «free port»"""
     s = socket.socket()
     s.bind(("127.0.0.1", 0))
     p = s.getsockname()[1]
@@ -109,7 +121,9 @@ def free_port():
 
 
 class StreamTests(unittest.TestCase):
+    """مجموعه آزمون‌های «StreamTests» (9 تست)"""
     def test_a_slowly_streamed_generation_is_folded_into_the_plain_answer(self):
+        """آزمون: «a slowly streamed generation is folded into the plain answer»"""
         srv = FakeOllama(token_gap=0.15)
         try:
             lines = []
@@ -124,6 +138,7 @@ class StreamTests(unittest.TestCase):
             srv.close()
 
     def test_chat_is_folded_into_one_message(self):
+        """آزمون: «chat is folded into one message»"""
         srv = FakeOllama()
         try:
             objs = oj.stream_request(srv.url, "/api/chat", {"model": "m", "messages": [{"role": "user", "content": "x"}]})
@@ -133,6 +148,7 @@ class StreamTests(unittest.TestCase):
             srv.close()
 
     def test_a_long_load_before_the_first_byte_is_not_a_failure(self):
+        """آزمون: «a long load before the first byte is not a failure»"""
         srv = FakeOllama(load_delay=2.5)                    # the model is being read from disk: nothing for 2.5 s
         try:
             ticks = []
@@ -143,6 +159,7 @@ class StreamTests(unittest.TestCase):
             srv.close()
 
     def test_silence_before_the_first_byte_longer_than_the_budget_is_a_read_timeout_not_unreachable(self):
+        """آزمون: «silence before the first byte longer than the budget is a read timeout not unreachable»"""
         srv = FakeOllama(load_delay=6)
         try:
             with self.assertRaises(oj.OllamaReadTimeout) as cm:
@@ -153,6 +170,7 @@ class StreamTests(unittest.TestCase):
             srv.close()
 
     def test_a_stall_in_the_middle_is_an_idle_timeout(self):
+        """آزمون: «a stall in the middle is an idle timeout»"""
         srv = FakeOllama(stall_after=2)
         try:
             with self.assertRaises(oj.OllamaReadTimeout) as cm:
@@ -162,10 +180,12 @@ class StreamTests(unittest.TestCase):
             srv.close()
 
     def test_nothing_listening_is_a_connect_error(self):
+        """آزمون: «nothing listening is a connect error»"""
         with self.assertRaises(oj.OllamaConnectError):
             oj.stream_request("http://127.0.0.1:%d" % free_port(), "/api/generate", {"model": "m"})
 
     def test_http_errors_are_typed(self):
+        """آزمون: «http errors are typed»"""
         srv = FakeOllama(status=404, body='{"error":"model \'zz\' not found"}')
         try:
             with self.assertRaises(oj.OllamaHTTPError) as cm:
@@ -176,12 +196,14 @@ class StreamTests(unittest.TestCase):
             srv.close()
 
     def test_cancel_stops_the_stream(self):
+        """آزمون: «cancel stops the stream»"""
         srv = FakeOllama(token_gap=0.3, tokens=["a"] * 50)
         try:
             t0 = time.time()
             n = [0]
 
             def cancelled():
+                """تابعِ کمکیِ آزمون: تابعِ «cancelled»"""
                 return n[0] >= 2
             with self.assertRaises(InterruptedError):
                 oj.stream_request(srv.url, "/api/generate", {"model": "m"}, cancelled=cancelled, on_line=lambda o: n.__setitem__(0, n[0] + 1))
@@ -190,6 +212,7 @@ class StreamTests(unittest.TestCase):
             srv.close()
 
     def test_the_job_time_limit_ends_a_never_ending_answer(self):
+        """آزمون: «the job time limit ends a never ending answer»"""
         srv = FakeOllama(token_gap=0.2, tokens=["a"] * 500)
         try:
             with self.assertRaises(oj.OllamaReadTimeout) as cm:
@@ -200,7 +223,9 @@ class StreamTests(unittest.TestCase):
 
 
 class PrepareTests(unittest.TestCase):
+    """مجموعه آزمون‌های «PrepareTests» (4 تست)"""
     def test_num_ctx_is_chosen_from_the_model_size_and_keep_alive_is_set(self):
+        """آزمون: «num ctx is chosen from the model size and keep alive is set»"""
         get = lambda url: {"models": [{"name": "qwen3:8b", "size": 5.2e9}]}                 # noqa: E731
         path, body, info = oj.prepare_body({"model": "qwen3:8b", "prompt": "hi"}, "http://x", 12288, get)
         self.assertEqual(path, "/api/generate")
@@ -209,6 +234,7 @@ class PrepareTests(unittest.TestCase):
         self.assertEqual(info["num_ctx"], body["options"]["num_ctx"])
 
     def test_the_jobs_own_settings_win(self):
+        """آزمون: «the jobs own settings win»"""
         get = lambda url: {"models": [{"name": "m", "size": 5.2e9}]}                         # noqa: E731
         path, body, _ = oj.prepare_body({"model": "m", "messages": [], "options": {"num_ctx": 2048, "temperature": 0.2}, "keep_alive": 0},
                                         "http://x", 12288, get)
@@ -217,13 +243,16 @@ class PrepareTests(unittest.TestCase):
         self.assertEqual(body["keep_alive"], 0)
 
     def test_a_model_larger_than_the_card_is_flagged(self):
+        """آزمون: «a model larger than the card is flagged»"""
         get = lambda url: {"models": [{"name": "qwq:32b", "size": 19.9e9}]}                  # noqa: E731
         _p, body, info = oj.prepare_body({"model": "qwq:32b", "prompt": "x"}, "http://x", 12288, get)
         self.assertTrue(info["too_big"])
         self.assertEqual(body["options"]["num_ctx"], 4096)
 
     def test_a_missing_tags_answer_does_not_block_the_job(self):
+        """آزمون: «a missing tags answer does not block the job»"""
         def boom(url):
+            """تابعِ کمکیِ آزمون: تابعِ «boom»"""
             raise OSError("down")
         _p, body, info = oj.prepare_body({"model": "m", "prompt": "x"}, "http://x", 12288, boom)
         self.assertNotIn("options", body)
@@ -231,7 +260,12 @@ class PrepareTests(unittest.TestCase):
 
 
 class FakeJob:
+    """کلاسِ «FakeJob»
+
+    متدها: out, input_path, input_bytes, progress.
+    """
     def __init__(self, tmp, payload, timeout_s=120):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.payload, self.timeout_s, self.cancelled = payload, timeout_s, False
         self.dir = tmp
         self.outputs = os.path.join(tmp, "outputs")
@@ -239,53 +273,73 @@ class FakeJob:
         self.said = []
 
     def out(self, name):
+        """تابعِ کمکیِ آزمون: تابعِ «out»"""
         return os.path.join(self.outputs, name)
 
     def input_path(self, name):
+        """تابعِ کمکیِ آزمون: مسیرِ «input»"""
         return None
 
     def input_bytes(self, name):
+        """تابعِ کمکیِ آزمون: تابعِ «input bytes»"""
         raise RuntimeError("no inputs")
 
     def progress(self, frac, msg="", meta=None):
+        """تابعِ کمکیِ آزمون: تابعِ «progress»"""
         self.said.append((frac, msg))
 
 
 class FakeAgent:
+    """کلاسِ «FakeAgent»
+
+    متدها: service_url, vram_mb, http, warn.
+    """
     class JobError(RuntimeError):
+        """استثناءِ «JobError»"""
         def __init__(self, message, retryable=True):
+            """سازنده: مقداردهیِ اولیهٔ شیء"""
             super().__init__(message)
             self.retryable = retryable
 
     class Cancelled(Exception):
+        """استثناءِ «Cancelled»"""
         pass
 
     def __init__(self, url, tmp):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self._url, self.warnings = url, []
 
     def service_url(self, key):
+        """تابعِ کمکیِ آزمون: نشانیِ «service»"""
         return self._url
 
     def vram_mb(self):
+        """تابعِ کمکیِ آزمون: تابعِ «vram mb»"""
         return 2000, 12288
 
     def http(self, method, url, data=None, headers=None, timeout=60, raw=False):
+        """تابعِ کمکیِ آزمون: تابعِ «http»"""
         import urllib.request
         with urllib.request.urlopen(url, timeout=timeout) as r:
             return json.loads(r.read().decode())
 
     def warn(self, msg):
+        """تابعِ کمکیِ آزمون: تابعِ «warn»"""
         self.warnings.append(msg)
 
 
 class RunTests(unittest.TestCase):
+    """مجموعه آزمون‌های «RunTests» (5 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.tmp = tempfile.mkdtemp()
 
     def tearDown(self):
+        """پاک‌سازی پس از هر تست"""
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def test_a_long_generation_writes_ollama_json_like_a_plain_call_and_reports_the_device(self):
+        """آزمون: «a long generation writes ollama json like a plain call and reports the device»"""
         srv = FakeOllama(token_gap=0.2, tokens=["x"] * 12)
         try:
             job = FakeJob(self.tmp, {"model": "qwen3:8b", "prompt": "hello", "stream": False})
@@ -306,6 +360,7 @@ class RunTests(unittest.TestCase):
             srv.close()
 
     def test_a_partly_offloaded_model_is_reported_as_mixed(self):
+        """آزمون: «a partly offloaded model is reported as mixed»"""
         srv = FakeOllama(ps={"models": [{"name": "qwq:32b", "size": 20000, "size_vram": 8000}]})
         try:
             meta = oj.run(FakeJob(self.tmp, {"model": "qwq:32b", "prompt": "x"}), FakeAgent(srv.url, self.tmp))
@@ -315,6 +370,7 @@ class RunTests(unittest.TestCase):
             srv.close()
 
     def test_down_service_says_not_reachable_and_slow_service_does_not(self):
+        """آزمون: «down service says not reachable and slow service does not»"""
         agent = FakeAgent("http://127.0.0.1:%d" % free_port(), self.tmp)
         with self.assertRaises(FakeAgent.JobError) as cm:
             oj.run(FakeJob(self.tmp, {"model": "m", "prompt": "x"}), agent)
@@ -334,6 +390,7 @@ class RunTests(unittest.TestCase):
             srv.close()
 
     def test_model_not_found_is_a_clear_message(self):
+        """آزمون: «model not found is a clear message»"""
         srv = FakeOllama(status=404, body='{"error":"model not found"}')
         try:
             with self.assertRaises(FakeAgent.JobError) as cm:
@@ -344,6 +401,7 @@ class RunTests(unittest.TestCase):
             srv.close()
 
     def test_a_cancelled_job_stops(self):
+        """آزمون: «a cancelled job stops»"""
         srv = FakeOllama(token_gap=0.2, tokens=["a"] * 60)
         try:
             job = FakeJob(self.tmp, {"model": "m", "prompt": "x"})

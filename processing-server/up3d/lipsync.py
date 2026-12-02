@@ -145,6 +145,12 @@ def _with_rests(keys):
 # ───────────────────────── صدا
 
 def decode_pcm(path, rate=16000, ffmpeg='ffmpeg'):
+    """رمزگشاییِ «pcm»
+
+    ورودی: path, rate=16000, ffmpeg='ffmpeg'؛ خروجی: tuple(2).
+    اثر جانبی: اجرای فرایندِ خارجی.
+    فراخوانی‌شده از: همین فایل: align_to_audio.
+    """
     raw = subprocess.run([ffmpeg, '-v', 'error', '-i', path, '-ac', '1', '-ar', str(rate), '-f', 's16le', '-'],
                          capture_output=True, check=True).stdout
     n = len(raw) // 2
@@ -168,6 +174,11 @@ def energy_envelope(samples, rate, hop=0.01):
 
 
 def voiced_segments(env, rate, thresh=0.12, min_gap=0.12, min_len=0.06):
+    """تابعِ «voiced segments»
+
+    ورودی: env, rate, thresh=0.12, min_gap=0.12, min_len=0.06؛ خروجی: list.
+    فراخوانی‌شده از: همین فایل: align_to_audio.
+    """
     segs = []
     start = None
     for i, x in enumerate(env):
@@ -198,6 +209,10 @@ def align_to_audio(text, audio_path, ffmpeg='ffmpeg'):
     total_v = sum(b - a for a, b in segs)
 
     def voiced_to_real(x):
+        """تابعِ «voiced to real»
+
+        ورودی: x؛ خروجی: مقدار.
+        """
         acc = 0.0
         for a, b in segs:
             if x <= acc + (b - a):
@@ -220,6 +235,12 @@ def align_to_audio(text, audio_path, ffmpeg='ffmpeg'):
 
 
 def wav_duration(path, ffmpeg='ffprobe'):
+    """تابعِ «wav duration»
+
+    ورودی: path, ffmpeg='ffprobe'؛ خروجی: None | float(…).
+    اثر جانبی: اجرای فرایندِ خارجی.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/up3d/tts.py.
+    """
     from . import paths
     probe = paths.ffprobe_binary()
     try:

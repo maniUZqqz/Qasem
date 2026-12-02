@@ -1,4 +1,6 @@
-"""JSON shapes for the inbox API - plain dicts, built in one place.
+"""شکل‌های JSON APIِ صندوق (دیکشنری‌های ساده، در یک جا ساخته می‌شوند).
+
+JSON shapes for the inbox API - plain dicts, built in one place.
 
 Hand-built rather than DRF `ModelSerializer`: every shape here is a join across
 two or three tables (a conversation + its meta + its contact + its last visible
@@ -19,6 +21,10 @@ from .models import (
 
 
 def _meta(conversation: Conversation):
+    """تابعِ «meta»
+
+    ورودی: conversation؛ خروجی: getattr(…).
+    """
     return getattr(conversation, "inbox_meta", None)
 
 
@@ -42,6 +48,11 @@ def _waiting_minutes(conversation: Conversation, meta, owed: bool) -> int | None
 
 
 def user_json(user) -> dict | None:
+    """خروجیِ JSONِ «user»
+
+    ورودی: user؛ خروجی: dict | None.
+    فراخوانی‌شده از: همین فایل: conversation_row.
+    """
     if user is None:
         return None
     return {"username": user.username, "name": user.get_full_name() or user.username}
@@ -83,6 +94,13 @@ def last_visible_messages(conversation_ids) -> dict[int, Message | None]:
 def conversation_row(
     conversation: Conversation, *, me=None, last=_LOOK, cfg=None, now=None, owed=_LOOK,
 ) -> dict:
+    """یک گفتگو را به ردیفِ فهرستِ صندوق (آخرین پیام، شمارنده‌ها، SLA، مسئول) تبدیل می‌کند.
+
+    ورودی: conversation, me=None, last=_LOOK, cfg=None, now=None, owed=_LOOK؛ خروجی: dict.
+    مدل‌ها ⇐ خواندن: Conversation.
+    فراخوانی می‌کند: _meta, _waiting_minutes, user_json.
+    فراخوانی‌شده از: فایل‌های دیگر: inbox/views_dev.py, inbox/views_conversations.py؛ آزمون‌ها.
+    """
     meta = _meta(conversation)
     customer = conversation.customer
     if last is _LOOK:
@@ -124,6 +142,11 @@ def conversation_row(
 
 
 def message_json(message: Message) -> dict:
+    """خروجیِ JSONِ «message»
+
+    ورودی: message؛ خروجی: dict.
+    فراخوانی‌شده از: فایل‌های دیگر: inbox/views_dev.py, inbox/views_conversations.py.
+    """
     meta = getattr(message, "inbox_meta", None)
     return {
         "id": message.id,
@@ -143,6 +166,11 @@ def message_json(message: Message) -> dict:
 
 
 def note_json(note: InternalNote) -> dict:
+    """خروجیِ JSONِ «note»
+
+    ورودی: note؛ خروجی: dict.
+    فراخوانی‌شده از: فایل‌های دیگر: inbox/views_conversations.py.
+    """
     return {
         "id": note.id, "type": "note", "role": "NOTE", "text": note.text, "at": note.created_at,
         "author": note.author.username if note.author_id else "", "mentions": note.mentions or [],
@@ -150,6 +178,11 @@ def note_json(note: InternalNote) -> dict:
 
 
 def contact_json(contact: Contact, *, detail: bool = False) -> dict:
+    """خروجیِ JSONِ «contact»
+
+    ورودی: contact, detail=False؛ خروجی: dict.
+    فراخوانی‌شده از: فایل‌های دیگر: inbox/views_crm.py, inbox/views_dev.py.
+    """
     data = {
         "id": contact.id, "name": contact.name, "phone": contact.phone,
         "usernames": contact.usernames or [], "tags": contact.tags or [],
@@ -215,16 +248,31 @@ def channel_json(connection: ChannelConnection, guide: dict, hook_url: str, read
 
 
 def canned_json(row: CannedReply) -> dict:
+    """خروجیِ JSONِ «canned»
+
+    ورودی: row؛ خروجی: dict.
+    فراخوانی‌شده از: فایل‌های دیگر: inbox/views_conversations.py.
+    """
     return {"id": row.id, "title": row.title, "shortcut": row.shortcut, "text": row.text,
             "channels": row.channels or [], "use_count": row.use_count}
 
 
 def segment_json(row: Segment, count: int | None = None) -> dict:
+    """خروجیِ JSONِ «segment»
+
+    ورودی: row, count=None؛ خروجی: dict.
+    فراخوانی‌شده از: فایل‌های دیگر: inbox/views_crm.py, inbox/views_dev.py.
+    """
     return {"id": row.id, "name": row.name, "description": row.description, "rules": row.rules,
             "builtin": bool(row.builtin_key), "builtin_key": row.builtin_key, "count": count}
 
 
 def broadcast_json(row: Broadcast, user=None) -> dict:
+    """یک ارسالِ گروهی را به دیکشنریِ API تبدیل می‌کند.
+
+    ورودی: row, user=None؛ خروجی: dict.
+    فراخوانی‌شده از: فایل‌های دیگر: inbox/views_crm.py, inbox/views_dev.py.
+    """
     data = {
         "id": row.id, "name": row.name, "text": row.text, "channels": row.channels or [],
         "segment_id": row.segment_id, "segment_name": row.segment.name if row.segment_id else "همهٔ مخاطبان",
@@ -247,6 +295,11 @@ def broadcast_json(row: Broadcast, user=None) -> dict:
 
 
 def followup_json(row: FollowUp) -> dict:
+    """خروجیِ JSONِ «followup»
+
+    ورودی: row؛ خروجی: dict.
+    فراخوانی‌شده از: فایل‌های دیگر: inbox/views_crm.py, inbox/views_conversations.py.
+    """
     return {
         "id": row.id, "kind": row.kind, "kind_title": row.get_kind_display(), "target": row.target,
         "text": row.text, "due_at": row.due_at, "status": row.status, "status_title": row.get_status_display(),
@@ -258,6 +311,11 @@ def followup_json(row: FollowUp) -> dict:
 
 
 def webhook_json(row: WebhookEndpoint) -> dict:
+    """خروجیِ JSONِ «webhook»
+
+    ورودی: row؛ خروجی: dict.
+    فراخوانی‌شده از: فایل‌های دیگر: inbox/views_dev.py.
+    """
     return {
         "id": row.id, "url": row.url, "events": row.events or [], "active": row.active,
         "failure_count": row.failure_count, "last_status": row.last_status,
@@ -266,6 +324,10 @@ def webhook_json(row: WebhookEndpoint) -> dict:
 
 
 def agent_json(profile: AgentProfile) -> dict:
+    """خروجیِ JSONِ «agent»
+
+    ورودی: profile؛ خروجی: dict.
+    """
     return {
         "username": profile.user.username, "name": profile.name, "status": profile.effective_status,
         "status_note": profile.status_note, "accepts_chats": profile.accepts_chats,

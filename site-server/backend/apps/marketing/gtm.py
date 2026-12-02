@@ -1,4 +1,6 @@
-"""Where customers come from, and what we owe the people who sent them. Phase 26.
+"""مشتری‌ها از کجا می‌آیند و به کسانی که آن‌ها را آورده‌اند چه بدهکاریم (فاز ۲۶).
+
+Where customers come from, and what we owe the people who sent them. Phase 26.
 
 Four things live here — referral, affiliate, discount codes and the attribution
 that ties a signup back to whatever produced it — because they are one subject:
@@ -38,6 +40,11 @@ ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 
 
 def make_code(prefix: str = "", length: int = 8) -> str:
+    """ساختنِ «code»
+
+    ورودی: prefix='', length=8؛ خروجی: str.
+    فراخوانی‌شده از: آزمون‌ها.
+    """
     body = "".join(secrets.choice(ALPHABET) for _ in range(length))
     return f"{prefix}{body}" if prefix else body
 
@@ -62,18 +69,29 @@ class ReferralCode(TimeStampedModel):
     note = models.CharField(max_length=200, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["-created_at"]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return self.code
 
     def save(self, *args, **kwargs):
+        """ذخیرهٔ شیء در دیتابیس (با منطقِ اضافه پیش از/پس از ذخیره، در صورتِ وجود)
+
+        ورودی: *args, **kwargs.
+        فراخوانی می‌کند: make_code.
+        """
         if not self.code:
             self.code = make_code("REF-", 6)
         super().save(*args, **kwargs)
 
     @property
     def signups(self) -> int:
+        """ویژگیِ محاسبه‌شدهٔ «signups» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: int.
+        """
         return self.attributions.count()
 
     @property
@@ -90,6 +108,7 @@ class Affiliate(TimeStampedModel):
     """A partner who sends shops our way for a cut. Not a customer."""
 
     class Status(models.TextChoices):
+        """گزینه‌های ثابتِ «Status»"""
         PENDING = "PENDING", "در انتظار تأیید"
         ACTIVE = "ACTIVE", "فعال"
         PAUSED = "PAUSED", "متوقف"
@@ -115,18 +134,29 @@ class Affiliate(TimeStampedModel):
     note = models.TextField(blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["-created_at"]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.name} ({self.code})"
 
     def save(self, *args, **kwargs):
+        """ذخیرهٔ شیء در دیتابیس (با منطقِ اضافه پیش از/پس از ذخیره، در صورتِ وجود)
+
+        ورودی: *args, **kwargs.
+        فراخوانی می‌کند: make_code.
+        """
         if not self.code:
             self.code = make_code("AFF-", 6)
         super().save(*args, **kwargs)
 
     @property
     def usable(self) -> bool:
+        """ویژگیِ محاسبه‌شدهٔ «usable» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: bool.
+        """
         return self.status == self.Status.ACTIVE
 
 
@@ -134,6 +164,7 @@ class DiscountCode(TimeStampedModel):
     """«کد تخفیف». Validated against a moment, never against a flag."""
 
     class Kind(models.TextChoices):
+        """گزینه‌های ثابتِ «Kind»"""
         PERCENT = "PERCENT", "درصدی"
         AMOUNT = "AMOUNT", "مبلغ ثابت"
 
@@ -155,12 +186,19 @@ class DiscountCode(TimeStampedModel):
     note = models.CharField(max_length=200, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["-created_at"]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return self.code
 
     def save(self, *args, **kwargs):
+        """ذخیرهٔ شیء در دیتابیس (با منطقِ اضافه پیش از/پس از ذخیره، در صورتِ وجود)
+
+        ورودی: *args, **kwargs.
+        فراخوانی می‌کند: make_code.
+        """
         if not self.code:
             self.code = make_code("", 8)
         self.code = self.code.upper().strip()
@@ -235,9 +273,11 @@ class Redemption(TimeStampedModel):
     discount_toman = models.PositiveIntegerField(default=0)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["-created_at"]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.code_id} → {self.store_id}"
 
 
@@ -251,6 +291,7 @@ class Attribution(TimeStampedModel):
     """
 
     class Channel(models.TextChoices):
+        """گزینه‌های ثابتِ «Channel»"""
         DIRECT = "DIRECT", "مستقیم"
         REFERRAL = "REFERRAL", "معرفی مشتری"
         AFFILIATE = "AFFILIATE", "همکار فروش"
@@ -292,14 +333,20 @@ class Attribution(TimeStampedModel):
     first_payment_toman = models.PositiveIntegerField(default=0)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["channel", "-created_at"])]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.store_id} ← {self.get_channel_display()}"
 
     @property
     def days_to_pay(self) -> int | None:
+        """ویژگیِ محاسبه‌شدهٔ «days to pay» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: int | None.
+        """
         if self.became_paying_at is None:
             return None
         return (self.became_paying_at - self.created_at).days
@@ -314,10 +361,12 @@ class Reward(TimeStampedModel):
     """
 
     class Kind(models.TextChoices):
+        """گزینه‌های ثابتِ «Kind»"""
         REFERRAL = "REFERRAL", "پاداش معرفی"
         COMMISSION = "COMMISSION", "کمیسیون همکار"
 
     class State(models.TextChoices):
+        """گزینه‌های ثابتِ «State»"""
         PENDING = "PENDING", "در انتظار"
         APPROVED = "APPROVED", "تأیید‌شده"
         PAID = "PAID", "پرداخت‌شده"
@@ -349,13 +398,20 @@ class Reward(TimeStampedModel):
     )
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["state", "-created_at"])]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.get_kind_display()} {self.amount_toman:,} ({self.get_state_display()})"
 
     def pay(self, by) -> None:
+        """تابعِ «pay»
+
+        ورودی: by؛ خروجی: None.
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         self.state = self.State.PAID
         self.paid_at = timezone.now()
         self.paid_by = by
@@ -421,6 +477,11 @@ def record_signup(store, *, code: str = "", utm: dict | None = None,
 
 
 def _channel_from(kind: str, utm: dict, referrer: str) -> str:
+    """تابعِ «channel from»
+
+    ورودی: kind, utm, referrer؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: record_signup.
+    """
     if kind == "referral":
         return Attribution.Channel.REFERRAL
     if kind == "affiliate":

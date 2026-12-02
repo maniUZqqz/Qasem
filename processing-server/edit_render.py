@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""edit.render - the final render of the video editor, done on this computer (agent 2.2).
+"""edit.render: رندرِ نهاییِ ویرایشگرِ ویدئو روی همین کامپیوتر.
+
+edit.render - the final render of the video editor, done on this computer (agent 2.2).
 
 The site builds the whole ffmpeg filtergraph (the same one it would run itself) and sends it as a job:
 
@@ -86,6 +88,11 @@ def ffmpeg_exe(agent=None, probe="cached"):
 
 
 def _run(cmd, timeout=60):
+    """اجرای (متدِ «run»)
+
+    ورودی: cmd, timeout=60؛ خروجی: subprocess.run(…).
+    اثر جانبی: اجرای فرایندِ خارجی.
+    """
     return subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, timeout=timeout)
 
 
@@ -114,6 +121,13 @@ def nvenc_works(ff, codec="h264_nvenc"):
 
 
 def _compute_caps(agent):
+    """توانمندیِ رندر (ffmpeg، nvenc، ردیاب، RVM) را برای نودِ ویرایشِ ویدئو می‌سنجد.
+
+    ورودی: agent؛ خروجی: dict(v, render, ffmpeg, missing, nvenc, track, rvm_probe) | dict(v, render,
+    why).
+    فراخوانی می‌کند: ffmpeg_exe, ffmpeg_info, nvenc_works.
+    فراخوانی‌شده از: همین فایل: caps.
+    """
     ff = ffmpeg_exe(agent, probe=True)
     if not ff:
         return {"v": 1, "render": False, "why": "ffmpeg not found"}
@@ -193,6 +207,10 @@ def caps(agent=None, wait=False):
             _CAPS["state"] = {"v": 1, "render": False, "pending": True}
 
             def work():
+                """تابعِ «work»
+
+                فراخوانی می‌کند: _compute_caps.
+                """
                 try:
                     result = _compute_caps(agent)
                 except Exception as e:  # noqa: BLE001
@@ -218,6 +236,11 @@ def caps(agent=None, wait=False):
 # ───────────────────────────────────────────── files
 
 def cache_dir(agent):
+    """کش‌کردنِ «dir»
+
+    ورودی: agent؛ خروجی: d.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    """
     d = os.path.join(agent.DATA, "cache", "edit-assets")
     os.makedirs(d, exist_ok=True)
     return d
@@ -263,6 +286,10 @@ def ensure_files(job, agent, files, say):
         last = [0.0]
 
         def out(msg, _i=i):
+            """تابعِ «out»
+
+            ورودی: msg, _i=i.
+            """
             if time.time() - last[0] > 8:
                 last[0] = time.time()
                 say("download|%d|%d" % (_i, n), 0.02 + 0.16 * (_i - 0.5) / max(1, n))
@@ -284,6 +311,11 @@ def filter_path(path):
 
 
 def count_ink(raw, w, h):
+    """شمارشِ «ink»
+
+    ورودی: raw, w, h؛ خروجی: dict(count, x0, x1, y0, y1).
+    فراخوانی‌شده از: همین فایل: selftest؛ آزمون‌ها.
+    """
     xs0, xs1, ys0, ys1, n = w, -1, h, -1, 0
     for i, b in enumerate(raw[: w * h]):
         if b > 128:
@@ -321,6 +353,12 @@ VIDEO_EXT = (".mp4", ".mov", ".mkv", ".webm", ".m4v", ".avi", ".mpg", ".mpeg", "
 
 
 def build_command(ff, payload, local, work, nvenc, hw=None):
+    """دستورِ ffmpeg را برای رندرِ یک پروژهٔ ویرایش می‌سازد؛ (دستور، فایل‌های کمکی) برمی‌گرداند.
+
+    ورودی: ff, payload, local, work, nvenc, hw=None؛ خروجی: tuple(2).
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: filter_path, ffmpeg_info.
+    """
     p = payload
     texts = {}
     for i, (token, text) in enumerate(sorted(p.get("texts", {}).items())):
@@ -360,6 +398,7 @@ def run_ffmpeg(cmd, total, report, stall=7200):
     state = {"t": 0.0}
 
     def read():
+        """خواندن (متدِ «read»)"""
         for line in proc.stdout:
             if line.startswith("out_time_us=") or line.startswith("out_time_ms="):
                 try:
@@ -401,10 +440,19 @@ def run_ffmpeg(cmd, total, report, stall=7200):
 # ───────────────────────────────────────────── upload
 
 def sha256_file(path):
+    """تابعِ «sha 256 file»
+
+    ورودی: path؛ خروجی: nm_fetch.sha256_file(…).
+    """
     return nm_fetch.sha256_file(path, 1 << 20)
 
 
 def _request(method, url, token, data=None, timeout=120):
+    """درخواست (متدِ «request»)
+
+    ورودی: method, url, token, data=None, timeout=120؛ خروجی: tuple(2).
+    اثر جانبی: درخواستِ شبکه (HTTP).
+    """
     req = urllib.request.Request(url, data=data, method=method, headers={"Authorization": "Node " + token, "Content-Type": "application/octet-stream"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -516,6 +564,10 @@ def run(job, agent):
     say_state = {"t": 0.0}
 
     def say(message, fraction):
+        """تابعِ «say»
+
+        ورودی: message, fraction.
+        """
         if time.time() - say_state["t"] >= 2.0 or fraction >= 0.99 or message.startswith(("selftest", "prepare")):
             say_state["t"] = time.time()
             job.progress(max(0.02, min(0.99, fraction)), message)
@@ -558,6 +610,10 @@ def run(job, agent):
     say("render|0%", 0.2)
 
     def report(frac):
+        """تابعِ «report»
+
+        ورودی: frac.
+        """
         job.progress(0.2 + 0.7 * frac, "render|%d%%" % int(frac * 100))
 
     r0 = time.time()

@@ -16,6 +16,12 @@ RESERVED_FIELDS = {'id', 'pk', 'objects', 'save', 'delete', 'clean', 'full_clean
 
 
 def app_name(v):
+    """نامِ «app»
+
+    ورودی: v؛ خروجی: v.
+    خطا: ValueError.
+    فراخوانی‌شده از: فایل‌های دیگر: projects/api.py.
+    """
     v = (v or '').strip()
     if not re.fullmatch(r'[a-z][a-z0-9_]{1,40}', v):
         raise ValueError('نامِ اپ باید انگلیسی و کوچک باشد (حرف، عدد، _)، مثلاً blog یا user_reviews.')
@@ -25,6 +31,12 @@ def app_name(v):
 
 
 def model_name(v):
+    """نامِ «model»
+
+    ورودی: v؛ خروجی: camel.
+    خطا: ValueError.
+    فراخوانی‌شده از: فایل‌های دیگر: projects/api.py.
+    """
     v = (v or '').strip()
     if not re.fullmatch(r'[A-Za-z][A-Za-z0-9_]{0,50}', v):
         raise ValueError('نامِ مدل باید انگلیسی باشد، مثلاً Post یا ProductImage.')
@@ -35,6 +47,12 @@ def model_name(v):
 
 
 def field_name(v):
+    """نامِ «field»
+
+    ورودی: v؛ خروجی: v.
+    خطا: ValueError.
+    فراخوانی‌شده از: فایل‌های دیگر: projects/helpers.py.
+    """
     v = (v or '').strip()
     if not re.fullmatch(r'[a-z][a-z0-9_]{0,50}', v) or '__' in v or v.endswith('_'):
         raise ValueError('نامِ فیلد باید انگلیسیِ کوچک باشد (مثلاً title یا created_at)، بدونِ __ و بدونِ _ در انتها.')
@@ -44,6 +62,11 @@ def field_name(v):
 
 
 def view_name(v):
+    """نامِ «view»
+
+    ورودی: v؛ خروجی: v.
+    خطا: ValueError.
+    """
     v = (v or '').strip()
     if not re.fullmatch(r'[a-z][a-z0-9_]{0,60}', v):
         raise ValueError('نامِ ویو باید انگلیسیِ کوچک باشد، مثلاً post_list.')
@@ -53,6 +76,12 @@ def view_name(v):
 
 
 def url_name(v):
+    """نامِ «url»
+
+    ورودی: v؛ خروجی: v.
+    خطا: ValueError.
+    فراخوانی‌شده از: فایل‌های دیگر: projects/helpers.py, projects/api.py.
+    """
     v = (v or '').strip()
     if v and not re.fullmatch(r'[A-Za-z_][\w-]{0,79}', v):
         raise ValueError('نامِ نشانی باید انگلیسی باشد (حرف، عدد، _ یا -).')
@@ -78,6 +107,12 @@ def url_pattern(v):
 
 
 def url_prefix(v):
+    """تابعِ «url prefix»
+
+    ورودی: v؛ خروجی: مقدار.
+    خطا: ValueError.
+    فراخوانی‌شده از: فایل‌های دیگر: projects/api.py.
+    """
     v = (v or '').strip().strip('/')
     if v and not re.fullmatch(r'[A-Za-z0-9_\-/]+', v):
         raise ValueError('پیشوندِ نشانی فقط حرفِ انگلیسی، عدد، - و / می‌پذیرد.')
@@ -85,6 +120,12 @@ def url_prefix(v):
 
 
 def page_slug(v):
+    """تابعِ «page slug»
+
+    ورودی: v؛ خروجی: v.
+    خطا: ValueError.
+    فراخوانی‌شده از: فایل‌های دیگر: projects/api.py.
+    """
     v = (v or '').strip().lower().strip('/')
     if v and not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,79}', v):
         raise ValueError('نشانیِ صفحه فقط حرفِ کوچکِ انگلیسی، عدد و - می‌پذیرد.')
@@ -135,6 +176,12 @@ def field_default(v, ftype):
 
 
 def python_code(v, what='کد'):
+    """تابعِ «python code»
+
+    ورودی: v, what='کد'؛ خروجی: v | str.
+    خطا: ValueError.
+    فراخوانی‌شده از: فایل‌های دیگر: projects/api.py.
+    """
     v = (v or '').replace('\r\n', '\n')
     if not v.strip():
         return ''
@@ -146,6 +193,12 @@ def python_code(v, what='کد'):
 
 
 def dotted_lines(v):
+    """تابعِ «dotted lines»
+
+    ورودی: v؛ خروجی: '/n'.join(…).
+    خطا: ValueError.
+    فراخوانی‌شده از: فایل‌های دیگر: projects/api.py.
+    """
     out = []
     for line in (v or '').splitlines():
         line = line.strip().strip(',').strip('\'"')
@@ -158,6 +211,12 @@ def dotted_lines(v):
 
 
 def requirement_lines(v):
+    """تابعِ «requirement lines»
+
+    ورودی: v؛ خروجی: '/n'.join(…).
+    خطا: ValueError.
+    فراخوانی‌شده از: فایل‌های دیگر: projects/api.py.
+    """
     out = []
     for line in (v or '').splitlines():
         line = line.strip()
@@ -173,6 +232,12 @@ LANGUAGES = [(c, n) for c, n in global_settings.LANGUAGES]
 
 
 def language(v):
+    """تابعِ «language»
+
+    ورودی: v؛ خروجی: v.
+    خطا: ValueError.
+    فراخوانی‌شده از: فایل‌های دیگر: projects/api.py.
+    """
     v = (v or 'fa').strip()
     if v not in dict(LANGUAGES):
         raise ValueError('زبانِ «%s» را جنگو نمی‌شناسد.' % v)
@@ -180,6 +245,12 @@ def language(v):
 
 
 def timezone_name(v):
+    """نامِ «timezone»
+
+    ورودی: v؛ خروجی: v.
+    خطا: ValueError.
+    فراخوانی‌شده از: فایل‌های دیگر: projects/api.py.
+    """
     v = (v or 'Asia/Tehran').strip()
     try:
         import zoneinfo
@@ -191,6 +262,11 @@ def timezone_name(v):
 
 
 def hosts(v):
+    """تابعِ «hosts»
+
+    ورودی: v؛ خروجی: ','.join(…) | str.
+    خطا: ValueError.
+    """
     items = [x.strip() for x in (v or '*').replace('،', ',').split(',') if x.strip()]
     for h in items:
         if not re.fullmatch(r'[\w.\-*:\[\]]+', h):
@@ -199,6 +275,12 @@ def hosts(v):
 
 
 def color(v):
+    """تابعِ «color»
+
+    ورودی: v؛ خروجی: v.
+    خطا: ValueError.
+    فراخوانی‌شده از: فایل‌های دیگر: projects/api.py.
+    """
     v = (v or '').strip()
     if not re.fullmatch(r'#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?', v):
         raise ValueError('رنگ باید به شکلِ #2f6df6 باشد.')

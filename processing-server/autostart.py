@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Start the node by itself when the computer is switched on (agent 2.11). Python 3.8+ standard library only.
+"""راه‌اندازیِ خودکارِ نود وقتی کامپیوتر روشن می‌شود.
+
+Start the node by itself when the computer is switched on (agent 2.11). Python 3.8+ standard library only.
 
 On the first run the agent puts a shortcut to START.bat in the CURRENT USER's Startup folder
 (%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup): minimized, no administrator rights, nothing system-wide. When the owner
@@ -22,10 +24,20 @@ NAME = "NMarketing Node"
 
 
 def is_windows():
+    """بررسیِ اینکه «windows» (خروجی True/False)
+
+    خروجی: sys.platform.startswith(…).
+    فراخوانی‌شده از: همین فایل: status, ensure.
+    """
     return sys.platform.startswith("win")
 
 
 def startup_folder(env=None):
+    """تابعِ «startup folder»
+
+    ورودی: env=None؛ خروجی: os.path.join(…) | str.
+    فراخوانی‌شده از: همین فایل: status, ensure.
+    """
     env = env if env is not None else os.environ
     base = env.get("APPDATA") or ""
     if not base:
@@ -34,6 +46,11 @@ def startup_folder(env=None):
 
 
 def disabled(data, env=None):
+    """تابعِ «disabled»
+
+    ورودی: data, env=None؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: status, ensure.
+    """
     env = env if env is not None else os.environ
     if str(env.get("NM_AUTOSTART", "")).strip().lower() in ("0", "off", "false", "no"):
         return "NM_AUTOSTART=0"
@@ -43,10 +60,21 @@ def disabled(data, env=None):
 
 
 def _record_path(data):
+    """ثبتِ «path»
+
+    ورودی: data؛ خروجی: os.path.join(…).
+    فراخوانی‌شده از: همین فایل: _read_record, ensure.
+    """
     return os.path.join(data, "autostart.json")
 
 
 def _read_record(data):
+    """خواندنِ «record»
+
+    ورودی: data؛ خروجی: dict | json.load(…).
+    فراخوانی می‌کند: _record_path.
+    فراخوانی‌شده از: همین فایل: status, ensure.
+    """
     try:
         with open(_record_path(data), encoding="utf-8") as fh:
             return json.load(fh)
@@ -55,6 +83,11 @@ def _read_record(data):
 
 
 def _ps_quote(s):
+    """تابعِ «ps quote»
+
+    ورودی: s؛ خروجی: مقدار.
+    فراخوانی‌شده از: همین فایل: make_lnk.
+    """
     return "'" + s.replace("'", "''") + "'"
 
 
@@ -72,6 +105,12 @@ def make_lnk(lnk, target, workdir, run=None):
 
 
 def make_cmd(path, target, workdir):
+    """ساختنِ «cmd»
+
+    ورودی: path, target, workdir؛ خروجی: bool.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی‌شده از: همین فایل: ensure.
+    """
     try:
         with open(path, "w", encoding="utf-8", newline="\r\n") as fh:
             fh.write('@echo off\ncd /d "%s"\nstart "NMarketing node" /min "%s"\n' % (workdir, target))
@@ -81,6 +120,11 @@ def make_cmd(path, target, workdir):
 
 
 def status(here, data, env=None):
+    """تابعِ «status»
+
+    ورودی: here, data, env=None؛ خروجی: dict(supported, folder, registered, path, disabled).
+    فراخوانی می‌کند: startup_folder, _read_record, disabled, is_windows.
+    """
     folder = startup_folder(env)
     rec = _read_record(data)
     path = rec.get("path") or ""

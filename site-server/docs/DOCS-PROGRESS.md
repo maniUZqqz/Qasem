@@ -46,7 +46,7 @@
 
 - دستهٔ ۱: انجام شد (بالا): backend — config، services، accounts، ai، ai_engine، common، panel، stores، billing، api_platform، analytics.
 - دستهٔ ۲: backend/apps — compute، jobs، content، motion، photoedit، thumbs، looks، mascot، brandchar، multiangle، shoot، regen، up3d، template_editor، code_generation.
-- دستهٔ ۳: backend/apps — customers، inbox، growth_engine، … و `processing/`.
+- دستهٔ ۳ — NM بک‌اند (۱۷ اپ: projects، design_studio، img2code، cms، campaigns، customers، inbox، growth_engine، marketing، mktplan، ideabank، igtrends، products، project_importer، mobile، pronunciation، egress) و `processing/` — **انجام شد** (۱۴۰۵/۰۹/۱۱). جزئیاتِ هر پوشه: [DOCS-PROGRESS-nm3.md](DOCS-PROGRESS-nm3.md)
 - هنوز در هیچ دسته‌ای کامنت‌گذاریِ سیستماتیک نشده: `up3d-engine/`، `motion/`، `backend/tools/`، `backend/templates/`
   (برای این‌ها فقط در `docs/FILES-fa.md` توضیحِ هر فایل هست؛ مرحلهٔ بعدی).
 

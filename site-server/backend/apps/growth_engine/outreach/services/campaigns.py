@@ -1,4 +1,6 @@
-"""Campaigns: creating them, putting leads in (with every reason a lead can be refused), and their status changes."""
+"""کمپین‌ها: ساخت، افزودنِ سرنخ (با همهٔ دلیل‌های ردِ سرنخ) و تغییرِ وضعیت.
+
+Campaigns: creating them, putting leads in (with every reason a lead can be refused), and their status changes."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -25,6 +27,10 @@ class CampaignError(Exception):
     """A request the campaign cannot honour. ``code`` is stable, ``message`` is Persian."""
 
     def __init__(self, code: str, message: str):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: code, message.
+        """
         super().__init__(message)
         self.code = code
         self.message = message
@@ -45,6 +51,7 @@ SKIP_TEXTS = {
 
 @dataclass
 class AddResult:
+    """ساختارِ دادهٔ «AddResult» (dataclass)"""
     added: list[OutreachItem] = field(default_factory=list)
     skipped: list[dict] = field(default_factory=list)
 
@@ -53,6 +60,16 @@ class AddResult:
 
 
 def create_campaign(*, name: str, template: MessageTemplate, mode: str, user=None, channel: str = Channel.CONTACT_FORM, product: str = "nm") -> Campaign:
+    """کمپینِ تازه با قالب، حالت، کانال و محصول می‌سازد.
+
+    ورودی: name, template, mode, user=None, channel=…, product='nm'؛ خروجی: Campaign.
+    مدل‌ها ⇐ نوشتن: Campaign.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: CampaignError.
+    فراخوانی می‌کند: _audit.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/outreach/views.py,
+    growth_engine/crawler/services/drafts.py؛ آزمون‌ها.
+    """
     from apps.growth_engine.knowledge import products
 
     name = nz.normalize_text(name)
@@ -81,6 +98,11 @@ def create_campaign(*, name: str, template: MessageTemplate, mode: str, user=Non
 
 
 def _audit(campaign: Campaign, actor, summary: str) -> None:
+    """تابعِ «audit»
+
+    ورودی: campaign, actor, summary؛ خروجی: None.
+    فراخوانی‌شده از: همین فایل: create_campaign, add_leads, remove_items, _activate….
+    """
     audit.log(AuditKind.CAMPAIGN, actor, summary, {"campaign_id": campaign.pk, "status": campaign.status})
 
 
@@ -121,6 +143,10 @@ def add_leads(campaign: Campaign, lead_ids: list[int], *, user=None, force: bool
     manual = campaign.mode == Campaign.Mode.MANUAL
 
     def skip(lead_id: int, reason: str) -> None:
+        """تابعِ «skip»
+
+        ورودی: lead_id, reason؛ خروجی: None.
+        """
         lead = leads.get(lead_id)
         result.skipped.append({"lead_id": lead_id, "lead_name": lead.display_name if lead else "", "reason": reason, "reason_text": SKIP_TEXTS[reason]})
 
@@ -252,6 +278,13 @@ def start(campaign: Campaign, user=None) -> tuple[Campaign, OutreachJob | None, 
 
 
 def _activate(campaign: Campaign, user) -> None:
+    """تابعِ «activate»
+
+    ورودی: campaign, user؛ خروجی: None.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _audit.
+    فراخوانی‌شده از: همین فایل: start.
+    """
     if campaign.status != Campaign.Status.ACTIVE:
         campaign.status = Campaign.Status.ACTIVE
         campaign.started_at = campaign.started_at or timezone.now()
@@ -260,6 +293,14 @@ def _activate(campaign: Campaign, user) -> None:
 
 
 def pause(campaign: Campaign, user=None) -> Campaign:
+    """تابعِ «pause»
+
+    ورودی: campaign, user=None؛ خروجی: Campaign.
+    مدل‌ها ⇐ نوشتن: OutreachJob.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: CampaignError.
+    فراخوانی می‌کند: _audit, _recall_phone_queue.
+    """
     if campaign.status != Campaign.Status.ACTIVE:
         raise CampaignError("not_active", "فقط کمپینِ فعال را می‌شود متوقف کرد.")
     campaign.status = Campaign.Status.PAUSED

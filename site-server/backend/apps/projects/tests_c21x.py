@@ -67,11 +67,13 @@ LIBRARY = """# Acme UI
 
 
 def md(title, lic, lib="[Acme UI](https://21st.dev/@acme/library/acme-ui)", tags="Hero, Pricing Section"):
+    """تابعِ کمکیِ آزمون: تابعِ «md»"""
     return ("# %s\n\n> About %s.\n\n- Author: [Acme](https://21st.dev/@acme)\n- Library: %s\n- License: %s\n- Tags: %s\n- npm dependencies: lucide-react\n- Live preview: x\n"
             % (title, title.lower(), lib, lic, tags))
 
 
 def png_bytes():
+    """تابعِ کمکیِ آزمون: تابعِ «png bytes»"""
     from PIL import Image
     b = io.BytesIO()
     Image.new("RGB", (1200, 630), (30, 120, 160)).save(b, "PNG")
@@ -82,9 +84,11 @@ class Fake:
     """safenet.get ِ ساختگی: نشانی ⇒ متن/بایت یا FetchError؛ همهٔ درخواست‌ها ثبت می‌شود."""
 
     def __init__(self, routes):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.routes, self.calls = dict(routes), []
 
     def __call__(self, url, **kw):
+        """فراخوانیِ شیء مانندِ تابع"""
         self.calls.append(url)
         path = url.replace("https://21st.dev", "")
         v = self.routes.get(path)
@@ -99,6 +103,7 @@ class Fake:
 
 
 def session(routes, **kw):
+    """تابعِ کمکیِ آزمون: تابعِ «session»"""
     sl = []
     kw.setdefault("delay", 1.2)
     s = CR.Session(fetch=Fake({"/robots.txt": ROBOTS_21ST, **routes}), sleep=sl.append, clock=lambda: len(sl) * 100.0, jitter=0, **kw)
@@ -107,7 +112,12 @@ def session(routes, **kw):
 
 
 class DataDirMixin:
+    """کلاسِ «DataDirMixin»
+
+    متدها: setUp.
+    """
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         self.tmp = tempfile.mkdtemp(prefix="c21x-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
@@ -119,7 +129,9 @@ class DataDirMixin:
 
 
 class RobotsTests(SimpleTestCase):
+    """مجموعه آزمون‌های «RobotsTests» (4 تست)"""
     def test_longest_match_allow_wins_ties_and_groups(self):
+        """آزمون: «longest match allow wins ties and groups»"""
         r = CR.Robots(ROBOTS_21ST)
         for ok in ("/", "/@a/components/b", "/@a/components/b.md", "/community/components/s/hero.md", "/og/component/a/b", "/api/og/x", "/sitemap.xml"):
             self.assertTrue(r.allowed("https://21st.dev" + ok), ok)
@@ -134,6 +146,7 @@ class RobotsTests(SimpleTestCase):
         self.assertEqual(CR.Robots("User-agent: *\nCrawl-delay: 5\n").crawl_delay(), 5.0)
 
     def test_session_refuses_forbidden_paths_without_sending_anything(self):
+        """آزمون: «session refuses forbidden paths without sending anything»"""
         s = session({})
         for path in ("/r/a/b", "/api/x", "/preview/y"):
             with self.assertRaises(safenet.FetchError) as cm:
@@ -143,6 +156,7 @@ class RobotsTests(SimpleTestCase):
         self.assertEqual(s.refused, ["/r/a/b", "/api/x", "/preview/y"])
 
     def test_unreadable_robots_means_nothing_is_fetched_and_404_means_allowed(self):
+        """آزمون: «unreadable robots means nothing is fetched and 404 means allowed»"""
         bad = CR.Session(fetch=Fake({"/robots.txt": safenet.FetchError("x", "timeout")}), sleep=lambda s: None)
         with self.assertRaises(safenet.FetchError):
             bad.get("https://21st.dev/@a/components/b.md")
@@ -153,6 +167,7 @@ class RobotsTests(SimpleTestCase):
         self.assertTrue(gone.load_robots().ok)
 
     def test_rate_limit_retries_backoff_and_403_stop(self):
+        """آزمون: «rate limit retries backoff and 403 stop»"""
         s = session({"/x.md": [safenet.FetchError("m", "http_429"), safenet.FetchError("m", "http_503"), "# ok"]})
         self.assertEqual(s.get("https://21st.dev/x.md").text, "# ok")
         self.assertEqual(s.requests, 3)
@@ -181,7 +196,9 @@ class RobotsTests(SimpleTestCase):
 
 
 class ParsingTests(SimpleTestCase):
+    """مجموعه آزمون‌های «ParsingTests» (2 تست)"""
     def test_sitemap_library_and_tags(self):
+        """آزمون: «sitemap library and tags»"""
         sm = CR.parse_sitemap(SITEMAP)
         self.assertEqual([c for c, _m in sm["components"]], ["acme/hero-one", "acme/price-table", "zed/nice-card"])
         self.assertEqual(sm["libraries"], [("acme/acme-ui", "2026-11-01T00:00:00Z")])
@@ -195,6 +212,7 @@ class ParsingTests(SimpleTestCase):
         self.assertIn("hero", CR.infer_cats({"id": "a/hero-9", "title": "Super", "tags": []}))
 
     def test_licence_filter_only_open_licences_are_usable(self):
+        """آزمون: «licence filter only open licences are usable»"""
         for lic in ("mit", "MIT", "MIT-0", "apache-2.0", "bsd-3-clause", "isc", "cc0", "unlicense"):
             self.assertTrue(c21st.is_permissive(lic), lic)
         for lic in ("no-license", "unknown", "", "gpl-3.0", "proprietary", "cc-by-nc"):
@@ -202,13 +220,16 @@ class ParsingTests(SimpleTestCase):
 
 
 class CrawlTurnTests(DataDirMixin, SimpleTestCase):
+    """مجموعه آزمون‌های «CrawlTurnTests» (3 تست)"""
     def routes(self):
+        """تابعِ کمکیِ آزمون: تابعِ «routes»"""
         routes = {"/sitemap.xml": SITEMAP, "/community/components/s/hero.md": CATEGORY, "/@acme/library/acme-ui.md": LIBRARY,
                   "/@acme/components/hero-one.md": md("Hero One", "mit"), "/@acme/components/price-table.md": md("Price Table", "no-license"),
                   "/@zed/components/nice-card.md": md("Nice Card", "apache-2.0", lib=""), "/og/component/acme/hero-one": png_bytes(), "/og/component/zed/nice-card": png_bytes()}
         return routes
 
     def test_one_turn_enumerates_everything_then_resumes_and_stays_polite(self):
+        """آزمون: «one turn enumerates everything then resumes and stays polite»"""
         s = session(self.routes())
         st = CR.run_turn(session=s, categories=["hero"], max_seconds=10 ** 6, detail_limit=2, preview_limit=5)
         self.assertEqual(st["total"], 3)
@@ -237,6 +258,7 @@ class CrawlTurnTests(DataDirMixin, SimpleTestCase):
         self.assertIn("/r/", st2["robots_disallow"])
 
     def test_blocked_server_stops_the_turn_and_hands_over_to_the_node(self):
+        """آزمون: «blocked server stops the turn and hands over to the node»"""
         routes = self.routes()
         routes["/@acme/components/hero-one.md"] = safenet.FetchError("m", "http_403")
         routes["/@acme/components/price-table.md"] = safenet.FetchError("m", "http_403")
@@ -247,6 +269,7 @@ class CrawlTurnTests(DataDirMixin, SimpleTestCase):
         self.assertFalse(st["finished"])
 
     def test_unreadable_robots_crawls_nothing(self):
+        """آزمون: «unreadable robots crawls nothing»"""
         s = CR.Session(fetch=Fake({"/robots.txt": safenet.FetchError("x", "timeout")}), sleep=lambda x: None)
         st = CR.run_turn(session=s, categories=[], max_seconds=100)
         self.assertFalse(st["robots_ok"])
@@ -254,10 +277,12 @@ class CrawlTurnTests(DataDirMixin, SimpleTestCase):
 
 
 class SourceTests(SimpleTestCase):
+    """مجموعه آزمون‌های «SourceTests» (4 تست)"""
     PAGE = ('<div><p class="x">How <!-- -->Hero<!-- --> is used: the demo&#x27;s code.</p><p class="font-mono">Usage.tsx</p><pre class="p"><code>'
             '<span>import</span> { Hero } from &quot;@/components/ui/hero-one&quot;\n<span>export default</span> function Demo() { return &lt;Hero title=&quot;Hi&quot; /&gt; }</code></pre></div>')
 
     def test_demo_is_read_from_the_public_page_only(self):
+        """آزمون: «demo is read from the public page only»"""
         d = SRC.parse_demo(self.PAGE)
         self.assertEqual(d["file"], "Usage.tsx")
         self.assertIn('<Hero title="Hi" />', d["code"])
@@ -266,6 +291,7 @@ class SourceTests(SimpleTestCase):
         self.assertEqual(SRC.parse_demo(""), {})
 
     def make_repo(self, lic="MIT License\n\nPermission is hereby granted, free of charge, to any person\nCopyright (c) 2025 Acme Co\n"):
+        """تابعِ کمکیِ آزمون: ساختنِ «repo»"""
         d = Path(tempfile.mkdtemp(prefix="c21-repo-"))
         self.addCleanup(shutil.rmtree, d, True)
         (d / "registry" / "acme").mkdir(parents=True)
@@ -279,6 +305,7 @@ class SourceTests(SimpleTestCase):
         return d
 
     def test_repo_lookup_prefers_the_registry_file_and_skips_demos_and_node_modules(self):
+        """آزمون: «repo lookup prefers the registry file and skips demos and node modules»"""
         repo = self.make_repo()
         idx = SRC.index_repo(repo)
         self.assertEqual(sorted(idx["hero-one"]), ["apps/web/demo/hero-one.tsx", "registry/acme/hero-one.tsx"])
@@ -287,6 +314,7 @@ class SourceTests(SimpleTestCase):
         self.assertEqual(SRC.find_component(idx, "other", ["@/components/ui/hero-one"]), "registry/acme/hero-one.tsx")
 
     def test_repo_licence_detection(self):
+        """آزمون: «repo licence detection»"""
         self.assertEqual(SRC.detect_license(self.make_repo())["spdx"], "MIT")
         self.assertIn("Acme Co", SRC.detect_license(self.make_repo())["copyright"])
         self.assertEqual(SRC.detect_license(self.make_repo("Apache License\nVersion 2.0, January 2004"))["spdx"], "Apache-2.0")
@@ -297,6 +325,7 @@ class SourceTests(SimpleTestCase):
         self.assertFalse(SRC.is_permissive_spdx("GPL-3.0"))
 
     def test_bundle_maps_the_demo_import_to_the_found_file(self):
+        """آزمون: «bundle maps the demo import to the found file»"""
         repo = self.make_repo()
         demo = SRC.parse_demo(self.PAGE)
         b = SRC.bundle_from_repo(repo, "registry/acme/hero-one.tsx", "hero-one", demo, license_info={"spdx": "MIT", "copyright": "c", "file": "LICENSE"}, repo_url="https://github.com/a/b", commit="abc")
@@ -311,7 +340,9 @@ class SourceTests(SimpleTestCase):
 
 
 class SanitizeTests(SimpleTestCase):
+    """مجموعه آزمون‌های «SanitizeTests» (5 تست)"""
     def test_dangerous_markup_is_removed_and_slots_are_made(self):
+        """آزمون: «dangerous markup is removed and slots are made»"""
         html = ('<div id="c21-root"><section class="a b" onclick="x()" style="color:red;background:url(//evil/x.png);position:fixed;left:3px">'
                 '<script>alert(1)</script><iframe src="//e"></iframe><h2>Hello <b>world</b>!</h2><a href="javascript:alert(1)" class="btn">Go</a>'
                 '<img src="https://cdn.example/x.png" alt="A cat" class="rounded" width="32"><video src="x"></video><p>Hello</p><p>Hello</p>'
@@ -335,11 +366,13 @@ class SanitizeTests(SimpleTestCase):
         self.assertIn("dropped <video>", out["warnings"])
 
     def test_only_the_dangerous_class_token_is_dropped(self):
+        """آزمون: «only the dangerous class token is dropped»"""
         t = CV.sanitize("<div id='c21-root'><p class=\"flex p-4 bg-[url(https://evil/x.png)] text-sm\">Hi</p></div>", "nbc21-x")["template"]
         self.assertIn('class="flex p-4 text-sm"', t)
         self.assertNotIn("evil", t)
 
     def test_svg_is_kept_with_scoped_ids_and_no_external_refs(self):
+        """آزمون: «svg is kept with scoped ids and no external refs»"""
         html = ('<div id="c21-root"><svg viewBox="0 0 24 24" fill="none" onload="x()"><defs><linearGradient id="g"><stop offset="0" stop-color="#fff"/></linearGradient></defs>'
                 '<path d="M0 0h24" fill="url(#g)" stroke="currentColor"/><use href="//evil/x.svg#a"/><foreignObject><p>x</p></foreignObject></svg></div>')
         t = CV.sanitize(html, "nbc21-xabc")["template"]
@@ -350,6 +383,7 @@ class SanitizeTests(SimpleTestCase):
             self.assertNotIn(bad, t)
 
     def test_css_checks_and_limits(self):
+        """آزمون: «css checks and limits»"""
         self.assertEqual(CV.check_css(".a{color:red}"), ".a{color:red}")
         for bad in ("@import 'x';.a{}", ".a{background:url(https://x/y.png)}", ".a{color:red", ".a{x:expression(1)}"):
             with self.assertRaises(CV.ConvertError):
@@ -362,6 +396,7 @@ class SanitizeTests(SimpleTestCase):
         self.assertEqual(CV.scope_for("xabc"), "nbc21-xabc")
 
     def test_text_slot_limit_keeps_the_rest_static(self):
+        """آزمون: «text slot limit keeps the rest static»"""
         html = "<div id='c21-root'>%s</div>" % "".join("<p>t%d</p>" % i for i in range(CV.MAX_TEXTS + 5))
         out = CV.sanitize(html, "nbc21-x")
         self.assertEqual(len(out["texts"]), CV.MAX_TEXTS)
@@ -373,9 +408,11 @@ class FakeNode:
 
     def __init__(self, html="<div id=\"c21-root\"><section class=\"flex p-4\"><h2>Big title</h2><p>Some text</p><a href=\"/x\" class=\"btn\">Go</a><img src=\"https://x/y.png\" alt=\"pic\" class=\"w-full\"></section></div>",
                  css=".nbc21-x .flex{display:flex}.nbc21-x .p-4{padding:1rem}", ok=True, error="x"):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.html, self.css, self.ok, self.error, self.jobs = html, css, ok, error, []
 
     def __call__(self, cmd, **kw):
+        """فراخوانیِ شیء مانندِ تابع"""
         job = json.loads(Path(cmd[-2]).read_text(encoding="utf-8"))
         self.jobs.append(job)
         out = {"ok": True, "html": self.html, "css": self.css.replace("nbc21-x", job["scope"]), "warnings": []} if self.ok else {"ok": False, "error": self.error}
@@ -384,7 +421,19 @@ class FakeNode:
 
 
 class ConvertAndEmbedTests(DataDirMixin, Base):
+    """کلاسِ «ConvertAndEmbedTests»
+
+    متدها: convert, test_convert_stores_a_scoped_record_and_passes_the_bundle_to_node,
+    test_untrusted_code_runs_in_a_cage_clean_env_no_network_and_no_secrets,
+    test_conversion_errors_are_reported_not_stored, render_block,
+    test_block_renders_text_escaped_links_images_css_once_and_edit_marks_only_on_canvas,
+    test_deleted_rows_render_nothing_and_unknown_ref_is_blank,
+    test_clean_doc_keeps_the_rows_and_drops_junk,
+    test_ai_roundtrip_keeps_the_c21_block_and_merges_a_text_edit,
+    test_catalog_lists_c21_as_a_hidden_fixed_block (+2).
+    """
     def convert(self, cid="acme/hero-one", node=None, **kw):
+        """تابعِ کمکیِ آزمون: تبدیل (متدِ «convert»)"""
         node = node or FakeNode()
         rec = CV.convert_bundle(cid, {"entry": {"path": "Usage.tsx", "code": "export default () => null"}, "files": {}, "aliases": {"@/c": "/x"}, "roots": ["/r"],
                                       "source": {"kind": "upstream", "repo": "https://github.com/a/b", "license": "MIT"}}, meta={"title": "Hero One", "license": "mit", "author": "Acme", "library": "Acme UI",
@@ -393,6 +442,7 @@ class ConvertAndEmbedTests(DataDirMixin, Base):
         return rec, node
 
     def test_convert_stores_a_scoped_record_and_passes_the_bundle_to_node(self):
+        """آزمون: «convert stores a scoped record and passes the bundle to node»"""
         rec, node = self.convert()
         self.assertEqual(node.jobs[0]["scope"], rec["scope"])
         self.assertEqual(node.jobs[0]["aliases"], {"@/c": "/x"})
@@ -407,9 +457,11 @@ class ConvertAndEmbedTests(DataDirMixin, Base):
         self.assertIsNone(CV.load_record(rec["key"]))
 
     def test_untrusted_code_runs_in_a_cage_clean_env_no_network_and_no_secrets(self):
+        """آزمون: «untrusted code runs in a cage clean env no network and no secrets»"""
         seen = {}
 
         def runner(cmd, **kw):
+            """تابعِ کمکیِ آزمون: تابعِ «runner»"""
             seen.update(cmd=cmd, **kw)
             Path(cmd[-1]).write_text(json.dumps({"ok": True, "html": "<div id=\"c21-root\"><p>x</p></div>", "css": ".nbc21-x p{margin:0}"}), encoding="utf-8")
             return mock.Mock(returncode=0, stderr="")
@@ -435,6 +487,7 @@ class ConvertAndEmbedTests(DataDirMixin, Base):
             self.assertFalse(CV._drop_ok())
 
     def test_conversion_errors_are_reported_not_stored(self):
+        """آزمون: «conversion errors are reported not stored»"""
         for node in (FakeNode(ok=False, error="cannot resolve @/x"), FakeNode(html="<div id=\"c21-root\"></div>"), FakeNode(css=".a{background:url(//e/x.png)}")):
             with self.assertRaises(CV.ConvertError):
                 self.convert(node=node)
@@ -444,12 +497,14 @@ class ConvertAndEmbedTests(DataDirMixin, Base):
                 CV.run_node({})
 
     def render_block(self, rec, canvas=False, **props):
+        """تابعِ کمکیِ آزمون: ساختِ خروجیِ «block»"""
         base = EM.default_props(rec)
         base.update(props)
         doc = clean_doc({"v": 1, "blocks": [new_block("c21", **base)]}, "page")
         return R.render_doc(doc, R.Ctx(canvas=canvas, theme={})), doc
 
     def test_block_renders_text_escaped_links_images_css_once_and_edit_marks_only_on_canvas(self):
+        """آزمون: «block renders text escaped links images css once and edit marks only on canvas»"""
         rec, _ = self.convert()
         out, doc = self.render_block(rec)
         self.assertIn('class="%s"' % rec["scope"], out.html)
@@ -477,6 +532,7 @@ class ConvertAndEmbedTests(DataDirMixin, Base):
         self.assertEqual(EM.used_in_html("<div class='nbc-hero'>"), [])
 
     def test_deleted_rows_render_nothing_and_unknown_ref_is_blank(self):
+        """آزمون: «deleted rows render nothing and unknown ref is blank»"""
         rec, _ = self.convert()
         out, _ = self.render_block(rec, texts=[{"v": "Only"}])
         self.assertIn("Only", out.html)
@@ -487,6 +543,7 @@ class ConvertAndEmbedTests(DataDirMixin, Base):
         self.assertIn("نیست", gc.html)
 
     def test_clean_doc_keeps_the_rows_and_drops_junk(self):
+        """آزمون: «clean doc keeps the rows and drops junk»"""
         rec, _ = self.convert()
         b = new_block("c21", ref=rec["key"], texts=[{"v": "a", "evil": "x"}] * 3, links=[{"u": "javascript:1"}], images=[{"src": "https://x/y.png", "alt": "z"}], other="x")
         doc = clean_doc({"v": 1, "blocks": [b]}, "page")
@@ -497,6 +554,7 @@ class ConvertAndEmbedTests(DataDirMixin, Base):
         self.assertEqual(clean_doc({"v": 1, "blocks": [new_block("c21", texts=[{"v": "t"}] * 90)]}, "page")["blocks"][0]["props"]["texts"].__len__(), 60)
 
     def test_ai_roundtrip_keeps_the_c21_block_and_merges_a_text_edit(self):
+        """آزمون: «ai roundtrip keeps the c 21 block and merges a text edit»"""
         from apps.projects.builder import importer
         rec, _ = self.convert()
         doc = clean_doc({"v": 1, "blocks": [new_block("c21", **EM.default_props(rec))]}, "page")
@@ -514,6 +572,7 @@ class ConvertAndEmbedTests(DataDirMixin, Base):
         self.assertEqual(rep["custom"], 0)
 
     def test_catalog_lists_c21_as_a_hidden_fixed_block(self):
+        """آزمون: «catalog lists c 21 as a hidden fixed block»"""
         from apps.projects.builder.catalog import BLOCKS, catalog_json
         spec = BLOCKS["c21"]
         self.assertTrue(spec["hidden"] and spec["root"])
@@ -521,6 +580,7 @@ class ConvertAndEmbedTests(DataDirMixin, Base):
         self.assertTrue([b for b in catalog_json()["blocks"] if b["type"] == "c21"][0]["hidden"])
 
     def test_preview_and_block_api_use_the_project_theme_and_refuse_rtl_failures(self):
+        """آزمون: «preview and block api use the project theme and refuse rtl failures»"""
         rec, _ = self.convert()
         p = self.project("c21-api")
         base = "/api/v1/studio/projects/%s/builder/c21/%s/" % (p.slug, rec["key"])
@@ -538,6 +598,7 @@ class ConvertAndEmbedTests(DataDirMixin, Base):
         self.assertEqual(self.c.get(base + "block/").status_code, 409)
 
     def test_catalog_api_flags_insertable_and_serves_the_preview_image(self):
+        """آزمون: «catalog api flags insertable and serves the preview image»"""
         rec, _ = self.convert()
         rows = [{"id": "acme/hero-one", "title": "Hero One", "detail": True, "usable": True, "license": "mit", "cats": ["hero"], "preview": True, "conv": {"state": "ok", "key": rec["key"]}},
                 {"id": "acme/other", "title": "Other", "detail": True, "usable": False, "license": "no-license", "cats": ["hero"]}]
@@ -562,12 +623,15 @@ class ConvertAndEmbedTests(DataDirMixin, Base):
 
 
 class PipelineTests(DataDirMixin, SimpleTestCase):
+    """مجموعه آزمون‌های «PipelineTests» (7 تست)"""
     HERO = "export function HeroOne(){ return <section className='p-4'><h1>Hi</h1></section> }"
 
     def git_runner(self, lic="MIT License\nPermission is hereby granted, free of charge,\nCopyright (c) 2025 Acme"):
+        """تابعِ کمکیِ آزمون: تابعِ «git runner»"""
         outer = self
 
         def run(cmd, **kw):
+            """تابعِ کمکیِ آزمون: اجرای (متدِ «run»)"""
             args = cmd[1:]
             if args[0] == "clone":
                 dest = Path(args[-1])
@@ -579,20 +643,25 @@ class PipelineTests(DataDirMixin, SimpleTestCase):
         return run
 
     def seed(self):
+        """تابعِ کمکیِ آزمون: بذرگذاری (متدِ «seed»)"""
         c21st.save([{"id": "acme/hero-one", "title": "Hero One", "detail": True, "usable": True, "license": "mit", "cats": ["hero"], "library_id": "acme/acme-ui"},
                     {"id": "acme/no-file", "title": "No File", "detail": True, "usable": True, "license": "mit", "cats": [], "library_id": "acme/acme-ui"},
                     {"id": "acme/closed", "title": "Closed", "detail": True, "usable": False, "license": "no-license", "cats": [], "library_id": "acme/acme-ui"}])
         CR.save_libs({"acme/acme-ui": {"id": "acme/acme-ui", "github": "https://github.com/acme/acme-ui", "detail": True, "component_ids": ["acme/hero-one", "acme/no-file", "acme/closed"]}})
 
     def runner_for(self, node, git):
+        """تابعِ کمکیِ آزمون: تابعِ «runner for»"""
         def runner(cmd, **kw):
+            """تابعِ کمکیِ آزمون: تابعِ «runner»"""
             return git(cmd, **kw) if cmd[0] == "git" else node(cmd, **kw)
         return runner
 
     def page(self):
+        """تابعِ کمکیِ آزمون: تابعِ «page»"""
         return {"/@acme/components/hero-one": SourceTests.PAGE}
 
     def test_licensed_component_with_public_source_is_converted_others_are_not(self):
+        """آزمون: «licensed component with public source is converted others are not»"""
         self.seed()
         node = FakeNode()
         s = session(self.page())
@@ -613,11 +682,13 @@ class PipelineTests(DataDirMixin, SimpleTestCase):
         self.assertEqual((again["converted"], again["failed"]), (0, 0))                            # تمام‌شده‌ها دوباره کار نمی‌شوند
 
     def test_rtl_verdict_reaches_the_catalogue_row_and_a_failure_hides_the_component(self):
+        """آزمون: «rtl verdict reaches the catalogue row and a failure hides the component»"""
         self.seed()
         node = FakeNode()
         key = CV.key_for("acme/hero-one")
 
         def fake_apply(keys, **kw):
+            """تابعِ کمکیِ آزمون: اعمالِ «fake»"""
             rec = CV.load_record(keys[0])
             rec["rtl"] = {"status": "fail"}
             CV.save_record(rec)
@@ -629,6 +700,7 @@ class PipelineTests(DataDirMixin, SimpleTestCase):
         self.assertFalse(c21st.insertable(row))                                                    # سرریز در راست‌به‌چپ ⇒ از «قابلِ درج» بیرون
 
     def test_repo_with_non_open_licence_blocks_every_component(self):
+        """آزمون: «repo with non open licence blocks every component»"""
         self.seed()
         st = PL.run(session=session(self.page()), runner=self.runner_for(FakeNode(), self.git_runner(lic="All rights reserved")), rtl=False)
         self.assertEqual(st["converted"], 0)
@@ -637,6 +709,7 @@ class PipelineTests(DataDirMixin, SimpleTestCase):
         self.assertEqual(CV.load_index(), {})
 
     def test_failures_are_recorded_and_retried_only_after_a_week(self):
+        """آزمون: «failures are recorded and retried only after a week»"""
         self.seed()
         st = PL.run(session=session(self.page()), runner=self.runner_for(FakeNode(ok=False, error="cannot resolve @/x"), self.git_runner()), rtl=False)
         self.assertEqual(st["failed"], 1)
@@ -647,6 +720,7 @@ class PipelineTests(DataDirMixin, SimpleTestCase):
         self.assertEqual([r["id"] for r in PL._candidates({r["id"]: r for r in c21st.load()}, CR.load_libs()["acme/acme-ui"], later)], ["acme/hero-one"])
 
     def test_clone_failure_is_recorded_and_bad_urls_are_refused(self):
+        """آزمون: «clone failure is recorded and bad urls are refused»"""
         self.seed()
         bad = mock.Mock(returncode=128, stdout="", stderr="fatal: repository not found")
         st = PL.run(session=session(self.page()), runner=self.runner_for(FakeNode(), lambda cmd, **kw: bad), rtl=False)
@@ -658,6 +732,7 @@ class PipelineTests(DataDirMixin, SimpleTestCase):
             PL.clone_repo("https://github.com/a/b;rm -rf", Path(self.tmp) / "y")
 
     def test_pipeline_waits_while_the_crawl_is_writing_the_catalog(self):
+        """آزمون: «pipeline waits while the crawl is writing the catalog»"""
         self.seed()
         c21st._save_state({"running": True, "running_at": time.time()})
         self.assertEqual(PL.run(session=session({}), runner=self.runner_for(FakeNode(), self.git_runner()), rtl=False)["deferred"], "crawl-running")
@@ -666,6 +741,7 @@ class PipelineTests(DataDirMixin, SimpleTestCase):
         self.assertEqual(CR.run_turn(session=session({}), max_seconds=1)["deferred"], "pipeline-running")
 
     def test_api_code_path_converts_after_the_owner_fetched_the_code(self):
+        """آزمون: «api code path converts after the owner fetched the code»"""
         c21st.save([{"id": "acme/hero-one", "title": "Hero One", "detail": True, "usable": True, "license": "mit", "cats": [], "author_name": "Acme", "library": "x"}])
         (c21st.root() / "code").mkdir(parents=True)
         (c21st.root() / "code" / "acme__hero-one.json").write_text(json.dumps({"files": [{"path": "hero-one.tsx", "content": self.HERO}]}), encoding="utf-8")
@@ -678,7 +754,15 @@ class PipelineTests(DataDirMixin, SimpleTestCase):
 
 
 class NodeJobTests(DataDirMixin, Base):
+    """کلاسِ «NodeJobTests»
+
+    متدها: test_payload_robots_and_ingest_of_node_results,
+    test_enqueue_is_durable_routes_only_to_agents_that_advertise_the_kind_and_collect_ingests,
+    test_refresh_hands_the_crawl_to_the_node_when_the_server_cannot_reach_21st_and_collect_keeps_it_filled,
+    test_selftest_passes_only_with_real_page_data.
+    """
     def test_payload_robots_and_ingest_of_node_results(self):
+        """آزمون: «payload robots and ingest of node results»"""
         c21st.save([{"id": "acme/hero-one", "title": "Hero One", "detail": False, "cats": []}])
         pay = ND.build_payload(["acme/hero-one"], ROBOTS_21ST)
         self.assertEqual(pay["urls"], ["https://21st.dev/@acme/components/hero-one"])
@@ -696,6 +780,7 @@ class NodeJobTests(DataDirMixin, Base):
         self.assertEqual(ND.ingest_results(None)["rows"], 0)
 
     def test_enqueue_is_durable_routes_only_to_agents_that_advertise_the_kind_and_collect_ingests(self):
+        """آزمون: «enqueue is durable routes only to agents that advertise the kind and collect ingests»"""
         from apps.compute import services as SV
         from apps.compute.models import ComputeJob, ComputeNode
         c21st.save([{"id": "acme/hero-one", "title": "Hero One", "detail": False, "cats": []}])
@@ -760,6 +845,7 @@ class NodeJobTests(DataDirMixin, Base):
         self.assertEqual(jobs(), 0)
 
     def test_selftest_passes_only_with_real_page_data(self):
+        """آزمون: «selftest passes only with real page data»"""
         from apps.compute.selftests import crawl21 as ST
         good = {"browser": "msedge", "results": [{"id": ST.PROBE, "ok": True, "md": "# Marquee\n- License: mit\n", "page": {"demo": {"code": "import { cn } from 'x'"}}}]}
         self.assertTrue(ST.judge(good)[0])
@@ -780,7 +866,13 @@ class NodeJobTests(DataDirMixin, Base):
 
 
 class AiC21Tests(DataDirMixin, Base):
+    """کلاسِ «AiC21Tests»
+
+    متدها: test_converted_components_reach_the_model_few_and_bounded_and_css_is_attached,
+    test_without_converted_components_the_prompt_is_unchanged.
+    """
     def test_converted_components_reach_the_model_few_and_bounded_and_css_is_attached(self):
+        """آزمون: «converted components reach the model few and bounded and css is attached»"""
         node = FakeNode()
         recs = []
         for i, (cid, title) in enumerate((("acme/hero-one", "Hero One"), ("acme/price-table", "Price Table"), ("acme/third", "Third Thing"), ("acme/fourth", "Fourth Thing"))):
@@ -805,6 +897,7 @@ class AiC21Tests(DataDirMixin, Base):
         self.assertLessEqual(len(json.dumps(small, ensure_ascii=False, separators=(",", ":"))), 2500)
 
     def test_without_converted_components_the_prompt_is_unchanged(self):
+        """آزمون: «without converted components the prompt is unchanged»"""
         p = ai_context.build("ux-vaporwave", "hero", "home")
         self.assertNotIn("c21", p)
         self.assertEqual(p["stats"]["c21"], 0)
@@ -816,6 +909,7 @@ class RealToolchainTests(DataDirMixin, Base):
     (پوشهٔ موقتِ آزمون 0700 ِ root است و کاربرِ nobody به آن نمی‌رسد؛ پس این‌جا بدونِ تغییرِ کاربر؛ قفسِ کامل را sandbox_try / آزمونِ بالا می‌سنجد.)"""
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         p = mock.patch.dict(os.environ, {"NM_C21_RUN_AS": "root"})
         p.start()
@@ -826,6 +920,7 @@ class RealToolchainTests(DataDirMixin, Base):
             "className=\"size-8\" /></motion.section>); }")
 
     def test_real_conversion_is_scoped_rtl_logical_static_and_site_themed(self):
+        """آزمون: «real conversion is scoped rtl logical static and site themed»"""
         rec = CV.convert_bundle("test/real", {"entry": {"path": "Demo.tsx", "code": self.DEMO}, "files": {}, "roots": [], "source": {"kind": "test"}}, meta={"title": "Real", "license": "mit"})
         css, tpl = rec["css"], rec["template"]
         self.assertIn(".%s " % rec["scope"], css)
@@ -844,6 +939,7 @@ class RealToolchainTests(DataDirMixin, Base):
         self.assertLess(len(css), CV.MAX_CSS)
 
     def test_unresolvable_import_is_a_clear_error(self):
+        """آزمون: «unresolvable import is a clear error»"""
         with self.assertRaises(CV.ConvertError) as cm:
             CV.convert_bundle("test/bad", {"entry": {"path": "D.tsx", "code": "import X from '@/components/nothing-here';\nexport default () => <X/>"}, "files": {}, "roots": []})
         self.assertIn("cannot resolve", str(cm.exception))

@@ -42,13 +42,20 @@ def tehran(hour, minute=0, day=0, second=0):
 
 
 class Clock:
+    """کلاسِ «Clock»
+
+    متدها: now, advance.
+    """
     def __init__(self, t):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.t = float(t)
 
     def now(self):
+        """تابعِ کمکیِ آزمون: تابعِ «now»"""
         return self.t
 
     def advance(self, seconds):
+        """تابعِ کمکیِ آزمون: تابعِ «advance»"""
         self.t += seconds
 
 
@@ -56,6 +63,7 @@ class Base(unittest.TestCase):
     """A clean STATE, a private data folder and a fake clock for each test."""
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.tmp = tempfile.mkdtemp(prefix="nm-agent-dl-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.clock = Clock(tehran(12))
@@ -70,6 +78,7 @@ class Base(unittest.TestCase):
             agent.STATE.pop(k, None)
 
         def restore():
+            """تابعِ کمکیِ آزمون: بازیابی (متدِ «restore»)"""
             for k in keep:
                 agent.STATE.pop(k, None)
             agent.STATE.update({k: v for k, v in keep.items() if v is not None})
@@ -82,30 +91,42 @@ class Base(unittest.TestCase):
         self.addCleanup(lambda: setattr(agent.SITE_LOG, "buf", []))
 
     def window(self, mode="window", window="02:00-07:00"):
+        """تابعِ کمکیِ آزمون: تابعِ «window»"""
         agent.STATE["downloads"] = {"mode": mode, "window": window}
 
 
 # ───────────────────────────────────────────── the window maths
 
 class WindowMathTests(Base):
+    """کلاسِ «WindowMathTests»
+
+    متدها: test_parse, test_inside_and_outside, test_a_window_that_crosses_midnight,
+    test_seconds_until_the_window_opens, test_the_offset_is_fixed_no_daylight_saving,
+    test_the_window_only_applies_in_window_mode_or_when_a_job_carries_its_own,
+    test_the_sites_clock_is_this_computers_clock_plus_the_skew, test_persian_clock_text.
+    """
     def test_parse(self):
+        """آزمون: «parse»"""
         self.assertEqual(agent.parse_window("02:00-07:00"), (120, 420))
         self.assertEqual(agent.parse_window(" 2:30 - 7:05 ".replace(" ", "")), (150, 425))
         for bad in ("", None, "07:00-07:00", "25:00-07:00", "02:00", "a-b", "02:00-07:61", "-"):
             self.assertIsNone(agent.parse_window(bad), repr(bad))
 
     def test_inside_and_outside(self):
+        """آزمون: «inside and outside»"""
         w = "02:00-07:00"
         for hour, minute, want in ((1, 59, False), (2, 0, True), (4, 30, True), (6, 59, True), (7, 0, False), (12, 0, False), (23, 59, False)):
             self.assertEqual(agent.in_window(w, tehran(hour, minute)), want, "%02d:%02d" % (hour, minute))
 
     def test_a_window_that_crosses_midnight(self):
+        """آزمون: «a window that crosses midnight»"""
         w = "22:00-04:00"
         for hour, minute, want in ((21, 59, False), (22, 0, True), (23, 59, True), (0, 0, True), (3, 59, True), (4, 0, False), (12, 0, False)):
             self.assertEqual(agent.in_window(w, tehran(hour, minute)), want, "%02d:%02d" % (hour, minute))
         self.assertEqual(agent.seconds_to_window(w, tehran(12)), 10 * 3600)
 
     def test_seconds_until_the_window_opens(self):
+        """آزمون: «seconds until the window opens»"""
         w = "02:00-07:00"
         self.assertEqual(agent.seconds_to_window(w, tehran(1)), 3600)
         self.assertEqual(agent.seconds_to_window(w, tehran(1, 59, second=30)), 30)
@@ -115,6 +136,7 @@ class WindowMathTests(Base):
         self.assertEqual(agent.seconds_to_window("", tehran(12)), 0)
 
     def test_the_offset_is_fixed_no_daylight_saving(self):
+        """آزمون: «the offset is fixed no daylight saving»"""
         summer = calendar.timegm((2026, 7, 1, 10, 0, 0))          # 10:00 UTC = 13:30 in Tehran, in July as in November
         self.assertTrue(agent.in_window("13:00-14:00", summer))
         self.assertFalse(agent.in_window("14:00-15:00", summer))
@@ -123,6 +145,7 @@ class WindowMathTests(Base):
         self.assertEqual(agent.hhmm_tehran(summer), "13:30")
 
     def test_the_window_only_applies_in_window_mode_or_when_a_job_carries_its_own(self):
+        """آزمون: «the window only applies in window mode or when a job carries its own»"""
         self.assertTrue(agent.download_allowed(tehran(12)), "no settings at all = any time")
         self.window("now")
         self.assertTrue(agent.download_allowed(tehran(12)), "mode now ignores the saved window")
@@ -136,6 +159,7 @@ class WindowMathTests(Base):
         self.assertEqual(agent.seconds_until_window(tehran(12), window="13:00-14:00"), 3600)
 
     def test_the_sites_clock_is_this_computers_clock_plus_the_skew(self):
+        """آزمون: «the sites clock is this computers clock plus the skew»"""
         self.window()
         with mock.patch.object(agent, "_now", self.real_now), mock.patch.object(agent.time, "time", lambda: tehran(12)):
             self.assertEqual(agent._now(), tehran(12))
@@ -145,6 +169,7 @@ class WindowMathTests(Base):
             self.assertTrue(agent.download_allowed())
 
     def test_persian_clock_text(self):
+        """آزمون: «persian clock text»"""
         now = tehran(12)
         self.assertEqual(agent.fa_clock(tehran(15, 30), now), "امروز ۱۵:۳۰")
         self.assertEqual(agent.fa_clock(tehran(2, 0, day=1), now), "فردا ۰۲:۰۰")
@@ -154,7 +179,18 @@ class WindowMathTests(Base):
 # ───────────────────────────────────────────── what the site says
 
 class ControlTests(Base):
+    """کلاسِ «ControlTests»
+
+    متدها: setUp, answer, test_the_answer_is_stored_and_saved,
+    test_an_agent_restarted_while_the_site_is_unreachable_still_knows_the_window,
+    test_a_missing_or_broken_file_is_ignored,
+    test_an_older_site_sends_nothing_and_the_saved_settings_stay,
+    test_a_broken_window_in_the_answer_falls_back_to_the_default,
+    test_the_file_is_written_once_per_change, test_the_sites_clock_corrects_a_wrong_pc_clock,
+    test_version_banner_and_title (+1).
+    """
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         agent.FIRST_CONTROL.clear()
         self.addCleanup(agent.FIRST_CONTROL.set)         # later tests must never wait for a first answer
@@ -164,6 +200,7 @@ class ControlTests(Base):
         self.addCleanup(p.stop)
 
     def answer(self, mode="window", window="02:00-07:00", server_time=None, version="2.60"):
+        """تابعِ کمکیِ آزمون: پاسخ (متدِ «answer»)"""
         r = {"ok": True, "downloads": {"mode": mode, "window": window, "tz_offset_min": 210,
                                        "server_time": server_time or datetime.fromtimestamp(self.clock.t, timezone.utc).isoformat()}}
         if version:
@@ -171,6 +208,7 @@ class ControlTests(Base):
         return r
 
     def test_the_answer_is_stored_and_saved(self):
+        """آزمون: «the answer is stored and saved»"""
         agent.absorb_control(self.answer())
         self.assertEqual(agent.STATE["downloads"], {"mode": "window", "window": "02:00-07:00"})
         self.assertEqual(agent.STATE["site_version"], "2.60")
@@ -180,6 +218,7 @@ class ControlTests(Base):
         self.assertFalse(agent.download_allowed(tehran(12)))
 
     def test_an_agent_restarted_while_the_site_is_unreachable_still_knows_the_window(self):
+        """آزمون: «an agent restarted while the site is unreachable still knows the window»"""
         agent.absorb_control(self.answer(window="01:30-05:00"))
         agent.STATE.pop("downloads")                                       # a new process: nothing in memory
         self.assertEqual(agent.load_download_settings(), {"mode": "window", "window": "01:30-05:00"})
@@ -187,6 +226,7 @@ class ControlTests(Base):
         self.assertTrue(agent.download_allowed(tehran(2)))
 
     def test_a_missing_or_broken_file_is_ignored(self):
+        """آزمون: «a missing or broken file is ignored»"""
         self.assertIsNone(agent.load_download_settings())
         os.makedirs(agent.DATA, exist_ok=True)
         open(agent.window_file(), "w").write("{not json")
@@ -194,6 +234,7 @@ class ControlTests(Base):
         self.assertTrue(agent.download_allowed(tehran(12)))
 
     def test_an_older_site_sends_nothing_and_the_saved_settings_stay(self):
+        """آزمون: «an older site sends nothing and the saved settings stay»"""
         agent.absorb_control(self.answer())
         agent.absorb_control({"ok": True, "desired": {}, "auto_switch": True})
         self.assertEqual(agent.STATE["downloads"]["mode"], "window")
@@ -202,12 +243,14 @@ class ControlTests(Base):
         self.assertEqual(agent.STATE["downloads"]["mode"], "window")
 
     def test_a_broken_window_in_the_answer_falls_back_to_the_default(self):
+        """آزمون: «a broken window in the answer falls back to the default»"""
         agent.absorb_control(self.answer(window="garbage"))
         self.assertEqual(agent.STATE["downloads"]["window"], agent.DEFAULT_WINDOW)
         agent.absorb_control(self.answer(mode="whatever"))
         self.assertEqual(agent.STATE["downloads"]["mode"], "now")
 
     def test_the_file_is_written_once_per_change(self):
+        """آزمون: «the file is written once per change»"""
         agent.absorb_control(self.answer())
         os.utime(agent.window_file(), (1, 1))
         agent.absorb_control(self.answer())
@@ -216,6 +259,7 @@ class ControlTests(Base):
         self.assertGreater(os.stat(agent.window_file()).st_mtime, 1)
 
     def test_the_sites_clock_corrects_a_wrong_pc_clock(self):
+        """آزمون: «the sites clock corrects a wrong pc clock»"""
         real = time.time()
         site = datetime.fromtimestamp(real + 5 * 3600, timezone.utc).isoformat()       # the PC is 5 h behind
         agent.absorb_control(self.answer(server_time=site))
@@ -227,6 +271,7 @@ class ControlTests(Base):
         self.assertAlmostEqual(agent.STATE["clock_skew_s"], 60, delta=5)
 
     def test_version_banner_and_title(self):
+        """آزمون: «version banner and title»"""
         self.assertEqual(agent.banner_text(), "NMarketing processing node v%s" % agent.VERSION)
         agent.absorb_control(self.answer(version="2.60"))
         self.assertEqual(agent.banner_text(), "NMarketing processing node v%s (site v2.60)" % agent.VERSION)
@@ -236,13 +281,16 @@ class ControlTests(Base):
         self.assertTrue(all(ord(ch) < 128 for _lvl, msg in self.lines for ch in msg), "the console stays ASCII")
 
     def test_first_answer_event_and_waiting_for_it(self):
+        """آزمون: «first answer event and waiting for it»"""
         self.assertFalse(agent.wait_first_control(0.01))
         agent.absorb_control({"ok": True})
         self.assertTrue(agent.wait_first_control(0.01))
 
 
 class ConsoleTitleTests(unittest.TestCase):
+    """مجموعه آزمون‌های «ConsoleTitleTests» (2 تست)"""
     def test_title_only_on_windows_and_never_raises(self):
+        """آزمون: «title only on windows and never raises»"""
         with mock.patch.object(sys, "platform", "linux"):
             self.assertFalse(agent.set_console_title("x"))
         calls = []
@@ -258,6 +306,7 @@ class ConsoleTitleTests(unittest.TestCase):
             self.assertFalse(agent.set_console_title("x"))
 
     def test_version_flag_prints_the_banner(self):
+        """آزمون: «version flag prints the banner»"""
         env = dict(os.environ, NM_DATA=tempfile.mkdtemp(prefix="nm-ver-"), PYTHONIOENCODING="utf-8")
         out = subprocess.run([sys.executable, os.path.join(os.path.dirname(HERE), "agent.py"), "--version"], capture_output=True,
                              text=True, timeout=60, env=env)
@@ -269,31 +318,53 @@ class ConsoleTitleTests(unittest.TestCase):
 # ───────────────────────────────────────────── the background model download
 
 class FakeProc:
+    """کلاسِ «FakeProc»
+
+    متدها: poll, returncode, terminate, kill, wait.
+    """
     made = []
 
     def __init__(self, cmd, **kw):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.cmd, self.pid, self.code, self.terminated = cmd, 700 + len(FakeProc.made), None, False
         FakeProc.made.append(self)
 
     def poll(self):
+        """تابعِ کمکیِ آزمون: پایشِ دوره‌ای (متدِ «poll»)"""
         return self.code
 
     @property
     def returncode(self):
+        """ویژگیِ محاسبه‌شدهٔ «returncode» (بدونِ پرانتز خوانده می‌شود)"""
         return self.code
 
     def terminate(self):
+        """تابعِ کمکیِ آزمون: تابعِ «terminate»"""
         self.terminated, self.code = True, -15
 
     def kill(self):
+        """تابعِ کمکیِ آزمون: تابعِ «kill»"""
         self.code = -9
 
     def wait(self, timeout=None):
+        """تابعِ کمکیِ آزمون: انتظار (متدِ «wait»)"""
         return self.code
 
 
 class DownloadManagerTests(Base):
+    """کلاسِ «DownloadManagerTests»
+
+    متدها: setUp, test_outside_the_window_a_request_waits_and_the_panel_is_told,
+    test_it_starts_by_itself_when_the_window_opens,
+    test_inside_the_window_it_starts_at_once_as_before, test_no_window_set_nothing_changes,
+    test_a_run_is_paused_cleanly_when_the_window_closes_and_resumes_by_itself,
+    test_a_job_that_says_now_is_not_held_by_the_global_window,
+    test_a_job_with_its_own_window_follows_it,
+    test_a_finished_run_in_the_window_still_works_as_before,
+    test_a_real_failure_keeps_the_hourly_retry_but_the_retry_waits_for_the_window (+2).
+    """
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         FakeProc.made = []
         os.makedirs(agent.LOGS, exist_ok=True)
@@ -308,6 +379,7 @@ class DownloadManagerTests(Base):
         self.addCleanup(p.stop)
 
         def fake_run(cmd, *a, **kw):                      # the Windows way to stop a process tree
+            """تابعِ کمکیِ آزمون: اجرایِ «fake» — یادداشتِ کد: the Windows way to stop a process tree"""
             if cmd and cmd[0] == "taskkill":
                 for proc in FakeProc.made:
                     if str(proc.pid) in cmd:
@@ -320,6 +392,7 @@ class DownloadManagerTests(Base):
         self.dm.refresh = lambda force=False: None
 
     def test_outside_the_window_a_request_waits_and_the_panel_is_told(self):
+        """آزمون: «outside the window a request waits and the panel is told»"""
         self.window()
         self.assertEqual(self.dm.start(None, "found missing at start-up"), "waiting")
         self.assertEqual(FakeProc.made, [], "no process is started outside the window")
@@ -334,6 +407,7 @@ class DownloadManagerTests(Base):
         self.assertTrue(all(ord(ch) < 128 for _l, m in self.lines for ch in m), "console lines stay ASCII")
 
     def test_it_starts_by_itself_when_the_window_opens(self):
+        """آزمون: «it starts by itself when the window opens»"""
         self.window()
         self.dm.start(["fun-inp"], "asked from the panel")
         self.dm.poll()
@@ -350,6 +424,7 @@ class DownloadManagerTests(Base):
         self.assertTrue(self.dm.running())
 
     def test_inside_the_window_it_starts_at_once_as_before(self):
+        """آزمون: «inside the window it starts at once as before»"""
         self.window()
         self.clock.t = tehran(3)
         self.assertEqual(self.dm.start(None), "started")
@@ -357,11 +432,13 @@ class DownloadManagerTests(Base):
         self.assertEqual(len(FakeProc.made), 1)
 
     def test_no_window_set_nothing_changes(self):
+        """آزمون: «no window set nothing changes»"""
         self.assertEqual(self.dm.start(None), "started")
         self.dm.poll()
         self.assertIsNone(FakeProc.made[0].poll())
 
     def test_a_run_is_paused_cleanly_when_the_window_closes_and_resumes_by_itself(self):
+        """آزمون: «a run is paused cleanly when the window closes and resumes by itself»"""
         self.window()
         self.clock.t = tehran(5)
         self.dm.start(["moss-tts", "fun-inp"], "asked from the panel")
@@ -390,6 +467,7 @@ class DownloadManagerTests(Base):
         self.assertIsNone(self.dm.caps().get("waiting"))
 
     def test_a_job_that_says_now_is_not_held_by_the_global_window(self):
+        """آزمون: «a job that says now is not held by the global window»"""
         self.window()
         self.assertEqual(self.dm.start(["fun-inp"], "asked from the panel", window=""), "started")
         self.dm.poll()
@@ -397,6 +475,7 @@ class DownloadManagerTests(Base):
         self.assertEqual(self.dm.run_window, "")
 
     def test_a_job_with_its_own_window_follows_it(self):
+        """آزمون: «a job with its own window follows it»"""
         self.window("now")
         self.clock.t = tehran(12)
         self.assertEqual(self.dm.start(["fun-inp"], "asked from the panel", window="13:00-14:00"), "waiting")
@@ -408,6 +487,7 @@ class DownloadManagerTests(Base):
         self.assertIsNotNone(FakeProc.made[0].poll(), "stopped when its own window closed")
 
     def test_a_finished_run_in_the_window_still_works_as_before(self):
+        """آزمون: «a finished run in the window still works as before»"""
         self.window()
         self.clock.t = tehran(3)
         self.dm.start(None)
@@ -418,6 +498,7 @@ class DownloadManagerTests(Base):
         self.assertTrue(any("download finished" in m for _l, m in self.lines))
 
     def test_a_real_failure_keeps_the_hourly_retry_but_the_retry_waits_for_the_window(self):
+        """آزمون: «a real failure keeps the hourly retry but the retry waits for the window»"""
         self.window()
         self.clock.t = tehran(3)
         self.dm.start(None)
@@ -436,6 +517,7 @@ class DownloadManagerTests(Base):
         self.assertEqual(len(FakeProc.made), 2)
 
     def test_a_job_is_told_to_try_again_while_its_model_waits_for_the_window(self):
+        """آزمون: «a job is told to try again while its model waits for the window»"""
         self.window()
         self.dm.start(["moss-tts"], "asked from the panel")
         self.assertTrue(self.dm.waiting_for("moss-tts"))
@@ -451,6 +533,7 @@ class DownloadManagerTests(Base):
         self.assertTrue(ctx.exception.retryable)
 
     def test_the_panel_job_passes_its_own_window_to_the_manager(self):
+        """آزمون: «the panel job passes its own window to the manager»"""
         fake = mock.Mock()
         fake.start.return_value = "started"
         fake.caps.return_value = {}
@@ -468,12 +551,25 @@ class DownloadManagerTests(Base):
 # ───────────────────────────────────────────── editors and the start-up setup
 
 class EditorTests(Base):
+    """کلاسِ «EditorTests»
+
+    متدها: run_editor, test_background_editor_download_waits_outside_the_window,
+    test_a_job_that_needs_the_editor_is_never_delayed,
+    test_background_editor_inside_the_window_downloads,
+    test_ffmpeg_and_voice_models_of_a_built_editor_wait_too,
+    test_the_optional_photo_upscaler_is_skipped_not_deferred,
+    test_no_window_means_nothing_is_deferred, make_manager,
+    test_the_panel_started_service_does_not_block_the_main_loop_for_a_download,
+    test_apply_marks_the_panels_start_as_background_and_a_job_start_is_not.
+    """
     def run_editor(self, key, background, published=False, ffmpeg=False, voice=True, photo_model=False):
+        """تابعِ کمکیِ آزمون: اجرایِ «editor»"""
         fetched, built = [], []
         os.makedirs(os.path.join(self.tmp, "tools", "PersianAiKit", agent.KIT_DIRS[key], "src"), exist_ok=True)
         state = {"published": published}
 
         def fetch(name, tick=None):
+            """تابعِ کمکیِ آزمون: دریافت (متدِ «fetch»)"""
             fetched.append(name)
             state["published"] = True
             return 1
@@ -489,6 +585,7 @@ class EditorTests(Base):
         return fetched, built, err
 
     def test_background_editor_download_waits_outside_the_window(self):
+        """آزمون: «background editor download waits outside the window»"""
         self.window()
         fetched, _built, err = self.run_editor("voice", background=True)
         self.assertIsInstance(err, agent.DownloadDeferred)
@@ -496,12 +593,14 @@ class EditorTests(Base):
         self.assertIn("download window", str(err))
 
     def test_a_job_that_needs_the_editor_is_never_delayed(self):
+        """آزمون: «a job that needs the editor is never delayed»"""
         self.window()
         fetched, _built, err = self.run_editor("voice", background=False)
         self.assertIsNone(err)
         self.assertEqual(fetched, [agent.KIT_APP_PACK["voice"]])
 
     def test_background_editor_inside_the_window_downloads(self):
+        """آزمون: «background editor inside the window downloads»"""
         self.window()
         self.clock.t = tehran(3)
         fetched, _built, err = self.run_editor("voice", background=True)
@@ -509,6 +608,7 @@ class EditorTests(Base):
         self.assertEqual(fetched, [agent.KIT_APP_PACK["voice"]])
 
     def test_ffmpeg_and_voice_models_of_a_built_editor_wait_too(self):
+        """آزمون: «ffmpeg and voice models of a built editor wait too»"""
         self.window()
         fetched, _b, err = self.run_editor("video", background=True, published=True, ffmpeg=False)
         self.assertIsInstance(err, agent.DownloadDeferred)
@@ -520,6 +620,7 @@ class EditorTests(Base):
         self.assertEqual(fetched, ["kit-ffmpeg.zip"], "a job gets its ffmpeg at once")
 
     def test_the_optional_photo_upscaler_is_skipped_not_deferred(self):
+        """آزمون: «the optional photo upscaler is skipped not deferred»"""
         self.window()
         fetched, _b, err = self.run_editor("photo", background=True, published=True)
         self.assertIsNone(err, "the built photo editor can start without its optional model")
@@ -528,11 +629,13 @@ class EditorTests(Base):
         self.assertEqual(fetched, ["kit-models-photo.zip"])
 
     def test_no_window_means_nothing_is_deferred(self):
+        """آزمون: «no window means nothing is deferred»"""
         fetched, _b, err = self.run_editor("voice", background=True)
         self.assertIsNone(err)
         self.assertEqual(fetched, [agent.KIT_APP_PACK["voice"]])
 
     def make_manager(self):
+        """تابعِ کمکیِ آزمون: ساختنِ «manager»"""
         with mock.patch.object(agent, "find_comfy_start", lambda: None):
             m = agent.ServiceManager()
         m.running = lambda key: False
@@ -540,6 +643,7 @@ class EditorTests(Base):
         return m
 
     def test_the_panel_started_service_does_not_block_the_main_loop_for_a_download(self):
+        """آزمون: «the panel started service does not block the main loop for a download»"""
         self.window()
         m = self.make_manager()
         os.makedirs(os.path.join(self.tmp, "tools", "PersianAiKit", "Video", "src"), exist_ok=True)
@@ -552,6 +656,7 @@ class EditorTests(Base):
         self.assertFalse(any(lvl == "ERROR" for lvl, _m in self.lines))
 
     def test_apply_marks_the_panels_start_as_background_and_a_job_start_is_not(self):
+        """آزمون: «apply marks the panels start as background and a job start is not»"""
         m = self.make_manager()
         calls = []
         m.start = lambda key, wait=True, tick=None, background=False: calls.append((key, background)) or True
@@ -567,7 +672,16 @@ class EditorTests(Base):
 
 
 class BackgroundSetupTests(Base):
+    """کلاسِ «BackgroundSetupTests»
+
+    متدها: setUp, fake_editor,
+    test_it_waits_for_the_first_answer_then_defers_outside_the_window_and_finishes_inside_it,
+    test_no_window_it_behaves_as_before,
+    test_a_setting_that_changes_to_now_releases_the_waiting_editor,
+    test_a_broken_editor_does_not_stop_the_download.
+    """
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         self.events = []
         self.dl = mock.Mock()
@@ -582,16 +696,19 @@ class BackgroundSetupTests(Base):
             self.addCleanup(p.stop)
 
     def fake_editor(self, key, tick=None, background=False):
+        """تابعِ کمکیِ آزمون: تابعِ «fake editor»"""
         self.events.append(("editor", key, background, agent.download_allowed()))
         if background and not agent.download_allowed():
             raise agent.DownloadDeferred("%s editor: waits for the download window" % key)
         return True
 
     def test_it_waits_for_the_first_answer_then_defers_outside_the_window_and_finishes_inside_it(self):
+        """آزمون: «it waits for the first answer then defers outside the window and finishes inside it»"""
         self.window()                                                     # 12:00: closed
         slept = []
 
         def sleep(seconds):
+            """تابعِ کمکیِ آزمون: تابعِ «sleep»"""
             slept.append(seconds)
             self.clock.advance(seconds)
         with mock.patch.object(agent, "ensure_editor", self.fake_editor):
@@ -607,6 +724,7 @@ class BackgroundSetupTests(Base):
         self.assertEqual(downloads[0][1][0], None, "the default model set is handed to the manager (it waits by itself)")
 
     def test_no_window_it_behaves_as_before(self):
+        """آزمون: «no window it behaves as before»"""
         slept = []
         with mock.patch.object(agent, "ensure_editor", self.fake_editor):
             agent.background_setup(sleep=slept.append)
@@ -614,16 +732,20 @@ class BackgroundSetupTests(Base):
         self.assertEqual([e[0] for e in self.events], ["first", "editor", "download"])
 
     def test_a_setting_that_changes_to_now_releases_the_waiting_editor(self):
+        """آزمون: «a setting that changes to now releases the waiting editor»"""
         self.window()
 
         def sleep(seconds):
+            """تابعِ کمکیِ آزمون: تابعِ «sleep»"""
             agent.STATE["downloads"] = {"mode": "now", "window": "02:00-07:00"}      # the owner changed the setting meanwhile
         with mock.patch.object(agent, "ensure_editor", self.fake_editor):
             agent.background_setup(sleep=sleep)
         self.assertTrue([e for e in self.events if e[0] == "editor"][-1][3])
 
     def test_a_broken_editor_does_not_stop_the_download(self):
+        """آزمون: «a broken editor does not stop the download»"""
         def boom(key, tick=None, background=False):
+            """تابعِ کمکیِ آزمون: تابعِ «boom»"""
             raise RuntimeError("dotnet exploded")
         with mock.patch.object(agent, "ensure_editor", boom):
             agent.background_setup(sleep=lambda s: None)
@@ -634,8 +756,18 @@ class BackgroundSetupTests(Base):
 # ───────────────────────────────────────────── ollama.pull inside the job
 
 class PullWindowTests(Base):
+    """کلاسِ «PullWindowTests»
+
+    متدها: setUpClass, tearDownClass, setUp, job, progress,
+    test_a_pull_for_the_night_waits_keeping_its_lease_alive_then_downloads,
+    test_the_global_window_holds_a_pull_without_its_own_window,
+    test_a_job_that_says_now_downloads_at_once_even_in_a_closed_window,
+    test_an_old_site_without_window_in_the_payload_downloads_now,
+    test_the_window_closing_mid_pull_stops_the_stream_and_continues_in_the_next_window (+2).
+    """
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌بارهٔ کلاسِ آزمون"""
         cls.srv = ThreadingHTTPServer(("127.0.0.1", 0), OllamaHandler)
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
         cls._old_url = os.environ.get("NM_OLLAMA_URL")
@@ -643,6 +775,7 @@ class PullWindowTests(Base):
 
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌بارهٔ کلاسِ آزمون"""
         cls.srv.shutdown()
         if cls._old_url is None:
             os.environ.pop("NM_OLLAMA_URL", None)
@@ -650,6 +783,7 @@ class PullWindowTests(Base):
             os.environ["NM_OLLAMA_URL"] = cls._old_url
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         OL.reset()
         os.environ["NM_PULL_REPORT_S"] = "0"
@@ -659,6 +793,7 @@ class PullWindowTests(Base):
         self.lock_free_while_waiting = []
 
         def sleep(seconds):
+            """تابعِ کمکیِ آزمون: تابعِ «sleep»"""
             self.slept.append(seconds)
             self.lock_free_while_waiting.append(not agent.PULL_LOCK.locked())
             self.clock.advance(seconds)
@@ -670,6 +805,7 @@ class PullWindowTests(Base):
         self.addCleanup(p.stop)
 
     def job(self, site=None, **payload):
+        """تابعِ کمکیِ آزمون: تابعِ «job»"""
         site = site or PullSite()
         body = {"tag": "gemma3:12b", "expected_bytes": TOTAL + 100, **payload}
         site.payload = body
@@ -678,9 +814,11 @@ class PullWindowTests(Base):
         return j, site
 
     def progress(self, site):
+        """تابعِ کمکیِ آزمون: تابعِ «progress»"""
         return [d for p, d in site.posts if p.endswith("/progress/") and d]
 
     def test_a_pull_for_the_night_waits_keeping_its_lease_alive_then_downloads(self):
+        """آزمون: «a pull for the night waits keeping its lease alive then downloads»"""
         self.clock.t = tehran(1, 0)
         j, site = self.job(window="02:00-07:00")
         meta = agent.h_ollama_pull(j)
@@ -697,6 +835,7 @@ class PullWindowTests(Base):
         self.assertEqual(len(OL.pulls), 1)
 
     def test_the_global_window_holds_a_pull_without_its_own_window(self):
+        """آزمون: «the global window holds a pull without its own window»"""
         self.window()
         self.clock.t = tehran(12)
         j, site = self.job()
@@ -704,6 +843,7 @@ class PullWindowTests(Base):
         self.assertEqual(sum(self.slept), 14 * 3600)
 
     def test_a_job_that_says_now_downloads_at_once_even_in_a_closed_window(self):
+        """آزمون: «a job that says now downloads at once even in a closed window»"""
         self.window()
         self.clock.t = tehran(12)
         j, site = self.job(window="")
@@ -712,15 +852,20 @@ class PullWindowTests(Base):
         self.assertIn("gemma3:12b", OL.models)
 
     def test_an_old_site_without_window_in_the_payload_downloads_now(self):
+        """آزمون: «an old site without window in the payload downloads now»"""
         self.clock.t = tehran(12)
         j, _site = self.job()
         agent.h_ollama_pull(j)
         self.assertEqual(self.slept, [])
 
     def test_the_window_closing_mid_pull_stops_the_stream_and_continues_in_the_next_window(self):
+        """آزمون: «the window closing mid pull stops the stream and continues in the next window»"""
         ticks = {"n": 0}
 
         def moving_clock():                      # 06:59:50, and every look at the clock costs 3 s
+            """تابعِ کمکیِ آزمون: تابعِ «moving clock» — یادداشتِ کد: 06:59:50, and every look at the clock
+            costs 3 s
+            """
             if not self.slept:
                 ticks["n"] += 1
                 return tehran(6, 59, second=50) + 3 * ticks["n"]
@@ -743,6 +888,7 @@ class PullWindowTests(Base):
         self.assertEqual(dones, sorted(dones), "bytes reported never went backwards")
 
     def test_cancel_while_waiting_for_the_window_ends_the_job_and_frees_the_line(self):
+        """آزمون: «cancel while waiting for the window ends the job and frees the line»"""
         self.clock.t = tehran(12)
         j, site = self.job(site=PullSite(cancel_after=4), window="02:00-07:00")
         with self.assertRaises(agent.Cancelled):
@@ -751,6 +897,7 @@ class PullWindowTests(Base):
         self.assertFalse(agent.PULL_LOCK.locked())
 
     def test_the_progress_message_is_persian_and_the_console_line_is_not(self):
+        """آزمون: «the progress message is persian and the console line is not»"""
         self.clock.t = tehran(12)
         j, site = self.job(window="13:00-14:00")
         agent.h_ollama_pull(j)
@@ -763,14 +910,21 @@ class PullWindowTests(Base):
 # ───────────────────────────────────────────── the durable queue: finish / upload / old folders
 
 class SiteDown(Exception):
+    """استثناءِ «SiteDown»"""
     pass
 
 
 class FlakySite:
+    """کلاسِ «FlakySite»
+
+    متدها: post.
+    """
     def __init__(self, fail=0, error=None):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.fail, self.error, self.calls = fail, error, 0
 
     def post(self, path, data=None, timeout=60):
+        """تابعِ کمکیِ آزمون: ارسال (متدِ «post»)"""
         self.calls += 1
         if self.calls <= self.fail:
             raise self.error or agent.SiteError("site unreachable (http://x): timed out")
@@ -778,10 +932,22 @@ class FlakySite:
 
 
 class RobustnessTests(Base):
+    """کلاسِ «RobustnessTests»
+
+    متدها: job, test_finish_waits_for_a_short_outage_and_succeeds,
+    test_finish_gives_up_after_about_five_minutes, test_a_short_patience_is_honoured,
+    test_a_job_the_site_gave_away_is_not_retried,
+    test_a_refusal_or_a_rejected_token_is_not_retried_but_a_5xx_is,
+    test_upload_is_patient_with_growing_waits,
+    test_upload_gives_up_after_eight_tries_and_a_rejection_at_once,
+    test_the_sweep_removes_only_old_job_folders.
+    """
     def job(self, site):
+        """تابعِ کمکیِ آزمون: تابعِ «job»"""
         return agent.Job(site, {"uid": "f0000001", "kind": "echo", "payload": {}})
 
     def test_finish_waits_for_a_short_outage_and_succeeds(self):
+        """آزمون: «finish waits for a short outage and succeeds»"""
         site = FlakySite(fail=4)
         sleeps = []
         self.job(site).finish(True, meta={"x": 1}, sleep=sleeps.append)
@@ -789,6 +955,7 @@ class RobustnessTests(Base):
         self.assertEqual(sleeps, [2.0, 4.0, 8.0, 16.0], "growing waits")
 
     def test_finish_gives_up_after_about_five_minutes(self):
+        """آزمون: «finish gives up after about five minutes»"""
         site = FlakySite(fail=10 ** 6)
         sleeps = []
         with self.assertRaises(agent.SiteError):
@@ -798,6 +965,7 @@ class RobustnessTests(Base):
         self.assertEqual(site.calls, len(sleeps) + 1)
 
     def test_a_short_patience_is_honoured(self):
+        """آزمون: «a short patience is honoured»"""
         site = FlakySite(fail=10 ** 6)
         sleeps = []
         with self.assertRaises(agent.SiteError):
@@ -805,6 +973,7 @@ class RobustnessTests(Base):
         self.assertEqual(sum(sleeps), 10.0)
 
     def test_a_job_the_site_gave_away_is_not_retried(self):
+        """آزمون: «a job the site gave away is not retried»"""
         site = FlakySite(fail=5, error=agent.JobLost("403"))
         sleeps = []
         with self.assertRaises(agent.JobLost):
@@ -812,6 +981,7 @@ class RobustnessTests(Base):
         self.assertEqual((site.calls, sleeps), (1, []))
 
     def test_a_refusal_or_a_rejected_token_is_not_retried_but_a_5xx_is(self):
+        """آزمون: «a refusal or a rejected token is not retried but a 5 xx is»"""
         for error, retried in ((agent.SiteError("POST /x -> HTTP 400 bad"), False),
                                (agent.SiteError("site rejected the node token (HTTP 401)."), False),
                                (agent.SiteError("POST /x -> HTTP 503 busy"), True)):
@@ -824,10 +994,12 @@ class RobustnessTests(Base):
             self.assertEqual(bool(sleeps), retried, str(error))
 
     def test_upload_is_patient_with_growing_waits(self):
+        """آزمون: «upload is patient with growing waits»"""
         s = agent.Site("http://x", "tok")
         attempts = []
 
         def req(method, path, data=None, headers=None, timeout=60, raw=False):
+            """تابعِ کمکیِ آزمون: تابعِ «req»"""
             attempts.append(path)
             if len(attempts) < 8:
                 raise agent.SiteError("site unreachable (http://x): reset")
@@ -840,6 +1012,7 @@ class RobustnessTests(Base):
         self.assertEqual(sleeps, [5, 10, 20, 40, 60, 60, 60])
 
     def test_upload_gives_up_after_eight_tries_and_a_rejection_at_once(self):
+        """آزمون: «upload gives up after eight tries and a rejection at once»"""
         s = agent.Site("http://x", "tok")
         s._req = mock.Mock(side_effect=agent.SiteError("site unreachable (http://x): reset"))
         sleeps = []
@@ -858,6 +1031,7 @@ class RobustnessTests(Base):
         self.assertEqual(s._req.call_count, 1)
 
     def test_the_sweep_removes_only_old_job_folders(self):
+        """آزمون: «the sweep removes only old job folders»"""
         work = agent.WORK
         os.makedirs(work)
         now = time.time()
@@ -886,18 +1060,29 @@ class RobustnessTests(Base):
 # ───────────────────────────────────────────── numbers for the report page
 
 class NumbersTests(Base):
+    """کلاسِ «NumbersTests»
+
+    متدها: setUp, smi, test_gpu_numbers_and_the_cache,
+    test_a_machine_without_nvidia_smi_stays_silent_and_does_not_ask_again,
+    test_odd_nvidia_smi_output, test_disk_numbers_are_decimal_gb_of_the_data_drive,
+    test_the_heartbeat_carries_them, test_the_models_caps_say_when_a_download_waits.
+    """
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         agent._GPU.update(at=0.0, util=None, temp=None)
         self.addCleanup(agent._GPU.update, at=0.0, util=None, temp=None)
 
     def smi(self, text, calls):
+        """تابعِ کمکیِ آزمون: تابعِ «smi»"""
         def run(cmd, **kw):
+            """تابعِ کمکیِ آزمون: اجرای (متدِ «run»)"""
             calls.append(cmd)
             return subprocess.CompletedProcess(cmd, 0, text, "")
         return run
 
     def test_gpu_numbers_and_the_cache(self):
+        """آزمون: «gpu numbers and the cache»"""
         calls = []
         run, which = self.smi("37, 55\n", calls), lambda name: "/usr/bin/nvidia-smi"
         self.assertEqual(agent.gpu_stats(now=1000.0, run=run, which=which), (37, 55))
@@ -909,6 +1094,7 @@ class NumbersTests(Base):
         self.assertEqual(len(calls2), 1)
 
     def test_a_machine_without_nvidia_smi_stays_silent_and_does_not_ask_again(self):
+        """آزمون: «a machine without nvidia smi stays silent and does not ask again»"""
         asked = []
         which = lambda name: asked.append(name) or None
         self.assertEqual(agent.gpu_stats(now=1000.0, which=which), (None, None))
@@ -916,6 +1102,7 @@ class NumbersTests(Base):
         self.assertEqual(len(asked), 1, "the absence is cached too")
 
     def test_odd_nvidia_smi_output(self):
+        """آزمون: «odd nvidia smi output»"""
         which = lambda name: "nvidia-smi"
         self.assertEqual(agent.gpu_stats(now=1.0, run=self.smi("[N/A], [N/A]\n", []), which=which), (None, None))
         agent._GPU["at"] = 0.0
@@ -923,12 +1110,14 @@ class NumbersTests(Base):
         agent._GPU["at"] = 0.0
 
         def boom(cmd, **kw):
+            """تابعِ کمکیِ آزمون: تابعِ «boom»"""
             raise subprocess.TimeoutExpired(cmd, 10)
         self.assertEqual(agent.gpu_stats(now=200.0, run=boom, which=which), (None, None))
         agent._GPU["at"] = 0.0
         self.assertEqual(agent.gpu_stats(now=300.0, run=self.smi("", []), which=which), (None, None))
 
     def test_disk_numbers_are_decimal_gb_of_the_data_drive(self):
+        """آزمون: «disk numbers are decimal gb of the data drive»"""
         free, total = agent.disk_numbers()
         du = shutil.disk_usage(self.tmp)
         self.assertAlmostEqual(total, round(du.total / 1e9, 1), delta=0.2)
@@ -937,6 +1126,7 @@ class NumbersTests(Base):
             self.assertEqual(agent.disk_numbers(), (None, None))
 
     def test_the_heartbeat_carries_them(self):
+        """آزمون: «the heartbeat carries them»"""
         with mock.patch.object(agent, "listening", lambda *a, **k: False), mock.patch.object(agent, "gpu_names", lambda: []), \
                 mock.patch.object(agent, "gpu_stats", lambda: (41, 63)), \
                 mock.patch.object(agent, "disk_numbers", lambda: (123.4, 500.0)), \
@@ -955,6 +1145,7 @@ class NumbersTests(Base):
             self.assertNotIn(key, caps, "silently absent when it cannot be read")
 
     def test_the_models_caps_say_when_a_download_waits(self):
+        """آزمون: «the models caps say when a download waits»"""
         dm = agent.DownloadManager()
         dm.waiting_info = lambda: {"until": "2026-11-08T22:30:00+00:00", "packages": ["a"], "default": False, "reason": "window"}
         self.assertEqual(dm.caps()["waiting"]["reason"], "window")

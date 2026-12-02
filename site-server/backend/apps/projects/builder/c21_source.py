@@ -94,6 +94,11 @@ def detect_license(repo: Path) -> dict:
 
 
 def is_permissive_spdx(spdx: str) -> bool:
+    """بررسیِ اینکه «permissive spdx» (خروجی True/False)
+
+    ورودی: spdx؛ خروجی: bool.
+    فراخوانی‌شده از: فایل‌های دیگر: projects/builder/c21_pipeline.py؛ آزمون‌ها.
+    """
     return (spdx or "") in ("MIT", "Apache-2.0", "ISC", "BSD-3-Clause", "BSD-2-Clause", "0BSD", "Unlicense")
 
 
@@ -118,6 +123,11 @@ def parse_demo(page_html: str) -> dict:
 
 
 def imports_of(code: str) -> list[str]:
+    """تابعِ «imports of»
+
+    ورودی: code؛ خروجی: list[str].
+    فراخوانی‌شده از: همین فایل: parse_demo؛ فایل‌های دیگر: projects/builder/c21_node.py.
+    """
     out = []
     for m in IMPORT_RE.finditer(code or ""):
         if m.group(1) not in out:

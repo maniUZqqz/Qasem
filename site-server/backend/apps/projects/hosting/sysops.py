@@ -33,71 +33,158 @@ class SysError(Exception):
 
 
 def conf(name, default):
+    """تابعِ «conf»
+
+    ورودی: name, default؛ خروجی: getattr(…).
+    """
     return getattr(settings, name, default)
 
 
 def sites_root():
+    """تابعِ «sites root»
+
+    خروجی: str(…).
+    فراخوانی می‌کند: conf.
+    """
     return str(conf('NM_SITES_ROOT', '/var/www/NM/sites'))
 
 
 def vhost_dir():
+    """تابعِ «vhost dir»
+
+    خروجی: str(…).
+    فراخوانی می‌کند: conf.
+    فراخوانی‌شده از: همین فایل: vhost_path, foreign_server_names.
+    """
     return str(conf('NM_SITES_VHOST_DIR', '/www/server/panel/vhost/nginx'))
 
 
 def unit_dir():
+    """تابعِ «unit dir»
+
+    خروجی: str(…).
+    فراخوانی می‌کند: conf.
+    فراخوانی‌شده از: همین فایل: install_unit, unit_remove, unit_exists.
+    """
     return str(conf('NM_SITES_UNIT_DIR', '/etc/systemd/system'))
 
 
 def webroot():
+    """تابعِ «webroot»
+
+    خروجی: str(…).
+    فراخوانی می‌کند: conf.
+    فراخوانی‌شده از: همین فایل: certbot_issue؛ فایل‌های دیگر: projects/hosting/publisher.py.
+    """
     return str(conf('NM_SITES_WEBROOT', '/var/www/html'))
 
 
 def runtime_python():
+    """تابعِ «runtime python»
+
+    خروجی: os.path.join(…).
+    فراخوانی می‌کند: sites_root.
+    فراخوانی‌شده از: همین فایل: manage, _unit_text؛ فایل‌های دیگر: projects/hosting/publisher.py.
+    """
     return os.path.join(sites_root(), '_runtime', 'venv', 'bin', 'python')
 
 
 # ─────────────────────────────── اعتبارسنجی
 def check_key(key):
+    """بررسیِ «key»
+
+    ورودی: key؛ خروجی: key.
+    خطا: SysError.
+    فراخوانی‌شده از: همین فایل: site_root, user_of, unit_of, lineage_of…؛ فایل‌های دیگر:
+    projects/hosting/publisher.py؛ آزمون‌ها.
+    """
     if not isinstance(key, str) or not KEY_RE.match(key):
         raise SysError('invalid site key: %r' % (key,))
     return key
 
 
 def check_rid(rid):
+    """بررسیِ «rid»
+
+    ورودی: rid؛ خروجی: rid.
+    خطا: SysError.
+    فراخوانی‌شده از: همین فایل: sandbox_run, release_path؛ آزمون‌ها.
+    """
     if not isinstance(rid, str) or not RID_RE.match(rid):
         raise SysError('invalid release id: %r' % (rid,))
     return rid
 
 
 def check_domain(name):
+    """بررسیِ «domain»
+
+    ورودی: name؛ خروجی: name.
+    خطا: SysError.
+    فراخوانی‌شده از: همین فایل: certbot_issue؛ فایل‌های دیگر: projects/hosting/publisher.py؛
+    آزمون‌ها.
+    """
     if not isinstance(name, str) or not DOMAIN_RE.match(name):
         raise SysError('invalid domain: %r' % (name,))
     return name
 
 
 def check_port(port):
+    """بررسیِ «port»
+
+    ورودی: port؛ خروجی: port.
+    خطا: SysError.
+    فراخوانی‌شده از: همین فایل: _socket_text, port_in_use؛ فایل‌های دیگر:
+    projects/hosting/publisher.py؛ آزمون‌ها.
+    """
     if not isinstance(port, int) or not 1024 < port < 65536:
         raise SysError('invalid port: %r' % (port,))
     return port
 
 
 def site_root(key):
+    """تابعِ «site root»
+
+    ورودی: key؛ خروجی: os.path.join(…).
+    فراخوانی می‌کند: sites_root, check_key.
+    """
     return os.path.join(sites_root(), check_key(key))
 
 
 def user_of(key):
+    """تابعِ «user of»
+
+    ورودی: key؛ خروجی: مقدار.
+    فراخوانی می‌کند: check_key.
+    فراخوانی‌شده از: همین فایل: ensure_user, _ids, sandbox_props, purge.
+    """
     return 'nms-' + check_key(key)
 
 
 def unit_of(key):
+    """تابعِ «unit of»
+
+    ورودی: key؛ خروجی: مقدار.
+    فراخوانی می‌کند: check_key.
+    """
     return PREFIX + check_key(key)
 
 
 def lineage_of(key):
+    """تابعِ «lineage of»
+
+    ورودی: key؛ خروجی: مقدار.
+    فراخوانی می‌کند: check_key.
+    فراخوانی‌شده از: همین فایل: certbot_issue, certbot_delete, cert_paths, renew_dry_run؛ آزمون‌ها.
+    """
     return PREFIX + check_key(key)
 
 
 def vhost_path(key):
+    """مسیرِ «vhost»
+
+    ورودی: key؛ خروجی: os.path.join(…).
+    فراخوانی می‌کند: vhost_dir, check_key.
+    """
     return os.path.join(vhost_dir(), PREFIX + check_key(key) + '.conf')
 
 
@@ -119,6 +206,13 @@ def run(cmd, timeout=120, check=True, stdin=None):
 
 @contextmanager
 def _lock(name, blocking=True):
+    """context manager: «lock»
+
+    ورودی: name, blocking=True؛ خروجی: generator.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    خطا: SysError.
+    فراخوانی می‌کند: sites_root.
+    """
     path = os.path.join(sites_root(), '.lock-' + name)
     os.makedirs(sites_root(), exist_ok=True)
     fh = open(path, 'w')
@@ -138,6 +232,12 @@ def site_lock(key):
 
 
 def _atomic_write(path, text, mode=0o644):
+    """نوشتنِ «atomic»
+
+    ورودی: path, text, mode=420.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی‌شده از: همین فایل: write_env, ensure_common, install_unit, write_vhost….
+    """
     folder = os.path.dirname(path)
     fd, tmp = tempfile.mkstemp(dir=folder, prefix='.nm-tmp-', suffix='.tmp')
     try:
@@ -155,6 +255,11 @@ def _atomic_write(path, text, mode=0o644):
 
 # ─────────────────────────────── کاربر و پوشه‌ها
 def ensure_user(key):
+    """اطمینان از وجودِ «user»
+
+    ورودی: key؛ خروجی: name.
+    فراخوانی می‌کند: user_of, run.
+    """
     name = user_of(key)
     code, _ = run(['id', '-u', name], check=False)
     if code != 0:
@@ -164,12 +269,24 @@ def ensure_user(key):
 
 
 def _ids(key):
+    """تابعِ «ids»
+
+    ورودی: key؛ خروجی: tuple(2).
+    فراخوانی می‌کند: user_of.
+    فراخوانی‌شده از: همین فایل: ensure_dirs, open_release_for_build.
+    """
     import pwd
     row = pwd.getpwnam(user_of(key))
     return row.pw_uid, row.pw_gid
 
 
 def ensure_dirs(key):
+    """اطمینان از وجودِ «dirs»
+
+    ورودی: key.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: site_root, _ids.
+    """
     root = site_root(key)
     uid, gid = _ids(key)
     for path, mode, owner in ((root, 0o755, (0, 0)), (root + '/releases', 0o755, (0, 0)), (root + '/shared', 0o755, (0, 0)),
@@ -192,6 +309,11 @@ def write_env(key, values):
 
 
 def read_env(key):
+    """خواندنِ «env»
+
+    ورودی: key؛ خروجی: out.
+    فراخوانی می‌کند: site_root.
+    """
     out = {}
     try:
         with open(os.path.join(site_root(key), 'site.env'), encoding='utf-8') as fh:
@@ -205,6 +327,11 @@ def read_env(key):
 
 
 def new_secret():
+    """ایجادِ «secret»
+
+    خروجی: replace('-', '…(…).
+    فراخوانی‌شده از: فایل‌های دیگر: projects/hosting/publisher.py.
+    """
     return secrets.token_urlsafe(50).replace('-', 'x').replace('_', 'y')
 
 
@@ -251,6 +378,12 @@ def ensure_runtime(names):
 
 
 def ensure_common(down_html):
+    """اطمینان از وجودِ «common»
+
+    ورودی: down_html.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: _atomic_write, sites_root.
+    """
     folder = os.path.join(sites_root(), '_common')
     os.makedirs(folder, exist_ok=True)
     os.chmod(folder, 0o755)
@@ -295,10 +428,22 @@ def sandbox_props(key, extra_rw=(), memory_mb=None, cpu=None):
 
 
 def public_ip():
+    """تابعِ «public ip»
+
+    خروجی: str(…).
+    فراخوانی می‌کند: conf.
+    فراخوانی‌شده از: همین فایل: sandbox_props؛ فایل‌های دیگر: projects/hosting/publisher.py,
+    projects/hosting/domains.py, projects/hosting/api.py؛ آزمون‌ها.
+    """
     return str(conf('NM_SITES_PUBLIC_IP', '87.107.160.17'))
 
 
 def _env_props(key, release_path, extra=None):
+    """تابعِ «env props»
+
+    ورودی: key, release_path, extra=None؛ خروجی: env.
+    فراخوانی‌شده از: همین فایل: sandbox_run, _unit_text.
+    """
     env = {'DJANGO_SETTINGS_MODULE': 'config.settings_live', 'PYTHONDONTWRITEBYTECODE': '1', 'PYTHONUNBUFFERED': '1',
            'PYTHONPATH': '%s:%s/.pylib' % (release_path, release_path), 'HOME': '/tmp', 'LANG': 'C.UTF-8'}
     env.update(extra or {})
@@ -338,11 +483,21 @@ def sandbox_run(key, argv, release=None, rw_release=False, stdin=None, timeout=3
 
 
 def manage(key, args, release, **kw):
+    """تابعِ «manage»
+
+    ورودی: key, args, release, **kw؛ خروجی: sandbox_run(…).
+    فراخوانی می‌کند: sandbox_run, runtime_python.
+    """
     return sandbox_run(key, [runtime_python(), 'manage.py'] + list(args), release=release, **kw)
 
 
 # ─────────────────────────────── نسخه‌ها
 def release_path(key, rid):
+    """آزادکردنِ «path»
+
+    ورودی: key, rid؛ خروجی: os.path.join(…).
+    فراخوانی می‌کند: site_root, check_rid.
+    """
     return os.path.join(site_root(key), 'releases', check_rid(rid))
 
 
@@ -371,6 +526,11 @@ def seal_release(key, rid):
 
 
 def _chown_tree(top, uid, gid):
+    """تابعِ «chown tree»
+
+    ورودی: top, uid, gid.
+    فراخوانی‌شده از: همین فایل: open_release_for_build, seal_release.
+    """
     os.lchown(top, uid, gid)
     for dp, dn, fn in os.walk(top, followlinks=False):
         for name in dn + fn:
@@ -378,6 +538,11 @@ def _chown_tree(top, uid, gid):
 
 
 def current_release(key):
+    """آزادکردنِ «current»
+
+    ورودی: key؛ خروجی: str | os.path.basename(…).
+    فراخوانی می‌کند: site_root.
+    """
     try:
         return os.path.basename(os.readlink(os.path.join(site_root(key), 'current')))
     except OSError:
@@ -394,12 +559,24 @@ def swap_current(key, rid):
 
 
 def remove_release(key, rid):
+    """حذفِ «release»
+
+    ورودی: key, rid.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    خطا: SysError.
+    فراخوانی می‌کند: current_release, release_path.
+    """
     if rid == current_release(key):
         raise SysError('refusing to delete the current release')
     shutil.rmtree(release_path(key, rid), ignore_errors=True)
 
 
 def list_releases(key):
+    """فهرستِ «releases»
+
+    ورودی: key؛ خروجی: list | sorted(…).
+    فراخوانی می‌کند: site_root.
+    """
     try:
         return sorted(x for x in os.listdir(os.path.join(site_root(key), 'releases')) if RID_RE.match(x))
     except OSError:
@@ -407,12 +584,24 @@ def list_releases(key):
 
 
 def run_tar_create(path):
+    """اجرایِ «tar create»
+
+    ورودی: path؛ خروجی: tuple(2).
+    اثر جانبی: اجرای فرایندِ خارجی.
+    فراخوانی‌شده از: فایل‌های دیگر: projects/hosting/publisher.py.
+    """
     p = subprocess.run(['tar', '-c', '-C', path, '.'], capture_output=True, timeout=300, env={'PATH': PATH})
     return p.returncode, p.stdout
 
 
 # ─────────────────────────────── systemd
 def _unit_text(key, local_port):
+    """متنِ «unit»
+
+    ورودی: key, local_port؛ خروجی: '/n'.join(…).
+    فراخوانی می‌کند: site_root, _env_props, sandbox_props, unit_of, runtime_python.
+    فراخوانی‌شده از: همین فایل: install_unit.
+    """
     root = site_root(key)
     env = _env_props(key, root + '/current')
     lines = ['# managed by the NMarketing publisher; do not edit', '[Unit]', 'Description=NMarketing published site %s' % key,
@@ -429,12 +618,23 @@ def _unit_text(key, local_port):
 
 
 def _socket_text(key, local_port):
+    """متنِ «socket»
+
+    ورودی: key, local_port؛ خروجی: '/n'.join(…).
+    فراخوانی می‌کند: check_port.
+    فراخوانی‌شده از: همین فایل: install_unit.
+    """
     return '\n'.join(['# managed by the NMarketing publisher; do not edit', '[Unit]', 'Description=Socket of published site %s' % key, '',
                       '[Socket]', 'ListenStream=127.0.0.1:%d' % check_port(local_port), 'FreeBind=no', 'NoDelay=yes', 'Backlog=128', '',
                       '[Install]', 'WantedBy=sockets.target', ''])
 
 
 def install_unit(key, local_port):
+    """نصبِ «unit»
+
+    ورودی: key, local_port.
+    فراخوانی می‌کند: unit_of, _atomic_write, run, _unit_text, _socket_text, unit_dir.
+    """
     name = unit_of(key)
     _atomic_write(os.path.join(unit_dir(), name + '.service'), _unit_text(key, local_port))
     _atomic_write(os.path.join(unit_dir(), name + '.socket'), _socket_text(key, local_port))
@@ -442,6 +642,11 @@ def install_unit(key, local_port):
 
 
 def unit_start(key):
+    """شروعِ «unit»
+
+    ورودی: key.
+    فراخوانی می‌کند: unit_of, run.
+    """
     name = unit_of(key)
     run(['systemctl', 'reset-failed', name + '.service', name + '.socket'], check=False)
     run(['systemctl', 'enable', '--now', name + '.socket'])
@@ -449,17 +654,33 @@ def unit_start(key):
 
 
 def unit_restart(key):
+    """تابعِ «unit restart»
+
+    ورودی: key.
+    فراخوانی می‌کند: unit_of, run.
+    """
     name = unit_of(key)
     run(['systemctl', 'reset-failed', name + '.service'], check=False)
     run(['systemctl', 'restart', name + '.service'], timeout=60)
 
 
 def unit_stop(key):
+    """توقفِ «unit»
+
+    ورودی: key.
+    فراخوانی می‌کند: unit_of, run.
+    """
     name = unit_of(key)
     run(['systemctl', 'disable', '--now', name + '.service', name + '.socket'], check=False, timeout=60)
 
 
 def unit_remove(key):
+    """حذفِ «unit»
+
+    ورودی: key.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: unit_of, unit_stop, run, unit_dir.
+    """
     name = unit_of(key)
     unit_stop(key)
     for ext in ('.service', '.socket'):
@@ -472,11 +693,22 @@ def unit_remove(key):
 
 
 def unit_active(key):
+    """تابعِ «unit active»
+
+    ورودی: key؛ خروجی: out.strip(…) | str.
+    فراخوانی می‌کند: run, unit_of.
+    فراخوانی‌شده از: فایل‌های دیگر: projects/hosting/api.py.
+    """
     code, out = run(['systemctl', 'is-active', unit_of(key) + '.service'], check=False)
     return out.strip() or 'unknown'
 
 
 def unit_exists(key):
+    """تابعِ «unit exists»
+
+    ورودی: key؛ خروجی: os.path.exists(…).
+    فراخوانی می‌کند: unit_dir, unit_of.
+    """
     return os.path.exists(os.path.join(unit_dir(), unit_of(key) + '.service'))
 
 
@@ -490,6 +722,12 @@ def unit_restarts(key):
 
 
 def unit_memory_mb(key):
+    """تابعِ «unit memory mb»
+
+    ورودی: key؛ خروجی: None | round(…).
+    فراخوانی می‌کند: run, unit_of.
+    فراخوانی‌شده از: فایل‌های دیگر: projects/hosting/api.py.
+    """
     code, out = run(['systemctl', 'show', '-p', 'MemoryCurrent', '--value', unit_of(key) + '.service'], check=False)
     try:
         return round(int(out.strip()) / 1048576, 1)
@@ -498,16 +736,32 @@ def unit_memory_mb(key):
 
 
 def journal_tail(key, lines=40):
+    """تابعِ «journal tail»
+
+    ورودی: key, lines=40؛ خروجی: out.
+    فراخوانی می‌کند: run, unit_of.
+    """
     code, out = run(['journalctl', '-u', unit_of(key) + '.service', '-n', str(int(lines)), '--no-pager', '-o', 'short-iso'], check=False, timeout=30)
     return out
 
 
 # ─────────────────────────────── nginx
 def nginx_test():
+    """تابعِ «nginx test»
+
+    خروجی: run(…).
+    فراخوانی می‌کند: run.
+    فراخوانی‌شده از: همین فایل: write_vhost, remove_vhost.
+    """
     return run(['nginx', '-t'], check=False, timeout=60)
 
 
 def _nginx_reload():
+    """تابعِ «nginx reload»
+
+    فراخوانی می‌کند: run.
+    فراخوانی‌شده از: همین فایل: write_vhost, remove_vhost.
+    """
     run(['nginx', '-s', 'reload'], timeout=60)
 
 
@@ -537,6 +791,13 @@ def write_vhost(key, text):
 
 
 def _restore(path, old):
+    """بازیابی (متدِ «restore»)
+
+    ورودی: path, old.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: _atomic_write.
+    فراخوانی‌شده از: همین فایل: write_vhost, remove_vhost.
+    """
     if old is None:
         try:
             os.remove(path)
@@ -547,6 +808,13 @@ def _restore(path, old):
 
 
 def remove_vhost(key):
+    """حذفِ «vhost»
+
+    ورودی: key؛ خروجی: bool.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    خطا: SysError.
+    فراخوانی می‌کند: vhost_path, _lock, nginx_test, _nginx_reload, _restore.
+    """
     path = vhost_path(key)
     if not os.path.exists(path):
         return False
@@ -563,6 +831,12 @@ def remove_vhost(key):
 
 
 def vhost_exists(key):
+    """تابعِ «vhost exists»
+
+    ورودی: key؛ خروجی: os.path.exists(…).
+    فراخوانی می‌کند: vhost_path.
+    فراخوانی‌شده از: همین فایل: purge.
+    """
     return os.path.exists(vhost_path(key))
 
 
@@ -605,21 +879,41 @@ def certbot_issue(key, names, staging=False):
 
 
 def certbot_delete(key):
+    """حذفِ «certbot»
+
+    ورودی: key.
+    فراخوانی می‌کند: run, lineage_of.
+    """
     if os.path.exists('/etc/letsencrypt/renewal/%s.conf' % lineage_of(key)):
         run(['certbot', 'delete', '--cert-name', lineage_of(key), '--non-interactive'], check=False, timeout=120)
 
 
 def cert_paths(key):
+    """تابعِ «cert paths»
+
+    ورودی: key؛ خروجی: tuple(2).
+    فراخوانی می‌کند: lineage_of.
+    """
     live = '/etc/letsencrypt/live/%s' % lineage_of(key)
     return live + '/fullchain.pem', live + '/privkey.pem'
 
 
 def cert_enddate(key):
+    """تابعِ «cert enddate»
+
+    ورودی: key؛ خروجی: out.split('=', 1)[1].strip(…).
+    فراخوانی می‌کند: run, cert_paths.
+    """
     code, out = run(['openssl', 'x509', '-noout', '-enddate', '-in', cert_paths(key)[0]], check=False, timeout=20)
     return out.split('=', 1)[1].strip() if code == 0 and '=' in out else ''
 
 
 def renew_dry_run(key):
+    """اجرایِ «renew dry»
+
+    ورودی: key؛ خروجی: run(…).
+    فراخوانی می‌کند: run, lineage_of.
+    """
     return run(['certbot', 'renew', '--no-random-sleep-on-renew', '--dry-run', '--cert-name', lineage_of(key), '--non-interactive'], check=False, timeout=280)
 
 
@@ -638,10 +932,20 @@ def dig_a(name, rtype='A'):
 
 # ─────────────────────────────── ظرفیت
 def disk_free_mb():
+    """تابعِ «disk free mb»
+
+    خروجی: مقدار.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: sites_root.
+    """
     return shutil.disk_usage(sites_root() if os.path.isdir(sites_root()) else '/').free // 1048576
 
 
 def mem_available_mb():
+    """تابعِ «mem available mb»
+
+    خروجی: int | مقدار.
+    """
     with open('/proc/meminfo') as fh:
         for line in fh:
             if line.startswith('MemAvailable:'):
@@ -650,6 +954,11 @@ def mem_available_mb():
 
 
 def port_in_use(port):
+    """تابعِ «port in use»
+
+    ورودی: port؛ خروجی: bool.
+    فراخوانی می‌کند: check_port.
+    """
     import socket
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.settimeout(0.5)
@@ -657,6 +966,12 @@ def port_in_use(port):
 
 
 def dir_size_mb(key):
+    """تابعِ «dir size mb»
+
+    ورودی: key؛ خروجی: None | int(…).
+    فراخوانی می‌کند: run, site_root.
+    فراخوانی‌شده از: فایل‌های دیگر: projects/hosting/api.py.
+    """
     code, out = run(['du', '-sm', '--one-file-system', '-P', site_root(key)], check=False, timeout=60)
     try:
         return int(out.split()[0])
@@ -666,6 +981,13 @@ def dir_size_mb(key):
 
 # ─────────────────────────────── حذفِ کامل (فقط با درخواستِ صریح)
 def purge(key):
+    """پاک‌سازی (متدِ «purge»)
+
+    ورودی: key.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    خطا: SysError.
+    فراخوانی می‌کند: run, unit_exists, vhost_exists, site_root, user_of, check_key.
+    """
     if unit_exists(key) or vhost_exists(key):
         raise SysError('still published')
     shutil.rmtree(site_root(key), ignore_errors=True)

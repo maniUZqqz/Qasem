@@ -13,13 +13,24 @@ from apps.stores.models import Store
 
 
 class Command(BaseCommand):
+    """دستورِ manage.py «design_chagher_drafts»"""
     help = "پیش‌نویسِ کاتالوگ، ارائه و طرحِ UI ِ چغر (فقط از دادهٔ واقعیِ ثبت‌شده)"
 
     def add_arguments(self, parser):
+        """تعریفِ گزینه‌های خطِ فرمانِ دستور
+
+        ورودی: parser.
+        """
         parser.add_argument("--store", type=int, default=0, help="شناسهٔ فروشگاه (پیش‌فرض: فروشگاهی که نامش «چغر» دارد)")
         parser.add_argument("--no-site", action="store_true", help="طرحِ UI را به سایت‌ساز نفرست")
 
     def handle(self, *args, **opts):
+        """منطقِ اصلیِ دستورِ manage.py
+
+        ورودی: *args, **opts.
+        مدل‌ها ⇐ خواندن: Store.
+        خطا: CommandError.
+        """
         qs = Store.objects.filter(pk=opts["store"]) if opts["store"] else Store.objects.filter(name__contains="چغر")
         store = qs.order_by("pk").first()
         if store is None:

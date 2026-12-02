@@ -1,4 +1,6 @@
-"""The connect pages' content: what each channel needs, step by step, in Persian.
+"""محتوای صفحه‌های اتصال: هر کانال چه می‌خواهد، گام‌به‌گام و به فارسی.
+
+The connect pages' content: what each channel needs, step by step, in Persian.
 
 Kept as data (not hard-coded in the React page) for two reasons: the same text
 feeds the docs (`docs/inbox/channels-fa.md` is generated from it by hand-check),
@@ -167,4 +169,9 @@ GUIDES: dict[str, dict] = {
 
 
 def guide_for(kind: str) -> dict:
+    """تابعِ «guide for»
+
+    ورودی: kind؛ خروجی: dict.
+    فراخوانی‌شده از: فایل‌های دیگر: inbox/views_channels.py.
+    """
     return GUIDES.get(kind, {})

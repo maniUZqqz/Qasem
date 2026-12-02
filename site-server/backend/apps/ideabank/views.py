@@ -24,22 +24,43 @@ from . import ai, bank, fill, generator, handoff
 from .catalog import TARGETS
 
 def _err(message: str, code: str = "ideabank", http=status.HTTP_400_BAD_REQUEST):
+    """تابعِ «err»
+
+    ورودی: message, code='ideabank', http=…؛ خروجی: Response(…).
+    """
     return Response({"error": {"code": code, "message": message}}, status=http)
 
 
 def _bank_err(exc: bank.BankError):
+    """تابعِ «bank err»
+
+    ورودی: exc؛ خروجی: _err(…).
+    فراخوانی می‌کند: _err.
+    """
     return _err(exc.message, exc.code, exc.status)
 
 
 def _store(request, store_id, write: bool = True, permission=access.CONTENT):
+    """ذخیره (متدِ «store»)
+
+    ورودی: request, store_id, write=True, permission=access.CONTENT؛ خروجی: access.get_store(…).
+    """
     return access.get_store(request.user, store_id, permission, write=write)
 
 
 def _flag(v) -> bool:
+    """تابعِ «flag»
+
+    ورودی: v؛ خروجی: bool.
+    """
     return str(v).lower() in ("1", "true", "yes", "on")
 
 
 def _int(v, default: int) -> int:
+    """تابعِ «int»
+
+    ورودی: v, default؛ خروجی: int.
+    """
     try:
         return int(v)
     except (TypeError, ValueError):
@@ -47,6 +68,11 @@ def _int(v, default: int) -> int:
 
 
 def _product(store, raw):
+    """تابعِ «product»
+
+    ورودی: store, raw؛ خروجی: None | filter(store=store, pk=i…(…).
+    مدل‌ها ⇐ خواندن: Product.
+    """
     if raw in (None, "", "0", 0):
         return None
     from apps.products.models import Product
@@ -58,15 +84,28 @@ def _product(store, raw):
 
 
 def _data(request) -> dict:
+    """تابعِ «data»
+
+    ورودی: request؛ خروجی: dict.
+    """
     return request.data if isinstance(request.data, dict) else {}
 
 
 def _store_payload(store, ctx: dict) -> dict:
+    """ذخیرهٔ «payload»
+
+    ورودی: store, ctx؛ خروجی: dict.
+    """
     return {"id": store.pk, "name": store.name, "business_type": store.business_type or "", "audience": ctx["values"]["مخاطب"] if ctx["known"]["مخاطب"] else "",
             "tone": ctx["tone"], "known": ctx["known"], "values": ctx["values"]}
 
 
 def _pick_lists(store) -> tuple[list[dict], list[dict]]:
+    """انتخابِ «lists»
+
+    ورودی: store؛ خروجی: tuple[list[dict], list[dict]].
+    مدل‌ها ⇐ خواندن: Product، Campaign.
+    """
     from apps.campaigns.models import Campaign
     from apps.products.models import Product
 
@@ -76,9 +115,21 @@ def _pick_lists(store) -> tuple[list[dict], list[dict]]:
 
 
 class IdeasView(APIView):
+    """ViewSet/APIِ «IdeasView»
+
+    متدها: get, post.
+    مسیر: GET / POST /api/v1/stores/<int:store_id>/ideas/.
+    permission_classes = [IsAuthenticated].
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/stores/<int:store_id>/ideas/.
+        ورودی: request, store_id؛ خروجی: Response(…).
+        فراخوانی می‌کند: _store, _product, _pick_lists, _flag, _store_payload.
+        """
         store = _store(request, store_id, write=False)
         q = request.query_params
         product = _product(store, q.get("product"))
@@ -94,6 +145,12 @@ class IdeasView(APIView):
                          "campaigns": campaigns, "ai": {"ok": ok, "why": why}})
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/stores/<int:store_id>/ideas/.
+        ورودی: request, store_id؛ خروجی: _bank_err(…) | Response(…).
+        فراخوانی می‌کند: _store, _bank_err, _data.
+        """
         store = _store(request, store_id)
         try:
             return Response(bank.create_idea(store, _data(request), ctx=fill.context(store)), status=status.HTTP_201_CREATED)
@@ -102,9 +159,21 @@ class IdeasView(APIView):
 
 
 class RandomView(APIView):
+    """ViewSet/APIِ «RandomView»
+
+    متدها: get.
+    مسیر: GET /api/v1/stores/<int:store_id>/ideas/random/.
+    permission_classes = [IsAuthenticated].
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/stores/<int:store_id>/ideas/random/.
+        ورودی: request, store_id؛ خروجی: Response(…).
+        فراخوانی می‌کند: _store, _err, _product.
+        """
         store = _store(request, store_id, write=False)
         row = bank.random_idea(store, request.query_params.get("category", ""), fill.context(store, _product(store, request.query_params.get("product"))))
         return Response(row) if row else _err("ایده‌ای پیدا نشد.", "not_found", status.HTTP_404_NOT_FOUND)
@@ -116,6 +185,12 @@ class GenerateView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """تولیدِ ایده‌های تازه برای فروشگاه (AI یا فرمول).
+
+        مسیر: POST /api/v1/stores/<int:store_id>/ideas/generate/.
+        ورودی: request, store_id؛ خروجی: Response(…) | _err(…).
+        فراخوانی می‌کند: _store, _data, _product, _int, _err.
+        """
         store = _store(request, store_id)
         d = _data(request)
         product = _product(store, d.get("product"))
@@ -146,6 +221,13 @@ class FromTrendView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """ساختِ ایده از یک ترندِ اینستاگرام.
+
+        مسیر: POST /api/v1/stores/<int:store_id>/ideas/from-trend/.
+        ورودی: request, store_id؛ خروجی: Response(…) | _bank_err(…) | _err(…).
+        مدل‌ها ⇐ خواندن: IgTrendCluster، TrendIdea.
+        فراخوانی می‌کند: _store, _data, _bank_err, _err, _int.
+        """
         store = _store(request, store_id)
         d = _data(request)
         ctx = fill.context(store)
@@ -173,14 +255,32 @@ class FromTrendView(APIView):
 
 
 class IdeaView(APIView):
+    """ViewSet/APIِ «IdeaView»
+
+    متدها: get, patch, delete.
+    مسیر: DELETE / GET / PATCH /api/v1/stores/<int:store_id>/ideas/<str:key>/.
+    permission_classes = [IsAuthenticated].
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, key):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/stores/<int:store_id>/ideas/<str:key>/.
+        ورودی: request, store_id, key؛ خروجی: Response(…).
+        فراخوانی می‌کند: _store, _err, _product.
+        """
         store = _store(request, store_id, write=False)
         row = bank.get_idea(store, key, fill.context(store, _product(store, request.query_params.get("product"))))
         return Response(row) if row else _err("ایده پیدا نشد.", "not_found", status.HTTP_404_NOT_FOUND)
 
     def patch(self, request, store_id, key):
+        """پاسخ به درخواستِ PATCH
+
+        مسیر: PATCH /api/v1/stores/<int:store_id>/ideas/<str:key>/.
+        ورودی: request, store_id, key؛ خروجی: _bank_err(…) | Response(…).
+        فراخوانی می‌کند: _store, _bank_err, _data.
+        """
         store = _store(request, store_id)
         try:
             return Response(bank.update_idea(store, key, _data(request), fill.context(store)))
@@ -188,6 +288,12 @@ class IdeaView(APIView):
             return _bank_err(exc)
 
     def delete(self, request, store_id, key):
+        """پاسخ به درخواستِ DELETE
+
+        مسیر: DELETE /api/v1/stores/<int:store_id>/ideas/<str:key>/.
+        ورودی: request, store_id, key؛ خروجی: Response(…) | _bank_err(…).
+        فراخوانی می‌کند: _store, _bank_err.
+        """
         store = _store(request, store_id)
         try:
             bank.delete_idea(store, key)
@@ -197,9 +303,21 @@ class IdeaView(APIView):
 
 
 class DuplicateView(APIView):
+    """ViewSet/APIِ «DuplicateView»
+
+    متدها: post.
+    مسیر: POST /api/v1/stores/<int:store_id>/ideas/<str:key>/duplicate/.
+    permission_classes = [IsAuthenticated].
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, key):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/stores/<int:store_id>/ideas/<str:key>/duplicate/.
+        ورودی: request, store_id, key؛ خروجی: _bank_err(…) | Response(…).
+        فراخوانی می‌کند: _store, _bank_err, _data.
+        """
         store = _store(request, store_id)
         try:
             return Response(bank.duplicate_idea(store, key, _data(request), fill.context(store)), status=status.HTTP_201_CREATED)
@@ -208,9 +326,21 @@ class DuplicateView(APIView):
 
 
 class MarkView(APIView):
+    """ViewSet/APIِ «MarkView»
+
+    متدها: post.
+    مسیر: POST /api/v1/stores/<int:store_id>/ideas/<str:key>/mark/.
+    permission_classes = [IsAuthenticated].
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, key):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/stores/<int:store_id>/ideas/<str:key>/mark/.
+        ورودی: request, store_id, key؛ خروجی: _bank_err(…) | Response(…).
+        فراخوانی می‌کند: _store, _data, _bank_err, _flag.
+        """
         store = _store(request, store_id)
         d = _data(request)
         try:
@@ -226,6 +356,12 @@ class StartView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, key):
+        """«از این ایده شروع کن»: ایده را به استودیو/تقویم/تامنیل می‌برد.
+
+        مسیر: POST /api/v1/stores/<int:store_id>/ideas/<str:key>/start/.
+        ورودی: request, store_id, key؛ خروجی: Response(…) | _bank_err(…) | _err(…).
+        فراخوانی می‌کند: _data, _store, _product, _err, _bank_err.
+        """
         d = _data(request)
         target = str(d.get("target") or "")
         if target not in TARGETS:

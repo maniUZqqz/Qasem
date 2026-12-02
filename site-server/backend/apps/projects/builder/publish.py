@@ -125,6 +125,7 @@ print('SEEDED=%d' % n)
 
 
 class PublishError(ValueError):
+    """استثناءِ «PublishError»"""
     pass
 
 
@@ -140,27 +141,57 @@ def public_model_refs(project):
 
 # ─────────────────────────────── محتوای فعلی
 def part_content(project, kind):
+    """تابعِ «part content»
+
+    ورودی: project, kind؛ خروجی: part.content.
+    مدل‌ها ⇐ خواندن: SharedPart.
+    فراخوانی‌شده از: همین فایل: fingerprint, _current_theme, open_design؛ فایل‌های دیگر:
+    img2code/sitedraft.py, projects/builder/api.py.
+    """
     part = SharedPart.objects.filter(project=project, kind=kind).first()
     return part.content if part else ''
 
 
 def fingerprint(project, target, page):
+    """تابعِ «fingerprint»
+
+    ورودی: project, target, page؛ خروجی: generator.sha(…).
+    فراخوانی می‌کند: part_content.
+    """
     if target == 'page':
         return generator.sha((page.body_html or '') + '\x00' + (page.css or ''))
     return generator.sha(part_content(project, target) or '')
 
 
 def _current_theme(project):
+    """تابعِ «current theme»
+
+    ورودی: project؛ خروجی: theme_mod.theme_for_editor(…).
+    مدل‌ها ⇐ خواندن: SiteTheme.
+    فراخوانی می‌کند: part_content.
+    فراخوانی‌شده از: همین فایل: _ctx, publish_theme.
+    """
     t = SiteTheme.objects.filter(project=project).first()
     base = part_content(project, 'base_css') or (generator.BASE_CSS % {'brand': project.brand_color})
     return theme_mod.theme_for_editor(t, project, base)
 
 
 def _ctx(project, target):
+    """تابعِ «ctx»
+
+    ورودی: project, target؛ خروجی: build_ctx(…).
+    فراخوانی می‌کند: _current_theme.
+    """
     return build_ctx(project, canvas=False, target=target, theme=_current_theme(project)['colors'])
 
 
 def snapshot(design, doc, rendered_hash, label, kind, user=''):
+    """تابعِ «snapshot»
+
+    ورودی: design, doc, rendered_hash, label, kind, user=''.
+    مدل‌ها ⇐ نوشتن: DesignVersion.
+    اثر جانبی: نوشتن در دیتابیس.
+    """
     DesignVersion.objects.create(design=design, doc=doc, rendered_hash=rendered_hash or '', label=label[:160], kind=kind, user=user[:80])
     old = list(design.versions.order_by('-created_at', '-id').values_list('pk', flat=True)[MAX_VERSIONS:])
     if old:
@@ -168,6 +199,14 @@ def snapshot(design, doc, rendered_hash, label, kind, user=''):
 
 
 def get_design(project, target, page, create=True):
+    """دریافتِ «design»
+
+    ورودی: project, target, page, create=True؛ خروجی: d.
+    مدل‌ها ⇐ نوشتن: Design.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: همین فایل: open_design, check_site, publish_site؛ فایل‌های دیگر:
+    projects/builder/api.py.
+    """
     q = Design.objects.filter(project=project, target=target)
     q = q.filter(page=page) if target == 'page' else q.filter(page__isnull=True)
     d = q.first()
@@ -243,16 +282,27 @@ def save_draft(design, doc, rev):
 
 
 class ConflictError(ValueError):
+    """استثناءِ «ConflictError»"""
     pass
 
 
 def status_of(design):
+    """تابعِ «status of»
+
+    ورودی: design؛ خروجی: dict(dirty, published_at, rev).
+    """
     return {'dirty': canonical(design.draft) != canonical(design.published), 'published_at': design.published_at.isoformat() if design.published_at else None,
             'rev': design.rev}
 
 
 # ─────────────────────────────── وارسی پیش از انتشار
 def validate_rendered(html, doc, url_names):
+    """اعتبارسنجیِ «rendered»
+
+    ورودی: html, doc, url_names.
+    خطا: PublishError.
+    فراخوانی‌شده از: همین فایل: render_target.
+    """
     from apps.ai_engine.services import validate_template
     ok, issues = validate_template(html, None)
     if ok:
@@ -267,6 +317,12 @@ def validate_rendered(html, doc, url_names):
 
 
 def render_target(project, design, doc):
+    """ساختِ خروجیِ «target»
+
+    ورودی: project, design, doc؛ خروجی: tuple(2).
+    فراخوانی می‌کند: _ctx, validate_rendered.
+    فراخوانی‌شده از: همین فایل: refresh_all, publish_site.
+    """
     ctx = _ctx(project, design.target)
     rendered = render_doc(doc, ctx)
     html = rendered.html
@@ -282,6 +338,14 @@ def render_target(project, design, doc):
 
 
 def write_target(project, design, doc, full, rendered, label, user=''):
+    """خروجیِ رندرشده را در مقصد (SharedPart/الگو) می‌نویسد و نسخه/برچسب و کاربر را ثبت می‌کند.
+
+    ورودی: project, design, doc, full, rendered, label, user=''.
+    مدل‌ها ⇐ نوشتن: SharedPart.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: fingerprint, snapshot.
+    فراخوانی‌شده از: همین فایل: publish_site.
+    """
     if design.target == 'page':
         page = design.page
         first = design.published_at is None
@@ -333,6 +397,14 @@ def ensure_forms_app(project):
 
 
 def publish_theme(project):
+    """انتشارِ «theme»
+
+    ورودی: project؛ خروجی: theme.
+    مدل‌ها ⇐ نوشتن: SiteTheme، SharedPart.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _current_theme.
+    فراخوانی‌شده از: همین فایل: publish_site.
+    """
     t, _ = SiteTheme.objects.get_or_create(project=project)
     theme = theme_mod.clean_theme(_current_theme(project), project)
     t.draft = theme

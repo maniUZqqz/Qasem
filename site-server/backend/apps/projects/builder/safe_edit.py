@@ -19,10 +19,16 @@ MAX_VALUE = 4000
 
 
 class EditError(ValueError):
+    """استثناءِ «EditError»"""
     pass
 
 
 def digest(text):
+    """تابعِ «digest»
+
+    ورودی: text؛ خروجی: مقدار.
+    فراخوانی‌شده از: فایل‌های دیگر: tools/fake_ai_stack.py, projects/builder/api.py.
+    """
     return hashlib.sha256((text or '').encode('utf-8')).hexdigest()[:24]
 
 
@@ -35,12 +41,22 @@ class _Scanner:
     """یک گذر روی متن: بازه‌های ویرایش‌پذیر را با آفستِ دقیق پیدا می‌کند."""
 
     def __init__(self, text):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: text.
+        فراخوانی می‌کند: self._scan.
+        """
         self.text = text
         self.items = []
         self.tag_spans = []
         self._scan()
 
     def _add_text(self, start, end):
+        """افزودنِ «text»
+
+        ورودی: start, end.
+        فراخوانی‌شده از: متدهای همین کلاس: _scan.
+        """
         raw = self.text[start:end]
         core = raw.strip()
         if not core or not HAS_WORD_RE.search(html.unescape(core)):
@@ -50,6 +66,11 @@ class _Scanner:
         self.items.append({'id': 't%d' % a, 'kind': 'text', 'start': a, 'end': b, 'value': html.unescape(core)})
 
     def _scan(self):
+        """متنِ HTML را برچسب‌به‌برچسب اسکن می‌کند تا نقطه‌های امنِ ویرایش (متن/تصویر) مشخص شود.
+
+        فراخوانی می‌کند: self._add_text, self._tag_end, self._add_image.
+        فراخوانی‌شده از: متدهای همین کلاس: __init__.
+        """
         text = self.text
         # تگ‌های قالب را اول پیدا می‌کنیم تا < و > ِ داخلشان گمراه نکند
         tags = [(m.start(), m.end(), m.group(0)) for m in TAG_RE.finditer(text)]
@@ -130,6 +151,11 @@ class _Scanner:
         return n
 
     def _add_image(self, start, segment):
+        """افزودنِ «image»
+
+        ورودی: start, segment.
+        فراخوانی‌شده از: متدهای همین کلاس: _scan.
+        """
         m = IMG_SRC_RE.search(segment)
         if not m:
             return
@@ -142,14 +168,30 @@ class _Scanner:
 
 
 def scan(text):
+    """پویش (متدِ «scan»)
+
+    ورودی: text؛ خروجی: _Scanner(text or '').items.
+    """
     return _Scanner(text or '').items
 
 
 def public_items(text):
+    """تابعِ «public items»
+
+    ورودی: text؛ خروجی: list.
+    فراخوانی می‌کند: scan.
+    فراخوانی‌شده از: فایل‌های دیگر: projects/builder/api.py.
+    """
     return [{'id': x['id'], 'kind': x['kind'], 'value': x['value']} for x in scan(text)]
 
 
 def _encode_text(value):
+    """کدگذاریِ «text»
+
+    ورودی: value؛ خروجی: replace(…(…).
+    خطا: EditError.
+    فراخوانی‌شده از: همین فایل: apply_edits.
+    """
     value = str(value or '').replace('\r', ' ').replace('\n', ' ').replace('\x00', '').strip()
     if not value:
         raise EditError('متن نمی‌تواند خالی باشد؛ اگر این بخش را نمی‌خواهی باید از حالتِ کد حذفش کنی.')
@@ -159,6 +201,12 @@ def _encode_text(value):
 
 
 def _encode_image(value):
+    """کدگذاریِ «image»
+
+    ورودی: value؛ خروجی: value.
+    خطا: EditError.
+    فراخوانی‌شده از: همین فایل: apply_edits.
+    """
     value = str(value or '').strip()
     if not SAFE_IMG_RE.match(value) or len(value) > 1000:
         raise EditError('نشانیِ عکس درست نیست.')
@@ -217,6 +265,15 @@ def preview_html(text):
 
 
 def _strip_tags(chunk):
+    """حذفِ حاشیه از «tags»
+
+    ورودی: chunk؛ خروجی: TAG_RE.sub(…) | str.
+    فراخوانی‌شده از: همین فایل: preview_html.
+    """
     def repl(m):
+        """تابعِ «repl»
+
+        ورودی: m؛ خروجی: str.
+        """
         return '…' if m.group(0).startswith('{{') else ''
     return TAG_RE.sub(repl, chunk)

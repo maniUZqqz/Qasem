@@ -23,7 +23,9 @@ BRAND_WORDS = re.compile(r'adobe|photoshop|premiere', re.I)
 
 
 class ImporterTests(SimpleTestCase):
+    """مجموعه آزمون‌های «ImporterTests» (4 تست)"""
     def mini_repo(self):
+        """تابعِ کمکیِ آزمون: تابعِ «mini repo»"""
         d = tempfile.mkdtemp(prefix='uiux-mini-')
         self.addCleanup(shutil.rmtree, d, True)
         data = os.path.join(d, 'src', 'ui-ux-pro-max', 'data')
@@ -50,6 +52,7 @@ class ImporterTests(SimpleTestCase):
         return d
 
     def test_importer_reads_every_kind_and_is_attributed(self):
+        """آزمون: «importer reads every kind and is attributed»"""
         repo = self.mini_repo()
         out = tempfile.mkdtemp(prefix='uiux-out-')
         self.addCleanup(shutil.rmtree, out, True)
@@ -72,6 +75,7 @@ class ImporterTests(SimpleTestCase):
         self.assertIn('Next Level Builder', open(os.path.join(out, 'LICENSE.txt'), encoding='utf-8').read())
 
     def test_importer_removes_adobe_names_but_keeps_the_rest(self):
+        """آزمون: «importer removes adobe names but keeps the rest»"""
         repo = self.mini_repo()
         out = tempfile.mkdtemp(prefix='uiux-out-')
         self.addCleanup(shutil.rmtree, out, True)
@@ -84,6 +88,7 @@ class ImporterTests(SimpleTestCase):
         self.assertEqual(IMP.clean_text('Adobe-adjacent software and Adobe Spectrum'), 'creative-suite-adjacent software and Spectrum')
 
     def test_committed_dataset_is_complete_mit_and_brand_clean(self):
+        """آزمون: «committed dataset is complete mit and brand clean»"""
         info = uiux.attribution()
         self.assertEqual((info['license'], info['source']), ('MIT', 'https://github.com/nextlevelbuilder/ui-ux-pro-max-skill'))
         self.assertRegex(info['commit'], r'^[0-9a-f]{40}$')
@@ -102,6 +107,7 @@ class ImporterTests(SimpleTestCase):
         self.assertFalse(os.path.exists(os.path.join(uiux.HERE, 'dataset', 'uiux_pro_max.json')))
 
     def test_search_scores_filters_and_counts(self):
+        """آزمون: «search scores filters and counts»"""
         rows = uiux.search('styles', 'glassmorphism frosted blur')
         self.assertTrue(rows and 'glass' in rows[0]['name'].lower())
         self.assertEqual(uiux.count('styles'), len(uiux.rows('styles')))
@@ -114,7 +120,9 @@ class ImporterTests(SimpleTestCase):
 
 
 class AllStylesTests(SimpleTestCase):
+    """مجموعه آزمون‌های «AllStylesTests» (8 تست)"""
     def test_every_dataset_style_has_a_site_builder_style(self):
+        """آزمون: «every dataset style has a site builder style»"""
         ids = [r['id'] for r in uiux.rows('styles')]
         self.assertEqual(len(ids), len(set(ids)))
         covered = {(st.get('uiux') or {}).get('style_id'): k for k, st in S.STYLES.items()}
@@ -133,6 +141,7 @@ class AllStylesTests(SimpleTestCase):
         self.assertEqual(S.style_key_for('no-such'), '')
 
     def test_labels_are_persian_and_unique(self):
+        """آزمون: «labels are persian and unique»"""
         labels = [st['label'] for st in S.STYLES.values()]
         self.assertEqual(len(labels), len(set(labels)))
         for k, st in S.STYLES.items():
@@ -142,6 +151,7 @@ class AllStylesTests(SimpleTestCase):
             self.assertTrue(st['mood'] and st['tags'], k)
 
     def test_contrast_hero_cta_and_buttons_in_every_style(self):
+        """آزمون: «contrast hero cta and buttons in every style»"""
         for key, st in S.STYLES.items():
             c = st['theme']['colors']
             self.assertEqual(set(c), set(T.COLOR_VARS), key)
@@ -163,6 +173,7 @@ class AllStylesTests(SimpleTestCase):
                 self.assertGreaterEqual(R.contrast(t['hero_btn_bg'], t['hero_btn_fg']), 4.5, (key, 'hero button'))
 
     def test_fonts_are_persian_capable_in_every_style(self):
+        """آزمون: «fonts are persian capable in every style»"""
         cov = json.load(open(os.path.join(T.FONT_DIR, 'coverage.json'), encoding='utf-8'))['fonts']
         for key, st in S.STYLES.items():
             for f in ('font_head', 'font_body'):
@@ -175,6 +186,7 @@ class AllStylesTests(SimpleTestCase):
         self.assertGreaterEqual(len(T.FONTS), 30)
 
     def test_every_bundled_font_has_an_open_license_file(self):
+        """آزمون: «every bundled font has an open license file»"""
         for f in os.listdir(T.FONT_DIR):
             if f.startswith('LICENSE-'):
                 self.assertIn('Open Font License', open(os.path.join(T.FONT_DIR, f), encoding='utf-8').read(), f)
@@ -185,6 +197,7 @@ class AllStylesTests(SimpleTestCase):
             self.assertTrue(cands, name)
 
     def test_css_is_rtl_safe_scoped_and_without_letter_spacing(self):
+        """آزمون: «css is rtl safe scoped and without letter spacing»"""
         for key, st in S.STYLES.items():
             css = S.style_css(key)
             self.assertEqual(css.count('{'), css.count('}'), key)
@@ -208,6 +221,7 @@ class AllStylesTests(SimpleTestCase):
             self.assertNotEqual(st['sections'].get('hero'), 'aurora', key)             # متنِ سفیدِ آن روی فیروزه‌ایِ روشن خوانا نیست
 
     def test_generated_styles_apply_roundtrip_and_keep_brand(self):
+        """آزمون: «generated styles apply roundtrip and keep brand»"""
         theme = T.default_theme()
         doc = {'v': 1, 'blocks': []}
         for key in S.ORDER:
@@ -229,12 +243,15 @@ class AllStylesTests(SimpleTestCase):
         self.assertEqual(sum(g['count'] for g in S.groups()), len(S.ORDER))
 
     def test_find_by_text_reaches_generated_styles(self):
+        """آزمون: «find by text reaches generated styles»"""
         self.assertIn('ux-vaporwave', S.find_by_text('ویپورویو صورتی', 5) + S.find_by_text('vaporwave neon synth', 5))
         self.assertTrue(S.find_by_text('داشبورد', 3))
 
 
 class FontMappingTests(SimpleTestCase):
+    """مجموعه آزمون‌های «FontMappingTests» (4 تست)"""
     def test_every_latin_font_of_the_dataset_maps_to_a_bundled_persian_font(self):
+        """آزمون: «every latin font of the dataset maps to a bundled persian font»"""
         latin = set()
         for r in uiux.rows('fonts'):
             latin.update((r['heading'], r['body']))
@@ -245,6 +262,7 @@ class FontMappingTests(SimpleTestCase):
             self.assertIn(key, T.FONTS, latin_name)
 
     def test_every_pairing_has_a_readable_persian_pair(self):
+        """آزمون: «every pairing has a readable persian pair»"""
         cov = json.load(open(os.path.join(T.FONT_DIR, 'coverage.json'), encoding='utf-8'))['fonts']
         for r in uiux.rows('fonts'):
             head, body = fonts_fa.persian_pair(r['heading'], r['body'])
@@ -253,11 +271,13 @@ class FontMappingTests(SimpleTestCase):
             self.assertEqual(cov[head]['missing'] + cov[body]['missing'], '', r['name'])
 
     def test_unknown_fonts_fall_back_by_category(self):
+        """آزمون: «unknown fonts fall back by category»"""
         self.assertEqual(fonts_fa.persian_font('Brand New Serif', 'Serif'), 'markazi')
         self.assertEqual(fonts_fa.persian_font('Brand New Mono', 'Monospace'), 'plexmono')
         self.assertEqual(fonts_fa.persian_font('???'), 'vazirmatn')
 
     def test_generated_styles_use_their_pairings_mapped_fonts(self):
+        """آزمون: «generated styles use their pairings mapped fonts»"""
         for k, st in S.STYLES.items():
             if st['source'] != 'generated':
                 continue
@@ -268,12 +288,15 @@ class FontMappingTests(SimpleTestCase):
 
 
 class PaletteTests(SimpleTestCase):
+    """مجموعه آزمون‌های «PaletteTests» (3 تست)"""
     def test_ensure_moves_a_colour_just_enough(self):
+        """آزمون: «ensure moves a colour just enough»"""
         self.assertGreaterEqual(G.contrast(G.ensure('#777777', '#ffffff', 4.6), '#ffffff'), 4.6)
         self.assertEqual(G.ensure('#000000', '#ffffff', 7), '#000000')
         self.assertGreaterEqual(G.contrast(G.ensure('#222222', '#101010', 4.5), '#101010'), 4.5)         # روی زمینهٔ تیره روشن‌تر می‌شود
 
     def test_make_palette_light_and_dark_always_pass(self):
+        """آزمون: «make palette light and dark always pass»"""
         for acc in ('#ffe600', '#00ff9c', '#7c3aed', '#888888', '#ffffff', '#000000'):
             for dark in (False, True):
                 p = G.make_palette(acc, dark=dark)
@@ -282,6 +305,7 @@ class PaletteTests(SimpleTestCase):
                 self.assertGreaterEqual(G.contrast(p.on_primary, p.primary), 4.5, (acc, dark))
 
     def test_every_table_row_names_real_dataset_rows(self):
+        """آزمون: «every table row names real dataset rows»"""
         ids = {r['id'] for r in uiux.rows('styles')}
         pairs = {r['name'] for r in uiux.rows('fonts')}
         pals = {r['product'] for r in uiux.rows('colors')}
@@ -293,9 +317,18 @@ class PaletteTests(SimpleTestCase):
 
 
 class DesignSourcesApiTests(Base):
+    """کلاسِ «DesignSourcesApiTests»
+
+    متدها: test_index_lists_every_kind_with_counts_and_attribution,
+    test_kind_search_paging_filters_and_decorations,
+    test_docs_listing_hides_text_and_read_returns_it,
+    test_tokens_api_gives_everything_for_a_design_studio,
+    test_recommend_matches_the_ai_guidance_and_suggests_styles, test_only_staff_can_read.
+    """
     URL = '/api/v1/studio/design-sources/'
 
     def test_index_lists_every_kind_with_counts_and_attribution(self):
+        """آزمون: «index lists every kind with counts and attribution»"""
         d = self.c.get(self.URL).json()
         self.assertEqual({k['key'] for k in d['kinds']}, set(uiux.KINDS))
         self.assertEqual(d['source']['license'], 'MIT')
@@ -306,6 +339,7 @@ class DesignSourcesApiTests(Base):
         self.assertIn('c21st', d)
 
     def test_kind_search_paging_filters_and_decorations(self):
+        """آزمون: «kind search paging filters and decorations»"""
         d = self.c.get(self.URL + 'styles/?q=brutal&size=3').json()
         self.assertTrue(d['total'] >= 3 and len(d['items']) == 3)
         self.assertTrue(all(i['site'] for i in d['items']))
@@ -326,6 +360,7 @@ class DesignSourcesApiTests(Base):
         self.assertEqual(self.c.get(self.URL + 'nope/').status_code, 404)
 
     def test_docs_listing_hides_text_and_read_returns_it(self):
+        """آزمون: «docs listing hides text and read returns it»"""
         d = self.c.get(self.URL + 'docs/?q=tailwind&size=2').json()
         self.assertNotIn('text', d['items'][0])
         self.assertTrue(d['items'][0]['snippet'])
@@ -334,6 +369,7 @@ class DesignSourcesApiTests(Base):
         self.assertEqual(self.c.get(self.URL + 'docs/read/', {'path': '../../etc/passwd'}).status_code, 404)
 
     def test_tokens_api_gives_everything_for_a_design_studio(self):
+        """آزمون: «tokens api gives everything for a design studio»"""
         lst = self.c.get(self.URL + 'tokens/').json()
         self.assertEqual(lst['count'], len(S.ORDER))
         one = self.c.get(self.URL + 'tokens/ux-vaporwave/').json()
@@ -345,12 +381,14 @@ class DesignSourcesApiTests(Base):
         self.assertEqual(self.c.get(self.URL + 'tokens/none/').status_code, 404)
 
     def test_recommend_matches_the_ai_guidance_and_suggests_styles(self):
+        """آزمون: «recommend matches the ai guidance and suggests styles»"""
         d = self.c.get(self.URL + 'recommend/', {'brief': 'سایتِ کلینیکِ دندانپزشکی', 'kind': 'home'}).json()
         self.assertEqual(d['guidance'], ai_context.uiux_hints('سایتِ کلینیکِ دندانپزشکی', 'home', ''))
         self.assertEqual(d['guidance']['product']['type'], 'Medical Clinic')
         self.assertTrue(d['suggested_styles'] is not None)
 
     def test_only_staff_can_read(self):
+        """آزمون: «only staff can read»"""
         from rest_framework.test import APIClient
         anon, normal = APIClient(), APIClient()
         normal.force_authenticate(self.user)
@@ -360,7 +398,9 @@ class DesignSourcesApiTests(Base):
 
 
 class AiHintsTests(SimpleTestCase):
+    """مجموعه آزمون‌های «AiHintsTests» (4 تست)"""
     def test_hints_are_small_relevant_and_bounded(self):
+        """آزمون: «hints are small relevant and bounded»"""
         for kind in ('home', 'landing', 'static', 'about', 'contact', 'product_list', 'header', 'footer'):
             for brief in ('', 'فروشگاهِ آنلاینِ لوازمِ ورزشی', 'dashboard of sales analytics', 'سایت عروسی'):
                 g = ai_context.uiux_hints(brief, kind)
@@ -376,6 +416,7 @@ class AiHintsTests(SimpleTestCase):
         self.assertNotIn('chart', ai_context.uiux_hints('سایتِ عروسی', 'home'))
 
     def test_prompt_with_hints_stays_under_the_cap_for_every_style(self):
+        """آزمون: «prompt with hints stays under the cap for every style»"""
         for key in S.ORDER:
             for kind in ('home', 'landing', 'about'):
                 p = ai_context.build(key, 'فروشگاهِ آنلاینِ لوازمِ ورزشی با داشبوردِ فروش', kind)
@@ -385,17 +426,20 @@ class AiHintsTests(SimpleTestCase):
                 self.assertEqual(p['style']['key'], key)
 
     def test_style_brief_carries_checklist_and_rtl_level(self):
+        """آزمون: «style brief carries checklist and rtl level»"""
         b = ai_context.style_brief('ux-kinetic-typography')
         self.assertTrue(b.get('checklist'))
         self.assertEqual(b.get('rtl_level'), 'caveats')
 
     def test_options_json_groups_styles(self):
+        """آزمون: «options json groups styles»"""
         o = ai_context.options_json()
         self.assertEqual(len(o['styles']), len(S.ORDER))
         self.assertTrue(all(s['group'] and s['source'] for s in o['styles']))
 
 
 class ChagherAllStylesTests(SimpleTestCase):
+    """مجموعه آزمون‌های «ChagherAllStylesTests» (1 تست)"""
     def test_the_chagher_draft_renders_with_every_style(self):
         """۸۹ سبک × پیش‌نویسِ واقعیِ چغر: بی‌هشدار، راست‌به‌چپ، رنگِ برند خوانا، بی‌اسکریپت، یک h1."""
         for style in S.ORDER:

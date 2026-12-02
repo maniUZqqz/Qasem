@@ -18,14 +18,27 @@ try:  # همان کمک‌های «بانکِ ایده» (در همین نسخه
     from apps.ideabank.ai import AIUnavailable, reason_text, run_bounded, status as _ib_status
 except Exception:  # noqa: BLE001 — pragma: no cover
     class AIUnavailable(RuntimeError):
+        """استثناءِ «AIUnavailable»"""
         def __init__(self, message="", parkable=None):
+            """سازنده: مقداردهیِ اولیهٔ شیء
+
+            ورودی: message='', parkable=None.
+            """
             super().__init__(message)
             self.parkable = None if parkable is None else bool(parkable)
 
     def reason_text(exc, fallback=""):
+        """متنِ «reason»
+
+        ورودی: exc, fallback=''؛ خروجی: مقدار.
+        """
         return (fallback or str(exc) or exc.__class__.__name__)[:240]
 
     def run_bounded(key, fn, timeout=None):
+        """اجرایِ «bounded»
+
+        ورودی: key, fn, timeout=None؛ خروجی: fn(…).
+        """
         return fn()
 
     _ib_status = None
@@ -34,6 +47,10 @@ _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.M)
 
 
 def _outage(exc) -> bool:
+    """تابعِ «outage»
+
+    ورودی: exc؛ خروجی: bool.
+    """
     try:
         from apps.compute.deferred import is_outage
 
@@ -43,6 +60,10 @@ def _outage(exc) -> bool:
 
 
 def parse_json(text: str):
+    """تجزیهٔ «json»
+
+    ورودی: text؛ خروجی: None | json.loads(…).
+    """
     t = _FENCE.sub("", str(text or "").strip())
     try:
         return json.loads(t)
@@ -71,6 +92,12 @@ def default_ask(store, prompt: str, system: str, validate=None) -> tuple[dict, d
 
 
 def _ask_router(store, prompt: str, system: str, validate=None) -> tuple[dict, dict]:
+    """پرسیدنِ «router»
+
+    ورودی: store, prompt, system, validate=None؛ خروجی: tuple[dict, dict].
+    خطا: AIUnavailable.
+    فراخوانی می‌کند: _outage.
+    """
     try:
         from apps.ai.models import AIRequest
         from apps.ai.services import recorded_json_call
@@ -90,6 +117,10 @@ def _ask_router(store, prompt: str, system: str, validate=None) -> tuple[dict, d
 
 
 def status(store) -> tuple[bool, str]:
+    """تابعِ «status»
+
+    ورودی: store؛ خروجی: tuple[bool, str].
+    """
     if _ib_status is None:
         return False, "وضعیتِ هوش مصنوعی در دسترس نیست."
     try:

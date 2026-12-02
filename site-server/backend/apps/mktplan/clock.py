@@ -24,6 +24,12 @@ HOUR_FOR = {"reel": (19, 30), "carousel": (19, 30), "post": (19, 30), "story": (
 
 
 def today_tehran() -> dt.date:
+    """تابعِ «today tehran»
+
+    خروجی: dt.date.
+    فراخوانی‌شده از: همین فایل: default_start؛ فایل‌های دیگر: mktplan/producers.py,
+    mktplan/planner.py؛ آزمون‌ها.
+    """
     return timezone.now().astimezone(TEHRAN).date()
 
 
@@ -33,24 +39,52 @@ def default_start(today: dt.date | None = None) -> dt.date:
 
 
 def day_date(start: dt.date, day: int) -> dt.date:
+    """تابعِ «day date»
+
+    ورودی: start, day؛ خروجی: dt.date.
+    فراخوانی‌شده از: فایل‌های دیگر: mktplan/planner.py.
+    """
     return start + dt.timedelta(days=max(1, int(day)) - 1)
 
 
 def at(date: dt.date, hour: int, minute: int = 0) -> dt.datetime:
+    """تابعِ «at»
+
+    ورودی: date, hour, minute=0؛ خروجی: dt.datetime.
+    """
     return dt.datetime(date.year, date.month, date.day, hour, minute, tzinfo=TEHRAN)
 
 
 def when_for(kind: str, date: dt.date) -> dt.datetime:
+    """تابعِ «when for»
+
+    ورودی: kind, date؛ خروجی: dt.datetime.
+    فراخوانی می‌کند: at.
+    فراخوانی‌شده از: فایل‌های دیگر: mktplan/producers.py, mktplan/planner.py.
+    """
     h, m = HOUR_FOR.get(kind, (14, 0))
     return at(date, h, m)
 
 
 def jalali(date: dt.date) -> str:
+    """تابعِ «jalali»
+
+    ورودی: date؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: fa_when؛ فایل‌های دیگر: mktplan/runner.py, mktplan/views.py؛
+    آزمون‌ها.
+    """
     jy, jm, jd = gregorian_to_jalali(date.year, date.month, date.day)
     return fa_digits(f"{jy:04d}/{jm:02d}/{jd:02d}")
 
 
 def fa_when(when: dt.datetime) -> str:
+    """تابعِ «fa when»
+
+    ورودی: when؛ خروجی: str.
+    فراخوانی می‌کند: jalali.
+    فراخوانی‌شده از: همین فایل: retime_detail؛ فایل‌های دیگر: mktplan/runner.py,
+    mktplan/producers.py.
+    """
     when = when.astimezone(TEHRAN)
     return f"{WEEKDAYS_FA[when.weekday()]} {jalali(when.date())} ساعت {fa_digits(f'{when.hour:02d}:{when.minute:02d}')} (تهران)"
 

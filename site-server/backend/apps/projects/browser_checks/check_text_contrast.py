@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Rendered-text contrast check of the site styles in a real browser (WCAG AA): every text node, worst contrast against the pixels actually behind it.
+"""بررسیِ کنتراستِ متنِ رندرشدهٔ سبک‌ها (WCAG AA) در مرورگرِ واقعی.
+
+Rendered-text contrast check of the site styles in a real browser (WCAG AA): every text node, worst contrast against the pixels actually behind it.
 
 The palette tests only compare token pairs; this measures what the owner sees (gradients, translucent glass cards, opacity-dimmed text, brand colour kept on a
 foreign style). Method: scroll once so reveal-on-scroll animations have played, freeze animations, read every text node (colour, opacity chain, size, weight),
@@ -53,13 +55,26 @@ HIDE = "*,*::before,*::after{color:transparent!important;-webkit-text-fill-color
 
 
 def lum(c):
+    """تابعِ «lum»
+
+    ورودی: c؛ خروجی: مقدار.
+    """
     def f(v):
+        """تابعِ «f»
+
+        ورودی: v؛ خروجی: مقدار.
+        """
         v /= 255.0
         return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
     return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2])
 
 
 def ratio(a, b):
+    """تابعِ «ratio»
+
+    ورودی: a, b؛ خروجی: مقدار.
+    فراخوانی می‌کند: lum.
+    """
     la, lb = lum(a), lum(b)
     if la < lb:
         la, lb = lb, la
@@ -67,6 +82,13 @@ def ratio(a, b):
 
 
 def audit_page(page, path, width, shots_dir=None):
+    """کنتراستِ متن‌های یک صفحه را در عرضِ مشخص می‌سنجد و (شکست‌ها، شمارش) برمی‌گرداند.
+
+    ورودی: page, path, width, shots_dir=None؛ خروجی: tuple(2).
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: ratio.
+    فراخوانی‌شده از: همین فایل: main.
+    """
     page.set_viewport_size({'width': width, 'height': 900})
     page.goto('file://' + os.path.abspath(path).replace('\\', '/'), wait_until='load')
     page.evaluate('document.fonts.ready')
@@ -115,6 +137,12 @@ def audit_page(page, path, width, shots_dir=None):
 
 
 def main():
+    """کنتراستِ متن را برای همهٔ سبک‌ها می‌سنجد و سبک‌های مردود را گزارش می‌کند.
+
+    خروجی: int.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: audit_page.
+    """
     args = sys.argv[1:]
     d = args[0]
     widths = [int(a) for a in args[1:] if a.isdigit()] or [1280, 390]

@@ -10,17 +10,34 @@ import uuid
 
 
 class ApiError(Exception):
+    """استثناءِ «ApiError»"""
     pass
 
 
 class ApiClient:
+    """کلاینتِ HTTP به APIِ NM (GET/POST، دانلود و آپلود).
+
+    متدها: _req, get, post, download, upload, render_scene, wait.
+    """
     def __init__(self, server=None, token=None, scheme='Token', timeout=60):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: server=None, token=None, scheme='Token', timeout=60.
+        """
         self.server = (server or os.environ.get('UP3D_SERVER') or 'http://127.0.0.1:8030').rstrip('/')
         self.token = token or os.environ.get('UP3D_TOKEN', '')
         self.scheme = scheme
         self.timeout = timeout
 
     def _req(self, method, path, data=None, headers=None, raw=False, timeout=None):
+        """یک درخواستِ HTTP به APIِ NM (با هدر و بدنه)؛ JSON یا بایت برمی‌گرداند.
+
+        ورودی: method, path, data=None, headers=None, raw=False, timeout=None؛ خروجی: json.loads(…) |
+        payload.
+        اثر جانبی: درخواستِ شبکه (HTTP).
+        خطا: ApiError.
+        فراخوانی‌شده از: متدهای همین کلاس: get, post, download, upload.
+        """
         url = self.server + path
         h = {'Accept': 'application/json'}
         if self.token:
@@ -45,9 +62,19 @@ class ApiClient:
         return json.loads(payload.decode('utf-8')) if payload else {}
 
     def get(self, path, **kw):
+        """دریافت (متدِ «get»)
+
+        ورودی: path, **kw؛ خروجی: self._req(…).
+        فراخوانی می‌کند: self._req.
+        """
         return self._req('GET', path, **kw)
 
     def post(self, path, data=None, **kw):
+        """ارسال (متدِ «post»)
+
+        ورودی: path, data=None, **kw؛ خروجی: self._req(…).
+        فراخوانی می‌کند: self._req.
+        """
         return self._req('POST', path, data if data is not None else {}, **kw)
 
     def download(self, path, dest, timeout=600, attempts=4):
@@ -85,11 +112,23 @@ class ApiClient:
 
     # ── راحتی برای SDK
     def render_scene(self, doc, profile='preview', title=None, wait=False):
+        """ساختِ خروجیِ «scene»
+
+        ورودی: doc, profile='preview', title=None, wait=False؛ خروجی: self.wait(…).
+        فراخوانی می‌کند: self.post, self.wait.
+        """
         r = self.post('/api/v1/up3d/scenes/', {'title': title or doc.get('meta', {}).get('title') or 'از SDK', 'document': doc})
         job = self.post('/api/v1/up3d/scenes/%s/render/' % r['id'], {'profile': profile})
         return self.wait(job['id']) if wait else job
 
     def wait(self, job_id, every=5, timeout=6 * 3600):
+        """انتظار (متدِ «wait»)
+
+        ورودی: job_id, every=5, timeout=6 * 3600؛ خروجی: j.
+        اثر جانبی: انتظار (sleep).
+        خطا: ApiError.
+        فراخوانی می‌کند: self.get.
+        """
         t0 = time.time()
         while time.time() - t0 < timeout:
             j = self.get('/api/v1/up3d/jobs/%s/' % job_id)

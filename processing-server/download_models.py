@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""UpMarket processing node - ONE downloader for every model this node can run.
+"""یک دانلودکننده برای هر مدلی که این نود می‌تواند اجرا کند.
+
+UpMarket processing node - ONE downloader for every model this node can run.
 
 Reads every manifest in downloads\\*.json (voice.json, video.json, ...) and fetches what is missing:
 model files (resumable, size + sha256 verified), Hugging Face snapshots, code at a pinned commit, Python
@@ -93,10 +95,18 @@ SAFETY_MARGIN = 2 * 1024 ** 3
 # ───────────────────────────────────────────── output
 
 class Log:
+    """لاگِ فایلیِ دانلود.
+
+    متدها: open, write.
+    """
     fh = None
 
     @classmethod
     def open(cls):
+        """بازکردن (متدِ «open»)
+
+        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+        """
         try:
             os.makedirs(LOGS, exist_ok=True)
             cls.fh = open(LOG_PATH, "a", encoding="utf-8", errors="replace")
@@ -106,6 +116,10 @@ class Log:
 
     @classmethod
     def write(cls, line):
+        """نوشتن (متدِ «write»)
+
+        ورودی: line.
+        """
         if cls.fh:
             try:
                 cls.fh.write("%s  %s\n" % (time.strftime("%H:%M:%S"), line))
@@ -115,6 +129,10 @@ class Log:
 
 
 def say(msg=""):
+    """تابعِ «say»
+
+    ورودی: msg=''.
+    """
     try:
         print(msg, flush=True)
     except UnicodeEncodeError:
@@ -123,6 +141,10 @@ def say(msg=""):
 
 
 def human(n):
+    """تابعِ «human»
+
+    ورودی: n؛ خروجی: مقدار | str.
+    """
     if n is None:
         return "?"
     n = float(n)
@@ -134,12 +156,25 @@ def human(n):
 
 
 class Progress:
+    """نمایشِ پیشرفتِ دانلود.
+
+    متدها: add, show.
+    """
     def __init__(self, label, total, start=0):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: label, total, start=0.
+        """
         self.label, self.total, self.done = label, total, start
         self.t0, self.last, self.base = time.time(), 0.0, start
         self.tty = sys.stdout.isatty()
 
     def add(self, n):
+        """افزودن (متدِ «add»)
+
+        ورودی: n.
+        فراخوانی می‌کند: self.show.
+        """
         self.done += n
         STATUS.progress(self.done, self.total)
         now = time.time()
@@ -148,6 +183,11 @@ class Progress:
             self.show()
 
     def show(self, end=False):
+        """نمایش (متدِ «show»)
+
+        ورودی: end=False.
+        فراخوانی می‌کند: human.
+        """
         speed = (self.done - self.base) / max(0.001, time.time() - self.t0)
         if self.total:
             pct = 100.0 * self.done / self.total
@@ -169,12 +209,18 @@ class Status:
     """--status-file: what this run is doing, rewritten every few seconds (the agent sends it to the panel)."""
 
     def __init__(self):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.path = None
         self.data = {}
         self.last = 0.0
         self.base = 0
 
     def start(self, path, packages, items_total, bytes_total):
+        """شروع (متدِ «start»)
+
+        ورودی: path, packages, items_total, bytes_total.
+        فراخوانی می‌کند: self.write.
+        """
         self.path = path
         self.data = {"state": "running", "pid": os.getpid(), "started": time.time(), "packages": packages,
                      "items_total": items_total, "items_done": 0, "bytes_total": bytes_total, "bytes_done": 0,
@@ -182,6 +228,11 @@ class Status:
         self.write(force=True)
 
     def item(self, item, total):
+        """تابعِ «item»
+
+        ورودی: item, total.
+        فراخوانی می‌کند: self.write.
+        """
         if not self.path:
             return
         self.data["current"] = {"id": item["id"], "package": item.get("package") or "", "kind": item["kind"],
@@ -190,6 +241,11 @@ class Status:
         self.write(force=True)
 
     def progress(self, done, total):
+        """تابعِ «progress»
+
+        ورودی: done, total.
+        فراخوانی می‌کند: self.write.
+        """
         if not self.path or not self.data.get("current"):
             return
         cur = self.data["current"]
@@ -199,6 +255,11 @@ class Status:
         self.write()
 
     def item_done(self, item, status, reason=""):
+        """تابعِ «item done»
+
+        ورودی: item, status, reason=''.
+        فراخوانی می‌کند: self.write.
+        """
         if not self.path:
             return
         self.data["items_done"] += 1
@@ -208,12 +269,22 @@ class Status:
         self.write(force=True)
 
     def finish(self, state, message=""):
+        """پایان (متدِ «finish»)
+
+        ورودی: state, message=''.
+        فراخوانی می‌کند: self.write.
+        """
         if not self.path:
             return
         self.data.update(state=state, message=message, current=None, finished=time.time())
         self.write(force=True)
 
     def write(self, force=False):
+        """نوشتن (متدِ «write»)
+
+        ورودی: force=False.
+        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+        """
         if not self.path or (not force and time.time() - self.last < 2):
             return
         self.last = time.time()
@@ -231,6 +302,11 @@ STATUS = Status()
 
 
 def pid_alive(pid):
+    """بررسیِ زنده‌بودنِ یک پردازه با شناسه.
+
+    ورودی: pid؛ خروجی: bool | bool(…) | bool.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    """
     try:
         pid = int(pid)
     except (TypeError, ValueError):
@@ -254,6 +330,11 @@ def pid_alive(pid):
 
 
 def lock_path():
+    """قفل‌کردنِ «path»
+
+    خروجی: os.path.join(…).
+    فراخوانی‌شده از: همین فایل: take_lock, drop_lock, main؛ آزمون‌ها.
+    """
     return os.path.join(LOGS, "download.lock")
 
 
@@ -273,6 +354,12 @@ def take_lock():
 
 
 def drop_lock():
+    """حذفِ «lock»
+
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: lock_path.
+    فراخوانی‌شده از: همین فایل: main.
+    """
     try:
         if json.load(open(lock_path(), encoding="utf-8")).get("pid") == os.getpid():
             os.remove(lock_path())
@@ -296,7 +383,15 @@ def link_or_copy(src, dest):
 # ───────────────────────────────────────────── state (what was verified already)
 
 class State:
+    """وضعیتِ ذخیره‌شدهٔ قلم‌های بررسی‌شده (verified).
+
+    متدها: verified, mark, save.
+    """
     def __init__(self, path=None):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: path=None.
+        """
         self.path = path or STATE_PATH
         try:
             self.data = json.load(open(self.path, encoding="utf-8"))
@@ -304,6 +399,10 @@ class State:
             self.data = {}
 
     def verified(self, dest, size, sha):
+        """تابعِ «verified»
+
+        ورودی: dest, size, sha؛ خروجی: bool(…) | bool | bool.
+        """
         rec = self.data.get(os.path.normcase(os.path.abspath(dest)))
         try:
             st = os.stat(dest)
@@ -313,12 +412,22 @@ class State:
             and (not sha or rec.get("sha256") == sha)
 
     def mark(self, dest, sha):
+        """علامت‌گذاری (متدِ «mark»)
+
+        ورودی: dest, sha.
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: self.save.
+        """
         st = os.stat(dest)
         self.data[os.path.normcase(os.path.abspath(dest))] = {"size": st.st_size, "mtime": int(st.st_mtime),
                                                                "sha256": sha or ""}
         self.save()
 
     def save(self):
+        """ذخیره (متدِ «save»)
+
+        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+        """
         try:
             os.makedirs(os.path.dirname(self.path), exist_ok=True)
             tmp = self.path + ".tmp"
@@ -334,17 +443,26 @@ class Fail(Exception):
     """An item could not be completed. `hint` says what the owner can do about it."""
 
     def __init__(self, reason, hint=""):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: reason, hint=''.
+        """
         super().__init__(reason)
         self.reason, self.hint = reason, hint
 
 
 class Unresolved(Fail):
+    """خطای پوشهٔ/منبعِ حل‌نشده."""
     pass
 
 
 # ───────────────────────────────────────────── local configuration + placeholders
 
 def load_local():
+    """بارگذاریِ «local»
+
+    خروجی: dict | json.load(…).
+    """
     try:
         return json.load(open(LOCAL_CFG, encoding="utf-8"))
     except (OSError, ValueError):
@@ -352,6 +470,12 @@ def load_local():
 
 
 def save_local(data):
+    """ذخیرهٔ «local»
+
+    ورودی: data.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: say.
+    """
     try:
         json.dump(data, open(LOCAL_CFG, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
     except OSError as e:
@@ -359,6 +483,12 @@ def save_local(data):
 
 
 def python_version_of(exe, timeout=30):
+    """تابعِ «python version of»
+
+    ورودی: exe, timeout=30؛ خروجی: tuple(2).
+    اثر جانبی: اجرای فرایندِ خارجی.
+    فراخوانی‌شده از: همین فایل: find_python, resolve_python.
+    """
     try:
         out = subprocess.run([exe, "-c", "import sys;print('%d.%d' % sys.version_info[:2]);print(sys.executable)"],
                              capture_output=True, text=True, timeout=timeout)
@@ -428,6 +558,11 @@ class Context:
     never asks where ComfyUI is."""
 
     def __init__(self, hf=None, interactive=True, check=False):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: hf=None, interactive=True, check=False.
+        فراخوانی می‌کند: load_local.
+        """
         self.hf = (hf or os.environ.get("HF_ENDPOINT") or HF_DEFAULT).rstrip("/")
         self.interactive = interactive and sys.stdin is not None and sys.stdin.isatty()
         self.check = check
@@ -439,6 +574,11 @@ class Context:
 
     # ---- simple ones
     def site(self):
+        """تابعِ «site»
+
+        خروجی: v | v.rstrip(…).
+        خطا: Unresolved.
+        """
         for path in (os.path.join(NM_HOME, "node.json"), os.path.join(NM_HOME, "site.json"), os.path.join(HERE, "site.json")):
             try:
                 v = json.load(open(path, encoding="utf-8")).get("site")
@@ -452,6 +592,10 @@ class Context:
         raise Unresolved("{SITE}: no site URL in node.json / site.json", "run START.bat once so the node knows its site")
 
     def hf_endpoints(self):
+        """تابعِ «hf endpoints»
+
+        خروجی: out.
+        """
         out = [self.hf]
         if self.hf.rstrip("/") != HF_FALLBACK:
             out.append(HF_FALLBACK)
@@ -461,6 +605,12 @@ class Context:
 
     # ---- ComfyUI
     def _ask(self, question, key, validate):
+        """پرسیدن (متدِ «ask»)
+
+        ورودی: question, key, validate؛ خروجی: None | ans.
+        فراخوانی می‌کند: say, save_local.
+        فراخوانی‌شده از: متدهای همین کلاس: comfyui, comfyui_python.
+        """
         if not self.interactive or self.check:
             return None
         for _ in range(3):
@@ -479,9 +629,20 @@ class Context:
 
     @staticmethod
     def _is_comfy(root):
+        """بررسیِ اینکه «comfy» (خروجی True/False)
+
+        ورودی: root؛ خروجی: bool(…) | os.path.isdir(…).
+        فراخوانی‌شده از: متدهای همین کلاس: comfyui.
+        """
         return bool(root) and os.path.isdir(os.path.join(root, "custom_nodes"))
 
     def comfyui(self):
+        """مسیرِ پوشهٔ ComfyUI را می‌یابد یا از کاربر می‌پرسد؛ نیافتن ⇒ Unresolved.
+
+        خروجی: self._comfy.
+        خطا: Unresolved.
+        فراخوانی می‌کند: self._ask, self._is_comfy.
+        """
         if self._comfy:
             return self._comfy
         cands = [os.environ.get("NM_COMFY_DIR", ""), self.local.get("comfyui", "")]
@@ -571,6 +732,12 @@ class Context:
         return None
 
     def comfyui_python(self):
+        """تابعِ «comfyui python»
+
+        خروجی: got | c | مقدار.
+        خطا: Unresolved.
+        فراخوانی می‌کند: self.comfyui, self._ask.
+        """
         if self.local.get("comfyui_python") and os.path.isfile(self.local["comfyui_python"]):
             return self.local["comfyui_python"]
         root = self.comfyui()
@@ -589,9 +756,18 @@ class Context:
 
     # ---- expansion
     def venv_dir(self, name):
+        """تابعِ «venv dir»
+
+        ورودی: name؛ خروجی: os.path.join(…).
+        """
         return os.path.join(NM_HOME, "venvs", name)
 
     def expand(self, value):
+        """تابعِ «expand»
+
+        ورودی: value؛ خروجی: out | value.
+        فراخوانی می‌کند: self.site, self.comfyui_python, self.comfyui, self.venv_dir.
+        """
         if not isinstance(value, str):
             return value
         out = value.replace("{NM_HOME}", NM_HOME).replace("{MODELS}", os.path.join(NM_HOME, "models"))
@@ -672,9 +848,17 @@ class _Redirects(urllib.request.HTTPRedirectHandler):
     """Python < 3.11 does not follow HTTP 308 (hf-mirror.com answers with it); treat it like 307."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
+        """درخواستِ «redirect»
+
+        ورودی: req, fp, code, msg, headers, newurl؛ خروجی: super().redirect_request(…).
+        """
         return super().redirect_request(req, fp, 307 if code == 308 else code, msg, headers, newurl)
 
     def http_error_308(self, req, fp, code, msg, headers):
+        """تابعِ «http error 308»
+
+        ورودی: req, fp, code, msg, headers؛ خروجی: self.http_error_302(…).
+        """
         return self.http_error_302(req, fp, code, msg, headers)
 
 
@@ -682,6 +866,11 @@ _OPENER = urllib.request.build_opener(_Redirects)
 
 
 def request(url, method="GET", headers=None, timeout=60):
+    """درخواست (متدِ «request»)
+
+    ورودی: url, method='GET', headers=None, timeout=60؛ خروجی: _OPENER.open(…).
+    اثر جانبی: درخواستِ شبکه (HTTP).
+    """
     h = {"User-Agent": UA}
     h.update(headers or {})
     return _OPENER.open(urllib.request.Request(url, headers=h, method=method), timeout=timeout)
@@ -707,6 +896,11 @@ def probe(url, timeout=30):
 
 
 def sha256_file(path, label=""):
+    """تابعِ «sha 256 file»
+
+    ورودی: path, label=''؛ خروجی: h.hexdigest(…).
+    فراخوانی می‌کند: say, human.
+    """
     h = hashlib.sha256()
     size = os.path.getsize(path)
     prog = Progress(label, size) if size > 512 * 1024 ** 2 else None
@@ -735,6 +929,7 @@ def _set_aside(path, why):
 
 
 class _WrongFile(Exception):
+    """استثناءِ «_WrongFile»"""
     pass
 
 
@@ -867,6 +1062,11 @@ def fetch(urls, dest, size=None, sha256=None, label="", state=None, attempts=Non
 
 
 def _host(url):
+    """تابعِ «host»
+
+    ورودی: url؛ خروجی: مقدار | urllib.parse.urlparse(url).hos… | مقدار.
+    اثر جانبی: درخواستِ شبکه (HTTP).
+    """
     try:
         return urllib.parse.urlparse(url).hostname or url[:40]
     except ValueError:
@@ -892,10 +1092,21 @@ def run_cmd(cmd, label="", env=None, cwd=None):
 
 
 def same_key(item):
+    """کلیدِ «same»
+
+    ورودی: item؛ خروجی: lower(…) | None.
+    فراخوانی‌شده از: همین فایل: do_file, main.
+    """
     return (item.get("sha256") or "").lower() or None
 
 
 def do_file(item, ctx, state):
+    """یک قلمِ «فایل» را دانلود می‌کند (یا اگر ComfyUI دارد پیوند/کپی می‌کند).
+
+    ورودی: item, ctx, state؛ خروجی: res | str.
+    فراخوانی می‌کند: same_key, fetch, say, link_or_copy.
+    فراخوانی‌شده از: آزمون‌ها.
+    """
     have = ctx.comfy_has(item)
     if have:
         say("  ComfyUI already has it: %s" % have)
@@ -921,6 +1132,13 @@ def do_file(item, ctx, state):
 
 
 def hf_listing(ctx, repo, revision):
+    """تابعِ «hf listing»
+
+    ورودی: ctx, repo, revision؛ خروجی: tuple(2).
+    خطا: Fail.
+    فراخوانی می‌کند: request, _host.
+    فراخوانی‌شده از: همین فایل: snapshot_files.
+    """
     errs = []
     for ep in ctx.hf_endpoints():
         url = "%s/api/models/%s/revision/%s?blobs=true" % (ep, repo, revision)
@@ -935,6 +1153,14 @@ def hf_listing(ctx, repo, revision):
 
 
 def snapshot_files(item, ctx, state=None):
+    """فهرستِ فایل‌های یک snapshot از HuggingFace را برای دانلود می‌سازد؛ خطا ⇒ Fail.
+
+    ورودی: item, ctx, state=None؛ خروجی: out.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: Fail.
+    فراخوانی می‌کند: hf_listing.
+    فراخوانی‌شده از: همین فایل: do_snapshot, cmd_check.
+    """
     key = "snapshot:%s@%s" % (item["repo"], item["revision"])
     cached = state.data.get(key) if state else None
     if cached:
@@ -959,6 +1185,13 @@ def snapshot_files(item, ctx, state=None):
 
 
 def do_snapshot(item, ctx, state):
+    """انجامِ «snapshot»
+
+    ورودی: item, ctx, state؛ خروجی: str.
+    اثر جانبی: درخواستِ شبکه (HTTP).
+    فراخوانی می‌کند: snapshot_files, fetch.
+    فراخوانی‌شده از: آزمون‌ها.
+    """
     dest = ctx.expand(item["dest"])
     results = []
     for f in snapshot_files(item, ctx, state):
@@ -970,6 +1203,11 @@ def do_snapshot(item, ctx, state):
 
 
 def _github(url):
+    """تابعِ «github»
+
+    ورودی: url؛ خروجی: tuple(2).
+    فراخوانی‌شده از: همین فایل: do_git, cmd_check.
+    """
     m = re.match(r"https?://github\.com/([^/]+)/([^/]+?)(?:\.git)?/?$", url or "")
     return (m.group(1), m.group(2)) if m else (None, None)
 
@@ -987,6 +1225,14 @@ def git_alias_dir(item, dest):
 
 
 def do_git(item, ctx, state):
+    """یک قلمِ git (مثل custom node) را کلون/به‌روز می‌کند و نتیجه را برمی‌گرداند؛ شکست ⇒ Fail.
+
+    ورودی: item, ctx, state؛ خروجی: str.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه، اجرای فرایندِ خارجی.
+    خطا: Fail.
+    فراخوانی می‌کند: git_alias_dir, _github, fetch, say, _set_aside, run_cmd.
+    فراخوانی‌شده از: آزمون‌ها.
+    """
     dest = ctx.expand(item["dest"])
     ref = item["ref"]
     other = git_alias_dir(item, dest)
@@ -1057,6 +1303,13 @@ def do_git(item, ctx, state):
 
 
 def do_python(item, ctx, state):
+    """پایتونِ مستقل را دانلود و نصب می‌کند.
+
+    ورودی: item, ctx, state؛ خروجی: str.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه، درخواستِ شبکه (HTTP).
+    خطا: Fail.
+    فراخوانی می‌کند: find_python, fetch, say, run_cmd.
+    """
     version = str(item.get("version") or "3.12")
     found = find_python(version)
     if found:
@@ -1080,6 +1333,11 @@ def do_python(item, ctx, state):
 
 
 def pip_marker(item, py):
+    """تابعِ «pip marker»
+
+    ورودی: item, py؛ خروجی: tuple(2).
+    فراخوانی‌شده از: همین فایل: do_pip, remaining_bytes.
+    """
     spec = json.dumps({k: item.get(k) for k in ("packages", "requirements", "no_deps")}, sort_keys=True)
     key = hashlib.sha1(spec.encode()).hexdigest()[:16]
     root = os.path.dirname(os.path.dirname(py)) if os.path.basename(os.path.dirname(py)).lower() in ("scripts", "bin") \
@@ -1133,10 +1391,21 @@ _PAGES = {}
 
 
 def norm_name(name):
+    """یکدست‌سازیِ «name»
+
+    ورودی: name؛ خروجی: lower(…).
+    فراخوانی‌شده از: همین فایل: req_name, exact_pin, file_matches, _probe….
+    """
     return re.sub(r"[-_.]+", "-", str(name)).lower()
 
 
 def req_name(spec):
+    """نامِ «req»
+
+    ورودی: spec؛ خروجی: norm_name(…).
+    فراخوانی می‌کند: norm_name.
+    فراخوانی‌شده از: همین فایل: exact_pin, split_requirements.
+    """
     m = re.match(r"^\s*([A-Za-z0-9][A-Za-z0-9_.\-]*)", spec or "")
     return norm_name(m.group(1)) if m else None
 
@@ -1148,6 +1417,13 @@ def exact_pin(spec):
 
 
 def marker_env(item):
+    """تابعِ «marker env»
+
+    ورودی: item؛ خروجی: dict(sys_platform, platform_system, platform_machine, os_name,
+    python_version).
+    فراخوانی می‌کند: wanted_versions.
+    فراخوانی‌شده از: همین فایل: split_requirements.
+    """
     return {"sys_platform": "win32" if IS_WIN else sys.platform, "platform_system": platform.system(),
             "platform_machine": platform.machine() or ("AMD64" if IS_WIN else "x86_64"), "os_name": os.name,
             "python_version": wanted_versions(item.get("python_version"))[0]}
@@ -1162,6 +1438,11 @@ def torch_sources(item):
 
 
 def pypi_sources(item, mirrors=()):
+    """تابعِ «pypi sources»
+
+    ورودی: item, mirrors=()؛ خروجی: list(…).
+    فراخوانی‌شده از: همین فایل: do_pip, check_pip_item؛ آزمون‌ها.
+    """
     return list(dict.fromkeys(u.rstrip("/") for u in list(item.get("index_urls") or DEFAULT_PYPI) + list(mirrors)))
 
 
@@ -1235,6 +1516,7 @@ def resolves(host, timeout=8.0):
     box = {}
 
     def run():
+        """اجرای (متدِ «run»)"""
         try:
             socket.getaddrinfo(host, 443)
             box["ok"] = True
@@ -1248,6 +1530,13 @@ def resolves(host, timeout=8.0):
 
 
 def page_links(url, timeout=60):
+    """تابعِ «page links»
+
+    ورودی: url, timeout=60؛ خروجی: مقدار.
+    اثر جانبی: درخواستِ شبکه (HTTP).
+    فراخوانی می‌کند: request.
+    فراخوانی‌شده از: همین فایل: _probe, _listed.
+    """
     if url not in _PAGES:
         with request(url, timeout=timeout) as r:
             final, body = r.geturl(), r.read().decode("utf-8", "replace")
@@ -1257,6 +1546,12 @@ def page_links(url, timeout=60):
 
 
 def file_name(url):
+    """نامِ «file»
+
+    ورودی: url؛ خروجی: urllib.parse.unquote(…).
+    اثر جانبی: درخواستِ شبکه (HTTP).
+    فراخوانی‌شده از: همین فایل: _probe, _listed.
+    """
     return urllib.parse.unquote(url.split("#", 1)[0].split("?", 1)[0].rsplit("/", 1)[-1])
 
 
@@ -1280,6 +1575,11 @@ def probe_source(kind, url, wants):
 
 
 def _probe(kind, url, wants):
+    """مبدأ دانلود (آینه) را می‌سنجد: دسترسی و وجودِ فایل‌های مورد نیاز.
+
+    ورودی: kind, url, wants؛ خروجی: tuple(2).
+    فراخوانی می‌کند: _host, resolves, probe, norm_name, page_links, file_matches….
+    """
     host = _host(url)
     ok, why = resolves(host)
     if not ok:
@@ -1317,11 +1617,22 @@ def pip_env():
 
 
 def pip_base(py):
+    """تابعِ «pip base»
+
+    ورودی: py؛ خروجی: list.
+    فراخوانی‌شده از: همین فایل: pip_phase.
+    """
     return [py, "-m", "pip", "install", "--disable-pip-version-check", "--timeout", "60", "--retries", "3",
             "--progress-bar", "off"]
 
 
 def installed_version(py, name, env=None):
+    """تابعِ «installed version»
+
+    ورودی: py, name, env=None؛ خروجی: None | out.stdout.strip(…).
+    اثر جانبی: اجرای فرایندِ خارجی.
+    فراخوانی‌شده از: همین فایل: do_pip.
+    """
     try:
         out = subprocess.run([py, "-c", "import importlib.metadata as m, sys; print(m.version(sys.argv[1]))", name],
                              capture_output=True, text=True, timeout=120, env=env)
@@ -1354,6 +1665,14 @@ def pip_phase(label, sources, py, args, wants, env):
 
 
 def do_pip(item, ctx, state, mirrors=()):
+    """بسته‌های pip را با ترتیبِ آینه‌ها نصب می‌کند؛ شکست ⇒ Fail.
+
+    ورودی: item, ctx, state, mirrors=()؛ خروجی: str.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    خطا: Fail.
+    فراخوانی می‌کند: resolve_python, pip_marker, split_requirements, pip_env, pip_phase, exact_pin….
+    فراخوانی‌شده از: آزمون‌ها.
+    """
     py = resolve_python(item, ctx)
     marker, key = pip_marker(item, py)
     try:
@@ -1389,6 +1708,12 @@ HANDLERS = {"file": do_file, "hf_snapshot": do_snapshot, "git": do_git, "python"
 # ───────────────────────────────────────────── manifests
 
 def load_manifests(directory=None):
+    """مانیفست‌های مدل (JSON) را از پوشه می‌خواند و گروه‌بندی می‌کند؛ مانیفستِ بدونِ items رد می‌شود.
+
+    ورودی: directory=None؛ خروجی: groups.
+    فراخوانی می‌کند: say.
+    فراخوانی‌شده از: همین فایل: main؛ آزمون‌ها.
+    """
     directory = directory or MANIFEST_DIR
     groups = []
     for path in sorted(glob.glob(os.path.join(directory, "*.json"))):
@@ -1469,6 +1794,10 @@ def expand_needs(infos, tokens):
 
 
 def _tokens(values):
+    """تابعِ «tokens»
+
+    ورودی: values؛ خروجی: out.
+    """
     out = []
     for v in values or []:
         out += [t.strip() for t in str(v).split(",") if t.strip()]
@@ -1476,9 +1805,18 @@ def _tokens(values):
 
 
 def selected(item, group, only, skip, everything=False):
+    """تابعِ «selected»
+
+    ورودی: item, group, only, skip, everything=False؛ خروجی: bool | any(…) | any(…) | bool.
+    فراخوانی‌شده از: همین فایل: plan؛ آزمون‌ها.
+    """
     keys = {group, item.get("package") or "", item["id"]}
 
     def hit(tok):
+        """تابعِ «hit»
+
+        ورودی: tok؛ خروجی: bool | item['id'].startswith(…).
+        """
         return tok in keys or item["id"].startswith(tok + ":") or item["id"].startswith(tok + "/")
     if any(hit(t) for t in skip):
         return False
@@ -1491,6 +1829,11 @@ def selected(item, group, only, skip, everything=False):
 
 
 def plan(groups, only, skip, everything=False):
+    """تابعِ «plan»
+
+    ورودی: groups, only, skip, everything=False؛ خروجی: rows.
+    فراخوانی می‌کند: expand_needs, package_info, selected.
+    """
     rows = []
     if only:
         only = expand_needs(package_info(groups), only)
@@ -1505,6 +1848,11 @@ def plan(groups, only, skip, everything=False):
 # ───────────────────────────────────────────── sizes, disk
 
 def _existing_parent(path):
+    """تابعِ «existing parent»
+
+    ورودی: path؛ خروجی: p.
+    فراخوانی‌شده از: همین فایل: disk_report, disk_info.
+    """
     p = os.path.abspath(path)
     while not os.path.exists(p):
         parent = os.path.dirname(p)
@@ -1515,6 +1863,12 @@ def _existing_parent(path):
 
 
 def drive_of(path):
+    """تابعِ «drive of»
+
+    ورودی: path؛ خروجی: best | upper(…) | p.
+    فراخوانی می‌کند: _mounts.
+    فراخوانی‌شده از: همین فایل: disk_report.
+    """
     p = os.path.abspath(path)
     if IS_WIN:
         return os.path.splitdrive(p)[0].upper() or p
@@ -1526,6 +1880,11 @@ def drive_of(path):
 
 
 def _mounts():
+    """تابعِ «mounts»
+
+    خروجی: list | مقدار.
+    فراخوانی‌شده از: همین فایل: drive_of.
+    """
     try:
         return [line.split()[1] for line in open("/proc/mounts") if line.startswith("/")] + ["/"]
     except OSError:
@@ -1574,6 +1933,13 @@ def remaining_bytes(item, ctx):
 
 
 def disk_report(rows, ctx):
+    """فضای لازم و موجودِ دیسک را بر اساسِ قلم‌های باقی‌مانده گزارش می‌کند.
+
+    ورودی: rows, ctx؛ خروجی: tuple(2).
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: _no_comfy, remaining_bytes, drive_of, say, _existing_parent, human.
+    فراخوانی‌شده از: همین فایل: main.
+    """
     need, total_dl = {}, 0
     for _g, it in rows:
         if _no_comfy(it, ctx):
@@ -1619,6 +1985,12 @@ def _no_comfy(item, ctx):
 
 
 def _status_of(item, ctx):
+    """تابعِ «status of»
+
+    ورودی: item, ctx؛ خروجی: str.
+    فراخوانی می‌کند: _no_comfy, remaining_bytes.
+    فراخوانی‌شده از: همین فایل: status_of.
+    """
     if _no_comfy(item, ctx):
         return "no ComfyUI"
     try:
@@ -1686,6 +2058,11 @@ def disk_info(ctx):
 
 
 def _licence_tag(meta):
+    """برچسب‌زدنِ «licence»
+
+    ورودی: meta؛ خروجی: {'open': 'open licence', 'restricted': '…(…).
+    فراخوانی‌شده از: همین فایل: cmd_list.
+    """
     return {"open": "open licence", "restricted": "LICENCE CONDITIONS", "noncommercial": "NON-COMMERCIAL"}.get(meta.get("license_class"), "?")
 
 
@@ -1745,6 +2122,10 @@ def cmd_list(groups, rows, ctx):
 def marker_ok(marker, env):
     """Evaluates a requirement marker (sys_platform == 'win32' and python_version == '3.11' ...) for the node."""
     def comp(m):
+        """تابعِ «comp»
+
+        ورودی: m؛ خروجی: str(…).
+        """
         var, op, val = m.group(1), m.group(2), m.group(3)
         have = env.get(var, "")
         return str(have == val if op == "==" else have != val)
@@ -1809,6 +2190,12 @@ def check_pip_item(item, ctx, mirrors):
 
 
 def cmd_check(groups, rows, ctx, mirrors):
+    """زیرفرمانِ check: وجود و صحتِ مدل‌های فهرست‌شده را بررسی و ناقص‌ها را برمی‌گرداند.
+
+    ورودی: groups, rows, ctx, mirrors؛ خروجی: bad.
+    فراخوانی می‌کند: say, human, probe, snapshot_files, _github, _host….
+    فراخوانی‌شده از: همین فایل: main.
+    """
     say("")
     say("Checking every source (nothing is downloaded) ...")
     total, bad = 0, 0
@@ -1886,6 +2273,12 @@ def cmd_check(groups, rows, ctx, mirrors):
 # ───────────────────────────────────────────── main
 
 def main(argv=None):
+    """نقطهٔ ورودیِ دانلودِ مدل‌ها: مانیفست‌ها را می‌خواند، برنامه می‌ریزد، فضای دیسک را می‌سنجد و
+    دانلود/بررسی می‌کند.
+
+    ورودی: argv=None؛ خروجی: int.
+    فراخوانی می‌کند: say, load_manifests, plan, disk_report, take_lock, _tokens….
+    """
     ap = argparse.ArgumentParser(description="Download every model listed in downloads\\*.json")
     ap.add_argument("--list", action="store_true", help="show what would be downloaded")
     ap.add_argument("--check", action="store_true", help="test every link, download nothing")

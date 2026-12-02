@@ -1,4 +1,6 @@
-"""Putting the default knowledge and the default templates in place (idempotent: what exists is never changed)."""
+"""گذاشتنِ دانش و قالب‌های پیش‌فرض (idempotent: آنچه هست هرگز تغییر نمی‌کند).
+
+Putting the default knowledge and the default templates in place (idempotent: what exists is never changed)."""
 from __future__ import annotations
 
 import logging
@@ -37,6 +39,13 @@ def seed_templates() -> int:
 
 
 def restore_defaults() -> dict:
+    """بازیابیِ «defaults»
+
+    خروجی: dict.
+    فراخوانی می‌کند: seed_knowledge, seed_templates.
+    فراخوانی‌شده از: همین فایل: seed_product, seed_after_migrate؛ فایل‌های دیگر:
+    growth_engine/knowledge/views.py؛ آزمون‌ها.
+    """
     return {"knowledge": seed_knowledge(), "templates": seed_templates()}
 
 

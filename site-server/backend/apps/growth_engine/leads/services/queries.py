@@ -1,4 +1,6 @@
-"""Lead list: search, filters, sorting - and the prefetching that keeps it free of N+1 queries."""
+"""فهرستِ سرنخ: جست‌وجو، فیلتر، مرتب‌سازی و prefetch برای جلوگیری از N+1.
+
+Lead list: search, filters, sorting - and the prefetching that keeps it free of N+1 queries."""
 from __future__ import annotations
 
 import re
@@ -38,10 +40,19 @@ HAS_CONTACT_KINDS = {"phone": ContactKind.PHONE, "email": ContactKind.EMAIL}
 
 
 def _csv(value: str | None) -> list[str]:
+    """تابعِ «csv»
+
+    ورودی: value؛ خروجی: list[str].
+    """
     return [v.strip() for v in (value or "").split(",") if v.strip()]
 
 
 def _parse_date(value: str | None) -> date | None:
+    """تجزیهٔ «date»
+
+    ورودی: value؛ خروجی: date | None.
+    فراخوانی‌شده از: همین فایل: filter_leads.
+    """
     try:
         return date.fromisoformat((value or "").strip())
     except ValueError:
@@ -113,6 +124,11 @@ def filter_leads(queryset: QuerySet[Lead], params: Mapping) -> QuerySet[Lead]:
 
 
 def apply_ordering(queryset: QuerySet[Lead], ordering: str | None) -> QuerySet[Lead]:
+    """اعمالِ «ordering»
+
+    ورودی: queryset, ordering؛ خروجی: QuerySet[Lead].
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/leads/views.py.
+    """
     return queryset.order_by(*ORDERINGS.get(ordering or "", ORDERINGS[DEFAULT_ORDERING]))
 
 

@@ -24,6 +24,7 @@ class PermissionTests(NoNetworkMixin, TestCase):
     """Every endpoint is for staff only: anonymous 401, ordinary user 403."""
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         self.template = make_template()
         self.campaign = make_campaign(self.template)
@@ -43,6 +44,7 @@ class PermissionTests(NoNetworkMixin, TestCase):
         ]
 
     def test_anonymous_is_rejected_everywhere(self):
+        """آزمون: «anonymous is rejected everywhere»"""
         anonymous = client_for()
         for method, path in self.endpoints:
             with self.subTest(path=path):
@@ -50,6 +52,7 @@ class PermissionTests(NoNetworkMixin, TestCase):
         self.assertEqual((Campaign.objects.count(), OutreachItem.objects.count(), models.MessageTemplate.objects.count()), (1, 1, 1))
 
     def test_ordinary_users_are_forbidden_everywhere(self):
+        """آزمون: «ordinary users are forbidden everywhere»"""
         plain = client_for(make_plain_user())
         for method, path in self.endpoints:
             with self.subTest(path=path):
@@ -57,6 +60,7 @@ class PermissionTests(NoNetworkMixin, TestCase):
         self.assertEqual((Campaign.objects.get().status, OutreachItem.objects.get().status), ("draft", "pending"))
 
     def test_staff_gets_through(self):
+        """آزمون: «staff gets through»"""
         staff = client_for(make_staff())
         for method, path in self.endpoints:
             if method == "get":
@@ -65,16 +69,20 @@ class PermissionTests(NoNetworkMixin, TestCase):
 
 
 class TemplateApiTests(NoNetworkMixin, TestCase):
+    """مجموعه آزمون‌های «TemplateApiTests» (5 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         configure()
         self.client = client_for(make_staff())
 
     def test_placeholders(self):
+        """آزمون: «placeholders»"""
         keys = [p["key"] for p in self.client.get(f"{API}/placeholders/").json()]
         self.assertEqual(keys, ["business_name", "city", "country", "category", "website", "domain", "instagram", "company", "sender_name"])
 
     def test_crud(self):
+        """آزمون: «crud»"""
         created = self.client.post(f"{API}/templates/", {"name": "اول", "body": "سلام {business_name}", "subject": "س", "language": "fa"}, format="json")
         self.assertEqual(created.status_code, 201, created.content)
         data = created.json()
@@ -88,12 +96,14 @@ class TemplateApiTests(NoNetworkMixin, TestCase):
         self.assertEqual(self.client.delete(f"{API}/templates/{tid}/").status_code, 204)
 
     def test_validation_errors_are_400_with_field_and_text(self):
+        """آزمون: «validation errors are 400 with field and text»"""
         bad = self.client.post(f"{API}/templates/", {"name": "x", "body": "سلام {nope}"}, format="json")
         self.assertEqual(bad.status_code, 400)
         self.assertEqual(bad.json()["errors"][0]["code"], "unknown_placeholder")
         self.assertEqual(self.client.post(f"{API}/templates/", {"name": "", "body": ""}, format="json").status_code, 400)
 
     def test_a_template_in_use_cannot_be_deleted(self):
+        """آزمون: «a template in use cannot be deleted»"""
         template = make_template()
         make_campaign(template)
         response = self.client.delete(f"{API}/templates/{template.pk}/")
@@ -102,6 +112,7 @@ class TemplateApiTests(NoNetworkMixin, TestCase):
         self.assertEqual(self.client.get(f"{API}/templates/{template.pk}/").json()["used_by"], 1)
 
     def test_preview(self):
+        """آزمون: «preview»"""
         lead = make_lead("a.ir", name="گل‌سرخ", city="")
         response = self.client.post(f"{API}/templates/preview/", {"body": "سلام {business_name} از {city}", "subject": "س", "lead_id": lead.pk}, format="json").json()
         self.assertTrue(response["text"].startswith("سلام گل‌سرخ از"))
@@ -112,7 +123,9 @@ class TemplateApiTests(NoNetworkMixin, TestCase):
 
 
 class CampaignApiTests(NoNetworkMixin, TestCase):
+    """مجموعه آزمون‌های «CampaignApiTests» (13 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         configure()
         self.staff = make_staff()
@@ -121,9 +134,11 @@ class CampaignApiTests(NoNetworkMixin, TestCase):
         self.site = Site()
 
     def create(self, **extra):
+        """تابعِ کمکیِ آزمون: ایجاد (متدِ «create»)"""
         return self.client.post(f"{API}/campaigns/", {"name": "کمپین", "template_id": self.template.pk, "mode": "auto", **extra}, format="json")
 
     def test_create_with_leads_reports_what_was_added_and_skipped(self):
+        """آزمون: «create with leads reports what was added and skipped»"""
         good, no_form = make_lead("a.ir"), make_lead("b.ir", form=False)
         response = self.create(lead_ids=[good.pk, no_form.pk, 99999])
         self.assertEqual(response.status_code, 201, response.content)
@@ -135,6 +150,7 @@ class CampaignApiTests(NoNetworkMixin, TestCase):
         self.assertEqual(body["counts"], {"pending": 1})
 
     def test_create_validation(self):
+        """آزمون: «create validation»"""
         self.assertEqual(self.client.post(f"{API}/campaigns/", {"name": "x", "template_id": 99999}, format="json").status_code, 400)
         self.assertEqual(self.create(name="").status_code, 400)
         self.template.is_active = False
@@ -143,6 +159,7 @@ class CampaignApiTests(NoNetworkMixin, TestCase):
         self.assertEqual(self.client.post(f"{API}/campaigns/", {"name": "x", "template_id": self.template.pk, "mode": "robot"}, format="json").status_code, 400)
 
     def test_list_detail_and_rename(self):
+        """آزمون: «list detail and rename»"""
         first = self.create().json()
         make_campaign(self.template, name="دوم")
         listing = self.client.get(f"{API}/campaigns/").json()
@@ -156,6 +173,7 @@ class CampaignApiTests(NoNetworkMixin, TestCase):
         self.assertEqual(self.client.get(f"{API}/campaigns/99999/").status_code, 404)
 
     def test_add_leads_and_remove_items(self):
+        """آزمون: «add leads and remove items»"""
         campaign = self.create().json()
         lead = make_lead("a.ir")
         added = self.client.post(f"{API}/campaigns/{campaign['id']}/add-leads/", {"lead_ids": [lead.pk]}, format="json").json()
@@ -168,6 +186,7 @@ class CampaignApiTests(NoNetworkMixin, TestCase):
         self.assertEqual(removed["removed"], 1)
 
     def test_the_full_flow_prepare_approve_start_status_and_jobs(self):
+        """آزمون: «the full flow prepare approve start status and jobs»"""
         self.site.shop("a.ir").shop("b.ir")
         a, b = make_lead("a.ir"), make_lead("b.ir")
         campaign = self.create(lead_ids=[a.pk, b.pk]).json()
@@ -213,6 +232,7 @@ class CampaignApiTests(NoNetworkMixin, TestCase):
         self.assertEqual((job["status"], job["items_sent"], job["can_resume"]), ("completed", 2, False))
 
     def test_start_explains_why_it_cannot(self):
+        """آزمون: «start explains why it cannot»"""
         configure(sending_enabled=False)
         campaign = self.create().json()
         response = self.client.post(f"{API}/campaigns/{campaign['id']}/start/")
@@ -220,6 +240,7 @@ class CampaignApiTests(NoNetworkMixin, TestCase):
         self.assertIn("خاموش", response.json()["detail"])
 
     def test_approve_reports_what_it_refused(self):
+        """آزمون: «approve reports what it refused»"""
         self.site.shop("a.ir")
         campaign = make_campaign(self.template)
         item = ready_item(self.site, campaign, "a.ir")
@@ -228,6 +249,7 @@ class CampaignApiTests(NoNetworkMixin, TestCase):
         self.assertEqual((response["approved"], response["refused"][0]["code"]), (0, "sending_disabled"))
 
     def test_pause_cancel_revoke_and_closed_campaign_errors(self):
+        """آزمون: «pause cancel revoke and closed campaign errors»"""
         self.site.shop("a.ir")
         campaign = make_campaign(self.template)
         item = approved_item(self.site, campaign, "a.ir", staff=self.staff)
@@ -238,6 +260,7 @@ class CampaignApiTests(NoNetworkMixin, TestCase):
         self.assertEqual(self.client.post(f"{API}/campaigns/{campaign.pk}/add-leads/", {"lead_ids": [1]}, format="json").status_code, 400)
 
     def test_item_edit_rerender_and_the_opt_out_rule(self):
+        """آزمون: «item edit rerender and the opt out rule»"""
         self.site.shop("a.ir")
         campaign = make_campaign(self.template)
         item = approved_item(self.site, campaign, "a.ir", staff=self.staff)
@@ -251,6 +274,7 @@ class CampaignApiTests(NoNetworkMixin, TestCase):
         self.assertEqual((back["text_edited"], "درود" in back["rendered_text"]), (False, False))
 
     def test_manual_outcome_endpoint(self):
+        """آزمون: «manual outcome endpoint»"""
         manual = make_campaign(self.template, mode="manual")
         lead = make_lead("m.ir", form=False)
         campaigns.add_leads(manual, [lead.pk])
@@ -262,6 +286,7 @@ class CampaignApiTests(NoNetworkMixin, TestCase):
         self.assertEqual(self.client.post(url, {"outcome": "bogus"}, format="json").status_code, 400)
 
     def test_job_cancel_and_resume_endpoints(self):
+        """آزمون: «job cancel and resume endpoints»"""
         campaign = make_campaign(self.template)
         job = OutreachJob.objects.create(campaign=campaign, kind="send", status="failed", error="x")
         resumed = self.client.post(f"{API}/jobs/{job.pk}/resume/")
@@ -271,6 +296,7 @@ class CampaignApiTests(NoNetworkMixin, TestCase):
         self.assertEqual(self.client.get(f"{API}/jobs/99999/").status_code, 404)
 
     def test_the_items_list_costs_a_fixed_number_of_queries(self):
+        """آزمون: «the items list costs a fixed number of queries»"""
         campaign = make_campaign(self.template)
         for i in range(3):
             OutreachItem.objects.create(campaign=campaign, lead=make_lead(f"q{i}.ir"), domain=f"q{i}.ir")
@@ -284,10 +310,12 @@ class CampaignApiTests(NoNetworkMixin, TestCase):
         self.assertEqual(len(small), len(large))
 
     def test_item_filters_and_search(self):
+        """آزمون: «item filters and search»"""
         campaign = make_campaign(self.template)
         a = OutreachItem.objects.create(campaign=campaign, lead=make_lead("alpha.ir", name="الفبا"), domain="alpha.ir", status="ready")
         OutreachItem.objects.create(campaign=campaign, lead=make_lead("beta.ir", name="بتا"), domain="beta.ir", status="needs_manual")
         def ids(query):
+            """تابعِ کمکیِ آزمون: تابعِ «ids»"""
             return [r["id"] for r in self.client.get(f"{API}/campaigns/{campaign.pk}/items/?{query}").json()["results"]]
         self.assertEqual(ids("status=ready"), [a.pk])
         self.assertEqual(len(ids("status=ready,needs_manual")), 2)
@@ -296,7 +324,9 @@ class CampaignApiTests(NoNetworkMixin, TestCase):
 
 
 class WiringTests(NoNetworkMixin, TestCase):
+    """مجموعه آزمون‌های «WiringTests» (4 تست)"""
     def test_the_dashboard_block_and_the_daily_cap_counter_are_registered(self):
+        """آزمون: «the dashboard block and the daily cap counter are registered»"""
         self.assertIn("outreach", registry._PROVIDERS)
         self.assertIn(attempts_on, limits._COUNTERS)
         client = client_for(make_staff())
@@ -307,6 +337,7 @@ class WiringTests(NoNetworkMixin, TestCase):
         self.assertEqual({c["channel"] for c in block["sent_by_channel"]}, {c.value for c in models.Channel})
 
     def test_dashboard_numbers_come_from_the_database(self):
+        """آزمون: «dashboard numbers come from the database»"""
         campaign = make_campaign()
         campaign.status = "active"
         campaign.save()
@@ -321,6 +352,7 @@ class WiringTests(NoNetworkMixin, TestCase):
         self.assertEqual({c["channel"]: c["sent"] for c in block["sent_by_channel"]}["contact_form"], 2)
 
     def test_every_model_is_in_the_admin_and_the_records_are_read_only(self):
+        """آزمون: «every model is in the admin and the records are read only»"""
         for model in (models.MessageTemplate, models.Campaign, models.OutreachItem, models.ApprovalRecord, models.SendAttempt, models.OutreachJob):
             self.assertIn(model, admin.site._registry)
         staff = make_staff("super", is_superuser=True)
@@ -331,6 +363,7 @@ class WiringTests(NoNetworkMixin, TestCase):
             self.assertFalse(model_admin.has_change_permission(request))
 
     def test_guard_texts_cover_every_code(self):
+        """آزمون: «guard texts cover every code»"""
         from apps.growth_engine.outreach.services import guard
 
         codes = [v for k, v in vars(guard).items() if k.isupper() and isinstance(v, str) and k not in ("APPROVE", "SEND", "TEXTS")]

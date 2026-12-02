@@ -65,12 +65,22 @@ _cache: dict = {"mtime": 0.0, "rows": []}
 
 
 def root() -> Path:
+    """تابعِ «root»
+
+    خروجی: Path.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    """
     p = Path(settings.NM_DATA_DIR) / "c21st"
     p.mkdir(parents=True, exist_ok=True)
     return p
 
 
 def _atomic(path: Path, text: str, mode: int | None = None) -> None:
+    """تابعِ «atomic»
+
+    ورودی: path, text, mode=None؛ خروجی: None.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    """
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(text, encoding="utf-8")
     if mode is not None:
@@ -116,6 +126,11 @@ def reconcile(rows: list[dict]) -> list[dict]:
 
 
 def load() -> list[dict]:
+    """بارگذاری (متدِ «load»)
+
+    خروجی: list[dict].
+    فراخوانی می‌کند: root, reconcile.
+    """
     p = root() / "catalog.json"
     try:
         m = p.stat().st_mtime
@@ -130,12 +145,22 @@ def load() -> list[dict]:
 
 
 def save(rows: list[dict]) -> None:
+    """ذخیره (متدِ «save»)
+
+    ورودی: rows؛ خروجی: None.
+    فراخوانی می‌کند: _atomic, root.
+    """
     with _lock:
         _atomic(root() / "catalog.json", json.dumps(rows, ensure_ascii=False, separators=(",", ":")))
         _cache["mtime"] = 0.0
 
 
 def by_id(cid: str) -> dict | None:
+    """شناسهٔ «by»
+
+    ورودی: cid؛ خروجی: dict | None.
+    فراخوانی می‌کند: load.
+    """
     return next((r for r in load() if r["id"] == cid), None)
 
 
@@ -153,6 +178,12 @@ def entry_id(url: str) -> str:
 
 
 def parse_category_md(md: str) -> list[dict]:
+    """تجزیهٔ «category md»
+
+    ورودی: md؛ خروجی: list[dict].
+    فراخوانی می‌کند: entry_id.
+    فراخوانی‌شده از: همین فایل: crawl؛ فایل‌های دیگر: projects/builder/c21_crawl.py؛ آزمون‌ها.
+    """
     out = []
     for m in _ENTRY.finditer(md or ""):
         cid = entry_id(m.group("url"))
@@ -162,6 +193,10 @@ def parse_category_md(md: str) -> list[dict]:
 
 
 def _field(md: str, name: str) -> str:
+    """تابعِ «field»
+
+    ورودی: md, name؛ خروجی: str.
+    """
     m = re.search(r"^- %s:\s*(.+)$" % re.escape(name), md, re.M)
     return m.group(1).strip() if m else ""
 
@@ -174,6 +209,13 @@ def link_text(s: str) -> str:
 
 
 def parse_component_md(md: str) -> dict:
+    """تجزیهٔ «component md»
+
+    ورودی: md؛ خروجی: dict.
+    فراخوانی می‌کند: _field, link_text, canon_license.
+    فراخوانی‌شده از: همین فایل: crawl؛ فایل‌های دیگر: projects/builder/c21_crawl.py,
+    projects/builder/c21_node.py؛ آزمون‌ها.
+    """
     title = re.search(r"^#\s+(.+)$", md or "", re.M)
     desc = re.search(r"^>\s+(.+)$", md or "", re.M)
     link = link_text
@@ -186,11 +228,22 @@ def parse_component_md(md: str) -> dict:
 
 
 def is_permissive(lic: str) -> bool:
+    """بررسیِ اینکه «permissive» (خروجی True/False)
+
+    ورودی: lic؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: reconcile, effective_license, crawl؛ فایل‌های دیگر:
+    projects/builder/c21_crawl.py, projects/builder/c21_node.py؛ آزمون‌ها.
+    """
     s = (lic or "").strip().lower()
     return s in PERMISSIVE or s.startswith(("bsd", "apache"))
 
 
 def _lic_norm(lic: str) -> str:
+    """یکدست‌سازیِ «lic»
+
+    ورودی: lic؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: effective_license.
+    """
     s = re.sub(r"[\s_]+", "-", (lic or "").strip().lower())
     return {"apache-2": "apache-2.0", "apache2": "apache-2.0", "apache-license-2.0": "apache-2.0", "cc0": "cc0-1.0", "bsd": "bsd-3-clause"}.get(s, s)
 
@@ -209,10 +262,23 @@ def effective_license(catalog_license: str, source_license: str = "") -> str:
 # ───────────────────────────── خزش (قابلِ ازسرگیری، مؤدبانه)
 
 def _state_path() -> Path:
+    """مسیرِ «state»
+
+    خروجی: Path.
+    فراخوانی می‌کند: root.
+    فراخوانی‌شده از: همین فایل: crawl_state, _save_state.
+    """
     return root() / "crawl.json"
 
 
 def crawl_state() -> dict:
+    """خزشِ «state»
+
+    خروجی: dict.
+    فراخوانی می‌کند: _state_path.
+    فراخوانی‌شده از: همین فایل: is_running, crawl؛ فایل‌های دیگر: projects/c21st_api.py,
+    projects/tasks.py, projects/builder/c21_crawl.py؛ آزمون‌ها.
+    """
     try:
         return json.loads(_state_path().read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -229,10 +295,21 @@ def is_running(st: dict | None = None) -> bool:
 
 
 def _save_state(st: dict) -> None:
+    """ذخیرهٔ «state»
+
+    ورودی: st؛ خروجی: None.
+    فراخوانی می‌کند: _atomic, _state_path.
+    """
     _atomic(_state_path(), json.dumps(st, ensure_ascii=False))
 
 
 def _fetch_md(url: str, fetch) -> str:
+    """دریافتِ «md»
+
+    ورودی: url, fetch؛ خروجی: str.
+    خطا: CatalogError.
+    فراخوانی‌شده از: همین فایل: crawl.
+    """
     try:
         res = fetch(url, max_bytes=400_000, accept="text/markdown,text/plain;q=0.9,*/*;q=0.1")
     except safenet.FetchError as exc:
@@ -258,6 +335,10 @@ def crawl(*, fetch=None, categories=None, detail_limit: int = 400, max_seconds: 
     errors = st.get("errors", [])[-20:]
 
     def out_of_time() -> bool:
+        """تابعِ «out of time»
+
+        خروجی: bool.
+        """
         return clock() - started > max_seconds
 
     for cat in cats:
@@ -307,6 +388,10 @@ def crawl(*, fetch=None, categories=None, detail_limit: int = 400, max_seconds: 
 
 
 def _now() -> str:
+    """تابعِ «now»
+
+    خروجی: str.
+    """
     from django.utils import timezone
 
     return timezone.now().isoformat(timespec="seconds")
@@ -315,6 +400,10 @@ def _now() -> str:
 # ───────────────────────────── جست‌وجو
 
 def _words(text: str) -> set[str]:
+    """تابعِ «words»
+
+    ورودی: text؛ خروجی: set[str].
+    """
     return {w for w in re.split(r"[^\w؀-ۿ]+", (text or "").lower()) if len(w) > 1}
 
 
@@ -352,6 +441,12 @@ def expand_query(q: str) -> str:
 
 
 def search(q: str = "", cat: str = "", usable_only: bool = False, page: int = 1, size: int = 24, insertable_only: bool = False, kind: str = "") -> dict:
+    """جست‌وجو در کتابخانهٔ کامپوننت‌های c21st با فیلترِ متن/دسته/قابل‌استفاده/نوع و صفحه‌بندی.
+
+    ورودی: q='', cat='', usable_only=False, page=1, size=24, insertable_only=False, kind=''؛ خروجی:
+    dict.
+    فراخوانی می‌کند: load, _words, expand_query, insertable, public, interact_of_row….
+    """
     rows = load()
     words = _words(expand_query(q))
     scored = []
@@ -434,6 +529,12 @@ def insertable(r: dict) -> bool:
 
 
 def public(r: dict) -> dict:
+    """تابعِ «public»
+
+    ورودی: r؛ خروجی: dict.
+    فراخوانی می‌کند: link_text, nearest_components, insertable, shown_license, kind_of,
+    interact_of_row….
+    """
     code = (root() / "code" / (safe_name(r["id"]) + ".tsx")).is_file()
     conv = r.get("conv") or {}
     return {"id": r["id"], "title": r.get("title", ""), "description": r.get("description", ""), "author": r.get("author_name", ""), "library": link_text(r.get("library", "")),
@@ -445,12 +546,22 @@ def public(r: dict) -> dict:
 
 
 def safe_name(cid: str) -> str:
+    """نسخهٔ امنِ «name»
+
+    ورودی: cid؛ خروجی: str.
+    """
     return re.sub(r"[^a-zA-Z0-9._-]+", "__", cid)[:120]
 
 
 # ───────────────────────────── «نزدیک‌ترین قطعهٔ ما» (حالتِ دستی)
 
 def nearest_components(r: dict, limit: int = 2) -> list[dict]:
+    """تابعِ «nearest components»
+
+    ورودی: r, limit=2؛ خروجی: list[dict].
+    فراخوانی می‌کند: _words.
+    فراخوانی‌شده از: همین فایل: public.
+    """
     from . import components as comps
 
     want = {CATEGORIES[c][1] for c in r.get("cats", []) if c in CATEGORIES and CATEGORIES[c][1]}
@@ -470,10 +581,22 @@ def nearest_components(r: dict, limit: int = 2) -> list[dict]:
 # ───────────────────────────── کلیدِ API و گرفتنِ کد (فقط برای مالک)
 
 def _key_path() -> Path:
+    """مسیرِ «key»
+
+    خروجی: Path.
+    فراخوانی می‌کند: root.
+    فراخوانی‌شده از: همین فایل: get_key, set_key, clear_key.
+    """
     return root() / "key"
 
 
 def get_key() -> str:
+    """دریافتِ «key»
+
+    خروجی: str.
+    فراخوانی می‌کند: _key_path.
+    فراخوانی‌شده از: همین فایل: key_status, fetch_code.
+    """
     env = (os.environ.get("API_KEY_21ST") or "").strip()
     if env:
         return env
@@ -484,6 +607,13 @@ def get_key() -> str:
 
 
 def set_key(key: str) -> None:
+    """تنظیمِ «key»
+
+    ورودی: key؛ خروجی: None.
+    خطا: CatalogError.
+    فراخوانی می‌کند: _atomic, _key_path.
+    فراخوانی‌شده از: فایل‌های دیگر: projects/c21st_api.py؛ آزمون‌ها.
+    """
     key = (key or "").strip()
     if not re.fullmatch(r"[A-Za-z0-9._\-]{16,200}", key):
         raise CatalogError("کلید معتبر نیست؛ همان رشتهٔ بلندی را بچسبانید که 21st.dev/mcp می‌دهد.")
@@ -491,10 +621,21 @@ def set_key(key: str) -> None:
 
 
 def clear_key() -> None:
+    """پاک‌کردنِ «key»
+
+    خروجی: None.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: _key_path.
+    فراخوانی‌شده از: فایل‌های دیگر: projects/c21st_api.py؛ آزمون‌ها.
+    """
     _key_path().unlink(missing_ok=True)
 
 
 def daily_limit() -> int:
+    """تابعِ «daily limit»
+
+    خروجی: int.
+    """
     try:
         return max(1, int(os.environ.get("C21ST_DAILY_LIMIT") or DAILY_LIMIT_DEFAULT))
     except ValueError:
@@ -502,6 +643,12 @@ def daily_limit() -> int:
 
 
 def quota_used(today: str | None = None) -> int:
+    """تابعِ «quota used»
+
+    ورودی: today=None؛ خروجی: int.
+    فراخوانی می‌کند: root.
+    فراخوانی‌شده از: همین فایل: _bump_quota, key_status, fetch_code.
+    """
     today = today or time.strftime("%Y-%m-%d")
     try:
         d = json.loads((root() / "quota.json").read_text(encoding="utf-8"))
@@ -511,11 +658,22 @@ def quota_used(today: str | None = None) -> int:
 
 
 def _bump_quota() -> None:
+    """افزایشِ «quota»
+
+    خروجی: None.
+    فراخوانی می‌کند: _atomic, root, quota_used.
+    فراخوانی‌شده از: همین فایل: fetch_code.
+    """
     today = time.strftime("%Y-%m-%d")
     _atomic(root() / "quota.json", json.dumps({"day": today, "n": quota_used(today) + 1}))
 
 
 def key_status() -> dict:
+    """وضعیتِ «key»
+
+    خروجی: dict.
+    فراخوانی می‌کند: quota_used, get_key, daily_limit.
+    """
     has = bool(get_key())
     used = quota_used()
     return {"has_key": has, "limit": daily_limit(), "used_today": used, "left_today": max(0, daily_limit() - used) if has else 0,
@@ -570,6 +728,12 @@ def fetch_code(cid: str, *, fetch=None) -> dict:
 
 
 def code_excerpt(cid: str, limit: int = EXCERPT_CHARS) -> str:
+    """تابعِ «code excerpt»
+
+    ورودی: cid, limit=EXCERPT_CHARS؛ خروجی: str.
+    فراخوانی می‌کند: root, safe_name.
+    فراخوانی‌شده از: همین فایل: inspiration_for.
+    """
     try:
         text = (root() / "code" / (safe_name(cid) + ".tsx")).read_text(encoding="utf-8")
     except OSError:

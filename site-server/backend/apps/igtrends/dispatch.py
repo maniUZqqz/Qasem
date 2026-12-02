@@ -1,4 +1,6 @@
-"""Asking the processing node to read Instagram (job kind `ig.scrape`) and taking its answer into the database.
+"""درخواست از نودِ پردازش برای خواندنِ اینستاگرام (کارِ ig.scrape) و گرفتنِ پاسخ در دیتابیس.
+
+Asking the processing node to read Instagram (job kind `ig.scrape`) and taking its answer into the database.
 
 * `request_scan` puts one durable job in the compute queue: it waits there if the node is off and runs when the node is on.
 * `sync_run` / `sync_runs` look at the compute job of a run and, once it has ended, ingest the batch it wrote (idempotent).
@@ -48,11 +50,20 @@ class ScanRefused(Exception):
     """A scan cannot be started now; the message (Persian) says why and what to do."""
 
     def __init__(self, message, code="refused"):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: message, code='refused'.
+        """
         super().__init__(message)
         self.code = code
 
 
 def active_run(store) -> IgScanRun | None:
+    """اجرایِ «active»
+
+    ورودی: store؛ خروجی: IgScanRun | None.
+    مدل‌ها ⇐ خواندن: IgScanRun.
+    """
     return IgScanRun.objects.filter(store=store, source=IgScanRun.Source.NODE, state__in=[IgScanRun.State.QUEUED, IgScanRun.State.RUNNING]).first()
 
 
@@ -97,6 +108,11 @@ def request_scan(store, *, auto: bool = False, accounts: list[str] | None = None
 
 
 def _result_batch(job: ComputeJob) -> dict | None:
+    """دسته‌بندیِ «result»
+
+    ورودی: job؛ خروجی: dict | None.
+    فراخوانی‌شده از: همین فایل: _ingest_finished.
+    """
     try:
         path = SV.output_path(job, "ig_batch.json")
         with open(path, encoding="utf-8") as fh:
@@ -130,6 +146,13 @@ def sync_run(run: IgScanRun) -> IgScanRun:
 
 
 def _ingest_finished(run: IgScanRun, job: ComputeJob) -> IgScanRun:
+    """نتیجهٔ کارِ تمام‌شدهٔ نود را می‌گیرد، در دیتابیس می‌ریزد و IgScanRun را به‌روز می‌کند.
+
+    ورودی: run, job؛ خروجی: IgScanRun.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _result_batch.
+    فراخوانی‌شده از: همین فایل: sync_run.
+    """
     batch = _result_batch(job)
     now = timezone.now()
     meta = (job.result or {}).get("meta") or {}

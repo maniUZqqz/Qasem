@@ -38,6 +38,7 @@ MODEL_DIRS = [os.environ.get("NM_MATTING_TEST_MODELS", ""), "/var/www/NM/upmarke
 
 
 def model_src(key):
+    """تابعِ کمکیِ آزمون: تابعِ «model src»"""
     for d in MODEL_DIRS:
         cand = os.path.join(d, pm.MODELS[key]["file"]) if d else ""
         if cand and os.path.isfile(cand) and os.path.getsize(cand) == pm.MODELS[key]["size"]:
@@ -62,6 +63,7 @@ NEEDS_MB = {"u2netp": 600, "isnet": 2000, "birefnet-lite": 7000}
 
 
 def fits(key):
+    """تابعِ کمکیِ آزمون: تابعِ «fits»"""
     free = mem_available_mb()
     return free is None or free >= NEEDS_MB[key]
 
@@ -79,26 +81,39 @@ def put_model(data_root, key, src=None):
 
 
 class FakeAgent:
+    """کلاسِ «FakeAgent»"""
     JobError = agent.JobError
 
     def __init__(self, data, downloads=None):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.DATA = data
         self.DOWNLOADS = downloads
 
 
 class FakeDownloads:
+    """کلاسِ «FakeDownloads»
+
+    متدها: caps.
+    """
     def __init__(self, running=None, queue=None, error="", progress=None, waiting=None):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self._c = {"running": bool(running), "error": error, "packages": {}, "waiting": waiting}
         if running:
             self._c["progress"] = {"packages": running, "bytes_done": int(progress[0]), "bytes_total": int(progress[1])}
         self.queue = list(queue or [])
 
     def caps(self):
+        """تابعِ کمکیِ آزمون: تابعِ «caps»"""
         return dict(self._c)
 
 
 class FakeJob:
+    """کلاسِ «FakeJob»
+
+    متدها: out, input_path, progress.
+    """
     def __init__(self, tmp, payload, image=None, timeout_s=600, cancel_after=None):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.payload, self.timeout_s, self.ticks, self.cancel_after = payload, timeout_s, [], cancel_after
         self.inputs = os.path.join(tmp, "inputs")
         self.outputs = os.path.join(tmp, "outputs")
@@ -108,19 +123,23 @@ class FakeJob:
             shutil.copyfile(image, os.path.join(self.inputs, os.path.basename(image)))
 
     def out(self, name):
+        """تابعِ کمکیِ آزمون: تابعِ «out»"""
         return os.path.join(self.outputs, os.path.basename(name))
 
     def input_path(self, name):
+        """تابعِ کمکیِ آزمون: مسیرِ «input»"""
         p = os.path.join(self.inputs, os.path.basename(name or ""))
         return p if name and os.path.isfile(p) else None
 
     def progress(self, fraction, message="", meta=None):
+        """تابعِ کمکیِ آزمون: تابعِ «progress»"""
         self.ticks.append((fraction, message))
         if self.cancel_after is not None and len(self.ticks) > self.cancel_after:
             raise agent.Cancelled()
 
 
 def make_photo(path, w=640, h=480):
+    """تابعِ کمکیِ آزمون: ساختنِ «photo»"""
     Image.fromarray(pm.synthetic_photo(w, h)).save(path)
     return path
 
@@ -128,15 +147,19 @@ def make_photo(path, w=640, h=480):
 # ───────────────────────────────────────────── what never needs a model
 
 class TableAndManifestTests(unittest.TestCase):
+    """مجموعه آزمون‌های «TableAndManifestTests» (5 تست)"""
     def manifest(self, name):
+        """تابعِ کمکیِ آزمون: تابعِ «manifest»"""
         with open(os.path.join(PROC, "downloads", name), encoding="utf-8") as fh:
             return json.load(fh)
 
     def test_three_models_with_the_ids_the_site_uses(self):
+        """آزمون: «three models with the ids the site uses»"""
         self.assertEqual(list(pm.ORDER), ["u2netp", "isnet", "birefnet-lite"])
         self.assertEqual(set(pm.MODELS), set(pm.ORDER))
 
     def test_manifest_items_match_the_model_table(self):
+        """آزمون: «manifest items match the model table»"""
         m = self.manifest("matting.json")
         by_pkg = {it["package"]: it for it in m["items"]}
         for key in ("u2netp", "isnet"):
@@ -154,6 +177,7 @@ class TableAndManifestTests(unittest.TestCase):
         self.assertTrue(p["dest"].endswith("\\background\\birefnet-lite.onnx"))
 
     def test_runtime_package_is_a_pip_item_with_aliyun_first_and_pins_the_first_wheel(self):
+        """آزمون: «runtime package is a pip item with aliyun first and pins the first wheel»"""
         it = {i["package"]: i for i in self.manifest("matting.json")["items"]}[pm.RUNTIME_PACKAGE]
         self.assertEqual(it["kind"], "pip")
         self.assertEqual(it["python"], "{VENV:matting}")
@@ -162,12 +186,14 @@ class TableAndManifestTests(unittest.TestCase):
         self.assertTrue(it.get("optional"))
 
     def test_agent_2_7_registers_the_job_kind_and_does_not_start_services_for_it(self):
+        """آزمون: «agent 2 7 registers the job kind and does not start services for it»"""
         self.assertGreaterEqual(tuple(int(x) for x in agent.VERSION.split(".")), (2, 13))
         self.assertIn("photo.matting", agent.HANDLERS)
         self.assertIsNone(agent.ServiceManager.prepare_for(object(), "photo.matting", True),
                           "a matting job must not start the photo kit (.NET) or touch Ollama/ComfyUI")
 
     def test_model_ids_unknown_models_are_refused_without_retry(self):
+        """آزمون: «model ids unknown models are refused without retry»"""
         with tempfile.TemporaryDirectory() as tmp:
             job = FakeJob(tmp, {"model": "nope", "image": "x.png"})
             with self.assertRaises(agent.JobError) as ctx:
@@ -176,7 +202,9 @@ class TableAndManifestTests(unittest.TestCase):
 
 
 class StatusTests(unittest.TestCase):
+    """مجموعه آزمون‌های «StatusTests» (3 تست)"""
     def test_missing_installed_downloading_queued_failed(self):
+        """آزمون: «missing installed downloading queued failed»"""
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual({k: v["state"] for k, v in pm.model_states(FakeAgent(tmp)).items()},
                              {"u2netp": "missing", "isnet": "missing", "birefnet-lite": "missing"})
@@ -202,6 +230,7 @@ class StatusTests(unittest.TestCase):
             self.assertIn("sha256", st["isnet"]["error"])
 
     def test_caps_keys_the_site_reads(self):
+        """آزمون: «caps keys the site reads»"""
         with tempfile.TemporaryDirectory() as tmp:
             c = pm.caps(FakeAgent(tmp))
             self.assertIs(c["photo_matting"], True)
@@ -211,6 +240,7 @@ class StatusTests(unittest.TestCase):
                 self.assertEqual(pm.caps(FakeAgent(tmp)), {"photo_matting": False})
 
     def test_a_missing_model_is_a_retryable_error_with_the_command(self):
+        """آزمون: «a missing model is a retryable error with the command»"""
         with tempfile.TemporaryDirectory() as tmp:
             job = FakeJob(tmp, {"model": "isnet", "image": "x.png"})
             with self.assertRaises(agent.JobError) as ctx:
@@ -220,7 +250,9 @@ class StatusTests(unittest.TestCase):
 
 
 class PythonDiscoveryTests(unittest.TestCase):
+    """مجموعه آزمون‌های «PythonDiscoveryTests» (3 تست)"""
     def test_no_python_with_onnxruntime_is_a_clear_retryable_error(self):
+        """آزمون: «no python with onnxruntime is a clear retryable error»"""
         with tempfile.TemporaryDirectory() as tmp:
             with mock.patch.object(pm, "candidate_pythons", return_value=[]), \
                     mock.patch.object(pm, "have_model", return_value=True):
@@ -232,6 +264,7 @@ class PythonDiscoveryTests(unittest.TestCase):
 
     @unittest.skipUnless(HAVE_RT, "needs numpy + onnxruntime + Pillow")
     def test_finds_this_python_and_prefers_a_gpu_provider(self):
+        """آزمون: «finds this python and prefers a gpu provider»"""
         with tempfile.TemporaryDirectory() as tmp:
             py, info = pm.find_python(FakeAgent(tmp))
             self.assertTrue(py)
@@ -251,6 +284,7 @@ class PythonDiscoveryTests(unittest.TestCase):
             self.assertEqual(os.path.basename(py), "B", "DirectML beats the CPU-only environment; one without an image library never wins")
 
     def test_switched_off(self):
+        """آزمون: «switched off»"""
         with mock.patch.dict(os.environ, {"NM_MATTING": "0"}):
             self.assertEqual(pm.find_python(FakeAgent("x"))[0], None)
 
@@ -259,19 +293,23 @@ class PythonDiscoveryTests(unittest.TestCase):
 
 @unittest.skipUnless(HAVE_RT, "needs numpy + onnxruntime + Pillow")
 class RealModelTests(unittest.TestCase):
+    """مجموعه آزمون‌های «RealModelTests» (9 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.tmp = tempfile.mkdtemp(prefix="nm-matting-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.ag = FakeAgent(self.tmp)
         self.photo = make_photo(os.path.join(self.tmp, "photo.png"))
 
     def run_job(self, key, **payload):
+        """تابعِ کمکیِ آزمون: اجرایِ «job»"""
         job = FakeJob(os.path.join(self.tmp, "job"), dict({"model": key, "image": "photo.png"}, **payload), image=self.photo)
         with mock.patch.dict(os.environ, {"NM_MATTING_PROVIDER": "cpu"}):
             meta = pm.run(job, self.ag)
         return job, meta
 
     def check_outputs(self, job, meta, size):
+        """تابعِ کمکیِ آزمون: بررسیِ «outputs»"""
         self.assertEqual(meta["primary"], "cutout.png")
         rgba = Image.open(job.out("cutout.png"))
         mask = Image.open(job.out("mask.png"))
@@ -289,6 +327,7 @@ class RealModelTests(unittest.TestCase):
         self.assertTrue(job.ticks and job.ticks[0][1].startswith("matting|"))
 
     def test_u2netp_end_to_end(self):
+        """آزمون: «u 2 netp end to end»"""
         src = model_src("u2netp")
         if not src:
             self.skipTest("u2netp.onnx not available")
@@ -298,6 +337,7 @@ class RealModelTests(unittest.TestCase):
         self.assertEqual(meta["model"], "u2netp")
 
     def test_feather_and_keep_size_false(self):
+        """آزمون: «feather and keep size false»"""
         src = model_src("u2netp")
         if not src:
             self.skipTest("u2netp.onnx not available")
@@ -312,6 +352,7 @@ class RealModelTests(unittest.TestCase):
             self.assertEqual(pm.run(job3, self.ag)["size"], [2400, 1800])
 
     def test_a_corrupt_model_file_is_a_normal_error_not_a_retry(self):
+        """آزمون: «a corrupt model file is a normal error not a retry»"""
         dst = pm.model_file(self.tmp, "u2netp")
         os.makedirs(os.path.dirname(dst))
         with open(dst, "wb") as fh:
@@ -322,6 +363,7 @@ class RealModelTests(unittest.TestCase):
         self.assertIn("خراب", str(ctx.exception))
 
     def test_missing_photo_in_the_package(self):
+        """آزمون: «missing photo in the package»"""
         src = model_src("u2netp")
         if not src:
             self.skipTest("u2netp.onnx not available")
@@ -332,6 +374,7 @@ class RealModelTests(unittest.TestCase):
         self.assertFalse(ctx.exception.retryable)
 
     def test_cancel_stops_the_model_process(self):
+        """آزمون: «cancel stops the model process»"""
         sleeper = os.path.join(self.tmp, "sleeper.py")
         with open(sleeper, "w") as fh:
             fh.write("import time\nprint('PHASE loading', flush=True)\ntime.sleep(60)\n")
@@ -343,6 +386,7 @@ class RealModelTests(unittest.TestCase):
         self.assertLess(time.time() - t0, 30, "the cancel arrives at the next progress tick (<=5 s) and kills the child")
 
     def test_the_run_limit_kills_a_stuck_model(self):
+        """آزمون: «the run limit kills a stuck model»"""
         sleeper = os.path.join(self.tmp, "sleeper2.py")
         with open(sleeper, "w") as fh:
             fh.write("import time\ntime.sleep(60)\n")
@@ -353,6 +397,7 @@ class RealModelTests(unittest.TestCase):
                 pm.run(job, self.ag)
 
     def test_every_installed_model_that_fits_in_ram_passes_the_benchmark_on_the_cpu(self):
+        """آزمون: «every installed model that fits in ram passes the benchmark on the cpu»"""
         keys = [k for k in pm.ORDER if model_src(k) and fits(k)]
         if not keys:
             self.skipTest("no model available / not enough free RAM")
@@ -373,6 +418,7 @@ class RealModelTests(unittest.TestCase):
             self.assertEqual(r["device"], "cpu")
 
     def test_bench_as_a_job_returns_timings_and_a_picture(self):
+        """آزمون: «bench as a job returns timings and a picture»"""
         src = model_src("u2netp")
         if not src:
             self.skipTest("u2netp.onnx not available")
@@ -384,6 +430,7 @@ class RealModelTests(unittest.TestCase):
         self.assertTrue(os.path.isfile(job.out("cutout.png")) and os.path.isfile(job.out("photo-matting.json")))
 
     def test_cli_status_and_runtime_flag(self):
+        """آزمون: «cli status and runtime flag»"""
         out = subprocess.run([sys.executable, os.path.join(PROC, "photo_matting.py"), "status", "--data-root", self.tmp],
                              stdin=subprocess.DEVNULL, capture_output=True, timeout=120)
         data = json.loads(out.stdout.decode("utf-8"))

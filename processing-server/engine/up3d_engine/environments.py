@@ -19,13 +19,26 @@ BUILDERS = {}
 
 
 def env(name):
+    """تابعِ «env»
+
+    ورودی: name؛ خروجی: deco | fn.
+    """
     def deco(fn):
+        """تابعِ «deco»
+
+        ورودی: fn؛ خروجی: fn.
+        """
         BUILDERS[name] = fn
         return fn
     return deco
 
 
 def _mesh_obj(name, bm, coll, mats=(), smooth=True):
+    """تابعِ «mesh obj»
+
+    ورودی: name, bm, coll, mats=(), smooth=True؛ خروجی: o.
+    فراخوانی‌شده از: همین فایل: box, cylinder, plane, cyclorama….
+    """
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     bm.free()
@@ -40,6 +53,11 @@ def _mesh_obj(name, bm, coll, mats=(), smooth=True):
 
 
 def box(name, center, size, coll, mat, bevel=0.0, segs=3):
+    """تابعِ «box»
+
+    ورودی: name, center, size, coll, mat, bevel=0.0, segs=3؛ خروجی: o.
+    فراخوانی می‌کند: _mesh_obj.
+    """
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
     for v in bm.verts:
@@ -53,6 +71,12 @@ def box(name, center, size, coll, mat, bevel=0.0, segs=3):
 
 
 def cylinder(name, center, r, h, coll, mat, verts=48, r2=None, bevel=0.0):
+    """تابعِ «cylinder»
+
+    ورودی: name, center, r, h, coll, mat, verts=48, r2=None…؛ خروجی: o.
+    فراخوانی می‌کند: _mesh_obj.
+    فراخوانی‌شده از: همین فایل: plant, vase, table_round, studio….
+    """
     bm = bmesh.new()
     bmesh.ops.create_cone(bm, cap_ends=True, segments=verts, radius1=r, radius2=r if r2 is None else r2, depth=h)
     for v in bm.verts:
@@ -67,6 +91,12 @@ def cylinder(name, center, r, h, coll, mat, verts=48, r2=None, bevel=0.0):
 
 
 def plane(name, center, size, coll, mat, rot=(0, 0, 0)):
+    """تابعِ «plane»
+
+    ورودی: name, center, size, coll, mat, rot=(0, 0, 0)؛ خروجی: o.
+    فراخوانی می‌کند: _mesh_obj.
+    فراخوانی‌شده از: همین فایل: boutique, home, model_file.
+    """
     bm = bmesh.new()
     bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=0.5)
     bmesh.ops.scale(bm, vec=(size[0], size[1], 1), verts=bm.verts)
@@ -77,6 +107,13 @@ def plane(name, center, size, coll, mat, rot=(0, 0, 0)):
 
 
 def cyclorama(name, coll, mat, wall_y=1.2, radius=1.4, width=14.0, height=6.0, front=-6.0):
+    """تابعِ «cyclorama»
+
+    ورودی: name, coll, mat, wall_y=1.2, radius=1.4, width=14.0, height=6.0, front=-6.0؛ خروجی:
+    _mesh_obj(…).
+    فراخوانی می‌کند: _mesh_obj.
+    فراخوانی‌شده از: همین فایل: studio, stage.
+    """
     prof = [(y, 0.0) for y in (front, front / 2, 0.0, wall_y)]
     for i in range(1, 17):
         a = (math.pi / 2) * i / 16
@@ -93,6 +130,10 @@ def cyclorama(name, coll, mat, wall_y=1.2, radius=1.4, width=14.0, height=6.0, f
 
 
 def _surface_box(surfaces):
+    """تابعِ «surface box»
+
+    ورودی: surfaces؛ خروجی: tuple(3).
+    """
     pts = [Vector(s['pos']) for s in surfaces.values()]
     lo = Vector((min(p.x for p in pts), min(p.y for p in pts), 0))
     hi = Vector((max(p.x for p in pts), max(p.y for p in pts), 0))
@@ -101,6 +142,12 @@ def _surface_box(surfaces):
 
 
 def plant(name, base, coll, height=1.2, pot_color='#d9d2c5', leaf_color='#2f5d34', seed=3):
+    """یک گیاهِ تزئینی (گلدان و برگ‌ها) در صحنه می‌سازد.
+
+    ورودی: name, base, coll, height=1.2, pot_color='#d9d2c5', leaf_color='#2f5d34', seed=3.
+    فراخوانی می‌کند: cylinder, _mesh_obj.
+    فراخوانی‌شده از: همین فایل: boutique, home.
+    """
     rnd = random.Random(seed)
     cylinder(name + '.pot', base, 0.16, 0.36, coll, M.ceramic(pot_color), 40, r2=0.2, bevel=0.01)
     cylinder(name + '.soil', (base[0], base[1], base[2] + 0.33), 0.185, 0.02, coll, M.plastic('#3a2a1e', 0.9, 'soil'))
@@ -139,6 +186,12 @@ def plant(name, base, coll, height=1.2, pot_color='#d9d2c5', leaf_color='#2f5d34
 
 
 def vase(name, base, coll, color='#efe9e0', h=0.24):
+    """یک گلدان در صحنه می‌سازد.
+
+    ورودی: name, base, coll, color='#efe9e0', h=0.24.
+    فراخوانی می‌کند: cylinder, _mesh_obj.
+    فراخوانی‌شده از: همین فایل: studio.
+    """
     cylinder(name + '.body', base, 0.06, h, coll, M.ceramic(color), 48, r2=0.035, bevel=0.004)
     lm = M.leaf('#47703f')
     for i in range(5):
@@ -170,6 +223,11 @@ def table_round(name, furn, coll, top_mat, leg_mat):
 
 
 def counter(name, furn, coll, top_mat, body_mat):
+    """تابعِ «counter»
+
+    ورودی: name, furn, coll, top_mat, body_mat؛ خروجی: tuple(3).
+    فراخوانی می‌کند: box.
+    """
     c, (w, depth), z = Vector(furn['center']), furn['size'], furn['height']
     box(name + '.top', (c.x, c.y, z - 0.02), (w, depth, 0.04), coll, top_mat, 0.004)
     box(name + '.body', (c.x, c.y + 0.03, (z - 0.04) / 2), (w - 0.04, depth - 0.08, z - 0.04), coll, body_mat, 0.004)
@@ -180,6 +238,11 @@ def counter(name, furn, coll, top_mat, body_mat):
 
 @env('studio')
 def studio(ctx, e, coll):
+    """محیطِ «استودیو» (سیکلوراما، میزِ گرد، گلدان) را می‌سازد.
+
+    ورودی: ctx, e, coll؛ خروجی: dict(floor_z).
+    فراخوانی می‌کند: env, cyclorama, table_round, vase, box, cylinder.
+    """
     p = e['params']
     bg = M.plaster(p.get('backdrop_color', '#d8cfc6'), 0.85, 'backdrop')
     cyclorama('cyc', coll, bg, wall_y=p.get('wall_distance', 1.4))
@@ -203,6 +266,11 @@ def studio(ctx, e, coll):
 
 @env('boutique')
 def boutique(ctx, e, coll):
+    """محیطِ «بوتیک» (کف، پیشخوان، گیاه، قفسه) را می‌سازد؛ ارتفاعِ کف را برمی‌گرداند.
+
+    ورودی: ctx, e, coll؛ خروجی: dict(floor_z).
+    فراخوانی می‌کند: env, plane, counter, plant, box, cylinder.
+    """
     p = e['params']
     floor = M.wood(p.get('floor_color', '#8a6a4e'), 1.2, 0.35, 'floor_wood')
     plane('floor', (0, 0, 0), (12, 12), coll, floor)
@@ -243,6 +311,11 @@ def boutique(ctx, e, coll):
 
 @env('home')
 def home(ctx, e, coll):
+    """محیطِ «خانه» (کف، دیوار، پنجره، میز) را می‌سازد.
+
+    ورودی: ctx, e, coll؛ خروجی: dict(floor_z, window).
+    فراخوانی می‌کند: env, plane, box, plant, counter, cylinder.
+    """
     p = e['params']
     plane('floor', (0, 0, 0), (12, 12), coll, M.wood(p.get('floor_color', '#a07850'), 1.5, 0.38, 'oak'))
     wall = M.plaster(p.get('wall_color', '#efe9e1'), 0.9, 'wall')
@@ -325,6 +398,11 @@ def open_air(ctx, e, coll):
 
 @env('blend_file')
 def blend_file(ctx, e, coll):
+    """تابعِ «blend file»
+
+    ورودی: ctx, e, coll؛ خروجی: dict(floor_z).
+    فراخوانی می‌کند: env.
+    """
     path = os.path.join(e['folder'], (e.get('params') or {}).get('file') or e.get('file', 'scene.blend'))
     with bpy.data.libraries.load(path, link=False) as (src, dst):
         dst.objects = list(src.objects)
@@ -402,6 +480,11 @@ def model_file(ctx, e, coll):
 
 
 def build(ctx):
+    """ساختن (متدِ «build»)
+
+    ورودی: ctx؛ خروجی: info.
+    خطا: KeyError.
+    """
     e = ctx.c['environment']
     coll = ctx.coll('environment')
     M.TEXTURE_ROOTS[:] = [os.path.join(os.environ.get('UP3D_ROOT', ''), 'assets', 'textures')]

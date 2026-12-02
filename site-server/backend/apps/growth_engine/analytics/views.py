@@ -1,3 +1,8 @@
+"""APIِ داشبوردِ موتورِ رشد (DashboardView) که از analytics/services.py تغذیه می‌شود.
+
+شامل: کلاس‌ها: DashboardView.
+استفاده‌کننده‌ها: growth_engine/analytics/urls.py.
+"""
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -12,4 +17,9 @@ class DashboardView(APIView):
     permission_classes = [IsGrowthStaff]
 
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/dashboard/.
+        ورودی: request؛ خروجی: Response(…).
+        """
         return Response(services.build_dashboard())

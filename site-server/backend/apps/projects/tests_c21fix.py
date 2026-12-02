@@ -28,17 +28,26 @@ from services import safenet
 # ───────────────────────────── c21_net: اتصالِ هم‌زمانِ چندتایی و Keep-Alive
 
 class RaceConnectTests(SimpleTestCase):
+    """مجموعه آزمون‌های «RaceConnectTests» (2 تست)"""
     def test_the_first_successful_connection_wins_and_the_rest_are_closed(self):
+        """آزمون: «the first successful connection wins and the rest are closed»"""
         made, lock = [], threading.Lock()
 
         class Sock:
+            """کلاسِ «Sock»
+
+            متدها: close.
+            """
             def __init__(self, ip):
+                """سازنده: مقداردهیِ اولیهٔ شیء"""
                 self.ip, self.closed = ip, False
 
             def close(self):
+                """تابعِ کمکیِ آزمون: بستن (متدِ «close»)"""
                 self.closed = True
 
         def connect(addr, timeout=None):
+            """تابعِ کمکیِ آزمون: اتصال (متدِ «connect»)"""
             ip = addr[0]
             if ip == "10.0.0.2":                          # نشانیِ بسته (از ایران: اتصال نمی‌شود)
                 raise OSError("timed out")
@@ -55,7 +64,9 @@ class RaceConnectTests(SimpleTestCase):
         self.assertTrue(all(s.closed for s in made if s is not got))
 
     def test_every_attempt_failing_gives_up_inside_the_deadline(self):
+        """آزمون: «every attempt failing gives up inside the deadline»"""
         def connect(addr, timeout=None):
+            """تابعِ کمکیِ آزمون: اتصال (متدِ «connect»)"""
             raise OSError("unreachable")
         t0 = time.monotonic()
         self.assertIsNone(NET._race_connect(["1.1.1.1"], 443, parallel=3, timeout=0.2, rounds=3, deadline=t0 + 2.0, connect=connect))
@@ -66,38 +77,51 @@ class FakeHttp:
     """http.client.HTTPSConnection ِ ساختگی: پاسخ‌های از پیش‌تعیین‌شده؛ lost=True ⇒ اتصالِ کهنه (قطع شده)."""
 
     def __init__(self, replies, lost=False):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.replies, self.lost, self.requests, self.closed = list(replies), lost, [], False
 
     def request(self, method, path, headers=None):
+        """تابعِ کمکیِ آزمون: درخواست (متدِ «request»)"""
         if self.lost:
             import http.client
             raise http.client.RemoteDisconnected("closed by peer")
         self.requests.append((method, path))
 
     def getresponse(self):
+        """تابعِ کمکیِ آزمون: تابعِ «getresponse»"""
         status, headers, body = self.replies.pop(0)
         outer = self
 
         class Resp:
+            """کلاسِ «Resp»
+
+            متدها: read, getheaders.
+            """
             def __init__(self):
+                """سازنده: مقداردهیِ اولیهٔ شیء"""
                 self.status = status
                 self.will_close = False
                 self._buf = io.BytesIO(body)
 
             def read(self, n=-1):
+                """تابعِ کمکیِ آزمون: خواندن (متدِ «read»)"""
                 return self._buf.read(n)
 
             def getheaders(self):
+                """تابعِ کمکیِ آزمون: تابعِ «getheaders»"""
                 return list(headers.items())
         outer.last = Resp()
         return outer.last
 
     def close(self):
+        """تابعِ کمکیِ آزمون: بستن (متدِ «close»)"""
         self.closed = True
 
 
 class KeepAliveGetTests(SimpleTestCase):
+    """مجموعه آزمون‌های «KeepAliveGetTests» (8 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         NET.reset()
         self.addCleanup(NET.reset)
         self.resolver = lambda host, port: ["216.150.1.65", "216.150.16.65"]
@@ -107,12 +131,14 @@ class KeepAliveGetTests(SimpleTestCase):
         opens = []
 
         def fake_open(conn, addresses, deadline, connect_race=None):
+            """تابعِ کمکیِ آزمون: بازکردنِ «fake»"""
             opens.append(list(addresses))
             conn.http = http() if callable(http) else http
             conn.used_at = time.monotonic()
         return mock.patch.object(NET._Conn, "open", fake_open), opens
 
     def test_one_connection_serves_many_requests_and_all_addresses_are_offered(self):
+        """آزمون: «one connection serves many requests and all addresses are offered»"""
         http = FakeHttp([(200, {"content-type": "text/plain"}, b"A"), (200, {"content-type": "text/plain"}, b"B"), (200, {"content-type": "text/plain"}, b"C")])
         patch, opens = self.install(http)
         with patch:
@@ -123,6 +149,7 @@ class KeepAliveGetTests(SimpleTestCase):
         self.assertEqual([r[1] for r in http.requests], ["/x0", "/x1", "/x2"])
 
     def test_a_stale_connection_is_replaced_once_and_the_request_is_repeated(self):
+        """آزمون: «a stale connection is replaced once and the request is repeated»"""
         stale = FakeHttp([], lost=True)
         fresh = FakeHttp([(200, {"content-type": "text/plain"}, b"ok")])
         seq = iter([fresh])
@@ -135,6 +162,7 @@ class KeepAliveGetTests(SimpleTestCase):
         self.assertTrue(stale.closed)
 
     def test_errors_use_the_same_codes_as_safenet(self):
+        """آزمون: «errors use the same codes as safenet»"""
         http = FakeHttp([(404, {}, b""), (429, {"retry-after": "5"}, b""), (500, {}, b"")])
         patch, _ = self.install(http)
         with patch:
@@ -144,6 +172,7 @@ class KeepAliveGetTests(SimpleTestCase):
                 self.assertEqual(cm.exception.code, code)
 
     def test_gzip_is_decoded_and_the_size_cap_holds(self):
+        """آزمون: «gzip is decoded and the size cap holds»"""
         raw = b"x" * 5000
         gz = gzip.compress(raw)
         http = FakeHttp([(200, {"content-encoding": "gzip", "content-type": "text/plain"}, gz), (200, {"content-encoding": "gzip", "content-type": "text/plain"}, gz)])
@@ -155,6 +184,7 @@ class KeepAliveGetTests(SimpleTestCase):
         self.assertEqual(cm.exception.code, "too_large")
 
     def test_private_addresses_are_refused_and_other_hosts_use_safenet(self):
+        """آزمون: «private addresses are refused and other hosts use safenet»"""
         with self.assertRaises(safenet.FetchError) as cm:
             NET.get("https://21st.dev/p", resolver=lambda h, p: ["10.1.2.3"])
         self.assertEqual(cm.exception.code, "ssrf")
@@ -165,6 +195,7 @@ class KeepAliveGetTests(SimpleTestCase):
         self.assertEqual(g.call_count, 2)
 
     def test_redirect_to_the_same_host_is_followed_and_to_another_host_leaves_to_safenet(self):
+        """آزمون: «redirect to the same host is followed and to another host leaves to safenet»"""
         http = FakeHttp([(301, {"location": "/new"}, b""), (200, {"content-type": "text/plain"}, b"moved")])
         patch, _ = self.install(http)
         with patch:
@@ -177,28 +208,34 @@ class KeepAliveGetTests(SimpleTestCase):
             self.assertEqual(NET.get("https://21st.dev/away", resolver=self.resolver).body, b"gh")
 
     def test_connection_failure_is_a_connect_error_not_a_crash(self):
+        """آزمون: «connection failure is a connect error not a crash»"""
         with mock.patch.object(NET, "_race_connect", return_value=None):
             with self.assertRaises(safenet.FetchError) as cm:
                 NET.get("https://21st.dev/none", resolver=self.resolver)
         self.assertEqual(cm.exception.code, "connect")
 
     def test_the_crawler_uses_the_persistent_fetcher_by_default(self):
+        """آزمون: «the crawler uses the persistent fetcher by default»"""
         self.assertIs(CR.Session().fetch, NET.get)
 
 
 # ───────────────────────────── robots.txt روی دیسک و نوبتِ بی‌پیشرفت
 
 class RobotsCacheTests(DataDirMixin, SimpleTestCase):
+    """مجموعه آزمون‌های «RobotsCacheTests» (3 تست)"""
     def failing(self, code="timeout"):
+        """تابعِ کمکیِ آزمون: تابعِ «failing»"""
         calls = []
 
         def fetch(url, **kw):
+            """تابعِ کمکیِ آزمون: دریافت (متدِ «fetch»)"""
             calls.append(url)
             raise safenet.FetchError("x", code)
         fetch.calls = calls
         return fetch
 
     def test_a_fresh_copy_on_disk_means_no_request_and_a_good_read_is_saved(self):
+        """آزمون: «a fresh copy on disk means no request and a good read is saved»"""
         sl = []
         s1 = CR.Session(fetch=lambda url, **kw: safenet.Fetched(url=url, status=200, content_type="text/plain", body=ROBOTS_21ST.encode()), sleep=sl.append, robots_cache=True)
         self.assertTrue(s1.load_robots().ok)
@@ -209,6 +246,7 @@ class RobotsCacheTests(DataDirMixin, SimpleTestCase):
         self.assertEqual(fail.calls, [])
 
     def test_an_unreadable_robots_falls_back_to_the_stale_copy_up_to_a_week(self):
+        """آزمون: «an unreadable robots falls back to the stale copy up to a week»"""
         p = CR.Session.robots_cache_path()
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(ROBOTS_21ST, encoding="utf-8")
@@ -227,6 +265,7 @@ class RobotsCacheTests(DataDirMixin, SimpleTestCase):
         self.assertFalse(s2.load_robots().ok, "نسخهٔ خیلی کهنه ⇒ محتاطانه ممنوع")
 
     def test_cache_is_off_by_default_so_other_callers_and_tests_are_unchanged(self):
+        """آزمون: «cache is off by default so other callers and tests are unchanged»"""
         p = CR.Session.robots_cache_path()
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(ROBOTS_21ST, encoding="utf-8")
@@ -235,7 +274,14 @@ class RobotsCacheTests(DataDirMixin, SimpleTestCase):
 
 
 class ProgressAndNodeTests(DataDirMixin, Base):
+    """کلاسِ «ProgressAndNodeTests»
+
+    متدها: test_needs_node_for_403_unreadable_robots_or_stalled_turns_but_not_when_done,
+    test_turns_without_progress_count_up_and_progress_resets_the_counter,
+    test_the_refresh_task_hands_a_stalled_crawl_to_the_node.
+    """
     def test_needs_node_for_403_unreadable_robots_or_stalled_turns_but_not_when_done(self):
+        """آزمون: «needs node for 403 unreadable robots or stalled turns but not when done»"""
         self.assertFalse(CR.needs_node({}))
         self.assertTrue(CR.needs_node({"blocked": True}))
         self.assertTrue(CR.needs_node({"robots_ok": False}))
@@ -244,6 +290,7 @@ class ProgressAndNodeTests(DataDirMixin, Base):
         self.assertFalse(CR.needs_node({"robots_ok": False, "finished": True}))
 
     def test_turns_without_progress_count_up_and_progress_resets_the_counter(self):
+        """آزمون: «turns without progress count up and progress resets the counter»"""
         c21st.save([{"id": "acme/a", "title": "A", "detail": False, "cats": []}])
         dead = session({"/sitemap.xml": safenet.FetchError("x", "timeout")})                       # نقشهٔ سایت و بقیه نمی‌آید
         dead.fetch.routes.update({"/community/components/s/hero.md": safenet.FetchError("x", "timeout")})
@@ -262,6 +309,7 @@ class ProgressAndNodeTests(DataDirMixin, Base):
         self.assertEqual(st3["idle_turns"], 0)
 
     def test_the_refresh_task_hands_a_stalled_crawl_to_the_node(self):
+        """آزمون: «the refresh task hands a stalled crawl to the node»"""
         from apps.compute.models import ComputeNode
         from apps.projects import tasks as TK
         from apps.projects.builder import c21_node as ND
@@ -285,6 +333,7 @@ class ProgressAndNodeTests(DataDirMixin, Base):
 # ───────────────────────────── «خالیِ ایستا» و سرریزِ گوشی
 
 def _png(path, color, boxes=()):
+    """تابعِ کمکیِ آزمون: تابعِ «png»"""
     from PIL import Image, ImageDraw
     im = Image.new("RGB", (400, 200), color)
     d = ImageDraw.Draw(im)
@@ -294,7 +343,17 @@ def _png(path, color, boxes=()):
 
 
 class BlankComponentTests(DataDirMixin, Base):
+    """کلاسِ «BlankComponentTests»
+
+    متدها: convert, fake_browser, test_ink_counts_pixels_that_differ_from_the_page,
+    test_a_component_that_renders_empty_is_hidden_like_an_overflowing_one,
+    test_an_empty_frame_with_a_border_is_blank_too_but_text_or_a_field_is_content,
+    test_a_stale_catalog_row_cannot_bring_back_a_failed_component,
+    test_outdated_checks_are_repeated_automatically_in_batches,
+    test_free_preview_and_block_endpoints_for_the_design_studio.
+    """
     def convert(self, cid, title, cats):
+        """تابعِ کمکیِ آزمون: تبدیل (متدِ «convert»)"""
         node = FakeNode()
         rec = CV.convert_bundle(cid, {"entry": {"path": "Usage.tsx", "code": "export default () => null"}, "files": {}, "aliases": {}, "roots": ["/r"],
                                       "source": {"kind": "upstream", "repo": "https://github.com/acme/ui", "license": "MIT"}},
@@ -307,6 +366,7 @@ class BlankComponentTests(DataDirMixin, Base):
     def fake_browser(self, shots):
         """subprocess.run ِ ساختگی برای rtl_check.py: به‌جای مرورگر، اسکرین‌شات‌ها و rtl.json را می‌نویسد. shots: key ⇒ (ink-color-boxes، status)."""
         def run(cmd, **kw):
+            """تابعِ کمکیِ آزمون: اجرای (متدِ «run»)"""
             d = Path(cmd[2])
             res = {}
             asked = {f.stem for f in d.glob("*.html")}
@@ -321,6 +381,7 @@ class BlankComponentTests(DataDirMixin, Base):
         return run
 
     def test_ink_counts_pixels_that_differ_from_the_page(self):
+        """آزمون: «ink counts pixels that differ from the page»"""
         import tempfile
         with tempfile.TemporaryDirectory() as td:
             p = Path(td) / "a.png"
@@ -331,6 +392,7 @@ class BlankComponentTests(DataDirMixin, Base):
             self.assertIsNone(c21_rtl.ink_of(Path(td) / "missing.png"))
 
     def test_a_component_that_renders_empty_is_hidden_like_an_overflowing_one(self):
+        """آزمون: «a component that renders empty is hidden like an overflowing one»"""
         good = self.convert("acme/hero-one", "Hero One", ["hero"])
         empty = self.convert("acme/typing", "Typing Animation", ["text-animation"])
         wide = self.convert("acme/wide", "Wide Table", ["table"])
@@ -351,6 +413,7 @@ class BlankComponentTests(DataDirMixin, Base):
         self.assertEqual(self.c.get("/api/v1/studio/c21st/block/%s/" % good["key"]).status_code, 200)
 
     def test_an_empty_frame_with_a_border_is_blank_too_but_text_or_a_field_is_content(self):
+        """آزمون: «an empty frame with a border is blank too but text or a field is content»"""
         frame = self.convert("acme/flicker", "Flickering Grid", ["background"])          # canvas ⇒ در HTMLِ ایستا فقط یک قابِ خالیِ دارای حاشیه می‌ماند
         field = self.convert("acme/area", "Textarea", ["form"])                           # فیلدِ ورودی: محتواست، هرچند متن ندارد
         words = self.convert("acme/words", "Words", ["hero"])
@@ -377,6 +440,7 @@ class BlankComponentTests(DataDirMixin, Base):
         self.assertEqual(c21st.search("typing", insertable_only=True)["total"], 0)
 
     def test_outdated_checks_are_repeated_automatically_in_batches(self):
+        """آزمون: «outdated checks are repeated automatically in batches»"""
         a = self.convert("acme/a", "A", ["hero"])
         b = self.convert("acme/b", "B", ["hero"])
         self.assertEqual(set(c21_rtl.outdated_keys()), {a["key"], b["key"]})
@@ -391,6 +455,7 @@ class BlankComponentTests(DataDirMixin, Base):
             self.assertEqual(c21_rtl.recheck_outdated()["left"], -1)                       # مرورگر نبود ⇒ کاری نمی‌کند
 
     def test_free_preview_and_block_endpoints_for_the_design_studio(self):
+        """آزمون: «free preview and block endpoints for the design studio»"""
         rec = self.convert("acme/hero-one", "Hero One", ["hero"])
         d = self.c.get("/api/v1/studio/c21st/preview/%s/" % rec["key"]).json()
         self.assertIn("<html", d["doc"])
@@ -411,19 +476,23 @@ APACHE = ('Apache License\nVersion 2.0\n"Licensor" shall mean the copyright owne
 
 
 class AttributionTests(DataDirMixin, SimpleTestCase):
+    """مجموعه آزمون‌های «AttributionTests» (4 تست)"""
     def test_only_a_real_copyright_line_counts(self):
+        """آزمون: «only a real copyright line counts»"""
         self.assertEqual(SRC.find_copyright("MIT License\n\nCopyright (c) 2024 Dillion Verma\n\nPermission"), "Copyright (c) 2024 Dillion Verma")
         self.assertEqual(SRC.find_copyright("Copyright 2021 Arihant Codes"), "Copyright 2021 Arihant Codes")
         self.assertEqual(SRC.find_copyright("Copyright © 2023-2025 Some Org, Inc."), "Copyright © 2023-2025 Some Org, Inc.")
         self.assertEqual(SRC.find_copyright(APACHE), "", "متنِ خودِ Apache و جای‌نگهدارِ پیوست حقِ نشرِ کسی نیست")
 
     def test_detect_license_skips_the_apache_boilerplate(self):
+        """آزمون: «detect license skips the apache boilerplate»"""
         import tempfile
         with tempfile.TemporaryDirectory() as td:
             (Path(td) / "LICENSE").write_text(APACHE + "\nlicensed under the Apache License, Version 2.0\n", encoding="utf-8")
             self.assertEqual(SRC.detect_license(Path(td))["copyright"], "")
 
     def test_a_missing_or_bogus_line_becomes_the_repo_holder_not_license_text(self):
+        """آزمون: «a missing or bogus line becomes the repo holder not license text»"""
         bogus = '"Licensor" shall mean the copyright owner or entity authorized by'
         out = SRC.clean_copyright(bogus, "https://github.com/arihantcodes/accordion-generative")
         self.assertIn("arihantcodes/accordion-generative", out)
@@ -433,6 +502,7 @@ class AttributionTests(DataDirMixin, SimpleTestCase):
         self.assertEqual(SRC.clean_copyright("", ""), "")
 
     def test_stored_records_are_repaired_and_the_inserted_comment_is_clean(self):
+        """آزمون: «stored records are repaired and the inserted comment is clean»"""
         node = FakeNode()
         rec = CV.convert_bundle("acme/acc", {"entry": {"path": "U.tsx", "code": "x"}, "files": {}, "aliases": {}, "roots": [],
                                              "source": {"kind": "upstream", "repo": "https://github.com/acme/acc", "license": "Apache-2.0",
@@ -447,7 +517,9 @@ class AttributionTests(DataDirMixin, SimpleTestCase):
 
 
 class CategoryAndLicenceFilterTests(DataDirMixin, SimpleTestCase):
+    """مجموعه آزمون‌های «CategoryAndLicenceFilterTests» (5 تست)"""
     def test_tags_and_title_words_now_give_every_component_a_category(self):
+        """آزمون: «tags and title words now give every component a category»"""
         self.assertIn("login", CR.infer_cats({"id": "a/account-access-card", "title": "Account Access Card", "tags": ["Login Form"]}))
         self.assertIn("form", CR.infer_cats({"id": "a/dual-range-slider", "title": "Dual Range Slider", "tags": ["Slider"]}))
         self.assertIn("navigation", CR.infer_cats({"id": "a/toolbar", "title": "Expandable Action Bar", "tags": ["Toolbar", "Motion"]}))
@@ -456,6 +528,7 @@ class CategoryAndLicenceFilterTests(DataDirMixin, SimpleTestCase):
         self.assertEqual(CR.infer_cats({"id": "a/x", "title": "X", "tags": [], "cats": ["hero"]})[0], "hero", "دسته‌های قبلی و ترتیبشان حفظ می‌شود")
 
     def test_recategorize_catalog_and_records_only_adds(self):
+        """آزمون: «recategorize catalog and records only adds»"""
         c21st.save([{"id": "acme/slider-pro", "title": "Slider Pro", "detail": True, "tags": ["Slider"], "cats": []},
                     {"id": "acme/hero-one", "title": "Hero One", "detail": True, "tags": ["Hero"], "cats": ["hero"]}, {"id": "acme/new", "title": "New", "detail": False, "cats": []}])
         out = CR.recategorize_catalog()
@@ -472,6 +545,7 @@ class CategoryAndLicenceFilterTests(DataDirMixin, SimpleTestCase):
         self.assertEqual(CV.load_index()["acme/slider-pro"]["cats"], ["form"])
 
     def test_a_crawl_turn_also_gives_old_rows_their_new_categories(self):
+        """آزمون: «a crawl turn also gives old rows their new categories»"""
         c21st.save([{"id": "acme/slider-pro", "title": "Slider Pro", "detail": True, "usable": True, "tags": ["Slider"], "cats": [], "lib_known": False}])
         s = session({"/sitemap.xml": "<urlset></urlset>"})
         for cat in c21st.CATEGORIES:
@@ -480,6 +554,7 @@ class CategoryAndLicenceFilterTests(DataDirMixin, SimpleTestCase):
         self.assertIn("form", {r["id"]: r for r in c21st.load()}["acme/slider-pro"]["cats"])
 
     def test_library_markdown_is_shown_as_the_plain_name(self):
+        """آزمون: «library markdown is shown as the plain name»"""
         self.assertEqual(c21st.link_text("[Spectrum UI](https://21st.dev/@x/library/spectrum-ui)"), "Spectrum UI")
         self.assertEqual(c21st.link_text("Plain"), "Plain")
         self.assertEqual(c21st.link_text(""), "")
@@ -489,6 +564,7 @@ class CategoryAndLicenceFilterTests(DataDirMixin, SimpleTestCase):
         self.assertEqual(c21st.search("T")["items"][0]["library"], "Old UI")
 
     def test_inspiration_and_picks_only_come_from_open_licences(self):
+        """آزمون: «inspiration and picks only come from open licences»"""
         c21st.save([{"id": "a/open", "title": "Open", "detail": True, "usable": True, "license": "mit", "tags": ["Hero"], "description": "d"},
                     {"id": "a/closed", "title": "Closed", "detail": True, "usable": False, "license": "no-license", "tags": ["Hero"], "description": "secret"},
                     {"id": "a/unchecked", "title": "Unchecked", "detail": False}])
@@ -502,7 +578,9 @@ class CategoryAndLicenceFilterTests(DataDirMixin, SimpleTestCase):
 # ───────────────────────────── پیشنهادِ AI برای متنِ فارسی
 
 class PersianBriefTests(DataDirMixin, SimpleTestCase):
+    """مجموعه آزمون‌های «PersianBriefTests» (5 تست)"""
     def seed(self):
+        """تابعِ کمکیِ آزمون: بذرگذاری (متدِ «seed»)"""
         node = FakeNode()
         keys = {}
         for cid, title, cats in (("acme/compare", "Comparison 03", ["pricing-section"]), ("acme/faq-tabs", "Faq Tabs Card", ["accordion"]), ("acme/hero-glow", "Hero Glow", ["hero"]),
@@ -517,6 +595,7 @@ class PersianBriefTests(DataDirMixin, SimpleTestCase):
         return keys
 
     def test_persian_section_words_pick_the_matching_components(self):
+        """آزمون: «persian section words pick the matching components»"""
         self.seed()
         ids = lambda b, kind="landing": [x["id"] for x in ai_context.c21_suggest(b, kind)]            # noqa: E731
         self.assertEqual(ids("صفحه قیمت‌گذاری با تاگل ماهانه و سالانه")[0], "acme/compare")
@@ -529,11 +608,13 @@ class PersianBriefTests(DataDirMixin, SimpleTestCase):
             self.assertNotIn("acme/sparkles", ids(b), "قطعهٔ خالیِ ایستا هرگز پیشنهاد نمی‌شود")
 
     def test_english_briefs_still_work(self):
+        """آزمون: «english briefs still work»"""
         self.seed()
         self.assertEqual(ai_context.c21_suggest("faq accordion", "landing")[0]["id"], "acme/faq-tabs")
         self.assertEqual(ai_context.c21_suggest("pricing table with monthly yearly toggle", "landing")[0]["id"], "acme/compare")
 
     def test_keywords_match_tokens_not_the_middle_of_words(self):
+        """آزمون: «keywords match tokens not the middle of words»"""
         self.assertEqual([e for _p, _fa, e in ai_context.domain_matches("صفحه قیمت‌گذاری با تاگل ماهانه")], [], "«گل» داخلِ «تاگل» نیست")
         self.assertEqual([e for _p, _fa, e in ai_context.domain_matches("گل فروشی")][0], "florist plant")
         self.assertIn("e-commerce shop store", [e for _p, _fa, e in ai_context.domain_matches("فروشگاهی برای لوازم ورزشی")])
@@ -543,6 +624,7 @@ class PersianBriefTests(DataDirMixin, SimpleTestCase):
         self.assertEqual(ai_context.section_intents("کلینیک دندان")[:3], ["testimonials", "faq", "contact"], "حوزه ⇒ بخش‌های معمولِ آن")
 
     def test_product_row_follows_the_head_noun_and_section_only_briefs_get_none(self):
+        """آزمون: «product row follows the head noun and section only briefs get none»"""
         hints = lambda b: ai_context.uiux_hints(b, "landing").get("product", {}).get("type", "")      # noqa: E731
         self.assertEqual(hints("فروشگاه لوازم ورزشی"), "E-commerce")
         self.assertEqual(hints("باشگاه ورزشی"), "Fitness/Gym App")
@@ -551,6 +633,7 @@ class PersianBriefTests(DataDirMixin, SimpleTestCase):
         self.assertIn("Medical", hints("کلینیک دندان"))
 
     def test_own_components_follow_the_sections_the_brief_asks_for(self):
+        """آزمون: «own components follow the sections the brief asks for»"""
         pick = lambda b: ai_context.pick_components(b, "", "home", limit=5)                              # noqa: E731
         cats = lambda keys: [ai_context.comps.COMPONENTS[k]["cat"] for k in keys]                       # noqa: E731
         self.assertEqual(cats(pick("صفحه قیمت‌گذاری"))[0], "pricing")
@@ -561,7 +644,9 @@ class PersianBriefTests(DataDirMixin, SimpleTestCase):
 # ───────────────────────────── خوانایی (تباین)
 
 class ReadabilityTests(SimpleTestCase):
+    """مجموعه آزمون‌های «ReadabilityTests» (7 تست)"""
     def test_every_style_palette_keeps_a_safety_margin(self):
+        """آزمون: «every style palette keeps a safety margin»"""
         for key, st in S.STYLES.items():
             c = st["theme"]["colors"]
             for bg in (c["bg"], c["surface"]):
@@ -570,6 +655,7 @@ class ReadabilityTests(SimpleTestCase):
                 self.assertGreaterEqual(contrast(c["muted"], bg), 5.5, key)
 
     def test_hero_and_cta_text_reads_on_every_gradient_stop_with_the_real_brand_too(self):
+        """آزمون: «hero and cta text reads on every gradient stop with the real brand too»"""
         for brand in ("#126f85", "#c2410c", "#f5c542"):
             for key, st in S.STYLES.items():
                 toks = {k: S.css.rebrand_text(v, st["theme"]["colors"]["primary"]) for k, v in S.tokens_of(key).items()}
@@ -584,6 +670,7 @@ class ReadabilityTests(SimpleTestCase):
                     self.assertGreaterEqual(worst, 4.5, "%s/%s %s" % (key, brand, bg_key))
 
     def test_eyebrow_text_gets_its_own_readable_colour(self):
+        """آزمون: «eyebrow text gets its own readable colour»"""
         t = {"hero_bg": "linear-gradient(135deg,#1d4ed8,#0b2a6f)", "hero_fg": "#ffffff", "eb_bg": "rgba(255,255,255,.92)"}
         g = H.guard_surface_fg(t, "#1d4ed8", "#ffffff")
         self.assertEqual(g["eb_fg"], H.DARK_INK, "نشانِ سفیدِ مات روی هیرویِ تیره: متنِ تیره")
@@ -595,6 +682,7 @@ class ReadabilityTests(SimpleTestCase):
         self.assertIn("color:var(--st-eb-fg)", S.css.CORE)
 
     def test_mid_tone_gradients_get_a_scrim_instead_of_unreadable_text(self):
+        """آزمون: «mid tone gradients get a scrim instead of unreadable text»"""
         toks = {"hero_bg": "linear-gradient(135deg,#7da86a,#4d8a52)", "hero_fg": "#ffffff", "cta_bg": "linear-gradient(135deg,#7da86a,#4d8a52)", "cta_fg": "#ffffff"}
         g = H.guard_surface_fg(toks, "#126f85", "#ffffff")
         self.assertTrue(g["hero_bg"].startswith("linear-gradient(rgba("), g["hero_bg"])
@@ -604,6 +692,7 @@ class ReadabilityTests(SimpleTestCase):
         self.assertEqual(H.guard_surface_fg(solid, "#0b2a6f", "#fff")["hero_bg"], "#0b2a6f", "خواناست ⇒ دست نمی‌خورد")
 
     def test_brand_fg_is_emitted_and_reads_on_light_and_dark_pages(self):
+        """آزمون: «brand fg is emitted and reads on light and dark pages»"""
         for key in ("minimalism", "ux-vaporwave", "dark-luxury", "ux-terminal-cli-mobile"):
             th = T.clean_theme(S.apply_to_theme(T.default_theme(), key, keep_brand=True, project_brand="#126f85"))
             zone = T.colors_zone(th)
@@ -615,6 +704,7 @@ class ReadabilityTests(SimpleTestCase):
         self.assertIn("--brand-fg: ", T.colors_zone(light))
 
     def test_text_that_used_to_be_dimmed_by_opacity_keeps_a_margin(self):
+        """آزمون: «text that used to be dimmed by opacity keeps a margin»"""
         from apps.projects.builder import blocks_css
         self.assertIn(".nb-sub{font-size:1.06rem;line-height:1.95;margin:0;opacity:.92}", blocks_css.BLOCK_CSS)
         self.assertIn(".nb-hero .nb-sub,.nb-cta-box .nb-sub{opacity:1}", blocks_css.BLOCK_CSS, "روی هیرو/دعوت (سطحِ رنگی) متن کم‌رنگ نمی‌شود")
@@ -626,6 +716,7 @@ class ReadabilityTests(SimpleTestCase):
                       open(lib_hero.__file__, encoding="utf-8").read())
 
     def test_every_style_still_renders_and_the_css_stays_logical_rtl(self):
+        """آزمون: «every style still renders and the css stays logical rtl»"""
         for key in S.ORDER:
             for brand in (None, "#126f85"):
                 css = S.style_css(key, rebrand=bool(brand), brand=brand)
@@ -636,10 +727,13 @@ class ReadabilityTests(SimpleTestCase):
 # ───────────────────────────── آمارِ تبدیل: «بدونِ کدِ عمومی» با «در انتظار» قاطی نمی‌شود
 
 class PipelineStatsTests(DataDirMixin, SimpleTestCase):
+    """مجموعه آزمون‌های «PipelineStatsTests» (1 تست)"""
     def test_components_of_libraries_without_a_public_repo_count_as_no_source_not_as_waiting(self):
+        """آزمون: «components of libraries without a public repo count as no source not as waiting»"""
         from apps.projects import c21_api
 
         def row(cid, lib="", conv=None, usable=True):
+            """تابعِ کمکیِ آزمون: تابعِ «row»"""
             r = {"id": cid, "title": cid, "author_name": "", "cats": [], "detail": True, "usable": usable, "license": "mit" if usable else "unknown", "library_id": lib}
             if conv:
                 r["conv"] = {"state": conv}
@@ -655,10 +749,13 @@ class PipelineStatsTests(DataDirMixin, SimpleTestCase):
 
 
 class NodePickTests(DataDirMixin, SimpleTestCase):
+    """مجموعه آزمون‌های «NodePickTests» (1 تست)"""
     def test_the_node_only_fetches_what_could_still_be_converted(self):
+        """آزمون: «the node only fetches what could still be converted»"""
         from apps.projects.builder import c21_node as ND
 
         def row(cid, lib="", conv=None, detail=True, usable=True):
+            """تابعِ کمکیِ آزمون: تابعِ «row»"""
             r = {"id": cid, "title": cid, "author_name": "", "cats": [], "detail": detail, "usable": usable, "license": "mit" if usable else "unknown", "library_id": lib}
             if conv:
                 r["conv"] = {"state": conv}

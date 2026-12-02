@@ -18,17 +18,25 @@ import pron_jobs as PJ  # noqa: E402
 
 
 class JobError(RuntimeError):
+    """استثناءِ «JobError»"""
     def __init__(self, message, retryable=True):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         super().__init__(message)
         self.retryable = retryable
 
 
 class Cancelled(Exception):
+    """استثناءِ «Cancelled»"""
     pass
 
 
 class FakeJob:
+    """کلاسِ «FakeJob»
+
+    متدها: out, input_path, progress.
+    """
     def __init__(self, payload, root):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.payload = payload
         self.dir = root
         self.timeout_s = 600
@@ -38,17 +46,21 @@ class FakeJob:
         os.makedirs(os.path.join(root, "inputs"), exist_ok=True)
 
     def out(self, name):
+        """تابعِ کمکیِ آزمون: تابعِ «out»"""
         return os.path.join(self.dir, "outputs", os.path.basename(name))
 
     def input_path(self, name):
+        """تابعِ کمکیِ آزمون: مسیرِ «input»"""
         p = os.path.join(self.dir, "inputs", os.path.basename(name))
         return p if os.path.isfile(p) else None
 
     def progress(self, frac, msg=""):
+        """تابعِ کمکیِ آزمون: تابعِ «progress»"""
         self.said.append((frac, msg))
 
 
 class FakeAgent:
+    """کلاسِ «FakeAgent»"""
     JobError = JobError
     Cancelled = Cancelled
     HANDLERS = {}
@@ -56,7 +68,9 @@ class FakeAgent:
 
 
 class PronJobs(unittest.TestCase):
+    """مجموعه آزمون‌های «PronJobs» (8 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.root = tempfile.mkdtemp(prefix="nm-pron-")
         self.agent = FakeAgent()
         self.agent.DATA = self.root
@@ -65,14 +79,18 @@ class PronJobs(unittest.TestCase):
         self._saved = (PJ._synth_piper, PJ._synth_moss, PJ._listen)
 
     def tearDown(self):
+        """پاک‌سازی پس از هر تست"""
         PJ._synth_piper, PJ._synth_moss, PJ._listen = self._saved
         shutil.rmtree(self.root, ignore_errors=True)
 
     def items(self):
+        """تابعِ کمکیِ آزمون: تابعِ «items»"""
         return [{"id": 3, "variant": "before", "text": "سلام"}, {"id": 3, "variant": "after", "ipa": ["salˈɑm"]}]
 
     def fake_pipeline(self):
+        """تابعِ کمکیِ آزمون: تابعِ «fake pipeline»"""
         def synth(job, agent, p, items, wavs):
+            """تابعِ کمکیِ آزمون: تابعِ «synth»"""
             for it in items:
                 with open(os.path.join(wavs, "%s_%s.wav" % (it["id"], it["variant"])), "wb") as fh:
                     fh.write(b"RIFF")
@@ -81,6 +99,7 @@ class PronJobs(unittest.TestCase):
                               for it in items]}
 
         def listen(job, agent, wavs, out_json):
+            """تابعِ کمکیِ آزمون: تابعِ «listen»"""
             names = sorted(os.listdir(wavs))
             return {"model": "faster-whisper-small", "device": "cuda", "compute_type": "float16", "fallback_reason": "", "seconds": 2.0,
                     "results": {n: {"text": "سلام" if n.endswith("after.wav") else "سلم", "duration": 1.2} for n in names}}
@@ -90,10 +109,12 @@ class PronJobs(unittest.TestCase):
         PJ._listen = listen
 
     def test_install_registers_both_kinds(self):
+        """آزمون: «install registers both kinds»"""
         PJ.install(self.agent)
         self.assertEqual(sorted(self.agent.HANDLERS), ["voice.pron_asr", "voice.pron_eval"])
 
     def test_eval_writes_result_json(self):
+        """آزمون: «eval writes result json»"""
         self.fake_pipeline()
         job = FakeJob({"engine": "piper", "voice": "fa_IR-amir-medium", "items": self.items()}, self.job_dir)
         meta = PJ.run_eval(job, self.agent)
@@ -106,6 +127,7 @@ class PronJobs(unittest.TestCase):
         self.assertEqual(data["engine"], "piper")
 
     def test_moss_engine_is_accepted_other_engines_are_not(self):
+        """آزمون: «moss engine is accepted other engines are not»"""
         self.fake_pipeline()
         ok = FakeJob({"engine": "moss", "voice": "arash", "items": [{"id": 1, "variant": "before", "text": "x"}]}, self.job_dir)
         self.assertEqual(PJ.run_eval(ok, self.agent)["engine"], "pron:moss")
@@ -115,6 +137,7 @@ class PronJobs(unittest.TestCase):
         self.assertFalse(cm.exception.retryable)
 
     def test_item_limits(self):
+        """آزمون: «item limits»"""
         self.fake_pipeline()
         too_many = [{"id": i, "variant": "before", "text": "x"} for i in range(PJ.MAX_ITEMS + 1)]
         for n, items in enumerate(([], too_many, [{"id": 1, "variant": "other"}])):
@@ -123,6 +146,7 @@ class PronJobs(unittest.TestCase):
                 PJ.run_eval(job, self.agent)
 
     def test_asr_job_copies_inputs_and_listens(self):
+        """آزمون: «asr job copies inputs and listens»"""
         self.fake_pipeline()
         job = FakeJob({"engine": "edge", "voice": "fa-IR-DilaraNeural",
                        "files": [{"id": 5, "variant": "after", "name": "5_after.mp3"}]}, self.job_dir)
@@ -136,6 +160,7 @@ class PronJobs(unittest.TestCase):
         self.assertEqual(data["engine"], "edge")
 
     def test_asr_job_missing_input_is_not_retried(self):
+        """آزمون: «asr job missing input is not retried»"""
         self.fake_pipeline()
         job = FakeJob({"files": [{"id": 5, "variant": "after", "name": "nope.mp3"}]}, self.job_dir)
         with self.assertRaises(JobError) as cm:
@@ -143,6 +168,9 @@ class PronJobs(unittest.TestCase):
         self.assertFalse(cm.exception.retryable)
 
     def test_not_installed_says_downloading(self):
+        """آزمون: «not installed says downloading» — یادداشتِ کد: the real _synth_piper with no venv /
+        voice yet: the message the site understands (DOWNLOADING: ...)
+        """
         # the real _synth_piper with no venv / voice yet: the message the site understands (DOWNLOADING: ...)
         job = FakeJob({"engine": "piper", "items": self.items()}, self.job_dir)
         with self.assertRaises(JobError) as cm:
@@ -150,17 +178,21 @@ class PronJobs(unittest.TestCase):
         self.assertTrue(str(cm.exception).startswith("DOWNLOADING:"))
 
     def test_piper_voice_path_defaults_to_amir(self):
+        """آزمون: «piper voice path defaults to amir»"""
         self.assertTrue(PJ.piper_voice_path(self.agent, "").endswith("fa_IR-amir-medium.onnx"))
         self.assertTrue(PJ.piper_voice_path(self.agent, "fa_IR-gyro-medium").endswith("fa_IR-gyro-medium.onnx"))
         self.assertTrue(PJ.piper_voice_path(self.agent, "../../evil").endswith("fa_IR-amir-medium.onnx"))
 
 
 class Files(unittest.TestCase):
+    """مجموعه آزمون‌های «Files» (3 تست)"""
     def test_workers_compile(self):
+        """آزمون: «workers compile»"""
         for name in ("pron_jobs.py", "pron_synth_worker.py", "pron_asr_worker.py"):
             py_compile.compile(os.path.join(PROC, name), doraise=True, cfile=os.path.join(tempfile.gettempdir(), name + "c"))
 
     def test_requirements_file(self):
+        """آزمون: «requirements file»"""
         with open(os.path.join(PROC, "requirements.d", "pron.json"), encoding="utf-8") as fh:
             spec = json.load(fh)
         self.assertEqual(spec["feature"], "pron")
@@ -177,6 +209,7 @@ class Files(unittest.TestCase):
         self.assertEqual({f["path"] for f in files if f["path"].endswith(".onnx")}, {v + ".onnx" for v in PJ.VOICES})
 
     def test_synth_worker_keeps_native_markers(self):
+        """آزمون: «synth worker keeps native markers»"""
         import pron_synth_worker as W
 
         self.assertEqual(W.NATIVE.sub(lambda m: "<%s>" % m.group(1), "ab{{گربه}}cd"), "ab<گربه>cd")

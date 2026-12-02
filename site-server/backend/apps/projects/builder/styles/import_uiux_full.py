@@ -95,15 +95,29 @@ def clean_text(text):
 
 
 def slug(h):
+    """تابعِ «slug»
+
+    ورودی: h؛ خروجی: str…(…) | str.
+    """
     return re.sub(r'[^a-z0-9]+', '_', h.lower()).strip('_') or 'col'
 
 
 def read_csv(path):
+    """خواندنِ «csv»
+
+    ورودی: path؛ خروجی: list(…).
+    فراخوانی‌شده از: همین فایل: main.
+    """
     with open(path, encoding='utf-8', newline='') as fh:
         return list(csv.DictReader(fh))
 
 
 def convert(rows, mapping):
+    """تبدیل (متدِ «convert»)
+
+    ورودی: rows, mapping؛ خروجی: out.
+    فراخوانی می‌کند: clean_text, slug.
+    """
     out = []
     for r in rows:
         row = {}
@@ -120,6 +134,13 @@ def convert(rows, mapping):
 
 
 def dump(name, data):
+    """خروجی‌گرفتن (متدِ «dump»)
+
+    ورودی: name, data؛ خروجی: os.path.getsize(…).
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی‌شده از: همین فایل: main؛ فایل‌های دیگر: tools/gen_model_manifests.py,
+    brandchar/uitest/ui_flow.py, img2code/runner.py (+37)؛ آزمون‌ها.
+    """
     path = os.path.join(OUT_DIR, name + '.json')
     with open(path, 'w', encoding='utf-8', newline='\n') as fh:
         json.dump(data, fh, ensure_ascii=False, separators=(',', ':'))
@@ -159,6 +180,13 @@ def md_docs(repo):
 
 
 def main(repo=MIRROR):
+    """کتابخانهٔ سبک‌های UI/UX را (از مخزنِ آینه) به‌صورتِ کامل می‌خواند و به فایل‌های داده تبدیل
+    می‌کند؛ مجوزِ منبع حفظ می‌شود.
+
+    ورودی: repo=MIRROR.
+    اثر جانبی: اجرای فرایندِ خارجی، نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: read_csv, md_docs, dump, convert.
+    """
     repo = os.path.abspath(repo)
     data = os.path.join(repo, 'src', 'ui-ux-pro-max', 'data')
     if not os.path.isdir(data):

@@ -21,6 +21,7 @@ from .helpers import JS_SHELL, NOMINATIM_TEHRAN, Base, FakeWeb, make_mission, os
 
 
 def run_it(web: FakeWeb, mission: CrawlMission | None = None, **spec) -> CrawlRun:
+    """تابعِ کمکیِ آزمون: اجرایِ «it»"""
     mission = mission or make_mission(**spec)
     run = missions.start_run(mission, None, dispatch=False)
     runner.run_crawl(run.pk, web_factory=web.factory)
@@ -29,7 +30,9 @@ def run_it(web: FakeWeb, mission: CrawlMission | None = None, **spec) -> CrawlRu
 
 
 class FullRunTests(Base, TestCase):
+    """مجموعه آزمون‌های «FullRunTests» (5 تست)"""
     def test_a_run_finds_dedupes_enriches_and_writes_leads(self):
+        """آزمون: «a run finds dedupes enriches and writes leads»"""
         web = self.web_with_gyms()
         run = run_it(web)
         self.assertEqual(run.status, "completed", run.error)
@@ -55,6 +58,7 @@ class FullRunTests(Base, TestCase):
         self.assertGreater(run.pages_fetched, 3)
 
     def test_second_run_updates_instead_of_duplicating_and_uses_the_cache(self):
+        """آزمون: «second run updates instead of duplicating and uses the cache»"""
         web = self.web_with_gyms()
         mission = make_mission()
         first = run_it(web, mission)
@@ -70,6 +74,7 @@ class FullRunTests(Base, TestCase):
         self.assertIsNotNone(first.finished_at)
 
     def test_existing_lead_with_the_same_phone_is_merged_not_duplicated(self):
+        """آزمون: «existing lead with the same phone is merged not duplicated»"""
         draft, _ = build_draft({"business_name": "فیتنس سپهر (قدیمی)", "phone": "09121112222", "city": "تهران"}, source_ref="manual")
         old = create_from_draft(draft, SourceInfo(provider="manual"))
         web = self.web_with_gyms()
@@ -81,6 +86,7 @@ class FullRunTests(Base, TestCase):
         self.assertEqual(old.business_name, "فیتنس سپهر (قدیمی)")  # fill-only: a name that exists is never overwritten
 
     def test_name_and_place_dedupe_against_an_existing_lead_without_shared_identifiers(self):
+        """آزمون: «name and place dedupe against an existing lead without shared identifiers»"""
         draft, _ = build_draft({"business_name": "باشگاه آرمان", "city": "تهران", "website": "https://other-site.ir"}, source_ref="manual")
         old = create_from_draft(draft, SourceInfo(provider="manual"))
         LeadInsight.objects.create(lead=old, lat=35.7001, lon=51.4001)
@@ -90,6 +96,7 @@ class FullRunTests(Base, TestCase):
         self.assertTrue(CrawlFinding.objects.filter(lead=old).exists())
 
     def test_nothing_is_ever_sent(self):
+        """آزمون: «nothing is ever sent»"""
         from apps.growth_engine.outreach.models import OutreachItem, SendAttempt
 
         run_it(self.web_with_gyms())
@@ -98,7 +105,9 @@ class FullRunTests(Base, TestCase):
 
 
 class ControlTests(Base, TestCase):
+    """مجموعه آزمون‌های «ControlTests» (7 تست)"""
     def test_pause_then_resume_continues_where_it_stopped(self):
+        """آزمون: «pause then resume continues where it stopped»"""
         web = self.web_with_gyms()
         mission = make_mission()
         run = missions.start_run(mission, None, dispatch=False)
@@ -106,6 +115,7 @@ class ControlTests(Base, TestCase):
         original = runner.Engine.check_interrupt
 
         def interrupt_after_first_task(self_):
+            """تابعِ کمکیِ آزمون: تسکِ «interrupt after first»"""
             calls["n"] += 1
             if calls["n"] == 2:
                 CrawlRun.objects.filter(pk=self_.run.pk).update(pause_requested=True)
@@ -128,6 +138,7 @@ class ControlTests(Base, TestCase):
         self.assertEqual(Lead.objects.filter(crawl_findings__mission=mission).distinct().count(), 3)
 
     def test_cancel_stops_and_marks_the_tasks(self):
+        """آزمون: «cancel stops and marks the tasks»"""
         web = self.web_with_gyms()
         run = missions.start_run(make_mission(), None, dispatch=False)
         CrawlRun.objects.filter(pk=run.pk).update(cancel_requested=True)
@@ -137,6 +148,7 @@ class ControlTests(Base, TestCase):
         self.assertEqual(len(web.calls), 0)  # cancelled before anything was fetched
 
     def test_cancel_of_a_queued_run_through_the_service(self):
+        """آزمون: «cancel of a queued run through the service»"""
         run = missions.start_run(make_mission(), None, dispatch=False)
         run = missions.cancel_run(run)
         self.assertEqual(run.status, "cancelled")
@@ -144,12 +156,14 @@ class ControlTests(Base, TestCase):
             missions.resume_run(run, dispatch=False)
 
     def test_only_one_active_run_per_mission(self):
+        """آزمون: «only one active run per mission»"""
         mission = make_mission()
         missions.start_run(mission, None, dispatch=False)
         with self.assertRaises(Exception):
             missions.start_run(mission, None, dispatch=False)
 
     def test_request_budget_ends_the_run_with_what_it_has(self):
+        """آزمون: «request budget ends the run with what it has»"""
         web = self.web_with_gyms()
         mission = make_mission(budget={"max_requests": 20, "max_sites": 10, "max_pages_per_site": 4, "max_seconds": 300, "domain_delay": 1.0})
         run = missions.start_run(mission, None, dispatch=False)
@@ -160,6 +174,7 @@ class ControlTests(Base, TestCase):
         self.assertTrue(CrawlLog.objects.filter(run=run, message__contains="سقف").exists())
 
     def test_a_busy_map_server_parks_the_run_and_the_tick_wakes_it(self):
+        """آزمون: «a busy map server parks the run and the tick wakes it»"""
         web = self.web_with_gyms()
         web.add("overpass-api.de", "/api/interpreter", "busy", status=502, ctype="text/plain")
         for host in ("maps.mail.ru", "overpass.private.coffee", "overpass.kumi.systems"):
@@ -186,6 +201,7 @@ class ControlTests(Base, TestCase):
         self.assertEqual(runner.run_crawl(run.pk, web_factory=web2.factory), "completed")
 
     def test_the_map_task_falls_back_to_nominatim_after_three_busy_answers(self):
+        """آزمون: «the map task falls back to nominatim after three busy answers»"""
         web = self.web_with_gyms()
         for host in ("overpass-api.de", "maps.mail.ru", "overpass.private.coffee", "overpass.kumi.systems"):
             web.add(host, "/", "busy", status=502, ctype="text/plain")
@@ -193,6 +209,7 @@ class ControlTests(Base, TestCase):
         import httpx
 
         def nominatim(req: httpx.Request):
+            """تابعِ کمکیِ آزمون: تابعِ «nominatim»"""
             if "extratags" in str(req.url):
                 body = [{"osm_type": "node", "osm_id": 77, "lat": "35.7", "lon": "51.4", "name": "باشگاه نومیناتیم", "category": "leisure", "type": "fitness_centre",
                          "display_name": "باشگاه نومیناتیم, خیابان آزادی, تهران", "extratags": {"phone": "09125556666"}, "namedetails": {"name": "باشگاه نومیناتیم"}}]
@@ -213,7 +230,9 @@ class ControlTests(Base, TestCase):
 
 
 class ScheduleTests(Base, TestCase):
+    """مجموعه آزمون‌های «ScheduleTests» (2 تست)"""
     def test_due_missions_start_themselves_and_repeat(self):
+        """آزمون: «due missions start themselves and repeat»"""
         mission = make_mission()
         missions.update_mission(mission, {"schedule_days": 7})
         CrawlMission.objects.filter(pk=mission.pk).update(next_run_at=timezone.now() - timedelta(minutes=1))
@@ -229,6 +248,7 @@ class ScheduleTests(Base, TestCase):
             self.assertEqual(missions.tick_schedule(), [])
 
     def test_disabled_or_archived_missions_do_not_run(self):
+        """آزمون: «disabled or archived missions do not run»"""
         mission = make_mission()
         missions.update_mission(mission, {"schedule_days": 1})
         missions.update_mission(mission, {"enabled": False})
@@ -238,7 +258,9 @@ class ScheduleTests(Base, TestCase):
 
 
 class MissionValidationTests(TestCase):
+    """مجموعه آزمون‌های «MissionValidationTests» (2 تست)"""
     def test_errors_are_persian_and_specific(self):
+        """آزمون: «errors are persian and specific»"""
         from apps.growth_engine.leads.services.editing import ValidationFailed
 
         with self.assertRaises(ValidationFailed) as ctx:
@@ -248,6 +270,7 @@ class MissionValidationTests(TestCase):
         self.assertTrue(all(e["message"] for e in ctx.exception.errors))
 
     def test_free_keywords_without_a_type_are_enough(self):
+        """آزمون: «free keywords without a type are enough»"""
         spec = missions.validate_spec({"keywords": ["کلاس پیانو"], "cities": ["مشهد"]})
         self.assertEqual(spec["business_types"], [])
         self.assertTrue(spec["sources"]["osm"])
@@ -257,13 +280,16 @@ class MissionValidationTests(TestCase):
 
 
 class NodeHandOverTests(Base, TestCase):
+    """مجموعه آزمون‌های «NodeHandOverTests» (3 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         from apps.compute.models import ComputeNode
 
         self.ComputeNode = ComputeNode
 
     def make_gym_run_with_js_site(self):
+        """تابعِ کمکیِ آزمون: ساختنِ «gym run with js site»"""
         web = FakeWeb()
         web.add("nominatim.openstreetmap.org", "/search", NOMINATIM_TEHRAN)
         web.add("overpass-api.de", "/api/interpreter", overpass_json([osm_node(1, "باشگاه جاوا", 35.7, 51.4, leisure="fitness_centre", website="http://js-gym.ir")]))
@@ -271,6 +297,7 @@ class NodeHandOverTests(Base, TestCase):
         return web
 
     def test_a_js_site_waits_for_the_node_and_is_finished_when_it_answers(self):
+        """آزمون: «a js site waits for the node and is finished when it answers»"""
         from apps.compute import services as SV
         from apps.compute.models import ComputeJob
 
@@ -306,6 +333,7 @@ class NodeHandOverTests(Base, TestCase):
         self.assertIsNotNone(node.pk)
 
     def test_without_any_capable_node_the_work_waits_without_a_job_and_starts_by_itself_later(self):
+        """آزمون: «without any capable node the work waits without a job and starts by itself later»"""
         from apps.compute.models import ComputeJob
 
         web = self.make_gym_run_with_js_site()
@@ -333,6 +361,7 @@ class NodeHandOverTests(Base, TestCase):
         self.assertIsNotNone(instagram.KIND)
 
     def test_instagram_answer_fills_the_lead(self):
+        """آزمون: «instagram answer fills the lead»"""
         from apps.compute import services as SV
         from apps.compute.models import ComputeJob
 
@@ -363,6 +392,7 @@ class SpecKnobsTests(Base, TestCase):
     """min_score / exclude_words / max_results / size / language really change what is written."""
 
     def test_max_results_keeps_the_best_fitting(self):
+        """آزمون: «max results keeps the best fitting»"""
         run = missions.start_run(make_mission(), None, dispatch=False)
         CrawlRun.objects.filter(pk=run.pk).update(spec={**run.spec, "max_results": 1})  # the validator's lowest is 10: set it directly
         runner.run_crawl(run.pk, web_factory=self.web_with_gyms().factory)
@@ -372,6 +402,7 @@ class SpecKnobsTests(Base, TestCase):
         self.assertEqual(best.lead.website, "http://arman-gym.ir")  # the one that scores highest is the one that was kept
 
     def test_min_score_and_excluded_words_skip_with_a_reason(self):
+        """آزمون: «min score and excluded words skip with a reason»"""
         run = run_it(self.web_with_gyms(), min_score=90)
         self.assertEqual(run.created_count + run.merged_count, 1)
         self.assertGreaterEqual(run.skipped_count, 3)

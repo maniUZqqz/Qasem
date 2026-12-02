@@ -1,4 +1,6 @@
-"""Bookkeeping that must happen no matter which door a message came through.
+"""کارهایی که باید انجام شود، از هر دری که پیام آمده باشد.
+
+Bookkeeping that must happen no matter which door a message came through.
 
 Why signals and not calls from the views: Telegram and Instagram messages enter
 through `apps.customers.views_webhook`, the panel's test chat through
@@ -47,6 +49,11 @@ def suppressed():
 
 
 def _off() -> bool:
+    """تابعِ «off»
+
+    خروجی: bool.
+    فراخوانی‌شده از: همین فایل: on_conversation_saved, on_message_saved.
+    """
     return getattr(_local, "off", False)
 
 
@@ -63,10 +70,20 @@ def via_ingest():
 
 
 def _via_ingest() -> bool:
+    """دریافت و ذخیرهٔ «via»
+
+    خروجی: bool.
+    فراخوانی‌شده از: همین فایل: _customer_message.
+    """
     return getattr(_local, "ingest", False)
 
 
 def _is_test(conversation: Conversation) -> bool:
+    """بررسیِ اینکه «test» (خروجی True/False)
+
+    ورودی: conversation؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: _conversation_saved, _customer_message, _ai_message.
+    """
     from . import sla
 
     return bool(conversation.pk) and sla.is_test(conversation)
@@ -74,6 +91,11 @@ def _is_test(conversation: Conversation) -> bool:
 
 @receiver(pre_save, sender=Conversation)
 def remember_old_state(sender, instance, **kwargs):
+    """گیرندهٔ signalِ Django: «remember old state»
+
+    ورودی: sender, instance, **kwargs.
+    مدل‌ها ⇐ خواندن: Conversation.
+    """
     instance._inbox_old_state = None
     if instance.pk:
         instance._inbox_old_state = (
@@ -83,6 +105,11 @@ def remember_old_state(sender, instance, **kwargs):
 
 @receiver(post_save, sender=Conversation)
 def on_conversation_saved(sender, instance, created, **kwargs):
+    """گیرندهٔ signalِ Django: «on conversation saved»
+
+    ورودی: sender, instance, created, **kwargs.
+    فراخوانی می‌کند: _off, _conversation_saved.
+    """
     if kwargs.get("raw") or _off():
         return
     try:
@@ -92,6 +119,12 @@ def on_conversation_saved(sender, instance, created, **kwargs):
 
 
 def _conversation_saved(conversation: Conversation, created: bool) -> None:
+    """پس از ذخیرهٔ گفتگو رویداد/SLA/… را به‌روز می‌کند (آزمون‌ها نادیده گرفته می‌شوند).
+
+    ورودی: conversation, created؛ خروجی: None.
+    فراخوانی می‌کند: _is_test.
+    فراخوانی‌شده از: همین فایل: on_conversation_saved.
+    """
     from . import events, sla, team
 
     old = getattr(conversation, "_inbox_old_state", None)
@@ -133,6 +166,11 @@ def _conversation_saved(conversation: Conversation, created: bool) -> None:
 
 @receiver(post_save, sender=Message)
 def on_message_saved(sender, instance, created, **kwargs):
+    """گیرندهٔ signalِ Django: «on message saved»
+
+    ورودی: sender, instance, created, **kwargs.
+    فراخوانی می‌کند: _off, _customer_message, _ai_message.
+    """
     if not created or kwargs.get("raw") or _off():
         return
     try:
@@ -145,6 +183,14 @@ def on_message_saved(sender, instance, created, **kwargs):
 
 
 def _customer_message(message: Message) -> None:
+    """پس از پیامِ مشتری، دادهٔ رابطه و رویدادها را به‌روز می‌کند؛ خطا لاگ می‌شود و جلوی ذخیرهٔ پیام را
+    نمی‌گیرد.
+
+    ورودی: message؛ خروجی: None.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _is_test, _via_ingest.
+    فراخوانی‌شده از: همین فایل: on_message_saved.
+    """
     from . import bot, events, ingest, sla, team
 
     conversation = message.conversation
@@ -162,6 +208,10 @@ def _customer_message(message: Message) -> None:
         message._inbox_special = special
         if not _via_ingest():
             def run(conv=conversation, msg=message):
+                """اجرای (متدِ «run»)
+
+                ورودی: conv=conversation, msg=message.
+                """
                 try:
                     ingest.handle_relationship(conv, msg)
                 except Exception:  # noqa: BLE001 - never lose the message to a courtesy reply
@@ -210,6 +260,12 @@ def _customer_message(message: Message) -> None:
 
 
 def _ai_message(message: Message) -> None:
+    """تابعِ «ai message»
+
+    ورودی: message؛ خروجی: None.
+    فراخوانی می‌کند: _is_test.
+    فراخوانی‌شده از: همین فایل: on_message_saved.
+    """
     from . import events
 
     conversation = message.conversation

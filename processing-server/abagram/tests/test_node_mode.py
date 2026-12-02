@@ -22,14 +22,18 @@ H = {"X-Igs": "1"}
 
 
 class NodeModeTests(unittest.TestCase):
+    """مجموعه آزمون‌های «NodeModeTests» (7 تست)"""
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌بارهٔ کلاسِ آزمون"""
         write_page(TMP, "demo_fit_page", [post("N1", age_h=3), post("N2", age_h=9)])
 
     def client(self):
+        """تابعِ کمکیِ آزمون: تابعِ «client»"""
         return TestClient(site.app, base_url="http://127.0.0.1")
 
     def test_no_key_no_answer(self):
+        """آزمون: «no key no answer»"""
         c = self.client()
         self.assertEqual(c.get("/api/status").status_code, 401)
         self.assertEqual(c.get("/api/trend/demo_fit_page").status_code, 401)
@@ -38,17 +42,20 @@ class NodeModeTests(unittest.TestCase):
         self.assertIn("Open-Abagram.bat", r.text)
 
     def test_wrong_key_no_answer(self):
+        """آزمون: «wrong key no answer»"""
         c = self.client()
         self.assertEqual(c.get("/api/status", headers={"X-Igs-Token": "x" * 48}).status_code, 401)
         self.assertEqual(c.get("/?igs_key=" + "y" * 48, follow_redirects=False).status_code, 401)
 
     def test_agent_key_header_opens_the_api(self):
+        """آزمون: «agent key header opens the api»"""
         c = self.client()
         r = c.get("/api/status", headers={"X-Igs-Token": KEY})
         self.assertEqual(r.status_code, 200)
         self.assertIn("state", r.json())
 
     def test_pairing_link_sets_a_cookie_that_opens_the_page_and_api(self):
+        """آزمون: «pairing link sets a cookie that opens the page and api»"""
         c = self.client()
         r = c.get("/?igs_key=" + KEY, follow_redirects=False)
         self.assertEqual(r.status_code, 303)
@@ -60,6 +67,7 @@ class NodeModeTests(unittest.TestCase):
         self.assertEqual(c.get("/").status_code, 200)
 
     def test_post_still_needs_the_site_header(self):
+        """آزمون: «post still needs the site header»"""
         c = self.client()
         r = c.post("/api/cancel", headers={"X-Igs-Token": KEY})
         self.assertEqual(r.status_code, 403)
@@ -67,10 +75,12 @@ class NodeModeTests(unittest.TestCase):
         self.assertNotEqual(r.status_code, 403)
 
     def test_foreign_host_refused(self):
+        """آزمون: «foreign host refused»"""
         c = TestClient(site.app, base_url="http://evil.example")
         self.assertEqual(c.get("/api/status", headers={"X-Igs-Token": KEY}).status_code, 403)
 
     def test_trend_endpoint(self):
+        """آزمون: «trend endpoint»"""
         c = self.client()
         r = c.get("/api/trend/demo_fit_page?limit=1", headers={"X-Igs-Token": KEY})
         self.assertEqual(r.status_code, 200)
@@ -82,7 +92,9 @@ class NodeModeTests(unittest.TestCase):
 
 
 class ShortKeyTests(unittest.TestCase):
+    """مجموعه آزمون‌های «ShortKeyTests» (1 تست)"""
     def test_a_short_key_is_no_key(self):
+        """آزمون: «a short key is no key»"""
         old = site.API_TOKEN
         site.API_TOKEN = "short"
         try:

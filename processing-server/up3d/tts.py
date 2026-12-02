@@ -17,18 +17,34 @@ from . import scene as S
 
 
 class TTSError(Exception):
+    """استثناءِ «TTSError»"""
     pass
 
 
 def _ffmpeg():
+    """تابعِ «ffmpeg»
+
+    خروجی: paths.ffmpeg_binary(…) | str.
+    """
     return paths.ffmpeg_binary() or 'ffmpeg'
 
 
 def _to_wav(src, dst, rate=48000):
+    """تبدیل به «wav»
+
+    ورودی: src, dst, rate=48000.
+    اثر جانبی: اجرای فرایندِ خارجی.
+    فراخوانی می‌کند: _ffmpeg.
+    """
     subprocess.run([_ffmpeg(), '-v', 'error', '-y', '-i', src, '-ac', '1', '-ar', str(rate), dst], check=True)
 
 
 def settings_from_env():
+    """تابعِ «settings from env»
+
+    خروجی: dict(base_url, api_key, model).
+    فراخوانی‌شده از: همین فایل: synthesize.
+    """
     return {
         'base_url': os.environ.get('UP3D_TTS_BASE_URL') or os.environ.get('OPENAI_BASE_URL') or '',
         'api_key': os.environ.get('UP3D_TTS_API_KEY') or os.environ.get('OPENAI_API_KEY') or '',
@@ -67,6 +83,14 @@ def synthesize(text, voice_asset, settings=None, out_dir=None, style=None):
 
 
 def _openai(text, voice, settings, wav, style):
+    """با APIِ سازگار با OpenAI گفتار می‌سازد و به wav تبدیل می‌کند؛ خطا ⇒ TTSError.
+
+    ورودی: text, voice, settings, wav, style.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    خطا: TTSError.
+    فراخوانی می‌کند: _to_wav.
+    فراخوانی‌شده از: همین فایل: synthesize.
+    """
     try:
         from openai import OpenAI
     except ImportError as e:
@@ -93,6 +117,14 @@ def _openai(text, voice, settings, wav, style):
 
 
 def _piper(text, voice, wav):
+    """تابعِ «piper»
+
+    ورودی: text, voice, wav.
+    اثر جانبی: اجرای فرایندِ خارجی، نوشتن/تغییرِ فایل یا پوشه.
+    خطا: TTSError.
+    فراخوانی می‌کند: _to_wav.
+    فراخوانی‌شده از: همین فایل: synthesize.
+    """
     exe = voice.get('binary') or shutil.which('piper')
     model = voice.get('model_path')
     if not exe or not model or not os.path.isfile(model):
@@ -105,6 +137,13 @@ def _piper(text, voice, wav):
 
 
 def _silent(text, wav):
+    """تابعِ «silent»
+
+    ورودی: text, wav.
+    اثر جانبی: اجرای فرایندِ خارجی.
+    فراخوانی می‌کند: _ffmpeg.
+    فراخوانی‌شده از: همین فایل: synthesize.
+    """
     secs = S.estimate_speech_seconds(text)
     subprocess.run([_ffmpeg(), '-v', 'error', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=mono', '-t',
                     '%.2f' % secs, wav], check=True)

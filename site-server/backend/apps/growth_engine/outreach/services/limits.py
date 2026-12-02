@@ -1,4 +1,6 @@
-"""The daily cap is counted from the attempts themselves: one ``SendAttempt`` row = one use of the day's allowance."""
+"""سقفِ روزانه از خودِ تلاش‌ها شمرده می‌شود: هر ردیفِ SendAttempt یک بار مصرفِ سهمِ روز.
+
+The daily cap is counted from the attempts themselves: one ``SendAttempt`` row = one use of the day's allowance."""
 from __future__ import annotations
 
 from datetime import date

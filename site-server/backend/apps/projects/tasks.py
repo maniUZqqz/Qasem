@@ -5,6 +5,11 @@ from celery import shared_task
 
 @shared_task(name='apps.projects.tasks.run_site_job', ignore_result=True)
 def run_site_job(job_id):
+    """تسکِ Celery «run_site_job»
+
+    ورودی: job_id.
+    مدل‌ها ⇐ خواندن: SiteJob.
+    """
     from apps.projects.hosting import publisher
     from apps.projects.models import SiteJob
     job = SiteJob.objects.select_related('site', 'site__project').filter(pk=job_id).first()
@@ -14,6 +19,10 @@ def run_site_job(job_id):
 
 @shared_task(name='apps.projects.tasks.published_sites_daily', ignore_result=True)
 def published_sites_daily():
+    """تسکِ Celery «published_sites_daily»
+
+    خروجی: publisher.daily_maintenance(…).
+    """
     from apps.projects.hosting import publisher
     return publisher.daily_maintenance()
 

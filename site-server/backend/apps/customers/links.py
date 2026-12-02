@@ -1,4 +1,6 @@
-"""Where a notification takes the owner when they tap it.
+"""مقصدِ هر اعلان: وقتی مالک روی آن می‌زند به کدام صفحه می‌رود.
+
+Where a notification takes the owner when they tap it.
 
 A notification's `link` is a panel route (`NotificationsBell` does
 `navigate(link)`). Three of them pointed at routes that do not exist

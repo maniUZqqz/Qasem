@@ -1,4 +1,6 @@
-"""Celery tasks of the discovery module."""
+"""تسک‌های Celeryِ ماژولِ کشف.
+
+Celery tasks of the discovery module."""
 from celery import shared_task
 
 
@@ -19,6 +21,7 @@ def enqueue_import(job_id: int) -> None:
     from .models import DiscoveryJob
 
     def _send():
+        """ارسال (متدِ «send»)"""
         dispatch(run_csv_import, DiscoveryJob, job_id)
 
     transaction.on_commit(_send)
@@ -33,6 +36,11 @@ def run_search_job(job_id: int) -> str:
 
 
 def enqueue_search(job_id: int) -> None:
+    """صف‌کردنِ «search»
+
+    ورودی: job_id؛ خروجی: None.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/discovery/views.py.
+    """
     from django.db import transaction
 
     from apps.growth_engine.core.dispatch import dispatch
@@ -40,6 +48,7 @@ def enqueue_search(job_id: int) -> None:
     from .models import DiscoveryJob
 
     def _send():
+        """ارسال (متدِ «send»)"""
         dispatch(run_search_job, DiscoveryJob, job_id)
 
     transaction.on_commit(_send)

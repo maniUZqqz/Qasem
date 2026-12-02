@@ -1,4 +1,7 @@
-"""Candidates: what the sources found, normalised and merged across sources (dedupe: name + phone + domain + geo).
+"""کاندیداها: آنچه منبع‌ها یافته‌اند، یکدست و بینِ منبع‌ها ادغام‌شده (تکراری‌زدایی با
+نام+تلفن+دامنه+جغرافیا).
+
+Candidates: what the sources found, normalised and merged across sources (dedupe: name + phone + domain + geo).
 
 ``Found`` is the one shape every source returns. ``add_found`` puts it into the run's ``CrawlCandidate`` table and decides whether it
 is a business already seen in this run:
@@ -72,6 +75,11 @@ class Found:
 
 
 def _clean_phones(values) -> list[str]:
+    """پاک‌سازیِ «phones»
+
+    ورودی: values؛ خروجی: list[str].
+    فراخوانی‌شده از: همین فایل: clean_found.
+    """
     out: list[str] = []
     for raw in nz.split_multi(values):
         try:
@@ -84,6 +92,11 @@ def _clean_phones(values) -> list[str]:
 
 
 def _clean_emails(values) -> list[str]:
+    """پاک‌سازیِ «emails»
+
+    ورودی: values؛ خروجی: list[str].
+    فراخوانی‌شده از: همین فایل: clean_found.
+    """
     out: list[str] = []
     for raw in nz.split_multi(values):
         try:
@@ -96,6 +109,11 @@ def _clean_emails(values) -> list[str]:
 
 
 def _clean_one(kind: str, value: str) -> str:
+    """پاک‌سازیِ «one»
+
+    ورودی: kind, value؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: clean_found.
+    """
     if not value:
         return ""
     try:
@@ -170,6 +188,13 @@ def clean_found(f: Found) -> Found:
 
 
 def strong_keys(f: Found | CrawlCandidate) -> list[str]:
+    """کلیدهای قویِ یکتاییِ یک یافته (تلفن، دامنه، نام+مکان) را برای تشخیصِ تکراری برمی‌گرداند.
+
+    ورودی: f؛ خروجی: list[str].
+    فراخوانی‌شده از: همین فایل: find_existing, add_found؛ فایل‌های دیگر:
+    growth_engine/crawler/engine/sources/website.py,
+    growth_engine/crawler/engine/sources/instagram.py.
+    """
     keys: list[str] = []
     ref = getattr(f, "ref", "")
     if ref.startswith("osm:"):
@@ -196,6 +221,11 @@ def strong_keys(f: Found | CrawlCandidate) -> list[str]:
 
 
 def _city_key(city: str) -> str:
+    """کلیدِ «city»
+
+    ورودی: city؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: _same_place.
+    """
     return nz.search_key(place.canonical_city(city))[:40]
 
 
@@ -209,6 +239,12 @@ def place_of(obj: Found | CrawlCandidate) -> place.Place:
 
 
 def _same_place(f: Found, c: CrawlCandidate) -> bool:
+    """تابعِ «same place»
+
+    ورودی: f, c؛ خروجی: bool.
+    فراخوانی می‌کند: place_of, _city_key.
+    فراخوانی‌شده از: همین فایل: find_existing.
+    """
     if place.conflicts(place_of(f), place_of(c)):
         return False
     if textnorm.valid_geo(f.lat, f.lon) and textnorm.valid_geo(c.lat, c.lon):
@@ -221,6 +257,10 @@ def _same_place(f: Found, c: CrawlCandidate) -> bool:
 
 
 def _union(a: list, b: list, limit: int) -> list:
+    """تابعِ «union»
+
+    ورودی: a, b, limit؛ خروجی: list.
+    """
     out = list(a or [])
     for x in b or []:
         if x not in out:
@@ -229,6 +269,10 @@ def _union(a: list, b: list, limit: int) -> list:
 
 
 def _fill(cur, new):
+    """پرکردن (متدِ «fill»)
+
+    ورودی: cur, new؛ خروجی: cur.
+    """
     return cur if cur not in ("", None) else new
 
 
@@ -344,6 +388,13 @@ def _absorb(keep: CrawlCandidate, other: CrawlCandidate) -> None:
 
 
 def find_existing(run: CrawlRun, f: Found) -> CrawlCandidate | None:
+    """یافتنِ «existing»
+
+    ورودی: run, f؛ خروجی: CrawlCandidate | None.
+    مدل‌ها ⇐ خواندن: CrawlCandidate، CandidateKey.
+    فراخوانی می‌کند: place_of, strong_keys, _same_place.
+    فراخوانی‌شده از: همین فایل: add_found.
+    """
     here = place_of(f)
     for key in strong_keys(f):
         row = CandidateKey.objects.filter(run=run, key=key).select_related("candidate").first()

@@ -1,4 +1,7 @@
-"""Trend scoring for Instagram posts: how much better is this post doing than its page usually does, how fast is it growing, how fresh.
+"""امتیازِ ترندِ پست‌های اینستاگرام: چقدر بهتر از معمولِ صفحه است، چقدر سریع رشد می‌کند و چقدر تازه
+است.
+
+Trend scoring for Instagram posts: how much better is this post doing than its page usually does, how fast is it growing, how fresh.
 
 Pure functions on plain numbers (no Django), so every rule can be tested with a table. The idea in one paragraph:
 
@@ -28,6 +31,10 @@ NEW_POST_H = 1.0
 
 
 def clamp(x: float, lo: float = 0.0, hi: float = 1.0) -> float:
+    """محدودکردن (متدِ «clamp»)
+
+    ورودی: x, lo=0.0, hi=1.0؛ خروجی: float.
+    """
     return max(lo, min(hi, x))
 
 
@@ -47,6 +54,10 @@ def maturity(age_h: float) -> float:
 
 
 def recency(age_h: float) -> float:
+    """تابعِ «recency»
+
+    ورودی: age_h؛ خروجی: float.
+    """
     return math.exp(-max(age_h, 0.0) / RECENCY_TAU_H)
 
 
@@ -76,6 +87,10 @@ def baseline(posts: list[dict], followers=None, fmt: str | None = None, now_ts: 
     now_ts = now_ts or time.time()
 
     def pick(rows):
+        """انتخاب (متدِ «pick»)
+
+        ورودی: rows؛ خروجی: vals.
+        """
         vals = [r["interactions"] for r in rows if r.get("interactions") is not None]
         return vals
 

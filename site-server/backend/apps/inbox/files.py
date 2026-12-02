@@ -1,4 +1,6 @@
-"""Attachments from the channels this app owns - for the payment-receipt flow.
+"""پیوست‌های کانال‌هایی که این اپ دارد، برای جریانِ رسیدِ پرداخت.
+
+Attachments from the channels this app owns - for the payment-receipt flow.
 
 `apps.customers.receipts.fetch` knows Telegram files and plain URLs. For a photo
 that arrived on Bale, Rubika or WhatsApp it asks here: which platform API can turn

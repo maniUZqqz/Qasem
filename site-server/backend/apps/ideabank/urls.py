@@ -1,4 +1,6 @@
-"""Mounted at /api/v1/ (config/urls.py)."""
+"""مسیرهای بانکِ ایده که زیرِ /api/v1/ سوار می‌شوند.
+
+Mounted at /api/v1/ (config/urls.py)."""
 from django.urls import path
 
 from . import views

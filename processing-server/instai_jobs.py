@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""instai_jobs.py - InstAI (the owner's animation / story studio, github.com/maniUZqqz/Instai) as a neighbour of this node: found, kept up to date and
+"""InstAI (استودیوی انیمیشن/داستانِ مالک) به‌عنوان همسایهٔ این نود: پیدا کردن، نگهداری و
+به‌روزرسانی.
+
+instai_jobs.py - InstAI (the owner's animation / story studio, github.com/maniUZqqz/Instai) as a neighbour of this node: found, kept up to date and
 started by the node by itself, and its own self-test report passed on to the site.
 
 WHY: the owner's InstAI folder on this PC came from an old "Download ZIP"; its START.bat cannot update itself, so every fix on GitHub stayed away from
@@ -63,6 +66,10 @@ STATE_FA = {
 
 
 def log(msg):
+    """لاگ (متدِ «log»)
+
+    ورودی: msg.
+    """
     try:
         print("[instai] " + msg, flush=True)
     except Exception:  # noqa: BLE001
@@ -70,10 +77,19 @@ def log(msg):
 
 
 def _now():
+    """تابعِ «now»
+
+    خروجی: time.time(…).
+    """
     return time.time()
 
 
 def vtuple(v):
+    """تابعِ «vtuple»
+
+    ورودی: v؛ خروجی: tuple(…) | tuple(1).
+    فراخوانی‌شده از: همین فایل: find_folders.
+    """
     out = []
     for part in str(v or "").strip().lstrip("vV").split(".")[:3]:
         digits = "".join(ch for ch in part if ch.isdigit())
@@ -82,6 +98,10 @@ def vtuple(v):
 
 
 def read_text(path, limit=200000):
+    """خواندنِ «text»
+
+    ورودی: path, limit=200000؛ خروجی: str | fh.read(…).
+    """
     try:
         with open(path, encoding="utf-8", errors="replace") as fh:
             return fh.read(limit)
@@ -90,6 +110,10 @@ def read_text(path, limit=200000):
 
 
 def read_json(path, default=None):
+    """خواندنِ «json»
+
+    ورودی: path, default=None؛ خروجی: default | json.load(…).
+    """
     try:
         with open(path, encoding="utf-8") as fh:
             return json.load(fh)
@@ -100,6 +124,11 @@ def read_json(path, default=None):
 # ───────────────────────────────────────────── finding the folder
 
 def is_instai_dir(path):
+    """بررسیِ اینکه «instai dir» (خروجی True/False)
+
+    ورودی: path؛ خروجی: bool(…) | os.path.isdir(…) | all(…).
+    فراخوانی‌شده از: همین فایل: _descend, find_folders؛ آزمون‌ها.
+    """
     return bool(path) and os.path.isdir(path) and all(os.path.exists(os.path.join(path, m)) for m in MARKERS)
 
 
@@ -121,6 +150,11 @@ def _descend(path, depth, out):
 
 
 def search_roots(env=None):
+    """جست‌وجوی «roots»
+
+    ورودی: env=None؛ خروجی: out.
+    فراخوانی‌شده از: همین فایل: find_folders.
+    """
     env = env if env is not None else os.environ
     home = env.get("USERPROFILE") or os.path.expanduser("~")
     roots = []
@@ -169,6 +203,12 @@ def find_folders(env=None, remembered=""):
 # ───────────────────────────────────────────── looking at one folder
 
 def env_file(folder):
+    """تابعِ «env file»
+
+    ورودی: folder؛ خروجی: out.
+    فراخوانی می‌کند: read_text.
+    فراخوانی‌شده از: همین فایل: health, own_selftest.
+    """
     out = {}
     for line in read_text(os.path.join(folder, ".env")).splitlines():
         line = line.strip()
@@ -179,6 +219,12 @@ def env_file(folder):
 
 
 def health(folder, timeout=1.5):
+    """تابعِ «health»
+
+    ورودی: folder, timeout=1.5؛ خروجی: None | d.
+    اثر جانبی: درخواستِ شبکه (HTTP).
+    فراخوانی می‌کند: env_file.
+    """
     env = env_file(folder)
     host = env.get("INSTAI_HOST", "127.0.0.1")
     host = "127.0.0.1" if host in ("0.0.0.0", "::", "") else host
@@ -206,6 +252,13 @@ def own_selftest(folder):
 
 
 def inspect_folder(folder):
+    """تابعِ «inspect folder»
+
+    ورودی: folder؛ خروجی: dict(dir, version, mode, start_bat_has_updater, updater_script, running,
+    running_version…).
+    فراخوانی می‌کند: read_text, health, own_selftest.
+    فراخوانی‌شده از: آزمون‌ها.
+    """
     bat = read_text(os.path.join(folder, "START.bat"))
     h = health(folder)
     last = ""
@@ -224,6 +277,11 @@ def inspect_folder(folder):
 # ───────────────────────────────────────────── GitHub
 
 def raw_urls(path, env=None):
+    """تابعِ «raw urls»
+
+    ورودی: path, env=None؛ خروجی: list.
+    فراخوانی‌شده از: همین فایل: fetch.
+    """
     env = env if env is not None else os.environ
     repo, branch = env.get("NM_INSTAI_REPO") or REPO, env.get("NM_INSTAI_BRANCH") or BRANCH
     custom = (env.get("NM_INSTAI_RAW") or "").rstrip("/")
@@ -245,6 +303,12 @@ def fetch(path, timeout=15, limit=2000000):
 
 
 def remote_version():
+    """تابعِ «remote version»
+
+    خروجی: v | str.
+    فراخوانی می‌کند: fetch.
+    فراخوانی‌شده از: آزمون‌ها.
+    """
     raw = fetch("VERSION", 10, 200)
     if not raw:
         return ""
@@ -318,6 +382,10 @@ class Service:
     Only the supervisor thread ticks, and the update inside a tick can take minutes, so `report()` takes no lock: it reads values that tick() replaces, never edits in place."""
 
     def __init__(self, data_dir="", env=None):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: data_dir='', env=None.
+        """
         self.env = env if env is not None else os.environ
         self.data_dir = data_dir
         self.lock = threading.RLock()
@@ -338,20 +406,44 @@ class Service:
 
     # -- switches
     def sync_on(self):
+        """همگام‌سازیِ «on» — یادداشتِ کد: -- switches
+
+        خروجی: bool.
+        """
         return str(self.env.get("NM_INSTAI_SYNC", "1")).strip().lower() not in ("0", "off", "no", "false")
 
     def start_on(self):
+        """شروعِ «on»
+
+        خروجی: bool.
+        """
         return str(self.env.get("NM_INSTAI_START", "1")).strip().lower() not in ("0", "off", "no", "false")
 
     # -- the remembered folder
     def _memo(self):
+        """تابعِ «memo» — یادداشتِ کد: -- the remembered folder
+
+        خروجی: os.path.join(…).
+        فراخوانی‌شده از: متدهای همین کلاس: remembered, remember.
+        """
         return os.path.join(self.data_dir, "instai-node.json") if self.data_dir else ""
 
     def remembered(self):
+        """تابعِ «remembered»
+
+        خروجی: (read_json(m, {}) or {}).get(…).
+        فراخوانی می‌کند: self._memo, read_json.
+        """
         m = self._memo()
         return (read_json(m, {}) or {}).get("dir", "") if m else ""
 
     def remember(self, folder):
+        """تابعِ «remember»
+
+        ورودی: folder.
+        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+        فراخوانی می‌کند: self._memo.
+        """
         m = self._memo()
         if m:
             try:
@@ -363,6 +455,13 @@ class Service:
 
     # -- one look
     def tick(self, now=None, update=run_update, start=start_instai, get_remote=remote_version):
+        """یک گامِ نگهداریِ سرویسِ InstAI: نسخهٔ راه‌دور را می‌سنجد، در صورتِ نیاز به‌روز و راه‌اندازی
+        می‌کند.
+
+        ورودی: now=None, update=run_update, start=start_instai, get_remote=remote_version؛ خروجی:
+        self.state.
+        فراخوانی می‌کند: find_folders, self.remember, inspect_folder, self._derive, _now, self.sync_on….
+        """
         now = now if now is not None else _now()
         folders = find_folders(self.env, self.folder or self.remembered())
         self.others = folders[1:]
@@ -398,6 +497,11 @@ class Service:
         return self.state
 
     def _derive(self, now, info):
+        """تابعِ «derive»
+
+        ورودی: now, info؛ خروجی: str.
+        فراخوانی‌شده از: متدهای همین کلاس: tick, _do_update.
+        """
         if info["running"]:
             return "ok"
         if self.started_at and now - self.started_at < STARTING_GRACE_S:
@@ -405,6 +509,12 @@ class Service:
         return "current"
 
     def _do_update(self, now, update, start):
+        """به‌روزرسانیِ InstAI را اجرا می‌کند (بررسیِ پوشه، دریافت، راه‌اندازیِ مجدد).
+
+        ورودی: now, update, start.
+        فراخوانی می‌کند: log, inspect_folder, self._derive, self.start_on.
+        فراخوانی‌شده از: متدهای همین کلاس: tick.
+        """
         self.updating = True
         self.state = "updating"
         before = self.info.get("version")
@@ -434,6 +544,7 @@ class Service:
 
     # -- the thread
     def ensure_thread(self):
+        """اطمینان از وجودِ «thread» — یادداشتِ کد: -- the thread"""
         with self.lock:
             if self.thread is not None and self.thread.is_alive():
                 return
@@ -441,6 +552,11 @@ class Service:
             self.thread.start()
 
     def _loop(self):
+        """تابعِ «loop»
+
+        اثر جانبی: انتظار (sleep).
+        فراخوانی می‌کند: self.tick, log.
+        """
         time.sleep(FIRST_DELAY_S)
         while True:
             try:
@@ -451,6 +567,11 @@ class Service:
 
     # -- what the heartbeat carries
     def report(self):
+        """تابعِ «report» — یادداشتِ کد: -- what the heartbeat carries
+
+        خروجی: dict(found, dir, version, github, mode, has_updater, running…).
+        فراخوانی می‌کند: self.sync_on.
+        """
         i = self.info or {}
         st = self.state
         msg_fa = STATE_FA.get(st, "")
@@ -468,6 +589,10 @@ _SERVICE = {"svc": None}
 
 
 def get_service(agent=None):
+    """دریافتِ «service»
+
+    ورودی: agent=None؛ خروجی: مقدار.
+    """
     if _SERVICE["svc"] is None:
         data = ""
         try:
@@ -481,6 +606,11 @@ def get_service(agent=None):
 
 
 def caps_for(agent):
+    """تابعِ «caps for»
+
+    ورودی: agent؛ خروجی: dict(instai).
+    فراخوانی می‌کند: get_service.
+    """
     svc = get_service(agent)
     # under the test runner the agent's heartbeat must not look at (or start) the real InstAI of the machine
     if "unittest" not in sys.modules or os.environ.get("NM_INSTAI_IN_TESTS") == "1":
@@ -495,6 +625,11 @@ def register(agent):
         return
 
     def probe_with_instai(self):
+        """سنجشِ «with instai»
+
+        خروجی: caps.
+        فراخوانی می‌کند: caps_for.
+        """
         caps = probe(self)
         try:
             caps.update(caps_for(agent))

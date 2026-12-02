@@ -10,16 +10,25 @@ from .tests import Base
 
 
 def fa_digits(value) -> str:
+    """تابعِ کمکیِ آزمون: تابعِ «fa digits»"""
     return "".join("۰۱۲۳۴۵۶۷۸۹"[int(c)] if c.isdigit() else c for c in str(value))
 
 
 class PreviewRound5(Base):
+    """کلاسِ «PreviewRound5»
+
+    متدها: preview, test_every_day_is_not_linked, test_the_light_verb_and_the_chain,
+    test_the_text_engines_get_sobh_with_a_he_that_is_not_final,
+    test_a_spaced_times_sign_and_an_english_date_in_the_normalised_text.
+    """
     def preview(self, text, depth="lexicon"):
+        """تابعِ کمکیِ آزمون: تابعِ «preview»"""
         r = self.api.post(f"{self.base}/preview/", {"text": text, "depth": depth}, format="json")
         self.assertEqual(r.status_code, 200, r.content)
         return r.json()
 
     def test_every_day_is_not_linked(self):
+        """آزمون: «every day is not linked»"""
         for text, word, bad in (("هر روز صبح آب گرم بنوش.", "روز", "ruːze"), ("هیچ وقت تمرین را رها نکن.", "وقت", "vaq1te"),
                                 ("هر ساعت آب بنوش.", "ساعت", "sɑʔate"), ("مادرم هر روز غذا درست می‌کند.", "روز", "ruːze")):
             d = self.preview(text)
@@ -27,6 +36,7 @@ class PreviewRound5(Base):
             self.assertFalse(any(w["ezafe"] for w in d["words"] if w["text"] == word), text)
 
     def test_the_light_verb_and_the_chain(self):
+        """آزمون: «the light verb and the chain»"""
         d = self.preview("تا بدنت عادت کند.")
         self.assertNotIn("ɑdate", d["engines"]["piper"]["ipa"])
         d = self.preview("برای ساخت عضله پروتئین کافی بخور.")
@@ -34,18 +44,27 @@ class PreviewRound5(Base):
         self.assertFalse(next(w for w in d["words"] if w["text"] == "عضله")["ezafe"])
 
     def test_the_text_engines_get_sobh_with_a_he_that_is_not_final(self):
+        """آزمون: «the text engines get sobh with a he that is not final»"""
         d = self.preview("هر روز صبح", depth="lexicon")
         self.assertIn("سُبح", d["engines"]["edge"]["text"])
         self.assertNotIn("سُبه", d["engines"]["edge"]["text"])
 
     def test_a_spaced_times_sign_and_an_english_date_in_the_normalised_text(self):
+        """آزمون: «a spaced times sign and an english date in the normalised text»"""
         d = self.preview("۴ ست × ۱۲ تکرار، Nov 18")
         self.assertIn("چهار ست در دوازده تکرار", d["normalized"])
         self.assertIn("هجدهم نوامبر", d["normalized"])
 
 
 class LexiconApiRound5(Base):
+    """کلاسِ «LexiconApiRound5»
+
+    متدها: test_the_shared_table_shows_what_piper_receives_and_each_word_once,
+    test_the_overview_counts_unique_words,
+    test_convert_and_the_store_lexicon_show_the_piper_phonemes.
+    """
     def test_the_shared_table_shows_what_piper_receives_and_each_word_once(self):
+        """آزمون: «the shared table shows what piper receives and each word once»"""
         r = self.api.get(f"{self.base}/shared/?limit=2000")
         self.assertEqual(r.status_code, 200, r.content)
         body = r.json()
@@ -58,10 +77,12 @@ class LexiconApiRound5(Base):
         self.assertEqual(row["ipa_ssml"], P.to_ssml_ipa(P.parse(row["pn"])))
 
     def test_the_overview_counts_unique_words(self):
+        """آزمون: «the overview counts unique words»"""
         counts = self.api.get(f"{self.base}/").json()["counts"]
         self.assertEqual(counts["shared"], len(D.shared_entries()))
 
     def test_convert_and_the_store_lexicon_show_the_piper_phonemes(self):
+        """آزمون: «convert and the store lexicon show the piper phonemes»"""
         r = self.api.post(f"{self.base}/convert/", {"respelling": "چَهار"}, format="json")
         self.assertEqual(r.status_code, 200, r.content)
         self.assertEqual(r.json()["ipa"], "tʃahɑr")
@@ -72,7 +93,12 @@ class LexiconApiRound5(Base):
 
 
 class EzafeTableRound5(Base):
+    """کلاسِ «EzafeTableRound5»
+
+    متدها: test_four_sets_three_algorithms_and_the_numbers_of_the_docs, test_the_same_with_login.
+    """
     def test_four_sets_three_algorithms_and_the_numbers_of_the_docs(self):
+        """آزمون: «four sets three algorithms and the numbers of the docs»"""
         svc._EZAFE_CHECK.clear()
         rows = self.api.get(f"{self.base}/ezafe-check/").json()["rows"]
         self.assertEqual(len(rows), 12)
@@ -92,4 +118,5 @@ class EzafeTableRound5(Base):
                                   f"**{fa_digits(x['wrong'])}** | {fa_digits(x['missing'])} |", text)
 
     def test_the_same_with_login(self):
+        """آزمون: «the same with login»"""
         self.assertEqual(APIClient().get(f"{self.base}/ezafe-check/").status_code, 401)

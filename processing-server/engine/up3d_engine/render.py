@@ -54,6 +54,11 @@ GRADES = {'agx_golden': 'warm'}
 
 
 def _try_look(vs, word):
+    """تلاش برای «look»
+
+    ورودی: vs, word؛ خروجی: None | name.
+    فراخوانی‌شده از: همین فایل: apply_look.
+    """
     for name in ('AgX - ' + word, word):
         try:
             vs.look = name
@@ -105,6 +110,16 @@ def configure_denoise(cy, device, prof):
 
 
 def setup(ctx, threads=0):
+    """رندر (Cycles) را تنظیم می‌کند: دستگاه (GPU)، denoise، look و compositor؛ دستگاهِ انتخابی را
+    برمی‌گرداند.
+
+    ورودی: ctx, threads=0؛ خروجی: device.
+    خطا: RuntimeError.
+    فراخوانی می‌کند: apply_look, _compositor, configure_denoise, detect_gpu.
+    فراخوانی‌شده از: فایل‌های دیگر: tools/real_smoke.py,
+    projects/browser_checks/check_c21_runtime_e2e.py, projects/browser_checks/check_all_styles.py
+    (+4)؛ آزمون‌ها.
+    """
     sc = bpy.context.scene
     prof = ctx.profile
     q = ctx.quality
@@ -196,6 +211,11 @@ def setup(ctx, threads=0):
 
 
 def _compositor(sc, prof):
+    """گره‌های compositor را برای پروفایلِ رندر می‌سازد.
+
+    ورودی: sc, prof.
+    فراخوانی‌شده از: همین فایل: setup.
+    """
     sc.use_nodes = True
     nt = sc.node_tree
     nt.nodes.clear()
@@ -309,6 +329,13 @@ def render_one(ctx, path):
 
 
 def render_frames(ctx, frames_dir, frames=None):
+    """فریم‌ها را یکی‌یکی رندر و در frames_dir می‌نویسد.
+
+    ورودی: ctx, frames_dir, frames=None.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: render_one.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/engine/up3d_engine/main.py.
+    """
     sc = bpy.context.scene
     os.makedirs(frames_dir, exist_ok=True)
     sc.render.filepath = os.path.join(frames_dir, 'f_')
@@ -337,6 +364,11 @@ def render_frames(ctx, frames_dir, frames=None):
 
 
 def still(ctx, path, frame):
+    """تابعِ «still»
+
+    ورودی: ctx, path, frame.
+    فراخوانی می‌کند: render_one.
+    """
     sc = bpy.context.scene
     sc.frame_set(frame)
     sc.render.filepath = path
@@ -381,5 +413,11 @@ def encode(frames_dir, out_path, fps, step=1, crf_quality='HIGH'):
 
 
 def write_report(ctx, path):
+    """نوشتنِ «report»
+
+    ورودی: ctx, path.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/engine/up3d_engine/main.py.
+    """
     with open(path, 'w', encoding='utf-8') as fh:
         json.dump(ctx.report, fh, ensure_ascii=False, indent=1, default=str)

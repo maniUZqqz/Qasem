@@ -1,4 +1,6 @@
-"""Web search result pages as a source: Brave (and, with the owner's key, Brave's official API), Bing, DuckDuckGo (HTML), Mojeek - whichever answers from where the server is.
+"""منبعِ صفحه‌های نتایجِ جست‌وجوی وب: Brave (و با کلیدِ مالک API رسمی)، Bing، DuckDuckGo، Mojeek.
+
+Web search result pages as a source: Brave (and, with the owner's key, Brave's official API), Bing, DuckDuckGo (HTML), Mojeek - whichever answers from where the server is.
 
 What was tested from the Iranian server (2026-11-16 and 2026-11-17; details in docs/growth-engine/modules/crawler.md):
 
@@ -62,6 +64,7 @@ _IG_RESERVED = {"p", "reel", "reels", "explore", "accounts", "stories", "tv", "d
 
 @dataclass
 class Hit:
+    """ساختارِ دادهٔ «Hit» (dataclass)"""
     url: str
     title: str
     snippet: str
@@ -72,6 +75,11 @@ class Hit:
 
 
 def unwrap_bing(href: str) -> str:
+    """بازکردنِ «bing»
+
+    ورودی: href؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: parse_bing.
+    """
     href = unescape(href)
     m = re.search(r"[?&]u=a1([A-Za-z0-9_\-]+)", href)
     if m:
@@ -85,6 +93,12 @@ def unwrap_bing(href: str) -> str:
 
 
 def parse_bing(html: str) -> list[Hit]:
+    """تجزیهٔ «bing»
+
+    ورودی: html؛ خروجی: list[Hit].
+    فراخوانی می‌کند: unwrap_bing.
+    فراخوانی‌شده از: آزمون‌ها.
+    """
     soup = BeautifulSoup(html, "html.parser")
     hits: list[Hit] = []
     for li in soup.select("li.b_algo"):
@@ -97,6 +111,10 @@ def parse_bing(html: str) -> list[Hit]:
 
 
 def parse_duckduckgo(html: str) -> list[Hit]:
+    """تجزیهٔ «duckduckgo»
+
+    ورودی: html؛ خروجی: list[Hit].
+    """
     soup = BeautifulSoup(html, "html.parser")
     hits: list[Hit] = []
     for a in soup.select("a.result__a"):
@@ -110,6 +128,10 @@ def parse_duckduckgo(html: str) -> list[Hit]:
 
 
 def parse_mojeek(html: str) -> list[Hit]:
+    """تجزیهٔ «mojeek»
+
+    ورودی: html؛ خروجی: list[Hit].
+    """
     soup = BeautifulSoup(html, "html.parser")
     hits: list[Hit] = []
     for li in soup.select("ul.results-standard li"):
@@ -122,6 +144,10 @@ def parse_mojeek(html: str) -> list[Hit]:
 
 
 def _text(node) -> str:
+    """تابعِ «text»
+
+    ورودی: node؛ خروجی: str.
+    """
     return nz.normalize_text(node.get_text(" ", strip=True)) if node is not None else ""
 
 
@@ -145,6 +171,11 @@ def parse_brave(html: str) -> list[Hit]:
 
 
 def parse_brave_api(text: str) -> list[Hit]:
+    """تجزیهٔ «brave api»
+
+    ورودی: text؛ خروجی: list[Hit].
+    فراخوانی‌شده از: همین فایل: run_query.
+    """
     try:
         rows = (((json.loads(text) or {}).get("web") or {}).get("results")) or []
     except ValueError:
@@ -188,6 +219,13 @@ def brave_api_key() -> str:
 
 
 def _state_row():
+    """ردیفِ «state»
+
+    خروجی: row.
+    مدل‌ها ⇐ نوشتن: ProviderConfig.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: همین فایل: start_cooldown, save_probe.
+    """
     from apps.growth_engine.discovery.models import ProviderConfig
 
     row, _ = ProviderConfig.objects.get_or_create(provider=STATE_KEY)
@@ -212,6 +250,13 @@ def cooldowns() -> dict[str, dict]:
 
 
 def start_cooldown(engine: str, reason: str, minutes: int = COOLDOWN_MIN) -> None:
+    """شروعِ «cooldown»
+
+    ورودی: engine, reason, minutes=COOLDOWN_MIN؛ خروجی: None.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _state_row.
+    فراخوانی‌شده از: همین فایل: run_query, probe؛ آزمون‌ها.
+    """
     row = _state_row()
     config = dict(row.config or {})
     cool = dict(config.get("cooldown") or {})
@@ -222,6 +267,13 @@ def start_cooldown(engine: str, reason: str, minutes: int = COOLDOWN_MIN) -> Non
 
 
 def save_probe(engines: dict) -> dict:
+    """ذخیرهٔ «probe»
+
+    ورودی: engines؛ خروجی: dict.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _state_row.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/crawler/views.py؛ آزمون‌ها.
+    """
     row = _state_row()
     config = dict(row.config or {})
     config.update({"at": timezone.now().isoformat(timespec="seconds"), "engines": engines})
@@ -291,15 +343,30 @@ def usable_engines(spec: dict, *, persian: bool, site_op: bool) -> tuple[list[st
 
 
 def host_of(url: str) -> str:
+    """تابعِ «host of»
+
+    ورودی: url؛ خروجی: str.
+    """
     host = (urlsplit(url).hostname or "").lower()
     return host[4:] if host.startswith("www.") else host
 
 
 def blocked_host(host: str) -> bool:
+    """تابعِ «blocked host»
+
+    ورودی: host؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: hit_to_found؛ آزمون‌ها.
+    """
     return any(host == b or host.endswith("." + b) for b in BLOCKED_HOSTS) or textnorm.is_foreign_site(host)
 
 
 def instagram_handle(url: str) -> str:
+    """مدیریتِ «instagram»
+
+    ورودی: url؛ خروجی: str.
+    فراخوانی می‌کند: host_of.
+    فراخوانی‌شده از: همین فایل: hit_to_found, take_hits؛ آزمون‌ها.
+    """
     parts = urlsplit(url)
     if host_of(url) not in ("instagram.com", "instagr.am"):
         return ""
@@ -384,6 +451,13 @@ def is_individual_page(name: str, handle: str = "") -> bool:
 
 
 def hit_to_found(hit: Hit, *, types: list[str], city: str, query: str, individual_ok: bool = True) -> Found | None:
+    """یک نتیجهٔ جست‌وجو را به یافته (Found) تبدیل می‌کند (دامنه، اینستاگرام، شواهد)؛ نامناسب ⇒ None.
+
+    ورودی: hit, types, city, query, individual_ok=True؛ خروجی: Found | None.
+    فراخوانی می‌کند: host_of, instagram_handle, evidence_city, instagram_numbers, blocked_host,
+    is_individual_page….
+    فراخوانی‌شده از: همین فایل: take_hits؛ آزمون‌ها.
+    """
     host = host_of(hit.url)
     if not host:
         return None
@@ -429,10 +503,18 @@ def build_queries(spec: dict, limit: int) -> list[dict]:
     types = [presets.get_type(t) for t in spec.get("business_types", []) if presets.get_type(t)]
 
     def for_city(city: str) -> list[dict]:
+        """تابعِ «for city»
+
+        ورودی: city؛ خروجی: list[dict].
+        """
         out: list[dict] = []
         city_en = CITY_EN.get(place.canonical_city(city), "")
 
         def add(query: str, keys: list[str], words: list[str], lang: str = "fa") -> None:
+            """افزودن (متدِ «add»)
+
+            ورودی: query, keys, words, lang='fa'؛ خروجی: None.
+            """
             q = nz.normalize_text(query)
             if q and q not in seen:
                 seen.add(q)
@@ -458,6 +540,11 @@ def build_queries(spec: dict, limit: int) -> list[dict]:
 
 
 def plan(spec: dict) -> list[TaskSpec]:
+    """تابعِ «plan»
+
+    ورودی: spec؛ خروجی: list[TaskSpec].
+    فراخوانی می‌کند: build_queries.
+    """
     limit = int((spec.get("budget") or {}).get("max_search_queries") or 6)
     return [
         TaskSpec(source=SOURCE, kind="query", key=f"search:{nz.search_key(q['query'])}", priority=30, label=f"جست‌وجوی وب: «{q['query']}»" + (" (پرسِ انگلیسی)" if q.get("lang") == "en" else ""), params=q)
@@ -496,6 +583,11 @@ def say_no_hits(ctx: SourceContext, what: str, problems: dict) -> None:
 
 
 def execute(task, ctx: SourceContext) -> dict:
+    """اجرای (متدِ «execute»)
+
+    ورودی: task, ctx؛ خروجی: dict.
+    فراخوانی می‌کند: ask, take_hits, say_no_hits.
+    """
     p = task.params
     persian = p.get("lang", "fa") == "fa" and bool(re.search(r"[\u0600-\u06ff]", p["query"]))
     hits, used, problems = ask(ctx, p["query"], persian=persian, site_op="site:" in p["query"])

@@ -1,4 +1,6 @@
-"""Which model, when saved, makes which part of the public site stale.
+"""signalها: ذخیرهٔ کدام مدل کدام بخشِ سایتِ عمومی را کهنه می‌کند.
+
+Which model, when saved, makes which part of the public site stale.
 
 Wired here rather than in each model's `save()` so that a bulk import, a
 management command and the admin all behave the same — `post_save` fires for
@@ -52,6 +54,10 @@ TAGS = {
 
 
 def _refresh(sender, **kwargs):
+    """نوسازی (متدِ «refresh»)
+
+    ورودی: sender, **kwargs.
+    """
     tags = TAGS.get(sender)
     if tags:
         revalidate.ping(*tags)
@@ -72,6 +78,11 @@ def connect() -> None:
         weak=False,
     )
     def _plan_changed(sender, **kwargs):
+        """گیرندهٔ signalِ Django: «plan changed» — یادداشتِ کد: A price the site shows one way and bills
+        another is the worst possible staleness, so this one is wired even though it is not a CMS model.
+
+        ورودی: sender, **kwargs.
+        """
         # A price the site shows one way and bills another is the worst
         # possible staleness, so this one is wired even though it is not a
         # CMS model.

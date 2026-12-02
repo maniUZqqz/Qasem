@@ -1,4 +1,6 @@
-"""Duplicate detection on normalised identifiers.
+"""تشخیصِ تکراری بر پایهٔ شناسه‌های یکدست‌شده.
+
+Duplicate detection on normalised identifiers.
 
 Two leads are the same business when they share a website (host), an Instagram
 handle, a phone number or an e-mail address, all after normalisation. The business
@@ -20,6 +22,7 @@ from .drafts import LeadDraft
 
 @dataclass
 class DuplicateMatch:
+    """ساختارِ دادهٔ «DuplicateMatch» (dataclass)"""
     lead: Lead
     matched_on: list[dict] = field(default_factory=list)  # [{"kind", "value", "normalized"}]
 
@@ -44,6 +47,13 @@ def find_duplicates(identifiers: list[tuple[str, str]], *, exclude_lead_id: int 
 
 
 def find_duplicates_for_draft(draft: LeadDraft, *, exclude_lead_id: int | None = None) -> list[DuplicateMatch]:
+    """یافتنِ «duplicates for draft»
+
+    ورودی: draft, exclude_lead_id=None؛ خروجی: list[DuplicateMatch].
+    فراخوانی می‌کند: find_duplicates.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/discovery/services/manual.py,
+    growth_engine/leads/services/intake.py, growth_engine/crawler/engine/finalize.py؛ آزمون‌ها.
+    """
     return find_duplicates(draft.identifiers(), exclude_lead_id=exclude_lead_id)
 
 

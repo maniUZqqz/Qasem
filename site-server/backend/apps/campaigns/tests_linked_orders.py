@@ -19,7 +19,9 @@ from .models import Campaign, PublishJob
 
 
 class LinkedOrderCountingTests(TestCase):
+    """مجموعه آزمون‌های «LinkedOrderCountingTests» (3 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.user = User.objects.create_user("alice", password="Str0ngPass!x")
         self.store = Store.objects.create(owner=self.user, name="Alice Shop")
         self.product = Product.objects.create(
@@ -32,6 +34,7 @@ class LinkedOrderCountingTests(TestCase):
         self.now = timezone.now()
 
     def a_post(self, days_ago):
+        """تابعِ کمکیِ آزمون: ارسالِ «a»"""
         job = PublishJob.objects.create(
             store=self.store, campaign=self.campaign, platform="INSTAGRAM",
             status=PublishJob.Status.SENT,
@@ -42,6 +45,7 @@ class LinkedOrderCountingTests(TestCase):
         return PublishJob.objects.select_related("campaign", "store").get(pk=job.pk)
 
     def an_order(self, days_ago):
+        """تابعِ کمکیِ آزمون: تابعِ «an order»"""
         order = Order.objects.create(
             store=self.store, customer=self.customer,
             status=Order.Status.CONFIRMED, total=Decimal("100000"),
@@ -55,6 +59,7 @@ class LinkedOrderCountingTests(TestCase):
         return order
 
     def test_each_order_belongs_to_exactly_one_post(self):
+        """آزمون: «each order belongs to exactly one post»"""
         first = self.a_post(days_ago=10)
         second = self.a_post(days_ago=4)
         self.an_order(days_ago=8)
@@ -68,12 +73,14 @@ class LinkedOrderCountingTests(TestCase):
         self.assertEqual(before + after, 3, "three orders, counted three times in total")
 
     def test_orders_outside_the_fourteen_day_window_do_not_count(self):
+        """آزمون: «orders outside the fourteen day window do not count»"""
         post = self.a_post(days_ago=40)
         self.an_order(days_ago=39)  # inside
         self.an_order(days_ago=20)  # the window closed on day 26
         self.assertEqual(_count_linked_orders(post), 1)
 
     def test_a_post_that_never_went_out_counts_nothing(self):
+        """آزمون: «a post that never went out counts nothing»"""
         job = PublishJob.objects.create(
             store=self.store, campaign=self.campaign, platform="INSTAGRAM",
             status=PublishJob.Status.PENDING,

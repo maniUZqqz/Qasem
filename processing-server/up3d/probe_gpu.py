@@ -57,6 +57,11 @@ def probe(exe, timeout=240):
 
 
 def main(argv):
+    """Blender را برای سنجشِ دستگاهِ Cycles (GPU) اجرا می‌کند و نتیجه را چاپ می‌کند.
+
+    ورودی: argv؛ خروجی: int.
+    فراخوانی می‌کند: probe.
+    """
     if not argv:
         print('usage: probe_gpu.py <blender> [--explain]')
         return 3

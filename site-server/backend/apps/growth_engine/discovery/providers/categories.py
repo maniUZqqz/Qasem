@@ -1,4 +1,6 @@
-"""Business-category presets for the map provider: a Persian label -> the OpenStreetMap tags that mean it.
+"""دسته‌های آمادهٔ کسب‌وکار برای نقشه: برچسبِ فارسی ⇐ برچسب‌های OpenStreetMap.
+
+Business-category presets for the map provider: a Persian label -> the OpenStreetMap tags that mean it.
 
 Only tag keys and values that are in common use on OpenStreetMap (``shop=*`` and ``craft=*``). A value of ``"*"`` means
 "any value of this key". Keys and values are validated against ``SAFE_TAG`` before they are put into a query, so a preset
@@ -33,10 +35,18 @@ _BY_KEY = {key: (label, tags) for key, label, tags in PRESETS}
 
 
 def listing() -> list[dict]:
+    """تابعِ «listing»
+
+    خروجی: list[dict].
+    """
     return [{"key": key, "label": label, "tags": [f"{k}={v}" for k, v in tags]} for key, label, tags in PRESETS]
 
 
 def label_of(key: str) -> str:
+    """برچسب‌گذاریِ «of»
+
+    ورودی: key؛ خروجی: str.
+    """
     return _BY_KEY[key][0] if key in _BY_KEY else ""
 
 

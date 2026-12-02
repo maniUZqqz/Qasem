@@ -1,4 +1,6 @@
-"""Lead inbox.
+"""ادمینِ صندوقِ سرنخ‌های سایتِ عمومی (Lead).
+
+Lead inbox.
 
 This is where follow-up actually happens, so the list view is built for
 triage: who, when, what they want, and whether anyone has touched it.
@@ -12,6 +14,11 @@ from .models import Lead
 
 @admin.register(Lead)
 class LeadAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ «LeadAdmin»
+
+    متدها: mark_spam.
+    list_display: ('created_at', 'name', 'email', 'business', 'subject', 'status').
+    """
     name_en = "Leads"
     description = (
         "کسانی که فرم تماس سایت عمومی را پر کرده‌اند."
@@ -40,6 +47,10 @@ class LeadAdmin(admin.ModelAdmin):
 
     @admin.action(description="علامت‌گذاری به‌عنوان اسپم")
     def mark_spam(self, request, queryset):
+        """علامت‌گذاریِ «spam»
+
+        ورودی: request, queryset.
+        """
         updated = queryset.update(status=Lead.Status.SPAM)
         self.message_user(request, f"{updated} لید اسپم شد.")
 
@@ -48,6 +59,11 @@ class LeadAdmin(admin.ModelAdmin):
 
 @admin.register(Event)
 class EventAdmin(admin.ModelAdmin):
+    """تنظیمِ ادمینِ «EventAdmin»
+
+    متدها: has_add_permission, changelist_view.
+    list_display: ('created_at', 'name', 'path', 'locale', 'session').
+    """
     name_en = "Events"
     description = (
         "هر کاری که یک بازدیدکننده در سایت عمومی کرده — بازدید صفحه، کلیک روی دکمه، "
@@ -62,6 +78,10 @@ class EventAdmin(admin.ModelAdmin):
     readonly_fields = tuple(f.name for f in Event._meta.fields)
 
     def has_add_permission(self, request):
+        """اجازهٔ افزودن در ادمین
+
+        ورودی: request؛ خروجی: bool.
+        """
         return False  # events come from the site, never typed in
 
     def changelist_view(self, request, extra_context=None):

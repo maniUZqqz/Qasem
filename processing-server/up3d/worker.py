@@ -74,6 +74,10 @@ def device_text(dev, fallback=None):
 
 
 class Worker:
+    """کارگرِ UP3D که کارهای ساختِ ویدئو را از سرور می‌گیرد و اجرا می‌کند.
+
+    متدها: capabilities, claim_body, run_one, loop, _gpu_policy, _digest, run_job.
+    """
     def __init__(self, server, token, name=None, profiles=None, nice=15, threads=0, work_dir=None, once=False, log=print,
                  only_job=None, hooks=None, require_gpu=False):
         """only_job / hooks / require_gpu: node-agent mode (processing/up3d_jobs.py). The agent runs ONE 3D job as a compute-queue job
@@ -94,6 +98,11 @@ class Worker:
         self.caps = None
 
     def capabilities(self):
+        """تابعِ «capabilities»
+
+        خروجی: self.caps.
+        فراخوانی می‌کند: probe_devices.
+        """
         if self.caps is None:
             dev = probe_devices()
             ud = paths.blender_user_resources()
@@ -108,6 +117,11 @@ class Worker:
         return self.caps
 
     def claim_body(self):
+        """برداشتنِ «body»
+
+        خروجی: body.
+        فراخوانی می‌کند: self.capabilities.
+        """
         body = dict(self.capabilities())
         if self.only_job:
             body['only_job'] = int(self.only_job)
@@ -122,6 +136,11 @@ class Worker:
         return job
 
     def loop(self):
+        """حلقهٔ اصلیِ کارگر: ضربان، گرفتنِ کار و اجرا؛ در نبودِ پنل صبر می‌کند.
+
+        اثر جانبی: انتظار (sleep).
+        فراخوانی می‌کند: self.claim_body, self.run_job, self.capabilities.
+        """
         last_hb = 0
         while True:
             try:
@@ -158,12 +177,23 @@ class Worker:
 
     @staticmethod
     def _digest(path):
+        """تابعِ «digest»
+
+        ورودی: path؛ خروجی: hexdigest(…) | None.
+        فراخوانی‌شده از: متدهای همین کلاس: run_job.
+        """
         if not os.path.isfile(path):
             return None
         with open(path, 'rb') as fh:
             return hashlib.sha1(fh.read()).hexdigest()
 
     def run_job(self, job):
+        """یک کارِ ساختِ ویدئو را اجرا می‌کند (سیاستِ GPU، خلاصهٔ ورودی) و نتیجه را می‌فرستد.
+
+        ورودی: job.
+        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+        فراخوانی می‌کند: self._digest, self._gpu_policy, device_text.
+        """
         jid = job['id']
         jdir = os.path.join(self.work, str(jid))
         # کارِ نیمه‌تمامی که دوباره به همین کارگر رسید (ری‌استارت، یا واگذاریِ موقت): فریم‌های ساخته‌شده نگه داشته می‌شوند
@@ -184,6 +214,10 @@ class Worker:
         cur_state = ['SCENE_BUILDING']
 
         def report(state, **kw):
+            """تابعِ «report»
+
+            ورودی: state, **kw.
+            """
             cur_state[0] = state
             try:
                 r = self.api.post('/api/worker/jobs/%s/progress/' % jid, {'state': state, **kw})
@@ -207,11 +241,17 @@ class Worker:
         stop = threading.Event()
 
         def pinger():
+            """تابعِ «pinger»"""
             while not stop.wait(30):
                 report(cur_state[0])
         threading.Thread(target=pinger, daemon=True).start()
 
         def on_event(kind, data):
+            """واکنش به «event»
+
+            ورودی: kind, data.
+            فراخوانی می‌کند: device_text.
+            """
             if kind == 'stage':
                 st = {'build': 'SCENE_BUILDING', 'animate': 'SCENE_BUILDING', 'bake': 'SCENE_BUILDING',
                       'render': 'RENDERING', 'encode': 'RENDERING', 'export': 'RENDERING'}.get(data.get('text'), None)
@@ -243,6 +283,10 @@ class Worker:
             self._gpu_policy(jdir, job)
 
             def ev(k, d):
+                """تابعِ «ev»
+
+                ورودی: k, d.
+                """
                 if k == 'stage' and d.get('text') in ('render', 'export', 'encode'):
                     self._rendering = True
                 on_event(k, d)

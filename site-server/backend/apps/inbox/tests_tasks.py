@@ -21,7 +21,9 @@ UPDATES = {"ok": True, "result": [{"update_id": 3, "message": {
 
 @patch("apps.customers.views_webhook._respond_later")
 class PollTaskTests(InboxTestCase):
+    """مجموعه آزمون‌های «PollTaskTests» (3 تست)"""
     def test_polls_only_channels_that_need_it(self, _):
+        """آزمون: «polls only channels that need it»"""
         polled = self.connect("BALE")  # AUTO and no webhook registered: poll
         hooked = self.connect("RUBIKA", token="R" * 30, config={"webhook_registered": True})  # push: do not poll
         self.connect("WEBCHAT", token="")  # nothing to poll
@@ -35,6 +37,7 @@ class PollTaskTests(InboxTestCase):
         self.assertIsNone(hooked.last_poll_at)
 
     def test_a_live_claim_blocks_a_second_worker_but_a_stale_one_does_not(self, _):
+        """آزمون: «a live claim blocks a second worker but a stale one does not»"""
         row = self.connect("BALE")
         ChannelConnection.objects.filter(pk=row.pk).update(poll_claimed_at=timezone.now())
         with FakePlatform({"getUpdates": UPDATES}) as fake, override_settings(INBOX_API_BASES={"BALE": fake.url}):
@@ -44,6 +47,7 @@ class PollTaskTests(InboxTestCase):
             self.assertEqual(tasks.poll_channels()["polled"], 1)
 
     def test_one_broken_channel_does_not_stop_the_others(self, _):
+        """آزمون: «one broken channel does not stop the others»"""
         self.connect("BALE")
         self.connect("RUBIKA", token="R" * 30)
         with FakePlatform({"getUpdates": (500, {})}) as fake, override_settings(INBOX_API_BASES={"BALE": fake.url, "RUBIKA": fake.url}):
@@ -52,7 +56,9 @@ class PollTaskTests(InboxTestCase):
 
 
 class HealthSweepTests(InboxTestCase):
+    """مجموعه آزمون‌های «HealthSweepTests» (2 تست)"""
     def test_a_channel_that_goes_bad_tells_the_owner_once(self):
+        """آزمون: «a channel that goes bad tells the owner once»"""
         row = self.connect("BALE")
         row.health_ok = True
         row.save()
@@ -66,6 +72,7 @@ class HealthSweepTests(InboxTestCase):
         self.assertIn("/inbox/channels", alerts.first().link)
 
     def test_recently_checked_channels_are_left_alone(self):
+        """آزمون: «recently checked channels are left alone»"""
         row = self.connect("BALE")
         ChannelConnection.objects.filter(pk=row.pk).update(health_checked_at=timezone.now())
         with FakePlatform({"getMe": {"ok": True, "result": {}}}) as fake, override_settings(INBOX_API_BASES={"BALE": fake.url}):
@@ -74,13 +81,16 @@ class HealthSweepTests(InboxTestCase):
 
 
 class TickTests(InboxTestCase):
+    """مجموعه آزمون‌های «TickTests» (2 تست)"""
     def test_every_tick_returns_and_is_safe_on_an_empty_database(self):
+        """آزمون: «every tick returns and is safe on an empty database»"""
         self.assertEqual(tasks.sla_tick(), {"warned": 0, "breached": 0})
         self.assertEqual(tasks.followups_tick()["sent"], 0)
         self.assertEqual(tasks.broadcast_tick()["sent"], 0)
         self.assertEqual(tasks.deliver_webhooks()["sent"], 0)
 
     def test_every_beat_entry_names_a_registered_task(self):
+        """آزمون: «every beat entry names a registered task»"""
         from django.conf import settings
 
         names = {v["task"] for k, v in settings.CELERY_BEAT_SCHEDULE.items() if k.startswith("inbox-")}
@@ -98,11 +108,13 @@ class FreshConnectionTests(SimpleTestCase):
     must be driven by hand (it once called itself instead of close_old_connections: RecursionError on every task)."""
 
     def test_outside_a_transaction_it_really_closes_stale_connections(self):
+        """آزمون: «outside a transaction it really closes stale connections»"""
         with patch.object(tasks, "connection", SimpleNamespace(in_atomic_block=False)), patch.object(tasks, "close_old_connections") as closer:
             tasks._fresh_connection()
         closer.assert_called_once_with()
 
     def test_inside_a_transaction_it_leaves_the_connection_alone(self):
+        """آزمون: «inside a transaction it leaves the connection alone»"""
         with patch.object(tasks, "connection", SimpleNamespace(in_atomic_block=True)), patch.object(tasks, "close_old_connections") as closer:
             tasks._fresh_connection()
         closer.assert_not_called()

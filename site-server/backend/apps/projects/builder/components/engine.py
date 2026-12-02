@@ -39,17 +39,30 @@ FA_DIGITS = str.maketrans('0123456789', '۰۱۲۳۴۵۶۷۸۹')
 
 
 def _attr(s, name):
+    """تابعِ «attr»
+
+    ورودی: s, name؛ خروجی: m.group(…).
+    """
     m = re.search(r'\s%s="([^"]*)"' % re.escape(name), s)
     return m.group(1) if m else None
 
 
 def _strip(s, *names):
+    """حذفِ حاشیه از (متدِ «strip»)
+
+    ورودی: s, *names؛ خروجی: s.
+    """
     for n in names:
         s = re.sub(r'\s%s="[^"]*"' % re.escape(n), '', s)
     return s
 
 
 def _add_class(attrs, cls):
+    """افزودنِ «class»
+
+    ورودی: attrs؛ خروجی: مقدار | attrs.replace(…).
+    فراخوانی‌شده از: همین فایل: _fill_text, expand.
+    """
     m = re.search(r'\sclass="([^"]*)"', attrs)
     if m:
         return attrs.replace(m.group(0), ' class="%s %s"' % (m.group(1), cls), 1)
@@ -57,6 +70,11 @@ def _add_class(attrs, cls):
 
 
 def _val(scope, key):
+    """تابعِ «val»
+
+    ورودی: scope, key؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: _fill_href, _fill_text, _fill_img, _fill_icon….
+    """
     v = scope.get(key) if isinstance(scope, dict) else None
     return '' if v is None else str(v)
 
@@ -67,6 +85,12 @@ def _blank_ok(r):
 
 
 def _fill_href(r, scope, m):
+    """پرکردنِ «href»
+
+    ورودی: r, scope, m؛ خروجی: مقدار.
+    فراخوانی می‌کند: _val.
+    فراخوانی‌شده از: همین فایل: expand.
+    """
     attrs = (m.group('a') or '') + (m.group('b') or '')
     url = r.link(_val(scope, m.group('slot')))
     ext = ' target="_blank" rel="noopener"' if url.startswith('http') else ''
@@ -74,6 +98,12 @@ def _fill_href(r, scope, m):
 
 
 def _fill_text(r, scope, prefix, m):
+    """شکافِ متنیِ یک قطعه را در قالبِ HTML با مقدارِ فیلد (و کلاس/ویژگی‌ها) پر می‌کند.
+
+    ورودی: r, scope, prefix, m؛ خروجی: مقدار | str.
+    فراخوانی می‌کند: _val, _attr, _strip, _blank_ok, _add_class.
+    فراخوانی‌شده از: همین فایل: expand.
+    """
     attrs = (m.group('a') or '') + (m.group('b') or '')
     key, _, mode = m.group('slot').partition('|')
     val = _val(scope, key)
@@ -99,6 +129,12 @@ def _fill_text(r, scope, prefix, m):
 
 
 def _fill_img(r, scope, prefix, m):
+    """پرکردنِ «img»
+
+    ورودی: r, scope, prefix, m؛ خروجی: r.img(…) | str.
+    فراخوانی می‌کند: _attr, _val, _blank_ok.
+    فراخوانی‌شده از: همین فایل: expand.
+    """
     attrs = (m.group('a') or '') + (m.group('b') or '')
     alt_key = _attr(attrs, 'data-alt')
     cls = _attr(attrs, 'class') or ''
@@ -109,11 +145,23 @@ def _fill_img(r, scope, prefix, m):
 
 
 def _fill_icon(r, scope, m):
+    """پرکردنِ «icon»
+
+    ورودی: r, scope, m؛ خروجی: مقدار.
+    فراخوانی می‌کند: _strip, _val.
+    فراخوانی‌شده از: همین فایل: expand.
+    """
     attrs = _strip((m.group('a') or '') + (m.group('b') or ''), 'data-ic')
     return '<%s%s>%s</%s>' % (m.group('tag'), attrs, icons.svg(_val(scope, m.group('slot')) or 'star'), m.group('tag'))
 
 
 def _fill_lines(r, scope, m):
+    """پرکردنِ «lines»
+
+    ورودی: r, scope, m؛ خروجی: مقدار | str.
+    فراخوانی می‌کند: _val.
+    فراخوانی‌شده از: همین فایل: expand.
+    """
     attrs = (m.group('a') or '') + (m.group('b') or '')
     lines = [x.strip() for x in _val(scope, m.group('slot')).splitlines() if x.strip()]
     if not lines:
@@ -123,6 +171,12 @@ def _fill_lines(r, scope, m):
 
 
 def _fill_links(r, scope, m):
+    """پرکردنِ «links»
+
+    ورودی: r, scope, m؛ خروجی: مقدار | str.
+    فراخوانی می‌کند: _val.
+    فراخوانی‌شده از: همین فایل: expand.
+    """
     attrs = (m.group('a') or '') + (m.group('b') or '')
     rows = []
     for line in _val(scope, m.group('slot')).splitlines():
@@ -142,18 +196,35 @@ class _Quiet:
     """رندرکننده‌ای که ویرایشِ درجا نمی‌نویسد (نسخهٔ تکراری)."""
 
     def __init__(self, r):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: r.
+        """
         self._r = r
 
     def __getattr__(self, name):
+        """دسترسیِ پویا به صفت
+
+        ورودی: name؛ خروجی: getattr(…).
+        """
         return getattr(self._r, name)
 
     def ed(self, *a, **kw):
+        """تابعِ «ed»
+
+        ورودی: *a, **kw؛ خروجی: str.
+        """
         return ''
 
 
 def expand(tpl, scope, prefix, r):
     """قالب + مقدارها ⇒ HTML. prefix مسیرِ ویرایشِ درجا (مثلاً items.2.) است."""
     def each(m):
+        """تابعِ «each»
+
+        ورودی: m؛ خروجی: ''.join(…).
+        فراخوانی می‌کند: expand, _blank_ok, _val.
+        """
         name, inner = m.group(1), m.group(2)
         rr = r
         if name.endswith('.dup'):
@@ -170,9 +241,19 @@ def expand(tpl, scope, prefix, r):
         return ''.join(out)
 
     def cond(m):
+        """تابعِ «cond»
+
+        ورودی: m؛ خروجی: m.group(…).
+        فراخوانی می‌کند: _blank_ok, _val.
+        """
         return m.group(2) if (_val(scope, m.group(1)).strip() or _blank_ok(r)) else ''
 
     def ifc(m):
+        """تابعِ «ifc»
+
+        ورودی: m؛ خروجی: مقدار.
+        فراخوانی می‌کند: _add_class, _val.
+        """
         on = _val(scope, m.group('flag')).strip().lower() not in ('', '0', 'false', 'none')
         attrs = (m.group('a') or '') + (m.group('b') or '')
         return '<%s%s>' % (m.group('tag'), _add_class(attrs, m.group('cls')) if on else attrs)

@@ -10,6 +10,11 @@ from .util import empty, hex_to_linear, kelvin_rgb, link, log
 
 
 def _hdri_path(name, folder=None):
+    """مسیرِ «hdri»
+
+    ورودی: name, folder=None؛ خروجی: p | cand.
+    فراخوانی‌شده از: همین فایل: world.
+    """
     root = os.environ.get('UP3D_ROOT', '')
     if folder and name:                       # HDRI ِ کنارِ manifest ِ نور (بستهٔ دارایی)
         for cand in (os.path.join(folder, name), os.path.join(folder, name + '.exr'), os.path.join(folder, name + '.hdr')):
@@ -55,6 +60,11 @@ def _sky(nt, bg, sk):
 
 
 def world(spec):
+    """محیطِ نور/آسمان (HDRI یا آسمانِ شبیه‌سازی) را می‌سازد.
+
+    ورودی: spec؛ خروجی: w.
+    فراخوانی می‌کند: _hdri_path, _sky.
+    """
     sc = bpy.context.scene
     w = bpy.data.worlds.new('world')
     sc.world = w
@@ -92,6 +102,11 @@ def world(spec):
 
 
 def build(ctx):
+    """نورهای صحنه را طبقِ مشخصاتِ lighting می‌سازد و فهرستِ آن‌ها را برمی‌گرداند.
+
+    ورودی: ctx؛ خروجی: made.
+    فراخوانی می‌کند: world.
+    """
     lt = ctx.c.get('lighting') or {}
     rig = lt.get('rig', [])
     params = lt.get('params', {})

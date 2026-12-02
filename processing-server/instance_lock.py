@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""One node agent per data folder. Python 3.8+ standard library only.
+"""فقط یک عامل برای هر پوشهٔ داده (قفلِ تک‌نمونه).
+
+One node agent per data folder. Python 3.8+ standard library only.
 
 Why: agent 2.11 registers a Startup shortcut for START.bat by itself, and the owner may still double-click START.bat. Two agents
 with the same token and the same data folder would run two GPU jobs on a one-slot node, pip-install into the same venvs twice,
@@ -45,6 +47,10 @@ def _lock_fd(fd):
 
 
 def _unlock_fd(fd):
+    """بازکردنِ قفلِ «fd»
+
+    ورودی: fd.
+    """
     try:
         if IS_WIN:
             import msvcrt
@@ -60,7 +66,15 @@ def _unlock_fd(fd):
 
 
 class InstanceLock:
+    """قفلِ تک‌نمونه برای نود (جلوگیری از اجرای دو نمونه)؛ دارندهٔ قفل را ثبت می‌کند.
+
+    متدها: acquire, _write_info, holder, release.
+    """
     def __init__(self, path, backend=None):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: path, backend=None.
+        """
         self.path = path
         self.fd = None
         self._lock = backend[0] if backend else _lock_fd          # (lock, unlock) can be replaced in tests
@@ -85,6 +99,10 @@ class InstanceLock:
         return True
 
     def _write_info(self):
+        """نوشتنِ «info»
+
+        فراخوانی‌شده از: متدهای همین کلاس: acquire.
+        """
         info = {"pid": os.getpid(), "since": time.time(), "started": time.strftime("%Y-%m-%d %H:%M:%S"), "exe": sys.executable}
         try:
             os.lseek(self.fd, INFO_AT, os.SEEK_SET)
@@ -107,6 +125,7 @@ class InstanceLock:
             return {}
 
     def release(self):
+        """آزادکردن (متدِ «release»)"""
         if self.fd is None:
             return
         self._unlock(self.fd)

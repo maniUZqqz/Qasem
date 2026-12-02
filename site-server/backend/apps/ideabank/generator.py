@@ -56,6 +56,10 @@ def default_product_names(store, variation: int = 0, limit: int = 6) -> list[str
 
 
 def facts_of(store, product=None, product_names: list[str] | None = None) -> dict:
+    """تابعِ «facts of»
+
+    ورودی: store, product=None, product_names=None؛ خروجی: dict.
+    """
     prof = getattr(store, "profile", None)
     f = {
         "store": store.name, "business": store.business_type or "", "about": (store.description or "")[:240], "audience": store.target_audience or "",
@@ -77,6 +81,11 @@ def source_text(store, product, topic: str, instruction: str, facts: list[str], 
 
 def build_prompt(*, store, product, category: str, count: int, topic: str, instruction: str, facts: list[str], liked: list[dict],
                  existing_titles: list[str], product_names: list[str] | None = None) -> str:
+    """پرامپتِ «ایده بساز» را از فروشگاه، محصول، دسته، تعداد، موضوع و حقایقِ واقعی می‌سازد.
+
+    ورودی: store, product, category, count, topic, instruction, facts, liked…؛ خروجی: str.
+    فراخوانی می‌کند: facts_of.
+    """
     cat_line = (f"Category: {CATEGORIES[category]['fa']} — {CATEGORIES[category]['hint']}" if category else
                 "Category: mix — give each idea its own category, one of: " + ", ".join(f"{k} ({v['fa']})" for k, v in CATEGORIES.items()))
     shop = json.dumps({k: v for k, v in facts_of(store, product, product_names).items() if v}, ensure_ascii=False)
@@ -107,6 +116,10 @@ def build_prompt(*, store, product, category: str, count: int, topic: str, instr
 # ───────────────────────────── وارسیِ جوابِ هوش مصنوعی
 
 def _clean(v) -> str:
+    """پاک‌سازی (متدِ «clean»)
+
+    ورودی: v؛ خروجی: str.
+    """
     return re.sub(r"\s+", " ", _EMOJI.sub("", str(v or ""))).strip()
 
 

@@ -18,11 +18,19 @@ from dataclasses import dataclass
 # ───────────────────────────── رنگ
 
 def h2r(h: str) -> tuple[int, int, int]:
+    """تابعِ «h 2 r»
+
+    ورودی: h؛ خروجی: tuple[int, int, int].
+    """
     h = h.lstrip('#')
     return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
 
 
 def r2h(c) -> str:
+    """تابعِ «r 2 h»
+
+    ورودی: c؛ خروجی: str.
+    """
     return '#%02x%02x%02x' % tuple(max(0, min(255, int(round(x)))) for x in c)
 
 
@@ -33,7 +41,16 @@ def mix(a: str, b: str, t: float) -> str:
 
 
 def lum(h: str) -> float:
+    """تابعِ «lum»
+
+    ورودی: h؛ خروجی: float.
+    فراخوانی می‌کند: h2r.
+    """
     def ch(v):
+        """تابعِ «ch»
+
+        ورودی: v؛ خروجی: مقدار.
+        """
         v /= 255
         return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
     r, g, b = h2r(h)
@@ -41,6 +58,11 @@ def lum(h: str) -> float:
 
 
 def contrast(a: str, b: str) -> float:
+    """تابعِ «contrast»
+
+    ورودی: a, b؛ خروجی: float.
+    فراخوانی می‌کند: lum.
+    """
     la, lb = lum(a), lum(b)
     hi, lo = max(la, lb), min(la, lb)
     return (hi + 0.05) / (lo + 0.05)
@@ -67,14 +89,31 @@ def on_color(h: str) -> str:
 
 
 def shade(h: str, t: float) -> str:
+    """تابعِ «shade»
+
+    ورودی: h, t؛ خروجی: str.
+    فراخوانی می‌کند: mix.
+    """
     return mix(h, '#000000', t)
 
 
 def tint(h: str, t: float) -> str:
+    """تابعِ «tint»
+
+    ورودی: h, t؛ خروجی: str.
+    فراخوانی می‌کند: mix.
+    فراخوانی‌شده از: همین فایل: make_palette, hero_pair؛ فایل‌های دیگر:
+    projects/builder/styles/gen_archetypes.py.
+    """
     return mix(h, '#ffffff', t)
 
 
 def rgba(h: str, a: float) -> str:
+    """تابعِ «rgba»
+
+    ورودی: h, a؛ خروجی: str.
+    فراخوانی می‌کند: h2r.
+    """
     r, g, b = h2r(h)
     return 'rgba(%d,%d,%d,%s)' % (r, g, b, ('%.2f' % a).rstrip('0').rstrip('.') or '0')
 
@@ -106,12 +145,22 @@ class Pal:
     dark: bool
 
     def colors(self) -> dict:
+        """تابعِ «colors»
+
+        خروجی: dict.
+        """
         return {'primary': self.primary, 'on_primary': self.on_primary, 'text': self.text, 'text2': self.text2, 'muted': self.muted,
                 'line': self.line, 'bg': self.bg, 'surface': self.surface}
 
 
 def make_palette(acc: str, *, dark: bool = False, bg: str | None = None, surface: str | None = None, text: str | None = None, tone: str | None = None,
                  acc2: str | None = None, line: str | None = None) -> Pal:
+    """از یک رنگِ تأکیدی و گزینه‌ها پالتِ کاملِ سبک (روشن/تیره، سطح‌ها، متن) می‌سازد با رعایتِ تباین.
+
+    ورودی: acc, dark=False, bg=None, surface=None, text=None, tone=None, acc2=None, line=None؛
+    خروجی: Pal.
+    فراخوانی می‌کند: ensure, on_color, mix, contrast, tint.
+    """
     tone = tone or acc
     if dark:
         bg = bg or mix('#090b11', tone, 0.07)

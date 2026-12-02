@@ -236,10 +236,19 @@ LABEL = '«چیدمانِ بخش»'
 
 
 def has_field(btype):
+    """بررسیِ داشتنِ «field» (خروجی True/False)
+
+    ورودی: btype؛ خروجی: bool.
+    فراخوانی‌شده از: فایل‌های دیگر: projects/builder/styles/__init__.py؛ آزمون‌ها.
+    """
     return btype in VARIANTS
 
 
 def has(btype, key):
+    """بررسیِ داشتنِ «has» (خروجی True/False)
+
+    ورودی: btype, key؛ خروجی: bool(…) | bool.
+    """
     return bool(key) and btype in VARIANTS and key in VARIANTS[btype][1]
 
 
@@ -251,14 +260,28 @@ def options(btype):
 
 
 def css_for(btype, key):
+    """تابعِ «css for»
+
+    ورودی: btype, key؛ خروجی: مقدار.
+    فراخوانی می‌کند: has.
+    """
     return VARIANTS[btype][1][key][1] if has(btype, key) else ''
 
 
 def root_class(btype):
+    """تابعِ «root class»
+
+    ورودی: btype؛ خروجی: مقدار.
+    """
     return VARIANTS[btype][0]
 
 
 def label_of(btype, key):
+    """برچسب‌گذاریِ «of»
+
+    ورودی: btype, key؛ خروجی: مقدار.
+    فراخوانی می‌کند: has.
+    """
     return VARIANTS[btype][1][key][0] if has(btype, key) else ''
 
 

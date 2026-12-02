@@ -23,11 +23,13 @@ FACTS = ["با چغر چغر تر شو", "پیش‌نویسِ برنامه در 
 
 
 def make_store(name="چغر", owner="gen-owner"):
+    """تابعِ کمکیِ آزمون: ساختنِ «store»"""
     user = User.objects.create_user(owner, password="x")
     return user, Store.objects.create(owner=user, name=name, business_type="نرم‌افزار برای مربیان ورزشی", target_audience="مربی‌های باشگاه که برنامه می‌نویسند")
 
 
 def good_ai(store, prompt, system):
+    """تابعِ کمکیِ آزمون: تابعِ «good ai»"""
     assert "JSON" in prompt and "Persian" in prompt
     return ({"ideas": [
         {"category": "tips", "title": "*مربیِ* تازه‌کار از کجا شروع کند؟", "logline": "راهنمای شروعِ کارِ یک مربیِ تازه‌کار با چند اسلایدِ ساده و قابلِ ذخیره.",
@@ -46,20 +48,25 @@ def good_ai(store, prompt, system):
 
 
 def unavailable(store, prompt, system):
+    """تابعِ کمکیِ آزمون: تابعِ «unavailable»"""
     raise ai.AIUnavailable("اعتبارِ سرویسِ ابری (متیس) تمام شده است (۴۰۲)؛ سرورِ پردازش خاموش است")
 
 
 class FormulaPathTests(TestCase):
+    """مجموعه آزمون‌های «FormulaPathTests» (15 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.user, self.store = make_store()
         self.ctx = fill.context(self.store)
 
     def gen(self, **kw):
+        """تابعِ کمکیِ آزمون: تولید (متدِ «gen»)"""
         kw.setdefault("ctx", self.ctx)
         kw.setdefault("today", TODAY)
         return generator.generate(self.store, **kw)
 
     def test_ai_off_still_answers_with_formula_ideas_and_a_persian_reason(self):
+        """آزمون: «ai off still answers with formula ideas and a persian reason»"""
         r = self.gen(count=6, topic="برنامهٔ ورزشی", use_ai=True, ask=unavailable)
         self.assertEqual(r["via"], "formula")
         self.assertTrue(r["ai"]["tried"] and not r["ai"]["ok"])
@@ -73,12 +80,14 @@ class FormulaPathTests(TestCase):
             self.assertIn(i["format"], FORMATS)
 
     def test_ai_switched_off_by_the_user_says_so(self):
+        """آزمون: «ai switched off by the user says so»"""
         r = self.gen(count=4, topic="قهوه", use_ai=False)
         self.assertEqual(r["via"], "formula")
         self.assertFalse(r["ai"]["tried"])
         self.assertIn("هوش مصنوعی خاموش بود", r["message"])
 
     def test_the_ai_status_reason_is_short_and_clean_for_the_page_hint(self):
+        """آزمون: «the ai status reason is short and clean for the page hint»"""
         raw = ("لوکال: هیچ سرورِ پردازشی ثبت نشده.؛ متیس: سیاستِ دادهٔ فروشگاه اجازهٔ استفاده از متیس را نمی‌دهد. "
                "سرویسِ ابریِ هوش مصنوعی (کلیدِ پیش‌فرضِ سایت) سرویس بیرونی است و سیاست این فروشگاه «فقط لوکال» است.")
         out = ai._short(raw)
@@ -91,11 +100,13 @@ class FormulaPathTests(TestCase):
         self.assertTrue(why)
 
     def test_the_default_ask_never_calls_the_network_under_test(self):
+        """آزمون: «the default ask never calls the network under test»"""
         r = self.gen(count=3, topic="قهوه", use_ai=True)                                    # ask=None ⇒ default_ask ⇒ زیرِ آزمون AIUnavailable
         self.assertEqual(r["via"], "formula")
         self.assertIn("زیرِ آزمون", r["ai"]["reason"])
 
     def test_every_formula_idea_is_free_of_invented_claims(self):
+        """آزمون: «every formula idea is free of invented claims»"""
         topics = ["برنامهٔ ورزشی", "قهوهٔ ترک", "طراحی لوگو", "", "کفشِ دویدن برای تازه‌کارها", "خدماتِ نصبِ کولر"]
         for topic in topics:
             for variation in range(3):
@@ -110,18 +121,21 @@ class FormulaPathTests(TestCase):
                             self.assertEqual(i["category"], cat)
 
     def test_each_category_has_formulas(self):
+        """آزمون: «each category has formulas»"""
         for cat in CATEGORIES:
             if cat == "occasion":
                 continue                                                                   # مناسبت از ایده‌های آماده می‌آید (تست جدا)
             self.assertTrue([f for f in formulas.FORMULAS if f.category == cat], cat)
 
     def test_topic_or_product_or_business_becomes_the_subject(self):
+        """آزمون: «topic or product or business becomes the subject»"""
         r = self.gen(count=8, topic="قهوهٔ ترک", use_ai=False)
         self.assertTrue(any("قهوهٔ ترک" in i["title"] for i in r["ideas"]))
         r2 = self.gen(count=8, topic="", use_ai=False)
         self.assertTrue(any("نرم‌افزار برای مربیان ورزشی" in i["title"] or "نرم‌افزار" in i["title"] for i in r2["ideas"]))
 
     def test_no_topic_and_no_product_uses_the_stores_own_products_and_does_not_run_dry(self):
+        """آزمون: «no topic and no product uses the stores own products and does not run dry»"""
         from .tests_bank import CHAGHER_PRODUCTS
 
         for n in CHAGHER_PRODUCTS:
@@ -144,12 +158,14 @@ class FormulaPathTests(TestCase):
         self.assertGreaterEqual(len(used_products), 3)                                        # ایده‌ها برای چند محصولِ واقعی‌اند، نه فقط «حوزه»
 
     def test_a_domain_that_already_names_its_audience_is_not_followed_by_another_audience(self):
+        """آزمون: «a domain that already names its audience is not followed by another audience»"""
         r = self.gen(count=12, topic="", use_ai=False)                                        # فروشگاهِ آزمون: «نرم‌افزار برای مربیان ورزشی»، بی‌محصول
         for i in r["ideas"]:                                                                  # «چک‌لیستِ نرم‌افزار برای مربیان ورزشی برای مربی‌های باشگاه…» ممنوع
             self.assertFalse("نرم‌افزار برای مربیان ورزشی" in i["title"] and "مربی‌های باشگاه" in i["title"], i["title"])
         self.assertTrue(any("نرم‌افزار برای مربیان ورزشی" in i["title"] for i in r["ideas"]))     # حوزه کامل، نه «نرم‌افزار» به‌تنهایی
 
     def test_slogans_never_become_facts_or_a_question_about_a_slogan(self):
+        """آزمون: «slogans never become facts or a question about a slogan»"""
         facts = ["با چغر چغر تر شو", "تصمیمِ نهایی با مربی است"]
         r = self.gen(count=12, topic="برنامهٔ ورزشی", facts=facts, use_ai=False)
         by = {}
@@ -164,6 +180,7 @@ class FormulaPathTests(TestCase):
             self.assertIn(facts[0], i["logline"])
 
     def test_repeat_clicks_give_new_ideas_until_the_formulas_run_out(self):
+        """آزمون: «repeat clicks give new ideas until the formulas run out»"""
         seen: set[str] = set()
         for _ in range(4):
             r = generator.generate_and_save(self.store, count=6, topic="قهوهٔ ترک", use_ai=False, ctx=self.ctx, today=TODAY)
@@ -178,6 +195,7 @@ class FormulaPathTests(TestCase):
         self.assertIn("ایدهٔ تازه‌ای نمانده", str(cm.exception))
 
     def test_favourites_steer_the_choice(self):
+        """آزمون: «favourites steer the choice»"""
         for k in ("engage_poll", "engage_quiz", "engage_challenge"):
             bank.set_mark(self.store, k, favorite=True)
         r = self.gen(count=4, topic="قهوه", use_ai=False)
@@ -187,6 +205,7 @@ class FormulaPathTests(TestCase):
         self.assertNotEqual(plain["ideas"][0]["category"], "engage")                         # ستاره‌ها فقط برای همان فروشگاه
 
     def test_brand_facts_appear_verbatim_and_only_when_given(self):
+        """آزمون: «brand facts appear verbatim and only when given»"""
         with_facts = self.gen(count=8, topic="قهوه", facts=FACTS, use_ai=False)
         hooks = " ".join(i["hook"] + i["logline"] for i in with_facts["ideas"])
         self.assertTrue([i for i in with_facts["ideas"] if i["formula"].startswith("fact_")])
@@ -195,6 +214,7 @@ class FormulaPathTests(TestCase):
         self.assertFalse([i for i in without["ideas"] if i["formula"].startswith("fact_")])
 
     def test_an_upcoming_fixed_date_occasion_is_offered_when_it_is_near(self):
+        """آزمون: «an upcoming fixed date occasion is offered when it is near»"""
         up = formulas.upcoming_occasion(dt.date(2026, 12, 10))                              # یلدا ۱۱ روز دیگر
         self.assertEqual(up["key"], "occasion_yalda")
         self.assertIsNone(formulas.upcoming_occasion(dt.date(2026, 11, 16), within_days=10))
@@ -203,6 +223,7 @@ class FormulaPathTests(TestCase):
         self.assertIn("مناسبتِ پیش‌رو", r["ideas"][0]["title"])
 
     def test_invalid_category_and_long_facts(self):
+        """آزمون: «invalid category and long facts»"""
         with self.assertRaises(ValueError):
             self.gen(category="nope")
         long_fact = "پیش‌نویسِ برنامهٔ ورزشی و غذاییِ اختصاصیِ هر ورزشکار در کمتر از یک دقیقه"
@@ -214,11 +235,14 @@ class FormulaPathTests(TestCase):
 
 
 class AIPathTests(TestCase):
+    """مجموعه آزمون‌های «AIPathTests» (11 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.user, self.store = make_store(owner="ai-owner")
         self.ctx = fill.context(self.store)
 
     def test_good_ideas_are_kept_and_every_bad_one_is_dropped(self):
+        """آزمون: «good ideas are kept and every bad one is dropped»"""
         r = generator.generate(self.store, count=8, topic="برنامهٔ ورزشی", use_ai=True, ask=good_ai, ctx=self.ctx)
         ai_ideas = [i for i in r["ideas"] if i["formula"] == "ai"]
         self.assertEqual(len(ai_ideas), 3)
@@ -233,7 +257,9 @@ class AIPathTests(TestCase):
         self.assertIn("هوش مصنوعی نوشت", r["message"]) if r["via"] == "ai" else self.assertIn("تکمیل شد", r["message"])
 
     def test_an_english_only_idea_is_dropped_but_a_latin_brand_name_is_fine(self):
+        """آزمون: «an english only idea is dropped but a latin brand name is fine»"""
         def english(store, prompt, system):
+            """تابعِ کمکیِ آزمون: تابعِ «english»"""
             return ({"ideas": [
                 {"category": "tips", "title": "Five tips for coaches today", "logline": "Five short tips that every coach can try today.", "hook": "Try this today", "format": "reel"},
                 {"category": "tips", "title": "Mixed idea with Persian hook", "logline": "An English sentence with only one Persian word سلام here.",
@@ -249,6 +275,7 @@ class AIPathTests(TestCase):
         self.assertTrue(guard.is_persian("مربیِ تازه‌کار") and not guard.is_persian("Hello coach") and not guard.is_persian("۱۲۳"))
 
     def test_a_busy_node_falls_back_to_formulas_after_the_wait_instead_of_hanging(self):
+        """آزمون: «a busy node falls back to formulas after the wait instead of hanging»"""
         from unittest import mock
 
         from django.test import override_settings
@@ -256,6 +283,7 @@ class AIPathTests(TestCase):
         release = threading.Event()
 
         def slow_router(store, prompt, system):
+            """تابعِ کمکیِ آزمون: تابعِ «slow router»"""
             release.wait(10)
             return {"ideas": []}, {}
 
@@ -272,6 +300,7 @@ class AIPathTests(TestCase):
         self.assertIn("هوش مصنوعی در دسترس نبود", r["message"])
 
     def test_the_prompt_lists_the_stores_products_only_when_none_was_chosen(self):
+        """آزمون: «the prompt lists the stores products only when none was chosen»"""
         from .tests_bank import CHAGHER_PRODUCTS
 
         for n in CHAGHER_PRODUCTS[1:3]:
@@ -279,6 +308,7 @@ class AIPathTests(TestCase):
         seen = {}
 
         def spy(store, prompt, system):
+            """تابعِ کمکیِ آزمون: تابعِ «spy»"""
             seen["prompt"] = prompt
             return {"ideas": []}, {}
 
@@ -288,7 +318,9 @@ class AIPathTests(TestCase):
         self.assertNotIn(CHAGHER_PRODUCTS[1], seen["prompt"])                                 # با موضوعِ مشخص، فهرستِ محصول‌ها نمی‌آید
 
     def test_enough_good_ideas_means_via_ai_and_a_slot_survives(self):
+        """آزمون: «enough good ideas means via ai and a slot survives»"""
         def many(store, prompt, system):
+            """تابعِ کمکیِ آزمون: تابعِ «many»"""
             return ({"ideas": [{"category": "tips", "title": f"نکتهٔ شمارهٔ {w} برای مربی", "logline": "یک نکتهٔ کوتاه و کاربردی برای مربی‌های باشگاه.",
                                 "hook": "این نکته را امتحان کن.", "shoot": "یک نما.", "cta": "ذخیره کن", "format": "reel"} for w in ("الف", "ب", "ج", "د")]}, {})
 
@@ -300,7 +332,9 @@ class AIPathTests(TestCase):
         self.assertTrue([i for i in slot if "[پیشنهادِ واقعیِ شما]" in i["hook"]])           # جای خالی بلامانع است
 
     def test_a_number_or_word_the_owner_wrote_is_not_a_fake_claim(self):
+        """آزمون: «a number or word the owner wrote is not a fake claim»"""
         def with_discount(store, prompt, system):
+            """تابعِ کمکیِ آزمون: تابعِ «with discount»"""
             return ({"ideas": [{"category": "offer", "title": "پیشنهادِ نوروزیِ ما", "logline": "پیشنهادِ ۲۰ درصدی برای نوروز، همان‌طور که خودتان نوشتید.",
                                 "hook": "این هفتهٔ نوروز ۲۰ درصد تخفیف داریم.", "shoot": "عکسِ محصول.", "cta": "سفارش بده", "format": "photo"}]}, {})
 
@@ -310,6 +344,7 @@ class AIPathTests(TestCase):
         self.assertEqual(r["via"], "formula")                                               # بدونِ نوشتهٔ کاربر همان ایده ادعای ساختگی است
 
     def test_unavailable_ai_falls_back_and_comes_back(self):
+        """آزمون: «unavailable ai falls back and comes back»"""
         down = generator.generate(self.store, count=5, topic="قهوه", use_ai=True, ask=unavailable, ctx=self.ctx)
         self.assertEqual(down["via"], "formula")
         up = generator.generate(self.store, count=5, topic="قهوه", use_ai=True, ask=good_ai, ctx=self.ctx)
@@ -317,12 +352,14 @@ class AIPathTests(TestCase):
         self.assertTrue(up["ai"]["ok"])
 
     def test_garbage_or_crashing_ai_never_breaks_the_button(self):
+        """آزمون: «garbage or crashing ai never breaks the button»"""
         for ask in (lambda s, p, sy: ({"ideas": "نه"}, {}), lambda s, p, sy: ("متن", {}), lambda s, p, sy: ({}, {})):
             r = generator.generate(self.store, count=4, topic="قهوه", use_ai=True, ask=ask, ctx=self.ctx)
             self.assertEqual(r["via"], "formula")
             self.assertEqual(r["ai"]["reason"], "هوش مصنوعی جوابِ قابل‌استفاده نداد.")
 
         def boom(store, prompt, system):
+            """تابعِ کمکیِ آزمون: تابعِ «boom»"""
             raise RuntimeError("boom")
 
         r = generator.generate(self.store, count=4, topic="قهوه", use_ai=True, ask=boom, ctx=self.ctx)
@@ -330,9 +367,11 @@ class AIPathTests(TestCase):
         self.assertIn("خطای پیش‌بینی‌نشده", r["ai"]["reason"])
 
     def test_titles_already_in_the_bank_are_never_repeated(self):
+        """آزمون: «titles already in the bank are never repeated»"""
         existing = bank.get_idea(self.store, "tips_howto", self.ctx)["filled"]["title"]
 
         def repeats(store, prompt, system):
+            """تابعِ کمکیِ آزمون: تابعِ «repeats»"""
             assert existing in prompt                                                       # مدل فهرستِ عنوان‌های موجود را می‌بیند
             return ({"ideas": [{"category": "tips", "title": existing, "logline": "عنوانش تکراری است و باید دور ریخته شود.", "hook": "تکراری",
                                 "format": "carousel"}]}, {})
@@ -341,10 +380,12 @@ class AIPathTests(TestCase):
         self.assertNotIn(existing, [i["title"] for i in r["ideas"]])
 
     def test_prompt_names_the_category_rules_facts_liked_and_forbids_inventions(self):
+        """آزمون: «prompt names the category rules facts liked and forbids inventions»"""
         bank.set_mark(self.store, "tips_howto", favorite=True)
         seen = {}
 
         def spy(store, prompt, system):
+            """تابعِ کمکیِ آزمون: تابعِ «spy»"""
             seen.update(prompt=prompt, system=system)
             return good_ai(store, prompt, system)
 
@@ -363,6 +404,7 @@ class AIPathTests(TestCase):
         self.assertNotIn("password", p.lower())
 
     def test_generate_and_save_stores_ideas_for_this_store_only(self):
+        """آزمون: «generate and save stores ideas for this store only»"""
         r = generator.generate_and_save(self.store, count=4, topic="قهوه", use_ai=True, ask=good_ai, ctx=self.ctx)
         self.assertEqual(r["saved"], len(r["ideas"]))
         self.assertTrue(all(i["origin"] == "generated" and not i["builtin"] for i in r["ideas"]))
@@ -380,13 +422,16 @@ class BoundedWaitTests(SimpleTestCase):
     """«ایده بساز» هرگز بی‌پایان منتظرِ هوش مصنوعی نمی‌ماند (بازبینی ۱۴۰۵/۰۸/۲۴: AI_TIMEOUT تعریف شده بود ولی استفاده نمی‌شد)."""
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         ai._inflight.clear()
         self.addCleanup(ai._inflight.clear)
 
     def test_a_fast_call_returns_its_value_and_an_error_is_passed_on(self):
+        """آزمون: «a fast call returns its value and an error is passed on»"""
         self.assertEqual(ai.run_bounded(1, lambda: ({"ideas": [1]}, {"label": "x"}), timeout=5), ({"ideas": [1]}, {"label": "x"}))
 
         def boom():
+            """تابعِ کمکیِ آزمون: تابعِ «boom»"""
             raise ai.AIUnavailable("متیس: اعتبار تمام شده (۴۰۲)")
 
         with self.assertRaises(ai.AIUnavailable) as cm:
@@ -396,10 +441,12 @@ class BoundedWaitTests(SimpleTestCase):
             ai.run_bounded(1, lambda: {}["x"], timeout=5)
 
     def test_a_slow_call_gives_up_with_a_persian_reason_and_a_second_click_does_not_queue_more(self):
+        """آزمون: «a slow call gives up with a persian reason and a second click does not queue more»"""
         release = threading.Event()
         started = []
 
         def slow():
+            """تابعِ کمکیِ آزمون: تابعِ «slow»"""
             started.append(time.monotonic())
             release.wait(10)
             return {"ideas": []}, {}

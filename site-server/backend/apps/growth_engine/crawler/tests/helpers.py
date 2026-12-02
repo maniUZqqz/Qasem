@@ -17,18 +17,22 @@ class FakeWeb:
     """Routes ``(host, path)`` to canned answers. ``factory`` is what ``run_crawl(web_factory=...)`` takes."""
 
     def __init__(self):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.routes: list[tuple[str, str, object]] = []  # (host, path prefix, response or callable)
         self.calls: list[tuple[str, str]] = []
 
     def add(self, host: str, path: str, body: str = "", *, status: int = 200, ctype: str = "text/html; charset=utf-8", headers: dict | None = None, exact: bool = False):
+        """تابعِ کمکیِ آزمون: افزودن (متدِ «add»)"""
         self.routes.append((host, path, (status, ctype, body, headers or {}, exact)))
         return self
 
     def add_fn(self, host: str, path: str, fn):
+        """تابعِ کمکیِ آزمون: افزودنِ «fn»"""
         self.routes.append((host, path, fn))
         return self
 
     def handler(self, request: httpx.Request) -> httpx.Response:
+        """تابعِ کمکیِ آزمون: تابعِ «handler»"""
         host = request.headers.get("host", "").split(":")[0]
         path = request.url.raw_path.decode()
         self.calls.append((host, path))
@@ -48,6 +52,7 @@ class FakeWeb:
         return httpx.Response(404, text="not found", headers={"content-type": "text/html"})
 
     def fetcher(self, **kwargs) -> CrawlFetcher:
+        """تابعِ کمکیِ آزمون: تابعِ «fetcher»"""
         return CrawlFetcher(
             transport=httpx.MockTransport(self.handler), resolver=lambda host, port: ["93.184.216.34"], throttle=DomainThrottle(sleep=lambda s: None), sleep=lambda s: None,
             read_timeout=kwargs.get("read_timeout"), domain_delay=0.0,
@@ -55,9 +60,11 @@ class FakeWeb:
 
     @property
     def factory(self):
+        """ویژگیِ محاسبه‌شدهٔ «factory» (بدونِ پرانتز خوانده می‌شود)"""
         return lambda **kw: self.fetcher(**kw)
 
     def hits(self, host: str, prefix: str = "") -> int:
+        """تابعِ کمکیِ آزمون: تابعِ «hits»"""
         return sum(1 for h, p in self.calls if h == host and p.startswith(prefix))
 
 
@@ -65,6 +72,7 @@ class FakeWeb:
 
 
 def bing_page(results: list[tuple[str, str, str]]) -> str:
+    """تابعِ کمکیِ آزمون: صفحهٔ «bing»"""
     items = ""
     for url, title, snippet in results:
         wrapped = "https://www.bing.com/ck/a?!&&p=abc&u=a1" + base64.urlsafe_b64encode(url.encode()).decode().rstrip("=") + "&ntb=1"
@@ -86,10 +94,12 @@ def brave_page(results: list[tuple[str, str, str]]) -> str:
 
 
 def overpass_json(elements: list[dict]) -> str:
+    """تابعِ کمکیِ آزمون: خروجیِ JSONِ «overpass»"""
     return json.dumps({"version": 0.6, "elements": elements}, ensure_ascii=False)
 
 
 def osm_node(i: int, name: str, lat: float, lon: float, **tags) -> dict:
+    """تابعِ کمکیِ آزمون: تابعِ «osm node»"""
     return {"type": "node", "id": i, "lat": lat, "lon": lon, "tags": {"name": name, **tags}}
 
 
@@ -138,6 +148,7 @@ class Base(NoNetworkMixin):
     """Mixin for TestCase classes of this app."""
 
     def web_with_gyms(self) -> FakeWeb:
+        """تابعِ کمکیِ آزمون: تابعِ «web with gyms»"""
         web = FakeWeb()
         web.add("nominatim.openstreetmap.org", "/search", NOMINATIM_TEHRAN)
         web.add("overpass-api.de", "/api/interpreter", overpass_json([

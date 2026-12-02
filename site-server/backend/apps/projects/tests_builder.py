@@ -27,9 +27,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 class Base(TestCase):
+    """مجموعه آزمون‌های «Base» (0 تست)"""
     databases = {'default', 'studio'}
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.tmp = tempfile.mkdtemp(prefix='nb-test-')
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self._ov = override_settings(WORKSPACES_ROOT=__import__('pathlib').Path(self.tmp), AI_RUN_SYNC=True)
@@ -47,19 +49,23 @@ class Base(TestCase):
         self.addCleanup(p1.stop); self.addCleanup(p2.stop)
 
     def project(self, slug='demo', shop=False):
+        """تابعِ کمکیِ آزمون: تابعِ «project»"""
         p = Project.objects.create(name='نمونه', slug=slug)
         if shop:
             services.scaffold_shop(p)
         return p
 
     def doc(self, *blocks):
+        """تابعِ کمکیِ آزمون: تابعِ «doc»"""
         return {'v': 1, 'blocks': list(blocks)}
 
     def ctx(self, p=None, canvas_mode=False, target='page'):
+        """تابعِ کمکیِ آزمون: تابعِ «ctx»"""
         p = p or self.project('ctx-%d' % Project.objects.count())
         return R.build_ctx(p, canvas=canvas_mode, target=target)
 
     def png(self, size=(1200, 800), name='a.png', color=(200, 30, 30), fmt='PNG'):
+        """تابعِ کمکیِ آزمون: تابعِ «png»"""
         buf = io.BytesIO()
         Image.new('RGB', size, color).save(buf, fmt)
         buf.seek(0)
@@ -72,21 +78,26 @@ class CompatTests(Base):
     """پروژه‌ای که از ویرایشگر استفاده نکرده باید دقیقاً همان فایل‌های قبلی را بگیرد."""
 
     def _golden(self):
+        """تابعِ کمکیِ آزمون: تابعِ «golden»"""
         with open(os.path.join(HERE, 'tests_data', 'generator_golden.json'), encoding='utf-8') as fh:
             return json.load(fh)
 
     def assertSameTree(self, name, got):
+        """تابعِ کمکیِ آزمون: تأییدِ «same tree»"""
         want = self._golden()[name]
         diff = sorted(k for k in set(want) | set(got) if want.get(k) != got.get(k))
         self.assertEqual(diff, [], 'خروجیِ موتور برای «%s» فرق کرد' % name)
 
     def test_shop_output_byte_identical(self):
+        """آزمون: «shop output byte identical»"""
         self.assertSameTree('shop', golden_cases.case_shop())
 
     def test_custom_project_output_byte_identical(self):
+        """آزمون: «custom project output byte identical»"""
         self.assertSameTree('custom', golden_cases.case_custom())
 
     def test_imported_project_output_byte_identical(self):
+        """آزمون: «imported project output byte identical»"""
         self.assertSameTree('imported', golden_cases.case_imported())
 
     def test_opening_the_editor_does_not_change_output(self):
@@ -103,6 +114,7 @@ class CompatTests(Base):
         self.assertFalse(SiteTheme.objects.filter(project=p, active=True).exists())
 
     def test_other_pages_stay_byte_identical_after_visual_publish(self):
+        """آزمون: «other pages stay byte identical after visual publish»"""
         p = self.project('mix', shop=True)
         services.generate(p, 'x')
         files = {}
@@ -118,11 +130,21 @@ class CompatTests(Base):
 
 
 class RenderTests(Base):
+    """کلاسِ «RenderTests»
+
+    متدها: r, test_every_block_renders_and_compiles_as_a_django_template,
+    test_text_is_escaped_and_template_syntax_is_neutralized,
+    test_every_text_prop_of_ready_blocks_is_escaped, test_rich_text_keeps_safe_tags_only,
+    test_style_values_cannot_inject_css, test_links_are_safe, test_nesting_rules,
+    test_duplicate_or_bad_ids_are_replaced, test_responsive_values_and_hide_flags_reach_css (+7).
+    """
     def r(self, *blocks, ctx=None):
+        """تابعِ کمکیِ آزمون: تابعِ «r»"""
         doc = clean.clean_doc(self.doc(*blocks))
         return R.render_doc(doc, ctx or self.ctx())
 
     def test_every_block_renders_and_compiles_as_a_django_template(self):
+        """آزمون: «every block renders and compiles as a django template»"""
         p = self.project('allb', shop=True)
         ctx = R.build_ctx(p)
         engine = Engine(libraries={'static': 'django.templatetags.static'}, builtins=['django.templatetags.static', 'apps.projects.builder.nb_filters'])
@@ -147,6 +169,7 @@ class RenderTests(Base):
         self.assertTrue(ctx.has_cart)
 
     def test_text_is_escaped_and_template_syntax_is_neutralized(self):
+        """آزمون: «text is escaped and template syntax is neutralized»"""
         evil = '<script>alert(1)</script>{{ 7|add:7 }}{% load x %}'
         out = self.r(clean.new_block('heading', text=evil)).html
         self.assertNotIn('<script', out)
@@ -155,6 +178,7 @@ class RenderTests(Base):
         self.assertIn('&lt;script', out)
 
     def test_every_text_prop_of_ready_blocks_is_escaped(self):
+        """آزمون: «every text prop of ready blocks is escaped»"""
         for key in ('hero', 'features', 'pricing', 'testimonials', 'faq', 'cta', 'contact_form', 'map'):
             b = clean.new_block(key)
             for k, v in list(b['props'].items()):
@@ -165,6 +189,7 @@ class RenderTests(Base):
             self.assertNotIn('{{x}}', html, key)
 
     def test_rich_text_keeps_safe_tags_only(self):
+        """آزمون: «rich text keeps safe tags only»"""
         out = clean.clean_rich('<p onclick="x()">سلام <b>دنیا</b><script>x()</script><a href="javascript:alert(1)">ل</a><a href="/about/">م</a><img src=x></p>')
         self.assertIn('<b>دنیا</b>', out)
         self.assertNotIn('onclick', out)
@@ -176,6 +201,7 @@ class RenderTests(Base):
         self.assertNotIn('{{', html)
 
     def test_style_values_cannot_inject_css(self):
+        """آزمون: «style values cannot inject css»"""
         b = clean.new_block('section')
         b['style'] = {'d': {'color': 'red;}body{display:none', 'bg': 'url(javascript:1)', 'py': '10;x', 'radius': 9999, 'shadow': 'x;y', 'nope': 1}}
         out = clean.clean_doc(self.doc(b))['blocks'][0]['style']
@@ -187,6 +213,7 @@ class RenderTests(Base):
         self.assertNotIn('nope', d)
 
     def test_links_are_safe(self):
+        """آزمون: «links are safe»"""
         self.assertEqual(clean.safe_url('javascript:alert(1)'), '#')
         self.assertEqual(clean.safe_url('data:text/html,x'), '#')
         self.assertEqual(clean.safe_url('/about/'), '/about/')
@@ -194,6 +221,7 @@ class RenderTests(Base):
         self.assertEqual(clean.safe_url('example.com'), 'https://example.com')
 
     def test_nesting_rules(self):
+        """آزمون: «nesting rules»"""
         with self.assertRaises(clean.DocError):
             clean.clean_doc(self.doc({'id': 'aaaa1111', 'type': 'nope', 'props': {}}))
         with self.assertRaises(clean.DocError):
@@ -205,6 +233,7 @@ class RenderTests(Base):
         self.assertEqual(len(clean.clean_doc(self.doc(clean.new_block('site_header')), 'header')['blocks']), 1)
 
     def test_duplicate_or_bad_ids_are_replaced(self):
+        """آزمون: «duplicate or bad ids are replaced»"""
         a = clean.new_block('heading')
         b = dict(clean.new_block('heading'), id=a['id'])
         c = dict(clean.new_block('heading'), id='../../x')
@@ -213,6 +242,7 @@ class RenderTests(Base):
         self.assertTrue(all(clean.ID_RE.match(i) for i in ids))
 
     def test_responsive_values_and_hide_flags_reach_css(self):
+        """آزمون: «responsive values and hide flags reach css»"""
         b = clean.new_block('heading', text='x', style={'d': {'size': 60, 'hide_phone': True}, 't': {'size': 40}, 'p': {'size': 28, 'align': 'center'}})
         css = self.r(b).css
         self.assertIn('font-size:60px', css)
@@ -222,10 +252,12 @@ class RenderTests(Base):
         self.assertIn('display:none', css)
 
     def test_large_heading_shrinks_on_phone_automatically(self):
+        """آزمون: «large heading shrinks on phone automatically»"""
         css = self.r(clean.new_block('heading', text='x', style={'d': {'size': 80}})).css
         self.assertIn('font-size:54px', css)
 
     def test_accessibility_warnings(self):
+        """آزمون: «accessibility warnings»"""
         out = self.r(clean.new_block('image', src='https://e.com/a.jpg'), clean.new_block('heading', text='a', level=1),
                      clean.new_block('heading', text='b', level=1), clean.new_block('heading', text='c', level=4))
         texts = ' '.join(w['text'] for w in out.warnings)
@@ -234,10 +266,12 @@ class RenderTests(Base):
         self.assertIn('پله', texts)
 
     def test_contrast_warning(self):
+        """آزمون: «contrast warning»"""
         s = clean.new_block('section', children=[clean.new_block('text', style={'d': {'color': '#eeeeee'}})], style={'d': {'bg': '#ffffff'}})
         self.assertIn('به‌سختی', ' '.join(w['text'] for w in self.r(s).warnings))
 
     def test_output_needs_no_editor_javascript_or_markers(self):
+        """آزمون: «output needs no editor javascript or markers»"""
         p = self.project('nojs', shop=True)
         for st in starters.STARTERS:
             doc = clean.clean_doc(starters.starter_doc(st['key'], R.build_ctx(p)))
@@ -247,6 +281,7 @@ class RenderTests(Base):
             self.assertNotIn('data-nb', html)
 
     def test_private_models_are_never_available(self):
+        """آزمون: «private models are never available»"""
         p = self.project('priv', shop=True)
         P.ensure_forms_app(p)
         idx = R.model_index(p)
@@ -255,12 +290,14 @@ class RenderTests(Base):
         self.assertNotIn('site_forms.FormMessage', idx)
 
     def test_video_embed_only_known_hosts(self):
+        """آزمون: «video embed only known hosts»"""
         self.assertIn('aparat.com/video/video/embed', R.video_embed('https://www.aparat.com/v/abc12'))
         self.assertIn('youtube-nocookie', R.video_embed('https://youtu.be/abcde12'))
         self.assertEqual(R.video_embed('https://evil.example/v/abc'), '')
         self.assertEqual(R.video_embed('javascript:alert(1)'), '')
 
     def test_canvas_custom_html_is_inert(self):
+        """آزمون: «canvas custom html is inert»"""
         out = R.canvas_safe('<div onclick="x()">{{ a }}{% if b %}س{% endif %}<script>alert(1)</script><a href="javascript:x">ل</a></div>')
         self.assertNotIn('<script', out)
         self.assertNotIn('onclick', out)
@@ -269,7 +306,13 @@ class RenderTests(Base):
 
 
 class CanvasTests(Base):
+    """کلاسِ «CanvasTests»
+
+    متدها: test_canvas_and_publish_share_structure,
+    test_canvas_reads_real_rows_when_database_exists.
+    """
     def test_canvas_and_publish_share_structure(self):
+        """آزمون: «canvas and publish share structure»"""
         p = self.project('cv', shop=True)
         doc = clean.clean_doc(starters.starter_doc('home_shop', R.build_ctx(p)))
         theme = T.clean_theme(None, p)
@@ -284,6 +327,7 @@ class CanvasTests(Base):
         self.assertIn('catalog.Product', out['sample_models'])
 
     def test_canvas_reads_real_rows_when_database_exists(self):
+        """آزمون: «canvas reads real rows when database exists»"""
         import sqlite3
         p = self.project('cv2', shop=True)
         os.makedirs(str(p.path), exist_ok=True)
@@ -301,13 +345,25 @@ class CanvasTests(Base):
 
 
 class ImporterTests(Base):
+    """کلاسِ «ImporterTests»
+
+    متدها: imp, rendered, test_recognized_elements_become_blocks,
+    test_unknown_things_become_custom_never_dropped,
+    test_all_default_bodies_roundtrip_without_losing_anything,
+    test_broken_html_becomes_one_custom_block, test_unbalanced_template_tags_stay_together,
+    _published, test_unchanged_blocks_are_restored_exactly, test_ai_text_change_stays_in_the_block
+    (+3).
+    """
     def imp(self, html, prev=None, css='', p=None):
+        """تابعِ کمکیِ آزمون: تابعِ «imp»"""
         return importer.import_html(html, css, prev, R.build_ctx(p or self.project('imp-%d' % Project.objects.count())), 'page')
 
     def rendered(self, doc, p=None):
+        """تابعِ کمکیِ آزمون: تابعِ «rendered»"""
         return R.render_doc(clean.clean_doc(doc), R.build_ctx(p or self.project('imr-%d' % Project.objects.count()))).html
 
     def test_recognized_elements_become_blocks(self):
+        """آزمون: «recognized elements become blocks»"""
         doc, rep = self.imp('<section class="section"><div class="wrap"><h1>سلام</h1><p class="muted">متن <b>پررنگ</b></p>'
                             '<a class="btn lg" href="/x/">برو</a><hr><img src="https://e.com/a.jpg" alt="ع"></div></section>')
         self.assertEqual(rep['custom'], 0)
@@ -318,6 +374,7 @@ class ImporterTests(Base):
         self.assertEqual(s['props']['inner_cls'], 'wrap')
 
     def test_unknown_things_become_custom_never_dropped(self):
+        """آزمون: «unknown things become custom never dropped»"""
         html = '<section class="x"><table><tr><td>جدول</td></tr></table></section><div id="k" style="color:red">دیو</div>' \
                '{% for p in products %}<article>{{ p.name }}</article>{% empty %}<p>خالی</p>{% endfor %}<!-- یادداشت --><marquee>م</marquee>'
         doc, rep = self.imp(html)
@@ -327,6 +384,7 @@ class ImporterTests(Base):
         self.assertGreaterEqual(rep['custom'], 2)
 
     def test_all_default_bodies_roundtrip_without_losing_anything(self):
+        """آزمون: «all default bodies roundtrip without losing anything»"""
         import re
         for kind, body in generator.DEFAULT_BODIES.items():
             doc, _ = self.imp(body)
@@ -340,12 +398,14 @@ class ImporterTests(Base):
             self.assertTrue(ai.validate_template(out, None)[0], kind)
 
     def test_broken_html_becomes_one_custom_block(self):
+        """آزمون: «broken html becomes one custom block»"""
         src = '<div><span>نیمه‌کاره</div><p>باز'
         doc, rep = self.imp(src)
         self.assertEqual(rep['custom'], 1)
         self.assertEqual(doc['blocks'][0]['props']['code'], src)
 
     def test_unbalanced_template_tags_stay_together(self):
+        """آزمون: «unbalanced template tags stay together»"""
         src = '{% if x %}<div>الف</div>{% else %}<span>ب</span>{% endif %}<h2>تیتر</h2>'
         doc, _ = self.imp(src)
         self.assertEqual(doc['blocks'][0]['type'], 'custom_html')
@@ -353,10 +413,12 @@ class ImporterTests(Base):
         self.assertEqual(doc['blocks'][1]['type'], 'heading')
 
     def _published(self, p, *blocks):
+        """تابعِ کمکیِ آزمون: تابعِ «published»"""
         doc = clean.clean_doc(self.doc(*blocks))
         return doc, R.render_doc(doc, R.build_ctx(p))
 
     def test_unchanged_blocks_are_restored_exactly(self):
+        """آزمون: «unchanged blocks are restored exactly»"""
         p = self.project('mg1')
         doc, rendered = self._published(p, clean.new_block('hero', title='الف'), clean.new_block('features'),
                                         clean.new_block('section', children=[clean.new_block('heading', text='ت', style={'d': {'size': 40}})]))
@@ -366,6 +428,7 @@ class ImporterTests(Base):
         self.assertNotIn('extra_css', new)
 
     def test_ai_text_change_stays_in_the_block(self):
+        """آزمون: «ai text change stays in the block»"""
         p = self.project('mg2')
         doc, rendered = self._published(p, clean.new_block('hero', title='عنوانِ قدیمی'), clean.new_block('features'))
         changed = rendered.html.replace('عنوانِ قدیمی', 'عنوانِ تازهٔ AI').replace('مطمئن', 'خیلی مطمئن')
@@ -376,6 +439,7 @@ class ImporterTests(Base):
         self.assertEqual(new['blocks'][0]['id'], doc['blocks'][0]['id'])
 
     def test_ai_new_section_and_child_change(self):
+        """آزمون: «ai new section and child change»"""
         p = self.project('mg3')
         h = clean.new_block('heading', text='قدیم')
         doc, rendered = self._published(p, clean.new_block('section', children=[h, clean.new_block('text')]))
@@ -387,6 +451,7 @@ class ImporterTests(Base):
         self.assertEqual(rep['custom'], 0)
 
     def test_structural_ai_change_becomes_custom_and_keeps_css(self):
+        """آزمون: «structural ai change becomes custom and keeps css»"""
         p = self.project('mg4')
         hero = clean.new_block('hero', title='ع', style={'d': {'bg': '#112233'}})
         doc, rendered = self._published(p, hero)
@@ -398,6 +463,7 @@ class ImporterTests(Base):
         self.assertIn('#112233', new.get('extra_css', ''))
 
     def test_ai_css_edits_are_kept(self):
+        """آزمون: «ai css edits are kept»"""
         p = self.project('mg5')
         doc, rendered = self._published(p, clean.new_block('heading', text='x', style={'d': {'size': 40}}))
         css = R.page_css(rendered.css, '.mine{color:red}')
@@ -410,12 +476,18 @@ class ImporterTests(Base):
 
 
 class PermissionTests(Base):
+    """کلاسِ «PermissionTests»
+
+    متدها: test_every_endpoint_needs_staff, test_objects_of_another_project_are_not_reachable,
+    test_imported_project_is_refused_clearly.
+    """
     ENDPOINTS = [('get', 'catalog/'), ('get', 'bootstrap/?target=header'), ('put', 'design/'), ('post', 'render/'), ('post', 'publish/'),
                  ('get', 'versions/1/'), ('post', 'pages/'), ('post', 'pages/1/starter/'), ('post', 'pages/1/meta/'),
                  ('post', 'pages/1/roundtrip-check/'), ('get', 'theme/'), ('get', 'media/'), ('post', 'media/'), ('delete', 'media/1/'),
                  ('get', 'sections/'), ('delete', 'sections/1/'), ('post', 'models/1/seed/')]
 
     def test_every_endpoint_needs_staff(self):
+        """آزمون: «every endpoint needs staff»"""
         p = self.project('perm')
         anon = APIClient()
         normal = APIClient()
@@ -426,6 +498,7 @@ class PermissionTests(Base):
             self.assertEqual(getattr(normal, method)(url, {}, format='json').status_code, 403, sub)
 
     def test_objects_of_another_project_are_not_reachable(self):
+        """آزمون: «objects of another project are not reachable»"""
         a = self.project('own-a')
         b = self.project('own-b')
         pg = Page.objects.create(project=b, title='ب', slug='x')
@@ -453,6 +526,7 @@ class PermissionTests(Base):
         self.assertTrue(MediaAsset.objects.filter(pk=asset.pk).exists())
 
     def test_imported_project_is_refused_clearly(self):
+        """آزمون: «imported project is refused clearly»"""
         p = Project.objects.create(name='و', slug='impd', source='imported')
         r = self.c.get(API % p.slug + 'bootstrap/?target=header')
         self.assertEqual(r.status_code, 400)
@@ -460,10 +534,19 @@ class PermissionTests(Base):
 
 
 class MediaTests(Base):
+    """کلاسِ «MediaTests»
+
+    متدها: up, test_image_is_resized_compressed_and_stripped,
+    test_real_type_is_checked_not_the_extension, test_size_limits, test_video_magic_bytes,
+    test_same_file_is_not_stored_twice, test_delete_warns_when_in_use,
+    test_public_media_rejects_traversal_and_odd_names, test_serves_with_nosniff.
+    """
     def up(self, p, f):
+        """تابعِ کمکیِ آزمون: تابعِ «up»"""
         return self.c.post(API % p.slug + 'media/', {'file': f}, format='multipart')
 
     def test_image_is_resized_compressed_and_stripped(self):
+        """آزمون: «image is resized compressed and stripped»"""
         p = self.project('md1')
         buf = io.BytesIO()
         exif = Image.Exif()
@@ -488,6 +571,7 @@ class MediaTests(Base):
         self.assertTrue(os.path.isfile(os.path.join(str(p.path), a.variants['800'])))
 
     def test_real_type_is_checked_not_the_extension(self):
+        """آزمون: «real type is checked not the extension»"""
         p = self.project('md2')
         for name, data in (('a.png', b'this is not an image at all'), ('a.jpg', b'<?php echo 1; ?>'), ('a.svg', b'<svg xmlns="http://www.w3.org/2000/svg"><script>x</script></svg>'),
                            ('a.html', b'<html></html>'), ('a.gif', b'GIF89a')):
@@ -498,6 +582,7 @@ class MediaTests(Base):
         self.assertEqual(MediaAsset.objects.filter(project=p).count(), 0)
 
     def test_size_limits(self):
+        """آزمون: «size limits»"""
         p = self.project('md3')
         f = io.BytesIO(b'\x00' * 16 + b'x' * 100)
         f.name = 'big.jpg'
@@ -509,6 +594,7 @@ class MediaTests(Base):
             self.assertEqual(self.up(p, self.png()).status_code, 400)
 
     def test_video_magic_bytes(self):
+        """آزمون: «video magic bytes»"""
         p = self.project('md4')
         f = io.BytesIO(b'\x00\x00\x00\x18ftypmp42' + b'\x00' * 200)
         f.name = 'x.bin'
@@ -518,12 +604,14 @@ class MediaTests(Base):
         self.assertTrue(r.json()['asset']['url'].endswith('.mp4'))
 
     def test_same_file_is_not_stored_twice(self):
+        """آزمون: «same file is not stored twice»"""
         p = self.project('md5')
         a = self.up(p, self.png()).json()['asset']['id']
         b = self.up(p, self.png()).json()['asset']['id']
         self.assertEqual(a, b)
 
     def test_delete_warns_when_in_use(self):
+        """آزمون: «delete warns when in use»"""
         p = self.project('md6')
         aid = self.up(p, self.png()).json()['asset']['id']
         pg = Page.objects.create(project=p, title='ص', slug='x')
@@ -536,6 +624,7 @@ class MediaTests(Base):
         self.assertFalse(os.path.exists(os.path.join(str(p.path), rel)))
 
     def test_public_media_rejects_traversal_and_odd_names(self):
+        """آزمون: «public media rejects traversal and odd names»"""
         p = self.project('md7')
         a = media_mod.save_upload(p, self.png())
         name = os.path.basename(a.rel_path)
@@ -551,6 +640,7 @@ class MediaTests(Base):
         self.assertEqual(anon.get('/api/v1/studio/builder-fonts/vazirmatn-arabic-wght-normal.woff2').status_code, 200)
 
     def test_serves_with_nosniff(self):
+        """آزمون: «serves with nosniff»"""
         p = self.project('md8')
         a = media_mod.save_upload(p, self.png())
         r = APIClient().get('/api/v1/studio/builder-media/%s/%s' % (p.slug, os.path.basename(a.rel_path)))
@@ -559,7 +649,15 @@ class MediaTests(Base):
 
 
 class FlowApiTests(Base):
+    """کلاسِ «FlowApiTests»
+
+    متدها: test_bootstrap_converts_code_page_and_leaves_it_untouched,
+    test_draft_autosave_and_conflict, test_page_from_starter_gets_free_address, test_saved_sections,
+    test_theme_and_menu_validation, test_theme_reads_effective_colors_from_ai_css,
+    test_theme_zone_moves_to_end_and_last_writer_wins.
+    """
     def test_bootstrap_converts_code_page_and_leaves_it_untouched(self):
+        """آزمون: «bootstrap converts code page and leaves it untouched»"""
         p = self.project('fl1', shop=True)
         pg = p.pages.get(slug='')
         before = pg.body_html
@@ -575,6 +673,7 @@ class FlowApiTests(Base):
         self.assertEqual(pg.body_html, before)
 
     def test_draft_autosave_and_conflict(self):
+        """آزمون: «draft autosave and conflict»"""
         p = self.project('fl2')
         pg = Page.objects.create(project=p, title='ص', slug='x')
         data = self.c.get(API % p.slug + 'bootstrap/', {'target': 'page', 'page': pg.pk}).json()
@@ -588,6 +687,7 @@ class FlowApiTests(Base):
         self.assertEqual(pg.body_html, '')             # پیش‌نویس به سایت نمی‌رسد
 
     def test_page_from_starter_gets_free_address(self):
+        """آزمون: «page from starter gets free address»"""
         p = self.project('fl3')
         ids = []
         for _ in range(2):
@@ -601,6 +701,7 @@ class FlowApiTests(Base):
         self.assertFalse(self.c.post(API % p.slug + 'pages/', {'starter': 'nope'}, format='json').status_code == 201)
 
     def test_saved_sections(self):
+        """آزمون: «saved sections»"""
         p = self.project('fl4')
         b = clean.new_block('section', children=[clean.new_block('heading', text='س')])
         r = self.c.post(API % p.slug + 'sections/', {'title': 'بخشِ من', 'block': b}, format='json')
@@ -613,6 +714,7 @@ class FlowApiTests(Base):
         self.assertEqual(self.c.delete(API % p.slug + 'sections/%d/' % sid).status_code, 200)
 
     def test_theme_and_menu_validation(self):
+        """آزمون: «theme and menu validation»"""
         p = self.project('fl5')
         pg = Page.objects.create(project=p, title='ص', slug='x')
         r = self.c.put(API % p.slug + 'theme/', {
@@ -629,12 +731,14 @@ class FlowApiTests(Base):
         self.assertEqual(d['menu'][1].get('url'), '#')
 
     def test_theme_reads_effective_colors_from_ai_css(self):
+        """آزمون: «theme reads effective colors from ai css»"""
         p = self.project('fl6')
         SharedPart.objects.create(project=p, kind='base_css', content=':root{--brand:#123456}\n/* ── پوستهٔ هوشِ مصنوعی: x ── */\n:root { --brand: #7c3aed; }')
         d = self.c.get(API % p.slug + 'theme/').json()
         self.assertEqual(d['theme']['colors']['primary'], '#7c3aed')
 
     def test_theme_zone_moves_to_end_and_last_writer_wins(self):
+        """آزمون: «theme zone moves to end and last writer wins»"""
         css = T.apply_zone(':root{--brand:#111111}', T.clean_theme({'colors': {'primary': '#222222'}}))
         again = T.apply_zone(css + '\n/* AI */:root{--brand:#333333}', T.clean_theme({'colors': {'primary': '#444444'}}))
         self.assertEqual(again.count(T.ZONE_START), 1)
@@ -647,17 +751,20 @@ class PublishTests(Base):
     """انتشار با تولیدِ واقعی: فایل‌ها، مهاجرت و اجرای سایتِ تولیدشده با کلاینتِ آزمونِ خودش."""
 
     def run_site(self, p, script):
+        """تابعِ کمکیِ آزمون: اجرایِ «site»"""
         r = services._run(p, ['manage.py', 'shell', '-c', script], 120)
         self.assertEqual(r.returncode, 0, r.stderr[-2000:])
         return r.stdout
 
     def publish(self, p, doc, page=None, target='page'):
+        """تابعِ کمکیِ آزمون: انتشار (متدِ «publish»)"""
         body = {'target': target, 'doc': doc}
         if page is not None:
             body['page'] = page.pk
         return self.c.post(API % p.slug + 'publish/', body, format='json')
 
     def test_full_publish_blank_project(self):
+        """آزمون: «full publish blank project»"""
         p = self.project('pb1')
         pg = self.c.post(API % p.slug + 'pages/', {'starter': 'contact', 'title': 'تماس', 'setup_chrome': True}, format='json').json()['page']
         page = Page.objects.get(pk=pg['id'])
@@ -719,6 +826,7 @@ print('FORM_OK')
         self.assertIn('pb1/static/css/blocks.css', names)
 
     def test_dynamic_list_detail_and_menu_in_generated_site(self):
+        """آزمون: «dynamic list detail and menu in generated site»"""
         p = self.project('pb2', shop=True)
         services.generate(p, 'x')
         home = p.pages.get(slug='')
@@ -766,6 +874,7 @@ print('DATA_OK')
         self.assertIn('DATA_OK', out)
 
     def test_custom_html_with_bad_template_blocks_publish(self):
+        """آزمون: «custom html with bad template blocks publish»"""
         p = self.project('pb3')
         pg = Page.objects.create(project=p, title='ص', slug='x')
         for code in ('{% if x %}بسته نشده', '{% extends "x" %}', '{% load os %}'):
@@ -777,6 +886,7 @@ print('DATA_OK')
         self.assertFalse(SiteTheme.objects.filter(project=p, active=True).exists())
 
     def test_versions_and_restore(self):
+        """آزمون: «versions and restore»"""
         p = self.project('pb4')
         pg = Page.objects.create(project=p, title='ص', slug='x')
         d1 = self.doc(clean.new_block('heading', text='یک'))
@@ -794,6 +904,7 @@ print('DATA_OK')
         self.assertTrue(P.status_of(design)['dirty'])
 
     def test_header_and_footer_publish(self):
+        """آزمون: «header and footer publish»"""
         p = self.project('pb5', shop=True)
         pg = p.pages.get(slug='')
         r = self.c.get(API % p.slug + 'bootstrap/', {'target': 'header'}).json()
@@ -827,6 +938,7 @@ print('LOGO_OK')
         self.assertIn('#102030', out['base_css'])
 
     def test_deleted_page_leaves_the_menu(self):
+        """آزمون: «deleted page leaves the menu»"""
         p = self.project('pb6')
         a = Page.objects.create(project=p, title='ا', slug='', kind='home')
         b = Page.objects.create(project=p, title='ب', slug='b')
@@ -839,6 +951,7 @@ print('LOGO_OK')
         self.assertNotIn('/b/', ctxfile)
 
     def test_seed_records(self):
+        """آزمون: «seed records»"""
         p = self.project('pb7', shop=True)
         m = Model.objects.get(app__project=p, name='Product')
         r = self.c.post(API % p.slug + 'models/%d/seed/' % m.pk, {}, format='json')
@@ -854,14 +967,26 @@ class MockProvider:
     """جای مدلِ واقعی: اعتبارِ MetisAI تمام است (402)، پس مسیرِ AI با پاسخِ ساختگی سنجیده می‌شود."""
 
     def __init__(self, fn):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.fn = fn
 
     def complete(self, system, user, json_mode=True):
+        """تابعِ کمکیِ آزمون: تکمیل (متدِ «complete»)"""
         return json.dumps(self.fn(json.loads(user)), ensure_ascii=False)
 
 
 class AiInteropTests(Base):
+    """کلاسِ «AiInteropTests»
+
+    متدها: setup_page, run_ai, bootstrap, test_ai_edit_proposal_apply_then_editable_then_revert,
+    test_ai_replaces_everything_nothing_is_lost,
+    test_unpublished_draft_is_kept_when_ai_changes_the_page,
+    test_conflict_when_user_publishes_after_the_proposal, test_ai_shared_edit_and_theme,
+    test_generate_frontend_with_mock_provider_keeps_page_editable,
+    test_roundtrip_check_warns_for_code_mode.
+    """
     def setup_page(self):
+        """تابعِ کمکیِ آزمون: آماده‌سازیِ «page»"""
         p = self.project('ai%d' % Project.objects.count())
         pg = Page.objects.create(project=p, title='ص', slug='x')
         doc = self.doc(clean.new_block('hero', title='عنوانِ قدیمی'), clean.new_block('features'))
@@ -871,6 +996,7 @@ class AiInteropTests(Base):
         return p, pg
 
     def run_ai(self, pg, fn, instruction='عوض کن'):
+        """تابعِ کمکیِ آزمون: اجرایِ «ai»"""
         with mock.patch('apps.ai_engine.services.get_provider', return_value=MockProvider(fn)):
             prop = ai.edit_page(pg, instruction)
         prop.refresh_from_db()
@@ -878,13 +1004,16 @@ class AiInteropTests(Base):
         return prop
 
     def bootstrap(self, p, pg):
+        """تابعِ کمکیِ آزمون: تابعِ «bootstrap»"""
         return self.c.get(API % p.slug + 'bootstrap/', {'target': 'page', 'page': pg.pk}).json()
 
     def test_ai_edit_proposal_apply_then_editable_then_revert(self):
+        """آزمون: «ai edit proposal apply then editable then revert»"""
         p, pg = self.setup_page()
         seen = {}
 
         def fn(req):
+            """تابعِ کمکیِ آزمون: تابعِ «fn»"""
             seen.update(req)
             return {'summary': 'x', 'body_html': req['current_body'].replace('عنوانِ قدیمی', 'عنوانِ AI'), 'css': None}
         prop = self.run_ai(pg, fn)
@@ -909,6 +1038,7 @@ class AiInteropTests(Base):
         self.assertIn('برگشته', data['notice'])
 
     def test_ai_replaces_everything_nothing_is_lost(self):
+        """آزمون: «ai replaces everything nothing is lost»"""
         p, pg = self.setup_page()
         new_html = '<div class="weird"><custom-tag>تگِ ناشناخته</custom-tag></div>{% for p in products %}<b>{{ p.name }}</b>{% endfor %}'
         prop = self.run_ai(pg, lambda r: {'summary': 'x', 'body_html': new_html, 'css': '.weird{color:red}'})
@@ -930,6 +1060,7 @@ class AiInteropTests(Base):
         self.assertIn('.weird{color:red}', pg.css)
 
     def test_unpublished_draft_is_kept_when_ai_changes_the_page(self):
+        """آزمون: «unpublished draft is kept when ai changes the page»"""
         p, pg = self.setup_page()
         data = self.bootstrap(p, pg)
         doc = data['doc']
@@ -945,6 +1076,7 @@ class AiInteropTests(Base):
         self.assertIn('پیش‌نویسِ من', json.dumps(design.versions.filter(kind='draft').first().doc, ensure_ascii=False))
 
     def test_conflict_when_user_publishes_after_the_proposal(self):
+        """آزمون: «conflict when user publishes after the proposal»"""
         p, pg = self.setup_page()
         prop = self.run_ai(pg, lambda r: {'summary': 'x', 'body_html': r['current_body'] + '<p>افزوده</p>', 'css': None})
         doc = self.bootstrap(p, pg)['doc']
@@ -957,6 +1089,7 @@ class AiInteropTests(Base):
         self.assertNotIn('افزوده', pg.body_html)
 
     def test_ai_shared_edit_and_theme(self):
+        """آزمون: «ai shared edit and theme»"""
         p, pg = self.setup_page()
         with mock.patch('apps.ai_engine.services.get_provider', return_value=MockProvider(lambda r: {'summary': 'x', 'css': ':root { --brand: #00ff00; }'})):
             prop = ai.edit_shared(p, 'base_css', 'سبز کن')
@@ -969,6 +1102,7 @@ class AiInteropTests(Base):
         self.assertIn('.nb-hero', css)
 
     def test_generate_frontend_with_mock_provider_keeps_page_editable(self):
+        """آزمون: «generate frontend with mock provider keeps page editable»"""
         from apps.ai_engine.providers import MockProvider as Real
         p, pg = self.setup_page()
         with mock.patch('apps.ai_engine.services.get_provider', return_value=Real(ai.AiSettings.get())):
@@ -981,6 +1115,7 @@ class AiInteropTests(Base):
         self.assertTrue(self.c.get(API % p.slug + 'bootstrap/', {'target': 'header'}).json()['doc']['blocks'])
 
     def test_roundtrip_check_warns_for_code_mode(self):
+        """آزمون: «roundtrip check warns for code mode»"""
         p, pg = self.setup_page()
         url = API % p.slug + 'pages/%d/roundtrip-check/' % pg.pk
         same = self.c.post(url, {'body_html': pg.body_html, 'css': pg.css}, format='json').json()
@@ -997,6 +1132,7 @@ class ExistingFlowsTests(Base):
     S = '/api/v1/studio/projects/'
 
     def test_shop_flow_with_code_mode(self):
+        """آزمون: «shop flow with code mode»"""
         r = self.c.post('/api/v1/studio/projects/', {'name': 'فروشگاه', 'scaffold': True}, format='json')
         self.assertEqual(r.status_code, 201, r.content)
         slug = r.json()['project']['slug']
@@ -1022,6 +1158,7 @@ class ExistingFlowsTests(Base):
         self.assertEqual(self.c.delete(self.S + slug + '/').status_code, 200)
 
     def test_backend_crud_then_ai_mock_on_code_page(self):
+        """آزمون: «backend crud then ai mock on code page»"""
         p = self.project('ef2')
         app = self.c.post(self.S + 'ef2/apps/', {'name': 'blog', 'url_prefix': 'blog/'}, format='json').json()['app']
         m = self.c.post(self.S + 'ef2/models/', {'app': app['id'], 'name': 'Post', 'starter': True}, format='json').json()['model']
@@ -1040,6 +1177,7 @@ class ExistingFlowsTests(Base):
         self.assertFalse(Design.objects.filter(project=p).exists())
 
     def test_imported_project_code_flow(self):
+        """آزمون: «imported project code flow»"""
         golden_cases.case_imported()
         p = Project.objects.get(slug='golden-imported')
         self.assertTrue(p.is_imported)
@@ -1050,6 +1188,7 @@ class ExistingFlowsTests(Base):
         self.assertEqual(self.c.post(self.S + p.slug + '/build/', {}, format='json').status_code, 200)
 
     def test_generated_project_runs_with_its_own_python(self):
+        """آزمون: «generated project runs with its own python»"""
         p = self.project('ef4', shop=True)
         services.generate(p, 'x')
         r = subprocess.run([envs.python_for(p), 'manage.py', 'check'], cwd=str(p.path), env=services._env(p), capture_output=True, text=True, timeout=120)

@@ -29,17 +29,21 @@ CASES = [
 
 @unittest.skipUnless(os.path.isfile(PHONES), "the site's phones.py is not next to this folder (a node install)")
 class SameAsTheSite(unittest.TestCase):
+    """مجموعه آزمون‌های «SameAsTheSite» (2 تست)"""
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌بارهٔ کلاسِ آزمون"""
         spec = importlib.util.spec_from_file_location("fa_phones_for_test", PHONES)
         cls.P = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(cls.P)
 
     def test_reconcile_is_identical(self):
+        """آزمون: «reconcile is identical»"""
         for ours, native in CASES:
             self.assertEqual(W.reconcile_ipa(ours, native), self.P.reconcile_ipa(ours, native), (ours, native))
 
     def test_helpers_are_identical(self):
+        """آزمون: «helpers are identical»"""
         for ours, native in CASES:
             self.assertEqual(W.ipa_stress_index(native), self.P.ipa_stress_index(native))
             self.assertEqual(W.with_stress_like(ours, native), self.P.with_stress_like(ours, native))
@@ -47,14 +51,18 @@ class SameAsTheSite(unittest.TestCase):
 
 
 class Pieces(unittest.TestCase):
+    """مجموعه آزمون‌های «Pieces» (3 تست)"""
     def test_a_plain_piece_is_the_voices_own(self):
+        """آزمون: «a plain piece is the voices own»"""
         self.assertEqual(W.resolve_piece("کتاب", lambda w: "ketˈɑb"), "ketˈɑb")
 
     def test_a_lexicon_piece_is_reconciled(self):
+        """آزمون: «a lexicon piece is reconciled»"""
         self.assertEqual(W.resolve_piece("کشتی|kuːʃti", lambda w: "keʃtˈi"), "kuːʃtˈi")
         self.assertEqual(W.resolve_piece("برنامه|barnɑme", lambda w: "barnˈɑmeː"), "barnˈɑmeː")
 
     def test_the_piece_regex(self):
+        """آزمون: «the piece regex»"""
         m = W.NATIVE.findall("a{{کتاب|ketɑb}}je b{{x}}")
         self.assertEqual(m, ["کتاب|ketɑb", "x"])
 

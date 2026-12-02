@@ -1,4 +1,6 @@
-"""The guard: the six validations every outgoing message must pass, at approval time and again right before every send.
+"""نگهبان: شش اعتبارسنجیِ لازم برای هر پیامِ خروجی؛ هم هنگامِ تأیید و هم درست پیش از هر ارسال.
+
+The guard: the six validations every outgoing message must pass, at approval time and again right before every send.
 
     1 contact eligibility          a recipient and a plan whose verdict is "ok" (a form that may be submitted / a valid e-mail
                                    address and a mail account / a mobile number, a short enough text and a paired phone)
@@ -80,11 +82,16 @@ APPROVE, SEND = "approve", "send"
 
 @dataclass(frozen=True)
 class GuardResult:
+    """ساختارِ دادهٔ «GuardResult» (dataclass)"""
     ok: bool
     code: str = ""
     text: str = ""
 
     def __iter__(self):  # (ok, code, text) unpacking
+        """پیمایش روی عناصر — یادداشتِ کد: (ok, code, text) unpacking
+
+        خروجی: iter(…).
+        """
         return iter((self.ok, self.code, self.text))
 
 
@@ -92,6 +99,10 @@ OK = GuardResult(True)
 
 
 def _fail(code: str, text: str | None = None) -> GuardResult:
+    """تابعِ «fail»
+
+    ورودی: code, text=None؛ خروجی: GuardResult.
+    """
     return GuardResult(False, code, text or TEXTS[code])
 
 
@@ -111,6 +122,12 @@ def contacted_elsewhere(item: OutreachItem) -> bool:
 
 
 def domain_contacted(item: OutreachItem) -> bool:
+    """تابعِ «domain contacted»
+
+    ورودی: item؛ خروجی: bool.
+    مدل‌ها ⇐ خواندن: OutreachItem.
+    فراخوانی‌شده از: همین فایل: check_item.
+    """
     if not item.domain:
         return False
     return (

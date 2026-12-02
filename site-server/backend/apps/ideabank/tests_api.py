@@ -22,7 +22,9 @@ User = get_user_model()
 
 
 class ApiBase(TestCase):
+    """مجموعه آزمون‌های «ApiBase» (0 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.owner = User.objects.create_user("ib-owner", password="x")
         self.store = Store.objects.create(owner=self.owner, name="چغر", business_type="نرم‌افزار برای مربیان ورزشی",
                                           target_audience="مربی‌های باشگاه و مربی‌های شخصی که برنامه می‌نویسند؛ و ورزشکاران.")
@@ -32,6 +34,7 @@ class ApiBase(TestCase):
         self.base = f"/api/v1/stores/{self.store.pk}/ideas"
 
     def client_for(self, role: str, name: str):
+        """تابعِ کمکیِ آزمون: تابعِ «client for»"""
         u = User.objects.create_user(name, password="x")
         Membership.objects.create(store=self.store, user=u, role=role)
         c = APIClient()
@@ -40,7 +43,13 @@ class ApiBase(TestCase):
 
 
 class ListTests(ApiBase):
+    """کلاسِ «ListTests»
+
+    متدها: test_list_has_everything_the_page_needs, test_product_fills_the_placeholder,
+    test_filters, test_random.
+    """
     def test_list_has_everything_the_page_needs(self):
+        """آزمون: «list has everything the page needs»"""
         r = self.api.get(f"{self.base}/")
         self.assertEqual(r.status_code, 200, r.content)
         b = r.json()
@@ -59,6 +68,7 @@ class ListTests(ApiBase):
             self.assertIn(k, first)
 
     def test_product_fills_the_placeholder(self):
+        """آزمون: «product fills the placeholder»"""
         a = self.api.get(f"{self.base}/?q=معرفیِ محصول در یک ریل").json()["ideas"][0]
         self.assertIn("محصول", a["filled"]["title"])
         self.assertNotIn("{", a["filled"]["title"])
@@ -67,6 +77,7 @@ class ListTests(ApiBase):
         self.assertTrue(all("{" not in i["filled"]["title"] for i in b))
 
     def test_filters(self):
+        """آزمون: «filters»"""
         self.assertTrue(all(i["category"] == "occasion" for i in self.api.get(f"{self.base}/?category=occasion").json()["ideas"]))
         self.assertTrue(all(i["format"] == "reel" for i in self.api.get(f"{self.base}/?fmt=reel").json()["ideas"]))
         self.assertTrue(all(i["slots"] for i in self.api.get(f"{self.base}/?needs_data=1").json()["ideas"]))
@@ -75,13 +86,21 @@ class ListTests(ApiBase):
         self.assertEqual(self.api.get(f"{self.base}/?source=builtin").json()["shown"], len(BUILTIN_IDEAS))
 
     def test_random(self):
+        """آزمون: «random»"""
         r = self.api.get(f"{self.base}/random/?category=offer")
         self.assertEqual((r.status_code, r.json()["category"]), (200, "offer"))
         self.assertEqual(self.api.get(f"{self.base}/random/?category=zzz").status_code, 404)
 
 
 class WriteTests(ApiBase):
+    """کلاسِ «WriteTests»
+
+    متدها: test_create_edit_copy_delete, test_marks_are_per_store,
+    test_generate_with_ai_off_gives_formula_ideas_and_saves_them,
+    test_generate_preview_does_not_save_and_validates.
+    """
     def test_create_edit_copy_delete(self):
+        """آزمون: «create edit copy delete»"""
         r = self.api.post(f"{self.base}/", {"title": "ایدهٔ من", "logline": "یک توضیح", "category": "engage", "format": "story"}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
         key = r.json()["key"]
@@ -97,6 +116,7 @@ class WriteTests(ApiBase):
         self.assertEqual(self.api.post(f"{self.base}/", {"title": "فقط عنوان"}, format="json").status_code, 400)
 
     def test_marks_are_per_store(self):
+        """آزمون: «marks are per store»"""
         other_owner = User.objects.create_user("ib-owner2", password="x")
         other = Store.objects.create(owner=other_owner, name="دیگر")
         r = self.api.post(f"{self.base}/tips_mistake/mark/", {"favorite": True}, format="json")
@@ -115,6 +135,7 @@ class WriteTests(ApiBase):
         self.assertEqual(c.get(f"/api/v1/stores/{other.pk}/ideas/tips_mistake/").json()["favorite"], False)
 
     def test_generate_with_ai_off_gives_formula_ideas_and_saves_them(self):
+        """آزمون: «generate with ai off gives formula ideas and saves them»"""
         r = self.api.post(f"{self.base}/generate/", {"topic": "برنامهٔ ورزشی", "count": 5, "product": self.product.pk,
                                                       "facts": ["با چغر چغر تر شو"]}, format="json")
         self.assertEqual(r.status_code, 200, r.content)
@@ -130,6 +151,7 @@ class WriteTests(ApiBase):
         self.assertFalse({i["title"] for i in again["ideas"]} & {i["title"] for i in b["ideas"]})
 
     def test_generate_preview_does_not_save_and_validates(self):
+        """آزمون: «generate preview does not save and validates»"""
         r = self.api.post(f"{self.base}/generate/", {"topic": "قهوه", "count": 3, "ai": False, "save": False}, format="json")
         self.assertEqual((r.status_code, r.json()["via"]), (200, "formula"))
         self.assertEqual(StoreIdea.objects.count(), 0)
@@ -140,7 +162,20 @@ class WriteTests(ApiBase):
 
 
 class StartTests(ApiBase):
+    """کلاسِ «StartTests»
+
+    متدها: test_studio_handoff_carries_a_ready_brief_and_the_right_tab,
+    test_thumbnail_handoff_maps_the_format_and_the_channel,
+    test_calendar_handoff_creates_a_planned_content_task,
+    test_calendar_refuses_a_date_in_the_past_but_accepts_today,
+    test_real_chagher_products_make_whole_titles_in_the_cards_and_the_hand_offs,
+    test_calendar_by_product_makes_one_content_plan_campaign,
+    test_occasion_idea_defaults_to_the_date_of_the_occasion,
+    test_calendar_needs_a_campaign_or_a_product_and_real_ones,
+    test_slots_are_reported_so_the_page_can_warn.
+    """
     def test_studio_handoff_carries_a_ready_brief_and_the_right_tab(self):
+        """آزمون: «studio handoff carries a ready brief and the right tab»"""
         r = self.api.post(f"{self.base}/tips_mistake/start/", {"target": "studio", "product": self.product.pk}, format="json")
         self.assertEqual(r.status_code, 200, r.content)
         b = r.json()
@@ -157,6 +192,7 @@ class StartTests(ApiBase):
         self.assertEqual(IdeaUse.objects.filter(store=self.store, target="studio").count(), 2)
 
     def test_thumbnail_handoff_maps_the_format_and_the_channel(self):
+        """آزمون: «thumbnail handoff maps the format and the channel»"""
         b = self.api.post(f"{self.base}/tips_mistake/start/", {"target": "thumbnail"}, format="json").json()
         self.assertEqual((b["format"], b["kicker"]), ("story", "آموزش و نکتهٔ کاربردی"))
         self.assertEqual(b["title"], "اگر محصول را این‌طور به کار می‌بری")                    # قلاب (تا اولین «،») عنوانِ تامنیل است
@@ -172,6 +208,7 @@ class StartTests(ApiBase):
         self.assertEqual(self.api.post(f"{self.base}/{t['key']}/start/", {"target": "thumbnail"}, format="json").json()["format"], "telegram")
 
     def test_calendar_handoff_creates_a_planned_content_task(self):
+        """آزمون: «calendar handoff creates a planned content task»"""
         camp = Campaign.objects.create(store=self.store, product=self.product, name="کمپینِ نمونه")
         day = (timezone.localdate() + dt.timedelta(days=20)).isoformat()
         r = self.api.post(f"{self.base}/tips_mistake/start/", {"target": "calendar", "campaign": camp.pk, "due": day}, format="json")
@@ -187,6 +224,7 @@ class StartTests(ApiBase):
         self.assertEqual(IdeaUse.objects.get(store=self.store, target="calendar").task_id, task.pk)
 
     def test_calendar_refuses_a_date_in_the_past_but_accepts_today(self):
+        """آزمون: «calendar refuses a date in the past but accepts today»"""
         camp = Campaign.objects.create(store=self.store, product=self.product, name="کمپینِ نمونه")
         url = f"{self.base}/tips_mistake/start/"
         past = self.api.post(url, {"target": "calendar", "campaign": camp.pk, "due": "2020-01-01"}, format="json")
@@ -203,6 +241,7 @@ class StartTests(ApiBase):
         self.assertEqual(self.api.post(url, {"target": "calendar", "campaign": camp.pk, "due": today}, format="json").status_code, 201)
 
     def test_real_chagher_products_make_whole_titles_in_the_cards_and_the_hand_offs(self):
+        """آزمون: «real chagher products make whole titles in the cards and the hand offs»"""
         from . import fill
         from .tests_bank import CHAGHER_PRODUCTS
 
@@ -227,6 +266,7 @@ class StartTests(ApiBase):
             self.assertTrue(fill.balanced(brief["brief"]), brief["brief"])
 
     def test_calendar_by_product_makes_one_content_plan_campaign(self):
+        """آزمون: «calendar by product makes one content plan campaign»"""
         for key in ("tips_mistake", "tips_howto"):
             r = self.api.post(f"{self.base}/{key}/start/", {"target": "calendar", "product": self.product.pk}, format="json")
             self.assertEqual(r.status_code, 201, r.content)
@@ -236,12 +276,14 @@ class StartTests(ApiBase):
         self.assertEqual(timezone.localtime(CampaignTask.objects.first().due_at).date(), tomorrow)
 
     def test_occasion_idea_defaults_to_the_date_of_the_occasion(self):
+        """آزمون: «occasion idea defaults to the date of the occasion»"""
         r = self.api.post(f"{self.base}/occasion_yalda/start/", {"target": "calendar", "product": self.product.pk}, format="json").json()
         task = CampaignTask.objects.get(pk=r["task_id"])
         info = bank.get_idea(self.store, "occasion_yalda")["occasion_next"]
         self.assertEqual(timezone.localtime(task.due_at).date().isoformat(), info["date"])
 
     def test_calendar_needs_a_campaign_or_a_product_and_real_ones(self):
+        """آزمون: «calendar needs a campaign or a product and real ones»"""
         self.assertEqual(self.api.post(f"{self.base}/tips_mistake/start/", {"target": "calendar"}, format="json").status_code, 400)
         self.assertEqual(self.api.post(f"{self.base}/tips_mistake/start/", {"target": "calendar", "campaign": 99999}, format="json").status_code, 404)
         other = Store.objects.create(owner=User.objects.create_user("ib-x", password="x"), name="x")
@@ -252,13 +294,19 @@ class StartTests(ApiBase):
         self.assertEqual(self.api.post(f"{self.base}/no_such/start/", {"target": "studio"}, format="json").status_code, 404)
 
     def test_slots_are_reported_so_the_page_can_warn(self):
+        """آزمون: «slots are reported so the page can warn»"""
         b = self.api.post(f"{self.base}/offer_weekly/start/", {"target": "studio"}, format="json").json()
         self.assertTrue(b["needs_data"])
         self.assertIn("[", b["brief"])
 
 
 class TrendSaveTests(ApiBase):
+    """کلاسِ «TrendSaveTests»
+
+    متدها: test_save_a_trend_idea, test_save_an_instagram_topic_after_its_brief.
+    """
     def test_save_a_trend_idea(self):
+        """آزمون: «save a trend idea»"""
         trend = Trend.objects.create(title="تمرین در خانه", region="IR")
         ti = TrendIdea.objects.create(store=self.store, trend=trend, product=self.product, kind="VIDEO", idea="یک ریلِ کوتاه از تمرینِ بدونِ وسیله بسازید.\n\nمراحل:\n• قلاب\n• نمایش",
                                       why="چون مخاطبِ شما در خانه تمرین می‌کند.", hook="در خانه هم می‌شود تمرین کرد")
@@ -274,6 +322,7 @@ class TrendSaveTests(ApiBase):
         self.assertEqual(self.api.post(f"{self.base}/from-trend/", {"trend_idea": 99999}, format="json").status_code, 404)
 
     def test_save_an_instagram_topic_after_its_brief(self):
+        """آزمون: «save an instagram topic after its brief»"""
         cl = IgTrendCluster.objects.create(store=self.store, key="abc", label="تمرین در خانه · #تمرین", fmt="reel")
         self.assertEqual(self.api.post(f"{self.base}/from-trend/", {"cluster": cl.pk}, format="json").status_code, 409)       # هنوز «ایده بساز» نزده
         cl.brief = {"hook": "این تمرین را در خانه امتحان کن", "idea": "یک ریلِ کوتاه از یک تمرینِ ساده در خانه.", "outline": ["قلاب", "نمایشِ عملی"],
@@ -287,22 +336,31 @@ class TrendSaveTests(ApiBase):
 
 
 class AccessTests(ApiBase):
+    """کلاسِ «AccessTests»
+
+    متدها: test_stranger_gets_404, test_anonymous_is_refused, test_viewer_reads_but_cannot_write,
+    test_content_manager_can_play_but_cannot_plan_the_calendar.
+    """
     def test_stranger_gets_404(self):
+        """آزمون: «stranger gets 404»"""
         c = APIClient()
         c.force_authenticate(User.objects.create_user("stranger", password="x"))
         self.assertEqual(c.get(f"{self.base}/").status_code, 404)
         self.assertEqual(c.post(f"{self.base}/generate/", {}, format="json").status_code, 404)
 
     def test_anonymous_is_refused(self):
+        """آزمون: «anonymous is refused»"""
         self.assertIn(APIClient().get(f"{self.base}/").status_code, (401, 403))
 
     def test_viewer_reads_but_cannot_write(self):
+        """آزمون: «viewer reads but cannot write»"""
         v = self.client_for("VIEWER", "ib-viewer")
         self.assertEqual(v.get(f"{self.base}/").status_code, 200)
         self.assertEqual(v.post(f"{self.base}/generate/", {"topic": "x"}, format="json").status_code, 403)
         self.assertEqual(v.post(f"{self.base}/tips_mistake/mark/", {"favorite": True}, format="json").status_code, 403)
 
     def test_content_manager_can_play_but_cannot_plan_the_calendar(self):
+        """آزمون: «content manager can play but cannot plan the calendar»"""
         m = self.client_for("CONTENT", "ib-content")
         self.assertEqual(m.post(f"{self.base}/tips_mistake/mark/", {"favorite": True}, format="json").status_code, 200)
         self.assertEqual(m.post(f"{self.base}/tips_mistake/start/", {"target": "studio"}, format="json").status_code, 200)

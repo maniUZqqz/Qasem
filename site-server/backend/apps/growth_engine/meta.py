@@ -1,4 +1,6 @@
-"""GET /growth/meta/ - the vocabulary and limits the front end needs, from one source of truth."""
+"""GET /growth/meta/: واژگان و محدودیت‌هایی که فرانت لازم دارد، از یک منبعِ واحد.
+
+GET /growth/meta/ - the vocabulary and limits the front end needs, from one source of truth."""
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -9,9 +11,20 @@ from .leads.serializers import choices_payload
 
 
 class MetaView(APIView):
+    """ViewSet/APIِ «MetaView»
+
+    متدها: get.
+    مسیر: GET /api/v1/growth/meta/.
+    permission_classes = [IsGrowthStaff].
+    """
     permission_classes = [IsGrowthStaff]
 
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/meta/.
+        ورودی: request؛ خروجی: Response(…).
+        """
         return Response(
             {
                 **choices_payload(),

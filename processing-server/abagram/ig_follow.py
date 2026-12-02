@@ -1,4 +1,6 @@
-"""Reading who follows a person and whom a person follows, with the signed-in browser. A mixin for LoginJob.
+"""خواندنِ «چه کسی او را دنبال می‌کند» و «او چه کسانی را»؛ mixin برای LoginJob.
+
+Reading who follows a person and whom a person follows, with the signed-in browser. A mixin for LoginJob.
 The profile page is opened once, the "followers" / "following" link is clicked like a hand would, and the list is scrolled in
 small steps; the people come from Instagram's own replies to that (never from the dialog's text). Pages of twelve, paced and
 counted against the budget, within the limits he set; Instagram itself cuts the lists of big accounts short and says so."""
@@ -53,11 +55,21 @@ JS_LIST_PANE = r"""() => {
 
 
 def now_iso():
+    """تابعِ «now iso»
+
+    خروجی: isoformat(…).
+    """
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 class FollowReader:
+    """خواندنِ فهرستِ دنبال‌کننده/دنبال‌شونده در LoginJob.
+
+    متدها: _reset_follow, _grab_follow, _new_page, _wait_stats, _follow, _read_list,
+    _explain_refusal, _wheel, _wheel_list, _close_list (+1).
+    """
     def _reset_follow(self):
+        """بازنشانیِ «follow»"""
         self._lists = []    # replies to the list requests, in the order they arrived: {'which', 'id', 'text'}
         self._refused = []  # list requests Instagram answered with an error: {'which', 'status', 'text'}
         self._failed = []   # list requests that never got an answer (the line dropped, the proxy refused): 'reason'
@@ -96,6 +108,11 @@ class FollowReader:
         return None
 
     async def _wait_stats(self):
+        """انتظارِ «stats»
+
+        خروجی: stats.
+        فراخوانی‌شده از: متدهای همین کلاس: _follow.
+        """
         loop, stats = asyncio.get_event_loop(), {}
         end = loop.time() + STATS_WAIT
         while loop.time() < end:
@@ -255,6 +272,10 @@ class FollowReader:
         return None
 
     async def _close_list(self):
+        """بستنِ «list»
+
+        فراخوانی‌شده از: متدهای همین کلاس: _read_list.
+        """
         await self._page.keyboard.press("Escape")
         await asyncio.sleep(0.8)
         if await self._page.locator("div[role=dialog]").count():

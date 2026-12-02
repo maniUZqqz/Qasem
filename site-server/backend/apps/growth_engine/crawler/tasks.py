@@ -1,4 +1,6 @@
-"""Celery tasks of the finder: run a crawl, and the once-in-a-while ``tick`` that keeps everything moving by itself.
+"""تسک‌های Celeryِ یابنده: اجرای خزش و «tick» دوره‌ای که همه‌چیز را خودکار پیش می‌برد.
+
+Celery tasks of the finder: run a crawl, and the once-in-a-while ``tick`` that keeps everything moving by itself.
 
 ``tick`` (Celery beat, every 5 minutes) does five small things, so that nothing depends on a person clicking:
   1. starts the missions whose schedule says it is time (weekly, daily ...),
@@ -40,6 +42,13 @@ def enqueue_run(run_id: int) -> None:
 
 @shared_task(name="apps.growth_engine.crawler.tasks.tick", ignore_result=True)
 def tick() -> dict:
+    """تسکِ دوره‌ایِ خزنده (هر ۵ دقیقه): اجراهای سررسیده را صف می‌کند و وضعیتِ اجراها را پایش می‌کند.
+
+    خروجی: dict.
+    مدل‌ها ⇐ خواندن: CrawlTask؛ نوشتن: CrawlRun.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: enqueue_run.
+    """
     from django.conf import settings
 
     from .engine import fetch, runner

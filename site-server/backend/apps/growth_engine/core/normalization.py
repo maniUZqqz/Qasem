@@ -1,4 +1,7 @@
-"""Pure normalisation helpers for the Growth Engine (no Django, no I/O).
+"""توابعِ خالصِ یکدست‌سازیِ داده (نشانی، تلفن، ایمیل، اینستاگرام، متن، کشور) بدونِ Django و بدونِ
+I/O.
+
+Pure normalisation helpers for the Growth Engine (no Django, no I/O).
 
 Everything that decides "are these two leads the same business?" goes through
 this file, so the rules live in exactly one place and are testable without a
@@ -33,6 +36,10 @@ class NormalizationError(ValueError):
     """A value that cannot be turned into a clean identifier."""
 
     def __init__(self, code: str, message: str):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: code, message.
+        """
         super().__init__(message)
         self.code = code
         self.message = message
@@ -121,6 +128,10 @@ _HOST_LABEL = re.compile(r"^(?!-)[a-z0-9-]{1,63}(?<!-)$")
 
 @dataclass(frozen=True)
 class CleanUrl:
+    """ساختارِ دادهٔ «CleanUrl» (dataclass)
+
+    متدها: fetch_url.
+    """
     url: str  # canonical display URL (unicode host, no tracking, no fragment)
     host: str  # unicode host without a leading www.
     host_ascii: str  # punycode host without a leading www. (identity)
@@ -135,10 +146,23 @@ class CleanUrl:
 
 
 def _is_shared_platform(host_ascii: str) -> bool:
+    """بررسیِ اینکه «shared platform» (خروجی True/False)
+
+    ورودی: host_ascii؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: clean_url؛ فایل‌های دیگر:
+    growth_engine/crawler/engine/candidates.py, growth_engine/crawler/engine/sources/website.py,
+    growth_engine/extraction/services/crawler.py.
+    """
     return any(host_ascii == d or host_ascii.endswith("." + d) for d in SHARED_PLATFORM_DOMAINS)
 
 
 def _idna_host(host: str) -> str:
+    """تابعِ «idna host»
+
+    ورودی: host؛ خروجی: str.
+    خطا: NormalizationError.
+    فراخوانی‌شده از: همین فایل: clean_url, to_ascii_url, normalize_email.
+    """
     try:
         return host.encode("idna").decode("ascii").lower()
     except UnicodeError as exc:  # label too long, bad characters ...
@@ -146,6 +170,12 @@ def _idna_host(host: str) -> str:
 
 
 def _validate_host(host_ascii: str) -> None:
+    """اعتبارسنجیِ «host»
+
+    ورودی: host_ascii؛ خروجی: None.
+    خطا: NormalizationError.
+    فراخوانی‌شده از: همین فایل: clean_url.
+    """
     if not host_ascii or len(host_ascii) > 253:
         raise NormalizationError("invalid_url", "نام دامنه معتبر نیست.")
     try:
@@ -239,6 +269,7 @@ _IG_HANDLE = re.compile(r"^[a-z0-9._]{1,30}$")
 
 @dataclass(frozen=True)
 class InstagramRef:
+    """ساختارِ دادهٔ «InstagramRef» (dataclass)"""
     handle: str  # lower-case, no @
     url: str  # https://www.instagram.com/<handle>/
 
@@ -294,6 +325,7 @@ _EXTENSION = re.compile(r"(?:داخلی|ext\.?|extension|int\.?|x|#)\s*\d{1,6}\s
 
 @dataclass(frozen=True)
 class PhoneRef:
+    """ساختارِ دادهٔ «PhoneRef» (dataclass)"""
     normalized: str  # identity: 09121234567 / 02112345678 / +442071234567
     e164: str  # +989121234567
     kind: str  # mobile | landline | international
@@ -341,6 +373,13 @@ def normalize_phone(raw: str | None) -> PhoneRef:
 
 
 def _iranian(national: str, raw: str | None) -> PhoneRef:
+    """تابعِ «iranian»
+
+    ورودی: national, raw؛ خروجی: PhoneRef.
+    خطا: NormalizationError.
+    فراخوانی می‌کند: normalize_text.
+    فراخوانی‌شده از: همین فایل: normalize_phone.
+    """
     if _IR_MOBILE.match(national):
         return PhoneRef(normalized=national, e164="+98" + national[1:], kind="mobile")
     if _IR_LANDLINE.match(national):
@@ -464,4 +503,10 @@ def normalize_country(raw: str | None) -> str:
 
 
 def country_name_fa(code: str) -> str:
+    """تابعِ «country name fa»
+
+    ورودی: code؛ خروجی: str.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/outreach/services/rendering.py,
+    growth_engine/leads/serializers.py, growth_engine/knowledge/services/context.py.
+    """
     return COUNTRIES.get(code, (code, code))[0]

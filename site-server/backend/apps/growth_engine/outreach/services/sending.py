@@ -1,4 +1,6 @@
-"""The send job: submits APPROVED items, one at a time, at most once each, inside every limit.
+"""کارِ ارسال: موردهای تأییدشده را یکی‌یکی، حداکثر یک بار و درونِ همهٔ محدودیت‌ها می‌فرستد.
+
+The send job: submits APPROVED items, one at a time, at most once each, inside every limit.
 
 An item is sent through ITS channel: a contact form (POST, below), an e-mail (SMTP, ``channels/email.py``) or an SMS (queued for the
 paired phone, ``channels/sms.py``). Every channel goes through the same steps 1-4 and 6-8; step 5 (the fresh look at the target) is
@@ -67,6 +69,13 @@ def claim(item_id: int) -> bool:
 
 
 def claim_next(campaign_id: int, exclude_channels: set[str] | None = None) -> OutreachItem | None:
+    """برداشتنِ «next»
+
+    ورودی: campaign_id, exclude_channels=None؛ خروجی: OutreachItem | None.
+    مدل‌ها ⇐ خواندن: OutreachItem.
+    فراخوانی می‌کند: claim.
+    فراخوانی‌شده از: همین فایل: run_send؛ آزمون‌ها.
+    """
     queryset = OutreachItem.objects.filter(campaign_id=campaign_id, status=ItemStatus.APPROVED)
     if exclude_channels:
         queryset = queryset.exclude(channel__in=list(exclude_channels))
@@ -95,6 +104,12 @@ def stop_reason(job: OutreachJob) -> str:
 
 
 def _bump(job_id: int, **counters: int) -> None:
+    """افزایش (متدِ «bump»)
+
+    ورودی: job_id, **counters؛ خروجی: None.
+    مدل‌ها ⇐ نوشتن: OutreachJob.
+    اثر جانبی: نوشتن در دیتابیس.
+    """
     updates = {name: F(name) + n for name, n in counters.items()}
     OutreachJob.objects.filter(pk=job_id).update(processed_items=F("processed_items") + 1, heartbeat_at=timezone.now(), **updates)
 
@@ -118,6 +133,12 @@ def _release(item: OutreachItem, status: str, *, reason: str = "", text: str = "
 
 
 def _blocked(job: OutreachJob, item: OutreachItem, code: str, text: str, status: str, *, clear_approval: bool = False, plan=None) -> str:
+    """تابعِ «blocked»
+
+    ورودی: job, item, code, text, status, clear_approval=False, plan=None؛ خروجی: str.
+    فراخوانی می‌کند: _release, _bump.
+    فراخوانی‌شده از: همین فایل: _send_one, _send_form, _send_email, _send_sms.
+    """
     _release(item, status, reason=code, text=text, clear_approval=clear_approval, plan=plan)
     audit.log(
         AuditKind.SEND, job.created_by, f"ارسال برای لید {item.lead_id} انجام نشد: {text}",
@@ -194,6 +215,13 @@ def _record_simple(job: OutreachJob, item: OutreachItem, *, status: str, url: st
     """One transaction: the attempt, the item's new status, the lead's history, the audit entry, the job's counter."""
 
     def record() -> None:
+        """نتیجهٔ ساده‌ای (بدونِ HTTP) از یک تلاشِ ارسال را در تراکنش ثبت می‌کند.
+
+        خروجی: None.
+        مدل‌ها ⇐ نوشتن: SendAttempt، OutreachItem.
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: _bump.
+        """
         with transaction.atomic():
             SendAttempt.objects.create(
                 item=item, channel=item.channel, url=url[:500], method=method, payload=payload, status_code=0, response_snippet=snippet[:500],
@@ -270,6 +298,14 @@ def _send_sms(job: OutreachJob, item: OutreachItem) -> str:
 
 
 def _record_attempt(job: OutreachJob, item: OutreachItem, plan, result) -> str:
+    """نتیجهٔ تلاشِ ارسال را در تراکنش ثبت و شمارنده‌ها را به‌روز می‌کند.
+
+    ورودی: job, item, plan, result؛ خروجی: str.
+    مدل‌ها ⇐ نوشتن: SendAttempt، OutreachItem.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _redacted_payload, advance_lead, _bump.
+    فراخوانی‌شده از: همین فایل: _send_form.
+    """
     guess = heuristics.judge(result.status, result.text, outcome=result.outcome)
     snippet = heuristics.visible_text(result.text)
     accepted = result.outcome == sh.OK and 200 <= result.status < 400 and guess != SendAttempt.Guess.FAILURE
@@ -278,6 +314,13 @@ def _record_attempt(job: OutreachJob, item: OutreachItem, plan, result) -> str:
     payload = _redacted_payload(plan)
 
     def record() -> None:
+        """ثبت (متدِ «record»)
+
+        خروجی: None.
+        مدل‌ها ⇐ نوشتن: SendAttempt، OutreachItem.
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: _bump.
+        """
         with transaction.atomic():
             SendAttempt.objects.create(
                 item=item, channel=Channel.CONTACT_FORM, url=plan.action_url[:500], method="POST", payload=payload, status_code=result.status, response_snippet=snippet,
@@ -403,6 +446,12 @@ def _crashed(job: OutreachJob, item: OutreachItem, exc: Exception) -> str:
 
 
 def _more_to_send(job: OutreachJob, settings_obj: GrowthSettings, skip_channels: set[str] | None = None) -> bool:
+    """ارسالِ «more to»
+
+    ورودی: job, settings_obj, skip_channels=None؛ خروجی: bool.
+    مدل‌ها ⇐ خواندن: OutreachItem.
+    فراخوانی‌شده از: همین فایل: run_send.
+    """
     queryset = OutreachItem.objects.filter(campaign_id=job.campaign_id, status=ItemStatus.APPROVED)
     if skip_channels:
         queryset = queryset.exclude(channel__in=list(skip_channels))
@@ -436,6 +485,11 @@ def _spacing_wait(job: OutreachJob, seconds: float, sleep) -> bool:
 
 
 def _finish(job: OutreachJob, note: str) -> str:
+    """پایان (متدِ «finish»)
+
+    ورودی: job, note؛ خروجی: str.
+    اثر جانبی: نوشتن در دیتابیس.
+    """
     job.refresh_from_db()
     job.note = note[:400]
     job.save(update_fields=["note"])
@@ -449,6 +503,11 @@ def _finish(job: OutreachJob, note: str) -> str:
 
 
 def _stop(job: OutreachJob, reason: str) -> str:
+    """توقف (متدِ «stop»)
+
+    ورودی: job, reason؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: run_send.
+    """
     job.refresh_from_db()
     job.mark_finished(OutreachJob.Status.CANCELLED, reason)
     return job.status
@@ -458,6 +517,12 @@ def _stop(job: OutreachJob, reason: str) -> str:
 
 
 def request_cancel(job: OutreachJob) -> OutreachJob:
+    """درخواستِ «cancel»
+
+    ورودی: job؛ خروجی: OutreachJob.
+    مدل‌ها ⇐ نوشتن: OutreachJob.
+    اثر جانبی: نوشتن در دیتابیس.
+    """
     if job.is_finished:
         return job
     if job.status == OutreachJob.Status.QUEUED:
@@ -471,6 +536,10 @@ def request_cancel(job: OutreachJob) -> OutreachJob:
 
 
 def can_resume(job: OutreachJob) -> bool:
+    """بررسیِ امکانِ «resume» (خروجی True/False)
+
+    ورودی: job؛ خروجی: bool.
+    """
     return job.status == OutreachJob.Status.FAILED or job.is_stalled
 
 

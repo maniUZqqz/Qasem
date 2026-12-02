@@ -1,4 +1,6 @@
-"""Writing to the lead's history. Every change to a lead goes through here."""
+"""نوشتنِ تاریخچهٔ سرنخ؛ هر تغییرِ سرنخ از اینجا می‌گذرد.
+
+Writing to the lead's history. Every change to a lead goes through here."""
 from __future__ import annotations
 
 from collections.abc import Iterable
@@ -7,12 +9,26 @@ from ..models import Lead, LeadActivity
 
 
 def _actor_id(actor) -> int | None:
+    """شناسهٔ «actor»
+
+    ورودی: actor؛ خروجی: int | None.
+    فراخوانی‌شده از: همین فایل: log_activity, log_activities.
+    """
     return getattr(actor, "pk", None) if actor is not None and getattr(actor, "is_authenticated", True) else None
 
 
 def log_activity(
     lead: Lead, kind: str, *, actor=None, summary: str = "", data: dict | None = None, source_ref: str = ""
 ) -> LeadActivity:
+    """لاگِ «activity»
+
+    ورودی: lead, kind, actor=None, summary='', data=None, source_ref=''؛ خروجی: LeadActivity.
+    مدل‌ها ⇐ نوشتن: LeadActivity.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _actor_id.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/outreach/services/manual.py,
+    growth_engine/outreach/services/sending.py, growth_engine/outreach/channels/sms.py (+8).
+    """
     return LeadActivity.objects.create(
         lead=lead, kind=kind, actor_id=_actor_id(actor), summary=summary[:300], data=data or {}, source_ref=source_ref[:255]
     )

@@ -14,6 +14,10 @@ SHORT_LEN = 140
 
 
 def _short(p) -> str:
+    """تابعِ «short»
+
+    ورودی: p؛ خروجی: str.
+    """
     s = (p.short_description or "").strip()
     if s:
         return typeset.clean_text(s, 300)
@@ -50,6 +54,10 @@ def snapshot(store, ids: list[int] | None = None, *, only_available: bool = True
 
 
 def by_id(items: list[dict]) -> dict[int, dict]:
+    """شناسهٔ «by»
+
+    ورودی: items؛ خروجی: dict[int, dict].
+    """
     return {int(p["id"]): p for p in items}
 
 

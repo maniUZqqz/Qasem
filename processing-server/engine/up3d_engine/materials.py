@@ -16,6 +16,10 @@ TEXTURE_ROOTS = []
 
 
 def _new(name):
+    """ایجاد (متدِ «new»)
+
+    ورودی: name؛ خروجی: tuple(3).
+    """
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
@@ -24,6 +28,10 @@ def _new(name):
 
 
 def _node(nt, kind, loc=(0, 0), **inputs):
+    """تابعِ «node»
+
+    ورودی: nt, kind, loc=(0, 0), **inputs؛ خروجی: n.
+    """
     n = nt.nodes.new(kind)
     n.location = loc
     for k, v in inputs.items():
@@ -43,6 +51,11 @@ def _sock(sockets, name, typ):
 
 
 def _bump(nt, p, height_socket, strength=0.1, distance=0.01):
+    """افزایش (متدِ «bump»)
+
+    ورودی: nt, p, height_socket, strength=0.1, distance=0.01؛ خروجی: b.
+    فراخوانی می‌کند: _node.
+    """
     b = _node(nt, 'ShaderNodeBump', (-250, -400), Strength=strength, Distance=distance)
     nt.links.new(height_socket, b.inputs['Height'])
     nt.links.new(b.outputs['Normal'], p.inputs['Normal'])
@@ -50,6 +63,10 @@ def _bump(nt, p, height_socket, strength=0.1, distance=0.01):
 
 
 def _cached(key, fn):
+    """تابعِ «cached»
+
+    ورودی: key, fn؛ خروجی: m.
+    """
     m = _CACHE.get(key)
     if m is None or m.name not in bpy.data.materials:
         m = fn()
@@ -66,6 +83,10 @@ def texture_set(tex_id, scale=1.0):
         files = {f.lower(): os.path.join(d, f) for f in os.listdir(d)}
 
         def find(*keys):
+            """یافتن (متدِ «find»)
+
+            ورودی: *keys؛ خروجی: None | path.
+            """
             for f, path in files.items():
                 if any(k in f for k in keys) and f.endswith(('.jpg', '.png', '.jpeg', '.exr', '.tif')):
                     return path
@@ -75,6 +96,11 @@ def texture_set(tex_id, scale=1.0):
             continue
 
         def make():
+            """ماده با مجموعهٔ بافت (Base Color و …) از روی شناسهٔ بافت می‌سازد.
+
+            خروجی: m | n.
+            فراخوانی می‌کند: _new, _node.
+            """
             m, nt, p = _new('tex:' + tex_id)
             tc = _node(nt, 'ShaderNodeTexCoord', (-1100, 0))
             mp = _node(nt, 'ShaderNodeMapping', (-900, 0))
@@ -82,6 +108,11 @@ def texture_set(tex_id, scale=1.0):
             nt.links.new(tc.outputs['UV'], mp.inputs['Vector'])
 
             def img(path, loc, non_color=False):
+                """تابعِ «img»
+
+                ورودی: path, loc, non_color=False؛ خروجی: n.
+                فراخوانی می‌کند: _node.
+                """
                 n = _node(nt, 'ShaderNodeTexImage', loc)
                 n.image = bpy.data.images.load(path, check_existing=True)
                 if non_color:
@@ -106,7 +137,18 @@ def texture_set(tex_id, scale=1.0):
 
 
 def plaster(color='#e8e1d8', rough=0.88, name='plaster'):
+    """تابعِ «plaster»
+
+    ورودی: color='#e8e1d8', rough=0.88, name='plaster'؛ خروجی: _cached(…) | m.
+    فراخوانی می‌کند: _cached, _new, _node, _bump.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/engine/up3d_engine/environments.py.
+    """
     def make():
+        """ساختن (متدِ «make»)
+
+        خروجی: m.
+        فراخوانی می‌کند: _new, _node, _bump.
+        """
         m, nt, p = _new(name)
         p.inputs['Base Color'].default_value = hex_to_linear(color)
         p.inputs['Roughness'].default_value = rough
@@ -117,7 +159,18 @@ def plaster(color='#e8e1d8', rough=0.88, name='plaster'):
 
 
 def concrete(color='#9a958e'):
+    """تابعِ «concrete»
+
+    ورودی: color='#9a958e'؛ خروجی: _cached(…) | m.
+    فراخوانی می‌کند: _cached, _new, _node, _bump.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/engine/up3d_engine/environments.py.
+    """
     def make():
+        """ساختن (متدِ «make»)
+
+        خروجی: m.
+        فراخوانی می‌کند: _new, _node, _bump.
+        """
         m, nt, p = _new('concrete')
         n = _node(nt, 'ShaderNodeTexNoise', (-700, 100), Scale=6.0, Detail=10.0, Roughness=0.6)
         ramp = _node(nt, 'ShaderNodeValToRGB', (-450, 100))
@@ -133,7 +186,18 @@ def concrete(color='#9a958e'):
 
 
 def wood(color='#6b4226', scale=3.0, rough=0.42, name='wood'):
+    """مادهٔ چوب (رنگ، مقیاس، زبری) را با گره‌های Blender می‌سازد و کش می‌کند.
+
+    ورودی: color='#6b4226', scale=3.0, rough=0.42, name='wood'؛ خروجی: _cached(…) | m.
+    فراخوانی می‌کند: _cached, _new, _node, _bump.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/engine/up3d_engine/environments.py.
+    """
     def make():
+        """ساختن (متدِ «make»)
+
+        خروجی: m.
+        فراخوانی می‌کند: _new, _node, _bump.
+        """
         m, nt, p = _new(name)
         tc = _node(nt, 'ShaderNodeTexCoord', (-1200, 0))
         mp = _node(nt, 'ShaderNodeMapping', (-1000, 0))
@@ -164,7 +228,18 @@ def wood(color='#6b4226', scale=3.0, rough=0.42, name='wood'):
 
 
 def marble(color='#efece6', vein='#8a8580', rough=0.12):
+    """مادهٔ مرمر با رگه را می‌سازد و کش می‌کند.
+
+    ورودی: color='#efece6', vein='#8a8580', rough=0.12؛ خروجی: _cached(…) | m.
+    فراخوانی می‌کند: _cached, _new, _node.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/engine/up3d_engine/environments.py.
+    """
     def make():
+        """ساختن (متدِ «make»)
+
+        خروجی: m.
+        فراخوانی می‌کند: _new, _node.
+        """
         m, nt, p = _new('marble')
         tc = _node(nt, 'ShaderNodeTexCoord', (-1100, 0))
         noise = _node(nt, 'ShaderNodeTexNoise', (-850, 0), Scale=2.2, Detail=12.0, Roughness=0.65, Distortion=1.5)
@@ -186,7 +261,18 @@ def marble(color='#efece6', vein='#8a8580', rough=0.12):
 
 
 def fabric(color='#7a6a5a', sheen=0.6, name='fabric'):
+    """تابعِ «fabric»
+
+    ورودی: color='#7a6a5a', sheen=0.6, name='fabric'؛ خروجی: _cached(…) | m.
+    فراخوانی می‌کند: _cached, _new, _node, _bump.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/engine/up3d_engine/environments.py.
+    """
     def make():
+        """ساختن (متدِ «make»)
+
+        خروجی: m.
+        فراخوانی می‌کند: _new, _node, _bump.
+        """
         m, nt, p = _new(name)
         p.inputs['Base Color'].default_value = hex_to_linear(color)
         p.inputs['Roughness'].default_value = 0.92
@@ -201,7 +287,19 @@ def fabric(color='#7a6a5a', sheen=0.6, name='fabric'):
 
 
 def metal(color='#c9a45c', rough=0.25, name='metal', brushed=False):
+    """تابعِ «metal»
+
+    ورودی: color='#c9a45c', rough=0.25, name='metal', brushed=False؛ خروجی: _cached(…) | m.
+    فراخوانی می‌کند: _cached, _new.
+    فراخوانی‌شده از: همین فایل: finish؛ فایل‌های دیگر:
+    processing/engine/up3d_engine/environments.py, processing/engine/up3d_engine/products.py.
+    """
     def make():
+        """ساختن (متدِ «make»)
+
+        خروجی: m.
+        فراخوانی می‌کند: _new.
+        """
         m, nt, p = _new(name)
         p.inputs['Base Color'].default_value = hex_to_linear(color)
         p.inputs['Metallic'].default_value = 1.0
@@ -213,7 +311,17 @@ def metal(color='#c9a45c', rough=0.25, name='metal', brushed=False):
 
 
 def glass(color='#ffffff', rough=0.02, ior=1.48, name='glass', tint=1.0):
+    """تابعِ «glass»
+
+    ورودی: color='#ffffff', rough=0.02, ior=1.48, name='glass', tint=1.0؛ خروجی: _cached(…) | m.
+    فراخوانی می‌کند: _cached, _new.
+    """
     def make():
+        """ساختن (متدِ «make»)
+
+        خروجی: m.
+        فراخوانی می‌کند: _new.
+        """
         m, nt, p = _new(name)
         c = hex_to_linear(color)
         p.inputs['Base Color'].default_value = (1 - (1 - c[0]) * tint, 1 - (1 - c[1]) * tint, 1 - (1 - c[2]) * tint, 1)
@@ -226,7 +334,18 @@ def glass(color='#ffffff', rough=0.02, ior=1.48, name='glass', tint=1.0):
 
 
 def liquid(color='#e8a33a', name='liquid'):
+    """تابعِ «liquid»
+
+    ورودی: color='#e8a33a', name='liquid'؛ خروجی: _cached(…) | m.
+    فراخوانی می‌کند: _cached, _new.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/engine/up3d_engine/products.py.
+    """
     def make():
+        """ساختن (متدِ «make»)
+
+        خروجی: m.
+        فراخوانی می‌کند: _new.
+        """
         m, nt, p = _new(name)
         p.inputs['Base Color'].default_value = hex_to_linear(color)
         p.inputs['Roughness'].default_value = 0.0
@@ -241,7 +360,19 @@ def liquid(color='#e8a33a', name='liquid'):
 
 
 def plastic(color='#ffffff', rough=0.35, name='plastic', coat=0.0):
+    """تابعِ «plastic»
+
+    ورودی: color='#ffffff', rough=0.35, name='plastic', coat=0.0؛ خروجی: _cached(…) | m.
+    فراخوانی می‌کند: _cached, _new.
+    فراخوانی‌شده از: همین فایل: ceramic, finish؛ فایل‌های دیگر:
+    processing/engine/up3d_engine/environments.py, processing/engine/up3d_engine/products.py.
+    """
     def make():
+        """ساختن (متدِ «make»)
+
+        خروجی: m.
+        فراخوانی می‌کند: _new.
+        """
         m, nt, p = _new(name)
         p.inputs['Base Color'].default_value = hex_to_linear(color)
         p.inputs['Roughness'].default_value = rough
@@ -251,11 +382,29 @@ def plastic(color='#ffffff', rough=0.35, name='plastic', coat=0.0):
 
 
 def ceramic(color='#f3efe9'):
+    """تابعِ «ceramic»
+
+    ورودی: color='#f3efe9'؛ خروجی: plastic(…).
+    فراخوانی می‌کند: plastic.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/engine/up3d_engine/environments.py,
+    processing/engine/up3d_engine/products.py.
+    """
     return plastic(color, 0.18, 'ceramic', coat=0.6)
 
 
 def leaf(color='#2f5d34'):
+    """تابعِ «leaf»
+
+    ورودی: color='#2f5d34'؛ خروجی: _cached(…) | m.
+    فراخوانی می‌کند: _cached, _new, _node, _sock.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/engine/up3d_engine/environments.py.
+    """
     def make():
+        """ساختن (متدِ «make»)
+
+        خروجی: m.
+        فراخوانی می‌کند: _new, _node, _sock.
+        """
         m, nt, p = _new('leaf')
         p.inputs['Base Color'].default_value = hex_to_linear(color)
         p.inputs['Roughness'].default_value = 0.5
@@ -273,7 +422,19 @@ def leaf(color='#2f5d34'):
 
 
 def emission(color='#fff3dd', strength=8.0, name='emit'):
+    """تابعِ «emission»
+
+    ورودی: color='#fff3dd', strength=8.0, name='emit'؛ خروجی: _cached(…) | m.
+    فراخوانی می‌کند: _cached, _new.
+    فراخوانی‌شده از: همین فایل: finish؛ فایل‌های دیگر:
+    processing/engine/up3d_engine/environments.py, processing/engine/up3d_engine/products.py.
+    """
     def make():
+        """ساختن (متدِ «make»)
+
+        خروجی: m.
+        فراخوانی می‌کند: _new.
+        """
         m, nt, p = _new(name)
         p.inputs['Base Color'].default_value = hex_to_linear(color)
         p.inputs['Emission Color'].default_value = hex_to_linear(color)
@@ -283,7 +444,17 @@ def emission(color='#fff3dd', strength=8.0, name='emit'):
 
 
 def image(path, rough=0.35, name='image', coat=0.0, alpha=False):
+    """تابعِ «image»
+
+    ورودی: path, rough=0.35, name='image', coat=0.0, alpha=False؛ خروجی: _cached(…) | m.
+    فراخوانی می‌کند: _cached, _new, _node.
+    """
     def make():
+        """ساختن (متدِ «make»)
+
+        خروجی: m.
+        فراخوانی می‌کند: _new, _node.
+        """
         m, nt, p = _new(name)
         n = _node(nt, 'ShaderNodeTexImage', (-500, 200))
         n.image = bpy.data.images.load(path, check_existing=True)
@@ -305,7 +476,18 @@ FINISH_COLORS = {'gold': '#d9a73a', 'rose_gold': '#e3a58f', 'copper': '#c8693a',
 
 
 def carbon(name='carbon'):
+    """تابعِ «carbon»
+
+    ورودی: name='carbon'؛ خروجی: _cached(…) | m.
+    فراخوانی می‌کند: _cached, _new, _node.
+    فراخوانی‌شده از: همین فایل: finish.
+    """
     def make():
+        """ساختن (متدِ «make»)
+
+        خروجی: m.
+        فراخوانی می‌کند: _new, _node.
+        """
         m, nt, p = _new(name)
         tc = _node(nt, 'ShaderNodeTexCoord', (-1000, 0))
         chk = _node(nt, 'ShaderNodeTexChecker', (-750, 0), Scale=60.0)

@@ -31,12 +31,21 @@ FAILS = []
 
 
 def check(cond, what):
+    """بررسی (متدِ «check»)
+
+    ورودی: cond, what.
+    """
     print(('ok   ' if cond else 'FAIL ') + what)
     if not cond:
         FAILS.append(what)
 
 
 def bundle(tmp):
+    """تابعِ «bundle»
+
+    ورودی: tmp؛ خروجی: os.path.join(…).
+    اثر جانبی: اجرای فرایندِ خارجی، نوشتن/تغییرِ فایل یا پوشه.
+    """
     esbuild = os.path.join(FRONT, 'node_modules', '.bin', 'esbuild')
     out = os.path.join(tmp, 'harness.js')
     r = subprocess.run([esbuild, os.path.join(FRONT, 'tests', 'browser', 'panel-harness.tsx'), '--bundle', '--format=iife', '--jsx=automatic', '--outfile=' + out, '--log-level=error',
@@ -53,6 +62,14 @@ def bundle(tmp):
 
 
 def main():
+    """صفحه‌های پنل را با APIِ واقعی در مرورگر باز می‌کند و وضعیتِ هر صفحه را در دیکشنریِ نتیجه
+    می‌گذارد (پروژهٔ آزمایشی می‌سازد).
+
+    خروجی: dict(status, data) | dict(status, data, b64).
+    مدل‌ها ⇐ خواندن: U؛ نوشتن: Project.
+    اثر جانبی: نوشتن در دیتابیس، نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: check, bundle.
+    """
     shots = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else None
     if shots:
         os.makedirs(shots, exist_ok=True)
@@ -72,6 +89,10 @@ def main():
     calls = []
 
     def mock_api(method, url, params, data):
+        """APIِ «mock»
+
+        ورودی: method, url, params, data؛ خروجی: dict(status, data) | dict(status, data, b64).
+        """
         calls.append((method, url))
         path = url
         if params:
@@ -93,6 +114,10 @@ def main():
             b = p.chromium.launch()
             try:
                 def open_view(view, width=1100):
+                    """بازکردنِ «view»
+
+                    ورودی: view, width=1100؛ خروجی: tuple(3).
+                    """
                     ctx = b.new_context(viewport={'width': width, 'height': 900}, locale='fa-IR')
                     pg = ctx.new_page()
                     errors = []

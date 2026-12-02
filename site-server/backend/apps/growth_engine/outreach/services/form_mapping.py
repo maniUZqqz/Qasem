@@ -1,4 +1,6 @@
-"""Turning a chosen HTML form into the list of fields that would be submitted, and filling them truthfully.
+"""تبدیلِ فرمِ انتخاب‌شده به فهرستِ فیلدهای ارسالی و پر کردنِ صادقانهٔ آن‌ها.
+
+Turning a chosen HTML form into the list of fields that would be submitted, and filling them truthfully.
 
 Every value comes from one of three places: the sender identity (Growth Settings), the template (subject /
 message), or the page itself (hidden inputs, pre-selected options, pre-filled values). A required field that
@@ -54,6 +56,7 @@ _TEXT_LIKE_SKIP = {"submit", "button", "reset", "image", "file", "checkbox", "ra
 
 @dataclass
 class Identity:
+    """ساختارِ دادهٔ «Identity» (dataclass)"""
     name: str = ""
     company: str = ""
     phone: str = ""
@@ -63,6 +66,10 @@ class Identity:
 
 @dataclass
 class Built:
+    """ساختارِ دادهٔ «Built» (dataclass)
+
+    متدها: problem.
+    """
     fields: list[dict] = field(default_factory=list)
     problems: list[tuple[str, str]] = field(default_factory=list)  # (reason code, Persian text)
     honeypots: list[str] = field(default_factory=list)
@@ -73,6 +80,10 @@ class Built:
     has_password: bool = False
 
     def problem(self, code: str, label: str = "") -> None:
+        """تابعِ «problem»
+
+        ورودی: code, label=''؛ خروجی: None.
+        """
         item = (code, text_for(code, label))
         if item not in self.problems:
             self.problems.append(item)
@@ -82,11 +93,22 @@ class Built:
 
 
 def _clean_label(text: str) -> str:
+    """پاک‌سازیِ «label»
+
+    ورودی: text؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: build_fields.
+    """
     text = re.sub(r"\s+", " ", (text or "").replace("*", " ")).strip(" :：؛-–—")
     return text[:80]
 
 
 def _label_text(node: Tag, exclude: Tag | None = None) -> str:
+    """برچسب‌گذاریِ «text»
+
+    ورودی: node, exclude=None؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: label_for, _group_label, build_fields؛ فایل‌های دیگر:
+    growth_engine/outreach/services/form_analysis.py.
+    """
     parts = []
     for string in node.find_all(string=True):
         parent_names = {p.name for p in string.parents if isinstance(p, Tag)}
@@ -146,6 +168,12 @@ def label_for(el: Tag, labels_by_for: dict[str, str]) -> str:
 
 
 def _group_label(el: Tag) -> str:
+    """گروه‌بندیِ «label»
+
+    ورودی: el؛ خروجی: str.
+    فراخوانی می‌کند: _label_text.
+    فراخوانی‌شده از: همین فایل: build_fields.
+    """
     fieldset = el.find_parent("fieldset")
     if fieldset is not None:
         legend = fieldset.find("legend")
@@ -158,6 +186,11 @@ def _group_label(el: Tag) -> str:
 
 
 def is_required(el: Tag, label_raw: str) -> bool:
+    """بررسیِ اینکه «required» (خروجی True/False)
+
+    ورودی: el, label_raw؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: build_fields.
+    """
     if el.has_attr("required") or ab._attr(el, "aria-required").lower() == "true" or ab._attr(el, "data-required").lower() in ("true", "1", "required"):
         return True
     if re.search(r"(^|\s)(required|wpcf7-validates-as-required|is-required|wpforms-field-required)(\s|$)", ab._attr(el, "class")):
@@ -193,6 +226,11 @@ def classify(type_: str, tag: str, text_hay: str) -> str:
 
 
 def _split_name(full: str) -> tuple[str, str]:
+    """شکستنِ «name»
+
+    ورودی: full؛ خروجی: tuple[str, str].
+    فراخوانی‌شده از: همین فایل: build_fields.
+    """
     parts = full.split()
     if len(parts) <= 1:
         return full, ""
@@ -211,6 +249,13 @@ def build_fields(
     hidden_classes: set[str],
     hidden_ids: set[str],
 ) -> Built:
+    """فیلدهای یک فرمِ تماس را به مقدارِ مناسب (هویت، موضوع، پیام) نگاشت می‌کند و ساختارِ Built
+    برمی‌گرداند.
+
+    ورودی: form, soup, identity, subject, message, hidden_classes, hidden_ids؛ خروجی: Built.
+    فراخوانی می‌کند: label_for, is_required, _label_text, _clean_label, classify, _group_label….
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/outreach/services/form_analysis.py.
+    """
     out = Built()
     labels_by_for = {}
     for lab in soup.find_all("label", attrs={"for": True}):
@@ -219,6 +264,10 @@ def build_fields(
     controls = [c for c in form.find_all(["input", "select", "textarea", "button"]) if not c.has_attr("disabled")]
 
     def type_of(el: Tag) -> str:
+        """تابعِ «type of»
+
+        ورودی: el؛ خروجی: str.
+        """
         if el.name == "input":
             return (ab._attr(el, "type") or "text").lower()
         if el.name == "button":
@@ -226,6 +275,10 @@ def build_fields(
         return el.name
 
     def is_trap(el: Tag, label_raw: str) -> bool:
+        """بررسیِ اینکه «trap» (خروجی True/False)
+
+        ورودی: el, label_raw؛ خروجی: bool.
+        """
         return ab.is_honeypot(el, form, label_raw, hidden_classes, hidden_ids)
 
     # the message goes into exactly ONE field: the first message-like visible textarea, else the first visible
@@ -251,6 +304,11 @@ def build_fields(
     radio_seen: set[str] = set()
 
     def add(name, type_, label, source, value, required=False, hidden=False):
+        """افزودن (متدِ «add»)
+
+        ورودی: name, type_, label, source, value, required=False, hidden=False.
+        فراخوانی می‌کند: _clean_label.
+        """
         out.fields.append(
             {"name": name, "type": type_, "label": _clean_label(label) or name, "source": source, "value": value, "required": required, "hidden": hidden}
         )
@@ -327,6 +385,10 @@ def build_fields(
             selected = [o for o in usable if o.has_attr("selected")]
 
             def value_of(option: Tag) -> str:
+                """تابعِ «value of»
+
+                ورودی: option؛ خروجی: str.
+                """
                 return option.get("value") if option.has_attr("value") else option.get_text(strip=True)
 
             if el.has_attr("multiple"):

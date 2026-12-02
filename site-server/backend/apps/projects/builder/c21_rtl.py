@@ -63,6 +63,10 @@ def page_for(css: str, html: str, colors=None) -> str:
 
 
 def available() -> tuple[bool, str]:
+    """تابعِ «available»
+
+    خروجی: tuple[bool, str].
+    """
     py = os.environ.get("NM_C21_PLAYWRIGHT_PY") or DEFAULT_PY
     if not os.path.exists(py):
         return False, "پایتونِ Playwright نیست (%s)" % py
@@ -88,10 +92,21 @@ def ink_of(png_path, bg=PAGE_BG, step: int = 2, delta: int = 40):
 
 
 def _ctx_file(k: str, name: str) -> str:
+    """تابعِ «ctx file»
+
+    ورودی: k, name؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: _read_ctx, check.
+    """
     return "%s~%s" % (k, name)
 
 
 def _read_ctx(tmp: Path, k: str, name: str) -> dict | None:
+    """خواندنِ «ctx»
+
+    ورودی: tmp, k, name؛ خروجی: dict | None.
+    فراخوانی می‌کند: _ctx_file.
+    فراخوانی‌شده از: همین فایل: check.
+    """
     try:
         data = json.loads((tmp / (_ctx_file(k, name) + ".json")).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -237,6 +252,11 @@ def is_section(title: str, cats, chars: int, height: int) -> bool:
 
 
 def apply(keys: list[str], **kw) -> dict:
+    """بررسیِ سازگاریِ راست‌به‌چپِ کلیدهای کامپوننت را اجرا و طبقه‌بندی می‌کند و دیکشنریِ نتیجه می‌دهد.
+
+    ورودی: keys, **kw؛ خروجی: dict.
+    فراخوانی می‌کند: check, classify, layout_problem.
+    """
     res = check(keys, **kw)
     status, kinds = {}, {}
     for k, row in res.items():

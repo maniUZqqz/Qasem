@@ -37,6 +37,7 @@ _THREADS: dict[int, threading.Thread] = {}
 
 
 class EvalError(RuntimeError):
+    """استثناءِ «EvalError»"""
     pass
 
 
@@ -73,6 +74,13 @@ def _after_for(engine: str, text: str, dictionary, ezafe: bool, depth: str):
 
 
 def build_items(engine: str, rows: list[tuple[int, str, str]], store=None, depth: str = "") -> tuple[list[dict], dict]:
+    """ساختنِ «items»
+
+    ورودی: engine, rows, store=None, depth=''؛ خروجی: tuple[list[dict], dict].
+    فراخوانی می‌کند: _after_for.
+    فراخوانی‌شده از: همین فایل: _enqueue_node, _start_edge؛ فایل‌های دیگر:
+    compute/selftests/pron.py؛ آزمون‌ها.
+    """
     s = svc.settings_for(store)
     dic = svc.dictionary_for(store)
     depth = depth or s["depth"].get(engine) or svc.effective_default(engine)
@@ -86,6 +94,14 @@ def build_items(engine: str, rows: list[tuple[int, str, str]], store=None, depth
 
 
 def start(user, store, engine: str, *, voice: str = "", sample: str = "quick", depth: str = "") -> EvalRun:
+    """یک اجرای ارزیابیِ تلفظ را برای یک موتور/صدا می‌سازد و در نخِ پس‌زمینه شروع می‌کند.
+
+    ورودی: user, store, engine, voice='', sample='quick', depth=''؛ خروجی: EvalRun.
+    مدل‌ها ⇐ نوشتن: EvalRun.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: EvalError.
+    فراخوانی می‌کند: sentences, _start_edge, _enqueue_node.
+    """
     if engine not in svc.ENGINES:
         raise EvalError("موتورِ نامعتبر.")
     if sample not in SAMPLES:
@@ -121,6 +137,13 @@ def start(user, store, engine: str, *, voice: str = "", sample: str = "quick", d
 
 
 def _enqueue_node(run: EvalRun, engine: str, voice: str, rows, store, depth: str = "") -> None:
+    """صف‌کردنِ «node»
+
+    ورودی: run, engine, voice, rows, store, depth=''؛ خروجی: None.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: build_items.
+    فراخوانی‌شده از: همین فایل: start.
+    """
     items, shown = build_items(engine, rows, store, depth)
     for r in run.rows:
         r["after_input"] = shown.get(r["id"], "")
@@ -139,10 +162,23 @@ def _enqueue_node(run: EvalRun, engine: str, voice: str, rows, store, depth: str
 # ------------------------------------------------------------------ Edge (cloud voice; sentences are public test text)
 
 def _edge_dir(run: EvalRun) -> Path:
+    """تابعِ «edge dir»
+
+    ورودی: run؛ خروجی: Path.
+    فراخوانی‌شده از: همین فایل: _start_edge, _edge_synth, _collect.
+    """
     return Path(settings.MEDIA_ROOT) / "pronunciation" / "runs" / str(run.pk)
 
 
 def _start_edge(run: EvalRun, rows, store, depth: str = "") -> None:
+    """شروعِ «edge»
+
+    ورودی: run, rows, store, depth=''؛ خروجی: None.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: EvalError.
+    فراخوانی می‌کند: build_items, _spawn, _edge_dir.
+    فراخوانی‌شده از: همین فایل: start.
+    """
     from services.audio import engines as engine_registry
 
     if engine_registry.local_only(store) or engine_registry.local_only(None):
@@ -158,6 +194,11 @@ def _start_edge(run: EvalRun, rows, store, depth: str = "") -> None:
 
 
 def _thread_main(run_id: int, items: list[dict]) -> None:
+    """تابعِ «thread main»
+
+    ورودی: run_id, items؛ خروجی: None.
+    فراخوانی می‌کند: _edge_synth.
+    """
     from django.db import connection
 
     try:
@@ -167,12 +208,24 @@ def _thread_main(run_id: int, items: list[dict]) -> None:
 
 
 def _spawn(run_id: int, items: list[dict]) -> None:
+    """راه‌اندازی (متدِ «spawn»)
+
+    ورودی: run_id, items؛ خروجی: None.
+    """
     t = threading.Thread(target=_thread_main, args=(run_id, items), daemon=True, name=f"pron-edge-{run_id}")
     _THREADS[run_id] = t
     t.start()
 
 
 def _edge_synth(run_id: int, items: list[dict]) -> None:
+    """برای نمونه‌های ارزیابی با موتورِ Edge صدا می‌سازد و فایل‌ها را کنارِ اجرا می‌نویسد.
+
+    ورودی: run_id, items؛ خروجی: None.
+    مدل‌ها ⇐ خواندن: EvalRun.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه، نوشتن در دیتابیس.
+    فراخوانی می‌کند: _edge_dir, _fail.
+    فراخوانی‌شده از: همین فایل: _thread_main؛ آزمون‌ها.
+    """
     import asyncio
 
     try:
@@ -185,6 +238,10 @@ def _edge_synth(run_id: int, items: list[dict]) -> None:
     folder.mkdir(parents=True, exist_ok=True)
 
     async def one(sem, it):
+        """تابعِ «one»
+
+        ورودی: sem, it؛ خروجی: str | name.
+        """
         name = f"{it['id']}_{it['variant']}.mp3"
         text = it.get("text") or ""
         async with sem:
@@ -197,6 +254,10 @@ def _edge_synth(run_id: int, items: list[dict]) -> None:
         return ""
 
     async def all_():
+        """تابعِ «all»
+
+        خروجی: مقدار.
+        """
         sem = asyncio.Semaphore(4)
         return await asyncio.gather(*(one(sem, it) for it in items))
 
@@ -224,12 +285,23 @@ def _edge_synth(run_id: int, items: list[dict]) -> None:
 
 
 def _fail(run_id: int, message: str) -> None:
+    """تابعِ «fail»
+
+    ورودی: run_id, message؛ خروجی: None.
+    مدل‌ها ⇐ نوشتن: EvalRun.
+    اثر جانبی: نوشتن در دیتابیس.
+    """
     EvalRun.objects.filter(pk=run_id).update(state=EvalRun.State.FAILED, message=message[:300], updated_at=timezone.now())
 
 
 # ------------------------------------------------------------------ collecting
 
 def _read_result(job: ComputeJob) -> dict | None:
+    """خواندنِ «result»
+
+    ورودی: job؛ خروجی: dict | None.
+    فراخوانی‌شده از: همین فایل: _collect.
+    """
     import json
 
     p = compute.output_path(job, "result.json")
@@ -274,6 +346,13 @@ def advance_run(run: EvalRun) -> str:
 
 
 def _collect(run: EvalRun, jobs: list[ComputeJob]) -> str:
+    """خروجیِ کارِ نود را جمع می‌کند: واژه‌های مشکل‌دار را ثبت و فایل‌ها را می‌خواند؛ وضعیتِ نهایی را
+    برمی‌گرداند.
+
+    ورودی: run, jobs؛ خروجی: str.
+    اثر جانبی: نوشتن در دیتابیس، نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: _problems_from, _read_result, _edge_dir.
+    """
     by_key: dict[tuple[int, str], str] = {}
     asr_info, where = {}, ""
     for j in jobs:
@@ -363,6 +442,12 @@ def ensure_full_runs(days: int = 14) -> list[int]:
 
 
 def advance(limit: int = 6) -> dict:
+    """تابعِ «advance»
+
+    ورودی: limit=6؛ خروجی: dict.
+    مدل‌ها ⇐ خواندن: EvalRun.
+    فراخوانی می‌کند: advance_run.
+    """
     out = {}
     for run in EvalRun.objects.filter(state__in=[EvalRun.State.WAITING, EvalRun.State.RUNNING], baseline=False)[:limit]:
         try:

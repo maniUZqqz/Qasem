@@ -1,4 +1,7 @@
-"""Product knowledge (what NM really offers, in the team's words) and the AI-written versions of outreach messages.
+"""دانشِ محصول (آنچه NM واقعاً ارائه می‌دهد، به زبانِ تیم) و نسخه‌های پیامِ نوشته‌شده با هوش
+مصنوعی.
+
+Product knowledge (what NM really offers, in the team's words) and the AI-written versions of outreach messages.
 
 ``KnowledgeItem`` is the ONLY thing the AI writer may talk about: it is written by people, editable in the panel, seeded
 with statements taken from what the product and its public site actually say. A price is never invented: the price item
@@ -15,7 +18,14 @@ from apps.common.models import TimeStampedModel
 
 
 class KnowledgeItem(TimeStampedModel):
+    """یک بندِ پایگاهِ دانشِ کسب‌وکار (بخش، عنوان، متن، نشانی، ترتیب) که در تولیدِ پیام به‌کار می‌رود.
+
+    فیلدها: section, title, body, url, sort_order, is_active, product, seed_key, note, updated_by.
+    روابط: updated_by⇒settings.AUTH_USER_MODEL.
+    ترتیبِ پیش‌فرض: ['section', 'sort_order', 'id'].
+    """
     class Section(models.TextChoices):
+        """گزینه‌های ثابتِ «Section»"""
         FEATURE = "feature", "قابلیت"
         BENEFIT = "benefit", "مزیت"
         LIMITATION = "limitation", "محدودیت (صادقانه بگویید)"
@@ -39,12 +49,14 @@ class KnowledgeItem(TimeStampedModel):
     )
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "موردِ دانشِ محصول"
         verbose_name_plural = "دانشِ محصول"
         ordering = ["section", "sort_order", "id"]
         indexes = [models.Index(fields=["is_active", "section", "sort_order"], name="gk_item_active_idx")]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.get_section_display()}: {self.title}"
 
     @property
@@ -54,7 +66,16 @@ class KnowledgeItem(TimeStampedModel):
 
 
 class GeneratedMessage(models.Model):
+    """یک پیامِ تولیدشده برای یک مورد (نسخه، وضعیت، موضوع، متن) و هشدارهای مانع‌شونده.
+
+    فیلدها: item, version, status, instructions, subject, body, text, personalization_reason,
+    evidence, warnings (+8).
+    روابط: item⇒growth_outreach.OutreachItem، created_by⇒settings.AUTH_USER_MODEL،
+    decided_by⇒settings.AUTH_USER_MODEL.
+    ترتیبِ پیش‌فرض: ['-version'].
+    """
     class Status(models.TextChoices):
+        """گزینه‌های ثابتِ «Status»"""
         GENERATING = "generating", "در حال نوشتن"
         PROPOSED = "proposed", "پیشنهاد"
         APPROVED = "approved", "پذیرفته شد"
@@ -86,6 +107,7 @@ class GeneratedMessage(models.Model):
     decided_at = models.DateTimeField("زمانِ تصمیم", null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "نسخهٔ نوشته‌شده با هوش مصنوعی"
         verbose_name_plural = "نسخه‌های نوشته‌شده با هوش مصنوعی"
         ordering = ["-version"]
@@ -93,8 +115,13 @@ class GeneratedMessage(models.Model):
         indexes = [models.Index(fields=["item", "-version"], name="gk_version_item_idx")]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.item_id} v{self.version} {self.status}"
 
     @property
     def blocking_warnings(self) -> list[dict]:
+        """ویژگیِ محاسبه‌شدهٔ «blocking warnings» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: list[dict].
+        """
         return [w for w in (self.warnings or []) if w.get("blocking")]

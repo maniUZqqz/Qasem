@@ -11,6 +11,11 @@ from . import colors, fonts
 
 
 def _brand_setting(store) -> dict:
+    """تابعِ «brand setting»
+
+    ورودی: store؛ خروجی: dict.
+    فراخوانی‌شده از: همین فایل: kit.
+    """
     try:
         from apps.photoedit import brand as pb
 
@@ -20,6 +25,11 @@ def _brand_setting(store) -> dict:
 
 
 def look_themes() -> list[dict]:
+    """تابعِ «look themes»
+
+    خروجی: list[dict].
+    فراخوانی‌شده از: فایل‌های دیگر: design_studio/views.py.
+    """
     try:
         from apps.looks import library
 
@@ -30,6 +40,11 @@ def look_themes() -> list[dict]:
 
 
 def look_theme(key: str) -> dict | None:
+    """تابعِ «look theme»
+
+    ورودی: key؛ خروجی: dict | None.
+    فراخوانی‌شده از: همین فایل: kit؛ فایل‌های دیگر: design_studio/services.py.
+    """
     if not key:
         return None
     try:

@@ -1,4 +1,6 @@
-"""Write the database's articles back out as Markdown, so the fallback is real.
+"""دستورِ خروجیِ مقاله‌ها از دیتابیس به فایل‌های Markdown تا نسخهٔ پشتیبانِ واقعی داشته باشیم.
+
+Write the database's articles back out as Markdown, so the fallback is real.
 
 The public site reads the blog from the API and falls back to `content/blog/*.md`
 when the backend cannot be reached at build time. That fallback is the right
@@ -55,9 +57,16 @@ def front_matter(article: Article) -> str:
 
 
 class Command(BaseCommand):
+    """دستورِ manage.py export_articles: مقاله‌های CMS را به‌صورتِ فایل‌های markdown (با front matter)
+    در یک پوشه می‌نویسد.
+    """
     help = "Write published articles to website/content/blog/ as Markdown."
 
     def add_arguments(self, parser):
+        """تعریفِ گزینه‌های خطِ فرمانِ دستور
+
+        ورودی: parser.
+        """
         parser.add_argument(
             "--path",
             default=str(
@@ -74,6 +83,15 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        """مقاله‌ها را خوانده و فقط فایل‌های تازه/متفاوت را در پوشهٔ داده‌شده می‌نویسد؛ پوشهٔ نادرست ⇒
+        SystemExit.
+
+        ورودی: *args, **options.
+        مدل‌ها ⇐ خواندن: Article.
+        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+        خطا: SystemExit.
+        فراخوانی می‌کند: front_matter.
+        """
         folder = Path(options["path"])
         if not options["check"]:
             folder.mkdir(parents=True, exist_ok=True)

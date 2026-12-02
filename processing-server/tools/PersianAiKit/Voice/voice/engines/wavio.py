@@ -1,3 +1,8 @@
+"""خواندن/نوشتن/نمونه‌برداریِ دوبارهٔ فایل‌های WAV.
+
+شامل: توابع: read_wav, resample, load, to_wav_bytes, write_wav.
+استفاده‌کننده‌ها: processing/tools/PersianAiKit/Voice/voice/engines/pocket.py.
+"""
 # خواندن و نوشتنِ WAV و تغییرِ نرخِ نمونه فقط با numpy (بی soundfile و scipy).
 import io
 import struct
@@ -63,6 +68,11 @@ def resample(a, sr_in, sr_out):
 
 
 def load(path_or_bytes, sr):
+    """بارگذاری (متدِ «load»)
+
+    ورودی: path_or_bytes, sr؛ خروجی: resample(…).
+    فراخوانی می‌کند: read_wav, resample.
+    """
     a, r = read_wav(path_or_bytes)
     return resample(a, r, sr)
 
@@ -82,5 +92,11 @@ def to_wav_bytes(a, sr, channels=1):
 
 
 def write_wav(path, a, sr):
+    """نوشتنِ «wav»
+
+    ورودی: path, a, sr.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: to_wav_bytes.
+    """
     with open(path, "wb") as f:
         f.write(to_wav_bytes(a, sr))

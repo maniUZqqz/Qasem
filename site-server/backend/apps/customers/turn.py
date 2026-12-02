@@ -1,4 +1,6 @@
-"""One agent turn, recorded — for whoever asked.
+"""ثبتِ یک «نوبتِ» عامل (پرسش و پاسخ) برای هر کس که بخواهد.
+
+One agent turn, recorded — for whoever asked.
 
 `ChatView` grew this inline: run the agent, store the reply, raise the
 notifications, escalate if the model asked for a person. That was fine while
@@ -37,10 +39,18 @@ class Turn:
 
     @property
     def reply(self) -> str:
+        """ویژگیِ محاسبه‌شدهٔ «reply» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: str.
+        """
         return self.result["reply"]
 
     @property
     def escalated(self) -> bool:
+        """ویژگیِ محاسبه‌شدهٔ «escalated» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: bool.
+        """
         return bool(self.result["needs_human"])
 
 

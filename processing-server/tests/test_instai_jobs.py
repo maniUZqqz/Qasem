@@ -28,6 +28,7 @@ NEW_BAT = OLD_BAT + ".venv\\Scripts\\python.exe scripts\\self_update.py\r\n"
 
 
 def free_port():
+    """تابعِ کمکیِ آزمون: تابعِ «free port»"""
     s = socket.socket()
     s.bind(("127.0.0.1", 0))
     p = s.getsockname()[1]
@@ -56,20 +57,28 @@ def make_instai(parent, version="0.8.0", bat=OLD_BAT, updater=False, port=None, 
 
 
 class Health(BaseHTTPRequestHandler):
+    """کلاسِ «Health»
+
+    متدها: do_GET, log_message.
+    """
     version = "0.8.0"
 
     def do_GET(self):
+        """تابعِ کمکیِ آزمون: انجامِ «get»"""
         body = json.dumps({"ok": True, "version": Health.version, "workers": 1}).encode()
         self.send_response(200 if self.path == "/api/health" else 404)
         self.end_headers()
         self.wfile.write(body)
 
     def log_message(self, *a):
+        """تابعِ کمکیِ آزمون: لاگِ «message»"""
         pass
 
 
 class Base(unittest.TestCase):
+    """مجموعه آزمون‌های «Base» (0 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.tmp = tempfile.mkdtemp(prefix="nm-instai-test-")
         self.home = os.path.join(self.tmp, "home")
         self.desk = os.path.join(self.home, "Desktop")
@@ -78,11 +87,13 @@ class Base(unittest.TestCase):
         self.servers = []
 
     def tearDown(self):
+        """پاک‌سازی پس از هر تست"""
         for s in self.servers:
             s.shutdown()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def health_server(self, version="0.8.0"):
+        """تابعِ کمکیِ آزمون: تابعِ «health server»"""
         Health.version = version
         port = free_port()
         srv = ThreadingHTTPServer(("127.0.0.1", port), Health)
@@ -91,23 +102,33 @@ class Base(unittest.TestCase):
         return port
 
     def service(self, **kw):
+        """تابعِ کمکیِ آزمون: تابعِ «service»"""
         env = dict(self.env, **kw)
         return IJ.Service(os.path.join(self.tmp, "nmdata"), env=env)
 
 
 class Finding(Base):
+    """کلاسِ «Finding»
+
+    متدها: test_the_owners_layout_is_found_three_levels_down,
+    test_only_folders_with_instai_in_the_name_are_searched_and_too_deep_is_ignored,
+    test_the_variable_wins_and_the_highest_version_is_the_default, test_nothing_found.
+    """
     def test_the_owners_layout_is_found_three_levels_down(self):
+        """آزمون: «the owners layout is found three levels down»"""
         d = make_instai(os.path.join(self.desk, "Instai-main", "V2", "Instai-main"))
         self.assertEqual(IJ.find_folders(self.env), [d])
         self.assertTrue(IJ.is_instai_dir(d))
         self.assertFalse(IJ.is_instai_dir(os.path.join(self.desk, "Instai-main")))
 
     def test_only_folders_with_instai_in_the_name_are_searched_and_too_deep_is_ignored(self):
+        """آزمون: «only folders with instai in the name are searched and too deep is ignored»"""
         make_instai(os.path.join(self.desk, "Other", "Thing"))                        # looks like InstAI inside, but the name never says so
         make_instai(os.path.join(self.desk, "instai", "a", "b", "c", "d"))             # deeper than three levels
         self.assertEqual(IJ.find_folders(self.env), [])
 
     def test_the_variable_wins_and_the_highest_version_is_the_default(self):
+        """آزمون: «the variable wins and the highest version is the default»"""
         old = make_instai(os.path.join(self.desk, "Instai-old"), "0.8.0")
         new = make_instai(os.path.join(self.desk, "Instai-new"), "0.12.1")
         self.assertEqual(IJ.find_folders(self.env), [new, old])
@@ -115,6 +136,7 @@ class Finding(Base):
         self.assertEqual(IJ.find_folders(self.env, remembered=old)[0], old)            # the remembered one is kept while it is still InstAI
 
     def test_nothing_found(self):
+        """آزمون: «nothing found»"""
         self.assertEqual(IJ.find_folders(self.env), [])
         svc = self.service()
         self.assertEqual(svc.tick(), "not_found")
@@ -125,7 +147,13 @@ class Finding(Base):
 
 
 class Looking(Base):
+    """کلاسِ «Looking»
+
+    متدها: test_a_running_server_a_missing_updater_and_the_own_selftest_are_read,
+    test_a_broken_report_file_is_not_a_crash.
+    """
     def test_a_running_server_a_missing_updater_and_the_own_selftest_are_read(self):
+        """آزمون: «a running server a missing updater and the own selftest are read»"""
         port = self.health_server("0.8.0")
         d = make_instai(os.path.join(self.desk, "Instai-main"), port=port, selftest={"summary": {"state": "waiting", "ok": 5, "warn": 1, "fail": 0, "pending": 3},
                         "checks": [{"key": "disk", "verdict": "warn"}, {"key": "comfyui", "verdict": "pending"}, {"key": "ffmpeg", "verdict": "ok"}], "version": "0.14.0", "finished_at": "2026-11-14T10:00:00"})
@@ -141,6 +169,7 @@ class Looking(Base):
         self.assertTrue(j["start_bat_has_updater"] and j["updater_script"] and not j["running"] and j["selftest"] is None)
 
     def test_a_broken_report_file_is_not_a_crash(self):
+        """آزمون: «a broken report file is not a crash»"""
         d = make_instai(os.path.join(self.desk, "Instai-main"))
         os.makedirs(os.path.join(d, "data", "selftest"))
         with open(os.path.join(d, "data", "selftest", "pc.json"), "w") as fh:
@@ -149,8 +178,17 @@ class Looking(Base):
 
 
 class Updating(Base):
+    """کلاسِ «Updating»
+
+    متدها: fake_update, test_an_old_folder_is_updated_by_itself_and_started_once,
+    test_a_running_instai_is_never_touched,
+    test_a_folder_that_is_up_to_date_is_left_alone_and_started_when_it_is_off,
+    test_a_failed_update_waits_and_tries_again_with_a_growing_pause, test_the_switches.
+    """
     def fake_update(self, calls, ok=True):
+        """تابعِ کمکیِ آزمون: به‌روزرسانیِ «fake»"""
         def update(folder):
+            """تابعِ کمکیِ آزمون: به‌روزرسانی (متدِ «update»)"""
             calls.append(folder)
             if ok:
                 with open(os.path.join(folder, "START.bat"), "w", newline="") as fh:
@@ -161,6 +199,7 @@ class Updating(Base):
         return update
 
     def test_an_old_folder_is_updated_by_itself_and_started_once(self):
+        """آزمون: «an old folder is updated by itself and started once»"""
         d = make_instai(os.path.join(self.desk, "Instai-main", "V2", "Instai-main"), "0.8.0", port=free_port())
         svc, calls, started = self.service(), [], []
         st = svc.tick(now=1000.0, update=self.fake_update(calls), start=lambda f: started.append(f) or True, get_remote=lambda: "0.14.0")
@@ -178,6 +217,7 @@ class Updating(Base):
         self.assertEqual(svc.tick(now=1000.0 + IJ.STARTING_GRACE_S + 5, update=self.fake_update(calls), start=lambda f: started.append(f) or True, get_remote=lambda: "0.14.0"), "current")
 
     def test_a_running_instai_is_never_touched(self):
+        """آزمون: «a running instai is never touched»"""
         port = self.health_server("0.8.0")
         make_instai(os.path.join(self.desk, "Instai-main"), "0.8.0", port=port)
         svc, calls = self.service(), []
@@ -192,6 +232,7 @@ class Updating(Base):
         self.assertEqual(calls, [])
 
     def test_a_folder_that_is_up_to_date_is_left_alone_and_started_when_it_is_off(self):
+        """آزمون: «a folder that is up to date is left alone and started when it is off»"""
         d = make_instai(os.path.join(self.desk, "Instai-main"), "0.14.0", bat=NEW_BAT, updater=True, port=free_port())
         svc, calls, started = self.service(), [], []
         st = svc.tick(now=1.0, update=self.fake_update(calls), start=lambda f: started.append(f) or True, get_remote=lambda: "0.14.0")
@@ -206,6 +247,7 @@ class Updating(Base):
         self.assertEqual(calls, [])
 
     def test_a_failed_update_waits_and_tries_again_with_a_growing_pause(self):
+        """آزمون: «a failed update waits and tries again with a growing pause»"""
         d = make_instai(os.path.join(self.desk, "Instai-main"), "0.8.0", port=free_port())
         svc, calls, started = self.service(), [], []
         kw = dict(update=self.fake_update(calls, ok=False), start=lambda f: started.append(f) or True, get_remote=lambda: "0.14.0")
@@ -227,6 +269,7 @@ class Updating(Base):
         self.assertEqual(IJ.inspect_folder(d)["start_bat_has_updater"], True)
 
     def test_the_switches(self):
+        """آزمون: «the switches»"""
         d = make_instai(os.path.join(self.desk, "Instai-main"), "0.8.0")
         calls, started = [], []
         off = self.service(NM_INSTAI_SYNC="0")
@@ -240,9 +283,21 @@ class Updating(Base):
 
 
 class GitHub(Base):
+    """کلاسِ «GitHub»
+
+    متدها: github, test_the_remote_version_is_read_and_garbage_is_ignored,
+    test_the_updater_script_of_an_old_folder_is_fetched_checked_and_really_run,
+    test_a_wrong_or_broken_script_is_never_put_into_the_folder.
+    """
     def github(self, files):
+        """تابعِ کمکیِ آزمون: تابعِ «github»"""
         class H(BaseHTTPRequestHandler):
+            """کلاسِ «H»
+
+            متدها: do_GET, log_message.
+            """
             def do_GET(self):
+                """تابعِ کمکیِ آزمون: انجامِ «get»"""
                 key = self.path.split("/main/", 1)[-1]
                 body = files.get(key)
                 self.send_response(200 if body is not None else 404)
@@ -251,6 +306,7 @@ class GitHub(Base):
                     self.wfile.write(body)
 
             def log_message(self, *a):
+                """تابعِ کمکیِ آزمون: لاگِ «message»"""
                 pass
 
         srv = ThreadingHTTPServer(("127.0.0.1", free_port()), H)
@@ -259,6 +315,7 @@ class GitHub(Base):
         return "http://127.0.0.1:%d" % srv.server_port
 
     def test_the_remote_version_is_read_and_garbage_is_ignored(self):
+        """آزمون: «the remote version is read and garbage is ignored»"""
         base = self.github({"VERSION": b"0.14.0\n"})
         os.environ["NM_INSTAI_RAW"] = base
         try:
@@ -278,6 +335,7 @@ class GitHub(Base):
             os.environ.pop("NM_INSTAI_RAW")
 
     def test_the_updater_script_of_an_old_folder_is_fetched_checked_and_really_run(self):
+        """آزمون: «the updater script of an old folder is fetched checked and really run»"""
         script = ('"""InstAI self-update (test copy)"""\nimport os, sys\nroot = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))\n'
                   'open(os.path.join(root, "START.bat"), "w").write("self_update.py\\n")\nopen(os.path.join(root, "VERSION"), "w").write("0.14.0\\n")\nprint("updated InstAI v0.8.0 -> v0.14.0")\nsys.exit(10)\n')
         os.environ["NM_INSTAI_RAW"] = self.github({"scripts/self_update.py": script.encode()})
@@ -294,6 +352,7 @@ class GitHub(Base):
             os.environ.pop("NM_INSTAI_RAW")
 
     def test_a_wrong_or_broken_script_is_never_put_into_the_folder(self):
+        """آزمون: «a wrong or broken script is never put into the folder»"""
         for body in (b"print('hello')\n", b'"""InstAI self-update"""\ndef broken(:\n'):
             os.environ["NM_INSTAI_RAW"] = self.github({"scripts/self_update.py": body})
             try:
@@ -316,7 +375,13 @@ class GitHub(Base):
 
 
 class Starting(Base):
+    """کلاسِ «Starting»
+
+    متدها: test_start_runs_start_bat_without_a_browser_and_a_pause_and_only_on_windows,
+    test_a_failing_popen_is_reported_not_raised.
+    """
     def test_start_runs_start_bat_without_a_browser_and_a_pause_and_only_on_windows(self):
+        """آزمون: «start runs start bat without a browser and a pause and only on windows»"""
         d = make_instai(os.path.join(self.desk, "Instai-main"))
         self.assertFalse(IJ.start_instai(d, popen=lambda *a, **k: self.fail("must not run off Windows")) if not IJ.IS_WIN else False)
         got = {}
@@ -333,11 +398,13 @@ class Starting(Base):
         self.assertEqual(got["creationflags"] & 0x08000000, 0x08000000)
 
     def test_a_failing_popen_is_reported_not_raised(self):
+        """آزمون: «a failing popen is reported not raised»"""
         d = make_instai(os.path.join(self.desk, "Instai-main"))
         old = IJ.IS_WIN
         IJ.IS_WIN = True
         try:
             def boom(*a, **k):
+                """تابعِ کمکیِ آزمون: تابعِ «boom»"""
                 raise OSError("no cmd")
             self.assertFalse(IJ.start_instai(d, popen=boom))
         finally:
@@ -345,11 +412,23 @@ class Starting(Base):
 
 
 class Registering(Base):
+    """کلاسِ «Registering»
+
+    متدها: test_the_report_rides_on_the_heartbeat_and_the_wrap_is_idempotent,
+    test_the_markers_of_the_earlier_wrappers_survive,
+    test_a_broken_report_never_stops_the_heartbeat.
+    """
     def test_the_report_rides_on_the_heartbeat_and_the_wrap_is_idempotent(self):
+        """آزمون: «the report rides on the heartbeat and the wrap is idempotent»"""
         calls = []
 
         class Caps:
+            """کلاسِ «Caps»
+
+            متدها: probe.
+            """
             def probe(self):
+                """تابعِ کمکیِ آزمون: سنجش (متدِ «probe»)"""
                 calls.append(1)
                 return {"agent": "x"}
 
@@ -371,7 +450,12 @@ class Registering(Base):
     def test_the_markers_of_the_earlier_wrappers_survive(self):
         """abagram_jobs.py marks its wrap with _abagram_wrapped and its tests (and its own idempotence check) read that mark off agent.Capabilities.probe: this wrap sits on top."""
         class Caps:
+            """کلاسِ «Caps»
+
+            متدها: probe.
+            """
             def probe(self):
+                """تابعِ کمکیِ آزمون: سنجش (متدِ «probe»)"""
                 return {"agent": "x"}
 
         Caps.probe._abagram_wrapped = True
@@ -386,8 +470,14 @@ class Registering(Base):
             IJ._SERVICE["svc"] = None
 
     def test_a_broken_report_never_stops_the_heartbeat(self):
+        """آزمون: «a broken report never stops the heartbeat»"""
         class Caps:
+            """کلاسِ «Caps»
+
+            متدها: probe.
+            """
             def probe(self):
+                """تابعِ کمکیِ آزمون: سنجش (متدِ «probe»)"""
                 return {"agent": "x"}
 
         warns = []

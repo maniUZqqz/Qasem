@@ -15,10 +15,17 @@ from . import paths
 
 
 class EngineError(Exception):
+    """استثناءِ «EngineError»"""
     pass
 
 
 def engine_cmd(mode, compiled_path, out_dir, extra=()):
+    """تابعِ «engine cmd»
+
+    ورودی: mode, compiled_path, out_dir, extra=()؛ خروجی: مقدار.
+    خطا: EngineError.
+    فراخوانی‌شده از: همین فایل: run_engine.
+    """
     exe = paths.blender_binary()
     if not exe:
         raise EngineError('Blender پیدا نشد (UP3D_BLENDER یا vendor/blender)')
@@ -29,6 +36,15 @@ def engine_cmd(mode, compiled_path, out_dir, extra=()):
 
 def run_engine(mode, compiled_path, out_dir, on_event=None, should_cancel=None, nice=10, threads=0,
                extra=(), timeout=None, log_path=None):
+    """موتورِ Blender را با سندِ کامپایل‌شده اجرا می‌کند و رویدادهای پیشرفت را به on_event می‌دهد؛ قابل
+    لغو.
+
+    ورودی: mode, compiled_path, out_dir, on_event=None, should_cancel=None, nice=10, threads=0,
+    extra=()…؛ خروجی: generator.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه، اجرای فرایندِ خارجی.
+    خطا: EngineError.
+    فراخوانی می‌کند: engine_cmd.
+    """
     os.makedirs(out_dir, exist_ok=True)
     cmd = engine_cmd(mode, compiled_path, out_dir, list(extra) + (['--threads', str(threads)] if threads else []))
     env = dict(os.environ)
@@ -52,6 +68,7 @@ def run_engine(mode, compiled_path, out_dir, on_event=None, should_cancel=None, 
     lines = queue.Queue()
 
     def pump():
+        """تابعِ «pump»"""
         for ln in proc.stdout:
             lines.put(ln)
         lines.put(None)
@@ -59,6 +76,11 @@ def run_engine(mode, compiled_path, out_dir, on_event=None, should_cancel=None, 
     tail = []
 
     def stream():
+        """تابعِ «stream»
+
+        خروجی: generator.
+        خطا: EngineError.
+        """
         while True:
             try:
                 ln = lines.get(timeout=1.0)

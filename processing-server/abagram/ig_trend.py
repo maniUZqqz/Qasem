@@ -1,4 +1,7 @@
-"""Trend reading (NMarketing node, 2026-11): the recent posts of ONE page with their numbers, taken from what the profile read
+"""خواندنِ ترند (نودِ NMarketing): پست‌های اخیرِ یک صفحه با عددهایشان از آنچه خواندنِ پروفایل قبلاً
+دارد.
+
+Trend reading (NMarketing node, 2026-11): the recent posts of ONE page with their numbers, taken from what the profile read
 already saved. Pure functions, no browser and no request to Instagram.
 
 It exists so the processing node never has to pull a whole dossier (followers, following, other people's profiles) just to learn
@@ -19,6 +22,10 @@ MAX_POSTS = 60
 
 
 def _post(item):
+    """ارسال (متدِ «post»)
+
+    ورودی: item؛ خروجی: out.
+    """
     out = {k: item.get(k) for k in POST_KEYS}
     out["caption"] = (out.get("caption") or "")[:MAX_CAPTION]
     out["hashtags"] = [str(h) for h in (item.get("hashtags") or [])][:30]

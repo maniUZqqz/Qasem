@@ -25,6 +25,12 @@ PROVIDER_KEY = "neshan"
 
 
 def api_key() -> str:
+    """کلیدِ «api»
+
+    خروجی: str.
+    مدل‌ها ⇐ خواندن: ProviderConfig.
+    فراخوانی‌شده از: همین فایل: execute؛ فایل‌های دیگر: growth_engine/crawler/views.py؛ آزمون‌ها.
+    """
     from apps.growth_engine.discovery.models import ProviderConfig
 
     row = ProviderConfig.objects.filter(provider=PROVIDER_KEY).first()
@@ -32,6 +38,10 @@ def api_key() -> str:
 
 
 def plan(spec: dict) -> list[TaskSpec]:
+    """تابعِ «plan»
+
+    ورودی: spec؛ خروجی: list[TaskSpec].
+    """
     if not spec.get("sources", {}).get("neshan"):
         return []
     out: list[TaskSpec] = []
@@ -45,6 +55,12 @@ def plan(spec: dict) -> list[TaskSpec]:
 
 
 def execute(task, ctx: SourceContext) -> dict:
+    """جست‌وجو در سرویسِ نقشهٔ «نشان» با کلیدِ API؛ کلید نامعتبر ⇒ TaskFailed، پاسخ‌ندادن ⇒ RetryLater.
+
+    ورودی: task, ctx؛ خروجی: dict.
+    خطا: TaskFailed، RetryLater.
+    فراخوانی می‌کند: api_key.
+    """
     key = ctx.secrets.get("neshan_api_key") or api_key()
     if not key:
         raise TaskFailed("کلیدِ API نشان وارد نشده (تنظیماتِ ارائه‌دهنده‌های کشف). این منبع بدونِ کلید کار نمی‌کند.")

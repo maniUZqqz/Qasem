@@ -85,6 +85,12 @@ FINAL_MAX = 128   # 20 + 30 business + 20 label + 15 phone + 5 mail + 5 link + 2
 
 
 def _folded(words):
+    """تابعِ «folded»
+
+    ورودی: words؛ خروجی: list.
+    فراخوانی می‌کند: fold.
+    فراخوانی‌شده از: همین فایل: pre_score, final؛ فایل‌های دیگر: processing/abagram/ig_process.py.
+    """
     return [(w, fold(w)) for w in words if fold(w)]
 
 

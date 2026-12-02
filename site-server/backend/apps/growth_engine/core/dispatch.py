@@ -1,4 +1,6 @@
-"""Sending a Celery task for a background job."""
+"""فرستادنِ تسکِ Celery برای یک کارِ پس‌زمینه.
+
+Sending a Celery task for a background job."""
 from __future__ import annotations
 
 import uuid

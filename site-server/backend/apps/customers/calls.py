@@ -56,6 +56,7 @@ class CallConsent(TimeStampedModel):
     """
 
     class How(models.TextChoices):
+        """گزینه‌های ثابتِ «How»"""
         VERBAL = "VERBAL", "شفاهی، سر همان تماس و بعد از اعلام"
         WRITTEN = "WRITTEN", "کتبی — ایمیل، پیام یا قرارداد"
         CONTRACT = "CONTRACT", "در قرارداد همکاری"
@@ -80,17 +81,27 @@ class CallConsent(TimeStampedModel):
     revoked_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "رضایت ضبط تماس"
         verbose_name_plural = "رضایت‌های ضبط تماس"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.prospect.company} — {'دارد' if self.is_active else 'ندارد'}"
 
     @property
     def is_active(self) -> bool:
+        """ویژگیِ محاسبه‌شدهٔ «is active» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: bool.
+        """
         return bool(self.granted and not self.revoked_at)
 
     def clean(self):
+        """اعتبارسنجیِ سطحِ مدل پیش از ذخیره (ValidationError)
+
+        خطا: ValidationError.
+        """
         if self.granted and not (self.obtained_how or "").strip():
             raise ValidationError(
                 {"obtained_how": "بنویسید رضایت دقیقاً چطور گرفته شد."}
@@ -101,6 +112,7 @@ class Recording(TimeStampedModel):
     """One recorded call, and what came out of it."""
 
     class Status(models.TextChoices):
+        """گزینه‌های ثابتِ «Status»"""
         STORED = "STORED", "ذخیره شد"
         TRANSCRIBED = "TRANSCRIBED", "پیاده شد"
         ANALYSED = "ANALYSED", "تحلیل شد"
@@ -136,11 +148,13 @@ class Recording(TimeStampedModel):
     error = models.CharField(max_length=300, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["-happened_at"]
         verbose_name = "ضبط تماس"
         verbose_name_plural = "ضبط تماس‌ها"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.prospect.company} — {self.happened_at:%Y-%m-%d}"
 
     def clean(self):
@@ -157,6 +171,13 @@ class Recording(TimeStampedModel):
             )
 
     def save(self, *args, **kwargs):
+        """ذخیرهٔ شیء در دیتابیس (با منطقِ اضافه پیش از/پس از ذخیره، در صورتِ وجود) — یادداشتِ کد:
+        `full_clean` is not called by `save` in Django, and this is the one rule that must not depend on
+        a caller remembering to validate.
+
+        ورودی: *args, **kwargs.
+        فراخوانی می‌کند: self.clean.
+        """
         # `full_clean` is not called by `save` in Django, and this is the one
         # rule that must not depend on a caller remembering to validate.
         self.clean()

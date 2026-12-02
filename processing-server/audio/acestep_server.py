@@ -1,4 +1,6 @@
-"""Background music: ACE-Step 1.5 (MIT; its output may be used commercially) through its own REST API.
+"""موسیقیِ پس‌زمینه با ACE-Step 1.5 از راهِ REST API خودش.
+
+Background music: ACE-Step 1.5 (MIT; its output may be used commercially) through its own REST API.
 
 Run by agent.py inside venvs\\acestep (Download-Models.bat makes it):
 
@@ -22,6 +24,11 @@ from _common import parent_alive  # noqa: E402
 
 
 def main():
+    """سرورِ API محلیِ ACE-Step برای ساختِ موسیقی روی این نود؛ نبودِ مدل ⇒ پیامِ اجرای
+    Download-Models.bat.
+
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه، انتظار (sleep).
+    """
     ap = argparse.ArgumentParser(description="UpMarket: ACE-Step 1.5 API server for this node")
     ap.add_argument("--port", type=int, default=5642)
     ap.add_argument("--home", default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -52,6 +59,10 @@ def main():
     sys.path.insert(0, repo)
     if args.parent_pid:
         def watchdog():
+            """تابعِ «watchdog»
+
+            اثر جانبی: انتظار (sleep).
+            """
             while True:
                 time.sleep(5)
                 if not parent_alive(args.parent_pid):

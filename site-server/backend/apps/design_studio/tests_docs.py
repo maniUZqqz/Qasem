@@ -25,15 +25,18 @@ User = get_user_model()
 
 
 def png_upload(name="x.png", color=(40, 120, 160), size=(900, 700)):
+    """تابعِ کمکیِ آزمون: آپلودِ «png»"""
     buf = io.BytesIO()
     Image.new("RGB", size, color).save(buf, "PNG")
     return SimpleUploadedFile(name, buf.getvalue(), content_type="image/png")
 
 
 class Base(TestCase):
+    """مجموعه آزمون‌های «Base» (0 تست)"""
     databases = {"default", "studio"}
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.media = Path(tempfile.mkdtemp(prefix="nmdesign-media-"))
         self.data = Path(tempfile.mkdtemp(prefix="nmdesign-data-"))
         self.override = override_settings(MEDIA_ROOT=str(self.media), NM_DATA_DIR=self.data, IS_TEST=True)
@@ -53,23 +56,32 @@ class Base(TestCase):
         self.base = f"/api/v1/stores/{self.store.pk}/design"
 
     def tearDown(self):
+        """پاک‌سازی پس از هر تست"""
         self.override.disable()
         shutil.rmtree(self.media, ignore_errors=True)
         shutil.rmtree(self.data, ignore_errors=True)
 
     def make(self, kind, **opts):
+        """تابعِ کمکیِ آزمون: ساختن (متدِ «make»)"""
         r = self.api.post(f"{self.base}/docs/", {"kind": kind, "options": opts}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
         return r.json()["doc"]
 
     def ops(self, doc, ops, expect=200):
+        """تابعِ کمکیِ آزمون: تابعِ «ops»"""
         r = self.api.post(f"{self.base}/docs/{doc['id']}/ops/", {"ops": ops, "rev": doc["rev"]}, format="json")
         self.assertEqual(r.status_code, expect, r.content)
         return r.json().get("doc") if expect == 200 else r.json()
 
 
 class OverviewTests(Base):
+    """کلاسِ «OverviewTests»
+
+    متدها: test_overview_lists_everything_the_pages_need,
+    test_other_users_get_404_and_fonts_are_public.
+    """
     def test_overview_lists_everything_the_pages_need(self):
+        """آزمون: «overview lists everything the pages need»"""
         r = self.api.get(f"{self.base}/")
         self.assertEqual(r.status_code, 200, r.content)
         b = r.json()
@@ -86,6 +98,7 @@ class OverviewTests(Base):
         self.assertIn("state", b["node"])
 
     def test_other_users_get_404_and_fonts_are_public(self):
+        """آزمون: «other users get 404 and fonts are public»"""
         other = User.objects.create_user("stranger", password="x")
         c = APIClient()
         c.force_authenticate(other)
@@ -98,7 +111,17 @@ class OverviewTests(Base):
 
 
 class CatalogTests(Base):
+    """کلاسِ «CatalogTests»
+
+    متدها: test_catalog_is_built_from_the_stores_products_as_stored,
+    test_empty_store_gives_a_persian_error, test_ops_edit_pages_overrides_extras_and_rev_conflicts,
+    test_settings_change_page_size_and_pad_to_multiple_of_four,
+    test_sync_products_picks_up_store_changes, test_preview_png_has_requested_width_and_is_cached,
+    test_export_flow_print_pdf_pack_download_and_errors,
+    test_edit_in_designer_makes_a_photo_project_with_live_text_layers, test_delete_doc_and_rename.
+    """
     def test_catalog_is_built_from_the_stores_products_as_stored(self):
+        """آزمون: «catalog is built from the stores products as stored»"""
         doc = self.make("catalog")
         types = [p["type"] for p in doc["data"]["pages"]]
         self.assertEqual(types[0], "cover")
@@ -119,12 +142,14 @@ class CatalogTests(Base):
         self.assertEqual(sc["unit"], "mm")
 
     def test_empty_store_gives_a_persian_error(self):
+        """آزمون: «empty store gives a persian error»"""
         Product.objects.all().delete()
         r = self.api.post(f"{self.base}/docs/", {"kind": "catalog"}, format="json")
         self.assertEqual(r.status_code, 400)
         self.assertIn("محصولی", r.json()["error"]["message"])
 
     def test_ops_edit_pages_overrides_extras_and_rev_conflicts(self):
+        """آزمون: «ops edit pages overrides extras and rev conflicts»"""
         doc = self.make("catalog", featured=[self.products[0].pk])
         n0 = len(doc["data"]["pages"])
         doc = self.ops(doc, [{"op": "add_page", "type": "divider", "spec": {"title": "بخشِ تازه", "subtitle": "زیرعنوان"}, "index": 2}])
@@ -152,6 +177,7 @@ class CatalogTests(Base):
         self.assertFalse(any(e.get("text") == "افزوده" for e in sc["pages"][0]["elements"]))
 
     def test_settings_change_page_size_and_pad_to_multiple_of_four(self):
+        """آزمون: «settings change page size and pad to multiple of four»"""
         doc = self.make("catalog")
         doc = self.ops(doc, [{"op": "set_settings", "set": {"page_size": "A5", "digits": "en", "look": "warm_sunset", "bleed": 3}}, {"op": "pad4"}])
         self.assertEqual(len(doc["data"]["pages"]) % 4, 0)
@@ -163,6 +189,7 @@ class CatalogTests(Base):
         self.assertEqual(next(c for c in sc["checks"] if c["key"] == "mult4")["level"], "ok")
 
     def test_sync_products_picks_up_store_changes(self):
+        """آزمون: «sync products picks up store changes»"""
         doc = self.make("catalog")
         self.products[0].price = 700000
         self.products[0].save()
@@ -171,6 +198,7 @@ class CatalogTests(Base):
         self.assertEqual(p1["price"], 700000.0)
 
     def test_preview_png_has_requested_width_and_is_cached(self):
+        """آزمون: «preview png has requested width and is cached»"""
         doc = self.make("catalog")
         pid = doc["data"]["pages"][0]["id"]
         r = self.api.get(f"{self.base}/docs/{doc['id']}/preview/{pid}.png?w=600")
@@ -185,6 +213,7 @@ class CatalogTests(Base):
         self.assertEqual(self.api.get(f"{self.base}/docs/{doc['id']}/preview/nope.png").status_code, 400)
 
     def test_export_flow_print_pdf_pack_download_and_errors(self):
+        """آزمون: «export flow print pdf pack download and errors»"""
         doc = self.make("catalog")
         r = self.api.post(f"{self.base}/docs/{doc['id']}/exports/", {"kind": "print_pdf"}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
@@ -206,6 +235,7 @@ class CatalogTests(Base):
         self.assertEqual(len(lst), 2)
 
     def test_edit_in_designer_makes_a_photo_project_with_live_text_layers(self):
+        """آزمون: «edit in designer makes a photo project with live text layers»"""
         from apps.photoedit.models import PhotoProject
 
         doc = self.make("catalog")
@@ -225,6 +255,7 @@ class CatalogTests(Base):
         self.assertIn(f"photo-editor?asset={proj.asset_id}&mode=manual", out["url"])
 
     def test_delete_doc_and_rename(self):
+        """آزمون: «delete doc and rename»"""
         doc = self.make("catalog")
         r = self.api.patch(f"{self.base}/docs/{doc['id']}/", {"title": "نامِ تازه"}, format="json")
         self.assertEqual(r.json()["doc"]["title"], "نامِ تازه")
@@ -233,7 +264,16 @@ class CatalogTests(Base):
 
 
 class DeckTests(Base):
+    """کلاسِ «DeckTests»
+
+    متدها: test_rule_based_deck_uses_only_real_data,
+    test_ai_draft_is_guarded_against_invented_numbers_and_foreign_products,
+    test_ai_unavailable_falls_back_to_rules_with_a_persian_reason,
+    test_every_slide_type_can_be_added_edited_and_reviewed,
+    test_video_waits_for_the_node_in_the_durable_queue_and_finishes_when_it_answers.
+    """
     def test_rule_based_deck_uses_only_real_data(self):
+        """آزمون: «rule based deck uses only real data»"""
         doc = self.make("deck", use_ai=False, brief="معرفیِ برنامه‌ها", steps=[{"title": "گام یک", "text": "متن"}, {"title": "گام دو", "text": "متن"}])
         types = [s["type"] for s in doc["data"]["slides"]]
         self.assertEqual(types[0], "title")
@@ -251,12 +291,14 @@ class DeckTests(Base):
         self.assertTrue(all(p["notes"] is not None for p in sc["pages"]))
 
     def test_ai_draft_is_guarded_against_invented_numbers_and_foreign_products(self):
+        """آزمون: «ai draft is guarded against invented numbers and foreign products»"""
         info = services.store_info(self.store)
         items = [{"id": p.pk, "name": p.name, "short": p.short_description, "desc": p.description, "price": float(p.price), "currency": "IRT", "images": [], "attrs": [], "tags": [], "category": ""}
                  for p in self.products]
         pid = self.products[0].pk
 
         def fake(prompt, system):
+            """تابعِ کمکیِ آزمون: تابعِ «fake»"""
             self.assertIn("هرگز قیمت", system)
             self.assertIn("facts", prompt)
             return {"slides": [
@@ -283,6 +325,7 @@ class DeckTests(Base):
         self.assertEqual([i["value"] for i in stats["items"]], ["5"])
 
     def test_ai_unavailable_falls_back_to_rules_with_a_persian_reason(self):
+        """آزمون: «ai unavailable falls back to rules with a persian reason»"""
         doc = self.make("deck", use_ai=True, brief="آزمون")                # زیرِ آزمون هوشِ مصنوعی صدا زده نمی‌شود
         ai = doc["meta"]["ai"]
         self.assertFalse(ai["used"])
@@ -293,6 +336,7 @@ class DeckTests(Base):
         self.assertFalse(r.json()["ai"]["used"])
 
     def test_every_slide_type_can_be_added_edited_and_reviewed(self):
+        """آزمون: «every slide type can be added edited and reviewed»"""
         doc = self.make("deck", use_ai=False)
         for t in ("section", "image", "team", "text", "agenda"):
             doc = self.ops(doc, [{"op": "add_slide", "type": t, "spec": {"title": "نمونه"}}])
@@ -310,6 +354,7 @@ class DeckTests(Base):
         self.assertEqual({c["key"]: c for c in sc["checks"]}["stats_source"]["level"], "warn")  # آمارِ بی‌منبع
 
     def test_video_waits_for_the_node_in_the_durable_queue_and_finishes_when_it_answers(self):
+        """آزمون: «video waits for the node in the durable queue and finishes when it answers»"""
         from apps.compute import services as CS
         from apps.compute.models import ComputeJob, ComputeNode
 
@@ -342,7 +387,17 @@ class DeckTests(Base):
 
 
 class UiTests(Base):
+    """کلاسِ «UiTests»
+
+    متدها: test_ui_doc_has_desktop_tablet_phone_frames_and_tokens,
+    test_frame_and_node_ops_auto_layout_and_prototype_links,
+    test_comments_are_anchored_and_resolvable,
+    test_build_site_from_design_creates_an_unpublished_draft_with_theme_and_links,
+    test_ui_review_checks_contrast_devices_and_links,
+    test_ui_exports_png_svg_pdf_tokens_and_dev_pack.
+    """
     def test_ui_doc_has_desktop_tablet_phone_frames_and_tokens(self):
+        """آزمون: «ui doc has desktop tablet phone frames and tokens»"""
         doc = self.make("ui", devices=["desktop", "tablet", "phone"], settings={"style": "glassmorphism", "mode": "light"})
         frames = doc["data"]["frames"]
         self.assertEqual([f["device"] for f in frames], ["desktop", "tablet", "phone"])
@@ -361,6 +416,7 @@ class UiTests(Base):
         self.assertEqual(Image.open(io.BytesIO(sg.content)).width, 700)
 
     def test_frame_and_node_ops_auto_layout_and_prototype_links(self):
+        """آزمون: «frame and node ops auto layout and prototype links»"""
         doc = self.make("ui", devices=["desktop"])
         f1 = doc["data"]["frames"][0]["id"]
         doc = self.ops(doc, [{"op": "add_frame", "name": "صفحهٔ دوم", "device": "phone"}])
@@ -385,6 +441,7 @@ class UiTests(Base):
         self.ops(doc, [{"op": "delete_frame", "frame": doc["data"]["frames"][0]["id"]}], expect=400)
 
     def test_comments_are_anchored_and_resolvable(self):
+        """آزمون: «comments are anchored and resolvable»"""
         doc = self.make("ui", devices=["desktop"])
         fid = doc["data"]["frames"][0]["id"]
         r = self.api.post(f"{self.base}/docs/{doc['id']}/comments/", {"frame": fid, "x": 0.4, "y": 0.2, "text": "اینجا را بزرگ‌تر کن"}, format="json")
@@ -401,6 +458,7 @@ class UiTests(Base):
         self.assertEqual(self.api.delete(f"{self.base}/comments/{c['id']}/").status_code, 204)
 
     def test_build_site_from_design_creates_an_unpublished_draft_with_theme_and_links(self):
+        """آزمون: «build site from design creates an unpublished draft with theme and links»"""
         from apps.projects.models import Design, Page, Project, SiteTheme
 
         doc = self.make("ui", devices=["desktop", "phone"], settings={"style": "bento-grid"})
@@ -440,6 +498,7 @@ class UiTests(Base):
         self.assertEqual(DesignDoc.objects.get(pk=doc["id"]).meta["site"]["project_id"], p.pk)
 
     def test_ui_review_checks_contrast_devices_and_links(self):
+        """آزمون: «ui review checks contrast devices and links»"""
         doc = self.make("ui", devices=["desktop"])
         sc = self.api.get(f"{self.base}/docs/{doc['id']}/scene/").json()
         by = {c["key"]: c for c in sc["checks"]}
@@ -448,6 +507,7 @@ class UiTests(Base):
         self.assertEqual(by["nav"]["level"], "ok")
 
     def test_ui_exports_png_svg_pdf_tokens_and_dev_pack(self):
+        """آزمون: «ui exports png svg pdf tokens and dev pack»"""
         doc = self.make("ui", devices=["desktop", "phone"])
         for kind, name_end in (("png_zip", ".zip"), ("svg_zip", ".zip"), ("screen_pdf", ".pdf"), ("tokens", ".zip"), ("pack_dev", ".zip")):
             e = self.api.post(f"{self.base}/docs/{doc['id']}/exports/", {"kind": kind}, format="json").json()["export"]
@@ -459,7 +519,12 @@ class UiTests(Base):
 
 
 class NodeAndSelftestTests(Base):
+    """کلاسِ «NodeAndSelftestTests»
+
+    متدها: test_node_slide_command_is_valid_ffmpeg, test_offline_selftest_passes.
+    """
     def test_node_slide_command_is_valid_ffmpeg(self):
+        """آزمون: «node slide command is valid ffmpeg»"""
         import importlib.util
         import shutil as sh
         import subprocess
@@ -497,6 +562,7 @@ class NodeAndSelftestTests(Base):
             shutil.rmtree(d, ignore_errors=True)
 
     def test_offline_selftest_passes(self):
+        """آزمون: «offline selftest passes»"""
         from . import selftest
 
         res = selftest.run_offline()
@@ -508,12 +574,14 @@ class NodeAndSelftestTests(Base):
 # ───────────────────────────── دورِ اصلاحِ بازبینی (۱۴۰۵/۰۸/۲۶)
 
 def _pdf_objects(pdf: bytes) -> dict[int, bytes]:
+    """تابعِ کمکیِ آزمون: تابعِ «pdf objects»"""
     import re
 
     return {int(m.group(1)): m.group(2) for m in re.finditer(rb"(\d+) 0 obj\n(.*?)\nendobj", pdf, re.S)}
 
 
 def _pdf_stream(body: bytes) -> bytes:
+    """تابعِ کمکیِ آزمون: تابعِ «pdf stream»"""
     import zlib
 
     i = body.find(b"stream\n")
@@ -561,8 +629,22 @@ def pdf_text_layer(pdf: bytes) -> list[str]:
 
 
 class FixRoundTests(Base):
+    """کلاسِ «FixRoundTests»
+
+    متدها: test_site_link_points_at_a_real_builder_page_and_old_docs_are_repaired,
+    test_delete_doc_removes_its_export_and_cache_folder,
+    test_cascade_delete_of_the_store_cleans_the_folders_too,
+    test_cleanup_never_leaves_the_design_root,
+    test_catalog_checklist_warns_about_blank_hero_lookbook_and_friends,
+    test_printer_pack_preflight_text_mentions_blank_pages,
+    test_section_children_are_marked_as_blocks_in_new_docs,
+    test_new_component_lands_before_the_footer_header_first_footer_last,
+    test_edit_in_designer_reuses_the_project_until_the_page_changes,
+    test_deck_form_rows_without_source_are_reported_not_silently_dropped (+3).
+    """
     # --- ۱) پیوندِ «بازکردن در سایت‌ساز»
     def test_site_link_points_at_a_real_builder_page_and_old_docs_are_repaired(self):
+        """آزمون: «site link points at a real builder page and old docs are repaired»"""
         from apps.projects.models import Page, Project
 
         Store.objects.filter(pk=self.store.pk).update(owner=self.staff)
@@ -590,6 +672,7 @@ class FixRoundTests(Base):
 
     # --- ۲) پاک‌کردنِ سند فایل‌هایش را هم می‌برد
     def test_delete_doc_removes_its_export_and_cache_folder(self):
+        """آزمون: «delete doc removes its export and cache folder»"""
         doc = self.make("catalog")
         e = self.api.post(f"{self.base}/docs/{doc['id']}/exports/", {"kind": "screen_pdf"}, format="json").json()["export"]
         self.assertEqual(e["state"], "READY")
@@ -604,6 +687,7 @@ class FixRoundTests(Base):
         self.assertFalse(DesignExport.objects.filter(doc_id=doc["id"]).exists())
 
     def test_cascade_delete_of_the_store_cleans_the_folders_too(self):
+        """آزمون: «cascade delete of the store cleans the folders too»"""
         doc = self.make("deck", use_ai=False)
         self.api.post(f"{self.base}/docs/{doc['id']}/exports/", {"kind": "screen_pdf"}, format="json")
         d = services.doc_dir(self.store.pk, doc["id"])
@@ -613,6 +697,7 @@ class FixRoundTests(Base):
         self.assertFalse(d.exists())
 
     def test_cleanup_never_leaves_the_design_root(self):
+        """آزمون: «cleanup never leaves the design root»"""
         outside = self.data.parent / "nm-design-outside-probe"
         outside.mkdir(exist_ok=True)
         try:
@@ -623,6 +708,7 @@ class FixRoundTests(Base):
 
     # --- ۳) چک‌لیستِ کاتالوگ: صفحهٔ خالی
     def test_catalog_checklist_warns_about_blank_hero_lookbook_and_friends(self):
+        """آزمون: «catalog checklist warns about blank hero lookbook and friends»"""
         doc = self.make("catalog")
         sc = self.api.get(f"{self.base}/docs/{doc['id']}/scene/").json()
         self.assertEqual({c["key"]: c for c in sc["checks"]}["empty"]["level"], "ok")        # کاتالوگِ خودکار صفحهٔ خالی ندارد
@@ -644,6 +730,7 @@ class FixRoundTests(Base):
         self.assertIn("۲ صفحه خالی", {c["key"]: c for c in sc["checks"]}["empty"]["title"])
 
     def test_printer_pack_preflight_text_mentions_blank_pages(self):
+        """آزمون: «printer pack preflight text mentions blank pages»"""
         doc = self.make("catalog")
         doc = self.ops(doc, [{"op": "add_page", "type": "hero", "spec": {}}])
         e = self.api.post(f"{self.base}/docs/{doc['id']}/exports/", {"kind": "pack_printer"}, format="json").json()["export"]
@@ -653,6 +740,7 @@ class FixRoundTests(Base):
 
     # --- ۴) فهرستِ لایه‌ها هرگز «undefined» نشان نمی‌دهد (سمتِ داده: فرزندِ بخش فقط type دارد)
     def test_section_children_are_marked_as_blocks_in_new_docs(self):
+        """آزمون: «section children are marked as blocks in new docs»"""
         nodes = ui_doc._from_builder_blocks([{"id": "s1", "type": "section", "props": {}, "children": [{"id": "i1", "type": "image", "props": {"src": ""}}]}])
         self.assertEqual(nodes[0]["t"], "block")
         self.assertEqual(nodes[0]["children"][0]["t"], "block")                    # پیش‌تر نبود ⇒ «undefined» در فهرستِ لایه‌ها
@@ -660,6 +748,7 @@ class FixRoundTests(Base):
 
     # --- ۵) قطعهٔ تازه پیش از پابرگ می‌نشیند
     def test_new_component_lands_before_the_footer_header_first_footer_last(self):
+        """آزمون: «new component lands before the footer header first footer last»"""
         doc = self.make("ui", devices=["desktop"])
         f = doc["data"]["frames"][0]["id"]
         doc = self.ops(doc, [{"op": "add_node", "frame": f, "type": "c_cta_center_box"}])
@@ -680,6 +769,7 @@ class FixRoundTests(Base):
 
     # --- ۶) «ویرایش در طراح» تکرارپذیر است
     def test_edit_in_designer_reuses_the_project_until_the_page_changes(self):
+        """آزمون: «edit in designer reuses the project until the page changes»"""
         from apps.photoedit.models import PhotoProject
 
         doc = self.make("catalog")
@@ -706,6 +796,7 @@ class FixRoundTests(Base):
 
     # --- ۷) ارائه: ردیفِ آمارِ بی‌منبع بی‌صدا گم نمی‌شود، و منبعِ خودکار وسطِ واژه نمی‌بُرد
     def test_deck_form_rows_without_source_are_reported_not_silently_dropped(self):
+        """آزمون: «deck form rows without source are reported not silently dropped»"""
         doc = self.make("deck", use_ai=False, facts=[{"value": "۱۲", "label": "مربیِ فعال", "source": ""}, {"value": "", "label": "", "source": ""}])
         self.assertEqual(doc["data"]["meta"]["facts_dropped"], 1)                                     # ردیفِ کاملاً خالی شمرده نمی‌شود
         sc = self.api.get(f"{self.base}/docs/{doc['id']}/scene/").json()
@@ -719,6 +810,7 @@ class FixRoundTests(Base):
         self.assertEqual(next(s for s in ok["data"]["slides"] if s["type"] == "stats")["items"][0]["source"], "پرونده‌های داخلی")
 
     def test_auto_stat_sources_do_not_cut_names_mid_word_or_leave_open_brackets(self):
+        """آزمون: «auto stat sources do not cut names mid word or leave open brackets»"""
         long_a = "برنامهٔ تکی با هوش مصنوعی (فقط ورزشی یا غذایی)"
         long_b = "بستهٔ کاملِ سه‌ماههٔ تمرین و تغذیه همراه با پشتیبانیِ مربی و پیگیری هفتگی"
         Product.objects.filter(pk=self.products[3].pk).update(name=long_a)
@@ -741,6 +833,7 @@ class FixRoundTests(Base):
 
     # --- ۸) برچسب‌ها و متن‌ها
     def test_mp4_export_has_a_persian_label_and_kiosk_readme_names_the_real_engine(self):
+        """آزمون: «mp 4 export has a persian label and kiosk readme names the real engine»"""
         doc = self.make("deck", use_ai=False)
         e = DesignExport.objects.create(doc_id=doc["id"], kind="mp4", state=DesignExport.State.RUNNING)
         label = services.export_dict(e)["label"]
@@ -754,6 +847,7 @@ class FixRoundTests(Base):
 
     # --- ۹) «PDF نمایشی» لایهٔ متنِ جست‌وجوپذیر دارد؛ «PDF چاپی» نه (متنِ منحنی)
     def test_screen_pdf_has_a_searchable_text_layer_and_print_pdf_stays_outlined(self):
+        """آزمون: «screen pdf has a searchable text layer and print pdf stays outlined»"""
         doc = self.make("catalog")
         s = self.api.post(f"{self.base}/docs/{doc['id']}/exports/", {"kind": "screen_pdf"}, format="json").json()["export"]
         p = self.api.post(f"{self.base}/docs/{doc['id']}/exports/", {"kind": "print_pdf"}, format="json").json()["export"]

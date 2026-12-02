@@ -1,4 +1,6 @@
-"""All Growth Engine endpoints, mounted at ``/api/v1/growth/`` (config/urls.py).
+"""همهٔ مسیرهای موتورِ رشد زیرِ /api/v1/growth/ (از config/urls.py).
+
+All Growth Engine endpoints, mounted at ``/api/v1/growth/`` (config/urls.py).
 
 Each module owns its urls; this file only assembles them. The always-present modules are listed
 statically; optional ones (extraction, compliance, outreach, knowledge) are included only when the module is

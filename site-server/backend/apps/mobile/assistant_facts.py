@@ -1,4 +1,7 @@
-"""The «facts» the in-call assistant may use: who is calling, the products being discussed, and the call so far.
+"""«حقایقی» که دستیارِ حینِ تماس می‌تواند استفاده کند: چه کسی زنگ می‌زند، محصول‌های مورد بحث و خودِ
+تماس تا اینجا.
+
+The «facts» the in-call assistant may use: who is calling, the products being discussed, and the call so far.
 
 Only NM data, only for staff. Cost and profit are included for the marketer's own guidance; the system prompt forbids
 repeating them to the customer (see notes.ASK_SYSTEM).
@@ -10,6 +13,11 @@ from .models import MobileCall
 
 
 def build(user, number=None, product_ids=None, call_uid=None) -> dict:
+    """حقایقِ لازم برای دستیارِ تماس (مشتری، محصول‌ها، تماس‌های قبلی) را برای یک شماره می‌سازد.
+
+    ورودی: user, number=None, product_ids=None, call_uid=None؛ خروجی: dict.
+    مدل‌ها ⇐ خواندن: MobileCall.
+    """
     facts = {"caller": None, "products": [], "call": None}
     summary = {"caller": None, "products": []}
     if number:

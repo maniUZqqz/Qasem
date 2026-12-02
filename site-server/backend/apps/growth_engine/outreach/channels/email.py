@@ -1,4 +1,6 @@
-"""The e-mail channel: one message per approved item through the operator's own SMTP account.
+"""کانالِ ایمیل: برای هر موردِ تأییدشده یک پیام از SMTP خودِ اپراتور.
+
+The e-mail channel: one message per approved item through the operator's own SMTP account.
 
 * the account (host, port, security, user, from, reply-to) comes from the panel, falling back to the server's ``EMAIL_*``;
   the password is never returned or logged;
@@ -34,6 +36,7 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class SendResult:
+    """ساختارِ دادهٔ «SendResult» (dataclass)"""
     ok: bool
     code: str = ""  # "" on success, else a stable code
     text: str = ""  # Persian explanation
@@ -41,6 +44,10 @@ class SendResult:
 
 
 def _connection(cfg: dict):
+    """تابعِ «connection»
+
+    ورودی: cfg؛ خروجی: get_connection(…).
+    """
     return get_connection(
         backend=conf.get("EMAIL_BACKEND"), host=cfg["host"], port=cfg["port"], username=cfg["username"] or None, password=cfg["password"] or None,
         use_tls=cfg["security"] == "starttls", use_ssl=cfg["security"] == "ssl", timeout=cfg["timeout"], fail_silently=False,
@@ -66,6 +73,10 @@ def prepare(item, growth) -> dict:
 
 
 def build_message(item, cfg: dict | None = None) -> EmailMessage:
+    """ساختنِ «message»
+
+    ورودی: item, cfg=None؛ خروجی: EmailMessage.
+    """
     cfg = cfg or channel_config.smtp_settings()
     subject = nz.normalize_text(item.subject or "")
     reply_to = cfg["reply_to"]

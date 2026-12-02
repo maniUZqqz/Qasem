@@ -1,4 +1,7 @@
-"""Local test site: log in to Instagram through a real browser window, then read profiles with that session."""
+"""سایتِ آزمایشیِ محلیِ اباگرام: ورود به اینستاگرام از راهِ پنجرهٔ مرورگرِ واقعی و خواندنِ
+پروفایل‌ها با همان نشست.
+
+Local test site: log in to Instagram through a real browser window, then read profiles with that session."""
 import asyncio
 import hmac
 import json
@@ -58,6 +61,10 @@ sections = {name: ig_store.Section(DATA, name) for name in ("posts", "highlights
 
 
 class LoginBody(BaseModel):
+    """ورودیِ POST «ورود به اینستاگرام» (نام کاربری، رمز، پراکسی، حساب).
+
+    فیلدها: username, password, proxy, account.
+    """
     username: str = Field(min_length=1, max_length=80)
     password: str = Field(min_length=1, max_length=200)
     proxy: str = Field(default="", max_length=200)
@@ -65,16 +72,28 @@ class LoginBody(BaseModel):
 
 
 class CheckBody(BaseModel):
+    """ورودیِ بررسیِ وضعیتِ نشست (پراکسی).
+
+    فیلدها: proxy.
+    """
     proxy: str = Field(default="", max_length=200)
 
 
 class ProfileBody(BaseModel):
+    """ورودیِ خواندنِ پروفایل (نام کاربری، تازه‌سازی، پراکسی).
+
+    فیلدها: username, fresh, proxy.
+    """
     username: str = Field(min_length=1, max_length=200)   # a name or a pasted profile link
     fresh: bool = False
     proxy: str = Field(default="", max_length=200)
 
 
 class DetailsBody(BaseModel):
+    """ورودیِ خواندنِ جزئیاتِ پست‌ها (کدها، تعداد).
+
+    فیلدها: username, codes, count, proxy.
+    """
     username: str = Field(min_length=1, max_length=200)
     codes: list[str] | None = Field(default=None, max_length=12)   # these posts, or else the most recent ones
     count: int | None = Field(default=None, ge=1, le=12)
@@ -82,23 +101,39 @@ class DetailsBody(BaseModel):
 
 
 class CheckBody2(BaseModel):
+    """ساختارِ دادهٔ (pydantic) «CheckBody2»: ورودی/خروجیِ API با اعتبارسنجیِ خودکار
+
+    فیلدها: username, proxy.
+    """
     username: str = Field(min_length=1, max_length=200)
     proxy: str = Field(default="", max_length=200)
 
 
 class HighlightsBody(BaseModel):
+    """ورودیِ خواندنِ هایلایت‌ها.
+
+    فیلدها: username, ids, proxy.
+    """
     username: str = Field(min_length=1, max_length=200)
     ids: list[str] | None = Field(default=None, max_length=30)   # these highlights, or else the first few saved
     proxy: str = Field(default="", max_length=200)
 
 
 class FollowBody(BaseModel):
+    """ورودیِ خواندنِ فهرستِ دنبال‌کننده/دنبال‌شونده.
+
+    فیلدها: username, which, proxy.
+    """
     username: str = Field(min_length=1, max_length=200)
     which: list[str] | None = Field(default=None, max_length=2)   # "followers", "following" (both when left out)
     proxy: str = Field(default="", max_length=200)
 
 
 class DownloadBody(BaseModel):
+    """ورودیِ دانلودِ رسانه (هدف، کدها، شناسه‌ها).
+
+    فیلدها: username, target, codes, ids, items, videos, again, proxy.
+    """
     username: str = Field(min_length=1, max_length=200)
     target: str = Field(min_length=1, max_length=20)                    # "posts", "highlights" or "story"
     codes: list[str] | None = Field(default=None, max_length=50)        # posts: these ones, else every saved post
@@ -110,20 +145,36 @@ class DownloadBody(BaseModel):
 
 
 class PostsBody(BaseModel):
+    """ورودیِ خواندنِ پست‌ها.
+
+    فیلدها: username, count, proxy.
+    """
     username: str = Field(min_length=1, max_length=200)
     count: int | None = Field(default=None, ge=12, le=300)   # up to this many posts (never above the limit in «محدودیت‌ها»)
     proxy: str = Field(default="", max_length=200)
 
 
 class LimitsBody(BaseModel):
+    """ورودیِ تنظیمِ سقف‌ها.
+
+    فیلدها: values.
+    """
     values: dict[str, int] = Field(default_factory=dict)
 
 
 class CodeBody(BaseModel):
+    """ورودیِ کدِ تأییدِ دومرحله‌ای.
+
+    فیلدها: code.
+    """
     code: str = Field(min_length=4, max_length=10)
 
 
 class WindowBody(BaseModel):
+    """ورودیِ فرمانِ پنجره (کلیک/تایپ/اسکرول).
+
+    فیلدها: x, y, text, key, dy.
+    """
     x: Optional[float] = Field(default=None, ge=0, le=1)
     y: Optional[float] = Field(default=None, ge=0, le=1)
     text: str = Field(default="", max_length=120)
@@ -132,6 +183,10 @@ class WindowBody(BaseModel):
 
 
 def reply(data, status=200):
+    """پاسخ به (متدِ «reply»)
+
+    ورودی: data, status=200؛ خروجی: JSONResponse(…).
+    """
     return JSONResponse(data, status_code=status, headers={"Cache-Control": "no-store"})
 
 
@@ -162,6 +217,11 @@ NODE_LOCKED = ("<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'><
 
 
 def node_cookie_value():
+    """تابعِ «node cookie value»
+
+    خروجی: encode('utf-8'), b'ig…(…).
+    فراخوانی‌شده از: همین فایل: node_ok, guard.
+    """
     return hmac.new(API_TOKEN.encode("utf-8"), b"igs-node-ui", "sha256").hexdigest() if len(API_TOKEN) >= 32 else ""
 
 
@@ -174,11 +234,20 @@ def node_ok(request):
 
 
 def token_ok(request):
+    """تابعِ «token ok»
+
+    ورودی: request؛ خروجی: bool | hmac.compare_digest(…).
+    فراخوانی‌شده از: همین فایل: node_ok, guard, admin_restart.
+    """
     given = request.headers.get("x-igs-token") or ""
     return len(API_TOKEN) >= 32 and hmac.compare_digest(given.encode("utf-8"), API_TOKEN.encode("utf-8"))
 
 
 def who(request):
+    """تابعِ «who»
+
+    ورودی: request؛ خروجی: getattr(…) | None.
+    """
     return getattr(request.state, "who", None) or (None if ig_auth.ENABLED else LOCAL_ME)
 
 
@@ -222,12 +291,23 @@ async def guard(request: Request, call_next):
 
 @app.exception_handler(RequestValidationError)
 async def invalid(request: Request, exc: RequestValidationError):
+    """تابعِ «invalid» — یادداشتِ کد: FastAPI's default 422 echoes the submitted values (the password);
+    name the fields only.
+
+    ورودی: request, exc؛ خروجی: reply(…).
+    فراخوانی می‌کند: reply.
+    """
     # FastAPI's default 422 echoes the submitted values (the password); name the fields only.
     fields = sorted({str(e["loc"][-1]) for e in exc.errors()})
     return reply({"detail": "invalid", "fields": fields}, 422)
 
 
 def start(mode, username="", password="", proxy="", fresh=False, options=None):
+    """شروع (متدِ «start»)
+
+    ورودی: mode, username='', password='', proxy='', fresh=False, options=None؛ خروجی: reply(…).
+    فراخوانی می‌کند: reply.
+    """
     proxy = proxy.strip()
     if proxy and not PROXY_RE.match(proxy):
         return reply({"detail": "invalid", "fields": ["proxy"]}, 422)
@@ -240,16 +320,27 @@ def start(mode, username="", password="", proxy="", fresh=False, options=None):
 
 @app.on_event("startup")
 async def start_queue():
+    """شروعِ «queue»"""
     asyncio.get_event_loop().create_task(queue.loop(job))   # «استخراج کامل» and follow-request checks run from here
 
 
 @app.get("/api/status")
 async def status(since: int = 0):
+    """تابعِ «status»
+
+    ورودی: since=0؛ خروجی: reply(…).
+    فراخوانی می‌کند: reply.
+    """
     return reply({**job.snapshot(max(since, 0)), "queue": queue.summary(), "prefs": ig_prefs.load(), "fast_profiles": ig_lookup.ENABLED})
 
 
 @app.post("/api/login")
 async def login(body: LoginBody):
+    """شروعِ ورود به اینستاگرام با نام کاربری/رمز و پراکسی؛ کارِ ورود را راه می‌اندازد.
+
+    ورودی: body؛ خروجی: r | reply(…) | start(…).
+    فراخوانی می‌کند: reply, start, _idle.
+    """
     user = body.username.strip().lstrip("@")
     if not user:
         return reply({"detail": "invalid", "fields": ["username"]}, 422)
@@ -295,11 +386,21 @@ async def login(body: LoginBody):
 
 @app.post("/api/check")
 async def check(body: CheckBody):
+    """بررسی (متدِ «check»)
+
+    ورودی: body؛ خروجی: start(…).
+    فراخوانی می‌کند: start.
+    """
     return start("check", proxy=body.proxy)
 
 
 @app.post("/api/profile")
 async def read_profile(body: ProfileBody):
+    """خواندنِ «profile»
+
+    ورودی: body؛ خروجی: start(…) | reply(…).
+    فراخوانی می‌کند: start, reply.
+    """
     user = ig_profile.clean_username(body.username)
     if not user:
         return reply({"detail": "invalid", "fields": ["username"]}, 422)
@@ -308,6 +409,11 @@ async def read_profile(body: ProfileBody):
 
 @app.post("/api/details")
 async def read_details(body: DetailsBody):
+    """خواندنِ «details»
+
+    ورودی: body؛ خروجی: start(…) | reply(…).
+    فراخوانی می‌کند: start, reply.
+    """
     user = ig_profile.clean_username(body.username)
     codes = body.codes
     if not user or (codes is not None and not all(ig_store.KEY_RE.match(c) for c in codes)):
@@ -317,6 +423,11 @@ async def read_details(body: DetailsBody):
 
 @app.post("/api/stories")
 async def read_stories(body: CheckBody2):
+    """خواندنِ «stories»
+
+    ورودی: body؛ خروجی: start(…) | reply(…).
+    فراخوانی می‌کند: start, reply.
+    """
     user = ig_profile.clean_username(body.username)
     if not user:
         return reply({"detail": "invalid", "fields": ["username"]}, 422)
@@ -325,6 +436,11 @@ async def read_stories(body: CheckBody2):
 
 @app.post("/api/highlights")
 async def read_highlights(body: HighlightsBody):
+    """خواندنِ «highlights»
+
+    ورودی: body؛ خروجی: start(…) | reply(…).
+    فراخوانی می‌کند: start, reply.
+    """
     user = ig_profile.clean_username(body.username)
     if not user or (body.ids is not None and not all(re.fullmatch(r"\d{1,25}", i) for i in body.ids)):
         return reply({"detail": "invalid", "fields": ["username" if not user else "ids"]}, 422)
@@ -333,6 +449,11 @@ async def read_highlights(body: HighlightsBody):
 
 @app.post("/api/posts")
 async def read_posts(body: PostsBody):
+    """خواندنِ «posts»
+
+    ورودی: body؛ خروجی: start(…) | reply(…).
+    فراخوانی می‌کند: start, reply.
+    """
     user = ig_profile.clean_username(body.username)
     if not user:
         return reply({"detail": "invalid", "fields": ["username"]}, 422)
@@ -341,6 +462,11 @@ async def read_posts(body: PostsBody):
 
 @app.post("/api/follow")
 async def read_follow(body: FollowBody):
+    """خواندنِ «follow»
+
+    ورودی: body؛ خروجی: start(…) | reply(…).
+    فراخوانی می‌کند: start, reply.
+    """
     user = ig_profile.clean_username(body.username)
     if not user or (body.which is not None and (not body.which or not set(body.which) <= {"followers", "following"})):
         return reply({"detail": "invalid", "fields": ["username" if not user else "which"]}, 422)
@@ -349,6 +475,11 @@ async def read_follow(body: FollowBody):
 
 @app.post("/api/download")
 async def download(body: DownloadBody):
+    """دانلود (متدِ «download»)
+
+    ورودی: body؛ خروجی: start(…) | reply(…).
+    فراخوانی می‌کند: start, reply.
+    """
     user = ig_profile.clean_username(body.username)
     bad = ("username" if not user else "target" if body.target not in ig_media.TARGETS
            else "codes" if body.codes is not None and not all(ig_store.KEY_RE.match(c) for c in body.codes)
@@ -385,6 +516,10 @@ def ranged(path, content_type, header):
     length = end - start + 1
 
     def chunks():
+        """تابعِ «chunks»
+
+        خروجی: generator.
+        """
         with open(path, "rb") as f:
             f.seek(start)
             left = length
@@ -403,6 +538,11 @@ def ranged(path, content_type, header):
 
 @app.get("/api/file/{username}/{key}")
 async def file_get(username: str, key: str, request: Request):
+    """دریافتِ «file»
+
+    ورودی: username, key, request؛ خروجی: ranged(…) | reply(…).
+    فراخوانی می‌کند: ranged, reply.
+    """
     path = files.path(username, key) if ig_profile.USERNAME_RE.match(username) else None
     if not path:
         return reply({"detail": "none"}, 404)
@@ -430,10 +570,15 @@ async def video_proxy(request: Request, u: str = ""):
 
 
 class NameBody(BaseModel):
+    """ورودیِ فقط نامِ کاربری.
+
+    فیلدها: username.
+    """
     username: str = Field(min_length=1, max_length=200)
 
 
 class PageBody(NameBody):
+    """ورودیِ نام کاربری + اجبارِ خواندنِ دوباره."""
     force: bool = False       # «تقسیم کار»: queue it here although the page is another system's share
 
 
@@ -446,10 +591,18 @@ def _others_page(user, force):
 
 
 class PrefsBody(BaseModel):
+    """ورودیِ ذخیرهٔ ترجیح‌ها.
+
+    فیلدها: values.
+    """
     values: dict = Field(default_factory=dict)
 
 
 class NoticesBody(BaseModel):
+    """ورودیِ علامت‌زدنِ اعلان‌ها.
+
+    فیلدها: ids.
+    """
     ids: list[str] | None = Field(default=None, max_length=100)
 
 
@@ -465,6 +618,10 @@ async def full_extract(body: PageBody):
 
 
 class HarvestBody(BaseModel):
+    """ورودیِ برداشتِ (harvest) فهرستِ کاربران.
+
+    فیلدها: username, which, force.
+    """
     username: str = Field(min_length=1, max_length=200)
     which: list[str] = Field(default_factory=lambda: ["followers"], min_length=1, max_length=2)
     force: bool = False
@@ -490,6 +647,10 @@ async def people(username: str, which: str):
 
 
 class ProcessBody(BaseModel):
+    """ورودیِ پردازشِ کلمه‌ها با حداقل امتیاز.
+
+    فیلدها: words, min_score, username, label.
+    """
     words: list[str] = Field(default_factory=list, max_length=ig_process.MAX_WORDS)
     min_score: int = Field(default=0, ge=0, le=100)        # rank: who becomes a candidate
     username: str = Field(default="", max_length=60)        # label: whose
@@ -497,6 +658,10 @@ class ProcessBody(BaseModel):
 
 
 class MonitorBody(BaseModel):
+    """ورودیِ پایشِ یک حساب.
+
+    فیلدها: username, harvest, force.
+    """
     username: str = Field(min_length=1, max_length=200)
     harvest: bool = True      # also read the WHOLE followers list (slowly, through the queue)
     force: bool = False
@@ -510,6 +675,11 @@ def _idle():
 
 @app.get("/api/accounts")
 async def accounts():
+    """تابعِ «accounts»
+
+    خروجی: reply(…).
+    فراخوانی می‌کند: reply, _idle.
+    """
     return reply({**ig_accounts.listing(), "idle": _idle(),
                   "watching": [t["username"] for t in queue.data["tasks"] if t["kind"] == "watch" and t["state"] in ("waiting", "running", "paused")]})
 
@@ -529,6 +699,11 @@ async def account_add(body: NameBody):
 
 @app.post("/api/accounts/{username}/{action}")
 async def account_action(username: str, action: str):
+    """تابعِ «account action»
+
+    ورودی: username, action؛ خروجی: reply(…).
+    فراخوانی می‌کند: reply, _idle.
+    """
     user = ig_profile.clean_username(username)
     if not user or action not in ("switch", "remove"):
         return reply({"detail": "invalid"}, 422)
@@ -539,6 +714,10 @@ async def account_action(username: str, action: str):
 
 
 class ProxyBody(BaseModel):
+    """ورودیِ تنظیمِ پراکسی.
+
+    فیلدها: proxy.
+    """
     proxy: str = Field(default="", max_length=200)
 
 
@@ -570,15 +749,30 @@ async def health_test(body: ProxyBody | None = None):
 
 
 class CountryBody(BaseModel):
+    """ورودیِ انتخابِ کشور.
+
+    فیلدها: country.
+    """
     country: str = Field(default="", pattern=r"^(|auto|AUTO|[A-Za-z]{2})$")   # "" or "auto" = the gateway picks
 
 
 class VpnLoginBody(BaseModel):
+    """ورودیِ ورودِ VPN.
+
+    فیلدها: username, password.
+    """
     username: str = Field(min_length=1, max_length=80)
     password: str = Field(min_length=1, max_length=200)
 
 
 def _vpn(result):
+    """تابعِ «vpn» — یادداشتِ کد: a refusal of the gateway is never passed on as 401: that status means
+    «log in to Abagram again» to the page
+
+    ورودی: result؛ خروجی: reply(…).
+    فراخوانی می‌کند: reply.
+    فراخوانی‌شده از: همین فایل: vpn_status, vpn_country, vpn_login.
+    """
     # a refusal of the gateway is never passed on as 401: that status means «log in to Abagram again» to the page
     return reply(result, 200 if result["ok"] else 502 if not result["reachable"] else 409)
 
@@ -599,6 +793,11 @@ async def vpn_country(body: CountryBody):
 
 @app.post("/api/vpn/login")
 async def vpn_login(body: VpnLoginBody):
+    """ورودِ «vpn»
+
+    ورودی: body؛ خروجی: _vpn(…).
+    فراخوانی می‌کند: _vpn.
+    """
     return _vpn(await ig_vpn.login(body.username, body.password))
 
 
@@ -609,6 +808,11 @@ async def vpn_ip():
 
 
 def _process_task(source):
+    """پردازشِ «task»
+
+    ورودی: source؛ خروجی: dict.
+    فراخوانی‌شده از: همین فایل: process_lists, process_view, process_action.
+    """
     t = queue.active("process", source)
     return {k: t[k] for k in ("id", "state", "note", "next_at", "which", "steps")} if t else None
 
@@ -743,6 +947,11 @@ async def follow_request(body: PageBody):
 
 @app.post("/api/queue/{tid}/{action}")
 async def queue_action(tid: str, action: str):
+    """صف‌کردنِ «action»
+
+    ورودی: tid, action؛ خروجی: reply(…).
+    فراخوانی می‌کند: reply.
+    """
     if action not in ("pause", "resume", "cancel", "now"):
         return reply({"detail": "invalid"}, 422)
     t = queue.act(tid, action)
@@ -751,17 +960,32 @@ async def queue_action(tid: str, action: str):
 
 @app.post("/api/notices/read")
 async def notices_read(body: NoticesBody):
+    """خواندنِ «notices»
+
+    ورودی: body؛ خروجی: reply(…).
+    فراخوانی می‌کند: reply.
+    """
     queue.read_notices(body.ids)
     return reply({"ok": True})
 
 
 @app.get("/api/prefs")
 async def prefs_get():
+    """دریافتِ «prefs»
+
+    خروجی: reply(…).
+    فراخوانی می‌کند: reply.
+    """
     return reply(ig_prefs.load())
 
 
 @app.post("/api/prefs")
 async def prefs_set(body: PrefsBody):
+    """تنظیمِ «prefs»
+
+    ورودی: body؛ خروجی: reply(…).
+    فراخوانی می‌کند: reply.
+    """
     bad = ig_prefs.valid(body.values)
     if bad:
         return reply({"detail": "invalid", "fields": bad}, 422)
@@ -784,6 +1008,10 @@ async def find_post(code: str):
 
 
 class ForgetBody(BaseModel):
+    """ورودیِ فراموش‌کردنِ یک حسابِ ذخیره‌شده.
+
+    فیلدها: username.
+    """
     username: str = Field(min_length=1, max_length=200)
 
 
@@ -810,6 +1038,11 @@ async def forget(body: ForgetBody):
 
 @app.get("/api/profiles")
 async def saved_profiles(offset: int = 0, limit: int = 5):
+    """تابعِ «saved profiles»
+
+    ورودی: offset=0, limit=5؛ خروجی: reply(…).
+    فراخوانی می‌کند: reply.
+    """
     return reply(store.listing(max(offset, 0), min(max(limit, 1), 50)))
 
 
@@ -842,6 +1075,11 @@ def head(name, data):
 
 @app.get("/api/media/{username}/{key}")
 async def media_file(username: str, key: str):
+    """تابعِ «media file»
+
+    ورودی: username, key؛ خروجی: FileResponse(…) | reply(…).
+    فراخوانی می‌کند: reply.
+    """
     path = media.path(username, key) if ig_profile.USERNAME_RE.match(username) else None
     if not path:
         return reply({"detail": "none"}, 404)
@@ -852,6 +1090,11 @@ async def media_file(username: str, key: str):
 
 @app.get("/api/avatar/{username}")
 async def avatar(username: str):
+    """تابعِ «avatar»
+
+    ورودی: username؛ خروجی: FileResponse(…) | reply(…).
+    فراخوانی می‌کند: reply.
+    """
     found = store.avatar(username) if ig_profile.USERNAME_RE.match(username) else None
     if not found:
         return reply({"detail": "none"}, 404)
@@ -860,11 +1103,21 @@ async def avatar(username: str):
 
 @app.get("/api/limits")
 async def get_limits():
+    """دریافتِ «limits»
+
+    خروجی: reply(…).
+    فراخوانی می‌کند: reply.
+    """
     return reply(ig_login.BUDGET.snapshot())
 
 
 @app.post("/api/limits")
 async def set_limits(body: LimitsBody):
+    """تنظیمِ «limits»
+
+    ورودی: body؛ خروجی: reply(…).
+    فراخوانی می‌کند: reply.
+    """
     _, bad = ig_login.BUDGET.set_limits(body.values)
     if bad:
         return reply({"detail": "invalid", "fields": bad}, 422)
@@ -873,30 +1126,55 @@ async def set_limits(body: LimitsBody):
 
 @app.post("/api/limits/reset")
 async def reset_limits():
+    """بازنشانیِ «limits»
+
+    خروجی: reply(…).
+    فراخوانی می‌کند: reply.
+    """
     ig_login.BUDGET.reset_limits()
     return reply(ig_login.BUDGET.snapshot())
 
 
 @app.post("/api/cooldown/clear")
 async def clear_cooldown():
+    """پاک‌کردنِ «cooldown»
+
+    خروجی: reply(…).
+    فراخوانی می‌کند: reply.
+    """
     ig_login.BUDGET.clear_cooldown()
     return reply(ig_login.BUDGET.snapshot())
 
 
 @app.post("/api/code")
 async def code(body: CodeBody):
+    """تابعِ «code»
+
+    ورودی: body؛ خروجی: reply(…).
+    فراخوانی می‌کند: reply.
+    """
     ok = job.submit_code(re.sub(r"\s+", "", body.code))
     return reply({"ok": ok}, 200 if ok else 409)
 
 
 @app.post("/api/cancel")
 async def cancel():
+    """لغو (متدِ «cancel»)
+
+    خروجی: reply(…).
+    فراخوانی می‌کند: reply.
+    """
     job.cancel()
     return reply({"ok": True})
 
 
 @app.post("/api/session/clear")
 async def clear_session():
+    """پاک‌کردنِ «session»
+
+    خروجی: reply(…).
+    فراخوانی می‌کند: reply.
+    """
     if job.busy:
         return reply({"detail": "busy"}, 409)
     await job.close()
@@ -911,6 +1189,11 @@ async def runs(limit: int = 100, task: str = ""):
 
 @app.get("/api/runs/{run_id}")
 async def run_detail(run_id: str):
+    """اجرایِ «detail»
+
+    ورودی: run_id؛ خروجی: reply(…).
+    فراخوانی می‌کند: reply.
+    """
     rec = ig_runs.get(run_id)
     return reply(rec) if rec else reply({"detail": "none"}, 404)
 
@@ -934,12 +1217,22 @@ async def window_view():
 
 @app.post("/api/window")
 async def window_input(body: WindowBody):
+    """تابعِ «window input»
+
+    ورودی: body؛ خروجی: reply(…).
+    فراخوانی می‌کند: reply.
+    """
     ok = await job.remote_input(body.x, body.y, body.text, body.key, body.dy)
     return reply({"ok": True}) if ok else reply({"detail": "none"}, 409)
 
 
 @app.get("/api/shot")
 async def shot():
+    """تابعِ «shot»
+
+    خروجی: FileResponse(…) | reply(…).
+    فراخوانی می‌کند: reply.
+    """
     if not ig_login.SHOT.exists():
         return reply({"detail": "none"}, 404)
     return FileResponse(ig_login.SHOT, headers={"Cache-Control": "no-store"})
@@ -947,11 +1240,19 @@ async def shot():
 
 # ---- the site's own login (AbaOne account, only the people he added: ig_auth) ----
 class AuthBody(BaseModel):
+    """ورودیِ ورودِ کاربرِ برنامه.
+
+    فیلدها: username, password.
+    """
     username: str = Field(min_length=1, max_length=60)
     password: str = Field(min_length=1, max_length=200)
 
 
 class UserBody(BaseModel):
+    """ورودیِ ساخت/ویرایشِ کاربرِ برنامه با نقش.
+
+    فیلدها: username, role.
+    """
     username: str = Field(min_length=1, max_length=60)
     role: str = Field(pattern=r"^(full|json)$")
 
@@ -979,6 +1280,11 @@ async def auth_login(body: AuthBody, request: Request):
 
 @app.get("/api/auth/me")
 async def auth_me(request: Request):
+    """احرازِ هویتِ «me»
+
+    ورودی: request؛ خروجی: reply(…).
+    فراخوانی می‌کند: reply.
+    """
     if not ig_auth.ENABLED:
         return reply({"me": LOCAL_ME, "auth": False})
     me = ig_auth.session(request.cookies.get(ig_auth.COOKIE))
@@ -987,6 +1293,11 @@ async def auth_me(request: Request):
 
 @app.post("/api/auth/logout")
 async def auth_logout(request: Request):
+    """احرازِ هویتِ «logout»
+
+    ورودی: request؛ خروجی: r.
+    فراخوانی می‌کند: reply.
+    """
     ig_auth.end_session(request.cookies.get(ig_auth.COOKIE))
     r = reply({"ok": True})
     r.delete_cookie(ig_auth.COOKIE, path="/")
@@ -995,6 +1306,11 @@ async def auth_logout(request: Request):
 
 @app.get("/api/auth/users")
 async def auth_users(request: Request):
+    """احرازِ هویتِ «users»
+
+    ورودی: request؛ خروجی: reply(…).
+    فراخوانی می‌کند: reply, who.
+    """
     if not (who(request) or {}).get("admin"):
         return reply({"detail": "forbidden", "message": "فقط مدیر فهرستِ کاربران را می‌بیند."}, 403)
     items = sorted(ig_auth.users().values(), key=lambda u: u.get("added_at") or 0)
@@ -1013,6 +1329,11 @@ async def auth_user_add(body: UserBody, request: Request):
 
 @app.post("/api/auth/users/{username}/remove")
 async def auth_user_remove(username: str, request: Request):
+    """احرازِ هویتِ «user remove»
+
+    ورودی: username, request؛ خروجی: reply(…).
+    فراخوانی می‌کند: reply, who.
+    """
     if not (who(request) or {}).get("admin"):
         return reply({"detail": "forbidden"}, 403)
     return reply({"ok": True}) if ig_auth.remove_user(username) else reply({"detail": "none"}, 404)
@@ -1024,6 +1345,11 @@ MAX_UPLOAD = 300 * 1024 * 1024
 
 @app.get("/api/exchange")
 async def exchange():
+    """تابعِ «exchange»
+
+    خروجی: reply(…).
+    فراخوانی می‌کند: reply.
+    """
     return reply({"items": await asyncio.to_thread(ig_export.pages)})
 
 
@@ -1079,6 +1405,10 @@ app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
 @app.get("/")
 async def index():
+    """تابعِ «index»
+
+    خروجی: FileResponse(…).
+    """
     return FileResponse(ROOT / "static" / "index.html", headers={"Cache-Control": "no-store"})
 
 

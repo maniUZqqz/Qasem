@@ -64,7 +64,12 @@ STEPS = [("queue", "در صف"), ("shot", "گرفتنِ عکس از صفحه"), 
 
 
 class Img2CodeError(Exception):
+    """استثناءِ «Img2CodeError»"""
     def __init__(self, message: str, code: str = "img2code", status: int = 400):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: message, code='img2code', status=400.
+        """
         super().__init__(message)
         self.message, self.code, self.status = message, code, status
 
@@ -74,6 +79,10 @@ _PROBE: dict = {"at": 0.0, "data": None}
 
 
 def _env() -> dict:
+    """تابعِ «env»
+
+    خروجی: dict.
+    """
     env = dict(os.environ)
     env.setdefault("OMP_THREAD_LIMIT", "1")
     env.setdefault("PYTHONIOENCODING", "utf-8")
@@ -149,6 +158,10 @@ def run_process(args: list[str], timeout: float, mem: int = 0, tick: Optional[Ca
 
 
 def _kill(proc) -> None:
+    """تابعِ «kill»
+
+    ورودی: proc؛ خروجی: None.
+    """
     try:
         if os.name == "posix":
             os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
@@ -188,6 +201,10 @@ def engine_status(refresh: bool = False) -> dict:
 
 
 def options() -> dict:
+    """تابعِ «options»
+
+    خروجی: dict.
+    """
     return {
         "modes": [{"key": k, "label": l, "hint": h} for k, l, h in (
             ("responsive", "واکنش‌گرا", "چیدمانِ انعطاف‌پذیر (flex/جدول) و تگ‌های معنادار؛ مناسبِ ساختنِ سایت"),
@@ -200,11 +217,23 @@ def options() -> dict:
 
 # ───────────────────────────────────────────────────────────────── ساختن
 def _clean_choice(value, allowed, default):
+    """پاک‌سازیِ «choice»
+
+    ورودی: value, allowed, default؛ خروجی: v.
+    فراخوانی‌شده از: همین فایل: create_upload, create_url, create_again.
+    """
     v = str(value or "").strip()
     return v if v in allowed else default
 
 
 def _check_capacity(store) -> None:
+    """بررسیِ «capacity»
+
+    ورودی: store؛ خروجی: None.
+    مدل‌ها ⇐ خواندن: Conversion.
+    خطا: Img2CodeError.
+    فراخوانی‌شده از: همین فایل: create_upload, create_url, create_again.
+    """
     if Conversion.objects.filter(store=store).count() >= HISTORY_CAP:
         raise Img2CodeError("تاریخچهٔ این فروشگاه پر است (%d مورد)؛ چند تبدیلِ قدیمی را پاک کنید." % HISTORY_CAP, "history_full", 409)
     if Conversion.objects.filter(store=store, state__in=Conversion.ACTIVE).count() >= 3:
@@ -243,6 +272,15 @@ def _normalize_image(data: bytes) -> tuple[bytes, int, int]:
 
 
 def create_upload(store, user, upload, mode="responsive", lang="auto", title="") -> Conversion:
+    """ایجادِ «upload»
+
+    ورودی: store, user, upload, mode='responsive', lang='auto', title=''؛ خروجی: Conversion.
+    مدل‌ها ⇐ نوشتن: Conversion.
+    اثر جانبی: نوشتن در دیتابیس، نوشتن/تغییرِ فایل یا پوشه.
+    خطا: Img2CodeError.
+    فراخوانی می‌کند: _check_capacity, _normalize_image, _enqueue, _clean_choice.
+    فراخوانی‌شده از: فایل‌های دیگر: img2code/views.py.
+    """
     _check_capacity(store)
     size = getattr(upload, "size", None)
     if size is None or size <= 0:
@@ -262,6 +300,17 @@ def create_upload(store, user, upload, mode="responsive", lang="auto", title="")
 
 
 def create_url(store, user, url, mode="responsive", lang="auto", width=1280, dom_text=True, title="") -> Conversion:
+    """ایجادِ «url»
+
+    ورودی: store, user, url, mode='responsive', lang='auto', width=1280, dom_text=True, title=''؛
+    خروجی: Conversion.
+    مدل‌ها ⇐ نوشتن: Conversion.
+    اثر جانبی: نوشتن در دیتابیس، نوشتن/تغییرِ فایل یا پوشه.
+    خطا: Img2CodeError.
+    فراخوانی می‌کند: _check_capacity, _enqueue, _clean_choice.
+    فراخوانی‌شده از: فایل‌های دیگر: img2code/views.py,
+    img2code/management/commands/img2code_demo.py.
+    """
     _check_capacity(store)
     try:
         clean = netguard.check_url(url)
@@ -297,6 +346,11 @@ def create_again(conv: Conversion, user, mode=None, lang=None) -> Conversion:
 
 
 def _enqueue(conv: Conversion) -> None:
+    """صف‌کردن (متدِ «enqueue»)
+
+    ورودی: conv؛ خروجی: None.
+    اثر جانبی: صف‌کردنِ تسک Celery.
+    """
     from . import tasks
     transaction.on_commit(lambda: tasks.run_conversion.delay(conv.pk))
 
@@ -306,9 +360,15 @@ class RunLock:
     """قفلِ فایلیِ بین‌پردازه‌ای: روی این سرورِ ۲هسته‌ای هم‌زمان فقط یک تبدیل اجرا می‌شود."""
 
     def __init__(self):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.fh = None
 
     def acquire(self) -> bool:
+        """گرفتن (متدِ «acquire»)
+
+        خروجی: bool.
+        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+        """
         if fcntl is None:
             return True
         path = Path(settings.NM_DATA_DIR) / "img2code" / "run.lock"
@@ -323,6 +383,10 @@ class RunLock:
             return False
 
     def release(self) -> None:
+        """آزادکردن (متدِ «release»)
+
+        خروجی: None.
+        """
         if self.fh is not None and fcntl is not None:
             try:
                 fcntl.flock(self.fh, fcntl.LOCK_UN)
@@ -337,6 +401,13 @@ def _earlier(conv: Conversion):
 
 
 def queue_position(conv: Conversion) -> int:
+    """صف‌کردنِ «position»
+
+    ورودی: conv؛ خروجی: int.
+    مدل‌ها ⇐ خواندن: Conversion.
+    فراخوانی می‌کند: _earlier.
+    فراخوانی‌شده از: همین فایل: item_dict؛ فایل‌های دیگر: img2code/tasks.py؛ آزمون‌ها.
+    """
     return Conversion.objects.filter(state__in=Conversion.ACTIVE).filter(_earlier(conv)).count() + 1
 
 
@@ -365,10 +436,20 @@ def _set(conv: Conversion, **kw) -> bool:
 
 
 def _cancelled(conv_id: int) -> bool:
+    """تابعِ «cancelled»
+
+    ورودی: conv_id؛ خروجی: bool.
+    مدل‌ها ⇐ خواندن: Conversion.
+    """
     return Conversion.objects.filter(pk=conv_id, state=Conversion.State.CANCELLED).exists() or not Conversion.objects.filter(pk=conv_id).exists()
 
 
 def _fail(conv: Conversion, message: str, detail: str = "") -> Conversion:
+    """تابعِ «fail»
+
+    ورودی: conv, message, detail=''؛ خروجی: Conversion.
+    فراخوانی می‌کند: _set.
+    """
     log.warning("img2code #%s failed: %s | %s", conv.pk, message, detail)
     _set(conv, state=Conversion.State.FAILED, error=message[:900], message="ناموفق", finished_at=timezone.now())
     return conv
@@ -388,6 +469,11 @@ def run(conv: Conversion) -> Conversion:
     t_all = time.monotonic()
 
     def cancel_tick(_elapsed: float) -> bool:
+        """لغوِ «tick»
+
+        ورودی: _elapsed؛ خروجی: bool.
+        فراخوانی می‌کند: _cancelled.
+        """
         return _cancelled(conv.pk)
 
     try:
@@ -419,6 +505,11 @@ def run(conv: Conversion) -> Conversion:
         _set(conv, step="convert", progress=15.0, message="در حال تشخیصِ بخش‌ها و خواندنِ متن‌ها (خط‌های نامطمئن دوباره خوانده می‌شوند؛ تا یک دقیقه)…" if not use_dom else "در حال تشخیصِ بخش‌ها (متن‌ها از خودِ صفحه می‌آیند)…")
 
         def convert_tick(elapsed: float) -> bool:
+            """تبدیلِ «tick»
+
+            ورودی: elapsed؛ خروجی: bool.
+            فراخوانی می‌کند: _set, _cancelled.
+            """
             _set(conv, progress=round(15 + 55 * (1 - math.exp(-elapsed / 35.0)), 1))
             return _cancelled(conv.pk)
 
@@ -507,6 +598,10 @@ def measure_image_share(tree_path: Path) -> Optional[float]:
         grid = bytearray(gw * gh)
 
         def mark(box):
+            """علامت‌گذاری (متدِ «mark»)
+
+            ورودی: box.
+            """
             x, y, w, h = [float(v) for v in box]
             x0, y0 = max(0, int(x // k)), max(0, int(y // k))
             x1, y1 = min(gw, int(-(-(x + w) // k))), min(gh, int(-(-(y + h) // k)))
@@ -514,6 +609,10 @@ def measure_image_share(tree_path: Path) -> Optional[float]:
                 grid[yy * gw + x0:yy * gw + x1] = b"" * max(0, x1 - x0)
 
         def walk(n):
+            """تابعِ «walk»
+
+            ورودی: n.
+            """
             role = n.get("role")
             if role == "image" or (role == "icon" and not n.get("vector", True)):
                 if isinstance(n.get("box"), (list, tuple)) and len(n["box"]) == 4:
@@ -560,6 +659,11 @@ REVIEW_KEEP = 40          # خط‌های نیازمندِ بررسی که در 
 
 
 def _slim_report(rep: dict) -> dict:
+    """گزارشِ «slim»
+
+    ورودی: rep؛ خروجی: dict.
+    فراخوانی‌شده از: همین فایل: run؛ آزمون‌ها.
+    """
     keep = ("version", "mode", "lang", "page_direction", "ocr", "ocr_stats", "digits", "size", "scale", "regions", "text_lines", "nodes", "seconds", "review_lines", "image_share")
     out = {k: rep.get(k) for k in keep if k in rep}
     rows = []
@@ -575,6 +679,10 @@ def _slim_report(rep: dict) -> dict:
 
 
 def _verdict(v: float, good: float, ok: float) -> str:
+    """تابعِ «verdict»
+
+    ورودی: v, good, ok؛ خروجی: str.
+    """
     return "good" if v >= good else ("ok" if v >= ok else "weak")
 
 
@@ -582,10 +690,19 @@ VERDICT_FA = {"good": "خوب", "ok": "متوسط", "weak": "ضعیف"}
 
 
 def _pct(v: float) -> str:
+    """تابعِ «pct»
+
+    ورودی: v؛ خروجی: str.
+    فراخوانی می‌کند: _fa_digits.
+    """
     return "%s٪" % _fa_digits(str(int(round(v * 100))))
 
 
 def _fa_digits(s: str) -> str:
+    """تابعِ «fa digits»
+
+    ورودی: s؛ خروجی: str.
+    """
     return s.translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
 
 
@@ -673,6 +790,12 @@ def preview_path(conv: Conversion, which: str) -> Optional[Path]:
 
 
 def file_path(conv: Conversion, name: str) -> Optional[Path]:
+    """مسیرِ «file»
+
+    ورودی: conv, name؛ خروجی: Optional[Path].
+    فراخوانی می‌کند: preview_path.
+    فراخوانی‌شده از: همین فایل: files_available, code_payload؛ فایل‌های دیگر: img2code/views.py.
+    """
     spec = FILES.get(name)
     if not spec:
         return None
@@ -684,11 +807,22 @@ def file_path(conv: Conversion, name: str) -> Optional[Path]:
 
 
 def files_available(conv: Conversion) -> dict:
+    """تابعِ «files available»
+
+    ورودی: conv؛ خروجی: dict.
+    فراخوانی می‌کند: file_path.
+    فراخوانی‌شده از: همین فایل: item_dict.
+    """
     return {"original": file_path(conv, "original.png") is not None, "rendered": file_path(conv, "rendered.png") is not None,
             "html": file_path(conv, "index.html") is not None, "tree": file_path(conv, "tree.json") is not None}
 
 
 def zip_bytes(conv: Conversion) -> bytes:
+    """تابعِ «zip bytes»
+
+    ورودی: conv؛ خروجی: bytes.
+    خطا: Img2CodeError.
+    """
     out = conv.out_dir
     if not (out / "index.html").is_file():
         raise Img2CodeError("هنوز نتیجه‌ای نیست.", "not_ready", 409)
@@ -707,7 +841,18 @@ def zip_bytes(conv: Conversion) -> bytes:
 
 
 def code_payload(conv: Conversion) -> dict:
+    """کدِ تولیدشدهٔ یک تبدیل (HTML/CSS/…) را با سقفِ اندازه برای نمایش در پنل می‌خواند.
+
+    ورودی: conv؛ خروجی: dict.
+    فراخوانی می‌کند: file_path.
+    فراخوانی‌شده از: فایل‌های دیگر: img2code/views.py.
+    """
     def read(name, limit):
+        """خواندن (متدِ «read»)
+
+        ورودی: name, limit؛ خروجی: tuple(2).
+        فراخوانی می‌کند: file_path.
+        """
         p = file_path(conv, name)
         if p is None:
             return "", False
@@ -741,6 +886,13 @@ def ui_design_link(conv: Conversion) -> Optional[dict]:
 
 
 def item_dict(conv: Conversion, detail: bool = False) -> dict:
+    """یک تبدیل را به دیکشنریِ API تبدیل می‌کند (وضعیت، فایل‌های موجود، هشدارِ کیفیت، نوبتِ صف، لینکِ
+    طراحیِ UI).
+
+    ورودی: conv, detail=False؛ خروجی: dict.
+    فراخوانی می‌کند: files_available, quality_alert, queue_position, ui_design_link.
+    فراخوانی‌شده از: فایل‌های دیگر: img2code/views.py.
+    """
     draft = None
     if conv.draft_project_slug and conv.draft_page_id:
         draft = {"project_slug": conv.draft_project_slug, "page_id": conv.draft_page_id, "url": "/tools/studio/p/%s/builder/page/%d" % (conv.draft_project_slug, conv.draft_page_id), "at": conv.draft_at}
@@ -765,12 +917,22 @@ def item_dict(conv: Conversion, detail: bool = False) -> dict:
 
 
 def cancel(conv: Conversion) -> Conversion:
+    """لغو (متدِ «cancel»)
+
+    ورودی: conv؛ خروجی: Conversion.
+    فراخوانی می‌کند: _set.
+    """
     if conv.state in Conversion.ACTIVE:
         _set(conv, state=Conversion.State.CANCELLED, message="لغو شد", finished_at=timezone.now())
     return conv
 
 
 def delete(conv: Conversion) -> None:
+    """حذف (متدِ «delete»)
+
+    ورودی: conv؛ خروجی: None.
+    اثر جانبی: نوشتن در دیتابیس، نوشتن/تغییرِ فایل یا پوشه.
+    """
     d = conv.dir
     conv.delete()
     shutil.rmtree(d, ignore_errors=True)

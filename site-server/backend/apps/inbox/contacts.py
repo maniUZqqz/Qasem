@@ -1,4 +1,6 @@
-"""Contacts: one person, however many channels they used.
+"""مخاطب‌ها: یک آدم با هر تعداد کانالی که استفاده کرده است.
+
+Contacts: one person, however many channels they used.
 
 `customers.Customer` is "this sender on this platform" - `(store, channel,
 external_id)` - so the same woman writing on Telegram and then sending an SMS is
@@ -33,6 +35,11 @@ PAID = (Order.Status.CONFIRMED, Order.Status.CASH_ON_DELIVERY)
 
 
 def _add_username(contact: Contact, username: str) -> bool:
+    """افزودنِ «username»
+
+    ورودی: contact, username؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: identify, merge, _take_identity_along.
+    """
     handle = norm.normalize_username(username)
     if handle and handle not in (contact.usernames or []):
         contact.usernames = [*(contact.usernames or []), handle][:10]
@@ -203,6 +210,12 @@ def _take_identity_along(old: Contact, fresh: Contact, customer: Customer) -> No
 
 
 def customers_of(contact: Contact):
+    """تابعِ «customers of»
+
+    ورودی: contact؛ خروجی: Customer.objects.filter(…).
+    مدل‌ها ⇐ خواندن: Customer.
+    فراخوانی‌شده از: همین فایل: _take_identity_along.
+    """
     return Customer.objects.filter(inbox_link__contact=contact)
 
 
@@ -236,6 +249,12 @@ def history(contact: Contact, limit: int = 200) -> list[dict]:
 
 
 def set_opt_out(contact: Contact, channel: str = "ALL", value: bool = True) -> Contact:
+    """تنظیمِ «opt out»
+
+    ورودی: contact, channel='ALL', value=True؛ خروجی: Contact.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: فایل‌های دیگر: inbox/views_crm.py, inbox/ingest.py؛ آزمون‌ها.
+    """
     flags = dict(contact.opt_out or {})
     flags[(channel or "ALL").upper()] = bool(value)
     contact.opt_out = {k: v for k, v in flags.items() if v}

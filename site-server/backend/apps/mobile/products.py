@@ -1,4 +1,7 @@
-"""Product lookup for the marketer on the phone: price, stock, cost, profit and the lowest price that is not a loss.
+"""جست‌وجوی محصول برای بازاریابِ روی گوشی: قیمت، موجودی، بهای تمام‌شده، سود و کمترین قیمتی که ضرر
+نیست.
+
+Product lookup for the marketer on the phone: price, stock, cost, profit and the lowest price that is not a loss.
 
 Nothing is invented. A number NM does not have is `None` (the phone shows «ثبت نشده»), never 0.
 Cost / profit / floor go only to authenticated staff (the whole mobile API is staff-only).
@@ -33,6 +36,11 @@ def scope_stores(user):
 
 
 def normalize_query(text) -> str:
+    """یکدست‌سازیِ «query»
+
+    ورودی: text؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: search.
+    """
     return phone.clean_text(text)
 
 
@@ -63,6 +71,12 @@ def floor_for(product, pricing) -> tuple:
 
 
 def serialize(product, pricing=None) -> dict:
+    """یک محصول را (همراه قیمت‌گذاری و کفِ قیمت) برای APIِ اپِ موبایل به دیکشنری تبدیل می‌کند.
+
+    ورودی: product, pricing=None؛ خروجی: dict.
+    فراخوانی می‌کند: floor_for, _num.
+    فراخوانی‌شده از: همین فایل: search, get_many, set_pricing؛ فایل‌های دیگر: mobile/views_admin.py.
+    """
     if pricing is None:
         pricing = getattr(product, "mobile_pricing", None)
     floor, basis = floor_for(product, pricing)
@@ -106,6 +120,12 @@ def serialize(product, pricing=None) -> dict:
 
 
 def search(user, q: str, limit: int = 20) -> list[dict]:
+    """جست‌وجوی (متدِ «search»)
+
+    ورودی: user, q, limit=20؛ خروجی: list[dict].
+    مدل‌ها ⇐ خواندن: Product.
+    فراخوانی می‌کند: term_variants, serialize, normalize_query, scope_stores.
+    """
     from apps.products.models import Product
 
     terms = normalize_query(q).split()
@@ -121,6 +141,13 @@ def search(user, q: str, limit: int = 20) -> list[dict]:
 
 
 def get_many(user, ids) -> list[dict]:
+    """دریافتِ «many»
+
+    ورودی: user, ids؛ خروجی: list[dict].
+    مدل‌ها ⇐ خواندن: Product.
+    فراخوانی می‌کند: serialize, scope_stores.
+    فراخوانی‌شده از: فایل‌های دیگر: mobile/assistant_facts.py.
+    """
     from apps.products.models import Product
 
     qs = Product.objects.filter(pk__in=[int(i) for i in ids if str(i).isdigit()][:10], store__in=scope_stores(user))
@@ -131,6 +158,11 @@ def get_many(user, ids) -> list[dict]:
 def set_pricing(user, product, data: dict) -> dict:
     """Panel edit: cost price, stock and the three floor inputs. Empty string / null clears a value."""
     def dec(name):
+        """کاهش (متدِ «dec»)
+
+        ورودی: name؛ خروجی: d | None.
+        خطا: ValueError.
+        """
         v = data.get(name)
         if v is None or str(v).strip() == "":
             return None

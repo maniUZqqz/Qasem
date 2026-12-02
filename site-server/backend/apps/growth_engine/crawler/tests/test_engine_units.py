@@ -15,13 +15,16 @@ from .helpers import BADANFIT_DETAIL, BADANFIT_LIST, JS_SHELL, SITE_ABOUT, SITE_
 
 
 class TextNormTests(TestCase):
+    """مجموعه آزمون‌های «TextNormTests» (2 تست)"""
     def test_name_core_ignores_generic_first_word_and_spelling(self):
+        """آزمون: «name core ignores generic first word and spelling»"""
         self.assertEqual(textnorm.name_core("باشگاه ورزشی آرمان"), textnorm.name_core("آرمان"))
         self.assertEqual(textnorm.name_core("کافه نادري"), textnorm.name_core("کافه نادری"))  # Arabic ye
         self.assertEqual(textnorm.name_core("Blue Gym"), textnorm.name_core("blue  gym"))
         self.assertNotEqual(textnorm.name_core("باشگاه آرمان"), textnorm.name_core("باشگاه سپهر"))
 
     def test_similar_and_distance(self):
+        """آزمون: «similar and distance»"""
         self.assertEqual(textnorm.similar("arman", "arman"), 1.0)
         self.assertGreater(textnorm.similar("armangym", "arman"), 0.9)
         self.assertLess(textnorm.similar("arman", "sepehr"), 0.5)
@@ -32,18 +35,22 @@ class TextNormTests(TestCase):
 
 
 class HoursTests(TestCase):
+    """مجموعه آزمون‌های «HoursTests» (3 تست)"""
     def test_osm_hours_in_persian(self):
+        """آزمون: «osm hours in persian»"""
         self.assertEqual(extras.osm_hours_fa("Mo-Su 10:00-24:00"), "هر روز ۱۰:۰۰ تا ۲۴:۰۰")
         self.assertIn("جمعه", extras.osm_hours_fa("Mo-Fr 08:00-17:00; Sa 09:00-13:00") + "جمعه")
         self.assertEqual(extras.osm_hours_fa("sunrise-sunset"), "sunrise-sunset")  # unknown grammar: kept as written
 
     def test_find_hours_in_page_text_and_jsonld(self):
+        """آزمون: «find hours in page text and jsonld»"""
         self.assertIn("شنبه", extras.find_hours(SITE_CONTACT))
         ld = '<script type="application/ld+json">{"@type":"Gym","openingHours":"Mo-Su 06:00-23:00"}</script>'
         self.assertEqual(extras.find_hours(f"<html>{ld}</html>"), "Mo-Su 06:00-23:00")
         self.assertEqual(extras.find_hours("<html><body>سلام</body></html>"), "")
 
     def test_contacts_in_bio(self):
+        """آزمون: «contacts in bio»"""
         got = extras.contacts_in_text("باشگاه X | ☎ ۰۹۱۲۳۴۵۶۷۸۹ | info@x.ir | x.ir | wa.me/989121234567 | t.me/xgym")
         self.assertIn("09123456789", got["phones"])
         self.assertEqual(got["emails"], ["info@x.ir"])
@@ -52,7 +59,9 @@ class HoursTests(TestCase):
 
 
 class PresetTests(TestCase):
+    """مجموعه آزمون‌های «PresetTests» (3 تست)"""
     def test_every_type_has_valid_osm_tags_and_words(self):
+        """آزمون: «every type has valid osm tags and words»"""
         for t in presets.TYPES.values():
             t.osm_selectors  # raises on an unsafe tag
             self.assertTrue(t.terms_fa or t.osm, t.key)
@@ -60,6 +69,7 @@ class PresetTests(TestCase):
         self.assertGreaterEqual(len(presets.TYPES), 40)
 
     def test_chagher_and_a_second_preset_exist_and_validate(self):
+        """آزمون: «chagher and a second preset exist and validate»"""
         from ..services import missions
 
         for key in ("chagher_gyms_tehran", "cafes_isfahan"):
@@ -70,21 +80,26 @@ class PresetTests(TestCase):
         self.assertEqual(presets.PRESETS["cafes_isfahan"].spec["cities"], ["اصفهان"])
 
     def test_type_for_osm_tags(self):
+        """آزمون: «type for osm tags»"""
         self.assertEqual(presets.type_for_osm_tags({"leisure": "fitness_centre"}), ["gym"])
         self.assertEqual(presets.type_for_osm_tags({"amenity": "cafe"}, ["cafe"]), ["cafe"])
         self.assertEqual(presets.type_for_osm_tags({"amenity": "cafe"}, ["gym"]), [])
 
 
 class CandidateMergeTests(Base, TestCase):
+    """مجموعه آزمون‌های «CandidateMergeTests» (7 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         self.run = CrawlRun.objects.create(mission=make_mission(), spec={})
 
     def add(self, **kw):
+        """تابعِ کمکیِ آزمون: افزودن (متدِ «add»)"""
         kw.setdefault("source", "osm")
         return candidates.add_found(self.run, candidates.Found(**kw))
 
     def test_same_phone_is_one_business(self):
+        """آزمون: «same phone is one business»"""
         a, created = self.add(name="باشگاه آرمان", phones=["021 2222 3333"], city="تهران")
         b, created2 = self.add(name="Arman Fitness", phones=["+982122223333"], source="directory")
         self.assertTrue(created)
@@ -93,12 +108,14 @@ class CandidateMergeTests(Base, TestCase):
         self.assertEqual({s["source"] for s in CrawlCandidate.objects.get(pk=a.pk).sources}, {"osm", "directory"})
 
     def test_same_website_domain(self):
+        """آزمون: «same website domain»"""
         a, _ = self.add(name="الف", website="https://www.arman-gym.ir/")
         b, created = self.add(name="ب", website="http://arman-gym.ir/contact", source="search")
         self.assertFalse(created)
         self.assertEqual(a.pk, b.pk)
 
     def test_same_name_close_by_merges_but_far_branch_does_not(self):
+        """آزمون: «same name close by merges but far branch does not»"""
         a, _ = self.add(name="باشگاه آرمان", lat=35.7001, lon=51.4001, city="تهران")
         b, merged = self.add(name="آرمان", lat=35.7003, lon=51.4003, city="تهران")
         c, branch = self.add(name="باشگاه آرمان", lat=35.80, lon=51.50, city="تهران")
@@ -108,6 +125,7 @@ class CandidateMergeTests(Base, TestCase):
         self.assertNotEqual(a.pk, c.pk)
 
     def test_same_name_without_geo_needs_same_city(self):
+        """آزمون: «same name without geo needs same city»"""
         a, _ = self.add(name="سپهر", city="تهران")
         _, same_city = self.add(name="باشگاه سپهر", city="تهران")
         _, other_city = self.add(name="باشگاه سپهر", city="شیراز")
@@ -115,11 +133,13 @@ class CandidateMergeTests(Base, TestCase):
         self.assertTrue(other_city)
 
     def test_instagram_in_website_box_is_filed_as_instagram(self):
+        """آزمون: «instagram in website box is filed as instagram»"""
         c, _ = self.add(name="Irooni", website="https://instagram.com/irooni_cafe")
         self.assertEqual(c.website, "")
         self.assertIn("irooni_cafe", c.instagram)
 
     def test_merge_fills_but_never_loses(self):
+        """آزمون: «merge fills but never loses»"""
         a, _ = self.add(name="سپهر", phones=["09121112222"], hours="هر روز ۱۰:۰۰ تا ۲۲:۰۰")
         self.add(name="سپهر", phones=["09121112222", "02133334444"], emails=["a@sepehr.ir"], source="website")
         a.refresh_from_db()
@@ -128,6 +148,7 @@ class CandidateMergeTests(Base, TestCase):
         self.assertTrue(a.hours)
 
     def test_invalid_values_are_dropped_not_stored(self):
+        """آزمون: «invalid values are dropped not stored»"""
         c, _ = self.add(name="تست", phones=["123", "09121112222"], emails=["not-an-email", "user@example.com"], website="javascript:alert(1)")
         self.assertEqual(c.phones, ["09121112222"])
         self.assertEqual(c.emails, [])
@@ -135,7 +156,9 @@ class CandidateMergeTests(Base, TestCase):
 
 
 class OsmParseTests(TestCase):
+    """مجموعه آزمون‌های «OsmParseTests» (2 تست)"""
     def test_parse_elements_types_hours_contacts(self):
+        """آزمون: «parse elements types hours contacts»"""
         els = [osm_node(1, "باشگاه آرمان", 35.7, 51.4, leisure="fitness_centre", phone="+98 21 2222 3333;09121112222", website="http://a.ir", opening_hours="Mo-Su 07:00-22:00",
                         **{"contact:instagram": "arman_gym"}), {"type": "node", "id": 9, "tags": {"leisure": "fitness_centre"}}]
         found = osm.parse_elements(els, city="تهران", allowed=["gym"])
@@ -147,6 +170,7 @@ class OsmParseTests(TestCase):
         self.assertEqual(f.instagram, "arman_gym")
 
     def test_query_uses_only_validated_tags_and_area(self):
+        """آزمون: «query uses only validated tags and area»"""
         sel = osm.selectors_for(["gym", "cafe"])
         self.assertIn(("leisure", "fitness_centre"), sel)
         q = osm.build_query(sel, {"osm_type": "relation", "osm_id": 5, "bbox": [1, 2, 3, 4]}, 500)
@@ -159,7 +183,9 @@ class OsmParseTests(TestCase):
 
 
 class SearchParseTests(TestCase):
+    """مجموعه آزمون‌های «SearchParseTests» (4 تست)"""
     def test_bing_unwrap_and_parse(self):
+        """آزمون: «bing unwrap and parse»"""
         html = bing_page([("https://badanfit.ir/gym-hub.php?city=tehran", "باشگاه بدنسازی تهران | بدن فیت", "آدرس و تلفن باشگاه‌های تهران"),
                           ("https://www.instagram.com/arman.gym/", "Arman Gym (@arman.gym) • Instagram photos", "")])
         hits = search.parse_bing(html)
@@ -168,6 +194,7 @@ class SearchParseTests(TestCase):
         self.assertEqual(search.instagram_handle("https://www.instagram.com/p/ABC/"), "")
 
     def test_relevance_drops_garbage_and_keeps_the_right_kind(self):
+        """آزمون: «relevance drops garbage and keeps the right kind»"""
         words = ["باشگاه", "بدنسازی"]
         good = search.Hit("https://sepehr-gym.ir/", "باشگاه بدنسازی سپهر تهران", "", "bing")
         bad = search.Hit("https://genius.com/x", "Amin Tijay – Bia Bebin Lyrics", "متن آهنگ", "bing")
@@ -183,11 +210,13 @@ class SearchParseTests(TestCase):
         self.assertEqual(search.name_from_title("باشگاه آرمان | تهران - بدنسازی", "x.ir"), "باشگاه آرمان")
 
     def test_block_detection(self):
+        """آزمون: «block detection»"""
         self.assertEqual(search.looks_blocked(202, "<html>anomaly</html>"), "HTTP 202")
         self.assertIn("captcha", search.looks_blocked(200, "<html>Please solve the CAPTCHA</html>"))
         self.assertEqual(search.looks_blocked(200, "<html><li class='b_algo'></li></html>"), "")
 
     def test_queries_are_capped_and_distinct(self):
+        """آزمون: «queries are capped and distinct»"""
         qs = search.build_queries({"business_types": ["gym", "cafe"], "cities": ["تهران"], "keywords": ["مربی"]}, 4)
         self.assertEqual(len(qs), 4)
         self.assertEqual(len({q["query"] for q in qs}), 4)
@@ -198,7 +227,9 @@ class SearchParseTests(TestCase):
 
 
 class DirectoryParseTests(TestCase):
+    """مجموعه آزمون‌های «DirectoryParseTests» (4 تست)"""
     def test_badanfit_cards(self):
+        """آزمون: «badanfit cards»"""
         cards = directory.parse_badanfit_cards(BADANFIT_LIST, "https://badanfit.ir")
         self.assertEqual(len(cards), 2)
         self.assertEqual(cards[0]["phone"], "021 2200 0001")
@@ -206,6 +237,7 @@ class DirectoryParseTests(TestCase):
         self.assertEqual(cards[0]["url"], "https://badanfit.ir/gym-detail.php?id=11")
 
     def test_detail_jsonld_geo_hours(self):
+        """آزمون: «detail jsonld geo hours»"""
         f = directory.parse_detail(BADANFIT_DETAIL, "https://badanfit.ir/gym-detail.php?id=11", directory="badanfit", types=["gym"], city="تهران")
         self.assertEqual(f.name, "باشگاه ورزشی نمونه یک")
         self.assertEqual((f.lat, f.lon), (35.7, 51.4))
@@ -214,12 +246,14 @@ class DirectoryParseTests(TestCase):
         self.assertEqual(f.ref, "directory:badanfit:11")
 
     def test_generic_detail_links_by_repeated_shape(self):
+        """آزمون: «generic detail links by repeated shape»"""
         links = "".join(f'<a href="/gym/{i}">باشگاه شماره {i}</a>' for i in range(1, 8)) + '<a href="/about">درباره</a><a href="/contact">تماس با ما</a>'
         found = directory.detail_links(f"<html><body>{links}</body></html>", "https://dir.example.ir/list")
         self.assertEqual(len(found), 7)
         self.assertTrue(all("/gym/" in u for u in found))
 
     def test_plan_has_badanfit_pages_for_supported_city_only(self):
+        """آزمون: «plan has badanfit pages for supported city only»"""
         spec = {"business_types": ["gym"], "cities": ["تهران", "کویر"], "sources": {"directory": True}, "budget": {"max_directory_pages": 20}}
         tasks = directory.plan(spec)
         self.assertTrue(any("city=tehran" in t.params["url"] for t in tasks))
@@ -229,7 +263,9 @@ class DirectoryParseTests(TestCase):
 
 
 class WebsiteAnalysisTests(TestCase):
+    """مجموعه آزمون‌های «WebsiteAnalysisTests» (3 تست)"""
     def pages(self, **over):
+        """تابعِ کمکیِ آزمون: تابعِ «pages»"""
         from ..engine.sources.website import PageData
 
         base = [PageData("https://arman-gym.ir/", "home", SITE_HOME, 200), PageData("https://arman-gym.ir/contact", "contact", SITE_CONTACT, 200),
@@ -237,6 +273,7 @@ class WebsiteAnalysisTests(TestCase):
         return over.get("pages", base)
 
     def test_reads_phone_email_instagram_hours_and_words(self):
+        """آزمون: «reads phone email instagram hours and words»"""
         from ..engine.sources import website
 
         words, fit = website.words_for(["gym"], {"keywords": []})
@@ -250,6 +287,7 @@ class WebsiteAnalysisTests(TestCase):
         self.assertIn("مربی", info.fit_words)
 
     def test_js_shell_is_reported_not_guessed(self):
+        """آزمون: «js shell is reported not guessed»"""
         from ..engine.sources import website
         from ..engine.sources.website import PageData
 
@@ -261,6 +299,7 @@ class WebsiteAnalysisTests(TestCase):
         self.assertTrue(rendered.ok)
 
     def test_failed_home_gives_a_reason(self):
+        """آزمون: «failed home gives a reason»"""
         from ..engine.sources import website
         from ..engine.sources.website import PageData
 
@@ -269,13 +308,16 @@ class WebsiteAnalysisTests(TestCase):
 
 
 class ScoringTests(TestCase):
+    """مجموعه آزمون‌های «ScoringTests» (3 تست)"""
     def cand(self, **kw):
+        """تابعِ کمکیِ آزمون: تابعِ «cand»"""
         base = dict(name="باشگاه آرمان", types=["gym"], city="تهران", phones=["09121112222"], emails=[], website="", instagram="", telegram="", whatsapp=[], contact_form="", address="",
                     hours="", rating=None, lat=35.7, lon=51.4, sources=[{"source": "osm"}], signals={})
         base.update(kw)
         return type("C", (), base)()
 
     def test_points_are_explained_and_bounded(self):
+        """آزمون: «points are explained and bounded»"""
         spec = {"business_types": ["gym"], "cities": ["تهران"], "keywords": []}
         r = scoring.score(self.cand(website="https://a.ir", emails=["a@a.ir"], instagram="x", sources=[{"source": "osm"}, {"source": "website"}],
                                     signals={"site": {"words": ["باشگاه"], "fit_words": ["مربی", "برنامه تمرینی"]}}), spec)
@@ -285,10 +327,12 @@ class ScoringTests(TestCase):
         self.assertEqual(r["value"], min(100, sum(x["points"] for x in r["reasons"])))
 
     def test_unreachable_business_scores_low_with_a_reason(self):
+        """آزمون: «unreachable business scores low with a reason»"""
         r = scoring.score(self.cand(phones=[], lat=None, lon=None), {"business_types": ["gym"], "cities": ["تهران"], "keywords": []})
         self.assertLess(r["value"], 45)
         self.assertTrue(any("هیچ راهِ تماسی" in x["text"] for x in r["reasons"]))
 
     def test_landline_scores_below_mobile(self):
+        """آزمون: «landline scores below mobile»"""
         spec = {"business_types": ["gym"], "cities": ["تهران"], "keywords": []}
         self.assertGreater(scoring.score(self.cand(phones=["09121112222"]), spec)["value"], scoring.score(self.cand(phones=["02122223333"]), spec)["value"])

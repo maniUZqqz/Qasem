@@ -69,6 +69,10 @@ def node_name(text, pid):
 
 
 class LookupReader:
+    """جست‌وجوی کاربران/پروفایل‌ها در اینستاگرام.
+
+    متدها: _grab_query, _lookup.
+    """
     async def _grab_query(self, resp):
         """The first profile query the page itself sends: its address, the headers a page may set, and its form."""
         try:
@@ -84,6 +88,12 @@ class LookupReader:
             return
 
     async def _lookup(self, username, proxy, options):
+        """یک نامِ کاربری را جست‌وجو و نتیجه را می‌خواند؛ نبودِ خروجی ⇒ Fail.
+
+        ورودی: username, proxy, options.
+        خطا: Fail.
+        فراخوانی می‌کند: self._grab_query, node_name, form_for.
+        """
         people = [p for p in options.get("people") or [] if p.get("username")]
         if not people:
             raise Fail("other", "کسی برای خواندن نبود")

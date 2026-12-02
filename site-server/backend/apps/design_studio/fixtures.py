@@ -45,6 +45,11 @@ def make_images(n: int = 6, size=(1400, 1000), folder: str | None = None) -> lis
 
 
 def products(refs: list[str], n: int = 6) -> list[dict]:
+    """تابعِ «products»
+
+    ورودی: refs, n=6؛ خروجی: list[dict].
+    فراخوانی‌شده از: فایل‌های دیگر: design_studio/selftest.py؛ آزمون‌ها.
+    """
     names = ["برنامهٔ نمونهٔ یک", "بستهٔ نمونهٔ دو", "برنامهٔ تکیِ نمونه", "ابزارِ دستیِ نمونه", "کتابخانهٔ نمونه", "محصولِ ششمِ نمونه"]
     prices = [600000, 300000, 0, None, 250000, 1200000]
     out = []
@@ -56,10 +61,19 @@ def products(refs: list[str], n: int = 6) -> list[dict]:
 
 
 def info(name: str = "فروشگاهِ نمونه", colors=None, about: str = "این یک توضیحِ نمونه است.\nبرای آزمونِ صفحهٔ متن.") -> catalog_doc.StoreInfo:
+    """تابعِ «info»
+
+    ورودی: name='فروشگاهِ نمونه', colors=None, about=…؛ خروجی: catalog_doc.StoreInfo.
+    """
     kit = brand.kit(None, {"colors": colors or CHAGHER_COLORS})
     return catalog_doc.StoreInfo(name=name, kit=kit, contacts=[{"label": "وب‌سایت", "value": "example.ir", "kind": "website"}, {"label": "تلفن", "value": "۰۲۱۰۰۰۰۰۰۰۰", "kind": "phone"}],
                                  has_logo=False, persona={"about": about, "tone": "صمیمی و کوتاه"})
 
 
 def source() -> images.ImageSource:
+    """تابعِ «source»
+
+    خروجی: images.ImageSource.
+    فراخوانی‌شده از: فایل‌های دیگر: mobile/callerid.py, design_studio/selftest.py؛ آزمون‌ها.
+    """
     return images.ImageSource(allow_files=True)

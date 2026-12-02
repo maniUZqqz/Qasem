@@ -1,4 +1,6 @@
-"""Retrying a short database transaction that SQLite refused with «database is locked».
+"""تکرارِ تراکنشِ کوتاهی که SQLite با «database is locked» رد کرده است.
+
+Retrying a short database transaction that SQLite refused with «database is locked».
 
 With SQLite in WAL mode, ``busy_timeout`` absorbs ordinary lock waits, but NOT a *snapshot conflict*: a transaction
 that started by reading and then tries to write fails at once when another connection committed in between. Django
@@ -21,6 +23,11 @@ T = TypeVar("T")
 
 
 def is_locked_error(exc: BaseException) -> bool:
+    """بررسیِ اینکه «locked error» (خروجی True/False)
+
+    ورودی: exc؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: retry_locked؛ آزمون‌ها.
+    """
     text = str(exc).lower()
     return "database is locked" in text or "database table is locked" in text or "database is busy" in text
 

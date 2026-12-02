@@ -21,6 +21,10 @@ KAPPA = 0.5522847498
 
 
 def _f(v: float) -> str:
+    """تابعِ «f»
+
+    ورودی: v؛ خروجی: str.
+    """
     s = f"{v:.3f}".rstrip("0").rstrip(".")
     return s if s not in ("", "-0") else "0"
 
@@ -31,8 +35,18 @@ def _pdf_str(s: str) -> str:
 
 
 class PdfDoc:
+    """سازندهٔ سندِ PDF (نوشتنِ آبجکت‌ها، فونت‌ها و فهرستِ نشانک‌ها بدونِ کتابخانهٔ بیرونی).
+
+    متدها: _reserve, _set, add, add_stream, new_page, bookmark, text_runs, _write_text_fonts, save,
+    _write_outlines.
+    """
     def __init__(self, *, title: str = "", author: str = "", subject: str = "", keywords: str = "", rtl: bool = True, lang: str = "fa-IR",
                  creator: str = "NMarketing Design Studio"):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: title='', author='', subject='', keywords='', rtl=True, lang='fa-IR', creator=….
+        فراخوانی می‌کند: self._reserve.
+        """
         self.objs: list[bytes | None] = []
         self.meta = {"title": title, "author": author, "subject": subject, "keywords": keywords, "creator": creator}
         self.rtl, self.lang = rtl, lang
@@ -43,18 +57,38 @@ class PdfDoc:
         self.pages_ref = self._reserve()
 
     def _reserve(self) -> int:
+        """تابعِ «reserve»
+
+        خروجی: int.
+        فراخوانی‌شده از: متدهای همین کلاس: __init__, add, add_stream, text_runs.
+        """
         self.objs.append(None)
         return len(self.objs)
 
     def _set(self, num: int, body: bytes) -> None:
+        """تنظیم (متدِ «set»)
+
+        ورودی: num, body؛ خروجی: None.
+        فراخوانی‌شده از: متدهای همین کلاس: add, add_stream, _write_text_fonts, save.
+        """
         self.objs[num - 1] = body
 
     def add(self, body: str | bytes) -> int:
+        """افزودن (متدِ «add»)
+
+        ورودی: body؛ خروجی: int.
+        فراخوانی می‌کند: self._reserve, self._set.
+        """
         n = self._reserve()
         self._set(n, body.encode("latin-1") if isinstance(body, str) else body)
         return n
 
     def add_stream(self, dict_body: str, data: bytes, *, flate: bool = True) -> int:
+        """افزودنِ «stream»
+
+        ورودی: dict_body, data, flate=True؛ خروجی: int.
+        فراخوانی می‌کند: self._reserve, self._set.
+        """
         if flate:
             data = zlib.compress(data, 6)
             dict_body += " /Filter /FlateDecode"
@@ -63,11 +97,19 @@ class PdfDoc:
         return n
 
     def new_page(self, w: float, h: float, *, bleed: float = 0.0, slug: float = 0.0, ptu: float = PT_PER_MM) -> "PageBuilder":
+        """ایجادِ «page»
+
+        ورودی: w, h, bleed=0.0, slug=0.0, ptu=PT_PER_MM؛ خروجی: 'PageBuilder'.
+        """
         pb = PageBuilder(self, w, h, bleed, slug, ptu)
         self.pages.append(pb)
         return pb
 
     def bookmark(self, title: str, page_index: int, level: int = 0) -> None:
+        """تابعِ «bookmark»
+
+        ورودی: title, page_index, level=0؛ خروجی: None.
+        """
         self.outlines.append((title, page_index, level))
 
     def text_runs(self, text: str) -> list[tuple["_TextFont", bytes]]:
@@ -88,6 +130,12 @@ class PdfDoc:
         return [(f, bytes(b)) for f, b in runs]
 
     def _write_text_fonts(self) -> None:
+        """نوشتنِ «text fonts»
+
+        خروجی: None.
+        فراخوانی می‌کند: self.add_stream, self._set, _zero_width.
+        فراخوانی‌شده از: متدهای همین کلاس: save.
+        """
         for f in self.tfonts:
             cm = f.cmap_bytes()
             cmap = self.add_stream("", cm)
@@ -97,6 +145,11 @@ class PdfDoc:
 
     # ---- خروجی ----
     def save(self) -> bytes:
+        """کلِ PDF را به‌صورتِ bytes می‌بندد (فونت‌ها، outline، xref، trailer؛ جهتِ راست‌به‌چپ).
+
+        خروجی: bytes.
+        فراخوانی می‌کند: self._write_text_fonts, self._set, self.add, self._write_outlines, _pdf_str.
+        """
         page_nums = [p.obj for p in self.pages]
         for p in self.pages:
             p.finish(page_nums)
@@ -135,6 +188,12 @@ class PdfDoc:
         return out.getvalue()
 
     def _write_outlines(self, page_nums: list[int]) -> int:
+        """فهرستِ نشانک‌های PDF را می‌نویسد و شناسهٔ ریشه را برمی‌گرداند.
+
+        ورودی: page_nums؛ خروجی: int.
+        فراخوانی می‌کند: self._reserve, self._set, _pdf_str.
+        فراخوانی‌شده از: متدهای همین کلاس: save.
+        """
         root = self._reserve()
         items = []
         for title, pi, level in self.outlines:
@@ -156,6 +215,11 @@ class PdfDoc:
                 children.setdefault(last_top, []).append(i)
 
         def siblings(lst):
+            """تابعِ «siblings»
+
+            ورودی: lst.
+            فراخوانی می‌کند: _pdf_str.
+            """
             for k, i in enumerate(lst):
                 title, pg, _ = items[i]
                 parent = root if parents[i] is None else nums[parents[i]]
@@ -183,14 +247,26 @@ class _TextFont:
     """فونتِ نامرئیِ لایهٔ متن: Helvetica (غیرِ جاسازی‌شده، چون هیچ‌وقت کشیده نمی‌شود) با ToUnicode که هر کدِ تک‌بایتی را به نویسهٔ واقعی (فارسی) برمی‌گرداند."""
 
     def __init__(self, obj: int, number: int):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: obj, number.
+        """
         self.obj, self.number = obj, number
         self.chars: dict[str, int] = {}
 
     @property
     def name(self) -> str:
+        """ویژگیِ محاسبه‌شدهٔ «name» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: str.
+        """
         return f"TL{self.number}"
 
     def cmap_bytes(self) -> bytes:
+        """تابعِ «cmap bytes»
+
+        خروجی: bytes.
+        """
         rows = [f"<{code:02X}> <{ch.encode('utf-16-be').hex().upper()}>" for ch, code in sorted(self.chars.items(), key=lambda kv: kv[1])]
         parts = ["/CIDInit /ProcSet findresource begin", "12 dict begin", "begincmap", "/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def",
                  "/CMapName /Adobe-Identity-UCS def", "/CMapType 2 def", "1 begincodespacerange", "<01> <FF>", "endcodespacerange"]
@@ -202,7 +278,15 @@ class _TextFont:
 
 
 class PageBuilder:
+    """سازندهٔ محتوای یک صفحهٔ PDF (دستورهای ترسیم).
+
+    متدها: X, Y, L, op, _name, alpha, rgb, path_rrect, path_ellipse, shading (+4).
+    """
     def __init__(self, doc: PdfDoc, w: float, h: float, bleed: float, slug: float, ptu: float):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: doc, w, h, bleed, slug, ptu.
+        """
         self.doc, self.w, self.h, self.bleed, self.slug, self.ptu = doc, w, h, bleed, slug, ptu
         self.off = bleed + slug
         self.mw = (w + 2 * self.off) * ptu
@@ -219,23 +303,48 @@ class PageBuilder:
 
     # ---- مختصات ----
     def X(self, x: float) -> float:
+        """تابعِ «x»
+
+        ورودی: x؛ خروجی: float.
+        """
         return (x + self.off) * self.ptu
 
     def Y(self, y: float) -> float:
+        """تابعِ «y»
+
+        ورودی: y؛ خروجی: float.
+        """
         return self.mh - (y + self.off) * self.ptu
 
     def L(self, v: float) -> float:
+        """تابعِ «l»
+
+        ورودی: v؛ خروجی: float.
+        """
         return v * self.ptu
 
     def op(self, s: str) -> None:
+        """تابعِ «op»
+
+        ورودی: s؛ خروجی: None.
+        """
         self.ops.append(s)
 
     def _name(self, prefix: str) -> str:
+        """تابعِ «name»
+
+        ورودی: prefix؛ خروجی: str.
+        فراخوانی‌شده از: متدهای همین کلاس: shading, add_image.
+        """
         self._n += 1
         return f"{prefix}{self._n}"
 
     # ---- رنگ و شفافیت ----
     def alpha(self, a: float) -> str:
+        """تابعِ «alpha»
+
+        ورودی: a؛ خروجی: str.
+        """
         if a >= 0.999:
             return ""
         key = f"{a:.3f}"
@@ -248,11 +357,21 @@ class PageBuilder:
 
     @staticmethod
     def rgb(c: str, stroke: bool = False) -> str:
+        """تابعِ «rgb»
+
+        ورودی: c, stroke=False؛ خروجی: str.
+        فراخوانی می‌کند: _f.
+        """
         r, g, b = colors.rgb(c)
         return f"{_f(r / 255)} {_f(g / 255)} {_f(b / 255)} {'RG' if stroke else 'rg'}"
 
     # ---- مسیر ----
     def path_rrect(self, x: float, y: float, w: float, h: float, radius) -> str:
+        """دستورِ مسیرِ مستطیلِ گوشه‌گرد (PDF) را می‌سازد.
+
+        ورودی: x, y, w, h, radius؛ خروجی: str.
+        فراخوانی می‌کند: self.X, self.Y, self.L, _f.
+        """
         X0, Y0 = self.X(x), self.Y(y + h)
         W, H = self.L(w), self.L(h)
         rs = render_png._radii(radius, w, h)
@@ -276,6 +395,11 @@ class PageBuilder:
         return " ".join(p)
 
     def path_ellipse(self, x: float, y: float, w: float, h: float) -> str:
+        """تابعِ «path ellipse»
+
+        ورودی: x, y, w, h؛ خروجی: str.
+        فراخوانی می‌کند: self.X, self.Y, self.L, _f.
+        """
         cx, cy = self.X(x + w / 2), self.Y(y + h / 2)
         rx, ry = self.L(w / 2), self.L(h / 2)
         k = KAPPA
@@ -286,6 +410,11 @@ class PageBuilder:
 
     # ---- شیب ----
     def shading(self, g: dict, x: float, y: float, w: float, h: float) -> str:
+        """شیبِ رنگی (gradient) را به شیءِ shading PDF تبدیل می‌کند.
+
+        ورودی: g, x, y, w, h؛ خروجی: str.
+        فراخوانی می‌کند: self._name, _f, self.X, self.Y, self.L.
+        """
         a = math.radians(float(g.get("angle", 90)))
         dx, dy = math.cos(a), math.sin(a)
         half = (abs(w * dx) + abs(h * dy)) / 2
@@ -312,6 +441,11 @@ class PageBuilder:
 
     # ---- تصویر ----
     def add_image(self, im: Image.Image, *, jpeg_q: int, dpi: int) -> str:
+        """افزودنِ «image»
+
+        ورودی: im, jpeg_q, dpi؛ خروجی: str.
+        فراخوانی می‌کند: self._name.
+        """
         nm = self._name("Im")
         w, h = im.size
         if im.mode == "RGBA" and im.getchannel("A").getextrema()[0] < 255:
@@ -328,14 +462,29 @@ class PageBuilder:
         return nm
 
     def draw_image_xobj(self, nm: str, x: float, y: float, w: float, h: float) -> None:
+        """ترسیمِ «image xobj»
+
+        ورودی: nm, x, y, w, h؛ خروجی: None.
+        فراخوانی می‌کند: self.op, _f, self.L, self.X, self.Y.
+        """
         self.op(f"q {_f(self.L(w))} 0 0 {_f(self.L(h))} {_f(self.X(x))} {_f(self.Y(y + h))} cm /{nm} Do Q")
 
     # ---- پیوند ----
     def link(self, x: float, y: float, w: float, h: float, target: dict) -> None:
+        """پیوند (متدِ «link»)
+
+        ورودی: x, y, w, h, target؛ خروجی: None.
+        فراخوانی می‌کند: self.X, self.Y.
+        """
         self.links.append(((self.X(x), self.Y(y + h), self.X(x + w), self.Y(y)), target))
 
     # ---- پایان ----
     def finish(self, page_nums: list[int], ids: dict[str, int] | None = None) -> None:
+        """محتوای صفحه را می‌بندد و شیءِ صفحه (CropBox/BleedBox) را می‌نویسد.
+
+        ورودی: page_nums, ids=None؛ خروجی: None.
+        فراخوانی می‌کند: _f.
+        """
         content = "\n".join(self.ops).encode("latin-1")
         cnum = self.doc.add_stream("", content)
         res = []
@@ -368,8 +517,14 @@ class PageBuilder:
 # ───────────────────────────── صحنه ⇒ PDF
 
 class Options:
+    """گزینه‌های رندرِ PDF."""
     def __init__(self, *, mode: str = "print", dpi: int = 300, bleed: bool = True, marks: bool = True, jpeg_q: int = 90, outline_quality: str = "print",
                  eps: float = 0.5, text_layer: bool = False):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: mode='print', dpi=300, bleed=True, marks=True, jpeg_q=90, outline_quality='print',
+        eps=0.5, text_layer=False.
+        """
         self.mode, self.dpi, self.bleed, self.marks, self.text_layer = mode, dpi, bleed, marks, text_layer
         self.jpeg_q, self.outline_quality, self.eps = jpeg_q, outline_quality, eps
         self.page_ids: dict[str, int] = {}
@@ -410,11 +565,21 @@ def draw_page(pb: PageBuilder, page: dict, src: images.ImageSource, o: Options, 
 
 
 def render_png_bbox(e):
+    """ساختِ خروجیِ «png bbox»
+
+    ورودی: e؛ خروجی: scene.bbox(…).
+    فراخوانی‌شده از: همین فایل: draw_page.
+    """
     from . import scene
     return scene.bbox(e)
 
 
 def _marks(pb: PageBuilder, page: dict) -> None:
+    """تابعِ «marks»
+
+    ورودی: pb, page؛ خروجی: None.
+    فراخوانی می‌کند: _f.
+    """
     x0, y0, x1, y1 = 0.0, 0.0, page["w"], page["h"]
     L = 5.0
     gap = pb.bleed + 0.5
@@ -426,6 +591,11 @@ def _marks(pb: PageBuilder, page: dict) -> None:
 
 
 def _alpha_gradient(g: dict) -> bool:
+    """تابعِ «alpha gradient»
+
+    ورودی: g؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: _fill_box.
+    """
     return isinstance(g, dict) and any(len(s) > 2 and s[2] < 0.999 for s in g.get("stops", []))
 
 
@@ -450,11 +620,22 @@ def _fill_box(pb: PageBuilder, fill, x, y, w, h, opacity, radius, report, o, pat
 
 
 def _stroke_ops(pb: PageBuilder, stroke: dict, path: str, dash=None) -> None:
+    """تابعِ «stroke ops»
+
+    ورودی: pb, stroke, path, dash=None؛ خروجی: None.
+    فراخوانی می‌کند: _f.
+    فراخوانی‌شده از: همین فایل: _draw_element, _draw_image.
+    """
     d = f"[{_f(pb.L(dash[0]))} {_f(pb.L(dash[1]))}] 0 d " if dash else ""
     pb.op(f"{d}{pb.rgb(stroke['color'], True)} {_f(pb.L(stroke['w']))} w {path} S")
 
 
 def _shadow_raster(pb: PageBuilder, e: dict, o: Options) -> None:
+    """تابعِ «shadow raster»
+
+    ورودی: pb, e, o؛ خروجی: None.
+    فراخوانی‌شده از: همین فایل: _draw_element, _draw_image.
+    """
     sh = e.get("shadow")
     if not sh or sh.get("opacity", 0) <= 0:
         return
@@ -476,6 +657,12 @@ def _shadow_raster(pb: PageBuilder, e: dict, o: Options) -> None:
 
 
 def _draw_element(pb: PageBuilder, e: dict, src: images.ImageSource, o: Options, report: dict) -> None:
+    """یک عنصرِ طراحی (شکل/تصویر/متن) را با سایه، شفافیت و … روی صفحهٔ PDF می‌کشد.
+
+    ورودی: pb, e, src, o, report؛ خروجی: None.
+    فراخوانی می‌کند: _shadow_raster, _fill_box, _stroke_ops, _f, _draw_image, _draw_text.
+    فراخوانی‌شده از: همین فایل: draw_page.
+    """
     t = e["type"]
     op = float(e.get("opacity", 1))
     if e.get("rot"):
@@ -509,6 +696,12 @@ def _draw_element(pb: PageBuilder, e: dict, src: images.ImageSource, o: Options,
 
 
 def _draw_image(pb: PageBuilder, e: dict, src: images.ImageSource, o: Options, report: dict) -> None:
+    """تصویر را با برش، گردی گوشه و شفافیت روی صفحهٔ PDF می‌گذارد.
+
+    ورودی: pb, e, src, o, report؛ خروجی: None.
+    فراخوانی می‌کند: _shadow_raster, _stroke_ops.
+    فراخوانی‌شده از: همین فایل: _draw_element.
+    """
     x, y, w, h = e["x"], e["y"], e["w"], e["h"]
     op = float(e.get("opacity", 1))
     _shadow_raster(pb, e, o)
@@ -541,6 +734,12 @@ def _draw_image(pb: PageBuilder, e: dict, src: images.ImageSource, o: Options, r
 
 
 def _draw_text(pb: PageBuilder, e: dict, o: Options, report: dict) -> None:
+    """متنِ از پیش‌چیده‌شده (lay) را روی صفحهٔ PDF می‌نویسد.
+
+    ورودی: pb, e, o, report؛ خروجی: None.
+    فراخوانی می‌کند: _fill_box, _text_layer, _f.
+    فراخوانی‌شده از: همین فایل: _draw_element.
+    """
     lay = e.get("lay")
     if not lay or not lay["lines"]:
         return
@@ -583,6 +782,11 @@ def _draw_text(pb: PageBuilder, e: dict, o: Options, report: dict) -> None:
 
 
 def _zero_width(ch: str) -> bool:
+    """تابعِ «zero width»
+
+    ورودی: ch؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: _text_layer.
+    """
     import unicodedata
 
     return unicodedata.category(ch) in ("Mn", "Me", "Cf")

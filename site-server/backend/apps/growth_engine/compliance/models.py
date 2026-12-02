@@ -1,4 +1,7 @@
-"""Compliance: Growth Settings (sender identity, caps, emergency stop), the do-not-contact list, the audit log."""
+"""مدل‌های انطباق: تنظیماتِ رشد (هویتِ فرستنده، سقف‌ها، توقفِ اضطراری)، فهرستِ «تماس نگیر» و سابقهٔ
+حسابرسی.
+
+Compliance: Growth Settings (sender identity, caps, emergency stop), the do-not-contact list, the audit log."""
 from django.conf import settings
 from django.db import models
 
@@ -25,19 +28,33 @@ class GrowthSettings(models.Model):
     updated_at = models.DateTimeField("زمانِ آخرین ویرایش", auto_now=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "تنظیماتِ جذب مشتری"
         verbose_name_plural = "تنظیماتِ جذب مشتری"
 
     @classmethod
     def load(cls) -> "GrowthSettings":
+        """بارگذاری (متدِ «load»)
+
+        خروجی: 'GrowthSettings'.
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         obj, _ = cls.objects.get_or_create(pk=1)
         return obj
 
     def save(self, *args, **kwargs):
+        """ذخیرهٔ شیء در دیتابیس (با منطقِ اضافه پیش از/پس از ذخیره، در صورتِ وجود)
+
+        ورودی: *args, **kwargs.
+        """
         self.pk = 1  # a singleton
         super().save(*args, **kwargs)
 
     def identity_problems(self) -> list[str]:
+        """تابعِ «identity problems»
+
+        خروجی: list[str].
+        """
         problems = []
         for value, text in (
             (self.sender_name, "نامِ واقعیِ فرستنده را بنویسید."),
@@ -58,10 +75,12 @@ class GrowthSettings(models.Model):
         return {"ok": not problems, "problems": problems}
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return "تنظیماتِ جذب مشتری"
 
 
 class SuppressionReason(models.TextChoices):
+    """گزینه‌های ثابتِ «SuppressionReason»"""
     OPT_OUT = "opt_out", "درخواستِ لغو داد"
     ASKED = "asked_not_to_contact", "خواست پیام نگیرد"
     COMPLAINT = "complaint", "شکایت کرد"
@@ -70,6 +89,7 @@ class SuppressionReason(models.TextChoices):
 
 
 class SuppressionKind(models.TextChoices):
+    """گزینه‌های ثابتِ «SuppressionKind»"""
     PHONE = "phone", "تلفن"
     EMAIL = "email", "ایمیل"
     WEBSITE = "website", "وب‌سایت"
@@ -90,6 +110,7 @@ class SuppressionEntry(models.Model):
     created_at = models.DateTimeField("زمان", auto_now_add=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "موردِ فهرستِ «تماس نگیر»"
         verbose_name_plural = "فهرستِ «تماس نگیر»"
         ordering = ["-created_at", "-id"]
@@ -97,10 +118,12 @@ class SuppressionEntry(models.Model):
         indexes = [models.Index(fields=["kind", "normalized"], name="gc_suppress_lookup_idx")]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.get_kind_display()}: {self.value}"
 
 
 class AuditKind(models.TextChoices):
+    """گزینه‌های ثابتِ «AuditKind»"""
     SETTINGS = "settings_changed", "تنظیمات عوض شد"
     STOP = "emergency_stop", "توقفِ اضطراری"
     RESUME = "emergency_resume", "رفعِ توقفِ اضطراری"
@@ -123,15 +146,22 @@ class AuditEntry(models.Model):
     created_at = models.DateTimeField("زمان", auto_now_add=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "ردِ ممیزی"
         verbose_name_plural = "ممیزی"
         ordering = ["-created_at", "-id"]
         indexes = [models.Index(fields=["kind", "-created_at"], name="gc_audit_kind_idx")]
 
     def save(self, *args, **kwargs):
+        """ذخیرهٔ شیء در دیتابیس (با منطقِ اضافه پیش از/پس از ذخیره، در صورتِ وجود)
+
+        ورودی: *args, **kwargs.
+        خطا: ValueError.
+        """
         if not self._state.adding:
             raise ValueError("ردِ ممیزی قابل ویرایش نیست.")
         super().save(*args, **kwargs)
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.get_kind_display()} · {self.summary[:40]}"

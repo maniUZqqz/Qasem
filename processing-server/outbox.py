@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""A result that is finished is never lost because the site was briefly unreachable (agent 2.11). Python 3.8+ stdlib only.
+"""صندوقِ خروجی: نتیجهٔ تمام‌شده هرگز به‌خاطرِ در دسترس نبودنِ لحظه‌ایِ سایت گم نمی‌شود.
+
+A result that is finished is never lost because the site was briefly unreachable (agent 2.11). Python 3.8+ stdlib only.
 
 The log the owner pasted (11/11 10:52): `WARNING: site unreachable (...) [WinError 10060] - retrying in 5s` and
 `[log shipping failed: site unreachable ...]`. Before 2.11 the agent asked again for about five minutes and then dropped the
@@ -37,6 +39,11 @@ SPOOL_MAX_LINES = 2000
 
 
 def _jwrite(path, obj):
+    """تابعِ «jwrite»
+
+    ورودی: path, obj.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    """
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(obj, fh, ensure_ascii=False)
@@ -44,6 +51,10 @@ def _jwrite(path, obj):
 
 
 def _jread(path, default=None):
+    """تابعِ «jread»
+
+    ورودی: path, default=None؛ خروجی: default | json.load(…).
+    """
     try:
         with open(path, encoding="utf-8") as fh:
             return json.load(fh)
@@ -52,6 +63,10 @@ def _jread(path, default=None):
 
 
 def sha256_file(path, chunk=1 << 20):
+    """تابعِ «sha 256 file»
+
+    ورودی: path, chunk=1 << 20؛ خروجی: h.hexdigest(…).
+    """
     h = hashlib.sha256()
     with open(path, "rb") as fh:
         for b in iter(lambda: fh.read(chunk), b""):
@@ -63,6 +78,10 @@ class Connectivity:
     """The state of the link to the site: when it dropped, how long to wait, when to say something."""
 
     def __init__(self, now=time.time, rnd=random.random):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: now=time.time, rnd=random.random.
+        """
         self.now = now
         self.rnd = rnd
         self.down_since = None
@@ -99,6 +118,10 @@ class Connectivity:
 
     @property
     def offline(self):
+        """ویژگیِ محاسبه‌شدهٔ «offline» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: bool.
+        """
         return self.down_since is not None
 
 
@@ -106,11 +129,21 @@ class LogSpool:
     """Warning/error lines that could not be shipped wait in a file (they survive a restart) and go first next time."""
 
     def __init__(self, path, max_lines=SPOOL_MAX_LINES):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: path, max_lines=SPOOL_MAX_LINES.
+        """
         self.path = path
         self.max_lines = max_lines
         self.lock = threading.Lock()
 
     def add(self, lines):
+        """افزودن (متدِ «add»)
+
+        ورودی: lines.
+        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+        فراخوانی می‌کند: self.read_all.
+        """
         if not lines:
             return
         with self.lock:
@@ -127,6 +160,10 @@ class LogSpool:
                 pass
 
     def read_all(self):
+        """خواندنِ «all»
+
+        خروجی: out.
+        """
         out = []
         try:
             with open(self.path, encoding="utf-8") as fh:
@@ -167,6 +204,7 @@ class LogSpool:
 
 
 class Delivered(Exception):
+    """استثناءِ «Delivered»"""
     pass
 
 
@@ -174,6 +212,10 @@ class Outbox:
     """<root>/<uid>/manifest.json + outputs/. `agent` supplies SiteError, JobLost, log, warn (a module or a stand-in)."""
 
     def __init__(self, root, agent):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: root, agent.
+        """
         self.root = root
         self.agent = agent
         self.lock = threading.Lock()
@@ -181,6 +223,10 @@ class Outbox:
 
     # ---- writing
     def entry_dir(self, uid):
+        """تابعِ «entry dir»
+
+        ورودی: uid؛ خروجی: os.path.join(…).
+        """
         return os.path.join(self.root, uid)
 
     def stash(self, uid, kind, ok, error, meta, outputs_dir=None):
@@ -205,6 +251,10 @@ class Outbox:
         return d
 
     def pending(self):
+        """تابعِ «pending»
+
+        خروجی: list.
+        """
         try:
             names = sorted(os.listdir(self.root))
         except OSError:
@@ -212,10 +262,22 @@ class Outbox:
         return [n for n in names if os.path.isfile(os.path.join(self.root, n, "manifest.json"))]
 
     def count(self):
+        """شمارش (متدِ «count»)
+
+        خروجی: len(…).
+        فراخوانی می‌کند: self.pending.
+        """
         return len(self.pending())
 
     # ---- sending
     def _upload_chunks(self, site, uid, name, path, say=None):
+        """فایلِ خروجی را تکه‌تکه با sha256 به سرور می‌فرستد (HTTP).
+
+        ورودی: site, uid, name, path, say=None.
+        اثر جانبی: درخواستِ شبکه (HTTP).
+        فراخوانی می‌کند: sha256_file.
+        فراخوانی‌شده از: متدهای همین کلاس: deliver.
+        """
         total = os.path.getsize(path)
         sha = sha256_file(path)
         base = "/api/v1/compute/jobs/%s/chunks/%s/" % (uid, urllib.parse.quote(name))
@@ -327,6 +389,10 @@ class Flusher(threading.Thread):
     """Background thread: delivers the outbox and the spooled log lines whenever there is something and the site answers."""
 
     def __init__(self, outbox, site, conn=None, spool=None, ship_logs=None, sleep=time.sleep):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: outbox, site, conn=None, spool=None, ship_logs=None, sleep=time.sleep.
+        """
         super().__init__(daemon=True, name="outbox-flusher")
         self.outbox, self.site, self.conn = outbox, site, conn or Connectivity()
         self.spool, self.ship_logs = spool, ship_logs
@@ -356,6 +422,10 @@ class Flusher(threading.Thread):
         return 20 if not did else 10
 
     def run(self):
+        """اجرای (متدِ «run»)
+
+        فراخوانی می‌کند: self.once.
+        """
         while not self.stop_flag.is_set():
             try:
                 wait = self.once()
@@ -365,5 +435,6 @@ class Flusher(threading.Thread):
             self.wake.clear()
 
     def stop(self):
+        """توقف (متدِ «stop»)"""
         self.stop_flag.set()
         self.wake.set()

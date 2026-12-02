@@ -1,4 +1,6 @@
-"""Instagram business pages: FINDING them by hashtag and location, and READING them with Abagram on the processing node (the existing ``ig.scrape`` job kind).
+"""منبعِ صفحه‌های کسب‌وکارِ اینستاگرام: یافتن با هشتگ/مکان و خواندن با اباگرام روی نودِ پردازش.
+
+Instagram business pages: FINDING them by hashtag and location, and READING them with Abagram on the processing node (the existing ``ig.scrape`` job kind).
 
 Where the handles come from:
 
@@ -33,6 +35,10 @@ MAX_PER_JOB = 12
 
 
 def handle_of(candidate) -> str:
+    """مدیریتِ «of»
+
+    ورودی: candidate؛ خروجی: str.
+    """
     if not candidate.instagram:
         return ""
     try:
@@ -42,6 +48,11 @@ def handle_of(candidate) -> str:
 
 
 def task_for(candidate, priority: int = 80) -> TaskSpec:
+    """تابعِ «task for»
+
+    ورودی: candidate, priority=80؛ خروجی: TaskSpec.
+    فراخوانی می‌کند: handle_of.
+    """
     handle = handle_of(candidate)
     # an independent person's handle is an identifier of that person: the panel and the diary say only «a page», the job itself carries the handle
     label = "پیجِ اینستاگرام: یک مربیِ مستقل" if (candidate.signals or {}).get("individual") else f"پیجِ اینستاگرام: @{handle}"
@@ -50,11 +61,20 @@ def task_for(candidate, priority: int = 80) -> TaskSpec:
 
 
 def build_payload(handles: list[str], run_id: int) -> dict:
+    """ساختنِ «payload»
+
+    ورودی: handles, run_id؛ خروجی: dict.
+    """
     return {"accounts": handles, "max_accounts": len(handles), "pace_s": [45, 110], "fresh": False, "posts_per_account": 3, "run_id": run_id,
             "purpose": "growth_crawler"}
 
 
 def timeout_for(n: int) -> int:
+    """تابعِ «timeout for»
+
+    ورودی: n؛ خروجی: int.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/crawler/engine/runner.py.
+    """
     return n * (300 + 110) + 600
 
 
@@ -110,6 +130,10 @@ def plan(spec: dict) -> list[TaskSpec]:
     lanes: list[list[dict]] = []
 
     def add(lane: list[dict], query: str, **params) -> None:
+        """افزودن (متدِ «add»)
+
+        ورودی: lane, query, **params؛ خروجی: None.
+        """
         q = nz.normalize_text(query)
         if q and q not in seen:
             seen.add(q)

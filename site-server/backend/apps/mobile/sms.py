@@ -1,4 +1,6 @@
-"""The SMS gateway: NM queues, a paired phone claims and sends from its SIM, then reports.
+"""دروازهٔ پیامک: NM صف می‌کند، گوشیِ جفت‌شده برمی‌دارد و با سیم‌کارتش می‌فرستد و گزارش می‌دهد.
+
+The SMS gateway: NM queues, a paired phone claims and sends from its SIM, then reports.
 
 Rules enforced HERE (the phone does not re-implement them):
 * opted-out numbers are never handed out (re-checked at claim time, not only at queue time);
@@ -33,6 +35,12 @@ RETRYABLE = {"no_service", "radio_off", "generic", "timeout", "null_pdu"}
 # ------------------------------------------------------------------ opt-out
 
 def is_opted_out(number) -> bool:
+    """بررسیِ اینکه «opted out» (خروجی True/False)
+
+    ورودی: number؛ خروجی: bool.
+    مدل‌ها ⇐ خواندن: SmsOptOut.
+    فراخوانی می‌کند: _growth_suppressed.
+    """
     k = phone.key(number)
     if len(k) < 7:
         return False
@@ -63,6 +71,14 @@ def _growth_suppressed(k: str) -> bool:
 
 
 def add_opt_out(number, reason=SmsOptOut.Reason.MANUAL, source_text="", user=None, device=None) -> tuple[SmsOptOut, bool]:
+    """افزودنِ «opt out»
+
+    ورودی: number, reason=…, source_text='', user=None, device=None؛ خروجی: tuple[SmsOptOut, bool].
+    مدل‌ها ⇐ نوشتن: SmsOptOut، SmsMessage.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: MobileError.
+    فراخوانی‌شده از: همین فایل: ingest_incoming؛ فایل‌های دیگر: mobile/views_admin.py؛ آزمون‌ها.
+    """
     norm = phone.normalize(number)
     if not phone.is_valid(norm):
         raise MobileError("bad_number", "شماره درست نیست.", 400)
@@ -79,6 +95,16 @@ def add_opt_out(number, reason=SmsOptOut.Reason.MANUAL, source_text="", user=Non
 # ------------------------------------------------------------------ campaigns
 
 def register_campaign_approval(ref, title, approved_by=None, valid_until=None, max_messages=None, source="manual") -> SmsCampaignApproval:
+    """ثبتِ «campaign approval»
+
+    ورودی: ref, title, approved_by=None, valid_until=None, max_messages=None, source='manual'؛
+    خروجی: SmsCampaignApproval.
+    مدل‌ها ⇐ نوشتن: SmsCampaignApproval.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: MobileError.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/outreach/channels/sms.py, mobile/views_admin.py,
+    inbox/sms_gateway.py؛ آزمون‌ها.
+    """
     ref = str(ref).strip()[:80]
     if not ref:
         raise MobileError("missing_fields", "شناسهٔ کمپین لازم است.", 400)
@@ -89,6 +115,12 @@ def register_campaign_approval(ref, title, approved_by=None, valid_until=None, m
 
 
 def revoke_campaign(ref) -> int:
+    """تابعِ «revoke campaign»
+
+    ورودی: ref؛ خروجی: int.
+    مدل‌ها ⇐ نوشتن: SmsCampaignApproval، SmsMessage.
+    اثر جانبی: نوشتن در دیتابیس.
+    """
     n = SmsCampaignApproval.objects.filter(ref=ref, revoked_at__isnull=True).update(revoked_at=timezone.now())
     SmsMessage.objects.filter(campaign_ref=ref, state=SmsMessage.State.QUEUED).update(state=SmsMessage.State.BLOCKED,
                                                                                     error="campaign_revoked")
@@ -135,12 +167,22 @@ def enqueue(to, body, kind=SmsMessage.Kind.TRANSACTIONAL, campaign_ref="", idemp
 
 
 class OptedOut(MobileError):
+    """استثناءِ «OptedOut»"""
     def __init__(self, message: SmsMessage):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: message.
+        """
         super().__init__("opted_out", "این شماره لغو داده و دیگر پیامکی نمی‌گیرد.", 409)
         self.sms = message
 
 
 def cancel(msg: SmsMessage) -> bool:
+    """لغو (متدِ «cancel»)
+
+    ورودی: msg؛ خروجی: bool.
+    اثر جانبی: نوشتن در دیتابیس.
+    """
     if msg.state != SmsMessage.State.QUEUED:
         return False
     msg.state = SmsMessage.State.CANCELLED
@@ -151,6 +193,11 @@ def cancel(msg: SmsMessage) -> bool:
 # ------------------------------------------------------------------ claim
 
 def in_quiet_hours(settings: MobileSettings, now=None) -> bool:
+    """تابعِ «in quiet hours»
+
+    ورودی: settings, now=None؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: claim؛ آزمون‌ها.
+    """
     hour = (now or timezone.now()).astimezone(TEHRAN).hour
     start, end = settings.quiet_start_hour, settings.quiet_end_hour
     if start == end:
@@ -159,6 +206,13 @@ def in_quiet_hours(settings: MobileSettings, now=None) -> bool:
 
 
 def expire_leases(now=None) -> int:
+    """منقضی‌کردنِ «leases»
+
+    ورودی: now=None؛ خروجی: int.
+    مدل‌ها ⇐ نوشتن: SmsMessage.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: همین فایل: claim؛ آزمون‌ها.
+    """
     now = now or timezone.now()
     n = SmsMessage.objects.filter(state=SmsMessage.State.QUEUED, expires_at__isnull=False, expires_at__lte=now).update(
         state=SmsMessage.State.FAILED, error="expired", error_code="expired")
@@ -174,6 +228,12 @@ def expire_leases(now=None) -> int:
 
 
 def usage(device: MobileDevice, settings: MobileSettings, now=None) -> dict:
+    """تابعِ «usage»
+
+    ورودی: device, settings, now=None؛ خروجی: dict.
+    مدل‌ها ⇐ خواندن: SmsMessage.
+    فراخوانی‌شده از: همین فایل: claim؛ فایل‌های دیگر: mobile/views.py.
+    """
     now = now or timezone.now()
     base = SmsMessage.objects.filter(device=device, claimed_at__isnull=False).exclude(state=SmsMessage.State.BLOCKED)
     hour = base.filter(claimed_at__gte=now - timedelta(hours=1))
@@ -189,6 +249,14 @@ def usage(device: MobileDevice, settings: MobileSettings, now=None) -> dict:
 
 
 def claim(device: MobileDevice, max_n=None, sim_slot=None, now=None) -> dict:
+    """دستگاه چند پیامکِ آمادهٔ ارسال را برمی‌دارد (قفل با وضعیتِ «claimed»)؛ سقف و تأییدِ کمپین را
+    رعایت می‌کند.
+
+    ورودی: device, max_n=None, sim_slot=None, now=None؛ خروجی: dict.
+    مدل‌ها ⇐ نوشتن: SmsMessage، SmsCampaignApproval.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: expire_leases, usage, in_quiet_hours, is_opted_out.
+    """
     now = now or timezone.now()
     settings = MobileSettings.get()
     expire_leases(now)
@@ -256,6 +324,13 @@ def claim(device: MobileDevice, max_n=None, sim_slot=None, now=None) -> dict:
 # ------------------------------------------------------------------ report
 
 def report(device: MobileDevice, msg: SmsMessage, state: str, error_code="", error="", at=None, parts=None) -> SmsMessage:
+    """گوشی نتیجهٔ ارسالِ یک پیامک (فرستاده/تحویل/خطا) را گزارش می‌دهد و وضعیتِ SmsMessage به‌روز
+    می‌شود.
+
+    ورودی: device, msg, state, error_code='', error='', at=None, parts=None؛ خروجی: SmsMessage.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: MobileError.
+    """
     if msg.device_id != device.id:
         raise MobileError("not_yours", "این پیامک به این گوشی داده نشده بود.", 403)
     state = (state or "").lower()
@@ -295,6 +370,14 @@ def report(device: MobileDevice, msg: SmsMessage, state: str, error_code="", err
 # ------------------------------------------------------------------ incoming
 
 def ingest_incoming(device: MobileDevice, items) -> dict:
+    """پیامک‌های دریافتیِ گوشی را ثبت می‌کند و کلمه‌های STOP را به opt-out تبدیل می‌کند.
+
+    ورودی: device, items؛ خروجی: dict.
+    مدل‌ها ⇐ نوشتن: SmsInbound.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _parse_dt, add_opt_out.
+    فراخوانی‌شده از: فایل‌های دیگر: mobile/views.py.
+    """
     settings = MobileSettings.get()
     accepted = duplicates = opt_outs = 0
     for it in items[:200]:
@@ -325,6 +408,10 @@ def ingest_incoming(device: MobileDevice, items) -> dict:
 
 
 def _parse_dt(value):
+    """تجزیهٔ «dt»
+
+    ورودی: value؛ خروجی: dt | None.
+    """
     from django.utils.dateparse import parse_datetime
 
     if not value:

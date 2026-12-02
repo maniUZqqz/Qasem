@@ -1,4 +1,6 @@
-"""The default product knowledge and the default message templates.
+"""دانشِ پیش‌فرضِ محصول و قالب‌های پیامِ پیش‌فرض.
+
+The default product knowledge and the default message templates.
 
 EVERYTHING here is taken from what the product and its own public site say (the pricing page, the home page, the panel's
 feature list, the roadmap). Nothing is invented: no price, no number of customers, no result, no testimonial. A thing that is

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Where this node keeps everything that is downloaded, built or personal - apart from the code.
+"""جایی که این نود هر چیزِ دانلودشده، ساخته‌شده یا شخصی را نگه می‌دارد (جدا از کد).
+
+Where this node keeps everything that is downloaded, built or personal - apart from the code.
 
 A processing-server folder is only CODE: a new copy (the GitHub zip, a zip from the panel) or Update.bat replaces it.
 Everything heavy or personal lives in ONE data folder that every copy of the code finds again:
@@ -59,6 +61,11 @@ SKIP = {"__pycache__"}
 
 
 def _load_json(path, default=None):
+    """بارگذاریِ «json»
+
+    ورودی: path, default=None؛ خروجی: dict | v.
+    فراخوانی‌شده از: همین فایل: migrate, sync_kit.
+    """
     try:
         with open(path, encoding="utf-8") as fh:
             v = json.load(fh)
@@ -68,6 +75,12 @@ def _load_json(path, default=None):
 
 
 def _dump_json(path, obj, indent=1):
+    """خروجی‌گرفتنِ «json»
+
+    ورودی: path, obj, indent=1.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی‌شده از: همین فایل: merge_download_state, migrate, sync_kit.
+    """
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
@@ -88,6 +101,10 @@ def pointer_path():
 
 
 def _clean(path, base=CODE):
+    """پاک‌سازی (متدِ «clean»)
+
+    ورودی: path, base=CODE؛ خروجی: os.path.normpath(…) | None.
+    """
     path = os.path.expandvars(os.path.expanduser(str(path).strip().strip('"')))
     if not path:
         return None
@@ -97,6 +114,11 @@ def _clean(path, base=CODE):
 
 
 def _first_line(path):
+    """تابعِ «first line»
+
+    ورودی: path؛ خروجی: None | line.strip(…).
+    فراخوانی‌شده از: همین فایل: configured.
+    """
     try:
         with open(path, encoding="utf-8-sig") as fh:
             for line in fh:
@@ -121,6 +143,10 @@ def configured(code=CODE):
 
 
 def _drive(path):
+    """تابعِ «drive»
+
+    ورودی: path؛ خروجی: abspath(path)…(…).
+    """
     return os.path.splitdrive(os.path.abspath(path))[0].upper()
 
 
@@ -145,6 +171,12 @@ def data_root(code=CODE):
 
 
 def remember(root):
+    """تابعِ «remember»
+
+    ورودی: root؛ خروجی: bool.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: pointer_path.
+    """
     path = pointer_path()
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -158,15 +190,28 @@ def remember(root):
 # ───────────────────────────────────────────── older copies
 
 def _same(a, b):
+    """تابعِ «same»
+
+    ورودی: a, b؛ خروجی: bool.
+    """
     return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
 
 
 def _inside(path, folder):
+    """تابعِ «inside»
+
+    ورودی: path, folder؛ خروجی: bool | p.startswith(…).
+    """
     p, f = os.path.normcase(os.path.abspath(path)), os.path.normcase(os.path.abspath(folder))
     return p == f or p.startswith(f.rstrip("\\/") + os.sep)
 
 
 def looks_like_install(folder):
+    """بررسیِ ظاهرِ «like install» (خروجی True/False)
+
+    ورودی: folder؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: find_old_installs.
+    """
     try:
         with open(os.path.join(folder, "agent.py"), "rb") as fh:
             return AGENT_MARK in fh.read(4000)
@@ -175,6 +220,11 @@ def looks_like_install(folder):
 
 
 def search_patterns(code=CODE):
+    """جست‌وجوی «patterns»
+
+    ورودی: code=CODE؛ خروجی: pats.
+    فراخوانی‌شده از: همین فایل: find_old_installs.
+    """
     home = os.path.expanduser("~")
     parent = os.path.dirname(code)
     grand = os.path.dirname(parent)
@@ -220,6 +270,10 @@ def kit_extras(folder, code=CODE):
     out = []
 
     def walk(rel):
+        """تابعِ «walk»
+
+        ورودی: rel.
+        """
         try:
             entries = sorted(os.listdir(os.path.join(src, rel)))
         except OSError:
@@ -260,12 +314,21 @@ def find_old_installs(code=CODE, data=None, extra=()):
             found.append(os.path.abspath(c))
 
     def mtime(*parts):
+        """تابعِ «mtime»
+
+        ورودی: *parts؛ خروجی: int | os.path.getmtime(…).
+        """
         try:
             return os.path.getmtime(os.path.join(*parts))
         except OSError:
             return 0
 
     def recency(f):                  # last used: its agent log / its registration, then the age of its code
+        """تابعِ «recency» — یادداشتِ کد: last used: its agent log / its registration, then the age of its
+        code
+
+        ورودی: f؛ خروجی: tuple(2).
+        """
         return max(mtime(f, "logs", "agent.log"), mtime(f, "node.json")), mtime(f, "agent.py")
     head = [f for f in found if _same(f, code)]
     rest = sorted((f for f in found if not _same(f, code)), key=recency, reverse=True)
@@ -275,6 +338,10 @@ def find_old_installs(code=CODE, data=None, extra=()):
 # ───────────────────────────────────────────── moving
 
 def _atomic(rel):
+    """تابعِ «atomic»
+
+    ورودی: rel؛ خروجی: any(…).
+    """
     rel = rel.replace("\\", "/")
     return any(fnmatch.fnmatch(rel, pat) for pat in ATOMIC)
 
@@ -309,6 +376,11 @@ def _move(src, dst, rel, res):
 
 
 def _variants(path):
+    """تابعِ «variants»
+
+    ورودی: path؛ خروجی: list(…).
+    فراخوانی‌شده از: همین فایل: replace_prefix.
+    """
     p = os.path.abspath(path)
     return list(dict.fromkeys([p, p.replace("\\", "/"), p.replace("/", "\\")]))
 
@@ -347,6 +419,11 @@ def fix_venv(venv, old_root, new_root):
 
 
 def _venvs_under(path):
+    """تابعِ «venvs under»
+
+    ورودی: path؛ خروجی: out.
+    فراخوانی‌شده از: همین فایل: migrate.
+    """
     out = []
     for pat in ("pyvenv.cfg", "*/pyvenv.cfg", "*/*/pyvenv.cfg"):
         out += [os.path.dirname(p) for p in glob.glob(os.path.join(path, pat))]
@@ -361,6 +438,10 @@ def merge_download_state(old_root, data):
     new_key = os.path.normcase(os.path.abspath(data))
 
     def rekey(k):
+        """تابعِ «rekey»
+
+        ورودی: k؛ خروجی: مقدار.
+        """
         return new_key + k[len(old_key):] if k.startswith(old_key + os.sep) else k
 
     load = _load_json
@@ -413,6 +494,11 @@ def migrate(data, sources=None, code=CODE, out=print):
 
 
 def folder_size(path, limit_s=20.0):
+    """تابعِ «folder size»
+
+    ورودی: path, limit_s=20.0؛ خروجی: total | None | os.path.getsize(…).
+    فراخوانی‌شده از: همین فایل: report.
+    """
     total, t0 = 0, time.time()
     if os.path.isfile(path):
         return os.path.getsize(path)
@@ -428,6 +514,10 @@ def folder_size(path, limit_s=20.0):
 
 
 def human(n):
+    """تابعِ «human»
+
+    ورودی: n؛ خروجی: مقدار | str.
+    """
     if n is None:
         return "?"
     for unit in ("B", "KB", "MB", "GB"):
@@ -486,6 +576,11 @@ def sync_kit(data, code=CODE):
 
 
 def _same_bytes(a, b):
+    """تابعِ «same bytes»
+
+    ورودی: a, b؛ خروجی: bool | filecmp.cmp(…).
+    فراخوانی‌شده از: همین فایل: sync_kit.
+    """
     import filecmp
     try:
         return filecmp.cmp(a, b, shallow=False)
@@ -528,6 +623,11 @@ def prepare(code=CODE, out=print, quiet_if_nothing=True, sizes=True):
 
 
 def report(res, root, out=print, sizes=True):
+    """نتیجهٔ جابه‌جاییِ پوشه‌های داده را چاپ می‌کند (از کجا به کجا، اندازه).
+
+    ورودی: res, root, out=print, sizes=True.
+    فراخوانی می‌کند: folder_size, human.
+    """
     if not (res["moved"] or res["busy"] or res["other_drive"] or res["failed"]):
         return
     out("")
@@ -554,6 +654,11 @@ def report(res, root, out=print, sizes=True):
 
 
 def main(argv=None):
+    """تابعِ «main»
+
+    ورودی: argv=None؛ خروجی: int.
+    فراخوانی می‌کند: prepare, data_root, find_old_installs, configured, heavy_items.
+    """
     argv = list(sys.argv[1:] if argv is None else argv)
     if "--print" in argv:
         print(data_root())

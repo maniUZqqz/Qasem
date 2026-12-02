@@ -1,4 +1,7 @@
-"""The office VPN gateway (Xray Gateway, its self-service «/me» portal): which country this computer's traffic leaves from,
+"""دروازهٔ VPN دفتر (Xray Gateway، پورتالِ /me): ترافیکِ این کامپیوتر از کدام کشور خارج می‌شود و
+تغییرِ آن.
+
+The office VPN gateway (Xray Gateway, its self-service «/me» portal): which country this computer's traffic leaves from,
 and changing it — that is the exit address Instagram sees. The portal knows the computer by its LAN address, so no key and
 no password is kept here; a sign-in (only when the gateway has none for this computer) is passed through and forgotten.
 A change reaches new connections only; the browser of the next job opens fresh ones."""
@@ -44,6 +47,11 @@ def _answer(status, data):
 
 
 async def status():
+    """تابعِ «status»
+
+    خروجی: _answer(…).
+    فراخوانی می‌کند: _answer, _call.
+    """
     return _answer(*await _call("GET", "/api/portal/me"))
 
 

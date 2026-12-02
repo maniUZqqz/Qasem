@@ -17,12 +17,24 @@ from . import importer
 
 
 def studio_api(*methods):
+    """APIِ «studio»
+
+    ورودی: *methods؛ خروجی: deco | api_view(list(methods))(…).
+    """
     def deco(fn):
+        """تابعِ «deco»
+
+        ورودی: fn؛ خروجی: api_view(list(methods))(…).
+        """
         return api_view(list(methods))(permission_classes([permissions.IsAdminUser])(fn))
     return deco
 
 
 def bad(msg, field=None, code=400):
+    """تابعِ «bad»
+
+    ورودی: msg, field=None, code=400؛ خروجی: Response(…).
+    """
     body = {'error': str(msg)}
     if field:
         body['errors'] = {field: str(msg)}
@@ -31,6 +43,13 @@ def bad(msg, field=None, code=400):
 
 @studio_api('GET', 'POST')
 def import_form(request):
+    """فرمِ واردکردن (GET) و اجرای واردکردنِ ZIP پروژه (POST).
+
+    مسیر: GET / POST /api/v1/studio/import/.
+    ورودی: request؛ خروجی: Response(…) | bad(…).
+    مدل‌ها ⇐ خواندن: Project.
+    فراخوانی می‌کند: studio_api, bad, _report_json.
+    """
     if request.method == 'POST':
         post = FormData(request.data)
         name = (post.get('name') or '').strip()
@@ -53,6 +72,11 @@ def import_form(request):
 
 
 def _report_json(report):
+    """خروجیِ JSONِ «report»
+
+    ورودی: report؛ خروجی: dict(level, level_display, warnings, unsupported, created_at).
+    فراخوانی‌شده از: همین فایل: import_form, import_report.
+    """
     return {'level': report.level, 'level_display': report.get_level_display(),
             'warnings': report.warning_list, 'unsupported': report.unsupported_list,
             'created_at': report.created_at.isoformat() if report.created_at else None}
@@ -60,6 +84,12 @@ def _report_json(report):
 
 @studio_api('GET')
 def import_report(request, slug):
+    """گزارشِ سازگاریِ واردکردنِ یک پروژه.
+
+    مسیر: GET /api/v1/studio/projects/<slug:slug>/import-report/.
+    ورودی: request, slug؛ خروجی: Response(…).
+    فراخوانی می‌کند: studio_api, _report_json.
+    """
     p = get_object_or_404(Project, slug=slug)
     report = getattr(p, 'import_report', None)
     if report is None:
@@ -83,6 +113,12 @@ def import_report(request, slug):
 
 @studio_api('POST')
 def deps_install(request, slug):
+    """نصبِ «deps»
+
+    مسیر: POST /api/v1/studio/projects/<slug:slug>/deps/.
+    ورودی: request, slug؛ خروجی: Response(…).
+    فراخوانی می‌کند: studio_api.
+    """
     p = get_object_or_404(Project, slug=slug)
     if envs.install(p):
         msg = ('ساختِ محیطِ جدا و نصبِ وابستگی‌ها شروع شد؛ چند دقیقه طول می‌کشد. '

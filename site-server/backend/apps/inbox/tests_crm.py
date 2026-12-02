@@ -19,8 +19,10 @@ from .tests_base import InboxTestCase
 
 
 class SegmentTests(InboxTestCase):
+    """مجموعه آزمون‌های «SegmentTests» (8 تست)"""
     def person(self, name, *, phone="", tags=None, orders=0, last_purchase_days=None, active_days=1,
                first_seen_days=100, channel="TELEGRAM", sender=None):
+        """تابعِ کمکیِ آزمون: تابعِ «person»"""
         now = timezone.now()
         contact = Contact.objects.create(
             store=self.store, name=name, phone=phone, tags=tags or [], orders_count=orders,
@@ -34,9 +36,11 @@ class SegmentTests(InboxTestCase):
         return contact
 
     def names(self, rules):
+        """تابعِ کمکیِ آزمون: تابعِ «names»"""
         return sorted(c.name for c in segments.contacts_in(self.store, rules))
 
     def test_loyal_customers_is_the_builtin_the_owner_asked_for(self):
+        """آزمون: «loyal customers is the builtin the owner asked for»"""
         self.person("دائمی", orders=4, last_purchase_days=3)
         self.person("یک‌بار", orders=1, last_purchase_days=90)
         self.person("بی‌خرید")
@@ -46,6 +50,7 @@ class SegmentTests(InboxTestCase):
         self.assertEqual(self.names(loyal.rules), ["دائمی"])
 
     def test_every_builtin_is_valid_and_ensure_is_idempotent(self):
+        """آزمون: «every builtin is valid and ensure is idempotent»"""
         segments.ensure_builtin(self.store)
         segments.ensure_builtin(self.store)
         self.assertEqual(Segment.objects.filter(store=self.store).exclude(builtin_key="").count(), len(segments.BUILTIN))
@@ -53,6 +58,7 @@ class SegmentTests(InboxTestCase):
             segments.validate(seg.rules)
 
     def test_builtin_time_segments(self):
+        """آزمون: «builtin time segments»"""
         self.person("تازه", first_seen_days=2)
         self.person("قدیمی", first_seen_days=200, active_days=100)
         self.person("ریزشی", orders=2, last_purchase_days=120, active_days=100)
@@ -66,6 +72,7 @@ class SegmentTests(InboxTestCase):
         self.assertNotIn("تازه", self.names(by_key["dormant"].rules))
 
     def test_all_and_any(self):
+        """آزمون: «all and any»"""
         self.person("الف", tags=["vip"], orders=1)
         self.person("ب", tags=["vip"], orders=0)
         self.person("ج", tags=[], orders=5)
@@ -76,6 +83,7 @@ class SegmentTests(InboxTestCase):
         self.assertEqual(self.names(rules("any")), ["الف", "ب", "ج"])
 
     def test_channel_and_phone_and_name_rules(self):
+        """آزمون: «channel and phone and name rules»"""
         self.person("تلگرامی", channel="TELEGRAM", phone="09121234567")
         self.person("بله‌ای", channel="BALE")
         self.assertEqual(self.names({"rules": [{"field": "channel", "op": "has", "value": "bale"}]}), ["بله‌ای"])
@@ -84,11 +92,13 @@ class SegmentTests(InboxTestCase):
         self.assertEqual(self.names({"rules": [{"field": "name_contains", "op": "contains", "value": "تلگ"}]}), ["تلگرامی"])
 
     def test_never_bought_is_not_recently_bought_but_is_long_since_bought(self):
+        """آزمون: «never bought is not recently bought but is long since bought»"""
         self.person("هرگز")
         self.assertEqual(self.names({"rules": [{"field": "last_purchase_days", "op": "lte", "value": 30}]}), [])
         self.assertEqual(self.names({"rules": [{"field": "last_purchase_days", "op": "gte", "value": 90}]}), ["هرگز"])
 
     def test_bad_rules_are_refused_in_words(self):
+        """آزمون: «bad rules are refused in words»"""
         for bad in ({"match": "some"}, {"rules": [{"field": "nope", "op": "eq"}]},
                     {"rules": [{"field": "orders_count", "op": "weird"}]}, "text"):
             with self.assertRaises(segments.RuleError):
@@ -98,6 +108,7 @@ class SegmentTests(InboxTestCase):
             segments.contacts_in(self.store, {"rules": [{"field": "orders_count", "op": "gte", "value": "abc"}]})
 
     def test_other_stores_and_test_contacts_are_never_selected(self):
+        """آزمون: «other stores and test contacts are never selected»"""
         self.person("من")
         Contact.objects.create(store=self.other_store, name="غریبه")
         Contact.objects.create(store=self.store, name="نمونه", is_test=True)
@@ -105,7 +116,9 @@ class SegmentTests(InboxTestCase):
 
 
 class BroadcastBase(InboxTestCase):
+    """مجموعه آزمون‌های «BroadcastBase» (0 تست)"""
     def audience(self, count=3, channel="BALE", **kw):
+        """تابعِ کمکیِ آزمون: تابعِ «audience»"""
         out = []
         for i in range(count):
             contact = Contact.objects.create(store=self.store, name=f"مخاطب {i}", phone=f"0912000000{i}", **kw)
@@ -117,6 +130,7 @@ class BroadcastBase(InboxTestCase):
         return out
 
     def draft(self, **kw) -> Broadcast:
+        """تابعِ کمکیِ آزمون: تابعِ «draft»"""
         defaults = dict(store=self.store, name="تخفیف آخر هفته", text="سلام {name}! تخفیف داریم.",
                         created_by=self.sara, channels=["BALE"])
         defaults.update(kw)
@@ -124,7 +138,16 @@ class BroadcastBase(InboxTestCase):
 
 
 class PreviewTests(BroadcastBase):
+    """کلاسِ «PreviewTests»
+
+    متدها: test_preview_counts_skips_and_renders_without_queueing_anything,
+    test_a_channel_that_is_off_is_named_and_dropped,
+    test_one_message_per_person_by_default_two_when_asked,
+    test_an_opt_out_of_one_channel_does_not_silence_the_others, test_sms_needs_a_real_mobile_number,
+    test_tests_are_never_in_the_audience.
+    """
     def test_preview_counts_skips_and_renders_without_queueing_anything(self):
+        """آزمون: «preview counts skips and renders without queueing anything»"""
         self.connect("BALE")
         people = self.audience(3)
         contacts.set_opt_out(people[0], "ALL", True)
@@ -139,12 +162,14 @@ class PreviewTests(BroadcastBase):
         self.assertEqual(BroadcastRecipient.objects.count(), 0)
 
     def test_a_channel_that_is_off_is_named_and_dropped(self):
+        """آزمون: «a channel that is off is named and dropped»"""
         self.audience(2)
         preview = bc.preview(self.draft())
         self.assertEqual(preview["recipients"], 0)
         self.assertEqual(preview["channels_off"], ["BALE"])
 
     def test_one_message_per_person_by_default_two_when_asked(self):
+        """آزمون: «one message per person by default two when asked»"""
         self.connect("BALE")
         self.connect("RUBIKA", token="R" * 30)
         for contact in self.audience(2, channel="BALE"):
@@ -156,6 +181,7 @@ class PreviewTests(BroadcastBase):
         self.assertEqual(twice["recipients"], 4)
 
     def test_an_opt_out_of_one_channel_does_not_silence_the_others(self):
+        """آزمون: «an opt out of one channel does not silence the others»"""
         self.connect("BALE")
         self.connect("RUBIKA", token="R" * 30)
         person = self.audience(1)[0]
@@ -166,6 +192,7 @@ class PreviewTests(BroadcastBase):
         self.assertEqual(preview["per_channel"], {"RUBIKA": 1})
 
     def test_sms_needs_a_real_mobile_number(self):
+        """آزمون: «sms needs a real mobile number»"""
         self.connect("SMS", token="", config={})
         Contact.objects.create(store=self.store, name="با شماره", phone="09121234567")
         Contact.objects.create(store=self.store, name="بی‌شماره", phone="")
@@ -174,18 +201,30 @@ class PreviewTests(BroadcastBase):
         self.assertEqual(preview["per_channel"], {"SMS": 1})
 
     def test_tests_are_never_in_the_audience(self):
+        """آزمون: «tests are never in the audience»"""
         self.connect("BALE")
         self.audience(2, is_test=True)
         self.assertEqual(bc.preview(self.draft())["recipients"], 0)
 
 
 class ApprovalTests(BroadcastBase):
+    """کلاسِ «ApprovalTests»
+
+    متدها: setUp, test_the_whole_path_draft_pending_approved,
+    test_support_staff_cannot_approve_and_nothing_is_sent_without_approval,
+    test_an_admin_cannot_approve_their_own_but_the_owner_can,
+    test_a_test_broadcast_can_never_be_approved_or_sent,
+    test_empty_text_or_no_recipients_cannot_be_submitted,
+    test_reject_records_why_and_allows_editing_again, test_approval_re_resolves_the_audience.
+    """
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         self.connect("BALE")
         self.audience(3)
 
     def test_the_whole_path_draft_pending_approved(self):
+        """آزمون: «the whole path draft pending approved»"""
         broadcast = self.draft()
         bc.submit(broadcast, self.sara)
         self.assertEqual(broadcast.status, Broadcast.Status.PENDING)
@@ -195,6 +234,7 @@ class ApprovalTests(BroadcastBase):
         self.assertEqual(broadcast.approved_by, self.admin)
 
     def test_support_staff_cannot_approve_and_nothing_is_sent_without_approval(self):
+        """آزمون: «support staff cannot approve and nothing is sent without approval»"""
         broadcast = self.draft()
         bc.submit(broadcast, self.sara)
         with self.assertRaises(bc.BroadcastError):
@@ -206,6 +246,7 @@ class ApprovalTests(BroadcastBase):
         self.assertEqual(fake.requests, [])
 
     def test_an_admin_cannot_approve_their_own_but_the_owner_can(self):
+        """آزمون: «an admin cannot approve their own but the owner can»"""
         broadcast = self.draft(created_by=self.admin)
         bc.submit(broadcast, self.admin)
         with self.assertRaises(bc.BroadcastError) as caught:
@@ -217,6 +258,7 @@ class ApprovalTests(BroadcastBase):
         self.assertEqual(own.status, Broadcast.Status.APPROVED)
 
     def test_a_test_broadcast_can_never_be_approved_or_sent(self):
+        """آزمون: «a test broadcast can never be approved or sent»"""
         broadcast = self.draft(is_test=True)
         self.assertFalse(bc.can_approve(self.owner, broadcast)[0])
         with FakePlatform({"sendMessage": {"ok": True, "result": {"message_id": 1}}}) as fake, \
@@ -225,12 +267,14 @@ class ApprovalTests(BroadcastBase):
         self.assertEqual(fake.requests, [])
 
     def test_empty_text_or_no_recipients_cannot_be_submitted(self):
+        """آزمون: «empty text or no recipients cannot be submitted»"""
         with self.assertRaises(bc.BroadcastError):
             bc.submit(self.draft(text="  "), self.sara)
         with self.assertRaises(bc.BroadcastError):
             bc.submit(self.draft(channels=["RUBIKA"]), self.sara)  # that channel is not connected
 
     def test_reject_records_why_and_allows_editing_again(self):
+        """آزمون: «reject records why and allows editing again»"""
         broadcast = self.draft()
         bc.submit(broadcast, self.sara)
         bc.reject(broadcast, self.admin, "متن را کوتاه‌تر کنید")
@@ -240,6 +284,7 @@ class ApprovalTests(BroadcastBase):
         self.assertEqual(broadcast.status, Broadcast.Status.PENDING)
 
     def test_approval_re_resolves_the_audience(self):
+        """آزمون: «approval re resolves the audience»"""
         broadcast = self.draft()
         bc.submit(broadcast, self.sara)
         leaver = Contact.objects.filter(store=self.store).first()
@@ -249,24 +294,37 @@ class ApprovalTests(BroadcastBase):
 
 
 class SendingTests(BroadcastBase):
+    """کلاسِ «SendingTests»
+
+    متدها: setUp, approved, tick, test_sends_to_everyone_and_finishes,
+    test_the_per_channel_rate_limit_spreads_it_over_minutes,
+    test_two_broadcasts_share_one_channel_budget,
+    test_someone_who_opts_out_after_approval_is_skipped,
+    test_a_failing_channel_pauses_itself_after_three_failures, test_scheduled_for_later_waits,
+    test_cancel_stops_the_rest (+1).
+    """
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         self.connect("BALE")
         self.audience(5)
 
     def approved(self, **kw) -> Broadcast:
+        """تابعِ کمکیِ آزمون: تابعِ «approved»"""
         broadcast = self.draft(**kw)
         bc.submit(broadcast, self.sara)
         bc.approve(broadcast, self.admin)
         return broadcast
 
     def tick(self, fake_answers=None):
+        """تابعِ کمکیِ آزمون: یک گامِ زمان‌بندی (متدِ «tick»)"""
         answers = fake_answers or {"sendMessage": {"ok": True, "result": {"message_id": 1}}}
         with FakePlatform(answers) as fake, override_settings(INBOX_API_BASES={"BALE": fake.url}):
             stats = bc.send_tick()
         return stats, fake
 
     def test_sends_to_everyone_and_finishes(self):
+        """آزمون: «sends to everyone and finishes»"""
         broadcast = self.approved()
         stats, fake = self.tick()
         self.assertEqual(stats["sent"], 5)
@@ -280,6 +338,7 @@ class SendingTests(BroadcastBase):
         self.assertEqual(Message.objects.filter(inbox_meta__kind="BROADCAST").count(), 5)
 
     def test_the_per_channel_rate_limit_spreads_it_over_minutes(self):
+        """آزمون: «the per channel rate limit spreads it over minutes»"""
         cfg = team.settings_for(self.store)
         cfg.rate_limits = {"BALE": 2}
         cfg.save()
@@ -296,6 +355,7 @@ class SendingTests(BroadcastBase):
         self.assertEqual(broadcast.status, Broadcast.Status.SENDING)
 
     def test_two_broadcasts_share_one_channel_budget(self):
+        """آزمون: «two broadcasts share one channel budget»"""
         cfg = team.settings_for(self.store)
         cfg.rate_limits = {"BALE": 3}
         cfg.save()
@@ -305,6 +365,7 @@ class SendingTests(BroadcastBase):
         self.assertEqual(stats["sent"], 3)
 
     def test_someone_who_opts_out_after_approval_is_skipped(self):
+        """آزمون: «someone who opts out after approval is skipped»"""
         broadcast = self.approved()
         leaver = Contact.objects.filter(store=self.store).order_by("id").first()
         contacts.set_opt_out(leaver, "ALL", True)
@@ -314,6 +375,7 @@ class SendingTests(BroadcastBase):
         self.assertEqual((row.status, row.skip_reason), ("SKIPPED", "opted_out"))
 
     def test_a_failing_channel_pauses_itself_after_three_failures(self):
+        """آزمون: «a failing channel pauses itself after three failures»"""
         broadcast = self.approved()
         stats, fake = self.tick({"sendMessage": (500, {})})
         self.assertEqual(stats["failed"], 3)
@@ -323,12 +385,14 @@ class SendingTests(BroadcastBase):
         self.assertEqual(broadcast.status, Broadcast.Status.SENDING)
 
     def test_scheduled_for_later_waits(self):
+        """آزمون: «scheduled for later waits»"""
         self.approved(scheduled_at=timezone.now() + timedelta(hours=2))
         stats, fake = self.tick()
         self.assertEqual(stats["sent"], 0)
         self.assertEqual(fake.requests, [])
 
     def test_cancel_stops_the_rest(self):
+        """آزمون: «cancel stops the rest»"""
         broadcast = self.approved()
         bc.cancel(broadcast, self.admin)
         stats, fake = self.tick()
@@ -336,6 +400,7 @@ class SendingTests(BroadcastBase):
         self.assertFalse(BroadcastRecipient.objects.filter(status="QUEUED").exists())
 
     def test_sms_goes_through_an_approved_marketing_campaign_only(self):
+        """آزمون: «sms goes through an approved marketing campaign only»"""
         from apps.mobile.models import SmsCampaignApproval, SmsMessage
 
         self.connect("SMS", token="")

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""ollama.chat / ollama.generate on the node, streamed (agent 2.11). Python 3.8+ standard library only.
+"""ollama.chat / ollama.generate روی نود با خروجیِ جریانی.
+
+ollama.chat / ollama.generate on the node, streamed (agent 2.11). Python 3.8+ standard library only.
 
 The log the owner pasted (2026-11-11): `job ... (ollama.generate) failed: RuntimeError: ollama service is not reachable at
 http://127.0.0.1:11434: timed out`. Ollama WAS running: a long generation sent no byte for longer than the single socket
@@ -41,19 +43,33 @@ class OllamaReadTimeout(Exception):
     """Connected, but the server went silent for too long (`phase`: first-byte = loading, idle = mid-answer)."""
 
     def __init__(self, message, phase="idle", waited=0.0):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: message, phase='idle', waited=0.0.
+        """
         super().__init__(message)
         self.phase = phase
         self.waited = waited
 
 
 class OllamaHTTPError(Exception):
+    """استثناءِ «OllamaHTTPError»"""
     def __init__(self, status, body):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: status, body.
+        """
         super().__init__("HTTP %s %s" % (status, body[:400]))
         self.status = status
         self.body = body
 
 
 def _split(base_url):
+    """شکستن (متدِ «split»)
+
+    ورودی: base_url؛ خروجی: tuple(2).
+    اثر جانبی: درخواستِ شبکه (HTTP).
+    """
     u = urllib.parse.urlparse(base_url)
     return u.hostname or "127.0.0.1", u.port or 80
 
@@ -80,6 +96,7 @@ def _reader(conn, data, q):
 
 
 class _Q(queue.Queue):
+    """صفِ کارهای Ollama."""
     path = "/"
 
 
@@ -203,11 +220,21 @@ def fold(objs, is_chat):
 
 
 def tokens_in(obj):
+    """تابعِ «tokens in»
+
+    ورودی: obj؛ خروجی: int.
+    فراخوانی‌شده از: همین فایل: run.
+    """
     return 1 if isinstance(obj, dict) and (obj.get("response") or (obj.get("message") or {}).get("content")
                                           or (obj.get("message") or {}).get("thinking") or obj.get("thinking")) else 0
 
 
 def friendly_http(status, body, model):
+    """تابعِ «friendly http»
+
+    ورودی: status, body, model؛ خروجی: مقدار.
+    فراخوانی‌شده از: همین فایل: run؛ آزمون‌ها.
+    """
     low = (body or "").lower()
     if status == 404 or "not found" in low:
         return ("model '%s' is not installed on this node (ollama said: %s). Install it from the panel (AI priority > download model)"
@@ -253,6 +280,10 @@ def run(job, agent):
     payload = dict(job.payload)
 
     def fix_images(obj):
+        """تابعِ «fix images»
+
+        ورودی: obj.
+        """
         if isinstance(obj, dict):
             if isinstance(obj.get("images"), list):
                 obj["images"] = [base64.b64encode(job.input_bytes(x)).decode() if job.input_path(x) else x for x in obj["images"]]
@@ -267,6 +298,10 @@ def run(job, agent):
     _used, vtotal = agent.vram_mb()
 
     def http_get(url):
+        """دریافتِ «http»
+
+        ورودی: url؛ خروجی: agent.http(…).
+        """
         return agent.http("GET", url, timeout=6)
 
     path, body, info = prepare_body(payload, base, vtotal, http_get)
@@ -279,15 +314,28 @@ def run(job, agent):
                    % (model, info.get("model_mb", 0), info.get("num_ctx")))
 
     def say(msg, frac=None):
+        """تابعِ «say»
+
+        ورودی: msg, frac=None.
+        """
         job.progress(frac if frac is not None else min(0.95, 0.1 + 0.8 * (state["tokens"] / float(num_predict or 2000))), msg)
 
     def on_line(obj):
+        """واکنش به «line»
+
+        ورودی: obj.
+        فراخوانی می‌کند: tokens_in.
+        """
         state["tokens"] += tokens_in(obj)
         if time.time() - state["last"] >= PROGRESS_EVERY_S:
             state["last"] = time.time()
             say("ollama %s: %d tokens, %ds" % (model, state["tokens"], int(time.time() - state["t0"])))
 
     def tick(waited):
+        """یک گامِ زمان‌بندی (متدِ «tick»)
+
+        ورودی: waited.
+        """
         if int(waited) % 20 == 0:
             say("ollama %s: loading the model ... %ds" % (model, int(waited)), 0.08)
 

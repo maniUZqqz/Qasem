@@ -1,4 +1,6 @@
-"""Small, boring normalisers - the reason two channels can be one person.
+"""یکدست‌سازهای کوچک و کسل‌کننده که باعث می‌شوند دو کانال یک آدم شوند.
+
+Small, boring normalisers - the reason two channels can be one person.
 
 Merging a customer across Telegram and SMS only works if "۰۹۱۲ ۳۴۵ ۶۷۸۹",
 "+98 912 345 6789" and "09123456789" are the same string. These functions are
@@ -40,6 +42,10 @@ def normalize_phone(raw: str) -> str:
 
 
 def is_mobile(phone: str) -> bool:
+    """بررسیِ اینکه «mobile» (خروجی True/False)
+
+    ورودی: phone؛ خروجی: bool.
+    """
     return bool(re.fullmatch(r"09\d{9}", phone or ""))
 
 
@@ -81,6 +87,11 @@ def fold(text: str) -> str:
 
 
 def words(text: str) -> list[str]:
+    """تابعِ «words»
+
+    ورودی: text؛ خروجی: list[str].
+    فراخوانی می‌کند: fold.
+    """
     return _WORD.findall(fold(text))
 
 

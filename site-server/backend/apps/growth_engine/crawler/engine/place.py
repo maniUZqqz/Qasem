@@ -1,4 +1,6 @@
-"""Where is a business? Evidence-based place checks (pure functions: no network, no database).
+"""«کسب‌وکار کجاست؟»: بررسیِ مکان بر پایهٔ شواهد (توابعِ خالص؛ بی‌شبکه و بی‌دیتابیس).
+
+Where is a business? Evidence-based place checks (pure functions: no network, no database).
 
 A crawl for «باشگاه‌های تهران» must only keep businesses that really are in Tehran. A page that merely turned up while searching for Tehran is
 NOT evidence: a directory's Isfahan list, a search hit for an Isfahan gym and a map object 400 km away all «belong» to the mission only by
@@ -82,11 +84,21 @@ def strip_plus_code(address: str) -> str:
 
 
 def _clean(text: str) -> str:
+    """a ZWNJ becomes a space, and a ZWNJ typed next to a space («نجف‌ آباد»، «شاهین‌ شهر») must not
+    leave TWO spaces: the city patterns allow one
+
+    ورودی: text؛ خروجی: str.
+    """
     # a ZWNJ becomes a space, and a ZWNJ typed next to a space («نجف‌ آباد»، «شاهین‌ شهر») must not leave TWO spaces: the city patterns allow one
     return re.sub(r"\s+", " ", nz.normalize_text(text or "").replace("‌", " ").replace("‎", "")).strip()
 
 
 def _all_patterns():
+    """تابعِ «all patterns»
+
+    خروجی: list.
+    فراخوانی‌شده از: همین فایل: address_cities.
+    """
     return [*contact_parser._CITY_PATTERNS, *_EXTRA_PATTERNS]
 
 
@@ -150,6 +162,7 @@ def city_of_url(url: str) -> str:
 
 @dataclass(frozen=True)
 class Verdict:
+    """ساختارِ دادهٔ «Verdict» (dataclass)"""
     state: str  # in | out | unknown
     reason: str = ""
     city: str = ""  # the city the evidence names (for «out»: the other city)
@@ -236,12 +249,18 @@ def verdict(cities, *, address: str = "", cities_ev=(), lat=None, lon=None, phon
 
 @dataclass(frozen=True)
 class Place:
+    """ساختارِ دادهٔ «Place» (dataclass)"""
     cities: tuple[str, ...] = ()
     lat: float | None = None
     lon: float | None = None
 
 
 def place_of(address: str = "", city_ev=(), lat=None, lon=None) -> Place:
+    """تابعِ «place of»
+
+    ورودی: address='', city_ev=(), lat=None, lon=None؛ خروجی: Place.
+    فراخوانی می‌کند: _named.
+    """
     named = _named(address, city_ev)
     return Place(tuple(named), float(lat) if textnorm.valid_geo(lat, lon) else None, float(lon) if textnorm.valid_geo(lat, lon) else None)
 

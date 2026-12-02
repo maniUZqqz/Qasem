@@ -14,16 +14,28 @@ DEVICES = {
 
 
 def _g(props: dict, key: str, default: str = "") -> str:
+    """تابعِ «g»
+
+    ورودی: props, key, default=''؛ خروجی: str.
+    """
     v = props.get(key, default)
     return v if isinstance(v, str) else (str(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else default)
 
 
 def _items(props: dict, key: str = "items") -> list[dict]:
+    """تابعِ «items»
+
+    ورودی: props, key='items'؛ خروجی: list[dict].
+    """
     v = props.get(key)
     return [x for x in v if isinstance(x, dict)] if isinstance(v, list) else []
 
 
 def _lines(text: str) -> list[str]:
+    """تابعِ «lines»
+
+    ورودی: text؛ خروجی: list[str].
+    """
     return [ln.strip() for ln in str(text or "").replace("\r", "").split("\n") if ln.strip()]
 
 
@@ -32,6 +44,11 @@ class Kit:
 
     def __init__(self, device: str, tokens: dict, *, font_head: str, font_body: str, brand_name: str = "", has_logo: bool = False, menu: list[str] | None = None,
                  links: dict | None = None):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: device, tokens, font_head, font_body, brand_name='', has_logo=False, menu=None,
+        links=None.
+        """
         self.d = DEVICES[device]
         self.device = device
         self.t = tokens
@@ -45,22 +62,44 @@ class Kit:
 
     # ---- ساخت‌ها ----
     def text(self, text, size=None, weight=400, color="var:text", **kw) -> dict:
+        """تابعِ «text»
+
+        ورودی: text, size=None, weight=400, color='var:text', **kw؛ خروجی: dict.
+        """
         n = {"t": "text", "text": text, "size": size or self.d["body"], "weight": weight, "color": color, "font": kw.pop("font", self.fb), "lh": kw.pop("lh", 1.6)}
         n.update(kw)
         return n
 
     def head(self, text, size=None, color="var:text", **kw) -> dict:
+        """تابعِ «head»
+
+        ورودی: text, size=None, color='var:text', **kw؛ خروجی: dict.
+        فراخوانی می‌کند: self.text.
+        """
         return self.text(text, size or self.d["h2"], 800, color, font=self.fh, lh=kw.pop("lh", 1.3), **kw)
 
     def frame(self, children, **kw) -> dict:
+        """تابعِ «frame»
+
+        ورودی: children, **kw؛ خروجی: dict.
+        """
         n = {"t": "frame", "dir": kw.pop("dir", "v"), "children": [c for c in children if c]}
         n.update(kw)
         return n
 
     def spacer(self, h) -> dict:
+        """تابعِ «spacer»
+
+        ورودی: h؛ خروجی: dict.
+        """
         return {"t": "spacer", "h": h, "w": "fill"}
 
     def button(self, label, variant="filled", link=None, size=None, id=None) -> dict:
+        """تابعِ «button»
+
+        ورودی: label, variant='filled', link=None, size=None, id=None؛ خروجی: dict.
+        فراخوانی می‌کند: self.frame, self.text.
+        """
         if not label:
             return {}
         fill = {"filled": "var:primary", "soft": "var:primary@14", "outline": None, "dark": "var:text"}.get(variant, "var:primary")
@@ -77,6 +116,11 @@ class Kit:
         return node
 
     def icon(self, size=52) -> dict:
+        """تابعِ «icon»
+
+        ورودی: size=52؛ خروجی: dict.
+        فراخوانی می‌کند: self.frame.
+        """
         return self.frame([{"t": "rect", "w": size * 0.38, "h": size * 0.38, "fill": "var:primary", "radius": size * 0.12}], dir="z", w=size, h=size, fill="var:primary@14",
                           radius=size * 0.28, align="center", valign="center", name="نماد")
 
@@ -88,15 +132,30 @@ class Kit:
         return node
 
     def card(self, children, **kw) -> dict:
+        """تابعِ «card»
+
+        ورودی: children, **kw؛ خروجی: dict.
+        فراخوانی می‌کند: self.frame.
+        """
         n = self.frame(children, pad=22 if not self.phone else 18, gap=10, fill="var:surface", radius=self.radius, stroke={"color": "var:line", "w": 1.2},
                        shadow=self.t.get("shadow") or None, w="fill")
         n.update(kw)
         return n
 
     def grid(self, children, cols=None, gap=None, **kw) -> dict:
+        """تابعِ «grid»
+
+        ورودی: children, cols=None, gap=None, **kw؛ خروجی: dict.
+        فراخوانی می‌کند: self.frame.
+        """
         return self.frame(children, dir="grid", cols=cols or self.d["cols"], gap=gap or self.d["gap"], w="fill", **kw)
 
     def section(self, children, bg=None, py=None, id=None, name="", align_center=False, gap=None) -> dict:
+        """تابعِ «section»
+
+        ورودی: children, bg=None, py=None, id=None, name='', align_center=False, gap=None؛ خروجی: dict.
+        فراخوانی می‌کند: self.frame.
+        """
         d = self.d
         inner = self.frame(children, gap=gap if gap is not None else (36 if not self.phone else 24), w="fill", max_w=d["maxw"], align="center" if align_center else "stretch")
         n = self.frame([inner], pad=[py if py is not None else d["py"], d["px"], py if py is not None else d["py"], d["px"]], fill=bg or "var:bg", w="fill", align="stretch", name=name)
@@ -105,6 +164,11 @@ class Kit:
         return n
 
     def title_block(self, props: dict, center=True, light=False) -> dict | None:
+        """تابعِ «title block»
+
+        ورودی: props, center=True, light=False؛ خروجی: dict | None.
+        فراخوانی می‌کند: _g, self.frame, self.pill, self.head, self.text.
+        """
         title, sub = _g(props, "title"), _g(props, "subtitle")
         kids = []
         col = "#ffffff" if light else "var:text"
@@ -117,6 +181,11 @@ class Kit:
         return self.frame(kids, gap=12, align="center" if center else "stretch", w="fill") if kids else None
 
     def pill(self, text, light=False) -> dict:
+        """تابعِ «pill»
+
+        ورودی: text, light=False؛ خروجی: dict.
+        فراخوانی می‌کند: self.frame, self.text.
+        """
         return self.frame([self.text(text, self.d["small"], 700, "#ffffff" if light else "var:primary", font=self.fh, lh=1.2, w="hug")], dir="h", pad=[6, 16, 6, 16],
                           fill="#ffffff@18" if light else "var:primary@14", radius=999, w="hug", name="برچسب")
 
@@ -124,6 +193,11 @@ class Kit:
 # ───────────────────────────── ساختِ هر خانواده
 
 def nav(k: Kit, props: dict, block_id: str) -> dict:
+    """تابعِ «nav»
+
+    ورودی: k, props, block_id؛ خروجی: dict.
+    فراخوانی می‌کند: _g.
+    """
     d = k.d
     logo = props.get("logo") or k.has_logo
     brand = ([{"t": "image", "src": "logo", "w": 44, "h": 44, "fit": "contain", "radius": 8}] if logo and k.has_logo else []) + [k.text(k.brand or "نام برند", d["h3"] * 0.8, 800, "var:text", font=k.fh, w="hug", lh=1.2)]
@@ -144,6 +218,11 @@ def nav(k: Kit, props: dict, block_id: str) -> dict:
 
 
 def hero(k: Kit, props: dict, block_id: str, key: str) -> dict:
+    """بلوکِ «سربرگ/هیرو» رابطِ کاربری را به گرهٔ طراحی تبدیل می‌کند.
+
+    ورودی: k, props, block_id, key؛ خروجی: dict.
+    فراخوانی می‌کند: _lines, gradient_var, _g.
+    """
     d = k.d
     light = key in ("hero_gradient_banner",)
     split = key in ("hero_split_media", "hero_media_frame", "hero_video_thumb") or props.get("layout") == "split"
@@ -190,10 +269,21 @@ def hero(k: Kit, props: dict, block_id: str, key: str) -> dict:
 
 
 def gradient_var() -> dict:
+    """تابعِ «gradient var»
+
+    خروجی: dict.
+    فراخوانی‌شده از: همین فایل: hero, cta.
+    """
     return {"type": "linear", "angle": 135, "stops": [[0, "var:primary", 1], [1, "var:secondary", 1]]}
 
 
 def features(k: Kit, props: dict, block_id: str, key: str) -> dict:
+    """بلوکِ «ویژگی‌ها» را به گرهِ طراحی تبدیل می‌کند.
+
+    ورودی: k, props, block_id, key؛ خروجی: dict.
+    فراخوانی می‌کند: _items, _g.
+    فراخوانی‌شده از: همین فایل: block_to_node.
+    """
     d = k.d
     items = _items(props)
     head = k.title_block(props)
@@ -219,6 +309,11 @@ def features(k: Kit, props: dict, block_id: str, key: str) -> dict:
 
 
 def steps(k: Kit, props: dict, block_id: str, key: str) -> dict:
+    """تابعِ «steps»
+
+    ورودی: k, props, block_id, key؛ خروجی: dict.
+    فراخوانی می‌کند: _items, _g.
+    """
     d = k.d
     items = _items(props)
     head = k.title_block(props)
@@ -232,6 +327,12 @@ def steps(k: Kit, props: dict, block_id: str, key: str) -> dict:
 
 
 def pricing(k: Kit, props: dict, block_id: str, key: str) -> dict:
+    """تابعِ «pricing»
+
+    ورودی: k, props, block_id, key؛ خروجی: dict.
+    فراخوانی می‌کند: _items, _lines, _g.
+    فراخوانی‌شده از: همین فایل: block_to_node.
+    """
     d = k.d
     head = k.title_block(props)
     plans = _items(props)
@@ -252,6 +353,12 @@ def pricing(k: Kit, props: dict, block_id: str, key: str) -> dict:
 
 
 def testimonials(k: Kit, props: dict, block_id: str, key: str) -> dict:
+    """تابعِ «testimonials»
+
+    ورودی: k, props, block_id, key؛ خروجی: dict.
+    فراخوانی می‌کند: _items, _g.
+    فراخوانی‌شده از: همین فایل: block_to_node.
+    """
     d = k.d
     head = k.title_block(props)
     items = _items(props)
@@ -265,6 +372,11 @@ def testimonials(k: Kit, props: dict, block_id: str, key: str) -> dict:
 
 
 def faq(k: Kit, props: dict, block_id: str, key: str) -> dict:
+    """تابعِ «faq»
+
+    ورودی: k, props, block_id, key؛ خروجی: dict.
+    فراخوانی می‌کند: _items, _g.
+    """
     d = k.d
     head = k.title_block(props)
     rows = []
@@ -281,6 +393,11 @@ def faq(k: Kit, props: dict, block_id: str, key: str) -> dict:
 
 
 def cta(k: Kit, props: dict, block_id: str, key: str) -> dict:
+    """تابعِ «cta»
+
+    ورودی: k, props, block_id, key؛ خروجی: dict.
+    فراخوانی می‌کند: gradient_var, _g.
+    """
     d = k.d
     btns = [b for b in (k.button(_g(props, "btn1") or _g(props, "btn"), "dark", link=k.links.get(block_id)), k.button(_g(props, "btn2"), "soft")) if b]
     kids = [k.head(_g(props, "title"), d["h2"], "#ffffff", align="center", w="fill") if props.get("title") else None,
@@ -292,6 +409,12 @@ def cta(k: Kit, props: dict, block_id: str, key: str) -> dict:
 
 
 def cards_family(k: Kit, props: dict, block_id: str, key: str) -> dict:
+    """تابعِ «cards family»
+
+    ورودی: k, props, block_id, key؛ خروجی: dict.
+    فراخوانی می‌کند: _items, _g.
+    فراخوانی‌شده از: همین فایل: block_to_node.
+    """
     d = k.d
     head = k.title_block(props)
     cards = []
@@ -308,6 +431,12 @@ def cards_family(k: Kit, props: dict, block_id: str, key: str) -> dict:
 
 
 def gallery(k: Kit, props: dict, block_id: str, key: str) -> dict:
+    """تابعِ «gallery»
+
+    ورودی: k, props, block_id, key؛ خروجی: dict.
+    فراخوانی می‌کند: _items, _g.
+    فراخوانی‌شده از: همین فایل: basic, block_to_node.
+    """
     d = k.d
     head = k.title_block(props)
     items = _items(props)[:8] or [{} for _ in range(6)]
@@ -316,6 +445,12 @@ def gallery(k: Kit, props: dict, block_id: str, key: str) -> dict:
 
 
 def footer(k: Kit, props: dict, block_id: str, key: str) -> dict:
+    """بلوکِ «پابرگ» را به گرهِ طراحی تبدیل می‌کند.
+
+    ورودی: k, props, block_id, key؛ خروجی: dict.
+    فراخوانی می‌کند: _g, _lines.
+    فراخوانی‌شده از: همین فایل: block_to_node.
+    """
     d = k.d
     cols = []
     about = _g(props, "about") or _g(props, "col2_text") or _g(props, "col3_text")
@@ -340,6 +475,12 @@ def footer(k: Kit, props: dict, block_id: str, key: str) -> dict:
 
 
 def contact_form(k: Kit, props: dict, block_id: str) -> dict:
+    """تابعِ «contact form»
+
+    ورودی: k, props, block_id؛ خروجی: dict.
+    فراخوانی می‌کند: _items, _g.
+    فراخوانی‌شده از: همین فایل: block_to_node.
+    """
     d = k.d
     head = k.title_block(props)
     fields = []
@@ -351,6 +492,12 @@ def contact_form(k: Kit, props: dict, block_id: str) -> dict:
 
 
 def map_block(k: Kit, props: dict, block_id: str) -> dict:
+    """نگاشتِ «block»
+
+    ورودی: k, props, block_id؛ خروجی: dict.
+    فراخوانی می‌کند: _g.
+    فراخوانی‌شده از: همین فایل: block_to_node.
+    """
     d = k.d
     head = k.title_block(props)
     box = k.frame([k.text("📍 " + _g(props, "address"), d["body"], 600, "var:text", align="center", w="fill")], dir="z", h=float(props.get("map_height") or 320) * (0.6 if k.phone else 1), w="fill", fill="var:primary@10",
@@ -359,6 +506,12 @@ def map_block(k: Kit, props: dict, block_id: str) -> dict:
 
 
 def data_list(k: Kit, props: dict, block_id: str, detail: bool = False) -> dict:
+    """فهرستِ «data»
+
+    ورودی: k, props, block_id, detail=False؛ خروجی: dict.
+    فراخوانی می‌کند: _g.
+    فراخوانی‌شده از: همین فایل: block_to_node.
+    """
     d = k.d
     model = _g(props, "model") or "داده‌های سایت"
     cards = [k.card([k.image(0.62, alt=model), k.head("نمونه ۱" if i == 0 else f"نمونه {i + 1}", d["h3"] * 0.8, w="fill"), k.text("متنِ نمونه از دادهٔ سایت", d["small"], 400, "var:muted", w="fill")], gap=8)
@@ -370,6 +523,12 @@ def data_list(k: Kit, props: dict, block_id: str, detail: bool = False) -> dict:
 # ───────────────────────────── پایه‌ها
 
 def basic(k: Kit, block: dict, block_id: str) -> dict | None:
+    """بلوک‌های پایه (متن، تصویر، دکمه، کدِ سفارشی…) را به گرهٔ طراحی تبدیل می‌کند.
+
+    ورودی: k, block, block_id؛ خروجی: dict | None.
+    فراخوانی می‌کند: gallery, _g, block_to_node.
+    فراخوانی‌شده از: همین فایل: block_to_node.
+    """
     t, props = block["type"], block.get("props") or {}
     d = k.d
     if t == "heading":

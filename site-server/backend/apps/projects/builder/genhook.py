@@ -83,6 +83,11 @@ def data(request):
 
 
 def active(project):
+    """تابعِ «active»
+
+    ورودی: project؛ خروجی: filter(project=project…(…) | bool.
+    مدل‌ها ⇐ خواندن: SiteTheme.
+    """
     from apps.projects.models import SiteTheme
     if project.is_imported:
         return False
@@ -108,6 +113,12 @@ def site(request):
 
 
 def extra_context_processor(project):
+    """تابعِ «extra context processor»
+
+    ورودی: project؛ خروجی: str.
+    فراخوانی می‌کند: active.
+    فراخوانی‌شده از: فایل‌های دیگر: code_generation/generator.py.
+    """
     return "        'config.site_data.data',\n" if active(project) else ''
 
 
@@ -121,6 +132,12 @@ def settings_tail(project):
 
 
 def patch_base(project, text):
+    """تابعِ «patch base»
+
+    ورودی: project, text؛ خروجی: replace(…) | text.
+    فراخوانی می‌کند: active.
+    فراخوانی‌شده از: فایل‌های دیگر: code_generation/generator.py.
+    """
     if not active(project):
         return text
     return text.replace(CDN_LINK, '').replace(BASE_LINK, BLOCKS_LINK)
@@ -136,6 +153,12 @@ def menu_items(project):
 
 
 def items_from(rows, pages):
+    """تابعِ «items from»
+
+    ورودی: rows, pages؛ خروجی: out | list.
+    فراخوانی‌شده از: همین فایل: menu_items, tree_from؛ فایل‌های دیگر: projects/builder/canvas.py؛
+    آزمون‌ها.
+    """
     if not rows:
         return [(p.title, '/%s/' % p.slug if p.slug else '/') for p in pages.values() if p.in_menu]
     out = []
@@ -165,6 +188,13 @@ def tree_from(rows, pages):
 
 
 def menu_tree(project):
+    """تابعِ «menu tree»
+
+    ورودی: project؛ خروجی: tree_from(…).
+    مدل‌ها ⇐ خواندن: Page، SiteTheme.
+    فراخوانی می‌کند: tree_from.
+    فراخوانی‌شده از: همین فایل: after_run.
+    """
     from apps.projects.models import Page, SiteTheme
     pages = {p.pk: p for p in Page.objects.filter(project=project)}
     t = SiteTheme.objects.filter(project=project).first()

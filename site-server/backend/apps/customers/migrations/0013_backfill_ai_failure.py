@@ -1,3 +1,4 @@
+"""مهاجرتِ دیتابیس (تولیدشده توسط Django): RunPython, RunPython."""
 from datetime import timedelta
 
 from django.db import migrations
@@ -67,6 +68,7 @@ def repair_notification_links(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
+    """مهاجرتِ دیتابیس"""
     dependencies = [
         ("customers", "0012_conversation_ai_failure"),
     ]

@@ -1,4 +1,7 @@
-"""Channel, ChannelConfig, MessageTemplate, Campaign, OutreachItem, ApprovalRecord, SendAttempt, OutreachJob.
+"""مدل‌های ارتباط‌گیری: کانال، تنظیمِ کانال، قالبِ پیام، کمپین، مورد، تأیید، تلاشِ ارسال و کارِ
+ارسال.
+
+Channel, ChannelConfig, MessageTemplate, Campaign, OutreachItem, ApprovalRecord, SendAttempt, OutreachJob.
 
 The shape that keeps outreach safe:
 
@@ -62,15 +65,23 @@ class ChannelConfig(TimeStampedModel):
     )
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "تنظیماتِ کانال"
         verbose_name_plural = "تنظیماتِ کانال‌ها"
         ordering = ["priority", "id"]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.channel} ({'on' if self.enabled else 'off'})"
 
 
 class MessageTemplate(TimeStampedModel):
+    """قالبِ پیام (موضوع، متن، زبان، مولد، کانال).
+
+    فیلدها: name, subject, body, language, generator, channel, seed_key, is_active, created_by.
+    روابط: created_by⇒settings.AUTH_USER_MODEL.
+    ترتیبِ پیش‌فرض: ['-id'].
+    """
     LANGUAGES = [("fa", "فارسی"), ("en", "English")]
 
     name = models.CharField("نام", max_length=120)
@@ -86,20 +97,30 @@ class MessageTemplate(TimeStampedModel):
     )
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "قالبِ پیام"
         verbose_name_plural = "قالب‌های پیام"
         ordering = ["-id"]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return self.name
 
 
 class Campaign(TimeStampedModel):
+    """کمپینِ ارتباط‌گیری: قالب، حالت، کانال، محصول و وضعیت.
+
+    فیلدها: name, template, mode, channel, product, status, created_by, started_at, finished_at.
+    روابط: template⇒MessageTemplate، created_by⇒settings.AUTH_USER_MODEL.
+    ترتیبِ پیش‌فرض: ['-id'].
+    """
     class Mode(models.TextChoices):
+        """گزینه‌های ثابتِ «Mode»"""
         AUTO = "auto", "ارسال خودکار (با تأییدِ شما)"
         MANUAL = "manual", "صفِ دستی"
 
     class Status(models.TextChoices):
+        """گزینه‌های ثابتِ «Status»"""
         DRAFT = "draft", "پیش‌نویس"
         ACTIVE = "active", "فعال"
         PAUSED = "paused", "متوقف"
@@ -119,16 +140,19 @@ class Campaign(TimeStampedModel):
     finished_at = models.DateTimeField("پایان", null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "کمپینِ پیام"
         verbose_name_plural = "کمپین‌های پیام"
         ordering = ["-id"]
         indexes = [models.Index(fields=["status", "-id"], name="go_campaign_status_idx")]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return self.name
 
 
 class ItemStatus(models.TextChoices):
+    """گزینه‌های ثابتِ «ItemStatus»"""
     PENDING = "pending", "در انتظار آماده‌سازی"
     READY = "ready", "آمادهٔ تأیید"
     NEEDS_MANUAL = "needs_manual", "نیاز به ارسالِ دستی"
@@ -157,6 +181,14 @@ OPEN_STATUSES = (ItemStatus.PENDING, ItemStatus.READY, ItemStatus.NEEDS_MANUAL, 
 
 
 class OutreachItem(TimeStampedModel):
+    """یک پیامِ برنامه‌ریزی‌شده برای یک سرنخ در یک کمپین (گیرنده، کانال، وضعیت).
+
+    فیلدها: campaign, lead, domain, channel, recipient, template, target_url, subject,
+    rendered_text, text_edited (+9).
+    روابط: campaign⇒Campaign، lead⇒growth_leads.Lead، template⇒MessageTemplate،
+    approved_record⇒ApprovalRecord.
+    ترتیبِ پیش‌فرض: ['id'].
+    """
     campaign = models.ForeignKey(Campaign, on_delete=models.CASCADE, related_name="items", verbose_name="کمپین")
     lead = models.ForeignKey("growth_leads.Lead", on_delete=models.CASCADE, related_name="outreach_items", verbose_name="لید")
     domain = models.CharField("سایت", max_length=255, blank=True, help_text="کلیدِ یکتاسازیِ وب‌سایتِ لید؛ برای «هر سایت یک پیام»")
@@ -183,6 +215,7 @@ class OutreachItem(TimeStampedModel):
     forced = models.BooleanField("اجباری", default=False, help_text="فقط در کمپینِ دستی: با اینکه قبلاً پیام رفته بود")
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "موردِ کمپین"
         verbose_name_plural = "موردهای کمپین"
         ordering = ["id"]
@@ -196,6 +229,7 @@ class OutreachItem(TimeStampedModel):
         ]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.campaign_id}:{self.lead_id} {self.status}"
 
 
@@ -213,16 +247,23 @@ class ApprovalRecord(models.Model):
     action_url = models.CharField("نشانیِ ارسال", max_length=500, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "تأییدِ ارسال"
         verbose_name_plural = "تأییدهای ارسال"
         ordering = ["-id"]
 
     def save(self, *args, **kwargs):
+        """ذخیرهٔ شیء در دیتابیس (با منطقِ اضافه پیش از/پس از ذخیره، در صورتِ وجود)
+
+        ورودی: *args, **kwargs.
+        خطا: ValueError.
+        """
         if not self._state.adding:
             raise ValueError("تأییدِ ثبت‌شده قابل ویرایش نیست.")
         super().save(*args, **kwargs)
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"تأیید {self.item_id} · {self.fingerprint[:10]}"
 
 
@@ -230,6 +271,7 @@ class SendAttempt(models.Model):
     """The one and only attempt to post an item's message. Its existence blocks any second attempt."""
 
     class Guess(models.TextChoices):
+        """گزینه‌های ثابتِ «Guess»"""
         SUCCESS = "likely_success", "به نظر موفق"
         UNCLEAR = "unclear", "نامشخص"
         FAILURE = "likely_failure", "به نظر ناموفق"
@@ -248,6 +290,7 @@ class SendAttempt(models.Model):
     elapsed_ms = models.PositiveIntegerField("زمان (میلی‌ثانیه)", default=0)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "تلاشِ ارسال"
         verbose_name_plural = "تلاش‌های ارسال"
         ordering = ["-id"]
@@ -257,11 +300,19 @@ class SendAttempt(models.Model):
         ]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.item_id} {self.status_code} {self.success_guess}"
 
 
 class OutreachJob(BackgroundJob):
+    """کارِ پس‌زمینهٔ ارسال/آماده‌سازیِ پیام‌های یک کمپین با شمارندهٔ ارسال/شکست/مسدود.
+
+    فیلدها: campaign, kind, items_sent, items_failed, items_blocked, note.
+    روابط: campaign⇒Campaign.
+    ترتیبِ پیش‌فرض: ['-id'].
+    """
     class Kind(models.TextChoices):
+        """گزینه‌های ثابتِ «Kind»"""
         PREPARE = "prepare", "آماده‌سازیِ فرم‌ها"
         SEND = "send", "ارسال"
 
@@ -273,10 +324,12 @@ class OutreachJob(BackgroundJob):
     note = models.CharField("یادداشتِ پایان", max_length=400, blank=True, help_text="مثلاً «سقفِ روزانه پر شد»")
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "کارِ پیام‌رسانی"
         verbose_name_plural = "کارهای پیام‌رسانی"
         ordering = ["-id"]
         indexes = [models.Index(fields=["campaign", "kind", "-id"], name="go_job_campaign_idx")]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.get_kind_display()} #{self.pk} · {self.get_status_display()}"

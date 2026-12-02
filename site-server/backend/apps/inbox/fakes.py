@@ -1,4 +1,6 @@
-"""Fake platform servers for tests - real HTTP on localhost, no mocks.
+"""سرورهای جعلیِ پلتفرم برای آزمون: HTTP واقعی روی localhost و بدونِ mock.
+
+Fake platform servers for tests - real HTTP on localhost, no mocks.
 
 The adapters make real `requests` calls, so the honest test is a real server
 that speaks each platform's wire format. `FakePlatform` records every request
@@ -24,15 +26,29 @@ class FakePlatform:
     """
 
     def __init__(self, responses: dict | None = None):
+        """سرورِ HTTP جعلیِ پلتفرم پیام‌رسان برای آزمون که درخواست‌ها را ثبت و پاسخ‌های تنظیم‌شده را
+        برمی‌گرداند.
+
+        ورودی: responses=None.
+        """
         self.responses = responses or {}
         self.requests: list[dict] = []
         outer = self
 
         class Handler(BaseHTTPRequestHandler):
+            """handlerِ HTTPِ پلتفرمِ جعلی.
+
+            متدها: log_message, _handle.
+            """
             def log_message(self, *args):  # silence
+                """لاگِ «message» — یادداشتِ کد: silence
+
+                ورودی: *args.
+                """
                 return
 
             def _handle(self):
+                """درخواست را ثبت و پاسخِ از پیش‌تنظیم‌شده را برمی‌گرداند."""
                 length = int(self.headers.get("Content-Length") or 0)
                 raw = self.rfile.read(length) if length else b""
                 try:
@@ -67,15 +83,28 @@ class FakePlatform:
 
     @property
     def url(self) -> str:
+        """ویژگیِ محاسبه‌شدهٔ «url» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: str.
+        """
         return f"http://127.0.0.1:{self._server.server_address[1]}"
 
     def __enter__(self):
+        """ورود به بلوکِ with"""
         self._thread.start()
         return self
 
     def __exit__(self, *exc):
+        """خروج از بلوکِ with (آزادسازی)
+
+        ورودی: *exc.
+        """
         self._server.shutdown()
         self._server.server_close()
 
     def paths(self) -> list[str]:
+        """تابعِ «paths»
+
+        خروجی: list[str].
+        """
         return [r["path"] for r in self.requests]

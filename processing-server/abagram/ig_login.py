@@ -1,4 +1,7 @@
-"""One job at a time: drives a real Chromium window through Instagram (login, session check, profile read)."""
+"""یک کار در هر زمان: یک پنجرهٔ واقعیِ Chromium را از اینستاگرام می‌گذراند (ورود، بررسیِ نشست،
+خواندنِ پروفایل).
+
+One job at a time: drives a real Chromium window through Instagram (login, session check, profile read)."""
 import asyncio
 import base64
 import json
@@ -49,6 +52,11 @@ def read_meta(account=None):
 
 
 def write_meta(username, user_id, account=None):
+    """نوشتنِ «meta»
+
+    ورودی: username, user_id, account=None.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    """
     meta = ig_accounts.meta_file(account)                         # taken first: an account's folder never changes with its name
     name = ig_accounts.set_identity(username, user_id, account)   # that account's entry is this person (its typed name may differ)
     meta.parent.mkdir(parents=True, exist_ok=True)
@@ -76,6 +84,10 @@ def clear_saved_session():
 
 
 def has_profile():
+    """بررسیِ داشتنِ «profile» (خروجی True/False)
+
+    خروجی: bool | folder.is_dir(…) | any(…).
+    """
     try:
         folder = ig_accounts.profile_dir()
         return folder.is_dir() and any(folder.iterdir())
@@ -84,6 +96,13 @@ def has_profile():
 
 
 async def shutdown(ctx, pw):
+    """تابعِ «shutdown» — یادداشتِ کد: Closing a browser whose page is wedged (Instagram unreachable)
+    can hang forever; a timeout means a cancel always finishes.
+
+    ورودی: ctx, pw.
+    فراخوانی‌شده از: فایل‌های دیگر: tools/e2e_api_test.py, egress/fakes.py, inbox/fakes.py (+2)؛
+    آزمون‌ها.
+    """
     # Closing a browser whose page is wedged (Instagram unreachable) can hang forever; a timeout means a cancel always finishes.
     try:
         if ctx:
@@ -103,13 +122,27 @@ async def shutdown(ctx, pw):
 
 class LoginJob(ProfileReader, DeepReader, ReelReader, FollowReader, HarvestReader, LookupReader, BrowseReader, GridReader, MediaReader,
                RequestReader):
+    """کارِ اصلیِ مرورگرِ اینستاگرام: ورود و ترکیبِ همهٔ «خواننده‌ها» (پروفایل، عمیق، ریل، دنبال،
+    برداشت، جست‌وجو، مرور، شبکه، رسانه، درخواست).
+
+    متدها: _reset, busy, say, step, snapshot, start, submit_code, remote_ok, remote_view,
+    remote_input (+19).
+    """
     def __init__(self):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        فراخوانی می‌کند: self._reset.
+        """
         self.run = 0
         self.on_finish = None    # called with the final snapshot of every run (the queue listens)
         self.options = {}
         self._reset()
 
     def _reset(self):
+        """بازنشانی (متدِ «reset»)
+
+        فراخوانی‌شده از: متدهای همین کلاس: __init__, start.
+        """
         self.state, self.mode, self.username, self.cur = "idle", None, None, None
         self.account = None      # the account this job works for: the active one, or (a login only) the one being logged in
         self.log, self.outcome, self.result = [], None, None
@@ -127,18 +160,35 @@ class LoginJob(ProfileReader, DeepReader, ReelReader, FollowReader, HarvestReade
 
     @property
     def busy(self):
+        """ویژگیِ محاسبه‌شدهٔ «busy» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: bool.
+        """
         return self.state in ("running", "need_code", "need_manual")
 
     def say(self, msg, level="info"):
+        """تابعِ «say»
+
+        ورودی: msg, level='info'.
+        """
         self.log.append({"i": len(self.log), "t": time.strftime("%H:%M:%S"),
                          "level": level, "msg": msg, "step": self.cur})
 
     def step(self, key, state):
+        """یک گام (متدِ «step»)
+
+        ورودی: key, state.
+        """
         if state == "active":
             self.cur = key
         self.steps[key] = state
 
     def snapshot(self, since=0):
+        """تابعِ «snapshot»
+
+        ورودی: since=0؛ خروجی: dict(run, state, mode, busy, username, started_at, options…).
+        فراخوانی می‌کند: read_meta, has_profile.
+        """
         return {"run": self.run, "state": self.state, "mode": self.mode, "busy": self.busy, "username": self.username or None,
                 "started_at": getattr(self, "started_at", None), "options": self.options, "queued": getattr(self, "queued", None),
                 "steps": [{"key": k, "state": v} for k, v in self.steps.items()],
@@ -147,6 +197,12 @@ class LoginJob(ProfileReader, DeepReader, ReelReader, FollowReader, HarvestReade
                 "browser_open": self._ctx is not None, "session": read_meta(), "profile_exists": has_profile(), "budget": BUDGET.snapshot()}
 
     def start(self, mode, username="", password="", proxy="", fresh=False, options=None):
+        """شروع (متدِ «start»)
+
+        ورودی: mode, username='', password='', proxy='', fresh=False, options=None.
+        خطا: Busy.
+        فراخوانی می‌کند: self._reset, self._run.
+        """
         if self.busy or (self._task and not self._task.done()):
             raise Busy()  # also while the previous attempt is still closing its window
         old = (self._ctx, self._pw)
@@ -162,6 +218,10 @@ class LoginJob(ProfileReader, DeepReader, ReelReader, FollowReader, HarvestReade
         self._task = asyncio.create_task(self._run(mode, username, password, proxy, old, fresh, options or {}))
 
     def submit_code(self, code):
+        """ثبت و ارسالِ «code»
+
+        ورودی: code؛ خروجی: bool.
+        """
         if self.state == "need_code":
             self._code.put_nowait(code)
             return True
@@ -169,6 +229,11 @@ class LoginJob(ProfileReader, DeepReader, ReelReader, FollowReader, HarvestReade
 
     # Chromium without a window (the server): the site shows Instagram's page live and passes his clicks and typing on.
     def remote_ok(self):
+        """تابعِ «remote ok» — یادداشتِ کد: Chromium without a window (the server): the site shows
+        Instagram's page live and passes his clicks and typing on.
+
+        خروجی: bool.
+        """
         return self._page is not None and self.state in ("need_manual", "need_code")
 
     async def remote_view(self):
@@ -208,22 +273,39 @@ class LoginJob(ProfileReader, DeepReader, ReelReader, FollowReader, HarvestReade
             return False
 
     def cancel(self):
+        """لغو (متدِ «cancel»)
+
+        فراخوانی می‌کند: self._spawn, self.close.
+        """
         if self._task and not self._task.done():
             self._task.cancel()
         elif self._ctx is not None:
             self._spawn(self.close())
 
     async def close(self):
+        """بستن (متدِ «close»)
+
+        فراخوانی می‌کند: shutdown.
+        """
         ctx, pw, self._ctx, self._pw, self._page = self._ctx, self._pw, None, None, None
         await shutdown(ctx, pw)
 
     def _spawn(self, coro):
+        """راه‌اندازی (متدِ «spawn»)
+
+        ورودی: coro.
+        فراخوانی‌شده از: متدهای همین کلاس: cancel, _launch.
+        """
         task = asyncio.create_task(coro)
         self._bg.add(task)
         task.add_done_callback(self._bg.discard)
 
     @staticmethod
     def proxy_opts(proxy):
+        """تابعِ «proxy opts»
+
+        ورودی: proxy؛ خروجی: opts.
+        """
         u = urlparse(proxy)
         opts = {"server": f"{u.scheme}://{u.hostname}" + (f":{u.port}" if u.port else "")}
         if u.username:
@@ -231,6 +313,12 @@ class LoginJob(ProfileReader, DeepReader, ReelReader, FollowReader, HarvestReade
         return opts
 
     async def _run(self, mode, username, password, proxy, old, fresh=False, options=None):
+        """اجرای یک حالتِ کار (ورود/خواندن/…) از شروعِ مرورگر تا بستنِ آن.
+
+        ورودی: mode, username, password, proxy, old, fresh=False, options=None.
+        فراخوانی می‌کند: shutdown, self.say, self._check, self._fail, self.snapshot, self.close….
+        فراخوانی‌شده از: متدهای همین کلاس: start.
+        """
         try:
             await shutdown(*old)
             if mode == "check":
@@ -282,6 +370,13 @@ class LoginJob(ProfileReader, DeepReader, ReelReader, FollowReader, HarvestReade
                     pass
 
     async def _fail(self, f):
+        """شکست را به پیامِ فارسی تبدیل می‌کند (مثلاً rate limit)، وضعیتِ حساب را ثبت، عکسِ صفحه را ذخیره و
+        مرورگر را می‌بندد.
+
+        ورودی: f.
+        فراخوانی می‌کند: self.say, mark_lost, self._snap, self.close.
+        فراخوانی‌شده از: متدهای همین کلاس: _run.
+        """
         for key, state in self.steps.items():
             if state == "active":
                 self.steps[key] = "failed"
@@ -324,6 +419,14 @@ class LoginJob(ProfileReader, DeepReader, ReelReader, FollowReader, HarvestReade
             return False
 
     async def _launch(self, proxy):
+        """مرورگرِ Chromium را با پوشهٔ نشست و پراکسی بالا می‌آورد؛ شکست ⇒ Fail.
+
+        ورودی: proxy.
+        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+        خطا: Fail.
+        فراخوانی می‌کند: self.step, self.say, self.proxy_opts, self._spawn, self._on_response.
+        فراخوانی‌شده از: متدهای همین کلاس: _login, _check.
+        """
         self.step("browser", "active")
         self.say("باز کردن مرورگر (Chromium)")
         PROFILE = ig_accounts.profile_dir(self.account)          # this job's account: the active one's folder, or the one being logged in
@@ -407,6 +510,14 @@ class LoginJob(ProfileReader, DeepReader, ReelReader, FollowReader, HarvestReade
         return "other"
 
     async def _login(self, username, password, proxy):
+        """ورود با نام کاربری/رمز در مرورگرِ کنترل‌شده، مدیریتِ چالش‌ها و ذخیرهٔ نشست؛ شکست ⇒ Fail.
+
+        ورودی: username, password, proxy؛ خروجی: مقدار.
+        خطا: Fail.
+        فراخوانی می‌کند: self.step, self.say, self._launch, self._open, self._click_field,
+        self._await_answer….
+        فراخوانی‌شده از: متدهای همین کلاس: _run.
+        """
         await self._launch(proxy)
         # A new login replaces the saved one: drop its auth cookies, keep the device cookies.
         for name in ("sessionid", "ds_user_id"):
@@ -553,6 +664,12 @@ class LoginJob(ProfileReader, DeepReader, ReelReader, FollowReader, HarvestReade
             await asyncio.sleep(1.5)
 
     async def _save(self, username):
+        """ذخیره (متدِ «save»)
+
+        ورودی: username.
+        فراخوانی می‌کند: self.step, self.say, write_meta, self._dismiss_prompts, self.close.
+        فراخوانی‌شده از: متدهای همین کلاس: _login, _check.
+        """
         self.step("save", "active")
         self.say("بستن پیشنهادهای اینستاگرام و خواندن نام حساب")
         await self._dismiss_prompts()
@@ -570,6 +687,12 @@ class LoginJob(ProfileReader, DeepReader, ReelReader, FollowReader, HarvestReade
         self.state = "success"  # only now: a new attempt must not start while the old window closes
 
     async def _finish_reused(self, label):
+        """پایانِ «reused»
+
+        ورودی: label.
+        فراخوانی می‌کند: self.step, self.say, self._dismiss_prompts, read_meta, write_meta, self.close.
+        فراخوانی‌شده از: متدهای همین کلاس: _login, _check.
+        """
         self.step("credentials", "skipped")
         self.step("answer", "done")
         self.step("save", "active")
@@ -589,6 +712,14 @@ class LoginJob(ProfileReader, DeepReader, ReelReader, FollowReader, HarvestReade
         self.state = "success"
 
     async def _check(self, proxy):
+        """بررسی (متدِ «check»)
+
+        ورودی: proxy؛ خروجی: مقدار.
+        خطا: Fail.
+        فراخوانی می‌کند: self.step, self._launch, self._open, self._await_answer, self._save,
+        self._finish_reused….
+        فراخوانی‌شده از: متدهای همین کلاس: _run.
+        """
         await self._launch(proxy)
         where = await self._open(BASE + "/", "باز کردن اینستاگرام با نشست ذخیره‌شده", chooser="continue")
         if where == "home":

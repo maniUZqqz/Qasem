@@ -17,13 +17,16 @@ from .tests_base import InboxTestCase
 
 
 def png_bytes() -> bytes:
+    """تابعِ کمکیِ آزمون: تابعِ «png bytes»"""
     buffer = io.BytesIO()
     Image.new("RGB", (8, 8), (30, 120, 90)).save(buffer, "PNG")
     return buffer.getvalue()
 
 
 class DescriptorTests(InboxTestCase):
+    """مجموعه آزمون‌های «DescriptorTests» (1 تست)"""
     def test_each_platform_names_itself_in_the_descriptor(self):
+        """آزمون: «each platform names itself in the descriptor»"""
         photo = {"message": {"message_id": 1, "chat": {"id": 5}, "from": {"id": 9}, "photo": [{"file_id": "f1"}]}}
         self.assertEqual(tgcompat.TelegramAdapter(Conn()).parse(photo)[0].image["kind"], "telegram_file")
         self.assertEqual(tgcompat.BaleAdapter(Conn()).parse(photo)[0].image["kind"], "bale_file")
@@ -34,7 +37,9 @@ class DescriptorTests(InboxTestCase):
 
 
 class ResolveTests(InboxTestCase):
+    """مجموعه آزمون‌های «ResolveTests» (3 تست)"""
     def test_bale_file_id_becomes_a_download_address(self):
+        """آزمون: «bale file id becomes a download address»"""
         self.connect("BALE")
         with FakePlatform({"getFile": {"ok": True, "result": {"file_path": "photos/slip.png"}}}) as fake, \
                 override_settings(INBOX_API_BASES={"BALE": fake.url}):
@@ -43,6 +48,7 @@ class ResolveTests(InboxTestCase):
         self.assertEqual(headers, {})
 
     def test_rubika_and_whatsapp(self):
+        """آزمون: «rubika and whatsapp»"""
         self.connect("RUBIKA", token="R" * 30)
         with FakePlatform({"getFile": {"status": "OK", "data": {"download_url": "https://cdn.example/x.png"}}}) as fake, \
                 override_settings(INBOX_API_BASES={"RUBIKA": fake.url}):
@@ -55,6 +61,7 @@ class ResolveTests(InboxTestCase):
         self.assertTrue(headers["Authorization"].startswith("Bearer "))  # the media server wants the token too
 
     def test_eitaa_unknown_kinds_and_switched_off_channels_resolve_to_nothing(self):
+        """آزمون: «eitaa unknown kinds and switched off channels resolve to nothing»"""
         self.connect("EITAA")
         self.assertIsNone(files.resolve(self.store, {"kind": "eitaa_file", "file_id": "f"}))
         self.assertIsNone(files.resolve(self.store, {"kind": "mystery", "file_id": "f"}))
@@ -63,7 +70,9 @@ class ResolveTests(InboxTestCase):
 
 
 class ReceiptFlowTests(InboxTestCase):
+    """مجموعه آزمون‌های «ReceiptFlowTests» (3 تست)"""
     def test_a_bale_slip_is_attached_to_the_open_order(self):
+        """آزمون: «a bale slip is attached to the open order»"""
         self.connect("BALE")
         conversation = self.conversation("BALE", sender="900")
         order = Order.objects.create(store=self.store, customer=conversation.customer, conversation=conversation,
@@ -83,6 +92,7 @@ class ReceiptFlowTests(InboxTestCase):
         self.assertEqual(order.status, Order.Status.AWAITING_APPROVAL)  # a person still approves the money
 
     def test_a_slip_that_cannot_be_resolved_tells_the_owner_instead_of_vanishing(self):
+        """آزمون: «a slip that cannot be resolved tells the owner instead of vanishing»"""
         from apps.customers.models import Notification
 
         self.connect("EITAA")
@@ -97,6 +107,7 @@ class ReceiptFlowTests(InboxTestCase):
         self.assertTrue(Notification.objects.filter(store=self.store, type="RECEIPT").exists())
 
     def test_telegram_and_url_photos_still_take_their_old_road(self):
+        """آزمون: «telegram and url photos still take their old road»"""
         self.assertIsNone(receipts.fetch(self.store, {"kind": "mystery"}))
         with FakePlatform({"/slip.png": png_bytes()}) as fake:
             data, content_type = receipts.fetch(self.store, {"kind": "url", "url": fake.url + "/slip.png"})

@@ -52,10 +52,20 @@ LOOKS = {
 
 
 def _s(v):
+    """تابعِ «s»
+
+    ورودی: v؛ خروجی: str(v).strip(…).
+    """
     return str(v).strip() if v is not None else ''
 
 
 def _brief(brief, template, reg):
+    """تابعِ «brief»
+
+    ورودی: brief, template, reg؛ خروجی: b.
+    فراخوانی می‌کند: _s.
+    فراخوانی‌شده از: همین فایل: build_ad.
+    """
     b = dict(brief or {})
     b['product_name'] = _s(b.get('product_name') or b.get('name') or b.get('brand')) or 'محصولِ ما'
     b.setdefault('aspect', '9:16')
@@ -70,11 +80,23 @@ def _brief(brief, template, reg):
 
 
 def _dur(shots):
+    """تابعِ «dur»
+
+    ورودی: shots؛ خروجی: round(…).
+    """
     return round(sum(s[2] for s in shots), 3)
 
 
 class _Doc:
+    """سازندهٔ سندِ تبلیغ (محصول، مقیاس، شات، پایان).
+
+    متدها: product, hscale, shot, finish.
+    """
     def __init__(self, reg, b, template, env, env_params, lighting, light_params=None, look_extra=None):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: reg, b, template, env, env_params, lighting, light_params=None, look_extra=None.
+        """
         self.reg, self.b = reg, b
         self.doc = S.new_scene(title=b['product_name'], duration=10, aspect=b['aspect'])
         self.doc['meta'].update({'source': 'template:' + template, 'brief': {k: v for k, v in b.items() if k not in ('screens',)}})
@@ -88,17 +110,29 @@ class _Doc:
         self.t = 0.0
 
     def product(self, asset, params=None, surface='platform', name=None, pid=None):
+        """تابعِ «product»
+
+        ورودی: asset, params=None, surface='platform', name=None, pid=None؛ خروجی: pid.
+        """
         pid = pid or 'p%d' % (len(self.doc['products']) + 1)
         self.doc['products'].append({'id': pid, 'asset': asset, 'name': name if name is not None else self.b['product_name'],
                                      'surface': surface, 'params': dict(params or {})})
         return pid
 
     def hscale(self, asset, base=0.13):
+        """تابعِ «hscale»
+
+        ورودی: asset, base=0.13؛ خروجی: min(…).
+        """
         a = self.reg.get('product', asset)
         h = (a.get('dimensions') or [0, 0, base])[2] if a else base
         return min(3.0, max(0.85, h / base))
 
     def shot(self, shot_id, dur, subject, move='static', scale=None, **params):
+        """تابعِ «shot»
+
+        ورودی: shot_id, dur, subject, move='static', scale=None, **params.
+        """
         sa = self.reg.get('shot', shot_id)
         if scale and scale != 1.0 and 'height' not in params and sa:
             params['height'] = round(sa['framing']['height'] * scale, 3)
@@ -107,6 +141,11 @@ class _Doc:
         self.t += dur
 
     def finish(self, title=True, tagline=True, cta=True):
+        """پایان (متدِ «finish»)
+
+        ورودی: title=True, tagline=True, cta=True؛ خروجی: self.doc.
+        فراخوانی می‌کند: _s.
+        """
         dur = round(self.t, 2)
         self.doc['output']['duration'] = dur
         ov = self.doc['overlays']
@@ -126,6 +165,11 @@ class _Doc:
 
 
 def _product_params(b):
+    """تابعِ «product params»
+
+    ورودی: b؛ خروجی: out.
+    فراخوانی‌شده از: همین فایل: _turntable, _hero_reveal, _neon_launch, _golden_hour.
+    """
     out = {k: b[k] for k in ('brand', 'tagline', 'label_image', 'label_color', 'liquid_color', 'cap_color', 'box_color', 'can_color',
                              'model_path') if b.get(k)}
     out.update(b.get('product_params') or {})
@@ -133,10 +177,21 @@ def _product_params(b):
 
 
 def _default_asset(b, reg):
+    """مقدارِ پیش‌فرضِ «asset»
+
+    ورودی: b, reg؛ خروجی: b.get(…) | reg.default('product').id.
+    فراخوانی‌شده از: همین فایل: _turntable, _hero_reveal, _neon_launch, _golden_hour.
+    """
     return b.get('product_asset') or reg.default('product').id
 
 
 def build_ad(template, brief, reg):
+    """ساختنِ «ad»
+
+    ورودی: template, brief, reg؛ خروجی: doc.
+    فراخوانی می‌کند: _brief.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/up3d/templates.py.
+    """
     b = _brief(brief, template, reg)
     fn = {'turntable': _turntable, 'hero_reveal': _hero_reveal, 'app_showcase': _app_showcase, 'logo_reveal': _logo_reveal,
           'neon_launch': _neon_launch, 'golden_hour': _golden_hour, 'material_trio': _material_trio}[template]
@@ -150,6 +205,11 @@ def build_ad(template, brief, reg):
 # ───────────────────────────────────────── the templates
 
 def _turntable(b, reg):
+    """تابعِ «turntable»
+
+    ورودی: b, reg؛ خروجی: d.finish(…).
+    فراخوانی می‌کند: _default_asset, _product_params.
+    """
     d = _Doc(reg, b, 'turntable', 'stage', {}, b.get('lighting') or 'studio_softbox')
     asset = _default_asset(b, reg)
     pid = d.product(asset, _product_params(b))
@@ -161,6 +221,11 @@ def _turntable(b, reg):
 
 
 def _hero_reveal(b, reg):
+    """تابعِ «hero reveal»
+
+    ورودی: b, reg؛ خروجی: d.finish(…).
+    فراخوانی می‌کند: _default_asset, _product_params.
+    """
     d = _Doc(reg, b, 'hero_reveal', 'stage', {'floor_gloss': 0.6}, b.get('lighting') or 'three_point')
     asset = _default_asset(b, reg)
     pid = d.product(asset, _product_params(b))
@@ -172,6 +237,11 @@ def _hero_reveal(b, reg):
 
 
 def _screens(b, reg):
+    """تابعِ «screens»
+
+    ورودی: b, reg؛ خروجی: SC.make_screens(…) | shots.
+    فراخوانی‌شده از: همین فایل: _app_showcase.
+    """
     shots = [x for x in (b.get('screens') or []) if x][:4]
     if shots:
         return shots
@@ -181,6 +251,11 @@ def _screens(b, reg):
 
 
 def _app_showcase(b, reg):
+    """تابعِ «app showcase»
+
+    ورودی: b, reg؛ خروجی: d.finish(…).
+    فراخوانی می‌کند: _screens.
+    """
     d = _Doc(reg, b, 'app_showcase', 'stage', {'floor_gloss': 0.35, 'backdrop_color': b.get('backdrop_color') or '#a5afbd'},
              b.get('lighting') or 'studio_softbox')
     prm = {'screen_image' + ('' if i == 0 else '_%d' % (i + 1)): p for i, p in enumerate(_screens(b, reg))}
@@ -199,6 +274,11 @@ def _width_for(aspect, W, fill=0.8):
 
 
 def _logo_reveal(b, reg):
+    """شاتِ «نمایشِ لوگو» را در سند می‌سازد و آن را می‌بندد.
+
+    ورودی: b, reg؛ خروجی: d.finish(…).
+    فراخوانی می‌کند: _width_for.
+    """
     W = float(b.get('logo_width_m') or 0.46)
     env_params = {'floor_gloss': 0.5, 'platform_radius': round(max(0.24, W * 0.78), 3)}
     d = _Doc(reg, b, 'logo_reveal', 'stage', env_params, b.get('lighting') or 'studio_softbox')
@@ -224,6 +304,11 @@ def _logo_reveal(b, reg):
 
 
 def _neon_launch(b, reg):
+    """تابعِ «neon launch»
+
+    ورودی: b, reg؛ خروجی: d.finish(…).
+    فراخوانی می‌کند: _default_asset, _product_params.
+    """
     d = _Doc(reg, b, 'neon_launch', 'neon_stage',
              {k: v for k, v in (('accent_color', b.get('accent_color')), ('accent_color_2', b.get('accent_color_2'))) if v},
              b.get('lighting') or 'neon_night')
@@ -238,6 +323,11 @@ def _neon_launch(b, reg):
 
 
 def _golden_hour(b, reg):
+    """تابعِ «golden hour»
+
+    ورودی: b, reg؛ خروجی: d.finish(…).
+    فراخوانی می‌کند: _default_asset, _product_params.
+    """
     d = _Doc(reg, b, 'golden_hour', 'open_air', {}, b.get('lighting') or 'golden_hour')
     asset = _default_asset(b, reg)
     pid = d.product(asset, _product_params(b))
@@ -249,6 +339,10 @@ def _golden_hour(b, reg):
 
 
 def _material_trio(b, reg):
+    """تابعِ «material trio»
+
+    ورودی: b, reg؛ خروجی: d.finish(…).
+    """
     d = _Doc(reg, b, 'material_trio', 'stage', {'floor_gloss': 0.75}, b.get('lighting') or 'studio_softbox')
     fin = list(b.get('finishes') or ['gold', 'chrome', 'glass'])[:3]
     while len(fin) < 3:

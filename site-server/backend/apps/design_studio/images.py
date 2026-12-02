@@ -17,7 +17,15 @@ Image.MAX_IMAGE_PIXELS = 80_000_000
 
 
 class ImageSource:
+    """منبعِ تصویرها برای رندر: بازکردن، اندازه، اثرانگشتِ تصویر و کش.
+
+    متدها: clear, path, open, size, fingerprint.
+    """
     def __init__(self, store=None, *, allow_files: bool = False, cache_items: int = 24, cache_pixels: int = 16_000_000):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: store=None, allow_files=False, cache_items=24, cache_pixels=16000000.
+        """
         self.store = store
         self.allow_files = allow_files
         self._cache: OrderedDict = OrderedDict()
@@ -27,11 +35,21 @@ class ImageSource:
         self.missing: set[str] = set()
 
     def clear(self) -> None:
+        """پاک‌کردن (متدِ «clear»)
+
+        خروجی: None.
+        """
         self._cache.clear()
         self._px = 0
 
     # ---- مسیر ----
     def path(self, ref: str) -> Path | None:
+        """مرجعِ متنیِ تصویر (product:12، photo:7، logo) را به مسیرِ فایلِ واقعیِ آن تبدیل می‌کند؛ نبود ⇒
+        None.
+
+        ورودی: ref؛ خروجی: Path | None.
+        مدل‌ها ⇐ خواندن: ProductImage، PhotoAsset.
+        """
         if not ref or not isinstance(ref, str):
             return None
         kind, _, raw = ref.partition(":")
@@ -87,6 +105,11 @@ class ImageSource:
         return im
 
     def size(self, ref: str) -> tuple[int, int] | None:
+        """تابعِ «size»
+
+        ورودی: ref؛ خروجی: tuple[int, int] | None.
+        فراخوانی می‌کند: self.path.
+        """
         p = self.path(ref)
         if p is None or not p.is_file():
             return None
@@ -106,6 +129,10 @@ class ImageSource:
 
 
 def _has_alpha(im: Image.Image) -> bool:
+    """بررسیِ داشتنِ «alpha» (خروجی True/False)
+
+    ورودی: im؛ خروجی: bool.
+    """
     if im.mode in ("RGBA", "LA"):
         a = im.getchannel("A")
         return a.getextrema()[0] < 255
@@ -137,6 +164,10 @@ def fit_rect(iw: int, ih: int, bw: float, bh: float, fit: str, focus) -> tuple[t
 
 
 def jpeg_bytes(im: Image.Image, quality: int = 88, dpi: int | None = None) -> bytes:
+    """تابعِ «jpeg bytes»
+
+    ورودی: im, quality=88, dpi=None؛ خروجی: bytes.
+    """
     buf = io.BytesIO()
     rgb = im.convert("RGB")
     kw = {"dpi": (dpi, dpi)} if dpi else {}

@@ -14,13 +14,23 @@ DEFAULT_SLUGS = ('chagher-landing', 'chagher-landing-aurora')
 
 
 class Command(BaseCommand):
+    """دستورِ manage.py refresh_chagher_draft: پیش‌نویسِ «چغر» را تازه می‌کند."""
     help = 'پیش‌نویسِ صفحهٔ فرودِ چغر را (اگر مالک دست نزده) به آخرین طرح می‌رساند.'
 
     def add_arguments(self, parser):
+        """تعریفِ گزینه‌های خطِ فرمانِ دستور
+
+        ورودی: parser.
+        """
         parser.add_argument('--slug', action='append', help='نامِ پروژه؛ چندبار قابل‌تکرار (پیش‌فرض: %s)' % '، '.join(DEFAULT_SLUGS))
         parser.add_argument('--dry-run', action='store_true', help='فقط بگو چه می‌شد')
 
     def handle(self, *args, **opts):
+        """منطقِ اصلیِ دستورِ manage.py
+
+        ورودی: *args, **opts.
+        مدل‌ها ⇐ خواندن: Project، Design.
+        """
         from apps.projects.models import Design, Project
         for slug in opts['slug'] or DEFAULT_SLUGS:
             if opts['dry_run']:

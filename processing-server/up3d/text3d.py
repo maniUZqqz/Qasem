@@ -33,6 +33,12 @@ def is_rtl(text):
 
 
 def _kwargs(text):
+    """تابعِ «kwargs»
+
+    ورودی: text؛ خروجی: dict | dict(direction, language).
+    فراخوانی می‌کند: is_rtl.
+    فراخوانی‌شده از: همین فایل: text_mask, wrap_text.
+    """
     if T._has_raqm():
         return {'direction': 'rtl', 'language': 'fa'} if is_rtl(text) else {'direction': 'ltr', 'language': 'en'}
     return {}
@@ -178,6 +184,10 @@ def trace(mask, width_m, eps=0.9, min_area=10.0, smooth=0.0):
 
 
 def _num(v, d, lo, hi):
+    """تابعِ «num»
+
+    ورودی: v, d, lo, hi؛ خروجی: min(…).
+    """
     try:
         v = float(v)
     except (TypeError, ValueError):
@@ -214,6 +224,11 @@ def text_outline(params):
 
 
 def _font_stamp(weight):
+    """تابعِ «font stamp»
+
+    ورودی: weight؛ خروجی: list.
+    فراخوانی‌شده از: همین فایل: text_outline.
+    """
     for name in ('Vazirmatn-%s.ttf' % weight, 'Vazirmatn-Bold.ttf'):
         p = os.path.join(paths.fonts_dir(), name)
         if os.path.isfile(p):

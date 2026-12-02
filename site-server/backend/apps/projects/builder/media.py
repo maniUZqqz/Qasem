@@ -25,10 +25,16 @@ CONTENT_TYPES = {'webp': 'image/webp', 'jpg': 'image/jpeg', 'png': 'image/png', 
 
 
 class MediaError(ValueError):
+    """استثناءِ «MediaError»"""
     pass
 
 
 def _sniff_video(head):
+    """تابعِ «sniff video»
+
+    ورودی: head؛ خروجی: None | str.
+    فراخوانی‌شده از: همین فایل: save_upload.
+    """
     if len(head) > 12 and head[4:8] == b'ftyp':
         return 'mp4'
     if head[:4] == b'\x1a\x45\xdf\xa3':
@@ -37,12 +43,22 @@ def _sniff_video(head):
 
 
 def _clean_display_name(name):
+    """پاک‌سازیِ «display name»
+
+    ورودی: name؛ خروجی: مقدار | str.
+    فراخوانی‌شده از: همین فایل: save_upload؛ فایل‌های دیگر: projects/builder/api.py.
+    """
     base = os.path.basename(str(name or '').replace('\\', '/'))
     base = re.sub(r'[\x00-\x1f<>:"|?*]', '', base).strip()
     return base[:120] or 'فایل'
 
 
 def _write(project, name, data):
+    """نوشتن (متدِ «write»)
+
+    ورودی: project, name, data؛ خروجی: مقدار.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    """
     folder = os.path.join(str(project.path), MEDIA_DIR)
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, name), 'wb') as fh:
@@ -51,6 +67,12 @@ def _write(project, name, data):
 
 
 def used_bytes(project):
+    """تابعِ «used bytes»
+
+    ورودی: project؛ خروجی: sum(…).
+    مدل‌ها ⇐ خواندن: MediaAsset.
+    فراخوانی‌شده از: همین فایل: save_upload.
+    """
     from apps.projects.models import MediaAsset
     return sum(MediaAsset.objects.filter(project=project).values_list('size', flat=True))
 
@@ -83,6 +105,16 @@ def save_upload(project, upload, alt=''):
 
 
 def _save_image(project, upload, name, alt):
+    """تصویرِ آپلودشده را اعتبارسنجی/کوچک می‌کند و MediaAsset می‌سازد.
+
+    ورودی: project, upload, name, alt؛ خروجی: MediaAsset.objects.create(…) | found |
+    buf.getvalue(…).
+    مدل‌ها ⇐ نوشتن: MediaAsset.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: MediaError.
+    فراخوانی می‌کند: _write.
+    فراخوانی‌شده از: همین فایل: save_upload.
+    """
     from apps.projects.models import MediaAsset
     try:
         probe = Image.open(upload)
@@ -115,6 +147,10 @@ def _save_image(project, upload, name, alt):
         img = img.resize((MAX_WIDTH, round(img.height * MAX_WIDTH / img.width)), Image.LANCZOS)
 
     def encode(pic):
+        """کدگذاری (متدِ «encode»)
+
+        ورودی: pic؛ خروجی: buf.getvalue(…).
+        """
         buf = io.BytesIO()
         pic.save(buf, 'WEBP', quality=82, method=4)     # بی‌EXIF: موقعیتِ مکانی و … در فایل نمی‌ماند
         return buf.getvalue()
@@ -149,6 +185,11 @@ def where_used(project, asset):
 
 
 def delete_asset(asset):
+    """حذفِ «asset»
+
+    ورودی: asset.
+    اثر جانبی: نوشتن در دیتابیس، نوشتن/تغییرِ فایل یا پوشه.
+    """
     folder = str(asset.project.path)
     for rel in [asset.rel_path] + list((asset.variants or {}).values()):
         target = os.path.normpath(os.path.join(folder, rel))
@@ -169,6 +210,10 @@ def public_path(project, name):
 
 
 def asset_json(a):
+    """خروجیِ JSONِ «asset»
+
+    ورودی: a؛ خروجی: dict(id, ref, kind, name, alt, width, height…).
+    """
     return {'id': a.pk, 'ref': 'm:%d' % a.pk, 'kind': a.kind, 'name': a.name, 'alt': a.alt, 'width': a.width, 'height': a.height,
             'size': a.size, 'url': '/api/v1/studio/builder-media/%s/%s' % (a.project.slug, os.path.basename(a.rel_path)),
             'thumb': '/api/v1/studio/builder-media/%s/%s' % (a.project.slug, os.path.basename((a.variants or {}).get(str(VARIANT_WIDTH)) or a.rel_path))}

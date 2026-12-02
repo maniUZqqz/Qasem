@@ -1,4 +1,6 @@
-"""Is this product a digital service rather than a physical good?
+"""آیا این محصول خدمتِ دیجیتال است یا کالای فیزیکی؟
+
+Is this product a digital service rather than a physical good?
 
 Marketplaces such as Digikala, Basalam and Torob sell boxes. A software plan or
 an online service has no box, no stock count and no shelf: the owner who types

@@ -142,6 +142,10 @@ def sample_warnings(rec: dict, props: dict) -> list[str]:
 
 
 def _rows(props: dict, name: str, field: str, defaults: list):
+    """تابعِ «rows»
+
+    ورودی: props, name, field, defaults؛ خروجی: dict.
+    """
     rows = props.get(name)
     if not isinstance(rows, list) or not rows:
         return {i: v for i, v in enumerate(defaults)}
@@ -149,6 +153,11 @@ def _rows(props: dict, name: str, field: str, defaults: list):
 
 
 def render(r, b) -> str:
+    """HTMLِ نهاییِ یک کامپوننتِ c21 را برای جاسازی می‌سازد (ردیف‌ها، نمونه‌هشدارها، پنل‌ها، حقِ مؤلف).
+
+    ورودی: r, b؛ خروجی: str.
+    فراخوانی می‌کند: _rows, sample_warnings, expand_panels, attribution, interact_note.
+    """
     p = b["props"]
     key = str(p.get("ref") or "")
     rec = CV.get_record(key)
@@ -163,12 +172,24 @@ def render(r, b) -> str:
     tpl = rec["template"]
 
     def tval(m):
+        """تابعِ «tval»
+
+        ورودی: m؛ خروجی: r.line(…).
+        """
         return r.line(texts.get(int(m.group(1))) or "")
 
     def tedit(m):
+        """تابعِ «tedit»
+
+        ورودی: m؛ خروجی: r.ed(…).
+        """
         return r.ed("texts.%s.v" % m.group(1))
 
     def link(m):
+        """پیوند (متدِ «link»)
+
+        ورودی: m؛ خروجی: مقدار.
+        """
         i = int(m.group(1))
         u = links.get(i)
         url = r.link(u if u is not None else "#")
@@ -176,6 +197,10 @@ def render(r, b) -> str:
         return ' href="%s"%s' % (esc(url), ext)
 
     def img(m):
+        """تابعِ «img»
+
+        ورودی: m؛ خروجی: r.img(…).
+        """
         i = int(m.group(1))
         row = images[i] if i < len(images) and isinstance(images[i], dict) else {}
         attrs = m.group(2) or ""

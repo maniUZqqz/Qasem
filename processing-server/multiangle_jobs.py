@@ -84,15 +84,28 @@ _INSTALL = {"last": 0.0, "note": ""}
 
 
 def enabled():
+    """تابعِ «enabled»
+
+    خروجی: bool.
+    """
     return (os.environ.get("NM_MULTIANGLE") or "1").strip().lower() not in ("0", "off", "no", "false")
 
 
 def _log(agent, msg):
+    """لاگ (متدِ «log»)
+
+    ورودی: agent, msg.
+    """
     fn = getattr(agent, "log", None)
     (fn or print)("multiangle: %s" % msg)
 
 
 def _warn(agent, msg):
+    """تابعِ «warn»
+
+    ورودی: agent, msg.
+    فراخوانی‌شده از: همین فایل: _installer, register.
+    """
     fn = getattr(agent, "warn", None)
     (fn or print)("multiangle: %s" % msg)
 
@@ -100,14 +113,28 @@ def _warn(agent, msg):
 # ───────────────────────────────────────────── where the files are / what is installed
 
 def model_dir(data_root):
+    """تابعِ «model dir»
+
+    ورودی: data_root؛ خروجی: os.path.join(…).
+    """
     return os.path.join(data_root, "models", "multiangle")
 
 
 def model_file(data_root, key):
+    """تابعِ «model file»
+
+    ورودی: data_root, key؛ خروجی: os.path.join(…).
+    فراخوانی می‌کند: model_dir.
+    """
     return os.path.join(model_dir(data_root), MODELS[key]["file"])
 
 
 def have_model(data_root, key):
+    """تابعِ «have model»
+
+    ورودی: data_root, key؛ خروجی: bool.
+    فراخوانی می‌کند: model_file.
+    """
     try:
         return os.path.getsize(model_file(data_root, key)) == MODELS[key]["size"]
     except OSError:
@@ -206,6 +233,10 @@ def runtime(agent=None, wait=False):
         running = t is not None and t.is_alive()
 
     def work():
+        """تابعِ «work»
+
+        فراخوانی می‌کند: find_python.
+        """
         py, info = find_python(agent)
         if py:
             provs = [p.replace("ExecutionProvider", "") for p in info.get("providers") or []]
@@ -361,6 +392,10 @@ def _installer(agent):
 # ───────────────────────────────────────────── running the engine
 
 def _num(v, lo, hi, default):
+    """تابعِ «num»
+
+    ورودی: v, lo, hi, default؛ خروجی: max(…) | default.
+    """
     try:
         x = float(v)
     except (TypeError, ValueError):
@@ -371,6 +406,10 @@ def _num(v, lo, hi, default):
 
 
 def _choice(v, allowed, default):
+    """تابعِ «choice»
+
+    ورودی: v, allowed, default؛ خروجی: v.
+    """
     v = str(v or "").strip()
     return v if v in allowed else default
 
@@ -411,6 +450,10 @@ def build_command(kind, p, py, files, out_dir, models, ff, provider):
 
 
 def _drain(stream, sink):
+    """تابعِ «drain»
+
+    ورودی: stream, sink.
+    """
     try:
         for line in iter(stream.readline, b""):
             sink.append(line.decode("utf-8", "replace").rstrip())
@@ -536,6 +579,10 @@ def run(job, agent):
     cmd = build_command(kind, p, py, files, work, models, ff, provider)
 
     def say(frac, msg):
+        """تابعِ «say»
+
+        ورودی: frac, msg.
+        """
         job.progress(max(0.02, min(0.97, 0.03 + 0.9 * frac)), msg)
 
     say(0.0, "multiangle|prepare")
@@ -568,6 +615,11 @@ def register(agent, handlers):
     orig = agent.Capabilities.probe
     if not getattr(orig, "_multiangle", False):
         def probe(self):
+            """سنجش (متدِ «probe»)
+
+            خروجی: out.
+            فراخوانی می‌کند: caps, _warn.
+            """
             out = orig(self)
             try:
                 out.update(caps(agent))

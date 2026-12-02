@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""asr.transcribe - speech to text with faster-whisper on the GPU (agent 2.11). Python 3.8+ standard library only.
+"""asr.transcribe: تبدیلِ گفتار به متن با faster-whisper روی GPU (فقط کتابخانهٔ استانداردِ پایتون).
+
+asr.transcribe - speech to text with faster-whisper on the GPU (agent 2.11). Python 3.8+ standard library only.
 
     payload = {"audio": "<input file name>", "language": "fa", "model": "auto", "word_timestamps": true, "vad": true}
     outputs : transcript.json {language, duration, device, text, segments[{start,end,text,avg_logprob,words[]}], words[], ...}
@@ -46,10 +48,20 @@ SUPPORT_FILES = ("config.json", "tokenizer.json")
 
 
 def model_dir(data, name):
+    """تابعِ «model dir»
+
+    ورودی: data, name؛ خروجی: os.path.join(…).
+    """
     return os.path.join(data, "models", "faster-whisper-%s" % name)
 
 
 def model_ready(data, name):
+    """تابعِ «model ready»
+
+    ورودی: data, name؛ خروجی: all(…) | bool.
+    فراخوانی می‌کند: model_dir.
+    فراخوانی‌شده از: همین فایل: installed_models, run؛ فایل‌های دیگر: processing/pron_jobs.py.
+    """
     d = model_dir(data, name)
     try:
         if os.path.getsize(os.path.join(d, "model.bin")) < MIN_MODEL_BYTES.get(name, 1):
@@ -78,6 +90,11 @@ def pick_model(data, wanted):
 
 
 def worker_command(py, audio, mdir, out, language, words, vad, cpu_model_dir=None):
+    """تابعِ «worker command»
+
+    ورودی: py, audio, mdir, out, language, words, vad, cpu_model_dir=None؛ خروجی: cmd.
+    فراخوانی‌شده از: همین فایل: run؛ آزمون‌ها.
+    """
     here = os.path.dirname(os.path.abspath(__file__))
     cmd = [py, os.path.join(here, "asr_worker.py"), "--audio", audio, "--model-dir", mdir, "--out", out,
            "--language", language or "", "--word-timestamps", "1" if words else "0", "--vad", "1" if vad else "0"]
@@ -87,6 +104,14 @@ def worker_command(py, audio, mdir, out, language, words, vad, cpu_model_dir=Non
 
 
 def run(job, agent):
+    """کارِ تشخیصِ گفتار (ASR): مدلِ مناسب را انتخاب و کارگرِ جداگانه را اجرا می‌کند و متنِ نتیجه را
+    برمی‌گرداند.
+
+    ورودی: job, agent؛ خروجی: meta.
+    اثر جانبی: اجرای فرایندِ خارجی، انتظار (sleep).
+    خطا: JobError، Cancelled.
+    فراخوانی می‌کند: pick_model, model_dir, worker_command, model_ready, worker_language.
+    """
     p = job.payload
     asked = str(p.get("model") or "auto").strip().lower()
     if asked not in MODELS and asked not in AUTO_NAMES:
@@ -146,4 +171,9 @@ def run(job, agent):
 
 
 def install(agent):
+    """نصب (متدِ «install»)
+
+    ورودی: agent.
+    فراخوانی می‌کند: run.
+    """
     agent.HANDLERS[KIND] = lambda job: run(job, agent)

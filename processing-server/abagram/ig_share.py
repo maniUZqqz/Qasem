@@ -28,6 +28,11 @@ def owner(key, count):
 
 
 def person_key(username, pk=None):
+    """کلیدِ «person»
+
+    ورودی: username, pk=None؛ خروجی: pk | lower(…).
+    فراخوانی‌شده از: همین فایل: person_mine.
+    """
     pk = str(pk).strip() if pk is not None else ""
     return pk or (username or "").strip().lower()
 
@@ -39,6 +44,12 @@ def mine(key, share=None):
 
 
 def person_mine(username, pk=None, share=None):
+    """تابعِ «person mine»
+
+    ورودی: username, pk=None, share=None؛ خروجی: mine(…).
+    فراخوانی می‌کند: mine, person_key.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/abagram/ig_process.py.
+    """
     return mine(person_key(username, pk), share)
 
 

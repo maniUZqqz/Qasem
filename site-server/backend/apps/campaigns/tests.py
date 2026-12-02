@@ -1,3 +1,7 @@
+"""آزمون‌های «tests» (Django TestCase)؛ اجرا: manage.py test
+
+شامل: کلاس‌ها: CampaignAPITests, PublishTaskTests, PublishDeadlockTests, N8NServiceTests.
+"""
 from unittest.mock import MagicMock, patch
 
 from django.conf import settings
@@ -15,7 +19,9 @@ from .tasks import build_payload, publish_campaign_task
 
 
 class CampaignAPITests(APITestCase):
+    """مجموعه آزمون‌های «CampaignAPITests» (6 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.user = User.objects.create_user("alice", password="Str0ngPass!x")
         self.store = Store.objects.create(owner=self.user, name="Alice Shop")
         self.product = Product.objects.create(store=self.store, name="کفش اسپرت", price=100)
@@ -32,6 +38,7 @@ class CampaignAPITests(APITestCase):
         self.client.force_authenticate(user=self.user)
 
     def test_create_campaign_with_linked_caption(self):
+        """آزمون: «create campaign with linked caption»"""
         resp = self.client.post(
             "/api/v1/campaigns/",
             {
@@ -49,6 +56,7 @@ class CampaignAPITests(APITestCase):
         self.assertEqual(resp.data["caption_detail"]["short_text"], "کوتاه")
 
     def test_cannot_link_foreign_product_content(self):
+        """آزمون: «cannot link foreign product content»"""
         other_product = Product.objects.create(store=self.store, name="کیف")
         resp = self.client.post(
             "/api/v1/campaigns/",
@@ -58,6 +66,7 @@ class CampaignAPITests(APITestCase):
         self.assertEqual(resp.status_code, 400)
 
     def test_tenancy(self):
+        """آزمون: «tenancy»"""
         bob = User.objects.create_user("bob", password="Str0ngPass!x")
         bob_store = Store.objects.create(owner=bob, name="Bob Shop")
         bob_product = Product.objects.create(store=bob_store, name="B1")
@@ -72,6 +81,7 @@ class CampaignAPITests(APITestCase):
         self.assertEqual(resp.status_code, 400)
 
     def test_approve_reject_flow(self):
+        """آزمون: «approve reject flow»"""
         campaign = Campaign.objects.create(store=self.store, product=self.product, name="c1")
         resp = self.client.post(f"/api/v1/campaigns/{campaign.id}/approve/")
         self.assertEqual(resp.data["approval_state"], "APPROVED")
@@ -83,6 +93,7 @@ class CampaignAPITests(APITestCase):
         self.assertIn("رنگ پوستر", campaign.notes)
 
     def test_publish_requires_approval(self):
+        """آزمون: «publish requires approval»"""
         campaign = Campaign.objects.create(store=self.store, product=self.product, name="c1")
         resp = self.client.post(
             f"/api/v1/campaigns/{campaign.id}/publish/",
@@ -94,6 +105,7 @@ class CampaignAPITests(APITestCase):
 
     @patch("apps.campaigns.views.publish_campaign_task")
     def test_publish_creates_jobs(self, mock_task):
+        """آزمون: «publish creates jobs»"""
         mock_task.delay.return_value = MagicMock(id="x")
         campaign = Campaign.objects.create(
             store=self.store,
@@ -112,7 +124,9 @@ class CampaignAPITests(APITestCase):
 
 
 class PublishTaskTests(APITestCase):
+    """مجموعه آزمون‌های «PublishTaskTests» (3 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.user = User.objects.create_user("alice", password="Str0ngPass!x")
         self.store = Store.objects.create(owner=self.user, name="Alice Shop")
         self.product = Product.objects.create(store=self.store, name="کفش", price=100)
@@ -135,6 +149,7 @@ class PublishTaskTests(APITestCase):
         )
 
     def test_build_payload_contains_real_data(self):
+        """آزمون: «build payload contains real data»"""
         script = VideoScript.objects.create(store=self.store, product=self.product)
         script.final_video.name = "generated/videos/final.mp4"
         script.save()
@@ -150,6 +165,7 @@ class PublishTaskTests(APITestCase):
 
     @patch("apps.campaigns.tasks.send_to_n8n")
     def test_publish_success_marks_published(self, mock_send):
+        """آزمون: «publish success marks published»"""
         mock_send.return_value = {"status_code": 200, "body": {"ok": True}}
         publish_job = PublishJob.objects.create(
             store=self.store, campaign=self.campaign, platform="instagram"
@@ -167,6 +183,7 @@ class PublishTaskTests(APITestCase):
 
     @patch("apps.campaigns.tasks.send_to_n8n")
     def test_publish_failure_recorded(self, mock_send):
+        """آزمون: «publish failure recorded»"""
         mock_send.side_effect = PublishError("connection refused")
         publish_job = PublishJob.objects.create(
             store=self.store, campaign=self.campaign, platform="instagram"
@@ -188,6 +205,7 @@ class PublishDeadlockTests(APITestCase):
     """Stale PENDING rows must never block publishing forever."""
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.user = User.objects.create_user("alice", password="Str0ngPass!x")
         self.store = Store.objects.create(owner=self.user, name="Alice Shop")
         self.product = Product.objects.create(store=self.store, name="کفش", price=100)
@@ -201,6 +219,9 @@ class PublishDeadlockTests(APITestCase):
 
     @patch("apps.campaigns.views.publish_campaign_task")
     def test_stale_pending_is_reset_and_publish_proceeds(self, mock_task):
+        """آزمون: «stale pending is reset and publish proceeds» — یادداشتِ کد: leftover PENDING row with NO
+        live publishing job (dead worker / failed dispatch)
+        """
         # leftover PENDING row with NO live publishing job (dead worker / failed dispatch)
         stale = PublishJob.objects.create(
             store=self.store, campaign=self.campaign, platform="instagram"
@@ -217,6 +238,7 @@ class PublishDeadlockTests(APITestCase):
 
     @patch("apps.campaigns.views.publish_campaign_task")
     def test_live_pending_still_blocks(self, mock_task):
+        """آزمون: «live pending still blocks»"""
         PublishJob.objects.create(
             store=self.store, campaign=self.campaign, platform="instagram"
         )
@@ -236,6 +258,7 @@ class PublishDeadlockTests(APITestCase):
 
     @patch("apps.campaigns.views.publish_campaign_task")
     def test_sent_platform_not_resent_without_flag(self, mock_task):
+        """آزمون: «sent platform not resent without flag»"""
         PublishJob.objects.create(
             store=self.store,
             campaign=self.campaign,
@@ -260,7 +283,9 @@ class PublishDeadlockTests(APITestCase):
 
     @patch("apps.campaigns.tasks.send_to_n8n")
     def test_partial_failure_marks_sent_and_failed_separately(self, mock_send):
+        """آزمون: «partial failure marks sent and failed separately»"""
         def send(payload):
+            """تابعِ کمکیِ آزمون: ارسال (متدِ «send»)"""
             if payload["platform"] == "telegram":
                 raise PublishError("boom")
             return {"status_code": 200, "body": {"ok": True}}
@@ -288,8 +313,10 @@ class PublishDeadlockTests(APITestCase):
 
 
 class N8NServiceTests(APITestCase):
+    """مجموعه آزمون‌های «N8NServiceTests» (2 تست)"""
     @patch("services.publishing.n8n.requests.post")
     def test_send_to_n8n_posts_payload(self, mock_post):
+        """آزمون: «send to n 8 n posts payload»"""
         mock_post.return_value = MagicMock(
             status_code=200, json=lambda: {"ok": True}, raise_for_status=lambda: None
         )
@@ -302,6 +329,7 @@ class N8NServiceTests(APITestCase):
         self.assertEqual(kwargs["headers"]["X-Upmarket-Token"], "secret")
 
     def test_send_without_url_raises(self):
+        """آزمون: «send without url raises»"""
         from services.publishing.n8n import send_to_n8n
 
         with self.assertRaises(PublishError):

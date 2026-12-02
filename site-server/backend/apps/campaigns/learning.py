@@ -1,4 +1,7 @@
-"""Reading what actually happened to the posts we published. Phase 25.
+"""یادگیری از نتیجهٔ پست‌های منتشرشده (فاز ۲۵): آنچه واقعاً بعد از انتشار اتفاق افتاد خوانده و ثبت
+می‌شود.
+
+Reading what actually happened to the posts we published. Phase 25.
 
 `ایده‌ها.md` §18: the loop is only closed when the shop's *next* content is
 shaped by how the last one did. Everything before this was the product talking;
@@ -77,12 +80,14 @@ class PostPerformance(TimeStampedModel):
     raw = models.JSONField(default=dict, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["store", "-created_at"])]
         verbose_name = "عملکرد پست"
         verbose_name_plural = "عملکرد پست‌ها"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.platform} #{self.publish_job_id}"
 
     @property
@@ -98,6 +103,10 @@ class PostPerformance(TimeStampedModel):
 
     @property
     def engagement_rate(self) -> float | None:
+        """ویژگیِ محاسبه‌شدهٔ «engagement rate» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: float | None.
+        """
         total = self.engagement
         if total is None or not self.views:
             return None

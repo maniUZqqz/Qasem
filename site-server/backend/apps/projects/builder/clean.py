@@ -35,6 +35,10 @@ class DocError(ValueError):
 
 
 def new_id():
+    """ایجادِ «id»
+
+    خروجی: secrets.token_hex(…).
+    """
     return secrets.token_hex(4)
 
 
@@ -44,6 +48,11 @@ def neutralize(text):
 
 
 def esc(value):
+    """تابعِ «esc»
+
+    ورودی: value؛ خروجی: neutralize(…).
+    فراخوانی می‌کند: neutralize.
+    """
     return neutralize(_html.escape(str(value if value is not None else ''), quote=True))
 
 
@@ -63,12 +72,22 @@ ALLOWED_TAGS = {'p', 'br', 'b', 'strong', 'i', 'em', 'u', 'a', 'ul', 'ol', 'li',
 
 
 class _Rich(HTMLParser):
+    """تجزیه‌گرِ متنِ غنی: فقط برچسب‌های مجاز را نگه می‌دارد.
+
+    متدها: handle_starttag, handle_startendtag, handle_endtag, handle_data, result.
+    """
     def __init__(self):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         super().__init__(convert_charrefs=True)
         self.out = []
         self.stack = []
 
     def handle_starttag(self, tag, attrs):
+        """مدیریتِ «starttag»
+
+        ورودی: tag, attrs.
+        فراخوانی می‌کند: safe_url.
+        """
         if tag == 'div':
             tag = 'p'                      # contenteditable در مرورگر div می‌سازد
         if tag not in ALLOWED_TAGS:
@@ -84,10 +103,18 @@ class _Rich(HTMLParser):
         self.stack.append(tag)
 
     def handle_startendtag(self, tag, attrs):
+        """مدیریتِ «startendtag»
+
+        ورودی: tag, attrs.
+        """
         if tag == 'br':
             self.out.append('<br>')
 
     def handle_endtag(self, tag):
+        """مدیریتِ «endtag»
+
+        ورودی: tag.
+        """
         if tag == 'div':
             tag = 'p'
         if tag not in self.stack:
@@ -99,15 +126,28 @@ class _Rich(HTMLParser):
                 break
 
     def handle_data(self, data):
+        """مدیریتِ «data»
+
+        ورودی: data.
+        """
         self.out.append(_html.escape(data, quote=False))
 
     def result(self):
+        """تابعِ «result»
+
+        خروجی: ''.join(…).
+        """
         while self.stack:
             self.out.append('</%s>' % self.stack.pop())
         return ''.join(self.out)
 
 
 def clean_rich(value):
+    """پاک‌سازیِ «rich»
+
+    ورودی: value؛ خروجی: p.result().strip(…).
+    فراخوانی‌شده از: همین فایل: clean_field؛ فایل‌های دیگر: projects/builder/importer.py؛ آزمون‌ها.
+    """
     p = _Rich()
     p.feed(str(value or '')[:40000])
     p.close()
@@ -122,11 +162,20 @@ def plain(value, limit=2000):
 
 
 def clean_color(value):
+    """پاک‌سازیِ «color»
+
+    ورودی: value؛ خروجی: v.
+    """
     v = str(value or '').strip()
     return v if COLOR_RE.match(v) else ''
 
 
 def clean_image_ref(value):
+    """پاک‌سازیِ «image ref»
+
+    ورودی: value؛ خروجی: str | مقدار | v.
+    فراخوانی‌شده از: همین فایل: clean_field, clean_style.
+    """
     v = str(value or '').strip()
     if MEDIA_RE.match(v):
         return v
@@ -136,6 +185,10 @@ def clean_image_ref(value):
 
 
 def _num(value, lo, hi, default=None, integer=True):
+    """تابعِ «num»
+
+    ورودی: value, lo, hi, default=None, integer=True؛ خروجی: int(…) | default.
+    """
     try:
         n = float(value)
     except (TypeError, ValueError):
@@ -147,11 +200,20 @@ def _num(value, lo, hi, default=None, integer=True):
 
 
 def clean_classes(value):
+    """پاک‌سازیِ «classes»
+
+    ورودی: value؛ خروجی: مقدار.
+    """
     v = str(value or '').strip()
     return v[:200] if CLASS_RE.match(v) else ''
 
 
 def clean_field(field, value):
+    """مقدارِ یک فیلدِ بلوک را طبقِ نوعش (متن، غنی، عدد، رنگ، تصویر، آدرس، …) پاک‌سازی می‌کند.
+
+    ورودی: field, value؛ خروجی: None | rows | v.
+    فراخوانی می‌کند: plain, clean_rich, _num, clean_color, clean_image_ref, safe_url.
+    """
     kind = field['kind']
     if kind in ('text', 'link_text'):
         return plain(value, 1000)
@@ -249,12 +311,26 @@ def clean_style(style, allowed):
 
 
 class _Cleaner:
+    """پاک‌سازِ ساختارِ بلوک‌های صفحه (شناسه‌ها، سبک‌ها، کلاس‌ها، فیلدها).
+
+    متدها: block.
+    """
     def __init__(self, target):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: target.
+        """
         self.target = target
         self.seen = set()
         self.count = 0
 
     def block(self, raw, depth):
+        """یک بلوکِ خام (و فرزندانش) را اعتبارسنجی و بازنویسی می‌کند؛ ساختارِ خراب ⇒ DocError.
+
+        ورودی: raw, depth؛ خروجی: out.
+        خطا: DocError.
+        فراخوانی می‌کند: new_id, clean_style, clean_field, clean_classes.
+        """
         if not isinstance(raw, dict):
             raise DocError('ساختارِ صفحه خراب است.')
         btype = raw.get('type')
@@ -336,6 +412,10 @@ def clean_doc(doc, target='page'):
 
 
 def walk(blocks):
+    """تابعِ «walk»
+
+    ورودی: blocks؛ خروجی: generator.
+    """
     for b in blocks or []:
         yield b
         yield from walk(b.get('children'))
@@ -361,4 +441,8 @@ def refresh_ids(block):
 
 
 def canonical(doc):
+    """تابعِ «canonical»
+
+    ورودی: doc؛ خروجی: json.dumps(…).
+    """
     return json.dumps(doc or {}, ensure_ascii=False, sort_keys=True)

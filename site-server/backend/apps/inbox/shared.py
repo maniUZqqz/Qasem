@@ -1,4 +1,6 @@
-"""Counters and flags that must be the same in every worker process.
+"""شمارنده‌ها و پرچم‌هایی که باید در همهٔ پروسه‌های worker یکسان باشند.
+
+Counters and flags that must be the same in every worker process.
 
 The site runs several gunicorn workers, and Django's default cache (`LocMemCache`)
 is **per process**: a rate limit kept there is multiplied by the number of workers
@@ -53,6 +55,11 @@ def _redis():
 
 
 def _drop() -> None:
+    """حذف (متدِ «drop»)
+
+    خروجی: None.
+    اثر جانبی: تغییر متغیر سراسری.
+    """
     global _client, _failed_at
     _client = None
     _failed_at = time.time()
@@ -79,6 +86,12 @@ def hit(bucket: str, window: int = 60) -> int:
 
 
 def get_flag(name: str) -> str | None:
+    """دریافتِ «flag»
+
+    ورودی: name؛ خروجی: str | None.
+    فراخوانی می‌کند: _redis, _drop.
+    فراخوانی‌شده از: فایل‌های دیگر: inbox/dispatch.py؛ آزمون‌ها.
+    """
     key = PREFIX + name
     client = _redis()
     if client is not None:
@@ -91,6 +104,13 @@ def get_flag(name: str) -> str | None:
 
 
 def set_flag(name: str, value: str, ttl: int) -> None:
+    """تنظیمِ «flag»
+
+    ورودی: name, value, ttl؛ خروجی: None.
+    اثر جانبی: نوشتن در کش.
+    فراخوانی می‌کند: _redis, _drop.
+    فراخوانی‌شده از: فایل‌های دیگر: egress/signals.py, inbox/dispatch.py؛ آزمون‌ها.
+    """
     key = PREFIX + name
     client = _redis()
     if client is not None:

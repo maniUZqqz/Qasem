@@ -1,4 +1,6 @@
-"""A public directory of sports coaches (morabiyab.com) - where the finder looks for PERSONAL TRAINERS.
+"""منبعِ فهرستِ عمومیِ مربیان ورزشی (morabiyab.com) برای یافتنِ مربی‌های شخصی.
+
+A public directory of sports coaches (morabiyab.com) - where the finder looks for PERSONAL TRAINERS.
 
 Why this exists: personal trainers are not on any map and a web search for them returns noise from this server (checked 2026-11-17: Bing
 answers a Persian «مربی بدنسازی تهران» with music pages and school quizzes). A coach directory is the one open place where a trainer
@@ -47,6 +49,11 @@ ONLINE = "آنلاین"
 
 
 def list_url(page: int = 1) -> str:
+    """فهرستِ «url»
+
+    ورودی: page=1؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: plan, _list.
+    """
     return LIST_URL if page <= 1 else f"{LIST_URL}?my_page={page}"
 
 
@@ -62,12 +69,23 @@ def plan(spec: dict) -> list[TaskSpec]:
 
 
 def _mode_of(text: str) -> str:
+    """تابعِ «mode of»
+
+    ورودی: text؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: parse_cards.
+    """
     t = nz.normalize_text(text)
     online, inperson = ONLINE in t, "حضوری" in t
     return "both" if online and inperson else "online" if online else "in_person" if inperson else ""
 
 
 def parse_cards(html: str, base: str = f"https://{HOST}") -> list[dict]:
+    """تجزیهٔ «cards»
+
+    ورودی: html, base=f'https://{HOST}'؛ خروجی: list[dict].
+    فراخوانی می‌کند: _mode_of.
+    فراخوانی‌شده از: همین فایل: _list؛ آزمون‌ها.
+    """
     soup = BeautifulSoup(html or "", "html.parser")
     cards: list[dict] = []
     for art in soup.select("article.coach-card"):
@@ -86,6 +104,11 @@ def parse_cards(html: str, base: str = f"https://{HOST}") -> list[dict]:
 
 
 def last_page(html: str) -> int:
+    """صفحهٔ «last»
+
+    ورودی: html؛ خروجی: int.
+    فراخوانی‌شده از: همین فایل: _list؛ آزمون‌ها.
+    """
     pages = [1]
     for a in BeautifulSoup(html or "", "html.parser").select("nav.pagination a[href], .directory-pagination a[href]"):
         got = parse_qs(urlsplit(a["href"]).query).get("my_page")
@@ -95,6 +118,11 @@ def last_page(html: str) -> int:
 
 
 def fitness_coach(specialties: str) -> bool:
+    """تابعِ «fitness coach»
+
+    ورودی: specialties؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: wanted_card.
+    """
     return bool(textnorm.name_has_word(specialties, FITNESS_WORDS))
 
 
@@ -159,6 +187,12 @@ def parse_profile(html: str, url: str, card: dict | None = None) -> Found | None
 
 
 def execute(task, ctx: SourceContext) -> dict:
+    """اجرای (متدِ «execute»)
+
+    ورودی: task, ctx؛ خروجی: dict.
+    خطا: TaskFailed.
+    فراخوانی می‌کند: _list, _detail.
+    """
     from . import directory
 
     if task.kind == "list":
@@ -169,6 +203,11 @@ def execute(task, ctx: SourceContext) -> dict:
 
 
 def _list(task, ctx: SourceContext, directory) -> dict:
+    """صفحهٔ فهرستِ مربی‌ها را می‌خواند و کارت‌های مناسب را برمی‌گرداند.
+
+    ورودی: task, ctx, directory؛ خروجی: dict.
+    فراخوانی می‌کند: parse_cards, wanted_card, last_page, list_url.
+    """
     p = task.params
     result = directory._fetch(ctx, p["url"])
     cards = parse_cards(result.text)
@@ -193,6 +232,11 @@ def _list(task, ctx: SourceContext, directory) -> dict:
 
 
 def _detail(task, ctx: SourceContext, directory) -> dict:
+    """تابعِ «detail»
+
+    ورودی: task, ctx, directory؛ خروجی: dict.
+    فراخوانی می‌کند: parse_profile.
+    """
     p = task.params
     result = directory._fetch(ctx, p["url"])
     found = parse_profile(result.text, result.final_url or p["url"], p.get("card"))

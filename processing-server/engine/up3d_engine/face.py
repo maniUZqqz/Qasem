@@ -13,6 +13,10 @@ MOUTH_KEYS = ('mouthSmileLeft', 'mouthSmileRight', 'mouthPressLeft', 'mouthPress
 
 
 def _ramp(f, a, b, fade):
+    """تابعِ «ramp»
+
+    ورودی: f, a, b, fade؛ خروجی: مقدار | float.
+    """
     if f < a or f > b:
         return 0.0
     up = min(1.0, (f - a) / fade) if fade > 0 else 1.0
@@ -36,6 +40,11 @@ def head_language(ctx, rig, face):
 
 
 def build(ctx, rig, face, peaks):
+    """انیمیشنِ چهره (ویزیم‌ها، پلک‌زدن، منحنی‌ها) را از قله‌های گفتار می‌سازد.
+
+    ورودی: ctx, rig, face, peaks؛ خروجی: dict(visemes, blinks, curves) | any(…).
+    فراخوانی می‌کند: _ramp.
+    """
     fmap = rig.map.get('face') or {}
     vis_map = fmap.get('visemes', {})
     exprs = fmap.get('expressions', {})
@@ -43,6 +52,10 @@ def build(ctx, rig, face, peaks):
     vals = {}
 
     def add(key, f, v):
+        """افزودن (متدِ «add»)
+
+        ورودی: key, f, v.
+        """
         if v:
             vals.setdefault(key, {})
             vals[key][f] = vals[key].get(f, 0.0) + v
@@ -70,6 +83,10 @@ def build(ctx, rig, face, peaks):
     speaking = face.get('speaking', [])
 
     def is_speaking(f):
+        """بررسیِ اینکه «speaking» (خروجی True/False)
+
+        ورودی: f؛ خروجی: any(…).
+        """
         return any(a <= f <= b for a, b in speaking)
 
     # ── حالتِ چهره (پایه: «گرم»، مگر خلافش آمده باشد)

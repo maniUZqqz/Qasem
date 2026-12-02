@@ -10,6 +10,11 @@ SEC = dict(hero='', features='', pricing='', testimonials='', faq='', cta='', si
 
 
 def _sec(**kw):
+    """تابعِ «sec»
+
+    ورودی: **kw؛ خروجی: s.
+    فراخوانی‌شده از: همین فایل: flat, soft, glass, neu….
+    """
     s = dict(SEC)
     s.update(kw)
     return s
@@ -25,6 +30,10 @@ def _base(P: Pal, solid=False, a=None, b=None, **kw):
 
 
 def _mesh(P: Pal, a=0.30, b=0.26, c=0.20):
+    """تابعِ «mesh»
+
+    ورودی: P, a=0.3, b=0.26, c=0.2؛ خروجی: مقدار.
+    """
     c3 = mix(P.primary, P.acc2, .5)
     return ('radial-gradient(60%% 50%% at 12%% 6%%,%s 0,transparent 62%%),radial-gradient(50%% 45%% at 92%% 12%%,%s 0,transparent 62%%),'
             'radial-gradient(55%% 50%% at 75%% 96%%,%s 0,transparent 62%%),%s' % (rgba(P.primary, a), rgba(P.acc2, b), rgba(c3, c), P.bg))
@@ -33,18 +42,35 @@ def _mesh(P: Pal, a=0.30, b=0.26, c=0.20):
 # ───────────────────────────── الگوها
 
 def flat(P, o):
+    """تابعِ «flat»
+
+    ورودی: P, o؛ خروجی: dict(…).
+    فراخوانی می‌کند: _sec, _base.
+    فراخوانی‌شده از: همین فایل: kinetic.
+    """
     return dict(radius=10, button='soft', width=1140, sections=_sec(pricing='flat', faq='plain'),
                 tokens=_base(P, solid=True, card_sh='none', hov='translateY(-2px)', hov_sh='0 10px 24px -18px rgba(0,0,0,.35)', btn_sh='none', btn_hov='none',
                              ic_r='10px', ic_bg='color-mix(in srgb,var(--brand) 14%,transparent)', cta_r='14px'), extra='')
 
 
 def soft(P, o):
+    """تابعِ «soft»
+
+    ورودی: P, o؛ خروجی: dict(…).
+    فراخوانی می‌کند: _sec, _base.
+    فراخوانی‌شده از: همین فایل: calm.
+    """
     return dict(radius=24, button='round', width=1140, sections=_sec(testimonials='marked', faq='boxed', site_header='floating'),
                 tokens=_base(P, card_sh='0 18px 40px -26px %s' % rgba(P.primary, .55), hov='translateY(-4px)', hov_sh='0 24px 48px -26px %s' % rgba(P.primary, .6),
                              btn_sh='0 12px 26px -12px %s' % rgba(P.primary, .65), ic_r='50%', gap='24px', cta_r='32px'), extra='')
 
 
 def glass(P, o):
+    """تابعِ «glass»
+
+    ورودی: P, o؛ خروجی: dict(…).
+    فراخوانی می‌کند: _sec, _base, _mesh.
+    """
     d = P.dark
     card = 'rgba(255,255,255,.06)' if d else 'rgba(255,255,255,.55)'
     edge = 'rgba(255,255,255,.14)' if d else 'rgba(255,255,255,.75)'
@@ -57,6 +83,11 @@ def glass(P, o):
 
 
 def vision(P, o):
+    """تابعِ «vision»
+
+    ورودی: P, o؛ خروجی: g.
+    فراخوانی می‌کند: glass.
+    """
     g = glass(P, o)
     g['tokens'].update(bf='blur(30px) saturate(1.7)', hd_bf='blur(30px) saturate(1.7)', card_bd='1px solid rgba(255,255,255,.28)',
                        card_sh='0 30px 70px -30px rgba(0,0,0,.45)', card_r='34px')
@@ -65,6 +96,11 @@ def vision(P, o):
 
 
 def neu(P, o):
+    """تابعِ «neu»
+
+    ورودی: P, o؛ خروجی: dict(…).
+    فراخوانی می‌کند: _sec, _base.
+    """
     d = shade(P.bg, .20) if not P.dark else shade(P.bg, .45)
     l = tint(P.bg, .75) if not P.dark else tint(P.bg, .09)
     return dict(radius=22, button='soft', width=1100, sections=_sec(hero='minimal', pricing='flat', faq='boxed', site_header='minimal'),
@@ -77,6 +113,12 @@ def neu(P, o):
 
 
 def clay(P, o):
+    """تابعِ «clay»
+
+    ورودی: P, o؛ خروجی: dict(…).
+    فراخوانی می‌کند: _sec, _base.
+    فراخوانی‌شده از: همین فایل: tactile.
+    """
     edge = P.surface if not P.dark else tint(P.bg, .14)
     return dict(radius=28, button='round', width=1140, sections=_sec(hero='framed', testimonials='marked', faq='boxed', site_header='floating'),
                 tokens=_base(P, card_bd='3px solid ' + edge, card_sh='inset -6px -6px 14px %s,inset 6px 6px 14px %s,10px 14px 28px -8px %s' % (rgba(P.primary, .12), rgba('#ffffff', .75 if not P.dark else .08), rgba(P.primary, .35)),
@@ -86,6 +128,11 @@ def clay(P, o):
 
 
 def tactile(P, o):
+    """تابعِ «tactile»
+
+    ورودی: P, o؛ خروجی: c.
+    فراخوانی می‌کند: clay.
+    """
     c = clay(P, o)
     c['tokens'].update(card_bg='linear-gradient(160deg,%s,%s)' % (tint(P.surface, .0) if not P.dark else tint(P.surface, .04), mix(P.surface, P.primary, .08)),
                        btn_sh='inset 0 -8px 14px rgba(0,0,0,.18),inset 0 8px 14px rgba(255,255,255,.16),0 12px 22px -8px %s' % rgba(P.primary, .7), hov='translateY(-4px) scale(1.01)')
@@ -94,6 +141,11 @@ def tactile(P, o):
 
 
 def brut(P, o):
+    """تابعِ «brut»
+
+    ورودی: P, o؛ خروجی: dict(…).
+    فراخوانی می‌کند: _sec.
+    """
     ink = P.text
     a2 = o.get('acc2') or '#ffd23f'
     bg, fg, bb, bf = hero_pair(P, a=a2, solid=True)
@@ -118,6 +170,11 @@ def raw(P, o):
 
 
 def dark(P, o):
+    """تابعِ «dark»
+
+    ورودی: P, o؛ خروجی: dict(…).
+    فراخوانی می‌کند: _sec, _base.
+    """
     return dict(radius=18, button='round', width=1140, sections=_sec(pricing='glow', faq='boxed'),
                 tokens=_base(P, page_bg='radial-gradient(60%% 45%% at 50%% 0,%s 0,transparent 70%%),%s' % (rgba(P.primary, .22), P.bg),
                              card_bg='rgba(255,255,255,.04)', card_bd='1px solid rgba(255,255,255,.10)', card_sh='0 18px 50px -26px rgba(0,0,0,.9)',
@@ -127,6 +184,11 @@ def dark(P, o):
 
 
 def neon(P, o):
+    """تابعِ «neon»
+
+    ورودی: P, o؛ خروجی: dict(…).
+    فراخوانی می‌کند: _sec, _base.
+    """
     a = P.primary
     glow = '0 0 0 1px %s,0 0 26px -6px %s' % (rgba(a, .35), rgba(a, .65))
     return dict(radius=8, button='soft', width=1140, sections=_sec(pricing='glow', faq='boxed'),
@@ -139,6 +201,11 @@ def neon(P, o):
 
 
 def hud(P, o):
+    """تابعِ «hud»
+
+    ورودی: P, o؛ خروجی: n.
+    فراخوانی می‌کند: neon.
+    """
     n = neon(P, o)
     a = P.primary
     n['tokens'].update(card_r='3px', card_sh='inset 0 0 24px %s' % rgba(a, .10), btn_hov='none', ic_r='3px', in_r='3px', cta_r='3px')
@@ -149,6 +216,11 @@ def hud(P, o):
 
 
 def glitch(P, o):
+    """تابعِ «glitch»
+
+    ورودی: P, o؛ خروجی: n.
+    فراخوانی می‌کند: neon.
+    """
     n = neon(P, o)
     n['extra'] = ('.nb-hero-title,.nb-title{text-shadow:2px 0 %s,-2px 0 %s}.nb-btn.is-filled{text-shadow:1px 0 rgba(255,0,60,.5),-1px 0 rgba(0,240,255,.5)}'
                   % (rgba(o.get('acc2') or '#ff2a6d', .65), rgba('#05d9e8', .65)))
@@ -156,6 +228,11 @@ def glitch(P, o):
 
 
 def gradient(P, o):
+    """تابعِ «gradient»
+
+    ورودی: P, o؛ خروجی: dict(…).
+    فراخوانی می‌کند: _sec, _base, _mesh.
+    """
     return dict(radius=22, button='round', width=1140, sections=_sec(pricing='glow', faq='boxed', site_header='floating'),
                 tokens=_base(P, a=P.primary, b=P.acc2, page_bg=_mesh(P, .34, .30, .24),
                              card_bg=rgba(P.surface, .66 if not P.dark else .5), card_bd='1px solid ' + rgba(P.line, .9), card_sh='0 18px 50px -26px %s' % rgba(P.primary, .5),
@@ -163,6 +240,11 @@ def gradient(P, o):
 
 
 def vapor(P, o):
+    """تابعِ «vapor»
+
+    ورودی: P, o؛ خروجی: g.
+    فراخوانی می‌کند: gradient.
+    """
     g = gradient(P, o)
     g['tokens']['page_bg'] = 'linear-gradient(180deg,%s 0,%s 60%%,%s 140%%)' % (P.bg, mix(P.bg, P.primary, .25), mix(P.bg, P.acc2, .55))
     g['tokens']['card_bg'] = rgba(P.surface, .6)
@@ -170,6 +252,11 @@ def vapor(P, o):
 
 
 def editorial(P, o):
+    """تابعِ «editorial»
+
+    ورودی: P, o؛ خروجی: dict(…).
+    فراخوانی می‌کند: _sec, _base.
+    """
     return dict(radius=2, button='square', width=1100, sections=_sec(hero='start', features='numbered', pricing='flat', testimonials='big', faq='plain', cta='outline', site_header='centered'),
                 tokens=_base(P, solid=True, head_w='700', card_bg='transparent', card_bd='0 solid transparent', card_sh='none', card_r='0', hov='none', hov_sh='none',
                              btn_sh='none', btn_hov='none', ic_bg='transparent', ic_fg=P.primary, ic_r='0', eb_bg='transparent', eb_r='0', cta_r='0', sec_py='clamp(56px,8vw,112px)',
@@ -179,6 +266,12 @@ def editorial(P, o):
 
 
 def swiss(P, o):
+    """تابعِ «swiss»
+
+    ورودی: P, o؛ خروجی: dict(…).
+    فراخوانی می‌کند: _sec, _base.
+    فراخوانی‌شده از: همین فایل: exmin.
+    """
     return dict(radius=0, button='square', width=1160, sections=_sec(hero='start', features='numbered', pricing='flat', testimonials='plain', faq='plain', cta='bar', site_header='minimal'),
                 tokens=_base(P, solid=True, card_bg='transparent', card_bd='1px solid ' + P.text, card_sh='none', card_r='0', hov='none', hov_sh='none', btn_sh='none',
                              btn_hov='none', ic_bg='transparent', ic_r='0', eb_bg='transparent', eb_r='0', cta_r='0', in_r='0', hd_bd='1px solid ' + P.text, head_w='800'),
@@ -186,6 +279,11 @@ def swiss(P, o):
 
 
 def exmin(P, o):
+    """تابعِ «exmin»
+
+    ورودی: P, o؛ خروجی: s.
+    فراخوانی می‌کند: swiss.
+    """
     s = swiss(P, o)
     s['tokens'].update(card_bd='0 solid transparent', sec_py='clamp(72px,11vw,150px)', head_w='900', hd_bd='0 solid transparent')
     s['extra'] = '.nb-hero-title{font-size:clamp(2.8rem,9vw,7rem);line-height:1.05}.nb-title{font-size:clamp(2rem,5vw,3.6rem)}.nb-eyebrow{padding:0}'
@@ -193,6 +291,11 @@ def exmin(P, o):
 
 
 def kinetic(P, o):
+    """تابعِ «kinetic»
+
+    ورودی: P, o؛ خروجی: f.
+    فراخوانی می‌کند: flat, _sec.
+    """
     f = flat(P, o)
     f['tokens'].update(head_w='900', hov='none', hov_sh='none')
     f['extra'] = ('.nb-hero-title{font-size:clamp(2.8rem,9.5vw,7.6rem);line-height:1.04}.nb-title{font-size:clamp(2rem,6vw,4.4rem);line-height:1.1}'
@@ -202,6 +305,11 @@ def kinetic(P, o):
 
 
 def story(P, o):
+    """تابعِ «story»
+
+    ورودی: P, o؛ خروجی: g.
+    فراخوانی می‌کند: gradient, _sec.
+    """
     g = gradient(P, o)
     g['sections'] = _sec(hero='start', features='numbered', testimonials='big', cta='split', site_header='floating')
     g['extra'] = '.nb-section:nth-child(even){background:%s}' % rgba(P.primary, .05)
@@ -209,6 +317,11 @@ def story(P, o):
 
 
 def luxury(P, o):
+    """تابعِ «luxury»
+
+    ورودی: P, o؛ خروجی: dict(…).
+    فراخوانی می‌کند: _sec, _base.
+    """
     gold = P.primary
     return dict(radius=4, button='square', width=1120, sections=_sec(hero='minimal', features='plain', pricing='flat', testimonials='big', faq='plain', cta='outline', site_header='centered'),
                 tokens=_base(P, a=P.bg, b=mix(P.bg, gold, .22), page_bg='radial-gradient(70%% 50%% at 50%% 0,%s 0,transparent 70%%),%s' % (rgba(gold, .12), P.bg),
@@ -220,6 +333,12 @@ def luxury(P, o):
 
 
 def organic(P, o):
+    """تابعِ «organic»
+
+    ورودی: P, o؛ خروجی: dict(…).
+    فراخوانی می‌کند: _sec, _base.
+    فراخوانی‌شده از: همین فایل: earth.
+    """
     return dict(radius=26, button='round', width=1140, sections=_sec(hero='framed', features='', testimonials='marked', faq='boxed', site_header='floating'),
                 tokens=_base(P, card_bd='1px solid var(--line)', card_sh='0 16px 36px -26px %s' % rgba(shade(P.primary, .3), .55), hov='translateY(-3px)', ic_r='50%',
                              ic_bg=rgba(P.primary, .13), gap='24px', cta_r='40px'),
@@ -228,10 +347,20 @@ def organic(P, o):
 
 
 def earth(P, o):
+    """تابعِ «earth»
+
+    ورودی: P, o؛ خروجی: organic(…).
+    فراخوانی می‌کند: organic.
+    """
     return organic(P, o)
 
 
 def memphis(P, o):
+    """تابعِ «memphis»
+
+    ورودی: P, o؛ خروجی: dict(…).
+    فراخوانی می‌کند: _sec, _base.
+    """
     a2 = o.get('acc2') or P.acc2
     dots = 'radial-gradient(%s 2px,transparent 2.4px) 0 0/26px 26px' % rgba(P.text, .10)
     shapes = 'radial-gradient(circle at 12%% 18%%,%s 0 22px,transparent 23px),radial-gradient(circle at 88%% 72%%,%s 0 30px,transparent 31px)' % (rgba(a2, .55), rgba(P.primary, .28))
@@ -243,6 +372,11 @@ def memphis(P, o):
 
 
 def pixel(P, o):
+    """تابعِ «pixel»
+
+    ورودی: P, o؛ خروجی: dict(…).
+    فراخوانی می‌کند: _sec, _base.
+    """
     ink = P.text
     return dict(radius=0, button='square', width=1100, sections=_sec(hero='band', pricing='bold', testimonials='plain', faq='boxed'),
                 tokens=_base(P, solid=True, card_bd='4px solid ' + ink, card_sh='4px 4px 0 ' + ink, card_r='0', hov='translate(-2px,-2px)', hov_sh='6px 6px 0 ' + ink, btn_bw='4px',
@@ -253,6 +387,11 @@ def pixel(P, o):
 
 
 def dash(P, o):
+    """تابعِ «dash»
+
+    ورودی: P, o؛ خروجی: dict(…).
+    فراخوانی می‌کند: _sec, _base.
+    """
     return dict(radius=8, button='soft', width=1240, sections=_sec(hero='start', features='', pricing='flat', testimonials='plain', faq='plain', cta='bar', site_header='minimal'),
                 tokens=_base(P, solid=True, head_w='700', sec_py='clamp(28px,4vw,52px)', gap='14px', card_r='8px', card_bd='1px solid var(--line)',
                              card_sh='0 1px 2px rgba(15,23,42,.06)', hov='none', hov_sh='0 6px 18px -10px rgba(15,23,42,.3)', btn_sh='none', btn_hov='none', ic_r='8px',
@@ -261,6 +400,11 @@ def dash(P, o):
 
 
 def paper(P, o):
+    """تابعِ «paper»
+
+    ورودی: P, o؛ خروجی: dict(…).
+    فراخوانی می‌کند: _sec, _base.
+    """
     return dict(radius=2, button='square', width=1060, sections=_sec(hero='minimal', features='list', pricing='flat', testimonials='plain', faq='plain', cta='outline', site_header='minimal'),
                 tokens=_base(P, solid=True, card_bg='transparent', card_bd='1px solid ' + P.text, card_sh='none', card_r='2px', hov='none', hov_sh='none', btn_sh='none', btn_hov='none',
                              btn_bw='1px', btn_bc=P.text, ic_bg='transparent', ic_r='0', eb_bg='transparent', eb_r='0', cta_r='2px', in_r='0', hd_bd='1px solid ' + P.text, head_w='700',
@@ -269,6 +413,11 @@ def paper(P, o):
 
 
 def sketch(P, o):
+    """تابعِ «sketch»
+
+    ورودی: P, o؛ خروجی: dict(…).
+    فراخوانی می‌کند: _sec, _base.
+    """
     ink = P.text
     return dict(radius=14, button='soft', width=1100, sections=_sec(hero='start', features='', pricing='flat', testimonials='marked', faq='boxed', site_header='minimal'),
                 tokens=_base(P, solid=True, card_bg=P.surface, card_bd='2.5px solid ' + ink, card_r='255px 18px 225px 18px/18px 225px 18px 255px',
@@ -279,12 +428,22 @@ def sketch(P, o):
 
 
 def corporate(P, o):
+    """تابعِ «corporate»
+
+    ورودی: P, o؛ خروجی: dict(…).
+    فراخوانی می‌کند: _sec, _base.
+    """
     return dict(radius=8, button='soft', width=1160, sections=_sec(hero='', features='', pricing='flat', testimonials='', faq='columns', cta='split', site_header=''),
                 tokens=_base(P, card_sh='0 1px 3px rgba(16,24,40,.08),0 10px 26px -18px rgba(16,24,40,.25)', hov='translateY(-2px)', hov_sh='0 14px 34px -18px rgba(16,24,40,.35)',
                              btn_sh='0 1px 2px rgba(16,24,40,.12)', btn_hov='none', ic_r='10px', ic_bg=rgba(P.primary, .12), cta_r='16px', head_w='700'), extra='')
 
 
 def maximal(P, o):
+    """تابعِ «maximal»
+
+    ورودی: P, o؛ خروجی: dict(…).
+    فراخوانی می‌کند: _sec, _base.
+    """
     a2 = o.get('acc2') or P.acc2
     a3 = o.get('acc3') or mix(P.primary, '#00e5a0', .6)
     return dict(radius=18, button='round', width=1180, sections=_sec(hero='band', features='', pricing='bold', testimonials='marked', faq='boxed'),
@@ -296,6 +455,11 @@ def maximal(P, o):
 
 
 def layers(P, o):
+    """تابعِ «layers»
+
+    ورودی: P, o؛ خروجی: dict(…).
+    فراخوانی می‌کند: _sec, _base.
+    """
     sh = '0 1px 1px rgba(0,0,0,.07),0 4px 4px rgba(0,0,0,.05),0 12px 12px rgba(0,0,0,.05),0 28px 28px rgba(0,0,0,.04)'
     return dict(radius=16, button='soft', width=1160, sections=_sec(features='bento', pricing='flat', faq='columns'),
                 tokens=_base(P, card_sh=sh, card_bd='1px solid ' + rgba(P.text, .06), hov='translateY(-6px)', hov_sh='0 2px 2px rgba(0,0,0,.08),0 8px 8px rgba(0,0,0,.06),0 24px 24px rgba(0,0,0,.06),0 48px 48px rgba(0,0,0,.05)',
@@ -303,6 +467,11 @@ def layers(P, o):
 
 
 def material(P, o):
+    """تابعِ «material»
+
+    ورودی: P, o؛ خروجی: dict(…).
+    فراخوانی می‌کند: _sec, _base.
+    """
     tonal = mix(P.surface, P.primary, .07 if not P.dark else .14)
     return dict(radius=20, button='round', width=1140, sections=_sec(features='bento', pricing='flat', faq='boxed', site_header='floating'),
                 tokens=_base(P, card_bg=tonal, card_bd='0 solid transparent', card_sh='none', hov='translateY(-2px)', hov_sh='0 6px 18px -10px rgba(0,0,0,.3)', btn_sh='none', btn_hov='none',
@@ -310,6 +479,11 @@ def material(P, o):
 
 
 def skeuo(P, o):
+    """تابعِ «skeuo»
+
+    ورودی: P, o؛ خروجی: dict(…).
+    فراخوانی می‌کند: _sec, _base.
+    """
     return dict(radius=12, button='soft', width=1100, sections=_sec(hero='', features='plain', pricing='bold', testimonials='marked', faq='boxed'),
                 tokens=_base(P, a=P.primary, b=shade(P.primary, .3), card_bg='linear-gradient(180deg,%s,%s)' % (tint(P.surface, .6), mix(P.surface, P.primary, .08)),
                              card_bd='1px solid ' + rgba(shade(P.primary, .5), .35), card_sh='inset 0 1px 0 rgba(255,255,255,.85),0 2px 4px rgba(60,40,10,.22),0 12px 22px -10px rgba(60,40,10,.4)',
@@ -319,6 +493,11 @@ def skeuo(P, o):
 
 
 def blocks(P, o):
+    """تابعِ «blocks»
+
+    ورودی: P, o؛ خروجی: dict(…).
+    فراخوانی می‌کند: _sec, _base.
+    """
     a2 = o.get('acc2') or P.acc2
     return dict(radius=14, button='soft', width=1180, sections=_sec(hero='band', features='', pricing='bold', testimonials='marked', faq='boxed'),
                 tokens=_base(P, solid=True, card_bg=mix(P.surface, P.primary, .08), card_bd='2px solid ' + P.primary, card_sh='none', hov='translateY(-4px)', hov_sh='none',
@@ -327,6 +506,12 @@ def blocks(P, o):
 
 
 def access(P, o):
+    """تابعِ «access»
+
+    ورودی: P, o؛ خروجی: dict(…).
+    فراخوانی می‌کند: _sec, _base.
+    فراخوانی‌شده از: فایل‌های دیگر: projects/hosting/sysops.py؛ آزمون‌ها.
+    """
     return dict(radius=8, button='soft', width=1100, sections=_sec(hero='start', features='plain', pricing='flat', testimonials='plain', faq='plain', cta='bar', site_header='minimal'),
                 tokens=_base(P, solid=True, card_bd='2px solid ' + P.text, card_sh='none', hov='none', hov_sh='none', btn_bw='3px', btn_bc=P.text, btn_sh='none', btn_hov='none',
                              in_bd='2px solid ' + P.text, ic_bg='transparent', ic_fg=P.primary, hl_bd='4px solid ' + P.primary, hl_sh='none', cta_r='10px'),
@@ -334,6 +519,11 @@ def access(P, o):
 
 
 def film(P, o):
+    """تابعِ «film»
+
+    ورودی: P, o؛ خروجی: dict(…).
+    فراخوانی می‌کند: _sec, _base.
+    """
     return dict(radius=6, button='soft', width=1100, sections=_sec(hero='minimal', features='plain', pricing='flat', testimonials='big', faq='plain', cta='outline', site_header='centered'),
                 tokens=_base(P, a=shade(P.primary, .25), b=shade(P.primary, .55), page_bg='radial-gradient(120%% 80%% at 50%% 0,%s 0,transparent 70%%),%s' % (rgba('#fff3d1', .7), P.bg),
                              card_bg=tint(P.surface, .0), card_bd='1px solid var(--line)', card_sh='0 10px 28px -20px rgba(80,50,10,.5)', hov='none', btn_sh='none', ic_r='50%',
@@ -342,12 +532,22 @@ def film(P, o):
 
 
 def studio(P, o):
+    """تابعِ «studio»
+
+    ورودی: P, o؛ خروجی: dict(…).
+    فراخوانی می‌کند: _sec, _base.
+    """
     return dict(radius=20, button='round', width=1160, sections=_sec(hero='minimal', features='bento', pricing='flat', faq='columns', site_header='minimal'),
                 tokens=_base(P, page_bg='radial-gradient(70%% 55%% at 50%% 0,%s 0,transparent 72%%),%s' % ('#ffffff' if not P.dark else tint(P.bg, .12), P.bg), card_sh='0 30px 60px -34px rgba(0,0,0,.35)',
                              hov='translateY(-4px)', btn_sh='0 12px 24px -12px rgba(0,0,0,.45)', ic_r='16px', cta_r='28px'), extra='')
 
 
 def calm(P, o):
+    """تابعِ «calm»
+
+    ورودی: P, o؛ خروجی: s.
+    فراخوانی می‌کند: soft, _sec.
+    """
     s = soft(P, o)
     s['radius'] = 30
     s['tokens'].update(card_sh='0 24px 56px -34px rgba(60,70,90,.4)', gap='26px', cta_r='40px', sec_py='clamp(56px,8vw,104px)', head_w='700')
@@ -356,6 +556,11 @@ def calm(P, o):
 
 
 def ainative(P, o):
+    """تابعِ «ainative»
+
+    ورودی: P, o؛ خروجی: dict(…).
+    فراخوانی می‌کند: _sec, _base.
+    """
     return dict(radius=14, button='soft', width=1160, sections=_sec(hero='minimal', features='', pricing='glow', faq='boxed', site_header='minimal'),
                 tokens=_base(P, a=P.primary, b=P.acc2, card_bd='1px solid var(--line)', card_sh='0 1px 2px rgba(0,0,0,.04)', hov='translateY(-2px)', hov_sh='0 14px 36px -20px %s' % rgba(P.primary, .5),
                              btn_sh='0 8px 22px -10px %s' % rgba(P.primary, .7), hl_bd='1px solid ' + P.primary, hl_sh='0 0 0 5px %s,0 24px 50px -28px %s' % (rgba(P.primary, .14), rgba(P.primary, .6)),

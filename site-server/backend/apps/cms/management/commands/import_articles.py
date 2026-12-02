@@ -1,4 +1,6 @@
-"""Move the Markdown articles into the database, once.
+"""دستورِ یک‌باره: مقاله‌های Markdown را به دیتابیس منتقل می‌کند.
+
+Move the Markdown articles into the database, once.
 
 The files stay where they are. This is deliberately not a delete: if the import
 gets something wrong — a mangled front-matter date, a category that did not
@@ -42,9 +44,16 @@ def parse(text: str) -> tuple[dict, str]:
 
 
 class Command(BaseCommand):
+    """دستورِ manage.py import_articles: فایل‌های markdown یک پوشه را به‌صورتِ دسته‌بندی و مقالهٔ CMS
+    وارد می‌کند.
+    """
     help = "Import content/blog/*.md into the database. Safe to re-run."
 
     def add_arguments(self, parser):
+        """تعریفِ گزینه‌های خطِ فرمانِ دستور
+
+        ورودی: parser.
+        """
         parser.add_argument(
             "--path",
             default=str(Path(__file__).resolve().parents[5] / "website" / "content" / "blog"),
@@ -55,6 +64,13 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        """هر فایلِ markdown را تجزیه می‌کند و Category/Article را می‌سازد یا به‌روز می‌کند.
+
+        ورودی: *args, **options.
+        مدل‌ها ⇐ نوشتن: Category، Article.
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: parse.
+        """
         folder = Path(options["path"])
         if not folder.exists():
             self.stderr.write(f"پوشه پیدا نشد: {folder}")

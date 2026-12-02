@@ -1,4 +1,7 @@
-"""Did the form accept the message? A guess from the HTTP status and the page that came back - recorded as a guess, never as fact."""
+"""«آیا فرم پیام را پذیرفت؟»: حدس از روی وضعیتِ HTTP و صفحهٔ برگشتی؛ همیشه به‌عنوانِ حدس ثبت می‌شود
+نه واقعیت.
+
+Did the form accept the message? A guess from the HTTP status and the page that came back - recorded as a guess, never as fact."""
 from __future__ import annotations
 
 import html

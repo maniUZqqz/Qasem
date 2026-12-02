@@ -28,11 +28,19 @@ PERSIAN_PROBE = 'پچژگکیء۰۱۲۳۴۵۶۷۸۹'
 
 
 def engine():
+    """تابعِ کمکیِ آزمون: تابعِ «engine»"""
     return Engine(libraries={'static': 'django.templatetags.static'}, builtins=['django.templatetags.static', 'apps.projects.builder.nb_filters'])
 
 
 class StyleDataTests(Base):
+    """کلاسِ «StyleDataTests»
+
+    متدها: test_all_fourteen_requested_styles_exist, test_every_style_is_complete,
+    test_colour_contrast_is_accessible_in_every_style, test_fonts_have_persian_glyphs_and_licenses,
+    test_uiux_data_is_mit_attributed, test_style_css_is_safe_and_scoped.
+    """
     def test_all_fourteen_requested_styles_exist(self):
+        """آزمون: «all fourteen requested styles exist»"""
         names = ' | '.join(st['en'] for st in S.STYLES.values()).lower()
         for want in REQUESTED:
             self.assertIn(want.lower(), names, want)
@@ -41,6 +49,7 @@ class StyleDataTests(Base):
         self.assertEqual(len([k for k in S.ORDER if S.STYLES[k]['source'] == 'hand']), 14)
 
     def test_every_style_is_complete(self):
+        """آزمون: «every style is complete»"""
         for key, st in S.STYLES.items():
             for f in ('label', 'en', 'mood', 'desc', 'tags', 'theme', 'tokens', 'sections', 'uiux'):
                 self.assertTrue(st.get(f) is not None, (key, f))
@@ -62,6 +71,7 @@ class StyleDataTests(Base):
             self.assertTrue(ref['font_pairing'] and ref['palette'], key)
 
     def test_colour_contrast_is_accessible_in_every_style(self):
+        """آزمون: «colour contrast is accessible in every style»"""
         for key, st in S.STYLES.items():
             c = st['theme']['colors']
             self.assertGreaterEqual(R.contrast(c['text'], c['bg']), 7, (key, 'text/bg'))
@@ -101,6 +111,7 @@ class StyleDataTests(Base):
             self.assertIn('Open Font License', open(path, encoding='utf-8').read())
 
     def test_uiux_data_is_mit_attributed(self):
+        """آزمون: «uiux data is mit attributed»"""
         info = S.uiux.attribution()
         self.assertEqual(info['license'], 'MIT')
         self.assertIn('nextlevelbuilder/ui-ux-pro-max-skill', info['source'])
@@ -114,6 +125,7 @@ class StyleDataTests(Base):
         self.assertTrue(rows and 'glass' in rows[0]['name'].lower())
 
     def test_style_css_is_safe_and_scoped(self):
+        """آزمون: «style css is safe and scoped»"""
         for key in S.ORDER:
             css = S.style_css(key)
             self.assertEqual(css.count('{'), css.count('}'), key)
@@ -127,7 +139,16 @@ class StyleDataTests(Base):
 
 
 class StyleApplyTests(Base):
+    """کلاسِ «StyleApplyTests»
+
+    متدها: test_unstyled_theme_gets_byte_identical_blocks_css, test_tokens_apply_to_theme_and_css,
+    test_unknown_style_is_dropped_and_keep_brand_works, test_keep_brand_rebrands_style_css,
+    test_find_by_text_suggests_a_style, test_apply_style_to_page_sets_only_variants,
+    test_style_apply_api, test_theme_roundtrip_keeps_style_and_renders_in_canvas,
+    test_theme_options_expose_styles.
+    """
     def test_unstyled_theme_gets_byte_identical_blocks_css(self):
+        """آزمون: «unstyled theme gets byte identical blocks css»"""
         th = T.clean_theme({})
         self.assertNotIn('style', th)
         css = T.blocks_css(th, '../fonts/', '')
@@ -138,6 +159,7 @@ class StyleApplyTests(Base):
         self.assertNotIn('--st-', css)
 
     def test_tokens_apply_to_theme_and_css(self):
+        """آزمون: «tokens apply to theme and css»"""
         for key in S.ORDER:
             th = T.clean_theme(S.apply_to_theme(T.default_theme(), key))
             self.assertEqual(th['style'], key)
@@ -158,6 +180,7 @@ class StyleApplyTests(Base):
         self.assertIn('--st-card-sh:6px 6px 0 #000', brut)
 
     def test_unknown_style_is_dropped_and_keep_brand_works(self):
+        """آزمون: «unknown style is dropped and keep brand works»"""
         self.assertNotIn('style', T.clean_theme({'style': 'nope'}))
         base = T.clean_theme({'colors': {'primary': '#112233', 'on_primary': '#fafafa'}})
         kept = S.apply_to_theme(base, 'dark-luxury', keep_brand=True)
@@ -166,6 +189,7 @@ class StyleApplyTests(Base):
         self.assertEqual(S.apply_to_theme(base, 'dark-luxury')['colors']['primary'], '#d4af37')
 
     def test_keep_brand_rebrands_style_css(self):
+        """آزمون: «keep brand rebrands style css»"""
         th = T.clean_theme(S.apply_to_theme(T.clean_theme({'colors': {'primary': '#126f85'}}), 'bento-grid', keep_brand=True))
         self.assertTrue(th['style_keep'])
         css = T.blocks_css(th, '', '')
@@ -180,10 +204,12 @@ class StyleApplyTests(Base):
                          'a var(--brand) b color-mix(in srgb,var(--brand) 50%,transparent) c rgba(1,2,3,.5)')
 
     def test_find_by_text_suggests_a_style(self):
+        """آزمون: «find by text suggests a style»"""
         self.assertIn('dark-luxury', S.find_by_text('برند لوکس جواهر مشکی طلایی'))
         self.assertIn('claymorphism', S.find_by_text('خمیری کودک بازیگوش'))
 
     def test_apply_style_to_page_sets_only_variants(self):
+        """آزمون: «apply style to page sets only variants»"""
         doc = clean.clean_doc(self.doc(clean.new_block('hero'), clean.new_block('features'), clean.new_block('pricing'), clean.new_block('heading', text='متنِ من')))
         out = S.apply_to_doc(doc, 'swiss')
         by = {b['type']: b for b in out['blocks']}
@@ -197,6 +223,7 @@ class StyleApplyTests(Base):
         self.assertEqual(S.clear_doc(S.apply_to_doc(doc, 'minimalism')), S.clear_doc(doc))
 
     def test_style_apply_api(self):
+        """آزمون: «style apply api»"""
         p = self.project('sa1')
         pg = Page.objects.create(project=p, title='ص', slug='x')
         doc = self.doc(clean.new_block('hero'), clean.new_block('features'))
@@ -214,6 +241,7 @@ class StyleApplyTests(Base):
         self.assertEqual(self.c.post(API % p.slug + 'style/apply/', {'style': 'nope'}, format='json').status_code, 400)
 
     def test_theme_roundtrip_keeps_style_and_renders_in_canvas(self):
+        """آزمون: «theme roundtrip keeps style and renders in canvas»"""
         p = self.project('sa2')
         pg = Page.objects.create(project=p, title='ص', slug='x')
         th = S.apply_to_theme(T.default_theme(p), 'claymorphism')
@@ -225,6 +253,7 @@ class StyleApplyTests(Base):
         self.assertIn('Baloo Bhaijaan 2', out['base_css'])
 
     def test_theme_options_expose_styles(self):
+        """آزمون: «theme options expose styles»"""
         opts = T.public_json()
         self.assertEqual([s['key'] for s in opts['styles']], S.ORDER)
         for s in opts['styles']:
@@ -234,11 +263,19 @@ class StyleApplyTests(Base):
 
 
 class VariantTests(Base):
+    """کلاسِ «VariantTests»
+
+    متدها: render, test_no_variant_is_byte_identical_to_before,
+    test_every_variant_renders_class_and_only_its_css, test_unknown_variant_is_dropped_by_cleaner,
+    test_catalog_offers_the_variant_field, test_variant_survives_ai_roundtrip.
+    """
     def render(self, *blocks):
+        """تابعِ کمکیِ آزمون: ساختِ خروجی (متدِ «render»)"""
         doc = clean.clean_doc(self.doc(*blocks))
         return R.render_doc(doc, self.ctx())
 
     def test_no_variant_is_byte_identical_to_before(self):
+        """آزمون: «no variant is byte identical to before»"""
         for btype in V.VARIANTS:
             if btype == 'site_header':
                 continue
@@ -254,6 +291,7 @@ class VariantTests(Base):
             self.assertEqual(self.render(with_key).html.replace(with_key['id'], 'X'), plain.html.replace(b['id'], 'X'))
 
     def test_every_variant_renders_class_and_only_its_css(self):
+        """آزمون: «every variant renders class and only its css»"""
         n = 0
         for btype, (root, rows) in V.VARIANTS.items():
             target = 'header' if btype == 'site_header' else 'page'
@@ -272,6 +310,7 @@ class VariantTests(Base):
         self.assertGreaterEqual(n, 24)
 
     def test_unknown_variant_is_dropped_by_cleaner(self):
+        """آزمون: «unknown variant is dropped by cleaner»"""
         b = clean.new_block('hero')
         b['props']['variant'] = 'bogus'
         self.assertNotIn('variant', clean.clean_doc(self.doc(b))['blocks'][0]['props'])
@@ -281,6 +320,7 @@ class VariantTests(Base):
         self.assertNotIn('variant', plain['blocks'][0]['props'], 'سندِ قدیمی نباید کلیدِ تازه بگیرد')
 
     def test_catalog_offers_the_variant_field(self):
+        """آزمون: «catalog offers the variant field»"""
         cat = {b['type']: b for b in catalog_json()['blocks']}
         for btype in V.VARIANTS:
             f = [x for x in cat[btype]['fields'] if x['key'] == 'variant']
@@ -288,6 +328,7 @@ class VariantTests(Base):
             self.assertEqual(f[0]['options'][0]['value'], '')
 
     def test_variant_survives_ai_roundtrip(self):
+        """آزمون: «variant survives ai roundtrip»"""
         b = clean.new_block('features')
         b['props']['variant'] = 'bento'
         doc = clean.clean_doc(self.doc(b))
@@ -300,7 +341,18 @@ class VariantTests(Base):
 
 
 class ComponentTests(Base):
+    """کلاسِ «ComponentTests»
+
+    متدها: test_registry_size_and_categories, test_every_component_has_source_license_and_author,
+    test_checked_listing_data_matches_adapted_components,
+    test_every_component_renders_in_page_canvas_and_chrome_modes,
+    test_components_render_right_to_left_safely, test_component_css_is_scoped_to_nbc_classes,
+    test_hover_revealed_link_is_really_hidden_until_hover, test_text_slots_are_escaped,
+    test_links_are_sanitized_in_components,
+    test_canvas_marks_text_for_inline_editing_and_publish_does_not (+7).
+    """
     def test_registry_size_and_categories(self):
+        """آزمون: «registry size and categories»"""
         self.assertGreaterEqual(len(C.COMPONENTS), 30)
         self.assertLessEqual(len(C.COMPONENTS), 60)
         cats = {c['cat'] for c in C.COMPONENTS.values()}
@@ -312,6 +364,7 @@ class ComponentTests(Base):
         self.assertEqual(sum(c['count'] for c in pub['categories']), len(C.COMPONENTS))
 
     def test_every_component_has_source_license_and_author(self):
+        """آزمون: «every component has source license and author»"""
         from apps.projects.builder.components import provenance as PV
         adapted = 0
         for key, comp in C.COMPONENTS.items():
@@ -348,6 +401,7 @@ class ComponentTests(Base):
         self.assertIn('registry', data)
 
     def test_every_component_renders_in_page_canvas_and_chrome_modes(self):
+        """آزمون: «every component renders in page canvas and chrome modes»"""
         eng = engine()
         for key, comp in C.COMPONENTS.items():
             target = comp['root'] if comp['root'] in ('header', 'footer') else 'page'
@@ -379,6 +433,7 @@ class ComponentTests(Base):
         self.assertIn('prefers-reduced-motion', mq)
 
     def test_component_css_is_scoped_to_nbc_classes(self):
+        """آزمون: «component css is scoped to nbc classes»"""
         for key, comp in C.COMPONENTS.items():
             css = re.sub(r'/\*.*?\*/', '', comp['css'], flags=re.S)
             self.assertEqual(css.count('{'), css.count('}'), key)
@@ -404,6 +459,7 @@ class ComponentTests(Base):
         self.assertIn('.nbc a.nbc-link', C.BASE)       # قاعدهٔ پایه که باید برده شود
 
     def test_text_slots_are_escaped(self):
+        """آزمون: «text slots are escaped»"""
         evil = '<img src=x onerror=1>{{x}}{% load y %}'
         for key, comp in C.COMPONENTS.items():
             target = comp['root'] if comp['root'] in ('header', 'footer') else 'page'
@@ -423,6 +479,7 @@ class ComponentTests(Base):
             self.assertNotIn('{% load y', html, key)
 
     def test_links_are_sanitized_in_components(self):
+        """آزمون: «links are sanitized in components»"""
         b = clean.new_block(C.block_type('hero_center_glow'))
         b['props']['btn1_link'] = 'javascript:alert(1)'
         b['props']['btn2_link'] = 'page:999999'
@@ -431,6 +488,7 @@ class ComponentTests(Base):
         self.assertNotIn('javascript:', html)
 
     def test_canvas_marks_text_for_inline_editing_and_publish_does_not(self):
+        """آزمون: «canvas marks text for inline editing and publish does not»"""
         for key in ('hero_center_glow', 'feat_icon_grid', 'price_three_tier', 'cta_center_box', 'cards_blog', 'testi_cards_grid'):
             b = clean.new_block(C.block_type(key))
             doc = clean.clean_doc(self.doc(b))
@@ -450,6 +508,7 @@ class ComponentTests(Base):
         self.assertGreaterEqual(html.count('data-nb-edit="items.0.text"'), 1)
 
     def test_css_only_for_components_in_use(self):
+        """آزمون: «css only for components in use»"""
         r0 = R.render_doc(clean.clean_doc(self.doc(clean.new_block('hero'))), self.ctx())
         self.assertNotIn('nbc', r0.css)
         doc = clean.clean_doc(self.doc(clean.new_block(C.block_type('hero_center_glow')), clean.new_block(C.block_type('hero_center_glow')),
@@ -465,6 +524,7 @@ class ComponentTests(Base):
         self.assertEqual(css2.count('@keyframes nbc-mq-l'), 1)
 
     def test_scope_header_footer_and_page(self):
+        """آزمون: «scope header footer and page»"""
         nav = clean.new_block(C.block_type('nav_classic'))
         self.assertEqual(clean.clean_doc(self.doc(nav), 'header')['blocks'][0]['type'], 'c_nav_classic')
         with self.assertRaises(clean.DocError):
@@ -482,6 +542,7 @@ class ComponentTests(Base):
             clean.clean_doc(self.doc(sec))
 
     def test_catalog_lists_components_with_forms(self):
+        """آزمون: «catalog lists components with forms»"""
         cat = catalog_json()
         comps = [b for b in cat['blocks'] if b['group'] == 'components']
         comps = [b for b in comps if not b.get('hidden')]                                    # «قطعهٔ 21st» ِ تبدیل‌شده در فهرستِ افزودن نیست
@@ -513,6 +574,7 @@ class ComponentTests(Base):
                 self.assertNotRegex(t, r'(?i)adobe|photoshop|premiere', key)
 
     def test_roundtrip_with_ai_keeps_component_and_merges_text(self):
+        """آزمون: «roundtrip with ai keeps component and merges text»"""
         for key in ('hero_center_glow', 'feat_icon_grid', 'cta_center_box', 'price_three_tier', 'testi_cards_grid', 'faq_two_col'):
             b = clean.new_block(C.block_type(key))
             doc = clean.clean_doc(self.doc(b))
@@ -531,6 +593,7 @@ class ComponentTests(Base):
                 self.assertEqual(rep['custom'], 0, key)
 
     def test_component_preview_api(self):
+        """آزمون: «component preview api»"""
         p = self.project('cp1')
         r = self.c.get(API % p.slug + 'components/hero_split_media/preview/')
         self.assertEqual(r.status_code, 200, r.content)
@@ -546,6 +609,7 @@ class ComponentTests(Base):
         self.assertEqual(self.c.get(API % p.slug + 'components/cta_strip/preview/', {'style': 'nope'}).status_code, 200)
 
     def test_new_endpoints_need_staff(self):
+        """آزمون: «new endpoints need staff»"""
         p = self.project('cp2')
         from rest_framework.test import APIClient
         anon, normal = APIClient(), APIClient()
@@ -560,9 +624,17 @@ class ComponentTests(Base):
 
 
 class AiContextTests(Base):
+    """کلاسِ «AiContextTests»
+
+    متدها: test_prompt_is_bounded_for_every_style_and_kind, test_whole_library_is_never_sent,
+    test_pinned_components_come_first_and_are_capped, test_selection_follows_style_and_brief,
+    test_attach_css_adds_used_components_once, test_styled_base_applies_palette,
+    test_design_options_api, test_context_preview_api, setup_ai_project, fake_ai (+4).
+    """
     BRIEFS = ['فروشگاه آنلاین لباس ورزشی', 'اپ مربیگری ورزشی چغر برای مربی‌ها', 'کافهٔ دنج و قهوهٔ تخصصی', 'x' * 3000, '']
 
     def test_prompt_is_bounded_for_every_style_and_kind(self):
+        """آزمون: «prompt is bounded for every style and kind»"""
         biggest = 0
         for style in [''] + S.ORDER:
             for kind in ('home', 'about', 'contact', 'static', 'product_list', 'header', 'footer', 'zzz'):
@@ -578,6 +650,7 @@ class AiContextTests(Base):
         self.assertLess(biggest, ai_context.MAX_CHARS)
 
     def test_whole_library_is_never_sent(self):
+        """آزمون: «whole library is never sent»"""
         payload = ai_context.build('glassmorphism', 'سایتِ شرکتی', 'home')
         text = json.dumps(payload, ensure_ascii=False)
         sent = {c['key'] for c in payload['components']}
@@ -595,6 +668,7 @@ class AiContextTests(Base):
         self.assertEqual(set(payload) - {'guidance', 'c21'}, {'howto', 'style', 'components', 'stats'})      # + رهنمودهای کوچکِ ui-ux-pro-max و (اگر هست) قطعهٔ 21st
 
     def test_pinned_components_come_first_and_are_capped(self):
+        """آزمون: «pinned components come first and are capped»"""
         keys = ['price_three_tier', 'hero_video_thumb']
         got = [c['key'] for c in ai_context.build('', 'x', 'home', keys)['components']]
         self.assertEqual(got[:2], keys)
@@ -603,12 +677,14 @@ class AiContextTests(Base):
         self.assertEqual(ai_context.build('', '', 'home', ['not-real'])['components'][0]['cat'], 'hero')
 
     def test_selection_follows_style_and_brief(self):
+        """آزمون: «selection follows style and brief»"""
         lux = [c['key'] for c in ai_context.build('dark-luxury', 'برند لوکس', 'home')['components']]
         glass = [c['key'] for c in ai_context.build('glassmorphism', 'برند', 'home')['components']]
         self.assertNotEqual(lux, glass)
         self.assertTrue(any('dark-luxury' in C.COMPONENTS[k]['styles'] for k in lux))
 
     def test_attach_css_adds_used_components_once(self):
+        """آزمون: «attach css adds used components once»"""
         b1 = clean.new_block(C.block_type('hero_center_glow'))
         b2 = clean.new_block(C.block_type('cta_strip'))
         html = R.render_doc(clean.clean_doc(self.doc(b1, b2)), self.ctx()).html
@@ -621,12 +697,14 @@ class AiContextTests(Base):
         self.assertEqual(ai_context.attach_css('<p class="x">سلام</p>', 'a{b:c}'), 'a{b:c}')
 
     def test_styled_base_applies_palette(self):
+        """آزمون: «styled base applies palette»"""
         base = ai_context.styled_base(':root{--brand:#111111}', 'dark-luxury')
         self.assertEqual(T.effective_colors(base)['primary'], '#d4af37')
         self.assertIn('--st-card-bg', base)
         self.assertEqual(ai_context.styled_base('a{b:c}', 'nope'), 'a{b:c}')
 
     def test_design_options_api(self):
+        """آزمون: «design options api»"""
         r = self.c.get('/api/v1/studio/ai/design-options/')
         self.assertEqual(r.status_code, 200, r.content)
         d = r.json()
@@ -637,6 +715,7 @@ class AiContextTests(Base):
         self.assertEqual(self.client.get('/api/v1/studio/ai/design-options/').status_code in (401, 403), True)
 
     def test_context_preview_api(self):
+        """آزمون: «context preview api»"""
         p = self.project('ac1')
         r = self.c.post(API % p.slug + 'ai-context/', {'style': 'aurora', 'brief': 'اپ ورزشی', 'kind': 'home', 'components': ['cta_strip', 'bad']}, format='json')
         self.assertEqual(r.status_code, 200, r.content)
@@ -646,25 +725,34 @@ class AiContextTests(Base):
         self.assertLessEqual(ctx['stats']['chars'], ai_context.MAX_CHARS)
 
     def setup_ai_project(self):
+        """تابعِ کمکیِ آزمون: آماده‌سازیِ «ai project»"""
         p = self.project('aip%d' % Project.objects.count())
         pg = Page.objects.create(project=p, title='ص', slug='x', kind='static', body_html='<main><p>قدیمی</p></main>', css='.keep{a:b}')
         return p, pg
 
     def fake_ai(self, seen):
+        """تابعِ کمکیِ آزمون: تابعِ «fake ai»"""
         hero = '<section class="nb-section nbc nbc-hero-center-glow"><div class="nb-wrap"><h1>تازه</h1></div></section>'
 
         def fn(payload):
+            """تابعِ کمکیِ آزمون: تابعِ «fn»"""
             seen.append(payload)
             return {'summary': 'ok', 'body_html': hero, 'css': '.keep{a:b}', 'header': '', 'footer': '', 'theme_css': ':root{--x:1}'}
         return fn
 
     def test_ai_page_gets_style_and_small_component_set_and_css_attached(self):
+        """آزمون: «ai page gets style and small component set and css attached»"""
         p, pg = self.setup_ai_project()
         seen = []
         systems = []
 
         class Rec(MockProvider):
+            """کلاسِ «Rec»
+
+            متدها: complete.
+            """
             def complete(self, system, user, json_mode=True):
+                """تابعِ کمکیِ آزمون: تکمیل (متدِ «complete»)"""
                 systems.append(system)
                 return super().complete(system, user, json_mode)
 
@@ -685,6 +773,7 @@ class AiContextTests(Base):
         self.assertIn('.keep{a:b}', ch['page_css'].new_content)
 
     def test_without_design_the_ai_request_is_unchanged(self):
+        """آزمون: «without design the ai request is unchanged»"""
         p, pg = self.setup_ai_project()
         seen = []
         with mock.patch('apps.ai_engine.services.get_provider', return_value=MockProvider(self.fake_ai(seen))):
@@ -695,6 +784,7 @@ class AiContextTests(Base):
         self.assertFalse(prop.changes.filter(target='page_css').exists(), 'بی‌سبک CSSِ صفحه دست نمی‌خورد')
 
     def test_ai_shell_gets_style_tokens_only_and_palette_is_applied(self):
+        """آزمون: «ai shell gets style tokens only and palette is applied»"""
         p, pg = self.setup_ai_project()
         seen = []
         with mock.patch('apps.ai_engine.services.get_provider', return_value=MockProvider(self.fake_ai(seen))):
@@ -707,6 +797,7 @@ class AiContextTests(Base):
         self.assertIn('--brand: #d4af37', css)
 
     def test_edit_page_with_design_and_api_params(self):
+        """آزمون: «edit page with design and api params»"""
         p, pg = self.setup_ai_project()
         seen = []
         with mock.patch('apps.ai_engine.services.get_provider', return_value=MockProvider(self.fake_ai(seen))), \
@@ -724,12 +815,14 @@ class PublishStyledSiteTests(Base):
     """انتشارِ واقعی: سبک و قطعه‌ها تا فایل‌های سایتِ تولیدشده و اجرای آن می‌رسند."""
 
     def run_site(self, p, script):
+        """تابعِ کمکیِ آزمون: اجرایِ «site»"""
         from apps.code_generation import services
         r = services._run(p, ['manage.py', 'shell', '-c', script], 120)
         self.assertEqual(r.returncode, 0, r.stderr[-2000:])
         return r.stdout
 
     def test_styled_site_with_components_end_to_end(self):
+        """آزمون: «styled site with components end to end»"""
         p = self.project('stz1')
         page = Page.objects.get(pk=self.c.post(API % p.slug + 'pages/', {'starter': 'home', 'title': 'خانه', 'setup_chrome': False}, format='json').json()['page']['id'])
         theme = S.apply_to_theme(T.default_theme(p), 'glassmorphism')
@@ -781,6 +874,7 @@ class ChagherDraftTests(Base):
     """پیش‌نویسِ صفحهٔ فرودِ چغر: فقط از واقعیت‌های برند، با هر ۱۴ سبک بی‌خطا، و فقط پیش‌نویس."""
 
     def test_draft_renders_with_every_style_without_warnings(self):
+        """آزمون: «draft renders with every style without warnings»"""
         from apps.projects.builder import chagher_draft as D
         for style in S.ORDER:
             parts = D.build(style)
@@ -808,11 +902,13 @@ class ChagherDraftTests(Base):
             self.assertEqual(html.count('<h1'), 1)
 
     def test_draft_uses_only_brand_facts(self):
+        """آزمون: «draft uses only brand facts»"""
         from apps.projects.builder import chagher_draft as D
         parts = D.build()
         texts = []
 
         def walk(v):
+            """تابعِ کمکیِ آزمون: تابعِ «walk»"""
             if isinstance(v, str):
                 texts.append(v)
             elif isinstance(v, dict):
@@ -837,6 +933,7 @@ class ChagherDraftTests(Base):
         self.assertEqual(parts['theme']['colors']['primary'], D.BRAND['primary'].lower())
 
     def test_each_draft_name_tells_the_style(self):
+        """آزمون: «each draft name tells the style»"""
         from apps.projects.builder import chagher_draft as D
         a, _ = D.create_draft('chg-a', 'bento-grid')
         b, _ = D.create_draft('chg-b', 'aurora')
@@ -844,6 +941,7 @@ class ChagherDraftTests(Base):
         self.assertIn(S.STYLES['aurora']['label'], b.name)
 
     def test_create_draft_is_draft_only_and_idempotent(self):
+        """آزمون: «create draft is draft only and idempotent»"""
         from apps.projects.builder import chagher_draft as D
         p, created = D.create_draft('chg-test')
         self.assertTrue(created)
@@ -869,6 +967,7 @@ class ChagherDraftTests(Base):
         self.assertIn('nbc-footer-columns', cv['footer'])
 
     def test_management_command_writes_preview_and_fonts(self):
+        """آزمون: «management command writes preview and fonts»"""
         import tempfile
         from django.core.management import call_command
         out = os.path.join(tempfile.mkdtemp(prefix='chg-'), 'draft.html')
@@ -887,22 +986,32 @@ class SelfTestModuleTests(Base):
     """آزمونِ خودکارِ سرورِ پردازش برای ویژگی: ثبت‌شده، بسته‌اش کوچک، و سنجشش درست قضاوت می‌کند."""
 
     class FakeCtx:
+        """کلاسِ «FakeCtx»
+
+        متدها: installed_ollama, read_json, meta.
+        """
         def __init__(self, response):
+            """سازنده: مقداردهیِ اولیهٔ شیء"""
             self.response = response
 
         def installed_ollama(self):
+            """تابعِ کمکیِ آزمون: تابعِ «installed ollama»"""
             return ['qwen3:8b', 'qwq:32b']
 
         def read_json(self, job, name):
+            """تابعِ کمکیِ آزمون: خواندنِ «json»"""
             return {'response': self.response} if self.response is not None else None
 
         def meta(self, job):
+            """تابعِ کمکیِ آزمون: تابعِ «meta»"""
             return {'device': 'cuda'}
 
     class FakeJob:
+        """کلاسِ «FakeJob»"""
         payload = {'model': 'qwen3:8b'}
 
     def test_registered_and_spec_is_small(self):
+        """آزمون: «registered and spec is small»"""
         from apps.compute import selftests as ST
         reg = ST.load_all(force=True)
         self.assertIn('site_styles_ai', reg)
@@ -918,11 +1027,13 @@ class SelfTestModuleTests(Base):
         self.assertNotIn('"key":"price_three_tier"', spec.payload['prompt'])
 
     def test_virtual_render_check_passes(self):
+        """آزمون: «virtual render check passes»"""
         from apps.compute import selftests as ST
         v = ST.load_all()['site_styles_render'].virtual(self.FakeCtx(''))
         self.assertTrue(v.ok, v.detail)
 
     def test_check_judges_the_model_answer(self):
+        """آزمون: «check judges the model answer»"""
         from apps.compute import selftests as ST
         t = ST.load_all()['site_styles_ai']
         good = ('<section class="nb-section nbc nbc-hero-center-glow"><div class="nb-wrap"><h1>با چغر چغرتر شو</h1>'
@@ -938,6 +1049,7 @@ class RepoLayoutTests(SimpleTestCase):
     (مجوزها و دادهٔ سبک‌ها بی‌صدا گم می‌شدند). داده‌های سایت‌ساز در dataset/ هستند."""
 
     def test_builder_has_no_folder_the_repo_ignores(self):
+        """آزمون: «builder has no folder the repo ignores»"""
         root = os.path.join(HERE, 'builder')
         bad = []
         for dirpath, dirnames, _files in os.walk(root):
@@ -946,6 +1058,7 @@ class RepoLayoutTests(SimpleTestCase):
         self.assertEqual(bad, [], 'این پوشه‌ها به مخزن نمی‌روند؛ اسمشان را عوض کن')
 
     def test_license_and_data_files_exist_where_the_code_reads_them(self):
+        """آزمون: «license and data files exist where the code reads them»"""
         for rel in ('styles/dataset/uiux/index.json', 'styles/dataset/uiux/styles.json', 'styles/dataset/LICENSE-ui-ux-pro-max-skill.txt',
                     'components/dataset/sources_checked.json', 'components/dataset/LICENSE-magicui.txt'):
             self.assertTrue(os.path.isfile(os.path.join(HERE, 'builder', rel)), rel)

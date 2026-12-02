@@ -1,4 +1,6 @@
-"""Stock held, stock sold, stock given back.
+"""موجودی: رزرو، فروخته‌شده و برگشتِ موجودی.
+
+Stock held, stock sold, stock given back.
 
 Until this module existed `stock_quantity` was only ever *read*: the agent
 refused to sell what the shop did not have, and then never wrote the sale

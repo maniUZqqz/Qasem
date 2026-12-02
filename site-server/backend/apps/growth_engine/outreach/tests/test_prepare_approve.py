@@ -16,6 +16,7 @@ from .helpers import IDENTITY, Site, approved_item, configure, make_campaign, ma
 
 
 def prepare(campaign, site, user=None):
+    """تابعِ کمکیِ آزمون: آماده‌سازی (متدِ «prepare»)"""
     job = preparing.create_prepare_job(campaign, user)
     with use_site(site):
         status = preparing.run_prepare(job.pk)
@@ -24,17 +25,21 @@ def prepare(campaign, site, user=None):
 
 
 def add(campaign, host, **kw):
+    """تابعِ کمکیِ آزمون: افزودن (متدِ «add»)"""
     lead = make_lead(host, **kw)
     return campaigns.add_leads(campaign, [lead.pk]).added[0]
 
 
 class PrepareTests(NoNetworkMixin, TestCase):
+    """مجموعه آزمون‌های «PrepareTests» (9 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         configure()
         self.campaign = make_campaign()
 
     def test_a_good_form_becomes_ready_with_the_exact_dry_run(self):
+        """آزمون: «a good form becomes ready with the exact dry run»"""
         site = Site().shop("shop-a.ir")
         item = add(self.campaign, "shop-a.ir")
         job, status = prepare(self.campaign, site)
@@ -54,15 +59,18 @@ class PrepareTests(NoNetworkMixin, TestCase):
         self.assertEqual((job.status, job.processed_items), ("completed", 1))
 
     def test_each_kind_of_problem_makes_the_item_a_manual_one_with_a_reason(self):
+        """آزمون: «each kind of problem makes the item a manual one with a reason»"""
         cases = {}
 
         def case(host, expected, build):
+            """تابعِ کمکیِ آزمون: تابعِ «case»"""
             site = Site()
             site.robots(host)
             build(site, host)
             cases[host] = (site, expected)
 
         def form(fixture):
+            """تابعِ کمکیِ آزمون: تابعِ «form»"""
             return lambda site, host: site.form_page(host, fixture=fixture)
 
         case("cap.ir", "captcha", form("contact_captcha.html"))
@@ -93,6 +101,7 @@ class PrepareTests(NoNetworkMixin, TestCase):
                 self.assertEqual((job.status, job.items_blocked), ("completed", 1))
 
     def test_a_suppressed_lead_is_skipped_at_prepare(self):
+        """آزمون: «a suppressed lead is skipped at prepare»"""
         site = Site().shop("shop-a.ir")
         item = add(self.campaign, "shop-a.ir")
         suppression.suppress_lead(item.lead, "opt_out", "", None)
@@ -102,6 +111,7 @@ class PrepareTests(NoNetworkMixin, TestCase):
         self.assertEqual(site.requests, [], "a do-not-contact lead's site is not even visited")
 
     def test_the_message_follows_identity_changes_unless_the_text_was_edited(self):
+        """آزمون: «the message follows identity changes unless the text was edited»"""
         site = Site().shop("a.ir").shop("b.ir")
         a, b = add(self.campaign, "a.ir"), add(self.campaign, "b.ir")
         items.edit_item(b, text=b.rendered_text + "\nپی‌نوشتِ دستی", actor=None)
@@ -113,6 +123,7 @@ class PrepareTests(NoNetworkMixin, TestCase):
         self.assertIn("پی‌نوشتِ دستی", b.rendered_text)
 
     def test_retryable_reasons_are_prepared_again_but_hard_ones_are_not(self):
+        """آزمون: «retryable reasons are prepared again but hard ones are not»"""
         site = Site().robots("gone.ir").robots("cap.ir").form_page("cap.ir", fixture="contact_captcha.html")
         gone, cap = add(self.campaign, "gone.ir"), add(self.campaign, "cap.ir")
         prepare(self.campaign, site)
@@ -128,12 +139,14 @@ class PrepareTests(NoNetworkMixin, TestCase):
         self.assertEqual(ctx.exception.code, "nothing_to_prepare")
 
     def test_one_broken_item_does_not_stop_the_job(self):
+        """آزمون: «one broken item does not stop the job»"""
         site = Site().shop("a.ir").shop("b.ir")
         a, b = add(self.campaign, "a.ir"), add(self.campaign, "b.ir")
         real = preparing.analyse
         calls = {"n": 0}
 
         def flaky(*args, **kwargs):
+            """تابعِ کمکیِ آزمون: تابعِ «flaky»"""
             calls["n"] += 1
             if calls["n"] == 1:
                 raise ValueError("boom")
@@ -146,6 +159,7 @@ class PrepareTests(NoNetworkMixin, TestCase):
         self.assertEqual(job.items_failed, 1)
 
     def test_cancel_before_it_starts_and_manual_campaigns(self):
+        """آزمون: «cancel before it starts and manual campaigns»"""
         add(self.campaign, "a.ir")
         job = preparing.create_prepare_job(self.campaign)
         from apps.growth_engine.outreach.services import sending
@@ -157,11 +171,13 @@ class PrepareTests(NoNetworkMixin, TestCase):
         self.assertEqual(ctx.exception.code, "manual_campaign")
 
     def test_a_running_prepare_job_is_not_duplicated(self):
+        """آزمون: «a running prepare job is not duplicated»"""
         add(self.campaign, "a.ir")
         job = preparing.create_prepare_job(self.campaign)
         self.assertEqual(preparing.create_prepare_job(self.campaign).pk, job.pk)
 
     def test_resume_continues_after_the_cursor(self):
+        """آزمون: «resume continues after the cursor»"""
         site = Site().shop("a.ir").shop("b.ir").shop("c.ir")
         for host in ("a.ir", "b.ir", "c.ir"):
             add(self.campaign, host)
@@ -170,9 +186,11 @@ class PrepareTests(NoNetworkMixin, TestCase):
         calls = {"n": 0}
 
         class Killed(BaseException):
+            """استثناءِ «Killed»"""
             pass
 
         def die_on_second(*args, **kwargs):
+            """تابعِ کمکیِ آزمون: تابعِ «die on second»"""
             calls["n"] += 1
             if calls["n"] == 2:
                 raise Killed()
@@ -189,7 +207,9 @@ class PrepareTests(NoNetworkMixin, TestCase):
 
 
 class ApprovalTests(NoNetworkMixin, TestCase):
+    """مجموعه آزمون‌های «ApprovalTests» (8 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         configure()
         self.staff = make_staff()
@@ -197,6 +217,7 @@ class ApprovalTests(NoNetworkMixin, TestCase):
         self.site = Site().shop("shop-a.ir")
 
     def test_approving_creates_an_immutable_record_bound_to_the_exact_form(self):
+        """آزمون: «approving creates an immutable record bound to the exact form»"""
         item = ready_item(self.site, self.campaign)
         result = approval.approve_items(self.campaign, item_ids=[item.pk], actor=self.staff)
         self.assertEqual(result, {"approved": 1, "refused": []})
@@ -211,6 +232,7 @@ class ApprovalTests(NoNetworkMixin, TestCase):
             record.save()
 
     def test_only_ready_items_can_be_approved(self):
+        """آزمون: «only ready items can be approved»"""
         pending = add(self.campaign, "p.ir")
         manual = add(self.campaign, "m.ir")
         OutreachItem.objects.filter(pk=manual.pk).update(status=ItemStatus.NEEDS_MANUAL)
@@ -219,6 +241,7 @@ class ApprovalTests(NoNetworkMixin, TestCase):
         self.assertEqual(sorted((r["item_id"], r["code"]) for r in result["refused"]), sorted([(pending.pk, "not_ready"), (manual.pk, "not_ready"), (999999, "not_found")]))
 
     def test_all_ready(self):
+        """آزمون: «all ready»"""
         a = ready_item(self.site, self.campaign, "shop-a.ir")
         self.site.shop("shop-b.ir")
         b = ready_item(self.site, self.campaign, "shop-b.ir")
@@ -228,6 +251,7 @@ class ApprovalTests(NoNetworkMixin, TestCase):
         self.assertEqual(sorted(OutreachItem.objects.filter(status="approved").values_list("pk", flat=True)), sorted([a.pk, b.pk]))
 
     def test_the_guard_refuses_what_must_not_be_approved(self):
+        """آزمون: «the guard refuses what must not be approved»"""
         item = ready_item(self.site, self.campaign)
         cases = [
             ("sending_disabled", lambda: configure(sending_enabled=False)),
@@ -247,6 +271,7 @@ class ApprovalTests(NoNetworkMixin, TestCase):
         self.assertEqual(ApprovalRecord.objects.count(), 0)
 
     def test_duplicates_and_closed_campaigns_cannot_be_approved(self):
+        """آزمون: «duplicates and closed campaigns cannot be approved»"""
         item = ready_item(self.site, self.campaign)
         other = make_campaign(self.campaign.template, name="x")
         OutreachItem.objects.create(campaign=other, lead=item.lead, status=ItemStatus.FAILED, domain="")
@@ -256,6 +281,7 @@ class ApprovalTests(NoNetworkMixin, TestCase):
         self.assertEqual(approval.approve_items(Campaign.objects.get(pk=self.campaign.pk), item_ids=[item.pk])["refused"][0]["code"], "campaign_closed")
 
     def test_an_item_whose_form_is_not_eligible_is_refused_even_if_forced_to_ready(self):
+        """آزمون: «an item whose form is not eligible is refused even if forced to ready»"""
         item = add(self.campaign, "cap.ir")
         site = Site().robots("cap.ir").form_page("cap.ir", fixture="contact_captcha.html")
         prepare(self.campaign, site)
@@ -265,12 +291,14 @@ class ApprovalTests(NoNetworkMixin, TestCase):
         self.assertIn("کپچا", refused["text"])
 
     def test_a_manual_campaign_never_approves(self):
+        """آزمون: «a manual campaign never approves»"""
         manual = make_campaign(mode="manual", name="m")
         item = add(manual, "mm.ir")
         OutreachItem.objects.filter(pk=item.pk).update(status=ItemStatus.READY, plan=FormPlan(verdict="eligible", action_url="https://mm.ir/x").to_dict())
         self.assertEqual(approval.approve_items(manual, item_ids=[item.pk])["refused"][0]["code"], "manual_campaign")
 
     def test_revoke_returns_to_ready(self):
+        """آزمون: «revoke returns to ready»"""
         item = approved_item(self.site, self.campaign, staff=self.staff)
         self.assertEqual(approval.revoke_items(self.campaign, [item.pk], self.staff), 1)
         item.refresh_from_db()
@@ -279,7 +307,9 @@ class ApprovalTests(NoNetworkMixin, TestCase):
 
 
 class InvalidationTests(NoNetworkMixin, TestCase):
+    """مجموعه آزمون‌های «InvalidationTests» (8 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         configure()
         self.staff = make_staff()
@@ -288,6 +318,7 @@ class InvalidationTests(NoNetworkMixin, TestCase):
         self.item = approved_item(self.site, self.campaign, staff=self.staff)
 
     def assertVoid(self, item):
+        """تابعِ کمکیِ آزمون: تأییدِ «void»"""
         Campaign.objects.filter(pk=item.campaign_id).update(status="active")
         item = OutreachItem.objects.select_related("lead", "campaign", "campaign__template", "approved_record").get(pk=item.pk)
         self.assertEqual((item.status, item.approved_record), ("ready", None))
@@ -295,6 +326,7 @@ class InvalidationTests(NoNetworkMixin, TestCase):
         self.assertTrue(AuditEntry.objects.filter(kind="approval", summary__contains="باطل").exists())
 
     def test_editing_the_message_voids_the_approval(self):
+        """آزمون: «editing the message voids the approval»"""
         items.edit_item(self.item, text=self.item.rendered_text.replace("سلام", "درود"), actor=self.staff)
         self.assertVoid(self.item)
         self.assertEqual(ApprovalRecord.objects.filter(item=self.item).count(), 1)
@@ -303,16 +335,19 @@ class InvalidationTests(NoNetworkMixin, TestCase):
         self.assertIsNone(item_json(OutreachItem.objects.select_related("lead", "approved_record").get(pk=self.item.pk))["approval"])
 
     def test_editing_the_subject_voids_it(self):
+        """آزمون: «editing the subject voids it»"""
         items.edit_item(self.item, subject="موضوع دیگر", actor=self.staff)
         self.assertVoid(self.item)
 
     def test_a_changed_target_voids_it(self):
+        """آزمون: «a changed target voids it»"""
         self.item.target_url = "https://shop-a.ir/another-contact-page"
         self.item.save()
         self.assertTrue(items.refresh_fingerprint(self.item, self.staff, "آدرس عوض شد"))
         self.assertVoid(self.item)
 
     def test_rerender_after_a_settings_change_voids_it(self):
+        """آزمون: «rerender after a settings change voids it»"""
         configure(opt_out_line="برای لغو، همین پیام را پاسخ دهید «لغو».")
         items.rerender_item(self.item, self.staff)
         self.assertVoid(self.item)
@@ -321,6 +356,7 @@ class InvalidationTests(NoNetworkMixin, TestCase):
         self.assertIn("برای لغو", self.item.rendered_text)
 
     def test_the_opt_out_line_cannot_be_edited_away(self):
+        """آزمون: «the opt out line cannot be edited away»"""
         with self.assertRaises(ValidationFailed) as ctx:
             items.edit_item(self.item, text="فقط یک جملهٔ کوتاه", actor=self.staff)
         self.assertEqual(ctx.exception.errors[0]["code"], "opt_out_missing")
@@ -328,11 +364,13 @@ class InvalidationTests(NoNetworkMixin, TestCase):
         self.assertEqual(self.item.status, "approved")  # nothing changed
 
     def test_an_edit_that_changes_nothing_keeps_the_approval(self):
+        """آزمون: «an edit that changes nothing keeps the approval»"""
         items.edit_item(self.item, text=self.item.rendered_text, actor=self.staff)
         self.item.refresh_from_db()
         self.assertEqual(self.item.status, "approved")
 
     def test_other_validation_and_final_items(self):
+        """آزمون: «other validation and final items»"""
         for bad in ("", "x" * 6000):
             with self.assertRaises(ValidationFailed):
                 items.edit_item(self.item, text=bad)
@@ -342,6 +380,7 @@ class InvalidationTests(NoNetworkMixin, TestCase):
             items.edit_item(self.item, text=self.item.rendered_text + " x")
 
     def test_the_fingerprint_ignores_hidden_values_but_not_the_form_shape(self):
+        """آزمون: «the fingerprint ignores hidden values but not the form shape»"""
         before = self.item.fingerprint
         self.site.token = "TOKEN-9"
         with use_site(self.site):

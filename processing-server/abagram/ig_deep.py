@@ -1,4 +1,6 @@
-"""Reading what lies under a post (its comments and the people who liked it) with the signed-in browser. A mixin for
+"""خواندنِ زیرِ پست (نظرها و لایک‌کننده‌ها) با مرورگرِ واردشده؛ mixin برای LoginJob.
+
+Reading what lies under a post (its comments and the people who liked it) with the signed-in browser. A mixin for
 LoginJob like ig_reader: it works through the job's browser, log and steps. One page per post, a few scrolls, one click."""
 import asyncio
 import math
@@ -19,7 +21,12 @@ WAIT_FOR_REPLY = 7         # seconds to wait for what a scroll or a click asked 
 
 
 class DeepReader:
+    """خواندنِ عمیقِ پست‌ها (جزئیات، نظرها، لایک‌کننده‌ها) در LoginJob.
+
+    متدها: _reset_deep, _grab_deep, _details, _read_post, _scroll_comments, _read_likers.
+    """
     def _reset_deep(self):
+        """بازنشانیِ «deep»"""
         self._pages, self._likers = [], []   # the next pages of comments and the likers reply of the post being read
 
     async def _grab_deep(self, resp):
@@ -76,6 +83,13 @@ class DeepReader:
         self.state = "success"
 
     async def _read_post(self, post, entry, limits, i, n):
+        """یک پست را کامل می‌خواند: لایک‌کننده‌ها و نظرها با اسکرول؛ شکست ⇒ Fail.
+
+        ورودی: post, entry, limits, i, n.
+        خطا: Fail.
+        فراخوانی می‌کند: self._read_likers, self._scroll_comments.
+        فراخوانی‌شده از: متدهای همین کلاس: _details.
+        """
         code, budget = post["code"], Budget(DATA)
         self._pages.clear()
         self._likers.clear()

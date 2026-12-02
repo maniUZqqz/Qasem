@@ -1,4 +1,6 @@
-"""How the crawler talks to the web: polite, cached, budgeted.
+"""شیوهٔ ارتباطِ خزنده با وب: مؤدبانه، کش‌دار و بودجه‌دار.
+
+How the crawler talks to the web: polite, cached, budgeted.
 
 Everything goes through the Growth Engine's ``SafeFetcher`` (SSRF guard, robots.txt, per-host spacing, retries, size cap, an honest
 User-Agent). This module adds what a long crawl needs on top:
@@ -48,6 +50,10 @@ class BudgetExceeded(Exception):
     """A budget (requests / bytes / seconds) is used up: stop fetching, finish with what there is."""
 
     def __init__(self, reason: str, message: str):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: reason, message.
+        """
         super().__init__(message)
         self.reason = reason
         self.message = message
@@ -55,6 +61,10 @@ class BudgetExceeded(Exception):
 
 @dataclass
 class Budget:
+    """ساختارِ دادهٔ «Budget» (dataclass)
+
+    متدها: from_spec, seconds, check, snapshot.
+    """
     max_requests: int = 600
     max_bytes: int = 80_000_000
     max_seconds: int = 1500
@@ -67,6 +77,10 @@ class Budget:
 
     @classmethod
     def from_spec(cls, spec: Mapping | None, *, used: Mapping | None = None) -> "Budget":
+        """تابعِ «from spec»
+
+        ورودی: spec, used=None؛ خروجی: 'Budget'.
+        """
         spec = spec or {}
         budget = cls(
             max_requests=int(spec.get("max_requests") or 600), max_bytes=int(spec.get("max_bytes") or 80_000_000),
@@ -80,9 +94,18 @@ class Budget:
 
     @property
     def seconds(self) -> float:
+        """ویژگیِ محاسبه‌شدهٔ «seconds» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: float.
+        """
         return time.monotonic() - self.started
 
     def check(self) -> None:
+        """بررسی (متدِ «check»)
+
+        خروجی: None.
+        خطا: BudgetExceeded.
+        """
         if self.requests >= self.max_requests:
             raise BudgetExceeded("requests", f"سقفِ تعدادِ درخواست‌ها ({self.max_requests}) پر شد.")
         if self.bytes >= self.max_bytes:
@@ -91,6 +114,10 @@ class Budget:
             raise BudgetExceeded("seconds", f"سقفِ زمانِ اجرا ({self.max_seconds // 60} دقیقه) پر شد.")
 
     def snapshot(self) -> dict:
+        """تابعِ «snapshot»
+
+        خروجی: dict.
+        """
         return {"requests": self.requests, "bytes": self.bytes, "cache_hits": self.cache_hits, "failures": self.failures,
                 "seconds": int(self.seconds), "per_host": dict(sorted(self.per_host.items(), key=lambda kv: -kv[1])[:30])}
 
@@ -99,15 +126,30 @@ class CrawlFetcher(sh.SafeFetcher):
     """``SafeFetcher`` with a configurable read timeout and a per-run minimum delay between two requests to one host."""
 
     def __init__(self, *, read_timeout: float | None = None, domain_delay: float | None = None, **kwargs):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: read_timeout=None, domain_delay=None, **kwargs.
+        """
         super().__init__(**kwargs)
         self.read_timeout = read_timeout
         self.domain_delay = domain_delay
 
     def _timeout(self) -> httpx.Timeout:
+        """تابعِ «timeout» — یادداشتِ کد: the direct client AND the clients bound to a proxy (egress) share
+        this read timeout
+
+        خروجی: httpx.Timeout.
+        اثر جانبی: درخواستِ شبکه (HTTP).
+        """
         # the direct client AND the clients bound to a proxy (egress) share this read timeout
         return httpx.Timeout(self.read_timeout or conf.get("HTTP_READ_TIMEOUT"), connect=conf.get("HTTP_CONNECT_TIMEOUT"))
 
     def _get_with_retries(self, target, *, html_only, max_bytes, extra_headers=None, delay=None, retries=None, backoff=None):
+        """دریافتِ «with retries»
+
+        ورودی: target, html_only, max_bytes, extra_headers=None, delay=None, retries=None, backoff=None؛
+        خروجی: super()._get_with_retries(…).
+        """
         return super()._get_with_retries(
             target, html_only=html_only, max_bytes=max_bytes, extra_headers=extra_headers,
             delay=self.domain_delay if delay is None else delay, retries=retries, backoff=backoff,
@@ -118,16 +160,31 @@ class CrawlFetcher(sh.SafeFetcher):
 
 
 def cache_dir() -> Path:
+    """کش‌کردنِ «dir»
+
+    خروجی: Path.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    """
     path = Path(getattr(settings, "NM_DATA_DIR", Path(settings.BASE_DIR) / "data")) / "crawl_cache"
     path.mkdir(parents=True, exist_ok=True)
     return path
 
 
 def _key(method: str, url: str) -> str:
+    """تابعِ «key»
+
+    ورودی: method, url؛ خروجی: str.
+    """
     return hashlib.sha1(f"{method}\n{url}".encode()).hexdigest()
 
 
 def cache_get(method: str, url: str) -> sh.FetchResult | None:
+    """کش‌کردنِ «get»
+
+    ورودی: method, url؛ خروجی: sh.FetchResult | None.
+    مدل‌ها ⇐ خواندن: FetchCache.
+    فراخوانی می‌کند: _key.
+    """
     row = FetchCache.objects.filter(url_key=_key(method, url), expires_at__gt=timezone.now()).first()
     if row is None:
         return None
@@ -145,6 +202,13 @@ def cache_get(method: str, url: str) -> sh.FetchResult | None:
 
 
 def cache_put(method: str, url: str, result: sh.FetchResult, ttl_hours: float) -> None:
+    """نتیجهٔ یک واکشی را برای مدتِ ttl در کشِ دیتابیس/دیسک می‌گذارد.
+
+    ورودی: method, url, result, ttl_hours؛ خروجی: None.
+    مدل‌ها ⇐ نوشتن: FetchCache.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه، نوشتن در دیتابیس.
+    فراخوانی می‌کند: _key, cache_dir.
+    """
     if result.outcome != sh.OK or result.status != 200 or not result.text or len(result.text) > CACHE_BODY_LIMIT:  # a «202 anomaly / bot check» page is not an answer to keep
         return
     key = _key(method, url)
@@ -186,6 +250,11 @@ def purge_cache(max_bytes: int = MAX_CACHE_BYTES) -> dict:
 
 
 def _drop(row: FetchCache) -> None:
+    """حذف (متدِ «drop»)
+
+    ورودی: row؛ خروجی: None.
+    اثر جانبی: نوشتن در دیتابیس، نوشتن/تغییرِ فایل یا پوشه.
+    """
     try:
         if row.path and os.path.exists(row.path):
             os.remove(row.path)
@@ -210,6 +279,10 @@ class WebClient:
         log: Callable[[str, str], None] | None = None,
         heartbeat: Callable[[], None] | None = None,
     ):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: fetcher, budget, stop=None, use_cache=True, log=None, heartbeat=None.
+        """
         self.fetcher = fetcher
         self.budget = budget
         self.stop = stop or (lambda: False)
@@ -220,6 +293,12 @@ class WebClient:
 
     # -- internals
     def _gate(self) -> None:
+        """تابعِ «gate» — یادداشتِ کد: -- internals
+
+        خروجی: None.
+        خطا: BudgetExceeded.
+        فراخوانی‌شده از: متدهای همین کلاس: page, api.
+        """
         if self.heartbeat is not None and time.monotonic() - self._beat_at > 15.0:
             self._beat_at = time.monotonic()
             try:
@@ -231,6 +310,11 @@ class WebClient:
         self.budget.check()
 
     def _account(self, url: str, result: sh.FetchResult, *, cached: bool) -> None:
+        """تابعِ «account»
+
+        ورودی: url, result, cached؛ خروجی: None.
+        فراخوانی‌شده از: متدهای همین کلاس: page, api.
+        """
         if cached:
             self.budget.cache_hits += 1
             return
@@ -278,6 +362,10 @@ class WebClient:
         return result
 
     def close(self) -> None:
+        """بستن (متدِ «close»)
+
+        خروجی: None.
+        """
         self.fetcher.close()
 
 

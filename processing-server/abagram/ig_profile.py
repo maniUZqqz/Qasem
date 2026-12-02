@@ -1,4 +1,6 @@
-"""What a profile is: its numbers and text read from the page, from Instagram's own API replies and from
+"""پروفایل چیست: عددها و متنِ آن از صفحه، پاسخ‌های API اینستاگرام و متای صفحه ادغام می‌شود.
+
+What a profile is: its numbers and text read from the page, from Instagram's own API replies and from
 the page's meta tags; merged into one record; saved on disk. No browser in here."""
 import json
 import os
@@ -107,6 +109,11 @@ def pick(node, *paths):
 
 
 def as_int(v):
+    """تبدیل به «int»
+
+    ورودی: v؛ خروجی: int(…) | None.
+    فراخوانی‌شده از: همین فایل: more_of, from_node؛ فایل‌های دیگر: processing/abagram/ig_people.py.
+    """
     if isinstance(v, bool):
         return None
     if isinstance(v, (int, float)):
@@ -115,10 +122,22 @@ def as_int(v):
 
 
 def as_bool(v):
+    """تبدیل به «bool»
+
+    ورودی: v؛ خروجی: v.
+    فراخوانی‌شده از: همین فایل: relation_of, from_node؛ فایل‌های دیگر:
+    processing/abagram/ig_people.py.
+    """
     return v if isinstance(v, bool) else None
 
 
 def links_of(node):
+    """تابعِ «links of»
+
+    ورودی: node؛ خروجی: مقدار.
+    فراخوانی می‌کند: unwrap_link, pick.
+    فراخوانی‌شده از: همین فایل: from_node.
+    """
     found = []
     for item in pick(node, "bio_links") or []:
         url = unwrap_link((item or {}).get("url") or (item or {}).get("lynx_url")) if isinstance(item, dict) else None
@@ -131,6 +150,12 @@ def links_of(node):
 
 
 def relation_of(node):
+    """تابعِ «relation of»
+
+    ورودی: node؛ خروجی: dict | None | None.
+    فراخوانی می‌کند: pick, as_bool.
+    فراخوانی‌شده از: همین فایل: from_node.
+    """
     fs = pick(node, "friendship_status")
     if not isinstance(fs, dict):
         return None
@@ -416,6 +441,12 @@ def read_json(path, default=None, backup=False):
 
 
 def age_seconds(rec, now=None):
+    """تابعِ «age seconds»
+
+    ورودی: rec, now=None؛ خروجی: max(…) | None.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/abagram/ig_reader.py, processing/abagram/ig_store.py,
+    processing/abagram/ig_trend.py.
+    """
     try:
         then = datetime.fromisoformat(rec["fetched_at"])
     except (KeyError, ValueError, TypeError):
@@ -428,12 +459,26 @@ class Store:
     username like 'con' from being a reserved device name on Windows."""
 
     def __init__(self, root):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: root.
+        """
         self.dir = Path(root) / "profiles"
 
     def _file(self, username, ext):
+        """تابعِ «file»
+
+        ورودی: username, ext؛ خروجی: مقدار.
+        فراخوانی‌شده از: متدهای همین کلاس: load, save, avatar.
+        """
         return self.dir / f"p_{username.lower()}.{ext}"
 
     def load(self, username):
+        """بارگذاری (متدِ «load»)
+
+        ورودی: username؛ خروجی: None | json.loads(…).
+        فراخوانی می‌کند: self._file.
+        """
         try:
             return json.loads(self._file(username, "json").read_text("utf-8"))
         except (OSError, ValueError):

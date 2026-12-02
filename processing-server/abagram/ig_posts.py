@@ -1,4 +1,6 @@
-"""Posts: what Instagram's own replies say about a person's posts. Pure functions, no browser."""
+"""پست‌ها: آنچه پاسخ‌های اینستاگرام دربارهٔ پست‌های یک نفر می‌گوید (توابعِ خالص).
+
+Posts: what Instagram's own replies say about a person's posts. Pure functions, no browser."""
 import re
 from datetime import datetime, timezone
 
@@ -12,6 +14,11 @@ COUNT_KEYS = ("view_count", "play_count", "ig_play_count", "fb_play_count")
 
 
 def owned_by(node, want, user_id):
+    """تابعِ «owned by»
+
+    ورودی: node, want, user_id؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: media_nodes.
+    """
     for key in ("user", "owner"):
         who = node.get(key)
         if isinstance(who, dict):
@@ -83,6 +90,10 @@ def tagged_of(node):
 
 
 def music_of(node):
+    """تابعِ «music of»
+
+    ورودی: node؛ خروجی: None | dict(kind, title, artist).
+    """
     clip = node.get("clips_metadata")
     if not isinstance(clip, dict):
         return None
@@ -96,6 +107,11 @@ def music_of(node):
 
 
 def location_of(node):
+    """تابعِ «location of»
+
+    ورودی: node؛ خروجی: dict(name, id, city, address, lat, lng) | None.
+    فراخوانی‌شده از: همین فایل: post_from_node.
+    """
     loc = node.get("location")
     if not isinstance(loc, dict):
         return None
@@ -120,6 +136,10 @@ def unique(items):
 
 
 def count_of(value):
+    """شمارشِ «of»
+
+    ورودی: value؛ خروجی: value.
+    """
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 

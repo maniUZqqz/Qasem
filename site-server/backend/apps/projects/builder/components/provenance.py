@@ -53,6 +53,11 @@ PATTERN_REF = {
 
 
 def original(cat):
+    """تابعِ «original»
+
+    ورودی: cat؛ خروجی: dict(origin, library, author, license, source_url, pattern_ref, note).
+    فراخوانی‌شده از: همین فایل: src_of؛ آزمون‌ها.
+    """
     return {'origin': 'original', 'library': '', 'author': 'سایت‌ساز NM', 'license': 'طراحیِ خودمان (بی‌کدِ شخصِ ثالث)',
             'source_url': '', 'pattern_ref': PATTERN_REF.get(cat, ''), 'note': 'الگوی رایجِ صفحهٔ فرود؛ نوشتهٔ خودمان برای رندرِ سمتِ سرور و راست‌به‌چپ.'}
 

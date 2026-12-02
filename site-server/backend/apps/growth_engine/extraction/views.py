@@ -1,4 +1,6 @@
-"""Extraction endpoints (``/api/v1/growth/extraction/...`` and ``/api/v1/growth/leads/<id>/extraction/``).
+"""APIهای استخراج (/api/v1/growth/extraction/… و استخراجِ یک سرنخ).
+
+Extraction endpoints (``/api/v1/growth/extraction/...`` and ``/api/v1/growth/leads/<id>/extraction/``).
 
 Views only read the request, call the runner / a query and shape the response.
 """
@@ -27,6 +29,10 @@ logger = logging.getLogger(__name__)
 
 
 class GrowthView(APIView):
+    """ViewSet/APIِ «GrowthView»
+
+    permission_classes = [IsGrowthStaff].
+    """
     permission_classes = [IsGrowthStaff]
 
 
@@ -34,16 +40,31 @@ class JobListCreateView(GrowthView):
     """GET: the jobs, newest first.  POST ``{lead_ids | discovery_job_id, force?}``: start an extraction (202)."""
 
     def get_throttles(self):
+        """دریافتِ «throttles»
+
+        خروجی: مقدار.
+        """
         throttles = super().get_throttles()
         return throttles + [GrowthBulkThrottle()] if self.request.method == "POST" else throttles
 
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/extraction/jobs/.
+        ورودی: request؛ خروجی: get_paginated_response(…).
+        مدل‌ها ⇐ خواندن: ExtractionJob.
+        """
         queryset = ExtractionJob.objects.select_related("created_by")
         paginator = GrowthPagination()
         page = paginator.paginate_queryset(queryset, request, view=self)
         return paginator.get_paginated_response(JobSerializer(page, many=True).data)
 
     def post(self, request):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/growth/extraction/jobs/.
+        ورودی: request؛ خروجی: Response(…) | validation_response(…).
+        """
         serializer = JobCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
@@ -63,19 +84,50 @@ class JobListCreateView(GrowthView):
 
 
 class JobDetailView(GrowthView):
+    """ViewSet/APIِ «JobDetailView»
+
+    متدها: get.
+    مسیر: GET /api/v1/growth/extraction/jobs/<int:pk>/.
+    """
     def get(self, request, pk):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/extraction/jobs/<int:pk>/.
+        ورودی: request, pk؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: ExtractionJob.
+        """
         job = get_object_or_404(ExtractionJob.objects.select_related("created_by"), pk=pk)
         return Response(JobDetailSerializer(job).data)
 
 
 class JobCancelView(GrowthView):
+    """ViewSet/APIِ «JobCancelView»
+
+    متدها: post.
+    مسیر: POST /api/v1/growth/extraction/jobs/<int:pk>/cancel/.
+    """
     def post(self, request, pk):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/growth/extraction/jobs/<int:pk>/cancel/.
+        ورودی: request, pk؛ خروجی: Response(…).
+        """
         job = runner.request_cancel(get_object_or_404(ExtractionJob, pk=pk))
         return Response(JobSerializer(job).data)
 
 
 class JobResumeView(GrowthView):
+    """ViewSet/APIِ «JobResumeView»
+
+    متدها: post.
+    مسیر: POST /api/v1/growth/extraction/jobs/<int:pk>/resume/.
+    """
     def post(self, request, pk):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/growth/extraction/jobs/<int:pk>/resume/.
+        ورودی: request, pk؛ خروجی: Response(…) | validation_response(…).
+        """
         job = get_object_or_404(ExtractionJob, pk=pk)
         if not runner.prepare_resume(job):
             return validation_response(
@@ -90,6 +142,12 @@ class LeadExtractionView(GrowthView):
     """The latest runs of one lead: findings (with source page, evidence, confidence) and the page log."""
 
     def get(self, request, lead_id):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/leads/<int:lead_id>/extraction/.
+        ورودی: request, lead_id؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: ExtractionRun.
+        """
         lead = get_object_or_404(Lead, pk=lead_id)
         runs = ExtractionRun.objects.filter(lead=lead).exclude(status=ExtractionRun.Status.QUEUED).prefetch_related("pages").order_by("-id")[:5]
         return Response({"runs": RunSerializer(runs, many=True).data})

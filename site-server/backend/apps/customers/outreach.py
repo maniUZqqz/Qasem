@@ -35,6 +35,7 @@ class Prospect(TimeStampedModel):
     """A business this shop wants to sell to, and where that stands."""
 
     class Stage(models.TextChoices):
+        """گزینه‌های ثابتِ «Stage»"""
         NEW = "NEW", "تازه"
         CONTACTED = "CONTACTED", "تماس گرفته شد"
         INTERESTED = "INTERESTED", "علاقه‌مند"
@@ -78,16 +79,22 @@ class Prospect(TimeStampedModel):
     next_action_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["next_action_at", "-created_at"]
         indexes = [models.Index(fields=["store", "stage", "next_action_at"])]
         verbose_name = "سرنخ فروش"
         verbose_name_plural = "سرنخ‌های فروش"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return self.company
 
     @property
     def is_closed(self) -> bool:
+        """ویژگیِ محاسبه‌شدهٔ «is closed» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: bool.
+        """
         return self.stage in self.CLOSED
 
     @property

@@ -1,4 +1,7 @@
-"""Followers and following: the people Instagram lists in a profile's dialog, taken from the JSON of its own replies
+"""دنبال‌کننده/دنبال‌شونده: آدم‌هایی که اینستاگرام در دیالوگِ پروفایل فهرست می‌کند، از JSONِ
+پاسخ‌های خودش.
+
+Followers and following: the people Instagram lists in a profile's dialog, taken from the JSON of its own replies
 (GET /api/v1/friendships/<id>/followers/ and .../following/). Pure functions, no browser."""
 import re
 

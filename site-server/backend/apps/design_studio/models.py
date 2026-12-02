@@ -10,12 +10,20 @@ from apps.common.models import TimeStampedModel
 
 
 class DesignDoc(TimeStampedModel):
+    """یک سندِ طراحی (ارائه/کاتالوگ/پوستر…) با داده‌های JSON و شمارندهٔ نسخه.
+
+    فیلدها: store, created_by, kind, title, data, rev, source, meta.
+    روابط: store⇒stores.Store، created_by⇒settings.AUTH_USER_MODEL.
+    ترتیبِ پیش‌فرض: ['-updated_at'].
+    """
     class Kind(models.TextChoices):
+        """گزینه‌های ثابتِ «Kind»"""
         CATALOG = "catalog", "کاتالوگ"
         DECK = "deck", "ارائه"
         UI = "ui", "طراحی UI/UX"
 
     class Source(models.TextChoices):
+        """گزینه‌های ثابتِ «Source»"""
         MANUAL = "manual", "دستی"
         RULES = "rules", "پیش‌نویسِ قاعده‌ای"
         AI = "ai", "پیش‌نویسِ هوش مصنوعی"
@@ -32,21 +40,34 @@ class DesignDoc(TimeStampedModel):
     meta = models.JSONField(default=dict, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["-updated_at"]
         verbose_name = "سندِ طراحی"
         verbose_name_plural = "سندهای طراحی"
         indexes = [models.Index(fields=["store", "kind", "-updated_at"])]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.get_kind_display()} · {self.title or self.pk}"
 
     @property
     def dir_rel(self) -> str:
+        """ویژگیِ محاسبه‌شدهٔ «dir rel» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: str.
+        """
         return f"design/s{self.store_id}/d{self.pk}"
 
 
 class DesignExport(TimeStampedModel):
+    """یک درخواستِ خروجی‌گرفتن (PDF/PNG/ویدئو/…) از یک سند با وضعیت و پیشرفت.
+
+    فیلدها: doc, created_by, kind, params, state, progress, message, error, file, filename (+3).
+    روابط: doc⇒DesignDoc، created_by⇒settings.AUTH_USER_MODEL.
+    ترتیبِ پیش‌فرض: ['-created_at'].
+    """
     class State(models.TextChoices):
+        """گزینه‌های ثابتِ «State»"""
         QUEUED = "QUEUED", "در صف"
         RUNNING = "RUNNING", "در حالِ ساخت"
         READY = "READY", "آماده"
@@ -71,15 +92,21 @@ class DesignExport(TimeStampedModel):
     doc_rev = models.PositiveIntegerField(default=0)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["-created_at"]
         verbose_name = "خروجیِ طراحی"
         verbose_name_plural = "خروجی‌های طراحی"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.kind} #{self.pk} [{self.state}]"
 
     @property
     def active(self) -> bool:
+        """ویژگیِ محاسبه‌شدهٔ «active» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: bool.
+        """
         return self.state in self.ACTIVE
 
 
@@ -99,6 +126,7 @@ class DesignComment(TimeStampedModel):
     parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.CASCADE, related_name="replies")
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["created_at"]
         verbose_name = "نظرِ طراحی"
         verbose_name_plural = "نظرهای طراحی"

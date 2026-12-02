@@ -35,6 +35,12 @@ _LATIN = re.compile(r"[A-Za-z]")
 
 # ───────────────────────────────────────────────────────────────── رنگ
 def _hex_to_rgb(h: str):
+    """تابعِ «hex to rgb»
+
+    ورودی: h؛ خروجی: tuple(3) | tuple(…).
+    فراخوانی‌شده از: همین فایل: _button_like, _theme_for؛ فایل‌های دیگر: img2code/uidesign.py؛
+    آزمون‌ها.
+    """
     h = (h or "").lstrip("#")
     if len(h) == 3:
         h = "".join(c * 2 for c in h)
@@ -45,11 +51,24 @@ def _hex_to_rgb(h: str):
 
 
 def _rgb_to_hex(c) -> str:
+    """تابعِ «rgb to hex»
+
+    ورودی: c؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: _theme_for.
+    """
     return "#%02x%02x%02x" % tuple(int(max(0, min(255, round(v)))) for v in c[:3])
 
 
 def _lum(c) -> float:
+    """تابعِ «lum»
+
+    ورودی: c؛ خروجی: float.
+    """
     def f(v):
+        """تابعِ «f»
+
+        ورودی: v؛ خروجی: مقدار.
+        """
         v = v / 255.0
         return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
     r, g, b = c[:3]
@@ -63,10 +82,19 @@ def _contrast(a, b) -> float:
 
 
 def _dist(a, b) -> float:
+    """تابعِ «dist»
+
+    ورودی: a, b؛ خروجی: float.
+    """
     return float(max(abs(int(a[i]) - int(b[i])) for i in range(3)))
 
 
 def _valid_hex(h) -> Optional[str]:
+    """تابعِ «valid hex»
+
+    ورودی: h؛ خروجی: Optional[str].
+    فراخوانی‌شده از: همین فایل: _button_like, _theme_for, map_tree.
+    """
     return h.lower() if isinstance(h, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", h) else None
 
 
@@ -128,13 +156,30 @@ def _median_color(img, box, exclude=(), pad=6):
 
 
 # ───────────────────────────────────────────────────────────────── ابزار هندسه
+# تابعِ «x 1»
+#
+# ورودی: b؛ خروجی: مقدار.
 def _x1(b): return b[0] + b[2]
+# تابعِ «y 1»
+#
+# ورودی: b؛ خروجی: مقدار.
 def _y1(b): return b[1] + b[3]
+# تابعِ «cx»
+#
+# ورودی: b؛ خروجی: مقدار.
 def _cx(b): return b[0] + b[2] / 2.0
+# تابعِ «cy»
+#
+# ورودی: b؛ خروجی: مقدار.
 def _cy(b): return b[1] + b[3] / 2.0
 
 
 def _union(boxes):
+    """تابعِ «union»
+
+    ورودی: boxes؛ خروجی: list.
+    فراخوانی می‌کند: _x1, _y1.
+    """
     x0 = min(b[0] for b in boxes)
     y0 = min(b[1] for b in boxes)
     x1 = max(_x1(b) for b in boxes)
@@ -143,15 +188,30 @@ def _union(boxes):
 
 
 def _overlap_y(a, b) -> float:
+    """تابعِ «overlap y»
+
+    ورودی: a, b؛ خروجی: float.
+    فراخوانی می‌کند: _y1.
+    """
     return max(0.0, min(_y1(a), _y1(b)) - max(a[1], b[1]))
 
 
 def _inside(inner, outer, tol=3) -> bool:
+    """تابعِ «inside»
+
+    ورودی: inner, outer, tol=3؛ خروجی: bool.
+    فراخوانی می‌کند: _x1, _y1.
+    """
     return inner[0] >= outer[0] - tol and inner[1] >= outer[1] - tol and _x1(inner) <= _x1(outer) + tol and _y1(inner) <= _y1(outer) + tol
 
 
 # ───────────────────────────────────────────────────────────────── متن
 def _is_rtl_text(s: str) -> bool:
+    """بررسیِ اینکه «rtl text» (خروجی True/False)
+
+    ورودی: s؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: _wrap_ltr.
+    """
     return bool(_RTL_CHARS.search(s or ""))
 
 
@@ -163,11 +223,20 @@ def _wrap_ltr(s: str) -> str:
 
 
 def _clean_text(s: Any) -> str:
+    """پاک‌سازیِ «text»
+
+    ورودی: s؛ خروجی: str.
+    """
     s = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", str(s or ""))
     return re.sub(r"[ \t\r\n]+", " ", s).strip()[:MAX_TEXT]
 
 
 def _html_p(text: str) -> str:
+    """تابعِ «html p»
+
+    ورودی: text؛ خروجی: str.
+    فراخوانی می‌کند: _wrap_ltr.
+    """
     return "<p>%s</p>" % _html.escape(_wrap_ltr(text), quote=False)
 
 
@@ -178,6 +247,10 @@ class Item:
     __slots__ = ("kind", "node", "box", "leaves", "children", "order")
 
     def __init__(self, kind, node, box, leaves=None, children=None):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: kind, node, box, leaves=None, children=None.
+        """
         self.kind = kind          # leaf | card
         self.node = node
         self.box = list(box)
@@ -186,6 +259,12 @@ class Item:
 
 
 def _label_of(node) -> str:
+    """برچسب‌گذاریِ «of»
+
+    ورودی: node؛ خروجی: str.
+    فراخوانی می‌کند: _clean_text.
+    فراخوانی‌شده از: همین فایل: _collect.
+    """
     t = _clean_text(node.get("text"))
     if t:
         return t
@@ -244,6 +323,12 @@ def _collect(node, out_cards, leaves, dividers, nav_header, nav_footer, depth=0)
 
 
 def _contained_leaves(card, leaves):
+    """تابعِ «contained leaves»
+
+    ورودی: card, leaves؛ خروجی: list.
+    فراخوانی می‌کند: _inside.
+    فراخوانی‌شده از: همین فایل: _build_items.
+    """
     cb = card["box"]
     return [lf for lf in leaves if _inside(lf["box"], cb) and lf is not card]
 
@@ -276,7 +361,18 @@ def _build_items(leaves, cards, page_w, _unused=None):
 
 # ───────────────────────────────────────────────────────────────── نقشهبردار
 class Mapper:
+    """نگاشتِ نتیجهٔ تحلیلِ تصویر (گره‌ها، متن‌ها، رنگ‌ها) به بلوک‌های صفحه: سربرگ، ستون‌ها، کارت‌ها،
+    جدول و متن.
+
+    متدها: _prepare_typography, new_crop, block, _align_of, text_block, leaf_blocks, table_block,
+    form_block, unit_blocks, card_flat (+11).
+    """
     def __init__(self, tree: dict, image=None, options: Optional[dict] = None):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: tree, image=None, options=None.
+        فراخوانی می‌کند: self._prepare_typography, _content_width.
+        """
         self.tree = tree
         self.img = image
         self.opt = options or {}
@@ -292,10 +388,20 @@ class Mapper:
 
     # ── تایپوگرافیِ صفحه: اندازهٔ معمولی و فهرستِ اندازه‌ها
     def _prepare_typography(self):
+        """اندازه‌های متن‌های صفحه را جمع می‌کند تا مقیاسِ تیتر/متن مشخص شود.
+
+        فراخوانی می‌کند: _clean_text.
+        فراخوانی‌شده از: متدهای همین کلاس: __init__.
+        """
         sizes = []
         texts = []
 
         def walk(n):
+            """تابعِ «walk»
+
+            ورودی: n.
+            فراخوانی می‌کند: _clean_text.
+            """
             if n.get("role") == "text" and n.get("font"):
                 t = _clean_text(n.get("text"))
                 if t:
@@ -314,12 +420,20 @@ class Mapper:
         self.all_cards: list = []
 
     def new_crop(self, box, kind, alt="", radius=0):
+        """ایجادِ «crop»
+
+        ورودی: box, kind, alt='', radius=0؛ خروجی: مقدار.
+        """
         key = "c%d" % (len(self.crops) + 1)
         b = [max(0, int(round(box[0]))), max(0, int(round(box[1]))), max(2, int(round(box[2]))), max(2, int(round(box[3])))]
         self.crops.append({"key": key, "box": b, "kind": kind, "alt": alt, "radius": radius})
         return "crop:" + key
 
     def block(self, btype, children=None, style=None, **props):
+        """تابعِ «block»
+
+        ورودی: btype, children=None, style=None, **props؛ خروجی: new_block(…).
+        """
         from apps.projects.builder.clean import new_block
         self.stats[btype] += 1
         return new_block(btype, children=children, style=style or {}, **props)
@@ -336,6 +450,11 @@ class Mapper:
 
     # ── یک برگِ متن ⇒ تیتر یا متن
     def text_block(self, node, ref, heading_ok=True):
+        """گرهٔ متنی را به بلوکِ تیتر/پاراگراف با تراز و رنگ تبدیل می‌کند.
+
+        ورودی: node, ref, heading_ok=True؛ خروجی: self.block(…) | None.
+        فراخوانی می‌کند: _clean_text, _valid_hex, self.block, self._align_of, _html_p, _wrap_ltr.
+        """
         text = _clean_text(node.get("text"))
         if not text:
             return None
@@ -373,6 +492,12 @@ class Mapper:
 
     # ── برگ ⇒ بلوک(ها)
     def leaf_blocks(self, node, ref) -> list:
+        """گرهٔ برگ (متن/دکمه/تصویر/جدول) را به یک یا چند بلوک تبدیل می‌کند.
+
+        ورودی: node, ref؛ خروجی: list.
+        فراخوانی می‌کند: self.text_block, _clean_text, _label_of, _valid_hex, self.new_crop,
+        self.table_block….
+        """
         role = node.get("role")
         if role == "text":
             b = self.text_block(node, ref)
@@ -425,6 +550,11 @@ class Mapper:
 
     # ── جدول ⇒ کدِ سفارشی (یک ‹table› واقعی با متنِ escape‌شده)
     def table_block(self, node):
+        """گرهٔ جدول را به بلوکِ جدولِ HTML تبدیل می‌کند.
+
+        ورودی: node؛ خروجی: self.block(…) | None.
+        فراخوانی می‌کند: self.block, _label_of, _clean_text, _cy, _cx, _wrap_ltr.
+        """
         cells = [c for c in (node.get("children") or []) if c.get("role") in ("text", "badge", "button", "box", "card")]
         texts = []
         for c in cells:
@@ -453,6 +583,11 @@ class Mapper:
 
     # ── ورودی‌ها + دکمهٔ کنارشان ⇒ فرمِ تماس
     def form_block(self, inputs, buttons, title=None, text=None):
+        """تابعِ «form block»
+
+        ورودی: inputs, buttons, title=None, text=None؛ خروجی: self.block(…).
+        فراخوانی می‌کند: self.block, _label_of, _clean_text.
+        """
         fields = []
         for n in sorted(inputs, key=lambda n: (round(n["box"][1] / 12), -n["box"][0])):
             label = _clean_text(n.get("text")) or "فیلد %d" % (len(fields) + 1)
@@ -470,6 +605,11 @@ class Mapper:
 
     # ── یک واحد (برگ یا کارت) ⇒ بلوک(ها)
     def unit_blocks(self, it: Item, ref) -> list:
+        """تابعِ «unit blocks»
+
+        ورودی: it, ref؛ خروجی: list.
+        فراخوانی می‌کند: self.leaf_blocks, self.card_flat, self.card_column, self.block.
+        """
         if it.kind == "leaf":
             return self.leaf_blocks(it.node, ref)
         if self.nest >= MAX_NEST:
@@ -486,6 +626,11 @@ class Mapper:
         return [self.block("columns", children=[col], count=1, ratio="equal", gap=0, valign="start")]
 
     def card_flat(self, it: Item) -> list:
+        """تابعِ «card flat»
+
+        ورودی: it؛ خروجی: list.
+        فراخوانی می‌کند: self.items_blocks, _build_items, _inside.
+        """
         area = it.box[2] * it.box[3]
         nested = [c for c in self.all_cards if c is not it.node and _inside(c["box"], it.box, 3) and c["box"][2] * c["box"][3] < 0.97 * area]
         return self.items_blocks(_build_items(it.leaves, nested, self.W), it.box)
@@ -501,6 +646,11 @@ class Mapper:
         return self.block("column", children=inner, style={"d": self.card_style(it.node, it.box, inner_items)})
 
     def card_style(self, card, box, inner_items=None) -> dict:
+        """سبکِ کارت (پس‌زمینه، حاشیه، گردی) را از روی جعبه و رنگ‌ها استنباط می‌کند.
+
+        ورودی: card, box, inner_items=None؛ خروجی: dict.
+        فراخوانی می‌کند: _valid_hex, _rgb_to_hex, _y1, _x1, _hex_to_rgb.
+        """
         st: dict = {}
         bg = _valid_hex(card.get("background")) if card else None
         if card and card.get("gradient"):
@@ -540,6 +690,13 @@ class Mapper:
 
     # ── فهرستِ Item ⇒ بلوک‌ها (ورودی‌ها فرمِ تماس می‌شوند؛ بقیه با برشِ XY)
     def items_blocks(self, items, ref) -> list:
+        """فهرستِ اقلامِ یک ناحیه را (پس از حذفِ تزئینات و گلیف‌ها) به بلوک‌های ردیفی/ستونی/فرم تبدیل
+        می‌کند.
+
+        ورودی: items, ref؛ خروجی: list.
+        فراخوانی می‌کند: self.drop_decoration, self.drop_glyphs, self.xy, self.form_block, _clean_text,
+        _y1.
+        """
         items = [it for it in items if it.box[2] > 1 and it.box[3] > 1]
         if not items:
             return []
@@ -592,6 +749,11 @@ class Mapper:
     # ── برشِ XY: بزرگ‌ترین فاصلهٔ خالی (افقی یا عمودی) تعیین می‌کند چیدمان «ستون‌ها» است یا «زیرِ هم»
     @staticmethod
     def _gaps(items, axis):
+        """تابعِ «gaps»
+
+        ورودی: items, axis؛ خروجی: out.
+        فراخوانی‌شده از: متدهای همین کلاس: xy.
+        """
         spans = sorted((it.box[axis], it.box[axis] + it.box[axis + 2]) for it in items)
         out, reach = [], spans[0][1]
         for s, e in spans[1:]:
@@ -601,6 +763,11 @@ class Mapper:
         return out
 
     def xy(self, items, ref, depth=0) -> list:
+        """اقلام را به ردیف‌ها و ستون‌ها (چینشِ XY) گروه‌بندی می‌کند.
+
+        ورودی: items, ref, depth=0؛ خروجی: list.
+        فراخوانی می‌کند: self._gaps, self.unit_blocks, self.columns_block, _cy, _cx.
+        """
         if not items:
             return []
         if len(items) == 1:
@@ -667,6 +834,11 @@ class Mapper:
         return {"d": {"px": px}, "t": {"px": 0}, "p": {"px": 0}}, spacers, int(round(g))
 
     def columns_block(self, groups, ref=None) -> list:
+        """گروه‌های هم‌ردیف را به بلوکِ ستونی تبدیل می‌کند.
+
+        ورودی: groups, ref=None؛ خروجی: list.
+        فراخوانی می‌کند: self.compact_style, self.block, _union, _x1, self.card_column, _cx….
+        """
         groups = sorted(groups, key=lambda g: -_cx(_union([i.box for i in g])))          # راست‌به‌چپ مثلِ سایت‌ساز
         kids = []
         widths = []
@@ -709,6 +881,11 @@ class Mapper:
             self.stats["compact_rows"] += 1
             if spacers:
                 def spacer():
+                    """ستونِ «خالی» یک فاصلهٔ ۴ پیکسلی دارد (نه خالیِ واقعی: ویرایشگر در ستونِ خالی نوشتهٔ راهنما نشان
+                    می‌دهد)
+
+                    خروجی: self.block(…).
+                    """
                     # ستونِ «خالی» یک فاصلهٔ ۴ پیکسلی دارد (نه خالیِ واقعی: ویرایشگر در ستونِ خالی نوشتهٔ راهنما نشان می‌دهد)
                     return self.block("column", children=[self.block("spacer", height=4)], style={"d": {"hide_tablet": True, "hide_phone": True}})
                 kids = [spacer()] + kids + [spacer()]
@@ -716,6 +893,11 @@ class Mapper:
 
     # ── نوار ⇒ [بخش، فرم‌ها…]
     def section_for(self, band_items, dividers, prev_end, next_start, page_bg) -> list:
+        """یک نوار (band) از صفحه را به بخشِ صفحه با پس‌زمینهٔ غالب تبدیل می‌کند.
+
+        ورودی: band_items, dividers, prev_end, next_start, page_bg؛ خروجی: list.
+        فراخوانی می‌کند: _union, _dominant, _hex_to_rgb, _rgb_to_hex, self.items_blocks, _y1….
+        """
         items = [it for it in band_items if it.box[2] > 1]
         if not items:
             return []
@@ -765,6 +947,11 @@ class Mapper:
 
     # ── سربرگ: نشان + دکمه + منو
     def header_parts(self, navs):
+        """اجزای سربرگ (لوگو، برند، منو، دکمه، رنگ) را از گره‌های ناوبری بیرون می‌کشد.
+
+        ورودی: navs؛ خروجی: dict(brand, button, menu, logo, bg).
+        فراخوانی می‌کند: _collect, _label_of, _clean_text, _valid_hex, _lum, _hex_to_rgb….
+        """
         brand = None
         button = None
         menu = []
@@ -779,6 +966,11 @@ class Mapper:
             extra_menu = []
             if btns:
                 def _bg_lum(n):
+                    """تابعِ «bg lum»
+
+                    ورودی: n؛ خروجی: _lum(…).
+                    فراخوانی می‌کند: _valid_hex, _lum, _hex_to_rgb.
+                    """
                     bg = _valid_hex(n.get("background"))
                     return _lum(_hex_to_rgb(bg)) if bg else 1.0
                 primary = min(btns, key=_bg_lum)
@@ -811,11 +1003,22 @@ class Mapper:
 
 
 def _overlap_x(a, b) -> float:
+    """تابعِ «overlap x»
+
+    ورودی: a, b؛ خروجی: float.
+    فراخوانی می‌کند: _x1.
+    """
     return max(0.0, min(_x1(a), _x1(b)) - max(a[0], b[0]))
 
 
 # ───────────────────────────────────────────────────────────────── پوسته
 def _content_width(m: Mapper) -> float:
+    """تابعِ «content width»
+
+    ورودی: m؛ خروجی: float.
+    فراخوانی می‌کند: _x1.
+    فراخوانی‌شده از: همین فایل: _theme_for.
+    """
     xs0, xs1 = [], []
     for n in m.texts:
         xs0.append(n["box"][0])
@@ -842,6 +1045,11 @@ def _theme_for(m: Mapper, page_bg: str, tree: dict) -> dict:
     surf: Counter = Counter()
 
     def walk(n):
+        """تابعِ «walk»
+
+        ورودی: n.
+        فراخوانی می‌کند: _valid_hex, _lum, _hex_to_rgb.
+        """
         if n.get("role") == "button":
             bg = _valid_hex(n.get("background"))
             if n.get("gradient"):
@@ -894,6 +1102,12 @@ def _theme_for(m: Mapper, page_bg: str, tree: dict) -> dict:
 
 # ───────────────────────────────────────────────────────────────── نوارها
 def _bands(items, scale):
+    """تابعِ «bands»
+
+    ورودی: items, scale؛ خروجی: bands.
+    فراخوانی می‌کند: _y1.
+    فراخوانی‌شده از: همین فایل: map_tree.
+    """
     items = sorted(items, key=lambda it: it.box[1])
     bands, cur, cur_end = [], [], None
     gap = BAND_GAP * scale
@@ -909,6 +1123,11 @@ def _bands(items, scale):
 
 
 def _fallback_section(m: Mapper, leaves) -> Optional[dict]:
+    """تابعِ «fallback section»
+
+    ورودی: m, leaves؛ خروجی: Optional[dict].
+    فراخوانی‌شده از: همین فایل: map_tree.
+    """
     blocks = []
     for lf in sorted(leaves, key=lambda n: (n["box"][1], -n["box"][0])):
         if lf.get("role") in ("text", "button", "badge"):
@@ -917,6 +1136,10 @@ def _fallback_section(m: Mapper, leaves) -> Optional[dict]:
 
 
 def _count(blocks) -> int:
+    """شمارش (متدِ «count»)
+
+    ورودی: blocks؛ خروجی: int.
+    """
     n = 0
     for b in blocks or []:
         n += 1 + _count(b.get("children"))

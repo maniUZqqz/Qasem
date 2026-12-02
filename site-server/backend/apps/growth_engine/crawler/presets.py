@@ -1,4 +1,7 @@
-"""What can be searched for: business types (with the words every source needs) and ready-made missions (presets).
+"""آنچه می‌شود جست‌وجو کرد: نوع‌های کسب‌وکار (با واژه‌های لازم برای همهٔ منبع‌ها) و ماموریت‌های
+آماده.
+
+What can be searched for: business types (with the words every source needs) and ready-made missions (presets).
 
 A *business type* is the owner's vocabulary («باشگاه بدنسازی»، «کافه»، «دندان‌پزشکی»). For each one this file knows
   * the OpenStreetMap tags that mean it (for the map source - only tags that are in common use),
@@ -19,6 +22,10 @@ SAFE_TAG = re.compile(r"^[a-z][a-z0-9_:]{0,40}$")
 
 @dataclass(frozen=True)
 class BusinessType:
+    """ساختارِ دادهٔ «BusinessType» (dataclass)
+
+    متدها: osm_selectors.
+    """
     key: str
     fa: str
     group: str
@@ -31,6 +38,11 @@ class BusinessType:
 
     @property
     def osm_selectors(self) -> list[tuple[str, str]]:
+        """ویژگیِ محاسبه‌شدهٔ «osm selectors» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: list[tuple[str, str]].
+        خطا: ValueError.
+        """
         for k, v in self.osm:
             if not SAFE_TAG.match(k) or (v != "*" and not SAFE_TAG.match(v)):
                 raise ValueError(f"unsafe tag in business type {self.key}: {k}={v}")
@@ -38,6 +50,11 @@ class BusinessType:
 
 
 def _t(key, fa, group, osm=(), terms_fa=(), terms_en=(), words=(), fit_words=(), exclude=()) -> BusinessType:
+    """تابعِ «t»
+
+    ورودی: key, fa, group, osm=(), terms_fa=(), terms_en=(), words=(), fit_words=()…؛ خروجی:
+    BusinessType.
+    """
     return BusinessType(key, fa, group, tuple(osm), tuple(terms_fa), tuple(terms_en), tuple(words), tuple(fit_words), tuple(exclude))
 
 
@@ -143,6 +160,13 @@ TYPES: dict[str, BusinessType] = {t.key: t for t in _TYPES}
 
 
 def get_type(key: str) -> BusinessType | None:
+    """دریافتِ «type»
+
+    ورودی: key؛ خروجی: BusinessType | None.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/crawler/engine/scoring.py,
+    growth_engine/crawler/engine/finalize.py, growth_engine/crawler/engine/sources/website.py (+7)؛
+    آزمون‌ها.
+    """
     return TYPES.get(key)
 
 
@@ -189,6 +213,7 @@ class Pitch:
 
 @dataclass(frozen=True)
 class Preset:
+    """ساختارِ دادهٔ «Preset» (dataclass)"""
     key: str
     name: str
     description: str
@@ -340,6 +365,12 @@ PRESETS: dict[str, Preset] = {
 
 
 def preset_listing() -> list[dict]:
+    """تابعِ «preset listing»
+
+    خروجی: list[dict].
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/crawler/views.py,
+    growth_engine/crawler/management/commands/crawl_run.py.
+    """
     return [
         {"key": p.key, "name": p.name, "description": p.description, "product": p.product, "store_id": p.store_id,
          "spec": p.spec, "has_pitch": p.pitch is not None, "types": [TYPES[k].fa for k in p.spec.get("business_types", []) if k in TYPES],
@@ -349,5 +380,10 @@ def preset_listing() -> list[dict]:
 
 
 def pitch_for(key: str) -> Pitch | None:
+    """تابعِ «pitch for»
+
+    ورودی: key؛ خروجی: Pitch | None.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/crawler/services/drafts.py.
+    """
     p = PRESETS.get(key)
     return p.pitch if p else None

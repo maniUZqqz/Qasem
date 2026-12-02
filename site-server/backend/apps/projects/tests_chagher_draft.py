@@ -15,16 +15,28 @@ from apps.projects.tests_builder import Base
 
 
 def all_props(doc):
+    """تابعِ کمکیِ آزمون: تابعِ «all props»"""
     for b in walk(doc['blocks']):
         yield b, b['props']
 
 
 def hrefs(html):
+    """تابعِ کمکیِ آزمون: تابعِ «hrefs»"""
     return re.findall(r'href="([^"]*)"', html)
 
 
 class DraftContentTests(Base):
+    """کلاسِ «DraftContentTests»
+
+    متدها: test_logo_file_is_a_small_real_image_of_the_brand,
+    test_create_draft_imports_the_logo_into_the_projects_own_media_and_uses_it_in_header_and_footer,
+    test_no_link_in_the_draft_goes_nowhere, test_each_feature_has_an_icon_that_means_it,
+    test_the_hero_has_one_clear_visual_slot_and_never_a_fake_screenshot,
+    test_publish_check_lists_only_the_missing_hero_picture_for_the_draft,
+    test_nothing_in_the_draft_invents_prices_or_statistics.
+    """
     def test_logo_file_is_a_small_real_image_of_the_brand(self):
+        """آزمون: «logo file is a small real image of the brand»"""
         im = Image.open(D.LOGO_FILE)
         self.assertEqual(im.format, 'WEBP')
         self.assertTrue(120 <= im.width <= 600 and 120 <= im.height <= 600, im.size)
@@ -33,6 +45,9 @@ class DraftContentTests(Base):
         self.assertTrue(os.path.isfile(os.path.join(os.path.dirname(D.LOGO_FILE), 'README.md')), 'مبدأ و مجوز نوشته شده')
 
     def test_create_draft_imports_the_logo_into_the_projects_own_media_and_uses_it_in_header_and_footer(self):
+        """آزمون: «create draft imports the logo into the projects own media and uses it in header and
+        footer»
+        """
         p, created = D.create_draft('chg-logo')
         self.assertTrue(created)
         assets = list(MediaAsset.objects.filter(project=p))
@@ -56,6 +71,7 @@ class DraftContentTests(Base):
         self.assertEqual(MediaAsset.objects.filter(project=p).count(), 1)
 
     def test_no_link_in_the_draft_goes_nowhere(self):
+        """آزمون: «no link in the draft goes nowhere»"""
         parts = D.build()
         for target in ('header', 'page', 'footer'):
             out = R.render_doc(parts[target], R.Ctx(canvas=False, target=target, theme=parts['theme']['colors']))
@@ -69,6 +85,7 @@ class DraftContentTests(Base):
                         self.assertNotEqual(row.get('link'), '#')
 
     def test_each_feature_has_an_icon_that_means_it(self):
+        """آزمون: «each feature has an icon that means it»"""
         parts = D.build()
         feat = next(p for b, p in all_props(parts['page']) if b['type'] == 'c_feat_bento_showcase')
         by_title = {r['title']: r['icon'] for r in feat['items']}
@@ -79,6 +96,7 @@ class DraftContentTests(Base):
         self.assertEqual(len(set(by_title.values())), len(by_title), 'هر مورد نمادِ خودش را دارد')
 
     def test_the_hero_has_one_clear_visual_slot_and_never_a_fake_screenshot(self):
+        """آزمون: «the hero has one clear visual slot and never a fake screenshot»"""
         parts = D.build()
         kinds = [b['type'] for b in parts['page']['blocks']]
         self.assertEqual(kinds[0], 'c_hero_center_glow')
@@ -97,6 +115,7 @@ class DraftContentTests(Base):
         self.assertTrue(any(w['kind'] == 'media' for w in live.warnings))
 
     def test_publish_check_lists_only_the_missing_hero_picture_for_the_draft(self):
+        """آزمون: «publish check lists only the missing hero picture for the draft»"""
         p, _ = D.create_draft('chg-check')
         pg = p.pages.get()
         design = Design.objects.get(project=p, target='page')
@@ -105,10 +124,12 @@ class DraftContentTests(Base):
         self.assertEqual([(f['kind'], f['type']) for f in out], [('media', 'image')], out)
 
     def test_nothing_in_the_draft_invents_prices_or_statistics(self):
+        """آزمون: «nothing in the draft invents prices or statistics»"""
         parts = D.build(logo='m:1')
         texts = []
 
         def take(v):
+            """تابعِ کمکیِ آزمون: تابعِ «take»"""
             if isinstance(v, str):
                 texts.append(v)
             elif isinstance(v, dict):
@@ -125,6 +146,12 @@ class DraftContentTests(Base):
 
 
 class RefreshLiveDraftTests(Base):
+    """کلاسِ «RefreshLiveDraftTests»
+
+    متدها: _legacy, test_an_untouched_live_draft_gets_the_new_design_and_the_theme_is_kept,
+    test_the_owners_edit_is_never_overwritten, test_a_published_or_versioned_draft_is_left_alone,
+    test_management_command_dry_run_then_run.
+    """
     def _legacy(self, slug):
         """پیش‌نویسِ قدیمی: بی‌لوگو، نمادِ «users» و پیوندِ «#»."""
         p, _ = D.create_draft(slug)
@@ -143,6 +170,7 @@ class RefreshLiveDraftTests(Base):
         return p
 
     def test_an_untouched_live_draft_gets_the_new_design_and_the_theme_is_kept(self):
+        """آزمون: «an untouched live draft gets the new design and the theme is kept»"""
         p = self._legacy('chg-old')
         theme_before = SiteTheme.objects.get(project=p).draft
         done, why = D.refresh_draft('chg-old')
@@ -161,6 +189,7 @@ class RefreshLiveDraftTests(Base):
         self.assertIn('همین حالا', why2)
 
     def test_the_owners_edit_is_never_overwritten(self):
+        """آزمون: «the owners edit is never overwritten»"""
         p = self._legacy('chg-edited')
         d = Design.objects.get(project=p, target='page')
         doc = clean_doc(d.draft, 'page')
@@ -174,6 +203,7 @@ class RefreshLiveDraftTests(Base):
         self.assertFalse(MediaAsset.objects.filter(project=p).exists(), 'وقتی چیزی عوض نمی‌شود لوگو هم وارد نمی‌شود')
 
     def test_a_published_or_versioned_draft_is_left_alone(self):
+        """آزمون: «a published or versioned draft is left alone»"""
         p = self._legacy('chg-pub')
         Design.objects.filter(project=p, target='footer').update(published={'v': 1, 'blocks': []})
         self.assertFalse(D.refresh_draft('chg-pub')[0])
@@ -183,6 +213,7 @@ class RefreshLiveDraftTests(Base):
         self.assertEqual(D.refresh_draft('no-such-project'), (False, 'پروژه‌ای با این نام نیست'))
 
     def test_management_command_dry_run_then_run(self):
+        """آزمون: «management command dry run then run»"""
         self._legacy('chagher-landing')
         out = io.StringIO()
         call_command('refresh_chagher_draft', '--dry-run', stdout=out)

@@ -1,4 +1,6 @@
-"""The site-chat widget's public API (`/api/v1/widget/<key>/...`) and its script.
+"""APIِ عمومیِ ویجتِ چتِ سایت (/api/v1/widget/<کلید>/…) و اسکریپتِ آن.
+
+The site-chat widget's public API (`/api/v1/widget/<key>/...`) and its script.
 
 Public means *anyone on the internet can call it*, so the rules are strict:
 
@@ -65,6 +67,11 @@ DEFAULTS = {
 
 
 def _cors(response, request=None):
+    """تابعِ «cors»
+
+    ورودی: response, request=None؛ خروجی: response.
+    فراخوانی‌شده از: همین فایل: _json.
+    """
     response["Access-Control-Allow-Origin"] = "*"
     response["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
     response["Access-Control-Allow-Headers"] = "Content-Type"
@@ -73,14 +80,29 @@ def _cors(response, request=None):
 
 
 def _json(data, status=200):
+    """تابعِ «json»
+
+    ورودی: data, status=200؛ خروجی: _cors(…).
+    فراخوانی می‌کند: _cors.
+    """
     return _cors(JsonResponse(data, status=status, json_dumps_params={"ensure_ascii": False}))
 
 
 def _error(code, message, status=400):
+    """تابعِ «error»
+
+    ورودی: code, message, status=400؛ خروجی: _json(…).
+    فراخوانی می‌کند: _json.
+    """
     return _json({"error": {"code": code, "message": message}}, status)
 
 
 def _valid_ip(text: str) -> bool:
+    """تابعِ «valid ip»
+
+    ورودی: text؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: client_ip.
+    """
     try:
         ipaddress.ip_address(text)
         return True
@@ -118,6 +140,11 @@ def client_ip(request) -> str:
 
 
 def _ip(request) -> str:
+    """تابعِ «ip»
+
+    ورودی: request؛ خروجی: str.
+    فراخوانی می‌کند: client_ip.
+    """
     return client_ip(request)
 
 
@@ -131,11 +158,22 @@ def _ip(request) -> str:
 
 
 def _mac(connection_id: int, visitor: str) -> str:
+    """تابعِ «mac»
+
+    ورودی: connection_id, visitor؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: new_ticket, ticket_visitor.
+    """
     key = settings.SECRET_KEY.encode()
     return hmac.new(key, f"widget:{connection_id}:{visitor}".encode(), hashlib.sha256).hexdigest()[:24]
 
 
 def new_ticket(connection: ChannelConnection) -> str:
+    """ایجادِ «ticket»
+
+    ورودی: connection؛ خروجی: str.
+    فراخوانی می‌کند: _mac.
+    فراخوانی‌شده از: آزمون‌ها.
+    """
     visitor = uuid.uuid4().hex[:20]
     return f"w_{visitor}_{_mac(connection.pk, visitor)}"
 
@@ -158,6 +196,11 @@ def _limited(bucket: str, limit: int, window: int = 60) -> bool:
 
 
 def _connection(key: str) -> ChannelConnection | None:
+    """تابعِ «connection»
+
+    ورودی: key؛ خروجی: ChannelConnection | None.
+    مدل‌ها ⇐ خواندن: ChannelConnection.
+    """
     if len(key or "") < 16:
         return None
     return ChannelConnection.objects.filter(
@@ -166,6 +209,10 @@ def _connection(key: str) -> ChannelConnection | None:
 
 
 def _origin_ok(connection: ChannelConnection, request) -> bool:
+    """تابعِ «origin ok»
+
+    ورودی: connection, request؛ خروجی: bool.
+    """
     allowed = [o.rstrip("/").lower() for o in (connection.config or {}).get("allowed_origins", []) if o]
     if not allowed:
         return True
@@ -175,7 +222,18 @@ def _origin_ok(connection: ChannelConnection, request) -> bool:
 
 @method_decorator(csrf_exempt, name="dispatch")
 class ScriptView(View):
+    """ViewSet/APIِ «ScriptView»
+
+    متدها: get.
+    مسیر: GET /api/v1/widget/<str:key>.js.
+    """
     def get(self, request, key):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/widget/<str:key>.js.
+        ورودی: request, key؛ خروجی: _cors(…).
+        فراخوانی می‌کند: _connection, _cors.
+        """
         connection = _connection(key)
         body = SCRIPT.read_text(encoding="utf-8") if connection else "/* widget disabled */"
         response = HttpResponse(body, content_type="application/javascript; charset=utf-8")
@@ -184,7 +242,16 @@ class ScriptView(View):
 
 
 class _Base(View):
+    """ViewSet/APIِ «_Base»
+
+    متدها: dispatch.
+    """
     def dispatch(self, request, *args, **kwargs):
+        """نقطهٔ ورودِ همهٔ درخواست‌ها پیش از تقسیم بر اساس متد
+
+        ورودی: request, *args, **kwargs؛ خروجی: super().dispatch(…) | _cors(…).
+        فراخوانی می‌کند: _cors.
+        """
         if request.method == "OPTIONS":
             return _cors(HttpResponse(status=204))
         return super().dispatch(request, *args, **kwargs)
@@ -192,7 +259,19 @@ class _Base(View):
 
 @method_decorator(csrf_exempt, name="dispatch")
 class ConfigView(_Base):
+    """ViewSet/APIِ «ConfigView»
+
+    متدها: get.
+    مسیر: GET /api/v1/widget/<str:key>/config/.
+    """
     def get(self, request, key):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/widget/<str:key>/config/.
+        ورودی: request, key؛ خروجی: _json(…).
+        مدل‌ها ⇐ خواندن: AgentProfile.
+        فراخوانی می‌کند: _connection, _json, _origin_ok.
+        """
         connection = _connection(key)
         if connection is None or not _origin_ok(connection, request):
             return _json({"enabled": False})
@@ -212,7 +291,18 @@ class ConfigView(_Base):
 
 @method_decorator(csrf_exempt, name="dispatch")
 class SessionView(_Base):
+    """ViewSet/APIِ «SessionView»
+
+    متدها: post.
+    مسیر: POST /api/v1/widget/<str:key>/session/.
+    """
     def post(self, request, key):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/widget/<str:key>/session/.
+        ورودی: request, key؛ خروجی: _json(…) | _error(…).
+        فراخوانی می‌کند: _connection, _limited, _json, _error, _origin_ok, _ip….
+        """
         connection = _connection(key)
         if connection is None or not _origin_ok(connection, request):
             return _error("disabled", "گفتگو فعال نیست.", 403)
@@ -225,6 +315,11 @@ class SessionView(_Base):
 
 
 def _session(request, token: str) -> WidgetSession | None:
+    """تابعِ «session»
+
+    ورودی: request, token؛ خروجی: WidgetSession | None.
+    مدل‌ها ⇐ خواندن: WidgetSession.
+    """
     if not token:
         return None
     return WidgetSession.objects.filter(token=token).select_related(
@@ -233,6 +328,10 @@ def _session(request, token: str) -> WidgetSession | None:
 
 
 def _message(m: Message) -> dict:
+    """تابعِ «message»
+
+    ورودی: m؛ خروجی: dict.
+    """
     return {"id": m.id, "role": m.role, "text": m.text, "at": m.created_at.isoformat()}
 
 
@@ -264,7 +363,21 @@ def _open_chat(connection: ChannelConnection, token: str, visitor: str, request,
 
 @method_decorator(csrf_exempt, name="dispatch")
 class SendView(_Base):
+    """ViewSet/APIِ «SendView»
+
+    متدها: post.
+    مسیر: POST /api/v1/widget/<str:key>/send/.
+    """
     def post(self, request, key):
+        """ارسالِ پیامِ بازدیدکننده از ویجتِ چتِ سایت (با کلیدِ ویجت): نشست را می‌یابد، پیام را ثبت می‌کند
+        و پاسخ می‌دهد.
+
+        مسیر: POST /api/v1/widget/<str:key>/send/.
+        ورودی: request, key؛ خروجی: _json(…) | _error(…).
+        مدل‌ها ⇐ نوشتن: WidgetSession.
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: _session, _json, _connection, _error, _origin_ok, _limited….
+        """
         try:
             body = json.loads(request.body or b"{}")
         except ValueError:
@@ -314,7 +427,20 @@ class SendView(_Base):
 
 @method_decorator(csrf_exempt, name="dispatch")
 class MessagesView(_Base):
+    """ViewSet/APIِ «MessagesView»
+
+    متدها: get.
+    مسیر: GET /api/v1/widget/<str:key>/messages/.
+    """
     def get(self, request, key):
+        """پیام‌های تازهٔ یک نشستِ ویجتِ چت (poll) و به‌روز کردنِ زمانِ دیده‌شدنِ نشست.
+
+        مسیر: GET /api/v1/widget/<str:key>/messages/.
+        ورودی: request, key؛ خروجی: _json(…) | _error(…).
+        مدل‌ها ⇐ نوشتن: WidgetSession.
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: _session, _json, _connection, _error, _origin_ok, ticket_visitor….
+        """
         token = request.GET.get("token", "")
         session = _session(request, token)
         if session is None:

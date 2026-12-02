@@ -9,6 +9,10 @@ FORMAT_VERB = {"reel": "یک ریلز", "carousel": "یک کاروسل", "photo"
 
 
 def fa(n) -> str:
+    """تابعِ «fa»
+
+    ورودی: n؛ خروجی: str.
+    """
     return str(n).translate(_FA)
 
 
@@ -38,6 +42,11 @@ def compact(n) -> str:
 
 
 def age_text(hours: float) -> str:
+    """متنِ «age»
+
+    ورودی: hours؛ خروجی: str.
+    فراخوانی می‌کند: fa.
+    """
     if hours < 1:
         return "کمتر از یک ساعت"
     if hours < 48:
@@ -90,4 +99,9 @@ def why_post(e: dict) -> str:
 
 
 def hook_label(kind: str) -> str:
+    """برچسب‌گذاریِ «hook»
+
+    ورودی: kind؛ خروجی: str.
+    فراخوانی‌شده از: فایل‌های دیگر: igtrends/ideas.py.
+    """
     return textproc.HOOK_TYPES.get(kind, "جمله‌ی خبری")

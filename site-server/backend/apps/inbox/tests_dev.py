@@ -19,11 +19,14 @@ PUBLIC_IP = "93.184.216.34"
 
 
 def public_resolver(host, port):
+    """تابعِ کمکیِ آزمون: تابعِ «public resolver»"""
     return [PUBLIC_IP]
 
 
 class SigningTests(InboxTestCase):
+    """مجموعه آزمون‌های «SigningTests» (1 تست)"""
     def test_signature_verifies_and_rejects_tampering_and_replay(self):
+        """آزمون: «signature verifies and rejects tampering and replay»"""
         body = b'{"a":1}'
         header = events.sign("topsecret", body)
         self.assertTrue(events.verify_signature("topsecret", body, header))
@@ -35,17 +38,22 @@ class SigningTests(InboxTestCase):
 
 
 class DeliveryTests(InboxTestCase):
+    """مجموعه آزمون‌های «DeliveryTests» (11 تست)"""
     def endpoint(self, events_list=None, url="https://hooks.example.com/inbox"):
+        """تابعِ کمکیِ آزمون: تابعِ «endpoint»"""
         return WebhookEndpoint.objects.create(store=self.store, url=url, events=events_list or [], created_by=self.owner)
 
     def mock(self, status=200, record=None):
+        """تابعِ کمکیِ آزمون: تابعِ «mock»"""
         def handler(request: httpx.Request):
+            """تابعِ کمکیِ آزمون: تابعِ «handler»"""
             if record is not None:
                 record.append(request)
             return httpx.Response(status)
         return httpx.MockTransport(handler)
 
     def test_a_message_event_is_signed_and_delivered_to_the_right_place(self):
+        """آزمون: «a message event is signed and delivered to the right place»"""
         endpoint = self.endpoint(["message.received"])
         conversation = self.conversation(name="سارا")
         self.customer_says(conversation, "سلام، قیمت؟")
@@ -64,6 +72,7 @@ class DeliveryTests(InboxTestCase):
         self.assertEqual(delivery.status, WebhookDelivery.Status.OK)
 
     def test_an_endpoint_only_gets_the_events_it_asked_for(self):
+        """آزمون: «an endpoint only gets the events it asked for»"""
         only_closed = self.endpoint(["conversation.closed"])
         everything = self.endpoint([], url="https://all.example.com/x")
         conversation = self.conversation(name="سارا")
@@ -72,11 +81,13 @@ class DeliveryTests(InboxTestCase):
         self.assertGreaterEqual(WebhookDelivery.objects.filter(endpoint=everything).count(), 2)  # created + received
 
     def test_other_stores_never_see_our_events(self):
+        """آزمون: «other stores never see our events»"""
         WebhookEndpoint.objects.create(store=self.other_store, url="https://x.example.com/", events=[])
         self.customer_says(self.conversation())
         self.assertEqual(WebhookDelivery.objects.count(), 0)
 
     def test_test_conversations_emit_nothing(self):
+        """آزمون: «test conversations emit nothing»"""
         self.endpoint()
         conversation = self.conversation(channel="TELEGRAM", name="آزمایش")
         from .sla import meta_for
@@ -89,6 +100,7 @@ class DeliveryTests(InboxTestCase):
         self.assertEqual(WebhookDelivery.objects.count(), 0)
 
     def test_failures_retry_with_backoff_then_give_up(self):
+        """آزمون: «failures retry with backoff then give up»"""
         endpoint = self.endpoint()
         events.emit(self.store, "conversation.closed", {"conversation_id": 1})
         delivery = WebhookDelivery.objects.get()
@@ -105,6 +117,7 @@ class DeliveryTests(InboxTestCase):
         self.assertTrue(endpoint.active)
 
     def test_the_first_failure_schedules_the_second_attempt_later(self):
+        """آزمون: «the first failure schedules the second attempt later»"""
         self.endpoint()
         events.emit(self.store, "conversation.closed", {})
         events.deliver_due(resolver=public_resolver, transport=self.mock(503))
@@ -114,6 +127,7 @@ class DeliveryTests(InboxTestCase):
         self.assertEqual(events.deliver_due(resolver=public_resolver, transport=self.mock(200))["sent"], 0)  # not due yet
 
     def test_a_dead_endpoint_is_switched_off_after_a_run_of_failures(self):
+        """آزمون: «a dead endpoint is switched off after a run of failures»"""
         endpoint = self.endpoint()
         endpoint.failure_count = events.DISABLE_AFTER_FAILURES - 1
         endpoint.save()
@@ -124,6 +138,7 @@ class DeliveryTests(InboxTestCase):
         self.assertIn("غیرفعال", endpoint.last_status)
 
     def test_private_and_odd_addresses_are_refused_at_save_and_at_send(self):
+        """آزمون: «private and odd addresses are refused at save and at send»"""
         for url in ("http://127.0.0.1/hook", "http://localhost/hook", "http://10.0.0.5/x", "http://169.254.169.254/latest",
                     "http://192.168.1.10:8080/x", "ftp://example.com/x", "https://user:pw@example.com/x",
                     "https://example.com:9999/x", "not a url"):
@@ -139,11 +154,13 @@ class DeliveryTests(InboxTestCase):
         self.assertIn("شبکهٔ داخلی", delivery.error)
 
     def test_redirects_are_not_followed(self):
+        """آزمون: «redirects are not followed»"""
         self.endpoint()
         events.emit(self.store, "conversation.closed", {})
         seen: list[httpx.Request] = []
 
         def handler(request):
+            """تابعِ کمکیِ آزمون: تابعِ «handler»"""
             seen.append(request)
             return httpx.Response(302, headers={"location": "http://169.254.169.254/"})
 
@@ -152,6 +169,7 @@ class DeliveryTests(InboxTestCase):
         self.assertEqual(WebhookDelivery.objects.get().response_code, 302)
 
     def test_panel_crud_validates_and_shows_the_secret_to_admins_only(self):
+        """آزمون: «panel crud validates and shows the secret to admins only»"""
         admin, support = self.api(self.admin), self.api(self.sara)
         self.assertEqual(support.get(self.url("dev/webhooks/")).status_code, 403)
         bad = admin.post(self.url("dev/webhooks/"), {"url": "http://127.0.0.1/x"}, format="json")
@@ -180,7 +198,9 @@ class DeliveryTests(InboxTestCase):
 
 
 class PublicApiTests(InboxTestCase):
+    """مجموعه آزمون‌های «PublicApiTests» (10 تست)"""
     def key(self, scopes=None, test=False):
+        """تابعِ کمکیِ آزمون: تابعِ «key»"""
         raw, prefix, hashed = generate_key(test=test)
         row = APIKey.objects.create(store=self.store, name="k", prefix=prefix, key_hash=hashed, scopes=scopes or [],
                                     is_test=test, created_by=self.owner)
@@ -189,12 +209,14 @@ class PublicApiTests(InboxTestCase):
         return row, client
 
     def test_no_key_or_a_wrong_key_is_401(self):
+        """آزمون: «no key or a wrong key is 401»"""
         self.assertEqual(APIClient().get("/api/v1/inbox-api/conversations/").status_code, 401)
         bad = APIClient()
         bad.credentials(HTTP_X_API_KEY="up_live_nope")
         self.assertEqual(bad.get("/api/v1/inbox-api/conversations/").status_code, 401)
 
     def test_a_key_reads_only_its_own_store(self):
+        """آزمون: «a key reads only its own store»"""
         mine = self.conversation(sender="m", name="من")
         self.conversation(sender="t", store=self.other_store, name="غریبه")
         _, client = self.key()
@@ -205,6 +227,7 @@ class PublicApiTests(InboxTestCase):
         self.assertEqual(client.get(f"/api/v1/inbox-api/conversations/{other.pk}/messages/").status_code, 404)
 
     def test_scopes_separate_reading_from_writing(self):
+        """آزمون: «scopes separate reading from writing»"""
         _, reader = self.key(scopes=["inbox_read"])
         self.assertEqual(reader.get("/api/v1/inbox-api/conversations/").status_code, 200)
         denied = reader.post("/api/v1/inbox-api/messages/", {"sender_id": "x", "text": "y"}, format="json")
@@ -213,6 +236,7 @@ class PublicApiTests(InboxTestCase):
         self.assertEqual(writer.get("/api/v1/inbox-api/conversations/").status_code, 403)
 
     def test_pushing_a_message_in_creates_a_conversation_and_a_contact(self):
+        """آزمون: «pushing a message in creates a conversation and a contact»"""
         from unittest.mock import patch
 
         _, client = self.key()
@@ -228,6 +252,7 @@ class PublicApiTests(InboxTestCase):
         self.assertEqual(conversation.customer.inbox_link.contact.phone, "09121112233")
 
     def test_reply_through_the_api(self):
+        """آزمون: «reply through the api»"""
         conversation = self.conversation(state=Conversation.State.HUMAN)
         _, client = self.key()
         out = client.post(f"/api/v1/inbox-api/conversations/{conversation.pk}/reply/", {"text": "پیگیری شد"}, format="json").json()
@@ -235,6 +260,7 @@ class PublicApiTests(InboxTestCase):
         self.assertEqual(self.sent[-1][2], "پیگیری شد")
 
     def test_broadcasts_from_the_api_are_drafts_and_cannot_be_approved_there(self):
+        """آزمون: «broadcasts from the api are drafts and cannot be approved there»"""
         _, client = self.key()
         made = client.post("/api/v1/inbox-api/broadcasts/", {"name": "از API", "text": "سلام"}, format="json")
         self.assertEqual(made.status_code, 201)
@@ -245,6 +271,7 @@ class PublicApiTests(InboxTestCase):
         self.assertEqual(Broadcast.objects.get(pk=pk).status, "DRAFT")
 
     def test_a_test_key_runs_every_check_and_changes_nothing(self):
+        """آزمون: «a test key runs every check and changes nothing»"""
         _, client = self.key(test=True)
         self.assertEqual(client.post("/api/v1/inbox-api/messages/", {"sender_id": "x", "text": "y"}, format="json").json()["sandbox"], True)
         self.assertEqual(client.post("/api/v1/inbox-api/contacts/upsert/", {"phone": "09121112233"}, format="json").json()["sandbox"], True)
@@ -254,6 +281,7 @@ class PublicApiTests(InboxTestCase):
         self.assertEqual(client.post("/api/v1/inbox-api/messages/", {"sender_id": "", "text": ""}, format="json").status_code, 400)
 
     def test_contacts_upsert_by_phone_and_segments_list(self):
+        """آزمون: «contacts upsert by phone and segments list»"""
         _, client = self.key()
         made = client.post("/api/v1/inbox-api/contacts/upsert/", {"phone": "۰۹۱۲۱۱۱۲۲۳۳", "name": "علی", "tags": ["gym"]}, format="json")
         self.assertEqual(made.status_code, 201)
@@ -265,6 +293,7 @@ class PublicApiTests(InboxTestCase):
         self.assertGreaterEqual(len(client.get("/api/v1/inbox-api/segments/").json()["segments"]), 6)
 
     def test_the_platforms_key_page_documents_the_inbox_scopes(self):
+        """آزمون: «the platforms key page documents the inbox scopes»"""
         from apps.api_platform import views_keys
         from apps.inbox import views_dev
 
@@ -275,6 +304,7 @@ class PublicApiTests(InboxTestCase):
         self.assertEqual(scopes.count("inbox_write"), 1)
 
     def test_the_docs_endpoint_renders_with_the_real_base_url(self):
+        """آزمون: «the docs endpoint renders with the real base url»"""
         data = self.api(self.admin).get(self.url("dev/docs/")).json()
         self.assertIn("/api/v1/inbox-api/", data["base"])
         self.assertIn(data["base"], data["markdown"])

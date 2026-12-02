@@ -1,4 +1,6 @@
-"""CSV export of leads. Headers are Persian and are recognised by the importer, so an
+"""خروجیِ CSV سرنخ‌ها (سرستون‌های فارسی که واردکننده می‌شناسد؛ با محافظِ فرمول).
+
+CSV export of leads. Headers are Persian and are recognised by the importer, so an
 exported file imports back (the formula guard apostrophes are removed on the way in)."""
 from __future__ import annotations
 
@@ -18,10 +20,20 @@ SEPARATOR = " | "
 
 
 def _phones(values: list[str]) -> str:
+    """تابعِ «phones»
+
+    ورودی: values؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: export_rows.
+    """
     return SEPARATOR.join(nz.format_phone_display(v) for v in values)
 
 
 def export_rows(leads: Iterable[Lead]) -> Iterator[list[object]]:
+    """سرنخ‌ها را به ردیف‌های CSV (سرستونِ فارسی) تبدیل می‌کند.
+
+    ورودی: leads؛ خروجی: Iterator[list[object]].
+    فراخوانی می‌کند: _phones.
+    """
     for lead in leads:
         by_kind: dict[str, list[str]] = {}
         for contact in lead.export_contacts:

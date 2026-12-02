@@ -16,6 +16,10 @@ DEFAULT_STYLE = {
 
 
 def _rgba(h):
+    """تابعِ «rgba»
+
+    ورودی: h؛ خروجی: T.hex_rgb(…) | None.
+    """
     if not h:
         return None
     h = h.lstrip('#')
@@ -24,6 +28,12 @@ def _rgba(h):
 
 
 def render_overlay(item, size, style=None, out_path=None):
+    """یک لایهٔ روکش (متن/نشان) را با PIL به‌اندازهٔ داده‌شده می‌کشد و تصویر RGBA برمی‌گرداند.
+
+    ورودی: item, size, style=None, out_path=None؛ خروجی: im.
+    فراخوانی می‌کند: _rgba.
+    فراخوانی‌شده از: همین فایل: build_all.
+    """
     from PIL import Image, ImageDraw, ImageFilter
     w, h = size
     st = dict(DEFAULT_STYLE.get(item.get('type'), DEFAULT_STYLE['title']))
@@ -87,6 +97,12 @@ def subtitle_items(speech, max_words=6):
 
 
 def build_all(doc, size, out_dir, style=None, include_subtitles=True):
+    """ساختنِ «all»
+
+    ورودی: doc, size, out_dir, style=None, include_subtitles=True؛ خروجی: out.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: subtitle_items, render_overlay.
+    """
     os.makedirs(out_dir, exist_ok=True)
     items = list(doc.get('overlays', []))
     if include_subtitles and (doc.get('audio') or {}).get('subtitles', True):

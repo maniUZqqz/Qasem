@@ -1,4 +1,6 @@
-"""What a store watches: pages (scanned), hashtags and keywords (the niche's vocabulary). Editable in the panel.
+"""آنچه فروشگاه پایش می‌کند: صفحه‌ها (اسکن‌شونده)، هشتگ‌ها و کلیدواژه‌ها؛ در پنل ویرایش می‌شود.
+
+What a store watches: pages (scanned), hashtags and keywords (the niche's vocabulary). Editable in the panel.
 
 **The starter pack is a starting point, not a verdict.** The hashtags and keywords are ordinary Persian words of the fitness / coaching /
 gym niche (nothing factual). The pages are well-known **public** fitness pages that exist; a page that does not exist or was renamed is
@@ -38,11 +40,21 @@ FITNESS_WORDS = ("ورزش", "باشگاه", "بدنسازی", "فیتنس", "م
 
 
 def looks_like_fitness(store) -> bool:
+    """بررسیِ ظاهرِ «like fitness» (خروجی True/False)
+
+    ورودی: store؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: apply_defaults؛ فایل‌های دیگر: igtrends/dispatch.py.
+    """
     text = " ".join([getattr(store, "name", "") or "", getattr(store, "business_type", "") or ""]).lower()
     return any(w in text for w in FITNESS_WORDS)
 
 
 def clean_value(kind: str, value: str) -> str:
+    """پاک‌سازیِ «value»
+
+    ورودی: kind, value؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: add_seed؛ فایل‌های دیگر: igtrends/views.py.
+    """
     v = str(value or "").strip()
     if kind == IgSeed.Kind.ACCOUNT:
         v = v.rstrip("/").rsplit("/", 1)[-1] if "instagram.com/" in v else v
@@ -56,6 +68,14 @@ def clean_value(kind: str, value: str) -> str:
 
 
 def add_seed(store, kind: str, value: str, note: str = "", source: str = "user") -> tuple[IgSeed | None, bool]:
+    """افزودنِ «seed»
+
+    ورودی: store, kind, value, note='', source='user'؛ خروجی: tuple[IgSeed | None, bool].
+    مدل‌ها ⇐ نوشتن: IgSeed.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: clean_value.
+    فراخوانی‌شده از: همین فایل: apply_defaults؛ فایل‌های دیگر: igtrends/views.py.
+    """
     value = clean_value(kind, value)
     if not value:
         return None, False

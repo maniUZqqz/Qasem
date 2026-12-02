@@ -1,4 +1,6 @@
-"""Changing an item's message, and what that does to an approval."""
+"""تغییرِ پیامِ یک مورد و اثرش بر تأیید.
+
+Changing an item's message, and what that does to an approval."""
 from __future__ import annotations
 
 from django.db import transaction

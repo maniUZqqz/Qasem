@@ -19,11 +19,14 @@ PRICE_OR_STAT = ("تومان", "ریال", "درصد", "٪", "%", "تخفیف", 
 
 
 def norm(text: str) -> str:
+    """تابعِ کمکیِ آزمون: یکدست‌سازی (متدِ «norm»)"""
     return re.sub(r"\s+", " ", text.replace("‌", "").replace("ِ", "").replace("ٔ", "").replace("‌", ""))
 
 
 class ChagherDemoTests(SimpleTestCase):
+    """مجموعه آزمون‌های «ChagherDemoTests» (3 تست)"""
     def test_the_verified_facts_are_really_in_the_brand_document(self):
+        """آزمون: «the verified facts are really in the brand document»"""
         if not DOCS.is_file():
             self.skipTest("docs/chagher/brand-facts-fa.md در این نسخه نیست")
         doc = norm(DOCS.read_text(encoding="utf-8"))
@@ -36,6 +39,7 @@ class ChagherDemoTests(SimpleTestCase):
         self.assertEqual(guard.problems(demo.CHAGHER_INSTRUCTION), [], "دستورِ چغر نباید واژهٔ ریسکی داشته باشد")
 
     def test_demo_ideas_use_the_brand_facts_and_invent_nothing(self):
+        """آزمون: «demo ideas use the brand facts and invent nothing»"""
         r = demo.run(count=10, use_ai=False)
         self.assertEqual(r["via"], "formula")
         ctx = fill.context(demo.stand_in())
@@ -54,6 +58,7 @@ class ChagherDemoTests(SimpleTestCase):
         self.assertNotIn("جایگزینِ مربی هستیم", text)
 
     def test_audience_and_business_come_from_the_profile(self):
+        """آزمون: «audience and business come from the profile»"""
         ctx = fill.context(demo.stand_in())
         self.assertEqual(ctx["values"]["مخاطب"], "مربی‌های باشگاه و مربی‌های شخصی")
         self.assertEqual(ctx["values"]["فروشگاه"], "چغر")
@@ -61,7 +66,9 @@ class ChagherDemoTests(SimpleTestCase):
 
 
 class ChagherStoreTests(TestCase):
+    """مجموعه آزمون‌های «ChagherStoreTests» (2 تست)"""
     def test_a_real_store_row_works_end_to_end_and_the_facts_survive_saving(self):
+        """آزمون: «a real store row works end to end and the facts survive saving»"""
         owner = User.objects.create_user("chagher-owner", password="x")
         p = demo.CHAGHER_PROFILE
         store = Store.objects.create(owner=owner, name=p["name"], business_type=p["business_type"], target_audience=p["target_audience"])
@@ -78,6 +85,7 @@ class ChagherStoreTests(TestCase):
             demo.run(save=True)                                                              # فروشگاهِ ساختگی ذخیره نمی‌شود
 
     def test_management_commands_run(self):
+        """آزمون: «management commands run»"""
         from django.core.management import call_command
         from io import StringIO
 
@@ -91,13 +99,16 @@ class ChagherStoreTests(TestCase):
 
 
 class SelfTestTests(TestCase):
+    """مجموعه آزمون‌های «SelfTestTests» (4 تست)"""
     def test_offline_selftest_passes_every_check(self):
+        """آزمون: «offline selftest passes every check»"""
         res = selftest.run_offline()
         self.assertTrue(res["ok"], res)
         self.assertEqual([c["key"] for c in res["checks"]],
                          ["seeds", "fill", "formulas_without_ai", "ai_path_validated", "ai_back_again"])
 
     def test_node_prompt_is_the_real_generator_prompt_without_prices(self):
+        """آزمون: «node prompt is the real generator prompt without prices»"""
         prompt, system = selftest.node_prompt()
         for w in ("تومان", "درصد", "تخفیف", "۶۰۰"):
             self.assertNotIn(w, prompt)
@@ -110,6 +121,7 @@ class SelfTestTests(TestCase):
         self.assertTrue(p["prompt"] and p["system"])
 
     def test_node_check_accepts_a_good_answer_and_rejects_bad_ones(self):
+        """آزمون: «node check accepts a good answer and rejects bad ones»"""
         good = {"ideas": [{"category": "tips", "title": "مربیِ تازه‌کار از کجا شروع کند؟", "logline": "راهنمای شروعِ کارِ یک مربیِ تازه‌کار با چند اسلایدِ ساده.",
                            "hook": "تازه مربی شده‌ای؟ از اینجا شروع کن.", "shoot": "هر اسلاید یک گام.", "cta": "ذخیره کن", "format": "carousel", "channel": "both"}]}
         ok, msg = selftest.node_check(json.dumps(good, ensure_ascii=False))
@@ -124,6 +136,7 @@ class SelfTestTests(TestCase):
         self.assertFalse(selftest.node_check(json.dumps(english))[0])
 
     def test_central_acceptance_run_knows_the_ideabank_tests(self):
+        """آزمون: «central acceptance run knows the ideabank tests»"""
         from apps.compute import selftests as ST
 
         reg = ST.load_all(force=True)
@@ -134,9 +147,14 @@ class SelfTestTests(TestCase):
         self.assertIn("ollama_text", ai.after)
 
         class Ctx:
+            """کلاسِ «Ctx»
+
+            متدها: installed_ollama.
+            """
             caps = {"ollama": True, "ollama_models": ["qwen3:8b", "qwq:32b"]}
 
             def installed_ollama(self):
+                """تابعِ کمکیِ آزمون: تابعِ «installed ollama»"""
                 return self.caps["ollama_models"]
 
         spec = ai.build(Ctx())

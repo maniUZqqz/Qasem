@@ -15,9 +15,14 @@ from apps.projects.builder import c21_convert as CV, c21_pipeline
 
 
 class Command(BaseCommand):
+    """دستورِ manage.py c21_reconvert: کامپوننت‌های c21 را دوباره تبدیل می‌کند."""
     help = "تبدیلِ دوبارهٔ قطعه‌های 21st.dev با مبدّلِ تازه (رکورد قدیمی در صورتِ شکست می‌ماند)"
 
     def add_arguments(self, parser):
+        """تعریفِ گزینه‌های خطِ فرمانِ دستور
+
+        ورودی: parser.
+        """
         parser.add_argument("--all", action="store_true", help="همهٔ قطعه‌های تبدیل‌شده")
         parser.add_argument("--only", action="append", default=[], help="فقط این قطعه(ها)، مثلاً mohammadshehadeh/faq-05")
         parser.add_argument("--dry", action="store_true", help="چیزی ذخیره نشود (با --dump خروجی را می‌نویسد)")
@@ -26,6 +31,11 @@ class Command(BaseCommand):
         parser.add_argument("--max-minutes", type=float, default=55.0)
 
     def handle(self, *a, **o):
+        """قطعه‌های انتخابی/همه را با مبدّلِ تازه دوباره می‌سازد؛ نبودِ toolchain ⇒ FAILED.
+
+        ورودی: *a, **o.
+        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+        """
         if not CV.toolchain_ready():
             self.stdout.write("FAILED toolchain missing (/opt/nm-c21): run deploy/c21/install.sh")
             return
@@ -34,6 +44,10 @@ class Command(BaseCommand):
             return
 
         def say(*parts):
+            """تابعِ «say»
+
+            ورودی: *parts.
+            """
             self.stdout.write(" ".join(str(p) for p in parts))
             self.stdout.flush()
 

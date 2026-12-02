@@ -1,4 +1,6 @@
-"""Serializers of the leads module.
+"""سریالایزرهای ماژولِ سرنخ.
+
+Serializers of the leads module.
 
 Output serializers only read what the view has already prefetched (see
 ``services.queries.with_list_prefetch``) so a page of leads costs a fixed number of queries.
@@ -17,16 +19,26 @@ from .services import scoring
 
 
 class TagSerializer(serializers.ModelSerializer):
+    """سریالایزرِ DRF «TagSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی
+
+    مدل: LeadTag.
+    """
     class Meta:
+        """تعیینِ مدل و فیلدهای سریالایزر"""
         model = LeadTag
         fields = ["id", "name", "color"]
 
 
 class ContactSerializer(serializers.ModelSerializer):
+    """سریالایزرِ DRF «ContactSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی
+
+    مدل: ContactPoint.
+    """
     kind_label = serializers.CharField(source="get_kind_display", read_only=True)
     source = serializers.SerializerMethodField()
 
     class Meta:
+        """تعیینِ مدل و فیلدهای سریالایزر"""
         model = ContactPoint
         fields = [
             "id", "kind", "kind_label", "value", "label", "is_primary", "source_ref", "source", "source_url",
@@ -34,10 +46,18 @@ class ContactSerializer(serializers.ModelSerializer):
         ]
 
     def get_source(self, obj):
+        """مقدارِ فیلدِ محاسبه‌شدهٔ «source» در خروجیِ سریالایزر
+
+        ورودی: obj؛ خروجی: provenance.parse_ref(…).
+        """
         return provenance.parse_ref(obj.source_ref)
 
 
 def _primary(contacts, kind: str) -> str:
+    """تابعِ «primary»
+
+    ورودی: contacts, kind؛ خروجی: str.
+    """
     return next((c.value for c in contacts if c.kind == kind), "")
 
 
@@ -55,6 +75,7 @@ class LeadListSerializer(serializers.ModelSerializer):
     reach = serializers.SerializerMethodField()
 
     class Meta:
+        """تعیینِ مدل و فیلدهای سریالایزر"""
         model = Lead
         fields = [
             "id", "display_name", "business_name", "website", "instagram_url", "category", "city", "country",
@@ -67,6 +88,11 @@ class LeadListSerializer(serializers.ModelSerializer):
         return scoring.score(obj, self._all_contacts(obj), suppressed=obj.pk in self.context.get("suppressed_ids", ()))
 
     def _all_contacts(self, obj):
+        """تابعِ «all contacts»
+
+        ورودی: obj؛ خروجی: cached.
+        فراخوانی‌شده از: متدهای همین کلاس: get_reach.
+        """
         cached = getattr(obj, "list_contacts", None)
         return cached if cached is not None else list(obj.contacts.all())
 
@@ -75,28 +101,53 @@ class LeadListSerializer(serializers.ModelSerializer):
         return obj.pk in self.context.get("suppressed_ids", ())
 
     def get_country_name(self, obj):
+        """مقدارِ فیلدِ محاسبه‌شدهٔ «country_name» در خروجیِ سریالایزر
+
+        ورودی: obj؛ خروجی: nz.country_name_fa(…).
+        """
         return nz.country_name_fa(obj.country) if obj.country else ""
 
     def _contacts(self, obj):
+        """تابعِ «contacts»
+
+        ورودی: obj؛ خروجی: cached.
+        فراخوانی‌شده از: متدهای همین کلاس: get_phone, get_email.
+        """
         cached = getattr(obj, "list_contacts", None)
         return cached if cached is not None else list(obj.contacts.filter(kind__in=[ContactKind.PHONE, ContactKind.EMAIL]))
 
     def get_phone(self, obj):
+        """مقدارِ فیلدِ محاسبه‌شدهٔ «phone» در خروجیِ سریالایزر
+
+        ورودی: obj؛ خروجی: _primary(…).
+        فراخوانی می‌کند: _primary, self._contacts.
+        """
         return _primary(self._contacts(obj), ContactKind.PHONE)
 
     def get_email(self, obj):
+        """مقدارِ فیلدِ محاسبه‌شدهٔ «email» در خروجیِ سریالایزر
+
+        ورودی: obj؛ خروجی: _primary(…).
+        فراخوانی می‌کند: _primary, self._contacts.
+        """
         return _primary(self._contacts(obj), ContactKind.EMAIL)
 
 
 class ProfileSerializer(serializers.ModelSerializer):
+    """سریالایزرِ DRF «ProfileSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی
+
+    مدل: BusinessProfile.
+    """
     business_type_label = serializers.CharField(source="get_business_type_display", read_only=True)
 
     class Meta:
+        """تعیینِ مدل و فیلدهای سریالایزر"""
         model = BusinessProfile
         fields = ["language", "business_type", "business_type_label", "product_categories", "product_names", "address", "provenance"]
 
 
 class SourceSerializer(serializers.Serializer):
+    """سریالایزرِ DRF «SourceSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی"""
     id = serializers.IntegerField()
     provider = serializers.CharField()
     provider_label = serializers.CharField(source="get_provider_display")
@@ -108,13 +159,22 @@ class SourceSerializer(serializers.Serializer):
     created_by = serializers.SerializerMethodField()
 
     def get_source(self, obj):
+        """مقدارِ فیلدِ محاسبه‌شدهٔ «source» در خروجیِ سریالایزر
+
+        ورودی: obj؛ خروجی: provenance.parse_ref(…).
+        """
         return provenance.parse_ref(obj.source_ref)
 
     def get_created_by(self, obj):
+        """مقدارِ فیلدِ محاسبه‌شدهٔ «created_by» در خروجیِ سریالایزر
+
+        ورودی: obj؛ خروجی: obj.created_by.username.
+        """
         return obj.created_by.username if obj.created_by_id else ""
 
 
 class LeadDetailSerializer(LeadListSerializer):
+    """سریالایزرِ DRF «LeadDetailSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی"""
     profile = serializers.SerializerMethodField()
     contacts = ContactSerializer(many=True, read_only=True)
     sources = serializers.SerializerMethodField()
@@ -122,11 +182,17 @@ class LeadDetailSerializer(LeadListSerializer):
     notes_count = serializers.SerializerMethodField()
 
     class Meta(LeadListSerializer.Meta):
+        """تعیینِ مدل و فیلدهای سریالایزر"""
         fields = LeadListSerializer.Meta.fields + [
             "description", "provenance", "profile", "contacts", "sources", "created_by_name", "notes_count",
         ]
 
     def get_profile(self, obj):
+        """مقدارِ فیلدِ محاسبه‌شدهٔ «profile» در خروجیِ سریالایزر
+
+        ورودی: obj؛ خروجی: ProfileSerializer(profile).dat… | dict(language, business_type,
+        business_type_label, product_categories, product_names, address, provenance).
+        """
         try:
             profile = obj.profile
         except BusinessProfile.DoesNotExist:
@@ -138,42 +204,80 @@ class LeadDetailSerializer(LeadListSerializer):
         return ProfileSerializer(profile).data
 
     def get_sources(self, obj):
+        """مقدارِ فیلدِ محاسبه‌شدهٔ «sources» در خروجیِ سریالایزر
+
+        ورودی: obj؛ خروجی: SourceSerializer(list(obj.sour….
+        """
         return SourceSerializer(list(obj.sources.all()), many=True).data
 
     def get_created_by_name(self, obj):
+        """مقدارِ فیلدِ محاسبه‌شدهٔ «created_by_name» در خروجیِ سریالایزر
+
+        ورودی: obj؛ خروجی: obj.created_by.username.
+        """
         return obj.created_by.username if obj.created_by_id else ""
 
     def get_notes_count(self, obj):
+        """مقدارِ فیلدِ محاسبه‌شدهٔ «notes_count» در خروجیِ سریالایزر
+
+        ورودی: obj؛ خروجی: obj.notes.count(…).
+        """
         return obj.notes.count()
 
     def _contacts(self, obj):
+        """تابعِ «contacts»
+
+        ورودی: obj؛ خروجی: list(…).
+        """
         return list(obj.contacts.all())
 
 
 class NoteSerializer(serializers.ModelSerializer):
+    """سریالایزرِ DRF «NoteSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی
+
+    مدل: LeadNote.
+    """
     author_name = serializers.SerializerMethodField()
 
     class Meta:
+        """تعیینِ مدل و فیلدهای سریالایزر"""
         model = LeadNote
         fields = ["id", "body", "author", "author_name", "created_at", "updated_at"]
 
     def get_author_name(self, obj):
+        """مقدارِ فیلدِ محاسبه‌شدهٔ «author_name» در خروجیِ سریالایزر
+
+        ورودی: obj؛ خروجی: obj.author.username.
+        """
         return obj.author.username if obj.author_id else ""
 
 
 class ActivitySerializer(serializers.ModelSerializer):
+    """سریالایزرِ DRF «ActivitySerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی
+
+    مدل: LeadActivity.
+    """
     kind_label = serializers.CharField(source="get_kind_display", read_only=True)
     actor_name = serializers.SerializerMethodField()
     source = serializers.SerializerMethodField()
 
     class Meta:
+        """تعیینِ مدل و فیلدهای سریالایزر"""
         model = LeadActivity
         fields = ["id", "kind", "kind_label", "actor", "actor_name", "summary", "data", "source_ref", "source", "created_at"]
 
     def get_actor_name(self, obj):
+        """مقدارِ فیلدِ محاسبه‌شدهٔ «actor_name» در خروجیِ سریالایزر
+
+        ورودی: obj؛ خروجی: obj.actor.username.
+        """
         return obj.actor.username if obj.actor_id else ""
 
     def get_source(self, obj):
+        """مقدارِ فیلدِ محاسبه‌شدهٔ «source» در خروجیِ سریالایزر
+
+        ورودی: obj؛ خروجی: provenance.parse_ref(…).
+        """
         return provenance.parse_ref(obj.source_ref) if obj.source_ref else None
 
 
@@ -181,6 +285,7 @@ class ActivitySerializer(serializers.ModelSerializer):
 
 
 class ProfileInputSerializer(serializers.Serializer):
+    """سریالایزرِ DRF «ProfileInputSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی"""
     language = serializers.CharField(required=False, allow_blank=True, max_length=8)
     business_type = serializers.CharField(required=False, allow_blank=True, max_length=24)
     address = serializers.CharField(required=False, allow_blank=True, max_length=2000)
@@ -189,6 +294,7 @@ class ProfileInputSerializer(serializers.Serializer):
 
 
 class LeadUpdateSerializer(serializers.Serializer):
+    """سریالایزرِ DRF «LeadUpdateSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی"""
     business_name = serializers.CharField(required=False, allow_blank=True, max_length=2000)
     website = serializers.CharField(required=False, allow_blank=True, max_length=2000)
     instagram_url = serializers.CharField(required=False, allow_blank=True, max_length=2000)
@@ -203,22 +309,26 @@ class LeadUpdateSerializer(serializers.Serializer):
 
 
 class ContactInputSerializer(serializers.Serializer):
+    """سریالایزرِ DRF «ContactInputSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی"""
     kind = serializers.ChoiceField(choices=ContactKind.choices)
     value = serializers.CharField(max_length=2000)
     label = serializers.CharField(required=False, allow_blank=True, max_length=200)
 
 
 class ContactUpdateSerializer(serializers.Serializer):
+    """سریالایزرِ DRF «ContactUpdateSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی"""
     value = serializers.CharField(required=False, max_length=2000)
     label = serializers.CharField(required=False, allow_blank=True, max_length=200)
     is_primary = serializers.BooleanField(required=False)
 
 
 class NoteInputSerializer(serializers.Serializer):
+    """سریالایزرِ DRF «NoteInputSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی"""
     body = serializers.CharField(max_length=20000, allow_blank=True)
 
 
 class BulkInputSerializer(serializers.Serializer):
+    """سریالایزرِ DRF «BulkInputSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی"""
     ids = serializers.ListField(child=serializers.IntegerField(min_value=1), allow_empty=True, max_length=5000)
     action = serializers.CharField(max_length=30)
     status = serializers.CharField(required=False, allow_blank=True, max_length=24)

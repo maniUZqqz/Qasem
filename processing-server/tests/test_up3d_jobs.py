@@ -34,9 +34,11 @@ WIN = sys.platform.startswith("win")
 
 
 def png_bytes(w=8, h=8, gray=120):
+    """تابعِ کمکیِ آزمون: تابعِ «png bytes»"""
     raw = b"".join(b"\x00" + bytes([gray]) * w for _ in range(h))
 
     def chunk(t, d):
+        """تابعِ کمکیِ آزمون: تکه‌کردن (متدِ «chunk»)"""
         c = struct.pack(">I", len(d)) + t + d
         return c + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 0, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
@@ -84,7 +86,12 @@ json.dump(rep, open(os.path.join(out, "engine_report.json"), "w"))
 
 
 class FakeJob:
+    """کلاسِ «FakeJob»
+
+    متدها: input_path, out, progress.
+    """
     def __init__(self, tmp, payload, files=None):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.uid = "abcdef12-0000-0000-0000-000000000000"
         self.payload = payload
         self.timeout_s = 600
@@ -100,19 +107,23 @@ class FakeJob:
         self.log = []
 
     def input_path(self, name):
+        """تابعِ کمکیِ آزمون: مسیرِ «input»"""
         p = os.path.join(self.inputs, os.path.basename(name or ""))
         return p if os.path.isfile(p) else None
 
     def out(self, name):
+        """تابعِ کمکیِ آزمون: تابعِ «out»"""
         return os.path.join(self.outputs, os.path.basename(name))
 
     def progress(self, frac, msg="", meta=None):
+        """تابعِ کمکیِ آزمون: تابعِ «progress»"""
         self.log.append((frac, msg, meta))
         if self.cancelled:
             raise agent.Cancelled()
 
 
 def package_zip(profile=None, extra=None):
+    """تابعِ کمکیِ آزمون: تابعِ «package zip»"""
     comp = {"format": "up3d.compiled/1", "fps": 24, "frame_start": 1, "frame_end": 4, "resolution": [64, 64],
             "profile": profile or {"id": "standard", "engine": "CYCLES", "recommended": "gpu", "frame_step": 1}}
     comp.update(extra or {})
@@ -125,7 +136,9 @@ def package_zip(profile=None, extra=None):
 
 @unittest.skipIf(WIN, "the stand-in Blender is a shell script")
 class PackageMode(unittest.TestCase):
+    """مجموعه آزمون‌های «PackageMode» (7 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.tmp = tempfile.mkdtemp(prefix="up3d-test-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         shim = os.path.join(self.tmp, "fake-blender")
@@ -145,6 +158,7 @@ class PackageMode(unittest.TestCase):
                                            blender_path=lambda: shim)
 
     def restore(self):
+        """تابعِ کمکیِ آزمون: بازیابی (متدِ «restore»)"""
         for k, v in self.old.items():
             if v is None:
                 os.environ.pop(k, None)
@@ -152,10 +166,12 @@ class PackageMode(unittest.TestCase):
                 os.environ[k] = v
 
     def run_job(self, payload, zipped=None):
+        """تابعِ کمکیِ آزمون: اجرایِ «job»"""
         job = FakeJob(self.tmp, payload, {"package.zip": zipped or package_zip()})
         return job, up3d_jobs.run(job, self.agent)
 
     def test_contact_render_on_the_gpu(self):
+        """آزمون: «contact render on the gpu»"""
         job, meta = self.run_job({"package": "package.zip", "mode": "contact", "extra": ["--count", "2"]})
         names = sorted(os.listdir(job.outputs))
         self.assertIn("engine_report.json", names)
@@ -168,6 +184,7 @@ class PackageMode(unittest.TestCase):
         self.assertTrue(any("frame" in (m or "") or "stage" in (m or "") for _f, m, _x in job.log))
 
     def test_gpu_class_profile_sets_require_gpu_and_cpu_is_a_warning(self):
+        """آزمون: «gpu class profile sets require gpu and cpu is a warning»"""
         os.environ["FAKE_DEVICE"] = "CPU"
         job, meta = self.run_job({"package": "package.zip", "mode": "contact"})
         rep = json.load(open(os.path.join(job.outputs, "engine_report.json")))
@@ -176,6 +193,7 @@ class PackageMode(unittest.TestCase):
         self.assertIn("device_warning", meta)
 
     def test_cpu_profile_and_opt_out_do_not_require_gpu(self):
+        """آزمون: «cpu profile and opt out do not require gpu»"""
         job, _meta = self.run_job({"package": "package.zip", "mode": "contact"},
                                   package_zip({"id": "preview", "engine": "CYCLES", "recommended": "cpu"}))
         self.assertEqual(json.load(open(os.path.join(job.outputs, "engine_report.json")))["require_gpu_env"], "")
@@ -185,6 +203,7 @@ class PackageMode(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
     def test_render_mode_makes_the_mp4_and_a_poster(self):
+        """آزمون: «render mode makes the mp 4 and a poster»"""
         job, meta = self.run_job({"package": "package.zip", "mode": "render"})
         names = sorted(os.listdir(job.outputs))
         self.assertIn("render.mp4", names)
@@ -194,6 +213,7 @@ class PackageMode(unittest.TestCase):
         self.assertEqual(open(job.out("render.mp4"), "rb").read()[4:8], b"ftyp")
 
     def test_missing_package_and_missing_blender_are_clear(self):
+        """آزمون: «missing package and missing blender are clear»"""
         job = FakeJob(self.tmp, {"package": "nope.zip"}, {"package.zip": package_zip()})
         with self.assertRaises(agent.JobError) as cm:
             up3d_jobs.run(job, self.agent)
@@ -206,6 +226,7 @@ class PackageMode(unittest.TestCase):
         self.assertIn("DOWNLOADING", str(cm.exception))                 # the site retries it later: the install is still running
 
     def test_cancel_stops_the_engine(self):
+        """آزمون: «cancel stops the engine»"""
         os.environ["FAKE_SLOW"] = "1"
         self.addCleanup(os.environ.pop, "FAKE_SLOW", None)
         job = FakeJob(self.tmp, {"package": "package.zip", "mode": "contact"}, {"package.zip": package_zip()})
@@ -214,6 +235,7 @@ class PackageMode(unittest.TestCase):
             up3d_jobs.run(job, self.agent)
 
     def test_unsafe_package_is_refused(self):
+        """آزمون: «unsafe package is refused»"""
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w") as z:
             z.writestr("../evil.txt", "x")
@@ -227,13 +249,20 @@ class SiteJobMode(unittest.TestCase):
     """payload.up3d_job: the 3D section's own worker protocol, through a fake worker."""
 
     class FakeWorker:
+        """کلاسِ «FakeWorker»
+
+        متدها: run_one.
+        """
         def __init__(self, claimed, last):
+            """سازنده: مقداردهیِ اولیهٔ شیء"""
             self.claimed, self.last, self.caps = claimed, last, {"gpu": ["OPTIX:RTX"]}
 
         def run_one(self):
+            """تابعِ کمکیِ آزمون: اجرایِ «one»"""
             return {"id": 36} if self.claimed else None
 
     def run_with(self, claimed, last):
+        """تابعِ کمکیِ آزمون: اجرایِ «with»"""
         tmp = tempfile.mkdtemp(prefix="up3d-test-")
         self.addCleanup(shutil.rmtree, tmp, True)
         ag = types.SimpleNamespace(DATA=tmp, JobError=agent.JobError, Cancelled=agent.Cancelled, gpu=None, MANAGER=None,
@@ -247,28 +276,34 @@ class SiteJobMode(unittest.TestCase):
             up3d_jobs._make_worker = old
 
     def test_done(self):
+        """آزمون: «done»"""
         meta = self.run_with(True, {"ok": True, "seconds": 12.5, "files": ["render.mp4"]})
         self.assertEqual(meta["result"], "done")
         self.assertEqual(meta["up3d_job"], 36)
 
     def test_nothing_to_do_is_not_an_error(self):
+        """آزمون: «nothing to do is not an error»"""
         meta = self.run_with(False, None)
         self.assertIn("nothing to do", meta["result"])
 
     def test_failed_3d_job_is_reported_not_retried(self):
+        """آزمون: «failed 3 d job is reported not retried»"""
         meta = self.run_with(True, {"ok": False, "error": "scene broken"})
         self.assertTrue(meta["up3d_failed"])
         self.assertIn("scene broken", meta["result"])
 
     def test_taken_back_by_the_site(self):
+        """آزمون: «taken back by the site»"""
         meta = self.run_with(True, {"ok": False, "released": "handoff"})
         self.assertIn("handoff", meta["result"])
 
     def test_cancelled_compute_job_keeps_the_3d_job(self):
+        """آزمون: «cancelled compute job keeps the 3 d job»"""
         with self.assertRaises(agent.Cancelled):
             self.run_with(True, {"ok": False, "released": "cancelled"})
 
     def test_bad_payload(self):
+        """آزمون: «bad payload»"""
         tmp = tempfile.mkdtemp(prefix="up3d-test-")
         self.addCleanup(shutil.rmtree, tmp, True)
         ag = types.SimpleNamespace(DATA=tmp, JobError=agent.JobError, Cancelled=agent.Cancelled, gpu=None, MANAGER=None,
@@ -278,7 +313,9 @@ class SiteJobMode(unittest.TestCase):
 
 
 class WiredIntoTheAgent(unittest.TestCase):
+    """مجموعه آزمون‌های «WiredIntoTheAgent» (4 تست)"""
     def test_handler_kind_version_and_code_file(self):
+        """آزمون: «handler kind version and code file»"""
         self.assertIn("up3d.render", agent.HANDLERS)
         self.assertIn("up3d.render", sorted(agent.HANDLERS))                        # what caps["kinds"] advertises
         self.assertIn("up3d_jobs.py", agent.CODE_FILES)
@@ -286,6 +323,7 @@ class WiredIntoTheAgent(unittest.TestCase):
         self.assertGreaterEqual((major, minor), (2, 11))           # the platform agent (bootstrap, outbox, lanes) this module builds on
 
     def test_the_separate_3d_worker_service_is_not_started(self):
+        """آزمون: «the separate 3 d worker service is not started»"""
         sm = agent.ServiceManager()
         self.assertFalse(sm.startable("worker3d"))
         self.assertFalse(sm.start("worker3d", wait=False))
@@ -297,6 +335,7 @@ class WiredIntoTheAgent(unittest.TestCase):
         self.assertNotIn("worker3d", started)
 
     def test_install_file_is_valid_and_complete(self):
+        """آزمون: «install file is valid and complete»"""
         specs, errors = bootstrap.load_specs(os.path.join(PROC, "requirements.d"))
         self.assertEqual(errors, [])
         by = {s["feature"]: s for s in specs}
@@ -317,6 +356,7 @@ class WiredIntoTheAgent(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(PROC, "up3d", "probe_gpu.py")))
 
     def test_hdri_files_travel_with_the_node_code(self):
+        """آزمون: «hdri files travel with the node code»"""
         d = os.path.join(PROC, "assets", "hdri")
         for name in ("studio_small_09", "photo_studio_loft_hall", "venice_sunset", "kloofendal_48d_partly_cloudy_puresky"):
             p = os.path.join(d, name + ".hdr")
@@ -325,7 +365,9 @@ class WiredIntoTheAgent(unittest.TestCase):
 
 
 class ProbeScript(unittest.TestCase):
+    """مجموعه آزمون‌های «ProbeScript» (1 تست)"""
     def test_messages_and_exit_codes(self):
+        """آزمون: «messages and exit codes»"""
         import importlib
         probe = importlib.import_module("up3d.probe_gpu")
         self.assertEqual(probe.main([]), 3)
@@ -342,7 +384,9 @@ class ProbeScript(unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get("UP3D_TEST_REAL_BLENDER") and not WIN, "set UP3D_TEST_REAL_BLENDER=/path/to/blender")
 class RealBlender(unittest.TestCase):
+    """مجموعه آزمون‌های «RealBlender» (1 تست)"""
     def test_probe_sees_blender(self):
+        """آزمون: «probe sees blender»"""
         import importlib
         probe = importlib.import_module("up3d.probe_gpu")
         info, err = probe.probe(os.environ["UP3D_TEST_REAL_BLENDER"])

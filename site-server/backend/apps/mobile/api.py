@@ -1,4 +1,7 @@
-"""Stable Python API of NM-Mobile for OTHER NM apps (Growth Engine, campaigns…). Import from here, not from the internals.
+"""APIِ پایدارِ پایتونِ NM-Mobile برای اپ‌های دیگرِ NM (موتورِ رشد، کمپین…)؛ از همین‌جا import شود،
+نه از اجزای داخلی.
+
+Stable Python API of NM-Mobile for OTHER NM apps (Growth Engine, campaigns…). Import from here, not from the internals.
 
     from apps.mobile import api as mobile
 
@@ -43,6 +46,11 @@ def register_caller_source(fn):
 
 
 def normalize_number(raw) -> str:
+    """یکدست‌سازیِ «number»
+
+    ورودی: raw؛ خروجی: str.
+    فراخوانی‌شده از: آزمون‌ها.
+    """
     return phone.normalize(raw)
 
 

@@ -1,3 +1,7 @@
+"""آزمون‌های «events» (Django TestCase)؛ اجرا: manage.py test
+
+شامل: کلاس‌ها: EventIngestTests, FunnelTests.
+"""
 from django.test import TestCase
 
 from .events import Event
@@ -7,11 +11,14 @@ URL = "/api/v1/events/"
 
 
 def ev(name, session="s1", **extra):
+    """تابعِ کمکیِ آزمون: تابعِ «ev»"""
     return {"name": name, "session": session, "path": "/", **extra}
 
 
 class EventIngestTests(TestCase):
+    """مجموعه آزمون‌های «EventIngestTests» (7 تست)"""
     def test_batch_is_stored(self):
+        """آزمون: «batch is stored»"""
         res = self.client.post(
             URL,
             {"events": [ev("page_view"), ev("cta_click")]},
@@ -32,6 +39,7 @@ class EventIngestTests(TestCase):
         self.assertEqual(res.json()["stored"], 1)
 
     def test_event_without_session_dropped(self):
+        """آزمون: «event without session dropped»"""
         res = self.client.post(
             URL, {"events": [ev("page_view", session="")]}, content_type="application/json"
         )
@@ -45,6 +53,7 @@ class EventIngestTests(TestCase):
         self.assertEqual(Event.objects.count(), 0)
 
     def test_batch_is_capped(self):
+        """آزمون: «batch is capped»"""
         res = self.client.post(
             URL,
             {"events": [ev("page_view", session=f"s{i}") for i in range(60)]},
@@ -53,6 +62,7 @@ class EventIngestTests(TestCase):
         self.assertEqual(res.json()["stored"], 25)
 
     def test_props_and_utm_are_bounded(self):
+        """آزمون: «props and utm are bounded»"""
         res = self.client.post(
             URL,
             {
@@ -81,7 +91,11 @@ class EventIngestTests(TestCase):
 
 
 class FunnelTests(TestCase):
+    """مجموعه آزمون‌های «FunnelTests» (8 تست)"""
     def _seed(self):
+        """تابعِ کمکیِ آزمون: بذرگذاری (متدِ «seed») — یادداشتِ کد: three sessions, each getting one step
+        further
+        """
         # three sessions, each getting one step further
         Event.objects.bulk_create(
             [
@@ -99,12 +113,14 @@ class FunnelTests(TestCase):
         )
 
     def test_steps_count_distinct_sessions_not_events(self):
+        """آزمون: «steps count distinct sessions not events»"""
         Event.objects.bulk_create(
             [Event(name="page_view", session="a", path="/") for _ in range(5)]
         )
         self.assertEqual(funnel()["steps"][0]["count"], 1)
 
     def test_required_steps_narrow(self):
+        """آزمون: «required steps narrow»"""
         self._seed()
         steps = funnel()["steps"]
         counts = [s["count"] for s in steps]
@@ -149,6 +165,7 @@ class FunnelTests(TestCase):
         self.assertEqual(steps[5]["count"], 1)  # completed anyway
 
     def test_percentages_are_relative_to_previous_step(self):
+        """آزمون: «percentages are relative to previous step»"""
         self._seed()
         steps = funnel()["steps"]
         self.assertEqual(steps[0]["of_total"], 100.0)
@@ -156,6 +173,7 @@ class FunnelTests(TestCase):
         self.assertAlmostEqual(steps[1]["of_previous"], 66.7, places=1)
 
     def test_channel_attribution_counts_signups(self):
+        """آزمون: «channel attribution counts signups»"""
         Event.objects.bulk_create(
             [
                 Event(name="page_view", session="x", utm={"source": "instagram"}),

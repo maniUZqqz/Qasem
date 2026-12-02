@@ -39,6 +39,11 @@ _SOURCES = {}
 # ───────────────────────── نقشه‌ها
 
 def rigmaps(extra_dirs=()):
+    """تابعِ «rigmaps»
+
+    ورودی: extra_dirs=()؛ خروجی: out.
+    فراخوانی‌شده از: همین فایل: map_source.
+    """
     out = {}
     for d in [os.path.join(ENGINE_DIR, 'rigs')] + list(extra_dirs):
         for p in sorted(glob.glob(os.path.join(d, '*.json'))):
@@ -106,6 +111,12 @@ class Source:
     """اسکلتِ واردشده + نمونه‌برداریِ ژست با FK ِ دستی (منحنی‌ها ⇐ ماتریسِ فضای اسکلت)."""
 
     def __init__(self, path, fps):
+        """فایلِ کلیپِ انیمیشن را باز می‌کند و اسکلت/فریم‌ها را آماده می‌کند؛ کلیپِ بی‌اسکلت ⇒ ValueError.
+
+        ورودی: path, fps.
+        خطا: ValueError.
+        فراخوانی می‌کند: self._cleanup.
+        """
         self.path = path
         sc = bpy.context.scene
         sc.render.fps = int(round(fps))
@@ -139,6 +150,10 @@ class Source:
         self.order = []
 
         def walk(b):
+            """تابعِ «walk»
+
+            ورودی: b.
+            """
             self.order.append(b.name)
             for c in b.children:
                 walk(c)
@@ -161,6 +176,11 @@ class Source:
 
     @staticmethod
     def _cleanup(objs):
+        """پاک‌سازی (متدِ «cleanup»)
+
+        ورودی: objs.
+        فراخوانی‌شده از: متدهای همین کلاس: __init__.
+        """
         for o in objs:
             try:
                 bpy.data.objects.remove(o, do_unlink=True)
@@ -168,10 +188,21 @@ class Source:
                 pass
 
     def _ev(self, path, i, default):
+        """تابعِ «ev»
+
+        ورودی: path, i, default؛ خروجی: fc.evaluate(…).
+        فراخوانی‌شده از: متدهای همین کلاس: _basis.
+        """
         fc = self.curves.get((path, i))
         return fc.evaluate(self._f) if fc else default
 
     def _basis(self, name):
+        """تابعِ «basis»
+
+        ورودی: name؛ خروجی: مقدار.
+        فراخوانی می‌کند: self._ev.
+        فراخوانی‌شده از: متدهای همین کلاس: pose.
+        """
         p = 'pose.bones["%s"].' % bpy.utils.escape_identifier(name)
         loc = Vector([self._ev(p + 'location', i, 0.0) for i in range(3)])
         mode = self.modes.get(name, 'QUATERNION')
@@ -204,20 +235,38 @@ class Source:
         return out
 
     def rest_world(self):
+        """تابعِ «rest world»
+
+        خروجی: dict.
+        """
         return {n: self.mw @ m for n, m in self.rest.items()}
 
 
 def _rot(m):
+    """تابعِ «rot»
+
+    ورودی: m؛ خروجی: m.to_3x3().normalized(…).
+    """
     return m.to_3x3().normalized()
 
 
 def _y(m3):
+    """تابعِ «y»
+
+    ورودی: m3؛ خروجی: n…(…).
+    """
     return Vector((m3[0][1], m3[1][1], m3[2][1])).normalized()
 
 
 # ───────────────────────── اجرا
 
 def apply(ctx, rig, act):
+    """کلیپِ انیمیشن را روی اسکلتِ بازیگر نگاشت و اعمال می‌کند.
+
+    ورودی: ctx, rig, act؛ خروجی: مقدار | x | out.
+    خطا: FileNotFoundError، ValueError.
+    فراخوانی می‌کند: map_source, role_bones, _rot, _y.
+    """
     src_spec = dict(act.get('source') or {})
     folder = act.get('folder') or ''
     path = src_spec.get('file') or ''
@@ -240,11 +289,19 @@ def apply(ctx, rig, act):
     rest_w = src.rest_world()
 
     def rp(key, default):
+        """تابعِ «rp»
+
+        ورودی: key, default؛ خروجی: rest_w[smap[key]].translation.
+        """
         return rest_w[smap[key]].translation if smap.get(key) else Vector(default)
     A3 = body_frame_align(rp('hips', (0, 0, 1)), rp('head', (0, 0, 1.7)), rp('arm.R.upper', (-0.2, 0, 1.45)),
                           rp('arm.L.upper', (0.2, 0, 1.45)))
 
     def src_leg(side):
+        """تابعِ «src leg»
+
+        ورودی: side؛ خروجی: (rest_w[u].translation - rest_….
+        """
         u, f = smap.get('leg.%s.upper' % side), smap.get('leg.%s.foot' % side)
         return (rest_w[u].translation - rest_w[f].translation).length if u and f else None
     tl = (rig.L['hipjoint.R'] - rig.L['ankle.R']).length
@@ -253,6 +310,10 @@ def apply(ctx, rig, act):
 
     # جفت‌ها: کلیدِ نقشِ بازیگر ⇐ استخوانِ منبع (ستون/گردن با شمارِ متفاوت ⇐ نزدیک‌ترین نسبی)
     def chain_pairs(prefix):
+        """جفت‌ها: کلیدِ نقشِ بازیگر ⇐ استخوانِ منبع (ستون/گردن با شمارِ متفاوت ⇐ نزدیک‌ترین نسبی)
+
+        ورودی: prefix؛ خروجی: out.
+        """
         tk = sorted([k for k in tmap if k.startswith(prefix + '.')], key=lambda k: int(k.split('.')[-1]))
         sk = sorted([k for k in smap if k.startswith(prefix + '.')], key=lambda k: int(k.split('.')[-1]))
         out = {}
@@ -281,6 +342,10 @@ def apply(ctx, rig, act):
     t_order = []
 
     def walk(b):
+        """تابعِ «walk»
+
+        ورودی: b.
+        """
         t_order.append(b.name)
         for c in b.children:
             walk(c)
@@ -310,6 +375,10 @@ def apply(ctx, rig, act):
     hips0 = src.pose(cs)[hips_s].translation.copy() if hips_s else None
 
     def src_frame(f):
+        """تابعِ «src frame»
+
+        ورودی: f؛ خروجی: x | مقدار.
+        """
         if fit:
             return cs + (f - f0) / max(1, f1 - f0) * span
         x = cs + (f - f0) * speed
@@ -372,6 +441,10 @@ def apply(ctx, rig, act):
             pass
 
     def weight(f, a=f0, b=f1, fd=fade):
+        """تابعِ «weight»
+
+        ورودی: f, a=f0, b=f1, fd=fade؛ خروجی: مقدار.
+        """
         return anim.smootherstep((f - a) / fd) * anim.smootherstep((b - f) / fd) if b > a else 1.0
     rig.clips.append({'f0': f0, 'f1': f1, 'weight': weight, 'bones': bones_out, 'hips_off': hips_off, 'feet': feet,
                       'motion': act.get('motion')})

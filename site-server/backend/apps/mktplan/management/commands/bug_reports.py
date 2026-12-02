@@ -16,15 +16,27 @@ from apps.mktplan.views import bug_public
 
 
 class Command(BaseCommand):
+    """دستورِ manage.py bug_reports: گزارش‌های باگِ ثبت‌شده را فهرست/خلاصه می‌کند."""
     help = "خواندنِ گزارش‌های ایراد"
 
     def add_arguments(self, parser):
+        """تعریفِ گزینه‌های خطِ فرمانِ دستور
+
+        ورودی: parser.
+        """
         parser.add_argument("--all", action="store_true")
         parser.add_argument("--json", action="store_true")
         parser.add_argument("--section", default="")
         parser.add_argument("--mark", nargs=2, metavar=("ID", "STATE"))
 
     def handle(self, *args, **o):
+        """گزارش‌های ایراد را فهرست یا وضعیتشان را (new/seen/…) تغییر می‌دهد؛ ورودیِ نادرست ⇒ CommandError.
+
+        ورودی: *args, **o.
+        مدل‌ها ⇐ نوشتن: BugReport.
+        اثر جانبی: نوشتن در دیتابیس.
+        خطا: CommandError.
+        """
         if o["mark"]:
             pk, state = o["mark"]
             if state not in dict(BugReport.State.choices):

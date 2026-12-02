@@ -47,6 +47,10 @@ DARK_VARIANT = (":where(.dark,.dark *)", ":where(.dark, .dark *)")
 
 
 def _hex(v, default: str) -> str:
+    """تابعِ «hex»
+
+    ورودی: v, default؛ خروجی: str.
+    """
     v = (v or "").strip() if isinstance(v, str) else ""
     if re.fullmatch(r"#[0-9a-fA-F]{3}", v):
         v = "#" + "".join(c * 2 for c in v[1:])
@@ -112,6 +116,10 @@ def make_plan(ctx: dict) -> dict:
     ctx = {tl|td|il|id: {hard, soft, worst, n}}. برای هر قطبیتِ پوسته ترتیبِ ترجیح: همان پوسته (theme) ⇒ جزیرهٔ هم‌قطب ⇒ جزیرهٔ مخالف؛ اولین که هیچ متنِ «سخت» و «نرم» ندارد برنده است،
     وگرنه اولی که فقط «نرم» دارد؛ وگرنه '' (درج‌شدنی نیست در آن قطب)."""
     def cell(name):
+        """تابعِ «cell»
+
+        ورودی: name؛ خروجی: c.
+        """
         c = dict(ctx.get(name) or {"hard": 99, "soft": 99, "n": 0})
         w = c.get("worst")
         if w is not None and w < PLAN_MIN and not c.get("hard"):
@@ -119,6 +127,10 @@ def make_plan(ctx: dict) -> dict:
         return c
 
     def pick(order):
+        """انتخاب (متدِ «pick»)
+
+        ورودی: order؛ خروجی: tuple(2).
+        """
         cands = [(m, cell(n)) for m, n in order]
         for m, c in cands:
             if c["hard"] == 0 and c["soft"] == 0:
@@ -139,13 +151,27 @@ def make_plan(ctx: dict) -> dict:
 # ───────────────────────────── اندازه‌گیری (Pillow + متن‌های گرفته‌شده در مرورگر)
 
 def _lum(c) -> float:
+    """تابعِ «lum»
+
+    ورودی: c؛ خروجی: float.
+    """
     def f(v):
+        """تابعِ «f»
+
+        ورودی: v؛ خروجی: مقدار.
+        """
         v /= 255.0
         return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
     return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2])
 
 
 def _ratio(a, b) -> float:
+    """تابعِ «ratio»
+
+    ورودی: a, b؛ خروجی: float.
+    فراخوانی می‌کند: _lum.
+    فراخوانی‌شده از: همین فایل: measure.
+    """
     la, lb = _lum(a), _lum(b)
     if la < lb:
         la, lb = lb, la

@@ -1,4 +1,6 @@
-"""python manage.py igtrends import <store_id> file.json [file2.json ...]   - Abagram «abagram-page» export(s)
+"""دستورِ manage.py igtrends: وارد کردنِ خروجی‌های اباگرام و اجرای اسکن/همگام‌سازی از خطِ فرمان.
+
+python manage.py igtrends import <store_id> file.json [file2.json ...]   - Abagram «abagram-page» export(s)
    python manage.py igtrends rebuild <store_id>                          - rescore + rebuild the topic clusters
    python manage.py igtrends scan <store_id>                             - queue a node scan now
    python manage.py igtrends status                                      - what the node reports
@@ -13,14 +15,27 @@ from apps.stores.models import Store
 
 
 class Command(BaseCommand):
+    """دستورِ manage.py igtrends: اسکن/همگام‌سازی/وارد کردنِ ترندهای اینستاگرام را از خطِ فرمان اجرا
+    می‌کند.
+    """
     help = "Instagram trends: import / rebuild / scan / status"
 
     def add_arguments(self, parser):
+        """تعریفِ گزینه‌های خطِ فرمانِ دستور
+
+        ورودی: parser.
+        """
         parser.add_argument("action", choices=["import", "rebuild", "scan", "status"])
         parser.add_argument("store_id", nargs="?", type=int)
         parser.add_argument("files", nargs="*")
 
     def handle(self, *args, action, store_id, files, **opts):
+        """زیرفرمان‌های igtrends (import، scan، sync…) را روی یک فروشگاه اجرا می‌کند.
+
+        ورودی: *args, action, store_id, files, **opts.
+        مدل‌ها ⇐ خواندن: Store، IgAccount.
+        خطا: CommandError.
+        """
         if action == "status":
             st = status.node_status()
             self.stdout.write(json.dumps({"ready": st["ready"], "problem": st["problem"], "message": st["message"]}, ensure_ascii=False, indent=1))

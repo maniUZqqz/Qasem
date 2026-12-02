@@ -14,6 +14,10 @@ from .util import iter_fcurves
 
 
 def _hermite(p0, p1, m0, m1, t):
+    """تابعِ «hermite»
+
+    ورودی: p0, p1, m0, m1, t؛ خروجی: مقدار.
+    """
     t2, t3 = t * t, t * t * t
     return (2 * t3 - 3 * t2 + 1) * p0 + (t3 - 2 * t2 + t) * m0 + (-2 * t3 + 3 * t2) * p1 + (t3 - t2) * m1
 
@@ -22,24 +26,45 @@ class Channel:
     """کانالِ عددی یا برداری (فهرستی از عددها)."""
 
     def __init__(self, dim=1, default=None):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: dim=1, default=None.
+        """
         self.dim = dim
         self.keys = []          # [(frame, [values], mode)]
         self.default = list(default) if default is not None else [0.0] * dim
 
     def key(self, frame, value, mode='auto'):
+        """تابعِ «key»
+
+        ورودی: frame, value, mode='auto'.
+        """
         v = [float(value)] if self.dim == 1 and not hasattr(value, '__len__') else [float(x) for x in value]
         self.keys = [k for k in self.keys if abs(k[0] - frame) > 1e-4]
         self.keys.append((float(frame), v, mode))
         self.keys.sort(key=lambda k: k[0])
 
     def clear_range(self, f0, f1):
+        """پاک‌کردنِ «range»
+
+        ورودی: f0, f1.
+        """
         self.keys = [k for k in self.keys if not (f0 < k[0] < f1)]
 
     def last_before(self, frame):
+        """تابعِ «last before»
+
+        ورودی: frame؛ خروجی: مقدار.
+        """
         prev = [k for k in self.keys if k[0] <= frame + 1e-6]
         return prev[-1] if prev else None
 
     def value(self, frame):
+        """مقدارِ منحنیِ انیمیشن را در یک فریم (درون‌یابیِ Hermite روی کلیدها) برمی‌گرداند.
+
+        ورودی: frame؛ خروجی: out | list(…).
+        فراخوانی می‌کند: self._tangent, _hermite.
+        """
         ks = self.keys
         if not ks:
             return list(self.default)
@@ -61,6 +86,11 @@ class Channel:
         return out
 
     def _tangent(self, i, c):
+        """تابعِ «tangent»
+
+        ورودی: i, c؛ خروجی: max(…) | float.
+        فراخوانی‌شده از: متدهای همین کلاس: value.
+        """
         ks = self.keys
         if ks[i][2] == 'flat' or i == 0 or i == len(ks) - 1:
             return 0.0
@@ -79,15 +109,27 @@ class QuatChannel:
     """چرخش: نرم‌سازی در فضای لگاریتمیِ نسبت به یک مرجع."""
 
     def __init__(self, default=None):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: default=None.
+        """
         self.ref = Quaternion(default) if default is not None else Quaternion()
         self.ch = Channel(3)
         self.default = Quaternion(self.ref)
 
     def set_ref(self, q):
+        """تنظیمِ «ref»
+
+        ورودی: q.
+        """
         self.ref = Quaternion(q)
         self.default = Quaternion(q)
 
     def key(self, frame, q, mode='auto'):
+        """تابعِ «key»
+
+        ورودی: frame, q, mode='auto'.
+        """
         d = self.ref.inverted() @ Quaternion(q)
         if d.w < 0:
             d = Quaternion((-d.w, -d.x, -d.y, -d.z))
@@ -95,6 +137,10 @@ class QuatChannel:
         self.ch.key(frame, (axis * ang)[:], mode)
 
     def value(self, frame):
+        """تابعِ «value»
+
+        ورودی: frame؛ خروجی: مقدار | Quaternion(…).
+        """
         if not self.ch.keys:
             return Quaternion(self.default)
         v = Vector(self.ch.value(frame))
@@ -104,9 +150,17 @@ class QuatChannel:
 
     @property
     def keys(self):
+        """ویژگیِ محاسبه‌شدهٔ «keys» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: self.ch.keys.
+        """
         return self.ch.keys
 
     def last_before(self, frame):
+        """تابعِ «last before»
+
+        ورودی: frame؛ خروجی: مقدار | None.
+        """
         k = self.ch.last_before(frame)
         if not k:
             return None
@@ -118,6 +172,11 @@ class QuatChannel:
 # ───────────────────────── نوشتنِ کلیدها
 
 def ensure_action(id_data, name):
+    """اطمینان از وجودِ «action»
+
+    ورودی: id_data, name؛ خروجی: ad.action.
+    فراخوانی‌شده از: همین فایل: bulk_keys.
+    """
     ad = id_data.animation_data or id_data.animation_data_create()
     if ad.action is None:
         ad.action = bpy.data.actions.new(name)
@@ -125,6 +184,12 @@ def ensure_action(id_data, name):
 
 
 def _fcurve(id_data, action, data_path, index):
+    """تابعِ «fcurve»
+
+    ورودی: id_data, action, data_path, index؛ خروجی: fc | action.fcurves.new(…) |
+    fcurve_ensure_for_datablock(…).
+    فراخوانی‌شده از: همین فایل: bulk_keys.
+    """
     if hasattr(action, 'fcurve_ensure_for_datablock'):
         return action.fcurve_ensure_for_datablock(id_data, data_path, index=index)
     fc = action.fcurves.find(data_path, index=index)
@@ -151,11 +216,21 @@ def bulk_keys(id_data, data_path, frames, values, name=None, interp='LINEAR'):
 
 
 def clear_animation(id_data):
+    """پاک‌کردنِ «animation»
+
+    ورودی: id_data.
+    """
     if id_data.animation_data:
         id_data.animation_data_clear()
 
 
 def frames_range(f0, f1, step=1):
+    """تابعِ «frames range»
+
+    ورودی: f0, f1, step=1؛ خروجی: list(…).
+    فراخوانی‌شده از: فایل‌های دیگر: processing/engine/up3d_engine/keys.py,
+    processing/engine/up3d_engine/bake.py, processing/engine/up3d_engine/face.py (+2).
+    """
     return list(range(int(f0), int(f1) + 1, max(1, int(step))))
 
 

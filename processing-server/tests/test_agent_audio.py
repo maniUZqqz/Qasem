@@ -28,6 +28,7 @@ import agent  # noqa: E402
 
 
 def wav(seconds=1.0, rate=22050):
+    """تابعِ کمکیِ آزمون: تابعِ «wav»"""
     buf = io.BytesIO()
     with wave.open(buf, "wb") as w:
         w.setnchannels(1)
@@ -38,6 +39,7 @@ def wav(seconds=1.0, rate=22050):
 
 
 def free_port():
+    """تابعِ کمکیِ آزمون: تابعِ «free port»"""
     s = socket.socket()
     s.bind(("127.0.0.1", 0))
     port = s.getsockname()[1]
@@ -46,18 +48,25 @@ def free_port():
 
 
 class Ace:
+    """کلاسِ «Ace»"""
     tasks = {}
     fail = False
     calls = []
 
 
 class AceHandler(BaseHTTPRequestHandler):
+    """کلاسِ «AceHandler»
+
+    متدها: log_message, _send, wrap, do_GET, do_POST.
+    """
     protocol_version = "HTTP/1.1"
 
     def log_message(self, *a):
+        """تابعِ کمکیِ آزمون: لاگِ «message»"""
         pass
 
     def _send(self, code, obj, ctype="application/json"):
+        """تابعِ کمکیِ آزمون: ارسال (متدِ «send»)"""
         body = obj if isinstance(obj, bytes) else json.dumps(obj).encode()
         self.send_response(code)
         self.send_header("Content-Type", ctype)
@@ -66,9 +75,11 @@ class AceHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def wrap(self, data):
+        """تابعِ کمکیِ آزمون: پوشاندن (متدِ «wrap»)"""
         return {"data": data, "code": 200, "error": None, "timestamp": 1, "extra": None}
 
     def do_GET(self):
+        """تابعِ کمکیِ آزمون: انجامِ «get»"""
         if self.path == "/health":
             return self._send(200, self.wrap({"status": "ok", "service": "ACE-Step API"}))
         if self.path.startswith("/v1/audio"):
@@ -76,6 +87,7 @@ class AceHandler(BaseHTTPRequestHandler):
         self._send(404, {"error": "?"})
 
     def do_POST(self):
+        """تابعِ کمکیِ آزمون: انجامِ «post»"""
         n = int(self.headers.get("Content-Length") or 0)
         body = json.loads(self.rfile.read(n).decode() or "{}")
         Ace.calls.append((self.path, body))
@@ -95,37 +107,53 @@ class AceHandler(BaseHTTPRequestHandler):
 
 
 class FakeSite:
+    """کلاسِ «FakeSite»
+
+    متدها: post, download, upload.
+    """
     def __init__(self, payload=None, inputs=None):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.payload, self.inputs = payload or {}, inputs or {}
         self.posts, self.uploads = [], []
 
     def post(self, path, data=None, timeout=60):
+        """تابعِ کمکیِ آزمون: ارسال (متدِ «post»)"""
         self.posts.append((path, data))
         return {"cancel": False}
 
     def download(self, path, dest, timeout=600, attempts=5):
+        """تابعِ کمکیِ آزمون: دانلود (متدِ «download»)"""
         with zipfile.ZipFile(dest, "w") as z:
             z.writestr("payload.json", json.dumps({"payload": self.payload, "timeout_s": 600}))
             for name, data in self.inputs.items():
                 z.writestr("inputs/" + name, data)
 
     def upload(self, path, files, timeout=1800, attempts=4):
+        """تابعِ کمکیِ آزمون: آپلود (متدِ «upload»)"""
         self.uploads.append(sorted(files))
         return {"ok": True}
 
 
 class Proc:
+    """کلاسِ «Proc»
+
+    متدها: poll.
+    """
     def __init__(self, alive=True):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.alive = alive
         self.pid = 4242
 
     def poll(self):
+        """تابعِ کمکیِ آزمون: پایشِ دوره‌ای (متدِ «poll»)"""
         return None if self.alive else 0
 
 
 class AgentAudioTests(unittest.TestCase):
+    """مجموعه آزمون‌های «AgentAudioTests» (15 تست)"""
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌بارهٔ کلاسِ آزمون"""
         cls.tmp = tempfile.mkdtemp(prefix="nm-agent-audio-")
         cls.ports = {"moss": free_port(), "sfx": free_port()}
         cls.workers = []
@@ -147,6 +175,7 @@ class AgentAudioTests(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌بارهٔ کلاسِ آزمون"""
         for p in cls.workers:
             p.kill()
             p.wait()
@@ -154,6 +183,7 @@ class AgentAudioTests(unittest.TestCase):
         shutil.rmtree(cls.tmp, ignore_errors=True)
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.home = tempfile.mkdtemp(prefix="nm-home-", dir=self.tmp)
         voices = os.path.join(self.home, "tools", "PersianAiKit", "Voice", "voice", "voices")
         os.makedirs(voices)
@@ -177,6 +207,7 @@ class AgentAudioTests(unittest.TestCase):
         self.addCleanup(p.stop)
 
     def install(self, *keys):
+        """تابعِ کمکیِ آزمون: نصب (متدِ «install»)"""
         for key in keys:
             eng = agent.AUDIO_ENGINES[key]
             for f in eng["files"]:
@@ -189,12 +220,14 @@ class AgentAudioTests(unittest.TestCase):
             open(os.path.join(os.path.dirname(os.path.dirname(py)), ".nm-pip-venv-%s.json" % eng["venv"]), "w").write("{}")
 
     def job(self, kind, payload, inputs=None):
+        """تابعِ کمکیِ آزمون: تابعِ «job»"""
         site = FakeSite(payload, inputs)
         j = agent.Job(site, {"uid": "a%08x" % id(site), "kind": kind, "payload": payload})
         j.fetch()
         return j, site
 
     def manager(self, running=()):
+        """تابعِ کمکیِ آزمون: تابعِ «manager»"""
         with mock.patch.object(agent, "find_comfy_start", lambda: None):
             m = agent.ServiceManager()
         calls = []
@@ -208,6 +241,7 @@ class AgentAudioTests(unittest.TestCase):
 
     # ------------------------------------------------------------ install state, routing
     def test_engine_for_kind(self):
+        """آزمون: «engine for kind»"""
         self.assertEqual(agent.audio_engine_for("voice.sfx"), "sfx")
         self.assertEqual(agent.audio_engine_for("voice.music"), "music")
         self.assertEqual(agent.audio_engine_for("voice.tts", {"engine": "moss-fa"}), "moss")
@@ -216,6 +250,7 @@ class AgentAudioTests(unittest.TestCase):
         self.assertIsNone(agent.audio_engine_for("comfy.graph"))
 
     def test_missing_models_say_run_download_models(self):
+        """آزمون: «missing models say run download models»"""
         self.assertFalse(agent.audio_installed("moss"))
         m, calls = self.manager()
         with self.assertRaises(agent.JobError) as ctx:
@@ -232,6 +267,7 @@ class AgentAudioTests(unittest.TestCase):
         self.assertFalse(m.startable("sfx"))
 
     def test_switching_frees_the_gpu(self):
+        """آزمون: «switching frees the gpu»"""
         self.install("moss", "sfx")
         m, calls = self.manager(running={"sfx"})
         m.prepare_audio("moss", True)
@@ -241,6 +277,7 @@ class AgentAudioTests(unittest.TestCase):
         self.assertEqual(calls, [], "an engine already running is reused")
 
     def test_without_auto_switch_the_vram_decides(self):
+        """آزمون: «without auto switch the vram decides»"""
         self.install("sfx")
         m, calls = self.manager()
         with mock.patch.object(agent, "vram_mb", lambda: (11000, 12288)):
@@ -252,6 +289,7 @@ class AgentAudioTests(unittest.TestCase):
         self.assertEqual(calls, [("start", "sfx")], "auto-switch off: nothing else is unloaded")
 
     def test_video_and_text_jobs_stop_the_audio_engines(self):
+        """آزمون: «video and text jobs stop the audio engines»"""
         self.install("moss")
         with mock.patch.object(agent, "find_comfy_start", lambda: None):
             m = agent.ServiceManager()
@@ -269,6 +307,7 @@ class AgentAudioTests(unittest.TestCase):
         self.assertEqual(stopped, [], "an engine in the middle of a job is not stopped")
 
     def test_idle_engines_are_reaped(self):
+        """آزمون: «idle engines are reaped»"""
         with mock.patch.object(agent, "find_comfy_start", lambda: None):
             m = agent.ServiceManager()
         stopped = []
@@ -282,6 +321,7 @@ class AgentAudioTests(unittest.TestCase):
         self.assertEqual(stopped, ["sfx"])
 
     def test_prepare_for_uses_the_payload(self):
+        """آزمون: «prepare for uses the payload»"""
         self.install("moss")
         m, calls = self.manager()
         m.prepare_for("voice.tts", True, payload={"engine": "moss-fa"})
@@ -290,6 +330,7 @@ class AgentAudioTests(unittest.TestCase):
 
     # ------------------------------------------------------------ handlers against the real workers (--fake)
     def test_moss_speaks_with_a_kit_voice(self):
+        """آزمون: «moss speaks with a kit voice»"""
         j, _ = self.job("voice.tts", {"text": "سلام دنیا", "engine": "moss-fa", "voice": "mana", "out": "speech.wav"})
         meta = agent.h_voice_tts(j)
         self.assertEqual(meta["engine"], "voice:moss-fa")
@@ -298,12 +339,14 @@ class AgentAudioTests(unittest.TestCase):
             self.assertGreater(w.getnframes(), 0)
 
     def test_moss_speaks_with_an_attached_reference(self):
+        """آزمون: «moss speaks with an attached reference»"""
         j, _ = self.job("voice.tts", {"text": "سلام", "engine": "moss-fa", "reference": "moss_ref.wav", "clone": True},
                         {"moss_ref.wav": wav(12)})
         meta = agent.h_voice_tts(j)
         self.assertEqual(meta["voice"], "clone")
 
     def test_unknown_voice_and_no_fallback(self):
+        """آزمون: «unknown voice and no fallback»"""
         j, _ = self.job("voice.tts", {"text": "سلام", "engine": "moss-fa", "voice": "nobody"})
         with self.assertRaises(agent.JobError):
             agent.h_voice_tts(j)
@@ -316,6 +359,7 @@ class AgentAudioTests(unittest.TestCase):
                     kit.assert_not_called()
 
     def test_moss_clone_needs_consent_and_makes_a_sample(self):
+        """آزمون: «moss clone needs consent and makes a sample»"""
         clips = [{"file": "clip_0001.wav", "index": 1, "text": "x", "in_reference": True}]
         j, _ = self.job("voice.clone", {"engine": "moss-fa", "name": "nm-s1-v2", "clips": clips, "reference": "moss_ref.wav",
                                         "consent": {"given": False}}, {"moss_ref.wav": wav(12)})
@@ -334,6 +378,7 @@ class AgentAudioTests(unittest.TestCase):
         self.assertTrue(os.path.getsize(j.out("sample.wav")) > 44 and os.path.getsize(j.out("ref.wav")) > 44)
 
     def test_sound_effect(self):
+        """آزمون: «sound effect»"""
         j, _ = self.job("voice.sfx", {"prompt": "light rain on a window", "seconds": 45})
         meta = agent.h_voice_sfx(j)
         self.assertEqual(meta["seconds"], 30.0, "MOSS-SoundEffect makes at most 30 s")
@@ -344,6 +389,7 @@ class AgentAudioTests(unittest.TestCase):
             agent.h_voice_sfx(j)
 
     def test_music_through_the_ace_step_api(self):
+        """آزمون: «music through the ace step api»"""
         j, _ = self.job("voice.music", {"prompt": "calm acoustic guitar, warm", "seconds": 30, "bpm": 90})
         with mock.patch.object(agent.time, "sleep", lambda s: None):
             meta = agent.h_voice_music(j)
@@ -363,6 +409,7 @@ class AgentAudioTests(unittest.TestCase):
 
     # ------------------------------------------------------------ the whole job, as the site sees it
     def test_run_job_reports_missing_models_as_final(self):
+        """آزمون: «run job reports missing models as final»"""
         site = FakeSite({"prompt": "rain", "seconds": 5})
         with mock.patch.object(agent, "MANAGER", self.manager()[0]):
             agent.run_job(site, {"uid": "sfx-missing", "kind": "voice.sfx", "payload": site.payload})
@@ -372,6 +419,7 @@ class AgentAudioTests(unittest.TestCase):
         self.assertIs(finish["meta"]["retryable"], False)
 
     def test_run_job_sound_effect_uploads_its_output(self):
+        """آزمون: «run job sound effect uploads its output»"""
         self.install("sfx")
         site = FakeSite({"prompt": "footsteps on wood", "seconds": 3})
         m, calls = self.manager(running={"sfx"})

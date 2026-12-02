@@ -20,7 +20,9 @@ NODE = shutil.which("node")
 
 @unittest.skipUnless(NODE and GUARD.exists(), "node or the website folder is not available here")
 class BuildGuardTests(unittest.TestCase):
+    """مجموعه آزمون‌های «BuildGuardTests» (3 تست)"""
     def run_guard(self, files: dict[str, str]):
+        """تابعِ کمکیِ آزمون: اجرایِ «guard»"""
         with tempfile.TemporaryDirectory() as tmp:
             for name, text in files.items():
                 path = Path(tmp) / name
@@ -29,23 +31,28 @@ class BuildGuardTests(unittest.TestCase):
             return subprocess.run([NODE, str(GUARD), tmp], capture_output=True, text=True, timeout=60)
 
     def test_a_clean_bundle_passes(self):
+        """آزمون: «a clean bundle passes»"""
         done = self.run_guard({"chunks/a.js": 'fetch("/api/v1/leads/",{method:"POST"})', "b.css": "a{color:red}"})
         self.assertEqual(done.returncode, 0, done.stderr)
 
     def test_every_loopback_spelling_fails_the_build(self):
+        """آزمون: «every loopback spelling fails the build»"""
         for bad in ("http://127.0.0.1:8040", "http://localhost:8000", "https://localhost", "http://0.0.0.0:3001", "http://[::1]:8040"):
             done = self.run_guard({"chunks/contact.js": f'fetch("{bad}/api/v1/leads/")'})
             self.assertEqual(done.returncode, 1, f"{bad} was not caught")
             self.assertIn("contact.js", done.stderr)
 
     def test_a_missing_folder_is_an_error_not_a_pass(self):
+        """آزمون: «a missing folder is an error not a pass»"""
         done = subprocess.run([NODE, str(GUARD), "/nonexistent-nm-static"], capture_output=True, text=True, timeout=60)
         self.assertEqual(done.returncode, 2)
 
 
 @unittest.skipUnless(WEBSITE.exists(), "the website folder is not available here")
 class BrowserCodeTests(unittest.TestCase):
+    """مجموعه آزمون‌های «BrowserCodeTests» (4 تست)"""
     def read(self, rel: str) -> str:
+        """تابعِ کمکیِ آزمون: خواندن (متدِ «read»)"""
         return (WEBSITE / rel).read_text(encoding="utf-8")
 
     def code(self, rel: str) -> str:
@@ -54,20 +61,24 @@ class BrowserCodeTests(unittest.TestCase):
         return re.sub(r"(?m)^\s*//.*$", "", text)
 
     def test_browser_code_has_no_loopback_default(self):
+        """آزمون: «browser code has no loopback default»"""
         for rel in ("components/ContactForm.tsx", "lib/track.ts", "lib/publicApi.ts"):
             text = self.code(rel)
             self.assertNotIn("127.0.0.1", text, rel)
             self.assertNotIn("localhost", text, rel)
 
     def test_the_contact_form_and_analytics_use_the_same_origin_helper(self):
+        """آزمون: «the contact form and analytics use the same origin helper»"""
         self.assertIn('publicApiUrl("/api/v1/leads/")', self.read("components/ContactForm.tsx"))
         self.assertIn('publicApiUrl("/api/v1/events/")', self.read("lib/track.ts"))
 
     def test_server_code_reads_the_internal_address(self):
+        """آزمون: «server code reads the internal address»"""
         for rel in ("lib/api.ts", "lib/plans.ts", "lib/version.ts"):
             self.assertIn("internalApiBase", self.read(rel), rel)
 
     def test_the_build_runs_the_guard_after_every_build(self):
+        """آزمون: «the build runs the guard after every build»"""
         self.assertIn("check-static-no-localhost.mjs", self.read("package.json"))
         install = (ROOT / "deploy" / "nm" / "install.sh")
         if install.exists():

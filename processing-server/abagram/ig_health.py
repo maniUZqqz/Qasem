@@ -1,4 +1,6 @@
-"""Account health for the monitoring tab: a log of the things that matter (Instagram said «wait», the line dropped, the
+"""سلامتِ حساب برای برگهٔ پایش: لاگِ رویدادهای مهم (اینستاگرام گفت صبر کن، خط قطع شد، نشست رفت).
+
+Account health for the monitoring tab: a log of the things that matter (Instagram said «wait», the line dropped, the
 session went bad, a read finished well) and a quick connection test. Small and pure: a file in data/, no browser of its own.
 The connection test uses httpx (so it never fights the one-browser-at-a-time lock), through the saved proxy when there is one."""
 import json
@@ -22,10 +24,18 @@ BAD = {"rate_limit": "«صبر کن» اینستاگرام", "cooldown": "مکث
 
 
 def now():
+    """تابعِ «now»
+
+    خروجی: time.time(…).
+    """
     return time.time()
 
 
 def _read():
+    """خواندن (متدِ «read»)
+
+    خروجی: data.
+    """
     data = read_json(FILE, {})
     if not isinstance(data, dict):
         data = {}
@@ -34,6 +44,11 @@ def _read():
 
 
 def _write(data):
+    """نوشتن (متدِ «write»)
+
+    ورودی: data.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    """
     data["events"] = data["events"][-KEEP:]
     DATA.mkdir(parents=True, exist_ok=True)
     write_atomic(FILE, json.dumps(data, ensure_ascii=False).encode("utf-8"))
@@ -57,6 +72,11 @@ def record(snapshot):
 
 
 def _count(events, kinds, window):
+    """شمارش (متدِ «count»)
+
+    ورودی: events, kinds, window؛ خروجی: sum(…).
+    فراخوانی می‌کند: now.
+    """
     cut = now() - window
     return sum(1 for e in events if e["at"] > cut and (kinds is None or e["kind"] in kinds))
 

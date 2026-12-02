@@ -30,6 +30,11 @@ UA = 'NM-site-builder-source-check/1.0 (+license verification; ~10 requests)'
 
 
 def get(url, timeout=30):
+    """دریافت (متدِ «get»)
+
+    ورودی: url, timeout=30؛ خروجی: tuple(2).
+    اثر جانبی: درخواستِ شبکه (HTTP).
+    """
     req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept': 'text/markdown,text/plain,application/json,*/*'})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -39,7 +44,16 @@ def get(url, timeout=30):
 
 
 def parse_listing(md):
+    """تجزیهٔ «listing»
+
+    ورودی: md؛ خروجی: dict(title, author, library, license, tags, npm) | m.group(1).strip(…).
+    فراخوانی‌شده از: همین فایل: main.
+    """
     def field(name):
+        """تابعِ «field»
+
+        ورودی: name؛ خروجی: m.group(1).strip(…).
+        """
         m = re.search(r'^- %s:\s*(.+)$' % re.escape(name), md, re.M)
         return m.group(1).strip() if m else ''
     link = lambda s: (re.match(r'\[([^\]]+)\]', s) or [None, s])[1]
@@ -49,6 +63,12 @@ def parse_listing(md):
 
 
 def main():
+    """منبع‌های کتابخانهٔ کامپوننت را فهرست‌وار می‌خواند و ثبت می‌کند (با انتظارِ بین درخواست‌ها).
+
+    خروجی: int.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه، انتظار (sleep).
+    فراخوانی می‌کند: get, parse_listing.
+    """
     os.makedirs(DATA, exist_ok=True)
     rows, files, errors = [], [], []
     libs_done = set()

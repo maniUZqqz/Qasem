@@ -9,6 +9,15 @@ logger = logging.getLogger(__name__)
 
 @shared_task(bind=True, name="apps.img2code.tasks.run_conversion", ignore_result=True, max_retries=900, soft_time_limit=900, time_limit=960)
 def run_conversion(self, conv_id):
+    """تسکِ اجرای یک تبدیل: اگر قفل دستِ دیگری بود در صف می‌ماند (retry) و وضعیتِ Conversion را به‌روز
+    می‌کند.
+
+    ورودی: conv_id؛ خروجی: dict(state) | dict(skipped).
+    مدل‌ها ⇐ نوشتن: Conversion.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: retry.
+    فراخوانی‌شده از: آزمون‌ها.
+    """
     from . import services
     from .models import Conversion
 
@@ -32,6 +41,10 @@ def run_conversion(self, conv_id):
 
 @shared_task(name="apps.img2code.tasks.sweep", ignore_result=True)
 def sweep():
+    """تسکِ Celery «sweep»
+
+    خروجی: dict(error) | services.sweep(…).
+    """
     from . import services
     try:
         return services.sweep()

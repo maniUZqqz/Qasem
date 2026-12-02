@@ -13,7 +13,9 @@ from .tests_base import InboxTestCase
 
 
 class DemoTests(InboxTestCase):
+    """مجموعه آزمون‌های «DemoTests» (7 تست)"""
     def test_seed_makes_a_draft_that_sends_nothing_and_switches_nothing_on(self):
+        """آزمون: «seed makes a draft that sends nothing and switches nothing on»"""
         WebhookEndpoint.objects.create(store=self.store, url="https://hooks.example.com/x", events=[])
         result = demo.seed(self.store, owner=self.owner)
         self.assertEqual(result["conversations"], len(demo.CONVERSATIONS))
@@ -26,6 +28,7 @@ class DemoTests(InboxTestCase):
         self.assertEqual(Contact.objects.filter(store=self.store, is_test=False).count(), 0)
 
     def test_seeding_twice_changes_nothing(self):
+        """آزمون: «seeding twice changes nothing»"""
         demo.seed(self.store, owner=self.owner)
         counts = (Conversation.objects.count(), Message.objects.count(), Contact.objects.count(), Broadcast.objects.count(), FollowUp.objects.count())
         again = demo.seed(self.store, owner=self.owner)
@@ -34,6 +37,7 @@ class DemoTests(InboxTestCase):
                                   Broadcast.objects.count(), FollowUp.objects.count()))
 
     def test_the_demo_is_invisible_to_real_numbers_and_audiences(self):
+        """آزمون: «the demo is invisible to real numbers and audiences»"""
         demo.seed(self.store, owner=self.owner)
         data = self.api().get(self.url("v2/")).json()
         self.assertEqual(data["conversations"], [])  # hidden by default
@@ -47,12 +51,14 @@ class DemoTests(InboxTestCase):
         self.assertEqual(bc.preview(Broadcast.objects.get(store=self.store))["recipients"], 0)
 
     def test_the_demo_broadcast_can_never_be_approved_or_sent(self):
+        """آزمون: «the demo broadcast can never be approved or sent»"""
         demo.seed(self.store, owner=self.owner)
         row = Broadcast.objects.get(store=self.store)
         self.assertTrue(row.is_test)
         self.assertFalse(bc.can_approve(self.owner, row)[0])
 
     def test_every_channel_is_covered_by_a_demo_conversation(self):
+        """آزمون: «every channel is covered by a demo conversation»"""
         shown = {c[0] for c in demo.CONVERSATIONS}
         self.assertEqual(shown, {"BALE", "TELEGRAM", "RUBIKA", "SMS", "WEBCHAT", "EITAA"})
 
@@ -68,6 +74,7 @@ class DemoTests(InboxTestCase):
             self.assertNotIn("تضمین", text)
 
     def test_the_command_runs_and_reports(self):
+        """آزمون: «the command runs and reports»"""
         from io import StringIO
 
         from django.core.management import call_command
@@ -79,7 +86,9 @@ class DemoTests(InboxTestCase):
 
 
 class GuideTests(InboxTestCase):
+    """مجموعه آزمون‌های «GuideTests» (2 تست)"""
     def test_every_guide_is_complete_and_persian(self):
+        """آزمون: «every guide is complete and persian»"""
         for kind in guides.CHANNEL_ORDER:
             guide = guides.GUIDES[kind]
             self.assertTrue(re.search(r"[؀-ۿ]", guide["summary"]), kind)
@@ -89,13 +98,16 @@ class GuideTests(InboxTestCase):
         self.assertEqual(set(guides.GUIDES), set(guides.CHANNEL_ORDER))
 
     def test_no_brand_or_forbidden_names_leak_into_the_guides(self):
+        """آزمون: «no brand or forbidden names leak into the guides»"""
         text = " ".join(str(v) for g in guides.GUIDES.values() for v in g.values())
         for banned in ("nim.chat", "نیم‌چت", "Photoshop", "Premiere", "Adobe"):
             self.assertNotIn(banned, text)
 
 
 class SelfTestRegistration(InboxTestCase):
+    """مجموعه آزمون‌های «SelfTestRegistration» (1 تست)"""
     def test_the_node_self_test_is_registered_and_judges_answers(self):
+        """آزمون: «the node self test is registered and judges answers»"""
         from apps.compute.selftests import REGISTRY, Verdict, load_all
         from apps.compute.selftests import inbox_bot
 
@@ -103,16 +115,24 @@ class SelfTestRegistration(InboxTestCase):
         self.assertIn("inbox_bot", REGISTRY)
 
         class Ctx:
+            """کلاسِ «Ctx»
+
+            متدها: read_json, meta.
+            """
             def __init__(self, text):
+                """سازنده: مقداردهیِ اولیهٔ شیء"""
                 self.text = text
 
             def read_json(self, job, name):
+                """تابعِ کمکیِ آزمون: خواندنِ «json»"""
                 return {"response": self.text}
 
             def meta(self, job):
+                """تابعِ کمکیِ آزمون: تابعِ «meta»"""
                 return {"device": "cuda"}
 
         class Job:
+            """کلاسِ «Job»"""
             payload = {"model": "qwen3:8b"}
 
         good = "چغر دستیار هوش مصنوعیِ مربی‌هاست و برنامه را پیش‌نویس می‌کند؛ جایگزین مربی نیست و تصمیم نهایی با مربی است."

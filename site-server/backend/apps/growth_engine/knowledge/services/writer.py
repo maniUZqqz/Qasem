@@ -1,4 +1,7 @@
-"""The AI message writer: one version of one outreach item's message, grounded ONLY in the product knowledge and the lead's own facts.
+"""نویسندهٔ پیامِ هوش مصنوعی: یک نسخه از پیامِ یک مورد، فقط بر پایهٔ دانشِ محصول و واقعیت‌های خودِ
+سرنخ.
+
+The AI message writer: one version of one outreach item's message, grounded ONLY in the product knowledge and the lead's own facts.
 
 Flow of ``run`` (never raises; the version row carries the outcome):
 
@@ -65,13 +68,19 @@ _BRACES = re.compile(r"[{}]")
 
 
 class WriterError(Exception):
+    """استثناءِ «WriterError»"""
     def __init__(self, message: str):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: message.
+        """
         super().__init__(message)
         self.message = message
 
 
 @dataclass
 class Draft:
+    """ساختارِ دادهٔ «Draft» (dataclass)"""
     subject: str
     body: str
     reason: str
@@ -80,6 +89,12 @@ class Draft:
 
 
 def warning(code: str, text: str, *, blocking: bool = False) -> dict:
+    """تابعِ «warning»
+
+    ورودی: code, text, blocking=False؛ خروجی: dict.
+    فراخوانی‌شده از: همین فایل: check؛ فایل‌های دیگر: content/tasks.py, content/media_cleanup.py,
+    shoot/services.py (+82).
+    """
     return {"code": code, "text": text, "blocking": blocking}
 
 
@@ -98,6 +113,11 @@ def size_hint(channel: str, settings_obj: GrowthSettings) -> int | None:
 
 
 def build_prompt(item, ctx: context.Context, instructions: str, settings_obj: GrowthSettings) -> tuple[str, str]:
+    """ساختنِ «prompt»
+
+    ورودی: item, ctx, instructions, settings_obj؛ خروجی: tuple[str, str].
+    فراخوانی می‌کند: size_hint.
+    """
     channel = item.channel or Channel.CONTACT_FORM
     _, wants_subject, how = STYLE.get(channel, (700, False, "پیامی کوتاه"))
     limit = size_hint(channel, settings_obj)

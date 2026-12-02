@@ -1,4 +1,6 @@
-"""AI summary and next-step notes for a transcribed call, and quick replies for the in-call assistant.
+"""خلاصه و یادداشتِ گامِ بعدیِ هوش مصنوعی برای تماسِ پیاده‌شده و پاسخ‌های سریعِ دستیارِ حینِ تماس.
+
+AI summary and next-step notes for a transcribed call, and quick replies for the in-call assistant.
 
 It reports; it does not decide (same principle as `services/research/call_analysis.py`): the notes land on the call as
 suggestions for a person. Customer data class: the store's data policy decides whether a transcript may leave the machine.
@@ -14,6 +16,7 @@ HEAD_CHARS, TAIL_CHARS = 6000, 4000
 
 
 class NotesUnavailable(Exception):
+    """استثناءِ «NotesUnavailable»"""
     pass
 
 
@@ -36,12 +39,20 @@ def resolve_store(user=None, device=None):
 
 
 def _trim(text: str) -> str:
+    """کوتاه‌کردن (متدِ «trim»)
+
+    ورودی: text؛ خروجی: str.
+    """
     if len(text) <= HEAD_CHARS + TAIL_CHARS:
         return text
     return text[:HEAD_CHARS] + "\n\n[… میانهٔ تماس کوتاه شده …]\n\n" + text[-TAIL_CHARS:]
 
 
 def _lines(value, limit=8):
+    """تابعِ «lines»
+
+    ورودی: value, limit=8؛ خروجی: out.
+    """
     if isinstance(value, str):
         value = [value]
     out = []
@@ -70,6 +81,10 @@ CALL_TEMPLATE = """متنِ پیاده‌شدهٔ تماس {direction} با «{w
 
 
 def _valid(parsed):
+    """تابعِ «valid»
+
+    ورودی: parsed؛ خروجی: tuple(2).
+    """
     problems = []
     if not isinstance(parsed, dict):
         return False, ["خروجی JSON نبود"]
@@ -122,6 +137,11 @@ ASK_SYSTEM = (
 
 
 def ask_prompt(question: str, facts: dict) -> str:
+    """پرسیدنِ «prompt»
+
+    ورودی: question, facts؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: quick_replies.
+    """
     import json
 
     return ("حقایقِ داده‌شده (JSON):\n" + json.dumps(facts, ensure_ascii=False, default=str) + "\n\nسؤال/وضعیتِ مشتری: " + question +
@@ -130,12 +150,24 @@ def ask_prompt(question: str, facts: dict) -> str:
 
 
 def ask_valid(parsed):
+    """پرسیدنِ «valid»
+
+    ورودی: parsed؛ خروجی: tuple(2).
+    فراخوانی‌شده از: آزمون‌ها.
+    """
     if not isinstance(parsed, dict) or not isinstance(parsed.get("replies"), list) or not parsed["replies"]:
         return False, ["replies فهرستِ غیرخالی نیست"]
     return True, []
 
 
 def quick_replies(user, question: str, facts: dict) -> dict:
+    """پاسخ‌های سریعِ دستیارِ حینِ تماس را از سؤال و حقایق می‌سازد؛ نبودِ سرویس ⇒ NotesUnavailable.
+
+    ورودی: user, question, facts؛ خروجی: dict.
+    خطا: NotesUnavailable.
+    فراخوانی می‌کند: resolve_store, ask_prompt.
+    فراخوانی‌شده از: فایل‌های دیگر: mobile/views.py.
+    """
     from apps.ai.models import AIRequest
     from apps.ai.services import recorded_json_call
     from services.ai import gateway

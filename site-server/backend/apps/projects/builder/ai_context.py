@@ -39,10 +39,19 @@ HOWTO_FA = ('از «components» فقط همان‌هایی را که لازم �
 
 
 def _words(text):
+    """تابعِ «words»
+
+    ورودی: text؛ خروجی: set.
+    """
     return {w for w in re.split(r'[^\w؀-ۿ]+', (text or '').lower()) if len(w) > 1}
 
 
 def score(comp, brief_words, style_key):
+    """امتیازدهی (متدِ «score»)
+
+    ورودی: comp, brief_words, style_key؛ خروجی: s.
+    فراخوانی می‌کند: _words.
+    """
     s = 0
     if style_key and style_key in comp['styles']:
         s += 3
@@ -94,6 +103,12 @@ def skeleton(key, limit=MAX_COMPONENT_HTML):
 
 
 def style_brief(key):
+    """خلاصهٔ متنیِ یک سبک (توکن‌های اصلی) برای دادن به مدل در «حالتِ AI».
+
+    ورودی: key؛ خروجی: out.
+    فراخوانی می‌کند: _cut.
+    فراخوانی‌شده از: همین فایل: build؛ فایل‌های دیگر: ai_engine/services.py؛ آزمون‌ها.
+    """
     st = styles_mod.STYLES[key]
     colors = st['theme']['colors']
     toks = tokens_of(key)
@@ -120,6 +135,10 @@ def style_brief(key):
 
 
 def _size(payload):
+    """تابعِ «size»
+
+    ورودی: payload؛ خروجی: len(…).
+    """
     return len(json.dumps(payload, ensure_ascii=False, separators=(',', ':')))
 
 
@@ -261,6 +280,10 @@ def product_query(brief):
 
 
 def _cut(text, n=GUIDE_FIELD):
+    """تابعِ «cut»
+
+    ورودی: text, n=GUIDE_FIELD؛ خروجی: text.
+    """
     text = re.sub(r'\s+', ' ', str(text or '')).strip()
     return text if len(text) <= n else text[:n - 1].rstrip() + '…'
 

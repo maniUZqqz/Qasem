@@ -36,6 +36,7 @@ IG_ONLY = {"osm": False, "search": False, "directory": False, "website": False, 
 
 
 def run_it(web: FakeWeb, mission=None, **spec) -> CrawlRun:
+    """تابعِ کمکیِ آزمون: اجرایِ «it»"""
     mission = mission or make_mission(**spec)
     run = missions.start_run(mission, None, dispatch=False)
     runner.run_crawl(run.pk, web_factory=web.factory)
@@ -44,6 +45,7 @@ def run_it(web: FakeWeb, mission=None, **spec) -> CrawlRun:
 
 
 def search_mission(**spec):
+    """تابعِ کمکیِ آزمون: جست‌وجوی «mission»"""
     budget = {"max_requests": 200, "max_sites": 10, "max_pages_per_site": 4, "max_seconds": 300, "domain_delay": 1.0, "max_search_queries": 2}
     budget.update(spec.pop("budget", {}))
     return make_mission(sources=SEARCH_ONLY, budget=budget, keywords=[], **spec)
@@ -53,7 +55,9 @@ def search_mission(**spec):
 
 
 class WholeWordTests(TestCase):
+    """مجموعه آزمون‌های «WholeWordTests» (2 تست)"""
     def test_exclusion_words_are_whole_words_not_letters_inside_another_word(self):
+        """آزمون: «exclusion words are whole words not letters inside another word»"""
         gym = presets.get_type("gym")
         for name in ("باشگاه بدنسازی اسپارتا", "باشگاه اسپارتان", "باشگاه بدنسازی کلینیکال", "باشگاه بدنسازی اسپاد فیت", "باشگاه بدنسازی اسپاتنا", "Sparta Gym"):
             self.assertEqual(textnorm.exclude_hits(name, gym.exclude), [], name)
@@ -65,13 +69,16 @@ class WholeWordTests(TestCase):
         self.assertEqual(textnorm.exclude_hits("تجهیزات بدنسازی ویرا بازرگانی وزنه", gym.exclude), ["تجهیزات", "بازرگانی"])
 
     def test_a_gym_called_sparta_is_not_thrown_out_but_a_spa_is(self):
+        """آزمون: «a gym called sparta is not thrown out but a spa is»"""
         spec = {"business_types": ["gym"]}
         self.assertEqual(finalize.type_mismatch(SimpleNamespace(name="باشگاه بدنسازی اسپارتا", types=["gym"]), spec), "")
         self.assertEqual(finalize.type_mismatch(SimpleNamespace(name="اسپا حس خوب زندگی", types=["gym"]), spec), "اسپا")
 
 
 class DirectoryHostTests(TestCase):
+    """مجموعه آزمون‌های «DirectoryHostTests» (3 تست)"""
     def test_directories_and_media_are_not_a_businesss_own_site(self):
+        """آزمون: «directories and media are not a businesss own site»"""
         for host in ("cybo.com", "www.cybo.com", "cylex.ir", "www.yellowpages.com", "balad.ir", "badanfit.ir", "gymcenter.ir", "morabiyab.com"):
             self.assertTrue(textnorm.is_directory_host(host), host)
         for host in ("faslesafar.com", "arman-gym.ir", "myspa.ir", "x"):
@@ -80,10 +87,12 @@ class DirectoryHostTests(TestCase):
             self.assertTrue(textnorm.is_foreign_site(host), host)
 
     def test_a_directory_address_is_not_filed_as_the_businesss_website(self):
+        """آزمون: «a directory address is not filed as the businesss website»"""
         f = candidates.clean_found(Found(name="Fiitac fitness Gym", source="search", website="https://www.cybo.com/IR-biz/fiitac-fitness-gym"))
         self.assertEqual(f.website, "")
 
     def test_article_and_list_pages_are_not_businesses(self):
+        """آزمون: «article and list pages are not businesses»"""
         self.assertTrue(textnorm.looks_like_listing_page("بهترین باشگاه‌های بدنسازی تهران", "https://shahrzi.com/best-gym/"))
         self.assertTrue(textnorm.looks_like_listing_page("معرفی باشگاه آرمان", "https://x.ir/blog/arman"))
         self.assertTrue(textnorm.looks_like_listing_page("لیست کافه‌های اصفهان + آدرس", "https://x.ir/cafes/isfahan"))
@@ -92,7 +101,9 @@ class DirectoryHostTests(TestCase):
 
 
 class PlaceFallbackTests(TestCase):
+    """مجموعه آزمون‌های «PlaceFallbackTests» (1 تست)"""
     def test_a_position_in_another_city_names_that_city(self):
+        """آزمون: «a position in another city names that city»"""
         v = place.verdict(["تهران"], address="ایران، خیابان امام رضا", lat=32.7015, lon=51.6089)
         self.assertEqual((v.state, v.city), ("out", "اصفهان"))
 
@@ -101,7 +112,9 @@ class PlaceFallbackTests(TestCase):
 
 
 class BraveParserTests(TestCase):
+    """مجموعه آزمون‌های «BraveParserTests» (4 تست)"""
     def test_brave_page_is_parsed(self):
+        """آزمون: «brave page is parsed»"""
         html = brave_page([("https://sepehr-gym.ir/", "باشگاه بدنسازی سپهر | تهران", "باشگاه بدنسازی با مربی در تهران"),
                            ("https://www.instagram.com/arman.gym/", "آرمان (@arman.gym) • Instagram photos and videos", "1,234 Followers, 56 Following, 78 Posts")])
         hits = search.parse_brave(html)
@@ -112,6 +125,7 @@ class BraveParserTests(TestCase):
         self.assertEqual(search.instagram_numbers(hits[1]), {"followers": 1234, "posts": 78})
 
     def test_counters_of_a_profile(self):
+        """آزمون: «counters of a profile»"""
         self.assertEqual(search.count_of("1,234"), 1234)
         self.assertEqual(search.count_of("12.5K"), 12500)
         self.assertEqual(search.count_of("1.2M"), 1_200_000)
@@ -119,6 +133,7 @@ class BraveParserTests(TestCase):
         self.assertIsNone(search.count_of("abc"))
 
     def test_only_a_page_that_calls_itself_a_coach_is_an_independent_person(self):
+        """آزمون: «only a page that calls itself a coach is an independent person»"""
         self.assertTrue(search.is_individual_page("مربی خصوصی بانوان/مربی آنلاین", "fitness_marzi"))
         self.assertTrue(search.is_individual_page("مربی رسمی پرورش اندام و بدنسازی", "ava.gym_"))  # a handle says little
         self.assertTrue(search.is_individual_page("پویا | مربی بدنسازی و تغذیه ورزشی", "pouya.fit"))
@@ -127,6 +142,7 @@ class BraveParserTests(TestCase):
         self.assertFalse(search.is_individual_page("باشگاه مربیان تهران", "x"))
 
     def test_a_city_named_in_the_title_is_evidence_and_another_city_is_out(self):
+        """آزمون: «a city named in the title is evidence and another city is out»"""
         hit = search.Hit("https://www.instagram.com/x/", "مربی بدنسازی/شیراز📍 (@x) • Instagram", "", "brave")
         self.assertEqual(search.evidence_city(hit, "تهران"), ("شیراز", "evidence"))
         self.assertEqual(search.evidence_city(search.Hit("https://www.instagram.com/y/", "مربی بدنسازی (@y)", "", "brave"), "تهران"), ("", ""))  # no city named: no city claimed
@@ -135,7 +151,9 @@ class BraveParserTests(TestCase):
 
 
 class SearchEngineTests(Base, TestCase):
+    """مجموعه آزمون‌های «SearchEngineTests» (6 تست)"""
     def test_brave_results_become_candidates_and_articles_and_directories_do_not(self):
+        """آزمون: «brave results become candidates and articles and directories do not»"""
         web = FakeWeb()
         web.add("search.brave.com", "/search", brave_page([
             ("https://sepehr-gym.ir/", "باشگاه بدنسازی سپهر | تهران", "باشگاه بدنسازی با مربی در تهران"),
@@ -154,6 +172,7 @@ class SearchEngineTests(Base, TestCase):
         self.assertEqual(ig.city, "تهران")
 
     def test_a_blocked_answer_rests_the_engine_for_every_later_query(self):
+        """آزمون: «a blocked answer rests the engine for every later query»"""
         web = FakeWeb()
         web.add("search.brave.com", "/search", "<html>blocked</html>", status=403)
         web.add("www.bing.com", "/search", bing_page([("https://sepehr-gym.ir/", "باشگاه بدنسازی سپهر | تهران", "باشگاه بدنسازی در تهران")]))
@@ -169,6 +188,7 @@ class SearchEngineTests(Base, TestCase):
         self.assertNotIn("directory", logs)  # the diary is Persian: no «directory, osm, search»
 
     def test_persian_queries_do_not_go_to_bing_but_english_ones_do(self):
+        """آزمون: «persian queries do not go to bing but english ones do»"""
         order, why = search.usable_engines({}, persian=True, site_op=False)
         self.assertNotIn("bing", order)
         self.assertIn("bing", why)
@@ -179,10 +199,12 @@ class SearchEngineTests(Base, TestCase):
         self.assertNotIn("bing", order)
 
     def test_the_owners_brave_api_key_is_used_first_and_the_page_is_not_scraped(self):
+        """آزمون: «the owners brave api key is used first and the page is not scraped»"""
         ProviderConfig.objects.create(provider="brave", enabled=True, secrets={"api_key": "k" * 24})
         seen: dict = {}
 
         def brave_api(req: httpx.Request):
+            """تابعِ کمکیِ آزمون: APIِ «brave»"""
             seen["token"] = req.headers.get("x-subscription-token")
             return httpx.Response(200, json={"web": {"results": [{"url": "https://sepehr-gym.ir/", "title": "باشگاه بدنسازی سپهر | تهران", "description": "باشگاه بدنسازی در تهران"}]}})
 
@@ -195,6 +217,7 @@ class SearchEngineTests(Base, TestCase):
         self.assertTrue(search.brave_api_key())
 
     def test_the_probe_does_not_ask_an_engine_that_is_resting(self):
+        """آزمون: «the probe does not ask an engine that is resting»"""
         search.start_cooldown("brave", "HTTP 403")
         web = FakeWeb()
         web.add("www.bing.com", "/search", bing_page([("https://sepehr-gym.ir/", "باشگاه بدنسازی سپهر", "gym")]))
@@ -207,6 +230,7 @@ class SearchEngineTests(Base, TestCase):
         self.assertIn("brave", search.cooldowns())  # saving the probe keeps the rest
 
     def test_the_plan_log_names_the_sources_in_persian(self):
+        """آزمون: «the plan log names the sources in persian»"""
         web = FakeWeb()
         run = run_it(web, search_mission(business_types=["gym"], cities=["تهران"]))
         logs = list(CrawlLog.objects.filter(run=run).order_by("id").values_list("message", flat=True))
@@ -219,7 +243,9 @@ class SearchEngineTests(Base, TestCase):
 
 
 class InstagramDiscoveryTests(Base, TestCase):
+    """مجموعه آزمون‌های «InstagramDiscoveryTests» (6 تست)"""
     def web_with_profiles(self) -> FakeWeb:
+        """تابعِ کمکیِ آزمون: تابعِ «web with profiles»"""
         web = FakeWeb()
         web.add("search.brave.com", "/search", brave_page([
             ("https://www.instagram.com/pouya.fit/", "پویا | مربی بدنسازی و تغذیه ورزشی تهران (@pouya.fit) • Instagram photos and videos", "2,345 Followers, 100 Following, 90 Posts - مربی بدنسازی تهران"),
@@ -230,9 +256,11 @@ class InstagramDiscoveryTests(Base, TestCase):
         return web
 
     def mission(self, **spec):
+        """تابعِ کمکیِ آزمون: تابعِ «mission»"""
         return make_mission(business_types=["personal_trainer"], keywords=[], cities=["تهران"], sources=IG_ONLY, ig_hashtags=["#مربی_بدنسازی"], ig_locations=["پونک"], **spec)
 
     def test_the_plan_shares_the_budget_between_cities_and_falls_back_to_the_types(self):
+        """آزمون: «the plan shares the budget between cities and falls back to the types»"""
         spec = {"sources": {"instagram": True}, "business_types": ["gym"], "cities": ["تهران", "اصفهان", "مشهد", "شیراز"], "ig_hashtags": ["#a_b", "#c"], "budget": {"max_ig_queries": 5}}
         tasks = instagram.plan(spec)
         self.assertEqual(len(tasks), 5)
@@ -248,6 +276,7 @@ class InstagramDiscoveryTests(Base, TestCase):
         self.assertEqual([t.params["city"] for t in located], ["تهران", "اصفهان"])  # a city used as a location is that city
 
     def test_profiles_of_a_hashtag_and_a_location_are_found_and_the_node_is_asked_to_read_them(self):
+        """آزمون: «profiles of a hashtag and a location are found and the node is asked to read them»"""
         run = run_it(self.web_with_profiles(), self.mission())
         self.assertEqual(run.status, "completed", run.error)
         discover = CrawlTask.objects.filter(run=run, source="instagram", kind="discover")
@@ -265,6 +294,7 @@ class InstagramDiscoveryTests(Base, TestCase):
         self.assertEqual(run.tasks_waiting, 1)
 
     def test_an_independent_person_is_never_named_in_the_diary_or_the_task_list(self):
+        """آزمون: «an independent person is never named in the diary or the task list»"""
         run = run_it(self.web_with_profiles(), self.mission())
         text = " ".join([*CrawlLog.objects.filter(run=run).values_list("message", flat=True), run.message,
                          *CrawlTask.objects.filter(run=run).values_list("label", flat=True)])
@@ -273,6 +303,7 @@ class InstagramDiscoveryTests(Base, TestCase):
         self.assertEqual(finalize.log_name(CrawlCandidate.objects.get(run=run)), finalize.INDIVIDUAL_CATEGORY)
 
     def test_the_nodes_reading_of_a_page_replaces_the_counters_the_search_showed(self):
+        """آزمون: «the nodes reading of a page replaces the counters the search showed»"""
         run = run_it(self.web_with_profiles(), self.mission())
         c = CrawlCandidate.objects.get(run=run)
         self.assertEqual(c.signals["ig"]["from"], "search")
@@ -284,11 +315,13 @@ class InstagramDiscoveryTests(Base, TestCase):
         self.assertIn("09121112233", c.phones)
 
     def test_independent_people_can_be_switched_off_for_a_mission(self):
+        """آزمون: «independent people can be switched off for a mission»"""
         run = run_it(self.web_with_profiles(), self.mission(include_individuals=False))
         self.assertEqual(CrawlCandidate.objects.filter(run=run).count(), 0)
         self.assertEqual(Lead.objects.filter(crawl_findings__mission=run.mission).count(), 0)
 
     def test_the_coach_directory_is_planned_only_when_independent_people_are_wanted(self):
+        """آزمون: «the coach directory is planned only when independent people are wanted»"""
         from ..engine.sources import coaches
 
         spec = {"business_types": ["personal_trainer"], "cities": ["تهران"], "sources": {"directory": True}}
@@ -303,10 +336,13 @@ class InstagramDiscoveryTests(Base, TestCase):
 
 
 class CityReportTests(Base, TestCase):
+    """مجموعه آزمون‌های «CityReportTests» (3 تست)"""
     def test_a_city_that_gave_nothing_is_said_so(self):
+        """آزمون: «a city that gave nothing is said so»"""
         web = self.web_with_gyms()
 
         def nominatim(req: httpx.Request):
+            """تابعِ کمکیِ آزمون: تابعِ «nominatim»"""
             return httpx.Response(200, json=[]) if "%D8%B4%DB%8C%D8%B1%D8%A7%D8%B2" in str(req.url) else None  # Shiraz: the geocoder knows nothing
 
         web.add_fn("nominatim.openstreetmap.org", "/search", nominatim)
@@ -324,12 +360,14 @@ class CityReportTests(Base, TestCase):
         self.assertEqual(data["city_report"]["empty"], ["شیراز"])
 
     def test_a_city_the_directory_has_no_page_for_is_named_in_the_plan_log(self):
+        """آزمون: «a city the directory has no page for is named in the plan log»"""
         web = self.web_with_gyms()
         run = run_it(web, cities=["تهران", "شیراز"], sources={"osm": True, "search": False, "directory": True, "website": False, "instagram": False, "neshan": False})
         self.assertTrue(CrawlLog.objects.filter(run=run, message__contains="فهرستِ بدن‌فیت برای شیراز صفحه‌ای ندارد").exists())
         self.assertFalse(CrawlTask.objects.filter(run=run, source="directory", params__city="شیراز").exists())
 
     def test_a_run_where_every_city_gave_leads_reports_none_empty(self):
+        """آزمون: «a run where every city gave leads reports none empty»"""
         run = run_it(self.web_with_gyms())
         self.assertEqual(run.usage["city_report"]["empty"], [])
         self.assertEqual(run.message, "تمام شد")
@@ -339,21 +377,26 @@ class CityReportTests(Base, TestCase):
 
 
 class SmsDraftTests(Base, TestCase):
+    """مجموعه آزمون‌های «SmsDraftTests» (7 تست)"""
     OLD_LONG = "دستیارِ هوش مصنوعیِ مربی‌ها برای پیش‌نویسِ برنامهٔ ورزشی و غذایی؛ شروع رایگان."
 
     def lead(self, phone="09121112222", name="باشگاه آرمان"):
+        """تابعِ کمکیِ آزمون: تابعِ «lead»"""
         draft, _ = build_draft({"business_name": name, "phone": phone, "city": "تهران"}, source_ref="manual")
         return create_from_draft(draft, SourceInfo(provider="manual"))
 
     def final(self, body: str) -> str:
+        """تابعِ کمکیِ آزمون: تابعِ «final»"""
         return body
 
     def assert_good_sms(self, d: OutreachDraft):
+        """تابعِ کمکیِ آزمون: تأییدِ «good sms»"""
         self.assertNotIn("…", d.body)
         self.assertLessEqual(sms_channel.segments(d.body)["parts"], 2, d.body)
         self.assertFalse([w for w in d.warnings if "بخش" in w], d.warnings)
 
     def test_a_mission_from_a_preset_uses_the_presets_sms_line(self):
+        """آزمون: «a mission from a preset uses the presets sms line»"""
         mission = missions.create_from_preset("chagher_gyms_tehran")
         mission.spec = {**mission.spec, "pitch": {}}  # what the panel's form saved for a preset mission
         mission.save()
@@ -368,6 +411,7 @@ class SmsDraftTests(Base, TestCase):
         self.assertIn(pitch["sms"], d.body)  # the whole line, not a cut piece of the long description
 
     def test_every_preset_writes_a_whole_sms_that_fits_two_parts(self):
+        """آزمون: «every preset writes a whole sms that fits two parts»"""
         n = 0
         for company in ("", "شرکت نمونهٔ ایکس‌ایگرگ"):
             s = GrowthSettings.load()
@@ -386,6 +430,7 @@ class SmsDraftTests(Base, TestCase):
                 self.assertIn(draft_service.pitch_of(mission)["brand"], d.body)
 
     def test_a_long_sms_line_of_the_mission_gives_way_to_the_presets_short_one(self):
+        """آزمون: «a long sms line of the mission gives way to the presets short one»"""
         mission = missions.create_from_preset("chagher_gyms_tehran")
         mission.spec = {**mission.spec, "pitch": {**mission.spec["pitch"], "sms": self.OLD_LONG}}  # an older preset's 80 characters
         mission.save()
@@ -397,6 +442,7 @@ class SmsDraftTests(Base, TestCase):
         self.assertNotIn("پیش‌نویسِ برنامهٔ", d.body)
 
     def test_a_custom_mission_uses_a_whole_clause_of_its_description_never_a_cut(self):
+        """آزمون: «a custom mission uses a whole clause of its description never a cut»"""
         mission = make_mission(pitch={"brand": "چغر", "what": "چغر دستیارِ هوش مصنوعیِ مربی‌هاست: برنامهٔ ورزشی و غذاییِ هر ورزشکار را در کمتر از یک دقیقه پیش‌نویس می‌کند.",
                                       "benefit": "برای مربی‌ها.", "cta": "پاسخ بدهید."})
         lead = self.lead()
@@ -407,6 +453,7 @@ class SmsDraftTests(Base, TestCase):
         self.assertNotIn("پیش‌نویس می‌کند", d.body)  # the second half did not fit and is simply not there
 
     def test_when_nothing_fits_the_text_is_whole_and_flagged_not_cut(self):
+        """آزمون: «when nothing fits the text is whole and flagged not cut»"""
         long = "این یک جملهٔ بسیار بلند است که دربارهٔ محصول چیزهای زیادی می‌گوید و هیچ بخشِ کوتاهی ندارد و باید از هر طرف از حدِ دو بخشِ پیامک بگذرد و باز هم ادامه دارد"
         mission = make_mission(pitch={"brand": "چغر", "what": long, "cta": "پاسخ بدهید."})
         lead = self.lead()
@@ -417,6 +464,7 @@ class SmsDraftTests(Base, TestCase):
         self.assertTrue([w for w in d.warnings if "بخش" in w], d.warnings)  # the owner is told to shorten it
 
     def test_fit_sms_picks_the_first_whole_line_that_fits(self):
+        """آزمون: «fit sms picks the first whole line that fits»"""
         out = draft_service.fit_sms("چغر", ["الف " * 60, "دستیارِ مربی‌ها"], 60)
         self.assertIn("دستیارِ مربی‌ها", out)
         self.assertNotIn("…", out)
@@ -424,6 +472,7 @@ class SmsDraftTests(Base, TestCase):
         self.assertEqual(draft_service.fit_sms("چغر", "چغر دستیارِ مربی‌هاست", 80), "سلام، چغر دستیارِ مربی‌هاست")  # the brand is not said twice
 
     def test_the_opt_out_sentence_is_still_added(self):
+        """آزمون: «the opt out sentence is still added»"""
         mission = missions.create_from_preset("chagher_gyms_tehran")
         lead = self.lead(phone="09121119999")
         draft_service.generate(mission, [lead.pk], ["sms"])
@@ -433,7 +482,9 @@ class SmsDraftTests(Base, TestCase):
 
 
 class OneMessagePerBusinessTests(Base, TestCase):
+    """مجموعه آزمون‌های «OneMessagePerBusinessTests» (3 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         draft, _ = build_draft({"business_name": "باشگاه آرمان", "phone": "09121112222", "city": "تهران"}, source_ref="manual")
         self.lead = create_from_draft(draft, SourceInfo(provider="manual"))
@@ -441,6 +492,7 @@ class OneMessagePerBusinessTests(Base, TestCase):
         self.m2 = make_mission()
 
     def test_an_approved_message_of_one_mission_blocks_a_second_one_from_another_mission(self):
+        """آزمون: «an approved message of one mission blocks a second one from another mission»"""
         first = draft_service.generate(self.m1, [self.lead.pk], ["sms"])
         self.assertEqual(first["created"], 1)
         d1 = OutreachDraft.objects.get(lead=self.lead, channel="sms")
@@ -453,6 +505,7 @@ class OneMessagePerBusinessTests(Base, TestCase):
         self.assertNotEqual(draft_service.generate(self.m2, [self.lead.pk], ["email"])["skipped"][0]["reason"], "exists_elsewhere")
 
     def test_an_unapproved_draft_of_another_mission_is_replaced_never_duplicated(self):
+        """آزمون: «an unapproved draft of another mission is replaced never duplicated»"""
         draft_service.generate(self.m1, [self.lead.pk], ["sms"])
         again = draft_service.generate(self.m2, [self.lead.pk], ["sms"])
         self.assertEqual(again["created"], 1)
@@ -461,6 +514,7 @@ class OneMessagePerBusinessTests(Base, TestCase):
         self.assertEqual(rows.get().mission_id, self.m2.pk)
 
     def test_a_business_already_in_a_campaign_is_not_put_into_a_second_one(self):
+        """آزمون: «a business already in a campaign is not put into a second one»"""
         d1 = OutreachDraft.objects.create(mission=self.m1, lead=self.lead, channel="sms", recipient="09121112222", body="x", status=OutreachDraft.Status.QUEUED)
         d2 = OutreachDraft.objects.create(mission=self.m2, lead=self.lead, channel="sms", recipient="09121112222", body="x", status=OutreachDraft.Status.APPROVED)
         with self.assertRaises(Exception) as ctx:
@@ -470,7 +524,9 @@ class OneMessagePerBusinessTests(Base, TestCase):
 
 
 class IndependentCoachOptOutTests(Base, TestCase):
+    """مجموعه آزمون‌های «IndependentCoachOptOutTests» (2 تست)"""
     def test_an_independent_coach_on_the_do_not_contact_list_gets_no_draft_and_cannot_be_approved(self):
+        """آزمون: «an independent coach on the do not contact list gets no draft and cannot be approved»"""
         from apps.growth_engine.compliance.services import suppression
 
         draft, _ = build_draft({"business_name": "مربی آزمون", "phone": "09121110011", "city": "تهران", "tags": [finalize.INDIVIDUAL_TAG]}, source_ref="x")
@@ -484,6 +540,7 @@ class IndependentCoachOptOutTests(Base, TestCase):
             draft_service.approve(d)
 
     def test_the_sms_opt_out_list_blocks_an_independent_coach_too(self):
+        """آزمون: «the sms opt out list blocks an independent coach too»"""
         from unittest import mock
 
         draft, _ = build_draft({"business_name": "مربی آزمون", "phone": "09121110022", "city": "تهران", "tags": [finalize.INDIVIDUAL_TAG]}, source_ref="x")
@@ -497,7 +554,9 @@ class IndependentCoachOptOutTests(Base, TestCase):
 
 
 class OneResultPerBusinessTests(Base, TestCase):
+    """مجموعه آزمون‌های «OneResultPerBusinessTests» (5 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         self.m1 = make_mission()
         self.m2 = make_mission()
@@ -510,10 +569,12 @@ class OneResultPerBusinessTests(Base, TestCase):
         CrawlFinding.objects.create(mission=self.m2, lead=self.cafe, score=40, level="low")
 
     def rows(self, **params):
+        """تابعِ کمکیِ آزمون: تابعِ «rows»"""
         qs = results.order(results.filter_findings(results.base_queryset(params), params), params.get("ordering"))
         return list(results.with_prefetch(qs))
 
     def test_without_a_mission_filter_a_business_is_one_row_with_its_best_score(self):
+        """آزمون: «without a mission filter a business is one row with its best score»"""
         rows = self.rows()
         self.assertEqual(len(rows), 2)
         persia = next(r for r in rows if r.lead_id == self.lead.pk)
@@ -524,6 +585,7 @@ class OneResultPerBusinessTests(Base, TestCase):
         self.assertEqual(len(self.rows(mission=self.m2.pk)), 2)
 
     def test_the_counters_and_the_csv_count_businesses(self):
+        """آزمون: «the counters and the csv count businesses»"""
         staff = make_staff()
         client = client_for(staff)
         self.assertEqual(client.get("/api/v1/growth/finder/results/summary/").json()["total"], 2)
@@ -535,12 +597,14 @@ class OneResultPerBusinessTests(Base, TestCase):
         self.assertEqual(client.get(f"/api/v1/growth/finder/results/summary/?mission={self.m2.pk}").json()["total"], 2)
 
     def test_a_part_of_a_tag_finds_the_leads(self):
+        """آزمون: «a part of a tag finds the leads»"""
         self.assertEqual(len(self.rows(tag="چغر")), 1)
         self.assertEqual(len(self.rows(tag="چغر · تهران")), 1)
         self.assertEqual(len(self.rows(tag="کافه")), 1)
         self.assertEqual(len(self.rows(tag="نداریم")), 0)
 
     def test_a_directory_lead_shows_the_label_of_its_type(self):
+        """آزمون: «a directory lead shows the label of its type»"""
         draft, _ = build_draft({"business_name": "باشگاه بدنسازی فیت جیم", "phone": "09121110000", "city": "تهران"}, source_ref="x")
         lead = create_from_draft(draft, SourceInfo(provider="crawl_directory"))
         CrawlFinding.objects.create(mission=self.m1, lead=lead, score=50, level="medium", matched={"types": ["gym"]})
@@ -548,6 +612,7 @@ class OneResultPerBusinessTests(Base, TestCase):
         self.assertEqual(results.result_dict(row)["category"], "باشگاه بدنسازی و فیتنس")
 
     def test_the_pipeline_card_shows_the_phone_like_the_list(self):
+        """آزمون: «the pipeline card shows the phone like the list»"""
         board = pipeline.board()
         cards = [c for s in board["stages"] for c in s["cards"]]
         card = next(c for c in cards if c["id"] == self.cafe.pk)
@@ -559,12 +624,15 @@ class OneResultPerBusinessTests(Base, TestCase):
 
 
 class RepairRound3Tests(Base, TestCase):
+    """مجموعه آزمون‌های «RepairRound3Tests» (8 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         self.mission = make_mission(cities=["تهران"])
 
     def lead(self, name, *, city="تهران", address="", phones=(), lat=None, lon=None, provider="crawl_osm", touched=False, website="", types=("gym",),
              source_url="https://www.openstreetmap.org/node/1", category="", mission=None, matched=None):
+        """تابعِ کمکیِ آزمون: تابعِ «lead»"""
         raw = {"business_name": name, "city": city, "phone": "; ".join(phones), "website": website, "category": category}
         draft, _ = build_draft({k: v for k, v in raw.items() if v}, source_ref="crawl:1")
         if address:
@@ -577,6 +645,7 @@ class RepairRound3Tests(Base, TestCase):
         return lead
 
     def test_another_kind_of_business_is_removed_but_a_gym_called_sparta_stays(self):
+        """آزمون: «another kind of business is removed but a gym called sparta stays»"""
         spa = self.lead("اسپا حس خوب زندگی", phones=["09121110001"])
         dealer = self.lead("تجهیزات بدنسازی ویرا بازرگانی وزنه", phones=["09121110002"])
         sparta = self.lead("باشگاه بدنسازی اسپارتا", phones=["09121110003"])
@@ -593,6 +662,7 @@ class RepairRound3Tests(Base, TestCase):
         self.assertEqual(repair.run(apply=True)["report"].get("deleted_not_the_asked_type", 0), 0)  # idempotent
 
     def test_a_media_site_or_a_directory_is_not_a_website_and_a_lead_with_only_that_is_removed(self):
+        """آزمون: «a media site or a directory is not a website and a lead with only that is removed»"""
         media = self.lead("آپارات اسپرت", website="https://aparatsport.ir", provider="crawl_search", types=("sports_club",))
         cybo = self.lead("Fiitac fitness Gym", website="https://cybo.com", provider="crawl_search")
         worked = self.lead("پخش و پوشش مسابقات ورزشی", website="https://telewebion.ir", provider="crawl_search", touched=True, types=("sports_club",))
@@ -609,6 +679,7 @@ class RepairRound3Tests(Base, TestCase):
         self.assertEqual(own.website, "https://arman-gym.ir")  # an own site is left alone
 
     def test_a_lead_with_a_position_in_another_city_gets_that_city(self):
+        """آزمون: «a lead with a position in another city gets that city»"""
         other = make_mission(cities=["اصفهان"], tag="تست اصفهان")
         lead = self.lead("باشگاه بدنسازی فیت لند آقایان", address="ایران، خیابان امام رضا کوچه ۴۳", phones=["09133017913"], lat=32.7015, lon=51.6089, provider="crawl_directory",
                          source_url="https://badanfit.ir/gym-detail.php?id=6470")
@@ -624,6 +695,7 @@ class RepairRound3Tests(Base, TestCase):
         self.assertEqual(repair.run(apply=False)["report"].get("findings_removed_other_city", 0), 0)
 
     def test_a_missing_category_is_filled_and_a_coach_is_tagged_as_an_independent_person(self):
+        """آزمون: «a missing category is filled and a coach is tagged as an independent person»"""
         gym = self.lead("باشگاه بدنسازی فیت جیم", phones=["09121110006"], provider="crawl_directory", source_url="https://badanfit.ir/gym-detail.php?id=1")
         coach = self.lead("مربی نمونه", phones=["09121110007"], provider="crawl_directory", source_url="https://morabiyab.com/coach/1/", types=("personal_trainer",), category="مربی")
         out = repair.run(apply=True)
@@ -637,6 +709,7 @@ class RepairRound3Tests(Base, TestCase):
         self.assertNotIn(finalize.INDIVIDUAL_TAG, [t.name for t in gym.tags.all()])
 
     def test_a_gym_loses_the_trainer_type_in_its_insight_and_findings(self):
+        """آزمون: «a gym loses the trainer type in its insight and findings»"""
         gym = self.lead("باشگاه بدنسازی نمونه", phones=["02188776655"], provider="crawl_directory", source_url="https://badanfit.ir/gym-detail.php?id=9",
                         types=("gym", "personal_trainer"), matched={"types": ["gym", "personal_trainer"]})
         repair.run(apply=True)
@@ -644,6 +717,7 @@ class RepairRound3Tests(Base, TestCase):
         self.assertEqual(CrawlFinding.objects.get(lead=gym).matched["types"], ["gym"])
 
     def test_a_map_gym_with_a_stray_trainer_type_loses_it_but_a_trainer_by_name_keeps_it(self):
+        """آزمون: «a map gym with a stray trainer type loses it but a trainer by name keeps it»"""
         gym = self.lead("باشگاه ورزشی آرینا", phones=["09121110008"], provider="crawl_osm", types=("gym", "personal_trainer"), matched={"types": ["gym", "personal_trainer"]})
         coach = self.lead("مربی آرش", phones=["09121110009"], provider="crawl_osm", types=("gym", "personal_trainer"), matched={"types": ["gym", "personal_trainer"]})
         repair.run(apply=True)
@@ -653,6 +727,7 @@ class RepairRound3Tests(Base, TestCase):
         self.assertEqual(repair.run(apply=False)["report"].get("trainer_type_removed_from_gym", 0), 0)
 
     def test_an_sms_draft_an_older_version_cut_is_written_again_but_an_approved_one_is_not(self):
+        """آزمون: «an sms draft an older version cut is written again but an approved one is not»"""
         lead = self.lead("باشگاه آرمان", phones=["09121112222"])
         other = self.lead("باشگاه سپهر", phones=["09121113333"])
         cut = OutreachDraft.objects.create(mission=self.mission, lead=lead, channel="sms", recipient="09121112222", body="«چغر»: دستیارِ هوش مصنوعیِ مربی‌ها برای پیش‌نویسِ برنامهٔ…",
@@ -670,6 +745,7 @@ class RepairRound3Tests(Base, TestCase):
         self.assertIn("…", approved.body)  # what a person approved is never changed behind their back
 
     def test_a_preset_mission_with_an_old_long_sms_line_gets_the_short_one(self):
+        """آزمون: «a preset mission with an old long sms line gets the short one»"""
         m = missions.create_from_preset("chagher_gyms_tehran")
         m.spec = {**m.spec, "pitch": {**m.spec["pitch"], "sms": SmsDraftTests.OLD_LONG}}
         m.save()
@@ -684,11 +760,14 @@ class RepairRound3Tests(Base, TestCase):
 
 
 class ApiRound3Tests(Base, TestCase):
+    """مجموعه آزمون‌های «ApiRound3Tests» (3 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         self.client = client_for(make_staff())
 
     def test_meta_carries_the_sms_room_the_individuals_note_and_the_engine_rest(self):
+        """آزمون: «meta carries the sms room the individuals note and the engine rest»"""
         search.start_cooldown("brave", "HTTP 403")
         data = self.client.get("/api/v1/growth/finder/meta/").json()
         self.assertGreater(data["outreach"]["sms_room"], 30)
@@ -701,6 +780,7 @@ class ApiRound3Tests(Base, TestCase):
         self.assertTrue(preset["spec"]["include_individuals"])
 
     def test_a_mission_keeps_its_hashtags_locations_and_the_individuals_switch(self):
+        """آزمون: «a mission keeps its hashtags locations and the individuals switch»"""
         body = {"name": "x", "product": "chagher", "spec": {"business_types": ["personal_trainer"], "cities": ["تهران"], "sources": {"instagram": True, "osm": False},
                                                               "ig_hashtags": ["#مربی_بدنسازی", "#مربی_بدنسازی", "#x"], "ig_locations": ["پونک"], "include_individuals": False,
                                                               "budget": {"max_ig_queries": 3}}}
@@ -715,6 +795,7 @@ class ApiRound3Tests(Base, TestCase):
         self.assertEqual(bad.status_code, 400)
 
     def test_the_probe_answers_with_the_engine_state_including_the_rest(self):
+        """آزمون: «the probe answers with the engine state including the rest»"""
         search.start_cooldown("brave", "HTTP 403")
         # the fake web comes from the test: no real engine is asked
         web = FakeWeb()
@@ -730,7 +811,9 @@ class ApiRound3Tests(Base, TestCase):
 
 
 class ReviewLeftoversTests(TestCase):
+    """مجموعه آزمون‌های «ReviewLeftoversTests» (1 تست)"""
     def test_nothing_of_the_old_sms_cut_remains_in_the_code(self):
+        """آزمون: «nothing of the old sms cut remains in the code»"""
         self.assertFalse(re.search(r"…", draft_service.fit_sms("چغر", ["الف " * 80], 40)))
         self.assertIsNotNone(osm_node)
         self.assertIsNotNone(overpass_json)

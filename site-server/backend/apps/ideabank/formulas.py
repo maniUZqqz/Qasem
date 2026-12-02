@@ -19,6 +19,7 @@ from .seeds import BUILTIN_IDEAS
 
 @dataclass(frozen=True)
 class Formula:
+    """ساختارِ دادهٔ «Formula» (dataclass)"""
     key: str
     category: str
     format: str
@@ -189,16 +190,28 @@ def _fact_fits(f: Formula, fact: str) -> bool:
 
 
 def _rot(seed: str) -> int:
+    """تابعِ «rot»
+
+    ورودی: seed؛ خروجی: int.
+    """
     return int(hashlib.sha256(seed.encode("utf-8")).hexdigest()[:12], 16)
 
 
 def _render(f: Formula, *, m: str, a: str, s: str, fact: str = "") -> dict:
+    """ساختِ خروجی (متدِ «render»)
+
+    ورودی: f, m, a, s, fact=''؛ خروجی: dict.
+    """
     clipped = fill.clip_phrase(fact, 7, 56) if fact else ""
     short = clipped if clipped == fact.strip() else ""           # واقعیتِ بلند در عنوان نمی‌آید (نیمه‌کاره بریده نشود)
     title = f.title if short or "{f}" not in f.title else (f.long_title or f.title)
     hook = f.hook if short or "{f}" not in f.hook else (f.long_hook or f.hook)
 
     def sub(text: str) -> str:
+        """تابعِ «sub»
+
+        ورودی: text؛ خروجی: str.
+        """
         return text.replace("{m}", m).replace("{a}", a).replace("{s}", s).replace("{f}", short).replace("{F}", fact)
 
     title_text = sub(title)
@@ -256,6 +269,11 @@ def rule_ideas(*, ctx: dict, topic: str = "", product_name: str = "", facts: lis
             pool += [(f, "", m) for m in ms if not ("برای {a}" in f.title and " برای " in m)]
 
     def score(item: tuple[Formula, str, str]) -> tuple:
+        """امتیازدهی (متدِ «score»)
+
+        ورودی: item؛ خروجی: tuple.
+        فراخوانی می‌کند: _rot.
+        """
         f, fact, m = item
         boost = (2 if f.category in liked_cat else 0) + (1 if f.format in liked_fmt else 0) + (2 if fact else 0)
         return (-boost, _rot(f"{topic}|{m}|{variation}|{f.key}|{fact}"))
@@ -305,4 +323,8 @@ def rule_ideas(*, ctx: dict, topic: str = "", product_name: str = "", facts: lis
 
 
 def category_label(key: str) -> str:
+    """برچسب‌گذاریِ «category»
+
+    ورودی: key؛ خروجی: str.
+    """
     return CATEGORIES[key]["fa"]

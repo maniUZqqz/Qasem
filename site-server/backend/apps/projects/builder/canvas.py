@@ -19,6 +19,11 @@ _engine = None
 
 
 def engine():
+    """تابعِ «engine»
+
+    خروجی: _engine.
+    اثر جانبی: تغییر متغیر سراسری.
+    """
     global _engine
     if _engine is None:
         _engine = Engine(libraries={'static': 'apps.projects.builder.canvas_tags'},
@@ -27,33 +32,62 @@ def engine():
 
 
 class Img:
+    """نمونهٔ تصویر در دادهٔ پیش‌نمایش (بومِ ویرایشگر)."""
     def __init__(self, url):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: url.
+        """
         self.url = url
 
     def __bool__(self):
+        """ارزشِ منطقیِ شیء"""
         return bool(self.url)
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return self.url
 
 
 class Many:
+    """مجموعهٔ رابطهٔ چندتایی در دادهٔ پیش‌نمایش.
+
+    متدها: all.
+    """
     def __init__(self, rows=()):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: rows=().
+        """
         self.rows = list(rows)
 
     def all(self):
+        """تابعِ «all»
+
+        خروجی: self.rows.
+        """
         return self.rows
 
 
 class Row:
+    """ردیفِ نمونهٔ مدل در پیش‌نمایش با دسترسیِ ویژگی‌ها."""
     def __init__(self, label, values):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: label, values.
+        """
         self.__dict__.update(values)
         self.__dict__['_label'] = label
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return str(self.__dict__.get('_label') or '')
 
     def __getattr__(self, name):
+        """دسترسیِ پویا به صفت
+
+        ورودی: name؛ خروجی: str | self.__dict__.get(…).
+        """
         if name.startswith('get_') and name.endswith('_display'):
             return self.__dict__.get(name[4:-8], '')
         if name == 'get_absolute_url':
@@ -64,21 +98,44 @@ class Row:
 
 
 class Query:
+    """شبه-queryset نمونه برای پیش‌نمایشِ فهرست‌های داده.
+
+    متدها: current.
+    """
     def __init__(self, rows):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: rows.
+        """
         self.rows = list(rows)
 
     def __iter__(self):
+        """پیمایش روی عناصر
+
+        خروجی: iter(…).
+        """
         return iter(self.rows)
 
     def __len__(self):
+        """تعدادِ عناصر"""
         return len(self.rows)
 
     def __getitem__(self, key):
+        """خواندنِ عنصر با کلید/اندیس
+
+        ورودی: key؛ خروجی: مقدار.
+        خطا: TypeError.
+        """
         if isinstance(key, (slice, int)):
             return self.rows[key]
         raise TypeError(key)
 
     def __getattr__(self, name):
+        """دسترسیِ پویا به صفت
+
+        ورودی: name؛ خروجی: self | Query(…).
+        خطا: AttributeError.
+        """
         if name.startswith('by_'):
             field = name[3:]
             desc = field.endswith('_desc')
@@ -91,6 +148,10 @@ class Query:
 
     @property
     def current(self):
+        """ویژگیِ محاسبه‌شدهٔ «current» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: مقدار.
+        """
         return self.rows[0] if self.rows else None
 
 
@@ -98,6 +159,11 @@ SAMPLE_TEXT = 'این متنِ نمونه است و بعد از ثبتِ داد�
 
 
 def sample_rows(model, n=12):
+    """n ردیفِ نمونهٔ ساختگی برای یک مدل می‌سازد تا بومِ ویرایشگر داده نشان دهد.
+
+    ورودی: model, n=12؛ خروجی: rows.
+    فراخوانی‌شده از: همین فایل: data_context.
+    """
     rows = []
     for i in range(1, n + 1):
         vals = {'id': i}
@@ -209,6 +275,13 @@ def data_context(project, ctx):
 
 
 def render_template(text, context):
+    """ساختِ خروجیِ «template»
+
+    ورودی: text, context؛ خروجی: render(…).
+    فراخوانی می‌کند: engine.
+    فراخوانی‌شده از: همین فایل: _chrome_html, render_canvas؛ فایل‌های دیگر:
+    projects/builder/chagher_draft.py, processing/upmarket_comfyui_flask/app.py.
+    """
     return engine().from_string(text).render(Context(context, autoescape=True))
 
 

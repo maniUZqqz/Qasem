@@ -1,4 +1,7 @@
-"""Unified social inbox - the parts `apps.customers` does not have.
+"""مدل‌های صندوقِ یکپارچهٔ شبکه‌های اجتماعی (آنچه apps.customers ندارد): اتصال کانال، تنظیمات،
+پروفایل عامل، مخاطب، بخش، ارسال گروهی، پیگیری و …
+
+Unified social inbox - the parts `apps.customers` does not have.
 
 `apps.customers` owns the conversation itself (Customer, Conversation,
 Message, Order, Notification) and other work is landing there, so this app
@@ -27,6 +30,7 @@ class ChannelConnection(TimeStampedModel):
     """One platform account a store has plugged into the inbox."""
 
     class Kind(models.TextChoices):
+        """گزینه‌های ثابتِ «Kind»"""
         TELEGRAM = "TELEGRAM", "تلگرام"
         BALE = "BALE", "بله"
         EITAA = "EITAA", "ایتا"
@@ -37,6 +41,7 @@ class ChannelConnection(TimeStampedModel):
         INSTAGRAM = "INSTAGRAM", "اینستاگرام"
 
     class Mode(models.TextChoices):
+        """گزینه‌های ثابتِ «Mode»"""
         AUTO = "AUTO", "خودکار"
         WEBHOOK = "WEBHOOK", "وب‌هوک"
         POLLING = "POLLING", "پرسش دوره‌ای"
@@ -70,6 +75,7 @@ class ChannelConnection(TimeStampedModel):
     outbound_count = models.PositiveIntegerField(default=0)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "اتصال کانال"
         verbose_name_plural = "اتصال‌های کانال"
         constraints = [
@@ -77,18 +83,27 @@ class ChannelConnection(TimeStampedModel):
         ]
 
     def save(self, *args, **kwargs):
+        """ذخیرهٔ شیء در دیتابیس (با منطقِ اضافه پیش از/پس از ذخیره، در صورتِ وجود)
+
+        ورودی: *args, **kwargs.
+        """
         if not self.secret:
             self.secret = secrets.token_urlsafe(24)
         super().save(*args, **kwargs)
 
     @property
     def masked_token(self) -> str:
+        """ویژگیِ محاسبه‌شدهٔ «masked token» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: str.
+        """
         token = (self.token or "").strip()
         if not token:
             return ""
         return "••••" + token[-4:] if len(token) > 8 else "••••"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.get_kind_display()} · {self.store_id}"
 
 
@@ -99,16 +114,19 @@ class InboxSettings(TimeStampedModel):
     """Everything about how a store's inbox behaves, in one row."""
 
     class Assignment(models.TextChoices):
+        """گزینه‌های ثابتِ «Assignment»"""
         MANUAL = "MANUAL", "دستی"
         ROUND_ROBIN = "ROUND_ROBIN", "نوبتی"
         BY_CHANNEL = "BY_CHANNEL", "بر اساس کانال"
         BY_SKILL = "BY_SKILL", "بر اساس مهارت"
 
     class AssignWhen(models.TextChoices):
+        """گزینه‌های ثابتِ «AssignWhen»"""
         HANDOFF = "HANDOFF", "وقتی نوبت آدم شد"
         ALWAYS = "ALWAYS", "از اولین پیام"
 
     class OffHours(models.TextChoices):
+        """گزینه‌های ثابتِ «OffHours»"""
         BOT = "BOT", "ربات جواب بدهد"
         MESSAGE = "MESSAGE", "پیام خارج از ساعت + صف برای فردا"
         QUEUE = "QUEUE", "فقط صف (بی‌پاسخ خودکار)"
@@ -165,10 +183,12 @@ class InboxSettings(TimeStampedModel):
     public_base_url = models.CharField(max_length=200, blank=True, default="")
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "تنظیمات صندوق"
         verbose_name_plural = "تنظیمات صندوق"
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"InboxSettings · store {self.store_id}"
 
 
@@ -176,6 +196,7 @@ class AgentProfile(TimeStampedModel):
     """A team member as the inbox sees them."""
 
     class Status(models.TextChoices):
+        """گزینه‌های ثابتِ «Status»"""
         ONLINE = "ONLINE", "آنلاین"
         BUSY = "BUSY", "مشغول"
         OFFLINE = "OFFLINE", "آفلاین"
@@ -195,6 +216,7 @@ class AgentProfile(TimeStampedModel):
     max_open = models.PositiveSmallIntegerField(default=12)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "عضو تیم صندوق"
         verbose_name_plural = "اعضای تیم صندوق"
         constraints = [
@@ -207,6 +229,10 @@ class AgentProfile(TimeStampedModel):
 
     @property
     def effective_status(self) -> str:
+        """ویژگیِ محاسبه‌شدهٔ «effective status» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: str.
+        """
         if self.status == self.Status.OFFLINE:
             return self.Status.OFFLINE
         if not self.last_seen_at:
@@ -217,9 +243,14 @@ class AgentProfile(TimeStampedModel):
 
     @property
     def name(self) -> str:
+        """ویژگیِ محاسبه‌شدهٔ «name» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: str.
+        """
         return self.display_name or self.user.get_full_name() or self.user.username
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.name} @ store {self.store_id}"
 
 
@@ -254,9 +285,11 @@ class ConversationMeta(models.Model):
     survey_sent_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         indexes = [models.Index(fields=["store", "waiting_since"])]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"meta of conversation {self.conversation_id}"
 
 
@@ -264,6 +297,7 @@ class MessageMeta(models.Model):
     """Who wrote an outgoing message, how fast, and whether it arrived."""
 
     class Kind(models.TextChoices):
+        """گزینه‌های ثابتِ «Kind»"""
         REPLY = "REPLY", "پاسخ تیم"
         BOT = "BOT", "ربات"
         BROADCAST = "BROADCAST", "ارسال گروهی"
@@ -299,10 +333,17 @@ class InternalNote(TimeStampedModel):
     mentions = models.JSONField(default=list, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["created_at"]
 
 
 class CannedReply(TimeStampedModel):
+    """پاسخِ آماده (عنوان، میان‌بر، متن، کانال‌ها) برای اپراتورها.
+
+    فیلدها: store, title, shortcut, text, channels, use_count, created_by.
+    روابط: store⇒Store، created_by⇒User.
+    ترتیبِ پیش‌فرض: ['title'].
+    """
     store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="canned_replies")
     title = models.CharField(max_length=80)
     shortcut = models.CharField(max_length=30, blank=True)
@@ -313,6 +354,7 @@ class CannedReply(TimeStampedModel):
     created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["title"]
 
 
@@ -344,15 +386,21 @@ class Contact(TimeStampedModel):
     extra = models.JSONField(default=dict, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = "مخاطب"
         verbose_name_plural = "مخاطبان"
         ordering = ["-last_activity_at", "-id"]
         indexes = [models.Index(fields=["store", "phone"])]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return self.name or self.phone or f"Contact #{self.pk}"
 
     def opted_out_of(self, channel: str) -> bool:
+        """تابعِ «opted out of»
+
+        ورودی: channel؛ خروجی: bool.
+        """
         flags = self.opt_out or {}
         return bool(flags.get("ALL") or flags.get((channel or "").upper()))
 
@@ -369,6 +417,12 @@ class ContactLink(models.Model):
 
 
 class Segment(TimeStampedModel):
+    """بخش‌بندیِ مخاطب‌ها با قاعده‌های JSON (یا بخشِ ازپیش‌ساخته).
+
+    فیلدها: store, name, description, rules, builtin_key.
+    روابط: store⇒Store.
+    ترتیبِ پیش‌فرض: ['name'].
+    """
     store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="inbox_segments")
     name = models.CharField(max_length=80)
     description = models.CharField(max_length=300, blank=True)
@@ -377,6 +431,7 @@ class Segment(TimeStampedModel):
     builtin_key = models.CharField(max_length=30, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["name"]
         constraints = [
             models.UniqueConstraint(
@@ -390,7 +445,15 @@ class Segment(TimeStampedModel):
 
 
 class Broadcast(TimeStampedModel):
+    """یک ارسالِ گروهی (متن، کانال‌ها، بخش، وضعیت).
+
+    فیلدها: store, name, text, channels, segment, status, created_by, approved_by, approved_at,
+    review_note (+6).
+    روابط: store⇒Store، segment⇒Segment، created_by⇒User، approved_by⇒User.
+    ترتیبِ پیش‌فرض: ['-created_at'].
+    """
     class Status(models.TextChoices):
+        """گزینه‌های ثابتِ «Status»"""
         DRAFT = "DRAFT", "پیش‌نویس"
         PENDING = "PENDING", "منتظر تأیید مالک"
         APPROVED = "APPROVED", "تأییدشده"
@@ -419,11 +482,18 @@ class Broadcast(TimeStampedModel):
     stats = models.JSONField(default=dict, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["-created_at"]
 
 
 class BroadcastRecipient(models.Model):
+    """یک گیرنده در ارسالِ گروهی با وضعیتِ تحویلِ او.
+
+    فیلدها: broadcast, contact, customer, channel, to, status, skip_reason, error, sent_at.
+    روابط: broadcast⇒Broadcast، contact⇒Contact، customer⇒customers.Customer.
+    """
     class Status(models.TextChoices):
+        """گزینه‌های ثابتِ «Status»"""
         QUEUED = "QUEUED", "در صف"
         SENT = "SENT", "فرستاده شد"
         FAILED = "FAILED", "ناموفق"
@@ -440,6 +510,7 @@ class BroadcastRecipient(models.Model):
     sent_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         constraints = [
             models.UniqueConstraint(fields=["broadcast", "contact", "channel"], name="inbox_one_recipient"),
         ]
@@ -450,18 +521,29 @@ class BroadcastRecipient(models.Model):
 
 
 class FollowUp(TimeStampedModel):
+    """پیگیریِ برنامه‌ریزی‌شده (یادآوری به گفتگو/سفارش در زمانِ مشخص).
+
+    فیلدها: store, conversation, order, kind, target, text, due_at, status, assigned_to, created_by
+    (+3).
+    روابط: store⇒Store، conversation⇒customers.Conversation، order⇒customers.Order،
+    assigned_to⇒User، created_by⇒User.
+    ترتیبِ پیش‌فرض: ['due_at'].
+    """
     class Kind(models.TextChoices):
+        """گزینه‌های ثابتِ «Kind»"""
         FOLLOWUP = "FOLLOWUP", "پیگیری"
         PAYMENT = "PAYMENT", "یادآوری پرداخت"
         SURVEY = "SURVEY", "نظرسنجی"
 
     class Status(models.TextChoices):
+        """گزینه‌های ثابتِ «Status»"""
         PENDING = "PENDING", "در انتظار"
         SENT = "SENT", "انجام شد"
         CANCELLED = "CANCELLED", "لغو شد"
         FAILED = "FAILED", "ناموفق"
 
     class Target(models.TextChoices):
+        """گزینه‌های ثابتِ «Target»"""
         CUSTOMER = "CUSTOMER", "پیام به مشتری"
         AGENT = "AGENT", "یادآوری به همکار"
 
@@ -484,11 +566,17 @@ class FollowUp(TimeStampedModel):
     is_test = models.BooleanField(default=False)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["due_at"]
         indexes = [models.Index(fields=["status", "due_at"])]
 
 
 class SatisfactionSurvey(TimeStampedModel):
+    """نظرسنجیِ رضایت بعد از گفتگو (زمان ارسال/پاسخ، امتیاز، توضیح).
+
+    فیلدها: conversation, store, sent_at, answered_at, score, comment, agent.
+    روابط: conversation⇒customers.Conversation، store⇒Store، agent⇒User.
+    """
     conversation = models.ForeignKey(
         "customers.Conversation", on_delete=models.CASCADE, related_name="surveys",
     )
@@ -522,13 +610,25 @@ class WebhookEndpoint(TimeStampedModel):
     last_delivery_at = models.DateTimeField(null=True, blank=True)
 
     def save(self, *args, **kwargs):
+        """ذخیرهٔ شیء در دیتابیس (با منطقِ اضافه پیش از/پس از ذخیره، در صورتِ وجود)
+
+        ورودی: *args, **kwargs.
+        """
         if not self.secret:
             self.secret = secrets.token_hex(24)
         super().save(*args, **kwargs)
 
 
 class WebhookDelivery(models.Model):
+    """یک تلاشِ تحویلِ رویداد به وب‌هوکِ مشتری (رویداد، بار، وضعیت، شمارِ تلاش).
+
+    فیلدها: endpoint, event, event_id, payload, status, attempts, next_attempt_at, response_code,
+    error, created_at.
+    روابط: endpoint⇒WebhookEndpoint.
+    ترتیبِ پیش‌فرض: ['-created_at'].
+    """
     class Status(models.TextChoices):
+        """گزینه‌های ثابتِ «Status»"""
         PENDING = "PENDING", "در صف"
         OK = "OK", "رسید"
         FAILED = "FAILED", "ناموفق"
@@ -545,6 +645,7 @@ class WebhookDelivery(models.Model):
     created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["status", "next_attempt_at"])]
 
@@ -565,4 +666,8 @@ class WidgetSession(models.Model):
 
     @staticmethod
     def new_token() -> str:
+        """ایجادِ «token»
+
+        خروجی: str.
+        """
         return secrets.token_urlsafe(32)

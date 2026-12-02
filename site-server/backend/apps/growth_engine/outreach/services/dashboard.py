@@ -1,4 +1,6 @@
-"""The outreach block of the Growth Dashboard (``extra.outreach``): counts straight from the database."""
+"""بلوکِ «ارتباط‌گیری» در داشبوردِ رشد (extra.outreach): شمارش‌های مستقیم از دیتابیس.
+
+The outreach block of the Growth Dashboard (``extra.outreach``): counts straight from the database."""
 from apps.growth_engine.compliance.models import GrowthSettings
 from apps.growth_engine.compliance.services import limits
 
@@ -8,6 +10,11 @@ from ..models import Campaign, Channel, ItemStatus, OutreachItem
 
 
 def block() -> dict:
+    """تابعِ «block»
+
+    خروجی: dict.
+    مدل‌ها ⇐ خواندن: OutreachItem، Campaign.
+    """
     by_channel = {
         row["channel"]: row["n"]
         for row in OutreachItem.objects.filter(status__in=[ItemStatus.SENT, ItemStatus.MANUAL_SENT]).values("channel").annotate(n=Count("id"))

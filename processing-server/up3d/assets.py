@@ -40,26 +40,51 @@ class Asset(dict):
 
     @property
     def id(self):
+        """ویژگیِ محاسبه‌شدهٔ «id» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: مقدار.
+        """
         return self['id']
 
     @property
     def kind(self):
+        """ویژگیِ محاسبه‌شدهٔ «kind» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: مقدار.
+        """
         return self['kind']
 
     @property
     def folder(self):
+        """ویژگیِ محاسبه‌شدهٔ «folder» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: self.get(…).
+        """
         return self.get('_folder', '')
 
     def path(self, rel):
+        """تابعِ «path»
+
+        ورودی: rel؛ خروجی: rel | None.
+        """
         if not rel:
             return None
         return rel if os.path.isabs(rel) else os.path.normpath(os.path.join(self.folder, rel))
 
     def label(self, lang='fa'):
+        """برچسب‌گذاری (متدِ «label»)
+
+        ورودی: lang='fa'؛ خروجی: n.get(…) | self.id.
+        """
         n = self.get('name') or {}
         return n.get(lang) or n.get('en') or self.id
 
     def public(self, lang='fa'):
+        """تابعِ «public»
+
+        ورودی: lang='fa'؛ خروجی: out.
+        فراخوانی می‌کند: self.label, self.path.
+        """
         out = {k: v for k, v in self.items() if not k.startswith('_')}
         out['label'] = self.label(lang)
         thumb = self.get('thumbnail') or 'thumbnail.jpg'
@@ -70,13 +95,27 @@ class Asset(dict):
 
 
 class Registry:
+    """فهرستِ دارایی‌های سه‌بعدی (بازیگر، محصول، محیط، حرکت) با بارگذاریِ مجدد و جست‌وجو.
+
+    متدها: reload, get, has, list, ids, counts, default, resolve_params, catalog_for_ai, public.
+    """
     def __init__(self, roots=None):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: roots=None.
+        فراخوانی می‌کند: self.reload.
+        """
         self.roots = roots if roots is not None else paths.asset_roots()
         self.items = {k: {} for k in KINDS}
         self.problems = []
         self.reload()
 
     def reload(self):
+        """دارایی‌ها (بازیگر/محصول/محیط/حرکت) را دوباره از دیسک می‌خواند و مشکل‌ها را در problems جمع
+        می‌کند.
+
+        خروجی: self.
+        """
         self.items = {k: {} for k in KINDS}
         self.problems = []
         for root in self.roots:
@@ -108,24 +147,50 @@ class Registry:
 
     # ── پرس‌وجو
     def get(self, kind, asset_id):
+        """دریافت (متدِ «get»)
+
+        ورودی: kind, asset_id؛ خروجی: self.items.get(kind, {}).get(…).
+        """
         return self.items.get(kind, {}).get(asset_id)
 
     def has(self, kind, asset_id):
+        """بررسیِ داشتنِ «has» (خروجی True/False)
+
+        ورودی: kind, asset_id؛ خروجی: bool.
+        """
         return asset_id in self.items.get(kind, {})
 
     def list(self, kind, tag=None):
+        """فهرست (متدِ «list»)
+
+        ورودی: kind, tag=None؛ خروجی: sorted(…).
+        """
         vals = list(self.items.get(kind, {}).values())
         if tag:
             vals = [a for a in vals if tag in a.get('tags', [])]
         return sorted(vals, key=lambda a: (a.get('order', 100), a.id))
 
     def ids(self, kind):
+        """تابعِ «ids»
+
+        ورودی: kind؛ خروجی: list.
+        فراخوانی می‌کند: self.list.
+        """
         return [a.id for a in self.list(kind)]
 
     def counts(self):
+        """تابعِ «counts»
+
+        خروجی: dict.
+        """
         return {k: len(v) for k, v in self.items.items()}
 
     def default(self, kind):
+        """مقدارِ پیش‌فرض (متدِ «default»)
+
+        ورودی: kind؛ خروجی: مقدار | a.
+        فراخوانی می‌کند: self.list.
+        """
         lst = self.list(kind)
         for a in lst:
             if a.get('default'):
@@ -181,6 +246,10 @@ class Registry:
         lines = []
 
         def row(a, extra=''):
+            """تابعِ «row»
+
+            ورودی: a, extra=''؛ خروجی: مقدار.
+            """
             desc = (a.get('description') or {}).get('en') or (a.get('description') or {}).get(lang) or ''
             return '- %s: %s%s' % (a.id, desc[:160], extra)
 
@@ -218,6 +287,11 @@ class Registry:
         return '\n'.join(lines)
 
     def public(self, kind=None, lang='fa'):
+        """تابعِ «public»
+
+        ورودی: kind=None, lang='fa'؛ خروجی: dict.
+        فراخوانی می‌کند: self.list.
+        """
         kinds = [kind] if kind else list(KINDS)
         return {k: [a.public(lang) for a in self.list(k)] for k in kinds}
 

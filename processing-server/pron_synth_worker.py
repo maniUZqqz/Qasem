@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Piper speech for the pronunciation check. Runs INSIDE the `pron` environment (venvs/pron), started by pron_jobs.py.
+"""گفتارِ Piper برای بررسیِ تلفظ؛ داخلِ محیطِ pron اجرا می‌شود.
+
+Piper speech for the pronunciation check. Runs INSIDE the `pron` environment (venvs/pron), started by pron_jobs.py.
 
     pron_synth_worker.py --items items.json --voice /path/fa_IR-amir-medium.onnx --out-dir wavs/
 
@@ -28,16 +30,29 @@ _IPA_VOWELS = "aeiouɑ"
 
 
 def ipa_skeleton(ipa):
+    """تابعِ «ipa skeleton»
+
+    ورودی: ipa؛ خروجی: re…(…).
+    """
     return ipa.replace("ˈ", "").replace("ˌ", "").replace("ː", "")
 
 
 def ipa_stress_index(ipa):
+    """تابعِ «ipa stress index»
+
+    ورودی: ipa؛ خروجی: tuple(2).
+    """
     n = sum(c in _IPA_VOWELS for c in ipa)
     i = ipa.find("ˈ")
     return (sum(c in _IPA_VOWELS for c in ipa[:i]) if i >= 0 else -1), n
 
 
 def with_stress_like(ours, native):
+    """تابعِ «with stress like»
+
+    ورودی: ours, native؛ خروجی: ours | مقدار.
+    فراخوانی می‌کند: ipa_stress_index.
+    """
     k, n = ipa_stress_index(native)
     m = sum(c in _IPA_VOWELS for c in ours)
     if k < 0 or m == 0:
@@ -54,6 +69,11 @@ def with_stress_like(ours, native):
 
 
 def reconcile_ipa(ours, native):
+    """تابعِ «reconcile ipa»
+
+    ورودی: ours, native؛ خروجی: with_stress_like(…) | native | ours.
+    فراخوانی می‌کند: with_stress_like, ipa_skeleton.
+    """
     if not native:
         return ours
     if ipa_skeleton(native) == ipa_skeleton(ours):
@@ -69,6 +89,12 @@ def resolve_piece(piece, native):
 
 
 def main(argv=None):
+    """کارگرِ صداسازیِ ارزیابیِ تلفظ: قطعه‌ها را می‌سازد و نتیجه را می‌نویسد؛ کدِ خروج.
+
+    ورودی: argv=None؛ خروجی: int | مقدار | phone…(…).
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: resolve_piece.
+    """
     ap = argparse.ArgumentParser()
     ap.add_argument("--items", required=True)
     ap.add_argument("--voice", required=True)
@@ -90,9 +116,17 @@ def main(argv=None):
         items = json.load(fh).get("items", [])
 
     def native(word):
+        """تابعِ «native»
+
+        ورودی: word؛ خروجی: phone…(…).
+        """
         return "".join("".join(s) for s in voice.phonemize(word)).replace(" ", "")
 
     def audio_for(phonemes):
+        """تابعِ «audio for»
+
+        ورودی: phonemes؛ خروجی: مقدار.
+        """
         ids = voice.phonemes_to_ids(phonemes)
         audio = voice.phoneme_ids_to_audio(ids, config)
         if isinstance(audio, tuple):

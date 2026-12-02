@@ -60,6 +60,11 @@ def norm(value):
 
 
 def _sentence_like(n):
+    """تابعِ «sentence like»
+
+    ورودی: n؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: sample_sentences.
+    """
     return len(n) >= MIN_SAMPLE_CHARS and n.count(' ') + 1 >= MIN_SAMPLE_WORDS and n not in _GENERIC
 
 
@@ -74,6 +79,11 @@ def sample_sentences():
     out = set()
 
     def take(v):
+        """تابعِ «take»
+
+        ورودی: v.
+        فراخوانی می‌کند: norm, _sentence_like.
+        """
         if isinstance(v, str):
             lines = v.splitlines() if len(v.splitlines()) > 1 else []
             parts = [v] + [ln.split('|')[0] for ln in lines]      # متنِ چندخطی (پابرگ): هر خط جدا هم نمونه است
@@ -99,6 +109,10 @@ def sample_sentences():
 
 
 def _fa(n):
+    """تابعِ «fa»
+
+    ورودی: n؛ خروجی: str(n).translate(…).
+    """
     return str(n).translate(str.maketrans('0123456789', '۰۱۲۳۴۵۶۷۸۹'))
 
 
@@ -135,6 +149,12 @@ def _partner_text(props, key, field_keys):
 
 
 def _check_link(found, props, f, field_keys):
+    """بررسیِ «link»
+
+    ورودی: found, props, f, field_keys.
+    فراخوانی می‌کند: _partner_text, _snip.
+    فراخوانی‌شده از: همین فایل: _scan_props.
+    """
     key = f['key']
     value = str(props.get(key) or '').strip()
     if value not in ('', '#'):
@@ -149,6 +169,12 @@ def _check_link(found, props, f, field_keys):
 
 
 def _scan_props(found, props, fields):
+    """پویشِ «props»
+
+    ورودی: found, props, fields.
+    فراخوانی می‌کند: classify_text, _check_link.
+    فراخوانی‌شده از: همین فایل: check.
+    """
     keys = {f['key'] for f in fields}
     for f in fields:
         kind, key = f.get('kind'), f['key']

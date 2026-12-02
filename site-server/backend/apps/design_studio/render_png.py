@@ -17,12 +17,23 @@ AA = 3                      # بیش‌نمونه‌گیریِ شکل‌ها
 
 
 def px_per_mm(dpi: float) -> float:
+    """تابعِ «px per mm»
+
+    ورودی: dpi؛ خروجی: float.
+    فراخوانی‌شده از: فایل‌های دیگر: design_studio/exports.py؛ آزمون‌ها.
+    """
     return dpi * DPI_MM
 
 
 # ───────────────────────────── شکل‌ها
 
 def _radii(r, w: float, h: float) -> list[float]:
+    """تابعِ «radii»
+
+    ورودی: r, w, h؛ خروجی: list[float].
+    فراخوانی‌شده از: همین فایل: shape_mask؛ فایل‌های دیگر: design_studio/pdf.py,
+    design_studio/render_svg.py, design_studio/pptx.py.
+    """
     lim = min(w, h) / 2
     if isinstance(r, (list, tuple)) and len(r) == 4:
         return [max(0.0, min(lim, float(x))) for x in r]
@@ -77,6 +88,11 @@ def gradient_image(w: int, h: int, g: dict) -> Image.Image:
 
 
 def _fill_layer(w: int, h: int, fill) -> Image.Image | None:
+    """پرکردنِ «layer»
+
+    ورودی: w, h, fill؛ خروجی: Image.Image | None.
+    فراخوانی می‌کند: gradient_image.
+    """
     if not fill:
         return None
     if isinstance(fill, dict):
@@ -86,6 +102,10 @@ def _fill_layer(w: int, h: int, fill) -> Image.Image | None:
 
 
 def _with_alpha(layer: Image.Image, mask: Image.Image, opacity: float) -> Image.Image:
+    """تابعِ «with alpha»
+
+    ورودی: layer, mask, opacity؛ خروجی: Image.Image.
+    """
     a = layer.getchannel("A")
     a = Image.fromarray((np.asarray(a, dtype=np.float32) * np.asarray(mask, dtype=np.float32) / 255.0 * opacity).clip(0, 255).astype(np.uint8), "L")
     layer = layer.copy()
@@ -109,7 +129,15 @@ def _blit(canvas: Image.Image, layer: Image.Image, left: int, top: int) -> None:
 # ───────────────────────────── عنصرها
 
 class Renderer:
+    """رندرگرِ PNG (روی بومِ PIL) برای عناصرِ طراحی.
+
+    متدها: _box, element, _rotated, _shadow, _shape, _line, _image, _text.
+    """
     def __init__(self, src: images.ImageSource | None, scale: float, *, max_image_px: int | None = None):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: src, scale, max_image_px=None.
+        """
         self.src = src or images.ImageSource()
         self.s = float(scale)
         self.missing: list[str] = []
@@ -117,12 +145,22 @@ class Renderer:
 
     # ---- مختصات ----
     def _box(self, e: dict, ox: float, oy: float) -> tuple[int, int, int, int]:
+        """تابعِ «box»
+
+        ورودی: e, ox, oy؛ خروجی: tuple[int, int, int, int].
+        فراخوانی‌شده از: متدهای همین کلاس: _rotated, _shape, _image, _text.
+        """
         x, y, w, h = e["x"], e["y"], e["w"], e["h"]
         if e["type"] == "line":
             x, y, w, h = min(x, x + w), min(y, y + h), abs(w), abs(h)
         return (round((x + ox) * self.s), round((y + oy) * self.s), max(1, round(w * self.s)), max(1, round(h * self.s)))
 
     def element(self, canvas: Image.Image, e: dict, ox: float, oy: float) -> None:
+        """تابعِ «element»
+
+        ورودی: canvas, e, ox, oy؛ خروجی: None.
+        فراخوانی می‌کند: self._rotated, self._shape, self._image, self._text, self._line.
+        """
         if e.get("hidden"):
             return
         if e.get("rot"):
@@ -139,6 +177,12 @@ class Renderer:
             self._line(canvas, e, ox, oy)
 
     def _rotated(self, canvas: Image.Image, e: dict, ox: float, oy: float) -> None:
+        """تابعِ «rotated»
+
+        ورودی: canvas, e, ox, oy؛ خروجی: None.
+        فراخوانی می‌کند: self._box, self.element, _blit.
+        فراخوانی‌شده از: متدهای همین کلاس: element.
+        """
         x, y, w, h = self._box(e, ox, oy)
         diag = int(math.hypot(w, h)) + 8
         pad = (diag - min(w, h)) // 2 + 8
@@ -151,6 +195,12 @@ class Renderer:
         _blit(canvas, lay, round(cx - lay.width / 2), round(cy - lay.height / 2))
 
     def _shadow(self, canvas: Image.Image, e: dict, mask: Image.Image, x: int, y: int) -> None:
+        """تابعِ «shadow»
+
+        ورودی: canvas, e, mask, x, y؛ خروجی: None.
+        فراخوانی می‌کند: _blit.
+        فراخوانی‌شده از: متدهای همین کلاس: _shape, _image.
+        """
         sh = e.get("shadow")
         if not sh or sh.get("opacity", 0) <= 0:
             return
@@ -166,6 +216,12 @@ class Renderer:
         _blit(canvas, col, x - pad + round(float(sh.get("dx", 0)) * self.s), y - pad + round(float(sh.get("dy", 0)) * self.s))
 
     def _shape(self, canvas: Image.Image, e: dict, ox: float, oy: float) -> None:
+        """یک شکل (مستطیل/بیضی/…) را با پرکننده، سایه و حاشیه روی بوم می‌کشد.
+
+        ورودی: canvas, e, ox, oy؛ خروجی: None.
+        فراخوانی می‌کند: self._box, shape_mask, self._shadow, _fill_layer, _blit, _with_alpha….
+        فراخوانی‌شده از: متدهای همین کلاس: element, _image, _text.
+        """
         x, y, w, h = self._box(e, ox, oy)
         if w * h > MAX_PIXELS:
             return
@@ -192,6 +248,12 @@ class Renderer:
             _blit(canvas, _with_alpha(col, ring, op), x, y)
 
     def _line(self, canvas: Image.Image, e: dict, ox: float, oy: float) -> None:
+        """یک خط را با رنگ و ضخامتِ stroke روی بوم می‌کشد.
+
+        ورودی: canvas, e, ox, oy؛ خروجی: None.
+        فراخوانی می‌کند: _blit, _with_alpha.
+        فراخوانی‌شده از: متدهای همین کلاس: element.
+        """
         st = e.get("stroke") or {"color": "#000000", "w": 0.3}
         sw = max(1.0, st["w"] * self.s)
         x1, y1 = (e["x"] + ox) * self.s, (e["y"] + oy) * self.s
@@ -220,6 +282,12 @@ class Renderer:
         _blit(canvas, _with_alpha(col, mask, float(e.get("opacity", 1))), lx, ly)
 
     def _image(self, canvas: Image.Image, e: dict, ox: float, oy: float) -> None:
+        """یک تصویر را با برش (cover/contain)، گوشهٔ گرد و سایه روی بوم می‌گذارد.
+
+        ورودی: canvas, e, ox, oy؛ خروجی: None.
+        فراخوانی می‌کند: self._box, shape_mask, self._shadow, _blit, _with_alpha, self._shape….
+        فراخوانی‌شده از: متدهای همین کلاس: element.
+        """
         x, y, w, h = self._box(e, ox, oy)
         if w * h > MAX_PIXELS:
             return
@@ -249,6 +317,12 @@ class Renderer:
                                  "stroke": e["stroke"], "opacity": e.get("opacity", 1)}, ox, oy)
 
     def _text(self, canvas: Image.Image, e: dict, ox: float, oy: float) -> None:
+        """متنِ چیده‌شده را روی بوم می‌کشد.
+
+        ورودی: canvas, e, ox, oy؛ خروجی: None.
+        فراخوانی می‌کند: self._shape, self._box, _blit.
+        فراخوانی‌شده از: متدهای همین کلاس: element.
+        """
         lay = e.get("lay")
         if not lay or not lay["lines"]:
             return
@@ -295,6 +369,12 @@ class Renderer:
 # ───────────────────────────── صفحه
 
 def draw_bg(canvas: Image.Image, bg) -> None:
+    """ترسیمِ «bg»
+
+    ورودی: canvas, bg؛ خروجی: None.
+    فراخوانی می‌کند: gradient_image.
+    فراخوانی‌شده از: همین فایل: render_page.
+    """
     if not bg:
         return
     if isinstance(bg, dict):
@@ -333,6 +413,11 @@ def render_page(page: dict, src: images.ImageSource | None = None, *, scale: flo
 
 
 def _crop_marks(canvas: Image.Image, page: dict, scale: float, bleed: float, slug: float) -> None:
+    """برشِ «marks»
+
+    ورودی: canvas, page, scale, bleed, slug؛ خروجی: None.
+    فراخوانی‌شده از: همین فایل: render_page.
+    """
     d = ImageDraw.Draw(canvas)
     k = scale
     x0, y0 = (slug + bleed) * k, (slug + bleed) * k

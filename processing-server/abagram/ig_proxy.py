@@ -1,4 +1,7 @@
-"""Showing Instagram's pictures and videos inside our own page. Instagram's picture host answers with
+"""نمایشِ عکس و ویدئوی اینستاگرام در صفحهٔ خودمان (پراکسیِ محتوا به‌خاطر
+Cross-Origin-Resource-Policy).
+
+Showing Instagram's pictures and videos inside our own page. Instagram's picture host answers with
 `Cross-Origin-Resource-Policy: same-origin`, so a browser refuses to show them on any other site (the people lists
 showed only letters). The local server fetches them instead: pictures once, then from a cache on disk (so they keep
 working after their address expires); videos are streamed through with the browser's Range header (no caching).
@@ -36,15 +39,31 @@ def client():
 
 
 def allowed(url):
+    """تابعِ «allowed»
+
+    ورودی: url؛ خروجی: isinstance(…) | url.startswith(…) | pr.safe_image_url(…).
+    """
     return isinstance(url, str) and url.startswith(("https://", "http://")) and pr.safe_image_url(url, BASE)
 
 
 class ImageCache:
+    """کشِ دیسکیِ تصویرها (آدرس ⇒ مسیر فایل).
+
+    متدها: path, get, _get.
+    """
     def __init__(self, root):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: root.
+        """
         self.dir = Path(root) / "cache" / "img"
         self._inflight = {}     # url -> task, so a picture shown twice at once is fetched once
 
     def path(self, url):
+        """تابعِ «path»
+
+        ورودی: url؛ خروجی: مقدار.
+        """
         return self.dir / (hashlib.sha1(url.encode("utf-8")).hexdigest() + ".img")
 
     async def get(self, url):
@@ -56,6 +75,12 @@ class ImageCache:
         return await asyncio.shield(task)
 
     async def _get(self, url):
+        """دریافت (متدِ «get»)
+
+        ورودی: url؛ خروجی: tuple(2) | None.
+        فراخوانی می‌کند: self.path, client.
+        فراخوانی‌شده از: متدهای همین کلاس: get.
+        """
         path = self.path(url)
         if path.is_file():
             with open(path, "rb") as f:

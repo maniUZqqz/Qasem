@@ -11,6 +11,11 @@ logger = logging.getLogger(__name__)
 
 @shared_task(ignore_result=True, name="apps.design_studio.tasks.run_export_task", time_limit=1500, soft_time_limit=1400)
 def run_export_task(export_id: int) -> None:
+    """تسکِ Celery «run_export_task»
+
+    ورودی: export_id؛ خروجی: None.
+    فراخوانی‌شده از: همین فایل: dispatch_export.
+    """
     from . import services
 
     services.run_export(export_id)

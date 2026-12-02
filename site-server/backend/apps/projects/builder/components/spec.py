@@ -12,36 +12,75 @@ CAT_ICON = {k: i for k, _l, i in CATEGORIES}
 
 
 def _f(key, label, kind, default, **kw):
+    """تابعِ «f»
+
+    ورودی: key, label, kind, default, **kw؛ خروجی: d.
+    """
     d = {'key': key, 'label': label, 'kind': kind, 'default': default}
     d.update(kw)
     return d
 
 
 def T(key, label, default='', **kw):
+    """تابعِ «t»
+
+    ورودی: key, label, default='', **kw؛ خروجی: _f(…).
+    فراخوانی می‌کند: _f.
+    """
     return _f(key, label, 'text', default, inline=True, **kw)
 
 
 def A(key, label, default='', **kw):
+    """تابعِ «a»
+
+    ورودی: key, label, default='', **kw؛ خروجی: _f(…).
+    فراخوانی می‌کند: _f.
+    """
     return _f(key, label, 'textarea', default, inline=True, **kw)
 
 
 def L(key, label, default='#'):
+    """تابعِ «l»
+
+    ورودی: key, label, default='#'؛ خروجی: _f(…).
+    فراخوانی می‌کند: _f.
+    """
     return _f(key, label, 'link', default)
 
 
 def IM(key, label, default=''):
+    """تابعِ «im»
+
+    ورودی: key, label, default=''؛ خروجی: _f(…).
+    فراخوانی می‌کند: _f.
+    """
     return _f(key, label, 'image', default)
 
 
 def IC(key, label, default='star'):
+    """تابعِ «ic»
+
+    ورودی: key, label, default='star'؛ خروجی: _f(…).
+    فراخوانی می‌کند: _f.
+    """
     return _f(key, label, 'icon', default)
 
 
 def TG(key, label, default=False):
+    """تابعِ «tg»
+
+    ورودی: key, label, default=False؛ خروجی: _f(…).
+    فراخوانی می‌کند: _f.
+    """
     return _f(key, label, 'toggle', default)
 
 
 def SEL(key, label, options, default):
+    """تابعِ «sel»
+
+    ورودی: key, label, options, default؛ خروجی: _f(…).
+    فراخوانی می‌کند: _f.
+    """
     return _f(key, label, 'select', default, options=[{'value': v, 'label': l} for v, l in options])
 
 
@@ -67,4 +106,8 @@ def C(key, cat, label, desc, slots, html, css='', tags='', styles='', scope=None
 
 
 def row(**kw):
+    """تابعِ «row»
+
+    ورودی: **kw؛ خروجی: dict(…).
+    """
     return dict(kw)

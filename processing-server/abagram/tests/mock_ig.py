@@ -144,6 +144,7 @@ def mock_post(user, i, base):
 
 
 def highlights_body(user, base):
+    """تابعِ کمکیِ آزمون: تابعِ «highlights body»"""
     node = lambda i, title: {"node": {"id": f"highlight:500000{i}", "title": title, "user": {"username": user, "id": "77"}, "__typename": "XDTReelDict",  # noqa: E731
                                       "cover_media": {"cropped_image_version": {"url": f"{base}/cdn/avatar.png?hl={i}"}}}, "cursor": ""}
     return json.dumps({"data": {"highlights": {"edges": [node(1, "Trips"), node(2, "🎶 Music"), node(3, "Work")],
@@ -151,6 +152,7 @@ def highlights_body(user, base):
 
 
 def similar_body(base):
+    """تابعِ کمکیِ آزمون: تابعِ «similar body»"""
     users = [{"pk": str(9000 + i), "id": str(9000 + i), "username": f"similar.{i}", "full_name": f"Similar {i}", "is_verified": i % 2 == 0,
               "is_private": i == 3, "profile_pic_url": f"{base}/cdn/avatar.png?s={i}"} for i in range(5)]
     return json.dumps({"data": {"xdt_api__v1__discover__chaining": {"users": users}}})
@@ -179,6 +181,7 @@ GRID_JS = """
 
 # ---- followers / following: a dialog on the profile page that asks for pages of twelve and loads the next one when its marker shows ----
 def uid_of(user):
+    """تابعِ کمکیِ آزمون: تابعِ «uid of»"""
     return 500000 + zlib.crc32(user.encode()) % 100000
 
 
@@ -192,6 +195,7 @@ def total_of(spec, which):
 
 
 def follow_user(owner, which, k):
+    """تابعِ کمکیِ آزمون: تابعِ «follow user»"""
     user = {"pk": str(7000000 + k), "id": str(7000000 + k), "pk_id": str(7000000 + k), "username": f"{which[:3]}_{owner.split('.')[0]}_{k}",
             "full_name": f"{which.title()} {k}", "is_private": k % 5 == 0, "is_verified": k % 7 == 0, "account_badges": [],
             "profile_pic_url": f"https://scontent-mock.cdninstagram.com/v/anon_{k}.jpg", "has_anonymous_profile_picture": k % 9 == 0,
@@ -276,6 +280,7 @@ def reel_item(k, base, highlight, expired=False):
 
 
 def reel_node(user, rid, base, count, highlight):
+    """تابعِ کمکیِ آزمون: تابعِ «reel node»"""
     node = {"id": rid, "reel_type": "highlight_reel" if highlight else "user_reel", "__typename": "XDTReelDict", "latest_reel_media": 1792500000,
             "user": {"username": user, "pk": "77", "id": "77"}, "items": [reel_item(k, base, highlight, rid.endswith("5000003")) for k in range(count)]}
     if highlight:
@@ -316,12 +321,14 @@ def comment_edge(code, k):
 
 
 def comments_page(code, total, start, size=15):
+    """تابعِ کمکیِ آزمون: صفحهٔ «comments»"""
     edges = [comment_edge(code, k) for k in range(start, min(total, start + size))]
     more = start + size < total
     return {"edges": edges, "page_info": {"has_next_page": more, "end_cursor": str(start + size) if more else None}}
 
 
 def post_page(code, user, i, node, base):
+    """تابعِ کمکیِ آزمون: ارسالِ «page»"""
     total = 0 if node.get("comments_disabled") else node["comment_count"]
     blob = json.dumps({"data": {"xdt_api__v1__media__media_id__comments__connection": comments_page(code, total, 0)}})
     likes = "" if node.get("like_and_view_counts_disabled") else f'<span role="button">{node["like_count"]}</span>'
@@ -368,6 +375,7 @@ def posts_body(user, spec, base, after=0):
 
 
 def profile_page(user, spec, base):
+    """تابعِ کمکیِ آزمون: صفحهٔ «profile»"""
     esc = lambda s: s.replace("&", "&amp;").replace('"', "&quot;")  # noqa: E731
     name, bio = spec["name"], spec["bio"]
     counts = f"{spec['followers']} Followers, {spec['following']} Following, {spec['posts']} Posts"
@@ -403,6 +411,7 @@ def profile_page(user, spec, base):
 
 
 def graphql_body(user, spec):
+    """تابعِ کمکیِ آزمون: تابعِ «graphql body»"""
     shape = spec["api"]
     if shape == "flat":
         node = {"username": user, "pk": "1815", "full_name": spec["name"], "biography": spec["bio"], "follower_count": 1234567,
@@ -449,6 +458,7 @@ go.onclick = async () => {
 
 
 def signed_in(user):
+    """تابعِ کمکیِ آزمون: تابعِ «signed in»"""
     r = JSONResponse({"authenticated": True, "user": True, "status": "ok", "ok": True})
     STATE["expired"] = STATE["no_onetap"] = False
     for name, value in (("sessionid", "mock-session"), ("ds_user_id", "424242"), ("uname", user), ("remembered", user)):
@@ -459,6 +469,7 @@ def signed_in(user):
 @app.get("/")
 @app.get("/accounts/login/")
 async def page(request: Request):
+    """تابعِ کمکیِ آزمون: تابعِ «page»"""
     user = request.cookies.get("uname")
     if request.cookies.get("sessionid") and user and not STATE["expired"]:
         return HTMLResponse(HOME.replace("{user}", user))
@@ -478,12 +489,14 @@ async def chooser_continue(request: Request):
 
 @app.post("/test/expire")
 async def expire(forget: int = 0):
+    """تابعِ کمکیِ آزمون: منقضی‌کردن (متدِ «expire»)"""
     STATE["expired"], STATE["no_onetap"] = True, bool(forget)
     return {"ok": True}
 
 
 @app.post("/api/v1/web/accounts/login/ajax/")
 async def login(request: Request):
+    """تابعِ کمکیِ آزمون: ورود (متدِ «login»)"""
     user = (await request.json()).get("email", "")
     if user in ("good", "good2"):         # good2: his second account (the account switcher's tests)
         return signed_in(user)
@@ -511,11 +524,13 @@ async def login(request: Request):
 
 @app.get("/accounts/login/two_factor/")
 async def two_factor():
+    """تابعِ کمکیِ آزمون: تابعِ «two factor»"""
     return HTMLResponse(TWO_FACTOR)
 
 
 @app.post("/api/v1/web/accounts/login/ajax/two_factor/")
 async def two_factor_post(request: Request):
+    """تابعِ کمکیِ آزمون: ارسالِ «two factor»"""
     if (await request.json()).get("code") == "123456":
         return signed_in("twofa")
     return JSONResponse({"authenticated": False, "status": "fail",
@@ -524,6 +539,7 @@ async def two_factor_post(request: Request):
 
 @app.get("/auth_platform/codeentry/")
 async def code_entry(v: str = ""):
+    """تابعِ کمکیِ آزمون: تابعِ «code entry»"""
     if v != "label":
         return HTMLResponse(CODE_ENTRY)
     page = CODE_ENTRY.replace('<input type="text" aria-label="Code" id=c autocomplete="off">',
@@ -533,11 +549,13 @@ async def code_entry(v: str = ""):
 
 @app.get("/auth_platform/state")
 async def code_state():
+    """تابعِ کمکیِ آزمون: وضعیتِ «code»"""
     return {"manual": STATE["manual"]}
 
 
 @app.post("/auth_platform/verify")
 async def code_verify(request: Request):
+    """تابعِ کمکیِ آزمون: تأییدِ صحتِ «code»"""
     if (await request.json()).get("code") == "654321":
         STATE["manual"] = False
         return signed_in("emailcode")
@@ -546,38 +564,45 @@ async def code_verify(request: Request):
 
 @app.post("/test/manual-code")
 async def manual_code():
+    """تابعِ کمکیِ آزمون: تابعِ «manual code»"""
     STATE["manual"] = True
     return {"ok": True}
 
 
 @app.get("/welcome/back/")
 async def weird():
+    """تابعِ کمکیِ آزمون: تابعِ «weird»"""
     return HTMLResponse(WEIRD)
 
 
 @app.get("/challenge/abc/")
 async def challenge():
+    """تابعِ کمکیِ آزمون: تابعِ «challenge»"""
     return HTMLResponse(CHALLENGE)
 
 
 @app.get("/challenge/state")
 async def challenge_state():
+    """تابعِ کمکیِ آزمون: وضعیتِ «challenge»"""
     return {"approved": STATE["approved"]}
 
 
 @app.post("/challenge/approve")
 async def challenge_approve():
+    """تابعِ کمکیِ آزمون: تابعِ «challenge approve»"""
     STATE["approved"] = True
     return {"ok": True}
 
 
 @app.post("/challenge/finish")
 async def challenge_finish():
+    """تابعِ کمکیِ آزمون: پایانِ «challenge»"""
     return signed_in("challenge")
 
 
 @app.get("/cdn/avatar.png")
 async def avatar(gone: int = 0):
+    """تابعِ کمکیِ آزمون: تابعِ «avatar»"""
     if gone:
         return Response(status_code=403)   # an address Instagram's picture host no longer serves
     return Response(PNG, media_type="image/png")
@@ -585,11 +610,13 @@ async def avatar(gone: int = 0):
 
 @app.get("/cdn/v.mp4")
 async def video(big: int = 0):
+    """تابعِ کمکیِ آزمون: تابعِ «video»"""
     return Response(MP4 * 8 if big else MP4, media_type="video/mp4")
 
 
 @app.post("/api/graphql")
 async def graphql(request: Request):
+    """تابعِ کمکیِ آزمون: تابعِ «graphql»"""
     body = (await request.body()).decode("utf-8", "replace")
     variables = json.loads(unquote(body.split("variables=", 1)[1]))
     friendly = (re.search(r"fb_api_req_friendly_name=(\w+)", body) or [None, ""])[1]
@@ -674,35 +701,41 @@ async def friendships(uid: int, which: str, request: Request, count: int = 12, m
 
 @app.get("/test/id/{user}")
 async def test_id(user: str):
+    """آزمون: «id»"""
     return {"id": mock_id(user.lower())}
 
 
 @app.post("/test/fail-once")
 async def fail_once(request: Request):
+    """تابعِ کمکیِ آزمون: تابعِ «fail once»"""
     STATE["fail_once"] = await request.json()
     return {"ok": True}
 
 
 @app.post("/test/logout-once")
 async def logout_once(request: Request):
+    """تابعِ کمکیِ آزمون: خروجِ «once»"""
     STATE["logout_once"] = await request.json()
     return {"ok": True}
 
 
 @app.post("/test/drop-once")
 async def drop_once(request: Request):
+    """تابعِ کمکیِ آزمون: حذفِ «once»"""
     STATE["drop_once"] = await request.json()
     return {"ok": True}
 
 
 @app.post("/test/wait-once")
 async def wait_once(request: Request):
+    """تابعِ کمکیِ آزمون: انتظارِ «once»"""
     STATE["wait_once"] = await request.json()
     return {"ok": True}
 
 
 @app.post("/api/v1/friendships/create/{uid}/")
 async def friendship_create(uid: int):
+    """تابعِ کمکیِ آزمون: ایجادِ «friendship»"""
     owner = next((u for u in PROFILES if uid_of(u) == uid), None)
     if owner is None:
         return JSONResponse({"status": "fail"}, status_code=404)
@@ -712,31 +745,37 @@ async def friendship_create(uid: int):
 
 @app.post("/test/accept/{user}")
 async def test_accept(user: str):
+    """آزمون: «accept»"""
     STATE["accepted"].add(user.lower())
     return {"ok": True}
 
 
 @app.post("/api/v1/friendships/show_many/")
 async def show_many():
+    """تابعِ کمکیِ آزمون: نمایشِ «many»"""
     return {"friendship_statuses": {}, "status": "ok"}
 
 
 @app.get("/test/hits")
 async def hits():
+    """تابعِ کمکیِ آزمون: تابعِ «hits»"""
     return STATE["hits"]
 
 
 @app.get("/test/seen")
 async def seen():
+    """تابعِ کمکیِ آزمون: تابعِ «seen»"""
     return {"seen": STATE.get("seen", 0)}
 
 
 def is_signed_in(request: Request):
+    """تابعِ کمکیِ آزمون: بررسیِ اینکه «signed in» (خروجی True/False)"""
     return bool(request.cookies.get("sessionid") and request.cookies.get("uname") and not STATE["expired"])
 
 
 @app.get("/stories/highlights/{hid}/")
 async def highlight_view(hid: str, request: Request):
+    """تابعِ کمکیِ آزمون: viewِ «highlight»"""
     if hid not in HIGHLIGHT_ITEMS:
         return HTMLResponse(NOT_FOUND, status_code=404)
     if not is_signed_in(request):

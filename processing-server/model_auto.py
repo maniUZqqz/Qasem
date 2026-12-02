@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Automatic model downloads of the processing node (model catalog; no agent-version gate: an agent without this module simply does nothing).
+"""دانلودِ خودکارِ مدل‌های نودِ پردازش (کاتالوگِ مدل).
+
+Automatic model downloads of the processing node (model catalog; no agent-version gate: an agent without this module simply does nothing).
 
 The site decides WHAT: with every heartbeat it sends `models_auto` = {enabled, packages: [package keys of the features the owner
 switched on, best first], reserve_gb, big_mb}. This module decides WHEN and WHETHER IT FITS, on the node:
@@ -38,6 +40,11 @@ _mem = {"cfg": None, "loaded": False, "last": 0.0, "born": time.time(), "force":
 
 
 def _data_dir():
+    """تابعِ «data dir»
+
+    خروجی: os.environ.get(…) | os.getcwd(…) | nm_data.data_root(…).
+    فراخوانی‌شده از: همین فایل: _path, absorb, _save_state.
+    """
     try:
         import nm_data
 
@@ -48,6 +55,11 @@ def _data_dir():
 
 
 def _path(name, data_dir=None):
+    """تابعِ «path»
+
+    ورودی: name, data_dir=None؛ خروجی: os.path.join(…).
+    فراخوانی می‌کند: _data_dir.
+    """
     return os.path.join(data_dir or _data_dir(), name)
 
 
@@ -107,6 +119,12 @@ def absorb(answer, data_dir=None):
 
 
 def _load_state(data_dir=None):
+    """بارگذاریِ «state»
+
+    ورودی: data_dir=None؛ خروجی: dict | d.
+    فراخوانی می‌کند: _path.
+    فراخوانی‌شده از: همین فایل: _tick.
+    """
     try:
         with open(_path(STATE_FILE, data_dir), encoding="utf-8") as fh:
             d = json.load(fh)
@@ -116,6 +134,12 @@ def _load_state(data_dir=None):
 
 
 def _save_state(state, data_dir=None):
+    """ذخیرهٔ «state»
+
+    ورودی: state, data_dir=None.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: _path, _data_dir.
+    """
     try:
         os.makedirs(data_dir or _data_dir(), exist_ok=True)
         tmp = _path(STATE_FILE, data_dir) + ".tmp"
@@ -238,6 +262,12 @@ def tick(manager, night="", log=None, now=None, data_dir=None):
 
 
 def _tick(manager, night, log, now, data_dir):
+    """یک گامِ مدیریتِ خودکارِ مدل‌ها (شب/روز): طرح می‌سازد، بارگذاری/تخلیه می‌کند و وضعیت را ذخیره
+    می‌کند.
+
+    ورودی: manager, night, log, now, data_dir؛ خروجی: None | مقدار.
+    فراخوانی می‌کند: load, _load_state, _record_run, plan, _save_state, free_bytes_of.
+    """
     cfg = load(data_dir)
     if not cfg:
         return None

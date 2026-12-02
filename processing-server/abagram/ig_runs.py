@@ -26,11 +26,20 @@ def _compact(value):
 
 
 def _index():
+    """تابعِ «index»
+
+    خروجی: data.
+    فراخوانی‌شده از: همین فایل: record, listing.
+    """
     data = pr.read_json(INDEX, [], backup=True)
     return data if isinstance(data, list) else []
 
 
 def summary(rec):
+    """تابعِ «summary»
+
+    ورودی: rec؛ خروجی: dict.
+    """
     return {k: rec.get(k) for k in ("id", "run", "mode", "username", "state", "started_at", "ended_at", "queued", "step", "kind", "message", "lines")}
 
 
@@ -74,6 +83,10 @@ def picture(run_id):
 
 
 def get(run_id):
+    """دریافت (متدِ «get»)
+
+    ورودی: run_id؛ خروجی: None | json.loads(…).
+    """
     if not isinstance(run_id, str) or not run_id.replace("-", "").isdigit():
         return None
     try:

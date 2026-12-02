@@ -1,4 +1,6 @@
-"""Team, presence, settings and the numbers a team lead reads."""
+"""تیم، حضور (presence)، تنظیمات و عددهایی که سرپرستِ تیم می‌خواند.
+
+Team, presence, settings and the numbers a team lead reads."""
 from __future__ import annotations
 
 from datetime import timedelta
@@ -52,6 +54,10 @@ SETTINGS_FIELDS = {
 
 
 def settings_json(cfg: InboxSettings) -> dict:
+    """خروجیِ JSONِ «settings»
+
+    ورودی: cfg؛ خروجی: dict.
+    """
     data = {name: getattr(cfg, name) for name in SETTINGS_FIELDS}
     data["bot_handoff_keywords_effective"] = bot.keywords_of(cfg)
     data["bot_offhours_default_message"] = bot.DEFAULT_OFFHOURS
@@ -62,6 +68,11 @@ def settings_json(cfg: InboxSettings) -> dict:
 
 
 def _clean(kind, rule, value):
+    """مقدارِ یک تنظیمِ تیم (از نوع/قاعدهٔ مشخص) را پاک‌سازی و اعتبارسنجی می‌کند؛ نامعتبر ⇒ ValueError.
+
+    ورودی: kind, rule, value؛ خروجی: value | out | publicurl.clean(…).
+    خطا: ValueError.
+    """
     if kind == "bool":
         return bool(value)
     if kind == "int":
@@ -123,13 +134,32 @@ def _clean(kind, rule, value):
 
 
 class SettingsView(APIView):
+    """ViewSet/APIِ «SettingsView»
+
+    متدها: get, patch.
+    مسیر: GET / PATCH /api/v1/stores/<int:store_id>/inbox/settings/.
+    permission_classes = [IsAuthenticated].
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/stores/<int:store_id>/inbox/settings/.
+        ورودی: request, store_id؛ خروجی: Response(…).
+        فراخوانی می‌کند: settings_json.
+        """
         store = access.get_store(request.user, store_id, access.CONVERSATIONS, write=False)
         return Response(settings_json(team.settings_for(store)))
 
     def patch(self, request, store_id):
+        """پاسخ به درخواستِ PATCH
+
+        مسیر: PATCH /api/v1/stores/<int:store_id>/inbox/settings/.
+        ورودی: request, store_id؛ خروجی: Response(…) | fail(…).
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: settings_json, _clean.
+        """
         store = access.get_store(request.user, store_id, access.SETTINGS)
         cfg = team.settings_for(store)
         changed = []
@@ -153,6 +183,11 @@ class PresenceView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/stores/<int:store_id>/inbox/presence/.
+        ورودی: request, store_id؛ خروجی: Response(…).
+        """
         store = access.get_store(request.user, store_id, access.CONVERSATIONS)
         wanted = request.data.get("status")
         if wanted in AgentProfile.Status.values:
@@ -163,9 +198,21 @@ class PresenceView(APIView):
 
 
 class TeamView(APIView):
+    """ViewSet/APIِ «TeamView»
+
+    متدها: get.
+    مسیر: GET /api/v1/stores/<int:store_id>/inbox/team/.
+    permission_classes = [IsAuthenticated].
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/stores/<int:store_id>/inbox/team/.
+        ورودی: request, store_id؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: Conversation.
+        """
         store = access.get_store(request.user, store_id, access.CONVERSATIONS, write=False)
         days = max(1, min(int(request.query_params.get("days", 30) or 30), 365))
         return Response({
@@ -180,9 +227,21 @@ class TeamView(APIView):
 
 
 class TeamMemberView(APIView):
+    """ViewSet/APIِ «TeamMemberView»
+
+    متدها: patch.
+    مسیر: PATCH /api/v1/stores/<int:store_id>/inbox/team/<str:username>/.
+    permission_classes = [IsAuthenticated].
+    """
     permission_classes = [IsAuthenticated]
 
     def patch(self, request, store_id, username):
+        """ویرایشِ تنظیماتِ یک عضوِ تیم (نقش، ظرفیت، ساعتِ کار).
+
+        مسیر: PATCH /api/v1/stores/<int:store_id>/inbox/team/<str:username>/.
+        ورودی: request, store_id, username؛ خروجی: Response(…) | fail(…).
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         store = access.get_store(request.user, store_id, access.SETTINGS)
         user = get_object_or_404(User, username=username)
         if not access.can(user, store, access.CONVERSATIONS, write=True):
@@ -212,6 +271,12 @@ class StatsView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """آمارِ صندوقِ ورودی (حجم، زمانِ پاسخ، وضعیت‌ها) برای داشبورد.
+
+        مسیر: GET /api/v1/stores/<int:store_id>/inbox/stats/.
+        ورودی: request, store_id؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: ConversationMeta، Conversation.
+        """
         store = access.get_store(request.user, store_id, access.CONVERSATIONS, write=False)
         days = max(1, min(int(request.query_params.get("days", 30) or 30), 365))
         since = timezone.now() - timedelta(days=days)

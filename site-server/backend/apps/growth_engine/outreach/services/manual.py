@@ -1,4 +1,6 @@
-"""The manual queue: a person submits the message by hand and records what happened.
+"""صفِ دستی: آدم پیام را دستی می‌فرستد و نتیجه را ثبت می‌کند.
+
+The manual queue: a person submits the message by hand and records what happened.
 
 Outcomes: ``sent`` -> ``manual_sent``, ``no_form`` -> ``no_form``, ``needs_login`` -> ``needs_login``, ``skipped`` -> ``skipped``.
 Each one is written to the lead's history with the EXACT message text that was shown; ``sent`` also moves a fresh lead
@@ -41,6 +43,15 @@ ALLOWED_FROM = (ItemStatus.PENDING, ItemStatus.READY, ItemStatus.NEEDS_MANUAL)
 
 
 def record_outcome(item: OutreachItem, outcome: str, note: str = "", actor=None) -> OutreachItem:
+    """نتیجهٔ ارتباطِ دستی (جواب داد/رد کرد/…) را روی مورد ثبت می‌کند؛ نتیجهٔ نامعتبر ⇒
+    ValidationFailed.
+
+    ورودی: item, outcome, note='', actor=None؛ خروجی: OutreachItem.
+    مدل‌ها ⇐ خواندن: Lead؛ نوشتن: OutreachItem.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: ValidationFailed.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/outreach/views.py؛ آزمون‌ها.
+    """
     if outcome not in OUTCOMES:
         raise ValidationFailed([{"field": "outcome", "code": "invalid_outcome", "message": "نتیجه باید یکی از «ارسال شد»، «فرم نداشت»، «نیاز به ورود»، «در دسترس نبود» یا «رد» باشد."}])
     note = nz.normalize_text(note)

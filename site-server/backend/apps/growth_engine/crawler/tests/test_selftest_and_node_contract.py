@@ -13,11 +13,14 @@ from apps.compute.selftests import REGISTRY, load_all
 
 
 class SelfTestRegistrationTests(TestCase):
+    """مجموعه آزمون‌های «SelfTestRegistrationTests» (4 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         load_all()
         self.t = REGISTRY["crawler"]
 
     def test_registered_with_the_right_kind_and_install_dependency(self):
+        """آزمون: «registered with the right kind and install dependency»"""
         self.assertEqual(self.t.kind, "crawl.selftest")
         self.assertIn("crawl", self.t.needs_features)
         self.assertEqual(self.t.requeue["kinds"], ("crawl.run", "crawl.render"))
@@ -26,12 +29,14 @@ class SelfTestRegistrationTests(TestCase):
         self.assertEqual(spec.payload, {"selftest": True})
 
     def test_the_render_kind_has_its_own_acceptance_entry(self):
+        """آزمون: «the render kind has its own acceptance entry»"""
         t = REGISTRY["crawler_render"]
         self.assertEqual(t.kind, "crawl.render")
         self.assertEqual(t.build(SimpleNamespace()).payload, {"selftest": True})
         self.assertIn("crawl", t.needs_features)
 
     def test_not_run_on_an_old_agent_but_run_once_the_node_advertises_it(self):
+        """آزمون: «not run on an old agent but run once the node advertises it»"""
         old = ComputeNode(name="old", capabilities={"kinds": ["echo"], "agent": "2.10"})
         ok, why = self.t.available(old)
         self.assertFalse(ok)
@@ -40,10 +45,12 @@ class SelfTestRegistrationTests(TestCase):
         self.assertTrue(self.t.available(new)[0])
 
     def verdict(self, report):
+        """تابعِ کمکیِ آزمون: تابعِ «verdict»"""
         ctx = SimpleNamespace(read_json=lambda job, name: report)
         return self.t.check(ctx, None)
 
     def test_verdicts(self):
+        """آزمون: «verdicts»"""
         good = {"ok": True, "checks": [{"name": "static_site", "ok": True, "detail": ""}, {"name": "javascript_site_rendered", "ok": True, "detail": ""}]}
         self.assertTrue(self.verdict(good).ok)
         no_browser = {"ok": False, "checks": [{"name": "browser_ready", "ok": False, "detail": "no_browser"}, {"name": "javascript_site_rendered", "ok": False, "detail": ""}]}
@@ -58,7 +65,9 @@ class SelfTestRegistrationTests(TestCase):
 
 
 class NodeContractTests(TestCase):
+    """مجموعه آزمون‌های «NodeContractTests» (2 تست)"""
     def test_the_site_routes_crawl_kinds_only_to_nodes_that_advertise_the_capability(self):
+        """آزمون: «the site routes crawl kinds only to nodes that advertise the capability»"""
         for kind in ("crawl.run", "crawl.render", "crawl.selftest"):
             self.assertEqual(capability_for(kind), "crawl")
         node_without = ComputeNode(name="a", capabilities={"photo": True})
@@ -70,6 +79,7 @@ class NodeContractTests(TestCase):
         self.assertIn("crawl", SV.CAPABILITY_PREFIXES)
 
     def test_the_node_files_are_in_the_live_processing_folder_the_nodes_update_from(self):
+        """آزمون: «the node files are in the live processing folder the nodes update from»"""
         root = Path(settings.BASE_DIR).parent / "processing"
         self.assertTrue((root / "crawl_jobs.py").is_file())
         spec = json.loads((root / "requirements.d" / "crawl.json").read_text(encoding="utf-8"))

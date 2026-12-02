@@ -70,6 +70,13 @@ _ZONE_RE = re.compile(re.escape(ZONE_START) + r'.*?' + re.escape(ZONE_END) + r'\
 
 
 def default_theme(project=None):
+    """مقدارِ پیش‌فرضِ «theme»
+
+    ورودی: project=None؛ خروجی: dict(colors, font_body, font_head, button, radius, width).
+    فراخوانی‌شده از: همین فایل: clean_theme؛ فایل‌های دیگر: img2code/mapping.py,
+    compute/selftests/site_styles.py, projects/browser_checks/check_c21_runtime_e2e.py (+5)؛
+    آزمون‌ها.
+    """
     colors = dict(DEFAULT_COLORS)
     if project is not None and clean_color(project.brand_color):
         colors['primary'] = project.brand_color
@@ -107,6 +114,11 @@ def clean_theme(data, project=None):
 
 
 def _expand_hex(v):
+    """تابعِ «expand hex»
+
+    ورودی: v؛ خروجی: v | مقدار.
+    فراخوانی‌شده از: همین فایل: effective_colors.
+    """
     v = v.strip().lower()
     if re.fullmatch(r'#[0-9a-f]{3}', v):
         return '#' + ''.join(c * 2 for c in v[1:])
@@ -156,6 +168,12 @@ def brand_fg(c):
 
 
 def colors_zone(theme):
+    """تابعِ «colors zone»
+
+    ورودی: theme؛ خروجی: مقدار.
+    فراخوانی می‌کند: brand_fg.
+    فراخوانی‌شده از: همین فایل: apply_zone؛ آزمون‌ها.
+    """
     c = theme['colors']
     decls = ' '.join('%s: %s;' % (COLOR_VARS[k], c[k]) for k in COLOR_VARS)
     decls += ' --brand-fg: %s;' % brand_fg(c)
@@ -169,6 +187,13 @@ def apply_zone(base_css, theme):
 
 
 def font_faces(theme, prefix='../fonts/'):
+    """تابعِ «font faces»
+
+    ورودی: theme, prefix='../fonts/'؛ خروجی: tuple(2).
+    فراخوانی‌شده از: همین فایل: blocks_css؛ فایل‌های دیگر:
+    projects/management/commands/chagher_landing_draft.py,
+    projects/browser_checks/check_all_styles.py, projects/builder/genhook.py؛ آزمون‌ها.
+    """
     used = []
     for key in (theme.get('font_body'), theme.get('font_head')):
         if key in FONTS and key not in used:
@@ -202,6 +227,10 @@ def blocks_css(theme, prefix='../fonts/', chrome_css=''):
 
 
 def public_json():
+    """خروجیِ JSONِ «public»
+
+    خروجی: dict(fonts, styles, presets, buttons).
+    """
     return {'fonts': [{'value': k, 'label': v['label'], 'family': v['family']} for k, v in FONTS.items()],
             'styles': styles_mod.public_json(),
             'presets': PRESETS, 'buttons': [{'value': 'round', 'label': 'کاملاً گرد'}, {'value': 'soft', 'label': 'کمی گرد'},

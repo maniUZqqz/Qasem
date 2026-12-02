@@ -8,6 +8,10 @@ from . import paths
 
 
 def _ff():
+    """تابعِ «ff»
+
+    خروجی: paths.ffmpeg_binary(…) | str.
+    """
     return paths.ffmpeg_binary() or 'ffmpeg'
 
 
@@ -35,6 +39,12 @@ def cfr_args():
 
 
 def run(cmd):
+    """اجرای (متدِ «run»)
+
+    ورودی: cmd؛ خروجی: p.
+    اثر جانبی: اجرای فرایندِ خارجی.
+    خطا: RuntimeError.
+    """
     p = subprocess.run(cmd, capture_output=True, text=True)
     if p.returncode != 0:
         raise RuntimeError('ffmpeg: ' + (p.stderr or '')[-1500:])

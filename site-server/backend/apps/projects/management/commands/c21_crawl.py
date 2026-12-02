@@ -15,9 +15,14 @@ from apps.projects.builder import c21_crawl, c21st
 
 
 class Command(BaseCommand):
+    """دستورِ manage.py c21_crawl: کتابخانهٔ کامپوننتِ c21 را می‌خزد."""
     help = "خزشِ مؤدبانهٔ 21st.dev (نقشهٔ سایت، جزئیات، کتابخانه‌ها، پیش‌نمایش)"
 
     def add_arguments(self, parser):
+        """تعریفِ گزینه‌های خطِ فرمانِ دستور
+
+        ورودی: parser.
+        """
         parser.add_argument("--max-hours", type=float, default=6.0)
         parser.add_argument("--turn-seconds", type=float, default=240.0)
         parser.add_argument("--detail-limit", type=int, default=120)
@@ -25,6 +30,11 @@ class Command(BaseCommand):
         parser.add_argument("--delay", type=float, default=c21_crawl.DELAY)
 
     def handle(self, *a, **o):
+        """خزشِ 21st.dev را (با احترام به robots و انتظار) اجرا می‌کند؛ مسدودی ⇒ اجرا روی نودِ GPU.
+
+        ورودی: *a, **o.
+        اثر جانبی: انتظار (sleep).
+        """
         end = time.monotonic() + o["max_hours"] * 3600
         n = 0
         unreadable = 0

@@ -43,12 +43,20 @@ class HostingError(Exception):
     """شکستی که متنش به مالک نشان داده می‌شود؛ technical فقط برای باز کردنِ «جزئیات»."""
 
     def __init__(self, message, technical=''):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: message, technical=''.
+        """
         super().__init__(message)
         self.message = message
         self.technical = str(technical or '')[-3000:]
 
 
 def conf(name, default):
+    """تابعِ «conf»
+
+    ورودی: name, default؛ خروجی: getattr(…).
+    """
     return getattr(settings, name, default)
 
 
@@ -177,6 +185,11 @@ print(json.dumps({'rows': rows, 'total': total, 'unread': unread}, ensure_ascii=
 
 # ─────────────────────────────── vhost
 def _locations(key, local_port):
+    """بلوک‌های location در nginx (فایل‌های ایستا، رسانه، proxy به برنامه) را برای یک سایت می‌سازد.
+
+    ورودی: key, local_port؛ خروجی: مقدار.
+    فراخوانی‌شده از: همین فایل: render_vhost.
+    """
     root = sysops.site_root(key)
     return '''    client_max_body_size 50m;
     error_page 502 503 504 /__nm_down.html;
@@ -237,25 +250,55 @@ def render_vhost(site):
 
 # ─────────────────────────────── کمک‌ها
 def _key_for(project):
+    """تابعِ «key for»
+
+    ورودی: project؛ خروجی: slug.
+    فراخوانی‌شده از: همین فایل: get_site.
+    """
     slug = project.slug or ''
     return slug if sysops.KEY_RE.match(slug) else 'p%d' % project.pk
 
 
 def public_address(site):
+    """تابعِ «public address»
+
+    ورودی: site؛ خروجی: مقدار.
+    فراخوانی‌شده از: همین فایل: publish, rollback, connect_domain, disconnect_domain؛ فایل‌های دیگر:
+    projects/hosting/api.py.
+    """
     if site.domain and site.domain_state == PublishedSite.DOMAIN_ACTIVE:
         return 'https://%s/' % site.domain
     return 'http://%s:%d/' % (sysops.public_ip(), site.port) if site.port else ''
 
 
 def port_range():
+    """تابعِ «port range»
+
+    خروجی: tuple(…).
+    فراخوانی می‌کند: conf.
+    فراخوانی‌شده از: همین فایل: _pick_ports.
+    """
     return tuple(conf('NM_SITES_PORT_RANGE', (8621, 8650)))
 
 
 def _used_ports():
+    """تابعِ «used ports»
+
+    خروجی: set(…).
+    مدل‌ها ⇐ خواندن: PublishedSite.
+    فراخوانی‌شده از: همین فایل: _pick_ports.
+    """
     return set(PublishedSite.objects.exclude(port=None).values_list('port', flat=True))
 
 
 def _pick_ports():
+    """انتخابِ «ports»
+
+    خروجی: tuple(2).
+    خطا: HostingError.
+    فراخوانی می‌کند: port_range, _used_ports.
+    فراخوانی‌شده از: همین فایل: _prepare_host؛ آزمون‌ها.
+    """
     lo, hi = port_range()
     used = _used_ports()
     # از بالای بازه؛ پیش‌نمایش از پایین برمی‌دارد. پورتی که چیزی رویش گوش می‌دهد کنار گذاشته می‌شود.
@@ -267,6 +310,14 @@ def _pick_ports():
 
 
 def get_site(project):
+    """دریافتِ «site»
+
+    ورودی: project؛ خروجی: site.
+    مدل‌ها ⇐ نوشتن: PublishedSite.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _key_for.
+    فراخوانی‌شده از: فایل‌های دیگر: projects/hosting/api.py؛ آزمون‌ها.
+    """
     site = PublishedSite.objects.filter(project=project).first()
     if site is None:
         site = PublishedSite.objects.create(project=project, key=_key_for(project))
@@ -274,6 +325,13 @@ def get_site(project):
 
 
 def capacity():
+    """تابعِ «capacity»
+
+    خروجی: dict(sites, max_sites, disk_free_mb, mem_available_mb, min_disk_mb, min_mem_mb).
+    مدل‌ها ⇐ خواندن: PublishedSite.
+    فراخوانی می‌کند: conf.
+    فراخوانی‌شده از: همین فایل: guard_capacity, start؛ فایل‌های دیگر: projects/hosting/api.py.
+    """
     max_sites = int(conf('NM_SITES_MAX', 10))
     active = PublishedSite.objects.exclude(port=None).count()
     return {'sites': active, 'max_sites': max_sites, 'disk_free_mb': sysops.disk_free_mb(), 'mem_available_mb': sysops.mem_available_mb(),
@@ -295,6 +353,12 @@ def guard_capacity(site):
 
 
 def _env_values(site, secret=None):
+    """تابعِ «env values»
+
+    ورودی: site, secret=None؛ خروجی: dict(NM_SECRET_KEY, DJANGO_SECRET_KEY, DJANGO_DEBUG,
+    NM_ALLOWED_HOSTS, DJANGO_ALLOWED_HOSTS, NM_CSRF_ORIGINS, NM_DB_PATH…).
+    فراخوانی‌شده از: همین فایل: _prepare_host, _restart_for_env.
+    """
     root = sysops.site_root(site.key)
     hosts = [sysops.public_ip(), '127.0.0.1', 'localhost'] + site.domain_names
     origins = ['http://%s:%d' % (sysops.public_ip(), site.port)] if site.port else []
@@ -309,6 +373,11 @@ def _env_values(site, secret=None):
 
 
 def http_status(port, path='/', host=None, timeout=10):
+    """وضعیتِ «http»
+
+    ورودی: port, path='/', host=None, timeout=10؛ خروجی: int | code.
+    فراخوانی‌شده از: همین فایل: _wait_status, wait_healthy.
+    """
     host = host or sysops.public_ip()
     try:
         c = http.client.HTTPConnection('127.0.0.1', port, timeout=timeout)
@@ -355,16 +424,30 @@ class Steps:
     """پیشرفتِ قابلِ دیدن در پنل."""
 
     def __init__(self, job, labels):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: job, labels.
+        فراخوانی می‌کند: self._save.
+        """
         self.job = job
         self.rows = [{'label': x, 'state': 'wait'} for x in labels]
         self.i = -1
         self._save()
 
     def _save(self):
+        """ذخیره (متدِ «save»)
+
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی‌شده از: متدهای همین کلاس: __init__, next, fail, done.
+        """
         self.job.steps = self.rows
         self.job.save(update_fields=['steps', 'updated_at'])
 
     def next(self):
+        """تابعِ «next»
+
+        فراخوانی می‌کند: self._save.
+        """
         if self.i >= 0:
             self.rows[self.i]['state'] = 'done'
         self.i += 1
@@ -372,17 +455,31 @@ class Steps:
         self._save()
 
     def fail(self):
+        """تابعِ «fail»
+
+        فراخوانی می‌کند: self._save.
+        """
         if 0 <= self.i < len(self.rows):
             self.rows[self.i]['state'] = 'fail'
         self._save()
 
     def done(self):
+        """تابعِ «done»
+
+        فراخوانی می‌کند: self._save.
+        """
         if self.i >= 0:
             self.rows[self.i]['state'] = 'done'
         self._save()
 
 
 def _copy_release(project, dest):
+    """کپیِ «release»
+
+    ورودی: project, dest.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی‌شده از: همین فایل: build_release.
+    """
     src = str(project.path)
     for dp, dn, fn in os.walk(src, followlinks=False):
         dn[:] = [d for d in dn if d not in COPY_SKIP_DIRS and not os.path.islink(os.path.join(dp, d))]
@@ -398,6 +495,12 @@ def _copy_release(project, dest):
 
 
 def _write_release_extras(path):
+    """نوشتنِ «release extras»
+
+    ورودی: path.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی‌شده از: همین فایل: build_release.
+    """
     with open(os.path.join(path, 'config', 'settings_live.py'), 'w', encoding='utf-8') as fh:
         fh.write(SETTINGS_LIVE)
     tpl = os.path.join(path, 'templates')
@@ -444,6 +547,12 @@ def _copy_migrations_back(project, release, before):
 
 
 def _extra_requirements(project, site, rid):
+    """تابعِ «extra requirements»
+
+    ورودی: project, site, rid.
+    خطا: HostingError.
+    فراخوانی‌شده از: همین فایل: build_release.
+    """
     reqs = list(project.extra_requirement_list)
     if not reqs:
         return
@@ -506,6 +615,12 @@ def backup_db(site, label):
 
 
 def restore_db(site, name):
+    """بازیابیِ «db»
+
+    ورودی: site, name.
+    خطا: HostingError.
+    فراخوانی‌شده از: همین فایل: _recover, rollback.
+    """
     folder = os.path.join(sysops.site_root(site.key), 'backups')
     if not re.match(r'^[a-z]+-\d{8}-\d{6}\.sqlite3\.gz$', name or ''):
         raise HostingError('پروندهٔ پشتیبان معتبر نیست.')
@@ -515,6 +630,11 @@ def restore_db(site, name):
 
 
 def list_backups(site):
+    """فهرستِ «backups»
+
+    ورودی: site؛ خروجی: sorted(…) | list.
+    فراخوانی‌شده از: همین فایل: prune_backups؛ فایل‌های دیگر: projects/hosting/api.py.
+    """
     folder = os.path.join(sysops.site_root(site.key), 'backups')
     try:
         names = [n for n in os.listdir(folder) if n.endswith('.sqlite3.gz')]
@@ -524,6 +644,13 @@ def list_backups(site):
 
 
 def prune_backups(site):
+    """تابعِ «prune backups»
+
+    ورودی: site.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: list_backups.
+    فراخوانی‌شده از: همین فایل: publish, daily_maintenance.
+    """
     folder = os.path.join(sysops.site_root(site.key), 'backups')
     for label, keep in (('publish', KEEP_PUBLISH_BACKUPS), ('daily', KEEP_DAILY_BACKUPS)):
         for name in [n for n in list_backups(site) if n.startswith(label + '-')][keep:]:
@@ -534,6 +661,12 @@ def prune_backups(site):
 
 
 def _prune_releases(site):
+    """تابعِ «prune releases»
+
+    ورودی: site.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: همین فایل: publish.
+    """
     keep = {sysops.current_release(site.key)}
     for r in site.releases.filter(status=SiteRelease.OK).order_by('-created_at')[:KEEP_RELEASES]:
         keep.add(r.rid)
@@ -563,11 +696,22 @@ def _seed_first_db(site):
 
 
 def _migrations_pending(site, rid):
+    """تابعِ «migrations pending»
+
+    ورودی: site, rid؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: publish.
+    """
     code, _out = sysops.manage(site.key, ['migrate', '--check'], rid, timeout=120)
     return code != 0
 
 
 def _smoke(site, rid):
+    """تابعِ «smoke»
+
+    ورودی: site, rid؛ خروجی: results.
+    خطا: HostingError.
+    فراخوانی‌شده از: همین فایل: publish.
+    """
     pages = ['/' + (p.slug + '/' if p.slug else '') for p in site.project.pages.all()]
     paths = list(dict.fromkeys(pages + ['/', '/admin/login/']))[:40]
     code, out = sysops.manage(site.key, ['shell', '-c', SMOKE_SCRIPT % {'paths': paths}], rid, timeout=180)
@@ -586,6 +730,13 @@ def _smoke(site, rid):
 
 
 def ensure_admin(site, rid, reset=False):
+    """اطمینان از وجودِ «admin»
+
+    ورودی: site, rid, reset=False؛ خروجی: bool.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: HostingError.
+    فراخوانی‌شده از: همین فایل: publish, reset_admin.
+    """
     if site.admin_password and not reset:
         return False
     password = secrets.token_urlsafe(9)
@@ -601,6 +752,13 @@ def ensure_admin(site, rid, reset=False):
 
 
 def _prepare_host(site):
+    """آماده‌سازیِ «host»
+
+    ورودی: site.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _pick_ports, _env_values.
+    فراخوانی‌شده از: همین فایل: publish.
+    """
     sysops.ensure_runtime(['Django', 'Pillow', 'gunicorn'])
     sysops.ensure_common(DOWN_PAGE)
     sysops.ensure_user(site.key)
@@ -729,6 +887,11 @@ sys.exit(0 if c.execute("select count(*) from sqlite_master where name='django_m
 
 
 def _db_exists(site):
+    """تابعِ «db exists»
+
+    ورودی: site؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: publish.
+    """
     code, _ = sysops.sandbox_run(site.key, [sysops.runtime_python(), '-I', '-c', DB_HAS_DATA], timeout=60)
     return code == 0
 
@@ -833,6 +996,13 @@ def rollback(site, job):
 
 # ─────────────────────────────── دامنه
 def _restart_for_env(site):
+    """تابعِ «restart for env»
+
+    ورودی: site.
+    خطا: HostingError.
+    فراخوانی می‌کند: _env_values, wait_healthy.
+    فراخوانی‌شده از: همین فایل: connect_domain, disconnect_domain.
+    """
     sysops.write_env(site.key, _env_values(site))
     if sysops.unit_exists(site.key) and site.state == PublishedSite.LIVE:
         sysops.unit_restart(site.key)
@@ -891,6 +1061,13 @@ def connect_domain(site, job, names, staging=False):
 
 
 def disconnect_domain(site, job):
+    """قطعِ «domain»
+
+    ورودی: site, job؛ خروجی: public_address(…).
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: public_address, _restart_for_env, render_vhost.
+    فراخوانی‌شده از: همین فایل: run_job.
+    """
     steps = Steps(job, ['جدا کردنِ دامنه'])
     steps.next()
     site.domain = ''
@@ -910,6 +1087,11 @@ def disconnect_domain(site, job):
 
 # ─────────────────────────────── روشن/خاموش/برداشتن
 def stop(site, job):
+    """توقف (متدِ «stop»)
+
+    ورودی: site, job.
+    اثر جانبی: نوشتن در دیتابیس.
+    """
     steps = Steps(job, ['خاموش کردنِ سایت'])
     steps.next()
     sysops.unit_stop(site.key)
@@ -919,6 +1101,13 @@ def stop(site, job):
 
 
 def start(site, job):
+    """شروع (متدِ «start»)
+
+    ورودی: site, job.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: HostingError.
+    فراخوانی می‌کند: capacity, wait_healthy.
+    """
     steps = Steps(job, ['روشن کردنِ سایت'])
     steps.next()
     guard = capacity()
@@ -968,6 +1157,13 @@ def unpublish(site, job):
 
 
 def reset_admin(site, job):
+    """بازنشانیِ «admin»
+
+    ورودی: site, job.
+    خطا: HostingError.
+    فراخوانی می‌کند: ensure_admin.
+    فراخوانی‌شده از: همین فایل: run_job.
+    """
     steps = Steps(job, ['ساختنِ رمزِ تازهٔ مدیریت'])
     steps.next()
     rid = sysops.current_release(site.key)
@@ -1033,6 +1229,12 @@ def run_job(job):
 
 # ─────────────────────────────── پیام‌های فرم
 def read_messages(site, limit=30, offset=0, mark=None, read=True, count_only=False):
+    """خواندنِ «messages»
+
+    ورودی: site, limit=30, offset=0, mark=None, read=True, count_only=False؛ خروجی: data.
+    خطا: HostingError.
+    فراخوانی‌شده از: فایل‌های دیگر: projects/hosting/api.py.
+    """
     args = json.dumps({'limit': int(limit), 'offset': int(offset), 'mark': mark, 'read': bool(read), 'count_only': bool(count_only)})
     code, out = sysops.sandbox_run(site.key, [sysops.runtime_python(), '-I', '-c', MESSAGES_READ, args], timeout=60)
     if code != 0:

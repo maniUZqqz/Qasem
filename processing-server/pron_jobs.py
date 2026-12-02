@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Pronunciation check on the GPU node (agent 2.27). Python 3.8+ standard library only.
+"""بررسیِ تلفظ روی نودِ GPU (کارهای pron.*).
+
+Pronunciation check on the GPU node (agent 2.27). Python 3.8+ standard library only.
 
 Two job kinds - together they are the «speak it, listen to it, compare» round trip that measures whether the Persian
 pronunciation layer (the site's services/audio/fa_pron) really made a voice clearer:
@@ -38,6 +40,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def _venv(agent, name):
+    """تابعِ «venv»
+
+    ورودی: agent, name؛ خروجی: os.path.join(…).
+    فراخوانی‌شده از: همین فایل: _synth_piper, _listen.
+    """
     return os.path.join(agent.DATA, "venvs", name)
 
 
@@ -48,6 +55,7 @@ def _stream(cmd, env, job, agent, label, limit_s, frac_from, frac_to):
     lines = []
 
     def pump():
+        """تابعِ «pump»"""
         for ln in proc.stdout:
             lines.append(ln.rstrip())
 
@@ -72,11 +80,23 @@ def _stream(cmd, env, job, agent, label, limit_s, frac_from, frac_to):
 
 
 def piper_voice_path(agent, voice):
+    """مسیرِ «piper voice»
+
+    ورودی: agent, voice؛ خروجی: os.path.join(…).
+    فراخوانی‌شده از: همین فایل: _synth_piper؛ آزمون‌ها.
+    """
     voice = voice if voice in VOICES else VOICES[0]
     return os.path.join(agent.DATA, "models", "piper", voice + ".onnx")
 
 
 def _synth_piper(job, agent, p, items, wavs):
+    """تابعِ «synth piper»
+
+    ورودی: job, agent, p, items, wavs؛ خروجی: json.load(…).
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    خطا: JobError.
+    فراخوانی می‌کند: piper_voice_path, _stream, _venv.
+    """
     py = gpu.venv_python(_venv(agent, "pron"))
     voice = piper_voice_path(agent, str(p.get("voice") or ""))
     if not py or not os.path.isfile(voice) or not os.path.isfile(voice + ".json"):
@@ -118,6 +138,13 @@ def _synth_moss(job, agent, p, items, wavs):
 
 
 def _listen(job, agent, wavs, out_json):
+    """فایل‌های صوتی را با کارگرِ ASR می‌شنود و خروجیِ JSON را می‌نویسد؛ شکست ⇒ JobError.
+
+    ورودی: job, agent, wavs, out_json؛ خروجی: res.
+    خطا: JobError.
+    فراخوانی می‌کند: _stream, _venv.
+    فراخوانی‌شده از: همین فایل: run_eval, run_asr.
+    """
     import asr_jobs
 
     name, note = asr_jobs.pick_model(agent.DATA, "auto")
@@ -160,6 +187,14 @@ def _finish(job, agent, engine, voice, synth, asr, order):
 
 
 def run_eval(job, agent):
+    """اجرایِ «eval»
+
+    ورودی: job, agent؛ خروجی: _finish(…).
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    خطا: JobError.
+    فراخوانی می‌کند: _listen, _finish.
+    فراخوانی‌شده از: همین فایل: install؛ آزمون‌ها.
+    """
     p = job.payload
     engine = str(p.get("engine") or "piper").lower()
     items = [it for it in (p.get("items") or []) if isinstance(it, dict) and it.get("variant") in ("before", "after")]

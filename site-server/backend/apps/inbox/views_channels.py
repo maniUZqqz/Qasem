@@ -1,4 +1,6 @@
-"""Connect pages (API) and the inbound doors for the platforms that POST to us."""
+"""صفحه‌های اتصالِ کانال (API) و دروازه‌های ورودیِ پلتفرم‌هایی که به ما POST می‌کنند.
+
+Connect pages (API) and the inbound doors for the platforms that POST to us."""
 from __future__ import annotations
 
 import json
@@ -59,6 +61,11 @@ def hook_url(request, connection: ChannelConnection) -> str:
 
 
 def widget_snippet(request, connection: ChannelConnection) -> str:
+    """تابعِ «widget snippet»
+
+    ورودی: request, connection؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: _row.
+    """
     src = publicurl.build(request, connection.store, f"/api/v1/widget/{connection.secret}.js")
     return f'<script src="{src}" async></script>'
 
@@ -69,6 +76,12 @@ def can_manage(request, store) -> bool:
 
 
 def _row(request, connection: ChannelConnection, *, reveal: bool | None = None) -> dict:
+    """یک اتصالِ کانال را به دیکشنریِ API تبدیل می‌کند (در صورتِ reveal رازها نشان داده می‌شود؛ ابزارک
+    و نشانیِ hook).
+
+    ورودی: request, connection, reveal=None؛ خروجی: dict.
+    فراخوانی می‌کند: can_manage, widget_snippet, hook_url.
+    """
     from .serializers import channel_json
 
     if reveal is None:
@@ -97,9 +110,21 @@ def _row(request, connection: ChannelConnection, *, reveal: bool | None = None) 
 
 
 class ChannelsView(APIView):
+    """ViewSet/APIِ «ChannelsView»
+
+    متدها: get.
+    مسیر: GET /api/v1/stores/<int:store_id>/inbox/channels/.
+    permission_classes = [IsAuthenticated].
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/stores/<int:store_id>/inbox/channels/.
+        ورودی: request, store_id؛ خروجی: Response(…).
+        فراخوانی می‌کند: ensure_connections, can_manage, _row.
+        """
         store = access.get_store(request.user, store_id, access.CONVERSATIONS, write=False)
         rows = ensure_connections(store)
         reveal = can_manage(request, store)
@@ -126,6 +151,13 @@ class ChannelDetailView(APIView):
     permission_classes = [IsAuthenticated]
 
     def put(self, request, store_id, kind):
+        """ذخیره/به‌روزرسانیِ اتصالِ یک کانال (رمزها، webhook، فعال‌بودن) پس از اعتبارسنجی.
+
+        مسیر: PUT /api/v1/stores/<int:store_id>/inbox/channels/<str:kind>/.
+        ورودی: request, store_id, kind؛ خروجی: Response(…) | fail(…).
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: ensure_and_get, self._can_enable, self._start_receiving, _row.
+        """
         store = access.get_store(request.user, store_id, access.SETTINGS)
         kind = kind.upper()
         if kind not in KINDS:
@@ -191,6 +223,12 @@ class ChannelDetailView(APIView):
 
     @staticmethod
     def _can_enable(connection: ChannelConnection) -> str:
+        """بررسیِ امکانِ «enable» (خروجی True/False)
+
+        ورودی: connection؛ خروجی: str.
+        فراخوانی می‌کند: sms_available.
+        فراخوانی‌شده از: متدهای همین کلاس: put.
+        """
         cls = adapters.adapter_class(connection.kind)
         if connection.kind == "WEBCHAT":
             return ""
@@ -239,20 +277,42 @@ class ChannelDetailView(APIView):
 
 
 def ensure_and_get(store, kind):
+    """اطمینان از وجودِ «and get»
+
+    ورودی: store, kind؛ خروجی: filter(…).
+    مدل‌ها ⇐ خواندن: ChannelConnection.
+    فراخوانی می‌کند: ensure_connections.
+    """
     ensure_connections(store)
     return ChannelConnection.objects.filter(store=store, kind=kind)
 
 
 def sms_available(store) -> bool:
+    """تابعِ «sms available»
+
+    ورودی: store؛ خروجی: bool.
+    """
     from . import sms_gateway
 
     return sms_gateway.available(store)
 
 
 class ChannelCheckView(APIView):
+    """ViewSet/APIِ «ChannelCheckView»
+
+    متدها: post.
+    مسیر: POST /api/v1/stores/<int:store_id>/inbox/channels/<str:kind>/check/.
+    permission_classes = [IsAuthenticated].
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, kind):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/stores/<int:store_id>/inbox/channels/<str:kind>/check/.
+        ورودی: request, store_id, kind؛ خروجی: Response(…) | fail(…).
+        فراخوانی می‌کند: sms_available, ensure_and_get.
+        """
         store = access.get_store(request.user, store_id, access.SETTINGS)
         connection = ensure_and_get(store, kind.upper()).first()
         if connection is None:
@@ -279,6 +339,12 @@ class SmsForwardingView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/stores/<int:store_id>/inbox/channels/sms/forwarding/.
+        ورودی: request, store_id؛ خروجی: Response(…) | fail(…).
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         access.get_store(request.user, store_id, access.SETTINGS)
         if not request.user.is_staff:
             return fail("staff_only", "این کلید را فقط مدیر سرویس می‌تواند عوض کند.", 403)
@@ -296,6 +362,13 @@ class ChannelWebhookView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, kind):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/stores/<int:store_id>/inbox/channels/<str:kind>/webhook/.
+        ورودی: request, store_id, kind؛ خروجی: Response(…) | fail(…).
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: ensure_and_get, hook_url.
+        """
         store = access.get_store(request.user, store_id, access.SETTINGS)
         connection = ensure_and_get(store, kind.upper()).first()
         adapter = dispatch.adapter_for(connection) if connection else None
@@ -314,9 +387,21 @@ class ChannelWebhookView(APIView):
 
 
 class ChannelPollView(APIView):
+    """ViewSet/APIِ «ChannelPollView»
+
+    متدها: post.
+    مسیر: POST /api/v1/stores/<int:store_id>/inbox/channels/<str:kind>/poll/.
+    permission_classes = [IsAuthenticated].
+    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, kind):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/stores/<int:store_id>/inbox/channels/<str:kind>/poll/.
+        ورودی: request, store_id, kind؛ خروجی: Response(…) | fail(…).
+        فراخوانی می‌کند: ensure_and_get.
+        """
         store = access.get_store(request.user, store_id, access.SETTINGS)
         connection = ensure_and_get(store, kind.upper()).first()
         if connection is None:
@@ -337,6 +422,12 @@ class HookView(View):
     """
 
     def _connection(self, slug, secret):
+        """تابعِ «connection»
+
+        ورودی: slug, secret؛ خروجی: filter(kind=cl…(…) | None.
+        مدل‌ها ⇐ خواندن: ChannelConnection.
+        فراخوانی‌شده از: متدهای همین کلاس: get, post.
+        """
         cls = adapters.by_slug(slug)
         if cls is None or len(secret or "") < 16:
             return None
@@ -345,6 +436,12 @@ class HookView(View):
         ).select_related("store", "store__profile").first()
 
     def get(self, request, slug, secret):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/inbox/hook/<str:slug>/<str:secret>/.
+        ورودی: request, slug, secret؛ خروجی: HttpResponse(…).
+        فراخوانی می‌کند: self._connection.
+        """
         connection = self._connection(slug, secret)
         if connection is None or connection.kind != "WHATSAPP":
             return HttpResponse(status=404)
@@ -354,6 +451,12 @@ class HookView(View):
         return HttpResponse(challenge, content_type="text/plain")
 
     def post(self, request, slug, secret):
+        """وب‌هوکِ ورودیِ کانال‌ها (با slug و راز در نشانی): payload را به ingest می‌دهد.
+
+        مسیر: POST /api/v1/inbox/hook/<str:slug>/<str:secret>/.
+        ورودی: request, slug, secret؛ خروجی: JsonResponse(…) | HttpResponse(…).
+        فراخوانی می‌کند: self._connection.
+        """
         connection = self._connection(slug, secret)
         if connection is None:
             return HttpResponse(status=404)

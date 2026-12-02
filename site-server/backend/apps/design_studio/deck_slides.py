@@ -30,7 +30,15 @@ M = 96.0
 
 
 class Ctx:
+    """زمینهٔ ساختِ اسلایدها (تم، قیمت، متنِ محلی).
+
+    متدها: T, theme, price.
+    """
     def __init__(self, settings: dict, kit: dict, products: dict[int, dict], store_name: str, contacts: list[dict], has_logo: bool):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: settings, kit, products, store_name, contacts, has_logo.
+        """
         self.s = {**DEFAULTS, **(settings or {})}
         self.kit = kit
         self.light = kit["palette"]
@@ -45,6 +53,10 @@ class Ctx:
         self.total = 1
 
     def T(self, t) -> str:
+        """تابعِ «t»
+
+        ورودی: t؛ خروجی: str.
+        """
         return typeset.digits(t, self.digits)
 
     def theme(self, kind: str) -> dict:
@@ -68,6 +80,10 @@ class Ctx:
                 "on_primary": L["on_primary"], "dark": False}
 
     def price(self, p: dict) -> str:
+        """تابعِ «price»
+
+        ورودی: p؛ خروجی: str.
+        """
         if not self.s.get("show_prices", True):
             return ""
         return typeset.price_text(p.get("price"), p.get("currency", "IRT"), self.digits, self.s.get("zero_price_label", "رایگان"))
@@ -83,6 +99,11 @@ def _t(ctx: Ctx, els: list, id: str, x, y, w, h, text, *, ph_text: str = "", siz
 
 
 def _logo(ctx: Ctx, els: list, x: float, y: float, size: float, th: dict) -> None:
+    """تابعِ «logo»
+
+    ورودی: ctx, els, x, y, size, th؛ خروجی: None.
+    فراخوانی‌شده از: همین فایل: s_title, s_cta.
+    """
     if not ctx.has_logo:
         return
     els.append(scene.rect("logo-tile", x, y, size, size, "#ffffff", radius=size * 0.22, shadow={"dx": 0, "dy": 4, "blur": 14, "color": "#000000", "opacity": 0.15}))
@@ -90,6 +111,11 @@ def _logo(ctx: Ctx, els: list, x: float, y: float, size: float, th: dict) -> Non
 
 
 def _chrome(ctx: Ctx, els: list, th: dict) -> None:
+    """تابعِ «chrome»
+
+    ورودی: ctx, els, th؛ خروجی: None.
+    فراخوانی‌شده از: همین فایل: s_agenda, s_text, s_product, s_comparison….
+    """
     if ctx.s.get("slide_numbers", True):
         els.append(scene.text("sl-num", M, H - 76, 140, 40, str(ctx.index + 1), font=ctx.bf, weight=700, size=26, color=th["primary"], align="left", valign="middle", max_lines=1, role="page-number"))
     foot = ctx.s.get("footer_text") or ctx.store_name
@@ -97,6 +123,11 @@ def _chrome(ctx: Ctx, els: list, th: dict) -> None:
 
 
 def _title(ctx: Ctx, els: list, spec: dict, th: dict, *, ph: str = "عنوانِ اسلاید", kicker: str = "") -> float:
+    """تابعِ «title»
+
+    ورودی: ctx, els, spec, th, ph='عنوانِ اسلاید', kicker=''؛ خروجی: float.
+    فراخوانی می‌کند: _t.
+    """
     y = 64.0
     if kicker:
         els.append(scene.text("kicker", M, y, W - 2 * M, 36, kicker, font=ctx.bf, weight=600, size=28, color=th["primary"], max_lines=1, align="right"))
@@ -107,6 +138,11 @@ def _title(ctx: Ctx, els: list, spec: dict, th: dict, *, ph: str = "عنوانِ
 
 
 def _product_ref(ctx: Ctx, spec: dict) -> dict | None:
+    """تابعِ «product ref»
+
+    ورودی: ctx, spec؛ خروجی: dict | None.
+    فراخوانی‌شده از: همین فایل: s_product, slide_title.
+    """
     try:
         return ctx.products.get(int(spec.get("product")))
     except (TypeError, ValueError):
@@ -116,6 +152,11 @@ def _product_ref(ctx: Ctx, spec: dict) -> dict | None:
 # ───────────────────────────── اسلایدها
 
 def s_title(spec, ctx):
+    """تابعِ «s title»
+
+    ورودی: spec, ctx؛ خروجی: tuple(2).
+    فراخوانی می‌کند: _logo, _t.
+    """
     th = ctx.theme("hero")
     els = [scene.ellipse("deco1", W * 0.52, -H * 0.35, W * 0.7, W * 0.7, "#ffffff", opacity=0.06, role="decor"),
            scene.ellipse("deco2", -W * 0.15, H * 0.5, W * 0.5, W * 0.5, th["accent"], opacity=0.10, role="decor")]
@@ -135,6 +176,11 @@ def s_title(spec, ctx):
 
 
 def s_agenda(spec, ctx):
+    """اسلایدِ «دستور جلسه».
+
+    ورودی: spec, ctx؛ خروجی: tuple(2).
+    فراخوانی می‌کند: _title, _chrome, _t.
+    """
     th = ctx.theme("body")
     els: list[dict] = []
     y = _title(ctx, els, spec, th, ph="دستورِ جلسه")
@@ -159,6 +205,11 @@ def s_agenda(spec, ctx):
 
 
 def s_text(spec, ctx):
+    """اسلایدِ متنیِ نکته‌ها.
+
+    ورودی: spec, ctx؛ خروجی: tuple(2).
+    فراخوانی می‌کند: _title, _chrome, _t.
+    """
     th = ctx.theme("body")
     els: list[dict] = []
     y = _title(ctx, els, spec, th)
@@ -182,6 +233,11 @@ def s_text(spec, ctx):
 
 
 def s_product(spec, ctx):
+    """اسلایدِ «محصول»: یک محصول با عکس و مشخصات.
+
+    ورودی: spec, ctx؛ خروجی: tuple(2).
+    فراخوانی می‌کند: _product_ref, _chrome, _t.
+    """
     th = ctx.theme("body")
     els: list[dict] = []
     p = _product_ref(ctx, spec)
@@ -226,6 +282,11 @@ def s_product(spec, ctx):
 
 
 def s_comparison(spec, ctx):
+    """اسلایدِ «مقایسه» دو یا سه مورد.
+
+    ورودی: spec, ctx؛ خروجی: tuple(2).
+    فراخوانی می‌کند: _title, _chrome, _t.
+    """
     th = ctx.theme("body")
     els: list[dict] = []
     y = _title(ctx, els, spec, th, ph="مقایسه")
@@ -272,6 +333,11 @@ def s_comparison(spec, ctx):
 
 
 def s_stats(spec, ctx):
+    """اسلایدِ «آمار»: عددهای واقعی همراهِ منبع.
+
+    ورودی: spec, ctx؛ خروجی: tuple(2).
+    فراخوانی می‌کند: _title, _chrome, _t, public_source.
+    """
     th = ctx.theme("body")
     els: list[dict] = []
     y = _title(ctx, els, spec, th, ph="عددهایی که واقعی‌اند")
@@ -304,6 +370,11 @@ def s_stats(spec, ctx):
 
 
 def s_timeline(spec, ctx):
+    """تابعِ «s timeline»
+
+    ورودی: spec, ctx؛ خروجی: tuple(2).
+    فراخوانی می‌کند: _title, _chrome, _t.
+    """
     th = ctx.theme("body")
     els: list[dict] = []
     y = _title(ctx, els, spec, th, ph="گام‌ها")
@@ -325,6 +396,11 @@ def s_timeline(spec, ctx):
 
 
 def s_team(spec, ctx):
+    """اسلایدِ «تیم» (نام و سمتِ هر عضو، اطلاعاتِ واقعی).
+
+    ورودی: spec, ctx؛ خروجی: tuple(2).
+    فراخوانی می‌کند: _title, _chrome, _t.
+    """
     th = ctx.theme("body")
     els: list[dict] = []
     y = _title(ctx, els, spec, th, ph="تیم")
@@ -354,6 +430,11 @@ def s_team(spec, ctx):
 
 
 def s_cta(spec, ctx):
+    """تابعِ «s cta»
+
+    ورودی: spec, ctx؛ خروجی: tuple(2).
+    فراخوانی می‌کند: _logo, _t.
+    """
     th = ctx.theme("hero")
     els = [scene.ellipse("deco1", -W * 0.2, -H * 0.4, W * 0.6, W * 0.6, "#ffffff", opacity=0.07, role="decor"),
            scene.ellipse("deco2", W * 0.6, H * 0.45, W * 0.55, W * 0.55, th["accent"], opacity=0.12, role="decor")]
@@ -372,6 +453,11 @@ def s_cta(spec, ctx):
 
 
 def s_section(spec, ctx):
+    """تابعِ «s section»
+
+    ورودی: spec, ctx؛ خروجی: tuple(2).
+    فراخوانی می‌کند: _t.
+    """
     th = ctx.theme("hero")
     els = [scene.ellipse("deco1", -W * 0.1, H * 0.35, W * 0.6, W * 0.6, "#ffffff", opacity=0.07, role="decor"),
            scene.rect("bar", W - M - 180, 410, 180, 10, th["accent"], radius=5)]
@@ -381,6 +467,10 @@ def s_section(spec, ctx):
 
 
 def s_image(spec, ctx):
+    """تابعِ «s image»
+
+    ورودی: spec, ctx؛ خروجی: tuple(2).
+    """
     th = ctx.theme("hero")
     els = []
     if spec.get("image"):
@@ -398,6 +488,12 @@ BUILDERS = {"title": s_title, "agenda": s_agenda, "text": s_text, "product": s_p
 
 
 def slide_title(spec: dict, ctx: Ctx) -> str:
+    """تابعِ «slide title»
+
+    ورودی: spec, ctx؛ خروجی: str.
+    فراخوانی می‌کند: _product_ref.
+    فراخوانی‌شده از: همین فایل: build_slide.
+    """
     if spec.get("title"):
         return str(spec["title"])
     if spec["type"] == "product":
@@ -408,6 +504,13 @@ def slide_title(spec: dict, ctx: Ctx) -> str:
 
 
 def build_slide(spec: dict, ctx: Ctx) -> dict:
+    """ساختنِ «slide»
+
+    ورودی: spec, ctx؛ خروجی: dict.
+    خطا: ValueError.
+    فراخوانی می‌کند: slide_title.
+    فراخوانی‌شده از: فایل‌های دیگر: design_studio/deck_doc.py.
+    """
     fn = BUILDERS.get(spec.get("type"))
     if fn is None:
         raise ValueError(f"نوعِ اسلاید «{spec.get('type')}» ناشناخته است.")

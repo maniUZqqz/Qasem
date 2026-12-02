@@ -54,11 +54,15 @@ nav span{margin-inline-start:26px;font-size:17px;color:#444}.hero{text-align:cen
 
 @unittest.skipUnless(os.environ.get("IMG2CODE_BROWSER"), "آزمونِ مرورگری فقط با IMG2CODE_BROWSER=1")
 class BrowserTests(TransactionTestCase):
+    """TransactionTestCase، نه TestCase: callbackهای Playwright در نخِ دیگری اجرا می‌شوند و دادهٔ یک
+    تراکنشِ بازِ TestCase را نمی‌بینند (فهرستِ فروشگاه‌ها خالی می‌آمد)
+    """
     # TransactionTestCase، نه TestCase: callbackهای Playwright در نخِ دیگری اجرا می‌شوند و دادهٔ یک تراکنشِ بازِ TestCase را نمی‌بینند (فهرستِ فروشگاه‌ها خالی می‌آمد)
     databases = {"default", "studio"}
 
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌بارهٔ کلاسِ آزمون"""
         super().setUpClass()
         cls.tmp = Path(tempfile.mkdtemp(prefix="nm-i2c-browser-"))
         eng = services.engine_status(refresh=True)
@@ -85,6 +89,7 @@ class BrowserTests(TransactionTestCase):
 
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌بارهٔ کلاسِ آزمون"""
         try:
             cls.httpd.shutdown()
         except Exception:  # noqa: BLE001
@@ -93,6 +98,7 @@ class BrowserTests(TransactionTestCase):
         super().tearDownClass()
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.data = override_settings(NM_DATA_DIR=self.tmp / "data", WORKSPACES_ROOT=self.tmp / "work")
         self.data.enable()
         self.addCleanup(self.data.disable)
@@ -111,6 +117,7 @@ class BrowserTests(TransactionTestCase):
 
     @classmethod
     def render_png(cls) -> bytes:
+        """تابعِ کمکیِ آزمون: ساختِ خروجیِ «png»"""
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
             b = pw.chromium.launch(args=["--no-sandbox"])
@@ -123,15 +130,18 @@ class BrowserTests(TransactionTestCase):
                 b.close()
 
     def page_png(self) -> bytes:
+        """تابعِ کمکیِ آزمون: تابعِ «page png»"""
         return self.png
 
     # --------------------------------------------------------------------------- مرورگر
     def mock_for(self, user):
+        """تابعِ کمکیِ آزمون: تابعِ «mock for»"""
         client = APIClient()
         client.force_authenticate(user)
         seen = []
 
         def mock_api(method, url, params, data):
+            """تابعِ کمکیِ آزمون: APIِ «mock»"""
             try:
                 out = mock_api_inner(method, url, params, data)
                 if os.environ.get("IMG2CODE_DEBUG"):
@@ -144,6 +154,7 @@ class BrowserTests(TransactionTestCase):
                 return {"status": 500, "data": {"error": {"code": "harness", "message": "%s: %s" % (type(exc).__name__, exc)}}}
 
         def mock_api_inner(method, url, params, data):
+            """تابعِ کمکیِ آزمون: تابعِ «mock api inner»"""
             path = url
             if params:
                 from urllib.parse import urlencode
@@ -170,6 +181,7 @@ class BrowserTests(TransactionTestCase):
         return mock_api, seen
 
     def open_page(self, pw, user, store, width, height, theme="light"):
+        """تابعِ کمکیِ آزمون: بازکردنِ «page»"""
         b = pw.chromium.launch(args=["--no-sandbox"])
         ctx = b.new_context(viewport={"width": width, "height": height}, locale="fa-IR", accept_downloads=True, has_touch=width < 600)
         page = ctx.new_page()
@@ -187,10 +199,12 @@ class BrowserTests(TransactionTestCase):
         return b, page, errors, seen
 
     def shot(self, page, name):
+        """تابعِ کمکیِ آزمون: تابعِ «shot»"""
         if SHOTS:
             page.screenshot(path=os.path.join(SHOTS, name), full_page=True)
 
     def no_overflow(self, page, what):
+        """تابعِ کمکیِ آزمون: تابعِ «no overflow»"""
         over = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
         self.assertLessEqual(over, 2, "%s: اسکرولِ افقی %s" % (what, over))
 
@@ -210,6 +224,7 @@ class BrowserTests(TransactionTestCase):
         return mock.patch.object(services, "_slim_report", side_effect=lambda rep: orig(dict(rep, review_lines=len(self.REVIEW), review=self.REVIEW)))
 
     def convert_through_ui(self, page):
+        """تابعِ کمکیِ آزمون: تبدیلِ «through ui»"""
         page.set_input_files("[data-testid=i2c-file]", {"name": "landing.png", "mimeType": "image/png", "buffer": self.page_png()})
         page.wait_for_selector("[data-testid=i2c-drop] img", timeout=10000)
         page.click("[data-testid=i2c-mode-exact]")
@@ -220,6 +235,7 @@ class BrowserTests(TransactionTestCase):
         page.wait_for_selector("[data-testid=i2c-result]", timeout=300000)
 
     def test_desktop_full_flow(self):
+        """آزمون: «desktop full flow»"""
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
             b, page, errors, seen = self.open_page(pw, self.staff, self.store, 1280, 900)
@@ -340,6 +356,7 @@ class BrowserTests(TransactionTestCase):
                 b.close()
 
     def test_doubtful_lines_are_marked_on_the_images_and_listed(self):
+        """آزمون: «doubtful lines are marked on the images and listed»"""
         from playwright.sync_api import sync_playwright
         with self.with_review(), sync_playwright() as pw:
             b, page, errors, _seen = self.open_page(pw, self.staff, self.store, 1280, 900, theme="dark")
@@ -378,6 +395,7 @@ class BrowserTests(TransactionTestCase):
                 b.close()
 
     def test_phone_review_list_fits_the_screen(self):
+        """آزمون: «phone review list fits the screen»"""
         from playwright.sync_api import sync_playwright
         with self.with_review(), sync_playwright() as pw:
             b, page, errors, _seen = self.open_page(pw, self.staff, self.store, 390, 844, theme="dark")
@@ -397,6 +415,7 @@ class BrowserTests(TransactionTestCase):
         return mock.patch.object(services, "measure_image_share", return_value=share)
 
     def test_a_page_that_became_one_picture_shows_a_red_alert_in_the_result_and_in_the_draft_dialog(self):
+        """آزمون: «a page that became one picture shows a red alert in the result and in the draft dialog»"""
         from playwright.sync_api import sync_playwright
         with self.with_picture(), sync_playwright() as pw:
             b, page, errors, _seen = self.open_page(pw, self.staff, self.store, 1280, 900, theme="dark")
@@ -422,6 +441,7 @@ class BrowserTests(TransactionTestCase):
                 b.close()
 
     def test_phone_picture_alert_fits_the_screen_and_a_healthy_page_has_none(self):
+        """آزمون: «phone picture alert fits the screen and a healthy page has none»"""
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
             with self.with_picture():
@@ -445,6 +465,7 @@ class BrowserTests(TransactionTestCase):
                 b.close()
 
     def test_url_form_refuses_internal_addresses_in_persian(self):
+        """آزمون: «url form refuses internal addresses in persian»"""
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
             b, page, errors, _seen = self.open_page(pw, self.staff, self.store, 1280, 900)
@@ -460,6 +481,7 @@ class BrowserTests(TransactionTestCase):
                 b.close()
 
     def test_phone_flow_dark_theme_has_no_horizontal_scroll(self):
+        """آزمون: «phone flow dark theme has no horizontal scroll»"""
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
             b, page, errors, _seen = self.open_page(pw, self.staff, self.store, 390, 844, theme="dark")
@@ -493,6 +515,7 @@ class BrowserTests(TransactionTestCase):
                 b.close()
 
     def test_non_staff_sees_the_draft_button_disabled_and_the_api_agrees(self):
+        """آزمون: «non staff sees the draft button disabled and the api agrees»"""
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
             b, page, errors, seen = self.open_page(pw, self.plain, self.plain_store, 1280, 900)

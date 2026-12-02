@@ -1,4 +1,6 @@
-"""Event ingest.
+"""دریافتِ رویدادها از سایتِ عمومی (ingest).
+
+Event ingest.
 
 Accepts a *batch*. The browser buffers and flushes on a timer or on page hide,
 so a visit that fires eight events costs one request instead of eight — which
@@ -32,6 +34,10 @@ class EventThrottle(AnonRateThrottle):
     scope = "event"
 
     def allow_request(self, request, view):
+        """بررسیِ اجازهٔ «request» (خروجی True/False)
+
+        ورودی: request, view؛ خروجی: super().allow_request(…) | bool.
+        """
         if getattr(settings, "IS_TEST", False):
             return True
         return super().allow_request(request, view)
@@ -84,6 +90,14 @@ class EventIngestView(APIView):
     throttle_classes = [EventThrottle]
 
     def post(self, request):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/events/.
+        ورودی: request؛ خروجی: Response(…).
+        مدل‌ها ⇐ نوشتن: Event.
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: _clean.
+        """
         raw = request.data.get("events")
         if not isinstance(raw, list):
             return Response({"ok": True, "stored": 0}, status=status.HTTP_202_ACCEPTED)

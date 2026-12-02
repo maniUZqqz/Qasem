@@ -48,6 +48,10 @@ def _race_connect(addresses: list[str], port: int, *, parallel: int, timeout: fl
         stop = threading.Event()
 
         def attempt(ip):
+            """تابعِ «attempt»
+
+            ورودی: ip.
+            """
             try:
                 s = connect((ip, port), timeout=tmo)
             except OSError:
@@ -74,6 +78,10 @@ def _race_connect(addresses: list[str], port: int, *, parallel: int, timeout: fl
         stop.set()
         if got is not None:
             def drain(count=n - seen):
+                """تابعِ «drain»
+
+                ورودی: count=n - seen.
+                """
                 for _ in range(count):
                     try:
                         x = q.get(timeout=tmo + 1.0)
@@ -90,12 +98,20 @@ class _Conn:
     """یک اتصالِ Keep-Alive به یک میزبان."""
 
     def __init__(self, host: str):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: host.
+        """
         self.host = host
         self.http: http.client.HTTPSConnection | None = None
         self.used_at = 0.0
         self.lock = threading.Lock()
 
     def close(self) -> None:
+        """بستن (متدِ «close»)
+
+        خروجی: None.
+        """
         if self.http is not None:
             try:
                 self.http.close()
@@ -104,6 +120,12 @@ class _Conn:
         self.http = None
 
     def open(self, addresses: list[str], deadline: float, connect_race=None) -> None:
+        """بازکردن (متدِ «open»)
+
+        ورودی: addresses, deadline, connect_race=None؛ خروجی: None.
+        خطا: FetchError.
+        فراخوانی می‌کند: self.close.
+        """
         self.close()
         sock = (connect_race or _race_connect)(addresses, 443, parallel=PARALLEL, timeout=CONNECT_TIMEOUT, rounds=ROUNDS, deadline=deadline)
         if sock is None:
@@ -125,6 +147,12 @@ class _Conn:
 
 
 def _decode(body: bytes, enc: str, max_bytes: int) -> bytes:
+    """رمزگشایی (متدِ «decode»)
+
+    ورودی: body, enc, max_bytes؛ خروجی: bytes.
+    خطا: FetchError.
+    فراخوانی می‌کند: _bounded.
+    """
     enc = (enc or "").lower()
     if enc in ("", "identity"):
         return body
@@ -143,6 +171,12 @@ def _decode(body: bytes, enc: str, max_bytes: int) -> bytes:
 
 
 def _bounded(fh, max_bytes: int) -> bytes:
+    """تابعِ «bounded»
+
+    ورودی: fh, max_bytes؛ خروجی: bytes.
+    خطا: FetchError.
+    فراخوانی‌شده از: همین فایل: _decode.
+    """
     out = fh.read(max_bytes + 1)
     if len(out) > max_bytes:
         raise safenet.FetchError("فایل بزرگ‌تر از سقفِ مجاز است.", "too_large")

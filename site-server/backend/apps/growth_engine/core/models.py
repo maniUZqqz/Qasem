@@ -1,4 +1,7 @@
-"""Abstract base for background jobs (CSV imports now, discovery / extraction later).
+"""مدلِ انتزاعیِ کارِ پس‌زمینه (BackgroundJob) که کارهای وارد کردنِ CSV، کشف و استخراج از آن ارث
+می‌برند.
+
+Abstract base for background jobs (CSV imports now, discovery / extraction later).
 
 Not a table by itself: each module subclasses it and adds its own counters, so all
 jobs share one vocabulary - queued / running / completed / failed / cancelled -
@@ -14,7 +17,15 @@ from . import conf
 
 
 class BackgroundJob(models.Model):
+    """مدلِ پایهٔ کارِ پس‌زمینه (وضعیت، پارامتر، پیشرفت، تلاش‌ها، cursor) که کارهای دیگر (کشف،
+    استخراج…) از آن ارث می‌برند.
+
+    فیلدها: status, params, total_items, processed_items, cursor, attempts, cancel_requested, error,
+    celery_task_id, created_by (+4).
+    روابط: created_by⇒settings.AUTH_USER_MODEL.
+    """
     class Status(models.TextChoices):
+        """گزینه‌های ثابتِ «Status»"""
         QUEUED = "queued", "در صف"
         RUNNING = "running", "در حال اجرا"
         COMPLETED = "completed", "تمام شد"
@@ -42,11 +53,16 @@ class BackgroundJob(models.Model):
     heartbeat_at = models.DateTimeField("آخرین نشانهٔ زنده بودن", null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         abstract = True
 
     # ------------------------------------------------------------------ derived
     @property
     def is_finished(self) -> bool:
+        """ویژگیِ محاسبه‌شدهٔ «is finished» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: bool.
+        """
         return self.status in self.FINISHED
 
     @property
@@ -71,6 +87,11 @@ class BackgroundJob(models.Model):
 
     # ------------------------------------------------------------------ transitions
     def mark_running(self) -> None:
+        """علامت‌گذاریِ «running»
+
+        خروجی: None.
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         now = timezone.now()
         self.status = self.Status.RUNNING
         self.started_at = self.started_at or now
@@ -79,6 +100,11 @@ class BackgroundJob(models.Model):
         self.save(update_fields=["status", "started_at", "heartbeat_at", "attempts"])
 
     def mark_finished(self, status: str, error: str = "") -> None:
+        """علامت‌گذاریِ «finished»
+
+        ورودی: status, error=''؛ خروجی: None.
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         self.status = status
         self.error = error[:2000]
         self.finished_at = timezone.now()

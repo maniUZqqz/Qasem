@@ -1,4 +1,6 @@
-"""The sales pipeline of the finder: six stages over the Growth Engine's lead statuses, follow-up reminders, the activity trail.
+"""قیفِ فروشِ یابنده: شش مرحله روی وضعیتِ سرنخ‌ها، یادآورهای پیگیری و ردِ فعالیت.
+
+The sales pipeline of the finder: six stages over the Growth Engine's lead statuses, follow-up reminders, the activity trail.
 
 The Growth Engine already has twelve fine-grained lead statuses. The owner's board has six stages; each stage is a GROUP of those
 statuses, and moving a card writes the stage's main status through the normal lead editor (so the history shows «وضعیت عوض شد»).
@@ -32,10 +34,21 @@ _STAGE_OF_STATUS = {status: s["key"] for s in STAGES for status in s["statuses"]
 
 
 def stage_of(status: str) -> str:
+    """تابعِ «stage of»
+
+    ورودی: status؛ خروجی: str.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/crawler/views.py,
+    growth_engine/crawler/services/drafts.py, growth_engine/crawler/services/results.py؛ آزمون‌ها.
+    """
     return _STAGE_OF_STATUS.get(status, "new")
 
 
 def stage_label(key: str) -> str:
+    """برچسب‌گذاریِ «stage»
+
+    ورودی: key؛ خروجی: str.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/crawler/services/results.py.
+    """
     return _BY_KEY[key]["label"] if key in _BY_KEY else key
 
 
@@ -55,6 +68,12 @@ def move(lead: Lead, stage_key: str, actor=None) -> Lead:
 
 
 def _best_score_subquery(mission_id=None):
+    """تابعِ «best score subquery»
+
+    ورودی: mission_id=None؛ خروجی: Subquery(…).
+    مدل‌ها ⇐ خواندن: CrawlFinding.
+    فراخوانی‌شده از: همین فایل: board.
+    """
     qs = CrawlFinding.objects.filter(lead=OuterRef("pk"))
     if mission_id:
         qs = qs.filter(mission_id=mission_id)
@@ -85,6 +104,10 @@ def board(*, mission_id=None, q: str = "", per_stage: int = 40, scope: str = "fi
 
 
 def card(lead: Lead, now=None) -> dict:
+    """تابعِ «card»
+
+    ورودی: lead, now=None؛ خروجی: dict.
+    """
     now = now or timezone.now()
     phones = [c.value for c in lead.contacts.all() if c.kind == "phone"]
     due = getattr(lead, "next_due", None)
@@ -121,6 +144,14 @@ def parse_due(data: dict) -> datetime:
 
 
 def add_reminder(lead: Lead, data: dict, actor=None) -> LeadReminder:
+    """افزودنِ «reminder»
+
+    ورودی: lead, data, actor=None؛ خروجی: LeadReminder.
+    مدل‌ها ⇐ نوشتن: LeadReminder.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: parse_due.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/crawler/views.py؛ آزمون‌ها.
+    """
     due = parse_due(data)
     note = nz.normalize_text(str(data.get("note") or ""))[:300]
     reminder = LeadReminder.objects.create(lead=lead, due_at=due, note=note, created_by=actor if getattr(actor, "is_authenticated", False) else None)
@@ -130,6 +161,13 @@ def add_reminder(lead: Lead, data: dict, actor=None) -> LeadReminder:
 
 
 def update_reminder(reminder: LeadReminder, data: dict, actor=None) -> LeadReminder:
+    """به‌روزرسانیِ «reminder»
+
+    ورودی: reminder, data, actor=None؛ خروجی: LeadReminder.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: parse_due.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/crawler/views.py.
+    """
     if "done" in data:
         done = bool(data["done"])
         reminder.done_at = timezone.now() if done else None
@@ -144,6 +182,11 @@ def update_reminder(reminder: LeadReminder, data: dict, actor=None) -> LeadRemin
 
 
 def reminder_dict(r: LeadReminder, now=None) -> dict:
+    """دیکشنریِ «reminder»
+
+    ورودی: r, now=None؛ خروجی: dict.
+    فراخوانی‌شده از: همین فایل: reminders؛ فایل‌های دیگر: growth_engine/crawler/views.py.
+    """
     now = now or timezone.now()
     return {
         "id": r.pk, "lead_id": r.lead_id, "lead_name": r.lead.display_name, "city": r.lead.city, "status": r.lead.status, "status_label": r.lead.get_status_display(),

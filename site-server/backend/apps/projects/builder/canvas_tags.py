@@ -11,9 +11,17 @@ register.filters['nb_digits'] = nb_filters.nb_digits
 
 @register.simple_tag(name='url')
 def fake_url(*args, **kwargs):
+    """نشانیِ «fake»
+
+    ورودی: *args, **kwargs؛ خروجی: str.
+    """
     return '#'
 
 
 @register.simple_tag(name='static')
 def fake_static(*args, **kwargs):
+    """تابعِ «fake static»
+
+    ورودی: *args, **kwargs؛ خروجی: str.
+    """
     return '#'

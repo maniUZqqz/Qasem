@@ -1,4 +1,6 @@
-"""The SLA clock: how long a customer may wait for a person.
+"""ساعتِ SLA: مشتری تا چه مدت حق دارد منتظرِ آدم بماند.
+
+The SLA clock: how long a customer may wait for a person.
 
 One number per store (`sla_first_response_min`) and one clock per conversation
 (`ConversationMeta.waiting_since` -> `sla_due_at`). The clock:
@@ -27,6 +29,14 @@ from .models import ConversationMeta, InboxSettings
 
 
 def meta_for(conversation: Conversation) -> ConversationMeta:
+    """تابعِ «meta for»
+
+    ورودی: conversation؛ خروجی: ConversationMeta.
+    مدل‌ها ⇐ نوشتن: ConversationMeta.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: همین فایل: start, stop؛ فایل‌های دیگر: inbox/replies.py, inbox/bot.py,
+    inbox/signals.py (+2)؛ آزمون‌ها.
+    """
     meta, _ = ConversationMeta.objects.get_or_create(
         conversation=conversation, defaults={"store": conversation.store},
     )
@@ -45,6 +55,11 @@ def is_test(conversation: Conversation) -> bool:
 
 
 def _start_point(cfg: InboxSettings, now: datetime) -> datetime:
+    """شروعِ «point»
+
+    ورودی: cfg, now؛ خروجی: datetime.
+    فراخوانی‌شده از: همین فایل: start.
+    """
     if cfg.sla_pause_off_hours and hours_mod.configured(cfg.working_hours):
         return hours_mod.next_open(cfg.working_hours, now)
     return now
@@ -134,6 +149,11 @@ def tick(now: datetime | None = None) -> dict:
 
 
 def _alert(conversation: Conversation, title: str, body: str, meta: ConversationMeta, level: str) -> None:
+    """هشدار (متدِ «alert»)
+
+    ورودی: conversation, title, body, meta, level؛ خروجی: None.
+    فراخوانی‌شده از: همین فایل: tick.
+    """
     who = conversation.assigned_to.username if conversation.assigned_to_id else ""
     notify(
         conversation.store,

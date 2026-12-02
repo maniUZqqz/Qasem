@@ -65,6 +65,10 @@ UPSCALE_HARD = 2.0
 # ───────────────────────────────────────────────────────────── small helpers
 
 def clamp(x, lo, hi):
+    """محدودکردن (متدِ «clamp»)
+
+    ورودی: x, lo, hi؛ خروجی: lo.
+    """
     return lo if x < lo else hi if x > hi else x
 
 
@@ -75,16 +79,28 @@ def ease_in_out(u):
 
 
 def ease_in_out_sine(u):
+    """تابعِ «ease in out sine»
+
+    ورودی: u؛ خروجی: مقدار.
+    """
     u = np.clip(u, 0.0, 1.0)
     return 0.5 - 0.5 * np.cos(np.pi * u)
 
 
 def ease_out_cubic(u):
+    """تابعِ «ease out cubic»
+
+    ورودی: u؛ خروجی: مقدار.
+    """
     u = np.clip(u, 0.0, 1.0)
     return 1.0 - (1.0 - u) ** 3
 
 
 def ease_linear(u):
+    """تابعِ «ease linear»
+
+    ورودی: u؛ خروجی: np.clip(…).
+    """
     return np.clip(u, 0.0, 1.0)
 
 
@@ -105,6 +121,11 @@ def max_window_height(src_aspect, out_aspect):
 
 
 def window_width(ch, src_aspect, out_aspect):
+    """تابعِ «window width»
+
+    ورودی: ch, src_aspect, out_aspect؛ خروجی: مقدار.
+    فراخوانی‌شده از: همین فایل: clamp_window, frame_for, follow, build_path…؛ آزمون‌ها.
+    """
     return ch * out_aspect / src_aspect
 
 
@@ -133,6 +154,11 @@ def window_to_affine(src_w, src_h, cx, cy, ch, roll_deg, out_w, out_h, src_aspec
 
 
 def apply_affine(m, x, y):
+    """اعمالِ «affine»
+
+    ورودی: m, x, y؛ خروجی: tuple(2).
+    فراخوانی‌شده از: آزمون‌ها.
+    """
     return m[0, 0] * x + m[0, 1] * y + m[0, 2], m[1, 0] * x + m[1, 1] * y + m[1, 2]
 
 
@@ -196,6 +222,10 @@ def iou(a, b):
 
 
 def box_center(b):
+    """تابعِ «box center»
+
+    ورودی: b؛ خروجی: tuple(2).
+    """
     return b[0] + b[2] / 2.0, b[1] + b[3] / 2.0
 
 
@@ -205,6 +235,10 @@ class Tracker:
     `tracks()` -> list of {"id", "kind", "boxes": (n,4) array with NaN where unseen, "faces": (n,4), "yaw": (n,)}."""
 
     def __init__(self, n, max_miss=6, iou_min=0.08, dist_max=0.35):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: n, max_miss=6, iou_min=0.08, dist_max=0.35.
+        """
         self.n = n
         self.max_miss = max_miss
         self.iou_min = iou_min
@@ -214,6 +248,12 @@ class Tracker:
         self._next = 1
 
     def _new(self, i, det):
+        """ایجاد (متدِ «new»)
+
+        ورودی: i, det.
+        فراخوانی می‌کند: self._put.
+        فراخوانی‌شده از: متدهای همین کلاس: update.
+        """
         t = {"id": self._next, "box": tuple(det["box"]), "miss": 0, "kind": det.get("kind", "person"),
              "boxes": np.full((self.n, 4), np.nan), "faces": np.full((self.n, 4), np.nan), "yaw": np.full(self.n, np.nan),
              "tops": np.full(self.n, np.nan), "score": 0.0, "hits": 0}
@@ -222,6 +262,12 @@ class Tracker:
         self._live.append(t)
 
     def _put(self, t, i, det):
+        """قراردادن (متدِ «put»)
+
+        ورودی: t, i, det.
+        فراخوانی می‌کند: _face_to_body.
+        فراخوانی‌شده از: متدهای همین کلاس: _new, update.
+        """
         b = det["box"]
         if det.get("kind") == "face":
             t["faces"][i] = b
@@ -238,6 +284,11 @@ class Tracker:
         t["score"] += float(det.get("score", 0.5))
 
     def update(self, i, dets):
+        """ردگیرِ چندنفره: تشخیص‌های فریمِ i را با ردهای قبلی (IoU، نزدیکیِ چهره-بدن) تطبیق می‌دهد.
+
+        ورودی: i, dets.
+        فراخوانی می‌کند: self._put, box_center, iou, self._new, _face_to_body.
+        """
         persons = [d for d in dets if d.get("kind") != "face"]
         faces = [d for d in dets if d.get("kind") == "face"]
         pairs = []
@@ -305,6 +356,10 @@ class Tracker:
                 t["tops"][i] = top
 
     def tracks(self, min_hits=2):
+        """تابعِ «tracks»
+
+        ورودی: min_hits=2؛ خروجی: out.
+        """
         out = []
         for t in self._done + self._live:
             if t["hits"] < min_hits:
@@ -351,6 +406,12 @@ def _anatomy(subj):
 
 
 def _anatomy_prior(subj):
+    """تابعِ «anatomy prior»
+
+    ورودی: subj؛ خروجی: tuple(4).
+    فراخوانی می‌کند: _nan.
+    فراخوانی‌شده از: همین فایل: _anatomy, find_head_top.
+    """
     face, box = subj.get("face"), subj.get("box")
     if face is not None and not _nan(face):
         fx, fy, fw, fh = face
@@ -367,6 +428,11 @@ def _anatomy_prior(subj):
 
 
 def _nan(b):
+    """تابعِ «nan»
+
+    ورودی: b؛ خروجی: any(…).
+    فراخوانی‌شده از: همین فایل: _anatomy_prior, frame_for, find_head_top.
+    """
     return any(v is None or (isinstance(v, float) and math.isnan(v)) for v in b)
 
 
@@ -823,6 +889,10 @@ MIN_TIER_STEP = 0.85
 
 
 def _snap(t, fps):
+    """تابعِ «snap»
+
+    ورودی: t, fps؛ خروجی: round(…).
+    """
     return round(round(t * fps) / fps, 4)
 
 
@@ -847,6 +917,10 @@ def plan_cut_times(duration, boundaries, pace="medium", fps=30.0, energy=None, h
         cand = [b for b in pts if win_lo <= b["t"] <= win_hi]
         if cand:
             def score(b):
+                """امتیازدهی (متدِ «score»)
+
+                ورودی: b؛ خروجی: مقدار.
+                """
                 return b["w"] * 1.0 - abs(b["t"] - (t + pref)) / pref * 0.9 + (0.15 if b["kind"] == "sentence" else 0.0)
             pick = max(cand, key=score)
             cuts.append({"t": _snap(pick["t"], fps), "reason": pick["kind"]})
@@ -907,6 +981,10 @@ def assign_angles(duration, cut_times, angles, energy=None, hop=0.02, seed=7):
         else:
             want_tier = emph[i] * max(tier.values())
             def score(k):
+                """امتیازدهی (متدِ «score»)
+
+                ورودی: k؛ خروجی: مقدار.
+                """
                 novelty = 1.0 / (1 + used[k])
                 return novelty * 1.2 - abs(tier[k] - want_tier) * 0.35 + rng.random() * 0.05
             pick = max(pool, key=score)
@@ -1190,6 +1268,10 @@ def camera_pose(move, u, amount=0.5):
 
 
 def _rot(yaw, pitch):
+    """تابعِ «rot»
+
+    ورودی: yaw, pitch؛ خروجی: مقدار.
+    """
     cy, sy, cp, sp = math.cos(yaw), math.sin(yaw), math.cos(pitch), math.sin(pitch)
     ry = np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]])
     rx = np.array([[1, 0, 0], [0, cp, -sp], [0, sp, cp]])
@@ -1358,6 +1440,10 @@ def fill_holes_far(bx, by, z, filled, max_iter=60, axis_first=None, smooth=2):
 
 
 def _shift(a, dy, dx, fill):
+    """تابعِ «shift»
+
+    ورودی: a, dy, dx, fill؛ خروجی: out.
+    """
     out = np.full_like(a, fill)
     h, w = a.shape
     ys, yd = (slice(max(0, -dy), h - max(0, dy)), slice(max(0, dy), h - max(0, -dy)))
@@ -1422,6 +1508,10 @@ class DepthSmoother:
     new frame). A hard scene change (the picture changes a lot) resets it."""
 
     def __init__(self, alpha=0.55, scale_alpha=0.25):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: alpha=0.55, scale_alpha=0.25.
+        """
         self.alpha = alpha
         self.scale_alpha = scale_alpha
         self.prev = None
@@ -1429,6 +1519,10 @@ class DepthSmoother:
         self.hi = None
 
     def push(self, raw, cut=False):
+        """ارسال (متدِ «push»)
+
+        ورودی: raw, cut=False؛ خروجی: out.
+        """
         d = np.asarray(raw, dtype=np.float32)
         a, b = (float(v) for v in np.percentile(d, [2.0, 98.0]))
         if self.lo is None or cut:

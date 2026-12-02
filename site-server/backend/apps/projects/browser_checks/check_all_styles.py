@@ -1,5 +1,8 @@
 # -*- coding: utf-8 -*-
-"""Real-browser check of ALL site-builder styles (the 14 hand-made + the generated ones from ui-ux-pro-max): the Chagher landing draft is rendered with each style
+"""بررسیِ مرورگریِ همهٔ سبک‌های سایت‌ساز (۱۴ دست‌ساز + تولیدشده از ui-ux-pro-max) از جمله پیش‌نویسِ
+فرودِ چغر.
+
+Real-browser check of ALL site-builder styles (the 14 hand-made + the generated ones from ui-ux-pro-max): the Chagher landing draft is rendered with each style
 and opened at 390 / 820 / 1280 px with dir=rtl.  FAILS when a page scrolls sideways, an element leaves the window (marquees inside overflow:clip are ignored),
 the body direction is not rtl, the Persian font did not load, or the page throws a JavaScript error.
 
@@ -30,6 +33,11 @@ JS = """() => {
 
 
 def render(out, only):
+    """ساختِ خروجی (متدِ «render»)
+
+    ورودی: out, only؛ خروجی: keys.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    """
     sys.path.insert(0, os.getcwd())
     os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
     import django
@@ -51,6 +59,13 @@ def render(out, only):
 
 
 def browse(out, shots=False, only=None):
+    """همهٔ سبک‌های (styles) سازنده را در مرورگر می‌گشاید، خطاهای جاوااسکریپت/چیدمان را می‌شمارد و در
+    صورتِ shots عکس می‌گیرد؛ تعدادِ شکست را برمی‌گرداند.
+
+    ورودی: out, shots=False, only=None؛ خروجی: int.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی‌شده از: همین فایل: main.
+    """
     from playwright.sync_api import sync_playwright
     keys = sorted(f[:-5] for f in os.listdir(out) if f.endswith('.html') and (not only or f[:-5] in only))
     fails, report = [], {}
@@ -90,6 +105,11 @@ def browse(out, shots=False, only=None):
 
 
 def main():
+    """تابعِ «main»
+
+    اثر جانبی: اجرای فرایندِ خارجی.
+    فراخوانی می‌کند: render, browse.
+    """
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     out = args[0]
     only = args[1:]

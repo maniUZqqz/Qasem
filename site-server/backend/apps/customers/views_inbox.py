@@ -1,4 +1,6 @@
-"""One inbox for every channel. §9.7.
+"""صندوقِ ورودیِ یکپارچه برای همهٔ کانال‌ها (فهرست، پاسخ، تلاشِ دوباره).
+
+One inbox for every channel. §9.7.
 
 The sort order is the design decision worth naming: **longest-waiting first**,
 measured from when the *customer* last wrote — not from `updated_at`. Sorting by
@@ -35,6 +37,10 @@ OWED_BY_AI = Q(state=Conversation.State.AI, ai_failed_at__isnull=False)
 
 
 class InboxConversationSerializer(serializers.ModelSerializer):
+    """سریالایزرِ DRF «InboxConversationSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی
+
+    مدل: Conversation.
+    """
     customer_name = serializers.CharField(source="customer.name", read_only=True)
     assigned_username = serializers.CharField(
         source="assigned_to.username", read_only=True, default=None,
@@ -51,6 +57,7 @@ class InboxConversationSerializer(serializers.ModelSerializer):
     is_test = serializers.BooleanField(read_only=True)
 
     class Meta:
+        """تعیینِ مدل و فیلدهای سریالایزر"""
         model = Conversation
         fields = [
             "id", "customer", "customer_name", "state", "channel", "channel_title",
@@ -60,9 +67,18 @@ class InboxConversationSerializer(serializers.ModelSerializer):
         ]
 
     def get_channel_title(self, obj) -> str:
+        """مقدارِ فیلدِ محاسبه‌شدهٔ «channel_title» در خروجیِ سریالایزر
+
+        ورودی: obj؛ خروجی: str.
+        """
         return channels.get(obj.channel).title
 
     def get_last_message(self, obj) -> dict | None:
+        """Look through our own «پیام شما رسید»: the customer's words are what the person scanning the
+        inbox needs to see.
+
+        ورودی: obj؛ خروجی: dict | None.
+        """
         # Look through our own «پیام شما رسید»: the customer's words are what
         # the person scanning the inbox needs to see.
         message = ai_retry.last_visible_message(obj)
@@ -75,6 +91,10 @@ class InboxConversationSerializer(serializers.ModelSerializer):
         }
 
     def get_can_reply(self, obj) -> bool:
+        """مقدارِ فیلدِ محاسبه‌شدهٔ «can_reply» در خروجیِ سریالایزر
+
+        ورودی: obj؛ خروجی: bool.
+        """
         channel = channels.get(obj.channel)
         return channel.can_send and channels.configured(channel, obj.store)
 
@@ -85,6 +105,12 @@ class InboxView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """صندوقِ ورودیِ فروشگاه: گفتگوهای نیازمندِ پاسخ را با فیلتر/صفحه‌بندی برمی‌گرداند.
+
+        مسیر: GET /api/v1/stores/<int:store_id>/inbox/.
+        ورودی: request, store_id؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: Conversation.
+        """
         store = access.get_store(request.user, store_id, access.CONVERSATIONS, write=False)
 
         everything = Conversation.objects.filter(store=store)
@@ -146,6 +172,13 @@ class ConversationAssignView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
+        """اختصاصِ یک گفتگو به یک عضوِ تیم.
+
+        مسیر: POST /api/v1/stores/<int:store_id>/inbox/<int:pk>/assign/.
+        ورودی: request, store_id, pk؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: User.
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         store = access.get_store(request.user, store_id, access.CONVERSATIONS)
         conversation = get_object_or_404(Conversation, pk=pk, store=store)
 
@@ -174,6 +207,12 @@ class ConversationTagsView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/stores/<int:store_id>/inbox/<int:pk>/tags/.
+        ورودی: request, store_id, pk؛ خروجی: Response(…).
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         store = access.get_store(request.user, store_id, access.CONVERSATIONS)
         conversation = get_object_or_404(Conversation, pk=pk, store=store)
 
@@ -200,6 +239,13 @@ class InboxReplyView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
+        """پاسخِ اپراتور در یک گفتگو: پیام را ذخیره می‌کند و برای مشتری می‌فرستد.
+
+        مسیر: POST /api/v1/stores/<int:store_id>/inbox/<int:pk>/reply/.
+        ورودی: request, store_id, pk؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: Conversation؛ نوشتن: Message.
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         store = access.get_store(request.user, store_id, access.CONVERSATIONS)
         conversation = get_object_or_404(
             Conversation.objects.select_related("customer"), pk=pk, store=store,
@@ -254,6 +300,13 @@ class ConversationRetryView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
+        """تلاشِ دوباره برای جوابِ هوش مصنوعی در گفتگویی که قبلاً شکست خورده بود (صف‌کردنِ تسک).
+
+        مسیر: POST /api/v1/stores/<int:store_id>/inbox/<int:pk>/retry/.
+        ورودی: request, store_id, pk؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: Conversation.
+        اثر جانبی: صف‌کردنِ تسک Celery.
+        """
         store = access.get_store(request.user, store_id, access.CONVERSATIONS)
         conversation = get_object_or_404(
             Conversation.objects.select_related("customer"), pk=pk, store=store,
@@ -295,6 +348,13 @@ class ConversationResolveView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/stores/<int:store_id>/inbox/<int:pk>/resolve/.
+        ورودی: request, store_id, pk؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: Conversation.
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         store = access.get_store(request.user, store_id, access.CONVERSATIONS)
         conversation = get_object_or_404(
             Conversation.objects.select_related("customer", "assigned_to"), pk=pk, store=store,

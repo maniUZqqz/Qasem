@@ -1,4 +1,7 @@
-"""The safety layer: limits he can change, a count of what was asked of Instagram (per hour and per day),
+"""لایهٔ ایمنی: سقف‌های قابلِ تغییر، شمارشِ درخواست‌ها (ساعتی و روزانه) و مکث پس از هشدارِ
+اینستاگرام.
+
+The safety layer: limits he can change, a count of what was asked of Instagram (per hour and per day),
 and a pause after Instagram says "wait". Pure and small: files in data/, no browser."""
 import json
 import time
@@ -43,22 +46,48 @@ class Stop(Fail):
 
 
 class Budget:
+    """بودجهٔ مصرفِ ترافیک/درخواست (سقف روزانه) با ذخیرهٔ فایلی و تنظیمِ سقف‌ها.
+
+    متدها: _read, _write, limits, set_limits, reset_limits, _state, spend, used, check, free_at
+    (+3).
+    """
     def __init__(self, root, clock=time.time):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: root, clock=time.time.
+        """
         self.dir, self.clock = Path(root), clock
 
     # ---- files ----
     def _read(self, name, default):
+        """خواندن (متدِ «read») — یادداشتِ کد: a damaged count must not start again from zero (after a
+        power cut that would let a day's limit be spent twice): its .bak (at most ten…
+
+        ورودی: name, default؛ خروجی: data.
+        فراخوانی‌شده از: متدهای همین کلاس: limits, _state.
+        """
         # a damaged count must not start again from zero (after a power cut that would let a day's limit be spent twice):
         # its .bak (at most ten minutes old) is read instead
         data = read_json(self.dir / name, default, backup=True)
         return data if isinstance(data, type(default)) else default
 
     def _write(self, name, data):
+        """نوشتن (متدِ «write»)
+
+        ورودی: name, data.
+        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+        فراخوانی‌شده از: متدهای همین کلاس: set_limits, spend, cool, clear_cooldown.
+        """
         self.dir.mkdir(parents=True, exist_ok=True)
         write_atomic(self.dir / name, json.dumps(data, ensure_ascii=False).encode("utf-8"), backup=True)
 
     # ---- limits ----
     def limits(self):
+        """تابعِ «limits»
+
+        خروجی: out.
+        فراخوانی می‌کند: self._read.
+        """
         saved = self._read("limits.json", {})
         out = dict(DEFAULTS)
         for key, (_, lo, hi) in LIMITS.items():
@@ -79,11 +108,22 @@ class Budget:
         return merged, []
 
     def reset_limits(self):
+        """بازنشانیِ «limits»
+
+        خروجی: dict(…).
+        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+        """
         (self.dir / "limits.json").unlink(missing_ok=True)
         return dict(DEFAULTS)
 
     # ---- what was spent ----
     def _state(self):
+        """تابعِ «state»
+
+        خروجی: state.
+        فراخوانی می‌کند: self._read.
+        فراخوانی‌شده از: متدهای همین کلاس: spend, used, check, free_at.
+        """
         state = self._read("budget.json", {})
         cutoff = self.clock() - DAY
         state["events"] = [e for e in state.get("events", []) if isinstance(e, list) and len(e) == 2 and e[0] > cutoff]
@@ -96,6 +136,11 @@ class Budget:
         self._write("budget.json", state)
 
     def used(self, kind, window, state=None):
+        """تابعِ «used»
+
+        ورودی: kind, window, state=None؛ خروجی: sum(…).
+        فراخوانی می‌کند: self._state.
+        """
         cutoff = self.clock() - window
         return sum(1 for ts, k in (state or self._state())["events"] if k == kind and ts > cutoff)
 
@@ -127,17 +172,31 @@ class Budget:
 
     # ---- the pause after "wait" ----
     def cool(self, reason, minutes=None):
+        """تابعِ «cool»
+
+        ورودی: reason, minutes=None.
+        فراخوانی می‌کند: self._state, self._write, self.limits.
+        """
         state = self._state()
         minutes = minutes or self.limits()["cooldown_min"]
         state["cooldown"] = {"until": round(self.clock() + minutes * 60), "reason": reason}
         self._write("budget.json", state)
 
     def clear_cooldown(self):
+        """پاک‌کردنِ «cooldown»
+
+        فراخوانی می‌کند: self._state, self._write.
+        """
         state = self._state()
         state.pop("cooldown", None)
         self._write("budget.json", state)
 
     def snapshot(self):
+        """تابعِ «snapshot»
+
+        خروجی: dict(limits, defaults, ranges, used, cooldown).
+        فراخوانی می‌کند: self._state, self.limits, self.used.
+        """
         state, now = self._state(), self.clock()
         cool = state.get("cooldown") or {}
         return {"limits": self.limits(), "defaults": dict(DEFAULTS), "ranges": {k: [v[1], v[2]] for k, v in LIMITS.items()},

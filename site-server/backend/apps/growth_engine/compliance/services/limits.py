@@ -1,4 +1,6 @@
-"""The global daily cap. Outreach registers a counter that says how many send attempts happened on a day;
+"""سقفِ روزانهٔ سراسریِ ارسال؛ شمارنده را ارتباط‌گیری ثبت می‌کند و انطباق به آن وابسته نیست.
+
+The global daily cap. Outreach registers a counter that says how many send attempts happened on a day;
 compliance itself never imports outreach."""
 from __future__ import annotations
 
@@ -19,13 +21,28 @@ def register_counter(fn: Callable[[date], int]) -> None:
 
 
 def sent_on(day: date) -> int:
+    """واکنش به «sent»
+
+    ورودی: day؛ خروجی: int.
+    فراخوانی‌شده از: همین فایل: sent_today.
+    """
     return sum(int(fn(day)) for fn in _COUNTERS)
 
 
 def sent_today() -> int:
+    """تابعِ «sent today»
+
+    خروجی: int.
+    فراخوانی می‌کند: sent_on.
+    """
     return sent_on(timezone.localdate())
 
 
 def cap_remaining(settings_obj: GrowthSettings | None = None) -> int:
+    """تابعِ «cap remaining»
+
+    ورودی: settings_obj=None؛ خروجی: int.
+    فراخوانی می‌کند: sent_today.
+    """
     settings_obj = settings_obj or GrowthSettings.load()
     return max(0, settings_obj.daily_cap - sent_today())

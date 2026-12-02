@@ -1,4 +1,6 @@
-"""Dashboard extension point.
+"""نقطهٔ توسعهٔ داشبورد: هر بخش بلوکِ خودش را ثبت می‌کند.
+
+Dashboard extension point.
 
 A module that has numbers for the Growth Dashboard registers a function here (usually from its
 ``AppConfig.ready``). The dashboard calls every provider and returns the results under
@@ -15,10 +17,18 @@ _PROVIDERS: dict[str, Callable[[], dict]] = {}
 
 
 def register(name: str, provider: Callable[[], dict]) -> None:
+    """ثبت (متدِ «register»)
+
+    ورودی: name, provider؛ خروجی: None.
+    """
     _PROVIDERS[name] = provider
 
 
 def collect() -> dict[str, dict]:
+    """جمع‌آوری (متدِ «collect»)
+
+    خروجی: dict[str, dict].
+    """
     out: dict[str, dict] = {}
     for name, provider in _PROVIDERS.items():
         try:

@@ -1,4 +1,6 @@
-"""Compliance endpoints: Growth Settings, emergency stop, audit, the do-not-contact list."""
+"""APIهای انطباق: تنظیماتِ رشد، توقفِ اضطراری، حسابرسی و فهرستِ مسدود.
+
+Compliance endpoints: Growth Settings, emergency stop, audit, the do-not-contact list."""
 from __future__ import annotations
 
 from django.db.models import Q
@@ -20,6 +22,10 @@ from .services import suppression
 
 
 class GrowthView(APIView):
+    """پایهٔ APIهای انطباقِ موتورِ رشد (احراز هویتِ کارمند).
+
+    permission_classes = [IsGrowthStaff].
+    """
     permission_classes = [IsGrowthStaff]
 
 
@@ -27,10 +33,25 @@ class GrowthView(APIView):
 
 
 class SettingsView(GrowthView):
+    """خواندن/ویرایشِ تنظیماتِ رشد (سقف‌های ارسال، ساعتِ مجاز، …).
+
+    متدها: get, patch.
+    مسیر: GET / PATCH /api/v1/growth/settings/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/settings/.
+        ورودی: request؛ خروجی: Response(…).
+        """
         return Response(settings_service.snapshot())
 
     def patch(self, request):
+        """پاسخ به درخواستِ PATCH
+
+        مسیر: PATCH /api/v1/growth/settings/.
+        ورودی: request؛ خروجی: Response(…) | validation_response(…).
+        """
         try:
             obj = settings_service.update_settings(request.data, request.user)
         except settings_service.SettingsInvalid as exc:
@@ -39,11 +60,22 @@ class SettingsView(GrowthView):
 
 
 class EmergencyStopSerializer(serializers.Serializer):
+    """سریالایزرِ DRF «EmergencyStopSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی"""
     stop = serializers.BooleanField()
 
 
 class EmergencyStopView(GrowthView):
+    """توقفِ اضطراریِ همهٔ ارسال‌های موتورِ رشد.
+
+    متدها: post.
+    مسیر: POST /api/v1/growth/settings/emergency-stop/.
+    """
     def post(self, request):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/growth/settings/emergency-stop/.
+        ورودی: request؛ خروجی: Response(…).
+        """
         serializer = EmergencyStopSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         obj = settings_service.set_emergency_stop(serializer.validated_data["stop"], request.user)
@@ -51,7 +83,18 @@ class EmergencyStopView(GrowthView):
 
 
 class AuditView(GrowthView):
+    """فهرستِ سابقهٔ حسابرسی (چه کسی چه کرد).
+
+    متدها: get.
+    مسیر: GET /api/v1/growth/settings/audit/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/settings/audit/.
+        ورودی: request؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: AuditEntry.
+        """
         rows = AuditEntry.objects.select_related("actor")[:100]
         return Response(
             [
@@ -68,6 +111,10 @@ class AuditView(GrowthView):
 
 
 def _entry_json(entry: SuppressionEntry) -> dict:
+    """خروجیِ JSONِ «entry»
+
+    ورودی: entry؛ خروجی: dict.
+    """
     return {
         "id": entry.pk, "kind": entry.kind, "kind_label": entry.get_kind_display(), "value": entry.value,
         "reason": entry.reason, "reason_label": entry.get_reason_display(), "note": entry.note,
@@ -76,6 +123,7 @@ def _entry_json(entry: SuppressionEntry) -> dict:
 
 
 class SuppressionInputSerializer(serializers.Serializer):
+    """سریالایزرِ DRF «SuppressionInputSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی"""
     value = serializers.CharField(required=False, allow_blank=True, max_length=600)
     lead_id = serializers.IntegerField(required=False, min_value=1)
     reason = serializers.ChoiceField(choices=SuppressionReason.choices, required=False, default=SuppressionReason.OTHER)
@@ -83,7 +131,19 @@ class SuppressionInputSerializer(serializers.Serializer):
 
 
 class SuppressionListView(GrowthView):
+    """فهرستِ مسدودها (GET) و افزودنِ مورد (POST).
+
+    متدها: get, post.
+    مسیر: GET / POST /api/v1/growth/compliance/suppression/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/compliance/suppression/.
+        ورودی: request؛ خروجی: get_paginated_response(…).
+        مدل‌ها ⇐ خواندن: SuppressionEntry.
+        فراخوانی می‌کند: _entry_json.
+        """
         queryset = SuppressionEntry.objects.select_related("created_by")
         q = nz.normalize_text(request.query_params.get("q", ""))
         if q:
@@ -93,6 +153,12 @@ class SuppressionListView(GrowthView):
         return paginator.get_paginated_response([_entry_json(e) for e in page])
 
     def post(self, request):
+        """افزودنِ یک مورد به فهرستِ «تماس نگیر» با اعتبارسنجی.
+
+        مسیر: POST /api/v1/growth/compliance/suppression/.
+        ورودی: request؛ خروجی: Response(…) | validation_response(…).
+        فراخوانی می‌کند: _entry_json.
+        """
         serializer = SuppressionInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
@@ -116,7 +182,17 @@ class SuppressionListView(GrowthView):
 
 
 class SuppressionDetailView(GrowthView):
+    """حذفِ یک موردِ مسدود (DELETE).
+
+    متدها: delete.
+    مسیر: DELETE /api/v1/growth/compliance/suppression/<int:pk>/.
+    """
     def delete(self, request, pk):
+        """پاسخ به درخواستِ DELETE
+
+        مسیر: DELETE /api/v1/growth/compliance/suppression/<int:pk>/.
+        ورودی: request, pk؛ خروجی: Response(…).
+        """
         entry = get_object_or_404(SuppressionEntry, pk=pk)
         suppression.remove_entry(entry, request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -126,6 +202,11 @@ class LeadDoNotContactView(GrowthView):
     """POST puts every identifier of the lead on the list; DELETE takes them off."""
 
     def post(self, request, pk):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/growth/leads/<int:pk>/do-not-contact/.
+        ورودی: request, pk؛ خروجی: Response(…) | validation_response(…).
+        """
         lead = get_object_or_404(Lead, pk=pk)
         serializer = SuppressionInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -137,6 +218,11 @@ class LeadDoNotContactView(GrowthView):
         return Response({"do_not_contact": True, "added": len(created)}, status=status.HTTP_201_CREATED)
 
     def delete(self, request, pk):
+        """پاسخ به درخواستِ DELETE
+
+        مسیر: DELETE /api/v1/growth/leads/<int:pk>/do-not-contact/.
+        ورودی: request, pk؛ خروجی: Response(…).
+        """
         lead = get_object_or_404(Lead, pk=pk)
         removed = suppression.unsuppress_lead(lead, request.user)
         return Response({"do_not_contact": bool(suppression.matches_for_lead(lead)), "removed": removed})

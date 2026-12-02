@@ -73,7 +73,16 @@ def tokens_for(settings: dict, brand_primary: str = "") -> dict:
 
 
 def make_var(pal: dict):
+    """تابعِ تبدیلِ نامِ رنگ/توکن به مقدارِ واقعیِ پالت را می‌سازد.
+
+    ورودی: pal؛ خروجی: var | c | colors.norm(…).
+    فراخوانی‌شده از: همین فایل: frame_page, styleguide_page.
+    """
     def var(c):
+        """تابعِ «var»
+
+        ورودی: c؛ خروجی: c | colors.norm(…) | colors.mix(…).
+        """
         if not isinstance(c, str):
             return c
         if c.startswith("var:"):
@@ -96,12 +105,21 @@ def make_var(pal: dict):
 
 
 def resolve_gradient(g, var):
+    """تعیینِ «gradient»
+
+    ورودی: g, var؛ خروجی: dict(stops).
+    """
     return {**g, "stops": [[s[0], var(s[1])] + list(s[2:]) for s in g["stops"]]} if isinstance(g, dict) else var(g)
 
 
 # ───────────────────────────── گره‌ها
 
 def _link(node: dict) -> dict | None:
+    """پیوند (متدِ «link»)
+
+    ورودی: node؛ خروجی: dict | None.
+    فراخوانی‌شده از: همین فایل: to_layout.
+    """
     lk = node.get("link")
     if isinstance(lk, dict):
         if lk.get("frame"):
@@ -202,6 +220,11 @@ def frame_page(frame: dict, tokens: dict, settings: dict, info, *, mode: str | N
 
 
 def hotspots(page: dict) -> list[dict]:
+    """تابعِ «hotspots»
+
+    ورودی: page؛ خروجی: list[dict].
+    فراخوانی‌شده از: همین فایل: frame_page.
+    """
     out = []
     for e in page["elements"]:
         lk = e.get("link")
@@ -221,6 +244,10 @@ def styleguide_page(tokens: dict, settings: dict, info) -> dict:
     L, D = tokens["light"], tokens["dark"]
 
     def swatch(name_fa, key, pal):
+        """تابعِ «swatch»
+
+        ورودی: name_fa, key, pal؛ خروجی: kit.frame(…).
+        """
         v = pal[key]
         other = pal["bg"] if key not in ("bg",) else pal["text"]
         if key in ("primary", "secondary", "accent", "danger", "muted", "text", "surface", "line", "bg", "on_primary", "dark", "light"):
@@ -234,6 +261,10 @@ def styleguide_page(tokens: dict, settings: dict, info) -> dict:
                ("accent", "تأکیدِ ملایم"), ("line", "خط"), ("danger", "خطا")]
 
     def palette_block(title, pal):
+        """تابعِ «palette block»
+
+        ورودی: title, pal؛ خروجی: kit.frame(…).
+        """
         cells = [swatch(fa, k, pal) for k, fa in ROLE_FA]
         return kit.frame([kit.text(title, 22, 800, pal["text"], font=fh, w="fill"), kit.frame(cells, dir="grid", cols=5, gap=14, w="fill")], gap=14, w="fill", pad=24, fill=pal["bg"],
                          radius=18, stroke={"color": pal["line"], "w": 1.5})
@@ -252,6 +283,10 @@ def styleguide_page(tokens: dict, settings: dict, info) -> dict:
                                                                                                 radius=kit.radius * 0.7, stroke={"color": "var:line", "w": 1.5}, w="fill")], gap=6, w=260)], dir="h", gap=16, w="fill", align="end")
 
     def section(title, body):
+        """تابعِ «section»
+
+        ورودی: title, body؛ خروجی: kit.frame(…).
+        """
         return kit.frame([kit.text(title, 22, 800, L["text"], font=fh, w="fill"), body], gap=14, w="fill")
 
     page_nodes = [kit.frame([kit.frame([kit.text("راهنمای سبک", 44, 800, L["text"], font=fh, w="fill", lh=1.2),
@@ -278,6 +313,11 @@ def brand_primary_of(info) -> str:
 
 
 def build_scene(data: dict, info, *, mode_override: str | None = None, with_styleguide: bool = False) -> dict:
+    """ساختنِ «scene»
+
+    ورودی: data, info, mode_override=None, with_styleguide=False؛ خروجی: dict.
+    فراخوانی می‌کند: tokens_for, brand_primary_of, styleguide_page, frame_page.
+    """
     s = {**DEFAULTS, **(data.get("settings") or {})}
     tokens = tokens_for(s, brand_primary_of(info))
     pages = []

@@ -1,4 +1,7 @@
-"""Sending a follow request to a private account, the way a hand would: open the profile, press «Follow», and read
+"""فرستادنِ درخواستِ دنبال‌کردن به حسابِ خصوصی، مثل دست: پروفایل را باز و «Follow» را می‌زند و
+پاسخِ اینستاگرام را می‌خواند.
+
+Sending a follow request to a private account, the way a hand would: open the profile, press «Follow», and read
 Instagram's own answer (POST /api/v1/friendships/create/<id>/ → friendship_status). Only private accounts get a
 request (a public one would be followed at once — never done silently). A mixin for LoginJob."""
 import asyncio
@@ -23,11 +26,23 @@ FILE = DATA / "requests.json"
 
 
 def load_requests():
+    """بارگذاریِ «requests»
+
+    خروجی: data.
+    فراخوانی‌شده از: همین فایل: save_request.
+    """
     data = pr.read_json(FILE, {}, backup=True)
     return data if isinstance(data, dict) else {}
 
 
 def save_request(username, **fields):
+    """ذخیرهٔ «request»
+
+    ورودی: username, **fields؛ خروجی: rec.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: load_requests.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/abagram/ig_queue.py.
+    """
     data = load_requests()
     rec = dict(data.get(username.lower(), {}), **fields)
     data[username.lower()] = rec
@@ -37,11 +52,24 @@ def save_request(username, **fields):
 
 
 def now_iso():
+    """تابعِ «now iso»
+
+    خروجی: isoformat(…).
+    """
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 class RequestReader:
+    """درخواستِ دنبال‌کردن (follow request) و بررسیِ وضعیتِ آن.
+
+    متدها: _follow_state, _request_follow.
+    """
     async def _follow_state(self, wait=12):
+        """وضعیتِ «follow»
+
+        ورودی: wait=12؛ خروجی: seen.
+        فراخوانی‌شده از: متدهای همین کلاس: _request_follow.
+        """
         loop = asyncio.get_event_loop()
         end, seen = loop.time() + wait, {}
         while loop.time() < end:
@@ -52,6 +80,12 @@ class RequestReader:
         return seen
 
     async def _request_follow(self, username, proxy, options):
+        """درخواستِ دنبال‌کردنِ یک حساب را می‌فرستد و ثبت می‌کند.
+
+        ورودی: username, proxy, options.
+        خطا: Fail.
+        فراخوانی می‌کند: save_request, self._follow_state, now_iso, load_requests.
+        """
         budget = Budget(DATA)
         budget.check("page")
         budget.check("scroll")
@@ -59,6 +93,10 @@ class RequestReader:
         answers = []
 
         async def grab(resp):
+            """تابعِ «grab»
+
+            ورودی: resp.
+            """
             try:
                 if resp.request.method == "POST" and CREATE.match(urlparse(resp.url).path):
                     answers.append((resp.status, await resp.text()))

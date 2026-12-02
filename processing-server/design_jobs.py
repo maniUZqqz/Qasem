@@ -27,12 +27,23 @@ MAX_SIDE = 3840
 
 
 class DesignError(Exception):
+    """استثناءِ «DesignError»"""
     def __init__(self, message, retryable=True):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: message, retryable=True.
+        """
         super().__init__(message)
         self.retryable = retryable
 
 
 def _find_ffmpeg(agent):
+    """یافتنِ «ffmpeg»
+
+    ورودی: agent؛ خروجی: shutil.which(…) | ff.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی‌شده از: همین فایل: run.
+    """
     try:
         import edit_render
 
@@ -112,6 +123,10 @@ def build_command(ff, files, p, encoder, out):
 
 
 def total_seconds(p):
+    """تابعِ «total seconds»
+
+    ورودی: p؛ خروجی: sum(…).
+    """
     return sum(s["duration"] for s in p["slides"])
 
 
@@ -120,6 +135,10 @@ def run(job, agent):
     JobError = getattr(agent, "JobError", None)
 
     def fail(exc):
+        """تابعِ «fail»
+
+        ورودی: exc؛ خروجی: RuntimeError(…) | JobError(…).
+        """
         if JobError is not None:
             return JobError(str(exc), retryable=getattr(exc, "retryable", True))
         return RuntimeError(str(exc))

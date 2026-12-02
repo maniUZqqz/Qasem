@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Motion studio on the node (agent 2.11): `motion.render` - code-driven video (Remotion 4) rendered ON THIS COMPUTER'S GPU.
+"""استودیوی موشن روی نود: motion.render — ویدئوی کدمحور (Remotion 4) که روی GPU همین کامپیوتر رندر
+می‌شود.
+
+Motion studio on the node (agent 2.11): `motion.render` - code-driven video (Remotion 4) rendered ON THIS COMPUTER'S GPU.
 
 The site builds the composition (a template spec, or the user's compiled code) and the renderer package; the node only has to run it.
 Everything the node needs is installed AUTOMATICALLY, idempotently and without a single click, from files the site mirrors (no site
@@ -67,15 +70,27 @@ class MotionError(Exception):
     """A failure meant for the panel (Persian text). retryable=False: the site should not hand the same job out again."""
 
     def __init__(self, message, retryable=True):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: message, retryable=True.
+        """
         super().__init__(message)
         self.retryable = retryable
 
 
 def enabled():
+    """تابعِ «enabled»
+
+    خروجی: bool.
+    """
     return (os.environ.get("NM_MOTION") or "1").strip().lower() not in ("0", "off", "no", "false")
 
 
 def log(msg):
+    """لاگ (متدِ «log»)
+
+    ورودی: msg.
+    """
     agent = _AGENT["mod"]
     if agent is not None and hasattr(agent, "log"):
         try:
@@ -87,6 +102,10 @@ def log(msg):
 
 
 def warn(msg):
+    """تابعِ «warn»
+
+    ورودی: msg.
+    """
     agent = _AGENT["mod"]
     if agent is not None and hasattr(agent, "warn"):
         try:
@@ -100,6 +119,11 @@ def warn(msg):
 # ───────────────────────────────────────────── paths
 
 def data_dir(agent=None):
+    """تابعِ «data dir»
+
+    ورودی: agent=None؛ خروجی: d.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    """
     agent = agent or _AGENT["mod"]
     base = getattr(agent, "DATA", None) or os.environ.get("NM_DATA") or tempfile.gettempdir()
     d = os.path.join(base, "motion")
@@ -108,10 +132,20 @@ def data_dir(agent=None):
 
 
 def exe_name(base):
+    """نامِ «exe»
+
+    ورودی: base؛ خروجی: مقدار.
+    فراخوانی‌شده از: همین فایل: paths, ensure_node, ensure_browser.
+    """
     return base + (".exe" if IS_WIN else "")
 
 
 def paths(agent=None):
+    """تابعِ «paths»
+
+    ورودی: agent=None؛ خروجی: dict(dir, node_dir, node, pack_dir, render, bundle, browser_dir…).
+    فراخوانی می‌کند: data_dir, exe_name.
+    """
     d = data_dir(agent)
     return {"dir": d, "node_dir": os.path.join(d, "node"), "node": os.path.join(d, "node", exe_name("node")),
             "pack_dir": os.path.join(d, "pack"), "render": os.path.join(d, "pack", "render.mjs"),
@@ -166,12 +200,24 @@ def _refresh_pack(agent):
 # ───────────────────────────────────────────── state (what the panel sees)
 
 def _set(**kw):
+    """تنظیم (متدِ «set»)
+
+    ورودی: **kw.
+    فراخوانی می‌کند: save_state.
+    """
     with _LOCK:
         _STATE.update(kw)
     save_state()
 
 
 def save_state(agent=None):
+    """ذخیرهٔ «state»
+
+    ورودی: agent=None.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: paths.
+    فراخوانی‌شده از: همین فایل: _set.
+    """
     try:
         p = paths(agent)["state"]
         with _LOCK:
@@ -185,6 +231,11 @@ def save_state(agent=None):
 
 
 def load_state(agent=None):
+    """بارگذاریِ «state»
+
+    ورودی: agent=None؛ خروجی: dict | d.
+    فراخوانی می‌کند: paths.
+    """
     try:
         with open(paths(agent)["state"], encoding="utf-8") as fh:
             d = json.load(fh)
@@ -197,6 +248,10 @@ def load_state(agent=None):
 
 
 def snapshot():
+    """تابعِ «snapshot»
+
+    خروجی: dict(…).
+    """
     with _LOCK:
         return dict(_STATE)
 
@@ -204,11 +259,21 @@ def snapshot():
 # ───────────────────────────────────────────── helpers
 
 def _agent_fn(name, default=None):
+    """تابعِ «agent fn»
+
+    ورودی: name, default=None؛ خروجی: getattr(…).
+    فراخوانی‌شده از: همین فایل: _window_ok, _waiting_text.
+    """
     agent = _AGENT["mod"]
     return getattr(agent, name, default) if agent is not None else default
 
 
 def _site_cfg():
+    """تابعِ «site cfg»
+
+    خروجی: tuple(2).
+    فراخوانی‌شده از: همین فایل: _fetch.
+    """
     agent = _AGENT["mod"]
     cfg = getattr(agent, "CONFIG", {}) if agent is not None else {}
     site = ""
@@ -224,6 +289,10 @@ def _site_cfg():
 
 
 def sha256_file(path, chunk=4 << 20):
+    """تابعِ «sha 256 file»
+
+    ورودی: path, chunk=4 << 20؛ خروجی: h.hexdigest(…).
+    """
     import hashlib
 
     h = hashlib.sha256()
@@ -252,6 +321,11 @@ def _fetch(name, dest, size=None, sha256=None, label=None):
     last = [0.0]
 
     def out(msg):
+        """تابعِ «out»
+
+        ورودی: msg.
+        فراخوانی می‌کند: log.
+        """
         now = time.time()
         if now - last[0] >= 10:
             last[0] = now
@@ -296,6 +370,10 @@ def _swap(new_dir, final_dir):
 
 
 def _find(root, name):
+    """یافتن (متدِ «find»)
+
+    ورودی: root, name؛ خروجی: None | os.path.join(…).
+    """
     for base, _dirs, files in os.walk(root):
         if name in files:
             return os.path.join(base, name)
@@ -303,6 +381,10 @@ def _find(root, name):
 
 
 def _marker(path):
+    """تابعِ «marker»
+
+    ورودی: path؛ خروجی: str | fh.read().strip(…).
+    """
     try:
         with open(path, encoding="utf-8") as fh:
             return fh.read().strip()
@@ -311,6 +393,12 @@ def _marker(path):
 
 
 def _write_marker(path, text):
+    """نوشتنِ «marker»
+
+    ورودی: path, text.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی‌شده از: همین فایل: ensure_node, ensure_pack, ensure_browser.
+    """
     with open(path, "w", encoding="utf-8") as fh:
         fh.write(text)
 
@@ -318,6 +406,14 @@ def _write_marker(path, text):
 # ───────────────────────────────────────────── installer
 
 def load_manifest(agent=None):
+    """بارگذاریِ «manifest»
+
+    ورودی: agent=None؛ خروجی: m.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    خطا: MotionError.
+    فراخوانی می‌کند: paths, _fetch.
+    فراخوانی‌شده از: همین فایل: _refresh_pack, install.
+    """
     p = paths(agent)
     os.makedirs(p["downloads"], exist_ok=True)
     dest = os.path.join(p["downloads"], MANIFEST)
@@ -338,6 +434,14 @@ def load_manifest(agent=None):
 
 
 def ensure_node(m, p):
+    """Node.js لازم برای Remotion را دانلود/استخراج و نشانه‌گذاری می‌کند؛ شکست ⇒ MotionError.
+
+    ورودی: m, p؛ خروجی: str.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    خطا: MotionError.
+    فراخوانی می‌کند: _set, _fetch, _safe_extract, _find, _write_marker, _swap….
+    فراخوانی‌شده از: همین فایل: install.
+    """
     want = m["node"]["sha256"]
     if os.path.isfile(p["node"]) and _marker(os.path.join(p["node_dir"], ".nm-sha256")) == want:
         return "have"
@@ -368,6 +472,14 @@ def ensure_node(m, p):
 
 
 def ensure_pack(m, p):
+    """بستهٔ ابزارهای موشن را دانلود/استخراجِ امن و نشانه‌گذاری می‌کند؛ شکست ⇒ MotionError.
+
+    ورودی: m, p؛ خروجی: str.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    خطا: MotionError.
+    فراخوانی می‌کند: _set, _fetch, _safe_extract, _write_marker, _swap, _marker.
+    فراخوانی‌شده از: همین فایل: _refresh_pack, install.
+    """
     want = m["version"]
     if os.path.isfile(p["render"]) and _marker(os.path.join(p["pack_dir"], "VERSION")) == want and os.path.isdir(p["bundle"]):
         return "have"
@@ -391,6 +503,11 @@ def ensure_pack(m, p):
 
 
 def edge_path():
+    """مسیرِ «edge»
+
+    خروجی: None | cand.
+    فراخوانی‌شده از: همین فایل: ensure_browser.
+    """
     for cand in EDGE_PATHS:
         if os.path.isfile(cand):
             return cand
@@ -458,6 +575,11 @@ def has_gpu():
 
 
 def spec_selftest():
+    """تابعِ «spec selftest»
+
+    خروجی: dict(style, aspect, fps, lang, scenes).
+    فراخوانی‌شده از: همین فایل: smoke_test, video_smoke.
+    """
     return {"style": "flat-vector", "aspect": "9:16", "fps": 30, "lang": "fa",
             "scenes": [{"type": "title", "duration": 1, "title": "سلام موشن", "subtitle": "Motion"}]}
 
@@ -502,6 +624,10 @@ def video_smoke(p, browser, mode, gl):
 
 
 def _clean_env():
+    """پاک‌سازیِ «env»
+
+    خروجی: env.
+    """
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith("NM_") and "TOKEN" not in k.upper() and "KEY" not in k.upper()}
     env["NODE_OPTIONS"] = "--max-old-space-size=2048"
     env["NO_COLOR"] = "1"
@@ -509,6 +635,11 @@ def _clean_env():
 
 
 def _kill_tree(proc):
+    """تابعِ «kill tree»
+
+    ورودی: proc.
+    اثر جانبی: اجرای فرایندِ خارجی.
+    """
     try:
         if IS_WIN:
             subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True, creationflags=NO_WINDOW, timeout=20)
@@ -537,6 +668,10 @@ def _run_render(p, job_file, timeout=3600, on_event=None, cancelled=None):
     q = queue.Queue()
 
     def pump(stream, tag):
+        """تابعِ «pump»
+
+        ورودی: stream, tag.
+        """
         for line in stream:
             q.put((tag, line))
         q.put((tag, None))
@@ -589,6 +724,11 @@ BIG_BYTES = 200 << 20
 
 
 def _small_downloads(m):
+    """تابعِ «small downloads»
+
+    ورودی: m؛ خروجی: bool | all(…).
+    فراخوانی‌شده از: همین فایل: install.
+    """
     try:
         return all(int((m.get(k) or {}).get("size") or 0) < BIG_BYTES for k in ("pack", "node", "browser"))
     except (TypeError, ValueError, AttributeError):
@@ -596,11 +736,23 @@ def _small_downloads(m):
 
 
 def _window_ok(exempt):
+    """تابعِ «window ok»
+
+    ورودی: exempt؛ خروجی: bool(…) | bool.
+    فراخوانی می‌کند: _agent_fn.
+    فراخوانی‌شده از: همین فایل: install.
+    """
     allowed = _agent_fn("download_allowed", None)
     return bool(exempt) or not callable(allowed) or bool(allowed())
 
 
 def _waiting_text():
+    """متنِ «waiting»
+
+    خروجی: مقدار.
+    فراخوانی می‌کند: _agent_fn.
+    فراخوانی‌شده از: همین فایل: install.
+    """
     wait = _agent_fn("seconds_until_window", None)
     when = ""
     if callable(wait):
@@ -698,6 +850,11 @@ def _loop(agent):
 
 
 def start_background(agent=None):
+    """شروعِ «background»
+
+    ورودی: agent=None.
+    فراخوانی‌شده از: همین فایل: caps.
+    """
     with _LOCK:
         t = _THREAD.get("t")
         if t is not None and t.is_alive():
@@ -816,6 +973,11 @@ def mux_audio(p, video, audio):
 
 
 def _cpu_count():
+    """شمارشِ «cpu»
+
+    خروجی: int | os.cpu_count(…) | int.
+    فراخوانی‌شده از: همین فایل: _run_job.
+    """
     try:
         return os.cpu_count() or 4
     except Exception:  # noqa: BLE001
@@ -828,6 +990,10 @@ def run(job, agent):
     JobError = getattr(agent, "JobError", None)
 
     def fail(exc):
+        """تابعِ «fail»
+
+        ورودی: exc؛ خروجی: RuntimeError(…) | JobError(…).
+        """
         if JobError is not None:
             return JobError(str(exc), retryable=getattr(exc, "retryable", True))
         return RuntimeError(str(exc))
@@ -844,6 +1010,14 @@ def run(job, agent):
 
 
 def _run_job(job, agent, payload, fail):
+    """اجرای یک کارِ «موشن»: ویژگی‌های لازم را می‌سنجد، رندر را اجرا و فراداده‌ی نتیجه را برمی‌گرداند.
+
+    ورودی: job, agent, payload, fail؛ خروجی: meta.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    خطا: fail.
+    فراخوانی می‌کند: snapshot, paths, needed_features, install, _refresh_pack, pack_features….
+    فراخوانی‌شده از: همین فایل: run.
+    """
     st = snapshot()
     if st.get("state") != "ready":
         job.progress(0.03, "نصبِ خودکارِ ابزارِ موشن روی سرورِ پردازش")
@@ -883,6 +1057,10 @@ def _run_job(job, agent, payload, fail):
         last = [0.0, ""]
 
         def on_event(ev):
+            """واکنش به «event»
+
+            ورودی: ev.
+            """
             if ev.get("ev") == "progress":
                 frac = float(ev.get("progress") or 0)
                 msg = "در حال رندر روی کارتِ گرافیک — فریمِ %s از %s" % (ev.get("rendered", "?"), ev.get("total", "?"))
@@ -893,9 +1071,19 @@ def _run_job(job, agent, payload, fail):
                     job.progress(min(0.97, 0.05 + 0.9 * frac), msg)
 
         def cancelled():
+            """تابعِ «cancelled»
+
+            خروجی: bool(…).
+            """
             return bool(getattr(job, "cancelled", False))
 
         def attempt():
+            """تابعِ «attempt»
+
+            خروجی: _run_render(…).
+            اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+            فراخوانی می‌کند: _run_render.
+            """
             with open(jf, "w", encoding="utf-8") as fh:
                 json.dump(spec, fh)
             return _run_render(p, jf, timeout=max(120, int(getattr(job, "timeout_s", 3600)) - 60), on_event=on_event, cancelled=cancelled)
@@ -945,6 +1133,11 @@ def register(handlers, agent):
     orig = getattr(cls, "probe", None)
     if orig is not None and not getattr(orig, "_motion", False):
         def probe(self):
+            """سنجش (متدِ «probe»)
+
+            خروجی: out.
+            فراخوانی می‌کند: caps, warn.
+            """
             out = orig(self)
             try:
                 out.update(caps(agent))
@@ -961,6 +1154,11 @@ def register(handlers, agent):
 # ───────────────────────────────────────────── command line (install / status by hand)
 
 def main(argv=None):
+    """تابعِ «main»
+
+    ورودی: argv=None؛ خروجی: int.
+    فراخوانی می‌کند: install, load_state, snapshot.
+    """
     import argparse
 
     ap = argparse.ArgumentParser(description="motion studio toolchain of this node")

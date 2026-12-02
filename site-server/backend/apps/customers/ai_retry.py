@@ -1,4 +1,6 @@
-"""When the AI could not answer a customer: say so, and answer when it can.
+"""وقتی هوش مصنوعی نتوانست به مشتری جواب بدهد: این را می‌گوید و هر وقت توانست جواب می‌دهد.
+
+When the AI could not answer a customer: say so, and answer when it can.
 
 Before this module a failed agent turn did exactly one thing — it created a
 notification. The conversation itself stayed `AI` with the customer's message
@@ -74,6 +76,10 @@ _DEFAULTS = {
 
 
 def config() -> dict:
+    """تابعِ «config»
+
+    خروجی: dict.
+    """
     out = dict(_DEFAULTS)
     out.update(getattr(settings, "CUSTOMER_AI_RETRY", {}) or {})
     return out
@@ -132,6 +138,12 @@ def clear_failed(conversation: Conversation) -> bool:
 
 # ------------------------------------------------------------------ the thread
 def _is_ack(message: Message) -> bool:
+    """بررسیِ اینکه «ack» (خروجی True/False)
+
+    ورودی: message؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: pending_customer_message, last_visible_message؛ فایل‌های دیگر:
+    inbox/serializers.py.
+    """
     return bool((message.grounding or {}).get(ACK_MARK))
 
 

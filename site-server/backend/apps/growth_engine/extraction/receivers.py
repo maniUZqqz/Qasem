@@ -1,4 +1,6 @@
-"""Signal receivers. Connected in ``AppConfig.ready``."""
+"""گیرنده‌های signal که در AppConfig.ready وصل می‌شوند.
+
+Signal receivers. Connected in ``AppConfig.ready``."""
 import logging
 
 from .services import runner

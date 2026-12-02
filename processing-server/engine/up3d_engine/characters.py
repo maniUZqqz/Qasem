@@ -20,11 +20,22 @@ _MPFB_READY = False
 
 
 def load_rigmap(name):
+    """بارگذاریِ «rigmap»
+
+    ورودی: name؛ خروجی: json.load(…).
+    فراخوانی‌شده از: همین فایل: build_mpfb.
+    """
     with open(os.path.join(ENGINE_DIR, 'rigs', name + '.json'), encoding='utf-8') as fh:
         return json.load(fh)
 
 
 def _move_to(objs, coll):
+    """جابه‌جاییِ «to»
+
+    ورودی: objs, coll.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی‌شده از: همین فایل: build_mpfb, build_file.
+    """
     for o in objs:
         for c in list(o.users_collection):
             c.objects.unlink(o)
@@ -32,6 +43,12 @@ def _move_to(objs, coll):
 
 
 def _mpfb():
+    """تابعِ «mpfb»
+
+    خروجی: tuple(3).
+    اثر جانبی: تغییر متغیر سراسری.
+    فراخوانی‌شده از: همین فایل: build_mpfb.
+    """
     global _MPFB_READY
     if not _MPFB_READY:
         bpy.ops.preferences.addon_enable(module='bl_ext.user_default.mpfb')
@@ -43,6 +60,12 @@ def _mpfb():
 
 
 def build(spec, actor_id, coll, quality):
+    """ساختن (متدِ «build»)
+
+    ورودی: spec, actor_id, coll, quality؛ خروجی: build_file(…) | build_mpfb(…).
+    خطا: ValueError.
+    فراخوانی می‌کند: build_mpfb, build_file.
+    """
     prov = spec.get('provider', 'mpfb')
     if prov == 'mpfb':
         return build_mpfb(spec, actor_id, coll, quality)
@@ -52,6 +75,12 @@ def build(spec, actor_id, coll, quality):
 
 
 def build_mpfb(spec, actor_id, coll, quality):
+    """شخصیتِ MPFB را برای یک بازیگر می‌سازد (اسکلت، بدن، مش‌ها، نگاشتِ استخوان‌ها).
+
+    ورودی: spec, actor_id, coll, quality؛ خروجی: dict(armature, body, meshes, rigmap, face_meshes).
+    فراخوانی می‌کند: _mpfb, _enhance_skin, _move_to, load_rigmap, _tint_hair, _eye_color.
+    فراخوانی‌شده از: همین فایل: build.
+    """
     HumanService, LocationService, FaceService = _mpfb()
     params = spec.get('params', {})
     ud = LocationService.get_user_data()
@@ -194,6 +223,11 @@ def _enhance_skin(body, strength):
 
 
 def _eye_color(obj, color):
+    """تابعِ «eye color»
+
+    ورودی: obj, color.
+    فراخوانی‌شده از: همین فایل: build_mpfb.
+    """
     c = hex_to_linear(color)
     for slot in obj.material_slots:
         m = slot.material
@@ -208,6 +242,11 @@ def _eye_color(obj, color):
 # ───────────────────────── کاراکترِ فایل
 
 def _rig_presets(extra_dirs=()):
+    """تابعِ «rig presets»
+
+    ورودی: extra_dirs=()؛ خروجی: out.
+    فراخوانی‌شده از: همین فایل: pick_rigmap.
+    """
     out = {}
     for d in [os.path.join(ENGINE_DIR, 'rigs')] + [x for x in extra_dirs if x]:
         if not os.path.isdir(d):
@@ -253,6 +292,11 @@ def pick_rigmap(bone_names, want='auto', extra_dirs=()):
 
 
 def _select_only(objs, active=None):
+    """انتخابِ «only»
+
+    ورودی: objs, active=None.
+    فراخوانی‌شده از: همین فایل: _normalize_character.
+    """
     for o in bpy.context.view_layer.objects:
         o.select_set(False)
     for o in objs:
@@ -280,6 +324,11 @@ def _normalize_character(arm, meshes, spec):
     vl.update()
 
     def bbox():
+        """اندازه از روی اسکلت؛ از مش‌ها فقط نقطه‌هایی که نزدیکِ اسکلت‌اند (مشِ کمکیِ جاماندهٔ برخی
+        خروجی‌ها قد را خراب نکند)
+
+        خروجی: tuple(2).
+        """
         # اندازه از روی اسکلت؛ از مش‌ها فقط نقطه‌هایی که نزدیکِ اسکلت‌اند (مشِ کمکیِ جاماندهٔ برخی خروجی‌ها قد را خراب نکند)
         bones = [arm.matrix_world @ b.head_local for b in arm.data.bones] + \
                 [arm.matrix_world @ b.tail_local for b in arm.data.bones]
@@ -297,6 +346,10 @@ def _normalize_character(arm, meshes, spec):
     roles = resolve_rigmap([b.name for b in arm.data.bones], spec['_rigmap'])['roles']
 
     def hips_w():
+        """تابعِ «hips w»
+
+        خروجی: مقدار.
+        """
         return arm.matrix_world @ arm.data.bones[roles['hips']].head_local
     lo, hi = bbox()
     h = hi.z - lo.z

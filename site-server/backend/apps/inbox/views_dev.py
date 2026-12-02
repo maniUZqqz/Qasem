@@ -1,4 +1,6 @@
-"""Developers: outgoing webhooks, the documented API, and the public API itself.
+"""بخشِ توسعه‌دهنده‌ها: وب‌هوک‌های خروجی، API مستند و خودِ APIِ عمومی.
+
+Developers: outgoing webhooks, the documented API, and the public API itself.
 
 **API keys are not re-invented here.** A store's keys already live in
 `apps.api_platform` - hashed, scoped, metered, with a panel page
@@ -36,6 +38,10 @@ DOC_PATH = Path(__file__).parent / "docs" / "api-fa.md"
 
 
 def _admin(request, store_id):
+    """تابعِ «admin»
+
+    ورودی: request, store_id؛ خروجی: access.get_store(…).
+    """
     return access.get_store(request.user, store_id, access.SETTINGS)
 
 
@@ -43,9 +49,22 @@ def _admin(request, store_id):
 
 
 class WebhookListView(APIView):
+    """ViewSet/APIِ «WebhookListView»
+
+    متدها: get, post.
+    مسیر: GET / POST /api/v1/stores/<int:store_id>/inbox/dev/webhooks/.
+    permission_classes = [IsAuthenticated].
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/stores/<int:store_id>/inbox/dev/webhooks/.
+        ورودی: request, store_id؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: WebhookEndpoint.
+        فراخوانی می‌کند: _admin.
+        """
         store = _admin(request, store_id)
         return Response({
             "webhooks": [ser.webhook_json(w) for w in WebhookEndpoint.objects.filter(store=store)],
@@ -53,6 +72,14 @@ class WebhookListView(APIView):
         })
 
     def post(self, request, store_id):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/stores/<int:store_id>/inbox/dev/webhooks/.
+        ورودی: request, store_id؛ خروجی: Response(…) | fail(…).
+        مدل‌ها ⇐ نوشتن: WebhookEndpoint.
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: _admin.
+        """
         store = _admin(request, store_id)
         url = str(request.data.get("url", "")).strip()
         try:
@@ -69,9 +96,21 @@ class WebhookListView(APIView):
 
 
 class WebhookDetailView(APIView):
+    """ViewSet/APIِ «WebhookDetailView»
+
+    متدها: get, patch, delete.
+    مسیر: DELETE / GET / PATCH /api/v1/stores/<int:store_id>/inbox/dev/webhooks/<int:pk>/.
+    permission_classes = [IsAuthenticated].
+    """
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/stores/<int:store_id>/inbox/dev/webhooks/<int:pk>/.
+        ورودی: request, store_id, pk؛ خروجی: Response(…).
+        فراخوانی می‌کند: _admin.
+        """
         store = _admin(request, store_id)
         row = get_object_or_404(WebhookEndpoint, pk=pk, store=store)
         data = ser.webhook_json(row)
@@ -81,6 +120,13 @@ class WebhookDetailView(APIView):
         return Response(data)
 
     def patch(self, request, store_id, pk):
+        """پاسخ به درخواستِ PATCH
+
+        مسیر: PATCH /api/v1/stores/<int:store_id>/inbox/dev/webhooks/<int:pk>/.
+        ورودی: request, store_id, pk؛ خروجی: Response(…) | fail(…).
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: _admin.
+        """
         store = _admin(request, store_id)
         row = get_object_or_404(WebhookEndpoint, pk=pk, store=store)
         if "url" in request.data:
@@ -98,6 +144,13 @@ class WebhookDetailView(APIView):
         return Response(ser.webhook_json(row))
 
     def delete(self, request, store_id, pk):
+        """پاسخ به درخواستِ DELETE
+
+        مسیر: DELETE /api/v1/stores/<int:store_id>/inbox/dev/webhooks/<int:pk>/.
+        ورودی: request, store_id, pk؛ خروجی: Response(…).
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: _admin.
+        """
         store = _admin(request, store_id)
         get_object_or_404(WebhookEndpoint, pk=pk, store=store).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -109,6 +162,14 @@ class WebhookTestView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/stores/<int:store_id>/inbox/dev/webhooks/<int:pk>/test/.
+        ورودی: request, store_id, pk؛ خروجی: Response(…).
+        مدل‌ها ⇐ نوشتن: WebhookDelivery.
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: _admin.
+        """
         store = _admin(request, store_id)
         row = get_object_or_404(WebhookEndpoint, pk=pk, store=store)
         delivery = WebhookDelivery.objects.create(
@@ -127,6 +188,12 @@ class ApiDocsView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/stores/<int:store_id>/inbox/dev/docs/.
+        ورودی: request, store_id؛ خروجی: Response(…).
+        فراخوانی می‌کند: _admin.
+        """
         store = _admin(request, store_id)
         base = publicurl.build(request, store, "/api/v1/inbox-api/")
         text = DOC_PATH.read_text(encoding="utf-8").replace("{{BASE}}", base) if DOC_PATH.exists() else ""
@@ -171,16 +238,35 @@ class _InboxAPI(PublicAPIView):
     write = False
 
     def initial(self, request, *args, **kwargs):
+        """کارهای پیش از اجرای view (احراز هویت/دسترسی)
+
+        ورودی: request, *args, **kwargs.
+        """
         self.endpoint = "inbox_write" if self.write else "inbox_read"
         super().initial(request, *args, **kwargs)
 
     def get_throttles(self):
+        """دریافتِ «throttles» — یادداشتِ کد: The platform throttle reads `request.user.api_key`; fine for
+        key auth.
+
+        خروجی: super().get_throttles(…).
+        """
         # The platform throttle reads `request.user.api_key`; fine for key auth.
         return super().get_throttles()
 
 
 class ApiConversations(_InboxAPI):
+    """API عمومیِ توسعه‌دهنده: فهرستِ گفتگوها.
+
+    متدها: get.
+    """
     def get(self, request):
+        """دریافت (متدِ «get»)
+
+        مسیر: GET /api/v1/inbox-api/conversations/.
+        ورودی: request؛ خروجی: Response(…) | denied.
+        مدل‌ها ⇐ خواندن: Conversation.
+        """
         denied = self.check_scope()
         if denied:
             return denied
@@ -195,7 +281,16 @@ class ApiConversations(_InboxAPI):
 
 
 class ApiMessages(_InboxAPI):
+    """API عمومیِ توسعه‌دهنده: پیام‌های یک گفتگو.
+
+    متدها: get.
+    """
     def get(self, request, pk):
+        """دریافت (متدِ «get»)
+
+        مسیر: GET /api/v1/inbox-api/conversations/<int:pk>/messages/.
+        ورودی: request, pk؛ خروجی: Response(…) | denied.
+        """
         denied = self.check_scope()
         if denied:
             return denied
@@ -205,9 +300,19 @@ class ApiMessages(_InboxAPI):
 
 
 class ApiReply(_InboxAPI):
+    """API عمومیِ توسعه‌دهنده: پاسخ در یک گفتگو.
+
+    متدها: post.
+    """
     write = True
 
     def post(self, request, pk):
+        """ارسال (متدِ «post»)
+
+        مسیر: POST /api/v1/inbox-api/conversations/<int:pk>/reply/.
+        ورودی: request, pk؛ خروجی: Response(…) | fail(…) | denied.
+        مدل‌ها ⇐ خواندن: Conversation.
+        """
         denied = self.check_scope()
         if denied:
             return denied
@@ -228,6 +333,11 @@ class ApiInbound(_InboxAPI):
     write = True
 
     def post(self, request):
+        """API عمومی: پیامِ ورودی از یک سیستمِ بیرونی (sender_id و text لازم) را به صندوق می‌رساند.
+
+        مسیر: POST /api/v1/inbox-api/messages/.
+        ورودی: request؛ خروجی: Response(…) | fail(…) | denied.
+        """
         denied = self.check_scope()
         if denied:
             return denied
@@ -252,7 +362,17 @@ class ApiInbound(_InboxAPI):
 
 
 class ApiContacts(_InboxAPI):
+    """API عمومیِ توسعه‌دهنده: فهرستِ مخاطب‌ها.
+
+    متدها: get.
+    """
     def get(self, request):
+        """دریافت (متدِ «get»)
+
+        مسیر: GET /api/v1/inbox-api/contacts/.
+        ورودی: request؛ خروجی: Response(…) | denied.
+        مدل‌ها ⇐ خواندن: Contact.
+        """
         denied = self.check_scope()
         if denied:
             return denied
@@ -261,9 +381,20 @@ class ApiContacts(_InboxAPI):
 
 
 class ApiContactUpsert(_InboxAPI):
+    """API عمومیِ توسعه‌دهنده: ساخت/به‌روزرسانیِ مخاطب.
+
+    متدها: post.
+    """
     write = True
 
     def post(self, request):
+        """ارسال (متدِ «post»)
+
+        مسیر: POST /api/v1/inbox-api/contacts/upsert/.
+        ورودی: request؛ خروجی: Response(…) | fail(…) | denied.
+        مدل‌ها ⇐ نوشتن: Contact.
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         denied = self.check_scope()
         if denied:
             return denied
@@ -283,7 +414,17 @@ class ApiContactUpsert(_InboxAPI):
 
 
 class ApiSegments(_InboxAPI):
+    """API عمومیِ توسعه‌دهنده: فهرستِ بخش‌ها.
+
+    متدها: get.
+    """
     def get(self, request):
+        """دریافت (متدِ «get»)
+
+        مسیر: GET /api/v1/inbox-api/segments/.
+        ورودی: request؛ خروجی: Response(…) | denied.
+        مدل‌ها ⇐ خواندن: Segment.
+        """
         denied = self.check_scope()
         if denied:
             return denied
@@ -297,6 +438,13 @@ class ApiBroadcastDraft(_InboxAPI):
     write = True
 
     def post(self, request):
+        """ارسال (متدِ «post»)
+
+        مسیر: POST /api/v1/inbox-api/broadcasts/.
+        ورودی: request؛ خروجی: Response(…) | fail(…) | denied.
+        مدل‌ها ⇐ نوشتن: Broadcast.
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         denied = self.check_scope()
         if denied:
             return denied

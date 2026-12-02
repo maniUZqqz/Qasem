@@ -13,13 +13,24 @@ from apps.stores.models import Store
 
 
 class Command(BaseCommand):
+    """دستورِ manage.py mktplan_guide_md: راهنمای طرحِ بازاریابی را به markdown می‌نویسد."""
     help = "نوشتنِ docs/chagher/test-guide-fa.md از دادهٔ راهنما"
 
     def add_arguments(self, parser):
+        """تعریفِ گزینه‌های خطِ فرمانِ دستور
+
+        ورودی: parser.
+        """
         parser.add_argument("--out", required=True)
         parser.add_argument("--store", type=int, default=0)
 
     def handle(self, *args, **o):
+        """منطقِ اصلیِ دستورِ manage.py
+
+        ورودی: *args, **o.
+        مدل‌ها ⇐ خواندن: Store.
+        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+        """
         store = Store.objects.filter(pk=o["store"]).first() if o["store"] else None
         text = guide.render_markdown(store.name if store else "فروشگاه", store.pk if store else None)
         out = Path(o["out"])

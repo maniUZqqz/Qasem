@@ -84,6 +84,11 @@ def spin_products(ctx):
 
 
 def _sensor(w, h):
+    """تابعِ «sensor»
+
+    ورودی: w, h؛ خروجی: float.
+    فراخوانی‌شده از: همین فایل: build.
+    """
     return 36.0 if h >= w else 24.0
 
 

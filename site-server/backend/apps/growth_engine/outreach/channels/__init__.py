@@ -22,6 +22,7 @@ __all__ = ["ChannelSpec", "SPECS", "spec", "is_auto", "is_manual", "AUTO_CHANNEL
 
 @dataclass(frozen=True)
 class ChannelSpec:
+    """ساختارِ دادهٔ «ChannelSpec» (dataclass)"""
     key: str
     label: str
     kind: str  # "auto" | "manual"
@@ -96,12 +97,24 @@ SPECS: dict[str, ChannelSpec] = {
 
 
 def spec(channel: str) -> ChannelSpec:
+    """تابعِ «spec»
+
+    ورودی: channel؛ خروجی: ChannelSpec.
+    """
     return SPECS[channel]
 
 
 def is_auto(channel: str) -> bool:
+    """بررسیِ اینکه «auto» (خروجی True/False)
+
+    ورودی: channel؛ خروجی: bool.
+    """
     return channel in AUTO_CHANNELS
 
 
 def is_manual(channel: str) -> bool:
+    """بررسیِ اینکه «manual» (خروجی True/False)
+
+    ورودی: channel؛ خروجی: bool.
+    """
     return channel in MANUAL_CHANNELS

@@ -1,4 +1,6 @@
-"""Persian-aware helpers for matching: names, distances, small text cleaners. Pure functions (no I/O, no database)."""
+"""ابزارهای آشنا با فارسی برای تطبیق: نام‌ها، فاصله‌ها و پاک‌سازی‌های کوچکِ متن (توابعِ خالص).
+
+Persian-aware helpers for matching: names, distances, small text cleaners. Pure functions (no I/O, no database)."""
 from __future__ import annotations
 
 import math
@@ -57,6 +59,12 @@ def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 
 
 def valid_geo(lat, lon) -> bool:
+    """تابعِ «valid geo»
+
+    ورودی: lat, lon؛ خروجی: bool.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/crawler/engine/candidates.py,
+    growth_engine/crawler/engine/place.py, growth_engine/crawler/engine/finalize.py (+1)؛ آزمون‌ها.
+    """
     try:
         return lat is not None and lon is not None and -90 <= float(lat) <= 90 and -180 <= float(lon) <= 180 and not (float(lat) == 0 and float(lon) == 0)
     except (TypeError, ValueError):
@@ -126,6 +134,10 @@ def exclude_hits(text: str, words) -> list[str]:
 
 
 def clip(text: str, n: int) -> str:
+    """تابعِ «clip»
+
+    ورودی: text, n؛ خروجی: str.
+    """
     text = nz.normalize_text(text or "")
     return text if len(text) <= n else text[: n - 1].rstrip() + "…"
 

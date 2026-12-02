@@ -22,6 +22,11 @@ class UrlRefused(ValueError):
 
 
 def _is_public(ip: str) -> bool:
+    """بررسیِ اینکه «public» (خروجی True/False)
+
+    ورودی: ip؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: resolve_public.
+    """
     try:
         addr = ipaddress.ip_address(ip.split("%")[0])
     except ValueError:

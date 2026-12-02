@@ -16,12 +16,23 @@ class DomainError(ValueError):
 
 
 def registrable(name):
+    """تابعِ «registrable»
+
+    ورودی: name؛ خروجی: '.'.join(…).
+    فراخوانی‌شده از: همین فایل: is_apex, check_allowed, records_for.
+    """
     parts = name.split('.')
     k = 3 if len(parts) >= 3 and '.'.join(parts[-2:]) in TWO_LEVEL else 2
     return '.'.join(parts[-k:])
 
 
 def is_apex(name):
+    """بررسیِ اینکه «apex» (خروجی True/False)
+
+    ورودی: name؛ خروجی: bool.
+    فراخوانی می‌کند: registrable.
+    فراخوانی‌شده از: همین فایل: names_for, records_for.
+    """
     return registrable(name) == name
 
 
@@ -65,6 +76,12 @@ def check_allowed(name, key):
 
 
 def names_for(name):
+    """تابعِ «names for»
+
+    ورودی: name؛ خروجی: list.
+    فراخوانی می‌کند: is_apex.
+    فراخوانی‌شده از: همین فایل: check_dns؛ آزمون‌ها.
+    """
     return [name, 'www.' + name] if is_apex(name) else [name]
 
 
@@ -78,6 +95,11 @@ def records_for(name):
 
 
 def instruction(name):
+    """تابعِ «instruction»
+
+    ورودی: name؛ خروجی: lines.
+    فراخوانی می‌کند: records_for.
+    """
     rows = records_for(name)
     lines = ['وارد پنلِ جایی شو که دامنه‌ات را از آن خریده‌ای (مثلاً نیک ایران، ایران‌سرور یا پارس‌پک) و بخشِ «مدیریتِ DNS» را باز کن.',
              'این %s را اضافه کن:' % ('دو رکورد' if len(rows) == 2 else 'رکورد')]

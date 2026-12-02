@@ -1,4 +1,6 @@
-"""Field-level provenance helpers.
+"""کمک‌های ثبتِ منشأِ هر فیلد (provenance).
+
+Field-level provenance helpers.
 
 A *source ref* is a short string saying where a value came from:
 
@@ -19,19 +21,37 @@ MANUAL = "manual"
 
 
 def csv_ref(file_name: str, row_number: int) -> str:
+    """تابعِ «csv ref»
+
+    ورودی: file_name, row_number؛ خروجی: str.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/discovery/services/csv_import.py.
+    """
     safe = re.sub(r"[:\x00-\x1f]", "_", file_name or "file.csv").strip()[:120] or "file.csv"
     return f"csv:{safe}:{row_number}"
 
 
 def extract_ref(run_id: int) -> str:
+    """استخراجِ «ref»
+
+    ورودی: run_id؛ خروجی: str.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/extraction/services/apply.py.
+    """
     return f"extract:{run_id}"
 
 
 def osm_ref(osm_type: str, osm_id) -> str:
+    """تابعِ «osm ref»
+
+    ورودی: osm_type, osm_id؛ خروجی: str.
+    """
     return f"osm:{osm_type}/{osm_id}"
 
 
 def search_ref(provider: str, host: str) -> str:
+    """جست‌وجوی «ref»
+
+    ورودی: provider, host؛ خروجی: str.
+    """
     return f"search:{provider}:{(host or '')[:150]}"
 
 

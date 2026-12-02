@@ -1,4 +1,7 @@
-"""Outreach endpoints (``/api/v1/growth/outreach/...``). Views read the request, call a service, shape the answer."""
+"""APIهای ارتباط‌گیری (/api/v1/growth/outreach/…): view درخواست را می‌خواند، سرویس را صدا می‌زند و
+پاسخ را شکل می‌دهد.
+
+Outreach endpoints (``/api/v1/growth/outreach/...``). Views read the request, call a service, shape the answer."""
 from __future__ import annotations
 
 import logging
@@ -45,6 +48,10 @@ logger = logging.getLogger(__name__)
 
 
 class GrowthView(APIView):
+    """ViewSet/APIِ «GrowthView»
+
+    permission_classes = [IsGrowthStaff].
+    """
     permission_classes = [IsGrowthStaff]
 
 
@@ -52,21 +59,39 @@ class ThrottledPost(GrowthView):
     """Views whose POST starts real work share the bulk throttle."""
 
     def get_throttles(self):
+        """دریافتِ «throttles»
+
+        خروجی: مقدار.
+        """
         throttles = super().get_throttles()
         return throttles + [GrowthBulkThrottle()] if self.request.method == "POST" else throttles
 
 
 def _problem(exc: campaigns.CampaignError | ValidationFailed) -> Response:
+    """تابعِ «problem»
+
+    ورودی: exc؛ خروجی: Response.
+    """
     if isinstance(exc, campaigns.CampaignError):
         return validation_response(ValidationFailed([{"field": "campaign", "code": exc.code, "message": exc.message}]))
     return validation_response(exc)
 
 
 def _campaign_or_404(pk: int) -> Campaign:
+    """تابعِ «campaign or 404»
+
+    ورودی: pk؛ خروجی: Campaign.
+    مدل‌ها ⇐ خواندن: Campaign.
+    """
     return get_object_or_404(Campaign.objects.select_related("template", "created_by"), pk=pk)
 
 
 def _item_queryset():
+    """تابعِ «item queryset»
+
+    خروجی: select_related(…).
+    مدل‌ها ⇐ خواندن: OutreachItem.
+    """
     return OutreachItem.objects.select_related("lead", "campaign", "campaign__template", "approved_record", "approved_record__approved_by", "attempt")
 
 
@@ -74,12 +99,33 @@ def _item_queryset():
 
 
 class PlaceholdersView(GrowthView):
+    """ViewSet/APIِ «PlaceholdersView»
+
+    متدها: get.
+    مسیر: GET /api/v1/growth/outreach/placeholders/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/outreach/placeholders/.
+        ورودی: request؛ خروجی: Response(…).
+        """
         return Response([{"key": k, "label": label, "example_source": source} for k, label, source in rendering.PLACEHOLDERS])
 
 
 class TemplateListView(GrowthView):
+    """ViewSet/APIِ «TemplateListView»
+
+    متدها: get, post.
+    مسیر: GET / POST /api/v1/growth/outreach/templates/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/outreach/templates/.
+        ورودی: request؛ خروجی: get_paginated_response(…).
+        مدل‌ها ⇐ خواندن: MessageTemplate.
+        """
         queryset = MessageTemplate.objects.select_related("created_by").annotate(n_campaigns=Count("campaigns")).order_by("-id")
         if request.query_params.get("active") == "1":
             queryset = queryset.filter(is_active=True)
@@ -88,6 +134,11 @@ class TemplateListView(GrowthView):
         return paginator.get_paginated_response([template_json(t, t.n_campaigns) for t in page])
 
     def post(self, request):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/growth/outreach/templates/.
+        ورودی: request؛ خروجی: Response(…) | validation_response(…).
+        """
         serializer = TemplateInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
@@ -98,10 +149,26 @@ class TemplateListView(GrowthView):
 
 
 class TemplateDetailView(GrowthView):
+    """ViewSet/APIِ «TemplateDetailView»
+
+    متدها: get, patch, delete.
+    مسیر: DELETE / GET / PATCH /api/v1/growth/outreach/templates/<int:pk>/.
+    """
     def get(self, request, pk):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/outreach/templates/<int:pk>/.
+        ورودی: request, pk؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: MessageTemplate.
+        """
         return Response(template_json(get_object_or_404(MessageTemplate.objects.select_related("created_by"), pk=pk)))
 
     def patch(self, request, pk):
+        """پاسخ به درخواستِ PATCH
+
+        مسیر: PATCH /api/v1/growth/outreach/templates/<int:pk>/.
+        ورودی: request, pk؛ خروجی: Response(…) | validation_response(…).
+        """
         template = get_object_or_404(MessageTemplate, pk=pk)
         serializer = TemplateInputSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
@@ -112,6 +179,11 @@ class TemplateDetailView(GrowthView):
         return Response(template_json(template))
 
     def delete(self, request, pk):
+        """پاسخ به درخواستِ DELETE
+
+        مسیر: DELETE /api/v1/growth/outreach/templates/<int:pk>/.
+        ورودی: request, pk؛ خروجی: Response(…) | validation_response(…).
+        """
         template = get_object_or_404(MessageTemplate, pk=pk)
         try:
             templates.delete(template)
@@ -121,7 +193,17 @@ class TemplateDetailView(GrowthView):
 
 
 class TemplatePreviewView(GrowthView):
+    """ViewSet/APIِ «TemplatePreviewView»
+
+    متدها: post.
+    مسیر: POST /api/v1/growth/outreach/templates/preview/.
+    """
     def post(self, request):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/growth/outreach/templates/preview/.
+        ورودی: request؛ خروجی: Response(…).
+        """
         serializer = PreviewSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
@@ -133,7 +215,18 @@ class TemplatePreviewView(GrowthView):
 
 
 class CampaignListView(GrowthView):
+    """ViewSet/APIِ «CampaignListView»
+
+    متدها: get, post.
+    مسیر: GET / POST /api/v1/growth/outreach/campaigns/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/outreach/campaigns/.
+        ورودی: request؛ خروجی: get_paginated_response(…).
+        مدل‌ها ⇐ خواندن: Campaign.
+        """
         queryset = Campaign.objects.select_related("template", "created_by")
         wanted = [s for s in (request.query_params.get("status") or "").split(",") if s]
         if wanted:
@@ -144,6 +237,13 @@ class CampaignListView(GrowthView):
         return paginator.get_paginated_response([campaign_json(c, counted[c.pk]) for c in page])
 
     def post(self, request):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/growth/outreach/campaigns/.
+        ورودی: request؛ خروجی: Response(…) | _problem(…) | validation_response(…).
+        مدل‌ها ⇐ خواندن: MessageTemplate.
+        فراخوانی می‌کند: _problem.
+        """
         serializer = CampaignCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
@@ -163,11 +263,29 @@ class CampaignListView(GrowthView):
 
 
 class CampaignDetailView(GrowthView):
+    """ViewSet/APIِ «CampaignDetailView»
+
+    متدها: get, patch.
+    مسیر: GET / PATCH /api/v1/growth/outreach/campaigns/<int:pk>/.
+    """
     def get(self, request, pk):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/outreach/campaigns/<int:pk>/.
+        ورودی: request, pk؛ خروجی: Response(…).
+        فراخوانی می‌کند: _campaign_or_404.
+        """
         campaign = _campaign_or_404(pk)
         return Response(campaign_json(campaign, campaigns.counts([campaign.pk])[campaign.pk]))
 
     def patch(self, request, pk):
+        """پاسخ به درخواستِ PATCH
+
+        مسیر: PATCH /api/v1/growth/outreach/campaigns/<int:pk>/.
+        ورودی: request, pk؛ خروجی: Response(…) | validation_response(…).
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: _campaign_or_404.
+        """
         campaign = _campaign_or_404(pk)
         serializer = CampaignPatchSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -180,7 +298,18 @@ class CampaignDetailView(GrowthView):
 
 
 class AddLeadsView(GrowthView):
+    """ViewSet/APIِ «AddLeadsView»
+
+    متدها: post.
+    مسیر: POST /api/v1/growth/outreach/campaigns/<int:pk>/add-leads/.
+    """
     def post(self, request, pk):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/growth/outreach/campaigns/<int:pk>/add-leads/.
+        ورودی: request, pk؛ خروجی: Response(…) | _problem(…).
+        فراخوانی می‌کند: _campaign_or_404, _problem.
+        """
         campaign = _campaign_or_404(pk)
         serializer = AddLeadsSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -193,7 +322,18 @@ class AddLeadsView(GrowthView):
 
 
 class RemoveItemsView(GrowthView):
+    """ViewSet/APIِ «RemoveItemsView»
+
+    متدها: post.
+    مسیر: POST /api/v1/growth/outreach/campaigns/<int:pk>/remove-items/.
+    """
     def post(self, request, pk):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/growth/outreach/campaigns/<int:pk>/remove-items/.
+        ورودی: request, pk؛ خروجی: Response(…).
+        فراخوانی می‌کند: _campaign_or_404.
+        """
         campaign = _campaign_or_404(pk)
         serializer = ItemIdsSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -201,7 +341,18 @@ class RemoveItemsView(GrowthView):
 
 
 class PrepareView(ThrottledPost):
+    """ViewSet/APIِ «PrepareView»
+
+    متدها: post.
+    مسیر: POST /api/v1/growth/outreach/campaigns/<int:pk>/prepare/.
+    """
     def post(self, request, pk):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/growth/outreach/campaigns/<int:pk>/prepare/.
+        ورودی: request, pk؛ خروجی: Response(…) | _problem(…).
+        فراخوانی می‌کند: _campaign_or_404, _problem.
+        """
         campaign = _campaign_or_404(pk)
         try:
             job = preparing.create_prepare_job(campaign, request.user)
@@ -213,7 +364,18 @@ class PrepareView(ThrottledPost):
 
 
 class ApproveView(ThrottledPost):
+    """ViewSet/APIِ «ApproveView»
+
+    متدها: post.
+    مسیر: POST /api/v1/growth/outreach/campaigns/<int:pk>/approve/.
+    """
     def post(self, request, pk):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/growth/outreach/campaigns/<int:pk>/approve/.
+        ورودی: request, pk؛ خروجی: Response(…) | validation_response(…).
+        فراخوانی می‌کند: _campaign_or_404.
+        """
         campaign = _campaign_or_404(pk)
         serializer = ItemIdsSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -224,7 +386,18 @@ class ApproveView(ThrottledPost):
 
 
 class RevokeView(GrowthView):
+    """ViewSet/APIِ «RevokeView»
+
+    متدها: post.
+    مسیر: POST /api/v1/growth/outreach/campaigns/<int:pk>/revoke/.
+    """
     def post(self, request, pk):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/growth/outreach/campaigns/<int:pk>/revoke/.
+        ورودی: request, pk؛ خروجی: Response(…).
+        فراخوانی می‌کند: _campaign_or_404.
+        """
         campaign = _campaign_or_404(pk)
         serializer = ItemIdsSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -232,7 +405,18 @@ class RevokeView(GrowthView):
 
 
 class StartView(ThrottledPost):
+    """ViewSet/APIِ «StartView»
+
+    متدها: post.
+    مسیر: POST /api/v1/growth/outreach/campaigns/<int:pk>/start/.
+    """
     def post(self, request, pk):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/growth/outreach/campaigns/<int:pk>/start/.
+        ورودی: request, pk؛ خروجی: Response(…) | _problem(…).
+        فراخوانی می‌کند: _campaign_or_404, _problem.
+        """
         campaign = _campaign_or_404(pk)
         try:
             campaign, job, created = campaigns.start(campaign, request.user)
@@ -246,7 +430,18 @@ class StartView(ThrottledPost):
 
 
 class PauseView(GrowthView):
+    """ViewSet/APIِ «PauseView»
+
+    متدها: post.
+    مسیر: POST /api/v1/growth/outreach/campaigns/<int:pk>/pause/.
+    """
     def post(self, request, pk):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/growth/outreach/campaigns/<int:pk>/pause/.
+        ورودی: request, pk؛ خروجی: Response(…) | _problem(…).
+        فراخوانی می‌کند: _campaign_or_404, _problem.
+        """
         campaign = _campaign_or_404(pk)
         try:
             campaign = campaigns.pause(campaign, request.user)
@@ -256,7 +451,18 @@ class PauseView(GrowthView):
 
 
 class CancelView(GrowthView):
+    """ViewSet/APIِ «CancelView»
+
+    متدها: post.
+    مسیر: POST /api/v1/growth/outreach/campaigns/<int:pk>/cancel/.
+    """
     def post(self, request, pk):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/growth/outreach/campaigns/<int:pk>/cancel/.
+        ورودی: request, pk؛ خروجی: Response(…) | _problem(…).
+        فراخوانی می‌کند: _campaign_or_404, _problem.
+        """
         campaign = _campaign_or_404(pk)
         try:
             campaign = campaigns.cancel(campaign, request.user)
@@ -269,6 +475,12 @@ class StatusView(GrowthView):
     """Everything the campaign page polls: counters, the latest job, today's allowance, readiness."""
 
     def get(self, request, pk):
+        """وضعیتِ یک کمپین: شمارنده‌های هر مرحله و آخرین کارِ ارسال.
+
+        مسیر: GET /api/v1/growth/outreach/campaigns/<int:pk>/status/.
+        ورودی: request, pk؛ خروجی: Response(…).
+        فراخوانی می‌کند: _campaign_or_404.
+        """
         campaign = _campaign_or_404(pk)
         sms_channel.reconcile(campaign.pk)  # what the phone has sent / failed since the last look
         settings_obj = GrowthSettings.load()
@@ -296,7 +508,18 @@ class StatusView(GrowthView):
 
 
 class ItemListView(GrowthView):
+    """ViewSet/APIِ «ItemListView»
+
+    متدها: get.
+    مسیر: GET /api/v1/growth/outreach/campaigns/<int:pk>/items/.
+    """
     def get(self, request, pk):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/outreach/campaigns/<int:pk>/items/.
+        ورودی: request, pk؛ خروجی: get_paginated_response(…).
+        فراخوانی می‌کند: _campaign_or_404, _item_queryset.
+        """
         campaign = _campaign_or_404(pk)
         sms_channel.reconcile(campaign.pk)
         queryset = _item_queryset().filter(campaign=campaign)
@@ -317,10 +540,27 @@ class ItemListView(GrowthView):
 
 
 class ItemDetailView(GrowthView):
+    """ViewSet/APIِ «ItemDetailView»
+
+    متدها: get, patch.
+    مسیر: GET / PATCH /api/v1/growth/outreach/campaigns/<int:pk>/items/<int:item_id>/.
+    """
     def get(self, request, pk, item_id):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/outreach/campaigns/<int:pk>/items/<int:item_id>/.
+        ورودی: request, pk, item_id؛ خروجی: Response(…).
+        فراخوانی می‌کند: _item_queryset.
+        """
         return Response(item_json(get_object_or_404(_item_queryset(), pk=item_id, campaign_id=pk)))
 
     def patch(self, request, pk, item_id):
+        """پاسخ به درخواستِ PATCH
+
+        مسیر: PATCH /api/v1/growth/outreach/campaigns/<int:pk>/items/<int:item_id>/.
+        ورودی: request, pk, item_id؛ خروجی: Response(…) | validation_response(…).
+        فراخوانی می‌کند: _item_queryset.
+        """
         item = get_object_or_404(_item_queryset(), pk=item_id, campaign_id=pk)
         serializer = ItemPatchSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
@@ -333,7 +573,18 @@ class ItemDetailView(GrowthView):
 
 
 class ItemRerenderView(GrowthView):
+    """ViewSet/APIِ «ItemRerenderView»
+
+    متدها: post.
+    مسیر: POST /api/v1/growth/outreach/campaigns/<int:pk>/items/<int:item_id>/rerender/.
+    """
     def post(self, request, pk, item_id):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/growth/outreach/campaigns/<int:pk>/items/<int:item_id>/rerender/.
+        ورودی: request, pk, item_id؛ خروجی: Response(…) | validation_response(…).
+        فراخوانی می‌کند: _item_queryset.
+        """
         item = get_object_or_404(_item_queryset(), pk=item_id, campaign_id=pk)
         try:
             items.rerender_item(item, request.user)
@@ -343,7 +594,18 @@ class ItemRerenderView(GrowthView):
 
 
 class ItemOutcomeView(GrowthView):
+    """ViewSet/APIِ «ItemOutcomeView»
+
+    متدها: post.
+    مسیر: POST /api/v1/growth/outreach/campaigns/<int:pk>/items/<int:item_id>/outcome/.
+    """
     def post(self, request, pk, item_id):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/growth/outreach/campaigns/<int:pk>/items/<int:item_id>/outcome/.
+        ورودی: request, pk, item_id؛ خروجی: Response(…) | validation_response(…).
+        فراخوانی می‌کند: _item_queryset.
+        """
         item = get_object_or_404(_item_queryset(), pk=item_id, campaign_id=pk)
         serializer = OutcomeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -359,17 +621,47 @@ class ItemOutcomeView(GrowthView):
 
 
 class JobDetailView(GrowthView):
+    """ViewSet/APIِ «JobDetailView»
+
+    متدها: get.
+    مسیر: GET /api/v1/growth/outreach/jobs/<int:pk>/.
+    """
     def get(self, request, pk):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/outreach/jobs/<int:pk>/.
+        ورودی: request, pk؛ خروجی: Response(…).
+        """
         return Response(job_json(get_object_or_404(OutreachJob, pk=pk)))
 
 
 class JobCancelView(GrowthView):
+    """ViewSet/APIِ «JobCancelView»
+
+    متدها: post.
+    مسیر: POST /api/v1/growth/outreach/jobs/<int:pk>/cancel/.
+    """
     def post(self, request, pk):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/growth/outreach/jobs/<int:pk>/cancel/.
+        ورودی: request, pk؛ خروجی: Response(…).
+        """
         return Response(job_json(sending.request_cancel(get_object_or_404(OutreachJob, pk=pk))))
 
 
 class JobResumeView(GrowthView):
+    """ViewSet/APIِ «JobResumeView»
+
+    متدها: post.
+    مسیر: POST /api/v1/growth/outreach/jobs/<int:pk>/resume/.
+    """
     def post(self, request, pk):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/growth/outreach/jobs/<int:pk>/resume/.
+        ورودی: request, pk؛ خروجی: Response(…) | validation_response(…).
+        """
         job = get_object_or_404(OutreachJob, pk=pk)
         if not sending.prepare_resume(job):
             return validation_response(
@@ -387,11 +679,26 @@ class ChannelListView(GrowthView):
     """GET - every channel in priority order: on / off, readiness, caps, spacing, default template, which secrets are SET."""
 
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/outreach/channels/.
+        ورودی: request؛ خروجی: Response(…).
+        """
         return Response({"channels": channel_config.snapshot_all()})
 
 
 class ChannelReorderView(GrowthView):
+    """ViewSet/APIِ «ChannelReorderView»
+
+    متدها: post.
+    مسیر: POST /api/v1/growth/outreach/channels/reorder/.
+    """
     def post(self, request):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/growth/outreach/channels/reorder/.
+        ورودی: request؛ خروجی: Response(…) | validation_response(…).
+        """
         serializer = ChannelReorderSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
@@ -402,7 +709,17 @@ class ChannelReorderView(GrowthView):
 
 
 class ChannelDetailView(GrowthView):
+    """ViewSet/APIِ «ChannelDetailView»
+
+    متدها: get, patch.
+    مسیر: GET / PATCH /api/v1/growth/outreach/channels/<str:key>/.
+    """
     def get(self, request, key):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/growth/outreach/channels/<str:key>/.
+        ورودی: request, key؛ خروجی: Response(…).
+        """
         try:
             channel_config.spec_or_404(key)
         except channel_config.UnknownChannel:
@@ -410,6 +727,11 @@ class ChannelDetailView(GrowthView):
         return Response(channel_config.snapshot(key))
 
     def patch(self, request, key):
+        """پاسخ به درخواستِ PATCH
+
+        مسیر: PATCH /api/v1/growth/outreach/channels/<str:key>/.
+        ورودی: request, key؛ خروجی: Response(…) | validation_response(…).
+        """
         try:
             channel_config.spec_or_404(key)
         except channel_config.UnknownChannel:
@@ -427,5 +749,10 @@ class EmailVerifyView(ThrottledPost):
     """POST - open a session on the mail server and log in. Sends NOTHING."""
 
     def post(self, request):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/growth/outreach/channels/email/verify/.
+        ورودی: request؛ خروجی: Response(…).
+        """
         ok, message = email_channel.verify()
         return Response({"ok": ok, "message": message})

@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Photo background matting on the node: u2netp, IS-Net general and BiRefNet-lite (ONNX) -> a cut-out PNG with alpha + a mask
+"""جداسازیِ پس‌زمینهٔ عکس روی نود (u2netp، IS-Net، BiRefNet-lite با ONNX) ⇐ PNG برش‌خورده با آلفا و
+ماسک.
+
+Photo background matting on the node: u2netp, IS-Net general and BiRefNet-lite (ONNX) -> a cut-out PNG with alpha + a mask
 (agent 2.7).
 
 Three ways to cut the subject out of a photo, all of them running ONLY on this computer (the processing node), never on the
@@ -98,12 +101,20 @@ class Unavailable(Exception):
 
 
 def enabled():
+    """تابعِ «enabled»
+
+    خروجی: bool.
+    """
     return (os.environ.get("NM_MATTING") or "1").strip().lower() not in ("0", "off", "no", "false")
 
 
 # ───────────────────────────────────────────── where the files are / what is installed
 
 def model_file(data_root, key):
+    """تابعِ «model file»
+
+    ورودی: data_root, key؛ خروجی: os.path.join(…).
+    """
     return os.path.join(data_root, *MODELS[key]["rel"])
 
 
@@ -211,6 +222,10 @@ def runtime(agent=None, wait=False):
         running = t is not None and t.is_alive()
 
     def work():
+        """تابعِ «work»
+
+        فراخوانی می‌کند: find_python.
+        """
         py, info = find_python(agent)
         if py:
             val = {"ok": True, "providers": [p.replace("ExecutionProvider", "") for p in info.get("providers") or []],
@@ -286,6 +301,11 @@ def caps(agent=None):
 # ───────────────────────────────────────────── the job
 
 def _json_line(line, tag):
+    """تابعِ «json line»
+
+    ورودی: line, tag؛ خروجی: None | json.loads(…).
+    فراخوانی‌شده از: همین فایل: run.
+    """
     if line.startswith(tag + " "):
         try:
             return json.loads(line[len(tag) + 1:])
@@ -332,6 +352,10 @@ def run(job, agent):
     state = {"result": None, "phase": ""}
 
     def read():
+        """خواندن (متدِ «read»)
+
+        فراخوانی می‌کند: _json_line.
+        """
         for raw in proc.stdout:
             line = raw.decode("utf-8", "replace").strip()
             r = _json_line(line, "RESULT")
@@ -390,6 +414,11 @@ class Matter:
     """One model session. `predict(rgb)` takes an RGB uint8 array (H, W, 3) and returns the alpha as a float32 array (H, W) in [0, 1]."""
 
     def __init__(self, key, model_file_path, provider="auto", threads=0):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: key, model_file_path, provider='auto', threads=0.
+        فراخوانی می‌کند: self._open.
+        """
         import numpy as np
         import onnxruntime as ort
 
@@ -407,6 +436,11 @@ class Matter:
         self.input_name = inp.name
 
     def _open(self, path, wanted):
+        """بازکردن (متدِ «open»)
+
+        ورودی: path, wanted؛ خروجی: ort.InferenceSession(…).
+        فراخوانی‌شده از: متدهای همین کلاس: __init__, predict.
+        """
         ort = self.ort
         opts = ort.SessionOptions()
         opts.log_severity_level = 3
@@ -426,6 +460,12 @@ class Matter:
 
     # -- picture helpers (Pillow first, OpenCV when Pillow is not there)
     def _resize(self, arr, w, h, smooth_up=False):
+        """تغییرِ اندازه (متدِ «resize») — یادداشتِ کد: -- picture helpers (Pillow first, OpenCV when
+        Pillow is not there)
+
+        ورودی: arr, w, h, smooth_up=False؛ خروجی: cv2.resize(…) | np.asarray(…).
+        فراخوانی‌شده از: متدهای همین کلاس: _feed, predict.
+        """
         np = self.np
         try:
             from PIL import Image
@@ -438,6 +478,12 @@ class Matter:
             return cv2.resize(arr, (w, h), interpolation=interp)
 
     def _feed(self, rgb):
+        """تابعِ «feed»
+
+        ورودی: rgb؛ خروجی: dict.
+        فراخوانی می‌کند: self._resize.
+        فراخوانی‌شده از: متدهای همین کلاس: predict.
+        """
         np, spec = self.np, self.spec
         small = self._resize(rgb, self.side, self.side)
         a = np.asarray(small, dtype=np.float32)
@@ -446,6 +492,11 @@ class Matter:
         return {self.input_name: np.ascontiguousarray(a.transpose(2, 0, 1)[None], dtype=np.float32)}
 
     def _post(self, out):
+        """ارسال (متدِ «post»)
+
+        ورودی: out؛ خروجی: np.clip(…).
+        فراخوانی‌شده از: متدهای همین کلاس: predict.
+        """
         np = self.np
         p = np.asarray(out[0], dtype=np.float32)
         p = p[0, 0] if p.ndim == 4 else (p[0] if p.ndim == 3 else p)
@@ -458,6 +509,11 @@ class Matter:
         return np.clip(p, 0.0, 1.0)
 
     def predict(self, rgb):
+        """پیش‌بینی (متدِ «predict»)
+
+        ورودی: rgb؛ خروجی: mask.
+        فراخوانی می‌کند: self._feed, self._post, self._open, self._resize.
+        """
         np = self.np
         h, w = rgb.shape[:2]
         feed = self._feed(rgb)
@@ -491,6 +547,11 @@ def _read_rgb(path):
 
 
 def _feather(alpha, radius):
+    """تابعِ «feather»
+
+    ورودی: alpha, radius؛ خروجی: cv2.GaussianBlur(…) | مقدار | alpha.
+    فراخوانی‌شده از: همین فایل: cut.
+    """
     if radius <= 0:
         return alpha
     try:
@@ -505,6 +566,13 @@ def _feather(alpha, radius):
 
 
 def _write_png(path, arr):
+    """نوشتنِ «png»
+
+    ورودی: path, arr.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    خطا: RuntimeError.
+    فراخوانی‌شده از: همین فایل: _cli_run, _bench_one.
+    """
     try:
         from PIL import Image
         Image.fromarray(arr).save(path, "PNG", compress_level=3)
@@ -542,6 +610,11 @@ def synthetic_photo(w=1024, h=768):
 
 
 def _data_root():
+    """تابعِ «data root»
+
+    خروجی: os.environ.get(…) | os.path.join(…) | nm_data.data_root(…).
+    فراخوانی‌شده از: همین فایل: _cli_status, _cli_test, _cli_bench.
+    """
     try:
         import nm_data
         return nm_data.data_root(HERE)
@@ -550,7 +623,14 @@ def _data_root():
 
 
 def _cli_status(args):
+    """وضعیتِ «cli»
+
+    ورودی: args؛ خروجی: int.
+    فراخوانی می‌کند: find_python, model_states, _data_root.
+    فراخوانی‌شده از: همین فایل: main.
+    """
     class A:     # a tiny stand-in for the agent: only DATA is needed for the status
+        """کلاسِ «A» — یادداشتِ کد: a tiny stand-in for the agent: only DATA is needed for the status"""
         DATA = args.data_root or _data_root()
         DOWNLOADS = None
     py, info = find_python(A)
@@ -566,6 +646,7 @@ def _cli_status(args):
 def _cli_test(args):
     """Re-runs `bench` inside the Python that has onnxruntime (the agent's own usually does not)."""
     class A:
+        """کلاسِ «A»"""
         DATA = args.data_root or _data_root()
         DOWNLOADS = None
     py, info = find_python(A)
@@ -579,6 +660,13 @@ def _cli_test(args):
 
 
 def _cli_run(args):
+    """اجرایِ «cli»
+
+    ورودی: args؛ خروجی: int.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: _read_rgb, cut, _write_png.
+    فراخوانی‌شده از: همین فایل: main.
+    """
     rgb = _read_rgb(args.image)
     t0 = time.time()
     print("PHASE loading %s" % args.model, flush=True)
@@ -595,6 +683,14 @@ def _cli_run(args):
 
 
 def _bench_one(key, path, provider, runs, out_dir=None):
+    """سرعتِ یک مدل را روی یک تصویر چند بار می‌سنجد و خلاصه را برمی‌گرداند.
+
+    ورودی: key, path, provider, runs, out_dir=None؛ خروجی: dict(model, device, load_s, run_s, runs,
+    image, subject_mask…).
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: synthetic_photo, cut, _write_png.
+    فراخوانی‌شده از: همین فایل: _cli_bench.
+    """
     import numpy as np
     rgb = synthetic_photo()
     t0 = time.time()
@@ -619,6 +715,12 @@ def _bench_one(key, path, provider, runs, out_dir=None):
 
 
 def _cli_bench(args):
+    """زیرفرمانِ bench: مدل‌ها را می‌سنجد و نتیجه را چاپ می‌کند.
+
+    ورودی: args؛ خروجی: int.
+    فراخوانی می‌کند: _data_root, model_file, _bench_one.
+    فراخوانی‌شده از: همین فایل: main.
+    """
     root = args.data_root or _data_root()
     keys = ORDER if args.model in ("all", "", None) else (args.model,)
     results = []
@@ -648,6 +750,11 @@ def _cli_bench(args):
 
 
 def main(argv=None):
+    """خطِ فرمانِ جداسازیِ پس‌زمینهٔ عکس (status/test/bench/run)؛ کدِ خروج.
+
+    ورودی: argv=None؛ خروجی: int | _cli_run(…) | _cli_bench(…).
+    فراخوانی می‌کند: _cli_status, _cli_test, _cli_bench, _cli_run.
+    """
     import argparse
     ap = argparse.ArgumentParser(description="Photo background matting on the node")
     sub = ap.add_subparsers(dest="cmd")

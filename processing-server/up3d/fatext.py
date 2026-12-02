@@ -7,6 +7,13 @@ _RAQM = None
 
 
 def _has_raqm():
+    """بررسیِ داشتنِ «raqm» (خروجی True/False)
+
+    خروجی: _RAQM.
+    اثر جانبی: تغییر متغیر سراسری.
+    فراخوانی‌شده از: همین فایل: font, shape, draw_kwargs؛ فایل‌های دیگر: processing/up3d/text3d.py,
+    processing/up3d/screens.py.
+    """
     global _RAQM
     if _RAQM is None:
         try:
@@ -18,6 +25,13 @@ def _has_raqm():
 
 
 def font(size, weight='Bold'):
+    """تابعِ «font»
+
+    ورودی: size, weight='Bold'؛ خروجی: ImageFont.load_default(…) | ImageFont.truetype(…).
+    فراخوانی می‌کند: _has_raqm.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/up3d/text3d.py, processing/up3d/labels.py,
+    processing/up3d/screens.py (+1).
+    """
     from PIL import ImageFont
     for name in ('Vazirmatn-%s.ttf' % weight, 'Vazirmatn-Bold.ttf', 'Vazirmatn-Regular.ttf'):
         p = os.path.join(paths.fonts_dir(), name)
@@ -41,15 +55,32 @@ def shape(text):
 
 
 def draw_kwargs():
+    """ترسیمِ «kwargs»
+
+    خروجی: dict(direction, language).
+    فراخوانی می‌کند: _has_raqm.
+    فراخوانی‌شده از: همین فایل: text_size, draw_centered.
+    """
     return {'direction': 'rtl', 'language': 'fa'} if _has_raqm() else {}
 
 
 def text_size(draw, text, fnt):
+    """تابعِ «text size»
+
+    ورودی: draw, text, fnt؛ خروجی: tuple(3).
+    فراخوانی می‌کند: shape, draw_kwargs.
+    فراخوانی‌شده از: همین فایل: wrap, draw_centered؛ فایل‌های دیگر: processing/up3d/overlays.py.
+    """
     box = draw.textbbox((0, 0), shape(text), font=fnt, **draw_kwargs())
     return box[2] - box[0], box[3] - box[1], box
 
 
 def wrap(draw, text, fnt, max_w):
+    """پوشاندن (متدِ «wrap»)
+
+    ورودی: draw, text, fnt, max_w؛ خروجی: lines.
+    فراخوانی می‌کند: text_size.
+    """
     words = (text or '').split()
     lines, cur = [], ''
     for w in words:
@@ -65,6 +96,12 @@ def wrap(draw, text, fnt, max_w):
 
 
 def draw_centered(draw, text, fnt, cx, top, fill, max_w=None, line_gap=1.25, stroke=0, stroke_fill=None):
+    """ترسیمِ «centered»
+
+    ورودی: draw, text, fnt, cx, top, fill, max_w=None, line_gap=1.25…؛ خروجی: y.
+    فراخوانی می‌کند: wrap, text_size, shape, draw_kwargs.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/up3d/labels.py, processing/up3d/overlays.py.
+    """
     lines = wrap(draw, text, fnt, max_w) if max_w else [text]
     y = top
     for ln in lines:
@@ -76,6 +113,12 @@ def draw_centered(draw, text, fnt, cx, top, fill, max_w=None, line_gap=1.25, str
 
 
 def hex_rgb(h, alpha=255):
+    """تابعِ «hex rgb»
+
+    ورودی: h, alpha=255؛ خروجی: مقدار.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/up3d/labels.py, processing/up3d/screens.py,
+    processing/up3d/overlays.py.
+    """
     h = (h or '#ffffff').lstrip('#')
     if len(h) == 3:
         h = ''.join(c * 2 for c in h)

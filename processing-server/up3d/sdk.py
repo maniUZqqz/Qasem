@@ -21,30 +21,58 @@ from .assets import registry
 
 
 class Scene:
+    """SDKِ ساختِ صحنه: بارگذاری، محیط، نور، بازیگر و محصول.
+
+    متدها: load, environment, lighting, actor, product, at, do, say, voiceover, look (+9).
+    """
     def __init__(self, title='', duration=12.0, aspect='9:16', fps=24, doc=None):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: title='', duration=12.0, aspect='9:16', fps=24, doc=None.
+        """
         self.doc = S.normalize(doc) if doc else S.new_scene(title, duration, aspect, fps)
         self._t = 0.0
         self._cursor = {}
 
     @classmethod
     def load(cls, path):
+        """بارگذاری (متدِ «load»)
+
+        ورودی: path؛ خروجی: cls(…).
+        """
         with open(path, encoding='utf-8') as fh:
             return cls(doc=json.load(fh))
 
     # ── تنظیمِ صحنه
     def environment(self, env_id, **params):
+        """تابعِ «environment»
+
+        ورودی: env_id, **params؛ خروجی: self.
+        """
         self.doc['environment'] = {'id': env_id, 'params': params}
         return self
 
     def lighting(self, light_id, **params):
+        """تابعِ «lighting»
+
+        ورودی: light_id, **params؛ خروجی: self.
+        """
         self.doc['lighting'] = {'id': light_id, 'params': params}
         return self
 
     def actor(self, aid, character, mark='center', **params):
+        """تابعِ «actor»
+
+        ورودی: aid, character, mark='center', **params؛ خروجی: self.
+        """
         self.doc['actors'].append({'id': aid, 'character': character, 'mark': mark, 'params': params})
         return self
 
     def product(self, pid, asset, name='', surface=None, **params):
+        """تابعِ «product»
+
+        ورودی: pid, asset, name='', surface=None, **params؛ خروجی: self.
+        """
         self.doc['products'].append({'id': pid, 'asset': asset, 'name': name, 'surface': surface, 'params': params})
         return self
 
@@ -55,6 +83,10 @@ class Scene:
         return self
 
     def do(self, actor, motion, start=None, duration=None, **params):
+        """انجام (متدِ «do»)
+
+        ورودی: actor, motion, start=None, duration=None, **params؛ خروجی: self.
+        """
         reg = registry()
         m = reg.get('motion', motion)
         st = self._cursor.get(actor, self._t) if start is None else float(start)
@@ -67,6 +99,10 @@ class Scene:
         return self
 
     def say(self, actor, text, start=None, voice=None, style=None):
+        """تابعِ «say»
+
+        ورودی: actor, text, start=None, voice=None, style=None؛ خروجی: self.
+        """
         it = {'actor': actor, 'text': text, 'start': self._t if start is None else float(start)}
         if voice:
             it['voice'] = voice
@@ -76,18 +112,35 @@ class Scene:
         return self
 
     def voiceover(self, text, start=None, voice=None):
+        """تابعِ «voiceover»
+
+        ورودی: text, start=None, voice=None؛ خروجی: self.say(…).
+        فراخوانی می‌کند: self.say.
+        """
         return self.say(None, text, start, voice)
 
     def look(self, actor, target, start, duration):
+        """تابعِ «look»
+
+        ورودی: actor, target, start, duration؛ خروجی: self.
+        """
         self.doc['gaze'].append({'actor': actor, 'target': target, 'start': start, 'duration': duration})
         return self
 
     def expression(self, actor, name, start, duration, intensity=0.7):
+        """تابعِ «expression»
+
+        ورودی: actor, name, start, duration, intensity=0.7؛ خروجی: self.
+        """
         self.doc['expressions'].append({'actor': actor, 'expression': name, 'start': start, 'duration': duration,
                                         'intensity': intensity})
         return self
 
     def shot(self, shot_id, start, duration=None, subject=None, move=None, **params):
+        """تابعِ «shot»
+
+        ورودی: shot_id, start, duration=None, subject=None, move=None, **params؛ خروجی: self.
+        """
         if subject is None:
             subject = self.doc['actors'][0]['id'] if self.doc['actors'] else self.doc['products'][0]['id']
         it = {'shot': shot_id, 'start': float(start), 'subject': subject, 'params': params}
@@ -99,10 +152,18 @@ class Scene:
         return self
 
     def overlay(self, kind, text, start, duration, **kw):
+        """تابعِ «overlay»
+
+        ورودی: kind, text, start, duration, **kw؛ خروجی: self.
+        """
         self.doc['overlays'].append({'type': kind, 'text': text, 'start': start, 'duration': duration, **kw})
         return self
 
     def music(self, music_id_or_path, volume=0.14):
+        """تابعِ «music»
+
+        ورودی: music_id_or_path, volume=0.14؛ خروجی: self.
+        """
         self.doc['audio'].update({'music': music_id_or_path, 'music_volume': volume})
         return self
 
@@ -119,6 +180,11 @@ class Scene:
         return self
 
     def validate(self, repair=False):
+        """اعتبارسنجی (متدِ «validate»)
+
+        ورودی: repair=False؛ خروجی: to_dict(…) | مقدار.
+        فراخوانی می‌کند: self.finalize.
+        """
         from .validate import repair as rp, validate
         self.finalize()
         if repair:
@@ -127,10 +193,21 @@ class Scene:
         return validate(self.doc, registry()).to_dict()
 
     def to_dict(self):
+        """تبدیل به «dict»
+
+        خروجی: self.doc.
+        فراخوانی می‌کند: self.finalize.
+        """
         self.finalize()
         return self.doc
 
     def save(self, path):
+        """ذخیره (متدِ «save»)
+
+        ورودی: path؛ خروجی: path.
+        اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+        فراخوانی می‌کند: self.to_dict.
+        """
         with open(path, 'w', encoding='utf-8') as fh:
             json.dump(self.to_dict(), fh, ensure_ascii=False, indent=1)
         return path

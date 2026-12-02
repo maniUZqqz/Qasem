@@ -1,4 +1,6 @@
-"""Saving what a crawl found, without ever overwriting or stealing.
+"""ذخیرهٔ یافته‌های خزش بی‌آنکه چیزی بازنویسی یا دزدیده شود.
+
+Saving what a crawl found, without ever overwriting or stealing.
 
 Rules (each one is a finding ``reason`` the panel shows):
 
@@ -33,12 +35,17 @@ PROFILE_FIELD_LIMITS = {"address": 400, "language": 8}
 
 @dataclass
 class ApplyResult:
+    """ساختارِ دادهٔ «ApplyResult» (dataclass)"""
     records: list[dict] = field(default_factory=list)
     contacts_added: int = 0
     fields_filled: list[str] = field(default_factory=list)
 
 
 def _record(f: Finding, applied: bool, reason: str) -> dict:
+    """ثبت (متدِ «record»)
+
+    ورودی: f, applied, reason؛ خروجی: dict.
+    """
     return {
         "field": f.field, "value": f.value, "source_url": f.source_url, "evidence": f.evidence,
         "confidence": f.confidence, "applied": applied, "reason": reason,
@@ -46,6 +53,10 @@ def _record(f: Finding, applied: bool, reason: str) -> dict:
 
 
 def _same(a: str, b: str) -> bool:
+    """تابعِ «same»
+
+    ورودی: a, b؛ خروجی: bool.
+    """
     return nz.search_key(a) == nz.search_key(b)
 
 
@@ -102,6 +113,16 @@ def apply_findings(lead: Lead, run, findings: list[Finding], *, actor=None, home
 
 
 def _apply_contact(lead: Lead, f: Finding, ref: str, have: set, primaries: set, prov: dict, lead_changed: list) -> dict:
+    """یک راهِ تماسِ یافت‌شده را روی سرنخ اعمال می‌کند (تکراری‌ها، اولیه‌بودن، منبع) و خلاصهٔ تغییر را
+    برمی‌گرداند.
+
+    ورودی: lead, f, ref, have, primaries, prov, lead_changed؛ خروجی: dict.
+    مدل‌ها ⇐ نوشتن: ContactPoint.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: NormalizationError.
+    فراخوانی می‌کند: _record.
+    فراخوانی‌شده از: همین فایل: apply_findings.
+    """
     kind = f.field
     try:
         if kind == "contact_form":
@@ -134,6 +155,12 @@ def _apply_contact(lead: Lead, f: Finding, ref: str, have: set, primaries: set, 
 
 
 def _fill_lead_field(lead: Lead, f: Finding, ref: str, actor_id, prov: dict, lead_changed: list) -> dict:
+    """پرکردنِ «lead field»
+
+    ورودی: lead, f, ref, actor_id, prov, lead_changed؛ خروجی: dict.
+    فراخوانی می‌کند: _record, _same.
+    فراخوانی‌شده از: همین فایل: apply_findings.
+    """
     name = f.field
     value = nz.normalize_text(f.value, multiline=(name == "description"))[: LEAD_FIELD_LIMITS[name]]
     if not value:
@@ -148,6 +175,12 @@ def _fill_lead_field(lead: Lead, f: Finding, ref: str, actor_id, prov: dict, lea
 
 
 def _fill_profile_field(profile: BusinessProfile, f: Finding, ref: str, actor_id, prov: dict) -> dict:
+    """پرکردنِ «profile field»
+
+    ورودی: profile, f, ref, actor_id, prov؛ خروجی: dict.
+    فراخوانی می‌کند: _record, _same.
+    فراخوانی‌شده از: همین فایل: apply_findings.
+    """
     name = f.field
     value = nz.normalize_text(f.value)[: PROFILE_FIELD_LIMITS[name]]
     if not value:
@@ -161,4 +194,9 @@ def _fill_profile_field(profile: BusinessProfile, f: Finding, ref: str, actor_id
 
 
 def log_run_activity(lead: Lead, run, summary: str, data: dict, actor=None) -> None:
+    """لاگِ «run activity»
+
+    ورودی: lead, run, summary, data, actor=None؛ خروجی: None.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/extraction/services/runner.py؛ آزمون‌ها.
+    """
     history.log_activity(lead, ActivityKind.EXTRACTION, actor=actor, summary=summary, data=data, source_ref=provenance.extract_ref(run.pk))

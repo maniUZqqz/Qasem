@@ -49,37 +49,73 @@ MAX_UNPACKED = 3 * 1024 ** 3
 
 
 class PackError(Exception):
+    """استثناءِ «PackError»"""
     def __init__(self, message, report=None):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: message, report=None.
+        """
         super().__init__(message)
         self.report = report or {}
 
 
 def packs_dir():
+    """تابعِ «packs dir»
+
+    خروجی: d.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی‌شده از: همین فایل: touch_stamp, install_zip, _pack_path, list_packs…؛ فایل‌های دیگر:
+    up3d/panel.py.
+    """
     d = os.path.join(paths.DATA, 'asset-packs')
     os.makedirs(d, exist_ok=True)
     return d
 
 
 def touch_stamp():
+    """به‌روزرسانیِ زمانِ «stamp»
+
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: packs_dir.
+    فراخوانی‌شده از: همین فایل: install_zip, set_enabled, delete.
+    """
     p = os.path.join(packs_dir(), '.stamp')
     with open(p, 'w') as fh:
         fh.write(str(time.time()))
 
 
 def slug(text, fallback='pack'):
+    """تابعِ «slug»
+
+    ورودی: text, fallback='pack'؛ خروجی: مقدار.
+    """
     s = re.sub(r'[^a-z0-9_\-]+', '-', (text or '').strip().lower()).strip('-_')
     return (s or fallback)[:60]
 
 
 def _num(v):
+    """تابعِ «num»
+
+    ورودی: v؛ خروجی: isinstance(…) | bool.
+    """
     return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
 def _vec3(v):
+    """تابعِ «vec 3»
+
+    ورودی: v؛ خروجی: isinstance(…) | bool | all(…).
+    فراخوانی می‌کند: _num.
+    فراخوانی‌شده از: همین فایل: validate_manifest.
+    """
     return isinstance(v, (list, tuple)) and len(v) == 3 and all(_num(x) for x in v)
 
 
 def _file(folder, rel, kind, errors, what='فایل'):
+    """تابعِ «file»
+
+    ورودی: folder, rel, kind, errors, what='فایل'؛ خروجی: rel | None.
+    """
     if not rel or not isinstance(rel, str):
         errors.append('%s تعیین نشده' % what)
         return None
@@ -115,6 +151,11 @@ def bvh_seconds(path):
 
 
 def _duration(v, fallback):
+    """تابعِ «duration»
+
+    ورودی: v, fallback؛ خروجی: out.
+    فراخوانی می‌کند: _num.
+    """
     if _num(v):
         v = {'default': float(v)}
     if not isinstance(v, dict):
@@ -331,6 +372,10 @@ def validate_manifest(data, kind, folder=None, reg=None, folder_name=None):
 # ───────────────────────── zip
 
 def _safe_members(zf):
+    """اعضای بستهٔ ZIP را با سقفِ تعداد/حجم و مسیرِ امن بررسی می‌کند؛ (اعضا، خطاها، حجم) برمی‌گرداند.
+
+    ورودی: zf؛ خروجی: tuple(3).
+    """
     errors = []
     total = 0
     names = []
@@ -469,6 +514,13 @@ def install_zip(zip_path, pack_id=None, name=None, replace=False, dry_run=False,
 # ───────────────────────── فهرست / روشن-خاموش / حذف
 
 def _pack_path(pack_id):
+    """بسته‌بندیِ «path»
+
+    ورودی: pack_id؛ خروجی: p.
+    خطا: PackError.
+    فراخوانی می‌کند: packs_dir.
+    فراخوانی‌شده از: همین فایل: set_enabled, delete.
+    """
     if not pack_id or not ID_RE.match(pack_id) and not re.match(r'^[a-z0-9][a-z0-9_\-]{0,63}$', pack_id):
         raise PackError('شناسهٔ بسته نامعتبر است')
     p = os.path.join(packs_dir(), pack_id)
@@ -478,6 +530,11 @@ def _pack_path(pack_id):
 
 
 def read_info(path):
+    """فراداده‌ی یک بسته (pack.json) را می‌خواند.
+
+    ورودی: path؛ خروجی: info.
+    فراخوانی‌شده از: همین فایل: list_packs, set_enabled؛ فایل‌های دیگر: up3d/panel.py.
+    """
     info = {}
     pj = os.path.join(path, 'pack.json')
     if os.path.isfile(pj):
@@ -501,6 +558,12 @@ def read_info(path):
 
 
 def list_packs(reg=None):
+    """فهرستِ «packs»
+
+    ورودی: reg=None؛ خروجی: out.
+    فراخوانی می‌کند: packs_dir, read_info.
+    فراخوانی‌شده از: فایل‌های دیگر: up3d/panel.py؛ آزمون‌ها.
+    """
     out = []
     base = packs_dir()
     for n in sorted(os.listdir(base)):
@@ -518,6 +581,13 @@ def list_packs(reg=None):
 
 
 def set_enabled(pack_id, enabled):
+    """تنظیمِ «enabled»
+
+    ورودی: pack_id, enabled؛ خروجی: info.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: _pack_path, read_info, touch_stamp.
+    فراخوانی‌شده از: فایل‌های دیگر: up3d/panel.py؛ آزمون‌ها.
+    """
     p = _pack_path(pack_id)
     info = read_info(p)
     info['enabled'] = bool(enabled)
@@ -528,6 +598,12 @@ def set_enabled(pack_id, enabled):
 
 
 def delete(pack_id):
+    """حذف (متدِ «delete»)
+
+    ورودی: pack_id؛ خروجی: bool.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: _pack_path, touch_stamp, packs_dir.
+    """
     p = _pack_path(pack_id)
     trash = os.path.join(packs_dir(), '.deleted-%s-%s' % (pack_id, uuid.uuid4().hex[:6]))
     os.rename(p, trash)

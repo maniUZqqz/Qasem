@@ -1,3 +1,6 @@
+"""مسیرهای URLِ این اپ (به urls اصلی include می‌شود) (اپ «growth_engine/outreach»).
+استفاده‌کننده: از طریقِ include در urlهای بالادستی به مسیرها وصل می‌شود.
+"""
 from django.urls import path
 
 from . import views

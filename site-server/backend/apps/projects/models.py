@@ -20,12 +20,22 @@ from django.utils.text import slugify
 
 
 def _snake(name):
+    """تابعِ «snake»
+
+    ورودی: name؛ خروجی: re.sub('_+', '_', s).strip(…) | str.
+    فراخوانی‌شده از: همین فایل: _camel.
+    """
     s = re.sub(r'[^0-9a-zA-Z]+', '_', (name or '').strip())
     s = re.sub(r'(?<!^)(?=[A-Z])', '_', s).lower()
     return re.sub(r'_+', '_', s).strip('_') or 'item'
 
 
 def _camel(name):
+    """تابعِ «camel»
+
+    ورودی: name؛ خروجی: ''.join(…) | str.
+    فراخوانی می‌کند: _snake.
+    """
     return ''.join(w.capitalize() for w in _snake(name).split('_')) or 'Item'
 
 
@@ -35,6 +45,10 @@ def _lines(text):
 
 
 def _csv(text):
+    """تابعِ «csv»
+
+    ورودی: text؛ خروجی: list.
+    """
     return [x.strip() for x in (text or '').replace('،', ',').split(',') if x.strip()]
 
 
@@ -95,14 +109,21 @@ class Project(models.Model):
                                         verbose_name='آخرین تولید')
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = 'پروژه'
         verbose_name_plural = 'پروژه‌ها'
         ordering = ['-updated_at']
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return self.name
 
     def save(self, *args, **kwargs):
+        """ذخیرهٔ شیء در دیتابیس (با منطقِ اضافه پیش از/پس از ذخیره، در صورتِ وجود)
+
+        ورودی: *args, **kwargs.
+        مدل‌ها ⇐ خواندن: Project.
+        """
         if not self.slug:
             base = slugify(self.name, allow_unicode=False) or 'project'
             s, i = base, 2
@@ -121,30 +142,61 @@ class Project(models.Model):
 
     @property
     def exists_on_disk(self):
+        """ویژگیِ محاسبه‌شدهٔ «exists on disk» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: exists(…).
+        """
         return (self.path / 'manage.py').exists()
 
     @property
     def is_imported(self):
+        """ویژگیِ محاسبه‌شدهٔ «is imported» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: bool.
+        """
         return self.source == self.SOURCE_IMPORTED
 
     @property
     def settings_module_name(self):
+        """ویژگیِ محاسبه‌شدهٔ «settings module name» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: self.settings_module | str.
+        """
         return self.settings_module or 'config.settings'
 
     @property
     def apps_dir_name(self):
+        """ویژگیِ محاسبه‌شدهٔ «apps dir name» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: str.
+        """
         return 'apps' if not self.is_imported else self.apps_dir
 
     @property
     def extra_app_list(self):
+        """ویژگیِ محاسبه‌شدهٔ «extra app list» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: _lines(…).
+        فراخوانی می‌کند: _lines.
+        """
         return _lines(self.extra_apps)
 
     @property
     def extra_requirement_list(self):
+        """ویژگیِ محاسبه‌شدهٔ «extra requirement list» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: _lines(…).
+        فراخوانی می‌کند: _lines.
+        """
         return _lines(self.extra_requirements)
 
     @property
     def allowed_host_list(self):
+        """ویژگیِ محاسبه‌شدهٔ «allowed host list» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: _csv(…) | list.
+        فراخوانی می‌کند: _csv.
+        """
         return _csv(self.allowed_hosts) or ['*']
 
 
@@ -168,15 +220,22 @@ class App(models.Model):
     order = models.PositiveIntegerField(default=100, verbose_name='ترتیب')
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = 'اپ'
         verbose_name_plural = 'اپ‌ها'
         ordering = ['order', 'id']
         unique_together = [('project', 'name')]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return '%s / %s' % (self.project.slug, self.name)
 
     def save(self, *args, **kwargs):
+        """ذخیرهٔ شیء در دیتابیس (با منطقِ اضافه پیش از/پس از ذخیره، در صورتِ وجود)
+
+        ورودی: *args, **kwargs.
+        فراخوانی می‌کند: _snake.
+        """
         if self.managed:
             self.name = _snake(self.name)
         if self.url_prefix:
@@ -199,6 +258,10 @@ class App(models.Model):
 
     @property
     def class_prefix(self):
+        """ویژگیِ محاسبه‌شدهٔ «class prefix» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: ''.join(…) | str.
+        """
         return ''.join(w.capitalize() for w in re.split(r'[_\W]+', self.name) if w) or 'App'
 
     @property
@@ -210,6 +273,10 @@ class App(models.Model):
 
     @property
     def has_urls(self):
+        """ویژگیِ محاسبه‌شدهٔ «has urls» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: self.routes.exists(…) | self.views.exists(…).
+        """
         return self.routes.exists() or self.views.exists()
 
 
@@ -239,28 +306,49 @@ class Model(models.Model):
     order = models.PositiveIntegerField(default=100, verbose_name='ترتیب')
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = 'مدل'
         verbose_name_plural = 'مدل‌ها'
         ordering = ['order', 'id']
         unique_together = [('app', 'name')]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return '%s.%s' % (self.app.name, self.name)
 
     def save(self, *args, **kwargs):
+        """ذخیرهٔ شیء در دیتابیس (با منطقِ اضافه پیش از/پس از ذخیره، در صورتِ وجود)
+
+        ورودی: *args, **kwargs.
+        فراخوانی می‌کند: _camel.
+        """
         self.name = _camel(self.name) if self.managed else self.name
         super().save(*args, **kwargs)
 
     @property
     def table_label(self):
+        """ویژگیِ محاسبه‌شدهٔ «table label» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: self.verbose_name_fa | self.name.
+        """
         return self.verbose_name_fa or self.name
 
     @property
     def snake(self):
+        """ویژگیِ محاسبه‌شدهٔ «snake» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: _snake(…).
+        فراخوانی می‌کند: _snake.
+        """
         return _snake(self.name)
 
     @property
     def ordering_list(self):
+        """ویژگیِ محاسبه‌شدهٔ «ordering list» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: _csv(…).
+        فراخوانی می‌کند: _csv.
+        """
         return _csv(self.ordering)
 
     @property
@@ -346,15 +434,22 @@ class Field(models.Model):
     order = models.PositiveIntegerField(default=100, verbose_name='ترتیب')
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = 'فیلد'
         verbose_name_plural = 'فیلدها'
         ordering = ['order', 'id']
         unique_together = [('model', 'name')]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return '%s.%s' % (self.model.name, self.name)
 
     def save(self, *args, **kwargs):
+        """ذخیرهٔ شیء در دیتابیس (با منطقِ اضافه پیش از/پس از ذخیره، در صورتِ وجود)
+
+        ورودی: *args, **kwargs.
+        فراخوانی می‌کند: _snake.
+        """
         if self.model.managed:
             self.name = _snake(self.name)
         if self.field_type == 'CharField' and not self.max_length:
@@ -367,14 +462,27 @@ class Field(models.Model):
 
     @property
     def is_relational(self):
+        """ویژگیِ محاسبه‌شدهٔ «is relational» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: bool.
+        """
         return self.field_type in self.RELATIONAL
 
     @property
     def is_textual(self):
+        """ویژگیِ محاسبه‌شدهٔ «is textual» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: bool.
+        """
         return self.field_type in self.TEXTUAL
 
     @property
     def choice_pairs(self):
+        """ویژگیِ محاسبه‌شدهٔ «choice pairs» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: out.
+        فراخوانی می‌کند: _lines.
+        """
         out = []
         for line in _lines(self.choices):
             k, _, v = line.partition('=')
@@ -383,6 +491,10 @@ class Field(models.Model):
 
     @property
     def target_label(self):
+        """ویژگیِ محاسبه‌شدهٔ «target label» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: self.related_ref | مقدار.
+        """
         if self.related_model_id:
             return '%s.%s' % (self.related_model.app.name, self.related_model.name)
         return self.related_ref
@@ -428,21 +540,33 @@ class View(models.Model):
     order = models.PositiveIntegerField(default=100, verbose_name='ترتیب')
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = 'ویو'
         verbose_name_plural = 'ویوها'
         ordering = ['order', 'id']
         unique_together = [('app', 'name')]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return '%s.%s' % (self.app.name, self.name)
 
     def save(self, *args, **kwargs):
+        """ذخیرهٔ شیء در دیتابیس (با منطقِ اضافه پیش از/پس از ذخیره، در صورتِ وجود)
+
+        ورودی: *args, **kwargs.
+        فراخوانی می‌کند: _snake.
+        """
         if self.managed:
             self.name = _snake(self.name)
         super().save(*args, **kwargs)
 
     @property
     def class_name(self):
+        """ویژگیِ محاسبه‌شدهٔ «class name» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: c | m.group(…).
+        فراخوانی می‌کند: _camel.
+        """
         if self.kind == 'custom':
             m = re.search(r'^\s*(?:class|def)\s+([A-Za-z_]\w*)', self.custom_code or '', re.M)
             return m.group(1) if m else self.name
@@ -451,6 +575,10 @@ class View(models.Model):
 
     @property
     def is_class_based(self):
+        """ویژگیِ محاسبه‌شدهٔ «is class based» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: bool(…) | bool.
+        """
         if self.kind != 'custom':
             return True
         return bool(re.search(r'^\s*class\s+', self.custom_code or '', re.M))
@@ -462,18 +590,35 @@ class View(models.Model):
 
     @property
     def template_name(self):
+        """ویژگیِ محاسبه‌شدهٔ «template name» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: مقدار.
+        """
         return '%s/%s.html' % (self.app.name, self.name)
 
     @property
     def css_name(self):
+        """ویژگیِ محاسبه‌شدهٔ «css name» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: مقدار.
+        """
         return '%s_%s' % (self.app.name, self.name)
 
     @property
     def field_list(self):
+        """ویژگیِ محاسبه‌شدهٔ «field list» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: _csv(…).
+        فراخوانی می‌کند: _csv.
+        """
         return _csv(self.form_fields)
 
     @property
     def needs_template(self):
+        """ویژگیِ محاسبه‌شدهٔ «needs template» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: bool.
+        """
         return self.kind != 'custom'
 
 
@@ -494,23 +639,37 @@ class Route(models.Model):
     order = models.PositiveIntegerField(default=100, verbose_name='ترتیب')
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = 'نشانی (URL)'
         verbose_name_plural = 'نشانی‌ها (URL)'
         ordering = ['app__order', 'order', 'id']
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return '/%s' % self.full_pattern
 
     @property
     def target(self):
+        """ویژگیِ محاسبه‌شدهٔ «target» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: self.view.view_ref.
+        """
         return self.view.view_ref if self.view_id else (self.view_text or 'views.TODO')
 
     @property
     def full_pattern(self):
+        """ویژگیِ محاسبه‌شدهٔ «full pattern» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: app_…(…).
+        """
         return ((self.app.effective_prefix if self.app_id else '') + (self.pattern or '')).lstrip('/')
 
     @property
     def code(self):
+        """ویژگیِ محاسبه‌شدهٔ «code» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: مقدار.
+        """
         name = ", name='%s'" % self.name if self.name else ''
         return "path('%s', %s%s)," % (self.pattern or '', self.target, name)
 
@@ -521,6 +680,10 @@ class Route(models.Model):
 
     @property
     def root_code(self):
+        """ویژگیِ محاسبه‌شدهٔ «root code» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: مقدار.
+        """
         name = ", name='%s'" % self.name if self.name else ''
         if self.view_id:
             ref = self.view.view_ref.replace('views.', self.root_alias + '.', 1)
@@ -565,34 +728,59 @@ class Page(models.Model):
     order = models.PositiveIntegerField(default=100, verbose_name='ترتیب')
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = 'صفحه'
         verbose_name_plural = 'صفحه‌ها'
         ordering = ['order', 'id']
         unique_together = [('project', 'slug')]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return '%s (%s)' % (self.title, self.slug or '/')
 
     @property
     def is_imported(self):
+        """ویژگیِ محاسبه‌شدهٔ «is imported» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: bool.
+        """
         return self.kind == 'imported'
 
     @property
     def view_name(self):
+        """ویژگیِ محاسبه‌شدهٔ «view name» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: مقدار.
+        فراخوانی می‌کند: _snake.
+        """
         return 'page_%s' % (_snake(self.slug) if self.slug else 'home')
 
     @property
     def template_path(self):
+        """ویژگیِ محاسبه‌شدهٔ «template path» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: مقدار | self.file_path.
+        فراخوانی می‌کند: _snake.
+        """
         if self.file_path:
             return self.file_path
         return 'pages/%s.html' % (_snake(self.slug) if self.slug else 'home')
 
     @property
     def css_name(self):
+        """ویژگیِ محاسبه‌شدهٔ «css name» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: _snake(…).
+        فراخوانی می‌کند: _snake.
+        """
         return _snake(self.slug) if self.slug else 'home'
 
     @property
     def url_pattern(self):
+        """ویژگیِ محاسبه‌شدهٔ «url pattern» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: str.
+        """
         return '' if not self.slug else '%s/' % self.slug
 
 
@@ -606,11 +794,13 @@ class SharedPart(models.Model):
     content = models.TextField(blank=True, verbose_name='محتوا')
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = 'بخشِ مشترک'
         verbose_name_plural = 'بخش‌های مشترک'
         unique_together = [('project', 'kind')]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return '%s — %s' % (self.project.slug, self.get_kind_display())
 
 
@@ -633,12 +823,14 @@ class Design(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = 'طراحیِ دیداری'
         verbose_name_plural = 'طراحی‌های دیداری'
         constraints = [models.UniqueConstraint(fields=['project', 'target'], condition=models.Q(page__isnull=True),
                                                name='projects_design_one_shared_per_target')]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return '%s — %s' % (self.project.slug, self.page.title if self.page_id else self.get_target_display())
 
 
@@ -654,6 +846,7 @@ class DesignVersion(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = 'نسخهٔ طراحی'
         verbose_name_plural = 'نسخه‌های طراحی'
         ordering = ['-created_at', '-id']
@@ -670,10 +863,12 @@ class SiteTheme(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = 'پوستهٔ سایت'
         verbose_name_plural = 'پوسته‌های سایت'
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return self.project.slug
 
 
@@ -692,11 +887,13 @@ class MediaAsset(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = 'فایلِ رسانه'
         verbose_name_plural = 'فایل‌های رسانه'
         ordering = ['-created_at', '-id']
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return self.name
 
 
@@ -708,11 +905,13 @@ class SavedSection(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = 'بخشِ ذخیره‌شده'
         verbose_name_plural = 'بخش‌های ذخیره‌شده'
         ordering = ['-created_at', '-id']
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return self.title
 
 
@@ -727,11 +926,13 @@ class BuildLog(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = 'گزارشِ تولید'
         verbose_name_plural = 'گزارش‌های تولید'
         ordering = ['-created_at']
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return '%s — %s' % (self.project.slug, self.summary)
 
 
@@ -766,20 +967,32 @@ class PublishedSite(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         verbose_name = 'سایتِ منتشرشده'
         verbose_name_plural = 'سایت‌های منتشرشده'
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return '%s (%s)' % (self.key, self.get_state_display())
 
     @property
     def domain_names(self):
+        """ویژگیِ محاسبه‌شدهٔ «domain names» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: list.
+        """
         if not self.domain:
             return []
         return [self.domain, 'www.' + self.domain] if self.domain_www else [self.domain]
 
 
 class SiteRelease(models.Model):
+    """یک انتشارِ سایتِ میزبانی‌شده (شناسهٔ انتشار، وضعیت، کاربر، یادداشت، نسخهٔ پشتیبانِ دیتابیس).
+
+    فیلدها: site, rid, status, user, note, db_backup, migrations, created_at.
+    روابط: site⇒PublishedSite.
+    ترتیبِ پیش‌فرض: ['-created_at', '-id'].
+    """
     BUILDING, OK, FAILED = 'building', 'ok', 'failed'
     site = models.ForeignKey(PublishedSite, on_delete=models.CASCADE, related_name='releases')
     rid = models.CharField(max_length=32)
@@ -791,6 +1004,7 @@ class SiteRelease(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ['-created_at', '-id']
         verbose_name = 'نسخهٔ سایت'
         verbose_name_plural = 'نسخه‌های سایت'
@@ -813,6 +1027,7 @@ class SiteJob(models.Model):
     finished_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ['-id']
         verbose_name = 'کارِ انتشار'
         verbose_name_plural = 'کارهای انتشار'

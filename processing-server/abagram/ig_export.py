@@ -27,10 +27,19 @@ PERSON_PROCESS = ("score", "label", "state", "note", "read_at", "why", "matched"
 
 
 def _dump(value):
+    """خروجی‌گرفتن (متدِ «dump»)
+
+    ورودی: value؛ خروجی: json.dumps(…).
+    """
     return json.dumps(value, ensure_ascii=False)
 
 
 def _process_file(root):
+    """پردازشِ «file»
+
+    ورودی: root؛ خروجی: data.
+    فراخوانی‌شده از: همین فایل: chunks, pages.
+    """
     data = ig_profile.read_json(Path(root) / "process.json", {}, backup=True)
     return data if isinstance(data, dict) else {}
 
@@ -47,9 +56,17 @@ class _Renamed:
     file: he changed his username since the list was read, and his profile was saved under the new one (2026-11-05: 5 of 2,480)."""
 
     def __init__(self, store):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: store.
+        """
         self.store, self.names = store, None
 
     def find(self, uid):
+        """یافتن (متدِ «find»)
+
+        ورودی: uid؛ خروجی: self.names.get(…).
+        """
         if self.names is None:
             self.names = {}
             for f in self.store.dir.glob("p_*.json") if self.store.dir.is_dir() else []:
@@ -141,6 +158,11 @@ def build(username, root=DATA, by=None, now=None):
 
 
 def filename(username, at=None):
+    """تابعِ «filename»
+
+    ورودی: username, at=None؛ خروجی: str.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/abagram/app.py.
+    """
     return f"abagram-{username.lower()}-{time.strftime('%Y%m%d-%H%M', time.localtime(at))}.json"
 
 

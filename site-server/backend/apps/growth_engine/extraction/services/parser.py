@@ -1,4 +1,6 @@
-"""HTML -> findings. Pure functions: no network, no database.
+"""HTML ⇐ یافته‌ها؛ توابعِ خالص بدونِ شبکه و دیتابیس.
+
+HTML -> findings. Pure functions: no network, no database.
 
 ``parse_page(html, url, kind)`` reads ONE page and returns what the page itself shows, each value with
 its evidence (where on the page) and a confidence from a fixed, explainable table (``CONF``). Nothing is
@@ -52,6 +54,7 @@ CONTACT_FIELDS = ("phone", "email", *SOCIAL_FIELDS, "contact_form")
 
 @dataclass
 class Finding:
+    """ساختارِ دادهٔ «Finding» (dataclass)"""
     field: str
     value: str
     key: str = ""  # normalised identity (empty for single-valued fields)
@@ -63,12 +66,17 @@ class Finding:
 
 @dataclass
 class Link:
+    """ساختارِ دادهٔ «Link» (dataclass)"""
     url: str
     text: str
 
 
 @dataclass
 class PageResult:
+    """ساختارِ دادهٔ «PageResult» (dataclass)
+
+    متدها: contact_page_without_form.
+    """
     url: str
     kind: str
     findings: list[Finding] = field(default_factory=list)
@@ -82,6 +90,10 @@ class PageResult:
 
     @property
     def contact_page_without_form(self) -> bool:
+        """ویژگیِ محاسبه‌شدهٔ «contact page without form» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: bool.
+        """
         return self.kind == "contact" and not self.has_contact_form and not self.is_app_shell and not self.is_challenge
 
 
@@ -119,6 +131,11 @@ _SKIP_EXTENSIONS = (".pdf", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg", ".
 
 
 def _path_segments(url: str) -> list[str]:
+    """تابعِ «path segments»
+
+    ورودی: url؛ خروجی: list[str].
+    فراخوانی‌شده از: همین فایل: classify_link.
+    """
     return [unquote(s).lower() for s in urlsplit(url).path.split("/") if s]
 
 
@@ -155,7 +172,17 @@ def contact_form_key(url: str) -> str:
 
 
 def same_host(a: str, b: str) -> bool:
+    """تابعِ «same host»
+
+    ورودی: a, b؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: parse_page؛ فایل‌های دیگر:
+    growth_engine/extraction/services/crawler.py؛ آزمون‌ها.
+    """
     def key(u: str) -> str:
+        """تابعِ «key»
+
+        ورودی: u؛ خروجی: str.
+        """
         host = (urlsplit(u).hostname or "").lower()
         return host[4:] if host.startswith("www.") else host
 
@@ -163,6 +190,12 @@ def same_host(a: str, b: str) -> bool:
 
 
 def _usable_href(href: str) -> bool:
+    """تابعِ «usable href»
+
+    ورودی: href؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: parse_page؛ فایل‌های دیگر:
+    growth_engine/crawler/engine/sources/directory.py.
+    """
     low = href.strip().lower()
     if not low or low.startswith(("#", "mailto:", "tel:", "javascript:", "sms:", "data:", "whatsapp:", "tg:")):
         return False
@@ -170,6 +203,10 @@ def _usable_href(href: str) -> bool:
 
 
 def _strip_fragment(url: str) -> str:
+    """حذفِ حاشیه از «fragment»
+
+    ورودی: url؛ خروجی: str.
+    """
     return url.split("#", 1)[0]
 
 
@@ -182,6 +219,10 @@ _LINKEDIN_OK = {"company", "in", "showcase", "school"}
 
 
 def _host(url: str) -> str:
+    """تابعِ «host»
+
+    ورودی: url؛ خروجی: str.
+    """
     host = (urlsplit(url).hostname or "").lower()
     return host[4:] if host.startswith("www.") else host
 
@@ -265,6 +306,11 @@ _CITY_SPLITS = {
 
 
 def _city_pattern(name: str) -> re.Pattern:
+    """تابعِ «city pattern»
+
+    ورودی: name؛ خروجی: re.Pattern.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/crawler/engine/place.py.
+    """
     words = [re.escape(w) for w in _CITY_SPLITS.get(name, name).replace("‌", " ").split()]  # «بندر عباس» == «بندرعباس» == «بندر‌عباس»
     return re.compile(rf"(?<![{_PERSIAN_LETTER}])" + r"\s?".join(words) + rf"(?![{_PERSIAN_LETTER}])")
 
@@ -275,6 +321,11 @@ _ORG_TYPE_HINTS = ("organization", "business", "store", "shop", "corporation", "
 
 
 def _norm_digits(text: str) -> str:
+    """یکدست‌سازیِ «digits»
+
+    ورودی: text؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: _scan_phones.
+    """
     return nz.to_ascii_digits(text)
 
 
@@ -288,6 +339,11 @@ def find_known_cities(address: str) -> list[str]:
 
 
 def _flatten_jsonld(node) -> list[dict]:
+    """تخت‌کردنِ «jsonld»
+
+    ورودی: node؛ خروجی: list[dict].
+    فراخوانی‌شده از: همین فایل: _jsonld_nodes.
+    """
     out: list[dict] = []
     if isinstance(node, list):
         for item in node:
@@ -301,6 +357,12 @@ def _flatten_jsonld(node) -> list[dict]:
 
 
 def _jsonld_nodes(soup) -> list[dict]:
+    """تابعِ «jsonld nodes»
+
+    ورودی: soup؛ خروجی: list[dict].
+    فراخوانی می‌کند: _flatten_jsonld.
+    فراخوانی‌شده از: همین فایل: parse_page.
+    """
     nodes: list[dict] = []
     for script in soup.find_all("script"):
         if "ld+json" not in (script.get("type") or "").lower():
@@ -314,17 +376,34 @@ def _jsonld_nodes(soup) -> list[dict]:
 
 
 def _as_list(value) -> list:
+    """تبدیل به «list»
+
+    ورودی: value؛ خروجی: list.
+    فراخوانی‌شده از: همین فایل: _is_org, _is_website, parse_page.
+    """
     if value is None:
         return []
     return value if isinstance(value, list) else [value]
 
 
 def _is_org(node: dict) -> bool:
+    """بررسیِ اینکه «org» (خروجی True/False)
+
+    ورودی: node؛ خروجی: bool.
+    فراخوانی می‌کند: _as_list.
+    فراخوانی‌شده از: همین فایل: parse_page.
+    """
     types = " ".join(str(t).lower() for t in _as_list(node.get("@type")))
     return any(h in types for h in _ORG_TYPE_HINTS)
 
 
 def _is_website(node: dict) -> bool:
+    """بررسیِ اینکه «website» (خروجی True/False)
+
+    ورودی: node؛ خروجی: bool.
+    فراخوانی می‌کند: _as_list.
+    فراخوانی‌شده از: همین فایل: parse_page.
+    """
     return "website" in " ".join(str(t).lower() for t in _as_list(node.get("@type")))
 
 
@@ -345,10 +424,18 @@ class _Collector:
     """Keeps the best finding per (field, key) while a page is parsed."""
 
     def __init__(self, url: str):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: url.
+        """
         self.url = url
         self.items: dict[tuple[str, str], Finding] = {}
 
     def add(self, finding: Finding) -> None:
+        """افزودن (متدِ «add»)
+
+        ورودی: finding؛ خروجی: None.
+        """
         finding.source_url = self.url
         identity = (finding.field, finding.key or ("" if finding.field in SINGLE_VALUED else finding.value))
         best = self.items.get(identity)
@@ -356,6 +443,11 @@ class _Collector:
             self.items[identity] = finding
 
     def contact(self, field_name: str, raw: str, confidence: int, evidence: str, label: str = "") -> None:
+        """تابعِ «contact»
+
+        ورودی: field_name, raw, confidence, evidence, label=''؛ خروجی: None.
+        فراخوانی می‌کند: self.add.
+        """
         kind = "phone" if field_name == "whatsapp_number" else field_name
         try:
             value, key = normalize_contact(kind, raw)
@@ -498,11 +590,20 @@ def parse_page(html: str, url: str, kind: str = "home") -> PageResult:
 
 
 def _meta(soup, attr: str, name: str) -> str:
+    """تابعِ «meta»
+
+    ورودی: soup, attr, name؛ خروجی: str.
+    """
     tag = soup.find("meta", attrs={attr: name})
     return nz.normalize_text(tag.get("content") or "") if tag else ""
 
 
 def _is_contact_form(form) -> bool:
+    """بررسیِ اینکه «contact form» (خروجی True/False)
+
+    ورودی: form؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: parse_page.
+    """
     if not form.find("textarea"):
         return False
     if form.find("input", attrs={"type": re.compile("^password$", re.I)}):
@@ -514,10 +615,21 @@ def _is_contact_form(form) -> bool:
 
 
 def _plausible_address(text: str) -> bool:
+    """تابعِ «plausible address»
+
+    ورودی: text؛ خروجی: bool.
+    فراخوانی‌شده از: همین فایل: parse_page, _scan_addresses.
+    """
     return 8 <= len(text) and bool(re.search(r"[؀-ۿA-Za-z]{3}", text))
 
 
 def _scan_phones(lines: list[str], kind: str, contactish: bool, out: _Collector) -> None:
+    """پویشِ «phones»
+
+    ورودی: lines, kind, contactish, out؛ خروجی: None.
+    فراخوانی می‌کند: _norm_digits.
+    فراخوانی‌شده از: همین فایل: parse_page.
+    """
     for index, raw_line in enumerate(lines):
         line = _norm_digits(raw_line)
         if _FAX_RE.search(line):
@@ -539,6 +651,11 @@ def _scan_phones(lines: list[str], kind: str, contactish: bool, out: _Collector)
 
 
 def _scan_emails(lines: list[str], kind: str, out: _Collector) -> None:
+    """پویشِ «emails»
+
+    ورودی: lines, kind, out؛ خروجی: None.
+    فراخوانی‌شده از: همین فایل: parse_page.
+    """
     text = "\n".join(lines)
     for match in _EMAIL_RE.finditer(text):
         confidence = CONF["email_text_contact"] if kind == "contact" else CONF["email_text_other"]
@@ -550,6 +667,12 @@ def _scan_emails(lines: list[str], kind: str, out: _Collector) -> None:
 
 
 def _scan_addresses(lines: list[str], out: _Collector) -> None:
+    """پویشِ «addresses»
+
+    ورودی: lines, out؛ خروجی: None.
+    فراخوانی می‌کند: _plausible_address.
+    فراخوانی‌شده از: همین فایل: parse_page.
+    """
     for index, line in enumerate(lines):
         match = _ADDRESS_LINE_RE.match(line)
         value = ""

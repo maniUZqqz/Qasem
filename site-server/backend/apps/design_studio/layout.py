@@ -20,11 +20,20 @@ MAX_NODES = 1500
 
 
 class LayoutError(ValueError):
+    """استثناءِ «LayoutError»"""
     pass
 
 
 class Ctx:
+    """زمینهٔ چیدمان (شمارندهٔ شناسه و متغیرها).
+
+    متدها: nid.
+    """
     def __init__(self, *, prefix: str = "n", defaults: dict | None = None, rtl: bool = True, digits: str = "keep", var=None):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: prefix='n', defaults=None, rtl=True, digits='keep', var=None.
+        """
         self.prefix = prefix
         self.n = 0
         self.rtl = rtl
@@ -37,6 +46,10 @@ class Ctx:
         self.count = 0
 
     def nid(self, node: dict, kind: str) -> str:
+        """تابعِ «nid»
+
+        ورودی: node, kind؛ خروجی: str.
+        """
         if node.get("id"):
             return str(node["id"])
         self.n += 1
@@ -44,6 +57,11 @@ class Ctx:
 
 
 def _pad(n: dict) -> tuple[float, float, float, float]:
+    """لایه‌گذاری (متدِ «pad»)
+
+    ورودی: n؛ خروجی: tuple[float, float, float, float].
+    فراخوانی‌شده از: همین فایل: _size_frame, _place_frame.
+    """
     p = n.get("pad", 0)
     if isinstance(p, (list, tuple)):
         if len(p) == 4:
@@ -58,12 +76,22 @@ def _pad(n: dict) -> tuple[float, float, float, float]:
 
 
 def _dim(v):
+    """تابعِ «dim»
+
+    ورودی: v؛ خروجی: v | float(…).
+    فراخوانی‌شده از: همین فایل: size, _size_frame, _row_widths, _place_frame….
+    """
     if isinstance(v, (int, float)) and not isinstance(v, bool):
         return float(v)
     return v if v in ("fill", "hug") else None
 
 
 def _txt(n: dict, ctx: Ctx, w: float | None, h_limit: float | None = None) -> dict:
+    """تابعِ «txt»
+
+    ورودی: n, ctx, w, h_limit=None؛ خروجی: dict.
+    فراخوانی‌شده از: همین فایل: size.
+    """
     d = ctx.defaults
     return typeset.layout_text(typeset.digits(n.get("text", ""), ctx.digits), font=n.get("font", d["font"]), weight=int(n.get("weight", d["weight"])),
                                size=float(n.get("size", d["size"])), w=max(1.0, w if w is not None else 100000.0), h=h_limit,
@@ -73,6 +101,11 @@ def _txt(n: dict, ctx: Ctx, w: float | None, h_limit: float | None = None) -> di
 
 
 def _count(ctx: Ctx) -> None:
+    """شمارش (متدِ «count»)
+
+    ورودی: ctx؛ خروجی: None.
+    خطا: LayoutError.
+    """
     ctx.count += 1
     if ctx.count > MAX_NODES * 6:
         raise LayoutError("طرح بیش از اندازه بزرگ است.")
@@ -124,6 +157,13 @@ def size(node: dict, avail_w: float, ctx: Ctx, avail_h: float | None = None, dep
 
 
 def _size_frame(n: dict, avail_w: float, ctx: Ctx, avail_h: float | None, depth: int) -> tuple[float, float]:
+    """اندازهٔ ذاتیِ یک قاب (frame) را بر اساسِ فرزندان، فاصله‌ها و چیدمانِ ردیفی/ستونی/شبکه‌ای حساب
+    می‌کند.
+
+    ورودی: n, avail_w, ctx, avail_h, depth؛ خروجی: tuple[float, float].
+    فراخوانی می‌کند: _pad, _dim, size, _row_widths, _cols, _grid_rows.
+    فراخوانی‌شده از: همین فایل: size.
+    """
     pt, pr, pb, pl = _pad(n)
     gap = float(n.get("gap", 0) or 0)
     kids = [c for c in (n.get("children") or []) if not c.get("abs") and not c.get("hidden")]
@@ -176,6 +216,10 @@ def _size_frame(n: dict, avail_w: float, ctx: Ctx, avail_h: float | None, depth:
 
 
 def _cols(n: dict, inner_w: float) -> int:
+    """تابعِ «cols»
+
+    ورودی: n, inner_w؛ خروجی: int.
+    """
     cols = int(n.get("cols") or 0)
     if cols <= 0 and n.get("min_col_w"):
         cols = max(1, int(inner_w // max(1.0, float(n["min_col_w"]))))
@@ -219,6 +263,12 @@ def _row_widths(kids: list, inner_w: float, gap: float, ctx: Ctx, depth: int) ->
 
 
 def _grid_rows(kids: list, cols: int, col_w: float, cg: float, ctx: Ctx, depth: int) -> list[dict]:
+    """فرزندانِ یک قابِ شبکه‌ای را به ردیف‌ها و اندازهٔ ستون/فاصله می‌چیند.
+
+    ورودی: kids, cols, col_w, cg, ctx, depth؛ خروجی: list[dict].
+    فراخوانی می‌کند: size.
+    فراخوانی‌شده از: همین فایل: _size_frame, _place_frame.
+    """
     rows: list[dict] = []
     cur: list = []
     used = 0
@@ -279,18 +329,32 @@ def place(node: dict, x: float, y: float, w: float, h: float, ctx: Ctx, out: lis
 
 
 def _col(c, var):
+    """تابعِ «col»
+
+    ورودی: c, var؛ خروجی: var(…) | dict(stops).
+    """
     if isinstance(c, dict):
         return {**c, "stops": [[s[0], var(s[1])] + list(s[2:]) for s in c.get("stops", [])]}
     return var(c) if c else None
 
 
 def _stroke(s, var):
+    """تابعِ «stroke»
+
+    ورودی: s, var؛ خروجی: None | dict(color, w).
+    """
     if isinstance(s, dict) and s.get("w"):
         return {"color": var(s.get("color", "#000000")), "w": s["w"]}
     return None
 
 
 def _place_frame(n: dict, x: float, y: float, W: float, H: float, ctx: Ctx, out: list, depth: int, common: dict) -> None:
+    """قاب و فرزندانش را در مختصاتِ نهایی می‌گذارد و عناصرِ مطلق (out) را می‌سازد.
+
+    ورودی: n, x, y, W, H, ctx, out, depth…؛ خروجی: None.
+    فراخوانی می‌کند: _pad, _place_abs, size, _cross_x, place, _row_widths….
+    فراخوانی‌شده از: همین فایل: place.
+    """
     var = ctx.var
     fid = ctx.nid(n, "frame")
     if n.get("fill") or n.get("stroke") or n.get("shadow"):
@@ -391,6 +455,12 @@ def _place_frame(n: dict, x: float, y: float, W: float, H: float, ctx: Ctx, out:
 
 
 def _place_abs(c: dict, x: float, y: float, W: float, H: float, iw: float, ctx: Ctx, out: list, depth: int) -> None:
+    """تابعِ «place abs»
+
+    ورودی: c, x, y, W, H, iw, ctx, out…؛ خروجی: None.
+    فراخوانی می‌کند: size, place.
+    فراخوانی‌شده از: همین فایل: _place_frame.
+    """
     a = c["abs"]
     cw, ch = size(c, iw, ctx, None, depth + 1)
     ax = float(a.get("x", 0)) if "x" in a else None
@@ -401,6 +471,11 @@ def _place_abs(c: dict, x: float, y: float, W: float, H: float, iw: float, ctx: 
 
 
 def _cross_x(ix: float, iw: float, cw: float, align: str, rtl: bool) -> float:
+    """تابعِ «cross x»
+
+    ورودی: ix, iw, cw, align, rtl؛ خروجی: float.
+    فراخوانی‌شده از: همین فایل: _place_frame.
+    """
     if align == "center":
         return ix + (iw - cw) / 2
     if align == "end":

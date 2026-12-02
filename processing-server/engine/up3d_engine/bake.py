@@ -14,6 +14,10 @@ from .util import log, progress
 
 
 def run(ctx):
+    """مرحلهٔ «بیک» انیمیشن (Blender): حرکت‌ها را روی فریم‌ها اعمال و تثبیت می‌کند.
+
+    ورودی: ctx.
+    """
     sc = bpy.context.scene
     frames = anim.frames_range(ctx.f_start, ctx.f_end)
     for rig in ctx.rigs.values():
@@ -129,6 +133,10 @@ def run(ctx):
 def series_fn(ctx):
     """تابعِ نقطهٔ سوژه برای دوربین و نگاه."""
     def fn(kind, sid, anchor, f):
+        """تابعِ «fn»
+
+        ورودی: kind, sid, anchor, f؛ خروجی: prod.center_world(…) | مقدار | Vector(…).
+        """
         if kind == 'actor':
             r = ctx.rec[sid]
             if anchor in ('eyes', 'face'):
@@ -153,6 +161,10 @@ def gaze(ctx, fn):
         segs = ctx.c['gaze'].get(aid, [])
 
         def target_at(f):
+            """تابعِ «target at»
+
+            ورودی: f؛ خروجی: مقدار | center_world(…) | ctx.camera_pos.get(…) | مقدار.
+            """
             tg = 'camera'
             for s in segs:
                 if s['f0'] <= f <= s['f1']:

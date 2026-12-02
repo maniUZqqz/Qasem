@@ -34,6 +34,7 @@ class CampaignTask(TimeStampedModel):
     """One thing that has to happen for this campaign."""
 
     class Kind(models.TextChoices):
+        """گزینه‌های ثابتِ «Kind»"""
         MARKETING = "MARKETING", "بازاریابی"
         ADVERTISING = "ADVERTISING", "تبلیغات"
         CONTENT = "CONTENT", "محتوا"
@@ -41,6 +42,7 @@ class CampaignTask(TimeStampedModel):
         OTHER = "OTHER", "سایر"
 
     class State(models.TextChoices):
+        """گزینه‌های ثابتِ «State»"""
         TODO = "TODO", "انجام نشده"
         DOING = "DOING", "در حال انجام"
         BLOCKED = "BLOCKED", "گیر کرده"
@@ -48,6 +50,7 @@ class CampaignTask(TimeStampedModel):
         DROPPED = "DROPPED", "لغو شد"
 
     class Priority(models.IntegerChoices):
+        """گزینه‌های ثابتِ «Priority»"""
         LOW = 1, "کم"
         NORMAL = 2, "معمولی"
         HIGH = 3, "زیاد"
@@ -81,10 +84,12 @@ class CampaignTask(TimeStampedModel):
     done_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["order", "-priority", "id"]
         indexes = [models.Index(fields=["store", "state"])]
 
     def __str__(self):
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.get_kind_display()} · {self.title}"
 
     @property
@@ -110,6 +115,10 @@ class CampaignTask(TimeStampedModel):
 
     @property
     def is_late(self) -> bool:
+        """ویژگیِ محاسبه‌شدهٔ «is late» (بدونِ پرانتز خوانده می‌شود)
+
+        خروجی: bool.
+        """
         if self.due_at is None or self.effective_state in (
             self.State.DONE, self.State.DROPPED,
         ):

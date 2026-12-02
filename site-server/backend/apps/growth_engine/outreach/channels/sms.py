@@ -1,4 +1,6 @@
-"""The SMS channel: an adapter to NM-Mobile's gateway queue (``apps.mobile.api``).
+"""کانالِ پیامک: آداپتور به صفِ دروازهٔ NM-Mobile (apps.mobile.api).
+
+The SMS channel: an adapter to NM-Mobile's gateway queue (``apps.mobile.api``).
 
 The system never sends an SMS itself. It hands the approved message to the queue of the paired phone, which sends it from its own
 SIM. NM-Mobile enforces, again and by itself: a campaign a human approved (we register it right before queueing, valid for a few
@@ -57,6 +59,10 @@ def segments(text: str) -> dict:
 
 
 def _mobile():
+    """تابعِ «mobile»
+
+    خروجی: None | tuple(4).
+    """
     try:
         from apps.mobile import api as mobile
         from apps.mobile.models import MobileDevice, MobileSettings, SmsMessage
@@ -85,6 +91,11 @@ def availability() -> tuple[bool, str, dict]:
 
 
 def is_opted_out(number: str) -> bool:
+    """بررسیِ اینکه «opted out» (خروجی True/False)
+
+    ورودی: number؛ خروجی: bool.
+    فراخوانی می‌کند: _mobile.
+    """
     mod = _mobile()
     if mod is None:
         return False
@@ -98,6 +109,11 @@ def is_opted_out(number: str) -> bool:
 
 
 def prepare(item, growth) -> dict:
+    """آماده‌سازی (متدِ «prepare»)
+
+    ورودی: item, growth؛ خروجی: dict.
+    فراخوانی می‌کند: availability, segments, is_opted_out.
+    """
     problems: list[str] = []
     target = targets.resolve(item.lead, Channel.SMS)
     recipient = item.recipient or (target.recipient if target else "")
@@ -120,6 +136,7 @@ def prepare(item, growth) -> dict:
 
 @dataclass
 class QueueResult:
+    """ساختارِ دادهٔ «QueueResult» (dataclass)"""
     ok: bool
     code: str = ""
     text: str = ""
@@ -127,10 +144,19 @@ class QueueResult:
 
 
 def campaign_ref(campaign_id: int) -> str:
+    """تابعِ «campaign ref»
+
+    ورودی: campaign_id؛ خروجی: str.
+    """
     return f"ge:{campaign_id}"
 
 
 def idempotency_key(item) -> str:
+    """کلیدِ «idempotency»
+
+    ورودی: item؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: queue, reconcile؛ آزمون‌ها.
+    """
     return f"ge:{item.campaign_id}:item:{item.pk}"
 
 
@@ -260,10 +286,18 @@ def revoke_pending(campaign_id: int | None = None) -> int:
 
 
 def body_sha256(text: str) -> str:
+    """تابعِ «body sha 256»
+
+    ورودی: text؛ خروجی: str.
+    """
     return hashlib.sha256((text or "").encode("utf-8")).hexdigest()
 
 
 def digits_of(recipient: str) -> str:
+    """تابعِ «digits of»
+
+    ورودی: recipient؛ خروجی: str.
+    """
     try:
         return nz.normalize_phone(recipient).e164
     except nz.NormalizationError:

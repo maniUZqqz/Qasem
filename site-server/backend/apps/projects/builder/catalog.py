@@ -9,12 +9,20 @@ from .icons import ICONS
 
 
 def F(key, label, kind='text', **kw):
+    """تابعِ «f»
+
+    ورودی: key, label, kind='text', **kw؛ خروجی: d.
+    """
     d = {'key': key, 'label': label, 'kind': kind}
     d.update(kw)
     return d
 
 
 def _opts(*pairs):
+    """تابعِ «opts»
+
+    ورودی: *pairs؛ خروجی: list.
+    """
     return [{'value': v, 'label': l} for v, l in pairs]
 
 
@@ -324,6 +332,10 @@ LEGACY_PROPS = ('cls', 'inner_cls', 'btn_cls')
 
 
 def default_props(btype):
+    """مقدارِ پیش‌فرضِ «props»
+
+    ورودی: btype؛ خروجی: copy.deepcopy(…).
+    """
     import copy
     return copy.deepcopy(BLOCKS[btype].get('defaults', {}))
 

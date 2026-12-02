@@ -54,10 +54,16 @@ Return ONLY the JSON object."""
 
 
 class DirectorError(Exception):
+    """استثناءِ «DirectorError»"""
     pass
 
 
 def _client(settings):
+    """تابعِ «client»
+
+    ورودی: settings؛ خروجی: OpenAI(…).
+    خطا: DirectorError.
+    """
     try:
         from openai import OpenAI
     except ImportError as e:
@@ -69,6 +75,13 @@ def _client(settings):
 
 
 def _chat(settings, messages):
+    """تابعِ «chat»
+
+    ورودی: settings, messages؛ خروجی: tuple(2).
+    خطا: DirectorError.
+    فراخوانی می‌کند: _client.
+    فراخوانی‌شده از: همین فایل: plan, edit؛ فایل‌های دیگر: up3d/models.py, up3d/admin.py.
+    """
     client = _client(settings)
     kw = {'model': settings.get('model') or 'gpt-4o-mini', 'messages': messages}
     temp = settings.get('temperature', 0.7)
@@ -87,6 +100,12 @@ def _chat(settings, messages):
 
 
 def _extract_json(text):
+    """استخراجِ «json»
+
+    ورودی: text؛ خروجی: json.loads(…).
+    خطا: DirectorError.
+    فراخوانی‌شده از: همین فایل: plan, edit.
+    """
     text = text.strip()
     m = re.search(r'```(?:json)?\s*(\{.*\})\s*```', text, re.S)
     if m:
@@ -98,6 +117,11 @@ def _extract_json(text):
 
 
 def _brief_text(brief):
+    """متنِ «brief»
+
+    ورودی: brief؛ خروجی: '/n'.join(…) | str.
+    فراخوانی‌شده از: همین فایل: plan.
+    """
     b = dict(brief or {})
     lines = []
     for k, label in (('request', 'Request'), ('product_name', 'Product name'), ('product_asset', 'Product shape asset'),

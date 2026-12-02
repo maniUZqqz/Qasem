@@ -32,19 +32,29 @@ from .outreach import Prospect
 
 
 class ConsentSerializer(serializers.ModelSerializer):
+    """سریالایزرِ DRF «ConsentSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی
+
+    مدل: CallConsent.
+    """
     is_active = serializers.BooleanField(read_only=True)
 
     class Meta:
+        """تعیینِ مدل و فیلدهای سریالایزر"""
         model = CallConsent
         exclude = ["prospect"]
         read_only_fields = ["created_at", "updated_at"]
 
 
 class RecordingSerializer(serializers.ModelSerializer):
+    """سریالایزرِ DRF «RecordingSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی
+
+    مدل: Recording.
+    """
     status_label = serializers.CharField(source="get_status_display", read_only=True)
     audio = serializers.FileField(read_only=True)
 
     class Meta:
+        """تعیینِ مدل و فیلدهای سریالایزر"""
         model = Recording
         exclude = ["store"]
         read_only_fields = [
@@ -54,6 +64,10 @@ class RecordingSerializer(serializers.ModelSerializer):
 
 
 def _prospect(request, store_id, pk) -> Prospect:
+    """تابعِ «prospect»
+
+    ورودی: request, store_id, pk؛ خروجی: Prospect.
+    """
     store = access.get_store(request.user, store_id, access.CONVERSATIONS)
     return get_object_or_404(Prospect, pk=pk, store=store)
 
@@ -64,6 +78,13 @@ class ConsentView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/stores/<int:store_id>/prospects/<int:pk>/consent/.
+        ورودی: request, store_id, pk؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: CallConsent.
+        فراخوانی می‌کند: _prospect.
+        """
         prospect = _prospect(request, store_id, pk)
         row = CallConsent.objects.filter(prospect=prospect).first()
         return Response({
@@ -81,6 +102,14 @@ class ConsentView(APIView):
         })
 
     def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/stores/<int:store_id>/prospects/<int:pk>/consent/.
+        ورودی: request, store_id, pk؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: CallConsent.
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: _prospect.
+        """
         prospect = _prospect(request, store_id, pk)
         row = CallConsent.objects.filter(prospect=prospect).first()
         serializer = ConsentSerializer(row, data=request.data, partial=bool(row))
@@ -112,6 +141,13 @@ class RecordingListView(APIView):
     parser_classes = [MultiPartParser, FormParser]
 
     def get(self, request, store_id, pk):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/stores/<int:store_id>/prospects/<int:pk>/recordings/.
+        ورودی: request, store_id, pk؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: Recording، CallConsent.
+        فراخوانی می‌کند: _prospect.
+        """
         prospect = _prospect(request, store_id, pk)
         rows = Recording.objects.filter(prospect=prospect)
         consent = CallConsent.objects.filter(prospect=prospect).first()
@@ -121,6 +157,13 @@ class RecordingListView(APIView):
         })
 
     def post(self, request, store_id, pk):
+        """آپلودِ ضبطِ تماس با یک مشتریِ بالقوه (فایل + رضایت) و ثبتِ آن.
+
+        مسیر: POST /api/v1/stores/<int:store_id>/prospects/<int:pk>/recordings/.
+        ورودی: request, store_id, pk؛ خروجی: Response(…).
+        اثر جانبی: صف‌کردنِ تسک Celery، نوشتن در دیتابیس.
+        فراخوانی می‌کند: _prospect.
+        """
         prospect = _prospect(request, store_id, pk)
         audio = request.FILES.get("audio")
         if not audio:
@@ -162,6 +205,13 @@ class CallPrepView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, store_id, pk):
+        """خلاصهٔ آماده‌سازیِ تماس با یک مشتریِ بالقوه (prospect) از روی ضبط‌ها و سابقه.
+
+        مسیر: GET /api/v1/stores/<int:store_id>/prospects/<int:pk>/prep/.
+        ورودی: request, store_id, pk؛ خروجی: Response(…).
+        مدل‌ها ⇐ خواندن: Recording.
+        فراخوانی می‌کند: _prospect.
+        """
         prospect = _prospect(request, store_id, pk)
         calls = list(Recording.objects.filter(prospect=prospect)[:5])
 

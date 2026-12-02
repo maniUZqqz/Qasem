@@ -1,3 +1,9 @@
+"""نرمال‌سازیِ متنِ فارسی برای گفتار: عدد به حروف، رشته‌های لاتین، جمله‌بندی.
+
+شامل: توابع: number_words, normalize, sentences, _below_1000, _digits_each, _number, _latin.
+استفاده‌کننده‌ها: processing/tools/PersianAiKit/Voice/voice/engines/pocket.py،
+processing/tools/PersianAiKit/Voice/voice/engines/sfx.py.
+"""
 # متنِ فارسی ⇒ شکلی که مدل‌های صدا با آن آموزش دیده‌اند.
 # کیت (C#) پیش از فرستادن ToSpeakable را اجرا می‌کند (ساعت، تاریخ، واحد، کدِ لاتین)؛ این‌جا فقط
 # یکدست‌سازیِ حروف و پشتیبانِ عدد و لاتین برای وقتی که سرویس مستقیم صدا زده شود.
@@ -27,6 +33,11 @@ _SCALES = [(10 ** 12, "تریلیون"), (10 ** 9, "میلیارد"), (10 ** 6, 
 
 
 def _below_1000(n):
+    """تابعِ «below 1000»
+
+    ورودی: n؛ خروجی: ' و '.join(…).
+    فراخوانی‌شده از: همین فایل: number_words.
+    """
     parts = []
     if n >= 100:
         parts.append(_HUNDREDS[n // 100])
@@ -42,6 +53,12 @@ def _below_1000(n):
 
 
 def number_words(n: int) -> str:
+    """تابعِ «number words»
+
+    ورودی: n؛ خروجی: str.
+    فراخوانی می‌کند: _below_1000.
+    فراخوانی‌شده از: همین فایل: _number.
+    """
     if n == 0:
         return "صفر"
     parts = []
@@ -55,10 +72,20 @@ def number_words(n: int) -> str:
 
 
 def _digits_each(d):
+    """تابعِ «digits each»
+
+    ورودی: d؛ خروجی: ' '.join(…).
+    فراخوانی‌شده از: همین فایل: _number.
+    """
     return " ".join("صفر" if c == "0" else _ONES[int(c)] for c in d)
 
 
 def _number(m):
+    """تابعِ «number»
+
+    ورودی: m؛ خروجی: مقدار.
+    فراخوانی می‌کند: number_words, _digits_each.
+    """
     whole, frac = m.group(1), m.group(2)
     if len(whole) > 12 or (len(whole) > 1 and whole.startswith("0")):   # تلفن، کد: رقم‌به‌رقم
         return " " + _digits_each(whole) + (" ممیز " + _digits_each(frac) if frac else "") + " "
@@ -83,6 +110,10 @@ _LATIN = re.compile(r"[A-Za-z]+")
 
 
 def _latin(m):
+    """تابعِ «latin»
+
+    ورودی: m؛ خروجی: مقدار.
+    """
     w = m.group(0)
     if w.isupper() and len(w) <= 5:
         return " " + " ".join(_LETTER_NAMES[c] for c in w.lower()) + " "

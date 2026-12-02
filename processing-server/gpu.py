@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""GPU-first helpers of the processing node (agent 2.11). Python 3.8+ standard library only.
+"""کمک‌های «اولویت با GPU» نودِ پردازش.
+
+GPU-first helpers of the processing node (agent 2.11). Python 3.8+ standard library only.
 
 The owner asked: "why does everything use the weak CPU and not the strong GPU?". This module is the one place that knows
 
@@ -59,6 +61,10 @@ SMI_QUERY = "utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw
 
 
 def _num(text):
+    """تابعِ «num»
+
+    ورودی: text؛ خروجی: None | float(…).
+    """
     try:
         return float(str(text).strip().split()[0])
     except (ValueError, IndexError):
@@ -66,6 +72,11 @@ def _num(text):
 
 
 def smi_exe(which=None):
+    """تابعِ «smi exe»
+
+    ورودی: which=None؛ خروجی: which or shutil.which(…).
+    فراخوانی‌شده از: همین فایل: snapshot, driver_info, compute_apps.
+    """
     return (which or shutil.which)("nvidia-smi")
 
 
@@ -96,6 +107,12 @@ def snapshot(run=None, which=None, timeout=10):
 
 
 def driver_info(run=None, which=None):
+    """اطلاعاتِ «driver»
+
+    ورودی: run=None, which=None؛ خروجی: dict(driver, name) | dict.
+    فراخوانی می‌کند: smi_exe.
+    فراخوانی‌شده از: همین فایل: node_gpu_report.
+    """
     exe = smi_exe(which)
     if not exe:
         return {}
@@ -134,6 +151,10 @@ class GpuSampler:
     thinned series for the panel's chart. One sampler per job; `snap` can be replaced in tests."""
 
     def __init__(self, interval=3.0, snap=None, max_points=40):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: interval=3.0, snap=None, max_points=40.
+        """
         self.interval = max(0.2, float(interval))
         self.snap = snap or snapshot
         self.max_points = max_points
@@ -145,6 +166,10 @@ class GpuSampler:
         self._thread = None
 
     def sample(self):
+        """تابعِ «sample»
+
+        خروجی: s | None.
+        """
         s = self.snap()
         if not s:
             return None
@@ -154,6 +179,10 @@ class GpuSampler:
         return s
 
     def _loop(self):
+        """تابعِ «loop»
+
+        فراخوانی می‌کند: self.sample.
+        """
         while not self._stop.is_set():
             try:
                 self.sample()
@@ -162,6 +191,11 @@ class GpuSampler:
             self._stop.wait(self.interval)
 
     def start(self):
+        """شروع (متدِ «start»)
+
+        خروجی: self.
+        فراخوانی می‌کند: self.sample.
+        """
         self.t0 = time.time()
         self.sample()
         self._thread = threading.Thread(target=self._loop, daemon=True, name="gpu-sampler")
@@ -169,6 +203,11 @@ class GpuSampler:
         return self
 
     def stop(self):
+        """توقف (متدِ «stop»)
+
+        خروجی: self.summary(…).
+        فراخوانی می‌کند: self.summary, self.sample.
+        """
         self._stop.set()
         if self._thread:
             self._thread.join(timeout=5)
@@ -179,6 +218,11 @@ class GpuSampler:
         return self.summary()
 
     def summary(self):
+        """تابعِ «summary»
+
+        خروجی: summarize(…).
+        فراخوانی می‌کند: summarize.
+        """
         return summarize(self.rows, self.total, self.name, self.max_points)
 
 
@@ -212,6 +256,11 @@ ACTIVE_VRAM_MB = 250      # MB: ...and one whose memory never grew by this much 
 
 
 def gpu_was_busy(summary):
+    """تابعِ «gpu was busy»
+
+    ورودی: summary؛ خروجی: bool(…) | None.
+    فراخوانی‌شده از: همین فایل: classify.
+    """
     if not summary:
         return None
     util_max = summary.get("util_max")
@@ -308,6 +357,11 @@ def stamp_meta(meta, kind, payload, summary):
 # ───────────────────────────────────────────── ffmpeg: NVENC / NVDEC
 
 def _run_default(cmd, timeout=60):
+    """اجرایِ «default»
+
+    ورودی: cmd, timeout=60؛ خروجی: subprocess.run(…).
+    اثر جانبی: اجرای فرایندِ خارجی.
+    """
     return subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, timeout=timeout)
 
 
@@ -552,6 +606,11 @@ def nvidia_dll_dirs(site_packages):
 
 
 def venv_site_packages(venv):
+    """تابعِ «venv site packages»
+
+    ورودی: venv؛ خروجی: str | d.
+    فراخوانی‌شده از: همین فایل: env_with_cuda_dlls.
+    """
     for rel in (("Lib", "site-packages"),):
         d = os.path.join(venv, *rel)
         if os.path.isdir(d):
@@ -568,6 +627,10 @@ def venv_site_packages(venv):
 
 
 def venv_python(venv):
+    """تابعِ «venv python»
+
+    ورودی: venv؛ خروجی: str | p.
+    """
     for rel in (("Scripts", "python.exe"), ("bin", "python")):
         p = os.path.join(venv, *rel)
         if os.path.isfile(p):
@@ -623,6 +686,11 @@ ORT_PROBE = (
 
 
 def ort_report(py, run=None, timeout=90):
+    """گزارشِ «ort»
+
+    ورودی: py, run=None, timeout=90؛ خروجی: dict(error) | json.loads(…).
+    فراخوانی‌شده از: فایل‌های دیگر: processing/bootstrap.py, processing/selftest_jobs.py؛ آزمون‌ها.
+    """
     if not py or not os.path.isfile(py):
         return {"error": "python not found"}
     try:

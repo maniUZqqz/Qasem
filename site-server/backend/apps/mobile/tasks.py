@@ -1,4 +1,7 @@
-"""Background work for calls: transcribe, then write the AI notes. Never raises (a stuck row looks like a broken feature)."""
+"""کارهای پس‌زمینهٔ تماس: رونویسی و سپس یادداشتِ هوش مصنوعی؛ هرگز خطا نمی‌دهد (ردیفِ گیرکرده شبیهِ
+قابلیتِ خراب است).
+
+Background work for calls: transcribe, then write the AI notes. Never raises (a stuck row looks like a broken feature)."""
 from __future__ import annotations
 
 import logging
@@ -29,6 +32,16 @@ def _park(call, exc, status, strict: bool) -> bool:
 
 
 def process(call_id: int, *, strict: bool = False) -> str:
+    """پردازشِ یک تماسِ ضبط‌شده: رونویسی (ASR) و ساختِ خلاصه؛ در نبودِ سرویس تماس «park» می‌شود؛ وضعیت
+    را برمی‌گرداند.
+
+    ورودی: call_id, strict=False؛ خروجی: str.
+    مدل‌ها ⇐ خواندن: MobileCall.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _park.
+    فراخوانی‌شده از: همین فایل: process_call, deferred_process_call؛ فایل‌های دیگر:
+    photoedit/multi.py؛ آزمون‌ها.
+    """
     call = MobileCall.objects.filter(pk=call_id).first()
     if call is None:
         return "missing"
@@ -92,6 +105,11 @@ def process(call_id: int, *, strict: bool = False) -> str:
 
 @shared_task(name="apps.mobile.tasks.process_call")
 def process_call(call_id: int) -> str:
+    """تسکِ Celery «process_call»
+
+    ورودی: call_id؛ خروجی: str.
+    فراخوانی می‌کند: process.
+    """
     return process(call_id)
 
 

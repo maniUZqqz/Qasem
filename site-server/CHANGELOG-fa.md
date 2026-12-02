@@ -3,6 +3,11 @@
 هر نسخه یک تیتر دارد و زیرش چند خط ساده می‌آید. تازه‌ترین نسخه بالاست.
 این فایل را `/panel/changelog` و سایت نشان می‌دهند.
 
+## v3.77 — ۱۴۰۵/۰۹/۱۱
+
+- مستندسازیِ کدِ بک‌اند و گرهٔ پردازش (فقط توضیح؛ هیچ رفتاری عوض نشد): هر ماژول و هر کلاس/تابعِ ۱۷ اپِ projects، design_studio، img2code، cms، campaigns، customers، inbox، growth_engine، marketing، mktplan، ideabank، igtrends، products، project_importer، mobile، pronunciation و egress و پوشهٔ processing (عاملِ گرهٔ پردازش و کارها) یک توضیحِ فارسی گرفت (چه می‌کند، ورودی/خروجی، اثرِ جانبی)؛ در هر اپ و زیرپوشهٔ مهم یک README-fa.md آمد.
+- شمارهٔ نسخهٔ عاملِ گرهٔ پردازش از 2.35 به 2.36 رفت (فقط تا بستهٔ تازهٔ گره شناخته شود؛ کدِ اجرایی همان است).
+
 ## v3.76 — ۱۴۰۵/۰۹/۱۱
 
 - مستندسازیِ کدِ بک‌اندِ رسانه و پردازش (فقط توضیح؛ هیچ رفتاری عوض نشد): ۶۳۱ فایلِ پایتونِ اپ‌های compute، jobs، content، motion، photoedit، thumbs، looks، mascot، brandchar، multiangle، shoot، regen، up3d، template_editor و code_generation سربرگِ «این فایل چه می‌کند» و برای هر کلاس و تابع توضیحِ کوتاهِ فارسی (ورودی، خروجی، اثرِ جانبی) گرفتند؛ هر اپ یک README-fa.md دارد.

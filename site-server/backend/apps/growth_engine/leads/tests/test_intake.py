@@ -15,18 +15,22 @@ MANUAL = intake.SourceInfo(provider=SourceProvider.MANUAL, source_ref="manual")
 
 
 def draft(**raw):
+    """تابعِ کمکیِ آزمون: تابعِ «draft»"""
     d, errors = build_draft(raw, source_ref="manual")
     assert not errors, errors
     return d
 
 
 def make_lead(**raw):
+    """تابعِ کمکیِ آزمون: ساختنِ «lead»"""
     raw.setdefault("business_name", "فروشگاه گل‌سرخ")
     return intake.create_from_draft(draft(**raw), MANUAL, None)
 
 
 class BuildDraftTests(NoNetworkMixin, TestCase):
+    """مجموعه آزمون‌های «BuildDraftTests» (8 تست)"""
     def test_everything_is_normalised(self):
+        """آزمون: «everything is normalised»"""
         d = draft(
             business_name="  فروشگاه  كتاب ", website="WWW.Shop.ir/?utm_source=x", instagram="@My.Shop",
             phone="۰۹۱۲ ۱۲۳ ۴۵۶۷ | 021-12345678", email="Info@Shop.IR", country="ایران", city=" تهران ",
@@ -41,42 +45,51 @@ class BuildDraftTests(NoNetworkMixin, TestCase):
         self.assertEqual(d.tags, ["vip", "گل"])
 
     def test_errors_are_collected_per_field(self):
+        """آزمون: «errors are collected per field»"""
         _, errors = build_draft({"business_name": "x", "phone": "123", "email": "bad", "instagram": "https://instagram.com/p/AAA/", "country": "Atlantis"})
         fields = sorted(e["field"] for e in errors)
         self.assertEqual(fields, ["country", "email", "instagram", "phone"])
         self.assertTrue(all(e["message"] for e in errors))
 
     def test_empty_row_is_an_error(self):
+        """آزمون: «empty row is an error»"""
         _, errors = build_draft({"category": "x", "city": "y"})
         self.assertEqual([e["code"] for e in errors], ["empty_row"])
 
     def test_instagram_pasted_into_website_is_filed_as_instagram(self):
+        """آزمون: «instagram pasted into website is filed as instagram»"""
         d = draft(website="https://www.instagram.com/shop.ir/")
         self.assertIsNone(d.website)
         self.assertEqual(d.instagram.normalized, "shop.ir")
 
     def test_same_value_twice_in_one_row_is_kept_once(self):
+        """آزمون: «same value twice in one row is kept once»"""
         d = draft(phone="0912 123 4567, +98 912 123 4567")
         self.assertEqual(len(d.contacts_of("phone")), 1)
 
     def test_defaults_apply_only_when_the_cell_is_empty(self):
+        """آزمون: «defaults apply only when the cell is empty»"""
         d, errors = build_draft({"business_name": "a", "country": "ترکیه"}, default_country="IR", default_city="تهران")
         self.assertEqual((d.country, d.city), ("TR", "تهران"))
         d2, _ = build_draft({"business_name": "a"}, default_country="IR")
         self.assertEqual(d2.country, "IR")
 
     def test_too_long_values_are_reported(self):
+        """آزمون: «too long values are reported»"""
         _, errors = build_draft({"business_name": "x" * 201})
         self.assertEqual(errors[0]["code"], "too_long")
 
     def test_payload_round_trip(self):
+        """آزمون: «payload round trip»"""
         d = draft(business_name="a", website="shop.ir", phone="09121234567", tags="t", address="خیابان ولیعصر")
         again = type(d).from_payload(d.to_payload())
         self.assertEqual(again.to_payload(), d.to_payload())
 
 
 class CreateTests(NoNetworkMixin, TestCase):
+    """مجموعه آزمون‌های «CreateTests» (3 تست)"""
     def test_create_records_fields_contacts_source_provenance_and_history(self):
+        """آزمون: «create records fields contacts source provenance and history»"""
         staff = make_staff()
         d, errors = build_draft(
             {"business_name": "گل‌سرخ", "website": "shop.ir", "phone": "09121234567", "email": "a@shop.ir", "tags": "vip", "note": "تماس اول", "city": "شیراز"},
@@ -100,11 +113,13 @@ class CreateTests(NoNetworkMixin, TestCase):
         self.assertIn(ActivityKind.NOTE_ADDED, kinds)
 
     def test_a_name_only_lead_is_valid(self):
+        """آزمون: «a name only lead is valid»"""
         lead = make_lead(business_name="فقط نام")
         self.assertEqual(lead.contacts.count(), 0)
         self.assertEqual(lead.display_name, "فقط نام")
 
     def test_display_name_falls_back_to_host_or_handle_without_storing_it(self):
+        """آزمون: «display name falls back to host or handle without storing it»"""
         lead = make_lead(business_name="", website="https://www.shop.ir/a")
         self.assertEqual((lead.business_name, lead.display_name), ("", "shop.ir"))
         lead2 = make_lead(business_name="", instagram="@abc")
@@ -112,7 +127,9 @@ class CreateTests(NoNetworkMixin, TestCase):
 
 
 class DuplicateDetectionTests(NoNetworkMixin, TestCase):
+    """مجموعه آزمون‌های «DuplicateDetectionTests» (9 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         super_setup = make_lead(
             business_name="فروشگاه الف", website="https://www.shop.ir/", instagram="https://instagram.com/shop.ir",
@@ -121,6 +138,7 @@ class DuplicateDetectionTests(NoNetworkMixin, TestCase):
         self.lead = super_setup
 
     def assertDuplicate(self, kind, **raw):
+        """تابعِ کمکیِ آزمون: تأییدِ «duplicate»"""
         other = draft(business_name="کسب‌وکار دیگر", **raw)
         with self.assertRaises(intake.DuplicateError) as ctx:
             intake.create_from_draft(other, MANUAL, None)
@@ -130,33 +148,40 @@ class DuplicateDetectionTests(NoNetworkMixin, TestCase):
         self.assertEqual(Lead.objects.count(), 1, "nothing may be written for a duplicate")
 
     def test_website_in_every_form(self):
+        """آزمون: «website in every form»"""
         for url in ["http://shop.ir", "SHOP.IR/products?utm_campaign=x", "https://shop.ir:443/", "//www.shop.ir/about"]:
             with self.subTest(url=url):
                 self.assertDuplicate("website", website=url)
 
     def test_instagram_in_every_form(self):
+        """آزمون: «instagram in every form»"""
         for ig in ["@Shop.IR", "shop.ir", "https://www.instagram.com/shop.ir/?hl=fa", "instagram.com/_u/shop.ir"]:
             with self.subTest(ig=ig):
                 self.assertDuplicate("instagram", instagram=ig)
 
     def test_phone_in_every_notation(self):
+        """آزمون: «phone in every notation»"""
         for phone in ["9121234567", "+98 912 123 4567", "۰۹۱۲۱۲۳۴۵۶۷", "0912-123-4567", "00989121234567"]:
             with self.subTest(phone=phone):
                 self.assertDuplicate("phone", phone=phone)
 
     def test_email_case_insensitive(self):
+        """آزمون: «email case insensitive»"""
         self.assertDuplicate("email", email="INFO@Shop.IR")
 
     def test_same_name_alone_is_not_a_duplicate_but_is_reported_as_similar(self):
+        """آزمون: «same name alone is not a duplicate but is reported as similar»"""
         new = make_lead(business_name="فروشگاه  الف")  # same name, different spacing, no identifiers
         self.assertEqual(Lead.objects.count(), 2)
         self.assertEqual([lead.pk for lead in dedupe.find_similar_by_name("فروشگاه الف", exclude_ids=(new.pk,))], [self.lead.pk])
 
     def test_archived_leads_still_own_their_identifiers(self):
+        """آزمون: «archived leads still own their identifiers»"""
         Lead.objects.filter(pk=self.lead.pk).update(is_archived=True)
         self.assertDuplicate("phone", phone="09121234567")
 
     def test_matches_are_ordered_best_first(self):
+        """آزمون: «matches are ordered best first»"""
         second = make_lead(business_name="دوم", phone="09350000000")
         d = draft(phone="09350000000", website="shop.ir")
         matches = dedupe.find_duplicates_for_draft(d)
@@ -164,6 +189,7 @@ class DuplicateDetectionTests(NoNetworkMixin, TestCase):
         self.assertEqual(len(matches), 2)
 
     def test_database_constraint_is_the_last_line_of_defence(self):
+        """آزمون: «database constraint is the last line of defence»"""
         other = make_lead(business_name="دیگری")
         with self.assertRaises(IntegrityError), transaction.atomic():
             ContactPoint.objects.create(lead=other, kind=ContactKind.PHONE, value="09121234567", normalized="09121234567")
@@ -172,6 +198,7 @@ class DuplicateDetectionTests(NoNetworkMixin, TestCase):
         ContactPoint.objects.create(lead=self.lead, kind=ContactKind.TELEGRAM, value="https://t.me/x", normalized="x")
 
     def test_a_lost_race_is_reported_as_a_duplicate_not_a_crash(self):
+        """آزمون: «a lost race is reported as a duplicate not a crash»"""
         d = draft(business_name="رقابت", phone="09121234567")
         with mock.patch.object(intake, "find_duplicates_for_draft", side_effect=[[], dedupe.find_duplicates_for_draft(d)]):
             with self.assertRaises(intake.DuplicateError):
@@ -180,13 +207,16 @@ class DuplicateDetectionTests(NoNetworkMixin, TestCase):
 
 
 class MergeTests(NoNetworkMixin, TestCase):
+    """مجموعه آزمون‌های «MergeTests» (6 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         self.staff = make_staff()
         self.lead = make_lead(business_name="گل‌سرخ", website="shop.ir", phone="09121234567", city="تهران")
         self.src = intake.SourceInfo(SourceProvider.CSV_IMPORT, "csv:f.csv:3", raw_data={"a": 1})
 
     def test_empty_fields_are_filled_conflicts_are_kept(self):
+        """آزمون: «empty fields are filled conflicts are kept»"""
         d = draft(business_name="گل سرخ تهران", website="shop.ir", category="گل", city="اصفهان", email="a@shop.ir", instagram="@gol")
         result = intake.merge_draft_into(self.lead, d, self.src, self.staff)
         lead = Lead.objects.get(pk=self.lead.pk)
@@ -200,6 +230,7 @@ class MergeTests(NoNetworkMixin, TestCase):
         self.assertEqual(sorted(c["kind"] for c in result.added_contacts), ["email", "instagram"])
 
     def test_nothing_is_overwritten_unless_the_user_names_the_field(self):
+        """آزمون: «nothing is overwritten unless the user names the field»"""
         d = draft(business_name="نام تازه", city="اصفهان", phone="09121234567")
         result = intake.merge_draft_into(self.lead, d, self.src, self.staff, overwrite_fields=["city", "bogus"])
         lead = Lead.objects.get(pk=self.lead.pk)
@@ -208,6 +239,7 @@ class MergeTests(NoNetworkMixin, TestCase):
         self.assertEqual(lead.provenance["city"]["source"], "csv:f.csv:3")
 
     def test_known_contacts_are_not_duplicated_and_foreign_ones_are_not_stolen(self):
+        """آزمون: «known contacts are not duplicated and foreign ones are not stolen»"""
         other = make_lead(business_name="دیگری", email="x@other.ir")
         d = draft(phone="09121234567", email="x@other.ir", whatsapp="09121234567")
         result = intake.merge_draft_into(self.lead, d, self.src, self.staff)
@@ -218,6 +250,7 @@ class MergeTests(NoNetworkMixin, TestCase):
         self.assertEqual([c["kind"] for c in result.added_contacts], ["whatsapp"])
 
     def test_source_history_and_tags_and_note(self):
+        """آزمون: «source history and tags and note»"""
         d = draft(phone="09121234567", tags="جدید, vip", note="یادداشت ادغام")
         intake.merge_draft_into(self.lead, d, self.src, self.staff)
         self.assertEqual(LeadSource.objects.filter(lead=self.lead).count(), 2)
@@ -228,6 +261,7 @@ class MergeTests(NoNetworkMixin, TestCase):
         self.assertEqual(activity.actor_id, self.staff.pk)
 
     def test_plan_is_read_only(self):
+        """آزمون: «plan is read only»"""
         d = draft(business_name="گل‌سرخ", category="گل", email="n@shop.ir")
         before = (Lead.objects.count(), ContactPoint.objects.count(), LeadSource.objects.count())
         plan = intake.plan_merge(self.lead, d)
@@ -237,6 +271,7 @@ class MergeTests(NoNetworkMixin, TestCase):
         self.assertEqual([c.kind for c in plan.new_contacts], ["email"])
 
     def test_profile_fields_fill_only(self):
+        """آزمون: «profile fields fill only»"""
         first = draft(phone="09121234567", address="خیابان اول", language="fa", product_categories="گل, گلدان")
         intake.merge_draft_into(self.lead, first, self.src, self.staff)
         second = draft(phone="09121234567", address="خیابان دوم", product_categories="گلدان, کاکتوس")

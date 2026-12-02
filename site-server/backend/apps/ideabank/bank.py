@@ -33,6 +33,10 @@ class BankError(Exception):
     """خطای قابلِ‌نمایش به کاربر (پیامِ فارسی). ``status`` = کدِ HTTP."""
 
     def __init__(self, code: str, message: str, status: int = 400):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: code, message, status=400.
+        """
         super().__init__(message)
         self.code, self.message, self.status = code, message, status
 
@@ -52,10 +56,20 @@ def fold(text: Any) -> str:
 
 
 def _s(v: Any, limit: int = 2000) -> str:
+    """تابعِ «s»
+
+    ورودی: v, limit=2000؛ خروجی: str.
+    """
     return "" if v is None else re.sub(r"[ \t]+", " ", str(v)).strip()[:limit]
 
 
 def _tags(v: Any) -> list[str]:
+    """تابعِ «tags»
+
+    ورودی: v؛ خروجی: list[str].
+    فراخوانی می‌کند: _s.
+    فراخوانی‌شده از: همین فایل: normalize.
+    """
     raw = re.split(r"[,\n،]", v) if isinstance(v, str) else (v or [])
     out: dict[str, None] = {}
     for x in raw:
@@ -66,6 +80,12 @@ def _tags(v: Any) -> list[str]:
 
 
 def _occasion(v: Any) -> dict | None:
+    """تابعِ «occasion»
+
+    ورودی: v؛ خروجی: dict | None.
+    فراخوانی می‌کند: _s.
+    فراخوانی‌شده از: همین فایل: normalize.
+    """
     if not isinstance(v, dict):
         return None
     try:
@@ -100,6 +120,12 @@ def normalize(data: dict | None) -> dict:
 
 
 def validate(data: dict) -> dict:
+    """اعتبارسنجی (متدِ «validate»)
+
+    ورودی: data؛ خروجی: dict.
+    خطا: BankError.
+    فراخوانی می‌کند: normalize.
+    """
     n = normalize(data)
     if not n["title"]:
         raise BankError("validation_error", "عنوانِ ایده لازم است.")
@@ -116,6 +142,13 @@ def _saved(store) -> bool:
 
 
 def _user_rows(store) -> dict[str, StoreIdea]:
+    """ردیف‌هایِ «user»
+
+    ورودی: store؛ خروجی: dict[str, StoreIdea].
+    مدل‌ها ⇐ خواندن: StoreIdea.
+    فراخوانی می‌کند: _saved.
+    فراخوانی‌شده از: همین فایل: all_ideas.
+    """
     if not _saved(store):
         return {}
     try:
@@ -125,6 +158,12 @@ def _user_rows(store) -> dict[str, StoreIdea]:
 
 
 def _marks(store) -> dict[str, IdeaMark]:
+    """تابعِ «marks»
+
+    ورودی: store؛ خروجی: dict[str, IdeaMark].
+    مدل‌ها ⇐ خواندن: IdeaMark.
+    فراخوانی می‌کند: _saved.
+    """
     if not _saved(store):
         return {}
     try:
@@ -134,6 +173,13 @@ def _marks(store) -> dict[str, IdeaMark]:
 
 
 def _uses(store) -> dict[str, int]:
+    """تابعِ «uses»
+
+    ورودی: store؛ خروجی: dict[str, int].
+    مدل‌ها ⇐ خواندن: IdeaUse.
+    فراخوانی می‌کند: _saved.
+    فراخوانی‌شده از: همین فایل: all_ideas.
+    """
     if not _saved(store):
         return {}
     try:
@@ -144,6 +190,12 @@ def _uses(store) -> dict[str, int]:
 
 @functools.lru_cache(maxsize=1)
 def _builtin_normalized() -> dict[str, dict]:
+    """تابعِ «builtin normalized»
+
+    خروجی: dict[str, dict].
+    فراخوانی می‌کند: normalize.
+    فراخوانی‌شده از: همین فایل: all_ideas؛ فایل‌های دیگر: ideabank/formulas.py.
+    """
     return {k: normalize(v) for k, v in BUILTIN_IDEAS.items()}
 
 
@@ -157,6 +209,11 @@ def occasion_info(occ: dict | None, today: _dt.date | None = None) -> dict | Non
 
 
 def _entry(key: str, data: dict, *, builtin: bool, origin: str, based_on: str, marks: dict, uses: dict, ctx: dict | None, today: _dt.date | None) -> dict:
+    """تابعِ «entry»
+
+    ورودی: key, data, builtin, origin, based_on, marks, uses, ctx…؛ خروجی: dict.
+    فراخوانی می‌کند: occasion_info.
+    """
     m = marks.get(key)
     filled = {f: fill.fill_text(data[f], ctx) for f in TEXT_FIELDS}
     manual = guard.slots(" ".join(filled.values()))
@@ -168,6 +225,13 @@ def _entry(key: str, data: dict, *, builtin: bool, origin: str, based_on: str, m
 
 
 def all_ideas(store, ctx: dict | None = None, today: _dt.date | None = None) -> list[dict]:
+    """تابعِ «all ideas»
+
+    ورودی: store, ctx=None, today=None؛ خروجی: list[dict].
+    فراخوانی می‌کند: _marks, _uses, _entry, normalize, _builtin_normalized, _user_rows.
+    فراخوانی‌شده از: همین فایل: get_idea, list_ideas, existing_titles؛ فایل‌های دیگر:
+    ideabank/generator.py, ideabank/views.py, ideabank/handoff.py؛ آزمون‌ها.
+    """
     marks, uses = _marks(store), _uses(store)
     out = [_entry(k, dict(v), builtin=True, origin="builtin", based_on="", marks=marks, uses=uses, ctx=ctx, today=today) for k, v in _builtin_normalized().items()]
     out += [_entry(k, normalize(r.data), builtin=False, origin=r.origin, based_on=r.based_on, marks=marks, uses=uses, ctx=ctx, today=today)
@@ -176,12 +240,24 @@ def all_ideas(store, ctx: dict | None = None, today: _dt.date | None = None) -> 
 
 
 def get_idea(store, key: str, ctx: dict | None = None, today: _dt.date | None = None) -> dict | None:
+    """دریافتِ «idea»
+
+    ورودی: store, key, ctx=None, today=None؛ خروجی: dict | None.
+    فراخوانی می‌کند: all_ideas.
+    فراخوانی‌شده از: همین فایل: create_idea, update_idea, duplicate_idea, set_mark؛ فایل‌های دیگر:
+    ideabank/views.py؛ آزمون‌ها.
+    """
     return next((i for i in all_ideas(store, ctx, today) if i["key"] == key), None)
 
 
 # ------------------------------------------------------------------ جست‌وجو و فیلتر
 
 def matches(idea: dict, q: str) -> bool:
+    """تابعِ «matches»
+
+    ورودی: idea, q؛ خروجی: bool.
+    فراخوانی می‌کند: fold.
+    """
     words = [w for w in fold(q).split() if w]
     if not words:
         return True
@@ -193,6 +269,14 @@ def matches(idea: dict, q: str) -> bool:
 
 def list_ideas(store, *, q: str = "", category: str = "", tag: str = "", fmt: str = "", channel: str = "", favorite: bool = False, source: str = "",
                include_hidden: bool = False, needs_data: bool | None = None, ctx: dict | None = None, today: _dt.date | None = None) -> list[dict]:
+    """ایده‌های بانکِ ایدهٔ یک فروشگاه را با فیلترهای جست‌وجو/دسته/برچسب/قالب/کانال/موردعلاقه/منبع
+    فهرست می‌کند.
+
+    ورودی: store, q='', category='', tag='', fmt='', channel='', favorite=False, source=''…؛ خروجی:
+    list[dict].
+    فراخوانی می‌کند: all_ideas, fold, matches.
+    فراخوانی‌شده از: همین فایل: random_idea؛ فایل‌های دیگر: ideabank/views.py؛ آزمون‌ها.
+    """
     out = []
     for i in all_ideas(store, ctx, today):
         if i["hidden"] and not include_hidden:
@@ -219,6 +303,10 @@ def list_ideas(store, *, q: str = "", category: str = "", tag: str = "", fmt: st
     order = {k: v["order"] for k, v in CATEGORIES.items()}
 
     def sort_key(i: dict):
+        """مرتب‌سازیِ «key»
+
+        ورودی: i؛ خروجی: tuple(4).
+        """
         occ = i.get("occasion_next")
         return (not i["favorite"], order.get(i["category"], 99), occ["days"] if occ else 0, i["builtin"])      # پایدار: ترتیبِ نوشتنِ ایده‌ها حفظ می‌شود
 
@@ -242,6 +330,12 @@ def facets(rows: list[dict]) -> dict:
 
 
 def random_idea(store, category: str = "", ctx: dict | None = None) -> dict | None:
+    """تابعِ «random idea»
+
+    ورودی: store, category='', ctx=None؛ خروجی: dict | None.
+    فراخوانی می‌کند: list_ideas.
+    فراخوانی‌شده از: فایل‌های دیگر: ideabank/views.py؛ آزمون‌ها.
+    """
     rows = list_ideas(store, category=category, ctx=ctx)
     return random.choice(rows) if rows else None
 
@@ -249,10 +343,24 @@ def random_idea(store, category: str = "", ctx: dict | None = None) -> dict | No
 # ------------------------------------------------------------------ نوشتن
 
 def _new_key() -> str:
+    """ایجادِ «key»
+
+    خروجی: str.
+    فراخوانی‌شده از: همین فایل: create_idea.
+    """
     return "u_" + uuid.uuid4().hex[:10]
 
 
 def create_idea(store, data: dict, *, origin: str = "user", based_on: str = "", ctx: dict | None = None) -> dict:
+    """ایجادِ «idea»
+
+    ورودی: store, data, origin='user', based_on='', ctx=None؛ خروجی: dict.
+    مدل‌ها ⇐ نوشتن: StoreIdea.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: validate, _new_key, get_idea.
+    فراخوانی‌شده از: همین فایل: duplicate_idea, add_generated؛ فایل‌های دیگر: ideabank/views.py؛
+    آزمون‌ها.
+    """
     norm = validate(data)
     origin = origin if origin in ORIGINS else "user"
     key = _new_key()
@@ -263,6 +371,15 @@ def create_idea(store, data: dict, *, origin: str = "user", based_on: str = "", 
 
 
 def update_idea(store, key: str, data: dict, ctx: dict | None = None) -> dict:
+    """به‌روزرسانیِ «idea»
+
+    ورودی: store, key, data, ctx=None؛ خروجی: dict.
+    مدل‌ها ⇐ خواندن: StoreIdea.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: BankError.
+    فراخوانی می‌کند: validate, get_idea, normalize.
+    فراخوانی‌شده از: فایل‌های دیگر: ideabank/views.py؛ آزمون‌ها.
+    """
     if key in BUILTIN_IDEAS:
         raise BankError("conflict", "ایده‌های آماده فقط‌خواندنی‌اند؛ از آن کپی بگیرید و کپی را ویرایش کنید.", 409)
     row = StoreIdea.objects.filter(store=store, key=key).first()
@@ -275,6 +392,14 @@ def update_idea(store, key: str, data: dict, ctx: dict | None = None) -> dict:
 
 
 def delete_idea(store, key: str) -> None:
+    """حذفِ «idea»
+
+    ورودی: store, key؛ خروجی: None.
+    مدل‌ها ⇐ نوشتن: StoreIdea، IdeaMark، IdeaUse.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: BankError.
+    فراخوانی‌شده از: فایل‌های دیگر: ideabank/views.py؛ آزمون‌ها.
+    """
     if key in BUILTIN_IDEAS:
         raise BankError("conflict", "ایده‌های آماده حذف نمی‌شوند؛ می‌توانید پنهانشان کنید.", 409)
     n, _ = StoreIdea.objects.filter(store=store, key=key).delete()
@@ -285,6 +410,13 @@ def delete_idea(store, key: str) -> None:
 
 
 def duplicate_idea(store, key: str, overrides: dict | None = None, ctx: dict | None = None) -> dict:
+    """تابعِ «duplicate idea»
+
+    ورودی: store, key, overrides=None, ctx=None؛ خروجی: dict.
+    خطا: BankError.
+    فراخوانی می‌کند: get_idea, create_idea.
+    فراخوانی‌شده از: فایل‌های دیگر: ideabank/views.py؛ آزمون‌ها.
+    """
     src = get_idea(store, key, ctx)
     if not src:
         raise BankError("not_found", "ایده پیدا نشد.", 404)
@@ -296,6 +428,14 @@ def duplicate_idea(store, key: str, overrides: dict | None = None, ctx: dict | N
 
 
 def set_mark(store, key: str, *, favorite: bool | None = None, hidden: bool | None = None, ctx: dict | None = None) -> dict:
+    """تنظیمِ «mark»
+
+    ورودی: store, key, favorite=None, hidden=None, ctx=None؛ خروجی: dict.
+    مدل‌ها ⇐ نوشتن: IdeaMark.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: BankError.
+    فراخوانی می‌کند: get_idea.
+    """
     if not get_idea(store, key, ctx):
         raise BankError("not_found", "ایده پیدا نشد.", 404)
     m, _ = IdeaMark.objects.get_or_create(store=store, key=key)
@@ -308,6 +448,13 @@ def set_mark(store, key: str, *, favorite: bool | None = None, hidden: bool | No
 
 
 def title_key(title: str) -> str:
+    """کلیدِ «title»
+
+    ورودی: title؛ خروجی: str.
+    فراخوانی می‌کند: fold.
+    فراخوانی‌شده از: همین فایل: existing_titles, add_generated؛ فایل‌های دیگر:
+    ideabank/generator.py, ideabank/formulas.py, ideabank/handoff.py؛ آزمون‌ها.
+    """
     return fold(re.sub(r"[*_]", "", str(title or "")))
 
 
@@ -335,4 +482,11 @@ def add_generated(store, items: list[dict], *, category: str | None = None, orig
 
 
 def record_use(store, key: str, target: str, task_id: int | None = None) -> None:
+    """ثبتِ «use»
+
+    ورودی: store, key, target, task_id=None؛ خروجی: None.
+    مدل‌ها ⇐ نوشتن: IdeaUse.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: فایل‌های دیگر: ideabank/views.py؛ آزمون‌ها.
+    """
     IdeaUse.objects.create(store=store, key=key, target=target, task_id=task_id)

@@ -1,4 +1,6 @@
-"""CSV import: dry-run check, job creation, the job itself, and resolving duplicate rows.
+"""واردکردنِ CSV: بررسیِ آزمایشی، ساختِ کار، اجرای آن و حلِ ردیف‌های تکراری.
+
+CSV import: dry-run check, job creation, the job itself, and resolving duplicate rows.
 
 How the job stays correct
 -------------------------
@@ -39,12 +41,22 @@ RESOLVE_BATCH = 500
 
 
 def _parse(data: bytes) -> tuple[list[str], list[tuple[int, list[str]]], str]:
+    """تجزیه (متدِ «parse»)
+
+    ورودی: data؛ خروجی: tuple[list[str], list[tuple[int, list[str]]], str].
+    """
     text, encoding = csvio.decode_bytes(data)
     headers, rows, _ = csvio.read_table(text, max_rows=conf.get("CSV_MAX_ROWS"))
     return headers, rows, encoding
 
 
 def _draft_for_row(headers, cells, mapping, *, file_name, row_number, params) -> tuple[LeadDraft, list[dict], dict]:
+    """ردیفِ «draft for»
+
+    ورودی: headers, cells, mapping, file_name, row_number, params؛ خروجی: tuple[LeadDraft,
+    list[dict], dict].
+    فراخوانی‌شده از: همین فایل: check_mapping, _process_row.
+    """
     raw = csv_mapping.row_to_raw(headers, cells, mapping)
     draft, errors = build_draft(
         raw, source_ref=provenance.csv_ref(file_name, row_number),
@@ -175,6 +187,12 @@ def run_import(job_id: int) -> str:
 
 
 def _process_row(job: DiscoveryJob, headers, cells, number: int, mapping: dict, params: dict) -> None:
+    """پردازشِ «row»
+
+    ورودی: job, headers, cells, number, mapping, params؛ خروجی: None.
+    فراخوانی می‌کند: _draft_for_row.
+    فراخوانی‌شده از: همین فایل: run_import.
+    """
     draft, errors, raw = _draft_for_row(headers, cells, mapping, file_name=job.file_name, row_number=number, params=params)
     row_raw = {h: (cells[i] if i < len(cells) else "") for i, h in enumerate(headers)}
     source = SourceInfo(provider=SourceProvider.CSV_IMPORT, source_ref=provenance.csv_ref(job.file_name, number), job=job, raw_data=row_raw)
@@ -182,6 +200,14 @@ def _process_row(job: DiscoveryJob, headers, cells, number: int, mapping: dict, 
 
 
 def _after_finish(job: DiscoveryJob) -> None:
+    """پایانِ «after»
+
+    ورودی: job؛ خروجی: None.
+    مدل‌ها ⇐ نوشتن: DiscoveryJob.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: همین فایل: run_import, request_cancel؛ فایل‌های دیگر:
+    growth_engine/discovery/services/search.py.
+    """
     if job.stored_name:
         csv_upload.delete_upload_files(job.stored_name)
         DiscoveryJob.objects.filter(pk=job.pk).update(stored_name="")
@@ -192,6 +218,13 @@ def _after_finish(job: DiscoveryJob) -> None:
 
 
 def request_cancel(job: DiscoveryJob) -> DiscoveryJob:
+    """درخواستِ «cancel»
+
+    ورودی: job؛ خروجی: DiscoveryJob.
+    مدل‌ها ⇐ نوشتن: DiscoveryJob.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _after_finish.
+    """
     if job.is_finished:
         return job
     if job.status == DiscoveryJob.Status.QUEUED:

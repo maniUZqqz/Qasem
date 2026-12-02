@@ -21,6 +21,10 @@ harden.apply_to_styles(STYLES, tokens_of)           # متنِ دوم/کم‌ر�
 
 
 def get(key):
+    """دریافت (متدِ «get»)
+
+    ورودی: key؛ خروجی: STYLES.get(…).
+    """
     return STYLES.get(key)
 
 
@@ -110,6 +114,10 @@ def apply_to_doc(doc, key, only=None):
     sections = st.get('sections') or {}
 
     def walk(blocks):
+        """تابعِ «walk»
+
+        ورودی: blocks.
+        """
         for b in blocks or []:
             btype = b.get('type')
             base = variants.base_of(btype)                 # c_hero_center_glow ⇒ hero (ستونِ sections برای بلوکِ پایه نوشته شده)
@@ -129,6 +137,10 @@ def clear_doc(doc):
     out = copy.deepcopy(doc or {'v': 1, 'blocks': []})
 
     def walk(blocks):
+        """تابعِ «walk»
+
+        ورودی: blocks.
+        """
         for b in blocks or []:
             (b.get('props') or {}).pop('variant', None)
             walk(b.get('children'))

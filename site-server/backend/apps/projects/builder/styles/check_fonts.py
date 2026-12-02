@@ -17,6 +17,10 @@ PROBE = 'پچژگکیء۰۱۲۳۴۵۶۷۸۹'
 
 
 def compute():
+    """محاسبه (متدِ «compute»)
+
+    خروجی: out.
+    """
     from fontTools.ttLib import TTFont
     from apps.projects.builder import theme as T
     out = {'probe': PROBE, 'fonts': {}}
@@ -34,6 +38,12 @@ def compute():
 
 
 def main():
+    """تابعِ «main»
+
+    خروجی: int.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: compute.
+    """
     from apps.projects.builder import theme as T
     data = compute()
     path = os.path.join(T.FONT_DIR, 'coverage.json')

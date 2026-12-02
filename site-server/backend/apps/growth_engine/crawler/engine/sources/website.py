@@ -1,4 +1,6 @@
-"""A business's own website as a source: follow its internal links to the contact / about pages and read what they say.
+"""منبعِ وب‌سایتِ خودِ کسب‌وکار: لینک‌های داخلی به صفحهٔ تماس/درباره را دنبال می‌کند و می‌خواند.
+
+A business's own website as a source: follow its internal links to the contact / about pages and read what they say.
 
 This is the step that turns «a name and a site» into «a name, a mobile number, an Instagram page, an address and opening hours».
 It reuses the Growth Engine's contact parser (``extraction.services.parser``: phones with confidence tiers, e-mails, social
@@ -33,6 +35,7 @@ MAX_SITE_WHATSAPP = 2
 
 @dataclass
 class PageData:
+    """ساختارِ دادهٔ «PageData» (dataclass)"""
     url: str
     kind: str  # home | contact | about | support | guess
     html: str = ""
@@ -44,6 +47,10 @@ class PageData:
 
 @dataclass
 class SiteInfo:
+    """ساختارِ دادهٔ «SiteInfo» (dataclass)
+
+    متدها: to_dict.
+    """
     home_url: str = ""
     ok: bool = False
     reason: str = ""  # robots_blocked | robots_unavailable | fetch_failed | js_shell | challenge | no_pages | ""
@@ -59,6 +66,10 @@ class SiteInfo:
     prov: dict = field(default_factory=dict)  # «phone:0912...» -> {url, evidence, confidence}: the page each contact value was read from
 
     def to_dict(self) -> dict:
+        """تبدیل به «dict»
+
+        خروجی: dict.
+        """
         return {k: getattr(self, k) for k in ("home_url", "ok", "reason", "pages", "fields", "meta", "words", "fit_words", "hours", "rating", "js_shell", "robots", "prov")}
 
 
@@ -101,6 +112,13 @@ def fetch_site(web, url: str, *, max_pages: int = 5, stop=None) -> tuple[list[Pa
 
 
 def analyze_site(pages: list[PageData], *, home_url: str, type_words: list[str], fit_words: list[str], robots: str = "") -> SiteInfo:
+    """صفحه‌های یک وب‌سایت را تحلیل می‌کند (نوع، تناسب با کلمه‌های هدف، تماس‌ها، robots) و SiteInfo
+    برمی‌گرداند.
+
+    ورودی: pages, home_url, type_words, fit_words, robots=''؛ خروجی: SiteInfo.
+    فراخوانی‌شده از: همین فایل: execute؛ فایل‌های دیگر: growth_engine/crawler/engine/runner.py؛
+    آزمون‌ها.
+    """
     info = SiteInfo(home_url=home_url, robots=robots)
     findings = []
     texts: list[str] = []
@@ -180,6 +198,12 @@ def analyze_site(pages: list[PageData], *, home_url: str, type_words: list[str],
 
 
 def words_for(types: list[str], spec: dict) -> tuple[list[str], list[str]]:
+    """تابعِ «words for»
+
+    ورودی: types, spec؛ خروجی: tuple[list[str], list[str]].
+    فراخوانی‌شده از: همین فایل: execute؛ فایل‌های دیگر: growth_engine/crawler/engine/runner.py؛
+    آزمون‌ها.
+    """
     words: list[str] = []
     fit: list[str] = []
     for key in types:
@@ -219,6 +243,10 @@ def apply_to_candidate(c, info: SiteInfo) -> bool:
 
 
 def task_for(candidate, priority: int = 50, kind: str = "site") -> TaskSpec:
+    """تابعِ «task for»
+
+    ورودی: candidate, priority=50, kind='site'؛ خروجی: TaskSpec.
+    """
     from urllib.parse import urlsplit
 
     host = urlsplit(candidate.website).hostname or candidate.website
@@ -227,6 +255,14 @@ def task_for(candidate, priority: int = 50, kind: str = "site") -> TaskSpec:
 
 
 def execute(task, ctx: SourceContext) -> dict:
+    """منبعِ وب‌سایت: صفحه‌های سایتِ یک کاندیدا را می‌خواند، تحلیل می‌کند و روی کاندیدا اعمال می‌کند.
+
+    ورودی: task, ctx؛ خروجی: dict.
+    مدل‌ها ⇐ خواندن: CrawlCandidate.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: TaskFailed.
+    فراخوانی می‌کند: fetch_site, words_for, analyze_site, apply_to_candidate.
+    """
     from ...models import CrawlCandidate
 
     cand = CrawlCandidate.objects.filter(pk=task.params.get("candidate_id"), run_id=ctx.run.pk).first()

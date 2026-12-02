@@ -19,23 +19,59 @@ from .models import EgressProxy
 
 
 def _fail(code: str, message: str, http=status.HTTP_400_BAD_REQUEST) -> Response:
+    """تابعِ «fail»
+
+    ورودی: code, message, http=…؛ خروجی: Response.
+    """
     return Response({"error": {"code": code, "message": message}, "detail": message}, status=http)
 
 
 class Staff(APIView):
+    """پایهٔ API های egress: فقط کارمندان (is_staff).
+
+    permission_classes = [permissions.IsAdminUser].
+    """
     permission_classes = [permissions.IsAdminUser]
 
 
 class OverviewView(Staff):
+    """نمای کلیِ پراکسی‌ها و وضعیتِ سرویس‌ها (روشن/خاموش، مستقیم یا پراکسی).
+
+    متدها: get.
+    مسیر: GET /api/v1/egress/overview/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/egress/overview/.
+        ورودی: request؛ خروجی: Response(…).
+        """
         return Response(state.overview())
 
 
 class ProxyListView(Staff):
+    """فهرستِ پراکسی‌ها (GET) و افزودنِ پراکسیِ تازه (POST).
+
+    متدها: get, post.
+    مسیر: GET / POST /api/v1/egress/proxies/.
+    """
     def get(self, request):
+        """پاسخ به درخواستِ GET
+
+        مسیر: GET /api/v1/egress/proxies/.
+        ورودی: request؛ خروجی: Response(…).
+        """
         return Response({"proxies": state.overview()["proxies"]})
 
     def post(self, request):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/egress/proxies/.
+        ورودی: request؛ خروجی: Response(…) | _fail(…).
+        مدل‌ها ⇐ خواندن: EgressProxy.
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: _fail.
+        """
         proxy = EgressProxy()
         try:
             state.apply_proxy_fields(proxy, request.data, creating=True)
@@ -48,7 +84,20 @@ class ProxyListView(Staff):
 
 
 class ProxyDetailView(Staff):
+    """ویرایش (PATCH) یا حذفِ (DELETE) یک پراکسی.
+
+    متدها: patch, delete.
+    مسیر: DELETE / PATCH /api/v1/egress/proxies/<int:pk>/.
+    """
     def patch(self, request, pk):
+        """پاسخ به درخواستِ PATCH
+
+        مسیر: PATCH /api/v1/egress/proxies/<int:pk>/.
+        ورودی: request, pk؛ خروجی: Response(…) | _fail(…).
+        مدل‌ها ⇐ خواندن: EgressProxy.
+        اثر جانبی: نوشتن در دیتابیس.
+        فراخوانی می‌کند: _fail.
+        """
         proxy = get_object_or_404(EgressProxy, pk=pk)
         before = (proxy.scheme, proxy.host, proxy.port, proxy.username, proxy.password)
         try:
@@ -63,6 +112,12 @@ class ProxyDetailView(Staff):
         return Response(state.proxy_json(proxy))
 
     def delete(self, request, pk):
+        """پاسخ به درخواستِ DELETE
+
+        مسیر: DELETE /api/v1/egress/proxies/<int:pk>/.
+        ورودی: request, pk؛ خروجی: Response(…).
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         proxy = get_object_or_404(EgressProxy, pk=pk)
         proxy.delete()                                              # its routes fall back to «direct» (SET_NULL)
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -86,6 +141,12 @@ class ProxyTestView(Staff):
     """The «test» button: which address and country the services see, how fast, and which of them it can reach."""
 
     def post(self, request, pk=None):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/egress/proxies/test/ ؛ POST /api/v1/egress/proxies/<int:pk>/test/.
+        ورودی: request, pk=None؛ خروجی: Response(…) | _fail(…).
+        فراخوانی می‌کند: _route_from_body, _fail.
+        """
         data = dict(request.data)
         if pk is not None:
             data["id"] = pk
@@ -103,6 +164,12 @@ class SwitchView(Staff):
     """The master switch: off = every service goes direct (the routing table is kept)."""
 
     def put(self, request):
+        """پاسخ به درخواستِ PUT
+
+        مسیر: PUT /api/v1/egress/switch/.
+        ورودی: request؛ خروجی: Response(…) | _fail(…).
+        فراخوانی می‌کند: _fail.
+        """
         if not isinstance(request.data.get("enabled"), bool):
             return _fail("bad_request", "مقدارِ enabled (روشن/خاموش) فرستاده نشد.")
         state.set_master(request.data["enabled"], request.user)
@@ -110,7 +177,18 @@ class SwitchView(Staff):
 
 
 class RoutesView(Staff):
+    """تعیینِ اینکه هر سرویس از کدام پراکسی برود (PUT).
+
+    متدها: put.
+    مسیر: PUT /api/v1/egress/routes/.
+    """
     def put(self, request):
+        """پاسخ به درخواستِ PUT
+
+        مسیر: PUT /api/v1/egress/routes/.
+        ورودی: request؛ خروجی: Response(…) | _fail(…).
+        فراخوانی می‌کند: _fail.
+        """
         mapping = request.data.get("routes")
         if not isinstance(mapping, dict):
             return _fail("bad_request", "فهرستِ مسیرها (routes) فرستاده نشد.")
@@ -124,7 +202,18 @@ class RoutesView(Staff):
 
 
 class ServiceTestView(Staff):
+    """آزمونِ اتصالِ یک سرویس از مسیرِ تنظیم‌شدهٔ آن (POST).
+
+    متدها: post.
+    مسیر: POST /api/v1/egress/services/<str:key>/test/.
+    """
     def post(self, request, key):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/egress/services/<str:key>/test/.
+        ورودی: request, key؛ خروجی: Response(…) | _fail(…).
+        فراخوانی می‌کند: _fail.
+        """
         if key not in catalog.CATALOG:
             return _fail("unknown_service", "سرویس ناشناخته است.", status.HTTP_404_NOT_FOUND)
         health = state.check_service(key)
@@ -135,6 +224,11 @@ class CheckRoutedView(Staff):
     """Health-check every service that goes through a proxy right now."""
 
     def post(self, request):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/egress/check-routed/.
+        ورودی: request؛ خروجی: Response(…).
+        """
         return Response({"checked": state.check_routed()})
 
 
@@ -142,6 +236,11 @@ class DirectTestView(Staff):
     """«Without a proxy»: what this server reaches directly - the baseline that tells which services need a proxy at all."""
 
     def post(self, request):
+        """پاسخ به درخواستِ POST
+
+        مسیر: POST /api/v1/egress/test-direct/.
+        ورودی: request؛ خروجی: Response(…).
+        """
         return Response(probe.run(egress.direct(), echo=True))
 
 

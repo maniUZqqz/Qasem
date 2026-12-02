@@ -1,3 +1,9 @@
+"""سریالایزرهای DRF (تبدیلِ مدل ⇄ JSON و اعتبارسنجی) (اپ «products»).
+
+شامل: کلاس‌ها: MoneyField, CountField, OwnedStoreField, OwnedCategoryField, CategorySerializer,
+ProductAttributeSerializer, ProductImageSerializer, ProductVariantSerializer (+1).
+استفاده‌کننده‌ها: products/views.py.
+"""
 from decimal import Decimal
 
 from rest_framework import serializers
@@ -22,6 +28,10 @@ class MoneyField(serializers.DecimalField):
     """
 
     def __init__(self, label_fa: str = "قیمت", **kwargs):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: label_fa='قیمت', **kwargs.
+        """
         kwargs.setdefault("max_digits", 14)
         kwargs.setdefault("decimal_places", 2)
         kwargs.setdefault("min_value", Decimal("0"))
@@ -38,11 +48,19 @@ class MoneyField(serializers.DecimalField):
         super().__init__(**kwargs)
 
     def run_validation(self, data=empty):
+        """اجرایِ «validation»
+
+        ورودی: data=empty؛ خروجی: super().run_validation(…).
+        """
         if isinstance(data, str) and not data.strip() and self.allow_null:
             data = None
         return super().run_validation(data)
 
     def to_internal_value(self, data):
+        """تبدیل به «internal value»
+
+        ورودی: data؛ خروجی: super().to_internal_value(…).
+        """
         if isinstance(data, str):
             data = normalize_number_text(data)
         return super().to_internal_value(data)
@@ -52,6 +70,10 @@ class CountField(serializers.IntegerField):
     """A whole number of items (stock), typed in any digits, never negative."""
 
     def __init__(self, label_fa: str = "موجودی", **kwargs):
+        """سازنده: مقداردهیِ اولیهٔ شیء
+
+        ورودی: label_fa='موجودی', **kwargs.
+        """
         kwargs.setdefault("min_value", 0)
         kwargs.setdefault("max_value", 2_000_000_000)
         kwargs["error_messages"] = {
@@ -64,6 +86,10 @@ class CountField(serializers.IntegerField):
         super().__init__(**kwargs)
 
     def to_internal_value(self, data):
+        """تبدیل به «internal value»
+
+        ورودی: data؛ خروجی: super().to_internal_value(…).
+        """
         if isinstance(data, str):
             data = normalize_number_text(data)
         return super().to_internal_value(data)
@@ -73,6 +99,11 @@ class OwnedStoreField(serializers.PrimaryKeyRelatedField):
     """Store FK restricted to stores owned by the requesting user."""
 
     def get_queryset(self):
+        """دریافتِ «queryset»
+
+        خروجی: access.stores_for(…) | Store.objects.none(…).
+        مدل‌ها ⇐ خواندن: Store.
+        """
         request = self.context.get("request")
         if request is None or not request.user.is_authenticated:
             return Store.objects.none()
@@ -83,6 +114,11 @@ class OwnedCategoryField(serializers.PrimaryKeyRelatedField):
     """Category FK restricted to categories of stores owned by the requesting user."""
 
     def get_queryset(self):
+        """دریافتِ «queryset»
+
+        خروجی: Category.objects.filter(…) | Category.objects.none(…).
+        مدل‌ها ⇐ خواندن: Category.
+        """
         request = self.context.get("request")
         if request is None or not request.user.is_authenticated:
             return Category.objects.none()
@@ -90,6 +126,10 @@ class OwnedCategoryField(serializers.PrimaryKeyRelatedField):
 
 
 class CategorySerializer(serializers.ModelSerializer):
+    """سریالایزرِ DRF «CategorySerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی
+
+    مدل: Category.
+    """
     store = OwnedStoreField()
     # `default=None` is load-bearing: Category has a UniqueConstraint on
     # (store, name, parent), which DRF turns into a UniqueTogetherValidator,
@@ -99,10 +139,16 @@ class CategorySerializer(serializers.ModelSerializer):
     parent = OwnedCategoryField(required=False, allow_null=True, default=None)
 
     class Meta:
+        """تعیینِ مدل و فیلدهای سریالایزر"""
         model = Category
         fields = ["id", "store", "name", "parent"]
 
     def validate(self, attrs):
+        """اعتبارسنجیِ کلِ ورودیِ سریالایزر (ValidationError)
+
+        ورودی: attrs؛ خروجی: attrs.
+        خطا: ValidationError.
+        """
         parent = attrs.get("parent")
         store = attrs.get("store") or (self.instance.store if self.instance else None)
         if parent and store and parent.store_id != store.id:
@@ -111,12 +157,23 @@ class CategorySerializer(serializers.ModelSerializer):
 
 
 class ProductAttributeSerializer(serializers.ModelSerializer):
+    """سریالایزرِ DRF «ProductAttributeSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی
+
+    مدل: ProductAttribute.
+    """
     class Meta:
+        """تعیینِ مدل و فیلدهای سریالایزر"""
         model = ProductAttribute
         fields = ["id", "key", "value"]
 
 
 class ProductImageSerializer(serializers.ModelSerializer):
+    """سریالایزرِ DRF «ProductImageSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی — یادداشتِ کد: A path
+    ("/media/products/images/…"), never an absolute URL. DRF builds the absolute form from the
+    request's Host header, and behind the…
+
+    مدل: ProductImage.
+    """
     # A path ("/media/products/images/…"), never an absolute URL. DRF builds
     # the absolute form from the request's Host header, and behind the
     # port-8040 nginx that header arrives without the port
@@ -129,20 +186,30 @@ class ProductImageSerializer(serializers.ModelSerializer):
     image = serializers.SerializerMethodField()
 
     class Meta:
+        """تعیینِ مدل و فیلدهای سریالایزر"""
         model = ProductImage
         fields = ["id", "image", "is_main", "alt_text", "order", "created_at"]
 
     def get_image(self, obj):
+        """مقدارِ فیلدِ محاسبه‌شدهٔ «image» در خروجیِ سریالایزر
+
+        ورودی: obj؛ خروجی: obj.image.url.
+        """
         return obj.image.url if obj.image else ""
 
 
 class ProductVariantSerializer(serializers.ModelSerializer):
+    """سریالایزرِ DRF «ProductVariantSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی
+
+    مدل: ProductVariant.
+    """
     price_override = MoneyField(
         label_fa="قیمتِ این گونه", required=False, allow_null=True,
     )
     stock_quantity = CountField(label_fa="موجودیِ این گونه", required=False)
 
     class Meta:
+        """تعیینِ مدل و فیلدهای سریالایزر"""
         model = ProductVariant
         fields = [
             "id", "name", "attributes", "price_override", "stock_quantity",
@@ -152,6 +219,10 @@ class ProductVariantSerializer(serializers.ModelSerializer):
 
 
 class ProductSerializer(serializers.ModelSerializer):
+    """سریالایزرِ DRF «ProductSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی
+
+    مدل: Product.
+    """
     store = OwnedStoreField()
     category = OwnedCategoryField(required=False, allow_null=True)
     images = ProductImageSerializer(many=True, read_only=True)
@@ -171,6 +242,7 @@ class ProductSerializer(serializers.ModelSerializer):
     stock_quantity = CountField(label_fa="موجودی", required=False)
 
     class Meta:
+        """تعیینِ مدل و فیلدهای سریالایزر"""
         model = Product
         fields = [
             "id",
@@ -212,6 +284,10 @@ class ProductSerializer(serializers.ModelSerializer):
         ]
 
     def get_is_digital(self, obj):
+        """مقدارِ فیلدِ محاسبه‌شدهٔ «is_digital» در خروجیِ سریالایزر
+
+        ورودی: obj؛ خروجی: is_digital(…).
+        """
         from .digital import is_digital, store_is_digital
 
         # one policy lookup per store per request, not per product
@@ -221,6 +297,12 @@ class ProductSerializer(serializers.ModelSerializer):
         return is_digital(obj, cache[obj.store_id])
 
     def validate(self, attrs):
+        """قاعده‌های میان‌فیلدی محصول: دسته‌بندی هم‌فروشگاه، قیمتِ فروش نسبت به قیمتِ قبل از تخفیف و …؛
+        نامعتبر ⇒ ValidationError.
+
+        ورودی: attrs؛ خروجی: attrs | bool.
+        خطا: ValidationError.
+        """
         category = attrs.get("category")
         store = attrs.get("store") or (self.instance.store if self.instance else None)
         if category and store and category.store_id != store.id:
@@ -232,6 +314,12 @@ class ProductSerializer(serializers.ModelSerializer):
         # a form that re-sends an unchanged price must not start failing on a
         # product whose old data already disagreed.
         def changed(name):
+            """«قیمت قبل از تخفیف» is the crossed-out price: it only means something when it is *higher* than
+            what the product sells for. Checked whenever either side is being CHANGED, against the stored
+            value of the other…
+
+            ورودی: name؛ خروجی: bool.
+            """
             if name not in attrs:
                 return False
             return self.instance is None or attrs[name] != getattr(self.instance, name)

@@ -1,4 +1,6 @@
-"""What the Growth Engine's contact parser does not read: opening hours, a rating, the words a page uses, a bio's contact details.
+"""آنچه تجزیه‌گرِ تماس نمی‌خواند: ساعتِ کار، امتیاز، کلمه‌های صفحه و جزئیاتِ تماسِ بیو.
+
+What the Growth Engine's contact parser does not read: opening hours, a rating, the words a page uses, a bio's contact details.
 
 Pure functions over HTML / text. Nothing is invented: a value is returned only when the page itself says it.
 """
@@ -37,6 +39,12 @@ def visible_text(html: str, limit: int = MAX_TEXT) -> str:
 
 
 def _json_ld(soup: BeautifulSoup) -> list[dict]:
+    """تابعِ «json ld»
+
+    ورودی: soup؛ خروجی: list[dict].
+    فراخوانی‌شده از: همین فایل: find_hours؛ فایل‌های دیگر:
+    growth_engine/crawler/engine/sources/directory.py.
+    """
     out: list[dict] = []
     for tag in soup.find_all("script", type=lambda t: t and "ld+json" in t):
         try:
@@ -57,6 +65,12 @@ def _json_ld(soup: BeautifulSoup) -> list[dict]:
 
 
 def hours_from_jsonld(nodes: list[dict]) -> str:
+    """ساعتِ کار را از گره‌های JSON-LD صفحه می‌خواند.
+
+    ورودی: nodes؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: find_hours؛ فایل‌های دیگر:
+    growth_engine/crawler/engine/sources/directory.py.
+    """
     for node in nodes:
         spec = node.get("openingHoursSpecification")
         if isinstance(spec, dict):
@@ -101,6 +115,12 @@ def find_hours(html: str, text: str | None = None) -> str:
 
 
 def find_rating(text: str) -> float | None:
+    """یافتنِ «rating»
+
+    ورودی: text؛ خروجی: float | None.
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/crawler/engine/sources/website.py,
+    growth_engine/crawler/engine/sources/directory.py.
+    """
     for rx in _RATING_RES:
         m = rx.search(text or "")
         if m:
@@ -114,6 +134,11 @@ def find_rating(text: str) -> float | None:
 
 
 def find_words(text: str, words) -> list[str]:
+    """یافتنِ «words»
+
+    ورودی: text, words؛ خروجی: list[str].
+    فراخوانی‌شده از: فایل‌های دیگر: growth_engine/crawler/engine/sources/website.py.
+    """
     hay = nz.normalize_text(text).casefold()
     return [w for w in dict.fromkeys(words) if w and nz.normalize_text(w).casefold() in hay]
 

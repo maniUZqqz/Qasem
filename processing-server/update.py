@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Update this processing-server folder in place - no git, no command line, no questions (Update.bat runs it).
+"""به‌روزرسانیِ درجای پوشهٔ سرورِ پردازش بدونِ git و بدونِ خطِ فرمان (Update.bat آن را اجرا
+می‌کند).
+
+Update this processing-server folder in place - no git, no command line, no questions (Update.bat runs it).
 
 The site serves the current package of the processing server. This script compares it with this folder file by file
 (sha256), downloads it once and checks it (size + sha256 of the zip and of every file in it), keeps every file it
@@ -58,28 +61,54 @@ STALL_PANEL = 600                   # the panel's update job (a job has its own 
 
 
 class UpdateError(Exception):
+    """استثناءِ «UpdateError»"""
     pass
 
 
 # ───────────────────────────────────────────── small helpers
 
 def _root(root=None):
+    """تابعِ «root»
+
+    ورودی: root=None؛ خروجی: root | HERE.
+    """
     return root or HERE
 
 
 def data_dir(root=None):
+    """تابعِ «data dir»
+
+    ورودی: root=None؛ خروجی: nm_data.data_root(…).
+    فراخوانی می‌کند: _root.
+    """
     return nm_data.data_root(_root(root))
 
 
 def upd_dir(root=None):
+    """تابعِ «upd dir»
+
+    ورودی: root=None؛ خروجی: os.path.join(…).
+    فراخوانی می‌کند: data_dir.
+    فراخوانی‌شده از: همین فایل: state_path, apply, _prune_backups, restart_flag….
+    """
     return os.path.join(data_dir(root), "updates")
 
 
 def state_path(root=None):
+    """مسیرِ «state»
+
+    ورودی: root=None؛ خروجی: os.path.join(…).
+    فراخوانی می‌کند: upd_dir.
+    """
     return os.path.join(upd_dir(root), "state.json")
 
 
 def load_json(path, default=None):
+    """بارگذاریِ «json»
+
+    ورودی: path, default=None؛ خروجی: dict | v.
+    فراخوانی‌شده از: همین فایل: local_version, site_and_token, _restore_from, rollback….
+    """
     try:
         with open(path, encoding="utf-8") as fh:
             v = json.load(fh)
@@ -89,6 +118,12 @@ def load_json(path, default=None):
 
 
 def save_json(path, obj):
+    """ذخیرهٔ «json»
+
+    ورودی: path, obj.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی‌شده از: همین فایل: enroll, _restore_from, apply, write_version….
+    """
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
@@ -97,10 +132,20 @@ def save_json(path, obj):
 
 
 def sha256_file(path):
+    """تابعِ «sha 256 file»
+
+    ورودی: path؛ خروجی: nm_fetch.sha256_file(…).
+    """
     return nm_fetch.sha256_file(path, 1 << 20)
 
 
 def safe_join(root, rel):
+    """نسخهٔ امنِ «join»
+
+    ورودی: root, rel؛ خروجی: os.path.join(…).
+    خطا: UpdateError.
+    فراخوانی‌شده از: همین فایل: plan, _restore_from, apply؛ آزمون‌ها.
+    """
     rel = str(rel).replace("\\", "/")
     parts = rel.split("/")
     if not rel or rel.startswith("/") or ":" in rel or ".." in parts or "" in parts:
@@ -121,6 +166,11 @@ def _replace(tmp, dest, attempts=6):
 
 
 def pid_alive(pid):
+    """بررسیِ زنده‌بودنِ یک پردازه با شناسه.
+
+    ورودی: pid؛ خروجی: bool | bool(…) | bool.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    """
     try:
         pid = int(pid)
     except (TypeError, ValueError):
@@ -143,14 +193,30 @@ def pid_alive(pid):
 
 
 def version_path(root=None):
+    """مسیرِ «version»
+
+    ورودی: root=None؛ خروجی: os.path.join(…).
+    فراخوانی می‌کند: _root.
+    فراخوانی‌شده از: همین فایل: local_version, _restore_from, write_version.
+    """
     return os.path.join(_root(root), ".nm-version.json")
 
 
 def local_version(root=None):
+    """تابعِ «local version»
+
+    ورودی: root=None؛ خروجی: load_json(…).
+    فراخوانی می‌کند: load_json, version_path.
+    فراخوانی‌شده از: همین فایل: plan, apply, run.
+    """
     return load_json(version_path(root), {})
 
 
 def _vtuple(v):
+    """تابعِ «vtuple»
+
+    ورودی: v؛ خروجی: tuple(1) | tuple(…).
+    """
     try:
         return tuple(int(x) for x in str(v or "0").split(".")[:3])
     except ValueError:
@@ -185,6 +251,11 @@ def site_and_token(root=None, default_site=""):
 
 
 def _open(url, token, timeout):
+    """بازکردن (متدِ «open»)
+
+    ورودی: url, token, timeout؛ خروجی: urllib.request.urlopen(…).
+    اثر جانبی: درخواستِ شبکه (HTTP).
+    """
     req = urllib.request.Request(url, headers={"Authorization": "Node " + token, "User-Agent": UA,
                                                "Accept": "application/json, application/zip, */*"})
     return urllib.request.urlopen(req, timeout=timeout)
@@ -365,6 +436,11 @@ def apply(manifest, zip_path, write, retire, root=None, out=print):
 
 
 def write_version(manifest, root=None):
+    """نوشتنِ «version»
+
+    ورودی: manifest, root=None.
+    فراخوانی می‌کند: save_json, version_path.
+    """
     save_json(version_path(root), {
         "version": manifest.get("version"), "agent": manifest.get("agent"), "id": manifest["id"],
         "built": manifest.get("built"), "applied": time.strftime("%Y-%m-%d %H:%M:%S"),
@@ -372,6 +448,13 @@ def write_version(manifest, root=None):
 
 
 def _prune_backups(keep=KEEP_BACKUPS, root=None):
+    """تابعِ «prune backups»
+
+    ورودی: keep=KEEP_BACKUPS, root=None.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: upd_dir.
+    فراخوانی‌شده از: همین فایل: run.
+    """
     try:
         olds = sorted(d for d in os.listdir(upd_dir(root)) if d.startswith("backup-"))
     except OSError:
@@ -389,6 +472,11 @@ def _prune_backups(keep=KEEP_BACKUPS, root=None):
 
 
 def rollback(out=print, reason="asked by hand", root=None):
+    """بازگرداندن (متدِ «rollback»)
+
+    ورودی: out=print, reason='asked by hand', root=None؛ خروجی: int.
+    فراخوانی می‌کند: load_json, _restore_from, save_json, state_path, _root, _vtuple….
+    """
     st = load_json(state_path(root), {})
     pending = st.get("pending") or st.get("last") or {}
     backup = pending.get("backup")
@@ -412,6 +500,12 @@ def rollback(out=print, reason="asked by hand", root=None):
 # ───────────────────────────────────────────── START.bat hooks
 
 def restart_flag(root=None):
+    """تابعِ «restart flag»
+
+    ورودی: root=None؛ خروجی: os.path.join(…).
+    فراخوانی می‌کند: upd_dir.
+    فراخوانی‌شده از: همین فایل: request_restart, agent_exited.
+    """
     return os.path.join(upd_dir(root), "restart.flag")
 
 
@@ -468,6 +562,11 @@ def agent_exited(out=print):
 # ───────────────────────────────────────────── a node that is running from this folder
 
 def _norm(s):
+    """یکدست‌سازی (متدِ «norm»)
+
+    ورودی: s؛ خروجی: replace(…).
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    """
     return os.path.normcase(str(s or "")).replace("/", "\\")
 
 
@@ -505,6 +604,12 @@ def running_nodes(root=None, procs=None):
 
 
 def _taskkill(pid):
+    """تابعِ «taskkill»
+
+    ورودی: pid.
+    اثر جانبی: اجرای فرایندِ خارجی، نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی‌شده از: همین فایل: stop_nodes.
+    """
     if IS_WIN:
         subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, timeout=60)
     else:
@@ -538,6 +643,10 @@ def stop_nodes(mine, procs, out=print, root=None, wait_s=25):
 
 
 def _ask(question):
+    """پرسیدن (متدِ «ask»)
+
+    ورودی: question؛ خروجی: str | input(question).strip(…) | None.
+    """
     if not (sys.stdin and sys.stdin.isatty()):
         return None
     try:
@@ -777,6 +886,12 @@ def run(auto=False, check_only=False, out=print, root=None, bat=False, stop_node
 
 
 def _migrate_report(root, out):
+    """گزارشِ «migrate»
+
+    ورودی: root, out.
+    فراخوانی می‌کند: migrate_data.
+    فراخوانی‌شده از: همین فایل: run.
+    """
     summary = migrate_data(root, out)
     if summary is None:
         return
@@ -787,6 +902,13 @@ def _migrate_report(root, out):
 
 
 def main(argv=None):
+    """نقطهٔ ورودیِ به‌روزرسانیِ نود: بسته را می‌گیرد/باز می‌کند، فایل‌ها را جایگزین می‌کند و در خطا
+    برمی‌گرداند (rollback).
+
+    ورودی: argv=None؛ خروجی: run(…) | int | rollback(…).
+    اثر جانبی: تغییر متغیر سراسری.
+    فراخوانی می‌کند: run, agent_exited, rollback, confirm.
+    """
     args = list(sys.argv[1:] if argv is None else argv)
     global HERE
     if "--root" in args:

@@ -1,3 +1,6 @@
+"""مسیرهای API کمپین‌ها (/api/v1/campaigns/…): CRUD، انتشار، زمان‌بندی، بوردِ کارها و عملکرد.
+استفاده‌کننده‌ها: config/urls.py.
+"""
 from django.urls import path
 from rest_framework.routers import DefaultRouter
 

@@ -1,4 +1,6 @@
-"""When the AI answers, and when a person must.
+"""چه وقت هوش مصنوعی جواب می‌دهد و چه وقت آدم باید جواب بدهد.
+
+When the AI answers, and when a person must.
 
 The answering itself is the existing sales agent (`apps.customers.turn.answer`):
 it reads the store's own knowledge - products, policies, brand voice - and goes
@@ -62,12 +64,18 @@ DEFAULT_RECEIVED_NOTICE = "پیام شما رسید؛ یکی از همکاران
 
 @dataclass
 class Decision:
+    """ساختارِ دادهٔ «Decision» (dataclass)"""
     action: str  # "bot" | "handoff"
     reason: str = ""
     notice: str = ""
 
 
 def keywords_of(cfg: InboxSettings) -> list[str]:
+    """تابعِ «keywords of»
+
+    ورودی: cfg؛ خروجی: list[str].
+    فراخوانی‌شده از: همین فایل: wants_human؛ فایل‌های دیگر: inbox/views_team.py.
+    """
     custom = [str(k).strip() for k in (cfg.bot_handoff_keywords or []) if str(k).strip()]
     return custom or DEFAULT_KEYWORDS
 
@@ -81,6 +89,11 @@ def wants_human(cfg: InboxSettings, text: str) -> str:
 
 
 def decide(conversation: Conversation, text: str, now=None) -> Decision:
+    """تابعِ «decide»
+
+    ورودی: conversation, text, now=None؛ خروجی: Decision.
+    فراخوانی می‌کند: wants_human.
+    """
     cfg = team.settings_for(conversation.store)
     if not cfg.bot_enabled:
         return Decision("handoff", "ربات برای این فروشگاه خاموش است", cfg.handoff_message or DEFAULT_RECEIVED_NOTICE)
@@ -135,6 +148,11 @@ HANDOFF_TEXT = "برای پاسخ دقیق‌تر، گفتگو را به یکی 
 
 
 def level_value(confidence) -> float | None:
+    """تابعِ «level value»
+
+    ورودی: confidence؛ خروجی: float | None.
+    فراخوانی‌شده از: همین فایل: check_answer.
+    """
     if isinstance(confidence, (int, float)):
         return float(confidence)
     return LEVELS.get(str(confidence or "").upper())

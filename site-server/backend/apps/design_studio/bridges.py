@@ -32,6 +32,12 @@ def _page_fingerprint(page: dict) -> str:
 
 
 def _reuse_designer(doc: DesignDoc, page_id: str, fp: str) -> dict | None:
+    """تابعِ «reuse designer»
+
+    ورودی: doc, page_id, fp؛ خروجی: dict | None.
+    مدل‌ها ⇐ خواندن: PhotoProject.
+    فراخوانی‌شده از: همین فایل: edit_in_designer.
+    """
     from apps.photoedit.models import PhotoProject
 
     rec = ((doc.meta or {}).get("designer") or {}).get(page_id)
@@ -45,6 +51,13 @@ def _reuse_designer(doc: DesignDoc, page_id: str, fp: str) -> dict | None:
 
 
 def _remember_designer(doc: DesignDoc, page_id: str, fp: str, project_id: int, asset_id: int) -> None:
+    """تابعِ «remember designer»
+
+    ورودی: doc, page_id, fp, project_id, asset_id؛ خروجی: None.
+    مدل‌ها ⇐ نوشتن: DesignDoc.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: همین فایل: edit_in_designer.
+    """
     fresh = DesignDoc.objects.filter(pk=doc.pk).values_list("meta", flat=True).first() or {}
     meta = dict(fresh)
     d = dict(meta.get("designer") or {})
@@ -98,6 +111,10 @@ def edit_in_designer(doc: DesignDoc, page_id: str, user) -> dict:
 # ───────────────────────────── ویدیو (سرورِ پردازش)
 
 def node_state() -> dict:
+    """وضعیتِ «node»
+
+    خروجی: dict.
+    """
     from apps.compute import services as CS
 
     try:
@@ -144,6 +161,15 @@ def deck_to_video(doc: DesignDoc, user, params: dict | None = None) -> DesignExp
 
 
 def refresh_video(e: DesignExport) -> DesignExport:
+    """وضعیتِ ساختِ ویدئوی یک خروجیِ طراحی را از کارِ پردازشیِ نود به‌روز می‌کند (پیشرفت، فایلِ نهایی،
+    خطا).
+
+    ورودی: e؛ خروجی: DesignExport.
+    مدل‌ها ⇐ خواندن: ComputeJob.
+    اثر جانبی: نوشتن در دیتابیس، نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: node_state.
+    فراخوانی‌شده از: فایل‌های دیگر: mktplan/runner.py, design_studio/views.py.
+    """
     from apps.compute import services as CS
     from apps.compute.models import ComputeJob
 

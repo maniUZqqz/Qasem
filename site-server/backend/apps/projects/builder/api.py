@@ -29,17 +29,30 @@ TARGETS = ('page', 'header', 'footer')
 
 
 def _project(slug):
+    """تابعِ «project»
+
+    ورودی: slug؛ خروجی: p.
+    """
     p = get_object_or_404(Project, slug=slug)
     return p
 
 
 def _guard(p):
+    """تابعِ «guard»
+
+    ورودی: p؛ خروجی: None | bad(…).
+    """
     if p.is_imported:
         return bad('ویرایشگرِ دیداری فعلاً فقط برای پروژه‌های ساختهٔ سایت‌ساز است؛ قالب‌های پروژهٔ واردشده با کد ویرایش می‌شوند.')
     return None
 
 
 def _target(request_data, p):
+    """تابعِ «target»
+
+    ورودی: request_data, p؛ خروجی: tuple(2).
+    خطا: Http404.
+    """
     target = request_data.get('target') or 'page'
     if target not in TARGETS:
         raise Http404
@@ -52,6 +65,11 @@ def _target(request_data, p):
 
 
 def _models_json(p):
+    """خروجیِ JSONِ «models»
+
+    ورودی: p؛ خروجی: out.
+    فراخوانی‌شده از: همین فایل: bootstrap.
+    """
     ctx = build_ctx(p)
     out = []
     refs = {'%s.%s' % (m.app.name, m.name) for m in P.public_model_refs(p)}
@@ -65,6 +83,12 @@ def _models_json(p):
 
 
 def _pages_json(p):
+    """خروجیِ JSONِ «pages»
+
+    ورودی: p؛ خروجی: rows.
+    مدل‌ها ⇐ خواندن: Design.
+    فراخوانی‌شده از: همین فایل: catalog, bootstrap, publish, page_create….
+    """
     rows = []
     designs = {d.page_id: d for d in Design.objects.filter(project=p, target='page')}
     for pg in p.pages.exclude(kind='imported'):
@@ -75,27 +99,56 @@ def _pages_json(p):
 
 
 def _theme_row(p):
+    """ردیفِ «theme»
+
+    ورودی: p؛ خروجی: t.
+    مدل‌ها ⇐ نوشتن: SiteTheme.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: همین فایل: _theme_json, render_canvas, theme_detail.
+    """
     t, _ = SiteTheme.objects.get_or_create(project=p)
     return t
 
 
 def _theme_json(p):
+    """خروجیِ JSONِ «theme»
+
+    ورودی: p؛ خروجی: tuple(2).
+    فراخوانی می‌کند: _theme_row.
+    فراخوانی‌شده از: همین فایل: bootstrap, render_canvas, theme_detail, style_apply…؛ فایل‌های دیگر:
+    projects/c21_api.py.
+    """
     t = _theme_row(p)
     base = P.part_content(p, 'base_css') or (generator.BASE_CSS % {'brand': p.brand_color})
     return theme_mod.theme_for_editor(t, p, base), (t.menu or [])
 
 
 def _preview(request, p):
+    """تابعِ «preview»
+
+    ورودی: request, p؛ خروجی: dict(running, url, admin_user, admin_password).
+    فراخوانی‌شده از: همین فایل: bootstrap, publish.
+    """
     running, port, _pid = preview_runner.status(p)
     user, password = preview_runner.admin_login(p)
     return {'running': running, 'url': preview_url(request, port) if running else '', 'admin_user': user, 'admin_password': password}
 
 
 def _version_json(v):
+    """خروجیِ JSONِ «version»
+
+    ورودی: v؛ خروجی: dict(id, label, kind, created_at, user).
+    فراخوانی‌شده از: همین فایل: bootstrap, publish, version_detail.
+    """
     return {'id': v.pk, 'label': v.label, 'kind': v.kind, 'created_at': v.created_at.isoformat(), 'user': v.user}
 
 
 def _section_json(s):
+    """خروجیِ JSONِ «section»
+
+    ورودی: s؛ خروجی: dict(id, title, type, created_at).
+    فراخوانی‌شده از: همین فایل: bootstrap, section_list, section_detail.
+    """
     return {'id': s.pk, 'title': s.title, 'type': (s.doc or {}).get('type'), 'created_at': s.created_at.isoformat()}
 
 
@@ -141,6 +194,12 @@ def bootstrap(request, slug):
 # ─────────────────────────────── سند
 @studio_api('PUT', 'POST')
 def design_save(request, slug):
+    """ذخیرهٔ «design»
+
+    مسیر: POST / PUT /api/v1/studio/projects/<slug:slug>/builder/design/.
+    ورودی: request, slug؛ خروجی: Response(…) | bad(…) | g.
+    فراخوانی می‌کند: _project, _guard, _target.
+    """
     p = _project(slug)
     g = _guard(p)
     if g:
@@ -158,6 +217,12 @@ def design_save(request, slug):
 
 @studio_api('POST')
 def render_canvas(request, slug):
+    """ساختِ خروجیِ «canvas»
+
+    مسیر: POST /api/v1/studio/projects/<slug:slug>/builder/render/.
+    ورودی: request, slug؛ خروجی: Response(…) | bad(…) | g.
+    فراخوانی می‌کند: _project, _guard, _target, _theme_json, _clean_menu, _theme_row.
+    """
     p = _project(slug)
     g = _guard(p)
     if g:
@@ -174,6 +239,12 @@ def render_canvas(request, slug):
 
 @studio_api('POST')
 def publish(request, slug):
+    """انتشار (متدِ «publish»)
+
+    مسیر: POST /api/v1/studio/projects/<slug:slug>/builder/publish/.
+    ورودی: request, slug؛ خروجی: Response(…) | bad(…) | g.
+    فراخوانی می‌کند: _project, _guard, _target, _pages_json, _preview, _version_json.
+    """
     p = _project(slug)
     g = _guard(p)
     if g:
@@ -266,6 +337,14 @@ def shared_roundtrip_check(request, slug, kind):
 
 # ─────────────────────────────── ویرایشِ متن و عکسِ قالب‌های کدی
 def _quick_target(p, kind, pk):
+    """تابعِ «quick target»
+
+    ورودی: p, kind, pk؛ خروجی: tuple(5).
+    مدل‌ها ⇐ خواندن: View.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: Http404.
+    فراخوانی‌شده از: همین فایل: quick_edit.
+    """
     from apps.projects.models import View
     if kind == 'page':
         page = get_object_or_404(Page, pk=pk, project=p)
@@ -326,6 +405,10 @@ def quick_upload(request, slug):
 
 
 def _walk(blocks):
+    """تابعِ «walk»
+
+    ورودی: blocks؛ خروجی: generator.
+    """
     for b in blocks or []:
         yield b
         yield from _walk(b.get('children'))
@@ -333,6 +416,11 @@ def _walk(blocks):
 
 # ─────────────────────────────── صفحه‌ها
 def _free_slug(p, wanted):
+    """تابعِ «free slug»
+
+    ورودی: p, wanted؛ خروجی: مقدار | wanted.
+    فراخوانی‌شده از: همین فایل: page_create.
+    """
     used = set(p.pages.values_list('slug', flat=True))
     if wanted not in used:
         return wanted
@@ -400,6 +488,13 @@ def page_starter(request, slug, pk):
 
 @studio_api('POST', 'PUT')
 def page_meta(request, slug, pk):
+    """فراداده‌یِ «page»
+
+    مسیر: POST / PUT /api/v1/studio/projects/<slug:slug>/builder/pages/<int:pk>/meta/.
+    ورودی: request, slug, pk؛ خروجی: Response(…).
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _project, _pages_json.
+    """
     p = _project(slug)
     page = get_object_or_404(Page, pk=pk, project=p)
     title = str(request.data.get('title') or '').strip()
@@ -411,6 +506,12 @@ def page_meta(request, slug, pk):
 
 # ─────────────────────────────── پوسته و منو
 def _clean_menu(rows, p, depth=0):
+    """ردیف‌های منوی سایت را (تو در تو، تا عمقِ مجاز) پاک‌سازی/اعتبارسنجی می‌کند.
+
+    ورودی: rows, p, depth=0؛ خروجی: out.
+    فراخوانی‌شده از: همین فایل: render_canvas, theme_detail, component_preview؛ فایل‌های دیگر:
+    projects/c21_api.py؛ آزمون‌ها.
+    """
     pages = set(p.pages.values_list('pk', flat=True))
     out = []
     for row in (rows if isinstance(rows, list) else [])[:40]:
@@ -444,6 +545,13 @@ def _clean_menu(rows, p, depth=0):
 
 @studio_api('GET', 'PUT', 'POST')
 def theme_detail(request, slug):
+    """جزئیات و ویرایشِ «theme»
+
+    مسیر: GET / POST / PUT /api/v1/studio/projects/<slug:slug>/builder/theme/.
+    ورودی: request, slug؛ خروجی: Response(…) | g.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _project, _guard, _theme_row, _theme_json, _clean_menu.
+    """
     p = _project(slug)
     g = _guard(p)
     if g:
@@ -536,6 +644,13 @@ def ai_context_preview(request, slug):
 # ─────────────────────────────── رسانه
 @studio_api('GET', 'POST')
 def media_list(request, slug):
+    """فهرستِ «media»
+
+    مسیر: GET / POST /api/v1/studio/projects/<slug:slug>/builder/media/.
+    ورودی: request, slug؛ خروجی: Response(…) | bad(…) | g.
+    مدل‌ها ⇐ خواندن: MediaAsset.
+    فراخوانی می‌کند: _project, _guard.
+    """
     p = _project(slug)
     g = _guard(p)
     if g:
@@ -554,6 +669,13 @@ def media_list(request, slug):
 
 @studio_api('PUT', 'POST', 'DELETE')
 def media_detail(request, slug, pk):
+    """جزئیات و ویرایشِ «media»
+
+    مسیر: DELETE / POST / PUT /api/v1/studio/projects/<slug:slug>/builder/media/<int:pk>/.
+    ورودی: request, slug, pk؛ خروجی: Response(…).
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _project.
+    """
     p = _project(slug)
     asset = get_object_or_404(MediaAsset, pk=pk, project=p)
     if request.method == 'DELETE':
@@ -572,6 +694,14 @@ def media_detail(request, slug, pk):
 # ─────────────────────────────── بخش‌های ذخیره‌شده
 @studio_api('GET', 'POST')
 def section_list(request, slug):
+    """فهرستِ «section»
+
+    مسیر: GET / POST /api/v1/studio/projects/<slug:slug>/builder/sections/.
+    ورودی: request, slug؛ خروجی: Response(…) | bad(…) | g.
+    مدل‌ها ⇐ نوشتن: SavedSection.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _project, _guard, _section_json.
+    """
     p = _project(slug)
     g = _guard(p)
     if g:
@@ -590,6 +720,13 @@ def section_list(request, slug):
 
 @studio_api('GET', 'DELETE')
 def section_detail(request, slug, pk):
+    """جزئیات و ویرایشِ «section»
+
+    مسیر: DELETE / GET /api/v1/studio/projects/<slug:slug>/builder/sections/<int:pk>/.
+    ورودی: request, slug, pk؛ خروجی: Response(…).
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _project, _section_json.
+    """
     p = _project(slug)
     s = get_object_or_404(SavedSection, pk=pk, project=p)
     if request.method == 'DELETE':
@@ -617,6 +754,10 @@ def model_seed(request, slug, pk):
 
 # ─────────────────────────────── فایل‌های عمومی (بی‌ورود، فقط خواندن)
 def _serve(path):
+    """تابعِ «serve»
+
+    ورودی: path؛ خروجی: resp.
+    """
     ext = path.rsplit('.', 1)[-1].lower()
     ctype = media_mod.CONTENT_TYPES.get(ext) or mimetypes.guess_type(path)[0] or 'application/octet-stream'
     resp = FileResponse(open(path, 'rb'), content_type=ctype)
@@ -627,6 +768,13 @@ def _serve(path):
 
 @require_GET
 def public_media(request, slug, name):
+    """تابعِ «public media»
+
+    مسیر: /api/v1/studio/builder-media/<slug:slug>/<str:name>.
+    ورودی: request, slug, name؛ خروجی: _serve(…).
+    خطا: Http404.
+    فراخوانی می‌کند: _serve.
+    """
     p = get_object_or_404(Project, slug=slug)
     path = media_mod.public_path(p, name)
     if not path:
@@ -652,6 +800,12 @@ def public_user_media(request, slug, rel):
 
 @require_GET
 def public_font(request, name):
+    """تابعِ «public font»
+
+    مسیر: /api/v1/studio/builder-fonts/<str:name>.
+    ورودی: request, name؛ خروجی: resp.
+    خطا: Http404.
+    """
     if name not in theme_mod.FONT_FILES:
         raise Http404
     resp = FileResponse(open(os.path.join(theme_mod.FONT_DIR, name), 'rb'), content_type='font/woff2')

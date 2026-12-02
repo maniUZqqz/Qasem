@@ -31,11 +31,13 @@ class InboxTestCase(TestCase):
     """A store with an owner, an admin, two support agents and a viewer."""
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         super().setUp()
         # The legacy Telegram / Instagram senders call the internet directly.
         self.sent = []
 
         def fake_telegram(store, to, text):
+            """تابعِ کمکیِ آزمون: تابعِ «fake telegram»"""
             self.sent.append(("TELEGRAM", to, text))
             return {"sent": True, "reason": ""}
 
@@ -69,20 +71,24 @@ class InboxTestCase(TestCase):
 
     # ---- people ------------------------------------------------------
     def online(self, *users):
+        """تابعِ کمکیِ آزمون: تابعِ «online»"""
         for user in users:
             team.set_status(self.store, user, AgentProfile.Status.ONLINE)
 
     def api(self, user=None) -> APIClient:
+        """تابعِ کمکیِ آزمون: تابعِ «api»"""
         c = APIClient()
         c.force_authenticate(user or self.owner)
         return c
 
     def url(self, path: str, store=None) -> str:
+        """تابعِ کمکیِ آزمون: تابعِ «url»"""
         return f"/api/v1/stores/{(store or self.store).pk}/inbox/{path}"
 
     # ---- conversations --------------------------------------------------
     def conversation(self, channel="TELEGRAM", name="مشتری", sender="u1", state=Conversation.State.AI,
                      store=None, phone="") -> Conversation:
+        """تابعِ کمکیِ آزمون: تابعِ «conversation»"""
         store = store or self.store
         customer = Customer.objects.create(
             store=store, name=name, external_id=sender, channel=channel.lower(), phone=phone,
@@ -92,6 +98,7 @@ class InboxTestCase(TestCase):
         )
 
     def customer_says(self, conversation: Conversation, text="سلام", external_id="") -> Message:
+        """تابعِ کمکیِ آزمون: تابعِ «customer says»"""
         message = Message.objects.create(
             conversation=conversation, role=Message.Role.CUSTOMER, text=text, external_id=external_id,
         )
@@ -100,6 +107,7 @@ class InboxTestCase(TestCase):
 
     def connect(self, kind: str, *, token="123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ", enabled=True,
                 config=None, store=None) -> ChannelConnection:
+        """تابعِ کمکیِ آزمون: اتصال (متدِ «connect»)"""
         row, _ = ChannelConnection.objects.update_or_create(
             store=store or self.store, kind=kind,
             defaults={"token": token, "enabled": enabled, "config": config or {}},

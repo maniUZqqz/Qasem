@@ -29,30 +29,57 @@ class DesignError(ValueError):
 
 
 class Conflict(DesignError):
+    """استثناءِ «Conflict»"""
     pass
 
 
 # ───────────────────────────── ابزار
 
 def store_info(store, settings: dict | None = None) -> catalog_doc.StoreInfo:
+    """ذخیرهٔ «info»
+
+    ورودی: store, settings=None؛ خروجی: catalog_doc.StoreInfo.
+    فراخوانی‌شده از: همین فایل: create_doc, bundle_for؛ فایل‌های دیگر: img2code/uidesign.py,
+    design_studio/chagher.py, design_studio/bridges.py (+2)؛ آزمون‌ها.
+    """
     return catalog_doc.StoreInfo.from_store(store, settings)
 
 
 def image_source(store) -> images.ImageSource:
+    """تابعِ «image source»
+
+    ورودی: store؛ خروجی: images.ImageSource.
+    فراخوانی‌شده از: همین فایل: create_doc, bundle_for.
+    """
     return images.ImageSource(store)
 
 
 def _title_default(kind: str, store) -> str:
+    """مقدارِ پیش‌فرضِ «title»
+
+    ورودی: kind, store؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: create_doc.
+    """
     return {"catalog": f"کاتالوگ {store.name}", "deck": f"ارائهٔ {store.name}", "ui": f"طراحیِ سایت {store.name}"}.get(kind, store.name)
 
 
 def _clip(v, n=200) -> str:
+    """تابعِ «clip»
+
+    ورودی: v, n=200؛ خروجی: str.
+    """
     return typeset.clean_text(v, n)
 
 
 # ───────────────────────────── ساخت
 
 def _catalog_settings(opts: dict) -> dict:
+    """تنظیماتِ «catalog»
+
+    ورودی: opts؛ خروجی: dict.
+    فراخوانی می‌کند: clean_catalog_settings.
+    فراخوانی‌شده از: همین فایل: create_doc.
+    """
     s = {}
     src = opts.get("settings") if isinstance(opts.get("settings"), dict) else {}
     for k in cp.DEFAULTS:
@@ -62,6 +89,12 @@ def _catalog_settings(opts: dict) -> dict:
 
 
 def clean_catalog_settings(s: dict) -> dict:
+    """تنظیماتِ کاتالوگ را پاک‌سازی و به حدِ مجاز محدود می‌کند.
+
+    ورودی: s؛ خروجی: dict.
+    فراخوانی می‌کند: _clip.
+    فراخوانی‌شده از: همین فایل: _catalog_settings, _apply_pages_ops.
+    """
     out = {}
     for k, v in s.items():
         if k == "page_size":
@@ -93,6 +126,12 @@ def clean_catalog_settings(s: dict) -> dict:
 
 
 def _deck_settings(opts: dict) -> dict:
+    """تنظیماتِ «deck»
+
+    ورودی: opts؛ خروجی: dict.
+    فراخوانی می‌کند: _clip.
+    فراخوانی‌شده از: همین فایل: create_doc, _apply_pages_ops.
+    """
     src = opts.get("settings") if isinstance(opts.get("settings"), dict) else {}
     out = {}
     for k, v in src.items():
@@ -114,6 +153,12 @@ def _deck_settings(opts: dict) -> dict:
 
 
 def _ui_settings(opts: dict) -> dict:
+    """تنظیماتِ سندِ طراحیِ UI را از گزینه‌های ورودی می‌سازد.
+
+    ورودی: opts؛ خروجی: dict.
+    فراخوانی می‌کند: _clip.
+    فراخوانی‌شده از: همین فایل: create_doc.
+    """
     src = opts.get("settings") if isinstance(opts.get("settings"), dict) else {}
     table = uf.style_table()
     out = {}
@@ -138,6 +183,15 @@ def _ui_settings(opts: dict) -> dict:
 
 
 def create_doc(store, user, kind: str, *, title: str = "", options: dict | None = None, ask=None) -> DesignDoc:
+    """سندِ طراحیِ تازه می‌سازد (نوع، عنوان، گزینه‌ها؛ در صورتِ نیاز با کمکِ هوش مصنوعی).
+
+    ورودی: store, user, kind, title='', options=None, ask=None؛ خروجی: DesignDoc.
+    مدل‌ها ⇐ نوشتن: DesignDoc.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: DesignError.
+    فراخوانی می‌کند: image_source, _catalog_settings, store_info, _deck_settings, _ui_settings,
+    _clip….
+    """
     if kind not in ("catalog", "deck", "ui"):
         raise DesignError("نوعِ سند نامعتبر است.")
     if DesignDoc.objects.filter(store=store).count() >= MAX_DOCS:
@@ -186,6 +240,12 @@ def create_doc(store, user, kind: str, *, title: str = "", options: dict | None 
 # ───────────────────────────── نمایش
 
 def doc_summary(doc: DesignDoc) -> dict:
+    """خلاصهٔ «doc»
+
+    ورودی: doc؛ خروجی: dict.
+    فراخوانی می‌کند: site_public.
+    فراخوانی‌شده از: همین فایل: doc_public؛ فایل‌های دیگر: design_studio/views.py.
+    """
     d = doc.data or {}
     n = len(d.get("pages") or d.get("slides") or d.get("frames") or [])
     return {"id": doc.pk, "kind": doc.kind, "kind_fa": doc.get_kind_display(), "title": doc.title, "rev": doc.rev, "source": doc.source, "count": n,
@@ -193,6 +253,12 @@ def doc_summary(doc: DesignDoc) -> dict:
 
 
 def doc_public(doc: DesignDoc) -> dict:
+    """تابعِ «doc public»
+
+    ورودی: doc؛ خروجی: dict.
+    فراخوانی می‌کند: doc_summary.
+    فراخوانی‌شده از: فایل‌های دیگر: design_studio/views.py.
+    """
     out = doc_summary(doc)
     out["data"] = doc.data
     out["meta"] = {**(doc.meta or {}), "site": out["site"]} if out.get("site") else doc.meta
@@ -231,6 +297,14 @@ _BUNDLES: OrderedDict = OrderedDict()
 
 
 def bundle_for(doc: DesignDoc, *, with_checks: bool = True, mode: str | None = None) -> exports.Bundle:
+    """همهٔ آنچه برای ساختِ خروجیِ یک سند لازم است (صفحه‌ها، تصویرها، چک‌ها) را در یک Bundle جمع
+    می‌کند.
+
+    ورودی: doc, with_checks=True, mode=None؛ خروجی: exports.Bundle.
+    فراخوانی می‌کند: store_info, image_source.
+    فراخوانی‌شده از: همین فایل: scene_public, preview_bytes, run_export؛ فایل‌های دیگر:
+    design_studio/bridges.py.
+    """
     key = (doc.pk, doc.kind, doc.rev, doc.updated_at.timestamp() if doc.updated_at else 0, with_checks, mode)
     with _LOCK:
         hit = _BUNDLES.get(key)
@@ -253,6 +327,12 @@ def bundle_for(doc: DesignDoc, *, with_checks: bool = True, mode: str | None = N
 
 
 def scene_public(doc: DesignDoc, *, mode: str | None = None) -> dict:
+    """تابعِ «scene public»
+
+    ورودی: doc, mode=None؛ خروجی: dict.
+    فراخوانی می‌کند: bundle_for.
+    فراخوانی‌شده از: فایل‌های دیگر: design_studio/views.py.
+    """
     b = bundle_for(doc, mode=mode)
     pages = [scene.public_page(p) for p in b.pages]
     out = {"kind": doc.kind, "unit": b.unit, "rev": doc.rev, "pages": pages, "checks": b.checks, "settings": b.sc.get("settings"), "palette": b.sc.get("palette"), "fonts": b.sc.get("fonts")}
@@ -267,6 +347,14 @@ def scene_public(doc: DesignDoc, *, mode: str | None = None) -> dict:
 
 
 def preview_bytes(doc: DesignDoc, page_id: str, width: int = 900, mode: str | None = None) -> bytes:
+    """پیش‌نمایشِ PNG یک صفحه را با عرضِ مشخص می‌سازد؛ خطا ⇒ DesignError.
+
+    ورودی: doc, page_id, width=900, mode=None؛ خروجی: bytes.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    خطا: DesignError.
+    فراخوانی می‌کند: bundle_for, _prune_cache.
+    فراخوانی‌شده از: فایل‌های دیگر: design_studio/views.py.
+    """
     width = max(120, min(2400, int(width)))
     d = exports.data_root() / f"s{doc.store_id}" / f"d{doc.pk}" / "cache"
     d.mkdir(parents=True, exist_ok=True)
@@ -291,6 +379,12 @@ def preview_bytes(doc: DesignDoc, page_id: str, width: int = 900, mode: str | No
 
 
 def _prune_cache(d: Path) -> None:
+    """کش‌کردنِ «prune»
+
+    ورودی: d؛ خروجی: None.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی‌شده از: همین فایل: preview_bytes.
+    """
     now = time.time()
     try:
         files = sorted(d.glob("r*.png"), key=lambda p: p.stat().st_mtime)
@@ -306,15 +400,32 @@ def _prune_cache(d: Path) -> None:
 # ───────────────────────────── ذخیره و ویرایش
 
 def _check_size(data: dict) -> None:
+    """بررسیِ «size»
+
+    ورودی: data؛ خروجی: None.
+    خطا: DesignError.
+    فراخوانی‌شده از: همین فایل: apply_ops.
+    """
     if len(json.dumps(data, ensure_ascii=False)) > MAX_DATA_BYTES:
         raise DesignError("سند بیش از اندازه بزرگ شد.")
 
 
 def _str_list(v, n=40, each=300) -> list[str]:
+    """فهرستِ «str»
+
+    ورودی: v, n=40, each=300؛ خروجی: list[str].
+    فراخوانی می‌کند: _clip.
+    """
     return [_clip(x, each) for x in (v if isinstance(v, list) else [])[:n] if _clip(x, each)]
 
 
 def _obj_list(v, keys: dict, n=12) -> list[dict]:
+    """فهرستِ «obj»
+
+    ورودی: v, keys, n=12؛ خروجی: list[dict].
+    فراخوانی می‌کند: _clip.
+    فراخوانی‌شده از: همین فایل: _clean_deck_items, _apply_pages_ops.
+    """
     out = []
     for it in (v if isinstance(v, list) else [])[:n]:
         if isinstance(it, dict):
@@ -352,6 +463,12 @@ DECK_TYPE_FIELDS = {
 
 
 def _clean_deck_items(typ: str, v) -> list:
+    """آیتم‌های هر نوع اسلاید (agenda، team، …) را اعتبارسنجی و کوتاه می‌کند.
+
+    ورودی: typ, v؛ خروجی: list.
+    فراخوانی می‌کند: _str_list, _obj_list, _clip.
+    فراخوانی‌شده از: همین فایل: clean_spec.
+    """
     if typ == "agenda":
         return _str_list(v, 8, 60)
     if typ == "stats":
@@ -374,6 +491,11 @@ def _clean_deck_items(typ: str, v) -> list:
 
 
 def clean_spec(kind: str, typ: str, spec: dict) -> dict:
+    """پاک‌سازیِ «spec»
+
+    ورودی: kind, typ, spec؛ خروجی: dict.
+    فراخوانی می‌کند: _clean_deck_items.
+    """
     fields = CATALOG_FIELDS if kind == "catalog" else DECK_FIELDS
     allowed = (CATALOG_TYPE_FIELDS if kind == "catalog" else DECK_TYPE_FIELDS).get(typ, set())
     out = {}
@@ -387,6 +509,11 @@ def clean_spec(kind: str, typ: str, spec: dict) -> dict:
 
 
 def _next_id(lst: list, prefix: str) -> str:
+    """شناسهٔ «next»
+
+    ورودی: lst, prefix؛ خروجی: str.
+    فراخوانی‌شده از: همین فایل: _apply_pages_ops.
+    """
     used = {x.get("id") for x in lst}
     n = len(lst) + 1
     while f"{prefix}{n}" in used:
@@ -395,6 +522,13 @@ def _next_id(lst: list, prefix: str) -> str:
 
 
 def _apply_pages_ops(doc: DesignDoc, ops: list[dict]) -> dict:
+    """عملیاتِ ساختاریِ صفحه‌ها (افزودن/حذف/جابه‌جایی/ویرایش) را روی سند اعمال می‌کند.
+
+    ورودی: doc, ops؛ خروجی: dict.
+    خطا: DesignError.
+    فراخوانی می‌کند: clean_catalog_settings, _deck_settings, _next_id, clean_spec, _obj_list.
+    فراخوانی‌شده از: همین فایل: apply_ops.
+    """
     data = doc.data
     kind = doc.kind
     key, prefix = ("pages", "p") if kind == "catalog" else ("slides", "s")
@@ -403,6 +537,11 @@ def _apply_pages_ops(doc: DesignDoc, ops: list[dict]) -> dict:
     max_n = catalog_doc.MAX_PAGES if kind == "catalog" else deck_doc.MAX_SLIDES
 
     def find(pid):
+        """یافتن (متدِ «find»)
+
+        ورودی: pid؛ خروجی: sp.
+        خطا: DesignError.
+        """
         sp = next((x for x in lst if x.get("id") == pid), None)
         if sp is None:
             raise DesignError("صفحه پیدا نشد.")
@@ -528,6 +667,12 @@ def apply_ops(doc: DesignDoc, ops: list[dict], rev: int | None = None) -> Design
 
 
 def rename(doc: DesignDoc, title: str) -> DesignDoc:
+    """تغییرِ نام (متدِ «rename»)
+
+    ورودی: doc, title؛ خروجی: DesignDoc.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی می‌کند: _clip.
+    """
     doc.title = _clip(title, 160) or doc.title
     doc.save(update_fields=["title", "updated_at"])
     return doc
@@ -536,6 +681,11 @@ def rename(doc: DesignDoc, title: str) -> DesignDoc:
 # ───────────────────────────── پاک‌کردنِ سند
 
 def doc_dir(store_id: int, doc_id: int) -> Path:
+    """تابعِ «doc dir»
+
+    ورودی: store_id, doc_id؛ خروجی: Path.
+    فراخوانی‌شده از: همین فایل: remove_doc_files؛ آزمون‌ها.
+    """
     return exports.data_root() / f"s{int(store_id)}" / f"d{int(doc_id)}"
 
 
@@ -567,6 +717,11 @@ def delete_doc(doc: DesignDoc) -> None:
 # ───────────────────────────── خروجی‌ها
 
 def export_dict(e: DesignExport) -> dict:
+    """برون‌بریِ «dict»
+
+    ورودی: e؛ خروجی: dict.
+    فراخوانی‌شده از: فایل‌های دیگر: design_studio/views.py؛ آزمون‌ها.
+    """
     label = "ویدیوی MP4 (ساخته‌شده روی سرورِ پردازش)" if e.kind == "mp4" else exports.KINDS.get(e.kind, (e.kind,))[0]
     return {"id": e.pk, "kind": e.kind, "label": label, "state": e.state, "progress": round(e.progress, 3), "message": e.message, "error": e.error, "filename": e.filename,
             "size_bytes": e.size_bytes, "info": e.info, "doc_rev": e.doc_rev, "created_at": e.created_at.isoformat(), "params": e.params,
@@ -574,6 +729,15 @@ def export_dict(e: DesignExport) -> dict:
 
 
 def start_export(doc: DesignDoc, kind: str, params: dict | None, user) -> DesignExport:
+    """درخواستِ خروجی را ثبت و کارِ ساخت را شروع می‌کند؛ خروجیِ قدیمی را هرس می‌کند.
+
+    ورودی: doc, kind, params, user؛ خروجی: DesignExport.
+    مدل‌ها ⇐ نوشتن: DesignExport.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: DesignError.
+    فراخوانی می‌کند: _prune_exports.
+    فراخوانی‌شده از: فایل‌های دیگر: design_studio/views.py.
+    """
     if kind not in exports.KINDS:
         raise DesignError("نوعِ خروجی ناشناخته است.")
     if doc.kind not in exports.KINDS[kind][3]:
@@ -598,6 +762,12 @@ def start_export(doc: DesignDoc, kind: str, params: dict | None, user) -> Design
 
 
 def _prune_exports(doc: DesignDoc) -> None:
+    """تابعِ «prune exports»
+
+    ورودی: doc؛ خروجی: None.
+    اثر جانبی: نوشتن در دیتابیس، نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی‌شده از: همین فایل: start_export.
+    """
     old = list(doc.exports.order_by("-created_at")[KEEP_EXPORTS:])
     for e in old:
         if e.file:
@@ -609,6 +779,14 @@ def _prune_exports(doc: DesignDoc) -> None:
 
 
 def run_export(export_id: int) -> None:
+    """یک خروجی (DesignExport) را اجرا می‌کند و وضعیت/فایلِ نتیجه را ذخیره می‌کند.
+
+    ورودی: export_id؛ خروجی: None.
+    مدل‌ها ⇐ نوشتن: DesignExport.
+    اثر جانبی: نوشتن در دیتابیس، نوشتن/تغییرِ فایل یا پوشه.
+    فراخوانی می‌کند: bundle_for.
+    فراخوانی‌شده از: فایل‌های دیگر: design_studio/tasks.py.
+    """
     e = DesignExport.objects.select_related("doc", "doc__store").filter(pk=export_id).first()
     if e is None or e.state not in (DesignExport.State.QUEUED, DesignExport.State.RUNNING):
         return
@@ -616,6 +794,12 @@ def run_export(export_id: int) -> None:
     e.save(update_fields=["state", "message", "progress", "updated_at"])
 
     def progress(frac, msg):
+        """تابعِ «progress»
+
+        ورودی: frac, msg.
+        مدل‌ها ⇐ نوشتن: DesignExport.
+        اثر جانبی: نوشتن در دیتابیس.
+        """
         DesignExport.objects.filter(pk=e.pk).update(progress=max(0.02, min(0.98, frac)), message=msg[:300])
 
     try:
@@ -641,6 +825,11 @@ def run_export(export_id: int) -> None:
 
 
 def export_file(e: DesignExport) -> Path | None:
+    """برون‌بریِ «file»
+
+    ورودی: e؛ خروجی: Path | None.
+    فراخوانی‌شده از: فایل‌های دیگر: design_studio/views.py.
+    """
     if e.state != DesignExport.State.READY or not e.file:
         return None
     p = (exports.data_root() / e.file).resolve()
@@ -651,11 +840,25 @@ def export_file(e: DesignExport) -> Path | None:
 # ───────────────────────────── نظرها
 
 def comment_dict(c: DesignComment) -> dict:
+    """دیکشنریِ «comment»
+
+    ورودی: c؛ خروجی: dict.
+    فراخوانی‌شده از: فایل‌های دیگر: design_studio/views.py.
+    """
     return {"id": c.pk, "frame": c.frame_id, "node": c.node_id, "x": c.x, "y": c.y, "text": c.text, "resolved": c.resolved, "author": c.author_name or "", "parent": c.parent_id,
             "created_at": c.created_at.isoformat()}
 
 
 def add_comment(doc: DesignDoc, user, body: dict) -> DesignComment:
+    """افزودنِ «comment»
+
+    ورودی: doc, user, body؛ خروجی: DesignComment.
+    مدل‌ها ⇐ نوشتن: DesignComment.
+    اثر جانبی: نوشتن در دیتابیس.
+    خطا: DesignError.
+    فراخوانی می‌کند: _clip.
+    فراخوانی‌شده از: فایل‌های دیگر: design_studio/views.py.
+    """
     if doc.kind != "ui":
         raise DesignError("نظر فقط روی طراحیِ UI/UX است.")
     frame = str(body.get("frame") or "")

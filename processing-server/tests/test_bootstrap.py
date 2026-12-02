@@ -21,6 +21,7 @@ class FakeSystem:
     """A pretend computer: venvs, installed pip distributions, downloadable files. `run` and `fetch` are what Ctx calls."""
 
     def __init__(self, data):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.data = data
         self.installed = {}                  # normalised name -> version
         self.commands = []
@@ -31,6 +32,7 @@ class FakeSystem:
         self.cmd_rc = {}
 
     def run(self, cmd, timeout=600, env=None, on_line=None):
+        """تابعِ کمکیِ آزمون: اجرای (متدِ «run»)"""
         self.commands.append(cmd)
         if cmd[1:3] == ["-m", "venv"]:
             sub = "Scripts" if sys.platform.startswith("win") else "bin"
@@ -60,6 +62,7 @@ class FakeSystem:
         return 0, ""
 
     def fetch(self, url, dest, size=None, sha256=None, label=None):
+        """تابعِ کمکیِ آزمون: دریافت (متدِ «fetch»)"""
         self.fetches.append(url)
         if url in self.fetch_fail or url not in self.downloads:
             raise RuntimeError("HTTP 404 %s" % url)
@@ -72,6 +75,7 @@ class FakeSystem:
 
 
 def make_zip(entries):
+    """تابعِ کمکیِ آزمون: ساختنِ «zip»"""
     import io
     b = io.BytesIO()
     with zipfile.ZipFile(b, "w") as z:
@@ -81,7 +85,9 @@ def make_zip(entries):
 
 
 class Base(unittest.TestCase):
+    """مجموعه آزمون‌های «Base» (0 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.tmp = tempfile.mkdtemp()
         self.data = os.path.join(self.tmp, "data")
         os.makedirs(self.data)
@@ -92,9 +98,11 @@ class Base(unittest.TestCase):
         self.window_open = [True]
 
     def tearDown(self):
+        """پاک‌سازی پس از هر تست"""
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def spec(self, name, **kw):
+        """تابعِ کمکیِ آزمون: تابعِ «spec»"""
         d = {"feature": name, "items": []}
         d.update(kw)
         with open(os.path.join(self.req, name + ".json"), "w", encoding="utf-8") as fh:
@@ -102,13 +110,16 @@ class Base(unittest.TestCase):
         return d
 
     def engine(self, gpu=True, plat="win", site="http://site"):
+        """تابعِ کمکیِ آزمون: تابعِ «engine»"""
         ctx = bs.Ctx(self.data, site=site, run=self.sys.run, fetch=self.sys.fetch, gpu_present=gpu, plat=plat, py=sys.executable,
                      download_allowed=lambda: self.window_open[0])
         return bs.Bootstrap(ctx, self.req, clock=lambda: self.clock[0])
 
 
 class RequirementParsingTests(unittest.TestCase):
+    """مجموعه آزمون‌های «RequirementParsingTests» (4 تست)"""
     def test_parse_and_compare(self):
+        """آزمون: «parse and compare»"""
         self.assertEqual(bs.parse_req("numpy==1.26.4"), ("numpy", "==", "1.26.4"))
         self.assertEqual(bs.parse_req("Pillow>=10"), ("pillow", ">=", "10"))
         self.assertEqual(bs.parse_req("opencv-python-headless==4.10.0.84")[0], "opencv-python-headless")
@@ -122,6 +133,7 @@ class RequirementParsingTests(unittest.TestCase):
         self.assertTrue(bs.satisfied("2.9.1+cu128", "==", "2.9.1"))
 
     def test_the_shipped_requirement_files_are_valid(self):
+        """آزمون: «the shipped requirement files are valid»"""
         specs, errors = bs.load_specs(os.path.join(HERE, "requirements.d"))
         self.assertEqual(errors, [])
         names = {s["feature"] for s in specs}
@@ -142,12 +154,14 @@ class RequirementParsingTests(unittest.TestCase):
                         self.assertTrue(any("site" in x for x in f["sources"]) or any("hf" in x for x in f["sources"]) or True)
 
     def test_node_js_comes_from_the_site_mirror_first(self):
+        """آزمون: «node js comes from the site mirror first»"""
         specs, _ = bs.load_specs(os.path.join(HERE, "requirements.d"))
         node = next(s for s in specs if s["feature"] == "node-js")["items"][0]
         self.assertIn("site", node["sources"][0])
         self.assertTrue(any("nodejs.org" in x.get("url", "") for x in node["sources"]))
 
     def test_broken_files_are_reported_not_fatal(self):
+        """آزمون: «broken files are reported not fatal»"""
         tmp = tempfile.mkdtemp()
         try:
             open(os.path.join(tmp, "a.json"), "w").write("{not json")
@@ -161,7 +175,19 @@ class RequirementParsingTests(unittest.TestCase):
 
 
 class InstallFlowTests(Base):
+    """کلاسِ «InstallFlowTests»
+
+    متدها: test_venv_then_pip_then_check_and_a_second_run_changes_nothing,
+    test_only_the_missing_pin_triggers_an_install,
+    test_pip_falls_back_to_the_next_index_and_reports_nothing_wrong_in_the_end,
+    test_a_big_pip_step_waits_for_the_download_window_and_a_small_one_does_not,
+    test_the_official_index_goes_first_when_it_answers_and_last_when_it_does_not,
+    test_every_source_failing_is_a_visible_error_with_the_log_tail,
+    test_a_failed_step_is_retried_by_itself_after_a_pause_and_by_the_panel_at_once,
+    test_the_retry_button_forgets_the_pause, test_the_state_survives_a_restart.
+    """
     def test_venv_then_pip_then_check_and_a_second_run_changes_nothing(self):
+        """آزمون: «venv then pip then check and a second run changes nothing»"""
         self.spec("rt", items=[{"id": "venv", "type": "venv", "name": "nodert"},
                                {"id": "pip", "type": "pip", "venv": "nodert", "packages": ["numpy==1.26.4", "Pillow==10.4.0"]}])
         eng = self.engine()
@@ -175,6 +201,7 @@ class InstallFlowTests(Base):
         self.assertEqual(len([c for c in self.sys.commands if c[1:4] == ["-m", "pip", "install"]]), 1)
 
     def test_only_the_missing_pin_triggers_an_install(self):
+        """آزمون: «only the missing pin triggers an install»"""
         self.spec("rt", items=[{"id": "venv", "type": "venv", "name": "e"},
                                {"id": "pip", "type": "pip", "venv": "e", "packages": ["numpy==1.26.4"]}])
         eng = self.engine()
@@ -185,6 +212,7 @@ class InstallFlowTests(Base):
         self.assertEqual(self.sys.installed["numpy"], "1.26.4")
 
     def test_pip_falls_back_to_the_next_index_and_reports_nothing_wrong_in_the_end(self):
+        """آزمون: «pip falls back to the next index and reports nothing wrong in the end»"""
         self.spec("rt", items=[{"id": "venv", "type": "venv", "name": "e"},
                                {"id": "pip", "type": "pip", "venv": "e", "packages": ["numpy==1.26.4"]}])
         self.sys.pip_fail_on = {bs.PYPI_INDEXES[0].split("/")[2]}
@@ -195,6 +223,7 @@ class InstallFlowTests(Base):
         self.assertEqual(hosts[:2], [bs.PYPI_INDEXES[0].split("/")[2], bs.PYPI_INDEXES[1].split("/")[2]])
 
     def test_a_big_pip_step_waits_for_the_download_window_and_a_small_one_does_not(self):
+        """آزمون: «a big pip step waits for the download window and a small one does not»"""
         self.spec("rt", respect_window=True, items=[{"id": "venv", "type": "venv", "name": "e"},
                                                     {"id": "pip", "type": "pip", "venv": "e", "packages": ["numpy==1.26.4"], "big": True}])
         self.spec("small", items=[{"id": "venv", "type": "venv", "name": "s"},
@@ -210,6 +239,7 @@ class InstallFlowTests(Base):
         self.assertEqual(eng.status()["features"]["rt"]["state"], "ready")
 
     def test_the_official_index_goes_first_when_it_answers_and_last_when_it_does_not(self):
+        """آزمون: «the official index goes first when it answers and last when it does not»"""
         ctx = bs.Ctx(self.data, gpu_present=False)               # no fake runner: the real probe is used
         with mock.patch("urllib.request.urlopen") as up:
             up.return_value.close = lambda: None
@@ -220,6 +250,7 @@ class InstallFlowTests(Base):
         self.assertEqual(len(order), len(bs.PYPI_INDEXES))
 
     def test_every_source_failing_is_a_visible_error_with_the_log_tail(self):
+        """آزمون: «every source failing is a visible error with the log tail»"""
         self.spec("rt", kinds=["asr.transcribe"], items=[{"id": "venv", "type": "venv", "name": "e"},
                                                          {"id": "pip", "type": "pip", "venv": "e", "packages": ["numpy==1.26.4"]}])
         self.sys.pip_fail_on = {u.split("/")[2] for u in bs.PYPI_INDEXES}
@@ -234,6 +265,7 @@ class InstallFlowTests(Base):
         self.assertIn("asr.transcribe", eng.status()["blocked_kinds"])             # jobs of that kind wait
 
     def test_a_failed_step_is_retried_by_itself_after_a_pause_and_by_the_panel_at_once(self):
+        """آزمون: «a failed step is retried by itself after a pause and by the panel at once»"""
         self.spec("rt", items=[{"id": "venv", "type": "venv", "name": "e"},
                                {"id": "pip", "type": "pip", "venv": "e", "packages": ["numpy==1.26.4"]}])
         self.sys.pip_fail_on = {u.split("/")[2] for u in bs.PYPI_INDEXES}
@@ -248,6 +280,7 @@ class InstallFlowTests(Base):
         self.assertEqual(eng.status()["features"]["rt"]["state"], "ready")
 
     def test_the_retry_button_forgets_the_pause(self):
+        """آزمون: «the retry button forgets the pause»"""
         self.spec("rt", items=[{"id": "venv", "type": "venv", "name": "e"},
                                {"id": "pip", "type": "pip", "venv": "e", "packages": ["numpy==1.26.4"]}])
         self.sys.pip_fail_on = {u.split("/")[2] for u in bs.PYPI_INDEXES}
@@ -259,6 +292,7 @@ class InstallFlowTests(Base):
         self.assertEqual(eng.status()["features"]["rt"]["state"], "ready")
 
     def test_the_state_survives_a_restart(self):
+        """آزمون: «the state survives a restart»"""
         self.spec("rt", items=[{"id": "venv", "type": "venv", "name": "e"}])
         self.engine().run_once()
         again = self.engine()
@@ -266,13 +300,23 @@ class InstallFlowTests(Base):
 
 
 class ArchiveAndFilesTests(Base):
+    """کلاسِ «ArchiveAndFilesTests»
+
+    متدها: zip_bytes, test_site_mirror_first_then_the_public_mirror,
+    test_the_site_not_having_the_file_falls_back_and_a_wrong_checksum_is_refused,
+    test_already_installed_archive_is_not_downloaded_again,
+    test_big_files_wait_for_the_download_window_small_ones_do_not,
+    test_files_are_fetched_one_by_one_and_checked_by_size.
+    """
     NODE = {"id": "node", "type": "archive", "dest": "vendor/node", "strip": 1, "check_file": "vendor/node/node.exe", "big": False,
             "sources": [{"site": "node.zip"}, {"url": "https://nodejs.org/node.zip"}]}
 
     def zip_bytes(self):
+        """تابعِ کمکیِ آزمون: تابعِ «zip bytes»"""
         return make_zip({"node-v20/node.exe": b"EXE", "node-v20/npm.cmd": b"cmd", "node-v20/lib/x.js": b"js"})
 
     def test_site_mirror_first_then_the_public_mirror(self):
+        """آزمون: «site mirror first then the public mirror»"""
         data = self.zip_bytes()
         item = dict(self.NODE, sha256=hashlib.sha256(data).hexdigest())
         self.spec("node-js", items=[item])
@@ -285,6 +329,7 @@ class ArchiveAndFilesTests(Base):
         self.assertTrue(os.path.isfile(os.path.join(self.data, "vendor", "node", "lib", "x.js")))
 
     def test_the_site_not_having_the_file_falls_back_and_a_wrong_checksum_is_refused(self):
+        """آزمون: «the site not having the file falls back and a wrong checksum is refused»"""
         data = self.zip_bytes()
         item = dict(self.NODE, sha256=hashlib.sha256(data).hexdigest())
         self.spec("node-js", items=[item])
@@ -302,6 +347,7 @@ class ArchiveAndFilesTests(Base):
         self.assertIn("download failed from every source", eng2.status()["features"]["node-js"]["items"][0]["error"])
 
     def test_already_installed_archive_is_not_downloaded_again(self):
+        """آزمون: «already installed archive is not downloaded again»"""
         data = self.zip_bytes()
         item = dict(self.NODE, sha256=hashlib.sha256(data).hexdigest())
         self.spec("node-js", items=[item])
@@ -312,6 +358,7 @@ class ArchiveAndFilesTests(Base):
         self.assertEqual(len(self.sys.fetches), n)
 
     def test_big_files_wait_for_the_download_window_small_ones_do_not(self):
+        """آزمون: «big files wait for the download window small ones do not»"""
         data = self.zip_bytes()
         self.spec("a", respect_window=True, items=[dict(self.NODE, big=True, sha256=hashlib.sha256(data).hexdigest())])
         self.sys.downloads["http://site/3d/files/downloads/node.zip"] = data
@@ -327,6 +374,7 @@ class ArchiveAndFilesTests(Base):
         self.assertEqual(eng.status()["features"]["a"]["state"], "ready")
 
     def test_files_are_fetched_one_by_one_and_checked_by_size(self):
+        """آزمون: «files are fetched one by one and checked by size»"""
         blob = b"x" * 10
         self.spec("m", items=[{"id": "model", "type": "files", "dest": "models/w", "files": [
             {"path": "config.json", "size": 10, "sources": [{"hf": "A/b/resolve/rev/config.json"}]},
@@ -343,7 +391,17 @@ class ArchiveAndFilesTests(Base):
 
 
 class OrderingAndGatingTests(Base):
+    """کلاسِ «OrderingAndGatingTests»
+
+    متدها: test_no_gpu_skips_gpu_features_and_never_blocks_their_kinds,
+    test_other_operating_system_is_skipped,
+    test_requires_orders_features_and_a_failed_dependency_holds_the_next_one,
+    test_ready_feature_unblocks_its_kinds,
+    test_cmd_item_checks_first_and_installs_only_when_the_check_fails,
+    test_ffmpeg_item_is_skipped_without_a_gpu_and_the_ort_check_fails_with_a_clear_text_on_cpu_only.
+    """
     def test_no_gpu_skips_gpu_features_and_never_blocks_their_kinds(self):
+        """آزمون: «no gpu skips gpu features and never blocks their kinds»"""
         self.spec("g", needs_gpu=True, kinds=["asr.transcribe"], items=[{"id": "venv", "type": "venv", "name": "x"}])
         eng = self.engine(gpu=False)
         eng.run_once()
@@ -353,12 +411,14 @@ class OrderingAndGatingTests(Base):
         self.assertEqual(self.sys.commands, [])
 
     def test_other_operating_system_is_skipped(self):
+        """آزمون: «other operating system is skipped»"""
         self.spec("w", platform=["win"], items=[{"id": "venv", "type": "venv", "name": "x"}])
         eng = self.engine(plat="linux")
         eng.run_once()
         self.assertEqual(eng.status()["features"]["w"]["state"], "skipped")
 
     def test_requires_orders_features_and_a_failed_dependency_holds_the_next_one(self):
+        """آزمون: «requires orders features and a failed dependency holds the next one»"""
         self.spec("a", order=10, items=[{"id": "cmd", "type": "cmd", "check": ["fail-check"], "install": ["fail-install"]}])
         self.spec("b", order=20, requires=["a"], kinds=["motion.render"], items=[{"id": "venv", "type": "venv", "name": "b"}])
         self.sys.cmd_rc = {"fail-": 1}
@@ -372,6 +432,7 @@ class OrderingAndGatingTests(Base):
         self.assertFalse(os.path.isdir(os.path.join(self.data, "venvs", "b")))
 
     def test_ready_feature_unblocks_its_kinds(self):
+        """آزمون: «ready feature unblocks its kinds»"""
         self.spec("a", kinds=["k.one"], items=[{"id": "venv", "type": "venv", "name": "a"}])
         eng = self.engine()
         self.assertEqual(eng.status()["blocked_kinds"], {"k.one": "a: waiting"})
@@ -380,12 +441,16 @@ class OrderingAndGatingTests(Base):
         self.assertEqual(eng.status()["summary"], {"ready": 1})
 
     def test_cmd_item_checks_first_and_installs_only_when_the_check_fails(self):
+        """آزمون: «cmd item checks first and installs only when the check fails»"""
         self.spec("c", items=[{"id": "x", "type": "cmd", "check": ["probe-it"], "install": ["do-install"]}])
         self.sys.cmd_rc = {"probe-it": 0}
         self.engine().run_once()
         self.assertFalse(any("do-install" in " ".join(c) for c in self.sys.commands))
 
     def test_ffmpeg_item_is_skipped_without_a_gpu_and_the_ort_check_fails_with_a_clear_text_on_cpu_only(self):
+        """آزمون: «ffmpeg item is skipped without a gpu and the ort check fails with a clear text on cpu
+        only»
+        """
         self.spec("f", items=[{"id": "ffmpeg", "type": "ffmpeg-nvenc"}])
         eng = self.engine(gpu=False)
         eng.run_once()
@@ -393,7 +458,12 @@ class OrderingAndGatingTests(Base):
 
 
 class WorkerLoopTests(Base):
+    """کلاسِ «WorkerLoopTests»
+
+    متدها: test_the_thread_installs_in_the_background_and_stops.
+    """
     def test_the_thread_installs_in_the_background_and_stops(self):
+        """آزمون: «the thread installs in the background and stops»"""
         self.spec("rt", items=[{"id": "venv", "type": "venv", "name": "e"}])
         eng = self.engine()
         eng.start()
@@ -414,6 +484,7 @@ class FirstInstallAndRetryTests(Base):
            {"id": "pip", "type": "pip", "venv": "e", "packages": ["numpy==1.26.4"], "big": True}]
 
     def test_the_first_install_ignores_the_download_window(self):
+        """آزمون: «the first install ignores the download window»"""
         self.spec("rt", kinds=["asr.transcribe"], items=self.PIP)
         self.window_open[0] = False                                           # outside the night window, in the middle of the day
         eng = self.engine()
@@ -424,6 +495,7 @@ class FirstInstallAndRetryTests(Base):
         self.assertIn("rt", eng.state["_ready_once"])
 
     def test_a_reinstall_of_a_feature_that_was_ready_obeys_the_window(self):
+        """آزمون: «a reinstall of a feature that was ready obeys the window»"""
         self.spec("rt", items=self.PIP)
         self.window_open[0] = False
         eng = self.engine()
@@ -439,6 +511,7 @@ class FirstInstallAndRetryTests(Base):
         self.assertEqual(eng.status()["features"]["rt"]["state"], "ready")
 
     def test_the_exemption_is_remembered_across_a_restart(self):
+        """آزمون: «the exemption is remembered across a restart»"""
         self.spec("rt", items=self.PIP)
         self.engine().run_once()
         again = self.engine()
@@ -448,6 +521,7 @@ class FirstInstallAndRetryTests(Base):
         self.assertFalse(again.first_install({"feature": "other", "respect_window": True}))
 
     def test_a_first_install_that_fails_for_another_reason_stays_a_first_install(self):
+        """آزمون: «a first install that fails for another reason stays a first install»"""
         self.spec("rt", items=self.PIP)
         self.sys.pip_fail_on = {u.split("/")[2] for u in bs.PYPI_INDEXES}
         self.window_open[0] = False
@@ -457,6 +531,7 @@ class FirstInstallAndRetryTests(Base):
         self.assertTrue(eng.first_install({"feature": "rt"}))
 
     def test_a_failed_step_never_gives_up_it_goes_on_every_four_hours(self):
+        """آزمون: «a failed step never gives up it goes on every four hours»"""
         self.spec("rt", items=self.PIP)
         self.sys.pip_fail_on = {u.split("/")[2] for u in bs.PYPI_INDEXES}
         eng = self.engine()
@@ -472,6 +547,7 @@ class FirstInstallAndRetryTests(Base):
         self.assertEqual(eng.status()["features"]["rt"]["state"], "ready")
 
     def test_a_new_start_gives_a_failed_step_one_fresh_try_at_once(self):
+        """آزمون: «a new start gives a failed step one fresh try at once»"""
         self.spec("rt", items=self.PIP)
         self.sys.pip_fail_on = {u.split("/")[2] for u in bs.PYPI_INDEXES}
         self.engine().run_once()
@@ -500,6 +576,7 @@ class FirstInstallAndRetryTests(Base):
         self.assertTrue(reached, "no download was even attempted - the test would prove nothing")
 
     def test_a_feature_that_opts_out_still_waits_for_the_window(self):
+        """آزمون: «a feature that opts out still waits for the window»"""
         self.spec("rt", respect_window=True, items=self.PIP)
         self.window_open[0] = False
         eng = self.engine()

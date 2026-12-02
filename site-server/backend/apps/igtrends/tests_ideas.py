@@ -12,13 +12,16 @@ from .testkit import make_store, niche_pages, node_batch
 
 
 class BriefTests(TestCase):
+    """مجموعه آزمون‌های «BriefTests» (10 تست)"""
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.user, self.store = make_store()
         ingest.apply_batch(self.store, node_batch(self.store.pk, pages=niche_pages()))
         self.home = IgTrendCluster.objects.filter(store=self.store, active=True).order_by("-score").first()
         self.diet = next(c for c in IgTrendCluster.objects.filter(store=self.store, active=True) if "رژیم" in c.label)
 
     def test_template_brief_follows_the_format_and_the_dominant_hook_type(self):
+        """آزمون: «template brief follows the format and the dominant hook type»"""
         b = ideas.template_brief(self.store, self.home)
         self.assertEqual(b["source"], "template")
         self.assertEqual(b["format"], "reel")
@@ -34,6 +37,7 @@ class BriefTests(TestCase):
         self.assertEqual(carousel["outline"], ideas.OUTLINES["carousel"])
 
     def test_template_never_invents_a_product_a_price_or_a_number_claim(self):
+        """آزمون: «template never invents a product a price or a number claim»"""
         b = ideas.template_brief(self.store, self.home, product=None)
         self.assertIn("پیشنهادِ خودتان", b["idea"])
         text = b["hook"] + b["idea"] + b["caption"]
@@ -41,6 +45,7 @@ class BriefTests(TestCase):
             self.assertNotIn(bad, text)
 
     def test_product_matching_uses_the_topic_words_else_the_first_product(self):
+        """آزمون: «product matching uses the topic words else the first product»"""
         Product.objects.create(store=self.store, name="کفش ورزشی", price=10, is_available=True)
         Product.objects.create(store=self.store, name="برنامهٔ تمرین در خانه", price=10, is_available=True)
         product, matched = ideas.pick_product(self.store, self.home)
@@ -69,11 +74,13 @@ class BriefTests(TestCase):
         self.assertIn("برنامهٔ تمرین در خانه", named)
 
     def test_no_products_means_no_product_not_a_crash(self):
+        """آزمون: «no products means no product not a crash»"""
         out = ideas.make_idea(self.store, self.home, use_ai=False)
         self.assertIsNone(out["brief"]["product_id"])
         self.assertIsNone(TrendIdea.objects.get(pk=out["idea_id"]).product)
 
     def test_ai_brief_is_validated(self):
+        """آزمون: «ai brief is validated»"""
         weak = {"hook": "ok", "idea": "کوتاه", "why": "این ترند محبوب است", "outline": ["یک"]}
         ok, problems = ideas._valid(weak)
         self.assertFalse(ok)
@@ -83,6 +90,7 @@ class BriefTests(TestCase):
         self.assertEqual(ideas._valid(strong), (True, []))
 
     def test_ai_answer_is_used_cleaned_and_labelled(self):
+        """آزمون: «ai answer is used cleaned and labelled»"""
         answer = {"kind": "post", "hook": " تمرین در خانه را شروع کن ", "idea": "یک پست آموزشی کوتاه با سه نکتهٔ ساده که شما هر روز به شاگردانتان می‌گویید.",
                   "why": "این موضوع همین حالا در چند صفحهٔ هم‌حوزه داغ است و با کارِ شما یکی است", "outline": ["الف", "ب"], "caption": "ک", "hashtags": ["#تمرین"]}
         with mock.patch.object(ideas.research_llm, "status", return_value=(True, "")), mock.patch.object(ideas.research_llm, "ask_json", return_value=answer):
@@ -96,6 +104,7 @@ class BriefTests(TestCase):
         self.assertEqual(idea.hook, "تمرین در خانه را شروع کن")
 
     def test_when_ai_is_out_of_credit_the_template_still_answers(self):
+        """آزمون: «when ai is out of credit the template still answers»"""
         with mock.patch.object(ideas.research_llm, "status", return_value=(True, "")), \
                 mock.patch.object(ideas.research_llm, "ask_json", side_effect=RuntimeError("Metis HTTP 402")):
             out = ideas.make_idea(self.store, self.home)
@@ -104,6 +113,7 @@ class BriefTests(TestCase):
         self.assertEqual(TrendIdea.objects.filter(store=self.store).count(), 1)
 
     def test_the_prompt_carries_the_form_not_the_competitors_text(self):
+        """آزمون: «the prompt carries the form not the competitors text»"""
         prompt = ideas.build_prompt(self.store, self.home, [], None)
         self.assertIn("Do not copy any caption", prompt)
         self.assertIn(self.home.label, prompt)
@@ -111,6 +121,7 @@ class BriefTests(TestCase):
             self.assertNotIn(example["hook"], prompt, "another page's words are never handed to the model")
 
     def test_mirror_trend_is_one_per_topic_per_day_and_carries_examples(self):
+        """آزمون: «mirror trend is one per topic per day and carries examples»"""
         a = ideas.make_idea(self.store, self.home, use_ai=False)
         b = ideas.make_idea(self.store, self.home, use_ai=False)
         self.assertEqual(a["trend_id"], b["trend_id"])

@@ -20,6 +20,11 @@ LIMITS = {
 
 
 def _ffprobe(path):
+    """تابعِ «ffprobe»
+
+    ورودی: path؛ خروجی: json.loads(…).
+    اثر جانبی: اجرای فرایندِ خارجی.
+    """
     probe = paths.ffprobe_binary()
     out = subprocess.run([probe, '-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', path],
                          capture_output=True, text=True)
@@ -27,11 +32,21 @@ def _ffprobe(path):
 
 
 def _level(value, limits):
+    """تابعِ «level»
+
+    ورودی: value, limits؛ خروجی: str.
+    """
     warn, err = limits
     return 'fail' if value > err else ('warn' if value > warn else 'pass')
 
 
 def check_engine_report(rep):
+    """گزارشِ موتورِ Blender را (مثلاً بیشترین فاصلهٔ لغزش) به فهرستِ بررسیِ کیفیت تبدیل می‌کند.
+
+    ورودی: rep؛ خروجی: checks | list.
+    فراخوانی می‌کند: _level.
+    فراخوانی‌شده از: فایل‌های دیگر: processing/up3d/pipeline.py.
+    """
     checks = []
     if not rep:
         return [{'name': 'engine_report', 'level': 'warn', 'message': 'گزارشِ موتور نرسید'}]
@@ -55,6 +70,12 @@ def check_engine_report(rep):
 
 
 def check_video(path, expect_duration=None, expect_size=None, expect_audio=True):
+    """ویدئوی خروجی را کنترل کیفیت می‌کند (مدت، اندازه، صدا) و فهرست بررسی‌ها را برمی‌گرداند.
+
+    ورودی: path, expect_duration=None, expect_size=None, expect_audio=True؛ خروجی: checks | list.
+    اثر جانبی: اجرای فرایندِ خارجی.
+    فراخوانی می‌کند: _ffprobe, _level.
+    """
     checks = []
     info = _ffprobe(path)
     if not info.get('streams'):
@@ -93,6 +114,10 @@ def check_video(path, expect_duration=None, expect_size=None, expect_audio=True)
 
 
 def summarize(checks):
+    """خلاصه‌سازی (متدِ «summarize»)
+
+    ورودی: checks؛ خروجی: dict(result, checks).
+    """
     worst = 'pass'
     for c in checks:
         if c['level'] == 'fail':

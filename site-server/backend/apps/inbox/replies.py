@@ -1,4 +1,6 @@
-"""Everything a person (or the system) writes into a conversation.
+"""هر چیزی که آدم (یا سیستم) در یک گفتگو می‌نویسد: پاسخ، یادداشت، انتقال و بستن.
+
+Everything a person (or the system) writes into a conversation.
 
 Three kinds of outgoing text, deliberately different:
 
@@ -83,10 +85,19 @@ def render_name(text: str, first: str) -> str:
 
 
 def _target(conversation: Conversation) -> str:
+    """تابعِ «target»
+
+    ورودی: conversation؛ خروجی: str.
+    """
     return conversation.external_id or str(conversation.customer_id)
 
 
 def _deliver(conversation: Conversation, text: str) -> dict:
+    """تابعِ «deliver»
+
+    ورودی: conversation, text؛ خروجی: dict.
+    فراخوانی می‌کند: _target.
+    """
     try:
         return channels.send(conversation.channel, conversation.store, to=_target(conversation), text=text)
     except Exception as exc:  # noqa: BLE001 - the text must not be lost to a crash
@@ -136,6 +147,13 @@ def system_reply(conversation: Conversation, text: str, *, kind: str = "SYSTEM")
 
 
 def add_note(conversation: Conversation, user: User, text: str) -> InternalNote:
+    """یادداشتِ داخلی (دیده‌نشدنی برای مشتری) به گفتگو اضافه می‌کند و افرادِ نام‌برده‌شده را مطلع
+    می‌کند.
+
+    ورودی: conversation, user, text؛ خروجی: InternalNote.
+    مدل‌ها ⇐ نوشتن: InternalNote.
+    اثر جانبی: نوشتن در دیتابیس.
+    """
     text = (text or "").strip()
     store = conversation.store
     known = {u.username.lower(): u for u in team.members(store)}
@@ -158,6 +176,12 @@ def add_note(conversation: Conversation, user: User, text: str) -> InternalNote:
 
 
 def mark_read(conversation: Conversation) -> None:
+    """علامت‌گذاریِ «read»
+
+    ورودی: conversation؛ خروجی: None.
+    اثر جانبی: نوشتن در دیتابیس.
+    فراخوانی‌شده از: فایل‌های دیگر: inbox/views_conversations.py؛ آزمون‌ها.
+    """
     meta = sla.meta_for(conversation)
     meta.unread_count = 0
     meta.last_read_at = timezone.now()
@@ -165,6 +189,11 @@ def mark_read(conversation: Conversation) -> None:
 
 
 def close(conversation: Conversation, user: User | None = None) -> Conversation:
+    """بستن (متدِ «close»)
+
+    ورودی: conversation, user=None؛ خروجی: Conversation.
+    اثر جانبی: نوشتن در دیتابیس.
+    """
     from . import surveys
 
     conversation.state = Conversation.State.RESOLVED

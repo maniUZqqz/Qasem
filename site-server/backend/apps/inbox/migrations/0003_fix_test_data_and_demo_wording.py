@@ -38,6 +38,13 @@ LINES = {
 
 
 def fix(apps, schema_editor):
+    """تابعِ «fix»
+
+    ورودی: apps, schema_editor.
+    مدل‌ها ⇐ خواندن: Contact، InboxSettings، CannedReply، ChannelConnection، Customer؛ نوشتن:
+    Message، Conversation.
+    اثر جانبی: نوشتن در دیتابیس.
+    """
     Contact = apps.get_model("inbox", "Contact")
     ContactLink = apps.get_model("inbox", "ContactLink")
     ConversationMeta = apps.get_model("inbox", "ConversationMeta")
@@ -103,6 +110,7 @@ def fix(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
+    """مهاجرتِ دیتابیس"""
 
     dependencies = [
         ('inbox', '0002_inboxsettings_handoff_message'),

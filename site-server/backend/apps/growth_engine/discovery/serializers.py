@@ -1,3 +1,9 @@
+"""سریالایزرهای کشف: کارها و ردیف‌هایشان، بررسی/وارد کردنِ CSV، ثبتِ دستی و تعیینِ تکراری‌ها.
+
+شامل: کلاس‌ها: JobSerializer, JobRowSerializer, CsvCheckSerializer, CsvImportSerializer,
+ManualSerializer, ResolveSerializer, SearchRequestSerializer, ProviderUpdateSerializer.
+استفاده‌کننده‌ها: growth_engine/discovery/views.py.
+"""
 from __future__ import annotations
 
 from rest_framework import serializers
@@ -6,6 +12,10 @@ from .models import DiscoveryJob, DiscoveryJobRow
 
 
 class JobSerializer(serializers.ModelSerializer):
+    """سریالایزرِ DRF «JobSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی
+
+    مدل: DiscoveryJob.
+    """
     status_label = serializers.CharField(source="get_status_display", read_only=True)
     kind_label = serializers.CharField(source="get_kind_display", read_only=True)
     progress = serializers.IntegerField(read_only=True)
@@ -14,6 +24,7 @@ class JobSerializer(serializers.ModelSerializer):
     can_resume = serializers.SerializerMethodField()
 
     class Meta:
+        """تعیینِ مدل و فیلدهای سریالایزر"""
         model = DiscoveryJob
         fields = [
             "id", "kind", "kind_label", "status", "status_label", "file_name", "encoding", "total_items",
@@ -23,13 +34,25 @@ class JobSerializer(serializers.ModelSerializer):
         ]
 
     def get_created_by_name(self, obj):
+        """مقدارِ فیلدِ محاسبه‌شدهٔ «created_by_name» در خروجیِ سریالایزر
+
+        ورودی: obj؛ خروجی: obj.created_by.username.
+        """
         return obj.created_by.username if obj.created_by_id else ""
 
     def get_can_resume(self, obj):
+        """مقدارِ فیلدِ محاسبه‌شدهٔ «can_resume» در خروجیِ سریالایزر
+
+        ورودی: obj؛ خروجی: resumable | bool(…) | bool.
+        """
         resumable = obj.status == DiscoveryJob.Status.FAILED or obj.is_stalled
         return resumable and (bool(obj.stored_name) or obj.kind == DiscoveryJob.Kind.SEARCH)
 
     def to_representation(self, instance):
+        """تبدیلِ شیء به دادهٔ خروجیِ JSON
+
+        ورودی: instance؛ خروجی: data.
+        """
         data = super().to_representation(instance)
         # the mapping is useful to see; nothing else in params is secret, but keep the payload small
         params = data.get("params") or {}
@@ -41,15 +64,21 @@ class JobSerializer(serializers.ModelSerializer):
 
 
 class JobRowSerializer(serializers.ModelSerializer):
+    """سریالایزرِ DRF «JobRowSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی
+
+    مدل: DiscoveryJobRow.
+    """
     status_label = serializers.CharField(source="get_status_display", read_only=True)
     matched_lead_id = serializers.IntegerField(allow_null=True, read_only=True)
 
     class Meta:
+        """تعیینِ مدل و فیلدهای سریالایزر"""
         model = DiscoveryJobRow
         fields = ["id", "row_number", "status", "status_label", "raw", "errors", "matches", "matched_lead_id", "resolved_at"]
 
 
 class CsvCheckSerializer(serializers.Serializer):
+    """سریالایزرِ DRF «CsvCheckSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی"""
     upload_id = serializers.CharField(max_length=64)
     mapping = serializers.DictField(child=serializers.CharField(allow_blank=True), allow_empty=False)
     default_country = serializers.CharField(required=False, allow_blank=True, max_length=60)
@@ -57,11 +86,13 @@ class CsvCheckSerializer(serializers.Serializer):
 
 
 class CsvImportSerializer(CsvCheckSerializer):
+    """سریالایزرِ DRF «CsvImportSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی"""
     tags = serializers.ListField(child=serializers.CharField(max_length=50), required=False, max_length=20)
     extract_after = serializers.BooleanField(required=False)
 
 
 class ManualSerializer(serializers.Serializer):
+    """سریالایزرِ DRF «ManualSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی"""
     mode = serializers.ChoiceField(choices=["website_url", "instagram_url", "business_name", "manual"])
     business_name = serializers.CharField(required=False, allow_blank=True, max_length=2000)
     website = serializers.CharField(required=False, allow_blank=True, max_length=2000)
@@ -83,6 +114,7 @@ class ManualSerializer(serializers.Serializer):
 
 
 class ResolveSerializer(serializers.Serializer):
+    """سریالایزرِ DRF «ResolveSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی"""
     action = serializers.ChoiceField(choices=["merge", "skip"])
     rows = serializers.ListField(child=serializers.IntegerField(min_value=1), required=False, max_length=5000)
     all = serializers.BooleanField(required=False)
@@ -104,6 +136,7 @@ class SearchRequestSerializer(serializers.Serializer):
 
 
 class ProviderUpdateSerializer(serializers.Serializer):
+    """سریالایزرِ DRF «ProviderUpdateSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی"""
     enabled = serializers.BooleanField(required=False)
     settings = serializers.DictField(required=False)
     secrets = serializers.DictField(child=serializers.CharField(allow_blank=True, max_length=400), required=False)

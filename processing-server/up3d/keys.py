@@ -15,6 +15,10 @@ VEC_CHANNELS = ('pos', 'rot', 'scale', 'target')
 
 
 def ease(kind, u):
+    """تابعِ «ease»
+
+    ورودی: kind, u؛ خروجی: مقدار | float | u.
+    """
     u = 0.0 if u < 0.0 else (1.0 if u > 1.0 else u)
     if kind in ('linear', 'auto'):
         return u
@@ -29,15 +33,27 @@ def ease(kind, u):
 
 
 def _lerp(a, b, w):
+    """تابعِ «lerp»
+
+    ورودی: a, b, w؛ خروجی: مقدار | list.
+    """
     if isinstance(a, (list, tuple)):
         return [x + (y - x) * w for x, y in zip(a, b)]
     return a + (b - a) * w
 
 
 def _catmull(p0, p1, p2, p3, u):
+    """تابعِ «catmull»
+
+    ورودی: p0, p1, p2, p3, u؛ خروجی: one(…) | list | مقدار.
+    """
     u2, u3 = u * u, u * u * u
 
     def one(a, b, c, d):
+        """تابعِ «one»
+
+        ورودی: a, b, c, d؛ خروجی: مقدار.
+        """
         return 0.5 * (2 * b + (-a + c) * u + (2 * a - 5 * b + 4 * c - d) * u2 + (-a + 3 * b - 3 * c + d) * u3)
     if isinstance(p1, (list, tuple)):
         return [one(a, b, c, d) for a, b, c, d in zip(p0, p1, p2, p3)]

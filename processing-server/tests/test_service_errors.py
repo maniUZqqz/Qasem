@@ -18,7 +18,12 @@ import edit_jobs  # noqa: E402
 
 
 class Slow(http.server.BaseHTTPRequestHandler):
+    """کلاسِ «Slow»
+
+    متدها: _go, log_message.
+    """
     def _go(self):
+        """تابعِ کمکیِ آزمون: تابعِ «go»"""
         time.sleep(3.0)
         try:
             self.send_response(200)
@@ -31,14 +36,17 @@ class Slow(http.server.BaseHTTPRequestHandler):
     do_GET = do_POST = _go
 
     def log_message(self, *a):
+        """تابعِ کمکیِ آزمون: لاگِ «message»"""
         pass
 
 
 class Server(http.server.ThreadingHTTPServer):
+    """کلاسِ «Server»"""
     daemon_threads = True
 
 
 def dead_port():
+    """تابعِ کمکیِ آزمون: تابعِ «dead port»"""
     s = socket.socket()
     s.bind(("127.0.0.1", 0))
     port = s.getsockname()[1]
@@ -47,26 +55,36 @@ def dead_port():
 
 
 class FakeJob:
+    """کلاسِ «FakeJob»
+
+    متدها: input_bytes, out, progress.
+    """
     uid = "abcdef123456"
     timeout_s = 60
     cancelled = False
 
     def __init__(self, folder):
+        """سازنده: مقداردهیِ اولیهٔ شیء"""
         self.dir = folder
 
     def input_bytes(self, name):
+        """تابعِ کمکیِ آزمون: تابعِ «input bytes»"""
         return b"x"
 
     def out(self, name):
+        """تابعِ کمکیِ آزمون: تابعِ «out»"""
         return os.path.join(self.dir, name)
 
     def progress(self, *a, **k):
+        """تابعِ کمکیِ آزمون: تابعِ «progress»"""
         pass
 
 
 class Base(unittest.TestCase):
+    """مجموعه آزمون‌های «Base» (0 تست)"""
     @classmethod
     def setUpClass(cls):
+        """آماده‌سازیِ یک‌بارهٔ کلاسِ آزمون"""
         cls.srv = Server(("127.0.0.1", 0), Slow)
         cls.slow = "http://127.0.0.1:%d" % cls.srv.server_address[1]
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
@@ -74,17 +92,21 @@ class Base(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        """پاک‌سازیِ یک‌بارهٔ کلاسِ آزمون"""
         cls.srv.shutdown()
         cls.srv.server_close()
 
     def setUp(self):
+        """آماده‌سازیِ دادهٔ آزمون پیش از هر تست"""
         self.tmp = tempfile.mkdtemp(prefix="nm-svc-test-")
         self.job = FakeJob(self.tmp)
 
     def point(self, key, url):
+        """تابعِ کمکیِ آزمون: تابعِ «point»"""
         return mock.patch.dict(os.environ, {agent.SERVICES[key][0]: url})
 
     def assert_slow(self, text, label=None):
+        """تابعِ کمکیِ آزمون: تأییدِ «slow»"""
         self.assertIn("is running but did not answer within", text)
         self.assertIn("not a connection failure", text)
         self.assertNotIn("not reachable", text)
@@ -92,6 +114,7 @@ class Base(unittest.TestCase):
             self.assertIn(label, text)
 
     def assert_down(self, text, label=None):
+        """تابعِ کمکیِ آزمون: تأییدِ «down»"""
         self.assertIn("is not reachable at", text)
         self.assertNotIn("did not answer", text)
         if label:
@@ -99,7 +122,12 @@ class Base(unittest.TestCase):
 
 
 class ClassifierTests(Base):
+    """کلاسِ «ClassifierTests»
+
+    متدها: test_classifier.
+    """
     def test_classifier(self):
+        """آزمون: «classifier»"""
         self.assertTrue(agent.is_read_timeout(socket.timeout("timed out")))
         self.assertTrue(agent.is_read_timeout(TimeoutError("timed out")))
         self.assertFalse(agent.is_read_timeout(urllib.error.URLError(socket.timeout("timed out"))))        # a connect timeout
@@ -115,7 +143,12 @@ class ClassifierTests(Base):
 
 
 class RelayTests(Base):
+    """کلاسِ «RelayTests»
+
+    متدها: test_relay_read_timeout_versus_refused, test_comfy_run_and_upload_say_what_happened.
+    """
     def test_relay_read_timeout_versus_refused(self):
+        """آزمون: «relay read timeout versus refused»"""
         with self.point("comfyui", self.slow):
             with self.assertRaises(RuntimeError) as cm:
                 agent._relay(self.job, "comfyui", "GET", "/prompt", timeout=1)
@@ -126,6 +159,7 @@ class RelayTests(Base):
         self.assert_down(str(cm.exception), "comfyui service")
 
     def test_comfy_run_and_upload_say_what_happened(self):
+        """آزمون: «comfy run and upload say what happened»"""
         graph = {"1": {"inputs": {}}}
         with mock.patch.object(agent, "http", side_effect=socket.timeout("timed out")):
             with self.assertRaises(RuntimeError) as cm:
@@ -151,7 +185,12 @@ class RelayTests(Base):
 
 
 class AudioTests(Base):
+    """کلاسِ «AudioTests»
+
+    متدها: test_audio_engines.
+    """
     def test_audio_engines(self):
+        """آزمون: «audio engines»"""
         key = "moss"
         label = agent.AUDIO_ENGINES[key]["label"]
         with self.assertRaises(agent.JobError) as cm:
@@ -166,7 +205,12 @@ class AudioTests(Base):
 
 
 class VoiceTests(Base):
+    """کلاسِ «VoiceTests»
+
+    متدها: test_voice_service, test_a_busy_voice_service_is_waited_for_not_restarted.
+    """
     def test_voice_service(self):
+        """آزمون: «voice service»"""
         with self.point("voice", self.slow):
             with self.assertRaises(agent.JobError) as cm:
                 agent.kit_request("GET", "/api/voice/engines", timeout=1)
@@ -188,12 +232,14 @@ class VoiceTests(Base):
         calls = {"start": 0, "n": 0}
 
         def engines():
+            """تابعِ کمکیِ آزمون: تابعِ «engines»"""
             calls["n"] += 1
             if calls["n"] < 3:
                 return True, False, "voice service is running but did not answer within 20 s"
             return True, True, ""
 
         def start(*a):
+            """تابعِ کمکیِ آزمون: شروع (متدِ «start»)"""
             calls["start"] += 1
 
         with mock.patch.object(agent, "voice_engines", side_effect=engines), \
@@ -210,7 +256,12 @@ class VoiceTests(Base):
 
 
 class VideoEditorTests(Base):
+    """کلاسِ «VideoEditorTests»
+
+    متدها: test_video_editor_service, test_h_video_edit_reports_a_slow_editor_as_slow.
+    """
     def test_video_editor_service(self):
+        """آزمون: «video editor service»"""
         with self.assertRaises(RuntimeError) as cm:
             agent._video_http(self.slow, "GET", "/api/jobs/1", timeout=1)
         self.assert_slow(str(cm.exception), "video editor service")
@@ -223,6 +274,7 @@ class VideoEditorTests(Base):
                 agent._video_http("http://x", "GET", "/api", timeout=1)
 
     def test_h_video_edit_reports_a_slow_editor_as_slow(self):
+        """آزمون: «h video edit reports a slow editor as slow»"""
         job = FakeJob(self.tmp)
         job.payload = {"video": "a.mp4"}
         job.input_path = lambda n: "/x/" + n
@@ -233,7 +285,12 @@ class VideoEditorTests(Base):
 
 
 class PhotoTests(Base):
+    """کلاسِ «PhotoTests»
+
+    متدها: test_photo_smart_edit_and_health.
+    """
     def test_photo_smart_edit_and_health(self):
+        """آزمون: «photo smart edit and health»"""
         with mock.patch.object(agent, "http", side_effect=socket.timeout("timed out")):
             with self.assertRaises(RuntimeError) as cm:
                 agent._photo_smart_edit(self.job, "p.jpg", {}, "goal", "stem")

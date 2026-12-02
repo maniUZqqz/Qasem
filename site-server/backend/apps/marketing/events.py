@@ -1,4 +1,6 @@
-"""First-party analytics.
+"""آنالیتیکسِ درون‌خانگی: ثبتِ رویدادهای بازدید/کنش بدونِ سرویس بیرونی.
+
+First-party analytics.
 
 Why not Google Analytics or a hosted tracker: the cookie policy this site
 publishes says we set no third-party tracking cookies, and the privacy page
@@ -24,6 +26,7 @@ class Event(TimeStampedModel):
     """One thing a visitor did on the public site."""
 
     class Name(models.TextChoices):
+        """گزینه‌های ثابتِ «Name» — یادداشتِ کد: the funnel the marketing spec asks for, in order"""
         # the funnel the marketing spec asks for, in order
         PAGE_VIEW = "page_view", "بازدید صفحه"
         CTA_CLICK = "cta_click", "کلیک روی دکمه"
@@ -49,6 +52,7 @@ class Event(TimeStampedModel):
     props = models.JSONField(default=dict, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
         ordering = ["-created_at"]
         indexes = [
             models.Index(fields=["name", "-created_at"]),
@@ -58,4 +62,5 @@ class Event(TimeStampedModel):
         verbose_name_plural = "رویدادها"
 
     def __str__(self) -> str:
+        """نمایشِ متنیِ شیء (در ادمین و لاگ)"""
         return f"{self.get_name_display()} — {self.path or '/'}"

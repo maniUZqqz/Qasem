@@ -5,7 +5,7 @@
 
 چیزی که اینجا ثابت می‌شود (هر کدام یک بخش از خواستهٔ مالک):
   • ثبتِ بازدید و فراخوانیِ API (middleware)، وصل‌شدنِ کاربرِ JWT به بازدیدکننده؛
-  • لینکِ کمپین (/go/…)، QR، ردیاب (/insight/t.js)، صفحهٔ حریم خصوصی، رضایت‌نامه؛
+  • لینکِ کمپین (/go/…)، QR، ردیاب (/insight/t.js)؛ و اینکه نوارِ رضایت/«رد»/صفحهٔ حریم خصوصی/رضایت‌نامه دیگر نیستند و ثبت به هیچ اقدامِ بازدیدکننده‌ای بسته نیست؛
   • بستنِ راه‌های جعل (رویدادِ خرید/ثبت‌نام از مرورگر، /insight/e بدونِ کلید)؛
   • ادمینِ فارسیِ «کنترل بازدید و بازخورد مارکتینگ» و پیوندش در ابزارهای کارکنانِ پنل؛
   • زمان‌بندیِ Celery (فلاشر و …)، آداپتورها، پیش‌فرض‌های خاموش.
@@ -49,7 +49,7 @@ class SettingsWiringTests(InsightCase):
 
     def test_urls_resolve_for_tracker_beacon_and_campaign_links(self):
         """آدرس‌های /insight/… و /go/… به nm_insight می‌رسند (نه به مسیرِ `api/` یا media)."""
-        for path in ("/insight/t.js", "/insight/b", "/insight/e", "/insight/consent", "/insight/privacy/", "/go/camp-a/", "/insight/qr/camp-a.svg"):
+        for path in ("/insight/t.js", "/insight/b", "/insight/e", "/insight/replay", "/go/camp-a/", "/insight/qr/camp-a.svg"):
             self.assertTrue(resolve(path).func.__module__.startswith("nm_insight"), path)
 
     def test_noisy_internal_endpoints_are_not_recorded_but_real_ones_are(self):
@@ -153,16 +153,50 @@ class RequestPathTests(InsightCase):
         self.flush()
         self.assertFalse(self.events().exists())
 
-    def test_tracker_script_and_privacy_page(self):
-        """ردیاب (جاوااسکریپت) و صفحهٔ حریم خصوصیِ فارسی بدونِ ورود در دسترس‌اند."""
+    def test_tracker_script_is_served_and_has_no_banner(self):
+        """ردیاب (جاوااسکریپت) بدونِ ورود در دسترس است و هیچ نوار/دکمه/متنِ فارسی‌ای برای بازدیدکننده ندارد."""
         js = self.client.get("/insight/t.js")
         self.assertEqual(js.status_code, 200)
         self.assertIn("javascript", js["Content-Type"])
         body = b"".join(js.streaming_content) if getattr(js, "streaming", False) else js.content
         self.assertIn(b"nmInsight", body)
-        page = self.client.get("/insight/privacy/")
-        self.assertEqual(page.status_code, 200)
-        self.assertIn("حریم خصوصی", page.content.decode())
+        text = body.decode("utf-8")
+        for needle in ("nmi-banner", "innerHTML", "consent", "قبول", "حریم خصوصی", "/privacy/"):
+            self.assertNotIn(needle, text, needle)
+
+    def test_consent_privacy_and_forget_pages_are_gone(self):
+        """نوارِ رضایت و صفحه‌های وابسته‌اش حذف شده‌اند: هر سه آدرس ۴۰۴ می‌دهند و در nm_insight حل نمی‌شوند."""
+        from django.urls import Resolver404
+
+        for path in ("/insight/consent", "/insight/privacy/", "/insight/forget"):
+            with self.assertRaises(Resolver404, msg=path):
+                resolve(path)
+            self.assertEqual(self.client.post(path, data="{}", content_type="application/json").status_code, 404, path)
+
+    def test_visit_is_recorded_on_the_first_beacon_whatever_old_cookies_and_signals_say(self):
+        """بازدیدِ اول بی‌هیچ اقدامی ثبت می‌شود؛ کوکیِ «رد»ِ قدیمی (nmi_c=0)، DNT و GPC جلوی ثبت را نمی‌گیرند."""
+        self.client.cookies["nmi_c"] = "0"
+        body = {"p": "/pricing", "hb": 1, "ev": [{"t": "pageview", "p": "/pricing"}]}
+        resp = self.client.post("/insight/b", json.dumps(body), content_type="text/plain;charset=UTF-8",
+                                HTTP_USER_AGENT=UA_DESKTOP, HTTP_DNT="1", HTTP_SEC_GPC="1")
+        self.assertEqual(resp.status_code, 204)
+        self.flush()
+        self.assertEqual(self.events(type="pageview", path="/pricing").count(), 1)
+
+    def test_old_consent_settings_in_the_project_are_not_needed(self):
+        """settings.NM_INSIGHT در NM هیچ کلیدِ رضایت/حریم خصوصی ندارد (کلیدهای حذف‌شده‌ٔ بسته نباید برگردند)."""
+        for key in ("CONSENT_MODE", "COOKIE_CONSENT", "HEADER_CONSENT", "PRIVACY_URL"):
+            self.assertNotIn(key, settings.NM_INSIGHT)
+
+    def test_panel_and_public_site_pages_mention_no_banner(self):
+        """index.html ِ پنل و layout ِ سایتِ عمومی فقط تگِ ردیاب را می‌گذارند و از نوارِ رضایت حرفی نمی‌زنند."""
+        from pathlib import Path
+
+        root = Path(settings.BASE_DIR).parent
+        for rel in ("frontend/index.html", "website/app/[locale]/layout.tsx"):
+            p = root / rel
+            if p.exists():
+                self.assertNotIn("رضایت", p.read_text(encoding="utf-8"), rel)
 
     def test_campaign_link_redirects_with_utm_and_has_qr(self):
         """/go/<نام>/ کلیک را ثبت و با UTM ریدایرکت می‌کند؛ QR (SVG و PNG) ساخته می‌شود."""
@@ -219,7 +253,7 @@ class AdminWiringTests(InsightCase):
         pages = ("dashboardpage", "onlinepage", "mappage", "visitor", "session", "event", "campaignlink", "source", "deviceinfo",
                  "funnelreportpage", "funnel", "cohortpage", "attributionpage", "experimentreportpage", "experiment", "segmentpage",
                  "leadscorerule", "heatmappage", "replaypage", "replaychunk", "performancepage", "perfsample", "clienterror", "botpage",
-                 "alertrule", "alertlog", "cartreminderrule", "reminderlog", "consentrecord", "insightsettings", "dailystat", "analysisrun")
+                 "alertrule", "alertlog", "cartreminderrule", "reminderlog", "insightsettings", "dailystat", "analysisrun")
         for name in pages:
             resp = self.client.get("/admin/nm_insight/%s/" % name, HTTP_USER_AGENT=UA_DESKTOP, follow=True)  # «تنظیمات» ردیفِ تکی است ⇒ به فرمِ ویرایش می‌رود
             self.assertEqual(resp.status_code, 200, name)

@@ -73,6 +73,15 @@ class RelayTextTests(SimpleTestCase):
         self.assertIn('proxy_set_header Accept-Encoding "";', text)
         self.assertIn("sub_filter_once on;", text)
 
+    def test_html_filter_adds_nothing_but_the_script_tag(self):
+        """تنها چیزی که به صفحهٔ سایتِ منتشرشده اضافه می‌شود تگِ اسکریپتِ ردیاب است؛ نوار/دکمه/لینکِ حریم خصوصی نه."""
+        with self.on():
+            text = sites.html_filter()
+        injected = text.split("sub_filter '</body>' '")[1].split("</body>';")[0]
+        self.assertEqual(injected, sites.SCRIPT_TAG)
+        for needle in ("banner", "consent", "privacy", "<div", "<a "):
+            self.assertNotIn(needle, injected)
+
     def test_upstream_is_configurable(self):
         """نشانیِ جنگوی NM با تنظیمات عوض می‌شود."""
         with self.on(NM_INSIGHT_UPSTREAM="http://127.0.0.1:9999/"):

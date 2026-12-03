@@ -191,7 +191,7 @@ def _locations(key, local_port):
     فراخوانی‌شده از: همین فایل: render_vhost.
     """
     root = sysops.site_root(key)
-    # کنترل بازدید (nm_insight): ردیابِ هم‌مبدأ + نوارِ رضایت در سایت‌های منتشرشده؛ خاموش ⇒ متنِ قبلی بی‌تغییر (apps/insight_hooks/sites.py)
+    # کنترل بازدید (nm_insight): ردیابِ هم‌مبدأ (بی‌هیچ نوار و پرسشی) در سایت‌های منتشرشده؛ خاموش ⇒ متنِ قبلی بی‌تغییر (apps/insight_hooks/sites.py)
     try:
         from apps.insight_hooks import sites as insight_sites
 

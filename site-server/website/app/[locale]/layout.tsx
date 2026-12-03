@@ -140,8 +140,8 @@ export default async function LocaleLayout({ children, params }: Props) {
           {t.common.skipToContent}
         </a>
         <Analytics locale={locale} />
-        {/* کنترل بازدید و بازخورد مارکتینگ (nm_insight، روی جنگو): نوارِ رضایتِ فارسی + کلیک/اسکرول/نقشهٔ حرارتی. ضبطِ نشست فقط
-            وقتی مالک در ادمین روشنش کند و خودِ بازدیدکننده بپذیرد کار می‌کند (پیش‌فرض خاموش). */}
+        {/* کنترل بازدید و بازخورد مارکتینگ (nm_insight، روی جنگو): کلیک/اسکرول/نقشهٔ حرارتی، بی‌هیچ نوار و پرسشی برای بازدیدکننده. ضبطِ نشست فقط
+            وقتی مالک در ادمین روشنش کند کار می‌کند (پیش‌فرض خاموش؛ آن‌گاه بی‌پرسش از بازدیدکننده). */}
         <Script src="/insight/t.js" strategy="afterInteractive" data-replay="1" />
         <PointerGlow />
         <Header locale={locale} name={s.name} />

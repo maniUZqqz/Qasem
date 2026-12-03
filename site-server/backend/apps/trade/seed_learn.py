@@ -1,0 +1,145 @@
+"""ریختنِ محتوای آموزشی (دوره، فصل‌ها، درس‌ها، آزمون‌ها، واژه‌نامه، راهنمای بافتاری) در دیتابیس.
+
+هر تابعِ `seed_*(get)` یک تابعِ `get(نامِ مدل)` می‌گیرد (مدلِ واقعی یا مدلِ تاریخیِ مهاجرت) و فقط ردیف‌های نبوده را می‌سازد (idempotent)؛
+با `refresh=True` متنِ ردیف‌های موجود هم از نو نوشته می‌شود (ویرایش‌های ادمین را بازنویسی می‌کند، پس با احتیاط).
+`seed_all(get)` همهٔ دادهٔ مرجع (seed_ref) و آموزشی را یک‌جا می‌ریزد؛ هم دستورِ `trade_seed` و هم مهاجرتِ `0002_seed` از آن استفاده می‌کنند.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import random
+
+from .learn_glossary import GLOSSARY
+from .learn_help import HELP
+from .learn_mod_a import MODULES_A
+from .learn_mod_b import MODULES_B
+from .learn_mod_c import MODULES_C
+from .learn_mod_d import GLOSSARY_D, HELP_D, MODULES_D
+from .learn_sources import CHECKED
+
+COURSE_KEY = "trade-course"
+COURSE_TITLE = "آموزشِ تجارت، واردات و صادرات (برای ایران)"
+COURSE_SUMMARY = (
+    "دوره‌ای گام‌به‌گام برای کسی که می‌خواهد واردات و صادرات را از صفر یاد بگیرد و درست انجام دهد: کارتِ بازرگانی و سامانهٔ جامعِ تجارت، کدِ HS و تعرفه، "
+    "اینکوترمز، قیمت‌گذاری، پرداخت و اعتبار اسنادی، تعهدِ ارزی، اسناد، حمل، گمرک، انطباق و تحریم، بازار و قرارداد، و دو نمونهٔ کاملِ عملی. "
+    "هر چیزی که مدام عوض می‌شود با منبع و تاریخِ آخرین بررسی نوشته شده است."
+)
+COURSE_LEVEL = "از تازه‌کار تا حرفه‌ای"
+CONTENT_VERSION = 2
+#: نمکِ ثابتِ درهم‌ریختنِ گزینه‌ها (تغییرش جای گزینهٔ درستِ همهٔ پرسش‌ها را عوض می‌کند)
+SHUFFLE_SALT = "trade-quiz-1"
+
+
+def shuffle_options(module_key: str, number: int, options: list, correct: int) -> tuple[list, int]:
+    """گزینه‌های یک پرسش را با نمکِ ثابت درهم می‌ریزد تا گزینهٔ درست همیشه اولی نباشد.
+
+    در متنِ منبع گزینهٔ درست را اول می‌نویسیم (خواناتر برای ویرایش)؛ اینجا ترتیبِ نمایشی ساخته می‌شود.
+    ورودی: کلیدِ فصل، شمارهٔ پرسش در فصل، فهرستِ گزینه‌ها، نشانیِ گزینهٔ درست در منبع. خروجی: (گزینه‌های درهم، نشانیِ تازهٔ گزینهٔ درست).
+    نتیجه قطعی است: با هر بار اجرا و روی هر ماشین یکسان درمی‌آید (آزمونِ درهم‌ریختنِ تصادفی لازم نیست).
+    """
+    order = list(range(len(options)))
+    random.Random(f"{SHUFFLE_SALT}:{module_key}:{number}").shuffle(order)
+    return [options[i] for i in order], order.index(correct)
+
+
+def all_modules() -> list[dict]:
+    """همهٔ فصل‌ها به ترتیب (۱۴ فصل)."""
+    return [*MODULES_A, *MODULES_B, *MODULES_C, *MODULES_D]
+
+
+def seed_course(get, refresh: bool = False) -> dict:
+    """دوره، فصل‌ها، درس‌ها و آزمون‌ها را می‌سازد؛ برمی‌گرداند {modules, lessons, questions} (تعدادِ تازه‌ساخته‌شده)."""
+    Course, Module, Lesson, Quiz, Question = get("Course"), get("Module"), get("Lesson"), get("Quiz"), get("QuizQuestion")
+    made = {"modules": 0, "lessons": 0, "questions": 0}
+    reviewed = dt.date.fromisoformat(CHECKED)
+    course, created = Course.objects.get_or_create(key=COURSE_KEY, defaults={
+        "title_fa": COURSE_TITLE, "summary_fa": COURSE_SUMMARY, "level_fa": COURSE_LEVEL, "version": CONTENT_VERSION, "reviewed_on": reviewed})
+    if not created and refresh:
+        course.title_fa, course.summary_fa, course.level_fa, course.version, course.reviewed_on = COURSE_TITLE, COURSE_SUMMARY, COURSE_LEVEL, CONTENT_VERSION, reviewed
+        course.save()
+    for mi, m in enumerate(all_modules(), start=1):
+        mdef = {"course": course, "order": mi, "title_fa": m["title"], "summary_fa": m["summary"], "goals": m["goals"]}
+        mod, created = Module.objects.get_or_create(key=m["key"], defaults=mdef)
+        made["modules"] += int(created)
+        if not created and refresh:
+            for k, v in mdef.items():
+                setattr(mod, k, v)
+            mod.save()
+        for li, ls in enumerate(m["lessons"], start=1):
+            ldef = {"module": mod, "order": li, "title_fa": ls["title"], "minutes": ls.get("minutes", 5), "body": ls["body"], "example": ls.get("example", ""),
+                    "key_points": ls.get("key_points", []), "changing_facts": ls.get("changing_facts", []), "glossary_keys": ls.get("glossary", []),
+                    "tool_hint": ls.get("tool", "")}
+            obj, created = Lesson.objects.get_or_create(key=ls["key"], defaults=ldef)
+            made["lessons"] += int(created)
+            if not created and refresh:
+                for k, v in ldef.items():
+                    setattr(obj, k, v)
+                obj.save()
+        q = m.get("quiz")
+        if not q:
+            continue
+        quiz, qcreated = Quiz.objects.get_or_create(module=mod, defaults={"title_fa": q["title"], "pass_pct": q.get("pass_pct", 60)})
+        if not qcreated and refresh:
+            quiz.title_fa, quiz.pass_pct = q["title"], q.get("pass_pct", 60)
+            quiz.save()
+        have = quiz.questions.count()
+        if qcreated or (refresh and have != len(q["questions"])):
+            quiz.questions.all().delete()
+            have = 0
+        for qi, qq in enumerate(q["questions"], start=1):
+            options, correct = shuffle_options(m["key"], qi, qq["options"], qq["correct"])
+            if qi <= have:
+                if refresh:
+                    Question.objects.filter(quiz=quiz, order=qi).update(text_fa=qq["q"], options=options, correct_index=correct, explanation_fa=qq["why"])
+                continue
+            Question.objects.create(quiz=quiz, order=qi, text_fa=qq["q"], options=options, correct_index=correct, explanation_fa=qq["why"])
+            made["questions"] += 1
+    return made
+
+
+def seed_glossary(get, refresh: bool = False) -> int:
+    """واژه‌نامه را می‌سازد؛ برمی‌گرداند تعدادِ تازه‌ساخته‌شده."""
+    G = get("GlossaryTerm")
+    n = 0
+    for key, fa, en, abbr, cat, definition, example, see in [*GLOSSARY, *GLOSSARY_D]:
+        defaults = {"term_fa": fa, "term_en": en, "abbreviation": abbr, "category": cat, "definition_fa": definition, "example_fa": example, "see_also": list(see)}
+        obj, created = G.objects.get_or_create(key=key, defaults=defaults)
+        n += int(created)
+        if not created and refresh:
+            for k, v in defaults.items():
+                setattr(obj, k, v)
+            obj.save()
+    return n
+
+
+def seed_help(get, refresh: bool = False) -> int:
+    """راهنمای بافتاری را می‌سازد؛ برمی‌گرداند تعدادِ تازه‌ساخته‌شده."""
+    H = get("HelpTopic")
+    n = 0
+    for key, title, what, why, tip, lesson, glossary, volatile in [*HELP, *HELP_D]:
+        defaults = {"title_fa": title, "what_fa": what, "why_fa": why, "tip_fa": tip, "lesson_key": lesson, "glossary_key": glossary, "volatile": volatile}
+        obj, created = H.objects.get_or_create(key=key, defaults=defaults)
+        n += int(created)
+        if not created and refresh:
+            for k, v in defaults.items():
+                setattr(obj, k, v)
+            obj.save()
+    return n
+
+
+def seed_all(get, refresh: bool = False) -> dict:
+    """همهٔ دادهٔ مرجع (کشور، ارز، اینکوترمز، کانتینر، پارامترها، HS) و آموزشی را می‌ریزد؛ برمی‌گرداند شمارشِ هر بخش."""
+    from . import seed_ref
+
+    out = {
+        "countries": seed_ref.seed_countries(get, refresh),
+        "currencies": seed_ref.seed_currencies(get, refresh),
+        "incoterms": seed_ref.seed_incoterms(get, refresh),
+        "containers": seed_ref.seed_containers(get, refresh),
+        "params": seed_ref.seed_params(get, refresh),
+        "hs": seed_ref.seed_hs(get, refresh),
+    }
+    out["course"] = seed_course(get, refresh)
+    out["glossary"] = seed_glossary(get, refresh)
+    out["help"] = seed_help(get, refresh)
+    return out

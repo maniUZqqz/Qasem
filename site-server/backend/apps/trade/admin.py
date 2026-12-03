@@ -1,0 +1,211 @@
+"""ادمینِ فارسیِ بخشِ تجارت: دادهٔ مرجع، آموزش (قابل‌ویرایش)، و نمای فقط‌خواندنیِ پرونده‌ها برای پشتیبانی.
+
+محتوای آموزشی و پارامترهای مقرراتی (نرخ‌ها، مهلت‌ها) را مدیر از این‌جا اصلاح می‌کند؛ هر بار که قاعده‌ای تغییر کرد، «آخرین بررسی» و «منبع»
+را هم به‌روز کنید تا هشدارِ «کهنه‌شدن» درست کار کند.
+"""
+from django.contrib import admin
+
+from .models_core import (
+    ComplianceItem, CurrencyCommitment, Deal, DealDocument, DealLine, DealStage, DealTask, ExchangeRate, LetterOfCredit, MarketStudy, Party, Payment,
+    Shipment, TariffEntry, TradeProduct, TradeSettings,
+)
+from .models_ext import CustomsDeclaration, DealCost, PriceObservation, Rfq, RfqOffer, TradeFair, TradeFlow
+from .models_learn import Course, GlossaryTerm, HelpTopic, Lesson, Module, Quiz, QuizQuestion
+from .models_ref import ContainerType, Country, Currency, HsChapter, HsHeading, HsSection, Incoterm, RegParam
+
+
+@admin.register(Country)
+class CountryAdmin(admin.ModelAdmin):
+    """کشورها: جست‌وجو با نام/کد."""
+
+    list_display = ("iso2", "name_fa", "name_en", "region", "currency_code", "is_active")
+    search_fields = ("iso2", "iso3", "name_fa", "name_en")
+    list_filter = ("region", "is_active")
+
+
+@admin.register(Currency)
+class CurrencyAdmin(admin.ModelAdmin):
+    """ارزها."""
+
+    list_display = ("code", "name_fa", "name_en", "symbol", "decimals", "sort", "is_active")
+
+
+@admin.register(Incoterm)
+class IncotermAdmin(admin.ModelAdmin):
+    """قاعده‌های اینکوترمز ۲۰۲۰."""
+
+    list_display = ("code", "name_fa", "name_en", "mode", "rank")
+
+
+@admin.register(ContainerType)
+class ContainerTypeAdmin(admin.ModelAdmin):
+    """انواعِ کانتینر."""
+
+    list_display = ("code", "name_fa", "volume_cbm", "max_payload_kg", "source")
+
+
+@admin.register(RegParam)
+class RegParamAdmin(admin.ModelAdmin):
+    """پارامترهای مقرراتی با منبع و آخرین بررسی؛ هر عددی که عوض می‌کنید «آخرین بررسی» و «میزان اطمینان» را هم به‌روز کنید."""
+
+    list_display = ("key", "title_fa", "value_num", "value_text", "unit", "confidence", "last_checked")
+    list_filter = ("confidence", "volatile")
+    search_fields = ("key", "title_fa", "note_fa")
+
+
+class _HeadingInline(admin.TabularInline):
+    """سرفصل‌های یک فصل."""
+
+    model = HsHeading
+    extra = 0
+
+
+@admin.register(HsChapter)
+class HsChapterAdmin(admin.ModelAdmin):
+    """فصل‌های HS با سرفصل‌ها (نامِ فارسی را می‌توان کامل کرد)."""
+
+    list_display = ("code", "name_fa", "name_en", "section")
+    search_fields = ("code", "name_fa", "name_en")
+    inlines = [_HeadingInline]
+
+
+@admin.register(HsHeading)
+class HsHeadingAdmin(admin.ModelAdmin):
+    """سرفصل‌های چهاررقمی."""
+
+    list_display = ("code", "name_fa", "name_en")
+    search_fields = ("code", "name_fa", "name_en")
+
+
+admin.site.register(HsSection)
+
+
+class _LessonInline(admin.StackedInline):
+    """درس‌های یک فصل."""
+
+    model = Lesson
+    extra = 0
+
+
+@admin.register(Module)
+class ModuleAdmin(admin.ModelAdmin):
+    """فصل‌های آموزشی."""
+
+    list_display = ("order", "key", "title_fa", "course")
+    inlines = [_LessonInline]
+
+
+@admin.register(Lesson)
+class LessonAdmin(admin.ModelAdmin):
+    """درس‌ها."""
+
+    list_display = ("key", "title_fa", "module", "order", "minutes")
+    search_fields = ("key", "title_fa", "body")
+    list_filter = ("module",)
+
+
+class _QuestionInline(admin.StackedInline):
+    """پرسش‌های یک آزمون."""
+
+    model = QuizQuestion
+    extra = 0
+
+
+@admin.register(Quiz)
+class QuizAdmin(admin.ModelAdmin):
+    """آزمون‌ها."""
+
+    list_display = ("title_fa", "module", "pass_pct")
+    inlines = [_QuestionInline]
+
+
+@admin.register(GlossaryTerm)
+class GlossaryAdmin(admin.ModelAdmin):
+    """واژه‌نامه."""
+
+    list_display = ("term_fa", "term_en", "abbreviation", "category")
+    search_fields = ("term_fa", "term_en", "abbreviation", "definition_fa")
+    list_filter = ("category",)
+
+
+@admin.register(HelpTopic)
+class HelpAdmin(admin.ModelAdmin):
+    """راهنماهای بافتاری (هر کلید یک «این چیست و چرا مهم است»)."""
+
+    list_display = ("key", "title_fa", "volatile")
+    search_fields = ("key", "title_fa", "what_fa")
+
+
+admin.site.register(Course)
+
+
+class _LineInline(admin.TabularInline):
+    """سطرهای کالا."""
+
+    model = DealLine
+    extra = 0
+
+
+class _StageInline(admin.TabularInline):
+    """مرحله‌ها."""
+
+    model = DealStage
+    extra = 0
+
+
+@admin.register(Deal)
+class DealAdmin(admin.ModelAdmin):
+    """پرونده‌ها (برای پشتیبانی؛ کارِ روزمره از پنل است)."""
+
+    list_display = ("number", "title", "store", "direction", "stage", "status", "created_at")
+    list_filter = ("direction", "status")
+    search_fields = ("number", "title")
+    inlines = [_StageInline, _LineInline]
+
+
+class _OfferInline(admin.TabularInline):
+    """پیشنهادهای یک استعلام."""
+
+    model = RfqOffer
+    extra = 0
+
+
+@admin.register(Rfq)
+class RfqAdmin(admin.ModelAdmin):
+    """استعلام‌های قیمت با پیشنهادها."""
+
+    list_display = ("number", "title", "kind", "status", "store", "due_on")
+    list_filter = ("kind", "status")
+    search_fields = ("number", "title")
+    inlines = [_OfferInline]
+
+
+@admin.register(TradeFair)
+class FairAdmin(admin.ModelAdmin):
+    """نمایشگاه‌ها."""
+
+    list_display = ("__str__", "country", "city", "start_on", "status", "role")
+    list_filter = ("status", "role")
+    search_fields = ("name_fa", "name_en", "city")
+
+
+@admin.register(CustomsDeclaration)
+class CustomsAdmin(admin.ModelAdmin):
+    """اظهارنامه‌های گمرکی."""
+
+    list_display = ("__str__", "deal", "customs_office", "procedure", "lane", "status")
+    list_filter = ("procedure", "lane", "status")
+    search_fields = ("declaration_no", "cotage_no", "customs_office")
+
+
+@admin.register(DealCost)
+class DealCostAdmin(admin.ModelAdmin):
+    """هزینه‌های پرونده (برآوردی/واقعی)."""
+
+    list_display = ("title", "deal", "category", "amount", "currency", "is_estimate", "amount_irr")
+    list_filter = ("category", "is_estimate")
+    search_fields = ("title", "reference")
+
+
+for _m in (PriceObservation, TradeFlow, Party, TradeProduct, TradeSettings, Shipment, Payment, LetterOfCredit, CurrencyCommitment, ExchangeRate, TariffEntry, MarketStudy, DealTask, DealDocument, ComplianceItem):
+    admin.site.register(_m)

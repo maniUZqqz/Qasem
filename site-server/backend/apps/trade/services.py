@@ -1,0 +1,537 @@
+"""منطقِ دامنهٔ بخشِ تجارت: ساختِ پرونده و برنامهٔ مرحله‌ها، ماشینِ مرحله، شماره‌گذاری، محموله، اعتبار اسنادی، تعهدِ ارزی، نرخ و تعرفه.
+
+لایهٔ API (views.py) فقط ورودی را می‌خواند و این توابع را صدا می‌زند؛ تمامِ قاعده‌های «چه وقت مرحله تمام می‌شود» این‌جاست تا آزمون‌پذیر باشد.
+خطای قابل‌نمایش به کاربر: `StageError`/`TradeError` با پیامِ فارسی و کد.
+"""
+from __future__ import annotations
+
+import datetime as dt
+from decimal import Decimal
+
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+
+from apps.common.versioning import gregorian_to_jalali
+
+from . import params, stages as st
+from .models_core import (
+    DOC_OK, CommitmentSettlement, ComplianceItem, CurrencyCommitment, Deal, DealDocument, DealEvent, DealStage, DealTask,
+    ExchangeRate, LcDocument, LetterOfCredit, Shipment, ShipmentMilestone, TariffEntry,
+)
+from .models_ref import Currency
+
+
+class TradeError(Exception):
+    """خطای منطقیِ بخشِ تجارت با کدِ ماشینی و پیامِ فارسی؛ API آن را به پاسخِ ۴۰۰ تبدیل می‌کند."""
+
+    def __init__(self, message: str, code: str = "trade", data: dict | None = None):
+        """ورودی: پیام، کد، و دادهٔ کمکی (مثلاً فهرستِ موانع)."""
+        super().__init__(message)
+        self.message, self.code, self.data = message, code, data or {}
+
+
+class StageError(TradeError):
+    """خطای ماشینِ مرحله (مثلاً «برای تمام‌کردنِ مرحله این موارد کم است»)."""
+
+
+# ------------------------------------------------------------------ تاریخ و شماره
+
+def jalali_year(day: dt.date | None = None) -> int:
+    """سالِ جلالیِ یک تاریخِ میلادی (پیش‌فرض امروز)."""
+    day = day or timezone.localdate()
+    return gregorian_to_jalali(day.year, day.month, day.day)[0]
+
+
+def jalali_text(day: dt.date | None) -> str:
+    """تاریخ به‌صورتِ «۱۴۰۵/۰۹/۱۲» (ارقامِ لاتین)؛ None ⇒ رشتهٔ خالی."""
+    if not day:
+        return ""
+    jy, jm, jd = gregorian_to_jalali(day.year, day.month, day.day)
+    return f"{jy:04d}/{jm:02d}/{jd:02d}"
+
+
+def _next_seq(existing: list[str], prefix: str) -> int:
+    """بزرگ‌ترین شمارندهٔ پایانیِ شماره‌های موجود با پیشوندِ `prefix` را پیدا و یکی بیشتر برمی‌گرداند."""
+    best = 0
+    for n in existing:
+        if n.startswith(prefix):
+            tail = n[len(prefix):]
+            if tail.isdigit():
+                best = max(best, int(tail))
+    return best + 1
+
+
+def next_deal_number(store, direction: str, day: dt.date | None = None) -> str:
+    """شمارهٔ پروندهٔ بعدی: TRI-۱۴۰۵-۰۰۰۱ (واردات) یا TRE-… (صادرات)؛ شمارنده در هر فروشگاه و هر سال و هر جهت جداست."""
+    prefix = f"{'TRI' if direction == 'import' else 'TRE'}-{jalali_year(day)}-"
+    nums = list(Deal.objects.filter(store=store, number__startswith=prefix).values_list("number", flat=True))
+    return f"{prefix}{_next_seq(nums, prefix):04d}"
+
+
+def next_doc_number(store, kind: str, day: dt.date | None = None) -> str:
+    """شمارهٔ سندِ تولیدشدهٔ بعدی (PI/CI/PL/QT-سال-چهاررقمی) در سطحِ فروشگاه."""
+    from .models_core import GeneratedDocument
+
+    p = {"proforma": "PI", "commercial_invoice": "CI", "packing_list": "PL", "quote": "QT"}.get(kind, "DOC")
+    prefix = f"{p}-{jalali_year(day)}-"
+    nums = list(GeneratedDocument.objects.filter(deal__store=store, number__startswith=prefix).values_list("number", flat=True))
+    return f"{prefix}{_next_seq(nums, prefix):04d}"
+
+
+# ------------------------------------------------------------------ رویداد
+
+def log(deal: Deal, user, kind: str, text: str, **data) -> DealEvent:
+    """یک رویداد در تاریخچهٔ پرونده ثبت می‌کند و برمی‌گرداند."""
+    return DealEvent.objects.create(deal=deal, user=user if getattr(user, "pk", None) else None, kind=kind, text=text[:500], data=data)
+
+
+# ------------------------------------------------------------------ ساختِ پرونده و برنامه
+
+def recalc_totals(deal: Deal) -> Decimal:
+    """جمعِ کالای پرونده را از سطرها محاسبه و ذخیره می‌کند (به ارزِ پرونده)."""
+    total = sum((l.amount for l in deal.lines.all()), Decimal("0"))
+    if total != deal.goods_total:
+        deal.goods_total = total
+        deal.save(update_fields=["goods_total", "updated_at"])
+    return total
+
+
+def _plan_dates(deal: Deal, start: dt.date | None = None) -> None:
+    """سررسیدِ مرحله‌های در انتظار را پشت‌سرهم از `start` (پیش‌فرض: امروز یا تاریخِ گشودن) می‌چیند؛ مرحله‌های انجام‌شده را دست نمی‌زند."""
+    cursor = start if start is not None else max(deal.opened_on, timezone.localdate())
+    specs = {s["key"]: s for s in st.stages_for(deal.direction)}
+    for stage in deal.stages.order_by("order"):
+        if stage.status in ("done", "skipped"):
+            continue
+        spec = specs.get(stage.key, {})
+        cursor = cursor + dt.timedelta(days=int(spec.get("days", 7)))
+        if stage.status in ("pending", "active"):
+            stage.due_on = cursor
+            stage.save(update_fields=["due_on"])
+
+
+def build_plan(deal: Deal, prune: bool = False) -> dict:
+    """مرحله‌ها، کارها، سندهای لازم و چک‌لیستِ انطباقِ پرونده را از قالب می‌سازد (idempotent: موارد موجود دست نمی‌خورند).
+
+    اگر `prune=True` باشد، موردهای خودکارِ دست‌نخورده‌ای که با تغییرِ شرط‌ها (مثلاً روشِ پرداخت) دیگر لازم نیستند حذف می‌شوند.
+    خروجی: شمارِ ساخته/حذف‌شده‌ها.
+    """
+    active = st.conditions_for(deal)
+    made = {"stages": 0, "tasks": 0, "docs": 0, "compliance": 0, "pruned": 0}
+    keep_tasks, keep_docs, keep_comp = set(), set(), set()
+    for order, spec in enumerate(st.stages_for(deal.direction)):
+        stage, created = DealStage.objects.get_or_create(deal=deal, key=spec["key"], defaults={"order": order, "assignee": spec["who"]})
+        made["stages"] += int(created)
+        for i, t in enumerate(spec["tasks"]):
+            if not st.cond_ok(t["when"], active):
+                continue
+            key = f"{spec['key']}.{t['key']}"
+            keep_tasks.add(key)
+            _, c = DealTask.objects.get_or_create(deal=deal, key=key, defaults={
+                "stage_key": spec["key"], "order": i, "title": t["title"], "who": t["who"], "required": t["required"], "help_key": t["help"]})
+            made["tasks"] += int(c)
+        for d in spec["docs"]:
+            if not st.cond_ok(d["when"], active):
+                continue
+            key = f"{spec['key']}.{d['key']}"
+            keep_docs.add(key)
+            meta = st.DOC_TYPES[d["kind"]]
+            _, c = DealDocument.objects.get_or_create(deal=deal, key=key, defaults={
+                "stage_key": spec["key"], "kind": d["kind"], "title": meta["fa"], "required": d["required"], "help_key": meta["help"]})
+            made["docs"] += int(c)
+    for row in st.compliance_for(deal.direction):
+        key, kind, title, authority, required, when, help_key = row
+        if not st.cond_ok(when, active):
+            continue
+        keep_comp.add(key)
+        _, c = ComplianceItem.objects.get_or_create(deal=deal, key=key, defaults={
+            "kind": kind, "title": title, "authority": authority, "required": required, "help_key": help_key})
+        made["compliance"] += int(c)
+    if prune:
+        made["pruned"] += DealTask.objects.filter(deal=deal, done=False).exclude(key__in=keep_tasks).exclude(key__isnull=True).delete()[0]
+        made["pruned"] += DealDocument.objects.filter(deal=deal, status="missing", file="", number="").exclude(key__in=keep_docs).exclude(key__isnull=True).delete()[0]
+        made["pruned"] += ComplianceItem.objects.filter(deal=deal, status="todo").exclude(key__in=keep_comp).exclude(key__isnull=True).delete()[0]
+    return made
+
+
+@transaction.atomic
+def create_deal(store, user, **fields) -> Deal:
+    """پروندهٔ تازه می‌سازد: شماره می‌دهد، برنامهٔ مرحله‌ها را می‌چیند و مرحلهٔ اول را فعال می‌کند.
+
+    ورودی: store، user، و فیلدهای Deal (direction و title لازم‌اند). خروجی: Deal.
+    اثر: ساختِ DealStage/DealTask/DealDocument/ComplianceItem و یک DealEvent.
+    """
+    direction = fields.get("direction")
+    if direction not in ("import", "export"):
+        raise TradeError("جهتِ پرونده باید «واردات» یا «صادرات» باشد.", "bad_direction")
+    if not str(fields.get("title") or "").strip():
+        raise TradeError("عنوانِ پرونده لازم است.", "no_title")
+    settings_obj = params.get_settings(store)
+    fields.setdefault("incoterm", settings_obj.default_incoterm)
+    fields.setdefault("currency", settings_obj.default_currency)
+    for attempt in range(5):
+        try:
+            with transaction.atomic():
+                deal = Deal.objects.create(store=store, number=next_deal_number(store, direction), owner=user if getattr(user, "pk", None) else None, **fields)
+            break
+        except IntegrityError:
+            if attempt == 4:
+                raise
+    build_plan(deal)
+    first = deal.stages.order_by("order").first()
+    if first:
+        first.status, first.started_at = "active", timezone.now()
+        first.save(update_fields=["status", "started_at"])
+        deal.stage = first.key
+        deal.save(update_fields=["stage", "updated_at"])
+    _plan_dates(deal)
+    log(deal, user, "created", f"پروندهٔ {deal.get_direction_display()} «{deal.title}» ساخته شد.", number=deal.number)
+    return deal
+
+
+def refresh_plan(deal: Deal, user=None) -> dict:
+    """پس از عوض‌شدنِ روشِ پرداخت/اینکوترمز/نوعِ حمل/کالاها، کارها و سندهای لازم را دوباره با شرط‌ها هم‌خوان می‌کند."""
+    made = build_plan(deal, prune=True)
+    if any(made[k] for k in ("tasks", "docs", "compliance", "pruned")):
+        log(deal, user, "plan_refresh", "فهرستِ کارها و سندهای لازم با شرایطِ جدید به‌روز شد.", **made)
+    return made
+
+
+# ------------------------------------------------------------------ ماشینِ مرحله
+
+def stage_blockers(deal: Deal, stage_key: str) -> dict:
+    """موانعِ تمام‌شدنِ یک مرحله: کارهای لازمِ انجام‌نشده و سندهای لازمی که هنوز «دریافت/تأیید/لازم‌نیست» نیستند.
+
+    برای آخرین مرحله، بندهای الزامیِ انطباق که هنوز تأیید نشده‌اند هم می‌آید.
+    خروجی: {tasks: [...], documents: [...], compliance: [...]}.
+    """
+    tasks = [{"id": t.id, "title": t.title} for t in deal.tasks.filter(stage_key=stage_key, required=True, done=False)]
+    docs = [{"id": d.id, "title": d.title or d.kind, "status": d.status} for d in deal.documents.filter(stage_key=stage_key, required=True).exclude(status__in=DOC_OK)]
+    comp = []
+    last = deal.stages.order_by("-order").first()
+    if last and last.key == stage_key:
+        comp = [{"id": c.id, "title": c.title, "status": c.status}
+                for c in deal.compliance.filter(required=True).exclude(status__in=("approved", "not_applicable"))]
+    return {"tasks": tasks, "documents": docs, "compliance": comp}
+
+
+def _blockers_text(b: dict) -> str:
+    """متنِ فارسیِ کوتاه از موانع برای پیامِ خطا."""
+    parts = []
+    if b["tasks"]:
+        parts.append(f"{len(b['tasks'])} کارِ لازم")
+    if b["documents"]:
+        parts.append(f"{len(b['documents'])} سندِ لازم")
+    if b["compliance"]:
+        parts.append(f"{len(b['compliance'])} بندِ انطباق")
+    return "، ".join(parts)
+
+
+def _get_stage(deal: Deal, key: str) -> DealStage:
+    """مرحله را با کلید می‌گیرد؛ نبود ⇒ TradeError."""
+    stage = deal.stages.filter(key=key).first()
+    if stage is None:
+        raise TradeError("چنین مرحله‌ای در این پرونده نیست.", "no_stage")
+    return stage
+
+
+def _require_open(deal: Deal) -> None:
+    """فقط پروندهٔ «باز» را می‌شود جلو برد."""
+    if deal.status != "open":
+        raise StageError(f"پروندهٔ {deal.get_status_display()} است؛ ابتدا آن را باز کنید.", "deal_not_open")
+
+
+@transaction.atomic
+def complete_stage(deal: Deal, user, note: str = "", force: bool = False) -> Deal:
+    """مرحلهٔ جاری را تمام و مرحلهٔ بعد را فعال می‌کند (در آخرین مرحله پرونده «تمام‌شده» می‌شود).
+
+    شرط: همهٔ کارهای لازم انجام و سندهای لازم دریافت/تأیید/«لازم‌نیست» شده باشند؛ وگرنه StageError با فهرستِ موانع (code='requirements').
+    `force=True` (فقط مالک/مدیر؛ در API کنترل می‌شود) موانع را نادیده می‌گیرد ولی در تاریخچه ثبت می‌شود.
+    """
+    _require_open(deal)
+    stage = deal.stages.filter(status="active").order_by("order").first()
+    if stage is None:
+        blocked = deal.stages.filter(status="blocked").first()
+        raise StageError("مرحلهٔ جاری مسدود است؛ ابتدا انسداد را بردارید." if blocked else "مرحلهٔ جاری پیدا نشد.", "no_active_stage")
+    b = stage_blockers(deal, stage.key)
+    if (b["tasks"] or b["documents"] or b["compliance"]) and not force:
+        raise StageError("برای تمام‌کردنِ این مرحله هنوز " + _blockers_text(b) + " مانده است.", "requirements", b)
+    stage.status, stage.done_at = "done", timezone.now()
+    if note:
+        stage.note = note[:300]
+    stage.save(update_fields=["status", "done_at", "note"])
+    nxt = deal.stages.filter(order__gt=stage.order, status="pending").order_by("order").first()
+    if nxt:
+        nxt.status, nxt.started_at = "active", timezone.now()
+        nxt.save(update_fields=["status", "started_at"])
+        deal.stage = nxt.key
+        _plan_dates(deal, start=timezone.localdate())
+    else:
+        deal.status, deal.stage = "done", stage.key
+    deal.save(update_fields=["stage", "status", "updated_at"])
+    log(deal, user, "stage_done", f"مرحلهٔ «{_stage_title(deal, stage.key)}» تمام شد" + (" (با عبور از موانع)" if force and (b['tasks'] or b['documents'] or b['compliance']) else "") + ".",
+        stage=stage.key, forced=bool(force), blockers=b if force else {})
+    return deal
+
+
+def _stage_title(deal: Deal, key: str) -> str:
+    """عنوانِ فارسیِ مرحله از قالب."""
+    spec = st.stage_spec(deal.direction, key)
+    return spec["title"] if spec else key
+
+
+@transaction.atomic
+def block_stage(deal: Deal, user, reason: str) -> Deal:
+    """مرحلهٔ جاری را «مسدود» می‌کند (مثلاً منتظرِ بانک/خریدار)؛ دلیل لازم است."""
+    _require_open(deal)
+    if not (reason or "").strip():
+        raise StageError("دلیلِ انسداد را بنویسید.", "reason_required")
+    stage = deal.stages.filter(status="active").first()
+    if stage is None:
+        raise StageError("مرحلهٔ جاری برای مسدودکردن پیدا نشد.", "no_active_stage")
+    stage.status, stage.blocked_reason = "blocked", reason.strip()[:300]
+    stage.save(update_fields=["status", "blocked_reason"])
+    log(deal, user, "stage_blocked", f"مرحلهٔ «{_stage_title(deal, stage.key)}» مسدود شد: {reason.strip()}", stage=stage.key)
+    return deal
+
+
+@transaction.atomic
+def unblock_stage(deal: Deal, user, note: str = "") -> Deal:
+    """انسدادِ مرحله را برمی‌دارد و آن را دوباره «جاری» می‌کند."""
+    stage = deal.stages.filter(status="blocked").first()
+    if stage is None:
+        raise StageError("مرحلهٔ مسدودی نیست.", "not_blocked")
+    stage.status, stage.blocked_reason = "active", ""
+    stage.save(update_fields=["status", "blocked_reason"])
+    log(deal, user, "stage_unblocked", f"انسدادِ مرحلهٔ «{_stage_title(deal, stage.key)}» برداشته شد." + (f" {note}" if note else ""), stage=stage.key)
+    return deal
+
+
+@transaction.atomic
+def skip_stage(deal: Deal, user, key: str, reason: str) -> Deal:
+    """یک مرحلهٔ «اختیاری» (در قالب optional) را رد می‌کند؛ دلیل لازم است. مرحلهٔ جاری رد شود، بعدی فعال می‌شود."""
+    _require_open(deal)
+    spec = st.stage_spec(deal.direction, key)
+    if not spec or not spec.get("optional"):
+        raise StageError("این مرحله اختیاری نیست و رد نمی‌شود.", "not_optional")
+    if not (reason or "").strip():
+        raise StageError("دلیلِ ردکردنِ مرحله را بنویسید.", "reason_required")
+    stage = _get_stage(deal, key)
+    if stage.status not in ("pending", "active"):
+        raise StageError("فقط مرحلهٔ جاری یا در انتظار را می‌شود رد کرد.", "bad_state")
+    was_active = stage.status == "active"
+    stage.status, stage.blocked_reason, stage.done_at = "skipped", reason.strip()[:300], timezone.now()
+    stage.save(update_fields=["status", "blocked_reason", "done_at"])
+    if was_active:
+        nxt = deal.stages.filter(order__gt=stage.order, status="pending").order_by("order").first()
+        if nxt:
+            nxt.status, nxt.started_at = "active", timezone.now()
+            nxt.save(update_fields=["status", "started_at"])
+            deal.stage = nxt.key
+            deal.save(update_fields=["stage", "updated_at"])
+            _plan_dates(deal, start=timezone.localdate())
+    log(deal, user, "stage_skipped", f"مرحلهٔ «{spec['title']}» رد شد: {reason.strip()}", stage=key)
+    return deal
+
+
+@transaction.atomic
+def reopen_stage(deal: Deal, user, key: str, reason: str) -> Deal:
+    """به یک مرحلهٔ انجام‌شده برمی‌گردد: آن مرحله «جاری» و همهٔ مرحله‌های بعد «در انتظار» می‌شوند (کارها و سندها دست‌نخورده می‌مانند)."""
+    if deal.status in ("cancelled",):
+        raise StageError("پروندهٔ لغوشده را ابتدا باز کنید.", "deal_cancelled")
+    if not (reason or "").strip():
+        raise StageError("دلیلِ بازگشت را بنویسید.", "reason_required")
+    stage = _get_stage(deal, key)
+    if stage.status not in ("done", "skipped"):
+        raise StageError("فقط مرحلهٔ انجام‌شده را می‌شود دوباره باز کرد.", "bad_state")
+    deal.stages.filter(order__gt=stage.order).exclude(status="pending").update(status="pending", done_at=None, started_at=None, blocked_reason="")
+    stage.status, stage.done_at, stage.blocked_reason = "active", None, ""
+    stage.save(update_fields=["status", "done_at", "blocked_reason"])
+    deal.stage, deal.status = stage.key, "open"
+    deal.save(update_fields=["stage", "status", "updated_at"])
+    _plan_dates(deal, start=timezone.localdate())
+    log(deal, user, "stage_reopened", f"بازگشت به مرحلهٔ «{_stage_title(deal, key)}»: {reason.strip()}", stage=key)
+    return deal
+
+
+@transaction.atomic
+def set_deal_status(deal: Deal, user, status: str, reason: str = "") -> Deal:
+    """وضعیتِ پرونده را به open/on_hold/cancelled عوض می‌کند (تمام‌شدن فقط با تمام‌کردنِ آخرین مرحله)."""
+    if status not in ("open", "on_hold", "cancelled"):
+        raise StageError("وضعیتِ نامعتبر؛ فقط باز، متوقف یا لغو.", "bad_status")
+    if status in ("on_hold", "cancelled") and not (reason or "").strip():
+        raise StageError("دلیل را بنویسید.", "reason_required")
+    old = deal.status
+    labels = dict(Deal._meta.get_field("status").choices)
+    deal.status = status
+    deal.save(update_fields=["status", "updated_at"])
+    log(deal, user, "status", f"وضعیتِ پرونده از «{labels.get(old)}» به «{labels.get(status)}» رفت." + (f" {reason.strip()}" if reason else ""), old=old, new=status)
+    return deal
+
+
+def set_task_done(task: DealTask, user, done: bool) -> DealTask:
+    """کارِ مرحله را انجام‌شده/انجام‌نشده می‌کند و در تاریخچه می‌نویسد."""
+    task.done = bool(done)
+    task.done_at = timezone.now() if done else None
+    task.done_by = user if (done and getattr(user, "pk", None)) else None
+    task.save(update_fields=["done", "done_at", "done_by"])
+    log(task.deal, user, "task", ("انجام شد: " if done else "برگشت: ") + task.title[:120], task=task.id)
+    return task
+
+
+def progress(deal: Deal) -> dict:
+    """پیشرفتِ پرونده: شمارِ مرحله‌های انجام‌شده، درصد، مرحلهٔ جاری و عقب‌افتاده بودن."""
+    stages = list(deal.stages.order_by("order"))
+    total = len([s for s in stages if s.status != "skipped"]) or 1
+    done = len([s for s in stages if s.status == "done"])
+    cur = next((s for s in stages if s.status in ("active", "blocked")), None)
+    today = timezone.localdate()
+    return {"done": done, "total": total, "pct": round(done * 100 / total), "current": cur.key if cur else "",
+            "current_status": cur.status if cur else "", "current_due_on": cur.due_on if cur else None,
+            "overdue": bool(cur and cur.due_on and cur.due_on < today and deal.status == "open")}
+
+
+# ------------------------------------------------------------------ محموله
+
+@transaction.atomic
+def create_shipment(store, deal: Deal, **fields) -> Shipment:
+    """محمولهٔ تازه برای پرونده می‌سازد و نقطه‌های مسیرِ پیش‌فرضِ نوعِ حمل را اضافه می‌کند."""
+    fields.setdefault("mode", deal.transport_mode or "sea")
+    fields.setdefault("port_loading", deal.port_loading)
+    fields.setdefault("port_discharge", deal.port_discharge)
+    sh = Shipment.objects.create(store=store, deal=deal, **fields)
+    if not sh.number:
+        sh.number = f"SH-{deal.number}-{deal.shipments.count()}"
+        sh.save(update_fields=["number"])
+    for i, (key, label) in enumerate(st.milestones_for(sh.mode)):
+        ShipmentMilestone.objects.create(shipment=sh, key=key, order=i, label=label)
+    return sh
+
+
+def set_milestone(milestone: ShipmentMilestone, actual_on: dt.date | None, user=None) -> ShipmentMilestone:
+    """تاریخِ واقعیِ یک نقطهٔ مسیر را ثبت می‌کند و وضعیتِ محموله را هم‌خوان می‌کند (ATD/ATA/وضعیت)."""
+    milestone.actual_on = actual_on
+    milestone.save(update_fields=["actual_on"])
+    sh = milestone.shipment
+    mapping = {"booking": "booked", "loaded": "loaded", "handed": "loaded", "departed": "in_transit", "arrived": "arrived", "discharged": "arrived",
+               "customs_cleared": "cleared", "delivered": "delivered"}
+    if actual_on and milestone.key in mapping:
+        order = ["planned", "booked", "loaded", "in_transit", "arrived", "customs", "cleared", "delivered"]
+        new = mapping[milestone.key]
+        if sh.status not in order or order.index(new) > order.index(sh.status):
+            sh.status = new
+        if milestone.key == "departed":
+            sh.atd = actual_on
+        if milestone.key == "arrived":
+            sh.ata = actual_on
+        sh.save(update_fields=["status", "atd", "ata", "updated_at"])
+        log(sh.deal, user, "shipment", f"محموله «{sh.number}»: {milestone.label} ({jalali_text(actual_on)})", shipment=sh.id, milestone=milestone.key)
+    return milestone
+
+
+# ------------------------------------------------------------------ اعتبار اسنادی
+
+DEFAULT_LC_DOCS = [("commercial_invoice", 3, 0, "Signed commercial invoice"), ("packing_list", 3, 0, ""), ("bill_of_lading", 3, 3, "Full set of clean on-board bills of lading"),
+                   ("insurance_policy", 1, 1, "Required only if the Incoterm makes the seller insure (CIF/CIP)"), ("certificate_of_origin", 1, 1, ""),
+                   ("inspection_certificate", 1, 1, "Only if the L/C requires it")]
+
+
+@transaction.atomic
+def create_lc(store, deal: Deal, **fields) -> LetterOfCredit:
+    """اعتبارِ اسنادیِ پرونده را با فهرستِ سندهای پیش‌فرض می‌سازد (کاربر آن را مطابقِ متنِ واقعیِ اعتبار ویرایش می‌کند)."""
+    if hasattr(deal, "lc"):
+        raise TradeError("این پرونده قبلاً اعتبارِ اسنادی دارد.", "lc_exists")
+    fields.setdefault("currency", deal.currency)
+    fields.setdefault("amount", deal.goods_total)
+    fields.setdefault("port_loading", deal.port_loading)
+    fields.setdefault("port_discharge", deal.port_discharge)
+    fields.setdefault("lc_type", "usance" if deal.payment_method == "lc_usance" else "sight")
+    lc = LetterOfCredit.objects.create(store=store, deal=deal, **fields)
+    for kind, o, c, w in DEFAULT_LC_DOCS:
+        LcDocument.objects.create(lc=lc, kind=kind, originals=o, copies=c, wording=w)
+    return lc
+
+
+# ------------------------------------------------------------------ تعهدِ ارزی
+
+def default_fx_deadline(declared_on: dt.date | None) -> dt.date | None:
+    """مهلتِ پیش‌فرضِ رفعِ تعهد = تاریخِ اظهار + `export_fx_deadline_days` (پارامترِ قابل‌ویرایش؛ حدسی). اگر پارامتر نباشد None."""
+    days = params.get_num("export_fx_deadline_days")
+    if declared_on is None or days is None:
+        return None
+    return declared_on + dt.timedelta(days=int(days))
+
+
+@transaction.atomic
+def add_settlement(commitment: CurrencyCommitment, user, **fields) -> CommitmentSettlement:
+    """یک تسویه به تعهدِ ارزی می‌افزاید؛ بیش از باقی‌مانده مجاز نیست."""
+    amount = Decimal(str(fields.get("amount")))
+    if amount <= 0:
+        raise TradeError("مبلغِ تسویه باید مثبت باشد.", "bad_amount")
+    if amount > commitment.remaining:
+        raise TradeError("مبلغِ تسویه از باقی‌ماندهٔ تعهد بیشتر است.", "over_settle", {"remaining": str(commitment.remaining)})
+    s = CommitmentSettlement.objects.create(commitment=commitment, **fields)
+    log(commitment.deal, user, "currency", f"تسویهٔ تعهدِ ارزی: {amount} ({s.get_method_display()})", commitment=commitment.id)
+    return s
+
+
+# ------------------------------------------------------------------ نرخ و تعرفه
+
+def latest_rate(store, code: str, kind: str | None = None) -> ExchangeRate | None:
+    """جدیدترین نرخِ یک ارز (و اختیاراً یک نوعِ نرخ) برای فروشگاه؛ ریال همیشه ۱ است (برنمی‌گردد)."""
+    qs = ExchangeRate.objects.filter(store=store, currency__code=code.upper())
+    if kind:
+        qs = qs.filter(kind=kind)
+    return qs.first()
+
+
+def rate_value(store, code: str, kind: str | None = None) -> Decimal | None:
+    """مقدارِ نرخِ ریالیِ یک ارز؛ IRR ⇒ ۱؛ نبود ⇒ None."""
+    if (code or "").upper() == "IRR":
+        return Decimal("1")
+    r = latest_rate(store, code, kind) or (latest_rate(store, code) if kind else None)
+    return r.rate_irr if r else None
+
+
+def lookup_tariff(store, hs_code: str, country=None) -> TariffEntry | None:
+    """ردیفِ تعرفهٔ ثبت‌شده با بلندترین پیشوندِ منطبق بر `hs_code` (فقط ارقامِ آن مقایسه می‌شود)؛ نبود ⇒ None."""
+    digits = "".join(ch for ch in (hs_code or "") if ch.isdigit())
+    if len(digits) < 4:
+        return None
+    best = None
+    for t in TariffEntry.objects.filter(store=store, country=country):
+        if digits.startswith(t.hs_prefix) and (best is None or len(t.hs_prefix) > len(best.hs_prefix)):
+            best = t
+    return best
+
+
+def hs_search(q: str, limit: int = 40) -> list[dict]:
+    """جست‌وجو در فصل‌ها و سرفصل‌های HS با کد (پیشوند) یا بخشی از نامِ فارسی/انگلیسی.
+
+    خروجی: فهرستِ {level: 'chapter'|'heading'، code، name_fa، name_en، chapter}.
+    """
+    from .models_ref import HsChapter, HsHeading
+
+    q = (q or "").strip()
+    if not q:
+        return []
+    digits = "".join(ch for ch in q if ch.isdigit())
+    out: list[dict] = []
+    if digits and digits == q.replace(" ", "").replace(".", ""):
+        for c in HsChapter.objects.filter(code__startswith=digits[:2])[: limit] if len(digits) <= 2 else []:
+            out.append({"level": "chapter", "code": c.code, "name_fa": c.name_fa, "name_en": c.name_en, "chapter": c.code})
+        for h in HsHeading.objects.filter(code__startswith=digits[:4]).select_related("chapter")[:limit]:
+            out.append({"level": "heading", "code": h.code, "name_fa": h.name_fa, "name_en": h.name_en, "chapter": h.chapter.code})
+        return out[:limit]
+    from django.db.models import Q
+
+    for c in HsChapter.objects.filter(Q(name_fa__icontains=q) | Q(name_en__icontains=q))[:10]:
+        out.append({"level": "chapter", "code": c.code, "name_fa": c.name_fa, "name_en": c.name_en, "chapter": c.code})
+    for h in HsHeading.objects.filter(Q(name_fa__icontains=q) | Q(name_en__icontains=q)).select_related("chapter")[:limit]:
+        out.append({"level": "heading", "code": h.code, "name_fa": h.name_fa, "name_en": h.name_en, "chapter": h.chapter.code})
+    return out[:limit]
+
+
+def ensure_currency(code: str) -> Currency | None:
+    """ارز را با کد می‌گیرد (نبود ⇒ None)."""
+    return Currency.objects.filter(code=(code or "").upper()).first()

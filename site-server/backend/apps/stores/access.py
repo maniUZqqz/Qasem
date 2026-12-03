@@ -41,8 +41,9 @@ CONTENT = "content"           # captions, images, video
 CAMPAIGNS = "campaigns"       # campaigns and publishing
 ANALYTICS = "analytics"       # reports
 CONVERSATIONS = "conversations"  # customer chat, orders, tickets
+TRADE = "trade"               # تجارتِ خارجی: پرونده‌ها، پرداخت و ارز، اسناد (مالک و مدیر؛ بیننده فقط می‌بیند)
 
-ALL = (BILLING, MEMBERS, SETTINGS, PRODUCTS, CONTENT, CAMPAIGNS, ANALYTICS, CONVERSATIONS)
+ALL = (BILLING, MEMBERS, SETTINGS, PRODUCTS, CONTENT, CAMPAIGNS, ANALYTICS, CONVERSATIONS, TRADE)
 
 
 class Role:

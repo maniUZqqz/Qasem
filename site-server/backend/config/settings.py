@@ -176,6 +176,8 @@ INSTALLED_APPS += ["apps.motion"]
 INSTALLED_APPS += ["apps.design_studio"]
 # برنامهٔ بازاریابیِ دو‌هفته‌ای، راهنمای آزمونِ بخش‌ها و «گزارشِ ایراد» (پنل › محتوا)
 INSTALLED_APPS += ["apps.mktplan"]
+# تجارت، واردات و صادرات (پنل › تجارت خارجی): پروندهٔ معامله با ماشینِ مرحله، ماشین‌حساب‌ها، اسنادِ PDF، تعهدِ ارزی، آموزش
+INSTALLED_APPS += ["apps.trade"]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",

@@ -167,6 +167,7 @@ SPA با React 18 + TypeScript + Vite + Tailwind 4، زیرِ `/panel/` (`vite.c
 | **پراکسی/VPN برای یک سرویسِ بیرونی** | `backend/services/egress/` و `backend/apps/egress`؛ پنل ⇒ ابزارها ⇒ «پراکسی و VPN» |
 | **اعلان/پیام به کاربر** (ایمیل/پیامک/تلگرام) | اپِ مربوط (`apps/customers`، `apps/inbox`، `apps/growth_engine`، `apps/mobile`)؛ **ارسال به آدم‌های واقعی فقط وقتی مالک روشن کرده** |
 | **کنترل بازدید و بازخورد مارکتینگ** (چه کسی آمد، از کدام کمپین/QR، قیف، اتریبیوشن، هشدارِ تلگرام، یادآوریِ پرداختِ ناتمام) | بسته‌ٔ `nm_insight` (middleware + ادمینِ فارسی `/admin/nm_insight/`) + چسبِ NM در `backend/apps/insight_hooks/` (رویدادها، آداپتورها، ردیابِ سایت‌های منتشرشده)؛ تنظیم: انتهای `backend/config/settings.py`؛ راهنما: `docs/insight-fa.md` |
+| **تجارت، واردات، صادرات** (پرونده و مرحله‌ها، ماشین‌حساب‌ها، اسناد PDF، ارز و تعهد، نمایشگاه/استعلام/گمرک/هزینه/بازار، آموزش) | `backend/apps/trade/` ([`README-fa.md`](../backend/apps/trade/README-fa.md)، [`docs/trade/`](trade/DESIGN-fa.md)): مدل در `models_*.py`، قاعده در `calc.py`/`stages.py`/`services*.py`، API در `views*.py`، محتوا در `learn_*.py` |
 | یک **آزمون** | کنارِ همان اپ: `backend/apps/<اپ>/tests_*.py`؛ پنل: `frontend/tests/*.test.ts(x)` |
 
 ## ۱۱. قراردادهای کد و مستندات
@@ -253,3 +254,23 @@ SPA با React 18 + TypeScript + Vite + Tailwind 4، زیرِ `/panel/` (`vite.c
 | ژستِ ماسکوت | `mascot/engine/poses.py` |
 | تزریقِ شخصیتِ برند در یک تولیدکنندهٔ متن | `brandchar/inject.py` |
 <!-- docsnm2:end -->
+
+## پیوست — تجارتِ خارجی (`apps/trade`)
+
+بخشِ «تجارت خارجی» پنل (واردات، صادرات و آموزش). خلاصهٔ معماری؛ جزئیات: [`trade/DESIGN-fa.md`](trade/DESIGN-fa.md)، پژوهش و منبع‌ها: [`trade/RESEARCH-fa.md`](trade/RESEARCH-fa.md)، API: [`trade/API-fa.md`](trade/API-fa.md).
+
+```
+ پنل (React، بخشِ ۲)  ──►  /api/v1/stores/<id>/trade/…   (دسترسیِ access.TRADE؛ مالک/مدیر می‌نویسند، بیننده می‌خواند)
+                     └──►  /api/v1/trade/{ref,hs,learn}/…  (مرجع و آموزش؛ هر کاربرِ واردشده)
+ views.py / views_ext.py / views_learn.py ──► serializers*.py ──► services.py / services_ext.py ──► models_*.py
+                                                   │                  │
+                       calc.py (Decimal خالص)  ◄───┘     stages.py (قالبِ مرحله/سند/انطباق، داده‌محور)
+ alerts.py (هشدارِ محاسبه‌ای)، reports.py + xlsx.py (گزارش و اکسل)، docs_pdf.py + pdfkit.py (PDF فارسی/انگلیسی)
+```
+
+- **ماشینِ مرحله:** هر پرونده هنگامِ ساخت از قالبِ جهتِ خودش (واردات ۹، صادرات ۱۱ مرحله) کار/سند/بندِ انطباق می‌گیرد؛ تمام‌کردنِ مرحله بدونِ موارد الزامی ممکن نیست (مگر `force`).
+- **هیچ نرخِ مقرراتی در کد نیست:** نرخ‌ها در `RegParam`/`TariffEntry`/`TradeSettings` با منبع، تاریخِ بررسی و میزانِ اطمینان؛ ماشین‌حساب‌ها `defaults_used` را گزارش می‌دهند.
+- **هیچ‌چیز بیرون نمی‌رود:** هشدارها فقط درون‌برنامه‌اند؛ تنها شبکهٔ اختیاری دریافتِ نرخ از نشانیِ خودِ مدیر و فقط وقتی روشن باشد.
+- **دادهٔ همراه:** مرجع (کشور، ارز، اینکوترمز، کانتینر، پارامتر)، HS (PDDL)، دوره/واژه‌نامه/راهنما؛ با مهاجرتِ `0002_seed` یا `manage.py trade_seed` ریخته می‌شود.
+- **دورِ دوم (افزوده‌ها):** `models_ext.py` + `services_ext.py` + `serializers_ext.py` + `views_ext.py` (نمایشگاه، استعلام و مقایسه، اظهارنامه، هزینه و برآورد در برابر واقعی، قیمت و آمارِ بازار).
+- **سرویس و فرایندِ تازه ندارد:** نه Celery، نه سرویسِ systemd، نه متغیرِ محیطی، نه وابستگیِ تازه (فقط `fonttools` که پیشتر هم نصب بود و حالا در `requirements.txt` صریح است).

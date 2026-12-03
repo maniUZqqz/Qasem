@@ -17,6 +17,7 @@ import {
   type Decision,
   type Plan,
   type PlanItem,
+  type PlanKey,
   type PlanRef,
   type PlanResponse,
   loadPlan,
@@ -49,6 +50,20 @@ const REF_STATE: Record<string, { label: string; tone: Tone }> = {
   cancelled: { label: "لغو شد", tone: "neutral" },
   missing: { label: "پاک شده", tone: "neutral" },
 };
+
+/** برنامه‌های هر فروشگاه: دو‌هفتهٔ عمومی و برنامهٔ «خط‌های محصول» (پوستر/ریلز/کپشن/کاتالوگِ هر خط). */
+const PLANS: { key: PlanKey; label: string; subtitle: string }[] = [
+  {
+    key: "starter",
+    label: "برنامهٔ دو هفته",
+    subtitle: "برنامهٔ دو‌هفته‌ایِ آماده: برای هر روز، کارِ مشخص، پیش‌نویسِ واقعی و لینک به بخشی که می‌سازدش. هیچ‌چیز خودکار منتشر یا فرستاده نمی‌شود.",
+  },
+  {
+    key: "lines",
+    label: "خط‌های محصول",
+    subtitle: "برای هر خطِ اصلیِ کالا یک پوستر، یک ریلزِ کوتاه، یک کپشنِ هشتگ‌دار و یک کاتالوگ (فقط از دادهٔ ثبت‌شدهٔ همان دسته). هیچ‌چیز خودکار منتشر یا فرستاده نمی‌شود.",
+  },
+];
 
 const WEEKS: { key: 0 | 1 | 2; label: string }[] = [
   { key: 0, label: "هر دو هفته" },
@@ -313,6 +328,7 @@ export default function MarketingPlanPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [planKey, setPlanKey] = useState<PlanKey>("starter");
   const [week, setWeek] = useState<0 | 1 | 2>(0);
   const [group, setGroup] = useState<string>("");
   const [status, setStatus] = useState<string>("");
@@ -323,11 +339,11 @@ export default function MarketingPlanPage() {
    * تابعِ پایدار (useCallback) «load»: بارگذاری.
    * خروجی: Promise.
    * اثر جانبی: تغییر state: setData، setError.
-   * وابسته به: [id].
+   * وابسته به: [id, planKey].
    */
   const load = useCallback(async () => {
     try {
-      const r = await loadPlan(id);
+      const r = await loadPlan(id, planKey);
       if (alive.current) {
         setData(r);
         setError(null);
@@ -335,7 +351,7 @@ export default function MarketingPlanPage() {
     } catch (e) {
       if (alive.current) setError(errorMessage(e));
     }
-  }, [id]);
+  }, [id, planKey]);
 
   useEffect(() => {
     alive.current = true;
@@ -364,7 +380,7 @@ export default function MarketingPlanPage() {
     setBusy(true);
     setError(null);
     try {
-      const r = await planAction(id, action);
+      const r = await planAction(id, action, planKey);
       setData({ plan: r.plan });
       setNotice(note ?? null);
       if (action !== "refresh" && action !== "create") window.setTimeout(() => void load(), 4000);
@@ -417,11 +433,12 @@ export default function MarketingPlanPage() {
     );
   }
 
+  const planInfo = PLANS.find((p) => p.key === planKey) ?? PLANS[0];
   return (
     <div className="mp-root">
       <PageHeader
         title="برنامهٔ بازاریابی"
-        subtitle="برنامهٔ دو‌هفته‌ایِ آماده: برای هر روز، کارِ مشخص، پیش‌نویسِ واقعی و لینک به بخشی که می‌سازدش. هیچ‌چیز خودکار منتشر یا فرستاده نمی‌شود."
+        subtitle={planInfo.subtitle}
         actions={
           plan ? (
             <>
@@ -435,6 +452,27 @@ export default function MarketingPlanPage() {
           ) : undefined
         }
       />
+      <div className="mp-chips" role="toolbar" aria-label="کدام برنامه">
+        {PLANS.map((p) => (
+          <button
+            key={p.key}
+            type="button"
+            className="mp-chip"
+            aria-pressed={planKey === p.key}
+            onClick={() => {
+              if (p.key === planKey) return;
+              setData(null);
+              setNotice(null);
+              setWeek(0);
+              setGroup("");
+              setStatus("");
+              setPlanKey(p.key);
+            }}
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
       <ErrorBox message={error} />
       {notice && <Alert tone="ok">{notice}</Alert>}
 

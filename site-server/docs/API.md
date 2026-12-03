@@ -60,6 +60,15 @@ GET|PATCH|DELETE        /categories/{id}/
 ```
 Products are filtered with `?store=`, not nested under `/stores/{id}/products/`.
 
+### Store from a website — `apps/site_import`
+```
+GET|POST                /site-import/         POST {url, store_id?, languages?, name?, brief?, max_pages?, download_images?, max_products?, full?} -> 202 (Celery job; lean by default: the most important <=48 products, 1 WebP image each; full=true is staff-only)
+GET                     /site-import/{id}/    state, counters, "what the site did not have"
+```
+Politely crawls the owner's own site (robots.txt honoured, at most 1 request/second, internal addresses refused) and builds the store, brand
+profile, categories and products (sizes/codes, attributes, photos). Prices and stock are never invented: an unpublished price stays empty and the product note
+says "inquiry". One active import per user; page cap 400 (staff 1500). CLI: `manage.py site_store_import`.
+
 ### Product & market intelligence — `apps/ai`
 ```
 POST /products/{id}/analyze/                    → 202 (vision per photo → reasoning)

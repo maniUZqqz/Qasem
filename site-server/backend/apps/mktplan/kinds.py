@@ -35,6 +35,11 @@ KINDS: dict[str, tuple[str, str, bool, str]] = {
     "inbox": ("راه‌اندازیِ صندوقِ پیام", "inbox_bot", False, "setup"),
     "review": ("بازبینی و تصمیمِ مالک", "performance", False, "owner"),
     "testimonial": ("نظرِ واقعیِ مشتری (از شما)", "campaigns", False, "owner"),
+    # برنامهٔ «خط‌های محصول» (apps/mktplan/lines.py): برای هر خطِ اصلیِ کالا
+    "line_poster": ("پوسترِ خطِ محصول", "thumbnail_maker", True, "media"),
+    "line_post": ("کپشن و هشتگِ خطِ محصول", "campaigns", False, "content"),
+    "line_reel": ("ریلزِ خطِ محصول (موشن)", "motion", True, "media"),
+    "line_catalog": ("کاتالوگِ خطِ محصول", "design_catalog", False, "design"),
 }
 
 GROUPS = {

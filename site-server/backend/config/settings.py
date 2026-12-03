@@ -179,6 +179,9 @@ INSTALLED_APPS += ["apps.mktplan"]
 # تجارت، واردات و صادرات (پنل › تجارت خارجی): پروندهٔ معامله با ماشینِ مرحله، ماشین‌حساب‌ها، اسنادِ PDF، تعهدِ ارزی، آموزش
 INSTALLED_APPS += ["apps.trade"]
 
+# ورودِ فروشگاه از روی سایت (apps.site_import): خزشِ مؤدبانهٔ سایتِ مالک ⇒ فروشگاه، برند، محصول و عکس (فرمان site_store_import و /api/v1/site-import/)
+INSTALLED_APPS += ["apps.site_import"]
+
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",

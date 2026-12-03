@@ -13,7 +13,7 @@ from django.db import transaction
 
 from apps.ideabank import fill as idea_fill
 
-from . import clock, facts as facts_mod, kinds
+from . import clock, facts as facts_mod, kinds, lines as lines_mod
 from .models import MarketingPlan, PlanItem
 
 DAYS = 14
@@ -171,30 +171,36 @@ def default_goal(f: dict) -> str:
 
 
 @transaction.atomic
-def ensure_plan(store, user=None, *, start: dt.date | None = None, restart: bool = False, key: str = "starter") -> tuple[MarketingPlan, dict]:
+def ensure_plan(store, user=None, *, start: dt.date | None = None, restart: bool = False, key: str = "starter", lines_pick: list | None = None) -> tuple[MarketingPlan, dict]:
     """برنامه را می‌سازد یا به‌روز می‌کند — اجرای دوباره هرگز کارِ موجود را پاک یا دوبرابر نمی‌کند.
 
     ⇒ (plan, {"created": bool, "added": n, "restarted": bool}). ``restart`` فقط تاریخِ شروع را به فردا می‌برد و ساعتِ کارها را دوباره می‌چیند؛
     تصمیم‌های مالک و چیزهای ساخته‌شده می‌ماند.
+
+    ``lines_pick`` (فقط برنامهٔ «خط‌های محصول»): فهرستِ نام/شناسهٔ دسته‌هایی که مالک خط‌های اصلی می‌داند؛ در ``plan.summary['lines_pick']`` می‌ماند و
+    اجرای بعدی بدونِ آن هم همان خط‌ها را می‌گیرد. بدونِ آن: دسته‌های پرکدترین.
     """
     f = facts_mod.store_facts(store)
     plan = MarketingPlan.objects.select_for_update().filter(store=store, key=key).first()
+    pick = [str(x).strip() for x in (lines_pick or []) if str(x).strip()] or list(((plan.summary or {}).get("lines_pick") or []) if plan is not None else [])
+    lines = lines_mod.top_lines(store, only=pick or None) if key == lines_mod.KEY else []
     created = plan is None
     restarted = False
     if created:
-        plan = MarketingPlan.objects.create(store=store, key=key, name=f"برنامهٔ بازاریابیِ {f['name'] or 'فروشگاه'} — دو هفتهٔ آغازین",
-                                            goal=default_goal(f), start_date=start or clock.default_start(), days=DAYS,
+        title = (f"برنامهٔ خط‌های محصولِ {f['name'] or 'فروشگاه'} — دو هفته" if key == lines_mod.KEY else f"برنامهٔ بازاریابیِ {f['name'] or 'فروشگاه'} — دو هفتهٔ آغازین")
+        plan = MarketingPlan.objects.create(store=store, key=key, name=title,
+                                            goal=(lines_mod.default_goal(f, lines) if key == lines_mod.KEY else default_goal(f)), start_date=start or clock.default_start(), days=DAYS,
                                             created_by=user if getattr(user, "is_authenticated", False) else None)
     elif restart or start is not None:
         new_start = start or clock.default_start()
         if new_start != plan.start_date:
             plan.start_date, restarted = new_start, True
-    plan.summary = {**(plan.summary or {}), "facts": facts_mod.summary_public(f), "built_at": clock.today_tehran().isoformat()}
+    plan.summary = {**(plan.summary or {}), "facts": facts_mod.summary_public(f), "built_at": clock.today_tehran().isoformat(), **({"lines_pick": pick} if pick and key == lines_mod.KEY else {})}
     plan.save()
 
     have = {i.key: i for i in plan.items.all()}
     added = 0
-    for spec in slot_items(f, plan.start_date):
+    for spec in (lines_mod.slot_items(f, plan.start_date, lines) if key == lines_mod.KEY else slot_items(f, plan.start_date)):
         row = have.get(spec["key"])
         if row is None:
             PlanItem.objects.create(plan=plan, **spec)

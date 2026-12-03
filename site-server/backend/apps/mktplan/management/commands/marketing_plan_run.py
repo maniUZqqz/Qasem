@@ -31,6 +31,8 @@ class Command(BaseCommand):
         parser.add_argument("--store", type=int, default=0)
         parser.add_argument("--name", default="", help="بخشی از نامِ فروشگاه (اگر شناسه را نمی‌دانید)")
         parser.add_argument("--start", default="", help="تاریخِ شروع (YYYY-MM-DD)؛ پیش‌فرض فردا")
+        parser.add_argument("--plan", default="starter", choices=["starter", "lines"], help="starter = برنامهٔ دو‌هفتهٔ عمومی؛ lines = برنامهٔ خط‌های محصول (پوستر/ریلز/کپشن/کاتالوگِ هر خط)")
+        parser.add_argument("--lines", default="", help="فقط برای --plan lines: نام (یا شناسهٔ) دسته‌های خطِ اصلی با کاما؛ خالی ⇒ پرکدترین دسته‌ها")
         parser.add_argument("--restart", action="store_true")
         parser.add_argument("--no-run", action="store_true")
         parser.add_argument("--sync", action="store_true")
@@ -52,7 +54,7 @@ class Command(BaseCommand):
         if store is None:
             raise CommandError("فروشگاه پیدا نشد.")
         start = dt.date.fromisoformat(o["start"]) if o["start"] else None
-        plan = MarketingPlan.objects.filter(store=store, key="starter").first()
+        plan = MarketingPlan.objects.filter(store=store, key=o["plan"]).first()
         if o["report"] or o["sync"] or o["tick"]:
             if plan is None:
                 raise CommandError("برای این فروشگاه هنوز برنامه‌ای نیست.")
@@ -61,7 +63,8 @@ class Command(BaseCommand):
             else:
                 runner.sync_plan(plan, refresh=True)
             return self._report(plan)
-        plan, info = planner.ensure_plan(store, None, start=start, restart=o["restart"])
+        plan, info = planner.ensure_plan(store, None, start=start, restart=o["restart"], key=o["plan"],
+                                          lines_pick=[x.strip() for x in o["lines"].split(",") if x.strip()] or None)
         self.stdout.write(f"برنامه: «{plan.name}» · شروع {plan.start_date} · {info}")
         if not o["no_run"]:
             res = runner.run_plan(plan, user=None, force=True)

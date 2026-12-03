@@ -24,6 +24,7 @@ from .models import BugReport, MarketingPlan, PlanItem
 logger = logging.getLogger(__name__)
 
 PLAN_KEY = "starter"
+PLAN_KEYS = ("starter", "lines")        # «starter» = برنامهٔ دو‌هفتهٔ عمومی، «lines» = برنامهٔ خط‌های محصول
 MAX_SHOT_BYTES = 8 * 1024 * 1024
 MAX_NOTE = 4000
 MAX_PER_DAY = 200
@@ -45,13 +46,13 @@ def _store(request, store_id, *, write: bool):
     return access.get_store(request.user, store_id, access.CAMPAIGNS, write=write)
 
 
-def _plan(store) -> MarketingPlan | None:
+def _plan(store, key: str = PLAN_KEY) -> MarketingPlan | None:
     """برنامهٔ بازاریابیِ فروشگاه را برمی‌گرداند؛ نبود ⇒ None.
 
     ورودی: store؛ خروجی: MarketingPlan | None.
     مدل‌ها ⇐ خواندن: MarketingPlan.
     """
-    return MarketingPlan.objects.filter(store=store, key=PLAN_KEY).first()
+    return MarketingPlan.objects.filter(store=store, key=key if key in PLAN_KEYS else PLAN_KEY).first()
 
 
 # ----------------------------------------------------------------------------- برنامه
@@ -69,7 +70,8 @@ class PlanView(APIView):
         # ورودی: request, store_id؛ خروجی: Response(…).
         # فراخوانی می‌کند: _store, _plan.
         store = _store(request, store_id, write=False)
-        plan = _plan(store)
+        key = str(request.query_params.get("plan") or PLAN_KEY)
+        plan = _plan(store, key)
         if plan is None:
             f = facts_mod.store_facts(store)
             return Response({"plan": None, "facts": facts_mod.summary_public(f), "node": runner.node_state(), "default_start": clock.default_start().isoformat(),
@@ -90,12 +92,17 @@ class PlanView(APIView):
                 start = dt.date.fromisoformat(str(raw)[:10])
             except ValueError:
                 return _err("تاریخِ شروع معتبر نیست (سال-ماه-روز).")
-        plan = _plan(store)
+        key = str(request.data.get("plan") or PLAN_KEY)
+        if key not in PLAN_KEYS:
+            return _err("برنامهٔ نامعتبر است.")
+        plan = _plan(store, key)
         info: dict = {}
         if action in ("create", "create_run", "restart") or plan is None:
             if action in ("run", "refresh") and plan is None:
                 return _err("هنوز برنامه‌ای ساخته نشده؛ اول «ساختنِ برنامه» را بزنید.", 404)
-            plan, info = planner.ensure_plan(store, request.user, start=start, restart=(action == "restart"))
+            pick = request.data.get("lines")
+            plan, info = planner.ensure_plan(store, request.user, start=start, restart=(action == "restart"), key=key,
+                                             lines_pick=[str(x)[:100] for x in pick][:12] if isinstance(pick, list) else None)
         started = ""
         if action in ("run", "create_run", "restart"):
             started = runner.run_background(plan, request.user)

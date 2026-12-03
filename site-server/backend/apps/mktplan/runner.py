@@ -290,7 +290,7 @@ def counts(plan: MarketingPlan) -> dict:
 
 # ----------------------------------------------------------------------------- پولیش با هوش مصنوعی
 
-_POLISHABLE = {"post", "carousel", "story", "reel", "profile", "email", "sms", "dm"}
+_POLISHABLE = {"post", "carousel", "story", "reel", "profile", "email", "sms", "dm", "line_post"}
 
 
 def polish_item(plan: MarketingPlan, item: PlanItem, f: dict, *, ask=None) -> str:

@@ -26,13 +26,14 @@ import {
 } from "../../components/ui";
 import { Store } from "../../types";
 import { Feature } from "../panel/FlagsContext";
+import SiteImportCard from "./SiteImportCard";
 
 /**
  * کامپوننت React «DashboardPage»: صفحهٔ داشبورد.
  * بدونِ props.
  * هوک‌ها: useState×8، useCallback×1، useEffect×1.
- * زیرکامپوننت‌ها: SectionTitle، Feature، Button، ErrorBox، Card، Field، Input، TextArea و 3 مورد
- * دیگر.
+ * زیرکامپوننت‌ها: SectionTitle، Feature، Button، ErrorBox، Card، Field، Input، TextArea، SiteImportCard
+ * (ساخت از روی سایت) و 3 مورد دیگر.
  * اثر جانبی: فراخوانی POST /stores/، POST /stores/{…}/subscription/.
  * خروجی: JSX.
  */
@@ -161,6 +162,7 @@ export default function DashboardPage() {
           </form>
         </Card>
       )}
+      {showForm && <SiteImportCard onDone={load} />}
 
       {stores === null ? (
         <div className="py-10 text-center">

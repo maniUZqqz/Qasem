@@ -55,6 +55,7 @@ urlpatterns = [
     path("api/v1/", include("apps.multiangle.urls")),       # چندزاویه
     path("api/v1/", include("apps.igtrends.urls")),         # ترندهای اینستاگرام (خواندن با آباگرام روی سرورِ پردازش)
     path("api/v1/", include("apps.mktplan.urls")),          # برنامهٔ بازاریابی، راهنمای آزمون، گزارشِ ایراد
+    path("api/v1/", include("apps.site_import.urls")),      # ورودِ فروشگاه از روی سایت (خزشِ مؤدبانه ⇒ فروشگاه و محصول)
     path("api/v1/", include("apps.trade.urls")),            # تجارت، واردات و صادرات: پرونده، ماشین‌حساب، اسناد، تعهدِ ارزی، آموزش
     path("api/v1/", include("apps.inbox.urls")),            # صندوقِ یکپارچه: کانال‌ها، تیم، ربات، ارسال گروهی، CRM، API
     path("api/v1/egress/", include("apps.egress.urls")),    # پراکسی و VPN برای هر سرویس (فقط کارکنان) + نشانیِ سرورِ پردازش

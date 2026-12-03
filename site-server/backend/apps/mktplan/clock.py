@@ -20,7 +20,8 @@ except Exception:  # noqa: BLE001
 WEEKDAYS_FA = {5: "شنبه", 6: "یک‌شنبه", 0: "دوشنبه", 1: "سه‌شنبه", 2: "چهارشنبه", 3: "پنجشنبه", 4: "جمعه"}
 
 #: ساعتِ پیشنهادیِ انتشار برای هر نوع (تهران)؛ پست/ریلز شب، استوری ظهر و عصر
-HOUR_FOR = {"reel": (19, 30), "carousel": (19, 30), "post": (19, 30), "story": (12, 30), "video_edit": (19, 30), "email": (10, 0), "sms": (11, 0), "dm": (11, 0)}
+HOUR_FOR = {"reel": (19, 30), "carousel": (19, 30), "post": (19, 30), "story": (12, 30), "video_edit": (19, 30), "email": (10, 0), "sms": (11, 0), "dm": (11, 0),
+            "line_post": (19, 30), "line_poster": (19, 30), "line_reel": (19, 30)}
 
 
 def today_tehran() -> dt.date:

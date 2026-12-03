@@ -55,7 +55,8 @@ def _products(store, limit: int = 8) -> list[dict]:
         out.append({
             "id": p.pk, "name": str(p.name or "").strip(),
             "short": _first_sentences(p.short_description or p.description or "", 1, 160),
-            "free": (p.price is not None and float(p.price) == 0.0),
+            # «رایگان» فقط وقتی که قیمتِ صفر نشانهٔ «استعلام» (قیمتِ منتشرنشده) نیست؛ محصولِ بی‌قیمتِ واردشده از سایت رایگان نیست
+            "free": (p.price is not None and float(p.price) == 0.0 and "استعلام" not in (p.marketing_notes or "")),
         })
     return out
 
@@ -82,6 +83,16 @@ def sample_product_id(store) -> int | None:
     prods = _products(store)
     flagship = next((p for p in prods if p["name"] and not any(ch.isdigit() for ch in p["name"])), prods[0] if prods else None)
     return flagship["id"] if flagship else None
+
+
+def _lines_source(store) -> str:
+    """متنِ «شمارِ واقعیِ هر خطِ محصول» برای نگهبانِ ادعا (تا «۱۵ خانواده» که از خودِ دسته‌ها آمده ادعای ساختگی حساب نشود)."""
+    try:
+        from . import lines
+
+        return lines.source_text(lines.top_lines(store, limit=lines.MAX_SOURCE_LINES, light=True))
+    except Exception:  # noqa: BLE001 — فقط یک کمک است
+        return ""
 
 
 def store_facts(store) -> dict[str, Any]:
@@ -131,6 +142,7 @@ def store_facts(store) -> dict[str, Any]:
         "known": ctx["known"],
         "placeholders": ctx["values"],
         "price_review": price_review(store),
+        "lines_source": _lines_source(store),
     }
 
 
@@ -139,6 +151,7 @@ def source_blob(f: dict) -> str:
     bits = [f.get("name", ""), f.get("business", ""), f.get("about", ""), f.get("audience", ""), f.get("tagline", ""), f.get("summary", "")]
     bits += [p["name"] + " " + p.get("short", "") for p in f.get("products", [])]
     bits += f.get("values", []) + f.get("do_words", [])
+    bits.append(str(f.get("lines_source") or ""))             # شمارِ خانواده/کدِ هر خطِ محصول (از دادهٔ خودِ فروشگاه)
     return " ".join(str(b) for b in bits if b)
 
 

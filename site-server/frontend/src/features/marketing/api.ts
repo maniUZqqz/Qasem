@@ -144,24 +144,33 @@ export type PlanResponse =
   | { plan: null; facts: Facts; node: NodeState; default_start: string; default_start_fa: string; groups: Record<string, string> };
 
 /**
- * تابع «loadPlan»: بارگذاریِ برنامه.
- * ورودی: storeId: string.
- * خروجی: Promise ⇐ Promise<PlanResponse>.
- * اثر جانبی: فراخوانی GET /stores/{…}/marketing-plan/.
+ * نوع «PlanKey»: کلیدِ برنامهٔ بازاریابیِ یک فروشگاه؛ «starter» = برنامهٔ دو‌هفتهٔ عمومی، «lines» = برنامهٔ خط‌های محصول (پوستر، ریلز، کپشن و کاتالوگِ هر خط).
  */
-export async function loadPlan(storeId: string): Promise<PlanResponse> {
-  const { data } = await api.get<PlanResponse>(`/stores/${storeId}/marketing-plan/`);
+export type PlanKey = "starter" | "lines";
+
+/**
+ * تابع «loadPlan»: بارگذاریِ برنامه.
+ * ورودی: storeId: string، plan: PlanKey (پیش‌فرض «starter»).
+ * خروجی: Promise ⇐ Promise<PlanResponse>.
+ * اثر جانبی: فراخوانی GET /stores/{…}/marketing-plan/?plan=….
+ */
+export async function loadPlan(storeId: string, plan: PlanKey = "starter"): Promise<PlanResponse> {
+  const { data } = await api.get<PlanResponse>(`/stores/${storeId}/marketing-plan/`, { params: { plan } });
   return data;
 }
 
 /**
  * تابع «planAction»: اقدامِ برنامه.
- * ورودی: storeId: string، action: "create" | "run" | "create_run" |….
+ * ورودی: storeId: string، action: "create" | "run" | "create_run" |….، plan: PlanKey (پیش‌فرض «starter»).
  * خروجی: Promise ⇐ Promise<{ plan: Plan; started: string }>.
  * اثر جانبی: فراخوانی POST /stores/{…}/marketing-plan/.
  */
-export async function planAction(storeId: string, action: "create" | "run" | "create_run" | "restart" | "refresh"): Promise<{ plan: Plan; started: string }> {
-  const { data } = await api.post<{ plan: Plan; started: string }>(`/stores/${storeId}/marketing-plan/`, { action });
+export async function planAction(
+  storeId: string,
+  action: "create" | "run" | "create_run" | "restart" | "refresh",
+  plan: PlanKey = "starter",
+): Promise<{ plan: Plan; started: string }> {
+  const { data } = await api.post<{ plan: Plan; started: string }>(`/stores/${storeId}/marketing-plan/`, { action, plan });
   return data;
 }
 

@@ -22,7 +22,7 @@ from django.utils import timezone
 from apps.common.fatext import fa_digits
 
 from . import ai as plan_ai
-from . import clock, drafts, kinds, refs
+from . import clock, drafts, kinds, lines as lines_mod, refs
 from .models import PlanItem
 
 logger = logging.getLogger(__name__)
@@ -217,8 +217,8 @@ def _candidate_tasks(ctx: Ctx, item: PlanItem, prefixes: tuple[str, ...], *, ski
           .select_related("campaign").order_by("campaign_id", "order", "id"))
     out = []
     for t in qs:
-        if str(t.pk) in linked or "پروفایل" in t.campaign.name or "تصمیم" in t.campaign.name:
-            continue
+        if str(t.pk) in linked or "پروفایل" in t.campaign.name or "تصمیم" in t.campaign.name or (t.because or "") == lines_mod.BECAUSE:
+            continue                                     # کپشنِ «خط‌های محصول» مالِ برنامهٔ خودش است؛ برنامهٔ دو هفته آن را قرض نمی‌گیرد
         if not any(t.title.startswith(p) for p in prefixes) or any(w in t.title for w in skip_words):
             continue
         out.append(t)
@@ -590,10 +590,10 @@ def apply_price_hold(ctx: Ctx, doc) -> list[str]:
     return names
 
 
-def _design(ctx: Ctx, item: PlanItem, kind: str, title: str, options: dict):
+def _design(ctx: Ctx, item: PlanItem, kind: str, title: str, options: dict, *, adopt: bool = True):
     """یک سندِ طراحی (نوعِ مشخص) را برای کارِ طرح می‌سازد؛ منتظرِ کاربر ⇒ NeedsYou.
 
-    ورودی: ctx, item, kind, title, options؛ خروجی: doc.
+    ورودی: ctx, item, kind, title, options؛ ``adopt`` (پیش‌فرض True): سندِ هم‌نوعِ آزادِ قبلی را بپذیر؛ False ⇒ همیشه سندِ تازه (کاتالوگِ هر خطِ محصول سندِ خودش را دارد)؛ خروجی: doc.
     مدل‌ها ⇐ خواندن: DesignDoc.
     خطا: NeedsYou.
     فراخوانی می‌کند: _alive, _hold_prices.
@@ -607,7 +607,7 @@ def _design(ctx: Ctx, item: PlanItem, kind: str, title: str, options: dict):
         _hold_prices(ctx, item, doc)
         return doc
     taken = refs.linked_ids(ctx.plan, "design_doc", exclude_item=item)
-    docs = [d for d in DesignDoc.objects.filter(store=ctx.store, kind=kind).order_by("id") if str(d.pk) not in taken]
+    docs = [d for d in DesignDoc.objects.filter(store=ctx.store, kind=kind).order_by("id") if str(d.pk) not in taken] if adopt else []
     doc = docs[0] if docs else None
     adopted = doc is not None
     if doc is None:
@@ -908,10 +908,11 @@ _THUMB_STYLE = {"intro": "magazine_cover", "how": "number_list", "objection": "q
                 "process": "split_ba", "behind": "minimal_luxury", "series": "quote_card"}
 
 
-def _thumb(ctx: Ctx, item: PlanItem, fmt: str, label: str):
+def _thumb(ctx: Ctx, item: PlanItem, fmt: str, label: str, *, style: str | None = None, content: dict | None = None, subject: dict | None = None, preset: str | None = None):
     """تامنیلِ یک قالب را برای کارِ طرح می‌سازد یا آمادگی‌اش را بررسی می‌کند.
 
-    ورودی: ctx, item, fmt, label.
+    ورودی: ctx, item, fmt, label؛ اختیاری (فقط برای پوسترِ خطِ محصول): ``style`` (سبکِ قالب)، ``content`` (متنِ پوستر)، ``subject`` (عکسِ محصولِ قهرمان)،
+    ``preset`` (پیش‌تنظیمِ پس‌زمینهٔ FLUX)؛ بدونِ آن‌ها همان رفتارِ پیشین.
     مدل‌ها ⇐ خواندن: Thumbnail.
     خطا: NodeNotReady.
     فراخوانی می‌کند: _drop_dead, _alive.
@@ -935,11 +936,13 @@ def _thumb(ctx: Ctx, item: PlanItem, fmt: str, label: str):
         if aibg._active_count(ctx.store) >= aibg.MAX_ACTIVE:
             raise NodeNotReady("چند پس‌زمینهٔ هوش مصنوعی در صف است؛ بعد از اجرای آن‌ها این یکی ساخته می‌شود.")
         pillar = (item.meta or {}).get("pillar") or "intro"
-        spec = {"format": fmt, "style": _THUMB_STYLE.get(pillar, "question_hook"), "content": drafts.thumb_content(ctx.f, pillar),
+        spec = {"format": fmt, "style": style or _THUMB_STYLE.get(pillar, "question_hook"), "content": content or drafts.thumb_content(ctx.f, pillar),
                 "background": {"kind": "ai", "job": ""}}
+        if subject:
+            spec["subject"] = subject
         try:
             made = T.create(ctx.store, ctx.owner, spec, variants=1, title=f"{ctx.f['name']} — {label}"[:150],
-                            ai={"text": "", "preset": drafts.bg_preset(ctx.f, pillar), "prompt_en": ""})
+                            ai={"text": "", "preset": preset or drafts.bg_preset(ctx.f, pillar), "prompt_en": ""})
         except T.ThumbError as exc:
             raise NodeNotReady(str(exc)) from exc
         item.message = "نسخهٔ خودکار همین حالا آماده است؛ پس‌زمینهٔ هوش مصنوعی (FLUX) با روشن‌شدنِ گره جایگزین می‌شود."
@@ -1125,6 +1128,108 @@ def p_up3d(ctx: Ctx, item: PlanItem):
     item.meta = {k: v for k, v in (item.meta or {}).items() if k != "retry_soon"}
     refs.add(item, refs.make("up3d_job", job.pk, "رندرِ ویدیوی سه‌بعدی", "/tools/3d"))
     item.message = "رندرِ ویدیوی سه‌بعدی در صفِ ماندگارِ سرورِ پردازش است و با روشن‌شدنِ گره خودش ساخته می‌شود."
+
+
+# ----------------------------------------------------------------------------- برنامهٔ «خط‌های محصول» (apps/mktplan/lines.py)
+
+def _line(item: PlanItem) -> dict:
+    """دادهٔ خطِ محصولِ این کار (از ``meta.line``)؛ نبود ⇒ NeedsYou."""
+    line = (item.meta or {}).get("line") or {}
+    if not line.get("name"):
+        raise NeedsYou("این کار به یک خطِ محصول وصل نیست؛ برنامهٔ «خط‌های محصول» را دوباره بسازید.")
+    return line
+
+
+@producer("line_poster")
+def p_line_poster(ctx: Ctx, item: PlanItem):
+    """پوسترِ یک خطِ محصول: عکسِ واقعیِ کالای شاخصِ آن خط + پس‌زمینهٔ FLUX (در صفِ ماندگار) + لوگوی برند؛ نسخهٔ خودکار همان لحظه آماده است.
+
+    ورودی: ctx, item (``meta.line``). مدل‌ها ⇐ خواندن: ProductImage؛ نوشتن: PhotoAsset (کتابخانهٔ ادیتورِ عکس)، Thumbnail. خطا: NeedsYou، NodeNotReady.
+    """
+    from apps.photoedit import services as photo
+    from apps.products.models import ProductImage
+    from apps.thumbs import cutout as thumb_cutout, primitives as thumb_prim
+
+    line = _line(item)
+    subject = None
+    if not _alive(item, "thumbnail"):
+        img = ProductImage.objects.filter(product_id=line.get("product_id"), product__store=ctx.store).order_by("-is_main", "order", "id").first()
+        if img is not None:
+            try:
+                asset, _created = photo.add_ref(ctx.store, ctx.owner, f"product_image:{img.pk}")
+                pic = thumb_cutout.load_asset(asset)
+                # عکسِ کالا با پس‌زمینهٔ شفاف همان «برش» است (قهرمانِ محصول بدونِ قاب و بدونِ سیاهی)؛ عکسِ کاملِ بی‌شفافیت به‌صورتِ عکس می‌آید (برشِ سنگین روی سایت نمی‌رود)
+                subject = {"asset": asset.pk, "mode": "auto" if pic is not None and thumb_prim.has_cutout(pic) else "photo", "scale": 1.0}
+            except photo.PhotoError as exc:
+                logger.info("mktplan: poster subject skipped: %s", exc)
+    _thumb(ctx, item, "ig_portrait", f"پوسترِ {line['name']}", style="product_hero" if subject else "minimal_luxury", content=lines_mod.poster_content(ctx.f, line),
+           subject=subject, preset=drafts.bg_preset(ctx.f, "intro"))
+    item.draft = item.draft or (f"پوسترِ ۴:۵ «{line['name']}» با {'عکسِ واقعیِ ' + line['product_name'] if subject else 'زمینهٔ برند'}؛ پس‌زمینهٔ FLUX با روشن‌شدنِ سرورِ پردازش جایگزین می‌شود "
+                                "و بعد در «ادیتور عکس» قابل‌ویرایش است.")
+
+
+@producer("line_post")
+def p_line_post(ctx: Ctx, item: PlanItem):
+    """کپشن و هشتگِ یک خط: یک کارِ بوردِ کمپین با متنِ قاعده‌محور (فقط از دادهٔ همان دسته)؛ هوش مصنوعی بعداً پولیشش می‌کند.
+
+    ورودی: ctx, item (``meta.line``). مدل‌ها ⇐ نوشتن: CampaignTask. خطا: NeedsYou (فروشگاه محصول ندارد).
+    """
+    from apps.campaigns.tasks_board import CampaignTask as CT
+
+    line = _line(item)
+    _drop_dead(item, "campaign_task")
+    live = _alive(item, "campaign_task")
+    if live:
+        t = CT.objects.filter(pk=live[0]["id"]).first()
+        if t is not None:
+            if _retime_now(item):
+                _retime_task(t, item.scheduled_for)
+            item.draft = item.draft or t.detail
+        return
+    camp = _plan_campaign(ctx, "خط‌های محصول")
+    text = item.draft or lines_mod.caption_draft(ctx.f, line)
+    task = CT.objects.create(campaign=camp, store=ctx.store, kind=CT.Kind.CONTENT, title=f"پست: {line['name']} — کپشن و هشتگ",
+                             detail=f"{text}\n\nموعدِ پیشنهادیِ انتشار: {clock.fa_when(item.scheduled_for)} — فقط پیشنهاد؛ چیزی خودکار منتشر نمی‌شود.",
+                             due_at=item.scheduled_for, because=lines_mod.BECAUSE, order=item.day * 10 + item.order)
+    refs.add(item, _task_ref(ctx, task))
+    _set_draft(ctx, item, text)
+
+
+@producer("line_reel")
+def p_line_reel(ctx: Ctx, item: PlanItem):
+    """ریلزِ ۹:۱۶ (موشن) برای یک خطِ محصول؛ رندرِ نهایی در صفِ ماندگارِ سرورِ پردازش.
+
+    ورودی: ctx, item (``meta.line``). خطا: NodeNotReady، RuntimeError.
+    """
+    from apps.motion import services as M
+    from apps.motion.models import MotionRender as R
+
+    line = _line(item)
+    _drop_dead(item, "motion_render")
+    if _alive(item, "motion_render"):
+        return
+    for r in refs.of_type(item, "motion_render"):                     # رندرِ ناموفق: خودش در بخش «موشن» می‌ماند و این کار دوباره می‌سازد
+        refs.remove(item, "motion_render", r["id"])
+    try:
+        render = M.start(M.create(ctx.store, ctx.owner, mode=R.Mode.TEMPLATE, title=item.title[:120], spec=lines_mod.motion_spec(ctx.f, line), quality="720", target="node"))
+    except M.MotionError as exc:
+        raise NodeNotReady(str(exc)) from exc
+    if render.state == R.State.FAILED:
+        raise RuntimeError((render.error or render.message or "رندرِ موشن شروع نشد")[:200])
+    refs.add(item, refs.make("motion_render", render.pk, render.title, ctx.url("motion")))
+    item.draft = item.draft or f"ریلزِ «{line['name']}» — {lines_mod.stats_text(line)}؛ سبک: {render.style} · قاب: {render.aspect}"
+    item.message = "رندرِ موشن در صفِ سرورِ پردازش گذاشته شد؛ با روشن‌شدنِ گره خودش رندر می‌شود."
+
+
+@producer("line_catalog")
+def p_line_catalog(ctx: Ctx, item: PlanItem):
+    """کاتالوگِ یک خط: سندِ طراحیِ «کاتالوگ» فقط با محصول‌های همان دسته (حداکثر ۴۰)؛ سندِ کاتالوگِ دیگری به این کار وصل نمی‌شود.
+
+    ورودی: ctx, item (``meta.line``). خطا: NeedsYou (طراحی ناموفق).
+    """
+    line = _line(item)
+    _design(ctx, item, "catalog", f"کاتالوگِ {line['name']} — {ctx.f['name']} (پیش‌نویس)", {"products": line.get("product_ids") or []}, adopt=False)
+    item.draft = item.draft or f"کاتالوگِ «{line['name']}» ({lines_mod.stats_text(line)}) در «استودیوی طراحی ⇐ کاتالوگ»؛ خروجی PDF و تصویر."
 
 
 # ----------------------------------------------------------------------------- پیام‌ها: ایمیل، پیامک، بازبینی

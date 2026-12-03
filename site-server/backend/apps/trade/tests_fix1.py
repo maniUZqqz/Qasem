@@ -489,6 +489,7 @@ class AdminFixTests(TradeCase):
         self.assertContains(r, 'dir="ltr"')
         self.assertContains(r, "font-family:monospace")
         self.assertContains(r, "min-width:22em")
+        self.assertContains(r, "min-height:2.8em")  # ارتفاعِ کافی تا متنِ منو از بالا و پایین بریده نشود
 
 
 class CourseDepthTests(TradeCase):

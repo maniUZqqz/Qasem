@@ -12,18 +12,28 @@ class LtrJsonMixin:
     """پایهٔ مشترکِ ادمین‌های trade: فیلدِ JSON چپ‌به‌راست و تک‌فاصله نمایش داده می‌شود و منوی گزینه‌ها پهنای کافی دارد.
 
     در صفحهٔ راست‌به‌چپِ ادمین، textareaِ JSON (مسئولیت‌ها، مؤلفه‌ها، نکته‌های کلیدی ...) کروشه و ویرگول را جابه‌جا نشان می‌داد؛ این‌جا جهتِ پایه LTR
-    است (متنِ فارسیِ داخلِ رشته‌ها همچنان درست نمایش داده می‌شود). منوی گزینه‌ای (مثلاً «نوعِ حمل» اینکوترمز) کمینهٔ پهنا دارد تا بریده نشود.
+    است (متنِ فارسیِ داخلِ رشته‌ها همچنان درست نمایش داده می‌شود). منوی گزینه‌ای (مثلاً «نوعِ حمل» اینکوترمز) کمینهٔ پهنا و ارتفاعِ کافی دارد تا بریده نشود.
     """
 
     formfield_overrides = {
         dj_models.JSONField: {"widget": forms.Textarea(attrs={"dir": "ltr", "rows": 8, "cols": 90, "style": "direction:ltr;text-align:left;font-family:monospace;"})},
     }
 
+    #: استایلِ منوی گزینه‌ای: پهنای کافی و ارتفاعِ خودکار (در پوستهٔ ادمین ارتفاعِ ۳۰ پیکسلی متنِ وزیرمتن را از بالا و پایین می‌برید)
+    SELECT_STYLE = "min-width:22em;height:auto;min-height:2.8em;line-height:1.7;padding-top:.45em;padding-bottom:.45em;"
+
     def formfield_for_choice_field(self, db_field, request, **kwargs):
-        """منوی گزینه‌ها با کمینهٔ پهنا."""
+        """منوی گزینه‌ها (انتخابی) با پهنا و ارتفاعِ کافی تا متن بریده نشود."""
         field = super().formfield_for_choice_field(db_field, request, **kwargs)
         if hasattr(field, "widget"):
-            field.widget.attrs.setdefault("style", "min-width:22em;")
+            field.widget.attrs.setdefault("style", self.SELECT_STYLE)
+        return field
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        """منوی کلیدِ خارجی هم همان استایل را می‌گیرد."""
+        field = super().formfield_for_foreignkey(db_field, request, **kwargs)
+        if field is not None and hasattr(field, "widget") and not getattr(field.widget, "is_hidden", False):
+            field.widget.attrs.setdefault("style", self.SELECT_STYLE)
         return field
 
 

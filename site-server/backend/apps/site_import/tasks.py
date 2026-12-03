@@ -18,6 +18,8 @@ def run_import_task(import_id: int) -> dict:
     rec = SiteImport.objects.select_related("owner", "store").filter(pk=import_id).first()
     if rec is None:
         return {"error": "not found"}
+    if rec.state not in (SiteImport.State.PENDING, SiteImport.State.CRAWLING, SiteImport.State.BUILDING):
+        return {"state": rec.state, "store_id": rec.store_id}        # کارِ دوباره‌تحویل‌شدهٔ ورودی که پیش‌تر بسته (ناموفق/تمام) شده؛ دوباره اجرا نمی‌شود
     o = rec.options or {}
     try:
         services.run_import(rec.url, owner=rec.owner, store=rec.store, languages=rec.languages or None, max_pages=int(o.get("max_pages") or services.API_MAX_PAGES),

@@ -199,8 +199,45 @@ def select_products(snap: dict, max_products: int) -> list[dict]:
     return chosen
 
 
+#: «۲۶ خانواده» / «۳۲۵ کالا» در آمارِ صفحهٔ دستهٔ سایت (ارقامِ فارسی یا لاتین)
+_DECLARED = re.compile(r"(\d[\d,٬]*)\s*(خانواده|کالا)")
+_FA_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٬،", "0123456789,,")
+
+
+def declared_counts(cat: dict) -> dict[str, int]:
+    """شمارهایی که **خودِ سایت** در صفحهٔ دسته اعلام کرده (``cat["stats"]``، مثلاً ``["۲۶ خانواده", "۳۲۵ کالا"]``) ⇒ ``{families?, variants?}``.
+
+    «خانواده» = تعدادِ خانوادهٔ محصول؛ «کالا» = تعدادِ کد/سایزِ کالا. چیزی که اعلام نشده در خروجی نیست. تابعِ خالص."""
+    out: dict[str, int] = {}
+    for text in cat.get("stats") or []:
+        for num, word in _DECLARED.findall(str(text).translate(_FA_DIGITS)):
+            try:
+                n = int(num.replace(",", ""))
+            except ValueError:
+                continue
+            if n > 0:
+                out["families" if word == "خانواده" else "variants"] = n
+    return out
+
+
+def with_declared(snap_categories: list[dict], totals: dict[str, dict]) -> dict[str, dict]:
+    """شمارِ **اعلام‌شدهٔ خودِ سایت** را روی شمارِ شمرده‌شده می‌نشاند (نسخهٔ تازه؛ ورودی دست‌نخورده).
+
+    چرا: فروشگاه، پروفایلِ برند و متنِ سایت «۲۶ خانواده و ۳۲۵ کالا» می‌گویند؛ شمارِ سایز/کدی که از جدول‌های صفحه‌های محصول شمرده می‌شود ممکن است کمی کمتر باشد
+    (جدولِ ناقص/صفحهٔ نخزیده) و پوستر و ریلز «۳۱۸ کدِ کالا» می‌نوشتند. برای هر دسته ارقامِ اعلام‌شده (اگر هست) مقدم‌اند؛ نبودنشان ⇒ همان شمارِ شمرده‌شده."""
+    out = {url: dict(t) for url, t in totals.items()}
+    for c in snap_categories or []:
+        d = declared_counts(c)
+        if d:
+            t = out.setdefault(c["url"], {"families": 0, "variants": 0})
+            t.update(d)
+    return out
+
+
 def category_totals(snap: dict) -> dict[str, dict]:
-    """شمارِ واقعیِ هر دسته در سایت: {نشانیِ دسته: {families، variants}}؛ دستهٔ بالادست جمعِ زیرمجموعه‌هایش را دارد."""
+    """شمارِ واقعیِ هر دسته در سایت: {نشانیِ دسته: {families، variants}}؛ دستهٔ بالادست جمعِ زیرمجموعه‌هایش را دارد.
+
+    شمارِ اعلام‌شدهٔ خودِ سایت (آمارِ صفحهٔ دسته، ``declared_counts``) اگر باشد بر شمارِ شمرده‌شده مقدم است (``with_declared``)."""
     totals: dict[str, dict] = {c["url"]: {"families": 0, "variants": 0} for c in snap.get("categories") or []}
     for p in snap.get("products") or []:
         n = variant_count(p)
@@ -208,7 +245,7 @@ def category_totals(snap: dict) -> dict[str, dict]:
             t = totals.setdefault(c["url"], {"families": 0, "variants": 0})
             t["families"] += 1
             t["variants"] += n
-    return totals
+    return with_declared(snap.get("categories") or [], totals)
 
 
 def _slim_product(p: dict, opts: ImportOptions) -> dict:
@@ -225,7 +262,7 @@ def slim_snapshot(snap: dict, opts: ImportOptions) -> dict:
 
     هر دستهٔ نگه‌داشته‌شده ``totals`` (شمارِ واقعیِ سایت) و ``imported`` (چندتایش در NM می‌آید) می‌گیرد؛ ``category_totals``، ``selected`` و ``lean`` (گزینه‌ها) به snapshot
     افزوده می‌شود. ``counts`` همان شمارِ واقعیِ سایت می‌ماند (حقیقت). اجرای دوباره روی snapshotِ سبک بی‌ضرر است (شمارها از ``variant_total``/``category_totals`` می‌آید)."""
-    totals = snap.get("category_totals") or category_totals(snap)
+    totals = with_declared(snap.get("categories") or [], snap.get("category_totals") or category_totals(snap))   # snapshotِ قدیمی هم با آمارِ اعلام‌شدهٔ سایت اصلاح می‌شود
     chosen = select_products(snap, opts.max_products)
     prods = [_slim_product(p, opts) for p in chosen]
     keep: set[str] = set()

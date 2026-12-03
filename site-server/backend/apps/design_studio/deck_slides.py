@@ -82,10 +82,12 @@ class Ctx:
     def price(self, p: dict) -> str:
         """قیمتِ محصول را به متنِ نمایشی تبدیل می‌کند؛ اگر نمایشِ قیمت خاموش باشد رشتهٔ خالی.
 
-        ورودی: p؛ خروجی: str.
+        ورودی: p؛ خروجی: str. محصولِ بی‌قیمتِ «استعلام» (``price=None`` + ``price_note``) برچسبِ «استعلام قیمت» را می‌گیرد، نه «رایگان».
         """
         if not self.s.get("show_prices", True):
             return ""
+        if p.get("price") is None and p.get("price_note"):
+            return str(p["price_note"])
         return typeset.price_text(p.get("price"), p.get("currency", "IRT"), self.digits, self.s.get("zero_price_label", "رایگان"))
 
 

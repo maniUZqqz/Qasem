@@ -42,11 +42,34 @@ def _clip(text: str, n: int) -> str:
     return cut + "…"
 
 
-def _product(f) -> str:
-    """نامِ محصولِ شاخص؛ خالی ⇒ «محصولِ ما».
+def _subject_row(f, pillar: str = "") -> dict | None:
+    """موضوعِ محصولیِ این زاویه وقتی فروشگاه چند خطِ محصول دارد (``facts.subjects``): هر زاویه روی یک خط می‌چرخد.
 
-    ورودی: f؛ خروجی: str.
+    ورودی: f، pillar (کلیدِ زاویه)؛ خروجی: {name, stats, sample, notes, variants} یا None (فروشگاهِ کم‌خط یا زاویهٔ ناشناخته ⇒ رفتارِ پیشین)."""
+    subs = f.get("subjects") or []
+    if len(subs) >= 3 and pillar in _PILLAR_ORDER:
+        return subs[_PILLAR_ORDER.index(pillar) % len(subs)]
+    return None
+
+
+def _size_concern(f: dict, pillar: str) -> dict | None:
+    """موضوعِ این زاویه اگر خطش جدولِ سایز/کدِ واقعی دارد (``variants`` > ۰)؛ آن‌گاه «سایز و کدِ درست؟» نگرانیِ رایجِ قابلِ‌گفتن است، با پاسخِ واقعی."""
+    row = _subject_row(f, pillar)
+    return row if row and int(row.get("variants") or 0) > 0 else None
+
+
+def _product(f, pillar: str = "") -> str:
+    """نامِ موضوعِ محصولیِ پیش‌نویس؛ خالی ⇒ «محصولِ ما».
+
+    ورودی: f، pillar (اختیاری)؛ خروجی: str. فروشگاهِ چندخطی (``facts.subjects``): با ``pillar`` نامِ خطِ همان زاویه (آبپاش، شیرآلات، …؛ نه همیشه یک محصول)،
+    بدونِ ``pillar`` دو خطِ اول («آبپاش، شیرآلات»). فروشگاهِ تک‌خطی: محصولِ شاخص مثلِ پیش.
     """
+    row = _subject_row(f, pillar)
+    if row:
+        return row["name"]
+    subs = f.get("subjects") or []
+    if len(subs) >= 3 and not pillar:
+        return "، ".join(x["name"] for x in subs[:2])
     return f["flagship"] or "محصولِ ما"
 
 
@@ -127,7 +150,7 @@ def _pillar_lines(pillar: str, f: dict) -> tuple[str, list[str], str]:
     فراخوانی می‌کند: _name, _product, _one_liner, _site.
     فراخوانی‌شده از: همین فایل: caption_block, content_draft, reel_script, motion_spec….
     """
-    n, p, aud, one = _name(f), _product(f), f["audience_short"], _one_liner(f)
+    n, p, aud, one = _name(f), _product(f, pillar), f["audience_short"], _one_liner(f)
     cta = f["cta"]
     if pillar == "intro":
         return (f"{n}؛ {f['tagline'] or one or 'یک معرفیِ کوتاه'}",
@@ -136,6 +159,13 @@ def _pillar_lines(pillar: str, f: dict) -> tuple[str, list[str], str]:
         return (f"با {p} از کجا شروع کنم؟",
                 ["قدمِ ۱: [نخستین قدمِ مشتری]", "قدمِ ۲: [قدمِ بعد]", f"قدمِ ۳: [نتیجهٔ کار — بدونِ وعدهٔ اغراق‌آمیز]"], f"شروع: {_site(f)}")
     if pillar == "objection":
+        row = _size_concern(f, pillar)
+        if row:                                                       # فروشگاهِ دارای جدولِ سایز/کد: نگرانیِ «کدام سایز؟» از دادهٔ واقعیِ همان خط
+            note = f" — مثلاً {row['notes'][0]}" if row.get("notes") else ""
+            return (f"سایز و کدِ درستِ {p} را چطور پیدا کنم؟",
+                    [f"نگرانی (نمونهٔ پیشنهادی؛ اگر نگرانیِ رایج‌تری می‌شنوید جایش بنویسید): سایز و کدِ درستِ {p} را چطور پیدا کنم؟",
+                     f"پاسخِ صادقانه: برای هر کالا جدولِ سایز و کدِ جداگانه هست{note}",
+                     "قیمت و موجودی: از راهِ استعلام؛ قیمتی نمی‌نویسیم"], cta)
         return (f"یک نگرانیِ رایجِ {aud}",
                 ["نگرانی را با زبانِ خودِ مخاطب بنویسید: [نگرانیِ واقعی]", f"پاسخِ صادقانه: {f['values'][0] if f['values'] else '[پاسخِ شما]'}",
                  "بدونِ مقایسه با رقیب و بدونِ تضمین"], cta)
@@ -158,11 +188,14 @@ def _pillar_lines(pillar: str, f: dict) -> tuple[str, list[str], str]:
     return (n, [one or "[یک جمله]"], cta)
 
 
-def hashtags_for(f: dict, limit: int = 6) -> list[str]:
-    """هشتگ‌های پیشنهادی فقط از نام و حوزه و مخاطب و محصولِ خودِ فروشگاه (بدونِ هشتگِ ساختگیِ پرطرفدار)."""
+def hashtags_for(f: dict, limit: int = 6, pillar: str = "") -> list[str]:
+    """هشتگ‌های پیشنهادی فقط از نام و حوزه و مخاطب و محصولِ خودِ فروشگاه (بدونِ هشتگِ ساختگیِ پرطرفدار).
+
+    فروشگاهِ چندخطی با ``pillar``: هشتگِ موضوعِ همان زاویه (``_product``)، نه همیشه محصولِ شاخص."""
     from apps.content import hashtags as H
 
-    srcs = [f.get("name", ""), f.get("flagship", ""), " ".join((f.get("business") or "").split()[:3]), " ".join((f.get("audience_short") or "").split()[:3])]
+    subject = _product(f, pillar) if _subject_row(f, pillar) else f.get("flagship", "")
+    srcs = [f.get("name", ""), subject, " ".join((f.get("business") or "").split()[:3]), " ".join((f.get("audience_short") or "").split()[:3])]
     out: list[str] = []
     for s in srcs:
         words = [w for w in H.clean(re.sub(r"[^\w\u200c\s]", " ", s)).split("_") if w][:3]
@@ -183,7 +216,7 @@ def caption_block(f: dict, pillar: str) -> str:
     """
     hook, _beats, cta = _pillar_lines(pillar, f)
     cap = "\n".join([hook, _one_liner(f) or "[یک جمله دربارهٔ کارتان]", cta])
-    tags = " ".join(hashtags_for(f))
+    tags = " ".join(hashtags_for(f, pillar=pillar))
     return "کپشنِ پیشنهادی:\n" + cap + (("\nهشتگ‌های پیشنهادی: " + tags) if tags else "")
 
 
@@ -222,8 +255,10 @@ def _spoken_beats(pillar: str, f: dict) -> list[str]:
     بندهای ``_pillar_lines`` سه جور است: جملهٔ خواندنی (دربارهٔ برند، مخاطب، نشانی)، جای‌گیرِ [ ] برای مالک، و **دستورِ نویسنده** («بدونِ مقایسه با
     رقیب…»، «عددِ ساعت یا درصد ننویسید»، «از مخاطب بپرسید…»، «نظرسنجی (دو گزینه)»، یا پاسخی که از «ارزش‌های شخصیتِ برند» می‌آید). فقط جورِ اول را می‌خوانیم؛
     دو جورِ دیگر هرگز به صدا نمی‌رسد (پیش‌تر «پیش‌نویس را پیش‌نویس بگو» و «//panel…» روی صدا رفته بود)."""
-    n, p, aud, one = _name(f), _product(f), f["audience_short"], _one_liner(f)
+    n, p, aud, one = _name(f), _product(f, pillar), f["audience_short"], _one_liner(f)
     site = f.get("site") or ""
+    if pillar == "objection" and _size_concern(f, pillar):
+        return [f"سایز و کدِ درستِ {p} را چطور پیدا کنم؟", "برای هر کالا جدولِ سایز و کدِ جداگانه داریم."]
     if pillar == "intro":
         out = [f"{n} چیست؟ {one}"] if one else []
         out.append(f"برای چه کسی؟ {aud}")
@@ -275,7 +310,10 @@ def motion_spec(f: dict, pillar: str) -> dict:
     """سندِ قالبیِ موشن (سه صحنه: عنوان، فهرست، دعوت)."""
     hook, _beats, cta = _pillar_lines(pillar, f)
     # روی صفحهٔ ویدیو فقط جمله‌های خواندنی می‌آید (نه دستورِ نویسنده مثل «بدونِ مقایسه با رقیب…» یا «پیش‌نویس را پیش‌نویس بگو»)
-    items = [spoken(b)[:70] for b in _spoken_beats(pillar, f)][:4] or [x for x in (_clip(_one_liner(f), 70), f["audience_short"]) if x][:3]
+    items = [spoken(b)[:70] for b in _spoken_beats(pillar, f)][:4]
+    if not items and f.get("subjects"):                               # بندی برای خواندن نیست: خط‌های واقعیِ فروشگاه با آمارشان (نه توضیحِ برند و نامِ مخاطب)
+        items = [f"{x['name']} — {x['stats']}"[:70] for x in f["subjects"][:4]]
+    items = items or [x for x in (_clip(_one_liner(f), 70), f["audience_short"]) if x][:3]
     cta = strip_markup(cta)
     has_logo = bool(f.get("has_logo"))                      # فروشگاهِ بی‌لوگو: «show_logo» خاموش (وگرنه رندر «فروشگاه لوگو ندارد» می‌دهد)
     return {

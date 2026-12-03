@@ -108,7 +108,7 @@ def top_lines(store, limit: int = MAX_LINES, only: list | None = None, *, light:
     همان دسته‌ها به همان ترتیب می‌آیند (نامِ ناشناس نادیده)، حداکثر ``limit``.
 
     هر خط: {category_id, name, families, variants, product_id (محصولِ شاخص: عکس‌دار و بزرگ‌ترین جدولِ سایز)، product_name, product_ids[≤۴۰], sample_names[≤۴]،
-    column_notes[≤۳]، key}. دسته‌ای که هیچ محصولی ندارد نمی‌آید.
+    column_notes[≤۳]، image_id (شناسهٔ عکسِ اصلیِ محصولِ شاخص؛ بی‌عکس یا ``light`` ⇒ None)، key}. دسته‌ای که هیچ محصولی ندارد نمی‌آید.
 
     محصولِ شاخص: عکس‌دارِ پرسایز؛ ولی اگر کالایش خیلی باریک باشد (``_compact_shape``) اولین عکس‌دارِ جمع‌وجور جایش می‌نشیند (پوستر روی لولهٔ بلند بد درمی‌آید).
     ``light=True`` (برای «منبعِ مجازِ» نگهبانِ ادعا که فقط شمارها را می‌خواهد) عکس‌ها را نمی‌خواند."""
@@ -149,9 +149,13 @@ def top_lines(store, limit: int = MAX_LINES, only: list | None = None, *, light:
             notes.append(_column_note(a.key, a.value))
             if len(notes) >= 3:
                 break
+        image_id = None
+        if not light:                                                    # عکسِ اصلیِ محصولِ شاخص (برای صحنهٔ «محصول» در ریلز)؛ بی‌عکس ⇒ None
+            main = flagship.images.order_by("-is_main", "order", "id").first()
+            image_id = main.pk if main is not None and main.image else None
         out.append({"category_id": c.pk, "name": c.name, "key": _slug(c.name) if re.search(r"[A-Za-z0-9]", c.name) else f"c{c.pk}", "families": c.n, "variants": c.nv,
                     "product_id": flagship.pk, "product_name": flagship.name, "product_ids": [p.pk for p in sorted(prods, key=lambda p: p.pk)][:MAX_CATALOG_PRODUCTS],
-                    "sample_names": [p.name for p in prods[:4]], "column_notes": notes})
+                    "sample_names": [p.name for p in prods[:4]], "column_notes": notes, "image_id": image_id})
     return out
 
 
@@ -203,13 +207,17 @@ def poster_content(f: dict, line: dict) -> dict:
 
 
 def motion_spec(f: dict, line: dict) -> dict:
-    """سندِ قالبیِ موشنِ ریلز برای یک خط: عنوان (نامِ خط)، فهرستِ چند کالای واقعیِ همان خط، دعوت به استعلام. بدونِ قیمت و ادعا."""
+    """سندِ قالبیِ موشنِ ریلز برای یک خط: عنوان (نامِ خط)، **عکسِ واقعیِ محصولِ شاخص** (صحنهٔ «محصول»؛ فقط اگر خط ``image_id`` دارد)، فهرستِ چند کالای
+    واقعیِ همان خط، دعوت به استعلام. بدونِ قیمت و ادعا؛ ویژگی‌های صحنهٔ محصول همان ستون‌های جدولِ سایزِ سایت است."""
     base = drafts.motion_spec(f, "intro")
     site = (f.get("site") or "").replace("https://", "").replace("http://", "").strip("/")
     items = [n[:70] for n in line["sample_names"]][:4] or [stats_text(line)]
     cta = f"استعلامِ قیمت و سفارش: {site}" if site else (f.get("cta") or "برای استعلام تماس بگیرید")
-    scenes = [
-        {"type": "title", "duration": 4.0, "kicker": (f.get("name") or "")[:40], "title": line["name"][:80], "subtitle": stats_text(line)[:90]},
+    scenes = [{"type": "title", "duration": 4.0, "kicker": (f.get("name") or "")[:40], "title": line["name"][:80], "subtitle": stats_text(line)[:90]}]
+    if line.get("image_id"):
+        scenes.append({"type": "product", "duration": 5.0, "name": line["product_name"][:100], "price": "", "badge": "", "image": f"pimg:{int(line['image_id'])}",
+                       "features": [n[:120] for n in line.get("column_notes", [])][:3]})
+    scenes += [
         {"type": "list", "duration": 7.0, "title": "در این گروه", "items": items, "numbered": True},
         {"type": "cta", "duration": 4.0, "title": cta[:60], "button": "استعلام", "note": ""},
     ]

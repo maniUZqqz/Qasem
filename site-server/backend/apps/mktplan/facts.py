@@ -49,6 +49,7 @@ def _products(store, limit: int = 8) -> list[dict]:
     فراخوانی‌شده از: همین فایل: sample_product_id, store_facts.
     """
     from apps.products.models import Product
+    from apps.products.pricing import product_is_inquiry
 
     out = []
     for p in Product.objects.filter(store=store).order_by("pk")[:limit]:
@@ -56,7 +57,7 @@ def _products(store, limit: int = 8) -> list[dict]:
             "id": p.pk, "name": str(p.name or "").strip(),
             "short": _first_sentences(p.short_description or p.description or "", 1, 160),
             # «رایگان» فقط وقتی که قیمتِ صفر نشانهٔ «استعلام» (قیمتِ منتشرنشده) نیست؛ محصولِ بی‌قیمتِ واردشده از سایت رایگان نیست
-            "free": (p.price is not None and float(p.price) == 0.0 and "استعلام" not in (p.marketing_notes or "")),
+            "free": (p.price is not None and float(p.price) == 0.0 and not product_is_inquiry(p)),
         })
     return out
 
@@ -85,14 +86,57 @@ def sample_product_id(store) -> int | None:
     return flagship["id"] if flagship else None
 
 
-def _lines_source(store) -> str:
-    """متنِ «شمارِ واقعیِ هر خطِ محصول» برای نگهبانِ ادعا (تا «۱۵ خانواده» که از خودِ دسته‌ها آمده ادعای ساختگی حساب نشود)."""
+def _light_lines(store) -> list[dict]:
+    """خط‌های محصولِ فروشگاه (بدونِ خواندنِ عکس‌ها) برای «منبعِ مجاز» و «موضوع‌ها»؛ هر خطایی ⇒ [] (فقط یک کمک است)."""
     try:
         from . import lines
 
-        return lines.source_text(lines.top_lines(store, limit=lines.MAX_SOURCE_LINES, light=True))
+        return lines.top_lines(store, limit=lines.MAX_SOURCE_LINES, light=True)
     except Exception:  # noqa: BLE001 — فقط یک کمک است
-        return ""
+        return []
+
+
+def _lines_source(store, light_lines: list[dict] | None = None) -> str:
+    """متنِ «شمارِ واقعیِ هر خطِ محصول» برای نگهبانِ ادعا (تا «۱۵ خانواده» که از خودِ دسته‌ها آمده ادعای ساختگی حساب نشود)."""
+    from . import lines
+
+    rows = _light_lines(store) if light_lines is None else light_lines
+    return lines.source_text(rows) if rows else ""
+
+
+#: کمینهٔ خط‌های محصول برای این‌که پیش‌نویس‌های برنامهٔ دوهفته به‌جای «محصولِ شاخص»ِ ثابت، روی خط‌ها بچرخند (فروشگاهِ یک‌دو دسته‌ای مثلِ پیش می‌ماند)
+MIN_SUBJECTS = 3
+MAX_SUBJECTS = 6
+
+
+def _subjects(store, light_lines: list[dict] | None = None) -> list[dict]:
+    """«موضوع‌های» محصولیِ پیش‌نویس‌ها: خط‌های اصلیِ فروشگاه (نام، آمارِ واقعی، نمونهٔ محصول، نمونهٔ ستون‌های جدولِ سایز).
+
+    فقط وقتی فروشگاه دست‌کم ``MIN_SUBJECTS`` خطِ دارای محصول دارد (وگرنه [] و رفتارِ پیشین: همیشه محصولِ شاخص). اگر برنامهٔ «خط‌های محصول» با انتخابِ مالک
+    ساخته شده همان خط‌ها (به همان ترتیب) می‌آیند؛ وگرنه پرکدترین‌ها. ⇒ [{name, stats, sample, notes, variants}] (حداکثر ``MAX_SUBJECTS``)."""
+    from . import lines
+    from .models import MarketingPlan
+
+    rows = _light_lines(store) if light_lines is None else light_lines
+    if len(rows) < MIN_SUBJECTS:
+        return []
+    plan = MarketingPlan.objects.filter(store=store, key=lines.KEY).first()
+    pick = [str(x).strip() for x in (((plan.summary or {}).get("lines_pick") or []) if plan is not None else []) if str(x).strip()]
+    if pick:
+        try:
+            rows = lines.top_lines(store, limit=MAX_SUBJECTS, only=pick, light=True) or rows
+        except Exception:  # noqa: BLE001 — انتخابِ کهنه/ناقص ⇒ پرکدترین‌ها
+            pass
+    return [{"name": ln["name"], "stats": lines.stats_text(ln), "sample": list(ln["sample_names"][:2]), "notes": list(ln["column_notes"][:2]),
+             "variants": int(ln.get("variants") or 0)} for ln in rows[:MAX_SUBJECTS]]
+
+
+def inquiry_ids(store) -> list[int]:
+    """شناسهٔ محصول‌هایی که «قیمتشان منتشر نشده» (قیمتِ صفر + یادداشتِ «استعلام»؛ ``apps.products.pricing``). کاتالوگ/ارائه برایشان «استعلام قیمت» می‌نویسد، نه «رایگان»."""
+    from apps.products.models import Product
+    from apps.products.pricing import INQUIRY_WORD
+
+    return list(Product.objects.filter(store=store, price=0, marketing_notes__contains=INQUIRY_WORD).order_by("pk").values_list("pk", flat=True))
 
 
 def store_facts(store) -> dict[str, Any]:
@@ -111,6 +155,7 @@ def store_facts(store) -> dict[str, Any]:
     site = next((str(links[k]) for k in ("app", "website", "site", "web") if _URL.match(str(links.get(k) or ""))), "")
     instagram = str(links.get("instagram") or "")
     products = _products(store)
+    light_lines = _light_lines(store)
     flagship = next((p for p in products if p["name"] and not any(ch.isdigit() for ch in p["name"])), products[0] if products else None)
     about = _first_sentences(getattr(store, "description", ""), 2)
     # «یک جمله دربارهٔ کار»: جملهٔ اولِ توضیحِ فروشگاه؛ توضیحِ لحنِ شخصیتِ گفتار (summary) توصیفِ «صدا» است نه «محصول»، پس فقط جانشین است
@@ -142,7 +187,9 @@ def store_facts(store) -> dict[str, Any]:
         "known": ctx["known"],
         "placeholders": ctx["values"],
         "price_review": price_review(store),
-        "lines_source": _lines_source(store),
+        "inquiry_ids": inquiry_ids(store),
+        "lines_source": _lines_source(store, light_lines),
+        "subjects": _subjects(store, light_lines),
     }
 
 

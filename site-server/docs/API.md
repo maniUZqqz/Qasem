@@ -64,6 +64,7 @@ Products are filtered with `?store=`, not nested under `/stores/{id}/products/`.
 ```
 GET|POST                /site-import/         POST {url, store_id?, languages?, name?, brief?, max_pages?, download_images?, max_products?, full?} -> 202 (Celery job; lean by default: the most important <=48 products, 1 WebP image each; full=true is staff-only)
 GET                     /site-import/{id}/    state, counters, "what the site did not have"
+                                              (400 for a non-numeric store_id; an import with no heartbeat for >20 min is closed as FAILED so the user is never stuck on 409)
 ```
 Politely crawls the owner's own site (robots.txt honoured, at most 1 request/second, internal addresses refused) and builds the store, brand
 profile, categories and products (sizes/codes, attributes, photos). Prices and stock are never invented: an unpublished price stays empty and the product note
@@ -137,11 +138,11 @@ requires `APPROVED`; delivery status per platform lives in the campaign's
 
 ### Jobs — `apps/jobs`
 ```
-GET  /jobs/        ?active=true&state=&type=&product_id=&script_id=
+GET  /jobs/        ?active=true&state=&type=&product_id=&script_id=&store=
 GET  /jobs/{id}/
 POST /jobs/{id}/cancel/
 ```
-Every read **reaps dead rows first**, so a poller always terminates. `?active=true`
+`?store=<id>` limits the list to that store's jobs (garbage or foreign id => empty list; it never widens access). Every read **reaps dead rows first**, so a poller always terminates. `?active=true`
 is what the UI uses to re-attach to work still in flight after a page refresh.
 
 ### Analytics — `apps/analytics`

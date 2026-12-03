@@ -55,6 +55,14 @@ class JobListView(generics.ListAPIView):
         job_type = params.get("type")
         if job_type:
             qs = qs.filter(type=job_type)
+        # ?store=<id>: فقط کارهای همان فروشگاه (پیش‌تر نادیده گرفته می‌شد و «صفِ تولید» ِ هر فروشگاه کارهای همهٔ فروشگاه‌های کاربر را نشان می‌داد)؛
+        # فروشگاهِ نامعتبر یا غیرِ عددی ⇒ فهرستِ خالی، نه خطا و نه نشتِ فروشگاهِ دیگر (qs از پیش به فروشگاه‌های قابلِ‌دسترسِ کاربر محدود است)
+        raw_store = params.get("store")
+        if raw_store:
+            try:
+                qs = qs.filter(store_id=int(raw_store))
+            except (TypeError, ValueError):
+                qs = qs.none()
         for param, field in (("product_id", "context__product_id"), ("script_id", "context__script_id")):
             raw = params.get(param)
             if raw:

@@ -5,13 +5,22 @@
 """
 from __future__ import annotations
 
+import datetime as dt
+
 from django.contrib.auth.models import User
 from django.db import models
 from django.db.models import Q
+from django.utils import timezone
 
 from apps.common.models import TimeStampedModel
 from apps.stores import access
 from apps.stores.models import Store
+
+
+#: چند دقیقه بی‌خبری از یک ورودِ «فعال» یعنی کارش نیمه‌کاره مانده (ری‌استارتِ celery، کشته‌شدنِ کارگر): ماندنِ در صف (PENDING) طولانی‌تر تحمل می‌شود
+#: چون صفِ celery ممکن است شلوغ باشد؛ خزش/ساخت هر ~۲۰ ثانیه «ضربان» می‌زند (``services._beating``).
+STALE_MINUTES = {"PENDING": 30, "CRAWLING": 20, "BUILDING": 20}
+STALE_MESSAGE = "ناموفق: ورود نیمه‌کاره ماند (مثلاً سرور دوباره راه‌اندازی شد)؛ دوباره امتحان کنید. کارِ انجام‌شده از سر گرفته می‌شود."
 
 
 class SiteImportQuerySet(models.QuerySet):
@@ -20,6 +29,20 @@ class SiteImportQuerySet(models.QuerySet):
     def start(self, user, **fields):
         """ورودِ تازه را به نامِ کاربرِ شروع‌کننده می‌سازد (نوشتن است، نه پرس‌وجو). خروجی: شیء SiteImport."""
         return self.create(owner=user, **fields)
+
+    def expire_stale(self, now=None) -> int:
+        """ورودهای «فعال»ی که از ``STALE_MINUTES`` بیشتر ضربان نزده‌اند را ناموفق می‌کند تا کاربر برای همیشه با ۴۰۹ و کارتِ «در حالِ خواندنِ سایت…» گیر نماند.
+
+        ورودی: now (برای آزمون)؛ خروجی: شمارِ ورودهای بسته‌شده. فقط وضعیت و پیام را می‌نویسد؛ خزشِ نیمه‌کارهٔ روی دیسک (قابلِ ادامه) دست نمی‌خورد."""
+        now = now or timezone.now()
+        closed = 0
+        for state, minutes in STALE_MINUTES.items():
+            for rec in self.filter(state=state, updated_at__lt=now - dt.timedelta(minutes=minutes)):
+                rec.state, rec.message = SiteImport.State.FAILED, STALE_MESSAGE
+                rec.report = {**(rec.report or {}), "error": "stale"}
+                rec.save(update_fields=["state", "message", "report", "updated_at"])
+                closed += 1
+        return closed
 
     def started_by(self, user):
         """ورودهایی که همین کاربر شروع کرده (برای سقفِ «هر کاربر هم‌زمان یک ورودِ فعال»؛ مسئلهٔ دسترسی نیست). ورودی: user؛ خروجی: QuerySet."""

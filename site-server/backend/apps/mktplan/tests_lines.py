@@ -175,9 +175,15 @@ class LineTextTests(TestCase):
         self.assertEqual(c["subtitle"], "۳ خانواده، ۹ کدِ کالا")
         self.assertNotIn("وزن", " ".join(lines.top_lines(self.store)[0]["column_notes"]))
         spec = lines.motion_spec(self.f, self.line)
-        self.assertEqual([s["type"] for s in spec["scenes"]], ["title", "list", "cta"])
-        self.assertEqual(spec["scenes"][1]["items"][0], "شیر توپی")                   # عکس‌دارها اول (محصولِ شاخص)
+        self.assertEqual([s["type"] for s in spec["scenes"]], ["title", "product", "list", "cta"])        # خطِ عکس‌دار: صحنهٔ «محصول» با عکسِ واقعیِ کالای شاخص
+        self.assertEqual(spec["scenes"][2]["items"][0], "شیر توپی")                   # عکس‌دارها اول (محصولِ شاخص)
         self.assertEqual(spec["scenes"][0]["title"], "شیرآلات")
+        prod = spec["scenes"][1]
+        self.assertEqual((prod["name"], prod["price"]), ("شیر توپی", ""))              # بی‌قیمت
+        self.assertEqual(prod["image"], f"pimg:{self.line['image_id']}")
+        self.assertEqual(prod["features"], ["فشار کار: ۱۰ بار"])
+        no_photo = lines.motion_spec(self.f, {**self.line, "image_id": None})
+        self.assertEqual([s["type"] for s in no_photo["scenes"]], ["title", "list", "cta"])          # خطِ بی‌عکس مثلِ پیش
 
     def test_lines_source_lets_guard_accept_the_real_counts(self):
         """«۳ خانواده» از خودِ داده آمده؛ نگهبانِ ادعا (``drafts.check``) آن را ادعای بی‌منبع نمی‌داند، ولی عددِ ساختگی را می‌گیرد."""

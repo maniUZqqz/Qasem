@@ -113,6 +113,34 @@ def _snapshot(c: BrandCharacter, user, note: str = "") -> None:
         CharacterVersion.objects.filter(pk__in=old).delete()
 
 
+#: واژه‌های حوزهٔ کارِ فروشگاه ⇒ نقشِ شخصیت (به ترتیبِ اولویت). نبودِ هرکدام ⇒ «فروشنده» (اگر محصول دارد) یا «مشاور».
+_ROLE_HINTS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("coach", ("ورزش", "باشگاه", "تناسب اندام", "بدنساز", "تمرین", "مربی", "gym", "fitness")),
+    ("cook", ("آشپز", "رستوران", "کافه", "شیرینی", "قنادی", "غذا", "نانوایی", "restaurant", "cafe")),
+    ("courier", ("پیک", "تحویلِ درب", "delivery", "courier")),
+    ("advisor", ("مشاوره", "مشاور", "آموزش", "نرم‌افزار", "نرمافزار", "اپلیکیشن", "software")),
+)
+
+
+def suggest_role(store) -> str:
+    """نقشِ پیش‌فرضِ شخصیتِ دیداریِ یک فروشگاه از روی حوزهٔ کارش (نام، نوعِ کسب‌وکار، توضیح، مخاطب).
+
+    پیش‌تر هر فروشگاهی که نقش نمی‌داد «مربی» (هدبند، لباسِ ورزشی، شلوارِ گرمکن) می‌شد؛ فروشگاهِ آبیاری هم مربیِ ورزش می‌شد. حالا فقط وقتی واژه‌ای از
+    ورزش و باشگاه در متنِ خودِ فروشگاه باشد «مربی» است؛ آشپزی ⇒ «آشپز»، پیک ⇒ «پیک»، مشاوره/آموزش/نرم‌افزار ⇒ «مشاور»؛ بقیه: فروشگاهِ دارای محصول ⇒
+    «فروشنده» (کلاه، پیش‌بند، کیسهٔ خرید)، بی‌محصول ⇒ «مشاور». ورودی: store؛ خروجی: یکی از کلیدهای ``B.ROLES``. فقط می‌خواند."""
+    prof = getattr(store, "profile", None)
+    blob = " ".join(str(x or "") for x in (getattr(store, "name", ""), getattr(store, "business_type", ""), getattr(store, "description", ""),
+                                            getattr(store, "target_audience", ""), getattr(prof, "tone", "") if prof else "")).lower()
+    for role, words in _ROLE_HINTS:
+        if any(w in blob for w in words):
+            return role
+    try:
+        has_products = store.products.exists()
+    except Exception:  # noqa: BLE001 — فروشگاهِ ذخیره‌نشده/بدونِ رابطه
+        has_products = False
+    return "shopkeeper" if has_products else "advisor"
+
+
 @transaction.atomic
 def create(store, user, *, role: str = B.DEFAULT_ROLE, name: str = "", style: str = "flat", use_logo: bool = True, brand: list | None = None,
            doc: dict | None = None, concept: dict | None = None) -> BrandCharacter:

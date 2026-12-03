@@ -122,6 +122,8 @@ def clean_catalog_settings(s: dict) -> dict:
             out[k] = [c for c in v if isinstance(c, str)][:5] if isinstance(v, list) else (v if isinstance(v, dict) else None)
         elif k in ("grid_cols", "grid_rows"):
             out[k] = max(1, min(4 if k == "grid_cols" else 5, int(v or 2)))
+        elif k == "image_fit":
+            out[k] = "contain" if v == "contain" else "cover"
     return out
 
 

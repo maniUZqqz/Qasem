@@ -14,6 +14,7 @@ import Icon, { type IconName } from "../../components/Icon";
 import { Badge, Button, ErrorBox, Spinner, fa } from "../../components/ui";
 import { Product } from "../../types";
 import { useFlags } from "../panel/FlagsContext";
+import { stockBadge } from "./pricing";
 
 /**
  * قاب صفحه‌ی محصول.
@@ -159,11 +160,7 @@ export default function ProductLayout() {
                 {product.is_digital ? (
                   <Badge tone="info">سرویس دیجیتال · بدونِ موجودی</Badge>
                 ) : (
-                  <Badge tone={product.available_quantity > 0 ? "ok" : "warn"}>
-                    {product.available_quantity > 0
-                      ? `${fa(product.available_quantity)} قابل فروش`
-                      : "ناموجود"}
-                  </Badge>
+                  <Badge tone={stockBadge(product).tone}>{stockBadge(product).text}</Badge>
                 )}
                 {/* رزرو یعنی کالا در انبار هست ولی مشتریِ در حال پرداخت
                     رویش حساب کرده — عددِ انبار و عددِ فروختنی یکی نیستند. */}

@@ -24,8 +24,8 @@ import {
   SectionTitle,
   TextArea,
   fa,
-  toman,
 } from "../../components/ui";
+import { priceLabel, stockBadge } from "../products/pricing";
 import { Feature, useFeature } from "../panel/FlagsContext";
 import { useStore } from "./StoreLayout";
 
@@ -231,7 +231,7 @@ export default function StoreProductsPage() {
                     {product.name}
                   </h3>
                   <p className="u-num mt-1 text-sm" style={{ color: "var(--brand-strong)" }}>
-                    {toman(Number(product.price))} تومان
+                    {priceLabel(product)}
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {/* قابل فروش، نه موجودی خام: کالایی که مشتری دارد پولش
@@ -240,11 +240,7 @@ export default function StoreProductsPage() {
                       // سرویس انبار ندارد؛ «۹۹۹۹ قابل فروش» یعنی «نامحدود» و آدم را گمراه می‌کند
                       <Badge tone="info">سرویس دیجیتال · بدونِ موجودی</Badge>
                     ) : (
-                      <Badge tone={product.available_quantity > 0 ? "ok" : "warn"}>
-                        {product.available_quantity > 0
-                          ? `${fa(product.available_quantity)} قابل فروش`
-                          : "ناموجود"}
-                      </Badge>
+                      <Badge tone={stockBadge(product).tone}>{stockBadge(product).text}</Badge>
                     )}
                     {product.reserved_quantity > 0 && (
                       <Badge tone="info">{fa(product.reserved_quantity)} رزرو</Badge>

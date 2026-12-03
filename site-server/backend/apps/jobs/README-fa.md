@@ -53,7 +53,7 @@
 
 ## مسیرهای API
 
-- `/api/v1/jobs/` ⇒ `JobListView` در `views.py`
+- `/api/v1/jobs/` ⇒ `JobListView` در `views.py` (فیلترها: `active`، `state`، `type`، `product_id`، `script_id` و `store=<شناسه>` = فقط کارهای همان فروشگاه؛ شناسهٔ نامعتبر/غیرِ خودی ⇒ فهرستِ خالی، هرگز دسترسی را بازتر نمی‌کند)
 - `/api/v1/jobs/<int:pk>/` ⇒ `JobDetailView` در `views.py`
 - `/api/v1/jobs/<int:pk>/cancel/` ⇒ `JobCancelView` (POST) در `views.py`
 - `/api/v1/jobs/<int:pk>/retry/` ⇒ `JobRetryView` (POST) در `views.py`

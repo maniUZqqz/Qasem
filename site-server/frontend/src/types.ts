@@ -123,6 +123,8 @@ export interface Product {
   available_quantity: number;
   stock_status: string;
   tags: string[];
+  /** یادداشتِ بازاریابیِ محصول؛ «استعلام» در آن + قیمتِ صفر یعنی «قیمت منتشر نشده» (features/products/pricing.ts). */
+  marketing_notes?: string;
   is_available: boolean;
   /** سرویس/کالای دیجیتال (موجودیِ ۹۹۹۹ = نامحدود): «قابل فروش» برایش معنا ندارد. */
   is_digital?: boolean;

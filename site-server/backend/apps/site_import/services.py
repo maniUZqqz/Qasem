@@ -11,12 +11,14 @@ from __future__ import annotations
 import json
 import logging
 import shutil
+import time
 import urllib.parse as up
 from pathlib import Path
 from typing import Callable
 
 from django.conf import settings
 from django.contrib.auth.models import User
+from django.utils import timezone
 
 from apps.stores.models import Store
 
@@ -61,6 +63,27 @@ def _set(rec: SiteImport | None, state: str, message: str = "") -> None:
     if rec is not None:
         rec.state, rec.message = state, message[:300]
         rec.save(update_fields=["state", "message", "updated_at"])
+
+
+#: هر چند ثانیه یک‌بار «ضربان» (به‌روزرسانیِ ``updated_at``) می‌خورد تا ورودِ زنده با ورودِ نیمه‌کارِ مانده (``SiteImport.objects.expire_stale``) اشتباه نشود
+HEARTBEAT_S = 15.0
+
+
+def _beating(rec: SiteImport | None, log: Callable[[str], None]) -> Callable[[str], None]:
+    """تابعِ ``log`` را می‌پیچد: پیام را می‌نویسد و (حداکثر هر ``HEARTBEAT_S`` ثانیه) ``updated_at`` ِ رکوردِ ورود را تازه می‌کند.
+
+    ورودی: rec (می‌تواند None باشد)، log(پیام)؛ خروجی: تابعِ log. اثر جانبی: یک UPDATE ِ سبک روی ``SiteImport`` (بی‌اثر بر وضعیت و پیام)."""
+    last = {"t": 0.0}
+
+    def beat(msg: str) -> None:
+        """پیام را لاگ می‌کند و در صورتِ لزوم ضربان می‌زند."""
+        log(msg)
+        now = time.monotonic()
+        if rec is not None and rec.pk and now - last["t"] >= HEARTBEAT_S:
+            last["t"] = now
+            SiteImport.objects.filter(pk=rec.pk).update(updated_at=timezone.now())
+
+    return beat
 
 
 def _write_json(path: Path, data: dict, *, indent: int | None = None) -> int:
@@ -194,7 +217,7 @@ def run_import(url: str, *, owner: User, store: Store | None = None, languages: 
         store = prior.store if prior is not None else None
     rec = record or SiteImport.objects.create(owner=owner, store=store, url=url, host=host_key(url), languages=languages or [],
                                               options={"max_pages": max_pages, "delay": delay, "name": name, "download_images": download_images, "lean": opts.to_dict()})
-    log = log or (lambda m: logger.info("site_import[%s]: %s", rec.pk, m))
+    log = _beating(rec, log or (lambda m: logger.info("site_import[%s]: %s", rec.pk, m)))
     try:
         out = crawl_dir_for(url)
         src = Path(source_dir) if source_dir else out
@@ -247,6 +270,40 @@ def category_totals(store) -> dict[int, dict]:
         if isinstance(it.data, dict) and it.data.get("families"):
             out[it.object_id] = it.data
     return out
+
+
+def refresh_totals(store: Store, *, dry_run: bool = False) -> dict[str, tuple[dict, dict]]:
+    """شمارِ هر دستهٔ فروشگاه (``SiteImportItem.data``: families/variants) را با آمارِ **اعلام‌شدهٔ خودِ سایت** (``snapshot.json`` ِ همان ورود) یکی می‌کند.
+
+    برای فروشگاه‌هایی که پیش از قاعدهٔ «شمارِ اعلام‌شده مقدم است» (``lean.with_declared``) وارد شده‌اند: مثلاً «اتصالِ سریع» که سایت ۳۲۵ کالا می‌گوید ولی جدول‌ها ۳۱۸
+    می‌شمردند. فقط کلیدی که سایت اعلام کرده عوض می‌شود (چیزِ اعلام‌نشده همان مقدارِ ثبت‌شده می‌ماند) و فقط ``data`` ِ دسته‌ها (نه محصول و عکس). snapshot نبود ⇒ {}.
+    ⇒ {نامِ دستهٔ سایت: (قبل، بعد)} فقط برای دسته‌های تغییرکرده؛ ``dry_run`` نمی‌نویسد."""
+    from .models import SiteImportItem
+
+    rec = SiteImport.objects.filter(store=store, state=SiteImport.State.DONE).order_by("-id").first() or SiteImport.objects.filter(store=store).order_by("-id").first()
+    if rec is None:
+        return {}
+    f = crawl_dir_for(rec.url) / "snapshot.json"
+    if not f.is_file():
+        return {}
+    try:
+        snap = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    declared = {c["url"]: L.declared_counts(c) for c in snap.get("categories") or [] if c.get("url")}
+    changed: dict[str, tuple[dict, dict]] = {}
+    for it in SiteImportItem.objects.filter(store=store, kind="category"):
+        d = declared.get(it.source_url)
+        if not d or not isinstance(it.data, dict):
+            continue
+        old = {k: int(it.data.get(k) or 0) for k in ("families", "variants")}
+        new = {**old, **{k: int(v) for k, v in d.items() if v}}
+        if new != old:
+            changed[str(it.data.get("site_name") or it.source_url)] = (old, new)
+            if not dry_run:
+                it.data = {**it.data, **new}
+                it.save(update_fields=["data", "updated_at"])
+    return changed
 
 
 def load_brief(path: str | Path | None) -> dict:

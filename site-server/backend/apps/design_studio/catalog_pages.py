@@ -15,7 +15,9 @@ LAYOUT_NAMES = {"grid": "شبکه", "hero": "محصولِ ویژه", "price_list
 
 DEFAULTS = {"page_size": "A4", "orientation": "portrait", "bleed": 3.0, "margin": 0.0, "look": "", "colors": None, "heading_font": "", "body_font": "",
             "digits": "fa", "show_prices": True, "show_sku": False, "zero_price_label": "رایگان", "show_logo": True, "page_numbers": True,
-            "title": "", "subtitle": "", "tagline": "", "date_text": ""}
+            "title": "", "subtitle": "", "tagline": "", "date_text": "",
+            # جاگیریِ عکسِ محصول در شبکه/فهرست: «cover» کادر را پر می‌کند (لبه‌ها بریده می‌شود)، «contain» کلِ کالا را بی‌برش نشان می‌دهد (عکسِ بلند/قوطی/اتصال)
+            "image_fit": "cover"}
 
 
 def page_geometry(settings: dict) -> tuple[float, float, float]:
@@ -74,10 +76,12 @@ class Ctx:
     def price(self, p: dict) -> str:
         """قیمتِ محصول را به متنِ نمایشی تبدیل می‌کند؛ اگر نمایشِ قیمت خاموش باشد رشتهٔ خالی.
 
-        ورودی: p؛ خروجی: str.
+        ورودی: p؛ خروجی: str. محصولِ بی‌قیمتِ «استعلام» (``price=None`` + ``price_note``) برچسبِ «استعلام قیمت» را می‌گیرد، نه «رایگان».
         """
         if not self.s.get("show_prices", True):
             return ""
+        if p.get("price") is None and p.get("price_note"):
+            return str(p["price_note"])
         return typeset.price_text(p.get("price"), p.get("currency", "IRT"), self.digits, self.s.get("zero_price_label", "رایگان"))
 
 
@@ -158,7 +162,8 @@ def _product_image(c: Ctx, els: list, id: str, p: dict, x, y, w, h, radius) -> N
     """
     ref = (p.get("images") or [""])[0]
     if ref:
-        els.append(scene.image(id, x, y, w, h, ref, radius=radius, role="product-image", alt=p.get("name", "")))
+        fit = "contain" if c.s.get("image_fit") == "contain" else "cover"            # «contain»: کالای بلند در شبکه بریده نمی‌شود
+        els.append(scene.image(id, x, y, w, h, ref, fit=fit, radius=radius, role="product-image", alt=p.get("name", "")))
     else:
         _placeholder(c, els, id, x, y, w, h, p.get("name", ""), radius if not isinstance(radius, list) else radius[0])
 

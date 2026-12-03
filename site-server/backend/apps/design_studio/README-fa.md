@@ -32,7 +32,7 @@
 | `outline.py` | متن ⇒ منحنی (outline): هر خطِ متن با همان شکل‌دهیِ Pillow + raqm به ماسکِ پرجزئیات تبدیل و به چندضلعیِ دقیق برگردانده می‌شود. |
 | `pdf.py` | نویسندهٔ PDF (بی‌وابستگی؛ فقط zlib + Pillow): صفحهٔ برداری با متنِ منحنی‌شده، عکسِ JPEG، شیب، خونریزی، علامتِ برش، پیوند و نشانک. |
 | `pptx.py` | نویسندهٔ PPTX (بی‌وابستگی؛ فقط zipfile): هر صفحه/اسلاید یک اسلایدِ قابل‌ویرایش — متنِ زنده (راست‌به‌چپ)، شکل، تصویر، یادداشتِ گوینده و پیوند. |
-| `products.py` | محصولاتِ فروشگاه ⇒ «عکسِ لحظه‌ای» (snapshot) برای کاتالوگ و ارائه. |
+| `products.py` | محصولاتِ فروشگاه ⇒ «عکسِ لحظه‌ای» (snapshot) برای کاتالوگ و ارائه. محصولِ «استعلام قیمت» (قیمتِ صفر + یادداشتِ «استعلام»؛ `apps/products/pricing.py`) `price=None` و `price_note="استعلام قیمت"` می‌گیرد: «رایگان» چاپ نمی‌شود و «فهرستِ قیمت» ساخته نمی‌شود. |
 | `render_png.py` | رندرِ صحنه به PNG/JPG با Pillow: شکل، شیب، سایه، تصویر (cover/contain)، متنِ فارسی (raqm)، چرخش و علامتِ برش. |
 | `render_svg.py` | رندرِ صحنه به SVG (خروجیِ فریم‌های UI): خودکفا، با تصویرِ جاسازی‌شده و متنِ منحنی (پیش‌فرض) یا متنِ زنده. |
 | `scene.py` | «صحنه»: قراردادِ مشترکِ هندسه بینِ چیدمان‌ها و همهٔ خروجی‌ها. |
@@ -95,7 +95,7 @@
 
 ## آزمون‌ها
 
-5 فایلِ آزمون: `tests_c21.py`، `tests_docs.py`، `tests_engine.py`، `tests_exports.py`، `tests_fixture_paths.py`.
+6 فایلِ آزمون: `tests_c21.py`، `tests_docs.py`، `tests_engine.py`، `tests_exports.py`، `tests_fixture_paths.py`، `tests_inquiry.py`.
 
 اجرا:
 
@@ -107,6 +107,7 @@ cd backend && ../venv/bin/python -X utf8 manage.py test apps.design_studio --noi
 
 ## اگر خواستید X را عوض کنید ⇐ این فایل‌ها
 
+- **عکسِ بی‌برشِ شبکهٔ کاتالوگ** ⇐ تنظیمِ `image_fit=contain` (catalog_pages.py `_product_image`؛ پیش‌فرض `cover`)
 - **قالبِ صفحهٔ کاتالوگ/اسلاید تازه** ⇐ catalog_pages.py یا deck_slides.py + ثبت در catalog_doc.py / deck_doc.py
 - **نوعِ خروجیِ تازه** ⇐ exports.py + services.run_export + یک نویسندهٔ جدید مثل pdf.py
 - **بلوکِ سایت‌ساز ⇒ طراحیِ UI** ⇐ ui_blocks.py و ui_frames.py

@@ -557,10 +557,49 @@ def _hold_prices(ctx: Ctx, item: PlanItem, doc) -> list[str]:
     return names
 
 
+def apply_inquiry(ctx: Ctx, doc) -> list[int]:
+    """محصول‌های «استعلام قیمت» (قیمتِ صفر + یادداشتِ «استعلام»؛ ``apps.products.pricing``) را در سندِ کاتالوگ/ارائه اصلاح می‌کند تا «رایگان» چاپ نشود.
+
+    قیمتِ منتشرنشده «رایگان» نیست. این تابع روی **نسخهٔ داخلِ سندِ طراحی** کار می‌کند (محصول در فروشگاه دست نمی‌خورد):
+    ``price=None`` + ``price_note="استعلام قیمت"`` برای هر محصولِ استعلامی (قرص/دکمهٔ قیمت «استعلام قیمت» می‌نویسد)؛ صفحهٔ «فهرستِ قیمت»ی که هیچ محصولِ
+    قیمت‌داری ندارد حذف می‌شود؛ خطِ «قیمتِ ثبت‌شده: …» از یادداشتِ گوینده‌ی اسلایدِ محصولِ استعلامی برداشته می‌شود. بی‌تغییر ⇒ دست نمی‌زند
+    (اجرای دوباره بی‌اثر است)؛ تغییر ⇒ ``rev`` بالا می‌رود (ویدیوی منتظرِ اسلایدهای قدیمی با اسلایدهای تازه دوباره ساخته می‌شود).
+    ⇒ شناسهٔ محصول‌های اصلاح‌شده؛ فروشگاهِ بی‌محصولِ استعلامی یا سندِ غیرِ کاتالوگ/ارائه ⇒ []."""
+    from apps.products.pricing import INQUIRY_LABEL
+
+    ids = {int(i) for i in (ctx.f.get("inquiry_ids") or [])}
+    if doc is None or doc.kind not in ("deck", "catalog") or not ids:
+        return []
+    data = copy.deepcopy(doc.data or {})
+    fixed: list[int] = []
+    for p in data.get("products") or []:
+        if int(p.get("id") or 0) in ids and (p.get("price") is not None or p.get("price_note") != INQUIRY_LABEL):
+            p["price"], p["price_note"] = None, INQUIRY_LABEL
+            fixed.append(int(p["id"]))
+    priced = {int(p["id"]) for p in data.get("products") or [] if p.get("price") is not None}
+    changed = bool(fixed)
+    pages = data.get("pages")
+    if isinstance(pages, list):
+        keep = [sp for sp in pages if not (isinstance(sp, dict) and sp.get("type") == "price_list" and not (priced & {int(x) for x in (sp.get("products") or []) if str(x).isdigit()}))]
+        if len(keep) != len(pages) and keep:
+            data["pages"], changed = keep, True
+    slides, ch = _scrub_price_text(data.get("slides") or [], ids)
+    if ch:
+        data["slides"], changed = slides, True
+    if changed:
+        doc.data = data
+        doc.rev += 1
+        doc.save(update_fields=["data", "rev", "updated_at"])
+    return fixed
+
+
 def apply_price_hold(ctx: Ctx, doc) -> list[str]:
-    """نیمهٔ دادهٔ ``_hold_prices``: قیمتِ تأییدنشده را از خودِ سند برمی‌دارد (اگر لازم بود ``rev`` بالا می‌رود). ⇒ نامِ محصول‌های کنارگذاشته‌شده."""
+    """نیمهٔ دادهٔ ``_hold_prices``: قیمتِ تأییدنشده را از خودِ سند برمی‌دارد (اگر لازم بود ``rev`` بالا می‌رود). ⇒ نامِ محصول‌های کنارگذاشته‌شده.
+
+    پیش از آن «استعلام قیمت»ها هم اصلاح می‌شوند (``apply_inquiry``): قیمتِ صفرِ منتشرنشده هرگز «رایگان» چاپ نمی‌شود."""
     from .facts import UNCONFIRMED_PRICE
 
+    apply_inquiry(ctx, doc)
     held = ctx.f.get("price_review") or []
     if doc is None or doc.kind not in ("deck", "catalog") or not held:
         return []
@@ -1008,8 +1047,8 @@ def p_character(ctx: Ctx, item: PlanItem):
 
     _drop_dead(item, "character_job")
     char = S.primary(ctx.store) or BrandCharacter.objects.filter(store=ctx.store).order_by("id").first()
-    if char is None:
-        char = S.create(ctx.store, ctx.owner)
+    if char is None:                                  # نقش از حوزهٔ کارِ فروشگاه (نه همیشه «مربیِ ورزش»): suggest_role
+        char = S.create(ctx.store, ctx.owner, role=S.suggest_role(ctx.store))
     try:
         S.ensure_cover(char, ctx.owner)               # تصویرِ برداریِ فوری (بدونِ GPU) تا گالری خالی نماند
     except Exception as exc:  # noqa: BLE001
@@ -1228,7 +1267,9 @@ def p_line_catalog(ctx: Ctx, item: PlanItem):
     ورودی: ctx, item (``meta.line``). خطا: NeedsYou (طراحی ناموفق).
     """
     line = _line(item)
-    _design(ctx, item, "catalog", f"کاتالوگِ {line['name']} — {ctx.f['name']} (پیش‌نویس)", {"products": line.get("product_ids") or []}, adopt=False)
+    # عکسِ کالای بلند/قوطی در شبکه بریده نشود («contain»)؛ قیمتِ صفرِ منتشرنشده «استعلام قیمت» چاپ می‌شود، نه «رایگان» (design_studio/products.py + apply_inquiry)
+    _design(ctx, item, "catalog", f"کاتالوگِ {line['name']} — {ctx.f['name']} (پیش‌نویس)",
+            {"products": line.get("product_ids") or [], "settings": {"image_fit": "contain"}}, adopt=False)
     item.draft = item.draft or f"کاتالوگِ «{line['name']}» ({lines_mod.stats_text(line)}) در «استودیوی طراحی ⇐ کاتالوگ»؛ خروجی PDF و تصویر."
 
 

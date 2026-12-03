@@ -14,6 +14,7 @@
 | `apps.py` | پیکربندیِ AppConfig این اپ در Django (اپ «products»). |
 | `digital.py` | آیا این محصول خدمتِ دیجیتال است یا کالای فیزیکی؟ |
 | `models.py` | مدل‌های کاتالوگِ محصول: Category، Product (موجودی/قیمت/سود)، ProductVariant، ProductAttribute و ProductImage. |
+| `pricing.py` | «استعلام قیمت»: قیمتِ صفر + یادداشتِ «استعلام» یعنی «قیمت منتشر نشده»، نه «رایگان» (`is_inquiry`، `product_is_inquiry`)؛ کاتالوگ، ارائه، کارتِ پنل و واقعیت‌های برنامهٔ بازاریابی از همین می‌پرسند. |
 | `serializers.py` | سریالایزرهای DRF (تبدیلِ مدل ⇄ JSON و اعتبارسنجی) (اپ «products»). |
 | `urls.py` | مسیرهای URLِ این اپ (به urls اصلی include می‌شود) (اپ «products»). استفاده‌کننده‌ها: config/urls.py. |
 | `views.py` | viewهای HTTP/API این اپ (اپ «products»). |
@@ -45,7 +46,7 @@
 
 ## آزمون‌ها
 
-4 فایلِ آزمون: `tests.py`، `tests_digital_surfaces.py`، `tests_is_digital.py`، `tests_numbers.py`.
+5 فایلِ آزمون: `tests.py`، `tests_digital_surfaces.py`، `tests_is_digital.py`، `tests_numbers.py`، `tests_pricing.py`.
 
 اجرا:
 
@@ -59,6 +60,7 @@ cd backend && ../venv/bin/python -X utf8 manage.py test apps.products --noinput
 
 - **فیلدِ تازهٔ محصول** ⇐ models.py + serializers.py + مهاجرت
 - **قاعدهٔ اعتبارسنجی** ⇐ serializers.py (ProductSerializer.validate)
+- **«رایگان» یا «استعلام» بودنِ قیمتِ صفر** ⇐ pricing.py (و نمایشِ پنل: `frontend/src/features/products/pricing.ts`)
 
 ## قراردادِ مستندسازی
 

@@ -201,12 +201,13 @@ class HsChapter(models.Model):
 
 
 class HsHeading(models.Model):
-    """سرفصلِ چهاررقمیِ HS (۱۲۲۸ سرفصل در HS 2022). نامِ فارسی فقط برای فصل‌های مهم برای صنعتِ ما ترجمه شده است."""
+    """سرفصلِ چهاررقمیِ HS (۱۲۲۸ سرفصل در HS 2022) با نامِ فارسی (ترجمهٔ خلاصه) و کلیدواژه‌های هم‌معنی/نام‌های رایج برای جست‌وجو (مثلاً «اسپرینکلر» برای ۸۴۲۴)."""
 
     code = models.CharField("کدِ چهاررقمی", max_length=4, unique=True)
     chapter = models.ForeignKey(HsChapter, on_delete=models.CASCADE, related_name="headings", verbose_name="فصل")
     name_en = models.CharField("نامِ انگلیسی", max_length=900)
     name_fa = models.CharField("نامِ فارسی", max_length=900, blank=True)
+    keywords_fa = models.CharField("کلیدواژه‌های هم‌معنی (برای جست‌وجو؛ با «،» جدا کنید)", max_length=600, blank=True)
 
     class Meta:
         """ترتیبِ کد."""

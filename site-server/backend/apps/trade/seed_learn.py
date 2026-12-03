@@ -6,9 +6,11 @@
 """
 from __future__ import annotations
 
+import copy
 import datetime as dt
 import random
 
+from . import learn_extra
 from .learn_glossary import GLOSSARY
 from .learn_help import HELP
 from .learn_mod_a import MODULES_A
@@ -25,7 +27,7 @@ COURSE_SUMMARY = (
     "هر چیزی که مدام عوض می‌شود با منبع و تاریخِ آخرین بررسی نوشته شده است."
 )
 COURSE_LEVEL = "از تازه‌کار تا حرفه‌ای"
-CONTENT_VERSION = 2
+CONTENT_VERSION = 3
 #: نمکِ ثابتِ درهم‌ریختنِ گزینه‌ها (تغییرش جای گزینهٔ درستِ همهٔ پرسش‌ها را عوض می‌کند)
 SHUFFLE_SALT = "trade-quiz-1"
 
@@ -43,8 +45,64 @@ def shuffle_options(module_key: str, number: int, options: list, correct: int) -
 
 
 def all_modules() -> list[dict]:
-    """همهٔ فصل‌ها به ترتیب (۱۴ فصل)."""
-    return [*MODULES_A, *MODULES_B, *MODULES_C, *MODULES_D]
+    """همهٔ فصل‌ها به ترتیب (۱۴ فصل) با تکمیل‌های `learn_extra`: درس‌های تازه، بخش‌های افزوده به درس‌های کم‌عمق و پرسش‌های تازهٔ آزمون.
+
+    روی یک کپی کار می‌کند تا ماژول‌های پایه دست‌نخورده بمانند و فراخوانیِ دوباره همان نتیجه را بدهد.
+    """
+    mods = copy.deepcopy([*MODULES_A, *MODULES_B, *MODULES_C, *MODULES_D])
+    for m in mods:
+        lessons = []
+        for ls in m["lessons"]:
+            key = ls["key"]
+            if key in learn_extra.APPEND_BODY:
+                ls["body"] = ls["body"].rstrip() + learn_extra.APPEND_BODY[key]
+            if key in learn_extra.APPEND_POINTS:
+                ls["key_points"] = [*ls.get("key_points", []), *learn_extra.APPEND_POINTS[key]]
+            lessons.append(ls)
+            lessons.extend(copy.deepcopy(learn_extra.NEW_AFTER.get(key, [])))
+        m["lessons"] = lessons
+        if m.get("quiz") and m["key"] in learn_extra.QUIZ_EXTRA:
+            m["quiz"]["questions"] = [*m["quiz"]["questions"], *copy.deepcopy(learn_extra.QUIZ_EXTRA[m["key"]])]
+    return mods
+
+
+def apply_extra_to_existing(get) -> dict:
+    """تکمیل‌های `learn_extra` را به دیتابیسِ موجود می‌رساند (مهاجرتِ ۰۰۰۶): بخش‌های افزوده را به انتهای بدنهٔ درس‌های موجود می‌چسباند، نکته‌های کلیدیِ تازه را
+    اضافه می‌کند، ترتیبِ درس‌ها را با چینشِ نهایی هم‌خوان می‌کند و نسخهٔ دوره را بالا می‌برد.
+
+    «افزودن» است نه بازنویسی: اگر متنِ افزوده پیش‌تر در بدنه باشد (نصبِ تازه یا اجرای دوباره) کاری نمی‌کند و ویرایش‌های ادمین حفظ می‌شود.
+    خروجی: {appended, points, reordered}.
+    """
+    Lesson, Course = get("Lesson"), get("Course")
+    made = {"appended": 0, "points": 0, "reordered": 0}
+    for key, text in learn_extra.APPEND_BODY.items():
+        ls = Lesson.objects.filter(key=key).first()
+        if ls is None:
+            continue
+        changed = False
+        if text.strip() not in ls.body:
+            ls.body, changed = ls.body.rstrip() + text, True
+            made["appended"] += 1
+        have = list(ls.key_points or [])
+        extra = [p for p in learn_extra.APPEND_POINTS.get(key, []) if p not in have]
+        if extra:
+            ls.key_points, changed = [*have, *extra], True
+            made["points"] += len(extra)
+        if changed:
+            ls.save()
+    for m in all_modules():
+        for i, ls in enumerate(m["lessons"], start=1):
+            made["reordered"] += Lesson.objects.filter(key=ls["key"]).exclude(order=i).update(order=i)
+    Course.objects.filter(key=COURSE_KEY).update(version=CONTENT_VERSION)
+    return made
+
+
+def upgrade_content(get) -> dict:
+    """همهٔ تکمیل‌های محتوایی (درس و پرسشِ تازه، واژه‌های تازه، بخش‌های افزوده) را روی دیتابیسِ موجود اعمال می‌کند؛ دوباره‌اجراپذیر. خروجی: شمارش‌ها."""
+    out = {"course": seed_course(get)}
+    out["glossary"] = seed_glossary(get)
+    out["extra"] = apply_extra_to_existing(get)
+    return out
 
 
 def seed_course(get, refresh: bool = False) -> dict:
@@ -101,7 +159,7 @@ def seed_glossary(get, refresh: bool = False) -> int:
     """واژه‌نامه را می‌سازد؛ برمی‌گرداند تعدادِ تازه‌ساخته‌شده."""
     G = get("GlossaryTerm")
     n = 0
-    for key, fa, en, abbr, cat, definition, example, see in [*GLOSSARY, *GLOSSARY_D]:
+    for key, fa, en, abbr, cat, definition, example, see in [*GLOSSARY, *GLOSSARY_D, *learn_extra.GLOSSARY_E]:
         defaults = {"term_fa": fa, "term_en": en, "abbreviation": abbr, "category": cat, "definition_fa": definition, "example_fa": example, "see_also": list(see)}
         obj, created = G.objects.get_or_create(key=key, defaults=defaults)
         n += int(created)

@@ -9,8 +9,7 @@ import datetime as dt
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import Q
-from django.http import HttpResponse
+from django.http import FileResponse, HttpResponse, QueryDict
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
@@ -20,7 +19,7 @@ from rest_framework.views import APIView
 
 from apps.stores import access
 
-from . import alerts as alerts_mod, calc, docs_pdf, params, rates, reports, services, stages as st
+from . import alerts as alerts_mod, calc, docs_pdf, params, rates, reports, services, stages as st, textnorm
 from .models_core import (
     AlertAck, CommitmentSettlement, ComplianceItem, CostEstimate, CurrencyCommitment, Deal, DealDocument, DealLine, DealTask, ExchangeRate,
     GeneratedDocument, LcDocument, LetterOfCredit, MarketStudy, Party, PartyNote, Payment, Shipment, ShipmentContainer, ShipmentMilestone,
@@ -82,9 +81,9 @@ class SettingsView(StoreView):
     """GET/PATCH `settings/`: مشخصاتِ شرکت برای اسناد، پیش‌فرض‌ها، سررسیدِ کارتِ بازرگانی و تنظیمِ دریافتِ نرخ."""
 
     def get(self, request, store_id):
-        """تنظیماتِ جاری (اگر نبود با مقدارِ خالی ساخته می‌شود)."""
+        """تنظیماتِ جاری. اگر هنوز ثبت نشده، مقدارهای پیش‌فرضِ خالی برمی‌گردد و چیزی در دیتابیس نوشته نمی‌شود (GET نباید بنویسد)؛ ردیف با اولین PATCH ساخته می‌شود."""
         store = self.store(request, store_id)
-        return Response(SettingsSer(params.get_settings(store)).data)
+        return Response(SettingsSer(params.peek_settings(store)).data)
 
     def patch(self, request, store_id):
         """ویرایشِ بخشی از تنظیمات."""
@@ -157,10 +156,7 @@ class CrudList(StoreView):
                 qs = qs.filter(**{lookup: v})
         q = (request.query_params.get("q") or "").strip()
         if q and self.search:
-            cond = Q()
-            for f in self.search:
-                cond |= Q(**{f"{f}__icontains": q})
-            qs = qs.filter(cond)
+            qs = textnorm.filter_queryset(qs, self.search, q)  # جست‌وجوی فارسیِ نرمال‌شده (ی/ک عربی، کسره، ZWNJ ...)
         if self.ordering:
             qs = qs.order_by(*self.ordering)
         return self.page(request, qs, self.serializer, store)
@@ -184,6 +180,8 @@ class CrudDetail(StoreView):
     model = None
     serializer = None
     allow_delete = True
+    #: اگر درست باشد، ردیفی که جای دیگر به آن ارجاع شده حذف نمی‌شود (۴۰۹) و کاربر به «غیرفعال‌کردن» راهنمایی می‌شود
+    protect_in_use = False
 
     def obj(self, store, pk, **kw):
         """ردیف را از همین فروشگاه می‌گیرد (۴۰۴ اگر نبود)."""
@@ -212,7 +210,13 @@ class CrudDetail(StoreView):
         store = self.store(request, store_id)
         if not self.allow_delete:
             return fail("حذفِ این مورد مجاز نیست.", "no_delete", 405)
-        self.obj(store, pk, **kw).delete()
+        o = self.obj(store, pk, **kw)
+        if self.protect_in_use:
+            used = services.delete_blockers(o)
+            if used:
+                return fail("این مورد در " + "، ".join(f"{n} {label}" for label, n in used) + " به‌کار رفته و حذفش آن‌ها را بی‌ارجاع می‌کند؛ به‌جای حذف، آن را غیرفعال کنید (is_active=false).",
+                            "in_use", 409, {"used_in": [{"label": label, "count": n} for label, n in used]})
+        o.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -229,6 +233,7 @@ class PartyView(CrudDetail):
     """یک طرفِ معامله: خواندن، ویرایش، حذف — GET/PATCH/DELETE `parties/<pk>/`."""
 
     model, serializer = Party, PartySer
+    protect_in_use = True
 
 
 class PartyNotesView(StoreView):
@@ -313,6 +318,7 @@ class ProductView(CrudDetail):
     """یک کالای تجاری: خواندن، ویرایش، حذف — GET/PATCH/DELETE `products/<pk>/`."""
 
     model, serializer = TradeProduct, ProductSer
+    protect_in_use = True
 
 
 # ------------------------------------------------------------------ پرونده
@@ -579,10 +585,37 @@ class DealDocumentView(StoreView):
         return Response(DocumentSer(d).data)
 
     def delete(self, request, store_id, pk, did):
-        """حذف."""
+        """حذف (فایلِ آپلودشده هم از دیسک پاک می‌شود)."""
         store = self.store(request, store_id)
         get_object_or_404(DealDocument, pk=did, deal=get_deal(store, pk)).delete()
         return Response(status=204)
+
+
+class DealDocumentDownloadView(StoreView):
+    """GET `deals/<pk>/documents/<did>/download/`: دانلودِ فایلِ آپلودشدهٔ سند؛ فقط برای اعضای مجازِ همین فروشگاه (احرازِ هویت لازم است).
+
+    فایل‌ها در پوشهٔ خصوصیِ `NM_DATA_DIR/trade_private` با نامِ تصادفی نگه داشته می‌شوند و از `/media/` در دسترس نیستند.
+    پیش‌فرض دانلود (attachment) است؛ `?inline=1` فقط برای PDF و تصویر نمایش درون‌صفحه‌ای می‌دهد.
+    """
+
+    INLINE_OK = (".pdf", ".png", ".jpg", ".jpeg")
+
+    def get(self, request, store_id, pk, did):
+        """فایل را با نامِ اصلیِ آپلود برمی‌گرداند (۴۰۴ اگر سند فایل ندارد)."""
+        import mimetypes
+        import os
+
+        store = self.store(request, store_id)
+        d = get_object_or_404(DealDocument, pk=did, deal=get_deal(store, pk))
+        if not d.file or not d.file.storage.exists(d.file.name):
+            return fail("برای این سند فایلی بارگذاری نشده است.", "no_file", 404)
+        name = d.original_name or os.path.basename(d.file.name)
+        ext = os.path.splitext(name)[1].lower()
+        inline = bool(request.query_params.get("inline")) and ext in self.INLINE_OK
+        r = FileResponse(d.file.open("rb"), as_attachment=not inline, filename=name, content_type=mimetypes.guess_type(name)[0] or "application/octet-stream")
+        r["X-Content-Type-Options"] = "nosniff"
+        r["Cache-Control"] = "private, no-store"
+        return r
 
 
 class ComplianceView(StoreView):
@@ -1056,6 +1089,7 @@ class CalcView(StoreView):
     """POST `calc/<name>/`: landed-cost | export-price | incoterm-convert | container | lc-dates | currency | market-score. ورودی JSON، خروجی با مبلغ‌های رشته‌ای.
 
     پارامترهای مقرراتی که در ورودی نباشند از تنظیماتِ فروشگاه/RegParam پر می‌شوند و در `defaults_used` گزارش می‌شوند.
+    ورودیِ بدشکل (رشته به‌جای فهرست، عددِ بسیار بزرگ، درصدِ منفی، بدنهٔ غیرِ شیء) همیشه ۴۰۰ با پیامِ فارسی می‌دهد، نه ۵۰۰.
     """
 
     def post(self, request, store_id, name):
@@ -1063,57 +1097,66 @@ class CalcView(StoreView):
 
         محاسبه چیزی را عوض نمی‌کند؛ پس بیننده هم می‌تواند حساب کند (دسترسیِ خواندن). فقط «ذخیرهٔ برآورد» دسترسیِ نوشتن می‌خواهد.
         """
-        body = dict(request.data) if not hasattr(request.data, "dict") else request.data.dict()
+        data = request.data
+        if not isinstance(data, (dict, QueryDict)):
+            store = access.get_store(request.user, store_id, access.TRADE, write=False)  # ابتدا دسترسی، بعد خطای بدنه
+            raise calc.CalcError("بدنهٔ درخواست باید یک شیءِ JSON (کلید و مقدار) باشد.")
+        body = data.dict() if isinstance(data, QueryDict) else dict(data)
         store = access.get_store(request.user, store_id, access.TRADE, write=bool(body.get("save") or body.get("save_title")))
         used: dict = {}
+        out = self._run(store, name, body, used)
+        if out is None:
+            return fail("ماشین‌حسابِ ناشناخته.", "unknown_calc", 404)
+        result, kind = out
+        if used:
+            result["defaults_used"] = used
+        if kind and (body.get("save") or body.get("save_title")):
+            deal = Deal.objects.filter(pk=body.get("deal"), store=store).first() if str(body.get("deal") or "").isdigit() else None
+            est = CostEstimate.objects.create(store=store, deal=deal, kind=kind, title=str(body.get("save_title") or f"برآورد {timezone.localdate()}")[:200],
+                                              inputs=calc.jsonable(body), result=calc.jsonable(result), created_by=request.user)
+            result["estimate_id"] = est.pk
+        return Response(calc.jsonable(result))
+
+    @calc.guarded
+    def _run(self, store, name: str, body: dict, used: dict):
+        """ماشین‌حسابِ `name` را اجرا می‌کند؛ خروجی (نتیجه، نوعِ برآوردِ قابلِ ذخیره یا None) یا None برای نامِ ناشناخته.
+
+        با `calc.guarded` پوشانده شده تا هر خطای ساختاریِ ورودی (حتی در لایهٔ چسباندنِ پیش‌فرض‌ها) به CalcErrorِ فارسی (۴۰۰) تبدیل شود.
+        """
         if name == "landed-cost":
             self._fill_landed(store, body, used)
-            result = calc.landed_cost(body)
-            kind = "landed"
-        elif name == "export-price":
+            return calc.landed_cost(body), "landed"
+        if name == "export-price":
             self._fill_export(store, body, used)
-            result = calc.export_price(body)
-            kind = "export"
-        elif name == "incoterm-convert":
-            result = calc.convert_incoterm(body.get("from_term"), body.get("to_term"), body.get("price"), body.get("costs"), body.get("insurance_rate_pct"))
-            kind = "convert"
-        elif name == "container":
-            types = [{"code": c.code, "name": c.name_fa, "volume_cbm": c.volume_cbm, "max_payload_kg": c.max_payload_kg}
-                     for c in ContainerType.objects.all()]
-            if body.get("containers"):
-                types = [t for t in types if t["code"] in body["containers"]]
-            result = calc.container_fit(body.get("volume_cbm"), body.get("weight_kg"), types, body.get("efficiency_pct") or 85)
-            kind = None
-        elif name == "lc-dates":
+            return calc.export_price(body), "export"
+        if name == "incoterm-convert":
+            return calc.convert_incoterm(body.get("from_term"), body.get("to_term"), body.get("price"), body.get("costs"), body.get("insurance_rate_pct")), "convert"
+        if name == "container":
+            types = [{"code": c.code, "name": c.name_fa, "volume_cbm": c.volume_cbm, "max_payload_kg": c.max_payload_kg} for c in ContainerType.objects.all()]
+            wanted = body.get("containers")
+            if wanted:
+                if not isinstance(wanted, list):
+                    raise calc.CalcError("«containers» باید فهرستی از کدِ کانتینرها باشد.")
+                types = [t for t in types if t["code"] in wanted]
+            return calc.container_fit(body.get("volume_cbm"), body.get("weight_kg"), types, body.get("efficiency_pct") or 85), None
+        if name == "lc-dates":
             def _d(k):
                 """تاریخِ ISO یا None."""
                 try:
                     return dt.date.fromisoformat(str(body[k])) if body.get(k) else None
                 except ValueError:
                     raise calc.CalcError("تاریخ‌ها باید به شکلِ YYYY-MM-DD باشند.")
-            result = calc.lc_check(body.get("amount") or 0, body.get("lc_amount") or 0, body.get("tolerance_pct") or 0, _d("shipment_date"), _d("latest_shipment_date"),
-                                   _d("expiry_date"), int(body.get("presentation_days") or 21))
-            kind = None
-        elif name == "currency":
+            return calc.lc_check(body.get("amount") or 0, body.get("lc_amount") or 0, body.get("tolerance_pct") or 0, _d("shipment_date"), _d("latest_shipment_date"),
+                                 _d("expiry_date"), calc.whole_days(body.get("presentation_days"), 21, "مهلتِ ارائهٔ اسناد (روز)")), None
+        if name == "currency":
             fr = body.get("from_rate") or services.rate_value(store, str(body.get("from") or "IRR"))
             to = body.get("to_rate") or services.rate_value(store, str(body.get("to") or "IRR"))
             if fr is None or to is None:
                 raise services.TradeError("برای این ارز نرخی ثبت نشده؛ نرخ را وارد کنید یا در بخشِ نرخ‌ها ثبت کنید.", "no_rate")
-            result = calc.convert_currency(body.get("amount"), fr, to)
-            kind = None
-        elif name == "market-score":
-            result = calc.market_score(body.get("scores") or {}, body.get("weights"))
-            kind = None
-        else:
-            return fail("ماشین‌حسابِ ناشناخته.", "unknown_calc", 404)
-        if used:
-            result["defaults_used"] = used
-        if kind and (body.get("save") or body.get("save_title")):
-            deal = Deal.objects.filter(pk=body.get("deal"), store=store).first() if body.get("deal") else None
-            est = CostEstimate.objects.create(store=store, deal=deal, kind=kind, title=str(body.get("save_title") or f"برآورد {timezone.localdate()}")[:200],
-                                              inputs=calc.jsonable(body), result=calc.jsonable(result), created_by=request.user)
-            result["estimate_id"] = est.pk
-        return Response(calc.jsonable(result))
+            return calc.convert_currency(body.get("amount"), fr, to), None
+        if name == "market-score":
+            return calc.market_score(body.get("scores") or {}, body.get("weights")), None
+        return None
 
     def _fill_landed(self, store, body: dict, used: dict) -> None:
         """پیش‌فرض‌ها: نرخِ ارز از جدولِ نرخ‌ها، ارزش‌افزوده از تنظیمات/RegParam، حقوقِ سطر از تعرفه‌های ثبت‌شده؛ و بازپخشِ ورودیِ خام به لایهٔ محاسبه."""
@@ -1128,9 +1171,9 @@ class CalcView(StoreView):
             if v is not None:
                 body["vat_pct"] = str(v)
                 used["vat_pct"] = {"store": "تنظیماتِ فروشگاه", "regparam": "پارامترِ مقرراتی (بررسی کنید)"}.get(src, src)
-        for ln in body.get("lines") or []:
+        for ln in calc.as_dict_list(body.get("lines"), "سطرهای کالا"):
             if ln.get("hs_code") and "customs_duty_pct" not in ln and "commercial_profit_pct" not in ln:
-                t = services.lookup_tariff(store, ln["hs_code"])
+                t = services.lookup_tariff(store, str(ln["hs_code"]))
                 if t:
                     ln["customs_duty_pct"], ln["commercial_profit_pct"] = str(t.customs_duty_pct), str(t.commercial_profit_pct)
                     used.setdefault("tariffs", []).append({"hs": ln["hs_code"], "prefix": t.hs_prefix, "last_checked": t.last_checked, "confidence": t.confidence})

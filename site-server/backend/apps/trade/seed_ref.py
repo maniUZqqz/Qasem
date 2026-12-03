@@ -263,17 +263,27 @@ def seed_params(get, refresh: bool = False) -> int:
     return n
 
 
+def read_pairs(filename: str) -> dict[str, str]:
+    """فایلِ `کد|متن` از `seed_data/` را می‌خواند (خط‌های خالی و «#» نادیده)؛ خروجی: دیکشنریِ کد ⇐ متن."""
+    out: dict[str, str] = {}
+    for line in (DATA / filename).read_text(encoding="utf-8").splitlines():
+        if line and not line.startswith("#") and "|" in line:
+            code, text = line.split("|", 1)
+            out[code.strip()] = text.strip()
+    return out
+
+
 def seed_hs(get, refresh: bool = False) -> dict:
-    """بخش‌ها، فصل‌ها و سرفصل‌های چهاررقمیِ HS 2022 را از `seed_data/hs2022_en.json` می‌سازد و نامِ فارسی را از `seed_data/hs_headings_fa.txt` و `SECTIONS_FA/CHAPTERS_FA` می‌گذارد."""
+    """بخش‌ها، فصل‌ها و سرفصل‌های چهاررقمیِ HS 2022 را از `seed_data/hs2022_en.json` می‌سازد و نامِ فارسی را از `seed_data/hs_headings_fa.txt` + `hs_headings_fa2.txt`، کلیدواژه‌ها را از `hs_keywords_fa.txt` و نامِ بخش/فصل را از `SECTIONS_FA/CHAPTERS_FA` می‌گذارد."""
     from .seed_hs_fa import CHAPTERS_FA, SECTIONS_FA
 
     S, Ch, H = get("HsSection"), get("HsChapter"), get("HsHeading")
     raw = json.loads((DATA / "hs2022_en.json").read_text(encoding="utf-8"))
-    fa_h = {}
-    for line in (DATA / "hs_headings_fa.txt").read_text(encoding="utf-8").splitlines():
-        if line and not line.startswith("#") and "|" in line:
-            code, name = line.split("|", 1)
-            fa_h[code.strip()] = name.strip()
+    fa_h = read_pairs("hs_headings_fa.txt")
+    fa_h.update({k: v for k, v in read_pairs("hs_headings_fa2.txt").items() if k not in fa_h})
+    # مهاجرتِ ۰۰۰۲ با مدلِ تاریخیِ پیش از افزودنِ keywords_fa اجرا می‌شود؛ کلیدواژه‌ها را مهاجرتِ ۰۰۰۵ می‌گذارد
+    kw_h = read_pairs("hs_keywords_fa.txt") if any(f.name == "keywords_fa" for f in H._meta.get_fields()) else {}
+    extra = (lambda code: {"keywords_fa": kw_h.get(code, "")}) if kw_h else (lambda code: {})
     made = {"sections": 0, "chapters": 0, "headings": 0}
     secs = {}
     for i, s in enumerate(raw["sections"]):
@@ -299,9 +309,9 @@ def seed_hs(get, refresh: bool = False) -> dict:
             continue
         if code in existing:
             if refresh:
-                H.objects.filter(code=code).update(name_en=name, name_fa=fa_h.get(code, ""))
+                H.objects.filter(code=code).update(name_en=name, name_fa=fa_h.get(code, ""), **extra(code))
             continue
-        bulk.append(H(code=code, chapter=chs[code[:2]], name_en=name, name_fa=fa_h.get(code, "")))
+        bulk.append(H(code=code, chapter=chs[code[:2]], name_en=name, name_fa=fa_h.get(code, ""), **extra(code)))
     H.objects.bulk_create(bulk, batch_size=500)
     made["headings"] = len(bulk)
     return made

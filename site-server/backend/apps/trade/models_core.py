@@ -10,11 +10,18 @@ DealTask، DealDocument، DealEvent)، اسنادِ تولیدشده (GeneratedD
 """
 from __future__ import annotations
 
+import os
+import uuid
 from decimal import Decimal
+from pathlib import Path
 
 from django.conf import settings
+from django.core.files.storage import FileSystemStorage
 from django.db import models
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 from django.utils import timezone
+from django.utils.deconstruct import deconstructible
 
 from apps.common.models import TimeStampedModel
 
@@ -34,6 +41,36 @@ DOC_STATUSES = [("missing", "ندارم"), ("requested", "درخواست شد"),
 DOC_OK = ("received", "verified", "not_needed")
 FX_SUPPLIES = [("exchange_center", "مرکز مبادلهٔ ارز و طلا"), ("nima", "سامانهٔ نیما / بازارِ ثانویه"), ("exchange_house", "صرافی مجاز"), ("own_fx", "ارزِ خودِ شرکت (حسابِ ارزی)"),
                ("export_proceeds", "ارزِ حاصل از صادرات (رفعِ تعهد)"), ("barter", "تهاتر / بدونِ انتقالِ ارز"), ("other", "سایر / نامشخص")]
+
+
+@deconstructible
+class PrivateTradeStorage(FileSystemStorage):
+    """مخزنِ خصوصیِ فایل‌های بخشِ تجارت (قراردادها، فاکتورها، کپیِ L/C، مشخصاتِ بانکی).
+
+    فایل‌ها زیرِ `<NM_DATA_DIR>/trade_private/` می‌مانند، نه زیرِ MEDIA_ROOT؛ پس از `/media/…` قابلِ دانلود نیستند و در مخزنِ GitHub هم نمی‌روند
+    (پوشهٔ data/ کنار گذاشته می‌شود). تنها راهِ دانلود API احرازشده است: `deals/<id>/documents/<id>/download/`. `url()` عمداً خالی است.
+    """
+
+    @property
+    def base_location(self) -> str:
+        """ریشهٔ خصوصی؛ هر بار از تنظیمات خوانده می‌شود تا آزمون‌ها بتوانند NM_DATA_DIR را عوض کنند."""
+        return str(Path(settings.NM_DATA_DIR) / "trade_private")
+
+    @property
+    def location(self) -> str:
+        """مسیرِ مطلقِ ریشهٔ خصوصی."""
+        return os.path.abspath(self.base_location)
+
+    def url(self, name):
+        """نشانیِ عمومی ندارد (رشتهٔ خالی)؛ فایل فقط از راهِ API احرازشده داده می‌شود."""
+        return ""
+
+
+def trade_doc_path(instance, filename: str) -> str:
+    """مسیرِ ذخیرهٔ فایلِ سند: سال/ماه/<uuid>.<پسوند>؛ نامِ اصلی در مسیر نمی‌آید تا حدس‌زدنی نباشد (نامِ اصلی در `original_name` ثبت می‌شود)."""
+    ext = os.path.splitext(filename or "")[1].lower()
+    ext = ext if ext[1:].isalnum() and len(ext) <= 8 else ""
+    return f"{timezone.now():%Y/%m}/{uuid.uuid4().hex}{ext}"
 
 
 class TradeSettings(TimeStampedModel):
@@ -353,7 +390,8 @@ class DealDocument(models.Model):
     number = models.CharField("شماره", max_length=80, blank=True)
     issued_on = models.DateField("تاریخِ صدور", null=True, blank=True)
     expires_on = models.DateField("تاریخِ انقضا", null=True, blank=True)
-    file = models.FileField("فایل", upload_to="trade/docs/%Y/%m/", null=True, blank=True)
+    file = models.FileField("فایل", upload_to=trade_doc_path, storage=PrivateTradeStorage(), null=True, blank=True)
+    original_name = models.CharField("نامِ اصلیِ فایلِ آپلودشده", max_length=200, blank=True)
     note = models.CharField("یادداشت", max_length=300, blank=True)
     help_key = models.CharField("کلیدِ راهنما", max_length=60, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -365,6 +403,16 @@ class DealDocument(models.Model):
         verbose_name_plural = "سندهای پرونده"
         ordering = ["stage_key", "id"]
         constraints = [models.UniqueConstraint(fields=["deal", "key"], name="trade_doc_key_uniq")]
+
+
+@receiver(post_delete, sender=DealDocument)
+def drop_document_file(sender, instance, **kwargs):
+    """با حذفِ سند (یا پرونده‌ای که سند را دارد) فایلِ خصوصیِ آن هم از دیسک پاک می‌شود تا فایلِ یتیم نماند."""
+    if instance.file:
+        try:
+            instance.file.storage.delete(instance.file.name)
+        except OSError:
+            pass
 
 
 class DealEvent(models.Model):

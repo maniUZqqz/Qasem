@@ -22,11 +22,18 @@ def get_num(key: str) -> Decimal | None:
 
 
 def get_settings(store):
-    """تنظیماتِ تجارتِ فروشگاه را برمی‌گرداند؛ اگر نبود می‌سازد (با پیش‌فرض‌های خالی)."""
+    """تنظیماتِ تجارتِ فروشگاه را برمی‌گرداند؛ اگر نبود می‌سازد (با پیش‌فرض‌های خالی). فقط در مسیرهای «نوشتن» (PATCH، ساختِ پرونده/سند) به‌کار می‌رود."""
     from .models_core import TradeSettings
 
     obj, _ = TradeSettings.objects.get_or_create(store=store)
     return obj
+
+
+def peek_settings(store):
+    """تنظیماتِ تجارتِ فروشگاه برای «خواندن»: اگر ردیفی ثبت نشده، یک نمونهٔ ذخیره‌نشده با پیش‌فرض‌ها برمی‌گرداند و چیزی در دیتابیس نمی‌نویسد (GET نباید بنویسد)."""
+    from .models_core import TradeSettings
+
+    return TradeSettings.objects.filter(store=store).first() or TradeSettings(store=store)
 
 
 def vat_pct(store) -> tuple[Decimal | None, str]:
@@ -34,7 +41,7 @@ def vat_pct(store) -> tuple[Decimal | None, str]:
 
     خروجی: (نرخ یا None، منبع: 'store' | 'regparam' | 'missing').
     """
-    s = get_settings(store)
+    s = peek_settings(store)
     if s.vat_pct is not None:
         return s.vat_pct, "store"
     n = get_num("vat_rate_import")

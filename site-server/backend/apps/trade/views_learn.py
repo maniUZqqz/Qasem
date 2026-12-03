@@ -12,7 +12,7 @@ from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import calc, services, stages as st
+from . import calc, services, stages as st, textnorm
 from .models_core import Deal, GeneratedDocument, Party, Payment, Shipment, TradeProduct
 from .models_learn import Course, GlossaryTerm, HelpTopic, Lesson, LessonProgress, Module, Quiz, QuizAttempt
 from .models_ref import ContainerType, Country, Currency, HsChapter, HsHeading, HsSection, Incoterm, RegParam
@@ -28,9 +28,9 @@ class RefView(APIView):
         """فهرستِ مرجعِ خواسته‌شده (کوچک و بدونِ صفحه‌بندی)."""
         if name == "countries":
             qs = Country.objects.filter(is_active=True)
-            if request.query_params.get("q"):
-                q = request.query_params["q"]
-                qs = qs.filter(Q(name_fa__icontains=q) | Q(name_en__icontains=q) | Q(iso2__iexact=q) | Q(iso3__iexact=q))
+            q = (request.query_params.get("q") or "").strip()
+            if q:  # نامِ فارسی/انگلیسیِ نرمال‌شده، یا کدِ دقیقِ iso2/iso3
+                qs = qs.filter(Q(pk__in=textnorm.matching_ids(qs, ("name_fa", "name_en"), q)) | Q(iso2__iexact=q) | Q(iso3__iexact=q))
             return Response(CountrySer(qs, many=True).data)
         if name == "currencies":
             return Response(CurrencySer(Currency.objects.filter(is_active=True), many=True).data)
@@ -154,8 +154,8 @@ class GlossaryView(APIView):
         """فهرستِ واژه‌ها؛ جست‌وجو در فارسی/انگلیسی/مخفف/تعریف."""
         qs = GlossaryTerm.objects.all()
         q = (request.query_params.get("q") or "").strip()
-        if q:
-            qs = qs.filter(Q(term_fa__icontains=q) | Q(term_en__icontains=q) | Q(abbreviation__icontains=q) | Q(definition_fa__icontains=q))
+        if q:  # جست‌وجوی فارسیِ نرمال‌شده (کسره، ی/ک عربی، نیم‌فاصله ...)
+            qs = textnorm.filter_queryset(qs, ("term_fa", "term_en", "abbreviation", "definition_fa"), q)
         if request.query_params.get("category"):
             qs = qs.filter(category=request.query_params["category"])
         cats = sorted(set(GlossaryTerm.objects.values_list("category", flat=True)))
@@ -222,10 +222,14 @@ class LearnSearchView(APIView):
         if len(q) < 2:
             return Response({"results": []})
         out = []
-        for l in Lesson.objects.filter(Q(title_fa__icontains=q) | Q(body__icontains=q))[:15]:
-            out.append({"type": "lesson", "key": l.key, "title": l.title_fa})
-        for g in GlossaryTerm.objects.filter(Q(term_fa__icontains=q) | Q(term_en__icontains=q) | Q(abbreviation__icontains=q) | Q(definition_fa__icontains=q))[:15]:
+        # جست‌وجوی نرمال‌شده؛ درسی که عنوانش می‌خواند پیش از درسی می‌آید که فقط متنش می‌خواند
+        titled = textnorm.matching_ids(Lesson.objects.all(), ("title_fa",), q, 15)
+        in_body = [i for i in textnorm.matching_ids(Lesson.objects.all(), ("title_fa", "body"), q, 15) if i not in titled]
+        by_id = {l.pk: l for l in Lesson.objects.filter(pk__in=[*titled, *in_body])}
+        for pk in [*titled, *in_body][:15]:
+            out.append({"type": "lesson", "key": by_id[pk].key, "title": by_id[pk].title_fa})
+        for g in textnorm.filter_queryset(GlossaryTerm.objects.all(), ("term_fa", "term_en", "abbreviation", "definition_fa"), q)[:15]:
             out.append({"type": "glossary", "key": g.key, "title": f"{g.term_fa} / {g.term_en}" if g.term_en else g.term_fa})
-        for h in HelpTopic.objects.filter(Q(title_fa__icontains=q) | Q(what_fa__icontains=q))[:10]:
+        for h in textnorm.filter_queryset(HelpTopic.objects.all(), ("title_fa", "what_fa"), q)[:10]:
             out.append({"type": "help", "key": h.key, "title": h.title_fa})
         return Response({"results": out})

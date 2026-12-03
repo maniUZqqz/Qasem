@@ -157,14 +157,32 @@ class Page:
         self.ops.append(" ".join(parts) + f" {x:.2f} {self._y(y + h):.2f} {w:.2f} {h:.2f} re {op}")
 
     def wrap(self, s: str, size: float, max_w: float, bold: bool = False) -> list[str]:
-        """متن را به خط‌هایی که از `max_w` پهن‌تر نشوند می‌شکند (شکستن در فاصله؛ کلمهٔ خیلی بلند می‌ماند)."""
+        """متن را به خط‌هایی که از `max_w` پهن‌تر نشوند می‌شکند: شکستن در فاصله، و کلمه‌ای که تنهایی از `max_w` پهن‌تر است نویسه‌به‌نویسه بریده می‌شود
+        (تا از سلول بیرون نزند و چیزی بریده/گم نشود)."""
         font = self.pdf.bold if bold else self.pdf.regular
+
+        def too_wide(t: str) -> bool:
+            """آیا متن از پهنای مجاز بیشتر است؟"""
+            return font.width(shape(t), size) > max_w
+
         lines: list[str] = []
         for para in str(s or "").split("\n"):
             cur = ""
             for word in para.split(" "):
+                if too_wide(word):  # کلمهٔ بلند: اول خطِ جاری را ببند، بعد کلمه را تکه‌تکه کن
+                    if cur:
+                        lines.append(cur)
+                    piece = ""
+                    for ch in word:
+                        if piece and too_wide(piece + ch):
+                            lines.append(piece)
+                            piece = ch
+                        else:
+                            piece += ch
+                    cur = piece
+                    continue
                 trial = f"{cur} {word}".strip()
-                if cur and font.width(shape(trial), size) > max_w:
+                if cur and too_wide(trial):
                     lines.append(cur)
                     cur = word
                 else:

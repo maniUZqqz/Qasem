@@ -35,6 +35,15 @@ L = {
     "page": ("Page", "صفحه"), "of": ("of", "از"), "rfq_note": ("Please quote your best price, lead time and payment terms for the items below.", "لطفاً بهترین قیمت، زمانِ تحویل و شرایطِ پرداخت را برای اقلامِ زیر اعلام کنید."),
     "totals_w": ("Totals", "جمع‌ها"),
 }
+#: روشِ پرداخت ⇐ (English، فارسی) برای «شرایطِ پرداخت» در سند؛ سندِ en فقط انگلیسی و سندِ fa فقط فارسی می‌گیرد
+PAYMENT_NAMES = {
+    "advance": ("Advance payment (bank transfer)", "پیش‌پرداخت (حواله بانکی)"), "open_account": ("Open account", "حساب باز / نسیه"),
+    "collection_dp": ("Documentary collection - D/P (documents against payment)", "برات اسنادی: اسناد در برابر پرداخت (D/P)"),
+    "collection_da": ("Documentary collection - D/A (documents against acceptance)", "برات اسنادی: اسناد در برابر قبولی (D/A)"),
+    "lc_sight": ("Documentary letter of credit at sight (L/C)", "اعتبار اسنادی دیداری (L/C at sight)"),
+    "lc_usance": ("Documentary letter of credit - usance (L/C)", "اعتبار اسنادی مدت‌دار (usance)"),
+    "mixed": ("Mixed (advance payment + balance)", "ترکیبی (پیش‌پرداخت + باقی‌مانده)"),
+}
 MODE_NAMES = {"sea": ("Sea freight", "دریایی"), "air": ("Air freight", "هوایی"), "road": ("Road (truck)", "جاده‌ای"), "rail": ("Rail", "ریلی"),
               "multimodal": ("Multimodal", "ترکیبی"), "courier": ("Courier", "پیک"), "": ("", "")}
 GREY, DARK, LIGHT = "0.90 0.92 0.95", "0.12 0.20 0.33", "0.97 0.97 0.98"
@@ -98,7 +107,8 @@ def make_snapshot(deal, kind: str, lang: str = "bi", extras: dict | None = None,
         "kind": kind, "lang": lang, "rfq": bool(kind == "quote" and deal.direction == "import"), "deal_number": deal.number, "direction": deal.direction,
         "issued_on": issued, "valid_until": valid, "seller": seller, "buyer": buyer, "lines": out_lines, "charges": charges, "discount": discount,
         "goods_total": goods, "total": total, "currency": deal.currency.code if deal.currency_id else "", "incoterm": deal.incoterm.code if deal.incoterm_id else "",
-        "named_place": deal.named_place, "payment_terms": deal.payment_terms_en or "", "payment_method": deal.get_payment_method_display(), "delivery_terms": deal.delivery_terms_en,
+        "named_place": deal.named_place, "payment_terms": deal.payment_terms_en or "", "payment_method": deal.get_payment_method_display(), "payment_key": deal.payment_method,
+        "delivery_terms": deal.delivery_terms_en,
         "origin_country": deal.origin_country.name_en if deal.origin_country_id else "", "port_loading": deal.port_loading, "port_discharge": deal.port_discharge,
         "mode": deal.transport_mode, "bank_details": s.bank_details_en, "notes": extras.get("notes", ""), "marks": extras.get("marks", ""),
         "footer_en": s.doc_footer_en, "footer_fa": s.doc_footer_fa,
@@ -366,6 +376,22 @@ class _Doc:
                 pg.text(pg.w / 2, pg.h - self.M - 12, foot[:120], 7.5, align="c", color="0.4 0.4 0.45")
 
 
+def _payment_text(snap: dict, lang: str) -> str:
+    """متنِ «شرایطِ پرداخت» به زبانِ سند: en ⇐ فقط انگلیسی؛ fa ⇐ فقط فارسی؛ bi ⇐ انگلیسی «—» فارسی.
+
+    متنِ آزادِ کاربر (`payment_terms_en`) انگلیسی است و در en/bi جای برچسبِ استاندارد را می‌گیرد. عکس‌های لحظه‌ایِ قدیمی که `payment_key` ندارند
+    همان `payment_method` (فارسی) را نشان می‌دهند.
+    """
+    en_fa = PAYMENT_NAMES.get(snap.get("payment_key") or "", None)
+    fa = en_fa[1] if en_fa else (snap.get("payment_method") or "")
+    en = (snap.get("payment_terms") or "").strip() or (en_fa[0] if en_fa else "")
+    if lang == "fa":
+        return fa
+    if lang == "en":
+        return en or (fa if en_fa is None else "")  # عکسِ لحظه‌ایِ قدیمی (بدونِ payment_key) ⇐ همان برچسبِ ذخیره‌شده
+    return " — ".join(t for t in (en, fa) if t)
+
+
 def render_pdf(snap: dict) -> tuple[bytes, list[str]]:
     """از روی عکسِ لحظه‌ای PDF می‌سازد. خروجی: (بایت‌های PDF، فهرستِ رشته‌های منطقیِ نوشته‌شده برای آزمون)."""
     d = _Doc(snap)
@@ -406,7 +432,7 @@ def render_pdf(snap: dict) -> tuple[bytes, list[str]]:
     shipping = [("loading", snap.get("port_loading")), ("discharge", snap.get("port_discharge")), ("origin", snap.get("origin_country")),
                 ("mode", (mode[1] if d.rtl else mode[0]) if snap.get("mode") else "")]
     if kind in ("proforma", "commercial_invoice", "quote"):
-        d.kv_text("payment", " — ".join(t for t in (snap.get("payment_terms") or snap.get("payment_method"),) if t))
+        d.kv_text("payment", _payment_text(snap, d.lang))
         d.kv_text("delivery", snap.get("delivery_terms"))
     if any(v for _, v in shipping):
         d._kv_box([(k, v) for k, v in shipping if v])

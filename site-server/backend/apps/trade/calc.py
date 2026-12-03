@@ -9,15 +9,21 @@
 """
 from __future__ import annotations
 
+import functools
 import math
 from datetime import date, timedelta
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
 
 from apps.common.numbers import parse_decimal
 
 ZERO = Decimal("0")
 ONE = Decimal("1")
 HUNDRED = Decimal("100")
+#: بزرگ‌ترین مقدارِ مجازِ هر عددِ ورودی (برای جلوگیری از سرریز و خطای ۵۰۰ با ورودی‌هایی مثل 1e400)
+MAX_ABS = Decimal("1e18")
+#: دقتِ محاسبه درونِ ماشین‌حساب‌ها (پیش‌فرضِ پایتون ۲۸ رقم است و ضربِ چند عددِ بزرگ را رد می‌کند)
+CALC_PREC = 60
+PCT_MAX = Decimal("1000")
 
 #: مؤلفه‌های هزینه‌ای که قیمتِ فروشنده بسته به قاعدهٔ اینکوترمز «شامل» می‌کند (EXW کمترین، DDP بیشترین).
 COMPONENTS = ("origin_inland", "export_clearance", "origin_port", "freight", "insurance", "dest_port", "dest_inland", "unloading", "import_duties")
@@ -51,15 +57,84 @@ class CalcError(ValueError):
 
 
 def dec(value, default: Decimal | None = ZERO, field: str = "") -> Decimal:
-    """مقدار را به Decimal تبدیل می‌کند (رقم‌های فارسی و جداکنندهٔ هزارگان هم قبول است)؛ خالی ⇒ `default`؛ نامعتبر ⇒ CalcError."""
+    """مقدار را به Decimal تبدیل می‌کند (رقم‌های فارسی و جداکنندهٔ هزارگان هم قبول است)؛ خالی ⇒ `default`؛ نامعتبر یا بیش‌ازحد بزرگ ⇒ CalcError."""
     if value is None or (isinstance(value, str) and not value.strip()):
         if default is None:
             raise CalcError(f"«{field or 'مقدار'}» لازم است.")
         return default
     out = parse_decimal(value)
     if out is None:
-        raise CalcError(f"«{field or 'مقدار'}» باید عدد باشد (دریافت شد: {value!r}).")
+        raise CalcError(f"«{field or 'مقدار'}» باید عدد باشد (دریافت شد: {str(value)[:40]!r}).")
+    if abs(out) > MAX_ABS:
+        raise CalcError(f"«{field or 'مقدار'}» بیش‌ازحد بزرگ است (حداکثر ۱۰ به توانِ ۱۸).")
     return out
+
+
+def dec_nonneg(value, default: Decimal | None = ZERO, field: str = "") -> Decimal:
+    """مثلِ `dec` ولی منفی را رد می‌کند (برای مبلغ، وزن و هزینه)."""
+    out = dec(value, default, field)
+    if out < 0:
+        raise CalcError(f"«{field or 'مقدار'}» نمی‌تواند منفی باشد.")
+    return out
+
+
+def dec_pct(value, default: Decimal | None = ZERO, field: str = "", hi: Decimal = HUNDRED) -> Decimal:
+    """درصد را می‌خواند و باید در بازهٔ [۰، hi] باشد (پیش‌فرض ۰ تا ۱۰۰؛ برای حقوقِ گمرکی تا ۱۰۰۰)."""
+    out = dec(value, default, field)
+    if out < 0 or out > hi:
+        raise CalcError(f"«{field or 'درصد'}» باید بین ۰ و {hi.normalize():f} باشد.")
+    return out
+
+
+def as_dict(value, name: str) -> dict:
+    """ورودیِ اختیاریِ دیکشنری: None/خالی ⇒ {}؛ نوعِ دیگر ⇒ CalcError."""
+    if value is None or value == "" or value == []:
+        return {}
+    if not isinstance(value, dict):
+        raise CalcError(f"«{name}» باید یک شیء (کلید و مقدار) باشد.")
+    return value
+
+
+def as_dict_list(value, name: str) -> list[dict]:
+    """ورودیِ اختیاریِ فهرستِ دیکشنری: None/خالی ⇒ []؛ فهرستِ غیرِ دیکشنری ⇒ CalcError."""
+    if value is None or value == "":
+        return []
+    if not isinstance(value, list) or any(not isinstance(x, dict) for x in value):
+        raise CalcError(f"«{name}» باید فهرستی از شیءها باشد.")
+    return value
+
+
+def whole_days(value, default: int, field: str = "روز", hi: int = 3650) -> int:
+    """تعدادِ روزِ صحیح در بازهٔ [۰، hi]؛ خالی ⇒ default؛ نامعتبر ⇒ CalcError."""
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return default
+    d = dec(value, None, field)
+    if d != d.to_integral_value() or d < 0 or d > hi:
+        raise CalcError(f"«{field}» باید عددِ صحیح بین ۰ و {hi} باشد.")
+    return int(d)
+
+
+def guarded(fn):
+    """تزئینی برای ماشین‌حساب‌ها: با دقتِ بالا اجرا می‌کند و هر خطای عددی/ساختاری را به `CalcError` (پیامِ فارسی ⇒ ۴۰۰) تبدیل می‌کند.
+
+    خطاهای ورودیِ نامعتبر (عددِ بسیار بزرگ، رشته به‌جای فهرست، کلیدِ ناموجود ...) نباید ۵۰۰ بدهند؛ CalcErrorِ خودِ تابع دست‌نخورده می‌ماند.
+    """
+
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        """اجرای تابع زیرِ دقتِ بالا و ترجمهٔ خطاها."""
+        try:
+            with localcontext() as ctx:
+                ctx.prec = CALC_PREC
+                return fn(*args, **kwargs)
+        except CalcError:
+            raise
+        except (InvalidOperation, ArithmeticError, OverflowError) as e:
+            raise CalcError("عددها بیش‌ازحد بزرگ‌اند یا قابلِ محاسبه نیستند؛ ورودی‌ها را بررسی کنید.") from e
+        except (TypeError, AttributeError, KeyError, ValueError, IndexError) as e:
+            raise CalcError("ساختارِ ورودی درست نیست؛ نوعِ فیلدها (عدد، فهرست، شیء) را بررسی کنید.") from e
+
+    return wrapper
 
 
 def rial(x: Decimal) -> Decimal:
@@ -109,6 +184,7 @@ def _ins_k(rate_pct: Decimal) -> Decimal:
     return pct(rate_pct) * INSURANCE_FACTOR
 
 
+@guarded
 def convert_incoterm(from_term: str, to_term: str, price, costs: dict | None = None, insurance_rate_pct=None) -> dict:
     """قیمتِ کالا را از یک قاعدهٔ اینکوترمز به قاعدهٔ دیگر تبدیل می‌کند.
 
@@ -117,12 +193,12 @@ def convert_incoterm(from_term: str, to_term: str, price, costs: dict | None = N
     (اگر هزینهٔ بیمه را نداریم، نرخِ بیمه؛ فرمول: CIF = CFR ÷ (1 − 1٫1×نرخ)).
     خروجی: {price_from, exw_value, price_to, steps: [{component, label, sign, amount}], insurance, notes}.
     """
-    f, t = (from_term or "").upper(), (to_term or "").upper()
+    f, t = str(from_term or "").upper(), str(to_term or "").upper()
     if f not in TERM_COMPONENTS or t not in TERM_COMPONENTS:
         raise CalcError("قاعدهٔ اینکوترمز ناشناخته است.")
-    costs = {k: dec(v, ZERO, k) for k, v in (costs or {}).items()}
-    price = dec(price, None, "قیمت")
-    rate = dec(insurance_rate_pct, None) if insurance_rate_pct not in (None, "") else None
+    costs = {k: dec_nonneg(v, ZERO, COMPONENT_LABELS.get(k, k)) for k, v in as_dict(costs, "هزینه‌ها").items()}
+    price = dec_nonneg(price, None, "قیمت")
+    rate = dec_pct(insurance_rate_pct, None, "نرخِ بیمه") if insurance_rate_pct not in (None, "") else None
     k = _ins_k(rate) if rate is not None else None
     if k is not None and k >= 1:
         raise CalcError("نرخِ بیمه بیش‌ازحد بزرگ است.")
@@ -160,6 +236,7 @@ def convert_incoterm(from_term: str, to_term: str, price, costs: dict | None = N
 
 # ------------------------------------------------------------------ بهای تمام‌شدهٔ واردات
 
+@guarded
 def landed_cost(inp: dict) -> dict:
     """بهای تمام‌شدهٔ واردات (Landed cost) با ارزشِ گمرکی، حقوقِ ورودی (حقوق گمرکی + سود بازرگانی)، عوارض، ارزش‌افزوده و هزینه‌های محلی.
 
@@ -171,6 +248,7 @@ def landed_cost(inp: dict) -> dict:
     allocation (value|weight).
     خروجی: {landed_cost_irr، landed_cost_toman، total_cash_irr، per_unit_irr (فقط وقتی همهٔ سطرها یک واحد دارند)، per_kg_irr، goods_foreign، customs_value_foreign، customs_value_irr، duties_total_irr، levies_irr، vat_irr، vat_recoverable، local_costs_irr، uplift_pct، fx_rate_pay، fx_rate_customs، breakdown:[{key, label, amount}]، lines:[{i, name, qty, unit, unit_price, goods_pay, adds_pay, cv, duty_pct, duty, profit_pct, profit, levies, vat, local, total_cash, landed, unit_landed, per_kg}]، warnings}. همهٔ ریال‌ها صحیح‌اند.
     """
+    inp = as_dict(inp, "ورودی")
     term = str(inp.get("incoterm") or "FOB").upper()
     if term not in TERM_COMPONENTS:
         raise CalcError("قاعدهٔ اینکوترمز ناشناخته است.")
@@ -180,13 +258,13 @@ def landed_cost(inp: dict) -> dict:
     rate_cus = dec(inp.get("fx_rate_customs"), rate_pay, "نرخِ مبنای گمرک")
     if rate_cus <= 0:
         rate_cus = rate_pay
-    raw_lines = inp.get("lines") or []
+    raw_lines = as_dict_list(inp.get("lines"), "سطرهای کالا")
     if not raw_lines:
         raise CalcError("دست‌کم یک سطرِ کالا لازم است.")
     alloc_by = "weight" if str(inp.get("allocation")) == "weight" else "value"
-    def_duty = dec(inp.get("customs_duty_pct"), ZERO, "حقوقِ گمرکی")
-    def_profit = dec(inp.get("commercial_profit_pct"), ZERO, "سود بازرگانی")
-    vat_pct = dec(inp.get("vat_pct"), ZERO, "ارزش‌افزوده")
+    def_duty = dec_pct(inp.get("customs_duty_pct"), ZERO, "حقوقِ گمرکی", PCT_MAX)
+    def_profit = dec_pct(inp.get("commercial_profit_pct"), ZERO, "سود بازرگانی", PCT_MAX)
+    vat_pct = dec_pct(inp.get("vat_pct"), ZERO, "ارزش‌افزوده")
     vat_exempt = bool(inp.get("vat_exempt"))
     vat_recoverable = inp.get("vat_recoverable", True) not in (False, "false", "0", 0)
     vat_incl_levies = bool(inp.get("vat_base_includes_levies"))
@@ -200,8 +278,9 @@ def landed_cost(inp: dict) -> dict:
             raise CalcError("تعداد باید مثبت و قیمتِ واحد نامنفی باشد.")
         lines.append({
             "i": i, "name": str(ln.get("name") or f"کالا {i + 1}"), "unit": str(ln.get("unit") or ""), "qty": qty, "unit_price": unit_price,
-            "value_f": qty * unit_price, "weight": dec(ln.get("weight_kg"), ZERO, "وزن"),
-            "duty_pct": dec(ln.get("customs_duty_pct"), def_duty, "حقوقِ گمرکی"), "profit_pct": dec(ln.get("commercial_profit_pct"), def_profit, "سود بازرگانی"),
+            "value_f": qty * unit_price, "weight": dec_nonneg(ln.get("weight_kg"), ZERO, "وزن"),
+            "duty_pct": dec_pct(ln.get("customs_duty_pct"), def_duty, "حقوقِ گمرکی", PCT_MAX),
+            "profit_pct": dec_pct(ln.get("commercial_profit_pct"), def_profit, "سود بازرگانی", PCT_MAX),
             "hs_code": str(ln.get("hs_code") or ""),
         })
     n = len(lines)
@@ -216,7 +295,7 @@ def landed_cost(inp: dict) -> dict:
     adds_f: dict[str, Decimal] = {}
     ignored = []
     for c in CUSTOMS_COMPONENTS:
-        v = dec(inp.get(c), ZERO, COMPONENT_LABELS[c])
+        v = dec_nonneg(inp.get(c), ZERO, COMPONENT_LABELS[c])
         if c in inc:
             if v:
                 ignored.append(COMPONENT_LABELS[c])
@@ -225,8 +304,8 @@ def landed_cost(inp: dict) -> dict:
     if ignored:
         warnings.append("در اینکوترمزِ %s این اقلام در قیمتِ کالا هست و دوباره حساب نشد: %s" % (term, "، ".join(ignored)))
     other_add_f = dec(inp.get("other_customs_additions"), ZERO, "افزوده‌های ارزشِ گمرکی")
-    ded_raw = inp.get("dest_deductions") or {}
-    ded_f = sum((dec(ded_raw.get(c), ZERO, c) for c in ("dest_port", "dest_inland", "unloading", "import_duties") if c in inc), ZERO)
+    ded_raw = as_dict(inp.get("dest_deductions"), "کسرِ هزینه‌های مقصد")
+    ded_f = sum((dec_nonneg(ded_raw.get(c), ZERO, COMPONENT_LABELS[c]) for c in ("dest_port", "dest_inland", "unloading", "import_duties") if c in inc), ZERO)
     net_adds_f = sum(adds_f.values(), ZERO) + other_add_f - ded_f
     if goods_f + net_adds_f < 0:
         raise CalcError("کسرِ هزینه‌های مقصد از ارزشِ گمرکی بیشتر از ارزشِ کالاست.")
@@ -248,7 +327,7 @@ def landed_cost(inp: dict) -> dict:
     for l, x in zip(lines, allocate(pay_extra_total, share_w)):
         l["adds_pay"] = x
     # ۳) عوارض
-    levy_defs = inp.get("levies") or []
+    levy_defs = as_dict_list(inp.get("levies"), "عوارض")
     levies_total = []
     cv_sum = sum((l["cv"] for l in lines), ZERO)
     duty_sum = sum((l["duty"] for l in lines), ZERO)
@@ -257,9 +336,9 @@ def landed_cost(inp: dict) -> dict:
         base = str(lv.get("base") or "customs_value")
         name = str(lv.get("name") or "عوارض")
         if base == "fixed":
-            amt = rial(dec(lv.get("amount"), ZERO, name))
+            amt = rial(dec_nonneg(lv.get("amount"), ZERO, name))
         else:
-            p = pct(dec(lv.get("pct"), ZERO, name))
+            p = pct(dec_pct(lv.get("pct"), ZERO, name, PCT_MAX))
             b = {"customs_value": cv_sum, "duty": duty_sum, "duty_total": duty_sum + profit_sum}.get(base)
             if b is None:
                 raise CalcError(f"مبنای عوارضِ «{name}» نامعتبر است.")
@@ -275,7 +354,8 @@ def landed_cost(inp: dict) -> dict:
         if duties_in_price:
             l["duty"] = l["profit"] = l["levies"] = l["vat"] = ZERO
     # ۵) هزینه‌های محلی (ریال)
-    local_items = [{"name": str(x.get("name") or "هزینه"), "amount": rial(dec(x.get("amount"), ZERO, "هزینهٔ محلی"))} for x in (inp.get("local_costs") or [])]
+    local_items = [{"name": str(x.get("name") or "هزینه"), "amount": rial(dec_nonneg(x.get("amount"), ZERO, "هزینهٔ محلی"))}
+                   for x in as_dict_list(inp.get("local_costs"), "هزینه‌های محلی")]
     local_sum = sum((x["amount"] for x in local_items), ZERO)
     for l, x in zip(lines, allocate(local_sum, share_w)):
         l["local"] = x
@@ -334,6 +414,7 @@ def landed_cost(inp: dict) -> dict:
 EXPORT_TERMS = ("EXW", "FCA", "FOB", "CFR", "CIF", "CIP", "DAP")
 
 
+@guarded
 def export_price(inp: dict) -> dict:
     """قیمتِ صادراتی از هزینه تا اینکوترمز: هزینهٔ تولید ⇐ سود ⇐ EXW ⇐ FCA/FOB ⇐ CFR ⇐ CIF/CIP ⇐ DAP.
 
@@ -344,15 +425,16 @@ def export_price(inp: dict) -> dict:
     خروجی: {exw_irr، base_cost_irr، other_costs_irr، fx_rate، qty، terms: {EXW|FCA|FOB|CFR|CIF|CIP|DAP: {irr، foreign (جمعِ ارزی)، unit_foreign (هر واحد)، charges_irr، insurance_irr، profit_irr}}، profit_irr، profit_pct_of_cost، margin_pct_of_price، incentive_irr، profit_with_incentive_irr، fx_commitment_foreign (=FOB ارزی)، exw_profit_check_irr، notes}.
     قیمتِ هر قاعده طوری است که پس از هزینه‌ها، کارمزدها، کمیسیون و بیمه، دقیقاً سودِ خواسته می‌ماند.
     """
+    inp = as_dict(inp, "ورودی")
     fx = dec(inp.get("fx_rate"), None, "نرخِ ارز")
     if fx <= 0:
         raise CalcError("نرخِ ارز باید مثبت باشد.")
     qty = dec(inp.get("qty"), ONE, "تعداد")
     if qty <= 0:
         raise CalcError("تعداد باید مثبت باشد.")
-    unit_cost = dec(inp.get("unit_cost_irr"), None, "هزینهٔ تمام‌شدهٔ هر واحد")
+    unit_cost = dec_nonneg(inp.get("unit_cost_irr"), None, "هزینهٔ تمام‌شدهٔ هر واحد")
     base_cost = unit_cost * qty
-    m = dec(inp.get("margin_pct"), ZERO, "حاشیهٔ سود")
+    m = dec_pct(inp.get("margin_pct"), ZERO, "حاشیهٔ سود", Decimal("100000"))
     mode = "margin" if str(inp.get("margin_mode")) == "margin" else "markup"
     if mode == "margin":
         if m >= 100:
@@ -361,18 +443,18 @@ def export_price(inp: dict) -> dict:
     else:
         exw_irr = base_cost * (1 + pct(m))
     profit = exw_irr - base_cost
-    other = sum((dec(x.get("amount"), ZERO, "هزینه") for x in (inp.get("other_costs_irr") or [])), ZERO)
+    other = sum((dec_nonneg(x.get("amount"), ZERO, "هزینه") for x in as_dict_list(inp.get("other_costs_irr"), "سایرِ هزینه‌ها")), ZERO)
     irr_costs = {
-        "origin_inland": dec(inp.get("origin_inland_irr"), ZERO, "حملِ داخلی"),
-        "export_clearance": dec(inp.get("export_clearance_irr"), ZERO, "ترخیصِ صادراتی"),
-        "origin_port": dec(inp.get("origin_port_irr"), ZERO, "بندرِ مبدأ"),
+        "origin_inland": dec_nonneg(inp.get("origin_inland_irr"), ZERO, "حملِ داخلی"),
+        "export_clearance": dec_nonneg(inp.get("export_clearance_irr"), ZERO, "ترخیصِ صادراتی"),
+        "origin_port": dec_nonneg(inp.get("origin_port_irr"), ZERO, "بندرِ مبدأ"),
     }
     # سایرِ هزینه‌های ریالی (بسته‌بندی ویژه، آزمون، گواهی ...) بخشی از قیمتِ EXW به‌شمار می‌آیند
     exw_irr += other
-    fx_costs = {c: dec(inp.get(c), ZERO, COMPONENT_LABELS[c]) * fx for c in ("freight", "dest_port", "dest_inland", "unloading")}
-    pct_total = pct(dec(inp.get("bank_charges_pct"), ZERO, "کارمزدِ بانکی") + dec(inp.get("commission_pct"), ZERO, "کمیسیون"))
-    rate = dec(inp.get("insurance_rate_pct"), None) if inp.get("insurance_rate_pct") not in (None, "") else None
-    abs_ins = dec(inp.get("insurance"), ZERO, "بیمه") * fx
+    fx_costs = {c: dec_nonneg(inp.get(c), ZERO, COMPONENT_LABELS[c]) * fx for c in ("freight", "dest_port", "dest_inland", "unloading")}
+    pct_total = pct(dec_pct(inp.get("bank_charges_pct"), ZERO, "کارمزدِ بانکی") + dec_pct(inp.get("commission_pct"), ZERO, "کمیسیون"))
+    rate = dec_pct(inp.get("insurance_rate_pct"), None, "نرخِ بیمه") if inp.get("insurance_rate_pct") not in (None, "") else None
+    abs_ins = dec_nonneg(inp.get("insurance"), ZERO, "بیمه") * fx
     if pct_total >= 1:
         raise CalcError("جمعِ کارمزد و کمیسیون باید کمتر از ۱۰۰٪ باشد.")
     terms = {}
@@ -400,7 +482,7 @@ def export_price(inp: dict) -> dict:
     missing_fr = [t for t in ("CFR", "CIF", "CIP", "DAP") if fx_costs["freight"] == 0]
     if missing_fr:
         notes.append("کرایهٔ حمل وارد نشد؛ قیمتِ CFR/CIF/CIP/DAP برابرِ FOB است. برای قیمتِ درست، کرایه را از فورواردر بگیرید.")
-    incentive = dec(inp.get("incentive_irr"), ZERO, "مشوقِ صادراتی")
+    incentive = dec_nonneg(inp.get("incentive_irr"), ZERO, "مشوقِ صادراتی")
     profit_exw = terms["EXW"]["profit_irr"]
     return {
         "fx_rate": fx, "qty": qty, "base_cost_irr": rial(base_cost), "exw_irr": rial(exw_irr), "profit_irr": rial(profit), "other_costs_irr": rial(other),
@@ -413,13 +495,14 @@ def export_price(inp: dict) -> dict:
 
 # ------------------------------------------------------------------ کانتینر
 
+@guarded
 def container_fit(volume_cbm, weight_kg, containers: list[dict], efficiency_pct=85) -> dict:
     """چند کانتینر از هر نوع لازم است؟ بر پایهٔ حجم (با ضریبِ بازدهِ چینش) و وزنِ خالص؛ بیشینهٔ این دو ملاک است.
 
     ورودی: volume_cbm، weight_kg، containers[{code, name, volume_cbm, max_payload_kg}]، efficiency_pct (پیش‌فرض ۸۵٪: بخشی از حجم به‌دلیلِ چینش هدر می‌رود).
     خروجی: {options: [{code, count, by_volume, by_weight, volume_util_pct, weight_util_pct, limiting}], lcl_hint, notes}.
     """
-    vol, wt = dec(volume_cbm, ZERO, "حجم"), dec(weight_kg, ZERO, "وزن")
+    vol, wt = dec_nonneg(volume_cbm, ZERO, "حجم"), dec_nonneg(weight_kg, ZERO, "وزن")
     eff = dec(efficiency_pct, Decimal("85"), "بازده")
     if not (0 < eff <= 100):
         raise CalcError("بازدهِ چینش باید بین ۱ تا ۱۰۰ باشد.")
@@ -448,6 +531,7 @@ def container_fit(volume_cbm, weight_kg, containers: list[dict], efficiency_pct=
 
 # ------------------------------------------------------------------ اعتبار اسنادی
 
+@guarded
 def lc_dates(shipment_date: date | None, expiry_date: date | None, latest_shipment: date | None = None, presentation_days: int = 21,
              today: date | None = None) -> dict:
     """مهلتِ ارائهٔ اسناد در اعتبار اسنادی بر پایهٔ UCP 600: حداکثر `presentation_days` روز (پیش‌فرض ۲۱) پس از بارگیری و نه دیرتر از انقضا.
@@ -459,7 +543,7 @@ def lc_dates(shipment_date: date | None, expiry_date: date | None, latest_shipme
     latest = None
     binding = None
     if shipment_date:
-        by_days = shipment_date + timedelta(days=int(presentation_days))
+        by_days = shipment_date + timedelta(days=whole_days(presentation_days, 21, "مهلتِ ارائهٔ اسناد (روز)"))
         latest, binding = by_days, "presentation_days"
         if expiry_date and expiry_date < by_days:
             latest, binding = expiry_date, "expiry"
@@ -475,13 +559,14 @@ def lc_dates(shipment_date: date | None, expiry_date: date | None, latest_shipme
             "bank_review_days": 5}
 
 
+@guarded
 def lc_check(amount, lc_amount, tolerance_pct=0, shipment_date: date | None = None, latest_shipment: date | None = None, expiry_date: date | None = None,
              presentation_days: int = 21, today: date | None = None) -> dict:
     """بررسیِ سریعِ ریسکِ مغایرتِ اسناد با اعتبار: مبلغِ فاکتور، تاریخِ بارگیری و مهلتِ ارائه.
 
     خروجی: {ok, issues: [متنِ فارسی]، dates}. این بررسی جایگزینِ کنترلِ دقیقِ سندبه‌سند (ISBP) نیست.
     """
-    a, la, tol = dec(amount, ZERO), dec(lc_amount, ZERO), dec(tolerance_pct, ZERO)
+    a, la, tol = dec_nonneg(amount, ZERO, "مبلغِ فاکتور"), dec_nonneg(lc_amount, ZERO, "مبلغِ اعتبار"), dec_pct(tolerance_pct, ZERO, "رواداری")
     issues = []
     if la > 0 and a > la * (1 + pct(tol)):
         issues.append(f"مبلغِ فاکتور از مبلغِ اعتبار (با رواداری {tol}٪) بیشتر است.")
@@ -502,12 +587,14 @@ MARKET_CRITERIA = {
 }
 
 
+@guarded
 def market_score(scores: dict, weights: dict | None = None) -> dict:
     """نمرهٔ کلِ بازار (۰ تا ۱۰۰) از امتیازهای ۱ تا ۵ با وزن‌های پیش‌فرض (جمع ۱۰۰) و پیشنهادِ تصمیم.
 
     خروجی: {total, suggestion ('target'|'watch'|'drop')، missing}. معیارِ بدون امتیاز نمرهٔ صفر می‌گیرد و در `missing` می‌آید.
     """
-    w = {k: dec((weights or {}).get(k), v[1], k) for k, v in MARKET_CRITERIA.items()}
+    scores, weights = as_dict(scores, "امتیازها"), as_dict(weights, "وزن‌ها")
+    w = {k: dec_nonneg(weights.get(k), v[1], MARKET_CRITERIA[k][0]) for k, v in MARKET_CRITERIA.items()}
     wsum = sum(w.values(), ZERO) or ONE
     total = ZERO
     missing = []
@@ -526,6 +613,7 @@ def market_score(scores: dict, weights: dict | None = None) -> dict:
 
 # ------------------------------------------------------------------ تبدیلِ ارز
 
+@guarded
 def convert_currency(amount, rate_from_irr, rate_to_irr) -> dict:
     """تبدیلِ مبلغ از یک ارز به ارزِ دیگر با نرخ‌های ریالی (ریال به ازای هر واحد). ریال خودش نرخِ ۱ دارد.
 

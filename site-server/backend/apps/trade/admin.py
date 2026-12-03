@@ -3,7 +3,29 @@
 محتوای آموزشی و پارامترهای مقرراتی (نرخ‌ها، مهلت‌ها) را مدیر از این‌جا اصلاح می‌کند؛ هر بار که قاعده‌ای تغییر کرد، «آخرین بررسی» و «منبع»
 را هم به‌روز کنید تا هشدارِ «کهنه‌شدن» درست کار کند.
 """
+from django import forms
 from django.contrib import admin
+from django.db import models as dj_models
+
+
+class LtrJsonMixin:
+    """پایهٔ مشترکِ ادمین‌های trade: فیلدِ JSON چپ‌به‌راست و تک‌فاصله نمایش داده می‌شود و منوی گزینه‌ها پهنای کافی دارد.
+
+    در صفحهٔ راست‌به‌چپِ ادمین، textareaِ JSON (مسئولیت‌ها، مؤلفه‌ها، نکته‌های کلیدی ...) کروشه و ویرگول را جابه‌جا نشان می‌داد؛ این‌جا جهتِ پایه LTR
+    است (متنِ فارسیِ داخلِ رشته‌ها همچنان درست نمایش داده می‌شود). منوی گزینه‌ای (مثلاً «نوعِ حمل» اینکوترمز) کمینهٔ پهنا دارد تا بریده نشود.
+    """
+
+    formfield_overrides = {
+        dj_models.JSONField: {"widget": forms.Textarea(attrs={"dir": "ltr", "rows": 8, "cols": 90, "style": "direction:ltr;text-align:left;font-family:monospace;"})},
+    }
+
+    def formfield_for_choice_field(self, db_field, request, **kwargs):
+        """منوی گزینه‌ها با کمینهٔ پهنا."""
+        field = super().formfield_for_choice_field(db_field, request, **kwargs)
+        if hasattr(field, "widget"):
+            field.widget.attrs.setdefault("style", "min-width:22em;")
+        return field
+
 
 from .models_core import (
     ComplianceItem, CurrencyCommitment, Deal, DealDocument, DealLine, DealStage, DealTask, ExchangeRate, LetterOfCredit, MarketStudy, Party, Payment,
@@ -15,7 +37,7 @@ from .models_ref import ContainerType, Country, Currency, HsChapter, HsHeading, 
 
 
 @admin.register(Country)
-class CountryAdmin(admin.ModelAdmin):
+class CountryAdmin(LtrJsonMixin, admin.ModelAdmin):
     """کشورها: جست‌وجو با نام/کد."""
 
     list_display = ("iso2", "name_fa", "name_en", "region", "currency_code", "is_active")
@@ -24,28 +46,28 @@ class CountryAdmin(admin.ModelAdmin):
 
 
 @admin.register(Currency)
-class CurrencyAdmin(admin.ModelAdmin):
+class CurrencyAdmin(LtrJsonMixin, admin.ModelAdmin):
     """ارزها."""
 
     list_display = ("code", "name_fa", "name_en", "symbol", "decimals", "sort", "is_active")
 
 
 @admin.register(Incoterm)
-class IncotermAdmin(admin.ModelAdmin):
+class IncotermAdmin(LtrJsonMixin, admin.ModelAdmin):
     """قاعده‌های اینکوترمز ۲۰۲۰."""
 
     list_display = ("code", "name_fa", "name_en", "mode", "rank")
 
 
 @admin.register(ContainerType)
-class ContainerTypeAdmin(admin.ModelAdmin):
+class ContainerTypeAdmin(LtrJsonMixin, admin.ModelAdmin):
     """انواعِ کانتینر."""
 
     list_display = ("code", "name_fa", "volume_cbm", "max_payload_kg", "source")
 
 
 @admin.register(RegParam)
-class RegParamAdmin(admin.ModelAdmin):
+class RegParamAdmin(LtrJsonMixin, admin.ModelAdmin):
     """پارامترهای مقرراتی با منبع و آخرین بررسی؛ هر عددی که عوض می‌کنید «آخرین بررسی» و «میزان اطمینان» را هم به‌روز کنید."""
 
     list_display = ("key", "title_fa", "value_num", "value_text", "unit", "confidence", "last_checked")
@@ -53,7 +75,7 @@ class RegParamAdmin(admin.ModelAdmin):
     search_fields = ("key", "title_fa", "note_fa")
 
 
-class _HeadingInline(admin.TabularInline):
+class _HeadingInline(LtrJsonMixin, admin.TabularInline):
     """سرفصل‌های یک فصل."""
 
     model = HsHeading
@@ -61,7 +83,7 @@ class _HeadingInline(admin.TabularInline):
 
 
 @admin.register(HsChapter)
-class HsChapterAdmin(admin.ModelAdmin):
+class HsChapterAdmin(LtrJsonMixin, admin.ModelAdmin):
     """فصل‌های HS با سرفصل‌ها (نامِ فارسی را می‌توان کامل کرد)."""
 
     list_display = ("code", "name_fa", "name_en", "section")
@@ -70,17 +92,17 @@ class HsChapterAdmin(admin.ModelAdmin):
 
 
 @admin.register(HsHeading)
-class HsHeadingAdmin(admin.ModelAdmin):
+class HsHeadingAdmin(LtrJsonMixin, admin.ModelAdmin):
     """سرفصل‌های چهاررقمی."""
 
     list_display = ("code", "name_fa", "name_en")
     search_fields = ("code", "name_fa", "name_en")
 
 
-admin.site.register(HsSection)
+admin.site.register(HsSection, type("HsSectionAdmin", (LtrJsonMixin, admin.ModelAdmin), {"__doc__": "بخش‌های HS."}))
 
 
-class _LessonInline(admin.StackedInline):
+class _LessonInline(LtrJsonMixin, admin.StackedInline):
     """درس‌های یک فصل."""
 
     model = Lesson
@@ -88,7 +110,7 @@ class _LessonInline(admin.StackedInline):
 
 
 @admin.register(Module)
-class ModuleAdmin(admin.ModelAdmin):
+class ModuleAdmin(LtrJsonMixin, admin.ModelAdmin):
     """فصل‌های آموزشی."""
 
     list_display = ("order", "key", "title_fa", "course")
@@ -96,7 +118,7 @@ class ModuleAdmin(admin.ModelAdmin):
 
 
 @admin.register(Lesson)
-class LessonAdmin(admin.ModelAdmin):
+class LessonAdmin(LtrJsonMixin, admin.ModelAdmin):
     """درس‌ها."""
 
     list_display = ("key", "title_fa", "module", "order", "minutes")
@@ -104,7 +126,7 @@ class LessonAdmin(admin.ModelAdmin):
     list_filter = ("module",)
 
 
-class _QuestionInline(admin.StackedInline):
+class _QuestionInline(LtrJsonMixin, admin.StackedInline):
     """پرسش‌های یک آزمون."""
 
     model = QuizQuestion
@@ -112,7 +134,7 @@ class _QuestionInline(admin.StackedInline):
 
 
 @admin.register(Quiz)
-class QuizAdmin(admin.ModelAdmin):
+class QuizAdmin(LtrJsonMixin, admin.ModelAdmin):
     """آزمون‌ها."""
 
     list_display = ("title_fa", "module", "pass_pct")
@@ -120,7 +142,7 @@ class QuizAdmin(admin.ModelAdmin):
 
 
 @admin.register(GlossaryTerm)
-class GlossaryAdmin(admin.ModelAdmin):
+class GlossaryAdmin(LtrJsonMixin, admin.ModelAdmin):
     """واژه‌نامه."""
 
     list_display = ("term_fa", "term_en", "abbreviation", "category")
@@ -129,24 +151,24 @@ class GlossaryAdmin(admin.ModelAdmin):
 
 
 @admin.register(HelpTopic)
-class HelpAdmin(admin.ModelAdmin):
+class HelpAdmin(LtrJsonMixin, admin.ModelAdmin):
     """راهنماهای بافتاری (هر کلید یک «این چیست و چرا مهم است»)."""
 
     list_display = ("key", "title_fa", "volatile")
     search_fields = ("key", "title_fa", "what_fa")
 
 
-admin.site.register(Course)
+admin.site.register(Course, type("CourseAdmin", (LtrJsonMixin, admin.ModelAdmin), {"__doc__": "دورهٔ آموزشی."}))
 
 
-class _LineInline(admin.TabularInline):
+class _LineInline(LtrJsonMixin, admin.TabularInline):
     """سطرهای کالا."""
 
     model = DealLine
     extra = 0
 
 
-class _StageInline(admin.TabularInline):
+class _StageInline(LtrJsonMixin, admin.TabularInline):
     """مرحله‌ها."""
 
     model = DealStage
@@ -154,7 +176,7 @@ class _StageInline(admin.TabularInline):
 
 
 @admin.register(Deal)
-class DealAdmin(admin.ModelAdmin):
+class DealAdmin(LtrJsonMixin, admin.ModelAdmin):
     """پرونده‌ها (برای پشتیبانی؛ کارِ روزمره از پنل است)."""
 
     list_display = ("number", "title", "store", "direction", "stage", "status", "created_at")
@@ -163,7 +185,7 @@ class DealAdmin(admin.ModelAdmin):
     inlines = [_StageInline, _LineInline]
 
 
-class _OfferInline(admin.TabularInline):
+class _OfferInline(LtrJsonMixin, admin.TabularInline):
     """پیشنهادهای یک استعلام."""
 
     model = RfqOffer
@@ -171,7 +193,7 @@ class _OfferInline(admin.TabularInline):
 
 
 @admin.register(Rfq)
-class RfqAdmin(admin.ModelAdmin):
+class RfqAdmin(LtrJsonMixin, admin.ModelAdmin):
     """استعلام‌های قیمت با پیشنهادها."""
 
     list_display = ("number", "title", "kind", "status", "store", "due_on")
@@ -181,7 +203,7 @@ class RfqAdmin(admin.ModelAdmin):
 
 
 @admin.register(TradeFair)
-class FairAdmin(admin.ModelAdmin):
+class FairAdmin(LtrJsonMixin, admin.ModelAdmin):
     """نمایشگاه‌ها."""
 
     list_display = ("__str__", "country", "city", "start_on", "status", "role")
@@ -190,7 +212,7 @@ class FairAdmin(admin.ModelAdmin):
 
 
 @admin.register(CustomsDeclaration)
-class CustomsAdmin(admin.ModelAdmin):
+class CustomsAdmin(LtrJsonMixin, admin.ModelAdmin):
     """اظهارنامه‌های گمرکی."""
 
     list_display = ("__str__", "deal", "customs_office", "procedure", "lane", "status")
@@ -199,7 +221,7 @@ class CustomsAdmin(admin.ModelAdmin):
 
 
 @admin.register(DealCost)
-class DealCostAdmin(admin.ModelAdmin):
+class DealCostAdmin(LtrJsonMixin, admin.ModelAdmin):
     """هزینه‌های پرونده (برآوردی/واقعی)."""
 
     list_display = ("title", "deal", "category", "amount", "currency", "is_estimate", "amount_irr")
@@ -208,4 +230,4 @@ class DealCostAdmin(admin.ModelAdmin):
 
 
 for _m in (PriceObservation, TradeFlow, Party, TradeProduct, TradeSettings, Shipment, Payment, LetterOfCredit, CurrencyCommitment, ExchangeRate, TariffEntry, MarketStudy, DealTask, DealDocument, ComplianceItem):
-    admin.site.register(_m)
+    admin.site.register(_m, type(f"{_m.__name__}Admin", (LtrJsonMixin, admin.ModelAdmin), {"__doc__": "ادمینِ ساده با پایهٔ LtrJsonMixin."}))

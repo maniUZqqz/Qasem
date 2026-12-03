@@ -13,7 +13,7 @@ from django.utils import timezone
 
 from apps.common.versioning import gregorian_to_jalali
 
-from . import params, stages as st
+from . import params, stages as st, textnorm
 from .models_core import (
     DOC_OK, CommitmentSettlement, ComplianceItem, CurrencyCommitment, Deal, DealDocument, DealEvent, DealStage, DealTask,
     ExchangeRate, LcDocument, LetterOfCredit, Shipment, ShipmentMilestone, TariffEntry,
@@ -506,30 +506,62 @@ def lookup_tariff(store, hs_code: str, country=None) -> TariffEntry | None:
 
 
 def hs_search(q: str, limit: int = 40) -> list[dict]:
-    """جست‌وجو در فصل‌ها و سرفصل‌های HS با کد (پیشوند) یا بخشی از نامِ فارسی/انگلیسی.
+    """جست‌وجو در فصل‌ها و سرفصل‌های HS با کد (پیشوند؛ رقم‌های فارسی هم قبول است) یا بخشی از نامِ فارسی/انگلیسی.
 
+    جست‌وجوی نام نرمال‌شده است (ی/ک عربی، کسره و همزه، نیم‌فاصله ⇔ فاصله؛ نگاه کنید به `textnorm`)؛ سرفصل‌هایی که نامِ فارسی‌شان با پرسش
+    می‌خواند پیش از آن‌هایی می‌آیند که فقط نامِ انگلیسی‌شان می‌خواند.
     خروجی: فهرستِ {level: 'chapter'|'heading'، code، name_fa، name_en، chapter}.
     """
     from .models_ref import HsChapter, HsHeading
 
     q = (q or "").strip()
-    if not q:
+    nq = textnorm.normalize_fa(q)
+    if not nq:
         return []
-    digits = "".join(ch for ch in q if ch.isdigit())
+    digits = "".join(ch for ch in nq if ch.isdigit())
     out: list[dict] = []
-    if digits and digits == q.replace(" ", "").replace(".", ""):
+    if digits and digits == nq.replace(" ", ""):
         for c in HsChapter.objects.filter(code__startswith=digits[:2])[: limit] if len(digits) <= 2 else []:
             out.append({"level": "chapter", "code": c.code, "name_fa": c.name_fa, "name_en": c.name_en, "chapter": c.code})
         for h in HsHeading.objects.filter(code__startswith=digits[:4]).select_related("chapter")[:limit]:
             out.append({"level": "heading", "code": h.code, "name_fa": h.name_fa, "name_en": h.name_en, "chapter": h.chapter.code})
         return out[:limit]
-    from django.db.models import Q
+    toks, joined = textnorm.compile_query(q)
 
-    for c in HsChapter.objects.filter(Q(name_fa__icontains=q) | Q(name_en__icontains=q))[:10]:
+    def ranked(rows):
+        """ردیف‌های منطبق: اول آن‌ها که نامِ فارسی می‌خواند، بعد فقط-انگلیسی."""
+        fa, en = [], []
+        for r in rows:
+            kw = getattr(r, "keywords_fa", "")
+            if textnorm.text_matches(textnorm.normalize_fa(f"{r.name_fa} {kw}"), toks, joined):
+                fa.append(r)
+            elif textnorm.text_matches(textnorm.normalize_fa(f"{r.name_fa} {kw} {r.name_en}"), toks, joined):
+                en.append(r)
+        return fa + en
+
+    for c in ranked(HsChapter.objects.all())[:10]:
         out.append({"level": "chapter", "code": c.code, "name_fa": c.name_fa, "name_en": c.name_en, "chapter": c.code})
-    for h in HsHeading.objects.filter(Q(name_fa__icontains=q) | Q(name_en__icontains=q)).select_related("chapter")[:limit]:
+    for h in ranked(HsHeading.objects.select_related("chapter"))[:limit]:
         out.append({"level": "heading", "code": h.code, "name_fa": h.name_fa, "name_en": h.name_en, "chapter": h.chapter.code})
     return out[:limit]
+
+
+def delete_blockers(obj) -> list[tuple[str, int]]:
+    """ارجاع‌هایی از ردیف‌های دیگر به `obj` که حذفِ آن را «بی‌صدا بی‌ارجاع» می‌کند (روابطِ SET_NULL/PROTECT): فهرستِ (نامِ فارسیِ مدل، تعداد).
+
+    روابطِ CASCADE (مثلاً یادداشت‌های یک طرف) حساب نمی‌شوند چون با خودِ ردیف می‌روند؛ روابطِ پنهان (`related_name="+"`) حساب می‌شوند. برای دادهٔ تجاریِ حساس (طرف، کالا) به‌جای حذف «غیرفعال‌کردن» امن‌تر است.
+    """
+    from django.db import models as dj
+
+    counts: dict[str, int] = {}
+    for rel in obj._meta.get_fields(include_hidden=True):  # include_hidden: روابطِ related_name="+" (مثلاً سطرِ کالا ⇒ کالا) هم دیده شوند
+        if not (rel.auto_created and not rel.concrete and (rel.one_to_many or rel.one_to_one)) or rel.on_delete is dj.CASCADE:
+            continue
+        n = rel.related_model._default_manager.filter(**{rel.field.name: obj}).count()
+        if n:
+            label = str(rel.related_model._meta.verbose_name)
+            counts[label] = counts.get(label, 0) + n
+    return list(counts.items())
 
 
 def ensure_currency(code: str) -> Currency | None:

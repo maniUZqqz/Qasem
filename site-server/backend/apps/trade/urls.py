@@ -38,6 +38,7 @@ urlpatterns = [
     path(P + "deals/<int:pk>/tasks/<int:tid>/", v.DealTaskView.as_view(), name="trade-deal-task"),
     path(P + "deals/<int:pk>/documents/", v.DealDocumentsView.as_view(), name="trade-deal-documents"),
     path(P + "deals/<int:pk>/documents/<int:did>/", v.DealDocumentView.as_view(), name="trade-deal-document"),
+    path(P + "deals/<int:pk>/documents/<int:did>/download/", v.DealDocumentDownloadView.as_view(), name="trade-deal-document-download"),
     path(P + "deals/<int:pk>/compliance/", v.ComplianceView.as_view(), name="trade-deal-compliance"),
     path(P + "deals/<int:pk>/compliance/<int:cid>/", v.ComplianceView.as_view(), name="trade-deal-compliance-item"),
     path(P + "deals/<int:pk>/events/", v.DealEventsView.as_view(), name="trade-deal-events"),

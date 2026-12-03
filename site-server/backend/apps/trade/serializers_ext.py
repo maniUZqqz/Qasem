@@ -7,7 +7,7 @@ from __future__ import annotations
 from rest_framework import serializers
 
 from .models_ext import CustomsDeclaration, DealCost, PriceObservation, Rfq, RfqOffer, TradeFair, TradeFlow
-from .serializers import StoreScoped
+from .serializers import StoreScoped, TradeModelSerializer
 
 
 class FairSer(StoreScoped):
@@ -38,7 +38,7 @@ class FairSer(StoreScoped):
         return attrs
 
 
-class RfqOfferSer(serializers.ModelSerializer):
+class RfqOfferSer(TradeModelSerializer):
     """پیشنهادِ یک طرف به استعلام (نام و ارز و اینکوترمز برای نمایش)."""
 
     party_label = serializers.SerializerMethodField()

@@ -55,7 +55,7 @@ def _fair_and_rfq_alerts(store, today: dt.date, ahead: int) -> list[dict]:
 def compute_alerts(store, user=None, today: dt.date | None = None) -> list[dict]:
     """همهٔ هشدارهای فعالِ فروشگاه، مرتب‌شده بر پایهٔ سطح و سررسید. اگر `user` داده شود، هشدارهای «دیدم»شده حذف می‌شوند."""
     today = today or timezone.localdate()
-    s = params.get_settings(store)
+    s = params.peek_settings(store)  # فقط خواندن: GET روی داشبورد/هشدار نباید ردیفِ تنظیمات بسازد
     ahead = int(s.alert_days_ahead or 7)
     out: list[dict] = []
     open_deals = Deal.objects.filter(store=store, status="open")

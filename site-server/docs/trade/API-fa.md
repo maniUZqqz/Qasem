@@ -15,6 +15,8 @@
 | خطای منطقی | HTTP 400: `{"detail": "...", "error": {"code": "...", "message": "...", "data": {…}}}`. کدها: `requirements`، `reason_required`، `not_optional`، `bad_state`، `no_active_stage`، `not_blocked`، `over_settle`، `no_lines`، `no_currency`، `bad_kind`، `bad_lang`، `no_rate`، `calc`، `unknown_calc` (۴۰۴)، … |
 | خطای اعتبارسنجیِ فیلد | قالبِ استانداردِ DRF: `{"field": ["پیام"]}` با ۴۰۰ |
 | ارجاعِ بین‌فروشگاهی | رد می‌شود (۴۰۰) |
+| ارجاع به ارز، اینکوترمز، کشور و کانتینر | فیلدهای نوشتن (`currency`، `incoterm`، `origin_country`، `destination_country`، `country`، `price_currency` ...) **شناسه (`id`)** یا **کد** (`USD`، `fob`، `AZ`/`AZE`؛ بی‌توجه به حروفِ کوچک/بزرگ) می‌پذیرند؛ خروجی همیشه شناسه است. هر ردیفِ `GET /trade/ref/currencies|incoterms|countries|containers/` فیلدِ `id` دارد. کدِ ناشناخته ⇒ ۴۰۰ با پیامِ فارسی |
+| حذفِ طرف/کالای در حالِ استفاده | ۴۰۹ با `error.code=in_use` و `error.data.used_in:[{label,count}]`؛ به‌جای حذف `is_active=false` بگذارید (§۱۲) |
 | زبان | همهٔ پیام‌ها فارسی |
 | نرخِ درخواست | همان سقفِ عمومیِ NM |
 
@@ -34,7 +36,7 @@
 | روش | مسیر | بدنه / فیلتر |
 |---|---|---|
 | GET/POST | `S/parties/` | فیلتر: `kind`، `status`، `country` (ISO2)، `screening`، `q`. بدنه: `kind`، `name_fa`، `name_en`، `country` (id)، `city`، `address`، `contact_person`، `email`، `phone`، `website`، `tax_id`، `status`، `rating`، `notes`، `tags`، `is_active` |
-| GET/PATCH/DELETE | `S/parties/<id>/` | پاسخ شاملِ `display_name`، `country_name`، `deal_count` |
+| GET/PATCH/DELETE | `S/parties/<id>/` | پاسخ شاملِ `display_name`، `country_name`، `deal_count`. طرفی که در پرونده، اعتبار، پرداخت، استعلام یا اظهارنامه به‌کار رفته حذف نمی‌شود (۴۰۹ `in_use`)؛ غیرفعالش کنید. دست‌کم یکی از `name_fa`/`name_en` لازم است |
 | GET/POST | `S/parties/<id>/notes/` | `{kind: call|email|meeting|sample|quote|other, text, next_action, next_action_on}` |
 | PATCH/DELETE | `S/parties/<id>/notes/<nid>/` | مثلاً `{done:true}` |
 | POST | `S/parties/<id>/screening/` | `{status, note}` (تاریخِ امروز خودکار) |
@@ -45,11 +47,11 @@
 | روش | مسیر | کار |
 |---|---|---|
 | GET/POST | `S/products/` | فیلتر `hs` (پیشوند)، `q` (نام/SKU/HS). فیلدها: `sku`، `name_fa/en`، `description_en`، `hs_code`، `unit`، `net_weight_kg`، `gross_weight_kg`، `volume_cbm`، `pack_qty`، `origin_country`، `cost_irr`، `list_price`، `price_currency`، `moq`، `lead_time_days`، `compliance_tags`، `notes`، `catalog_product`؛ پاسخ: `heading_name` |
-| GET/PATCH/DELETE | `S/products/<id>/` | |
+| GET/PATCH/DELETE | `S/products/<id>/` | کالایی که در سطرِ پرونده/بازارشناسی/استعلام به‌کار رفته حذف نمی‌شود (۴۰۹ `in_use`)؛ `is_active=false`. وزن/حجم/هزینه/قیمت نامنفی و `pack_qty` مثبت |
 | GET | `/trade/hs/sections/` | ۲۱ بخش `{code, name_en, name_fa, order, chapter_count}` |
 | GET | `/trade/hs/chapters/?section=VII` | ۹۶ فصل (یا فصل‌های یک بخش) |
-| GET | `/trade/hs/headings/?chapter=39` | سرفصل‌های چهاررقمی |
-| GET | `/trade/hs/search/?q=3917` یا `q=pump` | `{results:[{level: chapter|heading, code, name_fa, name_en, chapter}]}` (حداکثر ۴۰) |
+| GET | `/trade/hs/headings/?chapter=39` | سرفصل‌های چهاررقمی `{code, chapter, name_en, name_fa, keywords_fa}`؛ هر ۱۲۲۸ سرفصل نامِ فارسی دارد (ترجمهٔ خلاصه) و `keywords_fa` نام‌های رایج/هم‌معنی است |
+| GET | `/trade/hs/search/?q=3917` یا `q=pump` یا `q=اسپرینکلر` | `{results:[{level: chapter|heading, code, name_fa, name_en, chapter}]}` (حداکثر ۴۰). کد (رقمِ فارسی هم) یا نامِ فارسی/انگلیسی/کلیدواژه؛ **جست‌وجوی فارسی نرمال‌شده است** (§۱۲.۲) |
 | GET/POST | `S/tariffs/` | تعرفهٔ ثبت‌شدهٔ کاربر: `hs_prefix`، `country`، `title_fa`، `customs_duty_pct`، `commercial_profit_pct`، `vat_pct`، `levies`، `source`، `last_checked`، `confidence` |
 | GET | `S/tariffs/lookup/?hs=8413.70` | بلندترین پیشوندِ ثبت‌شده: `{found:true, tariff, stale}` (`stale` = بیش از ۹۰ روز بی‌بررسی) یا `{found:false, message}` |
 
@@ -69,8 +71,9 @@
 | POST | `S/deals/<id>/refresh-plan/` | کارها/سندهای لازم را با شرایطِ جاری هم‌خوان می‌کند |
 | GET/POST | `S/deals/<id>/tasks/` | کارِ دستی `{title, stage_key?, who?, required?, due_on?, note?}` (پیش‌فرضِ `stage_key` = مرحلهٔ جاری) |
 | PATCH/DELETE | `S/deals/<id>/tasks/<tid>/` | `{done:true}` زمان و کاربر را ثبت می‌کند |
-| GET/POST | `S/deals/<id>/documents/` | multipart: `{kind, title?, status?, number?, issued_on?, expires_on?, file?, note?, required?, stage_key?}`؛ پسوند و حجمِ مجاز بررسی می‌شود؛ پاسخ: `file_url`، `kind_title` |
+| GET/POST | `S/deals/<id>/documents/` | multipart: `{kind, title?, status?, number?, issued_on?, expires_on?, file?, note?, required?, stage_key?}`؛ پسوند و حجمِ مجاز بررسی می‌شود. پاسخ: `kind_title`، `has_file`، `original_name`، `file_url` (= نشانیِ **دانلودِ احرازشده**، نه `/media/…`)؛ فیلدِ `file` در پاسخ نیست (§۱۲.۳) |
 | PATCH/DELETE | `S/deals/<id>/documents/<did>/` | |
+| GET | `S/deals/<id>/documents/<did>/download/` | دانلودِ فایلِ آپلودشده (فقط اعضای مجازِ همین فروشگاه؛ بیننده هم می‌تواند). پیش‌فرض `attachment` با نامِ اصلی؛ `?inline=1` فقط برای pdf/png/jpg. سندِ بی‌فایل ⇒ ۴۰۴ `no_file` |
 | GET/POST | `S/deals/<id>/compliance/` | بندِ انطباقِ تازه؛ PATCH/DELETE: `S/deals/<id>/compliance/<cid>/` با `{status, ref_no, valid_until, note}` |
 | GET | `S/deals/<id>/events/` | تاریخچه (جدیدترین اول) |
 | GET | `S/deals/<id>/generate/` | فهرستِ اسنادِ PDFِ ساخته‌شده |
@@ -96,7 +99,7 @@
 | POST/PATCH/DELETE | `S/deals/<id>/lc/documents/` و `…/<lid>/` | `{kind, originals, copies, wording, status, discrepancy}` |
 | GET/POST | `S/commitments/` | `{deal, declaration_no, declared_on, amount, currency, due_on?, note}`؛ بدونِ `due_on` ⇒ از `export_fx_deadline_days` پر می‌شود؛ پاسخ: `settlements[]`، `settled_amount`، `remaining`، `state` (open|partial|overdue|settled) |
 | GET/PATCH/DELETE | `S/commitments/<id>/` | |
-| POST | `S/commitments/<id>/settle/` | `{method, amount, settled_on?, reference?, note?}`؛ بیش از باقی‌مانده ⇒ ۴۰۰ `over_settle` با `error.data.remaining` |
+| POST | `S/commitments/<id>/settle/` | `{method, amount (>0), settled_on?, reference?, note?}` ⇒ ۲۰۱ **`{settlement:{…}, commitment:{…}}`** (`commitment` همان شکلِ `S/commitments/<id>/` با `settlements[]`، `settled_amount`، `remaining`، `state` به‌روز)؛ بیش از باقی‌مانده ⇒ ۴۰۰ `over_settle` با `error.data.remaining` |
 | GET/POST | `S/rates/` | فیلتر `currency` (کد)، `kind`، `latest=1`. بدنه `{currency, kind: free|exchange_center|customs|bank|…, rate_irr, as_of, source, note}` (ریال به‌ازای هر واحد ارز) |
 | DELETE | `S/rates/<id>/` | |
 | POST | `S/rates/fetch/` | دریافتِ اختیاری از `rates_url` (فقط اگر `rates_enabled`) |
@@ -232,3 +235,40 @@
 
 ### ۱۱.۸ درس و راهنمای تازه
 فصلِ ۱۴ (`m14-marketing-sourcing-costs`، ۵ درس و آزمونِ ۵ پرسشی)، ۷ واژهٔ تازه و ۱۴ راهنمای بافتاری (`fair`، `fair_status`، `party_source`، `doc_lang`، `rfq`، `rfq_offer`، `rfq_extra_cost`، `customs_declaration`، `customs_lane`، `deal_cost`، `cost_variance`، `price_observation`، `trade_flow`، `fx_supply`). مقدارِ `tool_hint` درس‌ها: `fairs`، `rfqs`، `customs`، `costs`، `market-intel` (به صفحه/تبِ مربوط نگاشت شود).
+
+## ۱۲. اصلاح‌های پس از بازبینیِ بخشِ ۱ (fix1)
+
+### ۱۲.۱ شناسه و کد در فهرست‌های مرجع
+`GET /trade/ref/countries|currencies|incoterms/` اکنون `id` هم می‌دهد (کانتینر از پیش داشت). همهٔ فیلدهای نوشتنی که به این جدول‌ها اشاره می‌کنند شناسه **یا** کد می‌پذیرند. مثالِ پروندهٔ صادراتی با منوی ارز/اینکوترمز/کشور:
+
+```
+GET /api/v1/trade/ref/currencies/   → [{"id": 3, "code": "USD", "name_fa": "...", "decimals": 2, ...}]
+POST S/deals/  {"direction":"export","title":"t","currency":3,"incoterm":"FOB","payment_method":"advance","destination_country":"AZ"}
+```
+
+### ۱۲.۲ جست‌وجوی فارسیِ نرمال‌شده
+`hs/search`، `learn/glossary?q=`، `learn/search`، `ref/countries?q=` و همهٔ `?q=`های فهرست‌های فروشگاهی (طرف، کالا، پرونده، محموله، پرداخت، تعهد، تعرفه، بازارشناسی، نمایشگاه، استعلام، اظهارنامه، هزینه، قیمت، آمار) پرسش و متن را پیش از مقایسه به یک شکل درمی‌آورند: ی/ک/ة عربی ⇐ فارسی، کسره و تشدید و تنوین و همزه حذف، آ/أ/إ ⇐ ا، ZWNJ و نقطه و خط‌تیره ⇐ فاصله، رقمِ فارسی/عربی ⇐ لاتین، حروفِ لاتین کوچک. همهٔ کلمه‌های پرسش باید در متن باشند؛ شکلِ بی‌فاصله هم می‌خواند («پلیاتیلن» = «پلی اتیلن» = «پلی‌اتیلن»). بنابراین «گواهی مبدأ»، «گواهیِ مبدأ» و «گواهي مبدا» یک نتیجه می‌دهند. سقفِ نتیجه در فهرست‌های فروشگاهی ۵٬۰۰۰ ردیف است.
+
+### ۱۲.۳ فایل‌های سند خصوصی‌اند
+فایلِ آپلودشده زیرِ `NM_DATA_DIR/trade_private/<سال>/<ماه>/<uuid>.<پسوند>` می‌ماند (نه `/media/`) و فقط از `S/deals/<id>/documents/<did>/download/` با احرازِ هویتِ عضوِ فروشگاه داده می‌شود. نامِ اصلی در `original_name` است. کلاینت باید برای نمایشِ پیوند از `file_url` استفاده کند و برای PDFِ درون‌صفحه `?inline=1` را اضافه کند. با حذفِ سند یا جایگزینیِ فایل، فایلِ قبلی از دیسک پاک می‌شود.
+
+### ۱۲.۴ ورودیِ بدشکلِ ماشین‌حساب ⇒ ۴۰۰
+بدنهٔ غیرِ شیء، رشته به‌جای فهرست یا شیء، `null` در فهرست، عددِ نامعتبر یا بزرگ‌تر از ۱۰ به توانِ ۱۸ (`1e400`)، `presentation_days` غیرِ صحیح یا بیش از ۳۶۵۰ همه ۴۰۰ با `error.code=calc` و پیامِ فارسی می‌دهند (دیگر ۵۰۰ نیست). درصدها: حقوق و سودِ بازرگانی و عوارض ۰ تا ۱۰۰۰؛ ارزش‌افزوده، بیمه، کارمزد، کمیسیون و رواداری ۰ تا ۱۰۰؛ `margin_pct` نامنفی؛ مبلغ و وزن و هزینهٔ نامنفی. `containers` باید فهرست باشد. نمرهٔ بازارشناسی (`scores`) باید شیءِ «معیار ⇐ ۱ تا ۵» با معیارهای شناخته‌شده باشد.
+
+### ۱۲.۴.۱ اعتبارسنجی‌های منطقیِ نوشتن (۴۰۰)
+تعهدِ ارزی و تسویه: مبلغ > ۰ · سطرِ کالا: تعداد > ۰، قیمت/وزن/حجم ≥ ۰ · محموله: `eta ≥ etd` و `ata ≥ atd`، وزن/حجم/کرایه ≥ ۰ · طرف: دست‌کم یکی از `name_fa`/`name_en` (در ویرایش هم) · کالا: وزن/حجم/هزینه/قیمت/`moq` ≥ ۰، `pack_qty` > ۰، دست‌کم یک نام · برآورد: `inputs` و `result` باید شیء باشند · پرونده: `advance_pct` ۰–۱۰۰، `exchange_rate` > ۰، `expected_close_on ≥ opened_on` · اعتبارِ اسنادی: مبلغ ≥ ۰، رواداری ۰–۱۰۰، انقضا ≥ گشایش، آخرین مهلتِ بارگیری ≤ انقضا · تعرفه: حقوق/سود ۰–۱۰۰۰، ارزش‌افزوده ۰–۱۰۰، عوارض نامنفی.
+
+### ۱۲.۵ حذفِ طرف/کالا (۴۰۹)
+`DELETE S/parties/<id>/` و `S/products/<id>/` اگر ردیفی (پرونده، بانکِ پرونده، اعتبار، پرداخت، استعلام، اظهارنامه، سطرِ کالا، بازارشناسی ...) به آن‌ها ارجاع داده باشد ۴۰۹ می‌دهد: `{"detail": "این مورد در ۳ پروندهٔ معامله … به‌کار رفته …", "error": {"code": "in_use", "data": {"used_in": [{"label": "پروندهٔ معامله", "count": 3}]}}}`. به‌جای حذف: `PATCH {"is_active": false}` (و برای طرف می‌توان `status: inactive`). طرفِ بی‌استفاده مثلِ قبل ۲۰۴ می‌دهد.
+
+### ۱۲.۶ GET چیزی نمی‌نویسد
+`GET S/settings/` و `S/dashboard/` و هشدارها اگر ردیفِ تنظیماتِ فروشگاه نبود، مقدارهای پیش‌فرضِ ذخیره‌نشده می‌دهند؛ ردیف با اولین `PATCH S/settings/` (یا ساختِ پرونده/سند) ساخته می‌شود.
+
+### ۱۲.۷ هشدارِ اینکوترمز/حمل (`warnings`)
+پاسخِ پرونده (`DealSer`: فهرست، جزئیات، ساخت، ویرایش، `full/`) فیلدِ فقط‌خواندنیِ `warnings: [متن]` دارد. اکنون: قاعدهٔ دریایی‌محض (FOB، FAS، CFR، CIF؛ `mode="sea"` در مرجع) با نوعِ حملِ هوایی/جاده‌ای/ریلی/ترکیبی/پیک، و روشِ پرداختِ اعتبارِ اسنادی بدونِ ارز. فهرستِ خالی = مشکلی دیده نشد. خطا نیست و ذخیره می‌شود؛ رابط باید به‌صورتِ تذکر نشان دهد.
+
+### ۱۲.۸ PDF
+سندِ `lang=en` «شرایطِ پرداخت» را فقط انگلیسی می‌نویسد، `fa` فقط فارسی و `bi` هر دو؛ متنِ آزادِ `payment_terms_en` در en/bi جای برچسبِ استاندارد را می‌گیرد. کلمهٔ بسیار بلندِ بی‌فاصله (مثلاً ۱۶۰ نویسه) در سلول نویسه‌به‌نویسه شکسته می‌شود و بریده نمی‌ماند. عکسِ لحظه‌ایِ سندِ جدید کلیدِ `payment_key` هم دارد.
+
+### ۱۲.۹ محتوای آموزشی (نسخهٔ ۳)
+۵۱ درس (۵ درسِ تازه)، ۷۵ پرسش، ۱۷۴ واژه. درسِ تازه: `l04b-without-card` (چه کسانی بدونِ کارتِ بازرگانی هم می‌توانند معامله کنند)، `l12b-incoterm-choice`، `l14b-hidden-costs`، `l17b-choose-payment`، `l37b-first-deal-checklist`؛ بخش‌های افزوده به ۱۵ درسِ کم‌عمق. نامِ فارسیِ هر ۱۲۲۸ سرفصلِ HS کامل شد (ترجمهٔ خلاصه با برچسبِ «تقریبی؛ متنِ رسمی را از تعرفه بخوانید») و کلیدواژهٔ جست‌وجو برای ۱۴۰ سرفصلِ مهم (آبیاری، پلاستیک، فلز، برق) اضافه شد.

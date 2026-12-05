@@ -66,6 +66,7 @@ urlpatterns = [
     path("api/v1/studio/", include("apps.projects.api_urls")),  # سایت‌ساز (پنل)
     path("api/v1/mobile/", include("apps.mobile.urls")),      # برنامهٔ همراهِ اندروید (NM-Mobile)
     path("api/v1/growth/", include("apps.growth_engine.urls")),  # جذب مشتری (فقط کارکنان)
+    path("api/v1/insight/", include("apps.insight_hooks.urls")),  # آزمایش A/B روی ردیابِ nm_insight (فقط کارکنان)
     path("3d/", include("apps.up3d.urls")),                   # پروتکلِ کارگرِ رندر + فایل‌های سه‌بعدی
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),

@@ -1,0 +1,13 @@
+# Monthly refresh of the shared GeoIP file (DB-IP publishes a new "city lite" file at the start of each month).
+# ماهی یک بار؛ اگر سرور خاموش بود بعد از روشن‌شدن اجرا می‌شود.
+[Unit]
+Description=nm_insight: refresh the shared DB-IP city database monthly
+
+[Timer]
+OnCalendar=*-*-03 04:10:00
+RandomizedDelaySec=1h
+Persistent=true
+Unit=nm-insight-geoip.service
+
+[Install]
+WantedBy=timers.target

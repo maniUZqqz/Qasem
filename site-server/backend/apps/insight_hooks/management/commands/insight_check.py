@@ -10,9 +10,10 @@ import os
 from django.conf import settings
 from django.core.management.base import BaseCommand
 
-#: کلیدهای زمان‌بندیِ Celery که باید ثبت باشند (۶ مورد از بسته + «پرداختِ ناتمام» از این اپ)
+#: کلیدهای زمان‌بندیِ Celery که باید ثبت باشند (۵ مورد از بسته + «پرداختِ ناتمام» از این اپ). به‌روزرسانیِ GeoIP در beat نیست:
+#: فایلِ GeoIP بینِ NM، چغر و InstAI مشترک است و فقط تایمرِ systemdِ `nm-insight-geoip.timer` آن را تازه می‌کند (`NM_INSIGHT_GEOIP_BEAT=1` برش می‌گرداند).
 EXPECTED_BEAT = ("nm-insight-flush", "nm-insight-alerts", "nm-insight-reminders", "nm-insight-analysis",
-                 "nm-insight-cleanup", "nm-insight-geoip", "insight-rearm-unpaid")
+                 "nm-insight-cleanup", "insight-rearm-unpaid")
 
 
 class Command(BaseCommand):
@@ -70,15 +71,17 @@ class Command(BaseCommand):
                            ("replay_enabled", "ضبط نشست")):
             line(not cfg.get(key), "%s: %s" % (label, "روشن" if cfg.get(key) else "خاموش (پیش‌فرض)"), serious=False)
         line(bool(cfg.get("enabled")), "ثبت بازدیدها (کلیدِ اصلیِ ادمین): %s" % ("روشن" if cfg.get("enabled") else "خاموش"))
-        geo = os.path.join(conf.data_dir(), "geoip", "dbip-city-lite.mmdb")
+        from nm_insight import geoip
+
+        geo = geoip.db_path()
         have_geo = os.path.exists(geo)
-        line(have_geo, "فایلِ GeoIP (شهر/کشور): %s" % (("%.0f MB" % (os.path.getsize(geo) / 1048576)) if have_geo
-                                                      else "نیست — python manage.py nm_insight_geoip_update"), serious=False)
+        line(have_geo, "فایلِ GeoIP (شهر/کشور): %s" % (("%.0f MB، %s" % (os.path.getsize(geo) / 1048576, geo)) if have_geo
+                                                      else "نیست — systemctl start nm-insight-geoip.service (فایلِ مشترکِ %s)" % geoip.write_path()), serious=False)
         from django.contrib.staticfiles import finders
 
         line(bool(finders.find("nm_insight/vendor/chart.umd.js")), "فایل‌های ایستای ادمین (نمودار/نقشه) پیدا می‌شوند", serious=False)
         beat = getattr(settings, "CELERY_BEAT_SCHEDULE", {})
-        line(all(k in beat for k in EXPECTED_BEAT), "زمان‌بندیِ Celery (فلاشر، هشدار، یادآوری، تحلیل، پاکسازی، GeoIP، پرداختِ ناتمام) ثبت است")
+        line(all(k in beat for k in EXPECTED_BEAT), "زمان‌بندیِ Celery (فلاشر، هشدار، یادآوری، تحلیل، پاکسازی، پرداختِ ناتمام) ثبت است؛ GeoIP را تایمرِ systemdِ مشترک تازه می‌کند")
         sites_on = bool(getattr(settings, "NM_INSIGHT_SITES", False))
         line(sites_on, "ردیاب در سایت‌های منتشرشده (NM_INSIGHT_SITES): %s" % ("روشن" if sites_on else "خاموش"), serious=False)
         try:

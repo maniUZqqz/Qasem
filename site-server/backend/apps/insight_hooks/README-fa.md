@@ -10,6 +10,8 @@
 2. **آداپتورهای پیام** (`adapters.py`): هشدارِ تلگرام از راهِ `services.egress`، یادآوریِ پرداختِ ناتمام با پیامک (دروازهٔ `apps.mobile`) و ایمیل، و احترام به فهرستِ «تماس نگیر».
 3. **ردیاب در سایت‌های منتشرشدهٔ سایت‌ساز** (`sites.py`): از راهِ nginxِ هر سایت.
 4. **پیش‌فرض‌ها** (`seed.py`): قیف‌های فروشِ NM، سه قانونِ هشدار، یک قانونِ یادآوری (غیرفعال).
+5. **آزمایش A/B در پنل** (`ab_api.py`، `urls.py`؛ صفحهٔ `frontend/src/features/marketing/ab/`، مسیرِ پنل `/tools/ab`، کلیدِ `marketing_ab`): ساخت/شروع/توقفِ آزمایش و دیدنِ نتیجه با جملهٔ ساده. نسخه را **ردیاب** (`/insight/t.js` ⇒ `POST /insight/x`) در سایت‌های منتشرشده و در پنل اعمال می‌کند؛ هر بازدیدکننده همیشه همان نسخه را می‌بیند.
+6. **فایلِ GeoIPِ مشترک** (در `settings.py`): `NM_INSIGHT["GEOIP_PATH"]` فهرستِ `[/var/lib/nm-insight-geoip/dbip-city-lite.mmdb, <NM_DATA_DIR>/geoip/…]` است (NM، چغر و InstAI یک فایل را می‌خوانند)؛ تسکِ beatِ `nm-insight-geoip` برداشته شده چون تنها به‌روزرسانی‌کننده تایمرِ systemdِ `nm-insight-geoip.timer` است (برای برگرداندن: `NM_INSIGHT_GEOIP_BEAT=1`).
 5. **تسک‌های Celery** (`tasks.py`): فلاشرِ آرام (به‌جای فلاشرِ پیش‌فرضِ بسته، چون SQLite یک نویسنده دارد) و «پرداختِ ناتمام ⇒ سبدِ رهاشده».
 
 **ردیاب هیچ‌چیز نشان نمی‌دهد و چیزی نمی‌پرسد** (تصمیمِ مالک ۱۴۰۵/۰۹/۱۲؛ nm_insight ۱٫۱٫۰): نه نوارِ رضایت، نه «رد»، نه صفحهٔ حریم خصوصیِ افزونه، نه کوکی/هدری که ثبت را متوقف کند. `tests_wiring.py` (`test_consent_privacy_and_forget_pages_are_gone`، `test_visit_is_recorded_on_the_first_beacon_...`) و `tests_sites.py` (`test_html_filter_adds_nothing_but_the_script_tag`) این را نگه می‌دارند؛ نبایدش را برگردانید.
@@ -25,6 +27,8 @@
 | `events.py` | توابعِ رویداد: `signup`، `login`، `plan_selected`، `checkout_started` (با request) و `store_created`، `purchase`، `feature_used` (بی‌request، از سیگنالِ Store / BillingEvent / Job بعد از commit). همه با `try/except`. |
 | `adapters.py` | `telegram`، `sms`، `email`، `optout` + کمک‌ها (`user_phone`، `plan_link`). با `NotSent` یک جملهٔ فارسیِ خطا می‌دهند که nm_insight در «سابقهٔ هشدارها/یادآوری‌ها» نشان می‌دهد. توکنِ تلگرام هرگز در پیام و لاگ نمی‌آید. |
 | `sites.py` | متنِ nginx برای سایت‌های منتشرشده: پراکسیِ هم‌مبدأِ `/insight/…` به NM، پیشوندِ `/sites/<کلید>` روی مسیرِ صفحه‌ها، تزریقِ `<script src="/insight/t.js">` قبل از `</body>` (sub_filter) و بیرون‌گذاشتنِ `/admin/` ِ سایت. |
+| `ab_api.py` | API ِ پنل برای «آزمایش A/B» (فقط کارکنان): `meta`، فهرست/ساخت، ویرایش/حذف، `start`، `stop`، `report`. منطق (اعتبارسنجی، تغییرهای مجاز، آزمونِ معناداری، جملهٔ فارسیِ «هنوز کافی نیست / برنده: …») در `nm_insight.experiments` است؛ این فایل فقط پوستهٔ DRF و دسترسی است. اگر بسته نصب نباشد ۵۰۳ با پیامِ فارسی. |
+| `urls.py` | مسیرهای `/api/v1/insight/ab/…` (از `config/urls.py`). |
 | `seed.py` | `seed_defaults()`: دو قیف، سه قانونِ هشدار، یک قانونِ یادآوری، ردیفِ تنظیمات. بعد از `migrate nm_insight` و با `manage.py insight_seed`. |
 | `tasks.py` | `insight_hooks.flush_gently` (هر ۳۰ ثانیه): فلاشرِ آرام — صفِ ردیس را در دسته‌های ۵۰ تایی با مکث در SQLite می‌نویسد (قفلِ نوشتن < ۱ ثانیه)؛ `insight_hooks.rearm_unpaid_payments` (هر ۱۰ دقیقه): پرداختِ در انتظارِ بالای ۳۰ دقیقه ⇒ رویدادِ `add_to_cart` با نامِ «پرداختِ ناتمام #…». |
 | `management/commands/insight_seed.py` | ساختِ دستیِ پیش‌فرض‌ها. |
@@ -35,19 +39,21 @@
 | `tests_adapters.py` | آزمونِ تلگرام/پیامک/ایمیل/لغو و خاموش‌بودنِ پیش‌فرض‌ها. |
 | `tests_wiring.py` | آزمونِ تنظیمات، middleware، آدرس‌ها، Celery، ادمین، پنل، بذر. |
 | `tests_sites.py` | آزمونِ متنِ nginx و نگهبانِ ارتقای ردیاب. |
+| `tests_ab.py` | آزمونِ API ِ A/B: دسترسیِ فقط‌کارکنان، ساخت/ویرایش/حذف، اعتبارسنجیِ فارسی، شروع/توقف، سرو از راهِ `/insight/x` (چسبنده)، نمایشِ یک‌باره، جملهٔ «هنوز کافی نیست / برنده»، مسیرِ سایتِ منتشرشده. |
 
 ## کجا به بقیهٔ NM وصل است (فایل‌هایی که این اتصال در آن‌ها خط اضافه کرده)
 
 | فایل | چه اضافه شد |
 |---|---|
 | `backend/config/settings.py` (آخرِ فایل) | تشخیصِ نصبِ بسته، `INSTALLED_APPS`/`MIDDLEWARE`، دیکشنریِ `NM_INSIGHT`، زمان‌بندیِ Celery (۷ مورد). |
-| `backend/config/urls.py` | `include("nm_insight.urls")` ⇒ `/insight/…` و `/go/<نام>/`. |
+| `backend/config/urls.py` | `include("nm_insight.urls")` ⇒ `/insight/…` و `/go/<نام>/`؛ و `api/v1/insight/` ⇒ `urls.py` ِ این اپ (A/B). |
 | `backend/apps/accounts/views.py` و `urls.py` | `RegisterView.perform_create` ⇒ `signup`؛ `LoginView` (زیرکلاسِ simplejwt) ⇒ `login`. |
 | `backend/apps/stores/views.py` | `perform_create` داخلِ `events.request_scope(request)`: «ساخت فروشگاه» به بازدیدکنندهٔ همان مرورگر می‌چسبد (نه یک بازدیدکنندهٔ جدا). |
 | `backend/apps/billing/views.py` | انتخابِ پلنِ پولی ⇒ `plan_selected`. |
 | `backend/apps/billing/payment_views.py` | شروعِ پرداخت ⇒ `checkout_started`. |
 | `backend/apps/projects/hosting/publisher.py` (`_locations`) | بلوک‌های nginxِ `sites.py` در vhostِ سایت‌های منتشرشده. |
-| `backend/apps/panel/registry.py` و `frontend/src/features/panel/registry.ts` | کلیدِ `marketing_insight` در «ابزارها» (فقط کارکنان). |
+| `backend/apps/panel/registry.py` و `frontend/src/features/panel/registry.ts` | کلیدهای `marketing_insight` و `marketing_ab` («آزمایش A/B») در «ابزارها» (فقط کارکنان). |
+| `frontend/src/App.tsx` | مسیرِ `/tools/ab` ⇒ `features/marketing/ab/AbTestsPage.tsx`. |
 | `frontend/index.html` | `<script src="/insight/t.js" defer>` در پنل (بدونِ ضبطِ نشست). |
 | `website/app/[locale]/layout.tsx` | همان ردیاب در سایتِ عمومی (با `data-replay="1"`: ضبط فقط اگر مالک در ادمین روشن کند؛ پیش‌فرض خاموش). |
 | `deploy/nm/nginx-port_8040.conf` و `backend/apps/panel/domain_core.py` | `insight` و `go` به فهرستِ مسیرهای جنگو (`domain_core.LOCATIONS` نسخهٔ همین بلوک است که ابزارِ «دامنه و SSL» می‌نویسد؛ آزمونِ `apps.panel.tests_domain` یکی‌بودنشان را می‌سنجد). |

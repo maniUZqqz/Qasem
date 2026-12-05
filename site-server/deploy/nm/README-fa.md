@@ -15,6 +15,8 @@
 | `install.sh` | نصب/به‌روزرسانیِ کاملِ NMarketing روی سرور (venv، .env، migrate، ساختِ پنل، systemd، nginx)؛ idempotent. |
 | `nginx-port_8040.conf` | nginx ِ پورتِ 8040: سایتِ عمومی `/`، پنل `/panel/`، جنگو `/api/ /admin/ …`، فایل‌های ایستا. |
 | `nm-celery-beat.service` | سرویسِ systemd ِ celery beat (زمان‌بندِ کارهای دوره‌ای). |
+| `nm-insight-geoip.service` | تنها به‌روزرسانی‌کنندهٔ فایلِ GeoIPِ مشترکِ NM، چغر و InstAI (`/var/lib/nm-insight-geoip/`)؛ دانلود در فایلِ موقت، سنجش و rename اتمی. |
+| `nm-insight-geoip.timer` | تایمرِ systemd: ماهی یک بار (روزِ ۳، ۰۴:۱۰) `nm-insight-geoip.service` را اجرا می‌کند. |
 | `nm-celery-node.service` | سرویسِ systemd ِ کارگرِ celery برای کارهای وابسته به نودِ پردازش (صف‌های ai و gpu). |
 | `nm-celery.service` | سرویسِ systemd ِ کارگرِ celery ِ صفِ عمومی (کارهای دقیقه‌ای و نگهداری). |
 | `nm-domain.sh` | پوستهٔ نازکِ فراخوانیِ `nm_domain.py` (نصب با symlink در `/root/nm-domain.sh`). |

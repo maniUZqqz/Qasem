@@ -102,6 +102,7 @@ import ModelsPage from "./features/tools/compute/ModelsPage";
 import ComputePage from "./features/tools/compute";
 import ComputeQueuePage from "./features/tools/compute/queue";
 import ComputeReportPage from "./features/tools/compute/report";
+import AbTestsPage from "./features/marketing/ab/AbTestsPage";
 import ComputeSelfTestPage from "./features/tools/compute/selftest";
 import ComputeTonightPage from "./features/tools/compute/tonight";
 import MobilePage from "./features/mobile/MobilePage";
@@ -160,6 +161,7 @@ export default function App() {
               <Route path="/tools/compute/tonight" element={<PageGate k="compute_tonight"><ComputeTonightPage /></PageGate>} />
               <Route path="/tools/compute/selftest" element={<PageGate k="compute_selftest"><ComputeSelfTestPage /></PageGate>} />
               <Route path="/tools/compute/report" element={<PageGate k="compute_report"><ComputeReportPage /></PageGate>} />
+              <Route path="/tools/ab" element={<PageGate k="marketing_ab"><AbTestsPage /></PageGate>} />
               <Route path="/tools/models" element={<PageGate k="compute_models"><ModelsPage /></PageGate>} />
               <Route path="/tools/egress" element={<PageGate k="egress"><EgressPage /></PageGate>} />
               <Route path="/tools/mobile" element={<PageGate k="mobile"><MobilePage /></PageGate>} />

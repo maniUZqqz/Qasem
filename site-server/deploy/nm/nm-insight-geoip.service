@@ -1,0 +1,17 @@
+# nm_insight: THE ONLY refresher of the GeoIP file that NM, Chagher and InstAI share (they only READ it).
+# The file is ~125 MB; the disk is tight, so there is exactly one copy: /var/lib/nm-insight-geoip/dbip-city-lite.mmdb (folder 0755, file 0644).
+# Download = temp file + validity check + atomic rename; a failed run leaves the old file untouched.
+# یک به‌روزرسانی‌کنندهٔ فایلِ GeoIPِ مشترکِ NM، چغر و InstAI (آن‌ها فقط می‌خوانند).
+[Unit]
+Description=nm_insight GeoIP refresh (one shared file for NM, Chagher and InstAI)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStartPre=/usr/bin/install -d -m 0755 /var/lib/nm-insight-geoip
+ExecStart=/var/www/NM/upmarket/venv/bin/python -m nm_insight.geoip_cli --dest /var/lib/nm-insight-geoip/dbip-city-lite.mmdb --min-age-days 20
+Nice=15
+IOSchedulingClass=idle
+CPUQuota=50%
+TimeoutStartSec=1800

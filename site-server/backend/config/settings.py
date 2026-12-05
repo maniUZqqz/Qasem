@@ -1244,13 +1244,18 @@ if NM_INSIGHT_ON:
         "EXCLUDE_PREFIXES": list(_NMI_DEFAULTS.get("EXCLUDE_PREFIXES", [])) + [
             "/readyz", "/metrics", "/3d/", "/api/v1/compute/", "/api/v1/mobile/", "/api/v1/jobs/", "/api/v1/notifications",
             "/api/v1/panel/flags", "/api/v1/version", "/api/schema", "/api/docs",
+            "/api/v1/insight/",   # APIِ خودِ پنلِ A/B (کارمند است، نه بازدیدکننده)
         ],
         # رویدادهای کسب‌وکار (ثبت‌نام، سبد، پرداخت، خرید، ورود) فقط از سرور می‌آیند؛ مرورگر نمی‌تواند جعلشان کند
         "BEACON_TYPES": ["pageview", "click", "scroll", "custom"],
         "APP_API_TYPES": ["pageview", "click", "scroll", "custom"],
         # NM اپِ موبایلِ آمارگیر ندارد؛ /insight/e فقط با کلیدِ سرور باز می‌شود (بدونِ آن ۴۰۳)
         "API_KEYS": [os.getenv("NM_INSIGHT_API_KEY") or _hashlib.sha256((SECRET_KEY + "|nm-insight-e").encode()).hexdigest()[:40]],
-        "DATA_DIR": str(NM_DATA_DIR),                  # فایلِ GeoIP: <NM_DATA_DIR>/geoip/dbip-city-lite.mmdb
+        "DATA_DIR": str(NM_DATA_DIR),                  # پوشهٔ داده (فایلِ GeoIPِ اختصاصیِ NM، اگر فایلِ مشترک نبود)
+        # فایلِ GeoIP (≈۱۲۵ مگ) یک نسخهٔ مشترک برای NM و چغر و InstAI است (دیسکِ سرور تنگ است): اول فایلِ مشترک، بعد نسخهٔ خودِ NM.
+        # فقط یک تایمرِ ماهانهٔ systemd (nm-insight-geoip.timer) آن را تازه می‌کند؛ NM فقط می‌خواند.
+        "GEOIP_PATH": [os.getenv("NM_INSIGHT_GEOIP_SHARED", "/var/lib/nm-insight-geoip/dbip-city-lite.mmdb"),
+                       os.path.join(str(NM_DATA_DIR), "geoip", "dbip-city-lite.mmdb")],
         "CART_URL": (os.getenv("PANEL_URL") or "/panel").rstrip("/") + "/",
         # آداپتورها: همه پیش‌فرض خاموش‌اند تا مالک در ادمین (تنظیمات) روشن کند
         "TELEGRAM_ADAPTER": "apps.insight_hooks.adapters.telegram",
@@ -1265,6 +1270,9 @@ if NM_INSIGHT_ON:
                     "nm-insight-analysis": 3600, "nm-insight-cleanup": 3600, "nm-insight-geoip": 86400}
     for _nmi_key, _nmi_entry in _NMI_BEAT.items():
         CELERY_BEAT_SCHEDULE[_nmi_key] = {**_nmi_entry, "options": {"expires": _NMI_EXPIRES.get(_nmi_key, 600)}}
+    # به‌روزرسانیِ ماهانهٔ GeoIP را فقط تایمرِ systemd انجام می‌دهد (فایل بینِ سه پروژه مشترک است)؛ دو به‌روزرسانی‌کننده نباشد
+    if not env_bool("NM_INSIGHT_GEOIP_BEAT", False):
+        CELERY_BEAT_SCHEDULE.pop("nm-insight-geoip", None)
     # فلاشرِ آرام (دسته‌های ۵۰ تایی + مکث) به‌جای تسکِ فلاشرِ خودِ بسته: قفلِ نوشتنِ SQLite را کوتاه نگه می‌دارد
     CELERY_BEAT_SCHEDULE["nm-insight-flush"] = {"task": "insight_hooks.flush_gently", "schedule": 30.0, "options": {"expires": 25}}
     # پرداختِ ناتمام ⇒ «سبدِ رهاشده» (برای یادآوری؛ apps/insight_hooks/tasks.py)

@@ -66,14 +66,37 @@ class SettingsWiringTests(InsightCase):
             self.assertFalse(path_excluded(path, cfg), path)
 
     def test_celery_beat_has_flusher_alerts_reminders_analysis_cleanup_geoip_and_rearm(self):
-        """هر هفت زمان‌بندی ثبت است و هر کدام `expires` دارد (صفِ پر نشود)."""
+        """زمان‌بندی‌ها ثبت‌اند و هر کدام `expires` دارد (صفِ پر نشود)؛ به‌روزرسانیِ GeoIP عمداً در beat نیست (تنها به‌روزرسانی‌کننده تایمرِ systemdِ مشترک است)."""
         beat = settings.CELERY_BEAT_SCHEDULE
         for key in ("nm-insight-flush", "nm-insight-alerts", "nm-insight-reminders", "nm-insight-analysis", "nm-insight-cleanup",
-                    "nm-insight-geoip", "insight-rearm-unpaid"):
+                    "insight-rearm-unpaid"):
             self.assertIn(key, beat)
             self.assertIn("expires", beat[key].get("options", {}), key)
+        self.assertNotIn("nm-insight-geoip", beat)                 # فایلِ GeoIP بینِ سه پروژه مشترک است؛ یک به‌روزرسانی‌کننده (nm-insight-geoip.timer)
         self.assertEqual(beat["nm-insight-flush"]["task"], "insight_hooks.flush_gently")   # فلاشرِ آرام، نه فلاشرِ پیش‌فرضِ بسته
         self.assertLessEqual(float(beat["nm-insight-flush"]["schedule"]), 30.0)
+
+    def test_geoip_path_lists_the_shared_file_first_and_insight_check_reads_it(self):
+        """GEOIP_PATH فهرستِ «فایلِ مشترک، بعد نسخهٔ خودِ NM» است؛ `insight_check` بدونِ کلیدِ beatِ GeoIP «ثبت است» می‌گوید و مسیرِ فایل را از `geoip.db_path()` می‌خواند."""
+        from io import StringIO
+
+        from django.core.management import call_command
+        from nm_insight import geoip
+
+        paths = settings.NM_INSIGHT["GEOIP_PATH"]
+        self.assertIsInstance(paths, list)
+        self.assertEqual(paths[0], "/var/lib/nm-insight-geoip/dbip-city-lite.mmdb")      # تنها جای نوشتنِ تایمرِ ماهانه
+        self.assertTrue(paths[1].endswith("geoip/dbip-city-lite.mmdb"))                  # نسخهٔ اختصاصیِ NM تا وقتی مشترک نیامده
+        self.assertEqual(geoip.write_path(), paths[0])
+        out = StringIO()
+        try:
+            call_command("insight_check", stdout=out)
+        except SystemExit:                  # یک مورد جدیِ دیگرِ محیطِ آزمون (مثلاً ردیس) نباید این بررسی را بشکند
+            pass
+        text = out.getvalue()
+        beat_line = [ln for ln in text.splitlines() if "زمان‌بندیِ Celery" in ln]
+        self.assertTrue(beat_line and beat_line[0].lstrip().startswith("[بله]"), text)
+        self.assertTrue([ln for ln in text.splitlines() if "فایلِ GeoIP" in ln], text)
 
     def test_celery_registers_the_tasks(self):
         """تسک‌های nm_insight و تسکِ خودِ این اپ در Celery شناخته می‌شوند."""

@@ -232,6 +232,7 @@ export const PAGES: PanelPage[] = [
   { key: "mobile", section: "tools", label: "دستگاه‌های موبایل", icon: "link", to: "/tools/mobile", end: true, staffOnly: true },
   { key: "domain_ssl", section: "tools", label: "دامنه و SSL", icon: "shield", to: "/tools/domain", end: true, staffOnly: true },
   { key: "marketing_insight", section: "tools", label: "کنترل بازدید و بازخورد مارکتینگ", icon: "chart", to: "/admin/nm_insight/dashboardpage/", staffOnly: true, external: true },
+  { key: "marketing_ab", section: "tools", label: "آزمایش A/B", icon: "chart", to: "/tools/ab", end: true, staffOnly: true },
   { key: "django_admin", section: "tools", label: "ادمینِ جنگو", icon: "settings", to: "/admin/", staffOnly: true, external: true },
 ];
 

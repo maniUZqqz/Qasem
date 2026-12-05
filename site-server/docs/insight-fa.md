@@ -51,14 +51,15 @@
 
 ## ۳. نصب و استقرار (برای مسئولِ سرور)
 
-۱. فایلِ نصبی: `/opt/nm-insight/dist/nm_insight-1.1.0-py3-none-any.whl` (SHA-256 در `dist/SHA256SUMS`). **داخلِ مخزنِ NM (عمومی) گذاشته نمی‌شود.**
-۲. `flock -w 3600 /root/nm-heavy.lock /var/www/NM/upmarket/venv/bin/pip install --no-cache-dir /opt/nm-insight/dist/nm_insight-1.1.0-py3-none-any.whl` (فقط `segno` و `maxminddb` را اضافه می‌کند؛ numpy هست).
+۱. فایلِ نصبی: `/opt/nm-insight/dist/nm_insight-1.1.1-py3-none-any.whl` (SHA-256 در `dist/SHA256SUMS`). **داخلِ مخزنِ NM (عمومی) گذاشته نمی‌شود.**
+۲. `flock -w 3600 /root/nm-heavy.lock /var/www/NM/upmarket/venv/bin/pip install --no-cache-dir /opt/nm-insight/dist/nm_insight-1.1.1-py3-none-any.whl` (فقط `segno` و `maxminddb` را اضافه می‌کند؛ numpy هست).
 ۲ب. **ارتقا از ۱٫۰٫x به ۱٫۱٫۰**: پیش از نصبِ wheel، `systemctl stop nm-celery-beat` (تا فلاشر با طرحِ قدیمیِ جدول‌ها کد نو را اجرا نکند)؛ بعد از `migrate` دوباره `start` کنید. مهاجرتِ `0003_remove_consent` جدولِ رضایت‌نامه‌ها و ستون‌های رضایت را حذف می‌کند (بقیهٔ داده‌ها دست‌نخورده). پیش از آن از `data/db.sqlite3` نسخهٔ پشتیبان بگیرید.
+۲پ. **ارتقا از ۱٫۱٫۰ به ۱٫۱٫۱**: `systemctl stop nm-celery-beat`؛ wheel (گام ۲)؛ `migrate nm_insight` (۰۰۰۴: چهار ستونِ افزودنی برای آزمایش A/B)؛ `collectstatic --noinput` (ردیابِ تازه)؛ `nm-reload`؛ `systemctl restart nm-celery nm-celery-beat`. پیش‌ازآن از دیتابیس نسخه بگیرید (برای `nm_insight_dedupe_visitors`).
 ۳. بعد از قرار گرفتنِ کد: `cd backend && ../venv/bin/python manage.py migrate nm_insight` (۲۱ جدول؛ همزمان قیف‌ها و قانون‌های پیش‌فرض ساخته می‌شود) و `manage.py collectstatic --noinput` (نمودار و نقشهٔ ادمین).
 ۴. nginx: `deploy/nm/nginx-port_8040.conf` را روی `/www/server/panel/vhost/nginx/port_8040.conf` بگذارید و `nginx -t && nginx -s reload` (فقط `insight` و `go` به فهرستِ مسیرهای جنگو اضافه شده).
 ۵. ری‌استارتِ نرم: `nm-reload` (gunicorn)، و **`systemctl restart nm-celery nm-celery-beat`** (تسک‌ها و زمان‌بندیِ تازه).
 ۶. پنل و سایتِ عمومی بازسازی شوند (ردیاب در `frontend/index.html` و `website/app/[locale]/layout.tsx` است).
-۷. یک‌بار GeoIP: `manage.py nm_insight_geoip_update` (≈۱۲۰ مگابایت در `data/geoip/`؛ بعدش هر ماه خودکار).
+۷. GeoIP (از ۱٫۱٫۱ **یک فایلِ مشترک** برای NM، چغر و InstAI): `/var/lib/nm-insight-geoip/dbip-city-lite.mmdb` (≈۱۲۵ مگابایت، `0644`، پوشه `0755`). فقط **یک** تایمرِ ماهانه آن را تازه می‌کند: `nm-insight-geoip.timer` ⇒ `python -m nm_insight.geoip_cli --dest …` (یکبار: `systemctl enable --now nm-insight-geoip.timer`). نسخهٔ اختصاصیِ `data/geoip/` پس از اینکه هر سه پروژه فایلِ مشترک را خواندند پاک می‌شود. بازدیدهای قدیمی بی‌شهر: `manage.py nm_insight_geoip_backfill` (آرام، دسته‌ای؛ اول `--dry-run`).
 ۸. وارسی: `manage.py insight_check` (همه‌چیز را با «بله/خیر» می‌گوید).
 
 متغیرهای محیطیِ اختیاری در `backend/.env`:
@@ -116,7 +117,8 @@
 | `manage.py insight_check` خطا می‌دهد | همان خطِ «خیر» را بخوانید؛ معمولاً بسته نصب نیست، migrate نشده یا ردیس جواب نمی‌دهد |
 | در ادمین هیچ بازدیدی نیست | فلاشر: `systemctl status nm-celery-beat`؛ ردیس: `redis-cli -n 5 llen nm:insight:q` (باید به‌زودی صفر شود) |
 | «الان آنلاین» خالی است | ردیاب بارگذاری نشده (`/insight/t.js` باید ۲۰۰ بدهد؛ nginx باید `/insight/` را به جنگو بدهد) یا کاربر «رد» زده |
-| شهر خالی است | `manage.py nm_insight_geoip_update` |
+| شهر خالی است | فایلِ مشترکِ GeoIP نیست/خواندنی نیست (بخشِ ۳ گامِ ۷)؛ بازدیدهای قدیمی: `manage.py nm_insight_geoip_backfill` |
+| یک نفر چند «بازدیدکنندهٔ جدید» شده | از ۱٫۱٫۱ ردیاب شناسه را در کوکی و localStorage نگه می‌دارد و سرور برای بی‌شناسه‌ها اثرانگشتِ هش‌شده می‌سازد؛ ردیف‌های قدیمی: `manage.py nm_insight_dedupe_visitors` (اول بدونِ `--apply`، بعد `--apply --backup <مسیر>`) |
 | یادآوری نمی‌رود | سه کلید (کلیدِ کلی، قانون، کمپینِ پیامک) و «سابقهٔ یادآوری‌ها» (دلیلِ هر رد) |
 | تلگرام نمی‌رسد | «سابقهٔ هشدارها» (ستونِ خطا)؛ سپس «پراکسی و VPN» ← آزمایشِ سرویسِ تلگرام |
 | سرعتِ NM کم شد | `manage.py insight_overhead`؛ فوراً خاموش: ادمین ← تنظیمات ← «ثبت بازدیدها فعال باشد» (بدونِ ری‌استارت) |
@@ -124,6 +126,10 @@
 ## ۹٫۱ بازگرداندن
 
 `NM_INSIGHT_ENABLED=0` + `nm-reload` + ری‌استارتِ Celery ⇒ مثلِ قبل. جدول‌ها می‌مانند (بی‌استفاده)؛ حذفِ کامل: `manage.py migrate nm_insight zero` و `pip uninstall nm-insight`.
+
+## ۹٫۲ آزمایش A/B در پنل (۱٫۱٫۱)
+
+پنل ← ابزارها ← **«آزمایش A/B»** (`/panel/tools/ab`، فقط کارکنان): ۱) «آزمایشِ تازه»: نام، **صفحه** (پیشوندِ مسیر؛ برای سایتِ منتشرشده با `/sites/<کلید>/` شروع می‌شود؛ خالی = همه) و **المان** (انتخابگرِ CSS مثلاً `#buy`)، ۲) دو نسخه یا بیشتر با **وزن** و «تغییرِ نسخه» (متن، رنگ/CSS، کلاس، پنهان‌کردن، ویژگی‌ها، یا رفتن به صفحهٔ دیگر)، ۳) **رویدادِ هدف** (خرید، ثبت‌نام، کلیک …)، ۴) «ذخیره» و بعد «شروع». ردیابِ `t.js` (هم در پنل و هم در سایت‌های منتشرشدهٔ فروشگاه) نسخهٔ هر بازدیدکننده را می‌گیرد و روی صفحه می‌گذارد؛ هر بازدیدکننده **همیشه همان نسخه** را می‌بیند. نتیجه برای هر نسخه: بازدیدکننده، هدفِ رخ‌داده، نرخ، بهبود، و یک جملهٔ ساده — **«هنوز کافی نیست»** (کمتر از ۳۰ بازدیدکننده برای یک نسخه) یا **«برنده: …»** (تفاوتِ معنادار با اطمینانِ بیش از ۹۵٪) یا «تفاوتِ معناداری دیده نمی‌شود». پیش‌نمایشِ یک نسخه: `?nmi_ab=<کلید>:<نسخه>` را به نشانیِ صفحه بیفزایید (بی‌ثبتِ نمایش). آزمایشِ در حال اجرا نسخه/وزنش عوض نمی‌شود (نتیجه را بی‌اعتبار می‌کند)؛ اول «توقف».
 
 ## ۱۰. سنجشِ سربار (قبل/بعد)
 

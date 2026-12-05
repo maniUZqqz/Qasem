@@ -110,6 +110,8 @@ import DomainPage from "./features/tools/domain";
 import StudioRoutes from "./features/tools/studio";
 import Up3dRoutes from "./features/tools/up3d";
 
+// بخشِ «تجارت، واردات و صادرات»: بسته‌اش فقط هنگامِ ورود به /stores/:id/trade بار می‌شود
+const TradeRoutes = lazyPage(() => import("./features/trade/routes"), "در حالِ بارگیریِ بخشِ تجارت…");
 const EgressPage = lazyPage(() => import("./features/tools/egress"), "در حالِ بارگیریِ پراکسی و VPN…");
 const ImageToCodePage = lazyPage(() => import("./features/tools/img2code/ImageToCodePage"), "در حالِ بارگیریِ «تصویر به کد»…");
 const DesignRoutes = lazyPage(() => import("./features/design/routes"), "در حالِ بارگیریِ استودیوی طراحی…");
@@ -199,6 +201,8 @@ export default function App() {
                 <Route path="queue" element={<PageGate k="publish_queue"><PublishQueuePage /></PageGate>} />
                 <Route path="performance" element={<PageGate k="performance"><PerformancePage /></PageGate>} />
               </Route>
+              {/* تجارت، واردات و صادرات: جادوگرِ پرونده، ماشین‌حساب‌ها، اسناد و آموزش */}
+              <Route path="/stores/:id/trade/*" element={<TradeRoutes />} />
               <Route path="/stores/:id/analytics" element={<PageGate k="analytics"><AnalyticsPage /></PageGate>} />
               <Route path="/stores/:id/plan" element={<PageGate k="plan"><PlanPage /></PageGate>} />
               <Route path="/stores/:id/competitors" element={<PageGate k="competitors"><CompetitorsPage /></PageGate>} />

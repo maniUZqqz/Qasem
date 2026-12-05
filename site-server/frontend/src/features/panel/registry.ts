@@ -26,6 +26,7 @@ export type SectionKey =
   | "store"
   | "market"
   | "sales"
+  | "trade"
   | "content"
   | "brandchar"
   | "design"
@@ -79,6 +80,7 @@ export const SECTIONS: PanelSection[] = [
   { key: "store", title: "فروشگاه", storeScoped: true },
   { key: "market", title: "بازار", storeScoped: true },
   { key: "sales", title: "فروش و پشتیبانی", storeScoped: true },
+  { key: "trade", title: "تجارت خارجی", storeScoped: true },
   { key: "content", title: "محتوا", storeScoped: true },
   { key: "brandchar", title: "شخصیتِ برند", storeScoped: true },
   { key: "design", title: "استودیوی طراحی", storeScoped: true },
@@ -140,6 +142,21 @@ export const PAGES: PanelPage[] = [
   { key: "inbox_dev", section: "sales", label: "توسعه‌دهندگان صندوق", icon: "key", to: (id) => `/stores/${id}/inbox/developers`, menu: false },
   { key: "chat", section: "sales", label: "چت آزمایشی", icon: "chat", to: (id) => `/stores/${id}/chat` },
   { key: "outreach", section: "sales", label: "بازاریابی تلفنی", icon: "mic", to: (id) => `/stores/${id}/outreach` },
+
+  // ----------------------------------------------------- تجارت خارجی
+  { key: "trade_home", section: "trade", label: "نمای کلیِ تجارت", icon: "dashboard", to: (id) => `/stores/${id}/trade`, end: true },
+  { key: "trade_deals", section: "trade", label: "پرونده‌های واردات و صادرات", icon: "file", to: (id) => `/stores/${id}/trade/deals` },
+  { key: "trade_parties", section: "trade", label: "طرف‌های معامله", icon: "users", to: (id) => `/stores/${id}/trade/parties` },
+  { key: "trade_fairs", section: "trade", label: "نمایشگاه‌ها", icon: "rocket", to: (id) => `/stores/${id}/trade/fairs` },
+  { key: "trade_rfqs", section: "trade", label: "استعلام‌ها", icon: "inbox", to: (id) => `/stores/${id}/trade/rfqs` },
+  { key: "trade_market", section: "trade", label: "بازار: آمار و قیمت", icon: "target", to: (id) => `/stores/${id}/trade/market` },
+  { key: "trade_products", section: "trade", label: "کالاها و کدِ HS", icon: "box", to: (id) => `/stores/${id}/trade/products` },
+  { key: "trade_calc", section: "trade", label: "ماشین‌حساب‌های تجارت", icon: "receipt", to: (id) => `/stores/${id}/trade/calculators` },
+  { key: "trade_shipments", section: "trade", label: "محموله‌ها", icon: "send", to: (id) => `/stores/${id}/trade/shipments` },
+  { key: "trade_payments", section: "trade", label: "پرداخت‌ها و اعتبار اسنادی", icon: "wallet", to: (id) => `/stores/${id}/trade/payments` },
+  { key: "trade_currency", section: "trade", label: "نرخِ ارز و تعهدِ ارزی", icon: "trending", to: (id) => `/stores/${id}/trade/currency` },
+  { key: "trade_reports", section: "trade", label: "گزارش‌های تجارت", icon: "chart", to: (id) => `/stores/${id}/trade/reports` },
+  { key: "trade_learn", section: "trade", label: "آموزشِ تجارت، واردات و صادرات", icon: "bulb", to: (id) => `/stores/${id}/trade/learn` },
 
   // --------------------------------------------------------------- محتوا
   { key: "marketing_plan", section: "content", label: "برنامهٔ بازاریابی", icon: "rocket", to: (id) => `/stores/${id}/marketing-plan` },

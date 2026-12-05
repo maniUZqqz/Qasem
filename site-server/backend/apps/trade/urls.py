@@ -88,6 +88,7 @@ urlpatterns = [
     path(P + "prices/<int:pk>/", ve.PriceView.as_view(), name="trade-price"),
     path(P + "flows/", ve.FlowsView.as_view(), name="trade-flows"),
     path(P + "flows/<int:pk>/", ve.FlowView.as_view(), name="trade-flow"),
+    path(P + "demo/", ve.DemoView.as_view(), name="trade-demo"),
     path(P + "calc/<slug:name>/", v.CalcView.as_view(), name="trade-calc"),
     path(P + "reports/export.xlsx", v.ExcelView.as_view(), name="trade-export-xlsx"),
     path(P + "reports/<slug:name>/", v.ReportView.as_view(), name="trade-report"),

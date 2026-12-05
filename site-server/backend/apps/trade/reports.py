@@ -115,6 +115,38 @@ def upcoming_shipments(store, days: int = 45, today=None) -> list[dict]:
     return sorted(out, key=lambda r: r["eta"])
 
 
+def money_in_transit(store, today=None) -> dict:
+    """«پول در راه» به‌تفکیکِ ارز (بدونِ تبدیل و جمعِ ارزهای مختلف): تعهدِ ارزیِ باز، پرداخت‌ها و دریافت‌های برنامه‌ریزی‌شده (با سهمِ عقب‌افتاده) و ارزشِ کالای پرونده‌های بازی که محمولهٔ فعال دارند.
+
+    خروجی: {commitments:[{currency, amount}], payments_in:[{currency, amount, late}], payments_out:[…], goods:{export:[{currency, amount}], import:[…]}}.
+    فقط می‌خواند؛ نرخِ ارزی حدس نمی‌زند و ارزها را با هم جمع نمی‌کند.
+    """
+    today = today or timezone.localdate()
+    com: dict = defaultdict(lambda: ZERO)
+    for c in open_commitments(store, today):
+        com[c["currency"] or "—"] += c["remaining"]
+    pay = {"in": defaultdict(lambda: [ZERO, ZERO]), "out": defaultdict(lambda: [ZERO, ZERO])}
+    for p in Payment.objects.filter(store=store, status="planned").select_related("currency"):
+        row = pay[p.direction][p.currency.code if p.currency_id else "—"]
+        row[0] += p.amount
+        if p.due_on and p.due_on < today:
+            row[1] += p.amount
+    goods: dict = {"export": defaultdict(lambda: ZERO), "import": defaultdict(lambda: ZERO)}
+    moving = ("booked", "loaded", "in_transit", "arrived", "customs")
+    for d in Deal.objects.filter(store=store, status="open", shipments__status__in=moving).select_related("currency").distinct():
+        goods[d.direction][d.currency.code if d.currency_id else "—"] += d.goods_total
+
+    def flat(m):
+        """فهرستِ مرتب‌شدهٔ {currency, amount}."""
+        return [{"currency": k, "amount": v} for k, v in sorted(m.items()) if v]
+
+    def flat_pay(m):
+        """فهرستِ مرتب‌شدهٔ {currency, amount, late}."""
+        return [{"currency": k, "amount": v[0], "late": v[1]} for k, v in sorted(m.items()) if v[0]]
+
+    return {"commitments": flat(com), "payments_in": flat_pay(pay["in"]), "payments_out": flat_pay(pay["out"]), "goods": {"export": flat(goods["export"]), "import": flat(goods["import"])}}
+
+
 def dashboard(store, user=None, today=None) -> dict:
     """نمای کلی برای صفحهٔ اصلی: شمارنده‌ها، هشدارهای مهم، تعهدهای باز و محموله‌های نزدیک."""
     today = today or timezone.localdate()
@@ -130,6 +162,7 @@ def dashboard(store, user=None, today=None) -> dict:
         "fairs_upcoming": upcoming_fairs(store, today).count(),
         "open_rfqs": Rfq.objects.filter(store=store, status__in=("sent", "comparing")).count(),
         "open_declarations": CustomsDeclaration.objects.filter(store=store, status__in=("draft", "lodged", "assessed")).count(),
+        "money_in_transit": money_in_transit(store, today),
     }
 
 

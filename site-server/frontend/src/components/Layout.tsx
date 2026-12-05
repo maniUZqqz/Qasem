@@ -24,7 +24,7 @@ import UsageWidget from "./UsageWidget";
 import { Spinner } from "./ui";
 
 /** `can_view_billing`: سرور می‌گوید نقشِ این کاربر مصرف و پلن را می‌بیند؛ نبودنش (سرورِ قدیمی) یعنی «امتحان کن». */
-type Store = { id: number; name: string; can_view_billing?: boolean | null };
+type Store = { id: number; name: string; can_view_billing?: boolean | null; my_role?: string | null };
 
 /**
  * منوی پنل از `features/panel/registry.ts` ساخته می‌شود — همان فهرستی که
@@ -186,8 +186,11 @@ export default function Layout({ children }: { children?: ReactNode } = {}) {
    *     که آیتمی برایش نماند، سرش هم کشیده نمی‌شود.
    */
   const canSee = (staffOnly: boolean | undefined) => !staffOnly || !!user.is_staff;
+  // بخشِ تجارت فقط برای نقشی که اجازه دارد (مالک، مدیر، بیننده) در منو می‌آید
+  const activeRole = stores.find((x) => String(x.id) === activeStore)?.my_role ?? null;
+  const tradeAllowed = !activeRole || ["OWNER", "ADMIN", "VIEWER"].includes(activeRole);
   const groups = SECTIONS.filter(
-    (s) => s.menu !== false && canSee(s.staffOnly) && sectionEnabled(s.key) && (!s.storeScoped || activeStore),
+    (s) => s.menu !== false && canSee(s.staffOnly) && sectionEnabled(s.key) && (!s.storeScoped || activeStore) && (s.key !== "trade" || tradeAllowed),
   )
     .map((section) => ({
       section,

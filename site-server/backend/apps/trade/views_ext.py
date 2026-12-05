@@ -12,7 +12,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.response import Response
 
-from . import calc, services, services_ext as sx
+from . import calc, demo, services, services_ext as sx
 from .models_core import Deal
 from .models_ext import CustomsDeclaration, DealCost, PriceObservation, Rfq, RfqOffer, TradeFair, TradeFlow
 from .serializers_ext import CostSer, CustomsSer, FairSer, FlowSer, PriceSer, RfqOfferSer, RfqSer
@@ -269,3 +269,26 @@ def ext_report(store, name: str, params) -> dict | None:
     if name == "market-intel":
         return sx.market_intel(store, params.get("hs") or "", params.get("country") or "")
     return None
+
+
+class DemoView(StoreView):
+    """«نمونهٔ آموزشی» — GET `demo/` وضعیت (آیا نمونه هست؟)، POST `demo/` ساختِ دو پروندهٔ نمونه (صادرات آبپاش به عراق، واردات گرانول)، DELETE `demo/` حذفِ فقط ردیف‌های علامت‌دارِ نمونه.
+
+    ساخت و حذف دسترسیِ نوشتن می‌خواهند (مالک/مدیر)؛ دیدنِ وضعیت برای بیننده هم آزاد است. دادهٔ نمونه ساختگی و علامت‌دار است.
+    """
+
+    def get(self, request, store_id):
+        """وضعیتِ نمونه: `{exists, deals:[…]}`."""
+        store = self.store(request, store_id)
+        return Response(demo.status(store))
+
+    def post(self, request, store_id):
+        """ساختِ نمونه (دوباره‌اجراپذیر: اگر هست ۲۰۰ و `created=false`)."""
+        store = self.store(request, store_id)
+        out = demo.create_demo(store, request.user)
+        return Response(calc.jsonable(out), status=status.HTTP_201_CREATED if out["created"] else status.HTTP_200_OK)
+
+    def delete(self, request, store_id):
+        """حذفِ پرونده‌ها، طرف‌ها و کالاهای نمونه؛ شمارشِ حذف‌شده‌ها را می‌دهد."""
+        store = self.store(request, store_id)
+        return Response(demo.remove_demo(store))

@@ -70,3 +70,10 @@ python manage.py test apps.trade --noinput
 * **جست‌وجوی فارسی** ⇒ `textnorm.py`؛ هر `?q=` تازه را با `textnorm.filter_queryset` بنویسید نه `icontains`.
 * **ورودیِ ماشین‌حساب** ⇒ فقط با `calc.dec/dec_nonneg/dec_pct/as_dict/as_dict_list/whole_days` بخوانید و تابع را با `@calc.guarded` بپوشانید تا ورودیِ بدشکل ۴۰۰ شود نه ۵۰۰.
 * **حذفِ ردیفِ مرجع‌شده** ⇒ `CrudDetail.protect_in_use = True` (۴۰۹ و راهنماییِ غیرفعال‌کردن).
+
+## افزوده‌های بخشِ ۲ (رابطِ پنل)
+
+- `demo.py` — «نمونهٔ آموزشی» (دو پروندهٔ فرضیِ علامت‌دار): `status(store)`، `create_demo(store, user)` (دوباره‌اجراپذیر)، `remove_demo(store)`؛ API: `GET/POST/DELETE stores/<id>/trade/demo/` (`views_ext.DemoView`).
+- `reports.money_in_transit()` — «پول در راه» به‌تفکیکِ ارز؛ در پاسخِ `dashboard/` با کلیدِ `money_in_transit`.
+- `tests_demo.py` — آزمونِ نمونه (ساخت، محتوای دست‌حساب، دسترسی، حذفِ فقط علامت‌دار) و پول در راه.
+- رابطِ پنل: `frontend/src/features/trade/` — [`README-fa.md`](../../../frontend/src/features/trade/README-fa.md).

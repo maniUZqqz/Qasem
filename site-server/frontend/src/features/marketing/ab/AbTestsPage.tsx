@@ -343,12 +343,16 @@ export default function AbTestsPage() {
     void load();
   }, [load]);
 
-  /** نتیجهٔ آزمایشِ بازشده را (دوباره) می‌خواند. */
+  /** نتیجهٔ آزمایشِ بازشده را (دوباره) می‌خواند؛ اگر آزمایش دیگر نیست (۴۰۴، مثلاً حذف شده) فقط نتیجه را می‌بندد و خطا نشان نمی‌دهد. */
   const loadReport = useCallback(async (id: number) => {
     try {
       setReport(await experimentReport(id));
     } catch (e) {
-      setError(errorMessage(e));
+      if ((e as { response?: { status?: number } })?.response?.status === 404) {
+        setOpenId((cur) => (cur === id ? null : cur));
+      } else {
+        setError(errorMessage(e));
+      }
     }
   }, []);
 
@@ -362,14 +366,18 @@ export default function AbTestsPage() {
     return () => window.clearInterval(t);
   }, [openId, loadReport]);
 
-  /** یک عملِ شبکه‌ای را با نشانِ «در حال انجام» و نمایشِ خطا اجرا می‌کند و بعد فهرست را تازه می‌کند. */
-  const act = async (label: string, fn: () => Promise<unknown>) => {
+  /**
+   * یک عملِ شبکه‌ای را با نشانِ «در حال انجام» و نمایشِ خطا اجرا می‌کند و بعد فهرست را تازه می‌کند.
+   * `closedId`: شناسهٔ آزمایشی که این عمل حذفش می‌کند؛ اگر نتیجه‌اش باز بود بسته می‌شود و گزارشش دیگر خوانده نمی‌شود.
+   */
+  const act = async (label: string, fn: () => Promise<unknown>, closedId?: number) => {
     setBusy(label);
     setError(null);
     try {
       await fn();
+      if (closedId !== undefined && closedId === openId) setOpenId(null);
       await load();
-      if (openId !== null) await loadReport(openId);
+      if (openId !== null && openId !== closedId) await loadReport(openId);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -459,7 +467,7 @@ export default function AbTestsPage() {
             onStart={() => void act("start", () => startExperiment(exp.id))}
             onStop={() => void act("stop", () => stopExperiment(exp.id))}
             onEdit={() => { setFormError(null); setForm({ id: exp.id, draft: draftFromExperiment(exp), locked: exp.status === "running" }); }}
-            onDelete={() => { if (window.confirm(`آزمایشِ «${exp.name}» حذف شود؟ نتیجه‌های ثبت‌شدهٔ آن در آمار می‌ماند.`)) void act("delete", () => deleteExperiment(exp.id)); }}
+            onDelete={() => { if (window.confirm(`آزمایشِ «${exp.name}» حذف شود؟ نتیجه‌های ثبت‌شدهٔ آن در آمار می‌ماند.`)) void act("delete", () => deleteExperiment(exp.id), exp.id); }}
           >
             {openId === exp.id ? (report && report.experiment.id === exp.id ? <ResultsPanel report={report} minPerArm={meta.min_per_arm} /> : <Spinner />) : null}
           </ExperimentCard>

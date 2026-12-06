@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "functions": {
+    "/[locale]/opengraph-image": {},
+    "/icon": {},
+    "/[locale]/blog/[slug]/opengraph-image": {}
+  }
+}

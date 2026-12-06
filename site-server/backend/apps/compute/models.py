@@ -203,6 +203,8 @@ class ComputeJob(TimeStampedModel):
     #: نامِ گرهٔ آخری که کار را داشت و بی‌خبر ماند (کار به صف برگشت). اگر همان گره برگردد و هنوز کسی کار را نگرفته باشد،
     #: نتیجه‌اش پذیرفته می‌شود: کارِ تمام‌شده به‌خاطرِ چند دقیقه قطعِ اینترنت دوباره انجام نمی‌شود (apps.compute.api._job_of)
     last_node_name = models.CharField("آخرین گره", max_length=60, blank=True)
+    #: «برنامهٔ زمانیِ پردازش»: از این لحظه به بعد کار از قاعده‌های زمانی معاف است (کاربر صریحاً «الان»/ساعت داده، یا «الان اجرا کن» را زده)
+    released_at = models.DateTimeField("آزاد از برنامهٔ زمانی", null=True, blank=True)
 
     class Meta:
         """تنظیماتِ Django برای «ComputeJob»: verbose_name، verbose_name_plural، ordering، indexes."""
@@ -278,8 +280,9 @@ class ComputeSettings(models.Model):
     max_wait_hours = models.PositiveIntegerField(
         "سقفِ انتظارِ کارها (ساعت؛ ۰ = بی‌پایان)", default=0,
         help_text="۰ یعنی کارِ منتظر هرگز به‌خاطرِ خاموش بودنِ سرورِ پردازش ناموفق نمی‌شود؛ فقط با خطای واقعی یا لغوِ شما")
-    #: دانلودها: «now» همین الان، «window» فقط در بازهٔ شبانه
-    download_mode = models.CharField("زمانِ دانلودها", max_length=10, default="now")
+    #: دانلودها: «manual» فقط دستی (پیش‌فرض: هیچ دانلودی خودکار شروع نمی‌شود)، «now» همین الان، «window» فقط در بازهٔ شبانه.
+    #: خودِ «برنامهٔ زمانیِ پردازش» (ProcessingRule) امشب/فردا شب/تاریخ/بیکار را هم دارد؛ این ستون هم‌گام با پیش‌فرضِ دانلود می‌ماند
+    download_mode = models.CharField("زمانِ دانلودها", max_length=10, default="manual")
     download_window = models.CharField("بازهٔ شبانهٔ دانلود (وقتِ تهران)", max_length=11, default="02:00-07:00")
     #: نگه‌داریِ آمار و سابقه (روز) برای گزارشِ سرورهای پردازش
     retention_days = models.PositiveIntegerField("نگه‌داریِ آمار (روز)", default=30)
@@ -312,6 +315,8 @@ class ComputeSettings(models.Model):
         obj, _ = cls.objects.get_or_create(pk=1)
         return obj
 
+# «برنامهٔ زمانیِ پردازش»: قاعده‌های زمانیِ کارهای سنگین (apps.compute.rules).
+from .models_rules import ProcessingRule  # noqa: E402,F401
 # «پلتفرمِ گره»: آزمونِ خودکار، حالتِ خودکارِ گره، بازگرداندنِ کارهای ناموفق (apps.compute.models_platform).
 from .models_platform import NodeAuto, RequeueRecord, SelfTestResult, SelfTestRun  # noqa: E402,F401
 # «تست» of the voice models per node (apps.compute.voice_models).

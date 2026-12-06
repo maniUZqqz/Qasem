@@ -26,10 +26,13 @@ export type WhenMode = "default" | "now" | "at" | "window";
 export type WhenChoice = { mode: WhenMode; time: string };
 
 /**
- * نوع «DownloadMode»: یکی از "now"، "window".
+ * نوع «DownloadMode»: یکی از "manual" (فقط دستی؛ پیش‌فرض)، "now"، "window".
  */
-export type DownloadMode = "now" | "window";
-/** تنظیمِ کلیِ دانلودها (همان POST /compute/settings/): همین الان یا فقط در بازهٔ شبانه */
+export type DownloadMode = "manual" | "now" | "window";
+/**
+ * تنظیمِ کلیِ دانلودها (همان POST /compute/settings/): فقط دستی (هیچ دانلودی خودکار شروع نمی‌شود)، همین الان، یا فقط در بازهٔ شبانه.
+ * قاعده‌های دقیق‌تر (امشب، فردا شب، تاریخ، بیکار) در «برنامهٔ زمانیِ پردازش» (features/tools/compute/rules) ذخیره می‌شوند.
+ */
 export type DownloadSettings = { mode: DownloadMode; start: string; end: string };
 
 /**
@@ -56,10 +59,10 @@ export const DEFAULT_AT = "03:00";
 export const DEFAULT_WHEN: WhenChoice = { mode: "default", time: DEFAULT_AT };
 
 /**
- * ثابت «DEFAULT_SETTINGS»: تنظیماتِ پیش‌فرض.
+ * ثابت «DEFAULT_SETTINGS»: تنظیماتِ پیش‌فرضِ دانلودها = «فقط دستی» (همان پیش‌فرضِ سرور).
  * کلیدها: mode، start، end.
  */
-export const DEFAULT_SETTINGS: DownloadSettings = { mode: "now", start: DEFAULT_WINDOW.start, end: DEFAULT_WINDOW.end };
+export const DEFAULT_SETTINGS: DownloadSettings = { mode: "manual", start: DEFAULT_WINDOW.start, end: DEFAULT_WINDOW.end };
 
 const FA_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
 const AR_DIGITS = "٠١٢٣٤٥٦٧٨٩";
@@ -211,12 +214,12 @@ export function scheduleLabel(
 
 // ───────────────────────────── کارتِ تنظیمِ کلی
 
-/** پاسخِ GET /compute/settings/ ⇒ تنظیماتِ کارت (نبودنِ فیلد = پیش‌فرض: همین الان، ۰۲:۰۰ تا ۰۷:۰۰) */
+/** پاسخِ GET /compute/settings/ ⇒ تنظیماتِ کارت (نبودنِ فیلد = پیش‌فرض: فقط دستی، ۰۲:۰۰ تا ۰۷:۰۰) */
 export function settingsFromServer(raw: unknown): DownloadSettings {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const w = parseWindow(typeof r.download_window === "string" ? r.download_window : "");
   return {
-    mode: r.download_mode === "window" ? "window" : "now",
+    mode: r.download_mode === "window" ? "window" : r.download_mode === "now" ? "now" : "manual",
     start: w?.start ?? DEFAULT_WINDOW.start,
     end: w?.end ?? DEFAULT_WINDOW.end,
   };
@@ -230,7 +233,7 @@ export function settingsError(s: DownloadSettings): string {
   return "";
 }
 
-/** بدنهٔ POST /compute/settings/ (بازه همیشه فرستاده می‌شود تا با «همین الان» هم ذخیره بماند)؛ فرمِ نادرست ⇒ null */
+/** بدنهٔ POST /compute/settings/ (بازه همیشه فرستاده می‌شود تا با «همین الان» و «فقط دستی» هم ذخیره بماند)؛ فرمِ نادرست ⇒ null */
 export function settingsBody(s: DownloadSettings): { download_mode: DownloadMode; download_window: string } | null {
   if (settingsError(s)) return null;
   const joined = joinWindow(s.start, s.end) ?? joinWindow(DEFAULT_WINDOW.start, DEFAULT_WINDOW.end)!;
@@ -243,11 +246,14 @@ export function settingsBody(s: DownloadSettings): { download_mode: DownloadMode
  * خروجی: boolean.
  */
 export function sameSettings(a: DownloadSettings, b: DownloadSettings): boolean {
-  return a.mode === b.mode && (a.mode === "now" || (normalizeClock(a.start) === normalizeClock(b.start) && normalizeClock(a.end) === normalizeClock(b.end)));
+  return a.mode === b.mode && (a.mode !== "window" || (normalizeClock(a.start) === normalizeClock(b.start) && normalizeClock(a.end) === normalizeClock(b.end)));
 }
 
 /** یک جملهٔ ساده که می‌گوید با این تنظیم چه می‌شود */
 export function describeSettings(s: DownloadSettings): string {
+  if (s.mode === "manual") {
+    return "هیچ دانلودی خودکار شروع نمی‌شود؛ هر دانلودی را که خودتان با دکمه بزنید همان لحظه (یا در ساعتی که بگذارید) شروع می‌شود.";
+  }
   if (s.mode !== "window") return "دانلودها همین که درخواست شوند شروع می‌شوند.";
   return (
     `دانلودها فقط شب‌ها، از ساعتِ ${clockFa(normalizeClock(s.start) ?? s.start)} تا ${clockFa(normalizeClock(s.end) ?? s.end)} ` +
@@ -300,6 +306,7 @@ export function whenBody(c: WhenChoice): { mode: WhenMode; time?: string } | und
 /** جملهٔ کوتاهِ «چه موقع شروع می‌شود» برای زیرِ انتخابگر و پیامِ تأیید */
 export function whenSummary(c: WhenChoice, settings: DownloadSettings | null, nowMs: number = Date.now()): string {
   if (c.mode === "now") return "همین الان شروع می‌شود.";
+  if (c.mode === "default" && settings?.mode === "manual") return "طبقِ تنظیمِ کلی (فقط دستی): چون خودتان دکمه را زدید همین الان شروع می‌شود.";
   if (c.mode === "at") {
     const moment = nextClockMs(c.time, nowMs);
     const clock = normalizeClock(c.time);

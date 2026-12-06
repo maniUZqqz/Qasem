@@ -188,10 +188,15 @@ def download_rows() -> list:
     خروجی: list.
     فراخوانی‌ها: _row.
     """
-    cfg = ComputeSettings.get()
-    if cfg.download_mode == "window":
+    from . import rules
+
+    rv = rules.effective(None, "download")
+    if rv.mode == "nightly":
         return [_row("download", "زمانِ دانلود", "info", "فقط در بازهٔ %s (وقتِ تهران) — ولی نصبِ نخستِ هر ویژگیِ requirements.d به بازه بسته نیست؛ "
-                                                       "فقط مدل‌های چندگیگابایتی و نصبِ دوباره منتظرِ بازه می‌مانند" % cfg.download_window)]
+                                                       "فقط مدل‌های چندگیگابایتی و نصبِ دوباره منتظرِ بازه می‌مانند" % rv.window)]
+    if rv.mode != "now":
+        # دستی / امشب / فردا شب / تاریخ / بیکار: متنِ برنامهٔ زمانی را می‌آوریم؛ نصبِ نخست در هر حال فوری است
+        return [_row("download", "زمانِ دانلود", "info", "%s نصبِ نخستِ هر ویژگی در هر حال فوری است." % rules.evaluate(rv).text)]
     return [_row("download", "زمانِ دانلود", "ok", "هر وقت (بدونِ بازه)؛ نصبِ نخستِ هر ویژگی در هر حال فوری است")]
 
 

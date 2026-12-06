@@ -131,9 +131,9 @@ def active_job(tag: str, node_name: str):
     return None
 
 
-def _reschedule(job, sched: dict) -> None:
+def _reschedule(job, sched: dict, when=None) -> None:
     """کارِ هنوز-شروع‌نشده را به زمانِ تازه می‌برد (مثلاً «الان» روی دانلودی که برای شب زمان‌بندی شده بود)."""
-    from apps.compute import schedule
+    from apps.compute import rules, schedule
     from apps.compute import services as compute
     from apps.compute.models import ComputeJob
 
@@ -143,6 +143,7 @@ def _reschedule(job, sched: dict) -> None:
         not_before=sched["not_before"], window=sched["window"], category=schedule.CATEGORY, payload=payload,
         message=text or "در صف")
     if updated:
+        rules.stamp_explicit(job, when)               # انتخابِ صریحِ کاربر از قاعده‌های «برنامهٔ زمانیِ پردازش» معاف است
         try:
             (compute.job_root(job) / "package.zip").unlink(missing_ok=True)     # بستهٔ ساخته‌شده payload ِ کهنه دارد
         except OSError:
@@ -169,7 +170,7 @@ def start_pull(tag: str, node_name: str = "", when=None):
     existing = active_job(tag, node.name)
     if existing is not None:
         if when not in (None, "") and existing.state == "QUEUED":
-            _reschedule(existing, sched)               # دانلودِ منتظر: زمانِ تازهٔ انتخاب‌شده جایگزین می‌شود
+            _reschedule(existing, sched, when)         # دانلودِ منتظر: زمانِ تازهٔ انتخاب‌شده جایگزین می‌شود
         return existing
     if not pull_ready(node):
         raise PullError(update_hint(node), 409)
@@ -182,6 +183,9 @@ def start_pull(tag: str, node_name: str = "", when=None):
     job = compute.enqueue(JOB_KIND, payload, origin="ai_models", priority=30, timeout_s=TIMEOUT_S, node=node.name,
                           dedupe=False, require_online=False, not_before=sched["not_before"], window=sched["window"],
                           category=schedule.CATEGORY)
+    from apps.compute import rules
+
+    rules.stamp_explicit(job, when)                   # «الان» / «در ساعتِ …» صریحِ کاربر از قاعده‌های «برنامهٔ زمانیِ پردازش» معاف است
     job.lease_s = LEASE_S
     job.max_attempts = MAX_ATTEMPTS
     job.message = (schedule.schedule_text(sched["not_before"], sched["window"])

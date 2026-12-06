@@ -249,6 +249,51 @@ class ControlTests(Base):
         agent.absorb_control(self.answer(mode="whatever"))
         self.assertEqual(agent.STATE["downloads"]["mode"], "now")
 
+    def test_manual_mode_is_a_real_mode_not_a_one_minute_window(self):
+        """آزمون (agent 2.39): «فقط دستی» از سایت می‌آید و هیچ دانلودِ خودکاری را اجازه نمی‌دهد — حتی در دقیقهٔ ۰۴:۰۰ که میان‌بُرِ قدیمی باز بود."""
+        r = self.answer(window="04:00-04:01")
+        r["downloads"].update(manual=True, allowed=False, rule="manual")
+        agent.absorb_control(r)
+        self.assertEqual(agent.STATE["downloads"], {"mode": "window", "window": "04:00-04:01", "manual": True})
+        self.assertTrue(agent.download_manual())
+        for hour, minute in ((12, 0), (4, 0), (2, 30), (23, 59)):
+            self.assertFalse(agent.download_allowed(tehran(hour, minute)), "%02d:%02d" % (hour, minute))
+        self.assertEqual(agent.seconds_until_window(), agent.MANUAL_RECHECK_S)
+        self.assertIn("manual", agent.window_hint())
+        saved = json.load(open(agent.window_file(), encoding="utf-8"))
+        self.assertTrue(saved["manual"])
+
+    def test_manual_mode_never_blocks_a_download_the_user_asked_for(self):
+        """آزمون: دانلودی که کاربر با دکمه زده (بازهٔ صریحِ «» = همین الان، یا بازهٔ خودش) از «فقط دستی» معاف است."""
+        r = self.answer(window="04:00-04:01")
+        r["downloads"].update(manual=True, allowed=False)
+        agent.absorb_control(r)
+        self.assertTrue(agent.download_allowed(tehran(12), window=""))
+        self.assertTrue(agent.download_allowed(tehran(3), window="02:00-07:00"))
+        self.assertFalse(agent.download_allowed(tehran(12), window="02:00-07:00"))
+        self.assertEqual(agent.seconds_until_window(tehran(12), window=""), 0.0)
+
+    def test_allowed_false_alone_means_manual_and_going_back_clears_it(self):
+        """آزمون: `allowed=false` به‌تنهایی هم «دستی» است؛ وقتی سایت دوباره «بازه/الان» بفرستد، «manual» پاک می‌شود و بازه کار می‌کند."""
+        r = self.answer()
+        r["downloads"].update(allowed=False)
+        agent.absorb_control(r)
+        self.assertTrue(agent.download_manual())
+        agent.absorb_control(self.answer(window="01:30-05:00"))
+        self.assertNotIn("manual", agent.STATE["downloads"])
+        self.assertFalse(agent.download_manual())
+        self.assertTrue(agent.download_allowed(tehran(2)))
+        self.assertFalse(agent.download_allowed(tehran(12)))
+        agent.absorb_control(self.answer(mode="now"))
+        self.assertTrue(agent.download_allowed(tehran(12)))
+
+    def test_an_older_site_without_the_manual_key_behaves_exactly_as_before(self):
+        """آزمون: سایتِ قدیمی `manual` نمی‌فرستد ⇒ همان بازه‌ای که می‌دهد (حتی بازهٔ یک‌دقیقه‌ای) و هیچ کلیدِ تازه‌ای در STATE نمی‌آید."""
+        agent.absorb_control(self.answer(window="04:00-04:01"))
+        self.assertEqual(agent.STATE["downloads"], {"mode": "window", "window": "04:00-04:01"})
+        self.assertTrue(agent.download_allowed(tehran(4, 0, second=30)))
+        self.assertFalse(agent.download_allowed(tehran(12)))
+
     def test_the_file_is_written_once_per_change(self):
         """آزمون: «the file is written once per change»"""
         agent.absorb_control(self.answer())

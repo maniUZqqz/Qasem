@@ -236,6 +236,11 @@ def _control(node) -> dict:
         # «دانلودِ خودکارِ مدل‌ها»: بسته‌هایی که قابلیت‌های روشنِ پنل لازم دارند؛ عاملی که model_auto.py دارد خودش تصمیم می‌گیرد کِی و جا می‌شود یا نه
         from . import auto_models
         out["models_auto"] = auto_models.control_block()
+        # «برنامهٔ زمانیِ پردازش»: وقتی دانلود «فقط دستی» است (یا منتظرِ امشب/فردا شب/تاریخ)، عامل — حتی نسخه‌های قدیمی — دانلودِ خودکار نمی‌کند
+        from . import rules
+
+        if rules.auto_models_paused():
+            out["models_auto"] = {**out["models_auto"], "enabled": False, "paused_by_schedule": True}
     except Exception as exc:  # noqa: BLE001 — نبودنِ این بلوک هیچ‌چیز را نمی‌خواباند
         _ctl_error(errors, "خطا در ساختنِ دانلودِ خودکارِ مدل‌ها", exc)
     if errors:
@@ -661,8 +666,16 @@ def _queue_settings_json(cfg) -> dict:
     """تنظیماتِ صفِ پردازش (بیشینهٔ انتظار، حالتِ دانلود، ...) را برای API به dict تبدیل می‌کند.
     ورودی: cfg؛ خروجی: dict.
     """
-    return {"max_wait_hours": cfg.max_wait_hours, "download_mode": cfg.download_mode,
-            "download_window": cfg.download_window, "retention_days": cfg.retention_days,
+    from . import rules
+
+    rv = rules.effective(None, "download")
+    dec = rules.evaluate(rv)
+    # download_mode/download_window = همان تنظیمِ قدیمی (برای صفحه‌ها و ابزارهای قدیمی)؛ download_rule = قاعدهٔ واقعیِ «برنامهٔ زمانیِ پردازش»
+    legacy_mode = {"now": "now", "manual": "manual"}.get(rv.mode, "window")
+    return {"max_wait_hours": cfg.max_wait_hours, "download_mode": legacy_mode,
+            "download_window": rv.window or cfg.download_window, "retention_days": cfg.retention_days,
+            "download_rule": {"mode": rv.mode, "label": rules.MODE_LABELS.get(rv.mode, rv.mode), "text": dec.text, "open": dec.open,
+                              "state": dec.state, "window": rv.window},
             "auto_update": cfg.auto_update, "auto_selftest": cfg.auto_selftest, "nightly_selftest": cfg.nightly_selftest,
             "nightly_time": cfg.nightly_time, "requeue_after_pass": cfg.requeue_after_pass, "short_burst": cfg.short_burst}
 
@@ -679,8 +692,8 @@ def _apply_queue_settings(cfg, data) -> None:
         cfg.max_wait_hours = hours
     if "download_mode" in data:
         mode = str(data.get("download_mode") or "now")
-        if mode not in ("now", "window"):
-            raise exceptions.ValidationError({"download_mode": "«الان» یا «در بازهٔ شبانه»"})
+        if mode not in ("now", "window", "manual"):
+            raise exceptions.ValidationError({"download_mode": "«فقط دستی»، «الان» یا «در بازهٔ شبانه»"})
         cfg.download_mode = mode
     if "download_window" in data:
         window = str(data.get("download_window") or "").strip()
@@ -728,6 +741,10 @@ def compute_settings(request):
             cfg.image_video_node = name
         _apply_queue_settings(cfg, request.data)
         cfg.save()
+        if "download_mode" in request.data or "download_window" in request.data:
+            from . import rules
+
+            rules.apply_legacy_download(cfg)           # اگر «برنامهٔ زمانیِ پردازش» ردیفِ دانلود دارد، همان هم هم‌گام شود
     from .updates import latest
     return Response({"image_video_node": cfg.image_video_node, "updated_at": cfg.updated_at, **_queue_settings_json(cfg),
                      "enroll_key": cfg.enroll_key, "site": request.build_absolute_uri("/").rstrip("/"),

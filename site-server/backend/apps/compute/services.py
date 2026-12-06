@@ -630,6 +630,15 @@ def claim(node: ComputeNode, lane: str = "") -> ComputeJob | None:
             .filter(Q(not_before__isnull=True) | Q(not_before__lte=now))
             .filter(Q(window="") | Q(window__in=open_windows))
             .filter(_kinds_q(node)))
+    # «برنامهٔ زمانیِ پردازش» (rules.py): کارِ دسته‌ای که قاعده‌اش الان بسته است (امشب/فردا شب/تاریخ/هر شب) و کارِ «فقط وقتی بیکار»
+    # (اگر گره مشغول است) کنار می‌روند؛ کارِ سیستمی و کارِ آزادشده معاف‌اند. خطای قاعده‌ها هرگز گرفتنِ کار را نمی‌بندد.
+    idle_ids: set = set()
+    try:
+        from . import rules
+
+        base, idle_ids = rules.gate(base, node, now)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("compute: time rules failed (ignored): %s", exc)
     # کارِ کاربر و کارِ سیستمی (آزمونِ خودکار) جدا خوانده می‌شوند: آزمون‌ها پشتِ هر کارِ کاربر می‌آیند و ۲۰۰ کارِ کاربر آن‌ها را از پرس‌وجو بیرون نمی‌اندازد
     candidates = list(base.exclude(system_origin_q()).order_by("priority", "created_at")[:200])
     system = list(base.filter(system_origin_q()).order_by("priority", "created_at")[:80])
@@ -654,6 +663,9 @@ def claim(node: ComputeNode, lane: str = "") -> ComputeJob | None:
     except Exception as exc:  # noqa: BLE001 — ترتیبِ ساده (اولویت، زمان) اگر نوبت‌دهی خطا بدهد
         logger.warning("compute: fair ordering failed, using plain order: %s", exc)
         candidates = candidates + system
+    if idle_ids:
+        # «فقط وقتی بیکار»: پشتِ همهٔ کارهای دیگر (گره الان کاری ندارد؛ این‌ها آخر می‌آیند)
+        candidates = [j for j in candidates if j.pk not in idle_ids] + [j for j in candidates if j.pk in idle_ids]
     for job in candidates:
         updated = _claim_row(job.pk, node, now)
         if updated == 1:

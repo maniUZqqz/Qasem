@@ -226,9 +226,10 @@ SECTIONS = [
     ("tools", "ابزارها", True, "سایت‌ساز، ویدیوی سه‌بعدی، سرورهای پردازش", [
         ("studio_builder", "سایت‌ساز", "/tools/studio", "", []),
         ("video3d", "ویدیوی سه‌بعدی", "/tools/3d", "", []),
-        ("compute_tonight", "امشب: روشن کردنِ سرورِ پردازش", "/tools/compute/tonight",
-         "چک‌لیستِ «چه می‌شود» پیش از روشن شدنِ گره و پیشرفتِ زندهٔ به‌روزرسانی ⇒ نصب ⇒ آزمون ⇒ کارهای منتظر، با خطا و دکمهٔ «دوباره»", []),
         ("compute", "سرورهای پردازش", "/tools/compute", "", []),
+        ("compute_schedule", "برنامهٔ زمانیِ پردازش", "/tools/compute/schedule",
+         "کارهای سنگین (دانلود، تصویر و رندر، متنِ هوشمند، صدا، ویدیو) کِی اجرا شوند: همین الان، امشب، فردا شب، تاریخ و ساعتِ مشخص، هر شب بین دو ساعت، "
+         "فقط وقتی سرورِ پردازش بیکار است، و برای دانلود «فقط دستی» (پیش‌فرض)؛ به‌علاوهٔ چک‌لیست و پیشرفتِ زندهٔ روشن‌شدنِ سرور. زبانهٔ بخشِ «سرورهای پردازش»", []),
         ("compute_queue", "صفِ پردازش", "/tools/compute/queue",
          "کارهای منتظر، در حال اجرا و تمام‌شدهٔ سرورهای پردازش؛ با لغو و تلاشِ دوباره", []),
         ("compute_selftest", "آزمونِ خودکارِ سرورِ پردازش", "/tools/compute/selftest",
@@ -254,6 +255,14 @@ SECTIONS = [
 #: صفحه‌هایی که فقط «عنوانشان» عوض شد: (کلید، عنوانِ قدیمی، عنوانِ تازه). فقط وقتی هنوز همان عنوانِ قدیمی است عوض می‌شود (اگر ادمین خودش تغییر داده، دست نمی‌خورد).
 RENAMED_PAGES = (("mascot", "ماسکوتِ برند", "ماسکوتِ قدیمی (آدمک‌چوبی)"),)
 
+#: صفحه‌هایی که از پنل برداشته شدند (دیگر در `SECTIONS` نیستند): ردیفشان در migration ِ 0002 پاک می‌شود. «compute_tonight» (صفحهٔ یک‌شبهٔ
+#: «امشب: روشن کردنِ سرورِ پردازش») به زبانهٔ «برنامهٔ زمانیِ پردازش» (`compute_schedule`) رفت؛ نشانیِ قدیمی هدایت می‌شود.
+RETIRED_PAGES = ("compute_tonight",)
+
+#: صفحه‌هایی که با اینکه در دستهٔ همگانی‌اند، ابزارِ آزمون/نگهداری‌اند و فقط برای کارکنان نشان داده می‌شوند (ردیفِ تازه با `staff_only=True` ساخته می‌شود؛
+#: ردیفِ موجود را migration ِ 0002 یک‌بار عوض می‌کند، تا انتخابِ بعدیِ ادمین دوباره بازنویسی نشود).
+STAFF_ONLY_PAGES = ("test_guide",)
+
 
 def seed() -> dict:
     """ردیف‌های تازه را می‌سازد؛ هرچه هست (با وضعیتِ فعال/غیرفعالش) دست نمی‌خورد (جز عنوانِ صفحه‌های ``RENAMED_PAGES``)."""
@@ -267,7 +276,7 @@ def seed() -> dict:
         for p_order, (p_key, p_title, p_path, p_desc, features) in enumerate(pages, 1):
             page, created = PanelPage.objects.get_or_create(
                 key=p_key, defaults={"section": section, "title": p_title, "path": p_path, "order": p_order * 10,
-                                     "staff_only": s_staff, "description": p_desc})
+                                     "staff_only": s_staff or p_key in STAFF_ONLY_PAGES, "description": p_desc})
             made["pages"] += int(created)
             for f_key, f_title, f_desc in features:
                 _, created = PanelFeature.objects.get_or_create(

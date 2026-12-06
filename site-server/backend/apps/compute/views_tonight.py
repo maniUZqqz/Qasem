@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""«امشب: روشن کردنِ سرورِ پردازش» + «درخواست‌های هوش مصنوعیِ صف‌دار».
+"""پیشرفتِ روشن‌شدنِ سرورِ پردازش (نامِ قدیمی: «امشب»؛ مسیرهای /progress/ و /tonight/ یکی‌اند) + «درخواست‌های هوش مصنوعیِ صف‌دار».
 
     GET  /api/v1/compute/tonight/?node=            گزارشِ زنده (tonight.py)؛ فقط کارکنان
     POST /api/v1/compute/tonight/retry/            {what: update|bootstrap|selftest|requeue|kick, node?}
@@ -22,7 +22,7 @@ from . import deferred, tonight
 @api_view(["GET"])
 @permission_classes([permissions.IsAdminUser])
 def tonight_report(request):
-    """نمای API (تابعی) — متدها: GET: گزارشِ امشب. مسیر: /api/v1/compute/tonight/.
+    """نمای API (تابعی) — متدها: GET: گزارشِ پیشرفتِ روشن‌شدن. مسیر: /api/v1/compute/startup/ (و نامِ قدیمیِ /tonight/).
     ورودی: request؛ خروجی: Response.
     """
     pk = request.query_params.get("node")
@@ -32,7 +32,7 @@ def tonight_report(request):
 @api_view(["POST"])
 @permission_classes([permissions.IsAdminUser])
 def tonight_retry(request):
-    """نمای API (تابعی) — متدها: POST: تلاشِ دوبارهٔ امشب. مسیر: /api/v1/compute/tonight/retry/.
+    """نمای API (تابعی) — متدها: POST: تلاشِ دوبارهٔ پیشرفتِ روشن‌شدن. مسیر: /api/v1/compute/startup/retry/ (و نامِ قدیمیِ /tonight/retry/).
     ورودی: request؛ خروجی: Response.
     فراخوانی‌ها: api_view، permission_classes، tonight.retry، Response.
     """

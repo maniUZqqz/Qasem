@@ -220,6 +220,9 @@ def start_download(node: ComputeNode, packages: list[str], when=None) -> Compute
                           origin="voice_models", priority=30, timeout_s=600, node=node.name, dedupe=False,
                           require_online=False, not_before=sched["not_before"], window=sched["window"],
                           category=schedule.CATEGORY)
+    from . import rules
+
+    rules.stamp_explicit(job, when)               # «الان» / «در ساعتِ …» صریحِ کاربر از قاعده‌های «برنامهٔ زمانیِ پردازش» معاف است
     text = schedule.schedule_text(sched["not_before"], sched["window"])
     if text:
         job.message = text

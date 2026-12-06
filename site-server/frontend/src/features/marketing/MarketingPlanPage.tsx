@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { errorMessage } from "../../api/client";
+import { useAuth } from "../auth/AuthContext";
 import Icon from "../../components/Icon";
 import { faDateTime } from "../../components/fmt";
 import { Alert, Badge, Button, Card, EmptyState, ErrorBox, PageHeader, SectionTitle, Spinner, Stat, TextArea, fa } from "../../components/ui";
@@ -370,6 +371,7 @@ function Counters({ plan }: { plan: Plan }) {
  */
 export default function MarketingPlanPage() {
   const { id = "" } = useParams<{ id: string }>();
+  const { user } = useAuth();            // «راهنمای آزمونِ بخش‌ها» ابزارِ کارکنان است؛ پیوندش فقط برای آن‌ها
   const [data, setData] = useState<PlanResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -709,7 +711,7 @@ export default function MarketingPlanPage() {
             )}
             <p className="mp-muted">
               هر ۱۰ دقیقه یک تیکِ پس‌زمینه وضعیت‌ها را از چیزهای ساخته‌شده تازه می‌کند و کارهای منتظرِ هوش مصنوعی یا سرورِ پردازش را پیش می‌برد.
-              راهنمای آزمونِ بخش‌ها: <Link to={`/stores/${id}/test-guide`}>محتوا ⇐ راهنمای آزمون</Link>.
+              {user?.is_staff && (<>راهنمای آزمونِ بخش‌ها: <Link to={`/stores/${id}/test-guide`}>محتوا ⇐ راهنمای آزمون</Link>.</>)}
             </p>
           </Card>
         </>

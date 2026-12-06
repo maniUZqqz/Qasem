@@ -1,0 +1,8 @@
+/* نوارِ زبانه‌های «سرورهای پردازش» — فقط توکن‌های پنل (تم روشن و تیره هر دو)؛ در عرضِ کم اسکرولِ افقیِ خودِ نوار، نه صفحه. */
+.nmct { display: flex; gap: 6px; margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: thin; }
+.nmct-tab {
+  display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 6px 12px; border-radius: 999px;
+  font-size: .82rem; font-weight: 600; color: var(--text-2); text-decoration: none; border: 1px solid transparent;
+}
+.nmct-tab:hover { background: var(--surface-2); color: var(--text); }
+.nmct-tab.on { background: var(--brand-soft); color: var(--brand-strong); border-color: color-mix(in srgb, var(--brand) 35%, transparent); }

@@ -162,6 +162,14 @@ def _wait_reason(j: ComputeJob, now, nodes: list, pos: int) -> tuple[str, str]:
         return "scheduled", f"زمان‌بندی‌شده — شروع {_clock(j.not_before)} (وقتِ تهران)"
     if j.window and not SV.in_window(j.window, now):
         return "window", f"منتظرِ بازهٔ دانلود ({fa(j.window)}، وقتِ تهران) — باز می‌شود {_clock(SV.next_window_start(j.window, now))}"
+    try:
+        from . import rules
+
+        held = rules.hold_reason(j, now)
+    except Exception:  # noqa: BLE001 — خطای قاعده‌ها دلیلِ انتظار را از بین نمی‌برد
+        held = None
+    if held:
+        return held
     wanted = j.node_wanted
     if wanted and wanted != "__hold__" and not wanted.startswith("~") and j.kind != PARK_KIND:
         pinned = next((n for n in nodes if n.name == wanted), None)

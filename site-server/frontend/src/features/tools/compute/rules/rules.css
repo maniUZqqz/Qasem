@@ -1,0 +1,18 @@
+/* «برنامهٔ زمانیِ پردازش» — فقط توکن‌های پنل؛ کلاس‌های .nmt از ../selftest/selftest.css می‌آیند و این‌جا چند کلاسِ کوچک (nmr-*) اضافه می‌شود. */
+
+.nmr { max-width: 100%; }
+.nmr-title { font-size: 1.05rem; font-weight: 800; color: var(--text); margin: 0; }
+.nmr-now { padding: 10px 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); font-size: .86rem; line-height: 1.9; color: var(--text); overflow-wrap: anywhere; }
+.nmr-next { color: var(--text-3); }
+.nmr-modes { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); }
+.nmr-mode { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 12px; cursor: pointer; background: var(--surface-2); border: 1.5px solid var(--line); }
+.nmr-mode.on { background: var(--brand-soft); border-color: var(--brand); }
+.nmr-mode input { margin-top: 6px; flex: none; }
+.nmr-mode b { color: var(--text); font-size: .88rem; }
+.nmr-help { display: block; font-size: .74rem; line-height: 1.8; color: var(--text-3); }
+.nmr-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: .86rem; color: var(--text-2); }
+.nmr-time { width: 7.5rem; }
+.nmr-datetime { width: 14rem; max-width: 100%; }
+.nmr-preview { padding: 10px 12px; border-radius: 12px; border: 1px dashed var(--brand); background: var(--brand-soft); font-size: .84rem; line-height: 1.9; color: var(--text); }
+.nmr-ok { color: var(--ok); font-size: .84rem; }
+.nmr-upcoming ul { margin: 4px 0 0; padding-inline-start: 1.2rem; display: grid; gap: 4px; font-size: .84rem; line-height: 1.9; color: var(--text-2); }

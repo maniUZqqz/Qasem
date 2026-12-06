@@ -11,7 +11,7 @@ from django.utils import timezone
 from django.utils.html import format_html
 
 from . import services
-from .models import ComputeJob, ComputeNode, ComputeNodeLog, ComputeSettings, new_token
+from .models import ComputeJob, ComputeNode, ComputeNodeLog, ComputeSettings, ProcessingRule, new_token
 
 
 @admin.register(ComputeNode)
@@ -223,3 +223,11 @@ class ComputeSettingsAdmin(admin.ModelAdmin):
         برمی‌گرداند: False
         """
         return False
+
+
+@admin.register(ProcessingRule)
+class ProcessingRuleAdmin(admin.ModelAdmin):
+    """ادمینِ «قاعده‌های زمانیِ پردازش» (فقط خواندنیِ تاریخچه؛ ویرایشِ اصلی از پنل ⇐ سرورهای پردازش ⇐ برنامهٔ زمانی است)."""
+    list_display = ("category", "mode", "store", "night_start", "night_end", "updated_by", "updated_at")
+    list_filter = ("category", "mode")
+    search_fields = ("store__name", "updated_by")

@@ -1,5 +1,9 @@
 """زمان‌بندیِ دانلودها: «همین الان»، «در ساعتِ ۰۳:۳۰» یا «در بازهٔ شبانه» (همه به وقتِ تهران).
 
+«طبقِ تنظیمِ کلی» (`mode: default`) دیگر فقط ComputeSettings نیست: قاعدهٔ زمانیِ دانلود در «برنامهٔ زمانیِ پردازش» (`rules.py`) تعیین می‌کند
+دانلود همین الان، امشب، فردا شب، در تاریخی مشخص، هر شب بین دو ساعت، یا «فقط دستی» (پیش‌فرض: هیچ دانلودی خودکار شروع نمی‌شود، ولی دانلودی که
+کاربر با دکمه می‌زند همان لحظه شروع می‌شود) اجرا شود. وقتی `cfg` صریحاً داده شود (آزمون‌ها، کدِ قدیمی) همان منطقِ قدیمیِ now/window/manual می‌ماند.
+
 هر جایی که دانلودی شروع می‌شود (دانلودِ مدلِ هوش مصنوعی، دانلودِ مدل‌های صدا و ویدیو) یک `when` می‌گیرد:
 
     {"mode": "default"}                 طبقِ «زمانِ دانلودها» در تنظیماتِ سرورهای پردازش (now | window)
@@ -14,8 +18,8 @@
 # ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
 # اجزای اصلی: ScheduleError، fa، schedule_from_when، clock_text، start_moment، schedule_text، payload_fields،
 # control_block
-# وابسته به: compute.models، compute.services
-# توسط: compute.api، compute.voice_models، services.ai.model_pull
+# وابسته به: compute.models، compute.services (و compute.rules به‌صورتِ تنبل)
+# توسط: compute.api، compute.rules، compute.voice_models، services.ai.model_pull
 # آزمون‌ها: compute.tests_schedule
 from __future__ import annotations
 
@@ -29,6 +33,8 @@ from . import services as SV
 MODES = ("default", "now", "at", "window")
 CATEGORY = "download"                       # دستهٔ ComputeJob برای فهرستِ «دانلودها» در صف
 DEFAULT_WINDOW = "02:00-07:00"
+#: بازهٔ یک‌دقیقه‌ایِ «هرگز» برای عاملِ قدیمیِ گره که حالتِ «دستی» را نمی‌شناسد (عاملِ جدید `allowed=false` را می‌خواند و این را نادیده می‌گیرد)
+NEVER_WINDOW = "04:00-04:01"
 TEHRAN_OFFSET_MIN = 210                     # UTC+3:30؛ ایران ساعتِ تابستانی ندارد
 
 _DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
@@ -87,14 +93,20 @@ def _read(when) -> tuple[str, str, str]:
     raise ScheduleError("زمانِ دانلود را درست انتخاب کنید («الان»، «در ساعتِ …» یا «در بازهٔ شبانه»).")
 
 
-def schedule_from_when(when=None, cfg=None, now=None) -> dict:
-    """⇒ {"not_before": datetime | None, "window": "02:00-07:00" | ""}؛ نامعتبر ⇒ ScheduleError (ValidationError با متنِ فارسی)."""
+def schedule_from_when(when=None, cfg=None, now=None, store_id=None) -> dict:
+    """⇒ {"not_before": datetime | None, "window": "02:00-07:00" | ""}؛ نامعتبر ⇒ ScheduleError (ValidationError با متنِ فارسی).
+
+    `store_id` فقط برای حالتِ «طبقِ تنظیم» است: قاعدهٔ همان فروشگاه (اگر داشته باشد) بر پیش‌فرض می‌چربد."""
     now = now or timezone.now()
     mode, hhmm, win = _read(when)
     if mode not in MODES:
         raise ScheduleError("زمانِ دانلود را درست انتخاب کنید («الان»، «در ساعتِ …» یا «در بازهٔ شبانه»).")
     if mode == "default":
-        cfg = _config(cfg)
+        if cfg is None:
+            # «طبقِ تنظیم» = قاعدهٔ زمانیِ دانلود در «برنامهٔ زمانیِ پردازش» (فروشگاه ⇒ پیش‌فرض ⇒ تنظیمِ قدیمی)
+            from . import rules
+
+            return rules.schedule_for("download", store_id, now)
         if getattr(cfg, "download_mode", "now") != "window":
             return {"not_before": None, "window": ""}
         # تنظیمِ کلیِ خراب هرگز دانلود را متوقف نمی‌کند: به بازهٔ پیش‌فرض برمی‌گردیم
@@ -156,12 +168,22 @@ def payload_fields(sched: dict) -> dict:
 
 
 def control_block(cfg=None, now=None) -> dict:
-    """تنظیمِ کلیِ دانلودها برای عامل (heartbeat و claim): حالت، بازه، اختلافِ ساعتِ تهران و ساعتِ سرور."""
-    cfg = _config(cfg)
+    """تنظیمِ کلیِ دانلودها برای عامل (heartbeat و claim): حالت، بازه، اختلافِ ساعتِ تهران و ساعتِ سرور.
+
+    بدونِ `cfg` از قاعدهٔ زمانیِ دانلود (rules.agent_block) ساخته می‌شود و کلیدهای تازهٔ `allowed` (آیا دانلودِ خودکار اجازه دارد)،
+    `manual` و `next_open` را هم دارد؛ عاملِ قدیمی همان `mode`/`window` را می‌خواند و کلیدهای ناشناخته را نادیده می‌گیرد."""
     now = now or timezone.now()
-    return {"mode": cfg.download_mode, "window": cfg.download_window, "tz_offset_min": TEHRAN_OFFSET_MIN,
-            "server_time": now.astimezone(dt_timezone.utc).isoformat()}
+    if cfg is None:
+        from . import rules
+
+        block = rules.agent_block(now)
+        block.update(tz_offset_min=TEHRAN_OFFSET_MIN, server_time=now.astimezone(dt_timezone.utc).isoformat())
+        return block
+    return {"mode": cfg.download_mode if cfg.download_mode in ("now", "window") else "window",
+            "window": NEVER_WINDOW if cfg.download_mode == "manual" else cfg.download_window,
+            "manual": cfg.download_mode == "manual", "allowed": cfg.download_mode != "manual",
+            "tz_offset_min": TEHRAN_OFFSET_MIN, "server_time": now.astimezone(dt_timezone.utc).isoformat()}
 
 
 __all__ = ["schedule_from_when", "schedule_text", "start_moment", "clock_text", "payload_fields", "control_block",
-           "ScheduleError", "CATEGORY", "MODES"]
+           "ScheduleError", "CATEGORY", "MODES", "NEVER_WINDOW"]

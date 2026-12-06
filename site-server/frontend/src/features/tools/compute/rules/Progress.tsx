@@ -1,9 +1,11 @@
 /**
- * صفحهٔ «امشب: روشن کردنِ سرورِ پردازش» (فقط کارکنان): چه چیزی در صف مانده و راهنمای روشن‌کردن.
- * نمادهای اصلی: default TonightPage().
+ * بخشِ «پیشرفتِ روشن‌شدنِ سرورِ پردازش» در صفحهٔ «برنامهٔ زمانیِ پردازش» (فقط کارکنان): چک‌لیستِ «وقتی سرور روشن شود چه می‌شود»، پیشرفتِ
+ * زندهٔ به‌روزرسانی ⇒ نصب ⇒ آزمون ⇒ کارهای منتظر، و کارهایی که فقط صاحبِ حساب می‌تواند بکند. (قبلاً صفحهٔ جدا و منوی «امشب» بود؛
+ * حالا بخشی از بخشِ پردازش است و به هیچ شب و هیچ ماشینِ مشخصی وابسته نیست.)
+ * نمادهای اصلی: default Progress().
  * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، ../selftest/selftest.css،
- * ./tonight.css.
- * استفاده می‌شود در: App.tsx.
+ * ./progress.css.
+ * استفاده می‌شود در: ./index.tsx.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -11,16 +13,17 @@ import { Link } from "react-router-dom";
 
 import { api, errorMessage } from "../../../../api/client";
 import Icon from "../../../../components/Icon";
-import { Alert, Badge, Button, Card, ErrorBox, PageHeader, Spinner, fa } from "../../../../components/ui";
+import { Alert, Badge, Button, Card, ErrorBox, Spinner, fa } from "../../../../components/ui";
 import "../selftest/selftest.css";
-import "./tonight.css";
+import "./progress.css";
 
 /**
- * «امشب: روشن کردنِ سرورِ پردازش» (فقط کارکنان، ۱۴۰۵/۰۸/۲۸).
+ * «پیشرفتِ روشن‌شدنِ سرورِ پردازش» (فقط کارکنان؛ ۱۴۰۵/۰۸/۲۸ به‌عنوانِ «امشب»، ۱۴۰۵/۰۹/۱۵ به بخشِ پردازش آمد).
  *
- * پیش از روشن شدنِ گره: چک‌لیستِ «چه می‌شود» و فهرستِ نصب‌ها. بعد از روشن شدن: پیشرفتِ زنده‌ی
+ * پیش از روشن شدنِ گره: چک‌لیستِ «چه می‌شود» و فهرستِ نصب‌ها. بعد از روشن شدن: پیشرفتِ زندهٔ
  * به‌روزرسانی ⇒ نصب ⇒ آزمون ⇒ کارهای منتظر ⇒ درخواست‌های هوش مصنوعیِ صف‌دار، با خطای فارسی و دکمهٔ «دوباره».
- * هیچ‌چیز کلیک نمی‌خواهد؛ دکمه‌ها فقط برای وقتی است که چیزی قرمز شد. داده از GET /compute/tonight/ می‌آید (backend/apps/compute/tonight.py).
+ * هیچ‌چیز کلیک نمی‌خواهد؛ دکمه‌ها فقط برای وقتی است که چیزی قرمز شد. داده از GET /compute/startup/ می‌آید
+ * (نامِ قدیمیِ /compute/tonight/ هم جواب می‌دهد؛ backend/apps/compute/tonight.py). هر سرورِ پردازشی که باشد (یکی، چند تا یا هیچ) کار می‌کند.
  */
 
 type StepState = "todo" | "waiting" | "doing" | "done" | "warn" | "fail" | "skip";
@@ -101,14 +104,14 @@ function mb(bytes?: number): string {
 }
 
 /**
- * کامپوننت React «TonightPage»: tonight صفحه.
+ * کامپوننت React «Progress»: بخشِ پیشرفتِ روشن‌شدنِ سرورِ پردازش.
  * بدونِ props.
  * هوک‌ها: useState×5، useRef×1، useEffect×3، useCallback×1.
- * زیرکامپوننت‌ها: PageHeader، Link، Icon، Button، ErrorBox، Alert، Spinner، Card و 2 مورد دیگر.
- * اثر جانبی: فراخوانی GET /compute/tonight/، POST /compute/tonight/retry/؛ زمان‌بندی (setInterval).
+ * زیرکامپوننت‌ها: Link، Icon، Button، ErrorBox، Alert، Spinner، Card و 2 مورد دیگر.
+ * اثر جانبی: فراخوانی GET /compute/startup/، POST /compute/startup/retry/؛ زمان‌بندی (setInterval).
  * خروجی: JSX.
  */
-export default function TonightPage() {
+export default function Progress() {
   const [data, setData] = useState<Report | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -126,12 +129,12 @@ export default function TonightPage() {
   /**
    * تابعِ پایدار (useCallback) «load»: بارگذاری.
    * خروجی: Promise.
-   * اثر جانبی: فراخوانی GET /compute/tonight/؛ تغییر state: setData، setErr.
+   * اثر جانبی: فراخوانی GET /compute/startup/؛ تغییر state: setData، setErr.
    * وابسته به: [].
    */
   const load = useCallback(async () => {
     try {
-      const { data: d } = await api.get<Report>("/compute/tonight/");
+      const { data: d } = await api.get<Report>("/compute/startup/");
       if (!alive.current) return;
       setData(d);
       setErr(null);
@@ -162,7 +165,7 @@ export default function TonightPage() {
     setBusy(what);
     setNotice(null);
     try {
-      const { data: r } = await api.post<{ ok: boolean; message: string }>("/compute/tonight/retry/", { what, node: data?.node?.id });
+      const { data: r } = await api.post<{ ok: boolean; message: string }>("/compute/startup/retry/", { what, node: data?.node?.id });
       setNotice({ tone: r.ok ? "ok" : "bad", text: r.message });
     } catch (e) {
       setNotice({ tone: "bad", text: errorMessage(e) });
@@ -188,24 +191,12 @@ export default function TonightPage() {
   }
 
   return (
-    <div className="nmt nmtn" data-testid="tonight" data-phase={data?.phase}>
-      <PageHeader
-        title="امشب: روشن کردنِ سرورِ پردازش"
-        subtitle="کامپیوترِ گرافیکی را روشن کنید؛ به‌روزرسانی، نصبِ نیازمندی‌ها، آزمونِ هر ویژگی و اجرای کارهای منتظر خودشان انجام می‌شود. این‌جا همه‌چیز زنده دیده می‌شود."
-        actions={
-          <>
-            <Link to="/tools/compute/selftest" className="u-btn u-btn-secondary u-btn-sm no-underline">
-              <Icon name="check" size={13} /> آزمونِ خودکار
-            </Link>
-            <Link to="/tools/compute/queue" className="u-btn u-btn-secondary u-btn-sm no-underline">
-              <Icon name="clock" size={13} /> صفِ پردازش
-            </Link>
-            <Button size="sm" variant="secondary" onClick={() => void load()}>
-              <Icon name="refresh" size={13} /> تازه‌سازی
-            </Button>
-          </>
-        }
-      />
+    <div className="nmtn nmr-progress" data-testid="progress" data-phase={data?.phase}>
+      <div className="nmt-head-end">
+        <Button size="sm" variant="secondary" onClick={() => void load()}>
+          <Icon name="refresh" size={13} /> تازه‌سازی
+        </Button>
+      </div>
       <ErrorBox message={err} />
       {notice && <Alert tone={notice.tone === "ok" ? "ok" : "bad"}>{notice.text}</Alert>}
       {!data && !err && <Spinner size={18} />}
@@ -213,7 +204,7 @@ export default function TonightPage() {
       {data && (
         <>
           <Card padded={false}>
-            <div className="nmt-sec" data-testid="tonight-status">
+            <div className="nmt-sec" data-testid="progress-status">
               <div className="nmt-head">
                 <span className={`nmt-dot ${node?.online ? "online" : "offline"}`} />
                 <span className="nmt-name">{node ? node.name : "سرورِ پردازشی ثبت نیست"}</span>
@@ -239,7 +230,7 @@ export default function TonightPage() {
 
           {data.checklist.length > 0 && (
             <Card padded={false}>
-              <div className="nmt-sec" data-testid="tonight-checklist">
+              <div className="nmt-sec" data-testid="progress-checklist">
                 <div className="nmt-sec-title">
                   <h2>وقتی روشنش کنید این‌ها خودشان اتفاق می‌افتد</h2>
                   <span>کارِ دیگری از شما لازم نیست</span>
@@ -257,7 +248,7 @@ export default function TonightPage() {
           )}
 
           <Card padded={false}>
-            <div className="nmt-sec" data-testid="tonight-steps">
+            <div className="nmt-sec" data-testid="progress-steps">
               <div className="nmt-sec-title">
                 <h2>پیشرفت</h2>
                 <span>{data.node?.online ? "هر ۵ ثانیه تازه می‌شود" : "با روشن شدنِ گره زنده می‌شود"}</span>
@@ -337,7 +328,7 @@ export default function TonightPage() {
 
           {data.owner.length > 0 && (
             <Card padded={false}>
-              <div className="nmt-sec" data-testid="tonight-owner">
+              <div className="nmt-sec" data-testid="progress-owner">
                 <div className="nmt-sec-title">
                   <h2>کارهایی که فقط خودِ شما می‌توانید بکنید</h2>
                   <span>

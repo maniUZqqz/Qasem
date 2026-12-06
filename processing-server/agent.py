@@ -149,7 +149,7 @@ import uuid
 import zipfile
 from datetime import datetime, timezone
 
-VERSION = "2.38"
+VERSION = "2.39"
 START_TIME = time.time()                                          # this process started now (the panel checks the agent really restarted)
 HERE = os.path.dirname(os.path.abspath(__file__))                 # the code (replaced by every update)
 if HERE not in sys.path:
@@ -1218,8 +1218,7 @@ class ServiceManager:
             except DownloadDeferred as e:
                 if time.time() - self.deferred.get(key, 0.0) > 1800:      # said once per half hour, not on every heartbeat
                     self.deferred[key] = time.time()
-                    log("%s (opens in %d min, %s Tehran time)" % (
-                        e, seconds_until_window() // 60, hhmm_tehran(_now() + seconds_until_window())))
+                    log("%s (%s)" % (e, window_hint()))
                 return False
             except Exception as e:  # noqa: BLE001
                 error("cannot prepare the %s editor: %s" % (key, e))
@@ -1484,6 +1483,7 @@ STATE = {"auto_switch": True, "desired": {}, "ai": {}}
 TZ_OFFSET_S = 210 * 60              # Tehran = UTC+3:30, no daylight saving: a fixed offset, so no tzdata is ever needed
 WINDOW_FILE = "download_window.json"
 DEFAULT_WINDOW = "02:00-07:00"
+MANUAL_RECHECK_S = 3600.0         # «فقط دستی»: هیچ بازه‌ای خودکار باز نمی‌شود؛ منتظرها فقط هر ساعت دوباره می‌پرسند (agent 2.39)
 FIRST_CONTROL = threading.Event()   # set once an answer of the site (heartbeat / claim) was read
 SETUP_WAIT_S = float(os.environ.get("NM_SETUP_WAIT_S") or 90)
 _FA_DIGITS = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
@@ -1543,9 +1543,30 @@ def effective_window(window=None):
     return str(d.get("window") or "").strip() if d.get("mode") == "window" else ""
 
 
+def download_manual():
+    """«فقط دستی» (agent 2.39): سایت گفته هیچ دانلودِ خودکاری شروع نشود. پیش‌تر برای همین، بازهٔ یک‌دقیقه‌ایِ ۰۴:۰۰-۰۴:۰۱ گذاشته می‌شد
+    (که روزی یک دقیقه باز بود)؛ حالا سایت `manual`/`allowed=false` می‌فرستد و عامل واقعاً هیچ دانلودِ خودکاری شروع نمی‌کند.
+    خروجی: bool."""
+    return bool((STATE.get("downloads") or {}).get("manual"))
+
+
 def download_allowed(now=None, window=None):
-    """May a download that nobody is waiting for start (or go on) right now?"""
+    """May a download that nobody is waiting for start (or go on) right now?
+
+    «فقط دستی»: دانلودی که کسی منتظرش نیست هرگز خودکار شروع نمی‌شود؛ ولی دانلودی که خودِ کاربر زده بازهٔ خودش را دارد
+    (`window` صریح؛ «» = همین الان) و از این قاعده معاف است."""
+    if window is None and download_manual():
+        return False
     return in_window(effective_window(window), now)
+
+
+def window_hint(window=None):
+    """متنِ کوتاهِ «کِی اجازه می‌دهد» برای لاگ: «opens in 40 min, 02:00 Tehran time» یا (فقط دستی) «manual downloads only».
+    ورودی: window=None (بازهٔ صریحِ یک کار)؛ خروجی: str."""
+    if window is None and download_manual():
+        return "manual downloads only - nothing starts by itself"
+    secs = seconds_until_window(window=window)
+    return "opens in %d min, %s Tehran time" % (secs // 60, hhmm_tehran(_now() + secs))
 
 
 def seconds_until_window(now=None, window=None):
@@ -1553,7 +1574,10 @@ def seconds_until_window(now=None, window=None):
 
     ورودی: now=None, window=None؛ خروجی: seconds_to_window(…).
     فراخوانی می‌کند: seconds_to_window, effective_window.
+    «فقط دستی»: بازه‌ای در کار نیست؛ MANUAL_RECHECK_S (یک ساعت) برمی‌گردد تا منتظرها هر ساعت دوباره بپرسند.
     """
+    if window is None and download_manual():
+        return MANUAL_RECHECK_S
     return seconds_to_window(effective_window(window), now)
 
 
@@ -1608,17 +1632,22 @@ def window_file():
 
 
 def set_download_settings(d, save=True):
-    """The site's global download settings ({"mode": "now"|"window", "window": "02:00-07:00"}) -> STATE, and into the data
-    folder so a restart while the site is unreachable still knows them. Returns True when something changed."""
+    """The site's global download settings ({"mode": "now"|"window", "window": "02:00-07:00"}, agent 2.39 also "manual": true
+    / "allowed": false = manual only) -> STATE, and into the data folder so a restart while the site is unreachable still
+    knows them. Returns True when something changed. An older site sends no `manual`: its sentinel window (04:00-04:01) still
+    works as a one-minute window; a newer site's `manual` makes the agent start nothing by itself at all."""
     if not isinstance(d, dict):
         return False
     window = str(d.get("window") or "").strip()
     new = {"mode": "window" if str(d.get("mode")) == "window" else "now",
            "window": window if parse_window(window) else DEFAULT_WINDOW}
+    if d.get("manual") is True or d.get("allowed") is False:
+        new["manual"] = True
     if new == STATE.get("downloads"):
         return False
     STATE["downloads"] = new
-    log("download schedule: %s" % ("only %s (Tehran time)" % new["window"] if new["mode"] == "window" else "any time"))
+    log("download schedule: %s" % ("manual only (nothing starts by itself)" if new.get("manual") else
+                                   "only %s (Tehran time)" % new["window"] if new["mode"] == "window" else "any time"))
     if save:
         try:
             os.makedirs(DATA, exist_ok=True)
@@ -3398,9 +3427,12 @@ class DownloadManager:
         else:
             self.wait_default = True
         self.wait_window = window
+        if window is None and download_manual():
+            log("models: %s - manual downloads only: nothing starts by itself (press download in the panel)" % why)
+            SITE_LOG.add("INFO", "دانلودِ خودکار خاموش است («فقط دستی»)؛ هر دانلودی را خودتان از پنل بزنید.")
+            return
         secs = seconds_until_window(window=window)
-        log("models: %s - waiting for the download window (opens in %d min, %s Tehran time)" % (
-            why, secs // 60, hhmm_tehran(_now() + secs)))
+        log("models: %s - waiting for the download window (%s)" % (why, window_hint(window)))
         SITE_LOG.add("INFO", "دانلودِ مدل‌ها تا ساعتِ %s منتظر می‌ماند (بازهٔ دانلود)؛ آنچه گرفته شده می‌ماند و خودکار ادامه می‌یابد." % (
             hhmm_tehran(_now() + secs).translate(_FA_DIGITS)))
 
@@ -3676,7 +3708,8 @@ def preflight(cfg, site=None, out=print):
             row("models", None, "models", "%s missing (%.1f GB) - %s%s" % (
                 ", ".join(sorted(missing)), gb,
                 "downloading in the background" if download_allowed() else
-                "waiting for the download window (%s Tehran time)" % hhmm_tehran(_now() + seconds_until_window()),
+                ("manual downloads only (press download in the panel)" if download_manual() else
+                 "waiting for the download window (%s Tehran time)" % hhmm_tehran(_now() + seconds_until_window())),
                 " (already running)" if st.get("running") else ""))
         else:
             row("models", True, "models", "all present%s" % (" (optional, from the panel: %s)" % ", ".join(sorted(optional))
@@ -3707,7 +3740,7 @@ def background_setup(sleep=None):
                     ensure_editor(key, background=True)
                 except DownloadDeferred as e:
                     deferred.append(key)
-                    log("%s - will be done in the window (opens in %d min)" % (e, seconds_until_window() // 60))
+                    log("%s - will be done in the window (%s)" % (e, window_hint()))
                 except Exception as e:  # noqa: BLE001
                     warn("could not prepare the %s editor in the background: %s" % (key, e))
         if DOWNLOADS.available() and DOWNLOADS.missing_default() and not DOWNLOADS.running():

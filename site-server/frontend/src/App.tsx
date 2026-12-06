@@ -104,7 +104,8 @@ import ComputeQueuePage from "./features/tools/compute/queue";
 import ComputeReportPage from "./features/tools/compute/report";
 import AbTestsPage from "./features/marketing/ab/AbTestsPage";
 import ComputeSelfTestPage from "./features/tools/compute/selftest";
-import ComputeTonightPage from "./features/tools/compute/tonight";
+import ComputeSchedulePage from "./features/tools/compute/rules";
+import { ComputeFrame } from "./features/tools/compute/ComputeTabs";
 import MobilePage from "./features/mobile/MobilePage";
 import DomainPage from "./features/tools/domain";
 import StudioRoutes from "./features/tools/studio";
@@ -148,6 +149,8 @@ export default function App() {
             {/* آدرس‌های قدیمی به جای جدیدشان می‌روند (جست‌وجو و هش حفظ می‌شود) — مقصد خودش چک می‌کند وارد شده‌ای یا نه */}
             <Route path="/stores/:id/settings" element={<LegacyRedirect to="/stores/:id/data" />} />
             <Route path="/tools/compute/models" element={<LegacyRedirect to="/tools/models" />} />
+            {/* «امشب: روشن کردنِ سرورِ پردازش» دیگر صفحهٔ جدا نیست؛ زبانهٔ «برنامهٔ زمانی» در بخشِ سرورهای پردازش است */}
+            <Route path="/tools/compute/tonight" element={<LegacyRedirect to="/tools/compute/schedule" />} />
             <Route element={<Layout />}>
               <Route path="/" element={<PageGate k="dashboard"><DashboardPage /></PageGate>} />
 
@@ -158,13 +161,14 @@ export default function App() {
               <Route path="/growth/*" element={<GrowthRoutes />} />
               <Route path="/tools/studio/*" element={<PageGate k="studio_builder"><StudioRoutes /></PageGate>} />
               <Route path="/tools/3d/*" element={<PageGate k="video3d"><Up3dRoutes /></PageGate>} />
-              <Route path="/tools/compute" element={<PageGate k="compute"><ComputePage /></PageGate>} />
-              <Route path="/tools/compute/queue" element={<PageGate k="compute_queue"><ComputeQueuePage /></PageGate>} />
-              <Route path="/tools/compute/tonight" element={<PageGate k="compute_tonight"><ComputeTonightPage /></PageGate>} />
-              <Route path="/tools/compute/selftest" element={<PageGate k="compute_selftest"><ComputeSelfTestPage /></PageGate>} />
-              <Route path="/tools/compute/report" element={<PageGate k="compute_report"><ComputeReportPage /></PageGate>} />
+              {/* بخشِ سرورهای پردازش: همه با «ComputeFrame» (نوارِ زبانه‌ها: سرورها، برنامهٔ زمانی، صف، آزمون، گزارش، مدل‌ها) */}
+              <Route path="/tools/compute" element={<PageGate k="compute"><ComputeFrame><ComputePage /></ComputeFrame></PageGate>} />
+              <Route path="/tools/compute/schedule" element={<PageGate k="compute_schedule"><ComputeFrame><ComputeSchedulePage /></ComputeFrame></PageGate>} />
+              <Route path="/tools/compute/queue" element={<PageGate k="compute_queue"><ComputeFrame><ComputeQueuePage /></ComputeFrame></PageGate>} />
+              <Route path="/tools/compute/selftest" element={<PageGate k="compute_selftest"><ComputeFrame><ComputeSelfTestPage /></ComputeFrame></PageGate>} />
+              <Route path="/tools/compute/report" element={<PageGate k="compute_report"><ComputeFrame><ComputeReportPage /></ComputeFrame></PageGate>} />
               <Route path="/tools/ab" element={<PageGate k="marketing_ab"><AbTestsPage /></PageGate>} />
-              <Route path="/tools/models" element={<PageGate k="compute_models"><ModelsPage /></PageGate>} />
+              <Route path="/tools/models" element={<PageGate k="compute_models"><ComputeFrame><ModelsPage /></ComputeFrame></PageGate>} />
               <Route path="/tools/egress" element={<PageGate k="egress"><EgressPage /></PageGate>} />
               <Route path="/tools/mobile" element={<PageGate k="mobile"><MobilePage /></PageGate>} />
               {/* دامنه و SSL (کارتِ ادمین): وضعیتِ IP/دامنه، انقضای گواهی، سنجشِ DNS */}

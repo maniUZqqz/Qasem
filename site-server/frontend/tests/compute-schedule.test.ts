@@ -52,7 +52,8 @@ const DAY = 86400000;
 const tehran = (h: number, m = 0, day = 0) => Date.UTC(2026, 10, 7, h, m) + day * DAY - TEHRAN_OFFSET_MS;
 const NOW = tehran(12);
 
-const settings = (over: Partial<DownloadSettings> = {}): DownloadSettings => ({ ...DEFAULT_SETTINGS, ...over });
+// پایهٔ آزمون‌های قدیمی «همین الان» است؛ پیش‌فرضِ تازه (DEFAULT_SETTINGS) «فقط دستی» است و آزمونِ جدا دارد
+const settings = (over: Partial<DownloadSettings> = {}): DownloadSettings => ({ mode: "now", start: DEFAULT_SETTINGS.start, end: DEFAULT_SETTINGS.end, ...over });
 const choice = (mode: WhenChoice["mode"], time = "03:30"): WhenChoice => ({ mode, time });
 
 // ───────────── ساعت و بازه
@@ -138,10 +139,25 @@ check("برچسبِ کارِ زمان‌بندی‌شده از scheduled_for و 
 // ───────────── کارتِ تنظیمِ کلی
 check("تنظیمِ کلی از پاسخِ سرور", () => {
   assert.deepEqual(settingsFromServer({ download_mode: "window", download_window: "01:30-06:00" }), { mode: "window", start: "01:30", end: "06:00" });
-  assert.deepEqual(settingsFromServer({ download_mode: "now" }), DEFAULT_SETTINGS);
+  assert.deepEqual(settingsFromServer({ download_mode: "now" }), settings());
+  assert.deepEqual(settingsFromServer({ download_mode: "manual", download_window: "04:00-04:01" }), { mode: "manual", start: "04:00", end: "04:01" });
   assert.deepEqual(settingsFromServer(null), DEFAULT_SETTINGS);
   assert.deepEqual(settingsFromServer({ download_mode: "window", download_window: "junk" }), { mode: "window", start: "02:00", end: "07:00" });
   assert.deepEqual(settingsFromServer("x"), DEFAULT_SETTINGS);
+  assert.equal(DEFAULT_SETTINGS.mode, "manual", "پیش‌فرضِ دانلودها «فقط دستی» است");
+});
+
+check("حالتِ «فقط دستی»: بدنه، تغییر، توضیح و جملهٔ «چه موقع شروع می‌شود»", () => {
+  const manual = settings({ mode: "manual" });
+  assert.deepEqual(settingsBody(manual), { download_mode: "manual", download_window: "02:00-07:00" });
+  assert.equal(settingsError(settings({ mode: "manual", start: "", end: "" })), "", "بازهٔ خراب جلوی «فقط دستی» را نمی‌گیرد");
+  assert.equal(sameSettings(manual, settings({ mode: "manual", start: "5:00" })), true);
+  assert.equal(sameSettings(manual, settings({ mode: "now" })), false);
+  const d = describeSettings(manual);
+  assert.ok(d.includes("هیچ دانلودی خودکار شروع نمی‌شود") && d.includes("دکمه"), d);
+  const s = whenSummary(choice("default"), manual, NOW);
+  assert.ok(s.includes("فقط دستی") && s.includes("همین الان شروع می‌شود"), s);
+  assert.equal(whenSummary(choice("now"), manual, NOW), "همین الان شروع می‌شود.");
 });
 
 check("ذخیره: بدنهٔ درخواست و خطاها", () => {
@@ -214,6 +230,7 @@ check("جملهٔ «چه موقع شروع می‌شود»", () => {
 check("متن‌های کارت: بدونِ واژهٔ انگلیسی و بدونِ ارقامِ لاتین", () => {
   const texts: string[] = [
     ...WHEN_OPTIONS.map((o) => o.label), IMMEDIATE_NOTE, describeSettings(settings()), describeSettings(settings({ mode: "window" })),
+    describeSettings(settings({ mode: "manual" })), whenSummary(choice("default"), settings({ mode: "manual" }), NOW),
     settingsError(settings({ mode: "window", start: "", end: "" })), settingsError(settings({ mode: "window", start: "5:00", end: "5:00" })),
     whenError(choice("at", "x")), whenSummary(choice("now"), null, NOW), whenSummary(choice("at", "03:30"), null, NOW),
     whenSummary(choice("window"), null, NOW), whenSummary(choice("default"), settings({ mode: "window" }), NOW),

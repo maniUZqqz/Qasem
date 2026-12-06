@@ -84,7 +84,7 @@ NMarketing «کارمندِ فروش و بازاریابیِ هوش مصنوعی
 ```
 
 - **نودِ GPU از ۱۴۰۵/۰۸ به بعد گاهی هفته‌ها خاموش است**؛ پس هیچ کارِ وابسته به نود نباید منتظرش بماند: یا در صفِ ماندگار می‌ماند، یا پیامِ «در صف» می‌دهد
-  (`frontend/src/components/QueuedAi.tsx`، `apps/compute/deferred.py`، `park.py`، `tonight.py`).
+  (`frontend/src/components/QueuedAi.tsx`، `apps/compute/deferred.py`، `park.py`، `tonight.py`، و زمانِ مجازِ اجرا در `rules.py`).
 - پرامپت‌ها نسخه‌دارند (`services/ai/prompts/`) و هر درخواست در `AIRequest` ثبت می‌شود؛ خروجیِ ماشینی همیشه JSON ساختاریافته با اعتبارسنجی/ترمیم است.
 - مسیریابیِ مدل: `services/ai/router.py` (`TASK_REASONING`، `RESEARCH`، `VISION`، `CODE`) و اولویتِ سرویس‌دهنده‌ها از پنل (`/ai/priority/`).
 
@@ -113,7 +113,16 @@ NMarketing «کارمندِ فروش و بازاریابیِ هوش مصنوعی
 برنامهٔ `processing/agent.py` روی رایانهٔ ویندوزِ دارای GPU اجرا می‌شود (`START.bat`؛ به‌روزرسانی با `Update.bat`؛ داده‌ها در `NMarketing-data` جدا از کد).
 نود همیشه **خودش به سایت وصل می‌شود** (heartbeat ⇒ claim ⇒ دریافتِ بستهٔ کار ⇒ progress ⇒ upload ⇒ finish) و نیازی به IP ثابت ندارد؛ پروتکل در
 `backend/apps/compute/api.py`. هر نوعِ کار (kind) یک ماژول در `processing/*_jobs.py` دارد (ویرایش، ASR، ComfyUI، موشن، چندزاویه، آباگرام، …).
-ثبتِ نودِ تازه، دانلودِ مدل‌ها، دستورها، خودآزمون و «امشب» همه از پنل (`frontend/src/features/tools/compute`) انجام می‌شود.
+ثبتِ نودِ تازه، دانلودِ مدل‌ها، دستورها، خودآزمون و «برنامهٔ زمانیِ پردازش» همه از پنل (`frontend/src/features/tools/compute`) انجام می‌شود.
+
+**برنامهٔ زمانیِ پردازش** (۱۴۰۵/۰۹/۱۵؛ جایگزینِ صفحهٔ یک‌شبهٔ «امشب»): هر دستهٔ کارِ سنگین (دانلود، رندر، متنِ هوشمند، صدا، ویدیو) برای هر فروشگاه (یا پیش‌فرضِ سراسری)
+یک قاعدهٔ زمانی دارد — `ProcessingRule` در `apps/compute/models_rules.py`، منطق در `apps/compute/rules.py`، API در `views_rules.py` (`/api/v1/compute/schedule/…`، فقط کارکنان).
+حالت‌ها: همین الان · امشب · فردا شب · تاریخ و ساعتِ مشخص · هر شب بین دو ساعت · فقط وقتی سرورِ پردازش بیکار است · (فقط دانلود) فقط دستی؛ همه به وقتِ تهران.
+پیش‌فرضِ دانلود «فقط دستی» است (هیچ دانلودی خودکار شروع نمی‌شود؛ دانلودی که کاربر با دکمه می‌زند همان لحظه شروع می‌شود)؛ بقیه «همین الان».
+اجرا: `services.claim()` کارهای دستهٔ بسته را به گره نمی‌دهد (`rules.gate`)، `queue._wait_reason` دلیلِ انتظار را می‌گوید، heartbeat به عاملِ گره بلوکِ `downloads`
+(با کلیدهای `manual`/`allowed`/`next_open`) می‌دهد. کارِ سیستمی (آزمونِ خودکار، به‌روزرسانی) و کاری که کاربر صریحاً «الان» زده (`released_at`) معاف است.
+پنل: زبانهٔ «برنامهٔ زمانی» در بخشِ «سرورهای پردازش» (`/tools/compute/schedule`، `features/tools/compute/rules/`)؛ نشانیِ قدیمیِ `/tools/compute/tonight` به آن هدایت می‌شود.
+پیشرفتِ روشن‌شدنِ سرور (چک‌لیست، به‌روزرسانی ⇒ نصب ⇒ آزمون ⇒ کارهای منتظر) همان‌جا پایینِ صفحه است (`/api/v1/compute/startup/`؛ `tonight.py`).
 شبیه‌سازیِ این زنجیره بدونِ نودِ واقعی: `deploy/node/sim/`.
 
 ## ۷. سایتِ عمومی (`website/`)
@@ -218,7 +227,7 @@ SPA با React 18 + TypeScript + Vite + Tailwind 4، زیرِ `/panel/` (`vite.c
 
 | اپ | کار |
 |---|---|
-| `compute` | صفِ ماندگارِ کارهای سنگین + پروتکلِ «گرهٔ پردازش» (GPU) + پنلِ صف/گزارش/امشب/به‌روزرسانی |
+| `compute` | صفِ ماندگارِ کارهای سنگین + پروتکلِ «گرهٔ پردازش» (GPU) + پنلِ صف/گزارش/برنامهٔ زمانی/به‌روزرسانی |
 | `jobs` | مدلِ `Job` (کارِ تولیدِ محتوا)، ماشینِ حالت، لغو/تلاشِ دوباره/ازسرگیری، پیشرفتِ زنده، سلامت |
 | `content` | کپشن، ادیتورِ ویدیو («دستی»، «کارگردان»، ویرایشِ خودکار)، صدا، آپلودِ تکه‌تکه |
 | `motion` | استودیوی موشن (Remotion): طرحِ صحنه ⇒ ویدیو |
@@ -274,6 +283,8 @@ SPA با React 18 + TypeScript + Vite + Tailwind 4، زیرِ `/panel/` (`vite.c
 |---|---|
 | نوعِ کارِ تازه روی گره | `compute/services.py` (`CAPABILITY_PREFIXES`) + `compute/models.py` (`capability_for`) + `compute/queue.py` (`KIND_LABELS`) + `processing/` |
 | متنِ «چرا در صف است» | `compute/queue.py` |
+| کارهای سنگین کِی اجرا شوند (امشب، فردا شب، هر شب، دستی، …) | `compute/rules.py` + `compute/models_rules.py` + `compute/views_rules.py` + `frontend/src/features/tools/compute/rules/` |
+| صفحه/زبانهٔ تازه در منوی پنل | `panel/registry.py` + `frontend/src/features/panel/registry.ts` (زبانه: `menu: false`؛ صفحهٔ برداشته‌شده: `RETIRED_PAGES` + migration) |
 | نگه‌داریِ فایلِ کارها | `compute/retention.py` |
 | وضعیت/گذارِ کارِ تولید | `jobs/machine.py`، `jobs/models.py` |
 | کپشن/هشتگ | `content/caption_rules.py`، `content/caption_guard.py`، `content/hashtags.py` |

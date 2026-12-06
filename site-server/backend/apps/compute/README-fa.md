@@ -15,7 +15,7 @@
 
 ⚠ گرهٔ DESKTOP-EAFBTGQ از ۲۰۲۶-۱۱-۱۳ خاموش است؛ هیچ بخشی نباید منتظرِ آن بماند (کارهای وابسته به گره باید ماندگار صف شوند).
 
-بقیهٔ کارها: پنلِ «صفِ پردازش» (`queue.py`)، گزارشِ سرورها (`report.py`)، صفحهٔ «امشب: روشن کردنِ سرورِ پردازش» (`tonight.py`)، بستهٔ به‌روزرسانیِ خودکارِ گره (`updates.py`)، فهرستِ مدل‌های دانلودی (`model_packages.py`، `voice_models.py`، `auto_models.py`)، جداسازیِ پس‌زمینه (`matting.py`) و خودآزمون‌های گره (`selftests/`).
+بقیهٔ کارها: پنلِ «صفِ پردازش» (`queue.py`)، گزارشِ سرورها (`report.py`)، صفحهٔ «پیشرفتِ روشن‌شدنِ سرورِ پردازش» (بخشی از «برنامهٔ زمانیِ پردازش») (`tonight.py`)، بستهٔ به‌روزرسانیِ خودکارِ گره (`updates.py`)، فهرستِ مدل‌های دانلودی (`model_packages.py`، `voice_models.py`، `auto_models.py`)، جداسازیِ پس‌زمینه (`matting.py`) و خودآزمون‌های گره (`selftests/`).
 
 ## نقشهٔ فایل‌ها
 
@@ -34,19 +34,21 @@
 - `model_packages.py` — «مدل‌های سرورِ پردازش»: همهٔ بسته‌های دانلودیِ گره در یک فهرست — نه فقط Ollama.
 - `models.py` — سرورهای پردازش (compute nodes) و کارهایی که به آن‌ها سپرده می‌شود.
 - `models_platform.py` — مدل‌های «پلتفرمِ گره» (۱۴۰۵/۰۸/۲۱): آزمونِ خودکار، به‌روزرسانیِ خودکار و زمان‌بندیِ عادلانهٔ صف.
+- `models_rules.py` — مدلِ «قاعدهٔ زمانیِ پردازش» (ProcessingRule): کارهای سنگینِ هر دسته کِی اجرا شوند؛ برای یک فروشگاه یا پیش‌فرضِ سراسری.
 - `models_report.py` — «گزارشِ سرورهای پردازش»: دو جدولِ سبک که از روی heartbeat ِ گره‌ها پر می‌شوند.
 - `ops_status.py` — «آخرین بکاپ» و «آزمون‌های شبانهٔ سایت» برای پنل — فقط خواندنِ فایل‌هایی که اسکریپت‌های سرور می‌نویسند.
 - `owner_steps.py` — «کارهایی که فقط خودِ مالک می‌تواند بکند» — در پنل (ابزارها ⇒ سرورهای پردازش ⇒ آزمونِ خودکار) روشن و زنده، نه فقط در یک فایل.
 - `park.py` — «پارک»: کارِ کاربر که به سرورِ پردازش نیاز دارد و سرور خاموش است، شکست نمی‌خورد؛ در صف می‌ماند.
 - `queue.py` — نمای «صفِ پردازش»: فهرستِ کارها با وضعیتِ فارسی، جایگاه در صف، چرایِ انتظار، لغو و تلاشِ دوباره.
 - `readiness.py` — «آمادگیِ صبحِ مالک» — فقط‌خواندنی، بی‌دست‌زدن به گره (۱۴۰۵/۰۸/۲۳).
+- `rules.py` — «برنامهٔ زمانیِ پردازش» (۱۴۰۵/۰۹/۱۵): ارزیابیِ قاعده (همین الان، امشب، فردا شب، تاریخ، هر شب، فقط وقتی بیکار، فقط دستی)، نگهبانِ `claim()`، «الان اجرا کن»، بلوکِ دانلودِ عامل و گزارشِ صفحه.
 - `report.py` — «گزارشِ سرورهای پردازش» — نوشتن و نگه‌داریِ آمار + چند تابعِ خالصِ محاسبه (نماها در views_report.py).
 - `retention.py` — نگه‌داریِ فایل‌های کارها (۱۴۰۵/۰۸/۲۴): پوشهٔ هر کارِ تمام‌شده برای همیشه نمی‌ماند.
 - `sched.py` — نوبت‌دهیِ عادلانهٔ صف (۱۴۰۵/۰۸/۲۱): کارِ کوتاه پشتِ کارِ بلند گرسنه نمی‌ماند.
 - `schedule.py` — زمان‌بندیِ دانلودها: «همین الان»، «در ساعتِ ۰۳:۳۰» یا «در بازهٔ شبانه» (همه به وقتِ تهران).
 - `services.py` — منطقِ صفِ پردازش: ثبتِ کار، انتظار برای نتیجه، گرفتنِ کار توسطِ گره، خروجی و پایان.
 - `tasks.py` — تسک‌های Celeryِ compute: maintenance (هر دقیقه؛ صف، پارک، خودکارها، گزارش، نگه‌داری) و run_deferred.
-- `tonight.py` — «امشب: روشن کردنِ سرورِ پردازش» (۱۴۰۵/۰۸/۲۸) — یک گزارشِ زنده برای مالک: چه می‌شود، الان کجاییم، چه چیزی قرمز است.
+- `tonight.py` — «پیشرفتِ روشن‌شدنِ سرورِ پردازش» (بخشی از «برنامهٔ زمانیِ پردازش») (۱۴۰۵/۰۸/۲۸) — یک گزارشِ زنده برای مالک: چه می‌شود، الان کجاییم، چه چیزی قرمز است.
 - `transfer.py` — انتقالِ فایل‌های بزرگ برای کارهای گره (رندرِ نهایی): دانلودِ ازسرگیرِ ورودی‌ها و آپلودِ ازسرگیرِ خروجی.
 - `updates.py` — بستهٔ کدِ «سرورِ پردازش» که گره‌ها خودشان را با آن به‌روز می‌کنند (update.py / Update.bat روی کامپیوترِ گرافیکی).
 - `urls.py` — نشانی‌های «سرورهای پردازش» — mounted at /api/v1/compute/ (config/urls.py).
@@ -59,7 +61,8 @@
 - `views_readiness.py` — GET /api/v1/compute/readiness/ — «اگر همین حالا گره را روشن کنند چه می‌شود؟» (کارکنان؛ فقط‌خواندنی). نگاه کنید به readiness.py.
 - `views_report.py` — «گزارشِ سرورهای پردازش» (فقط کارکنان):
 - `views_retry.py` — «پردازشِ دوباره» در «صفِ پردازش» (فقط کارکنان).
-- `views_tonight.py` — «امشب: روشن کردنِ سرورِ پردازش» + «درخواست‌های هوش مصنوعیِ صف‌دار».
+- `views_rules.py` — API ِ `/api/v1/compute/schedule/…` (فقط کارکنان): گزارش، ذخیره/برداشتنِ قاعده، پیش‌نمایش، «الان اجرا کن».
+- `views_tonight.py` — «پیشرفتِ روشن‌شدنِ سرورِ پردازش» (بخشی از «برنامهٔ زمانیِ پردازش») + «درخواست‌های هوش مصنوعیِ صف‌دار».
 - `views_update.py` — به‌روزرسانیِ کدِ سرورهای پردازش از خودِ سایت (بی git و بی GitHub) — توضیح در updates.py.
 - `views_voice.py` — «سرورهای پردازش › مدل‌های صدا» (کارکنان): کلیدِ روشن/خاموش، تست، وضعیت و دانلودِ هر مدل روی هر گره.
 - `voice_models.py` — «مدل‌های صدا» روی یک گرهٔ پردازش: روشن/خاموشِ هر مدل، تست، نصب‌شده/در حالِ دانلود/نیست، و دانلود.
@@ -79,6 +82,7 @@
 - `SelfTestRun` (`models_platform.py`) — فیلدها: `node`، `trigger`، `state`، `agent_version`، `code_id`، `by`، `finished_at`، `note`، `requeued`
 - `SelfTestResult` (`models_platform.py`) — فیلدها: `run`، `key`، `label`، `group`، `order`، `optional`، `state`، `job_uid`، `detail`، `device`، `warning`، `seconds` …
 - `RequeueRecord` (`models_platform.py`) — فیلدها: `job_uid`، `run`، `key`، `at`
+- `ProcessingRule` (`models_rules.py`) — فیلدها: `store`، `category`، `mode`، `night_start`، `night_end`، `run_at`، `starts_at`، `ends_at`، `after`، `updated_by`
 - `ComputeNodeSession` (`models_report.py`) — فیلدها: `node`، `started_at`، `last_beat`، `ended_at`، `agent`، `hostname`، `gpu`
 - `ComputeNodeSample` (`models_report.py`) — فیلدها: `node`، `at`، `kind`، `ram_free_mb`، `ram_total_mb`، `vram_used_mb`، `vram_total_mb`، `disk_free_gb`، `disk_total_gb`، `gpu_util_pct`، `gpu_temp_c`، `running_jobs` …
 
@@ -140,6 +144,12 @@
 - `/api/v1/compute/ops/` ⇒ `ops` (GET) در `views_ops.py`
 - `/api/v1/compute/tonight/` ⇒ `tonight_report` (GET) در `views_tonight.py`
 - `/api/v1/compute/tonight/retry/` ⇒ `tonight_retry` (POST) در `views_tonight.py`
+- `/api/v1/compute/startup/` ⇒ `tonight_report` (GET) در `views_tonight.py` (نامِ تازهٔ همان `/tonight/`)
+- `/api/v1/compute/startup/retry/` ⇒ `tonight_retry` (POST) در `views_tonight.py`
+- `/api/v1/compute/schedule/` ⇒ `schedule_report` (GET) در `views_rules.py`
+- `/api/v1/compute/schedule/rules/` ⇒ `schedule_rule` (PUT/POST/DELETE) در `views_rules.py`
+- `/api/v1/compute/schedule/preview/` ⇒ `schedule_preview` (POST) در `views_rules.py`
+- `/api/v1/compute/schedule/release/` ⇒ `schedule_release` (POST) در `views_rules.py`
 - `/api/v1/compute/deferred/<uuid:uid>/` ⇒ `deferred_status` (GET) در `views_tonight.py`
 - `/api/v1/compute/deferred/<uuid:uid>/cancel/` ⇒ `deferred_cancel` (POST) در `views_tonight.py`
 - `/api/v1/compute/readiness/` ⇒ `readiness_report` (GET) در `views_readiness.py`
@@ -183,3 +193,12 @@ flock -w 3600 /root/nm-heavy.lock ../venv/bin/python -X utf8 manage.py test apps
 - هر فایلِ پایتون با یک docstring/کامنتِ سرفایل شروع می‌شود و هر کلاس/تابع توضیحِ خودش را دارد؛ پیش از تغییر همان‌ها را بخوانید و پس از تغییرِ رفتار، توضیح را هم درست کنید.
 - بیشترِ فایل‌ها (نه همه) در سرِ خود یک «نقشهٔ فایل» دارند (اجزا و وابستگی‌ها؛ و «توسط» وقتی فایلِ دیگری آن را import می‌کند)؛ فایل‌هایی که اجزا/وابستگیِ خاصی ندارند (کوچک، مایگریشن، آزمونِ ساده) نقشه ندارند. با تغییرِ ساختار نقشه را به‌روز کنید.
 - ابزارِ اثباتِ «فقط کامنت عوض شده»: `tools/check_comments_only.py`.
+
+## برنامهٔ زمانیِ پردازش (۱۴۰۵/۰۹/۱۵)
+
+- هر دستهٔ کار (`download`، `render`، `ai_text`، `voice`، `video`) یک قاعده دارد: ردیفِ `ProcessingRule` برای فروشگاه ⇒ ردیفِ پیش‌فرضِ سراسری ⇒ (دانلود) تنظیمِ قدیمیِ `ComputeSettings` ⇒ پیش‌فرضِ داخلی.
+- پیش‌فرضِ دانلود «فقط دستی» است؛ بقیه «همین الان». مهاجرتِ `0010` میان‌بُرِ قدیمیِ بازهٔ ۰۴:۰۰-۰۴:۰۱ را به حالتِ واقعیِ «manual» برمی‌گرداند و هر تنظیمِ دیگر را دست نمی‌زند.
+- `services.claim()` از `rules.gate()` می‌گذرد: دستهٔ بسته به گره داده نمی‌شود، «فقط وقتی بیکار» فقط به گرهٔ بیکار و پشتِ بقیه؛ کارِ سیستمی و کارِ `released_at` دار معاف است. خطای قاعده هرگز گرفتنِ کار را نمی‌بندد.
+- به عامل: `schedule.control_block()` ⇒ `rules.agent_block()`؛ عاملِ قدیمی بازهٔ بستهٔ `NEVER_WINDOW` را می‌گیرد، عاملِ ۲٫۳۹ به بعد `manual`/`allowed` را می‌خواند.
+- API (فقط کارکنان): `GET/PUT/DELETE /compute/schedule/…`، `POST /compute/schedule/preview/` و `/release/`؛ پیشرفتِ روشن‌شدنِ سرور: `/compute/startup/` (نامِ قدیمیِ `/compute/tonight/` هم می‌ماند).
+- مستندِ کاربر: `docs/node/schedule-fa.md`.

@@ -160,7 +160,7 @@ export const PAGES: PanelPage[] = [
 
   // --------------------------------------------------------------- محتوا
   { key: "marketing_plan", section: "content", label: "برنامهٔ بازاریابی", icon: "rocket", to: (id) => `/stores/${id}/marketing-plan` },
-  { key: "test_guide", section: "content", label: "راهنمای آزمونِ بخش‌ها", icon: "bulb", to: (id) => `/stores/${id}/test-guide` },
+  { key: "test_guide", section: "content", label: "راهنمای آزمونِ بخش‌ها", icon: "bulb", to: (id) => `/stores/${id}/test-guide`, staffOnly: true },
   { key: "studio", section: "content", label: "تولید محتوا", icon: "sparkle", to: (id) => `/stores/${id}/studio` },
   { key: "ideas", section: "content", label: "بانکِ ایده", icon: "bulb", to: (id) => `/stores/${id}/ideas` },
   { key: "campaigns", section: "content", label: "کمپین‌ها", icon: "rocket", to: (id) => `/stores/${id}/campaigns`, end: true },
@@ -239,8 +239,9 @@ export const PAGES: PanelPage[] = [
   // -------------------------------------------------------------- ابزارها
   { key: "studio_builder", section: "tools", label: "سایت‌ساز", icon: "box", to: "/tools/studio", staffOnly: true },
   { key: "video3d", section: "tools", label: "ویدیوی سه‌بعدی", icon: "film", to: "/tools/3d", staffOnly: true },
-  { key: "compute_tonight", section: "tools", label: "امشب: روشن کردنِ سرورِ پردازش", icon: "rocket", to: "/tools/compute/tonight", end: true, staffOnly: true },
   { key: "compute", section: "tools", label: "سرورهای پردازش", icon: "cpu", to: "/tools/compute", end: true, staffOnly: true },
+  // «برنامهٔ زمانیِ پردازش» (کارهای سنگین کِی اجرا شوند + پیشرفتِ روشن‌شدنِ سرور): زبانهٔ بخشِ پردازش، نه گزینهٔ جدایِ منو (جایگزینِ صفحهٔ یک‌شبهٔ «امشب»)
+  { key: "compute_schedule", section: "tools", label: "برنامهٔ زمانیِ پردازش", icon: "clock", to: "/tools/compute/schedule", end: true, staffOnly: true, menu: false },
   { key: "compute_queue", section: "tools", label: "صفِ پردازش", icon: "clock", to: "/tools/compute/queue", end: true, staffOnly: true },
   { key: "compute_selftest", section: "tools", label: "آزمونِ خودکارِ سرورِ پردازش", icon: "check", to: "/tools/compute/selftest", end: true, staffOnly: true },
   { key: "compute_report", section: "tools", label: "گزارشِ سرورهای پردازش", icon: "chart", to: "/tools/compute/report", end: true, staffOnly: true },

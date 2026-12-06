@@ -7,6 +7,7 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 
 import { api, errorMessage } from "../../../api/client";
 import Icon from "../../../components/Icon";
@@ -27,10 +28,10 @@ import {
  * «زمان‌بندیِ دانلود» — تنظیمِ کلیِ زمانِ دانلودها در «سرورهای پردازش».
  *
  * مدل‌های هوش مصنوعی و مدل‌های صدا و ویدیو چند گیگابایت‌اند و اینترنتِ سرورِ پردازش را پر می‌کنند. این‌جا می‌گویید دانلودها
- * همین که خواسته شدند شروع شوند یا فقط در یک بازهٔ شبانه (پیش‌فرض ۰۲:۰۰ تا ۰۷:۰۰ به وقتِ تهران). هر دانلود را هم موقعِ زدنِ دکمه
+ * همین که خواسته شدند شروع شوند، فقط در یک بازهٔ شبانه (پیش‌فرض ۰۲:۰۰ تا ۰۷:۰۰ به وقتِ تهران)، یا «فقط دستی» (پیش‌فرض). هر دانلود را هم موقعِ زدنِ دکمه
  * می‌شود برای یک ساعتِ دیگر گذاشت (DownloadWhen).
  *
- * ذخیره: POST /compute/settings/ {download_mode, download_window} (apps.compute.api). عاملِ سرورِ پردازش (۲٫۶ به بعد) همین تنظیم
+ * ذخیره: POST /compute/settings/ {download_mode: manual|now|window, download_window} (apps.compute.api). عاملِ سرورِ پردازش (۲٫۶ به بعد) همین تنظیم
  * را با هر heartbeat می‌گیرد و دانلودهای خودش را هم از بازه بیرون نمی‌برد. منطقِ خالص: schedule.ts (آزمون‌شده).
  */
 export default function DownloadScheduleCard() {
@@ -106,6 +107,7 @@ export default function DownloadScheduleCard() {
   };
 
   const modes: { key: DownloadMode; title: string; sub: string }[] = [
+    { key: "manual", title: "فقط دستی", sub: "هیچ دانلودی خودکار شروع نمی‌شود؛ فقط وقتی خودتان دکمه را بزنید." },
     { key: "now", title: "همین الان", sub: "دانلود همین که خواسته شد شروع می‌شود." },
     { key: "window", title: "فقط در بازهٔ شبانه", sub: "دانلود تا شب صبر می‌کند و در ساعتِ بازه خودکار شروع می‌شود." },
   ];
@@ -119,14 +121,14 @@ export default function DownloadScheduleCard() {
       </SectionTitle>
       <p className="mb-3 text-sm leading-7" style={{ color: "var(--text-2)" }}>
         مدل‌های هوش مصنوعی و مدل‌های صدا و ویدیو چند گیگابایت‌اند و اینترنتِ سرورِ پردازش را پر می‌کنند. این‌جا می‌گویید دانلودها
-        همین الان انجام شوند یا فقط شب‌ها. همهٔ ساعت‌ها <b>به وقتِ تهران</b> است. هر دانلود را موقعِ زدنِ دکمه‌اش هم می‌توانید برای
+        همین الان انجام شوند، فقط شب‌ها، یا اصلاً خودکار نباشند. همهٔ ساعت‌ها <b>به وقتِ تهران</b> است. هر دانلود را موقعِ زدنِ دکمه‌اش هم می‌توانید برای
         یک ساعتِ دیگر بگذارید.
       </p>
       <ErrorBox message={loadError} />
       {!saved && !loadError && <Spinner />}
       {saved && (
         <div className="flex flex-col gap-3">
-          <div className="grid gap-2 md:grid-cols-2" role="radiogroup" aria-label="زمانِ دانلودها">
+          <div className="grid gap-2 md:grid-cols-3" role="radiogroup" aria-label="زمانِ دانلودها">
             {modes.map((m) => {
               const on = form.mode === m.key;
               return (
@@ -191,6 +193,10 @@ export default function DownloadScheduleCard() {
           </div>
           <ErrorBox message={error} />
           <Alert tone="info">{IMMEDIATE_NOTE}</Alert>
+          <p className="text-sm leading-7" style={{ color: "var(--text-3)" }}>
+            امشب، فردا شب، تاریخِ مشخص یا «فقط وقتی سرورِ پردازش بیکار است» را در{" "}
+            <Link to="/tools/compute/schedule" className="underline" style={{ color: "var(--brand-strong)" }}>برنامهٔ زمانیِ پردازش</Link> بگذارید.
+          </p>
         </div>
       )}
     </Card>

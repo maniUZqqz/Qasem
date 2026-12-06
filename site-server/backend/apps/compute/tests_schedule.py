@@ -381,8 +381,19 @@ class ControlKeysTests(Base):
             self.assertIn("auto_switch", r.data)
         self.assertIsNone(cl.data["job"])
 
-    def test_default_settings_are_now(self):
-        """آزمون: تنظیماتِ پیش‌فرض «همین الان» است."""
+    def test_default_settings_are_manual(self):
+        """آزمون: تنظیماتِ پیش‌فرضِ نصبِ تازه «فقط دستی» است (۱۴۰۵/۰۹: هیچ دانلودی خودکار شروع نمی‌شود).
+
+        عاملِ قدیمی بازهٔ بسته (۰۴:۰۰-۰۴:۰۱) را می‌گیرد؛ عاملِ جدید manual=True و allowed=False را می‌خواند."""
         node = self.voice_node()
+        ComputeSettings.objects.all().delete()
+        r = self.as_node(node).post("/api/v1/compute/heartbeat/", {}, format="json")
+        d = r.data["downloads"]
+        self.assertEqual((d["mode"], d["window"], d["manual"], d["allowed"]), ("window", schedule.NEVER_WINDOW, True, False))
+
+    def test_existing_now_setting_stays_now(self):
+        """آزمون: نصبِ موجود که «همین الان» گذاشته بود همان می‌ماند (تنظیمِ قدیمی دست نمی‌خورد)."""
+        node = self.voice_node()
+        ComputeSettings.objects.update_or_create(pk=1, defaults={"download_mode": "now"})
         r = self.as_node(node).post("/api/v1/compute/heartbeat/", {}, format="json")
         self.assertEqual((r.data["downloads"]["mode"], r.data["downloads"]["window"]), ("now", "02:00-07:00"))

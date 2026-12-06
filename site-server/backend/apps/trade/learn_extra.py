@@ -401,3 +401,13 @@ GLOSSARY_E: list[tuple] = [
     ("bank-guarantee", "ضمانت‌نامهٔ بانکی", "Bank guarantee", "", "پرداخت و بانک",
      "تعهدِ بانک به پرداختِ مبلغ در صورتی که مشتریِ بانک تعهدش را انجام ندهد؛ در تجارت برای ضمانتِ پیش‌پرداخت، حسنِ انجامِ کار یا سقفِ صادرات و ورودِ موقت به‌کار می‌رود.", "", ["standby-lc", "temporary-admission"]),
 ]
+
+
+# ---- دورِ ششم: عمقِ ۷ درسِ کم‌عمق (متن در learn_depth.py) — در همین ساختارها ادغام می‌شود تا یک مسیرِ اعمال (نصبِ تازه و مهاجرتِ ۰۰۰۷) داشته باشیم
+from . import learn_depth  # noqa: E402
+
+APPEND_BODY.update(learn_depth.BODY)
+for _key, _pts in learn_depth.POINTS.items():
+    APPEND_POINTS[_key] = [*APPEND_POINTS.get(_key, []), *_pts]
+#: کلیدِ درس ⇒ «حقیقتِ متغیر»های تازه (با منبع و تاریخ)؛ مثلِ بدنه فقط «اضافه» می‌شوند (نگاه کنید به `apply_extra_to_existing`)
+APPEND_FACTS: dict[str, list[dict]] = dict(learn_depth.FACTS)

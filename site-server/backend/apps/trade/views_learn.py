@@ -124,8 +124,8 @@ class CourseView(APIView):
 class LessonView(APIView):
     """GET `learn/lessons/<key>/` (متنِ کامل + واژه‌های مرتبط + درسِ قبل/بعد)؛ POST `learn/lessons/<key>/complete/` («خواندم»؛ DELETE برای برداشتن)."""
 
-    def get(self, request, key):
-        """درس."""
+    def get(self, request, key, complete=None):
+        """درس (مسیرِ `…/complete/` هم همین متد را با `complete=True` صدا می‌زند؛ GET روی آن همان درس را می‌دهد، نه ۵۰۰)."""
         lesson = get_object_or_404(Lesson.objects.select_related("module"), key=key)
         order = list(Lesson.objects.filter().values_list("key", flat=True))
         i = order.index(key)
@@ -183,12 +183,12 @@ class QuizView(APIView):
         """نمره‌دهی: پاسخ‌ها به ترتیبِ پرسش‌ها (null = بی‌پاسخ). نتیجه ذخیره می‌شود."""
         quiz = get_object_or_404(Quiz, module__key=module_key)
         qs = list(quiz.questions.all())
-        answers = request.data.get("answers")
+        answers = request.data.get("answers") if hasattr(request.data, "get") else None  # بدنهٔ فهرست/رشته ⇒ ۴۰۰ (پیش‌تر AttributeError)
         if not isinstance(answers, list) or len(answers) != len(qs):
             return Response({"detail": f"باید پاسخِ {len(qs)} پرسش را بفرستید (null برای بی‌پاسخ).", "error": {"code": "bad_answers", "message": "تعدادِ پاسخ‌ها درست نیست."}}, status=400)
         correct, rows = 0, []
         for q, a in zip(qs, answers):
-            ok = isinstance(a, int) and a == q.correct_index
+            ok = isinstance(a, int) and not isinstance(a, bool) and a == q.correct_index  # true/false یک پاسخ نیست (پیش‌تر true با گزینهٔ ۱ یکی می‌شد)
             correct += int(ok)
             rows.append({"id": q.pk, "your": a, "correct_index": q.correct_index, "ok": ok, "explanation_fa": q.explanation_fa})
         passed = bool(qs) and correct * 100 >= quiz.pass_pct * len(qs)

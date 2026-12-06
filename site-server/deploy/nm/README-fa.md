@@ -29,6 +29,7 @@
 | `nm.sh` | مدیریتِ سریعِ سرویس‌ها: `status\|restart\|stop\|start\|logs\|update`. |
 | `nm_domain.py` | ابزارِ «دامنه و SSL»: نشاندنِ NM روی دامنهٔ مالک با HTTPS (Let's Encrypt)، بررسیِ DNS و وضعیت؛ پشتِ `nm-domain.sh`. |
 | `requirements-img2code.txt` | وابستگی‌های افزودهٔ «تصویر به کد» (mv2code با commit ِ سنجاق‌شده). |
+| `post-r6-cleanup.sh` | پاک‌سازیِ یک‌بارهٔ پس‌ماندهٔ دورِ ششم (`--apply`): املای «اباوان» در `data/abaone-brief.json`، حذفِ `frontend/dist.prev-abaone*` فقط وقتی پنلِ جاری سالم است، و ردیف‌های آزمونِ بازبین در آمارِ بازدید. بدونِ `--apply` فقط می‌گوید چه می‌کرد. |
 | `retire-old.sh` | بازنشستگیِ نسخه‌های مستقلِ قدیمی (سایت‌سازِ solo و پنلِ 3D) پس از وارسیِ سایتِ یکپارچه. |
 | `run-marketing-plan.sh` | ساخت و اجرای «برنامهٔ بازاریابی» برای یک فروشگاه پس از استقرار. |
 | `uiux-mirror.sh` | آینهٔ مخزنِ ui-ux-pro-max-skill (MIT) روی سرور برای ورودِ سبک‌ها. |

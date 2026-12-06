@@ -9,10 +9,11 @@
 /**
  * First-party analytics client.
  *
- * Design constraints, taken from what the site publicly promises:
- *   - no cookie (the cookie policy says we set no tracking cookie)
+ * Design constraints, taken from what the site publicly says (privacy and cookie pages, kept truthful in lib/legal.ts):
+ *   - no cookie set by THIS client (the returning-visitor cookies nmi_v/nmi_s come from the separate nm_insight tracker, /insight/t.js,
+ *     and are described on the cookie page)
  *   - no third-party script (the privacy page says processing is ours)
- *   - nothing that identifies a person across visits
+ *   - nothing here that identifies a person across visits
  *
  * So: a random id in `sessionStorage`, gone when the tab closes. Enough to
  * stitch one visit into a funnel, useless for following anybody.

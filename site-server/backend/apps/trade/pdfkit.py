@@ -31,11 +31,16 @@ def has_arabic(text: str) -> bool:
     return any(any(a <= ord(ch) <= b for a, b in _ARABIC) for ch in text)
 
 
-def shape(text: str) -> str:
-    """متنِ منطقی را به ترتیبِ دیداری (چپ‌به‌راست) تبدیل می‌کند: حروفِ فارسی وصل می‌شوند و جهتِ متنِ مخلوط درست می‌شود. متنِ لاتین دست‌نخورده می‌ماند."""
+def shape(text: str, rtl: bool = True) -> str:
+    """متنِ منطقی را به ترتیبِ دیداری (چپ‌به‌راست) تبدیل می‌کند: حروفِ فارسی وصل می‌شوند و جهتِ متنِ مخلوط درست می‌شود. متنِ لاتین دست‌نخورده می‌ماند.
+
+    `rtl=True` (سندِ فارسی): جهتِ پایهٔ بند همیشه راست‌به‌چپ است. `rtl=False` (سندِ en/bi که چپ‌به‌راست است): جهتِ بند از «اولین حرفِ قوی» تعیین می‌شود
+    (قاعدهٔ استانداردِ یونیکد)، پس خطِ «Documentary letter of credit (L/C) — اعتبار اسنادی (L/C at sight)» که با انگلیسی شروع می‌شود چپ‌به‌راست می‌ماند و
+    بخشِ انگلیسی و پرانتزها وارونه نمی‌شوند (پیش‌تر هر خطِ دارایِ حرفِ فارسی را راست‌به‌چپ می‌کرد و خطِ مخلوط خراب درمی‌آمد).
+    """
     if not has_arabic(text):
         return text
-    return get_display(arabic_reshaper.reshape(text), base_dir="R")
+    return get_display(arabic_reshaper.reshape(text), base_dir="R" if rtl else None)
 
 
 def _hex(s: str) -> str:
@@ -116,7 +121,7 @@ class Page:
         if not s:
             return 0.0
         font = self.pdf.bold if bold else self.pdf.regular
-        vis = shape(s)
+        vis = shape(s, self.pdf.rtl)
         w = font.width(vis, size)
         x0 = x - w if align == "r" else x - w / 2 if align == "c" else x
         self.ops.append(f"BT /{font.tag} {size:g} Tf {color} rg 1 0 0 1 {x0:.2f} {self._y(y):.2f} Tm <{font.encode(vis)}> Tj ET")
@@ -131,7 +136,8 @@ class Page:
         if not b:
             return self.text(x, y, a + suffix, size, bold, align, color)
         font = self.pdf.bold if bold else self.pdf.regular
-        wa, ws, wb = font.width(shape(a), size), font.width(" / ", size), font.width(shape(b), size)
+        rtl = self.pdf.rtl
+        wa, ws, wb = font.width(shape(a, rtl), size), font.width(" / ", size), font.width(shape(b, rtl), size)
         wc = font.width(suffix, size) if suffix else 0.0
         total = wa + ws + wb + wc
         x0 = x - total if align == "r" else x - total / 2 if align == "c" else x
@@ -163,7 +169,7 @@ class Page:
 
         def too_wide(t: str) -> bool:
             """آیا متن از پهنای مجاز بیشتر است؟"""
-            return font.width(shape(t), size) > max_w
+            return font.width(shape(t, self.pdf.rtl), size) > max_w
 
         lines: list[str] = []
         for para in str(s or "").split("\n"):
@@ -200,6 +206,7 @@ class Pdf:
         self.bold = Font(FONT_DIR / "Vazirmatn-Bold.ttf", "F2")
         self.pages: list[Page] = []
         self.title, self.author, self.subject, self.lang = title, author, subject, lang
+        self.rtl = str(lang).lower().startswith("fa")  # سندِ فارسی راست‌به‌چپ است؛ en/bi چپ‌به‌راست (جهتِ بندِ مخلوط در `shape`)
         self.text_log: list[str] = []
 
     def new_page(self) -> Page:

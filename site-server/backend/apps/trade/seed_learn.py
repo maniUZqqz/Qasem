@@ -12,6 +12,7 @@ import random
 
 from . import learn_extra
 from .learn_glossary import GLOSSARY
+from .learn_glossary_plus import PLUS as GLOSSARY_PLUS
 from .learn_help import HELP
 from .learn_mod_a import MODULES_A
 from .learn_mod_b import MODULES_B
@@ -27,7 +28,7 @@ COURSE_SUMMARY = (
     "هر چیزی که مدام عوض می‌شود با منبع و تاریخِ آخرین بررسی نوشته شده است."
 )
 COURSE_LEVEL = "از تازه‌کار تا حرفه‌ای"
-CONTENT_VERSION = 3
+CONTENT_VERSION = 4  # ۴: عمقِ ۷ درسِ کم‌عمق + تعریفِ کامل و مثالِ واقعی برای همهٔ واژه‌ها (دورِ ششم)
 #: نمکِ ثابتِ درهم‌ریختنِ گزینه‌ها (تغییرش جای گزینهٔ درستِ همهٔ پرسش‌ها را عوض می‌کند)
 SHUFFLE_SALT = "trade-quiz-1"
 
@@ -58,6 +59,8 @@ def all_modules() -> list[dict]:
                 ls["body"] = ls["body"].rstrip() + learn_extra.APPEND_BODY[key]
             if key in learn_extra.APPEND_POINTS:
                 ls["key_points"] = [*ls.get("key_points", []), *learn_extra.APPEND_POINTS[key]]
+            if key in learn_extra.APPEND_FACTS:
+                ls["changing_facts"] = [*ls.get("changing_facts", []), *learn_extra.APPEND_FACTS[key]]
             lessons.append(ls)
             lessons.extend(copy.deepcopy(learn_extra.NEW_AFTER.get(key, [])))
         m["lessons"] = lessons
@@ -67,14 +70,14 @@ def all_modules() -> list[dict]:
 
 
 def apply_extra_to_existing(get) -> dict:
-    """تکمیل‌های `learn_extra` را به دیتابیسِ موجود می‌رساند (مهاجرتِ ۰۰۰۶): بخش‌های افزوده را به انتهای بدنهٔ درس‌های موجود می‌چسباند، نکته‌های کلیدیِ تازه را
-    اضافه می‌کند، ترتیبِ درس‌ها را با چینشِ نهایی هم‌خوان می‌کند و نسخهٔ دوره را بالا می‌برد.
+    """تکمیل‌های `learn_extra` را به دیتابیسِ موجود می‌رساند (مهاجرت‌های ۰۰۰۶ و ۰۰۰۷): بخش‌های افزوده را به انتهای بدنهٔ درس‌های موجود می‌چسباند، نکته‌های کلیدیِ
+    تازه و «حقیقتِ متغیر»های تازه (با منبع و تاریخ) را اضافه می‌کند، ترتیبِ درس‌ها را با چینشِ نهایی هم‌خوان می‌کند و نسخهٔ دوره را بالا می‌برد.
 
     «افزودن» است نه بازنویسی: اگر متنِ افزوده پیش‌تر در بدنه باشد (نصبِ تازه یا اجرای دوباره) کاری نمی‌کند و ویرایش‌های ادمین حفظ می‌شود.
-    خروجی: {appended, points, reordered}.
+    خروجی: {appended, points, facts, reordered}.
     """
     Lesson, Course = get("Lesson"), get("Course")
-    made = {"appended": 0, "points": 0, "reordered": 0}
+    made = {"appended": 0, "points": 0, "facts": 0, "reordered": 0}
     for key, text in learn_extra.APPEND_BODY.items():
         ls = Lesson.objects.filter(key=key).first()
         if ls is None:
@@ -88,8 +91,22 @@ def apply_extra_to_existing(get) -> dict:
         if extra:
             ls.key_points, changed = [*have, *extra], True
             made["points"] += len(extra)
+        known = {f.get("text") for f in (ls.changing_facts or []) if isinstance(f, dict)}
+        new_facts = [f for f in learn_extra.APPEND_FACTS.get(key, []) if f["text"] not in known]
+        if new_facts:
+            ls.changing_facts, changed = [*(ls.changing_facts or []), *new_facts], True
+            made["facts"] += len(new_facts)
         if changed:
             ls.save()
+    # درس‌هایی که فقط «حقیقتِ متغیر» افزوده شده و متنِ بدنه‌ای ندارند (کلیدشان در APPEND_BODY نیست)
+    for key in set(learn_extra.APPEND_FACTS) - set(learn_extra.APPEND_BODY):
+        ls = Lesson.objects.filter(key=key).first()
+        known = {f.get("text") for f in (ls.changing_facts or []) if isinstance(f, dict)} if ls else set()
+        new_facts = [f for f in learn_extra.APPEND_FACTS[key] if f["text"] not in known]
+        if ls and new_facts:
+            ls.changing_facts = [*(ls.changing_facts or []), *new_facts]
+            ls.save()
+            made["facts"] += len(new_facts)
     for m in all_modules():
         for i, ls in enumerate(m["lessons"], start=1):
             made["reordered"] += Lesson.objects.filter(key=ls["key"]).exclude(order=i).update(order=i)
@@ -101,6 +118,7 @@ def upgrade_content(get) -> dict:
     """همهٔ تکمیل‌های محتوایی (درس و پرسشِ تازه، واژه‌های تازه، بخش‌های افزوده) را روی دیتابیسِ موجود اعمال می‌کند؛ دوباره‌اجراپذیر. خروجی: شمارش‌ها."""
     out = {"course": seed_course(get)}
     out["glossary"] = seed_glossary(get)
+    out["glossary_plus"] = refresh_glossary_plus(get)
     out["extra"] = apply_extra_to_existing(get)
     return out
 
@@ -160,6 +178,7 @@ def seed_glossary(get, refresh: bool = False) -> int:
     G = get("GlossaryTerm")
     n = 0
     for key, fa, en, abbr, cat, definition, example, see in [*GLOSSARY, *GLOSSARY_D, *learn_extra.GLOSSARY_E]:
+        definition, example = GLOSSARY_PLUS.get(key, (definition, example))  # تعریفِ کامل‌تر و مثالِ واقعی (دورِ ششم)؛ نبودنِ کلید ⇒ متنِ کوتاهِ قدیمی
         defaults = {"term_fa": fa, "term_en": en, "abbreviation": abbr, "category": cat, "definition_fa": definition, "example_fa": example, "see_also": list(see)}
         obj, created = G.objects.get_or_create(key=key, defaults=defaults)
         n += int(created)
@@ -168,6 +187,33 @@ def seed_glossary(get, refresh: bool = False) -> int:
                 setattr(obj, k, v)
             obj.save()
     return n
+
+
+def refresh_glossary_plus(get) -> dict:
+    """تعریفِ کامل‌تر و مثالِ واقعیِ `learn_glossary_plus.PLUS` را به ردیف‌های موجودِ واژه‌نامه می‌رساند (مهاجرتِ ۰۰۰۷)؛ فقط ردیف‌های «دست‌نخورده».
+
+    «دست‌نخورده» یعنی تعریف (یا مثال) هنوز دقیقاً همان متنِ کوتاهِ قدیمیِ بذرپاشی‌شده است (یا مثال خالی است)؛ ردیفی که ادمین ویرایش کرده بازنویسی نمی‌شود.
+    دوباره‌اجراپذیر: بار دوم صفر. خروجی: {definitions, examples} (تعدادِ به‌روزشده‌ها).
+    """
+    G = get("GlossaryTerm")
+    base = {t[0]: t for t in [*GLOSSARY, *GLOSSARY_D, *learn_extra.GLOSSARY_E]}
+    made = {"definitions": 0, "examples": 0}
+    for key, (definition, example) in GLOSSARY_PLUS.items():
+        row, old = G.objects.filter(key=key).first(), base.get(key)
+        if row is None or old is None:
+            continue
+        fields = []
+        if row.definition_fa in ("", old[5]) and row.definition_fa != definition:
+            row.definition_fa = definition
+            fields.append("definition_fa")
+            made["definitions"] += 1
+        if row.example_fa in ("", old[6]) and row.example_fa != example:
+            row.example_fa = example
+            fields.append("example_fa")
+            made["examples"] += 1
+        if fields:
+            row.save(update_fields=fields)
+    return made
 
 
 def seed_help(get, refresh: bool = False) -> int:

@@ -49,9 +49,10 @@ def parse_decimal(value) -> Decimal | None:
         return None
     if isinstance(value, (int, float, Decimal)):
         try:
-            return Decimal(str(value))
-        except InvalidOperation:
+            out = Decimal(str(value))
+        except (InvalidOperation, ValueError):  # ValueError: عددِ صحیحِ بیش از ۴۳۰۰ رقم که به رشته تبدیل نمی‌شود
             return None
+        return out if out.is_finite() else None  # float('nan')/inf (مثلاً 1e400 در JSON) عدد نیست
     text = normalize_number_text(str(value))
     if not text:
         return None

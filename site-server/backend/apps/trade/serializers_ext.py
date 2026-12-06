@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
+from . import services
 from .models_ext import CustomsDeclaration, DealCost, PriceObservation, Rfq, RfqOffer, TradeFair, TradeFlow
 from .serializers import StoreScoped, TradeModelSerializer
 
@@ -204,8 +205,8 @@ class PriceSer(StoreScoped):
         return v
 
     def validate_hs_code(self, v):
-        """کدِ HS فقط رقم (نقطه و فاصله حذف می‌شود) و حداکثر ۱۲ رقم."""
-        d = "".join(ch for ch in (v or "") if ch.isdigit())
+        """کدِ HS فقط رقم (نقطه و فاصله حذف می‌شود؛ رقمِ فارسی به لاتین برمی‌گردد) و حداکثر ۱۲ رقم."""
+        d = services.hs_digits(v)
         if v and not 2 <= len(d) <= 12:
             raise serializers.ValidationError("کدِ HS باید ۲ تا ۱۲ رقم باشد.")
         return d
@@ -226,8 +227,8 @@ class FlowSer(StoreScoped):
         read_only_fields = ("created_at", "updated_at")
 
     def validate_hs_code(self, v):
-        """کدِ HS دو تا شش رقم."""
-        d = "".join(ch for ch in (v or "") if ch.isdigit())
+        """کدِ HS دو تا شش رقم (رقمِ فارسی به لاتین برمی‌گردد)."""
+        d = services.hs_digits(v)
         if not 2 <= len(d) <= 6:
             raise serializers.ValidationError("کدِ HS باید ۲ تا ۶ رقم باشد.")
         return d

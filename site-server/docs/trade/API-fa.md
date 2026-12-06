@@ -9,7 +9,8 @@
 | پیشوندِ فروشگاهی | `/api/v1/stores/<store_id>/trade/…` (در این سند `S/…`) |
 | پیشوندِ سراسری | `/api/v1/trade/…` (مرجع و آموزش؛ هر کاربرِ واردشده) |
 | دسترسی | `access.TRADE`: مالک/مدیر = خواندن و نوشتن؛ بیننده = فقط GET (و «دیدم» و محاسبه)؛ پشتیبان/بازاریاب = ۴۰۳؛ غیرِ عضو = ۴۰۴ |
-| مبلغ | **رشته** (مثلاً `"2500000000"`، `"360.0000"`)؛ ورودی می‌تواند رشته یا عدد و حتی با ارقامِ فارسی/جداکننده باشد |
+| مبلغ | **رشته** (مثلاً `"2500000000"`، `"360.0000"`)؛ ورودی می‌تواند رشته یا عدد و حتی با ارقامِ فارسی/جداکننده باشد (`«۱٬۲۰۰»`، `"1,200"`). غیرعدد، NaN، بی‌نهایت، `1e400`، منفی و بیش از ۱۰¹⁵ در ساختِ سند ⇒ ۴۰۰ با پیامِ فارسی (`error.code=bad_number`) |
+| شناسه و سال در فیلترِ فهرست | `?party=`، `?deal=`، `?year=`، `?id=` … باید عددِ معقول باشند (رقمِ فارسی هم قبول)؛ غیرعددی/صفر/بسیار بزرگ ⇒ ۴۰۰ `bad_id`/`bad_year`. بدنهٔ POST/PATCH باید شیء باشد، نه فهرست/رشته (۴۰۰ `bad_body`) |
 | تاریخ | `YYYY-MM-DD`؛ زمان‌ها ISO-8601 |
 | فهرست‌ها | `?limit=` (۱ تا ۵۰۰، پیش‌فرض ۱۰۰) و `?offset=` ⇒ `{count, results:[…]}`؛ جست‌وجو `?q=` |
 | خطای منطقی | HTTP 400: `{"detail": "...", "error": {"code": "...", "message": "...", "data": {…}}}`. کدها: `requirements`، `reason_required`، `not_optional`، `bad_state`، `no_active_stage`، `not_blocked`، `over_settle`، `no_lines`، `no_currency`، `bad_kind`، `bad_lang`، `no_rate`، `calc`، `unknown_calc` (۴۰۴)، … |
@@ -24,10 +25,10 @@
 
 | روش | مسیر | کار |
 |---|---|---|
-| GET/PATCH | `S/settings/` | مشخصاتِ شرکت برای اسناد: `legal_name_fa/en`، `address_fa/en`، `phone`، `email`، `website`، `economic_code`، `national_id`، `commercial_card_no`، `commercial_card_expiry`، `bank_details_en`، `default_currency`، `default_incoterm`، `vat_pct`، `doc_footer_en/fa`، `alert_days_ahead`، `rates_url`، `rates_enabled` |
+| GET/PATCH | `S/settings/` | (`alert_days_ahead` ۰ تا ۳۶۵۰؛ بیشتر ⇒ ۴۰۰) مشخصاتِ شرکت برای اسناد: `legal_name_fa/en`، `address_fa/en`، `phone`، `email`، `website`، `economic_code`، `national_id`، `commercial_card_no`، `commercial_card_expiry`، `bank_details_en`، `default_currency`، `default_incoterm`، `vat_pct`، `doc_footer_en/fa`، `alert_days_ahead`، `rates_url`، `rates_enabled` |
 | GET | `S/dashboard/` | `{open_deals:{import,export}, total_deals, parties, products, alerts:{danger,warn,info,top:[…]}, open_commitments:{count,overdue,items}, shipments:[…], stages:[…]}` |
 | GET | `S/alerts/?level=danger|warn|info&all=1` | `{count, results:[{key, level, kind, title, detail, due_on, deal_id, deal_number, link}]}`؛ بدونِ `all=1` موردهای «دیدم»‌شدهٔ همین کاربر حذف می‌شوند |
-| POST | `S/alerts/ack/` | `{key, until?}` ⇒ `{ok:true}`؛ برای بیننده هم مجاز |
+| POST | `S/alerts/ack/` | `{key, until?}` ⇒ `{ok:true}`؛ برای بیننده هم مجاز. `until` تاریخِ ISOِ ۱۹۰۰ تا ۲۲۰۰ (وگرنه ۴۰۰) |
 
 انواعِ هشدار (`kind`): مرحلهٔ مسدود/سررسیدگذشته، انقضای ثبت سفارش، کارِ سررسیدگذشته، انقضای سند، مهلت‌های L/C، پرداختِ عقب‌افتاده، تعهدِ ارزی، محمولهٔ دیرکرده/نزدیک، کارتِ بازرگانی، نرخِ کهنه/نبودنِ نرخ، پیگیریِ طرف، تعرفهٔ کهنه، پارامترِ حدسی/کهنه، غربالگریِ ناتمام.
 
@@ -51,9 +52,9 @@
 | GET | `/trade/hs/sections/` | ۲۱ بخش `{code, name_en, name_fa, order, chapter_count}` |
 | GET | `/trade/hs/chapters/?section=VII` | ۹۶ فصل (یا فصل‌های یک بخش) |
 | GET | `/trade/hs/headings/?chapter=39` | سرفصل‌های چهاررقمی `{code, chapter, name_en, name_fa, keywords_fa}`؛ هر ۱۲۲۸ سرفصل نامِ فارسی دارد (ترجمهٔ خلاصه) و `keywords_fa` نام‌های رایج/هم‌معنی است |
-| GET | `/trade/hs/search/?q=3917` یا `q=pump` یا `q=اسپرینکلر` | `{results:[{level: chapter|heading, code, name_fa, name_en, chapter}]}` (حداکثر ۴۰). کد (رقمِ فارسی هم) یا نامِ فارسی/انگلیسی/کلیدواژه؛ **جست‌وجوی فارسی نرمال‌شده است** (§۱۲.۲) |
+| GET | `/trade/hs/search/?q=3917` یا `q=pump` یا `q=اسپرینکلر` (نتیجه‌ها بر پایهٔ «ربط» مرتب‌اند: برابریِ دقیقِ نام/کلیدواژه ⇐ شروع‌شونده ⇐ بقیه؛ مثلاً «پمپ» ⇒ ۸۴۱۳ پیش از ۸۴۰۷) | `{results:[{level: chapter|heading, code, name_fa, name_en, chapter}]}` (حداکثر ۴۰). کد (رقمِ فارسی هم) یا نامِ فارسی/انگلیسی/کلیدواژه؛ **جست‌وجوی فارسی نرمال‌شده است** (§۱۲.۲) |
 | GET/POST | `S/tariffs/` | تعرفهٔ ثبت‌شدهٔ کاربر: `hs_prefix`، `country`، `title_fa`، `customs_duty_pct`، `commercial_profit_pct`، `vat_pct`، `levies`، `source`، `last_checked`، `confidence` |
-| GET | `S/tariffs/lookup/?hs=8413.70` | بلندترین پیشوندِ ثبت‌شده: `{found:true, tariff, stale}` (`stale` = بیش از ۹۰ روز بی‌بررسی) یا `{found:false, message}` |
+| GET | `S/tariffs/lookup/?hs=8413.70[&country=IR]` | بلندترین پیشوندِ ثبت‌شده: `{found:true, tariff, stale}` (`stale` = بیش از ۹۰ روز بی‌بررسی) یا `{found:false, message}`. کدِ HS با رقمِ فارسی هم قبول است؛ `country` خالی یا `IR` یعنی تعرفهٔ ایران (ردیفِ بدونِ کشور و ردیفِ کشورِ IR هر دو دیده می‌شوند؛ ثبتِ جدید با IR به‌صورتِ «بدونِ کشور» ذخیره می‌شود) |
 
 ## ۴. پرونده (Deal)
 
@@ -78,7 +79,8 @@
 | GET | `S/deals/<id>/events/` | تاریخچه (جدیدترین اول) |
 | GET | `S/deals/<id>/generate/` | فهرستِ اسنادِ PDFِ ساخته‌شده |
 | POST | `S/deals/<id>/generate/` | `{kind: proforma|commercial_invoice|packing_list|quote, lang: fa|en|bi, valid_until?, freight?, insurance?, discount?, notes?, marks?, other_charges?:[{label_en,label_fa,amount}]}` ⇒ ۲۰۱ `{id, kind, number, lang, issued_on, valid_until, created_at, total, currency}` |
-| GET | `S/deals/<id>/generated/<gid>/pdf/` | بایت‌های PDF (`application/pdf`) از روی عکسِ لحظه‌ای |
+| GET | `S/deals/<id>/generated/<gid>/pdf/` | بایت‌های PDF (`application/pdf`) از روی عکسِ لحظه‌ای؛ اگر دادهٔ ذخیره‌شده خراب باشد ۴۰۹ `bad_snapshot` (نه ۵۰۰) |
+| DELETE | `S/deals/<id>/generated/<gid>/` | حذفِ سندِ تولیدشده (مالک/مدیر؛ در تاریخچهٔ پرونده ثبت می‌شود) ⇒ ۲۰۴ |
 
 ### وضعیت‌ها و مقدارهای مجاز
 `GET /trade/ref/enums/` همهٔ فهرست‌های مقدار برای منوها را می‌دهد (جهت، حمل، روشِ پرداخت، وضعیتِ پرونده/مرحله/سند، نوعِ طرف، غربالگری، برچسبِ کالا، نوعِ پرداخت، نوع و وضعیتِ L/C، وضعیتِ محموله، روش‌های تسویه، انواعِ انطباق، نوعِ نرخ، نوع/زبانِ سندِ ساخته‌شده، تصمیمِ بازار، معیارهای بازار با وزن، مؤلفه‌های اینکوترمز، مبناهای عوارض).

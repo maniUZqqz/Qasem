@@ -30,6 +30,8 @@ from __future__ import annotations
 
 from django.utils import timezone
 
+from apps.products.pricing import product_is_inquiry
+
 #: Prefixed so a sandbox job id cannot be mistaken for a real one — and so
 #: polling it hits the sandbox status path rather than 404ing confusingly.
 JOB_PREFIX = "sandbox-"
@@ -67,7 +69,11 @@ def sales_agent(store, product, message: str) -> dict:
     Uses their actual product and price rather than an invented one, because a
     caller needs to see where the real numbers land in the structure.
     """
-    if product is not None:
+    if product is not None and product_is_inquiry(product):
+        # قیمتِ صفرِ «استعلام قیمت» عددِ واقعی نیست؛ «۰ تومان» نمی‌گوییم
+        reply = f"سلام! «{product.name}» را داریم؛ قیمت و موجودی با استعلام است. درخواستتان را برای تیم ثبت کنم؟"
+        products = [product.pk]
+    elif product is not None:
         reply = (
             f"سلام! «{product.name}» موجود است و قیمتش "
             f"{int(product.price):,} تومان است. برایتان ثبت کنم؟"

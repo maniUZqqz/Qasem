@@ -17,7 +17,7 @@
 
 ```bash
 cd backend
-python manage.py migrate trade      # 0001_initial + 0002_seed (مرجع، HS، آموزش) + 0003_ext_market_customs (افزوده‌ها) + 0004 (فایلِ خصوصی) + 0005 (نامِ فارسیِ HS + کلیدواژه) + 0006 (عمقِ آموزش)
+python manage.py migrate trade      # 0001_initial + 0002_seed (مرجع، HS، آموزش) + 0003_ext_market_customs (افزوده‌ها) + 0004 (فایلِ خصوصی) + 0005 (نامِ فارسیِ HS + کلیدواژه) + 0006 (عمقِ آموزش) + 0007 (عمقِ ۷ درس و واژه‌نامهٔ کامل)
 python manage.py trade_seed         # دوباره‌اجراپذیر؛ فقط ردیفِ نبوده را می‌سازد
 python manage.py trade_seed --refresh   # ⚠ متنِ ردیف‌های موجود را به پیش‌فرضِ کد برمی‌گرداند (ویرایشِ ادمین را بازنویسی می‌کند)
 python manage.py test apps.trade --noinput
@@ -46,10 +46,15 @@ python manage.py test apps.trade --noinput
 | `seed_ref.py`، `seed_hs_fa.py`، `seed_learn.py` | ریختنِ مرجع، نامِ فارسیِ HS، دوره/واژه‌نامه/راهنما (idempotent؛ با `get(نامِ مدل)` روی مدلِ واقعی و مدلِ مهاجرت) |
 | `learn_mod_a.py`، `learn_mod_b.py`، `learn_mod_c.py` | متنِ ۱۳ فصل (۴۱ درس + آزمون) |
 | `learn_glossary.py`، `learn_help.py`، `learn_sources.py` | واژه‌نامه، راهنمای بافتاری، منبع‌ها و سازندهٔ «حقیقتِ متغیر» |
+| `learn_glossary_plus.py` + `learn_gloss_a/b/c.py` | تعریفِ کامل و مثالِ فارسی برای هر ۱۷۴ واژه (روی متنِ کوتاهِ `learn_glossary.py` می‌نشیند؛ `UNCERTAIN` = واژه‌های دارای «توجه:») |
+| `learn_depth.py` | عمقِ ۷ درسِ کم‌عمق (بدنه، نکته‌های کلیدی، حقیقتِ متغیرِ دارای منبع و تاریخ)؛ `learn_extra` ادغام می‌کند و مهاجرتِ ۰۰۰۷ به دیتابیسِ موجود می‌رساند |
+| `inputs.py` | اعتبارسنجیِ ورودیِ API: شناسه/سال/تاریخ/مبلغ/فهرستِ هزینه‌ها ⇒ `TradeError` فارسی (۴۰۰)؛ ویوها و `docs_pdf.make_snapshot` از همین استفاده می‌کنند |
 | `seed_data/` | `hs2022_en.json` (PDDL)، `hs_headings_fa.txt` و `hs_headings_fa2.txt` (ترجمهٔ ما؛ همهٔ سرفصل‌ها) و `hs_keywords_fa.txt` (کلیدواژهٔ جست‌وجو) — در `data/` نگذارید؛ `.gitignore` ریشه آن را نادیده می‌گیرد |
 | `management/commands/trade_seed.py` | دستورِ ریختنِ دادهٔ مرجع و آموزش |
-| `migrations/` | `0001_initial` (ساختار)، `0002_seed` (`RunPython` ⇒ `seed_all`)، `0003` (افزوده‌ها)، `0004` (فایلِ خصوصیِ سندها)، `0005` (نامِ فارسیِ HS + کلیدواژه)، `0006` (عمقِ آموزش) |
+| `migrations/` | `0001_initial` (ساختار)، `0002_seed` (`RunPython` ⇒ `seed_all`)، `0003` (افزوده‌ها)، `0004` (فایلِ خصوصیِ سندها)، `0005` (نامِ فارسیِ HS + کلیدواژه)، `0006` (عمقِ آموزش)، `0007` (عمقِ ۷ درس و واژه‌نامهٔ کامل) |
 | `tests_base.py`، `tests_api_helpers.py` | پایهٔ آزمون‌ها (فروشگاه‌ها، نقش‌ها، کلاینت، ساختِ پرونده) |
+| `tests_fuzz.py` | «هیچ ورودیِ بدی ۵۰۰ نمی‌دهد»: فازِ همهٔ مسیرها (از روی `urls.py`) + آزمونِ ایرادهای بازبینیِ دورِ ششم؛ `TRADE_FUZZ_FAST=1` سریع‌ترش می‌کند |
+| `tests_depth.py` | عمقِ ۷ درس (بیش از ۴۰۰ واژه با حقیقتِ دارای منبع) و واژه‌نامهٔ کامل (۱۷۴ تعریف و مثال)، بدونِ پاک‌شدنِ ویرایشِ ادمین |
 | `tests_fix1.py` | آزمون‌های اصلاح‌های fix1 (شناسه/کد، جست‌وجوی فارسی، فایلِ خصوصی، ورودیِ بدشکل، اعتبارسنجی، حذفِ محافظت‌شده، PDF، ادمین، عمقِ آموزش) |
 | `tests_calc.py` (۳۴)، `tests_stages.py` (۲۲)، `tests_api.py` (۲۵)، `tests_api2.py` (۲۶)، `tests_pdf.py` (۱۳)، `tests_learn.py` (۳۶)، `tests_admin.py` (۳)، `tests_rates.py` (۶) | آزمون‌ها؛ جمعاً ۱۶۵ آزمون |
 
@@ -64,8 +69,10 @@ python manage.py test apps.trade --noinput
 * **هشدارِ تازه** ⇒ `alerts.py`.
 * **گزارش/ستونِ اکسل** ⇒ `reports.py`.
 * **نمایشگاه/استعلام/اظهارنامه/هزینه/بازار** ⇒ `models_ext.py` + `serializers_ext.py` + `views_ext.py` + مسیر در `urls.py` + آزمون در `tests_ext.py`؛ راهنمای بافتاری در `learn_mod_d.py` (`HELP_D`).
-* **نمایشگاه/استعلام/اظهارنامه/هزینه/بازار** ⇒ `models_ext.py` + `serializers_ext.py` + `views_ext.py` + مسیر در `urls.py` + آزمون در `tests_ext.py`؛ راهنمای بافتاری در `learn_mod_d.py` (`HELP_D`).
 * **دسترسی** ⇒ `apps/stores/access.py` (`TRADE`) و `StoreView.store` در `views.py`.
+* **ورودیِ API (شناسه، سال، تاریخ، مبلغ)** ⇒ فقط با `inputs.parse_id/parse_year/parse_date/parse_money/clean_doc_extras`؛ هرگز `int(request…)` یا `Decimal(str(…))` خام. فیلترِ فهرست با `CrudList.filter_value` (شناسهٔ `…_id` و `year` اعتبارسنجی می‌شوند). بدنهٔ غیرِ شیء را `StoreView.store` ۴۰۰ می‌کند. هر مسیرِ تازه را در `tests_fuzz.FuzzEveryEndpointTests.bases` یک بدنهٔ معتبر بدهید.
+* **متنِ مخلوطِ فارسی/انگلیسی در PDF** ⇒ `pdfkit.shape(text, rtl)`: سندِ fa راست‌به‌چپ، سندِ en/bi با جهتِ «اولین حرفِ قوی»؛ خطِ دوزبانه را همیشه با `Page.text` بکشید.
+* **واژهٔ تازه در واژه‌نامه** ⇒ ردیفِ کوتاه در `learn_glossary.py`/`learn_extra.GLOSSARY_E` و تعریفِ کامل + مثال در `learn_gloss_*.py` (آزمونِ `tests_depth` هر کلید را می‌خواهد؛ قاعدهٔ ایرانیِ مبهم ⇒ «توجه:» بنویسید).
 * **فایلِ سندِ پرونده** ⇒ `models_core.PrivateTradeStorage` + `trade_doc_path` (مخزنِ خصوصی، نامِ uuid)؛ دانلود فقط از `views.DealDocumentDownloadView`؛ هرگز `FileField` را با `upload_to` ساده زیرِ MEDIA نگذارید.
 * **جست‌وجوی فارسی** ⇒ `textnorm.py`؛ هر `?q=` تازه را با `textnorm.filter_queryset` بنویسید نه `icontains`.
 * **ورودیِ ماشین‌حساب** ⇒ فقط با `calc.dec/dec_nonneg/dec_pct/as_dict/as_dict_list/whole_days` بخوانید و تابع را با `@calc.guarded` بپوشانید تا ورودیِ بدشکل ۴۰۰ شود نه ۵۰۰.

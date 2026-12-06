@@ -18,6 +18,7 @@ from services.ai.prompts import sales_agent as prompts
 from services.ai.ollama import OllamaMalformedOutput
 from services.ai.router import TASK_REASONING, models_for
 
+from apps.products.pricing import product_is_inquiry
 from apps.stores import agent_settings
 
 from . import stock
@@ -37,6 +38,11 @@ class SalesRulesUnmet(OllamaMalformedOutput):
 
 CATALOG_LIMIT = 12
 HISTORY_LIMIT = 10
+#: یادداشتی که به‌جای «قیمتِ ۰ و موجودیِ ۰» برای محصولِ «استعلام قیمت» (سایتِ مالک قیمت ننوشته) به مدل داده می‌شود
+INQUIRY_PRICE_NOTE = (
+    "Price and stock are NOT published on the shop's site (inquiry-priced product). Never quote a number, never say it is free, "
+    "zero or out of stock; say the price is given on inquiry (استعلام قیمت) and offer to pass the request to the team."
+)
 
 # order states the customer can still pay for
 OPEN_ORDER_STATES = [Order.Status.DRAFT, Order.Status.AWAITING_RECEIPT]
@@ -102,16 +108,19 @@ def catalog_payload(products):
     """
     payload = []
     for product in products:
+        # «استعلام قیمت»: قیمتِ صفرِ محصولی که سایتش قیمت ننوشته «۰» نیست؛ به مدل null می‌دهیم + یادداشت تا هرگز «رایگان/۰ تومان/ناموجود» نگوید
+        inquiry = product_is_inquiry(product)
         payload.append(
             {
                 "id": product.id,
                 "name": product.name,
-                "price": str(product.price),
+                "price": None if inquiry else str(product.price),
+                **({"price_note": INQUIRY_PRICE_NOTE} if inquiry else {}),
                 "currency": product.currency,
                 # What is actually sellable. The model quotes this number to
                 # the customer, and quoting the shelf count would promise
                 # items another customer is paying for right now.
-                "stock_quantity": product.available_quantity,
+                "stock_quantity": None if inquiry else product.available_quantity,
                 "stock_status": product.stock_status,
                 "short_description": product.short_description or product.description[:300],
                 "attributes": {a.key: a.value for a in product.attributes.all()},
@@ -120,7 +129,7 @@ def catalog_payload(products):
                         "id": v.id,
                         "name": v.name,
                         "stock_quantity": v.available_quantity,
-                        "price": str(v.price_override or product.price),
+                        "price": None if inquiry and not v.price_override else str(v.price_override or product.price),
                     }
                     for v in product.variants.all()
                 ],

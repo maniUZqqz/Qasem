@@ -6,20 +6,23 @@
 from __future__ import annotations
 
 import datetime as dt
-from decimal import Decimal
+import logging
+from decimal import Decimal, InvalidOperation
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.http import FileResponse, HttpResponse, QueryDict
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
+from rest_framework.exceptions import MethodNotAllowed
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.stores import access
 
-from . import alerts as alerts_mod, calc, docs_pdf, params, rates, reports, services, stages as st, textnorm
+from . import alerts as alerts_mod, calc, docs_pdf, inputs, params, rates, reports, services, stages as st, textnorm
 from .models_core import (
     AlertAck, CommitmentSettlement, ComplianceItem, CostEstimate, CurrencyCommitment, Deal, DealDocument, DealLine, DealTask, ExchangeRate,
     GeneratedDocument, LcDocument, LetterOfCredit, MarketStudy, Party, PartyNote, Payment, Shipment, ShipmentContainer, ShipmentMilestone,
@@ -32,6 +35,7 @@ from .serializers import (
 )
 
 SAFE = ("GET", "HEAD", "OPTIONS")
+log = logging.getLogger(__name__)
 
 
 def fail(message: str, code: str = "trade", http: int = 400, data: dict | None = None) -> Response:
@@ -52,20 +56,34 @@ class StoreView(APIView):
 
     parser_classes = (JSONParser, FormParser, MultiPartParser)
 
-    def store(self, request, store_id):
-        """فروشگاه را با سنجشِ دسترسیِ «trade» برمی‌گرداند (خواندن برای همهٔ اعضای مجاز، نوشتن فقط مالک/مدیر)."""
-        return access.get_store(request.user, store_id, access.TRADE, write=request.method not in SAFE)
+    def store(self, request, store_id, write: bool | None = None):
+        """فروشگاه را با سنجشِ دسترسیِ «trade» برمی‌گرداند (خواندن برای همهٔ اعضای مجاز، نوشتن فقط مالک/مدیر).
+
+        `write=None` یعنی «از روی متدِ درخواست»؛ برای کنشِ شخصیِ بی‌اثر بر داده‌ها (مثلاً «دیدم») `write=False` می‌دهند.
+        پس از سنجشِ دسترسی، در درخواست‌های نوشتن بدنه باید یک شیء (کلید و مقدار) باشد؛ فهرست/رشته/عدد ⇒ ۴۰۰ (نه ۵۰۰ از `.get` روی فهرست).
+        """
+        store = access.get_store(request.user, store_id, access.TRADE, write=(request.method not in SAFE) if write is None else write)
+        if request.method not in SAFE and not isinstance(request.data, (dict, QueryDict)):
+            raise services.TradeError("بدنهٔ درخواست باید یک شیءِ JSON (کلید و مقدار) باشد.", "bad_body")
+        return store
 
     def ctx(self, request, store) -> dict:
         """context برای سریالایزرها."""
         return {"request": request, "store": store}
 
     def handle_exception(self, exc):
-        """TradeError/StageError/CalcError ⇒ ۴۰۰ با پیامِ فارسی؛ بقیه به مدیریتِ پیش‌فرضِ DRF."""
+        """TradeError/StageError/CalcError ⇒ ۴۰۰ با پیامِ فارسی؛ بقیه به مدیریتِ پیش‌فرضِ DRF.
+
+        تورِ ایمنیِ آخر: سرریزِ عددی/تاریخ (`OverflowError`)، `InvalidOperation`ِ Decimal و `ValidationError`ِ جنگو که از ورودیِ بدشکل می‌آیند
+        هم ۴۰۰ می‌شوند (و در لاگ می‌مانند تا ریشه‌شان دیده شود)؛ مسیرهای شناخته‌شده پیش‌تر خودشان با `inputs.*` اعتبارسنجی می‌کنند.
+        """
         if isinstance(exc, services.TradeError):
             return fail(exc.message, exc.code, 400, exc.data)
         if isinstance(exc, calc.CalcError):
             return fail(str(exc), "calc", 400)
+        if isinstance(exc, (OverflowError, InvalidOperation, DjangoValidationError)):
+            log.warning("trade: ورودیِ نامعتبر ⇒ ۴۰۰ (%s)", type(exc).__name__, exc_info=exc)
+            return fail("ورودی نامعتبر یا بیش‌ازحد بزرگ است؛ مقدارها را بررسی کنید.", "bad_input", 400)
         return super().handle_exception(exc)
 
     def page(self, request, qs, ser_cls, store, default_limit: int = 100):
@@ -122,11 +140,11 @@ class AlertsView(StoreView):
 
         این کار فقط «حالتِ شخصیِ» خودِ کاربر را عوض می‌کند و چیزی از داده‌های فروشگاه را نه؛ پس برای بیننده هم مجاز است (دسترسیِ خواندن کافی است).
         """
-        store = access.get_store(request.user, store_id, access.TRADE, write=False)
-        key = str(request.data.get("key") or "")[:120]
+        store = self.store(request, store_id, write=False)
+        key = inputs.parse_text(request.data.get("key"), "کلیدِ هشدار", 120)
         if not key:
             return fail("کلیدِ هشدار لازم است.", "no_key")
-        until = request.data.get("until") or None
+        until = inputs.parse_date(request.data.get("until"), "تاریخِ «تا»")
         AlertAck.objects.update_or_create(store=store, user=request.user, key=key, defaults={"until": until})
         return Response({"ok": True})
 
@@ -146,6 +164,17 @@ class CrudList(StoreView):
         """مجموعهٔ پایه (پیش‌فرض: همهٔ ردیف‌های فروشگاه)."""
         return self.model.objects.filter(store=store)
 
+    @staticmethod
+    def filter_value(param: str, lookup: str, value: str):
+        """مقدارِ یک فیلترِ فهرست را بر پایهٔ نوعِ ستون آماده می‌کند: شناسه (`…_id`) و سال باید عددِ معقول باشند (غیرعددی/بسیار بزرگ ⇒ ۴۰۰ با پیامِ فارسی، نه ۵۰۰)؛ بقیه رشته‌اند."""
+        if lookup.endswith("_id"):
+            return inputs.parse_id(value, f"فیلترِ {param}")
+        if lookup == "year":
+            return inputs.parse_year(value, f"فیلترِ {param}")
+        if lookup.startswith("hs_code"):  # «۳۹۰۱» و «3901.2» ⇐ رقم‌های لاتین (وگرنه پیشوندِ فارسی هیچ‌وقت نمی‌خواند)؛ بی‌رقم ⇒ همان متنِ پاک‌شده
+            return services.hs_digits(value) or str(value).replace("\x00", "")[:100]
+        return str(value).replace("\x00", "")[:100]
+
     def get(self, request, store_id, **kw):
         """فهرست با فیلتر (طبقِ `filters`)، جست‌وجوی `?q=` در `search` و صفحه‌بندی."""
         store = self.store(request, store_id)
@@ -153,7 +182,7 @@ class CrudList(StoreView):
         for param, lookup in self.filters.items():
             v = request.query_params.get(param)
             if v not in (None, ""):
-                qs = qs.filter(**{lookup: v})
+                qs = qs.filter(**{lookup: self.filter_value(param, lookup, v)})
         q = (request.query_params.get("q") or "").strip()
         if q and self.search:
             qs = textnorm.filter_queryset(qs, self.search, q)  # جست‌وجوی فارسیِ نرمال‌شده (ی/ک عربی، کسره، ZWNJ ...)
@@ -284,7 +313,7 @@ class PartyScreeningView(StoreView):
         store = self.store(request, store_id)
         party = get_object_or_404(Party, pk=pk, store=store)
         sv = request.data.get("status")
-        if sv not in dict(Party.SCREENING):
+        if not isinstance(sv, str) or sv not in dict(Party.SCREENING):  # فهرست/دیکشنری قابلِ هش نیست ⇒ پیش‌تر ۵۰۰
             return fail("وضعیتِ غربالگری نامعتبر است.", "bad_status")
         party.screening_status, party.screening_note, party.screened_at = sv, str(request.data.get("note") or "")[:300], timezone.localdate()
         if sv == "blocked":
@@ -395,7 +424,7 @@ class DealLinesView(StoreView):
         data = request.data.copy() if hasattr(request.data, "copy") else dict(request.data)
         prod = None
         if data.get("product"):
-            prod = TradeProduct.objects.filter(pk=data.get("product"), store=store).first()
+            prod = TradeProduct.objects.filter(pk=inputs.parse_id(data.get("product"), "کالا"), store=store).first()
             if prod is None:
                 return fail("کالا از این فروشگاه نیست.", "bad_product")
         ser = DealLineSer(data=data)
@@ -413,7 +442,7 @@ class DealLinesView(StoreView):
             if not v.get("unit_price") and prod.list_price is not None:
                 extra["unit_price"] = prod.list_price
             if prod.pack_qty and prod.pack_qty > 0 and not v.get("packages"):
-                extra["packages"] = int((qty / prod.pack_qty).to_integral_value(rounding="ROUND_CEILING"))
+                extra["packages"] = min(int((qty / prod.pack_qty).to_integral_value(rounding="ROUND_CEILING")), inputs.MAX_ID)
         line = ser.save(deal=deal, order=deal.lines.count() + 1, **extra)
         services.recalc_totals(deal)
         services.refresh_plan(deal, request.user)
@@ -634,8 +663,10 @@ class ComplianceView(StoreView):
         ser.is_valid(raise_exception=True)
         return Response(ComplianceSer(ser.save(deal=deal)).data, status=201)
 
-    def patch(self, request, store_id, pk, cid):
-        """ویرایش (وضعیت، شماره، اعتبار)."""
+    def patch(self, request, store_id, pk, cid=None):
+        """ویرایش (وضعیت، شماره، اعتبار)؛ بدونِ `<cid>` در مسیر ⇒ ۴۰۵."""
+        if cid is None:
+            raise MethodNotAllowed("PATCH")
         store = self.store(request, store_id)
         deal = get_deal(store, pk)
         c = get_object_or_404(ComplianceItem, pk=cid, deal=deal)
@@ -647,8 +678,10 @@ class ComplianceView(StoreView):
             services.log(deal, request.user, "compliance", f"انطباق «{c.title[:80]}»: {c.get_status_display()}", item=c.pk)
         return Response(ComplianceSer(c).data)
 
-    def delete(self, request, store_id, pk, cid):
-        """حذف."""
+    def delete(self, request, store_id, pk, cid=None):
+        """حذف؛ بدونِ `<cid>` در مسیر ⇒ ۴۰۵."""
+        if cid is None:
+            raise MethodNotAllowed("DELETE")
         store = self.store(request, store_id)
         get_object_or_404(ComplianceItem, pk=cid, deal=get_deal(store, pk)).delete()
         return Response(status=204)
@@ -673,16 +706,14 @@ class GenerateDocView(StoreView):
 
     @transaction.atomic
     def post(self, request, store_id, pk):
-        """سند می‌سازد و شماره می‌دهد. بدنه: {kind, lang?='bi', valid_until?, freight?, insurance?, discount?, notes?, marks?, other_charges?}."""
+        """سند می‌سازد و شماره می‌دهد. بدنه: {kind, lang?='bi', valid_until?, freight?, insurance?, discount?, notes?, marks?, other_charges?}.
+
+        ورودیِ نامعتبر همیشه ۴۰۰ با پیامِ فارسی است (نگاه کنید به `inputs.clean_doc_extras`)، نه ۵۰۰ و نه ذخیرهٔ عکسِ لحظه‌ایِ خراب."""
         store = self.store(request, store_id)
         deal = get_deal(store, pk)
         d = request.data
-        extras = {k: d.get(k) for k in ("valid_until", "freight", "insurance", "discount", "notes", "marks", "other_charges") if d.get(k) not in (None, "")}
-        if extras.get("valid_until"):
-            try:
-                extras["valid_until"] = dt.date.fromisoformat(str(extras["valid_until"]))
-            except ValueError:
-                return fail("تاریخِ اعتبار باید به شکلِ YYYY-MM-DD باشد.", "bad_date")
+        # اعتبارسنجیِ ورودی (مبلغ با ارقامِ فارسی/جداکنندهٔ هزارگان، NaN/1e400/منفی/غیرعدد ⇒ ۴۰۰ با پیامِ فارسی؛ other_charges باید فهرستِ شیء باشد)
+        extras = inputs.clean_doc_extras({k: d.get(k) for k in ("valid_until", "freight", "insurance", "discount", "notes", "marks", "other_charges")})
         snap = docs_pdf.make_snapshot(deal, str(d.get("kind") or ""), str(d.get("lang") or (deal.party.preferred_lang if deal.party_id else "") or "bi"), extras)
         number = services.next_doc_number(store, snap["kind"])
         g = GeneratedDocument.objects.create(deal=deal, kind=snap["kind"], number=number, lang=snap["lang"], issued_on=dt.date.today(),
@@ -698,10 +729,29 @@ class GeneratedPdfView(StoreView):
         """فایلِ PDF با نامِ شمارهٔ سند."""
         store = self.store(request, store_id)
         g = get_object_or_404(GeneratedDocument, pk=gid, deal=get_deal(store, pk))
-        pdf, _ = docs_pdf.render_pdf(g.snapshot)
+        try:
+            pdf, _ = docs_pdf.render_pdf(g.snapshot)
+        except (ArithmeticError, ValueError, KeyError, TypeError, AttributeError):
+            # عکسِ لحظه‌ایِ خراب (مثلاً از نسخه‌های پیش از اعتبارسنجیِ ورودی): ۴۰۹ با راهنما، نه ۵۰۰؛ با DELETE همین سند پاک می‌شود
+            log.warning("trade: عکسِ لحظه‌ایِ سندِ %s قابلِ چاپ نیست", g.pk, exc_info=True)
+            return fail("این سند قابلِ چاپ نیست (دادهٔ ذخیره‌شده خراب است)؛ آن را حذف کنید و دوباره بسازید.", "bad_snapshot", 409)
         r = HttpResponse(pdf, content_type="application/pdf")
         r["Content-Disposition"] = f'inline; filename="{g.number}.pdf"'
         return r
+
+
+class GeneratedDocView(StoreView):
+    """DELETE `deals/<pk>/generated/<gid>/`: حذفِ یک سندِ تولیدشده (مثلاً سندِ اشتباه یا خراب)؛ فقط مالک/مدیر. در تاریخچهٔ پرونده ثبت می‌شود."""
+
+    def delete(self, request, store_id, pk, gid):
+        """سند را حذف می‌کند (۲۰۴) و رویدادِ «doc_deleted» می‌نویسد؛ شماره‌ای که داده شده دوباره استفاده نمی‌شود."""
+        store = self.store(request, store_id)
+        deal = get_deal(store, pk)
+        g = get_object_or_404(GeneratedDocument, pk=gid, deal=deal)
+        number = g.number
+        g.delete()
+        services.log(deal, request.user, "doc_deleted", f"سندِ شمارهٔ {number} حذف شد.")
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 # ------------------------------------------------------------------ محموله
@@ -776,8 +826,10 @@ class ContainersView(StoreView):
         ser.is_valid(raise_exception=True)
         return Response(ContainerSer(ser.save(shipment=sh)).data, status=201)
 
-    def delete(self, request, store_id, pk, cid):
-        """حذفِ کانتینر."""
+    def delete(self, request, store_id, pk, cid=None):
+        """حذفِ کانتینر؛ بدونِ `<cid>` در مسیر ⇒ ۴۰۵."""
+        if cid is None:
+            raise MethodNotAllowed("DELETE")
         store = self.store(request, store_id)
         get_object_or_404(ShipmentContainer, pk=cid, shipment__pk=pk, shipment__store=store).delete()
         return Response(status=204)
@@ -816,12 +868,11 @@ class PaymentPaidView(StoreView):
         p = get_object_or_404(Payment, pk=pk, store=store)
         d = request.data
         p.status = "paid"
-        try:
-            p.paid_on = dt.date.fromisoformat(str(d.get("paid_on"))) if d.get("paid_on") else timezone.localdate()
-        except ValueError:
-            return fail("تاریخ باید YYYY-MM-DD باشد.", "bad_date")
+        p.paid_on = inputs.parse_date(d.get("paid_on"), "تاریخِ پرداخت") or timezone.localdate()
         if d.get("rate_irr"):
-            p.rate_irr = calc.dec(d.get("rate_irr"), None, "نرخ")
+            p.rate_irr = inputs.parse_money(d.get("rate_irr"), "نرخ", hi=Decimal("1e14"))
+            if not p.rate_irr:
+                return fail("نرخ باید بزرگ‌تر از صفر باشد.", "bad_number")
         if d.get("reference"):
             p.reference = str(d["reference"])[:80]
         p.save()
@@ -889,16 +940,20 @@ class LcDocumentsView(StoreView):
         ser.is_valid(raise_exception=True)
         return Response(LcDocSer(ser.save(lc=lc)).data, status=201)
 
-    def patch(self, request, store_id, pk, lid):
-        """ویرایش (وضعیت، مغایرت)."""
+    def patch(self, request, store_id, pk, lid=None):
+        """ویرایش (وضعیت، مغایرت)؛ بدونِ `<lid>` در مسیر ⇒ ۴۰۵."""
+        if lid is None:
+            raise MethodNotAllowed("PATCH")
         store = self.store(request, store_id)
         d = get_object_or_404(LcDocument, pk=lid, lc__deal=get_deal(store, pk))
         ser = LcDocSer(d, data=request.data, partial=True)
         ser.is_valid(raise_exception=True)
         return Response(LcDocSer(ser.save()).data)
 
-    def delete(self, request, store_id, pk, lid):
-        """حذف."""
+    def delete(self, request, store_id, pk, lid=None):
+        """حذف؛ بدونِ `<lid>` در مسیر ⇒ ۴۰۵."""
+        if lid is None:
+            raise MethodNotAllowed("DELETE")
         store = self.store(request, store_id)
         get_object_or_404(LcDocument, pk=lid, lc__deal=get_deal(store, pk)).delete()
         return Response(status=204)
@@ -922,7 +977,7 @@ class CommitmentsView(CrudList):
         store = self.store(request, store_id)
         qs = self.queryset(store, request)
         if request.query_params.get("deal"):
-            qs = qs.filter(deal_id=request.query_params["deal"])
+            qs = qs.filter(deal_id=inputs.parse_id(request.query_params["deal"], "فیلترِ deal"))
         rows = list(qs.order_by("due_on", "-id"))
         if request.query_params.get("open"):
             rows = [c for c in rows if c.state() != "settled"]
@@ -1026,12 +1081,14 @@ class TariffView(CrudDetail):
 
 
 class TariffLookupView(StoreView):
-    """GET `tariffs/lookup/?hs=8413.70`: بلندترین پیشوندِ ثبت‌شده برای کدِ HS (یا `found: false`) + هشدارِ کهنگی."""
+    """GET `tariffs/lookup/?hs=8413.70[&country=IR]`: بلندترین پیشوندِ ثبت‌شده برای کدِ HS (یا `found: false`) + هشدارِ کهنگی.
+
+    کدِ HS با رقمِ فارسی هم قبول است؛ `country` خالی یا IR یعنی تعرفهٔ ایران (ردیف‌های بدونِ کشور و ردیف‌های کشورِ IR هر دو دیده می‌شوند)."""
 
     def get(self, request, store_id):
         """ردیفِ تعرفه یا یادآوری که نرخی ثبت نشده."""
         store = self.store(request, store_id)
-        t = services.lookup_tariff(store, request.query_params.get("hs", ""))
+        t = services.lookup_tariff(store, request.query_params.get("hs", ""), request.query_params.get("country") or None)
         if t is None:
             return Response({"found": False, "message": "برای این کدِ HS نرخی ثبت نشده؛ نرخِ جاری را از تعرفهٔ گمرک بگیرید و ثبت کنید."})
         stale = t.last_checked is None or (timezone.localdate() - t.last_checked).days > 90
@@ -1207,7 +1264,10 @@ class ReportView(StoreView):
         elif name == "shipments":
             data = {"results": reports.upcoming_shipments(store, _int(request.query_params.get("days"), 45, 1, 365))}
         elif name == "party":
-            data = reports.party_history(store, _int(request.query_params.get("id"), 0))
+            raw_id = request.query_params.get("id")  # بدونِ `?id=` ⇒ ۴۰۴ «طرف پیدا نشد»؛ غیرعددی/بسیار بزرگ ⇒ ۴۰۰
+            data = reports.party_history(store, 0 if raw_id in (None, "") else inputs.parse_id(raw_id, "id"))
+            if not data:
+                return fail("طرف پیدا نشد.", "not_found", 404)
         else:
             from .views_ext import ext_report
 

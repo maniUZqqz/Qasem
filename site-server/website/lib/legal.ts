@@ -34,7 +34,7 @@ const fa: LegalDoc[] = [
     slug: "privacy-policy",
     title: "سیاست حریم خصوصی",
     description: "چه داده‌ای جمع می‌کنیم، کجا پردازش می‌شود و چه کسی به آن دسترسی دارد.",
-    updated: UPDATED,
+    updated: "۱۴۰۵/۰۹/۱۴",
     sections: [
       {
         heading: "چه داده‌ای جمع می‌کنیم",
@@ -61,8 +61,12 @@ const fa: LegalDoc[] = [
         body: [
           "برای اینکه بدانیم کدام صفحه‌ها کار می‌کنند، بازدید صفحه و کلیک روی دکمه‌ها را ثبت می‌کنیم.",
           "این آمار روی سرور خودمان می‌ماند — نه گوگل آنالیتیکس و نه هیچ سرویس شخص ثالثی.",
-          "چیزی که ذخیره می‌شود: نشانی صفحه، زبان، و یک شناسه‌ی تصادفیِ مخصوص همین بازدید که با بستن تب از بین می‌رود.",
-          "چیزی که ذخیره نمی‌شود: کوکی ردیابی، اثر انگشت مرورگر، و هیچ چیزی که شما را بین بازدیدهای مختلف بشناسد.",
+          "چیزی که ثبت می‌شود: نشانی صفحه و زبان؛ صفحه‌ای که شما را آورده (منبع بازدید و پارامترهای UTM)؛ کلیک و میزان اسکرول؛ سرعت بارگذاری و خطاهای صفحه؛ نوع دستگاه و مرورگر؛ و محل تقریبی شما (کشور و شهر) که از نشانی IP برآورد می‌شود. خودِ IP نگه داشته نمی‌شود؛ فقط یک درهمِ نمک‌دار (هش) و پیشوند شبکه (/24) ذخیره می‌شود.",
+          "برای دنبال‌کردنِ صفحه‌هایی که در همین بازدید می‌بینید، یک شناسه‌ی تصادفیِ کوتاه‌عمر در حافظهٔ نشستِ مرورگر (sessionStorage، کلید upmarket.sid) نگه داشته می‌شود؛ این یکی با بستنِ تب پاک می‌شود.",
+          "برای اینکه بدانیم یک بازدیدکننده چند بار برمی‌گردد، یک شناسه‌ی تصادفی در مرورگر شما ذخیره می‌شود: کوکی nmi_v (با کوکی خواندنیِ همراهش nmi_vj و یک نسخه در localStorage به نام nmi_vid) تا حدود دو سال، و کوکی نشست nmi_s که پس از ۳۰ دقیقه بی‌فعالیتی تمام می‌شود. این شناسه با پاک‌کردن کوکی‌ها و حافظه‌ی مرورگر از بین می‌رود.",
+          "اگر وارد حساب خود شده باشید، بازدیدها به همان حساب وصل می‌شود تا مسیر ثبت‌نام و پرداخت قابل پیگیری باشد؛ اگر وارد نشده باشید، شناسه به نام، ایمیل یا تلفن شما وصل نیست.",
+          "این شناسه فقط روی همین سایت و سرورهای ما کار می‌کند؛ برای دنبال‌کردن شما در سایت‌های دیگر یا فروش به تبلیغ‌دهندگان استفاده نمی‌شود.",
+          "نگه‌داری: رویدادهای خام حدود ۹۰ روز و خلاصه‌ی نشست‌ها تا حدود دو سال. ضبط نشست (بازپخش) پیش‌فرض خاموش است و فقط اگر مدیر سایت روشنش کند کار می‌کند؛ در آن حالت ورودی‌های فرم و رمزها پوشانده می‌شوند و ضبط‌ها ۱۴ روز می‌مانند.",
         ],
       },
       {
@@ -184,20 +188,24 @@ const fa: LegalDoc[] = [
     slug: "cookie-policy",
     title: "سیاست کوکی‌ها",
     description: "چه چیزی در مرورگر شما ذخیره می‌شود و چرا.",
-    updated: UPDATED,
+    updated: "۱۴۰۵/۰۹/۱۴",
     sections: [
       {
         heading: "چه چیزی ذخیره می‌کنیم",
         body: [
           "انتخاب تم روشن یا تیره، تا دفعه‌ی بعد همان‌طور بماند.",
           "توکن ورود، تا با هر بار رفرش دوباره وارد نشوید.",
-          "یک شناسه‌ی تصادفی برای همین بازدید، تا بفهمیم کدام صفحه‌ها به ثبت‌نام می‌رسند. این شناسه کوکی نیست، با بستن تب پاک می‌شود، و به هویت شما وصل نیست.",
+          "حافظهٔ نشست (sessionStorage، نه کوکی) با کلید upmarket.sid: شناسه‌ی تصادفیِ همین بازدید برای دنبال‌کردنِ مسیرِ صفحه‌ها؛ با بستنِ تب پاک می‌شود.",
+          "کوکی nmi_v: یک شناسه‌ی تصادفی برای شناختن بازدیدکننده‌ی برگشتی، تا بفهمیم کدام صفحه‌ها و کمپین‌ها به ثبت‌نام می‌رسند. حدود دو سال می‌ماند. همراهش کوکی خواندنی nmi_vj و یک نسخه در localStorage (nmi_vid) هست تا اگر یکی پاک شد، شناسه از دست نرود.",
+          "کوکی nmi_s: شناسه‌ی نشست؛ پس از ۳۰ دقیقه بی‌فعالیتی تمام می‌شود. کوکی nmi_cl: به‌خاطر سپردنِ کمپینی که شما را آورده (در صورت وجود).",
+          "این‌ها کوکی‌های خودِ ما هستند و فقط روی همین سایت و سرورهای ما کار می‌کنند. به نام یا ایمیل شما وصل نیستند، مگر وارد حساب خود شده باشید؛ آن‌وقت بازدیدها به همان حساب وصل می‌شود.",
         ],
       },
       {
         heading: "چه چیزی ذخیره نمی‌کنیم",
         body: [
-          "کوکی تبلیغاتی شخص ثالث برای ردیابی شما در سایت‌های دیگر نمی‌گذاریم.",
+          "کوکی تبلیغاتی شخص ثالث برای ردیابی شما در سایت‌های دیگر نمی‌گذاریم و شناسه را به کسی نمی‌فروشیم.",
+          "رمز عبور و متنِ فیلدهای فرم در آمار ثبت نمی‌شود.",
         ],
       },
       {
@@ -250,7 +258,7 @@ const en: LegalDoc[] = [
     slug: "privacy-policy",
     title: "Privacy policy",
     description: "What we collect, where it is processed, and who can reach it.",
-    updated: "2026-09-12",
+    updated: "2026-12-05",
     sections: [
       {
         heading: "What we collect",
@@ -275,8 +283,12 @@ const en: LegalDoc[] = [
         body: [
           "To know which pages actually work, we record page views and clicks on buttons.",
           "These statistics stay on our own servers — not Google Analytics, and no third-party service.",
-          "What is stored: the page address, the language, and a random id for this visit that disappears when you close the tab.",
-          "What is not stored: tracking cookies, browser fingerprints, or anything that recognises you between visits.",
+          "What is recorded: the page address and language; the page that sent you (referrer and UTM parameters); clicks and scroll depth; page speed and page errors; device and browser type; and your approximate location (country and city) estimated from the IP address. The IP address itself is not kept — only a salted hash and the network prefix (/24).",
+          "To follow the pages of one visit, a short-lived random id is kept in the browser's session storage (sessionStorage, key upmarket.sid); this one disappears when you close the tab.",
+          "To tell how often a visitor comes back, a random id is stored in your browser: the nmi_v cookie (plus a readable twin cookie nmi_vj and a copy in localStorage named nmi_vid) for about two years, and the nmi_s session cookie that ends after 30 minutes of inactivity. Clearing your cookies and browser storage removes the id.",
+          "If you are signed in, visits are linked to that account so the path to signup and payment can be followed; if you are not signed in, the id is not tied to your name, email or phone.",
+          "The id only works on this site and our own servers; it is not used to follow you on other sites or sold to advertisers.",
+          "Retention: raw events about 90 days and session summaries about two years. Session recording (replay) is off by default and only runs if the site administrator turns it on; then form inputs and passwords are masked and recordings are kept for 14 days.",
         ],
       },
       {
@@ -398,20 +410,24 @@ const en: LegalDoc[] = [
     slug: "cookie-policy",
     title: "Cookie policy",
     description: "What gets stored in your browser, and why.",
-    updated: "2026-09-12",
+    updated: "2026-12-05",
     sections: [
       {
         heading: "What we store",
         body: [
           "Your light or dark theme choice, so it is still there next time.",
           "Your login token, so a refresh does not sign you out.",
-          "A random id for this visit, so we can see which pages lead to signups. It is not a cookie, it is gone when you close the tab, and it is not tied to your identity.",
+          "Session storage (sessionStorage, not a cookie), key upmarket.sid: a random id for this visit, to follow the path through the pages; it disappears when you close the tab.",
+          "The nmi_v cookie: a random id that recognises a returning visitor, so we can see which pages and campaigns lead to signups. It lasts about two years. A readable twin cookie (nmi_vj) and a localStorage copy (nmi_vid) keep the id if one of them is cleared.",
+          "The nmi_s cookie: the session id, which ends after 30 minutes of inactivity. The nmi_cl cookie: remembers the campaign that brought you, when there is one.",
+          "These are our own cookies and only work on this site and our own servers. They are not tied to your name or email unless you are signed in, in which case visits are linked to that account.",
         ],
       },
       {
         heading: "What we do not store",
         body: [
-          "No third-party advertising cookies that follow you around other sites.",
+          "No third-party advertising cookies that follow you around other sites, and the id is never sold.",
+          "Passwords and the text of form fields are not recorded in the statistics.",
         ],
       },
       {

@@ -44,6 +44,7 @@ urlpatterns = [
     path(P + "deals/<int:pk>/events/", v.DealEventsView.as_view(), name="trade-deal-events"),
     path(P + "deals/<int:pk>/generate/", v.GenerateDocView.as_view(), name="trade-deal-generate"),
     path(P + "deals/<int:pk>/generated/<int:gid>/pdf/", v.GeneratedPdfView.as_view(), name="trade-deal-generated-pdf"),
+    path(P + "deals/<int:pk>/generated/<int:gid>/", v.GeneratedDocView.as_view(), name="trade-deal-generated"),
     path(P + "deals/<int:pk>/shipments/", v.DealShipmentsView.as_view(), name="trade-deal-shipments"),
     path(P + "deals/<int:pk>/lc/", v.DealLcView.as_view(), name="trade-deal-lc"),
     path(P + "deals/<int:pk>/lc/documents/", v.LcDocumentsView.as_view(), name="trade-deal-lc-documents"),

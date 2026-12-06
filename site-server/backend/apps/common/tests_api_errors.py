@@ -40,3 +40,41 @@ class MissingAssetApiTests(TestCase):
         self.assertEqual(r.data["detail"], api_errors.NOT_FOUND_FA)
         self.assertEqual(r.data["error"]["code"], "not_found")
         self.assertNotIn("matches the given query", str(r.data))
+
+
+class IntOverflowTests(TestCase):
+    """عددِ صحیحِ بسیار بزرگ در ورودیِ API ۴۰۰ فارسی است، نه ۵۰۰ (دورِ ششم: ``/jobs/?store=99999999999999999999`` پیش‌تر OverflowError می‌داد)."""
+
+    def test_handler_maps_only_the_sql_int_overflow(self):
+        """``OverflowError`` ِ «too large» ⇒ ۴۰۰ با کدِ number_too_big؛ OverflowError ِ بی‌ربط و استثناهای دیگر دست‌نخورده می‌مانند (None ⇒ ۵۰۰)."""
+        r = api_errors.exception_handler(OverflowError("Python int too large to convert to SQLite INTEGER"), {})
+        self.assertEqual((r.status_code, r.data["error"]["code"]), (400, "number_too_big"))
+        self.assertEqual(r.data["detail"], api_errors.NUMBER_TOO_BIG_FA)
+        self.assertIsNone(api_errors.exception_handler(OverflowError("math range error"), {}))
+        self.assertIsNone(api_errors.exception_handler(RuntimeError("boom"), {}))
+        self.assertFalse(api_errors._is_int_overflow(ValueError("too large")))
+
+    def test_jobs_list_with_huge_store_or_script_id_is_not_a_500(self):
+        """فهرستِ کارها با ``?store=`` و ``?product_id=`` ِ بزرگ: ۴۰۰ یا فهرستِ خالی؛ هرگز ۵۰۰ و هرگز کارِ فروشگاهِ دیگر."""
+        owner = User.objects.create_user("ovf-owner", password="x")
+        api = APIClient()
+        api.raise_request_exception = False
+        api.force_authenticate(owner)
+        for q in ("store=99999999999999999999", "store=" + "9" * 400, "product_id=99999999999999999999", "script_id=" + "9" * 30, "store=abc", "store=1e5"):
+            r = api.get(f"/api/v1/jobs/?{q}")
+            self.assertIn(r.status_code, (200, 400), (q, r.status_code))
+            if r.status_code == 400:
+                self.assertEqual(r.json()["error"]["code"], "number_too_big", q)
+
+    def test_site_import_with_huge_store_id_is_not_a_500(self):
+        """``POST /site-import/`` با ``store_id`` ِ بسیار بزرگ ⇒ ۴۰۴ یا ۴۰۰ (نه ۵۰۰)؛ هیچ ورودی ساخته نمی‌شود."""
+        from apps.site_import.models import SiteImport
+
+        owner = User.objects.create_user("ovf-import", password="x")
+        api = APIClient()
+        api.raise_request_exception = False
+        api.force_authenticate(owner)
+        for sid in ("99999999999999999999", 10 ** 30, "9" * 500, -5, "abc", [1]):
+            r = api.post("/api/v1/site-import/", {"url": "https://example.com/", "store_id": sid}, format="json")
+            self.assertIn(r.status_code, (400, 404), (sid, r.status_code))
+        self.assertEqual(SiteImport.objects.count(), 0)

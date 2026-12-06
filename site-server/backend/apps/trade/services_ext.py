@@ -195,7 +195,7 @@ def market_intel(store, hs: str = "", country_iso2: str = "") -> dict:
     `flows`: برای هر (کشور، HS، جریان) مقدارِ هر سال و رشدِ سالِ آخر نسبت به سالِ پیش (درصد).
     `prices`: برای هر (HS، کشور، ارز) تعداد، کمترین/میانگین/بیشترین و آخرین قیمت. هیچ‌چیز به ارزِ دیگر تبدیل نمی‌شود.
     """
-    hs = "".join(ch for ch in (hs or "") if ch.isdigit())
+    hs = services.hs_digits(hs)  # «۳۹۰۱» و «3901» یکی‌اند
     fq = TradeFlow.objects.filter(store=store).select_related("country", "partner")
     pq = PriceObservation.objects.filter(store=store).select_related("country", "currency")
     if hs:

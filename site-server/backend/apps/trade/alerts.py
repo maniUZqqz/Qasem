@@ -17,6 +17,22 @@ from .models_core import (
 from .models_ext import Rfq, TradeFair
 
 LEVELS = {"danger": 0, "warn": 1, "info": 2}
+#: سقفِ «هشدار چند روز زودتر» (۱۰ سال). مقدارِ بزرگ‌تر در دیتابیس (از نسخه‌های پیش از اعتبارسنجی) به همین سقف بریده می‌شود تا `date + timedelta` سرریز نکند
+MAX_AHEAD_DAYS = 3650
+DEFAULT_AHEAD_DAYS = 7
+
+
+def ahead_days(settings_obj) -> int:
+    """«هشدار چند روز زودتر» را از تنظیماتِ فروشگاه می‌خواند و در بازهٔ [۰، MAX_AHEAD_DAYS] نگه می‌دارد.
+
+    مقدارِ خالی/خراب/منفی ⇒ پیش‌فرض (۷ روز)؛ مقدارِ بسیار بزرگِ ذخیره‌شده ⇒ سقف. «۰» معتبر است (فقط گذشته‌ها هشدار می‌شوند). هرگز استثنا نمی‌دهد.
+    """
+    raw = getattr(settings_obj, "alert_days_ahead", None)
+    try:
+        n = int(raw)
+    except (TypeError, ValueError, OverflowError):
+        return DEFAULT_AHEAD_DAYS
+    return DEFAULT_AHEAD_DAYS if n < 0 else min(n, MAX_AHEAD_DAYS)
 
 
 def _a(key, level, kind, title, detail="", due_on=None, deal=None, **link) -> dict:
@@ -56,7 +72,7 @@ def compute_alerts(store, user=None, today: dt.date | None = None) -> list[dict]
     """همهٔ هشدارهای فعالِ فروشگاه، مرتب‌شده بر پایهٔ سطح و سررسید. اگر `user` داده شود، هشدارهای «دیدم»شده حذف می‌شوند."""
     today = today or timezone.localdate()
     s = params.peek_settings(store)  # فقط خواندن: GET روی داشبورد/هشدار نباید ردیفِ تنظیمات بسازد
-    ahead = int(s.alert_days_ahead or 7)
+    ahead = ahead_days(s)  # بریده‌شده در [۰، ۳۶۵۰]؛ مقدارِ سرریزکنندهٔ ذخیره‌شده ۵۰۰ نمی‌سازد
     out: list[dict] = []
     open_deals = Deal.objects.filter(store=store, status="open")
 

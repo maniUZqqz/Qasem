@@ -13,7 +13,7 @@ from decimal import Decimal
 
 from apps.common.fatext import fa_digits
 
-from . import params, services
+from . import inputs, params, services
 from .calc import jsonable, money
 from .pdfkit import Pdf
 
@@ -68,7 +68,9 @@ def make_snapshot(deal, kind: str, lang: str = "bi", extras: dict | None = None,
     """عکسِ لحظه‌ای از پرونده برای یک نوع سند (JSON‌پذیر).
 
     ورودی: deal، kind (از KINDS)، lang (fa|en|bi)، extras (valid_until، freight، insurance، discount، notes، marks، other_charges[{label_en,label_fa,amount}]).
-    خطا: TradeError اگر سطرِ کالا یا ارز نبود.
+    `extras` با `inputs.clean_doc_extras` اعتبارسنجی می‌شود: رقم‌های فارسی و جداکنندهٔ هزارگان («۱٬۲۰۰») قبول، و غیرعدد، NaN، `1e400`، منفی و
+    مبلغِ بیش از ۱۰¹⁵ رد می‌شود. تخفیفِ بیشتر از جمعِ کالا و هزینه‌ها (جمعِ منفی) هم رد می‌شود.
+    خطا: TradeError (۴۰۰) اگر سطرِ کالا یا ارز نبود یا ورودی نامعتبر بود.
     """
     if kind not in KINDS:
         raise services.TradeError("نوعِ سندِ نامعتبر است.", "bad_kind")
@@ -79,14 +81,14 @@ def make_snapshot(deal, kind: str, lang: str = "bi", extras: dict | None = None,
         raise services.TradeError("برای ساختنِ سند دست‌کم یک سطرِ کالا در پرونده لازم است.", "no_lines")
     if kind != "packing_list" and deal.currency_id is None:
         raise services.TradeError("ارزِ پرونده را مشخص کنید.", "no_currency")
-    extras = extras or {}
+    extras = inputs.clean_doc_extras(extras)
     s = params.get_settings(deal.store)
     us, other = _us(s, deal.store), _party(deal.party)
     seller, buyer = (us, other) if deal.direction == "export" else (other, us)
     issued = issued_on or dt.date.today()
     valid = extras.get("valid_until")
     if kind in ("proforma", "quote") and not valid:
-        valid = issued + dt.timedelta(days=deal.validity_days)
+        valid = issued + dt.timedelta(days=min(max(int(deal.validity_days or 0), 0), inputs.DAYS_MAX))
     out_lines = []
     for i, l in enumerate(lines, 1):
         out_lines.append({
@@ -97,12 +99,14 @@ def make_snapshot(deal, kind: str, lang: str = "bi", extras: dict | None = None,
     charges = []
     for key in ("freight", "insurance"):
         if extras.get(key):
-            charges.append({"label_en": L[key][0], "label_fa": L[key][1], "amount": Decimal(str(extras[key]))})
+            charges.append({"label_en": L[key][0], "label_fa": L[key][1], "amount": extras[key]})
     for c in extras.get("other_charges") or []:
-        charges.append({"label_en": c.get("label_en", ""), "label_fa": c.get("label_fa", ""), "amount": Decimal(str(c.get("amount", 0)))})
-    discount = Decimal(str(extras["discount"])) if extras.get("discount") else Decimal("0")
+        charges.append({"label_en": c["label_en"], "label_fa": c["label_fa"], "amount": c["amount"]})
+    discount = extras.get("discount") or Decimal("0")
     goods = sum((x["amount"] for x in out_lines), Decimal("0"))
     total = goods + sum((c["amount"] for c in charges), Decimal("0")) - discount
+    if total < 0:
+        raise services.TradeError("تخفیف از جمعِ کالا و هزینه‌ها بیشتر است؛ جمعِ سند منفی می‌شود.", "bad_discount")
     snap = {
         "kind": kind, "lang": lang, "rfq": bool(kind == "quote" and deal.direction == "import"), "deal_number": deal.number, "direction": deal.direction,
         "issued_on": issued, "valid_until": valid, "seller": seller, "buyer": buyer, "lines": out_lines, "charges": charges, "discount": discount,

@@ -12,11 +12,15 @@ Only the stock English 404 texts are replaced: a view that raised
 """
 from __future__ import annotations
 
+import logging
 import re
 
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
+from rest_framework.response import Response
 from rest_framework.views import exception_handler as drf_exception_handler
+
+logger = logging.getLogger(__name__)
 
 NOT_FOUND_FA = "موردِ خواسته‌شده پیدا نشد؛ شاید پاک شده یا مالِ این فروشگاه نیست."
 
@@ -38,10 +42,31 @@ def api_not_found(request, path=""):
                         json_dumps_params={"ensure_ascii": False})
 
 
+#: پیامِ ۴۰۰ برای عددِ صحیحِ بیش‌ازحد بزرگ در ورودی (مثلاً ``?store=99999999999999999999``)
+NUMBER_TOO_BIG_FA = "یکی از عددهای ورودی بیش‌ازحد بزرگ است؛ مقدارها را بررسی کنید."
+
+
+def _is_int_overflow(exc) -> bool:
+    """آیا این استثنا «عددِ صحیحِ بسیار بزرگ در پرس‌وجو» است؟ (``OverflowError`` ِ درایورِ SQLite/جنگو: «Python int too large to convert to SQLite INTEGER»).
+
+    فقط همین خانواده؛ هر ``OverflowError`` ِ دیگر (مثلاً خطای محاسبهٔ خودِ ما) همچنان ۵۰۰ می‌ماند تا دیده شود.
+    """
+    if not isinstance(exc, OverflowError):
+        return False
+    text = str(exc).lower()
+    return "too large" in text or "too big" in text or "out of range" in text
+
+
 def exception_handler(exc, context):
     """جایگزینِ کنترل‌کنندهٔ خطای DRF: همان رفتارِ پیش‌فرض، با این فرق که پیامِ ۴۰۴ِ استانداردِ انگلیسی
     با متنِ فارسی عوض می‌شود. خروجی: Response یا None.
+
+    تورِ ایمنیِ سراسری (دورِ ششم): عددِ صحیحِ بسیار بزرگ در فیلترِ نشانی یا بدنه (``OverflowError`` هنگامِ بستنِ پارامترِ SQL) ۴۰۰ با پیامِ فارسی
+    می‌دهد، نه ۵۰۰؛ در لاگ هم می‌ماند تا ریشه‌اش دیده شود. اعتبارسنجیِ دقیق همچنان کارِ خودِ هر نماست.
     """
+    if _is_int_overflow(exc):
+        logger.warning("api: عددِ صحیحِ بیش‌ازحد بزرگ در ورودی ⇒ ۴۰۰ (%s)", exc)
+        return Response({"detail": NUMBER_TOO_BIG_FA, "error": {"code": "number_too_big", "message": NUMBER_TOO_BIG_FA}}, status=400)
     response = drf_exception_handler(exc, context)
     if response is not None and response.status_code == 404 and isinstance(response.data, dict):
         detail = response.data.get("detail")

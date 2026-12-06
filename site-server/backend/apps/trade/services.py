@@ -6,9 +6,11 @@
 from __future__ import annotations
 
 import datetime as dt
+import re
 from decimal import Decimal
 
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.common.versioning import gregorian_to_jalali
@@ -493,28 +495,99 @@ def rate_value(store, code: str, kind: str | None = None) -> Decimal | None:
     return r.rate_irr if r else None
 
 
+#: رقم‌های فارسی و عربی ⇒ لاتین (برای کدِ HS که کاربر با کیبوردِ فارسی می‌نویسد)
+_LATIN_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+
+
+def hs_digits(hs_code) -> str:
+    """فقط رقم‌های کدِ HS به شکلِ لاتین: «۳۹۰۱٫۲۰»، «3901.20» و «3901 20» همگی «390120» می‌شوند؛ ورودیِ غیررشته‌ای هم بی‌خطا پردازش می‌شود."""
+    return "".join(ch for ch in str(hs_code or "").translate(_LATIN_DIGITS) if ch in "0123456789")
+
+
+def is_iran(country) -> bool:
+    """آیا «کشور» همان ایران است؟ خالی (None) و ردیفِ کشورِ IR هر دو ایران‌اند (تعرفهٔ واردات)؛ ورودیِ رشته‌ای کدِ iso2 است."""
+    if country is None or country == "":
+        return True
+    code = country if isinstance(country, str) else getattr(country, "iso2", "")
+    return str(code or "").strip().upper() == "IR"
+
+
 def lookup_tariff(store, hs_code: str, country=None) -> TariffEntry | None:
-    """ردیفِ تعرفهٔ ثبت‌شده با بلندترین پیشوندِ منطبق بر `hs_code` (فقط ارقامِ آن مقایسه می‌شود)؛ نبود ⇒ None."""
-    digits = "".join(ch for ch in (hs_code or "") if ch.isdigit())
+    """ردیفِ تعرفهٔ ثبت‌شده با بلندترین پیشوندِ منطبق بر `hs_code` (فقط ارقامِ آن، فارسی یا لاتین، مقایسه می‌شود)؛ نبود ⇒ None.
+
+    `country` خالی یا IR (ایران؛ شیءِ Country یا کدِ iso2) هر دو یعنی «تعرفهٔ ایران»: ردیف‌هایی که کشورشان خالی است و ردیف‌هایی که با کشورِ IR ثبت
+    شده‌اند هر دو دیده می‌شوند (اگر هر دو برای یک پیشوند باشند، ردیفِ بدونِ کشور برنده است). کشورِ دیگر فقط ردیف‌های همان کشور را می‌بیند.
+    """
+    digits = hs_digits(hs_code)
     if len(digits) < 4:
         return None
+    if is_iran(country):
+        rows = TariffEntry.objects.filter(store=store).filter(Q(country__isnull=True) | Q(country__iso2="IR")).order_by("country_id")
+    else:
+        code = country if isinstance(country, str) else country.iso2
+        rows = TariffEntry.objects.filter(store=store, country__iso2__iexact=code)
     best = None
-    for t in TariffEntry.objects.filter(store=store, country=country):
+    for t in rows:
         if digits.startswith(t.hs_prefix) and (best is None or len(t.hs_prefix) > len(best.hs_prefix)):
             best = t
     return best
 
 
-def hs_search(q: str, limit: int = 40) -> list[dict]:
-    """جست‌وجو در فصل‌ها و سرفصل‌های HS با کد (پیشوند؛ رقم‌های فارسی هم قبول است) یا بخشی از نامِ فارسی/انگلیسی.
+def _hs_score(name_fa: str, keywords_fa: str, name_en: str, toks: list[str], joined: str) -> tuple | None:
+    """امتیازِ ربطِ یک فصل/سرفصلِ HS به پرسشِ متنی؛ کوچک‌تر = مرتبط‌تر. نامنطبق ⇒ None. (خالص و بدونِ دیتابیس)
 
-    جست‌وجوی نام نرمال‌شده است (ی/ک عربی، کسره و همزه، نیم‌فاصله ⇔ فاصله؛ نگاه کنید به `textnorm`)؛ سرفصل‌هایی که نامِ فارسی‌شان با پرسش
-    می‌خواند پیش از آن‌هایی می‌آیند که فقط نامِ انگلیسی‌شان می‌خواند.
+    ردیف‌ها (از بهترین): ۰ نامِ فارسی یا یکی از کلیدواژه‌ها «دقیقاً» برابرِ پرسش؛ ۱ نام یا کلیدواژه با پرسش «شروع» می‌شود (کلمه‌به‌کلمه)؛
+    ۲ همهٔ کلمه‌های پرسش در نام هستند؛ ۳ در یکی از کلیدواژه‌ها؛ ۴ فقط به‌صورتِ زیررشته (مثلاً «پلیاتیلن» بی‌فاصله)؛ ۵/۶ فقط نامِ انگلیسی (کلمه‌ای / زیررشته).
+    در هر ردیف: هرچه کلیدواژه‌های بیشتری بخوانند بهتر، بعد نامِ کوتاه‌تر (دقیق‌تر). خروجی: (ردیف، −تعدادِ کلیدواژهٔ هم‌خوان، طولِ نام).
+    """
+    n = len(toks)
+    name = textnorm.normalize_fa(name_fa)
+    kws = [k for k in (textnorm.normalize_fa(x) for x in re.split(r"[،,;؛\n]", keywords_fa or "")) if k]
+    words = name.split()
+    en = textnorm.normalize_fa(name_en)
+    fa_hay = textnorm.normalize_fa(f"{name_fa} {keywords_fa or ''}")
+    en_ok = textnorm.text_matches(textnorm.normalize_fa(f"{name_fa} {keywords_fa or ''} {name_en}"), toks, joined)
+    if not textnorm.text_matches(fa_hay, toks, joined):
+        if not en_ok:
+            return None
+        en_words = en.split()
+        tier = 5 if all(t in en_words for t in toks) else 6
+        return (tier, 0, len(en))
+
+    def starts(ws: list[str]) -> bool:
+        """آیا کلمه‌های پرسش، آغازِ این فهرستِ کلمه است؟"""
+        return ws[:n] == toks
+
+    def has_words(ws: list[str]) -> bool:
+        """آیا همهٔ کلمه‌های پرسش (کامل، نه زیررشته) در این فهرست هستند؟"""
+        return all(t in ws for t in toks)
+
+    kw_words = [k.split() for k in kws]
+    hits = sum(1 for kw in kw_words if has_words(kw))
+    qn = " ".join(toks)
+    if name == qn or qn in kws:
+        tier = 0
+    elif starts(words) or any(starts(kw) for kw in kw_words):
+        tier = 1
+    elif has_words(words):
+        tier = 2
+    elif hits:
+        tier = 3
+    else:
+        tier = 4
+    return (tier, -hits, len(name))
+
+
+def hs_search(q: str, limit: int = 40) -> list[dict]:
+    """جست‌وجو در فصل‌ها و سرفصل‌های HS با کد (پیشوند؛ رقم‌های فارسی هم قبول است) یا بخشی از نامِ فارسی/انگلیسی، مرتب بر پایهٔ ربط.
+
+    جست‌وجوی نام نرمال‌شده است (ی/ک عربی، کسره و همزه، نیم‌فاصله ⇔ فاصله؛ نگاه کنید به `textnorm`). ترتیب: نتیجه‌ای که نام یا کلیدواژه‌اش «دقیقاً» همان پرسش
+    است اول، بعد آن‌که با پرسش شروع می‌شود، بعد بقیه (نگاه کنید به `_hs_score`)؛ هم‌ردیف‌ها به کدِ HS. مثلاً «پمپ» ⇒ ۸۴۱۳ (پمپِ مایعات) پیش از ۸۴۰۷ (موتور).
     خروجی: فهرستِ {level: 'chapter'|'heading'، code، name_fa، name_en، chapter}.
     """
     from .models_ref import HsChapter, HsHeading
 
-    q = (q or "").strip()
+    q = (q or "").strip()[:100]
     nq = textnorm.normalize_fa(q)
     if not nq:
         return []
@@ -529,15 +602,14 @@ def hs_search(q: str, limit: int = 40) -> list[dict]:
     toks, joined = textnorm.compile_query(q)
 
     def ranked(rows):
-        """ردیف‌های منطبق: اول آن‌ها که نامِ فارسی می‌خواند، بعد فقط-انگلیسی."""
-        fa, en = [], []
+        """ردیف‌های منطبق به ترتیبِ ربط (کم‌ترین امتیاز اول)، هم‌ردیف‌ها به کد."""
+        scored = []
         for r in rows:
-            kw = getattr(r, "keywords_fa", "")
-            if textnorm.text_matches(textnorm.normalize_fa(f"{r.name_fa} {kw}"), toks, joined):
-                fa.append(r)
-            elif textnorm.text_matches(textnorm.normalize_fa(f"{r.name_fa} {kw} {r.name_en}"), toks, joined):
-                en.append(r)
-        return fa + en
+            s = _hs_score(r.name_fa, getattr(r, "keywords_fa", ""), r.name_en, toks, joined)
+            if s is not None:
+                scored.append((s, r.code, r))
+        scored.sort(key=lambda x: (x[0], x[1]))
+        return [r for _, _, r in scored]
 
     for c in ranked(HsChapter.objects.all())[:10]:
         out.append({"level": "chapter", "code": c.code, "name_fa": c.name_fa, "name_en": c.name_en, "chapter": c.code})

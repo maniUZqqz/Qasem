@@ -17,6 +17,7 @@ from .models_core import Deal
 from .models_ext import CustomsDeclaration, DealCost, PriceObservation, Rfq, RfqOffer, TradeFair, TradeFlow
 from .serializers_ext import CostSer, CustomsSer, FairSer, FlowSer, PriceSer, RfqOfferSer, RfqSer
 from .views import CrudDetail, CrudList, StoreView, fail, get_deal
+from . import inputs  # اعتبارسنجیِ ورودی (شناسه/سال/مبلغ) ⇒ ۴۰۰ به‌جای ۵۰۰
 
 
 class FairsView(CrudList):
@@ -206,7 +207,7 @@ class CostRecalcView(StoreView):
         qs = DealCost.objects.filter(store=store, rate_missing=True).select_related("currency", "store")
         deal = request.data.get("deal")
         if deal not in (None, ""):
-            qs = qs.filter(deal_id=deal)
+            qs = qs.filter(deal_id=inputs.parse_id(deal, "deal"))
         updated = still = 0
         for c in qs:
             sx.fill_cost_irr(c)
@@ -261,10 +262,9 @@ def ext_report(store, name: str, params) -> dict | None:
     if name == "party-funnel":
         return sx.party_funnel(store)
     if name == "cost-variance":
-        try:
-            deal_id = int(params.get("deal") or 0)
-        except (TypeError, ValueError):
-            deal_id = 0
+        raw = params.get("deal")
+        # بدونِ `?deal=` همان ۴۰۴ِ همیشگی («deal لازم است»)؛ مقدارِ غیرعددی/صفر/بسیار بزرگ ⇒ ۴۰۰ (TradeError)، نه ۵۰۰
+        deal_id = 0 if raw in (None, "") else inputs.parse_id(raw, "deal")
         return sx.cost_variance(get_object_or_404(Deal, pk=deal_id, store=store))
     if name == "market-intel":
         return sx.market_intel(store, params.get("hs") or "", params.get("country") or "")

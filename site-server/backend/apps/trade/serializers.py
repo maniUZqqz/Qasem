@@ -45,10 +45,46 @@ class FlexiblePkField(serializers.PrimaryKeyRelatedField):
         return super().to_internal_value(data)
 
 
+#: بازهٔ مجازِ ستون‌های صحیح به‌اندازهٔ نوعِ ستون (SQLite هیچ سقفی نمی‌گذارد، ولی PostgreSQL می‌گذارد؛ برنامه باید هر دو را یکسان رفتار کند)
+_INT_RANGES = {
+    "PositiveSmallIntegerField": (0, 32767), "SmallIntegerField": (-32768, 32767),
+    "PositiveIntegerField": (0, 2_147_483_647), "IntegerField": (-2_147_483_648, 2_147_483_647),
+}
+#: سقفِ ستون‌هایی که «روز» هستند (مهلت، اعتبار، هشدار): ۱۰ سال؛ بیشتر از آن بی‌معنی است و در `date + timedelta` سرریز می‌کند
+DAYS_MAX = 3650
+#: بازهٔ سالِ مجازِ هر تاریخِ ورودی (پیش‌تر «۹۹۹۹-۱۲-۳۱» پذیرفته می‌شد و محاسبه‌های `تاریخ + مهلت` را سرریز می‌کرد)
+YEAR_MIN, YEAR_MAX = 1900, 2200
+
+
+def _year_in_range(value) -> None:
+    """اعتبارسنجِ تاریخ/زمان: سالِ ۱۹۰۰ تا ۲۲۰۰؛ بیرونِ بازه ⇒ ValidationError فارسی (۴۰۰)."""
+    year = getattr(value, "year", None)
+    if year is not None and not YEAR_MIN <= year <= YEAR_MAX:
+        raise serializers.ValidationError(f"تاریخ باید بین سال‌های {YEAR_MIN} و {YEAR_MAX} باشد.")
+
+
 class TradeModelSerializer(serializers.ModelSerializer):
-    """پایهٔ سریالایزرهای trade: ارجاع‌های FK با `FlexiblePkField` ساخته می‌شوند (شناسه یا کدِ ارز/اینکوترمز/کشور/کانتینر)."""
+    """پایهٔ سریالایزرهای trade: ارجاع‌های FK با `FlexiblePkField` ساخته می‌شوند (شناسه یا کدِ ارز/اینکوترمز/کشور/کانتینر).
+
+    ستون‌های صحیح به بازهٔ نوعِ ستون (و ستون‌های «روز» به ۳۶۵۰) محدود می‌شوند؛ پیش از این عددِ ۱۰⁹ در `alert_days_ahead` پذیرفته می‌شد و
+    داشبورد و هشدارها را ۵۰۰ می‌کرد.
+    """
 
     serializer_related_field = FlexiblePkField
+
+    def build_standard_field(self, field_name, model_field):
+        """فیلدِ استاندارد را می‌سازد: ستون‌های صحیح `min_value`/`max_value` را به بازهٔ نوعِ ستون (و برای «…days…» تا ۳۶۵۰) می‌گیرند و تاریخ‌ها باید سالِ ۱۹۰۰ تا ۲۲۰۰ باشند."""
+        field_class, kwargs = super().build_standard_field(field_name, model_field)
+        if issubclass(field_class, (serializers.DateField, serializers.DateTimeField)):
+            kwargs["validators"] = [*kwargs.get("validators", []), _year_in_range]
+        rng = _INT_RANGES.get(model_field.get_internal_type())
+        if rng is not None and issubclass(field_class, serializers.IntegerField):
+            lo, hi = rng
+            if "days" in field_name:
+                hi = min(hi, DAYS_MAX)
+            kwargs["min_value"] = max(kwargs.get("min_value", lo), lo)
+            kwargs["max_value"] = min(kwargs.get("max_value", hi), hi)
+        return field_class, kwargs
 
 
 def _non_negative(value, label: str):
@@ -170,7 +206,9 @@ class ProductSer(StoreScoped):
 
     def validate_hs_code(self, v):
         """کدِ HS فقط رقم، نقطه و فاصله دارد و دست‌کم ۴ رقم است (یا خالی)."""
-        digits = "".join(ch for ch in (v or "") if ch.isdigit())
+        from . import services
+
+        digits = services.hs_digits(v)  # رقم‌های فارسی هم به لاتین برمی‌گردند
         if v and (len(digits) < 4 or any(not (ch.isdigit() or ch in " .") for ch in v)):
             raise serializers.ValidationError("کدِ HS باید دست‌کم ۴ رقم باشد (مثلاً 8413.70).")
         return digits if digits else ""
@@ -601,11 +639,19 @@ class TariffSer(StoreScoped):
         exclude = ("store",)
 
     def validate_hs_prefix(self, v):
-        """پیشوندِ HS فقط رقم و ۴ تا ۱۲ رقمی."""
-        d = "".join(ch for ch in (v or "") if ch.isdigit())
+        """پیشوندِ HS فقط رقم و ۴ تا ۱۲ رقمی؛ رقم‌های فارسی/عربی به لاتین برمی‌گردند (تا جست‌وجوی «۳۹۰۱» و «3901» یکی باشد)."""
+        from . import services
+
+        d = services.hs_digits(v)
         if not 4 <= len(d) <= 12:
             raise serializers.ValidationError("پیشوندِ HS باید ۴ تا ۱۲ رقم باشد.")
         return d
+
+    def validate_country(self, v):
+        """کشورِ ایران (IR) همان «کشورِ خالی» است (تعرفهٔ ایران): یک شکلِ استاندارد ذخیره می‌شود تا جست‌وجو و یکتایی دو شکل نداشته باشد."""
+        from . import services
+
+        return None if v is not None and services.is_iran(v) else v
 
     def validate(self, attrs):
         """یکتایی (فروشگاه، پیشوند، کشور) را هنگامی که کشور خالی است هم می‌سنجد (قیدِ دیتابیس روی NULL کار نمی‌کند)."""

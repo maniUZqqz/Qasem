@@ -11,7 +11,7 @@
 | فایل | کار |
 |---|---|
 | `admin.py` | تنظیمِ ادمینِ مشتری‌ها، گفتگوها (با پیام‌های درون‌خطی)، سفارش‌ها (با اقلام و رسیدها) و پیگیری‌ها. |
-| `agent.py` | هماهنگیِ عاملِ فروش: داده‌های واقعیِ فروشگاه را می‌گیرد، یک بار مدل (qwq) را صدا می‌زند و سپس در کد پاسخ را به واقعیت‌ها گره می‌زند (اعتبارسنجیِ شناسهٔ محصول و …). |
+| `agent.py` | هماهنگیِ عاملِ فروش: داده‌های واقعیِ فروشگاه را می‌گیرد، یک بار مدل (qwq) را صدا می‌زند و سپس در کد پاسخ را به واقعیت‌ها گره می‌زند (اعتبارسنجیِ شناسهٔ محصول و …). محصولِ «استعلام قیمت» به مدل با `price=null` و `price_note` می‌رسد (نه «۰ تومان»). |
 | `ai_retry.py` | وقتی هوش مصنوعی نتوانست به مشتری جواب بدهد: این را می‌گوید و هر وقت توانست جواب می‌دهد. |
 | `apps.py` | پیکربندیِ AppConfig این اپ در Django (اپ «customers»). |
 | `calls.py` | ضبطِ تماس و کاری که با آن می‌شود — صفحه ۷، نیمه‌ای که برگزار شد. |
@@ -90,7 +90,7 @@
 
 ## آزمون‌ها
 
-8 فایلِ آزمون: `tests.py`، `tests_ai_failure.py`، `tests_calls.py`، `tests_inbox.py`، `tests_notification_links.py`، `tests_outreach.py`، `tests_stock.py`، `tests_webhook.py`.
+9 فایلِ آزمون: `tests.py`، `tests_ai_failure.py`، `tests_calls.py`، `tests_inbox.py`، `tests_inquiry_price.py`، `tests_notification_links.py`، `tests_outreach.py`، `tests_stock.py`، `tests_webhook.py`.
 
 اجرا:
 

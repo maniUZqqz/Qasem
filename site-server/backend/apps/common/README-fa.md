@@ -9,12 +9,12 @@
 | فایل | کارش |
 |---|---|
 | `__init__.py` | اپِ «common»: ابزارهای مشترکِ همهٔ اپ‌ها — مدلِ پایهٔ زمان‌دار، تبدیلِ ارقام/پول فارسی، متنِ فارسی (fatext)، خطای فارسیِ API، رندرِ JSON، نسخهٔ نرم‌افزار و ساختِ slug. |
-| `api_errors.py` | خطاهای API به فارسی: `exception_handler` (در REST_FRAMEWORK["EXCEPTION_HANDLER"] ثبت شده) متنِ انگلیسیِ ۴۰۴ را فارسی می‌کند؛ `api_not_found` پاسخِ ۴۰۴ِ JSON برای هر نشانیِ ناشناختهٔ `api/…` است (آخرین مسیرِ config/urls.py). |
+| `api_errors.py` | خطاهای API به فارسی: `exception_handler` (در REST_FRAMEWORK["EXCEPTION_HANDLER"] ثبت شده) متنِ انگلیسیِ ۴۰۴ را فارسی می‌کند؛ `api_not_found` پاسخِ ۴۰۴ِ JSON برای هر نشانیِ ناشناختهٔ `api/…` است (آخرین مسیرِ config/urls.py).؛ تورِ ایمنیِ سراسری: عددِ صحیحِ بیش‌ازحد بزرگ در ورودی (`OverflowError` ِ SQL) ⇒ ۴۰۰ فارسیِ `number_too_big`، نه ۵۰۰. |
 | `fatext.py` | ابزارهای متنِ فارسی: `en_digits`/`fa_digits` (تبدیلِ ارقام)، `fa_datetime` (تاریخ شمسی)، `normalize` (یکدست‌سازیِ نویسه‌ها)، `contains_phrase` (جست‌وجوی عبارت، با گزینهٔ نادیده‌گرفتنِ نفی). |
 | `models.py` | مدلِ پایهٔ مشترکِ اپ‌ها: `TimeStampedModel` (فیلدهای `created_at` و `updated_at`). |
 | `numbers.py` | تبدیلِ عددهای فارسی/عربی به عددِ قابل‌خواندن برای کد (`normalize_number_text`، `parse_decimal`) و نمایشِ عدد/پول به فارسی (`fa_digits`، `fa_money`). |
 | `renderers.py` | رندرِ JSON که هرگز بدنهٔ خالی نمی‌دهد: `NullableJSONRenderer` مقدارِ `None` را به `null` تبدیل می‌کند (در REST_FRAMEWORK["DEFAULT_RENDERER_CLASSES"] ثبت شده). |
-| `tests_api_errors.py` | آزمون‌های «common» — موضوع: api errors (3 آزمون در 2 کلاس). |
+| `tests_api_errors.py` | آزمون‌های «common» — موضوع: api errors (۶ آزمون در ۳ کلاس)؛ کلاسِ `IntOverflowTests`: عددِ صحیحِ بزرگ در `/jobs/?store=` و `store_id` ِ site-import ⇒ ۴۰۰/۴۰۴ نه ۵۰۰ (سرریز). |
 | `tests_fatext.py` | آزمون‌های «common» — موضوع: fatext (10 آزمون در 3 کلاس). |
 | `tests_ops.py` | آزمونِ «عملیاتِ سرور» (ممیزیِ ۱۴۰۵/۰۸/۲۳، دستهٔ nm_ops): پوشهٔ موقتِ آزمون‌ها، اسکریپت‌های deploy/nm/ops، لاگ، و ۴۰۴ ِ JSON. |
 | `tests_versioning.py` | آزمونِ نسخه: خواندنِ فایل‌ها، تحمل‌پذیریِ تجزیه‌گر، دو اندپوینتِ عمومی و bump-version.sh. |

@@ -188,7 +188,7 @@ const fa: LegalDoc[] = [
     slug: "cookie-policy",
     title: "سیاست کوکی‌ها",
     description: "چه چیزی در مرورگر شما ذخیره می‌شود و چرا.",
-    updated: "۱۴۰۵/۰۹/۱۴",
+    updated: "۱۴۰۵/۰۹/۱۵",
     sections: [
       {
         heading: "چه چیزی ذخیره می‌کنیم",
@@ -197,7 +197,8 @@ const fa: LegalDoc[] = [
           "توکن ورود، تا با هر بار رفرش دوباره وارد نشوید.",
           "حافظهٔ نشست (sessionStorage، نه کوکی) با کلید upmarket.sid: شناسه‌ی تصادفیِ همین بازدید برای دنبال‌کردنِ مسیرِ صفحه‌ها؛ با بستنِ تب پاک می‌شود.",
           "کوکی nmi_v: یک شناسه‌ی تصادفی برای شناختن بازدیدکننده‌ی برگشتی، تا بفهمیم کدام صفحه‌ها و کمپین‌ها به ثبت‌نام می‌رسند. حدود دو سال می‌ماند. همراهش کوکی خواندنی nmi_vj و یک نسخه در localStorage (nmi_vid) هست تا اگر یکی پاک شد، شناسه از دست نرود.",
-          "کوکی nmi_s: شناسه‌ی نشست؛ پس از ۳۰ دقیقه بی‌فعالیتی تمام می‌شود. کوکی nmi_cl: به‌خاطر سپردنِ کمپینی که شما را آورده (در صورت وجود).",
+          "کوکی nmi_s: شناسه‌ی نشست؛ خودِ کوکی حدود دو ساعت می‌ماند و یک بازدید پس از ۳۰ دقیقه بی‌فعالیتی تمام می‌شود. کوکی nmi_js (حدود نیم ساعت): فقط می‌گوید اسکریپتِ آمار روی صفحه کار می‌کند. کوکی nmi_cl (حدود دو ساعت): به‌خاطر سپردنِ کمپینی که شما را آورده (در صورت وجود).",
+          "اگر مرورگرتان کوکی و حافظه را نگه ندارد، سرور برای حداکثر نیم ساعت با یک هش برگشت‌ناپذیر از شبکهٔ آی‌پی، نوع مرورگر و زبان، بازدیدهای پشت‌سرهم را یکی حساب می‌کند. این هش فقط در حافظهٔ موقتِ سرور است و در پایگاه‌داده نمی‌ماند.",
           "این‌ها کوکی‌های خودِ ما هستند و فقط روی همین سایت و سرورهای ما کار می‌کنند. به نام یا ایمیل شما وصل نیستند، مگر وارد حساب خود شده باشید؛ آن‌وقت بازدیدها به همان حساب وصل می‌شود.",
         ],
       },
@@ -410,7 +411,7 @@ const en: LegalDoc[] = [
     slug: "cookie-policy",
     title: "Cookie policy",
     description: "What gets stored in your browser, and why.",
-    updated: "2026-12-05",
+    updated: "2026-12-06",
     sections: [
       {
         heading: "What we store",
@@ -419,7 +420,8 @@ const en: LegalDoc[] = [
           "Your login token, so a refresh does not sign you out.",
           "Session storage (sessionStorage, not a cookie), key upmarket.sid: a random id for this visit, to follow the path through the pages; it disappears when you close the tab.",
           "The nmi_v cookie: a random id that recognises a returning visitor, so we can see which pages and campaigns lead to signups. It lasts about two years. A readable twin cookie (nmi_vj) and a localStorage copy (nmi_vid) keep the id if one of them is cleared.",
-          "The nmi_s cookie: the session id, which ends after 30 minutes of inactivity. The nmi_cl cookie: remembers the campaign that brought you, when there is one.",
+          "The nmi_s cookie: the session id; the cookie itself lasts about two hours and a visit ends after 30 minutes of inactivity. The nmi_js cookie (about half an hour) only says that the statistics script is running. The nmi_cl cookie (about two hours) remembers the campaign that brought you, when there is one.",
+          "If your browser keeps neither cookies nor storage, the server joins consecutive visits for up to half an hour using an irreversible hash of your network, browser type and language. That hash lives only in the server's temporary memory, not in the database.",
           "These are our own cookies and only work on this site and our own servers. They are not tied to your name or email unless you are signed in, in which case visits are linked to that account.",
         ],
       },

@@ -123,6 +123,14 @@ export function verdictTone(state: VerdictState): "ok" | "info" | "warn" {
   return "info";
 }
 
+/**
+ * برچسبِ فارسیِ رویدادِ هدف («خرید» به‌جای «purchase»): از گزینه‌های `meta.goal_events` که فرم هم با همان‌ها ساخته می‌شود.
+ * ورودی: فهرستِ گزینه‌ها (می‌تواند هنوز نرسیده باشد) و کلیدِ هدف. خروجی: برچسب؛ اگر کلید در فهرست نبود خودِ کلید.
+ */
+export function goalLabel(goals: { key: string; label: string }[] | null | undefined, key: string): string {
+  return goals?.find((g) => g.key === key)?.label ?? key;
+}
+
 /** حرفِ لاتینِ نسخهٔ n‌ام: ۰ ⇐ A، ۱ ⇐ B … */
 export function letter(n: number): string {
   return String.fromCharCode(65 + Math.max(0, Math.min(25, n)));

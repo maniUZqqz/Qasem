@@ -13,6 +13,7 @@ import {
   emptyDraft,
   emptyVariant,
   faNum,
+  goalLabel,
   letter,
   pct,
   shareText,
@@ -122,6 +123,15 @@ check("رنگِ جملهٔ نتیجه", () => {
 check("نسخهٔ تازه کلیدِ حرفِ بعدی می‌گیرد", () => {
   assert.equal(emptyVariant(2).key, "C");
   assert.equal(emptyVariant(0, true).is_control, true);
+});
+
+check("برچسبِ فارسیِ هدف: از فهرستِ گزینه‌ها، وگرنه خودِ کلید", () => {
+  const goals = [{ key: "purchase", label: "خرید" }, { key: "signup", label: "ثبت‌نام" }];
+  assert.equal(goalLabel(goals, "purchase"), "خرید");
+  assert.equal(goalLabel(goals, "signup"), "ثبت‌نام");
+  assert.equal(goalLabel(goals, "unknown_goal"), "unknown_goal");
+  assert.equal(goalLabel(null, "purchase"), "purchase");
+  assert.equal(goalLabel(undefined, "purchase"), "purchase");
 });
 
 const bad = results.filter((r) => !r.ok);

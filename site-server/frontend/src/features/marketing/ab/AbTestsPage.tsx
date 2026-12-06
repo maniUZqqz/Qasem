@@ -21,6 +21,7 @@ import {
   emptyDraft,
   emptyVariant,
   faNum,
+  goalLabel,
   pct,
   shareText,
   upliftText,
@@ -252,10 +253,11 @@ function ExperimentForm(props: {
 
 /**
  * کامپوننت «ExperimentCard»: کارتِ یک آزمایش با نشانِ وضعیت و دکمه‌های نتیجه / شروع‌ـ‌توقف / ویرایش / حذف.
- * ورودی: exp، open (نتیجه باز است)، busy، و callbackها. خروجی: JSX. اثر جانبی ندارد.
+ * ورودی: exp، goal (برچسبِ فارسیِ هدف، نه کلیدِ انگلیسی)، open (نتیجه باز است)، busy، و callbackها. خروجی: JSX. اثر جانبی ندارد.
  */
 function ExperimentCard(props: {
   exp: Experiment;
+  goal: string;
   open: boolean;
   busy: boolean;
   onResults: () => void;
@@ -265,7 +267,7 @@ function ExperimentCard(props: {
   onDelete: () => void;
   children?: ReactNode;
 }) {
-  const { exp, open, busy, onResults, onStart, onStop, onEdit, onDelete, children } = props;
+  const { exp, goal, open, busy, onResults, onStart, onStop, onEdit, onDelete, children } = props;
   return (
     <Card>
       <div className="space-y-3" data-testid={`ab-card-${exp.key}`}>
@@ -276,7 +278,7 @@ function ExperimentCard(props: {
               <Badge tone={STATUS_TONE[exp.status]}>{STATUS_LABEL[exp.status]}</Badge>
             </div>
             <p className="mt-1 text-xs leading-6" style={{ color: "var(--text-3)" }}>
-              صفحه: <span dir="ltr">{exp.page_path || "همهٔ صفحه‌ها"}</span> · المان: <span dir="ltr">{exp.element || "—"}</span> · هدف: {exp.goal_event_type}
+              صفحه: <span dir="ltr">{exp.page_path || "همهٔ صفحه‌ها"}</span> · المان: <span dir="ltr">{exp.element || "—"}</span> · هدف: {goal}
               {exp.goal_event_name ? ` («${exp.goal_event_name}»)` : ""} · نسخه‌ها: {exp.variants.map((v) => v.key).join("، ")}
             </p>
             <p className="text-xs" style={{ color: "var(--text-3)" }}>
@@ -461,6 +463,7 @@ export default function AbTestsPage() {
           <ExperimentCard
             key={exp.id}
             exp={exp}
+            goal={goalLabel(meta.goal_events, exp.goal_event_type)}
             open={openId === exp.id}
             busy={busy !== null}
             onResults={() => setOpenId(openId === exp.id ? null : exp.id)}
@@ -477,7 +480,7 @@ export default function AbTestsPage() {
         <h3 className="mb-2 text-sm font-bold">چطور کار می‌کند؟</h3>
         <ol className="list-decimal space-y-1 ps-5 text-sm leading-7" style={{ color: "var(--text-2)" }}>
           <li>یک آزمایش بسازید: صفحه، المان و نسخهٔ B (متن، رنگ، پیوند یا پنهان‌کردن) را بنویسید و هدف را انتخاب کنید (مثلاً «خرید»).</li>
-          <li>«شروع» را بزنید. ردیابِ سایت (پنل و سایت‌های منتشرشده) به هر بازدیدکننده یکی از نسخه‌ها را نشان می‌دهد و همان را برایش نگه می‌دارد.</li>
+          <li>«شروع» را بزنید. ردیابِ سایت (پنل و سایت‌های منتشرشده) به هر بازدیدکننده یکی از نسخه‌ها را نشان می‌دهد و همان را برایش نگه می‌دارد. شروع و توقف تا چند ثانیه (معمولاً کمتر از ۵ ثانیه) بعد روی همهٔ بازدیدکننده‌ها اعمال می‌شود.</li>
           <li>صبر کنید تا برای هر نسخه دست‌کم ۳۰ بازدیدکننده بیاید؛ «نتیجه» می‌گوید «هنوز کافی نیست» یا «برنده: …».</li>
           <li>برنده را در خودِ سایت ثابت کنید و آزمایش را «توقف» بزنید.</li>
         </ol>

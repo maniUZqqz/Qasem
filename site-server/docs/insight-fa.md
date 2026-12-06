@@ -51,10 +51,11 @@
 
 ## ۳. نصب و استقرار (برای مسئولِ سرور)
 
-۱. فایلِ نصبی: `/opt/nm-insight/dist/nm_insight-1.1.1-py3-none-any.whl` (SHA-256 در `dist/SHA256SUMS`). **داخلِ مخزنِ NM (عمومی) گذاشته نمی‌شود.**
-۲. `flock -w 3600 /root/nm-heavy.lock /var/www/NM/upmarket/venv/bin/pip install --no-cache-dir /opt/nm-insight/dist/nm_insight-1.1.1-py3-none-any.whl` (فقط `segno` و `maxminddb` را اضافه می‌کند؛ numpy هست).
+۱. فایلِ نصبی: `/opt/nm-insight/dist/nm_insight-1.1.3-py3-none-any.whl` (SHA-256 در `dist/SHA256SUMS`). **داخلِ مخزنِ NM (عمومی) گذاشته نمی‌شود.**
+۲. `flock -w 3600 /root/nm-heavy.lock /var/www/NM/upmarket/venv/bin/pip install --no-cache-dir /opt/nm-insight/dist/nm_insight-1.1.3-py3-none-any.whl` (فقط `segno` و `maxminddb` را اضافه می‌کند؛ numpy هست).
 ۲ب. **ارتقا از ۱٫۰٫x به ۱٫۱٫۰**: پیش از نصبِ wheel، `systemctl stop nm-celery-beat` (تا فلاشر با طرحِ قدیمیِ جدول‌ها کد نو را اجرا نکند)؛ بعد از `migrate` دوباره `start` کنید. مهاجرتِ `0003_remove_consent` جدولِ رضایت‌نامه‌ها و ستون‌های رضایت را حذف می‌کند (بقیهٔ داده‌ها دست‌نخورده). پیش از آن از `data/db.sqlite3` نسخهٔ پشتیبان بگیرید.
 ۲پ. **ارتقا از ۱٫۱٫۰ به ۱٫۱٫۱**: `systemctl stop nm-celery-beat`؛ wheel (گام ۲)؛ `migrate nm_insight` (۰۰۰۴: چهار ستونِ افزودنی برای آزمایش A/B)؛ `collectstatic --noinput` (ردیابِ تازه)؛ `nm-reload`؛ `systemctl restart nm-celery nm-celery-beat`. پیش‌ازآن از دیتابیس نسخه بگیرید (برای `nm_insight_dedupe_visitors`).
+۲ت. **ارتقا به ۱٫۱٫۳** (A/B در چند ثانیه روی همهٔ کارگرها؛ docstringهای فارسی): از ۱٫۱٫۲ فقط wheel (گام ۲) و `nm-reload` (مهاجرت و collectstatic تازه ندارد). از ۱٫۱٫۱ مهاجرت‌های ۰۰۰۵ تا ۰۰۰۷ (ارتباط‌های ادمین و جدولِ صفحه‌ها؛ در ۱٫۱٫۲ توضیح داده شده) هم اعمال می‌شوند: پیش از آن از دیتابیس نسخه بگیرید، بعد `migrate nm_insight`، `collectstatic --noinput`، `nm-reload`، `systemctl restart nm-celery nm-celery-beat`. تغییرِ آزمایش‌های A/B (شروع، توقف، ویرایش) یک «شمارندهٔ مشترک» را در ردیس بالا می‌برد و هر کارگر آن را حداکثر هر ۲ ثانیه می‌پرسد؛ پس اثرِ کلیک در چند ثانیه (نه تا ۳۰ ثانیه) روی همهٔ کارگرهای gunicorn می‌رسد. همراهِ ارتقا از ۱٫۱٫۱، در `backend/config/settings.py` مقدارِ `X_FRAME_OPTIONS` از `DENY` به `SAMEORIGIN` رفت تا پیش‌نمایشِ نقشهٔ حرارتی در ادمین (قابِ هم‌مبدأ) خالی نماند.
 ۳. بعد از قرار گرفتنِ کد: `cd backend && ../venv/bin/python manage.py migrate nm_insight` (۲۱ جدول؛ همزمان قیف‌ها و قانون‌های پیش‌فرض ساخته می‌شود) و `manage.py collectstatic --noinput` (نمودار و نقشهٔ ادمین).
 ۴. nginx: `deploy/nm/nginx-port_8040.conf` را روی `/www/server/panel/vhost/nginx/port_8040.conf` بگذارید و `nginx -t && nginx -s reload` (فقط `insight` و `go` به فهرستِ مسیرهای جنگو اضافه شده).
 ۵. ری‌استارتِ نرم: `nm-reload` (gunicorn)، و **`systemctl restart nm-celery nm-celery-beat`** (تسک‌ها و زمان‌بندیِ تازه).

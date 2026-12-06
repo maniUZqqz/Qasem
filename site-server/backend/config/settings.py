@@ -341,7 +341,9 @@ if not DEBUG:
     CSRF_COOKIE_SECURE = env_bool("CSRF_COOKIE_SECURE", False)
     SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", False)
     SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS", "0"))
-    X_FRAME_OPTIONS = "DENY"
+    # nm_insight 1.1.2: پیش‌نمایشِ «نقشهٔ حرارتی» در ادمین، صفحهٔ سایت را در یک قابِ هم‌مبدأ باز می‌کند؛ DENY آن را خالی می‌کرد.
+    # فقط هم‌مبدأ مجاز است (سایتِ دیگر هنوز نمی‌تواند NM را در قاب بگذارد)؛ nginx هم SAMEORIGIN می‌فرستد.
+    X_FRAME_OPTIONS = "SAMEORIGIN"
 
 # ---------------------------------------------------------------- logging
 # پیکربندیِ لاگ: خروجی به کنسول (journal) با زمانِ UTC، و هشدار/خطاها (WARNING به بالا) در `<NM_LOG_DIR>/django-errors.log` (چرخشی، ۱۰ مگابایت × ۵ نسخه) به‌همراهِ مسیر/متد/کاربر؛ فیلتر و قالب‌ها در config/logging_utils.py.

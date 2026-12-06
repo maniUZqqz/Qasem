@@ -108,15 +108,23 @@ import secrets, pathlib
 from django.contrib.auth import get_user_model
 U = get_user_model()
 u, created = U.objects.get_or_create(username='admin', defaults={'is_staff': True, 'is_superuser': True, 'email': 'admin@localhost'})
-f = pathlib.Path('$DATA/admin-password.txt')
+# رمز بیرونِ درختِ پروژه و پوشهٔ داده، فقط-root (۱۲/۰۵: «data/admin-password.txt» متنِ ساده داخلِ درخت بود)
+import os
+f = pathlib.Path('/root/.nm-secrets/admin-password.txt')
+legacy = pathlib.Path('$DATA/admin-password.txt')
 if created or not f.exists():
-    pw = secrets.token_urlsafe(10)
+    pw = secrets.token_urlsafe(14)
     u.is_staff = u.is_superuser = True
     u.set_password(pw); u.save()
-    f.write_text(pw + '\n'); f.chmod(0o600)
+    f.parent.mkdir(parents=True, exist_ok=True); f.parent.chmod(0o700)
+    fd = os.open(str(f), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, 'w') as fh:
+        fh.write(pw + '\n')
     print('admin password written to', f)
 else:
     print('admin exists; password in', f)
+if legacy.exists():
+    print('NOTE: legacy plaintext file still exists:', legacy, '- run: manage.py nm_rotate_admin_password --remove-legacy')
 "
 
 step "داده‌های قدیمیِ سه‌بعدی (اگر هنوز وارد نشده)"
@@ -214,4 +222,4 @@ step "نسخهٔ نرم‌افزار (VERSION ⇒ نشانِ v2.xx در پنل،
 NM_ROOT="$ROOT" bash "$ROOT/deploy/nm/bump-version.sh" --if-changed || true
 echo "  نسخه: $(cat "$ROOT/VERSION" 2>/dev/null || echo ؟)"
 
-echo "تمام. پنل: http://$HOST_IP:$PORT/panel/  — رمزِ admin در $DATA/admin-password.txt"
+echo "تمام. پنل: http://$HOST_IP:$PORT/panel/  — رمزِ admin در /root/.nm-secrets/admin-password.txt (فقط root)"

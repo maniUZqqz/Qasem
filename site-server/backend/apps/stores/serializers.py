@@ -77,6 +77,7 @@ class StoreSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "name",
+            "brand_name_fa",
             "slug",
             "business_type",
             "description",

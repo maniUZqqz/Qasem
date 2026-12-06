@@ -17,8 +17,10 @@ from datetime import timedelta
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.common import fatext
+
 from . import ai as plan_ai
-from . import clock, drafts, facts as facts_mod, kinds, producers, refs
+from . import clock, drafts, facts as facts_mod, kinds, producers, refs, shift as shift_mod, slots as slots_mod, tracking
 from .models import MarketingPlan, PlanItem
 
 logger = logging.getLogger(__name__)
@@ -291,13 +293,106 @@ def counts(plan: MarketingPlan) -> dict:
 # ----------------------------------------------------------------------------- پولیش با هوش مصنوعی
 
 _POLISHABLE = {"post", "carousel", "story", "reel", "profile", "email", "sms", "dm", "line_post"}
+#: عقب‌نشینیِ پلکانیِ پولیش بعد از شکستِ پیاپی (دقیقه): ۱۵، ۴۵، ۱۲۰، ۳۶۰، ۷۲۰ (سقف). شکستِ تازه نمی‌گذارد هر ۱۰ دقیقه دوباره بکوبیم (۱۲/۰۵: ۳۶ تا ۵۰ شکست در ساعت)
+BACKOFF_MIN = (15, 45, 120, 360, 720)
+#: پولیشی که سه بار «همان قالب» برگرداند رها می‌شود (ai_wait می‌ماند؛ مالک می‌بیند و خودش ویرایش می‌کند)
+MAX_NOOP = 3
 
 
-def polish_item(plan: MarketingPlan, item: PlanItem, f: dict, *, ask=None) -> str:
-    """پیش‌نویسِ قاعده‌محور را با هوش مصنوعی بازنویسی می‌کند. ⇒ «ok» | «skip» | دلیلِ فارسیِ ناموفقی."""
+def _now() -> dt.datetime:
+    """اکنون (UTC، با منطقهٔ زمانی)؛ جدا شده تا آزمون بتواند عوضش کند."""
+    return timezone.now()
+
+
+def _until(minutes: int) -> str:
+    """لحظهٔ «minutes دقیقه بعد» به‌صورتِ ISO."""
+    return (_now() + timedelta(minutes=minutes)).isoformat()
+
+
+def _waiting(until_iso) -> bool:
+    """آیا لحظهٔ ``until_iso`` هنوز نرسیده؟ (خالی یا نامعتبر ⇒ نه)"""
+    try:
+        return bool(until_iso) and dt.datetime.fromisoformat(str(until_iso)) > _now()
+    except ValueError:
+        return False
+
+
+def plan_backoff(plan: MarketingPlan) -> dict:
+    """حالتِ عقب‌نشینیِ پولیشِ این برنامه: {fails، until، why} (در ``plan.summary['ai_backoff']``)."""
+    return dict((plan.summary or {}).get("ai_backoff") or {})
+
+
+def _set_backoff(plan: MarketingPlan, state: dict | None) -> None:
+    """حالتِ عقب‌نشینی را در ``plan.summary`` می‌نویسد (None ⇒ پاک)."""
+    summary = dict(plan.summary or {})
+    if state:
+        summary["ai_backoff"] = state
+    else:
+        summary.pop("ai_backoff", None)
+    plan.summary = summary
+    plan.save(update_fields=["summary", "updated_at"])
+
+
+def _record_failure(plan: MarketingPlan, item: PlanItem, why: str, *, noop: bool = False) -> None:
+    """شکستِ پولیش را برای کار (و برنامه) ثبت و موعدِ تلاشِ بعدی را پلکانی عقب می‌برد؛ ``noop`` = «همان قالب»."""
+    meta = dict(item.meta or {})
+    pol = dict(meta.get("polish") or {})
+    pol["noop" if noop else "fails"] = int(pol.get("noop" if noop else "fails") or 0) + 1
+    n = int(pol.get("noop") or 0) + int(pol.get("fails") or 0)
+    pol["next"] = _until(BACKOFF_MIN[min(n - 1, len(BACKOFF_MIN) - 1)])
+    pol["why"] = str(why)[:200]
+    meta["polish"] = pol
+    item.meta = meta
+    item.save(update_fields=["meta", "updated_at"])
+    if not noop:                                                   # «همان قالب» خرابیِ سرویس نیست؛ فقط شکستِ واقعی کلِ برنامه را عقب می‌برد
+        st = plan_backoff(plan)
+        fails = int(st.get("fails") or 0) + 1
+        _set_backoff(plan, {"fails": fails, "until": _until(BACKOFF_MIN[min(fails - 1, len(BACKOFF_MIN) - 1)]), "why": str(why)[:200]})
+
+
+def _clear_polish_state(plan: MarketingPlan, item: PlanItem) -> None:
+    """پولیشِ موفق: شمارنده‌های خطای کار و عقب‌نشینیِ برنامه پاک می‌شود."""
+    meta = dict(item.meta or {})
+    meta.pop("polish", None)
+    item.meta = meta
+    if plan_backoff(plan):
+        _set_backoff(plan, None)
+
+
+def _apply_text(item: PlanItem, new: str, old: str) -> None:
+    """متنِ تازه را به کارتِ برنامه و کارِ بوردِ کمپین/ارسالِ گروهیِ وصل‌شده هم می‌رساند (فقط جایی که هنوز همان متنِ قدیم است)."""
     from apps.campaigns.tasks_board import CampaignTask
     from apps.inbox.models import Broadcast
 
+    for r in refs.of_type(item, "campaign_task"):
+        t = CampaignTask.objects.filter(pk=r["id"]).first()
+        if t is not None and old in (t.detail or ""):
+            t.detail = t.detail.replace(old, new)
+            t.save(update_fields=["detail", "updated_at"])
+    for r in refs.of_type(item, "broadcast"):
+        b = Broadcast.objects.filter(pk=r["id"], status=Broadcast.Status.DRAFT).first()
+        if b is not None and b.text == old:
+            b.text = new
+            b.save(update_fields=["text", "updated_at"])
+
+
+def fill_item_slots(item: PlanItem, f: dict, *, variant: int = 0) -> bool:
+    """جای‌گیرهای شناخته‌شدهٔ پیش‌نویس را از واقعیت‌های فروشگاه می‌نویسد و وضعیتِ «نیازمندِ شما» را تازه می‌کند. ⇒ آیا متن عوض شد؟"""
+    old = item.draft or ""
+    new = drafts.sync_note(slots_mod.fill_known(old, f, variant=variant))
+    changed = new != old
+    if changed:
+        item.draft = new
+        _apply_text(item, new, old)
+    item.meta = {**slots_mod.status_after({k: v for k, v in (item.meta or {}).items()}, item.draft), "checks": drafts.check(item.draft, f)}
+    return changed
+
+
+def polish_item(plan: MarketingPlan, item: PlanItem, f: dict, *, ask=None) -> str:
+    """پیش‌نویسِ قاعده‌محور را با هوش مصنوعی بازنویسی می‌کند. ⇒ «ok» | «skip» | «busy:…» | «unchanged:…» | دلیلِ فارسیِ ناموفقی.
+
+    پیش از هوش مصنوعی، جای‌گیرهای قابلِ‌پرشدن از واقعیت‌های فروشگاه پر می‌شود (بی‌هوش‌مصنوعی). اگر جوابِ هوش مصنوعی همان قالب بود ``ai_wait`` پاک نمی‌شود
+    (کارِ بی‌نتیجه «انجام‌شده» نیست). «busy» شکست نیست (گره سرگرم/در صف)؛ بقیهٔ ناکامی‌ها شمارنده و عقب‌نشینیِ پلکانی می‌گیرند."""
     if item.kind == "ideas":
         from apps.ideabank import fill, generator
 
@@ -319,22 +414,28 @@ def polish_item(plan: MarketingPlan, item: PlanItem, f: dict, *, ask=None) -> st
         item.ai_wait = False
         item.save(update_fields=["ai_wait", "updated_at"])
         return "skip"
-    new, why = plan_ai.polish(plan.store, f, item.draft, kinds.label(item.kind), ask=ask)
-    if new is None:
-        return why
-    old = item.draft
-    for r in refs.of_type(item, "campaign_task"):
-        t = CampaignTask.objects.filter(pk=r["id"]).first()
-        if t is not None and old in (t.detail or ""):
-            t.detail = t.detail.replace(old, new)
-            t.save(update_fields=["detail", "updated_at"])
-    for r in refs.of_type(item, "broadcast"):
-        b = Broadcast.objects.filter(pk=r["id"], status=Broadcast.Status.DRAFT).first()
-        if b is not None and b.text == old:
-            b.text = new
-            b.save(update_fields=["text", "updated_at"])
+    if fill_item_slots(item, f):
+        item.save(update_fields=["draft", "meta", "updated_at"])
+    out = plan_ai.polish_outcome(plan.store, f, item.draft, kinds.label(item.kind), ask=ask)
+    if out.kind == "skipped":
+        return out.reason
+    if out.kind == "busy":                                           # گره سرگرم است: شکست نیست، شمارنده نمی‌خورد؛ تیکِ بعد همان درخواستِ در صف را تحویل می‌گیرد
+        meta = dict(item.meta or {})
+        meta["polish"] = {**(meta.get("polish") or {}), "pending_since": (meta.get("polish") or {}).get("pending_since") or _now().isoformat(), "why": out.reason[:200]}
+        item.meta = meta
+        item.save(update_fields=["meta", "updated_at"])
+        return "busy:" + out.reason
+    if out.kind == "unchanged":
+        _record_failure(plan, item, out.reason, noop=True)
+        return "unchanged:" + out.reason
+    if out.kind != "ok" or out.text is None:
+        _record_failure(plan, item, out.reason)
+        return out.reason
+    old, new = item.draft, drafts.tidy_hashtag_lines(out.text)
+    _apply_text(item, new, old)
     item.draft, item.ai_wait = new, False
-    item.meta = {**(item.meta or {}), "polished": True, "checks": drafts.check(new, f)}
+    _clear_polish_state(plan, item)
+    item.meta = {**slots_mod.status_after(item.meta, new), "polished": True, "checks": drafts.check(new, f)}
     item.save(update_fields=["draft", "ai_wait", "meta", "updated_at"])
     return "ok"
 
@@ -374,18 +475,39 @@ def tick(plan_id: int | None = None, *, ask=None) -> dict:
         out["plans"] += 1
         try:
             sync_plan(plan, refresh=True)
+            try:
+                tracking.refresh_clicks(plan)                              # شمارِ کلیکِ لینک‌های ردیابی‌شده از nm_insight
+            except Exception:  # noqa: BLE001 — فقط نمایش است
+                logger.info("mktplan: click refresh failed for plan %s", plan.pk)
             keys = {i.key for i in plan.items.all() if _needs_rerun(i, node["online"])}
             if keys:
                 res = run_plan(plan, keys=keys)
                 out["rerun"] += res.get("ran", 0)
             todo = [i for i in plan.items.all() if i.ai_wait and not i.decision]
             if todo:
+                out["polish_waiting"] = out.get("polish_waiting", 0) + len(todo)
+                if _waiting(plan_backoff(plan).get("until")):          # عقب‌نشینیِ پلکانیِ برنامه: این تیک به هوش مصنوعی دست نمی‌زند
+                    out["polish_backoff"] = out.get("polish_backoff", 0) + 1
+                    continue
                 f = facts_mod.store_facts(plan.store)
                 ok, _why = plan_ai.available(plan.store)
                 if ok or ask is not None:
-                    for item in todo[:POLISH_PER_TICK]:
-                        if polish_item(plan, item, f, ask=ask) == "ok":
+                    tried = 0
+                    for item in todo:
+                        pol = (item.meta or {}).get("polish") or {}
+                        if _waiting(pol.get("next")) or int(pol.get("noop") or 0) >= MAX_NOOP:
+                            continue
+                        res = polish_item(plan, item, f, ask=ask)
+                        tried += 1
+                        if res == "ok":
                             out["polished"] += 1
+                        elif res.startswith("busy:"):
+                            out["polish_busy"] = out.get("polish_busy", 0) + 1
+                            break                                          # گره سرگرم است؛ بقیه هم همین‌طورند
+                        elif res != "skip" and not res.startswith("unchanged:"):
+                            break                                          # شکستِ واقعی: بقیه را در همین تیک نمی‌کوبیم
+                        if tried >= POLISH_PER_TICK:
+                            break
         except Exception:  # noqa: BLE001 — یک برنامهٔ خراب نباید تیکِ بقیه را بگیرد
             logger.exception("mktplan: tick failed for plan %s", plan.pk)
     return out
@@ -408,13 +530,42 @@ def item_public(i: PlanItem) -> dict:
         "when_fa": clock.fa_when(i.scheduled_for) if i.scheduled_for else "",
         "kind": i.kind, "kind_label": kinds.label(i.kind), "group": kinds.group_of(i.kind), "section": i.section,
         "url": kinds.url_for(i.section, i.plan.store_id) if i.section else "", "title": i.title, "brief": i.brief, "draft": i.draft,
+        "draft_plain": fatext.strip_marks(i.draft),
         "status": i.status, "status_label": kinds.STATUS_FA.get(i.status, i.status), "decision": i.decision,
         "decision_label": kinds.DECISION_FA.get(i.decision, ""), "needs_node": i.needs_node, "ai_wait": i.ai_wait,
-        "needs_you": meta.get("needs_you") or "", "message": i.message, "error": i.last_error, "checks": meta.get("checks") or [],
+        "needs_you": meta.get("needs_you") or "", "open_slots": meta.get("open_slots") or slots_mod.open_slots(i.draft), "message": i.message, "error": i.last_error,
+        "checks": meta.get("checks") or [], "link": meta.get("link") or {}, "polish": _polish_public(meta),
         "adopted": bool(meta.get("adopted")), "polished": bool(meta.get("polished")), "companion": meta.get("for") or "",
         "refs": [{"type": r.get("type"), "id": r.get("id"), "label": r.get("label", ""), "url": r.get("url", ""), "state": r.get("state", ""),
                   "note": r.get("note", "")} for r in (i.refs or [])],
     }
+
+
+def plan_overlap(plan: MarketingPlan) -> dict:
+    """دو برنامهٔ هم‌زمانِ یک فروشگاه (مثلاً «عمومی» و «خط‌های محصول» روی همان روزها): {other, days، same_day_items، message}؛ بی‌هم‌پوشانی ⇒ {}.
+
+    فقط هشدارِ تقویم است؛ برای رفعش «هم‌آهنگ‌کردن» (``action=merge``) برنامهٔ دوم را بعد از اولی شروع می‌کند."""
+    others = MarketingPlan.objects.filter(store=plan.store).exclude(pk=plan.pk)
+    mine_end = plan.start_date + timedelta(days=max(1, plan.days) - 1)
+    for other in others:
+        o_end = other.start_date + timedelta(days=max(1, other.days) - 1)
+        lo, hi = max(plan.start_date, other.start_date), min(mine_end, o_end)
+        if lo <= hi:
+            days = (hi - lo).days + 1
+            n_mine = plan.items.exclude(decision__in=("done", "skipped")).count()
+            n_other = other.items.exclude(decision__in=("done", "skipped")).count()
+            return {"other": other.key, "other_name": other.name, "days": days, "items": n_mine + n_other,
+                    "message": f"برنامهٔ «{other.name}» روی {fatext.fa_digits(str(days))} روز از همین روزها هم‌زمان است ({fatext.fa_digits(str(n_mine + n_other))} کار)؛ برای جلوگیری از تکرار «هم‌آهنگ‌کردن» را بزنید."}
+    return {}
+
+
+def _polish_public(meta: dict) -> dict:
+    """وضعِ پولیشِ یک کار برای نمایش: چند بار ناکام/همان‌قالب، موعدِ تلاشِ بعد، یا «در صفِ سرورِ پردازش»."""
+    pol = (meta or {}).get("polish") or {}
+    if not pol:
+        return {}
+    return {"fails": int(pol.get("fails") or 0), "noop": int(pol.get("noop") or 0), "next": pol.get("next") or "", "why": pol.get("why") or "",
+            "pending": bool(pol.get("pending_since")), "gave_up": int(pol.get("noop") or 0) >= MAX_NOOP}
 
 
 def plan_public(plan: MarketingPlan) -> dict:
@@ -431,6 +582,8 @@ def plan_public(plan: MarketingPlan) -> dict:
         "start_fa": clock.jalali(plan.start_date), "days": plan.days, "autorun": plan.autorun, "summary": plan.summary,
         "last_run": plan.last_run or {}, "last_run_at": plan.last_run_at.isoformat() if plan.last_run_at else None,
         "running": bool(plan.running_since and plan.running_since > timezone.now() - timedelta(seconds=LOCK_S)),
-        "counts": counts(plan), "items": items, "node": node_state(), "ai": {"ok": bool(ok), "why": why},
+        "counts": counts(plan), "items": items, "node": node_state(), "ai": {"ok": bool(ok), "why": why, "backoff": plan_backoff(plan)},
+        "ended": plan.start_date + timedelta(days=max(1, plan.days) - 1) < clock.today_tehran(), "suggested_start": shift_mod.suggested_next_start(plan).isoformat(),
+        "overlap": plan_overlap(plan),
         "groups": kinds.GROUPS, "status_labels": kinds.STATUS_FA,
     }

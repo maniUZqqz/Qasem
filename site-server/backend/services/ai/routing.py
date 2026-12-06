@@ -442,8 +442,10 @@ class _Router:
         for index, model in enumerate(usable):
             self.model_note = ('%s نصب نیست؛ %s جواب داد' % (wanted, model)) if model != wanted else ''
             self._local_model_used = model        # اگر شکست خورد، مدارِ «همین مدل» باز شود نه مدلِ انتخابی
+            from . import background
             prov = node_provider(state['node'], self.kind, model=model,
-                                 claim_s=None if has_alt else solo_claim_timeout(),
+                                 # پس‌زمینه (پولیشِ خودکار): در صفِ گره می‌ماند نه ۴۵ ثانیه؛ تعاملی با مسیرِ جایگزین ۴۵ ثانیه، بی‌جایگزین تا ۹۰۰
+                                 claim_s=background.claim_timeout() if background.is_background() else (None if has_alt else solo_claim_timeout()),
                                  # کد (سایت‌ساز) مهلتِ خودش را دارد؛ مدلِ بزرگ فقط برای متن/پژوهش/بینایی وقتِ بیشتر می‌گیرد
                                  run_s=None if self.kind == CODE else run_timeout_for(model))
             try:

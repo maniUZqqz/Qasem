@@ -102,9 +102,23 @@ def tone_of(store) -> str:
     return str(getattr(prof, "tone", "") or getattr(prof, "brand_voice", "") or "").strip()[:100] if prof else ""
 
 
+#: حوزه‌هایی که «بدونِ ادعای علمی یا پزشکی» برایشان معنا دارد (سلامت، ورزش، تغذیه، زیبایی)؛ برای آبیاری، لباس، نرم‌افزار… جملهٔ بی‌ربط است
+_HEALTH = re.compile(r"ورزش|باشگاه|بدنساز|تناسب|مربی|تغذیه|رژیم|سلامت|پزشک|درمان|دارو|مکمل|زیبایی|آرایش|پوست|مو\b|یوگا|fitness|gym|health|nutrition|beauty", re.I)
+#: جملهٔ هشدارِ پزشکی که فقط در حوزهٔ سلامت می‌ماند
+_MEDICAL_NOTE = re.compile(r"\s*[؛،;,]?\s*بدونِ ادعای علمی یا پزشکی\.?")
+
+
+def is_health_domain(store) -> bool:
+    """فروشگاه در حوزهٔ سلامت/ورزش/تغذیه/زیبایی است؟ (از نوعِ کسب‌وکار، توضیح، مخاطب و نام؛ فقط واژه‌خوانی، بدونِ هوش مصنوعی)"""
+    blob = " ".join(str(getattr(store, k, "") or "") for k in ("business_type", "description", "target_audience", "name"))
+    return bool(_HEALTH.search(blob))
+
+
 def context(store, product=None) -> dict:
     """جای‌گیرها + این‌که کدام‌شان واقعاً از پروفایل آمده (برای نمایشِ «این را در پروفایل پر کنید»)."""
-    name = str(getattr(store, "name", "") or "").strip()
+    from apps.stores import brand as store_brand
+
+    name = (store_brand.display_name(store) or str(getattr(store, "name", "") or "")).strip()
     audience = audience_phrase(getattr(store, "target_audience", ""))
     business = business_phrase(getattr(store, "business_type", ""))
     product_name = product_phrase(getattr(product, "name", "") if product is not None else "")
@@ -117,6 +131,7 @@ def context(store, product=None) -> dict:
         },
         "known": {"محصول": bool(product_name), "فروشگاه": bool(name), "مخاطب": bool(audience), "حوزه": bool(business)},
         "tone": tone_of(store),
+        "health": is_health_domain(store),
     }
 
 
@@ -136,7 +151,10 @@ def fill_text(text: str, ctx: dict | None) -> str:
         """
         return values.get(m.group(1), m.group(0))
 
-    return guard.PLACEHOLDER.sub(repl, str(text or ""))
+    out = guard.PLACEHOLDER.sub(repl, str(text or ""))
+    if ctx is not None and not ctx.get("health", True):          # ctx ی بی‌اطلاع ⇒ همان رفتارِ پیشین؛ حوزهٔ غیرِ سلامت ⇒ جملهٔ پزشکی نمی‌آید
+        out = _MEDICAL_NOTE.sub("", out)
+    return out
 
 
 def used_placeholders(*texts: str) -> list[str]:

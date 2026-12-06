@@ -80,12 +80,15 @@ class AdoptionTests(TestCase):
         """آزمون: «new work goes into a plan campaign with placeholders not invented facts»"""
         _owner, store, _p = make_store(name="فروشگاه بی‌کمپین")
         plan, _ = planner.ensure_plan(store, self.owner)
-        _run(plan, kinds_only={"carousel"})
+        _run(plan, kinds_only={"carousel", "post"})
         it = plan.items.get(key="d02.carousel.1")
         t = CampaignTask.objects.get(pk=refs.of_type(it, "campaign_task")[0]["id"])
         self.assertEqual(t.campaign.store_id, store.pk)
         self.assertIn("برنامهٔ بازاریابی", t.campaign.name)
-        self.assertIn("[", it.draft)                                  # جای‌گیرِ داده‌ای که فقط مالک دارد
+        self.assertNotIn("[", it.draft)                               # هرجا واقعیتِ فروشگاه جواب دارد جای‌گیر نمی‌آید (۱۲/۰۵)
+        behind = plan.items.get(key="d13.post.3")
+        self.assertIn("[کارِ واقعیِ تیم]", behind.draft)              # جای‌گیرِ داده‌ای که فقط مالک دارد می‌ماند و کار «نیازمندِ شما» است
+        self.assertEqual(behind.status, S.NEEDS_YOU)
         self.assertIn("کپشنِ پیشنهادی", it.draft)
         self.assertIn("#فروشگاه", it.draft)                            # هشتگ فقط از نامِ خودِ فروشگاه
         self.assertNotIn("تومان", it.draft)
@@ -250,18 +253,21 @@ class PolishTests(TestCase):
 
     def test_polish_rewrites_draft_and_the_campaign_task(self):
         """آزمون: «polish rewrites draft and the campaign task»"""
-        new_text = self.item.draft.replace("قلاب (جملهٔ اول)", "قلاب (جملهٔ نخست)")
+        new_text = self.item.draft.replace("اسلاید ۱ (جلد)", "اسلاید ۱ (روی جلد)")
         res = runner.polish_item(self.plan, self.item, self.f, ask=lambda store, prompt: {"draft": new_text})
         self.assertEqual(res, "ok")
         self.item.refresh_from_db()
         self.assertFalse(self.item.ai_wait)
         self.assertTrue(self.item.meta["polished"])
         task = CampaignTask.objects.get(pk=refs.of_type(self.item, "campaign_task")[0]["id"])
-        self.assertIn("جملهٔ نخست", task.detail)
+        self.assertIn("اسلاید ۱ (روی جلد)", task.detail)
 
     def test_polish_that_drops_a_bracket_slot_is_rejected(self):
         """آزمون: «polish that drops a bracket slot is rejected»"""
+        _run(self.plan, kinds_only={"post"})
+        self.item = self.plan.items.get(key="d13.post.3")             # «پشتِ صحنه»: جای‌گیرِ فقط-مالک دارد
         old = self.item.draft
+        self.assertIn("[کارِ واقعیِ تیم]", old)
         res = runner.polish_item(self.plan, self.item, self.f, ask=lambda s, p: {"draft": old.replace("[", "(").replace("]", ")")})
         self.assertIn("جای‌گیر", res)
         self.item.refresh_from_db()

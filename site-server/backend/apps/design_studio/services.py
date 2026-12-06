@@ -209,7 +209,7 @@ def create_doc(store, user, kind: str, *, title: str = "", options: dict | None 
         items = prod.snapshot(store, ids, only_available=not bool(ids))
         if not items:
             raise DesignError("این فروشگاه هنوز محصولی ندارد؛ اول محصول اضافه کنید.")
-        data = catalog_doc.new_doc(info, items, s, {k: opts[k] for k in ("featured", "layout", "toc", "with_about", "lookbook", "dividers", "extra_pages", "pre_pages", "about", "back_text", "back_contacts", "cover_image")
+        data = catalog_doc.new_doc(info, items, s, {k: opts[k] for k in ("featured", "layout", "toc", "with_about", "lookbook", "dividers", "extra_pages", "pre_pages", "about", "back_text", "back_contacts", "cover_image", "size_tables")
                                                     if k in opts}, src)
     elif kind == "deck":
         s = _deck_settings(opts)
@@ -236,6 +236,50 @@ def create_doc(store, user, kind: str, *, title: str = "", options: dict | None 
     if opts.get("sample"):
         source = DesignDoc.Source.SAMPLE
     doc = DesignDoc.objects.create(store=store, created_by=user, kind=kind, title=_clip(title, 160) or _title_default(kind, store), data=data, source=source, meta=meta)
+    return doc
+
+
+def rebuild_doc(doc: DesignDoc, *, ask=None) -> DesignDoc:
+    """سندِ کاتالوگ/ارائه را در جا با سازنده‌های امروز دوباره می‌سازد (نامِ فارسیِ برند، جدولِ سایز و کد، پشتِ جلدِ لمس‌شدنی، صفحه‌های پرتر) و ``rev`` را بالا می‌برد.
+
+    فقط سندی که هنوز «پیش‌نویسِ قاعده‌ای» است (``source`` = rules)؛ سندِ دستی، هوش‌مصنوعی یا نمونهٔ آماده دست نمی‌خورد (``DesignError``). محصولاتِ سند (همان شناسه‌ها)
+    و تنظیماتش حفظ می‌شود؛ عنوان و یادداشت‌های ``meta`` می‌ماند. هیچ‌چیز منتشر نمی‌شود. ⇒ همان سند.
+    """
+    if doc.kind not in ("catalog", "deck", "ui"):
+        raise DesignError("فقط کاتالوگ، ارائه و طرحِ صفحهٔ فرود دوباره ساخته می‌شود.")
+    store = doc.store
+    if doc.kind == "ui":
+        # طرحِ UI فقط وقتی دوباره ساخته می‌شود که هنوز دست‌نخورده باشد (rev=۱) و از قالبِ «landing» آمده باشد؛ قالب بر پایهٔ نوعِ فروشگاه انتخاب می‌شود (ui_doc.starter_blocks)
+        if doc.source != DesignDoc.Source.MANUAL or int(doc.rev or 1) > 1 or ((doc.data or {}).get("meta") or {}).get("template") != "landing":
+            raise DesignError("این طرح ویرایش شده؛ بازسازیِ خودکار دست نمی‌زند.")
+        s = dict((doc.data or {}).get("settings") or {})
+        devices = tuple(f.get("device") for f in (doc.data or {}).get("frames", []) if not f.get("of")) or ("desktop",)
+        devices = tuple(dict.fromkeys(["desktop"] + [f.get("device") for f in (doc.data or {}).get("frames", []) if f.get("device")]))
+        info = store_info(store, s)
+        doc.data = ui_doc.new_doc(info, template="landing", settings=s, devices=devices)
+        doc.rev += 1
+        doc.save(update_fields=["data", "rev", "updated_at"])
+        return doc
+    if doc.source != DesignDoc.Source.RULES:
+        # «نمونهٔ آماده» (sample، مثلاً نمونهٔ دستیِ چغر)، سندِ دستی و هوش‌مصنوعی دست نمی‌خورد؛ بهبودِ رندر (جعبهٔ بی‌عکس، سلولِ قیمت، پشتِ جلد) بی‌بازسازی هم اعمال می‌شود
+        raise DesignError("این سند را خودِ شما، هوش مصنوعی یا نمونهٔ آماده ساخته؛ بازسازیِ خودکار دست نمی‌زند.")
+    ids = [int(p["id"]) for p in (doc.data or {}).get("products", []) if str(p.get("id")).isdigit()]
+    s = dict((doc.data or {}).get("settings") or {})
+    items = prod.snapshot(store, ids or None, only_available=not bool(ids))
+    if not items:
+        raise DesignError("این فروشگاه محصولی ندارد.")
+    info = store_info(store, s)
+    for k in ("title", "subtitle", "tagline"):                      # عنوانِ جلد که همان نامِ لاتینِ فروشگاه بود ⇒ نامِ فارسیِ برند
+        if str(s.get(k) or "").strip() == str(store.name or "").strip() and info.name:
+            s[k] = info.name
+    if doc.kind == "catalog":
+        data = catalog_doc.new_doc(info, items, s, {}, image_source(store))
+    else:
+        data, ai = deck_doc.new_deck(info, items, s, {}, brief=_clip((doc.data or {}).get("brief"), 1200), use_ai=False, facts=None, store=store, ask=ask)
+        doc.meta = {**(doc.meta or {}), "ai": ai}
+    doc.data = data
+    doc.rev += 1
+    doc.save(update_fields=["data", "rev", "meta", "updated_at"])
     return doc
 
 
@@ -442,10 +486,11 @@ CATALOG_FIELDS = {
     "image": lambda v: _clip(v, 80), "text": lambda v: _clip(v, 1500), "note": lambda v: _clip(v, 300), "notes": lambda v: _clip(v, 1000), "cols": lambda v: max(1, min(4, int(v or 2))),
     "rows": lambda v: max(1, min(5, int(v or 3))), "products": lambda v: [int(x) for x in (v if isinstance(v, list) else [])[:40] if str(x).isdigit()], "product": lambda v: int(v) if str(v).isdigit() else None,
     "paragraphs": lambda v: _str_list(v, 8, 1200), "points": lambda v: _str_list(v, 8, 80), "images": lambda v: _str_list(v, 5, 80), "captions": lambda v: _str_list(v, 5, 80),
-    "steps": lambda v: _obj_list(v, {"title": 60, "text": 240}, 7), "contacts": lambda v: _obj_list(v, {"label": 30, "value": 120, "kind": 20}, 8),
+    "steps": lambda v: _obj_list(v, {"title": 60, "text": 240}, 7), "contacts": lambda v: _obj_list(v, {"label": 30, "value": 120, "kind": 20, "href": 200, "wa": 200}, 8),
+    "start": lambda v: max(0, int(v or 0)), "count": lambda v: max(1, min(60, int(v or 24))), "stats": lambda v: _obj_list(v, {"value": 20, "label": 60}, 3),
 }
 CATALOG_TYPE_FIELDS = {
-    "cover": {"title", "subtitle", "tagline", "date_text", "image", "notes"}, "toc": {"title", "notes"}, "text": {"title", "kicker", "paragraphs", "image", "notes"},
+    "cover": {"title", "subtitle", "tagline", "date_text", "image", "notes"}, "toc": {"title", "notes"}, "text": {"title", "kicker", "paragraphs", "image", "stats", "notes"}, "size_table": {"product", "title", "start", "count", "notes"},
     "grid": {"title", "kicker", "cols", "rows", "products", "notes"}, "hero": {"product", "title", "text", "points", "notes"}, "price_list": {"title", "kicker", "products", "note", "notes"},
     "lookbook": {"title", "kicker", "images", "captions", "notes"}, "steps": {"title", "kicker", "steps", "notes"}, "divider": {"title", "subtitle", "notes"},
     "back": {"title", "text", "contacts", "notes"},

@@ -37,7 +37,7 @@ class StoreInfo:
         ورودی: store, settings=None؛ خروجی: 'StoreInfo'.
         """
         k = brand.kit(store, settings)
-        return cls(name=store.name, kit=k, contacts=brand.contacts(store), has_logo=k["has_logo"], persona=k["persona"], store=store)
+        return cls(name=k["name"] or store.name, kit=k, contacts=brand.contacts(store), has_logo=k["has_logo"], persona=k["persona"], store=store)
 
     def kit_for(self, settings: dict) -> dict:
         """کیتِ برندِ فروشگاه را برمی‌گرداند؛ اگر فروشگاه نباشد از تنظیمات (settings) یک کیتِ پیش‌فرض می‌سازد.
@@ -80,6 +80,23 @@ def new_page_id(data: dict) -> str:
     return f"p{n}"
 
 
+def _about_stats(items: list[dict], s: dict) -> list[dict]:
+    """سه عددِ واقعیِ این کاتالوگ برای صفحهٔ «دربارهٔ ما»: شمارِ خانواده‌ها، گروه‌ها و ردیف‌های جدولِ سایز و کد (از دادهٔ ثبت‌شدهٔ محصول‌ها)؛ چیزی ساخته نمی‌شود."""
+    fam = len(items)
+    cats = len({p.get("category") for p in items if p.get("category")})
+    rows = 0
+    for p in items:
+        tb = prod.size_table(p)
+        rows += tb["total"] if tb else 0
+    mode = s.get("digits", "fa")
+    out = [{"value": typeset.digits(str(fam), mode), "label": "خانوادهٔ کالا در این کاتالوگ"}] if fam else []
+    if cats >= 2:
+        out.append({"value": typeset.digits(str(cats), mode), "label": "گروهِ کالا"})
+    if rows:
+        out.append({"value": typeset.digits(f"{rows:,}".replace(",", "٬"), mode), "label": "ردیفِ جدولِ سایز و کد"})
+    return out[:3]
+
+
 def default_pages(items: list[dict], settings: dict, info: StoreInfo, options: dict, src: images.ImageSource | None = None) -> list[dict]:
     """محصولات ⇒ فهرستِ صفحه‌ها: جلد، فهرست، دربارهٔ ما، محصولِ ویژه، شبکه، فهرستِ قیمت، لوک‌بوک، صفحه‌های اضافه، پشتِ جلد."""
     s = {**cp.DEFAULTS, **settings}
@@ -102,9 +119,10 @@ def default_pages(items: list[dict], settings: dict, info: StoreInfo, options: d
         add(type="toc")
     about = opts.get("about")
     if about is None:
-        about = [ln.strip() for ln in (info.persona.get("about") or "").split("\n") if ln.strip()][:4]
+        # «گروه‌های کالا در سایت: …» فهرستِ بلندِ شمارهاست و در صفحه‌های محصول/جدول می‌آید؛ در صفحهٔ «دربارهٔ ما» خوانا نیست
+        about = [ln.strip() for ln in (info.persona.get("about") or "").split("\n") if ln.strip() and not ln.strip().startswith("گروه‌های کالا")][:4]
     if about and opts.get("with_about", True):
-        add(type="text", title=f"دربارهٔ {info.name}" if info.name else "دربارهٔ ما", kicker="معرفی", paragraphs=about)
+        add(type="text", title=f"دربارهٔ {info.name}" if info.name else "دربارهٔ ما", kicker="معرفی", paragraphs=about, stats=_about_stats(items, s))
     for ex in opts.get("pre_pages", []):
         add(**{k: v for k, v in ex.items() if k != "id"})
     by_id = {p["id"]: p for p in items}
@@ -126,6 +144,10 @@ def default_pages(items: list[dict], settings: dict, info: StoreInfo, options: d
             for i in range(0, len(group), per):
                 chunk = group[i:i + per]
                 add(type="grid", title=title if i == 0 else f"{title} (ادامه)", cols=cols, rows=rows, products=[p["id"] for p in chunk])
+        if opts.get("size_tables", True) and layout != "list":
+            for p in group:                                   # «هر کالا با جدولِ سایز و کد»: برای هر خانوادهٔ دارای جدولِ ثبت‌شده یک (یا چند) صفحه
+                for k in range(cp.table_pages(p)):
+                    add(type="size_table", product=p["id"], start=k * cp.TABLE_ROWS, count=cp.TABLE_ROWS, **({"title": f"{p['name']} (ادامه)"} if k else {}))
         if layout == "list":
             for i in range(0, len(group), 12):
                 add(type="price_list", title=title, products=[p["id"] for p in group[i:i + 12]])
@@ -169,7 +191,8 @@ def build_scene(data: dict, info: StoreInfo, src: images.ImageSource | None = No
     items = {int(p["id"]): p for p in data.get("products", [])}
     specs = [p for p in data.get("pages", []) if isinstance(p, dict) and p.get("type") in cp.PAGE_TYPES][:MAX_PAGES]
     ctx = cp.Ctx(s, kit, items, info.name, info.contacts, total=len(specs), has_logo=info.has_logo)
-    ctx.toc = [{"id": sp["id"], "index": i, "title": cp.page_title(sp, ctx)} for i, sp in enumerate(specs) if sp["type"] not in ("cover", "toc", "divider")]
+    ctx.toc = [{"id": sp["id"], "index": i, "title": cp.page_title(sp, ctx)} for i, sp in enumerate(specs)
+               if sp["type"] not in ("cover", "toc", "divider") and not (sp["type"] == "size_table" and int(sp.get("start") or 0) > 0)]
     pages = []
     for i, sp in enumerate(specs):
         ctx.index = i
@@ -251,6 +274,8 @@ def empty_pages(data: dict, sc: dict) -> list[dict]:
             why = "عکسی ندارد"
         elif t in ("grid", "price_list") and not any(has_product(v) for v in (sp.get("products") or [])):
             why = "محصولی ندارد"
+        elif t == "size_table" and not (has_product(sp.get("product")) and prod.size_table(next((p for p in data.get("products", []) if str(p.get("id")) == str(sp.get("product"))), {}))):
+            why = "جدولِ سایز و کدی برای این محصول ثبت نشده"
         elif t == "steps" and not [s for s in (sp.get("steps") or []) if isinstance(s, dict) and (s.get("title") or s.get("text"))]:
             why = "گامی ندارد"
         elif t == "text" and not (sp.get("image") or [x for x in (sp.get("paragraphs") or []) if str(x).strip()]):

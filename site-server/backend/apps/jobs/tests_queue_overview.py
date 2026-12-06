@@ -1,0 +1,49 @@
+"""«صفِ تولید»: کارهای منتظرِ سرورِ پردازش از همهٔ بخش‌ها دیده می‌شود (پیش‌تر فقط jobs.Job و صف «خالی» بود)؛ فروشگاه‌ها از هم جدایند."""
+from django.contrib.auth.models import User
+from django.test import TestCase
+from rest_framework.test import APIClient
+
+from apps.ai.audio_library_models import AudioAsset
+from apps.compute.models import ComputeJob
+from apps.motion.models import MotionRender
+from apps.stores.models import Store
+from apps.thumbs.models import Thumbnail
+
+from . import queue_overview
+
+
+class QueueOverviewTests(TestCase):
+    """شمارشِ کارهای منتظر، بی‌دوباره‌شماری، جداییِ فروشگاه‌ها و API."""
+
+    def setUp(self):
+        """دو فروشگاه؛ برای اولی: یک رندرِ موشنِ منتظر، یک پوسترِ منتظر، یک صدای در صف (با ComputeJobِ خودش) و یک ComputeJobِ بی‌ردیفِ دامنه‌ای."""
+        self.owner = User.objects.create_user("q-owner", password="x")
+        self.store = Store.objects.create(owner=self.owner, name="الف")
+        self.other = Store.objects.create(owner=self.owner, name="ب")
+        MotionRender.objects.create(store=self.store, title="ریلز ۱", state=MotionRender.State.WAITING_NODE)
+        Thumbnail.objects.create(store=self.store, title="پوستر", format="ig_portrait", style="minimal_luxury", state=Thumbnail.State.WAITING_BG)
+        job = ComputeJob.objects.create(kind="voice.tts", store=self.store, state=ComputeJob.State.QUEUED)
+        AudioAsset.objects.create(store=self.store, kind=AudioAsset.Kind.SPEECH, status=AudioAsset.Status.PENDING, title="گوینده", job_uid=job.uid)
+        ComputeJob.objects.create(kind="wait.node", store=self.store, state=ComputeJob.State.QUEUED)
+        MotionRender.objects.create(store=self.other, title="ریلزِ فروشگاهِ دیگر", state=MotionRender.State.WAITING_NODE)
+
+    def test_overview_counts_every_family_once(self):
+        """۴ ردیف: موشن، پوستر، صدا و ComputeJobِ بی‌دامنه؛ ComputeJobِ صدا دوباره شمرده نمی‌شود؛ فروشگاهِ دیگر نمی‌آید."""
+        o = queue_overview.overview(self.store)
+        self.assertEqual(o["counts"]["total"], 4)
+        self.assertEqual(o["counts"]["by_kind"], {"motion": 1, "thumbnail": 1, "audio": 1, "compute": 1})
+        self.assertEqual(o["counts"]["waiting_node"], 4)
+        self.assertTrue(all(r["waiting_node"] for r in o["rows"]))
+        self.assertEqual(queue_overview.overview(self.other)["counts"]["total"], 1)
+
+    def test_api_is_member_only(self):
+        """GET /stores/<id>/queue-overview/ همان شمارش را می‌دهد؛ غریبه ⇒ ۴۰۳/۴۰۴."""
+        c = APIClient()
+        c.force_authenticate(self.owner)
+        r = c.get(f"/api/v1/stores/{self.store.pk}/queue-overview/")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data["counts"]["total"], 4)
+        stranger = User.objects.create_user("q-stranger", password="x")
+        c2 = APIClient()
+        c2.force_authenticate(stranger)
+        self.assertIn(c2.get(f"/api/v1/stores/{self.store.pk}/queue-overview/").status_code, (403, 404))

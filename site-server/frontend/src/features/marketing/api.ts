@@ -55,6 +55,8 @@ export type PlanItem = {
   title: string;
   brief: string;
   draft: string;
+  /** همان پیش‌نویس بدونِ اعرابِ کسره («شیرآلاتِ آبیاری» ⇒ «شیرآلات آبیاری») برای چسباندن در اینستاگرام. */
+  draft_plain: string;
   status: PlanStatus;
   status_label: string;
   decision: Decision;
@@ -69,6 +71,12 @@ export type PlanItem = {
   polished: boolean;
   companion: string;
   refs: PlanRef[];
+  /** «[…]»ِ پرنشده‌ای که فقط خودِ مالک می‌داند؛ تا پر نشود تأیید/انتشار بسته است. */
+  open_slots: string[];
+  /** پیوندِ ردیابی‌شدهٔ /go/<شناسه> (UTM) این کار به صفحهٔ مقصد؛ خالی اگر هنوز ساخته نشده. */
+  link: { slug?: string; url?: string; target?: string; clicks?: number };
+  /** وضعِ پولیشِ هوش مصنوعی: چند بار ناکام/همان‌قالب، موعدِ تلاشِ بعد، «در صفِ سرورِ پردازش»، یا رهاشده. */
+  polish: { fails?: number; noop?: number; next?: string; why?: string; pending?: boolean; gave_up?: boolean };
 };
 
 /**
@@ -76,7 +84,10 @@ export type PlanItem = {
  * فیلدها (5): online، known، name، last_seen، agent.
  */
 export type NodeState = { online: boolean; known: number; name: string; last_seen: string | null; agent: string };
-export type AiState = { ok: boolean; why: string };
+export type AiState = { ok: boolean; why: string; backoff?: { fails?: number; until?: string; why?: string } };
+
+/** دو برنامهٔ هم‌زمانِ یک فروشگاه که روی همان روزها کارِ تکراری می‌گذارند (خالی = بی‌هم‌پوشانی). */
+export type PlanOverlap = { other?: string; other_name?: string; days?: number; items?: number; message?: string };
 
 /**
  * نوع داده «PlanCounts».
@@ -133,6 +144,11 @@ export type Plan = {
   ai: AiState;
   groups: Record<string, string>;
   status_labels: Record<string, string>;
+  /** روزِ آخرِ برنامه گذشته است (همهٔ «موعدِ پیشنهادیِ انتشار»ها کهنه‌اند). */
+  ended: boolean;
+  /** شروعِ پیشنهادیِ دورهٔ بعد (سال-ماه-روز، میلادی). */
+  suggested_start: string;
+  overlap: PlanOverlap | Record<string, never>;
 };
 
 /**
@@ -167,10 +183,28 @@ export async function loadPlan(storeId: string, plan: PlanKey = "starter"): Prom
  */
 export async function planAction(
   storeId: string,
-  action: "create" | "run" | "create_run" | "restart" | "refresh",
+  action: "create" | "run" | "create_run" | "restart" | "refresh" | "merge",
   plan: PlanKey = "starter",
-): Promise<{ plan: Plan; started: string }> {
-  const { data } = await api.post<{ plan: Plan; started: string }>(`/stores/${storeId}/marketing-plan/`, { action, plan });
+): Promise<{ plan: Plan; started: string; info?: Record<string, unknown> }> {
+  const { data } = await api.post<{ plan: Plan; started: string; info?: Record<string, unknown> }>(`/stores/${storeId}/marketing-plan/`, { action, plan });
+  return data;
+}
+
+/**
+ * تابع «shiftPlan»: جابه‌جاییِ تاریخِ برنامه — تقویم از تاریخِ دلخواه شروع می‌شود، بی‌آن‌که محتوای پذیرفته‌شده یا ساخته‌شده دور ریخته شود.
+ * ورودی: storeId، start (سال-ماه-روز، میلادی؛ نه گذشته)، plan.
+ * خروجی: Promise ⇐ { plan، info: { message، items، kept، tasks } }.
+ * اثر جانبی: فراخوانی POST /stores/{…}/marketing-plan/ با action=shift.
+ */
+export async function shiftPlan(
+  storeId: string,
+  start: string,
+  plan: PlanKey = "starter",
+): Promise<{ plan: Plan; info: { message?: string; items?: number; kept?: number; tasks?: number } }> {
+  const { data } = await api.post<{ plan: Plan; info: { message?: string; items?: number; kept?: number; tasks?: number } }>(
+    `/stores/${storeId}/marketing-plan/`,
+    { action: "shift", plan, start_date: start },
+  );
   return data;
 }
 

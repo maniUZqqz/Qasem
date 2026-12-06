@@ -144,3 +144,164 @@ def contains_phrase(text: str, phrase: str, *, ignore_negated: bool = False) -> 
             return True
         start = t.find(p, start + 1)
     return False
+
+
+# ───────────────────────────── بهداشتِ رقم و تاریخ در متنِ فارسی (۱۲/۰۵)
+
+#: نشانه‌هایی که رقمشان لاتین می‌ماند چون ماشین‌خوان‌اند: نشانی، ایمیل، دامنه، کدِ کالا (PE100، DN25، 3/4in)، رقم‌دنبالهٔ بلند (تلفن، شناسه)
+_LATIN_KEEP = re.compile(
+    r"https?://\S+|www\.\S+|[\w.+-]+@[\w-]+\.[\w.-]+"
+    r"|\b[A-Za-z][A-Za-z0-9-]*(?:\.[A-Za-z0-9-]+)+(?:/\S*)?"
+    r"|\b[A-Za-z]{1,6}[-_/]?\d[\w./-]*"
+    r"|\b\d{3,}(?:-\d{2,})+\b|\b\d{9,}\b|\+\d[\d\s-]{8,}\d")
+_ARABIC_TO_FA = str.maketrans("٠١٢٣٤٥٦٧٨٩", "۰۱۲۳۴۵۶۷۸۹")
+_THOUSANDS = re.compile(r"(?<![\d.,])(\d{1,3}(?:,\d{3})+)(?![\d,])")
+_DECIMAL = re.compile(r"(?<![\d.])(\d+)\.(\d+)(?![\d.])")
+_ISO_DATE = re.compile(r"(?<!\d)(20\d\d)-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(?!\d)")
+
+
+def fa_text_digits(text) -> str:
+    """رقم‌های متنِ فارسی را یکدست فارسی می‌کند، جز نشانه‌های ماشین‌خوان (نشانی، ایمیل، دامنه، کدِ کالا مثل PE100، تلفنِ بلند).
+
+    «12.5» ⇒ «۱۲٫۵»، «1,300» ⇒ «۱٬۳۰۰»، «75، 63، 90» ⇒ «۷۵، ۶۳، ۹۰». ورودی: text؛ خروجی: str. بی‌اثرِ تکرارپذیر (اجرای دوباره همان را می‌دهد).
+    """
+    src = str(text if text is not None else "")
+    kept: list[str] = []
+
+    def stash(m):
+        """نشانهٔ ماشین‌خوان را موقتاً کنار می‌گذارد تا رقمش دست‌نخورده بماند."""
+        kept.append(m.group(0))
+        return f"{len(kept) - 1}"
+
+    work = _LATIN_KEEP.sub(stash, src)
+    work = _THOUSANDS.sub(lambda m: m.group(1).replace(",", "٬"), work)
+    work = _DECIMAL.sub(lambda m: f"{m.group(1)}٫{m.group(2)}", work)
+    work = fa_digits(work).translate(_ARABIC_TO_FA)
+    return re.sub("(\d+)", lambda m: kept[int(m.group(1))], work)
+
+
+def latin_phone(text) -> str:
+    """شمارهٔ تلفن/واتساپ با رقم‌های لاتین و بدونِ فاصله و خط‌تیره («۰۹۱۹-۹۱۲ ۲۵۱۷» ⇒ «09199122517»)؛ برای لینکِ tel:/wa.me و شمارهٔ قابلِ‌لمس."""
+    t = en_digits(str(text or ""))
+    keep = "+" if t.strip().startswith("+") else ""
+    return keep + re.sub(r"\D", "", t)
+
+
+def wa_link(raw) -> str:
+    """نشانیِ https://wa.me/<شمارهٔ بین‌المللی> با رقم‌های لاتین از یک نشانی یا شمارهٔ ایرانی؛ نامعتبر ⇒ ''."""
+    t = latin_phone(raw)
+    if "wa.me/" in str(raw or ""):
+        m = re.search(r"wa\.me/(\+?\d+)", en_digits(str(raw)))
+        t = m.group(1) if m else ""
+    t = t.lstrip("+")
+    if t.startswith("00"):
+        t = t[2:]
+    if t.startswith("0") and len(t) == 11:
+        t = "98" + t[1:]
+    return f"https://wa.me/{t}" if t.isdigit() and 10 <= len(t) <= 15 else ""
+
+
+def jalalize_iso_dates(text) -> str:
+    """تاریخِ میلادیِ ISO («2026-12-03») داخلِ متنِ فارسی را به شمسی («۱۴۰۵/۰۹/۱۲») درمی‌آورد؛ بقیهٔ متن دست‌نخورده."""
+    from apps.common.versioning import gregorian_to_jalali
+
+    def sub(m):
+        """یک تاریخِ ISO را به شمسی تبدیل می‌کند."""
+        jy, jm, jd = gregorian_to_jalali(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        return fa_digits(f"{jy:04d}/{jm:02d}/{jd:02d}")
+
+    return _ISO_DATE.sub(sub, str(text if text is not None else ""))
+
+
+def iso_dates_in(text) -> list[str]:
+    """تاریخ‌های ISO میلادی که در متن مانده (برای بازرسیِ «تاریخِ میلادی در متنِ فارسی نیاید»)."""
+    return [m.group(0) for m in _ISO_DATE.finditer(str(text or ""))]
+
+
+def mixed_digits(text) -> bool:
+    """True اگر متن هم رقمِ لاتین و هم رقمِ فارسی دارد (بیرون از نشانه‌های ماشین‌خوان) — نشانهٔ ناهمگونی."""
+    work = _LATIN_KEEP.sub(" ", str(text or ""))
+    return bool(re.search(r"[0-9]", work)) and bool(re.search(r"[۰-۹]", work))
+
+
+def sort_numeric_list(values: list[str]) -> list[str]:
+    """فهرستِ مقدارها؛ اگر همه عددند صعودی و بی‌تکرار («75، 63، 90» ⇒ 63، 75، 90)، وگرنه همان ترتیب و بی‌تکرار."""
+    seen: list[str] = []
+    for v in values:
+        v = str(v).strip()
+        if v and v not in seen:
+            seen.append(v)
+    try:
+        nums = [(float(en_digits(v).replace("٫", ".").replace(",", ".")), v) for v in seen]
+    except ValueError:
+        return seen
+    return [v for _n, v in sorted(nums, key=lambda x: x[0])]
+
+
+# ───────────────────────────── یکتاسازیِ جمله‌های هم‌معنا (توضیحِ تکراریِ فروشگاه)
+
+#: واژه‌های ربطی که در سنجشِ «این جمله قبلاً گفته شده؟» نادیده‌اند
+_STOP_FA = frozenset({"و", "از", "با", "برای", "در", "به", "که", "را", "یا", "هم", "این", "آن", "تا", "بر", "هر", "یک", "های", "ها", "است", "می"})
+_SENT_SPLIT = re.compile(r"(?<=[.!؟?؛])\s+")
+
+
+def _content_tokens(sentence: str) -> set[str]:
+    """واژه‌های معنادارِ یک جمله (بی‌اعراب و نیم‌فاصله، بدونِ حروفِ ربط) برای سنجشِ هم‌پوشانی."""
+    return {w for w in re.findall(r"\w+", normalize(sentence)) if len(w) > 1 and w not in _STOP_FA}
+
+
+def dedupe_text(text, covered: float = 0.85, min_tokens: int = 3) -> str:
+    """جمله‌ای که (دست‌کم ``covered`` از) واژه‌های معنادارش پیش‌تر در همین متن آمده حذف می‌شود؛ ترتیب و خط‌های خالی می‌ماند.
+
+    مثال: توضیحِ فروشگاه «آبپاش، اتصالات و شیرآلاتِ آبیاری برای مزرعه… مستقیم از تولیدکننده.» و سطرِ بعدی «آبپاش، اتصالات و شیرآلات برای مزرعه…؛ مستقیم از
+    تولیدکننده.» ⇒ سطرِ دوم دوباره نمی‌آید. جمله‌های کوتاه‌تر از ``min_tokens`` واژه و جمله‌هایی که عدد/واژهٔ تازه دارند می‌مانند. بی‌اثرِ تکرارپذیر."""
+    seen: set[str] = set()
+    out: list[str] = []
+    for line in str(text if text is not None else "").splitlines():
+        if not line.strip():
+            out.append("")
+            continue
+        kept = []
+        dropped_prev = False
+        for sent in _SENT_SPLIT.split(line.strip()):
+            toks = _content_tokens(sent)
+            ratio = len(toks & seen) / len(toks) if toks else 0.0
+            # جملهٔ کوتاهِ کاملاً-تکراری که پشتِ جملهٔ حذف‌شدهٔ همان سطر می‌آید («…؛ مستقیم از تولیدکننده.») هم حذف می‌شود
+            if toks and ((len(toks) >= min_tokens and ratio >= covered) or ((dropped_prev or len(toks) >= 2) and ratio >= 1.0)):
+                dropped_prev = True
+                continue
+            dropped_prev = False
+            kept.append(sent)
+            seen |= toks
+        if kept:
+            out.append(" ".join(kept))
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
+
+
+def replace_latin_brand(text, latin: str, fa: str) -> str:
+    """نامِ لاتینِ برند را در متنِ فارسی با نامِ فارسی عوض می‌کند (هشتگِ «#ABAone» ⇒ «#اباوان»)؛ نشانی، دامنه، ایمیل و کدِ کالا («abaone.net») دست‌نخورده.
+
+    ورودی: text، latin («ABAone»)، fa («اباوان»)؛ خروجی: str. حساس‌به‌حروف نیست؛ نامِ لاتین بخشی از واژهٔ لاتینِ بزرگ‌تر (مثلاً ABAoneX) نمی‌شود. بی‌اثرِ تکرارپذیر."""
+    src = str(text if text is not None else "")
+    if not latin or not fa or latin.strip().lower() == fa.strip().lower():
+        return src
+    kept: list[str] = []
+
+    def stash(m):
+        """نشانهٔ ماشین‌خوان (نشانی/دامنه/ایمیل) را موقتاً کنار می‌گذارد."""
+        kept.append(m.group(0))
+        return f"{len(kept) - 1}"
+
+    work = _LATIN_KEEP.sub(stash, src)
+    work = re.sub(rf"(?<![A-Za-z0-9]){re.escape(latin.strip())}(?![A-Za-z0-9])", fa.strip(), work, flags=re.I)
+    return re.sub("(\d+)", lambda m: kept[int(m.group(1))], work)
+
+
+_HARAKAT = re.compile("[\u064B-\u0652\u0670]")
+
+
+def strip_marks(text) -> str:
+    """نشانه‌های اعراب (کسره/فتحه/ضمه/تنوین/سکون/شدّه) را برمی‌دارد: «شیرآلاتِ آبیاری» ⇒ «شیرآلات آبیاری». برای متنِ قابلِ‌انتشارِ اینستاگرام که
+    کسرهٔ اضافه در آن غیرِ معمول است (۱۲/۰۵)؛ نیم‌فاصله و بقیهٔ نویسه‌ها دست‌نخورده. بی‌اثرِ تکرارپذیر."""
+    return _HARAKAT.sub("", str(text if text is not None else ""))
+

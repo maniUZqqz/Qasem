@@ -110,6 +110,20 @@ def _tempo(src: Path, dest: Path, speed: float) -> Path:
     return dest
 
 
+def _level(asset, dest: Path) -> None:
+    """گفتارِ ذخیره‌شده را به هدفِ بلندیِ فروشگاه (−۱۸ LUFS، قلهٔ ≤ −۱٫۵ dBTP) می‌رساند (Piper کلیپ می‌شد، MOSS ~۱۰ dB کم‌صدا بود). شکست ⇒ فایل همان می‌ماند؛
+    خاموش‌کردن: ``NM_AUDIO_NORMALIZE=0``."""
+    if str(os.environ.get("NM_AUDIO_NORMALIZE", "1")).lower() in ("0", "false", "no", ""):
+        return
+    try:
+        from . import loudness
+
+        if loudness.normalize_in_place(dest, target=loudness.target_for(asset.store)):
+            asset.params = {**(asset.params or {}), "lufs_target": loudness.target_for(asset.store), "normalized": True}
+    except Exception as exc:  # noqa: BLE001 — تراز فقط پرداخت است؛ ذخیرهٔ صدا را نمی‌خواباند
+        logger.info("audio level skipped for asset %s: %s", getattr(asset, "pk", "?"), exc)
+
+
 def store_file(asset, src: Path, *, speed: float = 1.0) -> None:
     """فایلِ تولیدشده را در کتابخانه ذخیره می‌کند (در صورتِ `speed` تغییرِ سرعت) و مدت را ثبت می‌کند."""
     src = Path(src)
@@ -117,6 +131,7 @@ def store_file(asset, src: Path, *, speed: float = 1.0) -> None:
     rel, dest = _new_file(asset, suffix)
     if asset.kind == asset.Kind.SPEECH:
         _tempo(src, dest, speed)
+        _level(asset, dest)
     else:
         shutil.copyfile(src, dest)
     asset.file_name = rel

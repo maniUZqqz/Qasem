@@ -8,11 +8,12 @@ jobs/<int:pk>/approve/، jobs/<int:pk>/reject/.
 
 from django.urls import path
 
-from .views import JobCancelView, JobDetailView, JobListView, JobRetryView
+from .views import JobCancelView, JobDetailView, JobListView, JobRetryView, StoreQueueOverviewView
 from .stream import JobStreamView
 from .views_approval import JobApproveView, JobModeView, JobRegenerateView, JobRejectView
 
 urlpatterns = [
+    path("stores/<int:store_id>/queue-overview/", StoreQueueOverviewView.as_view(), name="store-queue-overview"),
     path("jobs/", JobListView.as_view(), name="job-list"),
     path("jobs/<int:pk>/", JobDetailView.as_view(), name="job-detail"),
     path("jobs/<int:pk>/cancel/", JobCancelView.as_view(), name="job-cancel"),

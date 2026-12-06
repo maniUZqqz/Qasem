@@ -105,3 +105,57 @@ class FaDatetimeTests(SimpleTestCase):
         """آزمون: unreadable is empty."""
         self.assertEqual(fatext.fa_datetime("not a date"), "")
         self.assertEqual(fatext.fa_datetime(None), "")
+
+
+class MarketFixHygieneTests(SimpleTestCase):
+    """رقم، تاریخ و یکتاسازیِ متنِ فارسی (۱۲/۰۵، آزمونِ بازار)."""
+
+    def test_fa_text_digits_protects_machine_readable_tokens(self):
+        """رقمِ متنِ فارسی ⇒ فارسی (اعشار «٫»، هزارگان «٬»)؛ نشانی، دامنه، ایمیل، کدِ کالا و تلفنِ بلند لاتین می‌ماند؛ اجرای دوباره بی‌اثر."""
+        out = fatext.fa_text_digits("سایز: 75، 63 و 12.5 و 1,300 — PE100 و DN25 و https://wa.me/989199122517 و abaone.net و 09199122517 و 0971240-83532-0073 و a@b.ir")
+        self.assertIn("۷۵، ۶۳ و ۱۲٫۵ و ۱٬۳۰۰", out)
+        for keep in ("PE100", "DN25", "https://wa.me/989199122517", "abaone.net", "09199122517", "0971240-83532-0073", "a@b.ir"):
+            self.assertIn(keep, out)
+        self.assertEqual(fatext.fa_text_digits(out), out)
+
+    def test_phone_and_whatsapp_helpers(self):
+        """شمارهٔ ایرانی ⇒ لاتینِ بی‌فاصله؛ پیوندِ wa.me با رقمِ لاتین از شماره، از پیوندِ فارسی‌رقم و از 0098؛ نامعتبر ⇒ ''."""
+        self.assertEqual(fatext.latin_phone("۰۹۱۹-۹۱۲ ۲۵۱۷"), "09199122517")
+        self.assertEqual(fatext.wa_link("09199122517"), "https://wa.me/989199122517")
+        self.assertEqual(fatext.wa_link("https://wa.me/۹۸۹۱۹۹۱۲۲۵۱۷"), "https://wa.me/989199122517")
+        self.assertEqual(fatext.wa_link("0098 919 912 2517"), "https://wa.me/989199122517")
+        self.assertEqual(fatext.wa_link("abc"), "")
+
+    def test_iso_dates_become_jalali(self):
+        """«2026-12-03» داخلِ متن ⇒ «۱۴۰۵/۰۹/۱۲»؛ بقیهٔ متن دست‌نخورده؛ iso_dates_in باقی‌مانده‌ها را می‌یابد."""
+        self.assertEqual(fatext.jalalize_iso_dates("در 2026-12-03؛ شروع"), "در ۱۴۰۵/۰۹/۱۲؛ شروع")
+        self.assertEqual(fatext.iso_dates_in("a 2026-12-03 b"), ["2026-12-03"])
+        self.assertEqual(fatext.iso_dates_in("۱۴۰۵/۰۹/۱۲"), [])
+        self.assertTrue(fatext.mixed_digits("75 و ۶۳"))
+        self.assertFalse(fatext.mixed_digits("75 PE100"))
+
+    def test_sort_numeric_list(self):
+        """مقدارهای عددی صعودی و بی‌تکرار؛ غیرِ عددی با همان ترتیب."""
+        self.assertEqual(fatext.sort_numeric_list(["75", "63", "90", "110", "63"]), ["63", "75", "90", "110"])
+        self.assertEqual(fatext.sort_numeric_list(["نر", "ماده", "نر"]), ["نر", "ماده"])
+
+    def test_dedupe_text_drops_the_restated_sentence(self):
+        """جملهٔ هم‌معنا (و تکه‌جملهٔ کاملاً-تکراریِ پشتِ آن) حذف می‌شود؛ جملهٔ حاویِ عددِ تازه می‌ماند؛ بی‌اثرِ تکرارپذیر."""
+        text = ("آبپاش، اتصالات و شیرآلاتِ آبیاری برای مزرعه، باغ و گلخانه. هر کالا با جدولِ سایزهایش، مستقیم از تولیدکننده.\n"
+                "آبپاش، اتصالات و شیرآلات برای مزرعه، باغ و گلخانه؛ مستقیم از تولیدکننده.\n"
+                "گروه‌های کالا در سایت: رایزر — ۸ خانواده، ۵۴۳ کالا.")
+        out = fatext.dedupe_text(text)
+        self.assertEqual(out.count("مستقیم از تولیدکننده"), 1)
+        self.assertIn("۵۴۳ کالا", out)
+        self.assertEqual(fatext.dedupe_text(out), out)
+
+    def test_replace_latin_brand_keeps_domains(self):
+        """«ABAone»ِ داخلِ جمله و هشتگ ⇒ فارسی؛ «abaone.net» و ABAoneX دست‌نخورده."""
+        out = fatext.replace_latin_brand("از ABAone #ABAone abaone.net https://abaone.net/x ABAoneX", "ABAone", "اباوان")
+        self.assertEqual(out, "از اباوان #اباوان abaone.net https://abaone.net/x ABAoneX")
+
+    def test_strip_marks_removes_kasra_but_keeps_letters(self):
+        """«شیرآلاتِ آبیاری» ⇒ «شیرآلات آبیاری»؛ نیم‌فاصله و ی/ک دست‌نخورده؛ بی‌اثرِ تکرارپذیر."""
+        self.assertEqual(fatext.strip_marks("شیرآلاتِ آبیاری و می\u200cخواهد"), "شیرآلات آبیاری و می\u200cخواهد")
+        self.assertEqual(fatext.strip_marks(fatext.strip_marks("دعوتِ")), "دعوت")
+

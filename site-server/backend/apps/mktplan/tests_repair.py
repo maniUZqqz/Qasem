@@ -3,6 +3,7 @@
 هیچ دادهٔ واقعی‌ای این‌جا نیست: فروشگاهِ ساختگیِ «آبیاریِ نمونه» با چهار دسته و محصول‌های خیالی؛ سرورِ پردازش «شناخته‌شده ولی خاموش» است.
 """
 import datetime as dt
+from unittest import mock
 import io
 import json
 import shutil
@@ -415,7 +416,8 @@ class NumbersAndTextsRepairTests(TestCase):
         self.assertEqual(post.draft, before)
         self.assertEqual(post.meta["line"]["variants"], 318)
 
-    def test_starter_drafts_with_one_repeated_product_are_rewritten_unless_edited(self):
+    @mock.patch("apps.mktplan.tracking.available", return_value=False)            # حالتِ «پیش از لینکِ ردیابی»؛ نسخهٔ لینک‌دار: tests_marketfix
+    def test_starter_drafts_with_one_repeated_product_are_rewritten_unless_edited(self, _no_links):
         """پیش‌نویسِ قدیمیِ برنامهٔ دو هفته (همه روی یک محصول) با موضوعِ خطِ زاویه بازنویسی می‌شود؛ کارتِ کمپین هم؛ متنِ ویرایش‌شده و کارِ تأییدشده دست‌نخورده."""
         plan, _ = planner.ensure_plan(self.store, self.owner, start=clock.today_tehran() + dt.timedelta(days=1))
         f_new = facts_mod.store_facts(self.store)

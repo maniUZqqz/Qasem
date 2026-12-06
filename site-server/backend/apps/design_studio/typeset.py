@@ -26,7 +26,10 @@ def digits(text, mode: str = "fa") -> str:
     """«fa» رقم‌های فارسی، «en» لاتین، «keep» دست‌نخورده."""
     t = "" if text is None else str(text)
     if mode == "fa":
-        return t.translate(_FA)
+        # رقمِ فارسی، جز نشانهٔ ماشین‌خوان (نشانی، تلفنِ بلند، دامنه، کدِ کالا): «wa.me/989199122517» و «0971240-83532-0073» لاتین می‌ماند تا لمس‌شدنی/جست‌وجوپذیر باشد
+        from apps.common.fatext import fa_text_digits
+
+        return fa_text_digits(t)
     if mode == "en":
         return t.translate(_EN)
     return t

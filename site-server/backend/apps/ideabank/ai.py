@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import contextvars
 import logging
 import threading
 from apps.brandchar.inject import with_persona
@@ -87,7 +88,7 @@ def run_bounded(key, fn, timeout: float | None = None):
     with _inflight_lock:
         prev = _inflight.get(key)
         if prev is not None and prev.is_alive():
-            raise AIUnavailable("درخواستِ قبلیِ «ایده بساز» هنوز در صفِ سرورِ پردازش است؛ چند دقیقه بعد دوباره امتحان کنید.", parkable=True)
+            raise AIUnavailable("درخواستِ قبلیِ هوش مصنوعیِ این فروشگاه هنوز در صفِ سرورِ پردازش است؛ چند دقیقه بعد دوباره امتحان کنید.", parkable=True)
 
         def work():
             """کارِ run_bounded را اجرا می‌کند و خطایش را به متن تبدیل می‌کند (با مهلتِ محدود)."""
@@ -103,7 +104,8 @@ def run_bounded(key, fn, timeout: float | None = None):
                 except Exception:  # noqa: BLE001
                     pass
 
-        worker = threading.Thread(target=work, name=f"ideabank-ai-{key}", daemon=True)
+        ctx = contextvars.copy_context()                     # حالتِ «پس‌زمینه» و «اجرای صف‌دار» (contextvar) به رشتهٔ کارگر هم برسد
+        worker = threading.Thread(target=lambda: ctx.run(work), name=f"ideabank-ai-{key}", daemon=True)
         _inflight[key] = worker
         worker.start()
     worker.join(wait)

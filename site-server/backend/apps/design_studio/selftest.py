@@ -139,5 +139,5 @@ def run_offline() -> dict:
     check("ai_paths", ai1["used"] and d1["slides"][0]["subtitle"] == "" and not ai2["used"] and "۴۰۲" in ai2["message"] and len(d2["slides"]) >= 4,
           f"با هوش مصنوعی: {len(d1['slides'])} اسلاید (عددِ ساختگی حذف شد)؛ بدونِ آن: {len(d2['slides'])} اسلاید با دلیلِ فارسی")
     # ۷) هر نوعِ صفحه و اسلاید در دسترس است
-    check("all_types", len(catalog_doc.cp.PAGE_TYPES) == 10 and len(ds.SLIDE_TYPES) == 11, f"{len(catalog_doc.cp.PAGE_TYPES)} نوعِ صفحه، {len(ds.SLIDE_TYPES)} نوعِ اسلاید")
+    check("all_types", len(catalog_doc.cp.PAGE_TYPES) == 11 and len(ds.SLIDE_TYPES) == 11, f"{len(catalog_doc.cp.PAGE_TYPES)} نوعِ صفحه، {len(ds.SLIDE_TYPES)} نوعِ اسلاید")
     return {"ok": all(c["ok"] for c in checks), "checks": checks}

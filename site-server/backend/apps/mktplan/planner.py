@@ -170,7 +170,7 @@ def default_goal(f: dict) -> str:
     ورودی: f؛ خروجی: str.
     فراخوانی‌شده از: همین فایل: ensure_plan.
     """
-    return (f"در دو هفته {f['name'] or 'فروشگاه'} را به {f['audience_short']} معرفی کنیم، اعتماد بسازیم و اولین خریدهای واقعی را بگیریم. "
+    return (f"در دو هفته {(f.get('brand') or f['name'] or 'فروشگاه')} را به {f['audience_short']} معرفی کنیم، اعتماد بسازیم و اولین خریدهای واقعی را بگیریم. "
             "همه‌چیز پیش‌نویس است؛ انتشار و ارسال فقط با تأییدِ شما انجام می‌شود.")
 
 
@@ -191,7 +191,7 @@ def ensure_plan(store, user=None, *, start: dt.date | None = None, restart: bool
     created = plan is None
     restarted = False
     if created:
-        title = (f"برنامهٔ خط‌های محصولِ {f['name'] or 'فروشگاه'} — دو هفته" if key == lines_mod.KEY else f"برنامهٔ بازاریابیِ {f['name'] or 'فروشگاه'} — دو هفتهٔ آغازین")
+        title = (f"برنامهٔ خط‌های محصولِ {(f.get('brand') or f['name'] or 'فروشگاه')} — دو هفته" if key == lines_mod.KEY else f"برنامهٔ بازاریابیِ {(f.get('brand') or f['name'] or 'فروشگاه')} — دو هفتهٔ آغازین")
         plan = MarketingPlan.objects.create(store=store, key=key, name=title,
                                             goal=(lines_mod.default_goal(f, lines) if key == lines_mod.KEY else default_goal(f)), start_date=start or clock.default_start(), days=DAYS,
                                             created_by=user if getattr(user, "is_authenticated", False) else None)

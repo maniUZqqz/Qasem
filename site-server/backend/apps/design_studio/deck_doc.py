@@ -30,8 +30,14 @@ def short_name(name: str, limit: int = 40) -> str:
 
 def auto_facts(items: list[dict], digits: str = "fa") -> list[dict]:
     """واقعیت‌های قابلِ‌اثباتِ فروشگاه: تعدادِ محصول و بازهٔ قیمتِ ثبت‌شده."""
+    from . import products as prod
+
     out = []
-    if items:
+    rows = sum((prod.size_table(p) or {}).get("total", 0) for p in items)
+    if items and rows:                                 # فروشگاهِ جدولِ سایز: «خانواده» و «کدِ کالا»ی واقعیِ سایت، نه شمارِ داخلیِ محصولِ NM
+        out.append({"value": typeset.digits(str(len(items)), digits), "label": "خانوادهٔ کالا (هر کدام با جدولِ سایز)", "source": "جدولِ سایز و کدِ هر محصول (سایت)"})
+        out.append({"value": typeset.digits(f"{rows:,}".replace(",", "٬"), digits), "label": "ردیفِ جدولِ سایز و کد", "source": "جدولِ سایز و کدِ هر محصول (سایت)"})
+    elif items:
         out.append({"value": typeset.digits(str(len(items)), digits), "label": "محصولِ ثبت‌شده در فروشگاه", "source": "فهرستِ محصولاتِ فروشگاه (پنل)"})
     priced = [p for p in items if p.get("price") and p["price"] > 0]
     if len(priced) >= 2:
@@ -69,7 +75,7 @@ def rule_slides(info: StoreInfo, items: list[dict], settings: dict, options: dic
         spec["id"] = f"s{len(slides) + 1}"
         slides.append(spec)
 
-    about = _sentences(persona.get("about", ""), 4)
+    about = _sentences("\n".join(ln for ln in str(persona.get("about", "")).splitlines() if not ln.strip().startswith("گروه‌های کالا")), 4)
     sub = opts.get("subtitle") or (_sentences(brief, 1) or about[:1] or [""])[0]
     add(type="title", title=s.get("title") or info.name, subtitle=sub, date=opts.get("date") or _jalali_season(), kicker=opts.get("kicker", ""),
         image=opts.get("cover_image", ""), notes=_note_title(persona))
@@ -100,10 +106,9 @@ def rule_slides(info: StoreInfo, items: list[dict], settings: dict, options: dic
         p = by_id[pid]
         add(type="product", product=pid, notes=_note_product(p, s))
     if len(chosen) >= 2:
-        cols = []
-        for pid in chosen[:3]:
-            p = by_id[pid]
-            cols.append({"product": pid, "points": [f"{k}: {v}" for k, v in p.get("attrs", [])][:4] or ([p["short"]] if p.get("short") else []), "highlight": pid == chosen[0]})
+        cols = _comparison_columns([by_id[pid] for pid in chosen[:3]])
+        for c, pid in zip(cols, chosen[:3]):
+            c.update(product=pid, highlight=pid == chosen[0])
         add(type="comparison", title="مقایسه", items=cols, notes="فقط تفاوت‌های ثبت‌شده را بگو؛ چیزی اضافه نکن.")
     if fact_rows:
         add(type="stats", title="عددهای واقعی", items=fact_rows, notes="منبعِ هر عدد زیرِ همان نوشته شده است؛ اگر پرسیدند همان را بگو.")
@@ -113,9 +118,28 @@ def rule_slides(info: StoreInfo, items: list[dict], settings: dict, options: dic
         add(type="team", title="تیم", members=team[:6], notes="")
     cta = opts.get("cta") or {}
     contact = next((c for c in (info.contacts or []) if c.get("kind") in ("website", "telegram", "instagram")), None)
-    add(type="cta", title=cta.get("title") or "گام بعدی با ما", text=cta.get("text") or "", button=cta.get("button") or (contact["value"] if contact else ""),
-        link=cta.get("link", ""), note=cta.get("note", ""), notes="دعوتِ نهایی را یک جمله بگو و منتظرِ پرسش بمان.")
+    reach = next((c for c in (info.contacts or []) if c.get("kind") in ("whatsapp", "phone") and c.get("value")), None)
+    default_text = f"قیمت و موجودی با استعلام؛ {reach['label']}: {reach['value']}" if reach else ""
+    add(type="cta", title=cta.get("title") or "گام بعدی با ما", text=cta.get("text") or default_text, button=cta.get("button") or (contact["value"] if contact else ""),
+        link=cta.get("link") or ((contact or {}).get("href") or ""), note=cta.get("note", ""), notes="دعوتِ نهایی را یک جمله بگو و منتظرِ پرسش بمان.")
     return slides[:MAX_SLIDES]
+
+
+#: ویژگی‌هایی که در مقایسه معنایی ندارند (نامِ انگلیسی، نشانیِ سایت، قیمتِ استعلامی، شمارِ سایز، نمونه کد، گروه)
+_SKIP_ATTR = ("نام (", "name (", "قیمت و موجودی", "نشانی در سایت", "تعداد سایز", "نمونه کد کالا", "گروه کالا", "وزن")
+
+
+def _comparison_columns(products: list[dict]) -> list[dict]:
+    """ستون‌های اسلایدِ «مقایسه»: فقط ویژگی‌هایی که بینِ ستون‌ها فرق دارد (و داخلی/انگلیسی/قیمتِ استعلامی نیست)؛ بی‌ویژگیِ تفاوت‌دار ⇒ توضیحِ کوتاهِ محصول. ⇒ [{points}]"""
+    rows: list[dict[str, str]] = []
+    for p in products:
+        rows.append({str(k): str(v) for k, v in p.get("attrs", []) if not any(str(k).startswith(s) for s in _SKIP_ATTR)})
+    keys = [k for k in (rows[0] if rows else {}) if len({r.get(k, "") for r in rows}) > 1] or list(rows[0] if rows else {})
+    cols = []
+    for p, r in zip(products, rows):
+        pts = [f"{k}: {typeset.clean_text(r[k], 70)}" for k in keys if k in r][:4] or ([p["short"]] if p.get("short") else [])
+        cols.append({"points": pts})
+    return cols
 
 
 def _note_title(persona: dict) -> str:

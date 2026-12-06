@@ -1,7 +1,7 @@
 """محتوای ساخته‌شدهٔ برنامه‌های بازاریابیِ یک فروشگاه را با سازنده‌های امروز اصلاح می‌کند (``apps/mktplan/repair.py``).
 
     python manage.py mktplan_repair --store 39                       # همهٔ گام‌ها
-    python manage.py mktplan_repair --store 39 --only prices,numbers # فقط این گام‌ها (prices | character | numbers | spoken | texts)
+    python manage.py mktplan_repair --store 39 --only prices,numbers # فقط این گام‌ها (prices | character | numbers | spoken | texts | brand | drafts | linesync | docs | links)
     python manage.py mktplan_repair --store 39 --only spoken --respell "ABAone=اباوان"
 
 فقط محتوای دست‌نخورده عوض می‌شود (متنِ ویرایش‌شده، کارِ تأییدشده/ردشده و خروجیِ تمام‌شده نه)؛ اجرای دوباره بی‌اثر است؛ هیچ‌چیز منتشر یا فرستاده نمی‌شود.

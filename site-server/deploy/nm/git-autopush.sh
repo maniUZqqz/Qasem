@@ -4,6 +4,8 @@
 #   processing-server/  ⇐ /var/www/NM/upmarket/processing (بستهٔ سرورِ پردازش)
 # مخزنِ کاری: /root/qasem-repo (جدا از پوشهٔ اجرا، تا چیدمانِ مخزن به اجرای سایت ربطی نداشته باشد).
 # nm-git-autopush.timer هر ۶ ساعت اجرایش می‌کند؛ دستی:  bash deploy/nm/git-autopush.sh "پیام"
+# ۱۴۰۵/۰۹/۱۵ (lofix-fix2): پوشه‌های ساختِ سایت (`website/.next*`: .next.prev-*، .next.failed-*) و ساخت‌های پنل (`frontend/dist.*`) هرگز به آینهٔ عمومی نمی‌روند؛
+#   اگر در اجراهای پیشین رفته باشند، در هر اجرا از آینه پاک می‌شوند (rsync بدونِ --delete-excluded چیزِ مستثنی را پاک نمی‌کند، پس پاک‌سازیِ صریح هست).
 set -u
 SRC=/var/www/NM/upmarket
 REPO=/root/qasem-repo
@@ -20,7 +22,7 @@ cd "$REPO" || exit 1
 [ -f "$SRC/deploy/nm/bump-version.sh" ] && NM_ROOT="$SRC" bash "$SRC/deploy/nm/bump-version.sh" --if-changed --quiet >/dev/null 2>&1 || true
 
 EXCL=(--exclude='.git' --exclude='venv/' --exclude='node_modules/' --exclude='node_modules' --exclude='__pycache__/' --exclude='*.pyc' --exclude='*.log'
-      --exclude='frontend/dist/' --exclude='frontend/dist.prev*' --exclude='frontend/dist.failed*' --exclude='*.bak*' --exclude='frontend/dist.new*' --exclude='website/.next/' --exclude='backend/staticfiles/' --exclude='backend/media/'
+      --exclude='frontend/dist/' --exclude='frontend/dist.prev*' --exclude='frontend/dist.failed*' --exclude='*.bak*' --exclude='frontend/dist.new*' --exclude='website/.next*' --exclude='frontend/dist.*' --exclude='backend/staticfiles/' --exclude='backend/media/'
       --exclude='backend/.env' --exclude='backend/.env.local' --exclude='deploy/nm/ai.env' --exclude='website/.env.production.local'
       --exclude='website/.env.local' --exclude='data/' --exclude='logs/' --exclude='*.sqlite3' --exclude='up3d-engine/vendor/'
       --exclude='up3d-engine/data/' --exclude='processing/' --exclude='server-state/' --exclude='models/')
@@ -35,6 +37,10 @@ rsync -a --delete --exclude='work/' --exclude='logs/' --exclude='node.json' --ex
 find "$REPO/site-server" "$REPO/processing-server" -name '*.bak*' -not -path '*/.git/*' -delete 2>/dev/null || true
 rm -rf "$REPO"/site-server/frontend/dist.prev* 2>/dev/null || true
 rm -rf "$REPO"/site-server/frontend/dist.failed* 2>/dev/null || true      # ساختِ ناموفقِ پنل که یک بازگردانیِ استقرار کنار گذاشته؛ در آینهٔ عمومی جایی ندارد
+# ساخت‌های سایتِ عمومی (`website/.next.prev-*`، `.next.failed-*`، `.next` ِ دیگر) و هر `frontend/dist.*` ِ دیگر: صدها مگابایتِ خروجیِ ساخت (از جمله پاسخ‌های fetch-cache) که هرگز
+# نباید در مخزنِ عمومی بمانند. فقط فرزندانِ مستقیمِ این دو پوشه، آن هم داخلِ آینه (نه روی سرورِ اجرا)؛ بی‌چیز ⇒ بی‌اثر.
+find "$REPO/site-server/website" -maxdepth 1 -name '.next*' -exec rm -rf -- {} + 2>/dev/null || true
+find "$REPO/site-server/frontend" -maxdepth 1 -name 'dist.*' -exec rm -rf -- {} + 2>/dev/null || true
 cat > "$REPO/README.md" <<'EOF'
 # Qasem — NMarketing (UpMarket)
 

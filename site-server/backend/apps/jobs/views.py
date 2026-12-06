@@ -124,3 +124,18 @@ class JobRetryView(APIView):
         except retry.RetryError as exc:
             return Response({"error": {"code": "retry_refused", "message": exc.message}}, status=exc.status)
         return Response({**JobSerializer(job).data, "notice": "کار دوباره در صف گذاشته شد."})
+
+
+class StoreQueueOverviewView(APIView):
+    """GET /api/v1/stores/<id>/queue-overview/ — کارهای منتظرِ سرورِ پردازش و در حالِ ساختِ فروشگاه از همهٔ بخش‌ها (موشن، پوستر، صدا، شخصیت، طراحی، صفِ پردازش).
+
+    «صفِ تولید» تا پیش از این فقط ``jobs.Job`` را می‌شمرد و برای ۲۴ کارِ منتظر «صف خالی است» می‌نوشت؛ این نما همان کارها را با شمارش و وضعِ گره می‌دهد.
+    دسترسی: خواندنِ فروشگاه (``access.CONTENT``)؛ هیچ‌چیز نمی‌نویسد."""
+
+    def get(self, request, store_id):
+        """⇒ {rows، counts، node، at}. فروشگاهِ ناموجود/بی‌دسترسی ⇒ همان ۴۰۴/۴۰۳ ِ ``access.get_store``."""
+        from . import queue_overview
+
+        store = access.get_store(request.user, store_id, access.CONTENT, write=False)
+        return Response(queue_overview.overview(store))
+

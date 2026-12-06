@@ -14,8 +14,9 @@ import { useStore } from "./StoreLayout";
 
 /** پروفایل برند — لحن، قوانین، و اطلاعات پرداخت. */
 export default function StoreBrandPage() {
-  const { profile, setProfile, storeId, setError, setNotice } = useStore();
+  const { store, profile, setProfile, storeId, setError, setNotice, reload } = useStore();
   const [busy, setBusy] = useState(false);
+  const [brandFa, setBrandFa] = useState(store.brand_name_fa ?? "");
 
   /**
    * تابع «save»: ذخیره.
@@ -29,6 +30,10 @@ export default function StoreBrandPage() {
     setError(null);
     setNotice(null);
     try {
+      if ((store.brand_name_fa ?? "") !== brandFa.trim()) {
+        await api.patch(`/stores/${storeId}/`, { brand_name_fa: brandFa.trim() });
+        await reload();
+      }
       await api.patch(`/stores/${storeId}/profile/`, {
         brand_voice: profile.brand_voice,
         tone: profile.tone,
@@ -54,6 +59,17 @@ export default function StoreBrandPage() {
       <Card>
         <SectionTitle>هویت برند</SectionTitle>
         <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label="نامِ فارسیِ برند"
+            hint="همین نام در کپشن، هشتگ (#اباوان)، امضای ایمیل/پیامک، کاتالوگ، ارائه و پوستر می‌آید. نامِ لاتین فقط برای نشانیِ سایت و لوگو می‌ماند."
+          >
+            <Input
+              value={brandFa}
+              onChange={(e) => setBrandFa(e.target.value)}
+              placeholder={`مثلاً «اباوان» برای ${store.name}`}
+              data-testid="brand-name-fa"
+            />
+          </Field>
           <Field label="لحن برند">
             <Input
               value={profile.tone}

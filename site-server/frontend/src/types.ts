@@ -28,6 +28,8 @@ export interface User {
 export interface Store {
   id: number;
   name: string;
+  /** نامِ فارسیِ برند برای متنِ فارسی (کپشن، هشتگ، کاتالوگ…)؛ خالی ⇒ از املای تلفظ یا همان name. */
+  brand_name_fa?: string;
   slug: string;
   business_type: string;
   description: string;

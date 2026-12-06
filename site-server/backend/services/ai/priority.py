@@ -188,6 +188,9 @@ _TRIPS = {
     METIS: {"no_credit", "bad_key", "rate_limit", "server", "timeout", "connection"},
     LOCAL: {"timeout", "busy", "connection", "offline", "server", "error", "no_model"},
 }
+#: شکست‌هایی که با صبرِ چند دقیقه‌ای خودبه‌خود درست نمی‌شوند (۱۲/۰۵: متیسِ بی‌اعتبار ۱۶۰۰ بار در سه روز امتحان شد)؛ مدار دست‌کم این‌قدر باز می‌ماند
+LONG_TRIP = {"no_credit", "bad_key"}
+LONG_TRIP_MINUTES = 60
 #: این شکست‌های لوکال مالِ همان مدل‌اند؛ بقیه مالِ کلِ گره
 _MODEL_SCOPED = {"timeout", "server", "error", "no_model"}
 
@@ -271,7 +274,8 @@ def classify(exc: Exception, provider: str = "", model: str = "") -> Failure:
             return make("timeout", text)
     if isinstance(exc, OllamaTimeout) or "timed out" in low or "timeout" in low or "جواب نداد" in text or "مهلت" in text:
         return make("timeout")
-    if "not found" in low or code == 404 or "نصب نیست" in text or "model_not_supported" in low or "does not exist" in low:
+    # «gemma3:12b does not support generate» (۱۲/۰۵): مدلِ «شبح» که ollama list نشانش می‌دهد ولی ollama show «not found» می‌گوید ⇒ مثلِ «نصب نیست»
+    if "not found" in low or code == 404 or "نصب نیست" in text or "model_not_supported" in low or "does not exist" in low or "does not support generate" in low:
         return make("no_model", "مدل پیدا نشد یا نصب نیست")
     if isinstance(exc, OllamaUnavailable) or "اتصال" in text or "connection" in low or "refused" in low or "unreachable" in low:
         if provider == LOCAL:
@@ -313,6 +317,8 @@ def trip(provider: str, failure: Failure, model: str = "", minutes: int | None =
         row.fails = (row.fails or 0) + 1
         if failure.trips:
             mins = minutes if minutes is not None else config().breaker_minutes
+            if failure.kind in LONG_TRIP:                    # اعتبار/کلید با گذشتنِ چند دقیقه برنمی‌گردد؛ هر ۵ دقیقه آزمودنش فقط شکستِ تازه (و خرجِ تلاش) می‌سازد
+                mins = max(mins, LONG_TRIP_MINUTES)
             row.open_until = now + timedelta(minutes=mins)
         row.save()
     except Exception as exc:  # noqa: BLE001 — ثبت نباید کار را بخواباند

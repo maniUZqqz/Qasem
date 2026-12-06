@@ -5,11 +5,12 @@
 """
 from __future__ import annotations
 
-from . import colors, scene, typeset
+from . import colors, products as prod, qr, scene, typeset
 from .scene import gradient
 
-PAGE_TYPES = ("cover", "toc", "text", "grid", "hero", "price_list", "lookbook", "steps", "divider", "back")
+PAGE_TYPES = ("cover", "toc", "text", "grid", "hero", "price_list", "lookbook", "steps", "divider", "back", "size_table")
 PAGE_TYPE_FA = {"cover": "جلد", "toc": "فهرست مطالب", "text": "صفحهٔ متن", "grid": "شبکهٔ محصولات", "hero": "محصولِ ویژه", "price_list": "فهرستِ قیمت",
+                "size_table": "جدولِ سایز و کد",
                 "lookbook": "لوک‌بوک (تصویر)", "steps": "گام‌ها", "divider": "جداکننده", "back": "پشتِ جلد"}
 LAYOUT_NAMES = {"grid": "شبکه", "hero": "محصولِ ویژه", "price_list": "فهرستِ قیمت", "lookbook": "لوک‌بوک"}
 
@@ -82,7 +83,11 @@ class Ctx:
             return ""
         if p.get("price") is None and p.get("price_note"):
             return str(p["price_note"])
-        return typeset.price_text(p.get("price"), p.get("currency", "IRT"), self.digits, self.s.get("zero_price_label", "رایگان"))
+        txt = typeset.price_text(p.get("price"), p.get("currency", "IRT"), self.digits, self.s.get("zero_price_label", "رایگان"))
+        if not txt:                                          # قیمتِ تومانی ندارد ولی هزینه‌اش را خودِ فروشگاه نوشته (مثلاً «۵۰ توکن») ⇒ همان؛ وگرنه خطِ تیره، نه سلولِ خالی
+            cost = next((str(v) for k, v in (p.get("attrs") or []) if str(k).startswith(("هزینه", "قیمت")) and "معادل" not in str(k) and str(v).strip()), "")
+            return self.T(cost) if cost else "—"
+        return txt
 
 
 # ───────────────────────────── اجزای مشترک
@@ -149,8 +154,12 @@ def _placeholder(c: Ctx, els: list, id: str, x: float, y: float, w: float, h: fl
     """
     pal = c.pal
     els.append(scene.rect(id, x, y, w, h, gradient(135, (0, pal["light"], 1), (1, pal["accent"], 1)), radius=radius))
-    els.append(scene.text(id + "-ch", x, y, w, h, (label or "؟")[:1], font=c.hf, weight=800, size=min(w, h) * 0.45, color=pal["primary"], align="center", valign="middle",
-                          opacity=0.55, max_lines=1))
+    if label and w >= 28 * c.u and h >= 16 * c.u:           # جعبهٔ خالیِ گرادیان نمی‌ماند: نامِ کالا (دو-سه خط) روی کارتِ تایپوگرافیک
+        els.append(scene.text(id + "-ch", x + 3 * c.u, y, w - 6 * c.u, h, label, font=c.hf, weight=800, size=min(w * 0.14, h * 0.28, 6.5 * c.u), color=pal["primary"], align="center",
+                              valign="middle", opacity=0.9, max_lines=3, shrink=0.35, lh=1.3))
+    else:
+        els.append(scene.text(id + "-ch", x, y, w, h, (label or "؟")[:1], font=c.hf, weight=800, size=min(w, h) * 0.45, color=pal["primary"], align="center", valign="middle",
+                              opacity=0.55, max_lines=1))
 
 
 def _product_image(c: Ctx, els: list, id: str, p: dict, x, y, w, h, radius) -> None:
@@ -224,6 +233,9 @@ def cover(spec: dict, c: Ctx) -> dict:
 def toc(spec: dict, c: Ctx) -> dict:
     """صفحهٔ «فهرستِ مطالب» کاتالوگ را از روی spec می‌سازد و صحنهٔ صفحه را برمی‌گرداند.
 
+    تا ۱۶ ردیف: یک ستون با ردیف‌های بلند (فضای صفحه پر می‌شود)؛ بیشتر: دو ستونِ فشرده؛ بیش از ۴۴ ردیف: ردیف‌های آخر «…». زیرِ ردیف‌ها (اگر جا هست)
+    کادرِ «برای قیمت و موجودی» با راهِ تماسِ ثبت‌شده می‌آید تا نیمهٔ پایینِ صفحه خالی نماند.
+
     ورودی: spec, c؛ خروجی: dict.
     فراخوانی می‌کند: _heading, _footer.
     """
@@ -231,18 +243,42 @@ def toc(spec: dict, c: Ctx) -> dict:
     els: list[dict] = []
     y = _heading(c, els, spec.get("title") or "فهرست مطالب", kicker=c.store_name)
     rows = [t for t in c.toc if t["id"] != spec["id"]]
-    avail = c.H - c.m - 10 * u - y
-    rh = min(13 * u, avail / max(1, len(rows)))
-    for i, t in enumerate(rows):
-        ry = y + i * rh
+    bottom = c.H - c.m - 10 * u
+    contact = next((x for x in c.contacts if x.get("kind") in ("whatsapp", "phone") and x.get("value")), None)
+    reserve = 30 * u if contact else 0
+    avail = bottom - reserve - y
+    two = len(rows) > 16
+    per_col = 22 if two else 16
+    shown = rows[:per_col * (2 if two else 1)]
+    cols = 2 if two else 1
+    n_rows = max(1, -(-len(shown) // cols))
+    rh = min((13 if two else 20) * u, avail / n_rows)
+    gap_x = 5 * u
+    cw = (c.cw - gap_x * (cols - 1)) / cols
+    fs = (3.8 if two else 4.8) * u
+    for i, t in enumerate(shown):
+        col, r = divmod(i, n_rows)
+        x0 = c.W - c.m - cw - col * (cw + gap_x)                      # ستونِ اول سمتِ راست (راست‌چین)
+        ry = y + r * rh
         n = typeset.digits(str(t["index"] + 1), c.digits)
-        els.append(scene.rect(f"row{i}", c.m, ry, c.cw, rh - 1.5 * u, pal["surface"] if i % 2 == 0 else pal["light"], radius=2 * u, link={"page": t["id"]}))
-        els.append(scene.ellipse(f"dot{i}", c.W - c.m - 9 * u, ry + (rh - 1.5 * u - 7 * u) / 2, 7 * u, 7 * u, pal["primary"]))
-        els.append(scene.text(f"num{i}", c.W - c.m - 9 * u, ry + (rh - 1.5 * u - 7 * u) / 2, 7 * u, 7 * u, str(t["index"] + 1), font=c.bf, weight=700, size=3.2 * u,
+        h = rh - 1.5 * u
+        d = min(7 * u, h * 0.8)
+        els.append(scene.rect(f"row{i}", x0, ry, cw, h, pal["surface"] if r % 2 == 0 else pal["light"], radius=2 * u, link={"page": t["id"]}))
+        els.append(scene.ellipse(f"dot{i}", x0 + cw - d - 2 * u, ry + (h - d) / 2, d, d, pal["primary"]))
+        els.append(scene.text(f"num{i}", x0 + cw - d - 2 * u, ry + (h - d) / 2, d, d, str(t["index"] + 1), font=c.bf, weight=700, size=min(3.2 * u, d * 0.5),
                               color=pal["on_primary"], align="center", valign="middle", max_lines=1))
-        els.append(scene.text(f"name{i}", c.m + 20 * u, ry, c.cw - 33 * u, rh - 1.5 * u, t["title"], font=c.bf, weight=600, size=4.4 * u, color=pal["text"],
+        els.append(scene.text(f"name{i}", x0 + 14 * u, ry, cw - d - 18 * u - 14 * u, h, t["title"], font=c.bf, weight=600, size=fs, color=pal["text"],
                               valign="middle", max_lines=1, shrink=0.3, align="right", link={"page": t["id"]}))
-        els.append(scene.text(f"pg{i}", c.m + 3 * u, ry, 14 * u, rh - 1.5 * u, n, font=c.bf, weight=700, size=3.8 * u, color=pal["primary"], valign="middle", align="left", max_lines=1))
+        els.append(scene.text(f"pg{i}", x0 + 2 * u, ry, 12 * u, h, n, font=c.bf, weight=700, size=3.6 * u, color=pal["primary"], valign="middle", align="left", max_lines=1))
+    if len(rows) > len(shown):
+        els.append(scene.text("more", c.m, y + n_rows * rh, c.cw, 6 * u, "… و بخش‌های بعدی (فهرستِ کامل در پایین‌ترین صفحه‌ها)", font=c.bf, size=3 * u, color=pal["muted"], align="right", max_lines=1))
+    if contact:
+        by = bottom - reserve + 4 * u
+        els.append(scene.rect("help-box", c.m, by, c.cw, 22 * u, pal["light"], radius=3 * u, stroke={"color": pal["line"], "w": 0.25 * u}))
+        els.append(scene.text("help-title", c.m + 6 * u, by + 3 * u, c.cw - 12 * u, 6 * u, "برای قیمت و موجودی و سفارش با کد", font=c.hf, weight=700, size=4.2 * u, color=pal["primary"],
+                              align="right", max_lines=1, shrink=0.3))
+        els.append(scene.text("help-value", c.m + 6 * u, by + 10 * u, c.cw - 12 * u, 9 * u, f"{contact['label']}: {contact['value']}", font=c.bf, weight=600, size=4.6 * u,
+                              color=pal["text"], align="right", valign="middle", max_lines=1, shrink=0.3, **({"link": {"url": contact["href"]}} if contact.get("href") else {})))
     _footer(c, els)
     return {"bg": pal["bg"], "elements": els}
 
@@ -266,12 +302,35 @@ def text_page(spec: dict, c: Ctx) -> dict:
     paras = [p for p in (spec.get("paragraphs") or []) if str(p).strip()]
     bottom = c.H - c.m - 10 * u
     n = len(paras)
+    fs = (5.4 if sum(len(str(p)) for p in paras) < 420 else 4.3) * u              # متنِ کوتاه درشت‌تر تا صفحه خالی نماند
     for i, p in enumerate(paras):
         share = (bottom - y) / max(1, n - i)
         h = min(share - 3 * u, 70 * u)
-        els.append(scene.text(f"p{i}", c.m, y, c.cw, h, p, font=c.bf, weight=400, size=4.3 * u, color=pal["text"], lh=1.85, shrink=0.2, justify=False, align="right"))
-        lay = typeset.layout_text(c.T(p), font=c.bf, weight=400, size=4.3 * u, w=c.cw, h=h, lh=1.85, shrink=0.2)
-        y += min(h, lay["h"]) + 5 * u
+        els.append(scene.text(f"p{i}", c.m, y, c.cw, h, p, font=c.bf, weight=400, size=fs, color=pal["text"], lh=1.85, shrink=0.2, justify=False, align="right"))
+        lay = typeset.layout_text(c.T(p), font=c.bf, weight=400, size=fs, w=c.cw, h=h, lh=1.85, shrink=0.2)
+        y += min(h, lay["h"]) + 6 * u
+    stats = [s for s in (spec.get("stats") or []) if isinstance(s, dict) and s.get("value") and s.get("label")][:3]
+    if stats:                                                       # عددهای واقعیِ همین کاتالوگ (خانواده/کد از دادهٔ ثبت‌شده) در یک ردیفِ کارت
+        gap = 4 * u
+        sw = (c.cw - gap * (len(stats) - 1)) / len(stats)
+        sh = 30 * u
+        sy = y + 8 * u                                              # کارت‌ها درست زیرِ متن (نه چسبیده به پایینِ صفحه)
+        for i, s in enumerate(stats):
+            x = c.W - c.m - sw - i * (sw + gap)
+            els.append(scene.rect(f"stat{i}-bg", x, sy, sw, sh, pal["light"], radius=3 * u, stroke={"color": pal["line"], "w": 0.25 * u}))
+            els.append(scene.text(f"stat{i}-v", x, sy + 4 * u, sw, 14 * u, str(s["value"]), font=c.hf, weight=800, size=11 * u, color=pal["primary"], align="center", valign="middle",
+                                  max_lines=1, shrink=0.4))
+            els.append(scene.text(f"stat{i}-l", x + 3 * u, sy + 19 * u, sw - 6 * u, 8 * u, str(s["label"]), font=c.bf, weight=500, size=3.4 * u, color=pal["muted"], align="center",
+                                  max_lines=2, shrink=0.2))
+        y = sy + sh
+    contact = next((x for x in c.contacts if x.get("kind") in ("whatsapp", "phone") and x.get("value")), None)
+    if contact and y + 36 * u < bottom:                             # راهِ استعلام و سفارش (از پروفایل) زیرِ عددها
+        by = y + 8 * u
+        els.append(scene.rect("order-box", c.m, by, c.cw, 24 * u, pal["primary"], radius=3 * u))
+        els.append(scene.text("order-title", c.m + 6 * u, by + 3 * u, c.cw - 12 * u, 7 * u, "قیمت و موجودی با استعلام", font=c.hf, weight=700, size=4.6 * u, color=pal["on_primary"],
+                              align="right", max_lines=1, shrink=0.3))
+        els.append(scene.text("order-value", c.m + 6 * u, by + 11 * u, c.cw - 12 * u, 9 * u, f"{contact['label']}: {contact['value']}", font=c.bf, weight=600, size=4.8 * u,
+                              color=pal["on_primary"], align="right", valign="middle", max_lines=1, shrink=0.3, **({"link": {"url": contact["href"]}} if contact.get("href") else {})))
     _footer(c, els)
     return {"bg": pal["bg"], "elements": els}
 
@@ -500,8 +559,10 @@ def lookbook(spec: dict, c: Ctx) -> dict:
         """
         t = caps[i] if i < len(caps) else ""
         if t:
-            els.append(scene.rect(f"cap{i}-shade", x, y + h - 14 * u, w, 14 * u, gradient(90, (0, "#000000", 0.0), (1, "#000000", 0.65)), radius=[0, 0, 2.5 * u, 2.5 * u], role="decor"))
-            els.append(scene.text(f"cap{i}", x + 4 * u, y + h - 11 * u, w - 8 * u, 8 * u, t, font=c.bf, weight=600, size=3.8 * u, color="#ffffff", max_lines=1, shrink=0.3, align="right", valign="middle"))
+            sh_h = min(h * 0.5, 22 * u)
+            els.append(scene.rect(f"cap{i}-shade", x, y + h - sh_h, w, sh_h, gradient(90, (0, "#000000", 0.0), (1, "#000000", 0.72)), radius=[0, 0, 2.5 * u, 2.5 * u], role="decor"))
+            els.append(scene.text(f"cap{i}", x + 4 * u, y + h - sh_h + 2 * u, w - 8 * u, sh_h - 4 * u, t, font=c.bf, weight=600, size=3.8 * u, color="#ffffff", max_lines=2, shrink=0.25,
+                                  align="right", valign="bottom"))
 
     if len(refs) == 1:
         els.append(scene.image("img0", -c.bleed, -c.bleed, W + 2 * c.bleed, H + 2 * c.bleed, refs[0], role="image"))
@@ -538,33 +599,100 @@ def lookbook(spec: dict, c: Ctx) -> dict:
 # ───────────────────────────── پشتِ جلد
 
 def back(spec: dict, c: Ctx) -> dict:
-    """صفحهٔ پشتِ جلدِ کاتالوگ را می‌سازد.
+    """صفحهٔ پشتِ جلدِ کاتالوگ: نام، متن، راه‌های تماس با برچسبِ فارسی (هر ردیف پیوندِ لمس‌شدنی با رقمِ لاتین) و QRِ واتساپ/سایت.
 
-    ورودی: spec, c؛ خروجی: dict.
-    فراخوانی می‌کند: _logo_tile.
+    ورودی: spec, c؛ خروجی: dict. QR از ``segno`` (اگر نصب نباشد بی‌QR)؛ نشانیِ QR همیشه رقمِ لاتین است (۱۲/۰۵: «wa.me/۹۸۹…» با رقمِ فارسی لمس‌شدنی نبود).
+    فراخوانی می‌کند: _logo_tile, qr.elements.
     """
     pal, u, W, H, m = c.pal, c.u, c.W, c.H, c.m
     els = [scene.ellipse("deco1", -W * 0.2, -H * 0.1, W * 0.8, W * 0.8, pal["primary"], opacity=0.30, role="decor"),
            scene.ellipse("deco2", W * 0.5, H * 0.65, W * 0.9, W * 0.9, pal["accent"], opacity=0.07, role="decor")]
-    y = H * 0.26
+    y = H * 0.22
     if c.has_logo:
         _logo_tile(c, els, W / 2 - 15 * u, y - 36 * u, 30 * u)
     els.append(scene.text("title", m, y, c.cw, 14 * u, spec.get("title") or c.store_name, font=c.hf, weight=800, size=11 * u, color="#ffffff", align="center", max_lines=1, shrink=0.4))
     text = spec.get("text") or ""
     if text:
-        els.append(scene.text("text", m + 10 * u, y + 18 * u, c.cw - 20 * u, 40 * u, text, font=c.bf, size=4.4 * u, color="#ffffff", opacity=0.92, lh=1.85, align="center", max_lines=6, shrink=0.2))
+        els.append(scene.text("text", m + 10 * u, y + 18 * u, c.cw - 20 * u, 34 * u, text, font=c.bf, size=4.4 * u, color="#ffffff", opacity=0.92, lh=1.85, align="center", max_lines=5, shrink=0.2))
     contacts = [x for x in (spec.get("contacts") or c.contacts) if isinstance(x, dict) and x.get("value")]
-    cy = H * 0.60
+    cy = H * 0.50
+    row_h = 9 * u
     for i, ct in enumerate(contacts[:6]):
-        els.append(scene.text(f"ct{i}", m + 12 * u, cy + i * 9 * u, c.cw - 24 * u, 8 * u, f"{ct.get('label', '')}: {ct['value']}" if ct.get("label") else ct["value"], font=c.bf, weight=500,
-                              size=4 * u, color="#ffffff", align="center", max_lines=1, shrink=0.3, valign="middle",
-                              **({"link": {"url": ("mailto:" if ct.get("kind") == "email" else "https://") + ct["value"].replace("https://", "").replace("http://", "")}}
-                                 if ct.get("kind") in ("website", "email") else {})))
+        href = str(ct.get("href") or "")
+        shown = f"{ct.get('label', '')}: {ct['value']}" if ct.get("label") else ct["value"]
+        # نشانیِ مکتوب (وب‌سایت، ایمیل، پیوند) چپ‌به‌راستِ لاتین می‌ماند؛ برچسب فارسی است
+        els.append(scene.text(f"ct{i}", m + 12 * u, cy + i * row_h, c.cw - 24 * u, row_h - 1 * u, shown, font=c.bf, weight=500, size=4 * u, color="#ffffff", align="center", max_lines=1,
+                              shrink=0.3, valign="middle", **({"link": {"url": href}} if href.startswith(("http", "tel:", "mailto:")) else {})))
+    target = next((x for x in contacts if x.get("kind") in ("whatsapp",) or x.get("wa")), None)
+    qr_url = (target or {}).get("wa") or (target or {}).get("href") or next((x.get("href") for x in contacts if x.get("kind") == "website" and str(x.get("href")).startswith("http")), "")
+    if qr_url:
+        size = 34 * u
+        qy = min(cy + min(len(contacts), 6) * row_h + 6 * u, H - m - size - 22 * u)
+        qels = qr.elements("qr", qr_url, W / 2 - size / 2, qy, size, color="#111111", bg="#ffffff", pad=3 * u)
+        if qels:
+            els += qels
+            els.append(scene.text("qr-label", m, qy + size + 5 * u, c.cw, 7 * u,
+                                  "برای گفت‌وگو و استعلام در واتساپ اسکن کنید" if (target or {}).get("wa") or (target or {}).get("kind") == "whatsapp" else "برای دیدنِ جدولِ کامل اسکن کنید",
+                                  font=c.bf, weight=500, size=3.6 * u, color="#ffffff", opacity=0.9, align="center", max_lines=1, shrink=0.3))
     return {"bg": gradient(160, (0, pal["dark"], 1), (1, pal["secondary"], 1)), "elements": els}
 
 
+# ───────────────────────────── جدولِ سایز و کد
+
+#: ردیف در هر صفحهٔ جدول (A4 پرتره)؛ جدولِ بلندتر چند صفحه می‌شود (``start``/``count``)
+TABLE_ROWS = 24
+
+
+def table_pages(p: dict) -> int:
+    """چند صفحه برای جدولِ سایز و کدِ این محصول لازم است (۰ اگر جدول ندارد)."""
+    tb = prod.size_table(p)
+    return -(-len(tb["rows"]) // TABLE_ROWS) if tb else 0
+
+
+def size_table(spec: dict, c: Ctx) -> dict:
+    """«جدولِ سایز و کد» یک خانوادهٔ محصول: سه ستون (سایز، مشخصات، کدِ کالا) از دادهٔ ثبت‌شدهٔ محصول؛ کدها رقمِ لاتین و چپ‌به‌راست (قابلِ کپی/جست‌وجو).
+
+    ورودی: spec (``product``، ``start``، ``count``)، c؛ خروجی: dict. بدونِ جدولِ ثبت‌شده، صفحه فقط عنوان و یادداشتِ «جدولِ کامل با استعلام» دارد (و در ``empty_pages`` می‌آید).
+    فراخوانی می‌کند: _heading, _footer, products.size_table.
+    """
+    pal, u = c.pal, c.u
+    els: list[dict] = []
+    p = c.products.get(int(spec.get("product") or 0)) or {}
+    tb = prod.size_table(p) or {"rows": [], "total": 0, "note": ""}
+    start = max(0, int(spec.get("start") or 0))
+    rows = tb["rows"][start:start + max(1, int(spec.get("count") or TABLE_ROWS))]
+    title = spec.get("title") or (p.get("name") or "جدولِ سایز و کد")
+    y = _heading(c, els, title, kicker=spec.get("kicker") or ("جدولِ سایز و کد" + (f" — {p['category']}" if p.get("category") else "")))
+    hh = 8.5 * u
+    code_w = 62 * u
+    size_w = 26 * u
+    spec_w = c.cw - code_w - size_w
+    xr = c.W - c.m                                                       # ستونِ «سایز» سمتِ راست، «کد» سمتِ چپ
+    els.append(scene.rect("thead", c.m, y, c.cw, hh, pal["primary"], radius=[2 * u, 2 * u, 0, 0]))
+    els.append(scene.text("th-size", xr - size_w, y, size_w - 3 * u, hh, "سایز", font=c.bf, weight=700, size=3.4 * u, color=pal["on_primary"], valign="middle", align="right", max_lines=1))
+    els.append(scene.text("th-spec", xr - size_w - spec_w, y, spec_w - 3 * u, hh, "مشخصات", font=c.bf, weight=700, size=3.4 * u, color=pal["on_primary"], valign="middle", align="right", max_lines=1))
+    els.append(scene.text("th-code", c.m + 3 * u, y, code_w - 3 * u, hh, "کدِ کالا", font=c.bf, weight=700, size=3.4 * u, color=pal["on_primary"], valign="middle", align="left", max_lines=1))
+    y += hh
+    bottom = c.H - c.m - 10 * u - (7 * u if tb.get("note") else 0)
+    rh = min(11 * u, (bottom - y) / max(1, len(rows) or 1))
+    for i, r in enumerate(rows):
+        ry = y + i * rh
+        els.append(scene.rect(f"r{i}", c.m, ry, c.cw, rh, pal["surface"] if i % 2 == 0 else pal["light"]))
+        els.append(scene.text(f"r{i}-size", xr - size_w, ry, size_w - 3 * u, rh, r["size"], font=c.bf, weight=700, size=3.9 * u, color=pal["text"], valign="middle", align="right", max_lines=1, shrink=0.3))
+        els.append(scene.text(f"r{i}-spec", xr - size_w - spec_w, ry, spec_w - 3 * u, rh, r["spec"], font=c.bf, weight=400, size=3.7 * u, color=pal["text"], valign="middle", align="right",
+                              max_lines=1, shrink=0.35))
+        els.append(scene.text(f"r{i}-code", c.m + 3 * u, ry, code_w - 3 * u, rh, r["code"], font=c.bf, weight=600, size=3.5 * u, color=pal["primary"], valign="middle", align="left", dir="ltr",
+                              max_lines=1, shrink=0.35))
+    if rows:
+        els.append(scene.line("tfoot", c.m, y + len(rows) * rh, c.W - c.m, y + len(rows) * rh, pal["primary"], 0.5 * u))
+    if tb.get("note") and (start + len(rows) >= len(tb["rows"])):
+        els.append(scene.text("note", c.m, y + len(rows) * rh + 2 * u, c.cw, 6 * u, tb["note"], font=c.bf, size=2.9 * u, color=pal["muted"], max_lines=2, align="right"))
+    _footer(c, els)
+    return {"bg": pal["bg"], "elements": els}
+
+
 BUILDERS = {"cover": cover, "toc": toc, "text": text_page, "grid": grid, "hero": hero, "price_list": price_list, "lookbook": lookbook, "steps": steps_page,
-            "divider": divider, "back": back}
+            "divider": divider, "back": back, "size_table": size_table}
 
 
 def page_title(spec: dict, c: Ctx) -> str:
@@ -575,6 +703,9 @@ def page_title(spec: dict, c: Ctx) -> str:
     if spec["type"] == "hero":
         p = c.products.get(int(spec.get("product") or 0))
         return p["name"] if p else "محصولِ ویژه"
+    if spec["type"] == "size_table":
+        p = c.products.get(int(spec.get("product") or 0))
+        return f"جدولِ سایز و کد — {p['name']}" if p else "جدولِ سایز و کد"
     if spec["type"] == "back":
         return "تماس با ما"
     return PAGE_TYPE_FA.get(spec["type"], spec["type"])

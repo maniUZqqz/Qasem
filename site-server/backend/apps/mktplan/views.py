@@ -18,7 +18,7 @@ from rest_framework.views import APIView
 from apps.stores import access
 from apps.stores.models import Store
 
-from . import clock, facts as facts_mod, guide, kinds, planner, runner
+from . import clock, facts as facts_mod, guide, kinds, planner, runner, shift as shift_mod, slots as slots_mod
 from .models import BugReport, MarketingPlan, PlanItem
 
 logger = logging.getLogger(__name__)
@@ -83,7 +83,7 @@ class PlanView(APIView):
         """action: create | run | restart | refresh. ‏create/restart فقط ساختار؛ run می‌سازد (در پس‌زمینه)."""
         store = _store(request, store_id, write=True)
         action = str(request.data.get("action") or "create")
-        if action not in ("create", "run", "restart", "refresh", "create_run"):
+        if action not in ("create", "run", "restart", "refresh", "create_run", "shift", "merge"):
             return _err("عملیاتِ نامعتبر است.")
         start = None
         raw = request.data.get("start_date")
@@ -97,6 +97,33 @@ class PlanView(APIView):
             return _err("برنامهٔ نامعتبر است.")
         plan = _plan(store, key)
         info: dict = {}
+        if action == "shift":
+            # «جابه‌جاییِ تاریخ»: فقط تقویم عوض می‌شود (محتوا و ساخته‌ها دست‌نخورده)؛ ``start_date`` الزامی است
+            if plan is None:
+                return _err("هنوز برنامه‌ای ساخته نشده؛ اول «ساختنِ برنامه» را بزنید.", 404)
+            if start is None:
+                return _err("تاریخِ شروعِ تازه را بدهید (سال-ماه-روز).")
+            try:
+                info = shift_mod.shift_plan(plan, start, user=request.user)
+            except shift_mod.ShiftError as exc:
+                return _err(str(exc))
+            plan.refresh_from_db()
+            return Response({"plan": runner.plan_public(plan), "info": info, "started": ""}, status=status.HTTP_200_OK)
+        if action == "merge":
+            # دو برنامهٔ هم‌زمان با کارِ هم‌نوع در یک روز: برنامهٔ «خط‌ها» پس از برنامهٔ عمومی شروع شود (فقط تقویم)
+            other_key = "lines" if key == "starter" else "starter"
+            other = _plan(store, other_key)
+            if plan is None or other is None:
+                return _err("برای هم‌آهنگ‌کردنِ دو برنامه، هر دو باید ساخته شده باشند.", 404)
+            first = plan if plan.start_date <= other.start_date else other
+            second = other if first is plan else plan
+            target = max(clock.today_tehran(), first.start_date + dt.timedelta(days=first.days))
+            try:
+                info = {"moved": second.key, **shift_mod.shift_plan(second, target, user=request.user)}
+            except shift_mod.ShiftError as exc:
+                return _err(str(exc))
+            plan.refresh_from_db()
+            return Response({"plan": runner.plan_public(plan), "info": info, "started": ""}, status=status.HTTP_200_OK)
         if action in ("create", "create_run", "restart") or plan is None:
             if action in ("run", "refresh") and plan is None:
                 return _err("هنوز برنامه‌ای ساخته نشده؛ اول «ساختنِ برنامه» را بزنید.", 404)
@@ -129,14 +156,17 @@ class ItemView(APIView):
         store = _store(request, store_id, write=True)
         item = get_object_or_404(PlanItem.objects.select_related("plan"), pk=item_id, plan__store=store)
         d = request.data.get("decision")
-        if d is not None:
-            if d not in ("", "approved", "done", "skipped"):
-                return _err("تصمیمِ نامعتبر است.")
-            item.decision = d
+        if d is not None and d not in ("", "approved", "done", "skipped"):
+            return _err("تصمیمِ نامعتبر است.")
         if "draft" in request.data:
             item.draft = str(request.data.get("draft") or "")[:20000]
             item.ai_wait = False                               # متنی که مالک ویرایش کرد دیگر بازنویسی نمی‌شود
-            item.meta = {**(item.meta or {}), "edited": True}
+            item.meta = {**slots_mod.status_after(item.meta, item.draft), "edited": True}
+        if d in ("approved", "done") and slots_mod.has_open(item.draft):
+            # جای‌گیرِ «[…]»ِ پرنشده = متنِ ناقص؛ تا مالک پرش نکند تأیید/انتشار بسته است
+            return _err(slots_mod.owner_message(slots_mod.open_slots(item.draft)), 409, open_slots=slots_mod.open_slots(item.draft))
+        if d is not None:
+            item.decision = d
         item.save()
         runner.sync_item(item)
         return Response({"item": runner.item_public(item)})

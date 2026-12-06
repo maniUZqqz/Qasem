@@ -102,7 +102,9 @@ def style_thumb(request, style_id: str):
 # lands off-screen (the preview was a black panel). The Persian text inside the composition sets its own direction, as in the render shell.
 PLAYER_HTML = """<!doctype html><html lang="fa" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>motion player</title><style>html,body,#root{margin:0;height:100%;background:#000;overflow:hidden}</style></head>
-<body><div id="root"></div><script>window.__NM_FONT_BASE="/api/v1/motion/player/fonts/";</script>
+<body><div id="root"></div><script>/* iframe با sandbox="allow-scripts" مبدأِ یکتا دارد و خواندنِ localStorage/sessionStorage خطای SecurityError می‌دهد (۱۲/۰۵: خطای کنسولِ استودیوی موشن)؛ جایگزینِ درون‌حافظه‌ای */
+["localStorage","sessionStorage"].forEach(function(n){try{window[n].length}catch(e){var m={};try{Object.defineProperty(window,n,{value:{getItem:function(k){return Object.prototype.hasOwnProperty.call(m,k)?m[k]:null},setItem:function(k,v){m[k]=String(v)},removeItem:function(k){delete m[k]},clear:function(){m={}},key:function(){return null},length:0}})}catch(e2){}}});
+window.__NM_FONT_BASE="/api/v1/motion/player/fonts/";</script>
 <script src="/api/v1/motion/player/player.js?v=__V__"></script></body></html>"""
 
 PLAYER_CSP = ("default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src 'self'; "

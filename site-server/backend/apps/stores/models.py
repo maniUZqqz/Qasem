@@ -16,6 +16,9 @@ class Store(TimeStampedModel):
 
     owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name="stores")
     name = models.CharField(max_length=200)
+    #: نامِ فارسیِ برند برای متنِ فارسی (کپشن، هشتگ، امضا، کاتالوگ، ارائه، پوستر)؛ خالی ⇒ ``apps.stores.brand.display_name`` از لایهٔ تلفظ یا خودِ نام می‌خواند
+    brand_name_fa = models.CharField("نامِ فارسیِ برند", max_length=200, blank=True, default="",
+                                     help_text="مثلاً «اباوان» برای فروشگاهی که در سایت فقط ABAone لاتین دارد؛ در متن‌های فارسی و هشتگ‌ها همین می‌آید.")
     slug = models.SlugField(max_length=220, unique=True, allow_unicode=True, blank=True)
     business_type = models.CharField(max_length=100, blank=True)
     description = models.TextField(blank=True)

@@ -12,7 +12,7 @@ from typing import Any
 
 from django.db.models import Count
 
-from apps.common.fatext import en_digits, fa_digits
+from apps.common.fatext import en_digits, fa_digits, fa_text_digits, sort_numeric_list
 
 from . import clock, drafts, kinds
 
@@ -50,9 +50,9 @@ def _slug(text: str, n: int = 24) -> str:
 
 
 def _column_note(key: str, value: str, n: int = 5) -> str:
-    """«سایز (mm): 10، 12، 14» — حداکثر ``n`` مقدارِ اولِ ستون (از خودِ جدولِ سایزِ سایت)."""
-    vals = [v.strip() for v in str(value).replace("…", "").split("،") if v.strip()]
-    return f"{key}: " + "، ".join(vals[:n])
+    """«سایز (mm): ۶۳، ۷۵، ۹۰» — حداکثر ``n`` مقدارِ ستون (از خودِ جدولِ سایزِ سایت)؛ مقدارِ عددی صعودی و بی‌تکرار، رقم‌ها یکدستِ فارسی (۷۵، ۶۳، ۹۰ ⇒ ۶۳، ۷۵، ۹۰)."""
+    vals = sort_numeric_list([v.strip() for v in str(value).replace("…", "").split("،") if v.strip()])
+    return fa_text_digits(f"{key}: " + "، ".join(vals[:n]))
 
 
 def _compact_shape(product) -> bool:
@@ -149,13 +149,14 @@ def top_lines(store, limit: int = MAX_LINES, only: list | None = None, *, light:
             notes.append(_column_note(a.key, a.value))
             if len(notes) >= 3:
                 break
+        site_url = next((str(a.value) for a in flagship.attributes.all() if a.key == "نشانی در سایت" and str(a.value).startswith("http")), "")
         image_id = None
         if not light:                                                    # عکسِ اصلیِ محصولِ شاخص (برای صحنهٔ «محصول» در ریلز)؛ بی‌عکس ⇒ None
             main = flagship.images.order_by("-is_main", "order", "id").first()
             image_id = main.pk if main is not None and main.image else None
         out.append({"category_id": c.pk, "name": c.name, "key": _slug(c.name) if re.search(r"[A-Za-z0-9]", c.name) else f"c{c.pk}", "families": c.n, "variants": c.nv,
                     "product_id": flagship.pk, "product_name": flagship.name, "product_ids": [p.pk for p in sorted(prods, key=lambda p: p.pk)][:MAX_CATALOG_PRODUCTS],
-                    "sample_names": [p.name for p in prods[:4]], "column_notes": notes, "image_id": image_id})
+                    "sample_names": [p.name for p in prods[:4]], "column_notes": notes, "image_id": image_id, "site_url": site_url})
     return out
 
 
@@ -167,43 +168,63 @@ def stats_text(line: dict) -> str:
     return "، ".join(bits)
 
 
+#: «۲۶ خانواده، ۳۱۸ کدِ کالا» (یا فقط «۲۶ خانواده») در هر متنی؛ رقم‌ها فارسی یا لاتین
+_STATS_RE = re.compile(r"([۰-۹0-9]+)\s*خانواده(?:\s*[،,]\s*([۰-۹0-9]+)\s*کدِ\s*کالا)?")
+
+
+def sync_numbers(text: str, line: dict) -> str:
+    """شمارِ «n خانواده، m کدِ کالا»ی داخلِ متن را با دادهٔ خطِ همان کار (``meta.line``) یکی می‌کند؛ بقیهٔ متن دست‌نخورده. بی‌اثرِ تکرارپذیر.
+
+    ریشهٔ ایرادِ «۳۱۸ به‌جای ۳۲۵» (۱۲/۰۵): پس از اصلاحِ آمارِ دسته، ``meta.line`` درست شد ولی پیش‌نویسِ ریلز و کاتالوگِ همان خط (که شمار را موقعِ ساخت در متن
+    نوشته بودند) تازه نشد."""
+    full, fam = stats_text(line), f"{fa_digits(str(line.get('families') or 0))} خانواده"
+    return _STATS_RE.sub(lambda m: full if (m.group(2) and line.get("variants")) else fam, str(text or ""))
+
+
+def number_problems(text: str, line: dict) -> list[str]:
+    """شمارهای «خانواده/کدِ کالا»ی متن که با ``meta.line`` نمی‌خواند (برای آزمون و گزارش)؛ سالم ⇒ []."""
+    from apps.common.fatext import en_digits
+
+    out = []
+    for m in _STATS_RE.finditer(str(text or "")):
+        fam, var = int(en_digits(m.group(1))), (int(en_digits(m.group(2))) if m.group(2) else None)
+        if fam != int(line.get("families") or 0) or (var is not None and line.get("variants") and var != int(line["variants"])):
+            out.append(m.group(0))
+    return out
+
+
 def source_text(lines: list[dict]) -> str:
     """متنِ «منبعِ مجاز» برای نگهبانِ ادعا: شمارهایی که از دادهٔ خودِ فروشگاه آمده ادعای ساختگی حساب نشود."""
     return " ".join(f"{ln['name']} {stats_text(ln)} {' '.join(ln['sample_names'])} {' '.join(ln['column_notes'])}" for ln in lines)
 
 
-def hashtags(f: dict, line: dict, limit: int = 6) -> list[str]:
-    """هشتگ‌های پیشنهادی: نامِ خط و نامِ برند و حوزهٔ کسب‌وکار (بدونِ هشتگِ ساختگیِ پرطرفدار)."""
-    from apps.content import hashtags as H
-
-    out: list[str] = []
-    for src in (line["name"], f.get("name", ""), " ".join((f.get("business") or "").split()[:3])):
-        words = [w for w in H.clean(re.sub(r"[^\w‌\s]", " ", src)).split("_") if w][:3]
-        while words and words[-1] in ("و", "با", "برای", "از", "در", "به", "که"):
-            words.pop()
-        tag = "_".join(words)
-        if tag and len(tag) >= 3 and tag not in out:
-            out.append(tag)
-    return ["#" + t for t in out[:limit]]
+def hashtags(f: dict, line: dict, limit: int = 8) -> list[str]:
+    """هشتگ‌های پیشنهادی: نامِ فارسیِ برند، نامِ خط، بخش‌های حوزهٔ کار و مخاطب (بدونِ هشتگِ ساختگیِ پرطرفدار)."""
+    return drafts.hashtags_from(f, line["name"], limit)
 
 
 def caption_draft(f: dict, line: dict) -> str:
-    """کپشنِ قاعده‌محورِ یک خط: قلاب (نامِ خط + برند)، یک جملهٔ واقعی از جدولِ سایز، دعوت به استعلام، هشتگ."""
-    name, brand = line["name"], f.get("name") or "فروشگاه"
-    site = f.get("site") or ""
+    """کپشنِ قاعده‌محورِ یک خط: قلاب (نامِ خط + نامِ فارسیِ برند)، یک جملهٔ واقعی از جدولِ سایز، راهِ استعلام (تلفن/واتساپ/سایت)، هشتگ."""
+    name, brand = line["name"], f.get("brand") or f.get("name") or "فروشگاه"
     lines = [f"{name} از {brand}", f"{stats_text(line)}؛ برای هر کالا جدولِ سایز و کدِ جداگانه."]
     if line["sample_names"]:
         lines.append("از جمله: " + "، ".join(line["sample_names"][:3]) + ".")
     if line["column_notes"]:
         lines.append(f"نمونه از مشخصاتِ «{line['product_name']}» — " + "؛ ".join(line["column_notes"][:2]) + ".")
-    lines.append(f"قیمت و موجودی: از طریقِ استعلام{(' — ' + site) if site else ''}.")
+    lines.append(drafts.inquiry_how(f) + ".")
+    contact = drafts.contact_line(f)
+    if contact:
+        lines.append(contact)
     tags = " ".join(hashtags(f, line))
     return "کپشنِ پیشنهادی:\n" + "\n".join(lines) + (f"\nهشتگ‌های پیشنهادی: {tags}" if tags else "") + "\n\nفقط پیش‌نویس است؛ چیزی خودکار منتشر نمی‌شود."
 
 
 def poster_content(f: dict, line: dict) -> dict:
     """متنِ پوستر: عنوان = نامِ خط، زیرعنوان = شمارِ واقعی، نشان = نامِ برند."""
-    return {"title": line["name"][:60], "subtitle": stats_text(line)[:70], "kicker": (f.get("name") or "")[:24]}
+    # لوگو (اگر هست) خودش نامِ برند را دارد؛ نامِ برند دوباره در قرصِ بالا نمی‌آید (۱۲/۰۵: برند دو بار). فراخوانِ پایین: نشانیِ سایت (≤۳۰ نویسه)
+    host = re.sub(r"^https?://", "", str(f.get("site") or "")).strip("/")
+    cta = (f"استعلام: {host}" if host and len(host) <= 18 else host)[:30]
+    return {"title": line["name"][:60], "subtitle": stats_text(line)[:70], "kicker": "" if f.get("has_logo") else (f.get("brand") or f.get("name") or "")[:24], "cta": cta}
 
 
 def motion_spec(f: dict, line: dict) -> dict:
@@ -213,7 +234,7 @@ def motion_spec(f: dict, line: dict) -> dict:
     site = (f.get("site") or "").replace("https://", "").replace("http://", "").strip("/")
     items = [n[:70] for n in line["sample_names"]][:4] or [stats_text(line)]
     cta = f"استعلامِ قیمت و سفارش: {site}" if site else (f.get("cta") or "برای استعلام تماس بگیرید")
-    scenes = [{"type": "title", "duration": 4.0, "kicker": (f.get("name") or "")[:40], "title": line["name"][:80], "subtitle": stats_text(line)[:90]}]
+    scenes = [{"type": "title", "duration": 4.0, "kicker": (f.get("brand") or f.get("name") or "")[:40], "title": line["name"][:80], "subtitle": stats_text(line)[:90]}]
     if line.get("image_id"):
         scenes.append({"type": "product", "duration": 5.0, "name": line["product_name"][:100], "price": "", "badge": "", "image": f"pimg:{int(line['image_id'])}",
                        "features": [n[:120] for n in line.get("column_notes", [])][:3]})
@@ -255,5 +276,5 @@ def slot_items(f: dict, start: dt.date, lines: list[dict]) -> list[dict[str, Any
 def default_goal(f: dict, lines: list[dict]) -> str:
     """هدفِ برنامه: برای هر خطِ اصلی محتوای آماده (پوستر، کپشن، ریلز، کاتالوگ) داشته باشیم؛ همه پیش‌نویس."""
     names = "، ".join(ln["name"] for ln in lines) or "خط‌های محصول"
-    return (f"برای خط‌های اصلیِ {f.get('name') or 'فروشگاه'} ({names}) هرکدام یک پوستر، یک ریلز، یک کپشنِ هشتگ‌دار و یک کاتالوگ آماده کنیم. "
+    return (f"برای خط‌های اصلیِ {f.get('brand') or f.get('name') or 'فروشگاه'} ({names}) هرکدام یک پوستر، یک ریلز، یک کپشنِ هشتگ‌دار و یک کاتالوگ آماده کنیم. "
             "همه‌چیز پیش‌نویس است؛ انتشار و ارسال فقط با تأییدِ شما انجام می‌شود.")

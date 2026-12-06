@@ -53,8 +53,10 @@ class NarrationTests(TestCase):
                 self.assertNotIn(bad, text, f"{pillar}: دستورِ نویسنده به صدا رسید")
             for bad in ("//", "https", "http", "[", "]"):
                 self.assertNotIn(bad, text, f"{pillar}: «{bad}» به صدا رسید")
-        self.assertIn("panel.example.test", drafts.reel_script(self.f, "intro"))
-        self.assertIn("panel.example.test", drafts.reel_script(self.f, "offer"))
+        # ۱۲/۰۵ (P1-5): نشانیِ اینترنتی خوانده نمی‌شود؛ گوینده «لینکِ سایت را در توضیحات می‌بینید» می‌گوید
+        self.assertNotIn("panel.example.test", drafts.reel_script(self.f, "intro"))
+        self.assertIn("لینکِ سایت را در توضیحات می‌بینید", drafts.reel_script(self.f, "intro"))
+        self.assertIn("لینکِ سایت را در توضیحات می‌بینید", drafts.reel_script(self.f, "offer"))
 
     def test_motion_spec_shows_only_readable_lines_and_respects_a_missing_logo(self):
         """آزمون: «motion spec shows only readable lines and respects a missing logo»"""
@@ -71,9 +73,9 @@ class NarrationTests(TestCase):
         self.assertEqual(with_logo["brand"]["logo"], "store-logo")
 
     def test_the_site_is_spoken_as_people_say_it(self):
-        """آزمون: «the site is spoken as people say it»"""
-        self.assertEqual(drafts.spoken("از کجا شروع کنم؟ https://panel.chagher.ir"), "از کجا شروع کنم؟ panel.chagher.ir")
-        self.assertEqual(drafts.spoken("شروع: https://panel.chagher.ir"), "شروع، panel.chagher.ir")
+        """نشانیِ اینترنتی خوانده نمی‌شود؛ جایش جملهٔ «لینکِ سایت را در توضیحات می‌بینید» می‌آید (۱۲/۰۵)."""
+        self.assertEqual(drafts.spoken("از کجا شروع کنم؟ https://panel.chagher.ir"), "از کجا شروع کنم؟ لینکِ سایت را در توضیحات می‌بینید")
+        self.assertEqual(drafts.spoken("شروع: https://panel.chagher.ir"), "شروع، لینکِ سایت را در توضیحات می‌بینید")
         self.assertEqual(drafts.spoken("برنامهٔ ورزشی + غذایی"), "برنامهٔ ورزشی و غذایی")
 
     def test_narration_is_taken_from_the_reels_own_spoken_text(self):

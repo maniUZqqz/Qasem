@@ -135,3 +135,24 @@ def is_glued(tag) -> bool:
         and norm not in _WORDS
         and clean(repair(tag)) == word
     )
+
+
+#: برچسبِ لاتینِ فنی ⇒ همتای فارسی برای مخاطبِ فارسی‌زبان («#pdf» ⇒ «#پی_دی_اف»)
+_LATIN_TO_FA = {"pdf": "پی_دی_اف", "ai": "هوش_مصنوعی", "app": "اپلیکیشن", "gif": "گیف"}
+
+
+def tidy(value, limit: int = 12) -> list[str]:
+    """فهرستِ هشتگ‌ها را یکدست می‌کند (۱۲/۰۵، آزمونِ بازار): همه با «#»، بی‌تکرار («چغر» و «#چغر» یکی است)، برچسبِ لاتینِ فنی فارسی، بی‌فاصله/نیم‌فاصله؛
+    ترتیبِ اول‌دیده حفظ می‌شود و تا ``limit`` برچسب. ورودی: فهرست یا متن؛ خروجی: list[str] (بی‌اثرِ تکرارپذیر)."""
+    out, seen = [], set()
+    for raw in repair_all(value):
+        word = clean(raw)
+        word = _LATIN_TO_FA.get(word.lower(), word).replace("‌", "_")
+        key = normalize(word)
+        if not word or key in seen:
+            continue
+        seen.add(key)
+        out.append("#" + word)
+        if len(out) >= limit:
+            break
+    return out

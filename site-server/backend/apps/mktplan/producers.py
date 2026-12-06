@@ -22,7 +22,7 @@ from django.utils import timezone
 from apps.common.fatext import fa_digits
 
 from . import ai as plan_ai
-from . import clock, drafts, kinds, lines as lines_mod, refs
+from . import clock, drafts, kinds, lines as lines_mod, refs, slots as slots_mod, tracking
 from .models import PlanItem
 
 logger = logging.getLogger(__name__)
@@ -144,6 +144,25 @@ def _owner_product(ctx: Ctx):
     if ctx.f.get("flagship"):
         prod = Product.objects.filter(store=ctx.store, name=ctx.f["flagship"]).first()
     return prod or Product.objects.filter(store=ctx.store).order_by("pk").first()
+
+
+_CONTENT_KINDS = ("post", "carousel", "story", "reel", "email")
+
+
+def _variant(ctx: Ctx, item: PlanItem) -> int:
+    """شمارهٔ این کار در میانِ کارهای هم‌زاویه (``meta.pillar``) به ترتیبِ برنامه: ۰ برای اولی، ۱ برای دومی…
+
+    پرسش‌وپاسخ و موضوعِ محصولی بینِ دو کارِ هم‌زاویه می‌چرخد تا دو پست همان سه پرسش را تکرار نکنند."""
+    pillar = (item.meta or {}).get("pillar") or ""
+    if not pillar:
+        return 0
+    n = 0
+    for other in ctx.plan.items.order_by("day", "order", "id"):
+        if other.pk == item.pk:
+            return n
+        if other.kind in _CONTENT_KINDS and (other.meta or {}).get("pillar") == pillar:
+            n += 1
+    return n
 
 
 def _plan_campaign(ctx: Ctx, suffix: str):
@@ -299,7 +318,7 @@ def p_content(ctx: Ctx, item: PlanItem):
         return
     pillar = (item.meta or {}).get("pillar") or "intro"
     camp = _plan_campaign(ctx, f"هفتهٔ {clock.fa_digits(str((item.meta or {}).get('week') or 1))}")
-    text = item.draft or drafts.content_draft(item.kind, pillar, ctx.f)
+    text = item.draft or drafts.content_draft(item.kind, pillar, ctx.f, variant=_variant(ctx, item))
     task = CT.objects.create(campaign=camp, store=ctx.store, kind=CT.Kind.CONTENT, title=item.title[:200],
                              detail=f"{text}\n\nموعدِ پیشنهادیِ انتشار: {clock.fa_when(when)} — فقط پیشنهاد؛ چیزی خودکار منتشر نمی‌شود.",
                              due_at=when, because="برنامهٔ بازاریابی", order=item.day * 10 + item.order)
@@ -348,8 +367,20 @@ def p_ideas(ctx: Ctx, item: PlanItem):
     count = 8 if item.key.endswith(".bank") else 6
     # موضوع = محصولِ اصلی؛ واقعیت‌ها = جملهٔ معرفیِ خودِ فروشگاه (ایده‌ها فقط از همین‌ها می‌آیند، نه از نامِ بسته‌ها و قیمت‌ها)
     facts = [x for x in (ctx.f.get("one_liner"), ctx.f.get("tagline")) if x]
-    res = generator.generate_and_save(ctx.store, count=count, use_ai=bool(ok_ai), ctx=fill.context(ctx.store), topic=ctx.f.get("flagship", ""),
-                                      facts=facts, variation=0 if item.key.endswith(".bank") else 1)
+    variation = 0 if item.key.endswith(".bank") else 1
+    subjects = ctx.f.get("subjects") or []
+    if len(subjects) >= 3:
+        # فروشگاهِ چندخطی: ایده‌ها بینِ خط‌های محصول تقسیم می‌شود (۱۲/۰۵: همه روی «رایزر پلیمری» می‌چرخید)؛ هر خط ۱ تا ۲ ایده، ترتیبِ خط‌ها با variation می‌چرخد
+        pool = subjects[variation * 2:] + subjects[:variation * 2]
+        picks = pool[:max(3, min(4, count // 2))]
+        per = max(1, -(-count // len(picks)))
+        results = [generator.generate_and_save(ctx.store, count=per, use_ai=bool(ok_ai), ctx=fill.context(ctx.store), topic=s["name"], facts=facts, variation=variation + i)
+                   for i, s in enumerate(picks)]
+        res = {"ideas": [i for r in results for i in r["ideas"]], "via": "formula" if all(r["via"] == "formula" for r in results) else "ai",
+               "message": next((r["message"] for r in results if r.get("message")), "")}
+    else:
+        res = generator.generate_and_save(ctx.store, count=count, use_ai=bool(ok_ai), ctx=fill.context(ctx.store), topic=ctx.f.get("flagship", ""),
+                                          facts=facts, variation=variation)
     keys = [i.get("key") for i in res["ideas"] if i.get("key")]
     for row in StoreIdea.objects.filter(store=ctx.store, key__in=keys):
         refs.add(item, refs.make("idea", row.pk, (row.data or {}).get("title", row.key), ctx.url("ideas")))
@@ -473,7 +504,7 @@ def p_inbox(ctx: Ctx, item: PlanItem):
 
     st, _ = InboxSettings.objects.get_or_create(store=ctx.store)
     base = {
-        "معرفی": ctx.f["tagline"] and f"{ctx.f['name']}: {ctx.f['tagline']}" or f"{ctx.f['name']}: {drafts._one_liner(ctx.f) or '[یک جمله دربارهٔ کارتان]'}",
+        "معرفی": ctx.f["tagline"] and f"{ctx.f['brand']}: {ctx.f['tagline']}" or f"{ctx.f['brand']}: {drafts._one_liner(ctx.f) or '[یک جمله دربارهٔ کارتان]'}",
         "شروع": f"برای شروع از این نشانی استفاده کنید: {drafts._site(ctx.f)}",
         "پشتیبانی": "پیامتان را دریافت کردیم؛ همکارانمان در اولین فرصت پاسخ می‌دهند.",
     }
@@ -667,7 +698,7 @@ def p_catalog(ctx: Ctx, item: PlanItem):
     ورودی: ctx, item.
     فراخوانی می‌کند: producer, _design.
     """
-    _design(ctx, item, "catalog", f"کاتالوگِ {ctx.f['name']} (پیش‌نویس)", {})
+    _design(ctx, item, "catalog", f"کاتالوگِ {ctx.f['brand']} (پیش‌نویس)", {})
     item.draft = item.draft or "خروجی‌ها: PDF چاپی، PDF نمایشی، PNG/JPG و PPTX از «استودیوی طراحی ⇐ کاتالوگ محصولات»."
 
 
@@ -678,8 +709,8 @@ def p_deck(ctx: Ctx, item: PlanItem):
     ورودی: ctx, item.
     فراخوانی می‌کند: producer, _design.
     """
-    _design(ctx, item, "deck", f"ارائهٔ کوتاهِ {ctx.f['name']} (پیش‌نویس)",
-            {"brief": f"معرفیِ {ctx.f['name']} به {ctx.f['audience_short']}: چه کاری می‌کند و چطور شروع کنیم.", "use_ai": False})
+    _design(ctx, item, "deck", f"ارائهٔ کوتاهِ {ctx.f['brand']} (پیش‌نویس)",
+            {"brief": f"معرفیِ {ctx.f['brand']} به {ctx.f['audience_short']}: چه کاری می‌کند و چطور شروع کنیم.", "use_ai": False})
     item.draft = item.draft or "خروجی‌ها: PPTX، PDF، PNG و ویدیو (همین برنامه، روزِ ۶) از «استودیوی طراحی ⇐ ارائه»."
 
 
@@ -692,13 +723,13 @@ def p_landing(ctx: Ctx, item: PlanItem):
     """
     from apps.design_studio import bridges
 
-    doc = _design(ctx, item, "ui", f"طرحِ صفحهٔ فرودِ {ctx.f['name']} (UI/UX)", {"template": "landing"})
+    doc = _design(ctx, item, "ui", f"طرحِ صفحهٔ فرودِ {ctx.f['brand']} (UI/UX)", {"template": "landing"})
     if doc is None:
         return
     site = (doc.meta or {}).get("site") or {}
     if not site.get("project_id"):
         try:
-            made = bridges.create_site(doc, ctx.owner, {"name": f"{ctx.f['name']} — پیش‌نویسِ صفحهٔ فرود"})
+            made = bridges.create_site(doc, ctx.owner, {"name": f"{ctx.f['brand']} — پیش‌نویسِ صفحهٔ فرود"})
             site = made if isinstance(made, dict) else {}
             doc.refresh_from_db()
             site = (doc.meta or {}).get("site") or site
@@ -786,6 +817,17 @@ def _script_for(ctx: Ctx, item: PlanItem) -> str:
     return drafts.reel_script(ctx.f, (item.meta or {}).get("pillar") or "intro")
 
 
+def _voice_title(ctx: Ctx, item: PlanItem) -> str:
+    """عنوانِ صدا از خودِ ریلزِ همراه (قلابش، وگرنه عنوانش)؛ پیش‌تر عنوانِ «زاویه» (مثلاً «دعوت به شروع») می‌آمد و صدا با ریلز جور درنمی‌آمد."""
+    comp = ctx.sibling((item.meta or {}).get("for"))
+    if comp is not None:
+        hook = drafts.hook_of(comp.draft or "")
+        if hook:
+            return f"گوینده — {hook}"[:100]
+        return f"گوینده — {comp.title}"[:100]
+    return item.title[:100]
+
+
 ZWNJ = chr(0x200C)                                   # نیم‌فاصله
 _WORD = re.compile(r"[\w" + ZWNJ + r"]+")
 _DIAC = re.compile("[" + chr(0x64B) + "-" + chr(0x65F) + chr(0x670) + "]")      # اعراب (کسره، فتحه، …)؛ «نگرانیِ» با «نگرانی» یکی است
@@ -796,7 +838,7 @@ _STOP = {_DIAC.sub("", w) for w in _STOP}
 
 def _topic_words(text: str, f: dict) -> set[str]:
     """واژه‌های معنادارِ یک متنِ فارسی (بدونِ نامِ فروشگاه و واژه‌های عمومیِ «موشن/ریلز/…»)، برای سنجیدنِ این‌که دو چیز دربارهٔ یک موضوع‌اند."""
-    brand = {_DIAC.sub("", w) for w in _WORD.findall(str(f.get("name") or ""))}
+    brand = {_DIAC.sub("", w) for w in _WORD.findall(str(f.get("name") or "") + " " + str(f.get("brand") or ""))}
     out = set()
     for w in _WORD.findall(str(text or "")):
         w = _DIAC.sub("", w).strip(ZWNJ)
@@ -888,7 +930,7 @@ def p_voiceover(ctx: Ctx, item: PlanItem):
     if not voices:
         raise NodeNotReady("صداهای MOSS هنوز از سرورِ پردازش گزارش نشده؛ با روشن‌شدنِ گره ساخته می‌شود.")
     try:
-        asset = studio.create_speech(ctx.store, ctx.owner, text=script, voice_id=voices[0]["id"], title=item.title[:100])
+        asset = studio.create_speech(ctx.store, ctx.owner, text=script, voice_id=voices[0]["id"], title=_voice_title(ctx, item))
     except studio.StudioError as exc:
         raise NodeNotReady(str(exc)) from exc
     if isinstance(asset, AudioAsset):
@@ -933,7 +975,7 @@ def p_music(ctx: Ctx, item: PlanItem):
         asset = next((a for a in spare if word in (a.title or "")), spare[0])
     else:
         try:
-            asset = studio.create_music(ctx.store, ctx.owner, style=style, seconds=30, title=f"موسیقیِ زمینهٔ {ctx.f['name']}"[:100])
+            asset = studio.create_music(ctx.store, ctx.owner, style=style, seconds=30, title=f"موسیقیِ زمینهٔ {ctx.f['brand']}"[:100])
         except studio.StudioError as exc:
             raise NodeNotReady(str(exc)) from exc
     refs.add(item, refs.make("audio_asset", asset.pk, asset.title or "موسیقی", ctx.url("audio_music")))
@@ -980,7 +1022,7 @@ def _thumb(ctx: Ctx, item: PlanItem, fmt: str, label: str, *, style: str | None 
         if subject:
             spec["subject"] = subject
         try:
-            made = T.create(ctx.store, ctx.owner, spec, variants=1, title=f"{ctx.f['name']} — {label}"[:150],
+            made = T.create(ctx.store, ctx.owner, spec, variants=1, title=f"{ctx.f['brand']} — {label}"[:150],
                             ai={"text": "", "preset": preset or drafts.bg_preset(ctx.f, pillar), "prompt_en": ""})
         except T.ThumbError as exc:
             raise NodeNotReady(str(exc)) from exc
@@ -1091,7 +1133,7 @@ def _up3d_brief(ctx: Ctx) -> dict:
     """خلاصهٔ پروژهٔ سه‌بعدی از واقعیت‌های فروشگاه. «cta» و «cta_short» را عمداً می‌دهیم: قالبِ «showcase» بدونِ آن‌ها می‌گوید «همین حالا از آپ‌مارکت
     سفارش بدید!» و روی صفحه می‌نویسد «سفارش در آپ‌مارکت»؛ یعنی ادعایی که دربارهٔ هیچ فروشگاهِ دیگری درست نیست."""
     cta = (ctx.f.get("cta") or "همین حالا شروع کنید").strip()
-    return {"product_name": ctx.f["flagship"] or ctx.f["name"], "description": drafts._one_liner(ctx.f)[:300], "brand": ctx.f["name"],
+    return {"product_name": ctx.f["flagship"] or ctx.f["brand"], "description": drafts._one_liner(ctx.f)[:300], "brand": ctx.f["brand"],
             "audience": ctx.f["audience"][:160], "cta": cta[:80], "cta_short": cta[:30]}
 
 
@@ -1134,7 +1176,7 @@ def p_up3d(ctx: Ctx, item: PlanItem):
     proj = Project.objects.filter(pk=live[0]["id"]).first() if live else None
     if proj is None:
         taken = refs.linked_ids(ctx.plan, "up3d_project", exclude_item=item)
-        title = f"{ctx.f['name']} — ویدیوی سه‌بعدیِ کوتاه"
+        title = f"{ctx.f['brand']} — ویدیوی سه‌بعدیِ کوتاه"
         proj = Project.objects.filter(owner=ctx.owner, title=title).first()
         if proj is None:
             proj, _job = U.create_project(ctx.owner, _up3d_brief(ctx), mode="template", template="showcase", title=title)
@@ -1268,7 +1310,7 @@ def p_line_catalog(ctx: Ctx, item: PlanItem):
     """
     line = _line(item)
     # عکسِ کالای بلند/قوطی در شبکه بریده نشود («contain»)؛ قیمتِ صفرِ منتشرنشده «استعلام قیمت» چاپ می‌شود، نه «رایگان» (design_studio/products.py + apply_inquiry)
-    _design(ctx, item, "catalog", f"کاتالوگِ {line['name']} — {ctx.f['name']} (پیش‌نویس)",
+    _design(ctx, item, "catalog", f"کاتالوگِ {line['name']} — {ctx.f['brand']} (پیش‌نویس)",
             {"products": line.get("product_ids") or [], "settings": {"image_fit": "contain"}}, adopt=False)
     item.draft = item.draft or f"کاتالوگِ «{line['name']}» ({lines_mod.stats_text(line)}) در «استودیوی طراحی ⇐ کاتالوگ»؛ خروجی PDF و تصویر."
 
@@ -1282,7 +1324,7 @@ def p_email(ctx: Ctx, item: PlanItem):
     ورودی: ctx, item.
     فراخوانی می‌کند: producer, _set_draft.
     """
-    _set_draft(ctx, item, drafts.email_draft(ctx.f, (item.meta or {}).get("pillar") or "intro"))
+    _set_draft(ctx, item, drafts.email_draft(ctx.f, (item.meta or {}).get("pillar") or "intro", _variant(ctx, item)))
     item.message = "متنِ ایمیل آماده است؛ چیزی نرفته است. موضوع و متن را بخوانید و از همین‌جا کپی کنید."
 
 
@@ -1325,6 +1367,17 @@ def p_review(ctx: Ctx, item: PlanItem):
     item.message = item.meta["needs_you"]
 
 
+def _slot_state(item: PlanItem) -> None:
+    """پیش‌نویسی که هنوز «[…]»ی پرنشده دارد (چیزی که فقط مالک می‌داند) ⇒ ``needs_you`` + ``open_slots`` (کار ⇐ «نیازمندِ شما» و تأییدش بسته)؛
+    پیش‌نویسِ کامل ⇒ این دو برداشته می‌شود. ``needs_you``ِ تولیدکننده (مثلاً «نظرِ واقعیِ مشتری») را عوض نمی‌کند."""
+    meta = dict(item.meta or {})
+    if meta.get("needs_you") and meta.get("needs_you_by") != "slots":
+        return
+    item.meta = slots_mod.status_after(meta, item.draft or "")
+    if item.meta.get("needs_you") and item.meta.get("needs_you_by") == "slots":
+        item.message = str(item.meta["needs_you"])[:290]
+
+
 def run_one(ctx: Ctx, item: PlanItem) -> dict:
     """یک کار را می‌سازد. ⇒ {"ok": bool, "error": str, "waiting": bool}؛ هیچ‌وقت استثنا نمی‌دهد."""
     fn = PRODUCERS.get(item.kind)
@@ -1337,6 +1390,8 @@ def run_one(ctx: Ctx, item: PlanItem) -> dict:
     try:
         fn(ctx, item)
         item.last_error = ""
+        _slot_state(item)
+        tracking.apply(ctx.plan, item, ctx.f)                  # لینکِ ردیابی‌شدهٔ /go/<شناسه> (UTM)؛ هیچ‌وقت کار را نمی‌شکند
         return {"ok": True, "error": "", "waiting": False}
     except NeedsYou as exc:
         item.meta = {**(item.meta or {}), "needs_you": str(exc)}

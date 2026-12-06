@@ -62,6 +62,46 @@ def snapshot(store, ids: list[int] | None = None, *, only_available: bool = True
     return out
 
 
+_TABLE_HEAD = re.compile(r"جدولِ سایز و کد\s*\(([^)]*)\)\s*:")
+_SIZE_CELL = re.compile(r"^[0-9۰-۹][0-9۰-۹./ ]*\s*(?:mm|cm|m|in|inch|اینچ|میلی‌?متر|سانتی‌?متر)$", re.I)
+_TOTAL = re.compile(r"از\s*([۰-۹0-9]+)\s*ردیف")
+
+
+def size_table(p: dict) -> dict | None:
+    """«جدولِ سایز و کد»ِ یک محصول از متنِ توضیحش (همان‌که ورودِ از سایت نوشته): ⇒ {rows: [{size، spec، code}]، total، shown، note} یا None.
+
+    سطرهای متن «• 73 mm · نر · رزوه‌ای ماده · 2 1/2 in — 0971240-83532-0073» است؛ ستونِ «سایز» = اولین بخش، «مشخصات» = بقیهٔ بخش‌ها، «کد» = پس از «—».
+    فقط دادهٔ ثبت‌شده خوانده می‌شود؛ هیچ ردیف یا کدی ساخته نمی‌شود. محصولِ بی‌جدول ⇒ None."""
+    from apps.common.fatext import en_digits
+
+    desc = str(p.get("desc") or p.get("short") or "")
+    m = _TABLE_HEAD.search(desc)
+    if not m:
+        return None
+    rows = []
+    for line in desc[m.end():].splitlines():
+        line = line.strip()
+        if not line.startswith("•"):
+            continue
+        body = line.lstrip("• ").strip()
+        spec, sep, code = body.rpartition(" — ")
+        if not sep:
+            spec, code = body, ""
+        cells = [c.strip() for c in spec.split(" · ") if c.strip()]
+        if cells:
+            # «سایز» = اولین بخشی که عدد+واحد است (63 mm، 2 1/2 in)؛ بقیه «مشخصات»؛ بدونِ چنین بخشی ⇒ همهٔ بخش‌ها مشخصات
+            i = next((k for k, c in enumerate(cells) if _SIZE_CELL.match(c)), None)
+            size = cells[i] if i is not None else ""
+            rest = [c for k, c in enumerate(cells) if k != i]
+            rows.append({"size": size, "spec": " · ".join(rest), "code": code.strip()})
+    if not rows:
+        return None
+    tm = _TOTAL.search(m.group(1))
+    total = int(en_digits(tm.group(1))) if tm else len(rows)
+    return {"rows": rows, "total": max(total, len(rows)), "shown": len(rows),
+            "note": f"{len(rows)} ردیفِ اول از {total} ردیفِ سایت؛ جدولِ کامل و قیمت با استعلام." if total > len(rows) else ""}
+
+
 def by_id(items: list[dict]) -> dict[int, dict]:
     """شناسهٔ «by»
 

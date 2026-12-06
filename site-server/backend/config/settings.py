@@ -1247,7 +1247,11 @@ if NM_INSIGHT_ON:
             "/readyz", "/metrics", "/3d/", "/api/v1/compute/", "/api/v1/mobile/", "/api/v1/jobs/", "/api/v1/notifications",
             "/api/v1/panel/flags", "/api/v1/version", "/api/schema", "/api/docs",
             "/api/v1/insight/",   # APIِ خودِ پنلِ A/B (کارمند است، نه بازدیدکننده)
-        ],
+        ] + ([] if env_bool("NM_INSIGHT_TRACK_PANEL", False) else [
+            # ۱۲/۰۵ (آزمونِ بازار A6): گزارش‌های NM «کارکنان و آزمونگرها» را می‌شمرد (/panel/stores/39/…، حساب‌های QA)، نه مخاطبِ سایتِ فروشگاه‌ها؛ پنل از آمار بیرون است.
+            # برای شمردنِ پنل: NM_INSIGHT_TRACK_PANEL=1. بُعدِ فروشگاه: لینک‌های کمپینِ برنامه ``utm_campaign=s<فروشگاه>-<برنامه>`` و ``notes=store=…`` دارند (mktplan/tracking.py).
+            "/panel/",
+        ]),
         # رویدادهای کسب‌وکار (ثبت‌نام، سبد، پرداخت، خرید، ورود) فقط از سرور می‌آیند؛ مرورگر نمی‌تواند جعلشان کند
         "BEACON_TYPES": ["pageview", "click", "scroll", "custom"],
         "APP_API_TYPES": ["pageview", "click", "scroll", "custom"],

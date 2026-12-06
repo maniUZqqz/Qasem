@@ -23,6 +23,25 @@ import {
 } from "../../components/ui";
 import { Job, JobState } from "../../types";
 
+/** یک کارِ منتظر/در حالِ ساخت از هر بخشِ سازنده (موشن، پوستر، صدا، شخصیت، طراحی، صفِ پردازش) — `GET /stores/{id}/queue-overview/`. */
+type OverviewRow = {
+  kind: string;
+  kind_label: string;
+  id: number;
+  title: string;
+  state: string;
+  state_label: string;
+  waiting_node: boolean;
+  message: string;
+  created_at: string;
+  url: string;
+};
+type Overview = {
+  rows: OverviewRow[];
+  counts: { total: number; waiting_node: number; running: number; by_kind: Record<string, number> };
+  node: { online?: boolean; name?: string };
+};
+
 /**
  * صف تولید — همه‌ی کارهای AI فروشگاه، در یک جا.
  *
@@ -111,12 +130,14 @@ export default function ProductionQueuePage() {
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [overview, setOverview] = useState<Overview | null>(null);
 
   /**
    * تابعِ پایدار (useCallback) «load»: بارگذاری.
    * خروجی: Promise.
-   * اثر جانبی: تغییر state: setJobs، setError.
+   * اثر جانبی: تغییر state: setJobs، setOverview، setError.
    * وابسته به: [storeId].
+   * کارهای «Job» + کارهای منتظرِ سرورِ پردازش از همهٔ بخش‌ها (پیش‌تر فقط Job شمرده می‌شد و صف «خالی» دیده می‌شد).
    */
   const load = useCallback(async () => {
     try {
@@ -124,6 +145,12 @@ export default function ProductionQueuePage() {
       setError(null);
     } catch (err) {
       setError(errorMessage(err));
+    }
+    try {
+      const { data } = await api.get<Overview>(`/stores/${storeId}/queue-overview/`);
+      setOverview(data);
+    } catch {
+      setOverview(null);
     }
   }, [storeId]);
 
@@ -135,11 +162,12 @@ export default function ProductionQueuePage() {
   // فعالی نیست، نظرسنجی متوقف می‌شود — یک صفحه‌ی باز و بی‌کار نباید هر
   // پنج ثانیه سرور را بزند.
   const active = (jobs ?? []).filter((j) => ACTIVE.includes(j.state));
+  const pending = overview?.counts.total ?? 0;
   useEffect(() => {
-    if (active.length === 0) return;
+    if (active.length === 0 && pending === 0) return;
     const timer = setInterval(() => void load(), 5000);
     return () => clearInterval(timer);
-  }, [active.length, load]);
+  }, [active.length, pending, load]);
 
   /**
    * تابع «cancel»: لغو.
@@ -293,7 +321,8 @@ export default function ProductionQueuePage() {
       {notice && <Alert tone="ok">{notice}</Alert>}
 
       <StatRow>
-        <StatTile label="در جریان" value={fa(active.length)} />
+        <StatTile label="در جریان" value={fa(active.length + (overview?.counts.running ?? 0))} />
+        <StatTile label="منتظرِ سرورِ پردازش" value={fa(overview?.counts.waiting_node ?? 0)} />
         <StatTile label="منتظر تأیید شما" value={fa(waiting.length)} />
         <StatTile label="شکست‌خورده" value={fa(failed.length)} />
         <StatTile label="تمام‌شده" value={fa(done.length)} />
@@ -306,14 +335,54 @@ export default function ProductionQueuePage() {
         </Alert>
       )}
 
+      {overview && overview.rows.length > 0 && (
+        <section data-testid="queue-overview">
+          <h2 className="mb-2 text-sm font-bold" style={{ color: "var(--text-2)" }}>
+            در صفِ سرورِ پردازش و در حالِ ساخت ({fa(overview.rows.length)})
+          </h2>
+          {!overview.node.online && (
+            <Alert tone="warn" title="سرورِ پردازش الان خاموش است">
+              این کارها در صفِ ماندگار می‌مانند و با روشن‌شدنِ سرور خودشان اجرا می‌شوند؛ نیازی به کلیک نیست.
+            </Alert>
+          )}
+          <div className="mt-2 space-y-2">
+            {overview.rows.map((r) => (
+              <Card key={`${r.kind}-${r.id}`}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge tone={r.waiting_node ? "warn" : "brand"}>{r.state_label}</Badge>
+                  <span className="font-bold" style={{ color: "var(--text)" }}>
+                    {r.title}
+                  </span>
+                  <span className="text-xs" style={{ color: "var(--text-3)" }}>
+                    {r.kind_label}
+                  </span>
+                  {r.url && (
+                    <Link to={r.url} className="mr-auto text-xs">
+                      باز کردن
+                    </Link>
+                  )}
+                </div>
+                {r.message && (
+                  <p className="mt-1 text-xs" style={{ color: "var(--text-3)" }}>
+                    {r.message}
+                  </p>
+                )}
+              </Card>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section>
         <h2 className="mb-2 text-sm font-bold" style={{ color: "var(--text-2)" }}>
           در جریان
         </h2>
         {active.length === 0 ? (
           <Card>
-            <EmptyState icon="ok" title="صف خالی است">
-              هیچ کاری روی GPU نیست. تولید محتوا از صفحه‌ی محصول شروع می‌شود.
+            <EmptyState icon="ok" title={pending > 0 ? "کاری الان روی GPU اجرا نمی‌شود" : "صف خالی است"}>
+              {pending > 0
+                ? "کارهای بالا منتظرِ نوبتِ سرورِ پردازش‌اند."
+                : "هیچ کاری روی GPU نیست. تولید محتوا از صفحه‌ی محصول شروع می‌شود."}
             </EmptyState>
           </Card>
         ) : (

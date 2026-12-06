@@ -88,7 +88,7 @@ class OverviewTests(Base):
         self.assertEqual(len(b["products"]), 5)
         self.assertTrue(b["products"][0]["image_ref"].startswith("product:"))
         self.assertEqual({s["key"] for s in b["deck"]["slide_types"]}, {"title", "agenda", "text", "product", "comparison", "stats", "timeline", "team", "cta", "section", "image"})
-        self.assertEqual({s["key"] for s in b["catalog"]["page_types"]}, {"cover", "toc", "text", "grid", "hero", "price_list", "lookbook", "steps", "divider", "back"})
+        self.assertEqual({s["key"] for s in b["catalog"]["page_types"]}, {"cover", "toc", "text", "grid", "hero", "price_list", "lookbook", "steps", "divider", "back", "size_table"})
         self.assertGreaterEqual(len(b["ui"]["styles"]), 14)
         self.assertEqual({d["key"] for d in b["ui"]["devices"]}, {"desktop", "tablet", "phone"})
         self.assertEqual({r["key"] for r in b["recipients"]}, {"printer", "social", "designer", "customer", "meeting", "kiosk", "dev"})

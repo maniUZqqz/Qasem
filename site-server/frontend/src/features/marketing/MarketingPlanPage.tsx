@@ -13,6 +13,7 @@ import { errorMessage } from "../../api/client";
 import Icon from "../../components/Icon";
 import { faDateTime } from "../../components/fmt";
 import { Alert, Badge, Button, Card, EmptyState, ErrorBox, PageHeader, SectionTitle, Spinner, Stat, TextArea, fa } from "../../components/ui";
+import { jalaliText } from "../content/ideas/logic";
 import {
   type Decision,
   type Plan,
@@ -25,6 +26,7 @@ import {
   patchItem,
   planAction,
   runItem,
+  shiftPlan,
 } from "./api";
 import "./marketing.css";
 
@@ -121,6 +123,7 @@ function ItemCard({
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(item.draft);
   const [copied, setCopied] = useState(false);
+  const [copiedPlain, setCopiedPlain] = useState(false);
 
   useEffect(() => {
     if (!editing) setText(item.draft);
@@ -164,8 +167,20 @@ function ItemCard({
     }
   };
 
+  /** «کپیِ متنِ ساده»: همان پیش‌نویس بدونِ اعرابِ کسره (برای اینستاگرام). */
+  const copyPlain = async () => {
+    try {
+      await navigator.clipboard.writeText(item.draft_plain || item.draft);
+      setCopiedPlain(true);
+      window.setTimeout(() => setCopiedPlain(false), 1500);
+    } catch {
+      setErr("کپی نشد؛ متن را با ماوس انتخاب کنید.");
+    }
+  };
+
   const tone = STATUS_TONE[item.status] ?? "neutral";
   const decided = item.decision !== "";
+  const blocked = item.open_slots.length > 0;                    // «[…]»ی پرنشده ⇒ تأیید/انتشار بسته
   return (
     <article className={`mp-item ${open ? "is-open" : ""} ${decided ? "is-decided" : ""}`} data-status={item.status} data-testid={`plan-item-${item.key}`}>
       <button type="button" className="mp-item-head" onClick={onToggle} aria-expanded={open}>
@@ -186,6 +201,32 @@ function ItemCard({
         <div className="mp-body">
           {item.brief && <p className="mp-brief">{item.brief}</p>}
           {item.needs_you && <Alert tone="warn" title="نیازمندِ شما">{item.needs_you}</Alert>}
+          {item.open_slots.length > 0 && (
+            <Alert tone="warn" title="جای خالیِ پرنشده — تأیید و انتشار بسته است">
+              <ul className="mp-list">
+                {item.open_slots.map((s) => (
+                  <li key={s}>{s}</li>
+                ))}
+              </ul>
+              «ویرایشِ متن» را بزنید و هر «[…]» را با دادهٔ واقعیِ خودتان عوض کنید.
+            </Alert>
+          )}
+          {item.link && item.link.url && (
+            <p className="mp-meta" data-testid="plan-item-link">
+              لینکِ ردیابی‌شده: <a href={item.link.url} target="_blank" rel="noreferrer" dir="ltr">{item.link.url}</a>
+              {typeof item.link.clicks === "number" && <span className="mp-muted"> · {fa(item.link.clicks)} کلیک</span>}
+            </p>
+          )}
+          {item.ai_wait && item.polish && (item.polish.pending || item.polish.fails || item.polish.noop) ? (
+            <p className="mp-muted">
+              بازنویسیِ هوشمند:{" "}
+              {item.polish.pending
+                ? "در صفِ سرورِ پردازش است؛ نتیجه خودکار می‌آید."
+                : item.polish.gave_up
+                  ? "هوش مصنوعی چند بار همان قالب را برگرداند؛ متنِ فعلی را خودتان ویرایش کنید."
+                  : `تلاشِ بعدی ${item.polish.next ? faDateTime(item.polish.next) : "به‌زودی"}${item.polish.why ? ` (${item.polish.why})` : ""}`}
+            </p>
+          ) : null}
           {item.error && <ErrorBox message={item.error} />}
           {item.checks.length > 0 && (
             <Alert tone="warn" title="پیش از انتشار بازبینی کنید">
@@ -235,6 +276,11 @@ function ItemCard({
                 {copied ? "کپی شد ✓" : "کپیِ متن"}
               </Button>
             )}
+            {item.draft && !editing && item.draft_plain && item.draft_plain !== item.draft && (
+              <Button size="sm" variant="secondary" onClick={copyPlain} data-testid="copy-plain">
+                {copiedPlain ? "کپی شد ✓" : "کپیِ متنِ ساده (بی‌کسره)"}
+              </Button>
+            )}
             {!editing ? (
               item.draft && (
                 <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
@@ -263,10 +309,10 @@ function ItemCard({
             )}
             {!decided ? (
               <>
-                <Button size="sm" disabled={busy} onClick={() => decide("approved")}>
+                <Button size="sm" disabled={busy || blocked} title={blocked ? "جای خالیِ پرنشده دارد" : undefined} onClick={() => decide("approved")}>
                   تأیید
                 </Button>
-                <Button size="sm" variant="secondary" disabled={busy} onClick={() => decide("done")}>
+                <Button size="sm" variant="secondary" disabled={busy || blocked} title={blocked ? "جای خالیِ پرنشده دارد" : undefined} onClick={() => decide("done")}>
                   منتشر / انجام شد
                 </Button>
                 <Button size="sm" variant="ghost" disabled={busy} onClick={() => decide("skipped")}>
@@ -333,6 +379,7 @@ export default function MarketingPlanPage() {
   const [group, setGroup] = useState<string>("");
   const [status, setStatus] = useState<string>("");
   const [openKeys, setOpenKeys] = useState<Set<string>>(new Set());
+  const [shiftTo, setShiftTo] = useState<string>("");
   const alive = useRef(true);
 
   /**
@@ -376,7 +423,7 @@ export default function MarketingPlanPage() {
    * خروجی: Promise.
    * اثر جانبی: تغییر state: setBusy، setError، setData، setNotice؛ زمان‌بندی (setTimeout).
    */
-  const act = async (action: "create" | "run" | "create_run" | "restart" | "refresh", note?: string) => {
+  const act = async (action: "create" | "run" | "create_run" | "restart" | "refresh" | "merge", note?: string) => {
     setBusy(true);
     setError(null);
     try {
@@ -384,6 +431,28 @@ export default function MarketingPlanPage() {
       setData({ plan: r.plan });
       setNotice(note ?? null);
       if (action !== "refresh" && action !== "create") window.setTimeout(() => void load(), 4000);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /**
+   * تابع «doShift»: تقویمِ برنامه را به تاریخِ انتخابی می‌برد (محتوا و ساخته‌ها دست‌نخورده).
+   * اثر جانبی: فراخوانی POST با action=shift؛ تغییر state: setBusy، setError، setData، setNotice.
+   */
+  const doShift = async (start: string) => {
+    if (!start) {
+      setError("تاریخِ شروعِ تازه را انتخاب کنید.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await shiftPlan(id, start, planKey);
+      setData({ plan: r.plan });
+      setNotice(r.info.message ?? "تقویمِ برنامه جابه‌جا شد.");
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -522,6 +591,38 @@ export default function MarketingPlanPage() {
               {plan.running ? " · در حالِ اجرا…" : ""}
             </p>
             <Counters plan={plan} />
+            {plan.ended && (
+              <Alert tone="warn" title="تاریخِ این برنامه گذشته است">
+                روزِ آخرِ برنامه تمام شده و همهٔ «زمانِ پیشنهادیِ انتشار»ها کهنه‌اند. با «جابه‌جاییِ تاریخ» همین برنامه (با همان متن‌ها و ساخته‌ها) از تاریخِ تازه‌ای شروع می‌شود.
+              </Alert>
+            )}
+            <div className="mp-actions" data-testid="plan-shift">
+              <label className="mp-muted" htmlFor="mp-shift-date">
+                جابه‌جاییِ تاریخِ شروع:
+              </label>
+              <input
+                id="mp-shift-date"
+                type="date"
+                dir="ltr"
+                className="u-input"
+                value={shiftTo || plan.suggested_start}
+                onChange={(e) => setShiftTo(e.target.value)}
+              />
+              <span className="mp-muted">{jalaliText(shiftTo || plan.suggested_start)}</span>
+              <Button size="sm" variant="secondary" disabled={busy} onClick={() => void doShift(shiftTo || plan.suggested_start)}>
+                <Icon name="clock" size={14} /> برنامه را از این روز شروع کن
+              </Button>
+            </div>
+            {"message" in plan.overlap && plan.overlap.message && (
+              <Alert tone="warn" title="دو برنامه روی یک روزها هم‌زمان‌اند">
+                {plan.overlap.message}
+                <div className="mp-actions">
+                  <Button size="sm" variant="secondary" disabled={busy} onClick={() => act("merge", "دو برنامه هم‌آهنگ شد: برنامهٔ دوم بعد از اولی شروع می‌شود.")}>
+                    هم‌آهنگ‌کردنِ دو برنامه
+                  </Button>
+                </div>
+              </Alert>
+            )}
             {plan.node.online ? (
               <Alert tone="ok" title="سرورِ پردازش روشن است">
                 {plan.node.name} · کارهای GPU (تصویر FLUX، موشن، گوینده، موسیقی، ویدیو) در صف اجرا می‌شوند و وضعیتشان خودکار تازه می‌شود.
@@ -534,6 +635,12 @@ export default function MarketingPlanPage() {
             {!plan.ai.ok && (
               <Alert tone="info" title="هوش مصنوعیِ متن الان در دسترس نیست">
                 {plan.ai.why || "پیش‌نویس‌ها قاعده‌محورند."} با برگشتنِ سرورِ پردازش (اول لوکال، بعد متیس) خودکار با لحنِ شخصیتِ برند بازنویسی می‌شوند.
+              </Alert>
+            )}
+            {plan.ai.backoff && plan.ai.backoff.until && (
+              <Alert tone="info" title="بازنویسیِ هوشمند موقتاً کنار گذاشته شد">
+                بعد از {fa(plan.ai.backoff.fails ?? 1)} ناکامیِ پیاپی تا {faDateTime(plan.ai.backoff.until)} دوباره تلاش نمی‌شود (برای این‌که سرور بیهوده شلوغ نشود).
+                {plan.ai.backoff.why ? ` دلیل: ${plan.ai.backoff.why}` : ""}
               </Alert>
             )}
             {plan.summary.facts && plan.summary.facts.gaps.length > 0 && (

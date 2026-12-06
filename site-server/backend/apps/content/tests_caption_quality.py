@@ -211,3 +211,14 @@ class CaptionEditApiTests(TestCase):
             f"/api/v1/products/{other_product.pk}/captions/{self.caption.pk}/", {"short_text": "x"}, format="json",
         )
         self.assertEqual(r.status_code, 404)
+
+
+class HashtagTidyTests(SimpleTestCase):
+    """یکدست‌سازیِ هشتگ‌ها (۱۲/۰۵): با «#»، بی‌تکرار، لاتینِ فنی فارسی."""
+
+    def test_tidy_unifies_format_and_dedupes(self):
+        """«چغر» و «#چغر» یکی؛ «PDF» ⇒ «#پی_دی_اف»؛ نیم‌فاصله ⇒ زیرخط؛ ترتیبِ اول‌دیده؛ بی‌اثرِ تکرارپذیر."""
+        out = hashtags.tidy(["چغر", "#چغر", "هوش_مصنوعی", "PDF", "برنامه‌ورزشی", "#مربی"])
+        self.assertEqual(out, ["#چغر", "#هوش_مصنوعی", "#پی_دی_اف", "#برنامه_ورزشی", "#مربی"])
+        self.assertEqual(hashtags.tidy(out), out)
+        self.assertEqual(hashtags.tidy("#الف #ب", limit=1), ["#الف"])

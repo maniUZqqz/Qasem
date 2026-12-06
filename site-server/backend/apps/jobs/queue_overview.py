@@ -1,0 +1,109 @@
+"""نمای کاملِ «صفِ تولید»ِ یک فروشگاه: هر کاری که منتظرِ سرورِ پردازش (GPU) یا در حالِ ساخت است، نه فقط ``jobs.Job``.
+
+چرا (۱۲/۰۵): صفحهٔ «صف تولید» فقط ``jobs.Job`` را می‌خواند، پس وقتی ۲۴ کارِ ABAone (پوستر، موشن، صدا، شخصیت، ویدیوی ارائه) در صفِ ماندگارِ سرورِ پردازش بود
+می‌نوشت «صف خالی است… هیچ کاری روی GPU نیست» و شمارنده‌ها صفر بود. این ماژول کارهای واقعیِ صف را از مدل‌های سازنده‌شان جمع می‌کند:
+
+* ``MotionRender`` (ریلز/موشن)، ``Thumbnail`` (پس‌زمینهٔ پوستر)، ``AudioAsset`` (گوینده/موسیقی)، ``CharacterAIJob`` (شخصیتِ برند)، ``DesignExport`` (ویدیو از ارائه)؛
+* ``ComputeJob``ِ همین فروشگاه که ردیفِ بالایی ندارد (مثلاً درخواستِ هوش مصنوعیِ منتظر، ``wait.node``).
+
+فقط می‌خواند. هر ردیف: {kind، kind_label، id، title، state، state_label، waiting_node، message، created_at، url}. خروجیِ ``overview(store)``: {rows، counts، node}.
+"""
+from __future__ import annotations
+
+from django.utils import timezone
+
+
+def _url(page_key: str, store_id: int) -> str:
+    """نشانیِ صفحهٔ پنل برای ردیف (از دفترِ پنل؛ نبود ⇒ '')."""
+    try:
+        from apps.mktplan import kinds
+
+        return kinds.url_for(page_key, store_id)
+    except Exception:  # noqa: BLE001 — فقط یک پیوند است
+        return ""
+
+
+def _row(kind: str, label: str, obj, title: str, state: str, state_label: str, *, waiting: bool = False, message: str = "", url: str = "") -> dict:
+    """یک ردیفِ یکدستِ صف."""
+    return {"kind": kind, "kind_label": label, "id": obj.pk, "title": (title or label)[:120], "state": state, "state_label": state_label, "waiting_node": waiting,
+            "message": (message or "")[:200], "created_at": obj.created_at.isoformat() if getattr(obj, "created_at", None) else "", "url": url}
+
+
+def overview(store) -> dict:
+    """همهٔ کارهای منتظر/در حالِ ساختِ فروشگاه + شمارش‌ها + وضعِ سرورِ پردازش. خطا در یک منبع بقیه را نمی‌خواباند."""
+    rows: list[dict] = []
+    covered: set[str] = set()                                        # شناسهٔ ComputeJob هایی که ردیفِ دامنه‌ای دارند (دوبار شمرده نشوند)
+
+    try:
+        from apps.motion.models import MotionRender as R
+
+        for r in R.objects.filter(store=store, state__in=(R.State.QUEUED, R.State.PREPARING, R.State.WAITING_NODE, R.State.RENDERING)).order_by("id"):
+            rows.append(_row("motion", "ریلز / ویدیوی موشن", r, r.title, r.state, r.get_state_display(), waiting=r.state in (R.State.QUEUED, R.State.WAITING_NODE),
+                             message=r.message, url=_url("motion", store.pk)))
+            if r.job_uid:
+                covered.add(str(r.job_uid))
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from apps.thumbs.models import Thumbnail as T
+
+        for t in T.objects.filter(store=store, state=T.State.WAITING_BG).order_by("id"):
+            rows.append(_row("thumbnail", "پوستر / کاور (پس‌زمینهٔ هوش مصنوعی)", t, t.title, t.state, t.get_state_display(), waiting=True, url=_url("thumbnail_maker", store.pk)))
+            if t.bg_job:
+                covered.add(str(t.bg_job))
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from apps.ai.audio_library_models import AudioAsset as A
+
+        for a in A.objects.filter(store=store, status__in=(A.Status.PENDING, A.Status.RUNNING)).order_by("id"):
+            label = {"SPEECH": "گوینده", "MUSIC": "موسیقیِ زمینه", "SFX": "صدای محیط/افکت"}.get(a.kind, "صدا")
+            rows.append(_row("audio", label, a, a.title, a.status, a.get_status_display(), waiting=a.status == A.Status.PENDING,
+                             url=_url("audio_speech" if a.kind == "SPEECH" else "audio_music", store.pk)))
+            if a.job_uid:
+                covered.add(str(a.job_uid))
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from apps.brandchar.models import CharacterAIJob as C
+
+        for j in C.objects.filter(store=store, state__in=(C.State.QUEUED, C.State.RUNNING)).order_by("id"):
+            rows.append(_row("character", "شخصیتِ برند (تصویر)", j, getattr(j, "label", "") or "تصویرِ شخصیتِ برند", j.state, j.get_state_display(), waiting=j.state == C.State.QUEUED,
+                             url=_url("brandchar_studio", store.pk)))
+            if getattr(j, "job_uid", ""):
+                covered.add(str(j.job_uid))
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from apps.design_studio.models import DesignExport as E
+
+        for e in E.objects.filter(doc__store=store, state__in=(E.State.QUEUED, E.State.RUNNING)).select_related("doc").order_by("id"):
+            rows.append(_row("design_export", "خروجیِ طراحی (ویدیو از ارائه)", e, getattr(e.doc, "title", ""), e.state, e.get_state_display(), waiting=e.state == E.State.QUEUED,
+                             url=_url("design_deck", store.pk)))
+            if getattr(e, "job_uid", ""):
+                covered.add(str(e.job_uid))
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        from apps.compute import queue as cq
+        from apps.compute.models import ComputeJob as J
+
+        for j in J.objects.filter(store=store, state__in=(J.State.QUEUED, J.State.CLAIMED, J.State.RUNNING)).order_by("id"):
+            if str(j.uid) in covered:
+                continue
+            rows.append(_row("compute", cq.kind_label(j.kind), j, cq.kind_label(j.kind), j.state, j.get_state_display(), waiting=j.state == J.State.QUEUED, message=j.message))
+    except Exception:  # noqa: BLE001
+        pass
+
+    node = {"online": False, "name": ""}
+    try:
+        from apps.mktplan.runner import node_state
+
+        node = node_state()
+    except Exception:  # noqa: BLE001
+        pass
+    by_kind: dict[str, int] = {}
+    for r in rows:
+        by_kind[r["kind"]] = by_kind.get(r["kind"], 0) + 1
+    counts = {"total": len(rows), "waiting_node": sum(1 for r in rows if r["waiting_node"]), "running": sum(1 for r in rows if not r["waiting_node"]), "by_kind": by_kind}
+    return {"rows": rows, "counts": counts, "node": node, "at": timezone.now().isoformat()}

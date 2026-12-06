@@ -173,7 +173,33 @@ SPA با React 18 + TypeScript + Vite + Tailwind 4، زیرِ `/panel/` (`vite.c
 | **قیمتِ منتشرنشده («استعلام قیمت»)** در کاتالوگ/ارائه/کارتِ محصول (قیمتِ صفر + یادداشتِ «استعلام» ≠ رایگان) | `backend/apps/products/pricing.py` ⇐ `design_studio/products.py` (snapshot)، `catalog_pages.py`/`deck_slides.py` (`price_note`)، `mktplan/producers.py` (`apply_inquiry`)، پنل: `frontend/src/features/products/pricing.ts` |
 | **اصلاحِ محتوای قدیمیِ برنامه‌های بازاریابی** پس از رفعِ ایرادِ سازنده (فقط دست‌نخورده‌ها؛ idempotent) | `backend/apps/mktplan/repair.py` + `manage.py mktplan_repair --store <id>`؛ شرح: `docs/marketing-plan.md` |
 | **نقشِ شخصیتِ دیداریِ خودکار** (فروشنده/مربی/آشپز/پیک/مشاور از حوزهٔ کار) | `backend/apps/brandchar/services.py` (`suggest_role`) ⇐ `mktplan/producers.py` (`p_character`) |
+| **نامِ فارسیِ برند** در کپشن/هشتگ/کاتالوگ/ارائه/پوستر (`Store.brand_name_fa`؛ نامِ لاتین فقط برای نشانی/لوگو) | `backend/apps/stores/brand.py` (`display_name`) + `models.py` + پنل: «پروفایل برند ⇐ نامِ فارسیِ برند»؛ `mktplan/facts.py` (`brand`) ⇒ `drafts.py`، `lines.py`؛ طراحی: `design_studio/brand.py` |
+| **جای‌گیرِ «[…]»ِ پیش‌نویس‌ها** (پرشدن از دانشِ برند، «نیازمندِ شما»، بسته‌بودنِ تأیید) | `backend/apps/mktplan/knowledge.py` + `slots.py` + `drafts.py` (قالبِ هر قالب) + `views.py` (۴۰۹ هنگامِ تأیید) |
+| **جابه‌جاییِ تاریخِ برنامه** (بی‌دورریختنِ محتوا؛ دکمهٔ «برنامه را از این روز شروع کن») | `backend/apps/mktplan/shift.py` + `views.py` (`action=shift|merge`) + پنل: `features/marketing/MarketingPlanPage.tsx` |
+| **لینکِ ردیابی‌شدهٔ `/go/<شناسه>/`** برای هر کارِ برنامه | `backend/apps/mktplan/tracking.py` (لینکِ `nm_insight`؛ UTM؛ `PUBLIC_BASE_URL`) + گامِ `links` در `repair.py` |
+| **عقب‌نشینی/صف/اولویتِ هوش مصنوعیِ پس‌زمینه** (پولیشِ خودکار) | `backend/services/ai/background.py` + `routing.py` (`_call_local`) + `ollama_remote.py` + `apps/compute/services.py` (`enqueue(reuse_inflight)`) + `apps/mktplan/ai.py`، `runner.py` (`polish_item`، `tick`) |
+| **صفِ تولیدِ فروشگاه** (کارهای منتظرِ GPU از همهٔ بخش‌ها) | `backend/apps/jobs/queue_overview.py` + `GET /api/v1/stores/<id>/queue-overview/` + پنل: `features/content/ProductionQueuePage.tsx` |
+| **کاتالوگ: پشتِ جلدِ لمس‌شدنی با QR، جدولِ سایز و کدِ هر خانواده، فهرست/دربارهٔ پرتر** | `backend/apps/design_studio/catalog_pages.py` (`back`، `size_table`، `toc`) + `products.py` (`size_table`) + `qr.py` + `brand.py` (`contacts`) |
+| **قالبِ صفحهٔ فرود بر پایهٔ نوعِ فروشگاه** (فروشگاهِ کالا ≠ SaaS) | `backend/apps/design_studio/ui_doc.py` (`is_product_shop`، `shop_blocks`) |
+| **تراز بلندیِ گویندهٔ ذخیره‌شده** (−۱۸ LUFS، قله ≤ −۱ dBFS) | `backend/services/audio/loudness.py` ⇐ `studio.py` (`_level`)؛ گفتارهای قدیمی: `manage.py audio_normalize --store <id>` |
+| **رمزِ مدیرِ بیرونِ درختِ پروژه** | `backend/apps/accounts/management/commands/nm_rotate_admin_password.py` + `deploy/nm/install.sh` |
 | یک **آزمون** | کنارِ همان اپ: `backend/apps/<اپ>/tests_*.py`؛ پنل: `frontend/tests/*.test.ts(x)` |
+
+## ۱۰ب. دورِ «آمادگیِ بازار» (۱۴۰۵/۰۹/۱۴)
+
+آزمونِ بازارِ چغر و ABAone (`/root/stage/market-test-1205/REPORT.md`) چند ایرادِ عمومی نشان داد؛ همه در کدِ NM و برای هر فروشگاه رفع شده (هیچ‌چیز به شناسهٔ فروشگاه وصل نیست):
+
+1. **نامِ فارسیِ برند** (`Store.brand_name_fa`، مهاجرتِ `stores.0013`): کپشن، هشتگ (`#اباوان`)، امضا، کاتالوگ، ارائه و پوستر نامِ فارسی را می‌نویسند؛ توضیحِ فروشگاه بی‌جملهٔ تکراری و بی‌تاریخِ میلادی ساخته می‌شود (`fatext.dedupe_text`، `jalalize_iso_dates`).
+2. **جای‌گیرِ «[…]»**: پرسش‌وپاسخ/قدم‌های «دانشِ برند» به‌جای جای‌گیر می‌آید (`knowledge.py`)؛ فقط چیزی که مالک می‌داند می‌ماند و کار «نیازمندِ شما» می‌شود و تأییدش ۴۰۹ می‌دهد (`slots.py`).
+3. **شمارِ خط‌ها**: شمارِ «n خانواده، m کد» در متنِ هر کارِ خط با `meta.line` همگام می‌ماند (`lines.sync_numbers`؛ ریشهٔ «۳۱۸ به‌جای ۳۲۵»: متنِ ریلز/کاتالوگ پس از اصلاحِ آمار تازه نمی‌شد).
+4. **هوش مصنوعیِ پس‌زمینه** (`services/ai/background.py`): پولیش در صفِ گره می‌ماند (نه شکست در ۴۵ ثانیه)، اولویتِ ۸۰ پس از تعاملی‌ها (۵۰)، درخواستِ یکسانِ در صف دوباره صف نمی‌شود، عقب‌نشینیِ پلکانیِ ۱۵/۴۵/۱۲۰/۳۶۰/۷۲۰ دقیقه پس از شکست، «همان قالب» ⇒ `ai_wait` پاک نمی‌شود، «گره سرگرم» شکست نیست، مدارِ ۴۰۲ یک ساعت باز می‌ماند، مدلِ «شبح» (`does not support generate`) مثلِ «نصب نیست» است.
+5. **تقویم**: `shift.py` برنامه را از هر تاریخ شروع می‌کند (محتوا و پیوندها دست‌نخورده)؛ دو برنامهٔ هم‌زمان هشدار و «هم‌آهنگ‌کردن» دارند.
+6. **طراحی**: پشتِ جلدِ کاتالوگ با برچسبِ فارسی، پیوندِ لمس‌شدنیِ لاتین و QR؛ صفحهٔ «جدولِ سایز و کد» برای هر خانواده (از دادهٔ ثبت‌شدهٔ محصول)؛ فهرست و «دربارهٔ ما» پرتر؛ ارائه با آمارِ واقعیِ سایت و مقایسهٔ بی‌ویژگیِ داخلی؛ صفحهٔ فرودِ فروشگاهی برای فروشگاهِ کالا.
+7. **اندازه‌گیری و صف**: لینکِ `/go/<شناسه>/` برای هر کار (UTM + `nm_insight`)، «صفِ تولید» همهٔ کارهای منتظرِ GPU را می‌شمارد، تراز بلندیِ گفتار، رمزِ مدیرِ فقط-root.
+
+«پولیش‌شدهٔ بی‌اثر»: پولیشِ قدیمی خروجیِ بی‌تغییر را هم «انجام‌شده» می‌گرفت؛ گامِ `drafts` (`repair.noop_polish`) آن‌ها را با قالبِ تازه می‌سازد و دوباره در صفِ پولیش می‌گذارد؛ بازنویسیِ واقعی می‌ماند.
+
+اصلاحِ محتوای موجودِ فروشگاه‌ها: `manage.py mktplan_repair --store <id>` (گام‌های تازه: `brand`، `drafts`، `linesync`، `docs`، `links`)؛ هیچ‌چیز منتشر یا فرستاده نمی‌شود.
 
 ## ۱۱. قراردادهای کد و مستندات
 

@@ -1,26 +1,32 @@
 """پیش‌نویسِ متنی بدونِ هوش مصنوعی — فقط از واقعیت‌های فروشگاه (``facts.store_facts``) و قالب‌های بی‌ادعا.
 
-هرجا چیزی را فقط خودِ مالک می‌داند (قیمت، پیشنهاد، نظرِ مشتری، قدم‌های دقیقِ استفاده) جای‌گیرِ «[…]» می‌ماند؛ هیچ عدد، درصد، قیمت یا نظری ساخته
-نمی‌شود. این متن‌ها «نقطهٔ شروعِ قابلِ تأیید»اند؛ وقتی هوش مصنوعی (گرهٔ پردازش یا متیس) در دسترس باشد ``ai.polish`` همان‌ها را با لحنِ شخصیتِ برند
-بازنویسی می‌کند (و اگر نبود، همین‌ها می‌مانند).
+هرجا چیزی را فقط خودِ مالک می‌داند (قیمت، پیشنهادِ ویژه، نظرِ مشتری، کارِ واقعیِ تیم) جای‌گیرِ «[…]» می‌ماند و کار «نیازمندِ شما» می‌شود؛ هیچ عدد، درصد،
+قیمت یا نظری ساخته نمی‌شود. هرجا واقعیتِ فروشگاه جواب را دارد (قدم‌های روندِ کار، پرسش‌وپاسخ، اعتراض‌های رایج، تلفن/واتساپ، نشانیِ سایت) همان نوشته می‌شود،
+نه جای‌گیر (``slots``). هر قالبِ محتوا (پست، کاروسل، استوری، ریلز) ساختارِ خودش را دارد؛ نامِ فارسیِ برند (``f["brand"]``) در متن و هشتگ می‌آید نه نامِ لاتین.
+این متن‌ها «نقطهٔ شروعِ قابلِ تأیید»اند؛ وقتی هوش مصنوعی در دسترس باشد ``ai.polish`` همان‌ها را با لحنِ برند بازنویسی می‌کند (و اگر نبود، همین‌ها می‌مانند).
 """
 from __future__ import annotations
 
 import re
 from typing import Any
 
+from apps.common.fatext import fa_text_digits
 from apps.ideabank import guard
+
+from . import slots as slots_mod
 
 OPT_OUT = "برای لغو دریافتِ پیام، «لغو» را بفرستید."
 SLOT = "[پیشنهادِ واقعیِ شما]"
+NOTE_SLOTS = "فقط پیش‌نویس است؛ چیزی خودکار منتشر نمی‌شود. هرچه در [ ] آمده را خودتان پر کنید."
+NOTE_PLAIN = "فقط پیش‌نویس است؛ چیزی خودکار منتشر نمی‌شود."
 
 
 def _name(f) -> str:
-    """نامِ فروشگاه؛ خالی ⇒ «فروشگاه ما».
+    """نامِ برند برای متنِ فارسی (نامِ فارسیِ برند، وگرنه نامِ فروشگاه)؛ خالی ⇒ «فروشگاه ما».
 
     ورودی: f؛ خروجی: str.
     """
-    return f["name"] or "فروشگاه ما"
+    return f.get("brand") or f.get("name") or "فروشگاه ما"
 
 
 def _one_liner(f) -> str:
@@ -42,29 +48,29 @@ def _clip(text: str, n: int) -> str:
     return cut + "…"
 
 
-def _subject_row(f, pillar: str = "") -> dict | None:
-    """موضوعِ محصولیِ این زاویه وقتی فروشگاه چند خطِ محصول دارد (``facts.subjects``): هر زاویه روی یک خط می‌چرخد.
+def _subject_row(f, pillar: str = "", variant: int = 0) -> dict | None:
+    """موضوعِ محصولیِ این زاویه وقتی فروشگاه چند خطِ محصول دارد (``facts.subjects``): هر زاویه (و هر ``variant`` از همان زاویه) روی یک خط می‌چرخد.
 
-    ورودی: f، pillar (کلیدِ زاویه)؛ خروجی: {name, stats, sample, notes, variants} یا None (فروشگاهِ کم‌خط یا زاویهٔ ناشناخته ⇒ رفتارِ پیشین)."""
+    ورودی: f، pillar (کلیدِ زاویه)، variant؛ خروجی: {name, stats, sample, notes, variants} یا None (فروشگاهِ کم‌خط یا زاویهٔ ناشناخته ⇒ رفتارِ پیشین)."""
     subs = f.get("subjects") or []
     if len(subs) >= 3 and pillar in _PILLAR_ORDER:
-        return subs[_PILLAR_ORDER.index(pillar) % len(subs)]
+        return subs[(_PILLAR_ORDER.index(pillar) + variant) % len(subs)]
     return None
 
 
-def _size_concern(f: dict, pillar: str) -> dict | None:
+def _size_concern(f: dict, pillar: str, variant: int = 0) -> dict | None:
     """موضوعِ این زاویه اگر خطش جدولِ سایز/کدِ واقعی دارد (``variants`` > ۰)؛ آن‌گاه «سایز و کدِ درست؟» نگرانیِ رایجِ قابلِ‌گفتن است، با پاسخِ واقعی."""
-    row = _subject_row(f, pillar)
+    row = _subject_row(f, pillar, variant)
     return row if row and int(row.get("variants") or 0) > 0 else None
 
 
-def _product(f, pillar: str = "") -> str:
+def _product(f, pillar: str = "", variant: int = 0) -> str:
     """نامِ موضوعِ محصولیِ پیش‌نویس؛ خالی ⇒ «محصولِ ما».
 
-    ورودی: f، pillar (اختیاری)؛ خروجی: str. فروشگاهِ چندخطی (``facts.subjects``): با ``pillar`` نامِ خطِ همان زاویه (آبپاش، شیرآلات، …؛ نه همیشه یک محصول)،
+    ورودی: f، pillar (اختیاری)، variant؛ خروجی: str. فروشگاهِ چندخطی (``facts.subjects``): با ``pillar`` نامِ خطِ همان زاویه (آبپاش، شیرآلات، …؛ نه همیشه یک محصول)،
     بدونِ ``pillar`` دو خطِ اول («آبپاش، شیرآلات»). فروشگاهِ تک‌خطی: محصولِ شاخص مثلِ پیش.
     """
-    row = _subject_row(f, pillar)
+    row = _subject_row(f, pillar, variant)
     if row:
         return row["name"]
     subs = f.get("subjects") or []
@@ -81,6 +87,56 @@ def _site(f) -> str:
     دیگر: mktplan/producers.py.
     """
     return f["site"] or "[نشانیِ سایت یا اپِ شما]"
+
+
+def site_host(f) -> str:
+    """نشانیِ سایت بی‌«https://» و بی‌اسلشِ آخر (مثلاً «abaone.net»)؛ بدونِ سایت ⇒ ''."""
+    return re.sub(r"^https?://", "", str(f.get("site") or ""), flags=re.I).strip("/")
+
+
+def contact_line(f: dict, label: str = "استعلام و سفارش") -> str:
+    """«استعلام و سفارش: واتساپ و تلفن 09199122517 — abaone.net» با رقمِ لاتینِ شمارهٔ قابلِ‌لمس؛ بدونِ تلفن/سایت ⇒ ''.
+
+    تلفن و واتساپ از پروفایلِ فروشگاه می‌آیند (``Store.contact`` و پیوندِ واتساپ)؛ چیزی ساخته نمی‌شود."""
+    phone, wa, host = str(f.get("phone") or ""), str(f.get("whatsapp") or ""), site_host(f)
+    bits = []
+    if phone:
+        bits.append(("واتساپ و تلفن " if wa else "تلفن ") + phone)
+    elif wa:
+        bits.append("واتساپ " + wa.replace("https://", ""))
+    if host:
+        bits.append(host)
+    return f"{label}: " + " — ".join(bits) if bits else ""
+
+
+def inquiry_how(f: dict) -> str:
+    """«قیمت و موجودی: استعلام از راهِ …» — می‌گوید استعلام چطور انجام می‌شود (تلفن/واتساپ/سایت)، نه فقط «از طریقِ استعلام»."""
+    phone, host = str(f.get("phone") or ""), site_host(f)
+    if phone:
+        return f"قیمت و موجودی: با استعلام — واتساپ یا تلفن {phone}" + (f" یا دکمهٔ «استعلامِ قیمت» در {host}" if host else "")
+    if host:
+        return f"قیمت و موجودی: با دکمهٔ «استعلامِ قیمت» در {host}"
+    return "قیمت و موجودی: با استعلام"
+
+
+def cta_verb(f: dict, pillar: str = "") -> str:
+    """فعلِ فراخوان بر پایهٔ نوعِ کسب‌وکار: فروشگاهِ «استعلامی» (قیمتِ منتشرنشده) ⇒ «استعلام و سفارش»؛ فروشگاهی که ثبت‌نام دارد ⇒ «ثبت‌نام و شروع»؛ وگرنه «شروع و سفارش»."""
+    if f.get("inquiry"):
+        return "برای شروع و استعلام" if pillar in ("intro", "offer", "how") else "برای استعلام و سفارش"
+    if any("ثبت" in str(s.get("title")) for s in f.get("steps") or []) or any("ثبت" in x.get("q", "") + x.get("a", "") for x in f.get("faq") or []):
+        return "برای ثبت‌نام و شروع"
+    return "برای شروع و سفارش"
+
+
+def cta_line(f: dict, pillar: str = "") -> str:
+    """فراخوانِ واقعی (فعل + راهِ تماس) به‌جای شعار: «برای استعلام و سفارش: …»؛ بدونِ راهِ تماس ⇒ شعار/عبارتِ ثبت‌شدهٔ برند."""
+    line = contact_line(f, cta_verb(f, pillar))
+    return line or (f.get("cta") or "همین حالا شروع کنید")
+
+
+def _host_or_slot(f: dict) -> str:
+    """نشانیِ سایت بی‌«https://» برای متنِ کپشن؛ بدونِ سایت ⇒ جای‌گیرِ مالک."""
+    return site_host(f) or "[نشانیِ سایت یا اپِ شما]"
 
 
 # ----------------------------------------------------------------- پروفایل
@@ -107,17 +163,20 @@ def bio_versions(f: dict) -> list[dict]:
 
 
 def highlights(f: dict) -> list[dict]:
-    """عنوان‌های هایلایت‌های پروفایل را برای محصولِ شاخص می‌سازد.
+    """عنوان‌های هایلایت‌های پروفایل را برای محصولِ شاخص می‌سازد (پرسش‌ها از پرسش‌وپاسخِ همان فروشگاه).
 
     ورودی: f؛ خروجی: list[dict].
     فراخوانی می‌کند: _product, _name, _site.
     فراخوانی‌شده از: همین فایل: profile_draft.
     """
     p = _product(f)
+    steps = f.get("steps") or []
+    how = (f"مسیرِ سفارش قدم‌به‌قدم: " + " ← ".join(str(s.get("title")) for s in steps[:4] if s.get("title"))) if len(steps) >= 2 else f"مسیرِ استفاده از {p} قدم‌به‌قدم."
+    faq = [x["q"] for x in (f.get("faq") or [])[:3]]
     return [
         {"name": "معرفی", "what": f"چند اسلاید: {_name(f)} چیست و برای چه کسی است."},
-        {"name": "چطور کار می‌کند", "what": f"مسیرِ استفاده از {p} قدم‌به‌قدم."},
-        {"name": "پرسش‌ها", "what": "پاسخ‌های کوتاه به پرسش‌های پرتکرار (از قوانینِ فروشگاه)."},
+        {"name": "چطور کار می‌کند", "what": how},
+        {"name": "پرسش‌ها", "what": ("پاسخ‌های کوتاه به پرسش‌های پرتکرار: " + "؛ ".join(faq)) if faq else "پاسخ‌های کوتاه به پرسش‌های پرتکرار (از قوانینِ فروشگاه)."},
         {"name": "پشتِ صحنه", "what": "کارِ روزمرهٔ تیم؛ بدونِ ادعا."},
         {"name": "شروع کنید", "what": f"لینکِ شروع و راهِ تماس: {_site(f)}"},
     ]
@@ -137,156 +196,284 @@ def profile_draft(f: dict) -> str:
     for i, h in enumerate(highlights(f), 1):
         lines.append(f"  {i}) {h['name']} — {h['what']}")
     lines += ["", f"پستِ سنجاق‌شده: یک پستِ «معرفی» + یک پستِ «چطور کار می‌کند» + یک پستِ «شروع کنید» ({_site(f)})",
-              "فقط پیش‌نویس است؛ چیزی خودکار منتشر نمی‌شود."]
+              NOTE_PLAIN]
     return "\n".join(lines)
 
 
 # ----------------------------------------------------------------- محتوا (پست / کاروسل / استوری / ریلز)
 
-def _pillar_lines(pillar: str, f: dict) -> tuple[str, list[str], str]:
+def _beat_how(f: dict) -> list[str]:
+    """قدم‌های «چطور کار می‌کند» از روندِ کارِ ثبت‌شدهٔ فروشگاه؛ نبود ⇒ جای‌گیرِ مالک."""
+    steps = f.get("steps") or []
+    if steps:
+        return [f"قدمِ {i}: {slots_mod.step_line(s)}" for i, s in enumerate(steps[:3], 1)]
+    return ["قدمِ ۱: [نخستین قدمِ مشتری]", "قدمِ ۲: [قدمِ بعد]", "قدمِ ۳: [نتیجهٔ کار — بدونِ وعدهٔ اغراق‌آمیز]"]
+
+
+def _series_hook(f: dict, p: str, aud: str, variant: int) -> tuple[str, str]:
+    """قلابِ واقعیِ استوریِ تعاملی: پرسشِ دوگزینه‌ای از دو خطِ محصول (یا پرسش دربارهٔ موضوع) + گزینه‌ها برای نظرسنجی."""
+    subs = f.get("subjects") or []
+    if len(subs) >= 2:
+        a, b = subs[variant % len(subs)]["name"], subs[(variant + 1) % len(subs)]["name"]
+        return f"{a} یا {b}؟ این هفته کدام را بیشتر لازم دارید؟", f"{a} | {b}"
+    return f"دربارهٔ {p} چه چیزی را بیشتر می‌خواهید بدانید؟", "سایز و کد | قیمت و استعلام" if f.get("inquiry") else "روشِ استفاده | هزینه"
+
+
+def _pillar_lines(pillar: str, f: dict, variant: int = 0) -> tuple[str, list[str], str]:
     """برای یک ستونِ محتوایی (pillar) عنوان، خطوطِ متن و فراخوان را از دادهٔ فروشگاه می‌سازد.
 
-    ورودی: pillar, f؛ خروجی: tuple[str, list[str], str].
+    ورودی: pillar, f, variant (برای چرخاندنِ پرسش‌وپاسخ/موضوع بینِ کارهای هم‌زاویه)؛ خروجی: tuple[str, list[str], str].
+    هرجا واقعیتِ فروشگاه هست (قدم‌ها، پرسش‌وپاسخ، اعتراض‌ها، تلفن، سایت) همان می‌آید؛ جای‌گیرِ «[…]» فقط برای چیزی می‌ماند که فقط مالک می‌داند.
     فراخوانی می‌کند: _name, _product, _one_liner, _site.
     فراخوانی‌شده از: همین فایل: caption_block, content_draft, reel_script, motion_spec….
     """
-    n, p, aud, one = _name(f), _product(f, pillar), f["audience_short"], _one_liner(f)
-    cta = f["cta"]
+    n, p, aud, one = _name(f), _product(f, pillar, variant), f["audience_short"], _one_liner(f)
+    cta = cta_line(f, pillar)
     if pillar == "intro":
         return (f"{n}؛ {f['tagline'] or one or 'یک معرفیِ کوتاه'}",
-                [f"{n} چیست؟ {one or '[یک جمله دربارهٔ کارتان]'}", f"برای چه کسی؟ {aud}", f"از کجا شروع کنم؟ {_site(f)}"], cta)
+                [f"{n} چیست؟ {one or '[یک جمله دربارهٔ کارتان]'}", f"برای چه کسی؟ {aud}", f"از کجا شروع کنم؟ {_host_or_slot(f)}"], cta)
     if pillar == "how":
-        return (f"با {p} از کجا شروع کنم؟",
-                ["قدمِ ۱: [نخستین قدمِ مشتری]", "قدمِ ۲: [قدمِ بعد]", f"قدمِ ۳: [نتیجهٔ کار — بدونِ وعدهٔ اغراق‌آمیز]"], f"شروع: {_site(f)}")
+        return (f"با {p} از کجا شروع کنم؟", _beat_how(f), cta)
     if pillar == "objection":
-        row = _size_concern(f, pillar)
+        row = _size_concern(f, pillar, variant)
         if row:                                                       # فروشگاهِ دارای جدولِ سایز/کد: نگرانیِ «کدام سایز؟» از دادهٔ واقعیِ همان خط
             note = f" — مثلاً {row['notes'][0]}" if row.get("notes") else ""
             return (f"سایز و کدِ درستِ {p} را چطور پیدا کنم؟",
-                    [f"نگرانی (نمونهٔ پیشنهادی؛ اگر نگرانیِ رایج‌تری می‌شنوید جایش بنویسید): سایز و کدِ درستِ {p} را چطور پیدا کنم؟",
+                    [f"نگرانی: سایز و کدِ درستِ {p} را چطور پیدا کنم؟",
                      f"پاسخِ صادقانه: برای هر کالا جدولِ سایز و کدِ جداگانه هست{note}",
-                     "قیمت و موجودی: از راهِ استعلام؛ قیمتی نمی‌نویسیم"], cta)
+                     inquiry_how(f)], cta)
+        objs = f.get("objections") or []
+        if objs:
+            o = objs[variant % len(objs)]
+            return (f"«{o['q'].rstrip('.')}» — جوابِ صادقانه",
+                    [f"نگرانی: {o['q']}", f"پاسخِ صادقانه: {slots_mod._short(o['a'], 200)}"], cta)
         return (f"یک نگرانیِ رایجِ {aud}",
-                ["نگرانی را با زبانِ خودِ مخاطب بنویسید: [نگرانیِ واقعی]", f"پاسخِ صادقانه: {f['values'][0] if f['values'] else '[پاسخِ شما]'}",
-                 "بدونِ مقایسه با رقیب و بدونِ تضمین"], cta)
+                ["نگرانی را با زبانِ خودِ مخاطب بنویسید: [نگرانیِ واقعی]", f"پاسخِ صادقانه: {f['values'][0] if f['values'] else '[پاسخِ شما]'}"], cta)
     if pillar == "faq":
+        picks = slots_mod.faq_pick(f, 3, variant)
+        if picks:
+            return (f"{'سه' if len(picks) == 3 else 'چند'} پرسشِ پرتکرار دربارهٔ {n}",
+                    [f"پرسش {i}: {x['q']} — پاسخ: {x['a']}" for i, x in enumerate(picks, 1)], "پرسشِ دیگری دارید؟ همین‌جا بپرسید.")
         return (f"سه پرسشِ پرتکرار دربارهٔ {p}",
                 ["پرسش ۱ و پاسخِ کوتاه: [از قوانینِ فروشگاه]", "پرسش ۲ و پاسخِ کوتاه: [از قوانینِ فروشگاه]", "پرسش ۳ و پاسخِ کوتاه: [از قوانینِ فروشگاه]"],
                 "پرسشِ دیگری دارید؟ همین‌جا بپرسید.")
     if pillar == "offer":
-        return (f"دعوت به شروع با {n}",
-                [f"پیشنهادِ واقعی: {SLOT}", f"برای چه کسی؟ {aud}", f"چطور شروع کنم؟ {_site(f)}"], cta)
+        picks = [x for x in (f.get("faq") or []) if re.search(r"رایگان|ثبت‌?نام|شروع|همکار|رمز", x["q"] + x["a"])][:1] or slots_mod.faq_pick(f, 1, variant)
+        first = (f"{picks[0]['q']} {slots_mod._short(picks[0]['a'], 120)}" if picks else f"پیشنهادِ واقعی: {SLOT}")
+        return (f"دعوت به شروع با {n}", [first, f"برای چه کسی؟ {aud}", f"چطور شروع کنم؟ {_host_or_slot(f)}"], cta)
     if pillar == "behind":
         return (f"پشتِ صحنهٔ {n}",
                 ["یک کارِ روزمره را نشان دهید: [کارِ واقعیِ تیم]", "چرا این کار را می‌کنید؟ [دلیلِ واقعی]", "از مخاطب بپرسید چه چیزی را بیشتر ببیند."], cta)
     if pillar == "process":
+        steps = f.get("steps") or []
+        if len(steps) >= 2:
+            flow = " ← ".join(str(s.get("title")) for s in steps[:3] if s.get("title"))
+            return (f"مسیرِ سادهٔ سفارش با {n}", [f"مسیرِ کوتاه: {flow}", f"همان کار با {p}: هر کالا با جدولِ سایز و کدِ خودش" if f.get("subjects") else f"همان کار با {p}"], cta)
         return (f"کارِ تکراری یا مسیرِ ساده‌تر؟",
                 ["قبل: [کارِ تکراریِ مخاطب]", f"بعد: همان کار با {p}", "فقط دربارهٔ «روندِ کار»؛ عددِ ساعت یا درصد ننویسید."], cta)
     if pillar == "series":
-        return ("چند فریمِ تعاملی",
-                [f"فریم ۱: پرسش از {aud}", "فریم ۲: نظرسنجی (دو گزینه)", "فریم ۳: جعبهٔ سؤال"], cta)
+        hook, options = _series_hook(f, p, aud, variant)
+        return (hook, [f"فریم ۱: پرسش — {hook}", f"فریم ۲: نظرسنجی (دو گزینه) — {options}", f"فریم ۳: جعبهٔ سؤال — «دربارهٔ {p} هر چه می‌خواهید بپرسید»"], cta)
     return (n, [one or "[یک جمله]"], cta)
 
 
-def hashtags_for(f: dict, limit: int = 6, pillar: str = "") -> list[str]:
-    """هشتگ‌های پیشنهادی فقط از نام و حوزه و مخاطب و محصولِ خودِ فروشگاه (بدونِ هشتگِ ساختگیِ پرطرفدار).
+_STOP_TAG = {"و", "با", "برای", "از", "در", "به", "که", "را", "یا", "هر", "مستقیم", "کار", "کارتان"}
 
-    فروشگاهِ چندخطی با ``pillar``: هشتگِ موضوعِ همان زاویه (``_product``)، نه همیشه محصولِ شاخص."""
+
+def _tag(words: list[str]) -> str:
+    """واژه‌ها ⇒ یک هشتگِ بی‌«#» (نیمه‌کاره‌ها و حرفِ ربطِ آخر برداشته می‌شود)؛ نامناسب ⇒ ''."""
+    words = [w for w in words if w][:3]
+    while words and words[-1] in _STOP_TAG:
+        words.pop()
+    tag = re.sub("[" + chr(0x64B) + "-" + chr(0x65F) + chr(0x670) + "]", "", "_".join(words).replace(chr(0x200C), "_"))          # بی‌اعراب (شیرآلاتِ_آبیاری ⇒ شیرآلات_آبیاری)
+    return tag if tag and len(tag) >= 3 and tag not in _STOP_TAG and not any(ch.isdigit() for ch in tag) else ""
+
+
+def hashtags_from(f: dict, subject: str = "", limit: int = 8) -> list[str]:
+    """هشتگ‌ها از نامِ فارسیِ برند، ``subject`` (نامِ خط/محصول)، بخش‌های حوزهٔ کار و مخاطب؛ بی‌تکرار، بدونِ رقم، «#» اول.
+
+    «حوزهٔ کار» تکه‌تکه می‌شود («آبپاش، اتصالات و شیرآلات» ⇒ #آبپاش #اتصالات #شیرآلات)؛ نامِ فارسیِ برند اول می‌آید تا «#ABAone» جای «#اباوان» نیاید.
+    نیم‌فاصله در هشتگ زیرخط می‌شود (#نرم_افزار)."""
     from apps.content import hashtags as H
 
-    subject = _product(f, pillar) if _subject_row(f, pillar) else f.get("flagship", "")
-    srcs = [f.get("name", ""), subject, " ".join((f.get("business") or "").split()[:3]), " ".join((f.get("audience_short") or "").split()[:3])]
+    def words_of(s: str) -> list[str]:
+        """«شیرآلاتِ آبیاری» ⇒ واژه‌های هشتگ."""
+        return [w for w in H.clean(re.sub(r"[^\w‌\s]", " ", s)).split("_") if w]
+
+    business = str(f.get("business") or "")
+    parts = [p.strip() for p in re.split(r"[،,؛/]|\sو\s|\sبرای\s|\sاز\s", business) if p.strip()]
+    srcs = [f.get("brand") or f.get("name", ""), subject] + parts[:4] + [" ".join((f.get("audience_short") or "").split()[:3])]
     out: list[str] = []
     for s in srcs:
-        words = [w for w in H.clean(re.sub(r"[^\w\u200c\s]", " ", s)).split("_") if w][:3]
-        while words and words[-1] in ("و", "با", "برای", "از", "در", "به", "که"):      # هشتگِ نیمه‌کاره («…_و») نمی‌ماند
-            words.pop()
-        tag = "_".join(words)
-        if tag and len(tag) >= 3 and tag not in out and not any(ch.isdigit() for ch in tag):
+        tag = _tag(words_of(s))
+        if tag and tag not in out:
             out.append(tag)
     return ["#" + t for t in out[:limit]]
 
 
-def caption_block(f: dict, pillar: str) -> str:
-    """کپشنِ یک پست را از ستونِ محتوایی (pillar) می‌سازد (قلاب، بدنه، فراخوان).
+def hashtags_for(f: dict, limit: int = 8, pillar: str = "", variant: int = 0) -> list[str]:
+    """هشتگ‌های پیشنهادی فقط از نام و حوزه و مخاطبِ خودِ فروشگاه (بدونِ هشتگِ ساختگیِ پرطرفدار).
 
-    ورودی: f, pillar؛ خروجی: str.
+    فروشگاهِ چندخطی با ``pillar``: هشتگِ موضوعِ همان زاویه (``_product``)، نه همیشه محصولِ شاخص."""
+    subject = _product(f, pillar, variant) if _subject_row(f, pillar, variant) else f.get("flagship", "")
+    return hashtags_from(f, subject, limit)
+
+
+def caption_block(f: dict, pillar: str, variant: int = 0) -> str:
+    """کپشنِ یک پست را از ستونِ محتوایی (pillar) می‌سازد (قلاب، بدنه، فراخوان، هشتگ).
+
+    ورودی: f, pillar, variant؛ خروجی: str.
     فراخوانی می‌کند: _pillar_lines, hashtags_for, _one_liner.
     فراخوانی‌شده از: همین فایل: content_draft.
     """
-    hook, _beats, cta = _pillar_lines(pillar, f)
-    cap = "\n".join([hook, _one_liner(f) or "[یک جمله دربارهٔ کارتان]", cta])
-    tags = " ".join(hashtags_for(f, pillar=pillar))
+    hook, beats, cta = _pillar_lines(pillar, f, variant)
+    body = [re.sub(r"^(?:قدمِ|پرسش) [۰-۹0-9]+\s*:\s*", "", b) for b in beats if not b.startswith("فریم")]
+    cap = "\n".join([hook, *(body[:3] or [_one_liner(f) or "[یک جمله دربارهٔ کارتان]"]), cta])
+    tags = " ".join(hashtags_for(f, pillar=pillar, variant=variant))
     return "کپشنِ پیشنهادی:\n" + cap + (("\nهشتگ‌های پیشنهادی: " + tags) if tags else "")
 
 
-def content_draft(kind: str, pillar: str, f: dict) -> str:
-    """پیش‌نویسِ محتوا برای نوعِ kind و ستونِ pillar را می‌سازد.
+def _visual(pillar: str, f: dict, variant: int = 0) -> str:
+    """جهتِ تصویرِ ریلز: «نمای نزدیک از جدولِ سایز» فقط برای فروشگاهی که جدولِ سایز دارد؛ وگرنه کارتِ نگرانی و پاسخ."""
+    if pillar == "objection" and not _size_concern(f, pillar, variant):
+        return "کارتِ بزرگِ نگرانی در سه ثانیهٔ اول و پاسخِ کوتاه زیرِ آن؛ بدونِ مقایسه با رقیب."
+    return _VISUAL.get(pillar, _VISUAL["intro"])
 
-    ورودی: kind, pillar, f؛ خروجی: str.
+
+_VISUAL = {
+    "intro": "لوگو و چند نمای واقعی از محصولات/صفحهٔ سایت؛ بدونِ متنِ طولانی روی تصویر.",
+    "how": "ضبطِ صفحهٔ سایت یا اپ در هر قدم؛ شمارهٔ قدم گوشهٔ تصویر.",
+    "objection": "نمای نزدیک از جدولِ سایز/کد یا صفحهٔ محصول؛ پرسش در سه ثانیهٔ اول روی تصویر.",
+    "faq": "هر پرسش یک کارتِ جدا با پاسخِ کوتاه؛ پشتِ سرِ هم و ساده.",
+    "offer": "نمایشِ مسیرِ شروع روی گوشی؛ دکمه/لینکِ شروع در پایان.",
+    "behind": "فیلمِ واقعیِ کارِ روزمرهٔ تیم (از خودتان)؛ بدونِ متنِ ساختگی.",
+    "process": "نمودارِ ساده‌ی گام‌ها از چپ به راست یا راست به چپ؛ هر گام یک کادر.",
+    "series": "استوری‌های ساده با برچسبِ نظرسنجی و جعبهٔ سؤال.",
+}
+
+
+def content_draft(kind: str, pillar: str, f: dict, variant: int = 0) -> str:
+    """پیش‌نویسِ محتوا برای نوعِ kind و ستونِ pillar را می‌سازد؛ هر قالب ساختارِ خودش را دارد (پست، کاروسل، استوری، ریلز).
+
+    ورودی: kind, pillar, f, variant؛ خروجی: str. جای‌گیرِ «[…]»ِ باقی‌مانده فقط چیزی است که فقط مالک می‌داند (``slots.open_slots``).
     فراخوانی می‌کند: _pillar_lines, caption_block.
     فراخوانی‌شده از: فایل‌های دیگر: mktplan/producers.py.
     """
-    hook, beats, cta = _pillar_lines(pillar, f)
-    frames = {"carousel": "اسلاید", "story": "فریم", "reel": "صحنه", "post": "نکته"}.get(kind, "نکته")
-    head = {"carousel": "کاروسل (قابِ ۴:۵)", "story": "استوری (۹:۱۶)", "reel": "ریلز (۹:۱۶، ۱۵ تا ۲۵ ثانیه)", "post": "پستِ تصویری"}.get(kind, kind)
-    lines = [f"نوع: {head}", f"قلاب (جملهٔ اول): {hook}", ""]
-    lines += [f"  {i}) {frames} — {b}" for i, b in enumerate(beats, 1)]
-    lines += ["", f"دعوت به اقدام: {cta}", "", caption_block(f, pillar), "", "فقط پیش‌نویس است؛ چیزی خودکار منتشر نمی‌شود. هرچه در [ ] آمده را خودتان پر کنید."]
-    return "\n".join(lines)
+    hook, beats, cta = _pillar_lines(pillar, f, variant)
+    tags = " ".join(hashtags_for(f, pillar=pillar, variant=variant))
+    lines: list[str]
+    if kind == "post":
+        lines = ["نوع: پستِ تصویری (۱:۱ یا ۴:۵)", f"متنِ روی تصویر (قلاب): {hook}", ""]
+        lines += [f"  {i}) {re.sub(r'^(?:قدمِ|پرسش) [۰-۹0-9]+ ?: ?', '', b)}" for i, b in enumerate(beats, 1)]
+    elif kind == "carousel":
+        lines = ["نوع: کاروسل (قابِ ۴:۵)", f"اسلاید ۱ (جلد): {hook}", ""]
+        lines += [f"  اسلاید {i + 1}) {b}" for i, b in enumerate(beats, 1)]
+        lines.append(f"  اسلاید {len(beats) + 2} (پایان): {cta}")
+    elif kind == "story":
+        lines = ["نوع: استوری (۹:۱۶)", f"فریم ۱ (قلاب): {hook}", ""]
+        lines += [f"  فریم {i + 1}) {re.sub(r'^فریم [۰-۹0-9]+ ?: ?', '', b)}" for i, b in enumerate(beats, 1)]
+        lines.append(f"  فریمِ آخر: برچسبِ لینک — {cta}")
+    elif kind == "reel":
+        lines = ["نوع: ریلز (۹:۱۶، ۱۵ تا ۲۵ ثانیه)", f"۰ تا ۳ ثانیه (قلاب): {hook}", ""]
+        spans = ["۳ تا ۹ ثانیه", "۹ تا ۱۵ ثانیه", "۱۵ تا ۲۰ ثانیه"]
+        lines += [f"  {spans[min(i, 2)]}: {re.sub(r'^(?:قدمِ|پرسش) [۰-۹0-9]+ ?: ?', '', b)}" for i, b in enumerate(beats[:3])]
+        lines += [f"  ۲۰ تا ۲۵ ثانیه (دعوت): {cta}", "", f"جهتِ تصویر: {_visual(pillar, f, variant)}", f"متنِ گویندگی (پیشنهادی): {reel_script(f, pillar, variant)}"]
+    else:
+        lines = [f"نوع: {kind}", f"قلاب (جملهٔ اول): {hook}", ""] + [f"  {i}) {b}" for i, b in enumerate(beats, 1)]
+    if kind not in ("reel",):
+        lines += ["", f"دعوت به اقدام: {cta}"]
+    caption = caption_block(f, pillar, variant) if kind in ("post", "carousel") else ("کپشنِ پیشنهادی:\n" + hook + "\n" + cta + (("\nهشتگ‌های پیشنهادی: " + tags) if tags else ""))
+    text = "\n".join(lines + ["", caption])
+    return text + "\n\n" + (NOTE_SLOTS if slots_mod.has_open(text) else NOTE_PLAIN)
+
+
+_URL = re.compile(r"(?:https?://)?(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}(?:/\S*)?", re.I)
+_PHONE = re.compile(r"(?<!\d)(?:\+?98|0)?9\d{9}(?!\d)|(?<!\d)0\d{10}(?!\d)")
 
 
 def strip_markup(text: str) -> str:
-    """متنی که به گوینده می‌رسد: بدونِ «https://» (نشانیِ سایت همان‌طور که مردم می‌گویند)، بدونِ جای‌گیرِ [ ] و فاصله‌های اضافه."""
-    t = re.sub(r"https?://", "", str(text or ""), flags=re.I)
-    t = re.sub(r"([A-Za-z0-9])/(?=\s|$)", r"\1", t)             # «panel.example.ir/» ⇒ «panel.example.ir»
+    """متنی که به گوینده می‌رسد: بدونِ نشانیِ اینترنتی («لینکِ سایت» جایش می‌آید)، بدونِ شمارهٔ تلفن، بدونِ جای‌گیرِ [ ] و فاصله‌های اضافه."""
+    t = _URL.sub("لینکِ سایت", str(text or ""))
+    t = _PHONE.sub("", t)
     t = re.sub(r"\[[^\]]*\]", " ", t)
+    t = re.sub(r"(?:لینکِ سایت\s*[—،:-]?\s*){2,}", "لینکِ سایت ", t)
     return re.sub(r"\s+", " ", t).strip()
 
 
 def spoken(text: str) -> str:
-    """مثلِ ``strip_markup``؛ «برچسب: متن» هم برای گوینده «برچسب، متن» می‌شود (دونقطه را گوینده نمی‌خواند)."""
-    return strip_markup(text).replace(": ", "، ").replace(" + ", " و ").strip(" ،")
+    """مثلِ ``strip_markup``؛ «برچسب: متن» هم برای گوینده «برچسب، متن» می‌شود (دونقطه را گوینده نمی‌خواند) و «لینکِ سایت» جمله‌ای خواندنی می‌شود."""
+    t = strip_markup(text).replace(": ", "، ").replace(" + ", " و ").replace(" ← ", "، بعد ").replace(" — ", "، ").strip(" ،")
+    t = re.sub(r"(?:واتساپ و تلفن|واتساپ|تلفن)\s*[،.]?\s*(?=$|،|\.)", "", t).strip(" ،")
+    return re.sub(r"لینکِ سایت(?! را)", "لینکِ سایت را در توضیحات می‌بینید", t)
 
 
-def _spoken_beats(pillar: str, f: dict) -> list[str]:
+def spoken_cta(f: dict, pillar: str = "") -> str:
+    """فراخوانِ گفتنی: «برای شروع و استعلام، لینکِ سایت را در توضیحات می‌بینید» (+ «یا واتساپ بزنید»)؛ بدونِ سایت ⇒ شعارِ ثبت‌شده."""
+    verb = "برای شروع و استعلام" if pillar in ("intro", "offer", "how") else "برای استعلام و سفارش"
+    if f.get("site"):
+        return f"{verb}، لینکِ سایت را در توضیحات می‌بینید" + (" یا در واتساپ پیام بدهید." if f.get("whatsapp") else ".")
+    if f.get("whatsapp"):
+        return f"{verb}، در واتساپ پیام بدهید."
+    return spoken(f.get("cta") or "همین حالا شروع کنید")
+
+
+def screen_cta(f: dict, pillar: str = "") -> str:
+    """فراخوانِ روی صفحهٔ ویدیو (کوتاه، ≤۶۰ نویسه): نشانیِ سایت و شمارهٔ تماس؛ بدونِ آن‌ها شعارِ ثبت‌شده."""
+    bits = [x for x in (site_host(f), str(f.get("phone") or "")) if x]
+    return " — ".join(bits)[:60] if bits else strip_markup(f.get("cta") or "")
+
+
+def _spoken_beats(pillar: str, f: dict, variant: int = 0) -> list[str]:
     """جمله‌هایی از زاویه که **برای گفتن** نوشته شده‌اند.
 
     بندهای ``_pillar_lines`` سه جور است: جملهٔ خواندنی (دربارهٔ برند، مخاطب، نشانی)، جای‌گیرِ [ ] برای مالک، و **دستورِ نویسنده** («بدونِ مقایسه با
     رقیب…»، «عددِ ساعت یا درصد ننویسید»، «از مخاطب بپرسید…»، «نظرسنجی (دو گزینه)»، یا پاسخی که از «ارزش‌های شخصیتِ برند» می‌آید). فقط جورِ اول را می‌خوانیم؛
     دو جورِ دیگر هرگز به صدا نمی‌رسد (پیش‌تر «پیش‌نویس را پیش‌نویس بگو» و «//panel…» روی صدا رفته بود)."""
-    n, p, aud, one = _name(f), _product(f, pillar), f["audience_short"], _one_liner(f)
-    site = f.get("site") or ""
-    if pillar == "objection" and _size_concern(f, pillar):
-        return [f"سایز و کدِ درستِ {p} را چطور پیدا کنم؟", "برای هر کالا جدولِ سایز و کدِ جداگانه داریم."]
+    n, p, aud, one = _name(f), _product(f, pillar, variant), f["audience_short"], _one_liner(f)
+    if pillar == "objection" and _size_concern(f, pillar, variant):
+        return ["برای هر کالا جدولِ سایز و کدِ جداگانه داریم."]            # پرسشِ قلاب پیش‌تر گفته شده؛ دوباره نمی‌آید
+    if pillar == "objection" and f.get("objections"):
+        o = f["objections"][variant % len(f["objections"])]
+        return [slots_mod._short(o["a"], 160)]
     if pillar == "intro":
         out = [f"{n} چیست؟ {one}"] if one else []
         out.append(f"برای چه کسی؟ {aud}")
-        if site:
-            out.append(f"از کجا شروع کنم؟ {site}")
-        return out
+        return out                                                         # راهِ شروع را فراخوانِ پایانی می‌گوید (``spoken_cta``)؛ دوبار گفته نمی‌شود
     if pillar == "offer":
-        out = [f"برای چه کسی؟ {aud}"]
-        if site:
-            out.append(f"چطور شروع کنم؟ {site}")
-        return out
+        return [f"برای چه کسی؟ {aud}"]
     if pillar == "process":
         return [f"همان کار با {p}"]
-    return []                                 # how / objection / faq / behind / series: بندها جای‌گیر یا دستورِ نویسنده است؛ چیزی برای خواندن نیست
+    if pillar == "how" and f.get("steps"):
+        return [f"{s.get('title')}: {slots_mod._short(s.get('text'), 90)}" if s.get("text") and s.get("text") != s.get("title") else str(s.get("title"))
+                for s in (f.get("steps") or [])[:3]]
+    if pillar == "faq" and f.get("faq"):
+        return [f"{x['q']} {x['a']}" for x in slots_mod.faq_pick(f, 2, variant)]
+    return []                                 # behind / series / objection بی‌داده: بندها جای‌گیر یا دستورِ نویسنده است؛ چیزی برای خواندن نیست
 
 
-def reel_script(f: dict, pillar: str) -> str:
-    """متنِ گویندهٔ یک ریلزِ ۱۵ تا ۲۵ ثانیه‌ای (چند جملهٔ کوتاه، بدونِ عدد و ادعا و بدونِ دستورِ نویسنده)."""
-    hook, _beats, cta = _pillar_lines(pillar, f)
+def _end(sentence: str, default: str = ".") -> str:
+    """پایانِ جمله بدونِ نقطهٔ بعد از «؟/!/…» (پیش‌تر «پیدا کنم؟.» می‌شد)."""
+    s = sentence.strip()
+    return s if not s or s[-1] in "؟?!.…" else s + default
+
+
+def reel_script(f: dict, pillar: str, variant: int = 0) -> str:
+    """متنِ گویندهٔ یک ریلزِ ۱۵ تا ۲۵ ثانیه‌ای (چند جملهٔ کوتاه، بدونِ عدد و ادعا، بدونِ دستورِ نویسنده، بدونِ نشانیِ اینترنتی، بدونِ جملهٔ تکراری)."""
+    hook, _beats, _cta = _pillar_lines(pillar, f, variant)
     h = spoken(hook)
     parts = [h.rstrip("؟?.") + ("؟" if hook.rstrip().endswith(("؟", "?")) else ".")]
-    for b in _spoken_beats(pillar, f):
+    for b in _spoken_beats(pillar, f, variant):
         text = spoken(b)
-        if text and len(text) < 160:
-            parts.append(text.rstrip(".") + ".")
-    parts.append(spoken(cta).rstrip(".") + ".")
-    text = " ".join(x for x in parts if x)
-    return re.sub(r"\s+", " ", text)[:600]
+        if text and len(text) < 170:
+            parts.append(_end(text))
+    parts.append(_end(spoken_cta(f, pillar)))
+    seen, uniq = set(), []
+    for x in (p for p in parts if p):                                   # جمله یا پرسشِ تکراری یک بار گفته می‌شود
+        key = re.sub(r"[\s؟?.!،]+", " ", x).strip()
+        if key not in seen:
+            seen.add(key)
+            uniq.append(x)
+    return re.sub(r"\s+", " ", " ".join(uniq))[:600]
 
 
 _NARR_LINE = re.compile(r"^[ \t•\-–]*متنِ گویندگی[^:\n]*:\s*(.+)$", re.M)
@@ -306,19 +493,25 @@ def narration_from_draft(draft: str) -> str:
     return cand[:600] if len(cand) > 20 else ""
 
 
-def motion_spec(f: dict, pillar: str) -> dict:
+def hook_of(draft: str, fallback: str = "") -> str:
+    """قلابِ یک پیش‌نویس (خطِ «قلاب/ثانیه…/اسلاید ۱/فریم ۱: …») برای عنوانِ صدا و کاور؛ نبود ⇒ fallback."""
+    m = re.search(r"^(?:متنِ روی تصویر \(قلاب\)|قلاب[^:\n]*|۰ تا ۳ ثانیه[^:\n]*|اسلاید ۱[^:\n]*|فریم ۱[^:\n]*):\s*(.+)$", str(draft or ""), re.M)
+    return m.group(1).strip() if m else fallback
+
+
+def motion_spec(f: dict, pillar: str, variant: int = 0) -> dict:
     """سندِ قالبیِ موشن (سه صحنه: عنوان، فهرست، دعوت)."""
-    hook, _beats, cta = _pillar_lines(pillar, f)
+    hook, _beats, _cta = _pillar_lines(pillar, f, variant)
     # روی صفحهٔ ویدیو فقط جمله‌های خواندنی می‌آید (نه دستورِ نویسنده مثل «بدونِ مقایسه با رقیب…» یا «پیش‌نویس را پیش‌نویس بگو»)
-    items = [spoken(b)[:70] for b in _spoken_beats(pillar, f)][:4]
+    items = [spoken(b)[:70] for b in _spoken_beats(pillar, f, variant)][:4]
     if not items and f.get("subjects"):                               # بندی برای خواندن نیست: خط‌های واقعیِ فروشگاه با آمارشان (نه توضیحِ برند و نامِ مخاطب)
         items = [f"{x['name']} — {x['stats']}"[:70] for x in f["subjects"][:4]]
     items = items or [x for x in (_clip(_one_liner(f), 70), f["audience_short"]) if x][:3]
-    cta = strip_markup(cta)
+    cta = screen_cta(f, pillar)
     has_logo = bool(f.get("has_logo"))                      # فروشگاهِ بی‌لوگو: «show_logo» خاموش (وگرنه رندر «فروشگاه لوگو ندارد» می‌دهد)
     return {
         "style": "glassmorphism", "aspect": "9:16", "fps": 30, "lang": "fa",
-        "brand": {"use_brand_colors": True, "show_logo": has_logo, "name": f["name"], **({"logo": "store-logo"} if has_logo else {})},
+        "brand": {"use_brand_colors": True, "show_logo": has_logo, "name": _name(f), **({"logo": "store-logo"} if has_logo else {})},
         "scenes": [
             {"type": "title", "duration": 4.0, "kicker": _name(f)[:40], "title": hook[:80], "subtitle": (f["tagline"] or _one_liner(f))[:90]},
             {"type": "list", "duration": 7.0, "title": "در یک نگاه", "items": items, "numbered": True},
@@ -351,20 +544,29 @@ def bg_preset(f: dict, pillar: str) -> str:
 
 # ----------------------------------------------------------------- پیام‌ها
 
-def email_draft(f: dict, pillar: str) -> str:
-    """پیش‌نویسِ ایمیل بازاریابی را برای ستونِ محتوایی می‌سازد.
+def email_draft(f: dict, pillar: str, variant: int = 0) -> str:
+    """پیش‌نویسِ ایمیل بازاریابی را برای ستونِ محتوایی می‌سازد (موضوع، متن، فراخوانِ واقعی، امضا با راهِ تماس).
 
-    ورودی: f, pillar؛ خروجی: str.
+    ورودی: f, pillar, variant؛ خروجی: str.
     فراخوانی می‌کند: _pillar_lines, _name, _site, _one_liner.
     فراخوانی‌شده از: فایل‌های دیگر: mktplan/producers.py.
     """
-    n, aud, site = _name(f), f["audience_short"], _site(f)
-    hook, beats, cta = _pillar_lines(pillar, f)
+    n, site = _name(f), _site(f)
+    hook, beats, cta = _pillar_lines(pillar, f, variant)
     subject = hook[:70]
     one = _one_liner(f) or "[یک جمله دربارهٔ کارتان]"
     body = ["سلام،", "", one if one.startswith(n) else f"{n}: {one}", ""]
-    body += [f"• {re.sub(chr(10), ' ', b)}" for b in beats]
-    body += ["", f"{cta}: {site}", "", "با احترام،", n, "", "اگر نمی‌خواهید این ایمیل‌ها را دریافت کنید، همین ایمیل را با عنوانِ «لغو» پاسخ دهید."]
+    asked: set[str] = set()
+    for b in beats:                                                    # دو نکته با یک پرسش («چطور شروع کنم؟» دوبار) تکرار است
+        q = b.split("؟")[0].strip() if "؟" in b else b
+        if q not in asked:
+            asked.add(q)
+            body.append(f"• {re.sub(chr(10), ' ', b)}")
+    contact = contact_line(f, "تماس و سفارش")
+    body += ["", f"{cta}" if "/" in cta or ":" in cta else f"{cta}: {site}"]
+    if contact and not any(num in cta for num in re.findall(r"\d{7,}", contact)):   # فراخوان همین شماره را دارد؛ خطِ تماسِ دوم تکرار است
+        body.append(contact)
+    body += ["", "با احترام،", n, "", "اگر نمی‌خواهید این ایمیل‌ها را دریافت کنید، همین ایمیل را با عنوانِ «لغو» پاسخ دهید."]
     return f"موضوع: {subject}\n\n" + "\n".join(body)
 
 
@@ -414,13 +616,48 @@ def thumb_content(f: dict, pillar: str) -> dict:
     return {"title": hook[:60], "subtitle": (f["tagline"] or _one_liner(f))[:70], "kicker": _name(f)[:24]}
 
 
+#: شماره‌گذاریِ برچسب‌ها («قدمِ ۲:»، «اسلاید ۳)»، «(۸۸ نویسه)») ادعای عددی نیست و در بررسیِ «عددِ ساختگی» نمی‌آید
+_ENUM = re.compile(r"(?:قدمِ|پرسش|اسلاید|فریم)\s*[۰-۹0-9]+\s*[):،]?|[۰-۹0-9]+\s*\)|\([۰-۹0-9]+\s*نویسه\)|[۰-۹0-9]+\s*(?:تا|-)\s*[۰-۹0-9]+\s*ثانیه|\bd[0-9]{2}\.\S+|[۰-۹0-9]+\s*ثانیه|[۰-۹0-9]+:[۰-۹0-9]+|سقفِ\s*[۰-۹0-9]+\s*نویسه|[۰-۹0-9]+\s*نویسه")
+
+
 def check(text: str, f: dict) -> list[str]:
     """هشدارِ ادعاهای پرخطر (عدد/درصد/قیمتی که در منبع نیست) و واژه‌های «نگو»ی شخصیتِ برند. بازنویسی نمی‌کند."""
     from apps.common.fatext import contains_phrase
     from .facts import source_blob
 
-    out = list(guard.problems(text, source_blob(f)))
+    clean = _ENUM.sub(" ", str(text or ""))
+    out = list(guard.problems(clean, source_blob(f)))
     for w in f.get("dont_words") or []:
         if w and contains_phrase(text, w, ignore_negated=True):
             out.append(f"واژهٔ «{w}» در فهرستِ «نگو»ی شخصیتِ برند است")
     return out[:6]
+
+
+_HASHTAG_LINE = re.compile(r"^(هشتگ‌های پیشنهادی:)[ \t]*(.*)$", re.M)
+
+
+def sync_note(text: str) -> str:
+    """پانوشتِ «هرچه در [ ] آمده را خودتان پر کنید» فقط وقتی بماند که واقعاً جای‌گیرِ پرنشده هست (پس از پُرشدنِ جای‌گیرها پانوشتِ ساده می‌شود).
+
+    ورودی: text؛ خروجی: str. بی‌اثرِ تکرارپذیر؛ متنِ بی‌پانوشت دست‌نخورده می‌ماند."""
+    t = str(text or "")
+    if NOTE_SLOTS in t and not slots_mod.has_open(t):
+        return t.replace(NOTE_SLOTS, NOTE_PLAIN)
+    return t
+
+
+def tidy_hashtag_lines(text: str) -> str:
+    """خطِ «هشتگ‌های پیشنهادی: …» را یکدست می‌کند (همه با «#»، بی‌تکرار، «#pdf» فارسی)؛ بقیهٔ متن دست‌نخورده؛ بی‌اثرِ تکرارپذیر."""
+    from apps.content import hashtags as H
+
+    def sub(m):
+        """یک خطِ هشتگ را یکدست می‌کند؛ خالی ⇒ همان خط."""
+        tags = H.tidy(m.group(2))
+        return f"{m.group(1)} {' '.join(tags)}" if tags else m.group(0)
+
+    return _HASHTAG_LINE.sub(sub, str(text or ""))
+
+
+def tidy(text: str) -> str:
+    """یکدست‌سازیِ رقم‌های متنِ فارسی (رقمِ لاتین بینِ جمله‌ها ⇒ فارسی؛ نشانی/تلفن/کدِ کالا دست‌نخورده)."""
+    return fa_text_digits(text)

@@ -188,13 +188,17 @@ def generate(payload: dict, *, base_url: str = "agent://any", timeout_s: int = 6
         files = _materialize_images(images, tmp_dir)
         if files:
             body["images"] = sorted(files)
+        from . import background
+
+        bg = background.is_background()
         try:
             job = compute.enqueue(
                 JOB_KIND, body, files, origin="ollama", node=node, timeout_s=int(timeout_s),
-                # جوابِ مدل تصادفی است (temperature)؛ همان پرسش دوباره یعنی جوابِ تازه، نه رونوشتِ قبلی
-                dedupe=False,
-                # پاسخِ متنی تعاملی است (چت، کپشن)؛ پیش از رندرهای در صف گرفته شود (کمتر = زودتر)
-                priority=50,
+                # تعاملی: جوابِ مدل تصادفی است (temperature) ⇒ همان پرسش دوباره یعنی جوابِ تازه. پس‌زمینه (پولیشِ خودکار): همان درخواست یک بار اجرا می‌شود،
+                # جوابِ کاملِ اخیرش دوباره به کار می‌رود و کارِ در صفِ یکسان دوباره صف نمی‌شود (طوفانِ تکرار)
+                dedupe=bg, reuse_inflight=bg, dedupe_hours=6,
+                # پاسخِ متنی تعاملی است (چت، کپشن)؛ پیش از رندرهای در صف گرفته شود (کمتر = زودتر)؛ پس‌زمینه بعد از تعاملی‌ها (۸۰)
+                priority=background.job_priority(),
             )
         except compute.ComputeUnavailable as exc:
             raise OllamaUnavailable(unavailable_message(base_url)) from exc

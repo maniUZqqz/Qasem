@@ -86,10 +86,80 @@ def _from_builder_blocks(blocks: list[dict]) -> list[dict]:
     return out
 
 
+def _lines_for(info) -> list[dict]:
+    """خط‌های اصلیِ کالای فروشگاه (نام + «n خانواده، m کدِ کالا» از دادهٔ ثبت‌شده)؛ خطا یا بی‌محصول ⇒ []."""
+    store = getattr(info, "store", None)
+    if store is None:
+        return []
+    try:
+        from apps.mktplan import lines
+
+        return [{"name": ln["name"], "stats": lines.stats_text(ln), "url": ln.get("site_url", "")} for ln in lines.top_lines(store, limit=8, light=True)]
+    except Exception:  # noqa: BLE001 — فقط برای پرکردنِ قالب است
+        return []
+
+
+def is_product_shop(info) -> bool:
+    """فروشگاهِ کالا (دست‌کم ۳ خطِ محصولِ دارای محصول) است؟ آن‌گاه صفحهٔ فرود «فروشگاهی» (گروه‌های کالا، جدولِ سایز، استعلام) می‌شود، نه قالبِ عمومیِ SaaS (بسته‌ها و قیمتِ نمونه)."""
+    return len(_lines_for(info)) >= 3
+
+
+def shop_blocks(info) -> list[dict]:
+    """صفحهٔ فرودِ فروشگاهِ کالا با دادهٔ واقعی: سربرگ، قهرمان (نام/شعار/توضیح + دکمهٔ استعلام)، گروه‌های کالا با شمارِ واقعی، روندِ سفارش و پرسش‌های پرتکرار
+    (از «دانشِ برند»)، دعوتِ استعلام و پابرگِ تماس. هیچ بخشِ «بسته‌ها/قیمتِ نمونه» ندارد و متنِ جای‌نگهدار (مثلِ «تیترِ اصلی را این‌جا بنویس») نمی‌گذارد."""
+    store = getattr(info, "store", None)
+    name = getattr(info, "name", "") or "برند"
+    persona = info.persona or {}
+    contacts = getattr(info, "contacts", None) or []
+    wa = next((c for c in contacts if c.get("kind") == "whatsapp" or c.get("wa")), None)
+    phone = next((c for c in contacts if c.get("kind") == "phone"), None)
+    wa_href = (wa or {}).get("wa") or (wa or {}).get("href") or (phone or {}).get("wa") or "#"
+    reach = f"{(phone or wa or {}).get('label', '')}: {(phone or wa or {}).get('value', '')}".strip(": ") if (phone or wa) else ""
+    about = [ln.strip() for ln in (persona.get("about") or "").split("\n") if ln.strip() and not ln.strip().startswith("گروه‌های کالا")]
+    tagline = ""
+    try:
+        from apps.brandchar import persona as P, persona_store
+
+        row = persona_store.get(store) if store is not None else None
+        tagline = str(((P.normalize(row.data) if row is not None and row.data else (P.draft(store) or {}).get("persona")) or {}).get("tagline") or "")
+    except Exception:  # noqa: BLE001
+        tagline = ""
+    know = {"steps": [], "faq": []}
+    try:
+        from apps.mktplan import knowledge
+
+        know = knowledge.facts_from_store(store) if store is not None else know
+    except Exception:  # noqa: BLE001
+        pass
+    lines_ = _lines_for(info)
+    icons = ["zap", "shield", "settings", "tag"]
+    nodes = [block_node("c_nav_classic", btn="استعلامِ قیمت", btn_link=wa_href, sticky=True),
+             block_node("c_hero_center_glow", kicker=(persona.get("business") or "")[:40], title=tagline or name, subtitle=(about[0] if about else "")[:180],
+                        btn1="استعلام و سفارش", btn1_link=wa_href, btn2="گروه‌های کالا", btn2_link="#", note="هر کالا با جدولِ سایز و کدِ خودش" if lines_ else ""),
+             block_node("c_feat_icon_grid", title="گروه‌های کالا", subtitle="هر گروه با جدولِ سایز و کدِ جداگانه",
+                        items=[{"icon": icons[i % len(icons)], "title": ln["name"], "text": ln["stats"]} for i, ln in enumerate(lines_[:8])])]
+    steps = know["steps"][:4]
+    if len(steps) >= 2:
+        nodes.append(block_node("c_steps_horizontal", title="چطور سفارش بدهم؟", subtitle="مسیرِ سفارش، قدم‌به‌قدم", items=[{"title": s["title"], "text": s["text"] or s["title"]} for s in steps]))
+    faq = know["faq"][:6]
+    if faq:
+        nodes.append(block_node("c_faq_two_col", title="پرسش‌های پرتکرار", subtitle="پاسخ‌ها از خودِ فروشگاه است", btn="استعلام در واتساپ", btn_link=wa_href,
+                                items=[{"q": x["q"], "a": x["a"]} for x in faq]))
+    nodes.append(block_node("c_cta_center_box", title="قیمت و موجودی با استعلام", text=(f"{reach}؛ " if reach else "") + "کد یا سایزِ کالا را بفرستید تا قیمت و موجودی را برایتان بفرستیم.",
+                            btn1="استعلام در واتساپ", btn1_link=wa_href, btn2="تماس", btn2_link=(phone or {}).get("href") or "#"))
+    nodes.append(block_node("c_footer_columns", about=(about[0] if about else name)[:200], col3_title="تماس", col3_text=("\n".join(f"{c['label']}: {c['value']}" for c in contacts[:4])) or "",
+                            copy=f"{name} — همهٔ حقوق محفوظ است."))
+    return nodes
+
+
 def starter_blocks(kind: str, info) -> list[dict]:
-    """نمونهٔ شروع: «landing» = سربرگ، قهرمان، ویژگی‌ها، گام‌ها، قیمت، پرسش، دعوت، پابرگ (با متنِ پیش‌فرضِ سایت‌ساز)."""
+    """نمونهٔ شروع: «landing» = سربرگ، قهرمان، ویژگی‌ها، گام‌ها، قیمت، پرسش، دعوت، پابرگ (با متنِ پیش‌فرضِ سایت‌ساز).
+
+    فروشگاهِ کالا (دست‌کم ۳ خطِ محصول؛ ``is_product_shop``) به‌جای قالبِ عمومیِ SaaS، صفحهٔ «فروشگاهی»ِ پرشده با دادهٔ واقعی می‌گیرد (``shop_blocks``)."""
     if kind == "blank":
         return []
+    if kind == "landing" and is_product_shop(info):
+        return shop_blocks(info)
     name = getattr(info, "name", "") or "برند"
     nodes = [block_node("c_nav_classic", btn="شروع کنید", btn_link="#", sticky=True),
              block_node("c_hero_center_glow", title=f"{name}؛ تیترِ اصلی را این‌جا بنویس", subtitle="در یکی دو جمله بگو چه کاری انجام می‌دهی و چرا مشتری باید تو را انتخاب کند."),

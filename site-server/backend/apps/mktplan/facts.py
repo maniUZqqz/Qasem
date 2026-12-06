@@ -8,7 +8,11 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from apps.common.fatext import dedupe_text, latin_phone, wa_link
 from apps.ideabank import fill as idea_fill
+from apps.stores import brand as brand_mod
+
+from . import knowledge
 
 _SENT = re.compile(r"(?<=[.!؟?])\s+|\n+")
 _URL = re.compile(r"^https?://", re.I)
@@ -128,7 +132,7 @@ def _subjects(store, light_lines: list[dict] | None = None) -> list[dict]:
         except Exception:  # noqa: BLE001 — انتخابِ کهنه/ناقص ⇒ پرکدترین‌ها
             pass
     return [{"name": ln["name"], "stats": lines.stats_text(ln), "sample": list(ln["sample_names"][:2]), "notes": list(ln["column_notes"][:2]),
-             "variants": int(ln.get("variants") or 0)} for ln in rows[:MAX_SUBJECTS]]
+             "variants": int(ln.get("variants") or 0), "url": str(ln.get("site_url") or "")} for ln in rows[:MAX_SUBJECTS]]
 
 
 def inquiry_ids(store) -> list[int]:
@@ -157,14 +161,25 @@ def store_facts(store) -> dict[str, Any]:
     products = _products(store)
     light_lines = _light_lines(store)
     flagship = next((p for p in products if p["name"] and not any(ch.isdigit() for ch in p["name"])), products[0] if products else None)
-    about = _first_sentences(getattr(store, "description", ""), 2)
+    desc = dedupe_text(getattr(store, "description", ""))              # جملهٔ تکراریِ توضیح (مثلاً تیترِ سایت که همان معرفی است) دوباره نمی‌آید
+    about = _first_sentences(desc, 2)
     # «یک جمله دربارهٔ کار»: جملهٔ اولِ توضیحِ فروشگاه؛ توضیحِ لحنِ شخصیتِ گفتار (summary) توصیفِ «صدا» است نه «محصول»، پس فقط جانشین است
-    one_liner = _first_sentences(getattr(store, "description", ""), 1, 200) or str(persona.get("summary") or "").strip() or str(getattr(store, "business_type", "") or "").strip()
+    one_liner = _first_sentences(desc, 1, 200) or str(persona.get("summary") or "").strip() or str(getattr(store, "business_type", "") or "").strip()
     tagline = str(persona.get("tagline") or "").strip()
     catch = [str(x) for x in (persona.get("catchphrases") or []) if str(x).strip()]
+    contact = dict(getattr(store, "contact", None) or {})
+    phone = latin_phone(contact.get("phone") or contact.get("mobile") or "")
+    whatsapp = wa_link(links.get("whatsapp") or contact.get("whatsapp") or "") or (wa_link(phone) if phone.startswith("09") else "")
+    know = knowledge.facts_from_store(store)
     return {
         "store_id": store.pk,
         "name": str(store.name or "").strip(),
+        # نامِ فارسیِ برند برای متنِ فارسی (کپشن، هشتگ، امضا، کاتالوگ…)؛ نامِ لاتین فقط در «name» می‌ماند
+        "brand": brand_mod.display_name(store) or str(store.name or "").strip(),
+        "phone": phone,
+        "whatsapp": whatsapp,
+        "inquiry": bool(inquiry_ids(store)),                 # قیمتِ منتشرنشده = «استعلام» (کپشن‌ها «از راهِ استعلام» می‌گویند، نه «ثبت‌نام»)
+        "faq": know["faq"], "steps": know["steps"], "objections": know["objections"],
         "business": str(getattr(store, "business_type", "") or "").strip(),
         "about": about,
         "one_liner": one_liner,
@@ -195,7 +210,10 @@ def store_facts(store) -> dict[str, Any]:
 
 def source_blob(f: dict) -> str:
     """متنی که «خودِ فروشگاه نوشته»؛ عددی که فقط این‌جا هست «ادعای ساختگی» حساب نمی‌شود (نگهبانِ ایده‌ها)."""
-    bits = [f.get("name", ""), f.get("business", ""), f.get("about", ""), f.get("audience", ""), f.get("tagline", ""), f.get("summary", "")]
+    bits = [f.get("name", ""), f.get("brand", ""), f.get("business", ""), f.get("about", ""), f.get("audience", ""), f.get("tagline", ""), f.get("summary", ""),
+            f.get("phone", ""), f.get("whatsapp", ""), f.get("site", "")]
+    bits += [f"{x.get('q', '')} {x.get('a', '')}" for x in (f.get("faq") or []) + (f.get("objections") or [])]
+    bits += [f"{x.get('title', '')} {x.get('text', '')}" for x in f.get("steps") or []]
     bits += [p["name"] + " " + p.get("short", "") for p in f.get("products", [])]
     bits += f.get("values", []) + f.get("do_words", [])
     bits.append(str(f.get("lines_source") or ""))             # شمارِ خانواده/کدِ هر خطِ محصول (از دادهٔ خودِ فروشگاه)
@@ -216,6 +234,6 @@ def summary_public(f: dict) -> dict:
     if not f["site"]:
         gaps.append("نشانیِ سایت/اپ در «اتصال شبکه‌ها / پروفایل» ثبت نشده")
     return {
-        "name": f["name"], "business": f["business"], "about": f["about"], "audience": f["audience"], "tone": f["tone"], "tagline": f["tagline"],
+        "name": f["name"], "brand": f.get("brand") or f["name"], "business": f["business"], "about": f["about"], "audience": f["audience"], "tone": f["tone"], "tagline": f["tagline"],
         "products": [p["name"] for p in f["products"]], "site": f["site"], "dont_words": f["dont_words"], "gaps": gaps,
     }

@@ -6,21 +6,27 @@
   `1e400`، عددِ صحیحِ بسیار بزرگ، تاریخِ ۹۹۹۹-۱۲-۳۱، null، نوعِ اشتباه (فهرست به‌جای شیء)، رشتهٔ بلند و NUL، شناسهٔ بسیار بزرگ و صفر، متدِ اشتباه.
   شرط: هیچ پاسخی ۵۰۰ نباشد و هیچ استثنایی بیرون نزند. برای عمق، هر مسیرِ نوشتن یک بدنهٔ معتبر دارد و «یک فیلد در هر بار» با هر مقدارِ بد جایگزین می‌شود
   (تا منطقِ بعد از اعتبارسنجی هم دیده شود، نه فقط ردِ فیلد).
+* `ComplianceTagsTests` و `SerializerFieldFuzzTests` — ایرادِ بازبینِ مستقل (`compliance_tags=5` ⇒ ۵۰۰) و فازِ «هر فیلدِ نوشتنیِ هر سریالایزر» که بدونِ فهرستِ دستی همهٔ فیلدها را می‌گیرد.
 هیچ آزمونی به شبکه وصل نمی‌شود. اجرا: `python manage.py test apps.trade.tests_fuzz`؛ با `TRADE_FUZZ_FAST=1` مقدارهای بدِ کمتری می‌فرستد.
 """
 from __future__ import annotations
 
 import datetime as dt
+import inspect
+import json
 import logging
 import os
 import re
 from decimal import Decimal
 
+from django.http import QueryDict
 from django.test import SimpleTestCase
 from django.urls import get_resolver, resolve
 from django.utils import timezone
 
-from . import alerts, docs_pdf, inputs, pdfkit, services
+from rest_framework import serializers as drf_serializers
+
+from . import alerts, docs_pdf, inputs, pdfkit, serializers, serializers_ext, services
 from .models_core import CostEstimate, GeneratedDocument, TariffEntry, TradeSettings
 from .models_learn import Module
 from .models_ref import Country, HsHeading
@@ -757,3 +763,106 @@ class FuzzEveryEndpointTests(TradeCase):
             for body in ({}, [], "x"):
                 self.fire(method, f"{base}learn/lessons/l11-incoterms-what/complete/", body if method == "POST" else None)
         self.assertNoFailures()
+
+
+# ------------------------------------------------------------------ ایرادِ بازبینِ مستقل: compliance_tags غیرِ فهرست
+
+class ComplianceTagsTests(TradeCase):
+    """`compliance_tags` و `tags` باید فهرست باشند؛ عدد/بولی/شیء/رشتهٔ ساده ⇒ ۴۰۰ فارسی (پیش‌تر ۵۰۰ با TypeError)."""
+
+    BAD = (5, -1, 99999999999999999999, True, False, 1e300, "x", "-1", "1e400", "[1]", {"a": 1}, [5], [[1]], [{"a": 1}], [True], ["not_a_tag"], ["standard_mandatory"] * 40)
+
+    def setUp(self):
+        """مالک با کلاینتی که استثنای ۵۰۰ را بیرون نمی‌اندازد (تا خودِ کدِ پاسخ دیده شود)."""
+        super().setUp()
+        self.c = self.api(self.owner)
+        self.c.raise_request_exception = False
+        self.body = {"name_fa": "کالا", "name_en": "x"}
+
+    def test_post_and_patch_reject_non_list(self):
+        """POST و PATCH با هر مقدارِ بد ⇒ ۴۰۰ و پیامِ فارسی دربارهٔ همان فیلد (نه ۵۰۰) — هم JSON و هم multipart."""
+        ok = self.c.post(self.url("products/"), self.body, format="json")
+        self.assertEqual(ok.status_code, 201, ok.content[:200])
+        pk = ok.json()["id"]
+        for fmt in ("json", "multipart"):
+            for bad in self.BAD:
+                if fmt == "multipart" and isinstance(bad, (list, dict)):
+                    bad = json.dumps(bad)
+                r = self.c.post(self.url("products/"), {**self.body, "compliance_tags": bad}, format=fmt)
+                self.assertEqual(r.status_code, 400, (fmt, bad, r.content[:200]))
+                self.assertIn("compliance_tags", r.json(), (fmt, bad, r.json()))
+                r = self.c.patch(self.url(f"products/{pk}/"), {"compliance_tags": bad}, format=fmt)
+                self.assertEqual(r.status_code, 400, (fmt, bad, r.content[:200]))
+
+    def test_valid_list_is_stored_deduplicated(self):
+        """فهرستِ درست ذخیره می‌شود (بدونِ تکرار، با حفظِ ترتیب)؛ «» و null ⇒ فهرستِ خالی."""
+        r = self.c.post(self.url("products/"), {**self.body, "compliance_tags": ["license_required", "standard_mandatory", "license_required"]}, format="json")
+        self.assertEqual(r.status_code, 201, r.content[:200])
+        self.assertEqual(r.json()["compliance_tags"], ["license_required", "standard_mandatory"])
+        r = self.c.patch(self.url(f"products/{r.json()['id']}/"), {"compliance_tags": ""}, format="json")
+        self.assertEqual((r.status_code, r.json()["compliance_tags"]), (200, []))
+
+    def test_party_tags_must_be_a_list_of_text(self):
+        """برچسب‌های طرف هم فهرستِ متن است؛ عدد ⇒ ۴۰۰؛ فهرستِ درست ⇒ ۲۰۱."""
+        body = {"kind": "buyer", "name_en": "T Co", "country": self.az.pk}
+        for bad in (5, True, {"a": 1}, "x", [5], [[1]], ["x" * 100]):
+            r = self.c.post(self.url("parties/"), {**body, "tags": bad}, format="json")
+            self.assertEqual(r.status_code, 400, (bad, r.content[:200]))
+        r = self.c.post(self.url("parties/"), {**body, "tags": ["vip", "fair-2026"]}, format="json")
+        self.assertEqual((r.status_code, r.json()["tags"]), (201, ["vip", "fair-2026"]))
+
+
+# ------------------------------------------------------------------ فازِ خودکارِ هر فیلدِ نوشتنیِ هر سریالایزر
+
+class SerializerFieldFuzzTests(TradeCase):
+    """از روی ماژول‌های `serializers` و `serializers_ext` همهٔ سریالایزرهای مدل را برمی‌دارد و هر فیلدِ نوشتنی را با هر مقدارِ بد پر می‌کند.
+
+    فرقش با `FuzzEveryEndpointTests`: آن آزمون فقط فیلدهای بدنه‌های دست‌نویس را مسموم می‌کند و `compliance_tags` در آن‌ها نبود؛ این‌جا فهرستِ فیلدها از خودِ
+    سریالایزر خوانده می‌شود، پس هر `validate_<فیلد>` ِ تازه (یا ستونِ JSONِ تازه) خودکار پوشش می‌گیرد. شرط: `is_valid()` هرگز استثنایی غیر از اعتبارسنجی ندهد.
+    """
+
+    #: مقدارهای بدِ اضافه بر `POISONS` (نوع‌های JSON که اعتبارسنجِ دست‌نویس معمولاً فراموش می‌کند)
+    EXTRA = [5, -1, False, 1e300, "[1]", '[{"a": 1}]', "-1", [5], [[1]], [[]], [{"a": 1}], {"a": [1]}, {"a": {"b": {"c": {}}}}, list(range(60)), ["x" * 300], [True, None]]
+
+    def classes(self):
+        """همهٔ کلاس‌های `ModelSerializer` ِ دارای `Meta.model` در دو ماژولِ سریالایزر (به‌جز خودِ پایه‌ها)."""
+        out = []
+        for mod in (serializers, serializers_ext):
+            for name, obj in vars(mod).items():
+                if inspect.isclass(obj) and issubclass(obj, drf_serializers.ModelSerializer) and obj.__module__ == mod.__name__ and hasattr(getattr(obj, "Meta", None), "model"):
+                    out.append(obj)
+        return out
+
+    def test_classes_are_found(self):
+        """فازر دست‌کم ۳۰ سریالایزر پیدا می‌کند (وگرنه آزمون پوچ است) و `ProductSer` در آن‌هاست."""
+        names = {c.__name__ for c in self.classes()}
+        self.assertGreaterEqual(len(names), 30, names)
+        self.assertIn("ProductSer", names)
+
+    def test_no_writable_field_raises(self):
+        """هر فیلدِ نوشتنی × هر مقدارِ بد × (JSON و multipart) × (partial و کامل) ⇒ `is_valid()` بی‌استثنا؛ شکست‌ها یک‌جا گزارش می‌شوند."""
+        poisons = (POISONS + self.EXTRA)[: 12 if FAST else None]
+        failures: list[str] = []
+        ctx = {"store": self.store}
+        checked = 0
+        for cls in self.classes():
+            names = [n for n, f in cls(context=ctx).fields.items() if not f.read_only]
+            for name in names:
+                for p in poisons:
+                    form = QueryDict(mutable=True)
+                    form[name] = p if isinstance(p, str) else json.dumps(p, default=str)
+                    for data, partial in (({name: p}, True), (form, True), ({name: p}, False)):
+                        checked += 1
+                        try:
+                            cls(data=data, partial=partial, context=ctx).is_valid()
+                        except Exception as exc:  # noqa: BLE001 — هر استثنا یک شکست است
+                            failures.append(f"{cls.__name__}.{name}={str(p)[:40]!r} ({type(data).__name__}, partial={partial}): {type(exc).__name__}: {str(exc)[:80]}")
+            # همهٔ فیلدها هم‌زمان با یک مقدارِ بد (برای `validate()` ِ سراسری)
+            for p in poisons[:8]:
+                try:
+                    cls(data={n: p for n in names}, context=ctx).is_valid()
+                except Exception as exc:  # noqa: BLE001
+                    failures.append(f"{cls.__name__}[all]={str(p)[:40]!r}: {type(exc).__name__}: {str(exc)[:80]}")
+        self.assertGreater(checked, 5000)
+        uniq = list(dict.fromkeys(failures))
+        self.assertFalse(uniq, f"{len(uniq)} استثنا:\n" + "\n".join(uniq[:60]))

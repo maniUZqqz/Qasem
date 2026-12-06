@@ -17,6 +17,7 @@
 | `tests_api_errors.py` | آزمون‌های «common» — موضوع: api errors (۶ آزمون در ۳ کلاس)؛ کلاسِ `IntOverflowTests`: عددِ صحیحِ بزرگ در `/jobs/?store=` و `store_id` ِ site-import ⇒ ۴۰۰/۴۰۴ نه ۵۰۰ (سرریز). |
 | `tests_fatext.py` | آزمون‌های «common» — موضوع: fatext (10 آزمون در 3 کلاس). |
 | `tests_ops.py` | آزمونِ «عملیاتِ سرور» (ممیزیِ ۱۴۰۵/۰۸/۲۳، دستهٔ nm_ops): پوشهٔ موقتِ آزمون‌ها، اسکریپت‌های deploy/nm/ops، لاگ، و ۴۰۴ ِ JSON. |
+| `tests_stamp_commit.py` | آزمونِ `bump-version.sh --stamp-commit` و رفتارِ `git-autopush.sh`: هشِ HEAD بعد از push در commit ِ build.json ِ سرور می‌نشیند و نسخهٔ آینه commit ِ خالی دارد. |
 | `tests_versioning.py` | آزمونِ نسخه: خواندنِ فایل‌ها، تحمل‌پذیریِ تجزیه‌گر، دو اندپوینتِ عمومی و bump-version.sh. |
 | `utils.py` | ابزارهای کوچکِ مشترک: `unique_slug` (slugِ یکتا با پشتیبانی از فارسی) و `with_tag` (فیلترِ رکوردهایی که فهرستِ JSONِ `tags`شان فلان برچسب را دارد، سازگار با SQLite و PostgreSQL). |
 | `version_urls.py` | مسیرهای نسخه — در config/urls.py زیرِ `api/v1/` سوار می‌شوند. |

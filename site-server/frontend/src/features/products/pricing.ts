@@ -2,7 +2,8 @@
  * متنِ قیمت و موجودیِ یک محصول برای کارت و قابِ صفحهٔ محصول.
  * نمادهای اصلی: isInquiry()، priceLabel()، stockBadge().
  * وابسته به: components/ui.tsx (fa، toman)، types.ts.
- * استفاده می‌شود در: features/stores/StoreProductsPage.tsx، features/products/ProductLayout.tsx.
+ * استفاده می‌شود در: features/stores/StoreProductsPage.tsx، features/products/ProductLayout.tsx، features/products/ProductDetailsPage.tsx (فرمِ قیمت)،
+ * features/customers/ChatPage.tsx (کارتِ محصول) و features/mobile/MobilePage.tsx (بَجِ قیمت).
  *
  * چرا: محصولی که از سایتِ خودِ مالک وارد شده و سایت قیمتش را ننوشته `price = 0` دارد و در یادداشتِ بازاریابی
  * «استعلام» نوشته شده (بک‌اند: `apps/products/pricing.py`). «۰ تومان» و «ناموجود» دربارهٔ چنین محصولی غلط است: قیمتش
@@ -14,6 +15,8 @@ import type { Product } from "../../types";
 
 /** واژه‌ای که ورودِ از سایت در یادداشتِ محصولِ بی‌قیمت می‌نویسد (همان `INQUIRY_WORD` ِ بک‌اند). */
 export const INQUIRY_WORD = "استعلام";
+/** برچسبی که به‌جای قیمتِ منتشرنشده چاپ می‌شود (همان `INQUIRY_LABEL` ِ بک‌اند). */
+export const INQUIRY_LABEL = "استعلام قیمت";
 
 type PriceFields = Pick<Product, "price"> & { marketing_notes?: string | null };
 
@@ -25,7 +28,7 @@ export function isInquiry(product: PriceFields): boolean {
 
 /** متنِ قیمت: «استعلام قیمت» برای محصولِ بی‌قیمت، وگرنه «۱٬۲۰۰ تومان». */
 export function priceLabel(product: PriceFields): string {
-  return isInquiry(product) ? "استعلام قیمت" : `${toman(Number(product.price))} تومان`;
+  return isInquiry(product) ? INQUIRY_LABEL : `${toman(Number(product.price))} تومان`;
 }
 
 /** برچسبِ موجودی: «N قابل فروش» | «موجودی: استعلام» | «پیش‌سفارش» | «ناموجود» با رنگِ مناسب. */

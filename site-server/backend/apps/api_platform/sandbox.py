@@ -55,7 +55,11 @@ def _wrap(payload: dict) -> dict:
 
 
 def queued(endpoint: str, product) -> dict:
-    """What an asynchronous endpoint would have answered."""
+    """پاسخِ ساختگیِ یک نقطهٔ ناهمگام (صف): شناسهٔ کارِ ساختگی و نشانیِ پیگیری؛ فقط برای کلیدِ آزمایشی و بدونِ ساختِ کارِ واقعی.
+
+    ورودی: نامِ نقطه و محصول (در پاسخ استفاده نمی‌شود)؛ خروجی: دیکشنری {sandbox, note, job_id, status_url}.
+
+    What an asynchronous endpoint would have answered."""
     job = _job_id(endpoint)
     return _wrap({
         "job_id": job,
@@ -64,7 +68,12 @@ def queued(endpoint: str, product) -> dict:
 
 
 def sales_agent(store, product, message: str) -> dict:
-    """A reply shaped like the real one, from the shop's own data.
+    """پاسخِ ساختگیِ عاملِ فروش به شکلِ پاسخِ واقعی، از دادهٔ خودِ فروشگاه؛ هیچ مدلی صدا زده نمی‌شود.
+
+    ورودی: store، محصولِ نمونه (یا None)، پیام. خروجی: دیکشنری {reply, intent, action, needs_human, products, order, conversation_id} با `sandbox: true`.
+    محصولِ «استعلام قیمت» (قیمتِ صفر + یادداشتِ «استعلام») هرگز «۰ تومان» نمی‌گوید و به استعلام ارجاع می‌دهد.
+
+    A reply shaped like the real one, from the shop's own data.
 
     Uses their actual product and price rather than an invented one, because a
     caller needs to see where the real numbers land in the structure.
@@ -95,7 +104,11 @@ def sales_agent(store, product, message: str) -> dict:
 
 
 def job_status(job_id: str) -> dict:
-    """A finished sandbox job, so polling code can be tested end to end.
+    """وضعیتِ یک کارِ ساختگیِ تمام‌شده، تا کدِ مشتری که وضعیت را می‌پرسد سرتاسر آزموده شود؛ همیشه «انجام شد» (COMPLETED).
+
+    ورودی: شناسهٔ کار؛ خروجی: دیکشنری {id, state, state_label, progress, awaiting_human, result, error} با `sandbox: true`.
+
+    A finished sandbox job, so polling code can be tested end to end.
 
     Always COMPLETED. A sandbox that stayed QUEUED would make the caller write
     a retry loop that never exits, which is worse than no sandbox.

@@ -13,6 +13,7 @@ from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.products.pricing import product_is_inquiry
 from apps.stores.models import Store
 from services.ai.gateway import PolicyBlocked
 from services.ai.ollama import OllamaError
@@ -40,6 +41,28 @@ from .serializers import (
 from apps.stores import access
 
 
+def product_card(p, request) -> dict:
+    """کارتِ محصول کنارِ پاسخِ چت: {id, name, price, price_inquiry, currency, stock_quantity, image}.
+
+    محصولِ «استعلام قیمت» (قیمتِ صفر + یادداشتِ «استعلام»؛ `apps.products.pricing`) `price=None`، `stock_quantity=None` و `price_inquiry=True` می‌گیرد
+    تا پنل «۰ تومان» و «موجودی ۰» ننویسد؛ محصولِ عادی همان قیمتِ متنی و موجودیِ قابل‌فروش را دارد و `price_inquiry=False` است.
+    ورودی: Product و request (برای نشانیِ مطلقِ تصویر)؛ خروجی: dict.
+    """
+    inquiry = product_is_inquiry(p)
+    first_image = p.images.first()
+    return {
+        "id": p.id,
+        "name": p.name,
+        "price": None if inquiry else str(p.price),
+        "price_inquiry": inquiry,
+        "currency": p.currency,
+        # Sellable, like the catalogue the agent was given — the card
+        # next to the reply must not say 3 left when 3 are promised.
+        "stock_quantity": None if inquiry else p.available_quantity,
+        "image": request.build_absolute_uri(first_image.image.url) if first_image else None,
+    }
+
+
 def _owned_store(request, store_id) -> Store:
     """ذخیرهٔ «owned»
 
@@ -49,7 +72,9 @@ def _owned_store(request, store_id) -> Store:
 
 
 class ChatView(APIView):
-    """POST /api/v1/stores/{store_id}/chat/ — one grounded sales-agent turn.
+    """چتِ مشتری با فروشگاه: یک نوبتِ عاملِ فروش که به دادهٔ واقعیِ فروشگاه گره خورده (همگام؛ پاسخِ AI + اثرهای اعتبارسنجی‌شده).
+
+    POST /api/v1/stores/{store_id}/chat/ — one grounded sales-agent turn.
 
     Body: {"message": "...", "conversation_id"?: int, "customer_name"?: "..."}
     Runs synchronously (an LLM chat turn); returns the AI reply plus any
@@ -166,23 +191,7 @@ class ChatView(APIView):
         ai_message = turn.message
 
         products = store.products.filter(id__in=result["product_ids"]).prefetch_related("images")
-        product_cards = [
-            {
-                "id": p.id,
-                "name": p.name,
-                "price": str(p.price),
-                "currency": p.currency,
-                # Sellable, like the catalogue the agent was given — the card
-                # next to the reply must not say 3 left when 3 are promised.
-                "stock_quantity": p.available_quantity,
-                "image": (
-                    request.build_absolute_uri(p.images.first().image.url)
-                    if p.images.first()
-                    else None
-                ),
-            }
-            for p in products
-        ]
+        product_cards = [product_card(p, request) for p in products]
 
         return Response(
             {
@@ -245,7 +254,9 @@ class MessageListView(generics.ListAPIView):
 
 
 class HandoffView(APIView):
-    """POST /api/v1/conversations/{id}/handoff/ {"state": "HUMAN"|"AI"|"RESOLVED"}"""
+    """تحویلِ گفتگو میانِ هوش مصنوعی و آدم.
+
+    POST /api/v1/conversations/{id}/handoff/ {"state": "HUMAN"|"AI"|"RESOLVED"}"""
 
     def post(self, request, pk):
         """تحویلِ گفتگو از هوش مصنوعی به آدم یا برعکس (تغییرِ state گفتگو)."""
@@ -312,7 +323,9 @@ def _owned_order(request, pk) -> Order:
 
 
 class OrderReceiptView(APIView):
-    """POST /api/v1/orders/{id}/receipt/ — the customer sends a payment receipt
+    """ارسالِ رسیدِ پرداخت توسطِ مشتری؛ سفارش پس از آن منتظرِ تأییدِ آدم می‌ماند (هرگز هوش مصنوعی).
+
+    POST /api/v1/orders/{id}/receipt/ — the customer sends a payment receipt
     image in the chat; the order then waits for HUMAN approval (never AI)."""
 
     parser_classes = [MultiPartParser, FormParser]
@@ -389,7 +402,9 @@ class OrderReceiptView(APIView):
 
 
 class OrderDecisionView(APIView):
-    """Human decision on an order:
+    """تصمیمِ آدم دربارهٔ سفارش: تأیید، ردِ رسید یا پرداخت در محل.
+
+    Human decision on an order:
     POST /api/v1/orders/{id}/confirm/ — approve latest receipt + CONFIRMED
     POST /api/v1/orders/{id}/reject/  — reject latest receipt → AWAITING_RECEIPT
     POST /api/v1/orders/{id}/cod/     — pay on delivery, no receipt expected
@@ -523,7 +538,9 @@ class TicketListView(generics.ListAPIView):
 
 
 class TicketResolveView(APIView):
-    """POST /api/v1/tickets/{id}/resolve/ {"note"?: "..."}"""
+    """حل‌شدنِ تیکتِ پشتیبانی.
+
+    POST /api/v1/tickets/{id}/resolve/ {"note"?: "..."}"""
 
     def post(self, request, pk):
         """POST: تیکتِ پشتیبانی را «حل‌شده» می‌کند و یادداشتِ اختیاریِ note را در resolution_note می‌گذارد."""
@@ -540,7 +557,9 @@ class TicketResolveView(APIView):
 
 
 class NotificationListView(generics.ListAPIView):
-    """GET /api/v1/notifications/?store=&unread=true — across the user's stores."""
+    """فهرستِ اعلان‌های کاربر در همهٔ فروشگاه‌هایش (فیلتر: store و unread).
+
+    GET /api/v1/notifications/?store=&unread=true — across the user's stores."""
 
     serializer_class = NotificationSerializer
 
@@ -572,7 +591,9 @@ class NotificationListView(generics.ListAPIView):
 
 
 class NotificationReadView(APIView):
-    """POST /api/v1/notifications/{id}/read/ — or /notifications/read-all/."""
+    """خوانده‌شدنِ یک اعلان (یا همه با read-all).
+
+    POST /api/v1/notifications/{id}/read/ — or /notifications/read-all/."""
 
     def post(self, request, pk=None):
         """POST: یک اعلانِ کاربر را خوانده‌شده می‌کند؛ بدونِ pk (مسیرِ read-all) همهٔ اعلان‌های

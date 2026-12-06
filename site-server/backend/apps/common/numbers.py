@@ -44,7 +44,12 @@ def normalize_number_text(value: str) -> str:
 
 
 def parse_decimal(value) -> Decimal | None:
-    """`Decimal` from what a person typed, or None when it is not a number."""
+    """عددِ Decimal از آنچه کاربر نوشته (رقم‌های فارسی/عربی، جداکنندهٔ هزارگان و اعشارِ «٫» هم درست است)؛ اگر عددِ متناهی نباشد None.
+
+    ورودی: هر مقدار (متن، int، float، Decimal، None، بولی). خروجی: Decimal یا None. بولی، NaN، بی‌نهایت (مثلاً 1e400 در JSON)، متنِ نامعتبر
+    و عددِ صحیحِ بیش از ۴۳۰۰ رقم همه None می‌دهند و هرگز استثنا نمی‌اندازند. فقط خالص است (بدون اثر جانبی).
+
+    `Decimal` from what a person typed, or None when it is not a number."""
     if value is None or isinstance(value, bool):
         return None
     if isinstance(value, (int, float, Decimal)):
@@ -69,7 +74,9 @@ def fa_digits(text) -> str:
 
 
 def fa_money(value) -> str:
-    """«۳۰۰٬۰۰۰» — whole tomans with the Persian thousands separator."""
+    """تومانِ صحیح با جداکنندهٔ هزارگانِ فارسی: ۳۰۰۰۰۰ ⇒ «۳۰۰٬۰۰۰»؛ ورودیِ غیرعددی ⇒ رشتهٔ خالی.
+
+    «۳۰۰٬۰۰۰» — whole tomans with the Persian thousands separator."""
     number = parse_decimal(value)
     if number is None:
         return ""

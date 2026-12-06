@@ -5,6 +5,7 @@
 #   bash deploy/nm/bump-version.sh --if-changed    فقط اگر کدِ پروژه از آخرین بار عوض شده (install.sh و autopush)
 #   bash deploy/nm/bump-version.sh --dry-run       فقط بگو چه می‌کردی، چیزی ننویس
 #   bash deploy/nm/bump-version.sh --show          نسخهٔ فعلی را چاپ کن
+#   bash deploy/nm/bump-version.sh --stamp-commit <هش>   فقط فیلدِ commit ِ build.json را به <هش> عوض کن (نسخه و تاریخ دست‌نخورده؛ autopush بعد از push صدا می‌زند)
 #   --quiet                                        خروجی نده
 #
 # می‌نویسد:  <ریشه>/VERSION  و  <ریشه>/build.json  ({"version","built_at","commit"})
@@ -18,8 +19,9 @@
 #    اولین اجرا (انگشت‌نگارِ قبلی نیست) فقط خط‌مبنا را ثبت می‌کند و نسخه را عوض نمی‌کند.
 #  • VERSION و build.json و .env و *.bak* و داده‌ها در انگشت‌نگار نیستند؛ خودِ bump آن را عوض نمی‌کند.
 #  • کامیت: `git -C /root/qasem-repo rev-parse --short HEAD` اگر شد، وگرنه "".
-#    ⚠ این مقدار «آخرین کامیتِ آینه پیش از ساختِ این نسخه» است: autopush اول bump می‌کند، بعد کامیت می‌سازد و یک کامیت نمی‌تواند هشِ خودش را در فایلی که
-#    خودش را شامل می‌شود بنویسد؛ پس `/api/v1/version/` معمولاً یک کامیت از HEAD گیت‌هاب عقب‌تر است (عمدی و مستند؛ docs/ARCHITECTURE-fa.md).
+#    ⚠ مقدارِ لحظهٔ bump «آخرین کامیتِ آینه پیش از ساختِ این نسخه» است (یک کامیت نمی‌تواند هشِ خودش را در فایلِ خودش بنویسد). برای این‌که
+#    `/api/v1/version/` با HEAD گیت‌هاب یکی بماند، git-autopush.sh بعد از push موفق `--stamp-commit <HEAD>` را روی build.json ِ *سرور* می‌زند؛
+#    نسخهٔ build.json در آینهٔ عمومی همیشه commit ِ خالی دارد (تا هر push یک کامیتِ تازهٔ بی‌پایان نسازد). docs/ARCHITECTURE-fa.md.
 #
 # متغیرهای محیطی (برای آزمون): NM_ROOT (پیش‌فرض: دو پوشه بالاتر از همین فایل)،
 # NM_VERSION_REPO (پیش‌فرض /root/qasem-repo)، NM_VERSION_STATE (پیش‌فرض <ریشه>/data).
@@ -34,9 +36,11 @@ VERSION_FILE="$ROOT/VERSION"
 BUILD_FILE="$ROOT/build.json"
 INITIAL="2.60"
 
-IF_CHANGED=0; DRY=0; QUIET=0; SHOW=0
+IF_CHANGED=0; DRY=0; QUIET=0; SHOW=0; STAMP=""; EXPECT_STAMP=0; STAMP_MODE=0
 for a in "$@"; do
+  if [ "$EXPECT_STAMP" = 1 ]; then STAMP="$a"; EXPECT_STAMP=0; continue; fi
   case "$a" in
+    --stamp-commit) EXPECT_STAMP=1; STAMP_MODE=1 ;;   # حالتِ «مُهر» حتی با هشِ خالی فعال می‌ماند: هش خالی هرگز نباید به bump ِ معمولی برسد
     --if-changed) IF_CHANGED=1 ;;
     --dry-run)    DRY=1 ;;
     --quiet|-q)   QUIET=1 ;;
@@ -73,6 +77,23 @@ tree_hash() {
 if [ "$SHOW" = 1 ]; then
   cur="$(read_version)"
   echo "${cur:-نامعلوم}"
+  exit 0
+fi
+
+# --stamp-commit <هش>: فقط commit ِ build.json (و فقط وقتی build.json مالِ همین VERSION است) عوض می‌شود؛ هرگز نسخه را بالا نمی‌برد و همیشه با کدِ ۰ برمی‌گردد
+if [ "$STAMP_MODE" = 1 ]; then
+  short="$(printf '%s' "$STAMP" | tr -cd '0-9a-f' | cut -c1-12)"
+  cur="$(read_version)"
+  if [ "${#short}" -lt 7 ] || [ ! -f "$BUILD_FILE" ] || [ -z "$cur" ]; then say "bump-version: --stamp-commit بی‌اثر (هشِ ۷+ رقمی هگز یا build.json یا VERSION نیست)"; exit 0; fi
+  built_at="$(sed -n 's/.*"built_at": *"\([^"]*\)".*/\1/p' "$BUILD_FILE" 2>/dev/null | head -n 1)"
+  b_ver="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$BUILD_FILE" 2>/dev/null | head -n 1)"
+  if [ "$b_ver" != "$cur" ]; then say "bump-version: build.json مالِ نسخهٔ دیگری است — commit عوض نشد"; exit 0; fi
+  tmp="$ROOT/.VERSION.tmp.$$"
+  if printf '{"version": "%s", "built_at": "%s", "commit": "%s"}\n' "$cur" "$built_at" "$short" > "$tmp" 2>/dev/null && mv -f "$tmp" "$BUILD_FILE" 2>/dev/null; then
+    say "bump-version: commit ← $short"
+  else
+    rm -f "$tmp" 2>/dev/null; say "bump-version: نوشتن build.json نشد"
+  fi
   exit 0
 fi
 

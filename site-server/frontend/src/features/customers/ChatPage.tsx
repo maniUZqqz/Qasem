@@ -13,6 +13,7 @@ import { AgentAvatar, AgentVoiceBanner, useBrandAgent } from "../brandchar/Agent
 import Icon from "../../components/Icon";
 import { api, errorMessage, fetchAllPages } from "../../api/client";
 import { isUnlimitedStock } from "../../components/fmt";
+import { INQUIRY_LABEL } from "../products/pricing";
 import { Button, Card, Chip, ErrorBox, Input, Spinner, fa } from "../../components/ui";
 import {
   ChatMessage,
@@ -449,10 +450,15 @@ export default function ChatPage() {
                       <div>
                         <div className="font-bold">{p.name}</div>
                         <div className="text-slate-500">
-                          {Number(p.price).toLocaleString("fa-IR")} تومان ·{" "}
-                          {isUnlimitedStock(p.stock_quantity)
-                            ? "سرویسِ دیجیتال"
-                            : `موجودی ${fa(p.stock_quantity)}`}
+                          {p.price_inquiry || p.price == null
+                            ? INQUIRY_LABEL
+                            : `${Number(p.price).toLocaleString("fa-IR")} تومان`}{" "}
+                          ·{" "}
+                          {p.price_inquiry || p.stock_quantity == null
+                            ? "موجودی: استعلام"
+                            : isUnlimitedStock(p.stock_quantity)
+                              ? "سرویسِ دیجیتال"
+                              : `موجودی ${fa(p.stock_quantity)}`}
                         </div>
                       </div>
                     </div>

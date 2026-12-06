@@ -29,6 +29,24 @@ class ProductTests(MobileTestCase):
         """تابعِ کمکیِ آزمون: جست‌وجوی (متدِ «search»)"""
         return (client or self.device_client()).get(BASE + "products/search/", {"q": q})
 
+    def test_inquiry_product_is_flagged_and_assistant_says_inquiry(self):
+        """محصولِ «استعلام قیمت» در API `price_inquiry=true` دارد و دستیارِ تماس «۰ تومان»/«موجودی ۰» نمی‌گیرد (پس‌ماندهٔ دورِ ششم)."""
+        from . import assistant_facts
+
+        note = "قیمت و موجودی در سایت منتشر نشده؛ مشتری را به استعلام هدایت کنید."
+        inq = self.make(name="اتصالِ استعلامی", sku="INQ-1", price=Decimal("0"), stock_quantity=0, marketing_notes=note)
+        plain = self.make(name="کفشِ عادی", sku="PL-1")
+        rows = {r["name"]: r for r in products.get_many(self.boss, [inq.pk, plain.pk])}
+        self.assertTrue(rows["اتصالِ استعلامی"]["price_inquiry"])
+        self.assertFalse(rows["کفشِ عادی"]["price_inquiry"])
+        facts = assistant_facts.build(self.boss, product_ids=[inq.pk, plain.pk])
+        said = {p["name"]: p for p in facts["products"]}
+        self.assertEqual((said["اتصالِ استعلامی"]["price"], said["اتصالِ استعلامی"]["available_stock"]), ("استعلام قیمت", "استعلام"))
+        self.assertEqual(said["کفشِ عادی"]["price"], 1200000)
+        card = {p["name"]: p for p in facts["summary_for_user"]["products"]}
+        self.assertEqual((card["اتصالِ استعلامی"]["price"], card["اتصالِ استعلامی"]["price_inquiry"]), (None, True))
+        self.assertEqual((card["کفشِ عادی"]["price"], card["کفشِ عادی"]["price_inquiry"]), (1200000, False))
+
     def test_nothing_is_invented_when_cost_is_unknown(self):
         """آزمون: «nothing is invented when cost is unknown»"""
         self.make()

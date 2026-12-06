@@ -13,6 +13,7 @@ import Icon from "../../components/Icon";
 import NumberField from "../../components/NumberField";
 import { plainNumber } from "../../components/numberInput";
 import { productErrorMessage } from "../../components/productErrors";
+import { isInquiry } from "./pricing";
 import {
   Button,
   Card,
@@ -36,7 +37,9 @@ export default function ProductDetailsPage() {
   const [draft, setDraft] = useState(product);
   // قیمت و موجودی به‌صورت متن نگه داشته می‌شوند: کادرِ خالی «خالی» است، نه «۰»،
   // و ارقام فارسی همان لحظه لاتین می‌شوند (NumberField).
-  const [priceText, setPriceText] = useState(plainNumber(product.price));
+  // محصولِ «استعلام قیمت» (قیمتِ صفرِ منتشرنشده) کادرِ قیمتش خالی است و «۰» و «= ۰ تومان» نشان داده نمی‌شود؛ تا قیمتی ننویسید همان استعلام می‌ماند.
+  const inquiry = isInquiry(product);
+  const [priceText, setPriceText] = useState(inquiry ? "" : plainNumber(product.price));
   const [stockText, setStockText] = useState(String(product.stock_quantity ?? 0));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -58,7 +61,8 @@ export default function ProductDetailsPage() {
     try {
       await api.patch(`/products/${id}/`, {
         name: draft.name,
-        price: priceText,
+        // قیمتِ خالیِ محصولِ استعلامی ارسال نمی‌شود (نه «۰» نوشته می‌شود نه خطای «خالی نفرستید»)
+        ...(inquiry && priceText === "" ? {} : { price: priceText }),
         stock_quantity: stockText === "" ? 0 : Number(stockText),
         description: draft.description,
         brand: draft.brand,
@@ -150,10 +154,18 @@ export default function ProductDetailsPage() {
               onChange={(e) => setDraft({ ...draft, name: e.target.value })}
             />
           </Field>
-          <Field label="قیمت (تومان)">
+          <Field
+            label="قیمت (تومان)"
+            hint={
+              inquiry
+                ? "قیمتِ این محصول در سایتِ شما منتشر نشده بود و «استعلام قیمت» است. قیمت را بنویسید تا از حالتِ استعلام دربیاید؛ خالی بماند همان «استعلام قیمت» می‌ماند."
+                : undefined
+            }
+          >
             <NumberField
               value={priceText}
               onChange={setPriceText}
+              placeholder={inquiry ? "استعلام قیمت" : undefined}
               unit="تومان"
               decimals={/\.\d/.test(priceText)}
               testId="product-price"

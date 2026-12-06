@@ -8,6 +8,8 @@ repeating them to the customer (see notes.ASK_SYSTEM).
 """
 from __future__ import annotations
 
+from apps.products.pricing import INQUIRY_LABEL
+
 from . import callerid, products
 from .models import MobileCall
 
@@ -29,9 +31,11 @@ def build(user, number=None, product_ids=None, call_uid=None) -> dict:
     if product_ids:
         rows = products.get_many(user, product_ids if isinstance(product_ids, list) else [product_ids])
         for p in rows:
+            # «استعلام قیمت»: قیمتِ صفرِ منتشرنشده به دستیار «۰ تومان» و «موجودی ۰» نمی‌شود؛ می‌گوید «استعلام»
+            inquiry = bool(p.get("price_inquiry"))
             facts["products"].append({
-                "id": p["id"], "name": p["name"], "price": p["price"], "currency": p["currency"],
-                "available_stock": p["stock"]["available"], "stock_status": p["stock"]["status_label"],
+                "id": p["id"], "name": p["name"], "price": INQUIRY_LABEL if inquiry else p["price"], "currency": p["currency"],
+                "available_stock": "استعلام" if inquiry else p["stock"]["available"], "stock_status": "استعلام" if inquiry else p["stock"]["status_label"],
                 "cost": p["cost"] if p["cost"] is not None else "ثبت نشده",
                 "unit_profit": p["unit_profit"] if p["unit_profit"] is not None else "ثبت نشده",
                 "floor_price": p["floor_price"] if p["floor_price"] is not None else "ثبت نشده",
@@ -39,8 +43,8 @@ def build(user, number=None, product_ids=None, call_uid=None) -> dict:
                 "short_description": p["short_description"],
                 "attributes": p["attributes"][:5],
             })
-            summary["products"].append({"id": p["id"], "name": p["name"], "price": p["price"], "available": p["stock"]["available"],
-                                        "floor_price": p["floor_price"]})
+            summary["products"].append({"id": p["id"], "name": p["name"], "price": None if inquiry else p["price"], "price_inquiry": inquiry,
+                                        "available": None if inquiry else p["stock"]["available"], "floor_price": p["floor_price"]})
     if call_uid:
         try:
             call = MobileCall.objects.filter(uid=call_uid).first()

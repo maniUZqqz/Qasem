@@ -33,7 +33,7 @@
 | `tasks.py` | `insight_hooks.flush_gently` (هر ۳۰ ثانیه): فلاشرِ آرام — صفِ ردیس را در دسته‌های ۵۰ تایی با مکث در SQLite می‌نویسد (قفلِ نوشتن < ۱ ثانیه)؛ `insight_hooks.rearm_unpaid_payments` (هر ۱۰ دقیقه): پرداختِ در انتظارِ بالای ۳۰ دقیقه ⇒ رویدادِ `add_to_cart` با نامِ «پرداختِ ناتمام #…». |
 | `management/commands/insight_seed.py` | ساختِ دستیِ پیش‌فرض‌ها. |
 | `management/commands/insight_check.py` | وارسیِ یک‌جایِ اتصال (بسته، middleware، آدرس‌ها، ردیس، جدول‌ها، GeoIP، زمان‌بندی، کلیدهای خاموش). |
-| `management/commands/insight_clean_review_rows.py` | `manage.py insight_clean_review_rows [--apply]`: پاک‌کردنِ ردیف‌های آزمونِ بازبین (فقط `utm_campaign=rvreview1203` و رویدادهای `/sites/rvtest/`؛ بازدیدکنندهٔ دارای کاربر دست‌نخورده)؛ بدونِ `--apply` فقط می‌شمارد. |
+| `management/commands/insight_clean_review_rows.py` | `manage.py insight_clean_review_rows [--apply]`: پاک‌کردنِ ردیف‌های آزمونِ بازبین (فقط `utm_campaign=rvreview1203` و رویدادهای `/sites/rvtest/`؛ بازدیدکنندهٔ دارای کاربر دست‌نخورده)؛ بدونِ `--apply` فقط می‌شمارد. ردیفِ «صفحهٔ سایت» (`nm_insight_page`) ِ مسیرِ آزمون که دیگر رویدادی ندارد هم پاک می‌شود. |
 | `tests_clean_review.py` | آزمونِ همان فرمان. |
 | `tests_legal_text.py` | آزمونِ اینکه `website/lib/legal.ts` (سیاستِ حریم و کوکی‌ها) دقیقاً همان را می‌گوید که ردیاب می‌کند: کوکی‌های `nmi_v`/`nmi_vj`/`nmi_s`، حدودِ دو سال، IPِ هش‌شده، ضبطِ نشستِ پیش‌فرض خاموش؛ بدونِ ادعای نادرست و بدونِ واژه‌های رضایت/انصراف. |
 | `management/commands/insight_overhead.py` | اندازه‌گیریِ «قبل/بعد»ِ سربارِ middleware روی پشتهٔ واقعیِ NM. |

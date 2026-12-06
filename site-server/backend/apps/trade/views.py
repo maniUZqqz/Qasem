@@ -168,9 +168,9 @@ class CrudList(StoreView):
     def filter_value(param: str, lookup: str, value: str):
         """مقدارِ یک فیلترِ فهرست را بر پایهٔ نوعِ ستون آماده می‌کند: شناسه (`…_id`) و سال باید عددِ معقول باشند (غیرعددی/بسیار بزرگ ⇒ ۴۰۰ با پیامِ فارسی، نه ۵۰۰)؛ بقیه رشته‌اند."""
         if lookup.endswith("_id"):
-            return inputs.parse_id(value, f"فیلترِ {param}")
+            return inputs.parse_id(value, inputs.filter_label(param))
         if lookup == "year":
-            return inputs.parse_year(value, f"فیلترِ {param}")
+            return inputs.parse_year(value, inputs.filter_label(param))
         if lookup.startswith("hs_code"):  # «۳۹۰۱» و «3901.2» ⇐ رقم‌های لاتین (وگرنه پیشوندِ فارسی هیچ‌وقت نمی‌خواند)؛ بی‌رقم ⇒ همان متنِ پاک‌شده
             return services.hs_digits(value) or str(value).replace("\x00", "")[:100]
         return str(value).replace("\x00", "")[:100]
@@ -977,7 +977,7 @@ class CommitmentsView(CrudList):
         store = self.store(request, store_id)
         qs = self.queryset(store, request)
         if request.query_params.get("deal"):
-            qs = qs.filter(deal_id=inputs.parse_id(request.query_params["deal"], "فیلترِ deal"))
+            qs = qs.filter(deal_id=inputs.parse_id(request.query_params["deal"], inputs.filter_label("deal")))
         rows = list(qs.order_by("due_on", "-id"))
         if request.query_params.get("open"):
             rows = [c for c in rows if c.state() != "settled"]
@@ -1265,7 +1265,7 @@ class ReportView(StoreView):
             data = {"results": reports.upcoming_shipments(store, _int(request.query_params.get("days"), 45, 1, 365))}
         elif name == "party":
             raw_id = request.query_params.get("id")  # بدونِ `?id=` ⇒ ۴۰۴ «طرف پیدا نشد»؛ غیرعددی/بسیار بزرگ ⇒ ۴۰۰
-            data = reports.party_history(store, 0 if raw_id in (None, "") else inputs.parse_id(raw_id, "id"))
+            data = reports.party_history(store, 0 if raw_id in (None, "") else inputs.parse_id(raw_id, "شناسهٔ طرف"))
             if not data:
                 return fail("طرف پیدا نشد.", "not_found", 404)
         else:

@@ -377,6 +377,7 @@
 - `tests_fatext.py` — آزمون‌های «common» — موضوع: fatext (10 آزمون در 3 کلاس).
 - `tests_ops.py` — آزمونِ «عملیاتِ سرور» (ممیزیِ ۱۴۰۵/۰۸/۲۳، دستهٔ nm_ops): پوشهٔ موقتِ آزمون‌ها، اسکریپت‌های deploy/nm/ops، لاگ، و ۴۰۴ ِ JSON.
 - `tests_post_r6_cleanup.py` — آزمونِ `deploy/nm/post-r6-cleanup.sh` روی ریشهٔ موقت: اصلاحِ املای «آباوان»، حذفِ دقیقِ `dist.prev-abaone*` فقط با پنلِ سالم و پرهیز از بقیهٔ `dist.prev-*`.
+- `tests_stamp_commit.py` — آزمونِ `bump-version.sh --stamp-commit` و رفتارِ `git-autopush.sh`: بعد از push، هشِ HEAD فقط در commit ِ build.json ِ سرور می‌نشیند (نسخه و تاریخ دست‌نخورده) و نسخهٔ آینه commit ِ خالی دارد؛ هشِ کوتاه/غیرِ هگز و build.json ِ نسخهٔ دیگر بی‌اثر است.
 - `tests_versioning.py` — آزمونِ نسخه: خواندنِ فایل‌ها، تحمل‌پذیریِ تجزیه‌گر، دو اندپوینتِ عمومی و bump-version.sh.
 - `utils.py` — ابزارهای کوچکِ مشترک: `unique_slug` (slugِ یکتا با پشتیبانی از فارسی) و `with_tag` (فیلترِ رکوردهایی که فهرستِ JSONِ `tags`شان فلان برچسب را دارد، سازگار با SQLite و PostgreSQL).
 - `version_urls.py` — مسیرهای نسخه — در config/urls.py زیرِ `api/v1/` سوار می‌شوند.
@@ -627,7 +628,7 @@
 - `tests_ai_failure.py` — آزمون‌ها: «ai failure» — The AI failing to answer a customer is a state, not a notification.
 - `tests_calls.py` — Call recording — صفحه ۷، the half that was held on a legal constraint.
 - `tests_inbox.py` — آزمون‌ها: «inbox» — One inbox for every channel. §9.7.
-- `tests_inquiry_price.py` — آزمونِ محصولِ «استعلام قیمت» در کاتالوگِ مدلِ فروش (`price=null`، یادداشت، بدونِ موجودیِ صفر) و پاسخِ sandbox؛ محصولِ عادی و قیمتِ صفرِ بدونِ نشانه دست‌نخورده.
+- `tests_inquiry_price.py` — آزمونِ محصولِ «استعلام قیمت» در کاتالوگِ مدلِ فروش (`price=null`، یادداشت، بدونِ موجودیِ صفر) و پاسخِ sandbox؛ محصولِ عادی و قیمتِ صفرِ بدونِ نشانه دست‌نخورده. همچنین کارتِ محصولِ چت (`customers.views.product_card`: `price=null` و `price_inquiry`)، رد‌شدنِ سفارشِ محصولِ استعلامیِ بی‌تنوع (`INQUIRY_ORDER_ERROR`، نه مجموعِ ۰ تومان) و سفارشِ تنوعِ دارای قیمتِ خودش (پس‌ماندهٔ بازبین).
 - `tests_notification_links.py` — آزمون‌ها: «notification links» — A notification must open a page that exists — and the right tab of it.
 - `tests_outreach.py` — The outbound sales list (صفحه ۷).
 - `tests_stock.py` — آزمون‌ها: «stock» — Stock reservation, the confirmation rules, and receipts from a chat.
@@ -1370,7 +1371,7 @@
 - `tests_ab.py` — آزمون‌های «insight_hooks» — موضوع: API ِ آزمایش A/B پنل و سرو از راهِ ردیاب.
 - `tests_adapters.py` — آزمون‌های «insight_hooks» — موضوع: آداپتورهای تلگرام/پیامک/ایمیل/لغوِ دریافت.
 - `tests_base.py` — پایهٔ مشترکِ آزمون‌های اتصال (InsightCase: nm_insight روشن، صفِ حافظه‌ای).
-- `tests_clean_review.py` — آزمونِ فرمانِ `insight_clean_review_rows`: فقط ردیف‌های آزمونِ بازبین پاک می‌شوند، بازدیدکنندهٔ واقعی و دارای کاربر دست‌نخورده می‌ماند، دوباره‌اجراپذیر.
+- `tests_clean_review.py` — آزمونِ فرمانِ `insight_clean_review_rows`: فقط ردیف‌های آزمونِ بازبین پاک می‌شوند، بازدیدکنندهٔ واقعی و دارای کاربر دست‌نخورده می‌ماند، دوباره‌اجراپذیر. از minors-fix: ردیفِ «صفحهٔ سایت» (`nm_insight_page`) ِ بی‌رویدادِ مسیرِ آزمون هم پاک می‌شود و صفحه‌ای که هنوز نمونهٔ سرعتِ واقعی دارد می‌ماند.
 - `tests_events.py` — آزمون‌های «insight_hooks» — موضوع: رویدادهای ثبت‌نام، ورود، فروشگاه، پلن، پرداخت، قابلیت، پرداختِ ناتمام.
 - `tests_legal.py` — آزمون‌های «insight_hooks» — موضوع: هم‌خوانیِ متنِ «سیاست کوکی‌ها» و «آمار بازدید» سایتِ عمومی (`website/lib/legal.ts`) با کوکی‌هایی که nm_insight واقعاً می‌گذارد.
 - `tests_legal_text.py` — آزمونِ اینکه متنِ سیاستِ حریم و کوکی‌ها در `website/lib/legal.ts` با رفتارِ واقعیِ ردیاب می‌خواند (نامِ کوکی‌ها، دو سال، IP هش‌شده، ضبطِ نشستِ خاموش) و هیچ ادعای نادرست یا واژهٔ رضایت/انصراف ندارد.
@@ -1386,7 +1387,7 @@
 
 - `__init__.py` — فرمان‌های `manage.py insight_seed`، `insight_check` و `insight_overhead`.
 - `insight_check.py` — `manage.py insight_check`: وضعیتِ اتصال (بسته، middleware، آدرس‌ها، ردیس، جدول‌ها، GeoIP، زمان‌بندی، کلیدهای خاموش) را یک‌جا می‌گوید.
-- `insight_clean_review_rows.py` — `manage.py insight_clean_review_rows [--apply]`: پاک‌کردنِ ردیف‌های آزمونِ بازبین (utm_campaign=rvreview1203 و رویدادهای /sites/rvtest/) از آمارِ بازدید؛ بدونِ --apply فقط می‌شمارد.
+- `insight_clean_review_rows.py` — `manage.py insight_clean_review_rows [--apply]`: پاک‌کردنِ ردیف‌های آزمونِ بازبین (utm_campaign=rvreview1203 و رویدادهای /sites/rvtest/) از آمارِ بازدید؛ بدونِ --apply فقط می‌شمارد. از minors-fix: ردیفِ «صفحهٔ سایت» (`nm_insight_page`) ِ مسیرِ آزمون که دیگر رویداد/نمونهٔ سرعتی ندارد هم پاک می‌شود (`counts['pages']`).
 - `insight_overhead.py` — `manage.py insight_overhead`: سربارِ middleware روی پشتهٔ واقعیِ NM، با و بدونِ آن (قبل/بعد).
 - `insight_seed.py` — `manage.py insight_seed`: ساختِ قیف‌ها و قانون‌های پیش‌فرضِ کنترل بازدید (idempotent).
 
@@ -2316,7 +2317,7 @@
 - `seed_hs_fa.py` — نامِ فارسیِ ۲۱ بخش و ۹۶ فصلِ HS (ترجمهٔ خلاصه برای آشنایی؛ متنِ رسمیِ تعرفه را از گمرک بخوانید). نامِ سرفصل‌ها در `seed_data/hs_headings_fa.txt` است.
 - `seed_learn.py` — ریختنِ محتوای آموزشی (دوره، فصل‌ها، درس‌ها، آزمون‌ها، واژه‌نامه، راهنمای بافتاری) در دیتابیس.
 - `seed_ref.py` — دادهٔ مرجعِ اولیهٔ بخشِ تجارت: کشورها، ارزها، اینکوترمز ۲۰۲۰ (۱۱ قاعده)، کانتینرها، پارامترهای مقرراتی و جدولِ HS.
-- `serializers.py` — سریالایزرهای DRF اپِ trade: تبدیلِ مدل‌ها به JSON و اعتبارسنجیِ ورودی (از جمله «هر ارجاع باید از همین فروشگاه باشد»).
+- `serializers.py` — سریالایزرهای DRF اپِ trade: تبدیلِ مدل‌ها به JSON و اعتبارسنجیِ ورودی (از جمله «هر ارجاع باید از همین فروشگاه باشد»). ستون‌های JSONِ «فهرستِ متن» (`compliance_tags` کالا و `tags` طرف) با `_string_list` اعتبارسنجی می‌شوند: غیرِ فهرست ⇒ ۴۰۰ فارسی (پیش‌تر `compliance_tags=5` ⇒ ۵۰۰)؛ پیام‌های محدوده ارقامِ فارسی دارند.
 - `serializers_ext.py` — سریالایزرهای مدل‌های افزودهٔ بخشِ تجارت (نمایشگاه، استعلام و پیشنهاد، اظهارنامهٔ گمرکی، هزینهٔ پرونده، قیمت و آمارِ بازار).
 - `services.py` — منطقِ دامنهٔ بخشِ تجارت: ساختِ پرونده و برنامهٔ مرحله‌ها، ماشینِ مرحله، شماره‌گذاری، محموله، اعتبار اسنادی، تعهدِ ارزی، نرخ و تعرفه.
 - `services_ext.py` — منطقِ افزودهٔ بخشِ تجارت: شمارهٔ استعلام، تبدیلِ هزینه به ریال، مقایسهٔ پیشنهادها، انتخابِ پیشنهاد، سنجشِ برآورد با واقعی، قیفِ طرف‌ها و تحلیلِ بازار.
@@ -2340,14 +2341,14 @@
 - `views_ext.py` — API افزودهٔ بخشِ تجارت (همه زیرِ `/api/v1/stores/<store_id>/trade/…`): نمایشگاه، استعلام و پیشنهاد، اظهارنامهٔ گمرکی، هزینهٔ پرونده، قیمت و آمارِ بازار.
 - `views_learn.py` — API دادهٔ مرجع و آموزشِ تجارت (سراسری؛ هر کاربرِ واردشده می‌خواند — لازم نیست عضوِ فروشگاه باشد): `/api/v1/trade/…`.
 - `xlsx.py` — نویسندهٔ فایلِ اکسل (.xlsx) بی‌وابستگی (فقط zipfile و XML)، با برگهٔ راست‌به‌چپ، سرستونِ پررنگ و ستون‌های عددی.
-- `inputs.py` — اعتبارسنجیِ ورودیِ API تجارت (دورِ ششم): شناسه، سال، تاریخ، مبلغ (ارقامِ فارسی و جداکنندهٔ هزارگان؛ NaN/1e400/منفی/بیش از ۱۰¹⁵ رد)، فهرستِ «هزینه‌های دیگر»؛ خطا ⇒ `TradeError` (۴۰۰).
+- `inputs.py` — اعتبارسنجیِ ورودیِ API تجارت (دورِ ششم): شناسه، سال، تاریخ، مبلغ (ارقامِ فارسی و جداکنندهٔ هزارگان؛ NaN/1e400/منفی/بیش از ۱۰¹⁵ رد)، فهرستِ «هزینه‌های دیگر»؛ خطا ⇒ `TradeError` (۴۰۰). برچسبِ فارسیِ فیلترها (`PARAM_LABELS`، `filter_label`: «فیلترِ طرفِ معامله» نه «فیلترِ party») و `fa_num` برای رقمِ فارسی در پیام‌ها («ردیفِ ۱»، «بیش از ۲۰ ردیف»).
 - `learn_depth.py` — عمقِ ۷ درسِ کم‌عمق (دورِ ششم): بخشِ افزوده (بیش از ۴۰۰ واژه با مثالِ عددی)، نکته‌های کلیدی و حقیقت‌های متغیرِ دارای منبع و تاریخ؛ `learn_extra` ادغامشان می‌کند.
 - `learn_gloss_a.py` — تعریفِ کامل و مثالِ فارسی برای واژه‌های «کلیات»، «بازار و قرارداد» و «اسناد».
 - `learn_gloss_b.py` — تعریفِ کامل و مثالِ فارسی برای «پرداخت و بانک» و «ارز» (UCP 600، URC 522، ISBP 745).
 - `learn_gloss_c.py` — تعریفِ کامل و مثالِ فارسی برای «حمل و لجستیک»، «گمرک و تعرفه»، «اینکوترمز»، «انطباق و تحریم» و واژه‌های افزوده.
 - `learn_glossary_plus.py` — ادغامِ `learn_gloss_a/b/c` (کلید ⇐ تعریف و مثال) و فهرستِ `UNCERTAIN` (واژه‌های دارای «توجه:»)؛ `seed_learn` روی واژه‌نامه می‌نشاندش.
 - `tests_depth.py` — آزمونِ عمقِ محتوا: ۷ درس بیش از ۴۰۰ واژه با حقیقتِ دارای منبع؛ ۱۷۴ واژه با تعریف و مثال؛ بازنویسیِ مهاجرت ویرایشِ ادمین را پاک نمی‌کند.
-- `tests_fuzz.py` — فازِ «هیچ ورودیِ بدی ۵۰۰ نمی‌دهد» روی همهٔ مسیرهای تجارت + آزمون‌های ایرادهای بازبین (ساختِ سند، هشدار، فیلترِ شناسه، تعرفه، HS، جهتِ متنِ PDF).
+- `tests_fuzz.py` — فازِ «هیچ ورودیِ بدی ۵۰۰ نمی‌دهد» روی همهٔ مسیرهای تجارت + آزمون‌های ایرادهای بازبین (ساختِ سند، هشدار، فیلترِ شناسه، تعرفه، HS، جهتِ متنِ PDF). minors-fix: `ComplianceTagsTests` (ایرادِ بازبینِ مستقل) و `SerializerFieldFuzzTests` که هر فیلدِ نوشتنیِ هر سریالایزرِ trade را خودکار (از روی خودِ سریالایزر، بدونِ فهرستِ دستی) با هر مقدارِ بد پر می‌کند.
 
 ### `backend/apps/trade/management/`
 
@@ -5564,9 +5565,9 @@
 - `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `README_FA.md` — نصب و بازگردانیِ NMarketing روی سرورِ سایت: چیدمانِ پوشه‌ها، سرویس‌ها و پورت‌ها.
 - `build-kit-packages.sh` — ساختِ دو بستهٔ دانلودیِ نودهای پردازش (کیت برنامه‌ها و مدل‌ها) بعد از جابه‌جاییِ سرور.
-- `bump-version.sh` — بالا بردنِ شمارهٔ نسخهٔ NMarketing (۲٫۶۰ ⇒ ۲٫۶۱)؛ از install.sh و autopush هم صدا زده می‌شود.
+- `bump-version.sh` — بالا بردنِ شمارهٔ نسخهٔ NMarketing (۲٫۶۰ ⇒ ۲٫۶۱)؛ از install.sh و autopush هم صدا زده می‌شود. گزینهٔ `--stamp-commit <هش>` فقط commit ِ build.json را عوض می‌کند (بعد از push).
 - `env.production` — الگوی `backend/.env` ِ تولید (install.sh جای‌نگهدارها را پر می‌کند).
-- `git-autopush.sh` — همگام‌سازیِ کدِ سرور با مخزنِ عمومیِ GitHub (دو پوشه: site-server و processing-server) هر ۶ ساعت.
+- `git-autopush.sh` — همگام‌سازیِ کدِ سرور با مخزنِ عمومیِ GitHub (دو پوشه: site-server و processing-server) هر ۶ ساعت. از minors-fix: build.json ِ آینه commit ِ خالی دارد و بعد از push موفق هشِ HEAD روی build.json ِ سرور نوشته می‌شود تا `/api/v1/version/` با HEAD گیت‌هاب یکی باشد.
 - `install-img2code.sh` — نصبِ وابستگی‌های «تصویر به کد» (tesseract، بستهٔ mv2code) بدونِ torch.
 - `install.sh` — نصب/به‌روزرسانیِ کاملِ NMarketing روی سرور (venv، .env، migrate، ساختِ پنل، systemd، nginx)؛ idempotent.
 - `nginx-port_8040.conf` — nginx ِ پورتِ 8040: سایتِ عمومی `/`، پنل `/panel/`، جنگو `/api/ /admin/ …`، فایل‌های ایستا.

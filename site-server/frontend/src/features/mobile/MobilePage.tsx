@@ -875,8 +875,13 @@ function PriceRow({ p, onSaved }: { p: Dict; onSaved: () => void }) {
           <b>{p.name}</b> <span className="text-xs" style={{ color: "var(--text-3)" }}>{p.sku} · {p.store?.name}</span>
         </div>
         <div className="flex flex-wrap gap-2 text-sm">
-          <Badge>قیمت {num(p.price)}</Badge>
-          <Badge tone={p.stock?.available > 0 ? "ok" : "warn"}>موجودیِ آزاد {fa(p.stock?.available ?? 0)}</Badge>
+          {/* محصولِ «استعلام قیمت» (قیمتِ صفرِ منتشرنشده) «قیمت ۰» و «موجودیِ ۰» ندارد؛ قیمت و موجودی‌اش با استعلام است */}
+          <Badge tone={p.price_inquiry ? "info" : "neutral"}>{p.price_inquiry ? "قیمت: استعلام" : `قیمت ${num(p.price)}`}</Badge>
+          {p.price_inquiry ? (
+            <Badge tone="info">موجودی: استعلام</Badge>
+          ) : (
+            <Badge tone={p.stock?.available > 0 ? "ok" : "warn"}>موجودیِ آزاد {fa(p.stock?.available ?? 0)}</Badge>
+          )}
           <Badge tone={p.floor_price === null ? "warn" : "info"}>کفِ قیمت {num(p.floor_price)}</Badge>
           <Badge>بیشینهٔ تخفیف {p.max_discount_percent === null ? "ثبت نشده" : `${fa(p.max_discount_percent)}٪`}</Badge>
           <Badge>سودِ هر عدد {num(p.unit_profit)}</Badge>

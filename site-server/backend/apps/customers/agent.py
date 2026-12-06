@@ -28,7 +28,9 @@ logger = logging.getLogger(__name__)
 
 
 class SalesRulesUnmet(OllamaMalformedOutput):
-    """No model produced a reply that obeyed the shop's own `never_say` rules.
+    """هیچ مدلی پاسخی نداد که با «عبارت‌های ممنوعِ» خودِ فروشگاه بخواند؛ مشتری به همکارِ انسانی سپرده می‌شود.
+
+    No model produced a reply that obeyed the shop's own `never_say` rules.
 
     Subclasses the malformed-output error so existing callers — which already
     hand the conversation to a person when the AI cannot answer — keep working
@@ -44,12 +46,19 @@ INQUIRY_PRICE_NOTE = (
     "zero or out of stock; say the price is given on inquiry (استعلام قیمت) and offer to pass the request to the team."
 )
 
+#: پیامِ خطا وقتی مشتری برای محصولِ «استعلام قیمت» سفارش می‌خواهد: سفارشِ پیش‌نویس با قیمتِ صفر ساخته نمی‌شود (پیش‌تر مجموعِ ۰ تومان ثبت می‌شد)
+INQUIRY_ORDER_ERROR = "قیمتِ این محصول «استعلام قیمت» است و هنوز قیمتی ندارد؛ سفارشِ پیش‌نویس با قیمتِ صفر ساخته نمی‌شود. درخواست را به تیمِ فروش بسپارید تا قیمت را اعلام کند."
+
 # order states the customer can still pay for
 OPEN_ORDER_STATES = [Order.Status.DRAFT, Order.Status.AWAITING_RECEIPT]
 
 
 def keyword_products(store, text, limit=CATALOG_LIMIT):
-    """Real DB retrieval: token match on name/description/brand; fallback to newest."""
+    """جست‌وجوی واقعیِ کالا در دیتابیسِ فروشگاه (مطابقتِ واژه‌ها با نام، توضیح، برند و ویژگی‌ها؛ در نبودِ نتیجه تازه‌ترین‌ها).
+
+    ورودی: store، متنِ مشتری، سقفِ تعداد (CATALOG_LIMIT)؛ خروجی: فهرستِ Product. فقط می‌خواند.
+
+    Real DB retrieval: token match on name/description/brand; fallback to newest."""
     from django.db.models import Q
 
     qs = store.products.filter(is_available=True)
@@ -74,7 +83,11 @@ def keyword_products(store, text, limit=CATALOG_LIMIT):
 
 
 def relevant_products(store, text, limit=CATALOG_LIMIT):
-    """Catalog retrieval for the agent.
+    """کالاهای مرتبط با پیامِ مشتری برای کاتالوگِ عامل: اگر جست‌وجوی معنایی (embedding) روشن باشد اول آن، وگرنه همان جست‌وجوی واژه‌ای.
+
+    ورودی: store، متنِ مشتری، سقف؛ خروجی: فهرستِ Product (حداکثر `limit`). فقط می‌خواند؛ خطای embedding بی‌صدا به جست‌وجوی واژه‌ای برمی‌گردد.
+
+    Catalog retrieval for the agent.
 
     With EMBEDDINGS_ENABLED, semantic (vector) search ranks first and keyword
     matches fill the rest; otherwise (or on any embedding failure) it is the
@@ -150,7 +163,12 @@ def history_text(conversation, limit=HISTORY_LIMIT):
 
 
 def _try_create_order(store, conversation, order_request, products_by_id):
-    """Create a DRAFT order strictly from database data. Returns (order, error)."""
+    """سفارشِ پیش‌نویس را فقط از دادهٔ دیتابیس می‌سازد؛ خروجی: (order, None) یا (None, پیامِ خطای فارسی).
+
+    رد می‌شود اگر: تعداد نامعتبر، محصول/تنوع ناموجود، موجودی ناکافی، یا محصول «استعلام قیمت» باشد (قیمتِ صفر = قیمتِ نامعلوم، نه رایگان؛ بازبینِ دورِ ششم).
+    محصولِ استعلامی که تنوعِ دارای قیمتِ خودش را دارد سفارش‌پذیر است. اثر جانبی: ساختِ Order و OrderItem.
+
+    Create a DRAFT order strictly from database data. Returns (order, error)."""
     product_id = order_request.get("product_id")
     try:
         quantity = int(order_request.get("quantity") or 1)
@@ -171,6 +189,10 @@ def _try_create_order(store, conversation, order_request, products_by_id):
         variant = product.variants.filter(id=variant_id).first()
         if variant is None:
             return None, "واریانت انتخاب‌شده برای این محصول وجود ندارد."
+    # «استعلام قیمت»: قیمتِ صفرِ محصولِ بی‌قیمت «رایگان» نیست؛ پیش از بررسیِ موجودی (که برای چنین محصولی همیشه «کافی نیست» می‌گفت) رد می‌شود
+    if product_is_inquiry(product) and not (variant and variant.price_override):
+        return None, INQUIRY_ORDER_ERROR
+    if variant is not None:
         # `available_quantity`, not `stock_quantity`: an item already
         # promised to someone who is paying for it right now is not for sale.
         if variant.available_quantity < quantity:
@@ -193,7 +215,9 @@ def _try_create_order(store, conversation, order_request, products_by_id):
 
 
 def open_orders_payload(conversation):
-    """Open (payable) orders of this conversation, from the database."""
+    """سفارش‌های بازِ (قابلِ پرداختِ) این گفتگو از دیتابیس: [{order_id, status, total, items}]؛ فقط می‌خواند.
+
+    Open (payable) orders of this conversation, from the database."""
     orders = conversation.orders.filter(status__in=OPEN_ORDER_STATES).prefetch_related(
         "items__product"
     )
@@ -209,7 +233,13 @@ def open_orders_payload(conversation):
 
 
 def run_sales_agent(conversation: Conversation, customer_text: str) -> dict:
-    """One grounded agent turn. Returns a result dict; raises OllamaError family on failure."""
+    """یک نوبتِ عاملِ فروش، گره‌خورده به واقعیت: کاتالوگِ واقعی را می‌گیرد، مدل را صدا می‌زند و پاسخ را در کد اعتبارسنجی می‌کند.
+
+    ورودی: گفتگو و متنِ مشتری. خروجی: دیکشنریِ {reply, intent, action, product_ids, order, order_error, payment_request, ticket, confidence, needs_human, ai_request}.
+    اثر جانبی: ساختِ Order/OrderItem (CREATE_ORDER)، رزروِ موجودی و تغییرِ وضعیتِ سفارش (REQUEST_PAYMENT)، ساختِ SupportTicket.
+    خطا: خانوادهٔ OllamaError (و `SalesRulesUnmet` وقتی هیچ پاسخی با قوانینِ فروشگاه نخواند) ⇒ بالادست گفتگو را به انسان می‌سپارد.
+
+    One grounded agent turn. Returns a result dict; raises OllamaError family on failure."""
     store = conversation.store
     profile = store.profile
     products = relevant_products(store, customer_text)
@@ -222,7 +252,9 @@ def run_sales_agent(conversation: Conversation, customer_text: str) -> dict:
     banned = settings.banned_phrases
 
     def check(parsed):
-        """Structure first, then the shop's own rules.
+        """اعتبارسنجِ پاسخِ مدل: اول ساختار، بعد «عبارت‌های ممنوعِ» فروشگاه؛ خروجی (ok, فهرستِ ایرادها).
+
+        Structure first, then the shop's own rules.
 
         A reply that breaks a `never_say` rule is treated exactly like malformed
         JSON: the next model gets a turn. Putting the phrases in the prompt makes

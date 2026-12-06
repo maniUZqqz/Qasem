@@ -9,6 +9,8 @@
 1. بازدیدکننده‌هایی که «منبعِ اولین ورود» و «منبعِ آخرین ورود»شان هر دو منبعِ `utm_campaign=<کمپین>` است؛ همراهِ نشست‌ها، رویدادها، نمونه‌های سرعت و تکه‌های ضبط‌شان.
 2. رویدادهای باقی‌مانده که مسیرشان با `<پیشوند>` (پیش‌فرض `/sites/rvtest/`) شروع می‌شود (شمارندهٔ رویداد/بازدیدِ صاحبانشان دوباره حساب می‌شود).
 3. ردیفِ «منبع»ِ آن کمپین اگر دیگر هیچ بازدیدکننده/نشستی به آن وصل نیست.
+4. ردیفِ «صفحهٔ سایت» (`nm_insight_page`، فهرستِ صفحه‌ها در ادمین و گزارش‌ها) که مسیرش با `<پیشوند>` شروع می‌شود و پس از پاک‌کردنِ بالا دیگر هیچ رویداد یا نمونهٔ سرعتی
+   به آن وصل نیست (بازبینِ دورِ ششم دید که `/sites/rvtest/` با دو بازدید در فهرستِ صفحه‌ها مانده بود).
 هیچ بازدیدکننده‌ای که کاربرِ واردشده دارد (`user_id` پر است) پاک نمی‌شود؛ آن‌ها فقط گزارش می‌شوند.
 
 اجرا: بدونِ `--apply` فقط می‌شمارد و چیزی نمی‌نویسد (dry-run)؛ با `--apply` پاک می‌کند (یک تراکنش). دوباره‌اجراپذیر است: بار دوم صفر.
@@ -47,7 +49,7 @@ class Command(BaseCommand):
         verb = "پاک شد" if options["apply"] else "پاک می‌شد (dry-run؛ برای پاک‌کردن --apply بدهید)"
         self.stdout.write("ردیف‌های آزمونِ بازبین — %s:" % verb)
         for label, key in (("بازدیدکننده", "visitors"), ("نشست", "sessions"), ("رویداد", "events"), ("نمونهٔ سرعت", "perf"), ("تکهٔ ضبط", "replay"),
-                           ("منبعِ کمپین", "sources")):
+                           ("منبعِ کمپین", "sources"), ("صفحهٔ کاتالوگ", "pages")):
             self.stdout.write("  %-14s %d" % (label, counts[key]))
         if counts["kept_users"]:
             self.stdout.write("  (%d بازدیدکنندهٔ دارای کاربرِ واردشده دست‌نخورده ماند)" % counts["kept_users"])
@@ -55,12 +57,12 @@ class Command(BaseCommand):
 
 
 def run(campaign: str, prefix: str, apply: bool = False) -> dict:
-    """ردیف‌های آزمون را می‌شمارد و اگر `apply` باشد در یک تراکنش پاک می‌کند. خروجی: {visitors, sessions, events, perf, replay, sources, kept_users}.
+    """ردیف‌های آزمون را می‌شمارد و اگر `apply` باشد در یک تراکنش پاک می‌کند. خروجی: {visitors, sessions, events, perf, replay, sources, pages, kept_users}.
 
     فقط با مدل‌های `nm_insight` کار می‌کند (از `apps.get_model` تا به نسخهٔ نصب‌شده وابسته نباشد). `LookupError` اگر بسته نصب نباشد.
     """
     Source, Visitor, Session, Event = (apps.get_model("nm_insight", n) for n in ("Source", "Visitor", "Session", "Event"))
-    ReplayChunk, PerfSample = apps.get_model("nm_insight", "ReplayChunk"), apps.get_model("nm_insight", "PerfSample")
+    ReplayChunk, PerfSample, Page = (apps.get_model("nm_insight", n) for n in ("ReplayChunk", "PerfSample", "Page"))
     sources = list(Source.objects.filter(utm_campaign=campaign).values_list("pk", flat=True))
     marked = Visitor.objects.filter(first_source__in=sources, last_source__in=sources) if sources else Visitor.objects.none()
     kept = marked.exclude(user_id__isnull=True)
@@ -72,7 +74,12 @@ def run(campaign: str, prefix: str, apply: bool = False) -> dict:
     perf = PerfSample.objects.filter(session__in=session_ids)
     replay = ReplayChunk.objects.filter(session__in=session_ids)
     counts = {"visitors": len(victims), "sessions": len(session_ids), "events": events.count() + stray.count(), "perf": perf.count(), "replay": replay.count(),
-              "sources": 0, "kept_users": kept.count()}
+              "sources": 0, "pages": 0, "kept_users": kept.count()}
+    # صفحه‌های کاتالوگِ آزمون: مسیر با پیشوند شروع شود و بعد از پاک‌کردنِ رویدادها و نمونه‌های بالا چیزی به آن‌ها وصل نماند (زیرپرسش، نه فهرستِ شناسه)
+    page_ids = [p.pk for p in Page.objects.filter(path__startswith=prefix)
+                if not Event.objects.filter(page=p).exclude(pk__in=events.values("pk")).exclude(pk__in=stray.values("pk")).exists()
+                and not PerfSample.objects.filter(page=p).exclude(pk__in=perf.values("pk")).exists()]
+    counts["pages"] = len(page_ids)
     others_use = (Visitor.objects.filter(Q(first_source__in=sources) | Q(last_source__in=sources)).exclude(pk__in=victims).exists()
                   or Session.objects.filter(source__in=sources).exclude(visitor__in=victims).exists())
     if not apply:
@@ -98,4 +105,5 @@ def run(campaign: str, prefix: str, apply: bool = False) -> dict:
             s.save(update_fields=["events_count", "pageviews"])
         if sources and not others_use:
             counts["sources"] = Source.objects.filter(pk__in=sources).delete()[0]
+        Page.objects.filter(pk__in=page_ids).delete()
     return counts

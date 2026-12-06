@@ -8,9 +8,9 @@
 |---|---|
 | `README_FA.md` | نصب و بازگردانیِ NMarketing روی سرورِ سایت: چیدمانِ پوشه‌ها، سرویس‌ها و پورت‌ها. |
 | `build-kit-packages.sh` | ساختِ دو بستهٔ دانلودیِ نودهای پردازش (کیت برنامه‌ها و مدل‌ها) بعد از جابه‌جاییِ سرور. |
-| `bump-version.sh` | بالا بردنِ شمارهٔ نسخهٔ NMarketing (۲٫۶۰ ⇒ ۲٫۶۱)؛ از install.sh و autopush هم صدا زده می‌شود. |
+| `bump-version.sh` | بالا بردنِ شمارهٔ نسخهٔ NMarketing (۲٫۶۰ ⇒ ۲٫۶۱)؛ از install.sh و autopush هم صدا زده می‌شود. `--stamp-commit <هش>` فقط commit ِ build.json را عوض می‌کند (autopush بعد از push صدایش می‌زند). |
 | `env.production` | الگوی `backend/.env` ِ تولید (install.sh جای‌نگهدارها را پر می‌کند). |
-| `git-autopush.sh` | همگام‌سازیِ کدِ سرور با مخزنِ عمومیِ GitHub (دو پوشه: site-server و processing-server) هر ۶ ساعت. |
+| `git-autopush.sh` | همگام‌سازیِ کدِ سرور با مخزنِ عمومیِ GitHub (دو پوشه: site-server و processing-server) هر ۶ ساعت. build.json ِ آینه commit ِ خالی دارد؛ بعد از push هشِ HEAD روی build.json ِ سرور نوشته می‌شود. |
 | `install-img2code.sh` | نصبِ وابستگی‌های «تصویر به کد» (tesseract، بستهٔ mv2code) بدونِ torch. |
 | `install.sh` | نصب/به‌روزرسانیِ کاملِ NMarketing روی سرور (venv، .env، migrate، ساختِ پنل، systemd، nginx)؛ idempotent. |
 | `nginx-port_8040.conf` | nginx ِ پورتِ 8040: سایتِ عمومی `/`، پنل `/panel/`، جنگو `/api/ /admin/ …`، فایل‌های ایستا. |

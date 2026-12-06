@@ -70,6 +70,10 @@ def dec(value, default: Decimal | None = ZERO, field: str = "") -> Decimal:
     return out
 
 
+#: رقم‌های لاتین ⇒ فارسی برای پیام‌های خطا (مثلاً «بین ۰ و ۱۰۰»، نه «بین ۰ و 100»)
+_FA_DIGITS = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
+
+
 def dec_nonneg(value, default: Decimal | None = ZERO, field: str = "") -> Decimal:
     """مثلِ `dec` ولی منفی را رد می‌کند (برای مبلغ، وزن و هزینه)."""
     out = dec(value, default, field)
@@ -82,7 +86,7 @@ def dec_pct(value, default: Decimal | None = ZERO, field: str = "", hi: Decimal 
     """درصد را می‌خواند و باید در بازهٔ [۰، hi] باشد (پیش‌فرض ۰ تا ۱۰۰؛ برای حقوقِ گمرکی تا ۱۰۰۰)."""
     out = dec(value, default, field)
     if out < 0 or out > hi:
-        raise CalcError(f"«{field or 'درصد'}» باید بین ۰ و {hi.normalize():f} باشد.")
+        raise CalcError(f"«{field or 'درصد'}» باید بین ۰ و {f'{hi.normalize():f}'.translate(_FA_DIGITS)} باشد.")
     return out
 
 
@@ -110,7 +114,7 @@ def whole_days(value, default: int, field: str = "روز", hi: int = 3650) -> in
         return default
     d = dec(value, None, field)
     if d != d.to_integral_value() or d < 0 or d > hi:
-        raise CalcError(f"«{field}» باید عددِ صحیح بین ۰ و {hi} باشد.")
+        raise CalcError(f"«{field}» باید عددِ صحیح بین ۰ و {str(hi).translate(_FA_DIGITS)} باشد.")
     return int(d)
 
 

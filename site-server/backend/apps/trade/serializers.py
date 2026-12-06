@@ -60,7 +60,7 @@ def _year_in_range(value) -> None:
     """اعتبارسنجِ تاریخ/زمان: سالِ ۱۹۰۰ تا ۲۲۰۰؛ بیرونِ بازه ⇒ ValidationError فارسی (۴۰۰)."""
     year = getattr(value, "year", None)
     if year is not None and not YEAR_MIN <= year <= YEAR_MAX:
-        raise serializers.ValidationError(f"تاریخ باید بین سال‌های {YEAR_MIN} و {YEAR_MAX} باشد.")
+        raise serializers.ValidationError(f"تاریخ باید بین سال‌های {str(YEAR_MIN).translate(_FA_DIGITS)} و {str(YEAR_MAX).translate(_FA_DIGITS)} باشد.")
 
 
 class TradeModelSerializer(serializers.ModelSerializer):
@@ -104,8 +104,42 @@ def _check_non_negative(attrs: dict, *pairs: tuple[str, str]) -> None:
 def _pct_range(value, label: str, hi: int = 100):
     """درصدِ اختیاری در بازهٔ [۰، hi]؛ نقض ⇒ ValidationError فارسی."""
     if value is not None and not 0 <= value <= hi:
-        raise serializers.ValidationError(f"{label} باید بین ۰ و {hi} باشد.")
+        raise serializers.ValidationError(f"{label} باید بین ۰ و {str(hi).translate(_FA_DIGITS)} باشد.")
     return value
+
+
+#: رقم‌های لاتین ⇒ فارسی برای پیام‌های خطا
+_FA_DIGITS = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
+
+
+def _string_list(value, label: str, *, allowed=None, max_items: int = 30, max_len: int = 60) -> list[str]:
+    """فهرستِ متن‌های اختیاری را اعتبارسنجی و تمیز می‌کند (برای ستون‌های JSON که باید «فهرستِ رشته» باشند: برچسب‌ها، برچسب‌های انطباق).
+
+    ورودی: مقدار (از JSON یا فرمِ multipart)، برچسبِ فارسی برای پیام، `allowed` (مجموعهٔ مقدارهای مجاز یا None = آزاد)، سقفِ تعداد و طولِ هر مورد.
+    خروجی: فهرستِ بدونِ تکرار با حفظِ ترتیب؛ None و «» ⇒ [].
+    خطا: ValidationError فارسی (۴۰۰) برای هر چیزِ غیرِ فهرست (عدد، بولی، شیء، رشتهٔ ساده)، موردِ غیرِ متن (عدد، فهرست، شیء)، تعدادِ بیش‌ازحد،
+    متنِ بلند و مقدارِ بیرون از `allowed`. پیش‌تر `compliance_tags=5` در `[t for t in v]` با TypeError ⇒ ۵۰۰ می‌شد (بازبینیِ دورِ ششم).
+    """
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return []
+    if not isinstance(value, list):
+        raise serializers.ValidationError(f"{label} باید فهرست باشد.")
+    if len(value) > max_items:
+        raise serializers.ValidationError(f"{label} حداکثر {str(max_items).translate(_FA_DIGITS)} مورد دارد.")
+    out: list[str] = []
+    for item in value:
+        if not isinstance(item, str):
+            raise serializers.ValidationError(f"هر مورد از {label} باید متن باشد.")
+        text = item.replace("\x00", "").strip()
+        if len(text) > max_len:
+            raise serializers.ValidationError(f"هر مورد از {label} حداکثر {str(max_len).translate(_FA_DIGITS)} نویسه است.")
+        if text and text not in out:
+            out.append(text)
+    if allowed is not None:
+        bad = [t for t in out if t not in allowed]
+        if bad:
+            raise serializers.ValidationError("برچسبِ نامعتبر: " + "، ".join(t[:40] for t in bad[:10]))
+    return out
 
 
 class StoreScoped(TradeModelSerializer):
@@ -158,6 +192,10 @@ class PartySer(StoreScoped):
             raise serializers.ValidationError("امتیاز باید بین ۱ و ۵ باشد.")
         return v
 
+    def validate_tags(self, v):
+        """برچسب‌های طرف باید فهرستی از متن‌های کوتاه باشند (عددِ ذخیره‌شده در `tags` پاک‌سازیِ نمونه‌ها را می‌شکست)؛ غیرِ فهرست ⇒ ۴۰۰ فارسی."""
+        return _string_list(v, "برچسب‌ها (tags)", max_items=30, max_len=40)
+
     def validate(self, attrs):
         """دست‌کم یکی از نام‌ها (فارسی یا انگلیسی) لازم است؛ در ویرایش هم نباید هر دو خالی شوند."""
         attrs = super().validate(attrs)
@@ -197,12 +235,8 @@ class ProductSer(StoreScoped):
         return (h.name_fa or h.name_en) if h else ""
 
     def validate_compliance_tags(self, v):
-        """برچسب‌ها باید از فهرستِ مجاز باشند."""
-        ok = {k for k, _ in TradeProduct.TAGS}
-        bad = [t for t in (v or []) if t not in ok]
-        if bad:
-            raise serializers.ValidationError("برچسبِ نامعتبر: " + "، ".join(map(str, bad)))
-        return v or []
+        """برچسب‌های انطباق باید «فهرستی» از کلیدهای مجازِ `TradeProduct.TAGS` باشند؛ عدد/بولی/شیء/رشتهٔ ساده ⇒ ۴۰۰ فارسی (نه ۵۰۰)."""
+        return _string_list(v, "برچسب‌های انطباق (compliance_tags)", allowed={k for k, _ in TradeProduct.TAGS})
 
     def validate_hs_code(self, v):
         """کدِ HS فقط رقم، نقطه و فاصله دارد و دست‌کم ۴ رقم است (یا خالی)."""

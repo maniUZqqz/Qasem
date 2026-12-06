@@ -713,14 +713,17 @@ export interface ChatMessage {
 
 /**
  * نوع داده «ProductCard».
- * فیلدها (6): id، name، price، currency، stock_quantity، image.
+ * فیلدها (7): id، name، price، price_inquiry، currency، stock_quantity، image.
+ * محصولِ «استعلام قیمت» (قیمتِ صفر + یادداشتِ «استعلام») `price=null`، `stock_quantity=null` و `price_inquiry=true` دارد؛ کارت «۰ تومان» نمی‌نویسد.
  */
 export interface ProductCard {
   id: number;
   name: string;
-  price: string;
+  price: string | null;
+  /** قیمتِ منتشرنشده: به‌جای عدد «استعلام قیمت» نشان بده (بک‌اند: `customers/views.py: product_card`). */
+  price_inquiry?: boolean;
   currency: string;
-  stock_quantity: number;
+  stock_quantity: number | null;
   image: string | null;
 }
 

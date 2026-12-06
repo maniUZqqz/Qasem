@@ -35,8 +35,29 @@ DATE_MIN, DATE_MAX = dt.date(1900, 1, 1), dt.date(2200, 12, 31)
 DAYS_MAX = 3650
 
 _DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+_TO_FA = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
+#: نامِ فارسیِ پارامترهای فیلتر برای پیامِ خطا («فیلترِ party» ⇒ «فیلترِ طرفِ معامله»)
+PARAM_LABELS = {"party": "طرفِ معامله", "deal": "پرونده", "year": "سال", "id": "شناسه", "product": "کالا", "store": "فروشگاه"}
 _ID_RE = re.compile(r"\d{1,10}")
 _TWO = Decimal("0.01")
+
+
+def fa_num(value) -> str:
+    """عدد (یا هر متنِ دارای رقم) ⇒ همان با رقم‌های فارسی؛ فقط برای پیام‌های خطا، تا «ردیف 1» در متنِ فارسی نیاید."""
+    return str(value).translate(_TO_FA)
+
+
+def filter_label(param: str) -> str:
+    """برچسبِ فارسیِ یک پارامترِ فیلتر برای پیامِ خطا: «فیلترِ طرفِ معامله»؛ نامِ ناشناخته همان‌طور که هست می‌آید."""
+    return f"فیلترِ {PARAM_LABELS.get(param, param)}"
+
+
+def _pow10_text(hi: Decimal) -> str:
+    """سقفِ مبلغ را خوانا می‌نویسد: ۱۰¹⁵ ⇒ «۱۰ به توانِ ۱۵»؛ عددِ دیگر ⇒ همان با رقمِ فارسی."""
+    exp = hi.adjusted()
+    if hi == Decimal(10) ** exp:
+        return f"۱۰ به توانِ {fa_num(exp)}"
+    return fa_num(f"{hi:f}")
 
 
 def parse_id(value, label: str = "شناسه") -> int:
@@ -66,7 +87,7 @@ def parse_year(value, label: str = "سال") -> int:
     except TradeError:
         raise TradeError(f"«{label}» باید عددِ چهاررقمیِ سالِ میلادی باشد.", "bad_year") from None
     if not YEAR_MIN <= n <= YEAR_MAX:
-        raise TradeError(f"«{label}» باید بین {YEAR_MIN} و {YEAR_MAX} باشد.", "bad_year")
+        raise TradeError(f"«{label}» باید بین {fa_num(YEAR_MIN)} و {fa_num(YEAR_MAX)} باشد.", "bad_year")
     return n
 
 
@@ -84,7 +105,7 @@ def parse_date(value, label: str = "تاریخ") -> dt.date | None:
         except ValueError:
             raise TradeError(f"«{label}» باید به شکلِ YYYY-MM-DD باشد.", "bad_date") from None
     if not DATE_MIN <= d <= DATE_MAX:
-        raise TradeError(f"«{label}» باید بین سال‌های {DATE_MIN.year} و {DATE_MAX.year} باشد.", "bad_date")
+        raise TradeError(f"«{label}» باید بین سال‌های {fa_num(DATE_MIN.year)} و {fa_num(DATE_MAX.year)} باشد.", "bad_date")
     return d
 
 
@@ -107,7 +128,7 @@ def parse_money(value, label: str, *, hi: Decimal = MONEY_MAX) -> Decimal | None
     if d < 0:
         raise TradeError(f"«{label}» نمی‌تواند منفی باشد.", "bad_number")
     if d > hi:
-        raise TradeError(f"«{label}» بیش‌ازحد بزرگ است (حداکثر {hi:.0E}).", "bad_number")
+        raise TradeError(f"«{label}» بیش‌ازحد بزرگ است (حداکثر {_pow10_text(hi)}).", "bad_number")
     return d.quantize(_TWO, rounding=ROUND_HALF_UP)
 
 
@@ -136,12 +157,12 @@ def parse_other_charges(value) -> list[dict]:
     if not isinstance(value, list) or any(not isinstance(x, dict) for x in value):
         raise TradeError("«هزینه‌های دیگر» باید فهرستی از شیءها باشد: [{label_en, label_fa, amount}].", "bad_charges")
     if len(value) > MAX_CHARGES:
-        raise TradeError(f"بیش از {MAX_CHARGES} ردیفِ «هزینهٔ دیگر» مجاز نیست.", "bad_charges")
+        raise TradeError(f"بیش از {fa_num(MAX_CHARGES)} ردیفِ «هزینهٔ دیگر» مجاز نیست.", "bad_charges")
     out = []
     for i, row in enumerate(value, 1):
-        amount = parse_money(row.get("amount"), f"مبلغِ هزینهٔ دیگرِ ردیف {i}")
+        amount = parse_money(row.get("amount"), f"مبلغِ هزینهٔ دیگرِ ردیف {fa_num(i)}")
         if amount is None:
-            raise TradeError(f"مبلغِ هزینهٔ دیگرِ ردیف {i} لازم است.", "bad_charges")
+            raise TradeError(f"مبلغِ هزینهٔ دیگرِ ردیف {fa_num(i)} لازم است.", "bad_charges")
         out.append({"label_en": parse_text(row.get("label_en"), "عنوانِ انگلیسی", MAX_LABEL), "label_fa": parse_text(row.get("label_fa"), "عنوانِ فارسی", MAX_LABEL),
                     "amount": amount})
     return out

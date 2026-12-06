@@ -29,6 +29,9 @@ rsync -a --delete --exclude='work/' --exclude='logs/' --exclude='node.json' --ex
       "$SRC/processing/" "$REPO/processing-server/"
 # پشتیبان‌های کنارِ کد (*.bak-…) و ساخت‌های قدیمیِ پنل نباید در آینهٔ عمومی بمانند: rsync ِ بالا فقط نمی‌فرستدشان؛
 # آنچه پیش‌تر رفته بود را این‌جا از آینه پاک می‌کنیم (تاریخچه در /root/backups است)
+# build.json در آینه همیشه commit ِ خالی دارد: یک کامیت هشِ خودش را نمی‌شناسد و اگر هش در آینه می‌رفت هر push یک کامیتِ تازه می‌ساخت. هشِ واقعی بعد از push فقط روی
+# build.json ِ سرور نوشته می‌شود (پایین، `--stamp-commit`) تا /api/v1/version/ با HEAD گیت‌هاب یکی باشد.
+[ -f "$REPO/site-server/build.json" ] && sed -i -E 's/("commit": *")[0-9a-fA-F]*(")/\1\2/' "$REPO/site-server/build.json" 2>/dev/null || true
 find "$REPO/site-server" "$REPO/processing-server" -name '*.bak*' -not -path '*/.git/*' -delete 2>/dev/null || true
 rm -rf "$REPO"/site-server/frontend/dist.prev* 2>/dev/null || true
 rm -rf "$REPO"/site-server/frontend/dist.failed* 2>/dev/null || true      # ساختِ ناموفقِ پنل که یک بازگردانیِ استقرار کنار گذاشته؛ در آینهٔ عمومی جایی ندارد
@@ -90,6 +93,8 @@ else
 fi
 if git push -q -u origin main 2>/tmp/git-push.err; then
   echo "pushed to origin/main"
+  # کامیتِ HEAD را در build.json ِ سرور بنویس (نسخه و تاریخ دست‌نخورده) تا /api/v1/version/ همین هش را بگوید
+  [ -f "$SRC/deploy/nm/bump-version.sh" ] && NM_ROOT="$SRC" bash "$SRC/deploy/nm/bump-version.sh" --stamp-commit "$(git rev-parse --short HEAD 2>/dev/null)" --quiet >/dev/null 2>&1 || true
 else
   echo "push failed: $(tail -n 2 /tmp/git-push.err)"; exit 1
 fi

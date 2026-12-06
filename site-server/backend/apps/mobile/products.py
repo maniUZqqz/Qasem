@@ -13,6 +13,7 @@ from decimal import Decimal
 
 from django.db.models import Q
 
+from apps.products.pricing import product_is_inquiry
 from apps.stores import access
 from apps.stores.models import Store
 
@@ -21,7 +22,7 @@ from .models import ProductPricing
 
 
 def _num(value):
-    """Decimal -> int when whole, else float, None stays None."""
+    """Decimal ⇒ int اگر صحیح باشد، وگرنه float؛ None همان None می‌ماند (برای خروجیِ JSON)."""
     if value is None:
         return None
     d = Decimal(value)
@@ -29,7 +30,7 @@ def _num(value):
 
 
 def scope_stores(user):
-    """Which stores this staff user may look into: superusers see every store, others their own/joined ones."""
+    """فروشگاه‌هایی که این کارمند می‌تواند در آن‌ها جست‌وجو کند: ابرکاربر همه، دیگران فقط فروشگاه‌های خودشان/عضوشان."""
     if getattr(user, "is_superuser", False):
         return Store.objects.all()
     return access.stores_for(user)
@@ -59,7 +60,7 @@ def term_variants(term: str) -> set:
 
 
 def floor_for(product, pricing) -> tuple:
-    """(floor_price | None, basis). The floor is NEVER guessed: without a cost (or an owner override) it is unknown."""
+    """(کفِ قیمت | None، مبنا). کف هرگز حدس زده نمی‌شود: بدونِ بهای تمام‌شده (یا کفِ دستیِ مالک) نامعلوم است ⇒ None."""
     if pricing is not None and pricing.floor_price_override is not None:
         return math.ceil(pricing.floor_price_override), "owner_override"
     if product.cost_price is not None:
@@ -76,6 +77,9 @@ def serialize(product, pricing=None) -> dict:
     ورودی: product, pricing=None؛ خروجی: dict.
     فراخوانی می‌کند: floor_for, _num.
     فراخوانی‌شده از: همین فایل: search, get_many, set_pricing؛ فایل‌های دیگر: mobile/views_admin.py.
+
+    `price_inquiry`: محصولِ «استعلام قیمت» (قیمتِ صفرِ منتشرنشده + یادداشتِ «استعلام»؛ `apps.products.pricing`) — گوشی و دستیارِ تماس
+    به‌جای «قیمت ۰» و «موجودیِ ۰» باید «استعلام» نشان بدهند/بگویند.
     """
     if pricing is None:
         pricing = getattr(product, "mobile_pricing", None)
@@ -96,6 +100,7 @@ def serialize(product, pricing=None) -> dict:
         "store": {"id": product.store_id, "name": product.store.name},
         "currency": product.currency,
         "price": _num(product.price),
+        "price_inquiry": product_is_inquiry(product),
         "compare_at_price": _num(product.compare_at_price),
         "stock": {
             "available": product.available_quantity,
@@ -156,7 +161,7 @@ def get_many(user, ids) -> list[dict]:
 
 
 def set_pricing(user, product, data: dict) -> dict:
-    """Panel edit: cost price, stock and the three floor inputs. Empty string / null clears a value."""
+    """ویرایشِ پنل: بهای تمام‌شده، موجودی و سه ورودیِ کفِ قیمت؛ رشتهٔ خالی/null مقدار را پاک می‌کند. خروجی: همان `serialize` ِ تازه."""
     def dec(name):
         """کاهش (متدِ «dec»)
 

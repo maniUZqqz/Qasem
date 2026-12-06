@@ -23,9 +23,9 @@ class CleanReviewRowsTests(InsightCase):
     def setUp(self):
         """منبعِ کمپینِ آزمون و منبعِ واقعی؛ دو بازدیدکنندهٔ آزمون (هر کدام نشست/رویداد/نمونهٔ سرعت/ضبط)، یک بازدیدکنندهٔ واقعی با یک رویدادِ /sites/rvtest/ و یکی دیگر."""
         super().setUp()
-        from nm_insight.models import Event, PerfSample, ReplayChunk, Session, Source, Visitor
+        from nm_insight.models import Event, Page, PerfSample, ReplayChunk, Session, Source, Visitor
 
-        self.M = dict(Event=Event, PerfSample=PerfSample, ReplayChunk=ReplayChunk, Session=Session, Source=Source, Visitor=Visitor)
+        self.M = dict(Event=Event, Page=Page, PerfSample=PerfSample, ReplayChunk=ReplayChunk, Session=Session, Source=Source, Visitor=Visitor)
         self.test_src = Source.objects.create(key="k-test", channel="other", utm_campaign=CAMP)
         self.real_src = Source.objects.create(key="k-real", channel="instagram", utm_campaign="eid-offer")
         now = timezone.now()
@@ -43,13 +43,18 @@ class CleanReviewRowsTests(InsightCase):
         Event.objects.create(visitor=self.real, session=rs, type="pageview", path="/shop", ts=now)
         Event.objects.create(visitor=self.real, session=rs, type="pageview", path="/pricing", ts=now)
         Event.objects.create(visitor=self.real, session=rs, type="pageview", path="/sites/rvtest/", ts=now)  # فقط همین رویداد باید برود
+        # ردیف‌های «صفحهٔ سایت»: مسیرِ آزمونِ بی‌رویداد (باید برود)، مسیرِ آزمونی که نمونهٔ سرعتِ واقعی دارد (باید بماند) و صفحهٔ واقعی (باید بماند)
+        self.page_test = Page.objects.create(path="/sites/rvtest/", views_count=2)
+        self.page_busy = Page.objects.create(path="/sites/rvtest/busy/", views_count=1)
+        self.page_real = Page.objects.create(path="/shop", views_count=9)
+        PerfSample.objects.create(session=rs, path="/sites/rvtest/busy/", page=self.page_busy)
         user = User.objects.create_user("signed-in")
         self.with_user = Visitor.objects.create(vid="test-user", first_source=self.test_src, last_source=self.test_src, user_id=user.pk)
 
     def counts(self):
         """شمارِ ردیف‌های مهم برای مقایسهٔ پیش و پس."""
         M = self.M
-        return {k: M[k].objects.count() for k in ("Visitor", "Session", "Event", "PerfSample", "ReplayChunk", "Source")}
+        return {k: M[k].objects.count() for k in ("Visitor", "Session", "Event", "PerfSample", "ReplayChunk", "Source", "Page")}
 
     def test_dry_run_changes_nothing(self):
         """بدونِ --apply هیچ ردیفی کم نمی‌شود ولی شمارشِ درست چاپ می‌شود."""
@@ -62,6 +67,7 @@ class CleanReviewRowsTests(InsightCase):
         self.assertIn("بازدیدکننده", text)
         got = run(CAMP, "/sites/rvtest/")
         self.assertEqual((got["visitors"], got["sessions"], got["events"], got["perf"], got["replay"], got["kept_users"]), (2, 2, 5, 2, 2, 1))
+        self.assertEqual(got["pages"], 1)  # فقط «/sites/rvtest/»؛ «busy» هنوز نمونهٔ سرعتِ واقعی دارد
 
     def test_apply_removes_only_review_rows(self):
         """--apply: ۲ بازدیدکنندهٔ آزمون با همهٔ وابسته‌هایشان و رویدادِ /sites/rvtest/ی بازدیدکنندهٔ واقعی می‌رود؛ بازدیدکنندهٔ واقعی، دارای کاربر و منبعِ واقعی می‌ماند و شمارنده‌ها درست می‌شوند."""
@@ -70,7 +76,7 @@ class CleanReviewRowsTests(InsightCase):
         call_command("insight_clean_review_rows", "--apply", stdout=out)
         self.assertEqual(M["Visitor"].objects.filter(vid__startswith="test-v").count(), 0)
         self.assertEqual(M["Session"].objects.filter(sid__startswith="test-s").count(), 0)
-        self.assertEqual(M["PerfSample"].objects.count(), 0)
+        self.assertEqual(M["PerfSample"].objects.count(), 1)  # فقط نمونهٔ سرعتِ نشستِ واقعی می‌ماند
         self.assertEqual(M["ReplayChunk"].objects.count(), 0)
         self.assertTrue(M["Visitor"].objects.filter(vid="real-v").exists())
         self.assertTrue(M["Visitor"].objects.filter(vid="test-user").exists())  # کاربرِ واردشده دست‌نخورده
@@ -78,6 +84,8 @@ class CleanReviewRowsTests(InsightCase):
         real = M["Visitor"].objects.get(vid="real-v")
         self.assertEqual((real.events_count, real.pageviews_count), (2, 2))
         self.assertEqual(M["Session"].objects.get(sid="real-s").events_count, 2)
+        # ردیفِ «صفحهٔ سایت»ِ بی‌رویدادِ آزمون رفت (بازبینِ دورِ ششم)؛ صفحه‌ای که هنوز نمونهٔ سرعت دارد و صفحهٔ واقعی ماند
+        self.assertEqual(sorted(M["Page"].objects.values_list("path", flat=True)), ["/shop", "/sites/rvtest/busy/"])
         # منبعِ آزمون هنوز به بازدیدکنندهٔ دارای کاربر وصل است ⇒ می‌ماند؛ منبعِ واقعی همیشه می‌ماند
         self.assertEqual(sorted(M["Source"].objects.values_list("key", flat=True)), ["k-real", "k-test"])
 
@@ -89,7 +97,7 @@ class CleanReviewRowsTests(InsightCase):
         self.assertFalse(M["Source"].objects.filter(key="k-test").exists())
         self.assertTrue(M["Source"].objects.filter(key="k-real").exists())
         again = run(CAMP, "/sites/rvtest/", apply=True)
-        self.assertEqual((again["visitors"], again["sessions"], again["events"], again["sources"]), (0, 0, 0, 0))
+        self.assertEqual((again["visitors"], again["sessions"], again["events"], again["sources"], again["pages"]), (0, 0, 0, 0, 0))
 
     def test_guards(self):
         """پیشوندِ کوتاه/نامعتبر یا کمپینِ خالی رد می‌شود (تا چیزِ بی‌ربط پاک نشود)."""

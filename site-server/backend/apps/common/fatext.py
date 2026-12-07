@@ -246,8 +246,9 @@ _SENT_SPLIT = re.compile(r"(?<=[.!؟?؛])\s+")
 
 
 def _content_tokens(sentence: str) -> set[str]:
-    """واژه‌های معنادارِ یک جمله (بی‌اعراب و نیم‌فاصله، بدونِ حروفِ ربط) برای سنجشِ هم‌پوشانی."""
-    return {w for w in re.findall(r"\w+", normalize(sentence)) if len(w) > 1 and w not in _STOP_FA}
+    """واژه‌های معنادارِ یک جمله (بی‌اعراب و نیم‌فاصله، بدونِ حروفِ ربط) برای سنجشِ هم‌پوشانی. رقم (حتی تک‌رقمی) هم معنادار است: «آبپاش — ۵ خانواده، ۶ کالا» با عددهای تازه تکرارِ
+    «آبپاش…»ِ جملهٔ اول نیست (۱۲/۰۶: گروهِ «آبپاش» از فهرستِ گروه‌های توضیحِ فروشگاه افتاده بود)."""
+    return {w for w in re.findall(r"\w+", normalize(sentence)) if (len(w) > 1 or w.isdigit()) and w not in _STOP_FA}
 
 
 def dedupe_text(text, covered: float = 0.85, min_tokens: int = 3) -> str:

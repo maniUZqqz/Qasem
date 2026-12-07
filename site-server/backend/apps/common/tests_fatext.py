@@ -149,6 +149,17 @@ class MarketFixHygieneTests(SimpleTestCase):
         self.assertIn("۵۴۳ کالا", out)
         self.assertEqual(fatext.dedupe_text(out), out)
 
+    def test_dedupe_keeps_a_group_entry_whose_name_was_mentioned_but_numbers_are_new(self):
+        """«آبپاش — ۵ خانواده، ۶ کالا» در فهرستِ گروه‌ها می‌ماند هرچند «آبپاش» در جملهٔ اول آمده (عددهای تازه)؛ همان ردیفِ کاملاً تکراری حذف می‌شود."""
+        text = ("آبپاش، اتصالات و شیرآلاتِ آبیاری برای مزرعه.\n"
+                "گروه‌های کالا در سایت: رایزر — ۸ خانواده، ۵۴۳ کالا؛ آبپاش — ۵ خانواده، ۶ کالا؛ شیرآلات — ۱۵ خانواده، ۲۱۱ کالا.")
+        out = fatext.dedupe_text(text)
+        self.assertIn("آبپاش — ۵ خانواده، ۶ کالا", out)
+        self.assertIn("شیرآلات — ۱۵ خانواده، ۲۱۱ کالا", out)
+        twice = "رایزر — ۸ خانواده، ۵۴۳ کالا. رایزر — ۸ خانواده، ۵۴۳ کالا."
+        self.assertEqual(fatext.dedupe_text(twice).count("رایزر"), 1)
+        self.assertEqual(fatext.dedupe_text(out), out)
+
     def test_replace_latin_brand_keeps_domains(self):
         """«ABAone»ِ داخلِ جمله و هشتگ ⇒ فارسی؛ «abaone.net» و ABAoneX دست‌نخورده."""
         out = fatext.replace_latin_brand("از ABAone #ABAone abaone.net https://abaone.net/x ABAoneX", "ABAone", "اباوان")

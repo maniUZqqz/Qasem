@@ -1,6 +1,6 @@
 """آزمونِ «صداهای چغر خودشان ساخته می‌شوند؟» — پیوندِ قراردادِ `docs/selftests/chagher-content.md`.
 
-صداهای گویندگیِ MOSS فروشگاهِ «چغر» (شناسهٔ ۳۴) که تا روشن‌شدنِ سرورِ پردازش در صف مانده‌اند یا با خطای قدیمیِ «BFloat16»
+صداهای گویندگیِ MOSS فروشگاه‌هایی که «بستهٔ برندِ chagher» دارند (تنظیمِ ``Store.brand_pack``؛ پیش‌تر شناسهٔ ثابتِ ۳۴) که تا روشن‌شدنِ سرورِ پردازش در صف مانده‌اند یا با خطای قدیمیِ «BFloat16»
 ناموفق شده بودند باید بی‌هیچ کلیکی ساخته شوند: کارِ زمان‌بندی‌شدهٔ `audio-retry-stale-failed` (هر ۵ دقیقه) ردیف‌های منتظر را با
 نتیجهٔ کارشان به‌روز می‌کند و ناموفق‌های قدیمی را یک بار دوباره می‌سازد. این آزمون (بی کارِ تازه) نتیجه را می‌سنجد:
 تا ۳۰ دقیقه پس از شروع «در انتظار» می‌ماند و بعد از آن اگر چیزی هنوز در صف باشد یا دوباره‌ساخته‌شده باز ناموفق شده باشد، رد می‌شود."""
@@ -14,7 +14,7 @@ from django.utils import timezone
 
 from . import SelfTest, Verdict, register
 
-STORE_ID = 34
+PACK = "chagher"        # کلیدِ بستهٔ برندِ فروشگاه‌هایی که این آزمون روی آن‌ها اجرا می‌شود (apps.stores.brand_packs)
 WAIT_S = 30 * 60
 RECENT_DAYS = 45
 
@@ -26,8 +26,11 @@ def virtual(ctx):
     """
     from apps.ai.models import AudioAsset
 
+    from apps.stores import brand_packs
+
     now = timezone.now()
-    rows = AudioAsset.objects.filter(store_id=STORE_ID, kind=AudioAsset.Kind.SPEECH, engine="moss-fa",
+    ids = list(brand_packs.stores_with_pack(PACK).values_list("pk", flat=True))
+    rows = AudioAsset.objects.filter(store_id__in=ids, kind=AudioAsset.Kind.SPEECH, engine="moss-fa",
                                      created_at__gt=now - timedelta(days=RECENT_DAYS))
     total = rows.count()
     if not total:

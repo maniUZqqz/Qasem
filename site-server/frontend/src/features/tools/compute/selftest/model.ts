@@ -360,11 +360,16 @@ export function featureText(state: string): string {
   )[state] ?? state;
 }
 
-/** ۱۲٫۵ ثانیه / ۲ دقیقه */
+/** رقم و ممیزِ فارسی برای یک عددِ نوشته‌شده با رقمِ لاتین (۱۴۰۵/۰۹/۱۶): «11.3» ⇒ «۱۱٫۳» */
+function faNumber(v: string): string {
+  return v.replace(/[0-9]/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]).replace(".", "٫");
+}
+
+/** ۱۲٫۵ ثانیه / ۲ دقیقه (رقمِ فارسی) */
 export function secondsText(s: number | null | undefined): string {
   if (s === null || s === undefined) return "";
-  if (s < 90) return `${Math.round(s * 10) / 10} ثانیه`;
-  return `${Math.round(s / 60)} دقیقه`;
+  if (s < 90) return `${faNumber(String(Math.round(s * 10) / 10))} ثانیه`;
+  return `${faNumber(String(Math.round(s / 60)))} دقیقه`;
 }
 
 /**
@@ -374,7 +379,8 @@ export function secondsText(s: number | null | undefined): string {
  */
 export function mbText(mb: number | null | undefined): string {
   if (mb === null || mb === undefined) return "";
-  return mb >= 1024 ? `${(mb / 1024).toFixed(1)} گیگابایت` : `${Math.round(mb)} مگابایت`;
+  // رقمِ فارسی و ممیزِ فارسی (۱۴۰۵/۰۹/۱۶): «۱۱٫۳ گیگابایت» نه «11.3 گیگابایت»
+  return mb >= 1024 ? `${faNumber((mb / 1024).toFixed(1))} گیگابایت` : `${faNumber(String(Math.round(mb)))} مگابایت`;
 }
 
 /**
@@ -396,8 +402,8 @@ export function whenText(iso?: string | null): string {
  */
 export function offlineText(seconds?: number): string {
   if (!seconds) return "";
-  if (seconds < 120) return `${seconds} ثانیه`;
-  return `${Math.round(seconds / 60)} دقیقه`;
+  if (seconds < 120) return `${faNumber(String(seconds))} ثانیه`;
+  return `${faNumber(String(Math.round(seconds / 60)))} دقیقه`;
 }
 
 /** درصدِ «تمام‌شده» در ردیفِ یک نوعِ کار؛ ناموفق و لغو از مخرج کنار می‌روند (پیشرفتِ کار، نه نمرهٔ کیفیت). */

@@ -203,7 +203,7 @@ def main() -> int:
                 page.locator('[data-testid="rule-mode-video-idle"]').check()
                 page.locator('[data-testid="rule-save-video"]').click()
                 expect(card(page, "video")).to_have_attribute("data-mode", "idle", timeout=15000)
-                expect(card(page, "video")).to_contain_text("بازنویسیِ همین فروشگاه")
+                expect(card(page, "video")).to_contain_text("تنظیمِ مخصوصِ همین فروشگاه")
                 page.locator('[data-testid="rule-reset-video"]').click()
                 expect(card(page, "video")).to_have_attribute("data-mode", "now", timeout=15000)
                 sel.select_option("")

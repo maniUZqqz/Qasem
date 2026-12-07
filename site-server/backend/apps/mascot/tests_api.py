@@ -35,7 +35,7 @@ class MascotApiBase(TestCase):
         self.override = override_settings(MEDIA_ROOT=str(self.media), NM_DATA_DIR=self.data)
         self.override.enable()
         self.owner = User.objects.create_user("mascot-owner", password="x")
-        self.store = Store.objects.create(owner=self.owner, name="چغر", target_audience="مربی‌های باشگاه", colors={"primary": "#126F85", "secondary": "#163F75"})
+        self.store = Store.objects.create(owner=self.owner, name="چغر", brand_pack="chagher", target_audience="مربی‌های باشگاه", colors={"primary": "#126F85", "secondary": "#163F75"})
         self.api = APIClient()
         self.api.force_authenticate(self.owner)
         self.base = f"/api/v1/stores/{self.store.pk}/mascot"

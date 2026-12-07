@@ -13,6 +13,7 @@ import { api, errorMessage } from "../../../../api/client";
 import Icon from "../../../../components/Icon";
 import { Alert, Badge, Button, Card, EmptyState, ErrorBox, Input, PageHeader, Spinner, fa } from "../../../../components/ui";
 import JobOutputs from "../queue/JobOutputs";
+import { faDigits } from "../faDigits";
 import { SiteTestsCard } from "../OpsStatus";
 import OwnerSteps from "./OwnerSteps";
 import {
@@ -377,7 +378,7 @@ function RunView({ run, busy, onRerun }: { run: Run; busy: string | null; onReru
     <>
       <div className="nmt-head">
         {verdict}
-        {run.note && <span className="nmt-small">{run.note}</span>}
+        {run.note && <span className="nmt-small">{faDigits(run.note)}</span>}
         {run.finished && <span className="nmt-small">پایان: {whenText(run.finished)}</span>}
       </div>
       <div className="nmt-tiles">
@@ -443,8 +444,8 @@ function TestRow({ r, busy, disabled, onRerun }: { r: TestResult; busy: boolean;
           </Button>
         </div>
       </div>
-      {r.detail ? <p className="nmt-detail">{r.detail}</p> : r.describe && r.state === "PENDING" ? <p className="nmt-small">{r.describe}</p> : null}
-      {r.warning && <p className="nmt-warn">هشدار: {r.warning}</p>}
+      {r.detail ? <p className="nmt-detail">{faDigits(r.detail)}</p> : r.describe && r.state === "PENDING" ? <p className="nmt-small">{faDigits(r.describe)}</p> : null}
+      {r.warning && <p className="nmt-warn">هشدار: {faDigits(r.warning)}</p>}
       {g && (g.util_max !== undefined || g.vram_max_mb !== undefined) && (
         <div className="nmt-gpu">
           {g.util_max !== undefined && (
@@ -529,7 +530,7 @@ function FeatureView({ id, f }: { id: string; f: BootFeature }) {
         <div className="nmt-feat-head">
           <span className="nmt-feat-title">{f.title}</span>
           <Badge tone="neutral">لازم نیست</Badge>
-          <span className="nmt-small">{f.why}</span>
+          <span className="nmt-small">{faDigits(f.why)}</span>
         </div>
       </div>
     );
@@ -554,7 +555,7 @@ function FeatureView({ id, f }: { id: string; f: BootFeature }) {
             <div className="nmt-item-row">
               <Badge tone={featureTone(it.state)}>{featureText(it.state)}</Badge>
               <span>{it.title}</span>
-              {it.detail && <span className="nmt-small nmt-wrap">{it.detail}</span>}
+              {it.detail && <span className="nmt-small nmt-wrap">{faDigits(it.detail)}</span>}
               {it.tries > 0 && it.state === "failed" && <span className="nmt-small">تلاشِ {fa(it.tries)}</span>}
             </div>
             {it.state === "installing" && (
@@ -700,7 +701,7 @@ function CatalogCard({ items }: { items: CatalogItem[] }) {
           <span>{fa(items.length)} آزمون — برای دیدنِ فهرست بزنید</span>
         </summary>
         <p className="nmt-small">
-          هر ویژگیِ برنامه (ویرایشِ عکس و ویدیو، تدوینِ خودکار، چندزاویه، استودیوی موشن، تامنیل‌ساز، روندهای اینستاگرام، سه‌بعدی، محتوای چغر …) یک کارِ واقعیِ کوچک دارد که
+          هر ویژگیِ برنامه (ویرایشِ عکس و ویدیو، تدوینِ خودکار، چندزاویه، استودیوی موشن، تامنیل‌ساز، روندهای اینستاگرام، سه‌بعدی، محتوای فروشگاه …) یک کارِ واقعیِ کوچک دارد که
           پس از هر نسخهٔ تازه و هر شب روی خودِ سرور اجرا می‌شود؛ نتیجه بالاتر، در «نتیجهٔ آزمون»، می‌آید.
         </p>
         {groups.map(({ g, rows }) => (
@@ -759,7 +760,7 @@ function SettingsCard({ s, busy, onSave }: { s: AutoSettings; busy: boolean; onS
           {toggle("auto_update", "به‌روزرسانیِ خودکارِ برنامهٔ سرورهای پردازش: وقتی نسخهٔ تازه روی سایت هست و سرور بی‌کار است، سایت خودش «به‌روزرسانی» را می‌فرستد.")}
           {toggle("auto_selftest", "آزمونِ کامل پس از هر نسخهٔ تازهٔ برنامه.")}
           {toggle("nightly_selftest", "آزمونِ کاملِ شبانه.")}
-          {toggle("requeue_after_pass", "پس از قبول شدنِ یک قابلیت، کارهای قبلاً ناموفق/لغوشده‌ای که به‌خاطرِ سرور بوده‌اند (مثلاً صداهای MOSS ِ چغر) دوباره در صف بروند.")}
+          {toggle("requeue_after_pass", "پس از قبول شدنِ یک قابلیت، کارهای قبلاً ناموفق/لغوشده‌ای که به‌خاطرِ سرور بوده‌اند (مثلاً صداهای MOSS فروشگاه) دوباره در صف بروند.")}
           <div className="nmt-set-row">
             <span>ساعتِ آزمونِ شبانه (وقتِ تهران):</span>
             <Input className="nmt-time" value={time} maxLength={5} onChange={(e) => setTime(e.target.value)} placeholder="03:30" />

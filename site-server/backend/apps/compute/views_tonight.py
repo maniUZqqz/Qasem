@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
-"""پیشرفتِ روشن‌شدنِ سرورِ پردازش (نامِ قدیمی: «امشب»؛ مسیرهای /progress/ و /tonight/ یکی‌اند) + «درخواست‌های هوش مصنوعیِ صف‌دار».
+"""پیشرفتِ روشن‌شدنِ سرورِ پردازش (مسیرِ اصلی `/startup/`؛ نامِ قدیمیِ «امشب» یعنی `/tonight/` فقط نامِ دیگرِ همان است) + «درخواست‌های هوش مصنوعیِ صف‌دار».
 
-    GET  /api/v1/compute/tonight/?node=            گزارشِ زنده (tonight.py)؛ فقط کارکنان
-    POST /api/v1/compute/tonight/retry/            {what: update|bootstrap|selftest|requeue|kick, node?}
+    GET  /api/v1/compute/startup/?node=            گزارشِ زنده (tonight.py): همهٔ سرورهای فعال در `nodes`، و گزارشِ همان که خواسته شد (بی‌انتخاب: روشن‌ترین)؛ فقط کارکنان
+    POST /api/v1/compute/startup/retry/            {what: update|bootstrap|selftest|requeue|kick, node?}
+    (نامِ قدیمیِ همین دو: /compute/tonight/ و /compute/tonight/retry/؛ اسکریپت‌های استقرار و شبیه‌سازیِ گره هنوز آن‌ها را صدا می‌زنند)
     GET  /api/v1/compute/deferred/<uid>/           وضعیت/نتیجهٔ یک درخواستِ صف‌دار (صاحبِ فروشگاه یا کارمند)
     POST /api/v1/compute/deferred/<uid>/cancel/    لغو
 """

@@ -20,7 +20,7 @@ class ChagherAudioSelfTest(TestCase):
     def setUp(self):
         """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.user = get_user_model().objects.create_user("owner-ca", password="x")
-        self.store = Store.objects.create(id=34, owner=self.user, name="chagher-test")
+        self.store = Store.objects.create(id=34, owner=self.user, name="chagher-test", brand_pack="chagher")
         self.node = ComputeNode.objects.create(name="GPU-ca", last_seen=timezone.now(), capabilities={"agent": "2.18"})
         load_all()
 

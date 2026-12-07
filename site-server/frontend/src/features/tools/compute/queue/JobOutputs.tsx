@@ -38,9 +38,10 @@ function apiPath(url: string): string {
  */
 function humanSize(n?: number | null): string {
   if (!n || n <= 0) return "";
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
-  return `${(n / 1024 / 1024).toFixed(1)} MB`;
+  const faNum = (v: string) => v.replace(/[0-9]/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]).replace(".", "٫");       // رقم و ممیزِ فارسی (۱۴۰۵/۰۹/۱۶)
+  if (n < 1024) return `${faNum(String(n))} بایت`;
+  if (n < 1024 * 1024) return `${faNum((n / 1024).toFixed(0))} کیلوبایت`;
+  return `${faNum((n / 1024 / 1024).toFixed(1))} مگابایت`;
 }
 
 /** JSON ِ Ollama ⇒ متنِ جواب؛ JSON ِ دیگر ⇒ مرتب؛ بقیه همان‌طور */
@@ -166,7 +167,7 @@ export default function JobOutputs({ outputs }: { outputs: QueueOutput[] }) {
   return (
     <div>
       <div className="nmq-detail-head">
-        <b>خروجی ({outputs.length})</b>
+        <b>خروجی ({outputs.length.toLocaleString("fa-IR")})</b>
       </div>
       <div className="nmq-outs">
         {outputs.map((o) => (

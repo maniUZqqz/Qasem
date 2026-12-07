@@ -20,7 +20,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.stores import access
+from apps.stores import access, brand_packs
 
 from . import ai as ai_mod, bridges, brand, catalog_pages as cp, deck_doc, deck_slides as ds, exports, fonts, scene, services, ui_doc, ui_frames as uf
 from .models import DesignComment, DesignDoc, DesignExport
@@ -131,6 +131,8 @@ class OverviewView(APIView):
         table = uf.style_table()
         return Response({
             "store": {"id": store.pk, "name": store.name, "has_logo": bool(store.logo and store.logo.name)},
+            # «نمونهٔ آمادهٔ ویژه» فقط برای فروشگاهِ دارای بستهٔ برند (تنظیمِ ذخیره‌شده)؛ بی‌بسته ⇒ null و دکمهٔ عادیِ «نمونهٔ آماده»
+            "sample": brand_packs.design_sample_info(store),
             "docs": docs, "products": _product_rows(store),
             "fonts": fonts.catalogue(), "looks": brand.look_themes(),
             "ui": {"styles": [{"key": k, "label": v["label"], "en": v["en"], "mood": v["mood"], "desc": v["desc"], "colors": v["theme"]["colors"], "radius": v["theme"].get("radius")} for k, v in table.items()],

@@ -13,7 +13,7 @@ import { Alert, Badge, Button, Field, Input, Select, Table, fa } from "../../../
 import { g, problem, useGet } from "../../api";
 import { fieldErrorsOf, asList, useAction } from "../../outreach/api";
 import { CHANNELS, isManualChannel, MODE_LABEL, REASON_TEXT } from "../../outreach/labels";
-import type { AddLeadsResult, Campaign, CampaignChannel, CampaignMode, Template } from "../../outreach/types";
+import type { AddLeadsResult, Campaign, CampaignChannel, CampaignMode, ProductInfo, ProductKey, Template } from "../../outreach/types";
 import type { LeadRow, Paged } from "../../types";
 import Modal from "../Modal";
 import LeadPicker from "./LeadPicker";
@@ -39,7 +39,12 @@ export default function NewCampaignDialog({ open, onClose, initialLeadIds }: { o
   const [templateId, setTemplateId] = useState("");
   const [channel, setChannel] = useState<CampaignChannel>("contact_form");
   const [mode, setMode] = useState<CampaignMode>("auto");
-  const [product, setProduct] = useState<"nm" | "chagher">("nm");
+  // محصول‌ها (و نکتهٔ هر کدام) از سرور می‌آید؛ تا نرسیده یا اگر نیامد، فقط «محصولِ پیش‌فرض» انتخاب می‌شود
+  const productsData = useGet<{ products: ProductInfo[] }>("/knowledge/products/");
+  const productList = productsData.data?.products ?? [];
+  const [pickedProduct, setPickedProduct] = useState<ProductKey>("");
+  const product: ProductKey = pickedProduct || productList[0]?.key || "";           // خالی ⇒ محصولِ پیش‌فرضِ سرور
+  const currentProduct = productList.find((p) => p.key === product);
   // a template written for another channel is not offered; "auto" campaigns take any (the channel's own default is used per lead)
   const templates = useMemo(
     () => allTemplates.filter((t) => channel === "auto" || !t.channel || t.channel === "any" || t.channel === channel),
@@ -96,7 +101,7 @@ export default function NewCampaignDialog({ open, onClose, initialLeadIds }: { o
    */
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const campaign = await action.run(() => g.post<Campaign>("/outreach/campaigns/", { name: name.trim(), template_id: Number(templateId), mode, channel, product }));
+    const campaign = await action.run(() => g.post<Campaign>("/outreach/campaigns/", { name: name.trim(), template_id: Number(templateId), mode, channel, ...(product ? { product } : {}) }));
     if (!campaign) return;
     if (allIds.length === 0) {
       setResult({ campaign });
@@ -205,10 +210,10 @@ export default function NewCampaignDialog({ open, onClose, initialLeadIds }: { o
           {errors.name && <span className="mt-1 block text-xs" style={{ color: "var(--bad)" }}>{errors.name}</span>}
         </Field>
 
-        <Field label="کدام محصول را معرفی می‌کند؟" hint={product === "chagher" ? "نویسندهٔ هوشمند فقط دانشِ چغر را می‌بیند؛ امضای پیام (نام و شرکتِ فرستنده) از «تنظیمات» می‌آید." : "نویسندهٔ هوشمند فقط دانشِ همین محصول را می‌بیند."}>
-          <Select value={product} onChange={(e) => setProduct(e.target.value as "nm" | "chagher")} data-testid="campaign-product">
-            <option value="nm">NMarketing (آپ‌مارکت)</option>
-            <option value="chagher">چغر (برای مربی‌ها و باشگاه‌ها)</option>
+        <Field label="کدام محصول را معرفی می‌کند؟" hint={currentProduct?.writer_hint || "نویسندهٔ هوشمند فقط دانشِ همین محصول را می‌بیند."}>
+          <Select value={product} onChange={(e) => setPickedProduct(e.target.value)} data-testid="campaign-product">
+            {productList.length === 0 ? <option value="">محصولِ پیش‌فرض</option> : null}
+            {productList.map((p) => <option key={p.key} value={p.key}>{p.option || p.label}</option>)}
           </Select>
         </Field>
 

@@ -55,7 +55,7 @@ class Command(BaseCommand):
         logo = None if o["no_logo"] else services.store_logo(store)
         role = B.ROLES[o["role"]]
         spec = B.spec_from_brand(o["role"], colours, f"{role['fa']} {store.name}", logo=logo is not None)
-        text = " ".join(str(o["text"] or "").split()) or copy_guard.suggested_lines(store.name)[0]["text"]
+        text = " ".join(str(o["text"] or "").split()) or copy_guard.suggested_lines(store)[0]["text"]
         found = [f for f in copy_guard.check_text(text) if f["code"] in copy_guard.BLOCKING]
         if found:
             raise CommandError(copy_guard.message_fa(found))

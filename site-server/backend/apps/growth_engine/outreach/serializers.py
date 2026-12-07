@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
+from apps.growth_engine.knowledge import products
+
 from .models import AUTO, CAMPAIGN_CHANNEL_CHOICES, TEMPLATE_CHANNEL_CHOICES, Campaign, Channel, ItemStatus, MessageTemplate, OutreachItem, OutreachJob, SendAttempt
 
 
@@ -180,7 +182,7 @@ class CampaignCreateSerializer(serializers.Serializer):
     template_id = serializers.IntegerField(min_value=1)
     mode = serializers.ChoiceField(choices=Campaign.Mode.choices, default=Campaign.Mode.AUTO)
     channel = serializers.ChoiceField(choices=[c[0] for c in CAMPAIGN_CHANNEL_CHOICES], default=Channel.CONTACT_FORM)
-    product = serializers.ChoiceField(choices=["nm", "chagher"], default="nm", required=False)
+    product = serializers.ChoiceField(choices=products.keys(), default=products.DEFAULT, required=False)
     lead_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), required=False, max_length=5000)
     force = serializers.BooleanField(required=False)
 

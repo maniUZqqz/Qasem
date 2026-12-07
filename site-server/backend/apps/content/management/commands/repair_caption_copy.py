@@ -182,14 +182,14 @@ class Command(BaseCommand):
         """تعریفِ آرگومان‌های خط فرمان.
         فراخوانی‌ها: parser.add_argument.
         """
-        parser.add_argument("--store", type=int, default=0, help="store id (default: the shop named «چغر»)")
+        parser.add_argument("--store", type=int, default=0, help="store id (default: the oldest shop with the «chagher» brand pack)")
         parser.add_argument("--check", action="store_true", help="list the changes without saving")
 
     def handle(self, *args, **opts):
         """اجرای فرمانِ مدیریتی (همان کارِ اصلیِ فرمان).
         اثر: نوشتن در دیتابیس؛ مدل‌ها: Caption، Store؛ فراخوانی‌ها: plan، caption.save.
         """
-        store = Store.objects.filter(pk=opts["store"]).first() if opts["store"] else Store.objects.filter(name="چغر").order_by("pk").first()
+        store = Store.objects.filter(pk=opts["store"]).first() if opts["store"] else Store.objects.filter(brand_pack="chagher").order_by("pk").first()
         if store is None:
             self.stdout.write("no such store - nothing to do")
             return

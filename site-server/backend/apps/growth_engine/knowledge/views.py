@@ -14,6 +14,7 @@ from apps.growth_engine.leads.api_utils import validation_response
 from apps.growth_engine.leads.services.editing import ValidationFailed
 from apps.growth_engine.outreach.models import OutreachItem
 
+from . import products
 from .models import GeneratedMessage, KnowledgeItem
 from .services import ai, kb, seed, versions
 from .tasks import enqueue
@@ -38,7 +39,7 @@ class KnowledgeInputSerializer(serializers.Serializer):
     note = serializers.CharField(required=False, allow_blank=True, max_length=2000)
     sort_order = serializers.IntegerField(required=False)
     is_active = serializers.BooleanField(required=False)
-    product = serializers.ChoiceField(choices=["nm", "chagher"], required=False)
+    product = serializers.ChoiceField(choices=products.keys(), required=False)
 
 
 class WriteSerializer(serializers.Serializer):
@@ -123,6 +124,19 @@ class KnowledgeResetView(GrowthView):
             return validation_response(exc)
 
 
+class ProductsView(GrowthView):
+    """GET - the products campaigns and knowledge can be about (key, label and the interface texts of each); the panel builds its pickers from this.
+
+    نمای API: فهرستِ محصول‌های قابلِ معرفی با متن‌های رابطِ هر کدام (فقط کارکنانِ جذب مشتری)؛ پنل انتخابگرهایش را از همین می‌سازد و هیچ محصولی را ثابت نمی‌داند.
+    """
+
+    def get(self, request):
+        """GET: فهرستِ محصول‌های قابلِ معرفی (کلید، برچسب و متن‌های رابط) — رابطِ کاربری هیچ محصولی را ثابت نمی‌داند."""
+        # مسیر: GET /api/v1/growth/knowledge/products/.
+        # ورودی: request؛ خروجی: Response({"products": [...]}).
+        return Response({"products": products.public()})
+
+
 class RestoreDefaultsView(GrowthView):
     """POST - put back the default knowledge items and default templates that were deleted (nothing edited is touched)."""
 
@@ -133,8 +147,8 @@ class RestoreDefaultsView(GrowthView):
         # ورودی: request؛ خروجی: Response(…).
         out = seed.restore_defaults()
         wants = (request.data.get("product") if hasattr(request.data, "get") else "") or request.query_params.get("product")
-        if wants == "chagher":
-            out = {k: out[k] + v for k, v in seed.seed_product("chagher").items()}
+        if wants in products.keys() and wants != products.DEFAULT:
+            out = {k: out[k] + v for k, v in seed.seed_product(wants).items()}
         return Response(out)
 
 

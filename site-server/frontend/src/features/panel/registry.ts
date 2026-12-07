@@ -11,7 +11,8 @@
 import type { IconName } from "../../components/Icon";
 
 /**
- * فهرستِ منوی پنل — تنها منبعِ حقیقت.
+ * فهرستِ منوی پنل — تنها منبعِ حقیقت. (ممیزیِ کاملِ منو، ۱۴۰۵/۰۹/۱۶: `docs/panel/MENU-AUDIT-fa.md` — برای هر کلید می‌گوید «برای همه»، «فقط کارکنان»،
+ * «جابه‌جا شد»، «حذف از منو (تکراری)» یا «زبانه»؛ آزمونِ `apps.panel.tests_menu_audit` هماهنگیِ آن جدول با همین فایل را می‌سنجد.)
  *
  * کلیدِ دسته‌ها و صفحه‌ها با `backend/apps/panel/registry.py` یکی است؛ سرور با
  * همین کلیدها می‌گوید کدام صفحه روشن است (`GET /panel/flags/`) و اینجا
@@ -140,7 +141,8 @@ export const PAGES: PanelPage[] = [
   { key: "inbox_broadcasts", section: "sales", label: "ارسال گروهی", icon: "send", to: (id) => `/stores/${id}/inbox/broadcasts`, menu: false },
   { key: "inbox_followups", section: "sales", label: "پیگیری‌ها", icon: "clock", to: (id) => `/stores/${id}/inbox/followups`, menu: false },
   { key: "inbox_dev", section: "sales", label: "توسعه‌دهندگان صندوق", icon: "key", to: (id) => `/stores/${id}/inbox/developers`, menu: false },
-  { key: "chat", section: "sales", label: "چت آزمایشی", icon: "chat", to: (id) => `/stores/${id}/chat` },
+  // «چت آزمایشی»: ابزارِ امتحانِ ایجنتِ فروش است، نه صفحهٔ کار؛ دکمهٔ «چت فروش (آزمایشی)» در سربرگِ فروشگاه و پیوندِ زیرِ «ایجنت فروش» به آن می‌رسانَد (منوی ۱۴۰۵/۰۹/۱۶)
+  { key: "chat", section: "sales", label: "چت آزمایشی", icon: "chat", to: (id) => `/stores/${id}/chat`, menu: false },
   { key: "outreach", section: "sales", label: "بازاریابی تلفنی", icon: "mic", to: (id) => `/stores/${id}/outreach` },
 
   // ----------------------------------------------------- تجارت خارجی
@@ -172,7 +174,8 @@ export const PAGES: PanelPage[] = [
   { key: "motion", section: "content", label: "استودیوی موشن", icon: "play", to: (id) => `/stores/${id}/motion` },
   { key: "photo_editor", section: "content", label: "ادیتور عکس", icon: "image", to: (id) => `/stores/${id}/photo-editor` },
   { key: "thumbnail_maker", section: "content", label: "تامنیل‌ساز", icon: "image", to: (id) => `/stores/${id}/thumbnails` },
-  { key: "mascot", section: "content", label: "ماسکوتِ قدیمی (آدمک‌چوبی)", icon: "users", to: (id) => `/stores/${id}/mascot` },
+  // ماسکوتِ قدیمی جایش را به بخشِ «شخصیتِ برند» داده؛ صفحه می‌ماند و از «شخصیتِ برند ⇐ نمای کلی» (پیوندِ پایینِ صفحه) باز می‌شود (منوی ۱۴۰۵/۰۹/۱۶)
+  { key: "mascot", section: "content", label: "ماسکوتِ قدیمی (آدمک‌چوبی)", icon: "users", to: (id) => `/stores/${id}/mascot`, menu: false },
   { key: "multiangle", section: "content", label: "چندزاویه", icon: "camera", to: (id) => `/stores/${id}/multiangle` },
   { key: "guided_shoot", section: "content", label: "فیلم‌برداریِ هدایت‌شده", icon: "camera", to: (id) => `/stores/${id}/shoot` },
   { key: "piece_regen", section: "content", label: "بازسازیِ یک تکه", icon: "refresh", to: (id) => `/stores/${id}/regen` },
@@ -242,10 +245,11 @@ export const PAGES: PanelPage[] = [
   { key: "compute", section: "tools", label: "سرورهای پردازش", icon: "cpu", to: "/tools/compute", end: true, staffOnly: true },
   // «برنامهٔ زمانیِ پردازش» (کارهای سنگین کِی اجرا شوند + پیشرفتِ روشن‌شدنِ سرور): زبانهٔ بخشِ پردازش، نه گزینهٔ جدایِ منو (جایگزینِ صفحهٔ یک‌شبهٔ «امشب»)
   { key: "compute_schedule", section: "tools", label: "برنامهٔ زمانیِ پردازش", icon: "clock", to: "/tools/compute/schedule", end: true, staffOnly: true, menu: false },
-  { key: "compute_queue", section: "tools", label: "صفِ پردازش", icon: "clock", to: "/tools/compute/queue", end: true, staffOnly: true },
-  { key: "compute_selftest", section: "tools", label: "آزمونِ خودکارِ سرورِ پردازش", icon: "check", to: "/tools/compute/selftest", end: true, staffOnly: true },
-  { key: "compute_report", section: "tools", label: "گزارشِ سرورهای پردازش", icon: "chart", to: "/tools/compute/report", end: true, staffOnly: true },
-  { key: "compute_models", section: "tools", label: "دانلودِ مدل‌ها", icon: "download", to: "/tools/models", end: true, staffOnly: true },
+  // صف، آزمون، گزارش و دانلودِ مدل‌ها هم زبانهٔ همان بخش‌اند (نوارِ زبانهٔ «سرورهای پردازش» بالای هر پنج صفحه): فقط یک گزینه در منو می‌ماند (منوی ۱۴۰۵/۰۹/۱۶)
+  { key: "compute_queue", section: "tools", label: "صفِ پردازش", icon: "clock", to: "/tools/compute/queue", end: true, staffOnly: true, menu: false },
+  { key: "compute_selftest", section: "tools", label: "آزمونِ خودکارِ سرورِ پردازش", icon: "check", to: "/tools/compute/selftest", end: true, staffOnly: true, menu: false },
+  { key: "compute_report", section: "tools", label: "گزارشِ سرورهای پردازش", icon: "chart", to: "/tools/compute/report", end: true, staffOnly: true, menu: false },
+  { key: "compute_models", section: "tools", label: "دانلودِ مدل‌ها", icon: "download", to: "/tools/models", end: true, staffOnly: true, menu: false },
   { key: "egress", section: "tools", label: "پراکسی و VPN", icon: "shield", to: "/tools/egress", end: true, staffOnly: true },
   { key: "mobile", section: "tools", label: "دستگاه‌های موبایل", icon: "link", to: "/tools/mobile", end: true, staffOnly: true },
   { key: "domain_ssl", section: "tools", label: "دامنه و SSL", icon: "shield", to: "/tools/domain", end: true, staffOnly: true },

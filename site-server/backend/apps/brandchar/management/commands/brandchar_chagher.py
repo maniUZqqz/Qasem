@@ -1,7 +1,8 @@
 """پیش‌نویسِ شخصیتِ «چغر»: شخصیتِ گفتار فقط از ``docs/chagher/brand-facts-fa.md`` + یک شخصیتِ مربی با رنگ‌های برندِ چغر؛ و برگهٔ تماسِ همهٔ سبک‌ها × ژست‌ها برای دیدنِ با چشم.
 
-    python manage.py brandchar_chagher --store 34 --out /tmp/chagher            # فقط می‌سازد و می‌نویسد؛ چیزی در دیتابیس نمی‌ماند
-    python manage.py brandchar_chagher --store 34 --apply                       # پیش‌نویسِ گفتار را ذخیره و یک شخصیتِ مربی می‌سازد (قفل نمی‌کند)
+    python manage.py brandchar_chagher --out /tmp/chagher                       # فقط می‌سازد و می‌نویسد؛ چیزی در دیتابیس نمی‌ماند
+    python manage.py brandchar_chagher --apply                                  # پیش‌نویسِ گفتار را ذخیره و یک شخصیتِ مربی می‌سازد (قفل نمی‌کند)
+    (فروشگاه: پیش‌فرض قدیمی‌ترین فروشگاهِ دارای «بستهٔ برندِ chagher» در ادمین؛ یا --store <شناسه>)
 
 هیچ‌چیز منتشر نمی‌شود؛ ``--apply`` فقط پیش‌نویس می‌سازد و مالک در پنل ویرایش و تأیید می‌کند.
 """
@@ -37,7 +38,7 @@ class Command(BaseCommand):
         """تعریفِ آرگومان‌های خط فرمان.
         فراخوانی‌ها: parser.add_argument.
         """
-        parser.add_argument("--store", type=int, default=34)
+        parser.add_argument("--store", type=int, default=0, help="شناسهٔ فروشگاه (پیش‌فرض: قدیمی‌ترین فروشگاهِ دارای «بستهٔ برندِ chagher»)")
         parser.add_argument("--out", default="")
         parser.add_argument("--apply", action="store_true")
 
@@ -47,9 +48,9 @@ class Command(BaseCommand):
         فراخوانی‌ها: P.draft، S.store_logo، CommandError، os.makedirs، S.brand_colours،
         S.new_doc.
         """
-        store = Store.objects.filter(pk=o["store"]).first()
+        store = Store.objects.filter(pk=o["store"]).first() if o["store"] else Store.objects.filter(brand_pack="chagher").order_by("pk").first()
         if store is None:
-            raise CommandError(f"فروشگاه {o['store']} نیست")
+            raise CommandError(f"فروشگاه {o['store'] or '(بستهٔ برندِ chagher)'} نیست")
         out = o["out"]
         if out:
             os.makedirs(out, exist_ok=True)

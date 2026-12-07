@@ -634,7 +634,7 @@ export default function MascotPage() {
               <div className="mc-fields">
                 <label className="dz-field wide">
                   <span>حبابِ گفتار (اختیاری)</span>
-                  <Input value={bubbleText} maxLength={ov.limits.max_text} onChange={(e) => setBubbleText(e.target.value)} placeholder="مثلاً: با چغر، *چغر‌تر* شو" />
+                  <Input value={bubbleText} maxLength={ov.limits.max_text} onChange={(e) => setBubbleText(e.target.value)} placeholder="مثلاً: با ما، *بهتر* شو" />
                 </label>
                 <label className="dz-field">
                   <span>نوعِ حباب</span>

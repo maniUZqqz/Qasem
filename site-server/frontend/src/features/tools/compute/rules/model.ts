@@ -170,10 +170,10 @@ export function stateText(state: DecisionState): string {
 
 /** این قاعده از کجا آمده؟ (برای زیرنویسِ کارت) */
 export function sourceText(rule: RuleJson, scopeStoreId: number | null): string {
-  if (rule.source === "store") return "بازنویسیِ همین فروشگاه";
-  if (rule.source === "default") return scopeStoreId ? "پیش‌فرضِ همهٔ فروشگاه‌ها (برای این فروشگاه جدا تنظیم نشده)" : "پیش‌فرضِ همهٔ فروشگاه‌ها";
-  if (rule.source === "legacy") return "از تنظیمِ قدیمیِ «زمانِ دانلودها»";
-  return "پیش‌فرضِ داخلی";
+  if (rule.source === "store") return "تنظیمِ مخصوصِ همین فروشگاه";
+  if (rule.source === "default") return scopeStoreId ? "همان تنظیمِ مشترکِ همهٔ فروشگاه‌ها (برای این فروشگاه جدا تنظیم نشده)" : "تنظیمِ مشترکِ همهٔ فروشگاه‌ها";
+  if (rule.source === "legacy") return "همان زمانی که پیش‌تر برای دانلودها گذاشته بودید";
+  return "تنظیمِ آماده (هنوز چیزی ذخیره نکرده‌اید)";
 }
 
 /** دکمهٔ «برگرداندن به پیش‌فرض» معنی دارد؟ (فروشگاه: فقط وقتی بازنویسی دارد؛ سراسری: وقتی ردیفِ ذخیره‌شده دارد) */

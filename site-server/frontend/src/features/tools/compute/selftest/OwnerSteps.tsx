@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { api, errorMessage } from "../../../../api/client";
 import { Badge, Button, Card, ErrorBox, Spinner, fa } from "../../../../components/ui";
+import { faDigits } from "../faDigits";
 
 type Step = {
   key: string;
@@ -89,15 +90,15 @@ export default function OwnerSteps() {
               <div key={s.key} className="nmt-test" data-step={s.key} data-state={s.state}>
                 <div className="nmt-test-row">
                   <Badge tone={TONE[s.state]}>{TEXT[s.state]}</Badge>
-                  <b className="nmt-wrap">{s.title}</b>
+                  <b className="nmt-wrap">{faDigits(s.title)}</b>
                   {s.markable && (
                     <Button size="sm" variant="secondary" disabled={busy !== null} onClick={() => void mark(s.key, !s.marked)}>
                       {busy === s.key ? "…" : s.marked ? "برگرداندنِ تیک" : "انجام شد"}
                     </Button>
                   )}
                 </div>
-                <p className="nmt-small nmt-wrap">{s.detail}</p>
-                {s.state !== "ok" && <p className="nmt-small nmt-wrap"><b>چه کنید: </b>{s.how}</p>}
+                <p className="nmt-small nmt-wrap">{faDigits(s.detail)}</p>
+                {s.state !== "ok" && <p className="nmt-small nmt-wrap"><b>چه کنید: </b>{faDigits(s.how)}</p>}
               </div>
             ))}
           </div>

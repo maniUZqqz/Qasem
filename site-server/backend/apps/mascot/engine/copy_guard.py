@@ -60,9 +60,9 @@ def message_fa(found: list[dict]) -> str:
 #: جمله‌های عمومیِ بی‌ادعا (برای هر فروشگاه)
 GENERIC_LINES = ("سلام!", "این را ببین", "نکتهٔ امروز", "یادت نره", "یک قدمِ کوچک، یک شروعِ خوب", "امتحانش کن", "سؤالی داری؟ بپرس", "بریم؟", "آماده‌ای؟", "قدمِ بعدی چیه؟")
 
-#: واقعیت‌های تأییدشدهٔ برند؛ کلید = بخشی از نامِ فروشگاه. هر ردیف: (جمله، منبع). منبع: docs/chagher/brand-facts-fa.md
+#: واقعیت‌های تأییدشدهٔ برند؛ کلید = «کلیدِ بستهٔ برند» (``Store.brand_pack``، نه نامِ فروشگاه). هر ردیف: (جمله، منبع). منبع: docs/chagher/brand-facts-fa.md
 VERIFIED_LINES: dict[str, list[tuple[str, str]]] = {
-    "چغر": [
+    "chagher": [
         ("با چغر چغر تر شو", "brand-facts-fa.md §۱ (شعار)"),
         ("پیش‌نویسِ برنامه در کمتر از یک دقیقه", "brand-facts-fa.md §۲ و §۴"),
         ("دستیارِ هوش مصنوعیِ مربی‌ها", "brand-facts-fa.md §۱"),
@@ -71,12 +71,15 @@ VERIFIED_LINES: dict[str, list[tuple[str, str]]] = {
 }
 
 
-def suggested_lines(store_name: str = "") -> list[dict]:
-    """[{text، source}]: اول جمله‌های تأییدشدهٔ برند (اگر هست)، بعد جمله‌های عمومی. همه از ``check_text`` تمیز درمی‌آیند."""
-    name = (store_name or "").strip()
+def suggested_lines(store=None) -> list[dict]:
+    """[{text، source}]: اول جمله‌های تأییدشدهٔ برند (اگر فروشگاه «بستهٔ برند» دارد)، بعد جمله‌های عمومی. همه از ``check_text`` تمیز درمی‌آیند.
+
+    ورودی: store (شیءِ Store یا هر چیزی با صفتِ brand_pack؛ None یا فروشگاهِ بی‌بسته ⇒ فقط جمله‌های عمومی)؛ خروجی: list[dict].
+    """
+    from apps.stores import brand_packs
+
     out: list[dict] = []
-    for key, rows in VERIFIED_LINES.items():
-        if key and key in name:
-            out += [{"text": t, "source": src} for t, src in rows]
+    for t, src in VERIFIED_LINES.get(brand_packs.pack_key(store), []):
+        out.append({"text": t, "source": src})
     out += [{"text": t, "source": "generic"} for t in GENERIC_LINES]
     return [r for r in out if not check_text(r["text"])]

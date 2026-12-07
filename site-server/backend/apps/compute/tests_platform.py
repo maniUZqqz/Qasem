@@ -1403,7 +1403,7 @@ class SiteContentSelfTests(_Base):
         from apps.stores.models import Store
 
         self.user = get_user_model().objects.create_user("owner-c", password="x")
-        self.store = Store.objects.create(id=34, owner=self.user, name="chagher-test")
+        self.store = Store.objects.create(id=34, owner=self.user, name="chagher-test", brand_pack="chagher")
         load_all()
 
     def verdict(self, started_ago_s=0):

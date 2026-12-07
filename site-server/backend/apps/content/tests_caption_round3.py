@@ -17,6 +17,10 @@ from rest_framework.test import APIClient
 from apps.products.models import Product
 from apps.stores.models import Store
 
+from types import SimpleNamespace
+
+from apps.stores import brand_packs
+
 from . import caption_guard
 from .management.commands import repair_caption_copy as repair
 from .models import Caption
@@ -32,11 +36,15 @@ class _Cap:
         self.cta, self.hashtags = cta, tags or []
 
 
-def codes(cap, banned=None, hooks=None):
-    """کدهای هشدارِ کپشن را با هشتگ‌های ممنوع برمی‌گرداند.
-    ورودی: cap، banned = None، hooks = None؛ خروجی: list.
+def codes(cap, banned=None, hooks=None, brand=None):
+    """کدهای هشدارِ کپشن را با هشتگ‌های ممنوع (و «بستهٔ برند»ِ فروشگاه، برای شعار) برمی‌گرداند.
+    ورودی: cap، banned = None، hooks = None، brand = None؛ خروجی: list.
     """
-    return [w["code"] for w in caption_guard.check(cap, banned, hooks)]
+    return [w["code"] for w in caption_guard.check(cap, banned, hooks, brand)]
+
+
+#: بستهٔ برندِ نمونه (شعار و شکلِ غلطش) — همان که فروشگاهِ دارای brand_pack="chagher" می‌دهد
+CHAGHER_PACK = brand_packs.pack_info(SimpleNamespace(brand_pack="chagher"))
 
 
 class NewRuleTests(SimpleTestCase):
@@ -74,9 +82,12 @@ class NewRuleTests(SimpleTestCase):
 
     def test_the_glued_slogan_is_flagged_the_owners_slogan_is_not(self):
         """آزمون: شعارِ چسبیده علامت می‌خورد ولی شعارِ مالک نه."""
-        self.assertIn("slogan_spelling", codes(_Cap(cta="با چغر، چغرتر شو")))
-        self.assertIn("slogan_spelling", codes(_Cap(long="با چغر چغر‌تر شو")))                  # half-space inside is the same word
-        self.assertNotIn("slogan_spelling", codes(_Cap(cta="با چغر چغر تر شو")))
+        self.assertIn("slogan_spelling", codes(_Cap(cta="با چغر، چغرتر شو"), brand=CHAGHER_PACK))
+        self.assertIn("slogan_spelling", codes(_Cap(long="با چغر چغر‌تر شو"), brand=CHAGHER_PACK))                  # half-space inside is the same word
+        self.assertNotIn("slogan_spelling", codes(_Cap(cta="با چغر چغر تر شو"), brand=CHAGHER_PACK))
+        # فروشگاهِ بدونِ «بستهٔ برند» شعارِ ثبت‌شده‌ای ندارد؛ هشدارِ شعار هرگز از نامِ فروشگاه یا از کدِ ثابت نمی‌آید
+        self.assertNotIn("slogan_spelling", codes(_Cap(cta="با چغر، چغرتر شو")))
+        self.assertNotIn("slogan_spelling", codes(_Cap(cta="با چغر، چغرتر شو"), brand={}))
 
     def test_a_spoken_and_a_written_register_in_one_text_is_flagged(self):
         """آزمون: دو لحنِ گفتاری و نوشتاری در یک متن علامت می‌خورد."""

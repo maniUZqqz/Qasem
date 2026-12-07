@@ -19,6 +19,10 @@ class Store(TimeStampedModel):
     #: نامِ فارسیِ برند برای متنِ فارسی (کپشن، هشتگ، امضا، کاتالوگ، ارائه، پوستر)؛ خالی ⇒ ``apps.stores.brand.display_name`` از لایهٔ تلفظ یا خودِ نام می‌خواند
     brand_name_fa = models.CharField("نامِ فارسیِ برند", max_length=200, blank=True, default="",
                                      help_text="مثلاً «اباوان» برای فروشگاهی که در سایت فقط ABAone لاتین دارد؛ در متن‌های فارسی و هشتگ‌ها همین می‌آید.")
+    #: «بستهٔ برند» (۱۴۰۵/۰۹/۱۶): واقعیت‌های تأییدشده و نمونه‌های آمادهٔ یک فروشگاهِ مشخص که در کد می‌ماند ولی با این تنظیم انتخاب می‌شود، نه با نامِ فروشگاه
+    #: (کلیدها: ``apps.stores.brand_packs.PACKS``؛ خالی = بدونِ بسته). فقط کارکنان در ادمین عوضش می‌کنند؛ API فروشگاه آن را نمی‌دهد و نمی‌گیرد.
+    brand_pack = models.CharField("بستهٔ برند", max_length=40, blank=True, default="",
+                                  help_text="کلیدِ بستهٔ آمادهٔ برند (مثلاً chagher)؛ خالی = هیچ. فقط کارکنان.")
     slug = models.SlugField(max_length=220, unique=True, allow_unicode=True, blank=True)
     business_type = models.CharField(max_length=100, blank=True)
     description = models.TextField(blank=True)

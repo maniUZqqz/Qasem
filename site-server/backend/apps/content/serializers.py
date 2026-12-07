@@ -96,6 +96,11 @@ class CaptionSerializer(serializers.ModelSerializer):
         cache = self.context.setdefault("_banned_by_store", {})
         if obj.store_id not in cache:
             cache[obj.store_id] = caption_guard.banned_for(obj.store)
+        brands = self.context.setdefault("_brand_by_store", {})
+        if obj.store_id not in brands:                        # بستهٔ برندِ فروشگاه (شعارِ تأییدشده) یک‌بار برای هر فروشگاه خوانده می‌شود
+            from apps.stores import brand_packs
+
+            brands[obj.store_id] = brand_packs.pack_info(obj.store)
         hooks = self.context.setdefault("_hooks_by_product", {})
         if obj.product_id not in hooks:                       # one query per product per request: the same opening line used by several drafts
             from collections import Counter
@@ -103,7 +108,7 @@ class CaptionSerializer(serializers.ModelSerializer):
             hooks[obj.product_id] = Counter(
                 caption_guard.hook_key(t) for t in Caption.objects.filter(product_id=obj.product_id).values_list("short_text", flat=True)
             )
-        return caption_guard.check(obj, cache[obj.store_id], hooks[obj.product_id])
+        return caption_guard.check(obj, cache[obj.store_id], hooks[obj.product_id], brands[obj.store_id])
 
     def get_about_image_url(self, obj):
         """نشانیِ تصویرِ محصولی که کپشن دربارهٔ آن است؛ بدونِ تصویر ⇒ None.

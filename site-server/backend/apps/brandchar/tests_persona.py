@@ -96,7 +96,7 @@ class FactsTests(SimpleTestCase):
 
     def test_chagher_draft_is_clean_and_uses_the_brand_colours(self):
         """آزمون: پیش‌نویسِ چغر تمیز است و رنگ‌های برند را به‌کار می‌برد."""
-        store = SimpleNamespace(name="چغر", business_type="", description="", target_audience="")
+        store = SimpleNamespace(name="چغر", brand_pack="chagher", business_type="", description="", target_audience="")
         out = P.draft(store)
         self.assertEqual(out["origin"], "facts")
         p = out["persona"]
@@ -135,7 +135,7 @@ class WizardTests(TestCase):
     def setUp(self):
         """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.owner = User.objects.create_user("bc-owner", password="x")
-        self.store = Store.objects.create(owner=self.owner, name="چغر", business_type="ورزش")
+        self.store = Store.objects.create(owner=self.owner, name="چغر", brand_pack="chagher", business_type="ورزش")
 
     def test_ai_is_off_in_tests_and_the_rule_draft_comes_with_a_persian_reason(self):
         """آزمون: هوش‌مصنوعی در آزمون خاموش است و پیش‌نویسِ قاعده‌ای با دلیلِ فارسی می‌آید."""
@@ -198,7 +198,7 @@ class StoreTests(TestCase):
     def setUp(self):
         """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.owner = User.objects.create_user("bc-owner2", password="x")
-        self.store = Store.objects.create(owner=self.owner, name="چغر")
+        self.store = Store.objects.create(owner=self.owner, name="چغر", brand_pack="chagher")
 
     def test_save_lock_version_restore(self):
         """آزمون: ذخیره، قفل، نسخه و بازگردانی."""
@@ -230,7 +230,7 @@ class InjectionBlockTests(TestCase):
     def setUp(self):
         """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.owner = User.objects.create_user("bc-owner3", password="x")
-        self.store = Store.objects.create(owner=self.owner, name="چغر")
+        self.store = Store.objects.create(owner=self.owner, name="چغر", brand_pack="chagher")
 
     def test_without_a_persona_the_prompt_is_untouched(self):
         """آزمون: بدونِ پرسونا پرامپت دست‌نخورده می‌ماند."""
@@ -295,7 +295,7 @@ class WiringTests(TestCase):
     def setUp(self):
         """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.owner = User.objects.create_user("bc-wire", password="x")
-        self.store = Store.objects.create(owner=self.owner, name="چغر")
+        self.store = Store.objects.create(owner=self.owner, name="چغر", brand_pack="chagher")
         persona_store.save(self.store, self.owner, P.CHAGHER)
 
     def test_every_registered_point_exists_and_calls_with_persona(self):

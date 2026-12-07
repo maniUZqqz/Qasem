@@ -943,7 +943,7 @@ export default function MotionStudioPage() {
               {mode === "ai" ? (
                 <Card>
                   <SectionTitle>ایده</SectionTitle>
-                  <Field label="ایده‌ات را به فارسی بنویس" hint="مثلاً: معرفیِ چغر برای مربی‌ها؛ سه مزیت و دعوت به ثبت‌نام. فقط چیزهایی که خودت بگویی در ویدیو می‌آید.">
+                  <Field label="ایده‌ات را به فارسی بنویس" hint="مثلاً: معرفیِ محصولِ شما برای مشتری‌ها؛ سه مزیت و دعوت به ثبت‌نام. فقط چیزهایی که خودت بگویی در ویدیو می‌آید.">
                     <TextArea rows={4} value={idea} onChange={(e) => setIdea(e.target.value)} placeholder="ایده یا متنِ خام…" />
                   </Field>
                   <div className="mt-3 flex flex-wrap items-center gap-3">

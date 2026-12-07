@@ -43,12 +43,13 @@ ABOUT = ("چغر دستیار هوش مصنوعیِ مربی‌هاست: برن�
 
 
 def is_chagher(store) -> bool:
-    """بررسیِ اینکه «chagher» (خروجی True/False)
+    """آیا این فروشگاه بستهٔ برندِ «chagher» را دارد؟ (از تنظیمِ ``Store.brand_pack``؛ دیگر نامِ فروشگاه خوانده نمی‌شود.)
 
-    ورودی: store؛ خروجی: bool.
-    فراخوانی‌شده از: فایل‌های دیگر: design_studio/services.py.
+    ورودی: store؛ خروجی: bool. فراخوانی‌شده از: design_studio/services.py (create_sample).
     """
-    return "چغر" in (store.name or "")
+    from apps.stores import brand_packs
+
+    return brand_packs.has_pack(store, "chagher")
 
 
 def _find(items: list[dict], needle: str) -> int | None:

@@ -7,6 +7,7 @@ from . import views
 
 urlpatterns = [
     path("knowledge/", views.KnowledgeListView.as_view(), name="growth-knowledge"),
+    path("knowledge/products/", views.ProductsView.as_view(), name="growth-knowledge-products"),
     path("knowledge/restore-defaults/", views.RestoreDefaultsView.as_view(), name="growth-knowledge-restore"),
     path("knowledge/writer-status/", views.WriterStatusView.as_view(), name="growth-writer-status"),
     path("knowledge/<int:pk>/", views.KnowledgeDetailView.as_view(), name="growth-knowledge-item"),

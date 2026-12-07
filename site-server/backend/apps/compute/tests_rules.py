@@ -122,6 +122,21 @@ class PureTests(SimpleTestCase):
         other = view("tonight", "voice", starts_at=start, ends_at=end, after="manual")
         self.assertEqual(rules.evaluate(other, late).mode, "now")
 
+    def test_tomorrow_night_just_after_midnight_does_not_say_today(self):
+        """آزمون: درست بعد از نیمه‌شب «فردا شب» دیگر «از امروز ۲۳:۰۰» نمی‌گوید؛ می‌گوید ساعتِ ۲۳:۰۰ همین امروز و علتش را؛ بعدازظهر همان جملهٔ «از فردا» می‌ماند."""
+        just_after = tehran(2026, 12, 6, 0, 30)
+        d = rules.evaluate(view("tomorrow_night"), just_after)
+        self.assertEqual((d.state, d.opens_at), ("waiting", tehran(2026, 12, 6, 23, 0)))
+        self.assertNotIn("از امروز", d.text)
+        self.assertIn("همین امروز", d.text)
+        self.assertIn("۲۳:۰۰", d.text)
+        self.assertIn("بعد از نیمه‌شب", d.text)
+        d = rules.evaluate(view("tomorrow_night"), self.AFTERNOON)
+        self.assertIn("از فردا ۲۳:۰۰", d.text)
+        self.assertNotIn("همین امروز", d.text)
+        d = rules.evaluate(view("tonight"), tehran(2026, 12, 6, 0, 30))                   # «امشب» بعد از نیمه‌شب همان شبِ در جریان است
+        self.assertEqual(d.state, "open")
+
     def test_tonight_without_a_stored_night_is_computed_on_the_fly(self):
         """آزمون: قاعدهٔ «امشب» بی‌شبِ ذخیره‌شده (ساخته‌شده با ORM) خودش شبِ نزدیک را حساب می‌کند."""
         d = rules.evaluate(view("tonight"), self.AFTERNOON)
@@ -554,6 +569,44 @@ class LegacyTests(Base):
         ComputeSettings.objects.update_or_create(pk=1, defaults={"download_mode": "now"})
         mig.workaround_to_manual(django_apps, None)
         self.assertEqual(ComputeSettings.get().download_mode, "now")
+
+
+    def test_the_workaround_window_is_reset_to_the_normal_night_window(self):
+        """آزمون: مایگریشن 0011: بازهٔ «04:00-04:01» (هر حالتی) ⇒ بازهٔ شبانهٔ عادیِ «02:00-07:00»؛ حالتِ «window» همان میان‌بُر بود ⇒ manual؛ هر تنظیمِ دیگر دست‌نخورده."""
+        mig = importlib.import_module("apps.compute.migrations.0011_reset_workaround_window")
+        self.assertEqual(mig.NORMAL_WINDOW, "02:00-07:00")
+        self.assertEqual(mig.NORMAL_WINDOW, schedule.DEFAULT_WINDOW)
+        self.assertEqual(mig.WORKAROUND_WINDOW, schedule.NEVER_WINDOW)
+        # حالتِ پس از مایگریشنِ ۰۰۱۰ (manual) ولی بازهٔ میان‌بُر هنوز مانده
+        ComputeSettings.objects.update_or_create(pk=1, defaults={"download_mode": "manual", "download_window": "04:00-04:01"})
+        mig.reset_workaround_window(django_apps, None)
+        self.assertEqual((ComputeSettings.get().download_mode, ComputeSettings.get().download_window), ("manual", "02:00-07:00"))
+        # هنوز «window» با همان بازه ⇒ معنای میان‌بُر («خودکار نشود») می‌ماند: manual
+        ComputeSettings.objects.update_or_create(pk=1, defaults={"download_mode": "window", "download_window": "04:00-04:01"})
+        mig.reset_workaround_window(django_apps, None)
+        self.assertEqual((ComputeSettings.get().download_mode, ComputeSettings.get().download_window), ("manual", "02:00-07:00"))
+        # حالتِ «now» با همان بازه: فقط بازه عوض می‌شود
+        ComputeSettings.objects.update_or_create(pk=1, defaults={"download_mode": "now", "download_window": "04:00-04:01"})
+        mig.reset_workaround_window(django_apps, None)
+        self.assertEqual((ComputeSettings.get().download_mode, ComputeSettings.get().download_window), ("now", "02:00-07:00"))
+        # بازهٔ واقعی و حالتِ دیگر دست نمی‌خورد
+        ComputeSettings.objects.update_or_create(pk=1, defaults={"download_mode": "window", "download_window": "01:00-05:00"})
+        mig.reset_workaround_window(django_apps, None)
+        self.assertEqual((ComputeSettings.get().download_mode, ComputeSettings.get().download_window), ("window", "01:00-05:00"))
+        ComputeSettings.objects.update_or_create(pk=1, defaults={"download_mode": "manual", "download_window": "02:00-07:00"})
+        mig.reset_workaround_window(django_apps, None)
+        self.assertEqual((ComputeSettings.get().download_mode, ComputeSettings.get().download_window), ("manual", "02:00-07:00"))
+
+    def test_after_the_reset_the_night_choice_prefills_a_real_window(self):
+        """آزمون: بعد از بازنشانی، قاعدهٔ پیش‌فرضِ دانلود (از تنظیمِ قدیمی) بازهٔ شبانهٔ واقعی دارد، نه یک‌دقیقه‌ای؛ و heartbeat برای عاملِ قدیمی همچنان بازهٔ بسته می‌فرستد."""
+        mig = importlib.import_module("apps.compute.migrations.0011_reset_workaround_window")
+        ComputeSettings.objects.update_or_create(pk=1, defaults={"download_mode": "manual", "download_window": "04:00-04:01"})
+        mig.reset_workaround_window(django_apps, None)
+        rules.clear_cache()
+        legacy = rules.effective(None, "download")
+        self.assertEqual((legacy.mode, legacy.night_start, legacy.night_end), ("manual", "02:00", "07:00"))
+        b = schedule.control_block()
+        self.assertEqual((b["mode"], b["window"], b["manual"], b["allowed"]), ("window", schedule.NEVER_WINDOW, True, False))
 
 
 class AgentBlockTests(Base):

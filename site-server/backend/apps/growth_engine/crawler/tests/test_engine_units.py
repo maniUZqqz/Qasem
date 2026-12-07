@@ -76,7 +76,18 @@ class PresetTests(TestCase):
             m = missions.create_from_preset(key)
             self.assertEqual(m.preset_key, key)
             self.assertTrue(m.spec["business_types"])
-        self.assertEqual(presets.PRESETS["chagher_gyms_tehran"].store_id, 34)
+        # فروشگاهِ پیش‌تنظیم شناسهٔ ثابت ندارد؛ از «بستهٔ برند» پیدا می‌شود (۱۴۰۵/۰۹/۱۶)
+        preset = presets.PRESETS["chagher_gyms_tehran"]
+        self.assertIsNone(preset.store_id)
+        self.assertEqual(preset.store_pack, "chagher")
+        self.assertIsNone(CrawlMission.objects.get(preset_key="chagher_gyms_tehran").store_id, "بدونِ فروشگاهِ دارای بسته، مأموریت بی‌فروشگاه ساخته می‌شود")
+        from django.contrib.auth import get_user_model
+
+        from apps.stores.models import Store
+
+        store = Store.objects.create(owner=get_user_model().objects.create_user("preset-owner", password="x"), name="هر نامی", brand_pack="chagher")
+        self.assertEqual(preset.resolved_store_id(), store.pk)
+        self.assertEqual(missions.create_from_preset("chagher_gyms_tehran").store_id, store.pk)
         self.assertEqual(presets.PRESETS["cafes_isfahan"].spec["cities"], ["اصفهان"])
 
     def test_type_for_osm_tags(self):

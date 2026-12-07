@@ -927,10 +927,13 @@ def add_comment(doc: DesignDoc, user, body: dict) -> DesignComment:
 # ───────────────────────────── نمونهٔ آماده
 
 def create_sample(store, user, send_to_site: bool = False) -> dict:
-    """«نمونهٔ آماده»: برای چغر سه پیش‌نویسِ واقعی؛ برای هر فروشگاهِ دیگر کاتالوگ، ارائه و طرحِ UI از دادهٔ خودش."""
+    """«نمونهٔ آماده»: برای فروشگاهِ دارای بستهٔ برندِ «chagher» (تنظیمِ ``Store.brand_pack``، نه نامِ فروشگاه) سه پیش‌نویسِ واقعی از واقعیت‌های تأییدشده؛
+    برای هر فروشگاهِ دیگر کاتالوگ، ارائه و طرحِ UI از دادهٔ خودش."""
+    from apps.stores import brand_packs
+
     from . import chagher
 
-    if chagher.is_chagher(store):
+    if brand_packs.has_pack(store, "chagher"):
         return chagher.ensure_drafts(store, user, send_to_site=send_to_site)
     out = {"created": {}}
     for kind in ("catalog", "deck", "ui"):

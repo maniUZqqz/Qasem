@@ -237,7 +237,7 @@ export default function MissionForm({ open, mission, onClose, onSaved }: { open:
         )}
         <div className="grid gap-4 md:grid-cols-2">
           <Field label="نامِ مأموریت">
-            <Input value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="مثلاً: باشگاه‌های تهران برای چغر" data-testid="mission-name" />
+            <Input value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="مثلاً: باشگاه‌های تهران" data-testid="mission-name" />
           </Field>
           <Field label="برای کدام فروشگاه؟" hint="فقط برای یادآوری؛ لحنِ پیام‌ها از «معرفیِ کوتاه» پایین می‌آید.">
             <Select value={form.store_id} onChange={(e) => set("store_id", e.target.value)}>
@@ -392,7 +392,7 @@ export default function MissionForm({ open, mission, onClose, onSaved }: { open:
 
         <Field label="معرفیِ کوتاه برای پیام‌ها" hint="پیش‌نویس‌ها فقط از همین متن و نامِ خودِ کسب‌وکار ساخته می‌شوند؛ قیمت یا آمارِ ساختگی نمی‌آید. اگر خالی بماند از توضیحِ فروشگاه استفاده می‌شود.">
           <div className="grid gap-3 md:grid-cols-2">
-            <Input value={form.pitch.brand} onChange={(e) => set("pitch", { ...form.pitch, brand: e.target.value })} placeholder="نامِ برند (مثلاً چغر)" data-testid="pitch-brand" />
+            <Input value={form.pitch.brand} onChange={(e) => set("pitch", { ...form.pitch, brand: e.target.value })} placeholder="نامِ برند یا محصولِ شما" data-testid="pitch-brand" />
             <div>
               <Input value={form.pitch.sms} onChange={(e) => set("pitch", { ...form.pitch, sms: e.target.value })} placeholder="یک خطِ کوتاه برای پیامک" data-testid="pitch-sms" />
               {meta && (

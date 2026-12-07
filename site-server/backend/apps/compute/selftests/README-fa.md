@@ -11,8 +11,8 @@
 - `autoedit.py` — آزمونِ خودکارِ «تدوینِ خودکارِ حرفه‌ای» روی سرورِ پردازش (دو آزمون؛ سومی، جداسازیِ پس‌زمینهٔ ویدیو، در docs/selftests/autoedit.md است).
 - `bootstrap.py` — آزمونِ «همه‌چیزِ لازم خودکار نصب شد؟» — فهرستِ نیازمندی‌های هر ویژگی (requirements.d) روی گره: آماده / در حالِ نصب / ناموفق.
 - `brandchar.py` — آزمونِ «شخصیتِ برند» — قراردادِ `docs/selftests/brandchar.md`.
-- `chagher_audio.py` — آزمونِ «صداهای چغر خودشان ساخته می‌شوند؟» — پیوندِ قراردادِ `docs/selftests/chagher-content.md`.
-- `chagher_content.py` — آزمونِ «محتوای چغر خودش رها می‌شود؟» — پیوندِ قراردادِ `docs/selftests/chagher-content.md`.
+- `chagher_audio.py` — (فروشگاه‌ها با «بستهٔ برندِ chagher» پیدا می‌شوند، نه شناسهٔ ثابت)  آزمونِ «صداهای چغر خودشان ساخته می‌شوند؟» — پیوندِ قراردادِ `docs/selftests/chagher-content.md`.
+- `chagher_content.py` — (همان)  آزمونِ «محتوای چغر خودش رها می‌شود؟» — پیوندِ قراردادِ `docs/selftests/chagher-content.md`.
 - `comfy.py` — آزمونِ ComfyUI: یک تصویرِ کوچکِ FLUX؛ و (فقط در «آزمونِ عمیق») یک ویدیوی کوتاهِ Wan.
 - `crawl21.py` — آزمونِ «خزندهٔ 21st.dev با مرورگرِ بی‌سر» (سایت‌ساز) — کارِ واقعیِ کوچک: `crawl21.run` برای یک قطعهٔ آشنا.
 - `crawler.py` — آزمونِ «مشتری‌یاب» — یک کارِ واقعیِ کوچک `crawl.selftest` روی سرورِ پردازش (قراردادِ docs/selftests/crawler.md).

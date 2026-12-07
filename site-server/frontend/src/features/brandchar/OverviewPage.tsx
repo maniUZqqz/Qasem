@@ -150,6 +150,10 @@ export default function OverviewPage() {
       </div>
 
       {ov.notes.map((t) => <p className="bc-muted" key={t}>{t}</p>)}
+      {/* ماسکوتِ قدیمی (آدمک‌چوبی) از منوی کناری رفت و جایش همین‌جاست؛ کارکردش همان است */}
+      <p className="bc-muted" data-testid="legacy-mascot-link">
+        شخصیتِ کارتونیِ نسخهٔ قبل (آدمک‌چوبی) هنوز هست: <Link to={`/stores/${id}/mascot`}>ماسکوتِ قدیمی</Link>.
+      </p>
     </div>
   );
 }

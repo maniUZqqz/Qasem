@@ -221,6 +221,18 @@ class Preset:
     store_id: int | None
     spec: dict = field(default_factory=dict)
     pitch: Pitch | None = None
+    #: کلیدِ «بستهٔ برند» (``Store.brand_pack``): فروشگاهِ این پیش‌تنظیم از دیتابیس پیدا می‌شود (شناسهٔ ثابت در کد نیست)
+    store_pack: str = ""
+
+    def resolved_store_id(self) -> int | None:
+        """شناسهٔ فروشگاهِ پیش‌تنظیم: ``store_id`` اگر ثابت داده شده، وگرنه قدیمی‌ترین فروشگاهِ دارای ``store_pack``؛ نبود ⇒ None."""
+        if self.store_id:
+            return self.store_id
+        if not self.store_pack:
+            return None
+        from apps.stores import brand_packs
+
+        return brand_packs.stores_with_pack(self.store_pack).values_list("pk", flat=True).first()
 
 
 _CHAGHER_PITCH = Pitch(
@@ -241,7 +253,8 @@ PRESETS: dict[str, Preset] = {
         name="چغر ← باشگاه‌ها، مجموعه‌های ورزشی و مربی‌های شخصیِ تهران",
         description="باشگاه بدنسازی، مجموعهٔ ورزشی و مربی شخصی در تهران؛ مشتریِ طبیعیِ چغر (دستیار هوش مصنوعیِ مربی‌ها).",
         product="chagher",
-        store_id=34,
+        store_id=None,
+        store_pack="chagher",
         spec={
             "tag": "چغر · تهران",
             "business_types": ["gym", "sports_club", "personal_trainer"],
@@ -262,7 +275,8 @@ PRESETS: dict[str, Preset] = {
         name="چغر ← مربی‌های آنلاین و پیج‌های تناسب اندام (اینستاگرام)",
         description="پیج‌های عمومیِ مربیِ بدنسازی و تناسب اندام؛ خواندنِ پیج با آباگرام روی سرورِ پردازش لازم است (تا روشن‌شدنش در صف می‌ماند).",
         product="chagher",
-        store_id=34,
+        store_id=None,
+        store_pack="chagher",
         spec={
             "tag": "چغر · اینستاگرام",
             "business_types": ["personal_trainer", "gym"],
@@ -372,7 +386,7 @@ def preset_listing() -> list[dict]:
     growth_engine/crawler/management/commands/crawl_run.py.
     """
     return [
-        {"key": p.key, "name": p.name, "description": p.description, "product": p.product, "store_id": p.store_id,
+        {"key": p.key, "name": p.name, "description": p.description, "product": p.product, "store_id": p.resolved_store_id(),
          "spec": p.spec, "has_pitch": p.pitch is not None, "types": [TYPES[k].fa for k in p.spec.get("business_types", []) if k in TYPES],
          "cities": p.spec.get("cities", []), "needs_node": bool((p.spec.get("sources") or {}).get("instagram"))}
         for p in PRESETS.values()

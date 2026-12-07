@@ -9,6 +9,7 @@ sheet and its Persian labels), adapted to NMarketing (brand roles, sizes, sticke
 # SelfTestTests
 # وابسته به: mascot.engine، mascot.engine.brand، mascot.engine.compose، mascot.engine.copy_guard، mascot.engine.parts،
 # mascot.engine.poses، mascot.engine.qa و 7 مورد دیگر
+from types import SimpleNamespace
 from unittest import mock
 
 from django.test import SimpleTestCase
@@ -395,13 +396,14 @@ class CopyGuardTests(SimpleTestCase):
 
     def test_suggested_lines_for_chagher_carry_the_verified_facts_and_their_source(self):
         """آزمون: جمله‌های پیشنهادیِ چغر واقعیت‌های تأییدشده و منبعشان را دارند."""
-        rows = copy_guard.suggested_lines("چغر")
+        rows = copy_guard.suggested_lines(SimpleNamespace(name="هر نامی", brand_pack="chagher"))
         texts = [r["text"] for r in rows]
         self.assertIn("با چغر چغر تر شو", texts)
         self.assertIn("پیش‌نویسِ برنامه در کمتر از یک دقیقه", texts)
         self.assertTrue(all(r["source"] != "generic" for r in rows[:4]))
         self.assertTrue(all("brand-facts" in r["source"] for r in rows[:4]))
-        other = copy_guard.suggested_lines("فروشگاهِ نمونه")
+        other = copy_guard.suggested_lines(SimpleNamespace(name="چغر", brand_pack=""))          # نام به‌تنهایی چیزی نمی‌دهد
+        self.assertTrue(all(r["source"] == "generic" for r in copy_guard.suggested_lines("چغر")), "رشتهٔ نام دیگر شناسایی نمی‌شود")
         self.assertTrue(all(r["source"] == "generic" for r in other))
         self.assertGreaterEqual(len(other), 8)
 

@@ -308,7 +308,7 @@ def evaluate(rule: RuleView, now: datetime | None = None, _fallback: bool = Fals
             start, end = inst
         label = "امشب" if mode == "tonight" else "فردا شب"
         if now < start:
-            return Decision("waiting", False, mode, f"{label} — از {SCH.clock_text(start, now)} تا ساعتِ {_hhmm(end)}؛ تا آن موقع کارها در صف می‌مانند.",
+            return Decision("waiting", False, mode, f"{label} — {_night_from(mode, start, now)} تا ساعتِ {_hhmm(end)}؛ تا آن موقع کارها در صف می‌مانند.",
                             opens_at=start, closes_at=end, window=window)
         if now < end:
             return Decision("open", True, mode, f"{label} — الان باز است؛ تا ساعتِ {_hhmm(end)} ({_in((end - now).total_seconds())}) اجرا می‌شود.",
@@ -324,6 +324,19 @@ def evaluate(rule: RuleView, now: datetime | None = None, _fallback: bool = Fals
         d.text = f"برنامهٔ «{label}» تمام شد؛ حالا: {d.text}"
         return d
     return Decision("open", True, "now", "بدونِ محدودیت.")
+
+
+def _night_from(mode: str, start: datetime, now: datetime) -> str:
+    """«از امروز ۲۳:۰۰» / «از فردا ۲۳:۰۰» — شروعِ شبِ مشخص‌شده برای جمله‌ی «امشب/فردا شب».
+
+    فقط یک حالتِ خاص فرق دارد: درست بعد از نیمه‌شب (ساعتِ ۰۰:۰۰ تا پایانِ شبِ در جریان) شبِ بعدی در تقویم «امروز» است، ولی کاربر آن را «فردا شب» می‌نامد؛
+    «فردا شب — از امروز ۲۳:۰۰» خواننده را گیج می‌کرد. آن‌جا می‌نویسیم «از ساعتِ ۲۳:۰۰ همین امروز (بعد از نیمه‌شب، «فردا شب» یعنی شبِ پیشِ رو)».
+    ورودی: mode (tonight|tomorrow_night)، start (شروعِ شب، UTC)، now؛ خروجی: str.
+    """
+    same_day = SV.tehran_now(start).date() == SV.tehran_now(now).date()
+    if mode == "tomorrow_night" and same_day:
+        return f"از ساعتِ {_hhmm(start)} همین امروز (چون هنوز بعد از نیمه‌شب است، «فردا شب» یعنی شبِ پیشِ رو)"
+    return f"از {SCH.clock_text(start, now)}"
 
 
 def _hhmm_text(clock: str) -> str:

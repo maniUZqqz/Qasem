@@ -129,7 +129,7 @@ export default function RuleCard({
     try {
       const { data } = await api.delete<ScheduleReport>("/compute/schedule/rules/", { params: { category: cat.key, store: storeId ?? "default" } });
       onReport(data);
-      setNotice(storeId ? "به پیش‌فرضِ همهٔ فروشگاه‌ها برگشت." : "به پیش‌فرضِ داخلی برگشت.");
+      setNotice(storeId ? "به پیش‌فرضِ همهٔ فروشگاه‌ها برگشت." : "به تنظیمِ آماده برگشت.");
     } catch (e) {
       setError(errorMessage(e));
     } finally {

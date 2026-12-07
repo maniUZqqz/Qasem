@@ -94,14 +94,15 @@ export function DesignHomePage() {
     await designApi.remove(id, d.id).catch((e) => setErr(apiError(e)));
     await reload();
   };
-  const isChagher = ov.store.name.includes("چغر");
+  // «نمونهٔ آمادهٔ ویژه» (برچسب و توضیح) را خودِ سرور از «بستهٔ برند»ِ فروشگاه می‌دهد؛ این‌جا هیچ نامِ فروشگاهی شناخته نمی‌شود
+  const sampleInfo = ov.sample;
   return (
     <div className="ds-page">
       <PageHeader title="استودیوی طراحی" subtitle="کاتالوگ، ارائه و طراحیِ UI/UX — بر پایهٔ محصولات، برند، سبک و پرسونای همین فروشگاه"
-        actions={<><Link to={`/stores/${id}/design/guide`}><Button variant="secondary" type="button"><Icon name="bulb" size={14} /> راهنمای فایل‌ها</Button></Link><Button type="button" disabled={busy} onClick={sample}>{busy ? <Spinner size={14} /> : <Icon name="sparkle" size={14} />} {isChagher ? "نمونهٔ آمادهٔ چغر" : "نمونهٔ آماده"}</Button></>} />
+        actions={<><Link to={`/stores/${id}/design/guide`}><Button variant="secondary" type="button"><Icon name="bulb" size={14} /> راهنمای فایل‌ها</Button></Link><Button type="button" disabled={busy} onClick={sample}>{busy ? <Spinner size={14} /> : <Icon name="sparkle" size={14} />} {sampleInfo ? sampleInfo.label : "نمونهٔ آماده"}</Button></>} />
       {msg ? <Alert tone="ok">{msg}</Alert> : null}
       {err ? <ErrorBox message={err} /> : null}
-      {isChagher ? <Alert tone="info" title="نمونهٔ آمادهٔ چغر">یک کاتالوگ، یک ارائهٔ کوتاه و یک طرحِ صفحهٔ فرود فقط از محصولات و واقعیت‌های ثبت‌شدهٔ چغر؛ طرحِ UI به‌صورتِ پیش‌نویس به سایت‌ساز می‌رود (چیزی منتشر نمی‌شود).</Alert> : null}
+      {sampleInfo ? <Alert tone="info" title={sampleInfo.label}>{sampleInfo.note}</Alert> : null}
       <div className="ds-kinds">
         {(["catalog", "deck", "ui"] as Kind[]).map((k) => (
           <Card key={k}>

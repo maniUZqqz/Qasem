@@ -27,7 +27,7 @@ import type { FinderMeta, Mission, Paged, PresetInfo } from "../types";
  */
 const SCHEDULE_LABEL = (d: number) => (d === 0 ? "بدونِ تکرار" : d === 1 ? "هر روز" : d === 7 ? "هر هفته" : d === 14 ? "هر دو هفته" : d === 30 ? "هر ماه" : `هر ${fa(d)} روز`);
 
-/** «مأموریت‌ها»: whom to find, run it, watch it. Presets (Chagher's gyms, cafes in Isfahan ...) are one click; any mission can be made by hand. */
+/** «مأموریت‌ها»: whom to find, run it, watch it. Presets (gyms in Tehran, cafes in Isfahan ...) are one click; any mission can be made by hand. */
 export default function MissionsPage() {
   const { meta, reload: reloadMeta } = useFinder();
   const [params, setParams] = useSearchParams();

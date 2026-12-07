@@ -176,8 +176,8 @@ def tone_words(tone: dict) -> list[str]:
 
 # ------------------------------------------------------------------ واقعیت‌های برند (فقط از سند)
 
-#: برندهایی که مستنداتِ واقعیتشان در مخزن است. کلید = بخشی از نامِ فروشگاه. هر ردیف: (متن، منبع). متن‌ها **عیناً** از سند آمده‌اند و آزمون این را می‌سنجد.
-BRAND_FACT_FILES = {"چغر": "docs/chagher/brand-facts-fa.md"}
+#: برندهایی که مستنداتِ واقعیتشان در مخزن است. کلید = «کلیدِ بستهٔ برند» (``Store.brand_pack``، نه نامِ فروشگاه). متن‌ها **عیناً** از سند آمده‌اند و آزمون این را می‌سنجد.
+BRAND_FACT_FILES = {"chagher": "docs/chagher/brand-facts-fa.md"}
 
 CHAGHER = {
     "name": "مربیِ چغر",
@@ -214,25 +214,28 @@ CHAGHER = {
 }
 
 
-def facts_for(store_name: str) -> dict | None:
-    """واقعیت‌های تأییدشدهٔ برند برای نامِ فروشگاه (اگر ثبت شده) را برمی‌گرداند؛ نبود ⇒ None.
-    ورودی: store_name: str؛ خروجی: dict | None.
+#: واقعیت‌های تأییدشدهٔ هر بسته (کلیدِ بسته ⇒ دادهٔ بالا)
+PACK_FACTS = {"chagher": CHAGHER}
+
+
+def facts_for(store) -> dict | None:
+    """واقعیت‌های تأییدشدهٔ برندِ این فروشگاه (اگر «بستهٔ برند»ش ثبت شده) را برمی‌گرداند؛ نبود ⇒ None.
+    ورودی: store (شیءِ Store یا هر چیزی با صفتِ brand_pack؛ رشتهٔ نام دیگر چیزی را شناسایی نمی‌کند)؛ خروجی: dict | None.
     """
-    name = (store_name or "").strip()
-    if name and "چغر" in name:
-        return CHAGHER
-    return None
+    from apps.stores import brand_packs
+
+    return PACK_FACTS.get(brand_packs.pack_key(store))
 
 
-def facts_text(root: Path | None = None) -> str:
+def facts_text(root: Path | None = None, pack: str = "chagher") -> str:
     """متنِ کاملِ سندِ واقعیت‌های چغر (برای آزمونِ «هیچ چیزِ ساختگی»)؛ خالی اگر فایل در دسترس نبود."""
     candidates = []
     if root is not None:
-        candidates.append(root / BRAND_FACT_FILES["چغر"])
+        candidates.append(root / BRAND_FACT_FILES[pack])
     here = Path(__file__).resolve()
     for up in (3, 4):
         try:
-            candidates.append(here.parents[up] / BRAND_FACT_FILES["چغر"])
+            candidates.append(here.parents[up] / BRAND_FACT_FILES[pack])
         except IndexError:
             pass
     for p in candidates:
@@ -274,7 +277,7 @@ def pick_archetype(*texts: str) -> tuple[str, str]:
 def draft(store: Any) -> dict:
     """پیش‌نویسِ شخصیتِ گفتار برای یک فروشگاه — بدونِ هوش مصنوعی. ⇒ {persona, sources[], notes[], origin}. چیزی از خود اضافه نمی‌شود: فقط نام، توضیح و لحنِ ثبت‌شده
     (یا واقعیت‌های تأییدشدهٔ سند) + عبارت‌های عمومیِ بی‌ادعا از کهن‌الگو."""
-    facts = facts_for(getattr(store, "name", ""))
+    facts = facts_for(store)
     prof = getattr(store, "profile", None) if hasattr(store, "profile") else None
     notes: list[str] = []
     if facts is not None:

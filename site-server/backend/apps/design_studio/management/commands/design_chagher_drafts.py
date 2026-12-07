@@ -21,7 +21,7 @@ class Command(BaseCommand):
 
         ورودی: parser.
         """
-        parser.add_argument("--store", type=int, default=0, help="شناسهٔ فروشگاه (پیش‌فرض: فروشگاهی که نامش «چغر» دارد)")
+        parser.add_argument("--store", type=int, default=0, help="شناسهٔ فروشگاه (پیش‌فرض: قدیمی‌ترین فروشگاهِ دارای «بستهٔ برندِ chagher»)")
         parser.add_argument("--no-site", action="store_true", help="طرحِ UI را به سایت‌ساز نفرست")
 
     def handle(self, *args, **opts):
@@ -31,9 +31,9 @@ class Command(BaseCommand):
         مدل‌ها ⇐ خواندن: Store.
         خطا: CommandError.
         """
-        qs = Store.objects.filter(pk=opts["store"]) if opts["store"] else Store.objects.filter(name__contains="چغر")
+        qs = Store.objects.filter(pk=opts["store"]) if opts["store"] else Store.objects.filter(brand_pack="chagher")
         store = qs.order_by("pk").first()
         if store is None:
-            raise CommandError("فروشگاهِ چغر پیدا نشد.")
+            raise CommandError("فروشگاهی با «بستهٔ برندِ chagher» پیدا نشد (در ادمین، فیلدِ «بستهٔ برند» را برای آن فروشگاه بگذارید).")
         out = chagher.ensure_drafts(store, None, send_to_site=not opts["no_site"])
         self.stdout.write(json.dumps(out, ensure_ascii=False, indent=1))

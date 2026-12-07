@@ -30,13 +30,8 @@ DEFAULT_ACCOUNTS = [
     ("kayla_itsines", "برنامهٔ تمرینی بانوان"), ("thebodycoach", "تمرین و آشپزی ساده"), ("whitneyysimmons", "بدنسازی و سبک زندگی"),
 ]
 STARTER_NOTE = "نمونهٔ اولیه؛ صفحه‌های فارسی‌زبانِ خودتان را اضافه کنید"
-#: a shop's OWN page, so its posts can be compared with the niche (only for the shop it belongs to). The user name is the one the public
-#: site of Chagher links to (docs/chagher/brand-facts-fa.md says it is unconfirmed): a wrong name switches itself off after two answers.
-OWN_PAGES = {"چغر": ("cheg_her", "صفحهٔ خودِ چغر (نامِ کاربری از لینکِ سایت؛ تأیید نشده)"),
-             "chagher": ("cheg_her", "صفحهٔ خودِ چغر (نامِ کاربری از لینکِ سایت؛ تأیید نشده)")}
-
-#: the first seed pack is chosen by the shop's own words; this list says when to use the fitness one
-FITNESS_WORDS = ("ورزش", "باشگاه", "بدنسازی", "فیتنس", "مربی", "تمرین", "تناسب", "gym", "fitness", "coach", "چغر")
+#: the first seed pack is chosen by the shop's own words (or by its brand pack's niche, see ``apps.stores.brand_packs``); this list says when to use the fitness one
+FITNESS_WORDS = ("ورزش", "باشگاه", "بدنسازی", "فیتنس", "مربی", "تمرین", "تناسب", "gym", "fitness", "coach")
 
 
 def looks_like_fitness(store) -> bool:
@@ -45,6 +40,10 @@ def looks_like_fitness(store) -> bool:
     ورودی: store؛ خروجی: bool.
     فراخوانی‌شده از: همین فایل: apply_defaults؛ فایل‌های دیگر: igtrends/dispatch.py.
     """
+    from apps.stores import brand_packs
+
+    if brand_packs.pack_info(store).get("niche") == "fitness":
+        return True
     text = " ".join([getattr(store, "name", "") or "", getattr(store, "business_type", "") or ""]).lower()
     return any(w in text for w in FITNESS_WORDS)
 
@@ -101,11 +100,12 @@ def apply_defaults(store, force: bool = False) -> int:
             added += add_seed(store, IgSeed.Kind.KEYWORD, word, source="default")[1]
         for name, note in DEFAULT_ACCOUNTS:
             added += add_seed(store, IgSeed.Kind.ACCOUNT, name, note="%s — %s" % (note, STARTER_NOTE), source="default")[1]
-        text = (getattr(store, "name", "") or "").lower()
-        for word, (name, note) in OWN_PAGES.items():
-            if word in text:
-                added += add_seed(store, IgSeed.Kind.ACCOUNT, name, note=note, source="default")[1]
-                break
+        # صفحهٔ خودِ فروشگاه (برای مقایسه با حوزه) فقط وقتی که «بستهٔ برند»ش آن را ثبت کرده؛ نامِ فروشگاه دیگر خوانده نمی‌شود
+        from apps.stores import brand_packs
+
+        own = brand_packs.pack_info(store).get("own_instagram")
+        if own:
+            added += add_seed(store, IgSeed.Kind.ACCOUNT, own[0], note=own[1], source="default")[1]
     cfg.seeded = True
     cfg.save(update_fields=["seeded", "updated_at"])
     return added

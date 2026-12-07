@@ -76,11 +76,12 @@ export type ExportKindInfo = { label: string; ext: string; kinds: Kind[] };
 
 /**
  * نوع داده «Overview».
- * فیلدها (12): store، docs، products، fonts، looks، ui، catalog، deck، exports، recipients، ai،
- * node.
+ * فیلدها (13): store، sample، docs، products، fonts، looks، ui، catalog، deck، exports، recipients، ai،
+ * node. `sample` توضیحِ «نمونهٔ آمادهٔ ویژه» است که سرور فقط برای فروشگاهِ دارای «بستهٔ برند» می‌دهد (وگرنه null)؛ رابط نامِ هیچ فروشگاهی را نمی‌داند.
  */
 export type Overview = {
   store: { id: number; name: string; has_logo: boolean };
+  sample: { pack: string; label: string; note: string } | null;
   docs: DocSummary[];
   products: ProductRow[];
   fonts: FontRow[];

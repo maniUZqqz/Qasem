@@ -109,7 +109,7 @@ class OwnerStepsTests(TestCase):
         """آزمون: ساخت هر گامِ دستی را با وضع و روش فهرست می‌کند."""
         d = owner_steps.build()
         keys = [s["key"] for s in d["steps"]]
-        for want in ("node_on", "instai_fresh", "ig_login", "metis_credit", "c21st_key", "chagher_facts", "remotion_licence"):
+        for want in ("node_on", "instai_fresh", "ig_login", "metis_credit", "c21st_key", "remotion_licence"):
             self.assertIn(want, keys)
         for s in d["steps"]:
             self.assertIn(s["state"], ("ok", "todo", "wait", "unknown"))
@@ -153,8 +153,58 @@ class OwnerStepsTests(TestCase):
         row = next(s for s in owner_steps.build()["steps"] if s["key"] == "instai_fresh")
         self.assertIn("کارِ دستی لازم نیست", row["how"])
 
+    def _write_extra(self, items):
+        """فایلِ کارهای مخصوصِ نصب (owner-steps-extra.json) را در پوشهٔ دادهٔ آزمون می‌نویسد."""
+        import json
+
+        (self.tmp / "owner-steps-extra.json").write_text(json.dumps(items, ensure_ascii=False), encoding="utf-8")
+
+    def test_no_brand_specific_step_is_built_into_the_code(self):
+        """آزمون: هیچ کارِ مخصوصِ یک برند در کد نیست (پیش‌تر «تأییدِ واقعیت‌های چغر» بود)؛ بدونِ فایلِ داده فقط کارهای عمومی هست."""
+        keys = [s["key"] for s in owner_steps.build()["steps"]]
+        self.assertNotIn("chagher_facts", keys)
+        self.assertEqual(owner_steps.custom_steps(), [])
+
+    def test_extra_steps_come_from_the_data_file(self):
+        """آزمون: کارهای مخصوصِ نصب از owner-steps-extra.json می‌آیند؛ ورودیِ خراب، کلیدِ تکراری یا کلیدِ عمومی نادیده است و رقم‌ها فارسی می‌شود."""
+        self._write_extra([
+            {"key": "brand_facts", "title": "تأییدِ قیمت‌ها", "detail": "از 12 مورد 3 مانده", "how": "در دانشِ محصول وارد کنید."},
+            {"key": "brand_facts", "title": "تکراری", "detail": "x", "how": "y"},
+            {"key": "node_on", "title": "تداخل با کارِ عمومی", "detail": "x", "how": "y"},
+            {"title": "بی‌کلید"},
+            "نه-دیکشنری",
+        ])
+        rows = {s["key"]: s for s in owner_steps.build()["steps"]}
+        self.assertIn("brand_facts", rows)
+        self.assertEqual(rows["brand_facts"]["state"], "wait")
+        self.assertTrue(rows["brand_facts"]["markable"])
+        self.assertEqual(rows["brand_facts"]["detail"], "از ۱۲ مورد ۳ مانده")
+        self.assertEqual(rows["node_on"]["title"], "روشن‌کردنِ سرورِ پردازش (کامپیوترِ گرافیکی)")
+        (self.tmp / "owner-steps-extra.json").write_text("not json", encoding="utf-8")
+        self.assertEqual(owner_steps.custom_steps(), [])
+
+    def test_node_step_counts_every_enabled_node(self):
+        """آزمون: دو سرورِ پردازش: تا یکی روشن است «انجام‌شده» است و خاموشِ دیگر فقط گزارش می‌شود؛ هر دو خاموش ⇒ هر دو با زمانِ فارسی نام برده می‌شوند."""
+        a = ComputeNode.objects.create(name="gpu-a", capabilities={"agent": "2.39"}, last_seen=timezone.now() - timedelta(hours=30))
+        b = ComputeNode.objects.create(name="gpu-b", capabilities={"agent": "2.39"}, last_seen=timezone.now() - timedelta(days=3))
+        row = next(s for s in owner_steps.build()["steps"] if s["key"] == "node_on")
+        self.assertEqual(row["state"], "todo")
+        self.assertIn("«gpu-a»", row["detail"])
+        self.assertIn("«gpu-b»", row["detail"])
+        self.assertIn("۳۰ ساعت", row["detail"])
+        self.assertIn("۳ روز", row["detail"])
+        b.last_seen = timezone.now()
+        b.save()
+        row = next(s for s in owner_steps.build()["steps"] if s["key"] == "node_on")
+        self.assertEqual(row["state"], "ok")
+        self.assertIn("«gpu-b» روشن است", row["detail"])
+        self.assertIn("«gpu-a»", row["detail"])
+        self.assertIn("منتظر نمی‌مانند", row["detail"])
+        self.assertNotRegex(row["detail"], r"[0-9]")
+
     def test_decision_steps_close_with_the_owner_tick_only(self):
         """آزمون: گام‌های تصمیم فقط با تیکِ مالک بسته می‌شوند."""
+        self._write_extra([{"key": "chagher_facts", "title": "تأییدِ واقعیت‌ها", "detail": "هنوز نه", "how": "تأیید کنید"}])
         row = next(s for s in owner_steps.build()["steps"] if s["key"] == "chagher_facts")
         self.assertEqual(row["state"], "wait")
         self.assertTrue(row["markable"])

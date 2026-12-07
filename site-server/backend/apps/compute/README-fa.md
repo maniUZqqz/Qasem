@@ -202,3 +202,12 @@ flock -w 3600 /root/nm-heavy.lock ../venv/bin/python -X utf8 manage.py test apps
 - به عامل: `schedule.control_block()` ⇒ `rules.agent_block()`؛ عاملِ قدیمی بازهٔ بستهٔ `NEVER_WINDOW` را می‌گیرد، عاملِ ۲٫۳۹ به بعد `manual`/`allowed` را می‌خواند.
 - API (فقط کارکنان): `GET/PUT/DELETE /compute/schedule/…`، `POST /compute/schedule/preview/` و `/release/`؛ پیشرفتِ روشن‌شدنِ سرور: `/compute/startup/` (نامِ قدیمیِ `/compute/tonight/` هم می‌ماند).
 - مستندِ کاربر: `docs/node/schedule-fa.md`.
+
+### دورِ دوم (۱۴۰۵/۰۹/۱۶)
+
+- مهاجرتِ `0011_reset_workaround_window`: بازهٔ میان‌بُرِ «04:00-04:01» در `ComputeSettings.download_window` به بازهٔ شبانهٔ عادیِ «02:00-07:00» برمی‌گردد (و اگر حالتش هنوز «window» بود، «manual» می‌شود)؛ هیچ تنظیمِ دیگری دست نمی‌خورد. بلوکِ ضربان برای عاملِ قدیمی همچنان خودش `NEVER_WINDOW` می‌فرستد.
+- چند سرورِ پردازش: `tonight.build()` فهرستِ `nodes` (روشن/خاموش، آخرین دیدن، نسخه، کارهای در حالِ اجرا)، `any_online` و `node_auto` را می‌دهد؛ `?node=` گرهٔ نمایش را انتخاب می‌کند؛ گرهٔ خاموش وقتی دیگری روشن است مرحلهٔ `standby` دارد و «منتظرِ روشن شدن» نمی‌گوید.
+- رقم‌های فارسی: `digits.py` (`prose_digits`/`prose_tree`) در خروجیِ `tonight.build` و `owner_steps.build` اعمال می‌شود؛ همتای فرانت‌اند `faDigits.ts`.
+- کارهای مخصوصِ یک نصب (مثلاً «تأییدِ واقعیت‌های یک برند») از `NM_DATA_DIR/owner-steps-extra.json` می‌آید: فهرستی از `{"key","title","detail","how","decision"}`؛ در کد هیچ کارِ مخصوصِ یک برند نیست. نمونه (کارِ «تأییدِ واقعیت‌های چغر» که پیش‌تر در کد بود): `deploy/nm/owner-steps-extra.example.json` — برای نگه‌داشتنِ آن کار، آن را (اگر `data/owner-steps-extra.json` نیست) همان‌جا کپی کنید.
+- آزمون‌های «چغر» (`selftests/chagher_content.py`، `chagher_audio.py`) فروشگاه‌ها را با «بستهٔ برند» (`Store.brand_pack`) پیدا می‌کنند، نه شناسهٔ ثابت؛ کلیدِ آزمون‌ها برای پیوستگیِ تاریخچه همان ماند.
+- «فردا شب» درست بعد از نیمه‌شب: «از ساعتِ ۲۳:۰۰ همین امروز (…)» (نه «از امروز ۲۳:۰۰»).

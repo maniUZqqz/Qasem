@@ -61,12 +61,12 @@ export default function StoreBrandPage() {
         <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
           <Field
             label="نامِ فارسیِ برند"
-            hint="همین نام در کپشن، هشتگ (#اباوان)، امضای ایمیل/پیامک، کاتالوگ، ارائه و پوستر می‌آید. نامِ لاتین فقط برای نشانیِ سایت و لوگو می‌ماند."
+            hint="همین نام در کپشن، هشتگ، امضای ایمیل/پیامک، کاتالوگ، ارائه و پوستر می‌آید. نامِ لاتین فقط برای نشانیِ سایت و لوگو می‌ماند."
           >
             <Input
               value={brandFa}
               onChange={(e) => setBrandFa(e.target.value)}
-              placeholder={`مثلاً «اباوان» برای ${store.name}`}
+              placeholder={`نامِ فارسیِ برند برای ${store.name}`}
               data-testid="brand-name-fa"
             />
           </Field>

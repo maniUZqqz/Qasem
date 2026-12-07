@@ -150,6 +150,9 @@ def _guard_warnings(captions, store) -> dict:
         from collections import Counter
 
         banned = caption_guard.banned_for(store)
+        from apps.stores import brand_packs
+
+        brand = brand_packs.pack_info(store)
         # the same inputs as the panel's serializer, so the stored warnings are the ones the owner will see:
         # how many drafts of the SAME product open with the same line
         hooks = {}
@@ -161,7 +164,7 @@ def _guard_warnings(captions, store) -> dict:
                 )
         found = {}
         for caption in captions:
-            warnings = caption_guard.check(caption, banned, hooks[caption.product_id])
+            warnings = caption_guard.check(caption, banned, hooks[caption.product_id], brand)
             if warnings:
                 found[caption.id] = [w["message"] for w in warnings]
         return found

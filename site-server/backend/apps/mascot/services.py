@@ -509,7 +509,7 @@ def overview(store) -> dict:
     kit_colours = brand_colours(store)
     return {
         "store": {"id": store.pk, "name": store.name, "colors": kit_colours, "has_logo": store_logo(store) is not None},
-        "roles": B.roles_public(), "options": options_public(), "lines": copy_guard.suggested_lines(store.name),
+        "roles": B.roles_public(), "options": options_public(), "lines": copy_guard.suggested_lines(store),
         "mascots": [mascot_dict(m) for m in Mascot.objects.filter(store=store)],
         "limits": {"max_mascots": MAX_MASCOTS, "max_text": MAX_TEXT, "max_renders": MAX_RENDERS},
         "notes": ["ماسکوت یک شخصیتِ کارتونیِ کشیده‌شده با کد است، نه آدمِ واقعی؛ هیچ مدلِ هوش مصنوعی یا کارتِ گرافیکی لازم نیست.",

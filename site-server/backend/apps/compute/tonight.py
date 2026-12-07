@@ -10,13 +10,17 @@
 (`build`) و چند «تلاشِ دوباره» (`retry`) را به همان ابزارهای موجود می‌سپارد. هر بخش جدا try/except دارد: خرابیِ یکی بقیه را نمی‌اندازد.
 
 هر ردیف: {"key", "title", "state": todo|doing|done|warn|fail|skip, "detail", ...}.
-وضعیت‌ها: todo = هنوز شروع نشده · waiting = منتظرِ روشن شدنِ سرورِ پردازش (کار/درخواست در صف است یا چیزی برای انجام نبوده؛ هنوز «انجام شد» نیست) ·
+
+چند سرورِ پردازش (۱۴۰۵/۰۹/۱۶): گزارش همیشه فهرستِ «همهٔ سرورهای فعال» را هم می‌دهد (`nodes`: نام، روشن/خاموش، آخرین دیدن، نسخهٔ عامل) و هر کدام را
+می‌شود جدا دید (`?node=`). بی‌انتخاب، همان سروری که روشن است (یا تازه‌ترین) نشان داده می‌شود؛ کارهای منتظر و درخواست‌های هوش مصنوعی هم تا وقتی «یکی» از
+سرورها روشن است «منتظرِ روشن شدنِ سرور» حساب نمی‌شوند.
+وضعیت‌ها: standby = این سرور خاموش است ولی سرورِ دیگری روشن است و کارها را انجام می‌دهد (مانع نیست) · todo = هنوز شروع نشده · waiting = منتظرِ روشن شدنِ سرورِ پردازش (کار/درخواست در صف است یا چیزی برای انجام نبوده؛ هنوز «انجام شد» نیست) ·
 doing = در جریان · done = تمام و سالم · warn = نیازِ شما یا نیمه‌کاره · fail = قرمز (دلیل و دکمهٔ «دوباره» دارد) · skip = برای این سیستم نیست.
 """
 # ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
-# اجزای اصلی: fa، pick_node، planned_features، motion_planned، power_row، update_row، extra_rows، installs_rows و 7 مورد
+# اجزای اصلی: fa، pick_node، nodes_overview، other_online_names، planned_features، motion_planned، power_row، update_row، extra_rows، installs_rows و 7 مورد
 # دیگر
-# وابسته به: compute.autopilot، compute.bootstrap_fa، compute.commands، compute.deferred، compute.models،
+# وابسته به: compute.autopilot، compute.bootstrap_fa، compute.digits، compute.commands، compute.deferred، compute.models،
 # compute.owner_steps، compute.queue و 10 مورد دیگر
 # توسط: compute.views_tonight
 # آزمون‌ها: compute.tests_deferred_e، compute.tests_tonight
@@ -35,6 +39,7 @@ from . import queue as QV
 from . import readiness
 from . import services as SV
 from . import updates as U
+from .digits import prose_tree
 from .models import ComputeJob, ComputeNode, ComputeSettings, SelfTestRun
 
 logger = logging.getLogger(__name__)
@@ -71,15 +76,49 @@ def _row(key, title, state, detail="", **extra) -> dict:
 
 # ───────────────────────────── انتخابِ گره
 
+def _enabled_nodes() -> list[ComputeNode]:
+    """همهٔ سرورهای پردازشِ فعال؛ روشن‌ها اول، بعد تازه‌ترین ضربان، بعد شناسه (ترتیبِ پایدار).
+    خروجی: list[ComputeNode].
+    """
+    nodes = list(ComputeNode.objects.filter(enabled=True))
+    nodes.sort(key=lambda n: (not n.online, -(n.last_seen.timestamp() if n.last_seen else 0), n.pk))
+    return nodes
+
+
 def pick_node(pk=None) -> ComputeNode | None:
-    """گرهٔ مالک: همان که خواسته شد؛ وگرنه آنلاین‌ترین (تازه‌ترین ضربان) بینِ گره‌های فعال."""
+    """گرهٔ نمایش‌داده‌شده: همان که خواسته شد؛ وگرنه آنلاین‌ترین (تازه‌ترین ضربان) بینِ گره‌های فعال.
+    ورودی: pk (شناسهٔ گره یا None)؛ خروجی: ComputeNode | None.
+    """
     if pk:
         return ComputeNode.objects.filter(pk=pk).first()
-    nodes = list(ComputeNode.objects.filter(enabled=True))
-    if not nodes:
-        return None
-    nodes.sort(key=lambda n: (not n.online, -(n.last_seen.timestamp() if n.last_seen else 0)))
-    return nodes[0]
+    nodes = _enabled_nodes()
+    return nodes[0] if nodes else None
+
+
+def nodes_overview(selected: ComputeNode | None) -> list[dict]:
+    """کارتِ هر سرورِ پردازشِ فعال برای «انتخابگرِ سرور» در پنل: نام، روشن/خاموش، آخرین دیدن، نسخهٔ عامل، کارهای در حالِ اجرا.
+
+    هر سرور (یکی، دو تا یا بیشتر؛ روشن یا خاموش) یک ردیف دارد و هیچ‌کدام دیگری را منتظر نگه نمی‌دارد: سرورِ روشن کار می‌کند، خاموش فقط نشان داده می‌شود.
+    ورودی: selected (گرهٔ نمایش‌داده‌شده در گزارش)؛ خروجی: list[dict] — {id, name, online, last_seen, age_s, agent, running, selected}.
+    """
+    now = timezone.now()
+    out = []
+    for n in _enabled_nodes():
+        age = int((now - n.last_seen).total_seconds()) if n.last_seen else None
+        try:
+            running = ComputeJob.objects.filter(node=n, state=ComputeJob.State.RUNNING).count()
+        except Exception:  # noqa: BLE001 - شمارشِ اضافی هرگز گزارش را نمی‌اندازد
+            running = 0
+        out.append({"id": n.pk, "name": n.name, "online": n.online, "last_seen": n.last_seen.isoformat() if n.last_seen else "", "age_s": age,
+                    "agent": (n.capabilities or {}).get("agent") or "", "running": running, "selected": bool(selected is not None and selected.pk == n.pk)})
+    return out
+
+
+def other_online_names(node: ComputeNode | None) -> list[str]:
+    """نامِ سرورهای پردازشیِ فعالِ روشن، جز گرهٔ داده‌شده (برای جمله‌هایی مثل «سرورِ دیگر روشن است و کارها را انجام می‌دهد»).
+    ورودی: node؛ خروجی: list[str].
+    """
+    return [n.name for n in _enabled_nodes() if n.online and (node is None or n.pk != node.pk)]
 
 
 # ───────────────────────────── آنچه قرار است نصب شود (از requirements.d؛ حتی وقتی گره خاموش است)
@@ -154,9 +193,9 @@ MOTION_TITLE = "استودیوی موشن: Node.js، رندرر و مرورگر"
 
 # ───────────────────────────── بخش‌ها
 
-def power_row(node) -> dict:
+def power_row(node, others_online=()) -> dict:
     """ردیفِ «روشنِ گره» برای گزارشِ «پیشرفتِ روشن‌شدن»: گره آنلاین است؟ آخرین دیدن؟ برمی‌گرداند dict.
-    ورودی: node؛ خروجی: dict.
+    ورودی: node؛ others_online = نامِ سرورهای روشنِ دیگر (اگر این گره خاموش است ولی دیگری کار می‌کند، همین را می‌نویسیم)؛ خروجی: dict.
     فراخوانی‌ها: _row، fa.
     """
     if node is None:
@@ -171,6 +210,12 @@ def power_row(node) -> dict:
         days = age / 86400
         detail = "خاموش؛ آخرین ارتباط %s پیش" % (("%s روز" % fa(int(days))) if days >= 1 else ("%s ساعت" % fa(int(age // 3600))))
         detail += ". کامپیوتر را روشن کنید (برنامه با ورود به ویندوز خودش بالا می‌آید؛ اگر نیامد، START.bat را یک بار بزنید)."
+    others = list(others_online or ())
+    if others:
+        # سرورِ دیگری روشن است و کارها را پیش می‌برد: این یکی «اختیاری» است و هیچ کاری به‌خاطرش منتظر نمی‌ماند
+        return _row("power", "سرورِ پردازش «%s» خاموش است" % node.name, "standby",
+                    "خاموش بودنِ این سرور مانعی نیست: «%s» روشن است و کارها را انجام می‌دهد. %s" % ("، ".join(others), detail),
+                    node=node.name, node_id=node.pk, last_seen=node.last_seen.isoformat() if node.last_seen else "")
     return _row("power", "سرورِ پردازش «%s» را روشن کنید" % node.name, "todo", detail, node=node.name, node_id=node.pk,
                 last_seen=node.last_seen.isoformat() if node.last_seen else "")
 
@@ -378,13 +423,19 @@ def selftests_rows(node) -> tuple[dict, list[dict]]:
     return _row("selftests", title, state, detail, run=run.pk, counts=dict(c), action="selftest"), rows
 
 
-def queue_rows(node) -> tuple[dict, list[dict]]:
-    """کارهای منتظر به تفکیکِ ویژگی: «با آمدنِ گره اجرا می‌شود» / «منتظرِ به‌روزرسانی» / «منتظرِ نصب» + شمارِ تمام‌شده و ناموفقِ ۲۴ ساعت."""
+def queue_rows(node, any_online=None) -> tuple[dict, list[dict]]:
+    """کارهای منتظر به تفکیکِ ویژگی: «با آمدنِ گره اجرا می‌شود» / «منتظرِ به‌روزرسانی» / «منتظرِ نصب» + شمارِ تمام‌شده و ناموفقِ ۲۴ ساعت.
+
+    ورودی: node (گرهٔ نمایش‌داده‌شده)؛ any_online (آیا «یکی» از سرورهای فعال روشن است؟ None ⇒ از خودِ دیتابیس) — کارها به هر سرورِ روشنی می‌روند،
+    پس تا یکی روشن است «منتظرِ روشن شدنِ سرور» نیستند.
+    """
     title = "اجرای خودکارِ کارهای منتظر"
     from . import sched
 
     prog = sched.progress_by_kind().get("kinds") or {}
-    off_line = node is None or not node.online
+    if any_online is None:
+        any_online = bool(node is not None and node.online) or bool(other_online_names(node))
+    off_line = not any_online                      # کارها به هر سرورِ روشن می‌روند؛ فقط وقتی هیچ‌کدام روشن نیست «منتظرِ روشن شدن» است
     fc = readiness._forecast(node) if node is not None else {"ready": Counter(), "needs_update": Counter(), "installing": Counter(), "parked": 0}
     kinds = sorted(set(prog) | set(fc["ready"]) | set(fc["needs_update"]) | set(fc["installing"]))
     rows = []
@@ -464,17 +515,33 @@ def ai_row(node=None) -> dict:
                 "هر درخواستی که بیاید و هیچ مسیری جواب ندهد «در صف تا روشن شدنِ سرورِ پردازش» می‌ماند و با روشن شدنِ گره خودکار اجرا می‌شود. ترتیب: %s." % order, pending=0, done=done_n)
 
 
-def before_checklist(planned: list[dict]) -> list[dict]:
-    """وقتی گره خاموش است: «وقتی روشنش کنید این‌ها خودشان اتفاق می‌افتد»."""
+def before_checklist(planned: list[dict], node=None) -> list[dict]:
+    """وقتی گره خاموش است: «وقتی روشنش کنید این‌ها خودشان اتفاق می‌افتد».
+
+    ورودی: planned (فهرستِ ویژگی‌های قرار-به-نصب)، node (گرهٔ نمایش‌داده‌شده یا None)؛ خروجی: list[dict] — {n, title, detail}.
+    هیچ نامِ مدل یا نسخه‌ای ثابت نیست: نسخه و مدل‌ها از خودِ گره (آخرین گزارشش) خوانده می‌شود و ویژگی‌ها از requirements.d.
+    """
     cfg = ComputeSettings.get()
     total = sum(f["bytes"] for f in planned)
+    caps = (node.capabilities or {}) if node is not None else {}
+    have = caps.get("agent") or ""
+    want = U.latest().get("version") or ""
+    models = [str(m) for m in (caps.get("ollama_models") or [])][:6]
+    names = "، ".join(f["title"] for f in planned[:6]) + (" و …" if len(planned) > 6 else "")
+    if have and want and have != want:
+        upd = "نسخهٔ نرم‌افزارِ گره %s است و بستهٔ سایت %s؛ گره بستهٔ تازه را از همین سایت می‌گیرد و خودش دوباره راه می‌افتد." % (fa(have), fa(want))
+    elif have:
+        upd = "نسخهٔ نرم‌افزارِ گره %s است؛ اگر سایت نسخهٔ تازه‌تری داشته باشد گره آن را از همین سایت می‌گیرد و خودش دوباره راه می‌افتد." % fa(have)
+    else:
+        upd = "اگر نسخهٔ نرم‌افزارِ گره قدیمی باشد، بستهٔ تازه را از همین سایت می‌گیرد و خودش دوباره راه می‌افتد."
     items = [
         ("۱", "کامپیوترِ گرافیکی را روشن کنید", "برنامه با ورود به ویندوز خودش بالا می‌آید؛ اگر نیامد START.bat را یک بار اجرا کنید. کارِ دیگری از شما لازم نیست."),
-        ("۲", "نرم‌افزارِ گره خودش به‌روز می‌شود", "نسخهٔ قدیمی (۲٫۱۰) بستهٔ تازه را از همین سایت می‌گیرد و خودش دوباره راه می‌افتد؛ اگر بد درآمد به نسخهٔ قبل برمی‌گردد. "
+        ("۲", "نرم‌افزارِ گره خودش به‌روز می‌شود", upd + " اگر بد درآمد به نسخهٔ قبل برمی‌گردد. "
                                                  + ("به‌روزرسانیِ خودکار روشن است." if cfg.auto_update else "⚠ به‌روزرسانیِ خودکار خاموش است؛ START.bat هنگامِ شروع همین کار را می‌کند.")),
-        ("۳", "نیازمندی‌ها خودشان نصب می‌شوند", "%s ویژگی (تشخیصِ گفتار، Piper، مرورگرِ خزنده، Blender، Node.js، ffmpeg با NVENC، …)؛ حدودِ %s فایلِ ثابت از سایت، بقیه از PyPI و hf-mirror. "
-                                               "نصبِ اولِ هر ویژگی به بازهٔ دانلود بسته نیست." % (fa(len(planned)), _mb(total))),
-        ("۴", "مدل‌های خودِ شما روی کارت کار می‌کنند", "Ollama و ComfyUI روشن می‌شوند؛ مدل‌های شما (qwen3 و qwq و …) تغییر نمی‌کنند؛ مسیرِ هوش مصنوعی همه‌جا اول گره است و بعد متیس."),
+        ("۳", "نیازمندی‌ها خودشان نصب می‌شوند", "%s ویژگی%s؛ حدودِ %s فایلِ ثابت از سایت، بقیه از PyPI و hf-mirror. "
+                                               "نصبِ اولِ هر ویژگی به بازهٔ دانلود بسته نیست." % (fa(len(planned)), (" (%s)" % names) if names else "", _mb(total))),
+        ("۴", "مدل‌های خودِ شما روی کارت کار می‌کنند", "Ollama و ComfyUI روشن می‌شوند؛ مدل‌هایی که خودتان روی کارت گذاشته‌اید%s تغییر نمی‌کنند؛ مسیرِ هوش مصنوعی همه‌جا اول گره است و بعد متیس."
+         % ((" (%s)" % "، ".join(models)) if models else "")),
         ("۵", "هر ویژگی آزمایش می‌شود", ("آزمونِ خودکارِ هر ویژگی (یک کارِ واقعیِ کوچک) پس از به‌روزرسانی اجرا می‌شود" if cfg.auto_selftest else "⚠ آزمونِ خودکار خاموش است")
                                       + "؛ نتیجه همین‌جا سبز/قرمز با دلیل دیده می‌شود."),
         ("۶", "کارهای منتظر خودشان اجرا می‌شوند", "کارهایی که در صف مانده‌اند (تصویر، موشن، صدا، …) و درخواست‌های هوش مصنوعی که «در صف تا روشن شدنِ سرورِ پردازش» ماندند، بی‌هیچ کلیکی اجرا می‌شوند. "
@@ -497,9 +564,14 @@ def _safe(fn, key, title, *a):
         return _row(key, title, "warn", "این بخش خوانده نشد (%s)." % exc.__class__.__name__)
 
 
-def _phase(node, steps: dict) -> tuple[str, str]:
-    """(کلید، جمله) — «الان کجاییم؟»"""
+def _phase(node, steps: dict, others_online=()) -> tuple[str, str]:
+    """(کلید، جمله) — «الان کجاییم؟».
+
+    others_online: نامِ سرورهای روشنِ دیگر. اگر گرهٔ نمایش‌داده‌شده خاموش است ولی دیگری روشن، مرحله `standby` است (خاموشیِ این یکی مانع نیست).
+    """
     if node is None or not node.online:
+        if others_online:
+            return "standby", "این سرور خاموش است؛ «%s» روشن است و کارها را پیش می‌برد (به این یکی نیازی نیست)." % "، ".join(others_online)
         return "off", "سرورِ پردازش خاموش است. روشنش کنید؛ بقیه خودش پیش می‌رود."
     if steps["update"]["state"] in ("doing", "fail") and steps["update"].get("have") != steps["update"].get("want"):
         return "update", "نرم‌افزارِ گره در حالِ به‌روزرسانی است."
@@ -520,8 +592,10 @@ def build(node_pk=None) -> dict:
     فراخوانی‌ها: pick_node، planned_features، _safe، _phase، Counter، installs_rows.
     """
     node = pick_node(node_pk)
+    others = other_online_names(node)
+    any_online = bool(node is not None and node.online) or bool(others)
     planned = planned_features()
-    power = _safe(power_row, "power", "روشن شدنِ سرورِ پردازش", node)
+    power = _safe(power_row, "power", "روشن شدنِ سرورِ پردازش", node, others)
     update = _safe(update_row, "update", "به‌روزرسانیِ خودکار", node)
     try:
         installs, install_rows = installs_rows(node, planned)
@@ -535,13 +609,13 @@ def build(node_pk=None) -> dict:
         logger.exception("tonight: selftests failed")
         tests, test_rows = _row("selftests", "آزمونِ خودکارِ هر ویژگی", "warn", "خوانده نشد (%s)." % exc.__class__.__name__), []
     try:
-        queue, queue_detail = queue_rows(node)
+        queue, queue_detail = queue_rows(node, any_online)
     except Exception as exc:  # noqa: BLE001
         logger.exception("tonight: queue failed")
         queue, queue_detail = _row("queue", "اجرای خودکارِ کارهای منتظر", "warn", "خوانده نشد (%s)." % exc.__class__.__name__), []
     ai = _safe(ai_row, "ai_queue", "درخواست‌های هوشِ مصنوعی در صف", node)
     steps = {"power": power, "update": update, "installs": installs, "models": models, "selftests": tests, "queue": queue, "ai_queue": ai}
-    phase, phase_text = _phase(node, steps)
+    phase, phase_text = _phase(node, steps, others)
     try:
         from . import owner_steps
 
@@ -550,18 +624,20 @@ def build(node_pk=None) -> dict:
         mine = []
     cfg = ComputeSettings.get()
     counts = Counter(s["state"] for s in steps.values())
-    return {
+    report = {
         "at": timezone.now().isoformat(timespec="seconds"), "phase": phase, "phase_text": phase_text,
         "node": ({"id": node.pk, "name": node.name, "online": node.online, "agent": (node.capabilities or {}).get("agent") or "",
                   "last_seen": node.last_seen.isoformat() if node.last_seen else ""} if node else None),
+        "nodes": nodes_overview(node), "any_online": any_online, "node_auto": not node_pk,
         "latest_agent": U.latest().get("version") or "",
         "steps": [power, update, installs, models, tests, queue, ai],
         "installs": install_rows, "tests": test_rows, "queue": queue_detail,
-        "checklist": before_checklist(planned) if (node is None or not node.online) else [],
+        "checklist": before_checklist(planned, node) if (node is None or not node.online) else [],
         "owner": mine,
         "auto": {"auto_update": cfg.auto_update, "auto_selftest": cfg.auto_selftest, "requeue_after_pass": cfg.requeue_after_pass},
         "counts": dict(counts),
     }
+    return prose_tree(report)                      # رقم‌های لاتینِ متنِ دیده‌شده (از آزمون‌ها/عامل) فارسی می‌شود؛ کد و خطای خام دست نمی‌خورد
 
 
 # ───────────────────────────── «دوباره»

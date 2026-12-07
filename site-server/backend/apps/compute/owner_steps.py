@@ -10,11 +10,15 @@
             unknown هنوز داده‌ای نیست (مثلاً گره هنوز روشن نشده)
 
 وضعیتِ «تیکِ مالک» در ``NM_DATA_DIR/owner-steps.json`` می‌ماند (فایل؛ بدونِ مهاجرت).
+
+کارهای مخصوصِ هر نصب (مثلاً «تأییدِ قیمت‌ها و ادعاهای یک برندِ مشخص») دیگر در کد نیستند (۱۴۰۵/۰۹/۱۶): هر نصب آن‌ها را در
+``NM_DATA_DIR/owner-steps-extra.json`` می‌نویسد — فهرستی از ``{"key", "title", "detail", "how", "decision"}`` — و همین‌جا کنارِ کارهای عمومی نشان داده می‌شود.
+رقم‌های لاتینِ متنِ دیده‌شده در خروجی فارسی می‌شود.
 هر بررسیِ زنده با try/except می‌گذرد: خرابیِ یکی بقیه را نمی‌اندازد.
 """
 # ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
-# اجزای اصلی: set_mark، definitions، build
-# وابسته به: compute.models، projects.builder، projects.builder.c21st، services.ai، services.ai.status
+# اجزای اصلی: set_mark، custom_steps، definitions، build
+# وابسته به: compute.digits، compute.models، projects.builder، projects.builder.c21st، services.ai، services.ai.status
 # توسط: compute.tonight، compute.views_platform
 # آزمون‌ها: compute.tests_gaps_goal
 from __future__ import annotations
@@ -27,6 +31,8 @@ from pathlib import Path
 
 from django.conf import settings
 from django.utils import timezone
+
+from .digits import prose_digits
 
 logger = logging.getLogger(__name__)
 
@@ -82,27 +88,49 @@ def _latest_selftest(key: str):
     """
     from .models import ComputeNode, SelfTestResult
 
-    node = ComputeNode.objects.filter(enabled=True).order_by("-last_seen").first()
+    nodes = list(ComputeNode.objects.filter(enabled=True).order_by("-last_seen"))
+    node = next((n for n in nodes if n.online), nodes[0] if nodes else None)       # سرورِ روشن اول (دو سرور ⇒ آن که کار می‌کند)
     if node is None:
         return None, None
     r = SelfTestResult.objects.filter(run__node=node, key=key).order_by("-run_id").first()
     return node, r
 
 
+def _age_text(last_seen) -> str:
+    """«۳۰ ساعت» / «۲ روز» / «۱۵ دقیقه» از آخرین ضربان (رقمِ فارسی)؛ نامعلوم ⇒ «نامعلوم».
+    ورودی: last_seen (datetime | None)؛ خروجی: str.
+    """
+    if not last_seen:
+        return "نامعلوم"
+    secs = max(0, int((timezone.now() - last_seen).total_seconds()))
+    if secs >= 2 * 86400:
+        n, unit = secs // 86400, "روز"
+    elif secs >= 3600:
+        n, unit = secs // 3600, "ساعت"
+    else:
+        n, unit = max(1, secs // 60), "دقیقه"
+    return prose_digits("%d %s" % (n, unit))
+
+
 def _live_node():
-    """یک گرهٔ آنلاین (یا None) برای سنجیدنِ شرط‌ها.
-    خروجی: tuple (2 مقدار).
+    """وضعِ «سرورهای پردازش» (همهٔ سرورهای فعال، نه فقط یکی): هر کدام روشن باشد کافی است؛ خاموش‌ها فقط گزارش می‌شوند.
+    خروجی: tuple (وضع، متن).
     مدل‌ها: ComputeNode.
     """
     from .models import ComputeNode
 
-    node = ComputeNode.objects.filter(enabled=True).order_by("-last_seen").first()
-    if node is None or not node.last_seen:
+    nodes = list(ComputeNode.objects.filter(enabled=True, last_seen__isnull=False).order_by("-last_seen"))
+    if not nodes:
         return "unknown", "هنوز هیچ سرورِ پردازشی ثبت نشده است."
-    if node.online:
-        return "ok", "«%s» روشن است (نسخهٔ عامل %s)." % (node.name, (node.capabilities or {}).get("agent") or "؟")
-    hours = int((timezone.now() - node.last_seen).total_seconds() // 3600)
-    return "todo", "«%s» از %d ساعت پیش خاموش است؛ کامپیوتر را روشن کنید (همه‌چیز خودش بالا می‌آید و آزمایش می‌شود)." % (node.name, hours)
+    online = [n for n in nodes if n.online]
+    off = [n for n in nodes if not n.online]
+    if online:
+        text = "؛ ".join("«%s» روشن است (نسخهٔ عامل %s)" % (n.name, prose_digits(str((n.capabilities or {}).get("agent") or "؟"))) for n in online) + "."
+        if off:
+            text += " (%s خاموش است، ولی تا وقتی یکی روشن است کارها منتظر نمی‌مانند.)" % "، ".join("«%s»" % n.name for n in off)
+        return "ok", text
+    names = "، ".join("«%s» (از %s پیش)" % (n.name, _age_text(n.last_seen)) for n in off)
+    return "todo", "%s خاموش است؛ هر کدام را روشن کنید کافی است (همه‌چیز خودش بالا می‌آید و آزمایش می‌شود)." % names
 
 
 def _instai_auto() -> bool:
@@ -178,16 +206,8 @@ def _c21st_key():
     except Exception as exc:  # noqa: BLE001
         return "unknown", "کاتالوگِ 21st.dev خوانده نشد (%s)." % exc.__class__.__name__
     if ks["has_key"]:
-        return "ok", "کلید ثبت است؛ سهمِ امروز %d از %d. کاتالوگ %d قطعه دارد." % (ks["left_today"], ks["limit"], n)
-    return "wait", "فهرستِ 21st.dev (%d قطعه) بی‌کلید کار می‌کند؛ برای گرفتنِ «کدِ» قطعه‌ها کلیدِ رایگانِ 21st.dev/mcp لازم است (۲ قطعه در روز)." % n
-
-
-def _chagher_facts():
-    """وضعِ کارِ مالک «واقعیت‌های چغر» (قیمت و آمار) که فقط مالک می‌داند؛ همیشه «منتظرِ مالک».
-    خروجی: tuple (2 مقدار).
-    """
-    return "wait", ("قیمتِ هر بسته و واحدش، آمارِ صفحهٔ اصلی (۹۸٪ رضایت، +۵۰۰ برنامه)، نامِ کاربریِ اینستاگرام (cheg_her یا Chagherg؟) و اسکرین‌شاتِ اپ را تأیید کنید؛ "
-                    "تا آن موقع در هیچ پیش‌نویسی نمی‌آید.")
+        return "ok", prose_digits("کلید ثبت است؛ سهمِ امروز %d از %d. کاتالوگ %d قطعه دارد." % (ks["left_today"], ks["limit"], n))
+    return "wait", prose_digits("فهرستِ 21st.dev (%d قطعه) بی‌کلید کار می‌کند؛ برای گرفتنِ «کدِ» قطعه‌ها کلیدِ رایگانِ 21st.dev/mcp لازم است (۲ قطعه در روز)." % n)
 
 
 def _remotion():
@@ -195,6 +215,42 @@ def _remotion():
     خروجی: tuple (2 مقدار).
     """
     return "wait", ("«استودیوی موشن» با Remotion ساخته می‌شود؛ برای شرکت‌های بزرگ‌تر از سه نفر مجوزِ تجاریِ Remotion لازم است. اگر کسب‌وکارتان کوچک‌تر است یا مجوز دارید تیک بزنید.")
+
+
+def _extra_path() -> Path:
+    """مسیرِ فایلِ کارهای مخصوصِ این نصب: NM_DATA_DIR/owner-steps-extra.json.
+    خروجی: Path.
+    """
+    return Path(settings.NM_DATA_DIR) / "owner-steps-extra.json"
+
+
+def custom_steps() -> list[dict]:
+    """کارهای مخصوصِ این نصب (مثلاً تأییدِ واقعیت‌های یک برند) را از فایلِ داده می‌خواند؛ نبودنِ فایل یا خرابیِ آن ⇒ [] (هرگز خطا نمی‌دهد).
+
+    قالبِ فایل: فهرستی از ``{"key": "یکتا", "title": "...", "detail": "وضعِ فعلی", "how": "چه کنید", "decision": true}``؛
+    ``decision`` (پیش‌فرض true) یعنی با تیکِ مالک بسته می‌شود. کلیدِ تکراری یا کلیدی که با کارهای عمومی یکی است نادیده گرفته می‌شود.
+    خروجی: list[dict] به شکلِ ``definitions()`` (با ``live`` که ("wait", detail) می‌دهد).
+    """
+    try:
+        data = json.loads(_extra_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    if not isinstance(data, list):
+        return []
+    taken = {"node_on", "instai_fresh", "ig_login", "metis_credit", "c21st_key", "remotion_licence"}
+    out = []
+    for item in data:
+        if not isinstance(item, dict):
+            continue
+        key = str(item.get("key") or "").strip()[:60]
+        title = str(item.get("title") or "").strip()[:200]
+        if not key or not title or key in taken:
+            continue
+        taken.add(key)
+        detail = str(item.get("detail") or "")[:600]
+        out.append({"key": key, "title": title, "decision": item.get("decision", True) is not False,
+                    "live": (lambda d=detail: ("wait", d)), "how": str(item.get("how") or "")[:600]})
+    return out
 
 
 def definitions() -> list[dict]:
@@ -213,10 +269,9 @@ def definitions() -> list[dict]:
          "how": "حسابِ متیس را شارژ کنید؛ یا فقط با مدل‌های روی کارت کار کنید (درخواست‌های ساخت تا آن موقع در صف می‌مانند)."},
         {"key": "c21st_key", "decision": True, "title": "21st.dev: کلیدِ API برای گرفتنِ کدِ قطعه‌ها (اختیاری)", "live": _c21st_key,
          "how": "در سایت‌ساز ⇒ قطعه‌ها ⇒ «کاتالوگِ 21st.dev» ⇒ «کلیدِ API» کلیدِ رایگانِ 21st.dev/mcp را بچسبانید."},
-        {"key": "chagher_facts", "decision": True, "title": "چغر: تأییدِ قیمت‌ها و ادعاها، نامِ کاربریِ اینستاگرام و اسکرین‌شات", "live": _chagher_facts,
-         "how": "فهرستِ «نامعلوم و تأییدنشده» در docs/chagher/brand-facts-fa.md؛ هر چه تأیید کردید در «جذب مشتری ⇒ دانشِ محصول» (محصولِ چغر) وارد کنید."},
         {"key": "remotion_licence", "decision": True, "title": "Remotion: تأییدِ مجوز", "live": _remotion,
          "how": "از remotion.dev/license ببینید به کسب‌وکارِ شما مجوزِ رایگان می‌رسد یا تجاری لازم است."},
+        *custom_steps(),
     ]
 
 
@@ -236,7 +291,7 @@ def build() -> dict:
         mark = marks.get(d["key"])
         if d.get("decision") and mark and state == "wait":
             state = "ok"                                   # تصمیم/تأییدِ مالک؛ داده‌ای نیست که زنده بسنجیم
-        rows.append({"key": d["key"], "title": d["title"], "state": state, "detail": detail, "how": d["how"], "marked": bool(mark), "marked_at": (mark or {}).get("at", ""),
-                     "markable": bool(d.get("decision"))})
+        rows.append({"key": d["key"], "title": prose_digits(d["title"]), "state": state, "detail": prose_digits(detail), "how": prose_digits(d["how"]),
+                     "marked": bool(mark), "marked_at": (mark or {}).get("at", ""), "markable": bool(d.get("decision"))})
     open_n = sum(1 for r in rows if r["state"] in ("todo", "wait"))
     return {"steps": rows, "open": open_n, "total": len(rows), "checked_at": timezone.now().isoformat(timespec="seconds")}

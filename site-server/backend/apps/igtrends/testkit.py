@@ -13,10 +13,10 @@ from apps.stores.models import Store
 NOW = 1_800_000_000          # a fixed «now» (epoch) for the pure functions
 
 
-def make_store(name="باشگاه آزمایشی", owner="ig-owner", business_type="gym"):
-    """تابعِ کمکیِ آزمون: ساختنِ «store»"""
+def make_store(name="باشگاه آزمایشی", owner="ig-owner", business_type="gym", brand_pack=""):
+    """تابعِ کمکیِ آزمون: ساختنِ «store» (brand_pack = «بستهٔ برند»، پیش‌فرض بدونِ بسته)"""
     user = User.objects.create_user(owner, password="x")
-    return user, Store.objects.create(owner=user, name=name, business_type=business_type)
+    return user, Store.objects.create(owner=user, name=name, business_type=business_type, brand_pack=brand_pack)
 
 
 def abagram_post(code, age_h=10, kind="reel", likes=900, comments=40, views=15000, caption="تمرین سینه در خانه #بدنسازی #تمرین_در_خانه",

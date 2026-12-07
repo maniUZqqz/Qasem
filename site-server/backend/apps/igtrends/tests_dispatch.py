@@ -311,7 +311,7 @@ class AutoScanTests(TestCase):
 
     def test_a_fitness_store_nobody_opened_still_gets_its_starter_pack_and_first_scan(self):
         """آزمون: «a fitness store nobody opened still gets its starter pack and first scan»"""
-        user2, store2 = make_store("چغر", "owner-chagher", business_type="gym")
+        user2, store2 = make_store("چغر", "owner-chagher", business_type="gym", brand_pack="chagher")
         other_user, other = make_store("فروشگاه لوازم خانگی", "owner-home", business_type="home")
         self.assertFalse(IgStoreConfig.objects.filter(store=store2).exists())
         node(rep=report(ready=True))

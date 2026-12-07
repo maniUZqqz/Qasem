@@ -58,7 +58,7 @@ ok(dl.includes('data-testid="rule-card-download"') && dl.includes('data-state="m
 ok(dl.includes('data-testid="rule-mode-download-manual"'), "دانلود «فقط دستی» دارد");
 ok(MODES.every((m) => dl.includes(`data-testid="rule-mode-download-${m.key}"`)), "دانلود هر هفت حالت را دارد");
 ok(dl.includes("فقط دستی — هیچ دانلودی خودکار شروع نمی‌شود."), "جملهٔ «الان چه می‌شود»");
-ok(dl.includes("۳ کار در صف") && dl.includes("۱ در حال اجرا") && dl.includes("پیش‌فرضِ داخلی"), "شمارِ کارها و منبعِ قاعده");
+ok(dl.includes("۳ کار در صف") && dl.includes("۱ در حال اجرا") && dl.includes("تنظیمِ آماده"), "شمارِ کارها و منبعِ قاعده");
 ok(!dl.includes("rule-release-download") && !dl.includes("rule-reset-download"), "بی‌کارِ منتظر و بی‌ردیف: نه «الان اجرا کن» نه «برگرداندن»");
 ok(!dl.includes("rule-start-download") && !dl.includes("rule-at-download"), "حالتِ دستی ساعت و تاریخ نمی‌خواهد");
 
@@ -68,7 +68,7 @@ ok(!rd.includes('data-testid="rule-mode-render-manual"'), "«فقط دستی» �
 ok(MODES.filter((m) => m.key !== "manual").every((m) => rd.includes(`data-testid="rule-mode-render-${m.key}"`)), "رندر شش حالت را دارد");
 ok(rd.includes('data-testid="rule-start-render"') && rd.includes('value="23:00"') && rd.includes('value="07:00"'), "ساعتِ شبِ ذخیره‌شده در فرم");
 ok(rd.includes("rule-release-render") && rd.includes("الان اجرا کن (۲)"), "«الان اجرا کن» با شمارِ کارهای منتظر");
-ok(rd.includes("rule-reset-render") && rd.includes("بازنویسیِ همین فروشگاه") && rd.includes("آخرین ویرایش: کارمند"), "بازنویسیِ فروشگاه: برگرداندن و منبع");
+ok(rd.includes("rule-reset-render") && rd.includes("تنظیمِ مخصوصِ همین فروشگاه") && rd.includes("آخرین ویرایش: کارمند"), "بازنویسیِ فروشگاه: برگرداندن و منبع");
 ok(rd.includes("بازشدن:"), "لحظهٔ بازشدن نوشته می‌شود");
 ok(rd.includes('role="radiogroup"') && rd.includes("هر شب از ساعتِ"), "گروهِ رادیویی و برچسبِ ساعتِ شب");
 

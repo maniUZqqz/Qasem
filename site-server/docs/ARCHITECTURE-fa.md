@@ -123,6 +123,8 @@ NMarketing «کارمندِ فروش و بازاریابیِ هوش مصنوعی
 (با کلیدهای `manual`/`allowed`/`next_open`) می‌دهد. کارِ سیستمی (آزمونِ خودکار، به‌روزرسانی) و کاری که کاربر صریحاً «الان» زده (`released_at`) معاف است.
 پنل: زبانهٔ «برنامهٔ زمانی» در بخشِ «سرورهای پردازش» (`/tools/compute/schedule`، `features/tools/compute/rules/`)؛ نشانیِ قدیمیِ `/tools/compute/tonight` به آن هدایت می‌شود.
 پیشرفتِ روشن‌شدنِ سرور (چک‌لیست، به‌روزرسانی ⇒ نصب ⇒ آزمون ⇒ کارهای منتظر) همان‌جا پایینِ صفحه است (`/api/v1/compute/startup/`؛ `tonight.py`).
+چند سرورِ پردازش (۱۴۰۵/۰۹/۱۶): هر سرورِ فعال (مثلاً دو کامپیوترِ گرافیکی) کارتِ خودش را در بخشِ پیشرفت دارد؛ `/api/v1/compute/startup/` فهرستِ `nodes` (روشن/خاموش، آخرین دیدن، نسخه) را می‌دهد و `?node=` گرهٔ نمایش را انتخاب می‌کند. کارها به هر سرورِ روشنی می‌روند و سرورِ خاموش هیچ‌چیز را منتظر نگه نمی‌دارد.
+بازهٔ میان‌بُرِ ۰۴:۰۰-۰۴:۰۱ (دانلودِ خودکار نشود) در دادهٔ تنظیمات هم به بازهٔ شبانهٔ عادی بازنشانی شد (`compute/migrations/0011`).
 شبیه‌سازیِ این زنجیره بدونِ نودِ واقعی: `deploy/node/sim/`.
 
 ## ۷. سایتِ عمومی (`website/`)
@@ -294,6 +296,8 @@ SPA با React 18 + TypeScript + Vite + Tailwind 4، زیرِ `/panel/` (`vite.c
 |---|---|
 | نوعِ کارِ تازه روی گره | `compute/services.py` (`CAPABILITY_PREFIXES`) + `compute/models.py` (`capability_for`) + `compute/queue.py` (`KIND_LABELS`) + `processing/` |
 | متنِ «چرا در صف است» | `compute/queue.py` |
+| رفتارِ ویژهٔ یک برند (نمونهٔ آمادهٔ طراحی، واقعیت‌های شخصیتِ برند، جمله‌های ماسکوت، شعارِ کپشن، صفحهٔ خودِ فروشگاه در ترندیاب) | `stores/brand_packs.py` + ستونِ `Store.brand_pack` (ادمین؛ نه نامِ فروشگاه) |
+| ممیزیِ منوی پنل (برای همه / فقط کارکنان / جابه‌جا / تکراری / زبانه) | `docs/panel/MENU-AUDIT-fa.md` + `frontend/src/features/panel/registry.ts` + `apps/panel/tests_menu_audit.py` |
 | کارهای سنگین کِی اجرا شوند (امشب، فردا شب، هر شب، دستی، …) | `compute/rules.py` + `compute/models_rules.py` + `compute/views_rules.py` + `frontend/src/features/tools/compute/rules/` |
 | صفحه/زبانهٔ تازه در منوی پنل | `panel/registry.py` + `frontend/src/features/panel/registry.ts` (زبانه: `menu: false`؛ صفحهٔ برداشته‌شده: `RETIRED_PAGES` + migration) |
 | نگه‌داریِ فایلِ کارها | `compute/retention.py` |

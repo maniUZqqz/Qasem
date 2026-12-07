@@ -771,9 +771,9 @@ def overview(store) -> dict:
     pr = persona_store.public(persona_store.get(store))
     return {
         "store": {"id": store.pk, "name": store.name, "colors": brand_colours(store), "has_logo": store_logo(store) is not None},
-        "roles": B.roles_public(), "options": options_public(), "lines": copy_guard.suggested_lines(store.name), "characters": chars, "persona": pr,
+        "roles": B.roles_public(), "options": options_public(), "lines": copy_guard.suggested_lines(store), "characters": chars, "persona": pr,
         "limits": {"max_characters": MAX_CHARACTERS, "max_text": MS.MAX_TEXT, "max_renders": MAX_RENDERS},
-        "usage": usage.summary(store), "has_facts": P.facts_for(store.name) is not None,
+        "usage": usage.summary(store), "has_facts": P.facts_for(store) is not None,
         "notes": ["شخصیتِ برند یک کارتونِ کشیده‌شده با کد است، نه آدمِ واقعی؛ بدونِ هوش مصنوعی و کارتِ گرافیک هم کار می‌کند.",
                   "متنِ حباب و کپشن را خودتان بنویسید یا از جمله‌های بی‌ادعا بردارید؛ قیمت، آمار، وعدهٔ نتیجه، نظرِ مشتری و ادعای پزشکی ننویسید."],
     }

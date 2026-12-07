@@ -122,11 +122,16 @@ check("تغییرِ بی‌اثر دکمهٔ ذخیره را روشن نمی‌�
 check("برچسب‌ها: وضعیت، منبع، برگرداندن، شمار، سرورها", () => {
   assert.deepEqual((["open", "waiting", "idle", "manual"] as const).map(stateTone), ["ok", "warn", "info", "neutral"]);
   assert.deepEqual((["open", "waiting", "idle", "manual"] as const).map(stateText), ["باز است", "منتظرِ زمان", "فقط وقتی بیکار", "فقط دستی"]);
-  assert.equal(sourceText(cat({}, { source: "store" }).rule, 5), "بازنویسیِ همین فروشگاه");
+  assert.equal(sourceText(cat({}, { source: "store" }).rule, 5), "تنظیمِ مخصوصِ همین فروشگاه");
   assert.ok(sourceText(cat({}, { source: "default" }).rule, 5).includes("برای این فروشگاه جدا تنظیم نشده"));
-  assert.equal(sourceText(cat({}, { source: "default" }).rule, null), "پیش‌فرضِ همهٔ فروشگاه‌ها");
-  assert.ok(sourceText(cat({}, { source: "legacy" }).rule, null).includes("قدیمی"));
-  assert.equal(sourceText(cat().rule, null), "پیش‌فرضِ داخلی");
+  assert.equal(sourceText(cat({}, { source: "default" }).rule, null), "تنظیمِ مشترکِ همهٔ فروشگاه‌ها");
+  assert.ok(sourceText(cat({}, { source: "legacy" }).rule, null).includes("پیش‌تر برای دانلودها"));
+  assert.equal(sourceText(cat().rule, null), "تنظیمِ آماده (هنوز چیزی ذخیره نکرده‌اید)");
+  // برچسب‌ها اصطلاحِ فنی (قدیمی/داخلی/پیش‌فرضِ داخلی/legacy/builtin) ندارند
+  for (const src of ["store", "default", "legacy", "builtin"] as const) {
+    const t = sourceText(cat({}, { source: src }).rule, 5) + sourceText(cat({}, { source: src }).rule, null);
+    assert.ok(!/legacy|builtin|داخلی|قدیمیِ/.test(t), `منبعِ ${src}: «${t}» اصطلاحِ فنی دارد`);
+  }
   assert.equal(canReset(cat({}, { source: "store" }).rule, 5), true);
   assert.equal(canReset(cat({}, { source: "default" }).rule, 5), false);
   assert.equal(canReset(cat({}, { source: "default" }).rule, null), true);

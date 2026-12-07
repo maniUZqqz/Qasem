@@ -64,8 +64,7 @@ _DOUBLE_PUNCT = re.compile(r"(?<!\.)\.\.(?!\.)|،،|؟؟|؛؛")
 UNVERIFIED_CLAIMS = ("با یک کلیک", "بدون خطا", "بهترین", "هرگز نمی‌تواند", "۱۰۰٪")
 #: «اسکنِ دستگاه … به‌صورتِ خودکار»: the scan registers nothing until the coach confirms
 _AUTO_SCAN = re.compile(r"(?:اسکن[^.!؟\n]{0,45}خودکار|خودکار[^.!؟\n]{0,45}اسکن)")
-#: the owner's slogan is «با چغر چغر تر شو» (two words); the glued «چغرتر» is the most common deviation
-_SLOGAN_GLUED = "چغرتر"
+# شعارِ برند و شکلِ غلطِ چسبیده‌اش از «بستهٔ برند»ِ فروشگاه می‌آید (``apps.stores.brand_packs``)، نه از ثابتِ این فایل
 #: everyday spoken forms (compared in the `normalize` form: no half-space) and the written verb forms
 _COLLOQUIAL = frozenset("رو میشه میتونه میتونید میتونم بذار بذاری بذارید داره نداره میکنه مینویسه میده میگیره نمیشه".split())
 _FORMAL_VERB = re.compile(r"^(?:میکند|میشود|میدهد|میتواند|میکنند|میدارد|میگذارد|میدهند|میگیرد|میکنیم|میشوند|مینویسد)$")
@@ -103,7 +102,7 @@ def hook_key(short_text: str) -> str:
     return _HOOK_STRIP.sub("", normalize(short_text or ""))
 
 
-def check(caption, banned: list[str] | None = None, hook_counts: dict[str, int] | None = None) -> list[dict]:
+def check(caption, banned: list[str] | None = None, hook_counts: dict[str, int] | None = None, brand: dict | None = None) -> list[dict]:
     """Warnings for one `Caption` row: `[{"code", "message"}]`, possibly empty.
 
     `banned` is the shop's «never say» list (one phrase each). Passing it in,
@@ -112,6 +111,9 @@ def check(caption, banned: list[str] | None = None, hook_counts: dict[str, int] 
 
     `hook_counts` maps `hook_key(short_text)` to how many captions of the SAME product open with that line: the model likes to write the
     same hook for every draft («چرا وقتت رو صرف نوشتن برنامه بذاری؟» ×4); it is passed in for the same reason as `banned`.
+
+    `brand` is the shop's brand-pack entry (`brand_packs.pack_info(store)`; `None`/`{}` for a shop without one): when it carries a `slogan`
+    and its glued misspelling `slogan_glued`, the glued form in a caption is flagged. Passed in for the same reason as `banned` (no query here).
     """
     banned = banned or []
     warnings: list[dict] = []
@@ -170,8 +172,9 @@ def check(caption, banned: list[str] | None = None, hook_counts: dict[str, int] 
         scan = _AUTO_SCAN.search(norm)
         if scan:
             add("unverified_claim", "«اسکنِ دستگاه» خودکار معرفی شده؛ طبقِ واقعیت‌های برند تا تأییدِ مربی چیزی ثبت نمی‌شود — این را بنویسید.", "auto-scan")
-        if normalize(_SLOGAN_GLUED) in norm:
-            add("slogan_spelling", "شعارِ برند «با چغر چغر تر شو» است (دو واژه، با فاصله)؛ «چغرتر» چسبیده نوشته شده.", "slogan")
+        glued = (brand or {}).get("slogan_glued")
+        if glued and normalize(glued) in norm:
+            add("slogan_spelling", f"شعارِ برند «{brand.get('slogan') or ''}» است؛ «{glued}» چسبیده نوشته شده — با همان فاصله‌ها بنویسید.", "slogan")
         words = _WORDS.findall(norm)
         if any(w in _COLLOQUIAL for w in words) and any(_FORMAL_VERB.match(w) for w in words):
             add("register_mix", "لحنِ محاوره‌ای و رسمی در یک متن قاطی شده («رو/می‌شه» کنارِ «می‌کند/را») — یک لحن انتخاب کنید.", "register")

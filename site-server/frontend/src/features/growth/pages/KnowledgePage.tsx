@@ -202,8 +202,10 @@ function ItemCard({ item, onEdit, onDelete, onToggle, onReset }: { item: Knowled
  * internal tools are seeded OFF and the price is empty until a person types it. The AI writer may only talk about what is here.
  */
 export default function KnowledgePage() {
-  const [product, setProduct] = useState<ProductKey>("nm");
-  const list = useGet<KnowledgeList>(`/knowledge/?product=${product}`);
+  // «" "» یعنی محصولِ پیش‌فرضِ سرور؛ بعد از رسیدنِ پاسخ، `product` همان کلیدی است که سرور برگردانده (هیچ کلیدِ محصولی در رابط ثابت نیست)
+  const [picked, setPicked] = useState<ProductKey>("");
+  const list = useGet<KnowledgeList>(`/knowledge/?product=${picked}`);
+  const product: ProductKey = list.data?.product ?? picked;
   const writer = useGet<WriterStatus>("/knowledge/writer-status/");
   const [editing, setEditing] = useState<KnowledgeItem | null>(null);
   const [adding, setAdding] = useState<KnowledgeSection | null>(null);
@@ -212,6 +214,9 @@ export default function KnowledgePage() {
   const act = useAction();
 
   const data = list.data;
+  // محصول‌ها و متن‌های هر کدام از سرور می‌آید (`products` در پاسخِ فهرست)؛ تا نیامده، همان محصولِ جاری تنها گزینه است
+  const products = data?.products ?? [{ key: product, label: product, short: product }];
+  const currentProduct = products.find((p) => p.key === product);
   const grouped = (data?.sections ?? []).map((s) => ({ ...s, items: (data?.items ?? []).filter((i) => i.section === s.key) }));
 
   /**
@@ -268,9 +273,7 @@ export default function KnowledgePage() {
     <div className="space-y-5" data-testid="knowledge-page">
       <PageHeader
         title="دانشِ محصول"
-        subtitle={product === "chagher"
-          ? "آنچه چغر واقعاً دارد و می‌تواند، فقط از سایتِ عمومیِ chagher.ir. نویسندهٔ هوشمندِ کمپین‌های چغر فقط به همین‌ها (و اطلاعاتِ خودِ لید) تکیه می‌کند."
-          : "آنچه آپ‌مارکت واقعاً دارد و می‌تواند، با زبانِ خودتان. نویسندهٔ هوشمند فقط به همین‌ها (و اطلاعاتِ خودِ لید) تکیه می‌کند و چیزی از خودش نمی‌سازد."}
+        subtitle={currentProduct?.knowledge_subtitle || "آنچه محصول واقعاً دارد و می‌تواند، با زبانِ خودتان. نویسندهٔ هوشمند فقط به همین‌ها (و اطلاعاتِ خودِ لید) تکیه می‌کند و چیزی از خودش نمی‌سازد."}
         actions={
           <Button variant="secondary" onClick={restore} disabled={act.busy} data-testid="knowledge-restore">
             <Icon name="refresh" size={15} /> بازگرداندنِ پیش‌فرض‌های حذف‌شده
@@ -279,25 +282,20 @@ export default function KnowledgePage() {
       />
 
       <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="محصول" data-testid="product-tabs">
-        {(data?.products ?? [{ key: "nm" as ProductKey, label: "NMarketing (آپ‌مارکت)", short: "NM" }, { key: "chagher" as ProductKey, label: "چغر", short: "چغر" }]).map((p) => (
+        {products.map((p) => (
           <button key={p.key} type="button" role="tab" aria-selected={product === p.key} data-product={p.key}
-            className={`u-btn u-btn-sm ${product === p.key ? "u-btn-primary" : "u-btn-secondary"}`} onClick={() => setProduct(p.key)}>
+            className={`u-btn u-btn-sm ${product === p.key ? "u-btn-primary" : "u-btn-secondary"}`} onClick={() => setPicked(p.key)}>
             {p.label}
           </button>
         ))}
         <span className="text-xs" style={{ color: "var(--text-3)" }}>هر کمپین یک محصول دارد؛ نویسنده فقط دانشِ همان محصول را می‌بیند.</span>
       </div>
 
-      {product === "chagher" ? (
-        <Alert tone="warn" title="آنچه تأیید نشده، فعال نیست">
-          هر جمله‌ای که این‌جا فعال است از سایتِ عمومیِ chagher.ir آمده. قیمتِ بسته (واحد و عدد)، آمارِ صفحهٔ اصلی (٪ رضایت، تعدادِ برنامه…) و نامِ کاربریِ اینستاگرام تأیید نشده‌اند: قیمت خالی و آن دو مورد غیرفعال‌اند و تا شما تأیید نکنید در هیچ پیامی نمی‌آیند.
-          امضای پیام (نام و شرکتِ فرستنده) از «تنظیماتِ جذب مشتری» می‌آید؛ پیش از کمپینِ چغر آن را بررسی کنید.
+      {currentProduct?.knowledge_alert ? (
+        <Alert tone={currentProduct.knowledge_alert.tone} title={currentProduct.knowledge_alert.title}>
+          {currentProduct.knowledge_alert.text}
         </Alert>
-      ) : (
-        <Alert tone="info" title="این متن‌ها از کجا آمده‌اند؟">
-          از خودِ محصول و سایتِ عمومیِ آن (صفحهٔ قیمت‌ها، صفحهٔ اصلی، فهرستِ قابلیت‌های پنل). هیچ قیمت، عدد، نظرِ مشتری یا نتیجهٔ فروشی از خودمان ننوشته‌ایم. چیزهایی که فقط ابزارِ داخلی‌اند (مثل سایت‌ساز) غیرفعال گذاشته شده‌اند تا شما تصمیم بگیرید به مشتری وعده‌اش را بدهید یا نه.
-        </Alert>
-      )}
+      ) : null}
 
       {data && data.summary.prices_missing > 0 && (
         <Alert tone="warn" title="قیمت وارد نشده است">

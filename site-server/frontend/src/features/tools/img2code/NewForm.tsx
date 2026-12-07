@@ -198,7 +198,7 @@ export default function NewForm({ storeId, options, engine, onCreated }: { store
               </Select>
             </Field>
             <Field label="عنوان (اختیاری)">
-              <Input value={title} maxLength={160} onChange={(e) => setTitle(e.target.value)} placeholder="مثلاً صفحهٔ فرودِ چغر" data-testid="i2c-title" />
+              <Input value={title} maxLength={160} onChange={(e) => setTitle(e.target.value)} placeholder="مثلاً صفحهٔ فرودِ فروشگاه" data-testid="i2c-title" />
             </Field>
           </div>
         </div>

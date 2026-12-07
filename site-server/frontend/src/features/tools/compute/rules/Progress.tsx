@@ -2,8 +2,10 @@
  * بخشِ «پیشرفتِ روشن‌شدنِ سرورِ پردازش» در صفحهٔ «برنامهٔ زمانیِ پردازش» (فقط کارکنان): چک‌لیستِ «وقتی سرور روشن شود چه می‌شود»، پیشرفتِ
  * زندهٔ به‌روزرسانی ⇒ نصب ⇒ آزمون ⇒ کارهای منتظر، و کارهایی که فقط صاحبِ حساب می‌تواند بکند. (قبلاً صفحهٔ جدا و منوی «امشب» بود؛
  * حالا بخشی از بخشِ پردازش است و به هیچ شب و هیچ ماشینِ مشخصی وابسته نیست.)
+ * چند سرور (۱۴۰۵/۰۹/۱۶): بالای بخش یک کارتِ جدا برای «هر» سرورِ پردازشِ فعال هست (روشن/خاموش، آخرین ارتباط، نسخه)؛ هر کدام را می‌شود برای دیدنِ
+ * پیشرفتش انتخاب کرد، و بی‌انتخاب همان که روشن است نشان داده می‌شود؛ هیچ سروری دیگری را منتظر نگه نمی‌دارد.
  * نمادهای اصلی: default Progress().
- * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، ../selftest/selftest.css،
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، ../selftest/selftest.css، ../faDigits.ts، ../queue/model.ts (relativeTime)،
  * ./progress.css.
  * استفاده می‌شود در: ./index.tsx.
  */
@@ -14,6 +16,8 @@ import { Link } from "react-router-dom";
 import { api, errorMessage } from "../../../../api/client";
 import Icon from "../../../../components/Icon";
 import { Alert, Badge, Button, Card, ErrorBox, Spinner, fa } from "../../../../components/ui";
+import { faDigits } from "../faDigits";
+import { relativeTime } from "../queue/model";
 import "../selftest/selftest.css";
 import "./progress.css";
 
@@ -26,7 +30,7 @@ import "./progress.css";
  * (نامِ قدیمیِ /compute/tonight/ هم جواب می‌دهد؛ backend/apps/compute/tonight.py). هر سرورِ پردازشی که باشد (یکی، چند تا یا هیچ) کار می‌کند.
  */
 
-type StepState = "todo" | "waiting" | "doing" | "done" | "warn" | "fail" | "skip";
+type StepState = "todo" | "waiting" | "doing" | "done" | "warn" | "fail" | "skip" | "standby";
 type Row = {
   key: string;
   title: string;
@@ -47,11 +51,16 @@ type Row = {
   models?: string[];
   comfyui?: boolean;
 };
+/** کارتِ یک سرورِ پردازش در انتخابگرِ سرور (از `nodes` در گزارش) */
+export type NodeCard = { id: number; name: string; online: boolean; last_seen: string; age_s: number | null; agent: string; running: number; selected: boolean };
 type Report = {
   at: string;
-  phase: "off" | "update" | "installs" | "tests" | "jobs" | "attention" | "done";
+  phase: "off" | "standby" | "update" | "installs" | "tests" | "jobs" | "attention" | "done";
   phase_text: string;
   node: { id: number; name: string; online: boolean; agent: string; last_seen: string } | null;
+  nodes: NodeCard[];
+  any_online: boolean;
+  node_auto: boolean;
   latest_agent: string;
   steps: Row[];
   installs: Row[];
@@ -63,10 +72,10 @@ type Report = {
   counts: Record<string, number>;
 };
 
-const TONE: Record<StepState, "ok" | "bad" | "warn" | "neutral" | "info" | "brand"> = { done: "ok", fail: "bad", warn: "warn", doing: "brand", waiting: "info", todo: "neutral", skip: "neutral" };
-const TEXT: Record<StepState, string> = { done: "انجام شد", fail: "قرمز", warn: "نیازِ توجه", doing: "در جریان", waiting: "منتظرِ روشن شدنِ سرور", todo: "هنوز نه", skip: "برای این سیستم نیست" };
+const TONE: Record<StepState, "ok" | "bad" | "warn" | "neutral" | "info" | "brand"> = { done: "ok", fail: "bad", warn: "warn", doing: "brand", waiting: "info", todo: "neutral", skip: "neutral", standby: "info" };
+const TEXT: Record<StepState, string> = { done: "انجام شد", fail: "قرمز", warn: "نیازِ توجه", doing: "در جریان", waiting: "منتظرِ روشن شدنِ سرور", todo: "هنوز نه", skip: "برای این سیستم نیست", standby: "آماده‌باش؛ سرورِ دیگر کار می‌کند" };
 const ACTION_TEXT: Record<string, string> = { update: "به‌روزرسانیِ دوباره", bootstrap: "نصبِ دوباره", selftest: "آزمونِ دوباره", requeue: "کارهای ناموفق را دوباره بفرست" };
-const PHASE_TONE: Record<Report["phase"], "ok" | "bad" | "warn" | "neutral" | "info" | "brand"> = { off: "warn", update: "brand", installs: "brand", tests: "brand", jobs: "brand", attention: "bad", done: "ok" };
+const PHASE_TONE: Record<Report["phase"], "ok" | "bad" | "warn" | "neutral" | "info" | "brand"> = { off: "warn", standby: "info", update: "brand", installs: "brand", tests: "brand", jobs: "brand", attention: "bad", done: "ok" };
 const POLL_FAST = 5000;
 const POLL_SLOW = 20000;
 
@@ -104,6 +113,69 @@ function mb(bytes?: number): string {
 }
 
 /**
+ * «آخرین ارتباط» یک سرور به فارسی و با رقمِ فارسی: روشن ⇒ «همین الان/۴ ثانیه پیش»، خاموش ⇒ «۳۰ ساعت پیش»، هرگز وصل نشده ⇒ «هرگز وصل نشده».
+ * ورودی: n: NodeCard، nowMs؛ خروجی: string.
+ */
+export function lastSeenText(n: Pick<NodeCard, "last_seen" | "online">, nowMs: number = Date.now()): string {
+  if (!n.last_seen) return "هرگز وصل نشده";
+  if (Date.parse(n.last_seen) > nowMs) return "همین الان";        // ساعتِ گره چند دقیقه جلوتر از سایت است ⇒ «۲ ساعت دیگر» نمی‌نویسیم
+  return relativeTime(n.last_seen, nowMs);
+}
+
+/**
+ * کامپوننت React «NodePicker»: یک کارت برای هر سرورِ پردازشِ فعال (روشن/خاموش، آخرین ارتباط، نسخه، کارهای در حالِ اجرا)؛ کلیک = دیدنِ پیشرفتِ همان سرور.
+ * ورودی‌ها (props): nodes، auto (آیا انتخاب خودکار است)، onPick(id | null).
+ * خروجی: JSX.
+ */
+export function NodePicker({ nodes, auto, onPick }: { nodes: NodeCard[]; auto: boolean; onPick: (id: number | null) => void }) {
+  return (
+    <Card padded={false}>
+      <div className="nmt-sec" data-testid="progress-nodes">
+        <div className="nmt-sec-title">
+          <h2>سرورهای پردازش</h2>
+          <span>
+            {nodes.length === 0
+              ? "هنوز سروری ثبت نشده"
+              : `${fa(nodes.filter((n) => n.online).length)} از ${fa(nodes.length)} روشن است · هر کدام روشن باشد کارها را انجام می‌دهد`}
+          </span>
+        </div>
+        {nodes.length > 0 && (
+          <div className="nmr-nodes">
+            {nodes.map((n) => (
+              <button
+                key={n.id}
+                type="button"
+                className={`nmr-node ${n.selected ? "selected" : ""}`}
+                aria-pressed={n.selected}
+                data-node={n.id}
+                data-online={n.online ? "1" : "0"}
+                onClick={() => onPick(n.id)}
+              >
+                <span className="nmr-node-head">
+                  <span className={`nmt-dot ${n.online ? "online" : "offline"}`} />
+                  <b className="nmt-wrap">{n.name}</b>
+                  <Badge tone={n.online ? "ok" : "neutral"}>{n.online ? "روشن" : "خاموش"}</Badge>
+                </span>
+                <span className="nmt-small">آخرین ارتباط: {lastSeenText(n)}</span>
+                <span className="nmt-small">
+                  {n.agent ? <>نرم‌افزارِ گره <span dir="ltr">{n.agent}</span></> : "نسخهٔ نرم‌افزار نامعلوم"}
+                  {n.online ? ` · ${n.running ? `${fa(n.running)} کار در حالِ اجرا` : "بیکار"}` : ""}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+        {nodes.length > 1 && !auto && (
+          <p className="nmt-small">
+            <button type="button" className="nmr-link" onClick={() => onPick(null)} data-testid="progress-auto">نمایشِ خودکار (سرورِ روشن)</button>
+          </p>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+/**
  * کامپوننت React «Progress»: بخشِ پیشرفتِ روشن‌شدنِ سرورِ پردازش.
  * بدونِ props.
  * هوک‌ها: useState×5، useRef×1، useEffect×3، useCallback×1.
@@ -117,6 +189,7 @@ export default function Progress() {
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [pick, setPick] = useState<number | null>(null);      // null ⇒ خودکار (سرورِ روشن)
   const alive = useRef(true);
 
   useEffect(() => {
@@ -130,18 +203,18 @@ export default function Progress() {
    * تابعِ پایدار (useCallback) «load»: بارگذاری.
    * خروجی: Promise.
    * اثر جانبی: فراخوانی GET /compute/startup/؛ تغییر state: setData، setErr.
-   * وابسته به: [].
+   * وابسته به: [pick].
    */
   const load = useCallback(async () => {
     try {
-      const { data: d } = await api.get<Report>("/compute/startup/");
+      const { data: d } = await api.get<Report>("/compute/startup/", { params: pick ? { node: pick } : {} });
       if (!alive.current) return;
       setData(d);
       setErr(null);
     } catch (e) {
       if (alive.current) setErr(errorMessage(e));
     }
-  }, []);
+  }, [pick]);
 
   useEffect(() => {
     void load();
@@ -203,12 +276,14 @@ export default function Progress() {
 
       {data && (
         <>
+          <NodePicker nodes={data.nodes ?? []} auto={data.node_auto ?? true} onPick={(id) => setPick(id)} />
+
           <Card padded={false}>
             <div className="nmt-sec" data-testid="progress-status">
               <div className="nmt-head">
                 <span className={`nmt-dot ${node?.online ? "online" : "offline"}`} />
                 <span className="nmt-name">{node ? node.name : "سرورِ پردازشی ثبت نیست"}</span>
-                <Badge tone={PHASE_TONE[data.phase]}>{data.phase_text}</Badge>
+                <Badge tone={PHASE_TONE[data.phase]}>{faDigits(data.phase_text)}</Badge>
                 <span className="nmt-head-end">
                   {node?.online && (
                     <Button size="sm" variant="secondary" disabled={busy !== null} onClick={() => void retry("kick")}>
@@ -238,8 +313,8 @@ export default function Progress() {
                 <ol className="nmtn-check">
                   {data.checklist.map((c) => (
                     <li key={c.n}>
-                      <b className="nmt-wrap">{c.title}</b>
-                      <p className="nmt-detail">{c.detail}</p>
+                      <b className="nmt-wrap">{faDigits(c.title)}</b>
+                      <p className="nmt-detail">{faDigits(c.detail)}</p>
                     </li>
                   ))}
                 </ol>
@@ -251,7 +326,7 @@ export default function Progress() {
             <div className="nmt-sec" data-testid="progress-steps">
               <div className="nmt-sec-title">
                 <h2>پیشرفت</h2>
-                <span>{data.node?.online ? "هر ۵ ثانیه تازه می‌شود" : "با روشن شدنِ گره زنده می‌شود"}</span>
+                <span>{data.node?.online ? "هر ۵ ثانیه تازه می‌شود" : data.any_online ? "این سرور خاموش است؛ سرورِ دیگر کار می‌کند" : "با روشن شدنِ گره زنده می‌شود"}</span>
               </div>
               <div className="nmt-list">
                 {data.steps.map((s, i) => {
@@ -262,7 +337,7 @@ export default function Progress() {
                       <div className="nmt-test-row">
                         <span className="nmtn-n">{fa(i + 1)}</span>
                         <Badge tone={TONE[s.state]}>{TEXT[s.state]}</Badge>
-                        <b className="nmt-test-title">{s.title}</b>
+                        <b className="nmt-test-title">{faDigits(s.title)}</b>
                         <span className="nmt-test-end">
                           {s.action && ACTION_TEXT[s.action] && (s.state === "fail" || s.state === "warn" || (s.action === "update" && s.state === "doing")) && (
                             <Button size="sm" variant="secondary" disabled={busy !== null} onClick={() => void retry(s.action!)}>
@@ -276,7 +351,7 @@ export default function Progress() {
                           )}
                         </span>
                       </div>
-                      <p className="nmt-detail">{s.detail}</p>
+                      <p className="nmt-detail">{faDigits(s.detail)}</p>
                       {s.key === "models" && Array.isArray(s.kinds) && (s.kinds as { kind: string; label: string; model: string; installed: boolean; substitute: string; reason: string }[]).length > 0 && (
                         <div className="nmt-chips">
                           {(s.kinds as { kind: string; label: string; model: string; installed: boolean; substitute: string; reason: string }[]).map((k) => (
@@ -293,10 +368,10 @@ export default function Progress() {
                             <div key={r.key} className="nmt-feat" data-row={r.key} data-state={r.state}>
                               <div className="nmt-feat-head">
                                 <Badge tone={TONE[r.state]}>{TEXT[r.state]}</Badge>
-                                <span className="nmt-feat-title">{r.title}</span>
+                                <span className="nmt-feat-title">{faDigits(r.title)}</span>
                                 {r.bytes ? <span className="nmt-small">حدود {mb(r.bytes)}</span> : null}
                               </div>
-                              {r.detail && <p className="nmt-detail">{r.detail}</p>}
+                              {r.detail && <p className="nmt-detail">{faDigits(r.detail)}</p>}
                               <Bar value={r.progress} />
                               {r.items?.some((it) => it.state === "fail" || it.state === "doing") && (
                                 <div>
@@ -306,7 +381,7 @@ export default function Progress() {
                                       <div key={it.id} className="nmt-item">
                                         <div className="nmt-item-row">
                                           <Badge tone={TONE[it.state]}>{TEXT[it.state]}</Badge>
-                                          <span>{it.title}</span>
+                                          <span>{faDigits(it.title)}</span>
                                           {it.tries > 1 && <span className="nmt-small">تلاشِ {fa(it.tries)}</span>}
                                         </div>
                                         <Bar value={it.progress} />
@@ -341,12 +416,12 @@ export default function Progress() {
                     <div key={o.key} className="nmt-test" data-owner={o.key}>
                       <div className="nmt-test-row">
                         <Badge tone={o.state === "todo" ? "bad" : "warn"}>{o.state === "todo" ? "مانده" : "منتظرِ تأییدِ شما"}</Badge>
-                        <b className="nmt-wrap">{o.title}</b>
+                        <b className="nmt-wrap">{faDigits(o.title)}</b>
                       </div>
-                      <p className="nmt-detail">{o.detail}</p>
+                      <p className="nmt-detail">{faDigits(o.detail)}</p>
                       <p className="nmt-small nmt-wrap">
                         <b>چه کنید: </b>
-                        {o.how}
+                        {faDigits(o.how)}
                       </p>
                     </div>
                   ))}

@@ -42,6 +42,6 @@ class StoreAdmin(admin.ModelAdmin):
         "مرز مستأجرها: هر چیزی در این سیستم به یک فروشگاه تعلق دارد. حذف یک فروشگاه "
         "یعنی حذف محصول‌ها، سفارش‌ها و محتوایش."
     )
-    list_display = ["name", "owner", "business_type", "is_active", "created_at"]
+    list_display = ["name", "owner", "business_type", "brand_pack", "is_active", "created_at"]
     search_fields = ["name", "owner__username"]
     inlines = [StoreProfileInline, ContentAutomationInline]

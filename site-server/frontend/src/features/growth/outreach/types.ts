@@ -441,10 +441,17 @@ export type KnowledgeItem = {
 };
 
 /**
- * نوع «ProductKey»: یکی از "nm"، "chagher".
+ * نوع «ProductKey»: کلیدِ یکی از محصول‌هایی که سرور می‌شناسد (`GET /growth/knowledge/products/`)؛ رابطِ کاربری هیچ محصولی را ثابت نمی‌داند.
  */
-export type ProductKey = "nm" | "chagher";
-export type ProductInfo = { key: ProductKey; label: string; short: string };
+export type ProductKey = string;
+/**
+ * نوع «ProductInfo»: یک محصولِ قابلِ معرفی با متن‌های رابطش (همه از سرور می‌آید): برچسب، نامِ کوتاه، گزینهٔ فهرست، نکتهٔ نویسنده،
+ * زیرعنوانِ صفحهٔ دانش و هشدار/یادداشتِ همان صفحه.
+ */
+export type ProductInfo = {
+  key: ProductKey; label: string; short: string; option?: string; writer_hint?: string; knowledge_subtitle?: string;
+  knowledge_alert?: { tone: "info" | "warn"; title: string; text: string };
+};
 
 /**
  * نوع داده «KnowledgeList».

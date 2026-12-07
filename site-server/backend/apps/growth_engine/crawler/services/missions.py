@@ -261,7 +261,7 @@ def create_from_preset(key: str, user=None, overrides: dict | None = None) -> Cr
     if preset.pitch is not None:
         p = preset.pitch
         spec.setdefault("pitch", {"brand": p.brand, "what": p.what, "benefit": p.benefit, "cta": p.cta, "voice": p.voice, "sms": p.sms})
-    store = _store_of(preset.store_id)
+    store = _store_of(preset.resolved_store_id())
     return create_mission(
         {"name": overrides.get("name") or preset.name, "preset_key": preset.key, "product": preset.product, "store_id": store.pk if store else None,
          "spec": spec, "schedule_days": overrides.get("schedule_days", 0), "notes": preset.description},

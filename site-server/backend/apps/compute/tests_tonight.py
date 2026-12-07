@@ -121,6 +121,89 @@ class OffBeforeTests(TonightBase):
         self.assertIn("خاموش", r["checklist"][1]["detail"])
 
 
+class TwoNodesTests(TonightBase):
+    """دو سرورِ پردازش (۱۴۰۵/۰۹/۱۶): هر دو در گزارش دیده می‌شوند؛ هر کدام روشن باشد کار می‌کند و خاموشِ دیگر هیچ‌چیز را منتظر نگه نمی‌دارد."""
+
+    def two(self, a_online=False, b_online=True):
+        """دو گرهٔ ساختگی با نام‌های دلخواه (a و b)؛ خروجی: (a, b)."""
+        a = self.node(online=a_online, name="node-a")
+        b = self.node(online=b_online, name="node-b")
+        return a, b
+
+    def test_report_lists_every_enabled_node_with_state_and_last_seen(self):
+        """آزمون: `nodes` همهٔ سرورهای فعال را دارد (روشن اول)؛ نام، روشن/خاموش، آخرین دیدن، نسخه و گرهٔ نمایش‌داده‌شده."""
+        a, b = self.two()
+        ComputeNode.objects.create(name="node-off", enabled=False, last_seen=None)       # غیرفعال در فهرست نمی‌آید
+        r = tonight.build()
+        self.assertEqual([n["name"] for n in r["nodes"]], ["node-b", "node-a"])
+        self.assertEqual([n["online"] for n in r["nodes"]], [True, False])
+        self.assertTrue(r["nodes"][0]["selected"] and not r["nodes"][1]["selected"])
+        self.assertTrue(r["nodes"][1]["last_seen"] and r["nodes"][1]["age_s"] >= 4 * 86400)
+        self.assertEqual(r["nodes"][0]["agent"], "2.34")
+        self.assertTrue(r["any_online"] and r["node_auto"])
+        self.assertEqual(r["node"]["name"], "node-b")
+
+    def test_default_view_picks_the_online_node_and_a_pick_shows_the_other(self):
+        """آزمون: بی‌انتخاب سرورِ روشن نشان داده می‌شود؛ با `node=` همان که خواسته شد (حتی خاموش)."""
+        a, b = self.two()
+        self.assertEqual(tonight.build()["node"]["id"], b.pk)
+        r = tonight.build(a.pk)
+        self.assertEqual(r["node"]["id"], a.pk)
+        self.assertFalse(r["node_auto"])
+        self.assertTrue(next(n for n in r["nodes"] if n["id"] == a.pk)["selected"])
+
+    def test_an_offline_node_is_standby_not_a_blocker_when_the_other_is_online(self):
+        """آزمون: گرهٔ خاموش وقتی دیگری روشن است «آماده‌باش» است: مرحله standby، بدونِ «منتظرِ روشن شدن»، و کارها منتظر نیستند."""
+        a, b = self.two()
+        ComputeJob.objects.create(kind="comfy.graph", state=ComputeJob.State.QUEUED, payload={})
+        r = tonight.build(a.pk)
+        self.assertEqual(r["phase"], "standby")
+        self.assertIn("node-b", r["phase_text"])
+        power = r["steps"][0]
+        self.assertEqual(power["state"], "standby")
+        self.assertIn("node-b", power["detail"])
+        queue = next(s for s in r["steps"] if s["key"] == "queue")
+        self.assertNotEqual(queue["state"], "waiting")
+        self.assertNotIn("منتظرِ روشن شدنِ سرورِ پردازش", queue["detail"])
+
+    def test_all_offline_still_waits_and_names_every_node(self):
+        """آزمون: وقتی هیچ سروری روشن نیست «منتظرِ روشن شدن» می‌ماند و هر دو گره در `nodes` هستند."""
+        self.two(b_online=False)
+        ComputeJob.objects.create(kind="comfy.graph", state=ComputeJob.State.QUEUED, payload={})
+        r = tonight.build()
+        self.assertFalse(r["any_online"])
+        self.assertEqual(r["phase"], "off")
+        self.assertEqual(len(r["nodes"]), 2)
+        self.assertEqual(next(s for s in r["steps"] if s["key"] == "queue")["state"], "waiting")
+
+    def test_checklist_has_no_fixed_model_names_or_versions(self):
+        """آزمون: چک‌لیستِ «وقتی روشنش کنید» نامِ مدل یا نسخهٔ ثابت ندارد؛ نسخه و مدل‌ها از خودِ گره می‌آید و بدونِ گره عمومی است."""
+        n = self.node(online=False, agent="2.36", ollama_models=["alpha:1b", "beta:2b"], code={"version": "2.36", "id": "x"})
+        text = " ".join(c["detail"] for c in tonight.build(n.pk)["checklist"])
+        self.assertNotIn("qwen3", text)
+        self.assertNotIn("qwq", text)
+        self.assertNotIn("۲٫۱۰", text)
+        self.assertIn("alpha:1b", text)
+        self.assertIn("۲.۳۶", text)
+        ComputeNode.objects.all().delete()
+        generic = " ".join(c["detail"] for c in tonight.build()["checklist"])
+        self.assertNotIn("qwen3", generic)
+        self.assertIn("اگر نسخهٔ نرم‌افزارِ گره قدیمی باشد", generic)
+
+    def test_digits_in_every_visible_text_are_persian(self):
+        """آزمون: متنِ دیده‌شدهٔ گزارش (حتی جزئیاتی که از آزمون‌ها می‌آید و لاتین نوشته شده) رقمِ فارسی دارد؛ نسخه و نامِ مدل و خطای خام دست‌نخورده‌اند."""
+        n = self.node()
+        run = SelfTestRun.objects.create(node=n, trigger="manual", agent_version="2.34")
+        SelfTestResult.objects.create(run=run, key="ollama_text", label="مدلِ متن", state="FAILED",
+                                      detail="کار بیش از مهلتش طول کشید (1225 ثانیه) v2.34 qwen3:30b")
+        r = tonight.build(n.pk)
+        row = next(t for t in r["tests"] if t["key"] == "test:Ollama (متن و بینایی)")
+        self.assertIn("(۱۲۲۵ ثانیه)", row["detail"])
+        self.assertIn("v2.34 qwen3:30b", row["detail"])
+        visible = json.dumps([r["phase_text"], [s["detail"] for s in r["steps"]], [t["detail"] for t in r["tests"]]], ensure_ascii=False)
+        self.assertNotRegex(visible.replace("v2.34", "").replace("qwen3:30b", ""), r"(?<![A-Za-z])[0-9]")
+
+
 class LiveTests(TonightBase):
     """گروهِ آزمون‌های «زنده» — 8 آزمون."""
     def test_online_old_agent_is_in_the_update_phase_and_nothing_else_runs(self):
@@ -236,6 +319,10 @@ class ApiTests(TonightBase):
         self.assertEqual(r.status_code, 200)
         self.assertIn("steps", r.json())
         self.assertEqual(len(r.json()["steps"]), 7)
+        self.assertIn("nodes", r.json())
+        pick = s.get("/api/v1/compute/startup/?node=%s" % r.json()["node"]["id"])
+        self.assertEqual(pick.status_code, 200)
+        self.assertEqual(pick.json()["node"]["id"], r.json()["node"]["id"])
 
     def test_retry_actions_use_the_existing_tools(self):
         """آزمون: کنش‌های تلاشِ دوباره از ابزارهای موجود استفاده می‌کنند."""

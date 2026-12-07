@@ -173,6 +173,8 @@ def build_market_prompt(product, intelligence=None, research_inputs: str = "", w
         "phrased as possibility.\n"
         "- pricing_observations = only prices actually present in the search results or "
         "notes (in Toman, with the source); empty list otherwise.\n"
+        "- If OUR price is NOT PUBLISHED (sold by inquiry), never guess it and never compare "
+        "as if it were 0 or free: say that our price is given on inquiry.\n"
         "- All other sections may use general knowledge of this product category, but every "
         "unverified claim must be phrased as a possibility (e.g. \"احتمالاً…\"), never as fact.\n"
         "- Never invent competitor names, statistics, or market shares.\n"

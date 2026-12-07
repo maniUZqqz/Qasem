@@ -69,6 +69,7 @@ flock -w 3600 /root/nm-heavy.lock ../venv/bin/python -X utf8 manage.py test apps
 - قاعدهٔ وارسیِ برداشت ⇒ `checks.py`.
 - برنامهٔ برداشت‌ها ⇒ `plan.py`.
 - چیدمانِ تدوین/پوستر ⇒ `render.py` / `poster.py`.
+- قیمتِ محصولِ «استعلام قیمت» در فهرستِ محصول، `session_dict` و پرامپتِ برنامه ⇒ `views.OverviewView`، `services.session_dict`، `plan._price_prompt_text` (`null`/«استعلام قیمت»، نه «0.00»؛ قاعده در `apps/products/pricing.py`).
 
 ## نکته‌های ایمنی
 

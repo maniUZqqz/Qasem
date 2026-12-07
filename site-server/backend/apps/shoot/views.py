@@ -29,6 +29,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.products.pricing import price_note_for, product_is_inquiry
 from apps.stores import access
 
 from . import media, poster, render, services
@@ -142,7 +143,9 @@ class OverviewView(APIView):
         products = []
         for p in store.products.prefetch_related("images").order_by("-created_at")[:200]:
             first = next(iter(p.images.all()), None)
-            products.append({"id": p.pk, "name": p.name, "price": str(p.price),
+            inquiry = product_is_inquiry(p)  # «استعلام قیمت»: به‌جای «0.00» null + پرچم (apps.products.pricing)
+            products.append({"id": p.pk, "name": p.name, "price": None if inquiry else str(p.price),
+                             "price_inquiry": inquiry, "price_note": price_note_for(p),
                              "thumb": first.image.url if first else None, "images": len(p.images.all())})
         music = [{"id": a.pk, "title": a.title or a.text[:40] or f"موسیقی {a.pk}", "seconds": round(a.duration, 1),
                   "saved": a.saved}

@@ -405,8 +405,8 @@ export default function OpportunitiesPage() {
                     </td>
                     <td className="u-num">{row.profit === null ? "—" : toman(Number(row.profit))}</td>
                     <td className="u-num">
-                      {/* سرویسِ دیجیتال انبار ندارد؛ ۹۹۹۹ یعنی «نامحدود» */}
-                      {isUnlimitedStock(row.stock) ? "نامحدود" : fa(row.stock)}
+                      {/* سرویسِ دیجیتال انبار ندارد؛ ۹۹۹۹ یعنی «نامحدود». محصولِ «استعلام قیمت» موجودیِ ثبت‌شده ندارد: «۰» غلط است ⇒ «استعلام» */}
+                      {row.price_inquiry && row.stock <= 0 ? "استعلام" : isUnlimitedStock(row.stock) ? "نامحدود" : fa(row.stock)}
                     </td>
                   </tr>
                 ))}

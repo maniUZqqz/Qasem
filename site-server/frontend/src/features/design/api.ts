@@ -39,9 +39,10 @@ export type UiStyle = { key: string; label: string; en: string; mood: string; de
 
 /**
  * نوع داده «ProductRow».
- * فیلدها (9): id، name، price، currency، available، category، image_ref، image_url، has_description.
+ * فیلدها (10): id، name، price، price_note، currency، available، category، image_ref، image_url، has_description.
+ * محصولِ «استعلام قیمت» `price=null` و `price_note="استعلام قیمت"` دارد (انتخابگر «ثبت‌شده: ۰» نمی‌نویسد).
  */
-export type ProductRow = { id: number; name: string; price: number | null; currency: string; available: boolean; category: string; image_ref: string; image_url: string; has_description: boolean };
+export type ProductRow = { id: number; name: string; price: number | null; price_note?: string | null; currency: string; available: boolean; category: string; image_ref: string; image_url: string; has_description: boolean };
 
 /**
  * نوع داده «DocSummary».

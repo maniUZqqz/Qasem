@@ -18,10 +18,14 @@ export const INQUIRY_WORD = "استعلام";
 /** برچسبی که به‌جای قیمتِ منتشرنشده چاپ می‌شود (همان `INQUIRY_LABEL` ِ بک‌اند). */
 export const INQUIRY_LABEL = "استعلام قیمت";
 
-type PriceFields = Pick<Product, "price"> & { marketing_notes?: string | null };
+type PriceFields = Pick<Product, "price"> & { marketing_notes?: string | null; price_inquiry?: boolean };
 
-/** آیا قیمتِ این محصول منتشر نشده است؟ (قیمتِ صفر + واژهٔ «استعلام» در یادداشتِ بازاریابی). */
+/**
+ * آیا قیمتِ این محصول منتشر نشده است؟ اگر سرور پرچمِ `price_inquiry` را فرستاده باشد همان تصمیمِ نهایی است؛ وگرنه (پاسخِ قدیمی یا دادهٔ محلی)
+ * همان قاعدهٔ همیشگی: قیمتِ صفر + واژهٔ «استعلام» در یادداشتِ بازاریابی.
+ */
 export function isInquiry(product: PriceFields): boolean {
+  if (typeof product.price_inquiry === "boolean") return product.price_inquiry;
   const price = Number(product.price);
   return (!Number.isFinite(price) || price === 0) && (product.marketing_notes ?? "").includes(INQUIRY_WORD);
 }

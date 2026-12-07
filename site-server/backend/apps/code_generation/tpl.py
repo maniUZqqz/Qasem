@@ -61,7 +61,9 @@ def _fmt_price(v):
 
 
 def _product_price_display(self):
-    """قیمت با جداکنندهٔ هزارگان — برای قالب."""
+    """قیمت با جداکنندهٔ هزارگان — برای قالب؛ قیمتِ صفر/خالی (فروشگاه قیمت ننوشته) «استعلام قیمت» است، نه «۰» (و قالب «تومان» را کنارش نمی‌نویسد)."""
+    if not self.price:
+        return 'استعلام قیمت'
     return _fmt_price(self.price)
 
 
@@ -288,7 +290,7 @@ PRODUCT_CARD_TPL = '''{# کارتِ محصول — مشترک بین صفحه‌
     {% if p.category %}<span class="cat">{{ p.category.name }}</span>{% endif %}
     <h3><a href="{{ p.get_absolute_url }}">{{ p.name }}</a></h3>
     <div class="row">
-      <span class="price">{{ p.price_display }} <small>تومان</small></span>
+      <span class="price{% if not p.price %} inquiry{% endif %}">{{ p.price_display }}{% if p.price %} <small>تومان</small>{% endif %}</span>
       <form method="post" action="{% url 'cart_add' p.pk %}">{% csrf_token %}
         <input type="hidden" name="next" value="{{ request.path }}">
         <button class="btn sm" {% if p.stock <= 0 %}disabled{% endif %}>{% if p.stock > 0 %}افزودن{% else %}ناموجود{% endif %}</button>
@@ -359,7 +361,7 @@ DEFAULT_BODIES = {
     </div>
     <div class="pd-info">
       <h1>{{ product.name }}</h1>
-      <div class="price big">{{ product.price_display }} <small>تومان</small></div>
+      <div class="price big{% if not product.price %} inquiry{% endif %}">{{ product.price_display }}{% if product.price %} <small>تومان</small>{% endif %}</div>
       <p class="stock {% if product.stock > 0 %}ok{% else %}no{% endif %}">
         {% if product.stock > 0 %}موجود — {{ product.stock }} عدد{% else %}ناموجود{% endif %}</p>
       <form method="post" action="{% url 'cart_add' product.pk %}" class="add-form">{% csrf_token %}

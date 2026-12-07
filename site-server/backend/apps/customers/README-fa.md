@@ -102,7 +102,7 @@ cd backend && ../venv/bin/python -X utf8 manage.py test apps.customers --noinput
 
 ## اگر خواستید X را عوض کنید ⇐ این فایل‌ها
 
-- **رفتارِ عاملِ فروش** ⇐ agent.py و turn.py
+- **رفتارِ عاملِ فروش** ⇐ agent.py و turn.py (محصولِ «استعلام قیمت»: `catalog_payload(products, store)` یادداشت و راه‌های تماسِ ثبت‌شدهٔ فروشگاه را به مدل می‌دهد؛ قاعده در `apps/products/pricing.py`)
 - **منطقِ موجودی/سفارش** ⇐ stock.py و views.py (OrderDecisionView)
 - **کانال تازه** ⇐ webhooks.py (و اپ inbox برای آداپتور)
 

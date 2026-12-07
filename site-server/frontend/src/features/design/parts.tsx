@@ -226,7 +226,7 @@ export function ChecksPanel({ checks, title = "چک‌لیست" }: { checks: Che
 // ───────────────────────────── انتخابِ محصول و تصویر
 
 /**
- * کامپوننت React «ProductPicker»: انتخابگرِ محصول.
+ * کامپوننت React «ProductPicker»: انتخابگرِ محصول؛ زیرِ نامِ هر محصول قیمتِ ثبت‌شده یا (برای محصولِ «استعلام قیمت») `price_note` را نشان می‌دهد.
  * ورودی‌ها (props): products، value، onChange، single.
  * خروجی: JSX.
  */
@@ -250,7 +250,7 @@ export function ProductPicker({ products, value, onChange, single }: { products:
         <button type="button" key={p.id} className={`ds-prod ${set.has(p.id) ? "is-on" : ""}`} onClick={() => toggle(p.id)} aria-pressed={set.has(p.id)}>
           <span className="ds-prod-img">{p.image_url ? <img src={p.image_url} alt="" /> : <i>؟</i>}</span>
           <span className="ds-prod-name">{p.name}</span>
-          {p.price !== null ? <span className="ds-prod-price">{p.price === 0 ? "ثبت‌شده: ۰" : `${fa(p.price.toLocaleString("en-US"))}`}</span> : null}
+          {p.price !== null ? <span className="ds-prod-price">{p.price === 0 ? "ثبت‌شده: ۰" : `${fa(p.price.toLocaleString("en-US"))}`}</span> : p.price_note ? <span className="ds-prod-price">{p.price_note}</span> : null}
         </button>
       ))}
       {!products.length ? <p className="ds-muted">این فروشگاه هنوز محصولی ندارد.</p> : null}

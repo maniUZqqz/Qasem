@@ -530,6 +530,43 @@ def sync_shipment_timeline(sh: Shipment, old_etd, old_eta, old_status, user=None
     sync_status_to_timeline(sh, old_status, user)
 
 
+@transaction.atomic
+def backfill_milestone_plans(store=None, dry_run: bool = False) -> dict:
+    """«تاریخِ برنامه»ی نقطه‌های حرکت/رسیدنِ **همهٔ** محموله‌های موجود را از ETD/ETA پر می‌کند؛ بازاجراپذیر و بی‌خطر (دستورِ `trade_backfill_milestones`).
+
+    `sync_milestone_plan` فقط هنگامِ ساخت/ویرایشِ محموله اجرا می‌شود؛ محموله‌های پیش از آن تاریخِ برنامهٔ خالی دارند. قاعده همان قاعدهٔ `sync_milestone_plan`
+    بدونِ مقدارِ پیشین است: فقط نقطه‌ای که `planned_on`اش **خالی** است و ETD/ETA ِ متناظرش مقدار دارد پر می‌شود؛ تاریخِ نوشته‌شده (دستی) هرگز بازنویسی نمی‌شود و اگر با
+    ETD/ETA فرق داشته باشد فقط در `manual_kept` شمرده می‌شود. اجرای دوباره چیزی را عوض نمی‌کند.
+
+    ورودی: store (اختیاری؛ فقط محموله‌های همان فروشگاه)، dry_run (فقط بشمار، چیزی ننویس).
+    خروجی: `{shipments, shipments_changed, milestones_filled, manual_kept}`. اثر جانبی: ذخیرهٔ `planned_on` در نقطه‌ها (فقط وقتی dry_run نیست)؛ رویدادی در تاریخچه نمی‌نویسد.
+    """
+    out = {"shipments": 0, "shipments_changed": 0, "milestones_filled": 0, "manual_kept": 0}
+    shipments = Shipment.objects.all().order_by("pk").prefetch_related("milestones")
+    if store is not None:
+        shipments = shipments.filter(store=store)
+    for sh in shipments:
+        out["shipments"] += 1
+        rules = MILESTONE_PLAN_FIELD.get(sh.mode, MILESTONE_PLAN_FIELD["default"])
+        filled = 0
+        for ms in sh.milestones.all():
+            field = rules.get(ms.key)
+            if not field:
+                continue
+            target = getattr(sh, field)
+            if ms.planned_on is None:
+                if target is not None:
+                    filled += 1
+                    if not dry_run:
+                        ms.planned_on = target
+                        ms.save(update_fields=["planned_on"])
+            elif target is not None and ms.planned_on != target:
+                out["manual_kept"] += 1
+        out["milestones_filled"] += filled
+        out["shipments_changed"] += 1 if filled else 0
+    return out
+
+
 # ------------------------------------------------------------------ اعتبار اسنادی
 
 DEFAULT_LC_DOCS = [("commercial_invoice", 3, 0, "Signed commercial invoice"), ("packing_list", 3, 0, ""), ("bill_of_lading", 3, 3, "Full set of clean on-board bills of lading"),

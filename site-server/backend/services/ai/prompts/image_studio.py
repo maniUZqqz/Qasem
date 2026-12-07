@@ -100,6 +100,8 @@ def build_image_prompt(product, intelligence, kind, style, instructions, look=No
         "pixelated, jpeg artifacts, noise, oversharpened halo, washed out'.\n"
         "- The product identity must be preserved — say so explicitly inside prompt_en "
         "(e.g. 'the exact same product, unchanged').\n"
+        "- If the Price line says NOT PUBLISHED (sold by inquiry), headline_fa and subline_fa "
+        "must not contain an amount, «0» or «free» (the code draws no price badge either).\n"
         "- Output JSON only, no extra text."
     )
 

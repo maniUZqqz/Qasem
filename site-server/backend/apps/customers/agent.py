@@ -18,7 +18,7 @@ from services.ai.prompts import sales_agent as prompts
 from services.ai.ollama import OllamaMalformedOutput
 from services.ai.router import TASK_REASONING, models_for
 
-from apps.products.pricing import product_is_inquiry
+from apps.products.pricing import inquiry_ways_en, product_is_inquiry
 from apps.stores import agent_settings
 
 from . import stock
@@ -112,23 +112,27 @@ def relevant_products(store, text, limit=CATALOG_LIMIT):
     return products[:limit]
 
 
-def catalog_payload(products):
+def catalog_payload(products, store=None):
     """کاتالوگِ محصول‌ها را به فهرستِ سادهٔ دیکشنری (شناسه، نام، قیمت، موجودی) برای دادن به مدل تبدیل
     می‌کند.
 
-    ورودی: products؛ خروجی: payload.
+    ورودی: products و (اختیاری) store برای راهِ استعلامِ فروشگاه؛ خروجی: payload. محصولِ «استعلام قیمت» `price=None` و `price_note` می‌گیرد؛ اگر فروشگاه
+    تلفن/واتساپ/سایت ثبت کرده باشد همان راه‌ها هم در یادداشت می‌آید تا مدل بداند مشتری از کجا قیمت بپرسد (چیزی ساخته نمی‌شود).
     فراخوانی‌شده از: همین فایل: run_sales_agent؛ آزمون‌ها.
     """
     payload = []
+    ways = None  # راه‌های استعلامِ فروشگاه؛ فقط یک بار و فقط اگر محصولِ استعلامی بود ساخته می‌شود
     for product in products:
         # «استعلام قیمت»: قیمتِ صفرِ محصولی که سایتش قیمت ننوشته «۰» نیست؛ به مدل null می‌دهیم + یادداشت تا هرگز «رایگان/۰ تومان/ناموجود» نگوید
         inquiry = product_is_inquiry(product)
+        if inquiry and ways is None:
+            ways = inquiry_ways_en(store if store is not None else getattr(product, "store", None))
         payload.append(
             {
                 "id": product.id,
                 "name": product.name,
                 "price": None if inquiry else str(product.price),
-                **({"price_note": INQUIRY_PRICE_NOTE} if inquiry else {}),
+                **({"price_note": INQUIRY_PRICE_NOTE + (f" The shop's own inquiry channels: {ways}." if ways else "")} if inquiry else {}),
                 "currency": product.currency,
                 # What is actually sellable. The model quotes this number to
                 # the customer, and quoting the shelf count would promise
@@ -244,7 +248,7 @@ def run_sales_agent(conversation: Conversation, customer_text: str) -> dict:
     profile = store.profile
     products = relevant_products(store, customer_text)
     products_by_id = {p.id: p for p in products}
-    catalog = catalog_payload(products)
+    catalog = catalog_payload(products, store)
     open_orders = open_orders_payload(conversation)
 
     # The shop's own rules for how this agent talks and what it may promise.

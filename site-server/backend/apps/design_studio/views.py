@@ -97,17 +97,20 @@ def _media_url(rel: str) -> str:
 
 
 def _product_rows(store) -> list[dict]:
-    """ردیف‌هایِ «product»
+    """ردیف‌های انتخابگرِ محصولِ استودیوی طراحی (حداکثر ۳۰۰ محصولِ فروشگاه).
 
-    ورودی: store؛ خروجی: list[dict].
+    ورودی: store؛ خروجی: list[dict]. محصولِ «استعلام قیمت» (`apps.products.pricing`) `price=None` و `price_note="استعلام قیمت"` می‌گیرد تا انتخابگر
+    «ثبت‌شده: ۰» ننویسد؛ محصولِ واقعاً رایگان `price=0.0` می‌ماند.
     مدل‌ها ⇐ خواندن: Product.
     """
     from apps.products.models import Product
+    from apps.products.pricing import price_note_for, product_is_inquiry
 
     rows = []
     for p in Product.objects.filter(store=store).prefetch_related("images").order_by("category__name", "id")[:300]:
         imgs = sorted(p.images.all(), key=lambda i: (not i.is_main, i.order, i.pk))
-        rows.append({"id": p.pk, "name": p.name, "price": float(p.price) if p.price is not None else None, "currency": p.currency, "available": p.is_available, "category": p.category.name if p.category_id else "",
+        inquiry = product_is_inquiry(p)  # «استعلام قیمت»: price=None + price_note تا انتخابگر «ثبت‌شده: ۰» ننویسد
+        rows.append({"id": p.pk, "name": p.name, "price": None if inquiry else (float(p.price) if p.price is not None else None), "price_note": price_note_for(p), "currency": p.currency, "available": p.is_available, "category": p.category.name if p.category_id else "",
                      "image_ref": f"product:{imgs[0].pk}" if imgs and imgs[0].image else "", "image_url": imgs[0].image.url if imgs and imgs[0].image else "", "has_description": bool((p.description or "").strip())})
     return rows
 

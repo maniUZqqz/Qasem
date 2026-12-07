@@ -410,6 +410,16 @@ def _price_text(product) -> str:
     return fa_num(f"{price:,}").replace(",", "٬") + " تومان"
 
 
+def _price_prompt_text(product) -> str:
+    """متنِ خطِ «قیمت:» در پرامپتِ برنامهٔ عکاسی: قیمتِ عادی، یا برای محصولِ «استعلام قیمت» جمله‌ای که به مدل می‌گوید عدد/«۰»/«رایگان» ننویسد؛
+    بی‌قیمتِ غیرِ استعلامی «-». ورودی: product؛ خروجی: str. اثر جانبی ندارد."""
+    from apps.products.pricing import product_is_inquiry
+
+    if product_is_inquiry(product):
+        return "استعلام قیمت (قیمتِ این محصول منتشر نشده؛ هرگز عدد، «۰» یا «رایگان» ننویس)"
+    return _price_text(product) or '-'
+
+
 def default_voiceover(name: str, features: list[str], cta: str) -> str:
     """متنِ گویندگیِ پیش‌فرض را از نام، ویژگی‌ها و CTA می‌سازد.
     ورودی: name: str، features: list[str]، cta: str؛ خروجی: str.
@@ -579,7 +589,7 @@ SYSTEM = (
 def build_prompt(product, category_hint: str) -> str:
     """پرامپتِ تحلیلِ محصول (ویژگی‌ها و دسته) را برای ساختِ برنامهٔ هوشمند می‌سازد.
     ورودی: product، category_hint: str؛ خروجی: str.
-    فراخوانی‌ها: _price_text، _clip_text.
+    فراخوانی‌ها: _price_prompt_text، _clip_text.
     """
     attrs = "؛ ".join(f"{a.key}: {a.value}" for a in product.attributes.all()[:12])
     angles = ", ".join(ANGLES)
@@ -588,7 +598,7 @@ def build_prompt(product, category_hint: str) -> str:
     return f"""محصول:
 نام: {product.name}
 برند: {product.brand or '-'}
-قیمت: {_price_text(product) or '-'}
+قیمت: {_price_prompt_text(product)}
 توضیح: {_clip_text(product.description, 900) or '-'}
 ویژگی‌های ثبت‌شده: {attrs or '-'}
 حدسِ دسته: {category_hint}

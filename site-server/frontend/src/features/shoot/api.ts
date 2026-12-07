@@ -152,7 +152,7 @@ export type Session = {
   plan_source: string;
   message: string;
   error: string;
-  product: { id: number; name: string; price: string; thumb: string | null };
+  product: { id: number; name: string; price: string | null; price_inquiry?: boolean; thumb: string | null };
   plan: Plan;
   voice: { state?: "RUNNING" | "READY" | "FAILED"; clips?: Record<string, string>; engine?: string; error?: string };
   takes: Take[];
@@ -168,7 +168,7 @@ export type Session = {
  */
 export type Overview = {
   sessions: Session[];
-  products: { id: number; name: string; price: string; thumb: string | null; images: number }[];
+  products: { id: number; name: string; price: string | null; price_inquiry?: boolean; price_note?: string | null; thumb: string | null; images: number }[];
   music: { id: number; title: string; seconds: number; saved: boolean }[];
   capabilities: { stabilize: boolean; xfade: boolean; ducking: boolean; node_online: boolean };
   templates: { key: string; title: string }[];

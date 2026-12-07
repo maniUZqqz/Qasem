@@ -13,7 +13,7 @@ from apps.common.numbers import fa_money, normalize_number_text
 from apps.stores.models import Store
 
 from .models import Category, Product, ProductAttribute, ProductImage, ProductVariant
-from .pricing import NO_PRICE_NOTE
+from .pricing import NO_PRICE_NOTE, price_note_for, product_is_inquiry
 from apps.stores import access
 
 
@@ -223,6 +223,7 @@ class ProductSerializer(serializers.ModelSerializer):
     """سریالایزرِ DRF «ProductSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی
 
     مدل: Product.
+    فیلدهای فقط‌خواندنیِ `price_inquiry` (بولی) و `price_note` («استعلام قیمت» یا null) کنارِ `price` می‌آیند؛ `price` و بقیهٔ فیلدها مثلِ قبل‌اند (مشتری‌های موجود نمی‌شکنند).
     """
     store = OwnedStoreField()
     category = OwnedCategoryField(required=False, allow_null=True)
@@ -232,6 +233,10 @@ class ProductSerializer(serializers.ModelSerializer):
     # A service with no stock count (stored as 9999 = "unlimited"): the panel shows
     # «سرویس دیجیتال», not «۹۹۹۹ قابل فروش» (apps.products.digital).
     is_digital = serializers.SerializerMethodField()
+    # «استعلام قیمت» (قیمتِ صفرِ منتشرنشده + یادداشتِ «استعلام»؛ apps.products.pricing): `price` مثلِ همیشه می‌ماند (مشتری‌های قدیمی نشکنند)،
+    # این دو کنارش می‌آیند تا مشتری‌های تازه «۰ تومان» ننویسند: price_inquiry بولی و price_note «استعلام قیمت» (یا null).
+    price_inquiry = serializers.SerializerMethodField()
+    price_note = serializers.SerializerMethodField()
     # Money and counts accept what a Persian keyboard produces (۳۰۰٬۰۰۰) and
     # refuse what makes no sense (a negative price, a compare-at price below
     # the selling price) with a sentence about *that field*.
@@ -256,6 +261,8 @@ class ProductSerializer(serializers.ModelSerializer):
             "short_description",
             "brand",
             "price",
+            "price_inquiry",
+            "price_note",
             "compare_at_price",
             "cost_price",
             "unit_profit",
@@ -295,6 +302,14 @@ class ProductSerializer(serializers.ModelSerializer):
             if not (validated_data.get("marketing_notes") or "").strip():
                 validated_data["marketing_notes"] = NO_PRICE_NOTE
         return super().create(validated_data)
+
+    def get_price_inquiry(self, obj):
+        """آیا قیمتِ این محصول «استعلام» است؟ (قیمتِ صفر + واژهٔ «استعلام» در یادداشتِ بازاریابی)؛ خروجی: bool."""
+        return product_is_inquiry(obj)
+
+    def get_price_note(self, obj):
+        """برچسبِ آمادهٔ نمایش به‌جای قیمت: «استعلام قیمت» برای محصولِ استعلامی، وگرنه None."""
+        return price_note_for(obj)
 
     def get_is_digital(self, obj):
         """مقدارِ فیلدِ محاسبه‌شدهٔ «is_digital» در خروجیِ سریالایزر

@@ -44,8 +44,20 @@ LIST_KEYS = [
 ]
 
 
+def _price_line(product) -> str:
+    """متنِ خطِ «Price:» برای پرامپت: محصولِ عادی «600000.00 IRT»؛ محصولِ «استعلام قیمت» (قیمتِ صفرِ منتشرنشده) هرگز «0.00 IRT» نیست،
+    بلکه به مدل می‌گوید قیمت با استعلام است، عدد/«۰»/«رایگان» ننویس و مشتری از کدام راهِ تماسِ فروشگاه بپرسد (``apps.products.pricing``).
+
+    ورودی: یک ``Product``؛ خروجی: ``str`` بدونِ «Price: » و خطِ جدید. اثر جانبی ندارد. قیمتِ صفرِ بدونِ نشانهٔ «استعلام» (واقعاً رایگان) همان‌طور که بود می‌ماند."""
+    from apps.products.pricing import inquiry_prompt_line, product_is_inquiry
+
+    if product_is_inquiry(product):
+        return inquiry_prompt_line(getattr(product, "store", None))
+    return f"{product.price} {product.currency}"
+
+
 def product_context(product) -> str:
-    """متنِ فشردهٔ مشخصاتِ محصول (نام، برند، ویژگی‌ها…) برای گذاشتن در پرامپت."""
+    """متنِ فشردهٔ مشخصاتِ محصول (نام، برند، ویژگی‌ها، قیمت…) برای گذاشتن در پرامپت؛ قیمتِ محصولِ «استعلام قیمت» با ``_price_line`` نوشته می‌شود."""
     attributes = ", ".join(f"{a.key}: {a.value}" for a in product.attributes.all()) or "-"
     return (
         f"Store: {product.store.name} ({product.store.business_type or '-'})\n"
@@ -54,7 +66,7 @@ def product_context(product) -> str:
         f"Description: {product.description or '-'}\n"
         f"Short description: {product.short_description or '-'}\n"
         f"Brand: {product.brand or '-'}\n"
-        f"Price: {product.price} {product.currency}\n"
+        f"Price: {_price_line(product)}\n"
         f"Attributes: {attributes}\n"
         f"Tags: {', '.join(product.tags) if product.tags else '-'}"
     )
@@ -127,6 +139,9 @@ def build_reasoning_prompt(product, visual_analyses) -> str:
         "- All values in Persian (Farsi), written naturally — not translated-sounding.\n"
         "- Base claims only on the provided data; clearly speculative items must be "
         "phrased as possibilities, not facts.\n"
+        "- If the Price line says NOT PUBLISHED (sold by inquiry), that is a normal way to "
+        "sell: never write a price, «0» or «free» in any field and never list the missing "
+        "price as a weakness.\n"
         "- LENGTH: summary = 2 to 3 short sentences. Every list = 4 to 6 items, each "
         "one line, each a DIFFERENT idea — never pad a list by rewording an earlier "
         "item, and never repeat the same idea across two different lists.\n"

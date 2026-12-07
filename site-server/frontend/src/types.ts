@@ -101,8 +101,8 @@ export interface ProductVariant {
 
 /**
  * نوع داده «Product».
- * فیلدها (23): id، store، category، name، slug، sku، description، short_description، brand، price،
- * compare_at_price، currency و 11 مورد دیگر.
+ * فیلدها (25): id، store، category، name، slug، sku، description، short_description، brand، price،
+ * compare_at_price، currency و 13 مورد دیگر (از جمله `price_inquiry` و `price_note`: «استعلام قیمت»).
  */
 export interface Product {
   id: number;
@@ -127,6 +127,10 @@ export interface Product {
   tags: string[];
   /** یادداشتِ بازاریابیِ محصول؛ «استعلام» در آن + قیمتِ صفر یعنی «قیمت منتشر نشده» (features/products/pricing.ts). */
   marketing_notes?: string;
+  /** «استعلام قیمت»: قیمتِ صفرِ منتشرنشده (فیلدِ `price_inquiry` از بک‌اند). `price` مثلِ همیشه می‌ماند ولی «۰ تومان» نشان نده. */
+  price_inquiry?: boolean;
+  /** برچسبِ آمادهٔ نمایش به‌جای قیمت («استعلام قیمت») یا null برای محصولِ عادی (`price_note` از بک‌اند). */
+  price_note?: string | null;
   is_available: boolean;
   /** سرویس/کالای دیجیتال (موجودیِ ۹۹۹۹ = نامحدود): «قابل فروش» برایش معنا ندارد. */
   is_digital?: boolean;

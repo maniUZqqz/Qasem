@@ -51,6 +51,7 @@ python manage.py test apps.trade --noinput
 | `inputs.py` | اعتبارسنجیِ ورودیِ API: شناسه/سال/تاریخ/مبلغ/فهرستِ هزینه‌ها ⇒ `TradeError` فارسی (۴۰۰)؛ ویوها و `docs_pdf.make_snapshot` از همین استفاده می‌کنند برچسبِ فارسیِ فیلتر (`filter_label`) و `fa_num` برای رقمِ فارسی در پیام‌ها. |
 | `seed_data/` | `hs2022_en.json` (PDDL)، `hs_headings_fa.txt` و `hs_headings_fa2.txt` (ترجمهٔ ما؛ همهٔ سرفصل‌ها) و `hs_keywords_fa.txt` (کلیدواژهٔ جست‌وجو) — در `data/` نگذارید؛ `.gitignore` ریشه آن را نادیده می‌گیرد |
 | `management/commands/trade_seed.py` | دستورِ ریختنِ دادهٔ مرجع و آموزش |
+| `management/commands/trade_backfill_milestones.py` | پرکردنِ بازاجراپذیرِ «تاریخِ برنامه»ی نقطه‌های مسیرِ محموله‌های موجود از ETD/ETA (`--dry-run`، `--store N`) |
 | `migrations/` | `0001_initial` (ساختار)، `0002_seed` (`RunPython` ⇒ `seed_all`)، `0003` (افزوده‌ها)، `0004` (فایلِ خصوصیِ سندها)، `0005` (نامِ فارسیِ HS + کلیدواژه)، `0006` (عمقِ آموزش)، `0007` (عمقِ ۷ درس و واژه‌نامهٔ کامل) |
 | `tests_base.py`، `tests_api_helpers.py` | پایهٔ آزمون‌ها (فروشگاه‌ها، نقش‌ها، کلاینت، ساختِ پرونده) |
 | `tests_fuzz.py` | «هیچ ورودیِ بدی ۵۰۰ نمی‌دهد»: فازِ همهٔ مسیرها (از روی `urls.py`) + آزمونِ ایرادهای بازبینیِ دورِ ششم؛ `TRADE_FUZZ_FAST=1` سریع‌ترش می‌کند؛ `SerializerFieldFuzzTests` هر فیلدِ نوشتنیِ هر سریالایزر را خودکار می‌زند و `ComplianceTagsTests` ایرادِ `compliance_tags=5` را قفل می‌کند |
@@ -93,3 +94,8 @@ python manage.py test apps.trade --noinput
 - `pdfkit._ltr_segments` — در سندِ چپ‌به‌راست هر ران فارسی جدا و راست‌به‌چپ چیده می‌شود (متنِ مخلوطِ «30% advance (پیش‌پرداخت ۳۰٪), 70% …»).
 - `GET deals/<id>/lc/` بدونِ اعتبار ⇒ ۲۰۰ با `lc: null`؛ `learn/course/` ⇒ `quiz_best` شیءِ `{correct,total,pct,passed}`.
 - آزمون: `tests_sweep2.py` (همهٔ موارد بالا).
+
+## افزوده‌های sweep3
+
+- `services.backfill_milestone_plans(store=None, dry_run=False)` و `manage.py trade_backfill_milestones [--dry-run] [--store N]` — محموله‌های ساخته‌شده پیش از `sync_milestone_plan` «تاریخِ برنامه»ی خالی داشتند؛ این فرمان فقط نقطه‌های حرکت/رسیدن (حملِ پیک: در راه/تحویل) با تاریخِ برنامهٔ **خالی** را از ETD/ETA پر می‌کند. تاریخِ دستی (حتی اگر با ETD/ETA فرق کند) هرگز بازنویسی نمی‌شود و فقط در «تاریخِ دستیِ نگه‌داشته‌شده» شمرده می‌شود؛ اجرای دوباره چیزی را عوض نمی‌کند و رویدادی در تاریخچه نمی‌نویسد. ابتدا با `--dry-run` ببینید.
+- آزمون: `tests_backfill.py` (۸ آزمون).

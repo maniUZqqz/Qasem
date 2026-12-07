@@ -1913,17 +1913,28 @@
 - `admin.py` — تنظیمِ پنلِ ادمینِ Django برای مدل‌های این اپ (اپ «products»).
 - `apps.py` — پیکربندیِ AppConfig این اپ در Django (اپ «products»).
 - `digital.py` — آیا این محصول خدمتِ دیجیتال است یا کالای فیزیکی؟
+- `inquiry_audit.py` — وارسیِ «قیمتِ ۰» در متن‌های تولیدشده برای محصولاتِ «استعلام قیمت» (فقط‌خواندنی؛ هیچ ردیفی را عوض نمی‌کند).
 - `models.py` — مدل‌های کاتالوگِ محصول: Category، Product (موجودی/قیمت/سود)، ProductVariant، ProductAttribute و ProductImage.
 - `pricing.py` — «استعلام قیمت»: قیمتِ صفرِ محصولی که قیمتش منتشر نشده «رایگان» نیست (قیمتِ صفر + یادداشتِ «استعلام»)؛ کاتالوگ، ارائه، کارتِ پنل و واقعیت‌های برنامه از همین می‌پرسند.
 - `serializers.py` — سریالایزرهای DRF (تبدیلِ مدل ⇄ JSON و اعتبارسنجی) (اپ «products»).
 - `tests.py` — آزمون‌های «tests» (Django TestCase)؛ اجرا: manage.py test
 - `tests_digital_surfaces.py` — A digital service (Chagher) must not be asked for «other angles» or sent to Digikala to find «competitors»: the product tabs «حالت پیشرفته» and «تحلیل بازار» said…
+- `tests_inquiry_everywhere.py` — «استعلام قیمت» همه‌جا (sweep3): پرامپت‌های هوش مصنوعی، APIِ هستهٔ محصول، کاتالوگِ عاملِ فروش، فهرستِ shoot/طراحی، سایتِ تولیدشده و وارسیِ فقط‌خواندنی.
 - `tests_is_digital.py` — The product API says which products are services, so the panel stops printing «۹۹۹۹ قابل فروش» for a service that has no stock.
 - `tests_no_price.py` — آزمونِ «محصولِ بی‌قیمت = استعلام قیمت» برای هر فروشگاه (sweep2): ساختِ بدونِ `price`، «۰» صریح، APIِ موبایل، بستهٔ کمپین و گزارشِ سود.
 - `tests_numbers.py` — آزمون‌ها: «numbers» — Prices and stock typed the way a Persian keyboard produces them.
 - `tests_pricing.py` — آزمون‌های «استعلام قیمت»: قیمتِ صفرِ منتشرنشده ≠ رایگان؛ رایگانِ واقعی و قیمتِ مثبت دست‌نخورده.
 - `urls.py` — مسیرهای URLِ این اپ (به urls اصلی include می‌شود) (اپ «products»). استفاده‌کننده‌ها: config/urls.py.
 - `views.py` — viewهای HTTP/API این اپ (اپ «products»).
+
+### `backend/apps/products/management/`
+
+- `__init__.py` — بستهٔ دستورهای مدیریتیِ اپِ products.
+
+### `backend/apps/products/management/commands/`
+
+- `__init__.py` — دستورهای مدیریتیِ اپِ products (فعلاً فقط price_inquiry_audit: وارسیِ فقط‌خواندنیِ «قیمتِ ۰» برای محصولاتِ استعلامی).
+- `price_inquiry_audit.py` — دستورِ `manage.py price_inquiry_audit`: گزارشِ فقط‌خواندنیِ «قیمتِ ۰» در متن‌های تولیدشده برای محصولاتِ «استعلام قیمت».
 
 ### `backend/apps/products/migrations/`
 
@@ -2371,6 +2382,7 @@
 - `tests_api.py` — آزمون‌های API بخشِ تجارت، بخشِ ۱: دسترسی و جداسازیِ فروشگاه‌ها، پرونده‌ها، سطرها، ماشینِ مرحله، کارها، سندها و ساختِ PDF.
 - `tests_api2.py` — آزمون‌های API بخشِ تجارت، بخشِ ۲: محموله، پرداخت، اعتبار اسنادی، تعهدِ ارزی، نرخ و ماشین‌حساب‌ها، تعرفه، طرف‌ها، بازارشناسی، هشدار، گزارش و اکسل.
 - `tests_api_helpers.py` — ابزارهای مشترکِ آزمون‌های API بخشِ تجارت (ساختِ بدنهٔ درخواست‌ها).
+- `tests_backfill.py` — آزمون‌های sweep3: پرکردنِ بازاجراپذیرِ تاریخِ برنامهٔ نقطه‌های مسیرِ محموله‌های موجود از ETD/ETA (تاریخِ دستی دست‌نخورده، `--dry-run`، فیلترِ فروشگاه).
 - `tests_base.py` — پایهٔ مشترکِ آزمون‌های بخشِ تجارت: ساختِ فروشگاه، نقش‌ها، کلاینتِ API و دادهٔ مرجع.
 - `tests_calc.py` — آزمون‌های ماشین‌حساب‌های تجارت (calc.py) با عددهای دست‌حساب؛ بدون دیتابیس.
 - `tests_demo.py` — آزمونِ «نمونهٔ آموزشی» (ساخت، محتوا، دسترسی، حذفِ علامت‌دار) و «پول در راه» در داشبورد.
@@ -2402,7 +2414,8 @@
 
 ### `backend/apps/trade/management/commands/`
 
-- `__init__.py` — دستورهای مدیریتیِ اپِ trade (فعلاً فقط trade_seed؛ هشدارها هنگامِ نیاز محاسبه می‌شوند و نیازی به دستورِ زمان‌بندی‌شده ندارند).
+- `__init__.py` — دستورهای مدیریتیِ اپِ trade (trade_seed و trade_backfill_milestones؛ هشدارها هنگامِ نیاز محاسبه می‌شوند و نیازی به دستورِ زمان‌بندی‌شده ندارند).
+- `trade_backfill_milestones.py` — دستورِ `manage.py trade_backfill_milestones`: «تاریخِ برنامه»ی نقطه‌های حرکت/رسیدنِ محموله‌های موجود را از ETD/ETA پر می‌کند (بازاجراپذیر).
 - `trade_seed.py` — دستورِ `manage.py trade_seed`: دادهٔ مرجع و محتوای آموزشیِ بخشِ تجارت را (دوباره‌اجراپذیر) می‌ریزد.
 
 ### `backend/apps/trade/migrations/`
@@ -3892,6 +3905,7 @@
 - `photo-r6-text.test.ts` — آزمونِ نوبت ۶: فرمولِ متنِ خمیده در مرورگر باید با backend/apps/photoedit/textlayer.py (warp_params / warp_extra) یکی باشد.
 - `photo-r7-pen.test.ts` — آزمونِ نوبت ۷: ویرایشِ مسیرِ قلم (افزودن/برداشتنِ نقطه، برعکس، نقطه‌گذاریِ میانی) و کانال‌ها.
 - `photo-r8-misc.test.ts` — آزمونِ دورِ ۸: شیبِ چندتوقفی (gradients.ts) و متنِ عمودی (هم‌ارزِ backend textlayer.vertical_lines).
+- `pricing-inquiry.test.ts` — «استعلام قیمت» در پنل (sweep3): `isInquiry` به پرچمِ `price_inquiry` اعتماد می‌کند و بدونِ آن به قاعدهٔ قدیمی برمی‌گردد؛ برچسبِ قیمت و موجودی هرگز «۰ تومان»/«ناموجود» نمی‌شود.
 - `shell-notfound-title.test.tsx` — قابِ پنل: «صفحه پیدا نشد» (مسیرِ `*` و آدرس‌های قدیمی)، عنوانِ تب از روی فهرستِ منو، و تمِ روشن پیش از اولین رنگ‌آمیزی.
 - `shell-scroll-anchor.test.ts` — آزمونِ «هدرِ چسبان روی دکمه‌ها نمی‌افتد» (۱۴۰۵/۰۸/۲۴): scrollIntoView({block:"start"}) بالای قاب را به لبهٔ بالای صفحه می‌برد و هدرِ چسبانِ پنل (زنگ + تم + نشانِ صف.
 - `site-autosave.test.ts` — ذخیرهٔ خودکارِ ویرایشگرِ سایت‌ساز: متنی که روی بوم تایپ می‌شود نباید گم شود، شکستِ ذخیره باید دوباره تلاش کند، و بررسیِ «هنوز نمونه است» پیش از انتشار.

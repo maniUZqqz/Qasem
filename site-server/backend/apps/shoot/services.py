@@ -20,6 +20,8 @@ from django.db.models import Max
 from django.utils import timezone
 from PIL import Image, ImageOps
 
+from apps.products.pricing import product_is_inquiry
+
 from . import checks, media
 from . import plan as planmod
 from .models import ShootOutput, ShootSession, ShootTake
@@ -607,13 +609,15 @@ def _product_thumb(product) -> str | None:
 
 def session_dict(s: ShootSession, *, full: bool = True) -> dict:
     """جلسه را برای API به dict تبدیل می‌کند؛ full=False ⇒ نسخهٔ سبکِ فهرست. (دیکشنری)
-    ورودی: s: ShootSession، full: bool = True؛ خروجی: dict.
+    ورودی: s: ShootSession، full: bool = True؛ خروجی: dict. قیمتِ محصولِ «استعلام قیمت» `null` است (نه «0.00») و `price_inquiry` پرچمش.
     فراخوانی‌ها: _product_thumb، take_dict، output_dict.
     """
     out = {
         "id": s.pk, "purpose": s.purpose, "state": s.state, "plan_source": s.plan_source, "message": s.message,
         "error": s.error, "created_at": s.created_at, "updated_at": s.updated_at,
-        "product": {"id": s.product_id, "name": s.product.name, "price": str(s.product.price),
+        "product": {"id": s.product_id, "name": s.product.name,
+                    "price": None if product_is_inquiry(s.product) else str(s.product.price),  # «استعلام قیمت»: null، نه «0.00»
+                    "price_inquiry": product_is_inquiry(s.product),
                     "thumb": _product_thumb(s.product)},
     }
     if not full:

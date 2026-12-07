@@ -84,3 +84,12 @@ python manage.py test apps.trade --noinput
 - `reports.money_in_transit()` — «پول در راه» به‌تفکیکِ ارز؛ در پاسخِ `dashboard/` با کلیدِ `money_in_transit`.
 - `tests_demo.py` — آزمونِ نمونه (ساخت، محتوای دست‌حساب، دسترسی، حذفِ فقط علامت‌دار) و پول در راه.
 - رابطِ پنل: `frontend/src/features/trade/` — [`README-fa.md`](../../../frontend/src/features/trade/README-fa.md).
+
+## افزوده‌های sweep2 (باقی‌ماندهٔ بازبینیِ trade2)
+
+- `services.fa_digits/fa_amount` — رقمِ فارسی در جمله‌های ساخته‌شده در سرور (هشدار، تاریخچه)؛ شناسه‌ها را با آن‌ها نبرید (لاتین می‌مانند).
+- `services.sync_milestone_plan / sync_status_to_timeline / sync_shipment_timeline` — خطِ زمانیِ محموله: «تاریخِ برنامه» از ETD/ETA و تاریخِ واقعیِ نقطهٔ وضعیتِ تازه؛ `views.ShipmentView.update` صدایشان می‌زند و `create_shipment` هم همین‌ها را برای ساخت اجرا می‌کند.
+- `xlsx.jalali_cell_text` — هر تاریخِ اکسل متنِ شمسی است (مثلِ پنل)، نه سریالِ میلادی.
+- `pdfkit._ltr_segments` — در سندِ چپ‌به‌راست هر ران فارسی جدا و راست‌به‌چپ چیده می‌شود (متنِ مخلوطِ «30% advance (پیش‌پرداخت ۳۰٪), 70% …»).
+- `GET deals/<id>/lc/` بدونِ اعتبار ⇒ ۲۰۰ با `lc: null`؛ `learn/course/` ⇒ `quiz_best` شیءِ `{correct,total,pct,passed}`.
+- آزمون: `tests_sweep2.py` (همهٔ موارد بالا).

@@ -15,9 +15,10 @@ import Icon from "../../components/Icon";
 import NumberField from "../../components/NumberField";
 import { Badge, Button, Card, Input } from "../../components/ui";
 import { get, type Problem, type Rec } from "./api";
-import { useTrade } from "./context";
+import { useRefs, useTrade } from "./context";
 import { isoToday, jalaliLong, jalaliText, parseDateInput, relativeDays } from "./dates";
 import { money, moneyUnit } from "./format";
+import { statusLabelFa } from "./labels";
 
 /** متنِ کم‌رنگ (توضیحِ فرعی). */
 export function Muted({ children, className = "", dir }: { children: ReactNode; className?: string; dir?: "ltr" | "rtl" }) {
@@ -76,10 +77,14 @@ const TONES: Record<string, "neutral" | "brand" | "ok" | "warn" | "bad" | "info"
   danger: "bad", warn: "warn", info: "info", skipped: "neutral", draft: "neutral", not_needed: "neutral",
 };
 
-/** نشانِ وضعیت: `value` کلیدِ سرور، `label` نامِ فارسی (اگر ندهید خودِ کلید نشان داده می‌شود). */
+/**
+ * نشانِ وضعیت: `value` کلیدِ سرور، `label` نامِ فارسی. اگر `label` ندهید نامِ فارسی از جدولِ `STATUS_FA` یا فهرست‌های سرور
+ * (`labels.ts`) می‌آید؛ هیچ‌وقت کلیدِ انگلیسیِ خام («planned»، «in_transit») به کاربر نشان داده نمی‌شود.
+ */
 export function StatusBadge({ value, label }: { value: string | null | undefined; label?: string }) {
+  const refs = useRefs();
   if (!value) return null;
-  return <Badge tone={TONES[value] ?? "neutral"}>{label ?? value}</Badge>;
+  return <Badge tone={TONES[value] ?? "neutral"}>{label ?? statusLabelFa(value, refs?.enums)}</Badge>;
 }
 
 /** مبلغ با جداکنندهٔ هزارگان و واحد (کدِ ارز یا «ریال»)؛ مقدارِ خالی «—». */

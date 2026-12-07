@@ -112,7 +112,8 @@ class LetterOfCreditApiTests(TradeCase):
         deal = self.make_deal("export", payment_method="lc_sight")
         self.add_line(deal, qty="1000", unit_price="10")  # ۱۰٬۰۰۰ دلار
         c = self.api(self.owner)
-        self.assertEqual(c.get(self.url(f"deals/{deal.pk}/lc/")).status_code, 404)
+        empty = c.get(self.url(f"deals/{deal.pk}/lc/"))  # بدونِ اعتبار: حالتِ خالی (۲۰۰ با lc: null)، نه ۴۰۴ (sweep2)
+        self.assertEqual((empty.status_code, empty.json()["lc"]), (200, None))
         body = {"lc_number": "LC-001", "tolerance_pct": "5", "expiry_date": days(25), "latest_shipment_date": days(10)}
         r = c.post(self.url(f"deals/{deal.pk}/lc/"), body, format="json")
         self.assertEqual(r.status_code, 201, r.content)

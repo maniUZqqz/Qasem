@@ -8,6 +8,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from apps.jobs.models import Job
+from apps.products.pricing import INQUIRY_LABEL, product_is_inquiry
 from services.publishing import novinhub
 from services.publishing.n8n import PublishError, send_to_n8n
 
@@ -56,7 +57,9 @@ def build_payload(campaign: Campaign, platform: str) -> dict:
         "product": {
             "id": product.id,
             "name": product.name,
-            "price": str(product.price),
+            # محصولِ «استعلام قیمت» عددِ «0.00» نمی‌گیرد؛ گیرنده (n8n/قالبِ پیام) باید «استعلام» بنویسد، نه «۰»
+            "price": None if product_is_inquiry(product) else str(product.price),
+            **({"price_note": INQUIRY_LABEL} if product_is_inquiry(product) else {}),
             "currency": product.currency,
         },
         "content": {

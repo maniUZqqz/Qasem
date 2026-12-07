@@ -14,6 +14,7 @@ import { del, get, patch, post, problemOf, tradePath, useLoad, type Problem, typ
 import { countryOptions, useRefs, useTrade, type Refs } from "./context";
 import { RecordModal, type FieldSpec } from "./forms";
 import { money } from "./format";
+import { noteKindLabelFa } from "./labels";
 import { ConfirmButton, ErrorNote, HelpBtn, JDate, Modal, Money, Muted, PageHelp, Progress, Section, StatusBadge, Tabs, DateField } from "./ui";
 
 /** مشخصاتِ فرمِ طرف. */
@@ -113,7 +114,7 @@ export function PartyModal({ id, onClose, onChanged }: { id: number; onClose: ()
               <div className="tr-row" key={n.id}>
                 <div className="grow">
                   <div className="title">{n.text}</div>
-                  <Muted><JDate v={String(n.at).slice(0, 10)} /> — {n.kind}</Muted>
+                  <Muted><JDate v={String(n.at).slice(0, 10)} /> — {noteKindLabelFa(n.kind)}</Muted>
                   {n.next_action && (
                     <div className="text-sm">
                       <Badge tone={n.done ? "ok" : "warn"}>قدمِ بعد</Badge> {n.next_action} {n.next_action_on && <JDate v={n.next_action_on} rel />}
@@ -154,7 +155,7 @@ export function PartyModal({ id, onClose, onChanged }: { id: number; onClose: ()
             {(h.deals ?? []).map((d: Rec) => (
               <div className="tr-row" key={d.id}>
                 <div className="grow"><div className="title"><a href={`/panel/stores/${storeId}/trade/deals/${d.id}`} style={{ color: "var(--brand-strong)" }}>{d.number}</a> — {d.title}</div></div>
-                <Money v={d.total} cur={d.currency} /> <StatusBadge value={d.status} />
+                <Money v={d.total} cur={d.currency} /> <StatusBadge value={d.status} label={refs?.enums.deal_statuses?.find((o) => o.value === d.status)?.label} />
               </div>
             ))}
             {(h.deals ?? []).length === 0 && <Muted>هنوز معامله‌ای با این طرف نداشته‌اید.</Muted>}

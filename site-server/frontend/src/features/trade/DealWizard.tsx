@@ -68,6 +68,9 @@ export default function DealWizard({ direction: dir0, onClose, onCreated }: { di
   // تغییرِ یک فیلدِ فرم در state (کلید، مقدار)
   const set = (k: string, x: unknown) => setV((s) => ({ ...s, [k]: x }));
   const isExport = v.direction === "export";
+  // کشورِ همین گام (مقصد برای صادرات، مبدأ برای واردات): «ساختِ سریعِ طرف» اگر کشورِ جدایی نگیرد همین را به ارث می‌برد
+  const stepCountry: string = String((isExport ? v.destination_country : v.origin_country) ?? "");
+  const quickCountry: string = quick?.country ?? stepCountry;
 
   const incoterm = useMemo(() => refs?.incoterms.find((i) => String(i.id) === String(v.incoterm)), [refs, v.incoterm]);
   const warnSea = incoterm?.mode === "sea" && v.transport_mode && v.transport_mode !== "sea";
@@ -97,7 +100,7 @@ export default function DealWizard({ direction: dir0, onClose, onCreated }: { di
       // ساختِ سریعِ طرف پیش از رفتن به گامِ بعد
       try {
         const p = await post<Rec>(`${tradePath(storeId)}/parties/`, {
-          kind: isExport ? "buyer" : "supplier", name_fa: quick.name, name_en: quick.name_en ?? "", country: quick.country ? Number(quick.country) : null, status: "prospect",
+          kind: isExport ? "buyer" : "supplier", name_fa: quick.name, name_en: quick.name_en ?? "", country: quickCountry ? Number(quickCountry) : null, status: "prospect",
         });
         set("party", p.id);
         setQuick(null);
@@ -221,7 +224,7 @@ export default function DealWizard({ direction: dir0, onClose, onCreated }: { di
                 <Fld label="نامِ شرکت"><Input value={quick?.name ?? ""} onChange={(e) => setQuick({ ...quick, name: e.target.value })} data-field="quick-name" placeholder="مثلاً شرکتِ نمونهٔ بغداد" /></Fld>
                 <Fld label="Name (English)"><Input dir="ltr" value={quick?.name_en ?? ""} onChange={(e) => setQuick({ ...quick, name_en: e.target.value })} /></Fld>
                 <Fld label="کشور">
-                  <Select value={quick?.country ?? ""} onChange={(e) => setQuick({ ...quick, country: e.target.value })}>
+                  <Select value={quickCountry} onChange={(e) => setQuick({ ...quick, country: e.target.value })} data-field="quick-country">
                     <option value="">—</option>
                     {countryOpts.map((o) => (<option key={String(o.value)} value={String(o.value)}>{o.label}</option>))}
                   </Select>

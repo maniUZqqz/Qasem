@@ -9,6 +9,7 @@
 
 import { useEffect, useState } from "react";
 
+import { cleanCodeInput } from "../../components/numberInput";
 import { Button, Input } from "../../components/ui";
 import { get, useLoad, type Rec } from "./api";
 import { Modal, Muted } from "./ui";
@@ -81,7 +82,7 @@ export function HsField({ value, onChange }: { value: string; onChange: (v: stri
   return (
     <span className="block">
       <span className="flex gap-2">
-        <Input dir="ltr" style={{ textAlign: "right" }} value={value ?? ""} onChange={(e) => onChange(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="8424.82" data-field="hs_code" />
+        <Input dir="ltr" style={{ textAlign: "right" }} value={value ?? ""} onChange={(e) => onChange(cleanCodeInput(e.target.value))} placeholder="8424.82" inputMode="decimal" autoComplete="off" data-field="hs_code" />
         <Button type="button" size="sm" variant="secondary" onClick={() => setOpen(true)} data-testid="hs-find">پیدا کردنِ کد</Button>
       </span>
       {open && (

@@ -60,7 +60,8 @@ export default function StoreProductsPage() {
       const created = await api.post<{ id: number }>("/products/", {
         store: Number(storeId),
         name,
-        price: price || "0",
+        // قیمتِ خالی «۰ تومان» نیست: نفرستیم تا سرور محصول را «استعلام قیمت» بسازد (قیمتِ صریحِ «۰» همان رایگان می‌ماند)
+        ...(price.trim() === "" ? {} : { price }),
         stock_quantity: Number(stock) || 0,
         description,
       });
@@ -128,12 +129,12 @@ export default function StoreProductsPage() {
             <Field label="نام محصول">
               <Input value={name} onChange={(e) => setName(e.target.value)} required />
             </Field>
-            <Field label="قیمت (تومان)">
+            <Field label="قیمت (تومان)" hint="خالی بگذارید تا «استعلام قیمت» بماند؛ «۰» یعنی واقعاً رایگان.">
               <NumberField
                 value={price}
                 onChange={setPrice}
                 unit="تومان"
-                placeholder="مثلاً ۳۰۰۰۰۰"
+                placeholder="مثلاً ۳۰۰۰۰۰ — یا خالی (استعلام)"
                 testId="product-price"
               />
             </Field>

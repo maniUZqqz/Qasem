@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import io
 import logging
+import re
 import unicodedata
 import zlib
 from pathlib import Path
@@ -31,6 +32,32 @@ def has_arabic(text: str) -> bool:
     return any(any(a <= ord(ch) <= b for a, b in _ARABIC) for ch in text)
 
 
+#: حروفِ عربی/فارسی
+_AR = "\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF"
+#: یک «ران راست‌به‌چپ» در متنِ چپ‌به‌راست: از یک حرفِ فارسی شروع می‌شود و تا آخرین حرف/رقمِ فارسی/«٪» می‌رود؛ میانش فاصله، نیم‌فاصله، رقم و نشانه‌هم می‌آید
+#: (پرانتز و ویرگولِ بیرونِ ران جزوِ آن نیست و در متنِ چپ‌به‌راست می‌ماند)
+_RTL_RUN = re.compile(rf"[{_AR}](?:[{_AR}\u200c\u200d0-9\u06F0-\u06F9\u0660-\u0669\s\-\u2013/.:\u066A\u060C\u061B\u061F\u00AB\u00BB]*[{_AR}\u06F0-\u06F9\u0660-\u0669\u066A])?")
+
+
+def _ltr_segments(text: str) -> list[str]:
+    """متنِ منطقیِ مخلوط را برای بندِ چپ‌به‌راست به قطعه‌های دیداری می‌شکند: هر ران فارسی جدا (شکل‌داده و راست‌به‌چپ)، بقیه همان‌طور.
+
+    چرا: الگوریتمِ دوجهتیِ یونیکد رقمِ لاتینِ بعد از حرفِ فارسی را «عددِ عربی» می‌شمارد و پرانتز/ویرگولِ بینشان را هم به همان ران می‌چسباند؛ پس
+    «30% advance (پیش‌پرداخت ۳۰٪), 70% against B/L» به‌صورتِ «30% advance (70 ,(٪۳۰ …» چاپ می‌شد. اینجا هر ران فارسی مستقل (مثلِ یک «جزیره») چیده می‌شود
+    و دورِ آن همان ترتیبِ لاتین می‌ماند. ورودی: متنِ منطقی؛ خروجی: فهرستِ رشته‌های دیداری که به‌ترتیبِ چپ‌به‌راست به هم چسبانده می‌شوند.
+    """
+    out: list[str] = []
+    pos = 0
+    for m in _RTL_RUN.finditer(text):
+        if m.start() > pos:
+            out.append(text[pos:m.start()])
+        out.append(get_display(arabic_reshaper.reshape(m.group(0)), base_dir="R"))
+        pos = m.end()
+    if pos < len(text):
+        out.append(text[pos:])
+    return out
+
+
 def shape(text: str, rtl: bool = True) -> str:
     """متنِ منطقی را به ترتیبِ دیداری (چپ‌به‌راست) تبدیل می‌کند: حروفِ فارسی وصل می‌شوند و جهتِ متنِ مخلوط درست می‌شود. متنِ لاتین دست‌نخورده می‌ماند.
 
@@ -40,7 +67,9 @@ def shape(text: str, rtl: bool = True) -> str:
     """
     if not has_arabic(text):
         return text
-    return get_display(arabic_reshaper.reshape(text), base_dir="R" if rtl else None)
+    if rtl:
+        return get_display(arabic_reshaper.reshape(text), base_dir="R")
+    return "".join(_ltr_segments(text))
 
 
 def _hex(s: str) -> str:

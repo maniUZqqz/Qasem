@@ -91,13 +91,13 @@
 |---|---|---|
 | GET/POST | `S/shipments/` | فیلتر `status`، `deal`، `mode`، `q`. بدنه: `{deal, mode, carrier, vessel, booking_no, transport_doc_type, transport_doc_no, port_loading, port_discharge, etd, eta, atd, ata, status, packages, gross_weight_kg, volume_cbm, freight_amount, freight_currency, tracking_url, notes}` (نقطه‌های مسیر از قالبِ روشِ حمل ساخته می‌شود) |
 | POST | `S/deals/<id>/shipments/` | محمولهٔ تازه برای همین پرونده |
-| GET/PATCH/DELETE | `S/shipments/<id>/` | پاسخ: `containers[]`، `milestones[]`، `deal_number` |
+| GET/PATCH/DELETE | `S/shipments/<id>/` | پاسخ: `containers[]`، `milestones[]`، `deal_number`. PATCH خطِ زمانی را هم‌خوان می‌کند (sweep2): تغییرِ `etd`/`eta` ⇒ «تاریخِ برنامه»ی نقطه‌های حرکت/رسیدن (پیمایشِ خودکار؛ تاریخِ دستی عوض نمی‌شود)؛ پیشرفتِ `status` (مثلاً `in_transit`) ⇒ تاریخِ واقعیِ نقطهٔ همان وضعیت و `atd`/`ata` ِ خالی (برگشت و `cancelled` اثری ندارد) |
 | PATCH | `S/shipments/<id>/milestones/<mid>/` | `{actual_on?, planned_on?, note?}` |
 | POST/DELETE | `S/shipments/<id>/containers/` و `…/containers/<cid>/` | `{type, number, seal_no, gross_weight_kg, packages}` |
 | GET/POST | `S/payments/` | فیلتر `deal`، `status`، `direction` (in/out)، `kind`، `late=1`. بدنه: `{deal, direction, kind, method, amount, currency, rate_irr?, due_on, status?, party?, reference?, note?}`؛ پاسخ: `late` |
 | GET/PATCH/DELETE | `S/payments/<id>/` | |
 | POST | `S/payments/<id>/mark-paid/` | `{paid_on?, rate_irr?, reference?}` |
-| GET/POST/PATCH/DELETE | `S/deals/<id>/lc/` | اعتبارِ اسنادیِ پرونده: `{lc_number, lc_type, issuing_bank, advising_bank, confirming_bank, amount, currency, tolerance_pct, issue_date, expiry_date, expiry_place, latest_shipment_date, presentation_days, usance_days, partial_shipments, transhipment, port_loading, port_discharge, goods_description, additional_conditions, status, rules}`؛ پاسخِ همهٔ متدها: `{lc, check, shipment_date_used}` — `lc` همین فیلدها + `documents[]` (چک‌لیستِ اسناد)، `check` = `{ok, issues[], dates:{latest_presentation, binding, days_left, warnings[], bank_review_days}}` (بر پایهٔ آخرین محمولهٔ غیرلغوشده)، `shipment_date_used` = تاریخِ بارگیریِ به‌کاررفته (`atd` وگرنه `etd`). POST اگر اعتبار نبود: مبلغ/ارز/نوع/بنادر را از پرونده پر می‌کند و ۶ سندِ پیش‌فرض می‌سازد؛ بار دوم ⇒ ۴۰۰ `lc_exists`. GET بدونِ اعتبار ⇒ ۴۰۴ `no_lc`. PATCH با `amend=1` شمارندهٔ اصلاح را زیاد می‌کند |
+| GET/POST/PATCH/DELETE | `S/deals/<id>/lc/` | اعتبارِ اسنادیِ پرونده: `{lc_number, lc_type, issuing_bank, advising_bank, confirming_bank, amount, currency, tolerance_pct, issue_date, expiry_date, expiry_place, latest_shipment_date, presentation_days, usance_days, partial_shipments, transhipment, port_loading, port_discharge, goods_description, additional_conditions, status, rules}`؛ پاسخِ همهٔ متدها: `{lc, check, shipment_date_used}` — `lc` همین فیلدها + `documents[]` (چک‌لیستِ اسناد)، `check` = `{ok, issues[], dates:{latest_presentation, binding, days_left, warnings[], bank_review_days}}` (بر پایهٔ آخرین محمولهٔ غیرلغوشده)، `shipment_date_used` = تاریخِ بارگیریِ به‌کاررفته (`atd` وگرنه `etd`). POST اگر اعتبار نبود: مبلغ/ارز/نوع/بنادر را از پرونده پر می‌کند و ۶ سندِ پیش‌فرض می‌سازد؛ بار دوم ⇒ ۴۰۰ `lc_exists`. GET بدونِ اعتبار ⇒ ۲۰۰ با `{lc: null, check: null, shipment_date_used: null}` (حالتِ خالی؛ sweep2 — پیش‌تر ۴۰۴ `no_lc` بود و کنسولِ مرورگر هر بار خطا می‌گرفت؛ پروندهٔ ناموجود همچنان ۴۰۴ است). PATCH با `amend=1` شمارندهٔ اصلاح را زیاد می‌کند |
 | POST/PATCH/DELETE | `S/deals/<id>/lc/documents/` و `…/<lid>/` | `{kind, originals, copies, wording, status, discrepancy}` |
 | GET/POST | `S/commitments/` | `{deal, declaration_no, declared_on, amount, currency, due_on?, note}`؛ بدونِ `due_on` ⇒ از `export_fx_deadline_days` پر می‌شود؛ پاسخ: `settlements[]`، `settled_amount`، `remaining`، `state` (open|partial|overdue|settled) |
 | GET/PATCH/DELETE | `S/commitments/<id>/` | |
@@ -148,7 +148,7 @@
 
 | روش | مسیر | پاسخ |
 |---|---|---|
-| GET | `learn/course/` | `{course:{key,title_fa,summary_fa,level_fa,version,reviewed_on}, modules:[{key,order,title_fa,summary_fa,goals,has_quiz,quiz_best,lessons:[{key,title_fa,minutes,done}]}], progress:{done,total,pct}}` |
+| GET | `learn/course/` | `{course:{key,title_fa,summary_fa,level_fa,version,reviewed_on}, modules:[{key,order,title_fa,summary_fa,goals,has_quiz,quiz_best:{correct,total,pct,passed}|null,lessons:[{key,title_fa,minutes,done}]}], progress:{done,total,pct}}` |
 | GET | `learn/lessons/<key>/` | `{key,module,order,title_fa,minutes,body,example,key_points,changing_facts:[{text,source_title,source_url,checked_on,confidence}],glossary_keys,tool_hint, done, glossary:[…], prev, next, module_title}` |
 | POST / DELETE | `learn/lessons/<key>/complete/` | `{done:true}` / `{done:false}` (به‌ازای کاربر) |
 | GET | `learn/glossary/?q=&category=` | `{count, categories, results:[{key,term_fa,term_en,abbreviation,category,definition_fa,example_fa,see_also}]}` |

@@ -10,6 +10,7 @@ import { Link, useParams } from "react-router-dom";
 
 import { api, errorMessage } from "../../api/client";
 import { faDateTime, isUnlimitedStock } from "../../components/fmt";
+import { INQUIRY_LABEL } from "../products/pricing";
 import {
   Alert,
   Badge,
@@ -71,6 +72,8 @@ type ProductRow = {
   name: string;
   units: number;
   price: string;
+  /** محصولِ «استعلام قیمت»: قیمتش منتشر نشده و «۰ تومان» نیست. */
+  price_inquiry?: boolean;
   cost_price: string | null;
   revenue: string;
   profit: string | null;
@@ -389,7 +392,7 @@ export default function OpportunitiesPage() {
                       </Link>
                     </td>
                     <td className="u-num">{fa(row.units)}</td>
-                    <td className="u-num">{toman(Number(row.price))}</td>
+                    <td className="u-num">{row.price_inquiry ? INQUIRY_LABEL : toman(Number(row.price))}</td>
                     <td className="u-num">
                       {row.cost_price === null ? (
                         <span style={{ color: "var(--warn)" }}>وارد نشده</span>

@@ -97,7 +97,7 @@ def _done_keys(user) -> set[str]:
 
 
 class CourseView(APIView):
-    """GET `learn/course/`: ساختارِ دوره (فصل‌ها و درس‌ها بدونِ متنِ کامل) با پیشرفتِ این کاربر و آخرین نتیجهٔ آزمونِ هر فصل."""
+    """GET `learn/course/`: ساختارِ دوره (فصل‌ها و درس‌ها بدونِ متنِ کامل) با پیشرفتِ این کاربر و بهترین نتیجهٔ آزمونِ هر فصل (`quiz_best` = `{correct,total,pct,passed}` یا null)."""
 
     def get(self, request):
         """درختِ دوره + درصدِ پیشرفت."""
@@ -108,8 +108,10 @@ class CourseView(APIView):
         attempts = {}
         for a in QuizAttempt.objects.filter(user=request.user).select_related("quiz__module"):
             k = a.quiz.module.key
-            if k not in attempts or a.correct > attempts[k]["correct"]:
-                attempts[k] = {"correct": a.correct, "total": a.total, "passed": a.passed}
+            pct = round(a.correct * 100 / a.total) if a.total else 0
+            # بهترین نتیجه بر پایهٔ «درصد» است، نه تعدادِ درست (آزمونِ فصل با تعدادِ پرسشِ متفاوت قابل‌مقایسه نمی‌ماند)
+            if k not in attempts or pct > attempts[k]["pct"]:
+                attempts[k] = {"correct": a.correct, "total": a.total, "pct": pct, "passed": a.passed}
         mods, total, finished = [], 0, 0
         for m in course.modules.prefetch_related("lessons"):
             ls = list(m.lessons.all())

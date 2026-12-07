@@ -11,6 +11,7 @@
 import { useState } from "react";
 
 import { Alert, Badge, Button, Select } from "../../components/ui";
+import { latinIdText } from "../../components/numberInput";
 import { del, downloadFile, get, openFile, patch, post, problemOf, tradePath, useLoad, type Problem, type Rec } from "./api";
 import { countryOptions, currencyOptions, useLookup, useRefs, useTrade, type Option, type Refs } from "./context";
 import { DocModal, DocRow } from "./DealJourney";
@@ -18,7 +19,7 @@ import { RecordModal, type FieldSpec } from "./forms";
 import { money } from "./format";
 import { CommitmentsPanel, LcEditor, PaymentsPanel } from "./PayParts";
 import { ShipmentCard, ShipmentModal, ShipmentRows } from "./ShipmentParts";
-import { ConfirmButton, DateField, ErrorNote, HelpBtn, JDate, Money, Muted, Section, StatusBadge } from "./ui";
+import { ConfirmButton, DateField, ErrorNote, HelpBtn, JDate, Money, MoneyField, Muted, Section, StatusBadge } from "./ui";
 import { Fld } from "./forms";
 
 /** ------------------------------------------------------------------ سطرهای کالا */
@@ -36,7 +37,7 @@ export function LinesTab({ full, reload }: { full: Rec; reload: () => void }) {
     { key: "product", label: "کالای ثبت‌شده (اختیاری؛ فیلدها را پر می‌کند)", type: "select", options: products.options, span: 2 },
     { key: "description_en", label: "Description (English) — روی اسناد", ltr: true, required: true, span: 2 },
     { key: "description_fa", label: "شرحِ فارسی", span: 2 },
-    { key: "hs_code", label: "کدِ HS", ltr: true, help: "field_hs_code" },
+    { key: "hs_code", label: "کدِ HS", ltr: true, code: true, help: "field_hs_code" },
     { key: "qty", label: "تعداد", type: "number", required: true },
     { key: "unit", label: "واحد", placeholder: "pcs, kg, m" },
     { key: "unit_price", label: `قیمتِ هر واحد (${cur || "ارز"})`, type: "number", required: true },
@@ -124,6 +125,8 @@ export function DocsTab({ full, reload }: { full: Rec; reload: () => void }) {
   // تغییرِ یک فیلدِ فرم در state (کلید، مقدار)
   const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
   const kinds = refs?.enums.generated_kinds ?? [];
+  // کدِ ارزِ پرونده برای نمایشِ «= ۱٬۲۰۰ USD» زیرِ کادرِ مبلغ
+  const curCode: string = refs?.currencies.find((c) => c.id === deal.currency)?.code ?? "";
   const stages: Rec[] = full.stages;
   const docs: Rec[] = full.documents;
   // ساختِ سندِ PDF از پرونده و باز کردنش در تبِ تازه
@@ -163,10 +166,11 @@ export function DocsTab({ full, reload }: { full: Rec; reload: () => void }) {
             </Select>
           </Fld>
           {["proforma", "quote"].includes(f.kind) && <Fld label="معتبر تا"><DateField value={f.valid_until} onChange={(v) => set("valid_until", v)} /></Fld>}
-          <Fld label="کرایه (به ارزِ پرونده)"><input className="u-input" dir="ltr" value={f.freight} onChange={(e) => set("freight", e.target.value.replace(/[^0-9.]/g, ""))} /></Fld>
-          <Fld label="بیمه (به ارزِ پرونده)"><input className="u-input" dir="ltr" value={f.insurance} onChange={(e) => set("insurance", e.target.value.replace(/[^0-9.]/g, ""))} /></Fld>
-          <Fld label="تخفیف (به ارزِ پرونده)"><input className="u-input" dir="ltr" value={f.discount} onChange={(e) => set("discount", e.target.value.replace(/[^0-9.]/g, ""))} /></Fld>
-          {f.kind === "packing_list" && <Fld label="علامت‌گذاریِ بسته‌ها (Marks)" help="packing_marking"><input className="u-input" dir="ltr" value={f.marks} onChange={(e) => set("marks", e.target.value)} /></Fld>}
+          {/* مبلغ‌ها با همان کادرِ عددیِ مشترکِ پنل: ارقامِ فارسی/عربی و جداکنندهٔ هزارگان پذیرفته و لاتین می‌شود (پیش‌تر ارقامِ فارسی بی‌صدا پاک می‌شد) */}
+          <Fld label="کرایه (به ارزِ پرونده)"><MoneyField value={f.freight} onChange={(v) => set("freight", v)} unit={curCode} id="gen-freight" /></Fld>
+          <Fld label="بیمه (به ارزِ پرونده)"><MoneyField value={f.insurance} onChange={(v) => set("insurance", v)} unit={curCode} id="gen-insurance" /></Fld>
+          <Fld label="تخفیف (به ارزِ پرونده)"><MoneyField value={f.discount} onChange={(v) => set("discount", v)} unit={curCode} id="gen-discount" /></Fld>
+          {f.kind === "packing_list" && <Fld label="علامت‌گذاریِ بسته‌ها (Marks)" help="packing_marking"><input className="u-input" dir="ltr" value={f.marks} onChange={(e) => set("marks", latinIdText(e.target.value))} /></Fld>}
           <div className="tr-span2"><Fld label="توضیحاتِ پایانِ سند"><input className="u-input" value={f.notes} onChange={(e) => set("notes", e.target.value)} /></Fld></div>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -180,7 +184,7 @@ export function DocsTab({ full, reload }: { full: Rec; reload: () => void }) {
           {(gen.data ?? []).map((g) => (
             <div className="tr-row" key={g.id} data-generated={g.kind}>
               <div className="grow">
-                <div className="title"><b dir="ltr">{g.number}</b> — {kinds.find((o) => o.value === g.kind)?.label ?? g.kind} <Badge tone="neutral">{g.lang}</Badge></div>
+                <div className="title"><b dir="ltr">{g.number}</b> — {kinds.find((o) => o.value === g.kind)?.label ?? g.kind} <Badge tone="neutral">{refs?.enums.generated_langs?.find((o) => o.value === g.lang)?.label ?? g.lang}</Badge></div>
                 <Muted>صدور: <JDate v={g.issued_on} /> {g.total && <>— جمع: <Money v={g.total} cur={g.currency} /></>}</Muted>
               </div>
               <Button size="sm" variant="secondary" type="button" onClick={() => openFile(`${api}/generated/${g.id}/pdf/`)}>مشاهده</Button>
@@ -309,7 +313,7 @@ function customsFields(refs: Refs | null, deals?: Option[], brokers?: Option[], 
     { key: "lane", label: "مسیر (سبز/زرد/قرمز)", type: "select", options: refs?.enums.customs_lanes ?? [], help: "customs_lane", empty: "— هنوز مشخص نیست —" },
     { key: "broker", label: "ترخیص‌کار", type: "select", options: brokers ?? [] },
     ...(ships ? ([{ key: "shipment", label: "محموله", type: "select", options: ships }] as FieldSpec[]) : []),
-    { key: "hs_code", label: "کدِ HS", ltr: true },
+    { key: "hs_code", label: "کدِ HS", ltr: true, code: true },
     { key: "foreign_value", label: "ارزشِ ارزی", type: "number" },
     { key: "currency", label: "ارز", type: "select", options: currencyOptions(refs) },
     { key: "customs_value_irr", label: "ارزشِ گمرکی (ریال)", type: "number", unit: "ریال" },

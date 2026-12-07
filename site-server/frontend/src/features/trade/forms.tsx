@@ -8,6 +8,7 @@
 
 import { ReactNode, useState } from "react";
 
+import { cleanCodeInput, latinIdText } from "../../components/numberInput";
 import { Button, Input, Select, TextArea } from "../../components/ui";
 import { problemOf, type Problem, type Rec } from "./api";
 import { type Option } from "./context";
@@ -37,8 +38,10 @@ export type FieldSpec = {
   unit?: string;
   /** آیا اعشار مجاز است (پیش‌فرض بله برای money/number). */
   decimals?: boolean;
-  /** متنِ چپ‌به‌راست (کد، URL، شماره). */
+  /** متنِ چپ‌به‌راست (کد، URL، شماره). ارقامِ فارسی/عربیِ این کادرها همان لحظه لاتین می‌شوند (`latinIdText`). */
   ltr?: boolean;
+  /** کدِ عددی‌نما (HS، پیشوندِ تعرفه): فقط رقم و نقطه؛ ارقامِ فارسی لاتین می‌شوند (`cleanCodeInput`). */
+  code?: boolean;
   /** گزینهٔ «بدونِ انتخاب» برای select (پیش‌فرض: «— انتخاب کنید —»). */
   empty?: string;
   /** کنترلِ دلخواه به‌جای کنترلِ پیش‌فرضِ نوع (مثلاً کادرِ کدِ HS با دکمهٔ «پیدا کردنِ کد»). */
@@ -190,7 +193,8 @@ export function FormGrid({
                 disabled={disabled}
                 dir={f.ltr || f.type === "email" || f.type === "url" || f.type === "tel" ? "ltr" : undefined}
                 style={f.ltr || f.type === "email" || f.type === "url" || f.type === "tel" ? { textAlign: "right" } : undefined}
-                onChange={(e) => onChange(f.key, e.target.value)}
+                inputMode={f.code ? "decimal" : f.type === "tel" ? "tel" : undefined}
+                onChange={(e) => onChange(f.key, f.code ? cleanCodeInput(e.target.value) : f.ltr || f.type === "tel" || f.type === "email" || f.type === "url" ? latinIdText(e.target.value) : e.target.value)}
                 data-field={f.key}
               />
             );

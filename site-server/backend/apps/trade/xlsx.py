@@ -2,6 +2,9 @@
 
 چرا بی‌وابستگی؟ openpyxl در محیطِ NM نصب نیست و نصبِ بستهٔ تازه روی سرورِ زنده لازم نیست؛ قالبِ xlsx برای جدول‌های ساده کوچک است.
 رشته‌ها به‌صورتِ inlineStr نوشته می‌شوند (هیچ‌وقت فرمول اجرا نمی‌شود، پس «تزریقِ فرمول» از سلولِ متنی ممکن نیست).
+
+تاریخ‌ها: هر `date`/`datetime` (و رشتهٔ دقیقاً «YYYY-MM-DD») به‌صورتِ **متنِ شمسی** با رقم‌های فارسی («۱۴۰۵/۰۹/۱۵») نوشته می‌شود، دقیقاً مثلِ پنل؛
+پیش‌تر سریالِ تاریخِ میلادی بود و اکسل «2026-12-06» نشان می‌داد (بازبینیِ trade2). متنِ «سال/ماه/روز» با ترتیبِ حروف هم درست مرتب می‌شود.
 """
 from __future__ import annotations
 
@@ -12,8 +15,35 @@ import zipfile
 from decimal import Decimal
 from xml.sax.saxutils import escape
 
+from apps.common.versioning import gregorian_to_jalali
+
 _BAD = re.compile(r"[\[\]:*?/\\]")
 _CTRL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+#: رشته‌ای که کاملاً یک تاریخِ ISO است («2026-12-06»)؛ فقط همین به متنِ شمسی تبدیل می‌شود (متنِ آزادِ دارای تاریخ دست نمی‌خورد)
+_ISO_DATE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
+_TO_FA = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
+
+
+def jalali_cell_text(day: dt.date) -> str:
+    """تاریخِ میلادی ⇐ متنِ شمسیِ «۱۴۰۵/۰۹/۱۵» با رقم‌های فارسی (همان شکلِ پنل). ورودی: date؛ خروجی: str."""
+    jy, jm, jd = gregorian_to_jalali(day.year, day.month, day.day)
+    return f"{jy:04d}/{jm:02d}/{jd:02d}".translate(_TO_FA)
+
+
+def _as_date(v):
+    """مقدار را در صورتِ تاریخ‌بودن به `date` برمی‌گرداند (date، datetime یا رشتهٔ ISO)، وگرنه None. ورودی: هر مقدار."""
+    if isinstance(v, dt.datetime):
+        return v.date()
+    if isinstance(v, dt.date):
+        return v
+    if isinstance(v, str):
+        m = _ISO_DATE.match(v)
+        if m:
+            try:
+                return dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+            except ValueError:
+                return None
+    return None
 
 
 def _col(n: int) -> str:
@@ -27,18 +57,17 @@ def _col(n: int) -> str:
 
 
 def _cell(ref: str, v, style: int = 0) -> str:
-    """یک سلول: عدد ⇐ عددی، تاریخ ⇐ سریالِ تاریخ با قالبِ تاریخ، بقیه ⇐ متن."""
+    """یک سلول: عدد ⇐ عددی، تاریخ ⇐ متنِ شمسی («۱۴۰۵/۰۹/۱۵»)، بقیه ⇐ متن. ورودی: مرجعِ سلول، مقدار، شمارهٔ سبک؛ خروجی: XML."""
     if v is None or v == "":
         return f'<c r="{ref}" s="{style}"/>' if style else ""
     if isinstance(v, bool):
         return f'<c r="{ref}" t="inlineStr"><is><t>{"بله" if v else "خیر"}</t></is></c>'
     if isinstance(v, (int, float, Decimal)):
         return f'<c r="{ref}" s="{style or 3}"><v>{v}</v></c>'
-    if isinstance(v, dt.datetime):
-        v = v.date()
-    if isinstance(v, dt.date):
-        serial = (v - dt.date(1899, 12, 30)).days
-        return f'<c r="{ref}" s="2"><v>{serial}</v></c>'
+    day = _as_date(v)
+    if day is not None and not style:
+        # تاریخِ شمسی به‌صورتِ متن (نه سریالِ میلادی): همان چیزی که پنل نشان می‌دهد
+        return f'<c r="{ref}" t="inlineStr"><is><t>{jalali_cell_text(day)}</t></is></c>'
     text = escape(_CTRL.sub("", str(v)))
     sattr = ' s="%d"' % style if style else ""
     return f'<c r="{ref}" t="inlineStr"{sattr}><is><t xml:space="preserve">{text}</t></is></c>'

@@ -259,7 +259,7 @@ export function LcEditor({ dealId, onChanged }: { dealId: number; onChanged?: ()
               <Select value={d.status} style={{ width: 150 }} aria-label="وضعیتِ سندِ اعتبار" onChange={async (e) => { try { await patch(`${api}documents/${d.id}/`, { status: e.target.value }); refresh(); } catch (x) { setErr(problemOf(x)); } }}>
                 {docStatus.map((o) => (<option key={o.value} value={o.value}>{o.label}</option>))}
               </Select>
-            ) : (<StatusBadge value={d.status} />)}
+            ) : (<StatusBadge value={d.status} label={docStatus.find((o) => o.value === d.status)?.label} />)}
             {canWrite && <ConfirmButton onConfirm={async () => { await del(`${api}documents/${d.id}/`); refresh(); }}>حذف</ConfirmButton>}
           </div>
         ))}

@@ -10,6 +10,7 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
+import { cleanCodeInput } from "../../components/numberInput";
 import { Badge, Button, Card, EmptyState, Input } from "../../components/ui";
 import { del, get, patch, post, problemOf, tradePath, useLoad, type Problem, type Rec } from "./api";
 import { countryOptions, currencyOptions, useRefs, useTrade } from "./context";
@@ -110,7 +111,7 @@ function TariffsTab() {
   const [edit, setEdit] = useState<Rec | "new" | null>(null);
   const rows = list.data?.results ?? [];
   const fields: FieldSpec[] = [
-    { key: "hs_prefix", label: "پیشوندِ HS", ltr: true, required: true, hint: "۴ تا ۱۰ رقم؛ بلندترین پیشوند اولویت دارد." },
+    { key: "hs_prefix", label: "پیشوندِ HS", ltr: true, code: true, required: true, hint: "۴ تا ۱۰ رقم؛ بلندترین پیشوند اولویت دارد." },
     { key: "country", label: "کشور (خالی = واردات به ایران)", type: "select", options: countryOptions(refs), empty: "ایران (واردات)" },
     { key: "title_fa", label: "شرح", span: 2 },
     { key: "customs_duty_pct", label: "حقوقِ گمرکی ٪", type: "number" },
@@ -125,7 +126,7 @@ function TariffsTab() {
     <div className="space-y-4">
       <Section title="تعرفهٔ یک کد را بجویید" help="field_hs_code">
         <div className="flex flex-wrap gap-2">
-          <Input dir="ltr" style={{ maxWidth: 220, textAlign: "right" }} placeholder="8424.82.00" value={hs} onChange={(e) => setHs(e.target.value)} data-testid="tariff-hs" />
+          <Input dir="ltr" style={{ maxWidth: 220, textAlign: "right" }} placeholder="8424.82.00" value={hs} onChange={(e) => setHs(cleanCodeInput(e.target.value))} inputMode="decimal" data-testid="tariff-hs" />
           <Button type="button" variant="secondary" onClick={async () => setLook(await get<Rec>(`${api}/tariffs/lookup/`, { hs }))} disabled={!hs.trim()}>جست‌وجو</Button>
         </div>
         {look && (

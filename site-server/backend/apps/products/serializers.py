@@ -13,6 +13,7 @@ from apps.common.numbers import fa_money, normalize_number_text
 from apps.stores.models import Store
 
 from .models import Category, Product, ProductAttribute, ProductImage, ProductVariant
+from .pricing import NO_PRICE_NOTE
 from apps.stores import access
 
 
@@ -282,6 +283,18 @@ class ProductSerializer(serializers.ModelSerializer):
             "reserved_quantity", "available_quantity",
             "created_at", "updated_at",
         ]
+
+    def create(self, validated_data):
+        """ساختِ محصول. اگر کلیدِ `price` اصلاً فرستاده نشده، قیمتِ صفر یعنی «قیمت ثبت نشده» (نه رایگان): یادداشتِ «استعلام» (`NO_PRICE_NOTE`) هم نوشته
+        می‌شود تا کارت، چت، موبایل و سفارش برای هر فروشگاهی «استعلام قیمت» بگویند. قیمتِ صریحِ «۰» (محصولِ واقعاً رایگان) دست‌نخورده می‌ماند.
+
+        ورودی: validated_data؛ خروجی: Product. اثر جانبی: ذخیرهٔ محصول (و `marketing_notes` اگر خالی بود).
+        """
+        if "price" not in validated_data:
+            validated_data["price"] = Decimal("0")
+            if not (validated_data.get("marketing_notes") or "").strip():
+                validated_data["marketing_notes"] = NO_PRICE_NOTE
+        return super().create(validated_data)
 
     def get_is_digital(self, obj):
         """مقدارِ فیلدِ محاسبه‌شدهٔ «is_digital» در خروجیِ سریالایزر

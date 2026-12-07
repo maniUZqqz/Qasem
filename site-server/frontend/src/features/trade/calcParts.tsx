@@ -9,6 +9,7 @@
 
 import { ReactNode, useState } from "react";
 
+import { latinIdText } from "../../components/numberInput";
 import { Button, Input, Select } from "../../components/ui";
 import { post, problemOf, tradePath, type Problem, type Rec } from "./api";
 import { useTrade } from "./context";
@@ -268,7 +269,7 @@ export function RowsEditor({
                     ) : c.type === "num" ? (
                       <MoneyField value={r[c.key] ?? ""} onChange={(v) => set(i, c.key, v)} decimals unit="" />
                     ) : (
-                      <Input value={r[c.key] ?? ""} onChange={(e) => set(i, c.key, e.target.value)} dir={c.ltr ? "ltr" : undefined} />
+                      <Input value={r[c.key] ?? ""} onChange={(e) => set(i, c.key, c.ltr ? latinIdText(e.target.value) : e.target.value)} dir={c.ltr ? "ltr" : undefined} />
                     )}
                   </td>
                 ))}

@@ -52,6 +52,32 @@ def jalali_text(day: dt.date | None) -> str:
     return f"{jy:04d}/{jm:02d}/{jd:02d}"
 
 
+_TO_FA_DIGITS = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
+
+
+def fa_digits(value) -> str:
+    """هر مقدار (عدد یا متنِ دارای رقم) ⇒ همان با رقم‌های فارسی. برای جمله‌هایی که خودِ سرور می‌سازد (هشدار، تاریخچه) تا «تا 5 روزِ دیگر» نیاید.
+
+    فقط برای عددهایی صدا بزنید که خودِ ما حساب کرده‌ایم؛ شناسه‌ها (شمارهٔ پرونده، SWIFT، کوتاژ) باید لاتین بمانند تا قابلِ جست‌وجو باشند.
+    """
+    return str(value).translate(_TO_FA_DIGITS)
+
+
+def fa_amount(value) -> str:
+    """مبلغ ⇒ «۵٬۰۰۰» (جداکنندهٔ هزارگان، اعشارِ بی‌صفرِ انتها و رقم‌های فارسی). ورودی: Decimal/عدد/رشته؛ نامعتبر ⇒ همان متن با رقمِ فارسی."""
+    try:
+        d = Decimal(str(value)).normalize()
+    except Exception:  # noqa: BLE001 - هر ورودیِ نامعتبر فقط به متن برمی‌گردد
+        return fa_digits(value)
+    text = f"{d:f}"
+    whole, _, frac = text.partition(".")
+    neg = whole.startswith("-")
+    whole = whole.lstrip("-")
+    grouped = re.sub(r"(?<=\d)(?=(\d{3})+$)", "٬", whole)
+    out = ("-" if neg else "") + grouped + (f"٫{frac}" if frac else "")
+    return fa_digits(out)
+
+
 def _next_seq(existing: list[str], prefix: str) -> int:
     """بزرگ‌ترین شمارندهٔ پایانیِ شماره‌های موجود با پیشوندِ `prefix` را پیدا و یکی بیشتر برمی‌گرداند."""
     best = 0
@@ -407,6 +433,10 @@ def create_shipment(store, deal: Deal, **fields) -> Shipment:
         sh.save(update_fields=["number"])
     for i, (key, label) in enumerate(st.milestones_for(sh.mode)):
         ShipmentMilestone.objects.create(shipment=sh, key=key, order=i, label=label)
+    # تاریخِ برنامه‌ای نقطه‌های «حرکت/رسیدن» از ETD/ETA می‌آید؛ اگر محموله از همان آغاز در وضعیتِ پیشرفته ساخته شد، خطِ زمانی هم هم‌خوان می‌شود
+    sync_milestone_plan(sh)
+    if sh.status != "planned":
+        sync_status_to_timeline(sh, "planned")
     return sh
 
 
@@ -415,8 +445,8 @@ def set_milestone(milestone: ShipmentMilestone, actual_on: dt.date | None, user=
     milestone.actual_on = actual_on
     milestone.save(update_fields=["actual_on"])
     sh = milestone.shipment
-    mapping = {"booking": "booked", "loaded": "loaded", "handed": "loaded", "departed": "in_transit", "arrived": "arrived", "discharged": "arrived",
-               "customs_cleared": "cleared", "delivered": "delivered"}
+    mapping = {"booking": "booked", "loaded": "loaded", "handed": "loaded", "departed": "in_transit", "in_transit": "in_transit", "arrived": "arrived",
+               "discharged": "arrived", "customs_cleared": "cleared", "delivered": "delivered"}
     if actual_on and milestone.key in mapping:
         order = ["planned", "booked", "loaded", "in_transit", "arrived", "customs", "cleared", "delivered"]
         new = mapping[milestone.key]
@@ -427,8 +457,77 @@ def set_milestone(milestone: ShipmentMilestone, actual_on: dt.date | None, user=
         if milestone.key == "arrived":
             sh.ata = actual_on
         sh.save(update_fields=["status", "atd", "ata", "updated_at"])
-        log(sh.deal, user, "shipment", f"محموله «{sh.number}»: {milestone.label} ({jalali_text(actual_on)})", shipment=sh.id, milestone=milestone.key)
+        log(sh.deal, user, "shipment", f"محموله «{sh.number}»: {milestone.label} ({fa_digits(jalali_text(actual_on))})", shipment=sh.id, milestone=milestone.key)
     return milestone
+
+
+#: ترتیبِ وضعیت‌های محموله از آغاز تا تحویل (وضعیتِ «لغو» بیرونِ این زنجیره است)
+SHIPMENT_STATUS_ORDER = ["planned", "booked", "loaded", "in_transit", "arrived", "customs", "cleared", "delivered"]
+#: وضعیتِ محموله ⇐ کلیدِ نقطه‌هایی از مسیر که با آن وضعیت «انجام‌شده» حساب می‌شوند (وضعیتِ «در گمرک» نقطه‌ای ندارد)
+STATUS_MILESTONES = {"booked": ("booking",), "loaded": ("loaded", "handed"), "in_transit": ("departed", "in_transit"), "arrived": ("arrived",),
+                     "cleared": ("customs_cleared",), "delivered": ("delivered",)}
+#: نقطهٔ مسیر ⇐ فیلدِ برنامه‌ایِ محموله که تاریخِ برنامهٔ آن نقطه را می‌دهد (به‌تفکیکِ نوعِ حمل؛ بقیهٔ نقطه‌ها تاریخِ برنامه‌ای نمی‌گیرند تا حدس نزنیم)
+MILESTONE_PLAN_FIELD = {"default": {"departed": "etd", "arrived": "eta"}, "courier": {"in_transit": "etd", "delivered": "eta"}}
+
+
+def sync_milestone_plan(sh: Shipment, old_etd: dt.date | None = None, old_eta: dt.date | None = None) -> int:
+    """«تاریخِ برنامه»ی نقطه‌های حرکت و رسیدنِ مسیرِ محموله را از ETD و ETA پر/به‌روز می‌کند و شمارِ نقطه‌های تغییرکرده را برمی‌گرداند.
+
+    ورودی: محموله و (هنگامِ ویرایش) ETD/ETA ِ پیشینِ آن. قاعده: نقطه‌ای که تاریخِ برنامه‌اش خالی است یا همان مقدارِ پیشینِ ETD/ETA بود (یعنی خودکار پر شده بود)
+    به‌روز می‌شود؛ تاریخی که کاربر دستی نوشته دست نمی‌خورد. اگر ETD/ETA پاک شود، تاریخِ خودکارِ آن هم پاک می‌شود. اثر جانبی: ذخیرهٔ `planned_on` در نقطه‌ها.
+    """
+    rules = MILESTONE_PLAN_FIELD.get(sh.mode, MILESTONE_PLAN_FIELD["default"])
+    previous = {"etd": old_etd, "eta": old_eta}
+    changed = 0
+    for ms in sh.milestones.all():
+        field = rules.get(ms.key)
+        if not field:
+            continue
+        new = getattr(sh, field)
+        if (ms.planned_on is None or ms.planned_on == previous[field]) and ms.planned_on != new:
+            ms.planned_on = new
+            ms.save(update_fields=["planned_on"])
+            changed += 1
+    return changed
+
+
+def sync_status_to_timeline(sh: Shipment, old_status: str | None, user=None) -> list[str]:
+    """وقتی وضعیتِ محموله «جلو» می‌رود (مثلاً «در راه»)، نقطهٔ همان وضعیت در خطِ زمانی تاریخِ واقعی می‌گیرد؛ کلیدهای تغییرکرده را برمی‌گرداند.
+
+    پیش‌تر وضعیت را می‌شد از منو عوض کرد ولی خطِ زمانی بی‌تاریخ می‌ماند. اینجا فقط **نقطهٔ خودِ آن وضعیت** و فقط اگر تاریخِ واقعی نداشت پر می‌شود
+    (برای «در راه» ATD اگر هست وگرنه امروز؛ برای «رسید» ATA اگر هست وگرنه امروز)؛ نقطه‌های پیشین حدس زده نمی‌شوند. برگشتن به وضعیتِ قبلی و وضعیتِ
+    «لغو» چیزی را عوض نمی‌کند. اثر جانبی: ذخیرهٔ نقطه‌ها، ATD/ATA ِ خالی و یک رویداد در تاریخچهٔ پرونده.
+    """
+    new = sh.status
+    if new not in STATUS_MILESTONES or old_status == new:
+        return []
+    if old_status in SHIPMENT_STATUS_ORDER and SHIPMENT_STATUS_ORDER.index(new) <= SHIPMENT_STATUS_ORDER.index(old_status):
+        return []
+    today = timezone.localdate()
+    touched: list[str] = []
+    day = today
+    for ms in sh.milestones.filter(key__in=STATUS_MILESTONES[new], actual_on__isnull=True):
+        day = sh.atd if (ms.key in ("departed", "in_transit") and sh.atd) else sh.ata if (ms.key == "arrived" and sh.ata) else today
+        ms.actual_on = day
+        ms.save(update_fields=["actual_on"])
+        touched.append(ms.key)
+        log(sh.deal, user, "shipment", f"محموله «{sh.number}»: {ms.label} ({fa_digits(jalali_text(day))})", shipment=sh.id, milestone=ms.key)
+    fields = []
+    if new == "in_transit" and not sh.atd:
+        sh.atd = day
+        fields.append("atd")
+    if new == "arrived" and not sh.ata:
+        sh.ata = day
+        fields.append("ata")
+    if fields:
+        sh.save(update_fields=fields + ["updated_at"])
+    return touched
+
+
+def sync_shipment_timeline(sh: Shipment, old_etd, old_eta, old_status, user=None) -> None:
+    """پس از ویرایشِ محموله: تاریخِ برنامهٔ نقطه‌ها را از ETD/ETA و تاریخِ واقعیِ نقطهٔ وضعیتِ تازه را هم‌خوان می‌کند (دو تابعِ بالا)."""
+    sync_milestone_plan(sh, old_etd, old_eta)
+    sync_status_to_timeline(sh, old_status, user)
 
 
 # ------------------------------------------------------------------ اعتبار اسنادی
@@ -473,7 +572,7 @@ def add_settlement(commitment: CurrencyCommitment, user, **fields) -> Commitment
     if amount > commitment.remaining:
         raise TradeError("مبلغِ تسویه از باقی‌ماندهٔ تعهد بیشتر است.", "over_settle", {"remaining": str(commitment.remaining)})
     s = CommitmentSettlement.objects.create(commitment=commitment, **fields)
-    log(commitment.deal, user, "currency", f"تسویهٔ تعهدِ ارزی: {amount} ({s.get_method_display()})", commitment=commitment.id)
+    log(commitment.deal, user, "currency", f"تسویهٔ تعهدِ ارزی: {fa_amount(amount)} ({s.get_method_display()})", commitment=commitment.id)
     return s
 
 

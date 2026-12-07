@@ -32,6 +32,7 @@ from django.utils import timezone
 
 from apps.common.fatext import fa_datetime, fa_digits
 from apps.products.digital import is_digital, store_is_digital
+from apps.products.pricing import product_is_inquiry
 
 logger = logging.getLogger(__name__)
 
@@ -123,6 +124,8 @@ def profit_report(store, days: int = 30) -> dict:
             "units": units,
             "orders": int(stats.get("orders") or 0),
             "price": str(product.price),
+            # محصولِ «استعلام قیمت»: قیمتش نامعلوم است؛ جدولِ سود «۰ تومان» نمی‌نویسد (پنل با این پرچم «استعلام قیمت» می‌گذارد)
+            "price_inquiry": product_is_inquiry(product),
             "cost_price": str(product.cost_price) if product.cost_price is not None else None,
             "revenue": str(revenue),
             "stock": product.stock_quantity,

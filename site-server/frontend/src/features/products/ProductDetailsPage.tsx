@@ -40,7 +40,8 @@ export default function ProductDetailsPage() {
   // محصولِ «استعلام قیمت» (قیمتِ صفرِ منتشرنشده) کادرِ قیمتش خالی است و «۰» و «= ۰ تومان» نشان داده نمی‌شود؛ تا قیمتی ننویسید همان استعلام می‌ماند.
   const inquiry = isInquiry(product);
   const [priceText, setPriceText] = useState(inquiry ? "" : plainNumber(product.price));
-  const [stockText, setStockText] = useState(String(product.stock_quantity ?? 0));
+  // موجودیِ محصولِ استعلامی هم «نامعلوم» است، نه «۰»؛ کادرش خالی است و تا چیزی ننویسید همان‌طور می‌ماند
+  const [stockText, setStockText] = useState(inquiry && !product.stock_quantity ? "" : String(product.stock_quantity ?? 0));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [attrKey, setAttrKey] = useState("");
@@ -63,7 +64,8 @@ export default function ProductDetailsPage() {
         name: draft.name,
         // قیمتِ خالیِ محصولِ استعلامی ارسال نمی‌شود (نه «۰» نوشته می‌شود نه خطای «خالی نفرستید»)
         ...(inquiry && priceText === "" ? {} : { price: priceText }),
-        stock_quantity: stockText === "" ? 0 : Number(stockText),
+        // موجودیِ خالیِ محصولِ استعلامی ارسال نمی‌شود (صفرِ واقعی نوشته نمی‌شود)
+        ...(inquiry && stockText === "" ? {} : { stock_quantity: stockText === "" ? 0 : Number(stockText) }),
         description: draft.description,
         brand: draft.brand,
       });

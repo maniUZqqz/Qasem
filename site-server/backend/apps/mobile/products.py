@@ -13,7 +13,7 @@ from decimal import Decimal
 
 from django.db.models import Q
 
-from apps.products.pricing import product_is_inquiry
+from apps.products.pricing import INQUIRY_LABEL, product_is_inquiry
 from apps.stores import access
 from apps.stores.models import Store
 
@@ -92,6 +92,7 @@ def serialize(product, pricing=None) -> dict:
         max_percent = round(float(amount / price * 100), 1)
     images = list(product.images.all()) if hasattr(product, "images") else []
     main = next((i for i in images if i.is_main), images[0] if images else None)
+    inquiry = product_is_inquiry(product)
     return {
         "id": product.pk,
         "name": product.name,
@@ -100,7 +101,9 @@ def serialize(product, pricing=None) -> dict:
         "store": {"id": product.store_id, "name": product.store.name},
         "currency": product.currency,
         "price": _num(product.price),
-        "price_inquiry": product_is_inquiry(product),
+        "price_inquiry": inquiry,
+        # برچسبِ آمادهٔ نمایش برای محصولِ بی‌قیمت (null برای محصولِ عادی)؛ اپ‌ها به‌جای «۰» همین را بنویسند
+        "price_note": INQUIRY_LABEL if inquiry else None,
         "compare_at_price": _num(product.compare_at_price),
         "stock": {
             "available": product.available_quantity,
@@ -110,8 +113,9 @@ def serialize(product, pricing=None) -> dict:
             "status_label": product.get_stock_status_display(),
         },
         "cost": _num(product.cost_price),
-        "unit_profit": _num(product.unit_profit),
-        "margin_percent": product.margin_percent,
+        # سود و حاشیه بدونِ قیمت معنا ندارند («قیمتِ ۰ − بها» منفی می‌شد)؛ برای محصولِ استعلامی null است
+        "unit_profit": None if inquiry else _num(product.unit_profit),
+        "margin_percent": None if inquiry else product.margin_percent,
         "floor_price": floor,
         "floor_basis": basis,
         "max_discount_percent": max_percent,

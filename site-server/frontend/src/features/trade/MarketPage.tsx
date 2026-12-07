@@ -10,6 +10,7 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
+import { cleanCodeInput } from "../../components/numberInput";
 import { Badge, Button, Card, EmptyState, Input, Select } from "../../components/ui";
 import { del, get, patch, post, tradePath, useLoad, type Rec } from "./api";
 import { MarketScoreCalc } from "./CalcSmall";
@@ -114,7 +115,7 @@ function FlowsTab() {
   const fields: FieldSpec[] = [
     { key: "country", label: "کشورِ گزارش‌دهنده", type: "select", options: countryOptions(refs), required: true },
     { key: "partner", label: "کشورِ شریک (خالی = جهان)", type: "select", options: countryOptions(refs), empty: "جهان" },
-    { key: "hs_code", label: "کدِ HS (۲ تا ۶ رقم)", ltr: true, required: true },
+    { key: "hs_code", label: "کدِ HS (۲ تا ۶ رقم)", ltr: true, code: true, required: true },
     { key: "flow", label: "جریان", type: "select", options: refs?.enums.trade_flows ?? [], help: "trade_flow" },
     { key: "year", label: "سال (میلادی)", type: "number", decimals: false, required: true },
     { key: "value_usd", label: "ارزش (دلارِ آمریکا)", type: "number", required: true },
@@ -128,7 +129,7 @@ function FlowsTab() {
     <Section title="آمارِ تجارتِ کشورها" help="trade_flow" actions={canWrite && <Button size="sm" type="button" onClick={() => setEdit("new")} data-testid="new-flow">+ آمار</Button>}>
       <p className="mb-2 text-xs leading-6" style={{ color: "var(--text-3)" }}>برنامه خودش از اینترنت آمار نمی‌گیرد؛ عددها را از سایتِ آماری (مثلاً Trade Map یا UN Comtrade) می‌خوانید و با منبع اینجا ثبت می‌کنید تا رشدِ بازار را ببینید.</p>
       <div className="tr-filters mb-3">
-        <Input dir="ltr" style={{ textAlign: "right" }} placeholder="کدِ HS (پیشوند)" value={f.hs} onChange={(e) => setF({ ...f, hs: e.target.value })} />
+        <Input dir="ltr" style={{ textAlign: "right" }} placeholder="کدِ HS (پیشوند)" value={f.hs} onChange={(e) => setF({ ...f, hs: cleanCodeInput(e.target.value) })} inputMode="decimal" />
         <Select value={f.country} onChange={(e) => setF({ ...f, country: e.target.value })} aria-label="کشور"><option value="">همهٔ کشورها</option>{(refs?.countries ?? []).map((c) => (<option key={c.id} value={c.iso2}>{c.name_fa}</option>))}</Select>
         <Select value={f.flow} onChange={(e) => setF({ ...f, flow: e.target.value })} aria-label="جریان"><option value="">واردات و صادرات</option>{(refs?.enums.trade_flows ?? []).map((o) => (<option key={String(o.value)} value={String(o.value)}>{o.label}</option>))}</Select>
       </div>
@@ -220,7 +221,7 @@ function IntelTab() {
   return (
     <Section title="تحلیلِ بازار" help="market_study">
       <div className="tr-filters mb-3">
-        <Input dir="ltr" style={{ textAlign: "right" }} placeholder="کدِ HS (پیشوند)" value={hs} onChange={(e) => setHs(e.target.value)} data-testid="intel-hs" />
+        <Input dir="ltr" style={{ textAlign: "right" }} placeholder="کدِ HS (پیشوند)" value={hs} onChange={(e) => setHs(cleanCodeInput(e.target.value))} inputMode="decimal" data-testid="intel-hs" />
         <Select value={country} onChange={(e) => setCountry(e.target.value)} aria-label="کشور"><option value="">همهٔ کشورها</option>{(refs?.countries ?? []).map((c) => (<option key={c.id} value={c.iso2}>{c.name_fa}</option>))}</Select>
       </div>
       <ErrorNote problem={q.error} />

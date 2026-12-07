@@ -15,6 +15,7 @@ import { Alert, Badge, Button, Card, Input, Select, Spinner } from "../../compon
 import { del, get, post, problemOf, useLoad, type Problem, type Rec } from "./api";
 import { useTrade } from "./context";
 import { money, parseLesson, safeUrl } from "./format";
+import { quizBestPct } from "./labels";
 import { toolLink } from "./learnTools";
 import { ConfidenceBadge, ErrorNote, JDate, Muted, PageHelp, Progress, Section } from "./ui";
 
@@ -132,7 +133,7 @@ export default function CoursePage() {
                 {m.has_quiz && (
                   <div className="mt-2 flex items-center gap-2">
                     <Link className="u-btn u-btn-secondary u-btn-sm" to={`${base}/quiz/${m.key}`}>آزمونِ این فصل</Link>
-                    {m.quiz_best != null && <Badge tone={Number(m.quiz_best) >= 60 ? "ok" : "warn"}>بهترین نمره: {money(m.quiz_best, 0)}٪</Badge>}
+                    {quizBestPct(m.quiz_best) !== null && <Badge tone={(m.quiz_best?.passed ?? (quizBestPct(m.quiz_best) as number) >= 60) ? "ok" : "warn"}>بهترین نمره: {money(quizBestPct(m.quiz_best), 0)}٪</Badge>}
                   </div>
                 )}
               </div>
@@ -170,6 +171,12 @@ export function LessonPage() {
   return (
     <div className="space-y-4" data-testid="lesson-page" data-lesson={l.key}>
       <Link to={`${base}/learn`} className="u-back">بازگشت به دوره</Link>
+      <PageHelp
+        id="lesson"
+        what="یک درسِ کوتاه از دورهٔ تجارتِ خارجی: متنِ ساده، مثالِ عددی، نکته‌های کلیدی و واژه‌های همین درس. هر عددِ مقرراتی با منبع و تاریخِ بررسی آمده است."
+        steps={["درس را بخوانید و مثال را با عددهای خودتان بسنجید.", "«خواندم» را بزنید تا پیشرفتتان ثبت شود.", "اگر دکمهٔ «همین را در برنامه امتحان کنید» هست، همان ابزار را باز کنید؛ آخرِ فصل هم آزمونش را بدهید."]}
+        tip="عددهای مقرراتیِ «حقیقت‌های متغیر» مدام عوض می‌شوند؛ پیش از تکیه، با منبعِ جاری یا ترخیص‌کار تطبیق دهید."
+      />
       <Card>
         <Muted>{l.module_title} — {money(l.minutes, 0)} دقیقه</Muted>
         <h2 className="mt-1 text-xl font-extrabold" style={{ color: "var(--text)" }}>{l.title_fa}</h2>

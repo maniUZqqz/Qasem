@@ -9,6 +9,7 @@
 
 import { useState } from "react";
 
+import { latinIdText } from "../../components/numberInput";
 import { Badge, Button, Input, Select } from "../../components/ui";
 import { del, get, patch, post, problemOf, tradePath, useLoad, type Problem, type Rec } from "./api";
 import { currencyOptions, useRefs, useTrade, type Option, type Refs } from "./context";
@@ -194,8 +195,8 @@ export function ShipmentCard({ id, onChanged, onClose }: { id: number; onChanged
               <option value="">نوعِ کانتینر…</option>
               {(refs?.containers ?? []).map((c) => (<option key={c.id} value={c.id}>{c.code}</option>))}
             </Select>
-            <Input placeholder="شمارهٔ کانتینر" dir="ltr" value={cont.number} onChange={(e) => setCont({ ...cont, number: e.target.value })} style={{ width: 160 }} />
-            <Input placeholder="پلمپ" dir="ltr" value={cont.seal_no} onChange={(e) => setCont({ ...cont, seal_no: e.target.value })} style={{ width: 120 }} />
+            <Input placeholder="شمارهٔ کانتینر" dir="ltr" value={cont.number} onChange={(e) => setCont({ ...cont, number: latinIdText(e.target.value) })} style={{ width: 160 }} />
+            <Input placeholder="پلمپ" dir="ltr" value={cont.seal_no} onChange={(e) => setCont({ ...cont, seal_no: latinIdText(e.target.value) })} style={{ width: 120 }} />
             <Button size="sm" type="button" disabled={!cont.type} onClick={async () => { try { await post(`${api}containers/`, { type: Number(cont.type), number: cont.number, seal_no: cont.seal_no }); setCont({ type: "", number: "", seal_no: "", gross_weight_kg: "", packages: "" }); refresh(); } catch (x) { setErr(problemOf(x)); } }}>+ کانتینر</Button>
           </div>
         )}

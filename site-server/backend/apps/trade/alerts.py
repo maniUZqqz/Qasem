@@ -56,7 +56,7 @@ def _fair_and_rfq_alerts(store, today: dt.date, ahead: int) -> list[dict]:
     for f in TradeFair.objects.filter(store=store, status__in=("registered", "attending")):
         end = f.end_on or f.start_on
         if f.start_on and today <= f.start_on <= today + dt.timedelta(days=ahead * 4):
-            out.append(_a(f"fair-soon:{f.pk}", "info", "fair_soon", f"نمایشگاهِ «{f}» تا {(f.start_on - today).days} روزِ دیگر شروع می‌شود؛ کاتالوگ، نمونه و قرارِ ملاقات‌ها را آماده کنید",
+            out.append(_a(f"fair-soon:{f.pk}", "info", "fair_soon", f"نمایشگاهِ «{f}» تا {services.fa_digits((f.start_on - today).days)} روزِ دیگر شروع می‌شود؛ کاتالوگ، نمونه و قرارِ ملاقات‌ها را آماده کنید",
                           f.city, f.start_on, None, fair_id=f.pk))
         elif end and end < today:
             out.append(_a(f"fair-result:{f.pk}", "info", "fair_result", f"نمایشگاهِ «{f}» تمام شده؛ نتیجه (تماس‌ها و سرنخ‌ها) را ثبت و وضعیت را «شرکت کردیم» کنید", "", end, None, fair_id=f.pk))
@@ -111,7 +111,7 @@ def compute_alerts(store, user=None, today: dt.date | None = None) -> list[dict]
         lv = _level_for(p.due_on, today, ahead)
         if lv:
             what = "پرداخت" if p.direction == "out" else "دریافت"
-            out.append(_a(f"pay:{p.pk}", lv, "payment_due", f"{what} {p.get_kind_display()} {p.amount.normalize():f} {p.currency.code if p.currency_id else ''}".strip() +
+            out.append(_a(f"pay:{p.pk}", lv, "payment_due", f"{what} {p.get_kind_display()} {services.fa_amount(p.amount)} {p.currency.code if p.currency_id else ''}".strip() +
                           (" عقب افتاده" if lv == "danger" else " نزدیک است"), p.reference, p.due_on, p.deal))
 
     for c in CurrencyCommitment.objects.filter(store=store).select_related("deal", "currency"):
@@ -119,15 +119,15 @@ def compute_alerts(store, user=None, today: dt.date | None = None) -> list[dict]
             continue
         lv = _level_for(c.due_on, today, ahead * 4)
         if lv:
-            out.append(_a(f"fx:{c.pk}", lv, "currency_commitment", f"تعهدِ ارزی {c.remaining.normalize():f} {c.currency.code if c.currency_id else ''} " + ("از مهلت گذشته" if lv == "danger" else "به مهلت نزدیک است"),
+            out.append(_a(f"fx:{c.pk}", lv, "currency_commitment", f"تعهدِ ارزی {services.fa_amount(c.remaining)} {c.currency.code if c.currency_id else ''} " + ("از مهلت گذشته" if lv == "danger" else "به مهلت نزدیک است"),
                           c.declaration_no, c.due_on, c.deal))
 
     for sh in Shipment.objects.filter(store=store).exclude(status__in=("delivered", "cancelled", "cleared")).select_related("deal"):
         if sh.eta and not sh.ata:
             if sh.eta < today and sh.status not in ("arrived", "customs"):
-                out.append(_a(f"ship-late:{sh.pk}", "warn", "shipment_late", f"محمولهٔ {sh.number} از ETA گذشته و هنوز نرسیده", sh.transport_doc_no, sh.eta, sh.deal))
+                out.append(_a(f"ship-late:{sh.pk}", "warn", "shipment_late", f"محمولهٔ {sh.number} از موعدِ رسیدن (ETA) گذشته و هنوز نرسیده", sh.transport_doc_no, sh.eta, sh.deal))
             elif today <= sh.eta <= today + dt.timedelta(days=ahead):
-                out.append(_a(f"ship-soon:{sh.pk}", "info", "shipment_soon", f"محمولهٔ {sh.number} تا {(sh.eta - today).days} روزِ دیگر می‌رسد؛ ترخیص‌کار را هماهنگ کنید", sh.transport_doc_no, sh.eta, sh.deal))
+                out.append(_a(f"ship-soon:{sh.pk}", "info", "shipment_soon", f"محمولهٔ {sh.number} تا {services.fa_digits((sh.eta - today).days)} روزِ دیگر می‌رسد؛ ترخیص‌کار را هماهنگ کنید", sh.transport_doc_no, sh.eta, sh.deal))
 
     if s.commercial_card_expiry:
         lv = _level_for(s.commercial_card_expiry, today, 60)
@@ -143,7 +143,7 @@ def compute_alerts(store, user=None, today: dt.date | None = None) -> list[dict]
         if r is None:
             out.append(_a(f"rate-missing:{code}", "info", "rate_stale", f"برای {code} هنوز نرخی ثبت نکرده‌اید"))
         elif (today - r.as_of.date()).days > 7:
-            out.append(_a(f"rate-stale:{code}", "info", "rate_stale", f"نرخِ {code} {(today - r.as_of.date()).days} روز قدیمی است", r.source, r.as_of.date()))
+            out.append(_a(f"rate-stale:{code}", "info", "rate_stale", f"نرخِ {code} {services.fa_digits((today - r.as_of.date()).days)} روز قدیمی است", r.source, r.as_of.date()))
 
     for note in PartyNote.objects.filter(party__store=store, done=False, next_action_on__isnull=False, next_action_on__lte=today + dt.timedelta(days=ahead)).select_related("party"):
         lv = "danger" if note.next_action_on < today else "info"
@@ -151,13 +151,13 @@ def compute_alerts(store, user=None, today: dt.date | None = None) -> list[dict]
 
     stale = TariffEntry.objects.filter(store=store).filter(last_checked__isnull=True).count() + TariffEntry.objects.filter(store=store, last_checked__lt=today - dt.timedelta(days=90)).count()
     if stale:
-        out.append(_a("tariff-stale", "info", "tariff_stale", f"{stale} ردیفِ تعرفه بیش از ۹۰ روز بررسی نشده (یا تاریخ ندارد)؛ پیش از تکیه بر آن‌ها با تعرفهٔ جاری بسنجید"))
+        out.append(_a("tariff-stale", "info", "tariff_stale", f"{services.fa_digits(stale)} ردیفِ تعرفه بیش از ۹۰ روز بررسی نشده (یا تاریخ ندارد)؛ پیش از تکیه بر آن‌ها با تعرفهٔ جاری بسنجید"))
     pstale = params.stale_report(today)
     if pstale:
-        out.append(_a("params-stale", "info", "param_stale", f"{len(pstale)} پارامترِ مقرراتی حدسی است یا مدت‌هاست بررسی نشده (مثل نرخِ ارزش‌افزوده)", "، ".join(x["title"] for x in pstale[:4])))
+        out.append(_a("params-stale", "info", "param_stale", f"{services.fa_digits(len(pstale))} پارامترِ مقرراتی حدسی است یا مدت‌هاست بررسی نشده (مثل نرخِ ارزش‌افزوده)", "، ".join(x["title"] for x in pstale[:4])))
     unscreened = Party.objects.filter(store=store, is_active=True, status__in=("negotiating", "active"), screening_status="unscreened").count()
     if unscreened:
-        out.append(_a("screening-open", "warn", "screening", f"{unscreened} طرفِ فعال/در مذاکره هنوز غربالگریِ انطباق نشده‌اند"))
+        out.append(_a("screening-open", "warn", "screening", f"{services.fa_digits(unscreened)} طرفِ فعال/در مذاکره هنوز غربالگریِ انطباق نشده‌اند"))
 
     out.extend(_fair_and_rfq_alerts(store, today, ahead))
 

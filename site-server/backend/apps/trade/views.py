@@ -797,6 +797,13 @@ class ShipmentView(CrudDetail):
 
     model, serializer = Shipment, ShipmentSer
 
+    def update(self, request, store, o, ser):
+        """ذخیره؛ سپس خطِ زمانی را هم‌خوان می‌کند: تغییرِ ETD/ETA ⇒ «تاریخِ برنامه»ی نقطه‌های حرکت/رسیدن، و پیشرفتِ وضعیت (مثلاً «در راه») ⇒ تاریخِ واقعیِ نقطهٔ همان وضعیت."""
+        old = (o.etd, o.eta, o.status)
+        sh = ser.save()
+        services.sync_shipment_timeline(sh, old[0], old[1], old[2], request.user)
+        return sh
+
 
 class MilestoneView(StoreView):
     """ثبتِ تاریخِ برنامه/واقعیِ یک نقطهٔ مسیرِ محموله — PATCH `shipments/<pk>/milestones/<mid>/` {actual_on?, planned_on?, note?}."""
@@ -892,11 +899,12 @@ class DealLcView(StoreView):
         return {"lc": LcSer(lc, context=self.ctx(request, store)).data, "check": chk, "shipment_date_used": ship_date}
 
     def get(self, request, store_id, pk):
-        """اعتبار (۴۰۴ اگر نیست)."""
+        """اعتبار پرونده. پروندهٔ بی‌اعتبار «خطا» نیست: ۲۰۰ با `{lc: null, check: null, shipment_date_used: null}` (حالتِ خالی)؛ پروندهٔ ناموجود همچنان ۴۰۴ است."""
         store = self.store(request, store_id)
         deal = get_deal(store, pk)
         if not hasattr(deal, "lc"):
-            return fail("این پرونده اعتبار اسنادی ندارد.", "no_lc", 404)
+            # تب «پرداخت و L/C» برای پروندهٔ بدونِ اعتبار هر بار باز می‌شود؛ ۴۰۴ هر بار در کنسولِ مرورگر خطا می‌ساخت (بازبینیِ trade2)
+            return Response({"lc": None, "check": None, "shipment_date_used": None})
         return Response(calc.jsonable(self._payload(deal.lc, request, store)))
 
     def post(self, request, store_id, pk):

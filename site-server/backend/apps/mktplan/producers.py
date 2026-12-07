@@ -177,8 +177,10 @@ def _plan_campaign(ctx: Ctx, suffix: str):
     """
     from apps.campaigns.models import Campaign
 
-    name = f"{ctx.store.name} — برنامهٔ بازاریابی — {suffix}"[:200]
-    c = Campaign.objects.filter(store=ctx.store, name=name).first()
+    brand = ctx.f.get("brand") or ctx.store.name                        # نامِ فارسیِ برند (نه «ABAone» لاتین) در نامِ کارتِ کمپین
+    name = f"{brand} — برنامهٔ بازاریابی — {suffix}"[:200]
+    legacy = f"{ctx.store.name} — برنامهٔ بازاریابی — {suffix}"[:200]      # کارتِ ساخته‌شده با نامِ لاتینِ قدیمی همان کارت است (اصلاح‌کننده نامش را فارسی می‌کند)
+    c = Campaign.objects.filter(store=ctx.store, name=name).first() or (Campaign.objects.filter(store=ctx.store, name=legacy).first() if legacy != name else None)
     if c is not None:
         return c
     prod = _owner_product(ctx)
@@ -894,7 +896,7 @@ def p_motion(ctx: Ctx, item: PlanItem):
             raise RuntimeError((render.error or render.message or "رندرِ موشن شروع نشد")[:200])
         item.message = "رندرِ موشن در صفِ سرورِ پردازش گذاشته شد؛ با روشن‌شدنِ گره خودش رندر می‌شود."
     refs.add(item, refs.make("motion_render", render.pk, render.title, ctx.url("motion")))
-    item.draft = item.draft or f"سبک: {render.style} · قاب: {render.aspect}"
+    item.draft = item.draft or f"سبک: {render.style} · قاب: {fa_digits(str(render.aspect))}"
 
 
 @producer("voiceover")
@@ -1298,7 +1300,7 @@ def p_line_reel(ctx: Ctx, item: PlanItem):
     if render.state == R.State.FAILED:
         raise RuntimeError((render.error or render.message or "رندرِ موشن شروع نشد")[:200])
     refs.add(item, refs.make("motion_render", render.pk, render.title, ctx.url("motion")))
-    item.draft = item.draft or f"ریلزِ «{line['name']}» — {lines_mod.stats_text(line)}؛ سبک: {render.style} · قاب: {render.aspect}"
+    item.draft = item.draft or f"ریلزِ «{line['name']}» — {lines_mod.stats_text(line)}؛ سبک: {render.style} · قاب: {fa_digits(str(render.aspect))}"
     item.message = "رندرِ موشن در صفِ سرورِ پردازش گذاشته شد؛ با روشن‌شدنِ گره خودش رندر می‌شود."
 
 

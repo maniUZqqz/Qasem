@@ -197,7 +197,7 @@ def profile_draft(f: dict) -> str:
         lines.append(f"  {i}) {h['name']} — {h['what']}")
     lines += ["", f"پستِ سنجاق‌شده: یک پستِ «معرفی» + یک پستِ «چطور کار می‌کند» + یک پستِ «شروع کنید» ({_site(f)})",
               NOTE_PLAIN]
-    return "\n".join(lines)
+    return fa_text_digits("\n".join(lines))
 
 
 # ----------------------------------------------------------------- محتوا (پست / کاروسل / استوری / ریلز)
@@ -258,8 +258,10 @@ def _pillar_lines(pillar: str, f: dict, variant: int = 0) -> tuple[str, list[str
                 ["پرسش ۱ و پاسخِ کوتاه: [از قوانینِ فروشگاه]", "پرسش ۲ و پاسخِ کوتاه: [از قوانینِ فروشگاه]", "پرسش ۳ و پاسخِ کوتاه: [از قوانینِ فروشگاه]"],
                 "پرسشِ دیگری دارید؟ همین‌جا بپرسید.")
     if pillar == "offer":
-        picks = [x for x in (f.get("faq") or []) if re.search(r"رایگان|ثبت‌?نام|شروع|همکار|رمز", x["q"] + x["a"])][:1] or slots_mod.faq_pick(f, 1, variant)
-        first = (f"{picks[0]['q']} {slots_mod._short(picks[0]['a'], 120)}" if picks else f"پیشنهادِ واقعی: {SLOT}")
+        # پرسشِ «همکاری/نمایندگی» مخاطبِ دیگری (فروشنده) دارد؛ کنارِ «برای چه کسی؟ کشاورزان» مخاطب را قاطی می‌کرد ⇒ برای مشتری، اول پرسشِ شروع/ثبت‌نام (نه همکاری)
+        picks = ([x for x in (f.get("faq") or []) if re.search(r"رایگان|ثبت‌?نام|شروع|رمز", x["q"] + x["a"]) and not _PARTNER.search(x["q"] + x["a"])][:1]
+                 or [x for x in slots_mod.faq_pick(f, 1, variant) if not _PARTNER.search(x["q"] + x["a"])][:1])
+        first = (f"{picks[0]['q']} {slots_mod._short(picks[0]['a'], 120)}" if picks else (f"{n} یعنی: {one}" if one else f"پیشنهادِ واقعی: {SLOT}"))
         return (f"دعوت به شروع با {n}", [first, f"برای چه کسی؟ {aud}", f"چطور شروع کنم؟ {_host_or_slot(f)}"], cta)
     if pillar == "behind":
         return (f"پشتِ صحنهٔ {n}",
@@ -277,6 +279,8 @@ def _pillar_lines(pillar: str, f: dict, variant: int = 0) -> tuple[str, list[str
     return (n, [one or "[یک جمله]"], cta)
 
 
+#: پرسش‌های «همکاری/نمایندگی/فروشندگی» مخاطبشان فروشنده است نه مشتریِ نهایی؛ در زاویهٔ «دعوت به شروع» برای مشتری نمی‌آید (مخاطب قاطی نشود)
+_PARTNER = re.compile(r"همکار|نمایندگ|فروشنده|عمده")
 _STOP_TAG = {"و", "با", "برای", "از", "در", "به", "که", "را", "یا", "هر", "مستقیم", "کار", "کارتان"}
 
 
@@ -352,14 +356,49 @@ _VISUAL = {
 }
 
 
+#: قلابِ استوری (پرسشِ نظرسنجی) و ریلز (جملهٔ کوتاهِ گفتنی) برای زاویه‌هایی که قلابِ پایه‌شان یک شعار/عنوان است؛ زاویه‌ای که قلابش خودش پرسش است همان می‌ماند
+_STORY_Q = {"intro": "{n} را می‌شناسید؟", "offer": "آمادهٔ شروع با {n} هستید؟", "process": "سفارش‌دادن را ساده‌تر می‌خواهید؟", "behind": "دوست دارید پشتِ صحنهٔ {n} را ببینید؟"}
+_REEL_Q = {"intro": "{n} دقیقاً چه کاری می‌کند؟", "offer": "با {n} چطور شروع کنم؟", "process": "سفارش با {n} چقدر ساده است؟", "behind": "پشتِ صحنهٔ {n} چه خبر است؟"}
+
+
+def kind_hook(kind: str, pillar: str, hook: str, f: dict) -> str:
+    """قلابِ هر قالب: پست و کاروسل همان قلابِ زاویه (شعار/عنوان)؛ استوری یک پرسشِ نظرسنجی؛ ریلز یک پرسشِ کوتاهِ گفتنی.
+
+    چرا (۱۲/۰۶): کاروسل، استوری و ریلزِ یک موضوع همه همان شعار را قلاب می‌کردند؛ حالا هر قالب متنِ خودش را دارد. زاویه‌ای که قلابش خودش پرسش است
+    (how/objection/faq/series) برای همهٔ قالب‌ها همان می‌ماند. ورودی: kind, pillar, hook (قلابِ پایه)، f؛ خروجی: str."""
+    n = _name(f)
+    if kind == "story" and pillar in _STORY_Q:
+        return _STORY_Q[pillar].format(n=n)
+    if kind == "reel" and pillar in _REEL_Q:
+        return _REEL_Q[pillar].format(n=n)
+    return hook
+
+
+def kind_cta(kind: str, pillar: str, cta: str, f: dict) -> str:
+    """فراخوانِ هر قالب: کاروسل و پست همان فراخوانِ کاملِ زاویه (فعل + تلفن/واتساپ + سایت)؛ استوری فقط نشانیِ سایتِ برچسبِ لینک؛ ریلز «لینکِ بایو» یا واتساپ.
+
+    فراخوانِ سفارشیِ زاویه (مثلاً «پرسشِ دیگری دارید؟») دست‌نخورده می‌ماند. ورودی: kind, pillar, cta (فراخوانِ پایه)، f؛ خروجی: str."""
+    if cta != cta_line(f, pillar):
+        return cta
+    verb, host, phone = cta_verb(f, pillar), site_host(f), str(f.get("phone") or "")
+    way = ("واتساپ " if f.get("whatsapp") else "تلفن ") + phone if phone else ""
+    if kind == "story" and (host or way):
+        return f"{verb}: " + " یا ".join(x for x in ((f"برچسبِ لینک ({host})" if host else ""), way) if x)
+    if kind == "reel" and (host or way):
+        return f"{verb}: " + " یا ".join(x for x in ((f"لینکِ بایو ({host})" if host else ""), way) if x)
+    return cta
+
+
 def content_draft(kind: str, pillar: str, f: dict, variant: int = 0) -> str:
-    """پیش‌نویسِ محتوا برای نوعِ kind و ستونِ pillar را می‌سازد؛ هر قالب ساختارِ خودش را دارد (پست، کاروسل، استوری، ریلز).
+    """پیش‌نویسِ محتوا برای نوعِ kind و ستونِ pillar را می‌سازد؛ هر قالب ساختار، قلاب و فراخوانِ خودش را دارد (پست، کاروسل، استوری، ریلز).
 
     ورودی: kind, pillar, f, variant؛ خروجی: str. جای‌گیرِ «[…]»ِ باقی‌مانده فقط چیزی است که فقط مالک می‌داند (``slots.open_slots``).
-    فراخوانی می‌کند: _pillar_lines, caption_block.
-    فراخوانی‌شده از: فایل‌های دیگر: mktplan/producers.py.
+    رقم‌های شماره‌گذاری فارسی است (``fa_text_digits``)؛ تلفن، نشانی و کدِ کالا لاتین می‌ماند.
+    فراخوانی می‌کند: _pillar_lines, caption_block, kind_hook, kind_cta.
+    فراخوانی‌شده از: فایل‌های دیگر: mktplan/producers.py, mktplan/repair.py.
     """
-    hook, beats, cta = _pillar_lines(pillar, f, variant)
+    base_hook, beats, base_cta = _pillar_lines(pillar, f, variant)
+    hook, cta = kind_hook(kind, pillar, base_hook, f), kind_cta(kind, pillar, base_cta, f)
     tags = " ".join(hashtags_for(f, pillar=pillar, variant=variant))
     lines: list[str]
     if kind == "post":
@@ -370,20 +409,24 @@ def content_draft(kind: str, pillar: str, f: dict, variant: int = 0) -> str:
         lines += [f"  اسلاید {i + 1}) {b}" for i, b in enumerate(beats, 1)]
         lines.append(f"  اسلاید {len(beats) + 2} (پایان): {cta}")
     elif kind == "story":
-        lines = ["نوع: استوری (۹:۱۶)", f"فریم ۱ (قلاب): {hook}", ""]
-        lines += [f"  فریم {i + 1}) {re.sub(r'^فریم [۰-۹0-9]+ ?: ?', '', b)}" for i, b in enumerate(beats, 1)]
-        lines.append(f"  فریمِ آخر: برچسبِ لینک — {cta}")
+        # استوری کوتاه است: دست‌بالا دو نکتهٔ فشرده + برچسبِ نظرسنجی/سؤال؛ نه کپیِ همهٔ اسلایدهای کاروسل
+        short = [_clip(re.sub(r"^فریم [۰-۹0-9]+ ?: ?", "", b), 90) for b in beats if not b.startswith("فریم")][:2] or [_clip(re.sub(r"^فریم [۰-۹0-9]+ ?: ?", "", b), 90) for b in beats[:2]]
+        lines = ["نوع: استوری (۹:۱۶)", f"فریم ۱ (قلاب): {hook}"] + (["  برچسبِ نظرسنجی روی فریم ۱: بله | نه"] if pillar in _STORY_Q else []) + [""]
+        lines += [f"  فریم {i + 1}) {b}" for i, b in enumerate(short, 1)]
+        lines.append(f"  فریمِ آخر: {cta if 'برچسبِ لینک' in cta else 'برچسبِ لینک — ' + cta}")
     elif kind == "reel":
         lines = ["نوع: ریلز (۹:۱۶، ۱۵ تا ۲۵ ثانیه)", f"۰ تا ۳ ثانیه (قلاب): {hook}", ""]
         spans = ["۳ تا ۹ ثانیه", "۹ تا ۱۵ ثانیه", "۱۵ تا ۲۰ ثانیه"]
-        lines += [f"  {spans[min(i, 2)]}: {re.sub(r'^(?:قدمِ|پرسش) [۰-۹0-9]+ ?: ?', '', b)}" for i, b in enumerate(beats[:3])]
-        lines += [f"  ۲۰ تا ۲۵ ثانیه (دعوت): {cta}", "", f"جهتِ تصویر: {_visual(pillar, f, variant)}", f"متنِ گویندگی (پیشنهادی): {reel_script(f, pillar, variant)}"]
+        spoken_beats = [b for b in _spoken_beats(pillar, f, variant) if b]
+        shown = [re.sub(r"^(?:قدمِ|پرسش) [۰-۹0-9]+ ?: ?", "", b) for b in (spoken_beats or beats)[:3]]
+        lines += [f"  {spans[min(i, 2)]}: {b}" for i, b in enumerate(shown)]
+        lines += [f"  ۲۰ تا ۲۵ ثانیه (دعوت): {cta}", "", f"جهتِ تصویر: {_visual(pillar, f, variant)}", f"متنِ گویندگی (پیشنهادی): {reel_script(f, pillar, variant, hook=hook)}"]
     else:
         lines = [f"نوع: {kind}", f"قلاب (جملهٔ اول): {hook}", ""] + [f"  {i}) {b}" for i, b in enumerate(beats, 1)]
     if kind not in ("reel",):
         lines += ["", f"دعوت به اقدام: {cta}"]
     caption = caption_block(f, pillar, variant) if kind in ("post", "carousel") else ("کپشنِ پیشنهادی:\n" + hook + "\n" + cta + (("\nهشتگ‌های پیشنهادی: " + tags) if tags else ""))
-    text = "\n".join(lines + ["", caption])
+    text = fa_text_digits("\n".join(lines + ["", caption]))
     return text + "\n\n" + (NOTE_SLOTS if slots_mod.has_open(text) else NOTE_PLAIN)
 
 
@@ -457,9 +500,12 @@ def _end(sentence: str, default: str = ".") -> str:
     return s if not s or s[-1] in "؟?!.…" else s + default
 
 
-def reel_script(f: dict, pillar: str, variant: int = 0) -> str:
-    """متنِ گویندهٔ یک ریلزِ ۱۵ تا ۲۵ ثانیه‌ای (چند جملهٔ کوتاه، بدونِ عدد و ادعا، بدونِ دستورِ نویسنده، بدونِ نشانیِ اینترنتی، بدونِ جملهٔ تکراری)."""
-    hook, _beats, _cta = _pillar_lines(pillar, f, variant)
+def reel_script(f: dict, pillar: str, variant: int = 0, hook: str | None = None) -> str:
+    """متنِ گویندهٔ یک ریلزِ ۱۵ تا ۲۵ ثانیه‌ای (چند جملهٔ کوتاه، بدونِ عدد و ادعا، بدونِ دستورِ نویسنده، بدونِ نشانیِ اینترنتی، بدونِ جملهٔ تکراری).
+
+    ``hook``: قلابِ مخصوصِ ریلز (``kind_hook``)؛ ندادن ⇒ قلابِ پایهٔ زاویه."""
+    base_hook, _beats, _cta = _pillar_lines(pillar, f, variant)
+    hook = hook or base_hook
     h = spoken(hook)
     parts = [h.rstrip("؟?.") + ("؟" if hook.rstrip().endswith(("؟", "?")) else ".")]
     for b in _spoken_beats(pillar, f, variant):
@@ -567,7 +613,7 @@ def email_draft(f: dict, pillar: str, variant: int = 0) -> str:
     if contact and not any(num in cta for num in re.findall(r"\d{7,}", contact)):   # فراخوان همین شماره را دارد؛ خطِ تماسِ دوم تکرار است
         body.append(contact)
     body += ["", "با احترام،", n, "", "اگر نمی‌خواهید این ایمیل‌ها را دریافت کنید، همین ایمیل را با عنوانِ «لغو» پاسخ دهید."]
-    return f"موضوع: {subject}\n\n" + "\n".join(body)
+    return fa_text_digits(f"موضوع: {subject}\n\n" + "\n".join(body))
 
 
 def sms_text(f: dict, pillar: str = "offer") -> str:
@@ -620,12 +666,16 @@ def thumb_content(f: dict, pillar: str) -> dict:
 _ENUM = re.compile(r"(?:قدمِ|پرسش|اسلاید|فریم)\s*[۰-۹0-9]+\s*[):،]?|[۰-۹0-9]+\s*\)|\([۰-۹0-9]+\s*نویسه\)|[۰-۹0-9]+\s*(?:تا|-)\s*[۰-۹0-9]+\s*ثانیه|\bd[0-9]{2}\.\S+|[۰-۹0-9]+\s*ثانیه|[۰-۹0-9]+:[۰-۹0-9]+|سقفِ\s*[۰-۹0-9]+\s*نویسه|[۰-۹0-9]+\s*نویسه")
 
 
+#: خطِ «لینکِ ردیابی‌شده: …» که ``tracking.with_link`` به پایانِ پیش‌نویس می‌افزاید (نشانیِ آن در بررسیِ «عددِ ساختگی» نمی‌آید)
+_LINK_LINE = re.compile(r"^لینکِ ردیابی‌شده:.*$", re.M)
+
+
 def check(text: str, f: dict) -> list[str]:
     """هشدارِ ادعاهای پرخطر (عدد/درصد/قیمتی که در منبع نیست) و واژه‌های «نگو»ی شخصیتِ برند. بازنویسی نمی‌کند."""
     from apps.common.fatext import contains_phrase
     from .facts import source_blob
 
-    clean = _ENUM.sub(" ", str(text or ""))
+    clean = _ENUM.sub(" ", _LINK_LINE.sub("", str(text or "")))         # خطِ «لینکِ ردیابی‌شده: http://87.107.160.17:8040/go/…» عددِ ادعا نیست (آی‌پی و شناسهٔ لینک)
     out = list(guard.problems(clean, source_blob(f)))
     for w in f.get("dont_words") or []:
         if w and contains_phrase(text, w, ignore_negated=True):

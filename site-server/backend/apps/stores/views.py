@@ -36,7 +36,22 @@ class StoreViewSet(viewsets.ModelViewSet):
         """ویرایشِ فروشگاه (PUT/PATCH) فقط برای کسی که دسترسیِ SETTINGS دارد؛ سپس ویرایشِ معمولیِ DRF."""
         store = self.get_object()
         access.get_store(request.user, store.pk, access.SETTINGS)
-        return super().update(request, *args, **kwargs)
+        before = str(store.brand_name_fa or "")
+        response = super().update(request, *args, **kwargs)
+        self._persianize_after_rename(store.pk, before)
+        return response
+
+    def _persianize_after_rename(self, store_id: int, before: str) -> None:
+        """نامِ فارسیِ برند عوض شد ⇒ متن‌های ذخیره‌شدهٔ پیش‌نویس (توضیحِ محصول، پاسخِ آماده، ارسالِ گروهیِ پیش‌نویس، کارتِ کمپین، دانشِ برند) هم با نامِ تازه نوشته شود
+        (``brand_sync``). هیچ‌وقت درخواست را نمی‌شکند؛ خطا فقط در لاگ می‌ماند."""
+        try:
+            store = Store.objects.get(pk=store_id)
+            if str(store.brand_name_fa or "") != before and store.brand_name_fa:
+                from . import brand_sync
+
+                brand_sync.persianize_store_texts(store, log=lambda m: logger.info("brand_sync store=%s %s", store_id, m))
+        except Exception:  # noqa: BLE001 — همگام‌سازیِ متن‌ها نباید ذخیرهٔ نام را بشکند
+            logger.exception("brand_sync after rename failed (store=%s)", store_id)
 
     def destroy(self, request, *args, **kwargs):
         """حذفِ فروشگاه فقط برای مالک؛ غیرِ مالک ⇒ `NoAccess`."""

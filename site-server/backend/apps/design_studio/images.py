@@ -173,3 +173,39 @@ def jpeg_bytes(im: Image.Image, quality: int = 88, dpi: int | None = None) -> by
     kw = {"dpi": (dpi, dpi)} if dpi else {}
     rgb.save(buf, "JPEG", quality=quality, optimize=True, progressive=False, **kw)
     return buf.getvalue()
+
+
+#: کشِ نتیجهٔ «بی‌جزئیات است؟» به‌ازای (مسیر، زمانِ تغییر) تا هر ساختِ ارائه/کاتالوگ فایل را دوباره نخواند
+_PLACEHOLDER_CACHE: dict[tuple[str, float], bool] = {}
+
+
+def looks_like_placeholder(path) -> bool:
+    """True اگر فایلِ عکس فقط یک زمینهٔ ساده/گرادیانِ بی‌جزئیات است، نه عکسِ واقعیِ محصول.
+
+    چرا (۱۲/۰۶): فروشگاهی مثلِ چغر به‌جای عکسِ محصول «backdrop-teal.jpg» (گرادیانِ برند) داشت و کاتالوگ/ارائه کادرِ گرادیانِ تهی می‌نمود. معیار (روی نسخهٔ ≤۴۸ پیکسلیِ
+    خاکستری): بیشینهٔ اختلافِ دو پیکسلِ همسایه ≤ ۲۰ و گسترهٔ روشنایی ≤ ۴۵ (گرادیانِ نرم؛ لبه‌ای نیست). عکسِ واقعی (حتی کم‌کنتراست) اختلافِ لبهٔ بیش از ۲۵ دارد
+    (سنجیده با عکس‌های محصولِ ABAone: کم‌ترینِ آن‌ها ۲۷). فایلِ نبود/خراب ⇒ False. فقط می‌خواند."""
+    import os
+
+    try:
+        key = (str(path), os.path.getmtime(path))
+    except OSError:
+        return False
+    if key in _PLACEHOLDER_CACHE:
+        return _PLACEHOLDER_CACHE[key]
+    result = False
+    try:
+        with Image.open(path) as im:
+            g = im.convert("L")
+            g.thumbnail((48, 48))
+        w, h = g.size
+        px = list(g.getdata())
+        dx = max((abs(px[y * w + x] - px[y * w + x + 1]) for y in range(h) for x in range(w - 1)), default=0)
+        dy = max((abs(px[y * w + x] - px[(y + 1) * w + x]) for y in range(h - 1) for x in range(w)), default=0)
+        result = max(dx, dy) <= 20 and (max(px) - min(px)) <= 45
+    except Exception:  # noqa: BLE001 — فایلِ ناخوانا عکسِ واقعی فرض می‌شود (دست نمی‌زنیم)
+        result = False
+    if len(_PLACEHOLDER_CACHE) > 2000:
+        _PLACEHOLDER_CACHE.clear()
+    _PLACEHOLDER_CACHE[key] = result
+    return result

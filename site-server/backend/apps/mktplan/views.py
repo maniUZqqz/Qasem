@@ -115,9 +115,15 @@ class PlanView(APIView):
             other = _plan(store, other_key)
             if plan is None or other is None:
                 return _err("برای هم‌آهنگ‌کردنِ دو برنامه، هر دو باید ساخته شده باشند.", 404)
-            first = plan if plan.start_date <= other.start_date else other
-            second = other if first is plan else plan
+            # برنامهٔ «خط‌های محصول» همیشه پس از «برنامهٔ دو هفته» می‌آید، مستقل از تبی که دکمه در آن زده شد (۱۲/۰۶: با تاریخِ شروعِ یکسان، برنامهٔ تبِ فعلی جابه‌جا می‌شد)
+            starter = plan if plan.key == "starter" else other
+            lines_plan = other if starter is plan else plan
+            first, second = (starter, lines_plan) if starter.start_date <= lines_plan.start_date else (lines_plan, starter)
             target = max(clock.today_tehran(), first.start_date + dt.timedelta(days=first.days))
+            if second.start_date >= target:                               # از پیش پشتِ هم‌اند؛ هرگز برنامه را زودتر نمی‌بریم
+                plan.refresh_from_db()
+                return Response({"plan": runner.plan_public(plan), "info": {"moved": "", "items": 0, "message": "دو برنامه از پیش پشتِ هم‌اند؛ چیزی جابه‌جا نشد."}, "started": ""},
+                                status=status.HTTP_200_OK)
             try:
                 info = {"moved": second.key, **shift_mod.shift_plan(second, target, user=request.user)}
             except shift_mod.ShiftError as exc:

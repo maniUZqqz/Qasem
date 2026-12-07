@@ -204,7 +204,11 @@ class Importer:
         """مقدارهای فیلدهای Product از روی محصولِ snapshot."""
         cat = self._cats.get((p["category_path"][-1]["url"]) if p["category_path"] else "")
         group = cat.name if cat else ""
-        desc = p["description"] or facts_description(p, group, self.snap["site"]["name"])
+        from apps.stores import brand as brand_mod
+
+        # توضیحِ ساخته‌شده از جدولِ سایز («… در سایتِ اباوان …») با نامِ فارسیِ برندِ فروشگاه (اگر فروشگاه هست و نامِ فارسی دارد)؛ نامِ لاتین فقط وقتی که فارسی نیست
+        brand = (brand_mod.display_name(self.store) if self.store is not None else "") or self.snap["site"]["name"]
+        desc = p["description"] or facts_description(p, group, brand)
         table = lean.compact_table(p, self.opts.compact_rows)
         if table:
             desc = f"{desc}\n\n{table}"

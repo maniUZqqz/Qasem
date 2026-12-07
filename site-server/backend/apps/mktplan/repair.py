@@ -15,9 +15,12 @@
 * ``spoken`` — (با ``respell={"ABAone": "اباوان"}``) املای تلفظِ نامِ برند در پروفایل و صداهای منتظر.
 * ``brand`` — (۱۲/۰۵) نامِ فارسیِ برند (``Store.brand_name_fa``) به‌جای نامِ لاتین در متنِ پیش‌نویس‌ها، هشتگ‌ها، کارِ بوردِ کمپین، عنوانِ طراحی‌ها؛ توضیحِ فروشگاه
   بی‌جملهٔ تکراری؛ «۲۰۲۶-۱۲-۰۳»ِ داخلِ متنِ فارسی ⇒ تاریخِ شمسی؛ یادداشتِ کهنهٔ «در متنِ فارسی همان ABAone را بنویس» به‌روز.
+  (۱۲/۰۶) بیرون از کارهای برنامه هم: ارسالِ گروهیِ پیش‌نویس (با لینکِ ردیابی)، پاسخِ آماده، کارتِ کمپین، توضیحِ محصول‌ها، دانشِ برند، ایده‌ها (``stores.brand_sync``).
 * ``drafts`` — (۱۲/۰۵) پیش‌نویسِ دست‌نخوردهٔ پست/کاروسل/استوری/ریلز/ایمیل با قالبِ هر قالب و واقعیت‌های فروشگاه دوباره ساخته می‌شود (بی‌«[…]»ِ پرنشده)؛ متنِ ویرایش‌شده/پولیش‌شده
   فقط جای‌گیرهای قابلِ‌پرشدنش پر می‌شود؛ کارِ دارای «[…]»ِ فقط-مالک ⇒ «نیازمندِ شما».
 * ``linesync`` — (۱۲/۰۵) شمارِ «n خانواده، m کدِ کالا»ی پیش‌نویسِ ریلز/کاتالوگ/کپشنِ هر خط با ``meta.line`` یکی می‌شود (ایرادِ ۳۱۸ به‌جای ۳۲۵).
+* ``visuals`` — (۱۲/۰۶) کاتالوگ/ارائه‌ای که جلد یا محصولش عکس ندارد (کادرِ گرادیانِ تهی؛ مثلاً نمونهٔ دستیِ چغر که «بازسازیِ خودکار» رویش اثر ندارد) تصویرِ صحنهٔ
+  شخصیتِ برندِ فروشگاه را می‌گیرد؛ فقط جای خالی پر می‌شود و متن/قیمت/صفحه‌ها دست‌نخورده می‌ماند.
 * ``links`` — (۱۲/۰۵) برای هر کارِ محتوایی لینکِ ردیابیِ ``/go/<شناسه>/`` (UTM، وصل به ``nm_insight``) ساخته و به پیش‌نویس افزوده می‌شود.
 * ``docs`` — (۱۲/۰۵) کاتالوگ/ارائهٔ پیش‌نویسِ قاعده‌ایِ فروشگاه در جا با سازنده‌های امروز دوباره ساخته می‌شود (نامِ فارسی، جدولِ سایز و کد، پشتِ جلد با QR)؛
   پس از آن «استعلام قیمت»/نگهدارِ قیمت دوباره روی سند می‌نشیند و ویدیوی منتظرِ ارائه با اسلایدهای تازه ساخته می‌شود.
@@ -33,7 +36,7 @@ import re
 from typing import Callable
 
 from apps.common import fatext
-from apps.stores import brand as brand_mod
+from apps.stores import brand as brand_mod, brand_sync
 
 from . import drafts, facts as facts_mod, lines as lines_mod, producers, refs, runner, slots as slots_mod, tracking
 from .models import MarketingPlan, PlanItem
@@ -41,7 +44,7 @@ from .models import MarketingPlan, PlanItem
 logger = logging.getLogger(__name__)
 
 #: ترتیبِ اجرا مهم است: «spoken» (املای تلفظ) پیش از «texts» تا صداهای بازنویسی‌شده با املای تازه ساخته شوند
-STEPS = ("prices", "character", "numbers", "spoken", "texts", "brand", "drafts", "linesync", "docs", "links")
+STEPS = ("prices", "character", "numbers", "spoken", "texts", "brand", "drafts", "linesync", "docs", "visuals", "links")
 #: نوع‌های کارِ محتوایی که پیش‌نویسِ متنی دارند و در برنامهٔ دو هفته با زاویه (pillar) ساخته می‌شوند
 _CONTENT = ("post", "carousel", "story", "reel")
 
@@ -418,6 +421,7 @@ def fix_brand(store, log: Callable[[str], None]) -> dict:
     if not fa or fa == latin:
         return rep
     rep["assets"] = _persian_asset_titles(store, latin, fa)
+    rep["texts"] = brand_sync.persianize_store_texts(store, log)              # محصول، دانشِ برند، پاسخِ آماده، ارسالِ گروهیِ پیش‌نویس، کارتِ کمپین، ایده، عنوانِ عکس
     f = facts_mod.store_facts(store)
     for plan in (p for p in (_plan(store, "starter"), _plan(store, lines_mod.KEY)) if p is not None):
         keys: set[str] = set()
@@ -440,6 +444,8 @@ def fix_brand(store, log: Callable[[str], None]) -> dict:
                 item.meta = {**(item.meta or {}), "checks": drafts.check(item.draft, f)}
                 item.save()
                 rep["items"] += 1
+            if item.kind == "sms":                                          # ارسالِ گروهیِ پیش‌نویسِ همین کار هم همان متنِ فارسی + لینکِ ردیابی را بگیرد
+                rep["broadcasts"] = rep.get("broadcasts", 0) + tracking.sync_broadcasts(item, brand_pairs=[(latin, fa)])
             for r in refs.of_type(item, "campaign_task"):
                 task = CT.objects.filter(pk=r["id"]).first()
                 if task is None or task.state in (CT.State.DONE, CT.State.DROPPED):
@@ -544,14 +550,16 @@ def fix_drafts(store, log: Callable[[str], None]) -> dict:
     if plan is None:
         return rep
     for item in plan.items.order_by("day", "order", "id"):
-        if item.decision or item.kind not in (*_CONTENT, "email") or not item.draft:
+        if item.decision or item.kind not in (*_CONTENT, "email", "profile") or not item.draft:
             continue
         meta = item.meta or {}
         pillar = meta.get("pillar") or ""
         variant = _variant(plan, item)
         old = item.draft
         template = ""
-        if pillar and not (meta.get("edited") or meta.get("adopted")):
+        if item.kind == "profile":                                       # بایو/هایلایت: بی‌زاویه؛ از قالبِ امروز (رقمِ فارسی «(۸۸ نویسه)»)
+            template = drafts.profile_draft(f) if not (meta.get("edited") or meta.get("adopted")) else ""
+        elif pillar and not (meta.get("edited") or meta.get("adopted")):
             template = drafts.content_draft(item.kind, pillar, f, variant) if item.kind in _CONTENT else drafts.email_draft(f, pillar, variant)
         # «پولیش‌شده»ای که فقط همان قالبِ قاعده‌محور است (پولیشِ قدیمی خروجیِ بی‌تغییر را «انجام‌شده» می‌گرفت) دوباره با قالبِ تازه ساخته و دوباره در صفِ پولیش می‌رود
         stale_polish = bool(template) and bool(meta.get("polished")) and noop_polish(tracking.strip_link(old), template)
@@ -614,13 +622,25 @@ def _rebalance_ideas(plan: MarketingPlan, f: dict, log: Callable[[str], None]) -
 
 # ----------------------------------------------------------------------------- گام ۸: هم‌خوانیِ شمارِ خط‌های محصول (۱۲/۰۵)
 
+#: نشانهٔ قالبِ قدیمیِ کپشنِ خط‌ها: «قیمت و موجودی: از طریقِ استعلام — https://…» (بی‌آنکه بگوید «چطور»)؛ قالبِ امروز «با استعلام — واتساپ یا تلفن …» می‌گوید
+_LEGACY_LINE_MARK = "از طریقِ استعلام"
+
+
+def legacy_line_caption(text: str) -> bool:
+    """True اگر کپشنِ خط هنوز قالبِ قدیمی (بی‌راهِ استعلام) است؛ نشانهٔ «پولیشِ بی‌تغییرِ قدیمی که انجام‌شده علامت خورده بود»."""
+    return _LEGACY_LINE_MARK in str(text or "")
+
+
 def fix_linesync(store, log: Callable[[str], None]) -> dict:
     """هر شمارِ «n خانواده، m کدِ کالا»ی داخلِ پیش‌نویسِ کارهای «خط‌های محصول» (ریلز، کاتالوگ، کپشن، کارِ کمپین) را با ``meta.line`` یکی می‌کند.
 
-    کپشنِ دست‌نخوردهٔ هر خط (بی‌ویرایش/پولیش) با قالبِ امروز (نامِ فارسیِ برند، راهِ استعلام، هشتگ) دوباره ساخته می‌شود. ⇒ {items، captions، mismatches (پس از اصلاح)}."""
+    کپشنِ دست‌نخوردهٔ هر خط (بی‌ویرایش/پذیرش) با قالبِ امروز (نامِ فارسیِ برند، راهِ استعلام، هشتگ) دوباره ساخته می‌شود؛ کپشنی که «پولیش‌شده» علامت خورده ولی
+    در واقع همان قالبِ قاعده‌محور است (پولیشِ قدیمی خروجیِ بی‌تغییر را «انجام‌شده» می‌گرفت: ``noop_polish`` یا نشانهٔ قالبِ قدیمی) هم از نو ساخته و دوباره در صفِ پولیش می‌رود
+    (۱۲/۰۶: سه کپشنِ آبپاش/شیرآلات/اتصالِ سریع همین‌طور جا مانده بود). تغییرِ ``meta.line`` (صفحهٔ محصولِ شاخص، یادداشتِ ستون‌ها) حتی وقتی متن عوض نشود ذخیره می‌شود.
+    ⇒ {items، captions، stale_polish، mismatches (پس از اصلاح)}."""
     from apps.campaigns.tasks_board import CampaignTask as CT
 
-    rep = {"items": 0, "captions": 0, "mismatches": 0}
+    rep = {"items": 0, "captions": 0, "stale_polish": 0, "mismatches": 0}
     plan = _plan(store, lines_mod.KEY)
     if plan is None:
         return rep
@@ -632,19 +652,30 @@ def fix_linesync(store, log: Callable[[str], None]) -> dict:
         if not line or item.decision:
             continue
         new_line = fresh.get(line.get("category_id")) or {}
-        if new_line.get("site_url") and line.get("site_url") != new_line["site_url"]:       # صفحهٔ محصولِ شاخص برای لینکِ ردیابی
-            line = {**line, "site_url": new_line["site_url"]}
-            item.meta = {**(item.meta or {}), "line": line}
-        if new_line.get("column_notes") and line.get("column_notes") != new_line["column_notes"]:   # یادداشتِ ستون‌ها: عددِ مرتب‌شدهٔ فارسی
-            line = {**line, "column_notes": new_line["column_notes"]}
-            item.meta = {**(item.meta or {}), "line": line}
-        meta = item.meta or {}
+        meta = dict(item.meta or {})
+        meta_touched = False
+        for key in ("site_url", "column_notes"):                    # صفحهٔ محصولِ شاخص برای لینکِ ردیابی؛ یادداشتِ ستون‌ها: عددِ مرتب‌شدهٔ فارسی
+            if new_line.get(key) and line.get(key) != new_line[key]:
+                line = {**line, key: new_line[key]}
+                meta_touched = True
+        if meta_touched:
+            meta["line"] = line
         old = item.draft or ""
         new = lines_mod.sync_numbers(old, line)
-        if item.kind == "line_post" and not (meta.get("edited") or meta.get("polished")):
-            new = tracking.carry_link(old, lines_mod.caption_draft(f, line))
+        stale = False
+        if item.kind == "line_post" and not (meta.get("edited") or meta.get("adopted")):
+            template = lines_mod.caption_draft(f, line)
+            stale = bool(meta.get("polished")) and (legacy_line_caption(old) or noop_polish(tracking.strip_link(old), template))
+            if not meta.get("polished") or stale:
+                new = tracking.carry_link(old, template)
+                if stale:
+                    meta.pop("polished", None)
+                    rep["stale_polish"] += 1
+        if new == old and not meta_touched and not stale:
+            rep["mismatches"] += len(lines_mod.number_problems(item.draft, line))
+            continue
+        item.draft = new
         if new != old:
-            item.draft = new
             if item.kind == "line_post":
                 rep["captions"] += 1
                 item.ai_wait = True
@@ -653,10 +684,10 @@ def fix_linesync(store, log: Callable[[str], None]) -> dict:
                 if task is not None and task.state not in (CT.State.DONE, CT.State.DROPPED) and (task.detail or "").startswith(old):
                     task.detail = new + task.detail[len(old):]
                     task.save(update_fields=["detail", "updated_at"])
-            item.meta = {**meta, "checks": drafts.check(new, f)}
-            item.save()
-            rep["items"] += 1
-            log(f"  «{item.title}»: شمارِ خط/کپشن با دادهٔ خط یکی شد.")
+        item.meta = {**meta, "checks": drafts.check(new, f)}
+        item.save()
+        rep["items"] += 1
+        log(f"  «{item.title}»: " + ("شمارِ خط/کپشن با دادهٔ خط یکی شد." if new != old else "دادهٔ خط (صفحهٔ محصول/یادداشتِ ستون‌ها) به‌روز شد."))
         rep["mismatches"] += len(lines_mod.number_problems(item.draft, line))
     return rep
 
@@ -768,6 +799,65 @@ def fix_docs(store, log: Callable[[str], None]) -> dict:
     return rep
 
 
+def fix_visuals(store, log: Callable[[str], None]) -> dict:
+    """جای خالیِ عکسِ کاتالوگ/ارائه (جلد و محصولِ بی‌عکس) را با تصویرِ صحنهٔ شخصیتِ برندِ فروشگاه پر می‌کند. ⇒ {docs، products، covers}.
+
+    چرا (۱۲/۰۶): نمونهٔ دستیِ چغر (``source=sample``) را ``fix_docs`` بازسازی نمی‌کند و محصولاتش بی‌عکس‌اند؛ جلد و صفحهٔ محصول کادرِ گرادیانِ تهی بود.
+    «بی‌عکس» یعنی بدونِ تصویر یا فقط یک زمینهٔ سادهٔ بی‌جزئیات (``images.looks_like_placeholder``؛ چغر «backdrop-teal.jpg» داشت).
+    فقط سندِ تصمیم‌نگرفته؛ فقط محصول/جلدِ بی‌عکس؛ متن، قیمت، صفحه‌ها و ``price_hold`` دست‌نخورده. تصویر از ``products.brand_visuals`` (صحنهٔ بی‌شفافیتِ شخصیتِ اصلی) و
+    به‌ترتیبِ چرخشی می‌آید؛ جلد ترجیحاً تصویرِ افقی می‌گیرد. فروشگاهِ بی‌شخصیت ⇒ بی‌اثر. اجرای دوباره بی‌اثر است."""
+    from apps.design_studio import images as dimg, products as prod
+    from apps.design_studio.models import DesignDoc
+
+    rep = {"docs": 0, "products": 0, "covers": 0}
+    src = dimg.ImageSource(store)
+
+    def blank(ref) -> bool:
+        """مرجعِ تصویرِ خالی یا فقط «زمینهٔ سادهٔ بی‌جزئیات» (گرادیانِ جای‌خالی)؟"""
+        if not ref:
+            return True
+        path = src.path(str(ref))
+        return bool(path and path.is_file() and dimg.looks_like_placeholder(path))
+
+    vis = prod.brand_visuals(store)
+    pool = [r for k in ("portrait", "square", "tall", "wide") for r in vis.get(k, [])]
+    if not pool:
+        return rep
+    cover = (vis.get("wide") or pool)[0]
+    decided: set[int] = set()
+    for plan in (p for p in (_plan(store, "lines"), _plan(store, "starter")) if p is not None):
+        for it in plan.items.filter(kind__in=("catalog", "deck", "line_catalog")).exclude(decision=""):
+            decided |= {int(r["id"]) for r in refs.of_type(it, "design_doc")}
+    for doc in DesignDoc.objects.filter(store=store, kind__in=("catalog", "deck")).order_by("id"):
+        if doc.pk in decided:
+            continue
+        data = dict(doc.data or {})
+        products = [dict(p) for p in data.get("products") or []]
+        n_prod = n_cover = k = 0
+        for p in products:
+            if not p.get("images") or all(blank(r) for r in p["images"]):
+                p["images"], p["image_fallback"] = [pool[k % len(pool)]], True
+                k += 1
+                n_prod += 1
+        key, ctype = ("pages", "cover") if doc.kind == "catalog" else ("slides", "title")
+        pages = [dict(x) for x in data.get(key) or []]
+        for pg in pages:
+            if pg.get("type") == ctype and blank(pg.get("image")):
+                pg["image"] = cover
+                n_cover += 1
+        if not (n_prod or n_cover):
+            continue
+        data["products"], data[key] = products, pages
+        doc.data = data
+        doc.rev += 1
+        doc.save(update_fields=["data", "rev", "updated_at"])
+        rep["docs"] += 1
+        rep["products"] += n_prod
+        rep["covers"] += n_cover
+        log(f"  سند «{doc.title}»: {n_prod} محصولِ بی‌عکس و {n_cover} جلدِ بی‌عکس تصویرِ شخصیتِ برند گرفت (نسخهٔ {doc.rev}).")
+    return rep
+
+
 # ----------------------------------------------------------------------------- ورودیِ اصلی
 
 def repair_store(store, *, steps: tuple[str, ...] = STEPS, respell: dict[str, str] | None = None, log: Callable[[str], None] = print) -> dict:
@@ -797,6 +887,8 @@ def repair_store(store, *, steps: tuple[str, ...] = STEPS, respell: dict[str, st
                 out[step] = fix_linesync(store, log)
             elif step == "docs":
                 out[step] = fix_docs(store, log)
+            elif step == "visuals":
+                out[step] = fix_visuals(store, log)
             elif step == "links":
                 out[step] = fix_links(store, log)
             else:

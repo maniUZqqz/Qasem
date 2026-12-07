@@ -77,11 +77,17 @@ def overview(store) -> dict:
     try:
         from apps.design_studio.models import DesignExport as E
 
+        from apps.compute.models import ComputeJob as CJ
+
         for e in E.objects.filter(doc__store=store, state__in=(E.State.QUEUED, E.State.RUNNING)).select_related("doc").order_by("id"):
-            rows.append(_row("design_export", "خروجیِ طراحی (ویدیو از ارائه)", e, getattr(e.doc, "title", ""), e.state, e.get_state_display(), waiting=e.state == E.State.QUEUED,
-                             url=_url("design_deck", store.pk)))
-            if getattr(e, "job_uid", ""):
-                covered.add(str(e.job_uid))
+            # خروجیِ ویدیو «RUNNING» ثبت می‌شود ولی تا روشن‌شدنِ سرور در صف است؛ کارِ پردازشیِ همراهش (``info.job``) همان کار است و دوباره شمرده نمی‌شود (۱۲/۰۶)
+            uid = str((e.info or {}).get("job") or getattr(e, "job_uid", "") or "")
+            job = CJ.objects.filter(uid=uid).first() if uid else None
+            waiting = e.state == E.State.QUEUED or (job is not None and job.state == CJ.State.QUEUED)
+            rows.append(_row("design_export", "خروجیِ طراحی (ویدیو از ارائه)", e, getattr(e.doc, "title", ""), e.state, "در صفِ سرورِ پردازش" if waiting else e.get_state_display(),
+                             waiting=waiting, message=e.message, url=_url("design_deck", store.pk)))
+            if uid:
+                covered.add(uid)
     except Exception:  # noqa: BLE001
         pass
     try:

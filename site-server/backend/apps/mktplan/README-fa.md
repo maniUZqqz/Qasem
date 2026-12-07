@@ -84,7 +84,7 @@
 
 ## آزمون‌ها
 
-9 فایلِ آزمون: `testkit.py`، `tests_api.py`، `tests_fixes.py`، `tests_guide.py`، `tests_lines.py`، `tests_marketfix.py`، `tests_planner.py`، `tests_repair.py`، `tests_runner.py`.
+10 فایلِ آزمون: `testkit.py`، `tests_api.py`، `tests_fixes.py`، `tests_fixround.py`، `tests_guide.py`، `tests_lines.py`، `tests_marketfix.py`، `tests_planner.py`، `tests_repair.py`، `tests_runner.py`.
 
 اجرا:
 
@@ -99,7 +99,11 @@ cd backend && ../venv/bin/python -X utf8 manage.py test apps.mktplan --noinput
 - **نوعِ کارِ تازه در برنامه** ⇐ kinds.py + producers.py + planner.py
 - **متنِ پیش‌نویس** ⇐ drafts.py (فروشگاهِ چندخطی: موضوعِ هر زاویه از `facts.subjects` می‌چرخد)
 - **قیمتِ منتشرنشده در کاتالوگ/ارائه** ⇐ producers.py (`apply_inquiry`) + `apps/products/pricing.py` + `apps/design_studio/products.py`
-- **اصلاحِ محتوای قدیمی پس از رفعِ ایرادِ سازنده** ⇐ repair.py (+ فرمانِ mktplan_repair)
+- **اصلاحِ محتوای قدیمی پس از رفعِ ایرادِ سازنده** ⇐ repair.py (+ فرمانِ mktplan_repair؛ گام‌ها: prices، character، numbers، spoken، texts، brand، drafts، linesync، docs، visuals، links)
+- **کپشنِ «پولیش‌شدهٔ» قدیمیِ خط‌ها** ⇐ repair.fix_linesync (`legacy_line_caption`، `noop_polish`)
+- **قلاب/فراخوانِ هر قالب (کاروسل/استوری/ریلز)** ⇐ drafts.py (`kind_hook`، `kind_cta`)؛ رقم‌ها `fa_text_digits`
+- **نشانیِ پایهٔ لینکِ ردیابی و ارسالِ گروهیِ پیامک** ⇐ tracking.py (`base_problem`، `sendable`، `sync_broadcasts`)؛ بدونِ دامنه ⇒ هشدارِ پنل
+- **هم‌آهنگ‌کردنِ دو برنامه** ⇐ views.py (`action=merge`: «خط‌ها» همیشه بعد از «دو هفته»)
 - **راهنمای آزمون** ⇐ guide.py (و دستورِ mktplan_guide_md)
 
 ## قراردادِ مستندسازی

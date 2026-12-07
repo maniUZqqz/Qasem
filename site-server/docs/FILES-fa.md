@@ -105,6 +105,7 @@
 - `tasks.py` — تسک‌های Celery اپِ AI (صفِ `ai`): `analyze_product_task`، `analyze_market_task`، `embed_product_task`، `build_embeddings_task`، `refresh_market_trends`.
 - `tests.py` — آزمون‌های «ai» — موضوع: عمومی (18 آزمون در 4 کلاس).
 - `tests_boundary.py` — آزمون‌های «ai» — موضوع: boundary (3 آزمون در 1 کلاس).
+- `tests_audio_orphans.py` — `audio_normalize --orphans`: گفتارِ بی‌ردیفِ کتابخانهٔ صدا گزارش و با نسخهٔ پشتیبان تراز می‌شود (ffmpeg جعلی).
 - `tests_competitor_research.py` — Crawl parsing, «رقیب کالایی» matching, «کجا بفروشم», trend relevance.
 - `tests_digital_store.py` — آزمون‌های «ai» — موضوع: digital store (8 آزمون در 3 کلاس).
 - `tests_fallback.py` — آزمون‌های «ai» — موضوع: fallback (6 آزمون در 1 کلاس).
@@ -140,7 +141,7 @@
 - `__init__.py` — بستهٔ پایتونیِ `apps/ai/management/commands` (فایلِ خالی؛ فقط برای شناساییِ پکیج).
 - `audio_setup.py` — دستورِ مدیریتیِ `manage.py audio_setup`: مدل‌های صدای آفلاین، نویزگیر و کتابخانه‌ی صدای واقعی را روی همین سیستم آماده می‌کند One command that makes every offline sound engine ready on this machine.
 - `lipsync_setup.py` — دستورِ مدیریتیِ `manage.py lipsync_setup`: لب‌خوانی (LatentSync) را روی ComfyUI همین سیستم نصب می‌کند Install lip-sync into the ComfyUI on this machine.
-- `audio_normalize.py` — گفتارهای آمادهٔ کتابخانهٔ صدا را به هدفِ بلندیِ فروشگاه می‌رساند (`--dry-run` فقط می‌سنجد).
+- `audio_normalize.py` — گفتارهای آمادهٔ کتابخانهٔ صدا را به هدفِ بلندیِ فروشگاه می‌رساند (`--dry-run` فقط می‌سنجد؛ `--orphans` گفتارِ بی‌ردیف را هم با نسخهٔ پشتیبان تراز می‌کند).
 
 ### `backend/apps/ai/migrations/`
 
@@ -703,6 +704,7 @@
 - `views.py` — استودیوی طراحی — API پنل (همه زیرِ ``stores/<id>/design/``).
 - `qr.py` — QR به‌صورتِ عنصرهای برداریِ صحنه (مستطیل‌های تیره)، بدونِ وابستگیِ تازه (`segno` همان وابستگیِ `nm_insight`)؛ برای پشتِ جلدِ کاتالوگ.
 - `tests_marketfix.py` — پشتِ جلدِ لمس‌شدنی با QR و برچسبِ فارسی، جدولِ سایز و کدِ هر خانواده، رقمِ لاتین برای نشانی/کد، آمارِ واقعیِ ارائه، قالبِ صفحهٔ فرودِ فروشگاهی.
+- `tests_fixround.py` — دورِ «اصلاحِ بازار» (۱۲/۰۶): تصویرِ برند به‌جای محصولِ بی‌عکس (`brand_visuals`، گامِ `visuals`)، آمارِ واقعیِ سایت در «عددهای واقعی»، پرترشدنِ «دربارهٔ…» و «مقایسه».
 
 ### `backend/apps/design_studio/licenses/`
 
@@ -1590,6 +1592,7 @@
 - `slots.py` — جای‌گیرهای «[…]» در پیش‌نویس‌ها: یافتن، پرکردن از واقعیت‌های فروشگاه، و گزارشِ آنچه فقط مالک می‌داند (کار ⇐ «نیازمندِ شما»، تأییدش بسته).
 - `tracking.py` — لینکِ ردیابی‌شدهٔ `/go/<شناسه>/` با UTM برای هر کارِ محتوایی، وصل به لینک‌های کمپینِ `nm_insight`.
 - `tests_marketfix.py` — دورِ «آمادگیِ بازار» (۱۲/۰۵): نامِ فارسیِ برند، جای‌گیرها، هم‌خوانیِ شمارِ خط‌ها، عقب‌نشینیِ پولیش، جابه‌جاییِ تاریخ، لینکِ ردیابی، متنِ گویندهٔ بی‌تکرار، قالبِ هر قالب.
+- `tests_fixround.py` — دورِ «اصلاحِ بازار» (۱۲/۰۶): کپشنِ «پولیش‌شدهٔ» قدیمیِ خط‌ها، مقصدِ لینکِ ردیابی، نشانیِ پایه، ارسالِ گروهیِ پیش‌نویس، رقمِ فارسی، قالبِ متفاوتِ هر قالب، هم‌آهنگیِ دو برنامه، بررسی‌های تازهٔ `mktplan_verify`.
 
 ### `backend/apps/mktplan/management/`
 
@@ -2241,6 +2244,8 @@
 - `views_members.py` — مدیریتِ همکاران و تنظیماتِ فروشگاه: اعضا (`StoreMembersView` افزودن/فهرست، `StoreMemberView` تغییرِ نقش/حذف)، تنظیماتِ کارمندِ فروش (`StoreAgentSettingsView`) و راهنمای شروع (`StoreOnboardingView`).
 - `brand.py` — نامِ نمایشیِ فارسیِ برند (`display_name`): `Store.brand_name_fa`، وگرنه املای تلفظِ سادهٔ نامِ لاتین، وگرنه خودِ نام.
 - `tests_brand.py` — آزمون‌های نامِ فارسیِ برند: ترتیبِ انتخاب، سریالایزر و پرکردنِ اولیهٔ مهاجرت.
+- `brand_sync.py` — جایگزینیِ نامِ لاتینِ برند با نامِ فارسی در متن‌های ذخیره‌شدهٔ فروشگاه (توضیحِ محصول، دانشِ برند، پاسخِ آماده، ارسالِ گروهیِ پیش‌نویس، کارتِ کمپین، ایده، عنوانِ عکس)؛ نشانی/دامنه و متنِ تأییدشده/منتشرشده دست‌نخورده.
+- `tests_brand_sync.py` — آزمونِ `brand_sync` و همگام‌سازی پس از تغییرِ `brand_name_fa` در API.
 
 ### `backend/apps/stores/migrations/`
 

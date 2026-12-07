@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from . import ai as ai_mod, brand, deck_slides as ds, guard, images, scene, typeset
-from .catalog_doc import StoreInfo, _jalali_season
+from .catalog_doc import StoreInfo, _jalali_season, about_extras
 
 KIND = "deck"
 MAX_SLIDES = 40
@@ -28,13 +28,23 @@ def short_name(name: str, limit: int = 40) -> str:
     return (cut or t[:limit].rstrip()) + "…"
 
 
-def auto_facts(items: list[dict], digits: str = "fa") -> list[dict]:
-    """واقعیت‌های قابلِ‌اثباتِ فروشگاه: تعدادِ محصول و بازهٔ قیمتِ ثبت‌شده."""
+def auto_facts(items: list[dict], digits: str = "fa", totals: dict | None = None) -> list[dict]:
+    """واقعیت‌های قابلِ‌اثباتِ فروشگاه: تعدادِ محصول و بازهٔ قیمتِ ثبت‌شده.
+
+    ``totals`` = {families، variants، groups} از آمارِ اعلام‌شدهٔ خودِ سایت (``products.site_totals``؛ فروشگاهِ ساخته‌شده با «ورودِ سبک از سایت»): آن‌گاه همین عددها می‌آید
+    (۱۸۷ خانواده، ۲٬۰۹۳ کدِ کالا، ۶ گروه) نه شمارِ محصولِ ثبت‌شده در NM (۴۸ و ۱٬۶۱۰)؛ منبع «آمارِ اعلام‌شدهٔ سایت» است (۱۲/۰۶)."""
     from . import products as prod
 
     out = []
     rows = sum((prod.size_table(p) or {}).get("total", 0) for p in items)
-    if items and rows:                                 # فروشگاهِ جدولِ سایز: «خانواده» و «کدِ کالا»ی واقعیِ سایت، نه شمارِ داخلیِ محصولِ NM
+    if totals and totals.get("families"):
+        src = "آمارِ اعلام‌شدهٔ خودِ سایت (گروه‌های کالا)"
+        out.append({"value": typeset.digits(str(int(totals["families"])), digits), "label": "خانوادهٔ کالا (هر کدام با جدولِ سایز)", "source": src})
+        if totals.get("variants"):
+            out.append({"value": typeset.digits(f"{int(totals['variants']):,}".replace(",", "٬"), digits), "label": "کدِ کالا (ردیفِ جدولِ سایز و کد)", "source": src})
+        if int(totals.get("groups") or 0) >= 2:
+            out.append({"value": typeset.digits(str(int(totals["groups"])), digits), "label": "گروهِ اصلیِ کالا", "source": src})
+    elif items and rows:                               # فروشگاهِ جدولِ سایز: «خانواده» و «کدِ کالا»ی واقعیِ سایت، نه شمارِ داخلیِ محصولِ NM
         out.append({"value": typeset.digits(str(len(items)), digits), "label": "خانوادهٔ کالا (هر کدام با جدولِ سایز)", "source": "جدولِ سایز و کدِ هر محصول (سایت)"})
         out.append({"value": typeset.digits(f"{rows:,}".replace(",", "٬"), digits), "label": "ردیفِ جدولِ سایز و کد", "source": "جدولِ سایز و کدِ هر محصول (سایت)"})
     elif items:
@@ -101,7 +111,7 @@ def rule_slides(info: StoreInfo, items: list[dict], settings: dict, options: dic
         agenda_titles.append("تیم")
     add(type="agenda", title="دستورِ جلسه", items=[t[:60] for t in agenda_titles][:8], notes="مسیرِ ارائه را در ده ثانیه بگو و بگذر.")
     if about:
-        add(type="text", title=f"دربارهٔ {info.name}" if info.name else "معرفی", bullets=about, notes=_note_text(persona))
+        add(type="text", title=f"دربارهٔ {info.name}" if info.name else "معرفی", bullets=(about + about_extras(info, items, about))[:6], notes=_note_text(persona))
     for pid in chosen:
         p = by_id[pid]
         add(type="product", product=pid, notes=_note_product(p, s))
@@ -138,6 +148,11 @@ def _comparison_columns(products: list[dict]) -> list[dict]:
     cols = []
     for p, r in zip(products, rows):
         pts = [f"{k}: {typeset.clean_text(r[k], 70)}" for k in keys if k in r][:4] or ([p["short"]] if p.get("short") else [])
+        attrs = {str(k): str(v) for k, v in p.get("attrs", [])}
+        extra = ([f"تعداد سایز و کد: {typeset.clean_text(attrs['تعداد سایز'], 20)}"] if attrs.get("تعداد سایز") else []) + \
+                ([f"نمونه کد: {typeset.clean_text(attrs['نمونه کد کالا'], 40)}"] if attrs.get("نمونه کد کالا") else []) + \
+                ([f"گروه: {p['category']}"] if p.get("category") else [])
+        pts = (pts + [x for x in extra if x not in pts])[:5] if len(pts) < 4 else pts      # کارتِ تقریباً خالی با سایز/کد/گروهِ ثبت‌شده پر می‌شود (۱۲/۰۶)
         cols.append({"points": pts})
     return cols
 
@@ -300,7 +315,9 @@ def new_deck(info: StoreInfo, items: list[dict], settings: dict | None = None, o
         s["title"] = info.name
     fct = [f for f in (facts or []) if isinstance(f, dict)]
     if not fct:
-        fct = auto_facts(items, s.get("digits", "fa"))
+        from . import products as prod
+
+        fct = auto_facts(items, s.get("digits", "fa"), totals=prod.site_totals(store) if store is not None else None)
     slides = rule_slides(info, items, s, options or {}, fct, brief)
     ai = {"used": False, "via": "rules", "message": ""}
     if use_ai:

@@ -306,6 +306,33 @@ def refresh_totals(store: Store, *, dry_run: bool = False) -> dict[str, tuple[di
     return changed
 
 
+def declared_totals(store: Store) -> dict[str, int]:
+    """جمعِ آمارِ **اعلام‌شدهٔ خودِ سایت** برای گروه‌های اصلی (depth صفر) ⇒ ``{families، variants، groups}``؛ بدونِ snapshot یا بدونِ آمارِ اعلام‌شده ⇒ ``{}``.
+
+    همان عددی است که «توضیحِ فروشگاه» (``branding.group_lines``) و صفحهٔ فرود می‌گویند (۱۸۷ خانواده، ۲٬۰۹۳ کالا)؛ ارائه و کاتالوگ همین را می‌نویسند نه شمارِ محصولِ ثبت‌شده در
+    NM. فقط می‌خواند (``snapshot.json`` ِ آخرین ورود)."""
+    rec = SiteImport.objects.filter(store=store, state=SiteImport.State.DONE).order_by("-id").first() or SiteImport.objects.filter(store=store).order_by("-id").first()
+    if rec is None:
+        return {}
+    f = crawl_dir_for(rec.url) / "snapshot.json"
+    if not f.is_file():
+        return {}
+    try:
+        snap = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    fam = var = groups = 0
+    for c in snap.get("categories") or []:
+        if c.get("depth", 0) != 0:
+            continue
+        d = L.declared_counts(c)
+        if d.get("families"):
+            fam += int(d["families"])
+            var += int(d.get("variants") or 0)
+            groups += 1
+    return {"families": fam, "variants": var, "groups": groups} if fam else {}
+
+
 def load_brief(path: str | Path | None) -> dict:
     """بریفِ مالک (JSON اختیاری) از فایل؛ همان ``branding.load_brief``."""
     return branding.load_brief(path)

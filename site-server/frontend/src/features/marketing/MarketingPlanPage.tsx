@@ -382,6 +382,8 @@ export default function MarketingPlanPage() {
   const [status, setStatus] = useState<string>("");
   const [openKeys, setOpenKeys] = useState<Set<string>>(new Set());
   const [shiftTo, setShiftTo] = useState<string>("");
+  /** تاریخی که منتظرِ تأییدِ کاربر است (جابه‌جاییِ تقویم با یک کلیک اعمال نمی‌شود). */
+  const [confirmShift, setConfirmShift] = useState<string | null>(null);
   const alive = useRef(true);
 
   /**
@@ -449,6 +451,7 @@ export default function MarketingPlanPage() {
       setError("تاریخِ شروعِ تازه را انتخاب کنید.");
       return;
     }
+    setConfirmShift(null);
     setBusy(true);
     setError(null);
     try {
@@ -608,19 +611,40 @@ export default function MarketingPlanPage() {
                 dir="ltr"
                 className="u-input"
                 value={shiftTo || plan.suggested_start}
-                onChange={(e) => setShiftTo(e.target.value)}
+                onChange={(e) => {
+                  setShiftTo(e.target.value);
+                  setConfirmShift(null);
+                }}
               />
               <span className="mp-muted">{jalaliText(shiftTo || plan.suggested_start)}</span>
-              <Button size="sm" variant="secondary" disabled={busy} onClick={() => void doShift(shiftTo || plan.suggested_start)}>
+              <Button size="sm" variant="secondary" disabled={busy} onClick={() => setConfirmShift(shiftTo || plan.suggested_start)}>
                 <Icon name="clock" size={14} /> برنامه را از این روز شروع کن
               </Button>
             </div>
+            {confirmShift && (
+              <Alert tone="warn" title="جابه‌جاییِ تقویم را تأیید می‌کنید؟">
+                «{plan.name}» از {jalaliText(confirmShift)} شروع می‌شود و همهٔ کارهای منتشرنشده به همان تقویمِ تازه می‌روند؛ متن‌ها و ساخته‌ها دست‌نخورده می‌ماند و چیزی منتشر نمی‌شود.
+                <div className="mp-actions" data-testid="plan-shift-confirm">
+                  <Button size="sm" variant="primary" disabled={busy} onClick={() => void doShift(confirmShift)}>
+                    بله، جابه‌جا کن
+                  </Button>
+                  <Button size="sm" variant="secondary" disabled={busy} onClick={() => setConfirmShift(null)}>
+                    انصراف
+                  </Button>
+                </div>
+              </Alert>
+            )}
+            {plan.link_base?.warning && (
+              <Alert tone="info" title="نشانیِ لینک‌های ردیابی برای انتشار آماده نیست">
+                {plan.link_base.warning}
+              </Alert>
+            )}
             {"message" in plan.overlap && plan.overlap.message && (
               <Alert tone="warn" title="دو برنامه روی یک روزها هم‌زمان‌اند">
                 {plan.overlap.message}
                 <div className="mp-actions">
-                  <Button size="sm" variant="secondary" disabled={busy} onClick={() => act("merge", "دو برنامه هم‌آهنگ شد: برنامهٔ دوم بعد از اولی شروع می‌شود.")}>
-                    هم‌آهنگ‌کردنِ دو برنامه
+                  <Button size="sm" variant="secondary" disabled={busy} onClick={() => act("merge", "دو برنامه هم‌آهنگ شد: «خط‌های محصول» بعد از «برنامهٔ دو هفته» شروع می‌شود.")}>
+                    هم‌آهنگ‌کردنِ دو برنامه (خط‌های محصول بعد از برنامهٔ دو هفته)
                   </Button>
                 </div>
               </Alert>

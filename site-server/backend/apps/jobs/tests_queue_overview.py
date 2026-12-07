@@ -47,3 +47,17 @@ class QueueOverviewTests(TestCase):
         c2 = APIClient()
         c2.force_authenticate(stranger)
         self.assertIn(c2.get(f"/api/v1/stores/{self.store.pk}/queue-overview/").status_code, (403, 404))
+
+    def test_design_export_and_its_compute_job_are_one_waiting_row(self):
+        """خروجیِ ویدیوی ارائه «RUNNING» ثبت می‌شود ولی تا روشن‌شدنِ سرور در صف است: یک ردیفِ «منتظرِ سرور» (نه RUNNING) و ComputeJobِ همراهش (``info.job``) دوباره شمرده نمی‌شود."""
+        from apps.design_studio.models import DesignDoc, DesignExport
+
+        doc = DesignDoc.objects.create(store=self.store, kind="deck", title="ارائه", data={"slides": []})
+        job = ComputeJob.objects.create(kind="edit.slides_mp4", store=self.store, state=ComputeJob.State.QUEUED)
+        DesignExport.objects.create(doc=doc, kind="mp4", state=DesignExport.State.RUNNING, message="در صف", info={"job": str(job.uid)})
+        o = queue_overview.overview(self.store)
+        self.assertEqual(o["counts"]["by_kind"].get("design_export"), 1)
+        self.assertEqual(o["counts"]["by_kind"].get("compute"), 1)                 # فقط «wait.node»؛ edit.slides_mp4 تکرار نیست
+        row = next(r for r in o["rows"] if r["kind"] == "design_export")
+        self.assertTrue(row["waiting_node"])
+        self.assertEqual(o["counts"]["running"], 0)

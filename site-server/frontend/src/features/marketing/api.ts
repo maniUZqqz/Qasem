@@ -149,6 +149,8 @@ export type Plan = {
   /** شروعِ پیشنهادیِ دورهٔ بعد (سال-ماه-روز، میلادی). */
   suggested_start: string;
   overlap: PlanOverlap | Record<string, never>;
+  /** نشانیِ پایهٔ لینک‌های ردیابی‌شده و هشدارِ فارسیِ آن (آی‌پی/http/پورتِ غیراستاندارد)؛ ``warning`` خالی ⇒ مناسب. */
+  link_base?: { url: string; warning: string };
 };
 
 /**

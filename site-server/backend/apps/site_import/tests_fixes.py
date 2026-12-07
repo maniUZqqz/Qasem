@@ -93,6 +93,17 @@ class RefreshTotalsTests(TestCase):
         other = Store.objects.create(owner=self.owner, name="بی‌ورود")
         self.assertEqual(services.refresh_totals(other), {})
 
+    def test_declared_totals_sum_only_top_level_groups_with_declared_stats(self):
+        """جمعِ آمارِ اعلام‌شدهٔ سایت (۱۸۷ خانواده / ۲٬۰۹۳ کالا در دادهٔ واقعی): فقط گروه‌های اصلی (depth صفر) که آمار اعلام کرده‌اند؛ زیرگروه و گروهِ بی‌آمار نه؛ بدونِ snapshot ⇒ {}."""
+        s = snap()
+        s["categories"] += [{"url": "https://acme.example/c2", "name": "شیرآلات", "stats": ["۱۵ خانواده", "۲۱۱ کالا"]},
+                            {"url": "https://acme.example/c3", "name": "زیرگروه", "depth": 1, "stats": ["۹۹ خانواده", "۹۹۹ کالا"]},
+                            {"url": "https://acme.example/c4", "name": "آبپاش", "stats": []}]
+        (services.crawl_dir_for("https://acme.example/") / "snapshot.json").write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
+        self.assertEqual(services.declared_totals(self.store), {"families": 41, "variants": 536, "groups": 2})
+        shutil.rmtree(self.data / "site_crawls", ignore_errors=True)
+        self.assertEqual(services.declared_totals(self.store), {})
+
 
 class ApiRobustnessTests(TestCase):
     """ورودیِ نامعتبرِ API ⇒ ۴۰۰ (نه ۵۰۰)."""

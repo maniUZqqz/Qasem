@@ -29,6 +29,7 @@
 | `signals.py` | سیگنالِ `schedule_product_embedding`: با ذخیرهٔ هر محصول (فقط اگر EMBEDDINGS_ENABLED=true) ساختِ embedding را زمان‌بندی می‌کند. |
 | `tasks.py` | تسک‌های Celery اپِ AI (صفِ `ai`): `analyze_product_task`، `analyze_market_task`، `embed_product_task`، `build_embeddings_task`، `refresh_market_trends`. |
 | `tests.py` | آزمون‌های «ai» — موضوع: عمومی (18 آزمون در 4 کلاس). |
+| `tests_audio_orphans.py` | `audio_normalize --orphans`: گفتارِ بی‌ردیفِ کتابخانهٔ صدا گزارش و با نسخهٔ پشتیبان تراز می‌شود. |
 | `tests_boundary.py` | آزمون‌های «ai» — موضوع: boundary (3 آزمون در 1 کلاس). |
 | `tests_competitor_research.py` | Crawl parsing, «رقیب کالایی» matching, «کجا بفروشم», trend relevance. |
 | `tests_digital_store.py` | آزمون‌های «ai» — موضوع: digital store (8 آزمون در 3 کلاس). |

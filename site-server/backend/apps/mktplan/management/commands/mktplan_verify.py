@@ -12,6 +12,12 @@
 5. ``links`` — هر کارِ محتوایی لینکِ ``/go/<شناسه>/`` دارد، ``CampaignLink`` ساخته شده و مقصدِ UTM‌دارش درست است (کلیک ثبت نمی‌شود: ``build_target`` صدا زده می‌شود، نه نمایِ ``go``).
 6. ``text_hygiene`` — در توضیح/دانشِ برند و متنِ کارها تاریخِ میلادیِ ISO و رقمِ لاتینِ بینِ رقمِ فارسی نیست.
 7. ``duplicates`` — توضیحِ فروشگاه جملهٔ هم‌معنای تکراری ندارد.
+8. ``digits`` — (۱۲/۰۶) در متنِ فارسیِ کارها رقمِ لاتین نیست، جز نشانه‌های ماشین‌خوان (تلفن، نشانی، کدِ کالا مثل PE100).
+9. ``brand_texts`` — (۱۲/۰۶) نامِ لاتینِ برند وسطِ متنِ فارسیِ جاهای دیگر هم نیست: ارسالِ گروهیِ پیش‌نویس، پاسخِ آماده، کارتِ کمپین، توضیحِ محصول‌ها، دانشِ برند، ایده‌ها
+   (``stores.brand_sync`` با ``dry_run``).
+10. ``caption_stale`` — (۱۲/۰۶) کپشنِ خط‌های محصول به قالبِ قدیمیِ «از طریقِ استعلام — https://…» برنگشته (پولیشِ بی‌تغییرِ «انجام‌شده»).
+
+هشدارِ بدونِ FAIL: نشانیِ لینک‌های ردیابی آی‌پی/http است (``tracking.base_problem``).
 
 هیچ‌چیز نوشته، منتشر یا فرستاده نمی‌شود.
 """
@@ -23,8 +29,9 @@ import re
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.common import fatext
-from apps.mktplan import clock, lines as lines_mod, slots, tracking
+from apps.mktplan import clock, lines as lines_mod, repair as repair_mod, slots, tracking
 from apps.mktplan.models import MarketingPlan, PlanItem
+from apps.stores import brand_sync
 from apps.stores.models import Store
 
 
@@ -45,7 +52,7 @@ def verify_store(store) -> dict:
     fa = brand_mod.display_name(store)
     check_brand = bool(latin) and brand_mod.is_latin_name(latin) and fa and fa != latin
     today = clock.today_tehran()
-    res = {k: {"ok": True, "bad": [], "n": 0} for k in ("placeholders", "brand", "numbers", "dates", "links", "text_hygiene", "duplicates")}
+    res = {k: {"ok": True, "bad": [], "n": 0} for k in ("placeholders", "brand", "numbers", "dates", "links", "text_hygiene", "duplicates", "digits", "brand_texts", "caption_stale")}
 
     def fail(name: str, msg: str) -> None:
         """یک شاهدِ شکست ثبت می‌کند."""
@@ -82,6 +89,15 @@ def verify_store(store) -> dict:
             res["text_hygiene"]["n"] += 1
             for iso in fatext.iso_dates_in(f"{it.title}\n{it.draft}"):
                 fail("text_hygiene", f"{tag}: تاریخِ میلادی «{iso}» در متنِ فارسی")
+            res["digits"]["n"] += 1
+            work = re.sub(r"\b[0-9]{1,2}:[0-9]{1,2}\b", " ", fatext._LATIN_KEEP.sub(" ", f"{it.title}\n{it.draft}"))      # نسبتِ قاب (9:16) نشانهٔ فنی است نه رقمِ متن
+            m = re.search(r"[^\n]{0,14}[0-9]+[^\n]{0,10}", work)
+            if m:
+                fail("digits", f"{tag}: رقمِ لاتین در متنِ فارسی: …{m.group(0).strip()}…")
+            if it.kind == "line_post":
+                res["caption_stale"]["n"] += 1
+                if repair_mod.legacy_line_caption(it.draft):
+                    fail("caption_stale", f"{tag}: کپشن هنوز قالبِ قدیمیِ «از طریقِ استعلام» است")
             if it.kind in tracking.LINK_KINDS and tracking.available() and tracking.public_base():
                 res["links"]["n"] += 1
                 link = (it.meta or {}).get("link") or {}
@@ -102,6 +118,10 @@ def verify_store(store) -> dict:
     res["text_hygiene"]["n"] += 1
     for iso in fatext.iso_dates_in(desc) + fatext.iso_dates_in(getattr(getattr(store, "profile", None), "business_rules", "") or ""):
         fail("text_hygiene", f"توضیح/دانشِ برند: تاریخِ میلادی «{iso}»")
+    res["brand_texts"]["n"] = 1
+    if check_brand:
+        for label, n in brand_sync.persianize_store_texts(store, log=lambda _m: None, dry_run=True).items():
+            fail("brand_texts", f"{label}: {n} ردیف هنوز نامِ لاتینِ برند را وسطِ متنِ فارسی دارد")
     res["duplicates"]["n"] = 1
     if fatext.dedupe_text(desc) != desc.strip():
         fail("duplicates", "توضیحِ فروشگاه جملهٔ هم‌معنای تکراری دارد")
@@ -129,8 +149,9 @@ class Command(BaseCommand):
                 raise CommandError(f"فروشگاه {sid} نیست.")
             out[sid] = verify_store(store)
             failed = failed or any(not v["ok"] for v in out[sid].values())
+        warn = tracking.base_problem()
         if o["json"]:
-            self.stdout.write(json.dumps(out, ensure_ascii=False, indent=1))
+            self.stdout.write(json.dumps({"stores": out, "warnings": [warn] if warn else []}, ensure_ascii=False, indent=1))
         else:
             for sid, checks in out.items():
                 self.stdout.write(f"== فروشگاه {sid}")
@@ -138,5 +159,7 @@ class Command(BaseCommand):
                     self.stdout.write(f"  {'PASS' if r['ok'] else 'FAIL'}  {name} (بررسی‌شده: {r['n']})")
                     for b in r["bad"]:
                         self.stdout.write(f"      - {b}")
+            if warn:
+                self.stdout.write(f"  هشدار (FAIL نیست): {warn}")
         if failed:
             raise CommandError("دست‌کم یک بررسی FAIL شد.")

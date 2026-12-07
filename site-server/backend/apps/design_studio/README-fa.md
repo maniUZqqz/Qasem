@@ -95,7 +95,9 @@
 
 ## آزمون‌ها
 
-6 فایلِ آزمون: `tests_c21.py`، `tests_docs.py`، `tests_engine.py`، `tests_exports.py`، `tests_fixture_paths.py`، `tests_inquiry.py`.
+7 فایلِ آزمون: `tests_c21.py`، `tests_docs.py`، `tests_engine.py`، `tests_exports.py`، `tests_fixround.py`، `tests_fixture_paths.py`، `tests_inquiry.py`.
+
+جای خالیِ عکس: `products.brand_visuals(store)` تصویرِ صحنهٔ شخصیتِ برند را برای محصولِ بی‌عکس می‌دهد (`snapshot` خودکار؛ برای سندِ نمونه/دستی گامِ `visuals` در `mktplan.repair`)؛ آمارِ «عددهای واقعی» از `products.site_totals`؛ «دربارهٔ…» از `catalog_doc.about_extras`.
 
 اجرا:
 

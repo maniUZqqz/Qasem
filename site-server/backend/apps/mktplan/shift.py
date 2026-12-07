@@ -16,6 +16,8 @@ import datetime as dt
 
 from django.db import transaction
 
+from apps.common import fatext
+
 from . import clock, refs
 from .models import MarketingPlan, PlanItem
 
@@ -94,8 +96,8 @@ def shift_plan(plan: MarketingPlan, new_start: dt.date, *, user=None, today: dt.
                 task.save(update_fields=["due_at", "detail", "updated_at"])
                 rep["tasks"] += 1
         rep["items"] += 1
-    rep["message"] = (f"تقویمِ برنامه از {clock.jalali(old_start)} به {clock.jalali(new_start)} رفت؛ {rep['items']} کار جابه‌جا شد"
-                      + (f"، {rep['kept']} کارِ منتشرشده سرِ جایش ماند" if rep["kept"] else "") + "؛ محتوا و ساخته‌ها دست‌نخورده است.")
+    rep["message"] = (f"تقویمِ برنامه از {clock.jalali(old_start)} به {clock.jalali(new_start)} رفت؛ {fatext.fa_digits(str(rep['items']))} کار جابه‌جا شد"
+                      + (f"، {fatext.fa_digits(str(rep['kept']))} کارِ منتشرشده سرِ جایش ماند" if rep["kept"] else "") + "؛ محتوا و ساخته‌ها دست‌نخورده است.")
     return rep
 
 

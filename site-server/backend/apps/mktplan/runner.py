@@ -371,8 +371,8 @@ def _apply_text(item: PlanItem, new: str, old: str) -> None:
             t.save(update_fields=["detail", "updated_at"])
     for r in refs.of_type(item, "broadcast"):
         b = Broadcast.objects.filter(pk=r["id"], status=Broadcast.Status.DRAFT).first()
-        if b is not None and b.text == old:
-            b.text = new
+        if b is not None and b.text in (old, tracking.sendable(old)):          # ارسالِ گروهی متنِ «قابلِ‌ارسال» (لینکِ ردیابی به‌جای نشانیِ خام) را می‌گیرد
+            b.text = tracking.sendable(new)
             b.save(update_fields=["text", "updated_at"])
 
 
@@ -584,6 +584,6 @@ def plan_public(plan: MarketingPlan) -> dict:
         "running": bool(plan.running_since and plan.running_since > timezone.now() - timedelta(seconds=LOCK_S)),
         "counts": counts(plan), "items": items, "node": node_state(), "ai": {"ok": bool(ok), "why": why, "backoff": plan_backoff(plan)},
         "ended": plan.start_date + timedelta(days=max(1, plan.days) - 1) < clock.today_tehran(), "suggested_start": shift_mod.suggested_next_start(plan).isoformat(),
-        "overlap": plan_overlap(plan),
+        "overlap": plan_overlap(plan), "link_base": {"url": tracking.public_base(), "warning": tracking.base_problem()},
         "groups": kinds.GROUPS, "status_labels": kinds.STATUS_FA,
     }

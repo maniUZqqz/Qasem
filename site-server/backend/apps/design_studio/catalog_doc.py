@@ -80,6 +80,32 @@ def new_page_id(data: dict) -> str:
     return f"p{n}"
 
 
+def about_extras(info: "StoreInfo", items: list[dict], about: list[str], *, samples: bool = False) -> list[str]:
+    """جمله‌های واقعیِ تکمیلیِ صفحهٔ/اسلایدِ «دربارهٔ…» از دادهٔ ثبت‌شده: مخاطب، گروه‌های کالا (با شمارِ محصول)، نمونهٔ کالاها (``samples``) و راهِ سفارش؛ جمله‌ای که از پیش در
+    ``about`` هست تکرار نمی‌شود.
+
+    چرا (۱۲/۰۶): «دربارهٔ…» دو جمله داشت و نیمی از صفحه خالی بود. هیچ ادعای تازه‌ای ساخته نمی‌شود؛ فقط چیزی که در پروفایل، دستهٔ محصولات و تماسِ فروشگاه ثبت است."""
+    persona = info.persona or {}
+    have = " ".join(about)
+    out: list[str] = []
+    aud = str(persona.get("audience") or "").strip()
+    if aud and aud not in have:
+        out.append(f"مخاطب: {aud}")
+    cats: dict[str, int] = {}
+    for p in items:
+        if p.get("category"):
+            cats[p["category"]] = cats.get(p["category"], 0) + 1
+    if len(cats) >= 2:
+        top = sorted(cats.items(), key=lambda kv: (-kv[1], kv[0]))[:6]
+        out.append("دسته‌های کالا: " + "، ".join(name for name, _n in top))
+    if samples and len(items) >= 2:
+        out.append("از جمله: " + "، ".join(typeset.clean_text(p["name"], 50) for p in items[:4]))
+    reach = next((c for c in (info.contacts or []) if c.get("kind") in ("whatsapp", "phone") and c.get("value")), None)
+    if reach:
+        out.append(f"قیمت و موجودی با استعلام؛ {reach['label']}: {reach['value']}")
+    return [x for x in out if x not in have]
+
+
 def _about_stats(items: list[dict], s: dict) -> list[dict]:
     """سه عددِ واقعیِ این کاتالوگ برای صفحهٔ «دربارهٔ ما»: شمارِ خانواده‌ها، گروه‌ها و ردیف‌های جدولِ سایز و کد (از دادهٔ ثبت‌شدهٔ محصول‌ها)؛ چیزی ساخته نمی‌شود."""
     fam = len(items)
@@ -122,7 +148,7 @@ def default_pages(items: list[dict], settings: dict, info: StoreInfo, options: d
         # «گروه‌های کالا در سایت: …» فهرستِ بلندِ شمارهاست و در صفحه‌های محصول/جدول می‌آید؛ در صفحهٔ «دربارهٔ ما» خوانا نیست
         about = [ln.strip() for ln in (info.persona.get("about") or "").split("\n") if ln.strip() and not ln.strip().startswith("گروه‌های کالا")][:4]
     if about and opts.get("with_about", True):
-        add(type="text", title=f"دربارهٔ {info.name}" if info.name else "دربارهٔ ما", kicker="معرفی", paragraphs=about, stats=_about_stats(items, s))
+        add(type="text", title=f"دربارهٔ {info.name}" if info.name else "دربارهٔ ما", kicker="معرفی", paragraphs=(about + about_extras(info, items, about, samples=True))[:6], stats=_about_stats(items, s))
     for ex in opts.get("pre_pages", []):
         add(**{k: v for k, v in ex.items() if k != "id"})
     by_id = {p["id"]: p for p in items}

@@ -216,7 +216,7 @@ def caption_draft(f: dict, line: dict) -> str:
     if contact:
         lines.append(contact)
     tags = " ".join(hashtags(f, line))
-    return "کپشنِ پیشنهادی:\n" + "\n".join(lines) + (f"\nهشتگ‌های پیشنهادی: {tags}" if tags else "") + "\n\nفقط پیش‌نویس است؛ چیزی خودکار منتشر نمی‌شود."
+    return fa_text_digits("کپشنِ پیشنهادی:\n" + "\n".join(lines) + (f"\nهشتگ‌های پیشنهادی: {tags}" if tags else "") + "\n\nفقط پیش‌نویس است؛ چیزی خودکار منتشر نمی‌شود.")
 
 
 def poster_content(f: dict, line: dict) -> dict:

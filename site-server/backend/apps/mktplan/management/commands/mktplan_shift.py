@@ -2,10 +2,11 @@
 
     python manage.py mktplan_shift --store 39 --plan starter --start 2026-12-07
     python manage.py mktplan_shift --store 39 --plan lines   --start 2026-12-07
-    python manage.py mktplan_shift --store 34 --plan starter --next          # شروعِ پیشنهادی (فردا یا بعد از روزِ آخر)
+    python manage.py mktplan_shift --store 34 --plan starter --next          # دورِ بعدِ تازه (برنامهٔ فعلی بایگانی می‌شود؛ کارهای پذیرفته‌شده فقط مرجع‌اند)
     python manage.py mktplan_shift --store 39 --plan starter --start 2026-12-07 --dry-run
 
-فقط تقویم عوض می‌شود: ``meta.date``، ``scheduled_for`` (ساعتِ پیشنهادی می‌ماند)، موعدِ کارِ بوردِ کمپین و خطِ «موعدِ پیشنهادیِ انتشار»؛ کارِ «منتشر شد» سرِ جایش؛ پیوندها و متن‌ها
+``--next`` دیگر برنامهٔ قدیمی را تاریخ نمی‌زند (۱۲/۰۷: همان کارهای پذیرفته‌شده دوباره زمان‌بندی می‌شد)؛ برنامهٔ دوهفته‌ایِ تازه می‌سازد (``planner.start_next_cycle``).
+``--start`` فقط تقویم را جابه‌جا می‌کند: ``meta.date``، ``scheduled_for`` (ساعتِ پیشنهادی می‌ماند)، موعدِ کارِ بوردِ کمپین و خطِ «موعدِ پیشنهادیِ انتشار»؛ کارِ «منتشر شد» سرِ جایش؛ پیوندها و متن‌ها
 دست‌نخورده. تاریخِ گذشته رد می‌شود. هیچ‌چیز منتشر یا فرستاده نمی‌شود.
 """
 from __future__ import annotations
@@ -15,7 +16,7 @@ import json
 
 from django.core.management.base import BaseCommand, CommandError
 
-from apps.mktplan import shift
+from apps.mktplan import planner, shift
 from apps.mktplan.models import MarketingPlan
 from apps.stores.models import Store
 
@@ -41,7 +42,16 @@ class Command(BaseCommand):
         if plan is None:
             raise CommandError("برنامه پیدا نشد.")
         if o["next"]:
-            start = shift.suggested_next_start(plan)
+            if o["dry_run"]:
+                self.stdout.write(json.dumps({"dry_run": True, "new_cycle": True, "start": planner.preview_next_start(plan).isoformat(),
+                                              "adopted": len(planner._adopted_summary(plan))}, ensure_ascii=False))
+                return
+            try:
+                new_plan, info = planner.start_next_cycle(store, None, key=o["plan"])
+            except shift.ShiftError as exc:
+                raise CommandError(str(exc)) from exc
+            self.stdout.write(json.dumps({"new_cycle": True, "plan_id": new_plan.pk, **info}, ensure_ascii=False))
+            return
         else:
             try:
                 start = dt.date.fromisoformat(o["start"])

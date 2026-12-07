@@ -104,8 +104,35 @@ def tone_of(store) -> str:
 
 #: حوزه‌هایی که «بدونِ ادعای علمی یا پزشکی» برایشان معنا دارد (سلامت، ورزش، تغذیه، زیبایی)؛ برای آبیاری، لباس، نرم‌افزار… جملهٔ بی‌ربط است
 _HEALTH = re.compile(r"ورزش|باشگاه|بدنساز|تناسب|مربی|تغذیه|رژیم|سلامت|پزشک|درمان|دارو|مکمل|زیبایی|آرایش|پوست|مو\b|یوگا|fitness|gym|health|nutrition|beauty", re.I)
-#: جملهٔ هشدارِ پزشکی که فقط در حوزهٔ سلامت می‌ماند
-_MEDICAL_NOTE = re.compile(r"\s*[؛،;,]?\s*بدونِ ادعای علمی یا پزشکی\.?")
+#: جملهٔ هشدارِ پزشکی که فقط در حوزهٔ سلامت می‌ماند (با و بی‌کسره، «علمی یا پزشکی»، «پزشکی یا علمی»، «پزشکی»)
+_MEDICAL_NOTE = re.compile(r"\s*[؛،;,]?\s*بدونِ? ادعای (?:علمی یا پزشکی|پزشکی یا علمی|پزشکی|علمی)\.?")
+#: فیلدهای متنیِ یک ایده (همان‌هایی که به کاربر نشان داده یا به برنامه فرستاده می‌شود)
+IDEA_TEXT_FIELDS = ("title", "logline", "hook", "shoot", "cta")
+
+
+def strip_irrelevant(text: str, health: bool) -> str:
+    """جمله‌های «کلیشه»ای که به حوزهٔ فروشگاه نمی‌خورد را از متن برمی‌دارد (فعلاً: هشدارِ «بدونِ ادعای علمی یا پزشکی» در غیرِ حوزهٔ سلامت).
+
+    ورودی: text، health (آیا فروشگاه در حوزهٔ سلامت/ورزش/تغذیه/زیبایی است؟)؛ خروجی: str. در حوزهٔ سلامت بی‌تغییر؛ تکرارپذیر.
+    تنها نقطهٔ قاعدهٔ «کلیشهٔ بی‌ربط»: ``fill_text``، ``clean_idea`` (هر راهِ ساختنِ ایده) و فرمانِ ``ideabank_clean`` از همین می‌گذرند.
+    """
+    t = str(text or "")
+    return t if health else _MEDICAL_NOTE.sub("", t).rstrip()
+
+
+def clean_idea(data: dict, store=None, *, health: bool | None = None) -> dict:
+    """رونوشتِ ایده با متنِ بی‌کلیشهٔ بی‌ربط؛ ورودی: data (دیکشنریِ ایده)، store یا health؛ خروجی: dict (همان کلیدها).
+
+    ``health`` صریح بر ``store`` می‌چربد؛ هیچ‌کدام نبود ⇒ بی‌تغییر (مثلِ ``fill_text`` با ctx نابلد). فقط ``IDEA_TEXT_FIELDS`` را می‌سنجد."""
+    if health is None:
+        if store is None:
+            return dict(data)
+        health = is_health_domain(store)
+    out = dict(data)
+    for f in IDEA_TEXT_FIELDS:
+        if isinstance(out.get(f), str):
+            out[f] = strip_irrelevant(out[f], health)
+    return out
 
 
 def is_health_domain(store) -> bool:
@@ -152,8 +179,8 @@ def fill_text(text: str, ctx: dict | None) -> str:
         return values.get(m.group(1), m.group(0))
 
     out = guard.PLACEHOLDER.sub(repl, str(text or ""))
-    if ctx is not None and not ctx.get("health", True):          # ctx ی بی‌اطلاع ⇒ همان رفتارِ پیشین؛ حوزهٔ غیرِ سلامت ⇒ جملهٔ پزشکی نمی‌آید
-        out = _MEDICAL_NOTE.sub("", out)
+    if ctx is not None:                                          # ctx ی بی‌اطلاع ⇒ همان رفتارِ پیشین؛ حوزهٔ غیرِ سلامت ⇒ جملهٔ پزشکی نمی‌آید
+        out = strip_irrelevant(out, bool(ctx.get("health", True)))
     return out
 
 

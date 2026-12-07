@@ -139,6 +139,17 @@ def _title(ctx: Ctx, els: list, spec: dict, th: dict, *, ph: str = "عنوانِ
     return y + 140
 
 
+def _attr_point(key, value) -> str:
+    """یک ویژگیِ ثبت‌شدهٔ محصول ⇒ «کلید: مقدار» برای نقطه‌های اسلاید؛ «نمونه کد کالا» فقط کدهای کاملِ جاشونده را می‌آورد (کد وسطش بریده نمی‌شود).
+
+    ورودی: key, value؛ خروجی: str.
+    """
+    from . import products as prod
+
+    v = prod.sample_codes(value, 56) if str(key).startswith("نمونه کد") else value
+    return f"{key}: {v}"
+
+
 def _product_ref(ctx: Ctx, spec: dict) -> dict | None:
     """محصولِ اشاره‌شده در spec را برمی‌گرداند؛ نبود یا خطا ⇒ None.
 
@@ -263,7 +274,7 @@ def s_product(spec, ctx):
     els.append(scene.text(pid + "-name", x, 154, tw, 170, spec.get("title") or p["name"], font=ctx.hf, weight=800, size=62, color=th["fg"], lh=1.25, max_lines=3, shrink=0.4, align="right"))
     body = spec.get("text") or p.get("short") or p.get("desc") or ""
     els.append(scene.text(pid + "-desc", x, 340, tw, 250, body, font=ctx.bf, size=32, color=th["muted"] if th.get("dark") else colors.darken(th["fg"], 0.0), lh=1.7, max_lines=6, shrink=0.2, align="right"))
-    points = [str(t) for t in (spec.get("points") or []) if str(t).strip()] or [f"{k}: {v}" for k, v in (p.get("attrs") or [])][:4]
+    points = [str(t) for t in (spec.get("points") or []) if str(t).strip()] or [_attr_point(k, v) for k, v in (p.get("attrs") or [])][:4]
     cy = 610.0
     limit = H - 270
     for i, pt in enumerate(points[:4]):
@@ -303,7 +314,7 @@ def s_comparison(spec, ctx):
             p = None
         name = it.get("name") or (p["name"] if p else "")
         price = it.get("price") or (ctx.price(p) if p else "")
-        pts = [str(x) for x in (it.get("points") or []) if str(x).strip()] or ([f"{k}: {v}" for k, v in (p.get("attrs") or [])][:5] if p else [])
+        pts = [str(x) for x in (it.get("points") or []) if str(x).strip()] or ([_attr_point(k, v) for k, v in (p.get("attrs") or [])][:5] if p else [])
         if p and not pts and p.get("short"):
             pts = [p["short"]]
         cols.append({"name": name, "price": price, "points": pts, "ref": (p.get("images") or [""])[0] if p else it.get("image", ""), "id": f"c{len(cols)}", "hi": bool(it.get("highlight"))})

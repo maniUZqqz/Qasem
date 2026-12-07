@@ -106,6 +106,12 @@ cd backend && ../venv/bin/python -X utf8 manage.py test apps.mktplan --noinput
 - **هم‌آهنگ‌کردنِ دو برنامه** ⇐ views.py (`action=merge`: «خط‌ها» همیشه بعد از «دو هفته»)
 - **راهنمای آزمون** ⇐ guide.py (و دستورِ mktplan_guide_md)
 
+## دورِ سومِ «آمادگیِ بازار» (۱۲/۰۷)
+
+- **دورِ بعد** ⇐ `planner.start_next_cycle` (برنامهٔ فعلی با کلیدِ `starter-<n>` بایگانی و بی‌خودکار؛ برنامهٔ تازه با `ensure_plan`؛ کارهای پذیرفته‌شده فقط مرجع: `plan.summary.previous_cycle`، `item.meta.previous_refs`، خطِ «مرجعِ دورِ قبل» در `brief`)، دستورِ `mktplan_shift --next`، API `action=next_cycle`، و `producers._prior_cycle_task_ids` (کارِ کمپینِ پذیرفته‌شدهٔ دورِ قبل دوباره پذیرفته نمی‌شود). برنامه‌ای که پیش‌تر تاریخ‌زده شده بود پیش از بایگانی به تاریخِ اصلی برمی‌گردد.
+- **کیفیتِ پیش‌نویس** ⇐ `slots._short` و `drafts._story_beat` (بی‌«…»)، `drafts.email_draft` (جملهٔ معرفی یک‌بار)، `drafts._spoken_beats` (ریلزِ «دعوت به شروع» و «مسیرِ سفارش» پرتر).
+- **گوینده** ⇐ `producers._follow_companion_title` (عنوانِ کار با ریلزِ همراه) و `p_voiceover` (عنوانِ صدای منتظر هم‌نام می‌شود)؛ `p_ideas` ایدهٔ دارای «[…]» را در کارِ آماده نمی‌آورد.
+
 ## قراردادِ مستندسازی
 
 هر فایل یک docstring ماژول (کارِ فایل، اجزای اصلی، چه کسی آن را صدا می‌زند) و هر کلاس/تابع یک docstring (کار، ورودی/خروجی، اثرِ جانبی) دارد. اگر کدی را عوض کردید، docstringِ همان تابع را هم به‌روز کنید. بررسیِ اینکه یک تغییرِ مستندسازی «فقط کامنت» بوده: `python tools/check_comments_only.py`.

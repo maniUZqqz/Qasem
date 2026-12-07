@@ -91,6 +91,10 @@ flock -w 3600 /root/nm-heavy.lock ../venv/bin/python -X utf8 manage.py test apps
 - نمایِ فهرست/جزئیاتِ کار ⇒ `views.py` + `urls.py` + `serializers.py`.
 - گزارشِ عیب‌یابی ⇒ `management/commands/doctor.py`.
 
+## صفِ تولید (۱۲/۰۷)
+
+`queue_overview.overview`: هر کار یک‌بار شمرده می‌شود؛ کارِ شخصیتِ برند با `compute_uid` (نه `job_uid`) به `ComputeJob`ِ همراهش وصل است؛ برچسبِ نوعِ هر کار فارسی است (`compute.queue.kind_label`).
+
 ## نکته‌های ایمنی
 
 - هر فایلِ پایتون با یک docstring/کامنتِ سرفایل شروع می‌شود و هر کلاس/تابع توضیحِ خودش را دارد؛ پیش از تغییر همان‌ها را بخوانید و پس از تغییرِ رفتار، توضیح را هم درست کنید.

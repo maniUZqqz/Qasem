@@ -574,15 +574,21 @@ def lookbook(spec: dict, c: Ctx) -> dict:
     area_b = H - m - 10 * u
     gap = 4 * u
     ah = area_b - y0
+
+    def tile(i: int, x: float, y: float, w: float, h: float) -> None:
+        """قابِ تصویرِ i: زمینهٔ سفید + عکسِ «contain» (کالا هرگز بریده یا بزرگ‌نمایی‌شده و دانه‌دانه نمی‌شود؛ ۱۲/۰۷)."""
+        els.append(scene.rect(f"img{i}-bg", x, y, w, h, "#ffffff", radius=3 * u, role="decor"))
+        els.append(scene.image(f"img{i}", x, y, w, h, refs[i], fit="contain", radius=3 * u, role="image"))
+
     if len(refs) == 2:
         h1 = (ah - gap) / 2
         for i in range(2):
             yy = y0 + i * (h1 + gap)
-            els.append(scene.image(f"img{i}", m, yy, c.cw, h1, refs[i], radius=3 * u, role="image"))
+            tile(i, m, yy, c.cw, h1)
             cap(i, m, yy, c.cw, h1)
     else:
         big_h = ah * 0.56
-        els.append(scene.image("img0", m, y0, c.cw, big_h, refs[0], radius=3 * u, role="image"))
+        tile(0, m, y0, c.cw, big_h)
         cap(0, m, y0, c.cw, big_h)
         rest = refs[1:]
         n = len(rest)
@@ -590,7 +596,7 @@ def lookbook(spec: dict, c: Ctx) -> dict:
         sh = ah - big_h - gap
         for i, r in enumerate(rest):
             x = W - m - sw - i * (sw + gap)
-            els.append(scene.image(f"img{i + 1}", x, y0 + big_h + gap, sw, sh, r, radius=3 * u, role="image"))
+            tile(i + 1, x, y0 + big_h + gap, sw, sh)
             cap(i + 1, x, y0 + big_h + gap, sw, sh)
     _footer(c, els)
     return {"bg": pal["bg"], "elements": els}
@@ -653,6 +659,7 @@ def size_table(spec: dict, c: Ctx) -> dict:
     """«جدولِ سایز و کد» یک خانوادهٔ محصول: سه ستون (سایز، مشخصات، کدِ کالا) از دادهٔ ثبت‌شدهٔ محصول؛ کدها رقمِ لاتین و چپ‌به‌راست (قابلِ کپی/جست‌وجو).
 
     ورودی: spec (``product``، ``start``، ``count``)، c؛ خروجی: dict. بدونِ جدولِ ثبت‌شده، صفحه فقط عنوان و یادداشتِ «جدولِ کامل با استعلام» دارد (و در ``empty_pages`` می‌آید).
+    ستونِ «کد» به اندازهٔ بلندترین کدِ جدول پهن می‌شود (تا ۸۶u)؛ کدِ باز هم بلندتر (۳۰+ نویسه) روی دو خط و بعد از «-» می‌شکند — هرگز «…» نمی‌شود (۱۲/۰۷).
     فراخوانی می‌کند: _heading, _footer, products.size_table.
     """
     pal, u = c.pal, c.u
@@ -664,7 +671,8 @@ def size_table(spec: dict, c: Ctx) -> dict:
     title = spec.get("title") or (p.get("name") or "جدولِ سایز و کد")
     y = _heading(c, els, title, kicker=spec.get("kicker") or ("جدولِ سایز و کد" + (f" — {p['category']}" if p.get("category") else "")))
     hh = 8.5 * u
-    code_w = 62 * u
+    longest = max((typeset.measure(r["code"], c.bf, 600, 3.5 * u, rtl=False) for r in tb["rows"]), default=0.0)
+    code_w = min(86 * u, max(62 * u, longest + 8 * u))                  # ستونِ کد به اندازهٔ بلندترین کد؛ بیش از ۸۶u ⇒ روی دو خط می‌شکند
     size_w = 26 * u
     spec_w = c.cw - code_w - size_w
     xr = c.W - c.m                                                       # ستونِ «سایز» سمتِ راست، «کد» سمتِ چپ
@@ -680,9 +688,9 @@ def size_table(spec: dict, c: Ctx) -> dict:
         els.append(scene.rect(f"r{i}", c.m, ry, c.cw, rh, pal["surface"] if i % 2 == 0 else pal["light"]))
         els.append(scene.text(f"r{i}-size", xr - size_w, ry, size_w - 3 * u, rh, r["size"], font=c.bf, weight=700, size=3.9 * u, color=pal["text"], valign="middle", align="right", max_lines=1, shrink=0.3))
         els.append(scene.text(f"r{i}-spec", xr - size_w - spec_w, ry, spec_w - 3 * u, rh, r["spec"], font=c.bf, weight=400, size=3.7 * u, color=pal["text"], valign="middle", align="right",
-                              max_lines=1, shrink=0.35))
+                              lh=1.15, max_lines=2, shrink=0.35))
         els.append(scene.text(f"r{i}-code", c.m + 3 * u, ry, code_w - 3 * u, rh, r["code"], font=c.bf, weight=600, size=3.5 * u, color=pal["primary"], valign="middle", align="left", dir="ltr",
-                              max_lines=1, shrink=0.35))
+                              lh=1.15, max_lines=2, shrink=0.35))
     if rows:
         els.append(scene.line("tfoot", c.m, y + len(rows) * rh, c.W - c.m, y + len(rows) * rh, pal["primary"], 0.5 * u))
     if tb.get("note") and (start + len(rows) >= len(tb["rows"])):

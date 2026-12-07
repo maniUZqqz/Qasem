@@ -83,7 +83,7 @@ class PlanView(APIView):
         """action: create | run | restart | refresh. ‏create/restart فقط ساختار؛ run می‌سازد (در پس‌زمینه)."""
         store = _store(request, store_id, write=True)
         action = str(request.data.get("action") or "create")
-        if action not in ("create", "run", "restart", "refresh", "create_run", "shift", "merge"):
+        if action not in ("create", "run", "restart", "refresh", "create_run", "shift", "merge", "next_cycle"):
             return _err("عملیاتِ نامعتبر است.")
         start = None
         raw = request.data.get("start_date")
@@ -108,6 +108,15 @@ class PlanView(APIView):
             except shift_mod.ShiftError as exc:
                 return _err(str(exc))
             plan.refresh_from_db()
+            return Response({"plan": runner.plan_public(plan), "info": info, "started": ""}, status=status.HTTP_200_OK)
+        if action == "next_cycle":
+            # «دورِ بعد»: برنامهٔ فعلی بایگانی و یک برنامهٔ دوهفته‌ایِ تازه ساخته می‌شود؛ کارهای پذیرفته‌شده فقط مرجع‌اند (تاریخ‌زدنِ دوبارهٔ برنامهٔ قدیمی نه)
+            if plan is None:
+                return _err("هنوز برنامه‌ای ساخته نشده؛ اول «ساختنِ برنامه» را بزنید.", 404)
+            try:
+                plan, info = planner.start_next_cycle(store, request.user, start=start, key=key)
+            except shift_mod.ShiftError as exc:
+                return _err(str(exc))
             return Response({"plan": runner.plan_public(plan), "info": info, "started": ""}, status=status.HTTP_200_OK)
         if action == "merge":
             # دو برنامهٔ هم‌زمان با کارِ هم‌نوع در یک روز: برنامهٔ «خط‌ها» پس از برنامهٔ عمومی شروع شود (فقط تقویم)

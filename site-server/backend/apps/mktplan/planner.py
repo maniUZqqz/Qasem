@@ -164,6 +164,100 @@ def slot_items(f: dict, start: dt.date) -> list[dict[str, Any]]:
     return out
 
 
+def _adopted_summary(plan: MarketingPlan) -> list[dict]:
+    """کارهای «پذیرفته‌شده»ٔ یک برنامه (متنِ کارِ کمپینِ دورِ قبل که به برنامه وصل شد، یا کارِ تصمیم‌گرفته) به‌شکلِ مرجع: [{key، kind، title، date، decision}]."""
+    out = []
+    for it in plan.items.order_by("day", "order", "id"):
+        meta = it.meta or {}
+        if it.decision or meta.get("adopted") or any(r.get("type") == "campaign_task" for r in (it.refs or [])):
+            out.append({"key": it.key, "kind": it.kind, "title": it.title[:160], "date": meta.get("date", ""), "decision": it.decision})
+    return out
+
+
+def _original_start(plan: MarketingPlan) -> dt.date | None:
+    """تاریخِ اصلیِ شروعِ برنامه‌ای که تاریخ‌زده شده ولی دورِ اصلی‌اش تمام است؛ وگرنه None. ورودی: plan؛ خروجی: date|None.
+
+    از اولین «from» در ``summary.shifts`` (تاریخچهٔ ``shift.shift_plan``) خوانده می‌شود؛ فقط وقتی دورِ اصلی (شروع + روزها) تا امروز گذشته باشد."""
+    shifts = list((plan.summary or {}).get("shifts") or [])
+    if not shifts:
+        return None
+    try:
+        orig = dt.date.fromisoformat(str(shifts[0].get("from"))[:10])
+    except ValueError:
+        return None
+    if orig < plan.start_date and orig + dt.timedelta(days=max(1, plan.days)) <= clock.today_tehran():
+        return orig
+    return None
+
+
+def preview_next_start(plan: MarketingPlan) -> dt.date:
+    """شروعِ دورِ بعد همان‌طور که ``start_next_cycle`` (بدونِ ``start``) حساب می‌کند، بی‌نوشتن: اگر برنامه به‌اشتباه تاریخ‌زده بوده، از تاریخِ اصلی حساب می‌شود.
+
+    ورودی: plan؛ خروجی: date (هیچ‌وقت گذشته نیست)."""
+    from . import shift as shift_mod
+
+    orig = _original_start(plan)
+    if orig is None:
+        return shift_mod.suggested_next_start(plan)
+    ghost = MarketingPlan(store=plan.store, key=plan.key, name=plan.name, start_date=orig, days=plan.days)
+    return shift_mod.suggested_next_start(ghost)
+
+
+@transaction.atomic
+def start_next_cycle(store, user=None, *, start: dt.date | None = None, key: str = "starter") -> tuple[MarketingPlan, dict]:
+    """«دورِ بعد» = یک برنامهٔ دوهفته‌ایِ **تازه** که به روشِ همیشگیِ NM ساخته می‌شود، نه تاریخ‌زدنِ دوبارهٔ برنامهٔ قدیمی.
+
+    چرا (۱۲/۰۷): ``mktplan_shift --next`` فقط تاریخِ برنامهٔ تمام‌شدهٔ چغر را به فردا می‌برد و همان ۱۲ کارِ پذیرفته‌شده دوباره زمان‌بندی می‌شد؛ اگر مالک پیش‌تر پست کرده بود
+    محتوا تکرار می‌شد. حالا: برنامهٔ فعلی با کلیدِ ``<key>-<n>`` بایگانی می‌شود (کارها و تصمیم‌ها همان‌طور می‌مانند، ``autorun`` خاموش)، برنامهٔ تازه با ``ensure_plan`` می‌آید و کارهای
+    پذیرفته‌شدهٔ دورِ قبل فقط «مرجع» می‌شوند (``plan.summary.previous_cycle`` و ``meta.previous_refs`` + خطِ «مرجعِ دورِ قبل» در شرحِ کارِ هم‌نوع)؛ کارِ کمپینی که دورِ قبل پذیرفته شد دوباره
+    پذیرفته نمی‌شود (``producers._candidate_tasks``). شروع: ``start`` یا فردا/بعد از روزِ آخرِ برنامه (``shift.suggested_next_start``).
+    اگر برنامهٔ فعلی پیش‌تر تاریخ‌زده شده و دورِ اصلی‌اش تمام است (مثلاً چغر: ۱۱/۱۹ تا ۱۲/۰۲ که به ۱۲/۰۷ رفته بود)، پیش از بایگانی به تاریخِ اصلی برمی‌گردد تا کارِ کمپینِ پذیرفته‌شده
+    دوباره موعدِ آینده نداشته باشد.
+
+    ورودی: store، user، start، key. خروجی: (برنامهٔ تازه، {created، added، cycle، previous_plan، adopted، start}). برنامه‌ای که هنوز نبود ⇒ همان ``ensure_plan``.
+    """
+    from . import shift as shift_mod
+
+    old = MarketingPlan.objects.select_for_update().filter(store=store, key=key).first()
+    if old is None:
+        plan, info = ensure_plan(store, user, start=start, key=key)
+        return plan, {**info, "cycle": 1, "previous_plan": None, "adopted": 0, "start": plan.start_date.isoformat()}
+    restored = ""
+    orig = _original_start(old)
+    if orig is not None:                        # برنامه‌ای که پیش‌تر تاریخ‌زده شده (مثلاً به‌خاطرِ همین اشتباه) پیش از بایگانی به تاریخِ اصلیِ دورِ تمام‌شده برمی‌گردد
+        shift_mod.shift_plan(old, orig, allow_past=True)
+        old.refresh_from_db()
+        restored = orig.isoformat()
+    next_start = start or shift_mod.suggested_next_start(old)
+    shift_mod.validate_start(next_start)
+    n = 1 + MarketingPlan.objects.filter(store=store, key__startswith=f"{key}-").count()
+    adopted = _adopted_summary(old)
+    f = facts_mod.store_facts(store)
+    brand = f.get("brand") or f["name"] or "فروشگاه"
+    old.key = f"{key}-{n}"[:40]
+    old.name = f"{old.name} — دورِ {n} (بایگانی‌شده)"[:200]
+    old.autorun = False
+    old.summary = {**(old.summary or {}), "archived": True, "cycle": n, "archived_at": clock.today_tehran().isoformat()}
+    old.save()
+    plan, info = ensure_plan(store, user, start=next_start, key=key)
+    plan.name = f"برنامهٔ بازاریابیِ {brand} — دورِ {n + 1}"[:200]
+    plan.summary = {**(plan.summary or {}), "cycle": n + 1,
+                    "previous_cycle": {"plan_id": old.pk, "key": old.key, "start": old.start_date.isoformat(), "adopted": adopted}}
+    plan.save()
+    by_kind: dict[str, list[dict]] = {}
+    for a in adopted:
+        by_kind.setdefault(a["kind"], []).append(a)
+    for it in plan.items.all():
+        prev = by_kind.get(it.kind)
+        if not prev:
+            continue
+        refs_prev = [{"key": a["key"], "title": a["title"], "plan_id": old.pk} for a in prev[:3]]
+        it.meta = {**(it.meta or {}), "previous_refs": refs_prev}
+        it.brief = (it.brief + "\n" if it.brief else "") + "مرجعِ دورِ قبل (تکرار نشود): " + "؛ ".join(f"«{a['title']}»" for a in prev[:2])
+        it.save(update_fields=["meta", "brief", "updated_at"])
+    return plan, {**info, "cycle": n + 1, "previous_plan": old.pk, "adopted": len(adopted), "start": next_start.isoformat(), "restored_old_start": restored}
+
+
 def default_goal(f: dict) -> str:
     """مقدارِ پیش‌فرضِ «goal»
 

@@ -28,6 +28,7 @@ import {
   planAction,
   runItem,
   shiftPlan,
+  startNextCycle,
 } from "./api";
 import "./marketing.css";
 
@@ -384,6 +385,8 @@ export default function MarketingPlanPage() {
   const [shiftTo, setShiftTo] = useState<string>("");
   /** تاریخی که منتظرِ تأییدِ کاربر است (جابه‌جاییِ تقویم با یک کلیک اعمال نمی‌شود). */
   const [confirmShift, setConfirmShift] = useState<string | null>(null);
+  /** «دورِ بعد» منتظرِ تأیید (برنامهٔ فعلی بایگانی و برنامهٔ تازه ساخته می‌شود). */
+  const [confirmNext, setConfirmNext] = useState(false);
   const alive = useRef(true);
 
   /**
@@ -458,6 +461,25 @@ export default function MarketingPlanPage() {
       const r = await shiftPlan(id, start, planKey);
       setData({ plan: r.plan });
       setNotice(r.info.message ?? "تقویمِ برنامه جابه‌جا شد.");
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /**
+   * تابع «doNextCycle»: «دورِ بعد» — برنامهٔ فعلی بایگانی و یک برنامهٔ دوهفته‌ایِ تازه (با کارهای پذیرفته‌شده به‌عنوان مرجع) ساخته می‌شود.
+   * اثر جانبی: فراخوانی POST با action=next_cycle؛ تغییر state: setBusy، setError، setData، setNotice.
+   */
+  const doNextCycle = async () => {
+    setConfirmNext(false);
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await startNextCycle(id, planKey);
+      setData({ plan: r.plan });
+      setNotice(`دورِ ${r.info.cycle ?? ""} ساخته شد؛ برنامهٔ قبلی بایگانی شد و ${r.info.adopted ?? 0} کارِ پذیرفته‌شده فقط مرجع است. «اجرا» را بزنید تا محتوای تازه ساخته شود.`);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -598,7 +620,25 @@ export default function MarketingPlanPage() {
             <Counters plan={plan} />
             {plan.ended && (
               <Alert tone="warn" title="تاریخِ این برنامه گذشته است">
-                روزِ آخرِ برنامه تمام شده و همهٔ «زمانِ پیشنهادیِ انتشار»ها کهنه‌اند. با «جابه‌جاییِ تاریخ» همین برنامه (با همان متن‌ها و ساخته‌ها) از تاریخِ تازه‌ای شروع می‌شود.
+                روزِ آخرِ برنامه تمام شده و همهٔ «زمانِ پیشنهادیِ انتشار»ها کهنه‌اند. برای دورِ بعد «ساختنِ دورِ بعد» برنامهٔ دوهفته‌ایِ تازه می‌سازد و کارهای پذیرفته‌شدهٔ این دور را فقط مرجع می‌گذارد (دوباره زمان‌بندی نمی‌شوند)؛ «جابه‌جاییِ تاریخ» همین برنامه را با همان متن‌ها از تاریخِ تازه‌ای شروع می‌کند.
+                <div className="mp-actions" data-testid="plan-next-cycle">
+                  <Button size="sm" variant="primary" disabled={busy} onClick={() => setConfirmNext(true)}>
+                    <Icon name="clock" size={14} /> ساختنِ دورِ بعد (برنامهٔ تازهٔ دو هفته‌ای)
+                  </Button>
+                </div>
+              </Alert>
+            )}
+            {confirmNext && (
+              <Alert tone="warn" title="دورِ بعد ساخته شود؟">
+                برنامهٔ فعلی با همهٔ کارها و تصمیم‌هایش بایگانی می‌شود و یک برنامهٔ تازهٔ دو هفته‌ای از «{jalaliText(plan.suggested_start)}» می‌آید؛ کارهای پذیرفته‌شدهٔ این دور فقط مرجعِ تکرارنکردن‌اند. چیزی منتشر یا فرستاده نمی‌شود.
+                <div className="mp-actions" data-testid="plan-next-cycle-confirm">
+                  <Button size="sm" variant="primary" disabled={busy} onClick={() => void doNextCycle()}>
+                    بله، دورِ بعد را بساز
+                  </Button>
+                  <Button size="sm" variant="secondary" disabled={busy} onClick={() => setConfirmNext(false)}>
+                    انصراف
+                  </Button>
+                </div>
               </Alert>
             )}
             <div className="mp-actions" data-testid="plan-shift">

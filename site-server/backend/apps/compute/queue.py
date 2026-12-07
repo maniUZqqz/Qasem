@@ -50,13 +50,20 @@ KIND_LABELS = {
     "ig.scrape": "خواندنِ اینستاگرام (ترندها)", "ig.health": "بررسیِ آباگرام روی سرور",
     "crawl21.run": "خزشِ 21st.dev با مرورگرِ بی‌سر (سایت‌ساز)",
     "crawl.run": "مشتری‌یاب: خواندنِ سایت‌ها", "crawl.render": "مشتری‌یاب: رندرِ سایتِ جاوااسکریپتی", "crawl.selftest": "مشتری‌یاب: آزمونِ خودکار",
+    "brandchar.render": "تصویرِ شخصیتِ برند", "edit.slides_mp4": "ویدیو از ارائه", "up3d.render": "ویدیوی سه‌بعدی",
+    "selftest.ffmpeg": "آزمونِ خودکار: تدوینِ ویدیو", "selftest.gpu": "آزمونِ خودکار: کارتِ گرافیک",
+    "voice.pron_asr": "تلفظ: شنیدنِ نمونه", "voice.pron_eval": "تلفظ: سنجشِ نمونه", "asr.transcribe": "تبدیلِ گفتار به متن",
+    "music.wav": "موسیقیِ زمینه", "sfx.wav": "صدای محیط و افکت",
     PARK_KIND: "کارِ منتظرِ سرورِ پردازش",
 }
 KIND_LABEL_PREFIX = {
     "comfy": "تولیدِ تصویر یا ویدیو", "photo": "ویرایشِ عکس", "video": "تدوینِ ویدیو", "voice": "کارِ صدا",
     "ollama": "هوشِ مصنوعی (متن)", "edit": "ویرایشگرِ ویدیو", "node": "کارِ سرورِ پردازش", "up3d": "ویدیوی سه‌بعدی",
-    "ig": "اینستاگرام", "crawl": "مشتری‌یاب",
+    "ig": "اینستاگرام", "crawl": "مشتری‌یاب", "brandchar": "تصویرِ شخصیتِ برند", "motion": "ویدیوی موشن", "multiangle": "چندزاویه",
+    "selftest": "آزمونِ خودکار", "asr": "تبدیلِ گفتار به متن", "music": "موسیقیِ زمینه", "sfx": "صدای محیط و افکت", "wait": "کارِ منتظرِ سرورِ پردازش",
 }
+#: برچسبِ آخرینِ راه: نوعِ ناشناخته هم هرگز به‌صورتِ انگلیسیِ خام در رابطِ فارسی نمی‌آید
+KIND_LABEL_DEFAULT = "کارِ سرورِ پردازش"
 
 #: کارهایی که تلاشِ دوبارهٔ آن‌ها از پنل بی‌خطر است (خروجی‌شان را فقط همین صف می‌بیند)
 RETRYABLE_PREFIXES = ("node.", "ollama.pull", "echo")
@@ -72,7 +79,7 @@ def kind_label(kind: str) -> str:
     """
     if kind in KIND_LABELS:
         return KIND_LABELS[kind]
-    return KIND_LABEL_PREFIX.get((kind or "").split(".", 1)[0], kind or "—")
+    return KIND_LABEL_PREFIX.get((kind or "").split(".", 1)[0], KIND_LABEL_DEFAULT)
 
 
 _FA = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")

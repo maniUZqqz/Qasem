@@ -48,6 +48,30 @@ def _clip(text: str, n: int) -> str:
     return cut + "…"
 
 
+_QA_SPLIT = re.compile(r"\s*—\s*پاسخ\s*:\s*")
+
+
+def _story_beat(text: str, n: int = 110) -> str:
+    """یک بندِ استوری (کوتاه، **بی‌«…»**): جملهٔ کامل یا «پرسش — پاسخِ کوتاه» که در ``n`` نویسه جا شود؛ وگرنه فقط پرسش (پاسخ در کپشن می‌آید).
+
+    چرا (۱۲/۰۷): ``_clip`` پاسخ را وسطِ جمله می‌برید («… یک کدِ پیامکی می‌آید و…»). ورودی: text (بی‌برچسبِ «فریم n:»)، n؛ خروجی: str."""
+    t = " ".join(str(text or "").split())
+    if len(t) <= n:
+        return t
+    qa = _QA_SPLIT.search(t)
+    if qa:
+        q, a = t[:qa.start()], t[qa.end():]
+        first = re.split(r"(?<=[.؟!])\s", a.strip(), maxsplit=1)[0]
+        cand = f"{q} — پاسخ: {first}"
+        return cand if len(cand) <= n + 20 and first else q.strip()
+    first = re.split(r"(?<=[.؟!])\s", t, maxsplit=1)[0]
+    if len(first) <= n + 20:
+        return first
+    head = t[:n]
+    k = max(head.rfind("،"), head.rfind("؛"), head.rfind(":"))
+    return (head[:k] if k >= 25 else head.rsplit(" ", 1)[0]).rstrip(" ،؛:-—") + "."
+
+
 def _subject_row(f, pillar: str = "", variant: int = 0) -> dict | None:
     """موضوعِ محصولیِ این زاویه وقتی فروشگاه چند خطِ محصول دارد (``facts.subjects``): هر زاویه (و هر ``variant`` از همان زاویه) روی یک خط می‌چرخد.
 
@@ -410,7 +434,7 @@ def content_draft(kind: str, pillar: str, f: dict, variant: int = 0) -> str:
         lines.append(f"  اسلاید {len(beats) + 2} (پایان): {cta}")
     elif kind == "story":
         # استوری کوتاه است: دست‌بالا دو نکتهٔ فشرده + برچسبِ نظرسنجی/سؤال؛ نه کپیِ همهٔ اسلایدهای کاروسل
-        short = [_clip(re.sub(r"^فریم [۰-۹0-9]+ ?: ?", "", b), 90) for b in beats if not b.startswith("فریم")][:2] or [_clip(re.sub(r"^فریم [۰-۹0-9]+ ?: ?", "", b), 90) for b in beats[:2]]
+        short = [_story_beat(re.sub(r"^فریم [۰-۹0-9]+ ?: ?", "", b)) for b in beats if not b.startswith("فریم")][:2] or [_story_beat(re.sub(r"^فریم [۰-۹0-9]+ ?: ?", "", b)) for b in beats[:2]]
         lines = ["نوع: استوری (۹:۱۶)", f"فریم ۱ (قلاب): {hook}"] + (["  برچسبِ نظرسنجی روی فریم ۱: بله | نه"] if pillar in _STORY_Q else []) + [""]
         lines += [f"  فریم {i + 1}) {b}" for i, b in enumerate(short, 1)]
         lines.append(f"  فریمِ آخر: {cta if 'برچسبِ لینک' in cta else 'برچسبِ لینک — ' + cta}")
@@ -483,9 +507,10 @@ def _spoken_beats(pillar: str, f: dict, variant: int = 0) -> list[str]:
         out.append(f"برای چه کسی؟ {aud}")
         return out                                                         # راهِ شروع را فراخوانِ پایانی می‌گوید (``spoken_cta``)؛ دوبار گفته نمی‌شود
     if pillar == "offer":
-        return [f"برای چه کسی؟ {aud}"]
+        return ([f"{n} یعنی {one.rstrip('.')}."] if one else []) + [f"برای چه کسی؟ {aud}"]                # ریلزِ «دعوت به شروع» فقط یک جمله نداشته باشد (۱۲/۰۷)
     if pillar == "process":
-        return [f"همان کار با {p}"]
+        steps = [str(s.get("title")) for s in (f.get("steps") or [])[:3] if s.get("title")]
+        return ([f"مسیرِ کوتاه: {' ← '.join(steps)}"] if len(steps) >= 2 else []) + [f"همان کار با {p}"]
     if pillar == "how" and f.get("steps"):
         return [f"{s.get('title')}: {slots_mod._short(s.get('text'), 90)}" if s.get("text") and s.get("text") != s.get("title") else str(s.get("title"))
                 for s in (f.get("steps") or [])[:3]]
@@ -601,7 +626,10 @@ def email_draft(f: dict, pillar: str, variant: int = 0) -> str:
     hook, beats, cta = _pillar_lines(pillar, f, variant)
     subject = hook[:70]
     one = _one_liner(f) or "[یک جمله دربارهٔ کارتان]"
-    body = ["سلام،", "", one if one.startswith(n) else f"{n}: {one}", ""]
+    # جملهٔ معرفی اگر همان در یکی از بندها («X چیست؟ …») آمده باشد، دوبار نوشته نمی‌شود (۱۲/۰۷: ایمیلِ چغر و اباوان جملهٔ اول را دو بار داشت)
+    said = any(one.rstrip(".") in b for b in beats)
+    intro = f"معرفیِ کوتاهِ {n}:" if said else (one if one.startswith(n) else f"{n}: {one}")
+    body = ["سلام،", "", intro, ""]
     asked: set[str] = set()
     for b in beats:                                                    # دو نکته با یک پرسش («چطور شروع کنم؟» دوبار) تکرار است
         q = b.split("؟")[0].strip() if "؟" in b else b

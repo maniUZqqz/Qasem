@@ -12,6 +12,8 @@ from xml.sax.saxutils import escape
 
 from PIL import Image
 
+from apps.common import bidi
+
 from . import colors, fonts, images, render_png, typeset
 
 NS = ('xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
@@ -308,7 +310,7 @@ def _text(sb: SlideBuilder, e: dict, page_ids: dict) -> None:
         paras.append(
             f'<a:p><a:pPr algn="{algn}" rtl="{1 if rtl else 0}"><a:lnSpc><a:spcPct val="{spc}"/></a:lnSpc><a:spcBef><a:spcPts val="0"/></a:spcBef></a:pPr>'
             f'<a:r><a:rPr lang="{lang}" sz="{sz}"{bold}{extra} dirty="0">{fill}<a:latin typeface="{fam}"/><a:cs typeface="{fam}"/>{h.replace("a:hlinkClick", "a:hlinkClick") if h else ""}</a:rPr>'
-            f'<a:t>{_x(para)}</a:t></a:r></a:p>')
+            f'<a:t>{_x(bidi.isolate_ltr(para, "lrm") if rtl else para)}</a:t></a:r></a:p>')   # کد/عددِ لاتین چپ‌به‌راست (LRM؛ Office جداساز را نمی‌شناسد)
     anchor = {"top": "t", "middle": "ctr", "bottom": "b"}.get(e.get("valign", "top"), "t")
     box = {**e, "w": e["w"] * 1.005, "h": e["h"] if e["h"] > 0 else lay["h"]}
     if "align" in e and (e["align"] == "right" or (e["align"] == "auto" and lay["lines"] and lay["lines"][0]["rtl"])):

@@ -348,20 +348,30 @@ def refresh_group_sentence(store: Store, *, dry_run: bool = False) -> bool:
     چرا (۱۲/۰۶): توضیحِ ABAone هنگامِ ورود ساخته شده و گروهِ «آبپاش» (۵ خانواده، ۶ کالا) را نداشت، در حالی که سایت و دانشِ برند ۱۲ گروه می‌گفتند و ارائه ۱۹۲ خانواده؛ جمعِ
     توضیح ۱۸۷ می‌شد. فقط وقتی این جمله در توضیح هست، فقط خودِ جمله عوض می‌شود (بقیهٔ متنِ مالک دست‌نخورده)؛ بدونِ snapshot یا بدونِ گروهِ دارای آمار ⇒ بی‌اثر. بی‌اثرِ تکرارپذیر."""
     snap = _snapshot_of(store)
-    desc = str(store.description or "")
-    m = _GROUP_SENTENCE.search(desc)
-    if not snap or m is None:
+    if not snap:
         return False
     groups = branding.group_lines(snap)
     if not groups:
         return False
     new = "گروه‌های کالا در سایت: " + "؛ ".join(groups) + "."
-    if m.group(0) == new:
-        return False
-    if not dry_run:
-        store.description = desc[:m.start()] + new + desc[m.end():]
-        store.save(update_fields=["description", "updated_at"])
-    return True
+    changed = False
+    desc = str(store.description or "")
+    m = _GROUP_SENTENCE.search(desc)
+    if m is not None and m.group(0) != new:
+        changed = True
+        if not dry_run:
+            store.description = desc[:m.start()] + new + desc[m.end():]
+            store.save(update_fields=["description", "updated_at"])
+    # «۱) خلاصه: …» در «قوانین کسب‌وکار» (دانشِ برند) نسخهٔ جدایی از توضیح است و همان جمله را دارد؛ با توضیح یکی شود (۱۲/۰۷: ۱۱ گروه بدونِ «آبپاش» می‌ماند، بخشِ ۳ همان متن ۱۲ گروه)
+    prof = getattr(store, "profile", None)
+    rules = str(getattr(prof, "business_rules", "") or "")
+    rm = _GROUP_SENTENCE.search(rules)
+    if prof is not None and rm is not None and rm.group(0) != new:
+        changed = True
+        if not dry_run:
+            prof.business_rules = rules[:rm.start()] + new + rules[rm.end():]
+            prof.save()
+    return changed
 
 
 def load_brief(path: str | Path | None) -> dict:

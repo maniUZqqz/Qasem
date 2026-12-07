@@ -82,6 +82,10 @@ cd backend && ../venv/bin/python -X utf8 manage.py test apps.ideabank --noinput
 - **دسته/کانال/قالب** ⇐ catalog.py
 - **مسیرِ هوش مصنوعی** ⇐ ai.py
 
+## کلیشهٔ بی‌ربطِ حوزه (۱۲/۰۷)
+
+جملهٔ «بدونِ ادعای علمی یا پزشکی» فقط برای حوزهٔ سلامت/ورزش/تغذیه/زیبایی می‌ماند. تنها نقطهٔ قاعده ⇐ `fill.strip_irrelevant` / `fill.clean_idea`؛ هر راهِ ساختنِ ایده از آن می‌گذرد (`formulas.rule_ideas`، `bank.create_idea`، `bank.update_idea` ⇒ هوش مصنوعی و کاربر و کپی). ایده‌های قدیمی: `manage.py ideabank_clean [--store N] [--dry-run]`.
+
 ## قراردادِ مستندسازی
 
 هر فایل یک docstring ماژول (کارِ فایل، اجزای اصلی، چه کسی آن را صدا می‌زند) و هر کلاس/تابع یک docstring (کار، ورودی/خروجی، اثرِ جانبی) دارد. اگر کدی را عوض کردید، docstringِ همان تابع را هم به‌روز کنید. بررسیِ اینکه یک تغییرِ مستندسازی «فقط کامنت» بوده: `python tools/check_comments_only.py`.

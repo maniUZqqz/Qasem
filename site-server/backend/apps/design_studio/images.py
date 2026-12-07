@@ -119,6 +119,17 @@ class ImageSource:
         except Exception:  # noqa: BLE001
             return None
 
+    def quality(self, ref: str) -> dict | None:
+        """کیفیتِ عکس برای انتخابِ لوک‌بوک: {w، h، fill_w، fill_h، density} (اندازهٔ واقعیِ فایل و پُری‌ِ کادر)؛ فایلِ نبود ⇒ None.
+
+        ورودی: ref؛ خروجی: dict | None. فراخوانی می‌کند: size, open, content_metrics.
+        """
+        size = self.size(ref)
+        im = self.open(ref, 96) if size else None
+        if size is None or im is None:
+            return None
+        return {"w": size[0], "h": size[1], **content_metrics(im)}
+
     def fingerprint(self, ref: str) -> str:
         """اثرانگشتِ ریزِ تصویر (برای تشخیصِ عکس‌های هم‌محتوا)."""
         im = self.open(ref, 64)
@@ -126,6 +137,32 @@ class ImageSource:
             return ""
         g = im.convert("L").resize((8, 8), Image.BILINEAR)
         return hashlib.md5(g.tobytes()).hexdigest()[:12]
+
+
+def content_metrics(im: Image.Image) -> dict:
+    """چقدرِ کادرِ عکس را «خودِ کالا» پر کرده است؟ ورودی: تصویرِ Pillow؛ خروجی: {fill_w، fill_h، density} (۰..۱).
+
+    روی نسخهٔ ریزِ ۶۴ پیکسلی: پس‌زمینه = رنگِ میانهٔ لبه‌ها (یا شفافیت)، «محتوا» = پیکسلی که از آن دست‌کم ۳۰ درجه فرق دارد؛ fill_w/fill_h = نسبتِ پهنا/بلندیِ
+    کادرِ دربرگیرندهٔ محتوا به کلِ عکس؛ density = سهمِ پیکسل‌های محتوا از کلِ عکس (نمای انفجاریِ سه‌تکه‌ای ≈ ۰٫۱۹ ولی کالای یک‌تکه ≥ ۰٫۳). لولهٔ باریکی که وسطِ عکسِ سفید است
+    fill_h ≈ ۰٫۲ می‌گیرد (برای لوک‌بوک «بالای خالیِ بزرگ» می‌سازد)."""
+    t = im.copy()
+    t.thumbnail((64, 64))
+    rgba = t.convert("RGBA")
+    w, h = rgba.size
+    px = list(rgba.getdata())
+    edge = [px[x] for x in range(w)] + [px[(h - 1) * w + x] for x in range(w)] + [px[y * w] for y in range(h)] + [px[y * w + w - 1] for y in range(h)]
+    edge_rgb = sorted(p[:3] for p in edge if p[3] > 20)
+    bg = edge_rgb[len(edge_rgb) // 2] if edge_rgb else (255, 255, 255)
+    xs, ys = [], []
+    for i, p in enumerate(px):
+        if p[3] <= 20:
+            continue
+        if max(abs(p[0] - bg[0]), abs(p[1] - bg[1]), abs(p[2] - bg[2])) >= 30:
+            xs.append(i % w)
+            ys.append(i // w)
+    if not xs:
+        return {"fill_w": 0.0, "fill_h": 0.0, "density": 0.0}
+    return {"fill_w": round((max(xs) - min(xs) + 1) / w, 3), "fill_h": round((max(ys) - min(ys) + 1) / h, 3), "density": round(len(xs) / (w * h), 3)}
 
 
 def _has_alpha(im: Image.Image) -> bool:

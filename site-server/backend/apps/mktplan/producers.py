@@ -224,6 +224,18 @@ def _task_ref(ctx: Ctx, task) -> dict:
     return refs.make("campaign_task", task.pk, task.title, ctx.url("campaigns"))
 
 
+def _prior_cycle_task_ids(ctx: Ctx) -> set[str]:
+    """شناسهٔ کارهای کمپینی که یکی از دورهای بایگانی‌شدهٔ همین برنامه (``<key>-<n>``) پذیرفته است؛ دورِ تازه همان را دوباره نمی‌پذیرد (فقط مرجع می‌ماند).
+
+    ورودی: ctx؛ خروجی: set[str]. مدل‌ها ⇐ خواندن: PlanItem."""
+    out: set[str] = set()
+    for it in PlanItem.objects.filter(plan__store=ctx.store, plan__key__startswith=f"{ctx.plan.key}-").only("refs"):
+        for r in it.refs or []:
+            if r.get("type") == "campaign_task":
+                out.add(str(r.get("id")))
+    return out
+
+
 def _candidate_tasks(ctx: Ctx, item: PlanItem, prefixes: tuple[str, ...], *, skip_words: tuple[str, ...] = ()) -> list:
     """کارهای بوردِ کمپین را که با پیشوندهای prefixes برای این آیتم مناسب‌اند برمی‌گرداند.
 
@@ -233,7 +245,7 @@ def _candidate_tasks(ctx: Ctx, item: PlanItem, prefixes: tuple[str, ...], *, ski
     """
     from apps.campaigns.tasks_board import CampaignTask
 
-    linked = refs.linked_ids(ctx.plan, "campaign_task", exclude_item=item)
+    linked = refs.linked_ids(ctx.plan, "campaign_task", exclude_item=item) | _prior_cycle_task_ids(ctx)
     qs = (CampaignTask.objects.filter(store=ctx.store, kind=CampaignTask.Kind.CONTENT).exclude(state__in=(CampaignTask.State.DONE, CampaignTask.State.DROPPED))
           .select_related("campaign").order_by("campaign_id", "order", "id"))
     out = []
@@ -383,10 +395,12 @@ def p_ideas(ctx: Ctx, item: PlanItem):
     else:
         res = generator.generate_and_save(ctx.store, count=count, use_ai=bool(ok_ai), ctx=fill.context(ctx.store), topic=ctx.f.get("flagship", ""),
                                           facts=facts, variation=variation)
-    keys = [i.get("key") for i in res["ideas"] if i.get("key")]
+    # ایده‌ای که جای‌گیرِ فقط-مالک دارد («[پیشنهادِ واقعیِ شما]») در بانکِ ایده می‌ماند ولی در کارِ آمادهٔ برنامه نمی‌آید؛ این کار بدونِ دخالتِ مالک آماده است (۱۲/۰۷)
+    usable = [i for i in res["ideas"] if not slots_mod.has_open(" ".join(str((i.get("filled") or i).get(k) or "") for k in ("title", "logline", "hook", "shoot", "cta")))]
+    keys = [i.get("key") for i in usable if i.get("key")]
     for row in StoreIdea.objects.filter(store=ctx.store, key__in=keys):
         refs.add(item, refs.make("idea", row.pk, (row.data or {}).get("title", row.key), ctx.url("ideas")))
-    item.draft = "\n".join(f"• {(i.get('filled') or i).get('title', i.get('title', ''))}" for i in res["ideas"])
+    item.draft = "\n".join(f"• {(i.get('filled') or i).get('title', i.get('title', ''))}" for i in usable)
     item.ai_wait = res["via"] == "formula"
     item.message = res["message"][:280]
     if not keys:
@@ -819,6 +833,20 @@ def _script_for(ctx: Ctx, item: PlanItem) -> str:
     return drafts.reel_script(ctx.f, (item.meta or {}).get("pillar") or "intro")
 
 
+_KIND_PREFIX = re.compile(r"^(?:ریلزِ هوش مصنوعی|ریلز|کاروسل|استوری|پست)\s*:\s*")
+
+
+def _follow_companion_title(ctx: Ctx, item: PlanItem) -> None:
+    """عنوانِ کارِ «گوینده» همان موضوعِ ریلزِ همراهش را دارد، نه عنوانِ «زاویه»؛ عنوانِ ریلز عوض شد (مثلاً کارگردان آن را «۳ نکته» ساخت) عنوانِ گوینده هم عوض می‌شود.
+
+    چرا (۱۲/۰۷): کارِ گوینده‌ٔ «دعوت به شروع» متنِ ریلزِ «۳ نکته» را می‌خواند. فقط کارِ بی‌تصمیم؛ بی‌همراه یا بی‌عنوانِ همراه ⇒ بی‌اثر. ورودی: ctx, item؛ اثر: item.title."""
+    comp = ctx.sibling((item.meta or {}).get("for"))
+    if item.decision or comp is None or not (comp.title or "").strip():
+        return
+    base = (item.title or "").split(" — ")[0].strip() or "صدای گوینده (با لایهٔ تلفظ)"
+    item.title = f"{base} — {_KIND_PREFIX.sub('', comp.title).strip()}"[:240]
+
+
 def _voice_title(ctx: Ctx, item: PlanItem) -> str:
     """عنوانِ صدا از خودِ ریلزِ همراه (قلابش، وگرنه عنوانش)؛ پیش‌تر عنوانِ «زاویه» (مثلاً «دعوت به شروع») می‌آمد و صدا با ریلز جور درنمی‌آمد."""
     comp = ctx.sibling((item.meta or {}).get("for"))
@@ -912,6 +940,7 @@ def p_voiceover(ctx: Ctx, item: PlanItem):
     from services.audio import studio
 
     _drop_dead(item, "audio_asset")
+    _follow_companion_title(ctx, item)
     meta = dict(item.meta or {})
     auto = _script_for(ctx, item)
     # متنی که مالک خودش در کارت عوض کرده (با آخرین متنِ خودکار فرق دارد) همان می‌ماند؛ وگرنه هر اجرا متنِ درستِ روز را از ریلزِ همراه می‌گیرد
@@ -924,6 +953,10 @@ def p_voiceover(ctx: Ctx, item: PlanItem):
     if live:
         asset = AudioAsset.objects.filter(pk=live[0]["id"]).first()
         if asset is None or asset.status != AudioAsset.Status.PENDING or " ".join(str(asset.text).split()) == " ".join(script.split()):
+            want = _voice_title(ctx, item)
+            if asset is not None and asset.status == AudioAsset.Status.PENDING and asset.title != want:
+                asset.title = want                                # صدای هنوز ساخته‌نشده: فقط عنوانش با ریلزِ همراه هم‌خوان می‌شود (متن همان است)
+                asset.save(update_fields=["title", "updated_at"])
             return
         old_id = asset.pk
         _retire_pending_voice(asset)              # صدایی که هنوز ساخته نشده و متنش با متنِ درست فرق دارد (مثلاً دستورِ نویسنده یا نشانیِ خراب) ⇒ با متنِ درست دوباره

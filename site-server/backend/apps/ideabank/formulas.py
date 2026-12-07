@@ -296,6 +296,7 @@ def rule_ideas(*, ctx: dict, topic: str = "", product_name: str = "", facts: lis
             idea = _render(f, m=m, a=a, s=s, fact=fact)
             if idea is None:
                 continue
+            idea = fill.clean_idea(idea, health=bool(ctx.get("health", True)))     # قالبِ فرمول کلیشهٔ حوزهٔ سلامت دارد؛ فروشگاهِ غیرِ سلامت ⇒ بی‌آن
             k = bank.title_key(idea["title"])
             if k in taken:
                 continue

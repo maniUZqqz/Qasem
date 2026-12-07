@@ -11,6 +11,8 @@ from . import typeset
 
 MAX_PRODUCTS = 300
 SHORT_LEN = 140
+#: سقفِ نویسهٔ «توضیحِ کامل» در عکسِ لحظه‌ای؛ سندهای قدیمی توضیح را همین‌جا (وسطِ ردیف) بریده‌اند
+DESC_CAP = 1500
 
 
 def _short(p) -> str:
@@ -103,14 +105,18 @@ def snapshot(store, ids: list[int] | None = None, *, only_available: bool = True
     for p in qs.order_by("category__name", "id")[:limit]:
         imgs = sorted(p.images.all(), key=lambda i: (not i.is_main, i.order, i.pk))
         inquiry = product_is_inquiry(p)
+        full = typeset.clean_text(p.description, 20000)            # توضیحِ کامل (جدولِ سایز/کد تا ردیفِ آخر)؛ جدول جدا و ساخت‌یافته نگه داشته می‌شود
+        tbl = parse_size_table(full)
         row = {
-            "id": p.pk, "name": p.name, "sku": p.sku or "", "short": _short(p), "desc": typeset.clean_text(p.description, 1500),
+            "id": p.pk, "name": p.name, "sku": p.sku or "", "short": _short(p), "desc": typeset.clean_text(_without_table(full), DESC_CAP),
             "price": None if inquiry else (float(p.price) if p.price is not None else None),
             "compare_at": float(p.compare_at_price) if p.compare_at_price is not None else None,
             "currency": p.currency or "IRT", "category": p.category.name if p.category_id else "", "category_id": p.category_id or 0,
             "images": [f"product:{i.pk}" for i in imgs[:6] if i.image],
             "attrs": [[a.key, a.value] for a in p.attributes.all()[:12]], "tags": [str(t) for t in (p.tags or [])[:8]], "brand": p.brand or "",
         }
+        if tbl:
+            row["table"] = tbl                       # {rows، total}: ردیفِ کامل و بی‌برش (جدولِ سایز و کد)؛ ``size_table`` اول از همین می‌خواند
         if inquiry:
             row["price_note"] = INQUIRY_LABEL
         if pool and row["images"] and all(_placeholder_image(i) for i in imgs[:6] if i.image):      # فقط «زمینهٔ ساده» (backdrop) دارد ⇒ مثلِ بی‌عکس
@@ -129,41 +135,124 @@ def snapshot(store, ids: list[int] | None = None, *, only_available: bool = True
 _TABLE_HEAD = re.compile(r"جدولِ سایز و کد\s*\(([^)]*)\)\s*:")
 _SIZE_CELL = re.compile(r"^[0-9۰-۹][0-9۰-۹./ ]*\s*(?:mm|cm|m|in|inch|اینچ|میلی‌?متر|سانتی‌?متر)$", re.I)
 _TOTAL = re.compile(r"از\s*([۰-۹0-9]+)\s*ردیف")
+_COUNT = re.compile(r"([۰-۹0-9]+)\s*ردیف")
+_TAIL = re.compile(r"^…?\s*و\s*[۰-۹0-9]+\s*ردیفِ\s*دیگر")
 
 
-def size_table(p: dict) -> dict | None:
-    """«جدولِ سایز و کد»ِ یک محصول از متنِ توضیحش (همان‌که ورودِ از سایت نوشته): ⇒ {rows: [{size، spec، code}]، total، shown، note} یا None.
+def _without_table(text: str) -> str:
+    """توضیحِ محصول بدونِ بخشِ «جدولِ سایز و کد» (فقط جملهٔ معرفی می‌ماند). ورودی: text؛ خروجی: str. بی‌جدول ⇒ همان متن."""
+    m = _TABLE_HEAD.search(text or "")
+    return (text[:m.start()] if m else (text or "")).strip()
 
-    سطرهای متن «• 73 mm · نر · رزوه‌ای ماده · 2 1/2 in — 0971240-83532-0073» است؛ ستونِ «سایز» = اولین بخش، «مشخصات» = بقیهٔ بخش‌ها، «کد» = پس از «—».
-    فقط دادهٔ ثبت‌شده خوانده می‌شود؛ هیچ ردیف یا کدی ساخته نمی‌شود. محصولِ بی‌جدول ⇒ None."""
+
+def _row_cells(body: str) -> dict:
+    """یک سطرِ «• 73 mm · نر · رزوه‌ای ماده — 0971240-83532-0073» ⇒ {size، spec، code}. «سایز» = اولین بخشِ عدد+واحد (63 mm، 2 1/2 in)، «مشخصات» = بقیه، «کد» = پس از «—»."""
+    spec, sep, code = body.rpartition(" — ")
+    if not sep:
+        spec, code = body, ""
+    cells = [c.strip() for c in spec.split(" · ") if c.strip()]
+    i = next((k for k, c in enumerate(cells) if _SIZE_CELL.match(c)), None)
+    size = cells[i] if i is not None else ""
+    return {"size": size, "spec": " · ".join(c for k, c in enumerate(cells) if k != i), "code": code.strip()}
+
+
+def _row_complete(row: dict, rows: list[dict]) -> bool:
+    """آیا سطر کامل است (کد و مشخصاتِ نیمه‌کاره ندارد)؟ ورودی: row، rows (کلِ سطرهای جدول)؛ خروجی: bool.
+
+    جدولِ دارای کد ⇒ کدِ سطر نباید تهی باشد، باید دست‌کم به‌اندازهٔ کدِ معمولِ جدول «-» داشته باشد (نه «0981157-8») و بیشتر از نیمهٔ طولِ معمول باشد
+    (نه «09»، «0971»)؛ مشخصاتی که با «—»/«·»/«×» تمام شود ⇒ ناقص. جدولی که بیشترِ سطرهایش کد ندارند ⇒ نبودِ کد عیب نیست."""
+    if not (row["size"] or row["spec"] or row["code"]):
+        return False
+    if row["spec"].rstrip().endswith(("—", "·", "×", "-")):
+        return False
+    coded = [r["code"] for r in rows if r["code"]]
+    if not coded:
+        return True
+    if len(coded) * 2 < len(rows):                       # بیشترِ سطرها کد ندارند ⇒ نبودِ کد عیب نیست
+        return True
+    code = row["code"]
+    if not code:
+        return False
+    dashes = sorted(c.count("-") for c in coded)[len(coded) // 2]
+    lens = sorted(len(c) for c in coded)
+    return code.count("-") >= dashes and len(code) * 2 > lens[len(lens) // 2]
+
+
+def parse_size_table(text: str, *, cut: bool = False) -> dict | None:
+    """متنِ توضیحِ محصول ⇒ جدولِ ساخت‌یافتهٔ سایز/کد: {rows: [{size، spec، code}]، total} یا None (بی‌جدول).
+
+    متن را ورودِ از سایت با سطرهای «• …» نوشته؛ ``cut=True`` یعنی متن را کسی بریده (سقفِ نویسه) پس سطرِ آخر ممکن است وسطش بریده باشد.
+    سطرِ ناقص هرگز نمی‌ماند: (۱) اگر شمارِ سطرهای خوانده‌شده از شمارِ اعلام‌شدهٔ سرتیتر («۳۰ ردیفِ اول از ۷۱» یا «۲۴ ردیف») کمتر باشد، یا متن بریده باشد
+    و پایانِ جدول («… و N ردیفِ دیگر») نیامده باشد ⇒ سطرِ آخر کنار می‌رود؛ (۲) سپس تا وقتی سطرِ آخر ناقص است (کدِ تهی/کوتاه/نیم‌ساختار، مشخصاتِ نیمه‌کاره) ⇒ کنار می‌رود.
+    ``total`` = کلِ ردیف‌های سایتِ اعلام‌شده در سرتیتر (نه شمارِ سطرهای خوانده‌شده). فقط دادهٔ ثبت‌شده؛ هیچ سطر یا کدی ساخته نمی‌شود."""
     from apps.common.fatext import en_digits
 
-    desc = str(p.get("desc") or p.get("short") or "")
-    m = _TABLE_HEAD.search(desc)
+    text = str(text or "")
+    m = _TABLE_HEAD.search(text)
     if not m:
         return None
-    rows = []
-    for line in desc[m.end():].splitlines():
+    head = m.group(1)
+    tm, cm = _TOTAL.search(head), _COUNT.search(head)
+    total_decl = int(en_digits(tm.group(1))) if tm else (int(en_digits(cm.group(1))) if cm else 0)
+    shown_decl = int(en_digits(cm.group(1))) if cm else 0           # «۳۰ ردیفِ اول از ۷۱» ⇒ ۳۰؛ «۲۴ ردیف» ⇒ ۲۴
+    rows: list[dict] = []
+    tail = False
+    for line in text[m.end():].splitlines():
         line = line.strip()
+        if _TAIL.match(line):
+            tail = True
+            break
         if not line.startswith("•"):
             continue
         body = line.lstrip("• ").strip()
-        spec, sep, code = body.rpartition(" — ")
-        if not sep:
-            spec, code = body, ""
-        cells = [c.strip() for c in spec.split(" · ") if c.strip()]
-        if cells:
-            # «سایز» = اولین بخشی که عدد+واحد است (63 mm، 2 1/2 in)؛ بقیه «مشخصات»؛ بدونِ چنین بخشی ⇒ همهٔ بخش‌ها مشخصات
-            i = next((k for k, c in enumerate(cells) if _SIZE_CELL.match(c)), None)
-            size = cells[i] if i is not None else ""
-            rest = [c for k, c in enumerate(cells) if k != i]
-            rows.append({"size": size, "spec": " · ".join(rest), "code": code.strip()})
+        if body:
+            rows.append(_row_cells(body))
+    if rows and ((shown_decl and len(rows) < shown_decl) or (cut and not tail)):
+        rows.pop()
+    while rows and not _row_complete(rows[-1], rows):
+        rows.pop()
     if not rows:
         return None
-    tm = _TOTAL.search(m.group(1))
-    total = int(en_digits(tm.group(1))) if tm else len(rows)
-    return {"rows": rows, "total": max(total, len(rows)), "shown": len(rows),
+    return {"rows": rows, "total": max(total_decl, len(rows))}
+
+
+def size_table(p: dict) -> dict | None:
+    """«جدولِ سایز و کد»ِ یک محصول: ⇒ {rows: [{size، spec، code}]، total، shown، note} یا None.
+
+    اول از ``p["table"]`` (جدولِ ساخت‌یافته‌ای که ``snapshot`` از توضیحِ کامل ساخته)؛ سندهای قدیمی که فقط ``desc`` دارند از متنِ همان خوانده می‌شوند و چون
+    ``desc`` را سقفِ ``DESC_CAP`` وسطِ سطر بریده، سطرِ آخرِ ناقص دور ریخته می‌شود (``parse_size_table(cut=…)``). شمارِ «N ردیفِ اول از M» همیشه با سطرهای
+    واقعاً چاپ‌شده یکی است. محصولِ بی‌جدول ⇒ None."""
+    t = p.get("table")
+    if isinstance(t, dict) and isinstance(t.get("rows"), list) and t["rows"]:
+        rows = [r for r in t["rows"] if isinstance(r, dict)]
+        while rows and not _row_complete(rows[-1], rows):
+            rows.pop()
+        total = max(int(t.get("total") or 0), len(rows))
+    else:
+        desc = str(p.get("desc") or p.get("short") or "")
+        got = parse_size_table(desc, cut=len(desc) >= DESC_CAP - 1)
+        if not got:
+            return None
+        rows, total = got["rows"], got["total"]
+    if not rows:
+        return None
+    return {"rows": rows, "total": total, "shown": len(rows),
             "note": f"{len(rows)} ردیفِ اول از {total} ردیفِ سایت؛ جدولِ کامل و قیمت با استعلام." if total > len(rows) else ""}
+
+
+def sample_codes(value, limit: int = 48) -> str:
+    """«نمونه کد کالا»ی ثبت‌شده («کد۱، کد۲، کد۳») ⇒ فقط کدهای کاملی که در ``limit`` نویسه جا می‌شوند؛ هرگز وسطِ یک کد نمی‌برد. دست‌کم یک کد (هرچند بلند).
+
+    ورودی: value (رشته)، limit؛ خروجی: str («کد۱، کد۲»). مقدارِ تهی ⇒ ''."""
+    parts = [x.strip() for x in re.split(r"[،,]", str(value or "")) if x.strip()]
+    out: list[str] = []
+    used = 0
+    for x in parts:
+        if out and used + len(x) + 2 > limit:
+            break
+        out.append(x)
+        used += len(x) + 2
+    return "، ".join(out)
 
 
 def by_id(items: list[dict]) -> dict[int, dict]:
@@ -172,6 +261,57 @@ def by_id(items: list[dict]) -> dict[int, dict]:
     ورودی: items؛ خروجی: dict[int, dict].
     """
     return {int(p["id"]): p for p in items}
+
+
+#: آستانهٔ عکسِ شایستهٔ لوک‌بوک: ضلعِ کوتاه ≥ ۶۰۰ پیکسل (وگرنه روی کاغذ دانه‌دانه می‌شود)؛ کالا دست‌کم نیمِ بلندی و ۴۰٪ِ پهنای کادر را بپوشاند (وگرنه «بالای خالیِ بزرگ»)
+LOOKBOOK_MIN_SIDE = 600
+LOOKBOOK_MIN_FILL = (0.4, 0.5)
+#: کمترین «چگالیِ» محتوا (سهمِ پیکسلِ کالا از کلِ عکس): نمای انفجاریِ سه‌تکه‌ایِ پراکنده در لوک‌بوک خالی و ریز دیده می‌شود
+LOOKBOOK_MIN_DENSITY = 0.22
+
+
+def lookbook_images(items: list[dict], src, n: int = 4) -> list[str]:
+    """عکس‌های صفحهٔ «لوک‌بوک»: از هر محصول بهترین عکسِ شایسته؛ ⇒ [ref…] (حداکثر n، هم‌محتواها یکی؛ ریزتر آخر).
+
+    ورودی: items (محصول‌ها)، src (``images.ImageSource`` یا None)، n. شایسته = ضلعِ کوتاه ≥ ``LOOKBOOK_MIN_SIDE``، نسبتِ ابعادِ نه‌چندان کشیده (≤ ۲٫۲؛ لولهٔ ۶:۱ در کادرِ
+    مربعی دانه‌دانه می‌شود)، کالا کادر را پر کرده و چگال است (``images.content_metrics``: ``fill_w/fill_h/density``). عکس‌ها به ترتیبِ کیفیت (ضلعِ کوتاه) می‌آیند تا بزرگ‌ترین قابِ صفحه بهترین عکس را بگیرد.
+    اگر کمتر از ۳ عکسِ شایسته پیدا شود آستانه‌ها نرم می‌شود (۴۰۰ پیکسل، پُری ۰٫۳/۰٫۳۵)؛ باز هم کم بود ⇒ فهرستِ کوتاه (بی لوک‌بوک). بدونِ ``src`` ⇒ همان ``distinct_images``.
+    """
+    if src is None:
+        return distinct_images(items, src)[:n]
+    q_cache: dict[str, dict | None] = {}
+
+    def q(ref: str):
+        """کیفیتِ یک ref با کش (ورودی: ref؛ خروجی: dict|None)."""
+        if ref not in q_cache:
+            q_cache[ref] = src.quality(ref)
+        return q_cache[ref]
+
+    def pick(min_side: int, fw: float, fh: float) -> list[str]:
+        """بهترین عکسِ هر محصول زیرِ آستانه‌ها؛ ورودی: آستانه‌ها؛ خروجی: [ref…] (به ترتیبِ محصول‌ها، هم‌محتواها یکی)."""
+        seen, found = set(), []
+        for p in items:
+            best, best_key = "", None
+            for ref in (p.get("images") or [])[:6]:
+                m = q(ref)
+                if (not m or min(m["w"], m["h"]) < min_side or m["fill_w"] < fw or m["fill_h"] < fh or max(m["w"], m["h"]) > 2.2 * min(m["w"], m["h"])
+                        or m.get("density", 1.0) < LOOKBOOK_MIN_DENSITY):
+                    continue
+                key = (min(m["w"], m["h"]), m["fill_w"] * m["fill_h"])
+                if best_key is None or key > best_key:
+                    best, best_key = ref, key
+            if best:
+                fp = src.fingerprint(best)
+                if fp and fp not in seen:
+                    seen.add(fp)
+                    found.append((best_key, best))
+        found.sort(key=lambda t: t[0], reverse=True)
+        return [ref for _k, ref in found[:n]]
+
+    got = pick(LOOKBOOK_MIN_SIDE, *LOOKBOOK_MIN_FILL)
+    if len(got) < 3:
+        got = pick(400, 0.3, 0.35)
+    return got
 
 
 def distinct_images(items: list[dict], src) -> list[str]:

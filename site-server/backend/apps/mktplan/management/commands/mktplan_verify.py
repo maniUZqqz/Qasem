@@ -61,6 +61,8 @@ def verify_store(store) -> dict:
             res[name]["bad"].append(msg)
 
     for plan in MarketingPlan.objects.filter(store=store):
+        if (plan.summary or {}).get("archived"):                      # دورِ بایگانی‌شده (``planner.start_next_cycle``) تاریخچه است؛ موعدِ گذشته‌اش عیب نیست
+            continue
         for it in plan.items.all():
             if it.decision in ("done", "skipped"):
                 continue

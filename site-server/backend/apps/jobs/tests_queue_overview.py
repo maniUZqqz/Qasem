@@ -61,3 +61,32 @@ class QueueOverviewTests(TestCase):
         row = next(r for r in o["rows"] if r["kind"] == "design_export")
         self.assertTrue(row["waiting_node"])
         self.assertEqual(o["counts"]["running"], 0)
+
+
+class QueueRound3Tests(TestCase):
+    """۱۲/۰۷: کارِ ``brandchar.render`` دوبار (یک بار فارسی و یک بار انگلیسی خام) شمرده می‌شد؛ هر نوع برچسبِ فارسی می‌گیرد."""
+
+    def test_character_job_and_its_compute_job_are_one_row_with_persian_label(self):
+        """CharacterAIJob با ``compute_uid`` و ComputeJobِ همراهش یک ردیف‌اند؛ هیچ ردیفی نامِ انگلیسیِ خام ندارد؛ شمارش = کارهای یکتا."""
+        from apps.brandchar.models import BrandCharacter, CharacterAIJob
+
+        owner = User.objects.create_user("q3-owner", password="x")
+        store = Store.objects.create(owner=owner, name="الف")
+        ch = BrandCharacter.objects.create(store=store, name="مربی", is_primary=True)
+        for i in range(4):
+            cj = ComputeJob.objects.create(kind="brandchar.render", store=store, state=ComputeJob.State.QUEUED)
+            CharacterAIJob.objects.create(character=ch, store=store, compute_uid=str(cj.uid), state=CharacterAIJob.State.QUEUED)
+        ComputeJob.objects.create(kind="mystery.thing", store=store, state=ComputeJob.State.QUEUED)
+        o = queue_overview.overview(store)
+        self.assertEqual(o["counts"]["by_kind"], {"character": 4, "compute": 1})
+        self.assertEqual(o["counts"]["total"], 5)
+        for r in o["rows"]:
+            self.assertFalse(any("a" <= c.lower() <= "z" for c in r["kind_label"] + r["title"]), (r["kind_label"], r["title"]))
+
+    def test_every_known_kind_has_a_persian_label(self):
+        """kind_label برای همهٔ نوع‌های ثبت‌شده و برای نوعِ ناشناخته فارسی است، نه رشتهٔ خامِ انگلیسی."""
+        from apps.compute import queue as cq
+
+        for kind in list(cq.KIND_LABELS) + ["brandchar.render", "motion.render", "up3d.render", "selftest.gpu", "zzz.unknown", "plain", ""]:
+            label = cq.kind_label(kind)
+            self.assertTrue(label and not label.isascii(), (kind, label))

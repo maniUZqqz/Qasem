@@ -70,8 +70,9 @@ def overview(store) -> dict:
         for j in C.objects.filter(store=store, state__in=(C.State.QUEUED, C.State.RUNNING)).order_by("id"):
             rows.append(_row("character", "شخصیتِ برند (تصویر)", j, getattr(j, "label", "") or "تصویرِ شخصیتِ برند", j.state, j.get_state_display(), waiting=j.state == C.State.QUEUED,
                              url=_url("brandchar_studio", store.pk)))
-            if getattr(j, "job_uid", ""):
-                covered.add(str(j.job_uid))
+            uid = getattr(j, "compute_uid", "") or getattr(j, "job_uid", "")       # ۱۲/۰۷: فیلدِ واقعیِ پیوند «compute_uid» است؛ با «job_uid» کارِ پردازشی دوباره (انگلیسی) شمرده می‌شد
+            if uid:
+                covered.add(str(uid))
     except Exception:  # noqa: BLE001
         pass
     try:

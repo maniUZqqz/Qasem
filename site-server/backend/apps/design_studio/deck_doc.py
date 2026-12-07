@@ -145,12 +145,14 @@ def _comparison_columns(products: list[dict]) -> list[dict]:
     for p in products:
         rows.append({str(k): str(v) for k, v in p.get("attrs", []) if not any(str(k).startswith(s) for s in _SKIP_ATTR)})
     keys = [k for k in (rows[0] if rows else {}) if len({r.get(k, "") for r in rows}) > 1] or list(rows[0] if rows else {})
+    from . import products as prod
+
     cols = []
     for p, r in zip(products, rows):
         pts = [f"{k}: {typeset.clean_text(r[k], 70)}" for k in keys if k in r][:4] or ([p["short"]] if p.get("short") else [])
         attrs = {str(k): str(v) for k, v in p.get("attrs", [])}
         extra = ([f"تعداد سایز و کد: {typeset.clean_text(attrs['تعداد سایز'], 20)}"] if attrs.get("تعداد سایز") else []) + \
-                ([f"نمونه کد: {typeset.clean_text(attrs['نمونه کد کالا'], 40)}"] if attrs.get("نمونه کد کالا") else []) + \
+                ([f"نمونه کد: {prod.sample_codes(attrs['نمونه کد کالا'], 48)}"] if attrs.get("نمونه کد کالا") else []) + \
                 ([f"گروه: {p['category']}"] if p.get("category") else [])
         pts = (pts + [x for x in extra if x not in pts])[:5] if len(pts) < 4 else pts      # کارتِ تقریباً خالی با سایز/کد/گروهِ ثبت‌شده پر می‌شود (۱۲/۰۶)
         cols.append({"points": pts})

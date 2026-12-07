@@ -121,6 +121,27 @@ class RefreshTotalsTests(TestCase):
         self.store.save()
         self.assertFalse(services.refresh_group_sentence(self.store))
 
+    def test_group_sentence_of_business_rules_follows_the_snapshot_too(self):
+        """«۱) خلاصه» در قوانینِ کسب‌وکارِ پروفایل (دانشِ برند) نسخهٔ جدایی از توضیح است و همان گروه را می‌گیرد؛ بخشِ ۳ و بقیهٔ متن دست‌نخورده (۱۲/۰۷: «آبپاش» در خلاصه نبود)."""
+        from apps.stores.models import StoreProfile
+
+        s = snap()
+        s["categories"].append({"url": "https://acme.example/c2", "name": "آبپاش", "stats": ["۵ خانواده", "۶ کالا"]})
+        (services.crawl_dir_for("https://acme.example/") / "snapshot.json").write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
+        self.store.description = "معرفی."
+        self.store.save()
+        prof, _ = StoreProfile.objects.get_or_create(store=self.store)
+        prof.business_rules = "۱) خلاصه: معرفی.\nگروه‌های کالا در سایت: اتصالِ سریع — ۲۶ خانواده، ۳۲۵ کالا.\n\n۳) گروه‌ها:\n   - آبپاش — ۵ خانواده، ۶ کالا"
+        prof.save()
+        store = Store.objects.get(pk=self.store.pk)
+        self.assertTrue(services.refresh_group_sentence(store, dry_run=True))
+        self.assertNotIn("آبپاش — ۵ خانواده، ۶ کالا.\n", StoreProfile.objects.get(store=store).business_rules)
+        self.assertTrue(services.refresh_group_sentence(store))
+        rules = StoreProfile.objects.get(store=store).business_rules
+        self.assertIn("اتصالِ سریع — ۲۶ خانواده، ۳۲۵ کالا؛ آبپاش — ۵ خانواده، ۶ کالا.\n", rules)
+        self.assertIn("۳) گروه‌ها:\n   - آبپاش — ۵ خانواده، ۶ کالا", rules)
+        self.assertFalse(services.refresh_group_sentence(Store.objects.get(pk=self.store.pk)))
+
 
 class ApiRobustnessTests(TestCase):
     """ورودیِ نامعتبرِ API ⇒ ۴۰۰ (نه ۵۰۰)."""

@@ -23,6 +23,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, features
 
+from apps.common import bidi
 from services.imaging import text_overlay as tov
 
 SYSTEM_DIR = Path("/usr/share/fonts/truetype/vazirmatn")
@@ -152,12 +153,16 @@ def _kw(rtl: bool) -> dict:
 
 
 def _shape(text: str, rtl: bool) -> str:
-    """متن را برای رسمِ درست (شکل‌دهی، bidi) آماده می‌کند وقتی raqm نیست.
+    """متن را برای رسمِ درست (شکل‌دهی، bidi) آماده می‌کند.
     ورودی: text: str، rtl: bool؛ خروجی: str.
-    فراخوانی‌ها: tov.shape_rtl.
+    با raqm: خودِ raqm شکل می‌دهد، ولی کد/عددِ لاتین داخلِ خطِ راست‌به‌چپ (``3552000-83532-0001``) باید چپ‌به‌راست و جدا بیاید وگرنه
+    بخش‌هایش برعکس چیده می‌شود (``apps.common.bidi``)؛ اندازه‌گیری و رسم هر دو از همین تابع می‌گذرند پس پهنا یکی می‌ماند (جداساز بی‌پهناست).
+    بی‌raqm: فراخوانی‌ها: tov.shape_rtl.
     """
-    if HAS_RAQM or not text:
+    if not text:
         return text
+    if HAS_RAQM:
+        return bidi.isolate_ltr(text) if rtl else text
     if rtl:
         return tov.shape_rtl(text)
     return text

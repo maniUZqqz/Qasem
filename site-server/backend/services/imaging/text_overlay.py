@@ -56,7 +56,10 @@ def _find_font(candidates) -> str:
 def shape_rtl(text: str) -> str:
     """Prepare Persian text for Pillow when libraqm is unavailable."""
     if _HAS_RAQM:
-        return text  # raqm shapes and reorders on its own (direction passed at draw time)
+        # raqm شکل می‌دهد و می‌چیند؛ فقط کد/عددِ لاتین را چپ‌به‌راست و جدا می‌کنیم تا «3552000-83532-0001» برعکس نشود (apps.common.bidi)
+        from apps.common.bidi import isolate_ltr
+
+        return isolate_ltr(text)
     import arabic_reshaper
     from bidi.algorithm import get_display
 

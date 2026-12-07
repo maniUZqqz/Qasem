@@ -597,10 +597,34 @@ def fix_drafts(store, log: Callable[[str], None]) -> dict:
         if new != old:
             log(f"  «{item.key}»: " + ("با قالبِ تازه ساخته شد." if kind_of_change == "redrafted" else "جای‌گیرها از واقعیت‌های فروشگاه پر شد."))
     rep["ideas"] = _rebalance_ideas(plan, f, log)
+    rep["ideas_slots"] = _drop_slot_ideas(plan, log)
     runner.sync_plan(plan, refresh=True)
     keys = {i.key for i in plan.items.filter(kind__in=("voiceover", "motion", "thumbnail", "image")) if not i.decision}
     rep["companions"] = _refresh_companions(plan, f, keys, log)
     return rep
+
+
+def _drop_slot_ideas(plan: MarketingPlan, log: Callable[[str], None]) -> int:
+    """ایده‌ای که جای‌گیرِ فقط-مالک («[پیشنهادِ واقعیِ شما]») دارد از کارِ «بانکِ ایده»ِ بی‌تصمیم برداشته می‌شود (در بانکِ ایده می‌ماند) و فهرستِ کار از ایده‌های بی‌جای‌گیر نوشته می‌شود.
+
+    چرا (۱۲/۰۷): کارِ «ایده‌های دو هفتهٔ بعد» آماده بود ولی ایدهٔ ۱۲۵ یک جای‌گیرِ مالک داشت. ⇒ تعدادِ کارهای اصلاح‌شده. اجرای دوباره بی‌اثر است."""
+    from apps.ideabank.models import StoreIdea
+
+    n = 0
+    for item in plan.items.filter(kind="ideas", decision=""):
+        rows = {int(r["id"]): r for r in refs.of_type(item, "idea")}
+        ideas = {r.pk: r for r in StoreIdea.objects.filter(pk__in=list(rows))}
+        bad = [pk for pk, r in ideas.items() if slots_mod.has_open(" ".join(str((r.data or {}).get(k) or "") for k in ("title", "logline", "hook", "shoot", "cta")))]
+        if not bad:
+            continue
+        for pk in bad:
+            refs.remove(item, "idea", pk)
+        keep = [ideas[pk] for pk in rows if pk in ideas and pk not in bad]
+        item.draft = "\n".join(f"• {(r.data or {}).get('title', r.key)}" for r in keep)
+        item.save()
+        n += 1
+        log(f"  «{item.key}»: {len(bad)} ایدهٔ دارای جای‌گیرِ مالک از فهرستِ آماده برداشته شد.")
+    return n
 
 
 def _rebalance_ideas(plan: MarketingPlan, f: dict, log: Callable[[str], None]) -> int:

@@ -681,6 +681,8 @@ def _apply_pages_ops(doc: DesignDoc, ops: list[dict]) -> dict:
                     sp["products"] = [i for i in sp["products"] if i in valid]
                 if sp.get("product") and sp["product"] not in valid:
                     sp["product"] = None
+            if kind == "catalog":
+                catalog_doc.sync_table_pages(data)             # جدولِ سایز و کدِ تازه (سطرِ ناقص افتاده/جدولِ بلندتر) ⇒ صفحه‌های جدول هم‌گام شود
         elif k == "pad4" and kind == "catalog":
             while len(lst) % 4 != 0 and len(lst) < max_n:
                 idx = max(0, len(lst) - 1) if lst and lst[-1].get("type") == "back" else len(lst)

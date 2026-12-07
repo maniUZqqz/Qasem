@@ -49,10 +49,19 @@ def owner_message(slots: list[str]) -> str:
 
 
 def _short(text: str, n: int = 150) -> str:
-    """جملهٔ اولِ پاسخ (حداکثر ``n`` نویسه) برای کپشن."""
+    """جملهٔ اولِ پاسخ برای کپشن و پیش‌نویس؛ **هرگز با «…» بریده نمی‌شود** (۱۲/۰۷: «… می‌آید و با همان وارد…» نیمه‌کاره بود).
+
+    جملهٔ کامل تا ۱٫۵ برابرِ ``n`` می‌ماند؛ بلندتر ⇒ تا آخرین بندِ کاملِ پیش از ``n`` (بعد از «،»، «؛» یا «:») با نقطه؛ بی‌بند ⇒ تا آخرین واژهٔ جاشونده با نقطه.
+    ورودی: text، n؛ خروجی: str.
+    """
     t = re.sub(r"\s+", " ", str(text or "")).strip()
     first = re.split(r"(?<=[.؟!])\s", t, maxsplit=1)[0]
-    return first if len(first) <= n else first[:n].rsplit(" ", 1)[0].rstrip(" ،؛:") + "…"
+    if len(first) <= int(n * 1.5):
+        return first
+    head = first[:n]
+    k = max(head.rfind("،"), head.rfind("؛"), head.rfind(":"))
+    cut = head[:k] if k >= 30 else head.rsplit(" ", 1)[0]
+    return cut.rstrip(" ،؛:-—") + "."
 
 
 def step_line(s: dict) -> str:

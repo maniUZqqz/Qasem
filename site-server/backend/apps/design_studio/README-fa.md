@@ -116,6 +116,12 @@ cd backend && ../venv/bin/python -X utf8 manage.py test apps.design_studio --noi
 - **APIِ پنل** ⇐ views.py و urls.py
 - **مدل‌ها** ⇐ models.py (+ مهاجرت)
 
+## دورِ سومِ «آمادگیِ بازار» (۱۲/۰۷)
+
+- **جدولِ سایز و کد** ⇐ `products.py` (`snapshot` جدولِ کامل را ساخت‌یافته در `row["table"]` نگه می‌دارد؛ `parse_size_table`، `size_table`، `sample_codes`)، `catalog_pages.size_table` (ستونِ کدِ گشاد، کدِ بلند دوخطی)، `catalog_doc.sync_table_pages`/`_table_page_missing`، `typeset._split_long` (شکستن بعد از «-»). سندِ قدیمی با «به‌روزرسانیِ محصولات» یا `mktplan_repair --only docs` جدولِ تازه می‌گیرد.
+- **جهتِ کد و عدد** ⇐ `apps/common/bidi.py` (از `photoedit/textlayer._shape` و `text_overlay.shape_rtl`)، `pptx.py` (LRM)، `render_svg.py` (جداساز). متنِ ذخیره‌شدهٔ سند دست‌نخورده می‌ماند.
+- **لوک‌بوک** ⇐ `products.lookbook_images` + `images.ImageSource.quality`/`content_metrics`: فقط عکسِ بزرگ (ضلعِ کوتاه ≥ ۶۰۰)، نه‌چندان کشیده، پُر و چگال (نمای انفجاریِ پراکنده کنار می‌رود)؛ قابِ هر عکس «contain» با زمینهٔ سفید است (کالا بریده یا بزرگ‌نمایی نمی‌شود)؛ کمتر از ۳ عکسِ شایسته ⇒ بی‌لوک‌بوک.
+
 ## قراردادِ مستندسازی
 
 هر فایل یک docstring ماژول (کارِ فایل، اجزای اصلی، چه کسی آن را صدا می‌زند) و هر کلاس/تابع یک docstring (کار، ورودی/خروجی، اثرِ جانبی) دارد. اگر کدی را عوض کردید، docstringِ همان تابع را هم به‌روز کنید. بررسیِ اینکه یک تغییرِ مستندسازی «فقط کامنت» بوده: `python tools/check_comments_only.py`.

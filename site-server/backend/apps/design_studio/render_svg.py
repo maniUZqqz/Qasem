@@ -12,6 +12,8 @@ from xml.sax.saxutils import escape
 
 from PIL import Image
 
+from apps.common import bidi
+
 from . import colors, images, outline, render_png, scene
 
 CSS_FAMILY = {"vazirmatn": "Vazirmatn", "estedad": "Estedad", "lalezar": "Lalezar", "shabnam": "Shabnam", "sahel": "Sahel", "samim": "Samim"}
@@ -243,5 +245,5 @@ def _text(e: dict, defs: _Defs, text_mode: str) -> str:
             else:
                 ax, anchor = e["x"] + ln["x"], "start"
             out.append(f'<text x="{_n(ax)}" y="{_n(base)}" font-family="{fam}, Vazirmatn, Tahoma, sans-serif" font-size="{_n(size)}" font-weight="{e["weight"]}" '
-                       f'fill="{e["color"]}" text-anchor="{anchor}" direction="{"rtl" if rtl else "ltr"}" unicode-bidi="plaintext"{opa}>{escape(ln["t"])}</text>')
+                       f'fill="{e["color"]}" text-anchor="{anchor}" direction="{"rtl" if rtl else "ltr"}" unicode-bidi="plaintext"{opa}>{escape(bidi.isolate_ltr(ln["t"]) if rtl else ln["t"])}</text>')
     return "".join(out)

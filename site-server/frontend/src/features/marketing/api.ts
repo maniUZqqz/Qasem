@@ -211,6 +211,24 @@ export async function shiftPlan(
 }
 
 /**
+ * تابع «startNextCycle»: «دورِ بعد» — برنامهٔ فعلی بایگانی و یک برنامهٔ دوهفته‌ایِ تازه ساخته می‌شود؛ کارهای پذیرفته‌شدهٔ دورِ قبل فقط مرجع‌اند (تاریخ‌زدنِ دوبارهٔ برنامهٔ قدیمی نیست).
+ * ورودی: storeId، plan، start (اختیاری؛ سال-ماه-روز میلادی).
+ * خروجی: Promise ⇐ { plan: برنامهٔ تازه، info: { cycle، previous_plan، adopted، start } }.
+ * اثر جانبی: فراخوانی POST /stores/{…}/marketing-plan/ با action=next_cycle.
+ */
+export async function startNextCycle(
+  storeId: string,
+  plan: PlanKey = "starter",
+  start?: string,
+): Promise<{ plan: Plan; info: { cycle?: number; previous_plan?: number | null; adopted?: number; start?: string } }> {
+  const { data } = await api.post<{ plan: Plan; info: { cycle?: number; previous_plan?: number | null; adopted?: number; start?: string } }>(
+    `/stores/${storeId}/marketing-plan/`,
+    { action: "next_cycle", plan, ...(start ? { start_date: start } : {}) },
+  );
+  return data;
+}
+
+/**
  * تابع «patchItem»: آیتمِ اصلاح.
  * ورودی: storeId: string، itemId: number، body: { decision?: Decision; draft?: st….
  * خروجی: Promise ⇐ Promise<PlanItem>.

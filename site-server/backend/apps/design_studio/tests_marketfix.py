@@ -114,7 +114,7 @@ class SizeTableTests(TestCase):
         self.assertIn("۶۳ mm", texts)
         self.assertEqual(len(sc["toc"]), len([p for p in sc["pages"] if p["type"] not in ("cover", "toc", "divider")]))
         data = {**doc.data, "pages": doc.data["pages"] + [{"id": "px", "type": "size_table", "product": doc.data["products"][0]["id"]}]}
-        data["products"] = [{**doc.data["products"][0], "desc": "بی‌جدول"}] + doc.data["products"][1:]
+        data["products"] = [{**doc.data["products"][0], "desc": "بی‌جدول", "table": None}] + doc.data["products"][1:]       # جدولِ ساخت‌یافته هم نباشد = محصولِ بی‌جدول
         empty = catalog_doc.empty_pages(data, catalog_doc.build_scene(data, S.store_info(store, data["settings"]), S.image_source(store)))
         self.assertTrue(any(e["id"] == "px" for e in empty))
 

@@ -361,7 +361,7 @@ def create_idea(store, data: dict, *, origin: str = "user", based_on: str = "", 
     فراخوانی‌شده از: همین فایل: duplicate_idea, add_generated؛ فایل‌های دیگر: ideabank/views.py؛
     آزمون‌ها.
     """
-    norm = validate(data)
+    norm = fill.clean_idea(validate(data), store)             # هر راهِ ساختن (کاربر، هوش مصنوعی، فرمول، کپی) ⇒ کلیشهٔ بی‌ربطِ حوزه نمی‌ماند
     origin = origin if origin in ORIGINS else "user"
     key = _new_key()
     while StoreIdea.objects.filter(store=store, key=key).exists():
@@ -386,7 +386,7 @@ def update_idea(store, key: str, data: dict, ctx: dict | None = None) -> dict:
     if not row:
         raise BankError("not_found", "ایده پیدا نشد.", 404)
     merged = {**normalize(row.data), **{k: v for k, v in (data or {}).items() if k in FIELDS}}
-    row.data = validate(merged)
+    row.data = fill.clean_idea(validate(merged), store)
     row.save()
     return get_idea(store, key, ctx)  # type: ignore[return-value]
 

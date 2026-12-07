@@ -135,13 +135,21 @@ def baseline_offset(font: str, weight: int, size: float, line_h: float) -> float
 # ───────────────────────────── شکستنِ خط
 
 def _split_long(word: str, path: str, max_w: float, rtl: bool, scale: float) -> list[str]:
-    """واژه‌ای که از یک خطِ کامل پهن‌تر است ⇒ تکه‌تکه (آخرین راه)."""
+    """واژه‌ای که از یک خطِ کامل پهن‌تر است ⇒ تکه‌تکه (آخرین راه).
+
+    کدِ کالای بلند (``0971240-83532-015118016010010``) ترجیحاً بعد از «-» شکسته می‌شود، نه وسطِ یک بخشِ عددی؛ بخشِ پس از خطِ تیره به خطِ بعد می‌رود.
+    """
     out, cur = [], ""
     for ch in word:
         trial = cur + ch
         if cur and _ref_len(path, trial, rtl) * scale > max_w + 0.02:
-            out.append(cur)
-            cur = ch
+            k = cur.rfind("-")
+            if 0 < k < len(cur) - 1:                      # پیش‌تر خطِ تیره‌ای هست ⇒ بعد از آن بشکن؛ باقیمانده سرِ خطِ بعد می‌رود
+                out.append(cur[:k + 1])
+                cur = cur[k + 1:] + ch
+            else:
+                out.append(cur)
+                cur = ch
         else:
             cur = trial
     if cur:

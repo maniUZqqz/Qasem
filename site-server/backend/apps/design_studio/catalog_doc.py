@@ -183,7 +183,7 @@ def default_pages(items: list[dict], settings: dict, info: StoreInfo, options: d
             add(type="price_list", title="فهرستِ قیمت", products=[p["id"] for p in shown[i:i + 12]],
                 note="قیمت‌ها همان مقدارِ ثبت‌شده در فروشگاه است.")
     if opts.get("lookbook", True):
-        refs = prod.distinct_images(items, src) if src is not None else []
+        refs = prod.lookbook_images(items, src, 4) if src is not None else []        # فقط عکسِ پرجزئیات و پُر (نه لولهٔ باریکِ وسطِ کادرِ سفید یا عکسِ ریز)
         if len(refs) >= 3:
             names = {r: next((p["name"] for p in items if r in p.get("images", [])), "") for r in refs}
             add(type="lookbook", title="لوک‌بوک", images=refs[:4], captions=[names[r] for r in refs[:4]])
@@ -205,17 +205,78 @@ def new_doc(info: StoreInfo, items: list[dict], settings: dict | None = None, op
     return {"v": 1, "kind": KIND, "settings": s, "products": items, "pages": default_pages(items, s, info, options or {}, src), "meta": {"built_for": info.name}}
 
 
+def _table_page_missing(sp: dict, items: dict[int, dict]) -> bool:
+    """آیا این صفحهٔ «ادامهٔ جدولِ سایز و کد» ردیفی برای نشان‌دادن ندارد؟ ورودی: sp (مشخصهٔ صفحه)، items (محصول‌ها به شناسه)؛ خروجی: bool.
+
+    فقط صفحهٔ ادامه (``start`` > ۰) را کنار می‌گذارد؛ وقتی جدولِ محصول بعد از دورریختنِ سطرِ ناقص کوتاه‌تر شده (۲۵ ⇒ ۲۴ ردیف) صفحهٔ دومِ تهی چاپ نشود.
+    """
+    start = int(sp.get("start") or 0)
+    if sp.get("type") != "size_table" or start <= 0:
+        return False
+    try:
+        tb = prod.size_table(items.get(int(sp.get("product") or 0)) or {})
+    except (TypeError, ValueError):
+        return False
+    return bool(tb) and start >= len(tb["rows"])
+
+
+def sync_table_pages(data: dict) -> int:
+    """صفحه‌های «جدولِ سایز و کد»ِ سند را با جدولِ فعلیِ محصول‌ها هم‌گام می‌کند (پس از «به‌روزرسانیِ محصولات» یا اصلاحِ جدول).
+
+    ورودی: data (دادهٔ سندِ کاتالوگ، درجا ویرایش می‌شود)؛ خروجی: شمارِ صفحه‌هایی که افزوده یا حذف شد.
+    قاعده: برای محصولی که سند برایش دست‌کم یک صفحهٔ جدول دارد، صفحه‌های لازم (``table_pages``) پشتِ سرِ هم می‌آیند؛ صفحهٔ اضافه حذف و صفحهٔ کم‌شده
+    (جدول بلندتر شد) بعد از آخرین صفحهٔ همان محصول افزوده می‌شود. محصولی که سند برایش جدول نداشت (جدول‌ها خاموش بود) جدول نمی‌گیرد.
+    """
+    import re
+
+    items = {int(p["id"]): p for p in data.get("products", []) if str(p.get("id", "")).isdigit()}
+    pages = [sp for sp in (data.get("pages") or []) if isinstance(sp, dict)]
+    want = {pid: cp.table_pages(p) for pid, p in items.items()}
+    changed = 0
+    kept: list[dict] = []
+    have: dict[int, set[int]] = {}
+    for sp in pages:
+        if sp.get("type") == "size_table" and str(sp.get("product", "")).isdigit():
+            pid, k = int(sp["product"]), int(sp.get("start") or 0) // max(1, cp.TABLE_ROWS)
+            if k >= want.get(pid, 0):
+                changed += 1
+                continue
+            have.setdefault(pid, set()).add(k)
+        kept.append(sp)
+    nums = [int(m.group(1)) for sp in kept if (m := re.match(r"^p(\d+)$", str(sp.get("id") or "")))]
+    nxt = max(nums, default=0)
+    for pid, got in have.items():
+        last = max((i for i, sp in enumerate(kept) if sp.get("type") == "size_table" and str(sp.get("product")) == str(pid)), default=None)
+        for k in range(want.get(pid, 0)):
+            if k in got or last is None:
+                continue
+            nxt += 1
+            spec = {"id": f"p{nxt}", "type": "size_table", "product": pid, "start": k * cp.TABLE_ROWS, "count": cp.TABLE_ROWS}
+            if k:
+                spec["title"] = f"{items[pid]['name']} (ادامه)"
+            kept.insert(last + 1, spec)
+            last += 1
+            changed += 1
+    if changed:
+        if isinstance(data.get("pages"), list):
+            data["pages"][:] = kept                       # درجا: فهرستی که فراخواننده نگه داشته معتبر می‌ماند
+        else:
+            data["pages"] = kept
+    return changed
+
+
 # ───────────────────────────── ساختنِ صحنه
 
 def build_scene(data: dict, info: StoreInfo, src: images.ImageSource | None = None) -> dict:
     """ساختنِ «scene»
 
     ورودی: data, info, src=None؛ خروجی: dict.
+    صفحهٔ ادامهٔ جدولِ سایز و کدی که دیگر ردیفی ندارد (جدول کوتاه‌تر شده) ساخته نمی‌شود.
     """
     s = {**cp.DEFAULTS, **(data.get("settings") or {})}
     kit = info.kit_for(s)
     items = {int(p["id"]): p for p in data.get("products", [])}
-    specs = [p for p in data.get("pages", []) if isinstance(p, dict) and p.get("type") in cp.PAGE_TYPES][:MAX_PAGES]
+    specs = [p for p in data.get("pages", []) if isinstance(p, dict) and p.get("type") in cp.PAGE_TYPES and not _table_page_missing(p, items)][:MAX_PAGES]
     ctx = cp.Ctx(s, kit, items, info.name, info.contacts, total=len(specs), has_logo=info.has_logo)
     ctx.toc = [{"id": sp["id"], "index": i, "title": cp.page_title(sp, ctx)} for i, sp in enumerate(specs)
                if sp["type"] not in ("cover", "toc", "divider") and not (sp["type"] == "size_table" and int(sp.get("start") or 0) > 0)]

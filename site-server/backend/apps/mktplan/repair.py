@@ -175,13 +175,19 @@ def fix_numbers(store, log: Callable[[str], None]) -> dict:
     from apps.thumbs import services as T
     from apps.thumbs.models import Thumbnail
 
-    rep = {"totals": 0, "items": 0}
+    rep = {"totals": 0, "items": 0, "description": 0}
     try:
         changed = SI.refresh_totals(store)
     except Exception as exc:  # noqa: BLE001 — اپِ ورود از سایت نصب/مهاجرت نیست ⇒ شمارِ خودِ دیتابیس
         log(f"  شمارِ سایت خوانده نشد: {exc}")
         changed = {}
     rep["totals"] = len(changed)
+    try:                                                                    # جملهٔ «گروه‌های کالا در سایت» در توضیحِ فروشگاه با همان snapshot یکی شود (۱۹۲ و ۱۸۷ نباشد)
+        if SI.refresh_group_sentence(store):
+            rep["description"] = 1
+            log("  توضیحِ فروشگاه: فهرستِ «گروه‌های کالا در سایت» با آمارِ فعلیِ سایت یکی شد.")
+    except Exception as exc:  # noqa: BLE001 — اصلاحِ توضیح نباید گامِ شمارها را بخواباند
+        log(f"  فهرستِ گروه‌های توضیحِ فروشگاه تازه نشد: {exc}")
     for name, (old, new) in changed.items():
         log(f"  دستهٔ «{name}»: {old['families']} خانواده/{old['variants']} کد ⇒ {new['families']}/{new['variants']}")
     plan = _plan(store, lines_mod.KEY)
@@ -820,7 +826,7 @@ def fix_visuals(store, log: Callable[[str], None]) -> dict:
         return bool(path and path.is_file() and dimg.looks_like_placeholder(path))
 
     vis = prod.brand_visuals(store)
-    pool = [r for k in ("portrait", "square", "tall", "wide") for r in vis.get(k, [])]
+    pool = [r for k in ("wide", "square", "portrait", "tall") for r in vis.get(k, [])]
     if not pool:
         return rep
     cover = (vis.get("wide") or pool)[0]

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import shutil
 import time
 import urllib.parse as up
@@ -306,11 +307,8 @@ def refresh_totals(store: Store, *, dry_run: bool = False) -> dict[str, tuple[di
     return changed
 
 
-def declared_totals(store: Store) -> dict[str, int]:
-    """جمعِ آمارِ **اعلام‌شدهٔ خودِ سایت** برای گروه‌های اصلی (depth صفر) ⇒ ``{families، variants، groups}``؛ بدونِ snapshot یا بدونِ آمارِ اعلام‌شده ⇒ ``{}``.
-
-    همان عددی است که «توضیحِ فروشگاه» (``branding.group_lines``) و صفحهٔ فرود می‌گویند (۱۸۷ خانواده، ۲٬۰۹۳ کالا)؛ ارائه و کاتالوگ همین را می‌نویسند نه شمارِ محصولِ ثبت‌شده در
-    NM. فقط می‌خواند (``snapshot.json`` ِ آخرین ورود)."""
+def _snapshot_of(store: Store) -> dict:
+    """snapshotِ آخرین ورودِ فروشگاه از ``snapshot.json``؛ بی‌ورود/بی‌فایل/ناخوانا ⇒ {}. فقط می‌خواند."""
     rec = SiteImport.objects.filter(store=store, state=SiteImport.State.DONE).order_by("-id").first() or SiteImport.objects.filter(store=store).order_by("-id").first()
     if rec is None:
         return {}
@@ -318,9 +316,17 @@ def declared_totals(store: Store) -> dict[str, int]:
     if not f.is_file():
         return {}
     try:
-        snap = json.loads(f.read_text(encoding="utf-8"))
+        return json.loads(f.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
+
+
+def declared_totals(store: Store) -> dict[str, int]:
+    """جمعِ آمارِ **اعلام‌شدهٔ خودِ سایت** برای گروه‌های اصلی (depth صفر) ⇒ ``{families، variants، groups}``؛ بدونِ snapshot یا بدونِ آمارِ اعلام‌شده ⇒ ``{}``.
+
+    همان عددی است که «توضیحِ فروشگاه» (``branding.group_lines``) و صفحهٔ فرود می‌گویند (۱۸۷ خانواده، ۲٬۰۹۳ کالا)؛ ارائه و کاتالوگ همین را می‌نویسند نه شمارِ محصولِ ثبت‌شده در
+    NM. فقط می‌خواند (``snapshot.json`` ِ آخرین ورود)."""
+    snap = _snapshot_of(store)
     fam = var = groups = 0
     for c in snap.get("categories") or []:
         if c.get("depth", 0) != 0:
@@ -331,6 +337,31 @@ def declared_totals(store: Store) -> dict[str, int]:
             var += int(d.get("variants") or 0)
             groups += 1
     return {"families": fam, "variants": var, "groups": groups} if fam else {}
+
+
+_GROUP_SENTENCE = re.compile(r"گروه‌های کالا در سایت:[^\n]*")
+
+
+def refresh_group_sentence(store: Store, *, dry_run: bool = False) -> bool:
+    """جملهٔ «گروه‌های کالا در سایت: …» در توضیحِ فروشگاه را با فهرستِ گروه‌های اصلیِ snapshot ِ فعلی (همان که ``branding.group_lines`` می‌سازد) یکی می‌کند. ⇒ آیا عوض شد؟
+
+    چرا (۱۲/۰۶): توضیحِ ABAone هنگامِ ورود ساخته شده و گروهِ «آبپاش» (۵ خانواده، ۶ کالا) را نداشت، در حالی که سایت و دانشِ برند ۱۲ گروه می‌گفتند و ارائه ۱۹۲ خانواده؛ جمعِ
+    توضیح ۱۸۷ می‌شد. فقط وقتی این جمله در توضیح هست، فقط خودِ جمله عوض می‌شود (بقیهٔ متنِ مالک دست‌نخورده)؛ بدونِ snapshot یا بدونِ گروهِ دارای آمار ⇒ بی‌اثر. بی‌اثرِ تکرارپذیر."""
+    snap = _snapshot_of(store)
+    desc = str(store.description or "")
+    m = _GROUP_SENTENCE.search(desc)
+    if not snap or m is None:
+        return False
+    groups = branding.group_lines(snap)
+    if not groups:
+        return False
+    new = "گروه‌های کالا در سایت: " + "؛ ".join(groups) + "."
+    if m.group(0) == new:
+        return False
+    if not dry_run:
+        store.description = desc[:m.start()] + new + desc[m.end():]
+        store.save(update_fields=["description", "updated_at"])
+    return True
 
 
 def load_brief(path: str | Path | None) -> dict:

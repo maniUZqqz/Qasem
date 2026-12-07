@@ -98,7 +98,7 @@ def snapshot(store, ids: list[int] | None = None, *, only_available: bool = True
         qs = qs.filter(is_available=True)
     out = []
     visuals = brand_visuals(store)                   # تصویرِ برندِ جای محصولِ بی‌عکس (فقط وقتی محصولی عکس ندارد خوانده می‌شود)
-    pool = [r for k in ("portrait", "square", "tall", "wide") for r in visuals.get(k, [])]
+    pool = [r for k in ("wide", "square", "portrait", "tall") for r in visuals.get(k, [])]
     n_missing = 0
     for p in qs.order_by("category__name", "id")[:limit]:
         imgs = sorted(p.images.all(), key=lambda i: (not i.is_main, i.order, i.pk))

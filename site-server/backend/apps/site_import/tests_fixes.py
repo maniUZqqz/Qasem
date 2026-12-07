@@ -104,6 +104,23 @@ class RefreshTotalsTests(TestCase):
         shutil.rmtree(self.data / "site_crawls", ignore_errors=True)
         self.assertEqual(services.declared_totals(self.store), {})
 
+    def test_group_sentence_of_the_description_follows_the_snapshot(self):
+        """جملهٔ «گروه‌های کالا در سایت: …» با گروه‌های فعلیِ snapshot یکی می‌شود (گروهِ جامانده می‌آید)؛ بقیهٔ توضیح دست‌نخورده؛ دوباره‌اجرا و dry_run چیزی نمی‌نویسد؛ بی‌جمله ⇒ False."""
+        s = snap()
+        s["categories"].append({"url": "https://acme.example/c2", "name": "آبپاش", "stats": ["۵ خانواده", "۶ کالا"]})
+        (services.crawl_dir_for("https://acme.example/") / "snapshot.json").write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
+        self.store.description = "معرفیِ مالک.\nگروه‌های کالا در سایت: اتصالِ سریع — ۲۶ خانواده، ۳۲۵ کالا.\nپایانِ توضیح."
+        self.store.save()
+        self.assertTrue(services.refresh_group_sentence(self.store, dry_run=True))
+        self.assertIn("— ۲۶ خانواده، ۳۲۵ کالا.\nپایانِ", Store.objects.get(pk=self.store.pk).description)                 # dry_run ننوشت
+        self.assertTrue(services.refresh_group_sentence(self.store))
+        desc = Store.objects.get(pk=self.store.pk).description
+        self.assertEqual(desc, "معرفیِ مالک.\nگروه‌های کالا در سایت: اتصالِ سریع — ۲۶ خانواده، ۳۲۵ کالا؛ آبپاش — ۵ خانواده، ۶ کالا.\nپایانِ توضیح.")
+        self.assertFalse(services.refresh_group_sentence(Store.objects.get(pk=self.store.pk)))
+        self.store.description = "بدونِ فهرستِ گروه‌ها."
+        self.store.save()
+        self.assertFalse(services.refresh_group_sentence(self.store))
+
 
 class ApiRobustnessTests(TestCase):
     """ورودیِ نامعتبرِ API ⇒ ۴۰۰ (نه ۵۰۰)."""

@@ -54,7 +54,8 @@ _QA_SPLIT = re.compile(r"\s*—\s*پاسخ\s*:\s*")
 def _story_beat(text: str, n: int = 110) -> str:
     """یک بندِ استوری (کوتاه، **بی‌«…»**): جملهٔ کامل یا «پرسش — پاسخِ کوتاه» که در ``n`` نویسه جا شود؛ وگرنه فقط پرسش (پاسخ در کپشن می‌آید).
 
-    چرا (۱۲/۰۷): ``_clip`` پاسخ را وسطِ جمله می‌برید («… یک کدِ پیامکی می‌آید و…»). ورودی: text (بی‌برچسبِ «فریم n:»)، n؛ خروجی: str."""
+    چرا (۱۲/۰۷): ``_clip`` پاسخ را وسطِ جمله می‌برید («… یک کدِ پیامکی می‌آید و…»). «پرسش؟ پاسخ …» (بی‌خط‌تیرهٔ «— پاسخ:») هم پرسش را با بندِ کاملِ
+    پاسخش می‌آورد، نه پرسشِ تنها («چغر چیست؟» بی‌جواب فریمِ خالی بود). ورودی: text (بی‌برچسبِ «فریم n:»)، n؛ خروجی: str."""
     t = " ".join(str(text or "").split())
     if len(t) <= n:
         return t
@@ -64,7 +65,12 @@ def _story_beat(text: str, n: int = 110) -> str:
         first = re.split(r"(?<=[.؟!])\s", a.strip(), maxsplit=1)[0]
         cand = f"{q} — پاسخ: {first}"
         return cand if len(cand) <= n + 20 and first else q.strip()
-    first = re.split(r"(?<=[.؟!])\s", t, maxsplit=1)[0]
+    parts = re.split(r"(?<=[.؟!])\s", t, maxsplit=1)
+    first = parts[0]
+    if first.endswith(("؟", "?")) and len(parts) > 1 and parts[1].strip():
+        # «چغر چیست؟ چغر دستیار …»: پرسش بی‌پاسخ در استوری فریمِ خالی است (۱۲/۰۷)؛ پاسخ تا بندِ کامل کنارش می‌آید و اگر جا نشد فقط پرسش
+        cand = f"{first} {slots_mod._short(parts[1], max(40, n - len(first)))}"
+        return cand if len(cand) <= n + 40 else first
     if len(first) <= n + 20:
         return first
     head = t[:n]
@@ -224,6 +230,23 @@ def profile_draft(f: dict) -> str:
     return fa_text_digits("\n".join(lines))
 
 
+def profile_review_draft(f: dict, still_open: list[str] | None = None) -> str:
+    """فهرستِ «بازبینیِ پروفایل» برای دورِ دوم به بعد: پروفایل در دورِ قبل راه‌اندازی شده، پس این دور فقط هم‌خوانیِ آن با پست‌های تازه سنجیده می‌شود.
+
+    ورودی: f، still_open (عنوانِ کارهای راه‌اندازیِ دورِ قبل که هنوز باز است؛ فقط نام برده می‌شود، به این کار وصل نیست). خروجی: str.
+    چیزی نمی‌سازد که قبلاً ساخته شده باشد؛ بایو و هایلایتِ تازه نمی‌نویسد. فراخوانی‌شده از: mktplan/producers.py (_profile_review)."""
+    lines = ["بازبینیِ پروفایل (۵ دقیقه) پیش از پستِ این دور:", "",
+             f"  ۱) بایو هنوز همان چیزی را می‌گوید که {_name(f)} امروز انجام می‌دهد؟ (نام، حوزه، شعار، لینک)",
+             "  ۲) لینکِ بایو کار می‌کند و به همان صفحه‌ای می‌رود که پست‌های این دور صدا می‌زنند؟",
+             "  ۳) پستِ سنجاق‌شده و هایلایت‌ها با پیشنهادِ این دو هفته جور است؟ اگر نه، فقط همان یکی را عوض کنید.",
+             "  ۴) راهِ تماس (تلفن/واتساپ/پیام) درست و روشن است؟"]
+    if still_open:
+        lines += ["", "کارهای راه‌اندازیِ دورِ قبل که هنوز باز است (در تابلوی کارها، زیرِ همان دور؛ اینجا دوباره ساخته نشد):"]
+        lines += [f"  • {t}" for t in still_open[:8]]
+    lines += ["", NOTE_PLAIN]
+    return fa_text_digits("\n".join(lines))
+
+
 # ----------------------------------------------------------------- محتوا (پست / کاروسل / استوری / ریلز)
 
 def _beat_how(f: dict) -> list[str]:
@@ -241,6 +264,48 @@ def _series_hook(f: dict, p: str, aud: str, variant: int) -> tuple[str, str]:
         a, b = subs[variant % len(subs)]["name"], subs[(variant + 1) % len(subs)]["name"]
         return f"{a} یا {b}؟ این هفته کدام را بیشتر لازم دارید؟", f"{a} | {b}"
     return f"دربارهٔ {p} چه چیزی را بیشتر می‌خواهید بدانید؟", "سایز و کد | قیمت و استعلام" if f.get("inquiry") else "روشِ استفاده | هزینه"
+
+
+def _offer_pick(f: dict, variant: int = 0) -> dict | None:
+    """پرسش‌وپاسخِ «شروع/ثبت‌نام/رایگان» برای زاویهٔ «دعوت به شروع»؛ پرسشِ «همکاری/نمایندگی» مخاطبِ دیگری (فروشنده) دارد و برای مشتری نمی‌آید.
+
+    ورودی: f، variant؛ خروجی: {q, a} یا None. مخاطب قاطی نشود: کنارِ «برای چه کسی؟ کشاورزان» پرسشِ فروشنده‌ها جا ندارد (۱۲/۰۷)."""
+    picks = ([x for x in (f.get("faq") or []) if re.search(r"رایگان|ثبت‌?نام|شروع|رمز", x["q"] + x["a"]) and not _PARTNER.search(x["q"] + x["a"])][:1]
+             or [x for x in slots_mod.faq_pick(f, 1, variant) if not _PARTNER.search(x["q"] + x["a"])][:1])
+    return picks[0] if picks else None
+
+
+def _what_is(f: dict) -> str:
+    """جملهٔ گفتنیِ «X یعنی …» از توضیحِ یک‌خطیِ فروشگاه، کوتاه و کامل (بی‌«…»)؛ توضیح نداشت ⇒ ''.
+
+    اگر توضیح خودش با نامِ برند شروع شود («چغر دستیار …») همان می‌آید، نه «چغر یعنی چغر دستیار». ورودی: f؛ خروجی: str."""
+    one = _one_liner(f)
+    if not one:
+        return ""
+    n = _name(f)
+    short = slots_mod._short(one, 110).rstrip(".")
+    return (short if short.startswith(n) else f"{n} یعنی {short}") + "."
+
+
+def _start_beat(f: dict) -> str:
+    """جملهٔ گفتنیِ «شروعش ساده است: …» که **چطور شروع کردن** را از واقعیتِ ثبت‌شدهٔ فروشگاه می‌گوید؛ چیزی نداشت ⇒ ''.
+
+    اولویت: قدم‌های ثبت‌شدهٔ فروشگاه (``steps``) ⇒ فروشگاهِ استعلامی (قیمتِ منتشرنشده: کالا را در سایت پیدا کنید، قیمت و موجودی را استعلام کنید) ⇒ فقط سایت.
+    هیچ قدم، عدد یا وعده‌ای ساخته نمی‌شود؛ آدرس و شماره را فراخوانِ پایانی می‌گوید، نه این جمله. ورودی: f؛ خروجی: str."""
+    steps = [str(s.get("title")) for s in (f.get("steps") or [])[:3] if s.get("title")]
+    if len(steps) >= 2 and not any(_PARTNER.search(f"{s.get('title')} {s.get('text')}") for s in (f.get("steps") or [])[:3]):    # قدم‌های «فرمِ همکاری» مالِ فروشنده است، نه مشتری
+        return "شروعش ساده است: " + " ← ".join(steps)
+    if f.get("inquiry") and (f.get("site") or f.get("phone")):
+        return ("شروعش ساده است: کالا و کدِ موردنظر را " + ("در سایت پیدا کنید و " if f.get("site") else "") + "قیمت و موجودی را استعلام بگیرید")
+    if f.get("site"):
+        return "شروعش ساده است: از سایتِ ما شروع کنید"
+    return ""
+
+
+def _groups_beat(f: dict) -> str:
+    """جملهٔ «گروه‌های کالا»: نامِ چند خطِ محصولِ واقعیِ فروشگاه (فقط فروشگاهِ چندخطی)؛ وگرنه ''."""
+    names = [str(x.get("name")) for x in (f.get("subjects") or [])[:4] if x.get("name")]
+    return ("گروه‌های اصلی: " + "، ".join(names)) if len(names) >= 3 else ""
 
 
 def _pillar_lines(pillar: str, f: dict, variant: int = 0) -> tuple[str, list[str], str]:
@@ -282,10 +347,8 @@ def _pillar_lines(pillar: str, f: dict, variant: int = 0) -> tuple[str, list[str
                 ["پرسش ۱ و پاسخِ کوتاه: [از قوانینِ فروشگاه]", "پرسش ۲ و پاسخِ کوتاه: [از قوانینِ فروشگاه]", "پرسش ۳ و پاسخِ کوتاه: [از قوانینِ فروشگاه]"],
                 "پرسشِ دیگری دارید؟ همین‌جا بپرسید.")
     if pillar == "offer":
-        # پرسشِ «همکاری/نمایندگی» مخاطبِ دیگری (فروشنده) دارد؛ کنارِ «برای چه کسی؟ کشاورزان» مخاطب را قاطی می‌کرد ⇒ برای مشتری، اول پرسشِ شروع/ثبت‌نام (نه همکاری)
-        picks = ([x for x in (f.get("faq") or []) if re.search(r"رایگان|ثبت‌?نام|شروع|رمز", x["q"] + x["a"]) and not _PARTNER.search(x["q"] + x["a"])][:1]
-                 or [x for x in slots_mod.faq_pick(f, 1, variant) if not _PARTNER.search(x["q"] + x["a"])][:1])
-        first = (f"{picks[0]['q']} {slots_mod._short(picks[0]['a'], 120)}" if picks else (f"{n} یعنی: {one}" if one else f"پیشنهادِ واقعی: {SLOT}"))
+        picks = _offer_pick(f, variant)
+        first = (f"{picks['q']} {slots_mod._short(picks['a'], 120)}" if picks else (f"{n} یعنی: {one}" if one else f"پیشنهادِ واقعی: {SLOT}"))
         return (f"دعوت به شروع با {n}", [first, f"برای چه کسی؟ {aud}", f"چطور شروع کنم؟ {_host_or_slot(f)}"], cta)
     if pillar == "behind":
         return (f"پشتِ صحنهٔ {n}",
@@ -440,10 +503,11 @@ def content_draft(kind: str, pillar: str, f: dict, variant: int = 0) -> str:
         lines.append(f"  فریمِ آخر: {cta if 'برچسبِ لینک' in cta else 'برچسبِ لینک — ' + cta}")
     elif kind == "reel":
         lines = ["نوع: ریلز (۹:۱۶، ۱۵ تا ۲۵ ثانیه)", f"۰ تا ۳ ثانیه (قلاب): {hook}", ""]
-        spans = ["۳ تا ۹ ثانیه", "۹ تا ۱۵ ثانیه", "۱۵ تا ۲۰ ثانیه"]
         spoken_beats = [b for b in _spoken_beats(pillar, f, variant) if b]
         shown = [re.sub(r"^(?:قدمِ|پرسش) [۰-۹0-9]+ ?: ?", "", b) for b in (spoken_beats or beats)[:3]]
-        lines += [f"  {spans[min(i, 2)]}: {b}" for i, b in enumerate(shown)]
+        # بازه‌ها پشتِ‌هم‌اند (۰–۳ قلاب، ۲۰–۲۵ دعوت) و بینشان حفره نمی‌ماند (۱۲/۰۷: «۹ تا ۱۵» و بعد یکباره «۲۰ تا ۲۵»)
+        spans = {1: ["۳ تا ۲۰ ثانیه"], 2: ["۳ تا ۱۰ ثانیه", "۱۰ تا ۲۰ ثانیه"]}.get(len(shown), ["۳ تا ۹ ثانیه", "۹ تا ۱۵ ثانیه", "۱۵ تا ۲۰ ثانیه"])
+        lines += [f"  {spans[min(i, len(spans) - 1)]}: {b}" for i, b in enumerate(shown)]
         lines += [f"  ۲۰ تا ۲۵ ثانیه (دعوت): {cta}", "", f"جهتِ تصویر: {_visual(pillar, f, variant)}", f"متنِ گویندگی (پیشنهادی): {reel_script(f, pillar, variant, hook=hook)}"]
     else:
         lines = [f"نوع: {kind}", f"قلاب (جملهٔ اول): {hook}", ""] + [f"  {i}) {b}" for i, b in enumerate(beats, 1)]
@@ -475,8 +539,8 @@ def spoken(text: str) -> str:
 
 
 def spoken_cta(f: dict, pillar: str = "") -> str:
-    """فراخوانِ گفتنی: «برای شروع و استعلام، لینکِ سایت را در توضیحات می‌بینید» (+ «یا واتساپ بزنید»)؛ بدونِ سایت ⇒ شعارِ ثبت‌شده."""
-    verb = "برای شروع و استعلام" if pillar in ("intro", "offer", "how") else "برای استعلام و سفارش"
+    """فراخوانِ گفتنی: «<فعلِ فروشگاه (``cta_verb``)>، لینکِ سایت را در توضیحات می‌بینید» (+ «یا واتساپ بزنید»)؛ بدونِ سایت ⇒ شعارِ ثبت‌شده."""
+    verb = cta_verb(f, pillar)                                              # فروشگاهِ ثبت‌نام‌دار «برای ثبت‌نام و شروع» می‌گوید، نه «استعلام» (۱۲/۰۷)
     if f.get("site"):
         return f"{verb}، لینکِ سایت را در توضیحات می‌بینید" + (" یا در واتساپ پیام بدهید." if f.get("whatsapp") else ".")
     if f.get("whatsapp"):
@@ -497,17 +561,31 @@ def _spoken_beats(pillar: str, f: dict, variant: int = 0) -> list[str]:
     رقیب…»، «عددِ ساعت یا درصد ننویسید»، «از مخاطب بپرسید…»، «نظرسنجی (دو گزینه)»، یا پاسخی که از «ارزش‌های شخصیتِ برند» می‌آید). فقط جورِ اول را می‌خوانیم؛
     دو جورِ دیگر هرگز به صدا نمی‌رسد (پیش‌تر «پیش‌نویس را پیش‌نویس بگو» و «//panel…» روی صدا رفته بود)."""
     n, p, aud, one = _name(f), _product(f, pillar, variant), f["audience_short"], _one_liner(f)
-    if pillar == "objection" and _size_concern(f, pillar, variant):
-        return ["برای هر کالا جدولِ سایز و کدِ جداگانه داریم."]            # پرسشِ قلاب پیش‌تر گفته شده؛ دوباره نمی‌آید
+    row = _size_concern(f, pillar, variant) if pillar == "objection" else None
+    if row:
+        # پرسشِ قلاب پیش‌تر گفته شده؛ دوباره نمی‌آید. بدنه فقط از واقعیتِ همان خط می‌آید: جدولِ سایز و کد، یک نمونهٔ واقعیِ سایزها، و استعلامِ قیمت (۱۲/۰۷: فقط یک جمله بود)
+        out = ["برای هر کالا جدولِ سایز و کدِ جداگانه داریم."]
+        if row.get("notes"):
+            out.append(f"مثلاً در {row['name']}، " + re.sub(r"\s*\([^)]*\)", "", str(row["notes"][0])).strip())
+        if f.get("inquiry"):
+            out.append("قیمت و موجودیِ هر کد را با استعلام می‌گیرید.")
+        return out
     if pillar == "objection" and f.get("objections"):
         o = f["objections"][variant % len(f["objections"])]
-        return [slots_mod._short(o["a"], 160)]
+        # پاسخ تا سه جملهٔ کامل؛ هر جمله یک بند (یک بازهٔ زمانی). پیش‌تر فقط جملهٔ اولِ پاسخ می‌آمد و ریلز یک خطِ بدنه داشت (۱۲/۰۷)
+        sentences = [x for x in re.split(r"(?<=[.؟!])\s+", re.sub(r"\s+", " ", str(o["a"])).strip()) if x.strip()][:3]
+        return [slots_mod._short(x, 160) for x in sentences] or [slots_mod._short(o["a"], 160)]
     if pillar == "intro":
-        out = [f"{n} چیست؟ {one}"] if one else []
+        # قلابِ ریلزِ «معرفی» خودش پرسش است («… دقیقاً چه کاری می‌کند؟»)؛ بندِ اول جوابش است، نه پرسشِ دوباره (۱۲/۰۷: گویندگی قلاب را دوبار می‌گفت)
+        out = [_what_is(f)] if one else []
         out.append(f"برای چه کسی؟ {aud}")
-        return out                                                         # راهِ شروع را فراخوانِ پایانی می‌گوید (``spoken_cta``)؛ دوبار گفته نمی‌شود
+        extra = _groups_beat(f) or (f"محصولِ اصلی: {f['flagship']}" if f.get("flagship") and f["flagship"] not in one else "")
+        return out + ([extra] if extra else [])                            # راهِ شروع را فراخوانِ پایانی می‌گوید (``spoken_cta``)؛ دوبار گفته نمی‌شود
     if pillar == "offer":
-        return ([f"{n} یعنی {one.rstrip('.')}."] if one else []) + [f"برای چه کسی؟ {aud}"]                # ریلزِ «دعوت به شروع» فقط یک جمله نداشته باشد (۱۲/۰۷)
+        out = [_what_is(f)] if one else []                                 # پرسش‌وپاسخِ سایت نشانی دارد و با قلاب هم‌پرسش است؛ گفتنی نیست (نشانی را فراخوانِ پایانی می‌گوید)
+        out.append(f"برای چه کسی؟ {aud}")
+        start = _start_beat(f)                                             # قلاب «چطور شروع کنم؟» است ⇒ بدنه باید همین را جواب بدهد (۱۲/۰۷)، نه فقط بگوید برند چیست
+        return out + ([start] if start else [])
     if pillar == "process":
         steps = [str(s.get("title")) for s in (f.get("steps") or [])[:3] if s.get("title")]
         return ([f"مسیرِ کوتاه: {' ← '.join(steps)}"] if len(steps) >= 2 else []) + [f"همان کار با {p}"]

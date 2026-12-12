@@ -65,6 +65,10 @@
 - **منطقِ فرصت‌ها و گزارشِ سود** ⇒ `opportunities.py`
 - **ترندها و ایده‌ها** ⇒ `trends.py`، `trend_refresh.py`، `views_trends.py`
 
+## سیگنالِ صدای پاک‌شده (۱۲/۰۷)
+
+`signals.cancel_job_of_deleted_audio` (`post_delete` روی `AudioAsset`): کارِ صفِ ساختِ صدای پاک‌شده (اگر هنوز تمام نشده و صدای دیگری همان `job_uid` را ندارد) لغو می‌شود تا سرورِ پردازش گفتارِ بی‌صاحب نسازد.
+
 ## ارتباط با بقیه
 
 تسک‌ها در صفِ Celery «ai»؛ پیکربندی از `config/settings.py` ⇒ `UPMARKET_AI`.

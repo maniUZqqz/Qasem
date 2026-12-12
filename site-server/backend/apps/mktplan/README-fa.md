@@ -99,7 +99,7 @@ cd backend && ../venv/bin/python -X utf8 manage.py test apps.mktplan --noinput
 - **نوعِ کارِ تازه در برنامه** ⇐ kinds.py + producers.py + planner.py
 - **متنِ پیش‌نویس** ⇐ drafts.py (فروشگاهِ چندخطی: موضوعِ هر زاویه از `facts.subjects` می‌چرخد)
 - **قیمتِ منتشرنشده در کاتالوگ/ارائه** ⇐ producers.py (`apply_inquiry`) + `apps/products/pricing.py` + `apps/design_studio/products.py`
-- **اصلاحِ محتوای قدیمی پس از رفعِ ایرادِ سازنده** ⇐ repair.py (+ فرمانِ mktplan_repair؛ گام‌ها: prices، character، numbers، spoken، texts، brand، drafts، linesync، docs، visuals، links)
+- **اصلاحِ محتوای قدیمی پس از رفعِ ایرادِ سازنده** ⇐ repair.py (+ فرمانِ mktplan_repair؛ گام‌ها: prices، character، numbers، spoken، texts، brand، drafts، linesync، docs، visuals، links، cycles، ideas، queue)
 - **کپشنِ «پولیش‌شدهٔ» قدیمیِ خط‌ها** ⇐ repair.fix_linesync (`legacy_line_caption`، `noop_polish`)
 - **قلاب/فراخوانِ هر قالب (کاروسل/استوری/ریلز)** ⇐ drafts.py (`kind_hook`، `kind_cta`)؛ رقم‌ها `fa_text_digits`
 - **نشانیِ پایهٔ لینکِ ردیابی و ارسالِ گروهیِ پیامک** ⇐ tracking.py (`base_problem`، `sendable`، `sync_broadcasts`)؛ بدونِ دامنه ⇒ هشدارِ پنل
@@ -111,6 +111,16 @@ cd backend && ../venv/bin/python -X utf8 manage.py test apps.mktplan --noinput
 - **دورِ بعد** ⇐ `planner.start_next_cycle` (برنامهٔ فعلی با کلیدِ `starter-<n>` بایگانی و بی‌خودکار؛ برنامهٔ تازه با `ensure_plan`؛ کارهای پذیرفته‌شده فقط مرجع: `plan.summary.previous_cycle`، `item.meta.previous_refs`، خطِ «مرجعِ دورِ قبل» در `brief`)، دستورِ `mktplan_shift --next`، API `action=next_cycle`، و `producers._prior_cycle_task_ids` (کارِ کمپینِ پذیرفته‌شدهٔ دورِ قبل دوباره پذیرفته نمی‌شود). برنامه‌ای که پیش‌تر تاریخ‌زده شده بود پیش از بایگانی به تاریخِ اصلی برمی‌گردد.
 - **کیفیتِ پیش‌نویس** ⇐ `slots._short` و `drafts._story_beat` (بی‌«…»)، `drafts.email_draft` (جملهٔ معرفی یک‌بار)، `drafts._spoken_beats` (ریلزِ «دعوت به شروع» و «مسیرِ سفارش» پرتر).
 - **گوینده** ⇐ `producers._follow_companion_title` (عنوانِ کار با ریلزِ همراه) و `p_voiceover` (عنوانِ صدای منتظر هم‌نام می‌شود)؛ `p_ideas` ایدهٔ دارای «[…]» را در کارِ آماده نمی‌آورد.
+
+## دورِ چهارمِ «آمادگیِ بازار» (۱۲/۰۷)
+
+- **بانکِ ایدهٔ پر** ⇐ `producers.p_ideas`: اگر موضوعِ فروشگاه تمام شده باشد (`generator.IdeaPoolExhausted`) یک بار بی‌موضوع (ایده برای هر محصولِ خودِ فروشگاه) و با چرخشِ دیگر امتحان می‌شود؛ باز هم ایده‌ای نماند ⇒ کار «نیازمندِ شما» (`IDEAS_FULL_FA`) نه «ناموفق»؛ `meta.pool_sig` (`ideas_signature`) با عوض‌شدنِ بانک/محصول/پروفایل `runner._needs_rerun` را روشن می‌کند.
+- **متنِ خطا** ⇐ `producers.public_error`: «ValueError: …» هرگز به مالک نمی‌رسد؛ پیامِ فارسی بی‌پیشوند، خطای انگلیسیِ فنی ⇒ جملهٔ ثابتِ `TECH_ERROR_FA`؛ جزئیاتِ فنی در `last_error` و `meta.error_tech` می‌ماند (`runner.derive`، `runner.item_public`).
+- **ریلز** ⇐ `drafts.content_draft` (بازه‌های بی‌حفره)، `_spoken_beats` با `_what_is`، `_start_beat` («شروعش ساده است: …»؛ قدم‌های «فرمِ همکاری» مالِ فروشنده است و نمی‌آید) و `_groups_beat`؛ `spoken_cta` فعلِ فروشگاه را از `cta_verb` می‌گیرد.
+- **پروفایل در دورِ دوم** ⇐ `producers.p_profile` کارهای راه‌اندازیِ دورِ قبل (`_prior_cycle_task_ids`) را دوباره نمی‌پذیرد و تاریخشان را نمی‌زند؛ `_profile_review` یک کارِ «بازبینیِ پروفایل» (`drafts.profile_review_draft`) می‌سازد.
+- **استوری و اعتراض** ⇐ `drafts._story_beat` («چغر چیست؟ <پاسخ>» پرسش را با بندِ کاملِ پاسخ می‌آورد، نه پرسشِ بی‌جواب) و `drafts._spoken_beats` (ریلزِ «اعتراض»: پاسخِ ثبت‌شده تا سه جملهٔ کامل = تا سه بازهٔ زمانی، نه فقط جملهٔ اول).
+- **صدا و صف** ⇐ `services.audio.studio.sweep_drafts` صدای وصل‌به‌برنامه را (`plan_linked_ids`) پاک نمی‌کند؛ صدای پاک‌شده کارِ صفش را لغو می‌کند (سیگنالِ `post_delete` در `apps/ai/signals.py`)؛ `mktplan_repair --only queue` (`repair.fix_queue` ⇐ `studio.cancel_orphan_jobs`) کارِ صفِ بی‌صاحبِ قدیمی را لغو می‌کند.
+- **کارِ ایدهٔ ناموفقِ قدیمی** ⇐ `mktplan_repair --only ideas` (`repair.fix_ideas`): کارِ «ایده‌ها»ی FAILED با خطای «ایدهٔ تازه‌ای نمانده» که شمارندهٔ تلاشش به سقفِ ۶ رسیده بود صفر و دوباره اجرا می‌شود (⇒ ایده می‌سازد یا «نیازمندِ شما»).
 
 ## قراردادِ مستندسازی
 

@@ -136,7 +136,7 @@ def derive(item: PlanItem, *, refresh: bool = False) -> tuple[str, str]:
     if has_draft:
         return S.DRAFTED, item.message or "پیش‌نویس آماده است"
     if item.last_error:
-        return S.FAILED, item.last_error[:200]
+        return S.FAILED, producers.public_error(item.last_error)[:200]      # مالک نامِ کلاسِ پایتون («ValueError: …») را نمی‌بیند
     return S.PLANNED, item.message or ""
 
 
@@ -455,6 +455,9 @@ def _needs_rerun(item: PlanItem, node_on: bool) -> bool:
         return True
     if item.status == S.FAILED and tries < MAX_TRIES:
         return True
+    if item.status == S.NEEDS_YOU and item.kind == "ideas":            # بانکِ ایده پر بود؛ مالک ایده حذف کرد یا محصول/واقعیتِ تازه افزود ⇒ دوباره امتحان (امضای بانک عوض شده)
+        sig = (item.meta or {}).get("pool_sig")
+        return bool(sig) and sig != producers.ideas_signature(item.plan.store)
     if item.status == S.PLANNED:
         return True
     if item.status == S.WAITING_NODE and node_on and (item.meta or {}).get("waiting_node"):
@@ -515,6 +518,11 @@ def tick(plan_id: int | None = None, *, ask=None) -> dict:
 
 # ----------------------------------------------------------------------------- خروجیِ API
 
+def _py_prefixed(text: str) -> bool:
+    """آیا متن با نامِ کلاسِ خطای پایتون («ValueError: …») شروع می‌شود؟ (پیامِ کارِ ناموفقِ قدیمی که پیش از این اصلاح ذخیره شده بود.)"""
+    return bool(producers._PY_ERR_PREFIX.match(str(text or "")))
+
+
 def item_public(i: PlanItem) -> dict:
     """یک آیتمِ برنامه را برای پاسخِ API به dict تبدیل می‌کند.
 
@@ -533,7 +541,8 @@ def item_public(i: PlanItem) -> dict:
         "draft_plain": fatext.strip_marks(i.draft),
         "status": i.status, "status_label": kinds.STATUS_FA.get(i.status, i.status), "decision": i.decision,
         "decision_label": kinds.DECISION_FA.get(i.decision, ""), "needs_node": i.needs_node, "ai_wait": i.ai_wait,
-        "needs_you": meta.get("needs_you") or "", "open_slots": meta.get("open_slots") or slots_mod.open_slots(i.draft), "message": i.message, "error": i.last_error,
+        "needs_you": meta.get("needs_you") or "", "open_slots": meta.get("open_slots") or slots_mod.open_slots(i.draft), "message": producers.public_error(i.message) if _py_prefixed(i.message) else i.message,
+        "error": producers.public_error(i.last_error),
         "checks": meta.get("checks") or [], "link": meta.get("link") or {}, "polish": _polish_public(meta),
         "adopted": bool(meta.get("adopted")), "polished": bool(meta.get("polished")), "companion": meta.get("for") or "",
         "refs": [{"type": r.get("type"), "id": r.get("id"), "label": r.get("label", ""), "url": r.get("url", ""), "state": r.get("state", ""),

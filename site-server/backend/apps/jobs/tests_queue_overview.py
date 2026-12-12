@@ -90,3 +90,33 @@ class QueueRound3Tests(TestCase):
         for kind in list(cq.KIND_LABELS) + ["brandchar.render", "motion.render", "up3d.render", "selftest.gpu", "zzz.unknown", "plain", ""]:
             label = cq.kind_label(kind)
             self.assertTrue(label and not label.isascii(), (kind, label))
+
+
+class QueueRound4Tests(TestCase):
+    """۱۲/۰۷: همان گفتار بی‌صاحب چند بار در صف مانده بود (کارِ بی‌ردیفِ همان request_hash کنارِ ردیفِ «گوینده»)؛ شمارش = کارهای یکتا."""
+
+    def setUp(self):
+        """یک فروشگاه با یک صدای در صف (کارِ هش‌دار) و چند کارِ بی‌صاحبِ هم‌هش."""
+        self.owner = User.objects.create_user("q4-owner", password="x")
+        self.store = Store.objects.create(owner=self.owner, name="الف")
+
+    def test_unowned_job_with_the_same_request_hash_is_not_listed_again(self):
+        """کارِ بی‌صاحبِ هم‌هشِ ردیفِ «گوینده» دوباره به‌صورتِ «ساختِ گفتار» نمی‌آید؛ کارِ هش‌خالی یا هشِ دیگر می‌آید."""
+        job = ComputeJob.objects.create(kind="voice.tts", store=self.store, state=ComputeJob.State.QUEUED, request_hash="aaaa1111")
+        AudioAsset.objects.create(store=self.store, kind=AudioAsset.Kind.SPEECH, status=AudioAsset.Status.PENDING, title="گوینده", job_uid=job.uid)
+        for _ in range(3):
+            ComputeJob.objects.create(kind="voice.tts", store=self.store, state=ComputeJob.State.QUEUED, request_hash="aaaa1111")
+        ComputeJob.objects.create(kind="voice.tts", store=self.store, state=ComputeJob.State.QUEUED, request_hash="bbbb2222")
+        o = queue_overview.overview(self.store)
+        self.assertEqual(o["counts"]["by_kind"], {"audio": 1, "compute": 1})
+        keys = [(r["kind"], r["id"]) for r in o["rows"]]
+        self.assertEqual(len(keys), len(set(keys)))
+
+    def test_identical_unowned_jobs_collapse_to_one_row(self):
+        """چند کارِ بی‌صاحبِ هم‌نوع و هم‌هش یک ردیف‌اند؛ کارهای هش‌خالی هرگز با هم یکی نمی‌شوند."""
+        for _ in range(3):
+            ComputeJob.objects.create(kind="voice.tts", store=self.store, state=ComputeJob.State.QUEUED, request_hash="cccc3333")
+        for _ in range(2):
+            ComputeJob.objects.create(kind="wait.node", store=self.store, state=ComputeJob.State.QUEUED, request_hash="")
+        o = queue_overview.overview(self.store)
+        self.assertEqual(o["counts"]["by_kind"], {"compute": 3})

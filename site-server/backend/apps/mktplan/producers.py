@@ -38,6 +38,43 @@ class NodeNotReady(Exception):
     """سرورِ پردازش (یا مدلِ لازم) هنوز آماده نیست؛ کار منتظر می‌ماند و تیکِ بعدی دوباره امتحان می‌کند."""
 
 
+#: «ValueError: …» / «apps.x.MyError: …» در ابتدای متنِ خطا (نامِ کلاسِ پایتون)
+_PY_ERR_PREFIX = re.compile(r"^\s*(?:[A-Za-z_][\w]*\.)*[A-Za-z_]\w*(?:Error|Exception|Exit|Timeout|Warning|Interrupt)\s*:\s*")
+_HAS_FA = re.compile(r"[\u0600-\u06FF]")
+TECH_ERROR_FA = "ساختنِ این کار با یک خطای فنی تمام شد؛ در اجرای بعدی دوباره امتحان می‌شود (جزئیاتِ فنی در گزارشِ سرور است)."
+
+
+def public_error(text: str) -> str:
+    """متنِ خطای یک کار را برای نمایش به مالک پاک می‌کند: نامِ کلاسِ پایتون («ValueError:») هرگز نمایش داده نمی‌شود.
+
+    ورودی: text (مثلاً ``item.last_error``). خروجی: پیامِ فارسی؛ اگر پیامِ خطا فارسی بود همان (بی‌پیشوند)، اگر انگلیسیِ فنی بود جملهٔ ثابتِ
+    ``TECH_ERROR_FA``؛ خالی ⇒ ''. بدون اثرِ جانبی. فراخوانی‌شده از: runner.derive، runner.item_public."""
+    raw = str(text or "").strip()
+    if not raw:
+        return ""
+    body = _PY_ERR_PREFIX.sub("", raw).strip()
+    return body if body and _HAS_FA.search(body) else TECH_ERROR_FA
+
+
+def ideas_signature(store) -> str:
+    """امضای کوتاهِ «وضعِ بانکِ ایده و واقعیت‌های برند»: شمارِ ایده‌های فروشگاه، شمارِ محصول‌ها و آخرین ویرایشِ پروفایل.
+
+    چرا: کارِ «ایده‌ها» وقتی بانک پر است «نیازمندِ شما» می‌شود؛ تیکِ پس‌زمینه با عوض‌شدنِ این امضا (مالک ایده حذف کرد، محصول یا واقعیتِ تازه
+    افزود) همان کار را خودکار دوباره امتحان می‌کند. ورودی: store. خروجی: str. مدل‌ها ⇐ خواندن: StoreIdea، Product، StoreProfile."""
+    from apps.ideabank.models import StoreIdea
+
+    ideas = StoreIdea.objects.filter(store=store).count()
+    try:
+        from apps.products.models import Product
+
+        products = Product.objects.filter(store=store).count()
+    except Exception:  # noqa: BLE001 — فقط امضاست
+        products = 0
+    prof = getattr(store, "profile", None)
+    stamp = prof.updated_at.isoformat() if prof is not None and getattr(prof, "updated_at", None) else ""
+    return f"{ideas}:{products}:{stamp}"
+
+
 def producer(*names: str):
     """دکوراتور: تابع را برای نوع‌های کارِ names به‌عنوانِ تولیدکننده ثبت می‌کند.
 
@@ -260,6 +297,25 @@ def _candidate_tasks(ctx: Ctx, item: PlanItem, prefixes: tuple[str, ...], *, ski
 
 # ----------------------------------------------------------------------------- محتوا: پروفایل، پست، کاروسل، استوری، ریلز
 
+def _profile_review(ctx: Ctx, item: PlanItem, old_tasks: list, when) -> None:
+    """کارِ «پروفایل» در دورِ دوم به بعد، وقتی کارهای راه‌اندازی را دورِ قبل پذیرفته است: یک کارِ تازهٔ «بازبینیِ پروفایل» می‌سازد، نه کپیِ همان کارها.
+
+    ورودی: ctx, item, old_tasks (کارهای راه‌اندازیِ دورِ قبل)، when (موعد). مدل‌ها ⇒ نوشتن: CampaignTask (یک کارِ تازه، یک بار).
+    کارهای قدیمیِ هنوز بازِ دورِ قبل در پیش‌نویس فقط نام برده می‌شوند (مرجع)؛ به کارِ این دور وصل یا تاریخ‌زده نمی‌شوند.
+    فراخوانی می‌کند: drafts.profile_review_draft, _plan_campaign, _task_ref, _set_draft."""
+    from apps.campaigns.tasks_board import CampaignTask as CT
+
+    still_open = [t.title for t in old_tasks if t.state not in (CT.State.DONE, CT.State.DROPPED)]
+    text = item.draft or drafts.profile_review_draft(ctx.f, still_open)
+    camp = _plan_campaign(ctx, "بازبینیِ پروفایل")
+    task = CT.objects.create(campaign=camp, store=ctx.store, kind=CT.Kind.CONTENT, title="بازبینیِ پروفایل — پیش از پستِ این دور", detail=text, due_at=when,
+                             because="برنامهٔ بازاریابی: پروفایل با دورِ تازه هم‌خوان باشد", order=0)
+    refs.add(item, _task_ref(ctx, task))
+    item.title = "بازبینیِ پروفایل پیش از دورِ تازه"
+    _set_draft(ctx, item, text)
+    item.message = "راه‌اندازیِ پروفایل دورِ قبل پذیرفته شده؛ این دور فقط بازبینی است."
+
+
 @producer("profile")
 def p_profile(ctx: Ctx, item: PlanItem):
     """تولیدکنندهٔ «پروفایل/کمپین»: کمپین و پیش‌نویسِ متن را برای کارِ طرح می‌سازد یا همگام می‌کند.
@@ -271,8 +327,13 @@ def p_profile(ctx: Ctx, item: PlanItem):
     """
     from apps.campaigns.tasks_board import CampaignTask
 
-    existing = list(CampaignTask.objects.filter(store=ctx.store, campaign__name__icontains="پروفایل").order_by("campaign_id", "order", "id")[:12])
+    prior = _prior_cycle_task_ids(ctx)                                # کارِ راه‌اندازیِ پروفایلی که دورِ قبل پذیرفته شد، دوباره پذیرفته و تاریخش عوض نمی‌شود (فقط مرجع می‌ماند)
+    every = list(CampaignTask.objects.filter(store=ctx.store, campaign__name__icontains="پروفایل").select_related("campaign").order_by("campaign_id", "order", "id")[:12])
+    existing = [t for t in every if str(t.pk) not in prior]
     when = item.scheduled_for or clock.when_for("post", clock.today_tehran())
+    if not existing and every and not _alive(item, "campaign_task"):
+        _profile_review(ctx, item, [t for t in every if str(t.pk) in prior], when)
+        return
     if existing:
         fresh = not refs.of_type(item, "campaign_task") or _retime_now(item)
         for t in existing:
@@ -280,9 +341,13 @@ def p_profile(ctx: Ctx, item: PlanItem):
             if fresh:
                 _retime_task(t, clock.at(when.astimezone(clock.TEHRAN).date(), 10, 0))
         item.draft = existing[0].detail
-        item.title = f"پروفایل: بایو، هایلایت و پستِ سنجاق‌شده ({fa_digits(str(len(existing)))} کارِ آماده)"
         item.ai_wait = False
-        item.message = "پیش‌نویس‌های پروفایل از قبل ساخته شده بود؛ همان‌ها به برنامه وصل و زمان‌شان تازه شد."
+        if all("بازبینی" in t.campaign.name for t in existing):       # دورِ دوم به بعد: کارِ «بازبینیِ پروفایل» است نه راه‌اندازیِ از نو
+            item.title = "بازبینیِ پروفایل پیش از دورِ تازه"
+            item.message = "راه‌اندازیِ پروفایل دورِ قبل پذیرفته شده؛ این دور فقط بازبینی است."
+        else:
+            item.title = f"پروفایل: بایو، هایلایت و پستِ سنجاق‌شده ({fa_digits(str(len(existing)))} کارِ آماده)"
+            item.message = "پیش‌نویس‌های پروفایل از قبل ساخته شده بود؛ همان‌ها به برنامه وصل و زمان‌شان تازه شد."
         return
     if _alive(item, "campaign_task"):
         return
@@ -364,15 +429,22 @@ def p_testimonial(ctx: Ctx, item: PlanItem):
 
 # ----------------------------------------------------------------------------- راه‌اندازی: ایده، ترند، مأموریت، صندوق
 
+#: پیامِ مالک وقتی بانکِ ایده پر است و هیچ ایدهٔ تازه‌ای نمانده (نه «ناموفق»: خرابی نیست، کارِ مالک است)
+IDEAS_FULL_FA = ("بانکِ ایدهٔ این فروشگاه پر شده و ایدهٔ تازه‌ای نمانده (دورِ قبل ایده‌ها را مصرف کرد). برای ادامه در «بانکِ ایده» چند واقعیتِ تازهٔ برند یا "
+                 "موضوعِ تازه اضافه کنید یا ایده‌های قدیمیِ بی‌استفاده را حذف کنید؛ بعد از آن این کار خودش دوباره امتحان می‌شود.")
+
+
 @producer("ideas")
 def p_ideas(ctx: Ctx, item: PlanItem):
     """تولیدکنندهٔ «ایده‌ها»: ایده‌های بانکِ ایده را برای فروشگاه می‌سازد.
 
     ورودی: ctx, item.
-    مدل‌ها ⇐ خواندن: StoreIdea.
-    فراخوانی می‌کند: producer, _alive.
+    مدل‌ها ⇒ نوشتن: StoreIdea (از راهِ generator).
+    بانکِ پر (``IdeaPoolExhausted``) خطا نیست: اول یک بار بی‌موضوع (با نامِ محصول‌های فروشگاه) و با چرخشِ دیگر امتحان می‌شود؛ باز هم ایده‌ای نماند ⇒
+    ``NeedsYou`` با پیامِ فارسیِ ``IDEAS_FULL_FA`` و امضای بانک در ``meta['pool_sig']`` (``runner._needs_rerun`` با عوض‌شدنِ آن دوباره امتحان می‌کند).
+    خطا: NeedsYou. فراخوانی می‌کند: producer, _alive, ideas_signature.
     """
-    from apps.ideabank import bank, fill, generator
+    from apps.ideabank import fill, generator
     from apps.ideabank.models import StoreIdea
 
     if _alive(item, "idea"):
@@ -383,18 +455,39 @@ def p_ideas(ctx: Ctx, item: PlanItem):
     facts = [x for x in (ctx.f.get("one_liner"), ctx.f.get("tagline")) if x]
     variation = 0 if item.key.endswith(".bank") else 1
     subjects = ctx.f.get("subjects") or []
+    full = {"n": 0}
+
+    def gen(topic: str, count_: int, var: int):
+        """یک دورِ ساختِ ایده؛ بانکِ پر ⇒ None (شمارش می‌شود)، هر خطای دیگر بالا می‌رود."""
+        try:
+            return generator.generate_and_save(ctx.store, count=count_, use_ai=bool(ok_ai), ctx=fill.context(ctx.store), topic=topic, facts=facts, variation=var)
+        except generator.IdeaPoolExhausted:
+            full["n"] += 1
+            return None
+
     if len(subjects) >= 3:
         # فروشگاهِ چندخطی: ایده‌ها بینِ خط‌های محصول تقسیم می‌شود (۱۲/۰۵: همه روی «رایزر پلیمری» می‌چرخید)؛ هر خط ۱ تا ۲ ایده، ترتیبِ خط‌ها با variation می‌چرخد
         pool = subjects[variation * 2:] + subjects[:variation * 2]
         picks = pool[:max(3, min(4, count // 2))]
         per = max(1, -(-count // len(picks)))
-        results = [generator.generate_and_save(ctx.store, count=per, use_ai=bool(ok_ai), ctx=fill.context(ctx.store), topic=s["name"], facts=facts, variation=variation + i)
-                   for i, s in enumerate(picks)]
-        res = {"ideas": [i for r in results for i in r["ideas"]], "via": "formula" if all(r["via"] == "formula" for r in results) else "ai",
-               "message": next((r["message"] for r in results if r.get("message")), "")}
+        results = [r for r in (gen(s["name"], per, variation + i) for i, s in enumerate(picks)) if r is not None]
     else:
-        res = generator.generate_and_save(ctx.store, count=count, use_ai=bool(ok_ai), ctx=fill.context(ctx.store), topic=ctx.f.get("flagship", ""),
-                                          facts=facts, variation=variation)
+        results = [r for r in (gen(ctx.f.get("flagship", ""), count, variation),) if r is not None]
+    if not any(r["ideas"] for r in results) and full["n"]:
+        # موضوعِ خودِ فروشگاه تمام شده؛ یک بار بی‌موضوع (ایده برای هر یک از محصول‌های خودِ فروشگاه) با چرخشِ دیگر
+        extra = gen("", count, variation + 3)
+        if extra is not None:
+            results.append(extra)
+    ideas = [i for r in results for i in r["ideas"]]
+    if not ideas and full["n"]:
+        item.ai_wait = False
+        item.meta = {**(item.meta or {}), "pool_sig": ideas_signature(ctx.store)}
+        raise NeedsYou(IDEAS_FULL_FA)
+    meta = dict(item.meta or {})
+    meta.pop("pool_sig", None)
+    item.meta = meta
+    res = {"ideas": ideas, "via": "formula" if all(r["via"] == "formula" for r in results) else "ai",
+           "message": next((r["message"] for r in results if r.get("message")), "")}
     # ایده‌ای که جای‌گیرِ فقط-مالک دارد («[پیشنهادِ واقعیِ شما]») در بانکِ ایده می‌ماند ولی در کارِ آمادهٔ برنامه نمی‌آید؛ این کار بدونِ دخالتِ مالک آماده است (۱۲/۰۷)
     usable = [i for i in res["ideas"] if not slots_mod.has_open(" ".join(str((i.get("filled") or i).get(k) or "") for k in ("title", "logline", "hook", "shoot", "cta")))]
     keys = [i.get("key") for i in usable if i.get("key")]
@@ -1419,6 +1512,7 @@ def run_one(ctx: Ctx, item: PlanItem) -> dict:
     meta = dict(item.meta or {})
     for k in ("waiting_node", "needs_you"):          # هر تولیدکننده اگر هنوز لازم باشد دوباره می‌گذاردشان
         meta.pop(k, None)
+    meta.pop("error_tech", None)
     item.meta = meta
     if fn is None:
         return {"ok": False, "error": "تولیدکنندهٔ این نوع کار ثبت نشده", "waiting": False}
@@ -1438,6 +1532,7 @@ def run_one(ctx: Ctx, item: PlanItem) -> dict:
         return {"ok": True, "error": "", "waiting": True}
     except Exception as exc:  # noqa: BLE001 — خرابیِ یک کار نباید برنامه را متوقف کند
         logger.exception("mktplan: producer %s failed for %s", item.kind, item.key)
-        item.last_error = f"{exc.__class__.__name__}: {exc}"[:500]
+        item.last_error = f"{exc.__class__.__name__}: {exc}"[:500]          # فنی (برای گزارش/دیباگ)؛ مالک ⇐ public_error(last_error) را می‌بیند، بی‌نامِ کلاسِ پایتون
+        item.meta = {**(item.meta or {}), "error_tech": item.last_error[:300]}
         item.message = "ساخته نشد؛ در اجرای بعدی دوباره امتحان می‌شود."
         return {"ok": False, "error": item.last_error, "waiting": False}

@@ -29,6 +29,14 @@ KNOWN_PLACEHOLDERS = set(fill.FALLBACK) | {"فروشگاه"}
 _EMOJI = re.compile("[\U0001F000-\U0001FAFF☀-➿️]")
 _HAS_DIGIT = re.compile("[0-9۰-۹٠-٩]")
 
+class IdeaPoolExhausted(ValueError):
+    """بانکِ ایده برای این درخواست خالی شده: هیچ ایدهٔ تازه‌ای (که عنوانش از قبل در بانک نباشد) نمانده.
+
+    زیرکلاسِ ``ValueError`` است تا کدِ قدیمی که ``ValueError`` می‌گیرد (نمای API، پولیشِ برنامه) همان‌طور کار کند؛ برنامهٔ بازاریابی با گرفتنِ همین کلاس
+    کارِ «ایده‌ها» را «نیازمندِ شما» می‌کند، نه «ناموفق» (پیامش فارسی و برای مالک است). ورودی: پیامِ فارسی. بدون اثرِ جانبی.
+    """
+
+
 SYSTEM = (
     "You write short Persian content ideas for ONE specific small online shop (Instagram and Telegram). You answer with a single valid JSON object and "
     "nothing else. You never invent a product, a price, a discount, a percentage, a statistic, a number, a result, a customer quote, an award or any "
@@ -216,7 +224,7 @@ def generate(store, *, category: str = "", count: int = 5, topic: str = "", inst
         ideas = formulas.rule_ideas(ctx=ctx, topic=topic, product_name=getattr(product, "name", ""), facts=facts, category=category, count=count,
                                     variation=variation, liked=liked, taken=taken, source=source, today=today, product_names=names)
     if not ideas:
-        raise ValueError("برای این درخواست ایدهٔ تازه‌ای نمانده؛ موضوعِ دیگری بنویسید، دستهٔ دیگری را امتحان کنید یا چند واقعیتِ برند اضافه کنید.")
+        raise IdeaPoolExhausted("برای این درخواست ایدهٔ تازه‌ای نمانده؛ موضوعِ دیگری بنویسید، دستهٔ دیگری را امتحان کنید یا چند واقعیتِ برند اضافه کنید.")
 
     if via == "ai":
         message = "ایده‌ها را هوش مصنوعی نوشت" + (f" ({ai_info['label']})" if ai_info["label"] else "") + "؛ همه را پیش از انتشار با واقعیتِ فروشگاهتان تطبیق بدهید."

@@ -525,14 +525,57 @@ def job_progress(asset) -> dict | None:
             "message": message, "node": job.node.name if job.node_id else None}
 
 
+def plan_linked_ids(store) -> set[int]:
+    """شناسهٔ صداهایی که یکی از کارهای «برنامهٔ بازاریابی» فروشگاه به آن‌ها وصل است (``PlanItem.refs`` نوعِ ``audio_asset``).
+
+    چرا (۱۲/۰۷): صدای «گوینده»ِ برنامه تا روشن‌شدنِ سرورِ پردازش «در صف» می‌ماند؛ جاروی پیش‌نویس‌ها آن را بعد از یک روز پاک می‌کرد، کارِ صفش می‌ماند و برنامه
+    دوباره یک صدای هم‌متن و یک کارِ تازه می‌ساخت ⇒ کارِ تکراریِ بی‌صاحب. ورودی: store؛ خروجی: مجموعهٔ شناسه. مدل‌ها ⇐ خواندن: PlanItem. خطا ⇒ مجموعهٔ خالی."""
+    try:
+        from apps.mktplan.models import PlanItem
+
+        out: set[int] = set()
+        for refs in PlanItem.objects.filter(plan__store=store).exclude(refs=[]).values_list("refs", flat=True):
+            for r in refs or []:
+                if isinstance(r, dict) and r.get("type") == "audio_asset" and str(r.get("id", "")).isdigit():
+                    out.add(int(r["id"]))
+        return out
+    except Exception:  # noqa: BLE001 — برنامهٔ بازاریابی نباشد/خراب باشد ⇒ رفتارِ پیشین
+        return set()
+
+
 def sweep_drafts(store) -> int:
-    """Generated but never saved: gone after a day (the file too)."""
+    """Generated but never saved: gone after a day (the file too). صداهایی که برنامهٔ بازاریابی به آن‌ها وصل است (``plan_linked_ids``) پاک نمی‌شود؛ کارِ صفِ
+    صدای پاک‌شده را سیگنالِ ``post_delete`` (apps/ai/signals.py) لغو می‌کند."""
     from apps.ai.models import AudioAsset
 
-    old = AudioAsset.objects.filter(store=store, saved=False, created_at__lt=timezone.now() - timedelta(hours=DRAFT_HOURS))
+    keep = plan_linked_ids(store)
+    old = AudioAsset.objects.filter(store=store, saved=False, created_at__lt=timezone.now() - timedelta(hours=DRAFT_HOURS)).exclude(pk__in=keep)
     n = 0
     for asset in old:
         delete(asset)
+        n += 1
+    return n
+
+
+def cancel_orphan_jobs(store=None, *, min_age_min: int = 10) -> int:
+    """کارهای صفِ «صدا» را که هیچ صدایی (AudioAsset) دیگر به آن‌ها وصل نیست لغو می‌کند؛ شمارِ کارهای لغوشده را برمی‌گرداند.
+
+    چرا (۱۲/۰۷): صدایی که پاک یا جایگزین شده بود کارِ صفش را جا می‌گذاشت؛ با روشن‌شدنِ سرورِ پردازش همان گفتار چند بار ساخته می‌شد و به هیچ‌چیز نمی‌چسبید.
+    فقط کارهای ``origin='audio_studio'`` و نوعِ ``voice.*`` که هنوز ``QUEUED`` اند و دست‌کم ``min_age_min`` دقیقه از ساختشان گذشته (کاری که همین الان ساخته شده و
+    هنوز به صدایش وصل نشده نشمرده می‌شود). ورودی: store (None ⇒ همهٔ فروشگاه‌ها). مدل‌ها ⇐ خواندن: ComputeJob، AudioAsset؛ اثر جانبی: لغوِ کار (compute.services.cancel)."""
+    from apps.ai.models import AudioAsset
+    from apps.compute import services as CS
+    from apps.compute.models import ComputeJob
+
+    qs = ComputeJob.objects.filter(origin="audio_studio", kind__startswith="voice.", state=ComputeJob.State.QUEUED,
+                                   created_at__lt=timezone.now() - timedelta(minutes=min_age_min))
+    if store is not None:
+        qs = qs.filter(store=store)
+    n = 0
+    for job in qs:
+        if AudioAsset.objects.filter(job_uid=job.uid).exists():
+            continue
+        CS.cancel(job, "صدایی که این کار برایش ساخته شده بود دیگر نیست (حذف یا جایگزین شد)")
         n += 1
     return n
 

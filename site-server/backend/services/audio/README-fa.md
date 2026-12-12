@@ -37,6 +37,12 @@
 - **تلفظِ یک واژه** ⇒ واژه‌نامه در `fa_pron/lexicon_data.py` و `fa_pron/dictionary.py`
 - **سقفِ روزانهٔ تولیدِ صدا** ⇒ `studio.py` ⇒ `daily_limit`
 
+## صدای پیش‌نویس و کارِ صف (۱۲/۰۷)
+
+- `studio.sweep_drafts` صدایی را که فقط پیش‌نویس است (ذخیره نشده) بعد از یک روز پاک می‌کند، **مگر** صدایی که یکی از کارهای «برنامهٔ بازاریابی» به آن وصل است (`plan_linked_ids`)؛ آن صدا تا روشن‌شدنِ سرورِ پردازش در صف می‌ماند و دوباره‌سازی نمی‌شود.
+- هر `AudioAsset`ی که پاک شود کارِ صفِ ساختش را لغو می‌کند (سیگنالِ `post_delete` در `apps/ai/signals.py`)، مگر صدای دیگری همان کار را داشته باشد.
+- `studio.cancel_orphan_jobs(store)` کارِ صفِ `voice.*`ِ بی‌صدا را لغو می‌کند (با `mktplan_repair --only queue`).
+
 ## ارتباط با بقیه
 
 مدل‌های دیتابیسِ صدا در `apps/ai` (AudioEngine، AudioAsset، ClonedVoice)؛ کارهای GPU روی سرورِ پردازش (`apps/compute`).

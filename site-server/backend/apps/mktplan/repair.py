@@ -21,6 +21,12 @@
 * ``linesync`` — (۱۲/۰۵) شمارِ «n خانواده، m کدِ کالا»ی پیش‌نویسِ ریلز/کاتالوگ/کپشنِ هر خط با ``meta.line`` یکی می‌شود (ایرادِ ۳۱۸ به‌جای ۳۲۵).
 * ``visuals`` — (۱۲/۰۶) کاتالوگ/ارائه‌ای که جلد یا محصولش عکس ندارد (کادرِ گرادیانِ تهی؛ مثلاً نمونهٔ دستیِ چغر که «بازسازیِ خودکار» رویش اثر ندارد) تصویرِ صحنهٔ
   شخصیتِ برندِ فروشگاه را می‌گیرد؛ فقط جای خالی پر می‌شود و متن/قیمت/صفحه‌ها دست‌نخورده می‌ماند.
+* ``cycles`` — (۱۲/۰۷) کارِ «پروفایل»ِ دورِ دوم به بعد که هنوز به کارهای راه‌اندازیِ دورِ قبل وصل است، از آن‌ها جدا و با «بازبینیِ پروفایل» دوباره ساخته می‌شود
+  (کارهای قدیمی به‌جای خود می‌مانند و فقط در پیش‌نویس نام برده می‌شوند).
+* ``ideas`` — (۱۲/۱۲) کارِ «ایده‌ها»ی ناموفق که خطایش «ایدهٔ تازه‌ای نمانده» بود (بانکِ پر؛ شمارندهٔ تلاشش به سقف رسیده و تیک دیگر امتحانش نمی‌کرد) صفر و با سازندهٔ امروز دوباره
+  اجرا می‌شود: ایده می‌سازد یا «نیازمندِ شما» می‌شود (با پیامِ روشن). کارِ تصمیم‌گرفته‌شده و هر کارِ دیگر دست‌نخورده.
+* ``queue`` — (۱۲/۰۷) کارِ صفِ «ساختِ گفتار» که صدایی به آن وصل نیست (صدا پاک یا جایگزین شده) لغو می‌شود تا سرورِ پردازش گفتارِ بی‌صاحب نسازد؛ همان
+  گفتار فقط یک بار (برای صدای زنده) در صف می‌ماند. فقط کارِ هنوز‌منتظر؛ هیچ صدا یا کارِ در حالِ اجرا دست نمی‌خورد.
 * ``links`` — (۱۲/۰۵) برای هر کارِ محتوایی لینکِ ردیابیِ ``/go/<شناسه>/`` (UTM، وصل به ``nm_insight``) ساخته و به پیش‌نویس افزوده می‌شود.
 * ``docs`` — (۱۲/۰۵) کاتالوگ/ارائهٔ پیش‌نویسِ قاعده‌ایِ فروشگاه در جا با سازنده‌های امروز دوباره ساخته می‌شود (نامِ فارسی، جدولِ سایز و کد، پشتِ جلد با QR)؛
   پس از آن «استعلام قیمت»/نگهدارِ قیمت دوباره روی سند می‌نشیند و ویدیوی منتظرِ ارائه با اسلایدهای تازه ساخته می‌شود.
@@ -44,7 +50,7 @@ from .models import MarketingPlan, PlanItem
 logger = logging.getLogger(__name__)
 
 #: ترتیبِ اجرا مهم است: «spoken» (املای تلفظ) پیش از «texts» تا صداهای بازنویسی‌شده با املای تازه ساخته شوند
-STEPS = ("prices", "character", "numbers", "spoken", "texts", "brand", "drafts", "linesync", "docs", "visuals", "links")
+STEPS = ("prices", "character", "numbers", "spoken", "texts", "brand", "drafts", "linesync", "docs", "visuals", "links", "cycles", "ideas", "queue")
 #: نوع‌های کارِ محتوایی که پیش‌نویسِ متنی دارند و در برنامهٔ دو هفته با زاویه (pillar) ساخته می‌شوند
 _CONTENT = ("post", "carousel", "story", "reel")
 
@@ -564,6 +570,8 @@ def fix_drafts(store, log: Callable[[str], None]) -> dict:
         old = item.draft
         template = ""
         if item.kind == "profile":                                       # بایو/هایلایت: بی‌زاویه؛ از قالبِ امروز (رقمِ فارسی «(۸۸ نویسه)»)
+            if (plan.summary or {}).get("previous_cycle"):               # دورِ دوم به بعد: «بازبینیِ پروفایل» است و p_profile مالکِ متنش است
+                continue
             template = drafts.profile_draft(f) if not (meta.get("edited") or meta.get("adopted")) else ""
         elif pillar and not (meta.get("edited") or meta.get("adopted")):
             template = drafts.content_draft(item.kind, pillar, f, variant) if item.kind in _CONTENT else drafts.email_draft(f, pillar, variant)
@@ -888,6 +896,76 @@ def fix_visuals(store, log: Callable[[str], None]) -> dict:
     return rep
 
 
+# ----------------------------------------------------------------------------- گام ۱۱: دورِ دوم و کارهای دورِ قبل (۱۲/۰۷)
+
+def fix_cycles(store, log: Callable[[str], None]) -> dict:
+    """کارِ «پروفایل»ِ برنامهٔ دورِ دوم به بعد را از کارهای راه‌اندازیِ دورِ قبل جدا می‌کند و با «بازبینیِ پروفایل» (``producers._profile_review``) دوباره می‌سازد.
+
+    فقط برنامه‌ای که ``summary.previous_cycle`` دارد و کارِ بی‌تصمیم؛ کارِ کمپینیِ دورِ قبل (``producers._prior_cycle_task_ids``) از ``refs`` برداشته می‌شود، خودِ کارِ
+    کمپین و تاریخش دست‌نخورده می‌ماند. اجرای دوباره بی‌اثر است. ⇒ {detached، rebuilt}."""
+    rep = {"detached": 0, "rebuilt": 0}
+    for plan in MarketingPlan.objects.filter(store=store):
+        if not (plan.summary or {}).get("previous_cycle") or (plan.summary or {}).get("archived"):
+            continue
+        prior = producers._prior_cycle_task_ids(_ctx(store, plan, log))
+        keys: set[str] = set()
+        for item in plan.items.filter(kind="profile", decision=""):
+            mine = [r for r in refs.of_type(item, "campaign_task") if str(r.get("id")) in prior]
+            if not mine:
+                continue
+            for r in mine:
+                refs.remove(item, "campaign_task", r["id"])
+            item.draft = ""
+            item.meta = {k: v for k, v in (item.meta or {}).items() if k not in ("adopted", "polished", "checks")}
+            item.save(update_fields=["refs", "draft", "meta", "updated_at"])
+            rep["detached"] += len(mine)
+            keys.add(item.key)
+            log(f"  {item.key}: {len(mine)} کارِ راه‌اندازیِ دورِ قبل جدا شد.")
+        if keys:
+            _rerun(plan, keys, log)
+            rep["rebuilt"] += len(keys)
+    return rep
+
+
+# ----------------------------------------------------------------------------- گام ۱۲: بانکِ ایدهٔ پر (۱۲/۱۲)
+
+#: خطای قدیمیِ «بانکِ ایده پر است» در last_error («ValueError: برای این درخواست ایدهٔ تازه‌ای نمانده؛ …»)
+_POOL_FULL = re.compile(r"ایدهٔ تازه.?ای نمانده")
+
+
+def fix_ideas(store, log: Callable[[str], None]) -> dict:
+    """کارِ «ایده‌ها»ی ناموفقِ بانکِ پر را صفر و دوباره اجرا می‌کند؛ ⇒ {reset}.
+
+    فقط کارِ بی‌تصمیمِ ``FAILED`` از برنامهٔ بایگانی‌نشده که ``last_error`` اش «ایدهٔ تازه‌ای نمانده» است: شمارندهٔ ``meta.tries`` (به ۶ رسیده بود، پس تیکِ
+    پس‌زمینه دیگر امتحانش نمی‌کرد) صفر می‌شود و ``producers.p_ideas`` ی امروز اجرا می‌شود (ایده می‌سازد یا «نیازمندِ شما»). اجرای دوباره بی‌اثر است."""
+    rep = {"reset": 0}
+    for plan in MarketingPlan.objects.filter(store=store):
+        if (plan.summary or {}).get("archived"):
+            continue
+        keys: set[str] = set()
+        for item in plan.items.filter(kind="ideas", decision="", status=PlanItem.Status.FAILED):
+            if not _POOL_FULL.search(item.last_error or ""):
+                continue
+            item.meta = {**(item.meta or {}), "tries": 0}
+            item.save(update_fields=["meta", "updated_at"])
+            keys.add(item.key)
+            rep["reset"] += 1
+            log(f"  {item.key}: خطای «بانکِ ایده پر است» صفر شد و دوباره اجرا می‌شود.")
+        _rerun(plan, keys, log)
+    return rep
+
+
+# ----------------------------------------------------------------------------- گام ۱۳: کارِ صفِ بی‌صاحب (۱۲/۰۷)
+
+def fix_queue(store, log: Callable[[str], None]) -> dict:
+    """کارهای صفِ «ساختِ گفتار»ِ بی‌صاحبِ فروشگاه را لغو می‌کند (``services.audio.studio.cancel_orphan_jobs``). ⇒ {cancelled}. اجرای دوباره بی‌اثر است."""
+    from services.audio import studio
+
+    n = studio.cancel_orphan_jobs(store)
+    log(f"  صف: {n} کارِ ساختِ گفتارِ بی‌صاحب لغو شد." if n else "  صف: کارِ بی‌صاحبی نبود.")
+    return {"cancelled": n}
+
+
 # ----------------------------------------------------------------------------- ورودیِ اصلی
 
 def repair_store(store, *, steps: tuple[str, ...] = STEPS, respell: dict[str, str] | None = None, log: Callable[[str], None] = print) -> dict:
@@ -921,6 +999,12 @@ def repair_store(store, *, steps: tuple[str, ...] = STEPS, respell: dict[str, st
                 out[step] = fix_visuals(store, log)
             elif step == "links":
                 out[step] = fix_links(store, log)
+            elif step == "cycles":
+                out[step] = fix_cycles(store, log)
+            elif step == "ideas":
+                out[step] = fix_ideas(store, log)
+            elif step == "queue":
+                out[step] = fix_queue(store, log)
             else:
                 out[step] = fix_spoken(store, respell or {}, log)
         except Exception as exc:  # noqa: BLE001 — خرابیِ یک گام بقیه را نمی‌خواباند

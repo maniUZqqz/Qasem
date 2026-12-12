@@ -277,6 +277,7 @@ class LookbookImagesTests(SimpleTestCase):
         """منبعِ تصویرِ ساختگی با کیفیتِ از پیش‌تعیین‌شده برای هر ref."""
 
         def __init__(self, table):
+            """جدولِ {ref: کیفیت} را نگه می‌دارد (ورودی: table)."""
             self.table = table
 
         def quality(self, ref):

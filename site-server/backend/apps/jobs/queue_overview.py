@@ -29,6 +29,28 @@ def _row(kind: str, label: str, obj, title: str, state: str, state_label: str, *
             "message": (message or "")[:200], "created_at": obj.created_at.isoformat() if getattr(obj, "created_at", None) else "", "url": url}
 
 
+def _hashes_of(uids: set[str]) -> set[str]:
+    """امضای درخواست (``request_hash``)ِ کارهای پردازشیِ ``uids`` (شناسه‌های رشته‌ای)؛ امضای خالی یا شناسهٔ نامعتبر نادیده گرفته می‌شود. فقط می‌خواند."""
+    out: set[str] = set()
+    if not uids:
+        return out
+    try:
+        import uuid
+
+        from apps.compute.models import ComputeJob
+
+        valid = []
+        for u in uids:
+            try:
+                valid.append(uuid.UUID(str(u)))
+            except ValueError:
+                continue
+        out = {h for h in ComputeJob.objects.filter(uid__in=valid).values_list("request_hash", flat=True) if h}
+    except Exception:  # noqa: BLE001 — فقط حذفِ تکراری است
+        return set()
+    return out
+
+
 def overview(store) -> dict:
     """همهٔ کارهای منتظر/در حالِ ساختِ فروشگاه + شمارش‌ها + وضعِ سرورِ پردازش. خطا در یک منبع بقیه را نمی‌خواباند."""
     rows: list[dict] = []
@@ -95,9 +117,18 @@ def overview(store) -> dict:
         from apps.compute import queue as cq
         from apps.compute.models import ComputeJob as J
 
+        # درخواستِ هم‌امضا (request_hash) که ردیفِ دامنه‌ای‌اش (صدا، موشن، …) نمایش داده شده، دوباره به‌صورتِ «کارِ پردازشی» نمی‌آید؛ و کارهای هم‌امضای باقی‌مانده
+        # یک ردیف‌اند (۱۲/۰۷: شش «ساختِ گفتار» کنارِ شش «گوینده» برای شش متن). امضای خالی (کارِ صف‌شدهٔ بی‌هش) هرگز با دیگری یکی حساب نمی‌شود.
+        shown_hash = _hashes_of(covered)
+        seen: set[tuple[str, str]] = set()
         for j in J.objects.filter(store=store, state__in=(J.State.QUEUED, J.State.CLAIMED, J.State.RUNNING)).order_by("id"):
             if str(j.uid) in covered:
                 continue
+            h = (j.request_hash or "").strip()
+            if h and (h in shown_hash or (j.kind, h) in seen):
+                continue
+            if h:
+                seen.add((j.kind, h))
             rows.append(_row("compute", cq.kind_label(j.kind), j, cq.kind_label(j.kind), j.state, j.get_state_display(), waiting=j.state == J.State.QUEUED, message=j.message))
     except Exception:  # noqa: BLE001
         pass

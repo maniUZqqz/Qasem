@@ -384,6 +384,7 @@
 - `renderers.py` — رندرِ JSON که هرگز بدنهٔ خالی نمی‌دهد: `NullableJSONRenderer` مقدارِ `None` را به `null` تبدیل می‌کند (در REST_FRAMEWORK["DEFAULT_RENDERER_CLASSES"] ثبت شده).
 - `tests_bidi.py` — آزمونِ `bidi.isolate_ltr` (قاعده‌ها، تکرارپذیری، حالتِ LRM) و رندرِ واقعیِ Pillow/raqm: کدِ `1111-2222-3333` در متنِ فارسی به همان ترتیب کشیده می‌شود.
 - `tests_api_errors.py` — آزمون‌های «common» — موضوع: api errors (۶ آزمون در ۳ کلاس)؛ کلاسِ `IntOverflowTests`: عددِ صحیحِ بزرگ در `/jobs/?store=` و `store_id` ِ site-import ⇒ ۴۰۰/۴۰۴ نه ۵۰۰ (سرریز).
+- `tests_autopush_mirror.py` — آزمونِ «ساخت‌های سایت و پنل در آینهٔ عمومی نمی‌مانند»: `git-autopush.sh` را روی ریشه/آینه/راه‌دورِ ساختگی اجرا می‌کند (زبالهٔ `.next.prev-*`، `.next.failed-*`، `dist.*` از آینه می‌رود و به راه‌دور نمی‌رود، کدِ واقعی می‌ماند، اجرای دوم بی‌تغییر است) و می‌بیند مسیرِ `/favicon.ico` پویا (force-dynamic) است (۵ آزمون در ۲ کلاس).
 - `tests_fatext.py` — آزمون‌های «common» — موضوع: fatext (10 آزمون در 3 کلاس).
 - `tests_ops.py` — آزمونِ «عملیاتِ سرور» (ممیزیِ ۱۴۰۵/۰۸/۲۳، دستهٔ nm_ops): پوشهٔ موقتِ آزمون‌ها، اسکریپت‌های deploy/nm/ops، لاگ، و ۴۰۴ ِ JSON.
 - `tests_post_r6_cleanup.py` — آزمونِ `deploy/nm/post-r6-cleanup.sh` روی ریشهٔ موقت: اصلاحِ املای «آباوان»، حذفِ دقیقِ `dist.prev-abaone*` فقط با پنلِ سالم و پرهیز از بقیهٔ `dist.prev-*`.
@@ -4120,7 +4121,7 @@
 
 ### `website/app/favicon.ico/`
 
-- `route.ts` — `GET /favicon.ico` ← ریدایرکتِ دائمی (۳۰۸) به آیکونِ ساخته‌شدهٔ سایت (`/icon`)؛ پیش‌تر ۴۰۴ بود و هر بارگذاری یک خطای کنسول می‌ساخت.
+- `route.ts` — `GET /favicon.ico` ← ریدایرکتِ دائمی (۳۰۸) به آیکونِ ساخته‌شدهٔ سایت (`/icon`)؛ پیش‌تر ۴۰۴ بود و هر بارگذاری یک خطای کنسول می‌ساخت. با `export const dynamic = "force-dynamic"` تا Next.js برای هر درخواست «Failed to update prerender cache» ننویسد (رفتارِ بیرونی همان ۳۰۸ است).
 
 ### `website/app/feed.xml/`
 
@@ -5646,7 +5647,7 @@
 - `bump-version.sh` — بالا بردنِ شمارهٔ نسخهٔ NMarketing (۲٫۶۰ ⇒ ۲٫۶۱)؛ از install.sh و autopush هم صدا زده می‌شود. گزینهٔ `--stamp-commit <هش>` فقط commit ِ build.json را عوض می‌کند (بعد از push).
 - `env.production` — الگوی `backend/.env` ِ تولید (install.sh جای‌نگهدارها را پر می‌کند).
 - `owner-steps-extra.example.json` — نمونهٔ فایلِ کارهای مخصوصِ یک نصب برای «کارهایی که فقط خودِ مالک می‌تواند بکند» (`NM_DATA_DIR/owner-steps-extra.json`)؛ همان کارِ «تأییدِ واقعیت‌های چغر» که پیش‌تر در کدِ `owner_steps.py` بود.
-- `git-autopush.sh` — همگام‌سازیِ کدِ سرور با مخزنِ عمومیِ GitHub (دو پوشه: site-server و processing-server) هر ۶ ساعت. از minors-fix: build.json ِ آینه commit ِ خالی دارد و بعد از push موفق هشِ HEAD روی build.json ِ سرور نوشته می‌شود تا `/api/v1/version/` با HEAD گیت‌هاب یکی باشد.
+- `git-autopush.sh` — همگام‌سازیِ کدِ سرور با مخزنِ عمومیِ GitHub (دو پوشه: site-server و processing-server) هر ۶ ساعت. از minors-fix: build.json ِ آینه commit ِ خالی دارد و بعد از push موفق هشِ HEAD روی build.json ِ سرور نوشته می‌شود تا `/api/v1/version/` با HEAD گیت‌هاب یکی باشد. **ساخت‌های سایت و پنل هرگز در آینه نمی‌مانند** (دورِ دومِ لفت‌اوور): `website/.next*` (از جمله `.next.prev-*` و `.next.failed-*`) و `frontend/dist.*` هم از rsync کنار گذاشته می‌شوند و اگر در اجراهای پیشین رفته باشند در هر اجرا از آینه پاک می‌شوند (rsync بدونِ `--delete-excluded` چیزِ مستثنی را پاک نمی‌کند، پس پاک‌سازیِ صریح هم هست)؛ آزمون: `apps.common.tests_autopush_mirror`. پوشهٔ بازگشتِ ساخت را بیرون از درختِ اجرا نگه دارید (مثلاً `/root/backups/<کار>/`)، نه کنارِ `website/.next`.
 - `install-img2code.sh` — نصبِ وابستگی‌های «تصویر به کد» (tesseract، بستهٔ mv2code) بدونِ torch.
 - `install.sh` — نصب/به‌روزرسانیِ کاملِ NMarketing روی سرور (venv، .env، migrate، ساختِ پنل، systemd، nginx)؛ idempotent.
 - `nginx-port_8040.conf` — nginx ِ پورتِ 8040: سایتِ عمومی `/`، پنل `/panel/`، جنگو `/api/ /admin/ …`، فایل‌های ایستا.

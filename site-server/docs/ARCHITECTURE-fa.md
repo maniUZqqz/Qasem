@@ -150,7 +150,7 @@ SPA با React 18 + TypeScript + Vite + Tailwind 4، زیرِ `/panel/` (`vite.c
   `AI_MODE_TEXT/IMAGE/VIDEO`، `COMFYUI_BASE_URL`، `FFMPEG_BIN`. **هیچ رازی در git نمی‌رود** (`backend/.env`، `deploy/nm/ai.env`، `website/.env*`، `data/` در `.gitignore` و autopush حذف می‌شوند).
 - **دامنه و SSL:** `deploy/nm/nm-domain.sh example.ir --www` (اول `--dry-run`)؛ راهنما: `docs/deploy/domain-fa.md`.
 - **بکاپ:** شبانه (`nm-backup`: دیتابیس‌ها با `sqlite3 .backup`)؛ پیش از هر migration یک بکاپِ دستی بگیرید.
-- **آینهٔ عمومی:** `deploy/nm/git-autopush.sh` پوشهٔ `site-server/` (همین مخزن) و `processing-server/` را به `maniUZqqz/Qasem` می‌فرستد؛ **مخزن عمومی است** — داده یا راز نگذارید.
+- **آینهٔ عمومی:** `deploy/nm/git-autopush.sh` پوشهٔ `site-server/` (همین مخزن) و `processing-server/` را به `maniUZqqz/Qasem` می‌فرستد؛ **مخزن عمومی است** — داده یا راز نگذارید. **ساخت‌های سایت و پنل هرگز در آینه نمی‌مانند** (دورِ دومِ لفت‌اوور): `website/.next*` (از جمله `.next.prev-*` و `.next.failed-*`) و `frontend/dist.*` هم از rsync کنار گذاشته می‌شوند و اگر در اجراهای پیشین رفته باشند در هر اجرا از آینه پاک می‌شوند (rsync بدونِ `--delete-excluded` چیزِ مستثنی را پاک نمی‌کند، پس پاک‌سازیِ صریح هم هست)؛ آزمون: `apps.common.tests_autopush_mirror`. پوشهٔ بازگشتِ ساخت را بیرون از درختِ اجرا نگه دارید (مثلاً `/root/backups/<کار>/`)، نه کنارِ `website/.next`.
 - **آزمون:** `cd backend && ../venv/bin/python -X utf8 manage.py test apps.<اپ> --noinput` (آزمون‌ها `tests*.py` کنارِ هر اپ‌اند)؛ پنل: `npx tsc --noEmit -p .` و `frontend/tests/`؛
   سایت: `npx tsc --noEmit`. چک‌لیستِ کامل: `docs/VERIFICATION.md`.
 

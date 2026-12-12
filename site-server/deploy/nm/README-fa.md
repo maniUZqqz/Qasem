@@ -10,7 +10,7 @@
 | `build-kit-packages.sh` | ساختِ دو بستهٔ دانلودیِ نودهای پردازش (کیت برنامه‌ها و مدل‌ها) بعد از جابه‌جاییِ سرور. |
 | `bump-version.sh` | بالا بردنِ شمارهٔ نسخهٔ NMarketing (۲٫۶۰ ⇒ ۲٫۶۱)؛ از install.sh و autopush هم صدا زده می‌شود. `--stamp-commit <هش>` فقط commit ِ build.json را عوض می‌کند (autopush بعد از push صدایش می‌زند). |
 | `env.production` | الگوی `backend/.env` ِ تولید (install.sh جای‌نگهدارها را پر می‌کند). |
-| `git-autopush.sh` | همگام‌سازیِ کدِ سرور با مخزنِ عمومیِ GitHub (دو پوشه: site-server و processing-server) هر ۶ ساعت. build.json ِ آینه commit ِ خالی دارد؛ بعد از push هشِ HEAD روی build.json ِ سرور نوشته می‌شود. |
+| `git-autopush.sh` | همگام‌سازیِ کدِ سرور با مخزنِ عمومیِ GitHub (دو پوشه: site-server و processing-server) هر ۶ ساعت. build.json ِ آینه commit ِ خالی دارد؛ بعد از push هشِ HEAD روی build.json ِ سرور نوشته می‌شود. **ساخت‌های سایت و پنل هرگز در آینه نمی‌مانند** (دورِ دومِ لفت‌اوور): `website/.next*` (از جمله `.next.prev-*` و `.next.failed-*`) و `frontend/dist.*` هم از rsync کنار گذاشته می‌شوند و اگر در اجراهای پیشین رفته باشند در هر اجرا از آینه پاک می‌شوند (rsync بدونِ `--delete-excluded` چیزِ مستثنی را پاک نمی‌کند، پس پاک‌سازیِ صریح هم هست)؛ آزمون: `apps.common.tests_autopush_mirror`. پوشهٔ بازگشتِ ساخت را بیرون از درختِ اجرا نگه دارید (مثلاً `/root/backups/<کار>/`)، نه کنارِ `website/.next`.
 | `install-img2code.sh` | نصبِ وابستگی‌های «تصویر به کد» (tesseract، بستهٔ mv2code) بدونِ torch. |
 | `install.sh` | نصب/به‌روزرسانیِ کاملِ NMarketing روی سرور (venv، .env، migrate، ساختِ پنل، systemd، nginx)؛ idempotent. |
 | `nginx-port_8040.conf` | nginx ِ پورتِ 8040: سایتِ عمومی `/`، پنل `/panel/`، جنگو `/api/ /admin/ …`، فایل‌های ایستا. |

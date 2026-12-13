@@ -431,7 +431,8 @@ print("PROBE" + json.dumps({
         self.assertEqual(got["api_keys"], 1)
         for path in ("/3d/", "/api/v1/compute/", "/api/v1/notifications", "/health", "/insight/", "/go/", "/static/"):
             self.assertIn(path, got["exclude"])
-        self.assertEqual(got["beacon"], ["pageview", "click", "scroll", "custom"])
+        # ۱٫۲٫۰: «move» (لایهٔ حرکتِ ماوس ِ نقشهٔ حرارتی) هم از مرورگر پذیرفته می‌شود؛ رویدادهای پول/ثبت‌نام همچنان فقط از سرور
+        self.assertEqual(got["beacon"], ["pageview", "click", "scroll", "custom", "move"])
 
     KILL_PROBE = """
 import json

@@ -1253,7 +1253,9 @@ if NM_INSIGHT_ON:
             "/panel/",
         ]),
         # رویدادهای کسب‌وکار (ثبت‌نام، سبد، پرداخت، خرید، ورود) فقط از سرور می‌آیند؛ مرورگر نمی‌تواند جعلشان کند
-        "BEACON_TYPES": ["pageview", "click", "scroll", "custom"],
+        # ۱۴۰۵/۰۹/۲۲ (nm_insight ۱٫۲٫۰): «move» = شبکهٔ درشتِ حرکتِ ماوس برای لایهٔ «حرکت» ِ نقشهٔ حرارتی (یک رویداد هنگامِ ترکِ صفحه)؛
+        # رویدادِ کسب‌وکار نیست، پس قاعدهٔ بالا («پول/ثبت‌نام فقط از سرور») سرِ جایش است.
+        "BEACON_TYPES": ["pageview", "click", "scroll", "custom", "move"],
         "APP_API_TYPES": ["pageview", "click", "scroll", "custom"],
         # NM اپِ موبایلِ آمارگیر ندارد؛ /insight/e فقط با کلیدِ سرور باز می‌شود (بدونِ آن ۴۰۳)
         "API_KEYS": [os.getenv("NM_INSIGHT_API_KEY") or _hashlib.sha256((SECRET_KEY + "|nm-insight-e").encode()).hexdigest()[:40]],

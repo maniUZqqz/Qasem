@@ -106,7 +106,9 @@ class EmojiRuleTests(SimpleTestCase):
         self.assertNotIn("🚀", out)
 
     def test_one_budget_is_shared_by_the_texts_of_a_caption(self):
-        """«Instagram 2-4 per caption» means the whole caption, not each text."""
+        """آزمون: سقفِ «۲ تا ۴ برای اینستاگرام» برای کلِ کپشن است، نه برای هر متن.
+
+        «Instagram 2-4 per caption» means the whole caption, not each text."""
         texts = {
             "short": "الف 🧠 ب 💪", "medium": "ج 🚀", "long": "د ✨ ه 📲", "cta": "همین حالا 🔥",
         }
@@ -311,7 +313,9 @@ class ValidateCaptionsTests(SimpleTestCase):
         self.assertTrue(any("same paragraph" in p for p in problems))
 
     def test_a_length_that_was_missing_is_not_blamed_for_being_a_copy(self):
-        """The fallback copies the best text into an empty length by design."""
+        """آزمون: طولی که خالی بود و جایگزین آن را از بهترین متن پر کرد، «تکراری» شمرده نمی‌شود.
+
+        The fallback copies the best text into an empty length by design."""
         ok, problems, fixed = self.run_validate(item(medium=M20, long=""))
         self.assertTrue(ok, problems)
         self.assertEqual(fixed["long"], fixed["medium"])
@@ -413,7 +417,7 @@ class ValidateWithProductTests(TestCase):
         text = prompts.build_captions_prompt(self.single, None, ["INSTAGRAM"], "", "")
         self.assertNotIn("«نیم‌فاصله»", text)
         self.assertNotIn("«نیم‌فاصله»", text)
-        self.assertEqual(prompts.CAPTIONS_PROMPT_VERSION, "6")
+        self.assertEqual(prompts.CAPTIONS_PROMPT_VERSION, "7")
 
 
 def _answer(**over):
@@ -424,7 +428,9 @@ def _answer(**over):
 
 
 class CaptionTaskEnforcementTests(TestCase):
-    """The rules inside the real task: retry, then keep the draft with warnings."""
+    """آزمون‌های قاعده‌های کپشن داخلِ تسکِ واقعی: تلاشِ دوباره، سپس نگه‌داشتنِ پیش‌نویس با هشدار.
+
+    The rules inside the real task: retry, then keep the draft with warnings."""
 
     def setUp(self):
         """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
@@ -488,7 +494,9 @@ class CaptionTaskEnforcementTests(TestCase):
         self.assertEqual(job.result["warnings"], {})
 
     def test_the_same_opening_line_as_an_earlier_draft_is_warned_at_generation_too(self):
-        """The panel's serializer warns about a repeated hook; the stored job result must say the same."""
+        """آزمون: هشدارِ «جملهٔ آغازِ تکراری» در نتیجهٔ ذخیره‌شدهٔ کار هم می‌آید، نه فقط در پنل.
+
+        The panel's serializer warns about a repeated hook; the stored job result must say the same."""
         Caption.objects.create(
             store=self.store, product=self.product, platform="INSTAGRAM", short_text="کوتاه و روشن!",
         )

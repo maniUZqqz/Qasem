@@ -1,4 +1,6 @@
-"""agent 2.11: bootstrap.py - declarative, idempotent installs with fake installers (no network, no pip)."""
+"""آزمون‌های bootstrap.py (عامل ۲٫۱۱): نصب‌های اعلانی و تکرارپذیر با نصب‌کننده‌های ساختگی (بی‌شبکه، بی pip).
+
+agent 2.11: bootstrap.py - declarative, idempotent installs with fake installers (no network, no pip)."""
 import glob
 import hashlib
 import json
@@ -18,7 +20,9 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 class FakeSystem:
-    """A pretend computer: venvs, installed pip distributions, downloadable files. `run` and `fetch` are what Ctx calls."""
+    """رایانهٔ ساختگی برای آزمون: venvها، بسته‌های pip ِ نصب‌شده و فایل‌های قابلِ دانلود؛ run و fetch همان چیزی است که Ctx صدا می‌زند.
+
+    A pretend computer: venvs, installed pip distributions, downloadable files. `run` and `fetch` are what Ctx calls."""
 
     def __init__(self, data):
         """سازنده: مقداردهیِ اولیهٔ شیء"""
@@ -357,6 +361,90 @@ class ArchiveAndFilesTests(Base):
         self.engine().run_once()
         self.assertEqual(len(self.sys.fetches), n)
 
+    def _preinstalled(self, content=b"EXE"):
+        """تابعِ کمکیِ آزمون: نصبِ قدیمیِ بی‌نشانگر (مثلِ Blenderِ worker-3d.bat) را روی دیسک می‌سازد؛ خروجی: (zip، قلمِ archive با adopt)."""
+        import zlib
+        data = self.zip_bytes()
+        exe = os.path.join(self.data, "vendor", "node", "node.exe")
+        os.makedirs(os.path.dirname(exe), exist_ok=True)
+        os.makedirs(os.path.join(self.data, "vendor", "node", "lib"), exist_ok=True)
+        with open(exe, "wb") as fh:
+            fh.write(content)
+        pins = {"files": [{"path": "vendor/node/node.exe", "size": 3, "crc32": "%08x" % (zlib.crc32(b"EXE") & 0xFFFFFFFF)}], "dirs": ["vendor/node/lib"]}
+        item = dict(self.NODE, sha256=hashlib.sha256(data).hexdigest(), adopt=pins, big=True)
+        return data, item
+
+    def test_an_old_install_without_a_marker_is_adopted_not_downloaded_again(self):
+        """آزمون: نصبِ قدیمیِ بی‌نشانگر که با سنجاق‌ها (اندازه + CRC32 + پوشه‌ها) می‌خواند پذیرفته می‌شود؛ دانلودِ ۳۸۰مگابایتیِ دوباره روی خطِ بد نیست (up3d.render منتظر نمی‌ماند)."""
+        data, item = self._preinstalled()
+        self.spec("blender-3d", kinds=["up3d.render"], items=[item])
+        self.sys.downloads["http://site/3d/files/downloads/node.zip"] = data
+        self.window_open[0] = False                      # حتی بازهٔ دانلود بسته باشد: پذیرش دانلود نیست
+        eng = self.engine()
+        eng.run_once()
+        st = eng.status()
+        self.assertEqual(st["features"]["blender-3d"]["state"], "ready", st)
+        self.assertEqual(self.sys.fetches, [], "هیچ دانلودی نباید شروع شود")
+        self.assertEqual(st["blocked_kinds"], {}, "کارِ up3d.render دیگر در صفِ سایت نگه داشته نمی‌شود")
+        with open(os.path.join(self.data, "vendor", "node", ".nm-bootstrap.json"), encoding="utf-8") as fh:
+            mk = json.load(fh)
+        self.assertEqual((mk["sha256"], mk["source"]), (item["sha256"], "adopted"))
+        eng.run_once()                                   # دورِ دوم: نشانگر هست؛ چیزی عوض نمی‌شود
+        self.assertEqual(self.sys.fetches, [])
+
+    def test_a_different_install_is_not_adopted_and_is_downloaded(self):
+        """آزمون: فایلی با محتوای دیگر (نسخهٔ دیگر یا ناقص) پذیرفته نمی‌شود و همان دانلودِ سنجاق‌شده انجام می‌شود."""
+        data, item = self._preinstalled(content=b"EX2")      # هم‌اندازه ولی CRC دیگر
+        self.spec("node-js", items=[item])
+        self.sys.downloads["http://site/3d/files/downloads/node.zip"] = data
+        eng = self.engine()
+        eng.run_once()
+        self.assertEqual(eng.status()["features"]["node-js"]["state"], "ready")
+        self.assertEqual(self.sys.fetches, ["http://site/3d/files/downloads/node.zip"])
+        with open(os.path.join(self.data, "vendor", "node", ".nm-bootstrap.json"), encoding="utf-8") as fh:
+            self.assertNotEqual(json.load(fh)["source"], "adopted")
+
+    def test_a_sha256_pin_must_match_too(self):
+        """آزمون: سنجاقِ sha256 (اختیاری) هم باید بخواند؛ اندازه و CRC درست ولی sha256 ِ دیگر ⇒ پذیرش نیست و دانلود انجام می‌شود."""
+        data, item = self._preinstalled()
+        good = dict(item, adopt=dict(item["adopt"], files=[dict(item["adopt"]["files"][0], sha256=hashlib.sha256(b"EXE").hexdigest())]))
+        bad = dict(item, adopt=dict(item["adopt"], files=[dict(item["adopt"]["files"][0], sha256="0" * 64)]))
+        ctx = bs.Ctx(self.data, site="http://site", run=self.sys.run, fetch=self.sys.fetch, gpu_present=True, plat="win", py=sys.executable)
+        ok, why = bs._archive_check(ctx, bad)
+        self.assertFalse(ok)
+        self.assertIn("differs from the pinned one", why)
+        ok, why = bs._archive_check(ctx, good)
+        self.assertTrue(ok, why)
+        self.assertIn("adopted", why)
+
+    def test_a_missing_pinned_folder_or_a_spec_without_adopt_is_never_adopted(self):
+        """آزمون: پوشهٔ سنجاق‌شده نباشد، یا قلمِ adopt در spec نباشد ⇒ پذیرش نیست."""
+        data, item = self._preinstalled()
+        shutil.rmtree(os.path.join(self.data, "vendor", "node", "lib"))
+        ok, why = bs._archive_check(bs.Ctx(self.data, site="http://site", run=self.sys.run, fetch=self.sys.fetch, gpu_present=True, plat="win",
+                                           py=sys.executable), item)
+        self.assertFalse(ok)
+        self.assertIn("differs from the pinned one", why)
+        data2, plain = self._preinstalled()
+        plain.pop("adopt")
+        ok, why = bs._archive_check(bs.Ctx(self.data, site="http://site", run=self.sys.run, fetch=self.sys.fetch, gpu_present=True, plat="win",
+                                           py=sys.executable), plain)
+        self.assertFalse(ok)
+
+    def test_the_shipped_blender_spec_pins_the_official_files(self):
+        """آزمون: requirements.d/blender-3d.json برای نصبِ قدیمیِ Blender سنجاقِ واقعی دارد (اندازه و CRC32ِ blender.exe از زیپِ رسمیِ ۴٫۵٫۱۴)."""
+        specs, errors = bs.load_specs(os.path.join(HERE, "requirements.d"))
+        self.assertEqual(errors, [])
+        spec = next(s for s in specs if s["feature"] == "blender-3d")
+        item = next(i for i in spec["items"] if i["id"] == "blender")
+        exe = item["adopt"]["files"][0]
+        self.assertEqual((exe["path"], exe["size"], exe["crc32"]), ("vendor/blender/blender.exe", 96093144, "fb9156bf"))
+        self.assertRegex(exe["sha256"], r"^[0-9a-f]{64}$")
+        for f in item["adopt"]["files"]:
+            self.assertRegex(f["crc32"], r"^[0-9a-f]{8}$")
+            self.assertTrue(f["path"].startswith(item["dest"] + "/"), "سنجاق باید زیرِ پوشهٔ مقصد باشد")
+        self.assertTrue(item["adopt"]["dirs"])
+
     def test_big_files_wait_for_the_download_window_small_ones_do_not(self):
         """آزمون: «big files wait for the download window small ones do not»"""
         data = self.zip_bytes()
@@ -477,7 +565,9 @@ class WorkerLoopTests(Base):
 
 
 class FirstInstallAndRetryTests(Base):
-    """2026-11-14: the owner switches the node on during the day - the download window must not hold back the first install, and a
+    """آزمون‌ها: بازهٔ دانلود جلوی نصبِ نخست را نمی‌گیرد و گامِ ناموفق هرگز کلیک لازم ندارد (۱۴۰۵/۰۸/۲۳).
+
+    2026-11-14: the owner switches the node on during the day - the download window must not hold back the first install, and a
     failed step must never need a click."""
 
     PIP = [{"id": "venv", "type": "venv", "name": "e"},
@@ -558,7 +648,9 @@ class FirstInstallAndRetryTests(Base):
         self.assertEqual(eng.status()["features"]["rt"]["state"], "ready")
 
     def test_nothing_shipped_waits_for_the_download_window_on_a_first_install(self):
-        """Every requirements.d file of this package, with the window shut and no network: each step either runs or fails on its own
+        """آزمون: هیچ فایلِ requirements.d در نصبِ نخست «منتظرِ بازهٔ دانلود» نمی‌ماند.
+
+        Every requirements.d file of this package, with the window shut and no network: each step either runs or fails on its own
         (the fake download answers 404) - none of them sits in «waiting for the download window»."""
         import shutil as _sh
         for name in os.listdir(os.path.join(HERE, "requirements.d")):

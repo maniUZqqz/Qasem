@@ -17,6 +17,9 @@ except Exception:  # noqa: BLE001
 
 from . import SelfTest, Spec, Verdict, caps_ok, register
 from .ollama import _configured, _text_available, pick_text
+from .brandword import brand_title
+
+BRAND = brand_title("chagher")      # نامِ برندِ نمونه در متنِ فهرست؛ از بستهٔ برند خوانده می‌شود، نه ثابت در کد
 
 
 def build_ai(ctx):
@@ -92,7 +95,7 @@ def virtual(ctx):
 if _ds is not None:
     register(SelfTest(key="design_deck_ai", label="استودیوی طراحی: پیش‌نویسِ ارائه با مدلِ خودِ شما", group="text", kind="ollama.generate", build=build_ai, check=check_ai,
                       available=_text_available, gpu_required=False, optional=True, order=34, after=("ollama_text",), requeue={"kinds": ("ollama.generate",)},
-                      describe="پرسشِ واقعیِ ارائهٔ چغر؛ باید JSONِ فارسیِ معتبر و بی‌عددِ ساختگی بدهد"))
+                      describe="پرسشِ واقعیِ ارائهٔ %s؛ باید JSONِ فارسیِ معتبر و بی‌عددِ ساختگی بدهد" % BRAND))
     register(SelfTest(key="design_slides_mp4", label="استودیوی طراحی: ویدیوی ارائه روی کارت (NVENC)", group="video", kind="edit.slides_mp4", build=build_video, check=check_video,
                       available=_video_available, gpu_required=True, optional=True, order=35, needs_features=("ffmpeg-nvenc",), requeue={"kinds": ("edit.slides_mp4",)},
                       describe="۳ اسلاید ⇒ MP4 با ffmpeg روی کارتِ گرافیک؛ عاملِ قدیمی «ردشده» است تا به‌روزرسانی شود"))

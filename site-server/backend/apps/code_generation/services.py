@@ -56,6 +56,7 @@ def scaffold_shop(project):
         dict(name='slug', verbose_name_fa='اسلاگ', field_type='SlugField', max_length=200, unique=True),
         dict(name='description', verbose_name_fa='توضیح', field_type='TextField', blank=True),
         dict(name='price', verbose_name_fa='قیمت (تومان)', field_type='DecimalField', default='0'),
+        dict(name='price_inquiry', verbose_name_fa='استعلام قیمت (قیمت منتشر نشده)', field_type='BooleanField', default='False'),
         dict(name='stock', verbose_name_fa='موجودی', field_type='IntegerField', default='0'),
         dict(name='is_active', verbose_name_fa='فعال', field_type='BooleanField', default='True'),
         dict(name='image', verbose_name_fa='تصویر', field_type='ImageField', null=True, blank=True),

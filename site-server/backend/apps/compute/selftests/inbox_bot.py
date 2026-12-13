@@ -10,6 +10,9 @@
 # وابسته به: compute.selftests.ollama
 from . import SelfTest, Spec, Verdict, register
 from .ollama import _configured, _text_available, persian_letters, pick_text
+from .brandword import brand_title
+
+BRAND = brand_title("chagher")      # نامِ برندِ نمونه در متنِ فهرست؛ از بستهٔ برند خوانده می‌شود، نه ثابت در کد
 
 FACTS = (
     "«چغر» دستیار هوش مصنوعیِ مربی‌های ورزشی است و برنامهٔ ورزشی و غذاییِ هر ورزشکار را پیش‌نویس می‌کند؛ "
@@ -66,5 +69,5 @@ register(SelfTest(
     key="inbox_bot", label="ربات صندوق پیام: پاسخِ فارسی از دانشِ برند", group="text", kind="ollama.generate",
     build=build, check=check, available=_text_available, gpu_required=True, order=32,
     requeue={"kinds": ("ollama.generate", "ollama.chat")},
-    describe="یک پرسشِ مشتریِ چغر؛ باید فارسی و کوتاه جواب بدهد، عدد از خودش نیاورد و جایگزینِ مربی نشود",
+    describe="یک پرسشِ مشتریِ %s؛ باید فارسی و کوتاه جواب بدهد، عدد از خودش نیاورد و جایگزینِ مربی نشود" % BRAND,
 ))

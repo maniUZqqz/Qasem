@@ -16,7 +16,7 @@ VIDEO_SCRIPT_PROMPT_ID = "video_script"
 #: 7: product-only by default (no invented people/hands), camera-only motion,
 #: a per-scene "people" flag, and a validator that repairs instead of dropping
 #: a scene whose visual is missing or under another key.
-VIDEO_SCRIPT_PROMPT_VERSION = "7"
+VIDEO_SCRIPT_PROMPT_VERSION = "8"
 
 NARRATION_LANGUAGES = {
     "fa": "Persian (Farsi)",
@@ -140,7 +140,9 @@ def _sound_keys(kind: str) -> list[str]:
 
 
 def _clean_sound(raw, duration: int) -> dict:
-    """The scene's sound request, restricted to sounds we can actually place."""
+    """درخواستِ صدای یک صحنه را به صداهایی که واقعاً می‌توان گذاشت محدود می‌کند؛ ورودی: raw (dict)، duration (ثانیه)؛ خروجی: dict (خالی اگر نامعتبر).
+
+    The scene's sound request, restricted to sounds we can actually place."""
     if not isinstance(raw, dict):
         return {}
     from services.audio.soundscape import BED, CATALOGUE, SPOT
@@ -173,7 +175,9 @@ _STATE_TEXTS = ("location", "lighting", "camera", "action")
 
 
 def _clean_state(raw) -> dict:
-    """The per-scene continuity state, trimmed to what a prompt can carry.
+    """وضعیتِ پیوستگیِ هر صحنه (شخصیت‌ها، اشیا، پوشش، رنگ‌ها، مکان، نور، دوربین، کنش) را به اندازه‌ای که پرامپت می‌تواند حمل کند کوتاه می‌کند؛ ورودی: raw؛ خروجی: dict (خالی اگر نامعتبر؛ هرگز خطا نمی‌دهد).
+
+    The per-scene continuity state, trimmed to what a prompt can carry.
 
     Unknown keys are dropped, lists are capped at three short items, texts at
     eighty characters. Anything unusable becomes an empty dict rather than an
@@ -209,7 +213,9 @@ MOTION_KEYS = ("motion_prompt", "motion", "camera_motion", "camera_movement", "c
 
 
 def _first_text(scene: dict, keys) -> tuple[str, str]:
-    """(text, key) of the first non-empty string among `keys`."""
+    """اولین مقدارِ غیرِخالیِ متنی را بینِ کلیدهای keys در صحنه پیدا می‌کند؛ ورودی: scene (dict)، keys؛ خروجی: (متن، کلیدِ یافت‌شده) یا ('', '').
+
+    (text, key) of the first non-empty string among `keys`."""
     for key in keys:
         value = scene.get(key)
         if isinstance(value, dict):  # {"visual": {"en": "..."}}
@@ -227,7 +233,9 @@ def _ascii_share(text: str) -> float:
 
 
 def validate_video_script(parsed, segment_duration: int, product=None):
-    """Return (ok, problems); normalizes scenes in place (sequential re-index).
+    """خروجیِ JSON مدل برای فیلم‌نامه را می‌سنجد و تا جایی که می‌شود ترمیم می‌کند؛ ورودی: parsed (dict)، segment_duration (ثانیه)، product (اختیاری)؛ خروجی: (ok, مشکل‌ها)؛ اثرِ جانبی: صحنه‌ها را درجا بازشماره و اصلاح می‌کند و کارهای انجام‌شده را در parsed['repairs'] می‌نویسد.
+
+    Return (ok, problems); normalizes scenes in place (sequential re-index).
 
     Repairs rather than rejects what can be repaired, and says what it did in
     `parsed["repairs"]` (saved with the script's raw JSON):

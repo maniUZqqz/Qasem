@@ -88,7 +88,9 @@ def add_seed(store, kind: str, value: str, note: str = "", source: str = "user")
 
 
 def apply_defaults(store, force: bool = False) -> int:
-    """The starter pack for this kind of shop, once (or again with force). Returns how many seeds were added."""
+    """بستهٔ آغازینِ بذرهای ترندیابِ اینستاگرام را برای فروشگاه یک بار (یا با force دوباره) می‌گذارد؛ ورودی: store، force؛ خروجی: int (تعدادِ بذرِ تازه)؛ اثرِ جانبی: ردیف‌های IgSeed و IgStoreConfig.seeded.
+
+    The starter pack for this kind of shop, once (or again with force). Returns how many seeds were added."""
     cfg, _ = IgStoreConfig.objects.get_or_create(store=store)
     if cfg.seeded and not force:
         return 0
@@ -112,7 +114,9 @@ def apply_defaults(store, force: bool = False) -> int:
 
 
 def due_accounts(store, now=None, limit: int | None = None, force: bool = False) -> list[str]:
-    """Pages to read now: never read first, then the longest unread; not read again within the store's minimum gap; not pages that
+    """صفحه‌هایی که الان باید خوانده شوند: هرگز‌خوانده‌نشده اول، بعد طولانی‌ترین بی‌خوانده؛ با رعایتِ فاصلهٔ کمینهٔ فروشگاه و بی صفحه‌های پیاپی‌ناموفق؛ خروجی: فهرستِ نامِ صفحه.
+
+    Pages to read now: never read first, then the longest unread; not read again within the store's minimum gap; not pages that
     kept failing."""
     now = now or timezone.now()
     cfg, _ = IgStoreConfig.objects.get_or_create(store=store)

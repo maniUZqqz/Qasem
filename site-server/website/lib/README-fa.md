@@ -26,7 +26,8 @@
 | `solutions.ts` | صفحه‌های راه‌حلِ صنفی (`solutionsFor`، `getSolution`). |
 | `track.ts` | کلاینتِ تحلیلِ درونی (first-party): جلسه، رویدادها، `flush` و ثبتِ هنگامِ ترک صفحه. |
 | `useCases.ts` | صفحه‌های «مورد استفاده» (`useCasesFor`، `getUseCase`). |
-| `version.ts` | نسخهٔ نرم‌افزار برای نشانِ فوتر از `/api/v1/version/`. |
+| `version.ts` | نسخهٔ نرم‌افزار برای نشانِ فوتر از `/api/v1/version/` (سمتِ سرور؛ نوع و قالب‌بندی را از `versionFormat.ts` می‌گیرد و دوباره export می‌کند). |
+| `versionFormat.ts` | (sweep4) بخشِ خالصِ نسخه: نوع، `parseVersion`، `versionTitle`؛ مرورگر هم import می‌کند (بدونِ `apiBase`). |
 
 ## زیرپوشه‌ها
 

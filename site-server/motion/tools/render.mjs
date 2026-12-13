@@ -12,7 +12,8 @@
 //                Content-Security-Policy that allows nothing but the page's own origin and data: images
 //   out          output .mp4 (or .png for a still: set "still": <frame number>)
 //   scale        output scale (0.5 = 540p of a 1080 composition)          crf (default 18)     concurrency (default 1)
-//   pixel_format (yuv420p)   video_image_format (jpeg | png: how frames travel from the browser)   jpeg_quality (92)   color_space (bt709 = standard TV-range yuv420p, the default | default = Remotion's own)
+//   pixel_format (yuv420p)   video_image_format (jpeg | png: how frames travel from the browser)   jpeg_quality (92; used ONLY when the frame format is jpeg - Remotion refuses it with png)   color_space (bt709 = standard TV-range yuv420p, the default | default = Remotion's own)
+//   image_format (still: png | jpeg | webp; default from the file extension)
 //   browser      path of a Chrome headless shell / Edge (null = Remotion's own)    chrome_mode  headless-shell | chrome-for-testing
 //   gl           ANGLE backend: "swangle" (software; servers) | "angle" (GPU; Windows) | "egl" ...
 //   max_seconds  hard cap on the length (code mode)        timeout_ms   per-frame timeout
@@ -111,6 +112,23 @@ function prepareUserBundle(serve, userJs, maxSeconds) {
   return tmp;
 }
 
+// FRAME-FORMAT-BEGIN
+// «کیفیتِ JPEG فقط با فرمتِ jpeg» (باگِ ۱۴۰۵/۰۹/۲۱: آزمونِ رندرِ موشن روی نود با «You can only pass the `quality` option if `imageFormat` is 'jpeg'» می‌شکست).
+// Remotion: `jpegQuality` را فقط وقتی می‌پذیرد که imageFormat === "jpeg" باشد؛ با png/webp حتی یک کلیدِ jpegQuality (هر مقداری) خطا می‌دهد.
+// این تابع تنها جایی است که فرمتِ فریم و کیفیت را می‌سازد: jpeg ⇒ {imageFormat, jpegQuality}؛ png/webp ⇒ فقط {imageFormat} (بدونِ کلیدِ کیفیت).
+//   format: رشتهٔ خواسته‌شده (jpg هم‌ارزِ jpeg)؛ quality: عددِ ۱..۱۰۰ (نامعتبر ⇒ defaultQuality)؛
+//   opts.allowed: فرمت‌های مجاز؛ opts.fallback: فرمتِ پیش‌فرضِ وقتی خواسته‌شده خالی/ناشناس است؛ opts.defaultQuality: کیفیتِ jpeg.
+function frameFormat(format, quality, opts) {
+  const allowed = opts.allowed || ["jpeg", "png"];
+  let f = String(format || opts.fallback).toLowerCase();
+  if (f === "jpg") f = "jpeg";
+  if (!allowed.includes(f)) f = opts.fallback;
+  if (f !== "jpeg") return { imageFormat: f };
+  const q = Math.round(Number(quality));
+  return { imageFormat: f, jpegQuality: q >= 1 && q <= 100 ? q : opts.defaultQuality };
+}
+// FRAME-FORMAT-END
+
 // Remotion refuses a scaled size that is not a whole number ("height must be an integer: 1080 x 0.3333 = 359.964"). The site already sends an exact
 // scale (runner.exact_scale); this is the safety net for any other caller: the nearest double (or a dyadic scale) whose products are exact.
 function exactScale(w, h, s) {
@@ -161,11 +179,15 @@ async function main() {
   emit({ ev: "start", width: dims.width, height: dims.height, fps: composition.fps, frames: composition.durationInFrames, scale });
 
   if (job.still !== undefined && job.still !== null) {
-    await renderStill({ ...common, composition, output: out, frame: Math.min(Number(job.still) || 0, composition.durationInFrames - 1), scale, imageFormat: job.image_format || (out.endsWith(".png") ? "png" : "jpeg"), jpegQuality: job.jpeg_quality || 85 });
+    // تصویرِ ثابت: فرمت از job.image_format یا پسوندِ فایل؛ کیفیتِ jpeg فقط با jpeg (frameFormat)
+    const stillFmt = frameFormat(job.image_format || (out.toLowerCase().endsWith(".png") ? "png" : "jpeg"), job.jpeg_quality, { allowed: ["jpeg", "png", "webp"], fallback: "jpeg", defaultQuality: 85 });
+    await renderStill({ ...common, composition, output: out, frame: Math.min(Number(job.still) || 0, composition.durationInFrames - 1), scale, ...stillFmt });
     emit({ ev: "done", out, ms: Date.now() - t0, still: true });
     return;
   }
   let last = -1;
+  // فریم‌های ویدیو: jpeg (پیش‌فرض) یا png؛ jpegQuality فقط با jpeg فرستاده می‌شود (frameFormat)
+  const videoFmt = frameFormat(job.video_image_format, job.jpeg_quality, { allowed: ["jpeg", "png"], fallback: "jpeg", defaultQuality: 92 });
   await renderMedia({
     ...common,
     composition,
@@ -174,8 +196,7 @@ async function main() {
     scale,
     crf: job.crf ?? 18,
     pixelFormat: job.pixel_format || "yuv420p",
-    imageFormat: job.video_image_format || "jpeg",
-    jpegQuality: job.jpeg_quality || 92,
+    ...videoFmt,
     ...((job.color_space || "bt709") !== "default" ? { colorSpace: job.color_space || "bt709" } : {}),
     concurrency: Number(job.concurrency) || 1,
     muted: true,

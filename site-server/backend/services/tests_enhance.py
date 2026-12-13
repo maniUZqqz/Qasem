@@ -72,7 +72,9 @@ class TargetSizeTests(SimpleTestCase):
     """مجموعهٔ آزمون‌های «Target Size Tests» (پایه: SimpleTestCase)."""
 
     def test_wan_frame_covers_720p(self):
-        """832×480 is within 3% of 16:9: cover 1280×720 and crop, no stretch."""
+        """آزمون: فریمِ ۸۳۲×۴۸۰ ِ Wan، ۷۲۰p را می‌پوشاند و بریده می‌شود، بی‌کشیدگی.
+
+        832×480 is within 3% of 16:9: cover 1280×720 and crop, no stretch."""
         self.assertEqual(enhance.target_size(832, 480), (1280, 720, "cover"))
 
     def test_portrait_is_kept_portrait(self):
@@ -153,7 +155,9 @@ class EnhanceSafetyTests(SimpleTestCase):
 
 @requires_ffmpeg
 class EnhanceRealTests(SimpleTestCase):
-    """Run the real chain on a tiny clip shaped like a Wan segment."""
+    """آزمون‌های اجرای واقعیِ زنجیرهٔ پرداخت روی یک کلیپِ کوچک به شکلِ تکهٔ Wan.
+
+    Run the real chain on a tiny clip shaped like a Wan segment."""
 
     def test_doubles_fps_upscales_keeps_length_and_audio(self):
         """آزمون: doubles fps upscales keeps length and audio."""
@@ -217,7 +221,9 @@ class PeopleRuleTests(SimpleTestCase):
         self.assertTrue(scene_state.people_allowed(scene, SHOE))
 
     def test_product_only_prompt_says_so_in_the_positive(self):
-        """Wan runs at cfg 1 here: the negative is skipped, so "no people"
+        """آزمون: «فقط محصول، بی‌آدم» در متنِ مثبت هم آمده (Wan با cfg ۱ متنِ منفی را نادیده می‌گیرد).
+
+        Wan runs at cfg 1 here: the negative is skipped, so "no people"
         has to be in the positive text."""
         scene = FakeScene(visual_prompt=OWNER_SCENE_3, motion_prompt="slow push-in on the smiling face",
                           state={"characters": ["smiling person"]})
@@ -315,7 +321,7 @@ class ScriptValidatorTests(SimpleTestCase):
 
     def test_the_prompt_forbids_invented_people(self):
         """آزمون: the prompt forbids invented people."""
-        self.assertEqual(script_prompts.VIDEO_SCRIPT_PROMPT_VERSION, "7")
+        self.assertEqual(script_prompts.VIDEO_SCRIPT_PROMPT_VERSION, "8")
 
 
 class StripReasoningTests(SimpleTestCase):

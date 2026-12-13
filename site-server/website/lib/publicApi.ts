@@ -1,7 +1,7 @@
 /**
  * نشانیِ API برای کدی که در مرورگرِ بازدیدکننده اجرا می‌شود (`NEXT_PUBLIC_*`).
  * نمادهای اصلی: publicApiUrl().
- * استفاده می‌شود در: components/ContactForm.tsx، lib/track.ts.
+ * استفاده می‌شود در: components/ContactForm.tsx، lib/track.ts، components/VersionLive.tsx (نشانِ نسخهٔ فوتر؛ sweep4).
  */
 
 /**

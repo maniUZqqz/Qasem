@@ -13,8 +13,10 @@ from datetime import timedelta
 from django.utils import timezone
 
 from . import SelfTest, Verdict, register
+from .brandword import brand_title
 
 PACK = "chagher"        # کلیدِ بستهٔ برندِ فروشگاه‌هایی که این آزمون روی آن‌ها اجرا می‌شود (apps.stores.brand_packs)
+BRAND = brand_title(PACK)      # نامِ برند برای متنِ آزمون (از بستهٔ برند؛ نه ثابت در کد)
 WAIT_S = 30 * 60
 RECENT_DAYS = 45
 
@@ -34,7 +36,7 @@ def virtual(ctx):
                                      created_at__gt=now - timedelta(days=RECENT_DAYS))
     total = rows.count()
     if not total:
-        return Verdict.passed("صدای MOSS برای چغر در کتابخانه نیست", extra={"takes": 0})
+        return Verdict.passed("صدای MOSS برای %s در کتابخانه نیست" % BRAND, extra={"takes": 0})
     ready = rows.filter(status=AudioAsset.Status.READY).count()
     waiting = rows.filter(status__in=[AudioAsset.Status.PENDING, AudioAsset.Status.RUNNING]).count()
     failed = list(rows.filter(status=AudioAsset.Status.FAILED))
@@ -43,7 +45,7 @@ def virtual(ctx):
     extra = {"takes": total, "ready": ready, "waiting": waiting, "failed": len(failed), "again_failed": len(again)}
     if again:
         a = again[0]
-        return Verdict.failed("%d صدای چغر بعد از «دوباره‌سازیِ خودکار» باز ناموفق شد؛ نمونه (شمارهٔ %d): %s" % (len(again), a.pk, (a.error or "—")[:160]),
+        return Verdict.failed("%d صدای %s بعد از «دوباره‌سازیِ خودکار» باز ناموفق شد؛ نمونه (شمارهٔ %d): %s" % (len(again), BRAND, a.pk, (a.error or "—")[:160]),
                               extra=extra)
     started = ctx.result.started_at if ctx.result is not None and ctx.result.started_at else now
     young = (now - started).total_seconds() < WAIT_S
@@ -52,8 +54,8 @@ def virtual(ctx):
         return Verdict.waiting(why, extra=extra) if young else Verdict.failed(why + " (بیش از %d دقیقه پس از شروع)" % (WAIT_S // 60), extra=extra)
     if failed:
         return Verdict.passed("%d صدا آماده؛ %d ناموفق با دلیلی غیر از خطای قدیمی (با «دوباره بساز» ساخته می‌شود)" % (ready, len(failed)), extra=extra)
-    return Verdict.passed("همهٔ %d صدای MOSS چغر آماده است" % ready, extra=extra)
+    return Verdict.passed("همهٔ %d صدای MOSS %s آماده است" % (ready, BRAND), extra=extra)
 
 
-register(SelfTest(key="chagher_audio", label="صداهای چغر خودشان ساخته می‌شوند", group="audio", virtual=virtual, optional=True, order=96,
-                  wait_install_s=WAIT_S + 120, describe="بدونِ کلیک: صداهای منتظر یا ناموفقِ قدیمیِ چغر با روشن‌شدنِ سرور ساخته می‌شوند"))
+register(SelfTest(key="chagher_audio", label="صداهای %s خودشان ساخته می‌شوند" % BRAND, group="audio", virtual=virtual, optional=True, order=96,
+                  wait_install_s=WAIT_S + 120, describe="بدونِ کلیک: صداهای منتظر یا ناموفقِ قدیمیِ %s با روشن‌شدنِ سرور ساخته می‌شوند" % BRAND))

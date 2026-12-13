@@ -215,7 +215,7 @@ class ImagePromptTests(SimpleTestCase):
 
     def test_the_look_block_is_added_only_when_a_look_is_chosen(self):
         """آزمون: بلوکِ سبک فقط وقتی سبک انتخاب شده افزوده می‌شود."""
-        self.assertEqual(image_studio.IMAGE_PROMPT_VERSION, "4")
+        self.assertEqual(image_studio.IMAGE_PROMPT_VERSION, "5")
         plain = self.build()
         self.assertNotIn("Look chosen by the store owner", plain)
         c = compose.compose("anime_90s_cel", "POSTER", theme_key="warm_sunset")

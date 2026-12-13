@@ -60,10 +60,22 @@ def _fmt_price(v):
         return str(v)
 
 
+def _product_price_is_inquiry(self):
+    """آیا قیمتِ این محصول «استعلام» است؟ (برای قالب و کلاسِ CSS)
+
+    قیمتِ مثبت هرگز استعلام نیست. قیمتِ صفر/خالی: اگر مدلِ محصول ستونِ `price_inquiry` دارد همان پرچم تعیین می‌کند (نشانهٔ «قیمت منتشر نشده»؛
+    پرچمِ خاموش = محصولِ واقعاً رایگان)؛ سایتِ تولیدشدهٔ قدیمی که این ستون را ندارد نمی‌تواند فرق بگذارد و مثلِ پیش «استعلام قیمت» می‌نویسد."""
+    if self.price:
+        return False
+    flag = getattr(self, 'price_inquiry', None)
+    return True if flag is None else bool(flag)
+
+
 def _product_price_display(self):
-    """قیمت با جداکنندهٔ هزارگان — برای قالب؛ قیمتِ صفر/خالی (فروشگاه قیمت ننوشته) «استعلام قیمت» است، نه «۰» (و قالب «تومان» را کنارش نمی‌نویسد)."""
+    """قیمت با جداکنندهٔ هزارگان — برای قالب؛ قیمتِ صفر/خالیِ استعلامی «استعلام قیمت» است، نه «۰»؛ قیمتِ صفرِ غیرِاستعلامی (واقعاً رایگان) «رایگان»
+    (و قالب «تومان» را کنارِ هیچ‌کدام نمی‌نویسد)."""
     if not self.price:
-        return 'استعلام قیمت'
+        return 'استعلام قیمت' if self.price_is_inquiry else 'رایگان'
     return _fmt_price(self.price)
 
 
@@ -72,6 +84,7 @@ def _product_absolute_url(self):
     return reverse('product_detail', kwargs={'slug': self.slug})
 
 
+Product.price_is_inquiry = property(_product_price_is_inquiry)
 Product.price_display = property(_product_price_display)
 Product.get_absolute_url = _product_absolute_url
 '''
@@ -290,7 +303,7 @@ PRODUCT_CARD_TPL = '''{# کارتِ محصول — مشترک بین صفحه‌
     {% if p.category %}<span class="cat">{{ p.category.name }}</span>{% endif %}
     <h3><a href="{{ p.get_absolute_url }}">{{ p.name }}</a></h3>
     <div class="row">
-      <span class="price{% if not p.price %} inquiry{% endif %}">{{ p.price_display }}{% if p.price %} <small>تومان</small>{% endif %}</span>
+      <span class="price{% if p.price_is_inquiry %} inquiry{% endif %}">{{ p.price_display }}{% if p.price %} <small>تومان</small>{% endif %}</span>
       <form method="post" action="{% url 'cart_add' p.pk %}">{% csrf_token %}
         <input type="hidden" name="next" value="{{ request.path }}">
         <button class="btn sm" {% if p.stock <= 0 %}disabled{% endif %}>{% if p.stock > 0 %}افزودن{% else %}ناموجود{% endif %}</button>
@@ -361,7 +374,7 @@ DEFAULT_BODIES = {
     </div>
     <div class="pd-info">
       <h1>{{ product.name }}</h1>
-      <div class="price big{% if not product.price %} inquiry{% endif %}">{{ product.price_display }}{% if product.price %} <small>تومان</small>{% endif %}</div>
+      <div class="price big{% if product.price_is_inquiry %} inquiry{% endif %}">{{ product.price_display }}{% if product.price %} <small>تومان</small>{% endif %}</div>
       <p class="stock {% if product.stock > 0 %}ok{% else %}no{% endif %}">
         {% if product.stock > 0 %}موجود — {{ product.stock }} عدد{% else %}ناموجود{% endif %}</p>
       <form method="post" action="{% url 'cart_add' product.pk %}" class="add-form">{% csrf_token %}

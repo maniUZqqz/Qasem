@@ -26,7 +26,9 @@ from services.ai.router import TASK_REASONING, models_for
 
 
 class ModelRegistryTests(SimpleTestCase):
-    """Only models that are really pulled on the machine may be used."""
+    """آزمون‌ها: فقط مدل‌هایی به‌کار می‌روند که واقعاً روی ماشین دانلود شده‌اند.
+
+    Only models that are really pulled on the machine may be used."""
 
     INSTALLED = [
         {"name": "qwen3-vl:30b", "size": 19_000_000_000},
@@ -95,7 +97,9 @@ LOCAL_OLLAMA = override_settings(
 
 @LOCAL_OLLAMA
 class OllamaResourceOptionTests(SimpleTestCase):
-    """VRAM-related request options and the no-retry-on-timeout rule."""
+    """آزمون‌ها: گزینه‌های درخواستِ وابسته به VRAM و قاعدهٔ «بی‌تلاشِ دوباره پس از timeout».
+
+    VRAM-related request options and the no-retry-on-timeout rule."""
 
     def _response(self, payload):
         """ابزارِ کمکیِ آزمون: response."""
@@ -147,7 +151,9 @@ class OllamaResourceOptionTests(SimpleTestCase):
 
 
 class MarketPromptCompactionTests(SimpleTestCase):
-    """Prompt size is prefill time; search results are trimmed to the facts."""
+    """آزمون‌ها: اندازهٔ پرامپتِ تحلیلِ بازار کوچک می‌ماند (نتایجِ جست‌وجو به واقعیت‌ها کوتاه می‌شوند).
+
+    Prompt size is prefill time; search results are trimmed to the facts."""
 
     def test_items_are_capped_and_snippets_truncated(self):
         """آزمون: items are capped and snippets truncated."""
@@ -178,7 +184,9 @@ class MarketPromptCompactionTests(SimpleTestCase):
 
 
 class SourceImagePreprocessTests(SimpleTestCase):
-    """img2img inherits the input's quality, so the input is fixed first."""
+    """آزمون‌ها: تصویرِ ورودیِ img2img پیش از استفاده اصلاح می‌شود (کیفیتِ خروجی از ورودی می‌آید).
+
+    img2img inherits the input's quality, so the input is fixed first."""
 
     def test_small_photo_is_upscaled_to_the_workflow_size(self):
         """آزمون: small photo is upscaled to the workflow size."""
@@ -212,7 +220,9 @@ class SourceImagePreprocessTests(SimpleTestCase):
 
 
 class PersianPriceTests(SimpleTestCase):
-    """A poster that mixes Latin digits into Persian typography looks unfinished."""
+    """آزمون‌ها: قیمت روی پوستر با رقمِ فارسی نوشته می‌شود.
+
+    A poster that mixes Latin digits into Persian typography looks unfinished."""
 
     def test_price_is_rendered_in_persian_digits(self):
         """آزمون: price is rendered in persian digits."""
@@ -236,7 +246,9 @@ class PersianPriceTests(SimpleTestCase):
 
 
 class LocalhostIsIPv4Tests(SimpleTestCase):
-    """`localhost` costs ~2s per call on Windows (IPv6 first). Measured, not guessed."""
+    """آزمون‌ها: localhost به 127.0.0.1 برگردانده می‌شود (روی ویندوز IPv6 اول ~۲ ثانیه هزینه دارد).
+
+    `localhost` costs ~2s per call on Windows (IPv6 first). Measured, not guessed."""
 
     def test_localhost_urls_are_rewritten(self):
         """آزمون: localhost urls are rewritten."""
@@ -253,7 +265,7 @@ class LocalhostIsIPv4Tests(SimpleTestCase):
         """آزمون: remote and explicit ipv6 hosts are left alone."""
         from config.settings import prefer_ipv4_localhost
 
-        for url in ("http://192.168.10.80:11434", "http://[::1]:11434", "", "not a url"):
+        for url in ("http://192.0.2.80:11434", "http://[::1]:11434", "", "not a url"):
             self.assertEqual(prefer_ipv4_localhost(url), url)
 
     def test_the_running_config_uses_ipv4(self):
@@ -263,7 +275,9 @@ class LocalhostIsIPv4Tests(SimpleTestCase):
 
 
 class ServiceProbeTests(SimpleTestCase):
-    """The probe must not declare a LAN service dead on a slow handshake."""
+    """آزمون‌ها: پروبِ سرویس، سرویسِ شبکهٔ محلی را با دست‌دادنِ کند «مرده» اعلام نمی‌کند.
+
+    The probe must not declare a LAN service dead on a slow handshake."""
 
     def test_remote_hosts_get_a_longer_probe_timeout(self):
         """آزمون: remote hosts get a longer probe timeout."""
@@ -274,7 +288,7 @@ class ServiceProbeTests(SimpleTestCase):
             net.is_listening("http://127.0.0.1:11434")
             local_timeout = connect.call_args.kwargs["timeout"]
             net.clear_cache()
-            net.is_listening("http://192.168.10.80:11434")
+            net.is_listening("http://192.0.2.80:11434")
             remote_timeout = connect.call_args.kwargs["timeout"]
         self.assertLess(local_timeout, remote_timeout)
 
@@ -288,7 +302,9 @@ class ServiceProbeTests(SimpleTestCase):
 
 @LOCAL_OLLAMA
 class TruncatedAnswerTests(SimpleTestCase):
-    """A cut-off answer is a budget problem, not a model problem."""
+    """آزمون‌ها: پاسخِ بریده مشکلِ بودجهٔ خروجی است، نه مدل (درخواستِ کوتاه‌تر یا ترمیمِ JSON).
+
+    A cut-off answer is a budget problem, not a model problem."""
 
     def _cut(self, done_reason="length"):
         """ابزارِ کمکیِ آزمون: cut."""
@@ -345,7 +361,9 @@ class TruncatedAnswerTests(SimpleTestCase):
 
 
 class CaptionLengthFallbackTests(SimpleTestCase):
-    """An empty caption box reads as a broken app; reuse what we do have."""
+    """آزمون‌ها: جعبهٔ کپشنِ خالی با بهترین متنِ موجود پر می‌شود.
+
+    An empty caption box reads as a broken app; reuse what we do have."""
 
     def _validate(self, caption):
         """ابزارِ کمکیِ آزمون: validate."""

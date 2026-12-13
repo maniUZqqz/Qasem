@@ -17,6 +17,9 @@ except Exception:  # noqa: BLE001
 
 from . import SelfTest, Spec, Verdict, register
 from .ollama import _configured, _text_available, pick_text
+from .brandword import brand_title
+
+BRAND = brand_title("chagher")      # نامِ برندِ نمونه در متنِ فهرست؛ از بستهٔ برند خوانده می‌شود، نه ثابت در کد
 
 
 def build(ctx):
@@ -62,6 +65,6 @@ if _ib is not None:
     register(SelfTest(key="ideabank_ai", label="بانکِ ایده: «ایده بساز» با مدلِ خودِ شما", group="text", kind="ollama.generate", build=build, check=check,
                       available=_text_available, gpu_required=False, optional=True, order=33, after=("ollama_text",),
                       requeue={"kinds": ("ollama.generate",)},
-                      describe="پرسشِ واقعیِ ایده‌ساز برای چغر؛ باید JSONِ فارسیِ معتبر و بی‌عدد و بی‌قیمت بدهد"))
+                      describe="پرسشِ واقعیِ ایده‌ساز برای %s؛ باید JSONِ فارسیِ معتبر و بی‌عدد و بی‌قیمت بدهد" % BRAND))
     register(SelfTest(key="ideabank_seeds", label="بانکِ ایده: ایده‌های آماده و فرمول‌ها", group="system", virtual=virtual, optional=True, order=97,
                       describe="بی‌گره: ایده‌های آماده، جای‌گیرها، فرمول‌ها و مسیرِ هوش مصنوعی با جوابِ ساختگی"))

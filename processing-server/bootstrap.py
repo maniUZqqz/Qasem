@@ -41,6 +41,7 @@ import sys
 import threading
 import time
 import zipfile
+import zlib
 
 VERSION = "1.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -69,7 +70,9 @@ def norm(name):
 
 
 def parse_req(req):
-    """'numpy==1.26.4' -> ('numpy', '==', '1.26.4'); 'pkg>=2' -> ('pkg', '>=', '2'); 'pkg' -> ('pkg', '', '')."""
+    """رشتهٔ نیازمندیِ pip را به (نام، عملگر، نسخه) می‌شکند؛ مثلاً 'numpy==1.26.4' ⇒ ('numpy', '==', '1.26.4').
+
+    'numpy==1.26.4' -> ('numpy', '==', '1.26.4'); 'pkg>=2' -> ('pkg', '>=', '2'); 'pkg' -> ('pkg', '', '')."""
     m = re.match(r"^\s*([A-Za-z0-9_.\-]+)(\[[^\]]*\])?\s*(==|>=|<=|~=|!=|<|>)?\s*([A-Za-z0-9_.+!*\-]*)", req)
     if not m:
         raise BootstrapError("cannot read requirement %r" % req)
@@ -106,7 +109,9 @@ def satisfied(installed, op, wanted):
 
 
 class Ctx:
-    """What an installer step may use; tests replace `run` / `fetch`."""
+    """آنچه یک گامِ نصب می‌تواند به‌کار ببرد (مسیرِ داده، اجرای فرمان، دانلود، سایت، GPU، سکو)؛ آزمون‌ها run/fetch را جایگزین می‌کنند.
+
+    What an installer step may use; tests replace `run` / `fetch`."""
 
     def __init__(self, data, agent=None, run=None, fetch=None, site=None, token="", download_allowed=None, say=None,
                  py=None, gpu_present=None, plat=None):
@@ -141,7 +146,9 @@ class Ctx:
         return bool(shutil.which("nvidia-smi"))
 
     def may_download(self):
-        """May a big download start now? Outside the site's download window nobody-is-waiting downloads pause - EXCEPT the first install of a
+        """آیا دانلودِ بزرگ الان می‌تواند شروع شود؟ بیرونِ بازهٔ دانلودِ سایت نه — جز نصبِ نخستِ یک ویژگی (exempt)؛ خروجی: bool.
+
+        May a big download start now? Outside the site's download window nobody-is-waiting downloads pause - EXCEPT the first install of a
         feature (`exempt`, set by Bootstrap.process_item): the owner has just switched the computer on and everything it needs must come at
         once, not at 02:00 (2026-11-14). A feature that was ready once and needs a re-install later (a new pinned version) obeys the window."""
         return bool(self.exempt) or bool(self.download_allowed())
@@ -174,7 +181,9 @@ class Ctx:
         return ""
 
     def run(self, cmd, timeout=600, env=None, on_line=None, stall_s=None):
-        """Run a command, stream its output to on_line; returns (returncode, tail_text)."""
+        """یک فرمان را اجرا و خروجی‌اش را خط‌به‌خط به on_line می‌دهد؛ خروجی: (کدِ برگشت، دنبالهٔ متنِ خروجی).
+
+        Run a command, stream its output to on_line; returns (returncode, tail_text)."""
         if self._run is not None:
             return self._run(cmd, timeout=timeout, env=env, on_line=on_line)
         env2 = dict(os.environ)
@@ -301,7 +310,9 @@ def _pip_check(ctx, item):
 
 
 def index_order(ctx, indexes=PYPI_INDEXES, timeout=6.0):
-    """pypi.org first when it answers from this computer (a quick HEAD), otherwise the mirrors first and pypi.org last. Tests that fake
+    """ترتیبِ منبع‌های pip: اگر pypi.org از این رایانه جواب دهد اول، وگرنه آینه‌ها اول؛ خروجی: فهرستِ نشانی.
+
+    pypi.org first when it answers from this computer (a quick HEAD), otherwise the mirrors first and pypi.org last. Tests that fake
     the command runner / downloader keep the declared order."""
     if ctx._run is not None or ctx._fetch is not None:
         return list(indexes)
@@ -364,7 +375,7 @@ def _sha256_file(path, chunk=1 << 20):
     """هشِ SHA-256 فایل را (تکه‌تکه) حساب می‌کند.
 
     ورودی: path, chunk=1 << 20؛ خروجی: h.hexdigest(…).
-    فراخوانی‌شده از: همین فایل: _archive_install.
+    فراخوانی‌شده از: همین فایل: _archive_install، _adopt_existing (سنجاقِ sha256 ِ نصبِ قدیمی؛ sweep4).
     """
     import hashlib
     h = hashlib.sha256()
@@ -424,11 +435,62 @@ def _marker(path):
         return {}
 
 
+def _crc32_file(path, chunk=1 << 20):
+    """CRC32ِ یک فایل را به‌صورتِ ۸ رقمِ هگزِ کوچک برمی‌گرداند (خواندنِ تکه‌تکه؛ برای فایل‌های صدمگابایتی هم ارزان است).
+
+    ورودی: path؛ خروجی: str (مثلاً «fb9156bf»). خطای خواندن ⇒ OSError.
+    فراخوانی‌شده از: _adopt_existing.
+    """
+    crc = 0
+    with open(path, "rb") as fh:
+        while True:
+            b = fh.read(chunk)
+            if not b:
+                break
+            crc = zlib.crc32(b, crc)
+    return "%08x" % (crc & 0xFFFFFFFF)
+
+
+def _adopt_existing(ctx, item, dest):
+    """نصبی که پیش‌تر (بدونِ نشانگرِ bootstrap) با همین بسته انجام شده را می‌پذیرد، به‌جای دانلودِ دوباره‌اش (sweep4، ۱۴۰۵/۰۹/۲۱).
+
+    چرا: Blender (۳۸۰ مگابایت) را «worker-3d.bat»ِ قدیمی روی نود گذاشته بود، پیش از آن‌که bootstrap نشانگرِ `.nm-bootstrap.json` را بنویسد. بدونِ نشانگر،
+    bootstrap آن را «متفاوت از نسخهٔ سنجاق‌شده» می‌دانست و دوباره دانلودش می‌کرد؛ روی خطِ ناپایدار دانلود شکست می‌خورد، ویژگیِ `blender-3d` «ناموفق»
+    می‌ماند و همهٔ کارهای `up3d.render` در صفِ سایت می‌ماندند، با اینکه Blender کامل و سالم روی نود بود.
+
+    فقط وقتی می‌پذیرد که قلمِ `adopt` در فایلِ requirements.d باشد و همهٔ نشانه‌هایش بخواند: `files` (هر فایل با اندازه و CRC32ِ همان فایل در بستهٔ
+    رسمی، و اگر داده شده sha256 ِ آن) و `dirs` (پوشه‌هایی که باید باشند). چیزِ دیگری (نسخهٔ دیگر، فایلِ ناقص) پذیرفته نمی‌شود و همان دانلودِ قبلی انجام می‌شود.
+
+    ورودی: ctx، item (قلمِ archive)، dest (پوشهٔ مقصد)؛ خروجی: bool.
+    اثر جانبی: در صورتِ پذیرش `<dest>/.nm-bootstrap.json` را با sha256ِ سنجاق‌شده و source="adopted" می‌نویسد.
+    """
+    spec = item.get("adopt")
+    if not isinstance(spec, dict) or not item.get("sha256"):
+        return False
+    try:
+        for f in spec.get("files") or []:
+            p = ctx.path(*str(f["path"]).split("/"))
+            if not os.path.isfile(p) or os.path.getsize(p) != int(f["size"]):
+                return False
+            if f.get("crc32") and _crc32_file(p) != str(f["crc32"]).lower():
+                return False
+            if f.get("sha256") and _sha256_file(p) != str(f["sha256"]).lower():       # سنجاقِ قوی‌تر (اختیاری) برای فایلِ اصلی
+                return False
+        for d in spec.get("dirs") or []:
+            if not os.path.isdir(ctx.path(*str(d).split("/"))):
+                return False
+        with open(os.path.join(dest, ".nm-bootstrap.json"), "w", encoding="utf-8") as fh:
+            json.dump({"sha256": item["sha256"].lower(), "source": "adopted", "files": 0, "at": time.strftime("%Y-%m-%dT%H:%M:%S")}, fh)
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    return True
+
+
 def _archive_check(ctx, item):
     """بررسیِ «archive»
 
     ورودی: ctx, item؛ خروجی: tuple(2).
-    فراخوانی می‌کند: _marker.
+    فراخوانی می‌کند: _marker، _adopt_existing (sweep4: نصبِ بی‌نشانگرِ همان بسته پذیرفته می‌شود، دانلودِ دوباره لازم نیست).
     """
     dest = ctx.path(*item["dest"].split("/"))
     cf = item.get("check_file")
@@ -436,6 +498,8 @@ def _archive_check(ctx, item):
         return False, "%s is missing" % cf
     mk = _marker(os.path.join(dest, ".nm-bootstrap.json"))
     if item.get("sha256") and mk.get("sha256") != item["sha256"].lower():
+        if _adopt_existing(ctx, item, dest):
+            return True, "%s (adopted: already installed)" % (cf or item["dest"])
         return False, "installed archive differs from the pinned one"
     if not cf and not mk:
         return False, "not installed"
@@ -657,7 +721,9 @@ ITEM_TYPES = {
 # ───────────────────────────────────────────── specs and the engine
 
 def load_specs(folder):
-    """(specs, errors): every requirements.d/*.json, sorted by `order`. A broken file is reported, never fatal."""
+    """همهٔ requirements.d/*.json را می‌خواند و بر پایهٔ order مرتب می‌کند؛ خروجی: (specs، errors)؛ فایلِ خراب گزارش می‌شود، نه خطای مرگبار.
+
+    (specs, errors): every requirements.d/*.json, sorted by `order`. A broken file is reported, never fatal."""
     specs, errors = [], []
     for path in sorted(glob.glob(os.path.join(folder, "*.json"))):
         try:
@@ -717,7 +783,9 @@ class Bootstrap:
         self._forgive_failures()
 
     def _forgive_failures(self):
-        """A new process (the computer was switched on again, an update restarted the agent) gives every failed item one fresh try at once:
+        """شروعِ تازهٔ پروسه (روشن‌شدنِ رایانه یا به‌روزرسانیِ عامل) به هر آیتمِ ناموفق یک تلاشِ تازهٔ فوری می‌دهد.
+
+        A new process (the computer was switched on again, an update restarted the agent) gives every failed item one fresh try at once:
         the line, the mirror or the disk that failed it may be fine now, and nobody should have to press «retry» for that."""
         for f, items in self.state.items():
             if f.startswith("_") or not isinstance(items, dict):
@@ -797,7 +865,9 @@ class Bootstrap:
         return all(self.item_state(feature, it["id"]).get("state") in ("ready", "skipped") for it in spec["items"])
 
     def _due(self, st):
-        """May a failed item be tried again now? Automatic retries back off 10 / 30 / 90 / 240 minutes and then go on every 4 hours for as
+        """آیا آیتمِ ناموفق الان دوباره تلاش شود؟ پس‌نشینیِ ۱۰/۳۰/۹۰/۲۴۰ دقیقه و بعد هر ۴ ساعت، بی‌پایان؛ خروجی: bool.
+
+        May a failed item be tried again now? Automatic retries back off 10 / 30 / 90 / 240 minutes and then go on every 4 hours for as
         long as the node runs - they never give up (2026-11-14: «nothing by hand»); the panel's retry button and a new start try at once."""
         if st.get("state") != "failed":
             return True
@@ -807,7 +877,9 @@ class Bootstrap:
         return self.clock() - st.get("at", 0) >= RETRY_AFTER_S[min(tries - 1, len(RETRY_AFTER_S) - 1)]
 
     def first_install(self, spec):
-        """True until the feature has been completely ready once on this computer: its first install ignores the download window
+        """تا وقتی ویژگی یک بار کامل آماده نشده «نصبِ نخست» است و بازهٔ دانلود را نادیده می‌گیرد (مگر respect_window)؛ خروجی: bool.
+
+        True until the feature has been completely ready once on this computer: its first install ignores the download window
         (spec key "respect_window": true opts out, for a feature whose files nobody needs urgently)."""
         return not spec.get("respect_window") and spec["feature"] not in (self.state.get("_ready_once") or {})
 
@@ -825,7 +897,9 @@ class Bootstrap:
                 self._save()
 
     def process_item(self, spec, item):
-        """check -> install -> check again. Returns True when the item is ready."""
+        """بررسی ⇐ نصب ⇐ بررسیِ دوبارهٔ یک آیتم؛ وضعیت را در state ثبت می‌کند؛ خروجی: True وقتی آیتم آماده است.
+
+        check -> install -> check again. Returns True when the item is ready."""
         f, iid = spec["feature"], item["id"]
         check, install = ITEM_TYPES[item["type"]]
         st = self.item_state(f, iid)
@@ -887,7 +961,9 @@ class Bootstrap:
                   detail="failed (try %d)" % tries)
 
     def run_once(self):
-        """One pass over every feature in order. Returns how many items are not ready yet."""
+        """یک دور روی همهٔ ویژگی‌ها به ترتیب؛ خروجی: تعدادِ آیتم‌های هنوز ناآماده.
+
+        One pass over every feature in order. Returns how many items are not ready yet."""
         self.reload()
         pending = 0
         done_features = set()
@@ -947,7 +1023,9 @@ class Bootstrap:
         self.wake.set()
 
     def retry(self, feature=None):
-        """The panel's retry button: failed items get a fresh try now (their counters reset)."""
+        """دکمهٔ «تلاش دوباره» ِ پنل: آیتم‌های ناموفق (یا فقط یک ویژگی) همین حالا تلاشِ تازه می‌گیرند و شمارشگرشان صفر می‌شود.
+
+        The panel's retry button: failed items get a fresh try now (their counters reset)."""
         n = 0
         with self.lock:
             for f, items in self.state.items():

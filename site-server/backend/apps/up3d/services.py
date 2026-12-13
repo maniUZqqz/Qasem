@@ -60,7 +60,9 @@ def job_dir(job):
 
 
 def delete_project(project):
-    """Deletes a project AND the files of its jobs (frames, previews, final.mp4). Before 2026-11-14 only the rows went: ~1.3 MB per project stayed on disk for ever."""
+    """پروژهٔ سه‌بعدی و فایل‌های کارهایش (فریم‌ها، پیش‌نمایش‌ها، final.mp4) را پاک می‌کند؛ اثرِ جانبی: حذفِ ردیف‌ها و فایل‌ها.
+
+    Deletes a project AND the files of its jobs (frames, previews, final.mp4). Before 2026-11-14 only the rows went: ~1.3 MB per project stayed on disk for ever."""
     folders = [data_abs(j.dir_rel()) for j in project.jobs.all()]
     project.delete()
     for d in folders:
@@ -364,7 +366,9 @@ def node_supports(node):
 
 
 def node_install_state(node):
-    """نصبِ خودکارِ Blender روی گره: {'state': ready|installing|failed|waiting|None, 'text': ...} از گزارشِ bootstrap ِ خودِ گره."""
+    """نصبِ خودکارِ Blender روی گره: {'state': ready|installing|failed|waiting|None, 'text': ...} از گزارشِ bootstrap ِ خودِ گره.
+
+    sweep4: `text` فارسی است («Blender 4.5.14 LTS (ویندوز): ارتباطِ سرورِ پردازش با اینترنت یا سایت وسطِ دانلود قطع شد»)؛ علتِ ناشناخته همان متنِ گره می‌ماند."""
     boot = (node.capabilities or {}).get('bootstrap')
     feats = (boot or {}).get('features') if isinstance(boot, dict) else None
     f = (feats or {}).get('blender-3d') if isinstance(feats, dict) else None
@@ -374,6 +378,14 @@ def node_install_state(node):
     for it in f.get('items') or []:
         if it.get('state') in ('failed', 'installing', 'waiting'):
             text = '%s: %s' % (it.get('title') or it.get('id'), it.get('error') or it.get('detail') or it.get('state'))
+            try:
+                # sweep4: متنِ پنل فارسی باشد (عنوانِ گام و علتِ شکست)؛ متنِ فنیِ انگلیسیِ گره فقط وقتی علتِ آشنایی نبود می‌ماند
+                from apps.compute import bootstrap_fa, install_wait
+                title = bootstrap_fa.TITLES.get(it.get('title'), it.get('title') or it.get('id'))
+                why = install_wait.why_fa(it.get('error')) or bootstrap_fa.fa_detail(it.get('error') or it.get('detail') or it.get('state'))
+                text = '%s: %s' % (title, why)
+            except Exception:       # noqa: BLE001 — ترجمه نباید فهرستِ گره‌ها را بشکند
+                pass
             break
     return {'state': f.get('state'), 'text': str(text)[:300]}
 

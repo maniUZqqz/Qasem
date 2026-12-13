@@ -281,9 +281,11 @@ export function WaitingAlert({ job, onAllowCpu, onCancel }: { job: Job; onAllowC
         <div key={n.id} className="mb-1">
           سرورِ پردازشِ <b>{n.name}</b> ({Array.isArray(n.gpu) ? n.gpu.join("، ") : n.gpu}):{" "}
           {!n.online
-            ? "آفلاین است؛ همین که روشن شود کار را از صف برمی‌دارد."
+            ? n.install?.state && n.install.state !== "ready"
+              ? `آفلاین است؛ آخرین گزارشش می‌گوید نصبِ خودکارِ Blender ${n.install.state === "failed" ? "ناموفق بود" : "هنوز تمام نشده"}${n.install.text ? ` (${n.install.text})` : ""}؛ همین که روشن شود نصب را ادامه می‌دهد و بعد کار را برمی‌دارد.`
+              : "آفلاین است؛ همین که روشن شود کار را از صف برمی‌دارد."
             : n.install?.state === "failed"
-              ? `نصبِ خودکارِ Blender گیر کرده — ${n.install.text}`
+              ? `نصبِ خودکارِ Blender گیر کرده — ${n.install.text}؛ خودش دوباره تلاش می‌کند.`
               : n.install?.state && n.install.state !== "ready"
                 ? `Blender در حالِ نصبِ خودکار است${n.install.text ? ` (${n.install.text})` : ""}؛ بعد از آن کار شروع می‌شود.`
                 : "آنلاین است؛ کار به نوبتِ کارتِ گرافیک (یکی‌یکی با کارهای دیگرِ سنگین) اجرا می‌شود."}

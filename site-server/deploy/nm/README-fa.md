@@ -20,6 +20,8 @@
 | `nm-celery-node.service` | سرویسِ systemd ِ کارگرِ celery برای کارهای وابسته به نودِ پردازش (صف‌های ai و gpu). |
 | `nm-celery.service` | سرویسِ systemd ِ کارگرِ celery ِ صفِ عمومی (کارهای دقیقه‌ای و نگهداری). |
 | `nm-domain.sh` | پوستهٔ نازکِ فراخوانیِ `nm_domain.py` (نصب با symlink در `/root/nm-domain.sh`). |
+| `nm-website-warm.sh` | (sweep4) پس از هر شروعِ `nm-website` (خودکار با `nm-website.service.d/warm.conf`، یا دستی): منتظرِ بک‌اند و خودِ Next می‌ماند، صفحه‌های اصلی را یک‌بار می‌خواند تا پیش از بازدیدکننده با دادهٔ زنده ساخته شوند؛ اگر «backend unreachable» در لاگ دید، کشِ برچسب‌دارِ Next را با وب‌هوکِ خودِ سایت باطل می‌کند (رمز از `website/.env.production.local`، نه از کد)، از پنجرهٔ revalidate می‌گذرد و صفحه‌ها را دوباره می‌خواند. فقط GET و باطل‌کردنِ کش؛ کدِ خروجِ ۰. |
+| `nm-website.service.d/warm.conf` | (sweep4) drop-in ِ systemd: `ExecStartPost` که `nm-website-warm.sh` را در پس‌زمینه اجرا می‌کند (شروعِ سرویس را معطل نمی‌کند). نصب: کپی در `/etc/systemd/system/nm-website.service.d/` و `systemctl daemon-reload`. |
 | `nm-git-autopush.service` | واحدِ systemd ِ oneshot که `git-autopush.sh` را اجرا می‌کند. |
 | `nm-git-autopush.timer` | تایمرِ systemd: هر ۶ ساعت (و ۱۵ دقیقه پس از بوت) autopush. |
 | `nm-up3d-orchestrator.service` | سرویسِ systemd ِ هماهنگ‌کنندهٔ ویدیوی سه‌بعدی (برنامه‌ریزی، پیش‌پردازش، QC، مونتاژ). |

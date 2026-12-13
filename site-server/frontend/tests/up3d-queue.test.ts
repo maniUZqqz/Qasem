@@ -60,6 +60,15 @@ test("عاملِ تازه، Blender در حالِ نصب: منتظرِ نصب", 
   assert.match(queueNote({ ...base, gpu_nodes: [node({ online: true, via_queue: true, install: "ready" })] }), /آماده است/);
 });
 
+test("sweep4: نصبِ ناموفقِ Blender روشن/خاموش: «ناموفق» گفته می‌شود، نه «در حالِ نصب» یا «کار را برمی‌دارد»", () => {
+  const off = queueNote({ ...base, gpu_nodes: [node({ online: false, via_queue: true, install: "failed" })] });
+  assert.match(off, /آفلاین است و نصبِ خودکارِ Blender روی آن ناتمام مانده/);
+  assert.match(off, /دوباره امتحان می‌کند/);
+  const on = queueNote({ ...base, gpu_nodes: [node({ online: true, via_queue: true, install: "failed" })] });
+  assert.match(on, /نصبِ خودکارِ Blender ناموفق بود/);
+  assert.doesNotMatch(on, /در حالِ نصبِ خودکار است/);
+});
+
 test("بدونِ هیچ سرورِ پردازشِ ثبت‌شده: جملهٔ عمومی", () => {
   assert.match(queueNote({ ...base }), /کارگرِ مناسب آنلاین شد خودکار اجرا می‌شود/);
   assert.match(queueNote(undefined), /صفِ ماندگار/);

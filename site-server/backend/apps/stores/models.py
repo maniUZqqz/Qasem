@@ -12,7 +12,9 @@ from apps.common.utils import unique_slug
 
 
 class Store(TimeStampedModel):
-    """Tenant boundary: every business object belongs to a Store."""
+    """مدلِ «فروشگاه» — مرزِ مستأجر (tenant): هر شیءِ کسب‌وکار به یک فروشگاه تعلق دارد؛ نام، نامِ فارسیِ برند، بستهٔ برند (فقط کارکنان)، تماس، رنگ‌ها و شبکه‌های اجتماعی.
+
+    Tenant boundary: every business object belongs to a Store."""
 
     owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name="stores")
     name = models.CharField(max_length=200)
@@ -52,7 +54,9 @@ class Store(TimeStampedModel):
 
 
 class StoreProfile(models.Model):
-    """Brand voice, policies and AI preferences for a store."""
+    """مدلِ «نمایهٔ فروشگاه»: لحنِ برند، سیاست‌ها و ترجیحاتِ هوش مصنوعیِ هر فروشگاه.
+
+    Brand voice, policies and AI preferences for a store."""
 
     store = models.OneToOneField(Store, on_delete=models.CASCADE, related_name="profile")
     brand_voice = models.CharField(max_length=100, blank=True)
@@ -141,7 +145,9 @@ def create_store_profile(sender, instance, created, **kwargs):
 
 
 class Membership(TimeStampedModel):
-    """A person's seat in a store, with a role.
+    """مدلِ «عضویت»: جای یک نفر در فروشگاه با یک نقش (مالکِ اصلی ردیفِ جدا ندارد؛ Store.owner است).
+
+    A person's seat in a store, with a role.
 
     `Store.owner` is not a row here. Ownership is the tenant's anchor — who
     pays and who can delete — and folding it into the membership table would

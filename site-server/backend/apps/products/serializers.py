@@ -68,7 +68,9 @@ class MoneyField(serializers.DecimalField):
 
 
 class CountField(serializers.IntegerField):
-    """A whole number of items (stock), typed in any digits, never negative."""
+    """فیلدِ سریالایزرِ «تعدادِ صحیح» (مثلاً موجودی): ارقامِ فارسی/عربی را می‌پذیرد، منفی و بیش‌ازحدِ بزرگ را با پیامِ فارسی رد می‌کند.
+
+    A whole number of items (stock), typed in any digits, never negative."""
 
     def __init__(self, label_fa: str = "موجودی", **kwargs):
         """سازنده: مقداردهیِ اولیهٔ شیء
@@ -97,7 +99,9 @@ class CountField(serializers.IntegerField):
 
 
 class OwnedStoreField(serializers.PrimaryKeyRelatedField):
-    """Store FK restricted to stores owned by the requesting user."""
+    """کلیدِ خارجیِ فروشگاه که فقط به فروشگاه‌های کاربرِ درخواست‌کننده محدود است (کاربرِ ناشناس ⇒ هیچ).
+
+    Store FK restricted to stores owned by the requesting user."""
 
     def get_queryset(self):
         """دریافتِ «queryset»
@@ -112,7 +116,9 @@ class OwnedStoreField(serializers.PrimaryKeyRelatedField):
 
 
 class OwnedCategoryField(serializers.PrimaryKeyRelatedField):
-    """Category FK restricted to categories of stores owned by the requesting user."""
+    """کلیدِ خارجیِ دسته که فقط به دسته‌های فروشگاه‌های کاربرِ درخواست‌کننده محدود است (کاربرِ ناشناس ⇒ هیچ).
+
+    Category FK restricted to categories of stores owned by the requesting user."""
 
     def get_queryset(self):
         """دریافتِ «queryset»

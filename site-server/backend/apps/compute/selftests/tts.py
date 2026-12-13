@@ -3,6 +3,9 @@ import io
 import wave
 
 from . import SelfTest, Spec, Verdict, caps_ok, register
+from .brandword import brand_title
+
+BRAND = brand_title("chagher")      # نامِ برندِ نمونه در متنِ فهرست؛ از بستهٔ برند خوانده می‌شود، نه ثابت در کد
 
 #: جملهٔ آزمون از واقعیت‌های برندِ «چغر» (docs/chagher/brand-facts-fa.md: شعار و کارِ محصول) — عدد و قیمت ندارد، تا صدای ساخته‌شده
 #: هم یک نمونهٔ واقعی از کیفیتِ صدای همان محصولی باشد که مالک با آن همه‌چیز را می‌سنجد
@@ -105,4 +108,4 @@ register(SelfTest(key="tts_piper", label="گفتارِ فارسی با Piper", g
 register(SelfTest(key="tts_moss", label="گفتارِ فارسیِ طبیعی با MOSS (روی کارت)", group="audio", kind="voice.tts", build=build_moss,
                   check=check_moss, available=_moss_available, gpu_required=True, order=61,
                   requeue={"kinds": ("voice.tts", "voice.clone"), "match": _is_moss},
-                  describe="همان مدلی که صداهای چغر را می‌سازد؛ بعد از قبولی، صداهای ناموفقِ قبلی دوباره ساخته می‌شوند"))
+                  describe="همان مدلی که صداهای %s را می‌سازد؛ بعد از قبولی، صداهای ناموفقِ قبلی دوباره ساخته می‌شوند" % BRAND))

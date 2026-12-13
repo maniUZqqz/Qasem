@@ -11,7 +11,7 @@ import json
 from .product_analysis import product_context
 
 IMAGE_PROMPT_ID = "image_studio"
-IMAGE_PROMPT_VERSION = "4"
+IMAGE_PROMPT_VERSION = "5"
 
 IMAGE_SYSTEM = (
     "You are a senior creative director for e-commerce advertising photography. "

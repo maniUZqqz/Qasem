@@ -5,7 +5,8 @@
  * استفاده می‌شود در: components/Footer.tsx.
  */
 
-import { getVersion, versionTitle } from "@/lib/version";
+import VersionLive from "@/components/VersionLive";
+import { getVersion } from "@/lib/version";
 
 /**
  * «v2.60» in the corner of the footer, linking to the panel's "what's new" page.
@@ -14,17 +15,16 @@ import { getVersion, versionTitle } from "@/lib/version";
  * from the bottom: the footer's content block ends 48px above the bottom edge,
  * so the badge never touches the legal links or the contact address.
  *
- * Renders nothing when the version is unknown (see lib/version.ts).
+ * sweep4: the number is also refreshed in the visitor's browser (components/VersionLive.tsx), because the prerendered HTML is built before
+ * VERSION is bumped and would otherwise stay one patch behind. Without a version at render time the live part still tries once in the browser.
  */
 export default async function VersionBadge({ locale, panelUrl }: { locale: "fa" | "en"; panelUrl: string }) {
   const v = await getVersion();
-  if (!v) return null;
   return (
-    <a
-      className="ver-badge"
-      href={`${panelUrl}/changelog`}
-      title={versionTitle(v, locale)}
-      aria-label={locale === "fa" ? `نسخهٔ ${v.version} — چه چیزی تازه است` : `Version ${v.version} — what's new`}
+    <VersionLive
+      initial={v}
+      locale={locale}
+      panelUrl={panelUrl}
       style={{
         position: "absolute",
         insetBlockEnd: 10,
@@ -40,8 +40,6 @@ export default async function VersionBadge({ locale, panelUrl }: { locale: "fa" 
         // no `direction` here: logical insets resolve against the element's own direction
         unicodeBidi: "isolate",
       }}
-    >
-      v{v.version}
-    </a>
+    />
   );
 }

@@ -21,6 +21,7 @@ from django.db.models import Count, Q
 from django.utils import timezone
 
 from . import services as SV
+from . import install_wait as IW
 from .models import ComputeJob, ComputeNode, capability_for
 from .park import PARK_KIND
 
@@ -208,7 +209,8 @@ def _wait_reason(j: ComputeJob, now, nodes: list, pos: int) -> tuple[str, str]:
             from apps.multiangle import services as MA
 
             return "no_node", MA.waiting_text() or SV.NO_NODE_QUEUED_TEXT
-        return "no_node", SV.NO_NODE_QUEUED_TEXT
+        # sweep4: گرهٔ توانا خاموش است و آخرین گزارشش می‌گفت نصبِ لازم (مثلاً Blender) ناتمام بود ⇒ دلیلِ دوم هم گفته می‌شود
+        return "no_node", SV.NO_NODE_QUEUED_TEXT + IW.offline_note(j.kind, nodes)
     if j.kind != PARK_KIND and all(SV.job_blocked(n, j) for n in pool):
         if j.kind == "photo.matting":
             from . import matting
@@ -219,9 +221,9 @@ def _wait_reason(j: ComputeJob, now, nodes: list, pos: int) -> tuple[str, str]:
             return "model", "در صف — منتظرِ دانلودِ مدلِ «%s» روی سرورِ پردازش" % label
         if j.kind.startswith("multiangle."):
             return "model", "در صف — منتظرِ نصبِ خودکارِ محیط و مدل‌های چندزاویه روی سرورِ پردازش"
-        if j.kind == "motion.render":
-            return "model", "در صف — ابزارِ موشن روی سرورِ پردازش در حالِ نصبِ خودکار است"
-        return "model", "در صف — منتظرِ آماده شدنِ مدل روی سرورِ پردازش"
+        if j.kind == "motion.render":                # sweep4: IW.reason_for = نصبِ ناتمامِ موشن/Blender/… با نامِ گره، وضعیت و علتِ فارسی
+            return "model", IW.reason_for(j.kind, pool) or "در صف — ابزارِ موشن روی سرورِ پردازش در حالِ نصبِ خودکار است"
+        return "model", IW.reason_for(j.kind, pool) or "در صف — منتظرِ آماده شدنِ مدل روی سرورِ پردازش"
     if pos <= 1:
         return "busy", "در صف — نوبتِ بعدی"
     return "busy", f"در صف — نفرِ {fa(pos)}ام"
@@ -419,7 +421,9 @@ def job_input(j: ComputeJob) -> dict:
 
 
 def device_of(j: ComputeJob) -> dict:
-    """Agent 2.11: the device the job really ran on (cuda / directml / nvenc / cpu + why), the warning when a GPU job fell back
+    """دستگاهی که کار واقعاً رویش اجرا شد (cuda / directml / nvenc / cpu و چرا)، هشدارِ «کارِ GPU روی CPU رفت» و نمونه‌های nvidia-smi ِ هنگامِ اجرا؛ ورودی: j (ComputeJob)؛ خروجی: dict.
+
+    Agent 2.11: the device the job really ran on (cuda / directml / nvenc / cpu + why), the warning when a GPU job fell back
     to the CPU, and the nvidia-smi samples taken while it ran (utilisation / VRAM / heat)."""
     meta = (j.result or {}).get("meta") or {}
     if not meta.get("device") and not meta.get("gpu"):

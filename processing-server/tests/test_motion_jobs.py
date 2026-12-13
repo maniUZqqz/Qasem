@@ -1,4 +1,6 @@
-"""motion_jobs.py (agent): the automatic, idempotent installer of the motion studio toolchain and the `motion.render` handler.
+"""آزمون‌های motion_jobs.py (عامل): نصب‌کنندهٔ خودکارِ ابزارِ موشن و کارِ motion.render؛ بی‌شبکه، بی‌ویندوز و بی‌GPU (با جانشین‌های ساختگی).
+
+motion_jobs.py (agent): the automatic, idempotent installer of the motion studio toolchain and the `motion.render` handler.
 
     python -m unittest tests/test_motion_jobs.py        (from the processing folder)
 
@@ -87,7 +89,9 @@ def make_zip(path, files):
 
 
 class Site:
-    """The site's mirror folder + a fetch() that copies from it and counts."""
+    """آینهٔ ساختگیِ فایل‌های سایت + fetch ای که از آن کپی می‌کند و دفعه‌ها را می‌شمارد.
+
+    The site's mirror folder + a fetch() that copies from it and counts."""
 
     def __init__(self, root, version="v1"):
         """سازنده: مقداردهیِ اولیهٔ شیء"""
@@ -250,6 +254,16 @@ class Installer(MotionBase):
         self.assertEqual(self.site.calls, ["nm-motion-pack.json"])
         self.assertEqual(self.renders, [])
 
+    def test_the_smoke_still_asks_for_png_and_never_sends_a_jpeg_quality(self):
+        """آزمون (sweep4): آزمونِ رندرِ گره یک تصویرِ PNG می‌خواهد و هیچ jpeg_quality ای نمی‌فرستد — Remotion آن را با imageFormat غیرِ jpeg رد می‌کند
+        («You can only pass the `quality` option if `imageFormat` is 'jpeg'»؛ ۱۴ کارِ موشن به‌خاطرش در صف ماندند). اصلاحِ اصلی در render.mjs (frameFormat) است."""
+        mj.install(self.agent)
+        still, video = self.renders[0], self.renders[1]
+        self.assertEqual(still["image_format"], "png")
+        self.assertNotIn("jpeg_quality", still)
+        self.assertNotIn("jpeg_quality", video)
+        self.assertNotIn("video_image_format", video, "ویدیو با فرمتِ پیش‌فرضِ render.mjs (jpeg) ساخته می‌شود")
+
     def test_survives_a_restart_without_downloading_again(self):
         """آزمون: «survives a restart without downloading again»"""
         mj.install(self.agent)
@@ -296,7 +310,9 @@ class Installer(MotionBase):
         self.assertEqual(st["state"], "ready")
 
     def test_small_downloads_never_wait_for_the_night_window(self):
-        """The whole pack is ~170 MB: like bootstrap.py, only >= 200 MB items wait for the window. A queued render is never claimed by a node
+        """آزمون: دانلودهای زیرِ ۲۰۰ مگابایت منتظرِ بازهٔ شبانه نمی‌مانند (نصب‌کننده خودش شروع می‌کند).
+
+        The whole pack is ~170 MB: like bootstrap.py, only >= 200 MB items wait for the window. A queued render is never claimed by a node
         that is not ready, so the installer must start by itself (the owner: «turn the node on and it works»)."""
         self.agent.window_ok = False
         st = mj.install(self.agent)
@@ -409,7 +425,9 @@ class Caps(MotionBase):
         self.assertIn("motion.render", handlers)
 
     def test_register_puts_the_feature_into_every_heartbeat_once(self):
-        """agent.py makes ONE call; the heartbeat keys come from a wrapper around Capabilities.probe (like multiangle_jobs.py)."""
+        """آزمون: agent.py یک بار ثبت می‌کند و کلیدهای این ویژگی در هر heartbeat یک بار می‌آیند.
+
+        agent.py makes ONE call; the heartbeat keys come from a wrapper around Capabilities.probe (like multiangle_jobs.py)."""
         class Capabilities:
             """کلاسِ «Capabilities»
 
@@ -542,7 +560,9 @@ class Run(MotionBase):
 
 
 class AudioMux(Run):
-    """Motion studio v2: the site builds the finished mix (voice + music + effects, -14 LUFS); the node lays it under the picture itself."""
+    """آزمون‌های موشن ۲: سایت میکسِ نهایی (گفتار + موسیقی + افکت) را می‌سازد و گره آن را زیرِ تصویر می‌گذارد.
+
+    Motion studio v2: the site builds the finished mix (voice + music + effects, -14 LUFS); the node lays it under the picture itself."""
 
     def put_audio(self, j, name="mix.m4a", data=b"A" * 4000):
         """تابعِ کمکیِ آزمون: قراردادنِ «audio»"""

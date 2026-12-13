@@ -12,7 +12,7 @@ import json
 from .product_analysis import product_context
 
 MARKET_PROMPT_ID = "market_analysis"
-MARKET_PROMPT_VERSION = "4"
+MARKET_PROMPT_VERSION = "5"
 
 MARKET_SYSTEM = (
     "You are a senior market analyst for e-commerce businesses. "
@@ -78,13 +78,17 @@ MAX_SNIPPET_CHARS = 140
 
 
 def _domain(url: str) -> str:
-    """https://www.shop.ir/x/y?z=1 -> shop.ir (the part a competitor is known by)."""
+    """دامنهٔ یک نشانی را برمی‌گرداند (بدونِ www.)؛ همان چیزی که رقیب با آن شناخته می‌شود؛ ورودی: url؛ خروجی: str.
+
+    https://www.shop.ir/x/y?z=1 -> shop.ir (the part a competitor is known by)."""
     raw = (url or "").split("//")[-1].split("/")[0]
     return raw[4:] if raw.startswith("www.") else raw
 
 
 def compact_web_items(items) -> list[dict]:
-    """Trim raw search results down to the facts the model may cite."""
+    """نتایجِ خامِ جست‌وجوی وب را به همان واقعیت‌هایی که مدل مجاز است نقل کند فشرده می‌کند (سقفِ تعداد و طول)؛ ورودی: items (فهرستِ dict)؛ خروجی: فهرستِ dict.
+
+    Trim raw search results down to the facts the model may cite."""
     compacted = []
     for item in items[:MAX_WEB_ITEMS]:
         entry = {
@@ -193,7 +197,9 @@ def build_market_prompt(product, intelligence=None, research_inputs: str = "", w
 
 
 def validate_market(parsed):
-    """Return (ok, problems). Tolerates a single string where a list is expected."""
+    """خروجیِ JSON مدل برای «تحلیلِ بازار» را می‌سنجد و رقبا را یکدست می‌کند؛ ورودی: parsed (dict)؛ خروجی: (ok, مشکل‌ها)؛ اثرِ جانبی: parsed را درجا اصلاح می‌کند.
+
+    Return (ok, problems). Tolerates a single string where a list is expected."""
     if not isinstance(parsed, dict):
         return False, ["output is not a JSON object"]
     problems = []

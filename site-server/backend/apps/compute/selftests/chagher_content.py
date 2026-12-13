@@ -12,8 +12,10 @@ from datetime import timedelta
 from django.utils import timezone
 
 from . import SelfTest, Verdict, register
+from .brandword import brand_title
 
 PACK = "chagher"        # کلیدِ بستهٔ برندِ فروشگاه‌هایی که این آزمون روی آن‌ها اجرا می‌شود (apps.stores.brand_packs)
+BRAND = brand_title(PACK)      # نامِ برند برای متنِ آزمون (از بستهٔ برند؛ نه ثابت در کد)
 WAIT_S = 20 * 60
 
 
@@ -60,22 +62,22 @@ def virtual(ctx):
     missing = products_without_analysis(ids)
     if missing:
         return Verdict.failed(
-            "%d محصولِ چغر نه تحلیل دارند و نه تحلیلشان در صف است (شمارهٔ %s) — «هوش محصول» برایشان هرگز پر نمی‌شود." % (
-                len(missing), "، ".join(str(p.pk) for p in missing)),
+            "%d محصولِ %s نه تحلیل دارند و نه تحلیلشان در صف است (شمارهٔ %s) — «هوش محصول» برایشان هرگز پر نمی‌شود." % (
+                len(missing), BRAND, "، ".join(str(p.pk) for p in missing)),
             extra={"no_analysis": [p.pk for p in missing]})
     parked = ComputeJob.objects.filter(kind=PARK_KIND, state=ComputeJob.State.QUEUED, store_id__in=ids).count()
     bad = ComputeJob.objects.filter(store_id__in=ids, state=ComputeJob.State.FAILED, finished_at__gte=now - timedelta(hours=24),
                                     error__icontains="same dtype").count()
     if bad:
-        return Verdict.failed("%d کارِ چغر با خطای «dtype» (گویندگیِ MOSS) ناموفق شد؛ این خطا باید رفع شده باشد." % bad)
+        return Verdict.failed("%d کارِ %s با خطای «dtype» (گویندگیِ MOSS) ناموفق شد؛ این خطا باید رفع شده باشد." % (bad, BRAND))
     if not parked:
-        return Verdict.passed("کارِ منتظری برای چغر در صف نیست", extra={"parked": 0})
+        return Verdict.passed("کارِ منتظری برای %s در صف نیست" % BRAND, extra={"parked": 0})
     started = ctx.result.started_at if ctx.result is not None and ctx.result.started_at else now
     if (now - started).total_seconds() < WAIT_S:
-        return Verdict.waiting("%d کارِ چغر هنوز منتظرِ بیدار شدن است (هر دقیقه چند تا رها می‌شود)" % parked, extra={"parked": parked})
-    return Verdict.failed("%d کارِ چغر بیش از %d دقیقه پس از روشن شدنِ سرور هنوز «منتظرِ گره» است." % (parked, WAIT_S // 60),
+        return Verdict.waiting("%d کارِ %s هنوز منتظرِ بیدار شدن است (هر دقیقه چند تا رها می‌شود)" % (parked, BRAND), extra={"parked": parked})
+    return Verdict.failed("%d کارِ %s بیش از %d دقیقه پس از روشن شدنِ سرور هنوز «منتظرِ گره» است." % (parked, BRAND, WAIT_S // 60),
                           extra={"parked": parked})
 
 
-register(SelfTest(key="chagher_content", label="کارهای منتظرِ چغر خودشان رها می‌شوند", group="system", virtual=virtual, optional=True, order=95,
-                  wait_install_s=WAIT_S + 120, describe="بدونِ کلیک: کارهای «فقط لوکالِ» چغر که منتظرِ سرور بودند اجرا می‌شوند"))
+register(SelfTest(key="chagher_content", label="کارهای منتظرِ %s خودشان رها می‌شوند" % BRAND, group="system", virtual=virtual, optional=True, order=95,
+                  wait_install_s=WAIT_S + 120, describe="بدونِ کلیک: کارهای «فقط لوکالِ» %s که منتظرِ سرور بودند اجرا می‌شوند" % BRAND))

@@ -30,7 +30,9 @@ CATS = ["download", "render", "ai_text", "voice", "video"]
 def step(name):
     """دکوراتورِ گام: اجرا می‌کند، خطا را ثبت می‌کند و ادامه می‌دهد (یک گامِ خراب بقیه را متوقف نمی‌کند)."""
     def deco(fn):
+        """تابعِ گام را در پوششِ «اجرا و ثبتِ نتیجه» می‌پیچد؛ ورودی: fn (گامِ بی‌آرگومان)؛ خروجی: تابعِ اجرا (run)."""
         def run(*a, **k):
+            """گام را اجرا می‌کند؛ موفق ⇒ OK در results، خطا ⇒ FAIL با متنِ خطا (و traceback با --trace)؛ هرگز استثنا بیرون نمی‌دهد."""
             try:
                 fn(*a, **k)
                 results.append((name, True, ""))
@@ -105,11 +107,13 @@ def main() -> int:
 
             @step("ورود با فرمِ ورود")
             def s_login():
+                """گامِ آزمون: ورود با فرمِ ورود"""
                 login(page, base, a.user, a.password)
             s_login()
 
             @step("نشانیِ قدیمیِ /tools/compute/tonight به /tools/compute/schedule هدایت می‌شود")
             def s_redirect():
+                """گامِ آزمون: نشانیِ قدیمیِ /tools/compute/tonight به /tools/compute/schedule هدایت می‌شود"""
                 page.goto(f"{base}/panel/tools/compute/tonight", wait_until="domcontentloaded")
                 page.wait_for_url(re.compile(r".*/tools/compute/schedule$"), timeout=30000)
                 expect(page.locator('[data-testid="schedule-rules"]')).to_be_visible(timeout=30000)
@@ -117,6 +121,7 @@ def main() -> int:
 
             @step("عنوانِ صفحه و نوارِ شش‌زبانه (زبانهٔ «برنامهٔ زمانی» فعال)")
             def s_tabs():
+                """گامِ آزمون: عنوانِ صفحه و نوارِ شش‌زبانه (زبانهٔ «برنامهٔ زمانی» فعال)"""
                 expect(page.get_by_role("heading", name="برنامهٔ زمانیِ پردازش").first).to_be_visible()
                 tabs = page.locator('[data-testid="compute-tabs"] a')
                 expect(tabs).to_have_count(6)
@@ -127,6 +132,7 @@ def main() -> int:
 
             @step("پنج کارتِ دسته؛ دانلود «فقط دستی»؛ «فقط دستی» فقط برای دانلود")
             def s_cards():
+                """گامِ آزمون: پنج کارتِ دسته؛ دانلود «فقط دستی»؛ «فقط دستی» فقط برای دانلود"""
                 expect(page.locator('[data-testid^="rule-card-"]')).to_have_count(5)
                 dl = card(page, "download")
                 assert dl.get_attribute("data-state") == "manual", dl.get_attribute("data-state")
@@ -140,6 +146,7 @@ def main() -> int:
 
             @step("«هر شب»: پیش‌نمایشِ زنده، ذخیره، جملهٔ «الان چه می‌شود و کِی»")
             def s_nightly():
+                """گامِ آزمون: «هر شب»: پیش‌نمایشِ زنده، ذخیره، جملهٔ «الان چه می‌شود و کِی»"""
                 page.locator('[data-testid="rule-mode-render-nightly"]').check()
                 page.locator('[data-testid="rule-start-render"]').fill("01:00")
                 page.locator('[data-testid="rule-end-render"]').fill("05:00")
@@ -154,6 +161,7 @@ def main() -> int:
 
             @step("«تاریخ و ساعتِ مشخص» (فردا ۰۳:۰۰ تهران): منتظر، و در «بعدی‌ها» می‌آید")
             def s_at():
+                """گامِ آزمون: «تاریخ و ساعتِ مشخص» (فردا ۰۳:۰۰ تهران): منتظر، و در «بعدی‌ها» می‌آید"""
                 tomorrow = (tehran_now() + timedelta(days=1)).strftime("%Y-%m-%dT03:00")
                 page.locator('[data-testid="rule-mode-ai_text-at"]').check()
                 page.locator('[data-testid="rule-at-ai_text"]').fill(tomorrow)
@@ -165,6 +173,7 @@ def main() -> int:
 
             @step("«امشب» برای صدا: ذخیره می‌شود و جمله «امشب» دارد")
             def s_tonight():
+                """گامِ آزمون: «امشب» برای صدا: ذخیره می‌شود و جمله «امشب» دارد"""
                 page.locator('[data-testid="rule-mode-voice-tonight"]').check()
                 expect(page.locator('[data-testid="rule-after-voice"]')).to_be_visible()
                 page.locator('[data-testid="rule-save-voice"]').click()
@@ -174,6 +183,7 @@ def main() -> int:
 
             @step("خطای فرم: ساعتِ شروع و پایان یکی است ⇒ پیامِ فارسی و دکمهٔ ذخیره خاموش")
             def s_error():
+                """گامِ آزمون: خطای فرم: ساعتِ شروع و پایان یکی است ⇒ پیامِ فارسی و دکمهٔ ذخیره خاموش"""
                 page.locator('[data-testid="rule-mode-video-nightly"]').check()
                 page.locator('[data-testid="rule-start-video"]').fill("03:00")
                 page.locator('[data-testid="rule-end-video"]').fill("03:00")
@@ -185,6 +195,7 @@ def main() -> int:
 
             @step("پس از بارگذاریِ دوباره قاعده‌ها ماندگارند")
             def s_persist():
+                """گامِ آزمون: پس از بارگذاریِ دوباره قاعده‌ها ماندگارند"""
                 open_schedule(page, base)
                 assert card(page, "render").get_attribute("data-mode") == "nightly"
                 assert card(page, "voice").get_attribute("data-mode") == "tonight"
@@ -194,6 +205,7 @@ def main() -> int:
 
             @step("بازنویسیِ یک فروشگاه و «برگرداندن به پیش‌فرض»")
             def s_store():
+                """گامِ آزمون: بازنویسیِ یک فروشگاه و «برگرداندن به پیش‌فرض»"""
                 sel = page.locator('[data-testid="schedule-scope"]')
                 if sel.count() == 0:
                     raise AssertionError("فروشگاهی در فهرست نیست (انتخابگر نیامد)")
@@ -212,6 +224,7 @@ def main() -> int:
 
             @step("بخشِ «پیشرفتِ روشن‌شدنِ سرورِ پردازش» زنده می‌آید (چک‌لیست یا وضعیتِ گره)")
             def s_progress():
+                """گامِ آزمون: بخشِ «پیشرفتِ روشن‌شدنِ سرورِ پردازش» زنده می‌آید (چک‌لیست یا وضعیتِ گره)"""
                 expect(page.locator('[data-testid="progress"]')).to_be_visible(timeout=30000)
                 expect(page.locator('[data-testid="progress-status"]')).to_be_visible(timeout=30000)
                 expect(page.locator('[data-testid="progress-steps"]')).to_be_visible(timeout=30000)
@@ -223,6 +236,7 @@ def main() -> int:
 
             @step("API: /compute/startup/ و /compute/tonight/ یک پاسخ می‌دهند؛ پیش‌نمایش بدونِ نوشتن؛ غیرکارمند ردّ")
             def s_api():
+                """گامِ آزمون: API: /compute/startup/ و /compute/tonight/ یک پاسخ می‌دهند؛ پیش‌نمایش بدونِ نوشتن؛ غیرکارمند ردّ"""
                 a1 = api(page, "GET", "/compute/startup/")
                 a2 = api(page, "GET", "/compute/tonight/")
                 assert a1["status"] == 200 and a2["status"] == 200, (a1["status"], a2["status"])
@@ -238,6 +252,7 @@ def main() -> int:
 
             @step("کارتِ قدیمیِ «زمان‌بندیِ دانلود» در صفحهٔ سرورها: سه حالت و «فقط دستی» انتخاب‌شده")
             def s_legacy():
+                """گامِ آزمون: کارتِ قدیمیِ «زمان‌بندیِ دانلود» در صفحهٔ سرورها: سه حالت و «فقط دستی» انتخاب‌شده"""
                 page.goto(f"{base}/panel/tools/compute", wait_until="domcontentloaded")
                 expect(page.locator('[data-testid="download-schedule"]')).to_be_visible(timeout=30000)
                 for m in ("manual", "now", "window"):
@@ -249,6 +264,7 @@ def main() -> int:
 
             @step("منو: «امشب» نیست؛ «سرورهای پردازش» هست و «برنامهٔ زمانی» گزینهٔ جدا نیست")
             def s_menu():
+                """گامِ آزمون: منو: «امشب» نیست؛ «سرورهای پردازش» هست و «برنامهٔ زمانی» گزینهٔ جدا نیست"""
                 page.goto(f"{base}/panel/", wait_until="domcontentloaded")
                 page.wait_for_timeout(1500)
                 grp = page.get_by_text("ابزارها", exact=True).first
@@ -263,6 +279,7 @@ def main() -> int:
 
             @step("موبایل (۳۹۰ پیکسل): بدونِ سرریزِ افقی در برنامهٔ زمانی و نوارِ زبانه‌ها")
             def s_mobile():
+                """گامِ آزمون: موبایل (۳۹۰ پیکسل): بدونِ سرریزِ افقی در برنامهٔ زمانی و نوارِ زبانه‌ها"""
                 m = browser.new_context(viewport={"width": 390, "height": 844}, locale="fa-IR")
                 m.set_default_timeout(60000)
                 m.set_default_navigation_timeout(120000)
@@ -290,6 +307,7 @@ def main() -> int:
 
             @step("پاک‌سازی: همهٔ قاعده‌های این آزمون برداشته شد (دانلود دست نمی‌خورد)")
             def s_cleanup():
+                """گامِ آزمون: پاک‌سازی: همهٔ قاعده‌های این آزمون برداشته شد (دانلود دست نمی‌خورد)"""
                 for k in CATS[1:]:                       # این آزمون برای «دانلود» قاعده نمی‌سازد؛ تنظیمِ دانلودِ نصب را عوض نمی‌کنیم
                     api(page, "DELETE", f"/compute/schedule/rules/?category={k}&store=default")
                 doc = api(page, "GET", "/compute/schedule/")["json"]
@@ -299,6 +317,7 @@ def main() -> int:
 
             @step("بدونِ خطای جاوااسکریپت و بدونِ پاسخِ ۵۰۰ از API")
             def s_noerr():
+                """گامِ آزمون: بدونِ خطای جاوااسکریپت و بدونِ پاسخِ ۵۰۰ از API"""
                 assert not page_errors, page_errors[:3]
                 assert not server_errors, server_errors[:3]
             s_noerr()

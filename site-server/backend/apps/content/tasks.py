@@ -70,12 +70,16 @@ WAN_FPS = 16
 
 
 def _media_rel(path: Path) -> str:
-    """Path under MEDIA_ROOT → relative name usable in a FileField."""
+    """مسیرِ زیرِ MEDIA_ROOT را به نامِ نسبیِ قابلِ استفاده در FileField تبدیل می‌کند؛ ورودی: path؛ خروجی: str.
+
+    Path under MEDIA_ROOT → relative name usable in a FileField."""
     return media.media_rel(path)
 
 
 def _caption_subject(product, image_id, video_script_id):
-    """Resolve the content item this caption is about (beter.md #11)."""
+    """محتوایی (تصویر/فیلم‌نامه/محصول) که این کپشن درباره‌اش است را پیدا می‌کند؛ ورودی: product، image_id، video_script_id.
+
+    Resolve the content item this caption is about (beter.md #11)."""
     about_image = about_video = None
     subject = None
     if image_id:
@@ -108,7 +112,9 @@ def _caption_subject(product, image_id, video_script_id):
 
 
 def _recent_ctas(store, limit=8):
-    """The calls to action this shop already used, newest first and distinct.
+    """فراخوان‌هایی (CTA) که این فروشگاه اخیراً به‌کار برده، تازه‌ترین اول و بی‌تکرار؛ تا کپشنِ تازه با همان جمله تمام نشود؛ خروجی: فهرستِ متن.
+
+    The calls to action this shop already used, newest first and distinct.
     The prompt shows them so a new caption does not end with the same sentence
     (11 of the 33 stored captions of one shop did)."""
     seen = []
@@ -123,7 +129,9 @@ def _recent_ctas(store, limit=8):
 
 
 def _caption_attempt_budget(provider, models) -> int:
-    """How many models `recorded_json_call` will try for one request — the same
+    """چند مدل برای یک درخواستِ کپشن امتحان می‌شود (همان حسابِ recorded_json_call) تا آخرین تلاش پیش‌نویسِ دارای هشدار را بپذیرد؛ خروجی: int.
+
+    How many models `recorded_json_call` will try for one request — the same
     arithmetic as there — so the last one can accept a draft with warnings
     instead of failing the whole job."""
     conf = settings.UPMARKET_AI
@@ -138,7 +146,9 @@ def _caption_attempt_budget(provider, models) -> int:
 
 
 def _guard_warnings(captions, store) -> dict:
-    """`caption_guard` over freshly written captions: {caption id: [message, ...]}.
+    """نگهبانِ کپشن (caption_guard) را روی کپشن‌های تازه‌نوشته‌شده اجرا می‌کند؛ ورودی: captions، store؛ خروجی: {شناسهٔ کپشن: [پیام‌ها]}؛ هرگز استثنا نمی‌دهد (خطای نگهبان نباید کپشن‌ها را از دست بدهد).
+
+    `caption_guard` over freshly written captions: {caption id: [message, ...]}.
 
     The guard used to run only when a caption was displayed, so a caption with
     a wrong price was stored and logged as a success. Run at generation, the
@@ -356,7 +366,9 @@ EDIT_DENOISE = {"ENHANCED": 0.45, "PRODUCT_SHOT": 0.7, "POSTER": 0.75}
 
 @shared_task(bind=True)
 def generate_image_task(self, job_id, product_id, kind, style="", instructions="", source_image_id=None, look="", look_theme=""):
-    """Image Studio (Phase 9): QwQ creative direction → FLUX via ComfyUI."""
+    """تسکِ Celery ِ «استودیوی تصویر»: کارگردانیِ خلاقانه با مدلِ متنی و ساختِ تصویر با FLUX از راهِ ComfyUI؛ نتیجه در ردیفِ Job و تصویرهای محصول ذخیره می‌شود.
+
+    Image Studio (Phase 9): QwQ creative direction → FLUX via ComfyUI."""
     job = Job.objects.get(id=job_id)
     from apps.compute import park as node_park
     if node_park.gate_comfy(job):       # صفِ ماندگار: سرورِ پردازش خاموش ⇒ کار در صف می‌ماند، ناموفق نمی‌شود
@@ -528,7 +540,9 @@ def generate_image_task(self, job_id, product_id, kind, style="", instructions="
 
 @shared_task(bind=True)
 def generate_voice_task(self, job_id, script_id):
-    """Voice-over (Phase 13): per-scene TTS → timing-aware alignment → mix onto video."""
+    """تسکِ Celery ِ گویندگی: گفتارِ هر صحنه، هم‌ترازی با زمان‌بندی و میکس روی ویدیو؛ نتیجه در Job و فایل‌های رسانه.
+
+    Voice-over (Phase 13): per-scene TTS → timing-aware alignment → mix onto video."""
     job = Job.objects.get(id=job_id)
     try:
         script = VideoScript.objects.select_related("product", "store").get(id=script_id)
@@ -769,7 +783,9 @@ ANCHOR_DENOISE = 0.7
 
 def _flux_anchor(client, scene, out_dir, *, product_image_path=None, state=None,
                  product_name: str = "", allow_people=None, product=None):
-    """A fresh FLUX anchor image for a NEW_SCENE cut, at video resolution.
+    """تصویرِ لنگرِ تازهٔ FLUX برای برشِ «صحنهٔ جدید» در وضوحِ ویدیو، تا جای ممکن با عکسِ خودِ محصول به‌عنوانِ شرط (تا شکل/رنگ/لوگوی محصول در هر برش عوض نشود).
+
+    A fresh FLUX anchor image for a NEW_SCENE cut, at video resolution.
 
     Image-conditioned on the PRODUCT PHOTO whenever there is one. A text-only
     render re-invents the product from words at every hard cut — a different
@@ -817,7 +833,9 @@ def _flux_anchor(client, scene, out_dir, *, product_image_path=None, state=None,
 
 
 def _should_pause(job, segment) -> bool:
-    """Does this finished segment need a person to look at it?
+    """آیا این تکهٔ تمام‌شدهٔ ویدیو باید پیش از ادامه به تأییدِ یک نفر برسد؟ (حالتِ «ایمن» پیش‌فرض است)؛ ورودی: job، segment؛ خروجی: bool.
+
+    Does this finished segment need a person to look at it?
 
     This is the whole difference between the two modes, and the reason the
     default is Safe: a shop owner rendering their first video should find out
@@ -863,7 +881,9 @@ def _should_pause(job, segment) -> bool:
 
 
 def _quality_preview(segment) -> dict:
-    """The QC summary the approval card shows next to the clip."""
+    """خلاصهٔ کنترلِ کیفیت که کارتِ تأیید کنارِ کلیپ نشان می‌دهد؛ ورودی: segment؛ خروجی: dict.
+
+    The QC summary the approval card shows next to the clip."""
     meta = segment.metadata or {}
     report = meta.get("qc") or {}
     return {
@@ -887,7 +907,9 @@ UNWANTED_PERSON = "UNWANTED_PERSON"
 
 
 def _flag_unwanted_people(report, allow_people, *, observed=None):
-    """Turn "the vision model counted a person" into a regeneration cause when
+    """«مدلِ بینایی آدم شمرد» را در صحنه‌ای که فقط محصول باید باشد به علتِ ساختِ دوباره تبدیل می‌کند (فقط وقتی گزارشِ بینایی واقعاً هست).
+
+    Turn "the vision model counted a person" into a regeneration cause when
     the scene was meant to show only the product.
 
     Only on a report the vision model actually produced: a code-only report
@@ -908,12 +930,16 @@ def _flag_unwanted_people(report, allow_people, *, observed=None):
 
 
 def _candidate_rank(report) -> tuple:
-    """Which of several attempts to keep: no stranger first, then the score."""
+    """رتبهٔ هر تلاش برای انتخابِ بهترین: اول بی‌آدمِ ناخواسته، بعد امتیاز؛ خروجی: tuple برای مرتب‌سازی.
+
+    Which of several attempts to keep: no stranger first, then the score."""
     return (UNWANTED_PERSON not in (report.needs_regeneration or []), report.overall)
 
 
 def _finish_picture(raw_path, out_path, job=None) -> tuple[Path, dict]:
-    """The finishing pass (services/video/enhance.py) on a stitched video.
+    """پرداختِ نهایی (services/video/enhance.py) روی ویدیوی دوخته‌شده؛ خروجی: (فایلِ انتشار، آنچه انجام شد)؛ شکست ⇒ همان فایلِ خام؛ فایلِ خام همیشه می‌ماند.
+
+    The finishing pass (services/video/enhance.py) on a stitched video.
 
     Returns (the file to publish, what was done). Skip-safe: when it is off
     or fails, the raw file is returned and the dict says why. The raw file is
@@ -981,7 +1007,9 @@ def _start_auto_voice(script, video_job) -> dict:
 
 
 def _original_url(path) -> str | None:
-    """A media URL for a pre-repair file, when local storage can serve it."""
+    """نشانیِ رسانه برای فایلِ پیش از ترمیم، اگر ذخیره‌سازِ محلی بتواند آن را بدهد؛ وگرنه None.
+
+    A media URL for a pre-repair file, when local storage can serve it."""
     if path is None or media.is_shared():
         return None
     try:
@@ -992,7 +1020,9 @@ def _original_url(path) -> str | None:
 
 def _anchor_for_segment(scene, previous_frame_path, product_image_path, segment, client, out_dir,
                         *, state=None, product_name: str = "", allow_people=None, product=None):
-    """Choose the real anchor image for a segment, recording its origin."""
+    """تصویرِ لنگرِ واقعیِ یک تکهٔ ویدیو را انتخاب و منشأش را ثبت می‌کند (فریمِ آخرِ تکهٔ قبل، عکسِ محصول یا لنگرِ تازهٔ FLUX).
+
+    Choose the real anchor image for a segment, recording its origin."""
     if scene.index == 1 or previous_frame_path is None:
         segment.anchor_source = "product_image"
         return product_image_path
@@ -1018,7 +1048,9 @@ def _anchor_for_segment(scene, previous_frame_path, product_image_path, segment,
 
 @shared_task(bind=True)
 def generate_video_task(self, job_id, script_id):
-    """Segment-by-segment Wan 2.2 generation with last-frame continuity (Phase 12)."""
+    """تسکِ Celery ِ ساختِ ویدیو: تکه‌به‌تکه با Wan 2.2 و پیوستگیِ فریمِ آخر؛ نتیجه در Job و فایل‌های رسانه.
+
+    Segment-by-segment Wan 2.2 generation with last-frame continuity (Phase 12)."""
     job = Job.objects.get(id=job_id)
     from apps.compute import park as node_park
     if node_park.gate_comfy(job):       # صفِ ماندگار: سرورِ پردازش خاموش ⇒ کار در صف می‌ماند، ناموفق نمی‌شود

@@ -140,3 +140,11 @@ flock -w 3600 /root/nm-heavy.lock ../venv/bin/python -X utf8 manage.py test apps
 - بیشترِ فایل‌ها (نه همه) در سرِ خود یک «نقشهٔ فایل» دارند (اجزا و وابستگی‌ها؛ و «توسط» وقتی فایلِ دیگری آن را import می‌کند)؛ فایل‌هایی که اجزا/وابستگیِ خاصی ندارند (کوچک، مایگریشن، آزمونِ ساده) نقشه ندارند. با تغییرِ ساختار نقشه را به‌روز کنید.
 - استثنا: `catalog_looks.py` فایلِ تولیدشده است (دستی ویرایش نمی‌شود و آزمونِ `tests_looks` آن را بایت‌به‌بایت با خروجیِ مولدِ `backend/tools/gen_instai_looks.py` می‌سنجد)؛ توضیحش را در همان مولد بنویسید.
 - ابزارِ اثباتِ «فقط کامنت عوض شده»: `tools/check_comments_only.py`.
+
+## باگِ «You can only pass the `quality` option if `imageFormat` is 'jpeg'» (sweep4، ۱۴۰۵/۰۹/۲۱)
+
+- **چه شد:** `motion/tools/render.mjs` برای تصویرِ ثابتِ PNG هم `jpegQuality` می‌فرستاد؛ Remotion با imageFormat غیرِ jpeg حتی یک کلیدِ `jpegQuality` را رد می‌کند. آزمونِ رندرِ موشنِ روی گره (`processing/motion_jobs.py: smoke_test` با `image_format: png`) می‌شکست ⇒ ابزارِ موشنِ گره «ناموفق» ⇒ هر `motion.render` در صف می‌ماند (۱۴ کار).
+- **اصلاح:** تابعِ `frameFormat()` در `render.mjs` (بینِ نشانه‌های `FRAME-FORMAT-BEGIN/END`) تنها جای ساختنِ فرمت و کیفیتِ فریم است: jpeg ⇒ `{imageFormat, jpegQuality}`، png/webp ⇒ فقط `{imageFormat}`؛ هم برای `renderStill` و هم `renderMedia` (فریم‌های ویدیو).
+- **رسیدن به گره (بی‌دست‌زدن به رایانه):** `render.mjs` داخلِ **بستهٔ رندر** است. `buildlib.source_hash()` هشِ `render.mjs` را در شناسهٔ بسته می‌گیرد، پس با تغییرِ فایل، `manage.py motion_build --only pack` بستهٔ تازه با شناسهٔ تازه می‌سازد و `nm-motion-pack.json` را عوض می‌کند؛ نودِ موشن (`motion_jobs._loop`: هر ۲/۵/۱۵/۳۰ دقیقه، و فوراً با هر شروعِ عامل) مانیفست را می‌خواند، بستهٔ تازه را می‌گیرد، آزمونِ رندر را دوباره می‌زند و `ready` می‌شود؛ کارهای منتظر خودشان اجرا می‌شوند. هیچ تغییری در نرم‌افزارِ گره لازم نیست.
+- **دلیلِ انتظار در صفحهٔ موشن:** `services.refresh` برای رندرِ «در صف» متنِ زندهٔ صفِ پردازش را می‌گذارد (`services._queue_reason` ⇐ `compute.queue._wait_reason`)، نه متنِ لحظهٔ ساختِ کار؛ پس اگر گره روشن ولی ابزارِ موشنش ناموفق باشد، همان دلیلِ دقیق («نصبِ خودکارِ «ابزارِ رندرِ موشن…» روی سرورِ پردازشِ «…» ناموفق بود…») دیده می‌شود.
+- **آزمون:** `tests_frame_format.py` (تابع با node، نگهبانِ متنِ `render.mjs`، خودِ Remotion با ورودیِ قدیم/جدید، و رندرِ واقعیِ PNG/JPEG/ویدیو با فریمِ PNG).

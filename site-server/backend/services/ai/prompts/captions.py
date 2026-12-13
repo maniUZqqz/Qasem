@@ -7,7 +7,7 @@ import json
 from .product_analysis import brand_context, product_context
 
 CAPTIONS_PROMPT_ID = "captions"
-CAPTIONS_PROMPT_VERSION = "6"
+CAPTIONS_PROMPT_VERSION = "7"
 
 CAPTIONS_SYSTEM = (
     "You are an expert Persian social-media copywriter for e-commerce. "

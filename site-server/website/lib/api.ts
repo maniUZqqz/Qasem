@@ -27,6 +27,17 @@ const BASE = internalApiBase();
 const TIMEOUT_MS = 8000;
 
 /**
+ * sweep4 (2026-12-12): پس از ری‌استارتِ سرویس‌ها، چند دقیقه بک‌اندِ شلوغ/کند دیرتر از ۸ ثانیه جواب می‌دهد؛ سه صفحه (نمونه‌کارها، پرسش‌ها، وبلاگ)
+ * نسخهٔ «کپیِ داخلِ مخزن» را ساختند و Next همان را تا پایانِ revalidate نگه داشت («backend unreachable — using the copy in this repo»).
+ * حالا هر درخواست پیش از تسلیم یک تلاشِ دوباره دارد (مهلتِ بلندتر، کمی مکث)، و فقط برای خطای اتصال/زمان/۵xx (بک‌اندی که بالا می‌آید)؛ ۴xx دوباره نمی‌رود.
+ * هنگامِ ساختِ سایت (`next build`) تلاشِ دوباره نیست تا بک‌اندِ مرده ساخت را طولانی نکند.
+ * Retries once with a longer timeout (a backend that is still warming up after a restart) before falling back; never during `next build`.
+ */
+const ATTEMPT_TIMEOUTS_MS = process.env.NEXT_PHASE === "phase-production-build" ? [TIMEOUT_MS] : [TIMEOUT_MS, 20000];
+/** مکث میانِ دو تلاش (میلی‌ثانیه). */
+const RETRY_PAUSE_MS = 1500;
+
+/**
  * @param tag  names this data so Django can expire it the instant it changes
  *   (app/api/revalidate/route.ts). Without a tag the only way back is to wait
  *   out `revalidate`, which is what made an admin edit look like it had been
@@ -37,19 +48,24 @@ export async function ask<T>(
   revalidate = 120,
   tag?: string,
 ): Promise<T | null> {
-  try {
+  for (let attempt = 0; attempt < ATTEMPT_TIMEOUTS_MS.length; attempt++) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-    const res = await fetch(`${BASE}/api/v1${pathname}`, {
-      next: { revalidate, ...(tag ? { tags: [tag] } : {}) },
-      signal: controller.signal,
-    });
-    clearTimeout(timer);
-    if (!res.ok) return null;
-    return (await res.json()) as T;
-  } catch {
-    return null;
+    const timer = setTimeout(() => controller.abort(), ATTEMPT_TIMEOUTS_MS[attempt]);
+    try {
+      const res = await fetch(`${BASE}/api/v1${pathname}`, {
+        next: { revalidate, ...(tag ? { tags: [tag] } : {}) },
+        signal: controller.signal,
+      });
+      if (res.ok) return (await res.json()) as T;
+      if (res.status < 500) return null; // 4xx: a real answer; asking again will not change it
+    } catch {
+      /* refused / timed out: the backend is probably still starting - try once more below */
+    } finally {
+      clearTimeout(timer);
+    }
+    if (attempt + 1 < ATTEMPT_TIMEOUTS_MS.length) await new Promise((resolve) => setTimeout(resolve, RETRY_PAUSE_MS));
   }
+  return null;
 }
 
 /** Said once per build per subject, not once per page that asks. */

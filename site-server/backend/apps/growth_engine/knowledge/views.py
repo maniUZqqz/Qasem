@@ -138,7 +138,9 @@ class ProductsView(GrowthView):
 
 
 class RestoreDefaultsView(GrowthView):
-    """POST - put back the default knowledge items and default templates that were deleted (nothing edited is touched)."""
+    """نمای API (فقط کارکنانِ جذب مشتری): موردهای دانش و قالب‌های پیش‌فرضِ حذف‌شده را برمی‌گرداند؛ هر چه ویرایش شده دست‌نخورده می‌ماند.
+
+    POST - put back the default knowledge items and default templates that were deleted (nothing edited is touched)."""
 
     def post(self, request):
         """POST: موردهای دانش و قالب‌های پیش‌فرضِ حذف‌شده را برمی‌گرداند (چیزِ موجود را عوض
@@ -153,7 +155,9 @@ class RestoreDefaultsView(GrowthView):
 
 
 class WriterStatusView(GrowthView):
-    """GET - what the AI routing looks like right now (best effort)."""
+    """نمای API: وضعِ فعلیِ مسیرِ هوش مصنوعی برای نوشتنِ پیام‌ها (GET، با بیشترین تلاش).
+
+    GET - what the AI routing looks like right now (best effort)."""
 
     def get(self, request):
         """GET: مسیریابیِ فعلیِ هوش مصنوعی برای نوشتنِ پیام (تلاشِ بهینه)."""
@@ -186,7 +190,9 @@ def _version(pk: int, item_id: int, vid: int) -> GeneratedMessage:
 
 
 class WriteView(GrowthView):
-    """POST - ask the AI for a new version of this item's message (202; poll the versions)."""
+    """نمای API: درخواستِ نسخهٔ تازهٔ پیامِ این مورد از هوش مصنوعی (POST ⇒ ۲۰۲؛ نسخه‌ها را دنبال کنید).
+
+    POST - ask the AI for a new version of this item's message (202; poll the versions)."""
 
     def get_throttles(self):
         """دریافتِ «throttles»
@@ -213,7 +219,9 @@ class WriteView(GrowthView):
 
 
 class BulkWriteView(GrowthView):
-    """POST {item_ids, instructions?} - ask for a version for several items (at most 30); items that cannot be written are listed."""
+    """نمای API: درخواستِ نسخهٔ تازه برای چند مورد با هم (حداکثر ۳۰)؛ موردهایی که نوشته نمی‌شوند فهرست می‌شوند.
+
+    POST {item_ids, instructions?} - ask for a version for several items (at most 30); items that cannot be written are listed."""
 
     def get_throttles(self):
         """دریافتِ «throttles»
@@ -258,7 +266,9 @@ class VersionListView(GrowthView):
 
 
 class VersionCompareView(GrowthView):
-    """GET ?a=<version id | current>&b=<version id | current> - a word-level difference (old side ``a``, new side ``b``)."""
+    """نمای API: تفاوتِ واژه‌به‌واژهٔ دو نسخه (a قدیم، b تازه؛ «current» یعنی متنِ فعلی).
+
+    GET ?a=<version id | current>&b=<version id | current> - a word-level difference (old side ``a``, new side ``b``)."""
 
     def get(self, request, pk, item_id):
         """GET: تفاوتِ واژه‌به‌واژهٔ دو نسخه (?a و ?b: شناسهٔ نسخه یا current) را می‌دهد."""

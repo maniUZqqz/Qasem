@@ -25,11 +25,12 @@
  */
 import { internalApiBase } from "./apiBase";
 
-export type SiteVersion = { version: string; built_at: string; commit: string };
+import { parseVersion, type SiteVersion } from "./versionFormat";
+
+/** نوع و قالب‌بندیِ نسخه به `lib/versionFormat.ts` رفت تا مرورگر هم بتواند بی‌import کردنِ apiBase از آن‌ها استفاده کند؛ این‌جا برای سازگاری دوباره export می‌شوند. */
+export { versionTitle, type SiteVersion } from "./versionFormat";
 
 const BASE = process.env.NM_VERSION_API_BASE || internalApiBase();
-const VERSION_RE = /^\d{1,3}\.\d{2,3}$/;
-const COMMIT_RE = /^[0-9a-f]{4,40}$/i;
 
 /**
  * تابع «getVersion»: دریافتِ نسخه.
@@ -47,33 +48,8 @@ export async function getVersion(): Promise<SiteVersion | null> {
     });
     clearTimeout(timer);
     if (!res.ok) return null;
-    const data = (await res.json()) as Record<string, unknown>;
-    const version = typeof data?.version === "string" ? data.version.trim() : "";
-    if (!VERSION_RE.test(version)) return null;
-    const built = typeof data.built_at === "string" ? data.built_at.trim().slice(0, 40) : "";
-    const commit = typeof data.commit === "string" && COMMIT_RE.test(data.commit.trim()) ? data.commit.trim().toLowerCase() : "";
-    return { version, built_at: built, commit };
+    return parseVersion(await res.json());
   } catch {
     return null;
   }
-}
-
-/** «ساخته‌شده: ۱۴۰۵/۰۸/۱۶ · commit abc1234» (fa) or «Built: 2026-11-07 · commit abc1234» (en). */
-export function versionTitle(v: SiteVersion, locale: "fa" | "en"): string {
-  const parts: string[] = [];
-  const d = new Date(v.built_at);
-  if (v.built_at && !Number.isNaN(d.getTime())) {
-    try {
-      const when =
-        locale === "fa"
-          ? d.toLocaleDateString("fa-IR", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Asia/Tehran" })
-          : d.toLocaleDateString("en-CA", { timeZone: "UTC" });
-      parts.push(locale === "fa" ? `ساخته‌شده: ${when}` : `Built: ${when}`);
-    } catch {
-      /* no ICU data for the locale: skip the date */
-    }
-  }
-  if (v.commit) parts.push(`commit ${v.commit}`);
-  if (!parts.length) parts.push(locale === "fa" ? `نسخهٔ ${v.version}` : `Version ${v.version}`);
-  return parts.join(" · ");
 }

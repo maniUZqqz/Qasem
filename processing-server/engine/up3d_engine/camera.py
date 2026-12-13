@@ -16,7 +16,9 @@ MOVES = ('static', 'push_in', 'pull_out', 'orbit_left', 'orbit_right', 'crane_up
 
 
 def eased(u, name='smooth'):
-    """Natural camera easing (u in 0..1 -> 0..1). smooth = smootherstep (C2: starts and stops without a jolt)."""
+    """نرم‌کردنِ طبیعیِ حرکتِ دوربین: u در بازهٔ ۰..۱ ⇐ ۰..۱ (smooth = smootherstep: شروع و توقف بی‌تکان)؛ ورودی: u، name؛ خروجی: float.
+
+    Natural camera easing (u in 0..1 -> 0..1). smooth = smootherstep (C2: starts and stops without a jolt)."""
     u = max(0.0, min(1.0, u))
     if name == 'linear':
         return u
@@ -36,7 +38,9 @@ def eased(u, name='smooth'):
 
 
 def handheld_offsets(t, seed, amount, dist):
-    """Natural handheld: slow body sway + drift + a tiny fast tremor. Position in metres; the aim shift scales with the distance
+    """لرزشِ طبیعیِ «دوربینِ روی دست»: تابِ آرامِ بدن + رانش + لرزشِ ریز؛ جابه‌جاییِ مکان به متر و جابه‌جاییِ هدف متناسب با فاصله؛ ورودی: t، seed، amount، dist؛ خروجی: (pos، aim).
+
+    Natural handheld: slow body sway + drift + a tiny fast tremor. Position in metres; the aim shift scales with the distance
     (0.3 degrees is 3 mm at 0.6 m but 16 mm at 3 m, exactly like a real camera)."""
     a = max(0.0, amount)
     if a <= 0:
@@ -52,7 +56,9 @@ def handheld_offsets(t, seed, amount, dist):
 
 
 def spin_products(ctx):
-    """engine 1.3 'turntable' move: the PRODUCT turns on its platform while the lights stay where they are, so the reflections slide over the
+    """حرکتِ «میزِ گردان» (موتور ۱٫۳): خودِ محصول روی سکو می‌چرخد و نورها ثابت می‌مانند (بازتاب‌ها روی سطح می‌لغزند)؛ پیش از bake کلیدهای چرخش را روی محصول می‌نویسد؛ اثرِ جانبی: کلیدهای انیمیشن در صحنهٔ Blender.
+
+    engine 1.3 'turntable' move: the PRODUCT turns on its platform while the lights stay where they are, so the reflections slide over the
     surface exactly like on a real turntable. Runs BEFORE bake: it writes rotation keys into the product (the same mechanism as the editor's
     free placement); the camera then only follows the baked anchor. turn_deg (default 360) and turn_dir (left/right) come from the shot params,
     spin_ease = smooth (soft start and stop) | linear (constant speed)."""

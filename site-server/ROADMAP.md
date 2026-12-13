@@ -108,7 +108,7 @@ ollama show qwen3-coder:30b
 ```powershell
 $env:ANTHROPIC_AUTH_TOKEN = "ollama"
 $env:ANTHROPIC_API_KEY = ""
-$env:ANTHROPIC_BASE_URL = "http://192.168.10.80:11434"   # آدرس سرور در شبکه
+$env:ANTHROPIC_BASE_URL = "http://192.0.2.80:11434"   # آدرس سرور در شبکه
 # یا اگر روی همین سیستم است / تانل SSH:
 # $env:ANTHROPIC_BASE_URL = "http://localhost:11434"
 

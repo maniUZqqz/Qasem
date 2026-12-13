@@ -262,17 +262,38 @@ class SurfaceTests(TestCase):
         class FakeProduct:
             """جانشینِ مدلِ Product در سایتِ تولیدشده (فقط price)."""
 
-            def __init__(self, price):
-                """قیمت را نگه می‌دارد."""
+            def __init__(self, price, **extra):
+                """قیمت (و اگر داده شود پرچمِ price_inquiry) را نگه می‌دارد."""
                 self.price = price
+                for key, value in extra.items():
+                    setattr(self, key, value)
 
         ns = {"Product": FakeProduct}
         body = tpl.PRODUCT_EXTRAS.replace("Product.get_absolute_url = _product_absolute_url", "")
         exec(compile(body, "<tpl>", "exec"), ns)  # noqa: S102 — کدِ ثابتِ خودِ مخزن
         self.assertEqual(FakeProduct(0).price_display, "استعلام قیمت")
         self.assertEqual(FakeProduct(None).price_display, "استعلام قیمت")
+        # sweep4: مدلی که ستونِ price_inquiry دارد فرقِ «استعلام» و «واقعاً رایگان» را می‌داند
+        self.assertEqual(FakeProduct(0, price_inquiry=True).price_display, "استعلام قیمت")
+        self.assertEqual(FakeProduct(0, price_inquiry=False).price_display, "رایگان")
+        self.assertTrue(FakeProduct(0, price_inquiry=True).price_is_inquiry)
+        self.assertFalse(FakeProduct(0, price_inquiry=False).price_is_inquiry)
+        self.assertFalse(FakeProduct(250000, price_inquiry=True).price_is_inquiry, "قیمتِ مثبت هرگز استعلام نیست")
+        self.assertEqual(FakeProduct(250000, price_inquiry=True).price_display, "250,000")
         self.assertEqual(FakeProduct(250000).price_display, "250,000")
         self.assertIn("{% if p.price %} <small>تومان</small>{% endif %}", tpl.PRODUCT_CARD_TPL)
+        self.assertIn("{% if p.price_is_inquiry %} inquiry{% endif %}", tpl.PRODUCT_CARD_TPL, "کلاسِ استعلام از پرچم می‌آید، نه از صفر بودنِ قیمت")
+
+    def test_generated_site_sample_loader_passes_the_flag(self):
+        """فرمانِ load_sample_data پرچمِ price_inquiry را فقط وقتی مدل ستونش را دارد می‌گذارد؛ و مدلِ پیش‌فرضِ استودیو آن ستون را دارد."""
+        from apps.code_generation import generator
+
+        self.assertIn("price_inquiry", generator.LOAD_SAMPLES_TPL)
+        self.assertIn("has_flag", generator.LOAD_SAMPLES_TPL)
+        import inspect
+        from apps.code_generation import services
+
+        self.assertIn("name='price_inquiry'", inspect.getsource(services))
 
 
 class AuditTests(TestCase):

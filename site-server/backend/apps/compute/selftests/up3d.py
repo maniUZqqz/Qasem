@@ -20,6 +20,9 @@ import tempfile
 import zipfile
 
 from . import SelfTest, Spec, Verdict, register
+from .brandword import brand_title
+
+BRAND_TITLE = brand_title("chagher")      # نامِ برندِ نمونه در متنِ فهرست؛ از بستهٔ برند خوانده می‌شود، نه ثابت در کد
 
 KIND = "up3d.render"
 BRAND = {"product_name": "چغر", "brand": "چغر", "tagline": "با چغر چغر تر شو", "brand_color": "#126F85", "brand_color_2": "#163F75",
@@ -108,7 +111,9 @@ def build_phone(ctx):
 
 
 def _device_check(ctx, job):
-    """(ok, device, text): Cycles must have run on the card."""
+    """بررسیِ آزمون: Cycles باید روی کارتِ گرافیک اجرا شده باشد؛ ورودی: ctx، job؛ خروجی: (ok، دستگاه، متنِ فارسی).
+
+    (ok, device, text): Cycles must have run on the card."""
     rep = ctx.read_json(job, "engine_report.json") or {}
     dev = rep.get("device") or {}
     typ = str(dev.get("type") or "?").upper()
@@ -178,4 +183,4 @@ register(SelfTest(key="up3d_stage", label="ویدیوی سه‌بعدی: است�
                   requeue={"kinds": (KIND,)}, describe="دو تصویرِ ۴۸۰ پیکسلی با OptiX؛ قبول = Blender نصب است و Cycles روی کارت کار می‌کند"))
 register(SelfTest(key="up3d_phone", label="ویدیوی سه‌بعدی: نمایشِ اپ روی گوشی (۸ فریم، MP4)", group="video", kind=KIND, build=build_phone,
                   check=check_phone, available=_available, gpu_required=True, optional=True, deep=True, order=61, after=("up3d_stage",),
-                  requeue={"kinds": (KIND,)}, describe="گوشی با صفحه‌های برندِ چغر، دوربینِ کمانی، تاری حرکت و عمقِ میدان؛ خروجی MP4"))
+                  requeue={"kinds": (KIND,)}, describe="گوشی با صفحه‌های برندِ %s، دوربینِ کمانی، تاری حرکت و عمقِ میدان؛ خروجی MP4" % BRAND_TITLE))

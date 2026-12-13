@@ -11,6 +11,7 @@
 - `autoedit.py` — آزمونِ خودکارِ «تدوینِ خودکارِ حرفه‌ای» روی سرورِ پردازش (دو آزمون؛ سومی، جداسازیِ پس‌زمینهٔ ویدیو، در docs/selftests/autoedit.md است).
 - `bootstrap.py` — آزمونِ «همه‌چیزِ لازم خودکار نصب شد؟» — فهرستِ نیازمندی‌های هر ویژگی (requirements.d) روی گره: آماده / در حالِ نصب / ناموفق.
 - `brandchar.py` — آزمونِ «شخصیتِ برند» — قراردادِ `docs/selftests/brandchar.md`.
+- `brandword.py` — (sweep4) `brand_title(کلیدِ بسته)`: نامِ برند در برچسب/توضیحِ آزمون‌ها از `brand_packs.PACKS[کلید]["title"]` می‌آید، نه ثابت در کد (آزمون‌های `chagher_audio`، `chagher_content`، `design_studio`، `ideabank`، `inbox_bot`، `tts`، `up3d`).
 - `chagher_audio.py` — (فروشگاه‌ها با «بستهٔ برندِ chagher» پیدا می‌شوند، نه شناسهٔ ثابت)  آزمونِ «صداهای چغر خودشان ساخته می‌شوند؟» — پیوندِ قراردادِ `docs/selftests/chagher-content.md`.
 - `chagher_content.py` — (همان)  آزمونِ «محتوای چغر خودش رها می‌شود؟» — پیوندِ قراردادِ `docs/selftests/chagher-content.md`.
 - `comfy.py` — آزمونِ ComfyUI: یک تصویرِ کوچکِ FLUX؛ و (فقط در «آزمونِ عمیق») یک ویدیوی کوتاهِ Wan.

@@ -1044,10 +1044,15 @@ class Command(BaseCommand):
             obj, _ = Category.objects.update_or_create(slug=c['slug'], defaults={'name': c['name']})
             cats[c['slug']] = obj
         n = 0
+        # ستونِ «استعلام قیمت» (price_inquiry) فقط در مدلی هست که آن را دارد؛ سایتِ قدیمی بدونِ آن هم بی‌خطا بارگذاری می‌شود
+        has_flag = any(f.name == 'price_inquiry' for f in Product._meta.get_fields())
         for p in data.get('products', []):
-            Product.objects.update_or_create(slug=p['slug'], defaults={
+            defaults = {
                 'name': p['name'], 'description': p.get('description', ''), 'price': p.get('price', 0),
-                'stock': p.get('stock', 10), 'is_active': True, 'category': cats.get(p.get('category'))})
+                'stock': p.get('stock', 10), 'is_active': True, 'category': cats.get(p.get('category'))}
+            if has_flag:
+                defaults['price_inquiry'] = bool(p.get('price_inquiry', False))
+            Product.objects.update_or_create(slug=p['slug'], defaults=defaults)
             n += 1
         self.stdout.write('%d دسته، %d محصول' % (len(cats), n))
 '''

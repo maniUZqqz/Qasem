@@ -89,7 +89,9 @@ class CaptionSerializer(serializers.ModelSerializer):
         return data
 
     def get_warnings(self, obj):
-        """Quality warnings (see caption_guard). The shop's banned phrases are
+        """هشدارهای کیفیتِ کپشن (caption_guard) را برای نمایش در پنل می‌سازد؛ عبارت‌های ممنوعِ فروشگاه، بستهٔ برند و تکرارِ جملهٔ آغاز در هر درخواست فقط یک بار خوانده می‌شود؛ ورودی: obj (Caption)؛ خروجی: فهرستِ هشدار.
+
+        Quality warnings (see caption_guard). The shop's banned phrases are
         looked up once per request, not once per caption."""
         from . import caption_guard
 

@@ -12,7 +12,7 @@ VISION_PROMPT_ID = "product_image_analysis"
 VISION_PROMPT_VERSION = "1"
 
 REASONING_PROMPT_ID = "product_intelligence"
-REASONING_PROMPT_VERSION = "3"
+REASONING_PROMPT_VERSION = "4"
 
 REASONING_SYSTEM = (
     "You are a senior e-commerce marketing strategist. "
@@ -73,7 +73,9 @@ def product_context(product) -> str:
 
 
 def brand_context(store) -> str:
-    """The shop's own voice, for prompts that WRITE in that voice.
+    """صدای خودِ فروشگاه (لحن، سبک و شیوهٔ محتوا) را برای پرامپت‌هایی که «به همان لحن می‌نویسند» برمی‌گرداند؛ ورودی: store (شیء فروشگاه)؛ خروجی: str (خالی اگر چیزی ثبت نشده)؛ بی‌اثرِ جانبی.
+
+    The shop's own voice, for prompts that WRITE in that voice.
 
     The owner is asked for this during onboarding and content stays blocked
     until they answer (services/content/readiness.py), yet nothing downstream
@@ -167,7 +169,9 @@ def build_reasoning_prompt(product, visual_analyses) -> str:
 
 
 def validate_intelligence(parsed):
-    """Return (ok, missing_or_bad_keys)."""
+    """خروجیِ JSON مدل برای «هوشِ محصول» را می‌سنجد؛ ورودی: parsed (dict)؛ خروجی: (ok, کلیدهای کم/نادرست)؛ رشتهٔ تکی را به فهرست تبدیل می‌کند (اثرِ جانبی: parsed را درجا اصلاح می‌کند).
+
+    Return (ok, missing_or_bad_keys)."""
     if not isinstance(parsed, dict):
         return False, ["output is not a JSON object"]
     problems = []

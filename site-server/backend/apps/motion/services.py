@@ -354,7 +354,7 @@ def refresh(render: MotionRender) -> bool:
         return True
     if job.state == S.QUEUED:
         render.state = MotionRender.State.WAITING_NODE if not CS.online_nodes(CAPABILITY) else MotionRender.State.QUEUED
-        render.message = job.message or "در صفِ سرورِ پردازش"
+        render.message = _queue_reason(job) or job.message or "در صفِ سرورِ پردازش"
         render.progress = 0.0
     else:
         render.state = MotionRender.State.RENDERING
@@ -362,6 +362,23 @@ def refresh(render: MotionRender) -> bool:
         render.progress = max(render.progress, float(job.progress or 0))
     render.save(update_fields=["state", "message", "progress", "updated_at"])
     return False
+
+
+def _queue_reason(job: ComputeJob) -> str:
+    """دلیلِ زندهٔ فارسیِ «چرا این رندر هنوز در صف است» — همان متنِ صفِ پردازش (`compute.queue._wait_reason`)، نه متنِ لحظهٔ ساختِ کار.
+
+    sweep4: پیش‌تر صفحهٔ موشن همان `job.message` ِ لحظهٔ ساخت («منتظرِ روشن شدنِ سرورِ پردازش») را تا ابد نشان می‌داد، حتی وقتی گره روشن بود ولی
+    آزمونِ رندرِ موشنِ آن ناموفق بود. ورودی: job (ComputeJob ِ QUEUED)؛ خروجی: str (حداکثر ۳۰۰ نویسه؛ خطا ⇒ «»). فقط می‌خواند.
+    """
+    try:
+        from apps.compute import queue as QV
+        from apps.compute.models import ComputeNode
+
+        _reason, text = QV._wait_reason(job, timezone.now(), list(ComputeNode.objects.all()), 0)
+        return str(text or "")[:300]
+    except Exception:  # noqa: BLE001 — متنِ انتظار نباید دنبال‌کردنِ رندر را بشکند
+        logger.debug("motion: live wait reason unavailable", exc_info=True)
+        return ""
 
 
 def finalize_from_job(render: MotionRender, job: ComputeJob) -> bool:

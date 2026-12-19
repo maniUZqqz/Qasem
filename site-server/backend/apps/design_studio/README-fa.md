@@ -95,7 +95,7 @@
 
 ## آزمون‌ها
 
-7 فایلِ آزمون: `tests_c21.py`، `tests_docs.py`، `tests_engine.py`، `tests_exports.py`، `tests_fixround.py`، `tests_fixture_paths.py`، `tests_inquiry.py`.
+فایل‌های آزمون: `tests_c21.py`، `tests_docs.py`، `tests_engine.py`، `tests_exports.py`، `tests_fixround.py`، `tests_fixture_paths.py`، `tests_inquiry.py`، `tests_marketfix.py`، `tests_round3.py`، `tests_bidi_tables.py` (۱۲/۱۳: ترتیبِ عدد/تلفنِ فارسی و جهتِ خانه‌های جدول).
 
 جای خالیِ عکس: `products.brand_visuals(store)` تصویرِ صحنهٔ شخصیتِ برند را برای محصولِ بی‌عکس می‌دهد (`snapshot` خودکار؛ برای سندِ نمونه/دستی گامِ `visuals` در `mktplan.repair`)؛ آمارِ «عددهای واقعی» از `products.site_totals`؛ «دربارهٔ…» از `catalog_doc.about_extras`.
 
@@ -121,6 +121,15 @@ cd backend && ../venv/bin/python -X utf8 manage.py test apps.design_studio --noi
 - **جدولِ سایز و کد** ⇐ `products.py` (`snapshot` جدولِ کامل را ساخت‌یافته در `row["table"]` نگه می‌دارد؛ `parse_size_table`، `size_table`، `sample_codes`)، `catalog_pages.size_table` (ستونِ کدِ گشاد، کدِ بلند دوخطی)، `catalog_doc.sync_table_pages`/`_table_page_missing`، `typeset._split_long` (شکستن بعد از «-»). سندِ قدیمی با «به‌روزرسانیِ محصولات» یا `mktplan_repair --only docs` جدولِ تازه می‌گیرد.
 - **جهتِ کد و عدد** ⇐ `apps/common/bidi.py` (از `photoedit/textlayer._shape` و `text_overlay.shape_rtl`)، `pptx.py` (LRM)، `render_svg.py` (جداساز). متنِ ذخیره‌شدهٔ سند دست‌نخورده می‌ماند.
 - **لوک‌بوک** ⇐ `products.lookbook_images` + `images.ImageSource.quality`/`content_metrics`: فقط عکسِ بزرگ (ضلعِ کوتاه ≥ ۶۰۰)، نه‌چندان کشیده، پُر و چگال (نمای انفجاریِ پراکنده کنار می‌رود)؛ قابِ هر عکس «contain» با زمینهٔ سفید است (کالا بریده یا بزرگ‌نمایی نمی‌شود)؛ کمتر از ۳ عکسِ شایسته ⇒ بی‌لوک‌بوک.
+
+## دورِ «بازبینیِ بازارِ ۴» (۱۲/۱۳): رقمِ فارسی و جهتِ خانه‌های جدول
+
+- **رقمِ فارسی/عربی در جداسازی** ⇐ `apps/common/bidi.py`: تلفنِ «۰۹۱۹ ۹۱۲ ۲۵۱۷»، کسرِ «۱ ۱/۲»، «۶٫۳ bar»، «۲۰ × ۳۰» و کدِ رقمِ فارسی هم یک قطعهٔ چپ‌به‌راست‌اند (پیش‌تر فقط `[A-Za-z0-9]`). همهٔ مسیرها از همان می‌گذرند: PNG/PDF/SVG-منحنی (`photoedit/textlayer._shape`)، SVGِ متنی (`render_svg`)، PPTX با LRM (`pptx.py`)، لایهٔ متنِ قابلِ‌جست‌وجوی PDF (`pdf._visual`؛ python-bidiِ نسخهٔ Rust با جداساز)، پوسترِ فروشگاه (`text_overlay.shape_rtl`) و تامبنیل (`thumbs/typo._shape`). در نتیجه کاتالوگ (صفحهٔ فهرست و پشتِ جلد)، ارائه (اسلایدِ دعوت و کارتِ مقایسه) و صفحهٔ فرود (CTA و پاورقی) تلفن و سایز را به ترتیبِ درست می‌کشند.
+- **جهتِ صریحِ هر خانهٔ جدول** ⇐ `catalog_pages.cell_dir` (= `bidi.content_dir`): خانهٔ «مشخصات»ِ جدولِ سایز و کد و نام/توضیح/قیمتِ فهرستِ قیمت با حرفِ فارسی ⇒ `dir="rtl"` (قطعه‌های لاتین داخلش جدا می‌شوند)؛ سایزِ «۹۰ mm» و کد ⇒ `"ltr"`. پیش‌تر `dir=auto` بود و خانهٔ «۹۰ mm · بات فیوژن · ۲۶ · ۶٫۳ bar» با «mm» چپ‌به‌راست و درهم کشیده می‌شد.
+- **«auto» در حروف‌چینی** ⇐ `typeset.is_rtl`: هر حرفِ فارسی ⇒ راست‌به‌چپ (نه «اولین حرفِ قوی»)؛ `typeset.wrap` و ترازِ دوطرفه قطعهٔ چندواژه‌ای (تلفن) را یک واژه می‌بینند (`bidi.split_words`).
+- **عنوانِ کادرِ تماسِ فهرست** ⇐ `catalog_pages.help_title`: کالای کددار «برای قیمت و موجودی و سفارش با کد»، استعلامی «برای قیمت، موجودی و سفارش»، نرم‌افزار/خدمتِ قیمت‌دار «برای پرسش و سفارش» (کاتالوگِ چغر عبارتِ کالای آبیاری داشت).
+- **کشِ پیش‌نمایش** ⇐ `services.RENDER_REV` در نامِ فایلِ کش (`r<rev>-<RENDER_REV>-…png`): کشِ PNG با `rev`ِ سند کلید می‌خورد و با استقرارِ کد عوض نمی‌شد؛ با عوض‌شدنِ خروجیِ رندر این ثابت را بالا ببرید. خروجی‌های ساخته‌شدهٔ قبلی (PDF/PPTX/ZIP در «خروجی‌ها») همان می‌مانند؛ خروجیِ تازه رندرِ درست دارد.
+- آزمون: `tests_bidi_tables.py` (رندرِ واقعیِ ردیف‌های جدول با Pillow/raqm و مقایسهٔ پیکسلیِ ترتیب، PPTX، SVG، ترازِ دوطرفه، کادرِ تماس، کش).
 
 ## قراردادِ مستندسازی
 

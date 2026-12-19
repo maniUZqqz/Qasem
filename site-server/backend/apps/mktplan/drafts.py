@@ -19,6 +19,39 @@ OPT_OUT = "برای لغو دریافتِ پیام، «لغو» را بفرست�
 SLOT = "[پیشنهادِ واقعیِ شما]"
 NOTE_SLOTS = "فقط پیش‌نویس است؛ چیزی خودکار منتشر نمی‌شود. هرچه در [ ] آمده را خودتان پر کنید."
 NOTE_PLAIN = "فقط پیش‌نویس است؛ چیزی خودکار منتشر نمی‌شود."
+#: (۱۲/۱۳) فاصلهٔ چرخشِ «variant» بینِ دو دورِ برنامه: دورِ تازه پرسش‌وپاسخ، اعتراض و خطِ محصولِ دیگری برمی‌دارد (``producers.cycle_variant``)
+CYCLE_SHIFT = 2
+
+
+def _cycle(f) -> int:
+    """شمارهٔ دورِ برنامه که در واقعیت‌ها گذاشته شده (``f["cycle"]``؛ ``producers.Ctx``)؛ نبود ⇒ ۱. ورودی: f؛ خروجی: int."""
+    try:
+        return max(1, int((f or {}).get("cycle") or 1))
+    except (TypeError, ValueError):
+        return 1
+
+
+def _alt(options: list[str], f, **kw) -> str:
+    """گزینهٔ دورِ فعلی از فهرستِ جایگزین‌ها (دورِ ۲ ⇒ اولی، دورِ ۳ ⇒ دومی، …) با پرکردنِ {n}/{p}/… از ``kw``؛ دورِ ۱ یا فهرستِ تهی ⇒ ''.
+    ورودی: options، f، kw؛ خروجی: str."""
+    c = _cycle(f)
+    if c < 2 or not options:
+        return ""
+    return options[(c - 2) % len(options)].format(**kw)
+
+
+_NORM_LINK = re.compile(r"^لینکِ ردیابی‌شده:.*$", re.M)
+_NORM_URL = re.compile(r"https?://\S+|(?:www\.)?[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.(?:ir|net|com|org|me|io|app)\S*", re.I)
+_NORM_DIGITS = re.compile("[0-9\u06f0-\u06f9\u0660-\u0669]+")
+
+
+def norm_text(text) -> str:
+    """متنِ عادی‌شده برای «آیا این همان متنِ دورِ قبل است؟»: بی‌خطِ لینکِ ردیابی، بی‌نشانیِ اینترنتی، بی‌رقم (لاتین/فارسی) و فاصلهٔ یکدست.
+    همان معیارِ بازبینِ مستقل (۱۲/۱۳: «پس از حذفِ لینک و رقم یکی است»). ورودی: text؛ خروجی: str (تهی برای متنِ تهی)."""
+    t = _NORM_LINK.sub(" ", str(text or ""))
+    t = _NORM_URL.sub(" ", t)
+    t = _NORM_DIGITS.sub("", t)
+    return re.sub(r"\s+", " ", t).strip()
 
 
 def _name(f) -> str:
@@ -169,6 +202,25 @@ def _host_or_slot(f: dict) -> str:
     return site_host(f) or "[نشانیِ سایت یا اپِ شما]"
 
 
+def who_line(f: dict) -> str:
+    """پاسخِ کاملِ «برای چه کسی؟» از مخاطبِ ثبت‌شدهٔ فروشگاه (نه فقط برچسبِ کوتاهِ «کشاورزان»؛ ۱۲/۱۳: کاروسلِ ۷۹ با یک واژه جواب می‌داد).
+
+    ورودی: f؛ خروجی: str. بندِ اولِ ``audience`` (تا «؛»)؛ بخشِ «فروشنده/همکار/نمایندگی» (مخاطبِ دیگر) کنار می‌رود تا مخاطب قاطی نشود؛ کوتاه‌تر از برچسب
+    یا تهی ⇒ ``audience_short``. چیزی ساخته نمی‌شود."""
+    short = str(f.get("audience_short") or "").strip()
+    aud = re.sub(r"\s+", " ", str(f.get("audience") or "")).strip()
+    if not aud:
+        return short
+    first = re.split(r"[؛;]", aud)[0].strip()
+    m = _PARTNER.search(first)
+    if m:
+        cut = first[:m.start()]
+        k = cut.rfind(" و ")
+        first = (cut[:k] if k > 0 else cut).strip(" ،,")
+    first = slots_mod._short(first.rstrip("."), 130).rstrip(".")
+    return first if len(first) >= len(short) else short
+
+
 # ----------------------------------------------------------------- پروفایل
 
 def bio_versions(f: dict) -> list[dict]:
@@ -317,12 +369,21 @@ def _pillar_lines(pillar: str, f: dict, variant: int = 0) -> tuple[str, list[str
     فراخوانی‌شده از: همین فایل: caption_block, content_draft, reel_script, motion_spec….
     """
     n, p, aud, one = _name(f), _product(f, pillar, variant), f["audience_short"], _one_liner(f)
+    who = who_line(f) or aud
     cta = cta_line(f, pillar)
+    alt = _alt(_CYCLE_HOOKS.get(pillar, []), f, n=n, p=p, aud=aud)            # دورِ ۲ به بعد: قلابِ تازهٔ همین زاویه (۱۲/۱۳)
     if pillar == "intro":
+        if alt:                                                       # دورِ تازه: همان واقعیت‌ها با زاویهٔ دیگر (یک جمله، برای چه کسی، یک پرسش‌وپاسخِ واقعی)
+            qa = [x for x in slots_mod.faq_pick(f, 1, variant) if not _PARTNER.search(x["q"] + x["a"])]
+            beats = [f"{n} در یک جمله: {one or '[یک جمله دربارهٔ کارتان]'}", f"مناسبِ چه کسی است؟ {who}"]
+            beats.append(f"{qa[0]['q']} {qa[0]['a']}" if qa else f"شروع: {_host_or_slot(f)}")
+            return (alt, beats, cta)
         return (f"{n}؛ {f['tagline'] or one or 'یک معرفیِ کوتاه'}",
-                [f"{n} چیست؟ {one or '[یک جمله دربارهٔ کارتان]'}", f"برای چه کسی؟ {aud}", f"از کجا شروع کنم؟ {_host_or_slot(f)}"], cta)
+                [f"{n} چیست؟ {one or '[یک جمله دربارهٔ کارتان]'}", f"برای چه کسی؟ {who}", f"از کجا شروع کنم؟ {_host_or_slot(f)}"], cta)
     if pillar == "how":
-        return (f"با {p} از کجا شروع کنم؟", _beat_how(f), cta)
+        if alt and f.get("steps"):
+            return (alt, [slots_mod.step_line(s) for s in (f.get("steps") or [])[:3]], cta)
+        return (alt or f"با {p} از کجا شروع کنم؟", _beat_how(f), cta)
     if pillar == "objection":
         row = _size_concern(f, pillar, variant)
         if row:                                                       # فروشگاهِ دارای جدولِ سایز/کد: نگرانیِ «کدام سایز؟» از دادهٔ واقعیِ همان خط
@@ -334,14 +395,14 @@ def _pillar_lines(pillar: str, f: dict, variant: int = 0) -> tuple[str, list[str
         objs = f.get("objections") or []
         if objs:
             o = objs[variant % len(objs)]
-            return (f"«{o['q'].rstrip('.')}» — جوابِ صادقانه",
+            return (_alt(["«{q}» — پاسخِ کوتاه و روشن", "اگر فکر می‌کنید «{q}»…"], f, q=o["q"].rstrip(".")) or f"«{o['q'].rstrip('.')}» — جوابِ صادقانه",
                     [f"نگرانی: {o['q']}", f"پاسخِ صادقانه: {slots_mod._short(o['a'], 200)}"], cta)
         return (f"یک نگرانیِ رایجِ {aud}",
                 ["نگرانی را با زبانِ خودِ مخاطب بنویسید: [نگرانیِ واقعی]", f"پاسخِ صادقانه: {f['values'][0] if f['values'] else '[پاسخِ شما]'}"], cta)
     if pillar == "faq":
         picks = slots_mod.faq_pick(f, 3, variant)
         if picks:
-            return (f"{'سه' if len(picks) == 3 else 'چند'} پرسشِ پرتکرار دربارهٔ {n}",
+            return (alt or f"{'سه' if len(picks) == 3 else 'چند'} پرسشِ پرتکرار دربارهٔ {n}",
                     [f"پرسش {i}: {x['q']} — پاسخ: {x['a']}" for i, x in enumerate(picks, 1)], "پرسشِ دیگری دارید؟ همین‌جا بپرسید.")
         return (f"سه پرسشِ پرتکرار دربارهٔ {p}",
                 ["پرسش ۱ و پاسخِ کوتاه: [از قوانینِ فروشگاه]", "پرسش ۲ و پاسخِ کوتاه: [از قوانینِ فروشگاه]", "پرسش ۳ و پاسخِ کوتاه: [از قوانینِ فروشگاه]"],
@@ -349,17 +410,20 @@ def _pillar_lines(pillar: str, f: dict, variant: int = 0) -> tuple[str, list[str
     if pillar == "offer":
         picks = _offer_pick(f, variant)
         first = (f"{picks['q']} {slots_mod._short(picks['a'], 120)}" if picks else (f"{n} یعنی: {one}" if one else f"پیشنهادِ واقعی: {SLOT}"))
-        return (f"دعوت به شروع با {n}", [first, f"برای چه کسی؟ {aud}", f"چطور شروع کنم؟ {_host_or_slot(f)}"], cta)
+        return (alt or f"دعوت به شروع با {n}", [first, f"برای چه کسی؟ {who}", f"چطور شروع کنم؟ {_host_or_slot(f)}"], cta)
     if pillar == "behind":
+        if _cycle(f) >= 2:                                            # دورِ تازه: پرسش‌های دیگری برای پشتِ صحنه (باز هم فقط آنچه مالک می‌داند)
+            return (alt or f"{n} از نزدیک",
+                    ["ابزار یا مرحله‌ای که هر روز با آن کار می‌کنید: [کارِ واقعیِ تیم]", "این دو هفته چه چیزی را بهتر کردید و چرا؟ [دلیلِ واقعی]",
+                     "از مخاطب بپرسید دربارهٔ کدام بخشِ کار بیشتر بداند."], cta)
         return (f"پشتِ صحنهٔ {n}",
                 ["یک کارِ روزمره را نشان دهید: [کارِ واقعیِ تیم]", "چرا این کار را می‌کنید؟ [دلیلِ واقعی]", "از مخاطب بپرسید چه چیزی را بیشتر ببیند."], cta)
     if pillar == "process":
-        steps = f.get("steps") or []
-        if len(steps) >= 2:
-            flow = " ← ".join(str(s.get("title")) for s in steps[:3] if s.get("title"))
-            return (f"مسیرِ سادهٔ سفارش با {n}", [f"مسیرِ کوتاه: {flow}", f"همان کار با {p}: هر کالا با جدولِ سایز و کدِ خودش" if f.get("subjects") else f"همان کار با {p}"], cta)
-        return (f"کارِ تکراری یا مسیرِ ساده‌تر؟",
-                ["قبل: [کارِ تکراریِ مخاطب]", f"بعد: همان کار با {p}", "فقط دربارهٔ «روندِ کار»؛ عددِ ساعت یا درصد ننویسید."], cta)
+        pair = before_after(f, p, variant)
+        if pair:                                                      # «قبل و بعد»ِ واقعی از دادهٔ خودِ فروشگاه (۱۲/۱۳: کاروسل فقط مسیرِ قدم‌ها و یک تکهٔ «همان کار با …» داشت)
+            return (alt or f"قبل و بعد: روندِ کار با {n}", pair, cta)
+        return (alt or "کارِ تکراری یا مسیرِ ساده‌تر؟",
+                ["قبل: [کارِ تکراریِ مخاطب]", f"بعد: [همان کار با {p}، قدم‌به‌قدم]", "فقط دربارهٔ «روندِ کار»؛ عددِ ساعت یا درصد ننویسید."], cta)
     if pillar == "series":
         hook, options = _series_hook(f, p, aud, variant)
         return (hook, [f"فریم ۱: پرسش — {hook}", f"فریم ۲: نظرسنجی (دو گزینه) — {options}", f"فریم ۳: جعبهٔ سؤال — «دربارهٔ {p} هر چه می‌خواهید بپرسید»"], cta)
@@ -368,6 +432,63 @@ def _pillar_lines(pillar: str, f: dict, variant: int = 0) -> tuple[str, list[str
 
 #: پرسش‌های «همکاری/نمایندگی/فروشندگی» مخاطبشان فروشنده است نه مشتریِ نهایی؛ در زاویهٔ «دعوت به شروع» برای مشتری نمی‌آید (مخاطب قاطی نشود)
 _PARTNER = re.compile(r"همکار|نمایندگ|فروشنده|عمده")
+
+#: (۱۲/۱۳) قلابِ جایگزینِ هر زاویه برای دورِ دوم به بعد (دورِ ۲ ⇒ اولی، دورِ ۳ ⇒ دومی…)؛ بی‌ادعا، بی‌عدد؛ {n} برند، {p} موضوع، {aud} مخاطب
+_CYCLE_HOOKS: dict[str, list[str]] = {
+    "intro": ["{n} را در سه جمله بشناسید", "اگر {n} را تازه می‌بینید، از این‌جا شروع کنید", "{n}: کوتاه و بی‌حاشیه"],
+    "how": ["{n} قدم‌به‌قدم", "از اولین قدم تا {p}", "روشِ کار با {n}، ساده"],
+    "faq": ["پیش از شروع با {n} این‌ها را بدانید", "{n}: پرسش و پاسخ", "پرسش‌هایی که پیش از انتخابِ {p} پیش می‌آید"],
+    "offer": ["قدمِ اول با {n}", "همین حالا با {n} شروع کنید", "شروع با {n}، بی‌پیچیدگی"],
+    "behind": ["{n} از نزدیک", "یک روزِ کاری در {n}", "کسانی که {n} را می‌سازند"],
+    "process": ["روندِ کار، قبل و بعد از {n}", "همان کار، ساده‌تر با {n}", "قبل و بعد: یک کار با {n}"],
+}
+#: قلابِ استوری/ریلزِ دورِ دوم به بعد (پرسشِ تازه به‌جای ``_STORY_Q``/``_REEL_Q``)
+_CYCLE_STORY_Q: dict[str, list[str]] = {
+    "intro": ["{n} را از نزدیک دیده‌اید؟", "دربارهٔ {n} چه می‌خواهید بدانید؟"],
+    "offer": ["این هفته با {n} شروع می‌کنید؟", "قدمِ اول را با {n} برمی‌دارید؟"],
+    "process": ["روندِ کارتان را ساده‌تر می‌خواهید؟", "قبل و بعد را ببینید؟"],
+    "behind": ["پشتِ صحنهٔ {n} را از نزدیک ببینید؟", "دوست دارید ببینید {n} چطور کار می‌کند؟"],
+}
+_CYCLE_REEL_Q: dict[str, list[str]] = {
+    "intro": ["{n} برای چه کسی است؟", "{n} در سه جمله چیست؟"],
+    "offer": ["قدمِ اول با {n} چیست؟", "شروع با {n} چقدر ساده است؟"],
+    "process": ["قبل و بعد از {n} چه فرقی می‌کند؟", "روندِ کار با {n} چطور ساده‌تر می‌شود؟"],
+    "behind": ["{n} را چه کسانی می‌سازند؟", "یک روزِ کاری در {n} چطور می‌گذرد؟"],
+}
+#: اعتراضِ «وضعِ موجود» (مشتری الان خودش/دستی این کار را می‌کند) — پایهٔ «قبل» در کاروسلِ «قبل و بعد»
+_STATUS_QUO = re.compile(r"خودم|دستی|تا حالا|تا الان|همیشه|عادت|قبلاً|فعلاً|همین الان")
+
+
+def before_after(f: dict, p: str = "", variant: int = 0) -> list[str]:
+    """بندهای واقعیِ «قبل و بعد» برای زاویهٔ «روندِ کار»، فقط از دادهٔ ثبت‌شدهٔ فروشگاه؛ داده‌ای نبود ⇒ [] (جای‌گیرِ مالک).
+
+    گزینه‌ها (به ترتیبِ دور/variant می‌چرخد):
+    * اعتراضِ «وضعِ موجود» («خودم هم برنامه می‌نویسم.») ⇒ «قبل: «…»» و «بعد: <پاسخِ ثبت‌شده>»؛
+    * فروشگاهِ دارای جدولِ سایز و کد ⇒ «قبل: «کدام سایز؟ کدام کد؟»…» و «بعد: سایز و کد از جدولِ همان کالا، مثلاً <نمونهٔ واقعی>»؛
+    * قدم‌های ثبت‌شدهٔ مشتری (نه «فرمِ همکاری» که مالِ فروشنده است) ⇒ «قبل: «از کجا شروع کنم؟»» و «بعد: مسیرِ روشن — a ← b ← c».
+    هر گزینه با «مسیرِ تازه»ٔ قدم‌ها (اگر هست) تمام می‌شود. ورودی: f، p (موضوع)، variant؛ خروجی: list[str]. هیچ عدد، درصد یا وعده‌ای ساخته نمی‌شود."""
+    steps = [s for s in (f.get("steps") or [])[:4] if s.get("title")]
+    customer_steps = [] if any(_PARTNER.search(f"{s.get('title')} {s.get('text')}") for s in steps) else steps
+    flow = " ← ".join(str(s.get("title")) for s in customer_steps[:3])
+    options: list[list[str]] = []
+    for o in f.get("objections") or []:
+        if _STATUS_QUO.search(str(o.get("q") or "")) and o.get("a"):
+            options.append([f"قبل: «{str(o['q']).strip()}»", f"بعد: {slots_mod._short(o['a'], 170)}"])
+    rows = [x for x in (f.get("subjects") or []) if int(x.get("variants") or 0) > 0]
+    if rows:
+        row = rows[variant % len(rows)]
+        sample = re.sub(r"\s*\([^)]*\)", "", str(row["notes"][0])).strip() if row.get("notes") else ""
+        note = f" (مثلاً {row['name']}: {sample})" if sample else ""
+        options.append(["قبل: «کدام سایز؟ کدام کد؟» — پرسشی که پیش از هر سفارش پیش می‌آید",
+                        f"بعد: سایز و کد را از جدولِ همان کالا برمی‌دارید و با همان کد استعلام می‌گیرید{note}"])
+    if len(customer_steps) >= 2:
+        options.append(["قبل: «از کجا شروع کنم و قدمِ بعد چیست؟»", f"بعد: مسیرِ روشن — {flow}"])
+    if not options:
+        return []
+    pick = options[(variant + _cycle(f) - 1) % len(options)]
+    if flow and not pick[1].startswith("بعد: مسیرِ روشن"):
+        pick = pick + [f"مسیرِ تازه: {flow}"]
+    return pick
 _STOP_TAG = {"و", "با", "برای", "از", "در", "به", "که", "را", "یا", "هر", "مستقیم", "کار", "کارتان"}
 
 
@@ -455,9 +576,9 @@ def kind_hook(kind: str, pillar: str, hook: str, f: dict) -> str:
     (how/objection/faq/series) برای همهٔ قالب‌ها همان می‌ماند. ورودی: kind, pillar, hook (قلابِ پایه)، f؛ خروجی: str."""
     n = _name(f)
     if kind == "story" and pillar in _STORY_Q:
-        return _STORY_Q[pillar].format(n=n)
+        return _alt(_CYCLE_STORY_Q.get(pillar, []), f, n=n) or _STORY_Q[pillar].format(n=n)
     if kind == "reel" and pillar in _REEL_Q:
-        return _REEL_Q[pillar].format(n=n)
+        return _alt(_CYCLE_REEL_Q.get(pillar, []), f, n=n) or _REEL_Q[pillar].format(n=n)
     return hook
 
 
@@ -578,17 +699,17 @@ def _spoken_beats(pillar: str, f: dict, variant: int = 0) -> list[str]:
     if pillar == "intro":
         # قلابِ ریلزِ «معرفی» خودش پرسش است («… دقیقاً چه کاری می‌کند؟»)؛ بندِ اول جوابش است، نه پرسشِ دوباره (۱۲/۰۷: گویندگی قلاب را دوبار می‌گفت)
         out = [_what_is(f)] if one else []
-        out.append(f"برای چه کسی؟ {aud}")
+        out.append(f"برای چه کسی؟ {who_line(f) or aud}")
         extra = _groups_beat(f) or (f"محصولِ اصلی: {f['flagship']}" if f.get("flagship") and f["flagship"] not in one else "")
         return out + ([extra] if extra else [])                            # راهِ شروع را فراخوانِ پایانی می‌گوید (``spoken_cta``)؛ دوبار گفته نمی‌شود
     if pillar == "offer":
         out = [_what_is(f)] if one else []                                 # پرسش‌وپاسخِ سایت نشانی دارد و با قلاب هم‌پرسش است؛ گفتنی نیست (نشانی را فراخوانِ پایانی می‌گوید)
-        out.append(f"برای چه کسی؟ {aud}")
+        out.append(f"برای چه کسی؟ {who_line(f) or aud}")
         start = _start_beat(f)                                             # قلاب «چطور شروع کنم؟» است ⇒ بدنه باید همین را جواب بدهد (۱۲/۰۷)، نه فقط بگوید برند چیست
         return out + ([start] if start else [])
     if pillar == "process":
-        steps = [str(s.get("title")) for s in (f.get("steps") or [])[:3] if s.get("title")]
-        return ([f"مسیرِ کوتاه: {' ← '.join(steps)}"] if len(steps) >= 2 else []) + [f"همان کار با {p}"]
+        pair = before_after(f, p, variant)                                 # «قبل و بعد»ِ واقعی (۱۲/۱۳)، نه «همان کار با …»ِ نیمه‌کاره
+        return [re.sub(r"^(?:قبل|بعد|مسیرِ تازه):\s*", lambda m: {"قبل": "قبلاً: ", "بعد": "حالا: "}.get(m.group(0).split(":")[0], ""), b) for b in pair]
     if pillar == "how" and f.get("steps"):
         return [f"{s.get('title')}: {slots_mod._short(s.get('text'), 90)}" if s.get("text") and s.get("text") != s.get("title") else str(s.get("title"))
                 for s in (f.get("steps") or [])[:3]]
@@ -723,14 +844,29 @@ def email_draft(f: dict, pillar: str, variant: int = 0) -> str:
 
 
 def sms_text(f: dict, pillar: str = "offer") -> str:
-    """متنِ «sms»
+    """متنِ «sms» (پیامکِ کوتاهِ ارسالِ گروهی با نشانی و جملهٔ لغو).
 
-    ورودی: f, pillar='offer'؛ خروجی: str.
+    ورودی: f, pillar='offer'؛ خروجی: str. (۱۲/۱۳) دورِ دوم به بعد (``f["cycle"]``) جملهٔ دیگری از واقعیت‌ها می‌آید، نه همان شعارِ دورِ قبل.
     فراخوانی می‌کند: _name, _clip, _one_liner.
     فراخوانی‌شده از: فایل‌های دیگر: mktplan/producers.py.
     """
     n, site = _name(f), f["site"] or "[لینک]"
-    base = f"{n}: {_clip(f['tagline'] or _one_liner(f) or '[پیامِ کوتاه]', 70).rstrip('.')}. {site}"
+    line = f['tagline'] or _one_liner(f) or '[پیامِ کوتاه]'
+    first = norm_text(_clip(line, 70).rstrip('.'))                     # جملهٔ دورِ ۱ (برای کنار گذاشتنِ گزینهٔ هم‌متن)
+    if _cycle(f) >= 2:
+        # دورِ تازه: جملهٔ دیگری از واقعیت‌ها (معرفیِ یک‌خطی، مخاطب، پاسخِ ثبت‌شدهٔ «شروع/ثبت‌نام» بی‌نشانی)، نه همان شعارِ دورِ قبل (۱۲/۱۳)؛ کوتاه تا مرزِ بند
+        starts = [slots_mod._short(x["a"], 70) for x in (f.get("faq") or [])
+                  if re.search(r"شروع|ثبت‌?نام", x.get("q", "")) and x.get("a") and not _PARTNER.search(x["q"] + x["a"]) and not _URL.search(x["a"])]
+        options = [x for x in (slots_mod._short(_one_liner(f), 70) if _one_liner(f) else "", f"ویژهٔ {who_line(f)}" if who_line(f) else "", *starts) if x]          # معرفی، مخاطب، بعد پاسخِ «شروع»
+        options = [x for x in options if norm_text(x.rstrip(" .")) != first]          # همان جملهٔ دورِ ۱ گزینه نیست (فروشگاهِ بی‌شعار: معرفی = شعار)
+        if not options:                                                                  # هیچ جملهٔ دیگری نیست ⇒ همان معرفی با سرخطِ چرخشیِ «این دور» (ادعای تازه نمی‌سازد)
+            heads = ("تازه‌های این دور", "یادآوری", "پیشنهادِ این دور")
+            options = [f"{heads[(_cycle(f) - 2) % len(heads)]}: {_clip(line, 60).rstrip('.')}"]
+        if options:
+            text = options[(_cycle(f) - 2) % len(options)].rstrip(" .")
+            head = text if text.startswith(n) else f"{n}: {text}"
+            return f"{head}{'' if head.endswith(('؟', '?', '!', '…')) else '.'} {site}\n{OPT_OUT}"
+    base = f"{n}: {_clip(line, 70).rstrip('.')}. {site}"
     return f"{base}\n{OPT_OUT}"
 
 
@@ -755,6 +891,45 @@ def testimonial_request(f: dict) -> str:
     """
     return (f"سلام! از اینکه از {_name(f)} استفاده کردید ممنونیم. اگر راضی بودید، می‌شود یکی دو جمله دربارهٔ تجربهٔ خودتان بنویسید "
             "و اجازه بدهید با نامِ شما (یا بی‌نام) در شبکه‌ها بگذاریم؟ هر چه نوشتید همان را منتشر می‌کنیم؛ چیزی تغییر نمی‌کند.")
+
+
+#: (۱۲/۱۳) خطِ «این دور» برای کارهایی که متنشان قالبیِ ثابت است (فهرستِ کار، یادداشتِ ساخت)؛ {c} شمارهٔ دور به رقمِ فارسی
+_CYCLE_NOTE: dict[str, str] = {
+    "inbox": "دورِ {c}: پاسخ‌های آمادهٔ دورِ قبل را با پرسش‌های تازهٔ مشتری‌ها به‌روز کنید؛ پیامی بی‌پاسخ نماند.",
+    "review": "دورِ {c}: نتیجهٔ این بازه را کنارِ دورِ قبل بگذارید؛ زاویه‌ای که دوباره جواب داد بماند و بقیه عوض شود.",
+    "testimonial": "دورِ {c}: این بار از مشتریِ دیگری (نه همان نفرِ دورِ قبل) اجازه و نظر بگیرید.",
+    "finder": "دورِ {c}: لیدهای دورِ قبل دوباره ساخته نمی‌شود؛ شهر یا گروهِ مخاطبِ تازه‌ای را امتحان کنید.",
+    "leads_review": "دورِ {c}: اول لیدهای پیگیری‌نشدهٔ دورِ قبل، بعد لیدهای تازه.",
+    "dm": "دورِ {c}: به لیدهای تازه بفرستید؛ کسی که دورِ قبل پیام گرفته دوباره همین متن را نگیرد.",
+    "catalog": "دورِ {c}: کاتالوگ با محصول‌ها و قیمت‌های امروز؛ برای مشتریِ قبلی فقط تفاوت‌ها را بفرستید.",
+    "deck": "دورِ {c}: اسلایدها با دادهٔ امروز ساخته شد؛ پیش از ارسال با نسخهٔ دورِ قبل مقایسه کنید.",
+    "landing": "دورِ {c}: پیش‌نویسِ صفحهٔ فرود با دادهٔ امروز؛ بخشی را که می‌خواهید این دور برجسته شود بالا بیاورید.",
+    "video_edit": "دورِ {c}: ویدیو از ارائهٔ همین دور ساخته می‌شود.",
+    "music": "دورِ {c}: موسیقیِ زمینهٔ تازه برای ویدیوهای این دور.",
+    "character": "دورِ {c}: تصویرِ تازهٔ شخصیتِ برند برای پست‌ها و استوری‌های این دور.",
+    "trends": "دورِ {c}: ترندهای تازه را با زاویه‌های این دور جور کنید.",
+    "ideas": "دورِ {c}: ایده‌هایی که دورِ قبل استفاده شد این‌جا نمی‌آید.",
+    "up3d": "دورِ {c}: ویدیوی سه‌بعدیِ تازه برای این دور.",
+    "profile": "دورِ {c}: پروفایل را با پیشنهادِ این دور هم‌خوان کنید.",
+}
+
+
+def freshen(kind: str, text: str, f: dict, companion: str = "") -> str:
+    """متنی که عیناً همان متنِ دورِ قبل است با یک خطِ واقعیِ «این دور» تازه می‌شود (۱۲/۱۳). ورودی: kind، text، f، companion (قلابِ ریلز/پستِ همراهِ این دور)؛
+    خروجی: str (اگر چیزی برای افزودن نبود همان text).
+
+    کارِ همراه (کاور، موشن، صدا، تصویر) ⇒ «برای «<قلابِ این دور>»: …»؛ نوع‌های قالبی ⇒ خطِ ``_CYCLE_NOTE``؛ محتوا/پیام ⇒ «زاویهٔ این دور: <یک پرسش‌وپاسخِ واقعی>».
+    هیچ عدد یا ادعایی ساخته نمی‌شود؛ شمارهٔ دور به رقمِ فارسی."""
+    c = fa_text_digits(str(_cycle(f)))
+    body = str(text or "")
+    if companion:
+        return f"برای «{companion.strip()}» (دورِ {c}):\n{body}"
+    note = _CYCLE_NOTE.get(kind, "")
+    if note:
+        return note.format(c=c) + "\n" + body
+    qa = slots_mod.faq_pick(f, 1, _cycle(f) + 1)
+    line = f"زاویهٔ این دور: {qa[0]['q']} {qa[0]['a']}" if qa else f"دورِ {c}: همان پیام با زاویهٔ تازه؛ پیش از انتشار جملهٔ اول را با حرفِ خودتان عوض کنید."
+    return line + "\n" + body
 
 
 def thumb_content(f: dict, pillar: str) -> dict:

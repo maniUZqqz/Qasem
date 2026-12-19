@@ -97,14 +97,16 @@ export type PlanItem = {
  * فیلدها (5): online، known، name، last_seen، agent.
  */
 export type NodeState = { online: boolean; known: number; name: string; last_seen: string | null; agent: string };
-export type AiState = { ok: boolean; why: string; backoff?: { fails?: number; until?: string; why?: string } };
+/** وضعِ هوش مصنوعیِ متن؛ ``backoff.stale`` (۱۲/۱۳) یعنی دلیلِ عقب‌نشینی «سرورِ پردازش خاموش» بوده و سرور حالا روشن است (متنِ دلیل از سرور همین را می‌گوید). */
+export type AiState = { ok: boolean; why: string; backoff?: { fails?: number; until?: string; why?: string; stale?: boolean } };
 
 /** دو برنامهٔ هم‌زمانِ یک فروشگاه که روی همان روزها کارِ تکراری می‌گذارند (خالی = بی‌هم‌پوشانی). */
 export type PlanOverlap = { other?: string; other_name?: string; days?: number; items?: number; message?: string };
 
 /**
  * نوع داده «PlanCounts».
- * فیلدها (7): total، by_status، decided، waiting_node، needs_you، failed، ready.
+ * فیلدها (9): total، by_status، decided، waiting_node، needs_you، failed، ready، running، planned.
+ * (۱۲/۱۳) running («در حالِ ساخت») و planned («برنامه‌ریزی شد») هم می‌آیند تا جمعِ کارت‌ها همان total باشد؛ سرورِ قدیمی‌تر ندارد ⇒ اختیاری.
  */
 export type PlanCounts = {
   total: number;
@@ -114,6 +116,8 @@ export type PlanCounts = {
   needs_you: number;
   failed: number;
   ready: number;
+  running?: number;
+  planned?: number;
 };
 
 /**

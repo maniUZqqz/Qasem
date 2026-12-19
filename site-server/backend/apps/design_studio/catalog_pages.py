@@ -5,8 +5,30 @@
 """
 from __future__ import annotations
 
+from apps.common import bidi as fa_bidi
+
 from . import colors, products as prod, qr, scene, typeset
 from .scene import gradient
+
+
+def cell_dir(text) -> str:
+    """جهتِ صریحِ یک خانهٔ جدول از نوعِ محتوایش (۱۲/۱۳): متنی با حرفِ فارسی ⇒ «rtl» (قطعه‌های کد/عدد/واحدِ داخلش در رندر جدا و چپ‌به‌راست می‌شوند)؛
+    فقط کد/عدد/تلفن/واحدِ لاتین ⇒ «ltr». ورودی: text؛ خروجی: "rtl" | "ltr". به‌جای «auto» که جهت را از اولین حرفِ قوی می‌گرفت."""
+    return fa_bidi.content_dir(str(text or ""))
+
+
+def help_title(c: "Ctx") -> str:
+    """عنوانِ کادرِ «راهِ تماس» زیرِ فهرست، متناسب با نوعِ فروشگاه (۱۲/۱۳). ورودی: c؛ خروجی: str.
+
+    محصولِ دارای جدولِ سایز و کد ⇒ «برای قیمت و موجودی و سفارش با کد»؛ قیمتِ منتشرنشده (استعلامی) ⇒ «برای قیمت، موجودی و سفارش»؛ وگرنه (مثلاً
+    نرم‌افزار/خدمت با قیمتِ منتشرشده) ⇒ «برای پرسش و سفارش». پیش‌تر عبارتِ کالای کددار برای همهٔ فروشگاه‌ها می‌آمد."""
+    items = list((c.products or {}).values())
+    if any(prod.size_table(p) for p in items):
+        return "برای قیمت و موجودی و سفارش با کد"
+    if any(p.get("price") is None and (p.get("price_note") or p.get("inquiry")) for p in items):
+        return "برای قیمت، موجودی و سفارش"
+    return "برای پرسش و سفارش"
+
 
 PAGE_TYPES = ("cover", "toc", "text", "grid", "hero", "price_list", "lookbook", "steps", "divider", "back", "size_table")
 PAGE_TYPE_FA = {"cover": "جلد", "toc": "فهرست مطالب", "text": "صفحهٔ متن", "grid": "شبکهٔ محصولات", "hero": "محصولِ ویژه", "price_list": "فهرستِ قیمت",
@@ -275,7 +297,7 @@ def toc(spec: dict, c: Ctx) -> dict:
     if contact:
         by = bottom - reserve + 4 * u
         els.append(scene.rect("help-box", c.m, by, c.cw, 22 * u, pal["light"], radius=3 * u, stroke={"color": pal["line"], "w": 0.25 * u}))
-        els.append(scene.text("help-title", c.m + 6 * u, by + 3 * u, c.cw - 12 * u, 6 * u, "برای قیمت و موجودی و سفارش با کد", font=c.hf, weight=700, size=4.2 * u, color=pal["primary"],
+        els.append(scene.text("help-title", c.m + 6 * u, by + 3 * u, c.cw - 12 * u, 6 * u, help_title(c), font=c.hf, weight=700, size=4.2 * u, color=pal["primary"],
                               align="right", max_lines=1, shrink=0.3))
         els.append(scene.text("help-value", c.m + 6 * u, by + 10 * u, c.cw - 12 * u, 9 * u, f"{contact['label']}: {contact['value']}", font=c.bf, weight=600, size=4.6 * u,
                               color=pal["text"], align="right", valign="middle", max_lines=1, shrink=0.3, **({"link": {"url": contact["href"]}} if contact.get("href") else {})))
@@ -521,15 +543,17 @@ def price_list(spec: dict, c: Ctx) -> dict:
         els.append(scene.rect(pid + "-row", c.m, ry, c.cw, rh, pal["surface"] if i % 2 == 0 else pal["light"]))
         th = rh - 3 * u
         _product_image(c, els, pid + "-img", p, c.W - c.m - th - 2 * u, ry + 1.5 * u, th, th, 1.5 * u)
+        # هر خانهٔ جدول جهتِ صریحِ خودش را از محتوایش می‌گیرد (cell_dir): متنِ فارسی راست‌به‌چپ با قطعه‌های جدا، کد/عدد چپ‌به‌راست (۱۲/۱۳)
         els.append(scene.text(pid + "-name", c.m + (62 * u if show_sku else 52 * u), ry + 1 * u, c.cw - th - 8 * u - (62 * u if show_sku else 52 * u), 6 * u, p["name"], font=c.bf, weight=700,
-                              size=3.8 * u, color=pal["text"], max_lines=1, shrink=0.3, align="right", valign="middle"))
+                              size=3.8 * u, color=pal["text"], max_lines=1, shrink=0.3, align="right", valign="middle", dir=cell_dir(p["name"])))
         if p.get("short"):
             els.append(scene.text(pid + "-desc", c.m + (62 * u if show_sku else 52 * u), ry + 7 * u, c.cw - th - 8 * u - (62 * u if show_sku else 52 * u), rh - 8 * u, p["short"], font=c.bf, size=2.8 * u,
-                                  color=pal["muted"], max_lines=1, align="right"))
+                                  color=pal["muted"], max_lines=1, align="right", dir=cell_dir(p["short"])))
         if show_sku:
-            els.append(scene.text(pid + "-sku", c.m + 52 * u, ry, 30 * u, rh, p.get("sku", ""), font=c.bf, size=3 * u, color=pal["muted"], align="center", valign="middle", max_lines=1))
+            els.append(scene.text(pid + "-sku", c.m + 52 * u, ry, 30 * u, rh, p.get("sku", ""), font=c.bf, size=3 * u, color=pal["muted"], align="center", valign="middle", max_lines=1,
+                                  dir=cell_dir(p.get("sku", ""))))
         els.append(scene.text(pid + "-price", c.m + 4 * u, ry, 48 * u, rh, c.price(p), font=c.bf, weight=700, size=3.7 * u, color=pal["primary"], align="left", valign="middle",
-                              max_lines=1, shrink=0.3))
+                              max_lines=1, shrink=0.3, dir=cell_dir(c.price(p))))
     els.append(scene.line("tfoot", c.m, y + min(len(items), 16) * rh, c.W - c.m, y + min(len(items), 16) * rh, pal["primary"], 0.5 * u))
     if c.s.get("show_prices", True):
         els.append(scene.text("note", c.m, y + min(len(items), 16) * rh + 2 * u, c.cw, 6 * u, spec.get("note", ""), font=c.bf, size=2.9 * u, color=pal["muted"], max_lines=2, align="right"))
@@ -686,9 +710,11 @@ def size_table(spec: dict, c: Ctx) -> dict:
     for i, r in enumerate(rows):
         ry = y + i * rh
         els.append(scene.rect(f"r{i}", c.m, ry, c.cw, rh, pal["surface"] if i % 2 == 0 else pal["light"]))
-        els.append(scene.text(f"r{i}-size", xr - size_w, ry, size_w - 3 * u, rh, r["size"], font=c.bf, weight=700, size=3.9 * u, color=pal["text"], valign="middle", align="right", max_lines=1, shrink=0.3))
+        # جهتِ صریحِ هر خانه از نوعِ محتوایش (۱۲/۱۳): «۹۰ mm · بات فیوژن · ۲۶ · ۶٫۳ bar» ⇒ rtl با قطعه‌های «۹۰ mm»، «۶٫۳ bar» جدا؛ «۹۰ mm» ⇒ ltr
+        els.append(scene.text(f"r{i}-size", xr - size_w, ry, size_w - 3 * u, rh, r["size"], font=c.bf, weight=700, size=3.9 * u, color=pal["text"], valign="middle", align="right", max_lines=1, shrink=0.3,
+                              dir=cell_dir(r["size"])))
         els.append(scene.text(f"r{i}-spec", xr - size_w - spec_w, ry, spec_w - 3 * u, rh, r["spec"], font=c.bf, weight=400, size=3.7 * u, color=pal["text"], valign="middle", align="right",
-                              lh=1.15, max_lines=2, shrink=0.35))
+                              lh=1.15, max_lines=2, shrink=0.35, dir=cell_dir(r["spec"])))
         els.append(scene.text(f"r{i}-code", c.m + 3 * u, ry, code_w - 3 * u, rh, r["code"], font=c.bf, weight=600, size=3.5 * u, color=pal["primary"], valign="middle", align="left", dir="ltr",
                               lh=1.15, max_lines=2, shrink=0.35))
     if rows:

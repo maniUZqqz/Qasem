@@ -28,6 +28,11 @@
 * ``queue`` — (۱۲/۰۷) کارِ صفِ «ساختِ گفتار» که صدایی به آن وصل نیست (صدا پاک یا جایگزین شده) لغو می‌شود تا سرورِ پردازش گفتارِ بی‌صاحب نسازد؛ همان
   گفتار فقط یک بار (برای صدای زنده) در صف می‌ماند. فقط کارِ هنوز‌منتظر؛ هیچ صدا یا کارِ در حالِ اجرا دست نمی‌خورد.
 * ``links`` — (۱۲/۰۵) برای هر کارِ محتوایی لینکِ ردیابیِ ``/go/<شناسه>/`` (UTM، وصل به ``nm_insight``) ساخته و به پیش‌نویس افزوده می‌شود.
+* ``fresh`` — (۱۲/۱۳) در دورِ دوم به بعد، پیش‌نویسِ بی‌تصمیمی که (پس از حذفِ لینک و رقم) عیناً متنِ دورِ قبل است با زاویه/قلابِ تازه دوباره ساخته می‌شود
+  (``producers.freshen_item``؛ ایمیل و پیامکِ همان فهرست هم)، متنِ کارِ کمپین/ارسالِ گروهیِ وصل هم؛ کاور/موشن/صدای همراهِ منتظر با متنِ تازه.
+* ``labels`` — (۱۲/۱۳) نامِ برنامه با رقمِ فارسی («دورِ ۲»)، برچسبِ پیوندها از عنوانِ امروزِ همان ردیف با نامِ فارسیِ برند و نامِ فارسیِ ژست، یادداشتِ فارسیِ
+  پیوندها (``runner.sync_plan``)، و عنوانِ کارِ کمپینِ پیش‌نویسِ برنامه با نامِ فارسیِ برند.
+* ``calendar`` — (۱۲/۱۳) کارِ منتظرِ تاریخ‌گذشته در برنامهٔ فعال نمی‌ماند و برنامه‌های یک فروشگاه روی هم نمی‌افتند (``pace.settle_store``).
 * ``docs`` — (۱۲/۰۵) کاتالوگ/ارائهٔ پیش‌نویسِ قاعده‌ایِ فروشگاه در جا با سازنده‌های امروز دوباره ساخته می‌شود (نامِ فارسی، جدولِ سایز و کد، پشتِ جلد با QR)؛
   پس از آن «استعلام قیمت»/نگهدارِ قیمت دوباره روی سند می‌نشیند و ویدیوی منتظرِ ارائه با اسلایدهای تازه ساخته می‌شود.
 * ``texts`` — پیش‌نویس‌های برنامهٔ دو هفته که همه یک محصول را تکرار می‌کردند (همان ``#رایزر_پلیمری`` زیرِ هر پست) و ریلزِ «نگرانیِ رایج» که نگرانی نداشت:
@@ -44,13 +49,14 @@ from typing import Callable
 from apps.common import fatext
 from apps.stores import brand as brand_mod, brand_sync
 
-from . import drafts, facts as facts_mod, lines as lines_mod, producers, refs, runner, slots as slots_mod, tracking
+from . import drafts, facts as facts_mod, lines as lines_mod, pace, producers, refs, runner, slots as slots_mod, tracking
 from .models import MarketingPlan, PlanItem
 
 logger = logging.getLogger(__name__)
 
 #: ترتیبِ اجرا مهم است: «spoken» (املای تلفظ) پیش از «texts» تا صداهای بازنویسی‌شده با املای تازه ساخته شوند
-STEPS = ("prices", "character", "numbers", "spoken", "texts", "brand", "drafts", "linesync", "docs", "visuals", "links", "cycles", "ideas", "queue")
+STEPS = ("prices", "character", "numbers", "spoken", "texts", "brand", "drafts", "fresh", "linesync", "docs", "visuals", "links", "cycles", "ideas", "queue",
+         "labels", "calendar")
 #: نوع‌های کارِ محتوایی که پیش‌نویسِ متنی دارند و در برنامهٔ دو هفته با زاویه (pillar) ساخته می‌شوند
 _CONTENT = ("post", "carousel", "story", "reel")
 
@@ -512,15 +518,8 @@ def _refresh_companions(plan: MarketingPlan, f: dict, keys: set[str], log: Calla
 # ----------------------------------------------------------------------------- گام ۷: پیش‌نویسِ هر قالب و جای‌گیرها (۱۲/۰۵)
 
 def _variant(plan: MarketingPlan, item: PlanItem) -> int:
-    """شمارهٔ کار در میانِ کارهای هم‌زاویه (همان منطقِ ``producers._variant`` بدونِ ctx)."""
-    pillar = (item.meta or {}).get("pillar") or ""
-    n = 0
-    for other in plan.items.order_by("day", "order", "id"):
-        if other.pk == item.pk:
-            break
-        if other.kind in producers._CONTENT_KINDS and (other.meta or {}).get("pillar") == pillar:
-            n += 1
-    return n
+    """شمارهٔ کار در میانِ کارهای هم‌زاویه + جابه‌جاییِ دور (همان ``producers.cycle_variant``؛ ۱۲/۱۳: بی‌آن گامِ drafts متنِ دورِ ۲ را به قالبِ دورِ ۱ برمی‌گرداند)."""
+    return producers.cycle_variant(plan, item)
 
 
 _LEAD = re.compile(r"^\s*(?:\d+\)|(?:اسلاید|فریم|صحنه)\s*\d+\)|[•\-]|(?:\d+\s*)?[^:\n]{0,40}:)\s*(?:(?:اسلاید|فریم|صحنه)\s*—\s*)?")
@@ -557,10 +556,10 @@ def fix_drafts(store, log: Callable[[str], None]) -> dict:
     from apps.campaigns.tasks_board import CampaignTask as CT
 
     rep = {"redrafted": 0, "filled": 0, "needs_you": 0}
-    f = facts_mod.store_facts(store)
     plan = _plan(store, "starter")
     if plan is None:
         return rep
+    f = _ctx(store, plan, log).f                                      # واقعیت‌ها + شمارهٔ دور (``f["cycle"]``) تا قالبِ دورِ تازه ساخته شود، نه قالبِ دورِ ۱ (۱۲/۱۳)
     for item in plan.items.order_by("day", "order", "id"):
         if item.decision or item.kind not in (*_CONTENT, "email", "profile") or not item.draft:
             continue
@@ -939,6 +938,7 @@ def fix_ideas(store, log: Callable[[str], None]) -> dict:
     فقط کارِ بی‌تصمیمِ ``FAILED`` از برنامهٔ بایگانی‌نشده که ``last_error`` اش «ایدهٔ تازه‌ای نمانده» است: شمارندهٔ ``meta.tries`` (به ۶ رسیده بود، پس تیکِ
     پس‌زمینه دیگر امتحانش نمی‌کرد) صفر می‌شود و ``producers.p_ideas`` ی امروز اجرا می‌شود (ایده می‌سازد یا «نیازمندِ شما»). اجرای دوباره بی‌اثر است."""
     rep = {"reset": 0}
+    thin = 0
     for plan in MarketingPlan.objects.filter(store=store):
         if (plan.summary or {}).get("archived"):
             continue
@@ -951,7 +951,15 @@ def fix_ideas(store, log: Callable[[str], None]) -> dict:
             keys.add(item.key)
             rep["reset"] += 1
             log(f"  {item.key}: خطای «بانکِ ایده پر است» صفر شد و دوباره اجرا می‌شود.")
+        # (۱۲/۱۳) کارِ «ایده‌ها»ی بی‌تصمیمی که کمتر از ``producers.MIN_IDEAS`` ایده دارد (مثلاً یک ایدهٔ تنها) با ایده‌های استفاده‌نشدهٔ بانک پر می‌شود
+        for item in plan.items.filter(kind="ideas", decision="").exclude(status=PlanItem.Status.FAILED):
+            if 0 < len(refs.of_type(item, "idea")) < producers.MIN_IDEAS:
+                keys.add(item.key)
+                thin += 1
+                log(f"  {item.key}: فقط {len(refs.of_type(item, 'idea'))} ایده داشت؛ از بانکِ ایده پر می‌شود.")
         _rerun(plan, keys, log)
+    if thin:
+        rep["topped_up"] = thin
     return rep
 
 
@@ -964,6 +972,97 @@ def fix_queue(store, log: Callable[[str], None]) -> dict:
     n = studio.cancel_orphan_jobs(store)
     log(f"  صف: {n} کارِ ساختِ گفتارِ بی‌صاحب لغو شد." if n else "  صف: کارِ بی‌صاحبی نبود.")
     return {"cancelled": n}
+
+
+# ----------------------------------------------------------------------------- گام‌های ۱۲/۱۳: دورِ تازه بی‌تکرار، برچسب‌ها، تقویم
+
+def fix_fresh(store, log: Callable[[str], None]) -> dict:
+    """پیش‌نویس‌های بی‌تصمیمِ برنامهٔ دورِ ۲ به بعد که عیناً متنِ دورِ قبل‌اند تازه می‌شوند (``producers.freshen_item``). ⇒ {items، companions}.
+
+    چرا (۱۲/۱۳): ۲۱ از ۴۵ پیش‌نویسِ دورِ ۲ِ چغر (ایمیل، پیامک، فهرست‌های کار، یادداشت‌های ساخت) کلمه‌به‌کلمه همان دورِ ۱ بود. فقط برنامهٔ بایگانی‌نشده با
+    ``summary.cycle ≥ 2``؛ کارِ تصمیم‌گرفته یا پذیرفته‌شده از کمپین دست نمی‌خورد. کاری که پولیش‌پذیر است دوباره در صفِ بازنویسیِ هوش مصنوعی می‌رود. کاور/موشن/صدای
+    منتظرِ همراهِ کارهای عوض‌شده با متنِ تازه دوباره ساخته می‌شوند (``_refresh_companions``). اجرای دوباره بی‌اثر است (متنِ تازه دیگر تکراری نیست)."""
+    rep = {"items": 0, "companions": 0}
+    for plan in MarketingPlan.objects.filter(store=store):
+        if (plan.summary or {}).get("archived") or producers.plan_cycle(plan) < 2:
+            continue
+        ctx = _ctx(store, plan, log)
+        changed: set[str] = set()
+        for item in plan.items.order_by("day", "order", "id"):
+            if item.decision:
+                continue
+            if producers.freshen_item(ctx, item):
+                item.meta = {**slots_mod.status_after(item.meta, item.draft), "checks": drafts.check(item.draft, ctx.f)}
+                if item.kind in runner._POLISHABLE:
+                    item.ai_wait = True
+                item.save()
+                changed.add(item.key)
+                rep["items"] += 1
+                log(f"  «{item.key}»: متنِ دورِ قبل بود؛ با زاویهٔ تازه نوشته شد.")
+        comp = {i.key for i in plan.items.filter(kind__in=("voiceover", "motion", "thumbnail", "image"), decision="") if (i.meta or {}).get("for") in changed}
+        if comp:
+            rep["companions"] += _refresh_companions(plan, ctx.f, comp, log)
+        runner.sync_plan(plan, refresh=False)
+    return rep
+
+
+def fix_labels(store, log: Callable[[str], None]) -> dict:
+    """نامِ برنامه‌ها با رقمِ فارسی، برچسب/یادداشتِ پیوندها فارسی و با نامِ امروزِ برند، عنوانِ کارِ کمپینِ پیش‌نویس با نامِ فارسیِ برند. ⇒ {plans، tasks، items}.
+
+    چرا (۱۲/۱۳): «برنامهٔ بازاریابیِ چغر — دورِ 2»، برچسب‌های «کاتالوگِ آبپاش — ABAone (پیش‌نویس)» و «کاروسل: معرفی: ABAone چیست؟» با این‌که سندها «اباوان»
+    نام گرفته بودند، و یادداشتِ «RuntimeError: ComfyUI is not reachable…» روی کارتِ «شخصیتِ برند». کارِ کمپینِ «انجام شد/لغو» دست نمی‌خورد. اجرای دوباره بی‌اثر است."""
+    from apps.campaigns.tasks_board import CampaignTask as CT
+
+    rep = {"plans": 0, "tasks": 0, "items": 0}
+    latin, fa = runner.brand_names(store)
+    for plan in MarketingPlan.objects.filter(store=store):
+        name = fatext.fa_digits(plan.name or "") if re.search(r"[0-9]", plan.name or "") else plan.name
+        if latin and fa and latin != fa:
+            name = fatext.replace_latin_brand(name, latin, fa)
+        if name != plan.name:
+            plan.name = name[:200]
+            plan.save(update_fields=["name", "updated_at"])
+            rep["plans"] += 1
+            log(f"  نامِ برنامه: {plan.name}")
+        if (plan.summary or {}).get("archived"):
+            continue
+        if latin and fa and latin != fa:
+            for item in plan.items.all():
+                for r in refs.of_type(item, "campaign_task"):
+                    t = CT.objects.filter(pk=r["id"]).first()
+                    if t is None or t.state in (CT.State.DONE, CT.State.DROPPED):
+                        continue
+                    title = fatext.replace_latin_brand(t.title, latin, fa)[:200]
+                    if title != t.title:
+                        t.title = title
+                        t.save(update_fields=["title", "updated_at"])
+                        rep["tasks"] += 1
+        before = {i.pk: (i.refs, i.status) for i in plan.items.all()}
+        runner.sync_plan(plan, refresh=False)
+        rep["items"] += sum(1 for i in plan.items.all() if before.get(i.pk) != (i.refs, i.status))
+    return rep
+
+
+def fix_calendar(store, log: Callable[[str], None]) -> dict:
+    """تقویمِ برنامه‌های فعالِ فروشگاه: کارِ منتظرِ تاریخ‌گذشته به امروز و بعد می‌رود و برنامه‌ها پشتِ سرِ هم چیده می‌شوند (``pace.settle_store``). ⇒ گزارش.
+    همان کاری که تیکِ پس‌زمینه هر ۱۰ دقیقه می‌کند؛ این گام برای اجرای فوری پس از استقرار است. اجرای دوباره بی‌اثر است."""
+    out = pace.settle_store(store.pk)
+    for pid in out["caught_up"]:
+        p = MarketingPlan.objects.get(pk=pid)
+        log(f"  «{p.key}»: کارهای منتظرِ تاریخ‌گذشته از {clock_jalali(p.start_date)} ادامه می‌یابد.")
+    for pid in out["aligned"]:
+        p = MarketingPlan.objects.get(pk=pid)
+        log(f"  «{p.key}»: بعد از برنامهٔ قبلیِ فروشگاه، از {clock_jalali(p.start_date)} شروع می‌شود.")
+    if not out["caught_up"] and not out["aligned"]:
+        log("  تقویم درست بود؛ تغییری لازم نشد.")
+    return out
+
+
+def clock_jalali(d) -> str:
+    """تاریخِ شمسیِ یک روز برای پیامِ گزارش. ورودی: date؛ خروجی: str."""
+    from . import clock
+
+    return clock.jalali(d)
 
 
 # ----------------------------------------------------------------------------- ورودیِ اصلی
@@ -1005,6 +1104,12 @@ def repair_store(store, *, steps: tuple[str, ...] = STEPS, respell: dict[str, st
                 out[step] = fix_ideas(store, log)
             elif step == "queue":
                 out[step] = fix_queue(store, log)
+            elif step == "fresh":
+                out[step] = fix_fresh(store, log)
+            elif step == "labels":
+                out[step] = fix_labels(store, log)
+            elif step == "calendar":
+                out[step] = fix_calendar(store, log)
             else:
                 out[step] = fix_spoken(store, respell or {}, log)
         except Exception as exc:  # noqa: BLE001 — خرابیِ یک گام بقیه را نمی‌خواباند

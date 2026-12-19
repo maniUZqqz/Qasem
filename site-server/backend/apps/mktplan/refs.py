@@ -367,6 +367,55 @@ CHECKS = {
 }
 
 
+def public_note(note: str) -> str:
+    """یادداشتِ وضعیتِ یک پیوند برای نمایش (۱۲/۱۳): متنِ خامِ انگلیسیِ خطا («RuntimeError: ComfyUI is not reachable…») ⇒ جملهٔ فارسیِ
+    ``errors.public_text``؛ یادداشتِ فارسی همان می‌ماند. ورودی: note؛ خروجی: str. بدونِ اثرِ جانبی (متنِ خام را فراخواننده در لاگ می‌نویسد)."""
+    from . import errors
+
+    return errors.public_text(note) if errors.is_technical(note) else str(note or "")
+
+
+#: نوعِ پیوند ⇒ مدلِ مقصد؛ برچسبِ پیوند از «عنوان/نامِ» امروزِ همان ردیف خوانده می‌شود (``live_label``)
+_LABEL_MODELS = {
+    "design_doc": "apps.design_studio.models.DesignDoc", "thumbnail": "apps.thumbs.models.Thumbnail",
+    "campaign_task": "apps.campaigns.tasks_board.CampaignTask", "up3d_project": "apps.up3d.models.Project",
+    "character": "apps.brandchar.models.BrandCharacter", "broadcast": "apps.inbox.models.Broadcast",
+    "site_project": "apps.projects.models.Project", "audio_asset": "apps.ai.models.AudioAsset", "motion_render": "apps.motion.models.MotionRender",
+}
+
+
+def live_label(ref: dict, latin: str = "", fa: str = "") -> str:
+    """برچسبِ امروزِ یک پیوند (۱۲/۱۳: برچسب‌های کهنهٔ «کاتالوگِ آبپاش — ABAone (پیش‌نویس)» در صفحهٔ برنامه، با این‌که سند «اباوان» نام گرفته بود).
+
+    ورودی: ref، latin/fa (نامِ لاتین و فارسیِ برند). خروجی: str. عنوان/نامِ همان ردیف (سند، کاور، کارِ کمپین، شخصیت، …)؛ کارِ ساختِ تصویرِ شخصیت ⇒ نامِ فارسیِ ژست؛
+    بعد نامِ لاتینِ برند وسطِ متنِ فارسی ⇒ نامِ فارسی (``fatext.replace_latin_brand``؛ نشانی و دامنه دست‌نخورده). خطای خواندن ⇒ برچسبِ ذخیره‌شده.
+    مدل‌ها ⇐ فقط خواندن."""
+    label = str(ref.get("label") or "")
+    t = ref.get("type")
+    try:
+        if t == "character_job":
+            from apps.brandchar.models import CharacterAIJob
+
+            from .producers import char_job_label
+
+            j = CharacterAIJob.objects.filter(pk=ref.get("id")).only("pose").first()
+            if j is not None:
+                label = char_job_label(j.pose)
+        elif t in _LABEL_MODELS:
+            mod, _, name = _LABEL_MODELS[t].rpartition(".")
+            model = getattr(__import__(mod, fromlist=[name]), name)
+            row = model.objects.filter(pk=ref.get("id")).first()
+            if row is not None:
+                label = str(getattr(row, "title", "") or getattr(row, "name", "") or label)
+    except Exception as exc:  # noqa: BLE001 — برچسب فقط نمایش است
+        logger.info("mktplan: live label of %s failed: %s", ref, exc)
+    if latin and fa and latin != fa:
+        from apps.common import fatext
+
+        label = fatext.replace_latin_brand(label, latin, fa)
+    return label[:160]
+
+
 def state_of(ref: dict) -> tuple[str, str]:
     """وضعیتِ (کد، متن) یک مرجع را بر پایهٔ نوعش برمی‌گرداند.
 

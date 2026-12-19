@@ -56,17 +56,18 @@ def _find_font(candidates) -> str:
 def shape_rtl(text: str) -> str:
     """متنِ فارسی را برای رسمِ Pillow آماده می‌کند.
 
-    ورودی: text. خروجی: str. با libraqm فقط کد و عددِ لاتین چپ‌به‌راست و جدا می‌شود (``apps.common.bidi.isolate_ltr``)؛ بی‌libraqm متن با
-    arabic_reshaper شکل می‌گیرد و با python-bidi چیده می‌شود. بدونِ اثرِ جانبی."""
-    if _HAS_RAQM:
-        # raqm شکل می‌دهد و می‌چیند؛ فقط کد/عددِ لاتین را چپ‌به‌راست و جدا می‌کنیم تا «3552000-83532-0001» برعکس نشود (apps.common.bidi)
-        from apps.common.bidi import isolate_ltr
+    ورودی: text. خروجی: str. با libraqm هر قطعهٔ کد/عدد/تلفن/واحد — با رقمِ لاتین **یا فارسی/عربی** و جداکننده‌های «- / . : × x»، مثلِ
+    «3552000-83532-0001»، «۰۹۱۹ ۹۱۲ ۲۵۱۷»، «۱ ۱/۲» و «۶٫۳ bar» — چپ‌به‌راست و جدا می‌شود (``apps.common.bidi.isolate_ltr``، ۱۲/۱۳)؛ بی‌libraqm متن با
+    arabic_reshaper شکل می‌گیرد و با python-bidi چیده می‌شود (همان قطعه‌ها با نشانهٔ LRM چپ‌به‌راست می‌مانند و نشانه بعد برداشته می‌شود). بدونِ اثرِ جانبی."""
+    from apps.common.bidi import isolate_ltr, strip_marks
 
+    if _HAS_RAQM:
+        # raqm شکل می‌دهد و می‌چیند؛ فقط قطعه‌های کد/عدد را چپ‌به‌راست و جدا می‌کنیم تا «3552000-83532-0001» و «۰۹۱۹ ۹۱۲ ۲۵۱۷» برعکس نشود
         return isolate_ltr(text)
     import arabic_reshaper
     from bidi.algorithm import get_display
 
-    return get_display(arabic_reshaper.reshape(text))
+    return strip_marks(get_display(arabic_reshaper.reshape(isolate_ltr(text, "lrm"))))
 
 
 def _draw_kwargs():
@@ -93,6 +94,8 @@ def add_poster_text(
     badge: str = "",
 ):
     """
+    متنِ فارسیِ پوستر (تیتر، زیرخط، نشان) را روی تصویر می‌کشد و در out_path ذخیره می‌کند؛ عدد/کد با shape_rtl یک‌تکه می‌ماند.
+
     Draw Persian poster text onto a generated image.
 
     headline — main line (product / campaign title), bottom-centered on a
@@ -215,7 +218,7 @@ def to_persian_digits(text: str) -> str:
 
 
 def format_price_fa(amount, currency: str = "IRT") -> str:
-    """A price ready to be drawn on a Persian poster, or "" when there is none."""
+    """قیمتِ آماده برای پوسترِ فارسی (رقمِ فارسی + واحد)، یا «» وقتی قیمتی نیست. A price ready to be drawn on a Persian poster, or "" when there is none."""
     try:
         value = float(amount)
     except (TypeError, ValueError):

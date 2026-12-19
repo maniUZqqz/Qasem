@@ -793,11 +793,23 @@ def _zero_width(ch: str) -> bool:
 
 
 def _visual(text: str) -> str:
-    """متنِ منطقیِ راست‌به‌چپ ⇒ ترتیبِ دیداریِ چپ‌به‌راست (الگوریتمِ Unicode Bidi)؛ اگر کتابخانه نبود همان متن."""
-    try:
-        from bidi.algorithm import get_display
+    """متنِ منطقیِ راست‌به‌چپ ⇒ ترتیبِ دیداریِ چپ‌به‌راست (الگوریتمِ Unicode Bidi)؛ اگر کتابخانه نبود همان متن.
 
-        return get_display(text, base_dir="R")
+    ورودی: text؛ خروجی: str (بی‌نشانهٔ جداساز). قطعه‌های کد/عدد/تلفن (``apps.common.bidi.isolate_ltr``) پیش از چیدن چپ‌به‌راست و جدا می‌شوند تا
+    لایهٔ متنِ قابلِ‌جست‌وجو/کپیِ PDF با همان ترتیبِ کشیده‌شده بخواند («۰۹۱۹ ۹۱۲ ۲۵۱۷» نه «۲۵۱۷ ۹۱۲ ۰۹۱۹»؛ ۱۲/۱۳). نسخهٔ Rustِ python-bidi
+    جداساز را می‌شناسد؛ اگر نبود الگوریتمِ قدیمی با نشانهٔ LRM."""
+    from apps.common import bidi as fa_bidi
+
+    try:
+        from bidi import get_display
+
+        return fa_bidi.strip_marks(get_display(fa_bidi.isolate_ltr(text), base_dir="R"))
+    except Exception:  # noqa: BLE001 — نسخهٔ قدیمیِ کتابخانه (بی‌جداساز)
+        pass
+    try:
+        from bidi.algorithm import get_display as legacy_display
+
+        return fa_bidi.strip_marks(legacy_display(fa_bidi.isolate_ltr(text, "lrm"), base_dir="R"))
     except Exception:  # noqa: BLE001
         return text
 

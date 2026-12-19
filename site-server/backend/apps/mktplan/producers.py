@@ -22,7 +22,7 @@ from django.utils import timezone
 from apps.common.fatext import fa_digits
 
 from . import ai as plan_ai
-from . import clock, drafts, kinds, lines as lines_mod, refs, slots as slots_mod, tracking
+from . import clock, drafts, errors, kinds, lines as lines_mod, refs, slots as slots_mod, tracking
 from .models import PlanItem
 
 logger = logging.getLogger(__name__)
@@ -38,22 +38,19 @@ class NodeNotReady(Exception):
     """سرورِ پردازش (یا مدلِ لازم) هنوز آماده نیست؛ کار منتظر می‌ماند و تیکِ بعدی دوباره امتحان می‌کند."""
 
 
-#: «ValueError: …» / «apps.x.MyError: …» در ابتدای متنِ خطا (نامِ کلاسِ پایتون)
-_PY_ERR_PREFIX = re.compile(r"^\s*(?:[A-Za-z_][\w]*\.)*[A-Za-z_]\w*(?:Error|Exception|Exit|Timeout|Warning|Interrupt)\s*:\s*")
+#: «ValueError: …» / «apps.x.MyError: …» در ابتدای متنِ خطا (نامِ کلاسِ پایتون) — همان ``errors.PY_ERR_PREFIX`` (نامِ قدیمی برای سازگاری)
+_PY_ERR_PREFIX = errors.PY_ERR_PREFIX
 _HAS_FA = re.compile(r"[\u0600-\u06FF]")
-TECH_ERROR_FA = "ساختنِ این کار با یک خطای فنی تمام شد؛ در اجرای بعدی دوباره امتحان می‌شود (جزئیاتِ فنی در گزارشِ سرور است)."
+TECH_ERROR_FA = errors.TECH_ERROR_FA
 
 
 def public_error(text: str) -> str:
-    """متنِ خطای یک کار را برای نمایش به مالک پاک می‌کند: نامِ کلاسِ پایتون («ValueError:») هرگز نمایش داده نمی‌شود.
+    """متنِ خطای یک کار را برای نمایش به مالک پاک می‌کند: نامِ کلاسِ پایتون («ValueError:») و متنِ خامِ انگلیسی هرگز نمایش داده نمی‌شود.
 
-    ورودی: text (مثلاً ``item.last_error``). خروجی: پیامِ فارسی؛ اگر پیامِ خطا فارسی بود همان (بی‌پیشوند)، اگر انگلیسیِ فنی بود جملهٔ ثابتِ
-    ``TECH_ERROR_FA``؛ خالی ⇒ ''. بدون اثرِ جانبی. فراخوانی‌شده از: runner.derive، runner.item_public."""
-    raw = str(text or "").strip()
-    if not raw:
-        return ""
-    body = _PY_ERR_PREFIX.sub("", raw).strip()
-    return body if body and _HAS_FA.search(body) else TECH_ERROR_FA
+    ورودی: text (مثلاً ``item.last_error``). خروجی: پیامِ فارسی؛ اگر پیامِ خطا فارسی بود همان (بی‌پیشوند)، اگر انگلیسیِ فنی بود جملهٔ فارسیِ
+    الگوی شناخته‌شده (۱۲/۱۳: «سرورِ پردازش در دسترس نبود…»، ``errors.KNOWN``) وگرنه جملهٔ ثابتِ ``TECH_ERROR_FA``؛ خالی ⇒ ''. بدون اثرِ جانبی.
+    فراخوانی‌شده از: runner.derive، runner.item_public، refs.state_of (یادداشتِ پیوندها)."""
+    return errors.public_text(text)
 
 
 def ideas_signature(store) -> str:
@@ -73,6 +70,32 @@ def ideas_signature(store) -> str:
     prof = getattr(store, "profile", None)
     stamp = prof.updated_at.isoformat() if prof is not None and getattr(prof, "updated_at", None) else ""
     return f"{ideas}:{products}:{stamp}"
+
+
+def plan_cycle(plan) -> int:
+    """شمارهٔ دورِ یک برنامه: ``plan.summary["cycle"]`` (برنامهٔ نخست بی‌این کلید ⇒ ۱). ورودی: plan؛ خروجی: int ≥ ۱."""
+    try:
+        return max(1, int(((getattr(plan, "summary", None) or {}).get("cycle")) or 1))
+    except (TypeError, ValueError):
+        return 1
+
+
+def prior_cycle_drafts(plan) -> set[str]:
+    """متنِ عادی‌شدهٔ پیش‌نویس‌های دورهای قبلِ همین برنامه (برنامه‌های بایگانی‌شدهٔ همان فروشگاه با کلیدِ ``<کلید>-<n>``)؛ برای «متنِ دورِ قبل تکرار نشود».
+
+    ورودی: plan؛ خروجی: set[str] (``drafts.norm_text``؛ تهی‌ها کنار). مدل‌ها ⇐ خواندن: MarketingPlan، PlanItem."""
+    from .models import MarketingPlan
+
+    if plan is None or not getattr(plan, "pk", None):
+        return set()
+    base = str(plan.key or "").split("-")[0]
+    out: set[str] = set()
+    olds = MarketingPlan.objects.filter(store_id=plan.store_id, key__startswith=f"{base}-").exclude(pk=plan.pk)
+    for txt in PlanItem.objects.filter(plan__in=olds).values_list("draft", flat=True):
+        n = drafts.norm_text(txt)
+        if n:
+            out.add(n)
+    return out
 
 
 def producer(*names: str):
@@ -97,7 +120,8 @@ def producer(*names: str):
 class Ctx:
     """ساختارِ دادهٔ «Ctx» (dataclass)
 
-    متدها: owner, sibling, url.
+    متدها: owner, sibling, url، cycle (شمارهٔ دورِ برنامه)، prior_drafts (متنِ عادی‌شدهٔ پیش‌نویس‌های دورهای قبل).
+    (۱۲/۱۳) در دورِ دوم به بعد ``f["cycle"]`` گذاشته می‌شود تا ``drafts`` قلاب/زاویهٔ تازه بسازد و متنِ دورِ قبل تکرار نشود.
     """
     plan: object
     store: object
@@ -105,6 +129,25 @@ class Ctx:
     f: dict
     log: Callable = lambda msg: None
     _items: dict = field(default_factory=dict)
+    _prior: object = None
+
+    def __post_init__(self):
+        """دورِ برنامه را در واقعیت‌ها می‌گذارد (``f["cycle"]``، فقط دورِ ۲ به بعد؛ دورِ ۱ همان واقعیت‌های قبلی است). ورودی/خروجی: ندارد."""
+        c = plan_cycle(self.plan)
+        if c >= 2 and isinstance(self.f, dict) and self.f.get("cycle") != c:
+            self.f = {**self.f, "cycle": c}
+
+    @property
+    def cycle(self) -> int:
+        """شمارهٔ دورِ این برنامه (۱ برای برنامهٔ نخست؛ ``plan.summary.cycle``). خروجی: int."""
+        return plan_cycle(self.plan)
+
+    def prior_drafts(self) -> set[str]:
+        """متنِ عادی‌شدهٔ (``drafts.norm_text``) همهٔ پیش‌نویس‌های دورهای بایگانی‌شدهٔ همین برنامه (کلیدِ ``<کلید>-<n>``). خروجی: set[str] (کَش در همین ctx).
+        مدل‌ها ⇐ خواندن: MarketingPlan، PlanItem."""
+        if self._prior is None:
+            self._prior = prior_cycle_drafts(self.plan)
+        return self._prior
 
     @property
     def owner(self):
@@ -189,17 +232,25 @@ _CONTENT_KINDS = ("post", "carousel", "story", "reel", "email")
 def _variant(ctx: Ctx, item: PlanItem) -> int:
     """شمارهٔ این کار در میانِ کارهای هم‌زاویه (``meta.pillar``) به ترتیبِ برنامه: ۰ برای اولی، ۱ برای دومی…
 
-    پرسش‌وپاسخ و موضوعِ محصولی بینِ دو کارِ هم‌زاویه می‌چرخد تا دو پست همان سه پرسش را تکرار نکنند."""
+    پرسش‌وپاسخ و موضوعِ محصولی بینِ دو کارِ هم‌زاویه می‌چرخد تا دو پست همان سه پرسش را تکرار نکنند. (۱۲/۱۳) در دورِ دوم به بعد
+    ``drafts.CYCLE_SHIFT × (دور − ۱)`` افزوده می‌شود تا دورِ تازه پرسش‌وپاسخ، اعتراض و خطِ محصولِ دیگری بردارد (``cycle_variant``)."""
     pillar = (item.meta or {}).get("pillar") or ""
     if not pillar:
         return 0
+    return cycle_variant(ctx.plan, item)
+
+
+def cycle_variant(plan, item: PlanItem) -> int:
+    """شمارهٔ کار در میانِ کارهای هم‌زاویهٔ ``plan`` + جابه‌جاییِ دور (``drafts.CYCLE_SHIFT × (دور − ۱)``). ورودی: plan، item؛ خروجی: int.
+    فراخوانی‌شده از: ``_variant`` و ``repair._variant`` (یک منطق در دو جا)."""
+    pillar = (item.meta or {}).get("pillar") or ""
     n = 0
-    for other in ctx.plan.items.order_by("day", "order", "id"):
+    for other in plan.items.order_by("day", "order", "id"):
         if other.pk == item.pk:
-            return n
+            break
         if other.kind in _CONTENT_KINDS and (other.meta or {}).get("pillar") == pillar:
             n += 1
-    return n
+    return n + drafts.CYCLE_SHIFT * (plan_cycle(plan) - 1)
 
 
 def _plan_campaign(ctx: Ctx, suffix: str):
@@ -434,26 +485,68 @@ IDEAS_FULL_FA = ("بانکِ ایدهٔ این فروشگاه پر شده و ا�
                  "موضوعِ تازه اضافه کنید یا ایده‌های قدیمیِ بی‌استفاده را حذف کنید؛ بعد از آن این کار خودش دوباره امتحان می‌شود.")
 
 
+#: کارِ «بانکِ ایده» دست‌کم این‌قدر ایده نشان می‌دهد (ایدهٔ تازه + ایدهٔ استفاده‌نشدهٔ بانک)؛ کمتر ⇒ از بانک پر می‌شود (۱۲/۱۳)
+MIN_IDEAS = 4
+
+
+def _idea_text(row) -> str:
+    """متنِ قابلِ‌بررسیِ یک ایدهٔ بانک (عنوان، خلاصه، قلاب، فیلم‌برداری، فراخوان) برای پیدا کردنِ جای‌گیرِ پرنشده. ورودی: StoreIdea؛ خروجی: str."""
+    d = (row.data or {})
+    d = d.get("filled") or d
+    return " ".join(str(d.get(k) or "") for k in ("title", "logline", "hook", "shoot", "cta"))
+
+
+def bank_topup(ctx: Ctx, need: int, exclude: set[str]) -> list:
+    """ایده‌های استفاده‌نشدهٔ بانکِ ایدهٔ همین فروشگاه برای پر کردنِ کارِ «ایده‌ها» («راهِ معمولِ NM»: همان ایده‌های بانک، نه ایدهٔ ساختگی).
+
+    ورودی: ctx، need (چند ایده لازم است)، exclude (شناسه‌های ایدهٔ وصل‌شده به کارهای همین فروشگاه در هر دور). خروجی: list[StoreIdea] (تا need).
+    ترتیب: ستاره‌دار، بعد تازه‌تر. کنار: ایدهٔ پنهان‌شده (IdeaMark.hidden)، ایده‌ای که از آن کاری شروع شده (IdeaUse)، ایدهٔ دارای جای‌گیرِ فقط-مالک.
+    مدل‌ها ⇐ خواندن: StoreIdea، IdeaMark، IdeaUse. بدونِ نوشتن."""
+    from apps.ideabank.models import IdeaMark, IdeaUse, StoreIdea
+
+    if need <= 0:
+        return []
+    marks = {m.key: m for m in IdeaMark.objects.filter(store=ctx.store)}
+    used = set(IdeaUse.objects.filter(store=ctx.store).values_list("key", flat=True))
+    rows = [r for r in StoreIdea.objects.filter(store=ctx.store).order_by("-id")
+            if str(r.pk) not in exclude and r.key not in used and not getattr(marks.get(r.key), "hidden", False) and not slots_mod.has_open(_idea_text(r))]
+    rows.sort(key=lambda r: (not getattr(marks.get(r.key), "favorite", False),))           # پایدار: ستاره‌دار جلو، بقیه همان «تازه‌تر اول»
+    return rows[:need]
+
+
+def _store_idea_ids(ctx: Ctx) -> set[str]:
+    """شناسهٔ همهٔ ایده‌هایی که به کارهای برنامه‌های همین فروشگاه (همهٔ دورها) وصل‌اند. خروجی: set[str]. مدل‌ها ⇐ خواندن: MarketingPlan."""
+    from .models import MarketingPlan
+
+    out: set[str] = set()
+    for plan in MarketingPlan.objects.filter(store=ctx.store):
+        out |= refs.linked_ids(plan, "idea")
+    return out
+
+
 @producer("ideas")
 def p_ideas(ctx: Ctx, item: PlanItem):
     """تولیدکنندهٔ «ایده‌ها»: ایده‌های بانکِ ایده را برای فروشگاه می‌سازد.
 
     ورودی: ctx, item.
     مدل‌ها ⇒ نوشتن: StoreIdea (از راهِ generator).
-    بانکِ پر (``IdeaPoolExhausted``) خطا نیست: اول یک بار بی‌موضوع (با نامِ محصول‌های فروشگاه) و با چرخشِ دیگر امتحان می‌شود؛ باز هم ایده‌ای نماند ⇒
-    ``NeedsYou`` با پیامِ فارسیِ ``IDEAS_FULL_FA`` و امضای بانک در ``meta['pool_sig']`` (``runner._needs_rerun`` با عوض‌شدنِ آن دوباره امتحان می‌کند).
-    خطا: NeedsYou. فراخوانی می‌کند: producer, _alive, ideas_signature.
+    بانکِ پر (``IdeaPoolExhausted``) خطا نیست: اول یک بار بی‌موضوع (با نامِ محصول‌های فروشگاه) و با چرخشِ دیگر امتحان می‌شود؛ (۱۲/۱۳) بعد کار با ایده‌های
+    استفاده‌نشدهٔ خودِ بانک (``bank_topup``) تا دست‌کم ``MIN_IDEAS`` (یا ``count``) پر می‌شود — کارِ آماده با یک ایدهٔ تنها نمی‌ماند؛ ایده‌ای که در دورِ دیگری
+    وصل شده دوباره نمی‌آید. هیچ ایده‌ای نماند ⇒ ``NeedsYou`` با پیامِ فارسیِ ``IDEAS_FULL_FA`` و امضای بانک در ``meta['pool_sig']`` (``runner._needs_rerun``
+    با عوض‌شدنِ آن دوباره امتحان می‌کند).
+    خطا: NeedsYou. فراخوانی می‌کند: producer, _alive, ideas_signature, bank_topup.
     """
     from apps.ideabank import fill, generator
     from apps.ideabank.models import StoreIdea
 
-    if _alive(item, "idea"):
+    count = 8 if item.key.endswith(".bank") else 6
+    alive = _alive(item, "idea")
+    if len(alive) >= min(count, MIN_IDEAS):
         return
     ok_ai, _why = plan_ai.available(ctx.store)
-    count = 8 if item.key.endswith(".bank") else 6
     # موضوع = محصولِ اصلی؛ واقعیت‌ها = جملهٔ معرفیِ خودِ فروشگاه (ایده‌ها فقط از همین‌ها می‌آیند، نه از نامِ بسته‌ها و قیمت‌ها)
     facts = [x for x in (ctx.f.get("one_liner"), ctx.f.get("tagline")) if x]
-    variation = 0 if item.key.endswith(".bank") else 1
+    variation = (0 if item.key.endswith(".bank") else 1) + drafts.CYCLE_SHIFT * (ctx.cycle - 1)
     subjects = ctx.f.get("subjects") or []
     full = {"n": 0}
 
@@ -465,38 +558,50 @@ def p_ideas(ctx: Ctx, item: PlanItem):
             full["n"] += 1
             return None
 
-    if len(subjects) >= 3:
-        # فروشگاهِ چندخطی: ایده‌ها بینِ خط‌های محصول تقسیم می‌شود (۱۲/۰۵: همه روی «رایزر پلیمری» می‌چرخید)؛ هر خط ۱ تا ۲ ایده، ترتیبِ خط‌ها با variation می‌چرخد
-        pool = subjects[variation * 2:] + subjects[:variation * 2]
-        picks = pool[:max(3, min(4, count // 2))]
-        per = max(1, -(-count // len(picks)))
-        results = [r for r in (gen(s["name"], per, variation + i) for i, s in enumerate(picks)) if r is not None]
-    else:
-        results = [r for r in (gen(ctx.f.get("flagship", ""), count, variation),) if r is not None]
-    if not any(r["ideas"] for r in results) and full["n"]:
-        # موضوعِ خودِ فروشگاه تمام شده؛ یک بار بی‌موضوع (ایده برای هر یک از محصول‌های خودِ فروشگاه) با چرخشِ دیگر
-        extra = gen("", count, variation + 3)
-        if extra is not None:
-            results.append(extra)
+    results: list[dict] = []
+    if not alive:
+        if len(subjects) >= 3:
+            # فروشگاهِ چندخطی: ایده‌ها بینِ خط‌های محصول تقسیم می‌شود (۱۲/۰۵: همه روی «رایزر پلیمری» می‌چرخید)؛ هر خط ۱ تا ۲ ایده، ترتیبِ خط‌ها با variation می‌چرخد
+            k = (variation * 2) % len(subjects)
+            pool = subjects[k:] + subjects[:k]
+            picks = pool[:max(3, min(4, count // 2))]
+            per = max(1, -(-count // len(picks)))
+            results = [r for r in (gen(s["name"], per, variation + i) for i, s in enumerate(picks)) if r is not None]
+        else:
+            results = [r for r in (gen(ctx.f.get("flagship", ""), count, variation),) if r is not None]
+        if not any(r["ideas"] for r in results) and full["n"]:
+            # موضوعِ خودِ فروشگاه تمام شده؛ یک بار بی‌موضوع (ایده برای هر یک از محصول‌های خودِ فروشگاه) با چرخشِ دیگر
+            extra = gen("", count, variation + 3)
+            if extra is not None:
+                results.append(extra)
     ideas = [i for r in results for i in r["ideas"]]
-    if not ideas and full["n"]:
+    # ایده‌ای که جای‌گیرِ فقط-مالک دارد («[پیشنهادِ واقعیِ شما]») در بانکِ ایده می‌ماند ولی در کارِ آمادهٔ برنامه نمی‌آید؛ این کار بدونِ دخالتِ مالک آماده است (۱۲/۰۷)
+    usable = [i for i in ideas if not slots_mod.has_open(" ".join(str((i.get("filled") or i).get(k) or "") for k in ("title", "logline", "hook", "shoot", "cta")))]
+    keys = [i.get("key") for i in usable if i.get("key")]
+    fresh_rows = list(StoreIdea.objects.filter(store=ctx.store, key__in=keys))
+    for row in fresh_rows:
+        refs.add(item, refs.make("idea", row.pk, (row.data or {}).get("title", row.key), ctx.url("ideas")))
+    have = len(refs.of_type(item, "idea"))
+    topped = bank_topup(ctx, count - have, _store_idea_ids(ctx)) if have < count else []
+    for row in topped:
+        refs.add(item, refs.make("idea", row.pk, (row.data or {}).get("title", row.key), ctx.url("ideas")))
+    rows = {r.pk: r for r in StoreIdea.objects.filter(pk__in=[int(x["id"]) for x in refs.of_type(item, "idea") if str(x.get("id", "")).isdigit()])}
+    if not rows and full["n"]:
         item.ai_wait = False
         item.meta = {**(item.meta or {}), "pool_sig": ideas_signature(ctx.store)}
         raise NeedsYou(IDEAS_FULL_FA)
     meta = dict(item.meta or {})
     meta.pop("pool_sig", None)
     item.meta = meta
-    res = {"ideas": ideas, "via": "formula" if all(r["via"] == "formula" for r in results) else "ai",
-           "message": next((r["message"] for r in results if r.get("message")), "")}
-    # ایده‌ای که جای‌گیرِ فقط-مالک دارد («[پیشنهادِ واقعیِ شما]») در بانکِ ایده می‌ماند ولی در کارِ آمادهٔ برنامه نمی‌آید؛ این کار بدونِ دخالتِ مالک آماده است (۱۲/۰۷)
-    usable = [i for i in res["ideas"] if not slots_mod.has_open(" ".join(str((i.get("filled") or i).get(k) or "") for k in ("title", "logline", "hook", "shoot", "cta")))]
-    keys = [i.get("key") for i in usable if i.get("key")]
-    for row in StoreIdea.objects.filter(store=ctx.store, key__in=keys):
-        refs.add(item, refs.make("idea", row.pk, (row.data or {}).get("title", row.key), ctx.url("ideas")))
-    item.draft = "\n".join(f"• {(i.get('filled') or i).get('title', i.get('title', ''))}" for i in usable)
-    item.ai_wait = res["via"] == "formula"
-    item.message = res["message"][:280]
-    if not keys:
+    res_msg = next((r["message"] for r in results if r.get("message")), "")
+    item.draft = "\n".join(f"• {((rows[int(x['id'])].data or {}).get('title') or x.get('label') or '')}" for x in refs.of_type(item, "idea")
+                           if str(x.get("id", "")).isdigit() and int(x["id"]) in rows)
+    item.ai_wait = bool(results) and all(r["via"] == "formula" for r in results)
+    item.message = res_msg[:280]
+    if topped:
+        item.message = (f"{fa_digits(str(len(fresh_rows)))} ایدهٔ تازه + {fa_digits(str(len(topped)))} ایدهٔ استفاده‌نشده از بانکِ ایده؛ "
+                        "ستاره بزنید یا «از این ایده شروع کن» را بزنید.")[:280]
+    elif not keys and not alive:
         item.message = "ایده‌های تازه‌ای نماند (همه از قبل در بانکِ ایده هست)؛ بانکِ ایده را ببینید."
 
 
@@ -1204,19 +1309,39 @@ def _cancel_char_job(row) -> None:
     row.save(update_fields=["state", "message", "updated_at"])
 
 
+#: نامِ فارسیِ ژست‌های شخصیت برای برچسبِ پیوند (پیش‌تر «(stand)» لاتین وسطِ متنِ فارسی دیده می‌شد؛ ۱۲/۱۳)
+POSE_FA = {"stand": "ایستاده", "wave": "دست‌تکان‌دادن", "think": "در فکر", "cheer": "شادی", "point": "اشاره", "sit": "نشسته", "walk": "در حالِ راه رفتن"}
+
+
+#: کارِ ناموفقِ ساختِ تصویرِ شخصیت حداکثر چند بار با کارِ تازه جایگزین شود (بعد «ناموفق» با پیامِ فارسی می‌ماند تا مالک ببیند؛ صفِ GPU بی‌پایان پر نشود)
+MAX_CHAR_RETRIES = 3
+
+
+def char_job_label(pose: str) -> str:
+    """برچسبِ فارسیِ پیوندِ «تصویرِ هوش مصنوعیِ شخصیت» با نامِ فارسیِ ژست. ورودی: pose (کلیدِ لاتینِ ژست)؛ خروجی: str (ژستِ ناشناخته ⇒ بی‌پرانتز)."""
+    fa = POSE_FA.get(str(pose or "").strip().lower(), "")
+    return f"تصویرِ هوش مصنوعیِ شخصیت ({fa})" if fa else "تصویرِ هوش مصنوعیِ شخصیت"
+
+
 @producer("character")
 def p_character(ctx: Ctx, item: PlanItem):
     """تولیدکنندهٔ «شخصیتِ برند»: کارِ ساختِ شخصیت را می‌سازد/پی می‌گیرد.
 
     ورودی: ctx, item.
     مدل‌ها ⇐ خواندن: CharacterAIJob، BrandCharacter.
-    خطا: NodeNotReady.
-    فراخوانی می‌کند: producer, _drop_dead, _alive, _cancel_char_job.
+    خطا: NodeNotReady. (۱۲/۱۳) کارِ ساختِ تصویرِ «ناموفق» کنار می‌رود و همان ژست دوباره در صفِ ماندگار ساخته می‌شود؛ برچسب با نامِ فارسیِ ژست.
+    فراخوانی می‌کند: producer, _drop_dead, _alive, _cancel_char_job, char_job_label.
     """
     from apps.brandchar import ai_render, services as S
     from apps.brandchar.models import BrandCharacter, CharacterAIJob
 
     _drop_dead(item, "character_job")
+    retried = int((item.meta or {}).get("char_retries") or 0)
+    for r in refs.of_type(item, "character_job"):   # کارِ ناموفق (مثلاً «سرورِ پردازش در دسترس نبود») کنار می‌رود تا کارِ تازهٔ همان ژست در صفِ ماندگار بنشیند (۱۲/۱۳)
+        if refs.state_of(r)[0] == refs.FAILED and retried < MAX_CHAR_RETRIES:
+            refs.remove(item, "character_job", r["id"])
+            retried += 1
+            item.meta = {**(item.meta or {}), "char_retries": retried}
     char = S.primary(ctx.store) or BrandCharacter.objects.filter(store=ctx.store).order_by("id").first()
     if char is None:                                  # نقش از حوزهٔ کارِ فروشگاه (نه همیشه «مربیِ ورزش»): suggest_role
         char = S.create(ctx.store, ctx.owner, role=S.suggest_role(ctx.store))
@@ -1248,7 +1373,7 @@ def p_character(ctx: Ctx, item: PlanItem):
                 job = ai_render.start(char, ctx.owner, mode="illustrated", pose=pose, expression="happy")
             except ai_render.AIRenderError as exc:
                 raise NodeNotReady(str(exc)) from exc
-        refs.add(item, refs.make("character_job", job.pk, f"تصویرِ هوش مصنوعیِ شخصیت ({job.pose or pose})", ctx.url("brandchar_gallery")))
+        refs.add(item, refs.make("character_job", job.pk, char_job_label(job.pose or pose), ctx.url("brandchar_gallery")))
     item.draft = item.draft or "تصویرهای FLUX از شخصیتِ برند (ژست‌های مختلف)؛ در «شخصیتِ برند ⇐ گالری» دیده و در موشن و تامنیل استفاده می‌شود."
     item.message = "کارِ ساختِ تصویر در صفِ ماندگارِ سرورِ پردازش است."
 
@@ -1507,6 +1632,62 @@ def _slot_state(item: PlanItem) -> None:
         item.message = str(item.meta["needs_you"])[:290]
 
 
+_FRESH_CONTENT = ("post", "carousel", "story", "reel")
+
+
+def freshen_item(ctx: Ctx, item: PlanItem) -> bool:
+    """در دورِ دوم به بعد، پیش‌نویسی که (پس از حذفِ پیوند و رقم) عیناً همان متنِ یکی از دورهای قبل است تازه می‌شود. ⇒ آیا عوض شد؟
+
+    چرا (۱۲/۱۳): دورِ ۲ِ چغر ۲۱ از ۴۵ پیش‌نویس (از جمله ایمیل و پیامکِ همان فهرست) را کلمه‌به‌کلمه از دورِ ۱ تکرار می‌کرد.
+    ترتیب: محتوا (پست/کاروسل/استوری/ریلز) و ایمیل با چرخش‌های بعدیِ همان زاویه دوباره ساخته می‌شوند (قلاب/پرسش‌وپاسخ/خطِ دیگر، ``drafts``)؛ پیامک با
+    جملهٔ دیگری از واقعیت‌ها؛ اگر باز هم تکراری بود یا نوعِ کار متنِ قالبی دارد (فهرستِ کار، یادداشتِ ساخت) یک خطِ واقعیِ «این دور» بالای متن می‌آید
+    (``drafts.freshen``: برای کارِ همراه قلابِ همان ریلز/پستِ این دور). کارِ تصمیم‌گرفته، پذیرفته‌شده از کمپین یا دورِ ۱ دست نمی‌خورد.
+    اثر جانبی: ``item.draft`` و متنِ کارِ کمپین/ارسالِ گروهیِ وصل (``runner._apply_text``)؛ ذخیره با فراخواننده."""
+    if ctx.cycle < 2 or item.decision or not (item.draft or "").strip() or (item.meta or {}).get("adopted"):
+        return False
+    prior = ctx.prior_drafts()
+    if drafts.norm_text(item.draft) not in prior:
+        return False
+    old, new = item.draft, None
+    pillar = (item.meta or {}).get("pillar") or ""
+    if pillar and (item.kind in _FRESH_CONTENT or item.kind == "email"):
+        base = _variant(ctx, item)
+        for k in range(1, 6):
+            cand = (drafts.content_draft(item.kind, pillar, ctx.f, variant=base + k) if item.kind in _FRESH_CONTENT
+                    else drafts.email_draft(ctx.f, pillar, base + k))
+            if drafts.norm_text(cand) not in prior:
+                new = cand
+                break
+    elif item.kind == "sms":
+        for k in range(0, 4):
+            cand = drafts.sms_text({**ctx.f, "cycle": ctx.cycle + k}, pillar or "offer")
+            if drafts.norm_text(cand) not in prior:
+                new = cand
+                break
+    if new is None or drafts.norm_text(new) in prior:
+        sib = ctx.sibling((item.meta or {}).get("for") or "")
+        companion = drafts.hook_of(sib.draft, sib.title) if sib is not None else ""
+        new = drafts.freshen(item.kind, old, ctx.f, companion=companion)
+        if drafts.norm_text(new) in prior:                    # دورِ ۳ به بعد: خطِ قالبیِ «دورِ n» بی‌رقم همان خطِ دورِ قبل است ⇒ زاویهٔ پرسش‌وپاسخِ این دور
+            new = drafts.freshen("", old, ctx.f)
+    if new == old:
+        return False
+    item.draft = new
+    from . import runner                                      # runner خودش producers را می‌خواند؛ این‌جا دیر بارگذاری می‌شود
+
+    runner._apply_text(item, new, old)
+    return True
+
+
+def _freshen_quietly(ctx: Ctx, item: PlanItem) -> None:
+    """``freshen_item`` برای کاری که با «نیاز به شما»/«منتظرِ سرور» تمام شد ولی پیش‌نویس دارد (۱۲/۱۳). ورودی: ctx، item؛ خروجی: ندارد.
+    هیچ‌وقت استثنا نمی‌دهد (خطا فقط در گزارش)؛ اثر جانبی: همان ``freshen_item``."""
+    try:
+        freshen_item(ctx, item)
+    except Exception:  # noqa: BLE001 — تازه‌سازیِ متن نباید وضعِ کار را خراب کند
+        logger.exception("mktplan: freshen failed for %s", item.key)
+
+
 def run_one(ctx: Ctx, item: PlanItem) -> dict:
     """یک کار را می‌سازد. ⇒ {"ok": bool, "error": str, "waiting": bool}؛ هیچ‌وقت استثنا نمی‌دهد."""
     fn = PRODUCERS.get(item.kind)
@@ -1520,16 +1701,19 @@ def run_one(ctx: Ctx, item: PlanItem) -> dict:
     try:
         fn(ctx, item)
         item.last_error = ""
+        freshen_item(ctx, item)                                 # دورِ ۲ به بعد: متنِ دورِ قبل عیناً تکرار نمی‌شود (۱۲/۱۳)
         _slot_state(item)
         tracking.apply(ctx.plan, item, ctx.f)                  # لینکِ ردیابی‌شدهٔ /go/<شناسه> (UTM)؛ هیچ‌وقت کار را نمی‌شکند
         return {"ok": True, "error": "", "waiting": False}
     except NeedsYou as exc:
         item.meta = {**(item.meta or {}), "needs_you": str(exc)}
         item.message, item.last_error = str(exc)[:290], ""
+        _freshen_quietly(ctx, item)                             # پیش‌نویسِ «نیاز به شما» (مثلاً مشتری‌یابِ بی‌مأموریت) هم در دورِ ۲ تکرار نشود
         return {"ok": True, "error": "", "waiting": False}
     except NodeNotReady as exc:
         item.meta = {**(item.meta or {}), "waiting_node": str(exc)}
         item.message, item.last_error = str(exc)[:290], ""
+        _freshen_quietly(ctx, item)
         return {"ok": True, "error": "", "waiting": True}
     except Exception as exc:  # noqa: BLE001 — خرابیِ یک کار نباید برنامه را متوقف کند
         logger.exception("mktplan: producer %s failed for %s", item.kind, item.key)

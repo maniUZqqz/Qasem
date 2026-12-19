@@ -55,9 +55,8 @@ def shift_plan(plan: MarketingPlan, new_start: dt.date, *, user=None, today: dt.
 
     ورودی: plan، new_start (تاریخِ میلادی)، allow_past (برای ابزارهای نگهداری؛ API هرگز نمی‌دهد). خروجی:
     ``{"from", "to", "delta_days", "items", "kept", "tasks", "message"}``. اجرای دوبارهٔ همان تاریخ بی‌اثر است (``items = 0``).
+    هر کار با ``retime_item`` جابه‌جا می‌شود (۱۲/۱۳: همان تابع برای ``pace.catch_up``).
     """
-    from apps.campaigns.tasks_board import CampaignTask
-
     if not allow_past:
         validate_start(new_start, today=today)
     old_start = plan.start_date
@@ -78,27 +77,37 @@ def shift_plan(plan: MarketingPlan, new_start: dt.date, *, user=None, today: dt.
         if item.decision == "done":                       # منتشر شده؛ تاریخش تاریخچه است
             rep["kept"] += 1
             continue
-        date = clock.day_date(new_start, item.day)
-        when = _new_when(item, date)
-        meta = {**(item.meta or {}), "date": date.isoformat()}
-        meta.pop("retime", None)
-        item.meta, item.scheduled_for = meta, when
-        if item.draft:
-            item.draft = _retime_text(item.draft, when)
-        item.save(update_fields=["meta", "scheduled_for", "draft", "updated_at"])
-        for r in refs.of_type(item, "campaign_task"):
-            task = CampaignTask.objects.filter(pk=r["id"]).first()
-            if task is None or task.state in (CampaignTask.State.DONE, CampaignTask.State.DROPPED):
-                continue
-            detail = _retime_text(task.detail, when)
-            if task.due_at != when or detail != task.detail:
-                task.due_at, task.detail = when, detail
-                task.save(update_fields=["due_at", "detail", "updated_at"])
-                rep["tasks"] += 1
+        rep["tasks"] += retime_item(item, clock.day_date(new_start, item.day))
         rep["items"] += 1
     rep["message"] = (f"تقویمِ برنامه از {clock.jalali(old_start)} به {clock.jalali(new_start)} رفت؛ {fatext.fa_digits(str(rep['items']))} کار جابه‌جا شد"
                       + (f"، {fatext.fa_digits(str(rep['kept']))} کارِ منتشرشده سرِ جایش ماند" if rep["kept"] else "") + "؛ محتوا و ساخته‌ها دست‌نخورده است.")
     return rep
+
+
+def retime_item(item: PlanItem, date: dt.date) -> int:
+    """یک کار را به روزِ ``date`` می‌برد (همان ساعتِ پیشنهادی): ``meta.date``، ``scheduled_for``، خطِ «موعدِ پیشنهادیِ انتشار» در متن، و موعد/متنِ کارِ کمپینِ
+    وصل‌شدهٔ هنوز‌باز. ⇒ شمارِ کارهای کمپینِ عوض‌شده. ورودی: item، date. اثر جانبی: ذخیرهٔ کار و کارِ کمپین.
+    فراخوانی‌شده از: ``shift_plan`` (همهٔ کارهای منتشرنشده) و ``pace.catch_up`` (۱۲/۱۳: کارِ تاریخ‌گذشته‌ای که تقویمِ برنامه پیش‌تر جلو رفته بود)."""
+    from apps.campaigns.tasks_board import CampaignTask
+
+    when = _new_when(item, date)
+    meta = {**(item.meta or {}), "date": date.isoformat()}
+    meta.pop("retime", None)
+    item.meta, item.scheduled_for = meta, when
+    if item.draft:
+        item.draft = _retime_text(item.draft, when)
+    item.save(update_fields=["meta", "scheduled_for", "draft", "updated_at"])
+    n = 0
+    for r in refs.of_type(item, "campaign_task"):
+        task = CampaignTask.objects.filter(pk=r["id"]).first()
+        if task is None or task.state in (CampaignTask.State.DONE, CampaignTask.State.DROPPED):
+            continue
+        detail = _retime_text(task.detail, when)
+        if task.due_at != when or detail != task.detail:
+            task.due_at, task.detail = when, detail
+            task.save(update_fields=["due_at", "detail", "updated_at"])
+            n += 1
+    return n
 
 
 def suggested_next_start(plan: MarketingPlan, today: dt.date | None = None) -> dt.date:

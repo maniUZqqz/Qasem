@@ -346,18 +346,23 @@ function ItemCard({
 }
 
 /**
- * کامپوننت React «Counters»: counters.
+ * کامپوننت React «Counters»: کارت‌های آمارِ برنامه.
  * ورودی‌ها (props): plan.
  * زیرکامپوننت‌ها: Stat.
- * خروجی: JSX.
+ * خروجی: JSX. (۱۲/۱۳) «در حالِ ساخت» و «برنامه‌ریزی شد» هم وقتی صفر نیستند کارت می‌گیرند تا جمعِ کارت‌های وضعیت همان «کار در برنامه» باشد
+ * (پیش‌تر ۳۱ + ۶ + ۵ ≠ ۴۵ بود چون ۳ کارِ در حالِ ساخت هیچ‌جا شمرده نمی‌شد).
  */
 function Counters({ plan }: { plan: Plan }) {
   const c = plan.counts;
+  const running = c.running ?? c.by_status.RUNNING ?? 0;
+  const planned = c.planned ?? c.by_status.PLANNED ?? 0;
   return (
     <div className="mp-stats">
       <Stat value={fa(c.total)} label="کار در برنامه" />
       <Stat value={fa(c.ready)} label="پیش‌نویس یا آماده برای تأیید" tone="ok" />
       <Stat value={fa(c.waiting_node)} label="منتظرِ سرورِ پردازش" tone={c.waiting_node ? "warn" : undefined} />
+      {running > 0 && <Stat value={fa(running)} label="در حالِ ساخت" />}
+      {planned > 0 && <Stat value={fa(planned)} label="هنوز ساخته نشده" />}
       <Stat value={fa(c.needs_you)} label="نیازمندِ شما" tone={c.needs_you ? "warn" : undefined} />
       <Stat value={fa(c.decided)} label="تصمیم گرفته‌اید" />
       {c.failed > 0 && <Stat value={fa(c.failed)} label="ناموفق" tone="bad" />}
@@ -707,7 +712,13 @@ export default function MarketingPlanPage() {
                 {plan.ai.why || "پیش‌نویس‌ها قاعده‌محورند."} با برگشتنِ سرورِ پردازش (اول لوکال، بعد متیس) خودکار با لحنِ شخصیتِ برند بازنویسی می‌شوند.
               </Alert>
             )}
-            {plan.ai.backoff && plan.ai.backoff.until && (
+            {/* (۱۲/۱۳) عقب‌نشینیِ کهنه (دلیلش «سرورِ پردازش خاموش» بود و سرور حالا روشن است): تاریخِ «تا …» نمی‌آید؛ فقط دلیلِ تازهٔ سرور */}
+            {plan.ai.backoff && plan.ai.backoff.until && plan.ai.backoff.stale && (
+              <Alert tone="info" title="بازنویسیِ هوشمند به‌زودی دوباره امتحان می‌شود">
+                {plan.ai.backoff.why}
+              </Alert>
+            )}
+            {plan.ai.backoff && plan.ai.backoff.until && !plan.ai.backoff.stale && (
               <Alert tone="info" title="بازنویسیِ هوشمند موقتاً کنار گذاشته شد">
                 بعد از {fa(plan.ai.backoff.fails ?? 1)} ناکامیِ پیاپی تا {faDateTime(plan.ai.backoff.until)} دوباره تلاش نمی‌شود (برای این‌که سرور بیهوده شلوغ نشود).
                 {plan.ai.backoff.why ? ` دلیل: ${plan.ai.backoff.why}` : ""}

@@ -235,12 +235,12 @@ def start_next_cycle(store, user=None, *, start: dt.date | None = None, key: str
     f = facts_mod.store_facts(store)
     brand = f.get("brand") or f["name"] or "فروشگاه"
     old.key = f"{key}-{n}"[:40]
-    old.name = f"{old.name} — دورِ {n} (بایگانی‌شده)"[:200]
+    old.name = f"{old.name} — دورِ {clock.fa_digits(str(n))} (بایگانی‌شده)"[:200]          # رقمِ فارسی در نامِ برنامه (۱۲/۱۳: «دورِ 2» لاتین بود)
     old.autorun = False
     old.summary = {**(old.summary or {}), "archived": True, "cycle": n, "archived_at": clock.today_tehran().isoformat()}
     old.save()
     plan, info = ensure_plan(store, user, start=next_start, key=key)
-    plan.name = f"برنامهٔ بازاریابیِ {brand} — دورِ {n + 1}"[:200]
+    plan.name = f"برنامهٔ بازاریابیِ {brand} — دورِ {clock.fa_digits(str(n + 1))}"[:200]
     plan.summary = {**(plan.summary or {}), "cycle": n + 1,
                     "previous_cycle": {"plan_id": old.pk, "key": old.key, "start": old.start_date.isoformat(), "adopted": adopted}}
     plan.save()

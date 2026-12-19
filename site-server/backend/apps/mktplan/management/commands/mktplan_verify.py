@@ -16,6 +16,10 @@
 9. ``brand_texts`` — (۱۲/۰۶) نامِ لاتینِ برند وسطِ متنِ فارسیِ جاهای دیگر هم نیست: ارسالِ گروهیِ پیش‌نویس، پاسخِ آماده، کارتِ کمپین، توضیحِ محصول‌ها، دانشِ برند، ایده‌ها
    (``stores.brand_sync`` با ``dry_run``).
 10. ``caption_stale`` — (۱۲/۰۶) کپشنِ خط‌های محصول به قالبِ قدیمیِ «از طریقِ استعلام — https://…» برنگشته (پولیشِ بی‌تغییرِ «انجام‌شده»).
+11. ``overlap`` — (۱۲/۱۳) دو برنامهٔ بایگانی‌نشدهٔ یک فروشگاه روی یک روزها نیفتاده‌اند (``pace.overlaps``؛ تیک خودش پشتِ سرِ هم می‌چیند).
+12. ``refs_text`` — (۱۲/۱۳) یادداشتِ پیوندها متنِ خامِ انگلیسیِ خطا ندارد (``errors.is_technical``)، برچسبِ پیوند نامِ لاتینِ برند را وسطِ متنِ فارسی ندارد،
+    و نامِ برنامه رقمِ لاتین ندارد («دورِ 2»).
+13. ``cycle_repeats`` — (۱۲/۱۳) در دورِ دوم به بعد هیچ پیش‌نویسِ بی‌تصمیمی (پس از حذفِ لینک و رقم) عیناً متنِ یکی از دورهای قبل نیست.
 
 هشدارِ بدونِ FAIL: نشانیِ لینک‌های ردیابی آی‌پی/http است (``tracking.base_problem``).
 
@@ -29,7 +33,7 @@ import re
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.common import fatext
-from apps.mktplan import clock, lines as lines_mod, repair as repair_mod, slots, tracking
+from apps.mktplan import clock, drafts, errors, lines as lines_mod, pace, producers, repair as repair_mod, slots, tracking
 from apps.mktplan.models import MarketingPlan, PlanItem
 from apps.stores import brand_sync
 from apps.stores.models import Store
@@ -52,7 +56,8 @@ def verify_store(store) -> dict:
     fa = brand_mod.display_name(store)
     check_brand = bool(latin) and brand_mod.is_latin_name(latin) and fa and fa != latin
     today = clock.today_tehran()
-    res = {k: {"ok": True, "bad": [], "n": 0} for k in ("placeholders", "brand", "numbers", "dates", "links", "text_hygiene", "duplicates", "digits", "brand_texts", "caption_stale")}
+    res = {k: {"ok": True, "bad": [], "n": 0} for k in ("placeholders", "brand", "numbers", "dates", "links", "text_hygiene", "duplicates", "digits", "brand_texts", "caption_stale",
+                                                       "overlap", "refs_text", "cycle_repeats")}
 
     def fail(name: str, msg: str) -> None:
         """یک شاهدِ شکست ثبت می‌کند."""
@@ -60,9 +65,27 @@ def verify_store(store) -> dict:
         if len(res[name]["bad"]) < 12:
             res[name]["bad"].append(msg)
 
+    res["overlap"]["n"] = 1
+    for a, b, days in pace.overlaps(store.pk):
+        fail("overlap", f"«{a.key}» ({a.start_date}) و «{b.key}» ({b.start_date}) روی {days} روز هم‌زمان‌اند")
     for plan in MarketingPlan.objects.filter(store=store):
         if (plan.summary or {}).get("archived"):                      # دورِ بایگانی‌شده (``planner.start_next_cycle``) تاریخچه است؛ موعدِ گذشته‌اش عیب نیست
             continue
+        res["refs_text"]["n"] += 1
+        if re.search(r"[0-9]", plan.name or ""):
+            fail("refs_text", f"نامِ برنامهٔ «{plan.key}» رقمِ لاتین دارد: {plan.name}")
+        prior = producers.prior_cycle_drafts(plan) if producers.plan_cycle(plan) >= 2 else set()
+        for it in plan.items.all():
+            for r in it.refs or []:
+                if errors.is_technical(r.get("note") or ""):
+                    fail("refs_text", f"{plan.key}/{it.key}: یادداشتِ پیوندِ {r.get('type')}#{r.get('id')} متنِ خامِ فنی است")
+                if check_brand:
+                    for frag in _persian_sentence_has_latin_brand(str(r.get("label") or ""), latin):
+                        fail("refs_text", f"{plan.key}/{it.key}: برچسبِ پیوند «…{frag.strip()}…»")
+            if prior and not it.decision and (it.draft or "").strip():
+                res["cycle_repeats"]["n"] += 1
+                if drafts.norm_text(it.draft) in prior:
+                    fail("cycle_repeats", f"{plan.key}/{it.key}: همان متنِ دورِ قبل است")
         for it in plan.items.all():
             if it.decision in ("done", "skipped"):
                 continue
@@ -140,7 +163,7 @@ class Command(BaseCommand):
         parser.add_argument("--json", action="store_true", help="خروجیِ JSON")
 
     def handle(self, *args, **o):
-        """هر فروشگاه را می‌سنجد و گزارش می‌دهد؛ هر FAIL ⇒ کدِ خروجِ ۱ (CommandError).
+        """هر فروشگاه را می‌سنجد و گزارش می‌دهد؛ هر FAIL ⇒ کدِ خروجِ ۱ (CommandError). (۱۲/۱۳) بررسی‌های تازه: ``overlap``، ``refs_text``، ``cycle_repeats``.
 
         ورودی: --stores، --json. مدل‌ها ⇐ فقط خواندن: Store، MarketingPlan، PlanItem، CampaignLink."""
         ids = [int(x) for x in o["stores"].split(",") if x.strip().isdigit()]

@@ -392,11 +392,16 @@ def scene_public(doc: DesignDoc, *, mode: str | None = None) -> dict:
     return out
 
 
+#: نسخهٔ موتورِ رندر در نامِ فایلِ کشِ پیش‌نمایش (۱۲/۱۳: جداسازیِ رقمِ فارسی و جهتِ خانه‌های جدول). هر بار که خروجیِ رندر برای همان سند عوض می‌شود
+#: این را بالا ببرید تا کشِ قدیمی (که با ``rev``ِ سند کلید خورده و با استقرارِ کد عوض نمی‌شود) کنار برود؛ پاک‌کردنِ کشِ کهنه با ``_prune_cache``.
+RENDER_REV = "b4"
+
+
 def preview_bytes(doc: DesignDoc, page_id: str, width: int = 900, mode: str | None = None) -> bytes:
     """پیش‌نمایشِ PNG یک صفحه را با عرضِ مشخص می‌سازد؛ خطا ⇒ DesignError.
 
     ورودی: doc, page_id, width=900, mode=None؛ خروجی: bytes.
-    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه.
+    اثر جانبی: نوشتن/تغییرِ فایل یا پوشه (کش با کلیدِ rev سند + ``RENDER_REV``).
     خطا: DesignError.
     فراخوانی می‌کند: bundle_for, _prune_cache.
     فراخوانی‌شده از: فایل‌های دیگر: design_studio/views.py.
@@ -405,7 +410,7 @@ def preview_bytes(doc: DesignDoc, page_id: str, width: int = 900, mode: str | No
     d = exports.data_root() / f"s{doc.store_id}" / f"d{doc.pk}" / "cache"
     d.mkdir(parents=True, exist_ok=True)
     safe = re.sub(r"[^A-Za-z0-9_-]", "_", page_id)
-    f = d / f"r{doc.rev}-{safe}-{width}-{mode or 'x'}.png"
+    f = d / f"r{doc.rev}-{RENDER_REV}-{safe}-{width}-{mode or 'x'}.png"          # نسخهٔ رندر در نام: PNGِ ساخته‌شده با رندرِ قدیمی دوباره دیده نمی‌شود
     if f.is_file():
         return f.read_bytes()
     b = bundle_for(doc, with_checks=False, mode=mode)

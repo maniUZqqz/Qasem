@@ -20,7 +20,7 @@ from django.utils import timezone
 from apps.common import fatext
 
 from . import ai as plan_ai
-from . import clock, drafts, facts as facts_mod, kinds, producers, refs, shift as shift_mod, slots as slots_mod, tracking
+from . import clock, drafts, errors, facts as facts_mod, kinds, pace, producers, refs, shift as shift_mod, slots as slots_mod, tracking
 from .models import MarketingPlan, PlanItem
 
 logger = logging.getLogger(__name__)
@@ -103,22 +103,45 @@ def _refresh_ref(ref: dict) -> None:
         logger.warning("mktplan: refresh of %s failed: %s", ref, exc)
 
 
-def derive(item: PlanItem, *, refresh: bool = False) -> tuple[str, str]:
-    """وضعیتِ زندهٔ یک کار از روی پیوندهایش. ⇒ (وضعیت، پیامِ کوتاه). پیوندها را هم با وضعیتِ تازه به‌روز می‌کند."""
+def brand_names(store) -> tuple[str, str]:
+    """(نامِ لاتین، نامِ فارسیِ نمایشی)ِ برندِ فروشگاه برای برچسبِ پیوندها؛ خطا ⇒ ('', ''). ورودی: store؛ خروجی: tuple[str, str]."""
+    try:
+        from apps.stores import brand as brand_mod
+
+        return str(store.name or "").strip(), brand_mod.display_name(store)
+    except Exception:  # noqa: BLE001 — فقط نمایش است
+        return "", ""
+
+
+def derive(item: PlanItem, *, refresh: bool = False, names: tuple[str, str] | None = None) -> tuple[str, str]:
+    """وضعیتِ زندهٔ یک کار از روی پیوندهایش. ⇒ (وضعیت، پیامِ کوتاه). پیوندها را هم با وضعیتِ تازه به‌روز می‌کند.
+
+    (۱۲/۱۳) یادداشتِ هر پیوند فارسی است (``refs.public_note``؛ متنِ خامِ انگلیسی فقط یک بار در لاگ)؛ برچسبِ پیوند از عنوانِ امروزِ همان ردیف و با نامِ
+    فارسیِ برند (``refs.live_label``؛ ``names`` = (لاتین، فارسی)، نبود ⇒ از فروشگاهِ برنامه)؛ پیوندِ ناموفقی که پیوندِ «آماده»ٔ هم‌نوعی جایش را نگرفته کار را
+    «ناموفق» نشان می‌دهد، نه «آماده برای تأیید» (کارتِ «شخصیتِ برند» با کارِ تصویرِ ناموفق «آماده» دیده می‌شد)."""
     meta = item.meta or {}
+    if names is None:
+        names = brand_names(item.plan.store) if item.plan_id else ("", "")
     rows = []
     new_refs = []
     for r in item.refs or []:
         if refresh:
             _refresh_ref(r)
-        st, note = refs.state_of(r)
-        new_refs.append({**r, "state": st, "note": note})
+        st, raw = refs.state_of(r)
+        note = refs.public_note(raw)
+        if note != raw and r.get("note") != note:                  # متنِ خامِ فنی فقط در لاگِ سرور (یک بار، وقتی یادداشت عوض می‌شود)
+            logger.warning("mktplan: %s %s#%s %s: %s", item.key, r.get("type"), r.get("id"), st, str(raw)[:300])
+        new_refs.append({**r, "state": st, "note": note, "label": refs.live_label(r, *names)})
         rows.append((st, note, r))
     item.refs = new_refs
     live = [x for x in rows if x[0] != refs.MISSING]
     pick = lambda *states: next((x for x in live if x[0] in states), None)  # noqa: E731
     waiting, running = pick(refs.WAITING), pick(refs.RUNNING)
-    failed, ready = pick(refs.FAILED), pick(refs.READY, refs.DONE)
+    ready = pick(refs.READY, refs.DONE)
+    ready_types = {x[2].get("type") for x in live if x[0] in (refs.READY, refs.DONE)}
+    failed = next((x for x in live if x[0] == refs.FAILED and x[2].get("type") not in ready_types), None) or pick(refs.FAILED)
+    if failed is not None and failed[2].get("type") not in ready_types and ready is not None:
+        ready = None                                                # بخشی از کار (مثلاً تصویرِ هوش مصنوعی) ناموفق است و جایگزینِ آماده ندارد ⇒ کار آماده نیست
     has_draft = bool(pick(refs.DRAFT)) or bool(item.draft)
     needs_you = meta.get("needs_you")
     if waiting:
@@ -163,15 +186,15 @@ def _identity_gate(item: PlanItem, status: str, msg: str) -> tuple[str, str]:
     return status, msg
 
 
-def sync_item(item: PlanItem, *, refresh: bool = False) -> bool:
+def sync_item(item: PlanItem, *, refresh: bool = False, names: tuple[str, str] | None = None) -> bool:
     """همگام‌سازیِ «item»
 
-    ورودی: item, refresh=False؛ خروجی: bool.
+    ورودی: item, refresh=False، names (نامِ لاتین/فارسیِ برند؛ ``derive``)؛ خروجی: bool.
     اثر جانبی: نوشتن در دیتابیس.
     فراخوانی می‌کند: derive.
     فراخوانی‌شده از: همین فایل: sync_plan؛ فایل‌های دیگر: mktplan/views.py؛ آزمون‌ها.
     """
-    status, msg = derive(item, refresh=refresh)
+    status, msg = derive(item, refresh=refresh, names=names)
     status, msg = _identity_gate(item, status, msg)
     changed = status != item.status or (msg and msg != item.message and status in (S.WAITING_NODE, S.RUNNING, S.FAILED, S.NEEDS_YOU, S.READY))
     if status in (S.WAITING_NODE, S.RUNNING, S.FAILED, S.NEEDS_YOU, S.READY) and msg:
@@ -190,8 +213,9 @@ def sync_plan(plan: MarketingPlan, *, refresh: bool = False) -> dict:
     mktplan/management/commands/marketing_plan_run.py؛ آزمون‌ها.
     """
     n = 0
+    names = brand_names(plan.store)
     for item in plan.items.all():
-        if sync_item(item, refresh=refresh):
+        if sync_item(item, refresh=refresh, names=names):
             n += 1
     return {"changed": n}
 
@@ -309,9 +333,10 @@ def counts(plan: MarketingPlan) -> dict:
         if i.decision:
             decided += 1
     total = sum(by.values())
+    # (۱۲/۱۳) «در حالِ ساخت» و «برنامه‌ریزی شد» هم شمرده می‌شوند تا کارت‌های آمار جمعشان همان «کار در برنامه» باشد (۳۱+۶+۵ ≠ ۴۵ بود)
     return {"total": total, "by_status": by, "decided": decided,
             "waiting_node": by.get(S.WAITING_NODE, 0), "needs_you": by.get(S.NEEDS_YOU, 0), "failed": by.get(S.FAILED, 0),
-            "ready": by.get(S.READY, 0) + by.get(S.DRAFTED, 0)}
+            "ready": by.get(S.READY, 0) + by.get(S.DRAFTED, 0), "running": by.get(S.RUNNING, 0), "planned": by.get(S.PLANNED, 0)}
 
 
 # ----------------------------------------------------------------------------- پولیش با هوش مصنوعی
@@ -498,6 +523,10 @@ def tick(plan_id: int | None = None, *, ask=None) -> dict:
         plans = plans.filter(pk=plan_id)
     out = {"plans": 0, "rerun": 0, "polished": 0}
     node = node_state()
+    try:                                                                  # (۱۲/۱۳) کارِ منتظرِ تاریخ‌گذشته نمی‌ماند و برنامه‌های یک فروشگاه روی هم نمی‌افتند
+        out["calendar"] = pace.settle_all(store_ids=None if not plan_id else list(plans.values_list("store_id", flat=True)))
+    except Exception:  # noqa: BLE001 — تقویم نباید تیک را بخواباند
+        logger.exception("mktplan: calendar settle failed")
     for plan in plans.select_related("store"):
         out["plans"] += 1
         try:
@@ -511,6 +540,9 @@ def tick(plan_id: int | None = None, *, ask=None) -> dict:
                 res = run_plan(plan, keys=keys)
                 out["rerun"] += res.get("ran", 0)
             todo = [i for i in plan.items.all() if i.ai_wait and not i.decision]
+            if todo and node["online"] and _stale_node_backoff(plan_backoff(plan)) and _waiting(plan_backoff(plan).get("until")):
+                # عقب‌نشینی به‌خاطرِ «سرورِ پردازش خاموش» بود و سرور حالا روشن است ⇒ موعدش همین حالا می‌رسد (۱۲/۱۳)؛ شمارندهٔ شکست می‌ماند تا شکستِ بعدی باز پلکانی عقب برود
+                _set_backoff(plan, {**plan_backoff(plan), "until": _now().isoformat()})
             if todo:
                 out["polish_waiting"] = out.get("polish_waiting", 0) + len(todo)
                 if _waiting(plan_backoff(plan).get("until")):          # عقب‌نشینیِ پلکانیِ برنامه: این تیک به هوش مصنوعی دست نمی‌زند
@@ -572,17 +604,20 @@ def item_public(i: PlanItem) -> dict:
         "tone": meta.get("tone") or None, "tone_source": meta.get("tone_source") or "", "tone_reason": meta.get("tone_reason") or "",
         "identity": meta.get("identity") or None, "identity_ignored": bool(meta.get("identity_ignored")),
         "refs": [{"type": r.get("type"), "id": r.get("id"), "label": r.get("label", ""), "url": r.get("url", ""), "state": r.get("state", ""),
-                  "note": r.get("note", "")} for r in (i.refs or [])],
+                  "note": refs.public_note(r.get("note", ""))} for r in (i.refs or [])],          # یادداشتِ قدیمیِ ذخیره‌شده با متنِ انگلیسی هم فارسی نمایش داده می‌شود (۱۲/۱۳)
     }
 
 
 def plan_overlap(plan: MarketingPlan) -> dict:
     """دو برنامهٔ هم‌زمانِ یک فروشگاه (مثلاً «عمومی» و «خط‌های محصول» روی همان روزها): {other, days، same_day_items، message}؛ بی‌هم‌پوشانی ⇒ {}.
 
-    فقط هشدارِ تقویم است؛ برای رفعش «هم‌آهنگ‌کردن» (``action=merge``) برنامهٔ دوم را بعد از اولی شروع می‌کند."""
+    فقط هشدارِ تقویم است؛ برای رفعش «هم‌آهنگ‌کردن» (``action=merge``) برنامهٔ دوم را بعد از اولی شروع می‌کند. (۱۲/۱۳) تیکِ پس‌زمینه
+    (``pace.settle_all``) خودش برنامه‌ها را پشتِ سرِ هم می‌چیند، پس این هشدار حداکثر تا تیکِ بعد دیده می‌شود؛ دورِ بایگانی‌شده حساب نمی‌شود."""
     others = MarketingPlan.objects.filter(store=plan.store).exclude(pk=plan.pk)
     mine_end = plan.start_date + timedelta(days=max(1, plan.days) - 1)
     for other in others:
+        if pace.is_archived(other) or pace.is_archived(plan):           # دورِ بایگانی‌شده تاریخچه است؛ هم‌پوشانی با آن معنا ندارد (۱۲/۱۳)
+            continue
         o_end = other.start_date + timedelta(days=max(1, other.days) - 1)
         lo, hi = max(plan.start_date, other.start_date), min(mine_end, o_end)
         if lo <= hi:
@@ -592,6 +627,33 @@ def plan_overlap(plan: MarketingPlan) -> dict:
             return {"other": other.key, "other_name": other.name, "days": days, "items": n_mine + n_other,
                     "message": f"برنامهٔ «{other.name}» روی {fatext.fa_digits(str(days))} روز از همین روزها هم‌زمان است ({fatext.fa_digits(str(n_mine + n_other))} کار)؛ برای جلوگیری از تکرار «هم‌آهنگ‌کردن» را بزنید."}
     return {}
+
+
+#: دلیلِ عقب‌نشینی‌ای که «سرورِ پردازش/گره خاموش یا در دسترس نبود» بود (با روشن‌شدنِ سرور کهنه می‌شود): هم واژهٔ سرور/گره و هم واژهٔ خاموشی لازم است
+_NODE_WORDS = ("سرورِ پردازش", "سرور", "گره", "Ollama", "node")
+_OFF_WORDS = ("خاموش", "در دسترس نیست", "در دسترس نبود", "روشن نیست", "وصل نیست", "offline", "unreachable")
+
+
+def _stale_node_backoff(backoff: dict) -> bool:
+    """آیا دلیلِ عقب‌نشینیِ پولیش «سرورِ پردازش/گره خاموش یا در دسترس نبود» بوده؟ (فقط «متیس اعتبار ندارد» نه.) ورودی: backoff ({fails، until، why})؛ خروجی: bool."""
+    why = str((backoff or {}).get("why") or "")
+    return bool(why) and any(w in why for w in _NODE_WORDS) and any(w in why for w in _OFF_WORDS)
+
+
+def backoff_public(plan: MarketingPlan, node: dict) -> dict:
+    """عقب‌نشینیِ پولیش برای نمایش (۱۲/۱۳): اگر دلیلش «سرورِ پردازش خاموش است» بوده و سرور الان روشن است، دلیل کهنه است و کنارِ «سرورِ پردازش روشن است»
+    تناقض می‌ساخت ⇒ «در آخرین تلاش سرورِ پردازش در دسترس نبود؛ حالا روشن است و تیکِ بعدی دوباره امتحان می‌کند». دلیلِ فنیِ انگلیسی ⇒ جملهٔ فارسی.
+    ورودی: plan، node (``node_state``)؛ خروجی: dict (همان کلیدها + ``stale``؛ عقب‌نشینیِ گذشته‌موعد ⇒ {}). بدونِ اثرِ جانبی."""
+    b = plan_backoff(plan)
+    if not b or not _waiting(b.get("until")):
+        return {}                                                   # موعدِ عقب‌نشینی گذشته ⇒ فعال نیست و چیزی برای نمایش ندارد
+    why = str(b.get("why") or "")
+    if errors.is_technical(why):
+        why = errors.public_text(why)
+    stale = bool(node.get("online")) and _stale_node_backoff(b)
+    if stale:
+        why = "در آخرین تلاش سرورِ پردازش در دسترس نبود؛ حالا روشن است و تیکِ بعدی (حداکثر ۱۰ دقیقه) دوباره امتحان می‌کند"
+    return {**b, "why": why, "stale": stale}
 
 
 def _polish_public(meta: dict) -> dict:
@@ -611,13 +673,15 @@ def plan_public(plan: MarketingPlan) -> dict:
     فراخوانی‌شده از: فایل‌های دیگر: mktplan/views.py؛ آزمون‌ها.
     """
     ok, why = plan_ai.available(plan.store)
+    node = node_state()
     items = [item_public(i) for i in plan.items.select_related("plan").order_by("day", "order", "id")]
     return {
         "id": plan.pk, "key": plan.key, "name": plan.name, "goal": plan.goal, "start_date": plan.start_date.isoformat(),
         "start_fa": clock.jalali(plan.start_date), "days": plan.days, "autorun": plan.autorun, "summary": plan.summary,
         "last_run": plan.last_run or {}, "last_run_at": plan.last_run_at.isoformat() if plan.last_run_at else None,
         "running": bool(plan.running_since and plan.running_since > timezone.now() - timedelta(seconds=LOCK_S)),
-        "counts": counts(plan), "items": items, "node": node_state(), "ai": {"ok": bool(ok), "why": why, "backoff": plan_backoff(plan)},
+        "counts": counts(plan), "items": items, "node": node, "ai": {"ok": bool(ok), "why": errors.public_text(why) if errors.is_technical(why) else why,
+                                                                     "backoff": backoff_public(plan, node)},
         "ended": plan.start_date + timedelta(days=max(1, plan.days) - 1) < clock.today_tehran(), "suggested_start": shift_mod.suggested_next_start(plan).isoformat(),
         "overlap": plan_overlap(plan), "link_base": {"url": tracking.public_base(), "warning": tracking.base_problem()},
         "groups": kinds.GROUPS, "status_labels": kinds.STATUS_FA,

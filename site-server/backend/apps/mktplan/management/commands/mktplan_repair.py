@@ -1,8 +1,9 @@
 """محتوای ساخته‌شدهٔ برنامه‌های بازاریابیِ یک فروشگاه را با سازنده‌های امروز اصلاح می‌کند (``apps/mktplan/repair.py``).
 
     python manage.py mktplan_repair --store 39                       # همهٔ گام‌ها
-    python manage.py mktplan_repair --store 39 --only prices,numbers # فقط این گام‌ها (prices | character | numbers | spoken | texts | brand | drafts | linesync | docs | visuals | links | cycles | ideas | queue)
+    python manage.py mktplan_repair --store 39 --only prices,numbers # فقط این گام‌ها (prices | character | numbers | spoken | texts | brand | drafts | fresh | linesync | docs | visuals | links | cycles | ideas | queue | labels | calendar)
     python manage.py mktplan_repair --store 39 --only spoken --respell "ABAone=اباوان"
+    python manage.py mktplan_repair --store 34 --only drafts,fresh,ideas,labels,calendar   # (۱۲/۱۳) دورِ تازهٔ بی‌تکرار، ایده‌های پر، برچسب‌ها، تقویم
 
 فقط محتوای دست‌نخورده عوض می‌شود (متنِ ویرایش‌شده، کارِ تأییدشده/ردشده و خروجیِ تمام‌شده نه)؛ اجرای دوباره بی‌اثر است؛ هیچ‌چیز منتشر یا فرستاده نمی‌شود.
 """

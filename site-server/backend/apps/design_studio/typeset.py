@@ -2,6 +2,10 @@
 
 همهٔ اندازه‌ها «واحدِ صحنه»‌اند (برای چاپ میلی‌متر، برای اسلاید و UI پیکسل). اندازه‌گیری روی یک قلمِ مرجعِ ۱۲۸ پیکسلی انجام می‌شود و خطی
 مقیاس می‌گیرد؛ پس نتیجه به مقیاسِ رندر بستگی ندارد و PNG، PDF، SVG و PPTX یک شکستِ خط را می‌بینند.
+
+جهت (۱۲/۱۳): «auto» یعنی «هر حرفِ فارسی ⇒ راست‌به‌چپ» (``apps.common.bidi.content_dir``)، نه «اولین حرفِ قوی»؛ پاراگرافی که با واحد/کدِ لاتین
+شروع می‌شود («۹۰ mm · بات فیوژن · …») دیگر چپ‌به‌راست چیده نمی‌شود. شکستِ خط و ترازِ دوطرفه قطعهٔ چپ‌به‌راستِ چندواژه‌ای (تلفن، «۹۰ mm») را
+یک واژه می‌بینند (``bidi.split_words``) تا گروه‌هایش جدا و برعکس چیده نشود.
 """
 from __future__ import annotations
 
@@ -10,6 +14,7 @@ from functools import lru_cache
 
 from PIL import Image, ImageDraw, ImageFont
 
+from apps.common import bidi as fa_bidi
 from apps.photoedit import textlayer
 
 from . import fonts
@@ -88,15 +93,24 @@ def _px_font(path: str, px: int):
 
 
 def is_rtl(text: str, direction: str = "auto") -> bool:
-    """بررسیِ اینکه «rtl» (خروجی True/False)
+    """آیا این پاراگراف راست‌به‌چپ چیده شود؟ ورودی: text، direction («rtl»/«ltr» صریح یا «auto»)؛ خروجی: bool.
 
-    ورودی: text, direction='auto'؛ خروجی: bool.
-    """
+    «auto» (۱۲/۱۳): هر حرفِ فارسی/عربی ⇒ راست‌به‌چپ، با قطعه‌های لاتین/عددیِ جداشده (``apps.common.bidi.content_dir``)؛ متنِ فقط لاتین/عدد ⇒
+    چپ‌به‌راست. پیش‌تر «اولین حرفِ قوی» تصمیم می‌گرفت و خانهٔ «۹۰ mm · بات فیوژن · ۲۶ · ۶٫۳ bar» چپ‌به‌راست و درهم کشیده می‌شد."""
     if direction == "rtl":
         return True
     if direction == "ltr":
         return False
-    return textlayer.is_rtl_text(text or "")
+    return fa_bidi.content_dir(text or "") == "rtl"
+
+
+def _words(para: str, rtl: bool) -> list[str]:
+    """واژه‌های یک پاراگراف برای شکستنِ خط/ترازِ دوطرفه. ورودی: para، rtl؛ خروجی: list[str].
+
+    خطِ راست‌به‌چپ: قطعهٔ چپ‌به‌راستِ چندواژه‌ای (تلفنِ «۰۹۱۹ ۹۱۲ ۲۵۱۷»، «۹۰ mm») یک واژه است (``bidi.split_words``)؛ چپ‌به‌راست: فاصله."""
+    if rtl:
+        return fa_bidi.split_words(para)
+    return [w for w in para.split(" ") if w != ""]
 
 
 @lru_cache(maxsize=20000)
@@ -158,7 +172,10 @@ def _split_long(word: str, path: str, max_w: float, rtl: bool, scale: float) -> 
 
 
 def wrap(text: str, font: str, weight: int, size: float, max_w: float, direction: str = "auto") -> list[tuple[str, bool]]:
-    """⇒ [(خط، rtl?)]؛ \\n همیشه خطِ تازه است. حریصانه، با شکستنِ واژه‌های بیش از حد بلند."""
+    """⇒ [(خط، rtl?)]؛ \\n همیشه خطِ تازه است. حریصانه، با شکستنِ واژه‌های بیش از حد بلند.
+
+    ورودی: text، font، weight، size، max_w، direction. قطعهٔ چپ‌به‌راستِ چندواژه‌ای (تلفن، «۹۰ mm») در خطِ راست‌به‌چپ یک واژه است (``_words``) و
+    فقط اگر از کلِ خط پهن‌تر باشد به واژه‌های خودش شکسته می‌شود (۱۲/۱۳)."""
     path = fonts.resolve(font, weight)
     scale = size / REF
     out: list[tuple[str, bool]] = []
@@ -167,7 +184,12 @@ def wrap(text: str, font: str, weight: int, size: float, max_w: float, direction
             out.append(("", is_rtl("", direction)))
             continue
         rtl = is_rtl(para, direction)
-        words = [w for w in para.split(" ") if w != ""]
+        words = []
+        for w in _words(para, rtl):
+            if " " in w and _ref_len(path, w, rtl) * scale > max_w + 0.02:
+                words.extend(x for x in w.split(" ") if x)              # قطعهٔ چندواژه‌ایِ پهن‌تر از خط ⇒ مثلِ قبل واژه‌به‌واژه
+            else:
+                words.append(w)
         cur = ""
         for w in words:
             pieces = [w]
@@ -254,8 +276,9 @@ def layout_text(text: str, *, font: str = "vazirmatn", weight: int = 400, size: 
         al = align if align != "auto" else ("right" if rtl else "left")
         last = i == n - 1 or raw[i + 1][0] == ""
         row = {"t": t, "w": lw, "rtl": rtl, "y": y0 + i * line_h}
-        if justify and al in ("right", "left", "justify") and not last and t and " " in t and lw < w:
-            words = t.split(" ")
+        words = _words(t, rtl) if (justify and t) else []
+        if justify and al in ("right", "left", "justify") and not last and len(words) > 1 and lw < w:
+            # واژه‌به‌واژه از راست؛ قطعهٔ چپ‌به‌راستِ چندواژه‌ای (تلفن، «۹۰ mm») یک واژه است تا ترتیبش برعکس نشود (۱۲/۱۳)
             wl = [_ref_len(path, wd, rtl) * scale for wd in words]
             gap = (w - sum(wl)) / (len(words) - 1)
             xs, x = [], (w if rtl else 0.0)

@@ -76,13 +76,21 @@ def _kw(rtl: bool) -> dict:
 
 
 def _shape(text: str, rtl: bool) -> str:
-    """بدونِ raqm: شکل‌دهیِ دستی (حروفِ چسبیده + ترتیبِ راست‌به‌چپ)."""
-    if HAS_RAQM or not rtl:
+    """متنِ یک خط/واژه را برای رسمِ Pillow آماده می‌کند. ورودی: text، rtl؛ خروجی: str؛ بدونِ اثرِ جانبی.
+
+    خطِ چپ‌به‌راست دست نمی‌خورد. خطِ راست‌به‌چپ با raqm: قطعه‌های کد/عدد/تلفن (رقمِ لاتین یا فارسی، «۰۹۱۹ ۹۱۲ ۲۵۱۷»، «۱ ۱/۲») چپ‌به‌راست و جدا
+    می‌شوند (``apps.common.bidi.isolate_ltr``، ۱۲/۱۳) تا گروه‌هایشان برعکس نشود؛ جداساز بی‌پهناست. بدونِ raqm: شکل‌دهیِ دستی (حروفِ چسبیده + ترتیبِ
+    راست‌به‌چپ) با همان قطعه‌ها به‌صورتِ LRM که پس از چیدن برداشته می‌شود."""
+    if not rtl:
         return text
+    from apps.common import bidi as fa_bidi
+
+    if HAS_RAQM:
+        return fa_bidi.isolate_ltr(text)
     import arabic_reshaper
     from bidi.algorithm import get_display
 
-    return get_display(arabic_reshaper.reshape(text))
+    return fa_bidi.strip_marks(get_display(arabic_reshaper.reshape(fa_bidi.isolate_ltr(text, "lrm"))))
 
 
 def to_fa_digits(text: str) -> str:

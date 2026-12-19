@@ -15,7 +15,8 @@
 | `OpportunitiesPage.tsx` | «چه کاری بکنم که بیشتر بفروشم؟» و اعدادِ پشتِ هر پاسخ (`/stores/{id}/opportunities/`, `/profit/`). |
 | `SiteImportCard.tsx` | کارتِ «ساخت فروشگاه از روی سایت» در داشبورد: نشانی ⇒ پیشرفتِ ورود ⇒ شمارنده‌ها و «چه نبود» (`/site-import/`). |
 | `StoreAgentPage.tsx` | صفحهٔ قوانینِ ایجنتِ فروش (لحن، همیشه بگو، هرگز نگو، اجازهٔ تخفیف). |
-| `StoreBrandPage.tsx` | پروفایلِ برند: لحن، قوانین و اطلاعاتِ پرداخت (`PATCH /stores/{id}/profile/`). |
+| `BrandToneCard.tsx` | کارتِ «لحنِ پیش‌فرضِ صدا» در پروفایلِ برند: همان لحنِ پیش‌فرضِ «صدا و گوینده» (`StoreProfile.voice_profile.tone*`)؛ بشنو + ذخیره (فقط فیلدهای لحن عوض می‌شود). |
+| `StoreBrandPage.tsx` | پروفایلِ برند: لحن، قوانین و اطلاعاتِ پرداخت (`PATCH /stores/{id}/profile/`) + `BrandToneCard`. |
 | `StoreDataPage.tsx` | سیاستِ داده و وضعیتِ موتورهای هوش مصنوعی. |
 | `StoreLayout.tsx` | قابِ صفحهٔ فروشگاه با زبانه‌ها و Context ِ `useStore`. |
 | `StoreProductsPage.tsx` | محصولاتِ فروشگاه و افزودنِ محصول. |

@@ -27,6 +27,7 @@
 - `tasks_audio.py` — صدای پس‌زمینهٔ ویدیوی اجتماعیِ تمام‌شده: موسیقی و فضای صوتیِ فروشگاه، زیرِ صدای گوینده.
 - `tasks_director.py` — کارِ پس‌زمینهٔ «کارگردان»: تحلیل ⇒ برنامه ⇒ ساختِ نسخه‌ها ⇒ (شاید) پیش‌نمایش و نقدِ بصری.
 - `tasks_editing.py` — تسک‌های Celeryِ موتورِ ویرایش (بخش‌های ۸ تا ۱۰ طرح).
+- `tests_tone_studio.py` — آزمونِ «لحن و احساسِ صدا» در استودیوی صدا: payload کارِ گره، لحنِ پیش‌فرضِ فروشگاه، پردازشِ بعد از برگشتِ فایل (اندازه‌گیری‌شده)، کلید استفادهٔ دوبارهٔ Piper.
 - `urls.py` — مسیرهای HTTP اپِ «content» (پیشوند: /api/v1/): 85 مسیر؛ هر مسیر به یک نما در views.py وصل است.
 - `views.py` — نماهای HTTP/API اپِ «content» (DRF): CaptionView، VideoScriptView، ImageStudioView، VoiceGenerateView، VideoGenerateView، ProductReadinessView، VideoCutsView، …
 - `views_audio.py` — «صدا»: گفتار، افکت/فضا، موسیقیِ پس‌زمینه و کتابخانهٔ صدای فروشگاه.
@@ -67,6 +68,7 @@
 
 ## مسیرهای API
 
+- لحنِ صدا: `GET /api/v1/audio/tones/` ⇒ `ToneOptionsView` و `POST /api/v1/stores/<int:store_id>/voice/tone-suggest/` ⇒ `ToneSuggestView` در `views_sound.py`؛ `GET/PATCH …/voice/` و `POST …/voice/preview/` فیلدهای `tone`، `tone_intensity`، `tone_rate`، `tone_pitch` را هم می‌گیرند؛ `POST …/audio/assets/` با `tone` گفتارِ همان لحن را می‌سازد.
 - `/api/v1/products/<int:pk>/captions/` ⇒ `CaptionView` (GET، POST) در `views.py`
 - `/api/v1/products/<int:pk>/captions/<int:caption_id>/` ⇒ `CaptionDetailView` (PATCH) در `views_caption_edit.py`
 - `/api/v1/products/<int:pk>/image-studio/` ⇒ `ImageStudioView` (GET، POST) در `views.py`
@@ -184,6 +186,7 @@ flock -w 3600 /root/nm-heavy.lock ../venv/bin/python -X utf8 manage.py test apps
 
 - قاعدهٔ کپشن ⇒ `caption_rules.py` (پرامپت و قاعده) و `caption_guard.py` (دروازهٔ پس از تولید).
 - ابزارِ یک‌کلیکِ تازه در فضای کارِ «دستی» ⇒ `views_director.py` (ابزارها) یا `views_editor_pro*.py` (کاتالوگ).
+- لحنِ صدا (فهرست، نگاشتِ موتورها، پردازش) ⇒ `services/audio/tone.py` و `tone_dsp.py`؛ تنظیمِ فروشگاه و پیش‌نمایش ⇒ `views_sound.py`؛ گفتارِ استودیو ⇒ `services/audio/studio.py`.
 - نشانیِ تازه ⇒ `urls.py` + نمایِ مربوط؛ تسکِ تازه ⇒ `tasks*.py`.
 - پاک‌سازیِ فایل‌های ویرایش ⇒ `media_cleanup.py` و فرمانِ `sweep_editing_media`.
 

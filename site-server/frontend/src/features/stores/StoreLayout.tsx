@@ -56,6 +56,7 @@ export function useStore() {
 const TABS: { key: string; to: string; label: string; icon: IconName; end?: boolean }[] = [
   { key: "products", to: "", label: "محصولات", icon: "box", end: true },
   { key: "brand", to: "brand", label: "پروفایل برند", icon: "sparkle" },
+  { key: "channel_identity", to: "channel-identity", label: "هویتِ کانال", icon: "target" },
   { key: "voice", to: "voice", label: "صدا و گوینده", icon: "mic" },
   { key: "agent", to: "agent", label: "ایجنت فروش", icon: "chat" },
   { key: "connections", to: "connections", label: "اتصال شبکه‌ها", icon: "link" },

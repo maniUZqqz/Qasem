@@ -180,9 +180,37 @@ class ItemView(APIView):
         if d in ("approved", "done") and slots_mod.has_open(item.draft):
             # جای‌گیرِ «[…]»ِ پرنشده = متنِ ناقص؛ تا مالک پرش نکند تأیید/انتشار بسته است
             return _err(slots_mod.owner_message(slots_mod.open_slots(item.draft)), 409, open_slots=slots_mod.open_slots(item.draft))
+        if "tone" in request.data:
+            # «لحنِ صدا» (services/audio/tone.py): انتخابِ کاربر برای همین کار؛ خالی ⇒ برگشت به پیشنهادِ برنامه‌ریز
+            from services.audio import tone as tone_mod
+
+            raw = request.data.get("tone")
+            meta = dict(item.meta or {})
+            if raw in (None, ""):
+                meta.pop("tone", None)
+                meta.pop("tone_source", None)
+                meta.pop("tone_reason", None)
+            else:
+                try:
+                    spec = tone_mod.ToneSpec.from_dict(raw if isinstance(raw, dict) else {
+                        "tone": raw, "intensity": request.data.get("tone_intensity") or "medium",
+                        "tone_rate": request.data.get("tone_rate") or 0, "tone_pitch": request.data.get("tone_pitch") or 0})
+                except tone_mod.ToneError as exc:
+                    return _err(str(exc))
+                meta.update({"tone": spec.as_dict(), "tone_source": "user"})
+                meta.pop("tone_reason", None)
+            item.meta = meta
         if d is not None:
             item.decision = d
         item.save()
+        if "tone" in request.data and request.data.get("tone") in (None, ""):
+            try:
+                from apps.channel_identity import hooks as identity_hooks
+
+                identity_hooks.annotate_plan(item.plan)
+                item.refresh_from_db()
+            except Exception:  # noqa: BLE001
+                pass
         runner.sync_item(item)
         return Response({"item": runner.item_public(item)})
 

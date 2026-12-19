@@ -117,7 +117,7 @@ class VoiceoverRepairTests(TestCase):
 
     def _fake_create(self, made):
         """تابعِ کمکیِ آزمون: ایجادِ «fake»"""
-        def create_speech(store, user, *, text, voice_id, speed=1.0, title="", seed=None):
+        def create_speech(store, user, *, text, voice_id, speed=1.0, title="", seed=None, tone=None):   # `tone`: لحنِ کارِ برنامه (۱۲/۱۲)
             """تابعِ کمکیِ آزمون: ایجادِ «speech»"""
             job = _job(store)
             a = AudioAsset.objects.create(store=store, kind=AudioAsset.Kind.SPEECH, status=AudioAsset.Status.PENDING, title=title, text=text, engine="moss-fa", job_uid=job.uid)

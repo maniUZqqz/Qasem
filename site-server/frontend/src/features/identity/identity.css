@@ -1,0 +1,48 @@
+/* هویتِ کانال — فقط چیدمان؛ رنگ و فاصله‌ها از توکن‌های index.css می‌آیند تا حالتِ تیره خودکار درست باشد. */
+.ci-page { max-width: 64rem; }
+.ci-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+.ci-complete { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; font-size: .85rem; color: var(--text-2); }
+.ci-muted { color: var(--text-3); font-size: .8rem; line-height: 1.8; }
+.ci-hint { margin: .25rem 0 .5rem; font-size: .8rem; line-height: 1.8; color: var(--text-3); }
+.ci-sub { font-size: .8rem; font-weight: 700; color: var(--text-2); margin-bottom: .25rem; }
+.ci-section-head { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: .75rem; background: none; border: 0; padding: 0; cursor: pointer; text-align: right; }
+.ci-section-title { font-size: 1rem; font-weight: 700; color: var(--text); }
+.ci-chev { color: var(--text-3); }
+.ci-section-body { margin-top: .75rem; display: grid; gap: .9rem; }
+.ci-grid { display: grid; gap: .9rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+.ci-grid-3 { grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
+.ci-grid-4 { grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+.ci-chips, .ci-row { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.ci-pillars { display: grid; gap: .8rem; }
+.ci-pillar { border: 1px solid var(--line); border-radius: .75rem; padding: .75rem; display: grid; gap: .6rem; }
+.ci-pillar-head { display: grid; grid-template-columns: minmax(8rem, 1.2fr) auto minmax(6rem, 1fr) auto; align-items: center; gap: .6rem; }
+.ci-share { font-weight: 700; min-width: 2.5rem; text-align: center; color: var(--text); }
+.ci-never { display: grid; gap: .5rem; border: 1px dashed var(--line); border-radius: .75rem; padding: .75rem; }
+.ci-swatches { display: flex; flex-wrap: wrap; gap: .35rem; padding-top: 1.6rem; }
+.ci-swatch { width: 2rem; height: 2rem; border-radius: .5rem; border: 1px solid var(--line); display: inline-block; }
+.ci-savebar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .6rem; }
+.ci-evidence, .ci-notes, .ci-balance, .ci-sources { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; font-size: .85rem; line-height: 1.9; color: var(--text-2); }
+.ci-evidence li { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.ci-score-row { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; }
+.ci-score { display: inline-flex; align-items: center; justify-content: center; min-width: 3.4rem; height: 3.4rem; padding: 0 .6rem; border-radius: 999px; font-weight: 800; font-size: 1.3rem; color: #fff; }
+.ci-score.ci-ok, .ci-bar-fill.ci-ok { background: var(--ok, #1f9d63); }
+.ci-score.ci-warn, .ci-bar-fill.ci-warn { background: var(--warn, #d68a00); }
+.ci-score.ci-bad, .ci-bar-fill.ci-bad { background: var(--bad, #d64545); }
+.ci-bars { display: grid; gap: .3rem; min-width: 12rem; flex: 1; }
+.ci-bar { display: grid; grid-template-columns: 3.2rem 1fr 2rem; align-items: center; gap: .5rem; font-size: .8rem; color: var(--text-2); }
+.ci-bar-track { display: block; height: .5rem; border-radius: 999px; background: var(--surface-2); overflow: hidden; min-width: 6rem; }
+.ci-bar-fill { display: block; height: 100%; border-radius: 999px; }
+.ci-principle-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .35rem; }
+.ci-claim { margin: .25rem 0; font-size: .9rem; line-height: 1.9; color: var(--text-2); }
+.ci-result { margin: .25rem 0; font-size: .9rem; font-weight: 600; line-height: 1.9; color: var(--text); }
+.ci-sources a { color: var(--brand); text-decoration: none; }
+.ci-sources a:hover { text-decoration: underline; }
+@media (max-width: 40rem) {
+  .ci-pillar-head { grid-template-columns: 1fr auto; }
+  .ci-pillar-head input[type="range"] { grid-column: 1 / -1; }
+}
+
+/* برنامهٔ بازاریابی: لحنِ هر کار و هشدارِ هویت */
+.it-box { display: grid; gap: .6rem; border: 1px solid var(--line); border-radius: .75rem; padding: .75rem; }
+.it-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.it-warn { display: grid; gap: .4rem; }

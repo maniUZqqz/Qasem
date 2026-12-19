@@ -1058,7 +1058,8 @@ def p_voiceover(ctx: Ctx, item: PlanItem):
     if not voices:
         raise NodeNotReady("صداهای MOSS هنوز از سرورِ پردازش گزارش نشده؛ با روشن‌شدنِ گره ساخته می‌شود.")
     try:
-        asset = studio.create_speech(ctx.store, ctx.owner, text=script, voice_id=voices[0]["id"], title=_voice_title(ctx, item))
+        asset = studio.create_speech(ctx.store, ctx.owner, text=script, voice_id=voices[0]["id"], title=_voice_title(ctx, item),
+                                     tone=(item.meta or {}).get("tone") or None)      # لحنِ این کار (پیشنهادِ برنامه‌ریز یا انتخابِ کاربر)
     except studio.StudioError as exc:
         raise NodeNotReady(str(exc)) from exc
     if isinstance(asset, AudioAsset):

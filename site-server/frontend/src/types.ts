@@ -421,6 +421,32 @@ export interface VoiceProfileValues {
   cloned_voice?: number | null;
   /** A MOSS default voice id (processing node; commercial use allowed). */
   preset?: string;
+  /** «لحن و احساس»: کلیدِ لحن ('' = بدونِ لحنِ پیش‌فرض)، شدت و ریزتنظیمِ سرعت (٪) و زیروبمی (نیم‌پرده). */
+  tone?: string;
+  tone_intensity?: "low" | "medium" | "high";
+  tone_rate?: number;
+  tone_pitch?: number;
+}
+
+/** یک لحن در فهرستِ لحن‌ها (GET /stores/{id}/voice/ → options.tone.tones). */
+export interface ToneInfo {
+  key: string;
+  label: string;
+  short: string;
+  fits: string[];
+  axes: { rate: number; pitch: number; bright: number; loud: number; pause: number; variation: number };
+}
+
+/** هرچه فرمِ لحن لازم دارد: لحن‌ها، شدت‌ها، سقفِ ریزتنظیم و پشتیبانیِ صادقانهٔ هر موتور. */
+export interface ToneOptions {
+  tones: ToneInfo[];
+  intensities: { key: "low" | "medium" | "high"; label: string; factor: number }[];
+  fine: {
+    rate: { min: number; max: number; unit: string; label: string };
+    pitch: { min: number; max: number; step: number; unit: string; label: string };
+  };
+  engines: Record<string, { label: string; level: "native" | "hybrid" | "post"; native: string[]; post: string[]; note?: string }>;
+  note: string;
 }
 
 /** A cloned voice as a narrator choice (GET /stores/{id}/voice/ → cloned_voices). */
@@ -451,6 +477,8 @@ export interface StoreVoice {
     sliders: { key: "rate" | "pitch" | "volume"; label: string; min: number; max: number; unit: string; hint: string }[];
     unavailable: { key: string; label: string; why: string }[];
     note: string;
+    /** «لحن و احساس» (services/audio/tone.py). */
+    tone?: ToneOptions;
   };
   voices_en: { key: string; id: string; label: string; note: string }[];
   speakers: Record<"fa" | "en", { speakers: VoiceSpeaker[]; error: string }>;

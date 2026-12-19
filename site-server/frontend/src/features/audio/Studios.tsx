@@ -7,13 +7,15 @@
  * features/content/regen/AudioPanel.tsx.
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { errorMessage } from "../../api/client";
 import Icon from "../../components/Icon";
 import { Button, Field, Input, TextArea, fa } from "../../components/ui";
 import AssetCard from "./AssetCard";
-import { AudioAsset, AudioOverview, createAsset } from "./api";
+import { AudioAsset, AudioOverview, createAsset, loadToneOptions } from "./api";
+import ToneSelector, { NO_TONE, toneBody, type ToneValue } from "./ToneSelector";
+import type { ToneOptions } from "../../types";
 import { EngineStatus, VoicePicker, randomSeed } from "./parts";
 
 type Common = {
@@ -89,6 +91,16 @@ export function SpeechStudio({ storeId, overview, setError, onCreated, compact }
   const [busy, setBusy] = useState(false);
   const { results, add, drop } = useResults(onCreated);
   const chosen = overview.voices.find((v) => v.id === voice);
+  // «لحن و احساس»: خالی ⇒ لحنِ پیش‌فرضِ فروشگاه (تنظیماتِ صدا)؛ انتخابِ این‌جا فقط برای همین گفتار است
+  const [tone, setTone] = useState<ToneValue>(NO_TONE);
+  const [toneOptions, setToneOptions] = useState<ToneOptions | null>(null);
+  useEffect(() => {
+    let alive = true;
+    loadToneOptions().then((o) => alive && setToneOptions(o)).catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   /**
    * تابع «make»: ساختن.
@@ -100,7 +112,7 @@ export function SpeechStudio({ storeId, overview, setError, onCreated, compact }
     setBusy(true);
     setError(null);
     try {
-      add(await createAsset(storeId, { kind: "speech", text, voice, speed, ...(variation ? { seed: randomSeed() } : {}) }));
+      add(await createAsset(storeId, { kind: "speech", text, voice, speed, ...toneBody(tone), ...(variation ? { seed: randomSeed() } : {}) }));
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -120,6 +132,16 @@ export function SpeechStudio({ storeId, overview, setError, onCreated, compact }
         <div className="mb-1 text-sm font-medium" style={{ color: "var(--text-2)" }}>صدا</div>
         <VoicePicker voices={overview.voices} value={voice} onChange={setVoice} compact={compact} />
       </div>
+      {toneOptions && !compact && (
+        <details className="rounded-xl p-3" style={{ border: "1px solid var(--line)" }} data-testid="speech-tone" open={!!tone.tone}>
+          <summary className="cursor-pointer text-sm font-medium" style={{ color: "var(--text-2)" }}>
+            لحن و احساس {tone.tone ? "· انتخاب شد" : "· (پیش‌فرضِ فروشگاه)"}
+          </summary>
+          <div className="mt-3">
+            <ToneSelector options={toneOptions} value={tone} onChange={setTone} allowAuto autoLabel="لحنِ پیش‌فرضِ فروشگاه" />
+          </div>
+        </details>
+      )}
       <div className="flex flex-wrap items-end gap-3">
         <div className="w-64">
           <Field label={`سرعت: ${fa(speed.toFixed(2))}×`}>

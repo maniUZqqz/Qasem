@@ -7,10 +7,11 @@ or no rain. Before these endpoints the backend could do all of it and the
 dashboard could do none of it; `StoreProfile.voice_profile` and
 `pronunciations` were JSON fields nobody could reach.
 
-Four endpoints:
+Endpoints:
 
-* `GET/PATCH /stores/{id}/voice/` — the voice profile and pronunciation list,
-  with the form's options and a live answer to "who will actually read this".
+* `GET/PATCH /stores/{id}/voice/` — the voice profile (incl. the default «لحن و احساس» of the store, services/audio/tone.py)
+  and pronunciation list, with the form's options and a live answer to "who will actually read this".
+* `POST /stores/{id}/voice/tone-suggest/` — the tone the planner would pick for a kind of content / a pillar.
 * `POST /stores/{id}/voice/preview/` — a real sample, synthesised through the
   same chain, polish and pronunciation table the video will use. A setting
   a shop cannot hear before committing a video to it is a guess.
@@ -22,7 +23,7 @@ Four endpoints:
   scene speaks the narration (lip-sync) instead of it being a voice-over.
 """
 # ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
-# اجزای اصلی: StoreVoiceView، VoicePreviewView، SoundCatalogueView، SceneSoundView، SceneSpeakerView
+# اجزای اصلی: StoreVoiceView، VoicePreviewView، ToneOptionsView، ToneSuggestView، SoundCatalogueView، SceneSoundView، SceneSpeakerView
 # وابسته به: ai.models، content.models، content.serializers، stores، stores.access، services.ai.prompts.video_script،
 # services.audio و 10 مورد دیگر
 # توسط: content.urls
@@ -80,9 +81,13 @@ def _profile_from(data, language: str):
             language=language,
             cloned_voice=int(cloned) if cloned not in (None, "", 0, "0", False) else None,
             preset=str(data.get("preset") or "")[:40],
+            tone=str(data.get("tone") or "")[:30],
+            tone_intensity=str(data.get("tone_intensity") or "medium")[:10],
+            tone_rate=float(data.get("tone_rate") or 0),
+            tone_pitch=float(data.get("tone_pitch") or 0),
         )
     except (TypeError, ValueError) as exc:
-        raise ProfileError("سرعت، زیروبمی و بلندی باید عدد باشند") from exc
+        raise ProfileError("سرعت، زیروبمی، بلندی و ریزتنظیمِ لحن باید عدد باشند") from exc
     profile.validate()
     return profile
 
@@ -151,6 +156,8 @@ def _voice_payload(store) -> dict:
             "pitch": saved.pitch, "volume": saved.volume,
             "cloned_voice": saved.cloned_voice,
             "preset": saved.preset,
+            "tone": saved.tone, "tone_intensity": saved.tone_intensity,
+            "tone_rate": saved.tone_rate, "tone_pitch": saved.tone_pitch,
         },
         "cloned_voices": cloned_voices,
         # MOSS default voices (processing node, commercial use allowed): who reads when MOSS narrates
@@ -220,6 +227,9 @@ class StoreVoiceView(APIView):
                 "pitch": chosen.pitch, "volume": chosen.volume,
                 **({"cloned_voice": chosen.cloned_voice} if chosen.cloned_voice else {}),
                 **({"preset": chosen.preset} if node_audio.preset(chosen.preset) else {}),
+                # «لحن و احساس»: لحنِ پیش‌فرضِ فروشگاه؛ فقط وقتی انتخاب شده ذخیره می‌شود (ذخیرهٔ قدیمی دست‌نخورده می‌ماند)
+                **({"tone": chosen.tone, "tone_intensity": chosen.tone_intensity,
+                    "tone_rate": chosen.tone_rate, "tone_pitch": chosen.tone_pitch} if chosen.tone else {}),
             }
             changed.append("voice_profile")
         if "pronunciations" in request.data:
@@ -255,7 +265,15 @@ class VoicePreviewView(APIView):
         store = access.get_store(request.user, store_id, access.CONTENT, write=False)
         language = "en" if request.data.get("language") == "en" else "fa"
         try:
-            profile = _profile_from(request.data, language)
+            # فیلدهایی که درخواست نفرستاده (مثلاً پیش‌نمایشِ لحنِ یک کارِ برنامه فقط «tone» می‌فرستد) از تنظیماتِ ذخیره‌شدهٔ فروشگاه می‌آیند
+            from services.audio.profile import VoiceProfile
+
+            saved = VoiceProfile.from_store(store, language).as_dict()
+            base = {k: saved.get(k) for k in ("gender", "rate", "pitch", "volume", "cloned_voice", "preset", "tone", "tone_intensity", "tone_rate", "tone_pitch")}
+        except Exception:  # noqa: BLE001 — تنظیمِ ذخیره‌شدهٔ خراب نباید پیش‌نمایش را بشکند
+            base = {}
+        try:
+            profile = _profile_from({**base, **{k: v for k, v in request.data.items()}}, language)
         except ProfileError as exc:
             return _error("bad_profile", str(exc))
 
@@ -287,7 +305,7 @@ class VoicePreviewView(APIView):
         key = hashlib.sha256("|".join([
             str(store.pk), language, profile.gender, str(profile.rate), str(profile.pitch),
             str(profile.volume), spoken, provider.name, provider.voice, str(mix.voice_lufs),
-            str(getattr(mix, "polish_voice", True)), pron_fp,
+            str(getattr(mix, "polish_voice", True)), pron_fp, profile.tone_spec().fingerprint(),
         ]).encode("utf-8")).hexdigest()[:20]
         name = f"voice_previews/store_{store.pk}/{key}.m4a"
 
@@ -324,6 +342,49 @@ class VoicePreviewView(APIView):
             "spoken_text": shown,
             "unresolved": unresolved,
         })
+
+
+class ToneOptionsView(APIView):
+    """`GET /audio/tones/` — فهرستِ لحن‌ها، شدت‌ها، سقفِ ریزتنظیم و پشتیبانیِ هر موتور (برای انتخابگرِ لحن در استودیوی صدا و برنامه)؛ فقط می‌خواند."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        """پاسخ به درخواستِ GET — /api/v1/audio/tones/."""
+        from services.audio import tone as tone_mod
+
+        return Response(tone_mod.options())
+
+
+class ToneSuggestView(APIView):
+    """`POST /stores/{id}/voice/tone-suggest/` — لحنِ پیشنهادیِ یک کار ⇒ {tone, label, reason, source}.
+
+    بدنه: {kind?، pillar?، goal?}. اولویت: لحنِ ستونِ محتوایی در هویتِ کانال، واژه‌های ستون، قالبِ کار، هدفِ کانال.
+    فقط می‌خواند؛ هیچ‌چیز ذخیره نمی‌شود. خروجیِ `tone` برای پر کردنِ انتخابگرِ لحنِ هر کار در برنامه است.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, store_id):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/voice/tone-suggest/."""
+        from services.audio import tone as tone_mod
+
+        store = access.get_store(request.user, store_id, access.CONTENT, write=False)
+        kind = str(request.data.get("kind") or "")[:40]
+        pillar = str(request.data.get("pillar") or "")[:120]
+        goal = str(request.data.get("goal") or "")[:40]
+        pillar_tone = ""
+        try:
+            from apps.channel_identity import service as identity_service
+
+            ctx = identity_service.context_for(store)
+            if ctx is not None:
+                goal = goal or ctx.goal
+                pillar_tone = ctx.pillar_tone(pillar)
+        except Exception:  # noqa: BLE001 — هویتِ کانال اختیاری است؛ نبودنش پیشنهاد را نمی‌شکند
+            pass
+        key, why = tone_mod.suggest(kind, pillar, goal, pillar_tone)
+        return Response({"tone": key, "label": tone_mod.TONES[key].label, "reason": why, "source": "planner"})
 
 
 def _sweep_previews(store_id: int, max_age_s: int = 24 * 3600) -> None:

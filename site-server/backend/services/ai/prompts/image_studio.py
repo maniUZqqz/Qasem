@@ -54,6 +54,17 @@ def look_part(look) -> str:
     return look_block(look) + "\n"
 
 
+def _identity_look(product) -> str:
+    """«ظاهرِ» هویتِ کانال (رنگ‌های برند، حال‌وهوا، قاب‌بندی) برای تصویر و پوستر؛ بدونِ هویتِ ثبت‌شده ⇒ ''."""
+    try:
+        from apps.channel_identity import hooks
+
+        text = hooks.image_suffix(product.store).strip()
+        return text + "\n" if text else ""
+    except Exception:  # noqa: BLE001 — لایهٔ هویت اختیاری است
+        return ""
+
+
 def build_image_prompt(product, intelligence, kind, style, instructions, look=None) -> str:
     """متنِ پرامپت: محصول، هوشِ محصول، نوعِ تصویر، سبک، دستورِ کاربر و (اختیاری) «ظاهر» انتخابی."""
     intelligence_part = ""
@@ -75,6 +86,7 @@ def build_image_prompt(product, intelligence, kind, style, instructions, look=No
         f"Image type: {KINDS[kind]}\n"
         f"Requested style: {style or 'فروشگاه تصمیم نگرفته — خودت بهترین را انتخاب کن'}\n"
         f"{look_part(look)}"
+        f"{_identity_look(product)}"
         f"Extra instructions from the store owner: {instructions or '-'}\n\n"
         "Produce a single JSON object:\n"
         '{"concept_fa": "...", "prompt_en": "...", "negative_en": "...", '

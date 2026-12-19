@@ -44,6 +44,17 @@ MUSIC_LEVELS = (-28.0, -10.0)
 AMBIENCE_LEVELS = (-40.0, -20.0)
 
 
+def _tone_from(data):
+    """لحنِ درخواست (`tone` به‌صورتِ dict یا کلیدِ لحن + `tone_intensity`/`tone_rate`/`tone_pitch`) یا None ⇒ لحنِ پیش‌فرضِ فروشگاه."""
+    raw = data.get("tone")
+    if isinstance(raw, dict):
+        return raw
+    if raw in (None, ""):
+        return None
+    return {"tone": raw, "intensity": data.get("tone_intensity") or "medium",
+            "tone_rate": data.get("tone_rate") or 0, "tone_pitch": data.get("tone_pitch") or 0}
+
+
 def _error(code, message, http=status.HTTP_400_BAD_REQUEST):
     """پاسخِ خطای هم‌شکل: {"error": {code, message}} با کدِ HTTP (پیش‌فرض ۴۰۰).
     ورودی: code، message، http = …؛ خروجی: Response.
@@ -137,7 +148,8 @@ class AudioAssetListView(APIView):
             seed = int(seed) if seed not in (None, "") else None
             if kind == "speech":
                 asset = studio.create_speech(store, request.user, text=d.get("text"), voice_id=d.get("voice"),
-                                             speed=d.get("speed", 1.0), title=d.get("title", ""), seed=seed)
+                                             speed=d.get("speed", 1.0), title=d.get("title", ""), seed=seed,
+                                             tone=_tone_from(d))
             elif kind == "sfx":
                 asset = studio.create_sfx(store, request.user, description=d.get("description", ""),
                                           preset=d.get("preset", ""), seconds=d.get("seconds", 8), seed=seed,

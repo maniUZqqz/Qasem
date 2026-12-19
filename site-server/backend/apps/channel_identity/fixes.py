@@ -1,0 +1,143 @@
+"""«اصلاحِ یک‌کلیکی»: تبدیل‌های قطعی و قابل‌پیش‌بینیِ متن و لحن که هشدارهای نگهبان پیشنهاد می‌دهند (`fix_text`، `apply_to_item`).
+
+Every fix is a pure, deterministic text transform — no model, no randomness — so the owner sees exactly what will change, the
+same click gives the same result, and it can be tested. Fixes that need judgement (rewriting an off-topic caption) are NOT
+offered as a one-click: the warning then only explains the problem.
+
+`fix_text(text, action, params, ctx)` ⇒ `(new_text, note)`; `apply_to_item(item, action, params, ctx)` writes the result back to a
+plan item's draft/meta, re-runs the guard and returns the new report.
+"""
+from __future__ import annotations
+
+import re
+
+from . import guard, textutil
+
+ACTIONS = ("remove_words", "trim_emoji", "shorten", "trim_hashtags", "add_hashtags", "add_branded", "append_cta", "soften_exclaims", "set_tone")
+
+
+class FixError(Exception):
+    """اصلاحِ ناشناخته یا نامعتبر؛ پیام فارسی."""
+
+
+def _split_tags(text: str) -> tuple[str, list[str]]:
+    """متن را به (بدنه، فهرستِ هشتگ‌ها) می‌شکند؛ هشتگ‌ها در پایانِ متن دوباره چیده می‌شوند."""
+    tags = textutil.hashtags_in(text)
+    return textutil.body_without_hashtags(text), tags
+
+
+def _join(body: str, tags: list[str]) -> str:
+    """بدنه + هشتگ‌ها (هر کدام با # و با یک خطِ خالی فاصله)."""
+    body = body.strip()
+    if not tags:
+        return body
+    return (body + "\n\n" if body else "") + " ".join("#" + t for t in tags)
+
+
+def _remove_words(text: str, words: list[str], sentence: bool) -> str:
+    """واژه‌ها (یا کلِ جمله‌ای که آن‌ها را دارد) را حذف می‌کند."""
+    body, tags = _split_tags(text)
+    targets = [textutil.normalize(w).strip() for w in words if w]
+    if sentence:
+        parts = re.split(r"(?<=[.!؟?۔\n])\s*", body)
+        keep = [p for p in parts if p and not any(t and t in textutil.normalize(p) for t in targets)]
+        body = " ".join(keep)
+    else:
+        for w in words:
+            body = re.sub(re.escape(w) + r"\S*", "", body)
+        body = re.sub(r"[ \t]{2,}", " ", body)
+    tags = [t for t in tags if not any(textutil.normalize(w) in textutil.normalize(t) for w in words if w)]
+    return _join(body.strip(" ،"), tags)
+
+
+def fix_text(text: str, action: str, params: dict | None = None, ctx=None) -> tuple[str, str]:
+    """اصلاحِ `action` را روی `text` اعمال می‌کند ⇒ (متنِ تازه، یادداشتِ فارسی). ناشناخته ⇒ `FixError`."""
+    params = params or {}
+    text = str(text or "")
+    if action == "remove_words":
+        out = _remove_words(text, [str(w) for w in params.get("words") or []], bool(params.get("sentence")))
+        return out, "واژه‌های ناهم‌خوان حذف شد."
+    if action == "trim_emoji":
+        return textutil.strip_emoji(text, int(params.get("keep") or 0)), "شکلک‌های اضافه حذف شد."
+    if action == "shorten":
+        body, tags = _split_tags(text)
+        return _join(textutil.shorten(body, int(params.get("max_chars") or 700)), tags), "متن در مرزِ جمله کوتاه شد."
+    if action == "trim_hashtags":
+        body, tags = _split_tags(text)
+        return _join(body, tags[: int(params.get("max") or 5)]), "هشتگ‌های اضافه حذف شد."
+    if action == "add_branded":
+        tag = str(params.get("tag") or "").lstrip("#")
+        body, tags = _split_tags(text)
+        if tag and tag.lower() not in [t.lower() for t in tags]:
+            tags = [tag] + tags
+        return _join(body, tags), f"هشتگِ برند (#{tag}) اضافه شد."
+    if action == "add_hashtags":
+        body, tags = _split_tags(text)
+        need = max(0, int(params.get("min") or 0) - len(tags))
+        room = max(0, int(params.get("max") or 5) - len(tags))
+        picks: list[str] = []
+        if ctx is not None and need:
+            pol = ctx.hashtag_policy()
+            pool = [pol["branded"]] if pol["branded"] else []
+            pool += list(ctx.data["niche"]["keywords"]) + [w for p in ctx.pillars for w in p["keywords"]] + [ctx.data["niche"]["topic"]]
+            for cand in pool:
+                tag = re.sub(r"\s+", "_", str(cand or "").strip()).lstrip("#")
+                if tag and tag.lower() not in [t.lower() for t in tags + picks] and 2 <= len(tag) <= 40:
+                    picks.append(tag)
+                if len(picks) >= min(need, room):
+                    break
+        return _join(body, tags + picks), (f"{len(picks)} هشتگ از واژه‌های کلیدیِ کانال اضافه شد." if picks else "واژهٔ کلیدی‌ای برای هشتگ در هویتِ کانال نیست.")
+    if action == "append_cta":
+        cta = str(params.get("cta") or "").strip()
+        body, tags = _split_tags(text)
+        if cta and cta not in body:
+            body = f"{body}\n{cta}".strip()
+        return _join(body, tags), "فراخوانِ کانال به پایانِ متن اضافه شد."
+    if action == "soften_exclaims":
+        out = re.sub(r"[!！]{2,}", "!", text)
+        keep = {"n": 0}
+
+        def one(m):
+            """فقط اولین علامتِ تعجبِ هر متن می‌ماند؛ بقیه نقطه می‌شود."""
+            keep["n"] += 1
+            return "!" if keep["n"] <= 1 else "."
+
+        return re.sub(r"[!！]", one, out), "علامت‌های تعجب کم شد."
+    raise FixError("اصلاحِ ناشناخته: " + str(action))
+
+
+def apply_to_item(item, action: str, params: dict | None, ctx) -> dict:
+    """اصلاح را روی کارِ برنامه (`PlanItem`) اعمال و ذخیره می‌کند، نگهبان را دوباره می‌زند ⇒ {item_changed، note، report}.
+
+    `set_tone` فقط `meta["tone"]` را عوض می‌کند (لحنِ صدا)؛ بقیه `draft` را. کارِ تأییدشده/منتشرشده اصلاح نمی‌شود (`FixError`).
+    """
+    params = params or {}
+    if item.decision in ("approved", "done"):
+        raise FixError("این کار تأیید یا منتشر شده؛ اول تصمیم را بردارید.")
+    meta = dict(item.meta or {})
+    if action == "set_tone":
+        from services.audio import tone as tone_mod
+
+        key = str(params.get("tone") or "")
+        if key not in tone_mod.TONES:
+            raise FixError("لحنِ نامعتبر است.")
+        meta["tone"] = {"tone": key, "intensity": str(params.get("intensity") or "medium")}
+        meta["tone_source"] = "identity_fix"
+        note = f"لحنِ صدا به «{tone_mod.TONES[key].label}» عوض شد."
+        item.meta = meta
+        fields = ["meta", "updated_at"]
+    else:
+        new, note = fix_text(item.draft or "", action, params, ctx)
+        item.draft = new
+        item.ai_wait = False
+        meta["edited"] = True
+        item.meta = meta
+        fields = ["draft", "ai_wait", "meta", "updated_at"]
+    report = guard.check(ctx, guard.subject_from_item(item))
+    meta = dict(item.meta or {})
+    meta["identity"] = {"score": report["score"], "verdict": report["verdict"], "fp": report["fp"], "version": report["version"],
+                        "warnings": [{k: w[k] for k in ("code", "axis", "severity", "text", "fix")} for w in report["warnings"][:6]]}
+    meta.pop("identity_ignored", None)
+    item.meta = meta
+    item.save(update_fields=fields)
+    return {"note": note, "report": report}

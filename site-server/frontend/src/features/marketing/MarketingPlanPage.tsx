@@ -30,6 +30,8 @@ import {
   shiftPlan,
   startNextCycle,
 } from "./api";
+import "../identity/identity.css";
+import { IdentityWarnings, ItemTone, TONE_KINDS } from "./ItemTone";
 import "./marketing.css";
 
 type Tone = "neutral" | "brand" | "ok" | "warn" | "bad" | "info";
@@ -203,6 +205,8 @@ function ItemCard({
         <div className="mp-body">
           {item.brief && <p className="mp-brief">{item.brief}</p>}
           {item.needs_you && <Alert tone="warn" title="نیازمندِ شما">{item.needs_you}</Alert>}
+          <IdentityWarnings item={item} storeId={storeId} onChanged={onChanged} />
+          {TONE_KINDS.includes(item.kind) && !decided && <ItemTone item={item} storeId={storeId} onChanged={onChanged} />}
           {item.open_slots.length > 0 && (
             <Alert tone="warn" title="جای خالیِ پرنشده — تأیید و انتشار بسته است">
               <ul className="mp-list">

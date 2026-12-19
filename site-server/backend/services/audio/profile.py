@@ -21,11 +21,15 @@ are Tehran-standard, both are tagged with one personality. So:
   200 Hz up by 0.8 dB.
 * **Age** — not possible. There is no Persian child or elderly voice to select.
 * **Accent** — not possible. There is one Persian locale, `fa-IR`.
-* **Emotion** — not possible *for Persian*. Style tags (`cheerful`, `sad`) exist
-  in Azure's catalogue for some English voices and neither Persian voice carries
-  them; `edge_tts.Communicate` has no style parameter at all.
+* **Emotion** — no engine has a style TAG for Persian (Azure's `cheerful`/`sad`
+  exist for some English voices only; `edge_tts.Communicate` has no style
+  parameter). Since 12/12 the «لحن و احساس» layer (`tone.py`) gives it honestly:
+  not a fake emotion switch but a measured recipe over rate, pitch, melody
+  variation, brightness, pauses and loudness — see `tone.py` / docs/voice-tone-fa.md.
+  `VoiceProfile.tone*` carries the choice.
 
-The three that are not possible are **named and explained in the panel** rather
+The three that are not possible (for emotion: the ENGINE's own emotion tag; the tone recipe is offered instead)
+are **named and explained in the panel** rather
 than shipped as dropdowns that quietly do nothing. A shop that sets "emotion:
 excited" and hears no difference has learned that our settings are decorative,
 and that is a worse outcome than the setting not existing.
@@ -90,12 +94,13 @@ UNAVAILABLE = [
         "why": "فقط یک گویش فارسی (fa-IR) وجود دارد؛ لهجه‌ی منطقه‌ای نداریم.",
     },
     {
+        # از دورِ لحن (۱۲/۱۲): «احساسِ واقعی» (برچسبِ خودِ موتور) برای فارسی هنوز نیست و همین صادقانه گفته می‌شود؛
+        # به‌جایش لحنِ اندازه‌گیری‌شدهٔ services/audio/tone.py پیشنهاد می‌شود (همان بلوکِ «لحن و احساسِ صدا»).
         "key": "emotion",
-        "label": "احساس",
+        "label": "احساسِ واقعی (برچسبِ موتور)",
         "why": (
-            "برچسب احساس (شاد، غمگین، هیجان‌زده) برای بعضی صداهای انگلیسی هست "
-            "و برای هیچ‌کدام از دو صدای فارسی نیست. به‌جایش با **زیروبمی و "
-            "سرعت** می‌شود لحن را عوض کرد."
+            "برچسبِ احساسِ خودِ موتور (شاد، غمگین، هیجان‌زده) برای هیچ صدای فارسی نیست. به‌جایش در «لحن و احساسِ صدا» "
+            "یک لحن انتخاب کنید: دستوری اندازه‌گیری‌شده روی سرعت، زیروبمی، تنوعِ آهنگ، روشنی و مکث — نه احساسِ واقعیِ انسان."
         ),
     },
 ]
@@ -124,6 +129,19 @@ class VoiceProfile:
     #: A MOSS default voice id (services.audio.node_audio.presets) — used when MOSS on the processing node
     #: narrates; empty = the admin's default for the gender.
     preset: str = ""
+    #: «لحن و احساس» (services.audio.tone): کلیدِ لحن ('' = انتخاب‌نشده)، شدت (low|medium|high) و ریزتنظیمِ
+    #: سرعت (درصد) / زیروبمی (نیم‌پرده) که فقط به لایهٔ لحن می‌رسد، نه به لغزنده‌های قدیمیِ rate/pitch.
+    tone: str = ""
+    tone_intensity: str = "medium"
+    tone_rate: float = 0.0
+    tone_pitch: float = 0.0
+
+    def tone_spec(self):
+        """لحنِ این پروفایل به‌صورتِ `ToneSpec` (نامعتبر ⇒ بی‌لحن)؛ فقط می‌خواند."""
+        from .tone import ToneSpec
+
+        return ToneSpec.from_dict({"tone": self.tone, "intensity": self.tone_intensity,
+                                   "tone_rate": self.tone_rate, "tone_pitch": self.tone_pitch}, strict=False)
 
     def voice_id(self) -> str:
         """شناسهٔ صدای پیش‌فرضِ این زبان و جنسیت از فهرستِ صداهای فارسی/انگلیسی."""
@@ -149,6 +167,12 @@ class VoiceProfile:
                     "برسد، همان تصوری را می‌سازد که می‌خواهیم از آن فرار کنیم."
                 )
         self.voice_id()
+        from .tone import ToneError, ToneSpec
+
+        try:
+            ToneSpec(self.tone, self.tone_intensity, float(self.tone_rate or 0), float(self.tone_pitch or 0)).validate()
+        except (ToneError, TypeError, ValueError) as exc:
+            raise ProfileError(str(exc)) from exc
 
     def as_kwargs(self) -> dict:
         """What `edge_tts.Communicate` takes.
@@ -184,6 +208,9 @@ class VoiceProfile:
             parts.append("بم‌تر" if self.pitch < 0 else "زیرتر")
         if self.volume:
             parts.append("آرام‌تر" if self.volume < 0 else "بلندتر")
+        spec = self.tone_spec()
+        if spec.tone and spec.tone != "neutral":
+            parts.append(f"لحنِ {spec.label()}")
         return "، ".join(parts)
 
     def as_dict(self) -> dict:
@@ -196,6 +223,10 @@ class VoiceProfile:
             "language": self.language,
             "cloned_voice": self.cloned_voice,
             "preset": self.preset,
+            "tone": self.tone,
+            "tone_intensity": self.tone_intensity,
+            "tone_rate": self.tone_rate,
+            "tone_pitch": self.tone_pitch,
             "voice_id": self.voice_id(),
             "description": self.describe(),
         }
@@ -226,13 +257,31 @@ class VoiceProfile:
             cloned_voice=cloned,
             cloned_voice_name=cloned_name,
             preset=str(saved.get("preset") or "")[:40],
+            **_saved_tone(saved),
         )
+
+
+def _saved_tone(saved: dict) -> dict:
+    """فیلدهای لحن را از `voice_profile`ِ ذخیره‌شده می‌خواند؛ دادهٔ قدیمی/خراب ⇒ بی‌لحن (هرگز خطا نمی‌دهد)."""
+    from .tone import INTENSITY, TONES
+
+    tone = str(saved.get("tone") or "")
+    intensity = str(saved.get("tone_intensity") or "medium")
+    try:
+        rate, pitch = float(saved.get("tone_rate") or 0), float(saved.get("tone_pitch") or 0)
+    except (TypeError, ValueError):
+        rate, pitch = 0.0, 0.0
+    return {"tone": tone if tone in TONES else "", "tone_intensity": intensity if intensity in INTENSITY else "medium",
+            "tone_rate": rate, "tone_pitch": pitch}
 
 
 def options(language: str = "fa") -> dict:
     """Everything the panel needs to draw the form — including the refusals."""
+    from . import tone as tone_mod
+
     catalogue = PERSIAN_VOICES if language == "fa" else ENGLISH_VOICES
     return {
+        "tone": tone_mod.options(),
         "voices": [
             {"key": key, **value} for key, value in catalogue.items()
         ],

@@ -44,6 +44,11 @@
 
 > تغییرِ مدل یعنی مهاجرت: `cd backend && ../venv/bin/python manage.py makemigrations <app>` سپس `migrate`؛ پیش از مهاجرتِ دیتابیسِ زنده نسخهٔ پشتیبان بگیرید.
 
+## لحنِ صدا و هویتِ کانال (۱۲/۱۲)
+
+- **لحنِ هر کارِ صدادار**: `planner.ensure_plan` در پایان `channel_identity.hooks.annotate_plan` را صدا می‌زند؛ برای کارهای ریلز/استوری/گوینده/موشن/ویدیو لحنِ پیشنهادی را (از قالب، ستونِ محتوایی، هدف و لحنِ ستون در هویتِ کانال) با دلیل در `meta["tone"]`، `meta["tone_source"]` (`planner|user|identity_fix`) و `meta["tone_reason"]` می‌گذارد؛ انتخابِ کاربر (`PATCH …/items/<id>/` با `tone`) هرگز بازنویسی نمی‌شود و `tone=""` به پیشنهاد برمی‌گرداند. `producers.p_voiceover` همین لحن را به `studio.create_speech` می‌دهد.
+- **نگهبانِ هویت**: `runner._identity_gate` — فقط برای فروشگاهِ دارای هویتِ ثبت‌شده — کارِ پیش‌نویس/آماده‌ای را که با هویت نمی‌خواند (`drift`) به «نیازمندِ شما» می‌برد؛ نتیجه در `meta["identity"]` (با اثرِ انگشت؛ بدونِ تغییر دوباره سنجیده نمی‌شود) و `item_public` آن را با `tone`، `tone_source`، `tone_reason`، `identity`، `identity_ignored` می‌دهد.
+
 ## دورِ «آمادگیِ بازار» (۱۲/۰۵)
 
 - **نامِ فارسیِ برند**: متن‌ها از `facts["brand"]` (= `Store.brand_name_fa` یا املای تلفظِ ساده) می‌آیند؛ نامِ لاتین فقط در نشانی/لوگو.

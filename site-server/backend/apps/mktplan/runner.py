@@ -140,6 +140,29 @@ def derive(item: PlanItem, *, refresh: bool = False) -> tuple[str, str]:
     return S.PLANNED, item.message or ""
 
 
+def _identity_gate(item: PlanItem, status: str, msg: str) -> tuple[str, str]:
+    """نگهبانِ «هویتِ کانال» پیش از «آماده»: کارِ پیش‌نویس/آماده‌ای که با هویتِ ثبت‌شدهٔ کانال نمی‌خواند (انحرافِ موضوع، سبک یا لحن) به
+    «نیازمندِ شما» می‌رود و پیامش هشدارِ فارسی است؛ اصلاحِ یک‌کلیکی در `meta["identity"]["warnings"]` است.
+
+    فقط وقتی فروشگاه هویتِ فعال دارد کاری می‌کند؛ کارِ تأیید/رد‌شده یا کاری که مالک «انحرافِ عمدی» زده دست‌نخورده می‌ماند.
+    """
+    if status not in (S.READY, S.DRAFTED) or item.decision:
+        return status, msg
+    try:
+        from apps.channel_identity import hooks as identity_hooks
+
+        rep = identity_hooks.guard_plan_item(item)
+    except Exception as exc:  # noqa: BLE001 — لایهٔ هویت هرگز همگام‌سازی را نمی‌شکند
+        logger.info("mktplan: identity guard skipped for %s: %s", item.pk, exc)
+        return status, msg
+    if rep and rep.get("verdict") == "drift" and not (item.meta or {}).get("identity_ignored"):
+        first = (rep.get("warnings") or [{}])[0].get("text") or "از هویتِ کانال دور شده است."
+        from apps.common.fatext import fa_digits
+
+        return S.NEEDS_YOU, f"با هویتِ کانال نمی‌خواند ({fa_digits(rep.get('score'))}٪): {first}"
+    return status, msg
+
+
 def sync_item(item: PlanItem, *, refresh: bool = False) -> bool:
     """همگام‌سازیِ «item»
 
@@ -149,11 +172,12 @@ def sync_item(item: PlanItem, *, refresh: bool = False) -> bool:
     فراخوانی‌شده از: همین فایل: sync_plan؛ فایل‌های دیگر: mktplan/views.py؛ آزمون‌ها.
     """
     status, msg = derive(item, refresh=refresh)
+    status, msg = _identity_gate(item, status, msg)
     changed = status != item.status or (msg and msg != item.message and status in (S.WAITING_NODE, S.RUNNING, S.FAILED, S.NEEDS_YOU, S.READY))
     if status in (S.WAITING_NODE, S.RUNNING, S.FAILED, S.NEEDS_YOU, S.READY) and msg:
         item.message = msg[:300]
     item.status = status
-    item.save(update_fields=["status", "message", "refs", "updated_at"])
+    item.save(update_fields=["status", "message", "refs", "meta", "updated_at"])
     return bool(changed)
 
 
@@ -545,6 +569,8 @@ def item_public(i: PlanItem) -> dict:
         "error": producers.public_error(i.last_error),
         "checks": meta.get("checks") or [], "link": meta.get("link") or {}, "polish": _polish_public(meta),
         "adopted": bool(meta.get("adopted")), "polished": bool(meta.get("polished")), "companion": meta.get("for") or "",
+        "tone": meta.get("tone") or None, "tone_source": meta.get("tone_source") or "", "tone_reason": meta.get("tone_reason") or "",
+        "identity": meta.get("identity") or None, "identity_ignored": bool(meta.get("identity_ignored")),
         "refs": [{"type": r.get("type"), "id": r.get("id"), "label": r.get("label", ""), "url": r.get("url", ""), "state": r.get("state", ""),
                   "note": r.get("note", "")} for r in (i.refs or [])],
     }

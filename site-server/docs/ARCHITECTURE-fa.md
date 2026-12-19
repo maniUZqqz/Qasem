@@ -235,6 +235,34 @@ SPA با React 18 + TypeScript + Vite + Tailwind 4، زیرِ `/panel/` (`vite.c
 
 اصلاحِ محتوای موجود: `mktplan_repair --store <id> --only numbers,docs,drafts` (کاتالوگ و ارائه از نو با جدولِ تازه ساخته می‌شود)، `ideabank_clean`، و برای چغر `mktplan_shift --store 34 --plan starter --next`.
 
+## ۱۰ث. «لحن و احساسِ صدا» و «هویتِ کانال» (۱۴۰۵/۰۹/۲۱)
+
+دو قابلیتِ به‌هم‌پیوسته (شرحِ کامل: [`voice-tone-fa.md`](voice-tone-fa.md) و [`channel-identity-fa.md`](channel-identity-fa.md)):
+
+```
+ تنظیماتِ صدا / استودیوی صدا / کارِ برنامه ──► ToneSpec (لحن + شدت + ریزتنظیم)         services/audio/tone.py
+        │                                          │
+        │            native_for(موتور) ◄───────────┘   هر موتور بخشِ بومیِ خودش را می‌گیرد
+        ▼                                          │
+ get_tts_provider(store, tone=…) ──► Piper / Edge / Azure / OpenAI / ElevenLabs / MOSS (نود) / gTTS / کلون
+        │  (BaseTTSProvider.synthesize ⇒ _apply_tone)            │
+        ▼                                                         ▼
+ tone_dsp.apply: مکث ⇒ rubberband(فورمنت‌نگه‌دار) ⇒ شلفِ روشنی ⇒ loudnorm ≈ −۱۸ LUFS      tone_measure.verify (F0، سرعت، روشنی)
+
+ هویتِ کانال (apps/channel_identity)  ──►  hooks.prompt_block / image_suffix / hashtag_policy / identity_tone / annotate_plan
+        ▲                                          │
+ ویزارد (از داده‌های فروشگاه، با تأیید)             ▼
+        │                              مولدها: کپشن، اسکریپت، ایده، پوستر، برنامه، صدا
+ نسخه‌بندی (service.save_version)                   │
+                                                    ▼
+                             نگهبانِ هم‌خوانی (guard.check) در runner.sync_item ⇒ «نیازمندِ شما» + اصلاحِ یک‌کلیکی
+```
+
+- **لحن**: هشت لحن روی شش محور؛ هر موتور فقط بخشِ بومیِ خودش را اجرا می‌کند و باقی با پردازشِ ffmpeg؛ بدونِ لحنِ انتخاب‌شده خروجی دقیقاً مثلِ پیش است. روی نودِ MOSS فقط `agent.h_moss_tts` پارامترهای نمونه‌برداری و مرجعِ هم‌لحن را می‌گیرد.
+- **هویتِ کانال**: یک پروفایلِ نسخه‌دار برای هر (فروشگاه، کانال)؛ بدونِ نسخهٔ ثبت‌شده همهٔ قلاب‌ها خالی‌اند و هیچ رفتاری عوض نمی‌شود.
+- **اتصال‌ها**: `mktplan.runner._identity_gate` (پیش از «آماده»)، `mktplan.planner.ensure_plan` (لحنِ پیشنهادی)، `services/ai/prompts/product_analysis.brand_context`، `image_studio.build_image_prompt`، `ideabank/generator.build_prompt`، `services/audio/tts._choose_tone`.
+- **اگر خواستید عوض کنید**: لحنِ تازه ⇒ `tone.TONES`؛ نگاشتِ موتور ⇒ `tone.native_for` + همان `Provider` در `tts.py`؛ قاعدهٔ نگهبان ⇒ `channel_identity/guard.py` + `fixes.py`؛ اصلِ الگوریتم ⇒ `algorithm.PRINCIPLES` (با منبع و تاریخ).
+
 ## ۱۱. قراردادهای کد و مستندات
 
 - **توضیح در کد:** سربرگِ هر فایل می‌گوید چه می‌کند، چه نمادهایی دارد و چه کسی از آن استفاده می‌کند؛ هر تابع/کامپوننت/کلاس یک توضیحِ کوتاهِ فارسی دارد

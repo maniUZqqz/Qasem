@@ -1,15 +1,17 @@
 /**
  * پروفایلِ برند: لحن، قوانین و اطلاعاتِ پرداخت (`PATCH /stores/{id}/profile/`).
  * نمادهای اصلی: default StoreBrandPage().
- * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، features/stores/StoreLayout.tsx.
+ * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، features/stores/StoreLayout.tsx، features/stores/BrandToneCard.tsx (لحنِ پیش‌فرضِ صدا).
  * استفاده می‌شود در: App.tsx.
  */
 
 import { FormEvent, useState } from "react";
+import { Link } from "react-router-dom";
 
 import { api, errorMessage } from "../../api/client";
 import Icon from "../../components/Icon";
 import { Alert, Button, Card, Field, Input, SectionTitle, TextArea } from "../../components/ui";
+import BrandToneCard from "./BrandToneCard";
 import { useStore } from "./StoreLayout";
 
 /** پروفایل برند — لحن، قوانین، و اطلاعات پرداخت. */
@@ -83,6 +85,12 @@ export default function StoreBrandPage() {
               onChange={(e) => setProfile({ ...profile, brand_voice: e.target.value })}
             />
           </Field>
+          <div className="sm:col-span-2" data-testid="brand-tone-links">
+            <Alert tone="info" title="لحنِ ثابت برای کانال و صدا">
+              لحنِ <Link to={`/stores/${storeId}/voice`}>گوینده (گرم، شاد، آرام، جدی…)</Link> و هدف، حوزه و سبکِ ثابتِ کانال در{" "}
+              <Link to={`/stores/${storeId}/channel-identity`}>هویتِ کانال</Link> نگه داشته می‌شود؛ مولدها از همان‌ها پیروی می‌کنند.
+            </Alert>
+          </div>
           <Field label="قوانین ارسال">
             <TextArea
               rows={2}
@@ -118,6 +126,8 @@ export default function StoreBrandPage() {
           </div>
         </form>
       </Card>
+
+      <BrandToneCard storeId={storeId} setError={setError} setNotice={setNotice} />
     </div>
   );
 }

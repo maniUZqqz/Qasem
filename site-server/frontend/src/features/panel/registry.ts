@@ -116,6 +116,7 @@ export const PAGES: PanelPage[] = [
   { key: "products", section: "store", label: "محصولات", icon: "box", to: (id) => `/stores/${id}`, end: true },
   { key: "analytics", section: "store", label: "آمار", icon: "chart", to: (id) => `/stores/${id}/analytics` },
   { key: "brand", section: "store", label: "پروفایل برند", icon: "sparkle", to: (id) => `/stores/${id}/brand` },
+  { key: "channel_identity", section: "store", label: "هویتِ کانال", icon: "target", to: (id) => `/stores/${id}/channel-identity` },
   { key: "voice", section: "store", label: "صدا و گوینده", icon: "mic", to: (id) => `/stores/${id}/voice`, menu: false },
   { key: "voice_clone", section: "store", label: "کلونِ صدا", icon: "mic", to: (id) => `/stores/${id}/voice/clone`, menu: false },
   { key: "agent", section: "store", label: "ایجنت فروش", icon: "settings", to: (id) => `/stores/${id}/agent` },

@@ -23,13 +23,14 @@ import {
   fa,
 } from "../../components/ui";
 import { Pronunciation, StoreVoice, VoiceProfileValues, VoiceSpeaker } from "../../types";
+import ToneSelector, { toneLabel, type ToneValue } from "../audio/ToneSelector";
 import { useFlags } from "../panel/FlagsContext";
 import { useStore } from "./StoreLayout";
 import VoiceTabs from "./VoiceTabs";
 
 type Preview = {
   url: string;
-  speaker: { processor?: string; voice?: string; local?: boolean };
+  speaker: { processor?: string; voice?: string; local?: boolean; tone?: string };
   spoken_text: string;
   unresolved: string[];
 };
@@ -276,6 +277,29 @@ export default function StoreVoicePage() {
           ))}
         </div>
 
+        {data.options.tone && (
+          <div className="mt-6" data-testid="voice-tone-block">
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <h3 className="text-base font-bold" style={{ color: "var(--text)" }}>
+                لحن و احساسِ صدا
+              </h3>
+              {profile.tone && profile.tone !== "neutral" && <Badge tone="brand">{toneLabel(data.options.tone, { tone: profile.tone, tone_intensity: profile.tone_intensity ?? "medium" })}</Badge>}
+            </div>
+            <p className="mb-3 text-xs leading-6" style={{ color: "var(--text-3)" }}>
+              لحنِ پیش‌فرضِ همهٔ گفتارهای این فروشگاه (ریلز، استوری، استودیوی صدا). برنامه‌ریز برای هر کار لحنِ مناسبِ همان قالب را پیشنهاد می‌دهد و می‌توانید برای هر کار عوضش کنید.
+            </p>
+            <ToneSelector
+              options={data.options.tone}
+              allowAuto
+              autoLabel="بدونِ لحنِ پیش‌فرض"
+              value={{ tone: profile.tone ?? "", tone_intensity: profile.tone_intensity ?? "medium", tone_rate: profile.tone_rate ?? 0, tone_pitch: profile.tone_pitch ?? 0 }}
+              onChange={(v: ToneValue) => setProfile({ ...profile, ...v })}
+              hearing={hearing === "fa"}
+              onHear={() => void hear("fa")}
+            />
+          </div>
+        )}
+
         <div className="mt-5 flex flex-wrap items-end gap-2">
           <div className="min-w-[16rem] flex-1">
             <Field label="متن نمونه (اختیاری)" hint="خالی بماند، یک جمله‌ی نمونه خوانده می‌شود.">
@@ -315,6 +339,7 @@ export default function StoreVoicePage() {
               <span dir="ltr" style={{ color: "var(--text-3)" }}>
                 {preview.speaker.voice}
               </span>
+              {preview.speaker.tone && <Badge tone="brand">لحن: {preview.speaker.tone}</Badge>}
             </div>
             <div className="text-xs" style={{ color: "var(--text-3)" }}>
               آنچه گوینده خواند: {preview.spoken_text}

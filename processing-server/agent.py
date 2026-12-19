@@ -149,7 +149,7 @@ import uuid
 import zipfile
 from datetime import datetime, timezone
 
-VERSION = "2.40"
+VERSION = "2.41"
 START_TIME = time.time()                                          # this process started now (the panel checks the agent really restarted)
 HERE = os.path.dirname(os.path.abspath(__file__))                 # the code (replaced by every update)
 if HERE not in sys.path:
@@ -3131,12 +3131,61 @@ def moss_reference(job, p):
     return path
 
 
+#: فیلترهای مجازِ ساختِ «مرجعِ هم‌لحن» (لیستِ سفید؛ همان فهرستِ services/audio/tone_dsp.REFERENCE_FILTERS در سایت)
+TONE_REF_FILTERS = ("atempo", "highshelf", "lowshelf", "volume", "acompressor")
+#: پارامترهای نمونه‌برداریِ MOSS که سایت (لایهٔ لحن) می‌فرستد و سرور /run می‌پذیرد
+MOSS_SAMPLING_KEYS = ("top_p", "top_k", "repetition_penalty", "gap")
+
+
+def safe_tone_filter(flt):
+    """فیلترِ ffmpegِ مرجعِ هم‌لحن را فقط اگر از نام‌های لیستِ سفید و نویسه‌های بی‌خطر باشد برمی‌گرداند؛ وگرنه ''."""
+    import re
+
+    flt = str(flt or "").strip()
+    if not flt or not re.match(r"^[A-Za-z0-9=:.,\-+_ ]{1,400}$", flt):
+        return ""
+    for part in flt.split(","):
+        if part.split("=", 1)[0].strip() not in TONE_REF_FILTERS:
+            return ""
+    return flt
+
+
+def tone_reference(job, ref, tone):
+    """مرجعِ صدا را با لحن هماهنگ می‌کند: از مرجعِ خنثی یک نسخهٔ تندتر/روشن‌تر/آرام‌تر می‌سازد (هرگز زیروبمی را جابه‌جا نمی‌کند).
+
+    tone: dict ({key, intensity, ref_filter}) از payloadِ کار یا None. هر مشکلی (نبودِ ffmpeg، فیلترِ نامجاز، خطای اجرا) ⇒
+    همان مرجعِ اصلی؛ لحن هرگز یک گفتار را نمی‌شکند. خروجی: مسیرِ فایلِ مرجع.
+    """
+    if not isinstance(tone, dict):
+        return ref
+    flt = safe_tone_filter(tone.get("ref_filter"))
+    if not flt:
+        return ref
+    try:
+        import edit_render
+
+        ff = edit_render.ffmpeg_exe(sys.modules[__name__])
+        if not ff:
+            return ref
+        dest = job.out("ref-tone.wav")
+        r = subprocess.run([ff, "-nostdin", "-y", "-v", "error", "-i", ref, "-af", flt, "-ar", "24000", "-ac", "1", dest],
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, timeout=120)
+        if r.returncode == 0 and os.path.isfile(dest) and os.path.getsize(dest) > 1000:
+            return dest
+    except Exception as e:  # noqa: BLE001 - the tone must never break a narration
+        warn("tone reference skipped: %s" % e)
+    return ref
+
+
 def h_moss_tts(job):
     """کارِ «moss.tts»: گفتارِ فارسی/کلونِ صدا با MOSS-TTS می‌سازد.
 
+    لحن (۱۲/۱۲): اگر payload `tone` و پارامترهای نمونه‌برداری (`temperature`، `top_p`، `top_k`، `repetition_penalty`، `gap`)
+    داشته باشد، مرجعِ هم‌لحن ساخته و پارامترها به کارگرِ MOSS داده می‌شود؛ بدونِ آن‌ها رفتار دقیقاً مثلِ پیش است.
+
     ورودی: job؛ خروجی: dict(primary, engine, seconds, voice, license).
     خطا: JobError.
-    فراخوانی می‌کند: moss_reference, audio_ready, audio_run.
+    فراخوانی می‌کند: moss_reference, tone_reference, audio_ready, audio_run.
     فراخوانی‌شده از: همین فایل: h_voice_tts.
     """
     p = job.payload
@@ -3144,11 +3193,14 @@ def h_moss_tts(job):
     if not text:
         raise JobError("text is empty", retryable=False)
     out = os.path.basename(str(p.get("out") or "speech.wav"))
-    ref = moss_reference(job, p)
+    ref = tone_reference(job, moss_reference(job, p), p.get("tone"))
     url = audio_ready("moss", job)
     job.progress(0.2, "MOSS-TTS: speaking")
-    r = audio_run("moss", url, {"text": text, "reference": ref, "out": job.out(out), "seed": p.get("seed"),
-                                "temperature": p.get("temperature", 0.8)}, timeout=max(600, int(job.timeout_s or 600)))
+    body = {"text": text, "reference": ref, "out": job.out(out), "seed": p.get("seed"), "temperature": p.get("temperature", 0.8)}
+    for key in MOSS_SAMPLING_KEYS:
+        if p.get(key) not in (None, ""):
+            body[key] = p[key]
+    r = audio_run("moss", url, body, timeout=max(600, int(job.timeout_s or 600)))
     if not os.path.isfile(job.out(out)):
         raise JobError("MOSS-TTS returned no audio")
     return {"primary": out, "engine": "voice:moss-fa", "seconds": (r or {}).get("seconds"),

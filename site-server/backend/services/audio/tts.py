@@ -109,6 +109,59 @@ class BaseTTSProvider:
     use_pron = True
     #: Set only by the pronunciation test box («try another depth»): one depth for this one recording.
     depth_override = None
+    #: «لحن و احساس» (services/audio/tone.py): `ToneSpec` یا None؛ کلیدِ موتور برای نگاشتِ پارامترهای بومی؛ جنسیتِ
+    #: صدا (برای تبدیلِ نیم‌پرده به هرتز)؛ و اینکه این شیء خودش لحن را اعمال می‌کند (زنجیره نه؛ زیرموتورهایش می‌کنند).
+    tone = None
+    tone_engine = ""
+    gender = "male"
+    applies_tone = True
+    #: آخرین لحنی که واقعاً روی خروجی اعمال شد (برای گزارش)
+    tone_applied = ""
+
+    def set_tone(self, spec) -> None:
+        """لحنِ این گوینده را تنظیم می‌کند (`ToneSpec` یا None)؛ خنثی/None ⇒ رفتارِ پیشینِ بی‌لحن."""
+        self.tone = spec if (spec is not None and getattr(spec, "active", False)) else None
+
+    def _native(self):
+        """پارامترهای بومیِ لحن برای این موتور (`tone.Native`)؛ بدونِ لحن ⇒ `Native` خالی."""
+        from . import tone as tone_mod
+
+        if self.tone is None:
+            return tone_mod.Native()
+        return tone_mod.native_for(self.tone_engine or self.name, self.tone, gender=self.gender, base=self._tone_base())
+
+    def _tone_base(self) -> dict:
+        """گزینه‌های پایهٔ موتور که نگاشتِ لحن لازم دارد (زیرکلاس‌ها بازنویسی می‌کنند)."""
+        return {}
+
+    def _apply_tone(self, path):
+        """پردازشِ باقی‌ماندهٔ لحن را روی فایلِ ساخته‌شده اعمال می‌کند؛ هر مشکلی ⇒ همان فایلِ اصلی.
+
+        فایلِ خروجی همیشه wav است (Piper/MOSS هم wav می‌دهند): برای mp3 ورودی، `<نام>.wav` کنارش نوشته و برگردانده می‌شود.
+        """
+        spec = self.tone
+        if spec is None or not self.applies_tone or not spec.active:
+            return path
+        from . import tone_dsp
+
+        src = Path(path)
+        final = src if src.suffix.lower() == ".wav" else src.with_suffix(".wav")
+        tmp = src.with_name(src.stem + ".tone-tmp.wav")
+        try:
+            done = tone_dsp.apply(src, tmp, spec, self._native(), use_pitch=self.tone_engine != "clone")
+            if Path(done) == tmp and tmp.is_file():
+                tmp.replace(final)
+                self.tone_applied = spec.label()
+                return final
+        except Exception as exc:  # noqa: BLE001 — a narration is never lost to the tone layer
+            logger.warning("tone layer failed for %s: %s", self.name, exc)
+        finally:
+            if tmp.exists():
+                try:
+                    tmp.unlink()
+                except OSError:
+                    pass
+        return path
 
     def __init_subclass__(cls, **kwargs):
         """Every engine's ``synthesize`` refuses a text with nothing speakable in it, with one clear Persian message."""
@@ -125,7 +178,7 @@ class BaseTTSProvider:
             if isinstance(text, str):
                 text = strip_controls(text)          # a NUL / control character is never speech and breaks Piper's phonemiser and SSML
             require_speakable(text, getattr(self, "language", "fa"))
-            return inner(self, text, out_path, *args, **kw)
+            return self._apply_tone(inner(self, text, out_path, *args, **kw))
 
         guarded._speakable_guard = True
         cls.synthesize = guarded
@@ -144,10 +197,13 @@ class BaseTTSProvider:
 
     def describe(self) -> dict:
         """توصیفِ موتور (نام، صدا، محلی/ابری، پردازنده) برای رابط و گزارش."""
-        return {
+        out = {
             "engine": self.name, "voice": self.voice,
             "local": self.is_local, "processor": self.processor,
         }
+        if self.tone is not None:
+            out["tone"] = self.tone.label()
+        return out
 
 
 SUPPORTED_LANGUAGES = ("fa", "en")
@@ -159,6 +215,33 @@ def voice_for_language(language: str) -> str:
     if language == "en":
         return conf.get("TTS_VOICE_EN", "en-US-ChristopherNeural")
     return conf.get("TTS_VOICE_FA", conf.get("TTS_VOICE", "fa-IR-FaridNeural"))
+
+
+def _merge_prosody(profile_kwargs: dict, native: dict) -> dict:
+    """سرعت/زیروبمیِ پروفایلِ فروشگاه را با سرعت/زیروبمیِ لحن جمع می‌کند (برای SSML/edge-tts).
+
+    profile_kwargs: خروجیِ `VoiceProfile.as_kwargs()` («+10%»، «-5Hz»)؛ native: `{"rate": درصد, "pitch_hz": هرتز}`.
+    خروجی: dict تازه با رشته‌های «+N%» و «+NHz» (هر کدام صفر باشد حذف می‌شود)؛ سقفِ ±۵۰ تا SSML نامعتبر نشود.
+    """
+    if not native:
+        return profile_kwargs
+
+    def number(value, suffix):
+        """«+10%» یا «-5Hz» ⇒ عددِ صحیح؛ خالی ⇒ ۰."""
+        try:
+            return int(str(value).replace(suffix, "").replace("+", "")) if value not in (None, "") else 0
+        except ValueError:
+            return 0
+
+    out = dict(profile_kwargs)
+    rate = max(-50, min(50, number(profile_kwargs.get("rate"), "%") + int(native.get("rate", 0) or 0)))
+    pitch = max(-50, min(50, number(profile_kwargs.get("pitch"), "Hz") + int(native.get("pitch_hz", 0) or 0)))
+    for key, value, unit in (("rate", rate, "%"), ("pitch", pitch, "Hz")):
+        if value:
+            out[key] = f"{value:+d}{unit}"
+        else:
+            out.pop(key, None)
+    return out
 
 
 def _require_output(out: Path, engine: str) -> Path:
@@ -196,12 +279,17 @@ class PiperProvider(BaseTTSProvider):
     name = "piper"
     is_local = True
     processor = "Piper روی همین سیستم (آفلاین)"
+    tone_engine = "piper"
 
     def __init__(self, model: str, *, options: dict | None = None, rate: int = 0):
         """مدلِ Piper (پیش‌فرض `fa_IR-gyro-medium`)، گزینه‌ها و سرعت را نگه می‌دارد."""
         self.voice = (model or "fa_IR-gyro-medium").removesuffix(".onnx")
         self.options = dict(options or {})
         self.rate = int(rate or 0)
+
+    def _tone_base(self) -> dict:
+        """گزینهٔ پایهٔ مکثِ بینِ جمله‌ها برای نگاشتِ لحن."""
+        return {"sentence_silence": float(self.options.get("sentence_silence", 0.25))}
 
     def _load(self):
         """مدل و فایلِ تنظیمِ `.onnx.json` را بارگذاری می‌کند؛ نبودنشان ⇒ `TTSError` با راهنمای نصب."""
@@ -238,20 +326,31 @@ class PiperProvider(BaseTTSProvider):
         length = self.options.get("length_scale")
         if length is None:
             length = getattr(tuned, "length_scale", None)
-        if self.rate:
+        native = self._native().params          # لحن: سرعت و تنوعِ آهنگ از خودِ Piper (length/noise scale)
+        total_rate = self.rate + float(native.get("rate", 0) or 0)
+        if total_rate:
             # A profile's "+10 %" means faster, i.e. shorter phonemes.
             base = float(length) if length is not None else 1.0
-            length = max(0.6, min(1.6, base / (1 + self.rate / 100.0)))
+            length = max(0.6, min(1.6, base / (1 + total_rate / 100.0)))
 
         def option(name):
             """یک گزینهٔ عددی موتور (یا None) را برمی‌گرداند."""
             value = self.options.get(name)
             return None if value is None else float(value)
 
+        noise, noise_w = option("noise_scale"), option("noise_w")
+        mul = native.get("noise_mul")
+        if mul:
+            # variation of the melody: scale the voice's own (or the admin's) noise values, never below/above sane bounds
+            # only `noise_scale` (the melody): `noise_w` also changes the DURATIONS, which measured as an unwanted speed
+            # change (low-variation tones came out faster) and would fight the explicit rate axis
+            tuned_noise = noise if noise is not None else getattr(tuned, "noise_scale", None)
+            noise = max(0.2, min(1.2, (float(tuned_noise) if tuned_noise is not None else 0.667) * float(mul)))
+
         return SynthesisConfig(
             length_scale=None if length is None else float(length),
-            noise_scale=option("noise_scale"),
-            noise_w_scale=option("noise_w"),
+            noise_scale=noise,
+            noise_w_scale=noise_w,
         )
 
     def _chunks(self, voice, config, text: str):
@@ -283,7 +382,7 @@ class PiperProvider(BaseTTSProvider):
         out = Path(out_path)
         out.parent.mkdir(parents=True, exist_ok=True)
         wav = out.with_suffix(".wav")
-        silence = float(self.options.get("sentence_silence", 0.25))
+        silence = float(self._native().params.get("sentence_silence") or self.options.get("sentence_silence", 0.25))
         try:
             voice = self._load()
             config = self._config(voice)
@@ -383,6 +482,7 @@ class EdgeTTSProvider(BaseTTSProvider):
     name = "edge"
     is_local = False
     processor = "مایکروسافت (Edge TTS)"
+    tone_engine = "edge"
 
     def __init__(self, voice=None, profile=None):
         """صدای Edge (و پروفایلِ سرعت/زیر‌بمی) را تنظیم می‌کند."""
@@ -413,6 +513,7 @@ class EdgeTTSProvider(BaseTTSProvider):
         # profile sends the same request an unset provider would, so a default
         # profile costs nothing and cannot change the output.
         tuning = self.profile.as_kwargs() if self.profile is not None else {}
+        tuning = _merge_prosody(tuning, self._native().params)       # لحن: سرعت و زیروبمی از SSMLِ خودِ موتور
         try:
             communicate = edge_tts.Communicate(text, self.voice, **tuning)
             asyncio.run(communicate.save(str(out)))
@@ -435,6 +536,7 @@ class AzureTTSProvider(BaseTTSProvider):
     name = "azure"
     is_local = False
     processor = "مایکروسافت (Azure Speech)"
+    tone_engine = "azure"
 
     def __init__(self, engine: engine_registry.Engine, voice: str, profile=None):
         """موتورِ Azure و صدا (پیش‌فرض `fa-IR-FaridNeural`) را نگه می‌دارد."""
@@ -459,6 +561,7 @@ class AzureTTSProvider(BaseTTSProvider):
         out.parent.mkdir(parents=True, exist_ok=True)
         lang = "-".join(self.voice.split("-")[:2]) or "fa-IR"
         prosody = self.profile.as_kwargs() if self.profile is not None else {}
+        prosody = _merge_prosody(prosody, self._native().params)      # لحن: SSML prosody (express-as برای فارسی نیست)
         attrs = " ".join(f'{k}="{v}"' for k, v in prosody.items())
         rendered = self._pron(text, "azure", mode="sub")
         body = rendered.ssml if (rendered is not None and rendered.ssml) else html.escape(text)
@@ -503,6 +606,7 @@ class OpenAITTSProvider(BaseTTSProvider):
     name = "openai_tts"
     is_local = False
     processor = "API گفتار سازگار با OpenAI"
+    tone_engine = "openai_tts"
 
     def __init__(self, engine: engine_registry.Engine, voice: str, rate: int = 0):
         """موتورِ OpenAI، صدا (پیش‌فرض `onyx`) و سرعت."""
@@ -526,10 +630,14 @@ class OpenAITTSProvider(BaseTTSProvider):
             "response_format": "mp3",
         }
         instructions = self.engine.options.get("instructions")
+        native = self._native().params
+        if native.get("instructions") and str(payload["model"]).startswith("gpt-4o"):
+            # gpt-4o-mini-tts follows a free-text style instruction: the tone's recipe goes after the admin's own line
+            instructions = f"{instructions} {native['instructions']}".strip() if instructions else native["instructions"]
         if instructions:
             payload["instructions"] = instructions
-        if self.rate:
-            payload["speed"] = round(1 + self.rate / 100.0, 2)
+        if self.rate or native.get("speed"):
+            payload["speed"] = round(max(0.5, min(1.5, (1 + self.rate / 100.0) * float(native.get("speed", 1.0)))), 2)
         url = self.engine.base_url.rstrip("/") + "/audio/speech"
         try:
             response = egress.post_for_url(
@@ -557,6 +665,7 @@ class ElevenLabsProvider(BaseTTSProvider):
     name = "elevenlabs"
     is_local = False
     processor = "ElevenLabs"
+    tone_engine = "elevenlabs"
 
     def __init__(self, engine: engine_registry.Engine, voice: str):
         """موتورِ ElevenLabs و شناسهٔ صدا."""
@@ -576,13 +685,21 @@ class ElevenLabsProvider(BaseTTSProvider):
         rendered = self._pron(text, "elevenlabs", depth="normalize")
         if rendered is not None and rendered.text.strip():
             text = rendered.text
+        model_id = self.engine.model_name or "eleven_v3"
+        native = self._native().params
+        stability, style = float(options.get("stability", 0.5)), float(options.get("style", 0.0))
+        if native:
+            # لحن: پایداریِ کمتر و سبکِ بیشتر = بیانِ پرنوسان‌تر؛ برچسبِ احساس فقط در eleven_v3 (برچسب‌های صوتی)
+            stability, style = float(native.get("stability", stability)), float(native.get("style", style))
+            if native.get("tag") and "v3" in model_id:
+                text = f"[{native['tag']}] {text}"
         payload = {
             "text": text,
-            "model_id": self.engine.model_name or "eleven_v3",
+            "model_id": model_id,
             "voice_settings": {
-                "stability": float(options.get("stability", 0.5)),
+                "stability": stability,
                 "similarity_boost": float(options.get("similarity_boost", 0.75)),
-                "style": float(options.get("style", 0.0)),
+                "style": style,
                 "use_speaker_boost": bool(options.get("use_speaker_boost", True)),
             },
         }
@@ -609,6 +726,7 @@ class GTTSProvider(BaseTTSProvider):
     name = "gtts"
     is_local = False
     processor = "گوگل (Google Translate TTS)"
+    tone_engine = "gtts"
 
     def __init__(self, language=None):
         """زبانِ gTTS را از ورودی یا `TTS_LANGUAGE` تنظیم می‌کند."""
@@ -651,6 +769,14 @@ class ChainTTSProvider(BaseTTSProvider):
     """
 
     name = "chain"
+    #: لحن را زیرموتورها اعمال می‌کنند؛ زنجیره دوباره اعمال نمی‌کند (وگرنه دوبار پردازش می‌شد)
+    applies_tone = False
+
+    def set_tone(self, spec) -> None:
+        """لحن را به همهٔ موتورهای زنجیره می‌دهد تا هر کدام که حرف زد آن را اعمال کند."""
+        super().set_tone(spec)
+        for provider in self.providers:
+            provider.set_tone(spec)
 
     def __init__(self, providers: list[BaseTTSProvider]):
         """زنجیره‌ای از موتورها به‌ترتیبِ اولویت؛ خالی ⇒ `TTSError`."""
@@ -747,14 +873,42 @@ def build_provider(engine: engine_registry.Engine, language: str, profile=None) 
     raise TTSError(f"Unknown voice engine '{kind}'")
 
 
-def get_tts_provider(language: str | None = None, store=None, *, profile=None) -> BaseTTSProvider:
+def _choose_tone(store, profile, tone):
+    """لحنِ مؤثرِ یک گوینده: `tone` صریح (ToneSpec/dict) ⇒ لحنِ `profile` (پروفایلِ ذخیره‌شدهٔ فروشگاه یا پروفایلِ در حالِ پیش‌نمایش؛
+    وقتی پروفایل هست مرجعِ تصمیم است و لحنِ خالیِ آن یعنی «لحنِ پیش‌فرضی نیست») ⇒ لحنِ پیش‌فرضِ فروشگاه (فقط بدونِ پروفایل) ⇒
+    لحنِ «هویتِ کانال» ⇒ هیچ."""
+    from . import tone as tone_mod
+
+    if tone is not None:
+        return tone if isinstance(tone, tone_mod.ToneSpec) else tone_mod.ToneSpec.from_dict(tone, strict=False)
+    if profile is not None and hasattr(profile, "tone_spec"):
+        spec = profile.tone_spec()
+        if spec.active:
+            return spec
+    elif store is not None:
+        saved = tone_mod.store_default(store)
+        if saved.active:
+            return saved
+    if store is not None:
+        try:       # «هویتِ کانال»: وقتی فروشگاه لحنِ پیش‌فرضِ خودش را ندارد، لحنِ ثبت‌شده در هویتِ کانال
+            from apps.channel_identity import hooks as identity_hooks
+
+            return identity_hooks.identity_tone(store)
+        except Exception:  # noqa: BLE001 — هویتِ کانال اختیاری است
+            return None
+    return None
+
+
+def get_tts_provider(language: str | None = None, store=None, *, profile=None, tone=None) -> BaseTTSProvider:
     """The narrator for a language, honouring the admin's order and the store's policy.
 
     Returns the single provider when only one engine is usable, and a chain
     otherwise. `store` is optional only so the engine-level tests can build a
     provider without a database; every real call site passes one. `profile`
     overrides the store's saved voice profile — the settings page previews a
-    profile before the shop saves it.
+    profile before the shop saves it. `tone` (a `ToneSpec` or its dict) is the
+    emotion/tone of THIS narration; without it the profile's tone and then the
+    store's default tone apply, and with none of them the output is unchanged.
     """
     if language is not None and language not in SUPPORTED_LANGUAGES:
         raise TTSError(f"Unsupported TTS language '{language}' — supported: {SUPPORTED_LANGUAGES}")
@@ -769,7 +923,11 @@ def get_tts_provider(language: str | None = None, store=None, *, profile=None) -
     if clone_id and language == "fa":
         from . import voice_clone
 
-        return voice_clone.provider_for(store, clone_id)
+        cloned = voice_clone.provider_for(store, clone_id)
+        cloned.tone_engine = "clone"                 # هویتِ صدای کلون‌شده: بدونِ جابه‌جاییِ زیروبمی
+        if language == "fa":
+            cloned.set_tone(_choose_tone(store, profile, tone))
+        return cloned
 
     resolution = engine_registry.resolve(engine_registry.VOICE, store)
     if not resolution.engines:
@@ -808,6 +966,11 @@ def get_tts_provider(language: str | None = None, store=None, *, profile=None) -
     if not providers:
         raise TTSError(f"هیچ موتوری برای زبان «{language}» صدا ندارد")
     provider = providers[0] if len(providers) == 1 else ChainTTSProvider(providers)
+    spec = _choose_tone(store, profile, tone)
+    if spec is not None:
+        for built in providers:
+            built.gender = gender
+        provider.set_tone(spec)
     _enforce_policy(provider, store)
     return provider
 

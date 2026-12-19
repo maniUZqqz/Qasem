@@ -87,6 +87,17 @@ def source_text(store, product, topic: str, instruction: str, facts: list[str], 
 
 # ───────────────────────────── پرسش از هوش مصنوعی
 
+def _identity_block(store) -> str:
+    """بلوکِ «هویتِ کانال» (حوزه، ستون‌ها، ممنوع‌ها) برای ایده‌ها؛ بدونِ هویتِ ثبت‌شده ⇒ '' (پرامپت مثلِ پیش)."""
+    try:
+        from apps.channel_identity import hooks
+
+        block = hooks.prompt_block(store, "ideas").strip()
+        return block + "\n" if block else ""
+    except Exception:  # noqa: BLE001 — لایهٔ هویت اختیاری است
+        return ""
+
+
 def build_prompt(*, store, product, category: str, count: int, topic: str, instruction: str, facts: list[str], liked: list[dict],
                  existing_titles: list[str], product_names: list[str] | None = None) -> str:
     """پرامپتِ «ایده بساز» را از فروشگاه، محصول، دسته، تعداد، موضوع و حقایقِ واقعی می‌سازد.
@@ -106,6 +117,7 @@ def build_prompt(*, store, product, category: str, count: int, topic: str, instr
     return (
         f"Write exactly {count} NEW content ideas for this shop.\n{cat_line}\n\n"
         f"Known facts about the shop (use ONLY these; do not invent anything): {shop}\n"
+        f"{_identity_block(store)}"
         f"Context: {json.dumps(ctx, ensure_ascii=False)}\n\n"
         "Rules:\n"
         "- Everything is natural Persian (fa), except JSON keys and the values of format/channel/category.\n"

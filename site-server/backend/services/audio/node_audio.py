@@ -281,6 +281,7 @@ class NodeMossProvider(BaseTTSProvider):
     name = "moss"
     is_local = True            # our own processing server: the text stays inside the company
     wait_s = 900
+    tone_engine = "moss"
 
     def __init__(self, voice_id: str):
         """صدا را از شناسه (preset/moss) می‌گیرد و تنظیمات پیش‌فرضِ آن را می‌خواند."""
@@ -300,6 +301,7 @@ class NodeMossProvider(BaseTTSProvider):
         rendered = self._pron(text, "moss")
         spoken = rendered.text if (rendered is not None and rendered.text.strip()) else text
         payload = {"text": spoken, "engine": "moss-fa", "voice": self.voice, "out": "speech.wav", "strict": True}
+        payload.update(tone_payload(self.tone))          # لحن: پارامترهای نمونه‌برداری + مرجعِ هم‌لحن (گره اجرا می‌کند)
         if takes:
             payload["seed"] = 7919 * takes + len(text)      # a retake must be a different take
         try:
@@ -314,6 +316,23 @@ class NodeMossProvider(BaseTTSProvider):
         out = super().describe()
         out.update({"license": "Apache-2.0", "commercial": True})
         return out
+
+
+def tone_payload(spec) -> dict:
+    """بخشِ «لحن»ِ payloadِ کارِ `voice.tts` برای MOSS روی گره: دمای نمونه‌برداری، top_p، فاصلهٔ تکه‌ها و فیلترِ مرجعِ هم‌لحن.
+
+    spec: `ToneSpec` یا None (خنثی ⇒ `{}` و کار دقیقاً مثلِ پیش از لحن است). گره فقط فیلترِ مرجع را از لیستِ سفید
+    (`tone_dsp.safe_reference_filter`) می‌پذیرد؛ پردازشِ باقی‌مانده (سرعت، زیروبمی، روشنی، بلندی) بعد از دریافتِ فایل در سایت انجام می‌شود.
+    """
+    if spec is None or not getattr(spec, "active", False):
+        return {}
+    from . import tone as tone_mod
+    from . import tone_dsp
+
+    native = tone_mod.native_for("moss", spec).params
+    out = {k: native[k] for k in ("temperature", "top_p", "gap") if k in native}
+    out["tone"] = {"key": spec.key, "intensity": spec.intensity, "ref_filter": tone_dsp.reference_filter(spec)}
+    return out
 
 
 def moss_ready() -> tuple[bool, str]:

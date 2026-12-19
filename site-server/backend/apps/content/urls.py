@@ -39,6 +39,8 @@ from .views_sound import (
     SceneSpeakerView,
     SoundCatalogueView,
     StoreVoiceView,
+    ToneOptionsView,
+    ToneSuggestView,
     VoicePreviewView,
 )
 from .views_editor_pro import (
@@ -136,6 +138,11 @@ urlpatterns = [
     path(
         "stores/<int:store_id>/voice/preview/",
         VoicePreviewView.as_view(), name="store-voice-preview",
+    ),
+    path("audio/tones/", ToneOptionsView.as_view(), name="audio-tones"),
+    path(
+        "stores/<int:store_id>/voice/tone-suggest/",
+        ToneSuggestView.as_view(), name="store-voice-tone-suggest",
     ),
     # «کلونِ صدا»: consent, recordings and builds here; the voice itself on a processing node.
     path("stores/<int:store_id>/voice/clones/", ClonedVoiceListView.as_view(), name="voice-clones"),

@@ -13,6 +13,7 @@
 | `_common.py` | اسکلتِ مشترکِ کارگرهای صوتیِ GPU (MOSS-TTS و MOSS-SoundEffect). |
 | `acestep_server.py` | موسیقیِ پس‌زمینه با ACE-Step 1.5 از راهِ REST API خودش. |
 | `moss_sfx_server.py` | فضاسازی و جلوه‌های صوتی با MOSS-SoundEffect v2.0. |
+| `tone_probe.py` | آزمونِ لحن روی همین سرورِ پردازش: یک جمله را با MOSS در چند لحن می‌سازد (طرح را `backend/tools/tone_node_plan.py` می‌نویسد)؛ `--fake` بدونِ مدل؛ `--engine piper --voice-model <onnx>` همان آزمون با Piper (گرهی که هنوز MOSS ندارد). |
 | `moss_tts_server.py` | گفتارِ فارسی و کلونِ صدا با MOSS-TTS-Realtime به‌همراهِ LoRA فارسی. |
 
 ## آزمون‌ها

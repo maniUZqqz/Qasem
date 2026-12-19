@@ -322,6 +322,29 @@
 
 - `migrations/` — 5 فایلِ مهاجرتِ دیتابیس (تولیدشده توسطِ `makemigrations`؛ مستند نمی‌شوند).
 
+### `backend/apps/channel_identity/`
+
+- `README-fa.md` — راهنمای توسعه‌دهندهٔ «هویتِ کانال»: ساختار، قراردادها، مدل‌ها، API و «اگر خواستید X را عوض کنید».
+- `__init__.py` — بستهٔ «هویتِ کانال».
+- `algorithm.py` — پنلِ «الگوریتم»: اصولِ منبع‌دارِ رتبه‌بندیِ اینستاگرام (کلاسِ اطمینان: رسمی/گزارش‌شده/استنباط) و بررسیِ برنامهٔ بازاریابی با آن‌ها.
+- `apps.py` — پیکربندیِ AppConfig این اپ در Django (اپ «channel_identity»).
+- `context.py` — `IdentityContext`: نمای فقط‌خواندنیِ هویتِ فعال برای مولدها (واژگان، سیاستِ کپشن/هشتگ، لحن، `visual_prompt`، `prompt_block`).
+- `fixes.py` — اصلاح‌های یک‌کلیکیِ قطعیِ متن و لحن (`fix_text`، `apply_to_item`).
+- `guard.py` — نگهبانِ هم‌خوانی: سه امتیازِ موضوع/سبک/لحن + هشدارِ فارسی + اصلاح؛ `score_recent` برای N محتوای اخیر.
+- `hooks.py` — قلاب‌های مولدها و برنامه (`prompt_block`، `image_suffix`، `hashtag_policy`، `identity_tone`، `annotate_plan`، `guard_plan_item`).
+- `models.py` — `ChannelIdentity`، `ChannelIdentityVersion`، `ConsistencyReport`.
+- `schema.py` — شکلِ دادهٔ هویت و `clean()` (اعتبارسنجی، خطا/یادداشتِ فارسی، `completeness`، `options`).
+- `service.py` — ذخیرهٔ نسخه‌دار، تاریخچه، تفاوت، بازگشت و `context_for`.
+- `textutil.py` — ابزارِ متنِ فارسی: یکسان‌سازی، واژه‌شکنی، شمارشِ شکلک/هشتگ، نشانه‌های رسمی/محاوره‌ای.
+- `tests.py` — آزمون‌های هویتِ کانال (اعتبارسنجی، نسخه‌بندی، نگهبان، اصلاح، ویزارد، الگوریتم، اتصال به برنامه و مولدها، API).
+- `urls.py` — مسیرهای URLِ این اپ (به urls اصلی include می‌شود): `/api/v1/stores/<id>/channel-identity/…`.
+- `views.py` — API هویتِ کانال (نسخه‌ها، ویزارد، سنجش، اصلاح، امتیازِ هم‌خوانی، الگوریتم).
+
+### `backend/apps/channel_identity/migrations/`
+
+- `0001_initial.py` — جدول‌های هویت، نسخه‌ها و گزارش‌های هم‌خوانی (Django؛ فقط جدولِ تازه).
+- `__init__.py` — بستهٔ مهاجرت‌ها.
+
 ### `backend/apps/cms/`
 
 - `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
@@ -551,6 +574,7 @@
 
 ### `backend/apps/content/`
 
+- `tests_tone_studio.py` — آزمونِ «لحن و احساسِ صدا» در استودیوی صدا (payload کارِ گره، لحنِ پیش‌فرضِ فروشگاه، پردازشِ بعد از برگشتِ فایل، کلیدِ استفادهٔ دوبارهٔ Piper).
 - `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتونیِ «content»؛ جز علامتِ بسته بودن چیزِ دیگری در این فایل نیست.
 - `admin.py` — ثبتِ مدل‌های اپِ «content» در ادمینِ جنگو (/admin/): Caption، GeneratedImage، VideoScript.
@@ -2581,6 +2605,10 @@
 
 ### `backend/services/audio/`
 
+- `tone.py` — «لحن و احساسِ صدا»: هشت لحن روی شش محور، `ToneSpec`، پیشنهاد/انتخاب و نگاشتِ بومیِ هر موتور.
+- `tone_dsp.py` — بخشِ باقی‌ماندهٔ لحن با ffmpeg/numpy (مکث، rubberband با حفظِ فورمنت، شلفِ روشنی، loudnorm ≈ −۱۸) و فیلترِ مرجعِ هم‌لحنِ MOSS.
+- `tone_measure.py` — سنجشِ عینیِ لحن (F0، سرعت، شیبِ طیفی، بلندی) و `verify`.
+- `tests_tone.py` — آزمون‌های لحن (سیگنالِ ساختگی).
 - `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ «صدا»: گویندگی (tts.py + لایهٔ تلفظِ فارسیِ fa_pron/)، موتورهای صدا (engines.py)، نویزگیری (denoise.py)، فضاسازی و کتابخانهٔ صدا (soundscape.py، library.py)، موسیقی (music.py، starter_music.py)، پردازشِ ضبط (profile،…
 - `denoise.py` — حذفِ نویز از صدایی که فروشگاه ضبط کرده، روی همین ماشین: موتورهای DeepFilter، RNNoise، طیفی (noisereduce) و `afftdn` ffmpeg.
@@ -2823,6 +2851,7 @@
 
 ### `backend/tools/`
 
+- `tone_node_plan.py` — طرحِ آزمونِ لحن برای سرورِ پردازش (`plan`) و گزارشِ عینیِ پیش/پس از پردازش (`report`) با همان کدِ تولیدی؛ `--engine moss|piper` (Piper: پیکربندیِ دقیقِ `PiperProvider` برای هر لحن).
 - `__init__.py` — نشانگرِ بستهٔ پایتون (معمولاً خالی).
 - `e2e_api_test.py` — End-to-end drive of the REAL HTTP API against the fake model stack.
 - `fake_ai_stack.py` — Stand-ins for Ollama and ComfyUI, used by `python manage.py selftest`.
@@ -2938,6 +2967,7 @@
 
 ### `frontend/src/features/audio/`
 
+- `ToneSelector.tsx` — انتخابگرِ «لحن و احساسِ صدا»: کارتِ لحن‌ها، شدت، ریزتنظیمِ سرعت/زیروبمی، «بشنو» و راهنمای صادقانهٔ موتورها.
 - `AssetCard.tsx` — کارتِ یک صدای تولیدشده (گفتار/افکت/موسیقی) و هوکِ `useLiveAsset` که تا نهایی‌شدنِ کارِ نود هر ۳ ثانیه وضعیت را تازه می‌کند.
 - `AudioLayout.tsx` — قابِ بخشِ «صدا» (گفتار، کلونِ صدا، افکت، موسیقی، کتابخانه) و Context ِ `useAudio`؛ مدل‌های سنگین فقط روی نودِ GPU.
 - `AudioPages.tsx` — صفحه‌های زیرِ «صدا»: گفتار، افکت، موسیقی و کتابخانه (روی `Studios.tsx`).
@@ -3517,6 +3547,15 @@
 - `SuppressionPage.tsx` — «تماس نگیر»: شناسه‌هایی که هرگز نباید پیام بگیرند؛ افزودن همهٔ لیدهای مرتبط را هم مسدود می‌کند.
 - `TemplatesPage.tsx` — «قالب‌های پیام» برای هر کانال (بی‌نیاز از هوش مصنوعی؛ نویسندهٔ هوشمند اختیاری است).
 
+### `frontend/src/features/identity/`
+
+- `README-fa.md` — راهنمای توسعه‌دهندهٔ رابطِ «هویتِ کانال».
+- `ChannelIdentityPage.tsx` — صفحهٔ «هویتِ کانال»: زبانه‌های هویت، ویزارد، امتیازِ هم‌خوانی، الگوریتم و تاریخچه؛ ذخیرهٔ نسخه‌دار با یادداشت.
+- `IdentityEditor.tsx` — فرمِ ویرایشِ هویت (هدف، حوزه، مخاطب، ستون‌ها، سبک و کپشن، لحن، ریتم، هرگز نکن).
+- `IdentityPanels.tsx` — ویزارد، امتیازِ هم‌خوانی و سنجشِ متن (`ReportView`)، پنلِ الگوریتمِ منبع‌دار، تاریخچه با بازگشت.
+- `api.ts` — کلاینتِ API هویتِ کانال و نوع‌ها.
+- `identity.css` — چیدمانِ صفحه (رنگ‌ها از توکن‌های index.css).
+
 ### `frontend/src/features/inbox/`
 
 - `BotPage.tsx` — تنظیماتِ ربات/پاسخ‌گوی خودکارِ صندوق پیام.
@@ -3546,6 +3585,7 @@
 
 ### `frontend/src/features/marketing/`
 
+- `ItemTone.tsx` — لحنِ صدا و هشدارِ هویتِ کانال برای یک کارِ برنامه: تغییرِ لحن با نمونهٔ شنیداری، اصلاحِ یک‌کلیکی و «عمدی است».
 - `BugReportButton.tsx` — دکمهٔ «گزارشِ ایراد» کنارِ قرصِ نسخه: بخش، توضیح و تصویر را به `/bug-reports/` می‌فرستد.
 - `MarketingPlanPage.tsx` — صفحهٔ «برنامهٔ بازاریابی»: وضعیتِ هر قلم، تصمیم‌ها و اجرا (`/stores/{id}/marketing-plan/`).
 - `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
@@ -3610,7 +3650,8 @@
 - `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `SiteImportCard.tsx` — کارتِ «ساخت فروشگاه از روی سایت» در داشبورد: نشانیِ سایت ⇒ پیشرفتِ ورود (`/site-import/`) ⇒ شمارنده‌ها و «چه نبود».
 - `StoreAgentPage.tsx` — صفحهٔ قوانینِ ایجنتِ فروش (لحن، همیشه بگو، هرگز نگو، اجازهٔ تخفیف).
-- `StoreBrandPage.tsx` — پروفایلِ برند: لحن، قوانین و اطلاعاتِ پرداخت (`PATCH /stores/{id}/profile/`).
+- `BrandToneCard.tsx` — کارتِ «لحنِ پیش‌فرضِ صدا» در پروفایلِ برند: انتخاب، شنیدنِ نمونه و ذخیرهٔ لحنِ پیش‌فرضِ فروشگاه (`GET/PATCH /stores/{id}/voice/`، `POST …/voice/preview/`).
+- `StoreBrandPage.tsx` — پروفایلِ برند: لحن، قوانین و اطلاعاتِ پرداخت (`PATCH /stores/{id}/profile/`) + کارتِ لحنِ پیش‌فرضِ صدا (`BrandToneCard`).
 - `StoreDataPage.tsx` — سیاستِ داده و وضعیتِ موتورهای هوش مصنوعی.
 - `StoreLayout.tsx` — قابِ صفحهٔ فروشگاه با زبانه‌ها و Context ِ `useStore`.
 - `StoreProductsPage.tsx` — محصولاتِ فروشگاه و افزودنِ محصول.
@@ -3878,6 +3919,7 @@
 
 ### `frontend/tests/`
 
+- `tone-identity-ui.test.tsx` — رابطِ لحن و هویتِ کانال: انتخابگر، فرمِ هویت و گزارشِ نگهبان با دکمهٔ اصلاحِ یک‌کلیکی.
 - `ab-model.test.ts` — آزمونِ منطقِ خالصِ صفحهٔ «آزمایش A/B»: فرم ⇄ بدنهٔ API، اعتبارسنجیِ فارسی، درصد و بهبود، رنگِ جملهٔ نتیجه.
 - `autoedit-logic.test.ts` — آزمونِ منطقِ «تدوینِ خودکار»: پاسخ به پرسشِ مکث‌ها، پنجرهٔ شنیدن، شمارش‌ها، و اینکه صدای «قبل/بعد» هرگز روی هم نمی‌افتد.
 - `brandchar-apipath.test.ts` — «شخصیتِ برند»: نشانیِ دانلودی که سرور می‌دهد (/api/v1/stores/...) باید پیش از رفتن به کلاینتِ پنل (که خودش baseURL=/api/v1 دارد) بریده شود؛ وگرنه /api/v1/api/v1/.
@@ -3948,6 +3990,7 @@
 
 ### `frontend/tests/browser/`
 
+- `identity_tone_e2e.py` — آزمونِ مرورگریِ بی‌پنجره و فقط‌خواندنیِ «هویتِ کانال» و «لحن» بعد از استقرار (Playwright).
 - `panel-harness.tsx` — Harness for the real-browser check of the new panel pages (design sources, style picker, 21st browser).
 - `trade_e2e.py` — آزمونِ مرورگریِ بخشِ تجارت (Playwright): دو پرونده تا آخرین مرحله، PDF، ماشین‌حساب‌ها با عددِ دست‌حساب، پرداخت/تعهد/استعلام، اکسل، نقش‌ها و موبایل؛ دادهٔ آزمون را پاک می‌کند.
 - `schedule_e2e.py` — آزمونِ مرورگریِ (Playwright، بی‌پنجره) «برنامهٔ زمانیِ پردازش» و پاک‌سازیِ منو: هدایتِ /tools/compute/tonight، قاعده‌ها و پیش‌نمایش، فروشگاه، پیشرفتِ روشن‌شدن، «فقط دستی»، موبایل.
@@ -4685,6 +4728,7 @@
 
 ### `processing/audio/`
 
+- `tone_probe.py` — آزمونِ لحن روی همین سرورِ پردازش: یک جمله را با MOSS (یا با `--engine piper` با Piper) در چند لحن می‌سازد (`--fake` بدونِ مدل).
 - `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `_common.py` — اسکلتِ مشترکِ کارگرهای صوتیِ GPU (MOSS-TTS و MOSS-SoundEffect).
 - `acestep_server.py` — موسیقیِ پس‌زمینه با ACE-Step 1.5 از راهِ REST API خودش.
@@ -4757,6 +4801,7 @@
 
 - `test_abagram_jobs.py` — آزمون‌ها: «abagram jobs» — abagram_jobs.py (the Instagram reader of the node), without Instagram, without a browser and without internet: a fake Abagram HTTP server stands in for the service, fake…
 - `test_agent_audio.py` — آزمون‌ها: «agent audio» — agent.py 1.7 GPU audio engines, without a GPU: the real worker scripts run in --fake mode (a test tone instead of a voice), ACE-Step's API is faked here, the site is…
+- `test_agent_tone.py` — آزمون‌ها: «لحنِ صدا» در عاملِ گره — لیستِ سفیدِ فیلترِ مرجعِ هم‌لحن، ساختِ مرجعِ هم‌لحن با ffmpeg و رسیدنِ پارامترهای نمونه‌برداری (top_p، gap…) به کارگرِ MOSS؛ بدونِ GPU و مدل.
 - `test_agent_commands.py` — آزمون‌ها: «agent commands» — agent 2.10: the panel's commands (status / update / restart / build / logs) through the heartbeat (2026-11-10).
 - `test_agent_downloads.py` — آزمون‌ها: «agent downloads» — agent.py 2.6: downloads on a schedule, the durable-queue robustness, the numbers for the report page and the banner.
 - `test_agent_ollama_pull.py` — agent.py `ollama.pull` (the panel's «دانلود مدل») against a fake Ollama server and a fake site (stdlib only).

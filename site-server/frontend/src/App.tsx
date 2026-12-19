@@ -90,6 +90,7 @@ import StoreAgentPage from "./features/stores/StoreAgentPage";
 import StoreBrandPage from "./features/stores/StoreBrandPage";
 import StoreDataPage from "./features/stores/StoreDataPage";
 import StoreVoicePage from "./features/stores/StoreVoicePage";
+import ChannelIdentityPage from "./features/identity/ChannelIdentityPage";
 import StoreVoiceClonePage from "./features/stores/StoreVoiceClonePage";
 import AudioLayout from "./features/audio/AudioLayout";
 import { AudioLibraryPage, AudioMusicPage, AudioSfxPage, AudioSpeechPage } from "./features/audio/AudioPages";
@@ -188,6 +189,7 @@ export default function App() {
                 <Route path="team" element={<PageGate k="team"><StoreTeamPage /></PageGate>} />
                 {/* صدا و گوینده — پروفایل صدا و تلفظ‌ها بک‌اند داشتند و صفحه نداشتند */}
                 <Route path="voice" element={<PageGate k="voice"><StoreVoicePage /></PageGate>} />
+                <Route path="channel-identity" element={<PageGate k="channel_identity"><ChannelIdentityPage /></PageGate>} />
                 {/* کلونِ صدا — رضایت، ضبطِ جمله‌ها، ساخت روی سرورِ پردازش، آزمایش و استفاده در محتوا */}
                 <Route path="voice/clone" element={<PageGate k="voice_clone"><StoreVoiceClonePage /></PageGate>} />
                 <Route path="data" element={<PageGate k="data"><StoreDataPage /></PageGate>} />

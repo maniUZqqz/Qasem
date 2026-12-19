@@ -77,6 +77,19 @@ export type PlanItem = {
   link: { slug?: string; url?: string; target?: string; clicks?: number };
   /** وضعِ پولیشِ هوش مصنوعی: چند بار ناکام/همان‌قالب، موعدِ تلاشِ بعد، «در صفِ سرورِ پردازش»، یا رهاشده. */
   polish: { fails?: number; noop?: number; next?: string; why?: string; pending?: boolean; gave_up?: boolean };
+  /** لحنِ صدای این کار ({tone, intensity, rate, pitch}) یا null؛ منبعش: planner | user | identity_fix؛ و دلیلِ پیشنهادِ برنامه‌ریز. */
+  tone: { tone?: string; intensity?: string; rate?: number; pitch?: number } | null;
+  tone_source: string;
+  tone_reason: string;
+  /** نتیجهٔ نگهبانِ هم‌خوانی با هویتِ کانال (فقط وقتی فروشگاه هویتِ ثبت‌شده دارد). */
+  identity: {
+    score: number;
+    verdict: "ok" | "warn" | "drift";
+    fp: string;
+    version: number;
+    warnings: { code: string; axis: string; severity: string; text: string; fix: { action: string; label: string; params: Record<string, unknown> } | null }[];
+  } | null;
+  identity_ignored: boolean;
 };
 
 /**
@@ -234,7 +247,11 @@ export async function startNextCycle(
  * خروجی: Promise ⇐ Promise<PlanItem>.
  * اثر جانبی: فراخوانی PATCH /stores/{…}/marketing-plan/items/{…}/.
  */
-export async function patchItem(storeId: string, itemId: number, body: { decision?: Decision; draft?: string }): Promise<PlanItem> {
+export async function patchItem(
+  storeId: string,
+  itemId: number,
+  body: { decision?: Decision; draft?: string; tone?: string; tone_intensity?: string; tone_rate?: number; tone_pitch?: number },
+): Promise<PlanItem> {
   const { data } = await api.patch<{ item: PlanItem }>(`/stores/${storeId}/marketing-plan/items/${itemId}/`, body);
   return data.item;
 }

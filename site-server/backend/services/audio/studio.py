@@ -124,13 +124,42 @@ def _level(asset, dest: Path) -> None:
         logger.info("audio level skipped for asset %s: %s", getattr(asset, "pk", "?"), exc)
 
 
+def _tone_post(asset, src: Path, work: Path) -> Path:
+    """لحنِ گفتارهایی که روی گره ساخته شده‌اند (MOSS، صدای کلون‌شده): بخشِ باقی‌ماندهٔ لحن را روی فایلِ برگشتی اعمال می‌کند.
+
+    فقط وقتی `asset.params["tone_post"]` باشد (create_speech می‌گذارد)؛ Piper/Edge لحن را پیش‌تر در خودِ گوینده اعمال کرده‌اند.
+    هر شکستی ⇒ همان فایل (ذخیرهٔ صدا هرگز به خاطرِ لحن نمی‌خوابد). مسیرِ فایلِ نهایی را برمی‌گرداند.
+    """
+    params = asset.params or {}
+    if not params.get("tone_post"):
+        return src
+    try:
+        from . import tone as tone_mod
+        from . import tone_dsp
+
+        spec = tone_mod.ToneSpec.from_dict(params.get("tone"), strict=False)
+        if not spec.active:
+            return src
+        engine = "clone" if getattr(asset, "cloned_voice_id", None) else "moss"
+        out = tone_dsp.apply(src, work / "toned.wav", spec, tone_mod.native_for(engine, spec), use_pitch=engine != "clone")
+        if Path(out) != Path(src):
+            asset.params = {**params, "tone_applied": spec.label()}
+        return Path(out)
+    except Exception as exc:  # noqa: BLE001
+        logger.info("tone post-processing skipped for asset %s: %s", getattr(asset, "pk", "?"), exc)
+        return src
+
+
 def store_file(asset, src: Path, *, speed: float = 1.0) -> None:
     """فایلِ تولیدشده را در کتابخانه ذخیره می‌کند (در صورتِ `speed` تغییرِ سرعت) و مدت را ثبت می‌کند."""
+    import tempfile
+
     src = Path(src)
     suffix = src.suffix.lower() if src.suffix.lower() in (".wav", ".mp3", ".m4a", ".ogg", ".flac") else ".wav"
     rel, dest = _new_file(asset, suffix)
     if asset.kind == asset.Kind.SPEECH:
-        _tempo(src, dest, speed)
+        with tempfile.TemporaryDirectory(prefix="nm-speech-tone-") as work:
+            _tempo(_tone_post(asset, src, Path(work)), dest, speed)
         _level(asset, dest)
     else:
         shutil.copyfile(src, dest)
@@ -262,12 +291,21 @@ def _clean(text) -> str:
     return re.sub(r"[ \t]+", " ", str(text or "")).strip()
 
 
-def create_speech(store, user, *, text, voice_id, speed=1.0, title="", seed=None):
+def create_speech(store, user, *, text, voice_id, speed=1.0, title="", seed=None, tone=None):
     """گویندگیِ یک متن: سهمیه را می‌سنجد، متن را با تلفظِ فارسی آماده و با موتورِ صدا می‌سازد (یا کار
     را به گره می‌سپارد) و `AudioAsset` را برمی‌گرداند.
+
+    tone: لحنِ این گفتار (`ToneSpec` یا dict {tone, intensity, tone_rate, tone_pitch})؛ None ⇒ لحنِ پیش‌فرضِ فروشگاه
+    (در تنظیماتِ صدا)؛ لحنِ نامعتبر ⇒ `StudioError` فارسی. لحنِ فعال در `asset.params["tone"]` می‌ماند تا «دوباره بساز» همان را بسازد.
     """
     from apps.ai.models import AudioAsset, ClonedVoice
     from . import lexicon
+    from . import tone as tone_mod
+
+    try:
+        spec = tone if isinstance(tone, tone_mod.ToneSpec) else (tone_mod.ToneSpec.from_dict(tone) if tone else tone_mod.store_default(store))
+    except tone_mod.ToneError as exc:
+        raise StudioError(str(exc), 400, "bad_tone") from exc
 
     text = _clean(text)[:MAX_SPEECH_CHARS]
     if not text:
@@ -282,6 +320,9 @@ def create_speech(store, user, *, text, voice_id, speed=1.0, title="", seed=None
     params = {"voice": voice_id, "speed": speed}
     if seed is not None:
         params["seed"] = int(seed)
+    if spec.active:
+        params.update({"tone": spec.as_dict(), "tone_label": spec.label(), "tone_fp": spec.fingerprint(),
+                       "tone_post": engine in ("moss", "clone")})
     common = dict(text=text, prompt=spoken, params=params, title=(title or text[:60])[:120], saved=False)
 
     if engine == "moss":
@@ -292,6 +333,7 @@ def create_speech(store, user, *, text, voice_id, speed=1.0, title="", seed=None
 
         payload = {"text": pronounce.text_for(spoken, "moss", store=store), "engine": "moss-fa", "voice": row["id"],
                    "out": "speech.wav", "strict": True}
+        payload.update(node_audio.tone_payload(spec))
         if seed is not None:
             payload["seed"] = int(seed)
         asset = _asset(store, user, AudioAsset.Kind.SPEECH, engine="moss-fa", voice_label=row["name"],
@@ -321,11 +363,11 @@ def create_speech(store, user, *, text, voice_id, speed=1.0, title="", seed=None
         return sync(asset)
 
     if engine in ("piper", "edge"):
-        return _site_speech(store, user, engine, ref, spoken, speed, common)
+        return _site_speech(store, user, engine, ref, spoken, speed, common, spec)
     raise StudioError("صدای انتخاب‌شده شناخته نشد.")
 
 
-def _site_speech(store, user, engine, ref, spoken, speed, common):
+def _site_speech(store, user, engine, ref, spoken, speed, common, spec=None):
     """Piper / Edge answer in a second or two: synthesise now, reuse an identical earlier take."""
     import tempfile
 
@@ -342,12 +384,18 @@ def _site_speech(store, user, engine, ref, spoken, speed, common):
     fp = pronounce.fingerprint(store, engine)
     same = AudioAsset.objects.filter(store=store, kind=AudioAsset.Kind.SPEECH, engine=engine, prompt=spoken,
                                      params__voice=f"{engine}:{ref}", params__speed=speed, params__pron=fp,
-                                     status=AudioAsset.Status.READY).first()
+                                     status=AudioAsset.Status.READY)
+    # a take is only re-used with the SAME tone (an untoned request never gets a toned take, and the other way round)
+    same = same.filter(params__tone_fp=spec.fingerprint()).first() if spec is not None and spec.active \
+        else same.exclude(params__has_key="tone_fp").first()
     if same is not None and asset_path(same):
         return same
     common = {**common, "params": {**(common.get("params") or {}), "pron": fp}}
     provider = PiperProvider(ref) if engine == "piper" else EdgeTTSProvider(voice=ref)
     provider.store = store          # the shop's own lexicon applies to the preview too
+    if spec is not None and spec.active:
+        provider.gender = "female" if ("female" in ref.lower() or "dilara" in ref.lower() or "mana" in ref.lower()) else "male"
+        provider.set_tone(spec)     # Piper/Edge: the tone is applied by the narrator itself (native controls + the rest)
     asset = _asset(store, user, AudioAsset.Kind.SPEECH, engine=engine, voice_label=ref,
                    license="MIT / CC0" if engine == "piper" else "بدونِ مجوزِ تجاری",
                    commercial=engine == "piper", **common)
@@ -597,7 +645,7 @@ def retry(asset, user):
     store = asset.store
     if asset.kind == AudioAsset.Kind.SPEECH:
         fresh = create_speech(store, user, text=asset.text, voice_id=p.get("voice"), speed=p.get("speed", 1.0),
-                              title=asset.title, seed=p.get("seed"))
+                              title=asset.title, seed=p.get("seed"), tone=p.get("tone"))
     elif asset.kind == AudioAsset.Kind.SFX:
         fresh = create_sfx(store, user, description=asset.text, preset=p.get("preset", ""),
                            seconds=p.get("seconds", 8), seed=p.get("seed"), title=asset.title)

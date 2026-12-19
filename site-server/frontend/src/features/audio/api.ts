@@ -8,6 +8,7 @@
  */
 
 import { api } from "../../api/client";
+import type { ToneOptions } from "../../types";
 
 /** One GPU audio engine on the processing nodes (backend: services/audio/node_audio.py). */
 export type EngineKey = "moss" | "sfx" | "music";
@@ -228,4 +229,21 @@ export function seconds(value: number): string {
   // ارقامِ فارسی، مثل بقیهٔ پنل: «۱:۱۵» و «۹ ث»
   const digits = (n: string | number) => String(n).replace(/[0-9]/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]);
   return m ? digits(`${m}:${String(s).padStart(2, "0")}`) : `${digits(s)} ث`;
+}
+
+/** فهرستِ لحن‌ها (یک بار برای هر صفحه خوانده و نگه داشته می‌شود). */
+let toneOptionsCache: Promise<ToneOptions> | null = null;
+
+/**
+ * تابع «loadToneOptions»: فهرستِ لحن‌ها، شدت‌ها و پشتیبانیِ موتورها را از GET /audio/tones/ می‌گیرد.
+ * خروجی: Promise<ToneOptions>؛ خطا ⇒ کش پاک می‌شود تا بار بعد دوباره امتحان شود.
+ */
+export function loadToneOptions(): Promise<ToneOptions> {
+  if (!toneOptionsCache) {
+    toneOptionsCache = api.get<ToneOptions>("/audio/tones/").then((r) => r.data).catch((err) => {
+      toneOptionsCache = null;
+      throw err;
+    });
+  }
+  return toneOptionsCache;
 }

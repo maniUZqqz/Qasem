@@ -95,12 +95,23 @@ def brand_context(store) -> str:
         ("Content style", (profile.content_style or "").strip()),
     ]
     written = [f"{label}: {value}" for label, value in parts if value]
+    identity = _identity_block(store)
     if not written:
-        return ""
+        return identity
     return (
         "\n\nThe shop's own voice (set by the owner — follow it; it outranks "
         "any default style of yours):\n" + "\n".join(written)
-    )
+    ) + identity
+
+
+def _identity_block(store) -> str:
+    """بلوکِ «هویتِ کانال» (apps.channel_identity) برای پرامپت‌های کپشن و اسکریپت؛ بدونِ هویتِ ثبت‌شده ⇒ '' و پرامپت مثلِ پیش می‌ماند."""
+    try:
+        from apps.channel_identity import hooks
+
+        return hooks.prompt_block(store, "caption")
+    except Exception:  # noqa: BLE001 — لایهٔ هویت اختیاری است
+        return ""
 
 
 def build_vision_prompt(product) -> str:

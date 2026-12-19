@@ -315,4 +315,13 @@ def ensure_plan(store, user=None, *, start: dt.date | None = None, restart: bool
             changed.append("meta")
         if changed:
             row.save(update_fields=[*changed, "updated_at"])
+    try:
+        # لحنِ پیشنهادیِ هر کارِ صدادار (قالب/ستون/هدفِ کانال)؛ انتخابِ کاربر دست‌نخورده می‌ماند
+        from apps.channel_identity import hooks as identity_hooks
+
+        identity_hooks.annotate_plan(plan)
+    except Exception as exc:  # noqa: BLE001 — پیشنهادِ لحن هرگز ساختنِ برنامه را نمی‌شکند
+        import logging
+
+        logging.getLogger(__name__).info("mktplan: tone suggestions skipped: %s", exc)
     return plan, {"created": created, "added": added, "restarted": restarted}

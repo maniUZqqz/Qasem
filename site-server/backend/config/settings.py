@@ -169,6 +169,7 @@ INSTALLED_APPS += ["apps.brandchar"]
 INSTALLED_APPS += ["apps.ideabank"]
 # «سبک تصویر» (پنل › محتوا): کتابخانهٔ ۱۱۶ سبکِ هنری و ۲۴ تمِ رنگی (از InstAI)؛ استودیوی تصویر، پس‌زمینهٔ تامنیل و پالتِ تامنیل از آن می‌خوانند
 INSTALLED_APPS += ["apps.looks"]
+INSTALLED_APPS += ["apps.motionlib"]            # کتابخانهٔ حرکت و مدل (motionlib)
 # «تلفظ» (پنل › صدا): لایهٔ تلفظِ فارسی پیش از هر موتورِ صدا، واژه‌نامهٔ فروشگاه، فهرستِ مشکل‌دار و سنجشِ صدا ← تشخیصِ گفتار
 INSTALLED_APPS += ["apps.pronunciation"]
 
@@ -1295,3 +1296,11 @@ if NM_INSIGHT_ON:
     CELERY_BEAT_SCHEDULE["nm-insight-flush"] = {"task": "insight_hooks.flush_gently", "schedule": 30.0, "options": {"expires": 25}}
     # پرداختِ ناتمام ⇒ «سبدِ رهاشده» (برای یادآوری؛ apps/insight_hooks/tasks.py)
     CELERY_BEAT_SCHEDULE["insight-rearm-unpaid"] = {"task": "insight_hooks.rearm_unpaid_payments", "schedule": 600.0, "options": {"expires": 500}}
+
+
+# کتابخانهٔ حرکت و مدل: همگام‌سازیِ نتیجهٔ کارهای سرورِ پردازش (هر دقیقه)
+CELERY_BEAT_SCHEDULE["motionlib-sync"] = {
+    "task": "apps.motionlib.tasks.sync",
+    "schedule": 60.0,
+    "options": {"expires": 55},          # کارگرِ شلوغ ⇒ نوبت‌های کهنه جمع نمی‌شوند
+}

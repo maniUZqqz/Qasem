@@ -8,6 +8,8 @@ redis>=5.0
 python-dotenv>=1.0
 requests>=2.32
 Pillow>=10.0
+# کتابخانهٔ حرکت (apps/motionlib + processing/motionlib_core): ریاضیِ چهارگان و بازهدف‌گیری — Motion library math (already in the venv via opencv).
+numpy>=1.24
 gTTS>=2.5
 edge-tts>=6.1
 arabic-reshaper>=3.0

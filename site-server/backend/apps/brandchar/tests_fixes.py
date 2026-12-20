@@ -344,4 +344,4 @@ class LegacyMascotMenu(TestCase):
         PanelPage.objects.filter(key="mascot").update(title="عنوانِ دلخواهِ ادمین")   # ادمین خودش عوض کرده ⇒ دست نمی‌خورد
         registry.seed()
         self.assertEqual(PanelPage.objects.get(key="mascot").title, "عنوانِ دلخواهِ ادمین")
-        self.assertEqual(PanelPage.objects.filter(section__key="brandchar").count(), 6)
+        self.assertEqual(PanelPage.objects.filter(section__key="brandchar").count(), 7)    # ۶ صفحهٔ شخصیتِ برند + «کتابخانهٔ حرکت و مدل» (motionlib)

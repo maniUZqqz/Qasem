@@ -77,6 +77,7 @@ flock -w 3600 /root/nm-heavy.lock ../venv/bin/python -X utf8 manage.py test apps
 ## اگر خواستید X را عوض کنید ⇐ این فایل‌ها
 
 - ژستِ تازه ⇒ `engine/poses.py` (+ قطعه‌ها در `engine/parts.py`).
+- ژستِ «طبیعی» از کتابخانهٔ حرکت ⇒ نیازی به ژستِ دستی نیست: هر نامِ `lib:<حرکت>@<ثانیه>` معتبر است (`poses.valid`، `stage.pose_of/pose_tuples`)؛ فهرستِ پیشنهادی در انتخابگرِ ژست از `services._add_natural_poses` ⇐ `apps.motionlib.puppet.natural_options` می‌آید (دستهٔ «حرکتِ طبیعی»؛ کتابخانهٔ خالی ⇒ همان ۲۹ ژستِ دستی) و برچسبِ فارسیِ آن از `poses.label_fa` ⇐ `puppet.label_for_ref`.
 - نقشِ آماده (مربی، فروشنده، ...) ⇒ `engine/brand.py`.
 - پس‌زمینهٔ تازه ⇒ `engine/scenes.py`.
 

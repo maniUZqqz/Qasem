@@ -47,6 +47,7 @@ import BrandCharStudio from "./features/brandchar/StudioPage";
 import BrandCharScenes from "./features/brandchar/ScenesPage";
 import BrandCharGallery from "./features/brandchar/GalleryPage";
 import BrandCharExport from "./features/brandchar/ExportPage";
+import MotionLibRoutes from "./features/tools/motionlib";
 import PieceRegenPage from "./features/content/regen/PieceRegenPage";
 import MultiAnglePage from "./features/content/multiangle/MultiAnglePage";
 import GuidedShootPage from "./features/shoot/GuidedShootPage";
@@ -244,6 +245,8 @@ export default function App() {
               <Route path="/tools/image-to-code" element={<PageGate k="img2code"><ImageToCodePage /></PageGate>} />
               {/* استودیوی طراحی: کاتالوگ، ارائه و طراحیِ UI/UX پیش از سایت‌ساز */}
               <Route path="/stores/:id/design/*" element={<DesignRoutes />} />
+              {/* کتابخانهٔ حرکت و مدل: حرکتِ طبیعی، مدل، سازنده، خروجی به Blender و رُبلاکس */}
+              <Route path="/stores/:id/motion-library/*" element={<PageGate k="motionlib"><MotionLibRoutes /></PageGate>} />
               {/* شخصیتِ برند: لحنِ گفتار + شخصیتِ دیداری (ادیتورِ برداری، خلقِ هوشمند، استفاده در همه‌جا) */}
               <Route path="/stores/:id/brand-character" element={<BrandCharLayout />}>
                 <Route index element={<PageGate k="brandchar"><BrandCharOverview /></PageGate>} />

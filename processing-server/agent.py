@@ -149,7 +149,7 @@ import uuid
 import zipfile
 from datetime import datetime, timezone
 
-VERSION = "2.42"
+VERSION = "2.43"
 START_TIME = time.time()                                          # this process started now (the panel checks the agent really restarted)
 HERE = os.path.dirname(os.path.abspath(__file__))                 # the code (replaced by every update)
 if HERE not in sys.path:
@@ -3970,7 +3970,7 @@ def h_node_models(job):
 # ───────────────────────────────────────────── code updates (update.py / Update.bat / the panel)
 
 CODE_FILES = ("agent.py", "nm_data.py", "nm_fetch.py", "update.py", "download_models.py", ".nm-version.json", "gpu.py", "ollama_jobs.py",
-              "outbox.py", "bootstrap.py", "autostart.py", "selftest_jobs.py", "asr_jobs.py", "abagram_jobs.py", "instance_lock.py", "model_auto.py", "up3d_jobs.py", "instai_jobs.py")
+              "outbox.py", "bootstrap.py", "autostart.py", "selftest_jobs.py", "asr_jobs.py", "abagram_jobs.py", "instance_lock.py", "model_auto.py", "up3d_jobs.py", "instai_jobs.py", "motionlib_jobs.py")
 
 
 def code_stamp():
@@ -5181,6 +5181,10 @@ except Exception as e:  # noqa: BLE001 - a broken optional module must never sto
     print("note: the InstAI neighbour (instai_jobs.py) is not available: %s" % e, flush=True)
 
 
+try:                       # motion + model library (motionlib_jobs.py): motionlib.* = headless-Blender import/export/preview jobs; caps.motionlib.ready says whether Blender is here
+    import motionlib_jobs; motionlib_jobs.register(sys.modules[__name__], HANDLERS)
+except Exception as e:  # noqa: BLE001 - an optional module never stops the agent
+    print("note: the motion library module (motionlib_jobs.py) is not available: %s" % e, flush=True)
 try:                       # brand character studio (brandchar_jobs.py): brandchar.render = an AI-illustrated variant of the owner's character on ComfyUI/FLUX
     import brandchar_jobs; brandchar_jobs.register(sys.modules[__name__], HANDLERS)
 except Exception as e:  # noqa: BLE001 - a broken optional module must never stop the agent

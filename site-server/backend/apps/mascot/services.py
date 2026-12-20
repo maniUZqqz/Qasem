@@ -196,7 +196,7 @@ def clean_options(d: dict, m: Mascot | None = None) -> dict:
     if size not in compose.SIZES:
         raise MascotError("اندازهٔ ناشناخته است.")
     pose = d.get("pose") or "stand"
-    if pose not in poses.POSES:
+    if not poses.valid(pose):
         raise MascotError("ژستِ ناشناخته است.")
     expression = d.get("expression") or "happy"
     if expression not in S.EXPRESSIONS:
@@ -382,7 +382,7 @@ def render_sticker(m: Mascot, user, d: dict) -> tuple[MascotRender, bool]:
     """استیکرِ PNG شفاف (تمام‌قد یا نیم‌تنه). تامنیل‌ساز آن را بدونِ هیچ «حذفِ پس‌زمینه»ای به‌عنوانِ سوژه می‌گیرد."""
     d = d if isinstance(d, dict) else {}
     pose = d.get("pose") or "thumbs_up"
-    if pose not in poses.POSES:
+    if not poses.valid(pose):
         raise MascotError("ژستِ ناشناخته است.")
     expression = d.get("expression") or "happy"
     if expression not in S.EXPRESSIONS:
@@ -486,7 +486,7 @@ def options_public() -> dict:
     خروجی: dict.
     فراخوانی‌ها: poses.tags_of.
     """
-    return {
+    out = {
         "poses": [{"key": k, "fa": poses.POSE_LABELS[k][0], "en": poses.POSE_LABELS[k][1], "tags": poses.tags_of(k), "original": k in poses.ORIGINAL_24} for k in poses.POSES],
         "pose_tags": [{"key": k, "fa": v["fa"], "poses": list(v["poses"])} for k, v in poses.MARKETING_TAGS.items()],
         "expressions": [{"key": k, "fa": S.EXPRESSION_LABELS_FA[k]} for k in S.EXPRESSIONS],
@@ -498,6 +498,28 @@ def options_public() -> dict:
         "crops": [{"key": "full", "fa": "تمام‌قد"}, {"key": "bust", "fa": "نیم‌تنه (برای چهرهٔ بزرگِ تامنیل)"}],
         "colour_keys": list(S.COLOUR_KEYS),
     }
+    _add_natural_poses(out)
+    return out
+
+
+#: برچسبِ دستهٔ «ژستِ طبیعی» در انتخابگر (کلیپ‌های کتابخانهٔ حرکت)
+NATURAL_TAG_FA = "حرکتِ طبیعی (کتابخانهٔ حرکت)"
+
+
+def _add_natural_poses(out: dict) -> None:
+    """ژست‌های طبیعی از کتابخانهٔ حرکت (apps.motionlib.puppet.natural_options) را به گزینه‌های ژست می‌افزاید.
+
+    ورودی: out (دیکشنریِ گزینه‌ها؛ درجا تغییر می‌کند). هر ژست «lib:<حرکت>@<ثانیه>» است و موتورِ ماسکوت/شخصیتِ برند آن را
+    از داده‌ی واقعیِ حرکت می‌سازد؛ دستهٔ «حرکتِ طبیعی» هم به pose_tags اضافه می‌شود. اگر کتابخانه نصب یا پر نباشد
+    هیچ تغییری نمی‌دهد (همان ژست‌های دستی)؛ خطای کتابخانه هرگز گزینه‌ها را خراب نمی‌کند."""
+    try:
+        from apps.motionlib import puppet
+        lib = puppet.natural_options()
+    except Exception:  # noqa: BLE001 - کتابخانهٔ حرکت اختیاری است
+        lib = []
+    if lib:
+        out["poses"] = list(out["poses"]) + lib
+        out["pose_tags"] = list(out["pose_tags"]) + [{"key": "natural", "fa": NATURAL_TAG_FA, "poses": [p["key"] for p in lib]}]
 
 
 def overview(store) -> dict:

@@ -1,0 +1,50 @@
+{
+ "id": "nmh22",
+ "description": "NM-H22 / VRM humanoid naming (motionlib clips exported as BVH) - for clips",
+ "forward": [
+  0,
+  -1,
+  0
+ ],
+ "roles": {
+  "hips": "hips",
+  "spine": [
+   "spine",
+   "chest",
+   "upperChest"
+  ],
+  "spine_weights": [
+   0.3,
+   0.35,
+   0.35
+  ],
+  "neck": [
+   "neck"
+  ],
+  "head": "head",
+  "head_forward_axis": "auto",
+  "eyes": [],
+  "arm.R": {
+   "clavicle": "rightShoulder",
+   "upper": "rightUpperArm",
+   "fore": "rightLowerArm",
+   "hand": "rightHand"
+  },
+  "leg.R": {
+   "upper": "rightUpperLeg",
+   "lower": "rightLowerLeg",
+   "foot": "rightFoot"
+  },
+  "arm.L": {
+   "clavicle": "leftShoulder",
+   "upper": "leftUpperArm",
+   "fore": "leftLowerArm",
+   "hand": "leftHand"
+  },
+  "leg.L": {
+   "upper": "leftUpperLeg",
+   "lower": "leftLowerLeg",
+   "foot": "leftFoot"
+  }
+ }
+}

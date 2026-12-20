@@ -370,7 +370,7 @@ def figure_svg(c: BrandCharacter, d: dict) -> dict:
     """SVG زندهٔ شخصیت برای ادیتور: ``{svg، embedded، view، anchors، head}``. ژست و حالت اختیاری‌اند (پیش‌فرض ایستاده و شاد)."""
     d = d if isinstance(d, dict) else {}
     doc = _work_doc(c, d)
-    pose = d.get("pose") if d.get("pose") in poses.POSES else "stand"
+    pose = d.get("pose") if poses.valid(d.get("pose")) else "stand"
     expression = d.get("expression") if d.get("expression") in D.EXPRESSIONS else "happy"
     prop = d.get("prop") if d.get("prop") in (None, "auto") or d.get("prop") in D.PROPS else None
     prop = None if prop in (None, "auto") else prop
@@ -502,7 +502,7 @@ def sticker_payload(d: dict) -> dict:
     """
     d = d if isinstance(d, dict) else {}
     pose = d.get("pose") or "thumbs_up"
-    if pose not in poses.POSES:
+    if not poses.valid(pose):
         raise CharError("ژستِ ناشناخته است.")
     expression = d.get("expression") or "happy"
     if expression not in D.EXPRESSIONS:
@@ -573,7 +573,7 @@ def render_svg(c: BrandCharacter, user, d: dict) -> tuple[CharacterRender, bool]
     """
     d = d if isinstance(d, dict) else {}
     doc = _work_doc(c, None)
-    pose = d.get("pose") if d.get("pose") in poses.POSES else "stand"
+    pose = d.get("pose") if poses.valid(d.get("pose")) else "stand"
     expression = d.get("expression") if d.get("expression") in D.EXPRESSIONS else "happy"
     prop = d.get("prop") if d.get("prop") in D.PROPS else None
     bg = d.get("background") if str(d.get("background") or "").startswith("#") else None

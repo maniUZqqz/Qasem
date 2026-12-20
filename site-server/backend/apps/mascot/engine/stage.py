@@ -44,11 +44,24 @@ def _blit(canvas: Image.Image, layer: Image.Image, x: int, y: int) -> None:
     canvas.alpha_composite(sub, (x + sx0, y + sy0))
 
 
+def _lib():
+    """ماژولِ ژستِ کتابخانهٔ حرکت (apps.motionlib.puppet) یا None اگر اپ نباشد — اتصالِ اختیاری، بدونِ خطا."""
+    try:
+        from apps.motionlib import puppet as _p
+        return _p
+    except Exception:  # noqa: BLE001 - کتابخانهٔ حرکت نصب/آماده نیست ⇒ همان رفتارِ قدیم
+        return None
+
+
 def pose_of(name: str | None) -> str:
     """نامِ ژست را اعتبارسنجی می‌کند؛ ناشناخته ⇒ «stand».
     ورودی: name: str | None؛ خروجی: str.
-    برمی‌گرداند: name if name in poses.POSES else 'stand'
+    علاوه بر ژست‌های دستیِ poses.POSES، نامی به شکلِ «lib:<حرکت>@<ثانیه>» (ژستِ طبیعی از کتابخانهٔ حرکت: apps.motionlib.puppet) پذیرفته
+    می‌شود اگر آن حرکت در کتابخانه باشد.
     """
+    if isinstance(name, str) and name.startswith("lib:"):
+        lib = _lib()
+        return name if lib is not None and lib.valid_ref(name) else "stand"
     return name if name in poses.POSES else "stand"
 
 
@@ -58,7 +71,10 @@ def pose_tuples(pose: str) -> dict[str, tuple[float, float, float, float, float]
     فراخوانی‌ها: pose_of.
     """
     out = {}
-    for part, ch in poses.POSES[pose_of(pose)].items():
+    table = None
+    if isinstance(pose, str) and pose_of(pose) == pose and pose.startswith("lib:"):
+        table = _lib().pose_for_ref(pose)          # ژستِ طبیعی از داده‌ی واقعیِ حرکت (کتابخانهٔ حرکت)
+    for part, ch in (table if table is not None else poses.POSES[pose_of(pose)]).items():
         out[part] = (float(ch.get("dx", 0.0)), float(ch.get("dy", 0.0)), float(ch.get("rot", 0.0)), float(ch.get("sx", 1.0)), float(ch.get("sy", 1.0)))
     return out
 

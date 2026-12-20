@@ -107,6 +107,22 @@ SHOW_THUMB = {"thumbs_up"}
 PROP_POSES = {"stand", "walk_a", "walk_b", "run_a", "run_b", "hold", "sit", "tired", "squat", "curl", "lift"}
 
 
+def valid(pose) -> bool:
+    """ژستِ معتبر؟ دستی (``POSES``) یا «lib:<حرکت>@<ثانیه>» از کتابخانهٔ حرکت (apps.motionlib.puppet؛ ژستِ طبیعی از داده‌ی واقعیِ حرکت).
+    ورودی: pose (str | None)؛ خروجی: bool. اگر کتابخانهٔ حرکت نباشد فقط ژست‌های دستی معتبرند."""
+    if not isinstance(pose, str):
+        return False
+    if pose in POSES:
+        return True
+    if pose.startswith("lib:"):
+        try:
+            from apps.motionlib import puppet
+            return puppet.valid_ref(pose)
+        except Exception:  # noqa: BLE001
+            return False
+    return False
+
+
 def names() -> list[str]:
     """نامِ همهٔ ژست‌ها.
     خروجی: list[str].
@@ -128,4 +144,10 @@ def label_fa(pose: str) -> str:
     ورودی: pose: str؛ خروجی: str.
     برمی‌گرداند: POSE_LABELS.get (pose, (pose, pose))[0]
     """
+    if isinstance(pose, str) and pose.startswith("lib:"):     # ژستِ طبیعی از کتابخانهٔ حرکت ⇒ نامِ حرکت
+        try:
+            from apps.motionlib import puppet
+            return puppet.label_for_ref(pose)
+        except Exception:  # noqa: BLE001
+            return pose
     return POSE_LABELS.get(pose, (pose, pose))[0]

@@ -127,7 +127,7 @@ def thumbnail_subject(c: BrandCharacter, user, pose: str = "thumbs_up", expressi
     """
     from . import services as S
 
-    if pose not in poses.POSES:
+    if not poses.valid(pose):
         pose = "thumbs_up"
     row = _sticker(c, user, pose, crop="bust", expression=expression)
     S.log_use(c.store, c, "thumbnail", str(row.asset_id), {"pose": pose}, user=user)
@@ -168,7 +168,7 @@ def site_hero(c: BrandCharacter, user, project_slug: str = "", pose: str = "wave
     هم با لحنِ برند نوشته شود) و تصویر در رسانهٔ خودِ پروژه می‌نشیند (``m:<id>``؛ در سایتِ منتشرشده هم می‌ماند). برای بقیه فقط نشانیِ تصویر برمی‌گردد."""
     from . import services as S
 
-    if pose not in poses.POSES:
+    if not poses.valid(pose):
         pose = "wave"
     row = _sticker(c, user, pose)
     persona = S.persona_data(c.store)

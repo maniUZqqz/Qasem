@@ -33,6 +33,7 @@ CAPABILITY_FOR_KIND = {
     "voice": "voice",        # صدا (PersianAiKit.Voice)
     "ollama": "ollama",      # مدل‌های متنی/بیناییِ Ollama روی GPU
     "up3d": "blender",       # موتورِ سه‌بعدی (Blender) — صفِ خودش را دارد، این‌جا فقط برای گزارش
+    "motionlib": "any",      # کتابخانهٔ حرکت و مدل: گره خودش نوع را اعلام می‌کند (caps[kinds])
     "echo": "any",           # آزمونِ اتصال
     "edit": "ffmpeg",        # ویرایشگرِ ویدیو: رندرِ نهایی (edit.render)، ردیابی (edit.track)، حذفِ پس‌زمینه (edit.matte)
     "product3d": "product3d",   # مدل سه‌بعدی از عکس محصول: ساخت، دریافتِ فایل، حذفِ دارایی (processing/product3d_jobs.py؛ Blender + TripoSR)

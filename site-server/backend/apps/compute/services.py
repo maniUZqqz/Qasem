@@ -484,6 +484,7 @@ def _kinds_q(node: ComputeNode) -> Q:
     q = Q(kind__startswith="echo") | Q(kind__startswith="node.")   # node.* always names its node (node_wanted)
     q |= Q(kind__startswith="selftest.") | Q(kind__startswith="asr.")      # agent 2.11: only nodes that advertise them (kind_unsupported)
     q |= Q(kind__startswith="up3d.")                                       # agent 2.12: the 3D video engine (up3d_jobs.py), same rule
+    q |= Q(kind__startswith="motionlib.")                                  # کتابخانهٔ حرکت و مدل (processing/motionlib_jobs.py)، همان قاعده: فقط گره‌هایی که اعلام می‌کنند
     q |= Q(kind__startswith="crawl21.")                                    # the 21st.dev crawler (processing/crawl21_jobs.py), same rule: only nodes that advertise it
     for prefix, capability in CAPABILITY_PREFIXES.items():
         if node.has(capability):
@@ -610,12 +611,21 @@ def brandchar_blocked(node: ComputeNode, job: ComputeJob) -> bool:
     return isinstance(bc, dict) and bc.get("ready") is False
 
 
+def motionlib_blocked(node: ComputeNode, job: ComputeJob) -> bool:
+    """کارِ motionlib.* که این گره هنوز نباید بگیرد: عاملش می‌گوید Blender نیست (caps.motionlib.ready = False؛ processing/motionlib_jobs.py).
+    ورودی: گره و کار؛ خروجی: True یعنی کار در صفِ ماندگار بماند (شکست نخورد). عاملِ قدیمی اصلاً این نوع را اعلام نمی‌کند (kind_unsupported)."""
+    if not (job.kind or "").startswith("motionlib."):
+        return False
+    ml = (node.capabilities or {}).get("motionlib")
+    return isinstance(ml, dict) and ml.get("ready") is False
+
+
 def job_blocked(node: ComputeNode, job: ComputeJob) -> bool:
     """Every «this node cannot take it yet, keep it queued» rule in one place (audio models, matting models, unknown kinds,
     features still being installed)."""
     return (audio_blocked(node, job) or matting_blocked(node, job) or kind_unsupported(node, job)
             or bootstrap_blocked(node, job) or multiangle_blocked(node, job) or product3d_blocked(node, job)
-            or motion_blocked(node, job) or brandchar_blocked(node, job))
+            or motion_blocked(node, job) or brandchar_blocked(node, job) or motionlib_blocked(node, job))
 
 
 def claim(node: ComputeNode, lane: str = "") -> ComputeJob | None:

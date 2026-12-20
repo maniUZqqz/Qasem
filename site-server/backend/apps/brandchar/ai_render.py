@@ -151,7 +151,7 @@ def start(c: BrandCharacter, user, *, mode: str = "illustrated", look: str = "",
     from . import services as S
     from apps.mascot.engine import poses
 
-    if pose not in poses.POSES:
+    if not poses.valid(pose):
         raise AIRenderError("ژستِ ناشناخته است.")
     if expression not in D.EXPRESSIONS:
         raise AIRenderError("حالتِ چهره ناشناخته است.")

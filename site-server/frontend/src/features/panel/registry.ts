@@ -189,6 +189,7 @@ export const PAGES: PanelPage[] = [
   { key: "brandchar_scenes", section: "brandchar", label: "ژست و صحنه", icon: "image", to: (id) => `/stores/${id}/brand-character/scenes` },
   { key: "brandchar_gallery", section: "brandchar", label: "گالری و کاربرد", icon: "rocket", to: (id) => `/stores/${id}/brand-character/gallery` },
   { key: "brandchar_export", section: "brandchar", label: "خروجی", icon: "download", to: (id) => `/stores/${id}/brand-character/export` },
+  { key: "motionlib", section: "brandchar", label: "کتابخانهٔ حرکت و مدل", icon: "film", to: (id) => `/stores/${id}/motion-library` },
 
   // ------------------------------------------------------- استودیوی طراحی
   { key: "design_home", section: "design", label: "خانهٔ استودیو", icon: "sparkle", to: (id) => `/stores/${id}/design`, end: true },

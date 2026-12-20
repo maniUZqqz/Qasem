@@ -137,22 +137,39 @@ def triposr_steps(data):
     return [("isosurface", iso_ok, iso_do), ("dino-local", img_ok, img_do), ("rembg-lazy", utl_ok, utl_do), ("config", cfg_ok, cfg_do)]
 
 
+#: وصلهٔ قدیمی (تا نسخهٔ ۲٫۴۲): pymeshlab = None — کافی نبود، چون امضای تابع‌های همان فایل (`mesh: pymeshlab.MeshSet`) هنگامِ import
+#: ارزیابی می‌شود و «'NoneType' object has no attribute 'MeshSet'» می‌دهد؛ برای همین موتورِ جایگزین هیچ‌وقت اجرا نشد.
+PYMESHLAB_OLD_PATCH = "try:  # NM-PATCH: pymeshlab is optional (Blender does the mesh reduction)\n    import pymeshlab\nexcept Exception:  # noqa: BLE001\n    pymeshlab = None\n"
+#: وصلهٔ تازه: اگر pymeshlab نصب نیست یک جانشینِ کوچک با کلاسِ خالیِ MeshSet ساخته می‌شود تا امضاها و isinstance کار کنند
+#: (لولهٔ شکلِ Hunyuan به pymeshlab نیازی ندارد؛ کاهشِ وجه و پاک‌سازی را Blender انجام می‌دهد).
+PYMESHLAB_STUB_MARK = "NM-PATCH2"
+PYMESHLAB_NEW_PATCH = ("try:  # NM-PATCH2: pymeshlab is optional (Blender does the mesh reduction)\n    import pymeshlab\n"
+                       "except Exception:  # noqa: BLE001\n    class pymeshlab:  # noqa: N801 - stub so the annotations of this file still evaluate\n"
+                       "        class MeshSet:  # noqa: D106\n            pass\n")
+
+
 def hunyuan_steps(data):
-    """گام‌های وصلهٔ Hunyuan3D-2: pymeshlab را تنبل می‌کند. ورودی: پوشهٔ دادهٔ نود."""
+    """گام‌های وصلهٔ Hunyuan3D-2: import ِ pymeshlab را اختیاری می‌کند (با جانشینِ MeshSet).
+
+    ورودی: پوشهٔ دادهٔ نود. خروجی: list[(نام، ok()، do())]. فایلِ اصلی و وصلهٔ قدیمیِ «pymeshlab = None» هر دو به وصلهٔ تازه می‌رسند.
+    """
     post = os.path.join(data, "vendor", "hunyuan3d", "hy3dgen", "shapegen", "postprocessors.py")
 
     def ok():
-        """آیا postprocessors.py وصله شده؟"""
-        return MARK in _read(post)
+        """آیا postprocessors.py با وصلهٔ تازه (جانشینِ MeshSet) وصله شده؟"""
+        return PYMESHLAB_STUB_MARK in _read(post)
 
     def do():
-        """`import pymeshlab` را شرطی می‌کند (کاهشِ وجه را Blender انجام می‌دهد)."""
+        """`import pymeshlab` را شرطی می‌کند و در نبودش جانشین می‌گذارد؛ اثر جانبی: بازنویسیِ postprocessors.py."""
         t = _read(post)
+        if PYMESHLAB_OLD_PATCH in t:
+            _write(post, t.replace(PYMESHLAB_OLD_PATCH, PYMESHLAB_NEW_PATCH, 1))
+            return
         if "import pymeshlab\n" not in t:
             raise RuntimeError("postprocessors.py is not the pinned Hunyuan3D-2 file")
-        _write(post, t.replace("import pymeshlab\n", "try:  # NM-PATCH: pymeshlab is optional (Blender does the mesh reduction)\n    import pymeshlab\nexcept Exception:  # noqa: BLE001\n    pymeshlab = None\n", 1))
+        _write(post, t.replace("import pymeshlab\n", PYMESHLAB_NEW_PATCH, 1))
 
-    return [("pymeshlab-lazy", ok, do)]
+    return [("pymeshlab-stub", ok, do)]
 
 
 #: چرخ‌های torch که فقط برای نصب دانلود می‌شوند (requirements.d/product3d.json، آیتمِ torch-wheel)

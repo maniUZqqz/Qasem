@@ -36,4 +36,10 @@ class WaitLimitTests(Base):
         self.assertEqual(run.state, Product3D.State.FAILED)
         self.assertIn("یک هفته", run.error)
         self.assertIn("دوباره بساز", run.error)
+        # موتورِ جایگزین روی هیچ گره‌ای آماده نیست ⇒ «دوباره با Hunyuan» پیشنهاد نمی‌شود و متنِ انتظار هست؛ «دوباره بساز» (همان موتور) همیشه ممکن است
+        d = services.run_dict(run)
+        self.assertFalse(d["can_retry_alt"])
+        self.assertIn("Hunyuan3D", d["alt_wait"])
+        self.node.capabilities = dict(INSTALLING_CAPS, product3d_ready=dict(INSTALLING_CAPS["product3d_ready"], engines={"triposr": True, "hunyuan": True}))
+        self.node.save()
         self.assertTrue(services.run_dict(run)["can_retry_alt"])

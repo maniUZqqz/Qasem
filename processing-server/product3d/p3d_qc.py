@@ -3,7 +3,7 @@
 
 ورودی: نتیجهٔ مرحلهٔ build (آمارِ مش و بافت)، مشِ نهایی (qc_mesh.npz)، ماسکِ عکس‌ها، کیفیتِ عکس‌ها (p3d_prep)، فهرستِ فایل‌ها.
 خروجی: dict با
-  metrics   سنجه‌های عددی (سیلوئت IoU، آب‌بندی، پوششِ بافت، سهمِ سوراخ‌های بافت، اندازه‌ها ...)
+  metrics   سنجه‌های عددی (سیلوئت IoU، آب‌بندی، پوششِ بافت، سهمِ سوراخ‌های بافت، اندازه‌ها، اختلافِ رنگِ مدل با عکس ...)
   score     عددِ ۰..۱۰۰       verdict  یکی از excellent/good/fair/poor      verdict_fa  حکمِ فارسی
   issues    [{code, level (info|warn|bad), text}]  (متنِ فارسی)
   actions   [{action, text}]   action ∈ retry_alt، add_photos، new_photo، give_dims، retry_same
@@ -57,6 +57,102 @@ def silhouette_checks(qc_npz, photos):
     return out
 
 
+def _srgb_to_lab(rgb):
+    """رنگ‌های sRGB (۰..۲۵۵، آرایهٔ [N,3]) ⇐ Lab (D65). ورودی: آرایهٔ numpy. خروجی: آرایهٔ [N,3] float (L در ۰..۱۰۰)."""
+    c = np.asarray(rgb, dtype=np.float64) / 255.0
+    c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+    xyz = c @ np.array([[0.4124, 0.3576, 0.1805], [0.2126, 0.7152, 0.0722], [0.0193, 0.1192, 0.9505]]).T
+    xyz = xyz / np.array([0.95047, 1.0, 1.08883])
+    f = np.where(xyz > 0.008856, np.cbrt(xyz), 7.787 * xyz + 16.0 / 116.0)
+    return np.stack([116.0 * f[:, 1] - 16.0, 500.0 * (f[:, 0] - f[:, 1]), 200.0 * (f[:, 1] - f[:, 2])], axis=1)
+
+
+def _fg_lab(rgba, min_alpha=200, with_p90=False):
+    """میانهٔ رنگِ Lab ِ پیکسل‌های مات (آلفا ≥ min_alpha) یک تصویرِ RGBA؛ کمتر از ۲۰۰ پیکسل ⇒ None.
+
+    ورودی: آرایهٔ [H,W,4] uint8؛ with_p90 ⇒ صدکِ ۹۰ ِ روشنی (L) هم برمی‌گردد (برای سنجشِ براقیِ رندر).
+    خروجی: (L، a، b) یا (L، a، b، L90) یا None. میانه (نه میانگین) تا برق و سایه‌های کوچک حکم را عوض نکنند.
+    """
+    a = np.asarray(rgba)
+    if a.ndim != 3 or a.shape[2] < 4:
+        return None
+    px = a[..., :3][a[..., 3] >= min_alpha]
+    if len(px) < 200:
+        return None
+    if len(px) > 60000:
+        px = px[np.linspace(0, len(px) - 1, 60000).astype(np.int64)]
+    lab = _srgb_to_lab(px)
+    med = tuple(float(x) for x in np.median(lab, axis=0))
+    return med + (float(np.percentile(lab[:, 0], 90)),) if with_p90 else med
+
+
+#: رندرِ استودیو (نورِ سه‌نقطه + نگاشتِ Khronos PBR Neutral) رنگِ هر کالایی را به‌طورِ منظم روشن‌تر و کم‌اشباع‌تر از عکس نشان می‌دهد؛ پس مقایسهٔ
+#: مستقیمِ عکس و رندر (ΔE خام) برای همهٔ مدل‌ها ۳۰ تا ۴۵ می‌شود و چیزی را جدا نمی‌کند. به‌جایش «رنگِ مورد انتظارِ رندر» از رنگِ عکس پیش‌بینی
+#: و با رندرِ واقعی مقایسه می‌شود. منحنی و ضریب از ۸ رندرِ واقعیِ گره ۴۲ (۱۴۰۵/۰۹/۲۹؛ TripoSR و Hunyuan روی شیر توپی، آبپاش، زانویی و فوم‌رولر)
+#: سنجیده شد: L ِ عکس ⇐ L ِ رندر (۰⇐۳۳، ۴۴⇐۸۶٫۵، ۶۹⇐۹۲٫۵، ۷۸⇐۹۴)؛ اشباع (a، b) × ۰٫۵۵ با همان رنگ‌مایه. خطای آن هشت رندر ۰٫۶ تا ۵٫۴ بود
+#: (درپوشِ مشکیِ ABAone که بیرون از این هشت بود: ۲٫۰).
+RENDER_L_CURVE = ((0.0, 33.0), (44.0, 86.5), (69.0, 92.5), (78.0, 94.0), (100.0, 99.0))
+RENDER_CHROMA = 0.55
+#: آستانه‌های اختلافِ رنگ با «رنگِ مورد انتظارِ رندر» (ΔE76). مدلِ سفید برای کالای مشکی ≈ ۴۸، زردِ برعکس‌شده به آبی ≈ ۷۰.
+COLOR_WARN_DE = 15.0
+COLOR_BAD_DE = 25.0
+#: براقیِ رندر: صدکِ ۹۰ ِ روشنیِ رندر منهای روشنیِ مورد انتظار برای صدکِ ۹۰ ِ عکس. درپوشِ مشکیِ ABAone که «کروم/فلزی» درآمد ۲۱ داشت؛
+#: شیر توپیِ مشکیِ مات ۱۴ و بقیهٔ رندرهای واقعی زیرِ ۳. بالاتر از این ⇒ هشدارِ «براق‌تر/فلزی‌تر از عکس» و حکمِ حداکثر «خوب».
+SHINE_WARN = 18.0
+#: عکسِ خیلی تیره (L کمتر از این): رندر آن را خاکستریِ تیره نشان می‌دهد — یادداشتِ «info» برای کاربر (بی‌اثر بر امتیاز)
+DARK_PHOTO_L = 20.0
+
+
+def expected_render_lab(photo_lab):
+    """رنگِ Lab ای که رندرِ استودیو برای کالایی با این رنگِ عکس باید نشان دهد (منحنیِ RENDER_L_CURVE و ضریبِ RENDER_CHROMA).
+
+    ورودی: (L، a، b) ِ عکس. خروجی: (L، a، b) ِ مورد انتظار. بی اثرِ جانبی.
+    """
+    L, a, b = (float(x) for x in photo_lab)
+    xs = [p[0] for p in RENDER_L_CURVE]
+    ys = [p[1] for p in RENDER_L_CURVE]
+    return float(np.interp(L, xs, ys)), a * RENDER_CHROMA, b * RENDER_CHROMA
+
+
+def color_check(photo_cut_png, render_png):
+    """رنگِ مدل را با عکس می‌سنجد: عکسِ بریدهٔ اصلی (cut ِ شفاف) در برابرِ رندرِ شفافِ روبه‌رو (angle_front.png).
+
+    ورودی: دو مسیرِ PNG. خروجی: dict {photo_lab، model_lab، expected_lab، delta_e (با رنگِ مورد انتظارِ رندر)، raw_delta_e (عکس با رندر)،
+    delta_l} یا None (فایل نبود/پیکسل کم بود). بی اثرِ جانبی.
+    """
+    try:
+        from PIL import Image
+        if not (photo_cut_png and render_png and os.path.isfile(photo_cut_png) and os.path.isfile(render_png)):
+            return None
+        p = _fg_lab(np.asarray(Image.open(photo_cut_png).convert("RGBA")), with_p90=True)
+        m = _fg_lab(np.asarray(Image.open(render_png).convert("RGBA")), with_p90=True)
+    except Exception:  # noqa: BLE001 — نبودِ سنجهٔ رنگ نباید ساخت را خراب کند
+        return None
+    if p is None or m is None:
+        return None
+    p, p90, m, m90 = p[:3], p[3], m[:3], m[3]
+    e = expected_render_lab(p)
+    de = float(np.sqrt(sum((x - y) ** 2 for x, y in zip(e, m))))
+    raw = float(np.sqrt(sum((x - y) ** 2 for x, y in zip(p, m))))
+    shine = m90 - expected_render_lab((p90, 0.0, 0.0))[0]
+    return {"photo_lab": [round(x, 1) for x in p], "model_lab": [round(x, 1) for x in m], "expected_lab": [round(x, 1) for x in e],
+            "delta_e": round(de, 1), "raw_delta_e": round(raw, 1), "delta_l": round(m[0] - e[0], 1),
+            "photo_l90": round(p90, 1), "model_l90": round(m90, 1), "shine": round(shine, 1)}
+
+
+def _tone_fa(lab):
+    """توصیفِ فارسیِ کوتاهِ روشنی/رنگ از Lab (مثلاً «تیره/مشکی»، «خاکستری»، «روشن/سفید»، «رنگی»). ورودی: (L، a، b). خروجی: str."""
+    L, a, b = lab
+    chroma = (a * a + b * b) ** 0.5
+    if chroma > 20:
+        return "رنگی"
+    if L < 30:
+        return "تیره/مشکی"
+    if L < 70:
+        return "خاکستری"
+    return "روشن/سفید"
+
+
 #: سقفِ حکم (آموخته از آزمونِ واقعیِ ۱۴۰۵/۰۹/۲۸ روی عکس‌های ABAone و چغر): مدلی که سیلوئتش از روبه‌رو کمتر از این با عکس
 #: می‌خواند هرچقدر هم بقیهٔ سنجه‌ها خوب باشد «خوب/عالی» نمی‌گیرد (زانوییِ ABAone: هم‌پوشانیِ ۶۹٪ ولی امتیازِ ۷۸ و تکه‌های شکسته).
 CAP_POOR_IOU = 0.62
@@ -64,15 +160,17 @@ CAP_FAIR_IOU = 0.75
 #: سهمِ بافتِ پخته‌نشده (لکهٔ سیاه) که بیش از آن حکم حداکثر «قابل‌قبول» است (شیر توپیِ ABAone: ۲۱٪ ولی «خوب»).
 CAP_FAIR_MISS = 0.15
 _RANK = {"poor": 0, "fair": 1, "good": 2, "excellent": 3}
-_TOP = {"poor": 44.9, "fair": 64.9}
+_TOP = {"poor": 44.9, "fair": 64.9, "good": 79.9}
 
 
-def cap_verdict(verdict, score, iou, miss):
+def cap_verdict(verdict, score, iou, miss, color_de=None, shine=None):
     """حکم را با سقف‌های سخت محدود می‌کند تا عددِ میانگین عیبِ آشکار را نپوشاند.
 
-    ورودی: verdict (حکمِ حاصل از امتیاز)، score (۰..۱۰۰)، iou (هم‌پوشانیِ سیلوئتِ روبه‌رو)، miss (سهمِ بافتِ پخته‌نشده).
+    ورودی: verdict (حکمِ حاصل از امتیاز)، score (۰..۱۰۰)، iou (هم‌پوشانیِ سیلوئتِ روبه‌رو)، miss (سهمِ بافتِ پخته‌نشده)،
+    color_de (اختلافِ رنگِ مدل با رنگِ مورد انتظارِ رندر، ΔE؛ None = سنجیده نشد). رنگِ خیلی متفاوت ⇒ حداکثر «قابل‌قبول»، متفاوت ⇒ حداکثر «خوب».
+    shine (براقیِ رندر نسبت به عکس؛ None = سنجیده نشد): بیش از SHINE_WARN ⇒ حداکثر «خوب».
     خروجی: (verdict، score، capped) — score در صورتِ سقف‌خوردن به بالاترین عددِ همان حکم بریده می‌شود تا عدد و حکم با هم بخوانند؛
-    capped فهرستِ دلیل‌ها («silhouette»، «texture_holes») یا فهرستِ خالی. بی اثرِ جانبی.
+    capped فهرستِ دلیل‌ها («silhouette»، «texture_holes»، «color»، «shine») یا فهرستِ خالی. بی اثرِ جانبی.
     """
     cap, why = "excellent", []
     if iou < CAP_POOR_IOU:
@@ -83,6 +181,15 @@ def cap_verdict(verdict, score, iou, miss):
         cap = "fair"
     if miss > CAP_FAIR_MISS:
         why.append("texture_holes")
+    if color_de is not None and color_de > COLOR_WARN_DE:
+        limit = "fair" if color_de > COLOR_BAD_DE else "good"
+        if _RANK[cap] > _RANK[limit]:
+            cap = limit
+        why.append("color")
+    if shine is not None and shine > SHINE_WARN:
+        if _RANK[cap] > _RANK["good"]:
+            cap = "good"
+        why.append("shine")
     if _RANK[verdict] <= _RANK[cap]:
         return verdict, score, []
     return cap, round(min(score, _TOP[cap]), 1), why
@@ -93,10 +200,10 @@ def _clamp01(x):
     return float(max(0.0, min(1.0, x)))
 
 
-def build_qc(build, sil, prep_rows, primary, engine, files, dims_given, orient=None, validation=None):
+def build_qc(build, sil, prep_rows, primary, engine, files, dims_given, orient=None, validation=None, color=None):
     """حکمِ نهاییِ کیفیت. ورودی‌ها: build (نتیجهٔ مرحلهٔ Blender)، sil (silhouette_checks)، prep_rows (p3d_prep.prepare)، primary (ایندکسِ عکسِ اصلی)،
     engine (triposr|hunyuan)، files (نام‌ها ← dict)، dims_given (آیا اندازهٔ واقعی داده شد)، orient (نتیجهٔ جهت‌یابی)،
-    validation (نتیجهٔ مرحلهٔ validate: ورودِ دوبارهٔ خروجی‌ها در Blender).
+    validation (نتیجهٔ مرحلهٔ validate: ورودِ دوبارهٔ خروجی‌ها در Blender)، color (نتیجهٔ color_check: رنگِ مدل در برابرِ عکس؛ None = سنجیده نشد).
 
     خروجی: dict (metrics، score، verdict، verdict_fa، issues، actions).
     """
@@ -135,6 +242,29 @@ def build_qc(build, sil, prep_rows, primary, engine, files, dims_given, orient=N
     if std < 0.02:
         issues.append({"code": "flat_texture", "level": "warn", "text": "بافت تقریباً یک‌رنگ است؛ شاید عکس طراحی/خط‌کشی یا بسیار ساده بود."})
 
+    # ── رنگ (مدل در برابرِ عکس): بی‌آن «عالی» به مدلی داده می‌شد که شکلش درست ولی رنگش آشکارا غلط بود (درپوشِ مشکی ⇐ خاکستریِ روشن)
+    color_part = 1.0
+    de = shine = None
+    if color:
+        de = float(color.get("delta_e") or 0.0)
+        shine = color.get("shine")
+        color_part = _clamp01(1.0 - max(0.0, de - 6.0) / 30.0)
+        if shine is not None:
+            color_part = min(color_part, _clamp01(1.0 - max(0.0, float(shine) - 10.0) / 30.0))
+        if de > COLOR_WARN_DE:
+            issues.append({"code": "color_mismatch", "level": "bad" if de > COLOR_BAD_DE else "warn",
+                           "text": "رنگِ مدل با عکس فرق دارد: محصول در عکس %s است ولی مدل %s دیده می‌شود (اختلافِ رنگ %d)." % (
+                               _tone_fa(color["photo_lab"]), _tone_fa(color["model_lab"]), round(de))})
+            actions.append({"action": "retry_same", "text": "متریالِ درست (مثلاً «پلاستیک») را انتخاب کنید و دوباره بسازید؛ اگر باز هم رنگ فرق داشت، عکسی با نورِ یکنواخت‌تر بگذارید."})
+        elif shine is not None and float(shine) > SHINE_WARN:
+            issues.append({"code": "shiny_render", "level": "warn",
+                           "text": "مدل براق‌تر و روشن‌تر از عکس دیده می‌شود (بازتاب‌های فلزی‌مانند روی محصولی که در عکس %s است)." % _tone_fa(color["photo_lab"])})
+            actions.append({"action": "retry_same", "text": "اگر محصول مات است، جنس را «پلاستیک» یا «لاستیک» بگذارید و دوباره بسازید؛ پیش از انتشار پوستر را با عکس مقایسه کنید."})
+        elif float(color["photo_lab"][0]) < DARK_PHOTO_L:
+            issues.append({"code": "dark_product_render", "level": "info",
+                           "text": "محصول در عکس خیلی تیره است و در رندرِ استودیو چند درجه روشن‌تر (خاکستریِ تیره) دیده می‌شود؛ رنگِ بافتِ مدل همان عکس است. "
+                                   "پیش از انتشار پوستر و زاویه‌ها را با عکس مقایسه کنید."})
+
     # ── اندازه
     sc = build.get("scale") or {}
     scale_part = 1.0
@@ -168,10 +298,14 @@ def build_qc(build, sil, prep_rows, primary, engine, files, dims_given, orient=N
     if len(prep_rows) == 1:
         actions.append({"action": "add_photos", "text": "عکسِ دیگری از زاویهٔ متفاوت (پشت یا کنار) اضافه کنید تا بافتِ پشتِ محصول هم از عکس بیاید."})
 
-    score = 100.0 * (0.35 * shape + 0.15 * wt + 0.25 * tex + 0.05 * export_ok + 0.05 * scale_part + 0.15 * photo_part)
+    # وزنِ رنگ (۰٫۱) از بافت (۰٫۲۵ ⇐ ۰٫۲) و عکس (۰٫۱۵ ⇐ ۰٫۱) برداشته شد؛ بی‌سنجهٔ رنگ (color=None) همان فرمولِ قبلی است.
+    if color:
+        score = 100.0 * (0.35 * shape + 0.15 * wt + 0.20 * tex + 0.05 * export_ok + 0.05 * scale_part + 0.10 * photo_part + 0.10 * color_part)
+    else:
+        score = 100.0 * (0.35 * shape + 0.15 * wt + 0.25 * tex + 0.05 * export_ok + 0.05 * scale_part + 0.15 * photo_part)
     score = round(score, 1)
     verdict = "excellent" if score >= 80 else "good" if score >= 65 else "fair" if score >= 45 else "poor"
-    verdict, score, capped = cap_verdict(verdict, score, iou, miss)
+    verdict, score, capped = cap_verdict(verdict, score, iou, miss, de, float(shine) if shine is not None else None)
     if verdict in ("fair", "poor") or iou < CAP_FAIR_IOU:
         alt = "hunyuan" if engine == "triposr" else "triposr"
         actions.insert(0, {"action": "retry_alt", "text": "دوباره با مدلِ جایگزین (%s) بسازید." % ("Hunyuan3D-2" if alt == "hunyuan" else "TripoSR")})
@@ -184,4 +318,6 @@ def build_qc(build, sil, prep_rows, primary, engine, files, dims_given, orient=N
                "parts": topo.get("parts"), "size_cm": sc.get("size_cm"), "exports_ok": round(export_ok, 3), "verdict_capped_by": capped}
     if orient:
         metrics["orientation_iou"] = orient.get("iou")
+    if color:
+        metrics["color"] = color
     return {"metrics": metrics, "score": score, "verdict": verdict, "verdict_fa": VERDICT_FA[verdict], "issues": issues, "actions": actions}

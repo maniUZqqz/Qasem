@@ -1175,7 +1175,9 @@ def model3d_embed(value):
     if _P3D_TOKEN.match(v):
         try:
             from django.conf import settings
-            base = str(getattr(settings, 'PUBLIC_BASE_URL', '') or '').rstrip('/')
+            # NM نشانیِ عمومی را در UPMARKET_PUBLISHING["PUBLIC_BASE_URL"] نگه می‌دارد؛ settings.PUBLIC_BASE_URL ِ جدا (اگر باشد) اولویت دارد
+            raw = getattr(settings, 'PUBLIC_BASE_URL', '') or (getattr(settings, 'UPMARKET_PUBLISHING', {}) or {}).get('PUBLIC_BASE_URL', '')
+            base = str(raw or '').strip().rstrip('/')
         except Exception:  # noqa: BLE001 - بی‌تنظیمات ⇒ نشانیِ نسبی
             base = ''
         return '%s/api/v1/p3d/%s/view/' % (base, v)

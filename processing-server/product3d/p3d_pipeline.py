@@ -371,7 +371,11 @@ def run(job, log=print):
     if os.path.isfile(poster):
         Image.open(poster).convert("RGB").resize((640, 640), Image.LANCZOS).save(os.path.join(out, "poster.jpg"), quality=86)
     all_names = sorted(n for n in os.listdir(out) if os.path.isfile(os.path.join(out, n)) and n != "result.json")
-    qc = p3d_qc.build_qc(build, sil, rows, primary, engine, all_names, bool(job.get("dims_cm")), ori, validation)
+    # رنگِ مدل در برابرِ عکس: عکسِ بریدهٔ اصلی و رندرِ شفافِ روبه‌رو (اگر رندر خاموش بود سنجیده نمی‌شود)
+    color = p3d_qc.color_check(rows[primary]["cut"] if rows else None, os.path.join(out, "angle_front.png"))
+    if color:
+        log("qc: colour photo L%.0f model L%.0f dE %.1f" % (color["photo_lab"][0], color["model_lab"][0], color["delta_e"]))
+    qc = p3d_qc.build_qc(build, sil, rows, primary, engine, all_names, bool(job.get("dims_cm")), ori, validation, color)
     timings["qc"] = round(time.time() - t, 1)
     timings["total"] = round(time.time() - t_all, 1)
     res["qc"] = qc

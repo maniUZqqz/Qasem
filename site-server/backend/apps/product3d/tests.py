@@ -5,7 +5,7 @@
 poster.jpg، ...) را در پوشهٔ خروجیِ کار می‌گذارد و compute.finish می‌زند؛ هیچ مدل و Blender واقعی لازم نیست.
 """
 # ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
-# کلاس‌های آزمون: Base، OptionsTests، WaitingTests، BuildFlow، RetryTests، PullTests، PublicTests، NodeUseTests، BlockingTests
+# کلاس‌های آزمون: Base، OptionsTests، WaitingTests، BuildFlow، RetryTests، PullTests، PublicTests، NodeUseTests، BlockingTests، PublicBaseTests
 # وابسته به: compute، compute.models، compute.services، photoedit، products، stores
 import hashlib
 import io
@@ -148,9 +148,22 @@ class OptionsTests(TestCase):
         self.assertTrue(services.clean_params({"engine": "hunyuan", "accept_territory": "true"})["accept_territory"])
 
     def test_dimensions_are_cleaned(self):
-        """اندازه‌ها: فقط عددِ مثبت و معقول؛ مقدارِ بد کنار می‌رود."""
-        p = services.clean_params({"dims_cm": {"width": "12.5", "height": "abc", "depth": -3}})
+        """اندازه‌ها: فقط عددِ مثبت و معقول؛ عددِ منفی/صفر کنار می‌رود."""
+        p = services.clean_params({"dims_cm": {"width": "12.5", "height": "0", "depth": -3}})
         self.assertEqual(p["dims_cm"], {"width": 12.5})
+
+    def test_persian_digits_are_read(self):
+        """رقم‌های فارسی/عربی و «٫» و «,» خوانده می‌شوند (کیبوردِ فارسی؛ پیش از اصلاح بی‌صدا حذف می‌شدند و مدل ۲۰ سانتی درمی‌آمد)."""
+        p = services.clean_params({"dims_cm": {"width": "۹", "height": "١٤٫٥", "depth": "3,5"}})
+        self.assertEqual(p["dims_cm"], {"width": 9.0, "height": 14.5, "depth": 3.5})
+        self.assertEqual(services.clean_params({"width_cm": "۱۲"})["dims_cm"], {"width": 12.0})
+
+    def test_text_that_is_not_a_number_is_an_error(self):
+        """متنِ غیرعددی (مثلاً «abc» یا «ده») خطای فارسیِ روشن می‌دهد، نه حذفِ بی‌صدا."""
+        with self.assertRaises(services.Product3DError) as cm:
+            services.clean_params({"dims_cm": {"width": "12", "height": "abc"}})
+        self.assertEqual(cm.exception.code, "dims")
+        self.assertIn("بلندا", str(cm.exception))
 
     def test_unknown_values_fall_back(self):
         """موتور/کیفیت/متریالِ ناشناخته به پیش‌فرض برمی‌گردد."""
@@ -185,10 +198,22 @@ class WaitingTests(Base):
         self.assertIn("نصبِ خودکار", self.make().data["message"])
 
     def test_alt_engine_not_installed(self):
-        """موتورِ جایگزین نصب نیست: کار صف می‌شود و می‌گوید نصبِ شبانه."""
+        """موتورِ جایگزین روی هیچ گره‌ای آماده نیست: ۴۰۹ با متنِ فارسی و هیچ مدلی ساخته نمی‌شود (پیش از اصلاح کار تا یک هفته بی‌هدف در صف می‌ماند)."""
+        r = self.make(engine="hunyuan", accept_territory="true")
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertEqual(r.data["error"]["code"], "engine_not_ready")
+        self.assertIn("Hunyuan3D", r.data["error"]["message"])
+        self.assertEqual(Product3D.objects.count(), 0)
+        self.assertEqual(services.status()["engines_ready"], {"triposr": True, "hunyuan": False})
+
+    def test_alt_engine_ready_on_an_offline_node_still_queues(self):
+        """گره‌ای که Hunyuan را آماده گزارش کرده ولی الان خاموش است: کار صف می‌شود (با روشن شدنش اجرا می‌شود)."""
+        self.node.capabilities = dict(BOTH_CAPS)
+        self.node.last_seen = timezone.now() - timedelta(minutes=10)
+        self.node.save()
         r = self.make(engine="hunyuan", accept_territory="true")
         self.assertEqual(r.status_code, 201, r.content)
-        self.assertIn("Hunyuan3D", r.data["message"])
+        self.assertIn("خاموش", r.data["message"])
 
     def test_no_node_ever(self):
         """هیچ گره‌ای ثبت نشده: ۵۰۳ با متنِ روشن و مدلِ نیمه‌کاره پاک می‌شود."""
@@ -319,6 +344,8 @@ class RetryTests(Base):
     def test_retry_with_alt_engine_keeps_photos_and_links_parent(self):
         """ساختِ تازه با Hunyuan: همان عکس‌ها، parent، تلاشِ ۲؛ بدونِ تأییدِ قلمرو ۴۰۰."""
         run = self.ready_model()
+        self.node.capabilities = dict(BOTH_CAPS)
+        self.node.save()
         bad = self.client.post(self.url(f"models/{run.pk}/retry/"), {"engine": "hunyuan"}, format="multipart")
         self.assertEqual(bad.status_code, 400)
         self.assertEqual(bad.data["error"]["code"], "territory")
@@ -340,11 +367,25 @@ class RetryTests(Base):
         self.assertEqual(len(Product3D.objects.get(pk=r.data["id"]).photos), 2)
 
     def test_alt_engine_is_suggested_when_the_result_is_poor(self):
-        """حکمِ ضعیف: در پیشنهادهای QC «دوباره با مدلِ جایگزین» هست (منطقِ p3d_qc روی سرورِ پردازش؛ اینجا شکلِ داده)."""
+        """«دوباره با مدلِ جایگزین» فقط وقتی پیشنهاد می‌شود که آن موتور روی گره‌ای آماده باشد؛ وگرنه متنِ انتظار (alt_wait)."""
         run = self.ready_model()
         d = services.run_dict(run)
         self.assertEqual(d["alt_engine"], "hunyuan")
+        self.assertFalse(d["can_retry_alt"])
+        self.assertIn("Hunyuan3D", d["alt_wait"])
+        self.node.capabilities = dict(BOTH_CAPS)
+        self.node.save()
+        d = services.run_dict(run)
         self.assertTrue(d["can_retry_alt"])
+        self.assertEqual(d["alt_wait"], "")
+
+    def test_retry_with_an_engine_that_is_not_installed_is_refused(self):
+        """«دوباره با Hunyuan» وقتی هیچ گره‌ای آن را ندارد: ۴۰۹ و هیچ ساختِ تازه‌ای در صف نمی‌نشیند."""
+        run = self.ready_model()
+        n = Product3D.objects.count()
+        r = self.client.post(self.url(f"models/{run.pk}/retry/"), {"engine": "hunyuan", "accept_territory": "true"}, format="multipart")
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertEqual(Product3D.objects.count(), n)
 
 
 class PullTests(Base):
@@ -478,6 +519,8 @@ class NodeUseTests(Base):
         import zipfile
 
         run = self.ready_model()
+        self.owner.is_staff = True
+        self.owner.save()
         seen = {}
 
         def fake_install(zp, pack_id=None, name=None, replace=False, **kw):
@@ -500,12 +543,38 @@ class NodeUseTests(Base):
         run.refresh_from_db()
         self.assertEqual(run.result["up3d"]["asset_id"], r.data["asset_id"])
 
+    def test_up3d_is_admin_only(self):
+        """صاحبِ فروشگاهِ عادی (نه مدیرِ سامانه): ۴۰۳ فارسی و چیزی در فهرستِ سراسریِ up3d نصب نمی‌شود؛ پنل هم can_up3d=False می‌گیرد."""
+        run = self.ready_model()
+        with mock.patch("up3d.packs.install_zip") as inst:
+            r = self.client.post(self.url(f"models/{run.pk}/up3d/"))
+        self.assertEqual(r.status_code, 403, r.content)
+        self.assertEqual(r.data["error"]["code"], "up3d_admin_only")
+        inst.assert_not_called()
+        self.assertFalse(self.client.get(self.url(f"models/{run.pk}/")).data["can_up3d"])
+        self.owner.is_staff = True
+        self.owner.save()
+        self.assertTrue(self.client.get(self.url(f"models/{run.pk}/")).data["can_up3d"])
+
+    def test_actions_are_only_ready_for_a_ready_model(self):
+        """مدلِ لغوشده: actions_ready=False (پنل دکمه‌های «استفاده در NM» را خاموش می‌کند) و کتابخانه ۴۰۰ ِ فارسی می‌دهد."""
+        r = self.make()
+        run = Product3D.objects.get(pk=r.data["id"])
+        services.cancel(run)
+        run.refresh_from_db()
+        d = self.client.get(self.url(f"models/{run.pk}/")).data
+        self.assertFalse(d["actions_ready"])
+        self.assertEqual(self.client.post(self.url(f"models/{run.pk}/library/")).status_code, 400)
+        self.assertTrue(services.run_dict(self.ready_model())["actions_ready"])
+
     def test_up3d_needs_a_glb_on_the_site(self):
         """بدونِ GLB روی سایت: ۴۰۰ فارسی (نه خطای ۵۰۰)."""
         r = self.make()
         fake_node_finishes(self.node, with_glb=False)
         run = Product3D.objects.get(pk=r.data["id"])
         services.refresh(run)
+        self.owner.is_staff = True
+        self.owner.save()
         self.assertEqual(self.client.post(self.url(f"models/{run.pk}/up3d/")).status_code, 400)
 
 
@@ -550,3 +619,30 @@ class BlockingTests(TestCase):
         from apps.compute import queue as QV
 
         self.assertEqual(QV.KIND_LABELS["product3d.build"], "مدل سه‌بعدی از عکس")
+
+
+class PublicBaseTests(Base):
+    """نشانیِ پایهٔ عمومی از UPMARKET_PUBLISHING (همان جایی که NM نگهش می‌دارد) — کدِ جاسازی، QR ِ کاتالوگ و بلوکِ سازنده نشانیِ کامل می‌گیرند."""
+
+    PUB = {"PUBLIC_BASE_URL": "http://203.0.113.7:8040"}
+
+    def test_public_base_reads_upmarket_publishing(self):
+        """بی settings.PUBLIC_BASE_URL (مثلِ سرورِ زنده) نشانی از UPMARKET_PUBLISHING خوانده می‌شود؛ پیش از اصلاح '' بود."""
+        from apps.projects.builder import render as R
+
+        with override_settings(UPMARKET_PUBLISHING=self.PUB, PUBLIC_BASE_URL=""):
+            self.assertEqual(services.public_base(), "http://203.0.113.7:8040")
+            run = self.ready_model()
+            run.is_public, run.product = True, self.product
+            run.save(update_fields=["is_public", "product"])
+            emb = services.embed_snippets(run)
+            self.assertTrue(emb["view_url"].startswith("http://203.0.113.7:8040/api/v1/p3d/"))
+            self.assertIn('src="http://203.0.113.7:8040/api/v1/p3d/', emb["iframe"])
+            self.assertIn('src="http://203.0.113.7:8040/media/', emb["model_viewer"])
+            self.assertEqual(services.public_view_urls(self.store, [self.product.pk]), {self.product.pk: emb["view_url"]})
+            self.assertEqual(R.model3d_embed(run.token), "http://203.0.113.7:8040/api/v1/p3d/%s/view/" % run.token)
+
+    def test_explicit_setting_wins(self):
+        """settings.PUBLIC_BASE_URL ِ صریح (اگر کسی گذاشته باشد) بر UPMARKET_PUBLISHING مقدم است."""
+        with override_settings(UPMARKET_PUBLISHING=self.PUB, PUBLIC_BASE_URL="https://shop.example/"):
+            self.assertEqual(services.public_base(), "https://shop.example")

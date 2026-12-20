@@ -1,6 +1,6 @@
 /**
  * کلاینتِ API ِ «مدل سه‌بعدی از عکس محصول» (بک‌اند apps/product3d).
- * نمادهای اصلی: type Model، type ModelDetail، type Presets، type NodeStatus، product3dApi، sizeText، stateTone.
+ * نمادهای اصلی: type Model، type ModelDetail، type Presets، type NodeStatus، product3dApi، sizeText، stateTone، parseDim.
  * وابسته به: api/client.ts.
  * استفاده می‌شود در: features/content/product3d/Product3DPage.tsx، features/content/product3d/ModelViewer.tsx.
  */
@@ -72,8 +72,17 @@ export type ModelDetail = Model & {
   embed: { view_url: string; iframe: string; model_viewer: string } | null;
   library: { photos: number[]; video: number | null } | null;
   up3d: { asset_id: string; pack: string } | null;
+  /** «دوباره با مدلِ جایگزین» مجاز است (مدل آماده/ناموفق و موتورِ جایگزین روی گره‌ای آماده) */
   can_retry_alt: boolean;
   alt_engine: string;
+  /** موتورِ جایگزین روی دست‌کم یک سرورِ پردازش نصب و آزموده شده؟ */
+  alt_ready?: boolean;
+  /** متنِ فارسیِ انتظار وقتی موتورِ جایگزین هنوز آماده نیست ('' اگر آماده است) */
+  alt_wait?: string;
+  /** مدل «آماده» است؛ دکمه‌های «استفاده در NM» فقط آن وقت فعال‌اند */
+  actions_ready?: boolean;
+  /** کاربر می‌تواند مدل را در ویدیوی سه‌بعدی (up3d، فعلاً فقط مدیرِ سامانه) بگذارد */
+  can_up3d?: boolean;
 };
 
 export type Choice = { key: string; label: string };
@@ -90,7 +99,8 @@ export type Presets = {
 };
 
 export type NodeRow = { name: string; online: boolean; gpu: string; ready: boolean; engines: Record<string, boolean>; blender: boolean; detail: string; version: string };
-export type NodeStatus = { nodes: NodeRow[]; ready: boolean; message: string };
+/** وضعیتِ سرورهای پردازش؛ engines_ready: کدام موتور روی دست‌کم یک گره آماده است (TripoSR همیشه true). */
+export type NodeStatus = { nodes: NodeRow[]; ready: boolean; message: string; engines_ready?: Record<string, boolean> };
 export type Overview = { models: Model[]; presets: Presets; status: NodeStatus };
 
 /** بدنهٔ ساختن (فیلدهای multipart؛ عکس‌ها جداگانه در `photos`). */
@@ -158,4 +168,20 @@ export function stateTone(s: ModelState): "ok" | "bad" | "info" | "neutral" | "w
 /** رنگِ نشانِ حکمِ کیفیت. */
 export function verdictTone(v?: string | null): "ok" | "info" | "warn" | "bad" | "neutral" {
   return v === "excellent" ? "ok" : v === "good" ? "info" : v === "fair" ? "warn" : v === "poor" ? "bad" : "neutral";
+}
+
+/**
+ * یک اندازهٔ واردشده در فرم را می‌خواند: رقم‌های فارسی/عربی، «٫» و «،» و «,» (ممیز) پذیرفته می‌شوند.
+ * ورودی: متنِ خامِ فیلد. خروجی: undefined اگر خالی است؛ NaN اگر عدد نیست (فرم خطا نشان می‌دهد)؛ وگرنه عدد (صفر و منفی هم برمی‌گردد تا فرم تصمیم بگیرد).
+ * پیش از این `Number("۹")` = NaN بود و اندازهٔ تایپ‌شده با کیبوردِ فارسی بی‌صدا دور ریخته می‌شد.
+ */
+export function parseDim(raw: string): number | undefined {
+  const s = raw
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/[٫،,]/g, ".")
+    .replace(/[\s\u200c]/g, "");
+  if (!s) return undefined;
+  if (!/^[-+]?(\d+(\.\d*)?|\.\d+)$/.test(s)) return NaN;
+  return Number(s);
 }

@@ -11,7 +11,7 @@ import { MemoryRouter } from "react-router-dom";
 
 import { PAGES } from "../src/features/panel/registry";
 import { ModelCard, ModelDetailView, NewModelCard, NodeBanner, QcCard } from "../src/features/content/product3d/Product3DPage";
-import { Model, ModelDetail, Presets, product3dApi, sizeText, stateTone, verdictTone } from "../src/features/content/product3d/api";
+import { Model, ModelDetail, Presets, parseDim, product3dApi, sizeText, stateTone, verdictTone } from "../src/features/content/product3d/api";
 
 let checks = 0;
 const has = (html: string, text: string, msg?: string) => {
@@ -63,7 +63,7 @@ const detail: ModelDetail = {
   glb_url: "/media/generated/product3d/tok/web.glb", usdz_url: "/media/generated/product3d/tok/web.usdz", turntable_url: "/media/generated/product3d/tok/turntable.mp4",
   angles: [{ key: "front", label: "روبه‌رو", url: "/media/generated/product3d/tok/angle_front.jpg" }],
   timings: { total: 120.5, infer: 9.1 }, pulls: [{ id: 3, state: "RUNNING", state_label: "در حال انتقال", progress: 0.4, message: "در حالِ انتقال از سرورِ پردازش", error: "", names: ["model.fbx"], expires_at: null }],
-  embed: null, library: null, up3d: null, can_retry_alt: true, alt_engine: "hunyuan",
+  embed: null, library: null, up3d: null, can_retry_alt: true, alt_engine: "hunyuan", alt_ready: true, alt_wait: "", actions_ready: true, can_up3d: true,
 };
 
 // ---- کمک‌های خالص
@@ -76,6 +76,17 @@ eq(verdictTone("poor"), "bad");
 eq(verdictTone("good"), "info");
 eq(typeof product3dApi.create, "function");
 eq(typeof product3dApi.sizeHints, "function");
+// اندازه با کیبوردِ فارسی/عربی (پیش از اصلاح Number("۹") = NaN و اندازه بی‌صدا دور ریخته می‌شد)
+eq(parseDim("۹"), 9);
+eq(parseDim("۱۴٫۵"), 14.5);
+eq(parseDim("١٢"), 12);
+eq(parseDim(" 3,5 "), 3.5);
+eq(parseDim("16"), 16);
+eq(parseDim(""), undefined);
+eq(parseDim("   "), undefined);
+eq(Number.isNaN(parseDim("abc")), true);
+eq(Number.isNaN(parseDim("۱۲ سانت")), true);
+eq(parseDim("-3"), -3);
 
 // ---- نوارِ وضعیتِ سرور
 has(renderToStaticMarkup(<NodeBanner status={{ ready: true, message: "", nodes: [{ name: "gpu-1", online: true, ready: true, gpu: "RTX 3060", engines: { triposr: true, hunyuan: false }, blender: true, detail: "", version: "1.0" }] }} />), "سرورِ پردازش آماده است");
@@ -92,6 +103,8 @@ has(form, "disabled");                                            // بدونِ 
 has(form, "اندازهٔ واقعیِ محصول");
 has(form, "تنظیماتِ مدلِ هوش مصنوعی");
 hasNot(form, "Hunyuan3D-2 mini");                                 // گزینه‌های مدل تا بازکردنِ «تنظیمات» پنهان‌اند
+const form2 = renderToStaticMarkup(<MemoryRouter><NewModelCard storeId="1" presets={presets} initialProduct={null} onCreated={() => undefined} enginesReady={{ triposr: true, hunyuan: false }} /></MemoryRouter>);
+has(form2, 'data-testid="p3d-submit"');                            // با موتورِ پیش‌فرض فرم سالم می‌ماند
 
 // ---- کارتِ مدل
 const card = renderToStaticMarkup(<ModelCard m={model} selected={false} onOpen={() => undefined} onRemove={() => undefined} />);
@@ -138,6 +151,26 @@ has(pub, "نمایشِ عمومی روشن است");
 has(pub, "&lt;iframe src=");
 has(pub, "https://x.ir/api/v1/p3d/tok/view/");
 has(pub, "بلوکِ «مدل سه‌بعدی»"); // راهنمای سایت‌ساز کنارِ پیوندِ نمایش
+// موتورِ جایگزین هنوز روی هیچ گره‌ای آماده نیست: دکمهٔ «ساختِ دوباره» نیست، متنِ انتظار هست
+const noAlt = renderToStaticMarkup(<MemoryRouter><ModelDetailView storeId="1" m={{ ...detail, can_retry_alt: false, alt_ready: false, alt_wait: "مدلِ جایگزین (Hunyuan3D-2 mini) هنوز روی هیچ سرورِ پردازشی نصب و آزموده نشده" }} presets={presets} onChange={() => undefined} onCreated={() => undefined} onError={() => undefined} /></MemoryRouter>);
+hasNot(noAlt, 'data-testid="p3d-retry-alt"');
+has(noAlt, 'data-testid="p3d-alt-wait"');
+has(noAlt, "هنوز روی هیچ سرورِ پردازشی نصب و آزموده نشده");
+// صاحبِ فروشگاهِ عادی: دکمهٔ up3d (فقط مدیرِ سامانه) و پیوندِ /tools/3d نیست
+const shopOwner = renderToStaticMarkup(<MemoryRouter><ModelDetailView storeId="1" m={{ ...detail, can_up3d: false, up3d: { asset_id: "p3d_1_5", pack: "nm_product3d_1" } }} presets={presets} onChange={() => undefined} onCreated={() => undefined} onError={() => undefined} /></MemoryRouter>);
+hasNot(shopOwner, "گذاشتن در صحنه‌های ویدیوی سه‌بعدی");
+hasNot(shopOwner, "/tools/3d");
+has(shopOwner, "افزودنِ زاویه‌ها و ویدیو به کتابخانه");
+// مدلِ لغوشده: دکمه‌های «استفاده در NM» خاموش‌اند (پیش از اصلاح «کتابخانه» روشن بود و ۴۰۰ می‌داد)
+const cancelled = renderToStaticMarkup(<MemoryRouter><ModelDetailView storeId="1" m={{ ...detail, state: "CANCELLED", state_label: "لغو شد", actions_ready: false, glb_url: null, qc: {} as never, can_retry_alt: false }} presets={presets} onChange={() => undefined} onCreated={() => undefined} onError={() => undefined} /></MemoryRouter>);
+const libBtn = cancelled.match(/<button[^>]*data-testid="p3d-library"[^>]*>/);
+assert.ok(libBtn, "دکمهٔ کتابخانه پیدا نشد");
+has(libBtn![0], "disabled");
+const pubBtn = cancelled.match(/<button[^>]*data-testid="p3d-public"[^>]*>/);
+assert.ok(pubBtn, "دکمهٔ نمایشِ عمومی پیدا نشد");
+has(pubBtn![0], "disabled");
+const libReady = html.match(/<button[^>]*data-testid="p3d-library"[^>]*>/);
+assert.ok(libReady && !libReady[0].includes("disabled"), "روی مدلِ آماده دکمهٔ کتابخانه باید روشن باشد");
 // مدلِ در حالِ ساخت: نوارِ پیشرفت و لغو
 const busy = renderToStaticMarkup(<MemoryRouter><ModelDetailView storeId="1" m={{ ...detail, state: "QUEUED", state_label: "در صف", active: true, progress: 0, message: "سرورِ پردازش خاموش است" }} presets={presets} onChange={() => undefined} onCreated={() => undefined} onError={() => undefined} /></MemoryRouter>);
 has(busy, "سرورِ پردازش خاموش است");

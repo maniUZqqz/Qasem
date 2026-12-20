@@ -109,8 +109,21 @@ def media_url(rel: str | None) -> str | None:
     return settings.MEDIA_URL.rstrip("/") + "/" + str(rel).replace("\\", "/").lstrip("/")
 
 
+def num_text(v) -> str:
+    """متنِ عددیِ کاربر را یکدست می‌کند: رقم‌های فارسی/عربی ⇐ لاتین، «٫» و «،» و «,» ⇐ نقطه، فاصله‌ها حذف.
+
+    ورودی: هر مقدار. خروجی: str (مثلاً «۱۲٫۵ » ⇐ «12.5»). بی اثرِ جانبی.
+    """
+    return fa_ascii(v).replace("٫", ".").replace("،", ".").replace(",", ".").replace("\u200c", "").strip().replace(" ", "")
+
+
 def _num(v, lo, hi, default=None):
-    """عدد را در [lo, hi] نگه می‌دارد؛ ناخوانا/NaN/غیرمثبت ⇒ default. ورودی: v، lo، hi، default. خروجی: float | default."""
+    """عدد را در [lo, hi] نگه می‌دارد؛ رقم‌های فارسی/عربی و «٫» هم خوانده می‌شوند؛ ناخوانا/NaN/غیرمثبت ⇒ default.
+
+    ورودی: v، lo، hi، default. خروجی: float | default.
+    """
+    if isinstance(v, str):
+        v = num_text(v)
     try:
         x = float(v)
     except (TypeError, ValueError):
@@ -142,10 +155,16 @@ def clean_params(data: dict) -> dict:
                              400, "territory")
     dims = {}
     raw = data.get("dims_cm") if isinstance(data.get("dims_cm"), dict) else {}
+    bad = []
     for key in ("width", "height", "depth"):
-        v = _num(raw.get(key) if raw else data.get(key + "_cm"), 0.05, 1000.0)
+        given = raw.get(key) if raw else data.get(key + "_cm")
+        v = _num(given, 0.05, 1000.0)
         if v:
             dims[key] = round(v, 2)
+        elif isinstance(given, str) and given.strip() and not _NUMERIC.fullmatch(num_text(given)):
+            bad.append(AXIS_FA.get(key, key))         # متنِ غیرِعددی (مثلاً «abc») ⇒ خطای روشن، نه حذفِ بی‌صدا
+    if bad:
+        raise Product3DError("اندازهٔ «%s» عدد نیست؛ فقط عدد بنویسید (مثلاً ۱۲ یا ۱۲٫۵ سانتی‌متر)." % "، ".join(bad), 400, "dims")
     formats = [f for f in (data.get("formats") if isinstance(data.get("formats"), list) else list(FORMATS)) if f in FORMATS] or list(FORMATS)
     return {"engine": engine, "quality": _choice(data.get("quality"), QUALITIES, "standard"), "dims_cm": dims,
             "material": _choice(data.get("material"), MATERIALS, "auto"), "formats": formats,
@@ -164,6 +183,8 @@ _SKIP_WORDS = ("اسمی", "nominal", "سایز", "size", "رزوه", "انشع�
 _UNITS = (("میلی‌متر", 0.1), ("میلیمتر", 0.1), ("mm", 0.1), ("سانتی‌متر", 1.0), ("سانتیمتر", 1.0), ("cm", 1.0), ("اینچ", 2.54), ("in", 2.54),
           ("متر", 100.0), ("m", 100.0))
 AXIS_FA = {"width": "پهنا", "height": "بلندا", "depth": "ژرفا", "diameter": "پهنا و ژرفا (قطر)", "box": "هر سه (ابعاد)"}
+#: شکلِ عددی پس از num_text (برای جدا کردنِ «عددِ بیرون از بازه/صفر/منفی» که بی‌صدا کنار می‌رود از «متنِ غیرعددی» که خطا می‌دهد)
+_NUMERIC = re.compile(r"[-+]?\d+(?:\.\d*)?|[-+]?\.\d+")
 
 
 def _unit_of(text: str) -> float | None:
@@ -308,6 +329,31 @@ def node_row(node) -> dict:
             "version": (c.get("product3d_version") or "")}
 
 
+def engine_ready(engine: str) -> bool:
+    """آیا دست‌کم یک سرورِ پردازش (روشن یا خاموش) آمادگیِ این موتور را گزارش کرده؟ TripoSR (پیش‌فرض) همیشه True است تا کار
+    مثلِ قبل در صف بماند و با نصبِ خودکار اجرا شود؛ موتورِ جایگزین فقط وقتی پذیرفته می‌شود که واقعاً روی گره‌ای نصب و آزموده شده باشد
+    (وگرنه کار تا یک هفته بی‌هدف منتظر می‌ماند). ورودی: کلیدِ موتور. خروجی: bool.
+    """
+    if ENGINES.get(engine, {}).get("default"):
+        return True
+    return any(((_caps(n).get("product3d_ready") or {}).get("engines") or {}).get(engine) for n in product3d_nodes())
+
+
+def engines_ready() -> dict:
+    """آمادگیِ همهٔ موتورها برای پنل. خروجی: dict {کلیدِ موتور: bool}."""
+    return {k: engine_ready(k) for k in ENGINES}
+
+
+ENGINE_NOT_READY_TEXT = ("مدلِ جایگزین ({label}) هنوز روی هیچ سرورِ پردازشی نصب و آزموده نشده؛ نصبِ آن خودکار انجام می‌شود و پس از آن همین گزینه فعال "
+                         "می‌شود. فعلاً با {default} بسازید.")
+
+
+def _require_engine(engine: str) -> None:
+    """اگر موتورِ انتخاب‌شده روی هیچ گره‌ای آماده نیست خطای فارسیِ ۴۰۹ می‌دهد (کارِ بی‌سرانجام در صف نمی‌نشیند). ورودی: موتور. خطا: Product3DError."""
+    if not engine_ready(engine):
+        raise Product3DError(ENGINE_NOT_READY_TEXT.format(label=ENGINES[engine]["label"], default=ENGINES["triposr"]["label"]), 409, "engine_not_ready")
+
+
 def update_text(old) -> str:
     """متنِ انتظار وقتی هیچ گره‌ای هنوز این قابلیت را ندارد: کار در صف می‌ماند و گره خودش به‌روز می‌شود. ورودی: فهرستِ گره‌های قدیمی. خروجی: str."""
     online = [n for n in old if n.online]
@@ -348,7 +394,7 @@ def status() -> dict:
         msg = "سرورِ پردازش خاموش است؛ کارها در صف می‌مانند و با روشن شدنِ آن اجرا می‌شوند."
     elif not any(r["online"] and r["ready"] for r in rows):
         msg = "سرورِ پردازش روشن است ولی محیطِ ساختِ مدلِ سه‌بعدی هنوز نصب نشده؛ نصبِ آن خودکار در حالِ انجام است."
-    return {"nodes": rows, "ready": any(r["online"] and r["ready"] for r in rows), "message": msg}
+    return {"nodes": rows, "ready": any(r["online"] and r["ready"] for r in rows), "message": msg, "engines_ready": engines_ready()}
 
 
 # ------------------------------------------------------------------ عکس‌های ورودی
@@ -475,6 +521,7 @@ def create(store, user, data: dict, uploads=None) -> Product3D:
     from apps.products.models import Product
 
     params = clean_params(data)
+    _require_engine(params["engine"])
     blobs: list[tuple[bytes, str, str]] = []
     product = None
     pid = data.get("product_id")
@@ -534,6 +581,7 @@ def retry(run: Product3D, user, engine: str | None = None, accept_territory: boo
     if quality:
         data["quality"] = quality
     params = clean_params(data)
+    _require_engine(params["engine"])
     new = _new_run(run.store, user, run.title, run.product, params, parent=run, attempt=run.attempt + 1)
     dest = media_root() / new.dir_rel
     dest.mkdir(parents=True, exist_ok=True)
@@ -1003,8 +1051,14 @@ def set_public(run: Product3D, on: bool) -> Product3D:
 
 
 def public_base() -> str:
-    """نشانیِ پایهٔ سایت برای ساختنِ پیوند و کدِ جاسازی (PUBLIC_BASE_URL یا خالی ⇒ نسبی). خروجی: str بدونِ اسلشِ پایان."""
-    return str(getattr(settings, "PUBLIC_BASE_URL", "") or "").rstrip("/")
+    """نشانیِ پایهٔ سایت برای ساختنِ پیوند، QR و کدِ جاسازی. خروجی: str بدونِ اسلشِ پایان ('' ⇒ نسبی).
+
+    NM این نشانی را در settings.UPMARKET_PUBLISHING["PUBLIC_BASE_URL"] نگه می‌دارد (از .env)؛ settings.PUBLIC_BASE_URL ِ جدا فقط اگر
+    کسی گذاشته باشد (مثلاً آزمون‌ها) اولویت دارد. پیش از این اصلاح فقط settings.PUBLIC_BASE_URL خوانده می‌شد و روی سرورِ زنده خالی بود
+    (کدِ جاسازیِ «برای سایت‌های دیگر» نسبی بود و QR ِ کاتالوگ ساخته نمی‌شد).
+    """
+    raw = getattr(settings, "PUBLIC_BASE_URL", "") or (getattr(settings, "UPMARKET_PUBLISHING", {}) or {}).get("PUBLIC_BASE_URL", "")
+    return str(raw or "").strip().rstrip("/")
 
 
 def public_view_urls(store, product_ids) -> dict:
@@ -1064,8 +1118,17 @@ def pull_dict(p: Product3DPull) -> dict:
             "expires_at": p.expires_at.isoformat() if p.expires_at else None}
 
 
-def run_dict(run: Product3D, *, detail: bool = True) -> dict:
-    """یک مدل برای پنل (فهرست: سبک؛ جزئیات: با QC، فایل‌ها، کدهای جاسازی). ورودی: run، detail. خروجی: dict."""
+def can_use_up3d(user) -> bool:
+    """آیا این کاربر می‌تواند مدل را در «ویدیوی سه‌بعدی» (up3d) بگذارد؟ ابزارِ up3d و فهرستِ بسته‌های داراییِ آن سراسری است و API اش
+    فقط برای مدیرِ سامانه (is_staff) باز است؛ پس تا وقتی up3d برای هر فروشگاه جدا نشده، این دکمه هم فقط برای مدیر است
+    (وگرنه صاحبِ فروشگاه چیزی نصب می‌کرد که خودش نمی‌توانست ببیند و مدیر محصولاتِ همهٔ فروشگاه‌ها را در یک فهرست می‌دید).
+    ورودی: user. خروجی: bool.
+    """
+    return bool(user is not None and getattr(user, "is_staff", False))
+
+
+def run_dict(run: Product3D, *, detail: bool = True, user=None) -> dict:
+    """یک مدل برای پنل (فهرست: سبک؛ جزئیات: با QC، فایل‌ها، کدهای جاسازی). ورودی: run، detail، user (برای دسترسیِ up3d). خروجی: dict."""
     qc = (run.result or {}).get("qc") or {}
     d = {"id": run.pk, "title": run.title, "state": run.state, "state_label": run.get_state_display(), "active": run.active, "engine": run.engine,
          "engine_label": ENGINES.get(run.engine, {}).get("label", run.engine), "quality": run.quality, "progress": run.progress, "message": run.message, "error": run.error,
@@ -1074,6 +1137,8 @@ def run_dict(run: Product3D, *, detail: bool = True) -> dict:
          "poster": media_url(((run.files or {}).get("poster.jpg") or {}).get("rel")) or (media_url(run.photos[0]["rel"]) if run.photos else None)}
     if not detail:
         return d
+    alt = "hunyuan" if run.engine == "triposr" else "triposr"
+    alt_ready = engine_ready(alt)
     d.update({
         "params": run.params, "photos": [{"url": media_url(p["rel"]), "name": p.get("name"), "w": p.get("w"), "h": p.get("h"), "source": p.get("source")} for p in run.photos or []],
         "qc": qc, "files": _file_rows(run), "glb_url": media_url(((run.files or {}).get("web.glb") or {}).get("rel")),
@@ -1084,8 +1149,12 @@ def run_dict(run: Product3D, *, detail: bool = True) -> dict:
         "timings": (run.result or {}).get("timings"), "build": (run.result or {}).get("build"), "infer": (run.result or {}).get("infer"),
         "photo_quality": (run.result or {}).get("photos"), "library": (run.result or {}).get("library"), "up3d": (run.result or {}).get("up3d"),
         "pulls": [pull_dict(p) for p in run.pulls.order_by("-created_at")[:5]], "embed": embed_snippets(run) if run.state == Product3D.State.READY else None,
-        "can_retry_alt": run.state in (Product3D.State.READY, Product3D.State.FAILED),
-        "alt_engine": "hunyuan" if run.engine == "triposr" else "triposr",
+        "alt_engine": alt,
+        "alt_ready": alt_ready,
+        "can_retry_alt": run.state in (Product3D.State.READY, Product3D.State.FAILED) and alt_ready,
+        "alt_wait": "" if alt_ready else ENGINE_NOT_READY_TEXT.format(label=ENGINES[alt]["label"], default=ENGINES["triposr"]["label"]),
+        "actions_ready": run.state == Product3D.State.READY,
+        "can_up3d": can_use_up3d(user),
     })
     return d
 

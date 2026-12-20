@@ -5,7 +5,7 @@
 (موتورِ «synthetic» مشِ بطری می‌دهد). آزمون‌های Blender وقتی Blender نیست رد می‌شوند (skip) و پیامش می‌گوید چرا.
 """
 # ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
-# کلاس‌های آزمون: MeshMathTests، PrepTests، QcTests، BlenderStageTests، EndToEndTests
+# کلاس‌های آزمون: MeshMathTests، PrepTests، QcTests، HunyuanPatchTests، BlenderStageTests، EndToEndTests
 # وابسته به: processing/product3d (p3d_mesh، p3d_prep، p3d_qc، p3d_synth، p3d_blender، p3d_pipeline)
 import json
 import os
@@ -260,10 +260,144 @@ class QcTests(SimpleTestCase):
         self.assertEqual(p3d_qc.cap_verdict("excellent", 90.0, 0.5, 0.0), ("poor", 44.9, ["silhouette"]))
         self.assertEqual(p3d_qc.cap_verdict("poor", 30.0, 0.5, 0.0), ("poor", 30.0, []))
 
+    def _rgba(self, name, rgb, size=(120, 160)):
+        """یک PNG ِ شفاف با یک مستطیلِ مات به رنگِ rgb می‌سازد (شبیهِ cut ِ عکس یا رندرِ شفاف). خروجی: مسیر."""
+        from PIL import Image
+        a = np.zeros((size[1], size[0], 4), np.uint8)
+        a[20:-20, 20:-20, :3] = rgb
+        a[20:-20, 20:-20, 3] = 255
+        d = tempfile.mkdtemp(prefix="nmp3d-col-")
+        self.addCleanup(shutil.rmtree, d, True)
+        path = os.path.join(d, name)
+        Image.fromarray(a).save(path)
+        return path
+
+    def test_color_check_measures_the_difference(self):
+        """رنگ با «رنگِ مورد انتظارِ رندر» سنجیده می‌شود (رندرِ استودیو منظماً روشن‌تر است): مشکی ⇐ رندرِ خاکستریِ تیره درست است،
+        مشکی ⇐ رندرِ سفید غلط؛ ΔE ِ خام (raw) برای دو تصویرِ یکسان صفر است؛ فایلِ ناموجود ⇒ None."""
+        black = self._rgba("b.png", (12, 12, 14))
+        same = p3d_qc.color_check(black, black)
+        self.assertLess(same["raw_delta_e"], 0.5)
+        dark_grey = self._rgba("g.png", (92, 92, 94))                     # L≈۳۹: همان چیزی که رندرِ استودیو از کالای مشکی می‌سازد
+        ok = p3d_qc.color_check(black, dark_grey)
+        self.assertLess(ok["delta_e"], p3d_qc.COLOR_WARN_DE)
+        self.assertGreater(ok["raw_delta_e"], 30)                           # مقایسهٔ خام همین را «غلط» می‌دانست
+        white = self._rgba("w.png", (240, 240, 240))
+        bad = p3d_qc.color_check(black, white)
+        self.assertGreater(bad["delta_e"], p3d_qc.COLOR_BAD_DE)
+        self.assertEqual(p3d_qc._tone_fa(bad["photo_lab"]), "تیره/مشکی")
+        self.assertEqual(p3d_qc._tone_fa(bad["model_lab"]), "روشن/سفید")
+        self.assertIn("shine", bad)
+        self.assertIsNone(p3d_qc.color_check(black, "/nonexistent.png"))
+        self.assertIsNone(p3d_qc.color_check(None, black))
+
+    def test_render_curve_matches_the_real_renders(self):
+        """منحنیِ رنگِ مورد انتظار روی رندرهای واقعیِ گره ۴۲ (۰۹/۲۹) خطای کم دارد و هیچ‌کدام «رنگِ غلط» نمی‌گیرند."""
+        real = [((0.3, 0.0, 0.0), (32.7, -0.2, 0.6)), ((43.6, 0.0, 0.0), (85.3, -0.2, 0.9)), ((43.6, 0.0, 0.0), (88.5, -0.7, 4.7)),
+                ((68.9, -15.4, 64.5), (93.2, -8.5, 34.3)), ((77.9, -13.0, 67.8), (93.9, -6.8, 37.8)), ((77.9, -13.0, 67.8), (93.9, -6.1, 35.6)),
+                ((7.6, -1.0, -2.6), (44.2, -0.8, -1.0))]
+        for photo, model in real:
+            e = p3d_qc.expected_render_lab(photo)
+            de = sum((x - y) ** 2 for x, y in zip(e, model)) ** 0.5
+            self.assertLess(de, 6.0, (photo, model, e))
+        # براقی (صدکِ ۹۰ ِ روشنی): درپوشِ «کروم‌شده» بالای آستانه، شیر توپیِ مشکیِ مات و بقیه زیرِ آن
+        shine = lambda p90, m90: m90 - p3d_qc.expected_render_lab((p90, 0, 0))[0]  # noqa: E731
+        self.assertGreater(shine(20.0, 78.5), p3d_qc.SHINE_WARN)               # درپوشِ مشکیِ ABAone (مدلِ زندهٔ ۱)
+        for p90, m90 in ((2.7, 50.0), (2.7, 48.9), (76.4, 96.1), (94.3, 96.3), (85.4, 95.0)):
+            self.assertLess(shine(p90, m90), p3d_qc.SHINE_WARN, (p90, m90))
+
+    def test_wrong_color_is_never_excellent(self):
+        """شکل و بافت عالی ولی رنگ آشکارا غلط (مشکی ⇐ سفید) ⇒ حداکثر «قابل‌قبول» با color_mismatch؛ اختلافِ متوسط ⇒ حداکثر «خوب»؛
+        رنگِ درست (درپوشِ مشکیِ واقعی) سقف نمی‌خورد ولی یادداشتِ «محصولِ تیره در رندر روشن‌تر است» می‌گیرد."""
+        sil = {"primary_iou": 0.93, "others": []}
+        black = [7.6, -1.0, -2.6]
+
+        def col(model):
+            """نتیجهٔ color_check برای عکسِ مشکی و رنگِ مدلِ داده‌شده."""
+            e = p3d_qc.expected_render_lab(black)
+            de = round(sum((x - y) ** 2 for x, y in zip(e, model)) ** 0.5, 1)
+            return {"photo_lab": black, "model_lab": list(model), "expected_lab": list(e), "delta_e": de, "raw_delta_e": 0.0, "delta_l": 0.0}
+
+        q = p3d_qc.build_qc(self.BUILD, sil, self.PREP, 0, "triposr", [], True, color=col((92.0, 0.0, 0.0)))
+        self.assertEqual(q["verdict"], "fair")
+        self.assertIn("color", q["metrics"]["verdict_capped_by"])
+        issue = [i for i in q["issues"] if i["code"] == "color_mismatch"][0]
+        self.assertEqual(issue["level"], "bad")
+        self.assertIn("تیره/مشکی", issue["text"])
+        self.assertIn("روشن/سفید", issue["text"])
+        self.assertIn("retry_same", [a["action"] for a in q["actions"]])
+        mid = p3d_qc.build_qc(self.BUILD, sil, self.PREP, 0, "triposr", [], True, color=col((62.0, 0.0, 0.0)))
+        self.assertEqual(mid["verdict"], "good")
+        ok = p3d_qc.build_qc(self.BUILD, sil, self.PREP, 0, "triposr", [], True, color=col((44.2, -0.8, -1.0)))
+        self.assertEqual(ok["verdict"], "excellent")
+        self.assertFalse(any(i["code"] == "color_mismatch" for i in ok["issues"]))
+        self.assertTrue(any(i["code"] == "dark_product_render" and i["level"] == "info" for i in ok["issues"]))
+        self.assertIn("color", ok["metrics"])
+        # همان درپوش با براقیِ واقعی‌اش (۲۱): دیگر «عالی» نیست؛ هشدارِ «براق‌تر/فلزی‌تر از عکس» و پیشنهادِ جنسِ مات
+        shiny = p3d_qc.build_qc(self.BUILD, sil, self.PREP, 0, "triposr", [], True, color=dict(col((44.2, -0.8, -1.0)), shine=21.2))
+        self.assertEqual(shiny["verdict"], "good")
+        self.assertLess(shiny["score"], 80)
+        self.assertIn("shine", shiny["metrics"]["verdict_capped_by"])
+        self.assertTrue(any(i["code"] == "shiny_render" and i["level"] == "warn" for i in shiny["issues"]))
+        self.assertIn("retry_same", [a["action"] for a in shiny["actions"]])
+        # بی‌سنجهٔ رنگ همان امتیازِ قبلی (سازگاری با نتیجه‌های قدیمی)
+        self.assertEqual(p3d_qc.build_qc(self.BUILD, sil, self.PREP, 0, "triposr", [], True)["score"],
+                         p3d_qc.build_qc(self.BUILD, sil, self.PREP, 0, "triposr", [], True, color=None)["score"])
+
     def test_extra_photo_mismatch(self):
         """عکسِ اضافهٔ ناسازگار با مدل: هشدارِ «در بافت به کار نرفت»."""
         q = p3d_qc.build_qc(self.BUILD, {"primary_iou": 0.9, "others": [{"index": 1, "yaw": 90.0, "iou": 0.4}]}, self.PREP + [{"score": 0.8, "problems": [], "index": 1}], 0, "triposr", [], True)
         self.assertTrue(any(i["code"] == "extra_photo_mismatch" for i in q["issues"]))
+
+
+class HunyuanPatchTests(SimpleTestCase):
+    """وصلهٔ Hunyuan3D-2 (setup_patch.py --hunyuan): بی pymeshlab فایلِ postprocessors.py باید import شود.
+
+    وصلهٔ قدیمی «pymeshlab = None» کافی نبود (امضای `mesh: pymeshlab.MeshSet` هنگامِ import خطای «'NoneType' object has no attribute
+    'MeshSet'» می‌داد و موتورِ جایگزین روی سرورِ پردازش هرگز اجرا نشد)؛ وصلهٔ تازه یک جانشینِ MeshSet می‌گذارد.
+    """
+
+    UPSTREAM = "import os\nimport pymeshlab\nimport trimesh\n\n\ndef reduce_face(mesh: pymeshlab.MeshSet, max_facenum: int = 200000):\n    return mesh\n"
+
+    def _tree(self, text):
+        """پوشهٔ دادهٔ ساختگی با vendor/hunyuan3d/hy3dgen/shapegen/postprocessors.py. خروجی: (ریشه، مسیرِ فایل)."""
+        root = tempfile.mkdtemp(prefix="nmp3d-hy-")
+        self.addCleanup(shutil.rmtree, root, True)
+        d = os.path.join(root, "vendor", "hunyuan3d", "hy3dgen", "shapegen")
+        os.makedirs(d)
+        path = os.path.join(d, "postprocessors.py")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        return root, path
+
+    def _imports(self, path):
+        """فایل را در یک پایتونِ جدا که pymeshlab و trimesh ندارد import می‌کند. خروجی: (کدِ خروج، خروجی)."""
+        code = ("import sys, types, importlib.util\nsys.modules['trimesh'] = types.ModuleType('trimesh')\n"
+                "sys.modules['pymeshlab'] = None\n"   # import pymeshlab ⇒ ImportError (مثلِ سرورِ پردازش)
+                "spec = importlib.util.spec_from_file_location('pp', %r)\nm = importlib.util.module_from_spec(spec)\nspec.loader.exec_module(m)\n"
+                "print('IMPORTED', m.reduce_face(1))\n" % path)
+        r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
+        return r.returncode, r.stdout + r.stderr
+
+    def test_upstream_and_old_patch_both_end_importable(self):
+        """فایلِ اصلی و فایلِ با وصلهٔ قدیمی هر دو به وصلهٔ تازه می‌رسند و بی pymeshlab import می‌شوند؛ دوباره زدن بی‌اثر است."""
+        import setup_patch as SP
+
+        for text in (self.UPSTREAM, self.UPSTREAM.replace("import pymeshlab\n", SP.PYMESHLAB_OLD_PATCH)):
+            root, path = self._tree(text)
+            if SP.PYMESHLAB_OLD_PATCH in text:
+                rc, out = self._imports(path)
+                self.assertNotEqual(rc, 0, "وصلهٔ قدیمی باید همان خطای واقعی را بدهد")
+                self.assertIn("MeshSet", out)
+            [(name, ok, do)] = SP.hunyuan_steps(root)
+            self.assertFalse(ok())
+            do()
+            self.assertTrue(ok())
+            rc, out = self._imports(path)
+            self.assertEqual(rc, 0, out)
+            self.assertIn("IMPORTED 1", out)
+            self.assertEqual(SP.main([root, "--hunyuan"]), 0)                 # idempotent
+            self.assertEqual(SP.main([root, "--hunyuan", "--check"]), 0)
 
 
 @unittest.skipUnless(BLENDER, "Blender is not available on this machine (up3d-engine/vendor/blender or NM_BLENDER)")

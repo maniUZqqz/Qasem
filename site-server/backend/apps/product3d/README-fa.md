@@ -44,7 +44,7 @@
 | `GET stores/<id>/product3d/size-hints/?product=<id>` | اندازه‌های واقعیِ پیشنهادی از مشخصاتِ محصول (`hints`) و اندازه‌های بی‌ابهامی که خودکار پر می‌شوند (`auto`) |
 | `POST stores/<id>/product3d/models/` | multipart: `photos[]`، `refs` (JSON: `product_image:12`، `photo:3`)، `product_id`، `title`، `engine`، `quality`، `material`، `dims_cm`، `accept_territory` |
 | `GET/DELETE stores/<id>/product3d/models/<pk>/` | یک مدل (وضعیت تازه می‌شود و کارِ تمام‌شده به سایت می‌آید) / حذف (فایل‌های سایت + کارِ `product3d.drop` برای داراییِ گره) |
-| `POST …/models/<pk>/<action>/` | `cancel`، `retry` (`engine`، `accept_territory`، `photos[]`)، `pull` (`names`)، `library`، `up3d`، `public`، `unpublish` |
+| `POST …/models/<pk>/<action>/` | `cancel`، `retry` (`engine`، `accept_territory`، `photos[]`؛ موتورِ ناآماده ⇐ ۴۰۹ `engine_not_ready`)، `pull` (`names`)، `library`، `up3d` (فقط مدیرِ سامانه؛ بقیه ۴۰۳ `up3d_admin_only`)، `public`، `unpublish` |
 | `GET p3d/<token>/`، `p3d/<token>/view/`، `p3d/model-viewer.min.js` | عمومی (بی‌ورود)؛ فقط مدل‌هایی که مالک «نمایشِ عمومی» کرده |
 
 ## نکته‌های مهم
@@ -58,3 +58,6 @@
 - **سایت‌ساز:** بلوکِ `model3d` در `projects/builder` (catalog + render + css + نمادِ cube) به صفحهٔ عمومیِ همین اپ iframe می‌زند.
 - **قاعده‌های زمانیِ پردازش** (`compute.rules`): `product3d.build` در دستهٔ «تصویر و رندر» است؛ `product3d.fetch/drop` معاف‌اند (دانلودِ خواستهٔ کاربر).
 - دیسکِ سایت: بسته‌های بزرگ‌تر از ۴ مگابایت با آپلودِ ازسرگیرِ `compute.transfer` می‌آیند که اگر جای خالی کمتر از ۳ گیگابایت بماند رد می‌کند؛ مدل در آن حالت هم موفق می‌شود و فایل «روی سرورِ پردازش» می‌ماند (`files[...].why == "disk"`).
+- **اصلاحاتِ بازبینیِ ۰۹/۲۹:** `num_text` (رقمِ فارسی/عربی و «٫» در اندازه‌ها؛ متنِ غیرعددی ⇐ خطای `dims`)، `public_base` از `UPMARKET_PUBLISHING`،
+  `engine_ready` / `engines_ready` / `_require_engine` (موتورِ جایگزین فقط وقتی روی گره‌ای آماده است)، `can_use_up3d` (فقط `is_staff`)، و در `run_dict`:
+  `alt_ready`، `alt_wait`، `actions_ready`، `can_up3d` (با `user` از `views._rd`). جزئیات: `docs/product3d/README-fa.md` بخشِ «اصلاحاتِ بازبینی».

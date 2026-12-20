@@ -5,7 +5,7 @@
     POST   stores/<id>/product3d/models/                  multipart: photos[] و/یا refs (JSON) و/یا product_id + انتخاب‌ها ⇒ مدلِ تازه
     GET    stores/<id>/product3d/models/<pk>/             یک مدل (وضعیتِ کارِ گره را تازه می‌کند؛ کارِ تمام‌شده را به سایت می‌آورد)
     DELETE stores/<id>/product3d/models/<pk>/             حذفِ مدل (فایل‌های سایت + دارایی‌های سرورِ پردازش)
-    POST   stores/<id>/product3d/models/<pk>/<action>/    cancel | retry | pull | library | up3d | public | unpublish
+    POST   stores/<id>/product3d/models/<pk>/<action>/    cancel | retry | pull | library | up3d (فقط مدیرِ سامانه) | public | unpublish
 """
 # ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
 # اجزای اصلی: OverviewView، StatusView، ModelListView، ModelView، ModelActionView
@@ -35,6 +35,11 @@ logger = logging.getLogger(__name__)
 def _err(message: str, code: str = "product3d", http=status.HTTP_400_BAD_REQUEST):
     """پاسخِ خطای هم‌شکل: {"error": {code, message}}. ورودی: پیام، کد، کدِ HTTP. خروجی: Response."""
     return Response({"error": {"code": code, "message": message}}, status=http)
+
+
+def _rd(run, request) -> dict:
+    """run_dict ِ جزئیات با دسترسی‌های همین کاربر (مثلاً can_up3d). ورودی: run، request. خروجی: dict."""
+    return services.run_dict(run, user=request.user)
 
 
 def _data(request) -> dict:
@@ -110,7 +115,7 @@ class ModelListView(APIView):
             run = services.create(store, request.user, _data(request), request.FILES.getlist("photos"))
         except services.Product3DError as exc:
             return _err(str(exc), exc.code, exc.status)
-        return Response(services.run_dict(run), status=status.HTTP_201_CREATED)
+        return Response(_rd(run, request), status=status.HTTP_201_CREATED)
 
 
 class ModelView(APIView):
@@ -128,7 +133,7 @@ class ModelView(APIView):
         except Exception:  # noqa: BLE001
             logger.exception("product3d refresh failed for %s", run.pk)
         run.refresh_from_db()
-        return Response(services.run_dict(run))
+        return Response(_rd(run, request))
 
     def delete(self, request, store_id, pk):
         """پاسخ به DELETE: حذفِ مدل و فایل‌هایش. خروجی: Response (۲۰۴)."""
@@ -150,11 +155,11 @@ class ModelActionView(APIView):
         data = _data(request)
         try:
             if action == "cancel":
-                return Response(services.run_dict(services.cancel(run)))
+                return Response(_rd(services.cancel(run), request))
             if action == "retry":
                 new = services.retry(run, request.user, engine=data.get("engine") or None, accept_territory=str(data.get("accept_territory")).lower() in ("1", "true", "yes", "on"),
                                      extra_uploads=request.FILES.getlist("photos"), extra_refs=data.get("extra_refs") or [], quality=data.get("quality") or None)
-                return Response(services.run_dict(new), status=status.HTTP_201_CREATED)
+                return Response(_rd(new, request), status=status.HTTP_201_CREATED)
             if action == "pull":
                 names = data.get("names") or []
                 if isinstance(names, str):
@@ -163,10 +168,13 @@ class ModelActionView(APIView):
             if action == "library":
                 return Response(services.add_to_library(run, request.user))
             if action == "up3d":
+                if not services.can_use_up3d(request.user):
+                    return _err("گذاشتنِ مدل در «ویدیوی سه‌بعدی» فعلاً فقط برای مدیرِ سامانه است؛ ابزارِ ویدیوی سه‌بعدی هنوز برای هر فروشگاه جدا نشده. "
+                                "از زاویه‌ها و ویدیوی چرخان در پوستر و ریل استفاده کنید.", "up3d_admin_only", status.HTTP_403_FORBIDDEN)
                 res = services.register_up3d_prop(run)
                 return Response({"asset_id": res["asset_id"], "pack": res["pack"]})
             if action in ("public", "unpublish"):
-                return Response(services.run_dict(services.set_public(run, action == "public")))
+                return Response(_rd(services.set_public(run, action == "public"), request))
         except services.Product3DError as exc:
             return _err(str(exc), exc.code, exc.status)
         return _err("کارِ نامعتبر است.", "bad_action", status.HTTP_404_NOT_FOUND)

@@ -123,7 +123,7 @@ class CatalogueQrTests(TestCase):
         self.run.save(update_fields=["is_public"])
         self.assertNotIn("model3d_url", DP.snapshot(self.store)[0])
 
-    @override_settings(PUBLIC_BASE_URL="")
+    @override_settings(PUBLIC_BASE_URL="", UPMARKET_PUBLISHING={"PUBLIC_BASE_URL": ""})
     def test_no_absolute_base_means_no_qr(self):
         """بی‌PUBLIC_BASE_URL ِ کامل QR ِ اسکن‌شدنی ممکن نیست ⇒ نشانی داده نمی‌شود."""
         from apps.design_studio import products as DP

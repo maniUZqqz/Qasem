@@ -13,7 +13,7 @@ import { errorMessage, fetchAllPages } from "../../../api/client";
 import Icon from "../../../components/Icon";
 import { Alert, Badge, Button, Card, EmptyState, ErrorBox, Field, Input, PageHeader, SectionTitle, Select, Spinner, fa } from "../../../components/ui";
 import { Product } from "../../../types";
-import { CreateBody, Model, ModelDetail, NodeStatus, Presets, Qc, SizeHint, product3dApi, sizeText, stateTone, verdictTone } from "./api";
+import { CreateBody, Model, ModelDetail, NodeStatus, Presets, Qc, SizeHint, parseDim, product3dApi, sizeText, stateTone, verdictTone } from "./api";
 import ModelViewer from "./ModelViewer";
 
 const POLL_ACTIVE_MS = 3000;
@@ -109,7 +109,7 @@ export default function Product3DPage() {
       />
       <ErrorBox message={error} />
       {status && <NodeBanner status={status} />}
-      {presets && <NewModelCard storeId={storeId} presets={presets} initialProduct={productFilter} onCreated={created} />}
+      {presets && <NewModelCard storeId={storeId} presets={presets} initialProduct={productFilter} onCreated={created} enginesReady={status?.engines_ready} />}
 
       <section>
         <SectionTitle>مدل‌های ساخته‌شده</SectionTitle>
@@ -161,8 +161,23 @@ export function NodeBanner({ status }: { status: NodeStatus }) {
   );
 }
 
-/** فرمِ «ساختِ مدلِ تازه»: انتخابِ محصول و/یا بارگذاریِ عکس، موتور، کیفیت، متریال و اندازهٔ واقعی. */
-export function NewModelCard({ storeId, presets, initialProduct, onCreated }: { storeId: string; presets: Presets; initialProduct: number | null; onCreated: (m: ModelDetail) => void }) {
+/**
+ * فرمِ «ساختِ مدلِ تازه»: انتخابِ محصول و/یا بارگذاریِ عکس، موتور، کیفیت، متریال و اندازهٔ واقعی.
+ * enginesReady (اختیاری، از وضعیتِ سرورِ پردازش): موتوری که روی هیچ گره‌ای آماده نیست قابلِ انتخاب نیست و متنِ انتظار می‌گیرد.
+ */
+export function NewModelCard({
+  storeId,
+  presets,
+  initialProduct,
+  onCreated,
+  enginesReady,
+}: {
+  storeId: string;
+  presets: Presets;
+  initialProduct: number | null;
+  onCreated: (m: ModelDetail) => void;
+  enginesReady?: Record<string, boolean>;
+}) {
   const [products, setProducts] = useState<Product[]>([]);
   const [productId, setProductId] = useState<number | null>(initialProduct);
   const [files, setFiles] = useState<File[]>([]);
@@ -229,14 +244,30 @@ export function NewModelCard({ storeId, presets, initialProduct, onCreated }: { 
   }
 
   const eng = presets.engines.find((e) => e.key === engine);
+  /** موتوری که روی هیچ سرورِ پردازشی آماده نیست (پیش‌فرض همیشه مجاز است تا کار مثلِ قبل در صف بماند). */
+  const engineOff = (key: string) => !!enginesReady && enginesReady[key] === false && !presets.engines.find((e) => e.key === key)?.default;
+  useEffect(() => {
+    if (engineOff(engine)) setEngine(presets.defaults.engine);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enginesReady, engine]);
   const product = products.find((p) => p.id === productId);
   const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
   useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);
 
   async function submit() {
-    setBusy(true);
     setError(null);
-    const num = (s: string) => (s.trim() && Number(s) > 0 ? Number(s) : undefined);
+    // اندازه‌ها با رقم‌های فارسی/عربی و «٫» خوانده می‌شوند؛ متنِ غیرعددی خطای روشن می‌دهد (پیش از این بی‌صدا حذف می‌شد)
+    const labels = { width: "پهنا", height: "بلندا", depth: "ژرفا" } as const;
+    const bad = (["width", "height", "depth"] as const).filter((k) => {
+      const v = parseDim(dims[k]);
+      return v !== undefined && !(v > 0);
+    });
+    if (bad.length) {
+      setError(`اندازهٔ «${bad.map((k) => labels[k]).join("، ")}» عددِ مثبت نیست؛ فقط عدد بنویسید (مثلاً ۱۲ یا ۱۲٫۵ سانتی‌متر).`);
+      return;
+    }
+    setBusy(true);
+    const num = (s: string) => parseDim(s);
     const body: CreateBody = {
       title: title.trim() || undefined,
       product_id: productId,
@@ -365,10 +396,18 @@ export function NewModelCard({ storeId, presets, initialProduct, onCreated }: { 
           {more && (
             <div className="space-y-2 rounded-xl p-3" style={{ background: "var(--surface-2)" }}>
               {presets.engines.map((e) => (
-                <label key={e.key} className="flex cursor-pointer items-start gap-2 text-sm">
-                  <input type="radio" name="engine" checked={engine === e.key} onChange={() => setEngine(e.key)} data-testid={`p3d-engine-${e.key}`} />
+                <label key={e.key} className="flex cursor-pointer items-start gap-2 text-sm" style={engineOff(e.key) ? { opacity: 0.6, cursor: "not-allowed" } : undefined}>
+                  <input
+                    type="radio"
+                    name="engine"
+                    checked={engine === e.key}
+                    disabled={engineOff(e.key)}
+                    onChange={() => setEngine(e.key)}
+                    data-testid={`p3d-engine-${e.key}`}
+                  />
                   <span>
                     <b>{e.label}</b> {e.default && <Badge tone="brand">پیش‌فرض</Badge>} <Badge>{e.license}</Badge>
+                    {engineOff(e.key) && <Badge tone="warn">هنوز روی سرورِ پردازش آماده نیست</Badge>}
                     <span className="block text-xs" style={{ color: "var(--text-3)" }}>
                       {e.note}
                     </span>
@@ -387,7 +426,7 @@ export function NewModelCard({ storeId, presets, initialProduct, onCreated }: { 
       </div>
       <ErrorBox message={error} />
       <div className="mt-4 flex items-center gap-3">
-        <Button onClick={() => void submit()} disabled={busy || noPhoto || (!!eng?.territory && !accept)} data-testid="p3d-submit">
+        <Button onClick={() => void submit()} disabled={busy || noPhoto || (!!eng?.territory && !accept) || engineOff(engine)} data-testid="p3d-submit">
           {busy ? <Spinner size={16} /> : <Icon name="box" size={16} />}
           ساختِ مدلِ سه‌بعدی
         </Button>
@@ -474,6 +513,8 @@ export function ModelDetailView({ storeId, m, presets, onChange, onCreated, onEr
   const [accept, setAccept] = useState(false);
   const qc = m.qc && "score" in m.qc ? (m.qc as Qc) : null;
   const alt = presets?.engines.find((e) => e.key === m.alt_engine);
+  /** فقط مدلِ «آماده» به کتابخانه/صحنه/نمایشِ عمومی می‌رود (مدلِ لغوشده یا در حالِ ساخت دکمهٔ خاموش می‌گیرد، نه خطای ۴۰۰). */
+  const ready = m.actions_ready ?? m.state === "READY";
 
   async function act<T>(key: string, fn: () => Promise<T>, after?: (r: T) => void) {
     setBusy(key);
@@ -557,6 +598,11 @@ export function ModelDetailView({ storeId, m, presets, onChange, onCreated, onEr
                   <span>{a.text}</span>
                 </div>
               ))}
+              {alt && !m.can_retry_alt && m.alt_wait && (m.state === "READY" || m.state === "FAILED") && (
+                <div className="rounded-xl p-3 text-xs" style={{ background: "var(--surface-2)", color: "var(--text-3)" }} data-testid="p3d-alt-wait">
+                  {m.alt_wait}
+                </div>
+              )}
               {alt && m.can_retry_alt && (
                 <div className="space-y-1.5 rounded-xl p-3" style={{ background: "var(--surface-2)" }}>
                   <div className="font-bold">دوباره با «{alt.label}»</div>
@@ -646,24 +692,28 @@ export function ModelDetailView({ storeId, m, presets, onChange, onCreated, onEr
           <Button
             variant="secondary"
             size="sm"
-            disabled={busy === "lib"}
+            disabled={busy === "lib" || !ready}
+            data-testid="p3d-library"
             onClick={() => void act("lib", () => product3dApi.library(storeId, m.id), (r) => setNote(`زاویه‌ها${r.video ? " و ویدیوی چرخان" : ""} به کتابخانهٔ عکس و رسانهٔ ادیتور اضافه شد؛ حالا در پوستر و ریل قابل‌استفاده‌اند.`))}
           >
             افزودنِ زاویه‌ها و ویدیو به کتابخانه (برای پوستر و ریل)
           </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={busy === "up3d" || !m.glb_url}
-            onClick={() => void act("up3d", () => product3dApi.up3d(storeId, m.id), () => { setNote("مدل در «بسته‌های دارایی» ویدیوی سه‌بعدی نصب شد؛ در ساختنِ صحنه از «محصول» انتخابش کنید."); void refresh(); })}
-          >
-            گذاشتن در صحنه‌های ویدیوی سه‌بعدی
-          </Button>
-          {m.up3d && <Link to={`/tools/3d`} className="text-sm underline">باز کردنِ ویدیوی سه‌بعدی</Link>}
+          {m.can_up3d && (
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={busy === "up3d" || !m.glb_url || !ready}
+              data-testid="p3d-up3d"
+              onClick={() => void act("up3d", () => product3dApi.up3d(storeId, m.id), () => { setNote("مدل در «بسته‌های دارایی» ویدیوی سه‌بعدی نصب شد؛ در ساختنِ صحنه از «محصول» انتخابش کنید."); void refresh(); })}
+            >
+              گذاشتن در صحنه‌های ویدیوی سه‌بعدی
+            </Button>
+          )}
+          {m.can_up3d && m.up3d && <Link to={`/tools/3d`} className="text-sm underline">باز کردنِ ویدیوی سه‌بعدی</Link>}
           <Button
             variant={m.is_public ? "primary" : "secondary"}
             size="sm"
-            disabled={busy === "pub" || !m.glb_url}
+            disabled={busy === "pub" || !m.glb_url || (!ready && !m.is_public)}
             data-testid="p3d-public"
             onClick={() => void act("pub", () => product3dApi.publish(storeId, m.id, !m.is_public), onChange)}
           >

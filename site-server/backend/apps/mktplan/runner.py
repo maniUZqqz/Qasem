@@ -623,7 +623,8 @@ def item_public(i: PlanItem) -> dict:
         "adopted": bool(meta.get("adopted")), "polished": bool(meta.get("polished")), "companion": meta.get("for") or "",
         "tone": meta.get("tone") or None, "tone_source": meta.get("tone_source") or "", "tone_reason": meta.get("tone_reason") or "",
         "identity": meta.get("identity") or None, "identity_ignored": bool(meta.get("identity_ignored")),
-        "identity_refocus": bool(meta.get("identity_refocus")),
+        # «در صفِ بازنویسی در حوزه» فقط وقتی راست است که کار واقعاً منتظرِ هوش مصنوعی باشد؛ علامتِ کهنه (مثلاً پس از ویرایشِ دستی) دکمه را قفل نمی‌کند (۱۲/۲۰)
+        "identity_refocus": bool(meta.get("identity_refocus")) and bool(i.ai_wait),
         "refs": [{"type": r.get("type"), "id": r.get("id"), "label": r.get("label", ""), "url": r.get("url", ""), "state": r.get("state", ""),
                   "note": refs.public_note(r.get("note", ""))} for r in (i.refs or [])],          # یادداشتِ قدیمیِ ذخیره‌شده با متنِ انگلیسی هم فارسی نمایش داده می‌شود (۱۲/۱۳)
     }

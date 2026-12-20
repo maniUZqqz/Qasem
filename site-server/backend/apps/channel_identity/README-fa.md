@@ -61,6 +61,7 @@
 
 - `guard._topic`: واژه‌های هشتگ هم شمرده می‌شوند؛ متنِ بی‌واژهٔ حوزه: ≥۸ واژه ⇒ ۳۵، کوتاه‌تر ⇒ ۴۵؛ `topic_off` برای `REFOCUS_KINDS` اصلاحِ `refocus_niche` دارد.
 - `fixes.refocus_niche`: روی کارِ برنامه `_queue_refocus` (صفِ پولیش با هویت؛ `runner._refocus_extra`)، روی متنِ آزاد `FixError` با پیامِ فارسی.
+- ویرایشِ دستیِ متنِ کار (PATCH `draft`) علامتِ `identity_refocus` را پاک می‌کند؛ `runner.item_public` آن را فقط با `ai_wait` روشن «در صف» گزارش می‌کند (۱۲/۲۰).
 - `service.context_for`: فروشگاهِ ساختگی (pk نامعتبر/۰، مثلِ `ideabank.demo`) ⇒ None بی‌لاگ.
 - `wizard.tone_from_text` / `TONE_WORDS` و `_tone_from_goal`: پیشنهادِ لحن از متنِ پروفایل یا هدفِ کانال.
 - آزمون‌ها: `tests_fix1220.py`.

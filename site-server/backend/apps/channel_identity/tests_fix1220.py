@@ -110,6 +110,30 @@ class RefocusItemTests(TestCase):
         self.assertNotEqual(self.item.meta["identity"]["verdict"], "drift")
         self.assertNotEqual(self.item.status, PlanItem.Status.NEEDS_YOU)
 
+    def test_manual_edit_cancels_a_queued_refocus(self):
+        """صفِ بازنویسی ⇒ ویرایشِ دستیِ متن با API ⇒ علامت پاک، ai_wait خاموش، دکمهٔ بازنویسی دوباره فعال (پاسخِ API: false)."""
+        from django.contrib.auth.models import User
+        from rest_framework.test import APIClient
+
+        fixes.apply_to_item(self.item, "refocus_niche", {}, self.ctx)
+        self.item.refresh_from_db()
+        self.assertTrue(runner.item_public(self.item)["identity_refocus"])
+        client = APIClient()
+        client.force_authenticate(User.objects.get(pk=self.store.owner_id))
+        r = client.patch(f"/api/v1/stores/{self.store.pk}/marketing-plan/items/{self.item.pk}/", {"draft": "متنِ دستیِ مالک"}, format="json")
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        self.item.refresh_from_db()
+        self.assertNotIn("identity_refocus", self.item.meta)
+        self.assertFalse(self.item.ai_wait)
+        self.assertFalse(r.json()["item"]["identity_refocus"])
+
+    def test_stale_refocus_flag_is_not_reported_as_queued(self):
+        """علامتِ کهنه در meta بی ai_wait (دادهٔ قدیمی) ⇒ پاسخِ API «در صف» نمی‌گوید."""
+        self.item.meta = {**self.item.meta, "identity_refocus": {"at": "2026-12-20T07:00:00+00:00", "version": 1}}
+        self.item.ai_wait = False
+        self.item.save()
+        self.assertFalse(runner.item_public(self.item)["identity_refocus"])
+
     def test_refocus_refused_for_kinds_without_text(self):
         """کارِ صدا (voiceover) یا بی‌متن ⇒ FixError (چیزی برای بازنویسی نیست)."""
         vo = self.plan.items.filter(kind="voiceover").first() or PlanItem.objects.create(plan=self.plan, key="vo-test", kind="voiceover", title="صدا")

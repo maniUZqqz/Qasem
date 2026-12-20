@@ -177,6 +177,7 @@ class ItemView(APIView):
             item.draft = str(request.data.get("draft") or "")[:20000]
             item.ai_wait = False                               # متنی که مالک ویرایش کرد دیگر بازنویسی نمی‌شود
             item.meta = {**slots_mod.status_after(item.meta, item.draft), "edited": True}
+            item.meta.pop("identity_refocus", None)            # ویرایشِ دستی صفِ «بازنویسی در حوزهٔ کانال» را لغو می‌کند (متنِ مالک بازنویسی نمی‌شود؛ ۱۲/۲۰)
         if d in ("approved", "done") and slots_mod.has_open(item.draft):
             # جای‌گیرِ «[…]»ِ پرنشده = متنِ ناقص؛ تا مالک پرش نکند تأیید/انتشار بسته است
             return _err(slots_mod.owner_message(slots_mod.open_slots(item.draft)), 409, open_slots=slots_mod.open_slots(item.draft))

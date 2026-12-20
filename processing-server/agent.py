@@ -149,7 +149,7 @@ import uuid
 import zipfile
 from datetime import datetime, timezone
 
-VERSION = "2.44"
+VERSION = "2.45"
 START_TIME = time.time()                                          # this process started now (the panel checks the agent really restarted)
 HERE = os.path.dirname(os.path.abspath(__file__))                 # the code (replaced by every update)
 if HERE not in sys.path:
@@ -1938,6 +1938,12 @@ class Capabilities:
         """
         caps = {"agent": VERSION, "commands": list(COMMANDS), "hostname": socket.gethostname(), "platform": platform.platform(), "slots": self.slots,
                 "data_dir": DATA}
+        ctl = _now_ctl()
+        if ctl is not None:                        # 2.45: صفحهٔ «الان» (پورت، دستیار) و مکثِ کلی برای کارتِ پنل و دلیلِ انتظارِ صف
+            caps["now_page"] = {"port": now_page.PORT, "on": now_page.ENABLED, "helper": now_page.NOW.helper_alive()}
+            p = ctl.paused()
+            if p:
+                caps["paused"] = {"until": p.get("until") or 0, "by": now_page.NI.mask(p.get("by"), 60), "at": p.get("at")}
         try:                       # which package of the code this folder has (Update.bat writes it); none = a zip copy
             ver = json.load(open(os.path.join(HERE, ".nm-version.json"), encoding="utf-8"))
             caps["code"] = {"version": ver.get("version"), "id": str(ver.get("id") or "")[:16]}
@@ -2367,6 +2373,57 @@ class Cancelled(Exception):
     pass
 
 
+try:                       # agent 2.45: «الان چه کاری انجام می‌شود» (now_page.py) — صفحهٔ محلیِ 127.0.0.1 + کنترل‌های مالک و پنل
+    import now_page
+    Requeued = now_page.Requeued
+except Exception as _e:  # noqa: BLE001 - a broken optional module must never stop the agent
+    now_page = None
+    print("note: the local «now» page (now_page.py) is not available: %s" % _e, flush=True)
+
+    class Requeued(Exception):
+        """کار به خواستِ مالک به صف برمی‌گردد (جایگزین وقتی now_page نیست)."""
+
+
+def _now_ctl():
+    """کنترل‌های صفحهٔ «الان» (now_page.Control) یا None وقتی صفحه نیست/هنوز ثبت نشده.
+
+    خروجی: Control | None.
+    """
+    try:
+        return now_page.NOW.ctl if now_page is not None and now_page.NOW is not None else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _now_paused():
+    """کلِ سرورِ پردازش از صفحهٔ «الان» یا پنل مکث شده (حالتِ بازی)؟ — کارِ تازه برداشته نمی‌شود و سرویس‌ها روشن نمی‌شوند.
+
+    خروجی: bool.
+    """
+    ctl = _now_ctl()
+    try:
+        return bool(ctl is not None and ctl.paused())
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _now_requeue(site, job):
+    """کار را بی آن‌که یک «تلاش» حساب شود به صفِ سایت برمی‌گرداند (POST /api/v1/compute/node/jobs/<uid>/requeue/)؛
+    سایتِ قدیمی (۴۰۴) ⇒ پایانِ ناموفقِ «تکرارپذیر» تا کار گم نشود.
+
+    ورودی: site، job؛ اثر جانبی: درخواستِ شبکه.
+    """
+    try:
+        site.post("/api/v1/compute/node/jobs/%s/requeue/" % job.uid, {"delay_s": 120, "why": "owner of the processing node"}, timeout=60)
+    except JobLost:
+        return
+    except SiteError as e:
+        if "HTTP 404" in str(e) or "HTTP 405" in str(e):
+            finish_result(job, False, "returned to the queue by the owner of the processing node", {"retryable": True})
+        else:
+            warn("job %s: could not hand it back to the queue (%s); the site re-queues it by itself when its lease runs out" % (job.uid[:8], e))
+
+
 class Job:
     """یک کارِ دریافتی از سرور: ورودی/خروجی، پیشرفت و دانلودِ فایل‌های لازم.
 
@@ -2438,6 +2495,9 @@ class Job:
             if time.time() - Job.last_progress_warn >= 60:        # a long answer over a dead line must not flood the log
                 Job.last_progress_warn = time.time()
                 warn("progress report failed (the job goes on; this is said once a minute): %s" % e)
+        ctl = _now_ctl()
+        if ctl is not None:
+            ctl.on_progress(self, fraction, message, meta)     # 2.45: ETA + مکث/لغو/برگرداندن به خواستِ مالک (ممکن است Requeued بدهد)
         if self.cancelled:
             raise Cancelled()
 
@@ -3379,6 +3439,7 @@ class DownloadManager:
         self.wait_default = False       # the default set waits for the window
         self.wait_window = None
         self.wait_since = 0.0
+        self.held = ""                  # 2.45: «مکثِ دانلود» ِ مالک (صفحهٔ الان / پنل): چیزی شروع نمی‌شود تا release()
 
     def available(self):
         """آیا اسکریپتِ دانلودگر موجود است؟
@@ -3505,6 +3566,15 @@ class DownloadManager:
                 if packages:
                     self.queue = sorted(set(self.queue) | set(packages))
                 return "queued"
+            if self.held:                   # the owner paused downloads: remember it, start nothing
+                if not self.waiting():
+                    self.wait_since = time.time()
+                if packages:
+                    self.wait_pkgs |= set(packages)
+                else:
+                    self.wait_default = True
+                self.wait_window = window
+                return "waiting"
             if not download_allowed(window=window):
                 self._wait(packages, window, reason or "download requested")
                 return "waiting"
@@ -3561,9 +3631,36 @@ class DownloadManager:
             self.retry_at = 0.0
             self._wait(packages, window, "paused - the download window closed (partial files are kept)")
 
+    def hold(self, why="paused by the owner"):
+        """مکثِ دانلودها به خواستِ مالک (agent 2.45): دانلودِ در جریان تمیز می‌ایستد (فایل‌های نیمه‌کاره می‌مانند) و چیزی شروع نمی‌شود.
+
+        ورودی: why؛ اثر جانبی: بستنِ فرایندِ دانلود.
+        """
+        self.held = why or "paused by the owner"
+        with self.lock:
+            if self.proc is not None and self.proc.poll() is None:
+                packages, window = self.packages, self.run_window
+                self._stop_proc()
+                self.proc = None
+                if not self.waiting():
+                    self.wait_since = time.time()
+                if packages:
+                    self.wait_pkgs |= set(packages)
+                else:
+                    self.wait_default = True
+                self.wait_window = window
+        log("models: downloads paused (%s); partial files are kept and go on after «resume»" % self.held)
+
+    def release(self):
+        """پایانِ مکثِ مالک: آنچه منتظر بود (اگر بازهٔ دانلود باز است) ادامه پیدا می‌کند."""
+        if self.held:
+            self.held = ""
+            log("models: downloads resumed by the owner")
+        self._resume()
+
     def _resume(self):
         """The window is open and something waits: explicit packages first, then the default set."""
-        if not self.waiting() or self.running() or not download_allowed(window=self.wait_window):
+        if self.held or not self.waiting() or self.running() or not download_allowed(window=self.wait_window):
             return
         window = self.wait_window
         if self.wait_pkgs:
@@ -3575,7 +3672,9 @@ class DownloadManager:
         """Called by the main loop: a finished run refreshes the status and starts what was queued; a run whose window
         closed is paused, and what waited for the window starts when it opens."""
         if self.proc is not None and self.proc.poll() is None:
-            if not download_allowed(window=self.run_window):
+            if self.held:
+                self.hold(self.held)
+            elif not download_allowed(window=self.run_window):
                 self._pause()
             return
         if self.proc is not None and self.proc.poll() is not None:
@@ -3970,7 +4069,8 @@ def h_node_models(job):
 # ───────────────────────────────────────────── code updates (update.py / Update.bat / the panel)
 
 CODE_FILES = ("agent.py", "nm_data.py", "nm_fetch.py", "update.py", "download_models.py", ".nm-version.json", "gpu.py", "ollama_jobs.py",
-              "outbox.py", "bootstrap.py", "autostart.py", "selftest_jobs.py", "asr_jobs.py", "abagram_jobs.py", "instance_lock.py", "model_auto.py", "up3d_jobs.py", "instai_jobs.py", "motionlib_jobs.py")
+              "outbox.py", "bootstrap.py", "autostart.py", "selftest_jobs.py", "asr_jobs.py", "abagram_jobs.py", "instance_lock.py", "model_auto.py", "up3d_jobs.py", "instai_jobs.py", "motionlib_jobs.py",
+              "now_page.py", "now_info.py", "now_page.html")     # 2.45: «الان چه کاری انجام می‌شود» (node_helper.py restarts itself)
 
 
 def code_stamp():
@@ -5205,6 +5305,10 @@ def run_job(site, data):
     log("job %s (%s) claimed" % (job.uid[:8], job.kind))
     sampler = None
     keep_dir = False
+    outcome, outcome_err = "failed", ""            # 2.45: برای «کارهای تمام‌شدهٔ اخیر» ِ صفحهٔ الان
+    ctl = _now_ctl()
+    if ctl is not None:
+        ctl.job_started(job, "light" if job.kind in LIGHT_KINDS else "main")
     try:
         job.fetch()
         job.progress(0.01, "started on " + CONFIG["name"])
@@ -5250,19 +5354,30 @@ def run_job(site, data):
         keep_dir = state == "retry" and OUTBOX is None
         log("job %s done (%ss, %d file(s), %s)%s" % (job.uid[:8], meta["seconds"], len(names), meta.get("device", "?"),
                                                     "" if state == "done" else " - delivery pending"))
+        outcome = "done"
         if not os.environ.get("NM_KEEP_WORK") and not keep_dir:
             shutil.rmtree(job.dir, ignore_errors=True)
+    except Requeued:
+        outcome = "requeued"
+        log("job %s goes back to the queue (asked on the now page / in the panel)" % job.uid[:8])
+        try:
+            _now_requeue(site, job)
+        except Exception as e:  # noqa: BLE001
+            warn("job %s: back to the queue: %s" % (job.uid[:8], e))
     except Cancelled:
+        outcome = "cancelled"
         log("job %s cancelled" % job.uid[:8])
         try:
             finish_result(job, False, "cancelled", {"retryable": False})
         except SiteError as e:
             error("could not report the cancelled job: %s" % e)
     except JobLost:
+        outcome = "lost"
         warn("job %s: the site had already put it back in the queue (no news from this node for too long); "
              "this attempt is discarded" % job.uid[:8])
     except Exception as e:  # noqa: BLE001
         err = "%s: %s" % (type(e).__name__, e)
+        outcome_err = err
         error("job %s (%s) failed: %s" % (job.uid[:8], job.kind, err))
         log(traceback.format_exc()[-1500:], "DEBUG")
         meta = {"node": CONFIG["name"]}
@@ -5285,6 +5400,11 @@ def run_job(site, data):
         if sampler is not None:
             try:
                 sampler.stop()
+            except Exception:  # noqa: BLE001
+                pass
+        if ctl is not None:
+            try:
+                ctl.job_ended(job, outcome, outcome_err)
             except Exception:  # noqa: BLE001
                 pass
         SITE_LOG.flush(force=True)
@@ -5430,6 +5550,11 @@ def main():
                 flusher.wake.set()
     print(banner_text(), flush=True)
     log("processing node '%s' v%s -> %s" % (CONFIG["name"], VERSION, CONFIG["site"]))
+    if now_page is not None:                      # 2.45: صفحهٔ «الان چه کاری انجام می‌شود» روی 127.0.0.1 + همگام‌سازیِ کارتِ پنل
+        try:
+            now_page.register(sys.modules[__name__], site)
+        except Exception as e:  # noqa: BLE001 - the page must never keep the node down
+            warn("the local now page could not start: %s" % e)
     try:
         preflight(CONFIG, site)
     except Exception as e:  # noqa: BLE001 - a checklist problem must not keep the node down
@@ -5465,7 +5590,8 @@ def main():
             if r["desired"] != STATE["desired"]:
                 log("panel wants: %s (auto-switch %s)" % (json.dumps(r["desired"]), "on" if STATE["auto_switch"] else "off"))
             STATE["desired"] = r["desired"]
-            MANAGER.apply(r["desired"])
+            if not _now_paused():                 # 2.45: در مکثِ کلی (حالتِ بازی) سرویسی روشن نمی‌شود
+                MANAGER.apply(r["desired"])
 
     booted = False
     running = []
@@ -5512,7 +5638,7 @@ def main():
             try:
                 MANAGER.reap_audio()
                 DOWNLOADS.poll()
-                if MODEL_AUTO is not None:
+                if MODEL_AUTO is not None and not _now_paused():
                     MODEL_AUTO.tick(DOWNLOADS, night=(STATE.get("downloads") or {}).get("window") or DEFAULT_WINDOW, log=log)
             except Exception as e:  # noqa: BLE001 - housekeeping must not stop the node
                 warn("audio idle check failed: %s" % e)
@@ -5526,7 +5652,7 @@ def main():
                 take_control(r)
                 if not confirmed:
                     confirmed = _confirm_update()     # this version reached the site: an update is good
-                if not booted:
+                if not booted and not _now_paused():
                     booted = True
                     MANAGER.default_boot(STATE["desired"])
                 if full:
@@ -5558,7 +5684,8 @@ def main():
             # background kinds (a model download) do not take a job slot; the light lane has its own slot (agent 2.11)
             main_busy = len([t for t in running if not getattr(t, "nm_background", False) and not getattr(t, "nm_light", False)])
             light_busy = len([t for t in running if getattr(t, "nm_light", False)])
-            if main_busy < CONFIG["slots"] and not draining:
+            paused = _now_paused()                # 2.45: مکثِ کلی ⇒ هیچ کاری برداشته نمی‌شود (نه اصلی، نه سبک)
+            if main_busy < CONFIG["slots"] and not draining and not paused:
                 r = site.post("/api/v1/compute/claim/", {"lane": "main"})
                 site_ok()
                 take_control(r)
@@ -5571,7 +5698,7 @@ def main():
                     last_hb = 0
                     backoff = 5
                     continue
-            elif (STATE.get("lane_support") and light_busy < LIGHT_SLOTS and not draining and now - last_light >= 10):
+            elif (STATE.get("lane_support") and light_busy < LIGHT_SLOTS and not draining and not paused and now - last_light >= 10):
                 last_light = now
                 r = site.post("/api/v1/compute/claim/", {"lane": "light"})
                 site_ok()

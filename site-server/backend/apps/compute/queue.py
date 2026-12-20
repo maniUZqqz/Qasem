@@ -193,11 +193,11 @@ def _wait_reason(j: ComputeJob, now, nodes: list, pos: int) -> tuple[str, str]:
     cap = capability_of(j)
 
     def can_serve(n):
-        """آیا گرهٔ n آنلاین و فعال است و این نوعِ کار را می‌پذیرد؟
+        """آیا گرهٔ n آنلاین و فعال است و این نوعِ کار را می‌پذیرد؟ گرهٔ «مکث‌شده» (حالتِ بازی؛ عاملِ ۲٫۴۵) کار برنمی‌دارد.
         ورودی: n؛ خروجی: bool | نتیجهٔ node_takes.
         فراخوانی‌ها: node_takes، n.has.
         """
-        if not (n.enabled and n.online):
+        if not (n.enabled and n.online) or (n.capabilities or {}).get("paused"):
             return False
         if j.kind == PARK_KIND:
             return cap == "any" or n.has(cap)
@@ -205,6 +205,10 @@ def _wait_reason(j: ComputeJob, now, nodes: list, pos: int) -> tuple[str, str]:
 
     pool = [n for n in nodes if can_serve(n)]
     if not pool:
+        paused = [n for n in nodes if n.enabled and n.online and (n.capabilities or {}).get("paused")
+                  and (node_takes(n, j.kind) or j.kind == PARK_KIND)]
+        if paused:     # عاملِ ۲٫۴۵: مالکِ سرورِ پردازش آن را موقتاً مکث کرده (صفحهٔ «الان» یا پنل)
+            return "paused", "در صف — سرورِ «%s» را مالکش موقتاً مکث کرده (حالتِ بازی/استراحت)؛ پس از «ادامه» خودکار انجام می‌شود" % paused[0].name
         if j.kind.startswith("product3d.") and any(n.enabled and (n.capabilities or {}).get("agent") and not n.has(cap) for n in nodes):
             # گره‌ها هنوز نرم‌افزارِ پیش از این قابلیت را دارند: خودشان به‌روز می‌شوند و بعد کار را می‌گیرند
             from apps.product3d import services as P3

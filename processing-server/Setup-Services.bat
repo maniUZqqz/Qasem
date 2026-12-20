@@ -14,6 +14,9 @@ echo.
 echo ===== diagnostic =====
 python "%~dp0agent.py" --check
 echo.
+echo ===== the helper of the "now" page (remote sessions, controls; asks the administrator once) =====
+call "%~dp0Install-Now-Helper.bat"
+echo.
 echo Done. Start the node with START.bat; switch the editors on from the panel (Processing servers - services),
 echo or leave auto-switch on and they start when a job needs them.
 pause

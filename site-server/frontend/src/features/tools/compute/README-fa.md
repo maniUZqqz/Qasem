@@ -19,6 +19,7 @@
 | `capabilities.css` | سبکِ قرص‌های توانایی. |
 | `capabilities.ts` | منطقِ خالصِ نمایشِ توانایی‌های سرورِ پردازش (بدونِ React): برچسب‌ها و ردیف‌های فنی. |
 | `index.tsx` | صفحهٔ «سرورهای پردازش» (GPU بی‌IP ثابت): فهرست و وضعیتِ نودها، ثبتِ سرورِ تازه، تنظیمات، دستورها و مدل‌ها. |
+| `NodeNowCard.tsx` | کارتِ «الان» ِ هر سرورِ پردازش (دکمهٔ «الان»؛ عاملِ ۲٫۴۵): کارهای در حالِ اجرا و «برای چه»، دانلودها، اتصال‌های راه‌دور، منابع، مدل‌ها، برنامه‌ها، صفِ انتظار و همان کنترل‌های صفحهٔ محلی (هر کدام با تأیید)؛ `GET/POST /compute/nodes/{}/now/`. |
 | `nodeModels.ts` | منطقِ خالصِ صفحهٔ «دانلودِ مدل‌ها» و کارتِ مدل‌های سرور: وضعیتِ بسته، مجوز، جاشدنِ VRAM. |
 | `ops-status.css` | سبکِ کارت‌های عملیاتِ سرور. |
 | `opsModel.ts` | منطقِ خالصِ نمایشِ «بکاپِ شبانه» و «آزمون‌های شبانهٔ سایت». |
@@ -37,6 +38,7 @@
 - `POST /compute/models/auto/`
 - `GET /compute/settings/`
 - `POST /compute/settings/`
+- `GET /compute/nodes/{}/now/` و `POST /compute/nodes/{}/now/` (کارتِ «الان»)
 - `GET /compute/nodes/{}/commands/`
 - `POST /compute/nodes/{}/commands/`
 - `POST /compute/nodes/{}/models/download/`

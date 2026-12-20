@@ -194,3 +194,77 @@ def ensure(here, data, enabled=True, env=None, run=None, plat_windows=None, forc
     except OSError:
         pass
     return {"state": "registered", "path": path}
+
+
+# ───────────────────────────── میان‌برِ «الان چه کاری انجام می‌شود» (agent 2.45)
+
+NOW_TITLE = "الان چه کاری انجام می‌شود"
+
+
+def now_shortcut_places(env=None, public=False):
+    """جاهای میان‌برِ صفحهٔ «الان»: دسکتاپ و منوی شروعِ همین کاربر؛ با public=True (نصبِ مدیر) دسکتاپ و منوی شروعِ همگانی.
+
+    ورودی: env، public؛ خروجی: [پوشه].
+    """
+    env = env if env is not None else os.environ
+    out = []
+    if public:
+        pub = env.get("PUBLIC") or r"C:\Users\Public"
+        pdata = env.get("ProgramData") or env.get("PROGRAMDATA") or r"C:\ProgramData"
+        out += [os.path.join(pub, "Desktop"), os.path.join(pdata, "Microsoft", "Windows", "Start Menu", "Programs")]
+    else:
+        home = env.get("USERPROFILE") or ""
+        one = env.get("OneDrive") or ""
+        desk = os.path.join(one, "Desktop") if one and os.path.isdir(os.path.join(one, "Desktop")) else os.path.join(home, "Desktop") if home else ""
+        if desk:
+            out.append(desk)
+        if env.get("APPDATA"):
+            out.append(os.path.join(env["APPDATA"], "Microsoft", "Windows", "Start Menu", "Programs"))
+    return [p for p in out if p]
+
+
+def ensure_now_shortcut(data, port, version="", env=None, public=False, plat_windows=None):
+    """میان‌برِ اینترنتیِ (.url) «الان چه کاری انجام می‌شود» ⇒ http://127.0.0.1:<port>/ را می‌سازد؛ هر نسخه یک بار
+    (اگر مالک پاکش کرد، تا نسخهٔ بعد دوباره ساخته نمی‌شود). اگر همان میان‌بر روی دسکتاپِ همگانی هست، روی دسکتاپِ کاربر تکرار نمی‌شود.
+    خاموش: NM_NOW_SHORTCUT=0. عامل هرگز خودش پنجره یا مرورگری باز نمی‌کند.
+
+    ورودی: data، port، version، env، public، plat_windows؛ خروجی: {"state": made|unchanged|disabled|unsupported, "paths": [...]}.
+    اثر جانبی: نوشتنِ فایل‌های .url و <data>/now-shortcut.json.
+    """
+    env = env if env is not None else os.environ
+    win = is_windows() if plat_windows is None else plat_windows
+    if not win:
+        return {"state": "unsupported", "paths": []}
+    if str(env.get("NM_NOW_SHORTCUT", "")).strip().lower() in ("0", "off", "false", "no"):
+        return {"state": "disabled", "paths": []}
+    rec_path = os.path.join(data, "now-shortcut.json")
+    try:
+        with open(rec_path, encoding="utf-8") as fh:
+            rec = json.load(fh)
+    except (OSError, ValueError):
+        rec = {}
+    key = "%s|%s|%s" % (version, port, "public" if public else "user")
+    if rec.get(key):
+        return {"state": "unchanged", "paths": rec[key]}
+    body = "[InternetShortcut]\r\nURL=http://127.0.0.1:%d/\r\nIconIndex=0\r\n" % int(port)
+    pub_desk = os.path.join(env.get("PUBLIC") or r"C:\Users\Public", "Desktop", NOW_TITLE + ".url")
+    made = []
+    for folder in now_shortcut_places(env, public):
+        target = os.path.join(folder, NOW_TITLE + ".url")
+        if not public and folder.lower().endswith("desktop") and os.path.isfile(pub_desk):
+            continue                                   # already on the shared desktop (installer or the older prototype)
+        try:
+            os.makedirs(folder, exist_ok=True)
+            with open(target, "w", encoding="utf-8", newline="") as fh:
+                fh.write(body)
+            made.append(target)
+        except OSError:
+            pass
+    rec[key] = made
+    try:
+        os.makedirs(data, exist_ok=True)
+        with open(rec_path, "w", encoding="utf-8") as fh:
+            json.dump(rec, fh, ensure_ascii=False)
+    except OSError:
+        pass
+    return {"state": "made" if made else "unchanged", "paths": made}

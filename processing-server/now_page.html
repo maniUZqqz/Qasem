@@ -1,0 +1,256 @@
+<!doctype html>
+<!-- now_page.html — صفحهٔ محلیِ «الان چه کاری انجام می‌شود» (عاملِ NM ۲٫۴۵). now_page.py آن را روی 127.0.0.1 می‌دهد و __NM_CSRF__ را
+     با توکنِ همین اجرا عوض می‌کند. هر ۵ ثانیه /api/now را می‌خواند؛ هر کنترل پیش از اجرا اثرش را به فارسی نشان می‌دهد و تأیید می‌خواهد. -->
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="nm-csrf" content="__NM_CSRF__">
+<title>الان چه کاری انجام می‌شود</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1d2330;--mute:#667085;--line:#e4e7ec;--ok:#15803d;--warn:#b45309;--bad:#b91c1c;--acc:#2563eb;--bar:#dbe4ff;--chip:#f1f3f6}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#12151b;--card:#1b2029;--ink:#e6e9ef;--mute:#9aa4b2;--line:#2b3240;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;--acc:#60a5fa;--bar:#24304a;--chip:#232a36}}
+:root[data-theme="dark"]{--bg:#12151b;--card:#1b2029;--ink:#e6e9ef;--mute:#9aa4b2;--line:#2b3240;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;--acc:#60a5fa;--bar:#24304a;--chip:#232a36}
+*{box-sizing:border-box}
+html,body{overflow-x:hidden}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.8 Tahoma,"Segoe UI",sans-serif}
+header{padding:12px 16px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:3}
+h1{font-size:18px;margin:0}
+#sum{margin-top:2px;color:var(--mute);font-size:14px}
+main{max-width:1100px;margin:0 auto;padding:10px 16px 40px}
+details{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:10px 0;padding:0 14px}
+summary{cursor:pointer;padding:10px 0;font-weight:bold;font-size:15.5px}
+summary .n{font-weight:normal;color:var(--mute);margin-right:6px}
+.item{border-top:1px solid var(--line);padding:9px 0}
+.body>.item:first-child{border-top:0}
+.t{font-weight:bold}
+.why{color:var(--mute);font-size:14px}
+.meta{font-size:13px;color:var(--mute)}
+.pill{display:inline-block;border-radius:20px;padding:0 9px;font-size:12.5px;border:1px solid var(--line);margin-left:6px;background:var(--chip)}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.bar{height:8px;background:var(--bar);border-radius:5px;overflow:hidden;margin:4px 0}
+.bar i{display:block;height:100%;background:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;padding-bottom:12px}
+.box{border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+.empty{color:var(--mute);padding:6px 0 12px}
+.acts{margin-top:4px;display:flex;flex-wrap:wrap;gap:6px}
+button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:8px;padding:3px 10px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.danger{color:var(--bad)}
+button.primary{background:var(--acc);color:#fff;border-color:var(--acc)}
+button:disabled{opacity:.5;cursor:default}
+code,.ltr{direction:ltr;unicode-bidi:embed;font-size:12.5px;word-break:break-all}
+footer{color:var(--mute);font-size:13px;text-align:center;margin-top:16px}
+#dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:9;padding:16px}
+#dlg .in{background:var(--card);border:1px solid var(--line);border-radius:12px;max-width:520px;width:100%;padding:16px}
+#dlg h3{margin:0 0 6px;font-size:16px}
+#dlg select{font:inherit;padding:2px 6px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+#toast{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:10px;display:none;z-index:10;max-width:92vw}
+.warnbox{border:1px solid var(--warn);border-radius:8px;padding:8px 10px;margin:8px 0;color:var(--warn)}
+.topbar{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>الان چه کاری روی این کامپیوتر انجام می‌شود؟</h1>
+  <div id="sum">در حالِ خواندن…</div>
+  <div class="topbar" id="top"></div>
+</header>
+<main>
+<details open id="s-diag" hidden><summary>چرا کند است؟ <span class="n"></span></summary><div class="body"></div></details>
+<details open id="s-run"><summary>کارهای سایت که همین الان انجام می‌شود <span class="n"></span></summary><div class="body"></div></details>
+<details open id="s-dl"><summary>دانلودها، نصب‌ها و پشتیبان‌ها <span class="n"></span></summary><div class="body"></div></details>
+<details open id="s-remote"><summary>اتصال‌های راه‌دور به این کامپیوتر <span class="n"></span></summary><div class="body"></div></details>
+<details open id="s-res"><summary>کارتِ گرافیک، پردازنده، حافظه، دیسک و اینترنت</summary><div class="body"></div></details>
+<details id="s-models"><summary>مدل‌های بارشده در حافظه <span class="n"></span></summary><div class="body"></div></details>
+<details id="s-wait"><summary>صفِ انتظار و دلیلِ انتظار <span class="n"></span></summary><div class="body"></div></details>
+<details id="s-done"><summary>کارهای تمام‌شدهٔ اخیر <span class="n"></span></summary><div class="body"></div></details>
+<details id="s-ap"><summary>کارهای پس‌زمینهٔ خودکار (نگهداری، پشتیبان، دانلود) <span class="n"></span></summary><div class="body"></div></details>
+<details id="s-prog"><summary>برنامه‌های در حالِ اجرا و اینکه هر کدام چیست <span class="n"></span></summary><div class="body"></div></details>
+<details id="s-log"><summary>دفترِ کنترل‌ها (چه کسی، کِی، چه کرد) <span class="n"></span></summary><div class="body"></div></details>
+<footer>هر ۵ ثانیه خودش تازه می‌شود؛ فقط روی همین کامپیوتر باز می‌شود. هر کنترل پیش از اجرا اثرش را می‌گوید و ثبت می‌شود. <span id="upd"></span></footer>
+</main>
+<div id="dlg"><div class="in"><h3 id="dlg-t"></h3><div id="dlg-e" class="why"></div><div id="dlg-x"></div>
+<div class="acts" style="margin-top:12px"><button class="primary" id="dlg-ok">بله، انجام بده</button><button id="dlg-no">نه</button></div></div></div>
+<div id="toast"></div>
+<script>
+// ابزارهای نمایش: رقمِ فارسی، اندازه، مدت، زمانِ تهران
+const CSRF = document.querySelector('meta[name="nm-csrf"]').content;
+const FA = s => String(s ?? '').replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function sz(b){ if(b==null||b==='') return '—'; const u=['بایت','کیلوبایت','مگابایت','گیگابایت','ترابایت']; let i=0; b=+b; while(b>=1024&&i<4){b/=1024;i++} return FA(b.toFixed(b<10&&i>0?1:0))+' '+u[i]; }
+function dur(s){ if(s==null) return ''; s=Math.max(0,Math.round(s)); if(s<60) return FA(s)+' ثانیه'; if(s<3600) return FA(Math.round(s/60))+' دقیقه'; if(s<172800) return FA((s/3600).toFixed(1))+' ساعت'; return FA(Math.round(s/86400))+' روز'; }
+function toEpoch(v){ if(v==null||v==='') return NaN; if(typeof v==='number') return v*1000; const t=Date.parse(v); return t; }
+function ago(v){ const t=toEpoch(v); if(isNaN(t)) return ''; return dur((Date.now()-t)/1000)+' پیش'; }
+function clock(v){ const t=toEpoch(v); if(isNaN(t)) return ''; return FA(new Date(t).toLocaleTimeString('fa-IR-u-nu-latn',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Tehran'})); }
+function bar(p){ p=Math.max(0,Math.min(100,p||0)); return `<div class="bar"><i style="width:${p}%"></i></div>`; }
+function set(id, html, n){ const d=document.getElementById(id); d.querySelector('.body').innerHTML = html || '<div class="empty">چیزی نیست.</div>'; const ns=d.querySelector('.n'); if(ns) ns.textContent = n==null?'':'('+FA(n)+')'; }
+function btn(action, args, label, cls){ return `<button class="${cls||''}" data-a="${esc(action)}" data-g='${esc(JSON.stringify(args||{}))}'>${esc(label)}</button>`; }
+let S = null, busy = false;
+
+// کادرِ تأیید: عنوان + اثرِ فارسی + (در صورت نیاز) زمان و تیکِ هشدار
+function confirmAct(action, args){
+  const c = (S && S.catalog && S.catalog[action]) || {title: action, effect: ''};
+  const lim = (S && S.limits) || {max:{}, default:{}};
+  document.getElementById('dlg-t').textContent = c.title;
+  document.getElementById('dlg-e').textContent = c.effect;
+  let x = '';
+  if (lim.max[action] != null){
+    const opts = action==='node.pause' ? [[0,'تا وقتی «ادامه» بزنم'],[60,'۱ ساعت'],[120,'۲ ساعت'],[240,'۴ ساعت'],[480,'۸ ساعت']]
+               : action==='link.pause' ? [[15,'۱۵ دقیقه'],[30,'۳۰ دقیقه'],[60,'۱ ساعت'],[120,'۲ ساعت'],[240,'۴ ساعت']]
+               : action==='job.pause' ? [[5,'۵ دقیقه'],[15,'۱۵ دقیقه'],[30,'۳۰ دقیقه']]
+               : [[15,'۱۵ دقیقه'],[60,'۱ ساعت'],[180,'۳ ساعت'],[480,'۸ ساعت'],[1440,'۲۴ ساعت']];
+    const def = lim.default[action];
+    x += `<div style="margin-top:8px">مدت: <select id="dlg-min">${opts.map(o=>`<option value="${o[0]}" ${o[0]===def?'selected':''}>${o[1]}</option>`).join('')}</select></div>`;
+  }
+  if (action==='link.pause') x += `<div class="warnbox"><label><input type="checkbox" id="dlg-iu"> می‌دانم که تا پایانِ این زمان پشتیبانیِ NM به این کامپیوتر راه ندارد.</label></div>`;
+  if (action==='node.pause') x += `<div style="margin-top:6px"><label><input type="checkbox" id="dlg-rq" checked> کارهای در حالِ اجرا به صف برگردند (پیشنهادی)</label></div>`;
+  document.getElementById('dlg-x').innerHTML = x;
+  const d = document.getElementById('dlg'); d.style.display = 'flex';
+  return new Promise(res => {
+    document.getElementById('dlg-ok').onclick = () => {
+      const a = Object.assign({}, args);
+      const m = document.getElementById('dlg-min'); if (m) a.minutes = +m.value;
+      const iu = document.getElementById('dlg-iu'); if (iu) { if(!iu.checked){ toast('اول تیکِ «می‌دانم» را بزنید.'); return; } a.i_understand = true; }
+      const rq = document.getElementById('dlg-rq'); if (rq) a.requeue = rq.checked;
+      d.style.display = 'none'; res(a);
+    };
+    document.getElementById('dlg-no').onclick = () => { d.style.display = 'none'; res(null); };
+  });
+}
+function toast(t){ const e=document.getElementById('toast'); e.textContent=t; e.style.display='block'; clearTimeout(e._t); e._t=setTimeout(()=>e.style.display='none', 6000); }
+async function act(action, args){
+  const a = action==='diagnose' ? {} : await confirmAct(action, args);
+  if (a == null) return;
+  try {
+    const r = await fetch('/api/act', {method:'POST', headers:{'Content-Type':'application/json','X-NM-CSRF':CSRF}, body: JSON.stringify({action, args:a})});
+    const j = await r.json(); toast((j.ok ? '✓ ' : '✗ ') + (j.text || ''));
+    if (action==='diagnose') document.getElementById('s-diag').hidden = false;
+  } catch(e){ toast('درخواست نرسید: ' + e); }
+  load();
+}
+document.addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if(!b) return; act(b.dataset.a, JSON.parse(b.dataset.g || '{}')); });
+
+// بخش‌ها
+function rRun(s){
+  const run = s.jobs.running || [];
+  return [run.length, run.map(j => {
+    const pct = Math.round((j.progress||0)*100);
+    const st = j.paused ? '<span class="pill warn">مکث شده'+(j.paused_until?' تا '+clock(j.paused_until):'')+'</span>' : j.want ? '<span class="pill warn">'+(j.want==='cancel'?'در حالِ لغو':'در حالِ برگشت به صف')+'</span>' : '<span class="pill ok">در حالِ اجرا</span>';
+    return `<div class="item"><div class="t">${esc(j.kind_fa)} ${st}</div>
+      <div class="why">${esc(j.purpose || 'کارِ سایت')}</div>${bar(pct)}
+      <div class="meta">${FA(pct)}٪ ${j.message ? '— '+esc(j.message) : ''} — شروع ${clock(j.started)} (${ago(j.started)})${j.eta_s!=null ? ' — حدوداً '+dur(j.eta_s)+' مانده' : ''}
+      ${j.vram_mb ? ' — کارتِ گرافیک: '+FA(j.vram_mb)+' مگابایت' : ''} ${j.store ? ' — فروشگاه: '+esc(j.store) : ''} — شناسه <code>${esc(j.short)}</code></div>
+      <div class="acts">${j.paused ? btn('job.resume',{uid:j.uid},'ادامه') : btn('job.pause',{uid:j.uid},'مکث')}${btn('job.requeue',{uid:j.uid},'برگرداندن به صف')}${btn('job.cancel',{uid:j.uid},'لغو','danger')}</div></div>`;
+  }).join('') || '<div class="empty">الان هیچ کارِ سایتی روی این کامپیوتر اجرا نمی‌شود.</div>'];
+}
+function rDl(s){
+  const d = s.downloads || [];
+  return [d.length, d.map(x => {
+    const pct = x.total ? Math.round(100*(x.bytes||0)/x.total) : (x.progress!=null ? Math.round(100*x.progress) : null);
+    const a = x.can_pause ? (x.key==='models' ? (x.held ? btn('download.resume',{},'ادامه') : btn('download.pause',{},'مکث'))
+                           : x.uid ? (x.held ? btn('job.resume',{uid:x.uid},'ادامه') : btn('job.pause',{uid:x.uid,minutes:30},'مکث')) : '') : '';
+    return `<div class="item"><div class="t">${esc(x.what)} ${x.held ? '<span class="pill warn">مکث</span>' : x.state==='waiting' ? '<span class="pill">منتظرِ بازهٔ دانلود</span>' : ''}</div>
+      <div class="why">${esc(x.why||'')}${x.detail ? ' — '+esc(x.detail) : ''}</div>${pct!=null ? bar(pct) : ''}
+      <div class="meta">${x.bytes!=null ? sz(x.bytes)+(x.total ? ' از '+sz(x.total) : '') : ''}${x.speed ? ' — '+sz(x.speed)+' در ثانیه' : ''}${x.eta_s!=null ? ' — حدوداً '+dur(x.eta_s)+' مانده' : ''}</div>
+      ${a ? '<div class="acts">'+a+'</div>' : ''}</div>`;
+  }).join('') || '<div class="empty">الان چیزی دانلود یا نصب نمی‌شود.</div>'];
+}
+function rRemote(s){
+  const r = s.remote || {}; const items = r.items || []; const tm = r.timers || {};
+  let h = '';
+  if (!r.helper && r.is_windows) h += `<div class="warnbox">«دستیارِ مدیریتیِ NM» روی این کامپیوتر روشن نیست؛ برای دیدنِ کاملِ نشست‌های SSH و قطع/بستنِ دسترسی، یک بار <code>Setup-Services.bat</code> را با تأییدِ مدیر اجرا کنید. چیزهایی که بی آن دیده می‌شود پایین آمده.</div>`;
+  if (tm.remote_block) h += `<div class="warnbox">دسترسیِ راه‌دورِ مستقیم بسته است تا ${clock(tm.remote_block.until)} (${esc(tm.remote_block.by||'')}). ${btn('remote.allow',{},'همین حالا باز کن')}</div>`;
+  if (tm.link_pause) h += `<div class="warnbox">تونلِ پیوندِ NM مکث شده تا ${clock(tm.link_pause.until)} (${esc(tm.link_pause.by||'')}). ${btn('link.resume',{},'همین حالا وصل کن')}</div>`;
+  h += items.map(i => `<div class="item"><div class="t">${esc(i.title)} <span class="pill ok">برقرار</span></div><div class="why">${esc(i.meaning)}</div>
+     <div class="meta">${i.from ? 'از: '+esc(i.from) : ''}${i.user ? ' — کاربر: <code>'+esc(i.user)+'</code>' : ''}${i.key ? ' — کلید: <code>'+esc(i.key)+'</code>' : ''}${i.since ? ' — از '+clock(i.since)+' ('+ago(i.since)+')' : ''}${i.command ? '<br>فرمان: <code>'+esc(i.command)+'</code>' : ''}</div>
+     <div class="acts">${i.can_disconnect && i.kind!=='tunnel' ? btn('remote.disconnect',{id:i.id},'قطعِ این اتصال','danger') : ''}${i.kind==='tunnel' && !tm.link_pause ? btn('link.pause',{},'مکثِ تونلِ پیوند…','danger') : ''}</div></div>`).join('');
+  if (!items.length) h += '<div class="empty">الان هیچ اتصالِ راه‌دوری برقرار نیست.</div>';
+  h += `<div class="acts" style="padding-bottom:10px">${tm.remote_block ? '' : btn('remote.block',{},'بستنِ موقتِ دسترسیِ راه‌دور','danger')}</div>`;
+  const rec = r.recent || [];
+  if (rec.length) h += '<div class="t" style="margin-top:6px">اخیر (۲۴ ساعت)</div>' + rec.map(e => `<div class="item meta">${clock(e.t)} — ${esc(e.text)}</div>`).join('');
+  return [items.length, h];
+}
+function rRes(s){
+  const y = s.system || {}, g = y.gpu || {}, l = y.line || {};
+  let h = '<div class="grid">';
+  if (g.name) h += `<div class="box"><div class="t">کارتِ گرافیک</div><div class="why ltr">${esc(g.name)}</div>${bar(g.util)}<div class="meta">مصرف ${FA(g.util??'؟')}٪ — حافظه ${FA(g.mem_used??'؟')} از ${FA(g.mem_total??'؟')} مگابایت — ${FA(g.temp??'؟')} درجه</div></div>`;
+  else h += '<div class="box"><div class="t">کارتِ گرافیک</div><div class="why">کارتِ NVIDIA پیدا نشد.</div></div>';
+  if (y.cpu!=null) h += `<div class="box"><div class="t">پردازنده</div>${bar(y.cpu)}<div class="meta">${FA(Math.round(y.cpu))}٪ مشغول</div></div>`;
+  if (y.mem_total) { const u = y.mem_total - y.mem_free; h += `<div class="box"><div class="t">حافظه (رم)</div>${bar(100*u/y.mem_total)}<div class="meta">${sz(u)} از ${sz(y.mem_total)} — ${sz(y.mem_free)} آزاد</div></div>`; }
+  h += `<div class="box"><div class="t">اینترنت</div><div class="meta">دریافت: ${sz(l.down||0)}/ثانیه — ارسال: ${sz(l.up||0)}/ثانیه</div><div class="meta">سرورِ سایت: ${s.server && s.server.ok ? '<span class="ok">در دسترس</span>' : '<span class="warn">'+esc((s.server||{}).err||'نامعلوم')+'</span>'}</div></div>`;
+  for (const d of (y.disks||[])) h += `<div class="box"><div class="t">دیسکِ <span class="ltr">${esc(d.drive)}</span></div>${bar(100*(d.total-d.free)/d.total)}<div class="meta">${sz(d.free)} آزاد از ${sz(d.total)}</div></div>`;
+  return h + '</div>' + (y.error ? `<div class="meta warn">${esc(y.error)}</div>` : '');
+}
+function rModels(s){
+  const m = s.models || {}, o = m.ollama || {}, c = m.comfyui || {};
+  let n = 0, h = '';
+  h += `<div class="item"><div class="t">Ollama (هوشِ مصنوعیِ متن) ${o.up ? '<span class="pill ok">روشن</span>' : '<span class="pill">خاموش</span>'}</div>`;
+  for (const x of (o.loaded||[])) { n++; h += `<div class="meta">«<span class="ltr">${esc(x.name)}</span>» در حافظه${x.vram ? ' — '+sz(x.vram)+' از کارتِ گرافیک' : ''}${x.until ? ' — خودکار بیرون می‌رود '+clock(x.until) : ''} ${btn('model.unload',{service:'ollama',model:x.name},'خالی کردنِ حافظه')}</div>`; }
+  if (o.up && !(o.loaded||[]).length) h += '<div class="meta">هیچ مدلی در حافظه نیست.</div>';
+  h += '</div>';
+  h += `<div class="item"><div class="t">ComfyUI (تصویر و ویدیو) ${c.up ? '<span class="pill ok">روشن</span>' : '<span class="pill">خاموش</span>'}</div>`;
+  if (c.up) h += `<div class="meta">در حالِ اجرا: ${FA(c.running||0)} — در صف: ${FA(c.pending||0)}${c.vram_used ? ' — حافظهٔ گرفته‌شده: '+sz(c.vram_used) : ''} ${btn('model.unload',{service:'comfyui'},'خالی کردنِ حافظه')}</div>`;
+  return [n, h + '</div>'];
+}
+function rWait(s){
+  const w = s.jobs.waiting || [];
+  let h = (s.server && s.server.err) ? `<div class="meta warn">${esc(s.server.err)}</div>` : '';
+  h += w.map((j,i) => `<div class="item"><div class="t">${FA(i+1)}. ${esc(j.kind_label||j.kind)}</div><div class="why">${esc(j.purpose_fa||'')}</div>
+     <div class="meta">${esc(j.status_text||'')} — ${j.waiting_text ? 'در صف از '+esc(j.waiting_text)+' پیش' : ''}</div></div>`).join('');
+  return [w.length, h || '<div class="empty">صفِ این سرور خالی است.</div>'];
+}
+function rDone(s){
+  const loc = s.jobs.recent || [], srv = s.jobs.server_recent || [];
+  const OUT = {done:['انجام شد','ok'], failed:['ناموفق','bad'], cancelled:['لغو شد','warn'], requeued:['به صف برگشت','warn'], lost:['سایت پس گرفت','warn']};
+  let h = loc.map(j => { const o = OUT[j.outcome] || [j.outcome,'']; return `<div class="item"><div class="t">${esc(j.kind_fa)} <span class="pill ${o[1]}">${o[0]}</span></div><div class="why">${esc(j.purpose||'')}</div><div class="meta">${clock(j.at)} — ${dur(j.seconds)}${j.error ? ' — '+esc(j.error) : ''}</div></div>`; }).join('');
+  if (!loc.length) h += srv.map(j => `<div class="item"><div class="t">${esc(j.kind_label||j.kind)} <span class="pill">${esc(j.state_label||'')}</span></div><div class="why">${esc(j.purpose_fa||'')}</div><div class="meta">${clock(j.finished)}${j.error ? ' — '+esc(j.error) : ''}</div></div>`).join('');
+  return [loc.length || srv.length, h];
+}
+function rAp(s){
+  const ap = s.autopilot; if (!ap) return [null, '<div class="empty">این کامپیوتر کارِ پس‌زمینهٔ خودکار (Autopilot) ندارد.</div>'];
+  const jobs = (ap.jobs||[]).filter(j => !j.done);
+  let h = ap.paused_all ? '<div class="warnbox">کلِ خودگردان مکث است.</div>' : '';
+  h += jobs.map(j => `<div class="item"><div class="t">${esc(j.title)} <span class="pill ${j.running?'ok':''}">${esc(j.state_fa)}</span></div><div class="why">${esc(j.why)}</div>
+     <div class="acts">${j.can_pause ? btn('autopilot.pause',{name:j.name},'مکث') : ''}${j.can_resume ? btn('autopilot.resume',{name:j.name},'ادامه') : ''}</div></div>`).join('');
+  const dn = (ap.jobs||[]).filter(j => j.done);
+  if (dn.length) h += `<div class="meta" style="padding:6px 0 10px">تمام‌شده: ${dn.map(j=>esc(j.title)).join('، ')}</div>`;
+  return [jobs.length, h];
+}
+function rProg(s){
+  const p = s.programs || [];
+  return [p.length, p.map(x => `<div class="item"><div class="t">${esc(x.title)} ${x.by_node ? '<span class="pill">NM اجرا کرده</span>' : ''}</div><div class="why">${esc(x.why)}</div>
+     <div class="meta"><code>${esc(x.exe)}</code> — شمارهٔ ${FA(x.pid)}${x.mem ? ' — رم: '+FA(x.mem)+' مگابایت' : ''}${x.gpu_mem ? ' — کارتِ گرافیک: '+FA(x.gpu_mem)+' مگابایت' : ''}${x.start ? ' — از '+ago(x.start) : ''}</div>
+     ${x.can_stop ? '<div class="acts">'+btn('program.stop', x.key ? {key:x.key} : {pid:x.pid}, 'بستن','danger')+'</div>' : ''}</div>`).join('')];
+}
+function rLog(s){
+  const a = s.actions || [];
+  return [a.length, a.map(e => `<div class="item meta">${clock(e.at)} — <b>${esc(e.title||e.action)}</b> — ${esc(e.who||'')} ${e.source==='panel'?'(از پنل)':''} — <span class="${e.ok?'ok':'bad'}">${esc(e.text||'')}</span></div>`).join('')];
+}
+function rDiag(s){
+  const d = s.diagnosis || [];
+  return [d.filter(x=>x.level!=='ok').length, d.map(x => `<div class="item"><div class="t ${x.level==='bad'?'bad':x.level==='warn'?'warn':'ok'}">${esc(x.text)}</div><div class="why">${esc(x.hint||'')}</div></div>`).join('')];
+}
+function render(s){
+  S = s;
+  const n = s.node || {}, run = (s.jobs||{}).running || [];
+  let sum = `سرورِ پردازشِ «${esc(n.name||'')}» — نسخهٔ ${FA(String(n.version||'').replace('.', '٫'))} — `;
+  sum += n.paused ? `<b class="warn">مکث شده${n.paused.until ? ' تا '+clock(n.paused.until) : ''} (${esc(n.paused.by||'')})</b>` : (run.length ? `${FA(run.length)} کار در حالِ اجرا` : 'بیکار، منتظرِ کار');
+  document.getElementById('sum').innerHTML = sum;
+  document.getElementById('top').innerHTML = (n.paused ? btn('node.resume',{},'ادامهٔ کارِ سرور','primary') : btn('node.pause',{},'مکثِ کلِ سرور (حالتِ بازی)…')) + btn('diagnose',{},'چرا کند است؟');
+  for (const [id, f] of [['s-run',rRun],['s-dl',rDl],['s-remote',rRemote],['s-models',rModels],['s-wait',rWait],['s-done',rDone],['s-ap',rAp],['s-prog',rProg],['s-log',rLog],['s-diag',rDiag]]) {
+    try { const [cnt, html] = f(s); set(id, html, cnt); } catch(e) { set(id, '<div class="meta bad">نمایشِ این بخش خطا داد: '+esc(e)+'</div>'); }
+  }
+  try { set('s-res', rRes(s)); } catch(e) {}
+  document.getElementById('upd').textContent = 'آخرین به‌روزرسانی: ' + clock(s.at);
+}
+async function load(){
+  if (busy) return; busy = true;
+  try { const r = await fetch('/api/now', {cache:'no-store'}); render(await r.json()); }
+  catch(e){ document.getElementById('sum').textContent = 'برنامهٔ سرورِ پردازش جواب نمی‌دهد (بسته است یا در حالِ راه‌اندازیِ دوباره).'; }
+  finally { busy = false; }
+}
+load(); setInterval(() => { if (document.getElementById('dlg').style.display !== 'flex') load(); }, 5000);
+</script>
+</body>
+</html>

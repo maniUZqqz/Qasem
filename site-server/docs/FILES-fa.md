@@ -6178,3 +6178,16 @@
 ---
 ساخته‌شده با `merge_files.py` از فهرستِ دسته‌ها؛ جمعِ فایل‌های فهرست‌شده: 4448.
 
+
+### «الان چه کاری انجام می‌شود» (عاملِ ۲٫۴۵)
+- `processing/now_info.py` — منطقِ خالصِ صفحهٔ «الان»: معنای کارها/برنامه‌ها، اتصال‌های راه‌دور، پوشاندنِ رازها، تشخیصِ کندی، کنترل‌های مجاز.
+- `processing/now_page.py` — صفحهٔ محلیِ 127.0.0.1:8799 درونِ عامل: کنترل‌ها، جمع‌آوری، سرورِ HTTP با CSRF، همگام‌سازی با پنل.
+- `processing/now_page.html` — رابطِ فارسیِ صفحه (RTL، رقمِ فارسی، تازه‌سازیِ ۵ ثانیه‌ای، کادرِ تأیید).
+- `processing/node_helper.py` — دستیارِ SYSTEM: دیدنِ نشست‌های راه‌دور و اجرای کنترل‌های راه‌دور با زمان‌سنجِ بازکردن.
+- `processing/Install-Now-Helper.bat` — نصبِ یک‌بارهٔ دستیار با تأییدِ مدیر + میان‌برِ همگانی.
+- `processing/tests/test_now_page.py` — آزمون‌های صفحه، دستیار، میان‌بر و قلاب‌های عامل.
+- `processing/tests/now_page_headless.py` — بازبینیِ مرورگریِ headless ِ صفحه با دادهٔ ساختگی (روی VPS؛ عرضِ ۳۹۰ و ۱۲۰۰، تأیید، مکث، نبودِ راز).
+- `backend/apps/compute/now.py` — صفِ گره با «برای چه»، عکسِ کارتِ پنل، کنترل‌های کارکنان، برگرداندن به صف.
+- `backend/apps/compute/views_now.py` — نماهای `node/now/`، `node/jobs/<uid>/requeue/`، `nodes/<pk>/now/`.
+- `backend/apps/compute/tests_now.py` — آزمون‌های سمتِ سایت.
+- `frontend/src/features/tools/compute/NodeNowCard.tsx` — کارتِ «الان» در صفحهٔ سرورهای پردازشِ پنل (دکمهٔ «الان»).

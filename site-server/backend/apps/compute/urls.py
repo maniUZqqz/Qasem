@@ -11,6 +11,7 @@ from . import views_readiness  # noqa: E402  (آمادگیِ صبحِ مالک)
 from . import views_rules  # noqa: E402  («برنامهٔ زمانیِ پردازش»: قاعده‌های زمانیِ کارهای سنگین)
 from . import views_tonight  # noqa: E402  (پیشرفتِ روشن‌شدنِ سرور + درخواست‌های AI ِ صف‌دار)
 from . import views_ops  # noqa: E402  (آخرین بکاپ + آزمون‌های شبانهٔ سایت)
+from . import views_now  # noqa: E402  («الان چه کاری انجام می‌شود»: صفحهٔ محلیِ گره + کارتِ پنل؛ now.py، عاملِ ۲٫۴۵)
 
 urlpatterns = [
     # پروتکلِ گره‌ها (Authorization: Node <token>)
@@ -26,6 +27,8 @@ urlpatterns = [
     path("jobs/<uuid:uid>/outputs/<str:name>", api.output_file),
     path("log/", api.node_log),
     path("enroll/", api.enroll),
+    path("node/now/", views_now.node_now),                         # گره: صفِ خودش (GET) / عکسِ کارتِ پنل + گرفتنِ کنترل‌ها (POST)
+    path("node/jobs/<uuid:uid>/requeue/", views_now.node_requeue),  # گره: «برگرداندن به صف» به خواستِ مالکِ گره
     path("commands/<str:cid>/", views_commands.command_report),     # گره: نتیجهٔ «دستورها» ِ پنل
     path("ollama/pullable/", views_ollama.pullable),                # فهرستِ مجازِ دانلودِ مدل (گره پیش از ollama.pull می‌پرسد)
     # به‌روزرسانیِ کدِ گره از خودِ سایت (توکنِ گره یا کارمند) — updates.py
@@ -71,6 +74,7 @@ urlpatterns = [
     path("nodes/<int:pk>/models/download/", views_voice.node_models_download),
     path("nodes/<int:pk>/update/", views_update.node_update),
     path("nodes/<int:pk>/commands/", views_commands.node_commands),  # «دستورها»: به‌روزرسانی/راه‌اندازیِ دوباره/ساخت/وضعیت/لاگ
+    path("nodes/<int:pk>/now/", views_now.staff_now),               # کارتِ «الان» ِ پنل: دیدن + کنترل‌ها (کارمند)
     # آزمونِ خودکارِ سرورِ پردازش، پیشرفتِ کلیِ صف، نصبِ خودکار و شروعِ خودکار (کارکنان) — views_platform.py
     path("selftests/", views_platform.overview),
     path("ops/", views_ops.ops),                                    # «آخرین بکاپ» + «آزمون‌های شبانهٔ سایت» (فقط کارکنان؛ ops_status.py)

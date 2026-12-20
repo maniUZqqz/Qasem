@@ -16,6 +16,7 @@ import { NodeAudioSection } from "../../audio/NodeAudioCard";
 import DownloadScheduleCard from "./DownloadSchedule";
 import { ModelsEntryCard } from "./ModelsPage";
 import NodeCommands from "./NodeCommands";
+import NodeNowCard from "./NodeNowCard";
 import CapabilityPills from "./CapabilityPills";
 import { summaryLabel } from "./capabilities";
 import Icon, { type IconName } from "../../../components/Icon";
@@ -555,6 +556,8 @@ export default function ComputePage() {
   /** شناسهٔ سروری که کشوی «سرویس‌ها»یش باز است (فقط یکی؛ مستقل از لاگ) */
   const [openServices, setOpenServices] = useState<number | null>(null);
   const [openRemote, setOpenRemote] = useState<number | null>(null);
+  // کارتِ «الان» ِ هر سرورِ پردازش (عاملِ ۲٫۴۵): دیدنِ کارها/دانلودها/اتصال‌های راه‌دور + کنترل‌ها
+  const [openNow, setOpenNow] = useState<number | null>(null);
   /** یک نسخه از تنظیمات برای هر دو کارت (ثبتِ سرورِ تازه + مسیرِ پردازش)؛ هر ۳۰ ثانیه تازه می‌شود */
   const [settings, setSettings] = useState<RouteSettings | null>(null);
   const [settingsError, setSettingsError] = useState<string | null>(null);
@@ -823,6 +826,13 @@ export default function ComputePage() {
                * اثر جانبی: تغییر state: setOpenRemote.
                */
               const toggleRemote = () => setOpenRemote(remoteOpen ? null : n.id);
+              const nowOpen = openNow === n.id;
+              /**
+               * تابع «toggleNow»: باز/بستنِ کارتِ «الان» ِ همین سرور.
+               * خروجی: نتیجهٔ setOpenNow().
+               * اثر جانبی: تغییر state: setOpenNow.
+               */
+              const toggleNow = () => setOpenNow(nowOpen ? null : n.id);
               return (
                 <Fragment key={n.id}>
                   <tr>
@@ -933,6 +943,14 @@ export default function ComputePage() {
                     </td>
                     <td>
                       <div className="flex flex-wrap items-center gap-1.5">
+                        <Button
+                          size="sm"
+                          variant={nowOpen ? "secondary" : "ghost"}
+                          onClick={toggleNow}
+                          title="الان روی این کامپیوتر چه کاری انجام می‌شود: کارها و دلیلشان، دانلودها، اتصال‌های راه‌دور، و کنترلِ آن‌ها"
+                        >
+                          الان
+                        </Button>
                         <Button size="sm" variant={servicesOpen ? "secondary" : "ghost"} onClick={toggleServices}>
                           سرویس‌ها
                         </Button>
@@ -989,6 +1007,13 @@ export default function ComputePage() {
                     <tr>
                       <td colSpan={6} style={{ background: "var(--surface-2)" }}>
                         <NodeCommands nodeId={n.id} nodeName={n.name} onClose={() => setOpenRemote(null)} />
+                      </td>
+                    </tr>
+                  )}
+                  {nowOpen && (
+                    <tr>
+                      <td colSpan={6} style={{ background: "var(--surface-2)" }}>
+                        <NodeNowCard nodeId={n.id} nodeName={n.name} onClose={() => setOpenNow(null)} />
                       </td>
                     </tr>
                   )}

@@ -6191,3 +6191,22 @@
 - `backend/apps/compute/views_now.py` — نماهای `node/now/`، `node/jobs/<uid>/requeue/`، `nodes/<pk>/now/`.
 - `backend/apps/compute/tests_now.py` — آزمون‌های سمتِ سایت.
 - `frontend/src/features/tools/compute/NodeNowCard.tsx` — کارتِ «الان» در صفحهٔ سرورهای پردازشِ پنل (دکمهٔ «الان»).
+
+
+## سخت‌سازیِ تولیدِ سرورهای پردازش (nodeprod، عاملِ ۲٫۴۶، ۱۴۰۵/۰۹/۲۹)
+
+- `processing/node_ready.py` — (تازه) `EnvBlocks` (نوع‌های بستهٔ گره برای `caps.env_blocked`)، `models_incomplete` (نشانهٔ NM_MODELS_INCOMPLETE)، `system_disk_free_gb` / `system_drive_name` (فضای C:).
+- `processing/ollama_guard.py` — (تازه) تشخیصِ Ollama ِ بیرونی/برنامهٔ سینی، خواندن/نوشتنِ تنظیم‌های جاافتاده در HKCU\Environment، هشدارِ فارسی.
+- `processing/agent.py` — نسخهٔ ۲٫۴۶؛ `NodeNotReady`، `prepare_models_on_node`، `migrate_old_starts` + `OLD_DEFAULT_STARTS`، `ollama_guard_status`، کلیدهای تازهٔ heartbeat (`env_blocked`، `disk_sys_free_gb`، `ollama_model_choice`، `ollama_guard`)، شاخهٔ `NodeNotReady` در `run_job`.
+- `processing/audio/acestep_server.py` — `resolve_home`، `missing_parts`، `link_checkpoints`، `narrow_model_checks`، `refuse_download` (کدِ خروجِ ۳).
+- `processing/ollama_jobs.py` — `choose_model` (جایگزینِ نصب‌شده + پروفایلِ think)؛ Ollama ِ در دسترس‌نبود / مدلِ نبود ⇐ `NodeNotReady`.
+- `processing/START.bat` — حلقهٔ بازراه‌اندازی بی `timeout.exe` (خوابِ پایتون، ping پشتیبان).
+- `processing/tests/test_node_prod.py` — (تازه) آزمون‌های بالا (۲۰ آزمون).
+- `backend/apps/compute/node_guard.py` — (تازه) `note_not_ready`، `not_ready_here`، `env_blocked`، `ollama_blocked`، `model_alternatives`، `release_pins`، `requeue_restarted`.
+- `backend/apps/compute/node_health.py` — (تازه) `health(node)`: عددهای سلامت و هشدارهای فارسیِ گره.
+- `backend/apps/compute/services.py` — `job_blocked` سه قاعدهٔ تازه؛ `finish` شاخهٔ `node_not_ready`؛ `expire_overdue` ⇐ `release_pins`.
+- `backend/config/settings.py` — هفت تنظیمِ اختیاریِ تازه (`NM_COMPUTE_MAX_NOT_READY`، `NM_COMPUTE_PIN_FALLBACK_MIN`، `NM_COMPUTE_SELFTEST_OFFLINE_MIN`، `NM_NODE_DOWN_ALERT_MIN`، `NM_NODE_SYS_DISK_LOW_GB`، `NM_NODE_DATA_DISK_LOW_GB`، `NM_NODE_GPU_HOT_C`) با پیش‌فرض.
+- `backend/apps/compute/api.py` — `_after_restart` (heartbeat/claim)، کلیدِ `health` در `node_json`.
+- `backend/apps/compute/tests_nodeprod.py` — (تازه) آزمون‌های سایت.
+- `backend/services/ai/ollama_remote.py` — `model_alternatives` در کارِ `ollama.generate`.
+- `frontend/src/features/tools/compute/NodeHealth.tsx` — (تازه) نوارِ سلامت و هشدارهای گره؛ `index.tsx` آن را زیرِ `ResourceMeters` نشان می‌دهد.

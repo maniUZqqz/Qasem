@@ -122,3 +122,15 @@ cd processing && python -m unittest discover -s tests   (آزمون‌ها از 
   `DownloadManager.hold/release`؛ `caps.now_page` و `caps.paused` در heartbeat.
 - آزمون: `tests/test_now_page.py` (۳۳ آزمون، بی ویندوز/شبکه).
 - بازبینیِ مرورگری: `tests/now_page_headless.py` (Chromiumِ headless روی VPS با دادهٔ ساختگی؛ عکس‌ها در پوشهٔ خروجی؛ PASS/FAIL).
+
+
+## عاملِ ۲٫۴۶ — سخت‌سازیِ تولید (۱۴۰۵/۰۹/۲۹)
+
+- `node_ready.py`: «گره آماده نیست» (`NodeNotReady` در `agent.py`) ⇐ کار بی‌شمارشِ تلاش به صف برمی‌گردد و همان نوع مدتی روی این گره بسته می‌شود (`caps.env_blocked`)؛ فضای درایوِ سیستم (`caps.disk_sys_free_gb`).
+- مدل‌ها هرگز داخلِ کار دانلود نمی‌شوند: `prepare_models_on_node` (بازهٔ دانلود / «فقط دستی» رعایت می‌شود؛ `NM_NODE_AUTO_PREPARE=0` خاموشش می‌کند).
+- موسیقی: `audio/acestep_server.py --home <پوشهٔ داده>` (پیش‌فرض NM_DATA)؛ junction ِ `<code>\vendor` لازم نیست؛ `NM_ACESTEP_ALLOW_DOWNLOAD=1` فقط برای کارِ دستی.
+- `ollama_guard.py`: Ollama ِ برنامهٔ سینیِ مالک ⇐ هشدار + نوشتنِ تنظیم‌های جاافتاده در محیطِ کاربر (`NM_OLLAMA_FIX_ENV=0` ⇐ فقط هشدار).
+- `ollama_jobs.choose_model`: اگر مدلِ خواسته‌شده این‌جا نیست، اولین `model_alternatives` ِ نصب‌شده.
+- `START.bat`: حلقه بی `timeout.exe`.
+- آزمون: `python -m unittest tests.test_node_prod`.
+- قراردادِ تازه در آزمون‌های قدیمی هم آمد: `test_agent_audio` (و `test_agent_setup` که از آن ارث می‌برد) «مدل نیست» را دیگر شکستِ نهایی نمی‌دانند (NodeNotReady، تکرارپذیر، دانلودِ کارِ گره)؛ بدلِ `start` در `test_agent_platform` مثلِ `start()` ِ واقعی True برمی‌گرداند.

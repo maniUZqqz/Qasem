@@ -183,6 +183,17 @@ def generate(payload: dict, *, base_url: str = "agent://any", timeout_s: int = 6
     body.setdefault("stream", False)
     body.setdefault("path", "/api/generate")
     node = node_name(base_url)
+    if body.get("model") and "model_alternatives" not in body:
+        # ۱۴۰۵/۰۹/۲۹: مدلِ متنِ هر گره — صف کار را فقط به گره‌ای می‌دهد که این مدل یا یکی از جایگزین‌های همان نوع را دارد و
+        # عاملِ ۲٫۴۶ اولین جایگزینِ نصب‌شده را اجرا می‌کند (گرهٔ ۵ qwen3:8b، گرهٔ ۴۲ gemma3:12b) — apps.compute.node_guard
+        try:
+            from apps.compute.node_guard import model_alternatives
+
+            alts = model_alternatives(str(body["model"]), has_images=bool(images))
+            if len(alts) > 1:
+                body["model_alternatives"] = alts
+        except Exception as exc:  # noqa: BLE001 — بی جایگزین هم کار می‌کند (فقط همان مدل)
+            logger.info("ollama remote: no model alternatives (%s)", exc)
     tmp_dir = Path(tempfile.mkdtemp(prefix="nm-ollama-"))
     try:
         files = _materialize_images(images, tmp_dir)

@@ -241,3 +241,10 @@ flock -w 3600 /root/nm-heavy.lock ../venv/bin/python -X utf8 manage.py test apps
 - `install_wait.status_fa(kind, nodes=None)` — یک جملهٔ فارسیِ یکسان برای کاری که منتظرِ سرورِ پردازش است (بی گرهٔ روشن ⇐ «در صف — منتظرِ روشن شدنِ سرورِ پردازش» + آخرین گزارشِ نصب؛ همهٔ گره‌های روشن نصبِ ناتمام ⇐ جملهٔ `reason_for`؛ وگرنه «… آنلاین است؛ به نوبت اجرا می‌شود»). صفحهٔ کارِ سه‌بعدی (`up3d.services.waiting_status`) همین را نشان می‌دهد.
 - `install_wait.detail_fa(text)` — پیشرفتِ دانلودِ گره («150.5 MB of 380.2 MB (39%) 17 KB/s») ⇐ «۱۵۰٫۵ از ۳۸۰٫۲ مگابایت دانلود شده (۳۹٪)، ۱۷ کیلوبایت در ثانیه»؛ جملهٔ آشنا از `bootstrap_fa`؛ متنِ انگلیسیِ ناشناخته ⇐ «» (به پنل نمی‌رود).
 - آزمون: `up3d/tests_wait_status.py` (و `tests_install_wait.py` بی‌تغییر سبز).
+
+
+## سخت‌سازیِ تولید (nodeprod، ۱۴۰۵/۰۹/۲۹)
+
+- `node_guard.py` — قاعده‌های عمومیِ «کار به‌خاطرِ گره نسوزد»: `note_not_ready` (پایانِ `meta.node_not_ready` ⇐ بی‌شمارشِ تلاش، پیامِ `why_fa`، سقفِ `NM_COMPUTE_MAX_NOT_READY`)، `not_ready_here` (همان کار تا مهلت به همان گره نه)، `env_blocked` (`caps.env_blocked` ِ عامل)، `ollama_blocked` + `model_alternatives` (مدلِ متنِ هر گره)، `release_pins` (آزمونِ گرهٔ خاموش لغو / کارِ واقعی آزاد؛ دانلود/نصب/سنجشِ مدل روی همان گره، کارِ زمان‌بندی‌شدهٔ هنوز-نرسیده و نگه‌داشتنِ «~…» یا نامِ ناموجود هرگز)، `requeue_restarted` (عاملِ تازه‌راه‌افتاده ⇐ کارِ فرایندِ قبلی بی‌شمارشِ تلاش به صف).
+- `node_health.py` — `health(node)` برای کلیدِ `health` ِ `nodes/`: دما/مصرفِ کارت، VRAM، فضای C: و درایوِ داده، نوع‌های بسته، هشدارِ Ollama ِ بیرونی و هشدارهای فارسی (`down`، `sys_disk`، `data_disk`، `gpu_hot`).
+- آزمون: `tests_nodeprod.py`.

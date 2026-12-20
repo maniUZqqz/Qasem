@@ -622,10 +622,15 @@ def motionlib_blocked(node: ComputeNode, job: ComputeJob) -> bool:
 
 def job_blocked(node: ComputeNode, job: ComputeJob) -> bool:
     """Every «this node cannot take it yet, keep it queued» rule in one place (audio models, matting models, unknown kinds,
-    features still being installed)."""
+    features still being installed). ۱۴۰۵/۰۹/۲۹ (node_guard): نوعِ بسته روی گره (caps.env_blocked)، همین کار تازه «آماده نیستم» از
+    همین گره گرفته، و کارِ Ollama که مدلش (یا جایگزینش) روی گره نیست."""
+    from . import node_guard
+
     return (audio_blocked(node, job) or matting_blocked(node, job) or kind_unsupported(node, job)
             or bootstrap_blocked(node, job) or multiangle_blocked(node, job) or product3d_blocked(node, job)
-            or motion_blocked(node, job) or brandchar_blocked(node, job) or motionlib_blocked(node, job))
+            or motion_blocked(node, job) or brandchar_blocked(node, job) or motionlib_blocked(node, job)
+            or node_guard.env_blocked(node, job) or node_guard.not_ready_here(node, job)
+            or node_guard.ollama_blocked(node, job))
 
 
 def claim(node: ComputeNode, lane: str = "") -> ComputeJob | None:
@@ -834,6 +839,14 @@ def finish(job: ComputeJob, node: ComputeNode, ok: bool, error: str = "", meta: 
             job.run_s = round(max(0.0, (now - job.claimed_at).total_seconds()), 1)
     else:
         job.error = (error or "خطای نامشخص روی سرورِ پردازش")[:4000]
+        if not job.cancel_requested and (meta or {}).get("node_not_ready"):
+            # ۱۴۰۵/۰۹/۲۹: «گره آماده نیست» (سرویس بالا نیامد / مدل نیست یا در حالِ دانلود) تقصیرِ کار نیست ⇒ بی‌شمارشِ تلاش به صف
+            from . import node_guard
+
+            if node_guard.note_not_ready(job, node, meta or {}, now):
+                _save(job)
+                logger.warning("compute: %s handed back by %s (node not ready), no attempt charged", job.uid, node.name)
+                return job
         if job.cancel_requested:
             job.state = ComputeJob.State.CANCELLED
         elif job.attempts < job.max_attempts and (meta or {}).get("retryable", True):
@@ -1026,6 +1039,13 @@ def expire_overdue(now=None, force: bool = False) -> int:
                 logger.warning("compute: park expire hook failed: %s", exc)
             n += 1
     n += expire_unowned(now)
+    try:
+        from . import node_guard
+
+        pins = node_guard.release_pins(now)    # ۱۴۰۵/۰۹/۲۹: آزمونِ گرهٔ خاموش لغو، کارِ واقعیِ سنجاق‌شده به هر گرهٔ توانا
+        n += pins["cancelled"] + pins["released"]
+    except Exception as exc:  # noqa: BLE001 — آزاد کردنِ سنجاق‌ها نباید نگه‌داریِ صف را بخواباند
+        logger.warning("compute: release_pins failed: %s", exc)
     return n
 
 

@@ -163,6 +163,12 @@ def node_json(n: ComputeNode, with_token=False) -> dict:
          "lanes": caps.get("lanes") or {},
          # خطای ساختنِ پاسخِ heartbeat (به‌روزرسانی/دانلود/دستور) — بی‌صدا نمی‌ماند؛ روی کارتِ گره دیده می‌شود
          "site_errors": [str(e)[:300] for e in (caps.get("site_errors") or [])][:5]}
+    try:                                  # ۱۴۰۵/۰۹/۲۹: دما/حافظه/مصرفِ کارتِ گرافیک، فضای دیسک‌ها و هشدارهای فارسیِ گره (node_health)
+        from .node_health import health
+
+        d["health"] = health(n)
+    except Exception:  # noqa: BLE001 — فقط نمایش است
+        logger.exception("compute: node health failed")
     from .updates import update_state
     d.update(update_state(caps))          # agent_latest / update_waiting / can_remote_update (بستهٔ کدِ روی سایت)
     if with_token:
@@ -273,7 +279,9 @@ def heartbeat(request):
     """
     node = _node(request)
     if isinstance(request.data, dict) and request.data:
+        before = (node.capabilities or {}).get("started_at")
         _store_caps(node, request.data)
+        _after_restart(node, before, request.data.get("started_at"))
     report_stats.record_heartbeat(node)       # نوبتِ اتصال + نمونهٔ منابع؛ هرگز خطا نمی‌دهد
     try:
         from . import autopilot
@@ -284,6 +292,23 @@ def heartbeat(request):
     control = _control(node)
     _remember_site_errors(node, control.pop("_errors", []))
     return Response({"ok": True, "name": node.name, "server_time": timezone.now(), **control})
+
+
+def _after_restart(node, before, started_at) -> None:
+    """۱۴۰۵/۰۹/۲۹: heartbeat ِ کامل زمانِ شروعِ فرایندِ عامل را دارد. اگر با مقدارِ قبلی فرق کند یعنی عامل تازه راه افتاده (کشته شد،
+    به‌روز شد، برق رفت و آمد) و همین اولین پیامِ فرایندِ تازه است (عامل پیش از گرفتنِ کار heartbeat ِ کامل می‌فرستد) ⇒ کارهای در حالِ
+    اجرای همین گره مالِ فرایندِ قبلی‌اند و بی‌شمارشِ تلاش همان لحظه به صف برمی‌گردند (node_guard.requeue_restarted). مقایسه با ساعتِ
+    خودِ سایت است، پس ساعتِ نادرستِ کامپیوترِ گره اثری ندارد. هرگز heartbeat را نمی‌اندازد.
+    ورودی: node، before (started_at ِ ذخیره‌شدهٔ قبلی)، started_at (تازه)؛ خروجی: ندارد.
+    """
+    if not started_at or not before or str(before) == str(started_at):
+        return
+    try:
+        from . import node_guard
+
+        node_guard.requeue_restarted(node)
+    except Exception:  # noqa: BLE001
+        logger.exception("compute: requeue after agent restart failed")
 
 
 def _remember_site_errors(node, errors: list) -> None:
@@ -314,7 +339,10 @@ def claim(request):
     """
     node = _node(request)
     if isinstance(request.data, dict) and request.data.get("capabilities"):
+        before = (node.capabilities or {}).get("started_at")
         _store_caps(node, request.data["capabilities"])
+        if isinstance(request.data["capabilities"], dict):
+            _after_restart(node, before, request.data["capabilities"].get("started_at"))
     report_stats.record_heartbeat(node)
     lane = str(request.data.get("lane") or "")[:12] if isinstance(request.data, dict) else ""
     job = SV.claim(node, lane=lane)

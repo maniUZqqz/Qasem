@@ -15,6 +15,7 @@ rem  The site URL comes from site.json (next to this file). Your own settings (s
 rem
 rem  NOTE for whoever edits this file: the blocks in ( ) are read in one go and the labels :prepare and :loop
 rem  must stay - an update may replace this file while it runs, and only that keeps the window working.
+rem  The restart pause of :loop must never call timeout.exe (agent 2.46): see the note inside :loop.
 rem ================================================================
 cd /d "%~dp0"
 chcp 65001 >nul
@@ -57,6 +58,8 @@ if not "%NM_COMFY_BAT%"=="" if exist "%NM_COMFY_BAT%" start "ComfyUI" /min cmd /
   python "%~dp0update.py" --agent-exited
   echo.
   echo Agent stopped; restarting in 10 seconds ... ^(close this window to quit^)
-  timeout /t 10 >nul
+  rem 2.46: no timeout.exe here - under a hidden launcher with stdin from NUL it quits at once, and a timeout.cmd shim
+  rem without call never comes back; a 10-second sleep in Python, ping as the fallback, always works
+  python -c "import time; time.sleep(10)" 2>nul || ping -n 11 127.0.0.1 >nul
   goto loop
 )

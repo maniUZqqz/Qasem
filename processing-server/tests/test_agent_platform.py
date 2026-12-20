@@ -415,7 +415,8 @@ class VramHandOverTests(unittest.TestCase):
         m.unload_ollama = lambda: m.calls.append("unload_ollama") or True
         m.free_comfy = lambda: m.calls.append("free_comfy") or True
         m.stop_audio = lambda: m.calls.append("stop_audio")
-        m.start = lambda key, tick=None, wait=True: m.calls.append("start:" + key)
+        # start() ِ واقعی True/False برمی‌گرداند؛ از ۲٫۴۳ «False و خاموش» یعنی NodeNotReady، پس این بدل «شروع شد» می‌گوید
+        m.start = lambda key, tick=None, wait=True: m.calls.append("start:" + key) or True
         return m
 
     def run_prepare(self, m, kind, auto_switch):

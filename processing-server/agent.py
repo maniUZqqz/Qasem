@@ -149,7 +149,7 @@ import uuid
 import zipfile
 from datetime import datetime, timezone
 
-VERSION = "2.45"
+VERSION = "2.46"                                                  # 2.46: سخت‌سازیِ تولید (node_ready، ollama_guard، --home ِ موسیقی)
 START_TIME = time.time()                                          # this process started now (the panel checks the agent really restarted)
 HERE = os.path.dirname(os.path.abspath(__file__))                 # the code (replaced by every update)
 if HERE not in sys.path:
@@ -176,6 +176,9 @@ outbox_mod = _optional("outbox")
 bootstrap_mod = _optional("bootstrap")
 autostart_mod = _optional("autostart")
 instance_lock_mod = _optional("instance_lock")
+node_ready = _optional("node_ready")                               # 2.46: «گره برای این نوع آماده نیست» بی‌شمارشِ تلاش + فضای درایوِ سیستم
+ollama_guard = _optional("ollama_guard")                           # 2.46: Ollama ِ برنامهٔ سینیِ مالک (تشخیص/هشدار/تنظیمِ ماندگار)
+ENV_BLOCKS = node_ready.EnvBlocks() if node_ready is not None else None
 INSTANCE_LOCK = None                                               # held for the whole life of the process
 
 DATA = nm_data.data_root(HERE)                                     # models, venvs, node.json ... (survives updates)
@@ -224,10 +227,31 @@ DEFAULT_SERVICES = {
              "url": "moss", "ready_timeout": 120, "note": "MOSS-TTS Persian speech + cloning (GPU; Download-Models.bat)"},
     "sfx": {"start": "venvs\\moss-sfx\\Scripts\\python.exe audio\\moss_sfx_server.py --port 5641 --parent-pid ${NM_AGENT_PID}",
             "url": "sfx", "ready_timeout": 120, "note": "MOSS-SoundEffect ambience / effects (GPU; Download-Models.bat)"},
-    "music": {"start": "venvs\\acestep\\Scripts\\python.exe audio\\acestep_server.py --port 5642 --parent-pid ${NM_AGENT_PID}",
+    # 2.46: --home = the node's DATA folder (vendor\ACE-Step-1.5, models\acestep live there since nm_data moved them)
+    "music": {"start": "venvs\\acestep\\Scripts\\python.exe audio\\acestep_server.py --port 5642 --home \"${NM_DATA}\" --parent-pid ${NM_AGENT_PID}",
               "url": "music", "ready_timeout": 1200, "note": "ACE-Step 1.5 background music (GPU; Download-Models.bat)"},
 }
 SERVICE_KEYS = tuple(DEFAULT_SERVICES)
+#: start commands that older agents wrote into services.json as defaults; they are replaced by today's default on load (a start
+#: command the owner edited himself is never touched)
+OLD_DEFAULT_STARTS = {
+    "music": ("venvs\\acestep\\Scripts\\python.exe audio\\acestep_server.py --port 5642 --parent-pid ${NM_AGENT_PID}",),
+}
+
+
+def migrate_old_starts(cfg):
+    """فرمانِ شروعِ پیش‌فرضِ کهنه‌ای که عاملِ قدیمی در services.json نوشته بود را با پیش‌فرضِ امروز عوض می‌کند (۲٫۴۶: موسیقی بی
+    --home پوشهٔ کد را می‌گشت). فرمانی که مالک خودش نوشته دست نمی‌خورد.
+
+    ورودی: cfg (دیکشنریِ services)؛ خروجی: list کلیدهای عوض‌شده. اثر: cfg را درجا تغییر می‌دهد.
+    """
+    changed = []
+    for key, olds in OLD_DEFAULT_STARTS.items():
+        cur = ((cfg.get(key) or {}).get("start") or "").strip()
+        if cur and cur in olds:
+            cfg[key]["start"] = DEFAULT_SERVICES[key]["start"]
+            changed.append(key)
+    return changed
 
 
 COMFY_PLACEHOLDER = "${NM_COMFY_BAT}"
@@ -281,6 +305,10 @@ def load_services_cfg():
         except (OSError, ValueError) as e:
             print("services.json could not be read (%s); using defaults" % e, flush=True)
     changed = not existed
+    moved = migrate_old_starts(cfg)               # 2.46: پیش‌فرضِ کهنهٔ موسیقی ⇒ با --home ِ پوشهٔ داده
+    if moved:
+        changed = True
+        print("services.json: start command of %s updated to today's default" % ", ".join(moved), flush=True)
     if (cfg["comfyui"].get("start") or "").strip() in ("", COMFY_PLACEHOLDER):
         found = find_comfy_start()
         if found:
@@ -1129,7 +1157,8 @@ class ServiceManager:
         cmd = (self.cfg.get(key, {}).get("start") or "").strip()
         for var in ("NM_COMFY_BAT",):
             cmd = cmd.replace("${%s}" % var, os.environ.get(var, ""))
-        cmd = cmd.replace("${NM_AGENT_PID}", str(os.getpid())).replace("${NM_DATA}", DATA)
+        # 2.46: no trailing backslash ("C:\data\" + quote would escape the quote on the Windows command line)
+        cmd = cmd.replace("${NM_AGENT_PID}", str(os.getpid())).replace("${NM_DATA}", DATA.rstrip("\\/") or DATA)
         cmd = cmd.strip()
         if not cmd:
             return None
@@ -1375,7 +1404,14 @@ class ServiceManager:
             self.hand_over_vram(need, kind)
             if not self.running(need):
                 log("auto-switch: %s job needs %s — starting it" % (kind, need))
-                self.start(need, tick=tick)
+                if not self.start(need, tick=tick) and not self.running(need):
+                    # 2.46: the engine did not come up = the node is not ready, not the job's fault: back to the queue, no attempt
+                    raise NodeNotReady(
+                        "SERVICE_DOWN: %s did not start on this node; last lines of logs\\service-%s.log:\n%s" % (
+                            need, need, "\n".join(tail_lines(self.log_path(need), 6)) or "(empty)"),
+                        why_fa="سرویسِ «%s» روی سرورِ پردازشِ «%s» بالا نیامد؛ کار بی‌آن‌که تلاشی حساب شود به صف برگشت" % (
+                            need, CONFIG.get("name") or "?"),
+                        wait_s=900)
         elif not self.running(need):
             raise RuntimeError("%s is not running on this node and auto-switch is off (turn it on in the panel or start the service)" % need)
         else:
@@ -1422,12 +1458,20 @@ class ServiceManager:
         if not audio_allowed(key, purpose):
             raise JobError(audio_disabled_message(key, purpose), retryable=False)
         if not audio_installed(key):
+            # 2.46: never inside the job and never at the job's cost: the download is a node-level task (download window / manual
+            # setting respected), the job goes back to the queue without an attempt and the site routes it to a node that has the model
             pkg = AUDIO_ENGINES[key]["package"]
+            label = AUDIO_ENGINES[key]["label"]
             if DOWNLOADS.downloading(pkg) or DOWNLOADS.waiting_for(pkg):
-                raise JobError("DOWNLOADING: the models of %s are still being downloaded (%s) - the job is tried again "
-                               "later | مدل‌های «%s» هنوز در حالِ دانلود است" % (
-                                   AUDIO_ENGINES[key]["label"], DOWNLOADS.percent_text(), AUDIO_ENGINES[key]["label"]))
-            raise JobError(audio_missing_message(key), retryable=False)
+                raise NodeNotReady("DOWNLOADING: the models of %s are still being downloaded (%s) - the job waits in the queue | "
+                                   "مدل‌های «%s» هنوز در حالِ دانلود است" % (label, DOWNLOADS.percent_text(), label),
+                                   why_fa="مدل‌های «%s» روی این سرورِ پردازش هنوز در حالِ دانلود است؛ کار منتظر می‌ماند" % label,
+                                   wait_s=1800)
+            started = prepare_models_on_node(pkg, "a %s job needs it" % label)
+            raise NodeNotReady(audio_missing_message(key) + " [node download: %s]" % started,
+                               why_fa="مدل‌های «%s» روی این سرورِ پردازش کامل نیست؛ دانلودش به‌عنوانِ کارِ خودِ سرور (در بازهٔ "
+                                      "دانلود) شروع/صف شد و کار بی‌شمارشِ تلاش منتظر می‌ماند" % label,
+                               wait_s=3600)
         AUDIO_USE[key] = time.time()
         if self.running(key):
             return
@@ -1447,8 +1491,18 @@ class ServiceManager:
                     "گرافیک کافی نیست؛ سوئیچِ خودکار را در پنل روشن کنید" % (total - (used or 0), AUDIO_ENGINES[key]["label"], need))
         log("audio: starting %s for this job" % AUDIO_ENGINES[key]["label"])
         if not self.start(key, tick=tick):
-            raise JobError("%s did not start; last lines of logs\\service-%s.log:\n%s" % (
-                AUDIO_ENGINES[key]["label"], key, "\n".join(tail_lines(self.log_path(key), 8)) or "(empty)"))
+            label = AUDIO_ENGINES[key]["label"]
+            lines = tail_lines(self.log_path(key), 40)
+            text = "%s did not start; last lines of logs\\service-%s.log:\n%s" % (label, key, "\n".join(lines[-8:]) or "(empty)")
+            if node_ready is not None and node_ready.models_incomplete(lines):
+                # the server found its weights incomplete (exit 3): fetch them as a node task, never inside this job
+                started = prepare_models_on_node(AUDIO_ENGINES[key]["package"], "%s reported incomplete models" % label)
+                raise NodeNotReady(text + " [node download: %s]" % started,
+                                   why_fa="مدل‌های «%s» کامل نبود؛ دانلودش کارِ خودِ سرورِ پردازش شد و کار بی‌شمارشِ تلاش منتظر می‌ماند"
+                                          % label, wait_s=3600)
+            # 2.46: a service that cannot start is the node's problem, not the job's: back to the queue without an attempt
+            raise NodeNotReady(text, why_fa="سرویسِ «%s» روی سرورِ پردازشِ «%s» بالا نیامد؛ کار بی‌آن‌که تلاشی حساب شود به صف برگشت"
+                                            % (label, CONFIG.get("name") or "?"), wait_s=900)
 
     def stop_audio(self, keep=None):
         """توقفِ «audio»
@@ -2021,6 +2075,17 @@ class Capabilities:
                 caps["ollama_models"] = names
                 caps["ollama_models_source"] = "disk"
         caps["ollama_pull"] = True              # this agent can run ollama.pull (the panel checks this flag, not the version)
+        caps["ollama_model_choice"] = True      # 2.46: payload.model_alternatives is understood (the node runs the first one it has)
+        guard = ollama_guard_status(caps.get("ollama"), (caps.get("managed") or {}).get("ollama"))
+        if guard:
+            caps["ollama_guard"] = guard
+        if node_ready is not None:              # 2.46: system drive (C:) next to the data drive - a full C: stops Windows too
+            sys_free = node_ready.system_disk_free_gb()
+            if sys_free is not None:
+                caps["disk_sys_free_gb"] = sys_free
+                caps["disk_sys_name"] = node_ready.system_drive_name()
+        if ENV_BLOCKS is not None:              # 2.46: kinds this node cannot take right now (service down / models missing)
+            caps["env_blocked"] = ENV_BLOCKS.caps()
         try:                       # video editor: is ffmpeg here, and what can this node do for it (probed once, in the background)
             import edit_render
 
@@ -2074,6 +2139,42 @@ class Capabilities:
             self.last_hash = h
             return True
         return False
+
+
+_OLLAMA_GUARD = {"at": 0.0, "warned": 0.0, "last": None}
+
+
+def ollama_guard_status(listening_now, managed_state, every_s=600, warn_every_s=6 * 3600):
+    """۲٫۴۶: Ollama ای که عامل روشنش نکرده (برنامهٔ سینیِ مالک) را هر every_s ثانیه می‌سنجد (ollama_guard.check): تنظیم‌های
+    جاافتاده را ماندگار می‌کند و هر warn_every_s یک هشدارِ فارسی در لاگ می‌نویسد. برنامهٔ مالک بسته نمی‌شود.
+
+    ورودی: listening_now (Ollama گوش می‌دهد؟)، managed_state («agent»/«external»/«off»)؛ خروجی: dict برای caps یا None.
+    """
+    if ollama_guard is None or not listening_now:
+        return None
+    now = time.time()
+    if _OLLAMA_GUARD["last"] is not None and now - _OLLAMA_GUARD["at"] < every_s:
+        return _OLLAMA_GUARD["last"]
+    _OLLAMA_GUARD["at"] = now
+    foreign = managed_state == "external"
+    loaded = []
+    if foreign:
+        try:
+            ps = http("GET", service_url("ollama") + "/api/ps", timeout=6)
+            loaded = [m.get("name") for m in (ps.get("models") or []) if m.get("name")] if isinstance(ps, dict) else []
+        except Exception:  # noqa: BLE001
+            loaded = []
+    try:
+        res = ollama_guard.check(foreign, loaded, gpu_mod=gpu)
+    except Exception as e:  # noqa: BLE001 - never let it stop the heartbeat
+        res = {"foreign": foreign, "error": str(e)[:200]}
+    if res.get("warn_fa") and now - _OLLAMA_GUARD["warned"] > warn_every_s:
+        _OLLAMA_GUARD["warned"] = now
+        warn("OLLAMA_EXTERNAL: %s" % res["warn_fa"])
+    if res.get("applied"):
+        log("ollama: wrote %s into the user's environment (picked up when the Ollama app restarts)" % ", ".join(res["applied"]))
+    _OLLAMA_GUARD["last"] = res
+    return res
 
 
 # ───────────────────────────────────────────── diagnostics (--check)
@@ -2570,6 +2671,37 @@ class JobError(RuntimeError):
         """
         super().__init__(message)
         self.retryable = retryable
+
+
+def prepare_models_on_node(package, reason):
+    """۲٫۴۶: مدل‌های یک بسته را به‌عنوانِ «کارِ خودِ گره» آماده می‌کند، هرگز داخلِ زمانِ کارِ مشتری: DOWNLOADS.start بازهٔ دانلود،
+    «فقط دستی» و مکثِ مالک را رعایت می‌کند (شروع / صف / منتظرِ بازه). NM_NODE_AUTO_PREPARE=0 ⇒ هیچ (فقط پیام).
+
+    ورودی: package (نامِ بستهٔ download_models)، reason (برای لاگ)؛ خروجی: متنِ نتیجه («started»/«queued»/«waiting»/…).
+    """
+    if os.environ.get("NM_NODE_AUTO_PREPARE", "1") == "0":
+        return "off (NM_NODE_AUTO_PREPARE=0)"
+    try:
+        return DOWNLOADS.start([package], reason)
+    except Exception as e:  # noqa: BLE001 - the job is handed back either way
+        return "failed: %s" % e
+
+
+class NodeNotReady(JobError):
+    """۲٫۴۶: «این سرورِ پردازش الان برای این نوعِ کار آماده نیست» (سرویس بالا نمی‌آید، مدل نیست یا در حالِ دانلود است) — تقصیرِ
+    کار نیست. run_job کار را با meta ِ node_not_ready به سایت پس می‌دهد (سایتِ ۲٫۴۶ تلاش را حساب نمی‌کند و why_fa را پیامِ
+    انتظار می‌کند) و همین نوع را wait_s ثانیه روی این گره می‌بندد (caps.env_blocked) تا گرهٔ توانای دیگری آن را بگیرد.
+
+    ورودی: message (متنِ فنی)، why_fa (دلیلِ فارسی برای پنل)، wait_s (ثانیهٔ بسته‌بودن).
+    """
+
+    def __init__(self, message, why_fa="", wait_s=600, block=True):
+        """سازنده: پیام، دلیلِ فارسی، مدتِ انتظار و این‌که نوعِ کار روی این گره بسته شود یا نه (block) را نگه می‌دارد.
+        ورودی: message، why_fa، wait_s، block."""
+        super().__init__(message, retryable=True)
+        self.why_fa = why_fa or "سرورِ پردازش برای این کار آماده نبود؛ کار بی‌شمارشِ تلاش به صف برگشت"
+        self.wait_s = int(wait_s or 600)
+        self.block = bool(block)
 
 
 class VoiceMissing(JobError):
@@ -4071,6 +4203,7 @@ def h_node_models(job):
 CODE_FILES = ("agent.py", "nm_data.py", "nm_fetch.py", "update.py", "download_models.py", ".nm-version.json", "gpu.py", "ollama_jobs.py",
               "outbox.py", "bootstrap.py", "autostart.py", "selftest_jobs.py", "asr_jobs.py", "abagram_jobs.py", "instance_lock.py", "model_auto.py", "up3d_jobs.py", "instai_jobs.py", "motionlib_jobs.py",
               "now_page.py", "now_info.py", "now_page.html")     # 2.45: «الان چه کاری انجام می‌شود» (node_helper.py restarts itself)
+CODE_FILES += ("node_ready.py", "ollama_guard.py")              # 2.46: سخت‌سازیِ تولید (فایل‌های تازهٔ گره هم با به‌روزرسانیِ خودکار می‌روند)
 
 
 def code_stamp():
@@ -4690,6 +4823,7 @@ def h_ollama(job):
     import base64
 
     p = dict(job.payload)
+    p.pop("model_alternatives", None)          # 2.46: only the streamed path (ollama_jobs.choose_model) substitutes
     path = p.pop("path", None) or ("/api/chat" if "messages" in p else "/api/generate")
     p.setdefault("stream", False)
 
@@ -5375,6 +5509,21 @@ def run_job(site, data):
         outcome = "lost"
         warn("job %s: the site had already put it back in the queue (no news from this node for too long); "
              "this attempt is discarded" % job.uid[:8])
+    except NodeNotReady as e:
+        # 2.46: the node, not the job: hand it back without an attempt and keep this kind off this node for a while
+        outcome = "requeued"
+        outcome_err = str(e)[:300]
+        warn("job %s (%s): this node is not ready for it - back to the queue without an attempt: %s" % (
+            job.uid[:8], job.kind, str(e)[:400]))
+        if ENV_BLOCKS is not None and e.block:
+            ENV_BLOCKS.block(job.kind, e.why_fa, e.wait_s)
+        meta = {"node": CONFIG["name"], "retryable": True, "node_not_ready": True, "wait_s": e.wait_s, "why_fa": e.why_fa}
+        try:
+            finish_result(job, False, "NODE_NOT_READY: %s" % e, meta)
+        except JobLost:
+            pass
+        except SiteError as e2:
+            error("could not hand the job back: %s" % e2)
     except Exception as e:  # noqa: BLE001
         err = "%s: %s" % (type(e).__name__, e)
         outcome_err = err

@@ -981,6 +981,16 @@ NM_DATA_DIR = Path(os.getenv("NM_DATA_DIR", BASE_DIR / "data"))
 NM_DATA_DIR.mkdir(parents=True, exist_ok=True)
 NM_COMPUTE_DEDUPE_HOURS = int(os.getenv("NM_COMPUTE_DEDUPE_HOURS", "72"))
 NM_COMPUTE_TIMEOUT = int(os.getenv("NM_COMPUTE_TIMEOUT", "1800"))
+# سخت‌سازیِ تولیدِ سرورهای پردازش (۱۴۰۵/۰۹/۲۹؛ apps/compute/node_guard.py و node_health.py) — همه با پیش‌فرضِ امن:
+# چند بار «گره آماده نیست» بی‌شمارشِ تلاش؛ چند دقیقه بعد سنجاقِ کارِ واقعی به گرهٔ ناتوان/خاموش آزاد شود؛ آزمونِ خودکارِ
+# گرهٔ خاموش پس از چند دقیقه لغو شود؛ آستانه‌های هشدارِ صفحهٔ گره (دقیقهٔ خاموشی، گیگابایتِ C: و درایوِ داده، دمای کارت)
+NM_COMPUTE_MAX_NOT_READY = int(os.getenv("NM_COMPUTE_MAX_NOT_READY", "20"))
+NM_COMPUTE_PIN_FALLBACK_MIN = int(os.getenv("NM_COMPUTE_PIN_FALLBACK_MIN", "30"))
+NM_COMPUTE_SELFTEST_OFFLINE_MIN = int(os.getenv("NM_COMPUTE_SELFTEST_OFFLINE_MIN", "60"))
+NM_NODE_DOWN_ALERT_MIN = int(os.getenv("NM_NODE_DOWN_ALERT_MIN", "10"))
+NM_NODE_SYS_DISK_LOW_GB = float(os.getenv("NM_NODE_SYS_DISK_LOW_GB", "40"))
+NM_NODE_DATA_DISK_LOW_GB = float(os.getenv("NM_NODE_DATA_DISK_LOW_GB", "20"))
+NM_NODE_GPU_HOT_C = float(os.getenv("NM_NODE_GPU_HOT_C", "85"))
 
 INSTALLED_APPS += [
     "django.contrib.humanize",

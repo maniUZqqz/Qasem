@@ -250,13 +250,16 @@ class AgentAudioTests(unittest.TestCase):
         self.assertIsNone(agent.audio_engine_for("comfy.graph"))
 
     def test_missing_models_say_run_download_models(self):
-        """آزمون: «missing models say run download models»"""
+        """آزمون: «missing models say run download models» — از عاملِ ۲٫۴۳: NodeNotReady (تکرارپذیر، بی‌شمارشِ تلاش) و دانلودِ
+        «کارِ خودِ گره» به‌جای دانلود داخلِ کار؛ متنِ راهنمای Download-Models.bat همچنان در پیام است."""
         self.assertFalse(agent.audio_installed("moss"))
         m, calls = self.manager()
-        with self.assertRaises(agent.JobError) as ctx:
+        with mock.patch.object(agent.DOWNLOADS, "start", return_value="waiting") as start, \
+                self.assertRaises(agent.NodeNotReady) as ctx:
             m.prepare_audio("moss", True)
         msg = str(ctx.exception)
-        self.assertFalse(ctx.exception.retryable)
+        self.assertTrue(ctx.exception.retryable)
+        start.assert_called_once()
         self.assertIn("MODELS_MISSING", msg)
         self.assertIn("Download-Models.bat --only moss-tts", msg)
         self.assertIn("نصب نیست", msg)
@@ -409,14 +412,21 @@ class AgentAudioTests(unittest.TestCase):
 
     # ------------------------------------------------------------ the whole job, as the site sees it
     def test_run_job_reports_missing_models_as_final(self):
-        """آزمون: «run job reports missing models as final»"""
+        """آزمون: «run job reports missing models» — از عاملِ ۲٫۴۳ دیگر «نهایی» نیست: کار با node_not_ready و why_fa ِ فارسی
+        بی‌شمارشِ تلاش پس داده می‌شود (سایت آن را به گرهٔ دارای مدل می‌دهد) و همین نوع مدتی روی این گره بسته می‌شود."""
         site = FakeSite({"prompt": "rain", "seconds": 5})
-        with mock.patch.object(agent, "MANAGER", self.manager()[0]):
+        with mock.patch.object(agent, "MANAGER", self.manager()[0]), \
+                mock.patch.object(agent.DOWNLOADS, "start", return_value="waiting"):
             agent.run_job(site, {"uid": "sfx-missing", "kind": "voice.sfx", "payload": site.payload})
         finish = [d for p, d in site.posts if p.endswith("/finish/")][-1]
         self.assertFalse(finish["ok"])
         self.assertIn("MODELS_MISSING", finish["error"])
-        self.assertIs(finish["meta"]["retryable"], False)
+        self.assertIs(finish["meta"]["retryable"], True)
+        self.assertIs(finish["meta"]["node_not_ready"], True)
+        self.assertTrue(finish["meta"]["why_fa"])
+        if agent.ENV_BLOCKS is not None:
+            self.assertIn("voice.sfx", agent.ENV_BLOCKS.caps())
+            agent.ENV_BLOCKS.clear()
 
     def test_run_job_sound_effect_uploads_its_output(self):
         """آزمون: «run job sound effect uploads its output»"""

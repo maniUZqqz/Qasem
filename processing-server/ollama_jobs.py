@@ -19,6 +19,7 @@ timeout, and the error text said "not reachable". This module fixes the cause, n
 """
 import http.client
 import json
+import re
 import queue
 import socket
 import threading
@@ -244,6 +245,42 @@ def friendly_http(status, body, model):
     return "ollama answered HTTP %s: %s" % (status, body[:300])
 
 
+_QWEN3_HYBRID = re.compile(r"^qwen3(-vl)?:\d+(\.\d+)?b", re.I)
+
+
+def _norm(name):
+    """نامِ مدل برای مقایسه: حروفِ کوچک و بی «:latest». ورودی: str؛ خروجی: str."""
+    n = str(name or "").strip().lower()
+    return n[:-7] if n.endswith(":latest") else n
+
+
+def choose_model(payload, installed):
+    """۲٫۴۶ — انتخابِ مدلِ متن برای همین گره: اگر مدلِ خواسته‌شده این‌جا نصب نیست و کار فهرستِ جایگزین (model_alternatives) دارد،
+    اولین جایگزینِ نصب‌شده اجرا می‌شود (گرهٔ ۵ qwen3:8b، گرهٔ ۴۲ gemma3:12b). با جایگزینی، کلیدِ «think» برای مدلِ تازه درست می‌شود:
+    Qwen3 ⇒ think=false (حالتِ سریع)، بقیه ⇒ بی think (Gemma آن را نمی‌شناسد).
+
+    ورودی: payload (بدنهٔ کار)، installed (فهرستِ نامِ مدل‌های /api/tags؛ None = نامعلوم)؛
+    خروجی: (payload ِ تازه، نامِ مدلِ جایگزین یا "" اگر عوض نشد).
+    """
+    p = dict(payload)
+    alts = p.pop("model_alternatives", None)
+    wanted = str(p.get("model") or "")
+    if not isinstance(alts, list) or installed is None:
+        return p, ""
+    have = {_norm(m): m for m in installed if m}
+    if not wanted or _norm(wanted) in have:
+        return p, ""
+    for cand in alts:
+        if _norm(cand) in have:
+            p["model"] = have[_norm(cand)]
+            if _QWEN3_HYBRID.match(p["model"]):
+                p["think"] = False
+            else:
+                p.pop("think", None)
+            return p, p["model"]
+    return p, ""
+
+
 def prepare_body(payload, base_url, vram_total_mb=None, http_get=None):
     """Job payload -> (path, body, info): num_ctx / keep_alive defaults for the card, images left as they are (the caller
     already turned input names into base64)."""
@@ -304,6 +341,15 @@ def run(job, agent):
         """
         return agent.http("GET", url, timeout=6)
 
+    installed = None                                  # 2.46: per-node text model (model_alternatives)
+    if isinstance(payload.get("model_alternatives"), list):
+        try:
+            installed = [m.get("name") for m in (http_get(base + "/api/tags") or {}).get("models", []) if m.get("name")]
+        except Exception:  # noqa: BLE001 - unknown list: run the asked model as before
+            installed = None
+    payload, substitute = choose_model(payload, installed)
+    if substitute:
+        agent.log("ollama: '%s' is not on this node - running '%s' from the job's alternatives" % (job.payload.get("model"), substitute))
     path, body, info = prepare_body(payload, base, vtotal, http_get)
     model = str(body.get("model") or "?")
     is_chat = path.rstrip("/").endswith("/chat")
@@ -345,11 +391,21 @@ def run(job, agent):
     except InterruptedError:
         raise agent.Cancelled()
     except OllamaConnectError as e:
+        nnr = getattr(agent, "NodeNotReady", None)     # 2.46: Ollama down = the node is not ready, not the job's fault
+        if nnr is not None:
+            raise nnr("ollama service is not reachable at %s: %s" % (base, e),
+                      why_fa="Ollama روی این سرورِ پردازش در دسترس نبود؛ کار بی‌شمارشِ تلاش به صف برگشت", wait_s=300)
         raise agent.JobError("ollama service is not reachable at %s: %s" % (base, e))
     except OllamaReadTimeout as e:
         raise agent.JobError("ollama is running but did not finish in time (%s; waited %ds). The model may be too large for this GPU "
                              "or stuck - see logs\\service-ollama.log" % (e, int(e.waited)))
     except OllamaHTTPError as e:
+        nnr = getattr(agent, "NodeNotReady", None)
+        if nnr is not None and (e.status == 404 or "not found" in (e.body or "").lower()):
+            # 2.46: the model is not on THIS node (its list was stale): another node may have it - no attempt, no kind block
+            raise nnr(friendly_http(e.status, e.body, model),
+                      why_fa="مدلِ «%s» روی این سرورِ پردازش نصب نیست؛ کار به سرورِ دیگری که آن را دارد می‌رسد" % model,
+                      wait_s=120, block=False)
         raise agent.JobError(friendly_http(e.status, e.body, model), retryable=e.status >= 500)
     obj = fold(objs, is_chat)
     with open(job.out("ollama.json"), "w", encoding="utf-8") as fh:

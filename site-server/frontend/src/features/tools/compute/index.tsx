@@ -17,6 +17,7 @@ import DownloadScheduleCard from "./DownloadSchedule";
 import { ModelsEntryCard } from "./ModelsPage";
 import NodeCommands from "./NodeCommands";
 import NodeNowCard from "./NodeNowCard";
+import NodeHealth, { type NodeHealthData } from "./NodeHealth";
 import CapabilityPills from "./CapabilityPills";
 import { summaryLabel } from "./capabilities";
 import Icon, { type IconName } from "../../../components/Icon";
@@ -119,6 +120,8 @@ type Node = {
   can_remote_update?: boolean;
   /** خطای ساختنِ پاسخِ heartbeat در سایت («خطا در ساختنِ دستورِ به‌روزرسانی: …»)؛ خالی = سالم */
   site_errors?: string[];
+  /** ۱۴۰۵/۰۹/۲۹: دما/مصرفِ کارت، فضای C: و درایوِ داده، هشدارهای فارسی (backend/apps/compute/node_health.py)؛ سایتِ قدیمی ⇒ ندارد */
+  health?: NodeHealthData | null;
 };
 
 /** پاسخِ POST …/desired/ همان ردیفِ سرور است ولی بی‌توکن؛ روی ردیفِ موجود merge می‌شود */
@@ -886,6 +889,7 @@ export default function ComputePage() {
                       )}
                       <div className="mt-0.5 text-xs" style={{ color: "var(--text-3)" }}>{lastSeenText(n)}</div>
                       <ResourceMeters resources={n.resources} stale={!n.online} />
+                      <NodeHealth health={n.health} stale={!n.online} />
                       {(n.site_errors ?? []).length > 0 && (
                         <div className="mt-1 text-xs" style={{ color: "var(--warn)" }} data-testid="site-errors">
                           <Icon name="warn" size={12} /> {(n.site_errors ?? [])[0]}

@@ -59,7 +59,9 @@ def job_json(j, light=False):
     ورودی: j، light = False؛ خروجی: مقدارِ d.
     فراخوانی‌ها: j.get_kind_display، j.get_state_display، SV.waiting_info، SV.file_url.
     """
+    # nmpolish: profile_label = نامِ فارسیِ کیفیت برای پنل (به‌جای «standard»)
     d = {'id': j.pk, 'uid': str(j.uid), 'kind': j.kind, 'kind_label': j.get_kind_display(), 'profile': j.profile,
+         'profile_label': SV.profile_title(j.profile),
          'state': j.state, 'state_label': j.get_state_display(), 'progress': round(j.progress, 3),
          'frames_done': j.frames_done, 'frames_total': j.frames_total, 'sec_per_frame': j.sec_per_frame,
          'message': j.message, 'error': (j.error or '')[-600:] if j.state == 'FAILED' else '',

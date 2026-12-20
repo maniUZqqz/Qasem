@@ -12,6 +12,7 @@
  * The live badge (`components/VersionLive.tsx`) runs in the visitor's browser and only needs the parsing and the title.
  */
 
+/** نوعِ «SiteVersion»: پاسخِ /api/v1/version/ — شمارهٔ نسخه، زمانِ ساخت و هشِ کوتاهِ commit. */
 export type SiteVersion = { version: string; built_at: string; commit: string };
 
 /** «4.17» — شمارهٔ نسخهٔ معتبر. */

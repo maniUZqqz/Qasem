@@ -7,10 +7,11 @@
  */
 import assert from "node:assert/strict";
 
-import { estimateText, queueNote, queuedText } from "../src/features/tools/up3d/queueText";
+import { estimateText, queueNote, queuedText, waitText } from "../src/features/tools/up3d/queueText";
 import type { Estimate, Job } from "../src/features/tools/up3d/types";
 
 const results: { name: string; ok: boolean; err?: string }[] = [];
+/** تابعِ «test»: یک آزمونِ نام‌دار را اجرا و نتیجه را (بی توقف) ثبت می‌کند. ورودی: name، fn. */
 function test(name: string, fn: () => void) {
   try {
     fn();
@@ -20,6 +21,7 @@ function test(name: string, fn: () => void) {
   }
 }
 
+/** تخمینِ پایهٔ ساختگی؛ node(): سرورِ پردازشِ ساختگی؛ job(): کارِ ساختگی با waiting ِ داده‌شده (null ⇐ بی‌انتظار). */
 const base: Estimate = { frames: 240, seconds: 0, worker: null, sec_per_frame: 0, available: false };
 const node = (over: Partial<NonNullable<Estimate["gpu_nodes"]>[number]> = {}) => ({ name: "DESKTOP-EAFBTGQ", online: false, via_queue: false, install: null, ...over });
 const job = (waiting: Partial<NonNullable<Job["waiting"]>> | null): Job => ({ id: 36, waiting: waiting ? { needs_gpu: true, allow_cpu: false, online: [], eligible: [], ...waiting } : null }) as unknown as Job;
@@ -100,6 +102,31 @@ test("هیچ پیامی لاتینِ بی‌دلیل ندارد (فقط نامِ
   ];
   const allowed = /DESKTOP-EAFBTGQ|Blender|CPU|GPU|[xy]\b/g;
   for (const t of texts) assert.ok(!/[A-Za-z]/.test(t.replace(allowed, "")), `لاتین در «${t}»`);
+});
+
+// nmpolish (۱۴۰۵/۰۹/۲۸): وضعیتِ یکسانِ کارِ منتظر (waitText) — سرصفحه، کادرِ وضعیت، هشدار و فهرست همه همین را نشان می‌دهند
+test("waitText: جملهٔ سرور (waiting.status) بی‌تغییر همه‌جا به‌کار می‌رود", () => {
+  const status = "در صف — منتظرِ روشن شدنِ سرورِ پردازش؛ آخرین گزارشِ سرور: نصبِ خودکارِ «Blender» ناموفق بود";
+  const w = waitText(job({ status, badge: "در صفِ سرورِ پردازش", tone: "info" }));
+  assert.deepEqual(w, { text: status, badge: "در صفِ سرورِ پردازش", tone: "info" });
+  assert.equal(waitText(job(null)), null);
+});
+
+test("waitText: سرورِ قدیمی بی status ⇐ جملهٔ فارسیِ جایگزین، بی «کسی مناسب نیست»", () => {
+  const cases = [
+    job({}),
+    job({ needs_gpu: false }),
+    job({ eligible: ["gpu-1"] }),
+    job({ node_queue: ["DESKTOP-EAFBTGQ"] }),
+  ];
+  for (const c of cases) {
+    const w = waitText(c)!;
+    assert.ok(w.text.length > 10);
+    assert.ok(!/کسی مناسب نیست/.test(w.text));
+    assert.ok(!/[A-Za-z]/.test(w.text.replace(/GPU|gpu-1/g, "")), `لاتین در «${w.text}»`);
+  }
+  assert.equal(waitText(job({}))!.tone, "warn");
+  assert.equal(waitText(job({ node_queue: ["n"] }))!.tone, "info");
 });
 
 const bad = results.filter((r) => !r.ok);

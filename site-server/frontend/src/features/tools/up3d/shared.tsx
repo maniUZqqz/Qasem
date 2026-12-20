@@ -14,7 +14,7 @@ import { Link } from "react-router-dom";
 import Icon from "../../../components/Icon";
 import { Alert, Badge, Button } from "../../../components/ui";
 import { P, dur, errMsg, fa, up3d } from "./api";
-import { queuedText } from "./queueText";
+import { queuedText, waitText } from "./queueText";
 import type { Catalog, Job, JobState, Status } from "./types";
 
 /**
@@ -107,7 +107,7 @@ export function Bar({ value }: { value: number }) {
   );
 }
 
-/** یک کار در یک نگاه: نوع و شماره، وضعیت، پروفایل/فریم/مانده/کارگر، نوارِ پیشرفت، پیام. */
+/** یک کار در یک نگاه: نوع و شماره، وضعیت، کیفیت/فریم/مانده/کارگر، نوارِ پیشرفت، پیام یا (برای کارِ منتظر) وضعیتِ یکسانِ waitText. */
 export function JobLine({ job, action }: { job: Job; action?: ReactNode }) {
   const eta = job.eta_seconds
     ? ` · مانده ~${dur(job.eta_seconds)}`
@@ -115,6 +115,7 @@ export function JobLine({ job, action }: { job: Job; action?: ReactNode }) {
       ? ` · تخمین ~${dur(job.estimate_seconds)}`
       : "";
   const frames = job.frames_total ? ` · فریم ${fa(job.frames_done)}/${fa(job.frames_total)}` : "";
+  const wait = waitText(job);
   return (
     <div className="rounded-xl px-3 py-2" style={{ background: "var(--surface-2)", border: "1px solid var(--line)" }}>
       <div className="flex items-center justify-between gap-2">
@@ -124,7 +125,7 @@ export function JobLine({ job, action }: { job: Job; action?: ReactNode }) {
         <StateBadge job={job} />
       </div>
       <div className="mt-0.5 text-xs" style={{ color: "var(--text-3)" }}>
-        <span className="u3d-mono">{job.profile || ""}</span>
+        <span>{job.profile_label || job.profile || ""}</span>
         {frames}
         {eta}
         {job.worker ? ` · ${job.worker}` : ""}
@@ -135,17 +136,15 @@ export function JobLine({ job, action }: { job: Job; action?: ReactNode }) {
           <Bar value={job.progress || 0} />
         </div>
       )}
-      {job.message && (
+      {job.message && !wait && (
         <div className="mt-1 text-xs" style={{ color: "var(--text-3)" }}>
           {job.message}
         </div>
       )}
-      {job.waiting && job.waiting.eligible.length === 0 && (
-        <div className="mt-1 text-xs font-semibold" style={{ color: "var(--warn)" }}>
-          منتظرِ کارگر —{" "}
-          {job.waiting.needs_gpu && !job.waiting.allow_cpu
-            ? `این کیفیت کارگرِ GPU می‌خواهد و کارگرِ GPU آنلاین نیست${(job.waiting.gpu_nodes || []).length ? " · با روشن‌شدنِ سرورِ پردازش خودکار اجرا می‌شود" : ""}`
-            : "هیچ کارگری آنلاین نیست"}
+      {/* nmpolish: کارِ منتظر همان یک جملهٔ فارسیِ waitText را نشان می‌دهد (نه پیامِ کهنهٔ لحظهٔ آماده‌سازی و نه «منتظرِ کارگر» ِ جدا) */}
+      {wait && (
+        <div className="mt-1 text-xs font-semibold" style={{ color: wait.tone === "warn" ? "var(--warn)" : "var(--text-2)" }}>
+          {wait.text}
         </div>
       )}
       {action && <div className="mt-1.5">{action}</div>}
@@ -227,6 +226,7 @@ export function WaitingAlert({ job, onAllowCpu, onCancel }: { job: Job; onAllowC
   const toast = useToast();
   const [busyNode, setBusyNode] = useState<number | null>(null);
   if (!w) return null;
+  const wait = waitText(job);
   const ready = w.eligible.length > 0;
   const gpuOnly = w.needs_gpu && !w.allow_cpu;
   const canCpu = !ready && gpuOnly && w.online.length > 0;
@@ -257,16 +257,8 @@ export function WaitingAlert({ job, onAllowCpu, onCancel }: { job: Job; onAllowC
   };
   return (
     <Alert
-      tone={ready || queueNodes.length > 0 || waitsForNode ? "info" : "warn"}
-      title={
-        ready
-          ? `کارگرِ «${w.eligible.join("، ")}» آماده است؛ کارِ #${fa(job.id)} تا چند ثانیهٔ دیگر شروع می‌شود`
-          : queueNodes.length > 0
-            ? `کارِ #${fa(job.id)} در صفِ سرورِ پردازشِ GPU است و خودکار اجرا می‌شود`
-            : waitsForNode
-              ? `کارِ #${fa(job.id)} منتظرِ سرورِ پردازشِ GPU است و با روشن‌شدنِ آن خودکار اجرا می‌شود`
-              : `کارِ #${fa(job.id)} منتظرِ کارگر است و هیچ کارگرِ مناسبی آنلاین نیست`
-      }
+      tone={wait?.tone ?? (ready || queueNodes.length > 0 || waitsForNode ? "info" : "warn")}
+      title={wait?.text ?? `کارِ #${fa(job.id)} منتظرِ کارگر است`}
     >
       {waitsForNode &&
         autoNodes.map((n) => (
@@ -296,7 +288,7 @@ export function WaitingAlert({ job, onAllowCpu, onCancel }: { job: Job; onAllowC
       )}
       {!ready && queueNodes.length === 0 && !waitsForNode && (
         <div>
-          {gpuOnly ? `کیفیتِ «${job.profile}» کارگرِ GPU می‌خواهد. ` : ""}
+          {gpuOnly ? `کیفیتِ «${job.profile_label || job.profile}» کارگرِ GPU می‌خواهد. ` : ""}
           {w.online.length
             ? `کارگرهای آنلاین: ${w.online.join("، ")}${gpuOnly ? " (CPU؛ برای این کیفیت مناسب نیستند)" : ""}.`
             : "هیچ کارگری آنلاین نیست."}

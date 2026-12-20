@@ -13,6 +13,7 @@ import Icon from "../../../components/Icon";
 import { Alert, Badge, Button, Card, ErrorBox, SectionTitle, Spinner } from "../../../components/ui";
 import { P, dur, errMsg, fa, up3d, when } from "./api";
 import { qualitySummary } from "./editor/QualityPanel";
+import { waitText } from "./queueText";
 import { Bar, JobSteps, Muted, StateBadge, WaitingAlert, usePoll, useToast } from "./shared";
 import type { Job } from "./types";
 
@@ -113,6 +114,8 @@ export default function JobPage() {
   const qcIcon = { pass: <Badge tone="ok">قبول</Badge>, warn: <Badge tone="warn">هشدار</Badge>, fail: <Badge tone="bad">رد</Badge> };
   const engine = job.report?.engine;
   const ffmpegHint = job.state === "FAILED" && /ffmpeg/i.test(job.error || "");
+  // nmpolish: کارِ منتظر در همه‌جای صفحه یک وضعیتِ فارسی دارد (سرصفحه، کادرِ «وضعیت»، هشدار) — waitText ⇐ waiting.status ِ سرور
+  const wait = waitText(job);
 
   return (
     <div className="space-y-4">
@@ -135,8 +138,8 @@ export default function JobPage() {
               <Badge tone="info">
                 <Icon name="cpu" size={12} /> کارگر: {job.worker}
               </Badge>
-            ) : job.waiting ? (
-              <Badge tone={job.waiting.eligible.length ? "info" : "warn"}>{job.waiting.eligible.length ? "در انتظارِ گرفتنِ کار" : "منتظرِ کارگر — کسی مناسب نیست"}</Badge>
+            ) : wait ? (
+              <Badge tone={wait.tone}>{wait.badge}</Badge>
             ) : null}
           </h1>
         </div>
@@ -166,7 +169,7 @@ export default function JobPage() {
               <StateBadge job={job} />
             </div>
             <p className="text-sm" style={{ color: "var(--text-2)" }}>
-              {job.message || ""}
+              {wait ? wait.text : job.message || ""}
             </p>
             {!job.final && (
               <div className="mt-2">
@@ -181,9 +184,9 @@ export default function JobPage() {
             <table className="u3d-kv mt-3 w-full">
               <tbody>
                 <tr>
-                  <td>پروفایل</td>
+                  <td>کیفیت</td>
                   <td>
-                    <span className="u3d-mono">{job.profile || "—"}</span>
+                    <span>{job.profile_label || job.profile || "—"}</span>
                     {job.quality && <span> · تنظیمِ دستی: {qualitySummary(job.quality)}</span>}
                   </td>
                 </tr>

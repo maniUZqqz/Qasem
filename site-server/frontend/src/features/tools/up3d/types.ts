@@ -151,6 +151,12 @@ export type Waiting = {
   node_queue?: string[];
   /** کار به موتورِ ۱٫۳ نیاز دارد (نگاهِ AgX، استیج، گوشی، متنِ سه‌بعدی …) */
   v13?: boolean;
+  /** nmpolish: یک جملهٔ فارسیِ یکسان برای «چرا منتظر است» (services.waiting_status؛ مسیرِ سرورِ پردازش از compute.install_wait.status_fa) */
+  status?: string;
+  /** برچسبِ کوتاهِ همان وضعیت برای سرصفحه */
+  badge?: string;
+  /** رنگِ هشدار: info = خودکار اجرا می‌شود؛ warn = کاری از شما لازم است */
+  tone?: "info" | "warn";
 };
 
 /** سرورِ پردازشِ دارای GPU (apps.compute) از نگاهِ بخشِ سه‌بعدی — services.gpu_nodes() */
@@ -467,6 +473,8 @@ export type Job = {
   kind: JobKind;
   kind_label: string;
   profile: string;
+  /** nmpolish: نامِ فارسیِ کیفیت («استاندارد (۷۲۰p)»)؛ سرورِ قدیمی ندارد */
+  profile_label?: string;
   state: JobState;
   state_label: string;
   progress: number;

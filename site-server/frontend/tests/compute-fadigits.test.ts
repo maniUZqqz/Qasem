@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { faDigits } from "../src/features/tools/compute/faDigits";
 
 let checks = 0;
+/** تابعِ «eq»: برابریِ دو مقدار را می‌سنجد و شمارندهٔ بررسی‌ها را یکی زیاد می‌کند. ورودی: a، b، msg؛ خطا ⇐ AssertionError. */
 const eq = (a: unknown, b: unknown, msg: string) => {
   assert.equal(a, b, msg);
   checks += 1;

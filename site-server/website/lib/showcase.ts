@@ -22,7 +22,7 @@
  */
 import works from "@/content/showcase/works.json";
 
-import { announce, ask } from "./api";
+import { announce, askReach, reachOf } from "./api";
 import type { Locale } from "./i18n";
 
 /**
@@ -45,6 +45,7 @@ export type Work = {
   featured?: boolean;
 };
 
+/** نوعِ «ApiWork»: یک ردیفِ /api/v1/site/showcase/ (فارسی و انگلیسی کنارِ هم). */
 type ApiWork = {
   id: string;
   category: string;
@@ -60,6 +61,7 @@ type ApiWork = {
   segmentCount: number;
 };
 
+/** نوعِ «FileWork»: یک ردیفِ content/showcase/works.json (کپیِ همراهِ کد). */
 type FileWork = {
   id: string;
   category: string;
@@ -116,17 +118,21 @@ function fromFiles(): Work[] {
  * خروجی: Promise ⇐ Promise<Work[]>.
  */
 export async function getWorks(locale: Locale = "fa"): Promise<Work[]> {
-  const rows = await ask<ApiWork[]>("/site/showcase/", 300, "showcase");
+  // nmpolish: «جوابِ خالی» (هنوز نمونه‌کاری در ادمین نیست) از «بک‌اند در دسترس نیست» جداست؛ هر دو کپیِ مخزن را نشان می‌دهند ولی لاگشان فرق دارد.
+  const r = await askReach<ApiWork[]>("/site/showcase/", 300, "showcase");
+  const rows = r.data;
   if (rows && rows.length) {
-    announce("showcase", true, `${rows.length} works`);
-    return rows.map((r) => fromApi(r, locale));
+    announce("showcase", "live", `${rows.length} works`);
+    return rows.map((row) => fromApi(row, locale));
   }
   const files = fromFiles();
-  announce("showcase", false, `${files.length} works`);
+  announce("showcase", reachOf(r), `${files.length} works`);
   return files;
 }
 
-/** The one shown on the home page. Falls back to the first work with a video,
+/** تابع «getFeaturedWork»: نمونه‌کارِ صفحهٔ اصلی (برگزیدهٔ ویدیودار ⇐ هر ویدیودار ⇐ برگزیده ⇐ اولی). ورودی: locale؛ خروجی: Promise<Work | null>.
+ *
+ *  The one shown on the home page. Falls back to the first work with a video,
  *  then to the first work at all — a home page with an empty slot where the
  *  sample should be is worse than one showing a poster without a video. */
 export async function getFeaturedWork(locale: Locale = "fa"): Promise<Work | null> {

@@ -17,6 +17,9 @@ import { getVersion } from "@/lib/version";
  *
  * sweep4: the number is also refreshed in the visitor's browser (components/VersionLive.tsx), because the prerendered HTML is built before
  * VERSION is bumped and would otherwise stay one patch behind. Without a version at render time the live part still tries once in the browser.
+ *
+ * کامپوننتِ «VersionBadge»: نشانِ نسخه در گوشهٔ فوتر (سمتِ سرور، با VersionLive برای تازه‌کردن در مرورگر).
+ * ورودی: locale (fa|en)، panelUrl (نشانیِ پنل برای پیوندِ «تازه‌ها»). خروجی: JSX. اثر جانبی: یک بار پرسیدنِ نسخه از بک‌اند (getVersion).
  */
 export default async function VersionBadge({ locale, panelUrl }: { locale: "fa" | "en"; panelUrl: string }) {
   const v = await getVersion();

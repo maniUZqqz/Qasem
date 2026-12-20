@@ -31,7 +31,7 @@ import matter from "gray-matter";
 import { remark } from "remark";
 import html from "remark-html";
 
-import { ask } from "./api";
+import { announce, ask, askReach, reachOf } from "./api";
 
 const DIR = path.join(process.cwd(), "content", "blog");
 
@@ -145,50 +145,33 @@ function postsFromFiles(): Post[] {
 
 // ------------------------------------------------------------------- api
 
-/** Said once per build, not per page.
-
-    A build that fell back to the files is not an error — it is the design —
+/* A build that fell back to the files is not an error — it is the design —
     but it does mean the blog is as fresh as the last `export_articles` run,
-    and whoever deployed it should be able to see that in the log rather than
-    discover it from a reader. */
-let announced = false;
-
+    and whoever deployed it should be able to see that in the log (lib/api.ts announce). */
 /**
- * تابع «announce»: announce.
- * ورودی: live: boolean، count: number.
- * خروجی: بدون مقدار.
- * اثر جانبی: لاگ در کنسول.
- */
-function announce(live: boolean, count: number) {
-  if (announced) return;
-  announced = true;
-  if (live) {
-    console.log(`[blog] ${count} articles from the API`);
-  } else {
-    console.warn(
-      `[blog] backend unreachable — falling back to ${count} Markdown files ` +
-      `on disk. They are only as current as the last ` +
-      `\`python manage.py export_articles\`.`,
-    );
-  }
-}
-
-/**
- * تابع «getPosts»: دریافتِ پست.
- * خروجی: Promise ⇐ Promise<Post[]>.
+ * تابع «getPosts»: همهٔ مقاله‌ها از بک‌اند؛ اگر بک‌اند مقاله‌ای نداد، فایل‌های Markdown ِ content/blog.
+ * ورودی: ندارد. خروجی: Promise<Post[]>.
+ * اثر جانبی: یک خطِ لاگِ منبع با `announce` ِ مشترکِ lib/api.ts (nmpolish: «جوابِ خالی» دیگر «backend unreachable» نوشته نمی‌شود).
  */
 export async function getPosts(): Promise<Post[]> {
-  const rows = await ask<ApiPost[]>("/blog/articles/", 120, "articles");
+  const r = await askReach<ApiPost[]>("/blog/articles/", 120, "articles");
+  const rows = r.data;
   if (rows && rows.length) {
-    announce(true, rows.length);
+    announce("blog", "live", `${rows.length} articles`);
     return rows.map(normalise);
   }
   const files = postsFromFiles();
-  announce(false, files.length);
+  announce(
+    "blog",
+    reachOf(r),
+    `${files.length} Markdown files on disk, only as current as the last \`python manage.py export_articles\``,
+  );
   return files;
 }
 
 /**
+ * تابع «decodeSlug»: نامکِ درصدکدشدهٔ فارسی را برمی‌گرداند؛ ورودیِ ازپیش‌بازشده بی‌تغییر، و نامکِ خراب همان ورودی (بی خطا). ورودی: slug؛ خروجی: str.
+ *
  * A Persian slug reaches a page from the router still percent-encoded
  * (`%DA%A9%D9%BE...`). A caller that passes it straight through looks up an
  * article whose slug is literally that escape sequence — which exists in
@@ -241,7 +224,9 @@ export async function getTags(): Promise<string[]> {
   return Array.from(new Set(all));
 }
 
-/** Categories that actually have posts, most-used first.
+/** تابع «getCategories»: دسته‌هایی که مقاله دارند، پرکاربردترین اول (از بک‌اند؛ بی‌جواب ⇐ از خودِ مقاله‌ها). خروجی: Promise<Category[]>.
+
+    Categories that actually have posts, most-used first.
 
     Read from the backend when it answers, because the row carries a
     `description` that no amount of counting posts can reconstruct — a category
@@ -251,7 +236,8 @@ export async function getTags(): Promise<string[]> {
     backend gives a category page without a blurb rather than no page at all.
     A hand-kept list was never an option: it goes stale the moment somebody
     adds a post, and an empty category page in the sitemap is a 404 Google has
-    already indexed. */
+    already indexed.
+    (فارسی: getCategories — بی‌جوابِ بک‌اند ⇐ دسته‌ها از خودِ مقاله‌ها؛ فقط می‌خواند.) */
 export async function getCategories(): Promise<Category[]> {
   const rows = await ask<Category[]>("/blog/categories/", 120, "categories");
   if (rows && rows.length) {
@@ -278,7 +264,9 @@ export async function getPostsInCategory(name: string): Promise<Post[]> {
   return (await getPosts()).filter((p) => p.category === name);
 }
 
-/** Old article URLs that must keep working.
+/** تابع «getRedirects»: نشانی‌های قدیمیِ مقاله که باید کار کنند (از بک‌اند؛ بی‌جواب ⇐ فهرستِ خالی). خروجی: Promise<{from, to}[]>.
+
+    Old article URLs that must keep working.
 
     Changing a slug 404s every link anyone ever shared — including the results
     Google indexed, which is the traffic the article was written for. */

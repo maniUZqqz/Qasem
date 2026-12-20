@@ -23,7 +23,7 @@
  * prop), and the static routes Next builds outside a request — `manifest.ts`,
  * `feed.xml`, and the Open Graph image generators.
  */
-import { announce, ask } from "./api";
+import { announce, askReach } from "./api";
 import { siteFor } from "./content";
 import type { Locale } from "./i18n";
 
@@ -48,22 +48,25 @@ type ApiSettings = {
   keywordsEn: string[];
 };
 
-/** Empty means "not filled in", and an unfilled field must not blank the page. */
+/** تابع «pick»: مقدارِ ادمین اگر پر بود، وگرنه مقدارِ مخزن. ورودی: remote، local؛ خروجی: str.
+ *  Empty means "not filled in", and an unfilled field must not blank the page. */
 function pick(remote: string | undefined, local: string): string {
   const value = (remote ?? "").trim();
   return value || local;
 }
 
 /**
- * تابع «getSite»: دریافتِ سایت.
+ * تابع «getSite»: نام، شعار و راه‌های تماسِ سایت از تنظیماتِ ادمین، با کپیِ مخزن برای فیلدهای خالی.
  * ورودی: locale: Locale.
- * خروجی: Promise ⇐ Promise<Site>.
+ * خروجی: Promise<Site>. اثر جانبی: یک خطِ لاگِ منبع (announce).
  */
 export async function getSite(locale: Locale): Promise<Site> {
   const local = siteFor(locale);
-  const row = await ask<ApiSettings>("/site/settings/", 300, "settings");
+  // nmpolish: ۴xx جوابِ واقعی است («empty»)، فقط قطع/زمان/۵xx «backend unreachable» لاگ می‌شود.
+  const r = await askReach<ApiSettings>("/site/settings/", 300, "settings");
+  const row = r.data;
   if (!row) {
-    announce("site", false, "name, tagline, contact");
+    announce("site", r.reached ? "empty" : "unreachable", "name, tagline, contact");
     return local;
   }
   announce("site", true, "name, tagline, contact");

@@ -6,7 +6,7 @@
 
 | فایل | کار |
 |---|---|
-| `api.ts` | یک راهِ واحدِ فراخوانیِ بک‌اند با timeout یکسان (`ask`، `announce`). |
+| `api.ts` | یک راهِ واحدِ فراخوانیِ بک‌اند با timeout یکسان (`ask`، `askReach`، `announce`). nmpolish: «جوابِ خالی» (هنوز ردیفی در ادمین نیست) با «empty» لاگ می‌شود، نه «backend unreachable»؛ این پیام فقط وقتی است که بک‌اند واقعاً جواب ندهد. `site.ts`، `seoPages.ts`، `faq.ts`، `showcase.ts` و `blog.ts` همه از `askReach`/`reachOf` استفاده می‌کنند. |
 | `apiBase.ts` | نشانیِ Django برای سرورِ Next (فقط سمتِ سرور، `internalApiBase`). |
 | `blog.ts` | مقاله‌های وبلاگ از بک‌اند با فایل‌های Markdown به‌عنوان پشتیبان (`getPosts`). |
 | `compare.ts` | دادهٔ صفحه‌های مقایسه (`comparisonsFor`، `getComparison`). |

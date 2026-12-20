@@ -365,6 +365,28 @@ def node_supports(node):
     return isinstance(kinds, list) and UP3D_KIND in kinds
 
 
+#: نامِ فارسیِ وضعیتِ یک گامِ نصبِ خودکار (وقتی جزئیاتِ گره فارسی‌شدنی نیست)
+STATE_FA = {'failed': 'ناموفق بود؛ خودش دوباره تلاش می‌کند', 'installing': 'در حالِ نصب', 'waiting': 'منتظرِ نوبت یا پیش‌نیاز'}
+_FA_DIGITS = str.maketrans('0123456789', '۰۱۲۳۴۵۶۷۸۹')
+
+
+def fa_num(value):
+    """رقم‌های لاتین ⇒ فارسی (برای متن‌های پنل و گزارشِ کار). ورودی: هر چیز؛ خروجی: str."""
+    return str(value).translate(_FA_DIGITS)
+
+
+def profile_title(profile):
+    """نامِ فارسیِ پروفایلِ رندر («standard» ⇒ «استاندارد (720p)» با رقمِ فارسی)؛ ناشناخته ⇒ همان شناسه.
+    ورودی: profile (str)؛ خروجی: str. فقط از رجیستری می‌خواند."""
+    try:
+        name = (reg().get('render_profile', profile) or {}).get('name')
+    except Exception:       # noqa: BLE001 — رجیستری نباید متنِ پنل را بشکند
+        name = None
+    if isinstance(name, dict):
+        name = name.get('fa') or name.get('en')
+    return fa_num(name or profile or '—')
+
+
 def node_install_state(node):
     """نصبِ خودکارِ Blender روی گره: {'state': ready|installing|failed|waiting|None, 'text': ...} از گزارشِ bootstrap ِ خودِ گره.
 
@@ -382,7 +404,9 @@ def node_install_state(node):
                 # sweep4: متنِ پنل فارسی باشد (عنوانِ گام و علتِ شکست)؛ متنِ فنیِ انگلیسیِ گره فقط وقتی علتِ آشنایی نبود می‌ماند
                 from apps.compute import bootstrap_fa, install_wait
                 title = bootstrap_fa.TITLES.get(it.get('title'), it.get('title') or it.get('id'))
-                why = install_wait.why_fa(it.get('error')) or bootstrap_fa.fa_detail(it.get('error') or it.get('detail') or it.get('state'))
+                # nmpolish: پیشرفتِ دانلود («150.5 MB of 380.2 MB …») و جمله‌های آشنا فارسی می‌شوند؛ متنِ فنیِ انگلیسیِ ناشناخته ⇒ نامِ فارسیِ وضعیت
+                why = (install_wait.why_fa(it.get('error')) or install_wait.detail_fa(it.get('error') or it.get('detail'))
+                       or STATE_FA.get(it.get('state'), ''))
                 text = '%s: %s' % (title, why)
             except Exception:       # noqa: BLE001 — ترجمه نباید فهرستِ گره‌ها را بشکند
                 pass
@@ -418,15 +442,55 @@ def eligible_workers(job):
 
 
 def waiting_info(job):
-    """چرا این کار هنوز کارگر ندارد (برای پنل): به GPU نیاز دارد؟ اجازهٔ CPU؟ کدام کارگرها آنلاین/مناسب‌اند."""
+    """چرا این کار هنوز کارگر ندارد (برای پنل): به GPU نیاز دارد؟ اجازهٔ CPU؟ کدام کارگرها آنلاین/مناسب‌اند.
+
+    nmpolish (۱۴۰۵/۰۹/۲۸): کلیدهای `status` (یک جملهٔ فارسیِ یکسان برای سرصفحه، کادرِ وضعیت، هشدار و فهرستِ کارها)، `badge` (برچسبِ کوتاه)
+    و `tone` (info|warn) را هم می‌دهد؛ متن از `waiting_status` (و برای مسیرِ سرورِ پردازش از compute.install_wait.status_fa) می‌آید.
+    ورودی: job؛ خروجی: dict. فقط می‌خواند.
+    """
     prof = reg().get('render_profile', job.profile) or {}
     online = [w.name for w in Worker.objects.filter(enabled=True) if w.online]
     nodes = gpu_nodes()
-    return {'needs_gpu': job.kind == 'render' and prof.get('recommended') == 'gpu',
+    info = {'needs_gpu': job.kind == 'render' and prof.get('recommended') == 'gpu',
             'allow_cpu': bool((job.params or {}).get('allow_cpu')), 'online': online, 'eligible': eligible_workers(job),
             'gpu_online': [w.name for w in gpu_workers()], 'gpu_nodes': nodes,
             # agent 2.12: the node takes the job through the compute queue (a queue job exists for it, or will within seconds)
             'node_queue': [n['name'] for n in nodes if n.get('via_queue')], 'v13': needs_v13_job(job)}
+    info.update(waiting_status(job, info))
+    return info
+
+
+def waiting_status(job, info):
+    """یک وضعیتِ فارسیِ یکسان برای کارِ بی‌کارگر (هر نوعِ کار: render/export/contact/thumbnail).
+
+    ترتیب: کارگرِ آماده ⇐ صفِ سرورِ پردازش (جملهٔ compute.install_wait.status_fa، همان که صفِ پردازش می‌گوید) ⇐ سرورِ پردازشِ با عاملِ قدیمی ⇐
+    کیفیتِ GPU بی‌کارگرِ GPU ⇐ هیچ کارگری آنلاین نیست.
+    ورودی: job، info (خروجیِ waiting_info بی این کلیدها)؛ خروجی: {'status': str، 'badge': str، 'tone': 'info'|'warn'}. فقط می‌خواند.
+    """
+    gpu_only = info['needs_gpu'] and not info['allow_cpu']
+    if info['eligible']:
+        return {'status': 'کارگرِ «%s» آماده است؛ کار تا چند ثانیهٔ دیگر شروع می‌شود' % '، '.join(info['eligible']),
+                'badge': 'در انتظارِ گرفتنِ کار', 'tone': 'info'}
+    if info['node_queue']:
+        try:
+            from apps.compute import install_wait
+            text = install_wait.status_fa(UP3D_KIND)
+        except Exception:       # noqa: BLE001 — متنِ صفِ پردازش نباید صفحهٔ کار را بشکند
+            text = 'در صف — منتظرِ سرورِ پردازش؛ با روشن‌بودنِ آن خودکار اجرا می‌شود'
+        return {'status': text, 'badge': 'در صفِ سرورِ پردازش', 'tone': 'info'}
+    auto = [n for n in info['gpu_nodes'] if not n.get('via_queue')]
+    if gpu_only and auto:
+        names = '، '.join('«%s»' % n['name'] for n in auto)
+        if any(n.get('online') for n in auto):
+            text = 'در صف — سرورِ پردازشِ %s آنلاین است و خودش را به‌روز می‌کند؛ بعد از آن Blender را نصب می‌کند و این کار را اجرا می‌کند' % names
+        else:
+            text = 'در صف — منتظرِ روشن شدنِ سرورِ پردازشِ %s؛ با روشن‌شدن خودش را به‌روز می‌کند، Blender را نصب می‌کند و این کار را اجرا می‌کند' % names
+        return {'status': text, 'badge': 'منتظرِ سرورِ پردازش', 'tone': 'info'}
+    if gpu_only:
+        return {'status': 'در صف — کیفیتِ «%s» کارتِ گرافیک می‌خواهد و هیچ کارگرِ GPU آنلاین نیست؛ با آنلاین شدنِ آن خودکار اجرا می‌شود '
+                          '(یا «اجرا روی CPU» را بزنید که کندتر است)' % profile_title(job.profile),
+                'badge': 'منتظرِ کارگرِ GPU', 'tone': 'warn'}
+    return {'status': 'در صف — هیچ کارگری آنلاین نیست؛ با آنلاین شدنِ یک کارگر خودکار اجرا می‌شود', 'badge': 'منتظرِ کارگر', 'tone': 'warn'}
 
 
 def game_pack_doc(character_id):
@@ -484,9 +548,10 @@ def request_job(project, kind='render', profile='preview', params=None, version=
     est = estimate(profile, fr, bool(params.get('allow_cpu')), q)
     job = Job.objects.create(project=project, version=v, kind=kind, profile=profile, params=params or {},
                              state='PLANNED', frames_total=fr, estimate_seconds=est['seconds'])
-    job.add_log('درخواست: %s با پروفایلِ %s%s (تخمین ~%d دقیقه، %s)' % (
-        job.get_kind_display(), profile, (' + تنظیمِ دستی ' + '، '.join('%s=%s' % kv for kv in q.items())) if q else '',
-        max(1, est['seconds'] // 60),
+    # nmpolish: نامِ فارسیِ کیفیت و رقمِ فارسی (پیش‌تر «standard» و «~1033 دقیقه»)
+    job.add_log('درخواست: %s با کیفیتِ «%s»%s (تخمین ~%s دقیقه، %s)' % (
+        job.get_kind_display(), profile_title(profile), (' + تنظیمِ دستی ' + '، '.join('%s=%s' % kv for kv in q.items())) if q else '',
+        fa_num(max(1, est['seconds'] // 60)),
         'کارگر: ' + est['worker'] if est['available'] else
         ('فعلاً کارگرِ مناسب آنلاین نیست' + (' — این کیفیت کارگرِ GPU می‌خواهد' if est.get('needs_gpu') else ''))))
     return job
@@ -527,16 +592,10 @@ def process_prepare(job):
     if job.kind == 'render':
         job.frames_total = len(range(1, info['frames'] + 1, info['frame_step']))
     job.owner = 'worker'
-    what = '%d فریم، ' % job.frames_total if job.frames_total else ''
-    # پیامِ انتظار باید بگوید «چرا»: کارگرِ آماده هست، یا این کیفیت GPU می‌خواهد و GPU آنلاین نیست
-    eligible = eligible_workers(job)
-    if eligible:
-        msg = 'منتظرِ کارگرِ رندر (%s%dx%d) — کارگرِ آماده: %s' % (what, *info['resolution'], '، '.join(eligible))
-    else:
-        prof = reg().get('render_profile', job.profile) or {}
-        why = ('کیفیتِ «%s» کارگرِ GPU می‌خواهد و کارگرِ GPU آنلاین نیست؛ یا کارگرِ GPU راه بیندازید، یا «اجرا روی CPU» (کند) یا لغو'
-               % job.profile) if job.kind == 'render' and prof.get('recommended') == 'gpu' else 'هیچ کارگری آنلاین نیست'
-        msg = 'منتظرِ کارگر (%s%dx%d) — %s' % (what, *info['resolution'], why)
+    # nmpolish: پیامِ انتظار همان جملهٔ یکسانِ waiting_status است (رقمِ فارسی، نامِ فارسیِ کیفیت؛ بی «کسی مناسب نیست» و بی متنِ انگلیسی)
+    w, h = info['resolution']
+    what = ('%s فریم، ' % fa_num(job.frames_total)) if job.frames_total else ''
+    msg = '%s (%s%s×%s)' % (waiting_info(job)['status'], what, fa_num(w), fa_num(h))
     job.set_state('SCENE_BUILDING', msg)
 
 

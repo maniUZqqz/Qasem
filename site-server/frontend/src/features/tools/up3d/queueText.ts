@@ -1,6 +1,6 @@
 /**
  * متنِ «در صف بگذار» وقتی کارگرِ مناسب (GPU) آنلاین نیست.
- * نمادهای اصلی: estimateText()، queueNote()، queuedText().
+ * نمادهای اصلی: estimateText()، queueNote()، queuedText()، waitText().
  * وابسته به: features/tools/up3d/format.ts، features/tools/up3d/types.ts.
  * استفاده می‌شود در: features/tools/up3d/editor/QualityPanel.tsx، features/tools/up3d/shared.tsx،
  * frontend/tests/up3d-queue.test.ts.
@@ -55,4 +55,22 @@ export function queuedText(j: Job, e?: Estimate): string {
   if (nodes.length > 0)
     return `کار #${fa(j.id)} در صفِ انتظار ماند؛ وقتی سرورِ پردازشِ ${nodes.map((n) => n.name).join("، ")} روشن شد خودکار اجرا می‌شود`;
   return `کار #${fa(j.id)} در صفِ انتظار ماند؛ وقتی کارگری آنلاین شد خودکار اجرا می‌شود`;
+}
+
+/**
+ * nmpolish (۱۴۰۵/۰۹/۲۸): وضعیتِ یکسانِ کارِ بی‌کارگر برای هر جای پنل (سرصفحه، کادرِ وضعیت، هشدار، فهرستِ کارها).
+ * ورودی: job. خروجی: null وقتی کار منتظرِ کارگر نیست؛ وگرنه { text: جملهٔ کامل، badge: برچسبِ کوتاه، tone }.
+ * متن از سرور می‌آید (`waiting.status` = services.waiting_status ⇐ compute.install_wait.status_fa)؛ سرورِ قدیمی که آن را ندارد ⇒ جملهٔ جایگزینِ فارسی.
+ */
+export function waitText(j: Pick<Job, "waiting">): { text: string; badge: string; tone: "info" | "warn" } | null {
+  const w = j.waiting;
+  if (!w) return null;
+  if (w.status) return { text: w.status, badge: w.badge || "در صف", tone: w.tone || "info" };
+  if (w.eligible.length > 0)
+    return { text: `کارگرِ «${w.eligible.join("، ")}» آماده است؛ کار تا چند ثانیهٔ دیگر شروع می‌شود`, badge: "در انتظارِ گرفتنِ کار", tone: "info" };
+  if ((w.node_queue || []).length > 0 || (w.gpu_nodes || []).length > 0)
+    return { text: "در صف — منتظرِ سرورِ پردازش؛ با روشن‌بودنِ آن خودکار اجرا می‌شود", badge: "در صفِ سرورِ پردازش", tone: "info" };
+  if (w.needs_gpu && !w.allow_cpu)
+    return { text: "در صف — این کیفیت کارتِ گرافیک می‌خواهد و هیچ کارگرِ GPU آنلاین نیست؛ با آنلاین شدنِ آن خودکار اجرا می‌شود", badge: "منتظرِ کارگرِ GPU", tone: "warn" };
+  return { text: "در صف — هیچ کارگری آنلاین نیست؛ با آنلاین شدنِ یک کارگر خودکار اجرا می‌شود", badge: "منتظرِ کارگر", tone: "warn" };
 }

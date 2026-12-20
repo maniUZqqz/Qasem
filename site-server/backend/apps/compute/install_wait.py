@@ -8,7 +8,11 @@
 این ماژول فقط **متن می‌سازد** (هیچ چیزِ صف را عوض نمی‌کند): از `caps["bootstrap"]` (و برای موشن `caps["motion"]`) گرهٔ پردازش می‌خواند چه چیزی
 مانعِ این نوعِ کار است و جمله‌ای فارسی برمی‌گرداند که `queue._wait_reason` در «چرا منتظر است» نشان می‌دهد؛ حتی وقتی گره الان خاموش است (آخرین گزارشِ آن).
 
-نمادها: blocker(node, kind)، reason_for(kind, nodes)، offline_note(kind, nodes)، why_fa(error)
+نمادها: blocker(node, kind)، reason_for(kind, nodes)، offline_note(kind, nodes)، why_fa(error)، detail_fa(text)، status_fa(kind, nodes)
+
+nmpolish (۱۴۰۵/۰۹/۲۸): `status_fa` یک جملهٔ واحد و تمام‌فارسی برای «چرا این کار منتظرِ سرورِ پردازش است» می‌دهد (همان منطقِ queue._wait_reason برای
+بی‌گره/نصبِ ناتمام) تا صفحهٔ کارِ سه‌بعدی و صفِ پردازش یک حرف بزنند؛ `detail_fa` متنِ پیشرفتِ دانلودِ گره («150.5 MB of 380.2 MB (39%) 17 KB/s»)
+را فارسی و با رقمِ فارسی می‌کند و متنِ فنیِ انگلیسیِ ناشناخته را به پنل نمی‌فرستد.
 """
 from __future__ import annotations
 
@@ -44,6 +48,43 @@ def why_fa(error: str) -> str:
         if pattern.search(text):
             return fa
     return ""
+
+
+#: پیشرفتِ دانلودِ گره: «150.5 MB of 380.2 MB (39%) 17 KB/s» (بخش‌های درصد و سرعت اختیاری‌اند)
+_PROGRESS = re.compile(r"^\s*([\d.]+)\s*([KMG]?B)\s+of\s+([\d.]+)\s*([KMG]?B)(?:\s*\((\d+)%\))?(?:,?\s+([\d.]+)\s*([KMG]?B)/s)?", re.I)
+_UNITS = {"B": "بایت", "KB": "کیلوبایت", "MB": "مگابایت", "GB": "گیگابایت"}
+_PERSIAN = re.compile(r"[\u0600-\u06FF]")
+
+
+def _num(value: str) -> str:
+    """عدد با رقمِ فارسی و ممیزِ فارسی («150.5» ⇒ «۱۵۰٫۵»). ورودی: str؛ خروجی: str."""
+    return _fa(value).replace(".", "٫")
+
+
+def detail_fa(text) -> str:
+    """جزئیاتِ وضعیتِ یک گامِ نصبِ گره را برای پنل فارسی می‌کند؛ چیزی که فارسی‌شدنی نیست ⇒ «» (متنِ فنیِ انگلیسی به پنل نمی‌رود).
+
+    «150.5 MB of 380.2 MB (39%) 17 KB/s» ⇒ «۱۵۰٫۵ از ۳۸۰٫۲ مگابایت دانلود شده (۳۹٪)، ۱۷ کیلوبایت در ثانیه»؛ جمله‌های آشنا از راهِ bootstrap_fa.fa_detail.
+    ورودی: text (str|None)؛ خروجی: str (همیشه با رقمِ فارسی). فقط می‌خواند.
+    """
+    text = str(text or "").strip()
+    if not text:
+        return ""
+    m = _PROGRESS.match(text)
+    if m:
+        a, ua, b, ub, pct, rate, ur = m.groups()
+        ua, ub = _UNITS.get(ua.upper(), ua), _UNITS.get(ub.upper(), ub)
+        out = ("%s از %s %s" % (_num(a), _num(b), ub)) if ua == ub else ("%s %s از %s %s" % (_num(a), ua, _num(b), ub))
+        out += " دانلود شده"
+        if pct:
+            out += " (%s٪)" % _fa(pct)
+        if rate:
+            out += "، %s %s در ثانیه" % (_num(rate), _UNITS.get(ur.upper(), ur))
+        return out
+    fa = bootstrap_fa.fa_detail(text)
+    if not _PERSIAN.search(fa):
+        return ""
+    return _fa(fa)
 
 
 def _state_of(raw: str) -> str:
@@ -112,7 +153,8 @@ def sentence(b: dict, offline: bool = False) -> str:
     if b["state"] == "installing":
         pct = int(round(b.get("progress", 0) * 100))
         return "%s%s در حالِ نصبِ خودکار است%s؛ پس از پایانِ نصب کار شروع می‌شود" % (_title(b), where, (" (%s٪)" % _fa(pct)) if pct > 0 else "")
-    more = (" (%s)" % b["detail"]) if b.get("detail") else ""
+    detail = detail_fa(b.get("detail"))          # nmpolish: فقط متنِ فارسی (پیشرفتِ دانلود با رقمِ فارسی)؛ متنِ فنیِ انگلیسی نه
+    more = (" (%s)" % detail) if detail else ""
     return "نصبِ خودکارِ %s%s منتظرِ پیش‌نیاز یا بازهٔ دانلود است%s" % (_title(b), where, more)
 
 
@@ -145,3 +187,28 @@ def offline_note(kind: str, nodes) -> str:
             best = b
             break
     return ("؛ آخرین گزارشِ سرور: " + sentence(best, offline=True)) if best else ""
+
+
+def status_fa(kind: str, nodes=None) -> str:
+    """یک جملهٔ فارسیِ یکسان برای کاری از نوعِ `kind` که منتظرِ سرورِ پردازش است (صفحهٔ کارِ سه‌بعدی، فهرستِ کارها، صفِ پردازش).
+
+    همان منطقِ `queue._wait_reason` برای این حالت‌ها: هیچ گرهٔ آنلاینِ توانایی نیست ⇒ «در صف — منتظرِ روشن شدنِ سرورِ پردازش» + آخرین گزارشِ نصبِ ناتمام؛
+    همهٔ گره‌های آنلاینِ توانا نصبِ ناتمام دارند ⇒ جملهٔ reason_for؛ وگرنه «در صف — … آنلاین است؛ کار به نوبت اجرا می‌شود».
+    ورودی: kind (مثلاً "up3d.render")، nodes (فهرستِ ComputeNode؛ None ⇒ همهٔ گره‌های فعال از دیتابیس)؛ خروجی: str.
+    فقط می‌خواند (هیچ چیزِ صف را عوض نمی‌کند).
+    """
+    from . import services as SV
+    from .queue import node_takes
+
+    if nodes is None:
+        from .models import ComputeNode
+
+        nodes = list(ComputeNode.objects.filter(enabled=True))
+    nodes = [n for n in nodes if getattr(n, "enabled", True)]
+    pool = [n for n in nodes if n.online and node_takes(n, kind)]
+    if not pool:
+        return SV.NO_NODE_QUEUED_TEXT + offline_note(kind, nodes)
+    if all(blocker(n, kind) for n in pool):
+        return reason_for(kind, pool)
+    names = "، ".join("«%s»" % n.name for n in pool if not blocker(n, kind))
+    return "در صف — سرورِ پردازشِ %s آنلاین است؛ کار به نوبتِ کارتِ گرافیک (یکی‌یکی با کارهای سنگینِ دیگر) اجرا می‌شود" % names

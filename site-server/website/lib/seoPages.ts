@@ -31,15 +31,17 @@
  *
  * A dead backend leaves every shipped page exactly as it is.
  */
-import { announce, ask } from "./api";
+import { announce, askReach } from "./api";
 import { comparisonsFor, type Comparison } from "./compare";
 import { featurePagesFor, type FeaturePage } from "./featurePages";
 import type { Locale } from "./i18n";
 import { solutionsFor, type Solution } from "./solutions";
 import { useCasesFor, type UseCase } from "./useCases";
 
+/** نوعِ «Kind»: چهار نوعِ صفحهٔ سئو که از ادمین پر می‌شوند. */
 type Kind = "SOLUTION" | "USE_CASE" | "FEATURE" | "COMPARE";
 
+/** نوعِ «ApiPage»: یک ردیفِ /api/v1/site/pages/ (یک صفحه در یک زبان). */
 type ApiPage = {
   kind: Kind;
   slug: string;
@@ -59,7 +61,8 @@ type ApiPage = {
   rows: { aspect: string; us: string; them: string }[];
 };
 
-/** Empty means "not filled in", never "make it empty". */
+/** تابع «pick»: مقدارِ ادمین اگر پر بود، وگرنه مقدارِ مخزن (خالی یعنی «پر نشده»). ورودی: remote، local؛ خروجی: یکی از دو.
+ *  Empty means "not filled in", never "make it empty". */
 function pick<T>(remote: T | undefined | null, local: T): T {
   if (remote === undefined || remote === null) return local;
   if (typeof remote === "string" && !remote.trim()) return local;
@@ -68,20 +71,24 @@ function pick<T>(remote: T | undefined | null, local: T): T {
 }
 
 /**
- * تابع «rowsOf»: ردیف.
+ * تابع «rowsOf»: ردیف‌های صفحه‌های سئو از یک نوع و زبان را از بک‌اند می‌گیرد.
  * ورودی: kind: Kind، locale: Locale.
- * خروجی: Promise ⇐ Promise<ApiPage[]>.
+ * خروجی: Promise<ApiPage[]> (بی‌جواب ⇐ فهرستِ خالی). اثر جانبی: یک خطِ لاگِ منبع (announce: live/empty/unreachable).
  */
 async function rowsOf(kind: Kind, locale: Locale): Promise<ApiPage[]> {
-  const rows = await ask<ApiPage[]>(
+  // nmpolish: ۴xx (جوابِ واقعی) «unreachable» نیست؛ فقط قطع/زمان/۵xx «backend unreachable» لاگ می‌شود.
+  const r = await askReach<ApiPage[]>(
     `/site/pages/?kind=${kind.toLowerCase()}&locale=${locale}`,
     300,
   );
-  announce(`pages:${kind.toLowerCase()}`, Boolean(rows), `${rows?.length ?? 0} rows`);
+  const rows = r.data;
+  announce(`pages:${kind.toLowerCase()}`, rows ? "live" : r.reached ? "empty" : "unreachable", `${rows?.length ?? 0} rows`);
   return rows ?? [];
 }
 
 /**
+ * تابع «merge»: ردیف‌های ادمین را بر فهرستِ همراهِ کد (با slug) می‌نشاند؛ ردیفِ تازه با blank صفحهٔ کامل می‌شود. خروجی: فهرستِ ادغام‌شده؛ بی اثرِ جانبی.
+ *
  * Merge rows over a shipped list, by slug.
  *
  * `blank` builds the skeleton for a page the repo has never seen, so a new row

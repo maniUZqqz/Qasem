@@ -4,6 +4,8 @@
  * وابسته به: api/client.ts، components/JobProgress.tsx، components/SegmentApproval.tsx،
  * components/SegmentQualityChip.tsx، components/SoundDesignCard.tsx و 8 فایل دیگر.
  * استفاده می‌شود در: features/content/ContentStudioPage.tsx، features/products/tabs.tsx.
+ * لحنِ صداگذاری (۱۲/۲۰): انتخابگرِ «لحن و احساسِ صدا» کنارِ دکمهٔ صداگذاری؛ «خودکار» = لحنِ پیش‌فرضِ فروشگاه/هویتِ کانال؛ انتخاب با
+ * درخواستِ صداگذاری و ساختِ ویدیو (برای صداگذاریِ خودکارِ پس از ساخت) فرستاده می‌شود.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -25,12 +27,14 @@ import {
   fa,
 } from "../../components/ui";
 import { useJobRunner } from "../../hooks/useJobRunner";
-import { Job, SoundOption, StoreVoice, VideoSceneInfo, VideoScriptInfo } from "../../types";
+import { Job, SoundOption, StoreVoice, ToneOptions, VideoSceneInfo, VideoScriptInfo } from "../../types";
 import CutsPanel from "./CutsPanel";
 import RealPhotoPanel from "./RealPhotoPanel";
 import SceneSoundCell from "./SceneSoundCell";
 import SubtitleMusicPanel from "./SubtitleMusicPanel";
 import VideoSoundPanel, { NarratorPicker } from "../audio/VideoSoundPanel";
+import { loadToneOptions } from "../audio/api";
+import ToneSelector, { NO_TONE, toneBody, type ToneValue } from "../audio/ToneSelector";
 
 const TRANSITION_LABEL: Record<string, string> = {
   NEW_SCENE: "صحنه جدید",
@@ -75,6 +79,17 @@ export default function VideoStudioPanel({
   const [soundChanged, setSoundChanged] = useState(false);
   // Who will read the narration, from the store's voice settings.
   const [voice, setVoice] = useState<StoreVoice | null>(null);
+  // لحن و احساسِ همین صداگذاری ('' = خودکار: لحنِ پیش‌فرضِ فروشگاه یا هویتِ کانال)
+  const [tone, setTone] = useState<ToneValue>(NO_TONE);
+  const [toneOptions, setToneOptions] = useState<ToneOptions | null>(null);
+  const [showTone, setShowTone] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    loadToneOptions().then((o) => alive && setToneOptions(o)).catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   /**
    * تابعِ پایدار (useCallback) «load»: بارگذاری.
@@ -204,6 +219,7 @@ export default function VideoStudioPanel({
     try {
       const { data } = await api.post<{ job_id: number; job: Job }>(
         `/video-scripts/${script.id}/generate/`,
+        toneBody(tone),
       );
       videoRunner.track(data.job_id, data.job);
     } catch (err) {
@@ -222,7 +238,7 @@ export default function VideoStudioPanel({
     try {
       const { data } = await api.post<{ job_id: number; job: Job }>(
         `/video-scripts/${script.id}/voice/`,
-        { ambience, effects },
+        { ambience, effects, ...toneBody(tone) },
       );
       voiceRunner.track(data.job_id, data.job);
       setSoundChanged(false);
@@ -320,6 +336,16 @@ export default function VideoStudioPanel({
               />
               افکت‌ها
             </label>
+            {toneOptions && (
+              <Button size="sm" variant="ghost" onClick={() => setShowTone((v) => !v)} disabled={anyBusy} data-testid="video-tone-toggle" aria-expanded={showTone}>
+                🎭 لحنِ صدا: {toneOptions.tones.find((t) => t.key === tone.tone)?.label ?? "خودکار"}
+              </Button>
+            )}
+          </div>
+        )}
+        {script?.final_video && toneOptions && showTone && (
+          <div className="w-full" data-testid="video-tone">
+            <ToneSelector options={toneOptions} value={tone} onChange={setTone} allowAuto autoLabel="لحنِ پیش‌فرضِ فروشگاه / هویتِ کانال" compact disabled={anyBusy} />
           </div>
         )}
       </div>

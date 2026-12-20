@@ -1,8 +1,10 @@
 """«اصلاحِ یک‌کلیکی»: تبدیل‌های قطعی و قابل‌پیش‌بینیِ متن و لحن که هشدارهای نگهبان پیشنهاد می‌دهند (`fix_text`، `apply_to_item`).
 
 Every fix is a pure, deterministic text transform — no model, no randomness — so the owner sees exactly what will change, the
-same click gives the same result, and it can be tested. Fixes that need judgement (rewriting an off-topic caption) are NOT
-offered as a one-click: the warning then only explains the problem.
+same click gives the same result, and it can be tested. The one fix that needs judgement — rewriting an off-topic draft
+(`refocus_niche`) — is NOT done here: on a plan item it queues the item for the planner's AI polish with the channel identity as a
+hard instruction (`runner.polish_item`), and the guard re-checks the new text; on free text (`fix_text`) it is refused with a
+Persian reason, because nothing is saved there.
 
 `fix_text(text, action, params, ctx)` ⇒ `(new_text, note)`; `apply_to_item(item, action, params, ctx)` writes the result back to a
 plan item's draft/meta, re-runs the guard and returns the new report.
@@ -13,7 +15,10 @@ import re
 
 from . import guard, textutil
 
-ACTIONS = ("remove_words", "trim_emoji", "shorten", "trim_hashtags", "add_hashtags", "add_branded", "append_cta", "soften_exclaims", "set_tone")
+ACTIONS = ("remove_words", "trim_emoji", "shorten", "trim_hashtags", "add_hashtags", "add_branded", "append_cta", "soften_exclaims", "set_tone",
+           "refocus_niche")
+#: پیامِ «بازنویسی در حوزه» برای متنِ آزاد (ابزارِ «یک متن را بسنج»): آنجا چیزی ذخیره نمی‌شود که در صفِ هوش مصنوعی برود
+REFOCUS_TEXT_ONLY = "بازنویسی در حوزهٔ کانال با هوش مصنوعی فقط برای کارهای برنامهٔ بازاریابی است؛ این متن را دستی بازنویسی کنید."
 
 
 class FixError(Exception):
@@ -103,13 +108,33 @@ def fix_text(text: str, action: str, params: dict | None = None, ctx=None) -> tu
             return "!" if keep["n"] <= 1 else "."
 
         return re.sub(r"[!！]", one, out), "علامت‌های تعجب کم شد."
+    if action == "refocus_niche":
+        raise FixError(REFOCUS_TEXT_ONLY)
     raise FixError("اصلاحِ ناشناخته: " + str(action))
+
+
+def _queue_refocus(item, meta: dict, ctx) -> str:
+    """«بازنویسی در حوزهٔ کانال»: کار را برای پولیشِ هوش مصنوعیِ برنامه با هویت به‌عنوانِ دستور در صف می‌گذارد.
+
+    ورودی: item (PlanItem)، meta (کپیِ meta که تغییر می‌کند)، ctx (IdentityContext). خروجی: یادداشتِ فارسی.
+    اثرِ جانبی: `meta["identity_refocus"]`، پاک‌شدنِ شمارندهٔ پولیشِ قبلی (`meta["polish"]`) و `item.ai_wait=True`؛ ذخیره با فراخوان‌کننده.
+    تیکِ پس‌زمینهٔ برنامه (`runner.tick` ⇒ `polish_item`) متن را بازنویسی و نگهبان دوباره می‌سنجد. قالبِ بی‌پولیش یا بی‌متن ⇒ FixError.
+    """
+    from django.utils import timezone
+
+    if item.kind not in guard.REFOCUS_KINDS or not (item.draft or "").strip():
+        raise FixError("این نوع کار متنی برای بازنویسی ندارد؛ آن را دستی اصلاح کنید.")
+    meta["identity_refocus"] = {"at": timezone.now().isoformat(), "version": ctx.version}
+    meta.pop("polish", None)
+    item.ai_wait = True
+    return "برای بازنویسی در حوزهٔ کانال در صفِ هوش مصنوعی گذاشته شد؛ متنِ تازه که آمد دوباره با هویت سنجیده می‌شود."
 
 
 def apply_to_item(item, action: str, params: dict | None, ctx) -> dict:
     """اصلاح را روی کارِ برنامه (`PlanItem`) اعمال و ذخیره می‌کند، نگهبان را دوباره می‌زند ⇒ {item_changed، note، report}.
 
-    `set_tone` فقط `meta["tone"]` را عوض می‌کند (لحنِ صدا)؛ بقیه `draft` را. کارِ تأییدشده/منتشرشده اصلاح نمی‌شود (`FixError`).
+    `set_tone` فقط `meta["tone"]` را عوض می‌کند (لحنِ صدا)؛ `refocus_niche` کار را برای بازنویسیِ هوش مصنوعی در صف می‌گذارد
+    (`_queue_refocus`)؛ بقیه `draft` را. کارِ تأییدشده/منتشرشده اصلاح نمی‌شود (`FixError`).
     """
     params = params or {}
     if item.decision in ("approved", "done"):
@@ -126,6 +151,10 @@ def apply_to_item(item, action: str, params: dict | None, ctx) -> dict:
         note = f"لحنِ صدا به «{tone_mod.TONES[key].label}» عوض شد."
         item.meta = meta
         fields = ["meta", "updated_at"]
+    elif action == "refocus_niche":
+        note = _queue_refocus(item, meta, ctx)
+        item.meta = meta
+        fields = ["ai_wait", "meta", "updated_at"]
     else:
         new, note = fix_text(item.draft or "", action, params, ctx)
         item.draft = new

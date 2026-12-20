@@ -260,6 +260,8 @@ SPA با React 18 + TypeScript + Vite + Tailwind 4، زیرِ `/panel/` (`vite.c
 
 - **لحن**: هشت لحن روی شش محور؛ هر موتور فقط بخشِ بومیِ خودش را اجرا می‌کند و باقی با پردازشِ ffmpeg؛ بدونِ لحنِ انتخاب‌شده خروجی دقیقاً مثلِ پیش است. روی نودِ MOSS فقط `agent.h_moss_tts` پارامترهای نمونه‌برداری و مرجعِ هم‌لحن را می‌گیرد.
 - **هویتِ کانال**: یک پروفایلِ نسخه‌دار برای هر (فروشگاه، کانال)؛ بدونِ نسخهٔ ثبت‌شده همهٔ قلاب‌ها خالی‌اند و هیچ رفتاری عوض نمی‌شود.
+- **انحرافِ موضوع (۱۲/۲۰)**: هشدارِ `topic_off` اصلاحِ یک‌کلیکیِ «بازنویسی در حوزهٔ کانال» دارد: `fixes.apply_to_item` کار را با `meta.identity_refocus` و `ai_wait` در صف می‌گذارد ⇒ تیکِ برنامه `runner.polish_item` را با `extra=_refocus_extra` (بلوکِ هویت + «در حوزه بمان») صدا می‌زند ⇒ متنِ تازه ⇒ `sync_item` دوباره می‌سنجد. واژه‌های هشتگ هم جزوِ متنِ سنجشِ موضوع‌اند.
+- **لحنِ هر صداگذاریِ ویدیو (۱۲/۲۰)**: `POST /video-scripts/<id>/voice/` و `generate/` لحنِ اختیاری می‌گیرند ⇒ `Job.context["tone"]` ⇒ `generate_voice_task` ⇒ `get_tts_provider(tone=…)`؛ انتخابگر در `VideoStudioPanel.tsx`.
 - **اتصال‌ها**: `mktplan.runner._identity_gate` (پیش از «آماده»)، `mktplan.planner.ensure_plan` (لحنِ پیشنهادی)، `services/ai/prompts/product_analysis.brand_context`، `image_studio.build_image_prompt`، `ideabank/generator.build_prompt`، `services/audio/tts._choose_tone`.
 - **اگر خواستید عوض کنید**: لحنِ تازه ⇒ `tone.TONES`؛ نگاشتِ موتور ⇒ `tone.native_for` + همان `Provider` در `tts.py`؛ قاعدهٔ نگهبان ⇒ `channel_identity/guard.py` + `fixes.py`؛ اصلِ الگوریتم ⇒ `algorithm.PRINCIPLES` (با منبع و تاریخ).
 

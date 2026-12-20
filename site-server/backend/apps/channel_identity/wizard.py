@@ -70,14 +70,11 @@ def _from_store(store, data: dict, ev: dict) -> None:
         if avoid:
             ev["never"] = ["«پرهیز»های پروفایلِ برند"]
         tone_text = " ".join([prof.tone or "", prof.brand_voice or "", prof.content_style or ""])
-        if re.search(r"رسمی|جدی|اداری", tone_text):
-            data["voice"]["formality"], data["voice"]["tone"] = "formal", "serious_formal"
-        elif re.search(r"خودمانی|صمیمی|دوستانه", tone_text):
-            data["voice"]["formality"], data["voice"]["tone"] = ("casual" if "خودمانی" in tone_text else "friendly"), "warm_friendly"
-        elif re.search(r"شاد|پرانرژی|جوان", tone_text):
-            data["voice"]["tone"] = "cheerful_energetic"
-        elif re.search(r"آرام|مطمئن|اطمینان", tone_text):
-            data["voice"]["tone"] = "calm_assured"
+        form, key = tone_from_text(tone_text)
+        if form:
+            data["voice"]["formality"] = form
+        if key:
+            data["voice"]["tone"] = key
         if data["voice"]["tone"]:
             ev["voice.tone"] = ["لحن و صدای برندِ ثبت‌شده در پروفایل"]
         try:
@@ -95,6 +92,46 @@ def _from_store(store, data: dict, ev: dict) -> None:
     if hexes:
         data["visual"]["colors"] = hexes[:6]
         ev["visual.colors"] = ["رنگ‌های فروشگاه / پروفایلِ برند"]
+
+
+#: واژه‌های متنِ «لحن/صدای برند» ⇒ (سطحِ زبان یا None، کلیدِ لحن)؛ به همین ترتیب سنجیده می‌شود و اولین مورد برنده است (۱۲/۲۰)
+TONE_WORDS = (
+    (r"رسمی|جدی(?!د)|اداری|سازمانی", "formal", "serious_formal"),
+    (r"خودمانی", "casual", "warm_friendly"),
+    (r"صمیمی|دوستانه|گرم|مهربان", "friendly", "warm_friendly"),
+    (r"هیجان|پرهیجان", None, "excited"),
+    (r"پرشور|تبلیغاتی|فروش\s*ویژه|حراج", None, "promo_hype"),
+    (r"شاد|پرانرژی|جوان|سرزنده|بانشاط", None, "cheerful_energetic"),
+    (r"قصه|داستان|روایت", None, "storyteller"),
+    (r"همدل|دلسوز|غمگین", None, "empathetic_sad"),
+    (r"آرام|مطمئن|اطمینان|ساده|مستقیم|فنی|دقیق|تخصصی|علمی|بی\u200c?سند|بی‌ادعا", None, "calm_assured"),
+)
+
+
+def tone_from_text(text: str) -> tuple[str | None, str]:
+    """متنِ آزادِ «لحنِ برند» (پروفایل) ⇒ (سطحِ زبان یا None، کلیدِ لحن یا '').
+
+    ورودی: متنِ فارسی (مثلاً «ساده، مستقیم و فنی»). خروجی: اولین تطبیق در `TONE_WORDS`؛ بی‌تطبیق ⇒ (None، ''). اثرِ جانبی ندارد.
+    """
+    for pattern, form, key in TONE_WORDS:
+        if re.search(pattern, text or ""):
+            return form, key
+    return None, ""
+
+
+def _tone_from_goal(data: dict, ev: dict) -> None:
+    """اگر هیچ منبعی لحن نداد ولی هدفِ کانال معلوم است، لحنِ مناسبِ هدف (`services.audio.tone.GOAL_TONE`) پیشنهاد می‌شود.
+
+    ورودی/خروجی: data و ev (درجا تغییر می‌کنند). شاهد «حدس» علامت می‌خورد تا کاربر ببیند و تأیید کند.
+    """
+    if data["voice"]["tone"] or not data["goal"]["primary"]:
+        return
+    from services.audio import tone as tone_mod
+
+    key = tone_mod.GOAL_TONE.get(data["goal"]["primary"])
+    if key:
+        data["voice"]["tone"] = key
+        ev["voice.tone"] = ["مناسبِ هدفِ کانال — حدس است؛ لطفاً تأیید کنید"]
 
 
 def _from_persona(store, data: dict, ev: dict) -> None:
@@ -261,6 +298,7 @@ def propose(store) -> dict:
     n_captions = _from_captions(store, data, ev)
     _from_plan(store, data, ev)
     _guess_goal(store, data, ev)
+    _tone_from_goal(data, ev)
     cleaned, errors, notes = schema.clean(data)
     conf = {}
     for path, srcs in ev.items():

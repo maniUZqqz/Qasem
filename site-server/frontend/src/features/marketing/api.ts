@@ -90,6 +90,8 @@ export type PlanItem = {
     warnings: { code: string; axis: string; severity: string; text: string; fix: { action: string; label: string; params: Record<string, unknown> } | null }[];
   } | null;
   identity_ignored: boolean;
+  /** در صفِ «بازنویسی در حوزهٔ کانال» با هوش مصنوعی است (اصلاحِ یک‌کلیکیِ انحرافِ موضوع؛ ۱۲/۲۰). */
+  identity_refocus?: boolean;
 };
 
 /**

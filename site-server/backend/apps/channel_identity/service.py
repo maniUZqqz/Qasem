@@ -134,7 +134,13 @@ def rollback(store, version: int, *, user=None, channel: str = "instagram") -> t
 
 
 def context_for(store, channel: str = "instagram"):
-    """`IdentityContext` برای مولدها یا None اگر فروشگاه هویتِ فعال ندارد (آن‌وقت همهٔ قلاب‌ها بی‌اثرند). هرگز خطا نمی‌دهد."""
+    """`IdentityContext` برای مولدها یا None اگر فروشگاه هویتِ فعال ندارد (آن‌وقت همهٔ قلاب‌ها بی‌اثرند). هرگز خطا نمی‌دهد.
+
+    فروشگاهِ ساختگی (بی‌شناسهٔ عددیِ مثبت، مثلِ `ideabank.demo.stand_in` با pk=0) بی‌پرس‌وجو و بی‌ثبتِ لاگ None می‌گیرد (۱۲/۲۰).
+    """
+    pk = getattr(store, "pk", None)
+    if not isinstance(pk, int) or isinstance(pk, bool) or pk <= 0:
+        return None
     try:
         data = active_data(store, channel)
         if data is None:

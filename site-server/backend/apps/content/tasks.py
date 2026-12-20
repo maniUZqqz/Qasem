@@ -559,8 +559,10 @@ def generate_voice_task(self, job_id, script_id):
 
         # the voice must match the language the narration was written in, and
         # the store must allow the narration text to reach an external voice
+        # لحنِ همین صداگذاری (انتخابِ استودیوی ویدیو، ۱۲/۲۰)؛ نبودش ⇒ لحنِ پروفایل/فروشگاه/هویت (`_choose_tone`)
         tts = get_tts_provider(
             language=script.narration_language or "fa", store=script.store,
+            **({"tone": (job.context or {})["tone"]} if (job.context or {}).get("tone") else {}),
         )
         out_dir = Path(settings.MEDIA_ROOT) / "generated" / "audio" / f"script_{script.id}"
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -997,6 +999,7 @@ def _start_auto_voice(script, video_job) -> dict:
             "effects": bool(context.get("effects", True)),
             "auto": True,
             "after_job": getattr(video_job, "id", None),
+            **({"tone": context["tone"]} if isinstance(context.get("tone"), dict) else {}),
         },
     )
     error = dispatch_job(voice_job, generate_voice_task, voice_job.id, script.id)

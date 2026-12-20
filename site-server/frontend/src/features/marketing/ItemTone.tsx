@@ -129,11 +129,16 @@ export function IdentityWarnings({ item, storeId, onChanged }: { item: PlanItem;
       <Alert tone={tone} title={`هم‌خوانی با هویتِ کانال: ${rep.score}٪ — ${rep.verdict === "drift" ? "منحرف" : "کمی منحرف"}`}>
         {item.identity_ignored ? "انحراف را عمدی اعلام کرده‌اید؛ کار می‌تواند «آماده» شود." : "تا اصلاح یا تأییدِ «عمدی» نشود، این کار «آماده» حساب نمی‌شود."}
       </Alert>
+      {item.identity_refocus && (
+        <Alert tone="info" title="در صفِ بازنویسی در حوزهٔ کانال">
+          هوش مصنوعی متن را با هویتِ کانال بازنویسی می‌کند؛ متنِ تازه که آمد دوباره سنجیده می‌شود.
+        </Alert>
+      )}
       {rep.warnings.map((w) => (
         <div key={w.code} className="it-row">
           <span>{w.text}</span>
           {w.fix && (
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => run(() => fixItem(storeId, item.id, w.fix as GuardFix))} data-testid={`item-fix-${w.fix.action}`}>
+            <Button size="sm" variant="secondary" disabled={busy || (w.fix.action === "refocus_niche" && !!item.identity_refocus)} onClick={() => run(() => fixItem(storeId, item.id, w.fix as GuardFix))} data-testid={`item-fix-${w.fix.action}`}>
               {w.fix.label}
             </Button>
           )}

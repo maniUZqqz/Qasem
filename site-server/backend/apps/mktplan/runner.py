@@ -459,13 +459,14 @@ def polish_item(plan: MarketingPlan, item: PlanItem, f: dict, *, ask=None) -> st
         item.meta = {**(item.meta or {}), "polished_by": (res.get("ai") or {}).get("label", "")}
         item.save(update_fields=["ai_wait", "meta", "updated_at"])
         return "ok" if not item.ai_wait else (res.get("message") or "هوش مصنوعی در دسترس نبود")[:200]
-    if item.kind not in _POLISHABLE or not item.draft or (item.meta or {}).get("adopted"):
+    refocus = bool((item.meta or {}).get("identity_refocus"))      # «بازنویسی در حوزهٔ کانال» (اصلاحِ یک‌کلیکیِ انحرافِ موضوع؛ ۱۲/۲۰)
+    if item.kind not in _POLISHABLE or not item.draft or ((item.meta or {}).get("adopted") and not refocus):
         item.ai_wait = False
         item.save(update_fields=["ai_wait", "updated_at"])
         return "skip"
     if fill_item_slots(item, f):
         item.save(update_fields=["draft", "meta", "updated_at"])
-    out = plan_ai.polish_outcome(plan.store, f, item.draft, kinds.label(item.kind), ask=ask)
+    out = plan_ai.polish_outcome(plan.store, f, item.draft, kinds.label(item.kind), ask=ask, extra=_refocus_extra(plan.store) if refocus else "")
     if out.kind == "skipped":
         return out.reason
     if out.kind == "busy":                                           # گره سرگرم است: شکست نیست، شمارنده نمی‌خورد؛ تیکِ بعد همان درخواستِ در صف را تحویل می‌گیرد
@@ -485,8 +486,27 @@ def polish_item(plan: MarketingPlan, item: PlanItem, f: dict, *, ask=None) -> st
     item.draft, item.ai_wait = new, False
     _clear_polish_state(plan, item)
     item.meta = {**slots_mod.status_after(item.meta, new), "polished": True, "checks": drafts.check(new, f)}
+    if refocus:
+        item.meta.pop("identity_refocus", None)
+        item.meta["identity_refocused"] = _now().isoformat()
     item.save(update_fields=["draft", "ai_wait", "meta", "updated_at"])
     return "ok"
+
+
+def _refocus_extra(store) -> str:
+    """دستورِ اضافهٔ پولیش برای «بازنویسی در حوزهٔ کانال»: بلوکِ هویتِ کانال + جملهٔ صریحِ «در حوزه بمان».
+
+    ورودی: store. خروجی: متنِ انگلیسی (با مقدارهای فارسی) برای انتهای پرامپت؛ بدونِ هویت ⇒ فقط جملهٔ دستور. اثرِ جانبی ندارد.
+    """
+    try:
+        from apps.channel_identity import hooks as identity_hooks
+
+        block = identity_hooks.prompt_block(store, "caption")
+    except Exception:  # noqa: BLE001 — لایهٔ هویت اختیاری است
+        block = ""
+    return (block + "\n\nThis draft drifted away from the channel's niche. Rewrite it so it is clearly about the channel's niche and "
+            "products (keep the facts and any owner placeholders, keep the content kind), follow the caption policy above and never break "
+            "a NEVER rule.")
 
 
 # ----------------------------------------------------------------------------- تیکِ پس‌زمینه
@@ -603,6 +623,7 @@ def item_public(i: PlanItem) -> dict:
         "adopted": bool(meta.get("adopted")), "polished": bool(meta.get("polished")), "companion": meta.get("for") or "",
         "tone": meta.get("tone") or None, "tone_source": meta.get("tone_source") or "", "tone_reason": meta.get("tone_reason") or "",
         "identity": meta.get("identity") or None, "identity_ignored": bool(meta.get("identity_ignored")),
+        "identity_refocus": bool(meta.get("identity_refocus")),
         "refs": [{"type": r.get("type"), "id": r.get("id"), "label": r.get("label", ""), "url": r.get("url", ""), "state": r.get("state", ""),
                   "note": refs.public_note(r.get("note", ""))} for r in (i.refs or [])],          # یادداشتِ قدیمیِ ذخیره‌شده با متنِ انگلیسی هم فارسی نمایش داده می‌شود (۱۲/۱۳)
     }

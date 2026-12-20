@@ -108,4 +108,11 @@ ok(!view.includes("fix-null"), "هشدارِ بدونِ اصلاح دکمه ند
 const clean = renderToStaticMarkup(<ReportView report={{ ...report, verdict: "ok", score: 95, warnings: [] }} />);
 ok(clean.includes("هشداری نیست"), "گزارشِ تمیز");
 
+// «بازنویسی در حوزهٔ کانال» (۱۲/۲۰): روی کارِ برنامه دکمه دارد؛ در ابزارِ متنِ آزاد (`hide`) دکمه نه، راهنما بله
+const refocus = { ...report, warnings: [{ code: "topic_off", axis: "topic" as const, severity: "high" as const, text: "از حوزهٔ کانال بیرون رفته.", fix: { action: "refocus_niche", label: "بازنویسی در حوزهٔ کانال (با هوش مصنوعی)", params: { needs: "item" } } }] };
+const withBtn = text(renderToStaticMarkup(<ReportView report={refocus} onFix={() => undefined} />));
+ok(withBtn.includes("fix-refocus_niche") && withBtn.includes("بازنویسی در حوزهٔ کانال"), "دکمهٔ بازنویسی در حوزه");
+const hidden = text(renderToStaticMarkup(<ReportView report={refocus} onFix={() => undefined} hide={["refocus_niche"]} />));
+ok(!hidden.includes("fix-refocus_niche") && hidden.includes("refocus-hint"), "ابزارِ متنِ آزاد: بی‌دکمه، با راهنما");
+
 console.log(`tone-identity-ui: همهٔ ${checks} بررسی درست`);

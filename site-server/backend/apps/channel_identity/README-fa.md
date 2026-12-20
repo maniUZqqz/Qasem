@@ -57,6 +57,14 @@
 - **یک اصلِ تازه در پنلِ الگوریتم** ⇒ `algorithm.PRINCIPLES` (با منبع و تاریخ!) + شاخهٔ `_check`.
 - **یک مولدِ تازه که هویت را بخواند** ⇒ `hooks.prompt_block(store, kind)` را در ساختِ پرامپتش صدا بزنید (مثال: `services/ai/prompts/product_analysis.brand_context`).
 
+## اصلاحِ ۱۲/۲۰ (voicech-fix)
+
+- `guard._topic`: واژه‌های هشتگ هم شمرده می‌شوند؛ متنِ بی‌واژهٔ حوزه: ≥۸ واژه ⇒ ۳۵، کوتاه‌تر ⇒ ۴۵؛ `topic_off` برای `REFOCUS_KINDS` اصلاحِ `refocus_niche` دارد.
+- `fixes.refocus_niche`: روی کارِ برنامه `_queue_refocus` (صفِ پولیش با هویت؛ `runner._refocus_extra`)، روی متنِ آزاد `FixError` با پیامِ فارسی.
+- `service.context_for`: فروشگاهِ ساختگی (pk نامعتبر/۰، مثلِ `ideabank.demo`) ⇒ None بی‌لاگ.
+- `wizard.tone_from_text` / `TONE_WORDS` و `_tone_from_goal`: پیشنهادِ لحن از متنِ پروفایل یا هدفِ کانال.
+- آزمون‌ها: `tests_fix1220.py`.
+
 ## قراردادِ کد
 
 - بالای هر فایل یک docstringِ فارسی می‌گوید فایل چه می‌کند؛ هر تابع/کلاس هم docstring دارد (ورودی، خروجی، اثرِ جانبی).

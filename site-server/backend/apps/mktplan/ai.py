@@ -124,17 +124,18 @@ def prompt_hash(store, f: dict, draft: str, kind: str) -> str:
     return hashlib.sha1(f"{getattr(store, 'pk', 0)}|{kind}|{draft}".encode("utf-8")).hexdigest()[:16]
 
 
-def polish_outcome(store, f: dict, draft: str, kind: str, *, ask=None) -> Outcome:
+def polish_outcome(store, f: dict, draft: str, kind: str, *, ask=None, extra: str = "") -> Outcome:
     """پولیشِ یک پیش‌نویس ⇒ ``Outcome`` (ok | unchanged | busy | failed | skipped). هیچ‌وقت استثنا نمی‌دهد.
 
     ``unchanged``: هوش مصنوعی همان قالب را برگرداند (پس ``ai_wait`` پاک نمی‌شود). ``busy``: گره سرگرم است یا درخواستِ پیشین هنوز در صف است
     (شکست نیست؛ بی‌افزودنِ شمارندهٔ خطا بعداً دوباره می‌آید). جای‌گیرِ «[…]»ی که واقعیتِ فروشگاه جوابش را دارد می‌تواند پر شود؛ جای‌گیرِ مالک نمی‌تواند حذف شود.
+    `extra`: دستورِ اضافه که به انتهای پرامپت می‌چسبد (مثلاً هویتِ کانال برای «بازنویسی در حوزهٔ کانال»؛ ۱۲/۲۰). خالی ⇒ مثلِ پیش.
     """
     from django.conf import settings
 
     if getattr(settings, "IS_TEST", False) and ask is None:
         return Outcome(None, "زیرِ آزمون هوشِ مصنوعیِ واقعی صدا زده نمی‌شود.", "skipped")
-    prompt = _prompt(f, draft, kind)
+    prompt = _prompt(f, draft, kind) + (str(extra) if extra else "")
     try:
         parsed = (ask or (lambda s, p: idea_ai.run_bounded(("mktplan", getattr(s, "pk", 0)), lambda: _ask(s, p), timeout=_WAIT_S)))(store, prompt)
     except idea_ai.AIUnavailable as exc:

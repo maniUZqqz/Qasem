@@ -314,6 +314,26 @@ class ImageStudioView(APIView):
         )
 
 
+def _narration_tone(data):
+    """لحنِ همین صداگذاری از بدنهٔ درخواست (`tone` + `tone_intensity`/`tone_rate`/`tone_pitch`) ⇒ (dict یا None، پاسخِ خطا یا None).
+
+    ورودی: request.data. خروجی: (ToneSpec.as_dict() وقتی لحنی انتخاب شده، None)؛ بی‌لحن ⇒ (None، None) یعنی پیش‌فرضِ فروشگاه/هویت؛
+    لحن یا عددِ نامعتبر ⇒ (None، Response ۴۰۰ با پیامِ فارسی). اثرِ جانبی ندارد (۱۲/۲۰).
+    """
+    from services.audio import tone as tone_mod
+
+    from .views_audio import _tone_from
+
+    raw = _tone_from(data)
+    if raw is None:
+        return None, None
+    try:
+        spec = tone_mod.ToneSpec.from_dict(raw)
+    except tone_mod.ToneError as exc:
+        return None, Response({"error": {"code": "bad_tone", "message": str(exc)}}, status=status.HTTP_400_BAD_REQUEST)
+    return (spec.as_dict() if spec.tone else None), None
+
+
 class VoiceGenerateView(APIView):
     """POST /api/v1/video-scripts/{id}/voice/ — TTS + timing-aware mix."""
 
@@ -349,6 +369,9 @@ class VoiceGenerateView(APIView):
                 return value.strip().lower() not in {"0", "false", "no", "off"}
             return bool(value)
 
+        tone, tone_error = _narration_tone(request.data)
+        if tone_error is not None:
+            return tone_error
         job = Job.objects.create(
             store=script.store,
             type=Job.Type.VOICE_GENERATION,
@@ -358,6 +381,7 @@ class VoiceGenerateView(APIView):
                 "script_id": script.id,
                 "ambience": flag("ambience"),
                 "effects": flag("effects"),
+                **({"tone": tone} if tone else {}),
             },
         )
         error = dispatch_job(job, generate_voice_task, job.id, script.id)
@@ -410,11 +434,14 @@ class VideoGenerateView(APIView):
         denied = guards.check(script.store, guards.VIDEO_SECONDS, int(seconds))
         if denied is not None:
             return denied
+        tone, tone_error = _narration_tone(request.data)      # لحنِ صداگذاریِ خودکارِ پس از ساخت (۱۲/۲۰)
+        if tone_error is not None:
+            return tone_error
 
         job = Job.objects.create(
             store=script.store,
             type=Job.Type.VIDEO_GENERATION,
-            context={"script_id": script.id, "product_id": script.product_id},
+            context={"script_id": script.id, "product_id": script.product_id, **({"tone": tone} if tone else {})},
         )
         error = dispatch_job(job, generate_video_task, job.id, script.id)
         if error is not None:

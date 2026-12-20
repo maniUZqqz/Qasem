@@ -133,8 +133,11 @@ function Bar({ label, value }: { label: string; value: number }) {
   );
 }
 
-/** نمایشِ یک گزارشِ نگهبان با هشدارها و دکمهٔ اصلاحِ یک‌کلیکی. */
-export function ReportView({ report, onFix, busy }: { report: GuardReport; onFix?: (fix: GuardFix) => void; busy?: boolean }) {
+/**
+ * نمایشِ یک گزارشِ نگهبان با هشدارها و دکمهٔ اصلاحِ یک‌کلیکی.
+ * `hide`: اصلاح‌هایی که این‌جا دکمه نمی‌گیرند (مثلاً «بازنویسی در حوزه» در ابزارِ متنِ آزاد که فقط روی کارهای برنامه کار می‌کند؛ ۱۲/۲۰).
+ */
+export function ReportView({ report, onFix, busy, hide = [] }: { report: GuardReport; onFix?: (fix: GuardFix) => void; busy?: boolean; hide?: string[] }) {
   return (
     <div className="space-y-2" data-testid="guard-report">
       <div className="ci-score-row">
@@ -151,10 +154,15 @@ export function ReportView({ report, onFix, busy }: { report: GuardReport; onFix
       {report.warnings.length === 0 && <Alert tone="ok">با هویتِ کانال می‌خواند؛ هشداری نیست.</Alert>}
       {report.warnings.map((w) => (
         <Alert key={w.code} tone={w.severity === "high" ? "bad" : w.severity === "mid" ? "warn" : "info"} title={`${AXIS_FA[w.axis]}: ${w.text}`}>
-          {w.fix && onFix && (
+          {w.fix && onFix && !hide.includes(w.fix.action) && (
             <Button size="sm" variant="secondary" disabled={busy} onClick={() => onFix(w.fix as GuardFix)} data-testid={`fix-${w.fix.action}`}>
               {w.fix.label}
             </Button>
+          )}
+          {w.fix && hide.includes(w.fix.action) && w.fix.action === "refocus_niche" && (
+            <span className="text-sm" style={{ color: "var(--text-2)" }} data-testid="refocus-hint">
+              متن را در حوزهٔ کانال بازنویسی کنید؛ برای کارهای برنامهٔ بازاریابی دکمهٔ «بازنویسی در حوزهٔ کانال» با هوش مصنوعی هست.
+            </span>
           )}
         </Alert>
       ))}
@@ -287,7 +295,7 @@ export function ConsistencyPanel({ storeId, hasIdentity }: { storeId: string; ha
             {busy ? "در حال سنجش…" : "بسنج"}
           </Button>
         </div>
-        {report && <ReportView report={report} onFix={applyFix} busy={busy} />}
+        {report && <ReportView report={report} onFix={applyFix} busy={busy} hide={["refocus_niche"]} />}
       </Card>
     </div>
   );

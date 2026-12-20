@@ -27,6 +27,9 @@ WEIGHTS = {"topic": 0.45, "style": 0.30, "tone": 0.25}
 OK_AT, WARN_AT = 80, 62
 #: قالب‌هایی که کپشن/متنِ شبکهٔ اجتماعی دارند (قاعده‌های هشتگ/شکلک/طول فقط برای آن‌هاست)
 CAPTION_KINDS = {"post", "carousel", "story", "reel", "line_post", "line_reel", "caption", "profile", "line_poster"}
+#: قالب‌هایی که «بازنویسی در حوزهٔ کانال» (اصلاحِ یک‌کلیکیِ انحرافِ موضوع) برایشان هست: همان قالب‌هایی که پولیشِ هوش مصنوعیِ برنامه
+#: بازنویسی‌شان می‌کند (`apps.mktplan.runner._POLISHABLE`) به‌اضافهٔ کپشن
+REFOCUS_KINDS = {"post", "carousel", "story", "reel", "profile", "email", "sms", "dm", "line_post", "caption"}
 #: قالب‌هایی که صدا دارند (لحن برایشان معنا دارد)
 VOICE_KINDS = {"voiceover", "reel", "line_reel", "story", "motion", "video_edit", "up3d"}
 
@@ -61,7 +64,11 @@ def _warn(code: str, axis: str, severity: str, text: str, fix: dict | None = Non
 
 
 def _hex_rgb(value: str):
-    """«#RRGGBB» ⇒ (r, g, b)."""
+    """رنگِ هگز را به سه‌تاییِ عددی تبدیل می‌کند.
+
+    ورودی: رشتهٔ «#RRGGBB» (با یا بی #). خروجی: (r, g, b) هر کدام ۰..۲۵۵. رشتهٔ بد ⇒ ValueError/IndexError
+    (فراخوان‌کننده آن رنگ را نادیده می‌گیرد). اثرِ جانبی ندارد.
+    """
     v = value.lstrip("#")
     return int(v[0:2], 16), int(v[2:4], 16), int(v[4:6], 16)
 
@@ -81,10 +88,15 @@ def tone_distance(a: str, b: str) -> float:
 # ---------------------------------------------------------------------------------------------- topic
 
 
-def _topic(ctx, s: Subject, body: str) -> tuple[float, list[dict], dict]:
-    """امتیازِ موضوع ⇒ (۰..۱۰۰، هشدارها، جزئیات: واژه‌های هم‌خوان، ستون)."""
+def _topic(ctx, s: Subject, body: str, tags: list[str] | None = None) -> tuple[float, list[dict], dict]:
+    """امتیازِ موضوع ⇒ (۰..۱۰۰، هشدارها، جزئیات: واژه‌های هم‌خوان، ستون).
+
+    واژه‌های هشتگ‌ها (`tags`، «_» ⇒ فاصله) هم جزوِ متن شمرده می‌شوند: هشتگِ بی‌ربط متنِ کوتاه را از «کم‌داده» بیرون می‌آورد و هشتگِ
+    هم‌حوزه به هم‌خوانی کمک می‌کند (۱۲/۲۰). متنِ بی‌هیچ واژهٔ حوزه: ≥۸ واژه ⇒ ۳۵، کوتاه‌تر ⇒ ۴۵ (پیش‌تر ۶۰ بود و متنِ کوتاهِ بی‌ربط
+    با شکلک/هشتگِ زیاد از نگهبان رد می‌شد). هشدارِ topic_off برای قالب‌های `REFOCUS_KINDS` اصلاحِ یک‌کلیکیِ «بازنویسی در حوزهٔ کانال» دارد.
+    """
     warns: list[dict] = []
-    toks = textutil.tokens(body)
+    toks = textutil.tokens(body) + [t for tag in (tags or []) for t in textutil.tokens(str(tag).replace("_", " "))]
     vocab = ctx.vocab() | set(s.extra_vocab)
     detail = {"matched": [], "pillar": ""}
     score = 100.0
@@ -95,9 +107,11 @@ def _topic(ctx, s: Subject, body: str) -> tuple[float, list[dict], dict]:
         hits = textutil.overlap(toks, vocab)
         detail["matched"] = hits[:8]
         if len(hits) == 0:
-            score = 35.0 if len(toks) >= 8 else 60.0
-            warns.append(_warn("topic_off", "topic", "high" if len(toks) >= 8 else "mid",
-                               "این متن هیچ واژه‌ای از حوزهٔ کانال ندارد؛ به نظر می‌رسد از موضوعِ کانال بیرون رفته است.", None))
+            score = 35.0 if len(toks) >= 8 else 45.0
+            fix = ({"action": "refocus_niche", "label": "بازنویسی در حوزهٔ کانال (با هوش مصنوعی)", "params": {"needs": "item"}}
+                   if s.kind in REFOCUS_KINDS else None)
+            warns.append(_warn("topic_off", "topic", "high" if len(toks) >= 6 else "mid",
+                               "این متن هیچ واژه‌ای از حوزهٔ کانال ندارد؛ به نظر می‌رسد از موضوعِ کانال بیرون رفته است.", fix))
         elif len(hits) == 1:
             score = 78.0
     bad = [t for t in toks if textutil.matches(t, ctx.excluded())] if ctx.excluded() else []
@@ -228,7 +242,7 @@ def check(ctx, s: Subject) -> dict:
     text = str(s.text or "")
     tags = list(s.hashtags) if s.hashtags is not None else textutil.hashtags_in(text)
     body = textutil.body_without_hashtags(text)
-    topic, w1, detail = _topic(ctx, s, body)
+    topic, w1, detail = _topic(ctx, s, body, tags)
     style, w2 = _style(ctx, s, body, tags)
     tone, w3 = _tone(ctx, s, body)
     warnings = sorted(w1 + w2 + w3, key=lambda w: {"high": 0, "mid": 1, "low": 2}[w["severity"]])

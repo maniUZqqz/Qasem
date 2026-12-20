@@ -291,6 +291,7 @@ SPA با React 18 + TypeScript + Vite + Tailwind 4، زیرِ `/panel/` (`vite.c
 | `looks` | کتابخانهٔ «سبک تصویر» (۱۱۶ سبک + ۲۴ تم) |
 | `mascot` / `brandchar` | ماسکوتِ آدمک‌چوبی / شخصیتِ برند (گفتار + دیداری) |
 | `multiangle` | چندزاویه (زاویهٔ مجازی، حرکتِ دوربینِ ۲٫۵بعدی) |
+| `product3d` | مدل سه‌بعدی از عکس محصول (Blender + TripoSR روی سرورِ پردازش؛ GLB/USDZ/FBX/OBJ/Blend، QC، نمایشگرِ عمومی، بلوکِ «مدل سه‌بعدی» در سایت‌ساز، اندازهٔ واقعی از مشخصاتِ محصول) — [`docs/product3d/README-fa.md`](product3d/README-fa.md)؛ آزمونِ سرتاسریِ واقعی روی سرورِ پردازش: `tools/p3d_node_e2e/` |
 | `shoot` | فیلم‌برداریِ هدایت‌شده با گوشی + تدوینِ خودکار |
 | `regen` | بازسازیِ یک تکه از وسطِ ویدیو |
 | `up3d` | ویدیوی سه‌بعدی (پنل + پروتکلِ کارگرِ رندر) |
@@ -330,6 +331,7 @@ SPA با React 18 + TypeScript + Vite + Tailwind 4، زیرِ `/panel/` (`vite.c
 - `apps.looks.tasks.step` — هر ۳۰۰ ثانیه (تصویرِ نمونهٔ سبک‌ها).
 - `apps.thumbs.tasks.selftest_when_online` — هر ۳۰۰ ثانیه.
 - `apps.multiangle.tasks.*` — هر ۱۲۰ ثانیه (آماده‌سازیِ گرهِ چندزاویه‌دار).
+- `apps.product3d.tasks.sweep` — هر ۱۸۰ ثانیه (آوردنِ نتیجهٔ ساخت‌های تمام‌شده، پاک‌کردنِ دریافت‌های منقضی).
 (فهرستِ کامل: `config/settings.py` ⇒ `CELERY_BEAT_SCHEDULE`.)
 
 ### ۵. اگر خواستید X را عوض کنید ⇐ کجا

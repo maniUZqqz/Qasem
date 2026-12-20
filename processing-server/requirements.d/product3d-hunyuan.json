@@ -1,0 +1,106 @@
+{
+  "feature": "product3d-hunyuan",
+  "title_fa": "مدل جایگزینِ سه‌بعدی از عکس (Hunyuan3D-2 mini؛ اختیاری)",
+  "order": 71,
+  "needs_gpu": true,
+  "platform": [
+    "win"
+  ],
+  "requires": [
+    "product3d"
+  ],
+  "kinds": [],
+  "respect_window": true,
+  "note": "The alternative engine of «مدل سه‌بعدی از عکس محصول»: Hunyuan3D-2 mini (shape generator, 0.6B, fp16 about 4 GB). LICENCE: Tencent Hunyuan 3D 2.0 Community License - free for commercial use worldwide EXCEPT the European Union, the United Kingdom and South Korea (the licence does not apply there and outputs must not be used there), and a licence from Tencent is needed above 1 million monthly active users. Because NM is a product for everyone this engine is never the default and the panel asks the store to confirm the territory before it is used. Code pinned to a commit; the two optional heavy imports of the code base (pymeshlab, torch_cluster) are made lazy by product3d/setup_patch.py - the shape pipeline does not need them. It shares the environment venvs/product3d with TripoSR.",
+  "items": [
+    {
+      "id": "hunyuan-code",
+      "type": "archive",
+      "size": 80303566,
+      "sha256": "1be140879646034a98941e494072ce0ab26918fdc2fb59210443d56d41bc5622",
+      "title": "Hunyuan3D-2 code at a pinned commit (Tencent community licence)",
+      "dest": "vendor/hunyuan3d",
+      "strip": 1,
+      "check_file": "vendor/hunyuan3d/hy3dgen/shapegen/pipelines.py",
+      "big": false,
+      "sources": [
+        {
+          "site": "product3d-hunyuan-code.zip"
+        },
+        {
+          "url": "https://codeload.github.com/Tencent-Hunyuan/Hunyuan3D-2/zip/f8db63096c8282cb27354314d896feba5ba6ff8a"
+        }
+      ]
+    },
+    {
+      "id": "hunyuan-model",
+      "type": "files",
+      "title": "Hunyuan3D-2 mini weights (fp16, model+vae+conditioner in one file, 3.8 GB)",
+      "dest": "models/product3d/hunyuan/tencent/Hunyuan3D-2mini",
+      "big": true,
+      "files": [
+        {
+          "path": "hunyuan3d-dit-v2-mini/config.yaml",
+          "size": 1628,
+          "sources": [
+            {
+              "hf": "tencent/Hunyuan3D-2mini/resolve/main/hunyuan3d-dit-v2-mini/config.yaml"
+            }
+          ]
+        },
+        {
+          "path": "hunyuan3d-dit-v2-mini/model.fp16.safetensors",
+          "size": 3819958234,
+          "sha256": "3cc66f3bea33e4062b7dbc875ffe1d70c4888914aec3e91b60f94e9bd01b522b",
+          "sources": [
+            {
+              "hf": "tencent/Hunyuan3D-2mini/resolve/main/hunyuan3d-dit-v2-mini/model.fp16.safetensors"
+            }
+          ]
+        },
+        {
+          "path": "LICENSE",
+          "size": 17828,
+          "sources": [
+            {
+              "hf": "tencent/Hunyuan3D-2mini/resolve/main/LICENSE"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hunyuan-patch",
+      "type": "cmd",
+      "title": "patch the Hunyuan code (lazy optional imports)",
+      "check": [
+        "{VENVPY:product3d}",
+        "{HERE}/product3d/setup_patch.py",
+        "{DATA}",
+        "--check",
+        "--hunyuan"
+      ],
+      "install": [
+        "{VENVPY:product3d}",
+        "{HERE}/product3d/setup_patch.py",
+        "{DATA}",
+        "--hunyuan"
+      ],
+      "check_timeout_s": 60,
+      "timeout_s": 120
+    },
+    {
+      "id": "hunyuan-verify",
+      "type": "cmd",
+      "title": "the Hunyuan shape pipeline imports",
+      "check": [
+        "{VENVPY:product3d}",
+        "{HERE}/product3d/p3d_selftest.py",
+        "--env",
+        "{DATA}",
+        "--hunyuan"
+      ],
+      "check_timeout_s": 300
+    }
+  ]
+}

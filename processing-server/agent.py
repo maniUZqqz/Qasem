@@ -149,7 +149,7 @@ import uuid
 import zipfile
 from datetime import datetime, timezone
 
-VERSION = "2.41"
+VERSION = "2.42"
 START_TIME = time.time()                                          # this process started now (the panel checks the agent really restarted)
 HERE = os.path.dirname(os.path.abspath(__file__))                 # the code (replaced by every update)
 if HERE not in sys.path:
@@ -5072,6 +5072,14 @@ try:  # multi-angle video (multiangle_jobs.py): handlers, heartbeat keys and the
     multiangle_jobs.register(sys.modules[__name__], HANDLERS)
 except Exception as _e:  # noqa: BLE001
     print("multiangle module not loaded: %s" % _e)
+
+
+try:  # product photo -> 3D model (product3d_jobs.py): handlers (build / fetch / drop / selftest), heartbeat keys and the automatic install; optional, never fatal
+    import product3d_jobs
+
+    product3d_jobs.register(sys.modules[__name__], HANDLERS)
+except Exception as _e:  # noqa: BLE001
+    print("product3d module not loaded: %s" % _e)
 
 
 # the Persian pronunciation check: `voice.pron_eval` / `voice.pron_asr` (pron_jobs.py + requirements.d/pron.json); optional, never fatal

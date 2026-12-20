@@ -558,7 +558,16 @@ def _files_check(ctx, item):
     """بررسیِ «files»
 
     ورودی: ctx, item؛ خروجی: tuple(2).
+    `done_check` (اختیاری؛ دستوری مثلِ check ِ آیتمِ cmd): اگر بگذرد آیتم آماده است حتی وقتی فایل‌ها دیگر نیستند — برای فایل‌هایی که فقط برای
+    نصب لازم‌اند و پس از نصب پاک می‌شوند تا دیسک پر نشود (مثلاً چرخِ ۲٫۴ گیگابایتیِ torch پس از pip install)؛ بی‌آن پاک‌کردن یعنی دانلودِ دوباره.
     """
+    if item.get("done_check"):
+        try:
+            rc, _tail = ctx.run(_expand(ctx, item["done_check"]), timeout=int(item.get("check_timeout_s") or 300))
+        except Exception:  # noqa: BLE001 - سنجشِ ناموفق یعنی «هنوز نه»؛ می‌رویم سراغِ خودِ فایل‌ها
+            rc = 1
+        if rc == 0:
+            return True, "%s (installed; the downloaded files are no longer needed)" % item["dest"]
     base = ctx.path(*item["dest"].split("/"))
     for f in item["files"]:
         p = os.path.join(base, *f["path"].split("/"))

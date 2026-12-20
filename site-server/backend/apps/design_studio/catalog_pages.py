@@ -451,7 +451,7 @@ def grid(spec: dict, c: Ctx) -> dict:
 # ───────────────────────────── محصولِ ویژه
 
 def hero(spec: dict, c: Ctx) -> dict:
-    """صفحهٔ کاتالوگِ «هیرو»: یک محصولِ بزرگ با عنوان و پاورقی.
+    """صفحهٔ کاتالوگِ «هیرو»: یک محصولِ بزرگ با عنوان و پاورقی؛ اگر محصول مدلِ سه‌بعدیِ عمومی دارد (``model3d_url``) یک QR ِ «سه‌بعدی و AR» روی عکس.
 
     ورودی: spec, c؛ خروجی: dict.
     فراخوانی می‌کند: _pids, _footer.
@@ -470,6 +470,14 @@ def hero(spec: dict, c: Ctx) -> dict:
     else:
         els.append(scene.rect(pid + "-img", -c.bleed, -c.bleed, W + 2 * c.bleed, ih + c.bleed, gradient(135, (0, pal["secondary"], 1), (1, pal["primary"], 1))))
     els.append(scene.rect("shade", -c.bleed, ih * 0.42, W + 2 * c.bleed, ih * 0.58, gradient(90, (0, "#000000", 0.0), (1, "#000000", 0.72)), role="decor"))
+    if p.get("model3d_url"):                         # مدلِ سه‌بعدیِ عمومی (product3d): QR به نمایشگرِ چرخان و AR، گوشهٔ بالا-چپِ عکس
+        qs = 24 * u
+        qels = qr.elements(pid + "-qr3d", p["model3d_url"], m + 2.5 * u, m + 2.5 * u, qs, color="#111111", bg="#ffffff", pad=2.5 * u)
+        if qels:
+            els += qels
+            els.append(scene.rect(pid + "-qr3d-tag", m, m + qs + 6 * u, qs + 5 * u, 7 * u, "#ffffff", radius=3.5 * u, role="qr"))
+            els.append(scene.text(pid + "-qr3d-label", m, m + qs + 6 * u, qs + 5 * u, 7 * u, "سه‌بعدی و AR", font=c.bf, weight=600, size=3.2 * u, color="#111111",
+                                  align="center", valign="middle", max_lines=1, shrink=0.3, link={"url": p["model3d_url"]}))
     if p.get("category"):
         els.append(scene.text("kicker", m, ih - 31 * u, c.cw, 5 * u, p["category"], font=c.bf, weight=600, size=3.6 * u, color=pal["accent"], max_lines=1, align="right"))
     els.append(scene.text(pid + "-name", m, ih - 25 * u, c.cw, 22 * u, spec.get("title") or p["name"], font=c.hf, weight=800, size=10 * u, color="#ffffff", lh=1.25,

@@ -176,10 +176,19 @@ export default function ProductLayout() {
 
           {/* a product added by mistake stays in the catalog forever otherwise —
               and the sales agent keeps offering it to customers */}
-          <Button variant="secondary" disabled={busy} onClick={() => void removeProduct()}>
-            <Icon name="trash" size={15} />
-            حذف محصول
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {/* مدل سه‌بعدی از عکس: لینک به صفحهٔ «مدل سه‌بعدی از عکس محصول» با همین محصول */}
+            {pageEnabled("product3d") && !product.is_digital && (
+              <Link to={`/stores/${product.store}/product3d?product=${product.id}`} className="u-btn u-btn-secondary" data-testid="product-3d-link">
+                <Icon name="box" size={15} />
+                مدل سه‌بعدی
+              </Link>
+            )}
+            <Button variant="secondary" disabled={busy} onClick={() => void removeProduct()}>
+              <Icon name="trash" size={15} />
+              حذف محصول
+            </Button>
+          </div>
         </div>
       </div>
 

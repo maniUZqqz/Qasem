@@ -1,0 +1,398 @@
+"""آزمون‌های «لولهٔ سرورِ پردازش» برای مدل سه‌بعدی از عکس: ریاضیِ مش و سیلوئت، آماده‌سازیِ عکس، حکمِ کیفیت، و — اگر Blender در دسترس باشد — اجرای واقعیِ
+مرحله‌های Blender (پاک‌سازی، مقیاس، LOD، پخت، خروجی‌ها)، «اعتبارسنجی با ورودِ دوباره» و رندر/ویدیو روی یک بطریِ ساختگی.
+
+کدِ لوله در `processing/product3d/` است (بیرون از جنگو)؛ این آزمون‌ها آن را با مسیر وارد می‌کنند. هیچ مدلِ هوش مصنوعی و کارتِ گرافیک لازم نیست
+(موتورِ «synthetic» مشِ بطری می‌دهد). آزمون‌های Blender وقتی Blender نیست رد می‌شوند (skip) و پیامش می‌گوید چرا.
+"""
+# ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
+# کلاس‌های آزمون: MeshMathTests، PrepTests، QcTests، BlenderStageTests، EndToEndTests
+# وابسته به: processing/product3d (p3d_mesh، p3d_prep، p3d_qc، p3d_synth، p3d_blender، p3d_pipeline)
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+import numpy as np
+from django.conf import settings
+from django.test import SimpleTestCase
+
+P3D = Path(settings.BASE_DIR).parent / "processing" / "product3d"
+if str(P3D) not in sys.path:
+    sys.path.insert(0, str(P3D))
+
+import p3d_mesh as M  # noqa: E402
+import p3d_prep  # noqa: E402
+import p3d_qc  # noqa: E402
+import p3d_synth  # noqa: E402
+
+
+def find_blender() -> str:
+    """مسیرِ Blender (NM_BLENDER، یا نسخهٔ همراهِ سایت در up3d-engine/vendor)؛ نبود ⇒ ''. خروجی: str."""
+    cand = [os.environ.get("NM_BLENDER", ""), str(Path(settings.BASE_DIR).parent / "up3d-engine" / "vendor" / "blender" / "blender"),
+            str(Path(settings.BASE_DIR).parent / "up3d-engine" / "vendor" / "blender" / "blender.exe")]
+    return next((c for c in cand if c and os.path.isfile(c)), "")
+
+
+BLENDER = find_blender()
+
+
+def blender(stage: str, job_path: str, timeout=900) -> dict:
+    """یک مرحلهٔ p3d_blender.py را اجرا و P3D_RESULT را برمی‌گرداند (در خطا AssertionError با خروجی). ورودی: مرحله، مسیرِ job.json. خروجی: dict."""
+    p = subprocess.run([BLENDER, "-t", "2", "-b", "--factory-startup", "-P", str(P3D / "p3d_blender.py"), "--", stage, job_path], capture_output=True, timeout=timeout,
+                       stdin=subprocess.DEVNULL)
+    out = p.stdout.decode("utf-8", "replace")
+    for line in out.splitlines():
+        if line.startswith("P3D_RESULT "):
+            return json.loads(line[11:])
+        if line.startswith("P3D_ERROR "):
+            raise AssertionError("blender %s failed: %s" % (stage, line[:600]))
+    raise AssertionError("blender %s gave no result (exit %s): %s" % (stage, p.returncode, out[-600:]))
+
+
+class MeshMathTests(SimpleTestCase):
+    """ریاضیِ مش و سیلوئت (numpy)."""
+
+    def test_ply_roundtrip_with_colors(self):
+        """PLY دودویی: رأس، وجه و رنگ بی‌تغییر برمی‌گردند."""
+        v, f, c = p3d_synth.make_bottle(noise=0.0, floater=False, hole=False)
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "a.ply")
+            M.write_ply(p, v, f, c)
+            r = M.read_ply(p)
+        self.assertTrue(np.allclose(r["verts"], v, atol=1e-6))
+        self.assertTrue((r["faces"] == f).all())
+        self.assertTrue((r["colors"] == c).all())
+
+    def test_topology_closed_vs_open(self):
+        """بطریِ بسته: بدونِ لبهٔ باز و یک تکه؛ بطریِ سوراخ‌دار: لبهٔ باز؛ تکهٔ شناور: دو تکه."""
+        v, f, _c = p3d_synth.make_bottle(noise=0.0, floater=False, hole=False)
+        t = M.topology_stats(f)
+        self.assertEqual((t["boundary"], t["nonmanifold"], t["parts"]), (0, 0, 1))
+        self.assertEqual(t["watertight_ratio"], 1.0)
+        v2, f2, _ = p3d_synth.make_bottle(noise=0.0, floater=True, hole=True)
+        t2 = M.topology_stats(f2)
+        self.assertGreater(t2["boundary"], 0)
+        self.assertEqual(t2["parts"], 2)
+
+    def test_component_labels_split_islands(self):
+        """برچسبِ تکه‌ها: رأس‌های بطری و کرهٔ شناور برچسبِ جدا دارند."""
+        v, f, _ = p3d_synth.make_bottle(noise=0.0, floater=True, hole=False)
+        lab = M.component_labels(f, len(v))
+        self.assertEqual(len(set(lab[f.ravel()].tolist())), 2)
+
+    def test_orientation_search_recovers_the_upright_pose(self):
+        """استوانهٔ خوابیده + عکسِ استوانهٔ ایستاده ⇒ چرخشی که محورِ بلند را به Z می‌برد."""
+        rng = np.random.RandomState(4)
+        th = rng.rand(30000) * 2 * np.pi
+        z = rng.rand(30000) * 2 - 1
+        v = np.c_[0.5 * np.cos(th), 0.5 * np.sin(th), z]                # نقطه‌های سطحِ یک استوانهٔ ایستادهٔ ۱×۲
+        pts = v[:, [2, 0, 1]]                                           # محورِ استوانه را روی X می‌خوابانیم
+        pm = np.zeros((400, 300), bool)
+        pm[50:350, 100:200] = True                                      # عکس: مستطیلِ ایستاده ۱:۳ (هم‌شکلِ استوانهٔ ۱:۲ نیست ولی ایستاده است)
+        R, s, _all = M.best_orientation(pts, pm)
+        q = pts @ R.T
+        ext = q.max(axis=0) - q.min(axis=0)
+        self.assertGreater(ext[2], ext[0])
+        self.assertGreater(s, 0.6)
+
+    def test_yaw_and_projection_uv(self):
+        """yaw ِ مدل با سیلوئتِ خودش صفر است؛ UV ِ تصویر درون [۰،۱] و جهتِ v درست (بالا = v بزرگ)."""
+        v, f, _ = p3d_synth.make_bottle(noise=0.0, floater=False, hole=False)
+        pts = M.sample_surface(v, f, 60000)
+        mask = M.front_mask(pts, 256)
+        yaw, s = M.best_yaw(pts, mask, step=30)
+        self.assertEqual(yaw, 0.0)
+        self.assertGreater(s, 0.95)
+        prm = M.projection_params(pts, mask, 0.0)
+        uv = M.project_uv(v.astype(np.float64), prm)
+        self.assertGreater(uv[:, 0].min(), -0.05)
+        self.assertLess(uv[:, 0].max(), 1.05)
+        top, bottom = uv[np.argmax(v[:, 2])], uv[np.argmin(v[:, 2])]
+        self.assertGreater(top[1], bottom[1])
+
+    def test_view_weights_face_the_camera(self):
+        """وزنِ دید: نرمالِ رو به دوربین ۱، پشت ۰."""
+        n = np.array([[0.0, -1.0, 0.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0]])
+        w = M.view_weights(n, 0.0)
+        self.assertAlmostEqual(w[0], 1.0)
+        self.assertEqual(w[1], 0.0)
+        self.assertAlmostEqual(w[2], 0.0)
+        w90 = M.view_weights(n, 90.0)                                   # دوربین به +X می‌رود: حالا نرمالِ +X رو به دوربین است
+        self.assertAlmostEqual(w90[2], 1.0)
+        self.assertAlmostEqual(w90[0], 0.0)
+
+    def test_uv_coverage(self):
+        """پوششِ UV: یک مثلثِ نیمِ مربع ≈ ۵۰٪."""
+        tri = np.array([[[0, 0], [1, 0], [0, 1]]], dtype=float)
+        self.assertAlmostEqual(M.uv_coverage(tri), 0.5, delta=0.06)
+
+    def test_cube_rotations(self):
+        """۲۴ چرخشِ مکعب، همه راست‌گرد."""
+        r = M.cube_rotations()
+        self.assertEqual(len(r), 24)
+        self.assertTrue(all(abs(np.linalg.det(m) - 1) < 1e-9 for m in r))
+
+
+class PrepTests(SimpleTestCase):
+    """آماده‌سازیِ عکس: حذفِ پس‌زمینه، امتیاز و مشکل‌ها."""
+
+    def setUp(self):
+        """پوشهٔ موقت و بطریِ ساختگی."""
+        self.dir = tempfile.mkdtemp(prefix="p3d-prep-")
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.v, self.f, _ = p3d_synth.make_bottle(noise=0.0, floater=False, hole=False)
+
+    def test_white_background_is_removed(self):
+        """عکس با پس‌زمینهٔ سفیدِ کدر: روشِ کلاسیک محصول را می‌برد؛ نتیجه مربع و دارای آلفا."""
+        from PIL import Image
+        p3d_synth.make_photo(os.path.join(self.dir, "w.png"), self.v, self.f, size=512, with_alpha=False)
+        rows = p3d_prep.prepare([os.path.join(self.dir, "w.png")], os.path.join(self.dir, "out"), model_file=None, log=lambda m: None)
+        self.assertEqual(rows[0]["method"], "classic")
+        im = Image.open(rows[0]["cut"])
+        self.assertEqual(im.size[0], im.size[1])
+        a = np.asarray(im)[..., 3]
+        self.assertGreater((a > 127).mean(), 0.1)
+        self.assertLess((a > 127).mean(), 0.7)
+        self.assertEqual(a[0, 0], 0)                                    # گوشه شفاف
+
+    def test_own_alpha_is_kept(self):
+        """عکسِ از قبل بریده‌شده: همان آلفا به کار می‌رود (own-alpha)."""
+        p3d_synth.make_photo(os.path.join(self.dir, "a.png"), self.v, self.f, size=512, with_alpha=True)
+        rows = p3d_prep.prepare([os.path.join(self.dir, "a.png")], os.path.join(self.dir, "out"), model_file=None, log=lambda m: None)
+        self.assertEqual(rows[0]["method"], "own-alpha")
+        self.assertTrue(rows[0]["had_alpha"])
+
+    def test_small_photo_is_flagged_and_best_is_chosen(self):
+        """عکسِ کم‌وضوح مشکلِ low_res می‌گیرد و عکسِ بزرگ‌تر «اصلی» انتخاب می‌شود."""
+        p3d_synth.make_photo(os.path.join(self.dir, "small.png"), self.v, self.f, size=160, with_alpha=True)
+        p3d_synth.make_photo(os.path.join(self.dir, "big.png"), self.v, self.f, size=900, with_alpha=True)
+        rows = p3d_prep.prepare([os.path.join(self.dir, "small.png"), os.path.join(self.dir, "big.png")], os.path.join(self.dir, "out"), model_file=None, log=lambda m: None)
+        self.assertIn("low_res", rows[0]["problems"])
+        self.assertEqual(p3d_prep.primary_index(rows), 1)
+
+    def test_truncated_subject_is_flagged(self):
+        """محصولی که به لبهٔ عکس می‌خورد (برش‌خورده) مشکلِ truncated می‌گیرد."""
+        from PIL import Image
+        arr = np.full((400, 400, 3), 255, np.uint8)
+        arr[:, 100:300] = (200, 30, 30)                                  # ستونی که بالا و پایینِ کادر را می‌شکافد
+        Image.fromarray(arr).save(os.path.join(self.dir, "t.png"))
+        rows = p3d_prep.prepare([os.path.join(self.dir, "t.png")], os.path.join(self.dir, "out"), model_file=None, log=lambda m: None)
+        self.assertIn("truncated", rows[0]["problems"])
+
+
+class QcTests(SimpleTestCase):
+    """حکمِ کیفیت و پیشنهادها."""
+
+    BUILD = {"lods": {"high": {"tris": 90000, "uv_coverage": 0.6, "miss_ratio": 0.0, "std": 0.15}, "web": {"tris": 20000}}, "topology_after": {"boundary": 0, "nonmanifold": 0, "watertight_ratio": 1.0, "parts": 1},
+             "cleanup": {"floaters_removed": 1, "holes_filled": 2}, "scale": {"size_cm": [8, 8, 15], "deviation": {"height": {"deviation": 0.0}}}}
+    PREP = [{"score": 0.9, "problems": [], "index": 0}]
+
+    def test_excellent(self):
+        """مدلِ سالم با اندازهٔ واقعی و عکسِ خوب ⇒ عالی؛ مشکلی جز اطلاعاتِ پاک‌سازی نیست."""
+        q = p3d_qc.build_qc(self.BUILD, {"primary_iou": 0.93, "others": []}, self.PREP, 0, "triposr", [], True)
+        self.assertEqual(q["verdict"], "excellent")
+        self.assertGreaterEqual(q["score"], 80)
+        self.assertTrue(all(i["level"] == "info" for i in q["issues"]))
+        self.assertTrue(q["metrics"]["watertight"])
+        self.assertIn("عالی", q["verdict_fa"])
+
+    def test_poor_shape_suggests_the_alternative_engine(self):
+        """هم‌پوشانیِ کم ⇒ ضعیف/قابل‌قبول و پیشنهادِ «دوباره با مدلِ جایگزین»؛ برای hunyuan پیشنهاد TripoSR."""
+        q = p3d_qc.build_qc(self.BUILD, {"primary_iou": 0.5, "others": []}, self.PREP, 0, "triposr", [], True)
+        self.assertIn(q["verdict"], ("poor", "fair"))
+        self.assertEqual(q["actions"][0]["action"], "retry_alt")
+        self.assertIn("Hunyuan3D-2", q["actions"][0]["text"])
+        self.assertTrue(any(i["code"] == "silhouette_low" for i in q["issues"]))
+        q2 = p3d_qc.build_qc(self.BUILD, {"primary_iou": 0.5, "others": []}, self.PREP, 0, "hunyuan", [], True)
+        self.assertIn("TripoSR", q2["actions"][0]["text"])
+
+    def test_missing_dims_and_single_photo_hints(self):
+        """بدونِ اندازهٔ واقعی: هشدارِ برآوردی و پیشنهادِ give_dims؛ یک عکس: پیشنهادِ add_photos."""
+        q = p3d_qc.build_qc(self.BUILD, {"primary_iou": 0.9, "others": []}, self.PREP, 0, "triposr", [], False)
+        acts = [a["action"] for a in q["actions"]]
+        self.assertIn("give_dims", acts)
+        self.assertIn("add_photos", acts)
+        self.assertTrue(q["metrics"]["scale_estimated"])
+
+    def test_open_mesh_and_dark_texture_and_photo_problems(self):
+        """مشِ باز، بافتِ سوراخ‌سوراخ و عکسِ کم‌وضوح هرکدام مشکلِ فارسیِ جدا می‌دهند و امتیاز پایین می‌آید."""
+        b = json.loads(json.dumps(self.BUILD))
+        b["topology_after"] = {"boundary": 12, "nonmanifold": 3, "watertight_ratio": 0.9, "parts": 3}
+        b["lods"]["high"]["miss_ratio"] = 0.2
+        prep = [{"score": 0.3, "problems": ["low_res", "blurry"], "index": 0}]
+        q = p3d_qc.build_qc(b, {"primary_iou": 0.85, "others": []}, prep, 0, "triposr", [], True)
+        codes = {i["code"] for i in q["issues"]}
+        self.assertTrue({"not_watertight", "texture_holes", "photo_low_res", "photo_blurry"} <= codes)
+        self.assertLess(q["score"], 80)
+        self.assertTrue(all(any("؀" <= ch <= "ۿ" for ch in i["text"]) for i in q["issues"]))
+        self.assertIn("new_photo", [a["action"] for a in q["actions"]])
+
+    def test_failed_export_validation_lowers_the_score(self):
+        """اگر ورودِ دوبارهٔ یک خروجی در Blender خطا داد، مشکلِ export_… ثبت و امتیاز کم می‌شود."""
+        val = {"files": {"web.glb": {"ok": True, "problems": []}, "model.fbx": {"ok": False, "problems": ["size_mismatch"]}}}
+        good = p3d_qc.build_qc(self.BUILD, {"primary_iou": 0.9, "others": []}, self.PREP, 0, "triposr", [], True)
+        bad = p3d_qc.build_qc(self.BUILD, {"primary_iou": 0.9, "others": []}, self.PREP, 0, "triposr", [], True, validation=val)
+        self.assertLess(bad["score"], good["score"])
+        self.assertTrue(any(i["code"] == "export_model" for i in bad["issues"]))
+
+    def test_mid_silhouette_is_capped_at_fair(self):
+        """سیلوئتِ ۶۹٪ (زانوییِ واقعیِ ABAone) با بقیهٔ سنجه‌های عالی هم حداکثر «قابل‌قبول» است و «مدلِ جایگزین» پیشنهاد می‌شود."""
+        q = p3d_qc.build_qc(self.BUILD, {"primary_iou": 0.69, "others": []}, self.PREP, 0, "triposr", [], True)
+        self.assertEqual(q["verdict"], "fair")
+        self.assertLess(q["score"], 65)
+        self.assertEqual(q["metrics"]["verdict_capped_by"], ["silhouette"])
+        self.assertEqual(q["actions"][0]["action"], "retry_alt")
+
+    def test_texture_holes_cap_and_no_cap_when_healthy(self):
+        """بافتِ ۲۱٪ سوراخ (شیر توپیِ واقعی) ⇒ حداکثر «قابل‌قبول»؛ مدلِ سالم سقف نمی‌خورد."""
+        b = json.loads(json.dumps(self.BUILD))
+        b["lods"]["high"]["miss_ratio"] = 0.21
+        q = p3d_qc.build_qc(b, {"primary_iou": 0.95, "others": []}, self.PREP, 0, "triposr", [], True)
+        self.assertIn(q["verdict"], ("fair", "poor"))
+        self.assertIn("texture_holes", q["metrics"]["verdict_capped_by"] or ["texture_holes"])
+        ok = p3d_qc.build_qc(self.BUILD, {"primary_iou": 0.93, "others": []}, self.PREP, 0, "triposr", [], True)
+        self.assertEqual(ok["metrics"]["verdict_capped_by"], [])
+        self.assertEqual(p3d_qc.cap_verdict("excellent", 90.0, 0.5, 0.0), ("poor", 44.9, ["silhouette"]))
+        self.assertEqual(p3d_qc.cap_verdict("poor", 30.0, 0.5, 0.0), ("poor", 30.0, []))
+
+    def test_extra_photo_mismatch(self):
+        """عکسِ اضافهٔ ناسازگار با مدل: هشدارِ «در بافت به کار نرفت»."""
+        q = p3d_qc.build_qc(self.BUILD, {"primary_iou": 0.9, "others": [{"index": 1, "yaw": 90.0, "iou": 0.4}]}, self.PREP + [{"score": 0.8, "problems": [], "index": 1}], 0, "triposr", [], True)
+        self.assertTrue(any(i["code"] == "extra_photo_mismatch" for i in q["issues"]))
+
+
+@unittest.skipUnless(BLENDER, "Blender is not available on this machine (up3d-engine/vendor/blender or NM_BLENDER)")
+class BlenderStageTests(SimpleTestCase):
+    """اجرای واقعیِ مرحله‌های Blender روی بطریِ ساختگی + اعتبارسنجی با ورودِ دوباره."""
+
+    @classmethod
+    def setUpClass(cls):
+        """یک بار: job ِ ساختگی بساز و مرحلهٔ build را اجرا کن (همهٔ آزمون‌های این کلاس از نتیجه‌اش استفاده می‌کنند)."""
+        super().setUpClass()
+        cls.dir = tempfile.mkdtemp(prefix="p3d-blender-")
+        cls.path, cls.job = p3d_synth.make_job(cls.dir)
+        cls.res = blender("build", cls.path)
+
+    @classmethod
+    def tearDownClass(cls):
+        """پاک‌سازیِ پوشهٔ موقت."""
+        shutil.rmtree(cls.dir, ignore_errors=True)
+        super().tearDownClass()
+
+    def test_cleanup_removed_floater_and_filled_the_hole(self):
+        """پاک‌سازی: کرهٔ شناور حذف، سوراخ پر، مشِ نهایی بسته و بی‌لبهٔ ناجور."""
+        c = self.res["cleanup"]
+        self.assertEqual(c["floaters_removed"], 1)
+        self.assertGreaterEqual(c["holes_filled"], 1)
+        self.assertEqual(self.res["topology_after"]["boundary"], 0)
+        self.assertEqual(self.res["topology_after"]["parts"], 1)
+        self.assertGreater(self.res["topology_before"]["boundary"], 0)
+
+    def test_voxel_remesh_option_makes_a_clean_closed_surface(self):
+        """گزینهٔ remesh=voxel: مشِ ورودی (با شناور و سوراخ) به سطحِ بسته و یکدست بازسازی می‌شود و ساخت ادامه می‌یابد."""
+        d = tempfile.mkdtemp(prefix="p3d-remesh-")
+        self.addCleanup(shutil.rmtree, d, True)
+        path, job = p3d_synth.make_job(d, formats=("glb",))
+        job["remesh"] = "voxel"
+        Path(path).write_text(json.dumps(job), encoding="utf-8")
+        res = blender("build", path)
+        self.assertTrue(res["remesh"]["applied"])
+        self.assertEqual(res["topology_after"]["boundary"], 0)
+        self.assertEqual(res["topology_after"]["nonmanifold"], 0)
+        self.assertEqual(res["export_errors"], {})
+        self.assertAlmostEqual(res["scale"]["size_cm"][2], 22.0, delta=0.3)
+
+    def test_real_world_scale(self):
+        """مقیاس: بلندا دقیقاً ۲۲ سانتی‌متر (ورودیِ dims_cm) و برآوردی نیست."""
+        s = self.res["scale"]
+        self.assertFalse(s["estimated"])
+        self.assertAlmostEqual(s["size_cm"][2], 22.0, delta=0.05)
+        self.assertAlmostEqual(self.res["final_bbox_m"][2], 0.22, delta=0.001)
+
+    def test_lods_and_textures(self):
+        """LOD ها نزدیکِ هدف، بافتِ پخته‌شده رنگی (انحراف از میانگین) و بدونِ نقطهٔ بی‌برخورد."""
+        for lod, target in (("high", 4000), ("web", 1500)):
+            st = self.res["lods"][lod]
+            self.assertLess(abs(st["tris"] - target) / target, 0.15, st)
+            self.assertGreater(st["std"], 0.05, "the texture must not be flat")
+            self.assertLess(st["miss_ratio"], 0.05)
+            self.assertGreater(st["uv_coverage"], 0.3)
+
+    def test_all_formats_exist_and_reimport_cleanly(self):
+        """GLB، FBX، OBJ، USDZ، Blend ساخته شده‌اند، قالب‌ها سالم‌اند (امضا) و ورودِ دوباره در Blender: مش، متریال، UV و ابعادِ درست."""
+        out = Path(self.job["out"])
+        self.assertEqual(self.res["export_errors"], {})
+        self.assertEqual((out / "web.glb").read_bytes()[:4], b"glTF")
+        with zipfile.ZipFile(out / "web.usdz") as z:
+            names = z.namelist()
+        self.assertTrue(any(n.endswith((".usdc", ".usd", ".usda")) for n in names), names)
+        self.assertTrue((out / "model.fbx").read_bytes().startswith(b"Kaydara FBX Binary"))
+        self.assertTrue((Path(self.job["work"]) / "obj_pack" / "model.obj").is_file())
+        files = {n: str(out / n) for n in ("web.glb", "web.usdz", "model.fbx", "model.blend", "model_high.glb")}
+        files["model.obj"] = str(Path(self.job["work"]) / "obj_pack" / "model.obj")
+        vj = Path(self.dir) / "job_validate.json"
+        vj.write_text(json.dumps({"files": files, "expect": {"size_m": [x / 100 for x in self.res["scale"]["size_cm"]], "tris_min": 100}}), encoding="utf-8")
+        v = blender("validate", str(vj))
+        for name, r in v["files"].items():
+            self.assertTrue(r["ok"], "%s: %s %s" % (name, r["problems"], r["stats"]))
+        self.assertTrue(v["ok"])
+
+    def test_render_and_video(self):
+        """رندرِ استودیو: چهار زاویه، قهرمانِ شفاف (آلفا)، فریم‌های چرخان؛ و تبدیل به MP4."""
+        from PIL import Image
+        res = blender("render", self.path)
+        out = Path(self.job["out"])
+        for key in ("front", "left34", "right34", "top"):
+            im = Image.open(out / ("angle_%s.png" % key))
+            self.assertEqual(im.mode, "RGBA")
+            a = np.asarray(im)[..., 3]
+            self.assertGreater((a > 20).mean(), 0.02, "the model must be visible in %s" % key)
+        hero = np.asarray(Image.open(out / "hero_alpha.png"))
+        self.assertGreater(hero[..., 3].max(), 200)
+        self.assertEqual(res["frames"], 6)
+        # رنگِ واقعیِ کالا: نگاشتِ فروشگاهیِ Khronos PBR Neutral (Blender 4.2+)، نه AgX ِ پیش‌فرض که رنگ‌های اشباع را کم‌رنگ می‌کند
+        self.assertIn(res["view_transform"], ("Khronos PBR Neutral", "Standard"))
+        ej = Path(self.dir) / "job_encode.json"
+        ej.write_text(json.dumps({"frames": self.job["frames"], "out": str(out / "turntable.mp4"), "fps": 24, "size": 64}), encoding="utf-8")
+        blender("encode", str(ej))
+        mp4 = (out / "turntable.mp4").read_bytes()
+        self.assertGreater(len(mp4), 500)
+        self.assertEqual(mp4[4:8], b"ftyp")
+
+
+@unittest.skipUnless(BLENDER, "Blender is not available on this machine (up3d-engine/vendor/blender or NM_BLENDER)")
+class EndToEndTests(SimpleTestCase):
+    """لولهٔ کامل با موتورِ synthetic: عکس (پس‌زمینهٔ سفید) ← حذفِ پس‌زمینه ← مش ← جهت‌یابی ← Blender ← QC ← بسته."""
+
+    def test_pipeline_runs_to_a_verdict(self):
+        """نتیجه: همهٔ فایل‌ها، حکمِ فارسی، سیلوئتِ خوب (جهت‌یابیِ مشِ عمداً چرخانده)، اعتبارسنجیِ همهٔ خروجی‌ها."""
+        import p3d_pipeline
+        d = tempfile.mkdtemp(prefix="p3d-e2e-")
+        self.addCleanup(shutil.rmtree, d, True)
+        v, f, _c = p3d_synth.make_bottle(noise=0.0, floater=False, hole=False)
+        photo = os.path.join(d, "photo.png")
+        p3d_synth.make_photo(photo, v, f, size=512, with_alpha=False)
+        job = {"data": "/nonexistent", "blender": BLENDER, "work": os.path.join(d, "work"), "out": os.path.join(d, "out"), "photos": [photo], "engine": "synthetic",
+               "quality": "draft", "dims_cm": {"height": 22}, "material": "glass", "lods": {"web": 1500, "high": 4000}, "tex": {"web": 256, "high": 256},
+               "bake_samples": 2, "blender_threads": 2, "python": sys.executable,
+               "render": {"samples": 4, "size": 96, "turntable_frames": 4, "turntable_size": 64, "turntable_samples": 3}}
+        res = p3d_pipeline.run(job, log=lambda m: None)
+        out = Path(job["out"])
+        for name in ("web.glb", "web.usdz", "model.fbx", "model_obj.zip", "model.blend", "model_high.glb", "poster.jpg", "angle_front.jpg", "angle_top.jpg", "hero_alpha.png",
+                     "turntable.mp4", "turntable.gif", "result.json"):
+            self.assertTrue((out / name).is_file(), name)
+        qc = res["qc"]
+        self.assertGreater(qc["metrics"]["silhouette_iou"], 0.85)
+        self.assertIn(qc["verdict"], ("excellent", "good"))
+        self.assertTrue(qc["verdict_fa"])
+        self.assertTrue(res["validation"]["ok"], res["validation"])
+        self.assertEqual(res["orientation"]["iou"] > 0.85, True)
+        self.assertEqual(json.loads((out / "result.json").read_text(encoding="utf-8"))["qc"]["score"], qc["score"])
+        for n, info in res["files"].items():
+            self.assertEqual(info["bytes"], os.path.getsize(out / n))
+        self.assertEqual(open(out / "turntable.gif", "rb").read(6), b"GIF89a")

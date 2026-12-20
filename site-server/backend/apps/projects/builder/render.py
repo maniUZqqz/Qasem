@@ -624,6 +624,29 @@ class Renderer:
             inner = '<div class="nb-video-ph" data-nb-ph="1">ویدیو را از ستونِ تنظیمات انتخاب کن</div>'
         return '<div %s>%s</div>' % (self.attrs(b, 'nb-video'), inner)
 
+    def r_model3d(self, b):
+        """بلوکِ «مدل سه‌بعدی»: iframeِ تنبل به صفحهٔ عمومیِ نمایشگرِ مدل (/api/v1/p3d/<token>/view/) با AR روی گوشی.
+
+        ورودی: b (props: link، title، height)؛ خروجی: str (HTML) — بی‌پیوندِ معتبر در خروجیِ نهایی خالی و در بوم جای‌نگهدار.
+        فراخوانی می‌کند: model3d_embed, self.rule_at, self.warn, self.attrs.
+        """
+        p = b['props']
+        src = model3d_embed(p.get('link'))
+        try:
+            h = max(240, min(900, int(p.get('height') or 440)))
+        except (TypeError, ValueError):
+            h = 440
+        self.rule_at(None, '.b-%s iframe,.b-%s .nb-model3d-ph' % (b['id'], b['id']), ['height:%dpx' % h])
+        if src:
+            inner = ('<iframe src="%s" title="%s" loading="lazy" allow="xr-spatial-tracking; fullscreen" allowfullscreen '
+                     'referrerpolicy="no-referrer-when-downgrade"></iframe>') % (esc(src), esc(p.get('title') or 'مدل سه‌بعدیِ محصول'))
+        else:
+            self.warn(b, 'پیوندِ نمایشِ مدلِ سه‌بعدی هنوز وارد نشده (یا معتبر نیست).', 'media')
+            if not self.ctx.canvas:
+                return ''
+            inner = '<div class="nb-model3d-ph" data-nb-ph="1">پیوندِ نمایشِ مدل را از «مدل سه‌بعدی از عکس» بچسبان</div>'
+        return '<div %s>%s</div>' % (self.attrs(b, 'nb-model3d'), inner)
+
     def r_spacer(self, b):
         """بلوکِ «فاصله» را رندر می‌کند (ارتفاع در CSS).
 
@@ -1129,6 +1152,45 @@ def map_tiles(lat, lng, height):
     return ('<div class="nb-map-box">%s'
             '<span class="nb-map-pin" aria-hidden="true"></span>'
             '<a class="nb-map-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></div>' % ''.join(imgs))
+
+
+#: مسیرِ صفحهٔ عمومیِ نمایشگرِ «مدل سه‌بعدی از عکس» (apps.product3d.public): /api/v1/p3d/<token>/ یا /api/v1/p3d/<token>/view/
+_P3D_PATH = re.compile(r'^/api/v1/p3d/([A-Za-z0-9_-]{8,32})/(?:view/?)?$')
+_P3D_TOKEN = re.compile(r'^[A-Za-z0-9_-]{8,32}$')
+
+
+def model3d_embed(value):
+    """پیوند/کدِ iframe/توکنِ یک مدلِ سه‌بعدی را به نشانیِ امنِ صفحهٔ نمایشگر تبدیل می‌کند؛ ناشناخته یا ناامن ⇒ ''.
+
+    ورودی: value (پیوندِ کامل، مسیرِ نسبی، کدِ iframeِ کپی‌شده یا خودِ توکن)؛ خروجی: str.
+    فقط http/https و فقط مسیرِ /api/v1/p3d/<token>/view/ پذیرفته می‌شود (جاوااسکریپت یا دامنهٔ دلخواه با مسیرِ دیگر نه).
+    فراخوانی‌شده از: Renderer.r_model3d، آزمون‌ها.
+    """
+    v = str(value or '').strip()
+    if not v:
+        return ''
+    m = re.search(r'src\s*=\s*["\']([^"\']+)["\']', v)
+    if m:
+        v = m.group(1).strip()
+    if _P3D_TOKEN.match(v):
+        try:
+            from django.conf import settings
+            base = str(getattr(settings, 'PUBLIC_BASE_URL', '') or '').rstrip('/')
+        except Exception:  # noqa: BLE001 - بی‌تنظیمات ⇒ نشانیِ نسبی
+            base = ''
+        return '%s/api/v1/p3d/%s/view/' % (base, v)
+    try:
+        pr = urlparse(v)
+    except ValueError:
+        return ''
+    m = _P3D_PATH.match(pr.path or '')
+    if not m:
+        return ''
+    if pr.scheme or pr.netloc:
+        if pr.scheme not in ('http', 'https') or not pr.hostname:
+            return ''
+        return '%s://%s/api/v1/p3d/%s/view/' % (pr.scheme, pr.netloc, m.group(1))
+    return '/api/v1/p3d/%s/view/' % m.group(1)
 
 
 def video_embed(url):

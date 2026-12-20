@@ -77,6 +77,7 @@ import CompetitorsPage from "./features/stores/CompetitorsPage";
 import ConnectionsPage from "./features/stores/ConnectionsPage";
 import InboxLayout from "./features/inbox/InboxLayout";
 import InboxPage from "./features/inbox/InboxPage";
+const Product3DPage = lazyPage(() => import("./features/content/product3d/Product3DPage"), "در حالِ بارگیریِ مدل سه‌بعدی…");
 const ChannelsPage = lazyPage(() => import("./features/inbox/ChannelsPage"), "در حالِ بارگیریِ کانال‌ها…");
 const InboxTeamPage = lazyPage(() => import("./features/inbox/TeamPage"), "در حالِ بارگیریِ تیم…");
 const InboxBotPage = lazyPage(() => import("./features/inbox/BotPage"), "در حالِ بارگیریِ تنظیمات…");
@@ -254,6 +255,8 @@ export default function App() {
               </Route>
               {/* چندزاویه: از یک فیلمِ تک‌دوربین چند زاویه + برشِ خودکار، و حرکتِ دوربینِ ۲٫۵بعدی از یک نما */}
               <Route path="/stores/:id/multiangle" element={<PageGate k="multiangle"><MultiAnglePage /></PageGate>} />
+              {/* مدل سه‌بعدی از عکس محصول: عکس ⇐ مدلِ تمیز و بافت‌دار (Blender + هوش مصنوعی روی سرورِ پردازش)، AR، نمایشگرِ وب */}
+              <Route path="/stores/:id/product3d" element={<PageGate k="product3d"><Product3DPage /></PageGate>} />
               {/* فیلم‌برداریِ هدایت‌شده: تحلیل ⇐ برنامهٔ زاویه‌ها ⇐ عکاسی/فیلم‌برداری با راهنما ⇐ تدوین ⇐ پوستر و ویدیو */}
               <Route path="/stores/:id/shoot" element={<PageGate k="guided_shoot"><GuidedShootPage /></PageGate>} />
               {/* بازسازیِ یک تکه از وسطِ ویدیو — بی‌درز، با نسخه‌ها و مقایسهٔ قبل/بعد */}

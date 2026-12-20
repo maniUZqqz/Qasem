@@ -136,6 +136,16 @@ BLOCKS = {
                 F('poster', 'تصویرِ پیش از پخش', 'image'), F('title', 'توضیحِ ویدیو')],
         defaults={'source': '', 'link': '', 'poster': '', 'title': ''},
         style=['width', 'radius', 'shadow', 'mt', 'mb'] + G_VIS),
+    # مدلِ سه‌بعدیِ محصول (ساخته‌شده در «مدل سه‌بعدی از عکس»): نمایشگرِ چرخان + AR روی گوشی، با iframeِ تنبل به صفحهٔ عمومیِ همان مدل
+    'model3d': dict(
+        label='مدل سه‌بعدی', group='basic', icon='cube',
+        hint='نمایشِ سه‌بعدیِ چرخانِ محصول (و AR روی گوشی) از مدلی که در «مدل سه‌بعدی از عکس» ساخته‌ای',
+        fields=[F('link', 'پیوندِ نمایشِ مدل (از صفحهٔ «مدل سه‌بعدی از عکس» ⇐ «پیوندِ نمایش»)', 'text', dir='ltr',
+                  help='نمایشِ عمومیِ مدل را آن‌جا روشن کن و پیوند یا کدِ iframe را این‌جا بچسبان.'),
+                F('title', 'توضیحِ مدل (برای نابینایان)'),
+                F('height', 'بلندیِ نمایشگر', 'slider', min=240, max=900, unit='px')],
+        defaults={'link': '', 'title': '', 'height': 440},
+        style=['width', 'radius', 'shadow', 'mt', 'mb'] + G_VIS),
     'spacer': dict(
         label='فاصله', group='basic', icon='spacer',
         fields=[F('height', 'بلندی', 'slider', min=4, max=240, unit='px')],

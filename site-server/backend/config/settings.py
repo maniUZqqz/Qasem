@@ -157,6 +157,8 @@ INSTALLED_APPS += ["apps.photoedit"]
 INSTALLED_APPS += ["apps.shoot"]
 # چندزاویه: چند زاویهٔ مجازی از یک دوربین + حرکتِ دوربینِ ۲٫۵بعدی (پنل › محتوا؛ کارِ سنگین روی سرورِ پردازش)
 INSTALLED_APPS += ["apps.multiangle"]
+# مدل سه‌بعدی از عکس محصول: عکس ⇐ مدلِ سه‌بعدیِ تمیز و بافت‌دار (Blender + TripoSR روی سرورِ پردازش)؛ پنل › محتوا
+INSTALLED_APPS += ["apps.product3d"]
 # تامنیل‌ساز (پنل › محتوا): کاورِ یوتیوب/اینستاگرام/پینترست و پوستر، با ایده‌پردازی و پس‌زمینهٔ هوش مصنوعی
 INSTALLED_APPS += ["apps.thumbs"]
 # ماسکوتِ برند (پنل › محتوا): شخصیتِ کارتونیِ ثابتِ کدمحور برای پست، استوری و تامنیل؛ بدونِ GPU و بدونِ هوش مصنوعی
@@ -1052,6 +1054,12 @@ CELERY_BEAT_SCHEDULE["multiangle-autocheck"] = {
     "task": "apps.multiangle.tasks.autocheck",
     "schedule": 120.0,
     "options": {"expires": 100},
+}
+# مدل سه‌بعدی از عکس: مدل‌های در حالِ ساخت را هم‌گام می‌کند (نتیجه بی‌حضورِ کاربر هم به سایت بیاید) و درخواست‌های دریافتِ منقضی را پاک می‌کند
+CELERY_BEAT_SCHEDULE["product3d-sweep"] = {
+    "task": "apps.product3d.tasks.sweep",
+    "schedule": 180.0,
+    "options": {"expires": 150},
 }
 
 

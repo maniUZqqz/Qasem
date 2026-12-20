@@ -28,6 +28,7 @@ import { useProduct } from "./ProductLayout";
 import { useSearchParams } from "react-router-dom";
 import { Feature } from "../panel/FlagsContext";
 import ProductCameraButton from "../shoot/ProductCameraButton";
+import ProductModel3DCard from "../content/product3d/ProductModel3DCard";
 
 /** مشخصات، عکس‌ها و ویژگی‌های محصول — همان چیزهایی که کاربر خودش وارد
  *  می‌کند. هرچه AI می‌سازد، در تب‌های دیگر است. */
@@ -291,6 +292,8 @@ export default function ProductDetailsPage() {
           </Button>
         </form>
       </Card>
+      {/* مدلِ سه‌بعدیِ ساخته‌شده از عکسِ محصول (فقط اگر آماده است؛ نمایشگر تنبل بار می‌شود) */}
+      <ProductModel3DCard storeId={String(product.store)} productId={product.id} />
     </div>
   );
 }

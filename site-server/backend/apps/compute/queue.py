@@ -46,7 +46,8 @@ KIND_LABELS = {
     "comfy.graph": "تولیدِ تصویر یا ویدیو (ComfyUI)", "comfy.profile": "تولیدِ تصویر یا ویدیو (پروفایل)",
     "ollama.chat": "گفتگوی هوشمند", "ollama.generate": "نوشتنِ متنِ هوشمند", "ollama.vision": "تحلیلِ تصویرِ هوشمند",
     "photo.matting": "جداسازیِ پس‌زمینهٔ عکس", "ollama.pull": "دانلودِ مدلِ هوش مصنوعی", "node.models": "دانلودِ مدل‌ها (تصویر، ویدیو، صدا و …)",
-    "multiangle.virtual": "چندزاویه: زاویه‌های مجازی", "multiangle.move": "چندزاویه: حرکتِ دوربینِ ۲٫۵بعدی", "multiangle.selftest": "چندزاویه: آزمونِ خودکار",
+    "product3d.build": "مدل سه‌بعدی از عکس", "product3d.fetch": "دریافتِ فایلِ مدلِ سه‌بعدی", "product3d.drop": "پاک‌سازیِ مدلِ سه‌بعدی روی سرورِ پردازش",
+    "product3d.selftest": "مدل سه‌بعدی: آزمونِ خودکار", "multiangle.virtual": "چندزاویه: زاویه‌های مجازی", "multiangle.move": "چندزاویه: حرکتِ دوربینِ ۲٫۵بعدی", "multiangle.selftest": "چندزاویه: آزمونِ خودکار",
     "node.update": "به‌روزرسانیِ نرم‌افزارِ سرورِ پردازش", "node.bench": "آزمونِ مدلِ صدا", "echo": "آزمونِ اتصال",
     "ig.scrape": "خواندنِ اینستاگرام (ترندها)", "ig.health": "بررسیِ آباگرام روی سرور",
     "crawl21.run": "خزشِ 21st.dev با مرورگرِ بی‌سر (سایت‌ساز)",
@@ -60,7 +61,7 @@ KIND_LABELS = {
 KIND_LABEL_PREFIX = {
     "comfy": "تولیدِ تصویر یا ویدیو", "photo": "ویرایشِ عکس", "video": "تدوینِ ویدیو", "voice": "کارِ صدا",
     "ollama": "هوشِ مصنوعی (متن)", "edit": "ویرایشگرِ ویدیو", "node": "کارِ سرورِ پردازش", "up3d": "ویدیوی سه‌بعدی",
-    "ig": "اینستاگرام", "crawl": "مشتری‌یاب", "brandchar": "تصویرِ شخصیتِ برند", "motion": "ویدیوی موشن", "multiangle": "چندزاویه",
+    "ig": "اینستاگرام", "crawl": "مشتری‌یاب", "brandchar": "تصویرِ شخصیتِ برند", "motion": "ویدیوی موشن", "multiangle": "چندزاویه", "product3d": "مدل سه‌بعدی از عکس",
     "selftest": "آزمونِ خودکار", "asr": "تبدیلِ گفتار به متن", "music": "موسیقیِ زمینه", "sfx": "صدای محیط و افکت", "wait": "کارِ منتظرِ سرورِ پردازش",
 }
 #: برچسبِ آخرینِ راه: نوعِ ناشناخته هم هرگز به‌صورتِ انگلیسیِ خام در رابطِ فارسی نمی‌آید
@@ -204,6 +205,11 @@ def _wait_reason(j: ComputeJob, now, nodes: list, pos: int) -> tuple[str, str]:
 
     pool = [n for n in nodes if can_serve(n)]
     if not pool:
+        if j.kind.startswith("product3d.") and any(n.enabled and (n.capabilities or {}).get("agent") and not n.has(cap) for n in nodes):
+            # گره‌ها هنوز نرم‌افزارِ پیش از این قابلیت را دارند: خودشان به‌روز می‌شوند و بعد کار را می‌گیرند
+            from apps.product3d import services as P3
+
+            return "no_node", P3.waiting_text((j.payload or {}).get("engine") or "triposr") or SV.NO_NODE_QUEUED_TEXT
         if j.kind.startswith("multiangle.") and any(n.enabled and (n.capabilities or {}).get("agent") and not n.has(cap) for n in nodes):
             # every node still runs software from before the feature: it updates itself when it is on (autopilot) and then takes the job
             from apps.multiangle import services as MA
@@ -221,6 +227,10 @@ def _wait_reason(j: ComputeJob, now, nodes: list, pos: int) -> tuple[str, str]:
             return "model", "در صف — منتظرِ دانلودِ مدلِ «%s» روی سرورِ پردازش" % label
         if j.kind.startswith("multiangle."):
             return "model", "در صف — منتظرِ نصبِ خودکارِ محیط و مدل‌های چندزاویه روی سرورِ پردازش"
+        if j.kind.startswith("product3d."):
+            from apps.product3d import services as P3
+
+            return "model", "در صف — " + (P3.waiting_text((j.payload or {}).get("engine") or "triposr") or "منتظرِ نصبِ خودکارِ محیطِ ساختِ مدلِ سه‌بعدی روی سرورِ پردازش")
         if j.kind == "motion.render":                # sweep4: IW.reason_for = نصبِ ناتمامِ موشن/Blender/… با نامِ گره، وضعیت و علتِ فارسی
             return "model", IW.reason_for(j.kind, pool) or "در صف — ابزارِ موشن روی سرورِ پردازش در حالِ نصبِ خودکار است"
         return "model", IW.reason_for(j.kind, pool) or "در صف — منتظرِ آماده شدنِ مدل روی سرورِ پردازش"

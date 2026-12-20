@@ -35,6 +35,7 @@ CAPABILITY_FOR_KIND = {
     "up3d": "blender",       # موتورِ سه‌بعدی (Blender) — صفِ خودش را دارد، این‌جا فقط برای گزارش
     "echo": "any",           # آزمونِ اتصال
     "edit": "ffmpeg",        # ویرایشگرِ ویدیو: رندرِ نهایی (edit.render)، ردیابی (edit.track)، حذفِ پس‌زمینه (edit.matte)
+    "product3d": "product3d",   # مدل سه‌بعدی از عکس محصول: ساخت، دریافتِ فایل، حذفِ دارایی (processing/product3d_jobs.py؛ Blender + TripoSR)
     "multiangle": "multiangle",   # چندزاویه: زاویه‌های مجازی از یک دوربین، حرکتِ دوربینِ ۲٫۵بعدی، آزمونِ خودکار (processing/multiangle_jobs.py)
     "crawl": "crawl",        # مشتری‌یاب: خواندنِ سایت‌ها و رندرِ صفحه‌های جاوااسکریپتی (processing/crawl_jobs.py) - گره با caps["crawl"] اعلام می‌کند
     "ig": "instagram",       # خواننده‌ی اینستاگرام (آباگرام) روی گره: ig.scrape، ig.health — گره با caps["instagram"] اعلام می‌کند

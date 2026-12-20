@@ -44,6 +44,23 @@ TITLES = {
     "Python environment venvs/crawl21": "محیطِ پایتونِ خزندهٔ 21st.dev (venvs/crawl21)",
     "Playwright for Python": "Playwright برای پایتون",
     "a headless browser starts (Edge, Chrome or Playwright's Chromium)": "یک مرورگرِ بی‌سر بالا می‌آید (Edge، Chrome یا Chromiumِ خودِ Playwright)",
+    # «مدل سه‌بعدی از عکس محصول» (requirements.d/product3d.json و product3d-hunyuan.json)
+    "Python environment venvs/product3d": "محیطِ پایتونِ مدلِ سه‌بعدی از عکس (venvs/product3d)",
+    "numpy, networkx, sympy ... (what torch needs, from PyPI)": "numpy، networkx، sympy … (پیش‌نیازهای torch از PyPI)",
+    "torch 2.5.1 + CUDA 12.1 (2.4 GB; resumable)": "torch 2.5.1 با CUDA 12.1 (۲٫۴ گیگابایت؛ دانلودِ ازسرگیر)",
+    "install torch + torchvision from the downloaded wheels": "نصبِ torch و torchvision از فایل‌های دانلودشده",
+    "delete the torch wheels once torch works (2.4 GB back on drive C)": "پاک‌کردنِ فایل‌های نصبِ torch پس از کارکردنش (۲٫۴ گیگابایت به درایوِ C برمی‌گردد)",
+    "transformers, diffusers, scikit-image, trimesh, onnxruntime ...": "transformers، diffusers، scikit-image، trimesh، onnxruntime …",
+    "Blender 4.5.14 LTS (win-x64; shared with blender-3d)": "Blender 4.5.14 LTS (ویندوز؛ مشترک با ویدیوی سه‌بعدی)",
+    "IS-Net general use (Apache-2.0): background removal": "مدلِ IS-Net (Apache-2.0): حذفِ پس‌زمینهٔ عکس",
+    "TripoSR code (MIT) at a pinned commit": "کدِ TripoSR (مجوزِ MIT) در نسخهٔ سنجاق‌شده",
+    "TripoSR weights (MIT, 1.7 GB)": "وزن‌های TripoSR (مجوزِ MIT، ۱٫۷ گیگابایت)",
+    "patch TripoSR (scikit-image marching cubes)": "وصلهٔ TripoSR (ساختِ سطح با scikit-image)",
+    "the card is visible to torch and the engine imports": "torch کارتِ گرافیک را می‌بیند و موتورِ سه‌بعدی بالا می‌آید",
+    "Hunyuan3D-2 code at a pinned commit (Tencent community licence)": "کدِ Hunyuan3D-2 در نسخهٔ سنجاق‌شده (مجوزِ اجتماعیِ Tencent)",
+    "Hunyuan3D-2 mini weights (fp16, model+vae+conditioner in one file, 3.8 GB)": "وزن‌های Hunyuan3D-2 mini (fp16، همه در یک فایل، ۳٫۸ گیگابایت)",
+    "patch the Hunyuan code (lazy optional imports)": "وصلهٔ کدِ Hunyuan (بارگذاریِ تنبلِ بخش‌های اختیاری)",
+    "the Hunyuan shape pipeline imports": "لولهٔ ساختِ شکلِ Hunyuan بالا می‌آید",
 }
 
 #: نوعِ گام ⇐ عنوانِ فارسیِ عمومی، وقتی ویژگی عنوانِ خودش را نداده است

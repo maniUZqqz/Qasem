@@ -134,3 +134,7 @@ cd backend && ../venv/bin/python -X utf8 manage.py test apps.design_studio --noi
 ## قراردادِ مستندسازی
 
 هر فایل یک docstring ماژول (کارِ فایل، اجزای اصلی، چه کسی آن را صدا می‌زند) و هر کلاس/تابع یک docstring (کار، ورودی/خروجی، اثرِ جانبی) دارد. اگر کدی را عوض کردید، docstringِ همان تابع را هم به‌روز کنید. بررسیِ اینکه یک تغییرِ مستندسازی «فقط کامنت» بوده: `python tools/check_comments_only.py`.
+
+## مدلِ سه‌بعدیِ محصول در کاتالوگ
+
+`products.snapshot` برای محصولی که در «مدل سه‌بعدی از عکس» (`apps.product3d`) مدلِ آماده و عمومی دارد `model3d_url` می‌گذارد (فقط وقتی `PUBLIC_BASE_URL` نشانیِ کامل است) و `catalog_pages.hero` روی عکسِ محصول یک QR ِ «سه‌بعدی و AR» می‌کشد. اپِ product3d نصب نباشد هیچ اثری ندارد.

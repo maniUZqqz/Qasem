@@ -37,6 +37,7 @@
 | `multiangle_core.py` | Multi-angle video from ONE camera: the pure math (agent 2.11, feature «چندزاویه»). |
 | `multiangle_engine.py` | The pixels of «چندزاویه»: subject tracking, virtual cameras, the auto-edit and 2.5D camera moves (agent 2.11). |
 | `multiangle_jobs.py` | Node side of «چندزاویه» (multi-angle video from one camera): job kinds, heartbeat capabilities and the AUTOMATIC install (agent 2.11). |
+| `product3d_jobs.py` | Node side of «مدل سه‌بعدی از عکس محصول»: kinds `product3d.build/fetch/drop/selftest`, heartbeat `caps.product3d_ready`, assets kept on this node (`<data>/assets/product3d`). Pipeline code: `product3d/` (README-fa.md there); installs: `requirements.d/product3d*.json`. |
 | `nm_data.py` | جایی که این نود هر چیزِ دانلودشده، ساخته‌شده یا شخصی را نگه می‌دارد (جدا از کد). |
 | `nm_fetch.py` | یک دانلودکنندهٔ پایدار برای هر چیزِ بزرگی که نود از سایت می‌گیرد (بستهٔ به‌روزرسانی، ویرایشگرها، Blender …). |
 | `ollama_jobs.py` | ollama.chat / ollama.generate روی نود با خروجیِ جریانی. |

@@ -73,7 +73,7 @@
 
 - `kinds`: نوع‌کارهایی که تا آماده شدنِ این ویژگی در صفِ سایت **منتظر** می‌مانند (ناموفق نمی‌شوند). `requires`: ترتیبِ نصب (مثلاً بعد از `node-js`).
 - `type`: `venv` · `pip` (نسخه‌های قفل؛ اول خودِ PyPI اگر از آن کامپیوتر پاسخ بدهد، وگرنه آینهٔ ایرانی و aliyun؛ با `"big": true` از «بازهٔ دانلود» پیروی می‌کند) · `archive` (zip از آینهٔ همین سایت، بعد نشانیِ عمومی؛ `sha256` بررسی می‌شود) ·
-  `files` (فایل‌های تکی؛ `hf-mirror.com` پیش از `huggingface.co`؛ نسخهٔ commit قفل) · `ffmpeg-nvenc` · `ort-gpu` (onnxruntime سرویسِ کارت دارد) · `cmd` (هر دستور/بررسی؛ `{DATA}` `{HERE}` `{PY}` `{VENVPY:نام}`).
+  `files` (فایل‌های تکی؛ `hf-mirror.com` پیش از `huggingface.co`؛ نسخهٔ commit قفل؛ `done_check` ِ اختیاری = دستوری که اگر بگذرد آیتم آماده است حتی وقتی فایل‌های «فقط برای نصب» پاک شده‌اند — مثلِ چرخِ torch در `product3d.json`) · `ffmpeg-nvenc` · `ort-gpu` (onnxruntime سرویسِ کارت دارد) · `cmd` (هر دستور/بررسی؛ `{DATA}` `{HERE}` `{PY}` `{VENVPY:نام}`).
 - «آینهٔ سایت»: فایل را در `data/up3d/downloads/` بگذارید و `{"site": "نام.zip"}` بنویسید (`https://سایت/3d/files/downloads/نام.zip`).
 - هر مورد اول **بررسی** می‌شود (آماده است؟ هیچ کاری نمی‌کند) و بعد نصب و دوباره بررسی. شکست = خطِ آخر و ۱۴ خطِ آخرِ لاگ در پنل + تلاشِ دوباره پس از ۱۰ / ۳۰ / ۹۰ / ۲۴۰ دقیقه + دکمهٔ «تلاش دوباره».
 - ویژگی‌هایی که امروز هست: `gpu-runtime` (onnxruntime-directml برای جداسازی و RVM)، `ffmpeg-nvenc`، `node-js` (Node 20 قابل‌حمل در `<data>/vendor/node`)، `asr-gpu` (faster-whisper + CUDA 12 + مدلِ small).

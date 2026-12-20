@@ -178,6 +178,7 @@ export const PAGES: PanelPage[] = [
   // ماسکوتِ قدیمی جایش را به بخشِ «شخصیتِ برند» داده؛ صفحه می‌ماند و از «شخصیتِ برند ⇐ نمای کلی» (پیوندِ پایینِ صفحه) باز می‌شود (منوی ۱۴۰۵/۰۹/۱۶)
   { key: "mascot", section: "content", label: "ماسکوتِ قدیمی (آدمک‌چوبی)", icon: "users", to: (id) => `/stores/${id}/mascot`, menu: false },
   { key: "multiangle", section: "content", label: "چندزاویه", icon: "camera", to: (id) => `/stores/${id}/multiangle` },
+  { key: "product3d", section: "content", label: "مدل سه‌بعدی از عکس", icon: "box", to: (id) => `/stores/${id}/product3d` },
   { key: "guided_shoot", section: "content", label: "فیلم‌برداریِ هدایت‌شده", icon: "camera", to: (id) => `/stores/${id}/shoot` },
   { key: "piece_regen", section: "content", label: "بازسازیِ یک تکه", icon: "refresh", to: (id) => `/stores/${id}/regen` },
 

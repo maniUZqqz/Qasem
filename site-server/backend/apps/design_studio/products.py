@@ -86,7 +86,7 @@ def site_totals(store) -> dict:
 
 
 def snapshot(store, ids: list[int] | None = None, *, only_available: bool = True, limit: int = MAX_PRODUCTS) -> list[dict]:
-    """⇒ فهرستِ محصولات (ترتیب: دسته، شناسه). هر مورد: id، name، sku، short، desc، price، compare_at، currency، category، images[ref]، attrs، tags، price_note.
+    """⇒ فهرستِ محصولات (ترتیب: دسته، شناسه). هر مورد: id، name، sku، short، desc، price، compare_at، currency، category، images[ref]، attrs، tags، price_note و (اگر مدلِ سه‌بعدیِ عمومی دارد) model3d_url.
 
     محصولِ «استعلام قیمت» (قیمتِ صفر + یادداشتِ «استعلام»؛ ``apps.products.pricing``) ``price=None`` می‌گیرد و ``price_note="استعلام قیمت"``: قیمتِ منتشرنشده
     «رایگان» چاپ نمی‌شود، فهرستِ قیمت برایش صفحه نمی‌سازد و دکمه/قرصِ قیمت به‌جایش «استعلام قیمت» می‌نویسد. قیمتِ صفرِ بدونِ این نشانه همان‌طور می‌ماند (آن واقعاً رایگان است)."""
@@ -126,6 +126,15 @@ def snapshot(store, ids: list[int] | None = None, *, only_available: bool = True
             row["image_fallback"] = True
             n_missing += 1
         out.append(row)
+    try:                                             # مدلِ سه‌بعدیِ عمومی (اپِ product3d) ⇒ QR ِ «سه‌بعدی و AR» در صفحهٔ هیروی کاتالوگ
+        from apps.product3d.services import public_view_urls
+
+        m3d = public_view_urls(store, [r["id"] for r in out])
+    except Exception:  # noqa: BLE001 — اپِ مدلِ سه‌بعدی نصب نیست یا جدولش هنوز نیست
+        m3d = {}
+    for r in out:
+        if r["id"] in m3d:
+            r["model3d_url"] = m3d[r["id"]]
     if ids:                                          # به ترتیبِ خواستهٔ کاربر
         order = {pk: i for i, pk in enumerate(ids)}
         out.sort(key=lambda r: order.get(r["id"], 10**9))

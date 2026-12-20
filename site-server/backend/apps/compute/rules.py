@@ -70,7 +70,7 @@ CATEGORIES: dict[str, dict] = {
     },
     "render": {
         "label": "تصویر و رندر", "hint": "ساختِ تصویر، ویرایشِ عکس، موشن، شخصیتِ برند، سه‌بعدی و چندزاویه.",
-        "kinds": ["comfy.*", "photo.*", "brandchar.*", "motion.*", "up3d.*", "multiangle.*"], "night": _NIGHT, "default_mode": "now",
+        "kinds": ["comfy.*", "photo.*", "brandchar.*", "motion.*", "up3d.*", "multiangle.*", "product3d.build"], "night": _NIGHT, "default_mode": "now",
         "modes": [m for m in MODES if m != "manual"],
     },
     "ai_text": {
@@ -95,7 +95,7 @@ ORDER = list(CATEGORIES)
 _EXACT = {"ollama.pull": "download", "node.models": "download"}
 _PREFIX = (("ollama.", "ai_text"), ("voice.", "voice"), ("asr.", "voice"), ("pron.", "voice"), ("video.", "video"), ("edit.", "video"),
            ("comfy.", "render"), ("photo.", "render"), ("brandchar.", "render"), ("motion.", "render"), ("up3d.", "render"),
-           ("multiangle.", "render"))
+           ("multiangle.", "render"), ("product3d.build", "render"))
 _TTL_S = 3.0
 _cache: dict = {"at": 0.0, "rows": None}
 

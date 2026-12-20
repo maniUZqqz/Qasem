@@ -500,7 +500,7 @@ def _kinds_q(node: ComputeNode) -> Q:
 
 
 CAPABILITY_PREFIXES = {"comfy": "comfyui", "photo": "photo", "video": "video", "voice": "voice", "ollama": "ollama",
-                       "edit": "ffmpeg", "multiangle": "multiangle", "ig": "instagram", "crawl": "crawl",
+                       "edit": "ffmpeg", "multiangle": "multiangle", "product3d": "product3d", "ig": "instagram", "crawl": "crawl",
                        "motion": "motion_render", "brandchar": "comfyui"}
 
 
@@ -558,6 +558,19 @@ def multiangle_blocked(node: ComputeNode, job: ComputeJob) -> bool:
     return not ready.get(job.kind.split(".", 1)[1])
 
 
+def product3d_blocked(node: ComputeNode, job: ComputeJob) -> bool:
+    """یک کارِ product3d.build که این گره هنوز نباید بگیرد: محیطِ ساخت (Blender، torch، مدلِ TripoSR) یا موتورِ خواسته‌شده (مثلاً Hunyuan3D-2) هنوز نصب نیست.
+    گره خودش همه‌چیز را نصب می‌کند (requirements.d/product3d*.json) و caps.product3d_ready {build، engines{...}، blender} را گزارش می‌دهد؛ کار تا آن موقع در صف می‌ماند.
+    product3d.fetch / drop / selftest فقط عاملِ به‌روز می‌خواهند و مسدود نمی‌شوند."""
+    if job.kind != "product3d.build":
+        return False
+    ready = (node.capabilities or {}).get("product3d_ready") or {}
+    if not ready.get("build"):
+        return True
+    engine = str((job.payload or {}).get("engine") or "triposr")
+    return not (ready.get("engines") or {}).get(engine)
+
+
 def kind_unsupported(node: ComputeNode, job: ComputeJob) -> bool:
     """The node's agent has no handler for this kind (agent 2.11 advertises caps["kinds"]; older agents are offered only the kinds they
     always had). Such a job waits in the durable queue until a node that knows it comes online - it is never failed for this."""
@@ -601,7 +614,7 @@ def job_blocked(node: ComputeNode, job: ComputeJob) -> bool:
     """Every «this node cannot take it yet, keep it queued» rule in one place (audio models, matting models, unknown kinds,
     features still being installed)."""
     return (audio_blocked(node, job) or matting_blocked(node, job) or kind_unsupported(node, job)
-            or bootstrap_blocked(node, job) or multiangle_blocked(node, job)
+            or bootstrap_blocked(node, job) or multiangle_blocked(node, job) or product3d_blocked(node, job)
             or motion_blocked(node, job) or brandchar_blocked(node, job))
 
 

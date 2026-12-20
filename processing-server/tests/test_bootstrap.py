@@ -461,6 +461,24 @@ class ArchiveAndFilesTests(Base):
         eng.run_once()
         self.assertEqual(eng.status()["features"]["a"]["state"], "ready")
 
+    def test_install_only_files_with_done_check_are_not_downloaded_again(self):
+        """آزمون: فایلِ «فقط برای نصب» با done_check ِ موفق آماده است حتی اگر پاک شده باشد؛ done_check ِ ناموفق ⇒ دانلودِ عادی."""
+        blob = b"w" * 12
+        self.spec("t", items=[{"id": "wheel", "type": "files", "dest": "pip-wheels", "big": False,
+                               "done_check": ["{PY}", "-c", "torch-is-installed"],
+                               "files": [{"path": "w.whl", "size": 12, "sources": [{"url": "http://x/w.whl"}]}]}])
+        self.sys.downloads["http://x/w.whl"] = blob
+        self.sys.cmd_rc["torch-is-installed"] = 0
+        eng = self.engine()
+        eng.run_once()
+        self.assertEqual(eng.status()["features"]["t"]["state"], "ready")
+        self.assertEqual(self.sys.fetches, [])                       # torch works ⇒ the wheel is never fetched
+        self.sys.cmd_rc["torch-is-installed"] = 1
+        eng = self.engine()
+        eng.run_once()
+        self.assertEqual(self.sys.fetches, ["http://x/w.whl"])      # not installed ⇒ the normal download
+        self.assertTrue(os.path.isfile(os.path.join(self.data, "pip-wheels", "w.whl")))
+
     def test_files_are_fetched_one_by_one_and_checked_by_size(self):
         """آزمون: «files are fetched one by one and checked by size»"""
         blob = b"x" * 10

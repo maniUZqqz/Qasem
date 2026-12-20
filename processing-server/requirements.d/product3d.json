@@ -1,0 +1,258 @@
+{
+ "feature": "product3d",
+ "title_fa": "مدل سه‌بعدی از عکس محصول (TripoSR + Blender روی کارت گرافیک)",
+ "order": 70,
+ "needs_gpu": true,
+ "platform": [
+  "win"
+ ],
+ "kinds": [
+  "product3d.build"
+ ],
+ "note": "(tifffile is pinned: newer releases need numpy>=2.1 and would pull numpy away from the 1.26.4 pin that torch-deps and the engines use.) Photo -> 3D model on the RTX card. Everything lives in its own environment venvs/product3d (CUDA torch 2.5.1 cu121, from the PyTorch index, resumable as a plain file first) so no other feature is touched. The two wheels are only needed for the install: «wheels-cleanup» deletes them once torch imports with CUDA, and «torch-wheel» counts as ready through its done_check, so they are never downloaded again. Default engine TripoSR (MIT, Stability AI + Tripo; code pinned to a commit and patched by product3d/setup_patch.py so it uses scikit-image marching cubes instead of the C++ torchmcubes that cannot be built on this node). Background removal IS-Net general use (Apache-2.0, the file the matting package already uses). Blender 4.5.14 LTS (GPL-3.0, only run, never linked) is the SAME archive the blender-3d feature unpacks (identical dest and sha256, so it is installed once). The alternative engine Hunyuan3D-2 mini is a separate feature (product3d-hunyuan) because its licence has a territory clause.",
+ "items": [
+  {
+   "id": "venv",
+   "type": "venv",
+   "name": "product3d",
+   "title": "Python environment venvs/product3d"
+  },
+  {
+   "id": "pip-torch-deps",
+   "type": "pip",
+   "venv": "product3d",
+   "title": "numpy, networkx, sympy ... (what torch needs, from PyPI)",
+   "packages": [
+    "numpy==1.26.4",
+    "filelock==4.5.1",
+    "typing-extensions==4.16.0",
+    "networkx==3.7",
+    "jinja2==3.1.6",
+    "fsspec==2026.9.0",
+    "sympy==1.13.1",
+    "setuptools==84.2.1",
+    "Pillow==10.4.0"
+   ],
+   "timeout_s": 1800
+  },
+  {
+   "id": "torch-wheel",
+   "type": "files",
+   "title": "torch 2.5.1 + CUDA 12.1 (2.4 GB; resumable)",
+   "dest": "pip-wheels",
+   "big": true,
+   "files": [
+    {
+     "path": "torch-2.5.1+cu121-cp312-cp312-win_amd64.whl",
+     "size": 2449331371,
+     "sha256": "473d76257636c66b22cbfac6f616d6b522ef3d3473c13decb1afda22a7b059eb",
+     "sources": [
+      {
+       "url": "https://download.pytorch.org/whl/cu121/torch-2.5.1%2Bcu121-cp312-cp312-win_amd64.whl"
+      }
+     ]
+    },
+    {
+     "path": "torchvision-0.20.1+cu121-cp312-cp312-win_amd64.whl",
+     "size": 6063634,
+     "sha256": "12b764936fc3fde29d7165adc7c721e491fa75c7a498c9fbaa08757b5fe59fe7",
+     "sources": [
+      {
+       "url": "https://download.pytorch.org/whl/cu121/torchvision-0.20.1%2Bcu121-cp312-cp312-win_amd64.whl"
+      }
+     ]
+    }
+   ],
+   "done_check": [
+    "{VENVPY:product3d}",
+    "-c",
+    "import torch,torchvision;assert torch.__version__.startswith('2.5.1');assert torch.version.cuda"
+   ],
+   "check_timeout_s": 300
+  },
+  {
+   "id": "torch",
+   "type": "cmd",
+   "title": "install torch + torchvision from the downloaded wheels",
+   "check": [
+    "{VENVPY:product3d}",
+    "-c",
+    "import torch,torchvision;assert torch.__version__.startswith('2.5.1');assert torch.version.cuda"
+   ],
+   "install": [
+    "{VENVPY:product3d}",
+    "-m",
+    "pip",
+    "install",
+    "--no-deps",
+    "--no-index",
+    "{DATA}/pip-wheels/torch-2.5.1+cu121-cp312-cp312-win_amd64.whl",
+    "{DATA}/pip-wheels/torchvision-0.20.1+cu121-cp312-cp312-win_amd64.whl"
+   ],
+   "check_timeout_s": 300,
+   "timeout_s": 3600
+  },
+  {
+   "id": "wheels-cleanup",
+   "type": "cmd",
+   "title": "delete the torch wheels once torch works (2.4 GB back on drive C)",
+   "check": [
+    "{VENVPY:product3d}",
+    "{HERE}/product3d/setup_patch.py",
+    "{DATA}",
+    "--check",
+    "--wheels"
+   ],
+   "install": [
+    "{VENVPY:product3d}",
+    "{HERE}/product3d/setup_patch.py",
+    "{DATA}",
+    "--wheels"
+   ],
+   "check_timeout_s": 300,
+   "timeout_s": 300
+  },
+  {
+   "id": "pip-libs",
+   "type": "pip",
+   "venv": "product3d",
+   "title": "transformers, diffusers, scikit-image, trimesh, onnxruntime ...",
+   "packages": [
+    "scipy==1.13.1",
+    "scikit-image==0.24.0",
+    "trimesh==4.5.3",
+    "omegaconf==2.3.0",
+    "einops==0.8.0",
+    "opencv-python-headless==4.10.0.84",
+    "PyYAML==6.0.4",
+    "tqdm==4.70.1",
+    "safetensors==0.4.5",
+    "huggingface_hub==0.26.5",
+    "transformers==4.46.3",
+    "accelerate==1.1.1",
+    "diffusers==0.31.0",
+    "onnxruntime-directml==1.24.4",
+    "imageio==2.36.1",
+    "tifffile==2025.3.30"
+   ],
+   "timeout_s": 3600
+  },
+  {
+   "id": "blender",
+   "type": "archive",
+   "title": "Blender 4.5.14 LTS (win-x64; shared with blender-3d)",
+   "dest": "vendor/blender",
+   "strip": 1,
+   "check_file": "vendor/blender/blender.exe",
+   "size": 398661046,
+   "sha256": "b9533d2397ac1984db4466fb23a7a4649391cca93f6e84209f9bcc60d071c8b9",
+   "big": true,
+   "sources": [
+    {
+     "site": "blender-windows.zip"
+    },
+    {
+     "url": "https://download.blender.org/release/Blender4.5/blender-4.5.14-windows-x64.zip"
+    }
+   ]
+  },
+  {
+   "id": "isnet",
+   "type": "files",
+   "title": "IS-Net general use (Apache-2.0): background removal",
+   "dest": "models/photo-matting",
+   "files": [
+    {
+     "path": "isnet-general-use.onnx",
+     "size": 178648008,
+     "sha256": "60920e99c45464f2ba57bee2ad08c919a52bbf852739e96947fbb4358c0d964a",
+     "sources": [
+      {
+       "site": "isnet-general-use.onnx"
+      },
+      {
+       "url": "https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "triposr-code",
+   "type": "archive",
+   "size": 31282920,
+   "sha256": "a7b3871a1b4377bef96cbfb99bdc952bdd4f5df9f65fea4208d978a343fd1162",
+   "title": "TripoSR code (MIT) at a pinned commit",
+   "dest": "vendor/triposr",
+   "strip": 1,
+   "check_file": "vendor/triposr/tsr/system.py",
+   "big": false,
+   "sources": [
+    {
+     "site": "product3d-triposr-code.zip"
+    },
+    {
+     "url": "https://codeload.github.com/VAST-AI-Research/TripoSR/zip/107cefdc244c39106fa830359024f6a2f1c78871"
+    }
+   ]
+  },
+  {
+   "id": "triposr-model",
+   "type": "files",
+   "title": "TripoSR weights (MIT, 1.7 GB)",
+   "dest": "models/product3d/triposr",
+   "big": true,
+   "files": [
+    {
+     "path": "config.yaml",
+     "size": 987,
+     "sources": [
+      {
+       "hf": "stabilityai/TripoSR/resolve/main/config.yaml"
+      }
+     ]
+    },
+    {
+     "path": "model.ckpt",
+     "size": 1677246742,
+     "sha256": "429e2c6b22a0923967459de24d67f05962b235f79cde6b032aa7ed2ffcd970ee",
+     "sources": [
+      {
+       "hf": "stabilityai/TripoSR/resolve/main/model.ckpt"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "patch",
+   "type": "cmd",
+   "title": "patch TripoSR (scikit-image marching cubes)",
+   "check": [
+    "{VENVPY:product3d}",
+    "{HERE}/product3d/setup_patch.py",
+    "{DATA}",
+    "--check"
+   ],
+   "install": [
+    "{VENVPY:product3d}",
+    "{HERE}/product3d/setup_patch.py",
+    "{DATA}"
+   ],
+   "check_timeout_s": 60,
+   "timeout_s": 120
+  },
+  {
+   "id": "verify",
+   "type": "cmd",
+   "title": "the card is visible to torch and the engine imports",
+   "check": [
+    "{VENVPY:product3d}",
+    "{HERE}/product3d/p3d_selftest.py",
+    "--env",
+    "{DATA}"
+   ],
+   "check_timeout_s": 300
+  }
+ ]
+}

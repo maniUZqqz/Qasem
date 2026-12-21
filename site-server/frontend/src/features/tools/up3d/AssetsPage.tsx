@@ -50,15 +50,15 @@ function meta(kind: CatalogKind, a: Asset): string {
     }
     case "product": {
       const p = a as ProductAsset;
-      return `ابعاد ${p.dimensions.map((x) => Math.round(x * 100)).join("×")} سانتی‌متر · گرفتن در ${Math.round(p.grasp.height * 100)}٪ ارتفاع`;
+      return `ابعاد ${p.dimensions.map((x) => fa(Math.round(x * 100))).join("×")} سانتی‌متر · گرفتن در ${fa(Math.round(p.grasp.height * 100))}٪ ارتفاع`;
     }
     case "shot": {
       const s = a as Shot;
-      return `قاب ${s.framing.height}m · لنز ${s.framing.lens}mm · f/${s.framing.fstop} · سوژه: ${s.subject}`;
+      return `قاب ${fa(s.framing.height)} متر · لنز ${fa(s.framing.lens)} میلی‌متر · f/${fa(s.framing.fstop)} · سوژه: ${s.subject}`;
     }
     case "render_profile": {
       const r = a as RenderProfile;
-      return `${r.engine} · ${r.resolution.long}px · ${r.samples ? `${r.samples} نمونه` : ""} · ${r.recommended === "gpu" ? "GPU" : "CPU"}`;
+      return `${r.engine} · ${fa(r.resolution.long)} پیکسل · ${r.samples ? `${fa(r.samples)} نمونه` : ""} · ${r.recommended === "gpu" ? "GPU" : "CPU"}`;
     }
     case "character": {
       const c = a as Character;

@@ -487,8 +487,10 @@ def waiting_status(job, info):
             text = 'در صف — منتظرِ روشن شدنِ سرورِ پردازشِ %s؛ با روشن‌شدن خودش را به‌روز می‌کند، Blender را نصب می‌کند و این کار را اجرا می‌کند' % names
         return {'status': text, 'badge': 'منتظرِ سرورِ پردازش', 'tone': 'info'}
     if gpu_only:
-        return {'status': 'در صف — کیفیتِ «%s» کارتِ گرافیک می‌خواهد و هیچ کارگرِ GPU آنلاین نیست؛ با آنلاین شدنِ آن خودکار اجرا می‌شود '
-                          '(یا «اجرا روی CPU» را بزنید که کندتر است)' % profile_title(job.profile),
+        # insightup: راهنمای «اجرا روی CPU» فقط وقتی دکمه‌اش در پنل هست (WaitingAlert: canCpu = کارگری آنلاین باشد)
+        hint = ' (یا «اجرا روی CPU» را بزنید که کندتر است)' if info.get('online') else ''
+        return {'status': 'در صف — کیفیتِ «%s» کارتِ گرافیک می‌خواهد و هیچ کارگرِ GPU آنلاین نیست؛ با آنلاین شدنِ آن خودکار اجرا می‌شود%s'
+                          % (profile_title(job.profile), hint),
                 'badge': 'منتظرِ کارگرِ GPU', 'tone': 'warn'}
     return {'status': 'در صف — هیچ کارگری آنلاین نیست؛ با آنلاین شدنِ یک کارگر خودکار اجرا می‌شود', 'badge': 'منتظرِ کارگر', 'tone': 'warn'}
 

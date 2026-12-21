@@ -11,7 +11,7 @@ import { Link } from "react-router-dom";
 
 import Icon from "../../../components/Icon";
 import { Badge, Button, Card, EmptyState, ErrorBox, Field, Input, PageHeader, Spinner, Table } from "../../../components/ui";
-import { ago, errMsg, fa, up3d } from "./api";
+import { ago, errMsg, fa, profileFa, up3d } from "./api";
 import { Advanced, Muted, useToast } from "./shared";
 import type { GpuNode, Worker } from "./types";
 
@@ -23,7 +23,7 @@ import type { GpuNode, Worker } from "./types";
 const PROFILE_OPTIONS: { id: string; name: string }[] = [
   { id: "standard", name: "استاندارد" },
   { id: "high", name: "بالا" },
-  { id: "ultra", name: "4K" },
+  { id: "ultra", name: "۴K" },
   { id: "preview", name: "پیش‌نمایش" },
 ];
 
@@ -186,7 +186,7 @@ export default function WorkersPage() {
       <PageHeader title="کارگرهای رندر" />
       <Muted>
         رندرِ سنگین داخلِ پنل اجرا نمی‌شود؛ «کارگر» کار را می‌گیرد، با Blender رندر می‌کند و نتیجه را پس می‌فرستد. کارگرِ <b>server-cpu</b> روی همین
-        سرور با اولویتِ پایین فقط پیش‌نمایش می‌سازد. کیفیتِ <b>استاندارد/بالا/4K</b> روی کارتِ گرافیکِ «سرورِ پردازش» (مثلاً RTX 3060) اجرا می‌شود و
+        سرور با اولویتِ پایین فقط پیش‌نمایش می‌سازد. کیفیتِ <b>استاندارد/بالا/۴K</b> روی کارتِ گرافیکِ «سرورِ پردازش» (مثلاً RTX ۳۰۶۰) اجرا می‌شود و
         همه‌چیزش خودکار است: چیزی نصب یا روشن نمی‌کنید، فقط سرورِ پردازش را به‌روز و روشن می‌کنید.
       </Muted>
       <ErrorBox message={error} />
@@ -275,7 +275,7 @@ export default function WorkersPage() {
                       {n.worker_online ? (
                         <>
                           <Badge tone={n.worker_capable ? "ok" : "warn"}>{n.worker_capable ? "آنلاین" : "قدیمی"}</Badge>{" "}
-                          {n.worker_gpu ? "GPU" : "بی‌GPU؟"} {n.worker_blender || ""} {n.worker_version ? `· up3d ${n.worker_version}` : ""}
+                          {n.worker_gpu ? "GPU" : "بی‌GPU؟"} {n.worker_blender || ""} {n.worker_version ? `· up3d ${fa(n.worker_version)}` : ""}
                           {!n.worker_capable && (
                             <div style={{ color: "var(--warn)" }}>نرم‌افزارِ این کامپیوتر قدیمی است؛ با Update.bat (یا به‌روزرسانیِ خودکارِ سرورِ پردازش) به‌روز می‌شود</div>
                           )}
@@ -359,8 +359,8 @@ export default function WorkersPage() {
                   <td>
                     <b style={{ color: "var(--text)" }}>{w.name}</b> {!w.enabled && <Badge tone="bad">غیرفعال</Badge>}
                     <div className="text-xs" style={{ color: "var(--text-3)" }}>
-                      {w.profiles.length ? `فقط: ${w.profiles.join("، ")}` : "پروفایل: خودکار"}
-                      {w.capabilities.version ? ` · up3d ${String(w.capabilities.version)}` : ""}
+                      {w.profiles.length ? `فقط: ${w.profiles.map((x) => profileFa(x)).join("، ")}` : "پروفایل: خودکار"}
+                      {w.capabilities.version ? ` · up3d ${fa(String(w.capabilities.version))}` : ""}
                     </div>
                   </td>
                   <td>
@@ -376,7 +376,7 @@ export default function WorkersPage() {
                       </>
                     ) : (
                       <>
-                        <Badge>CPU</Badge> {w.capabilities.cpu_count ?? "?"} هسته
+                        <Badge>CPU</Badge> {w.capabilities.cpu_count != null ? fa(w.capabilities.cpu_count) : "?"} هسته
                       </>
                     )}
                     <div style={{ color: "var(--text-3)" }}>{w.capabilities.os || ""}</div>
@@ -472,7 +472,7 @@ export default function WorkersPage() {
               را بگیرید و در <code className="u3d-mono">C:\up3d</code> باز کنید (هسته، موتور، دارایی‌ها، افزونهٔ کاراکتر).
             </li>
             <li>از جدولِ بالا «فایلِ راه‌اندازیِ ویندوز» را بگیرید و داخلِ همان پوشه اجرا کنید. کارگر خودکار GPU را پیدا می‌کند (OptiX/CUDA) و کار می‌گیرد.</li>
-            <li>در همین صفحه وضعیتش «آنلاین» و «GPU» می‌شود؛ رندرهای «بالا» و «4K» خودکار به آن می‌روند.</li>
+            <li>در همین صفحه وضعیتش «آنلاین» و «GPU» می‌شود؛ رندرهای «بالا» و «۴K» خودکار به آن می‌روند.</li>
           </ol>
           <Muted className="mt-3">یا با خطِ فرمان روی هر سیستمی (لینوکس/مک/ویندوز):</Muted>
           <pre className="u3d-pre mt-1">{`python -m up3d worker --server ${server || "<SERVER>/3d"} --token <TOKEN> --name gpu-pc`}</pre>

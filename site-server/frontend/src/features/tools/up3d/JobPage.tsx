@@ -11,7 +11,7 @@ import { Link, useParams } from "react-router-dom";
 
 import Icon from "../../../components/Icon";
 import { Alert, Badge, Button, Card, ErrorBox, SectionTitle, Spinner } from "../../../components/ui";
-import { P, dur, errMsg, fa, up3d, when } from "./api";
+import { P, dur, errMsg, fa, logFa, profileFa, up3d, when } from "./api";
 import { qualitySummary } from "./editor/QualityPanel";
 import { waitText } from "./queueText";
 import { Bar, JobSteps, Muted, StateBadge, WaitingAlert, usePoll, useToast } from "./shared";
@@ -169,7 +169,7 @@ export default function JobPage() {
               <StateBadge job={job} />
             </div>
             <p className="text-sm" style={{ color: "var(--text-2)" }}>
-              {wait ? wait.text : job.message || ""}
+              {wait ? wait.text : logFa(job.message)}
             </p>
             {!job.final && (
               <div className="mt-2">
@@ -186,7 +186,7 @@ export default function JobPage() {
                 <tr>
                   <td>کیفیت</td>
                   <td>
-                    <span>{job.profile_label || job.profile || "—"}</span>
+                    <span>{profileFa(job.profile, job.profile_label)}</span>
                     {job.quality && <span> · تنظیمِ دستی: {qualitySummary(job.quality)}</span>}
                   </td>
                 </tr>
@@ -302,7 +302,8 @@ export default function JobPage() {
                 stickRef.current = el.scrollTop + el.clientHeight >= el.scrollHeight - 20;
               }}
             >
-              {job.log || ""}
+              {/* insightup: نمایشِ فارسی (برچسبِ وضعیت، گام، کیفیت، خطای سرویس) با رقمِ فارسی؛ متنِ ذخیره‌شده همان است */}
+              {logFa(job.log)}
             </pre>
           </Card>
           {engine && (

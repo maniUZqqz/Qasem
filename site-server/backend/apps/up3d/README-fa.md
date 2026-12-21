@@ -119,3 +119,10 @@ flock -w 3600 /root/nm-heavy.lock ../venv/bin/python -X utf8 manage.py test apps
 - `services.profile_title(profile)` / `fa_num` — نامِ فارسیِ کیفیت و رقمِ فارسی؛ `api.job_json` کلیدِ `profile_label` را دارد. پیامِ لحظهٔ آماده‌سازی و خطِ «درخواست» ِ لاگ رقمِ فارسی و نامِ فارسیِ کیفیت دارند.
 - `node_install_state` متنِ نصب را با `install_wait.detail_fa` فارسی می‌کند (نه «MB of …»).
 - آزمون: `tests_wait_status.py`.
+
+## insightup (۱۴۰۵/۰۹/۲۹) — برچسب‌های فارسی
+
+- `api.project_json` — `result.profile_label`: نامِ فارسیِ کیفیتِ آخرین ویدئو (برای نشانِ «ویدئو آماده (…)» ِ داشبورد).
+- `services.waiting_status` — راهنمای «(یا «اجرا روی CPU» را بزنید …)» فقط وقتی کارگری آنلاین است (همان شرطِ دکمهٔ `WaitingAlert`)؛ وگرنه جمله به دکمه‌ای که نیست اشاره نمی‌کند.
+- گزارشِ کار (`Job.log`) عوض نمی‌شود؛ پنل آن را با `format.logFa` فارسی نشان می‌دهد.
+- آزمون: `tests_insightup.py`.

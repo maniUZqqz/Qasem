@@ -12,7 +12,7 @@ import { Link } from "react-router-dom";
 import Icon from "../../../components/Icon";
 import { openTool } from "../../../components/Layout";
 import { Badge, Card, EmptyState, ErrorBox, SectionTitle, Spinner, Stat } from "../../../components/ui";
-import { P, ago, errMsg, fa, up3d } from "./api";
+import { P, ago, errMsg, fa, profileFa, up3d } from "./api";
 import { JobLine, Muted, WaitingAlert, usePoll, useToast } from "./shared";
 import type { Dashboard, Job, Worker } from "./types";
 
@@ -224,7 +224,12 @@ export default function DashboardPage() {
             </div>
             <div className={caps.gpu.length ? "ok" : "warn"}>
               <i>{caps.gpu.length ? "✓" : "!"}</i>
-              <span>۷۲۰p / ۱۰۸۰p / 4K: {caps.gpu.length ? caps.gpu.join("، ") : "کارگرِ GPU آنلاین نیست (فقط با «اجرا روی CPU»، خیلی کند)"}</span>
+              <span>۷۲۰p / ۱۰۸۰p / ۴K: {caps.gpu.length
+                  ? caps.gpu.join("، ")
+                  : // راهنمای «اجرا روی CPU» فقط وقتی دکمه‌اش در کارِ منتظر دیده می‌شود (کارگرِ CPU ِ آنلاین؛ همان canCpu در WaitingAlert)
+                    caps.cpu.length
+                    ? "کارگرِ GPU آنلاین نیست (فقط با «اجرا روی CPU»، خیلی کند)"
+                    : "کارگرِ GPU آنلاین نیست"}</span>
             </div>
           </div>
           <Link to={P.workers()} className="u-btn u-btn-secondary u-btn-sm mt-3">
@@ -291,7 +296,7 @@ export default function DashboardPage() {
                     ) : (
                       <Badge tone="info">در حالِ برنامه‌ریزی…</Badge>
                     )}
-                    {p.result ? <Badge tone="brand">ویدئو آماده ({p.result.profile})</Badge> : <Badge>بی‌ویدئو</Badge>}
+                    {p.result ? <Badge tone="brand">ویدئو آماده ({profileFa(p.result.profile, p.result.profile_label)})</Badge> : <Badge>بی‌ویدئو</Badge>}
                   </div>
                   <div className="mt-0.5 text-xs" style={{ color: "var(--text-3)" }}>
                     {ago(p.updated)}

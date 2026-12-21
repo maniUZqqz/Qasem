@@ -10,7 +10,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { Card, EmptyState, ErrorBox, PageHeader, Spinner, Table } from "../../../components/ui";
-import { P, dur, errMsg, fa, up3d, when } from "./api";
+import { P, dur, errMsg, fa, logFa, up3d, when } from "./api";
 import { Bar, StateBadge, usePoll } from "./shared";
 import type { Job } from "./types";
 
@@ -85,7 +85,7 @@ export default function JobsPage() {
                   <td>
                     {!j.final && <Bar value={j.progress} />}
                     <div className="text-xs" style={{ color: "var(--text-3)" }}>
-                      {j.message || ""}
+                      {logFa(j.message)}
                     </div>
                     {j.waiting && j.waiting.eligible.length === 0 && (
                       <div className="text-xs font-semibold" style={{ color: "var(--warn)" }}>

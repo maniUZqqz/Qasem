@@ -91,7 +91,9 @@ def project_json(p, full=True):
          'poster': SV.file_url(p.poster), 'version': v.number if v else None, 'valid': v.valid if v else False}
     lv = p.latest_video()
     d['result'] = {'video': SV.file_url((lv.files or {}).get('final.mp4')), 'poster': SV.file_url((lv.files or {}).get('poster.jpg')),
-                   'job': lv.pk, 'profile': lv.profile, 'qc': (lv.qc or {}).get('result')} if lv else None
+                   'job': lv.pk, 'profile': lv.profile, 'qc': (lv.qc or {}).get('result'),
+                   # insightup: نامِ فارسیِ کیفیت برای نشانِ «ویدئو آماده (…)» ِ داشبورد (به‌جای «standard»)
+                   'profile_label': SV.profile_title(lv.profile)} if lv else None
     if full:
         d['document'] = v.document if v else None
         d['report'] = v.report if v else None

@@ -305,7 +305,7 @@ python -m up3d worker --server ${server}/3d --token T  # کارگرِ رندر`}
                     <td>GPU (مثلاً RTX 3060)</td>
                   </tr>
                   <tr>
-                    <td>4K</td>
+                    <td>۴K</td>
                     <td>Cycles ۵۱۲، زیرتقسیمِ ۲</td>
                     <td>2160×3840</td>
                     <td>GPU ِ قوی</td>

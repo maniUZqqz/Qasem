@@ -514,6 +514,8 @@ export type ProjectResult = {
   poster: string;
   job: number;
   profile: string;
+  /** insightup: نامِ فارسیِ کیفیت از سرور («استاندارد (۷۲۰p)»)؛ سرورِ قدیمی ⇐ نیست و profileFa جایش را می‌گیرد. */
+  profile_label?: string;
   qc: string | null;
 };
 

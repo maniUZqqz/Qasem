@@ -13,7 +13,7 @@ import { Link } from "react-router-dom";
 
 import Icon from "../../../components/Icon";
 import { Alert, Badge, Button } from "../../../components/ui";
-import { P, dur, errMsg, fa, up3d } from "./api";
+import { P, dur, errMsg, fa, logFa, profileFa, up3d } from "./api";
 import { queuedText, waitText } from "./queueText";
 import type { Catalog, Job, JobState, Status } from "./types";
 
@@ -125,7 +125,7 @@ export function JobLine({ job, action }: { job: Job; action?: ReactNode }) {
         <StateBadge job={job} />
       </div>
       <div className="mt-0.5 text-xs" style={{ color: "var(--text-3)" }}>
-        <span>{job.profile_label || job.profile || ""}</span>
+        <span>{profileFa(job.profile, job.profile_label)}</span>
         {frames}
         {eta}
         {job.worker ? ` · ${job.worker}` : ""}
@@ -138,7 +138,7 @@ export function JobLine({ job, action }: { job: Job; action?: ReactNode }) {
       )}
       {job.message && !wait && (
         <div className="mt-1 text-xs" style={{ color: "var(--text-3)" }}>
-          {job.message}
+          {logFa(job.message)}
         </div>
       )}
       {/* nmpolish: کارِ منتظر همان یک جملهٔ فارسیِ waitText را نشان می‌دهد (نه پیامِ کهنهٔ لحظهٔ آماده‌سازی و نه «منتظرِ کارگر» ِ جدا) */}
@@ -288,7 +288,7 @@ export function WaitingAlert({ job, onAllowCpu, onCancel }: { job: Job; onAllowC
       )}
       {!ready && queueNodes.length === 0 && !waitsForNode && (
         <div>
-          {gpuOnly ? `کیفیتِ «${job.profile_label || job.profile}» کارگرِ GPU می‌خواهد. ` : ""}
+          {gpuOnly ? `کیفیتِ «${profileFa(job.profile, job.profile_label)}» کارگرِ GPU می‌خواهد. ` : ""}
           {w.online.length
             ? `کارگرهای آنلاین: ${w.online.join("، ")}${gpuOnly ? " (CPU؛ برای این کیفیت مناسب نیستند)" : ""}.`
             : "هیچ کارگری آنلاین نیست."}

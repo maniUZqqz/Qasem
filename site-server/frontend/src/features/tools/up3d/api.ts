@@ -383,7 +383,7 @@ export const up3d = {
 
 export { fa };
 
-export { dur } from "./format";
+export { dur, logFa, profileFa } from "./format"; // insightup: برچسبِ فارسیِ کیفیت و گزارشِ فارسی
 
 /** تاریخ-ساعتِ کوتاهِ فارسی. */
 export function when(value: string | null | undefined): string {

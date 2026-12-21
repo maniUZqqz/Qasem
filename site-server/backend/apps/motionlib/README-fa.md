@@ -106,3 +106,16 @@ Blender همان ۴٫۵ LTSِ موتورِ سه‌بعدی است (`<data>/vendo
 ## نکته‌های ۱۲/۱۹
 - فهرستِ `GET motionlib/models/` هم `bone_map` و `build_params` دارد (نمایشگرِ سه‌بعدیِ پنل مدل را از فهرست می‌گیرد؛ بی این دو اسکلت «ناشناخته» دیده می‌شد و رنگ‌های سازنده اعمال نمی‌شد).
 - بندانگشتی/پیش‌نمایشِ عمومی (`motionlib/files/…`) سقفِ درخواستِ جدا دارد: `PublicFilesThrottle` (پیش‌فرض ۹۰۰ در دقیقه برای هر IP؛ `THROTTLE_MOTIONLIB_FILES` در .env)، چون شبکهٔ کتابخانه یک‌جا تا ۲۰۰ تصویر می‌خواهد و سقفِ عمومیِ anon (۳۰ در دقیقه) آن‌ها را با 429 رد می‌کرد.
+
+## اصلاحیهٔ بازبینی ۰۹/۲۹
+- **مجوزِ ترکیب** (`builder.merged_licence`): سخت‌گیرانه‌ترین جزء طبقِ `LICENCE_RANK` (user-upload > brand > CC-BY-4.0 > CMU-free-use > NM-Original > CC0-1.0)؛ مجوزِ ناشناخته = user-upload؛ هشدارِ «بارگذاریِ کاربر» در ذکرِ منبع می‌ماند؛ `stats.source_licences` همهٔ اجزا را نشان می‌دهد.
+- **InstAI**: `manage.py motionlib_issue_key --store <N> --env-file /etc/instai/instai.env --url http://127.0.0.1:8040` کلیدِ دامنهٔ `motionlib` می‌سازد (فقط نماهای خواندنی؛ نماهای نوشتنیِ فروشگاه کلیدِ API نمی‌پذیرند) و NM_MOTIONLIB_URL/KEY را در env می‌نویسد؛ سپس `systemctl restart instai-web`. چرخش = اجرای دوباره (کلیدِ قبلیِ هم‌نام باطل می‌شود).
+- **پیامِ کارها**: `nodejobs.node_status()` (همان که سرصفحه نشان می‌دهد) و `queued_text()`؛ دیگر همیشه «خاموش است» نمی‌گوید.
+- **انسان‌نما نیست**: گره پیش از اسکلت‌گذاری `bodyshape.humanoid_shape` را می‌سنجد ⇒ `rig_status=not_humanoid` + دلیل؛ اگر عاملِ قدیمی بی `shape_check` مشِ زیرِ ۲۰۰ مثلث را اسکلت‌گذاری کرده باشد، سایت همان را `not_humanoid` می‌کند. محدودیت: شخصیت‌های «چیبی» (سرِ پهن‌تر از شانه) هم رد می‌شوند؛ آن‌ها را اسکلت‌دار بارگذاری کنید.
+- **نام‌ها**: `ingest.clip_label` (نامِ کاربر روی کلیپ‌های FBX/blend؛ چندحرکتی ⇒ «نام — Walk»)؛ در خروجی نامِ فارسیِ Action حفظ (`motionlib_core.naming`)، رُبلاکس ASCII (`Motion_01` …) با نگاشت در `report.roblox.action_names`.
+- **خروجیِ GLB**: `blender_ops.strip_stray_objects` شکلِ استخوان و Emptyهای بی‌فرزند را پاک می‌کند؛ `glb_file_stats` مش/مثلث/ریشهٔ خالی را از JSON ِ فایل می‌شمارد. Icosphereِ پس از وارد کردن در Blender ساختهٔ واردکنندهٔ glTF است (مجموعهٔ glTF_not_exported).
+- **کاتالوگ**: قد به متر با `ingest.normalized_height` (همان قاعدهٔ `normalize_units` ِ خروجی؛ قدِ خام در `report.raw_height_units`)، نامِ یکتا با `catalog.dedupe_clip_names` (هر دو در `load_pack` و مهاجرتِ 0002)، بندانگشتیِ مدل با `manage.py motionlib_model_thumbs` (Blenderِ vendored ِ up3d روی سایت، زیرِ /root/nm-heavy.lock؛ هر مدل چند ثانیه) و در بارگذاریِ دوبارهٔ بسته حفظ می‌شود.
+- **حذفِ مدل**: `storage.remove_empty_dir` پوشهٔ `models/<slug>/` را هم برمی‌دارد.
+- **up3d**: `up3d-engine/up3d/templates.NATURAL_FOR` و `up3d_bridge.natural_slugs` (این کلیپ‌ها همیشه در بسته‌اند؛ کلیپِ حلقه‌شدنی تا ۳۰ ثانیه).
+- **جای فایل‌ها**: روی سایت فقط کلیپ‌های فشرده، GLBِ سبک، بندانگشتی و MP4ِ کوتاه (≈۳۳ مگابایت)؛ بقیه روی گره.
+- آزمون: `tests_fixes.py` و در processing `tests/test_motionlib_shape_names.py`.

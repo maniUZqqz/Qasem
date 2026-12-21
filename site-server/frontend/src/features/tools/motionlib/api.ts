@@ -62,7 +62,8 @@ export type Model = {
   textures: number;
   morph_targets: number;
   height_m: number;
-  rig_status: "humanoid_ok" | "needs_rig" | "no_rig" | "processing" | "failed";
+  /** not_humanoid: شکلِ مدل انسان‌نما نبود و اسکلت‌گذاریِ خودکار انجام نشد */
+  rig_status: "humanoid_ok" | "needs_rig" | "no_rig" | "not_humanoid" | "processing" | "failed";
   status: string;
   visibility: "global" | "store" | "private";
   store: number | null;

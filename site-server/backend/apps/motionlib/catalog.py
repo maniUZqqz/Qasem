@@ -5,7 +5,7 @@
   * ``clip_json`` / ``model_json`` — قالبِ ردیفِ API (با مجوز و ذکرِ منبع).
   * ``load_pack`` — بستهٔ ساخته‌شده روی سرورِ پردازش (pack/catalog.json + clips + thumbs + models) را به دیتابیس و دیسکِ سایت می‌آورد.
 
-نمادهای اصلی: visible_q، user_store_ids، search_clips، search_models، clip_json، model_json، load_pack، category_counts.
+نمادهای اصلی: visible_q، user_store_ids، search_clips، search_models، clip_json، model_json، load_pack، dedupe_clip_names، dedupe_label، category_counts.
 """
 from __future__ import annotations
 
@@ -228,12 +228,46 @@ def load_pack(pack_dir, replace_library: bool = True, log=print) -> dict:
         if t.is_file():
             th = "models/%s/thumb.jpg" % slug
             storage.write_bytes(th, t.read_bytes())
+        else:                                   # بندانگشتیِ ساخته‌شده با motionlib_model_thumbs با بارگذاریِ دوبارهٔ بسته پاک نشود
+            old = CharacterModel.objects.filter(slug=slug).values_list("thumb", flat=True).first()
+            if old and storage.read_bytes(old) is not None:
+                th = old
+        from .ingest import normalized_height
+        h_m, k = normalized_height(meta.get("height_m", 0))
         CharacterModel.objects.update_or_create(slug=slug, defaults=dict(
             visibility=VIS_GLOBAL, name_fa=meta.get("name_fa", slug), name_en=meta.get("name_en", ""), kind="library", format="glb",
             licence=meta.get("licence", "CC0-1.0"), attribution=meta.get("attribution", ""), source=meta.get("source", ""), source_url=meta.get("source_url", ""),
             triangles=meta.get("triangles", 0), bones=meta.get("bones", 0), materials=meta.get("materials", 0), textures=meta.get("textures", 0),
-            morph_targets=meta.get("morph_targets", 0), height_m=meta.get("height_m", 0), bone_map=meta.get("bone_map", {}), rig_status="humanoid_ok",
-            report={"humanoid": meta.get("humanoid"), "warnings": []}, glb=rel, thumb=th, size_bytes=size, node_ref=meta.get("node_ref", ""), status="ready"))
+            morph_targets=meta.get("morph_targets", 0), height_m=h_m, bone_map=meta.get("bone_map", {}), rig_status="humanoid_ok",
+            report={"humanoid": meta.get("humanoid"), "warnings": [], "raw_height_units": meta.get("height_m", 0), "unit_scale": k}, glb=rel, thumb=th, size_bytes=size, node_ref=meta.get("node_ref", ""), status="ready"))
         nm += 1
-    log("motionlib: %d clips, %d models loaded" % (nc, nm))
-    return {"clips": nc, "models": nm}
+    renamed = dedupe_clip_names()
+    log("motionlib: %d clips, %d models loaded, %d duplicate names fixed" % (nc, nm, renamed))
+    return {"clips": nc, "models": nm, "renamed": renamed}
+
+
+def dedupe_label(name: str, source_ref: str, slug: str) -> str:
+    """نامِ تکراری ⇒ نامِ متمایز. نسخهٔ «_RM» (Root Motion ِ Quaternius) ⇒ «(با جابه‌جایی)»؛ بقیه ⇒ «نام — شناسهٔ منبع». خروجی: متن (≤۱۶۰)."""
+    ref = (source_ref or "").strip()
+    if ref.lower().endswith("_rm"):
+        return ("%s (با جابه‌جایی)" % name)[:160]
+    return ("%s — %s" % (name, ref or slug))[:160]
+
+
+def dedupe_clip_names() -> int:
+    """کلیپ‌های عمومیِ هم‌نام را متمایز می‌کند (اولی به ترتیبِ slug دست نمی‌خورد). idempotent. خروجی: تعدادِ نام‌های عوض‌شده."""
+    seen, n = set(), 0
+    rows = list(MotionClip.objects.filter(visibility=VIS_GLOBAL).order_by("slug").values_list("pk", "slug", "name_fa", "source_ref"))
+    taken = {r[2] for r in rows}
+    for pk, slug, name, ref in rows:
+        if name not in seen:
+            seen.add(name)
+            continue
+        new = dedupe_label(name, ref, slug)
+        if new in taken:
+            new = ("%s — %s" % (name, slug))[:160]
+        MotionClip.objects.filter(pk=pk).update(name_fa=new)
+        taken.add(new)
+        seen.add(new)
+        n += 1
+    return n

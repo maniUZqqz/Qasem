@@ -69,7 +69,7 @@ class CharacterModel(TimeStampedModel):
     """یک مدلِ انسان‌نما — جدولِ motionlib_charactermodel.
 
     kind: library (آماده) · brand (شخصیتِ برند) · uploaded (بارگذاری) · built (ساخته‌شده با سازنده).
-    rig_status: humanoid_ok | needs_rig | no_rig | processing | failed.
+    rig_status: humanoid_ok | needs_rig | no_rig | not_humanoid (شکل انسان‌نما نیست؛ اسکلت‌گذاری نشد) | processing | failed.
     glb: پیش‌نمایشِ سبکِ GLB روی سایت (بدونِ بافتِ سنگین)؛ node_ref: مدلِ کاملِ نرمال‌شده روی سرورِ پردازش.
     is_brand: «شخصیتِ برندِ فروشگاه» (حداکثر یکی در هر فروشگاه؛ نمایشگر، حرکت‌ساز و خروجی آن را پیش‌فرض می‌گیرند).
     """

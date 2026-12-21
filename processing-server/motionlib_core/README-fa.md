@@ -29,3 +29,6 @@
 
 ## آزمون
 `cd processing && python -m unittest tests.test_motionlib_core` (۳۹ آزمون).
+
+## اصلاحیهٔ بازبینی ۰۹/۲۹
+- `bodyshape.py` — آیا مش انسانِ ایستاده است؟ (پیش از اسکلت‌گذاریِ خودکار)؛ `naming.py` — نامِ فارسیِ امن برای Blender/FBX/glTF. آزمون: `tests/test_motionlib_shape_names.py`.

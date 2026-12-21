@@ -1,9 +1,11 @@
 """مسیرهای فایلِ کتابخانهٔ حرکت و مدل روی سایت (فقط فراداده، کلیپ‌های فشرده و پیش‌نمایش‌های کوچک).
 
-فایل‌های سنگین (BVH/FBX/GLB اصلی، .blend، خروجی‌های تمام‌رزولوشن) روی سرورِ پردازش می‌مانند؛ دیسکِ سایت کم است.
+فایل‌های سنگین (BVH/FBX اصلی، مدلِ کاملِ نرمال‌شده، .blend، خروجی‌های تمام‌رزولوشن) روی سرورِ پردازش می‌مانند؛ دیسکِ سایت کم است.
+روی سایت فقط چیزهایی که پنل برای پخشِ زنده لازم دارد می‌ماند: کلیپ‌های فشردهٔ NM-H22، GLBِ سبکِ مدل‌ها (پیش‌نمایش)، بندانگشتی‌ها و
+پیش‌نمایش‌های MP4ِ کوتاه (کلِ کاتالوگ ≈ ۳۳ مگابایت). فایل‌های خروجی که گره می‌فرستد در پوشهٔ کارهای compute هستند و با پاک‌سازیِ همان حذف می‌شوند.
 ساختار:  <NM_DATA_DIR>/motionlib/{clips,thumbs,previews,models,tmp}/…  — همه مسیرها نسبت به ریشه ذخیره می‌شوند.
 
-نمادهای اصلی: root، path، rel_ok، write_bytes، read_bytes، remove، disk_usage، safe_slug.
+نمادهای اصلی: root، path، rel_ok، write_bytes، read_bytes، remove، remove_empty_dir، disk_usage، safe_slug.
 """
 from __future__ import annotations
 
@@ -73,6 +75,21 @@ def remove(rel: str) -> None:
         return
     if p.is_file():
         p.unlink()
+
+
+def remove_empty_dir(rel: str) -> bool:
+    """پوشهٔ rel (زیرِ ریشهٔ کتابخانه) را اگر خالی باشد حذف می‌کند. خروجی: True اگر حذف شد. پوشهٔ پُر یا مسیرِ ناامن دست نمی‌خورد."""
+    try:
+        p = path(rel)
+    except ValueError:
+        return False
+    if p == root().resolve() or not p.is_dir():
+        return False
+    try:
+        p.rmdir()                 # فقط پوشهٔ خالی؛ پوشهٔ پُر OSError می‌دهد و دست نمی‌خورد
+        return True
+    except OSError:
+        return False
 
 
 def disk_usage() -> dict:

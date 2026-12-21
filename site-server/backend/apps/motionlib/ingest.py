@@ -6,7 +6,7 @@
 امنیت: فقط JSON/باینریِ glTF خوانده می‌شود، مراجعِ بیرونی رد می‌شوند؛ BVH فقط عدد؛ .blend با --disable-autoexec و --factory-startup باز می‌شود.
 سقف‌ها در ``LIMITS`` (قابلِ تغییر با settings.NM_MOTIONLIB_LIMITS).
 
-نمادهای اصلی: LIMITS، IngestError، ingest_motion، ingest_model، analyse_model_bytes، store_clip.
+نمادهای اصلی: LIMITS، IngestError، ingest_motion، ingest_model، analyse_model_bytes، store_clip، clip_label، normalized_height.
 """
 from __future__ import annotations
 
@@ -45,6 +45,40 @@ def _ext(filename: str) -> str:
 def _new_slug(prefix: str, name: str) -> str:
     """شناسهٔ یکتا و نادرست‌حدس‌پذیر: <prefix>-<۸ هگز>-<نامِ ASCII>."""
     return "%s-%s-%s" % (prefix, secrets.token_hex(4), storage.safe_slug(name, "item"))[:78]
+
+
+def action_short_name(action: str) -> str:
+    """نامِ کوتاهِ یک action/انیمیشن: پیشوندهای «Armature|…|» حذف (Blender/FBX آن‌ها را می‌افزایند). ورودی/خروجی: متن."""
+    return (action or "").split("|")[-1].strip()
+
+
+def clip_label(user_name: str, action: str, count: int) -> str:
+    """نامِ کلیپِ ساخته‌شده از یک فایل.
+
+    ورودی: نامی که کاربر نوشت (ممکن است خالی باشد)، نامِ action در فایل، تعدادِ کلیپ‌های فایل.
+    خروجی: اگر کاربر نام داده و فایل یک حرکت دارد ⇒ همان نام؛ چند حرکت ⇒ «نام — نامِ کوتاهِ action»؛ بی‌نام ⇒ نامِ کوتاهِ action یا «حرکت».
+    (پیش‌تر برای FBX نامِ کاربر نادیده گرفته می‌شد و «HumanArmature|HumanArmature|Relaxed idle» می‌آمد.)"""
+    user_name = (user_name or "").strip()
+    short = action_short_name(action)
+    if user_name:
+        label = user_name if count <= 1 or not short else "%s — %s" % (user_name, short)
+    else:
+        label = short or "حرکت"
+    return label[:160]
+
+
+def normalized_height(raw: float) -> tuple:
+    """قدِ مدل به متر با همان قاعدهٔ خروجیِ Blender (blender_ops.normalize_units): قدِ کمتر از ۰٫۵ یا بیشتر از ۲٫۶ واحد ⇒ واحد متر نیست
+    و به ≈۱٫۷۵ متر مقیاس می‌شود. ورودی: قدِ خام (واحدِ فایل). خروجی: (قد به متر، ضریبِ مقیاس)."""
+    try:
+        raw = float(raw or 0.0)
+    except (TypeError, ValueError):
+        return 0.0, 1.0
+    if raw <= 0:
+        return 0.0, 1.0
+    if raw > 2.6 or raw < 0.5:
+        return 1.75, round(1.75 / raw, 4)
+    return round(raw, 3), 1.0
 
 
 def _check_quota(store, model) -> None:
@@ -127,7 +161,7 @@ def ingest_motion(data: bytes, filename: str, *, store, user, name: str = "", ca
             for nm, src in items[:LIMITS["clips_per_file"]]:
                 try:
                     r = core.retarget.to_nmh22(src)
-                    label = base if len(items) == 1 else "%s — %s" % (base, nm.split("|")[-1])
+                    label = clip_label(base, nm, len(items))
                     made.append(store_clip(r["rot"], r["root"], r["fps"], store=store, user=user, name=label, category=category, visibility=visibility,
                                            try_loop=loop, attribution=attribution, source_ref=nm[:100]))
                 except (core.retarget.MapError, IngestError):
@@ -173,7 +207,7 @@ def analyse_model_bytes(data: bytes, ext: str) -> dict:
         h = float(((rig.pos[roles["head"]] - rig.pos[roles["leftFoot"]]) @ W.T)[1])
         out["bone_map"] = {k: rig.names[v] for k, v in roles.items()}
         out["humanoid"] = {"mapped": len(roles), "missing": [b for b in core.skeleton.BONES if b not in roles]}
-        out["height_m"] = round(h * 1.1, 3)
+        out["height_m"] = normalized_height(h * 1.1)[0]
         out["rig_status"] = "humanoid_ok"
     except core.retarget.MapError as e:
         out["rig_status"] = "needs_rig"
@@ -247,10 +281,11 @@ def delete_clip(c: MotionClip) -> None:
 
 
 def delete_model(m: CharacterModel) -> None:
-    """مدل و فایل‌هایش را پاک می‌کند."""
+    """مدل و فایل‌هایش را پاک می‌کند؛ پوشهٔ خودِ مدل (models/<slug>/) هم اگر خالی بماند حذف می‌شود (پیش‌تر پوشهٔ خالی می‌ماند)."""
     for rel in (m.glb, m.thumb):
         if rel:
             storage.remove(rel)
+    storage.remove_empty_dir("models/%s" % m.slug)
     m.delete()
 
 

@@ -72,15 +72,8 @@ def _page(request, qs, ser, default=60):
 
 
 def _node_status() -> dict:
-    """وضعیتِ سرورِ پردازش برای کارهای motionlib (آنلاین بودن و پشتیبانیِ عامل)."""
-    try:
-        from apps.compute import services as SV
-        nodes = SV.online_nodes()
-        ok = [n for n in nodes if "motionlib.export" in ((n.capabilities or {}).get("kinds") or [])]
-        text = "آماده" if ok else ("آنلاین ولی بدونِ ماژولِ کتابخانهٔ حرکت" if nodes else "خاموش — کارها در صف می‌مانند")
-        return {"online": len(nodes), "ready": len(ok), "text": text}
-    except Exception:  # noqa: BLE001
-        return {"online": 0, "ready": 0, "text": "نامعلوم"}
+    """وضعیتِ سرورِ پردازش برای کارهای motionlib (آنلاین بودن و پشتیبانیِ عامل) — همان nodejobs.node_status تا پیامِ کارها و سرصفحه یکی باشد."""
+    return nodejobs.node_status()
 
 
 class OverviewView(LibraryView):

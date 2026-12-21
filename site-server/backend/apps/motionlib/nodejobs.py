@@ -9,7 +9,7 @@
 اگر گره خاموش باشد کار «ماندگار» صف می‌ماند (هیچ‌چیز منتظرش نمی‌شود)؛ ``sync_pending`` (Celery هر دقیقه + هنگامِ خواندنِ API)
 نتیجه را وارد دیتابیس می‌کند. فایل‌های سنگین فقط روی گره می‌مانند؛ به سایت فقط فراداده، GLBِ سبک و بندانگشتی برمی‌گردد.
 
-نمادهای اصلی: KINDS، submit_model، submit_motion، submit_blend، submit_export، submit_preview، sync_job، sync_pending.
+نمادهای اصلی: KINDS، node_status، queued_text، submit_model، submit_motion، submit_blend، submit_export، submit_preview، sync_job، sync_pending.
 """
 from __future__ import annotations
 
@@ -25,8 +25,39 @@ from .models import AssetJob, CharacterModel, MotionClip
 
 logger = logging.getLogger(__name__)
 
+#: کمترین مثلثِ معقول برای یک انسان‌نما (پشتیبانِ سمتِ سایت وقتی گزارشِ گره «shape_check» ندارد)
+MIN_HUMANOID_TRIS = 200
+NOT_HUMANOID_TEXT = "شکلِ این مدل انسان‌نما نیست؛ اسکلتِ انسان رویش گذاشته نشد. برای حرکت‌دادن یک مدلِ انسان‌نما (ایستاده، ژستِ T یا A) بارگذاری کنید."
+
 KINDS = ("motionlib.ingest_model", "motionlib.ingest_motion", "motionlib.import_blend", "motionlib.export", "motionlib.preview")
 NODE_OFF_TEXT = "سرورِ پردازش خاموش است؛ کار در صفِ ماندگار می‌ماند و با روشن‌شدنِ آن خودکار انجام می‌شود."
+NODE_READY_TEXT = "در صفِ سرورِ پردازش (آنلاین است)؛ به‌زودی شروع می‌شود."
+NODE_OLD_TEXT = "سرورِ پردازش آنلاین است ولی هنوز ماژولِ کتابخانهٔ حرکت را ندارد (عامل خودش به‌روز می‌شود)؛ کار در صف می‌ماند."
+CLAIMED_TEXT = "سرورِ پردازش کار را برداشت؛ به‌زودی شروع می‌شود."
+
+
+def node_status() -> dict:
+    """وضعیتِ سرورِ پردازش برای کارهای motionlib. خروجی: {online: تعدادِ گره‌های آنلاین، ready: تعدادِ گره‌های دارای ماژول، text: متنِ فارسی}.
+
+    گره «آماده» است اگر آنلاین باشد و kind ِ motionlib.export را در capabilities اعلام کرده باشد. خطای پایگاه‌داده ⇒ «نامعلوم» (بی‌استثنا)."""
+    try:
+        SV = _sv()
+        nodes = SV.online_nodes()
+        ok = [n for n in nodes if "motionlib.export" in ((n.capabilities or {}).get("kinds") or [])]
+        text = "آماده" if ok else ("آنلاین ولی بدونِ ماژولِ کتابخانهٔ حرکت" if nodes else "خاموش — کارها در صف می‌مانند")
+        return {"online": len(nodes), "ready": len(ok), "text": text}
+    except Exception:  # noqa: BLE001
+        return {"online": 0, "ready": 0, "text": "نامعلوم"}
+
+
+def queued_text(st: dict | None = None) -> str:
+    """پیامِ کارِ در صف بر پایهٔ وضعیتِ واقعیِ گره (نه همیشه «خاموش است»). ورودی: خروجیِ node_status (اختیاری). خروجی: متنِ فارسی."""
+    st = st if st is not None else node_status()
+    if st.get("ready"):
+        return NODE_READY_TEXT
+    if st.get("online"):
+        return NODE_OLD_TEXT
+    return NODE_OFF_TEXT
 
 
 def _sv():
@@ -53,7 +84,7 @@ def _with_tempfile(data: bytes, suffix: str):
 def _record(kind, store, user, payload, cj, model=None, clip=None, message="") -> AssetJob:
     """ردیفِ AssetJob را برای یک کارِ compute می‌سازد."""
     return AssetJob.objects.create(uid=str(cj.uid), kind=kind, store=store, user=user, model=model, clip=clip, payload=payload, status="queued",
-                                   message=message or (cj.message or NODE_OFF_TEXT))
+                                   message=message or (cj.message or queued_text()))
 
 
 def _fail_submit(kind, store, user, payload, exc, model=None, clip=None) -> AssetJob:
@@ -191,9 +222,14 @@ def _finish_ingest_model(job: AssetJob, cj) -> None:
     m.bones = int(sm.get("bones", m.bones) or 0)
     m.materials = int(sm.get("materials", m.materials) or 0)
     m.textures = int(sm.get("textures", m.textures) or 0)
-    m.height_m = float(rep.get("height_m") or m.height_m or 0)
+    from .ingest import normalized_height
+    m.height_m = normalized_height(rep.get("height_m") or m.height_m or 0)[0]       # همان یکسان‌سازیِ واحدِ خروجیِ Blender
     m.bone_map = rep.get("bone_map") or m.bone_map
     m.rig_status = rep.get("rig_status", m.rig_status)
+    if rep.get("autorigged") and not rep.get("shape_check") and int(sm.get("triangles") or 0) < MIN_HUMANOID_TRIS:
+        # عاملِ قدیمی (پیش از ۲٫۴۴) بی‌بررسیِ شکل اسکلت می‌گذاشت؛ مکعب و شیءِ چندمثلثی انسان‌نما نیست
+        m.rig_status = "not_humanoid"
+        rep.setdefault("warnings", []).append(NOT_HUMANOID_TEXT)
     m.report = {"humanoid": rep.get("humanoid"), "warnings": rep.get("warnings", []), "autorigged": rep.get("autorigged", False), "summary": sm,
                 "vrm": rep.get("vrm") or (m.report or {}).get("vrm")}
     prev = _sv().output_path(cj, "preview.glb")
@@ -217,12 +253,14 @@ def _finish_ingest_motion(job: AssetJob, cj) -> None:
     rep = _read_json(cj, "clips.json") or {}
     made = []
     p = job.payload or {}
-    for it in rep.get("clips", [])[:ingest.LIMITS["clips_per_file"]]:
+    items = rep.get("clips", [])[:ingest.LIMITS["clips_per_file"]]
+    for it in items:
         f = _sv().output_path(cj, it.get("file", ""))
         if not f.is_file():
             continue
         try:
-            c = ingest.store_prepared_clip(f.read_bytes(), it, store=job.store, user=job.user, name=p.get("name") or it.get("name") or "حرکت",
+            label = ingest.clip_label(p.get("name") or "", it.get("name") or "", len(items))
+            c = ingest.store_prepared_clip(f.read_bytes(), dict(it, name=label), store=job.store, user=job.user, name=label,
                                            category=p.get("category") or "other", visibility=p.get("visibility") or "private", node_ref=it.get("node_ref", ""))
             made.append(c.slug)
         except ingest.IngestError as e:
@@ -277,7 +315,7 @@ def sync_job(job: AssetJob) -> AssetJob:
     S = ComputeJob.State
     if cj.state in (S.QUEUED, S.CLAIMED):
         job.status = "queued"
-        job.message = (cj.message or NODE_OFF_TEXT)[:300]
+        job.message = (cj.message or (CLAIMED_TEXT if cj.state == S.CLAIMED else queued_text()))[:300]
     elif cj.state == S.RUNNING:
         job.status, job.message = "running", (cj.message or "در حال پردازش")[:300]
     elif cj.state == S.COMPLETED:

@@ -19,6 +19,8 @@ export const RIG_FA: Record<string, { label: string; tone: "ok" | "warn" | "bad"
   humanoid_ok: { label: "اسکلتِ انسان‌نما ✓", tone: "ok" },
   needs_rig: { label: "نیازمندِ اسکلت", tone: "warn" },
   no_rig: { label: "بدونِ اسکلت", tone: "bad" },
+  // شکلِ مدل انسان‌نما نیست (جعبه، بطری، …)؛ اسکلتِ انسان رویش گذاشته نمی‌شود — کاربر باید مدلِ انسان‌نما بدهد
+  not_humanoid: { label: "انسان‌نما نیست — اسکلت‌گذاری نشد", tone: "bad" },
   processing: { label: "در حالِ پردازش", tone: "info" },
   failed: { label: "ناموفق", tone: "bad" },
 };
@@ -160,7 +162,7 @@ function ModelDetail({ m, clips, onChanged }: { m: Model; clips: Clip[]; onChang
           <span>استخوان: {m.bones.toLocaleString("fa-IR")}</span>
           <span>مواد: {m.materials.toLocaleString("fa-IR")}</span>
           <span>بافت: {m.textures.toLocaleString("fa-IR")}</span>
-          <span>قد: {m.height_m.toLocaleString("fa-IR")}</span>
+          <span>قد: {m.height_m ? `${m.height_m.toLocaleString("fa-IR")} متر` : "—"}</span>
         </div>
         {m.humanoid && (
           <div>

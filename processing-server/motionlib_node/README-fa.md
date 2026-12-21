@@ -15,3 +15,6 @@
 ## اجرای دستیِ یک عملیات
 `python -c "from motionlib_node import runner; ..."` یا `runner.run_op(blender, 'export', work, out, inputs, payload)`؛ Blender: `<data>/vendor/blender/blender.exe` (نصبِ خودکار با `requirements.d/blender-3d.json`).
 آزمونِ دودی: `blender -b --factory-startup --python make_fixture.py -- <پوشه>` یک آدمکِ ساختگی (بی‌اسکلت و اسکلت‌دار) می‌سازد.
+
+## اصلاحیهٔ بازبینی ۰۹/۲۹
+- اصلاحیهٔ بازبینی ۰۹/۲۹: `blender_ops` عملیاتِ `thumb` (بندانگشتیِ مدل)، `strip_stray_objects` پیش از خروجی، `glb_file_stats` در اعتبارسنج، بررسیِ شکل پیش از `autorig` و نامِ فارسیِ Action دارد (عامل ⇒ نسخهٔ بعدی).

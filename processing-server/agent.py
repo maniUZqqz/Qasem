@@ -149,7 +149,7 @@ import uuid
 import zipfile
 from datetime import datetime, timezone
 
-VERSION = "2.47"                                                  # 2.47: دیسکِ پرِ سایت ⇐ صندوقِ خروجی منتظر می‌ماند؛ audio_jobs_ready (مسیریابیِ پیش‌دستانه)
+VERSION = "2.48"                                                  # 2.48: motionlib — بررسیِ شکل پیش از اسکلت‌گذاری، نامِ فارسیِ Action، پاک‌سازیِ شیءهای کمکیِ خروجی، عملیاتِ thumb، حرکتِ طبیعیِ قالب‌های up3d
 START_TIME = time.time()                                          # this process started now (the panel checks the agent really restarted)
 HERE = os.path.dirname(os.path.abspath(__file__))                 # the code (replaced by every update)
 if HERE not in sys.path:

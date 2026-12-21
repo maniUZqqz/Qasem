@@ -1,6 +1,6 @@
 /**
  * قابِ «کتابخانهٔ حرکت و مدل»: عنوان، نوارِ زبانه‌ها، وضعیتِ سرورِ پردازش و Context ِ مشترک (`useMl`).
- * نمادهای اصلی: default Shell()، useMl()، TABS.
+ * نمادهای اصلی: default Shell()، useMl()، TABS، tabHref() (نشانیِ مطلقِ زبانه‌ها).
  * وابسته به: api/client.ts، components/Icon.tsx، components/ui.tsx، ./api، ./motionlib.css.
  * استفاده می‌شود در: features/tools/motionlib/index.tsx.
  */
@@ -30,7 +30,7 @@ export function useMl(): Ctx {
   return c;
 }
 
-/** زبانه‌های کتابخانه. */
+/** زبانه‌های کتابخانه؛ `to` بخشِ بعد از `/stores/:id/motion-library` است ("" = خودِ کتابخانه). */
 export const TABS: { to: string; end?: boolean; label: string; icon: IconName }[] = [
   { to: "", end: true, label: "حرکت‌ها", icon: "film" },
   { to: "models", label: "مدل‌ها و سازندهٔ شخصیت", icon: "box" },
@@ -39,6 +39,14 @@ export const TABS: { to: string; end?: boolean; label: string; icon: IconName }[
   { to: "upload", label: "بارگذاری", icon: "plus" },
   { to: "sources", label: "منابع و مجوزها", icon: "info" },
 ];
+
+/** نشانیِ مطلقِ یک زبانه (ورودی: شناسهٔ فروشگاه و `to` ِ زبانه؛ خروجی: مسیرِ کامل).
+ * چرا مطلق؟ مسیرِ والد ستاره‌دار است (`motion-library/*`)؛ پیوندِ نسبی به نشانیِ فعلی اضافه می‌شد و با هر کلیک
+ * نشانی بلندتر و صفحه خالی می‌شد (…/models/builder/export). */
+export function tabHref(storeId: string, to: string): string {
+  const base = `/stores/${storeId}/motion-library`;
+  return to ? `${base}/${to}` : base;
+}
 
 /** قابِ بخش. */
 export default function Shell() {
@@ -84,7 +92,7 @@ export default function Shell() {
         />
         <nav className="ml-tabs" aria-label="زبانه‌های کتابخانهٔ حرکت">
           {TABS.map((t) => (
-            <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => "ml-tab" + (isActive ? " ml-tab-on" : "")}>
+            <NavLink key={t.to} to={tabHref(id, t.to)} end={t.end} className={({ isActive }) => "ml-tab" + (isActive ? " ml-tab-on" : "")}>
               <Icon name={t.icon} size={16} /> {t.label}
             </NavLink>
           ))}

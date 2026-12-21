@@ -9,6 +9,7 @@ job.json = {"op": ..., "inputs": {نام: مسیر}, "out": پوشهٔ خروج�
   import_blend   .blend ⇒ مدل‌ها + حرکت‌ها
   export         مدل + کلیپ‌ها ⇒ blend/glb/fbx/roblox (+ بازخوانیِ اعتبارسنج)
   preview        فریم‌های پیش‌نمایشِ یک کلیپ روی یک مدل (PNG؛ مونتاژِ ویدیو با ffmpeg در motionlib_jobs.py)
+  thumb          بندانگشتیِ JPEG ِ یک مدلِ GLB (برای مدل‌های کتابخانه؛ کارِ کوچک، روی سایت هم با Blenderِ vendored)
 همیشه out/report.json نوشته می‌شود (در خطا: {"error": …}). ریاضیاتِ بازهدف‌گیری از motionlib_core (مشترک با سایت) می‌آید.
 امنیت: فایلِ کاربر فقط داده است؛ --disable-autoexec و --factory-startup اسکریپتِ داخلِ blend را اجرا نمی‌کنند.
 """
@@ -27,6 +28,8 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
+from motionlib_core import bodyshape  # noqa: E402
+from motionlib_core.naming import blender_name  # noqa: E402  (نامِ فارسیِ Action حفظ می‌شود)
 from motionlib_core import bvh as BVH  # noqa: E402
 from motionlib_core import clean, gltf as GLTF, packfmt, pipeline, roblox  # noqa: E402
 from motionlib_core import quat as Q  # noqa: E402
@@ -120,6 +123,59 @@ def meshes():
 def armatures():
     """همهٔ آرماتورها."""
     return [o for o in bpy.data.objects if o.type == "ARMATURE"]
+
+
+def bone_shape_objects():
+    """شیءهایی که «شکلِ نمایشِ استخوان» (custom_shape) هستند؛ جزوِ مدل نیستند و نباید خروجی بگیرند."""
+    out = set()
+    for a in armatures():
+        for pb in a.pose.bones:
+            if pb.custom_shape is not None:
+                out.add(pb.custom_shape)
+    return out
+
+
+def strip_stray_objects():
+    """پیش از خروجی، شیءهای کمکیِ بی‌مصرف را پاک می‌کند تا در Blender/رُبلاکس قطعهٔ اضافه نشوند.
+
+    پاک می‌شوند: مش‌های شکلِ استخوان (custom_shape، مثلِ «Icosphere» ِ واردکنندهٔ glTF)، مش‌های مخفی/کمکی که meshes() نمی‌شمارد،
+    و Emptyهای بی‌فرزند (برگ‌های «…_end» و «RootNode» که پس از ساختِ اسکلتِ R15 تنها ماندند). خروجی: تعدادِ شیءهای پاک‌شده."""
+    keep = set(meshes())
+    doomed = set(bone_shape_objects())
+    for o in bpy.data.objects:
+        if o.type == "MESH" and o not in keep and o.parent is None and not any(md.type == "ARMATURE" for md in o.modifiers):
+            doomed.add(o)               # مشِ کمکیِ بی‌والد و بی‌پوست؛ مشِ پوست‌دارِ کاربر (حتی با نامِ Icosphere) دست نمی‌خورد
+        elif o.type == "EMPTY" and not o.children:
+            doomed.add(o)
+    for a in armatures():
+        for pb in a.pose.bones:
+            if pb.custom_shape in doomed:
+                pb.custom_shape = None
+    n = 0
+    for o in list(doomed):
+        try:
+            bpy.data.objects.remove(o, do_unlink=True)
+            n += 1
+        except Exception:  # noqa: BLE001
+            pass
+    bpy.context.view_layer.update()
+    return n
+
+
+def world_vertices(objs):
+    """مختصاتِ جهانیِ همهٔ رأس‌های مش‌ها ⇒ آرایهٔ numpy (N، ۳)."""
+    chunks = []
+    for o in objs:
+        me = o.data
+        n = len(me.vertices)
+        if not n:
+            continue
+        co = np.empty(n * 3, dtype=np.float64)
+        me.vertices.foreach_get("co", co)
+        co = co.reshape(-1, 3)
+        M = np.array(o.matrix_world, dtype=np.float64)
+        chunks.append(co @ M[:3, :3].T + M[:3, 3])
+    return np.concatenate(chunks) if chunks else np.zeros((0, 3))
 
 
 def tri_count(objs):
@@ -416,17 +472,27 @@ def op_ingest_model(job):
     rep = analyse(lim)
     rep["autorigged"] = False
     if rep["rig_status"] != "humanoid_ok" and job["payload"].get("autorig", True) and not armatures():
-        try:
-            arm, method = autorig()
-            rep = analyse(lim)
-            rep["autorigged"] = method
-            rep["warnings"].append("اسکلت به‌صورتِ خودکار (%s) ساخته شد؛ کیفیتِ وزن‌دهی را بررسی کنید." % ("حرارتِ استخوان" if method == "heat" else "پوشش"))
-        except Exception as e:  # noqa: BLE001
-            rep["warnings"].append("اسکلت‌گذاریِ خودکار ممکن نشد: %s" % str(e)[:140])
+        # اول شکل: اسکلتِ انسان فقط روی مشِ انسان‌نما (پیش‌تر روی مکعب هم گذاشته می‌شد و «humanoid_ok» برمی‌گشت)
+        shape = bodyshape.humanoid_shape(world_vertices(meshes()), tri_count(meshes()))
+        if not shape["ok"]:
+            rep["rig_status"] = "not_humanoid"
+            rep["shape_check"] = shape
+            rep["warnings"].append("شکلِ این مدل انسان‌نما نیست؛ اسکلتِ انسان رویش گذاشته نشد. " + " ".join(shape["reasons"]))
+        else:
+            try:
+                arm, method = autorig()
+                rep = analyse(lim)
+                rep["autorigged"] = method
+                rep["shape_check"] = shape
+                rep["warnings"].append("اسکلت به‌صورتِ خودکار (%s) ساخته شد؛ کیفیتِ وزن‌دهی را بررسی کنید." % ("حرارتِ استخوان" if method == "heat" else "پوشش"))
+            except Exception as e:  # noqa: BLE001
+                rep["shape_check"] = shape
+                rep["warnings"].append("اسکلت‌گذاریِ خودکار ممکن نشد: %s" % str(e)[:140])
     arm = bpy.data.objects.get(rep["armature"]) if rep.get("armature") else (armatures() or [None])[0]
     fd = face_dir_of(arm) if arm else None
     full = os.path.join(job.get("node_dir") or out, "model.glb")
     os.makedirs(os.path.dirname(full), exist_ok=True)
+    strip_stray_objects()
     export_glb(full, animations=False)
     rep["node_ref"] = full
     decimate_for_preview()
@@ -595,8 +661,8 @@ def pose_error(arm, rig, roles, rot, root, act, fps_scene, samples=3):
             "per_pair": per}
 
 
-def apply_clip(arm, rig, roles, rot, root, name, fps_scene):
-    """کلیپِ NM-H22 را با بازهدف‌گیری روی آرماتور می‌نشاند و یک Action با نامِ name می‌سازد. خروجی: Action."""
+def apply_clip(arm, rig, roles, rot, root, name, fps_scene, ascii_only=False):
+    """کلیپِ NM-H22 را با بازهدف‌گیری روی آرماتور می‌نشاند و یک Action با نامِ name (فارسی حفظ می‌شود؛ ascii_only برای رُبلاکس) می‌سازد. خروجی: Action."""
     r30, p30 = clean.resample(rot, root, 30.0, fps_scene) if abs(fps_scene - 30.0) > 1e-6 else (rot, root)
     res = R.from_nmh22(r30, p30, rig, roles)
     Gw = res["global_rot"]
@@ -614,7 +680,7 @@ def apply_clip(arm, rig, roles, rot, root, name, fps_scene):
     locs = R.solve_locations(rig, roles, res)         # لگن + استخوان‌های جداشده (پای IK) — در فضای جهانی
     sc = arm.matrix_world.to_scale()[0] or 1.0
     arm.animation_data_create()
-    act = bpy.data.actions.new(re.sub(r"[^A-Za-z0-9_\-\. ]+", "_", name)[:60] or "motion")
+    act = bpy.data.actions.new(blender_name(name, "motion", ascii_only=ascii_only))
     arm.animation_data.action = act
     bpy.context.scene.render.fps = int(round(fps_scene))
     moved = sorted(set(roles.values()))
@@ -853,6 +919,23 @@ def load_clips(job):
     return out
 
 
+def glb_file_stats(path):
+    """شمارشِ مستقیم از JSON ِ فایلِ GLB (بی‌Blender): {file_mesh_nodes، file_triangles، file_empty_roots}.
+
+    file_empty_roots = گره‌های ریشهٔ صحنه که نه مش دارند نه فرزند (قطعهٔ اضافه در رُبلاکس). خطای خواندن ⇒ {file_error}."""
+    try:
+        with open(path, "rb") as fh:
+            g = GLTF.load_bytes(fh.read())
+        js = g.js
+        nodes = js.get("nodes", [])
+        scene = (js.get("scenes") or [{}])[js.get("scene", 0) or 0]
+        roots = scene.get("nodes", [])
+        return {"file_mesh_nodes": sum(1 for n in nodes if "mesh" in n), "file_triangles": int(GLTF.summary(g)["triangles"]),
+                "file_empty_roots": [nodes[i].get("name", str(i)) for i in roots if i < len(nodes) and "mesh" not in nodes[i] and not nodes[i].get("children")]}
+    except Exception as e:  # noqa: BLE001
+        return {"file_error": str(e)[:160]}
+
+
 def validate_reimport(path, fmt, expect):
     """خروجی را در یک Blender تازه دوباره می‌خواند و بررسی می‌کند. خروجی: dict(format، ok، detail)."""
     try:
@@ -868,6 +951,12 @@ def validate_reimport(path, fmt, expect):
         acts = [a for a in bpy.data.actions]
         det = {"armatures": len(ams), "bones": sum(len(a.data.bones) for a in ams), "actions": len(acts), "triangles": tri_count(meshes())}
         ok = bool(ams) and len(acts) >= expect["clips"] and det["triangles"] > 0
+        det["action_names"] = [a.name for a in acts][:20]
+        if fmt in ("glb", "gltf"):
+            fs = glb_file_stats(path)           # مستقل از واردکنندهٔ Blender (که خودش «Icosphere» ِ شکلِ استخوان را می‌سازد)
+            det.update(fs)
+            det["triangles_match"] = fs.get("file_triangles") == det["triangles"]
+            ok = ok and not fs.get("file_empty_roots")
         if expect.get("bone_names"):
             names = set(b.name for a in ams for b in a.data.bones)
             miss = [n for n in expect["bone_names"] if n not in names]
@@ -939,8 +1028,13 @@ def op_export(job):
         else:
             roles = roles_for(rig, pl.get("bone_map"))
         acts = []
-        for name, rot, root, loop in clips:
-            acts.append(apply_clip(arm, rig, roles, rot, root, name, fps))
+        for ci, (name, rot, root, loop) in enumerate(clips):
+            # رُبلاکس: نامِ ASCII (Motion_01_…) برای سازگاریِ واردکنندهٔ Studio؛ نامِ فارسی در report.roblox.action_names
+            acts.append(apply_clip(arm, rig, roles, rot, root, name, fps, ascii_only=(fmt == "roblox")))
+            if fmt == "roblox" and not re.search(r"[A-Za-z0-9]", blender_name(name, "", ascii_only=True)):
+                acts[-1].name = "Motion_%02d" % (ci + 1)
+        if fmt == "roblox":
+            reps["roblox"]["action_names"] = {a.name: c[0] for a, c in zip(acts, clips)}
         try:
             pe = pose_error(arm, rig, roles, clips[0][1], clips[0][2], acts[0], fps)
             reps.setdefault("pose_check", {})[fmt] = pe
@@ -948,6 +1042,7 @@ def op_export(job):
                 reps["warnings"].append("خطای ژستِ بازهدف‌گیری در «%s» برابر %.1f درجه است." % (fmt, pe["max_deg"]))
         except Exception as e:  # noqa: BLE001
             reps.setdefault("pose_check", {})[fmt] = {"error": str(e)[:160]}
+        reps.setdefault("stray_removed", {})[fmt] = strip_stray_objects()
         bpy.context.scene.frame_start = 1
         bpy.context.scene.frame_end = int(max(a.frame_range[1] for a in acts))
         targets = ["blend", "glb", "fbx"] if fmt == "roblox" else [fmt]
@@ -1049,6 +1144,23 @@ def op_preview(job):
     return {"done": done, "failed": failed, "fps": 12, "engine": _ENGINE["name"]}
 
 
+def op_thumb(job):
+    """بندانگشتیِ ۲۵۶×۲۵۶ ِ یک مدل (ورودی: model.glb) در ژستِ استراحت ⇒ out/thumb.jpg. خروجی: {ok، engine}."""
+    src = job["inputs"].get("model.glb")
+    if not src or not os.path.isfile(src):
+        raise RuntimeError("model.glb داده نشد.")
+    reset_scene()
+    bpy.ops.import_scene.gltf(filepath=src)
+    strip_import_helpers()
+    clear_animations()
+    strip_stray_objects()
+    arm = (armatures() or [None])[0]
+    fd = face_dir_of(arm) if arm else None
+    size = int((job.get("payload") or {}).get("size", 256))
+    ok = render_thumb(os.path.join(job["out"], "thumb.jpg"), max(64, min(512, size)), fd)
+    return {"ok": bool(ok), "engine": _ENGINE["name"]}
+
+
 def op_selftest(job):
     """گزارشِ نسخه‌ها و افزونه‌ها."""
     return {"blender": bpy.app.version_string, "numpy": np.__version__, "gltf_importer": hasattr(bpy.ops.import_scene, "gltf"),
@@ -1057,7 +1169,7 @@ def op_selftest(job):
 
 
 OPS = {"selftest": op_selftest, "ingest_model": op_ingest_model, "ingest_motion": op_ingest_motion, "import_blend": op_import_blend,
-       "export": op_export, "preview": op_preview}
+       "export": op_export, "preview": op_preview, "thumb": op_thumb}
 
 
 def main():

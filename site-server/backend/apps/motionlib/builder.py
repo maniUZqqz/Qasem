@@ -7,7 +7,7 @@
   نگاهِ سر، حلقه‌کردن ⇒ «ساخت» یک کلیپِ تازهٔ NM-H22 می‌دهد که مثلِ هر کلیپ دیگر قابلِ استفاده و خروجی است.
   مجوز و ذکرِ منبعِ کلیپ‌های استفاده‌شده حفظ می‌شود (CC BY ⇒ ذکرِ نام در کلیپِ ساخته‌شده هم می‌ماند).
 
-نمادهای اصلی: BUILDER_BASES، PRESETS، validate_build، create_built_model، validate_timeline، bake_timeline، TimelineError.
+نمادهای اصلی: BUILDER_BASES، PRESETS، validate_build، create_built_model، validate_timeline، bake_timeline، merged_licence، licence_strictness، TimelineError.
 """
 from __future__ import annotations
 
@@ -85,7 +85,10 @@ def create_built_model(store, user, name: str, params: dict, visibility=VIS_PRIV
 MAX_ITEMS = 40
 MAX_TOTAL_SECONDS = 120.0
 MAX_KEYS = 100
-LICENCE_RANK = ["CC-BY-4.0", "CMU-free-use", "CC0-1.0", "NM-Original", "user-upload"]
+#: ترتیبِ سخت‌گیری، از سخت‌گیرانه‌ترین به آزادترین. ترکیب همیشه برچسبِ سخت‌گیرانه‌ترین جزء را می‌گیرد؛ مجوزِ ناشناخته
+#: هم‌ارزِ «بارگذاریِ کاربر» (سخت‌گیرانه‌ترین) شمرده می‌شود تا هرگز چیزی به‌اشتباه «مالکیتِ عمومی» برچسب نخورد.
+#: (پیش‌تر ترتیب برعکس بود و ترکیبِ CC0 با NM-Original یا فایلِ کاربر «CC0» برچسب می‌خورد.)
+LICENCE_RANK = ["user-upload", "brand", "CC-BY-4.0", "CMU-free-use", "NM-Original", "CC0-1.0"]
 
 
 class TimelineError(ValueError):
@@ -207,16 +210,26 @@ def render_timeline(doc: dict, visible_clip_q=None):
     return rot, root, d, used
 
 
+def licence_strictness(licence: str) -> int:
+    """جایگاهِ سخت‌گیریِ یک مجوز در LICENCE_RANK (۰ = سخت‌گیرانه‌ترین). مجوزِ ناشناخته ⇒ ۰ (مثلِ بارگذاریِ کاربر)."""
+    return LICENCE_RANK.index(licence) if licence in LICENCE_RANK else 0
+
+
 def merged_licence(used) -> tuple:
-    """مجوز و ذکرِ منبعِ ترکیب: سخت‌گیرانه‌ترین مجوزِ کلیپ‌های استفاده‌شده و فهرستِ ذکرِ منبع‌ها. خروجی: (licence، attribution)."""
-    lic = "user-upload"
-    for c in used:
-        if c.licence in LICENCE_RANK and LICENCE_RANK.index(c.licence) < LICENCE_RANK.index(lic):
-            lic = c.licence
+    """مجوز و ذکرِ منبعِ ترکیبِ چند کلیپ.
+
+    ورودی: کلیپ‌های استفاده‌شده (هر شیء با licence و attribution). خروجی: (licence، attribution).
+    licence = سخت‌گیرانه‌ترین مجوزِ اجزا (LICENCE_RANK)؛ فهرستِ خالی ⇒ «user-upload» (فقط ژست‌های کلیدیِ خودِ کاربر؛ مالکش سازنده است).
+    attribution = همهٔ ذکرِ منبع‌های یکتا، از جمله هشدارِ «بارگذاریِ کاربر» (عمداً حذف نمی‌شود: مجوزِ آن جزء با بارگذارنده است).
+    """
+    used = list(used)
+    lic = min((c.licence for c in used), key=licence_strictness, default="user-upload")
+    if lic not in LICENCE_RANK:
+        lic = "user-upload"
     attribs = []
     for c in used:
         a = (c.attribution or "").strip()
-        if a and a not in attribs and not a.startswith("بارگذاریِ کاربر"):
+        if a and a not in attribs:
             attribs.append(a)
     return lic, (" | ".join(attribs) if attribs else "ساخته‌شده با حرکت‌سازِ NM")
 
@@ -225,9 +238,10 @@ def bake_timeline(doc: dict, *, store, user, name: str, category="other", visibi
     """نوارِ زمانی را به یک کلیپِ NM-H22 می‌پزد و ذخیره می‌کند. خطا: TimelineError / IngestError."""
     rot, root, d, used = render_timeline(doc, visible_clip_q)
     lic, attribution = merged_licence(used)
+    src_lics = sorted({c.licence for c in used}, key=licence_strictness)
     clip = ingest.store_clip(rot, root, 30.0, store=store, user=user, name=name, category=category, kind="built", source="builder", licence=lic,
                              attribution=attribution, visibility=visibility, try_loop=False, max_sec=MAX_TOTAL_SECONDS, lock=False)
-    if d["loop"]:
-        clip.loopable = True
-        clip.save(update_fields=["loopable"])
+    clip.loopable = bool(d["loop"]) or clip.loopable
+    clip.stats = dict(clip.stats or {}, source_licences=src_lics)       # مجوزِ همهٔ اجزا برای شفافیت (برچسب = سخت‌گیرانه‌ترین)
+    clip.save(update_fields=["loopable", "stats"])
     return clip

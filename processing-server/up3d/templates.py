@@ -25,6 +25,30 @@ for _v in TEMPLATES.values():
 TEMPLATES.update({k: dict(v, group='ad') for k, v in AD_TEMPLATES.items()})
 
 
+#: حرکت‌های طبیعیِ پیش‌فرض: شناسهٔ حرکتِ رویه‌ایِ قالب ⇐ کلیپ‌های «کتابخانهٔ حرکت NM» (بستهٔ motionlib، به ترتیبِ ترجیح).
+#: فقط وقتی جایگزین می‌شود که بسته نصب و فعال باشد، حرکت پارامتر (محصول) نداشته باشد و brief.natural_motions خاموش نباشد.
+#: برداشتن/گذاشتنِ محصول، چرخاندن و اسپری (دست روی محصول) و «talk» (هم‌گام با صدا و لب) عمداً رویه‌ای می‌مانند.
+#: cmu_* = موشن‌کپچرِ واقعیِ CMU؛ style_* = 100STYLE (CC BY 4.0، ذکرِ نام در manifest)؛ nm_* = دست‌کلیدیِ NM با لایهٔ طبیعی‌ساز.
+NATURAL_FOR = {
+    'wave_hello': ('cmu_111_37', 'nm_wave_hello'),
+    'idle': ('style_neutral_id', 'nm_idle_neutral', 'ual_idle_loop'),
+    'thumbs_up': ('nm_thumbs_up',),
+    'hand_on_chest': ('nm_hand_on_chest',),
+}
+
+
+def natural_motion(reg, mid, params=None, enabled=True):
+    """جایگزینِ طبیعیِ یک حرکتِ قالب از کتابخانه (اگر نصب است)، وگرنه همان mid.
+
+    ورودی: reg (دفترِ دارایی‌ها)، mid، params ِ حرکت، enabled (brief.natural_motions). خروجی: شناسهٔ حرکت. بی‌اثرِ جانبی."""
+    if not enabled or params:
+        return mid
+    for cand in NATURAL_FOR.get(mid, ()):
+        if reg.has('motion', cand):
+            return cand
+    return mid
+
+
 def _sentences(text):
     """متن را به جمله‌ها می‌شکند (بر پایهٔ نقطه، علامتِ تعجب و پرسش).
 
@@ -66,14 +90,15 @@ def _brief_defaults(brief, reg):
 class _Beats:
     """ساختارِ بیت‌های زمانیِ قالب.
 
-    متدها: beat.
+    متدها: beat. natural=True ⇒ حرکت‌های قابلِ جایگزینی از کتابخانهٔ حرکت (NATURAL_FOR) گرفته می‌شوند.
     """
-    def __init__(self, doc, reg, actor, pid, voice):
+    def __init__(self, doc, reg, actor, pid, voice, natural=True):
         """سازنده: مقداردهیِ اولیهٔ شیء
 
-        ورودی: doc, reg, actor, pid, voice.
+        ورودی: doc, reg, actor, pid, voice, natural (حرکتِ طبیعیِ کتابخانه به‌جای رویه‌ای، اگر نصب است).
         """
         self.doc, self.reg, self.actor, self.pid, self.voice = doc, reg, actor, pid, voice
+        self.natural = natural
         self.t = 0.25
 
     def beat(self, motions=(), text=None, shot=None, subject=None, move=None, min_len=0.0, text_delay=0.15):
@@ -86,9 +111,11 @@ class _Beats:
         mt = t0
         for m in motions:
             mid, params = (m, {}) if isinstance(m, str) else m
+            base = mid
+            mid = natural_motion(self.reg, mid, params, self.natural)
             ma = self.reg.get('motion', mid)
             d = ma['duration']['default'] if ma else 1.5
-            if mid in ('talk', 'idle') and text:
+            if base in ('talk', 'idle') and text:
                 d = max(ma['duration']['min'], S.estimate_speech_seconds(text) - (mt - t0) + 0.2)
                 d = min(d, ma['duration']['max'])
             self.doc['actions'].append({'actor': self.actor, 'motion': mid, 'start': round(mt, 3), 'duration': round(d, 3),
@@ -137,7 +164,7 @@ def build(template, brief, reg=None):
         actor = 'host'
         doc['actors'].append({'id': actor, 'character': b['character'], 'mark': 'center',
                               'params': b.get('character_params', {})})
-    bt = _Beats(doc, reg, actor, pid, b['voice'])
+    bt = _Beats(doc, reg, actor, pid, b['voice'], natural=b.get('natural_motions', True) is not False)
     P = {'product': pid}
     if template == 'showcase':
         bt.beat(['wave_hello'], 'سلام! با %s آشنا بشید.' % name, 'medium', move='push_in')

@@ -96,3 +96,28 @@ def system_disk_free_gb(path=None):
 def system_drive_name():
     """نامِ درایوِ سیستم برای نمایش ("C:" یا "/"). خروجی: str."""
     return (os.environ.get("SystemDrive") or "C:") if os.name == "nt" else "/"
+
+
+#: a weight file smaller than this is a broken / interrupted download, not a model (2.47)
+MIN_WEIGHT_BYTES = 1 << 20
+WEIGHT_EXTS = (".safetensors", ".bin", ".ckpt", ".pt", ".pth", ".gguf", ".onnx")
+
+
+def weights_complete(paths, min_bytes=MIN_WEIGHT_BYTES):
+    """آیا همهٔ فایل‌های لازمِ یک موتور واقعاً کامل‌اند؟ (۲٫۴۷، مسیریابیِ پیش‌دستانه)
+
+    هر فایل باید باشد؛ فایلِ وزن (WEIGHT_EXTS) باید دست‌کم min_bytes باشد و کنارش «.part» ِ دانلودِ نیمه‌کاره نباشد.
+    ورودی: paths (مسیرهای کامل)، min_bytes؛ خروجی: bool.
+    """
+    for p in paths or []:
+        if not os.path.isfile(p):
+            return False
+        if p.lower().endswith(WEIGHT_EXTS):
+            if os.path.isfile(p + ".part"):
+                return False
+            try:
+                if os.path.getsize(p) < min_bytes:
+                    return False
+            except OSError:
+                return False
+    return True

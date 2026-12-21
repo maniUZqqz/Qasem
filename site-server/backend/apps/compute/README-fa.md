@@ -248,3 +248,12 @@ flock -w 3600 /root/nm-heavy.lock ../venv/bin/python -X utf8 manage.py test apps
 - `node_guard.py` — قاعده‌های عمومیِ «کار به‌خاطرِ گره نسوزد»: `note_not_ready` (پایانِ `meta.node_not_ready` ⇐ بی‌شمارشِ تلاش، پیامِ `why_fa`، سقفِ `NM_COMPUTE_MAX_NOT_READY`)، `not_ready_here` (همان کار تا مهلت به همان گره نه)، `env_blocked` (`caps.env_blocked` ِ عامل)، `ollama_blocked` + `model_alternatives` (مدلِ متنِ هر گره)، `release_pins` (آزمونِ گرهٔ خاموش لغو / کارِ واقعی آزاد؛ دانلود/نصب/سنجشِ مدل روی همان گره، کارِ زمان‌بندی‌شدهٔ هنوز-نرسیده و نگه‌داشتنِ «~…» یا نامِ ناموجود هرگز)، `requeue_restarted` (عاملِ تازه‌راه‌افتاده ⇐ کارِ فرایندِ قبلی بی‌شمارشِ تلاش به صف).
 - `node_health.py` — `health(node)` برای کلیدِ `health` ِ `nodes/`: دما/مصرفِ کارت، VRAM، فضای C: و درایوِ داده، نوع‌های بسته، هشدارِ Ollama ِ بیرونی و هشدارهای فارسی (`down`، `sys_disk`، `data_disk`، `gpu_hot`).
 - آزمون: `tests_nodeprod.py`.
+
+## رفعِ کمبودهای سخت‌سازیِ تولید (nodeprod-fix، ۱۴۰۵/۰۹/۳۰)
+
+- دیسکِ پرِ سایت: `transfer.output_chunks` ۵۰۷ را به `node_guard.requeue_for_site_disk` می‌دهد (کار بی‌شمارشِ تلاش، پیامِ انتظارِ فارسی،
+  `result.site_disk`)؛ `node_guard.site_disk_blocked` تا جا باز نشده کار را به هیچ گره‌ای نمی‌دهد و `transfer.disk_hold` نتیجهٔ نگه‌داشتهٔ
+  صندوقِ خروجیِ عامل را تا آن موقع با ۵۰۷ جواب می‌دهد. تنظیم‌ها: `NM_COMPUTE_UPLOAD_RESERVE_MB` (۲۰۴۸)، `NM_COMPUTE_SITE_DISK_MAX_REQUEUE` (۲۰).
+- مسیریابیِ پیش‌دستانهٔ صدا/موسیقی: `audio_blocked` + `caps.audio_jobs_ready` ِ عاملِ ۲٫۴۷.
+- پنل: `last_error_fa` (توضیحِ فارسیِ آخرین خطای گره؛ قاعدهٔ `dll_missing`).
+- آزمون: `tests_nodeprod_fix.py`.

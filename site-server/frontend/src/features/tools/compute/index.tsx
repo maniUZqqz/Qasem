@@ -105,6 +105,8 @@ type Node = {
   services: Partial<Record<ServiceKey, boolean>>;
   /** آخرین خطِ ERROR/CRITICAL که خودِ سرور فرستاده؛ خالی = خطایی نیست */
   last_error: string;
+  /** توضیحِ فارسیِ آخرین خطا (report.explain)؛ خطای ناشناخته ⇒ خالی (۱۴۰۵/۰۹/۳۰) */
+  last_error_fa?: string;
   /** چه سرویس‌هایی روشن/خاموش باشد (POST /compute/nodes/<id>/desired/)؛ عامل در heartbeat بعدی می‌گیرد */
   desired: Desired;
   /** وقتی کاری بیاید که سرویسش روشن نیست، عامل خودش موتورِ دیگر را خالی و سرویسِ لازم را روشن کند */
@@ -900,7 +902,7 @@ export default function ComputePage() {
                         <div className="mt-1 flex items-center gap-1 text-xs" style={{ color: "var(--bad)" }}>
                           <Icon name="warn" size={12} />
                           <span className="max-w-[220px] truncate" dir="auto" title={n.last_error}>
-                            {n.last_error}
+                            {n.last_error_fa || n.last_error}
                           </span>
                           <Button size="sm" variant="ghost" onClick={toggleLog}>
                             لاگ

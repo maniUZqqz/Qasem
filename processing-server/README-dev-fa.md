@@ -134,3 +134,11 @@ cd processing && python -m unittest discover -s tests   (آزمون‌ها از 
 - `START.bat`: حلقه بی `timeout.exe`.
 - آزمون: `python -m unittest tests.test_node_prod`.
 - قراردادِ تازه در آزمون‌های قدیمی هم آمد: `test_agent_audio` (و `test_agent_setup` که از آن ارث می‌برد) «مدل نیست» را دیگر شکستِ نهایی نمی‌دانند (NodeNotReady، تکرارپذیر، دانلودِ کارِ گره)؛ بدلِ `start` در `test_agent_platform` مثلِ `start()` ِ واقعی True برمی‌گرداند.
+
+## عاملِ ۲٫۴۷ (nodeprod-fix، ۱۴۰۵/۰۹/۳۰)
+
+- `outbox.py`: پاسخِ «HTTP 507» (دیسکِ سایت پر) ⇐ «wait»: نتیجه روی همین رایانه می‌ماند و بقیهٔ نتیجه‌ها فرستاده می‌شوند؛ سایت کار را
+  بی‌شمارشِ تلاش در صف نگه می‌دارد و با آزاد شدنِ جا همین نتیجه را می‌پذیرد.
+- `agent.audio_jobs_ready` ⇐ `caps.audio_jobs_ready`: موتورِ صوتیِ در حالِ دانلود یا با وزنِ ناقص (`node_ready.weights_complete`) از پیش
+  «آماده نیست» اعلام می‌شود تا سایت کار را اصلاً به این گره ندهد.
+- آزمون: `tests/test_node_prod_fix.py`.

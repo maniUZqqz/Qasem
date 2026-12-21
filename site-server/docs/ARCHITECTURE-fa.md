@@ -549,3 +549,21 @@ SPA با React 18 + TypeScript + Vite + Tailwind 4، زیرِ `/panel/` (`vite.c
 - **بی‌تغییر**: نه مهاجرت، نه وابستگیِ تازه، نه سرویسِ تازه. متغیرهای اختیاریِ تازه (همه با پیش‌فرض): `NM_COMPUTE_MAX_NOT_READY`،
   `NM_COMPUTE_PIN_FALLBACK_MIN`، `NM_COMPUTE_SELFTEST_OFFLINE_MIN`، `NM_NODE_DOWN_ALERT_MIN`، `NM_NODE_SYS_DISK_LOW_GB`،
   `NM_NODE_DATA_DISK_LOW_GB`، `NM_NODE_GPU_HOT_C`؛ روی گره: `NM_ACESTEP_ALLOW_DOWNLOAD`، `NM_NODE_AUTO_PREPARE`، `NM_OLLAMA_FIX_ENV`.
+
+## پیوست — رفعِ کمبودهای سخت‌سازیِ تولید (بستهٔ nodeprod-fix، عاملِ ۲٫۴۷، ۱۴۰۵/۰۹/۳۰)
+
+- **دیسکِ پرِ سایت کارِ مشتری را نمی‌سوزاند** — نتیجهٔ کارِ تمام‌شده اگر به‌خاطرِ کمیِ جای دیسکِ سایت پذیرفته نشود
+  (`compute.transfer.upload_refusal` ⇐ ۵۰۷)، دیگر `FAILED` نمی‌شود: `node_guard.requeue_for_site_disk` آن را بی‌شمارشِ تلاش با پیامِ
+  انتظارِ فارسی به صف برمی‌گرداند و `result.site_disk = {need, count, since, node}` می‌نویسد. تا جای خالی کمتر از `need` است
+  `node_guard.site_disk_blocked` (داخلِ `services.job_blocked`) آن را به هیچ گره‌ای نمی‌دهد، `release_pins` سنجاقش را آزاد نمی‌کند و
+  `transfer.disk_hold` به GET/PUT ِ تکه‌های همان کار ۵۰۷ می‌دهد (بی `adopt_orphan`). صندوقِ خروجیِ عاملِ ۲٫۴۷ ۵۰۷ را «wait» می‌گیرد:
+  نتیجه را نگه می‌دارد و بقیهٔ ورودی‌ها را معطل نمی‌کند؛ با آزاد شدنِ جا همان نتیجه می‌رسد و کار با همان یک تلاش تمام می‌شود (اگر
+  نرسید، کار دوباره ساخته می‌شود). سقف `NM_COMPUTE_SITE_DISK_MAX_REQUEUE` (۲۰)؛ مهلتِ انتظارِ مالک (`max_wait`) دلیلِ «جای دیسکِ سایت» را می‌نویسد.
+- **ذخیرهٔ دیسکِ سایت** — `transfer.DISK_RESERVE` از `NM_COMPUTE_UPLOAD_RESERVE_MB` (پیش‌فرض ۲۰۴۸، پیش‌تر ثابتِ ۳ گیگ): همان ذخیرهٔ
+  دانلودِ بستهٔ مدل و بالای آستانهٔ ۱۵۰۰ مگابایتیِ `/root/nm-disk-emergency.sh`. برای برگرداندنِ رفتارِ قبلی: `NM_COMPUTE_UPLOAD_RESERVE_MB=3072` در `.env`.
+- **مسیریابیِ پیش‌دستانهٔ موتورهای صوتی** — عاملِ ۲٫۴۷ در heartbeat `caps.audio_jobs_ready` را هم می‌فرستد (`agent.audio_jobs_ready`):
+  نصب کامل، بسته در حالِ دانلود نیست و هیچ وزنی ناقص نیست (`node_ready.weights_complete`: کمتر از ۱ مگابایت یا با «.part»).
+  `services.audio_blocked` با `False` کار را اصلاً به آن گره نمی‌دهد. کارهای Ollama از پیش با فهرستِ مدل‌ها، و مات‌کردن/چندزاویه/سه‌بعدی
+  با `caps.*_ready` پیش‌دستانه بودند؛ `NodeNotReady` فقط پشتیبانِ موارد پیش‌بینی‌نشده است.
+- **پنل** — آخرین خطای گره با توضیحِ فارسی (`api.error_fa` ⇐ `report.explain`؛ قاعدهٔ تازهٔ `dll_missing` برای «Unable to load DLL»)
+  و متنِ خام در راهنمای موس؛ عددهای سلامتِ گره با ممیزِ فارسی «٫».

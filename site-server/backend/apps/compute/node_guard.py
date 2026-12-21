@@ -18,6 +18,11 @@
    عوض شد (api._after_restart) کاری که پیش از همان لحظه (با ساعتِ سایت) به همین گره سپرده شده بود با کشته‌شدن/به‌روزرسانیِ عامل از
    دست رفته ⇒ همان لحظه بی‌شمارشِ تلاش به صف برمی‌گردد (نه ۱۰ دقیقه بعد با تلاشِ سوخته)؛ اگر خروجی‌اش در صندوقِ عامل مانده باشد
    adopt_orphan آن را همچنان می‌پذیرد.
+۶) «دیسکِ سایت پر است» (`requeue_for_site_disk`، ۱۴۰۵/۰۹/۳۰): وقتی نتیجهٔ کارِ تمام‌شده به‌خاطرِ کمیِ جای دیسکِ سایت پذیرفته
+   نمی‌شود (transfer.upload_refusal با ۵۰۷) کار نمی‌سوزد: بی‌شمارشِ تلاش با پیامِ انتظارِ فارسی به صف برمی‌گردد، result.site_disk
+   {need, count, since, node} می‌گیرد و تا وقتی جای خالی کمتر از need است به هیچ گره‌ای داده نمی‌شود (`site_disk_blocked`) و
+   سنجاقش هم آزاد نمی‌شود. صندوقِ خروجیِ عامل همان نتیجه را بعداً می‌فرستد (adopt_orphan). سقف: NM_COMPUTE_SITE_DISK_MAX_REQUEUE
+   (پیش‌فرض ۲۰) بار؛ بعد مثلِ قبل ناموفق.
 """
 from __future__ import annotations
 
@@ -208,6 +213,8 @@ def release_pins(now=None) -> dict:
             if offline_s is not None and offline_s >= SELFTEST_OFFLINE_S and waited >= 60:
                 out["cancelled"] += _cancel_selftest(job.pk, job.node_wanted, now)
             continue
+        if site_disk_waiting(job):
+            continue                               # ۶) منتظرِ جای دیسکِ سایت است، نه منتظرِ گره: سنجاق دست نمی‌خورد
         if _pin_strict(job) or waited < PIN_FALLBACK_S:
             continue
         stuck = offline_s is not None and offline_s >= PIN_FALLBACK_S
@@ -292,3 +299,103 @@ def _requeue_restarted_one(pk, node: ComputeNode, cutoff) -> int:
         fresh.save()
     return 1
 
+
+
+# ───────────────────────────── ۶) دیسکِ پرِ سایت (۱۴۰۵/۰۹/۳۰)
+
+SITE_DISK_MAX = int(getattr(settings, "NM_COMPUTE_SITE_DISK_MAX_REQUEUE", 20))
+#: جای خالیِ دیسک چند ثانیه نگه داشته می‌شود تا claim برای هر کار statvfs نزند
+FREE_CACHE_S = 5
+_FREE_CACHE = {"at": 0.0, "free": None}
+
+
+def site_free_bytes():
+    """جای خالیِ دیسکِ دادهٔ سایت (بایت) با حافظهٔ FREE_CACHE_S ثانیه‌ای؛ خطا ⇒ None. ورودی: ندارد؛ خروجی: int | None."""
+    import time
+
+    from . import transfer
+
+    now = time.monotonic()
+    if _FREE_CACHE["free"] is not None and now - _FREE_CACHE["at"] < FREE_CACHE_S:
+        return _FREE_CACHE["free"]
+    try:
+        free = int(transfer.free_bytes())
+    except (OSError, TypeError, ValueError):
+        return None
+    _FREE_CACHE.update(at=now, free=free)
+    return free
+
+
+def reset_free_cache() -> None:
+    """حافظهٔ جای خالی را پاک می‌کند (آزمون‌ها و پس از پاک‌سازیِ دیسک). ورودی/خروجی: ندارد."""
+    _FREE_CACHE.update(at=0.0, free=None)
+
+
+def site_disk_need(job: ComputeJob):
+    """بایتی که این کار برای ذخیرهٔ نتیجه‌اش لازم دارد (فایل + ذخیرهٔ سایت) اگر پیش‌تر به‌خاطرِ دیسکِ پر برگشته، وگرنه None.
+    ورودی: job؛ خروجی: int | None."""
+    sd = (job.result or {}).get("site_disk") if isinstance(job.result, dict) else None
+    if not isinstance(sd, dict):
+        return None
+    try:
+        return int(sd.get("need") or 0) or None
+    except (TypeError, ValueError):
+        return None
+
+
+def site_disk_waiting(job: ComputeJob) -> bool:
+    """کار به‌خاطرِ دیسکِ پرِ سایت برگشته و هنوز جای کافی نیست ⇒ True. جای خالیِ نامعلوم ⇒ False (کار نگه داشته نمی‌شود).
+    ورودی: job؛ خروجی: bool."""
+    need = site_disk_need(job)
+    if not need:
+        return False
+    free = site_free_bytes()
+    return free is not None and free < need
+
+
+def site_disk_blocked(node: ComputeNode, job: ComputeJob) -> bool:
+    """برای services.job_blocked: این کار فعلاً به هیچ گره‌ای داده نشود (نتیجه‌اش جا نمی‌شود). ورودی: node، job؛ خروجی: bool."""
+    return site_disk_waiting(job)
+
+
+def note_site_disk(job: ComputeJob, node: ComputeNode, why: str, need: int, now) -> bool:
+    """کارِ گره را به‌خاطرِ دیسکِ پرِ سایت بی‌شمارشِ تلاش به صف برمی‌گرداند (فیلدهای job درجا؛ ذخیره با فراخواننده).
+    ورودی: job، node، why (پیامِ انتظارِ فارسی)، need (بایتِ لازم)، now؛ خروجی: False اگر سقفِ SITE_DISK_MAX گذشته."""
+    result = dict(job.result or {}) if isinstance(job.result, dict) else {}
+    prev = result.get("site_disk") if isinstance(result.get("site_disk"), dict) else {}
+    count = int(prev.get("count") or 0) + 1
+    if count > SITE_DISK_MAX:
+        return False
+    result["site_disk"] = {"need": int(need), "count": count, "since": prev.get("since") or now.isoformat(),
+                           "node": node.name, "why": str(why)[:300]}
+    job.result = result
+    if job.attempts > 0:
+        job.attempts -= 1                      # claim() یکی اضافه کرده بود؛ دیسکِ سایت تقصیرِ کار نیست
+    job.state = ComputeJob.State.QUEUED
+    job.node = None
+    job.claimed_at = None
+    job.queued_at = now
+    job.progress = 0.0
+    job.last_node_name = node.name             # همان گره نتیجه را در صندوقِ خروجی دارد ⇒ adopt_orphan بعداً می‌پذیرد
+    job.message = str(why)[:300]
+    return True
+
+
+@retry_on_lock
+def requeue_for_site_disk(pk, node: ComputeNode, need: int, why: str) -> bool:
+    """کارِ pk (که همین گره دارد آپلودش می‌کند) را به‌خاطرِ دیسکِ پرِ سایت به صف برمی‌گرداند — اتمی.
+    ورودی: pk، node، need (بایتِ لازم)، why؛ خروجی: True اگر برگشت؛ False (لغوخواسته، مالِ گرهٔ دیگر، یا سقف) ⇒ فراخواننده مثلِ
+    قبل ناموفقش کند. اثر: نوشتن در دیتابیس."""
+    now = timezone.now()
+    with transaction.atomic():
+        fresh = ComputeJob.objects.select_for_update().get(pk=pk)
+        if fresh.node_id != node.pk or fresh.state not in (ComputeJob.State.CLAIMED, ComputeJob.State.RUNNING) \
+                or fresh.cancel_requested:
+            return False
+        if not note_site_disk(fresh, node, why, need, now):
+            return False
+        fresh.save()
+    reset_free_cache()
+    logger.warning("compute: %s waits in the queue for site disk space (needs %d MB free); no attempt charged",
+                   fresh.uid, need >> 20)
+    return True

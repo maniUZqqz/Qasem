@@ -6210,3 +6210,18 @@
 - `backend/apps/compute/tests_nodeprod.py` — (تازه) آزمون‌های سایت.
 - `backend/services/ai/ollama_remote.py` — `model_alternatives` در کارِ `ollama.generate`.
 - `frontend/src/features/tools/compute/NodeHealth.tsx` — (تازه) نوارِ سلامت و هشدارهای گره؛ `index.tsx` آن را زیرِ `ResourceMeters` نشان می‌دهد.
+
+## رفعِ کمبودهای سخت‌سازیِ تولید (nodeprod-fix، عاملِ ۲٫۴۷، ۱۴۰۵/۰۹/۳۰)
+
+- `backend/apps/compute/transfer.py` — `DISK_RESERVE` از settings، `disk_wait_text`، `disk_hold`؛ ۵۰۷ در `output_chunks` ⇐ `node_guard.requeue_for_site_disk`.
+- `backend/apps/compute/node_guard.py` — بخشِ ۶: `site_free_bytes`، `reset_free_cache`، `site_disk_need`، `site_disk_waiting`، `site_disk_blocked`، `note_site_disk`، `requeue_for_site_disk`؛ `release_pins` سنجاقِ منتظرِ دیسک را نگه می‌دارد.
+- `backend/apps/compute/services.py` — `job_blocked` + `site_disk_blocked`؛ `audio_blocked` + `caps.audio_jobs_ready`؛ پیامِ مهلتِ انتظارِ کارِ منتظرِ دیسک.
+- `backend/apps/compute/api.py` — `error_fa` و کلیدِ `last_error_fa` در `node_json`.
+- `backend/apps/compute/report.py` — قاعدهٔ `dll_missing`.
+- `backend/config/settings.py` — `NM_COMPUTE_UPLOAD_RESERVE_MB` (۲۰۴۸)، `NM_COMPUTE_SITE_DISK_MAX_REQUEUE` (۲۰).
+- `backend/apps/compute/tests_nodeprod_fix.py` — (تازه) آزمون‌های سایت؛ `tests_retention.py` با رفتارِ تازهٔ ۵۰۷ و ذخیرهٔ ۲ گیگ.
+- `processing/outbox.py` — «HTTP 507» ⇐ «wait» (نتیجه می‌ماند، `flush` ادامه می‌دهد).
+- `processing/node_ready.py` — `weights_complete`، `MIN_WEIGHT_BYTES`، `WEIGHT_EXTS`.
+- `processing/agent.py` — نسخهٔ ۲٫۴۷؛ `audio_jobs_ready` و کلیدِ heartbeat ِ `audio_jobs_ready`؛ پیامِ «دیسکِ سایت پر است» در `finish_result`.
+- `processing/tests/test_node_prod_fix.py` — (تازه) آزمون‌های عامل.
+- `frontend/src/features/tools/compute/NodeHealth.tsx` — ممیزِ فارسی؛ `index.tsx` — `last_error_fa`.

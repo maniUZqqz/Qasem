@@ -28,9 +28,9 @@ export type NodeHealthData = {
   alerts: NodeAlert[];
 };
 
-/** یک عدد با حداکثر یک رقمِ اعشار و رقمِ فارسی. ورودی: n؛ خروجی: متن. */
+/** یک عدد با حداکثر یک رقمِ اعشار، رقمِ فارسی و ممیزِ فارسی «٫» (مثلِ هشدارهای سایت). ورودی: n؛ خروجی: متن. */
 function num(n: number): string {
-  return fa(Math.round(n * 10) / 10);
+  return String(fa(Math.round(n * 10) / 10)).replace(".", "٫");
 }
 
 /**

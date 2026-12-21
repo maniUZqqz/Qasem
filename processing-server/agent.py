@@ -149,7 +149,7 @@ import uuid
 import zipfile
 from datetime import datetime, timezone
 
-VERSION = "2.46"                                                  # 2.46: سخت‌سازیِ تولید (node_ready، ollama_guard، --home ِ موسیقی)
+VERSION = "2.47"                                                  # 2.47: دیسکِ پرِ سایت ⇐ صندوقِ خروجی منتظر می‌ماند؛ audio_jobs_ready (مسیریابیِ پیش‌دستانه)
 START_TIME = time.time()                                          # this process started now (the panel checks the agent really restarted)
 HERE = os.path.dirname(os.path.abspath(__file__))                 # the code (replaced by every update)
 if HERE not in sys.path:
@@ -2016,6 +2016,7 @@ class Capabilities:
         caps["blender"] = bool(blender_path()) and os.path.isdir(os.path.join(HERE, "up3d"))
         caps["voice_clone"] = voice_clone_installed()     # natural voices + cloning (else installed on first use)
         caps["audio"] = {k: audio_installed(k) for k in AUDIO_ENGINES}   # MOSS speech / effects / music (Download-Models.bat)
+        caps["audio_jobs_ready"] = {k: audio_jobs_ready(k) for k in AUDIO_ENGINES}   # 2.47: proactive routing (see the function)
         caps["models"] = DOWNLOADS.caps()                                 # per package installed / downloading (progress)
         if STATE.get("preflight"):
             caps["preflight"] = STATE["preflight"]
@@ -3229,6 +3230,26 @@ def audio_installed(key):
     فراخوانی‌شده از: همین فایل: h_node_bench؛ آزمون‌ها.
     """
     return not audio_missing(key)
+
+
+def audio_jobs_ready(key):
+    """۲٫۴۷ — مسیریابیِ پیش‌دستانه: آیا این گره همین الان می‌تواند کارِ موتورِ صوتیِ key را بگیرد؟ (caps.audio_jobs_ready)
+
+    True فقط وقتی نصب کامل است، بستهٔ مدلش همین حالا در حالِ دانلود/به‌روزرسانی نیست و هیچ وزنی ناقص نیست
+    (node_ready.weights_complete: کوچک‌تر از ۱ مگابایت یا با «.part» کنارش). سایت (services.audio_blocked) با False کار را اصلاً
+    به این گره نمی‌دهد، به‌جای آن‌که اول بدهد و بعد NodeNotReady بگیرد. ورودی: key؛ خروجی: bool. خطا ⇒ همان audio_installed.
+    """
+    if not audio_installed(key):
+        return False
+    eng = AUDIO_ENGINES[key]
+    try:
+        if DOWNLOADS.downloading(eng["package"]):
+            return False
+    except Exception:  # noqa: BLE001 - the download manager may not be up yet at the first heartbeat
+        pass
+    if node_ready is None:
+        return True
+    return node_ready.weights_complete([os.path.join(DATA, *f.split("/")) for f in eng["files"]])
 
 
 def audio_missing_message(key):
@@ -5374,6 +5395,9 @@ def finish_result(job, ok, err="", meta=None, say=None):
     if r == "retry":
         warn("the result of job %s (%s) is saved on this computer and will be delivered as soon as the site answers (%d waiting)" % (
             job.uid[:8], job.kind, OUTBOX.count()))
+    elif r == "wait":
+        warn("the site's disk is full: the result of job %s (%s) is kept on this computer and delivered when the site has room "
+             "(the job waits in the queue without losing an attempt) | دیسکِ سایت پر است؛ نتیجه نگه داشته شد" % (job.uid[:8], job.kind))
     elif r == "done" and CONNECT is not None:
         CONNECT.ok()
     return r

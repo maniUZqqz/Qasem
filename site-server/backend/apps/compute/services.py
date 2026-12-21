@@ -526,7 +526,12 @@ def audio_blocked(node: ComputeNode, job: ComputeJob) -> bool:
     if ((node.desired or {}).get("audio") or {}).get(purpose) is False:
         return True
     audio = (node.capabilities or {}).get("audio")
-    return bool(key and isinstance(audio, dict) and not audio.get(key))
+    if key and isinstance(audio, dict) and not audio.get(key):
+        return True
+    # ۱۴۰۵/۰۹/۳۰ (عاملِ ۲٫۴۷): مسیریابیِ پیش‌دستانه — «نصب هست ولی هنوز آمادهٔ کار نیست» (بسته در حالِ دانلود/به‌روزرسانی، یا وزنِ
+    # .safetensors ناقص) را خودِ عامل در caps.audio_jobs_ready می‌گوید؛ عاملِ قدیمی‌تر این کلید را ندارد ⇒ مثلِ قبل
+    ready = (node.capabilities or {}).get("audio_jobs_ready")
+    return bool(key and isinstance(ready, dict) and ready.get(key) is False)
 
 
 def matting_blocked(node: ComputeNode, job: ComputeJob) -> bool:
@@ -623,14 +628,15 @@ def motionlib_blocked(node: ComputeNode, job: ComputeJob) -> bool:
 def job_blocked(node: ComputeNode, job: ComputeJob) -> bool:
     """Every «this node cannot take it yet, keep it queued» rule in one place (audio models, matting models, unknown kinds,
     features still being installed). ۱۴۰۵/۰۹/۲۹ (node_guard): نوعِ بسته روی گره (caps.env_blocked)، همین کار تازه «آماده نیستم» از
-    همین گره گرفته، و کارِ Ollama که مدلش (یا جایگزینش) روی گره نیست."""
+    همین گره گرفته، و کارِ Ollama که مدلش (یا جایگزینش) روی گره نیست. ۱۴۰۵/۰۹/۳۰: کاری که نتیجه‌اش به‌خاطرِ دیسکِ پرِ سایت
+    برگشته تا جا باز نشده به هیچ گره‌ای داده نمی‌شود (node_guard.site_disk_blocked)."""
     from . import node_guard
 
     return (audio_blocked(node, job) or matting_blocked(node, job) or kind_unsupported(node, job)
             or bootstrap_blocked(node, job) or multiangle_blocked(node, job) or product3d_blocked(node, job)
             or motion_blocked(node, job) or brandchar_blocked(node, job) or motionlib_blocked(node, job)
             or node_guard.env_blocked(node, job) or node_guard.not_ready_here(node, job)
-            or node_guard.ollama_blocked(node, job))
+            or node_guard.ollama_blocked(node, job) or node_guard.site_disk_blocked(node, job))
 
 
 def claim(node: ComputeNode, lane: str = "") -> ComputeJob | None:
@@ -1027,9 +1033,11 @@ def expire_overdue(now=None, force: bool = False) -> int:
             since = job.not_before
         if not limit or (now - since).total_seconds() < limit:
             continue
+        from . import node_guard as _ng           # ۱۴۰۵/۰۹/۳۰: کارِ منتظرِ دیسکِ سایت دلیلِ درستِ خودش را می‌گیرد
+        waited_for = "آزاد شدنِ جای دیسکِ سایت" if _ng.site_disk_need(job) else "روشن شدنِ سرورِ پردازش"
         updated = call_with_retry(ComputeJob.objects.filter(pk=job.pk, state=ComputeJob.State.QUEUED).update,
             state=ComputeJob.State.FAILED, finished_at=now, message="ناموفق",
-            error=f"کار بیش از {max(1, limit // 3600)} ساعت منتظرِ روشن شدنِ سرورِ پردازش ماند و مهلتِ انتظار تمام شد.")
+            error=f"کار بیش از {max(1, limit // 3600)} ساعت منتظرِ {waited_for} ماند و مهلتِ انتظار تمام شد.")
         if updated:
             job.refresh_from_db()
             try:

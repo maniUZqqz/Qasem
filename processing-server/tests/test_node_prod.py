@@ -214,6 +214,7 @@ class NodeNotReadyTests(unittest.TestCase):
     def test_handler_not_ready_is_handed_back_without_attempt(self):
         """آزمون: NodeNotReady در هندلر ⇒ finish با retryable و node_not_ready و why_fa؛ نوع روی گره بسته می‌شود."""
         def boom(job):
+            """هندلرِ ساختگیِ آزمون: همیشه NodeNotReady می‌دهد (سرویس بالا نیامد). ورودی: job؛ خروجی: ندارد (خطا)."""
             raise agent.NodeNotReady("SERVICE_DOWN: music did not start", why_fa="سرویس بالا نیامد", wait_s=900)
 
         finished = []

@@ -142,6 +142,18 @@ def job_json(j: ComputeJob, with_payload=False) -> dict:
     return d
 
 
+def error_fa(text) -> str:
+    """توضیحِ فارسیِ یک خطای خامِ گره (report.explain: علت + راهنما)؛ خطای ناشناخته یا خالی ⇒ "" (پنل متنِ خام را نشان می‌دهد).
+    ورودی: text؛ خروجی: str."""
+    if not text:
+        return ""
+    try:
+        e = report_stats.explain(text)
+    except Exception:  # noqa: BLE001 — توضیح نباید فهرستِ گره‌ها را بخواباند
+        return ""
+    return ("%s %s" % (e.get("what") or "", e.get("advice") or "")).strip() if e.get("known") else ""
+
+
 def node_json(n: ComputeNode, with_token=False) -> dict:
     """ComputeNode را برای API به dict تبدیل می‌کند (وضعِ آنلاین، توانمندی‌ها، وضعِ به‌روزرسانیِ
     عامل)؛ توکن فقط با with_token. (JSON)
@@ -163,6 +175,7 @@ def node_json(n: ComputeNode, with_token=False) -> dict:
          "lanes": caps.get("lanes") or {},
          # خطای ساختنِ پاسخِ heartbeat (به‌روزرسانی/دانلود/دستور) — بی‌صدا نمی‌ماند؛ روی کارتِ گره دیده می‌شود
          "site_errors": [str(e)[:300] for e in (caps.get("site_errors") or [])][:5]}
+    d["last_error_fa"] = error_fa(d["last_error"])     # ۱۴۰۵/۰۹/۳۰: توضیحِ فارسیِ آخرین خطا برای ردیفِ گره
     try:                                  # ۱۴۰۵/۰۹/۲۹: دما/حافظه/مصرفِ کارتِ گرافیک، فضای دیسک‌ها و هشدارهای فارسیِ گره (node_health)
         from .node_health import health
 

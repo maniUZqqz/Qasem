@@ -358,19 +358,25 @@ class UploadGuardTests(TestCase):
         self.assertEqual((r.status_code, r.json()["complete"]), (200, True))
 
     def test_a_full_disk_refuses_the_first_chunk_with_507_and_fails_the_job_in_persian(self):
-        """آزمون: دیسکِ پر اولین تکه را با ۵۰۷ رد و کار را با پیامِ فارسی ناموفق می‌کند."""
-        with mock.patch.object(transfer, "free_bytes", return_value=(3 << 30) + (100 << 20)):
+        """آزمون: دیسکِ پر اولین تکه را با ۵۰۷ رد می‌کند؛ از ۱۴۰۵/۰۹/۳۰ کار نمی‌سوزد: بی‌شمارشِ تلاش با پیامِ انتظارِ فارسی در صف
+        می‌ماند (node_guard.requeue_for_site_disk؛ نامِ آزمون برای پیوستگیِ تاریخچه همان ماند)."""
+        from apps.compute import node_guard
+
+        node_guard.reset_free_cache()
+        with mock.patch.object(transfer, "free_bytes", return_value=transfer.DISK_RESERVE + (100 << 20)):
             r = self.put("render.mp4", b"x" * 10, 200 << 20)
         self.assertEqual(r.status_code, 507)
         self.assertIn("جای خالیِ دیسکِ سایت کم است", r.json()["error"])
         self.job.refresh_from_db()
-        self.assertEqual(self.job.state, "FAILED")
-        self.assertIn("جای خالیِ دیسکِ سایت کم است", self.job.error)
+        self.assertEqual(self.job.state, "QUEUED")
+        self.assertEqual(self.job.attempts, 0, "the site's disk is not the job's fault")
+        self.assertIn("جای خالیِ دیسکِ سایت کم است", self.job.message)
+        self.assertIn("site_disk", self.job.result)
         self.assertFalse((self.tmp / self.job.dir_rel / "outputs" / "render.mp4.part").exists(), "nothing was written")
 
     def test_enough_space_beyond_the_reserve_is_accepted(self):
         """آزمون: فضای کافی بعد از ذخیره پذیرفته می‌شود."""
-        with mock.patch.object(transfer, "free_bytes", return_value=(3 << 30) + (100 << 20)):
+        with mock.patch.object(transfer, "free_bytes", return_value=transfer.DISK_RESERVE + (100 << 20)):
             r = self.put("render.mp4", b"x" * 10, 50 << 20)
         self.assertEqual(r.status_code, 200)
 
@@ -399,8 +405,9 @@ class UploadGuardTests(TestCase):
             self.assertEqual(self.put("a.bin", b"a" * 700, 700).status_code, 200)
 
     def test_the_hard_caps_are_what_the_audit_asked_for(self):
-        """آزمون: سقف‌های سخت همان است که ممیزی خواسته بود."""
+        """آزمون: سقف‌های سخت همان است که ممیزی خواسته بود. ۱۴۰۵/۰۹/۳۰: ذخیرهٔ دیسک از ۳ به ۲ گیگ (NM_COMPUTE_UPLOAD_RESERVE_MB؛
+        همان ذخیرهٔ دانلودِ بستهٔ مدل و بالای آستانهٔ ۱٫۵ گیگیِ پاک‌سازیِ اضطراری) — روی دیسکِ ۴۰ گیگیِ ۹۵٪پر ۳ گیگ هر نتیجه‌ای را رد می‌کرد."""
         self.assertEqual(transfer.MAX_JOB_BYTES, 2 << 30)
-        self.assertEqual(transfer.DISK_RESERVE, 3 << 30)
+        self.assertEqual(transfer.DISK_RESERVE, 2 << 30)
         refusal = transfer.upload_refusal(self.job, Path(self.tmp) / "o.bin", Path(self.tmp) / "o.bin.part", (2 << 30) + 1)
         self.assertEqual(refusal[0], 413)

@@ -25,6 +25,7 @@ import re
 import shutil
 from pathlib import Path
 
+from django.conf import settings
 from django.http import StreamingHttpResponse
 from django.utils import timezone
 from rest_framework.response import Response
@@ -39,8 +40,10 @@ MAX_TOTAL = 8 << 30
 #: همهٔ خروجی‌های یک کار روی هم از این بیشتر نمی‌شود (رندرِ نهایی چند صد مگابایت است، نه چند گیگ)
 MAX_JOB_BYTES = 2 << 30
 #: پیش از اولین تکه: اگر پس از ذخیره‌شدنِ این فایل کمتر از این‌قدر جای خالی روی دیسکِ سایت بماند رد می‌شود (SQLite هم روی همین دیسک است؛
-#: پر شدنِ آن سایتِ زنده را می‌خواباند)
-DISK_RESERVE = 3 << 30
+#: پر شدنِ آن سایتِ زنده را می‌خواباند). ۱۴۰۵/۰۹/۳۰: از settings.NM_COMPUTE_UPLOAD_RESERVE_MB (پیش‌فرض ۲۰۴۸ = همان ذخیرهٔ
+#: model_packages.MANUAL_RESERVE_MB؛ پیش از این ۳ گیگ بود و روی دیسکِ ۴۰ گیگیِ ۹۵٪پر هر نتیجهٔ ۱۱ مگابایتی را رد می‌کرد؛
+#: نگهبانِ اضطراریِ /root/nm-disk-emergency.sh زیرِ ۱۵۰۰ مگابایت پاک‌سازی می‌کند، پس ۲ گیگ هنوز بالای آن است).
+DISK_RESERVE = int(getattr(settings, "NM_COMPUTE_UPLOAD_RESERVE_MB", 2048)) << 20
 _RANGE = re.compile(r"^bytes=(\d*)-(\d*)$")
 logger = logging.getLogger(__name__)
 
@@ -76,6 +79,34 @@ def upload_refusal(job, final: Path, part: Path, total: int):
         return 507, ("جای خالیِ دیسکِ سایت کم است (%s مگابایت خالی؛ این فایل %s مگابایت است و %s مگابایت باید برای سایت بماند)؛ نتیجه ذخیره نشد. "
                      "پس از آزاد شدنِ فضا «پردازشِ دوباره» را بزنید." % (_mb(free), _mb(total), _mb(DISK_RESERVE)))
     return None
+
+
+def disk_wait_text(free: int, total: int, node_name: str) -> str:
+    """پیامِ انتظارِ فارسی برای کاری که نتیجه‌اش به‌خاطرِ دیسکِ پرِ سایت ذخیره نشد ولی نسوخت (۱۴۰۵/۰۹/۳۰).
+    ورودی: free (بایتِ خالی)، total (بایتِ فایل)، node_name؛ خروجی: str.
+    """
+    return ("جای خالیِ دیسکِ سایت کم است (%s مگابایت خالی؛ این فایل %s مگابایت است و %s مگابایت باید برای سایت بماند)؛ "
+            "نتیجه روی سرورِ پردازشِ «%s» نگه داشته شد و کار بی‌شمارشِ تلاش در صف ماند — با آزاد شدنِ فضا خودکار ادامه پیدا می‌کند."
+            % (_mb(free), _mb(total), _mb(DISK_RESERVE), node_name))
+
+
+def disk_hold(uid):
+    """کاری که به‌خاطرِ دیسکِ پرِ سایت در صف مانده و هنوز جا نیست ⇒ پاسخِ ۵۰۷ (بی آن‌که به گره سپرده شود)، وگرنه None.
+
+    چرا: صندوقِ خروجیِ عامل نتیجه را نگه می‌دارد و مرتب دوباره می‌فرستد؛ بی این بررسی هر بار adopt_orphan کار را به گره
+    برمی‌گرداند و دوباره رد می‌شد. ورودی: uid؛ خروجی: Response | None.
+    """
+    from . import node_guard
+    from .models import ComputeJob
+
+    try:
+        job = ComputeJob.objects.filter(uid=uid, state=ComputeJob.State.QUEUED, node__isnull=True).first()
+    except Exception:  # noqa: BLE001 — شناسهٔ نامعتبر را _job_of با ۴۰۴ جواب می‌دهد
+        return None
+    if job is None or not node_guard.site_disk_waiting(job):
+        return None
+    return Response({"size": 0, "error": job.message or "جای خالیِ دیسکِ سایت کم است؛ کار در صف منتظرِ آزاد شدنِ فضاست."},
+                    status=507)
 
 
 def assets_file(job) -> Path:
@@ -183,10 +214,15 @@ def _part(job, name) -> tuple[Path, Path]:
 @node_api("GET", "PUT")
 def output_chunks(request, uid, name):
     """نمای گره: تکه‌های خروجیِ بزرگ را (با Content-Range و بررسی) دریافت و به فایلِ .part اضافه می‌کند.
+    ۱۴۰۵/۰۹/۳۰: دیسکِ پرِ سایت (۵۰۷) کار را دیگر نمی‌سوزاند: کار بی‌شمارشِ تلاش با پیامِ انتظارِ فارسی به صف برمی‌گردد
+    (node_guard.requeue_for_site_disk) و تا جا باز نشده به هیچ گره‌ای داده نمی‌شود؛ صندوقِ خروجیِ عامل بعداً همان نتیجه را می‌فرستد.
     ورودی: request، uid، name؛ خروجی: Response.
     اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: node_api، _job_of، _part،
     job.save، Response، upload_refusal.
     """
+    held = disk_hold(uid)                              # ۱۴۰۵/۰۹/۳۰: هنوز جا نیست ⇒ ۵۰۷، کار در صف می‌ماند
+    if held is not None:
+        return held
     node, job = _job_of(request, uid)
     final, part = _part(job, name)
     have = part.stat().st_size if part.is_file() else 0
@@ -213,6 +249,12 @@ def output_chunks(request, uid, name):
         if refusal:
             status, why = refusal
             logger.warning("compute: upload of %s/%s refused (%s): %s", job.uid, name, status, why)
+            if status == 507:                           # ۱۴۰۵/۰۹/۳۰: دیسکِ پرِ سایت تقصیرِ کار نیست ⇒ بی‌شمارشِ تلاش در صف
+                from . import node_guard
+
+                wait = disk_wait_text(free_bytes(), total, node.name)
+                if node_guard.requeue_for_site_disk(job.pk, node, total + DISK_RESERVE, wait):
+                    return Response({"size": 0, "error": wait}, status=507)
             try:                                        # کار با دلیلِ روشن ناموفق می‌شود، نه اینکه تا پایانِ مهلت بی‌خبر بماند
                 SV.finish(job, node, False, why, {"retryable": False}, [])
             except Exception:  # noqa: BLE001 — رد کردنِ آپلود مهم‌تر از ثبتِ خطا

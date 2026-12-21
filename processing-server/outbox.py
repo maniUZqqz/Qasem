@@ -309,7 +309,8 @@ class Outbox:
                     return
 
     def deliver(self, site, uid, say=None):
-        """Try to send one entry. Returns 'done' | 'retry' | 'dropped'. Never raises for network trouble."""
+        """Try to send one entry. Returns 'done' | 'retry' | 'dropped' | 'wait' (2.47: HTTP 507, the site's disk is full - kept,
+        the next entries are still tried). Never raises for network trouble."""
         a = self.agent
         with self.lock:
             if uid in self.busy:
@@ -357,6 +358,11 @@ class Outbox:
                 if "rejected the node token" in text:
                     _jwrite(mpath, m)
                     return "retry"
+                if "HTTP 507" in text:
+                    # 2.47: the SITE's disk is full - the site keeps the job queued without an attempt; keep the result here and
+                    # go on with the other entries (this one is not a dead line) | دیسکِ سایت پر است: نتیجه نگه داشته می‌شود
+                    _jwrite(mpath, m)
+                    return "wait"
                 if "HTTP 4" in text and "HTTP 409" not in text and "HTTP 429" not in text:
                     a.warn("outbox: the site refused the result of job %s (%s) - dropped" % (uid[:8], text[:160]))
                     shutil.rmtree(d, ignore_errors=True)
@@ -381,6 +387,8 @@ class Outbox:
             r = self.deliver(site, uid, say)
             if r == "retry":
                 break
+            if r == "wait":
+                continue                    # 2.47: the site's disk is full for this one; the others still go
             done += 1
         return done, self.count()
 

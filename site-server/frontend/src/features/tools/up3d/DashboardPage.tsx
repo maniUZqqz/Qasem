@@ -12,7 +12,7 @@ import { Link } from "react-router-dom";
 import Icon from "../../../components/Icon";
 import { openTool } from "../../../components/Layout";
 import { Badge, Card, EmptyState, ErrorBox, SectionTitle, Spinner, Stat } from "../../../components/ui";
-import { P, ago, errMsg, fa, profileFa, up3d } from "./api";
+import { P, ago, canRunOnCpu, errMsg, fa, profileFa, up3d } from "./api";
 import { JobLine, Muted, WaitingAlert, usePoll, useToast } from "./shared";
 import type { Dashboard, Job, Worker } from "./types";
 
@@ -103,6 +103,8 @@ export default function DashboardPage() {
   const caps = capabilities(data.workers);
   const latest = data.projects[0];
   const waiting = (active || []).filter((j) => j.waiting && j.waiting.eligible.length === 0);
+  // insightup-fix: دکمهٔ «اجرا روی CPU» دست‌کم برای یک کارِ منتظر روی صفحه هست؟ (همان شرطِ WaitingAlert)
+  const cpuButtonShown = waiting.some(canRunOnCpu);
 
   return (
     <div className="space-y-5">
@@ -224,10 +226,10 @@ export default function DashboardPage() {
             </div>
             <div className={caps.gpu.length ? "ok" : "warn"}>
               <i>{caps.gpu.length ? "✓" : "!"}</i>
-              <span>۷۲۰p / ۱۰۸۰p / ۴K: {caps.gpu.length
+              <span>۷۲۰ / ۱۰۸۰ / ۲۱۶۰ پیکسل: {caps.gpu.length
                   ? caps.gpu.join("، ")
-                  : // راهنمای «اجرا روی CPU» فقط وقتی دکمه‌اش در کارِ منتظر دیده می‌شود (کارگرِ CPU ِ آنلاین؛ همان canCpu در WaitingAlert)
-                    caps.cpu.length
+                  : // insightup-fix: راهنمای «اجرا روی CPU» فقط وقتی دکمه‌اش واقعاً روی همین صفحه (در WaitingAlert ِ کارِ منتظر) دیده می‌شود
+                    caps.cpu.length && cpuButtonShown
                     ? "کارگرِ GPU آنلاین نیست (فقط با «اجرا روی CPU»، خیلی کند)"
                     : "کارگرِ GPU آنلاین نیست"}</span>
             </div>

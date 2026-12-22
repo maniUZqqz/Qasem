@@ -383,7 +383,7 @@ export const up3d = {
 
 export { fa };
 
-export { dur, logFa, profileFa } from "./format"; // insightup: برچسبِ فارسیِ کیفیت و گزارشِ فارسی
+export { canRunOnCpu, dur, logFa, profileFa, resFa, versionFa } from "./format"; // insightup(-fix): برچسبِ فارسیِ کیفیت، گزارشِ فارسی، شرطِ «اجرا روی CPU»
 
 /** تاریخ-ساعتِ کوتاهِ فارسی. */
 export function when(value: string | null | undefined): string {

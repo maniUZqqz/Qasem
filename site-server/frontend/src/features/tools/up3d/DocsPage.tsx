@@ -283,31 +283,31 @@ python -m up3d worker --server ${server}/3d --token T  # کارگرِ رندر`}
                   <tr>
                     <td>انیمیک</td>
                     <td>Workbench</td>
-                    <td>360×640</td>
+                    <td>۳۶۰×۶۴۰</td>
                     <td>سرور — برای وارسیِ حرکت و زمان</td>
                   </tr>
                   <tr>
                     <td>پیش‌نمایش</td>
                     <td>Cycles ۱۴ نمونه + حذفِ نویز، ۱۲fps ⇐ ۲۴</td>
-                    <td>360×640</td>
+                    <td>۳۶۰×۶۴۰</td>
                     <td>سرور (کند ولی شدنی)</td>
                   </tr>
                   <tr>
                     <td>استاندارد</td>
                     <td>Cycles ۶۴، تاریِ حرکت، پوستِ زیرتقسیم‌شده</td>
-                    <td>720×1280</td>
+                    <td>۷۲۰×۱۲۸۰</td>
                     <td>GPU</td>
                   </tr>
                   <tr>
                     <td>بالا</td>
                     <td>Cycles ۱۹۲</td>
-                    <td>1080×1920</td>
+                    <td>۱۰۸۰×۱۹۲۰</td>
                     <td>GPU (مثلاً RTX 3060)</td>
                   </tr>
                   <tr>
-                    <td>۴K</td>
+                    <td>فوق‌العاده (۲۱۶۰ پیکسل)</td>
                     <td>Cycles ۵۱۲، زیرتقسیمِ ۲</td>
-                    <td>2160×3840</td>
+                    <td>۲۱۶۰×۳۸۴۰</td>
                     <td>GPU ِ قوی</td>
                   </tr>
                 </tbody>

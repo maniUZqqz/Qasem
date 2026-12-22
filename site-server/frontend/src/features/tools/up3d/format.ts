@@ -2,6 +2,8 @@
  * قالب‌بندیِ بی‌وابستگی (ارقامِ فارسی و مدتِ زمان): بدونِ هیچ importی از UI/axios تا آزمون‌های node (tests/up3d-queue.test.ts)
  * بتوانند بی‌مرورگر بارش کنند. api.ts همین‌ها را دوباره صادر می‌کند.
  * insightup: profileFa (نامِ فارسیِ کیفیت) و logFa/logLineFa (گزارشِ کارِ فارسی با رقمِ فارسی، فقط برای نمایش).
+ * insightup-fix: resFa (۷۲۰p/۴K ⇐ «۷۲۰ پیکسل»/«۲۱۶۰ پیکسل»)، versionFa (نسخهٔ عامل با رقمِ فارسی) و canRunOnCpu
+ * (شرطِ یگانهٔ دکمهٔ «اجرا روی CPU» که راهنمای داشبورد هم از همان پیروی می‌کند).
  */
 
 /** ۱۲۳ ⇒ «۱۲۳» (همان fa ِ components/ui) */
@@ -28,17 +30,53 @@ export function dur(sec: number | null | undefined): string {
 export const PROFILE_FA: Record<string, string> = {
   animatic: "انیمیک",
   preview: "پیش‌نمایش",
-  standard: "استاندارد (۷۲۰p)",
-  high: "بالا (۱۰۸۰p)",
-  ultra: "فوق‌العاده (۴K)",
+  standard: "استاندارد (۷۲۰ پیکسل)",
+  high: "بالا (۱۰۸۰ پیکسل)",
+  ultra: "فوق‌العاده (۲۱۶۰ پیکسل)",
 };
+
+/**
+ * insightup-fix: پسوندهای لاتینِ وضوح ⇐ فارسی و رقم‌ها فارسی: «720p» ⇒ «۷۲۰ پیکسل»، «4K» ⇒ «۲۱۶۰ پیکسل».
+ * ورودی: s (string، مثلاً برچسبِ رجیستری «استاندارد (720p)»)؛ خروجی: string. بی اثرِ جانبی.
+ */
+export function resFa(s: string): string {
+  return faDigits(
+    s
+      .replace(/([0-9۰-۹]+)\s?p\b/gi, "$1 پیکسل")
+      .replace(/(^|[^0-9۰-۹A-Za-z])[4۴]\s?K\b/g, "$1۲۱۶۰ پیکسل"),
+  );
+}
+
+/**
+ * insightup-fix: نسخهٔ عاملِ سرورِ پردازش برای نمایش («2.49» ⇒ «۲٫۴۹»)؛ تهی ⇒ «؟».
+ * ورودی: v (string | null | undefined)؛ خروجی: string. بی اثرِ جانبی.
+ */
+export function versionFa(v: string | number | null | undefined): string {
+  if (v == null || v === "") return "؟";
+  return faDigits(String(v).replace(/(\d)\.(?=\d)/g, "$1٫"));
+}
+
+/** شکلِ کمینهٔ «waiting» ِ یک کار که canRunOnCpu لازم دارد (همان Waiting در types.ts؛ اینجا تا format.ts بی‌import بماند). */
+export type CpuWaitInfo = { needs_gpu: boolean; allow_cpu: boolean; online: string[]; eligible: string[] };
+
+/**
+ * insightup-fix: آیا دکمهٔ «اجرا روی CPU» برای این کار نشان داده می‌شود؟ (همان شرطِ WaitingAlert در shared.tsx)
+ * کار کارگرِ آماده ندارد، فقط GPU می‌خواهد (هنوز اجازهٔ CPU نگرفته) و دست‌کم یک کارگر آنلاین است.
+ * ورودی: job با فیلدِ waiting (اختیاری)؛ خروجی: boolean. بی اثرِ جانبی.
+ */
+export function canRunOnCpu(job: { waiting?: CpuWaitInfo | null }): boolean {
+  const w = job.waiting;
+  if (!w) return false;
+  return w.eligible.length === 0 && w.needs_gpu && !w.allow_cpu && w.online.length > 0;
+}
 
 /**
  * نامِ فارسیِ یک کیفیت برای پنل: اول برچسبِ سرور (profile_label)، بعد PROFILE_FA، وگرنه همان شناسه؛ رقم‌ها همیشه فارسی.
  * ورودی: id (شناسهٔ پروفایل مثل «standard»)، label (اختیاری، از API)؛ خروجی: string. بی اثرِ جانبی.
  */
 export function profileFa(id: string | null | undefined, label?: string | null): string {
-  if (label) return faDigits(label);
+  // insightup-fix: برچسبِ سرور هم از resFa می‌گذرد تا «(720p)» ِ رجیستری «(۷۲۰ پیکسل)» شود
+  if (label) return resFa(label);
   if (!id) return "—";
   return PROFILE_FA[id] ?? faDigits(id);
 }

@@ -10,7 +10,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { Card, EmptyState, ErrorBox, PageHeader, Spinner, Table } from "../../../components/ui";
-import { P, dur, errMsg, fa, logFa, up3d, when } from "./api";
+import { P, dur, errMsg, fa, logFa, profileFa, up3d, when } from "./api";
 import { Bar, StateBadge, usePoll } from "./shared";
 import type { Job } from "./types";
 
@@ -78,7 +78,7 @@ export default function JobsPage() {
                     )}
                     {j.version ? <span style={{ color: "var(--text-3)" }}> · v{fa(j.version)}</span> : null}
                   </td>
-                  <td className="u3d-mono">{j.profile || ""}</td>
+                  <td>{/* insightup-fix: نامِ فارسیِ کیفیت به‌جای شناسهٔ خام (standard/animatic) */ profileFa(j.profile, j.profile_label)}</td>
                   <td>
                     <StateBadge job={j} />
                   </td>

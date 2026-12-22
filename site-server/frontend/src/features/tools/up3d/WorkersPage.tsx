@@ -11,7 +11,7 @@ import { Link } from "react-router-dom";
 
 import Icon from "../../../components/Icon";
 import { Badge, Button, Card, EmptyState, ErrorBox, Field, Input, PageHeader, Spinner, Table } from "../../../components/ui";
-import { ago, errMsg, fa, profileFa, up3d } from "./api";
+import { ago, errMsg, fa, profileFa, up3d, versionFa } from "./api";
 import { Advanced, Muted, useToast } from "./shared";
 import type { GpuNode, Worker } from "./types";
 
@@ -23,7 +23,7 @@ import type { GpuNode, Worker } from "./types";
 const PROFILE_OPTIONS: { id: string; name: string }[] = [
   { id: "standard", name: "استاندارد" },
   { id: "high", name: "بالا" },
-  { id: "ultra", name: "۴K" },
+  { id: "ultra", name: "فوق‌العاده" },
   { id: "preview", name: "پیش‌نمایش" },
 ];
 
@@ -186,7 +186,7 @@ export default function WorkersPage() {
       <PageHeader title="کارگرهای رندر" />
       <Muted>
         رندرِ سنگین داخلِ پنل اجرا نمی‌شود؛ «کارگر» کار را می‌گیرد، با Blender رندر می‌کند و نتیجه را پس می‌فرستد. کارگرِ <b>server-cpu</b> روی همین
-        سرور با اولویتِ پایین فقط پیش‌نمایش می‌سازد. کیفیتِ <b>استاندارد/بالا/۴K</b> روی کارتِ گرافیکِ «سرورِ پردازش» (مثلاً RTX ۳۰۶۰) اجرا می‌شود و
+        سرور با اولویتِ پایین فقط پیش‌نمایش می‌سازد. کیفیتِ <b>استاندارد/بالا/فوق‌العاده</b> روی کارتِ گرافیکِ «سرورِ پردازش» (مثلاً RTX ۳۰۶۰) اجرا می‌شود و
         همه‌چیزش خودکار است: چیزی نصب یا روشن نمی‌کنید، فقط سرورِ پردازش را به‌روز و روشن می‌کنید.
       </Muted>
       <ErrorBox message={error} />
@@ -244,10 +244,10 @@ export default function WorkersPage() {
                       <b style={{ color: "var(--text)" }}>{n.name}</b>{" "}
                       <Badge tone={n.online ? "ok" : "bad"}>{n.online ? "آنلاین" : "آفلاین"}</Badge>
                       <div className="text-xs" style={{ color: "var(--text-3)" }}>
-                        عامل {n.agent || "?"}
+                        عامل {versionFa(n.agent) /* insightup-fix: رقمِ فارسی */}
                       </div>
                     </td>
-                    <td className="text-xs">{Array.isArray(n.gpu) ? n.gpu.join(", ") : n.gpu}</td>
+                    <td className="text-xs">{Array.isArray(n.gpu) ? n.gpu.join("، ") : n.gpu}</td>
                     <td className="text-xs">
                       {n.blender ? <Badge tone="ok">هست</Badge> : <Badge tone="warn">نیست — خودکار نصب می‌شود</Badge>}
                       {n.via_queue && n.install?.state && (
@@ -267,7 +267,7 @@ export default function WorkersPage() {
                       )}
                       {!n.via_queue && (
                         <div style={{ color: "var(--text-3)" }}>
-                          عاملِ {n.agent || "?"} قدیمی است؛ همین که سرور روشن شود خودکار به‌روز می‌شود و رندرِ سه‌بعدی بی‌هیچ کلیکی شروع می‌شود.
+                          عاملِ {versionFa(n.agent)} قدیمی است؛ همین که سرور روشن شود خودکار به‌روز می‌شود و رندرِ سه‌بعدی بی‌هیچ کلیکی شروع می‌شود.
                         </div>
                       )}
                     </td>
@@ -381,13 +381,13 @@ export default function WorkersPage() {
                     )}
                     <div style={{ color: "var(--text-3)" }}>{w.capabilities.os || ""}</div>
                   </td>
-                  <td className="u3d-mono text-xs">{w.capabilities.blender_version || "—"}</td>
+                  <td className="text-xs">{w.capabilities.blender_version ? versionFa(String(w.capabilities.blender_version)) : "—"}</td>
                   <td className="text-xs">
                     {Object.keys(w.stats).length === 0
                       ? "—"
                       : Object.entries(w.stats).map(([k, v]) => (
                           <div key={k}>
-                            {k}: <b>{fa(v.sec_per_frame)}</b> ث/فریم ({fa(v.n)})
+                            {profileFa(k) /* insightup-fix: «standard» ⇒ «استاندارد (۷۲۰ پیکسل)» */}: <b>{fa(v.sec_per_frame)}</b> ث/فریم ({fa(v.n)})
                           </div>
                         ))}
                   </td>
@@ -472,7 +472,7 @@ export default function WorkersPage() {
               را بگیرید و در <code className="u3d-mono">C:\up3d</code> باز کنید (هسته، موتور، دارایی‌ها، افزونهٔ کاراکتر).
             </li>
             <li>از جدولِ بالا «فایلِ راه‌اندازیِ ویندوز» را بگیرید و داخلِ همان پوشه اجرا کنید. کارگر خودکار GPU را پیدا می‌کند (OptiX/CUDA) و کار می‌گیرد.</li>
-            <li>در همین صفحه وضعیتش «آنلاین» و «GPU» می‌شود؛ رندرهای «بالا» و «۴K» خودکار به آن می‌روند.</li>
+            <li>در همین صفحه وضعیتش «آنلاین» و «GPU» می‌شود؛ رندرهای «بالا» و «فوق‌العاده» خودکار به آن می‌روند.</li>
           </ol>
           <Muted className="mt-3">یا با خطِ فرمان روی هر سیستمی (لینوکس/مک/ویندوز):</Muted>
           <pre className="u3d-pre mt-1">{`python -m up3d worker --server ${server || "<SERVER>/3d"} --token <TOKEN> --name gpu-pc`}</pre>

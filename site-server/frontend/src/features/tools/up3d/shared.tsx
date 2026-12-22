@@ -13,7 +13,7 @@ import { Link } from "react-router-dom";
 
 import Icon from "../../../components/Icon";
 import { Alert, Badge, Button } from "../../../components/ui";
-import { P, dur, errMsg, fa, logFa, profileFa, up3d } from "./api";
+import { P, canRunOnCpu, dur, errMsg, fa, logFa, profileFa, up3d } from "./api";
 import { queuedText, waitText } from "./queueText";
 import type { Catalog, Job, JobState, Status } from "./types";
 
@@ -229,7 +229,8 @@ export function WaitingAlert({ job, onAllowCpu, onCancel }: { job: Job; onAllowC
   const wait = waitText(job);
   const ready = w.eligible.length > 0;
   const gpuOnly = w.needs_gpu && !w.allow_cpu;
-  const canCpu = !ready && gpuOnly && w.online.length > 0;
+  // insightup-fix: همان شرطِ canRunOnCpu (format.ts) که راهنمای داشبورد هم از آن پیروی می‌کند
+  const canCpu = canRunOnCpu(job);
   // سرورِ پردازشِ GPU آنلاین است ولی کارگرِ سه‌بعدی‌اش نه ⇐ همین‌جا روشنش کن
   // عامل ۲٫۱۲ به بالا: کارِ سه‌بعدی در «صفِ پردازش» می‌ماند و با روشن‌بودنِ سرور خودکار اجرا می‌شود (بی‌هیچ کلیک)
   const queueNodes = (w.gpu_nodes || []).filter((n) => n.via_queue);

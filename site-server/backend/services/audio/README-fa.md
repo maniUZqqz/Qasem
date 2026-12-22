@@ -27,7 +27,7 @@
 | `timing.py` | «نامِ محصول را وقتی بگو که محصول روی صحنه است»: گفتارِ هر صحنه از اولین فریم شروع می‌شود ولی ویدیو محصول را دیرتر نشان می‌دهد؛ `plan` شیفتِ لازم را می‌یابد (`appearance`، `name_time`، `speech_span`) و `shift_clip` اعمال می‌کند. |
 | `transcribe.py` | تبدیلِ گفتار به متن با زمانِ هر واژه (بند ۸ «زیرنویسِ خودکار»): `transcribe(...)` ⇒ `Transcript` با `Segment`ها و `Word`ها؛ `align` و `cues_from_words` زیرنویس می‌سازند؛ خطا: `TranscriptionUnavailable`. |
 | `tone.py` | «لحن و احساسِ صدا»: فهرستِ هشت لحن روی شش محور، `ToneSpec` (شدت و ریزتنظیم با اعتبارسنجیِ فارسی)، پیشنهاد/انتخابِ لحن (`suggest`، `resolve`) و نگاشتِ بومیِ هر موتور (`native_for`؛ `Native.residual` برای محوری که موتور بومی انجام می‌دهد ولی کامل نمی‌رساند — Piper: نیمِ اسمیِ سرعت، `PIPER_RATE_RESIDUAL`). |
-| `tone_dsp.py` | بخشِ باقی‌ماندهٔ لحن با ffmpeg/numpy: مکث، `rubberband` با حفظِ فورمنت، شلفِ روشنی، `loudnorm` ≈ −۱۸ LUFS؛ و فیلترِ مرجعِ هم‌لحنِ MOSS (لیستِ سفید). |
+| `tone_dsp.py` | بخشِ باقی‌ماندهٔ لحن با ffmpeg/numpy: مکث، `rubberband` با حفظِ فورمنت، شلفِ روشنی، بررسیِ روشنی پس از rubberband (۱۲/۲۱؛ روی MOSS تیره می‌کرد)، `loudnorm` ≈ −۱۸ LUFS؛ و فیلترِ مرجعِ هم‌لحنِ MOSS (لیستِ سفید). |
 | `tone_measure.py` | سنجشِ عینیِ لحن: F0 (دو مرحله‌ای)، سرعت، شیبِ طیفی، بلندی و `verify` (جهتِ تغییرِ هر لحن نسبت به خنثی). |
 | `tests_tone.py` | آزمون‌های لحن (سیگنالِ ساختگیِ شبیهِ گفتار؛ بدونِ مدل). |
 | `tts.py` | گوینده: متن ⇒ صدای انسان از موتوری که مدیر انتخاب کرده؛ شش موتور با یک رابط (`synthesize(text, out_path) -> Path`): Piper (آفلاین)، Edge، Azure، OpenAI، ElevenLabs، gTTS و زنجیرهٔ جایگزین (`ChainTTSProvider`). |

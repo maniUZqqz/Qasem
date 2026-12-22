@@ -335,7 +335,8 @@ def _narration_tone(data):
 
 
 class VoiceGenerateView(APIView):
-    """POST /api/v1/video-scripts/{id}/voice/ — TTS + timing-aware mix."""
+    """صداگذاریِ ویدیوی آماده (گفتار + میکسِ هم‌زمان) با لحنِ اختیاری؛ بدنهٔ غیرِشیء ⇒ ۴۰۰.
+    POST /api/v1/video-scripts/{id}/voice/ — TTS + timing-aware mix."""
 
     def post(self, request, pk):
         """پاسخ به درخواستِ POST — /api/v1/video-scripts/<int:pk>/voice/.
@@ -346,6 +347,8 @@ class VoiceGenerateView(APIView):
         script = get_object_or_404(
             VideoScript.objects.filter(store__in=access.stores_for(request.user)), pk=pk
         )
+        if not isinstance(request.data, dict):          # ۱۲/۲۰ (voicech2): بدنهٔ آرایه/رشته ⇒ ۴۰۰ (پیش‌تر request.data.get ⇒ ۵۰۰)
+            return Response({"error": {"code": "bad_body", "message": "بدنهٔ درخواست باید یک شیءِ JSON باشد."}}, status=status.HTTP_400_BAD_REQUEST)
         if not script.final_video:
             return Response(
                 {
@@ -394,7 +397,8 @@ class VoiceGenerateView(APIView):
 
 
 class VideoGenerateView(APIView):
-    """POST /api/v1/video-scripts/{id}/generate/ — run the Wan 2.2 segment pipeline."""
+    """ساختِ ویدیو (خطِ بخش‌های Wan 2.2) با لحنِ اختیاریِ صداگذاری؛ بدنهٔ غیرِشیء ⇒ ۴۰۰.
+    POST /api/v1/video-scripts/{id}/generate/ — run the Wan 2.2 segment pipeline."""
 
     def post(self, request, pk):
         """پاسخ به درخواستِ POST — /api/v1/video-scripts/<int:pk>/generate/.
@@ -407,6 +411,8 @@ class VideoGenerateView(APIView):
             VideoScript.objects.filter(store__in=access.stores_for(request.user)).select_related("product", "store"),
             pk=pk,
         )
+        if not isinstance(request.data, dict):          # ۱۲/۲۰ (voicech2): بدنهٔ آرایه/رشته ⇒ ۴۰۰ (پیش‌تر request.data.get ⇒ ۵۰۰)
+            return Response({"error": {"code": "bad_body", "message": "بدنهٔ درخواست باید یک شیءِ JSON باشد."}}, status=status.HTTP_400_BAD_REQUEST)
         if not script.product.images.exists():
             return Response(
                 {

@@ -364,7 +364,14 @@ class Native:
     dsp_share: float = 1.0
     allow_pitch: bool = True
     residual: dict = field(default_factory=dict)
+    #: ضریبِ روشنیِ پس‌پردازش (۱۲/۲۰): برای موتوری که روشنیِ خروجی‌اش از اجرایی به اجرای دیگر زیاد جابه‌جا می‌شود (MOSS: ±۲٫۷dB)
+    bright_gain: float = 1.0
 
+
+#: ضریبِ روشنیِ پس‌پردازش برای MOSS (۱۲/۲۰، اجرای واقعی روی گرهٔ ۴۲): روشنیِ خروجیِ خامِ MOSS در ۸ اجرا با همان متن و seed
+#: تا ±۲٫۷dB با خنثی فرق داشت (بیش از اندازهٔ اسمیِ لحن‌های «متوسط»)، و MOSS روشنیِ مرجعِ هم‌لحن را دنبال نکرد؛ با ۱٫۴ برابر
+#: جهتِ روشنی حتی روی یک اجرای تیره درست می‌ماند (docs/voice-tone-fa.md، جدولِ گرهٔ ۴۲).
+MOSS_BRIGHT_GAIN = 1.4
 
 #: سهمی از سرعتِ اسمیِ لحن که برای Piper بعد از ساخت هم با rubberband اعمال می‌شود (length_scale به‌تنهایی ~نیمش را می‌رساند)
 PIPER_RATE_RESIDUAL = 0.5
@@ -414,7 +421,7 @@ def native_for(engine: str, spec: ToneSpec, *, gender: str = "male", base: dict 
         return Native(params={"temperature": round(0.8 + (ax.variation - 0.5) * 0.5, 2),
                               "top_p": round(0.6 + (ax.variation - 0.5) * 0.3, 2),
                               "gap": round(0.3 * ax.pause, 2)},
-                      done={"variation", "pause"})
+                      done={"variation", "pause"}, bright_gain=MOSS_BRIGHT_GAIN)
     if engine == "clone":
         return Native(allow_pitch=False)
     return Native()

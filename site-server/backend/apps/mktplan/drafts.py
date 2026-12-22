@@ -505,7 +505,7 @@ def hashtags_from(f: dict, subject: str = "", limit: int = 8) -> list[str]:
     """هشتگ‌ها از نامِ فارسیِ برند، ``subject`` (نامِ خط/محصول)، بخش‌های حوزهٔ کار و مخاطب؛ بی‌تکرار، بدونِ رقم، «#» اول.
 
     «حوزهٔ کار» تکه‌تکه می‌شود («آبپاش، اتصالات و شیرآلات» ⇒ #آبپاش #اتصالات #شیرآلات)؛ نامِ فارسیِ برند اول می‌آید تا «#ABAone» جای «#اباوان» نیاید.
-    نیم‌فاصله در هشتگ زیرخط می‌شود (#نرم_افزار)."""
+    نیم‌فاصله در هشتگ زیرخط می‌شود (#نرم_افزار). با `f["store_id"]` سیاستِ هشتگِ هویتِ کانال (سقف و هشتگِ برند) هم اعمال می‌شود (۱۲/۲۰)."""
     from apps.content import hashtags as H
 
     def words_of(s: str) -> list[str]:
@@ -520,7 +520,13 @@ def hashtags_from(f: dict, subject: str = "", limit: int = 8) -> list[str]:
         tag = _tag(words_of(s))
         if tag and tag not in out:
             out.append(tag)
-    return ["#" + t for t in out[:limit]]
+    tags = ["#" + t for t in out[:limit]]
+    if f.get("store_id"):
+        # سیاستِ هشتگِ «هویتِ کانال» (سقف + هشتگِ برند) همان لحظهٔ ساختِ پیش‌نویس (۱۲/۲۰)؛ بی‌هویت ⇒ همان فهرست
+        from apps.channel_identity import hooks as identity_hooks
+
+        tags = identity_hooks.apply_hashtag_policy(int(f["store_id"]), tags, limit, prefix="#")
+    return tags
 
 
 def hashtags_for(f: dict, limit: int = 8, pillar: str = "", variant: int = 0) -> list[str]:

@@ -21,10 +21,16 @@ not installed yet. The plan (``tone_node_plan.py plan --engine piper``) carries,
 `PiperProvider` would use (length/noise scale) and the pause between sentences; this script only needs `piper-tts` and the voice file:
 
     python audio\\tone_probe.py --engine piper --voice-model C:\\path\\fa_IR-gyro-medium.onnx --plan plan.json --out C:\\NM-Server\\voicech\\out
+
+۱۲/۲۰ (دورِ دوم): (۱) `--wait-idle` — آزمون فقط وقتی اجرا می‌شود که عاملِ NM کاری در دست ندارد (از `logs\\agent.log`)، پیش از بارِ مدل
+مدل‌های بی‌کارِ Ollama/ComfyUI را مثلِ خودِ عامل خالی می‌کند و اگر میانِ کار، کارِ مشتری برسد کنار می‌رود (کدِ ۳) و دفعهٔ بعد از همان ردیف
+ادامه می‌دهد؛ (۲) هر ردیف `id` دارد (مثلاً «excited@high») تا چند شدت در یک طرح باشد؛ (۳) `reference_file`: نمونهٔ مرجعِ آماده کنارِ plan.json
+(برای آزمونِ «نمونهٔ مرجعِ هر احساس» در InstAI).
 """
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -132,6 +138,8 @@ def main():
     ap.add_argument("--fake", action="store_true")
     ap.add_argument("--engine", default="moss", choices=("moss", "piper"))
     ap.add_argument("--voice-model", default="", help="فایلِ .onnxِ صدای Piper (فقط با --engine piper)")
+    ap.add_argument("--wait-idle", action="store_true",
+                    help="فقط وقتی گره بی‌کار است اجرا شو و با رسیدنِ کارِ مشتری کنار برو (خروج با کدِ ۳؛ اجرای بعدی از همان‌جا ادامه می‌دهد)")
     args = ap.parse_args()
     plan = json.load(open(args.plan, encoding="utf-8"))
     os.makedirs(args.out, exist_ok=True)
@@ -140,6 +148,93 @@ def main():
         json.dump(report, open(os.path.join(args.out, "probe.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         print("DONE", flush=True)
         return
+    sys.exit(run_moss(args, plan))
+
+
+# ───────────── ۱۲/۲۰: نگهبانِ «گرهِ بی‌کار» — آزمون هرگز کنارِ کارِ مشتری اجرا نمی‌شود
+
+_CLAIM = re.compile(r"\bjob ([0-9a-f]{8}) \([^)]*\) claimed")
+_CLOSE = re.compile(r"\bjob ([0-9a-f]{8})(?: done|: the site had already| cancelled| \([^)]*\) failed)")
+
+
+def open_jobs(log_lines):
+    """از خط‌های `agent.log` کارهایی را که «گرفته شده» ولی هنوز تمام/شکست/لغو نشده‌اند برمی‌گرداند.
+
+    ورودی: فهرستِ خط‌های آخرِ لاگ (به ترتیب). خروجی: set شناسه‌ها. فقط ادعاهای همین بازه شمرده می‌شوند (کارِ خیلی قدیمی‌تر
+    که خطِ پایانش در بازه نیست «کهنه» حساب می‌شود)."""
+    open_ids = set()
+    for line in log_lines:
+        m = _CLAIM.search(line)
+        if m:
+            open_ids.add(m.group(1))
+            continue
+        m = _CLOSE.search(line)
+        if m:
+            open_ids.discard(m.group(1))
+    return open_ids
+
+
+def node_busy(home, window=400):
+    """آیا عاملِ NM روی این گره الان کاری در دست دارد؟ ورودی: پوشهٔ داده؛ خروجی: (bool، دلیل). نبودِ لاگ ⇒ بی‌کار."""
+    path = os.path.join(home, "logs", "agent.log")
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as fh:
+            lines = fh.readlines()[-window:]
+    except OSError:
+        return False, "no agent.log"
+    ids = open_jobs(lines)
+    return (True, "agent jobs running: " + ",".join(sorted(ids))) if ids else (False, "idle")
+
+
+def gpu_free_mb():
+    """حافظهٔ آزادِ GPU (MB) از nvidia-smi؛ نبود/خطا ⇒ None."""
+    try:
+        r = subprocess.run(["nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits"], stdout=subprocess.PIPE,
+                           stderr=subprocess.DEVNULL, timeout=20, text=True)
+        return int(r.stdout.strip().splitlines()[0])
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+        return None
+
+
+def release_idle_vram():
+    """مدل‌های بی‌کارِ Ollama را خالی (keep_alive=0) و حافظهٔ ComfyUI را آزاد می‌کند — همان کاری که عامل پیش از هر کارِ صوتی می‌کند.
+    فقط وقتی صدا زده می‌شود که `node_busy` گفته گره بی‌کار است. خطاها نادیده گرفته می‌شوند (بدترین حالت: حافظه کم است و آزمون کنار می‌رود)."""
+    import urllib.request
+
+    def post(url, body):
+        """درخواستِ POSTِ JSON با زمانِ کوتاه."""
+        req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+        return urllib.request.urlopen(req, timeout=60).read()
+
+    try:
+        ps = json.loads(urllib.request.urlopen("http://127.0.0.1:11434/api/ps", timeout=10).read())
+        for m in ps.get("models") or []:
+            post("http://127.0.0.1:11434/api/generate", {"model": m.get("name"), "keep_alive": 0})
+    except Exception:  # noqa: BLE001 - Ollama نیست یا پاسخ نداد
+        pass
+    try:
+        post("http://127.0.0.1:8188/free", {"unload_models": True, "free_memory": True})
+    except Exception:  # noqa: BLE001
+        pass
+    time.sleep(8)
+
+
+def run_moss(args, plan):
+    """طرحِ MOSS را اجرا می‌کند: یک بار مدل، سپس هر ردیف (لحن/شدت/مرجع) یک فایل. خروجی: کدِ خروج (۰ تمام، ۳ کنار رفت).
+
+    ردیفِ طرح: `key` (لحن)، `id` (نامِ فایل؛ پیش‌فرض key، مثلاً «excited@high»)، پارامترهای نمونه‌برداری، `ref_filter` (مرجعِ هم‌لحن
+    با ffmpeg، مثلِ عامل) یا `reference_file` (نامِ یک wav کنارِ plan.json — برای آزمونِ «نمونهٔ مرجعِ هر احساس»؛ فقط نامِ فایل، نه مسیر).
+    فایلی که قبلاً ساخته شده دوباره ساخته نمی‌شود (ادامه پس از قطع/کنار رفتن). اثرِ جانبی: `<out>\\<id>.wav` و `probe.json`."""
+    if args.wait_idle and not args.fake:
+        busy, why = node_busy(args.home)
+        if busy:
+            print("BUSY " + why, flush=True)
+            return 3
+        release_idle_vram()
+        free = gpu_free_mb()
+        if free is not None and free < 9000:
+            print("BUSY gpu free %d MB < 9000 after releasing idle models" % free, flush=True)
+            return 3
     from moss_tts_server import MossTTS
 
     worker = MossTTS(args)
@@ -160,21 +255,45 @@ def main():
 
         ref0 = os.path.join(args.out, "ref-fake.wav")
         write_wav(ref0, fake_tone(2.0, 24000), 24000)
+    plan_dir = os.path.dirname(os.path.abspath(args.plan))
+    old = {}
+    probe_path = os.path.join(args.out, "probe.json")
+    if os.path.isfile(probe_path):
+        try:
+            old = {t.get("id") or t["key"]: t for t in json.load(open(probe_path, encoding="utf-8")).get("tones", [])}
+        except (OSError, ValueError, KeyError):
+            old = {}
     report = {"device": worker.device, "load_seconds": load_s, "voice": voice, "text": plan["text"], "ffmpeg": ffmpeg, "tones": []}
     for row in plan["tones"]:
         key = row["key"]
-        ref = build_reference(ffmpeg, ref0, row.get("ref_filter"), os.path.join(args.out, "ref-%s.wav" % key))
-        body = {"text": plan["text"], "reference": ref, "out": os.path.join(args.out, "%s.wav" % key), "seed": plan.get("seed", 7)}
+        rid = os.path.basename(str(row.get("id") or key))
+        dest = os.path.join(args.out, "%s.wav" % rid)
+        if os.path.isfile(dest) and os.path.getsize(dest) > 1000 and rid in old:
+            report["tones"].append(old[rid])
+            continue
+        if args.wait_idle and not args.fake and node_busy(args.home)[0]:
+            json.dump(report, open(probe_path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+            print("YIELD a customer job arrived; %d of %d rows done" % (len(report["tones"]), len(plan["tones"])), flush=True)
+            return 3
+        ref_file = os.path.basename(str(row.get("reference_file") or ""))
+        if ref_file and os.path.isfile(os.path.join(plan_dir, ref_file)):
+            ref = os.path.join(plan_dir, ref_file)
+        else:
+            ref = build_reference(ffmpeg, ref0, row.get("ref_filter"), os.path.join(args.out, "ref-%s.wav" % rid))
+        body = {"text": plan["text"], "reference": ref, "out": dest, "seed": row.get("seed", plan.get("seed", 7))}
         for k in ("temperature", "top_p", "top_k", "repetition_penalty", "gap"):
             if row.get(k) not in (None, ""):
                 body[k] = row[k]
         t1 = time.time()
         res = worker.fake_run(body) if args.fake else worker.run(body)
-        report["tones"].append({"key": key, "seconds": res.get("seconds"), "took": round(time.time() - t1, 1), "ref_filter": row.get("ref_filter") or "",
-                                "reference_changed": ref != ref0, "temperature": body.get("temperature"), "top_p": body.get("top_p"), "gap": body.get("gap")})
-        print("%s ok %.1fs" % (key, time.time() - t1), flush=True)
-    json.dump(report, open(os.path.join(args.out, "probe.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        report["tones"].append({"key": key, "id": rid, "seconds": res.get("seconds"), "took": round(time.time() - t1, 1),
+                                "ref_filter": row.get("ref_filter") or "", "reference_file": ref_file, "reference_changed": ref != ref0,
+                                "temperature": body.get("temperature"), "top_p": body.get("top_p"), "gap": body.get("gap")})
+        json.dump(report, open(probe_path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        print("%s ok %.1fs" % (rid, time.time() - t1), flush=True)
+    json.dump(report, open(probe_path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print("DONE", flush=True)
+    return 0
 
 
 if __name__ == "__main__":

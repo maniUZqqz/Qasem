@@ -183,7 +183,9 @@ def _voice_payload(store) -> dict:
 
 
 class StoreVoiceView(APIView):
-    """`GET/PATCH` a shop's narrator: voice, prosody and pronunciations.
+    """گوینده‌ٔ فروشگاه (صدا، آهنگ، لحن و تلفظ‌ها) — GET/PATCH؛ بدنه یا «profile»ِ غیرِشیء ⇒ ۴۰۰.
+
+    `GET/PATCH` a shop's narrator: voice, prosody and pronunciations.
 
     CONTENT permission, like the content-automation page: the content manager
     is the person whose videos these are.
@@ -207,6 +209,9 @@ class StoreVoiceView(APIView):
         from services.audio.profile import ProfileError
 
         store = access.get_store(request.user, store_id, access.CONTENT)
+        if not isinstance(request.data, dict) or not isinstance(request.data.get("profile", {}) if request.data.get("profile") is not None else {}, dict):
+            # ۱۲/۲۰ (voicech2): بدنهٔ آرایه/رشته یا «profile»ِ غیرِشیء ⇒ ۴۰۰ (پیش‌تر ۲۰۰ِ بی‌اثر یا ۵۰۰)
+            return _error("bad_profile", "بدنهٔ درخواست باید شیء باشد، مثلاً {\"profile\": {\"tone\": \"warm_friendly\"}}.")
         profile_row = store.profile
         changed = []
         if "profile" in request.data:

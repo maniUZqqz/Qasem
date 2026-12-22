@@ -17,6 +17,9 @@ Tone check of the processing node, in two steps that both use the production ton
 voice on the site and asks the production `PiperProvider` for the exact `SynthesisConfig` (length/noise scale) and sentence pause of
 every tone; `report` applies the remaining tone processing exactly as `PiperProvider._apply_tone` does.
 
+۱۲/۲۰ (دورِ دوم): `plan --intensities medium,high` هر لحن را در چند شدت در یک طرح می‌گذارد (ردیفِ `id` = «لحن@شدت»؛ خنثی یک بار) و
+`report` هر شدت را جدا با خنثی مقایسه می‌کند (`verdict_final[شدت]`، و `ok` = همه قبول).
+
 Nothing here talks to the database or the network.
 """
 import argparse
@@ -74,16 +77,43 @@ def cmd_plan(args):
         print(f"plan written: {args.out} ({len(rows)} tones, piper)")
         return
     rows = []
+    levels = [x.strip() for x in (args.intensities or args.intensity).split(",") if x.strip()]
+    multi = len(levels) > 1
     for key in [k.strip() for k in args.tones.split(",") if k.strip()]:
-        spec = tone_mod.ToneSpec(key, args.intensity)
-        spec.validate()
-        row = {"key": key}
-        row.update({k: v for k, v in node_audio.tone_payload(spec).items() if k != "tone"})
-        row["ref_filter"] = (node_audio.tone_payload(spec).get("tone") or {}).get("ref_filter", "")
-        rows.append(row)
-    plan = {"engine": "moss", "text": args.text, "voice": args.voice, "seed": args.seed, "intensity": args.intensity, "tones": rows}
+        for level in (levels[:1] if key == tone_mod.NEUTRAL else levels):
+            spec = tone_mod.ToneSpec(key, level)
+            spec.validate()
+            row = {"key": key, "intensity": level, "id": key if (key == tone_mod.NEUTRAL or not multi) else f"{key}@{level}"}
+            row.update({k: v for k, v in node_audio.tone_payload(spec).items() if k != "tone"})
+            row["ref_filter"] = (node_audio.tone_payload(spec).get("tone") or {}).get("ref_filter", "")
+            rows.append(row)
+    plan = {"engine": "moss", "text": args.text, "voice": args.voice, "seed": args.seed, "intensity": levels[0] if not multi else "",
+            "intensities": levels, "tones": rows}
     Path(args.out).write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"plan written: {args.out} ({len(rows)} tones)")
+
+
+def by_intensity(specs: dict) -> dict:
+    """شناسهٔ ردیف‌ها را بر پایهٔ شدت گروه می‌کند؛ ردیفِ خنثی در همهٔ گروه‌ها (پایهٔ مقایسه) با کلیدِ «neutral» می‌آید.
+
+    ورودی: {id: ToneSpec}. خروجی: {شدت: {کلید در verify: id}}."""
+    from services.audio import tone as tone_mod
+
+    neutral = [rid for rid, sp in specs.items() if sp.key == tone_mod.NEUTRAL]
+    groups: dict = {}
+    for rid, sp in specs.items():
+        if sp.key == tone_mod.NEUTRAL:
+            continue
+        groups.setdefault(sp.intensity, {})[rid] = rid
+    for g in groups.values():
+        if neutral:
+            g[tone_mod.NEUTRAL] = neutral[0]
+    return groups
+
+
+def pick(data: dict, ids: dict) -> dict:
+    """از `data` (بر پایهٔ id) زیرمجموعهٔ یک گروه را با کلیدِ مقایسه برمی‌گرداند."""
+    return {name: data[rid] for name, rid in ids.items() if rid in data}
 
 
 def cmd_report(args):
@@ -92,27 +122,37 @@ def cmd_report(args):
     from services.audio import tone as tone_mod, tone_dsp, tone_measure
 
     folder = Path(args.dir)
-    plan = json.loads((folder / "plan.json").read_text(encoding="utf-8")) if (folder / "plan.json").is_file() else {}
+    plan_path = Path(args.plan) if getattr(args, "plan", "") else folder / "plan.json"
+    plan = json.loads(plan_path.read_text(encoding="utf-8")) if plan_path.is_file() else {}
     intensity = args.intensity or plan.get("intensity") or "high"
     engine = args.engine or plan.get("engine") or "moss"
     base = {"sentence_silence": 0.25} if engine == "piper" else None        # همان `PiperProvider._tone_base` با گزینهٔ پیش‌فرض
+    rows = {r.get("id") or r["key"]: r for r in plan.get("tones", []) if isinstance(r, dict) and r.get("key")}
     raw, final, specs, files = {}, {}, {}, {}
     out_dir = Path(args.out_dir or folder / "final")
     out_dir.mkdir(parents=True, exist_ok=True)
     for wav in sorted(folder.glob("*.wav")):
-        key = wav.stem
-        if key.startswith("ref-") or key not in tone_mod.TONES:
+        rid = wav.stem
+        row = rows.get(rid) or dict(zip(("key", "intensity"), rid.split("@", 1)))     # بدونِ plan.json: نامِ فایل «لحن@شدت»
+        key = row["key"]
+        if rid.startswith("ref-") or key not in tone_mod.TONES:
             continue
-        spec = tone_mod.ToneSpec(key, intensity)
-        specs[key] = spec
-        raw[key] = tone_measure.measure(wav)
-        done = tone_dsp.apply(wav, out_dir / f"{key}.wav", spec, tone_mod.native_for(engine, spec, base=base), use_pitch=True)
-        final[key] = tone_measure.measure(done)
-        final[key]["lufs"] = tone_measure.lufs(done)
-        raw[key]["lufs"] = tone_measure.lufs(wav)
-        files[key] = str(done)
-    report = {"engine": engine, "intensity": intensity, "raw_engine": raw, "after_site_processing": final, "files": files,
-              "verdict_raw": tone_measure.verify(raw, specs=specs), "verdict_final": tone_measure.verify(final, specs=specs)}
+        spec = tone_mod.ToneSpec(key, row.get("intensity") or intensity)
+        specs[rid] = spec
+        raw[rid] = tone_measure.measure(wav)
+        done = tone_dsp.apply(wav, out_dir / f"{rid}.wav", spec, tone_mod.native_for(engine, spec, base=base), use_pitch=True)
+        final[rid] = tone_measure.measure(done)
+        final[rid]["lufs"] = tone_measure.lufs(done)
+        raw[rid]["lufs"] = tone_measure.lufs(wav)
+        files[rid] = str(done)
+    report = {"engine": engine, "intensity": intensity, "raw_engine": raw, "after_site_processing": final, "files": files}
+    groups = by_intensity(specs)
+    report["verdict_raw"] = {lvl: tone_measure.verify(pick(raw, ids), specs=pick(specs, ids)) for lvl, ids in groups.items()}
+    report["verdict_final"] = {lvl: tone_measure.verify(pick(final, ids), specs=pick(specs, ids)) for lvl, ids in groups.items()}
+    report["ok"] = all(v.get("ok") for v in report["verdict_final"].values()) if groups else False
+    if len(groups) == 1:                                      # شکلِ قدیمیِ گزارش برای یک شدت (سازگاری با گزارش‌های ۱۲/۱۳)
+        only = next(iter(groups))
+        report["verdict_raw"], report["verdict_final"] = report["verdict_raw"][only], report["verdict_final"][only]
     text = json.dumps(report, ensure_ascii=False, indent=1)
     if args.out:
         Path(args.out).write_text(text, encoding="utf-8")
@@ -129,6 +169,7 @@ def main():
     p.add_argument("--text", default=DEFAULT_TEXT)
     p.add_argument("--voice", default="mana")
     p.add_argument("--intensity", default="high")
+    p.add_argument("--intensities", default="", help="چند شدت با ویرگول (مثلاً medium,high)؛ هر لحن در هر شدت یک ردیف با id «لحن@شدت»")
     p.add_argument("--seed", type=int, default=7)
     p.add_argument("--engine", default="moss", choices=("moss", "piper"))
     p.add_argument("--piper-voice", default="fa_IR-gyro-medium")
@@ -137,6 +178,7 @@ def main():
     r.add_argument("--dir", required=True)
     r.add_argument("--out", default="")
     r.add_argument("--out-dir", default="")
+    r.add_argument("--plan", default="", help="مسیرِ plan.json (پیش‌فرض: کنارِ فایل‌ها در --dir)")
     r.add_argument("--intensity", default="")
     r.add_argument("--engine", default="", help="خالی ⇒ از plan.json (پیش‌فرض moss)")
     r.set_defaults(fn=cmd_report)

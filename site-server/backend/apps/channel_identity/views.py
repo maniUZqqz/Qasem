@@ -11,11 +11,23 @@ from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.views import APIView
+from rest_framework.exceptions import ValidationError
+from rest_framework.views import APIView as _BaseAPIView
 
 from apps.stores import access
 
 from . import algorithm, fixes, guard, schema, service, wizard
+
+
+class APIView(_BaseAPIView):
+    """پایهٔ همهٔ نماهای «هویتِ کانال»: بدنهٔ POST/PUT/PATCH باید شیءِ JSON باشد؛ آرایه یا رشته ⇒ ۴۰۰ با پیامِ فارسی (۱۲/۲۰، voicech2؛
+    پیش‌تر `request.data.get` روی آرایه خطای ۵۰۰ می‌داد). ورودی/خروجی همان `APIView`ِ DRF است."""
+
+    def initial(self, request, *args, **kwargs):
+        """پیش از هر متد: بدنهٔ غیرِشیء را با ۴۰۰ رد می‌کند."""
+        super().initial(request, *args, **kwargs)
+        if request.method in ("POST", "PUT", "PATCH") and not isinstance(request.data, dict):
+            raise ValidationError({"detail": "بدنهٔ درخواست باید یک شیءِ JSON باشد (مثلاً {\"data\": {...}}).", "code": "bad_body"})
 
 
 def _err(message: str, http: int = status.HTTP_400_BAD_REQUEST, code: str = "bad_request", **extra) -> Response:

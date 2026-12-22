@@ -174,6 +174,11 @@ def validate_captions(parsed, requested_platforms, *, product=None, strict=True)
             tag for tag in rules.clean_hashtags(item["hashtags"], limits["hashtags"])
             if not rules.instruction_leaks(tag, shop_words)  # a tag made of an instruction word is dropped
         ]
+        if product is not None:
+            # سیاستِ هشتگِ «هویتِ کانال» (سقف + هشتگِ برند) همین‌جا اعمال می‌شود (۱۲/۲۰)؛ بی‌هویت ⇒ بی‌تغییر
+            from apps.channel_identity import hooks as identity_hooks
+
+            item["hashtags"] = identity_hooks.apply_hashtag_policy(getattr(product, "store", None), item["hashtags"], limits["hashtags"])
         item["cta"] = str(item.get("cta") or "").strip()
         fields = (*lengths, "cta")
         item.update(rules.limit_emoji_budget({key: item[key] for key in fields}, limits["emoji"]))

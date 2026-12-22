@@ -7,7 +7,13 @@ Order of operations (each step is skipped when its axis is neutral or was alread
 
     decode → scale the pauses (numpy: only the silences are touched, never speech) →
     rubberband (time-stretch + FORMANT-PRESERVING pitch shift in one pass) → high/low shelf EQ (brightness ↔ warmth)
-    → loudnorm to −18 LUFS + the tone's own offset.
+    → brightness check (12/20): the rubberband stage is measured and a corrective shelf brings the tilt back to what
+    the tone asked → loudnorm to −18 LUFS + the tone's own offset.
+
+Why the brightness check (voicech2, 12/20): on real MOSS-TTS output (24 kHz codec audio with a lot of energy above
+9 kHz) rubberband's pitch shift removed «air»: +3 semitones lowered the spectral tilt by ~6.5 dB and −2 semitones by
+~3.3 dB, so «excited» came out DARKER than neutral even with its +4.5 dB shelf (docs/voice-tone-fa.md, node-42 table).
+Measuring the stage's own effect (input vs output, same content) and correcting it works for every engine and voice.
 
 Why rubberband with `formant=preserved`: a plain `asetrate` pitch shift also moves the formants, which turns a ±1.5
 semitone change into a different-sounding (smaller/bigger) speaker; preserving them keeps the same person and is
@@ -103,6 +109,60 @@ def scale_pauses(x, sr: int, factor: float, *, min_pause_s: float = 0.12, floor_
     return np.concatenate(out) if out else x
 
 
+# ---------------------------------------------------------------------------------------- brightness check
+
+
+def spectral_tilt(x, sr: int, *, win: int = 1024) -> float | None:
+    """شیبِ طیفیِ بخشِ گفتار (dB): انرژیِ بالای ۳kHz در برابرِ ۸۰Hz تا ۳kHz — همان سنجهٔ `tone_measure.measure` (tilt_db).
+
+    ورودی: آرایهٔ مونوی float و نرخِ نمونه؛ خروجی: عدد یا None (فایلِ کوتاه/بی‌صدا). فقط قاب‌هایی که تراز‌شان از ۳۵dB زیرِ قلهٔ
+    ۹۵٪ بالاتر است شمرده می‌شوند (سکوت روی نتیجه اثر ندارد). اثرِ جانبی ندارد."""
+    import math
+
+    import numpy as np
+
+    x = np.asarray(x, dtype=np.float32)
+    n = x.size // win
+    if n < 4:
+        return None
+    frames = x[: n * win].reshape(n, win)
+    rms = np.sqrt(np.mean(frames ** 2, axis=1) + 1e-12)
+    ref = float(np.percentile(rms, 95))
+    if ref < 1e-4:
+        return None
+    keep = frames[rms > ref * (10 ** (-35 / 20.0))]
+    if keep.shape[0] < 2:
+        return None
+    power = (np.abs(np.fft.rfft(keep * np.hanning(win), axis=1)) ** 2).sum(axis=0)
+    freqs = np.fft.rfftfreq(win, 1.0 / sr)
+    hi, lo = float(power[freqs >= 3000].sum()), float(power[(freqs >= 80) & (freqs < 3000)].sum())
+    return 10 * math.log10((hi + 1e-12) / (lo + 1e-12))
+
+
+#: بیشترین اصلاحِ روشنی (dB) که بررسیِ پس از rubberband اعمال می‌کند؛ و کمترین اختلافی که اصلاح می‌خواهد
+BRIGHT_FIX_MAX_DB = 8.0
+BRIGHT_FIX_MIN_DB = 0.5
+
+
+def bright_target(spec: ToneSpec, native: Native) -> float:
+    """روشنی‌ای (dB) که پردازشِ بعدی باید بیفزاید/بکاهد — همان مقداری که `build_filter` برای قفسهٔ ۴kHz می‌گذارد (زیرِ ۰٫۲ ⇒ ۰).
+    ضریب‌ها: `native.dsp_share` (سهمِ پس‌پردازش) و `native.bright_gain` (۱٫۴ برای MOSS)."""
+    bright = spec.axes().bright * native.dsp_share * float(getattr(native, "bright_gain", 1.0) or 1.0)
+    return bright if abs(bright) >= 0.2 else 0.0
+
+
+def bright_fix_db(before: float | None, after: float | None, want: float) -> float:
+    """اصلاحِ لازمِ قفسهٔ ۴kHz (dB) تا تغییرِ شیبِ طیفی «پس از زنجیره منهای پیش از آن» برابرِ `want` شود؛ ۰ اگر لازم نیست یا سنجش نشد.
+
+    ورودی: شیبِ ورودی و خروجیِ مرحلهٔ فیلتر (`spectral_tilt`) و هدف (`bright_target`). خروجی محدود به ±`BRIGHT_FIX_MAX_DB`."""
+    if before is None or after is None:
+        return 0.0
+    need = float(want) - (after - before)
+    if abs(need) < BRIGHT_FIX_MIN_DB:
+        return 0.0
+    return max(-BRIGHT_FIX_MAX_DB, min(BRIGHT_FIX_MAX_DB, need))
+
+
 # ---------------------------------------------------------------------------------------- filters
 
 
@@ -121,8 +181,8 @@ def build_filter(spec: ToneSpec, native: Native, *, use_pitch: bool = True) -> s
     if abs(rate) >= 0.3 or abs(pitch) >= 0.05:
         tempo = max(0.5, min(2.0, 1.0 + rate / 100.0))
         parts.append(f"rubberband=tempo={tempo:.4f}:pitch={2 ** (pitch / 12.0):.5f}:formant=preserved:pitchq=quality")
-    bright = ax.bright * share
-    if abs(bright) >= 0.2:
+    bright = bright_target(spec, native)
+    if bright:
         # brighter = more air above 4 kHz and a touch less low-mid; darker = the opposite («warm»)
         parts.append(f"highshelf=f=4000:g={bright:.2f}")
         parts.append(f"lowshelf=f=220:g={-bright * 0.35:.2f}")
@@ -176,6 +236,31 @@ def _decode(src: Path, work: Path):
     return np.asarray(data, dtype=np.float32), int(sr)
 
 
+def _bright_check(x, sr: int, mid: Path, work: Path, want: float) -> Path:
+    """بررسیِ روشنی پس از rubberband (۱۲/۲۰): اگر تغییرِ شیبِ طیفیِ مرحله با هدفِ لحن نمی‌خواند، یک قفسهٔ اصلاحیِ ۴kHz می‌زند.
+
+    ورودی: آرایهٔ ورودیِ مرحله (x، sr)، فایلِ خروجیِ مرحله (`mid`)، پوشهٔ کار و هدف (dB). خروجی: مسیرِ فایلِ نهاییِ مرحله
+    (همان `mid` اگر اصلاحی لازم نبود یا شکست خورد). اثرِ جانبی: فقط فایلِ تازه در پوشهٔ کار."""
+    import soundfile as sf
+
+    try:
+        y, sr2 = sf.read(str(mid), dtype="float32", always_2d=False)
+        if getattr(y, "ndim", 1) > 1:
+            y = y.mean(axis=1)
+        fix = bright_fix_db(spectral_tilt(x, sr), spectral_tilt(y, int(sr2)), want)
+        if not fix:
+            return mid
+        fixed = work / "bright.wav"
+        run = subprocess.run([_ffmpeg(), "-nostdin", "-y", "-v", "error", "-i", str(mid), "-af", f"highshelf=f=4000:g={fix:.2f}",
+                              "-c:a", "pcm_f32le", str(fixed)], capture_output=True, timeout=600)
+        if run.returncode == 0 and fixed.is_file():
+            logger.info("tone brightness check: %+.2f dB shelf after rubberband (want %+.2f)", fix, want)
+            return fixed
+    except Exception as exc:  # noqa: BLE001 — the check is an improvement, never a reason to lose the narration
+        logger.info("tone brightness check skipped: %s", exc)
+    return mid
+
+
 def apply(src, dest, spec: ToneSpec, native: Native | None = None, *, use_pitch: bool = True, target_lufs: float | None = None) -> Path:
     """`src` را با بخشِ باقی‌ماندهٔ لحن می‌سازد و در `dest` (.wav) می‌نویسد؛ نشانِ موفقیت = مسیرِ `dest`.
 
@@ -208,6 +293,8 @@ def apply(src, dest, spec: ToneSpec, native: Native | None = None, *, use_pitch:
                 if run.returncode != 0 or not mid.is_file():
                     logger.warning("tone filter failed (%s): %s", flt, run.stderr.decode("utf-8", "replace")[-300:])
                     mid = staged
+                elif "rubberband" in flt:
+                    mid = _bright_check(x, sr, mid, work, bright_target(spec, native))
             target = (TARGET_LUFS if target_lufs is None else float(target_lufs)) + ax.loud
             out = work / "final.wav"
             if not loudness.normalize(mid, out, target=target):

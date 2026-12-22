@@ -52,14 +52,62 @@ def tokens(text: str, *, drop_stop: bool = True) -> list[str]:
     return out
 
 
+#: پسوندهای صرفیِ فارسی/انگلیسی که «همان واژه» را نگه می‌دارند (جمع، نسبت، صفتِ برتر، ضمیرِ ملکی و چند پسوندِ اشتقاقیِ رایج).
+#: ۱۲/۲۰: پیش از این هر پیشوندی پذیرفته می‌شد و «جنگ» در «جنگل»، «کار» در «کارت» پیدا می‌شد؛ حالا فقط «ریشه + یکی از این‌ها».
+_PLURAL = ("", "ها", "های", "هایی", "ان", "ات")
+_POSS = ("", "م", "ت", "ش", "مان", "تان", "شان", "ام", "اش", "ی", "ای", "یی", "یم", "ید")
+SUFFIXES = frozenset({p + q for p in _PLURAL for q in _POSS} | {"تر", "ترین", "تری", "کار", "کاران", "گر", "گری", "گاه", "ستان", "انه", "مند", "وار",
+                                                             "s", "es", "ed", "ing", "er", "ers", "ly"}) - {""}
+
+
+#: نشانه‌های عربی/فارسی که در بازهٔ حروفِ `_WORD` هستند و به واژه می‌چسبند («سیاست؛»، «چرا؟»)
+_PUNCT = "،؛؟٪٫٬۔"
+
+
+def _bare(word: str) -> str:
+    """واژه بدونِ نشانه‌های چسبیدهٔ عربی/فارسی (`_PUNCT`) در دو سرش."""
+    return str(word or "").strip(_PUNCT)
+
+
+def stem_of(word: str, term: str) -> bool:
+    """آیا `word` همان `term` است یا `term` + یک پسوندِ صرفیِ مجاز (`SUFFIXES`)؟ ریشهٔ کوتاه‌تر از ۲ نویسه فقط برابرِ کامل.
+    نشانهٔ چسبیده («سیاست؛») نادیده گرفته می‌شود."""
+    word, term = _bare(word), _bare(term)
+    if not word or not term:
+        return False
+    if word == term:
+        return True
+    return len(term) >= 2 and word.startswith(term) and word[len(term):] in SUFFIXES
+
+
 def matches(word: str, vocab: set[str]) -> bool:
-    """آیا واژهٔ `word` با یکی از واژه‌های `vocab` یکی است یا (برای واژه‌های ≥۴ نویسه) یکی پیشوندِ دیگری است؟"""
+    """آیا واژهٔ `word` با یکی از واژه‌های `vocab` یکی است، یا یکی «ریشه + پسوندِ صرفی»ِ دیگری است (ورزش ⇐ ورزشی/ورزشکار، کتاب ⇐ کتاب‌ها/کتابش)؟
+
+    ۱۲/۲۰: تطبیقِ «پیشوندِ دلخواه» کنار رفت (جنگ ≠ جنگل، کار ≠ کارتون). ورودی: واژهٔ یکسان‌شده و مجموعهٔ واژه‌ها؛ خروجی: bool."""
+    word = _bare(word)
     if word in vocab:
         return True
-    if len(word) < 4:
-        return False
     for v in vocab:
-        if len(v) >= 4 and (word.startswith(v) or v.startswith(word)):
+        if stem_of(word, v) or stem_of(v, word):
+            return True
+    return False
+
+
+def words(text: str) -> list[str]:
+    """همهٔ واژه‌های یکسان‌شدهٔ متن به ترتیب و با تکرار (برای جست‌وجوی عبارتِ پشتِ‌سرِ‌هم در `phrase_in`)؛ نیم‌فاصله واژه را نمی‌شکند
+    («فیلم‌های» ⇐ «فیلمهای» تا پسوندش با `stem_of` شناخته شود)."""
+    return [_bare(w) for w in _WORD.findall(normalize(str(text or "").replace("\u200c", ""))) if _bare(w)]
+
+
+def phrase_in(phrase: str, text_tokens: list[str]) -> bool:
+    """آیا عبارتِ یکسان‌شدهٔ `phrase` (یک یا چند واژه با فاصله) پشتِ‌سرِ‌هم در `text_tokens` آمده است؟ هر واژه «ریشه + پسوندِ صرفی» هم پذیرفته است.
+
+    ۱۲/۲۰: جای جست‌وجوی «زیررشته» را گرفت که «هرگز نکن»ِ «جنگ» را در «جنگل» هم پیدا می‌کرد. ورودی: عبارت و واژه‌های متن (بی‌حذفِ واژهٔ بی‌اطلاع)؛ خروجی: bool."""
+    words = [w for w in str(phrase or "").split() if w]
+    if not words or len(words) > len(text_tokens):
+        return False
+    for i in range(len(text_tokens) - len(words) + 1):
+        if all(stem_of(text_tokens[i + j], w) for j, w in enumerate(words)):
             return True
     return False
 

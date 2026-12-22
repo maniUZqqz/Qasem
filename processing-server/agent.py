@@ -149,7 +149,7 @@ import uuid
 import zipfile
 from datetime import datetime, timezone
 
-VERSION = "2.48"                                                  # 2.48: motionlib — بررسیِ شکل پیش از اسکلت‌گذاری، نامِ فارسیِ Action، پاک‌سازیِ شیءهای کمکیِ خروجی، عملیاتِ thumb، حرکتِ طبیعیِ قالب‌های up3d
+VERSION = "2.49"  # 2.49: voicech2 — ابزارِ کاوشِ لحن (audio/tone_probe.py) برای اندازه‌گیریِ لحن‌ها روی MOSS، فقط وقتی صفِ گره بیکار است
 START_TIME = time.time()                                          # this process started now (the panel checks the agent really restarted)
 HERE = os.path.dirname(os.path.abspath(__file__))                 # the code (replaced by every update)
 if HERE not in sys.path:

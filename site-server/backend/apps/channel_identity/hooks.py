@@ -1,5 +1,7 @@
 """قلاب‌هایی که مولدها و برنامهٔ بازاریابی برای خواندنِ «هویتِ کانال» صدا می‌زنند (`prompt_block`، `image_suffix`،
-`hashtag_policy`، `identity_tone`، `annotate_plan`، `guard_plan_item`).
+`hashtag_policy`، `apply_hashtag_policy`، `identity_tone`، `annotate_plan`، `guard_plan_item`).
+۱۲/۲۰: `apply_hashtag_policy` را خودِ مولدها صدا می‌زنند (کپشنِ محصول در `services/ai/prompts/captions.py` و هشتگِ پیش‌نویسِ برنامهٔ
+بازاریابی در `apps/mktplan/drafts.hashtags_from`)؛ سقف و هشتگِ برندِ هویت همان لحظهٔ ساخت اعمال می‌شود، نه فقط با هشدارِ نگهبان.
 
 Contract for every caller: **call it inside a normal flow and ignore the result when it is empty / None.** A store without an active
 identity gets `""` / `None` and nothing changes; any error is swallowed and logged (a generator must never stop because of the
@@ -46,6 +48,41 @@ def hashtag_policy(store) -> dict | None:
         return ctx.hashtag_policy() if ctx is not None else None
     except Exception:  # noqa: BLE001
         return None
+
+
+def apply_hashtag_policy(store, tags: list[str], limit: int, *, prefix: str = "") -> list[str]:
+    """سیاستِ هشتگِ هویت را روی فهرستِ هشتگِ یک مولد اعمال می‌کند (۱۲/۲۰؛ پیش از این فقط در پرامپت گفته می‌شد و نگهبان بعداً هشدار می‌داد).
+
+    ورودی: store (شیء یا شناسهٔ عددیِ فروشگاه)، tags (هشتگ‌های ساخته‌شده به ترتیبِ اهمیت)، limit (سقفِ خودِ مولد/سکو)،
+    prefix («#» اگر هشتگ‌های این مولد با # ذخیره می‌شوند). خروجی: فهرستِ تازه —
+    سقف = کمینهٔ «سقفِ مولد» و «حداکثرِ هویت» (حداکثرِ ۰ یعنی بی‌هشتگ)، هشتگِ برند (اگر ثبت شده و نیامده) اول می‌آید، تکراری نمی‌ماند.
+    «حداقل» ساختنی نیست (هشتگِ ساختگی نمی‌سازیم)؛ کمبودش را نگهبان (`hashtag_under`) می‌گوید.
+    بدونِ هویت یا هر خطا ⇒ همان `tags[:limit]` (رفتارِ پیشین). اثرِ جانبی ندارد."""
+    tags = [t for t in (tags or []) if str(t or "").strip()]
+    try:
+        if isinstance(store, int) and not isinstance(store, bool):
+            from apps.stores.models import Store
+
+            store = Store.objects.filter(pk=store).first()
+        pol = hashtag_policy(store) if store is not None else None
+    except Exception as exc:  # noqa: BLE001
+        logger.info("identity hashtag policy skipped: %s", exc)
+        pol = None
+    if not pol:
+        return tags[:limit]
+    cap = max(0, min(int(limit), int(pol.get("max") or 0)))
+    if cap == 0:
+        return []
+    key = lambda t: str(t).lstrip("#").replace("\u200c", "_").replace(" ", "_").lower()      # noqa: E731
+    out: list[str] = []
+    seen: set[str] = set()
+    branded = str(pol.get("branded") or "").lstrip("#").strip()
+    for t in ([prefix + branded] if branded else []) + tags:
+        k = key(t)
+        if k and k not in seen:
+            seen.add(k)
+            out.append(t)
+    return out[:cap]
 
 
 def identity_tone(store):

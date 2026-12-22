@@ -120,9 +120,9 @@ def _topic(ctx, s: Subject, body: str, tags: list[str] | None = None) -> tuple[f
         words = sorted(set(bad))
         warns.append(_warn("topic_excluded", "topic", "high", f"موضوعِ ممنوعِ کانال در متن آمده: {'، '.join(words)}.",
                            {"action": "remove_words", "label": "حذفِ این واژه‌ها از متن", "params": {"words": words}}))
-    norm = " " + " ".join(textutil.tokens(body, drop_stop=False)) + " "
+    all_toks = textutil.words(body)
     for word, rule in ctx.never_words():
-        if f" {word} " in norm or (len(word) >= 4 and word in norm):
+        if textutil.phrase_in(word, all_toks):                 # ۱۲/۲۰: واژهٔ کامل/صرفی، نه زیررشته (جنگ ≠ جنگل)
             score -= 40.0
             warns.append(_warn("never_rule", "topic", "high", f"قاعدهٔ «هرگز نکن» شکسته شده: «{rule}».",
                                {"action": "remove_words", "label": "حذفِ جمله‌ای که این را دارد", "params": {"words": [word], "sentence": True}}))

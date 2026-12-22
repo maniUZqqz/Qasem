@@ -12,7 +12,7 @@ import { Link } from "react-router-dom";
 
 import Icon from "../../../../components/Icon";
 import { Button } from "../../../../components/ui";
-import { P, fa } from "../api";
+import { P, fa, profileFa } from "../api";
 import { ButtonTabs, JobLine, Muted, WaitingAlert } from "../shared";
 import type { Job, Project } from "../types";
 
@@ -56,7 +56,7 @@ export function PreviewPanel({ proj }: { proj: Project }) {
             <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
               {vids.slice(0, 6).map((j) => (
                 <Link key={j.id} to={P.job(j.id)} style={{ color: "var(--brand-strong)" }}>
-                  {j.profile} #{fa(j.id)}
+                  {profileFa(j.profile, j.profile_label)} #{fa(j.id)}
                 </Link>
               ))}
               <a className="ms-auto u-btn u-btn-secondary u-btn-sm" href={vids[0].files["final.mp4"]} download>

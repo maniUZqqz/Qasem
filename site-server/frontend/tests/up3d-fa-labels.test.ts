@@ -8,7 +8,7 @@
  */
 import assert from "node:assert/strict";
 
-import { canRunOnCpu, httpErrorFa, logFa, logLineFa, profileFa, resFa, versionFa } from "../src/features/tools/up3d/format";
+import { canRunOnCpu, httpErrorFa, logFa, logLineFa, profileFa, qcFa, resFa, versionFa } from "../src/features/tools/up3d/format";
 
 const results: { name: string; ok: boolean; err?: string }[] = [];
 /** تابعِ «test»: یک آزمونِ نام‌دار را اجرا و نتیجه را (بی توقف) ثبت می‌کند. ورودی: name، fn. */
@@ -99,6 +99,12 @@ test("insightup-fix: «اجرا روی CPU» فقط وقتی کارِ منتظر
   assert.equal(canRunOnCpu({ waiting: { ...base, eligible: ["DESKTOP-GPU"] } }), false, "کارگرِ آماده دارد");
   // راهنمای داشبورد = waiting.some(canRunOnCpu): بی کارِ منتظر هیچ‌وقت نشان داده نمی‌شود
   assert.equal(([] as { waiting?: typeof base }[]).some(canRunOnCpu), false);
+});
+
+test("insightup-fix: ویرایشگرِ پروژه — نتیجهٔ کنترلِ کیفیت فارسی", () => {
+  assert.deepEqual(["pass", "warn", "fail"].map(qcFa), ["قبول", "هشدار", "رد"]);
+  assert.equal(qcFa("x"), "x", "ناشناخته دست نمی‌خورد");
+  assert.equal(resFa("استاندارد (720p)"), "استاندارد (۷۲۰ پیکسل)", "نامِ کیفیت در فهرستِ انتخاب (label)");
 });
 
 const bad = results.filter((r) => !r.ok);

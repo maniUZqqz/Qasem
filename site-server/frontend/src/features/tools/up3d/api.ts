@@ -7,6 +7,7 @@
  * features/tools/up3d/DocsPage.tsx، features/tools/up3d/JobPage.tsx و 27 فایل دیگر.
  */
 
+import { resFa } from "./format";
 import axios from "axios";
 
 import { api, errorMessage } from "../../../api/client";
@@ -383,7 +384,7 @@ export const up3d = {
 
 export { fa };
 
-export { canRunOnCpu, dur, logFa, profileFa, resFa, versionFa } from "./format"; // insightup(-fix): برچسبِ فارسیِ کیفیت، گزارشِ فارسی، شرطِ «اجرا روی CPU»
+export { canRunOnCpu, dur, logFa, profileFa, qcFa, resFa, versionFa } from "./format"; // insightup(-fix): برچسبِ فارسیِ کیفیت، گزارشِ فارسی، شرطِ «اجرا روی CPU»
 
 /** تاریخ-ساعتِ کوتاهِ فارسی. */
 export function when(value: string | null | undefined): string {
@@ -401,10 +402,10 @@ export function ago(value: string | null | undefined): string {
   return `${fa(Math.floor(diff / 86400))} روز پیش`;
 }
 
-/** نامِ فارسیِ دارایی (label از سرور؛ وگرنه name.fa/en؛ وگرنه id). */
+/** نامِ فارسیِ دارایی (label از سرور؛ وگرنه name.fa/en؛ وگرنه id)؛ insightup-fix: وضوح و رقم با resFa («(720p)» ⇒ «(۷۲۰ پیکسل)»)، فقط نمایش. */
 export function label(a: Asset | null | undefined): string {
   if (!a) return "—";
-  return a.label || a.name?.fa || a.name?.en || a.id;
+  return resFa(a.label || a.name?.fa || a.name?.en || a.id);
 }
 
 /**

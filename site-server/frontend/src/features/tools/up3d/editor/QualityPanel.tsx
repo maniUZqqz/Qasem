@@ -83,7 +83,7 @@ export function profileMeta(p: RenderProfile, aspect: string, q?: QualityOverrid
 export function qualitySummary(q: QualityOverride | null | undefined): string {
   if (!q) return "";
   const parts: string[] = [];
-  if (q.resolution) parts.push(`${fa(q.resolution)}px`);
+  if (q.resolution) parts.push(`${fa(q.resolution)} پیکسل`);
   if (q.samples) parts.push(`${fa(q.samples)} نمونه`);
   if (q.frame_step) parts.push(`گام ${fa(q.frame_step)}`);
   if (q.denoise != null) parts.push(q.denoise ? "نویزگیر" : "بی‌نویزگیر");
@@ -278,18 +278,18 @@ export default function QualityPanel({
         {q && <Badge tone="info">تنظیمِ دستی: {qualitySummary(q)}</Badge>}
       </div>
       <Muted className="text-xs">
-        پیشنهاد: اول «انیمیک» (چند دقیقه) برای وارسیِ حرکت و زمان، بعد «پیش‌نمایش» با نورِ واقعی؛ کیفیت‌های ۷۲۰p/۱۰۸۰p/4K روی کارگرِ GPU.
+        پیشنهاد: اول «انیمیک» (چند دقیقه) برای وارسیِ حرکت و زمان، بعد «پیش‌نمایش» با نورِ واقعی؛ کیفیت‌های ۷۲۰، ۱۰۸۰ و ۲۱۶۰ پیکسل روی کارگرِ GPU.
         اگر سرورِ پردازش خاموش است «در صف بگذار» را بزنید؛ کار نمی‌پرد و با روشن‌شدنِ سرور خودش اجرا می‌شود. صحنه پیش از رندر خودکار ذخیره و وارسی می‌شود.
       </Muted>
 
       <Advanced title="تنظیماتِ پیشرفتهٔ کیفیت" hint="وضوح، نمونه، نویزگیر و گام روی همین پروفایل — زمانِ رندر با پیکسل × نمونه بزرگ می‌شود">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="وضوح (ضلعِ بلند)" hint={p ? `پیش‌فرضِ پروفایل: ${fa(p.resolution.long)}px` : undefined}>
+          <Field label="وضوح (ضلعِ بلند)" hint={p ? `پیش‌فرضِ پروفایل: ${fa(p.resolution.long)} پیکسل` : undefined}>
             <Select value={quality?.resolution ? String(quality.resolution) : ""} onChange={(ev) => setQ("resolution", ev.target.value ? Number(ev.target.value) : null)}>
               <option value="">پیش‌فرضِ پروفایل</option>
               {[480, 640, 960, 1280, 1920, 2560, 3840].map((r) => (
                 <option key={r} value={r}>
-                  {fa(r)}px
+                  {fa(r)} پیکسل
                 </option>
               ))}
             </Select>

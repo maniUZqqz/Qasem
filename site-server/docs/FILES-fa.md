@@ -2242,7 +2242,7 @@
 ### `backend/apps/projects/tests_data/`
 
 - `__init__.py` — بستهٔ پایتون «tests_data» (فایلِ خالی؛ فقط برای شناساییِ پوشه به‌عنوان package).
-- `generator_golden.json` — دادهٔ JSON (پیکربندی/دارایی).
+- `generator_golden.json` — هشِ خروجیِ موتورِ تولید برای سه پروژهٔ نمونهٔ golden_cases.py (با هر تغییرِ عمدیِ موتور در همان کامیت تازه می‌شود).
 - `golden_cases.py` — سه پروژهٔ نمونه که خروجیِ موتورِ تولیدشان با کدِ پیش از ویرایشگرِ دیداری ثبت شده (generator_golden.json).
 
 ### `backend/apps/pronunciation/`

@@ -110,6 +110,14 @@ const STEP_FA: Record<string, string> = {
 const QC_FA: Record<string, string> = { pass: "قبول", warn: "هشدار", fail: "رد" };
 
 /**
+ * insightup-fix: نتیجهٔ کنترلِ کیفیت برای نشان‌ها («pass» ⇒ «قبول»)؛ ناشناخته ⇐ همان متن.
+ * ورودی: r (string)؛ خروجی: string. بی اثرِ جانبی.
+ */
+export function qcFa(r: string): string {
+  return QC_FA[r] ?? r;
+}
+
+/**
  * کدِ خطای HTTP ِ سرویس‌های بیرونی ⇐ جملهٔ کوتاهِ فارسی (برای خطِ «Error code: 402 - {…}» ِ کتابخانهٔ openai).
  * ورودی: code (عدد)؛ خروجی: string.
  */

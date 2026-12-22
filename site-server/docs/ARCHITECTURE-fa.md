@@ -591,3 +591,5 @@ SPA با React 18 + TypeScript + Vite + Tailwind 4، زیرِ `/panel/` (`vite.c
 - **راهنمای «اجرا روی CPU» = دکمه:** شرطِ دکمه یک‌جا در `format.canRunOnCpu(job)` است؛ `WaitingAlert` از همان استفاده می‌کند و داشبورد فقط وقتی راهنما را نشان می‌دهد که
   `waiting.some(canRunOnCpu)` باشد، یعنی دکمه واقعاً روی همان صفحه دیده شود (کارگرِ CPU ِ آنلاین به‌تنهایی کافی نیست).
 - بی مهاجرت، وابستگی، متغیرِ محیطی، سرویس یا تغییرِ سمتِ گره؛ آزمون: `frontend/tests/up3d-fa-labels.test.ts`.
+- **ویرایشگرِ پروژه** (`editor/Summary`، `SidePanels`، `QualityPanel`): نامِ کیفیت با `profileFa`، نتیجهٔ کنترلِ کیفیت با `format.qcFa` و وضوح با «پیکسل»؛ `api.label` هم از `resFa` می‌گذرد.
+- **هش‌های طلاییِ موتورِ تولید** (`apps/projects/tests_data/generator_golden.json`) با تغییرِ عمدیِ «استعلام قیمت/رایگان» هماهنگ شد (دو آزمونِ `CompatTests`).

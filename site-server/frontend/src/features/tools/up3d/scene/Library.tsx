@@ -9,7 +9,7 @@
 
 import { DragEvent, useState } from "react";
 
-import { desc, fa, label, thumbUrl } from "../api";
+import { desc, fa, label, resFa, thumbUrl } from "../api";
 import { CAT_FA } from "../editor/model";
 import type { Asset, Catalog, LightType } from "../types";
 import { LIGHT_FA } from "./model";
@@ -112,7 +112,8 @@ export default function Library({
    * ورودی: a: Asset.
    * خروجی: boolean یا نتیجهٔ label(a).includes() یا نتیجهٔ a.id.includes().
    */
-  const match = (a: Asset) => !q || label(a).includes(q) || a.id.includes(q.toLowerCase());
+  // insightup-fix: label رقم و وضوح را فارسی می‌دهد؛ جست‌وجو هم از resFa می‌گذرد تا «720» و «۷۲۰» هر دو پیدا شوند
+  const match = (a: Asset) => !q || label(a).includes(resFa(q)) || a.id.includes(q.toLowerCase());
   const t = TABS.find((x) => x.id === tab)!;
   return (
     <div className="u3e-lib">

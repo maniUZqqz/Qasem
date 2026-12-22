@@ -10,7 +10,7 @@ import { Link } from "react-router-dom";
 
 import Icon from "../../../../components/Icon";
 import { Badge, Button, Card } from "../../../../components/ui";
-import { P, dur, fa, label } from "../api";
+import { P, dur, fa, label, profileFa, qcFa } from "../api";
 import { Bar, StateBadge, WaitingAlert } from "../shared";
 import type { Catalog, Estimate, Issue, Project, QualityOverride, SceneDoc, Status } from "../types";
 import { byId } from "./model";
@@ -176,7 +176,7 @@ export default function Summary({
           </div>
           <div className="mt-1 flex items-center justify-between gap-2 text-sm">
             <Link to={P.job(active.id)} className="font-bold" style={{ color: "var(--text)" }}>
-              {active.kind_label} #{fa(active.id)} <span className="u3d-mono text-xs">{active.profile}</span>
+              {active.kind_label} #{fa(active.id)} <span className="text-xs">{profileFa(active.profile, active.profile_label)}</span>
             </Link>
             <StateBadge job={active} />
           </div>
@@ -203,9 +203,9 @@ export default function Summary({
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">
             <Link to={P.job(proj.result.job)} style={{ color: "var(--brand-strong)" }}>
-              کار #{fa(proj.result.job)} ({proj.result.profile})
+              کار #{fa(proj.result.job)} ({profileFa(proj.result.profile, proj.result.profile_label)})
             </Link>
-            {proj.result.qc && <Badge tone={proj.result.qc === "pass" ? "ok" : proj.result.qc === "warn" ? "warn" : "bad"}>کیفیت: {proj.result.qc}</Badge>}
+            {proj.result.qc && <Badge tone={proj.result.qc === "pass" ? "ok" : proj.result.qc === "warn" ? "warn" : "bad"}>کنترلِ کیفیت: {qcFa(proj.result.qc)}</Badge>}
             <a className="u-btn u-btn-secondary u-btn-sm" href={proj.result.video} download>
               <Icon name="download" size={13} />
               دانلود

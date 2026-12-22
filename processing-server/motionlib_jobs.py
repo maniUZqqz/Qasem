@@ -117,6 +117,9 @@ def run(job, agent):
         if op == "export":
             rep, _ = rn.run_op(exe, "export", work, out, ins, p, timeout=timeout)
             _report_or_raise(rep, "خروجی")
+            if rep.get("failed") and not rep.get("formats"):
+                # همهٔ خروجی‌ها در بازخوانی خراب بودند: کار «ناموفق» است، نه «انجام شد» با فهرستِ خالی
+                raise RuntimeError("خروجی: " + " ".join(rep.get("warnings") or ["بازخوانیِ خروجی‌ها ناموفق بود."])[:600])
             if not rep.get("ok", True):
                 job.progress(0.98, "خروجی ساخته شد ولی بازخوانی هشدار داد")
             return {"primary": "report.json", "engine": "blender", "ok": rep.get("ok"), "formats": rep.get("formats")}

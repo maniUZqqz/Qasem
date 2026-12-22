@@ -19,7 +19,7 @@ export type QcAction = { action: string; text: string };
 /** نتیجهٔ کنترلِ کیفیت. */
 export type Qc = {
   score: number;
-  verdict: "excellent" | "good" | "fair" | "poor";
+  verdict: "excellent" | "good" | "fair" | "poor" | "failed";
   verdict_fa: string;
   issues: QcIssue[];
   actions: QcAction[];
@@ -60,7 +60,7 @@ export type Model = {
 /** یک مدل با جزئیات. */
 export type ModelDetail = Model & {
   params: { dims_cm?: { width?: number; height?: number; depth?: number }; material?: string };
-  photos: { url: string | null; name: string; w: number; h: number; source: string }[];
+  photos: { url: string | null; name: string; w: number; h: number; source: string; note?: string }[];
   qc: Qc | Record<string, never>;
   files: ModelFile[];
   glb_url: string | null;
@@ -167,7 +167,7 @@ export function stateTone(s: ModelState): "ok" | "bad" | "info" | "neutral" | "w
 
 /** رنگِ نشانِ حکمِ کیفیت. */
 export function verdictTone(v?: string | null): "ok" | "info" | "warn" | "bad" | "neutral" {
-  return v === "excellent" ? "ok" : v === "good" ? "info" : v === "fair" ? "warn" : v === "poor" ? "bad" : "neutral";
+  return v === "excellent" ? "ok" : v === "good" ? "info" : v === "fair" ? "warn" : v === "poor" || v === "failed" ? "bad" : "neutral";
 }
 
 /**

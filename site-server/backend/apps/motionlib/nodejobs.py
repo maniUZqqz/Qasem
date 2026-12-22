@@ -284,6 +284,15 @@ def _finish_export(job: AssetJob, cj) -> None:
     rep = _read_json(cj, "report.json") or {}
     outs = [o.get("name") for o in cj.outputs() if o.get("name") and o.get("name") != "report.json"]
     job.result = dict(job.result or {}, files=outs, report=rep, download_base="/api/v1/motionlib/jobs/%d/download/" % job.pk)
+    failed = rep.get("failed") or []
+    if failed and not outs:
+        raise ValueError("هیچ خروجیِ سالمی ساخته نشد: " + " ".join(rep.get("warnings") or [])[:300])
+
+
+def _done_message(job: AssetJob) -> str:
+    """پیامِ پایانِ کار؛ اگر عامل فایلی را به‌خاطرِ خرابی کنار گذاشته باشد (report.failed) همان را می‌گوید. ورودی: job. خروجی: str."""
+    failed = ((job.result or {}).get("report") or {}).get("failed") or [] if job.kind == "export" else []
+    return ("بخشی انجام شد — خراب بود و تحویل داده نشد: %s" % "، ".join(failed))[:300] if failed else "انجام شد"
 
 
 def _finish_preview(job: AssetJob, cj) -> None:
@@ -321,7 +330,7 @@ def sync_job(job: AssetJob) -> AssetJob:
     elif cj.state == S.COMPLETED:
         try:
             _FINISH[job.kind](job, cj)
-            job.status, job.message = "done", "انجام شد"
+            job.status, job.message = "done", _done_message(job)
         except Exception as e:  # noqa: BLE001
             logger.exception("motionlib: finishing %s failed", job.kind)
             job.status, job.error = "failed", "ثبتِ نتیجه ناموفق بود: %s" % str(e)[:200]

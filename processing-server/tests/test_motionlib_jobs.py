@@ -170,6 +170,22 @@ class StubTests(unittest.TestCase):
         self.assertIn("boom", str(cm.exception))
         self.assertEqual(set(os.listdir(os.path.join(self.tmp, "work"))), before)
 
+    def test_export_with_only_broken_files_fails_the_job(self):
+        """اگر همهٔ خروجی‌ها در بازخوانی خراب بودند (failed پر و formats خالی) کار با متنِ فارسی شکست می‌خورد؛ بخشی سالم ⇒ کار تمام است."""
+        orig, job = runner.run_op, self.job("motionlib.export", {}, {"model.glb": b"x"})
+        try:
+            for formats, bad in (({}, True), ({"glb": "x.glb"}, False)):
+                rep = {"ok": False, "failed": ["x_roblox.fbx"], "formats": formats, "warnings": ["خروجیِ «x_roblox.fbx» خراب بود"]}
+                runner.run_op = lambda *a, _r=rep, **k: (_r, "")
+                if bad:
+                    with self.assertRaises(RuntimeError) as cm:
+                        motionlib_jobs.run(job, self.agent)
+                    self.assertIn("خراب", str(cm.exception))
+                else:
+                    self.assertFalse(motionlib_jobs.run(job, self.agent)["ok"])
+        finally:
+            runner.run_op = orig
+
     def test_unknown_kind_and_missing_input(self):
         """نوعِ ناشناخته و بسته‌یِ بی‌فایل خطای روشن می‌دهند."""
         with self.assertRaises(RuntimeError):
@@ -212,6 +228,7 @@ class RealBlenderTests(unittest.TestCase):
                        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=300)
         cls.unrigged = os.path.join(cls.tmp, "fixture_unrigged.glb")
         cls.rigged = os.path.join(cls.tmp, "fixture_rigged.glb")
+        cls.scaled = os.path.join(cls.tmp, "fixture_scaled.glb")
         cls.clips = []
         cls.ins = {"model.glb": cls.rigged}
         for i, cid in enumerate(["wave_hello", "idle_neutral"]):
@@ -260,6 +277,22 @@ class RealBlenderTests(unittest.TestCase):
             self.assertLess(pe["max_deg"], 1.0, (fmt, pe))
         self.assertTrue(set(rep["formats"].values()) <= set(os.listdir(out)))
         self.assertEqual(rep["roblox"]["height_studs"], 5.5)
+
+    def test_roblox_export_of_a_scaled_rotated_rig_keeps_the_geometry(self):
+        """مدل با آرماتورِ ×۱۰۰ و چرخیده (FBX2glTF): خروجیِ رُبلاکس ایستاده، ۵٫۵ استاد و هم‌شکلِ منبع است (پیش‌تر خوابیده و ×۱۰۰ بود)."""
+        out = os.path.join(self.tmp, "export_scaled")
+        rep, _ = runner.run_op(self.exe, "export", os.path.join(self.tmp, "w6"), out, dict(self.ins, **{"model.glb": self.scaled}),
+                               {"model": "sc", "clips": self.clips, "formats": ["blend", "roblox"], "options": {"fps": 24}}, timeout=280)
+        self.assertNotIn("error", rep, rep)
+        self.assertTrue(rep["ok"], rep["checks"])
+        self.assertEqual(rep["failed"], [])
+        for c in rep["checks"]:
+            g = c["detail"]["geometry"]
+            self.assertEqual(g["motions_checked"], 2, c)
+            self.assertLess(g["source"]["rest_max_pct"], 0.5, c)
+            if "roblox" in c["file"]:
+                self.assertLess(g["scene"]["pose_max_pct"], 0.5, c)
+                self.assertAlmostEqual(g["source"]["size_got"][2], 5.5, places=1)
 
     def test_preview_renders_mp4_and_thumbnail(self):
         """پیش‌نمایش: mp4 و بندانگشتیِ هر کلیپ."""

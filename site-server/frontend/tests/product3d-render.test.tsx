@@ -73,6 +73,7 @@ eq(stateTone("READY"), "ok");
 eq(stateTone("FAILED"), "bad");
 eq(stateTone("QUEUED"), "warn");
 eq(verdictTone("poor"), "bad");
+eq(verdictTone("failed"), "bad");
 eq(verdictTone("good"), "info");
 eq(typeof product3dApi.create, "function");
 eq(typeof product3dApi.sizeHints, "function");
@@ -176,6 +177,15 @@ const busy = renderToStaticMarkup(<MemoryRouter><ModelDetailView storeId="1" m={
 has(busy, "سرورِ پردازش خاموش است");
 has(busy, "لغو");
 hasNot(busy, "کنترلِ کیفیت");
+
+// هشدارِ عکسِ ورودی (پیش‌بررسی) و مدلِ خراب: ساخت «ناموفق»، دلیل و حکمِ کیفیت دیده می‌شود
+hasNot(html, 'data-testid="p3d-photo-notes"');
+const broken = renderToStaticMarkup(<MemoryRouter><ModelDetailView storeId="1" m={{ ...detail, state: "FAILED", state_label: "ناموفق", actions_ready: false, error: "مدل ساخته شد ولی خراب است", photos: [{ ...detail.photos[0], note: "این تصویر به نقشه می‌ماند" }], qc: { ...(detail.qc as never as object), score: 19, verdict: "failed", verdict_fa: "ناموفق — مدل خراب است و نباید منتشر شود" } as never }} presets={presets} onChange={() => undefined} onCreated={() => undefined} onError={() => undefined} /></MemoryRouter>);
+has(broken, 'data-testid="p3d-photo-notes"');
+has(broken, "این تصویر به نقشه می‌ماند");
+has(broken, "مدل ساخته شد ولی خراب است");
+has(broken, "نباید منتشر شود");
+has(broken.match(/<button[^>]*data-testid="p3d-public"[^>]*>/)![0], "disabled");
 
 // ---- منوی پنل
 const page = PAGES.find((p) => p.key === "product3d");

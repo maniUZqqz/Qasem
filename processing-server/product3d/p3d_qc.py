@@ -4,7 +4,7 @@
 ورودی: نتیجهٔ مرحلهٔ build (آمارِ مش و بافت)، مشِ نهایی (qc_mesh.npz)، ماسکِ عکس‌ها، کیفیتِ عکس‌ها (p3d_prep)، فهرستِ فایل‌ها.
 خروجی: dict با
   metrics   سنجه‌های عددی (سیلوئت IoU، آب‌بندی، پوششِ بافت، سهمِ سوراخ‌های بافت، اندازه‌ها، اختلافِ رنگِ مدل با عکس ...)
-  score     عددِ ۰..۱۰۰       verdict  یکی از excellent/good/fair/poor      verdict_fa  حکمِ فارسی
+  score     عددِ ۰..۱۰۰       verdict  یکی از excellent/good/fair/poor/failed (failed = مدل خراب است؛ سایت ساخت را «ناموفق» ثبت می‌کند)      verdict_fa  حکمِ فارسی
   issues    [{code, level (info|warn|bad), text}]  (متنِ فارسی)
   actions   [{action, text}]   action ∈ retry_alt، add_photos، new_photo، give_dims، retry_same
 
@@ -22,6 +22,7 @@ VERDICT_FA = {
     "good": "خوب — قابل‌استفاده؛ یک نگاهِ سریع بیندازید",
     "fair": "قابل‌قبول — پیش از انتشار بازبینی کنید",
     "poor": "ضعیف — پیشنهاد می‌شود دوباره بسازید",
+    "failed": "ناموفق — مدل خراب است و نباید منتشر شود",
 }
 
 #: مشکلِ عکس ← (سطح، متنِ فارسی)
@@ -55,6 +56,91 @@ def silhouette_checks(qc_npz, photos):
             yaw, s = M.best_yaw(pts, mask, step=15)
             out["others"].append({"index": ph["index"], "yaw": yaw, "iou": round(s, 4)})
     return out
+
+
+#: مشِ خراب (نه «ضعیف»): حدها از مدل‌های واقعیِ گره ۴۲ (بنگرید به docs/product3d/README-fa.md، «حکمِ ناموفق»)
+FAIL_IOU = 0.45             # سیلوئت تقریباً هیچ ربطی به عکس ندارد
+FLAT_RATIO = 0.10           # کوچک‌ترین بُعد / بزرگ‌ترین بُعد: صفحهٔ تخت ...
+FLAT_MID = 0.25             # ... و هم‌زمان کوچک‌ترین / میانی (میله و لوله هم دو بُعدِ کوچک دارند ولی تخت نیستند)
+WIRE_WALL = 0.015           # ضخامتِ میانگینِ جسم (۲V/A) / بزرگ‌ترین بُعد: سیم/توری
+SHEET_WALL = 0.030          # تخت و هم‌زمان نازک
+FAIL_DIMS = 0.75            # اختلافِ یک بُعد با اندازهٔ واردشده
+POOR_DIMS = 0.50
+#: سهمِ سطحِ تکه‌های جداافتاده (بیرون از جعبهٔ تکهٔ اصلی) که حکم را پایین می‌آورد
+DETACHED_FAIR = 0.01
+DETACHED_POOR = 0.05
+
+
+def mesh_checks(qc_npz):
+    """جسمِ نهایی را از نظرِ «توپُر بودن» می‌سنجد (وضوحِ شکل را silhouette_checks می‌سنجد).
+
+    ورودی: مسیرِ qc_mesh.npz (verts، faces). خروجی: dict(flat = کوچک‌ترین/بزرگ‌ترین بُعد، flat_mid = کوچک‌ترین/بُعدِ میانی، wall = ضخامتِ میانگین ۲V/A نسبت به بزرگ‌ترین بُعد،
+    fill = حجم/حجمِ جعبه، parts، detached = سهمِ سطحِ تکه‌هایی که از تکهٔ اصلی بیرون زده‌اند). پوستهٔ درونیِ جسمِ توخالی «جداافتاده» حساب نمی‌شود.
+    """
+    d = np.load(qc_npz)
+    v, f = d["verts"].astype(np.float64), d["faces"].astype(np.int64)
+    if not len(f):
+        return {"flat": 0.0, "flat_mid": 0.0, "wall": 0.0, "fill": 0.0, "parts": 0, "detached": 0.0}
+    ext = np.maximum(v[f].reshape(-1, 3).max(axis=0) - v[f].reshape(-1, 3).min(axis=0), 1e-12)
+    a, b, c = v[f[:, 0]], v[f[:, 1]], v[f[:, 2]]
+    cr = np.cross(b - a, c - a)
+    area = 0.5 * np.linalg.norm(cr, axis=1)
+    o = v.mean(axis=0)
+    vol = abs(float(np.einsum("ij,ij->i", a - o, cr).sum()) / 6.0)
+    total = max(float(area.sum()), 1e-12)
+    lab = M.component_labels(f, len(v))[f[:, 0]]
+    ids, inv = np.unique(lab, return_inverse=True)
+    share = np.bincount(inv, weights=area) / total
+    main = int(np.argmax(share))
+    lo, hi = v[f[inv == main]].reshape(-1, 3).min(axis=0), v[f[inv == main]].reshape(-1, 3).max(axis=0)
+    tol = 0.01 * float(ext.max())
+    detached = 0.0
+    for i in range(len(ids)):
+        if i == main or share[i] < 0.002:
+            continue
+        p = v[f[inv == i]].reshape(-1, 3)
+        if (p.min(axis=0) < lo - tol).any() or (p.max(axis=0) > hi + tol).any():
+            detached += float(share[i])
+    return {"flat": round(float(ext.min() / ext.max()), 4), "flat_mid": round(float(ext.min() / np.median(ext)), 4), "wall": round(2.0 * vol / total / float(ext.max()), 4), "fill": round(vol / float(ext.prod()), 4),
+            "parts": int(len(ids)), "detached": round(detached, 4)}
+
+
+def solid_verdict(solid, iou, dims_dev, dims_flat, source_code=""):
+    """از سنجه‌های جسم حکمِ سخت می‌گیرد (میانگینِ امتیازها نباید مدلِ خراب را «قابل‌قبول» کند).
+
+    ورودی: solid (mesh_checks یا None)، iou، dims_dev (بیشترین اختلاف با اندازهٔ واردشده، ۰ اگر داده نشد)، dims_flat (خودِ محصول طبقِ اندازه‌ها تخت است؟
+    None = نامعلوم)، source_code (کدِ هشدارِ پیش‌بررسیِ عکس). خروجی: (سقفِ حکم یا None، [{code، level، text}]). بی اثرِ جانبی.
+    """
+    rows, cap = [], None
+
+    def add(limit, code, text):
+        """یک مشکل را ثبت و سقف را (در صورتِ سخت‌تر بودن) پایین می‌آورد."""
+        nonlocal cap
+        rows.append({"code": code, "level": "bad" if limit != "fair" else "warn", "text": text})
+        if cap is None or _RANK[limit] < _RANK[cap]:
+            cap = limit
+
+    if iou < FAIL_IOU:
+        add("failed", "shape_unrelated", "مدل از روبه‌رو تقریباً هیچ شباهتی به عکس ندارد (هم‌پوشانی %d٪)." % round(iou * 100))
+    if dims_dev > FAIL_DIMS:
+        add("failed", "dims_broken", "یکی از ابعادِ مدل %d٪ با اندازهٔ واردشده فرق دارد؛ یا مدل له شده یا اندازه‌ها اشتباه وارد شده‌اند." % round(dims_dev * 100))
+    elif dims_dev > POOR_DIMS:
+        add("poor", "dims_far", "یکی از ابعادِ مدل %d٪ با اندازهٔ واردشده فرق دارد." % round(dims_dev * 100))
+    if solid:
+        wall = solid["wall"]
+        flat = solid["flat"] < FLAT_RATIO and solid["flat_mid"] < FLAT_MID and not dims_flat
+        if wall < WIRE_WALL:
+            add("failed", "wire_mesh", "مدل جسمِ توپُر نیست؛ فقط لایه یا رشته‌های بسیار نازک ساخته شده است.")
+        elif flat and wall < SHEET_WALL:
+            add("failed", "flat_mesh", "مدل یک صفحهٔ تخت و نازک شده و عمقِ محصول ساخته نشده است.")
+        elif flat:
+            add("fair", "flat_shape", "مدل خیلی تخت است؛ اگر محصول در واقع عمق دارد، عکسی از زاویهٔ سه‌چهارم بگذارید.")
+        if source_code == "maybe_drawing" and solid["flat"] < 0.2 and solid["flat_mid"] < FLAT_MID:
+            add("failed", "flat_from_drawing", "عکسِ منبع به طراحی می‌ماند و مدل هم تخت درآمده است.")
+        if solid["detached"] >= DETACHED_FAIR:
+            add("poor" if solid["detached"] >= DETACHED_POOR else "fair", "detached_part",
+                "بخشی از مدل (%d٪ سطح) از بدنهٔ اصلی جدا افتاده و در هوا مانده است." % max(1, round(solid["detached"] * 100)))
+    return cap, rows
 
 
 def _srgb_to_lab(rgb):
@@ -159,8 +245,8 @@ CAP_POOR_IOU = 0.62
 CAP_FAIR_IOU = 0.75
 #: سهمِ بافتِ پخته‌نشده (لکهٔ سیاه) که بیش از آن حکم حداکثر «قابل‌قبول» است (شیر توپیِ ABAone: ۲۱٪ ولی «خوب»).
 CAP_FAIR_MISS = 0.15
-_RANK = {"poor": 0, "fair": 1, "good": 2, "excellent": 3}
-_TOP = {"poor": 44.9, "fair": 64.9, "good": 79.9}
+_RANK = {"failed": -1, "poor": 0, "fair": 1, "good": 2, "excellent": 3}
+_TOP = {"failed": 19.9, "poor": 44.9, "fair": 64.9, "good": 79.9}
 
 
 def cap_verdict(verdict, score, iou, miss, color_de=None, shine=None):
@@ -200,10 +286,11 @@ def _clamp01(x):
     return float(max(0.0, min(1.0, x)))
 
 
-def build_qc(build, sil, prep_rows, primary, engine, files, dims_given, orient=None, validation=None, color=None):
+def build_qc(build, sil, prep_rows, primary, engine, files, dims_given, orient=None, validation=None, color=None, solid=None):
     """حکمِ نهاییِ کیفیت. ورودی‌ها: build (نتیجهٔ مرحلهٔ Blender)، sil (silhouette_checks)، prep_rows (p3d_prep.prepare)، primary (ایندکسِ عکسِ اصلی)،
     engine (triposr|hunyuan)، files (نام‌ها ← dict)، dims_given (آیا اندازهٔ واقعی داده شد)، orient (نتیجهٔ جهت‌یابی)،
-    validation (نتیجهٔ مرحلهٔ validate: ورودِ دوبارهٔ خروجی‌ها در Blender)، color (نتیجهٔ color_check: رنگِ مدل در برابرِ عکس؛ None = سنجیده نشد).
+    validation (نتیجهٔ مرحلهٔ validate: ورودِ دوبارهٔ خروجی‌ها در Blender)، color (نتیجهٔ color_check: رنگِ مدل در برابرِ عکس؛ None = سنجیده نشد)،
+    solid (نتیجهٔ mesh_checks: تختی، ضخامت، تکهٔ جداافتاده؛ None = سنجیده نشد).
 
     خروجی: dict (metrics، score، verdict، verdict_fa، issues، actions).
     """
@@ -267,7 +354,7 @@ def build_qc(build, sil, prep_rows, primary, engine, files, dims_given, orient=N
 
     # ── اندازه
     sc = build.get("scale") or {}
-    scale_part = 1.0
+    scale_part, worst = 1.0, 0.0
     if not dims_given:
         scale_part = 0.55
         issues.append({"code": "scale_estimated", "level": "info", "text": "اندازهٔ واقعیِ محصول داده نشد؛ اندازهٔ مدل برآوردی است (بلندترین ضلع ≈ ۲۰ سانتی‌متر). برای نمایشِ درستِ AR اندازه را وارد کنید."})
@@ -291,6 +378,9 @@ def build_qc(build, sil, prep_rows, primary, engine, files, dims_given, orient=N
     for code in ph.get("problems", []):
         lvl, txt = PHOTO_ISSUES.get(code, ("info", code))
         issues.append({"code": "photo_" + code, "level": lvl, "text": txt})
+    source = ph.get("source") or {}
+    if source.get("level") == "warn" and source.get("text"):
+        issues.append({"code": "source_" + source["code"], "level": "warn", "text": source["text"]})
     photo_part = _clamp01(float(ph.get("score", 0.0)))
     for o in sil.get("others", []):
         if o["iou"] < 0.6:
@@ -306,16 +396,27 @@ def build_qc(build, sil, prep_rows, primary, engine, files, dims_given, orient=N
     score = round(score, 1)
     verdict = "excellent" if score >= 80 else "good" if score >= 65 else "fair" if score >= 45 else "poor"
     verdict, score, capped = cap_verdict(verdict, score, iou, miss, de, float(shine) if shine is not None else None)
-    if verdict in ("fair", "poor") or iou < CAP_FAIR_IOU:
+    want = sorted(float(x["wanted_cm"]) for x in (sc.get("deviation") or {}).values() if x.get("wanted_cm"))
+    hard, hard_rows = solid_verdict(solid, iou, worst, (want[0] / want[-1] < 0.15) if len(want) == 3 else None, source.get("code", ""))
+    issues = hard_rows + issues
+    if hard and _RANK[verdict] > _RANK[hard]:
+        verdict, score = hard, round(min(score, _TOP[hard]), 1)
+    if hard:
+        capped = capped + [r["code"] for r in hard_rows]
+    if verdict in ("fair", "poor", "failed") or iou < CAP_FAIR_IOU:
         alt = "hunyuan" if engine == "triposr" else "triposr"
         actions.insert(0, {"action": "retry_alt", "text": "دوباره با مدلِ جایگزین (%s) بسازید." % ("Hunyuan3D-2" if alt == "hunyuan" else "TripoSR")})
-    if verdict == "poor" or any(p in ph.get("problems", []) for p in ("low_res", "blurry", "truncated", "tiny_subject")):
+    if verdict in ("poor", "failed") or any(p in ph.get("problems", []) for p in ("low_res", "blurry", "truncated", "tiny_subject")):
         actions.append({"action": "new_photo", "text": "یک عکسِ شارپ‌تر و کامل‌تر (محصول وسطِ کادر، پس‌زمینهٔ ساده) بگذارید."})
     metrics = {"silhouette_iou": iou, "watertight": bool(topo.get("boundary", 0) == 0 and topo.get("nonmanifold", 0) == 0),
                "boundary_edges": topo.get("boundary", 0), "nonmanifold_edges": topo.get("nonmanifold", 0),
                "uv_coverage": cover, "texture_miss_ratio": miss, "texture_std": std, "tris": {k: v.get("tris") for k, v in lods.items()},
                "scale_estimated": bool(not dims_given), "photo_score": round(photo_part, 3), "extra_photos": sil.get("others", []),
                "parts": topo.get("parts"), "size_cm": sc.get("size_cm"), "exports_ok": round(export_ok, 3), "verdict_capped_by": capped}
+    if solid:
+        metrics["solid"] = solid
+    if source:
+        metrics["source_check"] = {k: source.get(k) for k in ("level", "code")}
     if orient:
         metrics["orientation_iou"] = orient.get("iou")
     if color:

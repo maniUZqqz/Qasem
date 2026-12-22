@@ -20,7 +20,7 @@ from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.utils import timezone
-from PIL import Image
+from PIL import Image, ImageDraw
 from rest_framework.test import APITestCase
 
 from apps.compute import services as SV
@@ -55,9 +55,24 @@ def tearDownModule():
 
 
 def jpeg(size=(400, 300), color=(200, 40, 40)) -> bytes:
-    """یک عکسِ JPEG ِ ساده (بایت). ورودی: اندازه، رنگ. خروجی: bytes."""
+    """یک «عکسِ محصول» ِ ساده: بیضیِ توپُرِ رنگی روی سفید، JPEG. ورودی: اندازه، رنگ. خروجی: bytes."""
     buf = io.BytesIO()
-    Image.new("RGB", size, color).save(buf, "JPEG")
+    im = Image.new("RGB", size, "white")
+    ImageDraw.Draw(im).ellipse([size[0] * 0.1, size[1] * 0.1, size[0] * 0.9, size[1] * 0.9], fill=color)
+    im.save(buf, "JPEG")
+    return buf.getvalue()
+
+
+def line_art(size=(900, 700)) -> bytes:
+    """یک خط‌نگاریِ سیاه‌وسفید (نقشهٔ فنی) به‌صورتِ JPEG. ورودی: اندازه. خروجی: bytes."""
+    buf = io.BytesIO()
+    im = Image.new("RGB", size, "white")
+    d = ImageDraw.Draw(im)
+    d.rectangle([150, 250, 750, 550], outline="black", width=3)
+    d.ellipse([330, 280, 570, 520], outline="black", width=3)
+    d.line([450, 80, 450, 250], fill="black", width=3)
+    d.line([450, 80, 850, 60], fill="black", width=3)
+    im.save(buf, "JPEG")
     return buf.getvalue()
 
 
@@ -336,6 +351,64 @@ class BuildFlow(Base):
             self.assertEqual(services._site_budget_mb(), 0)
         with mock.patch.object(services.shutil, "disk_usage", return_value=mock.Mock(free=50 * 1024 ** 3)):
             self.assertEqual(services._site_budget_mb(), services.SITE_BUDGET_MB)
+
+
+class BadSourceAndBrokenModelTests(Base):
+    """عکسِ نامناسب پیش از صف رد/هشدار می‌شود؛ مدلی که گره «failed» اعلام کرد «ناموفق» ثبت می‌شود."""
+
+    def up(self, raw, name="a.jpg"):
+        """فایلِ بارگذاری از بایت."""
+        return SimpleUploadedFile(name, raw, content_type="image/jpeg")
+
+    def test_line_drawing_is_refused_before_the_queue(self):
+        """خط‌نگاری ⇒ ۴۰۰ با دلیلِ فارسی؛ نه مدل ساخته می‌شود نه کار."""
+        r = self.make(photos=[self.up(line_art())])
+        self.assertEqual(r.status_code, 400, r.content)
+        self.assertEqual(r.json()["error"]["code"], "bad_source")
+        self.assertIn("خط‌نگاری", r.json()["error"]["message"])
+        self.assertEqual((Product3D.objects.count(), ComputeJob.objects.count()), (0, 0))
+
+    def test_blank_and_tiny_are_refused(self):
+        """تصویرِ یکدست و محصولِ خیلی کوچک هر کدام پیامِ خودشان را دارند."""
+        blank, tiny = io.BytesIO(), io.BytesIO()
+        Image.new("RGB", (500, 400), (30, 90, 140)).save(blank, "JPEG")
+        im = Image.new("RGB", (900, 900), "white")
+        ImageDraw.Draw(im).ellipse([400, 400, 460, 450], fill=(20, 20, 20))
+        im.save(tiny, "JPEG")
+        self.assertIn("پیدا نشد", self.make(photos=[self.up(blank.getvalue())]).json()["error"]["message"])
+        self.assertIn("کوچک", self.make(photos=[self.up(tiny.getvalue())]).json()["error"]["message"])
+
+    def test_one_good_photo_is_enough_and_the_bad_one_is_noted(self):
+        """یک عکسِ خوب کافی است؛ عکسِ بد با یادداشت می‌ماند."""
+        r = self.make(photos=[self.up(jpeg()), self.up(line_art(), "b.jpg")])
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual([bool(p["note"]) for p in r.data["photos"]], [False, True])
+
+    def test_node_refusal_text_reaches_the_user_unchanged(self):
+        """ردِ گره (bad_source) بدونِ کد و پیشوند نمایش داده می‌شود."""
+        self.assertEqual(services.error_fa("این تصویر خط‌نگاری است. [bad_source]"), "این تصویر خط‌نگاری است.")
+
+    def test_broken_model_is_marked_failed_with_the_reason(self):
+        """حکمِ failed ⇒ وضعیتِ FAILED با دلیلِ فارسی؛ گزارش می‌ماند، نمایشِ عمومی بسته است، ساختِ دوباره باز."""
+        import apps.product3d.tests as T
+        r = self.make()
+        orig = T.fake_result
+        qc = {"score": 19.9, "verdict": "failed", "verdict_fa": "ناموفق", "actions": [], "metrics": {},
+              "issues": [{"code": "flat_mesh", "level": "bad", "text": "مدل یک صفحهٔ تخت شده."}, {"code": "x", "level": "info", "text": "اطلاع"}]}
+        T.fake_result = lambda engine="triposr": dict(orig(engine), qc=qc)
+        try:
+            fake_node_finishes(self.node)
+        finally:
+            T.fake_result = orig
+        run = services.refresh(Product3D.objects.get(pk=r.data["id"]))
+        self.assertEqual(run.state, "FAILED")
+        self.assertIn("صفحهٔ تخت", run.error)
+        self.assertNotIn("اطلاع", run.error)
+        d = services.run_dict(run)
+        self.assertEqual((d["verdict"], d["actions_ready"], d["can_retry_alt"]), ("failed", False, services.engine_ready("hunyuan")))
+        self.assertTrue(d["glb_url"])
+        with self.assertRaises(services.Product3DError):
+            services.set_public(run, True)
 
 
 class RetryTests(Base):

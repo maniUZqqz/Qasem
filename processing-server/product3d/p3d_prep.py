@@ -17,6 +17,10 @@ import numpy as np
 from PIL import Image, ImageFilter, ImageOps
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import p3d_source  # noqa: E402
+
 MAX_SIDE = 1536
 CUT_SIDE = 1024
 #: کوچک‌ترین ضلعِ سوژه (پیکسل) برای «وضوحِ کافی»
@@ -167,13 +171,15 @@ def crop_square(rgba, margin=0.06, side=CUT_SIDE):
 def prepare(paths, out_dir, model_file=None, provider="auto", log=print):
     """همهٔ عکس‌ها را آماده می‌کند. ورودی: paths (فهرستِ مسیر)، out_dir، model_file (IS-Net یا None)، log.
 
-    خروجی: فهرستِ dict به ترتیبِ ورودی: index، name، cut (مسیرِ PNG)، had_alpha، method، score، problems، subject_px، coverage.
+    خروجی: فهرستِ dict به ترتیبِ ورودی: index، name، cut (مسیرِ PNG)، had_alpha، method، score، problems، subject_px، coverage،
+    source (پیش‌بررسیِ p3d_source: level، code، text، metrics).
     اثر جانبی: نوشتنِ cut_<i>.png در out_dir.
     """
     os.makedirs(out_dir, exist_ok=True)
     rows = []
     for i, path in enumerate(paths):
         im = load_photo(path)
+        source = p3d_source.check(im)
         arr = np.asarray(im)
         had = has_cutout(arr[..., 3])
         method = "own-alpha"
@@ -193,15 +199,23 @@ def prepare(paths, out_dir, model_file=None, provider="auto", log=print):
         alpha, second = keep_main_object(arr[..., 3])
         arr = np.dstack([arr[..., :3], alpha])
         info = analyse(arr, had, second)
-        canvas, box = crop_square(arr)
+        if not (arr[..., 3] > 20).any():
+            canvas, box = Image.new("RGBA", (CUT_SIDE, CUT_SIDE), (0, 0, 0, 0)), [0, 0, 0, 0]          # تصویرِ خالی: امتیازِ ۰ و پیامِ فارسی، نه استثنا
+        else:
+            canvas, box = crop_square(arr)
         cut = os.path.join(out_dir, "cut_%d.png" % i)
         canvas.save(cut, "PNG")
-        info.update({"index": i, "name": os.path.basename(paths[i]), "cut": cut, "had_alpha": had, "method": method, "bbox": box})
+        info.update({"index": i, "name": os.path.basename(paths[i]), "cut": cut, "had_alpha": had, "method": method, "bbox": box, "source": source})
         rows.append(info)
-        log("prep: photo %d %s -> %s score=%.2f problems=%s" % (i, os.path.basename(paths[i]), method, info["score"], info["problems"]))
+        log("prep: photo %d %s -> %s score=%.2f problems=%s source=%s %s" % (i, os.path.basename(paths[i]), method, info["score"], info["problems"], source["level"], source["code"]))
     return rows
 
 
+def refused(row):
+    """آیا پیش‌بررسی این عکس را رد کرده (خط‌نگاری، خالی، خیلی کوچک)؟ ورودی: یک ردیفِ prepare. خروجی: bool."""
+    return (row.get("source") or {}).get("level") == "refuse"
+
+
 def primary_index(rows):
-    """بهترین عکس برای ساختنِ مدل (بیشترین امتیاز؛ در تساوی اولی). ورودی: خروجیِ prepare. خروجی: ایندکس."""
-    return max(range(len(rows)), key=lambda i: (round(rows[i]["score"], 3), -i))
+    """بهترین عکس برای ساختنِ مدل: اول عکس‌های ردنشده، سپس بیشترین امتیاز؛ در تساوی اولی. ورودی: خروجیِ prepare. خروجی: ایندکس."""
+    return max(range(len(rows)), key=lambda i: (not refused(rows[i]), round(rows[i]["score"], 3), -i))

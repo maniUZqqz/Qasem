@@ -153,7 +153,7 @@ def orient(raw_ply, out_ply, rows, primary, log):
         if r["index"] == primary:
             continue
         yaw, s = M.best_yaw(pts, masks[r["index"]], step=15)
-        trusted = s >= 0.6
+        trusted = s >= 0.6 and not p3d_prep.refused(r)
         prm = M.projection_params(pts, masks[r["index"]], yaw)
         out["photos"].append({"index": r["index"], "cut": r["cut"], "prm": prm, "yaw": yaw, "weight": 1.0, "iou": round(s, 4), "trusted": bool(trusted)})
         log("orient: extra photo %d -> yaw %d iou %.2f %s" % (r["index"], yaw, s, "" if trusted else "(not used)"))
@@ -244,6 +244,8 @@ def run(job, log=print):
     isnet = os.path.join(data, "models", "photo-matting", "isnet-general-use.onnx")
     rows = p3d_prep.prepare(job["photos"], os.path.join(work, "cut"), model_file=isnet if os.path.isfile(isnet) else None, log=log)
     primary = p3d_prep.primary_index(rows)
+    if p3d_prep.refused(rows[primary]):                 # همهٔ عکس‌ها نامناسب‌اند: پیش از گرفتنِ کارت گرافیک با دلیلِ فارسی رد می‌شود
+        raise StepError("bad_source", rows[primary]["source"]["text"])
     if rows[primary]["score"] <= 0.0:
         raise StepError("no_subject", "در عکس‌ها محصولی پیدا نشد.")
     timings["prep"] = round(time.time() - t, 1)
@@ -361,6 +363,8 @@ def run(job, log=print):
     for r in rows:
         pm.append({"index": r["index"], "primary": r["index"] == primary, "mask": ori["masks"][r["index"]]})
     sil = p3d_qc.silhouette_checks(os.path.join(work, "qc_mesh.npz"), pm)
+    solid = p3d_qc.mesh_checks(os.path.join(work, "qc_mesh.npz"))
+    log("qc: mesh %s" % json.dumps(solid))
     # ── ۷) بسته‌بندی
     pack = os.path.join(work, "obj_pack")
     if os.path.isdir(pack) and os.listdir(pack):
@@ -375,7 +379,7 @@ def run(job, log=print):
     color = p3d_qc.color_check(rows[primary]["cut"] if rows else None, os.path.join(out, "angle_front.png"))
     if color:
         log("qc: colour photo L%.0f model L%.0f dE %.1f" % (color["photo_lab"][0], color["model_lab"][0], color["delta_e"]))
-    qc = p3d_qc.build_qc(build, sil, rows, primary, engine, all_names, bool(job.get("dims_cm")), ori, validation, color)
+    qc = p3d_qc.build_qc(build, sil, rows, primary, engine, all_names, bool(job.get("dims_cm")), ori, validation, color, solid)
     timings["qc"] = round(time.time() - t, 1)
     timings["total"] = round(time.time() - t_all, 1)
     res["qc"] = qc

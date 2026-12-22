@@ -1,0 +1,118 @@
+# -*- coding: utf-8 -*-
+"""پیش‌بررسیِ عکسِ منبع: آیا این تصویر اصلاً «عکسِ یک جسمِ توپُر» است؟ (خط‌نگاری/نقشه، تصویرِ خالی، محصولِ خیلی کوچک)
+
+چرا: نقشهٔ خطیِ سیاه‌وسفیدِ یک شیر به موتور داده شد، نتیجه یک صفحهٔ توریِ تخت بود و کنترلِ کیفیت آن را «قابل‌قبول» دانست. موتورِ تصویر⇐سه‌بعدی
+از سایه‌روشن عمق می‌فهمد؛ خط‌نگاری سایه ندارد. سایت همین ماژول را پیش از صف صدا می‌زند (پاسخِ فوری) و سرورِ پردازش پیش از اجرای موتور.
+
+سنجه‌ها روی نسخهٔ ≤ ۵۱۲ پیکسلی:
+  ink_survival  سهمی از «غیرِ کاغذ» که پس از چند پیکسل سایش می‌ماند (خطِ نازک ≈ ۰؛ جسمِ توپُر نزدیکِ ۱)
+  hollow        سهمِ «کاغذ» درونِ محیطِ شکل (نقشهٔ خطی تقریباً توخالی است)
+  thin          سهمی از کلِ شکل (با درونش) که با سایش از بین می‌رود (سیم، زنجیر، خط‌های باز)
+خروجیِ check: {"level": "ok"|"warn"|"refuse"، "code"، "text" (فارسی)، "metrics"}.
+
+Source photo pre-check for image-to-3D (numpy + Pillow only; shared by the site and the node).
+"""
+import os
+import sys
+
+import numpy as np
+from PIL import Image, ImageOps
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import p3d_mesh as M  # noqa: E402
+
+SIDE = 512
+#: کوتاه‌ترین ضلعِ محصول (پیکسلِ عکسِ اصلی) که کمتر از آن ساخت رد می‌شود؛ ۲۵۶ (p3d_prep.MIN_SUBJECT_PX) فقط هشدار است
+MIN_REFUSE_PX = 96
+#: اختلافِ رنگ با کاغذ (۰..۲۵۵) که از آن به بعد «غیرِ کاغذ» است
+INK_DIFF = 28
+#: سایه‌روشنِ کم‌رنگِ محصولِ سفید روی زمینهٔ سفید: اختلاف از این بیشتر و از INK_DIFF کمتر (نوفهٔ JPEG کمتر از این است)
+SOFT_DIFF = 8
+
+TEXTS = {
+    "line_drawing": "این تصویر خط‌نگاری یا نقشهٔ فنی است، نه عکسِ محصول. مدلِ سه‌بعدی از سایه‌روشنِ عکس ساخته می‌شود و از خط‌های نازک فقط یک شکلِ تخت و سیم‌مانند "
+                    "درمی‌آید. یک عکسِ واقعیِ محصول با پس‌زمینهٔ ساده بگذارید.",
+    "maybe_drawing": "این تصویر بیشتر به طراحی یا نقشهٔ سایه‌خورده می‌ماند تا عکس؛ نتیجه ممکن است تخت شود. اگر عکسِ واقعیِ محصول را دارید آن را بگذارید.",
+    "no_solid_object": "در این تصویر جسمِ توپُری دیده نمی‌شود (فقط خط‌ها یا قطعه‌های خیلی نازک)؛ مدلِ سه‌بعدی از سیم، زنجیر و توری خوب درنمی‌آید.",
+    "low_contrast": "محصول تقریباً هم‌رنگِ پس‌زمینه است و لبه‌هایش به‌سختی دیده می‌شود؛ عکس با پس‌زمینهٔ تیره‌تر یا رنگی مدلِ بهتری می‌دهد.",
+    "empty": "در این تصویر محصولی پیدا نشد (تصویر یکدست است). عکسی بگذارید که محصول وسطِ کادر و کامل دیده شود.",
+    "too_small": "محصول در این تصویر خیلی کوچک است (ضلعِ کوتاه کمتر از %d پیکسل)؛ عکسِ بزرگ‌تر یا نزدیک‌تر بگذارید." % MIN_REFUSE_PX,
+}
+
+
+def _result(level, code, metrics):
+    """خروجیِ یکدستِ check. ورودی: سطح، کد، سنجه‌ها. خروجی: dict."""
+    return {"level": level, "code": code, "text": TEXTS.get(code, ""), "metrics": metrics}
+
+
+def _on_paper(im):
+    """تصویر را روی کاغذِ یکدست می‌برد: عکسِ شفاف روی سفید (یا سیاه اگر خودش روشن است) می‌نشیند. ورودی: Image. خروجی: (rgb float32، آیا آلفا داشت)."""
+    a = np.asarray(im.convert("RGBA"), dtype=np.float32)
+    al = a[..., 3:] / 255.0
+    cut = float((al < 0.03).mean()) > 0.02
+    if not cut:
+        return a[..., :3], False
+    op = al[..., 0] > 0.5
+    lum = float(np.median(a[..., :3][op].mean(axis=1))) if op.any() else 0.0
+    return a[..., :3] * al + (0.0 if lum > 200 else 255.0) * (1.0 - al), True
+
+
+def check(im):
+    """تصویر را وارسی می‌کند. ورودی: Image (هر حالت). خروجی: dict(level، code، text، metrics). بی اثرِ جانبی."""
+    w0, h0 = im.size
+    s = min(1.0, SIDE / float(max(w0, h0)))
+    small = im.convert("RGBA").resize((max(8, int(w0 * s)), max(8, int(h0 * s))), Image.LANCZOS) if s < 1.0 else im
+    rgb, cut = _on_paper(small)
+    h, w = rgb.shape[:2]
+    border = np.concatenate([rgb[0], rgb[-1], rgb[:, 0], rgb[:, -1]], axis=0)
+    paper = np.median(border, axis=0)
+    uniform = float((np.abs(border - paper).max(axis=1) <= INK_DIFF).mean())
+    diff = np.abs(rgb - paper).max(axis=2)
+    ink = diff > INK_DIFF
+    met = {"paper_uniform": round(uniform, 3), "own_alpha": bool(cut)}
+    if uniform < 0.80:
+        return _result("ok", "", met)                    # پس‌زمینهٔ واقعی: خط‌نگاری روی کاغذ نیست؛ بقیه با حذفِ پس‌زمینه سنجیده می‌شود
+    n = int(ink.sum())
+    # محصولِ سفید روی سفید: سایهٔ ملایمش ناحیه‌ای پهن درونِ کادر است؛ خط‌نگاری چنین ناحیه‌ای ندارد و طیفِ رنگیِ پس‌زمینه به لبه‌های کادر می‌رسد
+    soft = M._erode((diff > SOFT_DIFF) & ~M._dilate(ink, 2), 1)
+    edge = np.concatenate([soft[1], soft[-2], soft[:, 1], soft[:, -2]])
+    shaded = float(edge.mean()) < 0.10 and int(soft.sum()) > max(0.02 * h * w, 0.5 * n)
+    met["soft_shading"] = round(float(soft.mean()), 3)
+    if n < 60:
+        if shaded:
+            return _result("warn", "low_contrast", met)
+        return _result("refuse", "empty", met)
+    ys, xs = np.nonzero(ink)
+    # جعبهٔ محکم (صدکِ ۱ تا ۹۹) تا یک لکهٔ دور اندازه را بزرگ نشان ندهد
+    x0, x1, y0, y1 = (float(v) for v in (*np.percentile(xs, (0.5, 99.5)), *np.percentile(ys, (0.5, 99.5))))
+    long_side = max(x1 - x0, y1 - y0) + 1.0
+    met["subject_px"] = [int(round((x1 - x0 + 1) / s)), int(round((y1 - y0 + 1) / s))]
+    if min(met["subject_px"]) < MIN_REFUSE_PX:
+        return _result("refuse", "too_small", met)
+    r = max(1, int(round(long_side * 0.006)))            # نیم‌ضخامتِ خطِ معمول
+    shape = M.fill_holes(ink)
+    met["ink_survival"] = round(float(M._erode(ink, r).sum()) / n, 3)
+    met["hollow"] = round(1.0 - n / float(max(1, shape.sum())), 3)
+    met["thin"] = round(1.0 - float(M._erode(shape, r).sum()) / float(max(1, shape.sum())), 3)
+    px = rgb[ink]
+    met["ink_chroma"] = round(float(np.median(px.max(axis=1) - px.min(axis=1))), 1)
+    lines = met["ink_survival"] < 0.30
+    if lines and (met["hollow"] > 0.45 or met["thin"] > 0.70):
+        if shaded:
+            return _result("warn", "low_contrast", met)
+        if met["ink_chroma"] < 40:
+            return _result("refuse", "line_drawing", met)
+        return _result("warn", "no_solid_object", met)
+    if met["thin"] > 0.70:
+        return _result("warn", "no_solid_object", met)
+    if met["ink_survival"] < 0.50 and met["hollow"] > 0.45 and not shaded:
+        return _result("warn", "maybe_drawing" if met["ink_chroma"] < 40 else "no_solid_object", met)
+    return _result("ok", "", met)
+
+
+def check_file(path):
+    """check روی فایلِ تصویر (با چرخشِ EXIF). ورودی: مسیر. خروجی: dict؛ فایلِ ناخوانا استثنا می‌دهد."""
+    with Image.open(path) as im:
+        return check(ImageOps.exif_transpose(im))

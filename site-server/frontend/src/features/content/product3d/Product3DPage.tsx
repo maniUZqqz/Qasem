@@ -505,6 +505,17 @@ export function QcCard({ qc }: { qc: Qc }) {
   );
 }
 
+/** هشدارهای پیش‌بررسیِ عکس‌های ورودی (شبیهِ طراحی، هم‌رنگِ پس‌زمینه، بیش‌ازحد نازک)؛ بی‌هشدار ⇒ هیچ. */
+export function PhotoNotes({ photos }: { photos: ModelDetail["photos"] }) {
+  const notes = [...new Set(photos.map((p) => p.note).filter(Boolean))];
+  if (!notes.length) return null;
+  return (
+    <div className="mt-3" data-testid="p3d-photo-notes">
+      <Alert tone="warn" title="دربارهٔ عکسِ ورودی">{notes.join(" ")}</Alert>
+    </div>
+  );
+}
+
 /** جزئیاتِ مدلِ بازشده: نمایشگر، ویدیو و زاویه‌ها، کیفیت و پیشنهادها، فایل‌ها، استفاده در NM. */
 export function ModelDetailView({ storeId, m, presets, onChange, onCreated, onError }: { storeId: string; m: ModelDetail; presets: Presets | null; onChange: (d: ModelDetail) => void; onCreated: (d: ModelDetail) => void; onError: (s: string | null) => void }) {
   const [busy, setBusy] = useState<string | null>(null);
@@ -548,6 +559,7 @@ export function ModelDetailView({ storeId, m, presets, onChange, onCreated, onEr
         <div style={{ height: 8, borderRadius: 4, background: "var(--surface-2)", marginTop: 12 }}>
           <div style={{ width: `${Math.round((m.progress || 0) * 100)}%`, height: 8, borderRadius: 4, background: "var(--brand)", transition: "width .4s" }} />
         </div>
+        <PhotoNotes photos={m.photos} />
         <div className="mt-3">
           <Button variant="secondary" size="sm" onClick={() => void act("cancel", () => product3dApi.cancel(storeId, m.id), onChange)}>
             لغو
@@ -579,6 +591,7 @@ export function ModelDetailView({ storeId, m, presets, onChange, onCreated, onEr
               ))}
             </div>
           )}
+          <PhotoNotes photos={m.photos} />
           <div className="mt-3 text-xs" style={{ color: "var(--text-3)" }}>
             عکس‌های ورودی:
             <span className="mr-2 inline-flex gap-1.5 align-middle">

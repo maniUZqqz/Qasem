@@ -4,12 +4,15 @@ blender -b --factory-startup --python make_fixture.py -- <پوشهٔ خروجی>
 می‌سازد:
   fixture_unrigged.glb  آدمکِ بی‌اسکلتِ ژستِ T از چند مشِ ساده (تنه، سر، دست‌ها، پاها) — برای آزمونِ اسکلت‌گذاریِ خودکار
   fixture_rigged.glb    همان آدمک با اسکلتِ NM-H22 (autorig) — برای آزمونِ خروجی
+  fixture_scaled.glb    همان مدلِ اسکلت‌دار با آرماتورِ ×۱۰۰ و چرخیده (شکلِ خروجیِ FBX2glTF) — برای آزمونِ خروجیِ رُبلاکس
 قد ≈ ۱٫۷ متر، رو به −Y، Z بالا، دست‌ها در امتدادِ X (چپِ شخصیت = +X).
 """
+import math
 import os
 import sys
 
 import bpy
+import mathutils
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -73,6 +76,18 @@ def main():
     arm, method = ops.autorig()
     print("autorig method:", method)
     bpy.ops.export_scene.gltf(filepath=os.path.join(out, "fixture_rigged.glb"), export_format="GLB")
+    # همان مدل به شکلِ خروجیِ FBX2glTF (مدل‌های Quaternius): دادهٔ مش و اسکلت ۱۰۰ برابر کوچک و خوابیده، و تبدیلِ جبرانی روی خودِ آرماتور
+    m = mathutils.Matrix.Rotation(math.radians(90), 4, "X") @ mathutils.Matrix.Scale(100.0, 4)
+    for o in ops.meshes():
+        world = o.matrix_world.copy()
+        o.data.transform(m.inverted() @ world)
+        o.parent = arm
+        o.matrix_parent_inverse = mathutils.Matrix.Identity(4)
+        o.matrix_basis = mathutils.Matrix.Identity(4)
+    arm.data.transform(m.inverted() @ arm.matrix_world)
+    arm.matrix_world = m
+    bpy.context.view_layer.update()
+    bpy.ops.export_scene.gltf(filepath=os.path.join(out, "fixture_scaled.glb"), export_format="GLB")
     print("FIXTURE_DONE", method)
 
 

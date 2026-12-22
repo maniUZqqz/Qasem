@@ -61,3 +61,9 @@
 - **اصلاحاتِ بازبینیِ ۰۹/۲۹:** `num_text` (رقمِ فارسی/عربی و «٫» در اندازه‌ها؛ متنِ غیرعددی ⇐ خطای `dims`)، `public_base` از `UPMARKET_PUBLISHING`،
   `engine_ready` / `engines_ready` / `_require_engine` (موتورِ جایگزین فقط وقتی روی گره‌ای آماده است)، `can_use_up3d` (فقط `is_staff`)، و در `run_dict`:
   `alt_ready`، `alt_wait`، `actions_ready`، `can_up3d` (با `user` از `views._rd`). جزئیات: `docs/product3d/README-fa.md` بخشِ «اصلاحاتِ بازبینی».
+
+## پیش‌بررسی و حکمِ «ناموفق» (۱۴۰۵/۱۰/۰۱)
+
+- `services.check_sources` پیش از صف عکس‌ها را با `processing/product3d/p3d_source.py` می‌سنجد. اگر همهٔ عکس‌ها نامناسب باشند پاسخ ۴۰۰ با `code=bad_source` و دلیلِ فارسی است؛ هشدارِ هر عکس در `photos[].note` می‌آید و پنل نشان می‌دهد.
+- اگر گره حکمِ `failed` بدهد، `ingest` وضعیت را `FAILED` می‌کند: گزارش و پیش‌نمایش می‌ماند، ولی نمایشِ عمومی، کتابخانه و دریافتِ فایل بسته است و «دوباره بساز» باز.
+- آزمون: `BadSourceAndBrokenModelTests`، `SourceCheckTests`، `SolidMeshTests`.

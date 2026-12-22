@@ -92,6 +92,16 @@ class ExportRequestTests(Base):
         self.assertEqual(self.api.get("%s/jobs/%d/download/report.json/" % (self.base, j.pk)).status_code, 404)
         self.assertEqual(self.api.get("%s/jobs/%d/download/../../x/" % (self.base, j.pk)).status_code, 404)
 
+    def test_broken_files_are_reported_not_hidden(self):
+        """فایلِ کنارگذاشته (report.failed): بخشی سالم ⇒ done با پیامِ روشن؛ هیچ سالم ⇒ failed با دلیلِ فارسی."""
+        for files, status in (({"man.glb": b"glTF...."}, "done"), ({}, "failed")):
+            j = AssetJob.objects.get(pk=self._post().json()["id"])
+            rep = {"ok": False, "failed": ["man_roblox.fbx"], "warnings": ["خروجیِ «man_roblox.fbx» خراب بود و تحویل داده نشد."], "checks": []}
+            finish_job(ComputeJob.objects.get(uid=j.uid), dict(files, **{"report.json": rep}), meta={"ok": False})
+            b = self.api.get("%s/jobs/%d/" % (self.sbase, j.pk)).json()
+            self.assertEqual(b["status"], status, b)
+            self.assertIn("خراب", b["message"] if status == "done" else b["error"])
+
     def test_failed_export_reports_error(self):
         """شکستِ کار ⇒ وضعیتِ failed با پیامِ خطا."""
         j = AssetJob.objects.get(pk=self._post().json()["id"])

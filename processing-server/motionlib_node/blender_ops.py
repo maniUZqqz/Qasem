@@ -31,7 +31,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 from motionlib_core import bodyshape  # noqa: E402
 from motionlib_core.naming import blender_name  # noqa: E402  (نامِ فارسیِ Action حفظ می‌شود)
 from motionlib_core import bvh as BVH  # noqa: E402
-from motionlib_core import clean, gltf as GLTF, packfmt, pipeline, roblox  # noqa: E402
+from motionlib_core import clean, geomcheck, gltf as GLTF, packfmt, pipeline, roblox  # noqa: E402
 from motionlib_core import quat as Q  # noqa: E402
 from motionlib_core import retarget as R  # noqa: E402
 from motionlib_core import skeleton as S  # noqa: E402
@@ -773,6 +773,22 @@ def apply_builder(params):
 
 # ───────────────────────── رُبلاکس (R15)
 
+def bake_world(o):
+    """جای جهانیِ مش را در خودِ رأس‌ها می‌پزد و مش را بی‌والد و با ماتریسِ همانی می‌گذارد (شکلِ دیده‌شده عوض نمی‌شود).
+
+    لازم است چون در مدل‌های FBX2glTF آرماتور چرخش و مقیاسِ ×۱۰۰ دارد و مش آن را از والد می‌گیرد: «o.parent = None» به‌تنهایی این تبدیل را دور
+    می‌ریخت و مش (خوابیده و ۱۰۰ برابر کوچک‌تر) از اسکلتِ R15 که در فضای جهانی ساخته می‌شود جدا می‌افتاد. اثرِ جانبی: دادهٔ مش عوض می‌شود."""
+    mw = o.matrix_world.copy()
+    if o.data.users > 1:
+        o.data = o.data.copy()
+    o.parent = None
+    o.matrix_parent_inverse = mathutils.Matrix.Identity(4)
+    o.data.transform(mw, shape_keys=True)
+    if mw.determinant() < 0:
+        o.data.flip_normals()
+    o.matrix_world = mathutils.Matrix.Identity(4)
+
+
 def to_r15():
     """مدلِ فعلی را به اسکلتِ سازگار با R15 تبدیل می‌کند: وزن‌ها در ۱۵ گروه ادغام، آرماتورِ ۱۵استخوانی با جای مفصل‌های خودِ مدل.
 
@@ -804,11 +820,20 @@ def to_r15():
         """جای نقشِ role (یا fallback)."""
         return pos[role] if role in pos else pos[fallback]
 
+    def hand(sname):
+        """جای مچ؛ اگر دست در نگاشت نیست (astronaut)، اولین استخوانِ زیرِ ساعد یا نوکِ آن، تا استخوانِ ساعد بی‌طول نماند."""
+        if sname + "Hand" in pos:
+            return pos[sname + "Hand"]
+        j = roles[sname + "LowerArm"]
+        cand = [rig.pos[i] for i, p in enumerate(rig.parent) if p == j] + ([rig.pos[j] + rig.ends[j]] if j in rig.ends else [])
+        far = max(cand, key=lambda p: float(np.linalg.norm(p - rig.pos[j])), default=rig.pos[j])
+        return far if np.linalg.norm(far - rig.pos[j]) > 1e-3 else rig.pos[j] + (rig.pos[j] - pos[sname + "UpperArm"]) * 0.8
+
     heads = {"LowerTorso": at("hips"), "UpperTorso": at("spine", "hips"), "Head": at("neck", "head")}
     for side, sname in (("Left", "left"), ("Right", "right")):
         heads[side + "UpperArm"] = at(sname + "UpperArm")
         heads[side + "LowerArm"] = at(sname + "LowerArm")
-        heads[side + "Hand"] = at(sname + "Hand", sname + "LowerArm")
+        heads[side + "Hand"] = hand(sname)
         heads[side + "UpperLeg"] = at(sname + "UpperLeg")
         heads[side + "LowerLeg"] = at(sname + "LowerLeg")
         heads[side + "Foot"] = at(sname + "Foot")
@@ -825,7 +850,9 @@ def to_r15():
         tails[side + "LowerLeg"] = heads[side + "Foot"]
         tails[side + "Foot"] = np.array(toes[side])
     # وزن‌ها: ادغام گروه‌ها
+    bpy.context.view_layer.update()
     for o in meshes():
+        rigid = old_target.get(o.parent_bone) if o.parent is old and o.parent_type == "BONE" else None      # قطعهٔ صلبِ آویزان به یک استخوان (کلاه، ابزار)
         vg_name = {vg.index: vg.name for vg in o.vertex_groups}
         acc = [dict() for _ in o.data.vertices]
         for v in o.data.vertices:
@@ -839,13 +866,14 @@ def to_r15():
         for vi, d in enumerate(acc):
             tot = sum(d.values())
             if tot <= 1e-6:
+                groups[rigid or "LowerTorso"].add([vi], 1.0, "REPLACE")          # رأسِ بی‌وزن از اسکلت جا می‌ماند
                 continue
             for nme, w in sorted(d.items(), key=lambda kv: -kv[1])[:4]:
                 groups[nme].add([vi], w / tot, "REPLACE")
         for m in list(o.modifiers):
             if m.type == "ARMATURE":
                 o.modifiers.remove(m)
-        o.parent = None
+        bake_world(o)
     # آرماتورِ تازه
     bpy.ops.object.select_all(action="DESELECT")
     ad = bpy.data.armatures.new("R15")
@@ -884,8 +912,8 @@ def to_r15():
 def scale_scene_to_studs(arm, height_studs):
     """مقیاسِ کلِ صحنه تا قدِ آرماتور = height_studs (۱ واحدِ Blender = ۱ استاد). مش‌ها از والد جدا، مقیاس اعمال و دوباره وصل می‌شوند."""
     ms = meshes()
-    lo, hi = world_bounds(ms)
-    k = height_studs / max(hi.z - lo.z, 1e-6)
+    z = world_vertices(ms)[:, 2]          # از خودِ رأس‌ها؛ bound_box پس از تغییرِ دادهٔ مش تا به‌روزرسانی کهنه است
+    k = height_studs / max(float(z.max() - z.min()), 1e-6)
     bpy.ops.object.select_all(action="DESELECT")
     for o in ms:
         o.parent = None
@@ -936,10 +964,208 @@ def glb_file_stats(path):
         return {"file_error": str(e)[:160]}
 
 
+def deformed_vertices():
+    """رأس‌های جهانیِ همهٔ مش‌ها پس از اعمالِ پوست (skinning) در وضعیتِ فعلیِ صحنه، به ترتیبِ ثابتِ نامِ شیء. خروجی: آرایهٔ (N، ۳)."""
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    chunks = []
+    for o in sorted(meshes(), key=lambda x: x.name):
+        eo = o.evaluated_get(dg)
+        me = eo.to_mesh()
+        co = np.empty(len(me.vertices) * 3, dtype=np.float64)
+        me.vertices.foreach_get("co", co)
+        M = np.array(eo.matrix_world, dtype=np.float64)
+        chunks.append(co.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3])
+        eo.to_mesh_clear()
+    return np.concatenate(chunks) if chunks else np.zeros((0, 3))
+
+
+def rest_vertices():
+    """رأس‌های پوست‌دار با آرماتورها در ژستِ استراحت. خروجی: آرایهٔ (N، ۳)."""
+    saved = [(a, a.data.pose_position) for a in armatures()]
+    for a, _pp in saved:
+        a.data.pose_position = "REST"
+    v = deformed_vertices()
+    for a, pp in saved:
+        a.data.pose_position = pp
+    bpy.context.view_layer.update()
+    return v
+
+
+def use_action(arm, act):
+    """act را تنها حرکتِ فعالِ arm می‌کند (مسیرهای NLA پاک؛ در Blender ≥ ۴٫۴ شیارِ مناسبِ اکشن هم انتخاب می‌شود)."""
+    ad = arm.animation_data_create()
+    for tr in list(ad.nla_tracks):
+        ad.nla_tracks.remove(tr)
+    ad.action = act
+    if act is not None and getattr(ad, "action_slot", True) is None and len(ad.action_suitable_slots):
+        ad.action_slot = ad.action_suitable_slots[0]
+
+
+#: جای فریم‌های نمونه در طولِ هر حرکت، و حداکثر حرکتی که هندسه‌اش سنجیده می‌شود (زمانِ کار)
+CHECK_AT = (0.0, 0.35, 0.7, 1.0)
+CHECK_CLIPS = 4
+
+
+def sample_poses(arm, act):
+    """رأس‌های پوست‌دار در فریم‌های CHECK_AT ِ یک Action. خروجی: فهرستِ آرایه‌ها. اثرِ جانبی: حرکتِ فعال را برمی‌دارد."""
+    use_action(arm, act)
+    f0, f1 = act.frame_range
+    out = []
+    for t in CHECK_AT:
+        bpy.context.scene.frame_set(int(round(f0)) + int(round(t * (f1 - f0))))
+        out.append(deformed_vertices())
+    use_action(arm, None)
+    return out
+
+
+def reset_pose(arm):
+    """ژستِ مانده از آخرین فریمِ آزموده را پاک می‌کند (ژستِ استراحت، فریمِ ۱).
+
+    اگر نماند، قطعه‌های صلبِ آویزان به استخوان (کلاه، ابزارِ دست) در GLB نسبت به ژستِ مانده نوشته می‌شوند و جابه‌جا می‌افتند."""
+    for pb in arm.pose.bones:
+        pb.rotation_quaternion = (1.0, 0.0, 0.0, 0.0)
+        pb.location = (0.0, 0.0, 0.0)
+        pb.scale = (1.0, 1.0, 1.0)
+    bpy.context.scene.frame_set(1)
+    bpy.context.view_layer.update()
+
+
+def geometry_snapshot(arm, acts):
+    """هندسهٔ صحنه برای مقایسه: {"rest"، "clips": [ژست‌های نمونه‌ی هر حرکت]، "frames": طولِ هر حرکت}."""
+    acts = acts[:CHECK_CLIPS]
+    snap = {"rest": rest_vertices(), "clips": [sample_poses(arm, a) for a in acts], "frames": [float(a.frame_range[1] - a.frame_range[0]) for a in acts]}
+    reset_pose(arm)
+    return snap
+
+
+def scaled_snapshot(snap, k):
+    """همان snapshot با ضریبِ مقیاسِ یکنواختِ k دورِ مبدأ (متر ⇒ استاد)."""
+    return {"rest": snap["rest"] * k, "clips": [[p * k for p in c] for c in snap["clips"]], "frames": snap["frames"], "skip": snap.get("skip")}
+
+
+def source_snapshot(model_path, pl, opts, clips, fps):
+    """مرجعِ مستقل: مدلِ منبع را از نو باز می‌کند، حرکت‌ها را روی اسکلتِ خودش می‌نشاند و هندسه‌اش را برمی‌گرداند (بی هیچ گامِ خروجی‌گیری).
+
+    خروجی: geometry_snapshot. اثرِ جانبی: صحنهٔ فعلی پاک می‌شود."""
+    load_source(model_path, pl, opts)
+    arm = max(armatures(), key=lambda a: len(a.data.bones))
+    rig, _ = rig_from_armature(arm)
+    roles = roles_for(rig, pl.get("bone_map"))
+    acts = [apply_clip(arm, rig, roles, rot, root, name, fps) for name, rot, root, _loop in clips[:CHECK_CLIPS]]
+    snap = geometry_snapshot(arm, acts)
+    snap["skip"] = orphan_vertices(rig, roles)
+    if len(snap["skip"]) != len(snap["rest"]):
+        snap["skip"] = None
+    return snap
+
+
+def orphan_vertices(rig, roles):
+    """رأس‌هایی که به استخوانِ «بالادستِ لگن» (مثلِ Body در مدل‌های Quaternius) وزن دارند.
+
+    این استخوان‌ها در نگاشتِ NM-H22 نیستند و با حرکتِ ریشه جابه‌جا نمی‌شوند، ولی در R15 به LowerTorso می‌پیوندند و همراهِ بدن می‌روند؛ پس در
+    مقایسهٔ R15 با منبع فقط ژستِ استراحتشان سنجیده می‌شود. خروجی: آرایهٔ بولی به ترتیبِ deformed_vertices."""
+    mapped = set(roles.values())
+    names = {n for i, n in enumerate(rig.names) if i not in mapped and R._nearest_mapped_ancestor(rig, i, mapped) is None}
+    out = []
+    for o in sorted(meshes(), key=lambda x: x.name):
+        idx = {g.index for g in o.vertex_groups if g.name in names}
+        out += [any(g.group in idx and g.weight > 0.01 for g in v.groups) for v in o.data.vertices]
+    return np.array(out, dtype=bool)
+
+
+def match_action(name, acts):
+    """اکشن‌های خواندهٔ فایل که می‌توانند حرکتِ name باشند (FBX نام را با پیشوندِ آرماتور می‌آورد و می‌بُرد). خروجی: فهرست (بی‌تطبیق ⇒ همه)."""
+    exact = [a for a in acts if a.name == name or a.name.split("|")[-1] == name]
+    part = [a for a in acts if len(a.name.split("|")[-1]) >= 3 and name.startswith(a.name.split("|")[-1].strip())]
+    return exact or part or list(acts)
+
+
+def check_geometry(expect):
+    """هندسهٔ صحنهٔ بازخوانده را با مرجع‌های expect["refs"] می‌سنجد.
+
+    ورودی: expect = {"refs": [(نام، snapshot، حدِ خطا)]، "names": نامِ اکشن‌ها هنگامِ خروجی}. خروجی: dict(ok، reasons، <نامِ مرجع>: سنجه‌ها)."""
+    arm = max(armatures(), key=lambda a: len(a.data.bones))
+    acts = list(bpy.data.actions)
+    for a in armatures():
+        a.data.pose_position = "POSE"
+    rest = rest_vertices()
+    first = expect["refs"][0][1]
+    picked, lengths = [], []
+    for i, name in enumerate(expect["names"][:len(first["clips"])]):
+        best = None
+        for act in match_action(name, acts):
+            length = float(act.frame_range[1] - act.frame_range[0])
+            if abs(length - first["frames"][i]) > 1.5:           # حرکتِ کوتاه/بلندشده همان حرکت نیست
+                continue
+            poses = sample_poses(arm, act)
+            g = geomcheck.compare({"rest": first["rest"], "poses": first["clips"][i], "skip": None}, {"rest": rest, "poses": poses}, expect["refs"][0][2], samples=200)
+            key = (g.get("pose_p95_pct", 1e9), g.get("pose_max_pct", 1e9))
+            if best is None or key < best[0]:
+                best = (key, poses, length)
+        if best:
+            picked.append((i, best[1]))
+            lengths.append(best[2])
+    out = {"ok": True, "reasons": [], "motions_checked": len(picked), "frames": lengths}
+    for label, snap, tol in expect["refs"]:
+        ref = [p for i, _g in picked for p in snap["clips"][i]]
+        g = geomcheck.compare({"rest": snap["rest"], "poses": ref, "skip": snap.get("skip") if tol else None}, {"rest": rest, "poses": [p for _i, ps in picked for p in ps]}, tol)
+        if len(picked) < len(first["clips"]):
+            g["ok"] = False
+            g["reasons"].append("missing_motion")
+        out[label] = g
+        out["ok"] = out["ok"] and g["ok"]
+        out["reasons"] += [x for x in g["reasons"] if x not in out["reasons"]]
+    return out
+
+
+def place_bone_props(path):
+    """قطعه‌های صلبِ آویزان به استخوان را پس از بازخوانیِ GLB سرِ جایی می‌گذارد که خودِ فایل می‌گوید.
+
+    واردکنندهٔ glTF ِ Blender طولِ استخوان‌های خیلی کوتاه (۰٫۰۰۰۱) را عوض می‌کند و قطعهٔ آویزان را جابه‌جا نشان می‌دهد، با این‌که تبدیلِ گره‌ها در فایل
+    درست است؛ بی این گام فایلِ سالم رد می‌شد. اگر خودِ فایل غلط باشد این‌جا هم غلط می‌ماند و مقایسه آن را می‌گیرد. اثرِ جانبی: matrix_world ِ قطعه‌ها."""
+    props = [o for o in meshes() if o.parent_type == "BONE"]
+    if not props:
+        return
+    with open(path, "rb") as fh:
+        nodes = GLTF.load_bytes(fh.read()).js.get("nodes", [])
+    parent = {c: i for i, n in enumerate(nodes) for c in n.get("children", [])}
+
+    def local(n):
+        """ماتریسِ محلیِ یک گرهِ glTF."""
+        if "matrix" in n:
+            m = n["matrix"]
+            return mathutils.Matrix([m[r::4] for r in range(4)])
+        x, y, z, w = n.get("rotation", (0, 0, 0, 1))
+        return mathutils.Matrix.LocRotScale(mathutils.Vector(n.get("translation", (0, 0, 0))), mathutils.Quaternion((w, x, y, z)), mathutils.Vector(n.get("scale", (1, 1, 1))))
+
+    up = mathutils.Matrix.Rotation(math.radians(90), 4, "X")           # محورهای glTF (Y بالا) ⇒ Blender (Z بالا)
+    saved = [(a, a.data.pose_position) for a in armatures()]
+    for a, _pp in saved:
+        a.data.pose_position = "REST"                                   # خروجی در ژستِ استراحت نوشته شده (reset_pose)
+    bpy.context.view_layer.update()
+    for o in props:
+        i = next((k for k, n in enumerate(nodes) if "mesh" in n and n.get("name") == o.name), None)
+        if i is None:
+            continue
+        M = local(nodes[i])
+        while i in parent:
+            i = parent[i]
+            M = local(nodes[i]) @ M
+        o.matrix_world = up @ M @ up.inverted()
+        bpy.context.view_layer.update()
+    for a, pp in saved:
+        a.data.pose_position = pp
+    bpy.context.view_layer.update()
+
+
 def validate_reimport(path, fmt, expect):
-    """خروجی را در یک Blender تازه دوباره می‌خواند و بررسی می‌کند. خروجی: dict(format، ok، detail)."""
+    """خروجی را در یک Blender تازه دوباره می‌خواند و بررسی می‌کند: اسکلت، حرکت‌ها، مثلث‌ها و جای رأس‌های پوست‌دار در برابرِ مدلِ منبع.
+
+    ورودی: expect = {clips، bone_names، refs، names، fps}؛ refs برای check_geometry (بی آن هندسه سنجیده نمی‌شود). خروجی: dict(format، ok، detail)."""
     try:
         reset_scene()
+        bpy.context.scene.render.fps = int(expect.get("fps") or 30)      # glTF زمان را به ثانیه نگه می‌دارد؛ فریم‌ها با همین نرخ برمی‌گردند
         if fmt == "blend":
             bpy.ops.wm.open_mainfile(filepath=path, load_ui=False, use_scripts=False)
         elif fmt in ("glb", "gltf"):
@@ -964,8 +1190,14 @@ def validate_reimport(path, fmt, expect):
             ok = ok and not miss
         if ams:
             det["height"] = rest_height()
+        if ams and expect.get("refs"):
+            if fmt in ("glb", "gltf"):
+                place_bone_props(path)
+            det["geometry"] = check_geometry(expect)
+            ok = ok and det["geometry"]["ok"]
         return {"format": fmt, "ok": ok, "detail": det}
     except Exception as e:  # noqa: BLE001
+        log("reimport failed:", traceback.format_exc()[-800:])
         return {"format": fmt, "ok": False, "detail": {"error": str(e)[:200]}}
 
 
@@ -983,6 +1215,34 @@ def export_fbx(path, roblox_mode=False):
         bpy.ops.export_scene.fbx(**kw)
 
 
+def load_source(model_path, pl, opts, builder=True):
+    """مدلِ منبع را در صحنهٔ خالی باز و برای نشاندنِ حرکت آماده می‌کند (پاک‌کردنِ انیمیشن، پارامترهای سازنده، واحدِ متر). اثرِ جانبی: صحنه نو می‌شود."""
+    reset_scene()
+    bpy.ops.import_scene.gltf(filepath=model_path)
+    strip_import_helpers()
+    clear_animations()
+    if builder and opts.get("apply_builder", True) and pl.get("build_params"):
+        apply_builder(pl["build_params"])
+    normalize_units()
+
+
+def drop_broken(reps, out):
+    """فایل‌هایی را که بازخوانی نشدند یا هندسه‌شان با منبع نمی‌خواند از خروجی برمی‌دارد تا فایلِ خراب به دستِ کاربر نرسد.
+
+    ورودی: reps (گزارشِ op_export با checks ِ نهایی)، پوشهٔ خروجی. اثرِ جانبی: حذفِ فایل، reps["failed"]، هشدارِ فارسی؛ checks دست نمی‌خورد."""
+    reps["failed"] = []
+    for c in reps["checks"]:
+        geo = c["detail"].get("geometry")
+        if not (c["detail"].get("error") or (geo and not geo["ok"])):
+            continue
+        reps["failed"].append(c["file"])
+        reps["warnings"].append(geomcheck.fail_text(c["file"], geo or {}))
+        reps["formats"] = {k: v for k, v in reps["formats"].items() if v != c["file"]}
+        p = os.path.join(out, c["file"])
+        if os.path.isfile(p):
+            os.remove(p)
+
+
 def op_export(job):
     """مدل + کلیپ‌ها ⇒ فایل‌های خروجی + report.json (با بازخوانی)."""
     pl = job["payload"]
@@ -998,15 +1258,9 @@ def op_export(job):
         raise RuntimeError("هیچ حرکتی برای خروجی داده نشد.")
     base = re.sub(r"[^A-Za-z0-9_\-]+", "_", pl.get("model", "model"))[:40]
     reps = {"formats": {}, "checks": [], "warnings": [], "clips": [c[0] for c in clips]}
+    src = source_snapshot(model_path, pl, opts, clips, fps)
     for fmt in fmts:
-        reset_scene()
-        bpy.ops.import_scene.gltf(filepath=model_path)
-        strip_import_helpers()
-        clear_animations()
-        if fmt != "roblox":
-            if opts.get("apply_builder", True) and pl.get("build_params"):
-                apply_builder(pl["build_params"])
-            normalize_units()
+        load_source(model_path, pl, opts, builder=(fmt != "roblox"))       # قدِ رُبلاکس با height_studs تعیین می‌شود
         ams = armatures()
         if not ams:
             raise RuntimeError("مدل اسکلت ندارد.")
@@ -1042,7 +1296,15 @@ def op_export(job):
                 reps["warnings"].append("خطای ژستِ بازهدف‌گیری در «%s» برابر %.1f درجه است." % (fmt, pe["max_deg"]))
         except Exception as e:  # noqa: BLE001
             reps.setdefault("pose_check", {})[fmt] = {"error": str(e)[:160]}
+        reset_pose(arm)
         reps.setdefault("stray_removed", {})[fmt] = strip_stray_objects()
+        if fmt == "roblox":
+            # دو مرجع: خودِ صحنهٔ R15 پیش از نوشتن (خطای نوشتن/خواندن ≈ ۰) و مدلِ منبعِ هم‌قد (خطای تبدیل به R15)
+            z = src["rest"][:, 2]
+            refs = [("scene", geometry_snapshot(arm, acts), None),
+                    ("source", scaled_snapshot(src, studs / max(float(z.max() - z.min()), 1e-9)), geomcheck.TOL_R15_SOURCE)]
+        else:
+            refs = [("source", src, None)]
         bpy.context.scene.frame_start = 1
         bpy.context.scene.frame_end = int(max(a.frame_range[1] for a in acts))
         targets = ["blend", "glb", "fbx"] if fmt == "roblox" else [fmt]
@@ -1062,13 +1324,14 @@ def op_export(job):
                 p = os.path.join(out, base + ("_roblox" if fmt == "roblox" else "") + ".fbx")
                 export_fbx(p, roblox_mode=(fmt == "roblox"))
             reps["formats"][t if fmt != "roblox" else "roblox_" + t] = os.path.basename(p)
-            reps["checks"].append(("pending", p, t, {"clips": len(clips), "bone_names": bone_names}))
+            reps["checks"].append(("pending", p, t, {"clips": len(clips), "bone_names": bone_names, "refs": refs, "names": [a.name for a in acts], "fps": fps}))
     reps["warnings"] += [w for w in NOTES if w not in reps["warnings"]]
     final = []
     for _, p, t, exp in reps["checks"]:
         final.append(dict(validate_reimport(p, t, exp), file=os.path.basename(p)))
     reps["checks"] = final
     reps["ok"] = all(c["ok"] for c in final)
+    drop_broken(reps, out)
     return reps
 
 

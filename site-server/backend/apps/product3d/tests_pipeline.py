@@ -5,7 +5,7 @@
 (موتورِ «synthetic» مشِ بطری می‌دهد). آزمون‌های Blender وقتی Blender نیست رد می‌شوند (skip) و پیامش می‌گوید چرا.
 """
 # ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
-# کلاس‌های آزمون: MeshMathTests، PrepTests، QcTests، HunyuanPatchTests، BlenderStageTests، EndToEndTests
+# کلاس‌های آزمون: MeshMathTests، PrepTests، SourceCheckTests، SolidMeshTests، QcTests، HunyuanPatchTests، BlenderStageTests، EndToEndTests
 # وابسته به: processing/product3d (p3d_mesh، p3d_prep، p3d_qc، p3d_synth، p3d_blender، p3d_pipeline)
 import json
 import os
@@ -28,6 +28,7 @@ if str(P3D) not in sys.path:
 import p3d_mesh as M  # noqa: E402
 import p3d_prep  # noqa: E402
 import p3d_qc  # noqa: E402
+import p3d_source  # noqa: E402
 import p3d_synth  # noqa: E402
 
 
@@ -183,6 +184,154 @@ class PrepTests(SimpleTestCase):
         Image.fromarray(arr).save(os.path.join(self.dir, "t.png"))
         rows = p3d_prep.prepare([os.path.join(self.dir, "t.png")], os.path.join(self.dir, "out"), model_file=None, log=lambda m: None)
         self.assertIn("truncated", rows[0]["problems"])
+
+
+class SourceCheckTests(SimpleTestCase):
+    """پیش‌بررسیِ عکسِ منبع: نمونه‌های خوب باید رد شوند از سد، نمونه‌های بد با کدِ درست رد/هشدار بگیرند."""
+
+    def draw(self, fn, size=(900, 700), mode="RGB", bg="white", jpeg=False):
+        """تصویری می‌سازد و با fn(draw) رویش می‌کشد. خروجی: Image."""
+        import io
+
+        from PIL import Image, ImageDraw
+        im = Image.new(mode, size, bg)
+        fn(ImageDraw.Draw(im))
+        if jpeg:
+            b = io.BytesIO()
+            im.save(b, "JPEG", quality=80)
+            im = Image.open(b)
+        return im
+
+    @staticmethod
+    def valve(width):
+        """کشندهٔ خط‌نگاریِ شیر (بدنه، گوی، دسته) با ضخامتِ خطِ width."""
+        def fn(d):
+            """خط‌ها را می‌کشد."""
+            d.rectangle([150, 250, 750, 550], outline="black", width=width)
+            d.ellipse([330, 280, 570, 520], outline="black", width=width)
+            d.line([450, 80, 450, 250], fill="black", width=width)
+            d.line([450, 80, 850, 60], fill="black", width=width)
+        return fn
+
+    def shaded(self, lo, hi):
+        """استوانهٔ سایه‌خوردهٔ خاکستری روی سفید (روشنیِ lo در لبه تا hi در وسط). خروجی: Image."""
+        from PIL import Image
+        yy, xx = np.mgrid[0:700, 0:700]
+        a = np.full((700, 700, 3), 255.0)
+        u = np.abs(xx - 350) / 170.0
+        m = (u < 1) & (yy > 100) & (yy < 600)
+        a[m] = (hi - (hi - lo) * np.clip(u, 0, 1) ** 3)[m][:, None]
+        return Image.fromarray(a.astype(np.uint8))
+
+    def test_line_drawings_are_refused(self):
+        """خطِ نازک و ضخیم، JPEG و PNG ِ شفاف: همه «خط‌نگاری» با متنِ فارسی."""
+        for im in (self.draw(self.valve(2)), self.draw(self.valve(6), jpeg=True), self.draw(self.valve(4), mode="RGBA", bg=(0, 0, 0, 0))):
+            r = p3d_source.check(im)
+            self.assertEqual((r["level"], r["code"]), ("refuse", "line_drawing"), r)
+            self.assertIn("خط‌نگاری", r["text"])
+
+    def test_solid_products_pass(self):
+        """محصولِ تیره، روشنِ سایه‌خورده، رنگیِ شفاف و عکس با زمینهٔ شلوغ رد نمی‌شوند."""
+        from PIL import Image
+        noisy = Image.fromarray(np.random.RandomState(1).randint(0, 255, (400, 500, 3), dtype=np.uint8))
+        yellow = self.draw(lambda d: d.ellipse([200, 100, 700, 600], fill=(230, 200, 20, 255)), mode="RGBA", bg=(0, 0, 0, 0))
+        for im in (self.shaded(20, 110), self.shaded(180, 248), yellow, noisy):
+            self.assertEqual(p3d_source.check(im)["level"], "ok", p3d_source.check(im))
+
+    def test_white_on_white_only_warns(self):
+        """محصولِ سفید روی سفید رد نمی‌شود؛ فقط هشدارِ کم‌تضادی."""
+        r = p3d_source.check(self.shaded(238, 252))
+        self.assertEqual((r["level"], r["code"]), ("warn", "low_contrast"), r)
+
+    def test_wire_blank_and_tiny(self):
+        """سیمِ رنگی هشدار؛ تصویرِ یکدست و سوژهٔ چندپیکسلی رد."""
+        wire = self.draw(lambda d: [d.arc([150 + i, 80, 700 - i, 620], i, i + 300, fill=(200, 150, 40), width=4) for i in range(0, 200, 25)])
+        self.assertEqual(p3d_source.check(wire)["code"], "no_solid_object")
+        self.assertEqual(p3d_source.check(self.draw(lambda d: None))["code"], "empty")
+        self.assertEqual(p3d_source.check(self.draw(lambda d: d.rectangle([300, 300, 360, 370], fill="black")))["code"], "too_small")
+
+    def test_prepare_prefers_the_usable_photo(self):
+        """بینِ خط‌نگاری و عکسِ واقعی، عکسِ واقعی اصلی می‌شود؛ تنها خط‌نگاری ⇒ لوله پیش از موتور با متنِ فارسی می‌ایستد."""
+        import p3d_pipeline
+        d = tempfile.mkdtemp(prefix="nmp3d-src-")
+        self.addCleanup(shutil.rmtree, d, True)
+        a, b = os.path.join(d, "a.png"), os.path.join(d, "b.png")
+        self.draw(self.valve(3)).save(a)
+        self.shaded(20, 110).save(b)
+        rows = p3d_prep.prepare([a, b], os.path.join(d, "cut"), log=lambda m: None)
+        self.assertEqual([p3d_prep.refused(r) for r in rows], [True, False])
+        self.assertEqual(p3d_prep.primary_index(rows), 1)
+        with self.assertRaises(p3d_pipeline.StepError) as cm:
+            p3d_pipeline.run({"data": d, "blender": "", "work": os.path.join(d, "w"), "out": os.path.join(d, "o"), "photos": [a]}, log=lambda m: None)
+        self.assertEqual(cm.exception.code, "bad_source")
+        self.assertIn("خط‌نگاری", cm.exception.message)
+
+
+class SolidMeshTests(SimpleTestCase):
+    """پس‌بررسیِ مش: جسمِ توپُر، صفحهٔ تخت، توریِ سیمی، تکهٔ جداافتاده."""
+
+    def save(self, parts):
+        """جعبه‌ها [(مرکز، اندازه)] را یک مش می‌کند و npz می‌نویسد. خروجی: مسیر."""
+        faces = np.array([[0, 2, 1], [1, 2, 3], [4, 5, 6], [5, 7, 6], [0, 1, 4], [1, 5, 4], [2, 6, 3], [3, 6, 7], [0, 4, 2], [2, 4, 6], [1, 3, 5], [3, 7, 5]])
+        v, f = [], []
+        for c, s in parts:
+            f.append(faces + 8 * len(v))
+            v.append(np.array([[x, y, z] for z in (-0.5, 0.5) for y in (-0.5, 0.5) for x in (-0.5, 0.5)]) * s + c)
+        d = tempfile.mkdtemp(prefix="nmp3d-solid-")
+        self.addCleanup(shutil.rmtree, d, True)
+        p = os.path.join(d, "qc_mesh.npz")
+        np.savez(p, verts=np.concatenate(v), faces=np.concatenate(f))
+        return p
+
+    def lattice(self):
+        """توریِ تخت از میله‌های نازک (شکلِ خرابِ واقعی از خط‌نگاری). خروجی: مسیر."""
+        t = 0.02
+        return self.save([((x, 0, 0), (t, t, 1.0)) for x in np.linspace(-0.6, 0.6, 7)] + [((0, 0, z), (1.24, t, t)) for z in np.linspace(-0.5, 0.5, 5)])
+
+    def qc(self, path, dev=None, iou=0.93):
+        """build_qc با مشِ path و اندازه‌های واردشده. خروجی: dict."""
+        b = json.loads(json.dumps(QcTests.BUILD))
+        if dev:
+            b["scale"]["deviation"] = dev
+        return p3d_qc.build_qc(b, {"primary_iou": iou, "others": []}, QcTests.PREP, 0, "triposr", [], True, solid=p3d_qc.mesh_checks(path))
+
+    def test_solid_box_is_untouched(self):
+        """جسمِ توپُر (و پوستهٔ درونی‌اش) هیچ سقفی نمی‌خورد؛ حجم درست است."""
+        m = p3d_qc.mesh_checks(self.save([((0, 0, 0), (1, 0.6, 1)), ((0, 0, 0), (0.8, 0.4, 0.8))]))
+        self.assertEqual((m["parts"], m["detached"], m["flat"]), (2, 0.0, 0.6))
+        self.assertAlmostEqual(p3d_qc.mesh_checks(self.save([((3, 2, 1), (1, 0.6, 1))]))["fill"], 1.0, places=3)
+        self.assertEqual(self.qc(self.save([((0, 0, 0), (1, 0.6, 1))]))["verdict"], "excellent")
+
+    def test_flat_wire_lattice_is_failed_in_persian(self):
+        """توریِ تخت با سیلوئت و بافتِ خوب هم «ناموفق» است."""
+        q = self.qc(self.lattice())
+        self.assertEqual(q["verdict"], "failed")
+        self.assertLess(q["score"], 20)
+        self.assertIn("ناموفق", q["verdict_fa"])
+        self.assertEqual(q["issues"][0]["level"], "bad")
+        self.assertIn("retry_alt", [a["action"] for a in q["actions"]])
+
+    def test_detached_part_and_dimensions(self):
+        """دستهٔ شناور ⇒ ضعیف؛ بُعدِ ۸۶٪ متفاوت ⇒ ناموفق؛ ۵۵٪ ⇒ ضعیف؛ ۳۰٪ ⇒ بی‌سقف."""
+        q = self.qc(self.save([((0, 0, 0), (1, 0.6, 1)), ((0.2, 0, 0.8), (0.9, 0.2, 0.1))]))
+        self.assertEqual(q["verdict"], "poor")
+        self.assertIn("detached_part", [i["code"] for i in q["issues"]])
+        box = self.save([((0, 0, 0), (1, 0.6, 1))])
+        for dv, want in ((0.86, "failed"), (0.55, "poor"), (0.30, "excellent")):
+            self.assertEqual(self.qc(box, {"depth": {"wanted_cm": 6.2, "got_cm": 1.0, "deviation": dv}})["verdict"], want, dv)
+
+    def test_really_flat_product_is_allowed(self):
+        """محصولی که خودش تخت است (اندازه‌ها می‌گویند) رد نمی‌شود."""
+        dev = {k: {"wanted_cm": w, "got_cm": w, "deviation": 0.0} for k, w in (("height", 20.0), ("width", 20.0), ("depth", 1.0))}
+        self.assertEqual(self.qc(self.save([((0, 0, 0), (1, 0.05, 1))]), dev)["verdict"], "excellent")
+
+    def test_long_rod_is_not_flat(self):
+        """لوله/میلهٔ بلند (۱ به ۱۶) توپُر است و «تخت» یا «سیم» شمرده نمی‌شود."""
+        self.assertEqual(self.qc(self.save([((0, 0, 0), (16, 1, 1))]))["verdict"], "excellent")
+
+    def test_unrelated_silhouette_is_failed(self):
+        """هم‌پوشانیِ ۳۰٪ ⇒ ناموفق."""
+        self.assertEqual(self.qc(self.save([((0, 0, 0), (1, 0.6, 1))]), iou=0.30)["verdict"], "failed")
 
 
 class QcTests(SimpleTestCase):

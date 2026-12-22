@@ -27,6 +27,7 @@ import logging
 import os
 import re
 import shutil
+import sys
 import tempfile
 import zipfile
 from datetime import timedelta
@@ -450,6 +451,33 @@ def _save_photo(raw: bytes, dest_dir: Path, index: int) -> dict:
     return {"name": name, "w": im.size[0], "h": im.size[1]}
 
 
+def check_sources(dest: Path, saved: list[dict]) -> None:
+    """پیش‌بررسیِ عکس‌ها پیش از صف (همان ماژولِ گره: processing/product3d/p3d_source): خط‌نگاری، تصویرِ خالی یا محصولِ خیلی کوچک.
+
+    ورودی: پوشهٔ عکس‌ها، ردیف‌های _save_photo. اثر: هشدار/ردِ هر عکس در saved[i]["note"] (متنِ فارسی) و saved[i]["level"].
+    خطا: Product3DError(code=bad_source) اگر هیچ عکسِ قابل‌استفاده‌ای نبود. نبودِ خودِ ماژول ساخت را نمی‌بندد (گره دوباره می‌سنجد).
+    """
+    try:
+        folder = str(Path(getattr(settings, "NM_PROCESSING_DIR", "") or Path(settings.BASE_DIR).parent / "processing") / "product3d")
+        if folder not in sys.path:
+            sys.path.append(folder)
+        import p3d_source
+        rows = [p3d_source.check_file(dest / s["name"]) for s in saved]
+    except Exception:  # noqa: BLE001
+        logger.exception("product3d: source pre-check could not run")
+        return
+    for s, r in zip(saved, rows):
+        if r["level"] != "ok":
+            s["note"], s["level"] = r["text"], r["level"]
+    if rows and all(r["level"] == "refuse" for r in rows):
+        raise Product3DError(rows[0]["text"], 400, "bad_source")
+
+
+def _photo_rows(run: Product3D, saved: list[dict]) -> list[dict]:
+    """ردیف‌های run.photos از عکس‌های ذخیره‌شده. ورودی: run، saved. خروجی: [{rel، name، source، w، h، note?، level?}]."""
+    return [{"rel": "%s/%s" % (run.dir_rel, s["name"]), **{k: s[k] for k in ("name", "source", "w", "h", "note", "level") if k in s}} for s in saved]
+
+
 # ------------------------------------------------------------------ ساختن
 
 def _site_budget_mb() -> int:
@@ -559,11 +587,12 @@ def create(store, user, data: dict, uploads=None) -> Product3D:
             info = _save_photo(raw, dest, i)
             info["source"] = source if source != "upload" else "upload"
             saved.append(info)
+        check_sources(dest, saved)
     except Product3DError:
         shutil.rmtree(dest, ignore_errors=True)
         run.delete()
         raise
-    run.photos = [{"rel": "%s/%s" % (run.dir_rel, s["name"]), "name": s["name"], "source": s["source"], "w": s["w"], "h": s["h"]} for s in saved]
+    run.photos = _photo_rows(run, saved)
     run.save(update_fields=["photos", "updated_at"])
     _enqueue(run, [s["name"] for s in saved], [dest / s["name"] for s in saved])
     _prune(store)
@@ -607,6 +636,8 @@ def retry(run: Product3D, user, engine: str | None = None, accept_territory: boo
             info = _save_photo(up.read(), dest, len(saved))
             info["source"] = "upload"
             saved.append(info)
+        if saved:
+            check_sources(dest, saved)
     except Product3DError:
         shutil.rmtree(dest, ignore_errors=True)
         new.delete()
@@ -615,7 +646,7 @@ def retry(run: Product3D, user, engine: str | None = None, accept_territory: boo
         shutil.rmtree(dest, ignore_errors=True)
         new.delete()
         raise Product3DError("عکسِ ساخت‌های قبلی پیدا نشد؛ یک عکسِ تازه بگذارید.")
-    new.photos = [{"rel": "%s/%s" % (new.dir_rel, s["name"]), "name": s["name"], "source": s["source"], "w": s["w"], "h": s["h"]} for s in saved]
+    new.photos = _photo_rows(new, saved)
     new.save(update_fields=["photos", "updated_at"])
     _enqueue(new, [s["name"] for s in saved], [dest / s["name"] for s in saved])
     return new
@@ -667,6 +698,8 @@ def error_fa(raw: str) -> str:
         return "حافظهٔ کارت گرافیک پر شد؛ کیفیت را «پیش‌نویس» بگذارید یا برنامه‌های دیگرِ سرورِ پردازش را ببندید و دوباره بسازید."
     if "[empty]" in low:
         return "مدل از این عکس چیزی نساخت؛ عکسی با پس‌زمینهٔ ساده و محصولِ کامل بگذارید."
+    if "[bad_source]" in low:
+        return t.replace("[bad_source]", "").strip()             # متنِ فارسیِ p3d_source.TEXTS، خودش کامل است
     if "no_subject" in low or "محصولی پیدا نشد" in t:
         return "در عکس محصولی پیدا نشد؛ عکسی بگذارید که محصول وسطِ کادر و کامل دیده شود."
     if "مهلتِ انتظار" in t:
@@ -831,6 +864,11 @@ def ingest(run: Product3D, job) -> None:
     qc = (run.result.get("qc") or {})
     if qc.get("verdict_fa"):
         run.message = ("آماده — " + qc["verdict_fa"])[:300]
+    if qc.get("verdict") == "failed":
+        # مدلِ خراب: گزارش و پیش‌نمایش می‌ماند تا دلیل دیده شود، ولی «آماده» نیست (نه انتشار، نه کتابخانه، نه صحنه)
+        why = " ".join(str(i.get("text") or "") for i in qc.get("issues") or [] if i.get("level") == "bad")
+        run.state, run.message = Product3D.State.FAILED, "ناموفق"
+        run.error = ("مدل ساخته شد ولی خراب است و منتشر نمی‌شود. " + why + " عکسِ بهتری بگذارید یا مدلِ جایگزین را امتحان کنید.").replace("  ", " ")
     run.save()
     shutil.rmtree(SV.job_root(job), ignore_errors=True)
 
@@ -1140,7 +1178,7 @@ def run_dict(run: Product3D, *, detail: bool = True, user=None) -> dict:
     alt = "hunyuan" if run.engine == "triposr" else "triposr"
     alt_ready = engine_ready(alt)
     d.update({
-        "params": run.params, "photos": [{"url": media_url(p["rel"]), "name": p.get("name"), "w": p.get("w"), "h": p.get("h"), "source": p.get("source")} for p in run.photos or []],
+        "params": run.params, "photos": [{"url": media_url(p["rel"]), "name": p.get("name"), "w": p.get("w"), "h": p.get("h"), "source": p.get("source"), "note": p.get("note", "")} for p in run.photos or []],
         "qc": qc, "files": _file_rows(run), "glb_url": media_url(((run.files or {}).get("web.glb") or {}).get("rel")),
         "usdz_url": media_url(((run.files or {}).get("web.usdz") or {}).get("rel")),
         "turntable_url": media_url(((run.files or {}).get("turntable.mp4") or {}).get("rel")),

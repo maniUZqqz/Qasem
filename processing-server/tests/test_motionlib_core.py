@@ -13,7 +13,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
-from motionlib_core import author, bvh, clean, fixtures, gltf, natural, packfmt, pipeline, pose2d, retarget, roblox  # noqa: E402
+from motionlib_core import author, bvh, clean, fixtures, geomcheck, gltf, natural, packfmt, pipeline, pose2d, retarget, roblox  # noqa: E402
 from motionlib_core import quat as Q  # noqa: E402
 from motionlib_core import skeleton as S  # noqa: E402
 
@@ -419,6 +419,46 @@ class NaturalTests(unittest.TestCase):
             self.assertTrue((v >= 0).all() and (v <= 1.0001).all())
         self.assertGreater(m["aa"].max(), 0.7)
         self.assertLess(np.abs(np.diff(m["aa"])).max(), 0.6)
+
+
+class GeomCheckTests(unittest.TestCase):
+    """مقایسهٔ هندسیِ خروجی با منبع: ترتیبِ متفاوتِ رأس قبول؛ چرخش، مقیاس، پوستِ خراب و حرکتِ گم‌شده رد."""
+
+    def setUp(self):
+        """ابرِ نقطهٔ «شخصیت» (قد ۱٫۸) و دو ژست که نیمهٔ بالا در آن‌ها جابه‌جا شده."""
+        rng = np.random.RandomState(3)
+        self.rest = rng.uniform([-0.8, -0.2, 0.0], [0.8, 0.2, 1.8], (900, 3))
+        self.rest[0], self.rest[1] = (0, 0, 0), (0, 0, 1.8)
+        top = (self.rest[:, 2] > 0.9)[:, None]
+        self.poses = [self.rest + top * np.array([0.1, 0.3, 0.05]), self.rest + top * np.array([-0.2, 0.0, 0.1])]
+        self.ref = {"rest": self.rest, "poses": self.poses}
+
+    def test_same_shape_with_split_and_shuffled_vertices_passes(self):
+        """glTF رأس‌ها را دو تا و جابه‌جا می‌کند؛ باید بی‌خطا بخواند."""
+        ix = np.random.RandomState(1).permutation(np.r_[np.arange(900), np.arange(300)])
+        g = geomcheck.compare(self.ref, {"rest": self.rest[ix], "poses": [p[ix] for p in self.poses]})
+        self.assertTrue(g["ok"], g)
+        self.assertLess(g["pose_max_pct"], 0.01)
+
+    def test_lying_scaled_or_exploding_mesh_fails(self):
+        """خرابیِ واقعیِ خروجیِ قدیمیِ رُبلاکس: خوابیده (rest) و انفجارِ پوست هنگامِ حرکت (pose)."""
+        lying = self.rest[:, [0, 2, 1]]
+        self.assertIn("rest", geomcheck.compare(self.ref, {"rest": lying, "poses": self.poses})["reasons"])
+        g = geomcheck.compare(self.ref, {"rest": self.rest, "poses": [p * 100 for p in self.poses]}, geomcheck.TOL_R15_SOURCE)
+        self.assertEqual((g["ok"], g["reasons"]), (False, ["pose"]))
+        self.assertIn("خراب", geomcheck.fail_text("a.fbx", g))
+        self.assertFalse(geomcheck.compare(self.ref, {"rest": self.rest * 1.1, "poses": self.poses})["ok"])
+
+    def test_missing_motion_empty_and_ignored_vertices(self):
+        """حرکتِ کم یا مشِ خالی رد؛ رأس‌های skip فقط در ژستِ استراحت سنجیده می‌شوند."""
+        self.assertIn("missing_motion", geomcheck.compare(self.ref, {"rest": self.rest, "poses": self.poses[:1]})["reasons"])
+        self.assertIn("empty", geomcheck.compare(self.ref, {"rest": np.zeros((0, 3)), "poses": []})["reasons"])
+        bad = [p.copy() for p in self.poses]
+        skip = self.rest[:, 2] < 0.3
+        for p in bad:
+            p[skip] += 5.0
+        self.assertFalse(geomcheck.compare(self.ref, {"rest": self.rest, "poses": bad})["ok"])
+        self.assertTrue(geomcheck.compare(dict(self.ref, skip=skip), {"rest": self.rest, "poses": bad})["ok"])
 
 
 class Pose2dAndRobloxTests(unittest.TestCase):

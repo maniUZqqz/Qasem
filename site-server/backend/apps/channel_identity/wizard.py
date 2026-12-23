@@ -101,21 +101,46 @@ TONE_WORDS = (
     (r"صمیمی|دوستانه|گرم|مهربان", "friendly", "warm_friendly"),
     (r"هیجان|پرهیجان", None, "excited"),
     (r"پرشور|تبلیغاتی|فروش\s*ویژه|حراج", None, "promo_hype"),
-    (r"شاد|پرانرژی|جوان|سرزنده|بانشاط", None, "cheerful_energetic"),
+    (r"شاد|پرانرژی|جوان|سرزنده|بانشاط|نشاط|سرگرم|بامزه|شوخ|طنز", None, "cheerful_energetic"),
     (r"قصه|داستان|روایت", None, "storyteller"),
     (r"همدل|دلسوز|غمگین", None, "empathetic_sad"),
     (r"آرام|مطمئن|اطمینان|ساده|مستقیم|فنی|دقیق|تخصصی|علمی|بی\u200c?سند|بی‌ادعا", None, "calm_assured"),
 )
 
 
+#: حرفِ فارسی/لاتین: واژهٔ لحن باید سرِ واژه بیاید («گرم» در «سرگرم‌کننده» و «رسمی» در «غیررسمی» نه)؛ فقط پیشوندهای «پر» و «با» پذیرفته است
+_NOT_IN_WORD = r"(?<![A-Za-z\u0621-\u06cc])"
+#: لحنی که با نفی آمده: «غیررسمی»، «غیر رسمی»، «نه جدی»، «نه چندان رسمی»، «بدونِ هیجان»
+_NEG_BEFORE = _NOT_IN_WORD + r"(?:غیر|نه|بدونِ?|بی|نا)[\s\u200c]*(?:(?:چندان|خیلی|زیاد|لزوماً?|آن‌?قدر)\s+)?"
+#: نفیِ پس از واژه: «رسمی نیست»، «جدی نباشد»
+_NEG_AFTER = r"[\u200c\u0621-\u06cc]*\s+(?:نیست|نیستیم|نباش|نمی)[\u200c\u0621-\u06cc]*"
+
+
+def _drop_negated(text: str) -> tuple[str, set[str]]:
+    """لحن‌های نفی‌شده را از متن برمی‌دارد ⇒ (متنِ باقی‌مانده، کلیدِ لحن‌های نفی‌شده). ورودی: متنِ آزاد؛ اثرِ جانبی ندارد."""
+    negated: set[str] = set()
+    for pattern, _form, key in TONE_WORDS:
+        rx = re.compile(f"{_NEG_BEFORE}(?:{pattern})[\\u200c\\u0621-\\u06cc]*|{_NOT_IN_WORD}(?:{pattern}){_NEG_AFTER}")
+        text, n = rx.subn(" ", text)
+        if n:
+            negated.add(key)
+    return text, negated
+
+
 def tone_from_text(text: str) -> tuple[str | None, str]:
     """متنِ آزادِ «لحنِ برند» (پروفایل) ⇒ (سطحِ زبان یا None، کلیدِ لحن یا '').
 
     ورودی: متنِ فارسی (مثلاً «ساده، مستقیم و فنی»). خروجی: اولین تطبیق در `TONE_WORDS`؛ بی‌تطبیق ⇒ (None، ''). اثرِ جانبی ندارد.
+    ۱۲/۲۲: واژه باید سرِ واژه باشد و لحنِ نفی‌شده شمرده نمی‌شود؛ «غیررسمی» ⇒ زبانِ خودمانی، «نه جدی/نه رسمی» بی‌هیچ لحنِ دیگر ⇒ دوستانه.
     """
+    raw = str(text or "")
+    rest, negated = _drop_negated(raw)
+    informal = bool(re.search(r"غیر[\s\u200c]*رسمی", raw))
     for pattern, form, key in TONE_WORDS:
-        if re.search(pattern, text or ""):
-            return form, key
+        if re.search(f"{_NOT_IN_WORD}(?:پر|با)?(?:{pattern})", rest):
+            return ("casual" if informal and form != "formal" else form), key
+    if "serious_formal" in negated:
+        return ("casual" if informal else "friendly"), "warm_friendly"
     return None, ""
 
 

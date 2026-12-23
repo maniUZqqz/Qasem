@@ -366,6 +366,8 @@ class Native:
     residual: dict = field(default_factory=dict)
     #: ضریبِ روشنیِ پس‌پردازش (۱۲/۲۰): برای موتوری که روشنیِ خروجی‌اش از اجرایی به اجرای دیگر زیاد جابه‌جا می‌شود (MOSS: ±۲٫۷dB)
     bright_gain: float = 1.0
+    #: ۱۲/۲۲: پیش از لحن، روشنیِ این اجرا به «روشنیِ معمولِ همان جمله» نزدیک شود (`moss_level`)؛ فقط خروجیِ MOSS، و فقط اگر متن معلوم باشد
+    level_bright: bool = False
 
 
 #: ضریبِ روشنیِ پس‌پردازش برای MOSS (۱۲/۲۰، اجرای واقعی روی گرهٔ ۴۲): روشنیِ خروجیِ خامِ MOSS در ۸ اجرا با همان متن و seed
@@ -387,7 +389,7 @@ def semitones_to_hz(semitones: float, gender: str = "male") -> int:
 
 
 def native_for(engine: str, spec: ToneSpec, *, gender: str = "male", base: dict | None = None) -> Native:
-    """پارامترهای بومیِ لحن برای موتورِ `engine` (piper|edge|azure|openai_tts|elevenlabs|moss|gtts|clone).
+    """پارامترهای بومیِ لحن برای موتورِ `engine` (piper|edge|azure|openai_tts|elevenlabs|moss|gtts|clone|clone_moss).
 
     ورودی: spec؛ gender برای تبدیلِ نیم‌پرده به هرتز؛ base گزینه‌های موتور (مثلاً length_scale پایه).
     خروجی: `Native`. موتورِ ناشناخته ⇒ همهٔ کار به پردازشِ بعدی.
@@ -421,7 +423,10 @@ def native_for(engine: str, spec: ToneSpec, *, gender: str = "male", base: dict 
         return Native(params={"temperature": round(0.8 + (ax.variation - 0.5) * 0.5, 2),
                               "top_p": round(0.6 + (ax.variation - 0.5) * 0.3, 2),
                               "gap": round(0.3 * ax.pause, 2)},
-                      done={"variation", "pause"}, bright_gain=MOSS_BRIGHT_GAIN)
+                      done={"variation", "pause"}, bright_gain=MOSS_BRIGHT_GAIN, level_bright=True)
     if engine == "clone":
         return Native(allow_pitch=False)
+    if engine == "clone_moss":
+        # صدای کلون‌شده‌ای که خودِ MOSS می‌خواند (۱۲/۲۲): زیروبمی دست نمی‌خورد، ولی همان ناپایداریِ روشنیِ MOSS را دارد
+        return Native(allow_pitch=False, bright_gain=MOSS_BRIGHT_GAIN, level_bright=True)
     return Native()

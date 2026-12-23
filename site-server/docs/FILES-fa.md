@@ -2687,6 +2687,7 @@
 
 - `tone.py` — «لحن و احساسِ صدا»: هشت لحن روی شش محور، `ToneSpec`، پیشنهاد/انتخاب و نگاشتِ بومیِ هر موتور.
 - `tone_dsp.py` — بخشِ باقی‌ماندهٔ لحن با ffmpeg/numpy (مکث، rubberband با حفظِ فورمنت، شلفِ روشنی، بررسیِ روشنی پس از rubberband (۱۲/۲۱)، loudnorm ≈ −۱۸) و فیلترِ مرجعِ هم‌لحنِ MOSS.
+- `moss_level.py` — ترازِ روشنیِ خروجیِ MOSS پیش از لحن: `expected_tilt(text)` و `level_db(text, raw_tilt)`؛ ثابت‌ها از اجراهای واقعی (docs/voice-tone-fa.md).
 - `tone_measure.py` — سنجشِ عینیِ لحن (F0، سرعت، شیبِ طیفی، بلندی) و `verify`.
 - `tests_tone.py` — آزمون‌های لحن (سیگنالِ ساختگی).
 - `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
@@ -2931,7 +2932,7 @@
 
 ### `backend/tools/`
 
-- `tone_node_plan.py` — طرحِ آزمونِ لحن برای سرورِ پردازش (`plan`) و گزارشِ عینیِ پیش/پس از پردازش (`report`) با همان کدِ تولیدی؛ `--engine moss|piper` (Piper: پیکربندیِ دقیقِ `PiperProvider` برای هر لحن)؛ `--intensities medium,high` چند شدت در یک طرح، `report --plan` و حکمِ جدا برای هر شدت (۱۲/۲۰).
+- `tone_node_plan.py` — (۱۲/۲۲: `summary` چند گزارش را میانه می‌گیرد، `--neutral-takes`، `report --engine clone_moss`) طرحِ آزمونِ لحن برای سرورِ پردازش (`plan`) و گزارشِ عینیِ پیش/پس از پردازش (`report`) با همان کدِ تولیدی؛ `--engine moss|piper` (Piper: پیکربندیِ دقیقِ `PiperProvider` برای هر لحن)؛ `--intensities medium,high` چند شدت در یک طرح، `report --plan` و حکمِ جدا برای هر شدت (۱۲/۲۰).
 - `__init__.py` — نشانگرِ بستهٔ پایتون (معمولاً خالی).
 - `e2e_api_test.py` — End-to-end drive of the REAL HTTP API against the fake model stack.
 - `fake_ai_stack.py` — Stand-ins for Ollama and ComfyUI, used by `python manage.py selftest`.

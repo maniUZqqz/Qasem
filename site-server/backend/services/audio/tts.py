@@ -134,8 +134,8 @@ class BaseTTSProvider:
         """گزینه‌های پایهٔ موتور که نگاشتِ لحن لازم دارد (زیرکلاس‌ها بازنویسی می‌کنند)."""
         return {}
 
-    def _apply_tone(self, path):
-        """پردازشِ باقی‌ماندهٔ لحن را روی فایلِ ساخته‌شده اعمال می‌کند؛ هر مشکلی ⇒ همان فایلِ اصلی.
+    def _apply_tone(self, path, text: str = ""):
+        """پردازشِ باقی‌ماندهٔ لحن را روی فایلِ ساخته‌شده اعمال می‌کند؛ هر مشکلی ⇒ همان فایلِ اصلی. `text`: متنِ خوانده‌شده (ترازِ روشنیِ MOSS).
 
         فایلِ خروجی همیشه wav است (Piper/MOSS هم wav می‌دهند): برای mp3 ورودی، `<نام>.wav` کنارش نوشته و برگردانده می‌شود.
         """
@@ -148,7 +148,8 @@ class BaseTTSProvider:
         final = src if src.suffix.lower() == ".wav" else src.with_suffix(".wav")
         tmp = src.with_name(src.stem + ".tone-tmp.wav")
         try:
-            done = tone_dsp.apply(src, tmp, spec, self._native(), use_pitch=self.tone_engine != "clone")
+            done = tone_dsp.apply(src, tmp, spec, self._native(), use_pitch=not self.tone_engine.startswith("clone"),
+                                  text=text if isinstance(text, str) else "")
             if Path(done) == tmp and tmp.is_file():
                 tmp.replace(final)
                 self.tone_applied = spec.label()
@@ -178,7 +179,7 @@ class BaseTTSProvider:
             if isinstance(text, str):
                 text = strip_controls(text)          # a NUL / control character is never speech and breaks Piper's phonemiser and SSML
             require_speakable(text, getattr(self, "language", "fa"))
-            return self._apply_tone(inner(self, text, out_path, *args, **kw))
+            return self._apply_tone(inner(self, text, out_path, *args, **kw), text)
 
         guarded._speakable_guard = True
         cls.synthesize = guarded
@@ -924,7 +925,8 @@ def get_tts_provider(language: str | None = None, store=None, *, profile=None, t
         from . import voice_clone
 
         cloned = voice_clone.provider_for(store, clone_id)
-        cloned.tone_engine = "clone"                 # هویتِ صدای کلون‌شده: بدونِ جابه‌جاییِ زیروبمی
+        # هویتِ صدای کلون‌شده: بدونِ جابه‌جاییِ زیروبمی؛ کلونی که MOSS می‌خواند ترازِ روشنیِ MOSS را هم می‌گیرد (۱۲/۲۲)
+        cloned.tone_engine = "clone_moss" if getattr(getattr(cloned, "row", None), "engine", "") == "moss-fa" else "clone"
         if language == "fa":
             cloned.set_tone(_choose_tone(store, profile, tone))
         return cloned

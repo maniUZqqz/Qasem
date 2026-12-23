@@ -64,11 +64,18 @@ class IdentityView(APIView):
         return Response(_payload(store, _channel(request)))
 
     def put(self, request, store_id):
-        """ثبتِ نسخهٔ تازه؛ بدونِ تغییر ⇒ `version_created=false`؛ نامعتبر ⇒ ۴۰۰ با فهرستِ خطاها."""
+        """ثبتِ نسخهٔ تازه؛ بدونِ تغییر ⇒ `version_created=false`؛ نامعتبر ⇒ ۴۰۰ با فهرستِ خطاها.
+
+        `data` نبود یا شیءِ JSON نبود (آرایه، رشته، عدد، null) ⇒ ۴۰۰ (`bad_data`) و چیزی ذخیره نمی‌شود؛ پیش‌تر `schema.clean` آن را
+        «هویتِ خالی» می‌خواند و یک نسخهٔ خالی جای هویتِ فعال می‌نشست (۱۲/۲۲، voicech3).
+        """
         store = access.get_store(request.user, store_id, access.SETTINGS)
         channel = _channel(request)
+        data = request.data.get("data")
+        if not isinstance(data, dict):
+            return _err("«data» باید یک شیءِ JSON با بخش‌های هویت باشد؛ چیزی ذخیره نشد.", code="bad_data")
         try:
-            _row, ver, notes = service.save_version(store, request.data.get("data"), user=request.user, note=str(request.data.get("note") or ""),
+            _row, ver, notes = service.save_version(store, data, user=request.user, note=str(request.data.get("note") or ""),
                                                     source=str(request.data.get("source") or "manual"), channel=channel)
         except service.IdentityError as exc:
             return _err(str(exc), code=exc.code, errors=exc.errors)

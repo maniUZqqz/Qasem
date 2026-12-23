@@ -31,7 +31,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from . import loudness
+from . import loudness, moss_level
 from .tone import Native, ToneSpec
 
 logger = logging.getLogger(__name__)
@@ -236,34 +236,49 @@ def _decode(src: Path, work: Path):
     return np.asarray(data, dtype=np.float32), int(sr)
 
 
+def _tilt_file(path: Path) -> float | None:
+    """شیبِ طیفیِ یک فایلِ wav (`spectral_tilt`، مونو شده)."""
+    import soundfile as sf
+
+    y, sr = sf.read(str(path), dtype="float32", always_2d=True)
+    return spectral_tilt(y.mean(axis=1), int(sr))
+
+
 def _bright_check(x, sr: int, mid: Path, work: Path, want: float) -> Path:
     """بررسیِ روشنی پس از rubberband (۱۲/۲۰): اگر تغییرِ شیبِ طیفیِ مرحله با هدفِ لحن نمی‌خواند، یک قفسهٔ اصلاحیِ ۴kHz می‌زند.
 
     ورودی: آرایهٔ ورودیِ مرحله (x، sr)، فایلِ خروجیِ مرحله (`mid`)، پوشهٔ کار و هدف (dB). خروجی: مسیرِ فایلِ نهاییِ مرحله
     (همان `mid` اگر اصلاحی لازم نبود یا شکست خورد). اثرِ جانبی: فقط فایلِ تازه در پوشهٔ کار."""
-    import soundfile as sf
-
     try:
-        y, sr2 = sf.read(str(mid), dtype="float32", always_2d=False)
-        if getattr(y, "ndim", 1) > 1:
-            y = y.mean(axis=1)
-        fix = bright_fix_db(spectral_tilt(x, sr), spectral_tilt(y, int(sr2)), want)
+        before = spectral_tilt(x, sr)
+        fix = bright_fix_db(before, _tilt_file(mid), want)
         if not fix:
             return mid
-        fixed = work / "bright.wav"
-        run = subprocess.run([_ffmpeg(), "-nostdin", "-y", "-v", "error", "-i", str(mid), "-af", f"highshelf=f=4000:g={fix:.2f}",
-                              "-c:a", "pcm_f32le", str(fixed)], capture_output=True, timeout=600)
-        if run.returncode == 0 and fixed.is_file():
-            logger.info("tone brightness check: %+.2f dB shelf after rubberband (want %+.2f)", fix, want)
-            return fixed
+        best = mid
+        # ۱۲/۲۲: قفسهٔ ۴kHz بخشی از بازهٔ بالای ۳kHz را کامل نمی‌گیرد و حدودِ یک‌سوم کم می‌آورد؛ نتیجه سنجیده و یک بار دیگر دقیق می‌شود
+        for step in (0, 1):
+            fixed = work / f"bright{step}.wav"
+            run = subprocess.run([_ffmpeg(), "-nostdin", "-y", "-v", "error", "-i", str(mid), "-af", f"highshelf=f=4000:g={fix:.2f}",
+                                  "-c:a", "pcm_f32le", str(fixed)], capture_output=True, timeout=600)
+            if run.returncode != 0 or not fixed.is_file():
+                break
+            best = fixed
+            rest = bright_fix_db(before, _tilt_file(fixed), want)
+            if not rest:
+                break
+            fix = max(-BRIGHT_FIX_MAX_DB, min(BRIGHT_FIX_MAX_DB, fix + rest))
+        logger.info("tone brightness check: %+.2f dB shelf after rubberband (want %+.2f)", fix, want)
+        return best
     except Exception as exc:  # noqa: BLE001 — the check is an improvement, never a reason to lose the narration
         logger.info("tone brightness check skipped: %s", exc)
     return mid
 
 
-def apply(src, dest, spec: ToneSpec, native: Native | None = None, *, use_pitch: bool = True, target_lufs: float | None = None) -> Path:
+def apply(src, dest, spec: ToneSpec, native: Native | None = None, *, use_pitch: bool = True, target_lufs: float | None = None,
+          text: str = "") -> Path:
     """`src` را با بخشِ باقی‌ماندهٔ لحن می‌سازد و در `dest` (.wav) می‌نویسد؛ نشانِ موفقیت = مسیرِ `dest`.
 
+    `text` (۱۲/۲۲): متنِ خوانده‌شده؛ برای MOSS (`native.level_bright`) روشنیِ این اجرا اول به مقدارِ معمولِ همان جمله نزدیک می‌شود (`moss_level`).
     spec خنثی یا هر شکستی ⇒ `src` برگردانده می‌شود (فایلِ ورودی دست نمی‌خورد). بلندیِ نهایی: −۱۸ LUFS + جابه‌جاییِ لحن.
     """
     src, dest = Path(src), Path(dest)
@@ -286,6 +301,7 @@ def apply(src, dest, spec: ToneSpec, native: Native | None = None, *, use_pitch:
             sf.write(str(staged), np.clip(x, -1.0, 1.0), sr, subtype="FLOAT")
             flt = build_filter(spec, native, use_pitch=use_pitch)
             mid = staged
+            level = moss_level.level_db(text, spectral_tilt(x, sr)) if getattr(native, "level_bright", False) and text else 0.0
             if flt:
                 mid = work / "filtered.wav"
                 run = subprocess.run([_ffmpeg(), "-nostdin", "-y", "-v", "error", "-i", str(staged), "-af", flt, "-c:a", "pcm_f32le", str(mid)],
@@ -293,8 +309,8 @@ def apply(src, dest, spec: ToneSpec, native: Native | None = None, *, use_pitch:
                 if run.returncode != 0 or not mid.is_file():
                     logger.warning("tone filter failed (%s): %s", flt, run.stderr.decode("utf-8", "replace")[-300:])
                     mid = staged
-                elif "rubberband" in flt:
-                    mid = _bright_check(x, sr, mid, work, bright_target(spec, native))
+                elif "rubberband" in flt or level:
+                    mid = _bright_check(x, sr, mid, work, bright_target(spec, native) + level)
             target = (TARGET_LUFS if target_lufs is None else float(target_lufs)) + ax.loud
             out = work / "final.wav"
             if not loudness.normalize(mid, out, target=target):

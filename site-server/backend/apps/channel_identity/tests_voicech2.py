@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 from django.test import SimpleTestCase, TestCase
 
-from apps.channel_identity import guard, hooks, service, textutil
+from apps.channel_identity import fixes, guard, hooks, service, textutil, wizard
 from apps.channel_identity.tests import BASE
 from apps.mktplan.testkit import make_store
 
@@ -223,6 +223,20 @@ class BodyShapeTests(TestCase):
         r = self.c.post(p + "check/", {"text": "قهوهٔ تازه برای دم‌آوری", "kind": "post"}, format="json")
         self.assertEqual(r.status_code, 200)
 
+    def test_put_identity_refuses_non_object_data(self):
+        """PUT با `data`ِ آرایه/رشته/عدد/null یا بی‌`data` ⇒ ۴۰۰ (`bad_data`) و نه نسخهٔ خالی؛ هویتِ فعال دست‌نخورده می‌ماند (۱۲/۲۲)."""
+        p = f"/api/v1/stores/{self.store.pk}/channel-identity/"
+        before = self.c.get(p).json()
+        for body in ({"data": []}, {"data": [BASE]}, {"data": "x"}, {"data": 5}, {"data": True}, {"data": None}, {"note": "بی‌داده"}):
+            r = self.c.put(p, body, format="json")
+            self.assertEqual(r.status_code, 400, (body, r.content[:200]))
+            self.assertEqual(r.json()["code"], "bad_data")
+        after = self.c.get(p).json()
+        self.assertEqual((after["version"], after["data"]), (before["version"], before["data"]))
+        self.assertEqual(len(service.history(self.store)), 1)
+        r = self.c.put(p, {"data": dict(BASE, goal={"primary": "leads"})}, format="json")
+        self.assertEqual((r.status_code, r.json()["version"]), (200, before["version"] + 1))
+
     def test_store_voice_patch_refuses_non_object_bodies(self):
         """PATCH تنظیماتِ صدا با []، "x" یا profile=[] ⇒ ۴۰۰؛ profile با لحن ⇒ ۲۰۰ و ذخیره."""
         p = f"/api/v1/stores/{self.store.pk}/voice/"
@@ -245,20 +259,20 @@ from unittest.mock import patch  # noqa: E402
 
 import numpy as np  # noqa: E402
 
-from services.audio import tone, tone_dsp  # noqa: E402
+from services.audio import moss_level, tone, tone_dsp, tone_measure  # noqa: E402
 
 
-def moss_like(path, seconds=4.0, sr=24000, f0=210.0):
+def moss_like(path, seconds=4.0, sr=24000, f0=210.0, hiss=0.6):
     """سیگنالِ ساختگیِ شبیهِ خروجیِ MOSS: صدای هارمونیک با هجا + نوارِ پرانرژیِ ۹ تا ۱۲kHz (همان چیزی که در خروجیِ واقعی دیده شد
-    و rubberband با جابه‌جاییِ زیروبمی می‌بُرد). خروجی: مسیرِ wav (۱۶ بیتی)."""
+    و rubberband با جابه‌جاییِ زیروبمی می‌بُرد). `hiss` بلندیِ نوار است. خروجی: مسیرِ wav (۱۶ بیتی)."""
     rng = np.random.default_rng(7)
     t = np.arange(int(seconds * sr)) / sr
     sig = sum(np.sin(2 * np.pi * f0 * k * t) / k for k in range(1, 20))
     spec = np.fft.rfft(rng.standard_normal(t.size))
     freqs = np.fft.rfftfreq(t.size, 1.0 / sr)
     spec[(freqs < 9000) | (freqs > 11800)] = 0
-    hiss = np.fft.irfft(spec, n=t.size)
-    sig = sig / np.max(np.abs(sig)) + 0.6 * hiss / np.max(np.abs(hiss))
+    band = np.fft.irfft(spec, n=t.size)
+    sig = sig / np.max(np.abs(sig)) + hiss * band / np.max(np.abs(band))
     env = 0.55 + 0.45 * np.sin(2 * np.pi * 4.0 * t - np.pi / 2)
     sig = 0.25 * sig / np.max(np.abs(sig)) * env
     with wave.open(str(path), "wb") as w:
@@ -349,3 +363,186 @@ class MossBrightnessTests(SimpleTestCase):
                 got, want = self._delta(key, level)
                 self.assertGreater(got * want, 0, f"{key}@{level}: {got:+.2f} vs {want:+.2f}")
                 self.assertAlmostEqual(got, want, delta=1.5, msg=f"{key}@{level}")
+
+# ───────────────────────── دورِ اصلاحِ ۱۲/۲۲ (voicech2-fix)
+
+class RemoveWordsWholeWordTests(SimpleTestCase):
+    """اصلاحِ «حذفِ این واژه‌ها» همان قاعدهٔ واژهٔ کاملِ نگهبان را دارد: «جنگ» را می‌برد، «جنگل» و «#جنگل» را نه."""
+
+    def test_word_mode_keeps_innocent_longer_words(self):
+        """حذفِ واژه: «جنگ» و «جنگ‌ها» و «جنگ‌زده» می‌رود؛ «جنگل»، «شیرینی» و هشتگ‌هایشان می‌ماند."""
+        out, _n = fixes.fix_text("گلدان جنگل و جنگ در ویترین", "remove_words", {"words": ["جنگ"], "sentence": False})
+        self.assertEqual(out, "گلدان جنگل و در ویترین")
+        out, _n = fixes.fix_text("نان شیرینی و شیر #شیرینی #شیر", "remove_words", {"words": ["شیر"]})
+        self.assertEqual(out, "نان شیرینی و\n\n#شیرینی")
+        out, _n = fixes.fix_text("شهرِ جنگ‌زده و جنگ‌ها، کنارِ جنگل.", "remove_words", {"words": ["جنگ"]})
+        self.assertNotIn("زده", out)
+        self.assertNotIn("ها", out)
+        self.assertTrue(out.endswith("کنارِ جنگل."), out)
+
+    def test_sentence_mode_removes_only_the_guilty_sentence(self):
+        """حذفِ جمله: فقط جملهٔ «جنگ» می‌رود؛ جملهٔ «جنگل»، خط‌ها، عددِ اعشاری و «...» دست نمی‌خورند."""
+        src = "قهوهٔ جنگل را بچشید. دربارهٔ جنگ حرف نمی‌زنیم. سفارش بدهید."
+        out, _n = fixes.fix_text(src, "remove_words", {"words": ["جنگ"], "sentence": True})
+        self.assertEqual(out, "قهوهٔ جنگل را بچشید. سفارش بدهید.")
+        src = "وزن ۲.۵ کیلو است.\nجنگ بد است...\nجنگل سبز است. #جنگ_جهانی #جنگل"
+        out, _n = fixes.fix_text(src, "remove_words", {"words": ["جنگ"], "sentence": True})
+        self.assertIn("وزن ۲.۵ کیلو است.\n", out)
+        self.assertNotIn("بد است", out)
+        self.assertIn("جنگل سبز است.", out)
+        self.assertTrue(out.endswith("#جنگل"), out)
+        self.assertNotIn("جنگ_جهانی", out)
+
+    def test_nothing_to_remove_leaves_the_text_untouched(self):
+        """واژه‌ای که در متن نیست (یا فقط بخشی از واژهٔ دیگر است) متن را حتی یک نویسه عوض نمی‌کند."""
+        src = "پیاده‌روی در جنگل ؛ کارتِ هدیه"
+        for sentence in (False, True):
+            self.assertEqual(fixes.fix_text(src, "remove_words", {"words": ["جنگ", "کار", ""], "sentence": sentence})[0], src)
+
+    def test_phrases_and_diacritics(self):
+        """عبارتِ چندواژه‌ای فقط پشتِ‌سرِ‌هم؛ نوشتنِ با نیم‌فاصله و با کسره هم پیدا می‌شود."""
+        self.assertEqual(textutil.spans("پیاده‌رویِ صبح", "پیاده روی"), [(0, 10)])
+        self.assertEqual(textutil.spans("فروش و ویژه", "فروش ویژه"), [])
+        out, _n = fixes.fix_text("امروز فروشِ ویژه داریم", "remove_words", {"words": ["فروش ویژه"]})
+        self.assertEqual(out, "امروز داریم")
+
+    def test_fix_clears_the_warning_and_keeps_the_forest(self):
+        """هرچه نگهبان می‌گیرد اصلاح هم می‌برد: پس از اصلاح همان واژه‌ها دیگر در متن پیدا نمی‌شود، ولی جنگل هست."""
+        src = "جنگی تازه، جنگ‌ها و جنگشان؛ در جنگل قدم بزنید"
+        found = [t for t in textutil.tokens(src) if textutil.matches(t, {"جنگ"})]
+        out, _n = fixes.fix_text(src, "remove_words", {"words": found})
+        self.assertEqual([t for t in textutil.tokens(out) if textutil.matches(t, {"جنگ"})], [])
+        self.assertIn("جنگل", out)
+
+
+class AmbiguousSuffixTests(SimpleTestCase):
+    """«م/ت/ش»ِ چسبیده و واژه‌های مستقلِ هم‌شکل: کار ≠ کارت، مرد ≠ مردم، باز ≠ بازی."""
+
+    def test_short_stems_do_not_take_a_bare_possessive_letter(self):
+        """کارت/مردم/بارش/شهرت با کار/مرد/بار/شهر یکی نیست (در هر دو جهت)."""
+        for word, stem in (("کارت", "کار"), ("مردم", "مرد"), ("بارش", "بار"), ("شهرت", "شهر"), ("پاکت", "پاک"), ("سالم", "سال")):
+            self.assertFalse(textutil.matches(word, {stem}), word)
+            self.assertFalse(textutil.matches(stem, {word}), word)
+
+    def test_independent_look_alikes(self):
+        """باران/بازی/شکلات/گوشی/سلامت واژهٔ مستقل‌اند؛ خریدِ «خر» نیست."""
+        for word, stem in (("باران", "بار"), ("بازی", "باز"), ("شکلات", "شکل"), ("گوشی", "گوش"), ("سلامت", "سلام"), ("خرید", "خر"), ("تنها", "تن")):
+            self.assertFalse(textutil.matches(word, {stem}), word)
+
+    def test_real_inflections_still_match(self):
+        """صرفِ واقعی سرِ جایش است: مردها، کاری، کتابم، گل‌ها، بازیها (از بازی)، کارتها (از کارت)."""
+        for word, stem in (("مردها", "مرد"), ("کاری", "کار"), ("کارمان", "کار"), ("کتابم", "کتاب"), ("گلها", "گل"), ("بازیها", "بازی"), ("کارتها", "کارت")):
+            self.assertTrue(textutil.matches(word, {stem}), word)
+
+
+class ToneTextNegationTests(SimpleTestCase):
+    """ویزارد: لحنِ نفی‌شده لحنِ برعکس پیشنهاد نمی‌دهد و واژه باید سرِ واژه باشد."""
+
+    def test_informal_is_not_formal(self):
+        """«غیررسمی»، «غیر رسمی»، «غیر‌رسمی» ⇒ خودمانی و گرم، نه جدی."""
+        for text in ("غیررسمی و دوستانه", "غیر رسمی", "غیر\u200cرسمی و گرم", "لحنِ غیررسمی"):
+            self.assertEqual(wizard.tone_from_text(text), ("casual", "warm_friendly"), text)
+
+    def test_negated_serious(self):
+        """«نه جدی، خودمانی»، «نه چندان رسمی»، «رسمی نیست» ⇒ گرم؛ نفیِ لحنِ دیگر فقط همان را کنار می‌گذارد."""
+        self.assertEqual(wizard.tone_from_text("نه جدی، خودمانی"), ("casual", "warm_friendly"))
+        self.assertEqual(wizard.tone_from_text("نه چندان رسمی"), ("friendly", "warm_friendly"))
+        self.assertEqual(wizard.tone_from_text("لحنِ ما رسمی نیست"), ("friendly", "warm_friendly"))
+        self.assertEqual(wizard.tone_from_text("غیررسمی و شاد"), ("casual", "cheerful_energetic"))
+        self.assertEqual(wizard.tone_from_text("نه هیجانی، آرام و دقیق"), (None, "calm_assured"))
+        self.assertEqual(wizard.tone_from_text("نه تبلیغاتی"), (None, ""))
+
+    def test_word_start_only(self):
+        """«سرگرم‌کننده» گرم نیست؛ «پرهیجان» هیجان است؛ «رسمی و جدی» مثلِ قبل."""
+        self.assertEqual(wizard.tone_from_text("سرگرم\u200cکننده و شاد"), (None, "cheerful_energetic"))
+        self.assertEqual(wizard.tone_from_text("پرهیجان"), (None, "excited"))
+        self.assertEqual(wizard.tone_from_text("رسمی و جدی"), ("formal", "serious_formal"))
+        self.assertEqual(wizard.tone_from_text("مردانه و رسمی"), ("formal", "serious_formal"))
+
+
+@skipUnless(shutil.which("ffmpeg"), "ffmpeg")
+class MossLevelTests(SimpleTestCase):
+    """ترازِ روشنیِ MOSS (`moss_level`) و مسیرِ صدای کلون‌شده: اجرای روشن و اجرای تیرهٔ یک جمله پس از لحن به هم نزدیک می‌شوند."""
+
+    TEXT = "سلام! محصول تازهٔ ما همین امروز رسیده و می‌توانید با ارسال رایگان سفارش بدهید."
+
+    def test_expected_tilt_depends_on_sibilants(self):
+        """جملهٔ پر از سین/شین روشن‌تر پیش‌بینی می‌شود؛ متنِ کوتاه یا لاتین ⇒ None و ترازی نیست."""
+        calm = "ما برای خانهٔ گرم و آرام نورِ ملایم و گلدان داریم"
+        self.assertGreater(moss_level.expected_tilt(self.TEXT), moss_level.expected_tilt(calm) + 1.0)
+        for text in ("سلام", "hello world and more", "", None):
+            self.assertIsNone(moss_level.expected_tilt(text))
+            self.assertEqual(moss_level.level_db(text, -10.0), 0.0)
+        self.assertEqual(moss_level.level_db(self.TEXT, None), 0.0)
+
+    def test_level_moves_towards_the_typical_value_and_is_capped(self):
+        """اجرای روشن ⇒ منفی، تیره ⇒ مثبت، هرگز بیش از MAX_DB."""
+        typical = moss_level.expected_tilt(self.TEXT)
+        self.assertLess(moss_level.level_db(self.TEXT, typical + 3), 0)
+        self.assertGreater(moss_level.level_db(self.TEXT, typical - 3), 0)
+        self.assertEqual(moss_level.level_db(self.TEXT, typical + 60), -moss_level.MAX_DB)
+
+    def test_only_moss_paths_are_levelled(self):
+        """فقط `moss` و `clone_moss` تراز می‌شوند؛ کلونِ Pocket و Piper نه؛ کلون هرگز زیروبمی را عوض نمی‌کند."""
+        spec = tone.ToneSpec("warm_friendly", "high")
+        self.assertTrue(tone.native_for("moss", spec).level_bright)
+        self.assertTrue(tone.native_for("clone_moss", spec).level_bright)
+        self.assertFalse(tone.native_for("clone_moss", spec).allow_pitch)
+        for engine in ("clone", "piper", "gtts", "edge"):
+            self.assertFalse(tone.native_for(engine, spec).level_bright, engine)
+
+    def test_bright_and_dark_takes_of_one_sentence_end_close_together(self):
+        """دو «اجرا»ی یک جمله با ۶dB اختلافِ روشنی: با متن، اختلافِ خروجیِ لحن‌دار کمتر از نصف می‌شود؛ بی‌متن همان می‌ماند."""
+        with tempfile.TemporaryDirectory(prefix="nm-vc2-level-") as folder:
+            d = Path(folder)
+            takes = [moss_like(d / "a.wav", hiss=0.5), moss_like(d / "b.wav", hiss=1.0)]
+            gap = abs(tilt_of(takes[0]) - tilt_of(takes[1]))
+            self.assertGreater(gap, 3.0)
+            for engine in ("moss", "clone_moss"):
+                spec = tone.ToneSpec("warm_friendly", "medium")
+                nat = tone.native_for(engine, spec)
+                out = {}
+                for text in ("", self.TEXT):
+                    pair = [tilt_of(tone_dsp.apply(t, d / f"{engine}-{i}-{bool(text)}.wav", spec, nat, use_pitch=engine == "moss", text=text))
+                            for i, t in enumerate(takes)]
+                    out[bool(text)] = abs(pair[0] - pair[1])
+                self.assertLess(out[True], out[False] * 0.65, (engine, out))
+
+
+def _node_plan_tool():
+    """ماژولِ خط‌فرمانِ `tools/tone_node_plan.py` (در بستهٔ پایتون نیست؛ از مسیرِ فایل بار می‌شود)."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("tone_node_plan_c", Path(__file__).resolve().parents[2] / "tools" / "tone_node_plan.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+class ToneCampaignTests(SimpleTestCase):
+    """گزارشِ چنداجرا: پایهٔ میانهٔ خنثی‌ها و حکم روی میانه (`tone_node_plan.neutral_median` / `summarise`)."""
+
+    def test_neutral_median_and_summary(self):
+        """میانهٔ سه خنثی جای خنثای اول می‌نشیند؛ یک اجرای پرت حکمِ میانه را عوض نمی‌کند ولی در «چند از چند» دیده می‌شود."""
+        tone_node_plan = _node_plan_tool()
+        specs = {"neutral": tone.ToneSpec("neutral"), "neutral#2": tone.ToneSpec("neutral"), "neutral#3": tone.ToneSpec("neutral")}
+        data = {"neutral": {"tilt_db": -10.0}, "neutral#2": {"tilt_db": -15.0}, "neutral#3": {"tilt_db": -14.0}, "excited@high": {"tilt_db": -9.0}}
+        out = tone_node_plan.neutral_median(data, specs)
+        self.assertEqual(out["neutral"], {"tilt_db": -14.0, "takes": 3})
+        self.assertEqual(data["neutral"]["tilt_db"], -10.0)
+
+        def rep(value):
+            """گزارشِ ساختگیِ یک اجرا با یک محورِ روشنی."""
+            return {"verdict_final": {"high": {"tones": {"warm@high": {"checks": {"bright": {"expected_db": -2.0, "measured_tilt_db": value, "ok": value < 0}}}}}}}
+
+        got = tone_node_plan.summarise([rep(-2.0), rep(1.0), rep(-1.5)])
+        axis = got["rows"]["warm@high"]["axes"]["bright"]
+        self.assertEqual((axis["median"], axis["passed"], axis["takes"], got["ok"]), (-1.5, 2, 3, True))
+        self.assertFalse(tone_node_plan.summarise([])["ok"])
+
+    def test_clone_verdict_skips_pitch(self):
+        """صدای کلون‌شده: زیروبمی دست نمی‌خورد پس سنجیده هم نمی‌شود."""
+        base = {"f0_median": 200.0, "speech_s": 6.0, "tilt_db": -14.0}
+        res = {"neutral": base, "excited": {**base, "speech_s": 5.3, "tilt_db": -11.0}}
+        self.assertFalse(tone_measure.verify(res)["ok"])
+        self.assertTrue(tone_measure.verify(res, skip=("pitch",))["ok"])

@@ -20,6 +20,11 @@ every tone; `report` applies the remaining tone processing exactly as `PiperProv
 ۱۲/۲۰ (دورِ دوم): `plan --intensities medium,high` هر لحن را در چند شدت در یک طرح می‌گذارد (ردیفِ `id` = «لحن@شدت»؛ خنثی یک بار) و
 `report` هر شدت را جدا با خنثی مقایسه می‌کند (`verdict_final[شدت]`، و `ok` = همه قبول).
 
+۱۲/۲۲: `report --engine clone_moss` مسیرِ صدای کلون‌شده را می‌سنجد (زیروبمی دست نمی‌خورد و سنجیده نمی‌شود) و `summary` چند گزارش (صدا، جمله و seedهای
+مختلف) را یک‌جا می‌کند: میانه، کمینه و بیشینهٔ هر محور و «چند اجرا از چند اجرا قبول»؛ حکم روی میانه است چون یک اجرای MOSS به‌تنهایی پراکنده است:
+
+       ... tools/tone_node_plan.py summary --reports r1.json r2.json ... --out summary.json
+
 Nothing here talks to the database or the network.
 """
 import argparse
@@ -87,6 +92,8 @@ def cmd_plan(args):
             row.update({k: v for k, v in node_audio.tone_payload(spec).items() if k != "tone"})
             row["ref_filter"] = (node_audio.tone_payload(spec).get("tone") or {}).get("ref_filter", "")
             rows.append(row)
+            if key == tone_mod.NEUTRAL:              # پایهٔ مقایسه: میانهٔ چند اجرای خنثی با seedهای مختلف
+                rows += [{**row, "id": f"{row['id']}#{n + 1}", "seed": args.seed + 97 * n} for n in range(1, max(1, getattr(args, "neutral_takes", 1)))]
     plan = {"engine": "moss", "text": args.text, "voice": args.voice, "seed": args.seed, "intensity": levels[0] if not multi else "",
             "intensities": levels, "tones": rows}
     Path(args.out).write_text(json.dumps(plan, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -111,6 +118,21 @@ def by_intensity(specs: dict) -> dict:
     return groups
 
 
+def neutral_median(data: dict, specs: dict) -> dict:
+    """`data` (اندازه‌های هر ردیف) با ردیفِ خنثای اول = میانهٔ همهٔ اجراهای خنثی (`neutral`، `neutral#2`…). یک اجرای خنثای MOSS خودش پراکنده است.
+
+    ورودی: {id: اندازه‌ها} و {id: ToneSpec}؛ خروجی: رونوشتِ تازه (ورودی دست نمی‌خورد). با یک اجرای خنثی همان داده برمی‌گردد."""
+    from statistics import median
+
+    from services.audio import tone as tone_mod
+
+    ids = [r for r, sp in specs.items() if sp.key == tone_mod.NEUTRAL and r in data and not data[r].get("error")]
+    if len(ids) < 2:
+        return data
+    keys = [k for k, v in data[ids[0]].items() if isinstance(v, (int, float))]
+    return {**data, ids[0]: {k: median(data[r][k] for r in ids if data[r].get(k) is not None) for k in keys} | {"takes": len(ids)}}
+
+
 def pick(data: dict, ids: dict) -> dict:
     """از `data` (بر پایهٔ id) زیرمجموعهٔ یک گروه را با کلیدِ مقایسه برمی‌گرداند."""
     return {name: data[rid] for name, rid in ids.items() if rid in data}
@@ -126,12 +148,14 @@ def cmd_report(args):
     plan = json.loads(plan_path.read_text(encoding="utf-8")) if plan_path.is_file() else {}
     intensity = args.intensity or plan.get("intensity") or "high"
     engine = args.engine or plan.get("engine") or "moss"
+    clone = engine.startswith("clone")
+    skip = ("pitch",) if clone else ()
     base = {"sentence_silence": 0.25} if engine == "piper" else None        # همان `PiperProvider._tone_base` با گزینهٔ پیش‌فرض
     rows = {r.get("id") or r["key"]: r for r in plan.get("tones", []) if isinstance(r, dict) and r.get("key")}
     raw, final, specs, files = {}, {}, {}, {}
     out_dir = Path(args.out_dir or folder / "final")
     out_dir.mkdir(parents=True, exist_ok=True)
-    for wav in sorted(folder.glob("*.wav")):
+    for wav in sorted([*folder.glob("*.wav"), *folder.glob("*.flac")]):
         rid = wav.stem
         row = rows.get(rid) or dict(zip(("key", "intensity"), rid.split("@", 1)))     # بدونِ plan.json: نامِ فایل «لحن@شدت»
         key = row["key"]
@@ -140,20 +164,63 @@ def cmd_report(args):
         spec = tone_mod.ToneSpec(key, row.get("intensity") or intensity)
         specs[rid] = spec
         raw[rid] = tone_measure.measure(wav)
-        done = tone_dsp.apply(wav, out_dir / f"{rid}.wav", spec, tone_mod.native_for(engine, spec, base=base), use_pitch=True)
+        done = tone_dsp.apply(wav, out_dir / f"{rid}.wav", spec, tone_mod.native_for(engine, spec, base=base), use_pitch=not clone,
+                              text=plan.get("text") or "")
         final[rid] = tone_measure.measure(done)
         final[rid]["lufs"] = tone_measure.lufs(done)
         raw[rid]["lufs"] = tone_measure.lufs(wav)
         files[rid] = str(done)
     report = {"engine": engine, "intensity": intensity, "raw_engine": raw, "after_site_processing": final, "files": files}
     groups = by_intensity(specs)
-    report["verdict_raw"] = {lvl: tone_measure.verify(pick(raw, ids), specs=pick(specs, ids)) for lvl, ids in groups.items()}
-    report["verdict_final"] = {lvl: tone_measure.verify(pick(final, ids), specs=pick(specs, ids)) for lvl, ids in groups.items()}
+    raw_n, final_n = neutral_median(raw, specs), neutral_median(final, specs)
+    report["verdict_raw"] = {lvl: tone_measure.verify(pick(raw_n, ids), specs=pick(specs, ids), skip=skip) for lvl, ids in groups.items()}
+    report["verdict_final"] = {lvl: tone_measure.verify(pick(final_n, ids), specs=pick(specs, ids), skip=skip) for lvl, ids in groups.items()}
     report["ok"] = all(v.get("ok") for v in report["verdict_final"].values()) if groups else False
     if len(groups) == 1:                                      # شکلِ قدیمیِ گزارش برای یک شدت (سازگاری با گزارش‌های ۱۲/۱۳)
         only = next(iter(groups))
         report["verdict_raw"], report["verdict_final"] = report["verdict_raw"][only], report["verdict_final"][only]
     text = json.dumps(report, ensure_ascii=False, indent=1)
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8")
+    print(text)
+
+
+AXES = {"pitch": ("expected_st", "measured_st"), "rate": ("expected_pct", "measured_pct"), "bright": ("expected_db", "measured_tilt_db")}
+
+
+def summarise(reports: list[dict], *, fraction: float = 0.25) -> dict:
+    """چند گزارشِ `report` ⇒ برای هر «لحن@شدت» و هر محور: اسمی، میانه، کمینه، بیشینه، تعدادِ اجرای قبول و حکم روی میانه.
+
+    حکمِ محور: میانه هم‌جهت و دست‌کم `fraction` از اندازهٔ اسمی. خروجی: {"ok", "takes", "rows": {id: {"ok", "axes": {...}}}}. بی‌اثرِ جانبی."""
+    from statistics import median
+
+    got: dict = {}
+    for rep in reports:
+        final = rep.get("verdict_final") or {}
+        groups = [final] if "tones" in final else list(final.values())
+        for g in groups:
+            for rid, t in (g.get("tones") or {}).items():
+                for axis, c in (t.get("checks") or {}).items():
+                    exp, meas = AXES[axis]
+                    got.setdefault(rid, {}).setdefault(axis, {"nominal": c[exp], "values": [], "passed": 0})
+                    got[rid][axis]["values"].append(c[meas])
+                    got[rid][axis]["passed"] += bool(c["ok"])
+    rows = {}
+    for rid, axes in sorted(got.items()):
+        out = {}
+        for axis, a in axes.items():
+            mid = round(median(a["values"]), 2)
+            ok = mid * a["nominal"] > 0 and abs(mid) >= fraction * abs(a["nominal"])
+            out[axis] = {"nominal": a["nominal"], "median": mid, "min": min(a["values"]), "max": max(a["values"]),
+                         "passed": a["passed"], "takes": len(a["values"]), "ok": ok}
+        rows[rid] = {"ok": all(x["ok"] for x in out.values()), "axes": out}
+    return {"ok": bool(rows) and all(r["ok"] for r in rows.values()), "reports": len(reports), "rows": rows}
+
+
+def cmd_summary(args):
+    """گزارش‌های `--reports` را می‌خواند، `summarise` می‌کند، می‌نویسد و چاپ می‌کند."""
+    data = summarise([json.loads(Path(p).read_text(encoding="utf-8")) for p in args.reports])
+    text = json.dumps(data, ensure_ascii=False, indent=1)
     if args.out:
         Path(args.out).write_text(text, encoding="utf-8")
     print(text)
@@ -171,6 +238,7 @@ def main():
     p.add_argument("--intensity", default="high")
     p.add_argument("--intensities", default="", help="چند شدت با ویرگول (مثلاً medium,high)؛ هر لحن در هر شدت یک ردیف با id «لحن@شدت»")
     p.add_argument("--seed", type=int, default=7)
+    p.add_argument("--neutral-takes", type=int, default=1, help="چند اجرای خنثی با seedهای مختلف؛ گزارش با میانهٔ آن‌ها مقایسه می‌کند")
     p.add_argument("--engine", default="moss", choices=("moss", "piper"))
     p.add_argument("--piper-voice", default="fa_IR-gyro-medium")
     p.set_defaults(fn=cmd_plan)
@@ -182,6 +250,10 @@ def main():
     r.add_argument("--intensity", default="")
     r.add_argument("--engine", default="", help="خالی ⇒ از plan.json (پیش‌فرض moss)")
     r.set_defaults(fn=cmd_report)
+    s = sub.add_parser("summary")
+    s.add_argument("--reports", nargs="+", required=True)
+    s.add_argument("--out", default="")
+    s.set_defaults(fn=cmd_summary)
     args = ap.parse_args()
     args.fn(args)
 

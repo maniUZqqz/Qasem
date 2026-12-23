@@ -28,6 +28,7 @@
 | `transcribe.py` | تبدیلِ گفتار به متن با زمانِ هر واژه (بند ۸ «زیرنویسِ خودکار»): `transcribe(...)` ⇒ `Transcript` با `Segment`ها و `Word`ها؛ `align` و `cues_from_words` زیرنویس می‌سازند؛ خطا: `TranscriptionUnavailable`. |
 | `tone.py` | «لحن و احساسِ صدا»: فهرستِ هشت لحن روی شش محور، `ToneSpec` (شدت و ریزتنظیم با اعتبارسنجیِ فارسی)، پیشنهاد/انتخابِ لحن (`suggest`، `resolve`) و نگاشتِ بومیِ هر موتور (`native_for`؛ `Native.residual` برای محوری که موتور بومی انجام می‌دهد ولی کامل نمی‌رساند — Piper: نیمِ اسمیِ سرعت، `PIPER_RATE_RESIDUAL`). |
 | `tone_dsp.py` | بخشِ باقی‌ماندهٔ لحن با ffmpeg/numpy: مکث، `rubberband` با حفظِ فورمنت، شلفِ روشنی، بررسیِ روشنی پس از rubberband (۱۲/۲۱؛ روی MOSS تیره می‌کرد)، `loudnorm` ≈ −۱۸ LUFS؛ و فیلترِ مرجعِ هم‌لحنِ MOSS (لیستِ سفید). |
+| `moss_level.py` | ترازِ روشنیِ خروجیِ MOSS (۱۲/۲۲): روشنیِ معمولِ جمله از سهمِ حرف‌های سایشی (`expected_tilt`) و جبرانِ نیمی از فاصلهٔ هر اجرا (`level_db`)؛ فقط `moss` و `clone_moss`. |
 | `tone_measure.py` | سنجشِ عینیِ لحن: F0 (دو مرحله‌ای)، سرعت، شیبِ طیفی، بلندی و `verify` (جهتِ تغییرِ هر لحن نسبت به خنثی). |
 | `tests_tone.py` | آزمون‌های لحن (سیگنالِ ساختگیِ شبیهِ گفتار؛ بدونِ مدل). |
 | `tts.py` | گوینده: متن ⇒ صدای انسان از موتوری که مدیر انتخاب کرده؛ شش موتور با یک رابط (`synthesize(text, out_path) -> Path`): Piper (آفلاین)، Edge، Azure، OpenAI، ElevenLabs، gTTS و زنجیرهٔ جایگزین (`ChainTTSProvider`). |

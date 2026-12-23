@@ -233,11 +233,12 @@ def expected(spec: ToneSpec) -> dict:
     return {"pitch_st": round(ax.pitch, 2), "rate_ratio": round(1.0 / (1.0 + ax.rate / 100.0), 3), "bright_db": round(ax.bright, 2)}
 
 
-def verify(results: dict[str, dict], baseline: str = NEUTRAL, *, fraction: float = 0.25, specs: dict | None = None) -> dict:
+def verify(results: dict[str, dict], baseline: str = NEUTRAL, *, fraction: float = 0.25, specs: dict | None = None, skip: tuple = ()) -> dict:
     """هر لحن را با خروجیِ خنثی مقایسه می‌کند.
 
     results: {کلیدِ لحن: خروجیِ `measure`}؛ specs: {کلید: ToneSpec} (پیش‌فرض: شدتِ متوسط).
     خروجی: {"ok": bool، "tones": {کلید: {"checks": {...}, "ok": bool}}}. هر محورِ بزرگ‌تر از آستانه باید هم‌جهت و
+    `skip` (۱۲/۲۲): محورهایی که این مسیر عمداً دست نمی‌زند (صدای کلون‌شده: ``("pitch",)``) و سنجیده نمی‌شوند.
     دست‌کم `fraction` از اندازهٔ اسمی جابه‌جا شده باشد. محور با ادعای کوچک (|pitch|<0.5 نیم‌پرده، |rate|<3٪، |bright|<1dB) بررسی نمی‌شود.
     """
     base = results.get(baseline)
@@ -254,7 +255,7 @@ def verify(results: dict[str, dict], baseline: str = NEUTRAL, *, fraction: float
             out["tones"][key] = {"ok": False, "checks": {}, "error": got["error"]}
             out["ok"] = False
             continue
-        if abs(exp["pitch_st"]) >= 0.5 and base["f0_median"] > 0 and got["f0_median"] > 0:
+        if "pitch" not in skip and abs(exp["pitch_st"]) >= 0.5 and base["f0_median"] > 0 and got["f0_median"] > 0:
             diff = 12.0 * math.log2(got["f0_median"] / base["f0_median"])
             checks["pitch"] = {"expected_st": exp["pitch_st"], "measured_st": round(diff, 2),
                                "ok": diff * exp["pitch_st"] > 0 and abs(diff) >= fraction * abs(exp["pitch_st"])}

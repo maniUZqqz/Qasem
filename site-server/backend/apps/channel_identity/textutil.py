@@ -4,8 +4,8 @@
 Small, dependency-free Persian text helpers shared by the guard, the wizard and the algorithm checks.
 
 Why not a stemmer: the guard compares an item with a handful of owner-written keywords («قهوه», «دانه»). The same word
-appears as «قهوه‌ها», «قهوه‌ای», «قهوه را»; matching by a normalised *prefix of length ≥ 3* (and equality for shorter words)
-is crude, but it is predictable, fast, explainable to the owner («این واژه در متن پیدا شد») and never needs a model.
+appears as «قهوه‌ها», «قهوه‌ای», «قهوه را»; matching «the whole word or the word plus a
+known inflection suffix» (`stem_of`, with a list of independent look-alikes) is crude, but it is predictable, fast, explainable to the owner («این واژه در متن پیدا شد») and never needs a model.
 """
 from __future__ import annotations
 
@@ -60,6 +60,25 @@ SUFFIXES = frozenset({p + q for p in _PLURAL for q in _POSS} | {"تر", "تری�
                                                              "s", "es", "ed", "ing", "er", "ers", "ly"}) - {""}
 
 
+#: واژه‌های مستقلی که تصادفاً شکلِ «ریشه + پسوند» دارند ولی معنایشان چیزِ دیگری است (بار ≠ باران، باز ≠ بازی، شکل ≠ شکلات، گوش ≠ گوشی).
+#: ۱۲/۲۲: این‌ها هرگز با آن ریشه یکی شمرده نمی‌شوند؛ خودشان به‌عنوانِ واژهٔ جست‌وجو (و صرفِ خودشان) سرِ جای خود کار می‌کنند.
+INDEPENDENT = frozenset("""باران بارانی بازی بادام درمان درمانی دفتر بستر تنها جوان جوانی تابستان تابستانی زمستان داستان داستانی ماهی کشتی رسمی
+کیفی گوشی صندلی گلابی کاشی شکلات شکلاتی کلمات سلامت سلامتی امانت پایان پایانی میزان ارزان ارزانی انسان انسانی پهلوان گردان سازمان سازمانی
+ساختمان ساختمانی قهرمان قهرمانی مردمان دیوانه رایانه دستگاه دستگاهی corner number flower shower tower letter""".split())
+
+
+def suffix_ok(term: str, suffix: str) -> bool:
+    """آیا چسبیدنِ `suffix` به ریشهٔ `term` «همان واژه» را می‌سازد؟ (۱۲/۲۲؛ فقط برای پسوندِ ناتهی)
+
+    • «م/ت/ش»ِ تکی فقط بعد از ریشهٔ ۴حرفی به بالا (کتابش بله؛ کار ⇏ کارت، مرد ⇏ مردم، بار ⇏ بارش)؛
+    • ریشهٔ دوحرفی فقط جمعِ «ها…» (گل ⇒ گلها؛ نه خر ⇒ خرید) و s انگلیسی. ورودی: دو رشتهٔ یکسان‌شده؛ خروجی: bool."""
+    if suffix not in SUFFIXES or len(term) < 2:
+        return False
+    if len(term) == 2:
+        return suffix.startswith("ها") or suffix == "s"
+    return len(term) >= 4 or suffix not in ("م", "ت", "ش")
+
+
 #: نشانه‌های عربی/فارسی که در بازهٔ حروفِ `_WORD` هستند و به واژه می‌چسبند («سیاست؛»، «چرا؟»)
 _PUNCT = "،؛؟٪٫٬۔"
 
@@ -70,14 +89,14 @@ def _bare(word: str) -> str:
 
 
 def stem_of(word: str, term: str) -> bool:
-    """آیا `word` همان `term` است یا `term` + یک پسوندِ صرفیِ مجاز (`SUFFIXES`)؟ ریشهٔ کوتاه‌تر از ۲ نویسه فقط برابرِ کامل.
+    """آیا `word` همان `term` است یا `term` + یک پسوندِ صرفیِ مجاز (`suffix_ok`)؟ واژهٔ مستقلِ هم‌شکل (`INDEPENDENT`: باران، کیفی…) نه.
     نشانهٔ چسبیده («سیاست؛») نادیده گرفته می‌شود."""
     word, term = _bare(word), _bare(term)
     if not word or not term:
         return False
     if word == term:
         return True
-    return len(term) >= 2 and word.startswith(term) and word[len(term):] in SUFFIXES
+    return word not in INDEPENDENT and word.startswith(term) and suffix_ok(term, word[len(term):])
 
 
 def matches(word: str, vocab: set[str]) -> bool:
@@ -110,6 +129,36 @@ def phrase_in(phrase: str, text_tokens: list[str]) -> bool:
         if all(stem_of(text_tokens[i + j], w) for j, w in enumerate(words)):
             return True
     return False
+
+
+#: یک «تکهٔ واژه» در متنِ خام: حرف/رقمِ فارسی و لاتین با اعراب و نیم‌فاصله، بی‌نشانه‌های `_PUNCT` و بی‌زیرخط
+_CHUNK = re.compile("(?:(?![" + _PUNCT + "])[A-Za-z0-9\u0600-\u06ff\u200c\u200d])+")
+
+
+def _unit_is(chunk: str, term: str) -> bool:
+    """آیا تکهٔ خامِ `chunk` همان واژهٔ `term` است: کلِ تکه (نیم‌فاصله حذف) یا یکی از بخش‌های جداشده با نیم‌فاصله (جنگ‌زده ⇒ جنگ)؟"""
+    whole = normalize(chunk.replace("\u200c", ""))
+    return stem_of(whole, term) or any(stem_of(p, term) for p in normalize(chunk).split())
+
+
+def spans(text: str, term: str) -> list[tuple[int, int]]:
+    """بازه‌های (شروع، پایان) واژه یا عبارتِ `term` در متنِ **خام**، با همان قاعدهٔ «واژهٔ کامل + پسوند»ِ نگهبان (`stem_of`)، نه زیررشته.
+
+    ۱۲/۲۲: پایهٔ اصلاحِ «حذفِ این واژه‌ها» تا «جنگ» دیگر «جنگل» را پاک نکند. عبارتِ چندواژه‌ای باید پشتِ‌سرِ‌هم بیاید؛ نوشتنِ همان عبارت با نیم‌فاصله
+    («پیاده‌روی» برای «پیاده روی») هم پیدا می‌شود. ورودی: متن و عبارت؛ خروجی: بازه‌های بی‌هم‌پوشانی به ترتیب. اثرِ جانبی ندارد."""
+    want = [_bare(w) for w in normalize(term).split() if _bare(w)]
+    if not want:
+        return []
+    chunks = [(m.start(), m.end(), m.group(0)) for m in _CHUNK.finditer(str(text or ""))]
+    joined, n, i, out = "".join(want), len(want), 0, []
+    while i < len(chunks):
+        if n > 1 and stem_of(normalize(chunks[i][2].replace("\u200c", "")), joined):
+            out.append(chunks[i][:2])
+        elif i + n <= len(chunks) and all(_unit_is(chunks[i + j][2], w) for j, w in enumerate(want)):
+            out.append((chunks[i][0], chunks[i + n - 1][1]))
+            i += n - 1
+        i += 1
+    return out
 
 
 def overlap(text_tokens: list[str], vocab: set[str]) -> list[str]:

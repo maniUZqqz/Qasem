@@ -140,8 +140,11 @@ def _tone_post(asset, src: Path, work: Path) -> Path:
         spec = tone_mod.ToneSpec.from_dict(params.get("tone"), strict=False)
         if not spec.active:
             return src
-        engine = "clone" if getattr(asset, "cloned_voice_id", None) else "moss"
-        out = tone_dsp.apply(src, work / "toned.wav", spec, tone_mod.native_for(engine, spec), use_pitch=engine != "clone")
+        engine = "moss"
+        if getattr(asset, "cloned_voice_id", None):
+            engine = "clone_moss" if getattr(asset, "engine", "") == "moss-fa" else "clone"
+        out = tone_dsp.apply(src, work / "toned.wav", spec, tone_mod.native_for(engine, spec), use_pitch=engine == "moss",
+                             text=str(getattr(asset, "text", "") or ""))
         if Path(out) != Path(src):
             asset.params = {**params, "tone_applied": spec.label()}
         return Path(out)

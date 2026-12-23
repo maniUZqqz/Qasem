@@ -39,19 +39,29 @@ def _join(body: str, tags: list[str]) -> str:
     return (body + "\n\n" if body else "") + " ".join("#" + t for t in tags)
 
 
+def _has_word(text: str, words: list[str]) -> bool:
+    """آیا یکی از `words` (با قاعدهٔ واژهٔ کاملِ نگهبان، `textutil.spans`) در `text` هست؟"""
+    return any(textutil.spans(text, w) for w in words)
+
+
 def _remove_words(text: str, words: list[str], sentence: bool) -> str:
-    """واژه‌ها (یا کلِ جمله‌ای که آن‌ها را دارد) را حذف می‌کند."""
+    """واژه‌ها (یا با `sentence` کلِ جمله‌ای که آن‌ها را دارد) و هشتگ‌های همان واژه‌ها را حذف می‌کند.
+
+    ۱۲/۲۲: تطبیق دقیقاً همان قاعدهٔ نگهبان است (`textutil.spans`: واژهٔ کامل + پسوندِ صرفی)؛ پیش‌تر پیشوند/زیررشته بود و حذفِ «جنگ»
+    «جنگل»، «#جنگل» یا کلِ جمله‌اش را هم می‌بُرد. ورودی: متن، واژه‌ها، حالتِ جمله؛ خروجی: متنِ تازه. اثرِ جانبی ندارد."""
+    words = [w for w in words if str(w or "").strip()]
     body, tags = _split_tags(text)
-    targets = [textutil.normalize(w).strip() for w in words if w]
     if sentence:
-        parts = re.split(r"(?<=[.!؟?۔\n])\s*", body)
-        keep = [p for p in parts if p and not any(t and t in textutil.normalize(p) for t in targets)]
-        body = " ".join(keep)
+        # مرزِ جمله: پس از علامتِ پایان یا خطِ تازه؛ «...» یک علامت است و ممیزِ عدد (۲.۵) مرز نیست
+        parts = re.split(r"(?<=[.!؟?۔\n])(?![.!؟?۔\d])", body)
+        body = "".join(p for p in parts if not _has_word(p, words))
     else:
-        for w in words:
-            body = re.sub(re.escape(w) + r"\S*", "", body)
-        body = re.sub(r"[ \t]{2,}", " ", body)
-    tags = [t for t in tags if not any(textutil.normalize(w) in textutil.normalize(t) for w in words if w)]
+        cut = sorted({s for w in words for s in textutil.spans(body, w)}, reverse=True)
+        for start, end in cut:
+            body = body[:start] + body[end:]
+        if cut:
+            body = re.sub(r"[ \t]+(?=[،؛.؟!])", "", re.sub(r"[ \t]{2,}", " ", body))
+    tags = [t for t in tags if not _has_word(t.replace("_", " "), words)]
     return _join(body.strip(" ،"), tags)
 
 

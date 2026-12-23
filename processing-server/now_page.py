@@ -31,6 +31,7 @@ from urllib.parse import urlparse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import now_files
 import now_info as NI  # noqa: E402
 
 try:
@@ -375,6 +376,7 @@ class Now:
         self.last_limited = {"at": 0.0, "snap": {}}
         self.panel = {"at": 0.0, "watch": False, "done": [], "every": PANEL_SLOW_S}
         self.csrf = secrets.token_urlsafe(24)
+        self.files_map = now_files.Files(getattr(agent, "DATA", "") or "", HERE)
         self.host_ip = {}
 
     # ---- نگاه کردن
@@ -1115,6 +1117,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/now":
             NOW.touch_view()
             return self._json(200, NOW.state())
+        if path == "/api/files":                          # پوشه‌ها و فایل‌های بزرگ (agent 2.51)
+            NOW.touch_view()
+            return self._json(200, NOW.files_map.get())
         if path == "/favicon.ico":
             return self._send(204, b"", "text/plain")
         return self._json(404, {"error": "not found"})
@@ -1214,6 +1219,8 @@ def register(agent, site=None):
         import autostart
         if hasattr(autostart, "ensure_now_shortcut"):
             autostart.ensure_now_shortcut(agent.DATA, PORT, getattr(agent, "VERSION", ""))
+        if hasattr(autostart, "ensure_now_open"):
+            autostart.ensure_now_open(agent.DATA, PORT, HERE)
     except Exception as e:  # noqa: BLE001
         agent.warn("now page shortcut: %s" % e)
     return NOW

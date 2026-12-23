@@ -120,6 +120,7 @@ cd processing && python -m unittest discover -s tests   (آزمون‌ها از 
 - قلاب‌ها در `agent.py`: `Job.progress` ⇒ `Control.on_progress`؛ `run_job` ثبت/پایان و خروجِ تازهٔ `Requeued` ⇒
   `POST /api/v1/compute/node/jobs/<uid>/requeue/`؛ در مکثِ کلی نه کار برداشته می‌شود، نه سرویسِ خواسته‌شده روشن می‌شود، نه دانلودِ خودکار؛
   `DownloadManager.hold/release`؛ `caps.now_page` و `caps.paused` در heartbeat.
+- `now_files.py` (۲٫۵۱) — «فایل‌ها کجا هستند»: GET /api/files؛ پوشه‌های دیگر در `<data>/now-folders.json`. `now_open.py` — باز شدنِ خودکار پس از ورود؛ خاموش: `NM_NOW_OPEN=0` یا پاک کردنِ NM-Now-Open از Startup.
 - آزمون: `tests/test_now_page.py` (۳۳ آزمون، بی ویندوز/شبکه).
 - بازبینیِ مرورگری: `tests/now_page_headless.py` (Chromiumِ headless روی VPS با دادهٔ ساختگی؛ عکس‌ها در پوشهٔ خروجی؛ PASS/FAIL).
 

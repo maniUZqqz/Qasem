@@ -67,6 +67,7 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:16px}
 <details id="s-done"><summary>کارهای تمام‌شدهٔ اخیر <span class="n"></span></summary><div class="body"></div></details>
 <details id="s-ap"><summary>کارهای پس‌زمینهٔ خودکار (نگهداری، پشتیبان، دانلود) <span class="n"></span></summary><div class="body"></div></details>
 <details id="s-prog"><summary>برنامه‌های در حالِ اجرا و اینکه هر کدام چیست <span class="n"></span></summary><div class="body"></div></details>
+<details id="s-files"><summary>فایل‌ها: هر چیز کجاست و برای چیست <span class="n"></span></summary><div class="body"></div></details>
 <details id="s-log"><summary>دفترِ کنترل‌ها (چه کسی، کِی، چه کرد) <span class="n"></span></summary><div class="body"></div></details>
 <footer>هر ۵ ثانیه خودش تازه می‌شود؛ فقط روی همین کامپیوتر باز می‌شود. هر کنترل پیش از اجرا اثرش را می‌گوید و ثبت می‌شود. <span id="upd"></span></footer>
 </main>
@@ -227,6 +228,27 @@ function rLog(s){
   const a = s.actions || [];
   return [a.length, a.map(e => `<div class="item meta">${clock(e.at)} — <b>${esc(e.title||e.action)}</b> — ${esc(e.who||'')} ${e.source==='panel'?'(از پنل)':''} — <span class="${e.ok?'ok':'bad'}">${esc(e.text||'')}</span></div>`).join('')];
 }
+let FT = null;
+function rFiles(f){
+  const row = (x, t, w) => `<div class="item"><div class="t">${esc(t)} — ${sz(x.size)}</div><div class="why">${esc(w||'')}</div><div class="meta" dir="ltr" style="text-align:left;word-break:break-all;user-select:all">${esc(x.path)}</div></div>`;
+  let h = '';
+  if (f.scanning) h += '<div class="meta">در حالِ شمردنِ حجم‌ها…</div>';
+  if (f.error) h += `<div class="meta bad">شمردن خطا داد: ${esc(f.error)}</div>`;
+  h += '<div class="t">پوشه‌ها</div>' + (f.folders||[]).map(x => row(x, x.title, x.why)).join('');
+  if ((f.files||[]).length) h += '<div class="t" style="margin-top:12px">بزرگ‌ترین فایل‌ها</div>' + f.files.map(x => row(x, x.what, '')).join('');
+  if (f.more) h += `<div class="meta">و ${FA(f.more)} فایلِ بزرگِ دیگر.</div>`;
+  if (f.at && !f.scanning) h += `<div class="meta">شمارش: ${clock(f.at)} (هر ۶ ساعت تازه می‌شود)</div>`;
+  return [(f.folders||[]).length, h];
+}
+async function loadFiles(){
+  clearTimeout(FT);
+  if (!document.getElementById('s-files').open) return;
+  let wait = 60000;
+  try { const f = await (await fetch('/api/files', {cache:'no-store'})).json(); const [n, h] = rFiles(f); set('s-files', h, n); if (f.scanning) wait = 5000; }
+  catch(e){ set('s-files', '<div class="meta bad">فهرستِ فایل‌ها خوانده نشد.</div>'); }
+  FT = setTimeout(loadFiles, wait);
+}
+document.getElementById('s-files').addEventListener('toggle', loadFiles);
 function rDiag(s){
   const d = s.diagnosis || [];
   return [d.filter(x=>x.level!=='ok').length, d.map(x => `<div class="item"><div class="t ${x.level==='bad'?'bad':x.level==='warn'?'warn':'ok'}">${esc(x.text)}</div><div class="why">${esc(x.hint||'')}</div></div>`).join('')];

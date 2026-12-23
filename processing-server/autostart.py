@@ -91,11 +91,11 @@ def _ps_quote(s):
     return "'" + s.replace("'", "''") + "'"
 
 
-def make_lnk(lnk, target, workdir, run=None):
+def make_lnk(lnk, target, workdir, run=None, args=""):
     """Create the shortcut with PowerShell/WScript.Shell; True when the file exists afterwards."""
-    ps = ("$s=(New-Object -ComObject WScript.Shell).CreateShortcut(%s);$s.TargetPath=%s;$s.WorkingDirectory=%s;"
+    ps = ("$s=(New-Object -ComObject WScript.Shell).CreateShortcut(%s);$s.TargetPath=%s;$s.Arguments=%s;$s.WorkingDirectory=%s;"
           "$s.WindowStyle=7;$s.Description='NMarketing processing node (starts when you log in)';$s.Save()") % (
-        _ps_quote(lnk), _ps_quote(target), _ps_quote(workdir))
+        _ps_quote(lnk), _ps_quote(target), _ps_quote(args), _ps_quote(workdir))
     try:
         (run or subprocess.run)(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", ps],
                                 capture_output=True, timeout=60)
@@ -268,3 +268,48 @@ def ensure_now_shortcut(data, port, version="", env=None, public=False, plat_win
     except OSError:
         pass
     return {"state": "made" if made else "unchanged", "paths": made}
+
+
+OPEN_NAME = "NM-Now-Open.lnk"
+
+
+def ensure_now_open(data, port, here, env=None, run=None, plat_windows=None, python=None):
+    """پس از هر ورود به ویندوز صفحهٔ «الان» خودش باز شود: یک میان‌برِ now_open.py در پوشهٔ Startup (همگانی اگر اجازه هست، وگرنه همین کاربر).
+    اگر کسی پاکش کرد دوباره ساخته نمی‌شود. خاموش: NM_NOW_OPEN=0.
+
+    ورودی: data، port، here (پوشهٔ کد)، env، run، plat_windows، python (مسیرِ pythonw)؛ خروجی: {"state": made|unchanged|removed|disabled|unsupported|failed, "path"}.
+    اثر جانبی: نوشتنِ میان‌بر و <data>/now-open.json.
+    """
+    env = env if env is not None else os.environ
+    if not (is_windows() if plat_windows is None else plat_windows):
+        return {"state": "unsupported", "path": ""}
+    if str(env.get("NM_NOW_OPEN", "")).strip().lower() in ("0", "off", "false", "no"):
+        return {"state": "disabled", "path": ""}
+    rec_path = os.path.join(data, "now-open.json")
+    try:
+        with open(rec_path, encoding="utf-8") as fh:
+            rec = json.load(fh)
+    except (OSError, ValueError):
+        rec = {}
+    if python is None:
+        python = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
+    if not os.path.isfile(python):
+        return {"state": "failed", "path": ""}
+    args = '"%s" %d' % (os.path.join(here, "now_open.py"), int(port))
+    if rec.get("path") and not os.path.isfile(rec["path"]):
+        return {"state": "removed", "path": rec["path"]}      # the owner deleted it: respect that
+    if rec.get("path") and rec.get("args") == args and rec.get("python") == python:
+        return {"state": "unchanged", "path": rec["path"]}
+    tail = os.path.join("Microsoft", "Windows", "Start Menu", "Programs", "Startup")
+    pdata = env.get("ProgramData") or env.get("PROGRAMDATA")
+    places = [os.path.dirname(rec["path"])] if rec.get("path") else [os.path.join(b, tail) for b in (pdata, env.get("APPDATA")) if b]
+    for folder in places:
+        lnk = os.path.join(folder, OPEN_NAME)
+        if os.path.isdir(folder) and make_lnk(lnk, python, here, run=run, args=args):
+            try:
+                with open(rec_path, "w", encoding="utf-8") as fh:
+                    json.dump({"path": lnk, "args": args, "python": python}, fh, ensure_ascii=False)
+            except OSError:
+                pass
+            return {"state": "made", "path": lnk}
+    return {"state": "failed", "path": ""}

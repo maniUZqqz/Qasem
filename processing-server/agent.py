@@ -150,7 +150,7 @@ import uuid
 import zipfile
 from datetime import datetime, timezone
 
-VERSION = "2.55"  # 2.55: حرکتِ دوربین دورِ محصولِ بریده با سه لایهٔ جدا (زمینه، سایه، محصول) و قابِ عمودیِ کاملِ ۱۰۸۰×۱۹۲۰
+VERSION = "2.56"  # 2.56: رنگِ پهلو و پشتِ مدلِ سه‌بعدی از خودِ عکس، بی عبورِ عکس از سطحِ جلو؛ ریلزِ چندزاویه با ضلعِ کوتاهِ ۷۲۰ تا ۱۰۸۰
 # 2.54: ساختِ شخصیتِ برند خودش ComfyUI را روشن می‌کند؛ ComfyUI بعد از ده دقیقه بی‌کاری رم و حافظهٔ کارت را پس می‌دهد
 START_TIME = time.time()                                          # this process started now (the panel checks the agent really restarted)
 HERE = os.path.dirname(os.path.abspath(__file__))                 # the code (replaced by every update)

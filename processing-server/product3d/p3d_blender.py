@@ -241,9 +241,9 @@ def remesh_voxel(obj, diag, divisions=220):
 
 
 def attach_projection(obj, photos, fallback_rgb):
-    """برای هر عکسِ قابل‌اعتماد دو ویژگیِ رأسی می‌گذارد: puv_i (UV ِ تصویر) و pw_i (وزنِ نرمال‌شدهٔ دید)؛ و pw_base (وزنِ رنگِ پایه).
+    """برای هر عکسِ قابل‌اعتماد دو ویژگیِ رأسی می‌گذارد: puv_i (UV ِ تصویر) و pw_i (وزنِ نرمال‌شدهٔ دید؛ جای نادیده صفر).
 
-    وزن‌ها در numpy حساب می‌شوند تا گرافِ گره‌ها در Blender ساده بماند:  رنگ = Σ pw_i·رنگِ_i + pw_base·پایه.
+    وزن‌ها در numpy حساب می‌شوند تا گرافِ گره‌ها در Blender ساده بماند:  رنگ = Σ a_i·رنگِ_i + (۱ − Σ a_i)·پایه، با a_i = pw_i·شفافیتِ عکس.
     ورودی: obj، photos (فهرستِ {cut, prm, yaw})، fallback_rgb (رنگِ پایه اگر رأس‌رنگ نیست). اثر جانبی: ساختنِ attribute ها. خروجی: تعدادِ عکس‌های استفاده‌شده.
     """
     me = obj.data
@@ -255,9 +255,10 @@ def attach_projection(obj, photos, fallback_rgb):
     me.vertex_normals.foreach_get("vector", nrm)
     nrm = nrm.reshape(-1, 3)
     ws = []
+    faces = mesh_arrays(obj)[1]
     for i, ph in enumerate(photos):
         uv = M.project_uv(v, ph["prm"])
-        w = M.view_weights(nrm, ph["prm"]["yaw"], power=2.0) * float(ph.get("weight", 1.0))
+        w = M.photo_weights(v, nrm, faces, ph["prm"]) * float(ph.get("weight", 1.0))
         ws.append(w)
         a = me.attributes.new("puv_%d" % i, "FLOAT2", "POINT")
         a.data.foreach_set("vector", uv.astype(np.float32).ravel())
@@ -266,8 +267,6 @@ def attach_projection(obj, photos, fallback_rgb):
     for i, w in enumerate(ws):
         a = me.attributes.new("pw_%d" % i, "FLOAT", "POINT")
         a.data.foreach_set("value", (w / tot).astype(np.float32))
-    a = me.attributes.new("pw_base", "FLOAT", "POINT")
-    a.data.foreach_set("value", np.full(len(v), 1.0, dtype=np.float32) * (base / tot if np.ndim(tot) else 1.0))
     return len(photos)
 
 
@@ -302,11 +301,14 @@ def make_bake_source_material(name, photos, has_vcol, fallback_rgb):
         rgb = _node(nt, "ShaderNodeRGB", -200, 400)
         rgb.outputs[0].default_value = (fallback_rgb[0], fallback_rgb[1], fallback_rgb[2], 1.0)
         base_col = rgb.outputs[0]
-    wb = _node(nt, "ShaderNodeAttribute", -200, 250, attribute_type="GEOMETRY", attribute_name="pw_base")
     acc = _node(nt, "ShaderNodeVectorMath", 100, 300, operation="SCALE")
     nt.links.new(base_col, acc.inputs[0])
-    nt.links.new(wb.outputs["Fac"], acc.inputs["Scale"])
+    acc.inputs["Scale"].default_value = 1.0
     cur = acc.outputs["Vector"]
+    # سهمِ پایه = ۱ منهای سهمی که عکس‌ها واقعاً پر کردند. با وزنِ ثابتِ پیشین (pw_base)، هرجا رأس بیرونِ لبهٔ عکس می‌افتاد رنگ تقریباً سیاه می‌شد
+    # (لبهٔ دستهٔ زردِ شیر، ۱۴۰۵/۱۰/۰۵).
+    left = _node(nt, "ShaderNodeMath", -60, 260, operation="SUBTRACT", use_clamp=True) if photos else None
+    covered = None
     for i, ph in enumerate(photos):
         y = 100 - i * 320
         uv = _node(nt, "ShaderNodeAttribute", -400, y, attribute_type="GEOMETRY", attribute_name="puv_%d" % i)
@@ -318,6 +320,13 @@ def make_bake_source_material(name, photos, has_vcol, fallback_rgb):
         wa = _node(nt, "ShaderNodeMath", 100, y - 160, operation="MULTIPLY")
         nt.links.new(w.outputs["Fac"], wa.inputs[0])
         nt.links.new(tex.outputs["Alpha"], wa.inputs[1])
+        if covered is None:
+            covered = wa.outputs["Value"]
+        else:
+            plus = _node(nt, "ShaderNodeMath", 220, y - 160, operation="ADD")
+            nt.links.new(covered, plus.inputs[0])
+            nt.links.new(wa.outputs["Value"], plus.inputs[1])
+            covered = plus.outputs["Value"]
         sc = _node(nt, "ShaderNodeVectorMath", 350, y, operation="SCALE")
         nt.links.new(tex.outputs["Color"], sc.inputs[0])
         nt.links.new(wa.outputs["Value"], sc.inputs["Scale"])
@@ -325,6 +334,10 @@ def make_bake_source_material(name, photos, has_vcol, fallback_rgb):
         nt.links.new(cur, add.inputs[0])
         nt.links.new(sc.outputs["Vector"], add.inputs[1])
         cur = add.outputs["Vector"]
+    if left is not None:
+        left.inputs[0].default_value = 1.0
+        nt.links.new(covered, left.inputs[1])
+        nt.links.new(left.outputs["Value"], acc.inputs["Scale"])
     nt.links.new(cur, em.inputs["Color"])
     return mat
 
@@ -745,7 +758,7 @@ def stage_build(job):
 
 
 def ensure_projection_on(target, source, photos, fallback, scale, box):
-    """ویژگی‌های تصویرکردن (puv_i/pw_i/pw_base) را روی منبعِ پخت می‌گذارد.
+    """ویژگی‌های تصویرکردن (puv_i/pw_i) را روی منبعِ پخت می‌گذارد.
 
     اگر target همان source است، ویژگی‌ها از قبل (قبل از مقیاس) ساخته شده‌اند و کاری لازم نیست؛ وگرنه برای رأس‌های target دوباره حساب می‌شوند
     (رأس‌ها در مختصاتِ مقیاس‌شده‌اند؛ پیش از تصویرکردن به مختصاتِ اصلی برمی‌گردند). ورودی: مقصد، منبع، عکس‌ها، رنگِ پایه، ضریبِ مقیاس، جعبهٔ اصلی.
@@ -764,9 +777,10 @@ def ensure_projection_on(target, source, photos, fallback, scale, box):
     me.vertex_normals.foreach_get("vector", nrm)
     nrm = nrm.reshape(-1, 3)
     ws = []
+    faces = mesh_arrays(target)[1]
     for i, ph in enumerate(photos):
         uv = M.project_uv(v, ph["prm"])
-        ws.append(M.view_weights(nrm, ph["prm"]["yaw"], power=2.0) * float(ph.get("weight", 1.0)))
+        ws.append(M.photo_weights(v, nrm, faces, ph["prm"]) * float(ph.get("weight", 1.0)))
         a = me.attributes.new("puv_%d" % i, "FLOAT2", "POINT")
         a.data.foreach_set("vector", uv.astype(np.float32).ravel())
     base = 0.06 if photos else 1.0
@@ -774,8 +788,6 @@ def ensure_projection_on(target, source, photos, fallback, scale, box):
     for i, w in enumerate(ws):
         a = me.attributes.new("pw_%d" % i, "FLOAT", "POINT")
         a.data.foreach_set("value", (w / tot).astype(np.float32))
-    a = me.attributes.new("pw_base", "FLOAT", "POINT")
-    a.data.foreach_set("value", (np.full(len(v), base) / tot if np.ndim(tot) else np.ones(len(v))).astype(np.float32))
 
 
 # ────────────────────────────────────────────────────────── مرحلهٔ render

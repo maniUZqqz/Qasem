@@ -755,7 +755,8 @@ def run_virtual(a, progress):
     if not moving_bars:
         rects = None
     wide_scale = mc.effective_wide_scale(rects, src_aspect, out_aspect) if moving_bars else 1.0
-    out_w, out_h = mc.pick_output_size(aw, ah, out_aspect, a.out_height or None, 1080, wide_scale=wide_scale)
+    max_h = mc.rows_for(1080, out_aspect)                                                # 1080 is the SHORT side: 1080 rows lying down, 1920 standing up
+    out_w, out_h = mc.pick_output_size(aw, ah, out_aspect, a.out_height or None, max_h, wide_scale=wide_scale)
 
     # 1. who is where
     an = analyse(ff, a.video, info, crop, models, duration, progress.sub(0.03, 0.30), start)
@@ -781,11 +782,11 @@ def run_virtual(a, progress):
     # where the head is, frame by frame: the hard rule that no close shot ever cuts the hair (mc.keep_headroom)
     head_top = mc.head_top_series(t_a, [mc.head_top_of(r) if r is not None else float("nan") for r in s1_rows], n_frames, fps)
     if not a.out_height:
-        # «auto» height: as many rows as the tightest shot can carry without being blown up much (never fewer than 720 unless the
+        # «auto» height: as many rows as the tightest shot can carry without being blown up much (the short side is never under 720 unless the
         # picture itself is smaller, never more than the wide shot has)
         tight = min(float(np.median([r[2] for r in rows])) for rows in all_targets.values())
-        want_h = max(720.0, min(1080.0, tight * ah * 1.5))
-        out_w, out_h = mc.pick_output_size(aw, ah, out_aspect, want_h, 1080, wide_scale=wide_scale)
+        want_h = max(mc.rows_for(720, out_aspect), min(max_h, tight * ah * 1.5))
+        out_w, out_h = mc.pick_output_size(aw, ah, out_aspect, want_h, max_h, wide_scale=wide_scale)
     log("source %dx%d (picture %dx%d%s%s), %.2f fps, %.1f s -> output %dx%d" % (info["width"], info["height"], aw, ah, " after cutting black bars" if bars else "",
                                                                           ", bars change %d times" % (len(mc.rect_segments(rects, fps)) - 1) if moving_bars else "", fps, duration, out_w, out_h))
     min_ch = mc.min_window_height(ah, out_h, a.max_upscale)
@@ -1139,7 +1140,7 @@ def run_card(a, progress, layers, models, ff, t_all):
     if not models.have("depth"):
         raise EngineError("the depth model is not installed on this node", "no_model")
     progress(0.1, "depth")
-    depth = mc.normalise_depth(depth_grid(models, base, gw, gh, depth_px))
+    depth, _range = mc.normalise_depth(depth_grid(models, base, gw, gh, depth_px))
     warp = CardWarper(plate, shade, cut, depth, a.move, a.amount, a.relief)
     fps, duration = float(a.fps or 30.0), float(a.duration or 4.0)
     n = max(2, int(round(duration * fps)))

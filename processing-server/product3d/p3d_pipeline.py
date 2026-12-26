@@ -31,7 +31,7 @@ import p3d_prep  # noqa: E402
 import p3d_qc  # noqa: E402
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform.startswith("win") else 0
-VERSION = "1.0"
+VERSION = "1.1"
 
 #: کیفیتِ رندر: {size تصویر، samples، turntable_frames، turntable_size، turntable_samples}
 RENDER_PRESETS = {
@@ -145,7 +145,6 @@ def orient(raw_ply, out_ply, rows, primary, log):
     c2 = (v.min(axis=0) + v.max(axis=0)) / 2.0
     v = v - c2
     pts = pts - c2
-    M.write_ply(out_ply, v.astype(np.float32), f, mesh["colors"])
     out = {"iou": round(float(score), 4), "rotation": R.tolist(), "photos": []}
     prm0 = M.projection_params(pts, masks[primary], 0.0)
     out["photos"].append({"index": primary, "cut": rows[primary]["cut"], "prm": prm0, "yaw": 0.0, "weight": 1.0, "iou": out["iou"], "trusted": True})
@@ -157,6 +156,16 @@ def orient(raw_ply, out_ply, rows, primary, log):
         prm = M.projection_params(pts, masks[r["index"]], yaw)
         out["photos"].append({"index": r["index"], "cut": r["cut"], "prm": prm, "yaw": yaw, "weight": 1.0, "iou": round(s, 4), "trusted": bool(trusted)})
         log("orient: extra photo %d -> yaw %d iou %.2f %s" % (r["index"], yaw, s, "" if trusted else "(not used)"))
+    colors, out["painted"] = mesh["colors"], False
+    if colors is None:                       # موتور فقط شکل داده: پشت و پهلو از رنگِ همان قطعهٔ دیده‌شده پر می‌شود، نه یک رنگِ ثابت
+        try:
+            colors = M.paint_from_photos(v, f, [{"rgba": np.asarray(Image.open(p["cut"]).convert("RGBA")), "prm": p["prm"], "weight": p["weight"]}
+                                                for p in out["photos"] if p["trusted"]])
+            out["painted"] = colors is not None
+        except Exception as exc:  # noqa: BLE001 — رنگِ بهتر نباید جلوی ساختِ مدل را بگیرد
+            log("paint failed (one colour for the unseen sides): %s: %s" % (type(exc).__name__, exc))
+            colors = None
+    M.write_ply(out_ply, v.astype(np.float32), f, colors)
     out["masks"] = {int(k): m for k, m in masks.items()}
     log("orient: primary iou %.3f" % score)
     return out
@@ -268,7 +277,7 @@ def run(job, log=print):
     oriented = os.path.join(work, "oriented.ply")
     ori = orient(raw, oriented, rows, primary, log)
     timings["orient"] = round(time.time() - t, 1)
-    res["orientation"] = {"iou": ori["iou"], "photos": [{k: v for k, v in p.items() if k not in ("prm", "cut")} for p in ori["photos"]]}
+    res["orientation"] = {"iou": ori["iou"], "painted": ori["painted"], "photos": [{k: v for k, v in p.items() if k not in ("prm", "cut")} for p in ori["photos"]]}
 
     # ── ۴) Blender build
     say(0.44, "build")

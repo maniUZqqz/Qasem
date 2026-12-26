@@ -715,6 +715,12 @@ def min_window_height(src_h_px, out_h_px, max_upscale=UPSCALE_HARD):
     return float(out_h_px / (max_upscale * src_h_px))
 
 
+def rows_for(short, out_aspect):
+    """Rows of a picture whose SHORT side is `short`: a landscape 1080 has 1080 rows, a reel 1080 has 1920. (The limit used to be counted in rows
+    for every shape, so a 720x1280 phone film came back as a 404x720 reel - too small for Instagram; 1405/10/05.)"""
+    return float(short) / min(1.0, float(out_aspect))
+
+
 def pick_output_size(src_active_w, src_active_h, out_aspect, req_h=None, max_h=1080, wide_scale=1.0):
     """Output (w, h) - both even. The WIDE shot is the sharpest the source can give, so the output never has more rows than
     the wide crop has (no made-up pixels in the base shot); `req_h` caps it further. `wide_scale` (<= 1) = how much of the full

@@ -365,6 +365,110 @@ def view_weights(normals, yaw, power=2.0, floor=0.0):
     return np.maximum(d, floor) ** power
 
 
+GRAZING = (0.12, 0.32)      # کسینوسِ زاویه: زیرِ اولی عکس اصلاً به کار نمی‌رود (روی سطحِ تقریباً کنارِ دید، عکس کش می‌آید)، بالای دومی کامل
+PAINT_SEEN = 0.30           # رأسی که دستِ‌کم این‌قدر رو به دوربین است «دیده‌شده» حساب می‌شود و رنگش را به همسایه‌های نادیده می‌دهد
+
+
+def visibility(verts, faces, prm, size=320, tol=0.025, samples=900000):
+    """کدام رأس‌ها از زاویهٔ این عکس پشتِ چیزِ دیگری نیستند؟ (نقشهٔ عمقِ متعامد.)
+
+    بی این، عکس از روی سطحِ جلو رد می‌شد و روی سطحِ پشتِ آن هم می‌افتاد: نوشتهٔ روی شیرِ ABAone دو بار دیده می‌شد (۱۴۰۵/۱۰/۰۵).
+    ورودی: verts N×3، faces M×3، prm از projection_params، size (خانه‌های نقشه)، tol (کسری از بزرگ‌ترین بُعد که هنوز «همان سطح» است).
+    خروجی: N بولی (True = دیده می‌شود). بی اثرِ جانبی.
+    """
+    R = rot_z(-prm["yaw"]).T
+    v = np.asarray(verts, dtype=np.float64) @ R
+    if len(np.asarray(faces)) == 0:
+        return np.ones(len(v), dtype=bool)
+    pts = np.concatenate([sample_surface(v, faces, samples), v])
+    lo, hi = v.min(axis=0), v.max(axis=0)
+    span = float(max((hi - lo).max(), 1e-9))
+    cell = float(max(hi[0] - lo[0], hi[2] - lo[2], 1e-9)) / (size - 1)
+
+    def cells(p):
+        """شمارهٔ خانهٔ هر نقطه روی نقشهٔ عمق. ورودی: K×3؛ خروجی: K عددِ صحیح."""
+        return np.rint((p[:, 0] - lo[0]) / cell).astype(np.int64) * (size + 1) + np.rint((p[:, 2] - lo[2]) / cell).astype(np.int64)
+
+    near = np.full((size + 1) * (size + 1), np.inf)
+    np.minimum.at(near, cells(pts), pts[:, 1])                       # دوربین در −Y است: y کوچک‌تر = نزدیک‌تر
+    return v[:, 1] <= near[cells(v)] + tol * span
+
+
+def photo_weights(verts, normals, faces, prm):
+    """وزنِ یک عکس روی هر رأس: رو به دوربین بودن × دیده‌شدن؛ سطح‌های تقریباً کنارِ دید حذف. ورودی: رأس‌ها، نرمال‌ها، وجه‌ها، prm. خروجی: N (۰..۱)."""
+    cos = view_weights(normals, prm["yaw"], power=1.0)
+    ease = np.clip((cos - GRAZING[0]) / (GRAZING[1] - GRAZING[0]), 0.0, 1.0)
+    return cos * cos * ease * visibility(verts, faces, prm)
+
+
+def vertex_normals(verts, faces):
+    """نرمالِ رأس‌ها (میانگینِ وزن‌دار با مساحتِ وجه‌ها). ورودی: verts، faces. خروجی: N×3 واحد."""
+    v, f = np.asarray(verts, dtype=np.float64), np.asarray(faces, dtype=np.int64)
+    n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+    out = np.stack([np.bincount(f.ravel(), weights=np.repeat(n[:, k], 3), minlength=len(v)) for k in range(3)], axis=1)
+    return out / np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-12)
+
+
+def sample_photo(rgba, uv):
+    """رنگ و شفافیتِ عکس در UV های داده‌شده (نزدیک‌ترین پیکسل). ورودی: H×W×4 uint8، uv N×2 (مبدأ پایین-چپ). خروجی: (N×3 float ِ ۰..۲۵۵، N بولیِ «روی خودِ محصول»)."""
+    a = np.asarray(rgba)
+    h, w = a.shape[:2]
+    x = np.rint(uv[:, 0] * w - 0.5).astype(np.int64)
+    y = np.rint((1.0 - uv[:, 1]) * h - 0.5).astype(np.int64)
+    inside = (x >= 0) & (x < w) & (y >= 0) & (y < h)
+    solid = _erode(a[..., 3] > 200, max(1, min(h, w) // 256))          # لبهٔ برش رنگِ زمینه دارد؛ یک نوارِ باریک کنار می‌رود
+    xi, yi = np.clip(x, 0, w - 1), np.clip(y, 0, h - 1)
+    return a[yi, xi, :3].astype(np.float64), inside & solid[yi, xi]
+
+
+def paint_from_photos(verts, faces, photos, seeds=7000, near=15, grid=88, seed=5):
+    """رنگِ رأسِ مدلی که خودش رنگ ندارد (Hunyuan فقط شکل می‌دهد)، از روی عکس‌ها.
+
+    رأسِ دیده‌شده رنگِ عکس را می‌گیرد؛ رأسِ نادیده (پشت، پهلو، زیرِ لبه) میانهٔ رنگِ نزدیک‌ترین نقطه‌های دیده‌شده را. پس پشتِ دستهٔ زرد زرد می‌ماند و
+    پشتِ بدنهٔ مشکی مشکی؛ پیش‌تر همهٔ نادیده‌ها یک رنگِ ثابت می‌گرفتند. میانه (نه میانگین) نوشته و لکهٔ کوچک را پشتِ کار پخش نمی‌کند.
+    ورودی: verts N×3، faces M×3، photos (فهرستِ {rgba، prm، weight؟})، seeds (تعدادِ نقطهٔ رنگ)، near (همسایه)، grid (ریزیِ محاسبه).
+    خروجی: N×3 uint8 یا None (هیچ جا دیده نشد). بی اثرِ جانبی.
+    """
+    v = np.asarray(verts, dtype=np.float64)
+    if not photos or not len(v):
+        return None
+    nrm = vertex_normals(v, faces)
+    acc, tot = np.zeros((len(v), 3)), np.zeros(len(v))
+    for ph in photos:
+        w = photo_weights(v, nrm, faces, ph["prm"]) * float(ph.get("weight", 1.0))
+        rgb, on = sample_photo(ph["rgba"], project_uv(v, ph["prm"]))
+        w = np.where(on & (w >= PAINT_SEEN ** 2), w, 0.0)
+        acc += rgb * w[:, None]
+        tot += w
+    seen = np.nonzero(tot > 0)[0]
+    if len(seen) < 50:
+        return None
+    out = np.zeros((len(v), 3))
+    out[seen] = acc[seen] / tot[seen, None]
+    hidden = np.nonzero(tot <= 0)[0]
+    if len(hidden):
+        rng = np.random.RandomState(seed)
+        src = seen if len(seen) <= seeds else rng.choice(seen, seeds, replace=False)
+        sp, sc = v[src].astype(np.float32), out[src]
+        lo, span = v.min(axis=0), float(max((v.max(axis=0) - v.min(axis=0)).max(), 1e-9))
+        # نقطه‌های نادیده در خانه‌های ریز جمع می‌شوند تا به‌جای صدها هزار جست‌وجو چند ده هزار جست‌وجو باشد
+        key = np.floor((v[hidden] - lo) / span * grid).astype(np.int64)
+        uniq, inv = np.unique(key[:, 0] * 1000003 + key[:, 1] * 1009 + key[:, 2], return_inverse=True)
+        inv = inv.ravel()
+        cnt = np.bincount(inv, minlength=len(uniq)).astype(np.float64)
+        cen = np.stack([np.bincount(inv, weights=v[hidden][:, k], minlength=len(uniq)) / cnt for k in range(3)], axis=1).astype(np.float32)
+        k = min(near, len(src))
+        col = np.empty((len(cen), 3))
+        s2 = (sp * sp).sum(axis=1)
+        for i in range(0, len(cen), 2000):
+            c = cen[i:i + 2000]
+            d = (c * c).sum(axis=1)[:, None] + s2[None, :] - 2.0 * (c @ sp.T)
+            idx = np.argpartition(d, k - 1, axis=1)[:, :k]
+            col[i:i + 2000] = np.median(sc[idx], axis=1)
+        out[hidden] = col[inv]
+    return np.clip(np.rint(out), 0, 255).astype(np.uint8)
+
+
 # ────────────────────────────────────────────────────────── سنجه‌های توپولوژی
 
 def topology_stats(faces, nverts=None):

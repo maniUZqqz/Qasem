@@ -291,6 +291,42 @@ class OrderTests(Base):
                 self.assertTrue(p.fell_back)
                 self.assertEqual(len(metis.calls), 1)
 
+    def test_a_busy_node_is_waited_for_when_metis_cannot_answer(self):
+        """گره فقط شلوغ است و کلیدِ متیس رد می‌شود ⇒ به‌جای شکست (و متنِ قالبی برای مشتری) دوباره و این بار با صبر در صفِ گره می‌نشیند."""
+        self.node()
+        waits = []
+
+        def provider(node, kind=None, claim_s=None, run_s=None, model=None):
+            """بارِ اول (مهلتِ کوتاه) شلوغ، بارِ دوم (مهلتِ بلند) جواب."""
+            waits.append(claim_s)
+            busy = routing.NodeFailed("سرورِ پردازش کار را در 45 ثانیه برنداشت.")
+            return FakeLocal(exc=busy if len(waits) == 1 else None)
+        metis = FakeMetis(exc=OllamaUnavailable("کلید API پذیرفته نشد (۴۰۱)."))
+        with mock.patch("services.ai.routing.node_provider", side_effect=provider):
+            p = self.routed(metis)
+            self.assertEqual(p.generate("x", "y"), "جواب لوکال")
+            self.assertEqual(waits, [None, routing.patient_claim_timeout()])
+            self.assertEqual((p.answered_via, p.fell_back, len(metis.calls)), ("local", False, 1))
+            # کلیدِ ردشده یادش می‌ماند: دفعهٔ بعد از همان اول با صبر، بی‌آن‌که ۴۵ ثانیه هدر برود
+            q = self.routed(metis)
+            self.assertEqual(q.generate("x", "y"), "جواب لوکال")
+            self.assertEqual(waits[2:], [routing.patient_claim_timeout()])
+            self.assertEqual(len(metis.calls), 1)
+
+    def test_a_busy_node_and_a_living_metis_do_not_wait(self):
+        """متیسِ سالم ⇒ همان ۴۵ ثانیه و رفتن سراغِ متیس؛ و اگر گره بارِ دوم هم نشد، خطای ترکیبی می‌آید نه حلقهٔ بی‌پایان."""
+        self.node()
+        busy = routing.NodeFailed("سرورِ پردازش کار را در 45 ثانیه برنداشت.")
+        with mock.patch("services.ai.routing.node_provider", return_value=FakeLocal(exc=busy)) as made:
+            self.assertEqual(self.routed(FakeMetis()).generate("x", "y"), "جواب متیس")
+            self.assertEqual(made.call_count, 1)
+            AiProviderState.objects.all().delete()
+            made.reset_mock()
+            with self.assertRaises(routing.AllProvidersFailed) as cm:
+                self.routed(FakeMetis(exc=OllamaUnavailable("کلید API پذیرفته نشد (۴۰۱)."))).generate("x", "y")
+            self.assertEqual(made.call_count, 2)
+            self.assertEqual(getattr(cm.exception, "node_waiting", ""), "ollama")
+
     def test_metis_failures_all_fall_to_local(self):
         """آزمون: metis failures all fall to local."""
         failures = [

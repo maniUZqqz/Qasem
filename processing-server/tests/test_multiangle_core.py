@@ -98,6 +98,15 @@ class WindowMath(unittest.TestCase):
         w, h = mc.pick_output_size(640, 360, 16 / 9, req_h=1080)
         self.assertEqual(h, 360)
 
+    def test_a_phone_film_stays_big_enough_for_a_reel(self):
+        """فیلمِ عمودیِ ۷۲۰×۱۲۸۰ باید ریلزِ ۷۲۰×۱۲۸۰ بدهد؛ سقفِ ۱۰۸۰ برای ضلعِ کوتاه است (پیش‌تر ۴۰۴×۷۲۰ بیرون می‌آمد)."""
+        self.assertEqual(mc.rows_for(1080, 16 / 9), 1080)
+        self.assertEqual(round(mc.rows_for(1080, 9 / 16)), 1920)
+        lim = mc.rows_for(1080, 9 / 16)
+        self.assertEqual(mc.pick_output_size(720, 1280, 9 / 16, mc.rows_for(720, 9 / 16), lim), (720, 1280))
+        self.assertEqual(mc.pick_output_size(2160, 3840, 9 / 16, None, lim), (1080, 1920))
+        self.assertEqual(mc.pick_output_size(1920, 1080, 16 / 9, None, mc.rows_for(1080, 16 / 9)), (1920, 1080))
+
     def test_upscale_report_and_min_window(self):
         """آزمون: «upscale report and min window»"""
         st = mc.upscale_stats(np.array([0.2, 0.2, 0.25]), 720, 720)
@@ -1019,6 +1028,46 @@ class ProductCard(unittest.TestCase):
         self.assertLess(int(np.abs(body - np.array([40, 60, 90])).max()), 14)
         self.assertGreater(int(out[20:60, 20:160].min()), 210)
         self.assertLess(int(out[236:244, 60:120].mean()), 200)
+
+    def test_the_whole_move_ends_in_a_video_file(self):
+        """کلِ `run_card` با مدلِ عمقِ ساختگی تا فایلِ mp4: همان مسیری که روی سرورِ پردازش اجرا می‌شود (نسخهٔ ۲٫۵۵ همین‌جا می‌افتاد و آزمونِ جزءها ندید)."""
+        import shutil
+        import subprocess
+        import tempfile
+        from types import SimpleNamespace
+        ff = shutil.which("ffmpeg")
+        try:
+            import cv2
+            import multiangle_engine as me
+        except Exception:  # noqa: BLE001
+            self.skipTest("opencv is needed")
+        if not ff:
+            self.skipTest("ffmpeg is needed")
+        d = tempfile.mkdtemp(prefix="ma-card-")
+        self.addCleanup(shutil.rmtree, d, True)
+        plate = np.full((320, 180, 3), 220, np.uint8)
+        cut = np.zeros((320, 180, 4), np.uint8)
+        cut[120:232, 50:130] = (40, 60, 90, 255)
+        src = plate.copy()
+        src[120:232, 50:130] = (40, 60, 90)
+        cv2.imwrite(os.path.join(d, "source.jpg"), src)
+        models = SimpleNamespace(depth=None, have=lambda k: True, devices=lambda: ({"depth": "CPU"}, []),
+                                 depth_map=lambda bgr, size=None: np.tile(np.linspace(3, 9, 40, dtype=np.float32), (70, 1)))
+        a = SimpleNamespace(input=os.path.join(d, "source.jpg"), out_dir=d, depth_size=392, move="orbit_right", amount=0.5, relief=1.0, fps=10, duration=0.6,
+                            ease="inout", format="reel")
+        steps = []
+        old = os.environ.get("NM_MULTIANGLE_NVENC")
+        os.environ["NM_MULTIANGLE_NVENC"] = "0"
+        try:
+            res = me.run_card(a, lambda f, m="": steps.append(m), (plate, plate, cut), models, ff, 0.0)
+        finally:
+            os.environ.pop("NM_MULTIANGLE_NVENC") if old is None else os.environ.__setitem__("NM_MULTIANGLE_NVENC", old)
+        self.assertEqual((res["output"]["width"], res["output"]["height"], res["output"]["frames"], res["layers"]), (180, 320, 6, True))
+        self.assertEqual(steps[-1], "done")
+        for name in ("move.mp4", "preview.jpg", "depth.png", "plan.json"):
+            self.assertGreater(os.path.getsize(os.path.join(d, name)), 100, name)
+        frames = subprocess.run([ff, "-v", "error", "-i", os.path.join(d, "move.mp4"), "-f", "null", "-"], capture_output=True)
+        self.assertEqual((frames.returncode, frames.stderr), (0, b""))
 
 
 @unittest.skipUnless(HAVE_NP, "numpy is needed")

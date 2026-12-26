@@ -17,6 +17,8 @@
 
   · گرهٔ خاموش هیچ‌وقت کار نمی‌گیرد: اگر الان آنلاین نیست، بی‌هیچ انتظاری می‌رود سراغِ مسیرِ دیگر.
   · اگر گره آنلاین است ولی کار را تا AI_NODE_CLAIM_TIMEOUT (۴۵ ثانیه) برنداشت (مثلاً سرگرمِ رندر است) ⇐ مسیرِ دیگر.
+    این عجله فقط وقتی درست است که مسیرِ دیگر زنده باشد: اگر کلیدِ متیس رد شده یا اعتبارش تمام است، کار در صفِ گره منتظرِ نوبتش می‌ماند؛ و اگر
+    متیس همان لحظه جواب نداد، دوباره به گره برمی‌گردد و این بار صبر می‌کند (۱۴۰۵/۱۰/۰۵: مشتری به‌جای جوابِ هوش مصنوعی متنِ قالبی می‌گرفت).
   · اگر بعد از برداشتن تا AI_NODE_RUN_TIMEOUT (۷ دقیقه) تمام نشد ⇐ مسیرِ دیگر.
   · اگر وسطِ کار گره قطع شد (heartbeat رفت) ⇐ همان لحظه مسیرِ دیگر، نه بعد از پایانِ مهلت.
   · بعد از اولین شکست، بقیهٔ همان کارِ چندمرحله‌ای مستقیم به مسیرِ دیگر می‌رود تا هر مرحله ۷ دقیقه هدر نرود.
@@ -87,6 +89,21 @@ def solo_claim_timeout():
     پارک شود و دوباره بیاید (۱۴۰۵/۰۸/۱۷: گره یک جا دارد و هر کار ۱ تا ۷ دقیقه ⇒ کارهای بعدی همیشه بیش از ۴۵ ثانیه منتظر بودند).
     سقفِ کلیِ compute.wait (۲×مهلت+۶۰) همچنان سرِ جایش است."""
     return int(_conf('AI_NODE_CLAIM_TIMEOUT_SOLO', 900))
+
+
+def in_worker():
+    """آیا الان داخلِ یک کارِ Celery هستیم (نه یک درخواستِ وب که کسی پشتِ صفحه منتظرش است)؟ خروجی: bool."""
+    try:
+        from celery import current_task
+        return bool(current_task)
+    except Exception:  # noqa: BLE001 — بی Celery (ابزار/آزمون)
+        return False
+
+
+def patient_claim_timeout():
+    """وقتی مسیرِ دیگری که امیدی به جوابش باشد نیست، چند ثانیه در صفِ گره بمانیم؟ در کارِ پس‌صحنه `solo_claim_timeout` (تا ۹۰۰)؛ در درخواستِ وب
+    کوتاه‌تر (`AI_NODE_CLAIM_TIMEOUT_WEB`، پیش‌فرض ۱۷۰): یک عکس حدودِ ۱۱۰ ثانیه کارت را می‌گیرد، پس نوبت می‌رسد و صفحه هم ده دقیقه معطل نمی‌ماند."""
+    return solo_claim_timeout() if in_worker() else min(solo_claim_timeout(), int(_conf('AI_NODE_CLAIM_TIMEOUT_WEB', 170)))
 
 
 def run_timeout_for(model):
@@ -419,6 +436,15 @@ class _Router:
             return None
         return self._all_failed(cfg.order(self.kind), failures)
 
+    def _alive_after(self, rest, cfg):
+        """آیا بینِ مسیرهای بعدی یکی هست که الان امیدی به جوابش باشد؟ کلیدِ ردشده و اعتبارِ تمام‌شده (LONG_TRIP) با تکرار درست نمی‌شود، پس
+        به‌خاطرش نباید صفِ گره را رها کرد. ورودی: فهرستِ مسیرهای بعدی، تنظیم. خروجی: bool. بی درخواستِ شبکه."""
+        for p in rest:
+            info = priority.open_failure(p, self._model_of(p, cfg))
+            if not info or info.get('kind') not in priority.LONG_TRIP:
+                return True
+        return False
+
     # ---- اجرا
     def _call_local(self, local_call, cfg, has_alt=True):
         """مسیرِ لوکال را اجرا می‌کند (آماده‌بودنِ گره، صف، انتظار)؛ ناآماده یا شکست ⇒ `NodeFailed`."""
@@ -444,8 +470,8 @@ class _Router:
             self._local_model_used = model        # اگر شکست خورد، مدارِ «همین مدل» باز شود نه مدلِ انتخابی
             from . import background
             prov = node_provider(state['node'], self.kind, model=model,
-                                 # پس‌زمینه (پولیشِ خودکار): در صفِ گره می‌ماند نه ۴۵ ثانیه؛ تعاملی با مسیرِ جایگزین ۴۵ ثانیه، بی‌جایگزین تا ۹۰۰
-                                 claim_s=background.claim_timeout() if background.is_background() else (None if has_alt else solo_claim_timeout()),
+                                 # پس‌زمینه (پولیشِ خودکار): در صفِ گره می‌ماند نه ۴۵ ثانیه؛ تعاملی با مسیرِ جایگزینِ زنده ۴۵ ثانیه، بی‌جایگزین patient_claim_timeout
+                                 claim_s=background.claim_timeout() if background.is_background() else (None if has_alt else patient_claim_timeout()),
                                  # کد (سایت‌ساز) مهلتِ خودش را دارد؛ مدلِ بزرگ فقط برای متن/پژوهش/بینایی وقتِ بیشتر می‌گیرد
                                  run_s=None if self.kind == CODE else run_timeout_for(model))
             try:
@@ -470,6 +496,7 @@ class _Router:
         self._local_model_used = ''
         failures = {}
         runnable = []
+        hurried = False                              # آیا گره فقط ۴۵ ثانیه مهلت گرفت (چون مسیرِ دیگری زنده بود)؟
         for p in order:
             pre = self._lifetime.get(p) or self._precheck(p)
             if pre is not None:
@@ -494,7 +521,8 @@ class _Router:
             model = self._model_of(p, cfg)
             try:
                 if p == LOCAL:
-                    result, model = self._call_local(local_call, cfg, has_alt)
+                    hurried = has_alt and self._alive_after(runnable[index + 1:], cfg)
+                    result, model = self._call_local(local_call, cfg, hurried)
                 else:
                     result, model = metis_call(has_alt)
             except Exception as exc:  # noqa: BLE001 — هر شکستی ⇒ مسیرِ دیگر؛ علتش ثبت می‌شود
@@ -517,6 +545,22 @@ class _Router:
             self.attempts.append({'via': p, 'model': model, 'ok': True, 'reason': '', 'tried': True})
             self._succeeded(p, model, first, failures, time.monotonic() - started)
             return result
+        busy = failures.get(LOCAL)
+        if hurried and busy is not None and busy.kind == 'busy' and LOCAL in runnable:
+            # گره فقط سرش شلوغ بود و مسیرِ دیگر هم جواب نداد ⇒ به‌جای شکست (و متنِ قالبی برای مشتری) این بار در صف می‌ماند
+            logger.info('AI route [%s/%s]: no other path answered — waiting for the busy node', self.task, self.kind)
+            self._lifetime.pop(LOCAL, None)
+            self.node_broken = ''
+            try:
+                result, model = self._call_local(local_call, cfg, False)
+            except Exception as exc:  # noqa: BLE001 — این بار واقعاً نشد
+                failures[LOCAL] = self._lifetime[LOCAL] = priority.classify(exc, LOCAL, self._local_model_used or '')
+                self.node_broken = failures[LOCAL].message
+                self.attempts.append({'via': LOCAL, 'model': self._local_model_used, 'ok': False, 'reason': failures[LOCAL].message, 'tried': True})
+            else:
+                self.attempts.append({'via': LOCAL, 'model': model, 'ok': True, 'reason': '', 'tried': True})
+                self._succeeded(LOCAL, model, first, failures, time.monotonic() - started)
+                return result
         raise self._all_failed(order, failures)
 
     def _succeeded(self, provider, model, first, failures, seconds):

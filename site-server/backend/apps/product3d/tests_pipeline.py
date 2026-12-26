@@ -127,6 +127,59 @@ class MeshMathTests(SimpleTestCase):
         self.assertAlmostEqual(w90[2], 1.0)
         self.assertAlmostEqual(w90[0], 0.0)
 
+    @staticmethod
+    def two_plates():
+        """دو صفحهٔ رو به دوربین: جلویی کوچک (y=−۰٫۵) و عقبی بزرگ (y=+۰٫۵)، هر دو ریز شده. خروجی: (رأس‌ها، وجه‌ها، تعدادِ رأسِ جلویی)."""
+        def plate(half, y, n=40):
+            """یک صفحهٔ n×n به نیم‌ضلعِ half در ژرفای y، نرمال رو به −Y. خروجی: (رأس، وجه)."""
+            g = np.linspace(-half, half, n)
+            x, z = np.meshgrid(g, g, indexing="ij")
+            v = np.stack([x.ravel(), np.full(n * n, y), z.ravel()], axis=1)
+            i, j = np.meshgrid(np.arange(n - 1), np.arange(n - 1), indexing="ij")
+            a = (i * n + j).ravel()
+            return v, np.concatenate([np.stack([a, a + n, a + 1], 1), np.stack([a + 1, a + n, a + n + 1], 1)])
+        v1, f1 = plate(0.4, -0.5)
+        v2, f2 = plate(1.0, 0.5)
+        return np.concatenate([v1, v2]), np.concatenate([f1, f2 + len(v1)]), len(v1)
+
+    def test_a_photo_does_not_shine_through_the_front(self):
+        """عکس روی سطحی که پشتِ سطحِ دیگری است نمی‌افتد (نوشتهٔ روی شیر دو بار دیده می‌شد)."""
+        v, f, k = self.two_plates()
+        pts = M.sample_surface(v, f, 60000)
+        prm = M.projection_params(pts, M.front_mask(pts, 256), 0.0)
+        see = M.visibility(v, f, prm)
+        self.assertTrue(see[:k].all())
+        inner = (np.abs(v[k:, 0]) < 0.35) & (np.abs(v[k:, 2]) < 0.35)
+        outer = (np.abs(v[k:, 0]) > 0.5) | (np.abs(v[k:, 2]) > 0.5)
+        self.assertFalse(see[k:][inner].any())
+        self.assertTrue(see[k:][outer].all())
+        n = M.vertex_normals(v, f)
+        self.assertTrue((n[:, 1] < -0.99).all())
+        w = M.photo_weights(v, n, f, prm)
+        self.assertEqual(w[k:][inner].max(), 0.0)
+        self.assertAlmostEqual(w[:k].min(), 1.0, places=5)
+
+    def test_unseen_sides_take_the_colour_of_their_own_part(self):
+        """پشتِ نیمهٔ زرد زرد می‌ماند و پشتِ نیمهٔ مشکی مشکی؛ نوشتهٔ سبزِ کوچک پشتِ کار پخش نمی‌شود."""
+        n = 120
+        t, p = np.meshgrid(np.linspace(0, np.pi, n), np.linspace(0, 2 * np.pi, 2 * n, endpoint=False), indexing="ij")
+        v = np.stack([np.sin(t) * np.cos(p), np.sin(t) * np.sin(p), np.cos(t)], -1).reshape(-1, 3)
+        i, j = np.meshgrid(np.arange(n - 1), np.arange(2 * n), indexing="ij")
+        a, b = (i * 2 * n + j).ravel(), (i * 2 * n + (j + 1) % (2 * n)).ravel()
+        f = np.concatenate([np.stack([a, a + 2 * n, b], 1), np.stack([b, a + 2 * n, b + 2 * n], 1)])
+        yy, xx = np.mgrid[0:400, 0:400]
+        disc = (xx - 200) ** 2 + (yy - 200) ** 2 < 150 ** 2
+        im = np.zeros((400, 400, 4), np.uint8)
+        im[disc] = (20, 20, 20, 255)
+        im[disc & (yy < 200)] = (250, 180, 10, 255)
+        im[250:256, 120:280] = (40, 230, 30, 255)
+        prm = M.projection_params(M.sample_surface(v, f), disc, 0.0)
+        c = M.paint_from_photos(v, f, [{"rgba": im, "prm": prm}])
+        back = v[:, 1] > 0.3
+        self.assertGreater(c[back & (v[:, 2] > 0.2)][:, 0].min(), 200)
+        self.assertLess(c[back & (v[:, 2] < -0.2)].max(), 60)
+        self.assertIsNone(M.paint_from_photos(v, f, []))
+
     def test_uv_coverage(self):
         """پوششِ UV: یک مثلثِ نیمِ مربع ≈ ۵۰٪."""
         tri = np.array([[[0, 0], [1, 0], [0, 1]]], dtype=float)

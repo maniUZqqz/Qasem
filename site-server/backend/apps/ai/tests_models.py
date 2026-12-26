@@ -952,6 +952,12 @@ class NodeTimeoutsTests(SimpleTestCase):
     def test_call_local_passes_the_longer_waits(self):
         """آزمون: call local passes the longer waits."""
         src = inspect.getsource(routing._Router._call_local)
-        self.assertIn("solo_claim_timeout()", src)
+        self.assertIn("patient_claim_timeout()", src)
         self.assertIn("run_timeout_for(model)", src)
-        self.assertIn("self._call_local(local_call, cfg, has_alt)", inspect.getsource(routing._Router._route))
+        self.assertIn("self._call_local(local_call, cfg, hurried)", inspect.getsource(routing._Router._route))
+        with mock.patch.object(routing, "in_worker", return_value=True):
+            self.assertEqual(routing.patient_claim_timeout(), routing.solo_claim_timeout())
+        with mock.patch.object(routing, "in_worker", return_value=False):
+            self.assertEqual(routing.patient_claim_timeout(), 170)
+            with override_settings(AI_NODE_CLAIM_TIMEOUT_SOLO=60):
+                self.assertEqual(routing.patient_claim_timeout(), 60)

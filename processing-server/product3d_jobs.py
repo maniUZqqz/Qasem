@@ -33,7 +33,7 @@ import threading
 import time
 import urllib.request
 
-VERSION = "1.0"
+VERSION = "1.1"
 HERE = os.path.dirname(os.path.abspath(__file__))
 P3D = os.path.join(HERE, "product3d")
 PIPELINE = os.path.join(P3D, "p3d_pipeline.py")

@@ -250,8 +250,8 @@ def generate(store, *, category: str = "", count: int = 5, topic: str = "", inst
     elif via == "mixed":
         message = "چند ایده از هوش مصنوعی آمد و بقیه از فرمول‌های آمادهٔ فارسی تکمیل شد."
     elif use_ai:
-        message = ("هوش مصنوعی در دسترس نبود، برای همین از فرمول‌های آمادهٔ فارسی استفاده شد" + (f" ({ai_info['reason']})" if ai_info["reason"] else "") +
-                   ". وقتی هوش مصنوعی برگردد همین دکمه پیشنهادهای هوشمند می‌دهد.")
+        why = ai_info["reason"].split("؛")[0].strip()          # فقط علتِ اول (سرور خاموش، اعتبار تمام)؛ دلیلِ کاملِ همهٔ مسیرها در ai.reason می‌ماند
+        message = "هوش مصنوعی در دسترس نبود" + (f" ({why})" if why else "") + "، برای همین از فرمول‌های آمادهٔ فارسی استفاده شد. وقتی هوش مصنوعی برگردد همین دکمه پیشنهادهای هوشمند می‌دهد."
     else:
         message = "ایده‌ها از فرمول‌های آمادهٔ فارسی ساخته شد (هوش مصنوعی خاموش بود)."
     return {"via": via, "ai": ai_info, "message": message, "ideas": ideas, "category": category, "topic": topic}

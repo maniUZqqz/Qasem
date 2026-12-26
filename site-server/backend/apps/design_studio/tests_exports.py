@@ -325,6 +325,17 @@ class SvgAndPackTests(Base):
         deck = zipfile.ZipFile(io.BytesIO(exports.build("pack_social", self.deck_bundle)[0]))
         self.assertTrue([n for n in deck.namelist() if "/landscape-1920x1080/" in n])
 
+    def test_social_canvas_continues_the_page_instead_of_a_flat_band(self):
+        """جلدِ رنگی در استوری و پستِ مربع: کنارِ صفحه همان رنگِ لبهٔ صفحه است، نه نوارِ یک‌رنگ؛ خودِ صفحه دست نمی‌خورد."""
+        page = Image.linear_gradient("L").resize((400, 566))
+        page = Image.merge("RGB", (page, page, Image.new("L", page.size, 200)))
+        for w, h in ((1080, 1080), (1080, 1920)):
+            out = exports.fit_canvas(page, w, h, (255, 0, 0))
+            self.assertEqual(out.size, (w, h))
+            spots = [((5, 200), (170, 200)), ((1075, 900), (910, 900))] if w == h else [((540, 5), (540, 199)), ((540, 1915), (540, 1720))]
+            for band, near in spots:
+                self.assertLess(max(abs(a - b) for a, b in zip(out.getpixel(band), out.getpixel(near))), 14, (band, near))
+
     def test_source_pack_has_document_fonts_licences_and_editable_pptx(self):
         """آزمون: «source pack has document fonts licences and editable pptx»"""
         z = zipfile.ZipFile(io.BytesIO(exports.build("pack_source", self.cat_bundle)[0]))

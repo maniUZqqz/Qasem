@@ -282,8 +282,8 @@ def ideate(store, topic: str, *, product=None, fmt: str = "youtube", count: int 
     elif via == "mixed":
         message = "چند ایده از هوش مصنوعی آمد و بقیه از فرمول‌های آمادهٔ فارسی تکمیل شد."
     elif use_ai:
-        message = ("هوش مصنوعی در دسترس نبود، برای همین از فرمول‌های آمادهٔ فارسی استفاده شد"
-                   + (f" ({ai_info['reason']})" if ai_info["reason"] else "") + ". وقتی هوش مصنوعی برگردد همین دکمه پیشنهادهای هوشمند می‌دهد.")
+        why = ai_info["reason"].split("؛")[0].strip()          # فقط علتِ اول؛ دلیلِ کاملِ همهٔ مسیرها در ai.reason می‌ماند
+        message = "هوش مصنوعی در دسترس نبود" + (f" ({why})" if why else "") + "، برای همین از فرمول‌های آمادهٔ فارسی استفاده شد. وقتی هوش مصنوعی برگردد همین دکمه پیشنهادهای هوشمند می‌دهد."
     else:
         message = "ایده‌ها از فرمول‌های آمادهٔ فارسی ساخته شد (هوش مصنوعی خاموش بود)."
     return {"topic": topic, "format": fmt, "via": via, "ai": ai_info, "message": message, "ideas": ideas}

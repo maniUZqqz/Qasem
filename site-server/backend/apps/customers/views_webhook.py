@@ -212,7 +212,7 @@ def _record_failure(conversation: Conversation, exc: Exception, retry: bool, pol
             store,
             Notification.Type.AI_ERROR,
             "AI به پیام مشتری جواب نداد — مشتری منتظر است",
-            body=f"گفتگو #{conversation.id}: {exc}",
+            body=f"گفتگو #{conversation.id}: {ai_retry.failure_reason(exc)}",
             link=links.conversation_link(conversation),
             context={"conversation_id": conversation.id},
         )

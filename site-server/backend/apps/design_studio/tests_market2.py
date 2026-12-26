@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw
 
 from apps.products.models import ProductImage
 
-from . import catalog_doc, catalog_pages as cp, deck_doc, images, products as prod, scene, services as S, typeset, ui_doc
+from . import catalog_doc, catalog_pages as cp, deck_doc, images, layout, products as prod, scene, services as S, typeset, ui_blocks, ui_doc
 from .tests_marketfix import make_store
 
 ATTRS = [["گروه کالا", "اتصالات"], ["تعداد سایز", "۴۱"], ["نمونه کد کالا", "0971240-83532-0073، 0971240-83532-0112005000050"], ["نام (en)", "Coupling"],
@@ -172,6 +172,19 @@ class DeckLayoutTests(SimpleTestCase):
         """آبپاش در برابرِ اتصال (گروهِ جدا و بی مشخصهٔ مشترک) اسلایدِ مقایسه نمی‌گیرد."""
         got = self.slides([product(1, category="آبپاش", attrs=[["شعاع", "۱۸ متر"]]), product(2, attrs=[["جنس", "پلیمر"]])])
         self.assertNotIn("comparison", [s["type"] for s in got])
+
+
+class LandingCardTests(SimpleTestCase):
+    """کارت‌های صفحهٔ فرود."""
+
+    def test_cards_of_one_row_are_equally_tall(self):
+        """کارتِ کم‌متن کنارِ کارتِ پرمتن: قابِ هر سه کارت هم‌قد است (پیش از این ردیف ناهموار دیده می‌شد)."""
+        kit = ui_blocks.Kit("desktop", {"radius": 14}, font_head="vazirmatn", font_body="vazirmatn")
+        items = [{"title": "یک", "text": "کوتاه"}, {"title": "دو", "text": "متنِ بلند " * 12}, {"title": "سه", "text": "کوتاه"}]
+        out, _size = layout.solve(ui_blocks.features(kit, {"title": "الف", "items": items}, "b1", "feat_icon_grid"), 1440)
+        cards = [round(x["h"]) for x in out if x.get("fill") == "var:surface"]
+        self.assertEqual(len(cards), 3)
+        self.assertEqual(len(set(cards)), 1, cards)
 
 
 class ShopLandingTests(TestCase):

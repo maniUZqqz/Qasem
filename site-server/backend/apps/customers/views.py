@@ -173,7 +173,7 @@ class ChatView(APIView):
                 store,
                 Notification.Type.AI_ERROR,
                 "AI پاسخ نداد — مشتری منتظر است",
-                body=f"گفتگو #{conversation.id}: {exc}",
+                body=f"گفتگو #{conversation.id}: {ai_retry.failure_reason(exc)}",
                 link=links.conversation_link(conversation),
                 context={"conversation_id": conversation.id},
             )
@@ -182,8 +182,9 @@ class ChatView(APIView):
                     "error": {
                         "code": "ai_unavailable",
                         # این‌جا چتِ آزمایشیِ پنل است: صاحبِ فروشگاه باید بداند مشتریِ واقعی همین الان چه می‌بیند
-                        "message": f"پاسخ AI در دسترس نیست: {exc} مشتریِ واقعی در این حالت این پیام را می‌گیرد: "
-                                   f"«{ai_retry.ACK_TEXT}» و هر وقت هوش مصنوعی برگردد جوابش خودکار فرستاده می‌شود.",
+                        "message": ("پاسخ AI در دسترس نیست: " + (str(exc) if request.user.is_staff else ai_retry.failure_reason(exc))
+                                    + f" مشتریِ واقعی در این حالت این پیام را می‌گیرد: «{ai_retry.ACK_TEXT}»"
+                                    + (" و هر وقت هوش مصنوعی برگردد جوابش خودکار فرستاده می‌شود." if request.user.is_staff else "")),
                     },
                     "conversation_id": conversation.id,
                 },

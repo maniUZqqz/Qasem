@@ -11,7 +11,7 @@ import re
 import zipfile
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageFilter
 
 from . import catalog_doc, deck_doc, fonts, images, pdf, pptx, render_png, render_svg, scene, typeset, ui_doc, ui_frames
 
@@ -189,11 +189,19 @@ def pages_zip(b: Bundle, fmt: str, params: dict, progress=None) -> bytes:
 
 
 def fit_canvas(im: Image.Image, w: int, h: int, bg: tuple) -> Image.Image:
-    """تصویر را بدونِ بریدن در بومِ w×h می‌گذارد (وسط، با رنگِ زمینهٔ صفحه)."""
+    """تصویر را بدونِ بریدن در بومِ w×h می‌گذارد (وسط). جای خالی ادامهٔ همان لبهٔ صفحه است، نه نوارِ یک‌رنگ: روی جلدِ رنگی دو نوارِ ناجور دیده می‌شد."""
     k = min(w / im.width, h / im.height)
-    r = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
+    r = im.convert("RGB").resize((min(w, max(1, round(im.width * k))), min(h, max(1, round(im.height * k)))), Image.LANCZOS)
     canvas = Image.new("RGB", (w, h), bg)
-    canvas.paste(r, ((w - r.width) // 2, (h - r.height) // 2))
+    x, y = (w - r.width) // 2, (h - r.height) // 2
+    soft = ImageFilter.GaussianBlur(12)
+    if x > 0:
+        for edge, at, size in ((0, 0, x), (r.width - 1, x + r.width, w - x - r.width)):
+            canvas.paste(r.crop((edge, 0, edge + 1, r.height)).resize((size, r.height)).filter(soft), (at, y))
+    if y > 0:
+        for edge, at, size in ((0, 0, y), (r.height - 1, y + r.height, h - y - r.height)):
+            canvas.paste(r.crop((0, edge, r.width, edge + 1)).resize((r.width, size)).filter(soft), (x, at))
+    canvas.paste(r, (x, y))
     return canvas
 
 

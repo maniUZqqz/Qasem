@@ -125,6 +125,25 @@ class RecordingTests(Base):
         note = Notification.objects.get(store=self.store, type=Notification.Type.AI_ERROR)
         self.assertEqual(note.link, f"/stores/{self.store.pk}/chat?c={conversation.pk}")
 
+    def test_the_shop_reads_a_plain_sentence_and_only_the_site_admin_sees_the_provider_details(self):
+        """آزمون: نامِ سرویس، کلید و کدِ HTTP در پیام و زنگولهٔ صاحبِ فروشگاه نیست؛ مدیرِ سایت دلیلِ کامل را می‌بیند."""
+        from services.ai import priority, routing
+
+        exc = routing.AllProvidersFailed("هیچ‌کدام جواب ندادند — لوکال: سرورِ پردازش خاموش است؛ متیس: کلید پذیرفته نشد (۴۰۱/۴۰۳)", {
+            "local": priority.Failure("offline", "سرورِ پردازش خاموش است", "local"), "metis": priority.Failure("bad_key", "کلید پذیرفته نشد", "metis")})
+        for staff in (False, True):
+            User.objects.filter(pk=self.owner.pk).update(is_staff=staff)
+            with patch("apps.customers.turn.run_sales_agent", side_effect=exc):
+                r = self.client.post(f"/api/v1/stores/{self.store.pk}/chat/", {"message": "سلام"}, content_type="application/json")
+            self.assertEqual(r.status_code, 503)
+            text = r.json()["error"]["message"]
+            self.assertIn("سرورِ پردازش خاموش است", text)
+            self.assertIn(ai_retry.ACK_TEXT, text)
+            self.assertEqual("متیس" in text, staff)
+            note = Notification.objects.filter(store=self.store, type=Notification.Type.AI_ERROR).latest("id")
+            self.assertNotIn("متیس", note.body)
+            self.assertIn("خودش جواب می‌دهد", note.body)
+
     def test_a_policy_block_links_to_the_data_policy_page_not_a_blank_route(self):
         """آزمون: «a policy block links to the data policy page not a blank route»"""
         blocked = PolicyBlocked("سیاست داده", "text", ["r"])

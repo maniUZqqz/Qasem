@@ -87,11 +87,19 @@ def config() -> dict:
 
 # ----------------------------------------------------------------- recording
 def failure_reason(exc: BaseException | None) -> str:
-    """One Persian sentence for the owner — never a traceback."""
+    """One Persian sentence for the owner — never a traceback.
+
+    وقتی هر دو مسیر جواب نداده‌اند، نامِ سرویس، کلید و کدِ HTTP به کارِ صاحبِ فروشگاه نمی‌آید: فقط می‌گوید چه شده و بعدش چه می‌شود.
+    متنِ کاملِ فنی در لاگِ سرور است و مدیرِ سایت آن را در چتِ آزمایشی هم می‌بیند."""
     if exc is None:
         return "پاسخی برای این پیام ثبت نشد."
     if isinstance(exc, PolicyBlocked):
         return ("سیاست داده‌ی فروشگاه جلوی پاسخ AI را گرفت — " + str(exc))[:300]
+    failures = getattr(exc, "failures", None)
+    if failures:
+        local = failures.get("local")
+        why = "سرورِ پردازش خاموش است" if getattr(local, "kind", "") == "offline" else "هوش مصنوعی همین حالا در دسترس نیست"
+        return f"{why}. هر وقت برگردد خودش جواب می‌دهد؛ اگر عجله دارید خودتان جواب بدهید."
     if isinstance(exc, OllamaError):
         return (str(exc) or "هوش مصنوعی در دسترس نبود.")[:300]
     return "خطای پیش‌بینی‌نشده هنگام ساختن پاسخ؛ جزئیات در لاگ سرور است."

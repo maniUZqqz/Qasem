@@ -150,6 +150,10 @@ class Kit:
         """
         return self.frame(children, dir="grid", cols=cols or self.d["cols"], gap=gap or self.d["gap"], w="fill", **kw)
 
+    def cards(self, children, cols=None) -> dict:
+        """شبکهٔ کارت‌ها: کارت‌های هر ردیف هم‌قدِ بلندترین کارتِ همان ردیف‌اند (مثلِ خودِ سایت). بی این، کارتِ کم‌متن کوتاه می‌ماند و ردیف ناهموار دیده می‌شد."""
+        return self.grid(children, cols=cols, align="stretch")
+
     def section(self, children, bg=None, py=None, id=None, name="", align_center=False, gap=None) -> dict:
         """گرهٔ «بخش» (section) را با پس‌زمینه و فاصلهٔ عمودی می‌سازد.
 
@@ -315,7 +319,7 @@ def features(k: Kit, props: dict, block_id: str, key: str) -> dict:
                 for it in items[:8]]
         body = k.frame(rows, gap=22, w="fill")
     else:
-        body = k.grid(cards, cols=(4 if len(cards) in (4, 8) and d["cols"] == 3 else d["cols"]) if not bento else (1 if k.phone else 3))      # چهار کارت در یک ردیف، نه سه به‌علاوهٔ یک
+        body = k.cards(cards, cols=(4 if len(cards) in (4, 8) and d["cols"] == 3 else d["cols"]) if not bento else (1 if k.phone else 3))      # چهار کارت در یک ردیف، نه سه به‌علاوهٔ یک
     return k.section([x for x in (head, body) if x], id=block_id, name="ویژگی‌ها")
 
 
@@ -359,7 +363,7 @@ def pricing(k: Kit, props: dict, block_id: str, key: str) -> dict:
         kids += [k.text("✓ " + f, d["body"], 400, fg, w="fill") for f in feats[:7]]
         kids.append(k.button(_g(p, "button") or "انتخاب", "soft" if hi else "filled"))
         cards.append(k.card(kids, gap=12, fill="var:primary" if hi else "var:surface", stroke=None if hi else {"color": "var:line", "w": 1.2}))
-    body = k.grid(cards, cols=min(len(cards) or 1, d["cols"])) if cards else None
+    body = k.cards(cards, cols=min(len(cards) or 1, d["cols"])) if cards else None
     return k.section([x for x in (head, body) if x], id=block_id, name="قیمت‌ها")
 
 
@@ -378,7 +382,7 @@ def testimonials(k: Kit, props: dict, block_id: str, key: str) -> dict:
     cards = [k.card([k.text("“" + _g(it, "text") + "”", d["body"] * 1.05, 500, "var:text", w="fill", lh=1.75),
                      k.frame([{"t": "rect", "w": 40, "h": 40, "fill": "var:primary@20", "radius": 20}, k.frame([k.text(_g(it, "name"), d["body"], 700, "var:text", w="fill"), k.text(_g(it, "role"), d["small"], 400, "var:muted", w="fill")], gap=2, w="fill", grow=1)],
                              dir="h", gap=12, w="fill", align="center")], gap=16) for it in items[:6]]
-    body = k.grid(cards, cols=min(d["cols"], max(1, len(cards)))) if cards else None
+    body = k.cards(cards, cols=min(d["cols"], max(1, len(cards)))) if cards else None
     return k.section([x for x in (head, body) if x], id=block_id, name="نظر مشتریان")
 
 
@@ -440,7 +444,7 @@ def cards_family(k: Kit, props: dict, block_id: str, key: str) -> dict:
         if it.get("button"):
             kids.append(k.text(_g(it, "button") + " ←", d["small"], 700, "var:primary", w="fill"))
         cards.append(k.card(kids, gap=10))
-    body = k.grid(cards, cols=d["cols"]) if cards else None
+    body = k.cards(cards, cols=d["cols"]) if cards else None
     return k.section([x for x in (head, body) if x], id=block_id, name="کارت‌ها")
 
 

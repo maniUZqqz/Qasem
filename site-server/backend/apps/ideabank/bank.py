@@ -26,7 +26,7 @@ from .seeds import BUILTIN_IDEAS
 TEXT_FIELDS = ("title", "logline", "hook", "shoot", "cta")
 LIMITS = {"title": 120, "logline": 600, "hook": 300, "shoot": 600, "cta": 80}
 FIELDS = {"category": "tips", "format": DEFAULT_FORMAT, "channel": DEFAULT_CHANNEL, "tags": [], "title": "", "logline": "", "hook": "", "shoot": "",
-          "cta": "", "occasion": None}
+          "cta": "", "occasion": None, "news": None}
 
 
 class BankError(Exception):
@@ -97,6 +97,13 @@ def _occasion(v: Any) -> dict | None:
     return {"month": month, "day": day, "name": _s(v.get("name"), 80)}
 
 
+def _news(v: Any) -> dict | None:
+    """خبرِ واقعیِ پشتِ ایده {title, url, publisher, published} (services.research.news). ناقص یا نشانیِ غیرِ http ⇒ None."""
+    if not isinstance(v, dict) or not str(v.get("url") or "").startswith(("http://", "https://")) or not v.get("title"):
+        return None
+    return {"title": _s(v.get("title"), 180), "url": _s(v.get("url"), 500), "publisher": _s(v.get("publisher"), 60), "published": _s(v.get("published"), 40)}
+
+
 def normalize(data: dict | None) -> dict:
     """ایدهٔ کامل و امن: کلیدِ ناشناخته دور ریخته، enumها به مقدارِ مجاز بسته می‌شوند، متن‌ها سقف دارند."""
     d = data or {}
@@ -113,6 +120,8 @@ def normalize(data: dict | None) -> dict:
             v = _tags(v)
         elif k == "occasion":
             v = _occasion(v)
+        elif k == "news":
+            v = _news(v)
         else:
             v = _s(v, LIMITS[k])
         out[k] = v

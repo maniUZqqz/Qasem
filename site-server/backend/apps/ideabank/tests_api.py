@@ -203,7 +203,7 @@ class StartTests(ApiBase):
         self.assertEqual((b["target"], b["tab"], b["product_id"]), ("studio", "video", self.product.pk))
         self.assertIn("برنامه‌سازِ هوشمند", b["brief"])                                      # {محصول} پر شده
         self.assertNotIn("{", b["brief"] + b["detail"])
-        self.assertLessEqual(len(b["brief"]), 200)                                             # «هدف» یک CharField(200) است
+        self.assertLessEqual(len(b["brief"]), 1000)                                             # «هدف» متنِ آزاد است
         self.assertLessEqual(len(b["detail"]), 500)
         self.assertIn("چه بگیریم", b["detail"])
         self.assertEqual([t["key"] for t in b["tabs"]], ["video", "image", "caption"])

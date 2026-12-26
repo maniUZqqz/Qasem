@@ -73,7 +73,7 @@ export default function CaptionsPanel({ productId, brief = "" }: { productId: nu
   const [editError, setEditError] = useState<string | null>(null);
   const [platforms, setPlatforms] = useState<string[]>(["INSTAGRAM", "TELEGRAM", "LINKEDIN"]);
   const [tone, setTone] = useState("");
-  const [objective, setObjective] = useState(brief.slice(0, 200));   // از بانکِ ایده: خلاصهٔ ایده
+  const [objective, setObjective] = useState(brief.slice(0, 1200));   // از بانکِ ایده: خلاصهٔ ایده
   // beter.md #11: the caption is written FOR a content item, not the bare product
   const [images, setImages] = useState<GeneratedImageInfo[]>([]);
   const [videoScript, setVideoScript] = useState<VideoScriptInfo | null>(null);
@@ -268,7 +268,9 @@ export default function CaptionsPanel({ productId, brief = "" }: { productId: nu
           <Input value={tone} onChange={(e) => setTone(e.target.value)} placeholder="صمیمی، لوکس…" />
         </Field>
         <Field label="هدف کمپین (اختیاری)">
-          <Input
+          <TextArea
+            rows={objective.length > 90 ? 6 : 1}
+            maxLength={1200}
             value={objective}
             onChange={(e) => setObjective(e.target.value)}
             placeholder="مثلاً فروش پاییزه"
@@ -351,7 +353,7 @@ export default function CaptionsPanel({ productId, brief = "" }: { productId: nu
                     className="h-8 w-8 rounded object-cover"
                   />
                 )}
-                <span className="text-[10px] text-slate-500">{caption.about_label || caption.objective}</span>
+                <span className="text-[10px] text-slate-500">{caption.about_label || (caption.objective.length > 90 ? `${caption.objective.slice(0, 88)}…` : caption.objective)}</span>
               </div>
               {(caption.warnings?.length ?? 0) > 0 && (
                 <ul className="mb-2 space-y-1 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800">

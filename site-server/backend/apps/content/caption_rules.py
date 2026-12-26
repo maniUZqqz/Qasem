@@ -86,6 +86,8 @@ def limit_emoji(text: str, max_n: int) -> str:
         if stacked or kept >= max_n:
             out.append(text[pos:match.start()])
             pos = match.end()
+            if not stacked and "\n" in text[:match.start()] and not text[:match.start()].rsplit("\n", 1)[1].strip() and text[pos:pos + 1] == " ":
+                out.append("•")                         # نشانهٔ سرِ خطِ فهرست بود؛ بی آن، سطر بی‌نشانه و با یک فاصلهٔ اضافه می‌ماند
             changed = True
         else:
             kept += 1
@@ -96,7 +98,11 @@ def limit_emoji(text: str, max_n: int) -> str:
     # tidy what the removal left behind: double spaces, a space before the full stop
     result = re.sub(r"[ \t]{2,}", " ", result)
     result = re.sub(r"[ \t]+([.!؟?،,؛:])", r"\1", result)
-    return "\n".join(line.rstrip() for line in result.split("\n")).strip()
+    lines = [line.rstrip() for line in result.split("\n")]
+    for i in range(len(lines) - 2, -1, -1):              # «✅ … • … • …»: فهرستِ نیمه‌ایموجی یکدست می‌شود
+        if lines[i + 1].startswith("• ") and _CLUSTER.match(lines[i]):
+            lines[i] = "•" + lines[i][_CLUSTER.match(lines[i]).end():]
+    return "\n".join(lines).strip()
 
 
 def limit_emoji_budget(texts: dict, budget: int) -> dict:
@@ -120,6 +126,50 @@ def limit_emoji_budget(texts: dict, budget: int) -> dict:
                 left -= 1
                 progress = True
     return {key: limit_emoji(text, keep[key]) for key, text in clean.items()}
+
+
+# ── lines and points ─────────────────────────────────────────────────────────
+
+_MARKDOWN_ITEM = re.compile(r"^[ \t]*(?:[*\-–—▪●◦·]|•)[ \t]+", re.MULTILINE)
+
+
+def tidy_lines(text: str) -> str:
+    """فهرست و تأکیدِ مارک‌داونیِ مدل به شکلی که اینستاگرام و تلگرام درست نشان می‌دهند: «* نکته» ⇒ «• نکته»، «**مهم**» ⇒ «مهم». ورودی/خروجی: str."""
+    t = re.sub(r"(\*\*|__)(?=\S)(.+?)(?<=\S)\1", r"\2", text or "")
+    return re.sub(r"\n{3,}", "\n\n", _MARKDOWN_ITEM.sub("• ", t)).strip()
+
+
+#: برچسبِ خالی یا وعده به‌جای خودِ نکته
+_NOT_A_POINT = re.compile(r"یاد می ?دهد|یاد می ?ده|یاد می ?گیرید|محتوای آموزشی|کمک می ?کند|کمک می ?کنه|کمکتون|کمک میکنه")
+
+
+def clean_points(raw) -> list[str]:
+    """نکته‌های خودِ محتوا از جوابِ مدل. ورودی: فهرستِ خام؛ خروجی: حداکثر سه جملهٔ کامل؛ کمتر از دو جملهٔ درست ⇒ خالی (متن دست نمی‌خورد)."""
+    raw = [raw] if isinstance(raw, str) else raw if isinstance(raw, list) else []
+    lines = [line for p in raw if isinstance(p, str) for line in p.split("\n")]         # مدل گاهی هر سه را در یک رشته با سرِ خط می‌دهد
+    rows = [re.sub(r"\s+", " ", p).strip().lstrip("*•-–0123456789۰۱۲۳۴۵۶۷۸۹.) ").strip() for p in lines]
+    good = [p[:180] for p in rows if len(p.split()) >= 5 and re.search("[\u0600-\u06ff]", p) and not _NOT_A_POINT.search(p.replace("\u200c", " "))]
+    return good[:3] if len(good) >= 2 else []
+
+
+def with_points(long_text: str, points: list[str]) -> str:
+    """متنِ بلندی که واقعاً نکته‌ها را دارد. اگر مدل نکته‌ها را نوشته ولی در متن فقط برچسبشان را آورده، فهرستِ برچسب‌ها با خودِ نکته‌ها عوض می‌شود
+    (یا پیش از بندِ آخر می‌آید). ورودی: متنِ بلند، خروجیِ clean_points؛ خروجی: متن."""
+    if not points:
+        return long_text
+    words = lambda t: set(w for w in _TOKEN.findall(normalize(t)) if len(w) > 2)  # noqa: E731
+    have = words(long_text)
+    if sum(len(words(p) & have) >= 0.7 * len(words(p)) for p in points) >= 2:
+        return long_text
+    text, block = tidy_lines(long_text), "\n".join(f"• {p}" for p in points)
+    lines = text.split("\n")
+    marked = [i for i, line in enumerate(lines) if line.startswith("• ")]
+    if marked:
+        head, tail = lines[:marked[0]], [line for line in lines[marked[-1] + 1:]]
+    else:
+        paragraphs = [p for p in re.split(r"\n+", text) if p.strip()]
+        head, tail = (paragraphs[:-1], paragraphs[-1:]) if len(paragraphs) > 1 else (paragraphs, [])
+    return "\n".join(x for x in ("\n".join(head).strip(), block, "\n".join(tail).strip()) if x)
 
 
 # ── hashtags ─────────────────────────────────────────────────────────────────

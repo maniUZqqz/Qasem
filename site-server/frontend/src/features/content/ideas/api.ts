@@ -35,6 +35,8 @@ export type Idea = {
   shoot: string;
   cta: string;
   occasion: { month: number; day: number; name: string } | null;
+  /** خبرِ واقعیِ پشتِ ایدهٔ خبری؛ نشانی‌اش روی کارت باز می‌شود. */
+  news?: { title: string; url: string; publisher: string; published: string } | null;
   /** همان متن‌ها با جای‌گیرهای پرشده از پروفایلِ فروشگاه — این را نشان بده. */
   filled: Filled;
   /** جاهای خالیِ «[...]» که فروشگاه باید با دادهٔ واقعی پر کند. */

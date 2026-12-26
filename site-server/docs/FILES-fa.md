@@ -121,6 +121,7 @@
 - `trend_models.py` — ترندها و ایده‌های محتوا که از آن‌ها ساخته می‌شود: `Trend` (جهانی)، `TrendIdea` (مخصوصِ فروشگاه)، `TrendRefreshState` (وضعیتِ به‌روزرسانی)، `StoreTrendGroups`.
 - `trend_refresh.py` — پر نگه‌داشتنِ تبِ ترندها بدونِ فشارِ دکمه: `ensure_fresh()` در صورتِ کهنگی یک به‌روزرسانی صف می‌کند؛ `run()` اجرا، `needs_refresh()`، `is_running()`، `freshness()` وضعیت را می‌گویند.
 - `trend_text.py` — شکلِ‌های ریشه‌ای کلمه‌ها تا «ورزشی» و «ورزشکاران» هم «ورزش» شناخته شوند (فارسی و انگلیسی): `stems`، `stem_sequence`، `same_word`، `contains_phrase`.
+- `news.py` — خبرِ واقعیِ همان روز از فیدِ رسمیِ خبرگزاری‌ها برای محتوای خبری (`wants_news`، `latest`، `block`، `brief`)؛ حوزه‌ها در `TOPICS`.
 - `trends.py` — تبدیلِ «این ترند است» به «این را دربارهٔ این محصول بساز»: ربطِ ترند به فروشگاه (`relevance`)، گروه‌بندی (`detect_groups`)، رتبه‌بندی با مدل (`rank_with_llm`، `rank_for_store`) و ساختنِ پرامپتِ ایده (`build_idea_prompt`).
 - `urls.py` — مسیرهای `/api/v1/…` اپِ AI: تحلیلِ محصول و بازار، embeddings، رقبا/فرصت‌ها/گزارشِ سود، ترندها و ایده‌ها، سیاستِ داده، وضعیت و اولویتِ AI (فقط کارکنان) و مدل‌های محلی.
 - `views.py` — ویوهای تحلیلِ محصول و بازار: `ProductAnalyzeView` (شروعِ تحلیلِ هوشمندِ محصول)، `ProductIntelligenceView` (خواندنِ نتیجه)، `MarketAnalysisView` (تحلیلِ بازار)، `EmbeddingsView` (وضعیت/ساختِ embedding محصولات).

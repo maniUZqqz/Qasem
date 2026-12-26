@@ -445,7 +445,7 @@ class ValidateWithProductTests(TestCase):
         text = prompts.build_captions_prompt(self.single, None, ["INSTAGRAM"], "", "")
         self.assertNotIn("«نیم‌فاصله»", text)
         self.assertNotIn("«نیم‌فاصله»", text)
-        self.assertEqual(prompts.CAPTIONS_PROMPT_VERSION, "9")
+        self.assertEqual(prompts.CAPTIONS_PROMPT_VERSION, "10")
 
 
 def _answer(**over):
@@ -533,3 +533,31 @@ class CaptionTaskEnforcementTests(TestCase):
         caption = Caption.objects.order_by("-id").first()
         messages = job.result["warnings"][str(caption.id)] if str(caption.id) in job.result["warnings"]             else job.result["warnings"][caption.id]
         self.assertTrue(any("جملهٔ آغازین" in m for m in messages), messages)
+
+
+class PointsTests(SimpleTestCase):
+    """کپشنِ آموزشی خودِ نکته را دارد و فهرستش در اینستاگرام درست دیده می‌شود (نمونه‌ها: کپشن‌های ۴۵ و ۴۶ چغر، دورِ پنجم)."""
+
+    POINTS = ["شب قبل کفش و لباسِ تمرین را کنارِ در بگذارید.", "روزهای تمرین را از اولِ هفته در تقویم بنویسید.", "بعد از هر جلسه یک خط از حالِ بدنتان یادداشت کنید."]
+
+    def test_markdown_list_becomes_real_bullets(self):
+        """«* نکته» و «**مهم**» در شبکهٔ اجتماعی همان‌طور خام دیده می‌شود."""
+        self.assertEqual(rules.tidy_lines("چطور:\n* اول\n- دوم\n**مهم** است"), "چطور:\n• اول\n• دوم\nمهم است")
+
+    def test_dropped_list_emoji_leaves_a_bullet(self):
+        """سقفِ ایموجی نشانهٔ سطرهای بعدی را برمی‌داشت و سطر با یک فاصلهٔ اضافه می‌ماند."""
+        out = rules.limit_emoji("به هدفت برس.\n✅ هدف‌گذاری دقیق\n✅ نظم روزانه\n✅ خوابِ کافی\nثبت‌نام کنید!", 1)
+        self.assertEqual(out, "به هدفت برس.\n• هدف‌گذاری دقیق\n• نظم روزانه\n• خوابِ کافی\nثبت‌نام کنید!")
+
+    def test_labels_are_replaced_by_the_points(self):
+        """فهرستِ برچسب‌ها جای خودش را به نکته‌ها می‌دهد؛ اول و آخرِ متن می‌ماند."""
+        out = rules.with_points("عادت با قدمِ کوچک ساخته می‌شود.\n* نظم روزانه\n* اهمیتِ خواب\nثبت‌نام کنید!", self.POINTS)
+        self.assertEqual(out.split("\n"), ["عادت با قدمِ کوچک ساخته می‌شود.", *(f"• {p}" for p in self.POINTS), "ثبت‌نام کنید!"])
+
+    def test_text_that_has_the_points_is_untouched(self):
+        """متنی که نکته‌ها را گفته دوباره‌گویی نمی‌شود؛ وعدهٔ «یادتان می‌دهیم» نکته نیست."""
+        text = "سه کار: " + " ".join(self.POINTS)
+        self.assertEqual(rules.with_points(text, self.POINTS), text)
+        self.assertEqual(rules.clean_points(["\n".join(self.POINTS)]), self.POINTS)          # هر سه در یک رشته
+        self.assertEqual(rules.clean_points(["چغر یاد می‌دهد چطور هدف‌گذاری کنید", "نظم روزانه", self.POINTS[0]]), [])
+

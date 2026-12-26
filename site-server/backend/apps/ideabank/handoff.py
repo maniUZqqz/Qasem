@@ -24,7 +24,7 @@ DEFAULT_HOUR = 10
 STUDIO_TABS = (("video", "ویدیو"), ("image", "عکس و پوستر"), ("caption", "کپشن"))
 
 
-BRIEF_MAX = 200        # «هدف» در ویدیو/کپشن یک CharField(200) است
+BRIEF_MAX = 1000       # عنوان + قلاب + خودِ نکته‌ها و منبعِ خبر؛ «هدف» در ویدیو/کپشن متنِ آزاد است (content.0020)
 DETAIL_MAX = 500
 
 
@@ -42,9 +42,10 @@ def _cut(text: str, limit: int) -> str:
 
 
 def brief_text(idea: dict) -> str:
-    """خلاصهٔ کوتاه برای کادرِ «هدف» در استودیوی ویدیو و کپشن (حداکثر ۲۰۰ حرف): عنوان — قلاب."""
+    """کلِ ایده برای کادرِ «هدف» در استودیوی ویدیو و کپشن: عنوان، قلاب، توضیح با نکته‌ها و منبعِ خبر. بی این‌ها کپشن از نو و کلی نوشته می‌شد."""
     f = idea["filled"]
-    return _cut(" — ".join(p for p in (f["title"], f["hook"]) if p), BRIEF_MAX)
+    head = " — ".join(p for p in (f["title"], f["hook"]) if p)
+    return _cut("\n".join(p for p in (head, f["logline"]) if p), BRIEF_MAX)
 
 
 def detail_text(idea: dict) -> str:

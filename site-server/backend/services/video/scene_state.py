@@ -409,8 +409,8 @@ def shows_foreign_goods(text: str, product=None) -> bool:
     return not (product is not None and any(w in _FOREIGN_GOODS_WORDS for w in _product_words(product)))
 
 
-#: «Close-up of a printed,» + «branded PDF workout plan» یک عبارت است: بریدنِ نیمهٔ دوم، نیمهٔ اول را بی‌معنی می‌گذارد
-_OPEN_PHRASE = re.compile(r"\b(?:a|an|the|its|this|that|some)\s+[\w-]+(?:\s+[\w-]+)?,$", re.IGNORECASE)
+#: «Close-up of a printed,» + «branded PDF workout plan» یک عبارت است (همین‌طور «a list of small,» + «written goals»): بریدنِ نیمهٔ دوم، نیمهٔ اول را بی‌معنی می‌گذارد
+_OPEN_PHRASE = re.compile(r"\b(?:a|an|the|its|this|that|some)\s+[\w-]+(?:\s+[\w-]+)?,$|\b(?:of|with|and|for)\s+[\w-]+,$", re.IGNORECASE)
 _NEW_PHRASE = re.compile(r"^(?:a|an|the|its|this|that|some|and|or|but|now|then|with|while|in|on|at|by|next|near|beside|against|"
                          r"\w+ing|soft|warm|bright|natural|studio|no|without)\b", re.IGNORECASE)
 _PARTICIPLE = re.compile(r"^\w+ing\b", re.IGNORECASE)

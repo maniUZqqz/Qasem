@@ -660,6 +660,11 @@ function IdeaCard(props: {
       <h3 className="ib-title">{f.title}</h3>
       <p className="ib-logline">{f.logline}</p>
       {f.hook && <p className="ib-hook">«{f.hook}»</p>}
+      {i.news && (
+        <p className="ib-hint">
+          منبعِ خبر: <a href={i.news.url} target="_blank" rel="noreferrer noopener">{i.news.publisher ? `${i.news.publisher} — ` : ""}{i.news.title}</a>
+        </p>
+      )}
 
       {isOpen && (
         <div className="ib-more">

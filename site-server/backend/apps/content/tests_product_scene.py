@@ -130,3 +130,37 @@ class FlattenTests(SimpleTestCase):
         im.save(d / "a.png")
         out = Image.open(prepare_source_image(d / "a.png", d / "b.png", 512, 512))
         self.assertGreater(min(out.getpixel((4, 4))), 180)
+
+
+class StudioTests(SimpleTestCase):
+    """زمینهٔ استودیویی برای ابزاری که شفافیت را نمی‌فهمد: نه سیاه، نه کوچک (حرکتِ دوربین روی آبپاشِ اباوان، ۱۴۰۵/۱۰/۰۵)."""
+
+    def _save(self, im, name):
+        """عکس را در پوشهٔ موقت می‌گذارد و مسیرش را می‌دهد."""
+        p = Path(tempfile.mkdtemp()) / name
+        im.save(p)
+        return p
+
+    def test_transparent_product_gets_a_bright_backdrop_and_its_own_colour(self):
+        """آزمون: گوشه‌ها روشن، محصول به رنگِ خودش، کوتاه‌ترین ضلع ۱۰۸۰."""
+        p = self._save(product_png(), "a.png")
+        out = PS.studio(p, p.with_name("s.jpg"), "9:16")
+        im = np.asarray(Image.open(out).convert("RGB")).astype(int)
+        self.assertEqual(im.shape[:2], (1920, 1080))
+        self.assertGreater(min(im[5, 5].min(), im[5, -5].min(), im[-5, 5].min()), 150)
+        red = (im[..., 0] > 170) & (im[..., 1] < 70)
+        self.assertGreater(red.mean(), 0.05)
+
+    def test_small_photo_grows_and_a_good_one_is_untouched(self):
+        """آزمون: عکسِ کوچکِ معمولی بزرگ می‌شود؛ عکسِ خوب همان مسیر را برمی‌گرداند."""
+        small = self._save(Image.new("RGB", (546, 432), "teal"), "b.jpg")
+        self.assertEqual(min(Image.open(PS.studio(small, small.with_name("s.jpg"))).size), 1080)
+        good = self._save(Image.new("RGB", (1440, 1920), "teal"), "c.jpg")
+        self.assertEqual(PS.studio(good, good.with_name("s.jpg")), good)
+
+    @override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+    def test_a_broken_file_goes_through_unchanged(self):
+        """آزمون: زمینه‌سازی هرگز خودِ کار را نمی‌خواباند."""
+        p = Path(tempfile.mkdtemp()) / "x.png"
+        p.write_bytes(b"no")
+        self.assertEqual(PS.studio_source(p), p)

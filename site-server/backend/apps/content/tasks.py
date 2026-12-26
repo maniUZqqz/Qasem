@@ -27,6 +27,7 @@ from services import gpu
 from apps.billing import credits
 from apps.billing import services as billing
 from apps.billing.models import Usage
+from services.research import news as real_news
 from services.ai import providers
 from services.ai.gateway import text_provider
 from services.ai.prompts import captions as caption_prompts
@@ -240,7 +241,7 @@ def generate_captions_task(
             provider=provider,
             models=reasoning_models,
             prompt=caption_prompts.build_captions_prompt(
-                product, intelligence, requested, tone, objective, subject,
+                product, intelligence, requested, tone, real_news.brief(objective, product.store.description or ""), subject,
                 avoid_ctas=_recent_ctas(product.store),
             ),
             system=with_persona(product.store, caption_prompts.CAPTIONS_SYSTEM, "caption"),
@@ -321,7 +322,8 @@ def generate_video_script_task(self, job_id, product_id, total_duration=30, obje
             provider=provider,
             models=reasoning_models,
             prompt=script_prompts.build_video_script_prompt(
-                product, intelligence, int(total_duration), segment_duration, objective, language
+                product, intelligence, int(total_duration), segment_duration,
+                real_news.brief(objective, product.store.description or ""), language
             ),
             system=script_prompts.VIDEO_SCRIPT_SYSTEM,
             validate=lambda parsed: script_prompts.validate_video_script(

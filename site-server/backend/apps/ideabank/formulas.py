@@ -250,6 +250,19 @@ def is_angle(topic: str) -> bool:
     return bool(_GENERIC_TAIL.search(_DIACRITICS.sub("", str(topic or "")).strip(" .!؟?")))
 
 
+#: موضوعی که «چیز» نیست، «بحث» است: آبیاریِ کم‌مصرف، عادتِ تمرین، خبرهای ورزشی. این‌ها را نه می‌شود خرید و نه سفارش داد
+_SUBJECT = re.compile(r"^(?:آموزش|عادت|خبر|اخبار|نکته|نکات|روش|راهنما|چطور|چگونه|چرا|اشتباه|مراقبت|نگهداری|آبیاری|انتخاب|توسعه|انگیز|سلامت|تغذیه|تمرین|ورزش|بدن ?ساز|"
+                      r"یادگیری|مدیریت|صرفه ?جویی|کاهش|افزایش|پیشگیری|سبک|مصرف|اهمیت|تاثیر|تأثیر)")
+#: قالب‌هایی که موضوع را کالا می‌گیرند («پیش از خریدِ …»، «چطور … را سفارش بدهم؟»)
+_THING_ONLY = {"behind_make", "behind_why", "behind_tools", "prod_intro", "prod_in_use", "prod_for_whom", "prod_detail", "prod_story", "faq_doubt", "proof_review",
+               "engage_caption", "engage_guess", "offer_weekly", "offer_consult", "offer_howto"}
+
+
+def is_subject(topic: str) -> bool:
+    """آیا موضوع یک بحث است، نه چیزی که فروخته شود؟ «آبیاریِ کم‌مصرف» ⇒ True؛ «آبپاشِ گیربکسی» ⇒ False. ورودی: topic؛ خروجی: bool."""
+    return bool(_SUBJECT.search(_DIACRITICS.sub("", str(topic or "")).replace("\u200c", " ").strip()))
+
+
 def rule_ideas(*, ctx: dict, topic: str = "", product_name: str = "", facts: list[str] | None = None, category: str = "", count: int = 6,
                variation: int = 0, liked: list[dict] | None = None, taken: set[str] | None = None, source: str = "", today: _dt.date | None = None,
                product_names: list[str] | None = None) -> list[dict]:
@@ -265,6 +278,10 @@ def rule_ideas(*, ctx: dict, topic: str = "", product_name: str = "", facts: lis
     angle = ""
     if wanted and (is_angle(topic) or (product and bank.title_key(product) not in bank.title_key(topic))):
         angle, wanted = " ".join(topic.split())[:120], ""
+    subject = bool(wanted) and is_subject(wanted)
+    if subject:                                            # «آبیاریِ کم‌مصرف برای کشاورز و باغدار»: مخاطب در خودِ قالب هست
+        short = wanted.split(" برای ")[0].strip()
+        wanted = short if len(short.split()) >= 2 else wanted
     chosen = wanted or product
     ms: list[str] = [chosen] if chosen else list(dict.fromkeys(x for x in (fill.product_phrase(n) for n in (product_names or [])) if x))
     if not ms:
@@ -285,6 +302,8 @@ def rule_ideas(*, ctx: dict, topic: str = "", product_name: str = "", facts: lis
         else:
             # «{m} برای {a}» وقتی خودِ موضوع «… برای …» است («نرم‌افزار برای مربیان ورزشی») «برای» را دوبار می‌آورد
             pool += [(f, "", m) for m in ms if not ("برای {a}" in f.title and " برای " in m)]
+    if subject:
+        pool = [x for x in pool if x[0].key not in _THING_ONLY] or pool
 
     def score(item: tuple[Formula, str, str]) -> tuple:
         """امتیازدهی (متدِ «score»)

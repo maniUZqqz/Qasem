@@ -281,6 +281,27 @@ class AIPathTests(TestCase):
         self.assertEqual(first["tags"], ["آموزش", "مربی"])
         self.assertIn("هوش مصنوعی نوشت", r["message"]) if r["via"] == "ai" else self.assertIn("تکمیل شد", r["message"])
 
+    def test_news_ideas_come_only_from_real_items_and_keep_their_source(self):
+        """آزمون: موضوعِ خبری ⇒ ایده فقط با شمارهٔ خبرِ واقعی پذیرفته می‌شود و منبع و نشانی را نگه می‌دارد."""
+        row = {"title": "کشتی‌گیرِ ایرانی شکست‌ناپذیرترینِ سال ۲۰۲۶ شد", "summary": "اتحادیهٔ جهانی اعلام کرد", "publisher": "مهر",
+               "published": "2026-12-26T16:15:24+00:00", "url": "https://x.ir/1"}
+        idea = {"category": "tips", "title": "درسِ تداوم از کشتی‌گیرِ سال", "format": "reel", "hook": "کشتی‌گیرِ ایرانی شکست‌ناپذیرترینِ سال ۲۰۲۶ شد.",
+                "logline": "او هیچ دیداری را نباخت؛ درسش برای شما: تمرینِ منظم را حتی روزِ خستگی کوتاه نگه دارید ولی حذف نکنید."}
+        seen = {}
+
+        def answer(store, prompt, system):
+            """تابعِ کمکیِ آزمون: مدلِ ساختگی؛ ایدهٔ دوم خبر ندارد و سومی عددِ بیرون از خبر."""
+            seen["prompt"] = prompt
+            return {"ideas": [{**idea, "news": 1}, {**idea, "title": "خبرِ بی‌منبعِ امروز", "news": 9},
+                              {**idea, "title": "درسِ دومِ کشتی‌گیرِ سال", "hook": "او ۷۵ بار پیاپی برد.", "news": 1}]}, {}
+
+        r = generator.generate(self.store, count=5, topic="خبرهای ورزشیِ روز برای باشگاه", ask=answer, ctx=self.ctx, find_news=lambda *a, **k: [row])
+        self.assertEqual([i["title"] for i in r["ideas"]], ["درسِ تداوم از کشتی‌گیرِ سال"])
+        self.assertIn("(خبر: مهر، ۵ دی)", r["ideas"][0]["logline"])
+        self.assertEqual(r["ideas"][0]["news"]["url"], "https://x.ir/1")
+        self.assertIn("خبرهای واقعی", r["message"])
+        self.assertIn("REAL NEWS", seen["prompt"])
+
     def test_an_english_only_idea_is_dropped_but_a_latin_brand_name_is_fine(self):
         """آزمون: «an english only idea is dropped but a latin brand name is fine»"""
         def english(store, prompt, system):
@@ -417,7 +438,7 @@ class AIPathTests(TestCase):
         generator.generate(self.store, count=5, category="faq", topic="ارسال", instruction="کوتاه بنویس", facts=FACTS, use_ai=True, ask=spy, ctx=self.ctx)
         p, s = seen["prompt"], seen["system"]
         self.assertIn("پرسش‌وپاسخ و رفعِ تردید", p)
-        self.assertIn("exactly 5", p)
+        self.assertIn("exactly 7", p)                                                 # ۵ درخواستی + ۲ ذخیره برای آنچه در وارسی می‌افتد
         self.assertIn("ارسال", p)
         self.assertIn(FACTS[0], p)
         self.assertIn("liked", p)
@@ -512,3 +533,68 @@ class TopicRulesTests(SimpleTestCase):
         rules = generator._topic_rules("بدن‌سازی", self.TODAY)
         self.assertIn("IS THE SUBJECT", rules)
         self.assertIn("منبعِ خبرِ واقعی", rules)
+
+
+class SellableIdeaTests(SimpleTestCase):
+    """ایده باید خودِ محتوا را داشته باشد، نه وعدهٔ محتوا (دورِ پنجم با چغر و اباوان، ۱۴۰۵/۱۰/۰۵)."""
+
+    POINTS = ["صبحِ زود یا دمِ غروب آبیاری کنید تا آبِ کمتری بخار شود.", "پیش از هر نوبت خاک را با دست وارسی کنید؛ اگر نم دارد نوبت را عقب بیندازید.",
+              "نازل‌ها را هر هفته باز و تمیز کنید تا پاشش یکنواخت بماند."]
+
+    def _raw(self, **over):
+        """یک ایدهٔ خامِ درست با تغییرِ دلخواه."""
+        return {"category": "tips", "format": "carousel", "channel": "instagram", "title": "سه عادت برای آبیاریِ کم‌مصرف", "logline": "سه کارِ ساده که آبِ مزرعه را هدر نمی‌دهد.",
+                "hook": "آبِ مزرعه کجا هدر می‌رود؟", "points": self.POINTS, "shoot": "هر اسلاید یک کار با عکسِ مزرعه.", "cta": "برای همسایهٔ باغت بفرست", "tags": [], **over}
+
+    def _clean(self, *raws, **kw):
+        """وارسیِ چند ایدهٔ خام با موضوعِ آبیاری."""
+        return generator.clean_ai_ideas({"ideas": list(raws)}, category="", source="آبیاری", taken=set(), topic="آبیاری", **kw)
+
+    def test_points_stay_with_the_idea(self):
+        """نکته‌ها در توضیحِ ایده می‌مانند تا کارت، کپشن و موشن همان را بگیرند."""
+        out = self._clean(self._raw())
+        self.assertEqual(out[0]["logline"].split("\n")[1:], [f"• {p}" for p in self.POINTS])
+
+    def test_idea_with_content_comes_before_a_general_one(self):
+        """ایدهٔ بی‌نکته می‌ماند ولی آخر؛ برچسب به‌جای نکته پذیرفته نیست."""
+        out = self._clean(self._raw(title="انتخابِ آبپاشِ درست برای خاک", points=["نکات مهم در استفاده از آن برای شما", "معرفیِ انواعِ خاک در این مطلب کوتاه"]), self._raw())
+        self.assertEqual([("• " in i["logline"]) for i in out], [True, False])
+
+    def test_idea_about_ourselves_is_dropped(self):
+        """کشاورز ایدهٔ «چالش‌های تولید در شرایط اقتصادی» را نمی‌خواند."""
+        self.assertEqual(self._clean(self._raw(title="چالش‌های تولید آبپاش در شرایط اقتصادی")), [])
+
+    def test_ready_formulas_do_not_sell_a_subject(self):
+        """«پیش از خریدِ آبیاریِ کم‌مصرف» جملهٔ بی‌معناست؛ عبارتِ بریده هم روی «درسِ» تمام نمی‌شود."""
+        ctx = {"values": {"محصول": "محصول", "فروشگاه": "اباوان", "مخاطب": "کشاورزان", "حوزه": "آبیاری"}, "known": {"محصول": False, "مخاطب": True, "حوزه": True}}
+        text = " ".join(f"{i['title']} {i['logline']} {i['hook']}" for i in formulas.rule_ideas(ctx=ctx, topic="آبیاریِ کم‌مصرف برای کشاورز و باغدار", count=8))
+        for bad in ("خریدِ آبیاری", "سفارشِ آبیاری", "برای کشاورز و باغدار", "پشتِ صحنه"):
+            self.assertNotIn(bad, text)
+        self.assertEqual(fill.clip_phrase("خبرهای روزِ کشاورزی و آبیاری و درسِ آن برای کشاورز", 8, 64), "خبرهای روزِ کشاورزی و آبیاری")
+
+
+class NewsWithoutAITests(SimpleTestCase):
+    """وقتی مدل در دسترس نیست هم ایدهٔ خبری از خبرِ واقعی ساخته می‌شود؛ ایدهٔ بی‌ربط به خبرش پذیرفته نیست."""
+
+    ROW = {"title": "تصویبِ روشِ تازهٔ آبیاریِ قطره‌ای برای باغ‌های پسته", "summary": "", "url": "https://example.com/1", "publisher": "ایسنا", "published": "2026-12-26T08:00:00+00:00"}
+
+    def test_real_headline_with_source_and_a_slot(self):
+        """تیترِ واقعی، منبع، و جای خالیِ نکتهٔ خودِ فروشگاه."""
+        out = generator.news_formulas([self.ROW], 3, set())
+        self.assertEqual(len(out), 1)
+        self.assertIn("(خبر: ایسنا", out[0]["logline"])
+        self.assertIn("[نکتهٔ عملیِ شما", out[0]["logline"])
+        self.assertEqual(out[0]["news"]["url"], self.ROW["url"])
+
+    def test_idea_that_does_not_speak_of_its_news_is_dropped(self):
+        """مدل شمارهٔ یک خبر را زیرِ ایدهٔ «چالشِ هوش مصنوعی» گذاشته بود."""
+        raw = {"format": "reel", "title": "چالشِ یک‌هفته‌ایِ هوش مصنوعی", "logline": "یک چالش برای استفاده از هوش مصنوعی در کار.", "hook": "این هفته یک چالش داریم.",
+               "shoot": "یک نما.", "cta": "شرکت کن", "news": 1}
+        self.assertEqual(generator.clean_ai_ideas({"ideas": [raw]}, category="", source="", taken=set(), news=[self.ROW]), [])
+
+    def test_agency_picture_is_not_suggested(self):
+        """عکسِ آدمِ خبر مالِ خبرگزاری است؛ صحنهٔ پیشنهادی فیلمِ خودِ فروشگاه می‌شود."""
+        raw = {"format": "reel", "title": "روشِ تازهٔ آبیاریِ قطره‌ای", "logline": "روشِ تازهٔ آبیاریِ قطره‌ای برای باغ‌های پسته تصویب شد.", "hook": "روشِ تازهٔ آبیاریِ قطره‌ای تصویب شد.",
+               "shoot": "عکسِ باغ‌های پسته از خبرگزاری.", "cta": "نظرت چیست؟", "news": 1}
+        out = generator.clean_ai_ideas({"ideas": [raw]}, category="", source="", taken=set(), news=[self.ROW])
+        self.assertIn("فیلمِ خودتان", out[0]["shoot"])

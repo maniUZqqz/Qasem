@@ -18,6 +18,8 @@ import logging
 import re
 
 from services.ai.away import away
+from services.research import news as real_news
+
 from . import ai, bank, fill, formulas, guard
 from .catalog import CATEGORIES, CHANNELS, DEFAULT_CHANNEL, FORMATS
 
@@ -25,7 +27,9 @@ logger = logging.getLogger(__name__)
 
 MAX_IDEAS = 8
 LIKED_LIMIT = 6
-TITLES_LIMIT = 140
+#: چند عنوانِ موجود به مدل گفته شود. با ۱۴۰ عنوان مدلِ ۱۲ میلیاردی همان‌ها را رونویسی می‌کرد (از شش ایدهٔ اباوان چهارتا عنوانِ موجودِ بانک بود)؛
+#: تکراری‌ها را به هر حال کد می‌اندازد، پس فقط هم‌موضوع‌ها گفته می‌شوند
+TITLES_LIMIT = 12
 KNOWN_PLACEHOLDERS = set(fill.FALLBACK) | {"فروشگاه"}
 _EMOJI = re.compile("[\U0001F000-\U0001FAFF☀-➿️]")
 _HAS_DIGIT = re.compile("[0-9۰-۹٠-٩]")
@@ -134,18 +138,30 @@ def _plain(text: str) -> str:
     return re.sub(r"[\u064B-\u0652\u200c]", "", str(text or "")).replace("ي", "ی").replace("ك", "ک")
 
 
-def _topic_rules(topic: str, today: _dt.date | None = None) -> str:
+def _topic_rules(topic: str, today: _dt.date | None = None, news: list[dict] | None = None) -> str:
     """قاعده‌هایی که ایده را «دربارهٔ همین موضوع و به‌دردخور» نگه می‌دارد. ورودی: موضوعِ کاربر؛ خروجی: متنِ پرامپت."""
     near, _far = occasions(today)
     lines = []
     if topic:
         lines.append("- owner_topic IS THE SUBJECT. Every idea is about that topic itself and gives its audience something to use or to talk about. "
                      "An idea about the shop, its team, its office or an unrelated day is wrong here.")
-    lines.append("- BE SPECIFIC. logline names the actual content: for tips, habits or mistakes write the two or three points themselves "
-                 "(what to do, when), not «چند نکتهٔ مفید». A reader of the logline alone must be able to make the post.")
+        lines.append("- The reader is a CUSTOMER of this shop. Write what helps the reader choose, use, maintain or decide, or what the reader likes to talk about; "
+                     "never the shop's production troubles, its economy, its workers or its history.")
+    lines.append("- points = THE CONTENT ITSELF: exactly three sentences that will be on the slides or said in the video, each one a concrete thing to do or to check "
+                 "(what, when or how; seven to eighteen words). Not a label and not a promise: «نکاتِ مهم» is wrong, «شب قبل کفش و لباسِ تمرین را کنارِ در بگذار» is right. "
+                 "Slogans are not points: «تلاش کنید», «هدف‌های بلند بگذارید», «انگیزه داشته باشید» are wrong. "
+                 "Only common, safe knowledge you are sure of; for a technical value say where to read it (the product label or manual), for body or diet leave the decision to the coach or doctor.")
     lines.append("- Never assume an office, a gym, a warehouse, staff, a customer meeting or an event the facts do not mention.")
-    lines.append("- NEWS: never write a news item yourself. A news-style idea has the slot [تیتر و منبعِ خبرِ واقعی] for the owner to fill, "
-                 "plus the lesson or tip that goes with such news.")
+    if news:
+        lines.append("- NEWS: every idea is built on ONE different item of REAL NEWS above; put its number in \"news\". Skip items that do not suit this shop's "
+                     "audience. logline = what happened (only what the item says) + the practical lesson for the audience, written out (what to do, when). "
+                     "hook = the news itself in one plain sentence, with the names that are in the item. "
+                     "shoot = what the shop films ITSELF: the headline as big text over its own footage, a person showing the lesson. Never a photo of the "
+                     "person in the news, a match scene or an agency picture; the shop has no right to use them. Digits are allowed only when they are in the item. "
+                     "Never add a result, a name or a number that is not in the item, and never claim a link between the shop and the news.")
+    else:
+        lines.append("- NEWS: never write a news item yourself. A news-style idea has the slot [تیتر و منبعِ خبرِ واقعی] for the owner to fill, "
+                     "plus the lesson or tip that goes with such news.")
     lines.append(f"- Occasions close enough to use now: {', '.join(near)}. Mention no other day or occasion." if near
                  else "- No calendar occasion is close: do not mention any day or occasion.")
     lines.append("- Empty phrases are forbidden: «با ما همراه باشید», «همین امروز شروع کنید», «کلیدِ موفقیت», «جزئیات بیشتر را ببینید». "
@@ -153,8 +169,25 @@ def _topic_rules(topic: str, today: _dt.date | None = None) -> str:
     return "\n".join(lines) + "\n"
 
 
+#: یک ایدهٔ نمونه از صنفی دیگر. مدلِ کوچک «مشخص بنویس» را با دیدنِ نمونه می‌فهمد، نه با تکرارِ دستور
+EXAMPLE = (
+    "- THE DEPTH WE WANT, shown on another trade (a bakery). Copy the depth, never the subject or the words: "
+    + json.dumps({"title": "نانِ مانده را دور نریز", "logline": "سه کارِ ساده که نانِ دیروز را دوباره خوش‌خوراک می‌کند.", "hook": "نانِ دیروز هنوز تمام نشده است.",
+                  "points": ["نان را مکعبی ببُرید و با کمی روغن در فر خشک کنید تا نانِ سوپ شود.",
+                             "تکه‌ها را در کیسهٔ دربسته در فریزر بگذارید و هر بار فقط به‌اندازهٔ یک وعده بیرون بیاورید.",
+                             "نانِ خیلی خشک را آسیاب کنید و به‌جای آردِ سوخاری در شیشه نگه دارید."],
+                  "shoot": "دستِ یک نفر روی میزِ آشپزخانه، هر کار در یک نمای نزدیک.", "cta": "برای کسی بفرست که نان دور می‌ریزد"}, ensure_ascii=False) + "\n")
+
+
+def near_titles(titles: list[str], topic: str) -> list[str]:
+    """عنوان‌های موجودی که با موضوع واژهٔ مشترک دارند (بی‌موضوع ⇒ همان اولی‌ها). ورودی: عنوان‌ها، موضوع؛ خروجی: حداکثر TITLES_LIMIT."""
+    words = real_news.words_of(topic)
+    rows = [t for t in titles if words & real_news.words_of(t)] if words else list(titles)
+    return rows[:TITLES_LIMIT]
+
+
 def build_prompt(*, store, product, category: str, count: int, topic: str, instruction: str, facts: list[str], liked: list[dict],
-                 existing_titles: list[str], product_names: list[str] | None = None, today: _dt.date | None = None) -> str:
+                 existing_titles: list[str], product_names: list[str] | None = None, today: _dt.date | None = None, news: list[dict] | None = None) -> str:
     """پرامپتِ «ایده بساز» را از فروشگاه، محصول، دسته، تعداد، موضوع و حقایقِ واقعی می‌سازد.
 
     ورودی: store, product, category, count, topic, instruction, facts, liked…؛ خروجی: str.
@@ -162,29 +195,35 @@ def build_prompt(*, store, product, category: str, count: int, topic: str, instr
     """
     cat_line = (f"Category: {CATEGORIES[category]['fa']} — {CATEGORIES[category]['hint']}" if category else
                 "Category: mix — give each idea its own category, one of: " + ", ".join(f"{k} ({v['fa']})" for k, v in CATEGORIES.items()))
-    shop = json.dumps({k: v for k, v in facts_of(store, product, product_names).items() if v}, ensure_ascii=False)
+    # با موضوعِ مشخص، معرفیِ بلندِ فروشگاه حذف می‌شود: مدل از «مربی‌ها و مهندس‌ها با هم ساخته‌اند» ایده می‌ساخت، نه از موضوع
+    shop = json.dumps({k: v for k, v in facts_of(store, product, product_names).items() if v and not (topic and k == "about")}, ensure_ascii=False)
     ctx = {
         "owner_topic": topic or None, "owner_instruction": instruction or None, "brand_facts_verbatim": facts or None,
         "liked": [{"title": x["filled"]["title"], "logline": x["filled"]["logline"]} for x in liked[:LIKED_LIMIT]] or None,
-        "existing_titles": existing_titles[:TITLES_LIMIT] or None,
+        "existing_titles": near_titles(existing_titles, topic) or None,
     }
     ctx = {k: v for k, v in ctx.items() if v}
     return (
-        f"Write exactly {count} NEW content ideas for this shop.\n{cat_line}\n\n"
+        (f"Write exactly {count} NEW content ideas about «{topic}» for the audience of this shop. The subject comes first: a product of the shop is named in at most "
+           "one idea, and only if it helps with that subject.\n" if topic else f"Write exactly {count} NEW content ideas for this shop.\n")
+        + f"{cat_line}\n\n"
         f"Known facts about the shop (use ONLY these; do not invent anything): {shop}\n"
         f"{_identity_block(store)}"
         f"Context: {json.dumps(ctx, ensure_ascii=False)}\n\n"
+        f"{real_news.block(news or [])}"
         "Rules:\n"
         "- Everything is natural Persian (fa), except JSON keys and the values of format/channel/category.\n"
         "- Every idea differs from the others and from every title in existing_titles. If liked ideas are given, write more in their spirit (not copies).\n"
         "- NEVER write prices, discounts, percentages, statistics, digits, results, guarantees, awards or customer quotes. Where the shop must add real data "
         "(its offer, its policy, a real review) write a bracket slot such as [پیشنهادِ واقعیِ شما] instead of inventing it.\n"
-        f"{_topic_rules(topic, today)}"
+        f"{_topic_rules(topic, today, news)}"
         "- No emoji. title: 2-9 words. logline: one sentence saying what the post is. hook: the first sentence of the content, under 15 words. "
         "shoot: what to photograph/film, 1-2 sentences. cta: a short call to action, under 8 words.\n"
+        f"{EXAMPLE}"
         "- You may use these placeholders inside texts when natural: {محصول} {فروشگاه} {مخاطب} {حوزه}.\n"
         f"- format is one of: {', '.join(FORMATS)}. channel is one of: {', '.join(CHANNELS)}.\n"
-        'Reply with ONLY this JSON: {"ideas": [{"category": "", "title": "", "logline": "", "hook": "", "shoot": "", "cta": "", "format": "", "channel": "", "tags": [""]}]}'
+        + (f"THE SUBJECT OF ALL {count} IDEAS: «{topic}»." + (f" The owner asked: {instruction}" if instruction else "") + " Titles are new; never copy one from existing_titles.\n" if topic else "") +
+        'Reply with ONLY this JSON: {"ideas": [{"category": "", "title": "", "logline": "", "hook": "", "points": ["", "", ""], "shoot": "", "cta": "", "format": "", "channel": "", "tags": [""]' + (', "news": 1' if news else "") + "}]}"
     )
 
 
@@ -198,7 +237,50 @@ def _clean(v) -> str:
     return re.sub(r"\s+", " ", _EMOJI.sub("", str(v or ""))).strip()
 
 
-def clean_ai_ideas(parsed, *, category: str, source: str, taken: set[str], limit: int = MAX_IDEAS, today: _dt.date | None = None) -> list[dict]:
+#: این‌قدر ایده بیشتر از درخواست از مدل می‌خواهیم؛ چندتا در وارسی می‌افتد (دورِ ۵: از پنج ایدهٔ اباوان سه‌تا ماند)
+SPARE = 2
+#: ایدهٔ «دربارهٔ خودمان» وقتی موضوع چیزِ دیگری است
+_ABOUT_US = re.compile(r"چالش ?های تولید|شرایط اقتصادی|نوسانات اقتصادی|مشکلات تولید|فر[اآ]یند تولید|کارگران|تاریخچه|دفتر کار|داستان شرکت")
+#: جملهٔ کامل با فعل تمام می‌شود («… کنید»، «… بگذار»، «… می‌ماند»)؛ «تنظیمِ فشارِ آب» عنوان است، نه نکته
+_VERB_END = re.compile(r"(?:ید|ند|[^ا]د|ست|یم|کن|نکن|باش|نباش|بگذار|نگذار|بنویس|بگیر|ببین|بزن|برو|بردار|بریز|بپوش|بخور|بخواب|بپرس|بشمار|انجام بده|قرار بده)[.!؟»)\s]*$")
+_RESEARCH = re.compile(r"(?:تحقیقات|مطالعات|پژوهش ?ها|پژوهشگران|محققان|دانشمندان) (?:نشان|ثابت|می ?گوی|کشف|اعلام)|ثابت شده است که|از نظر علمی ثابت")
+#: شعار به‌جای کارِ مشخص (دورِ خبرِ ورزشیِ چغر: «اهدافِ بلندپروازانه تعیین کنید و تلاش کنید»)
+_SLOGAN = re.compile(r"تلاش (?:کنید|کن|خود)|انگیزه|بلندپروازانه|درس بگیر|نقاط قوت|رویا|باور داشته|موفقیت|بهترین نسخه|جزئیات بیشتر|اطلاعات بیشتر|مراجعه کنید|در سایت|قابل مشاهده|موجود است|"
+                     r"کمک می ?کند|دست یابید|ایمان داشته|نگرش مثبت|جشن بگیر|به راحتی")
+#: «سپس …» وقتی نکتهٔ پیش از آن افتاده باشد بی‌معناست
+_STEP_WORD = re.compile(r"^(?:ابتدا|اول|نخست|سپس|بعد|در نهایت|در پایان|در آخر)[،:]?\s+")
+#: برچسبِ خالی به‌جای خودِ نکته
+_LABEL = re.compile(r"^(?:نکات|چند نکته|معرفی|بررسی|آشنایی با|توضیح|راهنمای|اهمیت|فواید|مزایای)(?!\w)")
+_NOT_OURS = re.compile("تصویر|عکس|ویدئو|ویدیو|فیلم|صحنه")
+_OWN_SHOT = "تیترِ خبر با حروفِ درشت روی فیلمِ خودتان؛ بعد یک نفر همان نکتهٔ عملی را جلوی دوربین نشان بدهد."
+
+
+def _names_in(title: str, shoot: str) -> bool:
+    """آیا صحنهٔ پیشنهادی تصویرِ همان آدم یا رویدادِ خبر را می‌خواهد (دو واژهٔ تیتر در آن هست یا نامِ آدمِ خبر)؟ ورودی: تیتر، صحنه؛ خروجی: bool."""
+    s = real_news.plain(shoot)
+    return any(re.search(rf"(?:تصویر|عکس|ویدئو|ویدیو|فیلم|صحنه)[^.،؛]{{0,25}}{re.escape(w)}", s) for w in real_news.words_of(title))
+
+
+def _news_of(raw: dict, news: list[dict] | None) -> dict | None:
+    """خبرِ واقعیِ یک ایده از شماره‌ای که مدل داده. ورودی: ایدهٔ خام، فهرستِ خبرها؛ خروجی: ردیفِ خبر یا None."""
+    try:
+        n = int(str(raw.get("news")).strip("[] "))
+    except (TypeError, ValueError):
+        return None
+    return news[n - 1] if news and 1 <= n <= len(news) else None
+
+
+def _points(raw) -> list[str]:
+    """نکته‌های خودِ محتوا از جوابِ مدل. ورودی: فهرستِ خام؛ خروجی: حداکثر سه جملهٔ فارسیِ کامل. کمتر از دو جملهٔ درست ⇒ خالی."""
+    raw = [raw] if isinstance(raw, str) else raw if isinstance(raw, list) else []
+    rows = [_clean(line).lstrip("•-–0123456789۰۱۲۳۴۵۶۷۸۹.) ").strip() for p in raw if isinstance(p, str) for line in p.split("\n")]
+    rows = [_STEP_WORD.sub("", p) for p in rows]
+    good = [p[:170] for p in rows if len(p.split()) >= 5 and guard.is_persian(p) and not _LABEL.search(_plain(p)) and not _SLOGAN.search(_plain(p)) and _VERB_END.search(_plain(p))]
+    return good[:3] if len(good) >= 2 else []
+
+
+def clean_ai_ideas(parsed, *, category: str, source: str, taken: set[str], limit: int = MAX_IDEAS, today: _dt.date | None = None,
+                   news: list[dict] | None = None, topic: str = "") -> list[dict]:
     """JSON ِ خام ⇒ ایده‌های وارسی‌شده. ایده‌ای که قالبِ ناشناخته، ادعای ساختگی یا جای‌گیرِ ناشناخته دارد، خیلی کوتاه است یا تکراری است دور ریخته می‌شود."""
     if not isinstance(parsed, dict) or not isinstance(parsed.get("ideas"), list):
         return []
@@ -206,7 +288,7 @@ def clean_ai_ideas(parsed, *, category: str, source: str, taken: set[str], limit
     seen = set(taken)
     said = _plain(source)
     distant = [d for d in (_plain(name) for name in occasions(today)[1]) if d not in said]     # مناسبتی که خودِ کاربر خواسته مجاز است
-    for raw in parsed["ideas"][: limit * 3]:
+    for raw in parsed["ideas"][: (limit + SPARE) * 2]:
         if not isinstance(raw, dict):
             continue
         fmt = _clean(raw.get("format")).lower()
@@ -219,33 +301,70 @@ def clean_ai_ideas(parsed, *, category: str, source: str, taken: set[str], limit
         shoot, cta = _clean(raw.get("shoot")), _clean(raw.get("cta"))
         if not (2 <= len(title.split()) <= 12) or len(title) > 100 or len(logline) < 15 or len(hook) < 4:
             continue
-        joined = " ".join([title, logline, hook, shoot, cta])
+        points = [p for p in _points(raw.get("points")) if not guard.problems(p, source)]      # یک جملهٔ نادرست نکته را می‌اندازد، نه کلِ ایده را
+        points = points if len(points) >= 2 else []
+        joined = " ".join([title, logline, hook, *points, shoot, cta])
         if not (guard.is_persian(title) and guard.is_persian(logline) and guard.is_persian(hook)):
             continue                                                 # جوابِ انگلیسی/غیرفارسیِ مدل در پنلِ فارسی ذخیره نمی‌شود
-        if guard.problems(joined, source):
+        item = _news_of(raw, news)
+        if news and item is None:
+            continue                                                 # ایدهٔ خبری که خبرِ واقعی ندارد، خبرِ ساختگی است
+        if item and not real_news.related(f"{title} {hook} {logline}", item):
+            continue                                                 # شمارهٔ خبر هست ولی ایده از آن نمی‌گوید
+        if item and not real_news.related(hook, item):
+            hook = real_news.headline(item)                          # قلابِ خبر خودِ خبر است، نه «از آمارها انگیزه بگیرید»
+        if item and _NOT_OURS.search(shoot) and _names_in(item["title"], shoot):
+            shoot = _OWN_SHOT                                        # عکسِ آدمِ خبر مالِ خبرگزاری است؛ به‌جایش فیلمِ خودِ فروشگاه
+        if guard.problems(joined, f"{source} {item['title']} {item['summary']}" if item else source):
             continue
         if any(p not in KNOWN_PLACEHOLDERS for p in guard.PLACEHOLDER.findall(joined)):
             continue                                                 # {چیزِ ناشناخته} هیچ‌وقت پر نمی‌شود
         if any(day in _plain(f"{title} {logline} {hook}") for day in distant):
             continue                                                 # «روزِ درختکاری» وقتی دو ماه مانده: ایدهٔ امروز نیست
+        if not item and _RESEARCH.search(_plain(joined)) and not _RESEARCH.search(said):
+            continue                                                 # «تحقیقات نشان می‌دهد» بی منبع ادعای ساختگی است
+        if topic and _ABOUT_US.search(_plain(f"{title} {logline}")) and not _ABOUT_US.search(said):
+            continue                                                 # «چالش‌های تولید در شرایطِ اقتصادی» برای کشاورز: دربارهٔ ماست، نه به‌کارِ او
         k = bank.title_key(title)
         if k in seen:
             continue
         seen.add(k)
+        if item:
+            logline = f"{logline} (خبر: {real_news.credit(item)})"
+        logline = "\n".join([logline, *(f"• {p}" for p in points)])     # خودِ نکته‌ها با ایده می‌مانند: کارت، کپشن، موشن و تقویم همه همین متن را می‌گیرند
         channel = _clean(raw.get("channel")).lower()
         tags = raw.get("tags") if isinstance(raw.get("tags"), list) else []
         out.append(bank.normalize({"category": cat, "format": fmt, "channel": channel if channel in CHANNELS else DEFAULT_CHANNEL, "tags": tags[:6],
-                                   "title": title, "logline": logline, "hook": hook, "shoot": shoot, "cta": cta}))
+                                   "title": title, "logline": logline, "hook": hook, "shoot": shoot,
+                                   "cta": cta, "news": item}))
         out[-1]["formula"] = "ai"
-        if len(out) >= limit:
+        if len(out) >= limit + SPARE:
             break
+    subject = real_news.words_of(topic.split(" برای ")[0])            # پایدار: اول ایده‌ای که خودِ محتوا را دارد و از همان موضوع می‌گوید
+    out.sort(key=lambda i: ("\n• " not in i["logline"], -sum(w in real_news.plain(f"{i['title']} {i['logline']} {i['hook']}") for w in subject)))
+    return out[:limit]
+
+
+def news_formulas(news: list[dict], count: int, taken: set[str]) -> list[dict]:
+    """ایدهٔ خبری وقتی هوش مصنوعی در دسترس نیست: تیترِ واقعی با منبع، و جای خالیِ نکتهٔ خودِ فروشگاه. ورودی: خبرها، تعداد، عنوان‌های موجود؛ خروجی: ایده‌ها."""
+    out = []
+    for n, item in enumerate(news):
+        title = fill.clip_phrase(item["title"], 10, 90) or item["title"][:90]
+        if bank.title_key(title) in taken or len(out) >= count:
+            continue
+        out.append(bank.normalize({
+            "category": "tips", "format": ("story", "reel", "carousel")[n % 3], "channel": DEFAULT_CHANNEL, "tags": ["خبر"], "title": title, "hook": item["title"],
+            "logline": f"خبر را در یک جمله بگویید و زیرش نکتهٔ خودتان را بنویسید: [نکتهٔ عملیِ شما برای مخاطب]. (خبر: {real_news.credit(item)})",
+            "shoot": _OWN_SHOT, "cta": "نظرتان را بنویسید", "news": item}))
+        out[-1]["formula"] = "news"
     return out
 
 
 # ───────────────────────────── جمع‌بندی
 
 def generate(store, *, category: str = "", count: int = 5, topic: str = "", instruction: str = "", facts: list[str] | None = None, product=None,
-             use_ai: bool = True, variation: int = 0, ask=None, ctx: dict | None = None, today: _dt.date | None = None) -> dict:
+             use_ai: bool = True, variation: int = 0, ask=None, ctx: dict | None = None, today: _dt.date | None = None,
+             find_news=None) -> dict:
     """⇒ {via, ai:{tried, ok, label, reason}, message, ideas[] (ذخیره‌نشده), category}. ``ask`` تزریق‌پذیر است (آزمون)."""
     if category and category not in CATEGORIES:
         raise ValueError("دستهٔ نامعتبر است.")
@@ -264,13 +383,15 @@ def generate(store, *, category: str = "", count: int = 5, topic: str = "", inst
 
     ai_info = {"tried": False, "ok": False, "label": "", "reason": ""}
     ideas: list[dict] = []
+    # موضوعِ خبری ⇒ خبرهای واقعیِ همین روزها از خبرگزاری‌ها؛ مدل فقط از همان‌ها می‌نویسد
+    news = (find_news or real_news.latest)(f"{topic} {instruction}", getattr(store, "description", "") or "") if use_ai and real_news.wants_news(topic, instruction) else []
     if use_ai:
         ai_info["tried"] = True
         try:
-            prompt = build_prompt(store=store, product=product, category=category, count=count, topic=topic, instruction=instruction, facts=facts,
-                                  liked=liked, existing_titles=titles, product_names=names, today=today)
+            prompt = build_prompt(store=store, product=product, category=category, count=count + SPARE, topic=topic, instruction=instruction, facts=facts,
+                                  liked=liked, existing_titles=titles, product_names=names, today=today, news=news)
             parsed, info = (ask or ai.default_ask)(store, prompt, SYSTEM)
-            ideas = clean_ai_ideas(parsed, category=category, source=source, taken=taken, limit=count, today=today)
+            ideas = clean_ai_ideas(parsed, category=category, source=source, taken=taken, limit=count, today=today, news=news, topic=topic)
             ai_info.update(ok=bool(ideas), label=str((info or {}).get("label") or ""))
             if not ideas:
                 ai_info["reason"] = "هوش مصنوعی جوابِ قابل‌استفاده نداد."
@@ -284,13 +405,15 @@ def generate(store, *, category: str = "", count: int = 5, topic: str = "", inst
     via = "formula"
     if ideas:
         via = "ai"
-        if len(ideas) < min(3, count):
+        if len(ideas) < min(3, count) and not news:                  # کنارِ ایدهٔ خبریِ واقعی، فرمولِ آمادهٔ بی‌خبر نمی‌نشیند
             have = set(taken) | {bank.title_key(i["title"]) for i in ideas}
             ideas += formulas.rule_ideas(ctx=ctx, topic=topic, product_name=getattr(product, "name", ""), facts=facts, category=category,
                                          count=count - len(ideas), variation=variation, liked=liked, taken=have, source=source, today=today,
                                          product_names=names)
             via = "mixed"
         ideas = ideas[:count]
+    elif news and (ready := news_formulas(news, count, set(taken))):
+        ideas = ready
     else:
         ideas = formulas.rule_ideas(ctx=ctx, topic=topic, product_name=getattr(product, "name", ""), facts=facts, category=category, count=count,
                                     variation=variation, liked=liked, taken=taken, source=source, today=today, product_names=names)
@@ -300,6 +423,8 @@ def generate(store, *, category: str = "", count: int = 5, topic: str = "", inst
 
     if via == "ai":
         message = "ایده‌ها را هوش مصنوعی نوشت" + (f" ({ai_info['label']})" if ai_info["label"] else "") + "؛ همه را پیش از انتشار با واقعیتِ فروشگاهتان تطبیق بدهید."
+        if news:
+            message = "این ایده‌ها بر پایهٔ خبرهای واقعیِ همین روزهاست. منبعِ هر خبر زیرش هست؛ پیش از انتشار یک بار بازش کنید."
     elif via == "mixed":
         message = "چند ایده از هوش مصنوعی آمد و بقیه از فرمول‌های آمادهٔ فارسی تکمیل شد."
     elif use_ai:

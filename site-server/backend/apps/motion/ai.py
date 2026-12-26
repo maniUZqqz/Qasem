@@ -17,6 +17,7 @@ import json
 import logging
 import re
 
+from services.research import news as real_news
 from services.ai.away import away
 from services.ai.promise import promised_points
 from apps.brandchar.inject import with_persona
@@ -247,6 +248,31 @@ def keep_contacts(scenes: list, idea: str) -> list:
     return scenes
 
 
+NEWS_RULE = (
+    "This is a NEWS video. Choose the ONE item that suits this audience best. Scene 1 (title) is its headline, shortened to at most 9 words. Then say in one scene what "
+    "happened, only from the item. Then a list or steps scene with the practical points the audience can use (general, true advice, no invented facts). End with the cta."
+)
+
+
+def news_for(store, idea: str) -> list:
+    """خبرهای واقعی برای ایدهٔ خبری («خبرِ ورزشیِ روز»). ورودی: فروشگاه، متنِ ایده؛ خروجی: ردیف‌ها یا [] (ایدهٔ عادی، یا فید در دسترس نیست)."""
+    if not real_news.wants_news(idea):
+        return []
+    return real_news.latest(idea, getattr(store, "description", "") or "", limit=6)
+
+
+def credit_news(scenes: list, rows: list) -> list:
+    """نامِ منبعِ خبری که مدل واقعاً نوشته روی صحنهٔ اول می‌آید («ایسنا، ۵ دی»). هیچ‌کدام پیدا نشد ⇒ بی‌تغییر (چیزی حدس زده نمی‌شود)."""
+    said = set(re.findall(r"\w{3,}", real_news.plain(json.dumps(scenes, ensure_ascii=False))))
+    best = max(rows, key=lambda x: len(said & set(re.findall(r"\w{3,}", real_news.plain(x["title"])))))
+    words = set(re.findall(r"\w{3,}", real_news.plain(best["title"])))
+    if len(said & words) < max(2, len(words) // 3) or not isinstance(scenes[0], dict):
+        return scenes
+    first = dict(scenes[0])
+    first["kicker"] = f"منبع: {real_news.credit(best)}"
+    return [first, *scenes[1:]]
+
+
 def script_from_idea(store, idea: str, *, style: str, aspect: str = "9:16", lang: str = "fa", seconds: int = 24,
                      provider=None, brand: dict | None = None, platform: str = "", about: str = "") -> dict:
     """⇒ {"spec", "source": "ai"|"rules", "message", "title", "components", "prompt_chars"}."""
@@ -265,6 +291,9 @@ def script_from_idea(store, idea: str, *, style: str, aspect: str = "9:16", lang
         kit = promptkit.build_prompt(idea, style=style, aspect=aspect, lang=lang, seconds=seconds, brand_name=getattr(store, "name", ""),
                                      about=about or (getattr(store, "description", "") or ""), platform=platform)
         system = with_persona(store, kit["system"], "motion")
+        rows = news_for(store, idea)
+        if rows:
+            kit["user"] += "\n\n" + real_news.block(rows) + NEWS_RULE
         data = _call_json(prov, kit["user"], system, kit["schema"], temperature=0.4, num_predict=2400)
         scenes = data.get("scenes") if isinstance(data, dict) else None
         if not isinstance(scenes, list) or not scenes:
@@ -277,6 +306,8 @@ def script_from_idea(store, idea: str, *, style: str, aspect: str = "9:16", lang
                     data, scenes = again, again["scenes"]
             except Exception as exc:  # noqa: BLE001 — تلاشِ دوم اختیاری است
                 logger.info("motion ai: second try for the promised items failed (%s)", exc)
+        if rows:
+            scenes = credit_news(scenes, rows)
         spec, notes = salvage_scenes(with_product_photo(keep_contacts(scenes, idea), store, idea), base)
         return {"spec": polish(spec), "source": "ai", "message": "؛ ".join(notes), "title": str(data.get("title") or "")[:120],
                 "components": kit["ids"], "prompt_chars": kit["chars"]}

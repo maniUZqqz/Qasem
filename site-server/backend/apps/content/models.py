@@ -34,7 +34,7 @@ class Caption(TimeStampedModel):
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="captions")
     platform = models.CharField(max_length=16, choices=Platform.choices)
     tone = models.CharField(max_length=100, blank=True)
-    objective = models.CharField(max_length=200, blank=True)
+    objective = models.TextField(blank=True)
     short_text = models.TextField(blank=True)
     medium_text = models.TextField(blank=True)
     long_text = models.TextField(blank=True)
@@ -117,7 +117,7 @@ class VideoScript(TimeStampedModel):
     store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="video_scripts")
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="video_scripts")
     concept = models.TextField(blank=True)
-    objective = models.CharField(max_length=200, blank=True)
+    objective = models.TextField(blank=True)
     cta = models.CharField(max_length=300, blank=True)
     total_duration = models.PositiveIntegerField(default=30)
     # narration + voice-over language ('fa' or 'en') — chosen in the UI

@@ -8,7 +8,8 @@ from .product_analysis import brand_context, product_context
 
 CAPTIONS_PROMPT_ID = "captions"
 #: 9: a caption about tips must CONTAIN the tips, not advertise that the shop has some.
-CAPTIONS_PROMPT_VERSION = "9"
+#: 10: the points are their own JSON key, written first; `caption_rules.with_points` puts them in the long text if the model forgot them.
+CAPTIONS_PROMPT_VERSION = "10"
 
 CAPTIONS_SYSTEM = (
     "You are an expert Persian social-media copywriter for e-commerce. "
@@ -75,9 +76,13 @@ def build_captions_prompt(
         f"Requested tone: {tone or 'برند خود فروشگاه'}\n"
         f"Campaign objective: {objective or 'فروش محصول'}\n\n"
         "Produce a single JSON object:\n"
-        '{"captions": [{"platform": "INSTAGRAM|TELEGRAM|LINKEDIN", "short": "...", '
+        '{"points": ["...", "...", "..."], "captions": [{"platform": "INSTAGRAM|TELEGRAM|LINKEDIN", "short": "...", '
         '"medium": "...", "long": "...", "hashtags": ["..."], "cta": "..."}]}\n\n'
         "Rules:\n"
+        "- points FIRST: three full Persian sentences the reader can use without opening anything else. For tips, habits, training or news: what to do, "
+        "when or how, common and safe knowledge. For a product: three facts from the data and what each one means for the buyer. "
+        "Never a label («هدف‌گذاری دقیق») and never «our content teaches you».\n"
+        "- The long text lists these points, each on its own line starting with «• »; the medium text says one of them in its own words.\n"
         "- Exactly one caption object per requested platform.\n"
         "- short = story/one-liner (max ~80 chars). medium = normal post (max ~300 chars). "
         "long = detailed storytelling post (max ~600 chars).\n"
@@ -94,7 +99,7 @@ def build_captions_prompt(
         "No health, weight-loss or income promise, and no invented statistic.\n"
         "- Write like a person, not a brochure. Banned unless the data actually "
         "backs them: «بهترین», «بی‌نظیر», «فوق‌العاده», «کیفیت تضمینی», "
-        "«با ما همراه باشید».\n"
+        "«با ما همراه باشید», «کلید موفقیت», «سفر» for a habit, «به شما کمک می‌کنیم».\n"
         "- cta = one concrete action with the next step spelled out (order, direct "
         "message, tap the link) — never a vague «همین حالا اقدام کنید». It is a "
         "command addressed to the reader («… بسازید», «… پیام بدهید»), never a passive "
@@ -143,6 +148,7 @@ def validate_captions(parsed, requested_platforms, *, product=None, strict=True)
     captions = parsed.get("captions")
     if not isinstance(captions, list) or not captions:
         return False, ["captions"]
+    points = rules.clean_points(parsed.get("points"))
     allowed_prices = rules.allowed_amounts(product) if product is not None else None
     shop_words = rules.own_words(product) if product is not None else ""
     cleaned = []
@@ -191,6 +197,9 @@ def validate_captions(parsed, requested_platforms, *, product=None, strict=True)
 
             item["hashtags"] = identity_hooks.apply_hashtag_policy(shop, item["hashtags"], limits["hashtags"])
         item["cta"] = str(item.get("cta") or "").strip()
+        item["long"] = rules.with_points(item["long"], points)
+        for key in lengths:
+            item[key] = rules.tidy_lines(item[key])
         fields = (*lengths, "cta")
         item.update(rules.limit_emoji_budget({key: item[key] for key in fields}, limits["emoji"]))
 

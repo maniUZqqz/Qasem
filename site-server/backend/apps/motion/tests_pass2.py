@@ -148,3 +148,33 @@ class PromiseTests(SimpleTestCase):
         self.assertEqual(scenes[-1]["note"], "panel.chagher.ir")
         again = ai.keep_contacts(scenes, self.IDEA)
         self.assertEqual(again[-1]["note"], "panel.chagher.ir")
+
+
+class NewsMotionTests(SimpleTestCase):
+    """«خبرِ ورزشیِ روز»: خبرِ واقعی به مدل می‌رسد و نامِ منبع روی صحنهٔ اول می‌آید."""
+
+    ROWS = [{"title": "کشتی‌گیرِ ایرانی شکست‌ناپذیرترینِ سال شد", "summary": "", "publisher": "مهر", "published": "2026-12-26T16:15:24+00:00", "url": "https://x"},
+            {"title": "آغازِ لیگِ دستهٔ اولِ والیبال", "summary": "", "publisher": "ایسنا", "published": "2026-12-26T16:15:24+00:00", "url": "https://y"}]
+
+    def test_the_source_of_the_item_that_was_used_is_shown(self):
+        """منبعِ همان خبری می‌آید که مدل نوشته، نه اولی."""
+        from apps.motion import ai
+
+        out = ai.credit_news([{"type": "title", "title": "لیگِ دستهٔ اولِ والیبال آغاز شد"}, {"type": "cta", "title": "ثبت‌نام"}], self.ROWS)
+        self.assertEqual(out[0]["kicker"], "منبع: ایسنا، ۵ دی")
+
+    def test_no_source_is_guessed_when_no_item_was_used(self):
+        """متنی که به هیچ خبری ربط ندارد منبع نمی‌گیرد."""
+        from apps.motion import ai
+
+        scenes = [{"type": "title", "title": "سه عادتِ کوچک"}]
+        self.assertEqual(ai.credit_news(scenes, self.ROWS), scenes)
+
+    def test_an_ordinary_idea_does_not_touch_the_network(self):
+        """ایدهٔ عادی دنبالِ خبر نمی‌رود."""
+        from unittest.mock import patch
+
+        from apps.motion import ai
+
+        with patch("services.research.news.latest", side_effect=AssertionError("no")):
+            self.assertEqual(ai.news_for(None, "سه عادتِ تمرین؛ خبرِ ساختگی ننویس"), [])

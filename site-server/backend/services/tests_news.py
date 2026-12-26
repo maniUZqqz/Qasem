@@ -1,0 +1,114 @@
+"""آزمونِ خبرِ واقعی برای محتوای خبری (services.research.news). بی‌شبکه: فیدها ساختگی‌اند."""
+import datetime as dt
+
+from django.test import SimpleTestCase
+
+from services.research import news
+
+NOW = dt.datetime(2026, 12, 26, 17, 0, tzinfo=dt.timezone.utc)
+
+
+def feed(*items) -> bytes:
+    """فیدِ ساختگی. ورودی: (تیتر، خلاصه، زمان)؛ خروجی: XML."""
+    rows = "".join(f"<item><title>{t}</title><link>https://x.ir/{i}</link><description><![CDATA[<p>{d}</p>]]></description><pubDate>{w}</pubDate>"
+                   f"<category>ورزشی</category></item>" for i, (t, d, w) in enumerate(items))
+    return f"<rss><channel><title>x</title>{rows}</channel></rss>".encode()
+
+
+class NewsTests(SimpleTestCase):
+    """تشخیصِ موضوعِ خبری، خواندنِ فید، پالایش و متنِ پرامپت."""
+
+    def test_only_a_real_request_for_news_counts(self):
+        """«خبرِ ورزشی» خبری است؛ «خبرِ ساختگی ننویس» و «خبرنامه» نه."""
+        self.assertTrue(news.wants_news("خبرِ ورزشیِ روز در باشگاه"))
+        self.assertTrue(news.wants_news("", "قالبِ اخبارِ هفته"))
+        self.assertFalse(news.wants_news("سه عادتِ تمرین", "خبرِ ساختگی ننویس"))
+        self.assertFalse(news.wants_news("عضویت در خبرنامه"))
+
+    def test_topics_follow_the_words(self):
+        """باشگاه ⇒ تمرین؛ آبیاری ⇒ کشاورزی؛ متنِ بی‌حوزه ⇒ هیچ."""
+        self.assertEqual(news.topics_of("خبرِ ورزشی و درسِ تمرینی برای باشگاه و مربی")[0], "fitness")
+        self.assertEqual(news.topics_of("خبرهای آبیاری و کشاورزی")[0], "agriculture")
+        self.assertEqual(news.topics_of("سلام"), [])
+
+    def test_both_date_styles_are_read(self):
+        """RFC 822، منطقهٔ تهران و ISO ِ بی‌منطقه (ورزش سه) خوانده می‌شوند؛ ردیفِ بی‌تاریخ دور می‌رود."""
+        rows = news.parse(feed(("الف ب پ ت", "x", "Sat, 26 Dec 2026 16:15:24 GMT"), ("ث ج چ ح", "x", "26 Dec 2026 20:24:52 +0330"),
+                               ("خ د ذ ر", "x", "2026-12-26T16:37:02"), ("ز ژ س ش", "x", "")), "ایسنا")
+        self.assertEqual([r["published"][:16] for r in rows], ["2026-12-26T16:15", "2026-12-26T20:24", "2026-12-26T16:37"])
+        self.assertEqual(rows[0]["summary"], "x")
+
+    def test_old_and_sensitive_items_are_left_out_and_the_match_comes_first(self):
+        """خبرِ کهنه، مرگ و سیاست نمی‌آید؛ خبرِ نزدیک‌تر به موضوع اول است."""
+        rows = news.parse(feed(("پیشکسوتِ کشتیِ ایران درگذشت", "a", "Sat, 26 Dec 2026 16:15:24 GMT"),
+                               ("نتیجهٔ دیدارهای هفتهٔ هفدهمِ لیگ", "b", "Sat, 26 Dec 2026 16:00:00 GMT"),
+                               ("خوابِ کافی اثرِ تمرینِ قدرتی را بیشتر می‌کند", "پژوهشگران گفتند", "Fri, 25 Dec 2026 10:00:00 GMT"),
+                               ("کشفِ تازه دربارهٔ تمرینِ قدرتی و خواب", "c", "Tue, 01 Dec 2026 10:00:00 GMT")), "ایسنا")
+        got = news.latest("خبرِ تمرینِ قدرتی برای باشگاه", now=NOW, fetch=lambda f: rows)
+        self.assertEqual([r["title"] for r in got], ["خوابِ کافی اثرِ تمرینِ قدرتی را بیشتر می‌کند", "نتیجهٔ دیدارهای هفتهٔ هفدهمِ لیگ"])
+
+    def test_the_prompt_names_the_source_and_the_shamsi_day(self):
+        """هر خبر شماره، تیتر و «منبع، روزِ شمسی» دارد."""
+        text = news.block([{"title": "تیترِ واقعی", "summary": "خلاصه", "publisher": "ایسنا", "published": "2026-12-26T16:15:24+00:00", "url": "https://x"}])
+        self.assertIn("[1] «تیترِ واقعی» — خلاصه (ایسنا، ۵ دی)", text)
+        self.assertEqual(news.block([]), "")
+
+    def test_a_broken_feed_gives_no_rows(self):
+        """شبکهٔ قطع یا XML ِ خراب ⇒ فهرستِ خالی، نه خطا."""
+        from unittest.mock import patch
+
+        with patch("services.research.news.requests.get", side_effect=OSError("down")):
+            self.assertEqual(news._fetch(("ایسنا", "https://no.such/feed")), [])
+
+    def test_an_objective_gets_the_items_only_when_it_asks_for_news(self):
+        """هدفِ عادی دست‌نخورده می‌ماند؛ هدفِ خبری تیترها را می‌گیرد؛ ایده‌ای که خبرش را دارد دوباره نمی‌گیرد."""
+        row = {"title": "تیترِ واقعی", "summary": "", "publisher": "مهر", "published": "2026-12-26T16:15:24+00:00", "url": "https://x"}
+        self.assertEqual(news.brief("فروشِ بیشتر", find=lambda *a, **k: [row]), "فروشِ بیشتر")
+        self.assertIn("«تیترِ واقعی» (مهر، ۵ دی)", news.brief("خبرِ روزِ ورزش", find=lambda *a, **k: [row]))
+        self.assertFalse(news.wants_news("کشتی‌گیرِ سال شد و درسِ آن (خبر: مهر، ۵ دی)"))
+
+
+class UsefulNewsTests(SimpleTestCase):
+    """خبری که به کارِ خوانندهٔ صفحهٔ یک کسب‌وکار نمی‌آید جلو نمی‌افتد (دورِ خبریِ چغر و اباوان، ۱۴۰۵/۱۰/۰۵)."""
+
+    def _latest(self, topic, *titles):
+        """خبرهای ساختگیِ یک فید با همین تیترها؛ خروجی: تیترهای برگشتی."""
+        now = dt.datetime(2026, 12, 26, 12, tzinfo=dt.timezone.utc)
+        rows = [{"title": t, "summary": "", "url": "https://example.com/%d" % n, "publisher": "ایسنا", "published": "2026-12-26T08:00:00+00:00", "section": ""} for n, t in enumerate(titles)]
+        seen = []
+
+        def fetch(feed):
+            """فقط فیدِ اول پر است."""
+            seen.append(feed)
+            return rows if len(seen) == 1 else []
+        return [x["title"] for x in news.latest(topic, limit=8, now=now, fetch=fetch)]
+
+    def test_office_news_goes_last(self):
+        """رکورد و روش جلوتر از «تصویبِ برنامهٔ هیاتِ اجرایی» می‌آید."""
+        got = self._latest("خبر ورزشی", "تصویب برنامه هیات اجرایی فدراسیون ورزش های نابینایان", "رکورد تازه کشتی گیر ایرانی در تمرین تیم ملی")
+        self.assertEqual(got[0], "رکورد تازه کشتی گیر ایرانی در تمرین تیم ملی")
+
+    def test_market_crisis_and_smuggling_are_out(self):
+        """بورس، قاچاق و احتکار محتوای یک فروشگاه نیست."""
+        self.assertEqual(self._latest("خبر کشاورزی", "جهش شاخص بورس در نخستین روز هفته", "قاچاق پیاز از کشور ادامه دارد هنوز", "سقف بیمه ذرت برای کشاورزان افزایش یافت"),
+                         ["سقف بیمه ذرت برای کشاورزان افزایش یافت"])
+
+    def test_idea_must_speak_of_its_news(self):
+        """دو واژهٔ معنادارِ تیتر باید در ایده باشد؛ «ورزش» و «باشگاه» ربط را ثابت نمی‌کند."""
+        row = {"title": "رکورد جادویی زارع: نبازترین کشتی‌گیر جهان"}
+        self.assertTrue(news.related("رکوردِ زارع از کجا می‌آید؟", row))
+        self.assertFalse(news.related("چالشِ یک‌هفته‌ایِ ورزش در باشگاه", row))
+
+    def test_headline_takes_the_telling_half(self):
+        """«روتیتر/ تیتر» ⇒ تکه‌ای که خبر را می‌گوید."""
+        self.assertEqual(news.headline({"title": "ستاره سنگین وزن همه را غافلگیر کرد/ رکورد جادویی زارع: نبازترین کشتی‌گیر جهان! (عکس)"}), "رکورد جادویی زارع: نبازترین کشتی‌گیر جهان!")
+
+    def test_day_matches_the_project_calendar(self):
+        """تاریخِ شمسیِ مستقلِ این فایل (برای InstAI هم) با تقویمِ پروژه یکی است، روزهای نوروز و پایانِ سال هم."""
+        from apps.common.fatext import fa_datetime
+
+        for day in ("2026-12-26", "2026-03-20", "2026-03-21", "2024-03-20", "2025-03-20", "2029-03-19", "2029-03-20", "2028-03-20", "2026-09-22", "2026-09-23", "2033-03-20"):
+            y, m, d = fa_datetime(day + "T09:00:00+00:00", with_time=False).split("/")
+            months = news.MONTHS_FA
+            num = int(m.translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")))
+            self.assertEqual(news.day_fa(day + "T09:00:00+00:00"), f"{d.lstrip('۰')} {months[num - 1]}", day)

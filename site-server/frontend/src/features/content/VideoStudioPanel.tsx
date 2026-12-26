@@ -24,6 +24,7 @@ import {
   Field,
   Input,
   SectionTitle,
+  TextArea,
   fa,
 } from "../../components/ui";
 import { useJobRunner } from "../../hooks/useJobRunner";
@@ -65,7 +66,7 @@ export default function VideoStudioPanel({
 }) {
   const [script, setScript] = useState<VideoScriptInfo | null>(null);
   const [duration, setDuration] = useState("15");
-  const [objective, setObjective] = useState(brief.slice(0, 200));
+  const [objective, setObjective] = useState(brief.slice(0, 1200));
   const [language, setLanguage] = useState<"fa" | "en">("fa");
   const [showScenes, setShowScenes] = useState(false);
   // Ambience (rain, street, café…) and moment effects (a lamp click, heels)
@@ -280,9 +281,11 @@ export default function VideoStudioPanel({
             />
           </Field>
         </div>
-        <div className="w-64">
+        <div className={objective.length > 90 ? "w-full" : "w-64"}>
           <Field label="هدف (اختیاری)">
-            <Input
+            <TextArea
+              rows={objective.length > 90 ? 6 : 1}
+              maxLength={1200}
               value={objective}
               onChange={(e) => setObjective(e.target.value)}
               placeholder="مثلاً معرفی محصول جدید"

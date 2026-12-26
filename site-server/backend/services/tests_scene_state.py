@@ -268,3 +268,8 @@ class CleanPhraseTests(SimpleTestCase):
             category = None
 
         self.assertFalse(scene_state.shows_foreign_goods(raw, Shop()))
+
+    def test_half_an_adjective_list_goes_with_its_noun(self):
+        """«a list of small,» بی «… PDF pages» جمله نیست (فیلم‌نامهٔ ۱۲ چغر)."""
+        out = scene_state.without_screens_text("A notebook on a desk. The notebook is open to a page with a list of small, branded PDF pages. The desk is clean.")
+        self.assertEqual(out, "A notebook on a desk. The desk is clean.")

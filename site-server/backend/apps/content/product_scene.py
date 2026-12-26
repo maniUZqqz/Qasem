@@ -148,6 +148,71 @@ def finish(result_path, prep: Prepared, out_path) -> Path:
     return out_path
 
 
+# ───────────────────────────── زمینهٔ استودیویی بی هوش مصنوعی
+
+#: اندازهٔ عکسِ استودیویی برای هر قالبِ خروجی (کوتاه‌ترین ضلع ≥ ۱۰۸۰)
+STUDIO_SIZES = {"source": (1080, 1350), "9:16": (1080, 1920), "1:1": (1080, 1080), "4:5": (1080, 1350), "16:9": (1920, 1080)}
+STUDIO_SIZES.update(reel=STUDIO_SIZES["9:16"], square=STUDIO_SIZES["1:1"], feed=STUDIO_SIZES["4:5"], wide=STUDIO_SIZES["16:9"])      # نام‌های «چندزاویه»
+MIN_SIDE = 1080
+
+
+def backdrop(size: tuple[int, int]) -> Image.Image:
+    """زمینهٔ سیکلورامای روشن: دیوارِ خاکستریِ خیلی ملایم، کفِ روشن و نورِ نرم از بالا چپ. ورودی: اندازه؛ خروجی: RGB."""
+    W, H = size
+    y = np.linspace(0, 1, H, dtype=np.float32)[:, None]
+    x = np.linspace(0, 1, W, dtype=np.float32)[None, :]
+    seam = 1 / (1 + np.exp(-(y - 0.70) * 26))                               # گذرِ نرمِ دیوار به کف
+    wall, floor = 206 + 30 * (1 - np.abs(y - 0.42) * 1.5), 238 - 26 * np.clip(y - 0.72, 0, 1) / 0.28
+    light = 1 + 0.07 * np.exp(-(((x - 0.36) / 0.42) ** 2 + ((y - 0.34) / 0.40) ** 2)) - 0.10 * (((x - 0.5) / 0.5) ** 2) * 0.6
+    tone = (wall * (1 - seam) + floor * seam) * light
+    noise = np.random.default_rng(7).normal(0, 0.9, (H, W)).astype(np.float32)   # نویزِ نامحسوس تا در ویدیو نوارنوار نشود
+    rgb = np.stack([tone + noise, tone + noise + 0.6, tone + noise + 2.0], axis=-1)
+    return Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), "RGB")
+
+
+def studio(path, out_path, fmt: str = "source") -> Path:
+    """عکسِ محصولِ بی‌پس‌زمینه ⇒ عکسِ استودیوییِ کامل با سایه؛ برای ابزارهایی که شفافیت را نمی‌فهمند (حرکتِ دوربین، ویدیو) و سیاه نشانش می‌دادند.
+    عکسِ معمولیِ کوچک ⇒ همان عکس، بزرگ‌تر (کوتاه‌ترین ضلع ۱۰۸۰، حداکثر ۳ برابر). عکسِ خوب ⇒ همان مسیرِ ورودی.
+
+    ورودی: مسیرِ عکس، مسیرِ خروجی (jpg)، قالب (source، 9:16، 1:1، 4:5، 16:9). خروجی: مسیری که باید به کار رود."""
+    path, out_path = Path(path), Path(out_path)
+    with Image.open(path) as raw:
+        im = ImageOps.exif_transpose(raw)
+        im.load()
+    if has_alpha(im) and (cut := tidy(im)) is not None:
+        size = STUDIO_SIZES.get(fmt, STUDIO_SIZES["source"])
+        if fmt == "source" and cut.width > cut.height * 1.25:               # محصولِ پهن: قابِ مربع، نه ایستادهٔ خالی
+            size = STUDIO_SIZES["1:1"]
+        prep = prepare(cut, size, "PRODUCT_SHOT")
+        done = cast_shadow(backdrop(size), prep)
+        done.paste(prep.layer, (0, 0), prep.layer)
+    elif min(im.size) < MIN_SIDE:
+        k = min(3.0, MIN_SIDE / min(im.size))
+        done = im.convert("RGB").resize((round(im.width * k / 2) * 2, round(im.height * k / 2) * 2), Image.Resampling.LANCZOS)
+        done = done.filter(ImageFilter.UnsharpMask(radius=1.4, percent=80, threshold=2))
+    else:
+        return path
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    done.save(out_path, "JPEG", quality=95, subsampling=0)
+    return out_path
+
+
+def studio_source(path, fmt: str = "source") -> Path:
+    """`studio` با حافظهٔ فایلی (generated/sources). ورودی: مسیرِ عکس، قالب؛ خروجی: مسیرِ آماده. هر خطا ⇒ همان عکسِ ورودی."""
+    import hashlib
+
+    from django.conf import settings
+
+    path = Path(path)
+    try:
+        key = hashlib.sha1(path.read_bytes()).hexdigest()[:20]
+        out = Path(settings.MEDIA_ROOT) / "generated" / "sources" / f"studio_{key}_{fmt.replace(':', 'x')}.jpg"
+        return out if out.is_file() else studio(path, out, fmt)
+    except Exception as exc:  # noqa: BLE001 — زمینه‌سازی هرگز خودِ کار را نمی‌خواباند
+        logger.warning("product scene: no studio picture for %s: %s", path, exc)
+        return path
+
+
 #: صحنهٔ پیش‌فرض وقتی کارگردانِ هوش مصنوعی صحنه‌ای ننوشته
 DEFAULT_STAGE = {
     "ENHANCED": "Seamless light grey studio backdrop with a smooth pale floor, large softbox light from the left",

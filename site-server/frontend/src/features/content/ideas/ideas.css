@@ -31,7 +31,7 @@
 .ib-star:hover { border-color: var(--line-strong); color: var(--warn); }
 .ib-star.on { color: var(--warn); border-color: var(--warn); background: var(--warn-soft); }
 .ib-title { margin: 0; font-size: 15px; font-weight: 800; line-height: 1.8; color: var(--text); overflow-wrap: anywhere; }
-.ib-logline { margin: 0; font-size: 13px; line-height: 1.95; color: var(--text-2); overflow-wrap: anywhere; }
+.ib-logline { margin: 0; white-space: pre-line; font-size: 13px; line-height: 1.95; color: var(--text-2); overflow-wrap: anywhere; }
 .ib-hook { margin: 0; font-size: 13px; line-height: 1.9; color: var(--text); padding: 6px 10px; border-inline-start: 3px solid var(--brand); background: var(--brand-soft); border-radius: 0 8px 8px 0; overflow-wrap: anywhere; }
 .ib-more { display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.95; color: var(--text-2); }
 .ib-more p { margin: 0; }

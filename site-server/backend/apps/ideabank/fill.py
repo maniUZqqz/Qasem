@@ -48,7 +48,8 @@ def clip_phrase(text: str, max_words: int = 6, max_chars: int = 48) -> str:
             words = [w for w in short.split(" ") if w]
     while words and (not fits(words) or not balanced(" ".join(words))):
         words.pop()
-    while words and words[-1] in _DANGLING:
+    cut = len(words) < len(str(text or "").split())
+    while words and (words[-1] in _DANGLING or (cut and words[-1].endswith("\u0650"))):      # «… و درسِ» ⇐ مضافی که مضاف‌الیهش بریده شده
         words.pop()
     return " ".join(words).rstrip(" ،,؛:-—")
 

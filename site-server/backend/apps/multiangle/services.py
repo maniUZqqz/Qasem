@@ -591,6 +591,10 @@ def create_move(store, user, data: dict) -> MultiAngleRun:
             raise MultiAngleError("حجمِ منبع بیش از ۷۰۰ مگابایت است.")
         is_video = info.get("kind") == "video"
         title = str(found.get("title") or "تصویر")
+        if not is_video:                                       # عکسِ بی‌پس‌زمینه زمینهٔ سیاه می‌گرفت و عکسِ کوچک ویدیوی ۵۴۶×۴۳۲ می‌داد (اباوان، ۱۰/۰۵)
+            from apps.content.product_scene import studio_source
+
+            path = studio_source(path, opts["format"])
         run = MultiAngleRun.objects.create(store=store, created_by=user, mode=MultiAngleRun.Mode.MOVE, title=f"{title} — {ma.MOVE_FA[opts['move']]}",
                                            source_ref=str(data["source"]), params={**opts, "source_title": title, "video": is_video})
         payload = {"input": "source" + (path.suffix.lower() or (".mp4" if is_video else ".jpg")), **opts, "fps": 30,

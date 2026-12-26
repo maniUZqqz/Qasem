@@ -122,7 +122,7 @@ class CaptionView(APIView):
             platforms = [str(platforms)]
         platforms = [str(p).upper() for p in platforms]
         tone = str(request.data.get("tone", "") or "")
-        objective = str(request.data.get("objective", "") or "")
+        objective = str(request.data.get("objective", "") or "")[:2000]
 
         image_id = request.data.get("image_id")
         video_script_id = request.data.get("video_script_id")
@@ -216,7 +216,7 @@ class VideoScriptView(APIView):
         except (TypeError, ValueError):
             total_duration = 30
         total_duration = max(5, min(60, total_duration))
-        objective = str(request.data.get("objective", "") or "")
+        objective = str(request.data.get("objective", "") or "")[:2000]
         language = str(request.data.get("language", "") or "fa").lower()
         if language not in {"fa", "en"}:
             language = "fa"

@@ -138,8 +138,9 @@ class IdeateTests(TestCase):
         self.assertEqual(out["via"], "rules")
         self.assertTrue(out["ai"]["tried"])
         self.assertFalse(out["ai"]["ok"])
-        self.assertIn("۴۰۲", out["message"])
-        self.assertIn("فرمول", out["message"])
+        self.assertIn("اعتبارِ هوش مصنوعیِ ابری تمام شده است", out["message"])
+        self.assertIn("۴۰۲", str(out["ai"]))
+        self.assertIn("ایده‌های آمادهٔ فارسی", out["message"])
         self.assertTrue(out["ideas"])
 
     def test_raw_service_errors_become_one_persian_sentence(self):

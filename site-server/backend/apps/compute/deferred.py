@@ -320,14 +320,14 @@ def defer(feature: str, store, params: dict, *, user=None, reason: str = "") -> 
                 return _public(ph)
         if pending_count() >= MAX_PENDING:
             return None
-        payload = {"capability": "ollama", "title": spec["label"], "message": (reason or QUEUED_TEXT)[:300],
+        payload = {"capability": "ollama", "title": spec["label"], "message": (reason or SV.queued_text("ollama"))[:300],
                    "ref": {"model": "deferred", "id": key},
                    "deferred": {"feature": feature, "key": key, "params": params, "user_id": getattr(user, "pk", None), "attempts": 0,
                                 "started_at": None, "created": now.isoformat(), "reason": (reason or "")[:300]}}
         ph = call_with_retry(lambda: ComputeJob.objects.create(
             kind=PARK_KIND, payload=payload, origin="deferred", store=store if store is not None and getattr(store, "pk", None) else None, priority=100,
             state=ComputeJob.State.QUEUED, queued_at=now,
-            message=QUEUED_TEXT, request_hash="", timeout_s=0), _what="deferred")
+            message=SV.queued_text("ollama"), request_hash="", timeout_s=0), _what="deferred")
     except Exception as exc:  # noqa: BLE001 — صف نباید خودِ درخواست را بخواباند
         logger.warning("deferred: could not queue %s: %s", feature, exc)
         return None
@@ -474,7 +474,7 @@ def _requeue(ph, why: str) -> None:
     d["reason"] = why[:300]
     payload["deferred"] = d
     ph.payload = payload
-    ph.message = QUEUED_TEXT
+    ph.message = SV.queued_text("ollama")
     call_with_retry(ph.save, update_fields=["payload", "message", "updated_at"])
 
 

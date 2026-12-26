@@ -2,40 +2,53 @@ import React from "react";
 import type { CSSProperties } from "react";
 import { Img, interpolate, Easing } from "remotion";
 import { useAsset, useCtx, useQF } from "./ctx";
+import type { Ctx } from "./ctx";
+import { FT, rowsSize } from "./fit";
 import { Badge, Pop, Rule, Stage, area } from "./kit";
 import { Card, T, TONE } from "./text";
 import type { Scene } from "./types";
 import { clamp, col, fitSize, fmtNumber, hasArabic, onColor, rgba, shade, toEnDigits, toFaDigits } from "./util";
 
 type SC = React.FC<{ sc: Scene }>;
+/** the content area in px of a 1080 frame (what FT boxes are written in) */
+const boxOf = (ctx: Ctx) => { const a = area(ctx); return { w: a.w / ctx.u, h: a.h / ctx.u }; };
 
 // ───────────────────────────────────────────── scene templates
 
 const Title: SC = ({ sc }) => {
-  const { wide } = useCtx();
+  const ctx = useCtx();
+  const { wide, roomy } = ctx;
+  const a = boxOf(ctx);
   return (
-    <Stage gap={34}>
-      {sc.kicker ? <T role="label" size={46} delay={0} color="accent" upper>{sc.kicker}</T> : null}
-      <T size={fitSize(String(sc.title || ""), wide ? 124 : 138, 16)} delay={3} maxWidth={wide ? 1500 : 940}>{String(sc.title || "")}</T>
-      <Rule delay={10} />
-      {sc.subtitle ? <T role="body" size={wide ? 52 : 56} delay={16} maxWidth={wide ? 1200 : 900}>{String(sc.subtitle)}</T> : null}
+    <Stage gap={roomy ? 44 : 34}>
+      {sc.kicker ? <T role="label" size={roomy ? 58 : 46} delay={0} color="accent" upper>{sc.kicker}</T> : null}
+      {roomy ? <FT box={[a.w, a.h * 0.5]} max={176} min={84} maxLines={4} delay={3}>{String(sc.title || "")}</FT>
+        : <T size={fitSize(String(sc.title || ""), wide ? 124 : 138, 16)} delay={3} maxWidth={wide ? 1500 : 940}>{String(sc.title || "")}</T>}
+      <Rule delay={10} w={roomy ? 340 : 260} />
+      {sc.subtitle && roomy ? <FT role="body" box={[a.w, 360]} max={70} min={44} maxLines={4} delay={16}>{String(sc.subtitle)}</FT>
+        : sc.subtitle ? <T role="body" size={wide ? 52 : 56} delay={16} maxWidth={wide ? 1200 : 900}>{String(sc.subtitle)}</T> : null}
     </Stage>
   );
 };
 
 const List: SC = ({ sc }) => {
-  const { u, wide, style, rtl, fps, pal } = useCtx();
+  const ctx = useCtx();
+  const { u, wide, style, rtl, fps, pal, roomy } = ctx;
   const items: string[] = (sc.items || []).map(String).slice(0, 6);
   const numbered = sc.numbered !== false;
-  const bodySize = items.length > 4 ? 46 : 54;
+  const a = boxOf(ctx);
+  const pad = roomy ? 32 : 22;
+  // tall frame: one size for all the rows, the largest at which the whole list still fits under its title
+  const bodySize = roomy ? rowsSize(ctx, items, { w: (s) => a.w - pad * 2 - 30 - (numbered ? s * 1.45 : 14), h: a.h * 0.92 - (sc.title ? 280 : 0), max: items.length > 3 ? 72 : 84, min: 44, lh: 1.55, weight: 600, extra: () => pad * 2 + 34 }) : items.length > 4 ? 46 : 54;
   const two = wide && items.length > 3;
   const stag = Math.max(4, style.motion.stagger);
   return (
     <Stage gap={30}>
-      {sc.title ? <T size={fitSize(String(sc.title), wide ? 92 : 100, 20)} delay={0} maxWidth={wide ? 1500 : 940}>{String(sc.title)}</T> : null}
+      {sc.title && roomy ? <FT box={[a.w, 260]} max={124} min={60} maxLines={2} delay={0}>{String(sc.title)}</FT>
+        : sc.title ? <T size={fitSize(String(sc.title), wide ? 92 : 100, 20)} delay={0} maxWidth={wide ? 1500 : 940}>{String(sc.title)}</T> : null}
       <div style={{ width: "100%", display: "grid", gridTemplateColumns: two ? "1fr 1fr" : "1fr", gap: 22 * u, direction: rtl ? "rtl" : "ltr" }}>
         {items.map((it, i) => (
-          <Card key={i} i={i} delay={Math.round(fps * 0.35) + i * stag} pad={22} style={{ display: "flex", alignItems: "center", gap: 22 * u }}>
+          <Card key={i} i={i} delay={Math.round(fps * 0.35) + i * stag} pad={pad} style={{ display: "flex", alignItems: "center", gap: 22 * u }}>
             {numbered ? <Badge n={String(i + 1)} size={bodySize * 1.45} /> : <div style={{ width: 14 * u, height: 14 * u, background: col(pal, "accent"), borderRadius: "50%" }} />}
             <T noAnim role="body" align="start" size={bodySize} weight={600} style={{ flex: 1 }}>{it}</T>
           </Card>
@@ -46,13 +59,16 @@ const List: SC = ({ sc }) => {
 };
 
 const Quote: SC = ({ sc }) => {
-  const { wide, u } = useCtx();
+  const ctx = useCtx();
+  const { wide, u, roomy } = ctx;
+  const a = boxOf(ctx);
   const text = String(sc.text || "");
   return (
     <Stage gap={22}>
       <T size={wide ? 220 : 280} delay={0} color="accent" fx="plain" style={{ lineHeight: 0.7, height: (wide ? 120 : 170) * u }}>{"“"}</T>
-      <T size={fitSize(text, wide ? 76 : 84, 60, 0.5)} delay={6} lh={1.4} maxWidth={wide ? 1500 : 920}>{text}</T>
-      {sc.author ? <T role="label" size={46} delay={30} color="accent" fx="plain">{`— ${sc.author}`}</T> : null}
+      {roomy ? <FT box={[a.w, a.h * 0.58]} max={120} min={54} maxLines={9} delay={6} lh={1.4}>{text}</FT>
+        : <T size={fitSize(text, wide ? 76 : 84, 60, 0.5)} delay={6} lh={1.4} maxWidth={wide ? 1500 : 920}>{text}</T>}
+      {sc.author ? <T role="label" size={roomy ? 56 : 46} delay={30} color="accent" fx="plain">{`— ${sc.author}`}</T> : null}
     </Stage>
   );
 };
@@ -146,10 +162,16 @@ const Product: SC = ({ sc }) => {
   const { W, H, u, wide, rtl, pal, style } = ctx;
   const img = useAsset(sc.image);
   const feats: string[] = (sc.features || []).map(String).slice(0, 4);
-  const imgW = wide ? H * 0.62 : W * 0.62;
+  const imgW = wide ? H * 0.62 : W * (ctx.roomy ? 0.76 : 0.62);
   const media = (
     <Card pad={14} delay={0} enter="rise" style={{ width: imgW, height: imgW, padding: 14 * u, flex: "none" }}>
-      {img ? <Img src={img} style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: Math.max(0, (style.shape.radius ?? 0) - 4) * u }} /> : <Placeholder label={String(sc.name || "")} w={imgW - 28 * u} h={imgW - 28 * u} round={Math.max(0, (style.shape.radius ?? 0) - 4)} />}
+      {/* the whole product stays visible: the photo "contained" over a soft blurred copy of itself (a wide or tall photo was cropped before) */}
+      {img ? (
+        <div style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden", borderRadius: Math.max(0, (style.shape.radius ?? 0) - 4) * u }}>
+          <Img src={img} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", filter: `blur(${26 * u}px)`, transform: "scale(1.15)", opacity: 0.55 }} />
+          <Img src={img} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain" }} />
+        </div>
+      ) : <Placeholder label={String(sc.name || "")} w={imgW - 28 * u} h={imgW - 28 * u} round={Math.max(0, (style.shape.radius ?? 0) - 4)} />}
       {sc.badge ? (
         <div style={{ position: "absolute", top: -26 * u, [rtl ? "left" : "right"]: -22 * u, background: col(pal, "accent3"), padding: `${8 * u}px ${24 * u}px`, borderRadius: 60 * u, transform: "rotate(-6deg)", border: style.shape.border ? `${style.shape.border * 0.6 * u}px solid ${col(pal, style.shape.bc ?? "ink")}` : undefined }}>
           <T noAnim role="label" size={40} color={onColor(col(pal, "accent3"))} fx="plain">{String(sc.badge)}</T>
@@ -170,7 +192,7 @@ const Product: SC = ({ sc }) => {
       <div style={{ display: "flex", flexWrap: "wrap", gap: 14 * u, justifyContent: "center", direction: rtl ? "rtl" : "ltr" }}>
         {feats.map((f, i) => (
           <Card key={i} i={i} delay={30 + i * Math.max(5, style.motion.stagger)} pad={12} style={{ padding: `${10 * u}px ${24 * u}px` }}>
-            <T noAnim role="body" size={40} fx="plain" weight={600}>{f}</T>
+            <T noAnim role="body" size={ctx.roomy ? 50 : 40} fx="plain" weight={600}>{f}</T>
           </Card>
         ))}
       </div>
@@ -182,6 +204,7 @@ const Product: SC = ({ sc }) => {
 const LogoSting: SC = ({ sc }) => {
   const ctx = useCtx();
   const { u, W, H, pal, spec, fps } = ctx;
+  const a = boxOf(ctx);
   const qf = useQF();
   const logo = useAsset(spec.brand?.logo);
   const name = String(sc.title || spec.brand?.name || "");
@@ -193,9 +216,10 @@ const LogoSting: SC = ({ sc }) => {
     <>
       <div style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, transform: "translateY(-6%)" }}>{rings}</div>
       <Stage gap={30}>
-        <Pop delay={2}>{logo ? <Img src={logo} style={{ height: Math.min(W, H) * 0.34, maxWidth: W * 0.7, objectFit: "contain" }} /> : <T noAnim size={fitSize(name, 170, 10)}>{name}</T>}</Pop>
-        {logo && name ? <T size={78} delay={14}>{name}</T> : null}
-        {sc.tagline ? <T role="body" size={52} delay={22} maxWidth={W * 0.8 / u}>{String(sc.tagline)}</T> : null}
+        <Pop delay={2}>{logo ? <Img src={logo} style={{ height: Math.min(W, H) * (ctx.roomy ? 0.42 : 0.34), maxWidth: W * 0.7, objectFit: "contain" }} /> : <T noAnim size={fitSize(name, 170, 10)}>{name}</T>}</Pop>
+        {logo && name && ctx.roomy ? <FT box={[a.w, 260]} max={128} min={60} maxLines={2} delay={14}>{name}</FT> : logo && name ? <T size={78} delay={14}>{name}</T> : null}
+        {sc.tagline && ctx.roomy ? <FT role="body" box={[a.w, 320]} max={70} min={44} maxLines={3} delay={22}>{String(sc.tagline)}</FT>
+          : sc.tagline ? <T role="body" size={52} delay={22} maxWidth={W * 0.8 / u}>{String(sc.tagline)}</T> : null}
       </Stage>
     </>
   );
@@ -250,21 +274,25 @@ const App: SC = ({ sc }) => {
 
 const Cta: SC = ({ sc }) => {
   const ctx = useCtx();
-  const { u, pal, fps, wide, style } = ctx;
+  const { u, pal, fps, wide, style, roomy } = ctx;
+  const a = boxOf(ctx);
   const qf = useQF();
   const pulse = 1 + Math.sin((qf / fps) * 4) * 0.035;
   const bg = col(pal, "accent");
   return (
-    <Stage gap={40}>
-      <T size={fitSize(String(sc.title || ""), wide ? 120 : 130, 16)} delay={0} maxWidth={wide ? 1500 : 940}>{String(sc.title || "")}</T>
+    <Stage gap={roomy ? 60 : 40}>
+      {roomy ? <FT box={[a.w, a.h * 0.45]} max={168} min={80} maxLines={4} delay={0}>{String(sc.title || "")}</FT>
+        : <T size={fitSize(String(sc.title || ""), wide ? 120 : 130, 16)} delay={0} maxWidth={wide ? 1500 : 940}>{String(sc.title || "")}</T>}
       {sc.button ? (
         <Pop delay={16}>
           <div style={{ transform: `scale(${pulse})`, background: bg, padding: `${22 * u}px ${72 * u}px`, borderRadius: Math.max(24, (style.shape.radius ?? 0) * 3) * u, border: style.shape.border ? `${style.shape.border * u}px solid ${col(pal, style.shape.bc ?? "ink")}` : undefined, boxShadow: style.shape.shadow === "hard" ? `${9 * u}px ${9 * u}px 0 ${col(pal, style.shape.bc ?? "ink")}` : `0 ${14 * u}px ${34 * u}px rgba(0,0,0,0.3)` }}>
-            <T noAnim size={64} color={onColor(bg)} fx="plain" weight={800}>{String(sc.button)}</T>
+            {roomy ? <FT noAnim box={[a.w - 150, 150]} max={88} min={44} maxLines={1} color={onColor(bg)} fx="plain" weight={800}>{String(sc.button)}</FT>
+              : <T noAnim size={64} color={onColor(bg)} fx="plain" weight={800}>{String(sc.button)}</T>}
           </div>
         </Pop>
       ) : null}
-      {sc.note ? <T role="label" size={44} delay={26} fx="plain">{String(sc.note)}</T> : null}
+      {sc.note && roomy ? <FT role="label" box={[a.w, 260]} max={56} min={36} maxLines={3} delay={26} fx="plain">{String(sc.note)}</FT>
+        : sc.note ? <T role="label" size={44} delay={26} fx="plain">{String(sc.note)}</T> : null}
     </Stage>
   );
 };

@@ -17,6 +17,7 @@ import json
 import logging
 import re
 
+from services.ai.away import away
 from . import ai, bank, fill, formulas, guard
 from .catalog import CATEGORIES, CHANNELS, DEFAULT_CHANNEL, FORMATS
 
@@ -104,8 +105,56 @@ def _identity_block(store) -> str:
         return ""
 
 
+#: مناسبتی که بیش از این مانده، ایدهٔ امروز نیست («روزِ درختکاری» در دی‌ماه، دورِ سومِ آزمونِ چغر)
+OCCASION_WINDOW_DAYS = 21
+
+
+def occasions(today: _dt.date | None = None) -> tuple[list[str], list[str]]:
+    """مناسبت‌های بانک به دو دسته: (نزدیک، دور). ورودی: تاریخِ امروز (اختیاری)؛ خروجی: دو فهرستِ نام. خطا ⇒ دو فهرستِ خالی."""
+    near: list[str] = []
+    far: list[str] = []
+    try:
+        for row in bank._builtin_normalized().values():
+            occ = row.get("occasion")
+            if not occ:
+                continue
+            info = bank.occasion_info(occ, today) or {}
+            days = info.get("days")
+            name = str(occ.get("name") or "").strip()
+            if name:
+                (near if days is not None and 0 <= int(days) <= OCCASION_WINDOW_DAYS else far).append(name)
+    except Exception:  # noqa: BLE001 — مناسبت فقط راهنماست
+        logger.info("ideabank: occasions unavailable", exc_info=True)
+        return [], []
+    return near, far
+
+
+def _plain(text: str) -> str:
+    """متنِ یکدست بی نشانهٔ اضافه («روزِ درختکاری» = «روز درختکاری») برای مقایسه. ورودی/خروجی: str."""
+    return re.sub(r"[\u064B-\u0652\u200c]", "", str(text or "")).replace("ي", "ی").replace("ك", "ک")
+
+
+def _topic_rules(topic: str, today: _dt.date | None = None) -> str:
+    """قاعده‌هایی که ایده را «دربارهٔ همین موضوع و به‌دردخور» نگه می‌دارد. ورودی: موضوعِ کاربر؛ خروجی: متنِ پرامپت."""
+    near, _far = occasions(today)
+    lines = []
+    if topic:
+        lines.append("- owner_topic IS THE SUBJECT. Every idea is about that topic itself and gives its audience something to use or to talk about. "
+                     "An idea about the shop, its team, its office or an unrelated day is wrong here.")
+    lines.append("- BE SPECIFIC. logline names the actual content: for tips, habits or mistakes write the two or three points themselves "
+                 "(what to do, when), not «چند نکتهٔ مفید». A reader of the logline alone must be able to make the post.")
+    lines.append("- Never assume an office, a gym, a warehouse, staff, a customer meeting or an event the facts do not mention.")
+    lines.append("- NEWS: never write a news item yourself. A news-style idea has the slot [تیتر و منبعِ خبرِ واقعی] for the owner to fill, "
+                 "plus the lesson or tip that goes with such news.")
+    lines.append(f"- Occasions close enough to use now: {', '.join(near)}. Mention no other day or occasion." if near
+                 else "- No calendar occasion is close: do not mention any day or occasion.")
+    lines.append("- Empty phrases are forbidden: «با ما همراه باشید», «همین امروز شروع کنید», «کلیدِ موفقیت», «جزئیات بیشتر را ببینید». "
+                 "cta names one small thing the reader does (save the post, answer a question, send it to a training partner).")
+    return "\n".join(lines) + "\n"
+
+
 def build_prompt(*, store, product, category: str, count: int, topic: str, instruction: str, facts: list[str], liked: list[dict],
-                 existing_titles: list[str], product_names: list[str] | None = None) -> str:
+                 existing_titles: list[str], product_names: list[str] | None = None, today: _dt.date | None = None) -> str:
     """پرامپتِ «ایده بساز» را از فروشگاه، محصول، دسته، تعداد، موضوع و حقایقِ واقعی می‌سازد.
 
     ورودی: store, product, category, count, topic, instruction, facts, liked…؛ خروجی: str.
@@ -130,7 +179,7 @@ def build_prompt(*, store, product, category: str, count: int, topic: str, instr
         "- Every idea differs from the others and from every title in existing_titles. If liked ideas are given, write more in their spirit (not copies).\n"
         "- NEVER write prices, discounts, percentages, statistics, digits, results, guarantees, awards or customer quotes. Where the shop must add real data "
         "(its offer, its policy, a real review) write a bracket slot such as [پیشنهادِ واقعیِ شما] instead of inventing it.\n"
-        "- Only calendar occasions with a FIXED Jalali date (Nowruz, Yalda ...), never lunar/religious dates.\n"
+        f"{_topic_rules(topic, today)}"
         "- No emoji. title: 2-9 words. logline: one sentence saying what the post is. hook: the first sentence of the content, under 15 words. "
         "shoot: what to photograph/film, 1-2 sentences. cta: a short call to action, under 8 words.\n"
         "- You may use these placeholders inside texts when natural: {محصول} {فروشگاه} {مخاطب} {حوزه}.\n"
@@ -149,12 +198,14 @@ def _clean(v) -> str:
     return re.sub(r"\s+", " ", _EMOJI.sub("", str(v or ""))).strip()
 
 
-def clean_ai_ideas(parsed, *, category: str, source: str, taken: set[str], limit: int = MAX_IDEAS) -> list[dict]:
+def clean_ai_ideas(parsed, *, category: str, source: str, taken: set[str], limit: int = MAX_IDEAS, today: _dt.date | None = None) -> list[dict]:
     """JSON ِ خام ⇒ ایده‌های وارسی‌شده. ایده‌ای که قالبِ ناشناخته، ادعای ساختگی یا جای‌گیرِ ناشناخته دارد، خیلی کوتاه است یا تکراری است دور ریخته می‌شود."""
     if not isinstance(parsed, dict) or not isinstance(parsed.get("ideas"), list):
         return []
     out: list[dict] = []
     seen = set(taken)
+    said = _plain(source)
+    distant = [d for d in (_plain(name) for name in occasions(today)[1]) if d not in said]     # مناسبتی که خودِ کاربر خواسته مجاز است
     for raw in parsed["ideas"][: limit * 3]:
         if not isinstance(raw, dict):
             continue
@@ -175,6 +226,8 @@ def clean_ai_ideas(parsed, *, category: str, source: str, taken: set[str], limit
             continue
         if any(p not in KNOWN_PLACEHOLDERS for p in guard.PLACEHOLDER.findall(joined)):
             continue                                                 # {چیزِ ناشناخته} هیچ‌وقت پر نمی‌شود
+        if any(day in _plain(f"{title} {logline} {hook}") for day in distant):
+            continue                                                 # «روزِ درختکاری» وقتی دو ماه مانده: ایدهٔ امروز نیست
         k = bank.title_key(title)
         if k in seen:
             continue
@@ -215,9 +268,9 @@ def generate(store, *, category: str = "", count: int = 5, topic: str = "", inst
         ai_info["tried"] = True
         try:
             prompt = build_prompt(store=store, product=product, category=category, count=count, topic=topic, instruction=instruction, facts=facts,
-                                  liked=liked, existing_titles=titles, product_names=names)
+                                  liked=liked, existing_titles=titles, product_names=names, today=today)
             parsed, info = (ask or ai.default_ask)(store, prompt, SYSTEM)
-            ideas = clean_ai_ideas(parsed, category=category, source=source, taken=taken, limit=count)
+            ideas = clean_ai_ideas(parsed, category=category, source=source, taken=taken, limit=count, today=today)
             ai_info.update(ok=bool(ideas), label=str((info or {}).get("label") or ""))
             if not ideas:
                 ai_info["reason"] = "هوش مصنوعی جوابِ قابل‌استفاده نداد."
@@ -251,7 +304,7 @@ def generate(store, *, category: str = "", count: int = 5, topic: str = "", inst
         message = "چند ایده از هوش مصنوعی آمد و بقیه از فرمول‌های آمادهٔ فارسی تکمیل شد."
     elif use_ai:
         why = ai_info["reason"].split("؛")[0].strip()          # فقط علتِ اول (سرور خاموش، اعتبار تمام)؛ دلیلِ کاملِ همهٔ مسیرها در ai.reason می‌ماند
-        message = "هوش مصنوعی در دسترس نبود" + (f" ({why})" if why else "") + "، برای همین از فرمول‌های آمادهٔ فارسی استفاده شد. وقتی هوش مصنوعی برگردد همین دکمه پیشنهادهای هوشمند می‌دهد."
+        message = away(why) + "؛ فعلاً ایده‌های آمادهٔ فارسی را گذاشتیم. وقتی هوش مصنوعی برگردد همین دکمه پیشنهادهای هوشمند می‌دهد."
     else:
         message = "ایده‌ها از فرمول‌های آمادهٔ فارسی ساخته شد (هوش مصنوعی خاموش بود)."
     return {"via": via, "ai": ai_info, "message": message, "ideas": ideas, "category": category, "topic": topic}

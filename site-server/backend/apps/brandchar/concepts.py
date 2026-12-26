@@ -17,6 +17,7 @@ from __future__ import annotations
 import re
 from typing import Callable
 
+from services.ai.away import away
 from apps.mascot.engine import brand as B
 
 from .engine import doc as D
@@ -262,7 +263,7 @@ def generate(store, description: str, *, logo: bool = False, n: int = 4, use_ai:
         from apps.ideabank import ai as IA
 
         return {"options": rule, "source": "rule", "parkable": bool(IA._outage(exc)),
-                "note": f"هوش مصنوعی در دسترس نبود ({str(reason)[:200]}). ایده‌ها با قاعده‌های فارسی ساخته شد؛ بعداً دوباره امتحان کنید."}
+                "note": away(reason) + ". ایده‌ها با قاعده‌های فارسی ساخته شد؛ بعداً دوباره امتحان کنید."}
     options = []
     base_traits = parse_traits(description)
     role = base_traits.get("_role") or "coach"

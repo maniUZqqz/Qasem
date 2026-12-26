@@ -140,3 +140,31 @@ export const FT: React.FC<FTProps> = ({ children, box, max, min, maxLines, ...re
     </T>
   );
 };
+
+// ───────────────────────────────────────────── tall frames
+// Sizes in the engine were written for one short side of 1080: in a 9:16 frame the content filled only the middle third and the rest stayed empty.
+// A «roomy» scene (ctx.roomy) lets its text and cards grow; the size is still measured, so nothing can leave its box.
+
+/** how much a scene of n rows / cards may grow in a tall frame (1 = as before) */
+export function tallScale(ctx: Ctx, n: number): number {
+  if (!ctx.roomy) return 1;
+  return n <= 2 ? 1.5 : n === 3 ? 1.35 : n === 4 ? 1.2 : 1.08;
+}
+
+/** one font size for a list of texts (px at 1080): the largest in [min, max] at which all the wrapped rows together are at most `h` high.
+ *  `w(size)` is the text width a row has at that size, `extra(size)` the height a row needs besides its text. */
+export function rowsSize(ctx: Ctx, texts: string[], o: { w: (size: number) => number; h: number; max: number; min: number; lh: number; weight: number; extra: (size: number) => number }): number {
+  const f = ctx.style.font;
+  const stack = fontStack(f.body_latin ?? "vazirmatn", f.body_fa ?? "vazirmatn");
+  const raw = texts.map((t) => prepText(ctx, t));
+  let size = o.max;
+  while (size > o.min) {
+    const w = o.w(size) * 0.97;
+    const font = `${o.weight} ${size}px ${stack}`;
+    const total = raw.reduce((sum, t) => sum + wrapWords(t, font, w, hasArabic(t)).lines.length * size * o.lh + o.extra(size), 0);
+    const longest = Math.max(0, ...raw.flatMap((t) => t.split(/\s+/)).map((x) => textWidth(x, font, hasArabic(x))));
+    if (total <= o.h && longest <= w) break;
+    size = Math.max(o.min, size * 0.95);
+  }
+  return size;
+}

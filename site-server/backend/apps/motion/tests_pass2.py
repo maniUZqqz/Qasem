@@ -55,6 +55,19 @@ class RulesDraftTests(SimpleTestCase):
         self.assertEqual(sc[1]["items"], ["fast plans", "branded PDF", "a big move library"])
         self.assertEqual(sc[2]["button"], "Sign up")
 
+    def test_site_address_phone_and_directives(self):
+        """نشانیِ سایت وسطِ جمله شکسته نمی‌شود، شماره روی دکمه می‌نشیند و دستورِ «ننویس» روی صفحه نمی‌آید."""
+        sc = ai.rules_scenes("معرفیِ آبپاش گیربکسی برای کشاورز: مستقیم از تولیدکننده، جدولِ سایز و کدِ هر کالا در abaone.net، استعلام قیمت 09199122517")
+        self.assertEqual([x["type"] for x in sc], ["title", "list", "cta"])
+        self.assertEqual(sc[0]["title"], "معرفیِ آبپاش گیربکسی برای کشاورز")
+        self.assertEqual(sc[1]["items"], ["مستقیم از تولیدکننده", "جدولِ سایز و کدِ هر کالا در abaone.net"])
+        self.assertEqual(sc[2]["button"], "استعلامِ قیمت: 09199122517")
+        sc = ai.rules_scenes("قالبِ خبریِ باشگاه با تیترِ بزرگ؛ خبرِ ساختگی ننویس")
+        self.assertNotIn("ننویس", str(sc))
+        sc = ai.rules_scenes("سه عادتِ کوچک برای تمرینِ پیوسته؛ آخرش دعوت به ثبت‌نامِ رایگان در panel.chagher.ir")
+        self.assertEqual(sc[-1]["button"], "ثبت‌نام: panel.chagher.ir")
+        self.assertNotIn("آخرش", str(sc))
+
     def test_plain_one_liner_still_works(self):
         """آزمون: یک‌خطیِ ساده هنوز کار می‌کند."""
         sc = ai.rules_scenes("یک ویدیوی کوتاه از چغر")
@@ -89,7 +102,7 @@ class ReasonTests(SimpleTestCase):
         out = ai.script_from_idea(Store(), IDEA, style="flat-vector", provider=Prov(), brand={})
         self.assertEqual(out["source"], "rules")
         self.assertLess(len(out["message"]), 330, out["message"])
-        self.assertEqual(out["message"].count("متیس"), 1, out["message"])
+        self.assertNotIn("متیس", out["message"])                 # نامِ سرویس و کلید به صاحبِ فروشگاه نمی‌آید (services.ai.away)
         self.assertNotIn("(کلیدِ پیش", out["message"])
         self.assertEqual([s["type"] for s in out["spec"]["scenes"]], ["title", "list", "cta"])
 
@@ -112,3 +125,26 @@ class BrandDefaultsTests(SimpleTestCase):
         off = services.brand_with_defaults(self.STORE, {"use_brand_colors": False, "colors": []})
         self.assertEqual(off["colors"], [])
         self.assertEqual(services.brand_with_defaults(self.STORE, None)["name"], "چغر")
+
+
+class PromiseTests(SimpleTestCase):
+    """موشنِ هوشمند به قولِ ایده عمل می‌کند و شماره و نشانی را گم نمی‌کند (۱۴۰۵/۱۰/۰۵)."""
+
+    IDEA = "توسعهٔ فردی: سه عادتِ کوچک که تمرین را پیوسته نگه می‌دارد؛ ثبت‌نام در panel.chagher.ir"
+
+    def test_missing_items_are_noticed(self):
+        from apps.motion import ai
+
+        poor = [{"type": "title", "title": "سه عادت"}, {"type": "kinetic_title", "text": "چغر"}, {"type": "cta", "title": "شروع"}]
+        self.assertIn("3", ai.missing_points(poor, self.IDEA))
+        good = [{"type": "title", "title": "سه عادت"}, {"type": "checklist", "items": ["الف", "ب", "ج"]}, {"type": "cta", "title": "شروع"}]
+        self.assertEqual(ai.missing_points(good, self.IDEA), "")
+        self.assertEqual(ai.missing_points(poor, "معرفیِ چغر"), "")
+
+    def test_address_goes_to_the_last_scene(self):
+        from apps.motion import ai
+
+        scenes = ai.keep_contacts([{"type": "title", "title": "سه عادت"}, {"type": "cta", "title": "شروع"}], self.IDEA)
+        self.assertEqual(scenes[-1]["note"], "panel.chagher.ir")
+        again = ai.keep_contacts(scenes, self.IDEA)
+        self.assertEqual(again[-1]["note"], "panel.chagher.ir")

@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+from services.ai.away import away
 from . import ai as ai_mod, brand, deck_slides as ds, guard, images, scene, typeset
 from .catalog_doc import StoreInfo, _jalali_season, about_extras
 
@@ -362,7 +363,7 @@ def new_deck(info: StoreInfo, items: list[dict], settings: dict | None = None, o
             else:
                 ai["message"] = "پاسخِ هوش مصنوعی قابلِ‌استفاده نبود؛ پیش‌نویسِ قاعده‌ای ساخته شد."
         except ai_mod.AIUnavailable as exc:
-            ai["message"] = f"هوش مصنوعی در دسترس نبود ({exc}); پیش‌نویس با قاعده‌های آماده ساخته شد."
+            ai["message"] = away(exc) + "؛ پیش‌نویس با قاعده‌های آماده ساخته شد."
             ai["parkable"] = bool(getattr(exc, "parkable", False))        # با صبر درست می‌شود ⇒ view «در صف» می‌گذارد (compute.deferred)
         except Exception as exc:  # noqa: BLE001
             ai["message"] = f"هوش مصنوعی ناموفق بود ({exc.__class__.__name__}); پیش‌نویس با قاعده‌های آماده ساخته شد."

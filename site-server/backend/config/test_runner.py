@@ -187,6 +187,8 @@ class NMTestRunner(DiscoverRunner):
             return
         if not name:
             return
+        if os.environ.get("NM_TEST_DB"):    # پایگاهِ آماده‌ای که سازنده‌اش خودش نگه می‌دارد یا پاک می‌کند (settings: NM_TEST_DB)
+            return
         for suffix in ("", "-wal", "-shm", "-journal"):
             try:
                 os.remove(f"{name}{suffix}")

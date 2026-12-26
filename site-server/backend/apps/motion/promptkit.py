@@ -15,6 +15,8 @@ from __future__ import annotations
 import json
 import re
 
+from services.ai.promise import promised_points
+
 from . import catalog, components, motionlib, specs
 
 MAX_PROMPT_CHARS = 9500
@@ -28,6 +30,8 @@ Rules of craft:
 - Reading time: Persian needs >= 0.32 s per word + 0.7 s entrance. Titles <= 7 words, list items <= 6 words, max 5 items per list.
 - Persian typography: text is RTL; animate WORDS never letters; Persian digits; no ALL CAPS; no more than 2 title lines; keep brand names as given.
 - NEVER invent facts, prices, statistics, ratings or testimonials. Use only what the user gave; if a number is missing, use a text component instead of a chart.
+- DELIVER THE IDEA. If it promises tips, habits, steps or benefits, the middle scenes must NAME each one as a concrete action (what, how long, how often) in a list, checklist or steps component. "Useful tips for training" without the tips is a failure. Do not fill those scenes with praise of the brand.
+- Every phone number, web address, offer and product fact of the idea must appear on screen exactly as given (usually on the last scene). Instructions to you ("don't write fake news") are never on-screen text.
 - Prefer data components when the user gave numbers (bar_chart, line_chart, donut, counter, progress_ring, price_card); prefer steps/checklist/feature_cards for processes and benefits.
 - Vary components: never repeat the same component 3 times in a row. Use a transition from the pack (wipe, push, zoom, ink, glitch, iris) sparingly, or leave it to the style.
 - "narration" (optional) = what a voice says over the scene, in the same words as the on-screen text; "emphasis" = 1-3 words drawn in the accent colour.
@@ -249,7 +253,9 @@ def build_prompt(idea: str, *, style: str, aspect: str = "9:16", lang: str = "fa
         "Reply with ONE JSON object {\"title\": str, \"scenes\": [...]} and nothing else.",
         "EXAMPLES of valid replies:", *[json.dumps(e["plan"], ensure_ascii=False, separators=(",", ":")) for e in ex],
     ])
-    user = (f"Brand: {brand_name or '-'}. " + (f"About the brand (facts you may use): {about[:420]}. " if about else "") + f"\nIdea (Persian):\n{idea}")
+    promised = promised_points(idea)
+    user = (f"Brand: {brand_name or '-'}. " + (f"About the brand (facts you may use): {about[:420]}. " if about else "") + f"\nIdea (Persian):\n{idea}"
+            + (f"\nThe idea promises {promised} items: write all {promised} of them, each a concrete action of 3 to 6 words." if promised else ""))
     total = len(system) + len(user)
     if total > MAX_PROMPT_CHARS:           # کران: نمونه‌ها و سپس قطعه‌های آخر را کم می‌کنیم
         ex = ex[:1]

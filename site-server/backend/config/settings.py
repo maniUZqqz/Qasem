@@ -289,6 +289,9 @@ else:
         import uuid as _uuid
 
         DATABASES["default"]["TEST"] = {"NAME": str(Path(_tempfile.gettempdir()) / f"nm-test-{os.getpid()}-{_uuid.uuid4().hex[:8]}.sqlite3")}
+        # آزمونِ تند: NM_TEST_DB = رونوشتِ یک پایگاهِ از پیش مهاجرت‌کرده + --keepdb ⇒ ساختنِ دوبارهٔ همهٔ جدول‌ها (چند دقیقه) لازم نیست (processing/README آزمون)
+        if os.getenv("NM_TEST_DB"):
+            DATABASES["default"]["TEST"] = {"NAME": os.environ["NM_TEST_DB"]}
         DATABASES["default"]["OPTIONS"]["init_command"] = "PRAGMA journal_mode=WAL; PRAGMA busy_timeout=20000; PRAGMA synchronous=OFF;"
         # آزمون‌ها داخلِ یک تراکنشِ فراگیر (TestCase) اجرا می‌شوند؛ BEGIN IMMEDIATE آن‌جا نخ‌های هم‌زمانِ آزمون را قفل می‌کرد
         DATABASES["default"]["OPTIONS"].pop("transaction_mode", None)
@@ -1018,6 +1021,8 @@ DATABASES["studio"] = {
     "NAME": Path(os.getenv("STUDIO_DB", NM_DATA_DIR / "studio.sqlite3")),
     "OPTIONS": {"timeout": 30, "init_command": "PRAGMA journal_mode=WAL;"},
 }
+if "test" in sys.argv and os.getenv("NM_TEST_DB"):
+    DATABASES["studio"]["TEST"] = {"NAME": os.environ["NM_TEST_DB"] + ".studio"}
 DATABASE_ROUTERS = ["config.studio_router.StudioRouter"]
 WORKSPACES_ROOT = Path(os.getenv("STUDIO_WORKSPACES", NM_DATA_DIR / "studio-workspaces"))
 WORKSPACES_ROOT.mkdir(parents=True, exist_ok=True)

@@ -16,6 +16,7 @@ from __future__ import annotations
 import logging
 from typing import Callable
 
+from services.ai.away import away
 from . import persona as P
 
 logger = logging.getLogger(__name__)
@@ -138,7 +139,7 @@ def draft(store, *, brief: str = "", use_ai: bool = True, ask: Callable | None =
         from apps.ideabank import ai as IA
 
         out["ai"]["parkable"] = IA._outage(exc)           # با صبر درست می‌شود ⇒ view آن را «در صف» می‌گذارد (compute.deferred)
-        out["notes"] = [*base["notes"], f"هوش مصنوعی در دسترس نبود ({out['ai']['reason']}). پیش‌نویسِ قاعده‌محور آماده است؛ بعداً دوباره امتحان کنید."]
+        out["notes"] = [*base["notes"], away(out["ai"]["reason"]) + ". پیش‌نویسِ آماده‌ای گذاشتیم؛ بعداً دوباره امتحان کنید."]
         return _without_ai(store, base, out, brief, out["ai"]["reason"])
     if not isinstance(parsed, dict):
         out["ai"]["reason"] = "پاسخِ مدل قابلِ‌استفاده نبود."

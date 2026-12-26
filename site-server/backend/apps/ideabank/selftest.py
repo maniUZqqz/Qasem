@@ -70,7 +70,7 @@ def run_offline() -> dict:
     # ۳) مسیرِ بدونِ هوش مصنوعی (فرمول‌ها) با دلیلِ فارسی
     r = generator.generate(store, count=6, topic=demo.CHAGHER_TOPIC, facts=demo.CHAGHER_FACTS, use_ai=True, ask=_unavailable, ctx=ctx)
     bad = [i["title"] for i in r["ideas"] if guard.problems(" ".join(i[f] for f in bank.TEXT_FIELDS), " ".join(demo.CHAGHER_FACTS) + " " + demo.CHAGHER_TOPIC)]
-    check("formulas_without_ai", r["via"] == "formula" and len(r["ideas"]) >= 4 and "۴۰۲" in r["message"] and not bad,
+    check("formulas_without_ai", r["via"] == "formula" and len(r["ideas"]) >= 4 and "اعتبار" in r["message"] and not bad,
           f"via={r['via']} · {len(r['ideas'])} ایده · {r['message'][:80]}")
 
     # ۴) مسیرِ هوش مصنوعی با جوابِ ساختگی: ایده‌های بد دور ریخته می‌شوند

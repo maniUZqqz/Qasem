@@ -11,6 +11,8 @@ they feed the TTS voice-over and the user.
 import json
 import re
 
+from ..modest import MODEST_RULE, modest_people
+from ..promise import promised_points
 from .product_analysis import brand_context, product_context
 
 VIDEO_SCRIPT_PROMPT_ID = "video_script"
@@ -18,7 +20,9 @@ VIDEO_SCRIPT_PROMPT_ID = "video_script"
 #: a per-scene "people" flag, and a validator that repairs instead of dropping
 #: a scene whose visual is missing or under another key.
 #: 9: no app interface / screens / documents in a scene (the video model invents gibberish ones).
-VIDEO_SCRIPT_PROMPT_VERSION = "9"
+#: 10: the script must DELIVER its objective («سه عادت» ⇒ three named habits, one per scene, listed in `points`),
+#: and no goods the shop does not sell (supplements, medicine) in a scene.
+VIDEO_SCRIPT_PROMPT_VERSION = "10"
 
 NARRATION_LANGUAGES = {
     "fa": "Persian (Farsi)",
@@ -36,6 +40,24 @@ VIDEO_SCRIPT_SYSTEM = (
 TRANSITIONS = {"CONTINUE", "TRANSITION", "NEW_SCENE"}
 
 MAX_SCENES = 12
+
+def _points_rule(objective: str, scene_count: int, segment_duration: int) -> str:
+    """قاعدهٔ «به قولِ عنوان عمل کن» برای پرامپت؛ وقتی قولی نیست قاعدهٔ کوتاهِ عمومی."""
+    count = promised_points(objective)
+    if not count:
+        return (
+            "- points: before the scenes, list in `points` the concrete things the viewer learns, one short phrase "
+            "per scene, in the narration language. Each scene's narration delivers its own point in plain words.\n"
+        )
+    shared = "" if count <= scene_count else (
+        f" There are more points than scenes, so a scene names two of them briefly (within its {segment_duration} seconds)."
+    )
+    return (
+        f"- THE OBJECTIVE PROMISES {count} THINGS. List exactly those {count} in `points` first: each one a concrete "
+        "action or fact the viewer can use today (what, how long or how often), in the narration language, no slogan. "
+        "Then the narration must SAY every one of them, in order. The viewer came for these, "
+        f"so do not talk about the shop instead of them.{shared} The shop is named once, in the last scene, as the next step.\n"
+    )
 
 
 def build_video_script_prompt(
@@ -71,7 +93,7 @@ def build_video_script_prompt(
         f"Narration language: {narration_lang} — concept, cta and every narration "
         "value MUST be written in this language.\n\n"
         "Produce a single JSON object:\n"
-        '{"concept": "...", "cta": "...", "scenes": [\n'
+        '{"concept": "...", "cta": "...", "points": ["..."], "scenes": [\n'
         '  {"index": 1, "duration": ' + str(segment_duration) + ', '
         '"visual_prompt": "<detailed, cinematic description, in English>", '
         '"motion_prompt": "<camera movement, in English>", '
@@ -104,6 +126,12 @@ def build_video_script_prompt(
         "- The narration tells a story across the scenes (hook, then benefit, then "
         "proof, then call to action); it must not repeat the same sentence with "
         "different words in every scene.\n"
+        + _points_rule(objective, scene_count, segment_duration)
+        + "- The picture shows what the narration of that scene talks about: real objects and places the viewer "
+        "recognises, never an abstract idea.\n"
+        + MODEST_RULE
+        + "- Only goods this shop sells: never show or mention supplements, protein powder, vitamins, medicine, "
+        "tobacco or alcohol unless the product data above names them, and make no health or income promise.\n"
         "- NO TEXT IN THE IMAGE: diffusion models cannot render Persian and produce "
         "garbled letters. Every visual_prompt must state 'no text, no letters, no "
         "logos, no typography'.\n"
@@ -247,7 +275,7 @@ def _ascii_share(text: str) -> float:
     return (sum(ch.isascii() for ch in letters) / len(letters)) if letters else 0.0
 
 
-def validate_video_script(parsed, segment_duration: int, product=None, language: str = ""):
+def validate_video_script(parsed, segment_duration: int, product=None, language: str = "", objective: str = ""):
     """خروجیِ JSON مدل برای فیلم‌نامه را می‌سنجد و تا جایی که می‌شود ترمیم می‌کند؛ ورودی: parsed (dict)، segment_duration (ثانیه)، product (اختیاری)؛ خروجی: (ok, مشکل‌ها)؛ اثرِ جانبی: صحنه‌ها را درجا بازشماره و اصلاح می‌کند و کارهای انجام‌شده را در parsed['repairs'] می‌نویسد.
 
     Return (ok, problems); normalizes scenes in place (sequential re-index).
@@ -320,9 +348,18 @@ def validate_video_script(parsed, segment_duration: int, product=None, language:
             if scene_state.mentions_people(motion):
                 motion = ""
             repairs.append({"scene": position, "fix": "آدم از صحنه حذف شد (محصول پوشیدنی نیست)"})
+        if scene_state.shows_foreign_goods(visual, product):
+            original = visual
+            visual = scene_state.without_foreign_goods_text(visual, product)
+            state["objects"] = [o for o in state.get("objects") or [] if not scene_state.shows_foreign_goods(o, product)]
+            if len(visual.split()) < 4 or scene_state.lost_subject(original, visual):
+                visual = scene_state.product_shot_prompt(
+                    product, product_name=product_name, state=scene_state.SceneState.from_dict(state))
+            repairs.append({"scene": position, "fix": "کالایی که فروشگاه نمی‌فروشد (مثلِ مکمل یا دارو) از صحنه حذف شد"})
         if scene_state.shows_screen(visual, product):
+            original = visual
             visual = scene_state.without_screens_text(visual, product)
-            if len(visual.split()) < 4:
+            if len(visual.split()) < 4 or scene_state.lost_subject(original, visual):
                 clean = scene_state.without_screens(scene_state.SceneState.from_dict(state), product)
                 visual = scene_state.product_shot_prompt(product, product_name=product_name, state=clean)
             repairs.append({"scene": position, "fix": "صفحهٔ برنامه و نوشته از صحنه حذف شد (مدلِ ویدیو آن را ساختگی می‌کشد)"})
@@ -332,6 +369,7 @@ def validate_video_script(parsed, segment_duration: int, product=None, language:
             motion = ""
         if not motion:
             motion = scene_state.CAMERA_ONLY_MOTION
+        visual = modest_people(visual)
 
         transition = str(scene.get("transition", "CONTINUE")).upper()
         if transition not in TRANSITIONS:
@@ -362,6 +400,13 @@ def validate_video_script(parsed, segment_duration: int, product=None, language:
         if told:
             parsed["concept"] = " ".join(told)
             repairs.append({"scene": 0, "fix": "کانسپت انگلیسی بود؛ از گفتارِ فارسیِ خودِ سناریو نوشته شد"})
+    promised = promised_points(objective)
+    if promised:
+        # «سه عادت»: مدل باید هر سه را نام ببرد؛ کمتر از آن یعنی جواب ناقص است و مدل دوباره (یا مدلِ بعدی) می‌نویسد
+        points = [str(p).strip() for p in parsed.get("points") or [] if str(p or "").strip()] \
+            if isinstance(parsed.get("points"), list) else []
+        if len(points) < promised:
+            problems.append(f"points: the objective promises {promised}, only {len(points)} given")
     if repairs:
         parsed["repairs"] = repairs
     # sequential re-index (no gaps, regardless of model numbering);

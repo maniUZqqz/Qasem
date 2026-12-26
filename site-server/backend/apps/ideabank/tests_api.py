@@ -141,7 +141,7 @@ class WriteTests(ApiBase):
         self.assertEqual(r.status_code, 200, r.content)
         b = r.json()
         self.assertEqual(b["via"], "formula")
-        self.assertIn("هوش مصنوعی در دسترس نبود", b["message"])
+        self.assertIn("هوش مصنوعی همین حالا در دسترس نیست", b["message"])
         self.assertEqual(b["saved"], len(b["ideas"]))
         self.assertEqual(StoreIdea.objects.filter(store=self.store).count(), b["saved"])
         self.assertTrue(all(i["origin"] == "generated" for i in b["ideas"]))

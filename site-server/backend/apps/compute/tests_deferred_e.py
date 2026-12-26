@@ -118,7 +118,7 @@ class MotionScriptLocalOnlyTests(Base):
         self.assertEqual(res["source"], "rules")
         self.assertIs(res["parkable"], True)
         self.assertTrue(res["spec"]["scenes"])
-        self.assertIn("هوش مصنوعی الان در دسترس نیست", res["message"])
+        self.assertIn("سرورِ پردازش الان خاموش است", res["message"])
 
     def test_the_view_queues_it_with_the_banner_text(self):
         """آزمون: نما آن را با متنِ بنر صف می‌کند."""

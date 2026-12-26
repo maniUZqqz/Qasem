@@ -389,6 +389,54 @@ DEVICE_WORDS = frozenset({
 NO_SCREENS = "no app interface, no screens, no documents, no writing anywhere"
 
 
+#: کالاهایی که مدلِ متن از خودش به صحنه می‌آورد و فروشگاه نمی‌فروشد (فیلم‌نامهٔ ۱۱ چغر: «protein powders, vitamins» برای یک برنامهٔ تمرین).
+#: تبلیغِ مکمل، دارو و سیگار بی مجوز برای فروشگاه دردسر می‌سازد؛ فقط وقتی می‌ماند که در نام یا دسته یا ویژگیِ خودِ محصول باشد.
+_FOREIGN_GOODS = re.compile(
+    r"\b(?:protein (?:powders?|shakes?|bars?)|whey|creatine|supplements?|vitamins?|pills?|capsules?|tablets of|steroids?|"
+    r"medicines?|medications?|drugs?|syringes?|injections?|cigarettes?|vapes?|tobacco|alcohol(?:ic)?|beers?|wines?|whisk(?:e)?ys?)\b",
+    re.IGNORECASE)
+#: واژه‌هایی که اگر در دادهٔ خودِ محصول باشد یعنی فروشگاه همین کالا را می‌فروشد
+_FOREIGN_GOODS_WORDS = frozenset({
+    "مکمل", "پروتئین", "پروتئینی", "کراتین", "ویتامین", "قرص", "کپسول", "دارو", "دارویی", "سیگار", "تنباکو",
+    "protein", "whey", "creatine", "supplement", "supplements", "vitamin", "vitamins", "pill", "capsule", "medicine", "tobacco",
+})
+
+
+def shows_foreign_goods(text: str, product=None) -> bool:
+    """آیا متن کالایی (مکمل، دارو، سیگار …) را در قاب می‌گذارد که فروشگاه آن را نمی‌فروشد؟ ورودی: متنِ انگلیسیِ صحنه، محصول؛ خروجی: bool."""
+    if not _FOREIGN_GOODS.search(_NEGATED.sub(" ", text or "")):
+        return False
+    return not (product is not None and any(w in _FOREIGN_GOODS_WORDS for w in _product_words(product)))
+
+
+#: «Close-up of a printed,» + «branded PDF workout plan» یک عبارت است: بریدنِ نیمهٔ دوم، نیمهٔ اول را بی‌معنی می‌گذارد
+_OPEN_PHRASE = re.compile(r"\b(?:a|an|the|its|this|that|some)\s+[\w-]+(?:\s+[\w-]+)?,$", re.IGNORECASE)
+_NEW_PHRASE = re.compile(r"^(?:a|an|the|its|this|that|some|and|or|but|now|then|with|while|in|on|at|by|next|near|beside|against|"
+                         r"\w+ing|soft|warm|bright|natural|studio|no|without)\b", re.IGNORECASE)
+_PARTICIPLE = re.compile(r"^\w+ing\b", re.IGNORECASE)
+
+
+def _cut_open_phrase(kept: list[str], clause: str) -> bool:
+    """پس از حذفِ `clause`: اگر تکهٔ پیشین نیمه‌کارهٔ همان عبارت بود («… of a printed,») آن هم برداشته می‌شود. خروجی: آیا چیزی برداشته شد."""
+    if kept and _OPEN_PHRASE.search(kept[-1]) and not _NEW_PHRASE.match(clause.strip()):
+        kept.pop()
+        return True
+    return False
+
+
+def lost_subject(before: str, after: str) -> bool:
+    """آیا پس از پاک‌سازی، موضوعِ صحنه (جملهٔ اول) از دست رفته و فقط نور و سبک مانده؟
+
+    ورودی: پرامپتِ پیش و پس از پاک‌سازی؛ خروجی: bool. جایی به کار می‌رود که متنِ مانده خوش‌ساخت است ولی چیزی برای دیدن ندارد.
+    """
+    first = re.split(r"(?<=[.;!?])\s+", (before or "").strip(), maxsplit=1)[0]
+    words = {w for w in re.findall(r"[a-z]{4,}", first.lower())} - {"close", "with", "shot", "wide", "view"}
+    if not words:
+        return not (after or "").strip()
+    left = set(re.findall(r"[a-z]{4,}", (after or "").lower()))
+    return not (words & left)
+
+
 def shows_screen(text: str, product=None) -> bool:
     """آیا این متن رابطِ برنامه، سایت، سند یا صفحهٔ روشنِ یک وسیله را در قاب می‌گذارد؟
 
@@ -406,16 +454,34 @@ def without_screens_text(text: str, product=None) -> str:
 
     «the Cheghr app interface on a tablet, in a bright gym, warm light» ⇒ «in a bright gym, warm light».
     """
-    kept = []
+    return _without(text, lambda part: shows_screen(part, product))
+
+
+def without_foreign_goods_text(text: str, product=None) -> str:
+    """پرامپتِ صحنه بی کالایی که فروشگاه نمی‌فروشد (مکمل، دارو …). ورودی/خروجی: متنِ انگلیسی."""
+    return _without(text, lambda part: shows_foreign_goods(part, product))
+
+
+def _without(text: str, unwanted) -> str:
+    """هر تکه‌ای از متن را که `unwanted(تکه)` درست باشد بیرون می‌آورد و جملهٔ نیمه‌کاره جا نمی‌گذارد. خروجی: متنِ پاک."""
+    kept: list[str] = []
+    dangling = False  # موضوعِ جمله رفته است: «showcasing a clean design» که به آن وصل بود هم می‌رود
     for clause in _CLAUSE.split((text or "").strip()):
         if not clause.strip():
             continue
-        if not shows_screen(clause, product):
-            kept.append(clause.strip())
+        ends_sentence = clause.rstrip().endswith((".", "!", "?", ";"))
+        if not unwanted(clause):
+            if not (dangling and _PARTICIPLE.match(clause.strip())):
+                kept.append(clause.strip())
+            dangling = dangling and not ends_sentence
             continue
-        rest = [p.strip() for p in _PLACE.split(clause) if p.strip() and not shows_screen(p, product)]
+        rest = [p.strip() for p in _PLACE.split(clause) if p.strip() and not unwanted(p)]
         if rest and len(" ".join(rest).split()) >= 3:
             kept.append(" ".join(rest).rstrip(".;,!? ") + ("," if clause.rstrip().endswith(",") else ""))
+            dangling = False
+        else:
+            _cut_open_phrase(kept, clause)
+            dangling = not ends_sentence
     out = " ".join(kept).strip().rstrip(",;").strip()
     return f"A tidy real-world scene {out}" if _STARTS_WITH_PLACE.match(out) else out
 

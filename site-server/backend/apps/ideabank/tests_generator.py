@@ -4,10 +4,12 @@
 SOURCE: آزمون‌ها از InstAI:tests/test_idea_bank.py @ 2f8aa90 (جلوگیری از تکرارِ عنوان، پرامپتِ ایده‌ساز، ذخیره به‌عنوانِ ایدهٔ خودِ کاربر) و
 NM:apps/thumbs/tests_ideation.py (هوش مصنوعیِ ساختگی، فرمول‌های بدونِ ادعای ساختگی، متیسِ بی‌اعتبار)."""
 import datetime as dt
+import datetime as _dt
 import threading
 import time
 
 from django.contrib.auth import get_user_model
+
 from django.test import SimpleTestCase, TestCase
 
 from apps.products.models import Product
@@ -71,7 +73,7 @@ class FormulaPathTests(TestCase):
         self.assertEqual(r["via"], "formula")
         self.assertTrue(r["ai"]["tried"] and not r["ai"]["ok"])
         self.assertIn("۴۰۲", r["ai"]["reason"])
-        self.assertIn("هوش مصنوعی در دسترس نبود", r["message"])
+        self.assertIn("اعتبارِ هوش مصنوعیِ ابری تمام شده است", r["message"])
         self.assertIn("وقتی هوش مصنوعی برگردد", r["message"])
         self.assertEqual(len(r["ideas"]), 6)
         self.assertGreaterEqual(len({i["category"] for i in r["ideas"]}), 4)               # گوناگون، نه شش‌تا از یک دسته
@@ -320,7 +322,7 @@ class AIPathTests(TestCase):
         self.assertEqual(r["via"], "formula")
         self.assertEqual(len(r["ideas"]), 4)
         self.assertIn("ثانیه جواب نداد", r["ai"]["reason"])
-        self.assertIn("هوش مصنوعی در دسترس نبود", r["message"])
+        self.assertIn("هوش مصنوعی همین حالا سرگرمِ کارِ دیگری است", r["message"])
 
     def test_the_prompt_lists_the_stores_products_only_when_none_was_chosen(self):
         """آزمون: «the prompt lists the stores products only when none was chosen»"""
@@ -422,7 +424,7 @@ class AIPathTests(TestCase):
         self.assertIn(bank.get_idea(self.store, "tips_howto", self.ctx)["filled"]["title"], p)
         self.assertIn("existing_titles", p)
         self.assertIn("NEVER write prices", p)
-        self.assertIn("FIXED Jalali", p)
+        self.assertIn("calendar occasion" if "No calendar occasion" in p else "Occasions close enough", p)   # 4.49: فقط مناسبتِ نزدیک
         self.assertIn("never invent", s.lower())
         self.assertNotIn("password", p.lower())
 
@@ -490,3 +492,23 @@ class BoundedWaitTests(SimpleTestCase):
                 break
             time.sleep(0.05)
         self.assertEqual(ai.run_bounded(7, lambda: "again", timeout=2), "again")
+
+
+class TopicRulesTests(SimpleTestCase):
+    """ایده دربارهٔ موضوعِ کاربر است و مناسبتِ دور ندارد (دورِ سومِ آزمونِ چغر، ۱۴۰۵/۱۰/۰۵)."""
+
+    TODAY = _dt.date(2026, 12, 26)          # ۵ دی ۱۴۰۵
+
+    def test_distant_days_are_known_and_dropped(self):
+        near, far = generator.occasions(self.TODAY)
+        self.assertIn("روز درختکاری", far)
+        self.assertNotIn("روز درختکاری", near)
+        row = {"category": "tips", "format": "reel", "channel": "instagram", "title": "روزِ درختکاری با چغر", "hook": "یک نهال، یک شروع تازه",
+               "logline": "یک عکس از نهال و یک جمله دربارهٔ طبیعت برای دنبال‌کننده‌ها.", "shoot": "عکسِ نهال", "cta": "نظرت را بنویس"}
+        self.assertEqual(generator.clean_ai_ideas({"ideas": [row]}, category="", source="بدن‌سازی", taken=set(), today=self.TODAY), [])
+        self.assertEqual(len(generator.clean_ai_ideas({"ideas": [row]}, category="", source="روز درختکاری", taken=set(), today=self.TODAY)), 1)
+
+    def test_prompt_puts_the_topic_first_and_forbids_made_up_news(self):
+        rules = generator._topic_rules("بدن‌سازی", self.TODAY)
+        self.assertIn("IS THE SUBJECT", rules)
+        self.assertIn("منبعِ خبرِ واقعی", rules)

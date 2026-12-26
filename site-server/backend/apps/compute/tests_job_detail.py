@@ -96,6 +96,19 @@ class WakeAndRoundsTests(TestCase):
         ComputeJob.objects.create(kind=park.PARK_KIND, payload={"capability": "ollama"}, state="QUEUED")
         self.assertEqual(park._free_slots("ollama", {}), 0)  # a parked placeholder is not a running job
 
+    def test_a_long_video_on_the_card_takes_the_slot_until_only_its_file_is_travelling(self):
+        """آزمون: رندرِ ویدیو جای کارِ متن را هم می‌گیرد؛ وقتی فقط فایلش در راه است جا آزاد است (عاملِ ۲٫۵۴)."""
+        from apps.compute import services as SV
+        node = ComputeNode.objects.create(name="gpu-1", last_seen=timezone.now(), capabilities={"ollama": True, "comfyui": True, "slots": 1})
+        run = ComputeJob.objects.create(kind="motion.render", payload={}, state="RUNNING", node=node, message="در حال رندر")
+        self.assertEqual(park._free_slots("ollama", {}), 0)
+        self.assertTrue(park.held_by_other_work("ollama"))
+        ComputeJob.objects.filter(pk=run.pk).update(message=SV.SENDING_TEXT)
+        self.assertEqual(park._free_slots("ollama", {}), 1)
+        self.assertFalse(park.held_by_other_work("ollama"))
+        ComputeJob.objects.create(kind="ollama.pull", payload={}, state="RUNNING", node=node)      # a download has its own place
+        self.assertEqual(park._free_slots("ollama", {}), 1)
+
     @override_settings(CELERY_TASK_ALWAYS_EAGER=False)
     def test_a_job_gives_up_after_too_many_busy_rounds(self):
         """آزمون: کار بعد از دورهای مشغولیِ زیاد تسلیم می‌شود."""

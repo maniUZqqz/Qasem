@@ -12,6 +12,7 @@
 //                Content-Security-Policy that allows nothing but the page's own origin and data: images
 //   out          output .mp4 (or .png for a still: set "still": <frame number>)
 //   scale        output scale (0.5 = 540p of a 1080 composition)          crf (default 18)     concurrency (default 1)
+//   max_kbps     cap of the video bitrate (default: by the picture size, about 7000 for 1080x1920 at 30 fps; 0 = no cap)
 //   pixel_format (yuv420p)   video_image_format (jpeg | png: how frames travel from the browser)   jpeg_quality (92; used ONLY when the frame format is jpeg - Remotion refuses it with png)   color_space (bt709 = standard TV-range yuv420p, the default | default = Remotion's own)
 //   image_format (still: png | jpeg | webp; default from the file extension)
 //   browser      path of a Chrome headless shell / Edge (null = Remotion's own)    chrome_mode  headless-shell | chrome-for-testing
@@ -140,6 +141,18 @@ function exactScale(w, h, s) {
   return 1;
 }
 // the size of the file: Remotion makes H.264 sizes even (1350 x 0.5 = 675 -> the composition is trimmed to 1348)
+/* BITRATE-CAP-BEGIN
+ * سقفِ حجمِ ویدیو. crf فقط «کیفیتِ ثابت» است: طرحِ دانه‌دار (کاغذ، روزنامه، نویز) با crf 18 به ۱۲ مگابیت بر ثانیه می‌رسید و یک ویدیوی
+ * ۱۸ ثانیه‌ای ۲۵ مگابایت می‌شد؛ روی خطِ کند چند دقیقه ارسال داشت و شبکه‌های اجتماعی هم آن را دوباره فشرده می‌کنند. سقف به اندازهٔ تصویر
+ * بسته است: ۱۰۸۰×۱۹۲۰ با ۳۰ فریم ≈ ۷ مگابیت (بالاتر از پیشنهادِ اینستاگرام و تیک‌تاک)؛ طرحِ ساده اصلاً به سقف نمی‌رسد.
+ */
+function bitrateCap(w, h, fps, override) {
+  if (override === 0 || override === "off") return {};
+  const k = Number(override) > 0 ? Number(override) : Math.min(12000, Math.max(2500, Math.round((w * h * (fps || 30) * 0.115) / 1000)));
+  return { encodingMaxRate: `${k}k`, encodingBufferSize: `${k * 2}k` };
+}
+/* BITRATE-CAP-END */
+
 function outputDims(w, h, s) {
   let hh = h, ww = w;
   while (Math.round(hh * s) % 2 !== 0) hh--;
@@ -195,6 +208,7 @@ async function main() {
     outputLocation: out,
     scale,
     crf: job.crf ?? 18,
+    ...bitrateCap(dims.width, dims.height, composition.fps, job.max_kbps),
     pixelFormat: job.pixel_format || "yuv420p",
     ...videoFmt,
     ...((job.color_space || "bt709") !== "default" ? { colorSpace: job.color_space || "bt709" } : {}),

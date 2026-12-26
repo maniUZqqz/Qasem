@@ -23,6 +23,7 @@ import re
 from apps.common.fatext import contains_phrase, en_digits, fa_digits, normalize
 
 from . import hashtags as hashtag_tools
+from .caption_rules import count_emoji
 
 #: a Persian/Latin price whose thousands separator is followed by 1-2 digits,
 #: i.e. a number that lost its last zero(s): «600,00» «۶۰۰٬۰۰»
@@ -168,7 +169,7 @@ def check(caption, banned: list[str] | None = None, hook_counts: dict[str, int] 
                 f"قیمت در متن آمده («{fa_digits(m.group(1).strip())}»): پیش از انتشار با قیمتِ تأییدشدهٔ مالک بسنجید.",
                 m.group(1),
             )
-        emoji_total += len(_EMOJI.findall(text))
+        emoji_total += count_emoji(text)  # هر خوشه یکی است («🏋️‍♂️» سه نویسه است، یک ایموجی)
         if _PERSIAN_LETTER.search(text):
             for m in _LATIN_DIGITS.finditer(_CODES.sub(" ", text)):
                 add("latin_digits", f"عددِ لاتین در متنِ فارسی: «{m.group(0).strip(',.')}» — با ارقامِ فارسی بنویسید («{fa_digits(m.group(0).strip(',.'))}»).",

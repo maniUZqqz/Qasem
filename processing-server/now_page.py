@@ -151,6 +151,19 @@ class Control:
             if (self.paused() or {}).get("requeue"):
                 self.jobs[job.uid]["want"] = "requeue"
 
+    def job_delivering(self, job):
+        """کار روی کارت تمام شده و فقط فایلش به سایت می‌رود (عامل ۲٫۵۴): راهرویش «send» می‌شود و پیامش همین را می‌گوید؛
+        کارِ بعدی هم‌زمان روی کارت شروع می‌شود.
+
+        ورودی: job.
+        """
+        with self.lock:
+            info = self.jobs.get(job.uid)
+            if info is not None:
+                info["lane"] = "send"
+                info["fraction"] = max(info.get("fraction") or 0.0, 0.99)
+                info["message"] = "ساخته شد؛ فایل در حالِ ارسال به سایت است"      # agent.DELIVERING_TEXT
+
     def job_ended(self, job, outcome, error=""):
         """کار تمام شد (done / failed / cancelled / requeued / lost): به «تمام‌شده‌های اخیر» می‌رود.
 

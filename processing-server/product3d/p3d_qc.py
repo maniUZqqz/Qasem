@@ -285,11 +285,13 @@ def _clamp01(x):
     return float(max(0.0, min(1.0, x)))
 
 
-def build_qc(build, sil, prep_rows, primary, engine, files, dims_given, orient=None, validation=None, color=None, solid=None):
+def build_qc(build, sil, prep_rows, primary, engine, files, dims_given, orient=None, validation=None, color=None, solid=None, quality="standard"):
     """حکمِ نهاییِ کیفیت. ورودی‌ها: build (نتیجهٔ مرحلهٔ Blender)، sil (silhouette_checks)، prep_rows (p3d_prep.prepare)، primary (ایندکسِ عکسِ اصلی)،
     engine (triposr|hunyuan)، files (نام‌ها ← dict)، dims_given (آیا اندازهٔ واقعی داده شد)، orient (نتیجهٔ جهت‌یابی)،
     validation (نتیجهٔ مرحلهٔ validate: ورودِ دوبارهٔ خروجی‌ها در Blender)، color (نتیجهٔ color_check: رنگِ مدل در برابرِ عکس؛ None = سنجیده نشد)،
-    solid (نتیجهٔ mesh_checks: تختی، ضخامت، تکهٔ جداافتاده؛ None = سنجیده نشد).
+    solid (نتیجهٔ mesh_checks: تختی، ضخامت، تکهٔ جداافتاده؛ None = سنجیده نشد)، quality (draft|standard|high).
+    «عالی — آمادهٔ انتشار» فقط وقتی داده می‌شود که هیچ هشداری نباشد و ساخت «پیش‌نویس» نباشد (آب‌پاشِ ABAone، ۱۴۰۵/۱۰/۰۵: پیش‌نویسِ
+    بدنه‌ذوب‌شده با هم‌پوشانیِ ۷۷٪ و هشدارِ شکل، نمرهٔ ۸۱ و «آمادهٔ انتشار» گرفته بود).
 
     خروجی: dict (metrics، score، verdict، verdict_fa، issues، actions).
     """
@@ -397,6 +399,13 @@ def build_qc(build, sil, prep_rows, primary, engine, files, dims_given, orient=N
         verdict, score = hard, round(min(score, _TOP[hard]), 1)
     if hard:
         capped = capped + [r["code"] for r in hard_rows]
+    if quality == "draft":
+        issues.insert(0, {"code": "draft_quality", "level": "info",
+                          "text": "این ساختِ پیش‌نویس است و فقط برای دیدنِ شکلِ کلی است؛ برای گذاشتن در سایت با کیفیتِ «استاندارد» یا «بالا» دوباره بسازید."})
+    if verdict == "excellent":
+        soft = [r["code"] for r in issues if r["level"] in ("warn", "bad")] + (["draft"] if quality == "draft" else [])
+        if soft:
+            verdict, score, capped = "good", round(min(score, _TOP["good"]), 1), capped + soft
     if verdict in ("fair", "poor", "failed") or iou < CAP_FAIR_IOU:
         alt = "hunyuan" if engine == "triposr" else "triposr"
         actions.insert(0, {"action": "retry_alt", "text": "دوباره با مدلِ جایگزین (%s) بسازید." % ("Hunyuan3D-2" if alt == "hunyuan" else "TripoSR")})

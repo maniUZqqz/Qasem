@@ -466,7 +466,8 @@ class ShapesAvoidText(SimpleTestCase):
         """آزمون: موتور گزینهٔ avoid را می‌شناسد و هر ردیفِ تازهٔ دارای شکل از آن استفاده می‌کند."""
         decor = (SRC / "decor.tsx").read_text(encoding="utf-8")
         self.assertIn("avoidText(R(`mx${i}`)", decor)
-        self.assertIn("!!d.avoid", decor)
+        # 4.49: دوری از متن پیش‌فرض است؛ فقط avoid: false خاموشش می‌کند (نقطهٔ تزئینی روی عنوانِ یک فروشگاهِ واقعی افتاده بود)
+        self.assertIn("d.avoid !== false", decor)
         for s in ported():
             for d in s["decor"]:
                 if d["kind"] == "shapes":

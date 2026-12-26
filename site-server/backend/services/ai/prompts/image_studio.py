@@ -7,11 +7,15 @@ QwQ turns product data into a FLUX-ready English prompt plus a Persian concept
 summary. Product-preserving modes must not change the product's identity.
 """
 import json
+import re
 
+from ..modest import MODEST_RULE, modest_negative, modest_people
 from .product_analysis import product_context
 
 IMAGE_PROMPT_ID = "image_studio"
-IMAGE_PROMPT_VERSION = "5"
+#: 6: people are fully clothed (services.ai.modest): the picture must be publishable by a business in Iran.
+#: 7: `scene_en` = the empty set; the shop's real product is placed on it (apps.content.product_scene). No shop or product name inside prompt_en, objects are plain (`plain_objects`): FLUX printed «CEIGHIOR» on a bottle.
+IMAGE_PROMPT_VERSION = "7"
 
 IMAGE_SYSTEM = (
     "You are a senior creative director for e-commerce advertising photography. "
@@ -89,15 +93,21 @@ def build_image_prompt(product, intelligence, kind, style, instructions, look=No
         f"{_identity_look(product)}"
         f"Extra instructions from the store owner: {instructions or '-'}\n\n"
         "Produce a single JSON object:\n"
-        '{"concept_fa": "...", "prompt_en": "...", "negative_en": "...", '
+        '{"concept_fa": "...", "prompt_en": "...", "scene_en": "...", "negative_en": "...", '
         '"headline_fa": "...", "subline_fa": "..."}\n\n'
         "Rules:\n"
         "- prompt_en: one rich, detailed English diffusion prompt (subject, scene, "
         "lighting, composition, style, quality tags). No camera brand names needed.\n"
+        "- scene_en: the EMPTY set of the same idea in at most 35 English words: which surface is in the foreground, what is softly "
+        "blurred behind it, the light and the mood. Never mention the product, a similar object, a person or hands: the real "
+        "product photo is placed on that surface by code.\n"
         "- THE IMAGE MUST CONTAIN NO TEXT AT ALL: diffusion models cannot render Persian "
         "and produce garbled letters. State 'no text, no letters, no typography' inside "
         "prompt_en. Real Persian text is drawn onto the image later by code.\n"
-        "- negative_en: things to avoid (artifacts, wrong product changes) — always "
+        + "- Never write the name of the shop or of the product, a quoted word, a logo or a label in prompt_en: the model prints "
+        "it misspelled on objects. Call things by what they are ('a black water bottle', 'a closed notebook').\n"
+        + MODEST_RULE
+        + "- negative_en: things to avoid (artifacts, wrong product changes) — always "
         "include text/letters/typography/watermark terms.\n"
         "- headline_fa: a SHORT punchy Persian headline (max 6 words) that the code will "
         "draw on the poster. subline_fa: an optional smaller Persian line (max 12 words). "
@@ -118,6 +128,27 @@ def build_image_prompt(product, intelligence, kind, style, instructions, look=No
     )
 
 
+_QUOTED = re.compile(r"(?:\b(?:called|named|labell?ed|titled|branded|reading|saying|with the (?:name|words?|text|logo|label|title))\s+)?"
+                     r"(?<!\w)['\"“‘«]([^'\"”’»]{2,60})['\"”’»](?!\w)", re.IGNORECASE)
+_BRANDING = re.compile(r"\b(?:branded|(?:with|showing|featuring) (?:the |a |its |their )?(?:brand(?:'s)? |company |shop |store )?logos?)\b", re.IGNORECASE)
+PLAIN = "every object is plain and unbranded with blank surfaces, no lettering or logo on anything"
+
+
+def plain_objects(prompt: str) -> str:
+    """نامِ داخلِ گیومه و نشانِ تجاری را از پرامپتِ انگلیسی برمی‌دارد و «وسایلِ بی‌نوشته» را می‌افزاید.
+
+    برای تصویری که از روی متن ساخته می‌شود (نه ویرایشِ عکسِ واقعیِ محصول): مدلِ تصویر هر نامی را با املای غلط روی وسایل می‌نویسد
+    («CEIGHIOR» روی قمقمه، ۱۴۰۵/۱۰/۰۵). ورودی/خروجی: متن. فراخوان: `apps.content.tasks.generate_image_task`."""
+    def keep(m):
+        """«no text …» دستور است، نه نام: بی‌گیومه می‌ماند؛ بقیه حذف."""
+        inner = m.group(1).strip()
+        return " " + inner if inner.lower().startswith(("no ", "without ", "the exact same")) else " "
+
+    text = _BRANDING.sub(" ", _QUOTED.sub(keep, str(prompt or "")))
+    text = re.sub(r"\s+([,.;])", r"\1", re.sub(r"\s{2,}", " ", text)).strip(" ,")
+    return text if not text or "unbranded" in text.lower() else f"{text.rstrip('.')}, {PLAIN}"
+
+
 def validate_image(parsed):
     """خروجیِ مدل را اعتبارسنجی می‌کند: `(معتبر؟, فهرستِ ایرادها)`."""
     if not isinstance(parsed, dict):
@@ -127,8 +158,9 @@ def validate_image(parsed):
         problems.append("prompt_en")
     if not problems:
         parsed["concept_fa"] = str(parsed["concept_fa"]).strip()
-        parsed["prompt_en"] = str(parsed["prompt_en"]).strip()
-        parsed["negative_en"] = str(parsed.get("negative_en", "") or "").strip()
+        parsed["prompt_en"] = modest_people(str(parsed["prompt_en"]).strip())
+        parsed["scene_en"] = str(parsed.get("scene_en", "") or "").strip()[:400]
+        parsed["negative_en"] = modest_negative(str(parsed.get("negative_en", "") or "").strip())
         parsed["headline_fa"] = str(parsed.get("headline_fa", "") or "").strip()
         parsed["subline_fa"] = str(parsed.get("subline_fa", "") or "").strip()
     return (len(problems) == 0, problems)

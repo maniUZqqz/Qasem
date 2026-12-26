@@ -197,6 +197,39 @@ def online_nodes(capability: str | None = None) -> list[ComputeNode]:
     return nodes
 
 
+#: وقتی سرورِ توانا روشن است ولی کارِ دیگری در دست دارد: «منتظرِ روشن شدن» نادرست بود و مشتری فکر می‌کرد سرور خاموش است
+BUSY_QUEUED_TEXT = "در صف — سرورِ پردازش سرگرمِ کارِ دیگری است؛ نوبتش که شد خودکار انجام می‌شود"
+
+
+def queued_text(capability: str | None = None) -> str:
+    """متنِ درستِ «در صف»: سرورِ توانا روشن است ⇒ «سرگرمِ کارِ دیگر»؛ وگرنه ⇒ «منتظرِ روشن شدن». ورودی: قابلیت (اختیاری)؛ خروجی: str."""
+    try:
+        return BUSY_QUEUED_TEXT if online_nodes(capability) else NO_NODE_QUEUED_TEXT
+    except Exception:  # noqa: BLE001 — متنِ صف نباید خودِ کار را بیندازد
+        return NO_NODE_QUEUED_TEXT
+
+
+#: همان جمله‌ای که عاملِ ۲٫۵۴ هنگامِ فرستادنِ فایلِ یک کارِ تمام‌شده می‌نویسد (processing/agent.py: DELIVERING_TEXT): کارتِ گرافیک آزاد است
+SENDING_TEXT = "ساخته شد؛ فایل در حالِ ارسال به سایت است"
+
+
+def node_slots(node: ComputeNode) -> int:
+    """چند کارِ اصلی با هم روی این گره جا می‌شود (گزارشِ خودِ گره؛ پیش‌فرض ۱)."""
+    try:
+        return max(1, int((node.capabilities or {}).get("slots") or 1))
+    except (TypeError, ValueError):
+        return 1
+
+
+def main_busy(node: ComputeNode) -> int:
+    """چند جای اصلیِ گره همین الان پر است، با هر نوع کاری (ویدیو، تصویر، متن). دانلود و راهروی سبک جای جدا دارند و کاری که فقط
+    فایلش در راه است جا نمی‌گیرد. ورودی: گره؛ خروجی: عدد."""
+    from . import sched
+
+    return (ComputeJob.objects.filter(node=node, state__in=[ComputeJob.State.CLAIMED, ComputeJob.State.RUNNING])
+            .exclude(kind__in=sched.LIGHT_KINDS + sched.DOWNLOAD_KINDS).exclude(message=SENDING_TEXT).count())
+
+
 def known_nodes(capability: str | None = None) -> list[ComputeNode]:
     """گره‌های فعالِ ثبت‌شده که طبقِ آخرین گزارششان این قابلیت را دارند — روشن یا خاموش.
     صفِ ماندگار با همین می‌فهمد «سروری هست که روزی روشن شود» (پس کار منتظر می‌ماند) یا هیچ سرورِ توانایی ثبت نشده."""

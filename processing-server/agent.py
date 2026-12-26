@@ -129,6 +129,7 @@ a kind that needs a feature wait until it is ready. The agent advertises caps["k
 shortcut in the user's Startup folder (no admin; panel setting «شروعِ خودکار») and takes a second, GPU-neutral "light" job lane.
 """
 import glob
+import functools
 import hashlib
 import http.client as http_client       # (not `import http.client`: this file has its own http() function)
 import json
@@ -149,7 +150,7 @@ import uuid
 import zipfile
 from datetime import datetime, timezone
 
-VERSION = "2.53"  # 2.53: مدلِ بینا و متن به اندازهٔ کارت، جابه‌جاییِ پوشهٔ ComfyUI، حذفِ پس‌زمینه روی کارت، رنگِ مدلِ سه‌بعدی، «آماده نیست» به‌جای انتظارِ بی‌پایان
+VERSION = "2.54"  # 2.54: ساختِ شخصیتِ برند خودش ComfyUI را روشن می‌کند؛ ComfyUI بعد از ده دقیقه بی‌کاری رم و حافظهٔ کارت را پس می‌دهد
 START_TIME = time.time()                                          # this process started now (the panel checks the agent really restarted)
 HERE = os.path.dirname(os.path.abspath(__file__))                 # the code (replaced by every update)
 if HERE not in sys.path:
@@ -1462,6 +1463,26 @@ class ServiceManager:
         if "worker3d" not in (desired or {}) and blender_path() and os.path.isdir(os.path.join(HERE, "up3d")):
             self.start("worker3d", wait=False)
 
+    def reap_comfy(self, idle_s=None):
+        """حافظهٔ ComfyUI را بعد از مدتی بی‌کاری پس می‌گیرد (مدل‌ها از کارت و رم بیرون می‌آیند؛ خودِ برنامه روشن می‌ماند).
+
+        ComfyUI keeps the last models in system RAM after a job (~8 GB of the 16 GB node): Windows then had no memory left and even
+        the SSH login of the PC was refused. One POST /free, NM_COMFY_IDLE_S seconds (default 600) after the last ComfyUI job;
+        nothing happens while a job runs or when the memory was already given back.
+        فراخوانی‌شده از: حلقهٔ اصلی، کنارِ reap_audio.
+        """
+        last = COMFY_USE.get("last")
+        if not last or COMFY_USE.get("busy"):
+            return False
+        idle_s = float(idle_s if idle_s is not None else (os.environ.get("NM_COMFY_IDLE_S") or 600))
+        if time.time() - last < idle_s:
+            return False
+        COMFY_USE["last"] = None                      # once per idle spell, also when ComfyUI is already off
+        if not self.running("comfyui"):
+            return False
+        log("comfyui: idle for %d min - giving its memory back" % (idle_s // 60))
+        return self.free_comfy()
+
     def prepare_for(self, kind, auto_switch, tick=None, payload=None):
         """Before a job: make sure its engine is up; with auto-switch also free the other engine's memory."""
         if kind == "ollama.pull":
@@ -1472,7 +1493,7 @@ class ServiceManager:
         if audio:
             return self.prepare_audio(audio, auto_switch, tick, purpose=audio_purpose(kind, payload))
         family = kind.split(".", 1)[0]
-        need = {"comfy": "comfyui", "ollama": "ollama", "voice": "voice", "photo": "photo", "video": "video"}.get(family)
+        need = NEEDS_SERVICE.get(family)
         if not need:
             return
         if auto_switch:
@@ -2408,6 +2429,20 @@ def comfy_upload(name, content):
     return r.get("name", name) if isinstance(r, dict) else name
 
 
+def _comfy_in_use(fn):
+    """دورِ هر کارِ ComfyUI «مشغول» و «آخرین استفاده» را می‌نویسد تا ServiceManager.reap_comfy بداند کی حافظه را پس بگیرد."""
+    @functools.wraps(fn)
+    def run(*a, **k):
+        COMFY_USE["busy"] += 1
+        try:
+            return fn(*a, **k)
+        finally:
+            COMFY_USE["busy"] -= 1
+            COMFY_USE["last"] = time.time()
+    return run
+
+
+@_comfy_in_use
 def comfy_run(graph, job):
     """queue -> wait -> download outputs. Returns (saved files, primary output name)."""
     base = service_url("comfyui")
@@ -3204,6 +3239,10 @@ AUDIO_ENGINES = {
 }
 AUDIO_USE = {}          # engine -> last time a job needed it (idle reaping)
 AUDIO_BUSY = {}         # engine -> jobs running on it right now
+COMFY_USE = {"last": None, "busy": 0}   # when the last ComfyUI job ended (None = its memory was given back) and how many run now
+# خانوادهٔ کار (بخشِ پیش از نقطه) ⇒ سرویسی که پیش از شروع باید بالا باشد. کارِ تازه‌ای که از comfy_run استفاده می‌کند این‌جا نوشته شود؛
+# «brandchar» جا افتاده بود و ساختِ شخصیتِ برند با «ComfyUI is not reachable» می‌ماند.
+NEEDS_SERVICE = {"comfy": "comfyui", "brandchar": "comfyui", "ollama": "ollama", "voice": "voice", "photo": "photo", "video": "video"}
 
 
 AUDIO_ROWS = {"speech": "moss", "clone": "moss", "sfx": "sfx", "music": "music"}
@@ -5458,6 +5497,49 @@ except Exception as _e:  # noqa: BLE001
     print("[!] design studio video is not available: %s" % _e, flush=True)
 
 
+DELIVER_SLOTS = 2          # 2.54: how many finished jobs may still be SENDING while the main lane already works on the next one
+
+
+#: the same words are in the site's apps/compute/services.py (SENDING_TEXT): a running job with this message does not occupy the card
+DELIVERING_TEXT = "ساخته شد؛ فایل در حالِ ارسال به سایت است"
+
+
+def _dir_bytes(path):
+    """Total size of the files directly in a folder; 0 when it is not there. | حجمِ فایل‌های یک پوشه."""
+    try:
+        return sum(e.stat().st_size for e in os.scandir(path) if e.is_file())
+    except OSError:
+        return 0
+
+
+def mark_delivering(job=None):
+    """2.54: this job's work is done and only its files are still going to the site: its thread stops counting as «the main lane is
+    busy», so the next job starts on the graphics card at once. Before this, a 25 MB video on a slow Wi-Fi line kept the card idle
+    for six minutes. | کار تمام شده و فقط فایلش در راه است؛ کارتِ گرافیک برای کارِ بعدی آزاد می‌شود."""
+    t = threading.current_thread()
+    t.nm_delivering = True
+    if job is not None and _dir_bytes(job.outputs) > 4 * 1024 * 1024:
+        try:                                       # the site reads this sentence: the card is free, waiting work may be woken (park._free_slots)
+            job.progress(0.99, DELIVERING_TEXT)
+        except SiteError:
+            pass                                   # a bad line: the outbox keeps trying anyway
+    ctl = _now_ctl()
+    if ctl is not None and job is not None and hasattr(ctl, "job_delivering"):
+        ctl.job_delivering(job)
+
+
+def main_lane_busy(running):
+    """How many main-lane places are taken. Background kinds (model downloads) and the light lane have their own places (2.11); a job that
+    is only sending its files does not hold the lane either, up to DELIVER_SLOTS of them - with more, the line is the bottleneck and
+    starting more work would only fill the disk (2.54).
+
+    ورودی: running (رشته‌های زنده). خروجی: int.
+    """
+    main = [t for t in running if not getattr(t, "nm_background", False) and not getattr(t, "nm_light", False)]
+    sending = len([t for t in main if getattr(t, "nm_delivering", False)])
+    return len(main) - min(sending, DELIVER_SLOTS)
+
+
 def finish_result(job, ok, err="", meta=None, say=None):
     """Hand the end of a job to the outbox (agent 2.11): the outputs move to <data>/outbox/<uid>, delivery is tried at once and, if the
     site cannot be reached, again and again by the flusher thread - a finished result is never lost to a bad line. Without the
@@ -5586,6 +5668,7 @@ def run_job(site, data):
                 warn("job %s (%s): %s" % (job.uid[:8], job.kind, meta["device_warning"]))
         names = sorted(os.listdir(job.outputs)) if os.path.isdir(job.outputs) else []
         meta.update({"node": CONFIG["name"], "seconds": round(time.time() - t0, 1), "files": names})
+        mark_delivering(job)                       # 2.54: the card is free from here on; only the line is busy
         state = finish_result(job, True, "", meta)
         keep_dir = state == "retry" and OUTBOX is None
         log("job %s done (%ss, %d file(s), %s)%s" % (job.uid[:8], meta["seconds"], len(names), meta.get("device", "?"),
@@ -5888,6 +5971,7 @@ def main():
         if MANAGER is not None:
             try:
                 MANAGER.reap_audio()
+                MANAGER.reap_comfy()
                 DOWNLOADS.poll()
                 if MODEL_AUTO is not None and not _now_paused():
                     MODEL_AUTO.tick(DOWNLOADS, night=(STATE.get("downloads") or {}).get("window") or DEFAULT_WINDOW, log=log)
@@ -5933,7 +6017,7 @@ def main():
                 last_hb = now
                 SITE_LOG.flush()
             # background kinds (a model download) do not take a job slot; the light lane has its own slot (agent 2.11)
-            main_busy = len([t for t in running if not getattr(t, "nm_background", False) and not getattr(t, "nm_light", False)])
+            main_busy = main_lane_busy(running)   # 2.54: a job that is only sending its files does not hold the lane
             light_busy = len([t for t in running if getattr(t, "nm_light", False)])
             paused = _now_paused()                # 2.45: مکثِ کلی ⇒ هیچ کاری برداشته نمی‌شود (نه اصلی، نه سبک)
             if main_busy < CONFIG["slots"] and not draining and not paused:

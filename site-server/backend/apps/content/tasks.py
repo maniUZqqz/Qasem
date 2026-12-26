@@ -35,7 +35,7 @@ from services.ai.prompts import video_script as script_prompts
 from services.ai.router import TASK_REASONING, models_for
 from services.audio import narration, soundscape
 from services.audio.tts import get_tts_provider
-from services.comfyui.client import ComfyUIClient
+from services.comfyui.client import ComfyUIClient, ComfyUIUnavailable
 from services.comfyui.workflows import load_workflow, patch_workflow
 from services.imaging.preprocess import prepare_source_image
 from services.media import files as media
@@ -325,7 +325,7 @@ def generate_video_script_task(self, job_id, product_id, total_duration=30, obje
             ),
             system=script_prompts.VIDEO_SCRIPT_SYSTEM,
             validate=lambda parsed: script_prompts.validate_video_script(
-                parsed, segment_duration, product=product, language=language,
+                parsed, segment_duration, product=product, language=language, objective=objective,
             ),
             validation_message="سناریوی ویدیو ناقص بود",
         )
@@ -421,6 +421,8 @@ def generate_image_task(self, job_id, product_id, kind, style="", instructions="
         if source_image is None and kind in EDIT_DENOISE:
             source_image = product.images.first()
         use_edit = kind in EDIT_DENOISE and source_image is not None
+        if not use_edit:
+            parsed["prompt_en"] = image_prompts.plain_objects(parsed["prompt_en"])   # عکسِ واقعی نداریم: وسایلِ بی‌نام و بی‌نوشته
 
         job.mark_progress(1, "در حال تولید تصویر با FLUX")
         # reserved now, committed only if a file actually lands on disk
@@ -439,8 +441,21 @@ def generate_image_task(self, job_id, product_id, kind, style="", instructions="
         )
         seed = random.randint(1, 2**31)
         prefix = f"upmarket/images/product_{product.id}"
-
+        image_path = None
         if use_edit:
+            # خودِ محصول دست نمی‌خورد: فقط صحنهٔ دورش ساخته می‌شود (product_scene). برش ممکن نبود ⇒ همان ویرایشِ کلِ عکس، پایین‌تر
+            from . import product_scene
+
+            with media.reading(source_image.image) as source_path:
+                cut = product_scene.cutout(source_path, store=product.store)
+            if cut is not None:
+                image_path = product_scene.render(
+                    client, cut, parsed.get("scene_en") or "", kind, (width, height), out_dir, seed, f"product_{product.id}_{seed}")
+                workflow_version = product_scene.WORKFLOW
+
+        if image_path is not None:
+            patched = None
+        elif use_edit:
             graph, manifest = load_workflow("flux_img_edit", "v1")
             # img2img inherits the input's quality, so the owner's phone photo
             # is upscaled/normalised first instead of being blown up by the
@@ -485,7 +500,8 @@ def generate_image_task(self, job_id, product_id, kind, style="", instructions="
             )
             workflow_version = "flux_txt2img@v1"
 
-        image_path = client.generate(patched, out_dir)
+        if patched is not None:
+            image_path = client.generate(patched, out_dir)
 
         # beter.md #4b: Persian text is NEVER left to the diffusion model —
         # for posters the real headline/price is drawn by code (Pillow + RTL).
@@ -784,6 +800,21 @@ def generate_voice_task(self, job_id, script_id):
 ANCHOR_DENOISE = 0.7
 
 
+def _product_anchor(client, scene, out_dir, product_image_path, state, product=None):
+    """فریمِ آغازِ یک صحنه با پیکسل‌های خودِ محصول در صحنهٔ خواسته‌شده (۸۳۲×۴۸۰)، یا None وقتی عکس بریده‌شدنی نیست.
+
+    پیش از ۴٫۴۹ صحنهٔ اول خودِ عکسِ محصول بود: عکسِ بی‌پس‌زمینه با زمینهٔ سیاه و لبهٔ دندانه‌دار شروع می‌شد و Wan همان را ادامه می‌داد."""
+    from . import product_scene
+
+    if not product_image_path or not Path(product_image_path).exists():
+        return None
+    cut = product_scene.cutout(product_image_path, store=getattr(product, "store", None))
+    if cut is None:
+        return None
+    return product_scene.render(client, cut, product_scene.stage_of_state(state or scene.state), "VIDEO", (832, 480), out_dir,
+                                random.randint(1, 2**31), f"anchor_{scene.index}")
+
+
 def _flux_anchor(client, scene, out_dir, *, product_image_path=None, state=None,
                  product_name: str = "", allow_people=None, product=None):
     """تصویرِ لنگرِ تازهٔ FLUX برای برشِ «صحنهٔ جدید» در وضوحِ ویدیو، تا جای ممکن با عکسِ خودِ محصول به‌عنوانِ شرط (تا شکل/رنگ/لوگوی محصول در هر برش عوض نشود).
@@ -802,6 +833,9 @@ def _flux_anchor(client, scene, out_dir, *, product_image_path=None, state=None,
         allow_people=allow_people, product=product,
     )
     seed = random.randint(1, 2**31)
+    real = _product_anchor(client, scene, out_dir, product_image_path, state, product)
+    if real is not None:
+        return real
     if product_image_path and Path(product_image_path).exists():
         graph, manifest = load_workflow("flux_img_edit", "v1")
         prepared = prepare_source_image(
@@ -1028,8 +1062,15 @@ def _anchor_for_segment(scene, previous_frame_path, product_image_path, segment,
 
     Choose the real anchor image for a segment, recording its origin."""
     if scene.index == 1 or previous_frame_path is None:
-        segment.anchor_source = "product_image"
-        return product_image_path
+        try:
+            real = _product_anchor(client, scene, out_dir, product_image_path, state, product)
+        except ComfyUIUnavailable:
+            raise
+        except Exception as exc:  # noqa: BLE001 — صحنهٔ آغاز نشد ⇒ مثلِ قبل از خودِ عکس شروع کن
+            logger.warning("first anchor from the product scene failed: %s", exc)
+            real = None
+        segment.anchor_source = "product_scene" if real is not None else "product_image"
+        return real if real is not None else product_image_path
     if scene.transition == VideoScene.Transition.NEW_SCENE:
         try:
             anchor = _flux_anchor(

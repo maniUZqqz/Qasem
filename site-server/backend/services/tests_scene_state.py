@@ -236,3 +236,35 @@ class ScreenTests(SimpleTestCase):
             self.assertFalse(scene["visual_prompt"].startswith("EN"))
             self.assertTrue(scene["motion_prompt"])
         self.assertIn("برنامهٔ شاگردت", parsed["concept"])
+
+
+class CleanPhraseTests(SimpleTestCase):
+    """پاک‌سازیِ صحنه جملهٔ نیمه‌کاره جا نمی‌گذارد و کالای بیگانه را بیرون می‌آورد (فیلم‌نامهٔ ۱۱ چغر، ۱۴۰۵/۱۰/۰۵)."""
+
+    RAW = ("Close-up of a printed, branded PDF workout plan, showcasing a clean and professional design. "
+           "Soft, diffused lighting. Commercial product shot, sharp focus.")
+
+    def test_cut_noun_phrase_leaves_no_fragment(self):
+        out = scene_state.without_screens_text(self.RAW)
+        self.assertNotIn("printed", out)
+        self.assertNotIn("showcasing", out)
+        self.assertIn("diffused lighting", out)
+        self.assertTrue(scene_state.lost_subject(self.RAW, out))
+
+    def test_place_is_kept_and_subject_not_lost(self):
+        raw = "A dumbbell set and a dashboard on a tablet, in a bright gym, warm light."
+        out = scene_state.without_screens_text(raw)
+        self.assertIn("bright gym", out)
+
+    def test_foreign_goods_only_when_not_sold(self):
+        raw = "A neatly organized collection of protein powders, vitamins, and healthy snacks displayed on a clean countertop."
+        self.assertTrue(scene_state.shows_foreign_goods(raw))
+        self.assertNotIn("protein", scene_state.without_foreign_goods_text(raw))
+
+        class Shop:
+            name = "پودر پروتئین وانیلی"
+            short_description = ""
+            tags = []
+            category = None
+
+        self.assertFalse(scene_state.shows_foreign_goods(raw, Shop()))

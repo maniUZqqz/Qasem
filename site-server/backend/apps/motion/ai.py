@@ -17,9 +17,12 @@ import json
 import logging
 import re
 
+from services.ai.away import away
+from services.ai.promise import promised_points
 from apps.brandchar.inject import with_persona
 
 from . import assets, catalog, components, motionlib, patch as patch_mod, promptkit, safety, specs
+from .product_shot import with_product_photo
 
 logger = logging.getLogger(__name__)
 
@@ -187,6 +190,63 @@ def polish(spec: dict) -> dict:
     return specs.normalize_spec(out)
 
 
+#: فیلدهایی که متنِ روی صفحه‌اند (برای شمردنِ نکته‌ها و پیدا کردنِ شماره و نشانی)
+_POINT_FIELDS = ("items", "steps", "cards", "rows", "points")
+
+
+def _on_screen(scenes: list) -> str:
+    """همهٔ متنِ روی صفحهٔ صحنه‌ها پشتِ هم. ورودی: فهرستِ صحنه‌ها؛ خروجی: str."""
+    out: list[str] = []
+
+    def walk(value):
+        """رشته‌های تودرتو را جمع می‌کند."""
+        if isinstance(value, str):
+            out.append(value)
+        elif isinstance(value, dict):
+            for key, inner in value.items():
+                if key not in ("type", "icon", "style", "transition", "ease", "camera"):
+                    walk(inner)
+        elif isinstance(value, list):
+            for inner in value:
+                walk(inner)
+
+    walk(scenes)
+    return " ".join(out)
+
+
+def missing_points(scenes: list, idea: str) -> str:
+    """آیا طرح به قولِ ایده عمل کرده؟ «سه عادت» ⇒ سه مورد در فهرست/گام/کارت. خروجی: توضیحِ انگلیسیِ کمبود برای مدل، یا «» اگر کامل است."""
+    promised = min(promised_points(idea), 5)
+    if not promised:
+        return ""
+    listed = max([len(sc.get(f) or []) for sc in scenes if isinstance(sc, dict) for f in _POINT_FIELDS if isinstance(sc.get(f), list)] or [0])
+    if listed >= promised:
+        return ""
+    # هر نکته می‌تواند صحنهٔ خودش را داشته باشد: عنوان، سه صحنهٔ میانی، دعوت
+    middle = [sc for sc in scenes[1:] if isinstance(sc, dict) and sc.get("type") not in ("cta", "social_cta", "logo", "title")]
+    if len(middle) >= promised:
+        return ""
+    return (f"Your plan promises {promised} items but names {listed}. Rewrite the plan with a checklist, steps or list scene that names "
+            f"all {promised} as concrete actions the viewer can do today.")
+
+
+def keep_contacts(scenes: list, idea: str) -> list:
+    """شمارهٔ تماس و نشانیِ سایتی که کاربر در ایده نوشته اگر هیچ‌جای طرح نیامده، در یادداشتِ صحنهٔ دعوت می‌نشیند. خروجی: فهرستِ صحنه‌ها."""
+    shown = re.sub(r"[\s\-]", "", _on_screen(scenes)).translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")).lower()
+    wanted = [m.group(0).strip() for m in (_PHONE.search(idea), _SITE.search(idea)) if m]
+    lost = [w for w in wanted
+            if re.sub(r"[\s\-]", "", w).translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")).lower() not in shown]
+    if not lost:
+        return scenes
+    for sc in reversed(scenes):
+        if isinstance(sc, dict) and sc.get("type") == "cta":
+            sc["note"] = " | ".join(x for x in [str(sc.get("note") or "").strip(), *lost] if x)
+            break
+    else:
+        scenes = [*scenes, {"type": "cta", "duration": 4, "title": "با ما در تماس باشید", "button": lost[0], **({"note": lost[1]} if len(lost) > 1 else {})}]
+    return scenes
+
+
 def script_from_idea(store, idea: str, *, style: str, aspect: str = "9:16", lang: str = "fa", seconds: int = 24,
                      provider=None, brand: dict | None = None, platform: str = "", about: str = "") -> dict:
     """⇒ {"spec", "source": "ai"|"rules", "message", "title", "components", "prompt_chars"}."""
@@ -204,17 +264,26 @@ def script_from_idea(store, idea: str, *, style: str, aspect: str = "9:16", lang
         ensure_available(prov)
         kit = promptkit.build_prompt(idea, style=style, aspect=aspect, lang=lang, seconds=seconds, brand_name=getattr(store, "name", ""),
                                      about=about or (getattr(store, "description", "") or ""), platform=platform)
-        data = _call_json(prov, kit["user"], with_persona(store, kit["system"], "motion"), kit["schema"], temperature=0.4, num_predict=2400)
+        system = with_persona(store, kit["system"], "motion")
+        data = _call_json(prov, kit["user"], system, kit["schema"], temperature=0.4, num_predict=2400)
         scenes = data.get("scenes") if isinstance(data, dict) else None
         if not isinstance(scenes, list) or not scenes:
             raise ValueError("پاسخِ هوش مصنوعی صحنه نداشت.")
-        spec, notes = salvage_scenes(scenes, base)
+        lacking = missing_points(scenes, idea)
+        if lacking:                                  # یک بارِ دیگر با گفتنِ دقیقِ کمبود؛ اگر باز هم کم بود همان طرحِ اول می‌ماند
+            try:
+                again = _call_json(prov, kit["user"] + "\n\n" + lacking, system, kit["schema"], temperature=0.5, num_predict=2400)
+                if isinstance(again.get("scenes"), list) and again["scenes"] and not missing_points(again["scenes"], idea):
+                    data, scenes = again, again["scenes"]
+            except Exception as exc:  # noqa: BLE001 — تلاشِ دوم اختیاری است
+                logger.info("motion ai: second try for the promised items failed (%s)", exc)
+        spec, notes = salvage_scenes(with_product_photo(keep_contacts(scenes, idea), store, idea), base)
         return {"spec": polish(spec), "source": "ai", "message": "؛ ".join(notes), "title": str(data.get("title") or "")[:120],
                 "components": kit["ids"], "prompt_chars": kit["chars"]}
     except Exception as exc:  # noqa: BLE001 — هر شکستِ مسیر ⇒ پیش‌نویسِ ساده
         logger.info("motion ai: falling back to rules (%s)", exc)
-        msg = f"{MSG_UNAVAILABLE}: {explain(exc)}" if not isinstance(exc, (ValueError, specs.SpecError)) else "پاسخِ هوش مصنوعی قابل‌استفاده نبود"
-        spec = polish(specs.normalize_spec({**base, "scenes": rules_scenes(idea, lang)}))
+        msg = away(explain(exc)) if not isinstance(exc, (ValueError, specs.SpecError)) else "پاسخِ هوش مصنوعی قابل‌استفاده نبود"
+        spec = polish(specs.normalize_spec({**base, "scenes": with_product_photo(rules_scenes(idea, lang), store, idea)}))
         return {"spec": spec, "source": "rules", "title": "", "components": (kit or {}).get("ids", []), "prompt_chars": (kit or {}).get("chars", 0),
                 "parkable": not isinstance(exc, (ValueError, specs.SpecError)) and _outage(exc),
                 "message": _then(msg, ". یک پیش‌نویسِ ساده از روی متنِ خودتان ساخته شد؛ ویرایشش کنید یا بعداً دوباره امتحان کنید.")}
@@ -249,8 +318,18 @@ _COUNT = r"(?:[۰-۹0-9]+|دو|سه|چهار|پنج|شش|two|three|four|five|six
 _NOUN = r"(?:مزیت|نکته|قدم|گام|دلیل|ویژگی|امکان|مرحله|راه|مورد|حرکت|ترفند|benefits?|tips?|steps?|reasons?|features?|moves?)(?:‌ها)?"
 _LIST_INTRO = re.compile(r"^(?P<head>" + _COUNT + r"\s+" + _NOUN + r"(?:\s+[^\s:：]+){0,4})\s*[:：]\s*(?P<body>.+)$", re.S | re.I)
 #: جمله‌ای که «دستور به سازنده» است نه متنِ روی صفحه («در پایان دعوت به ثبت‌نام»)
-_CTA_SENTENCE = re.compile(r"^(?:و\s+|and\s+)?(?:در\s+(?:پایان|آخر|انتها)|پایان|آخر|انتها|at the end|in the end|finally|lastly)\b", re.I)
+_CTA_SENTENCE = re.compile(r"^(?:و\s+|and\s+)?(?:در\s+(?:پایان|آخر|انتها)|پایان|آخر(?:ش)?|انتها|at the end|in the end|finally|lastly)\b", re.I)
+#: مرزِ جمله؛ نقطهٔ وسطِ نشانی و عدد («abaone.net»، «۲.۵») مرز نیست، وگرنه «net، استعلام قیمت …» یک بندِ جدا می‌شد
+_SENTENCE = re.compile(r"[\n؛;!؟?]+|\.(?=\s|$)")
+#: دستور به سازنده که نباید روی صفحه بیاید («خبرِ ساختگی ننویس»)
+_DIRECTIVE = re.compile(r"(?:ننویس|بنویس|نگو|نساز|بساز|نباشد|باشد|do not|don't)(?:ید)?$", re.I)
+#: «معرفیِ آبپاش: مستقیم از تولیدکننده، جدولِ سایز، …» ⇒ عنوان + بندها
+_HEAD_BODY = re.compile(r"^(?P<head>[^:：]{3,70})[:：]\s+(?P<body>.+)$", re.S)
+#: شمارهٔ تماس یا نشانیِ سایت ⇒ جایش دکمهٔ دعوت است، نه بندِ فهرست
+_PHONE = re.compile(r"(?:[+＋]?98|[0۰])[0-9۰-۹][0-9۰-۹\-\s]{7,12}[0-9۰-۹]")
+_SITE = re.compile(r"\b(?:[a-z0-9\-]+\.)+[a-z]{2,}\b(?:/\S*)?", re.I)
 _CTA_KINDS = (
+    (("استعلام", "quote"), ("برای قیمت تماس بگیرید", "استعلامِ قیمت"), ("Ask for a quote", "Get a quote")),
     (("ثبت‌نام", "ثبت نام", "عضویت", "sign up", "signup", "register"), ("همین حالا ثبت‌نام کنید", "ثبت‌نام"), ("Sign up now", "Sign up")),
     (("خرید", "سفارش", "buy", "order"), ("همین حالا سفارش دهید", "سفارش"), ("Order now", "Order")),
     (("تماس", "contact", "call us"), ("با ما تماس بگیرید", "تماس"), ("Get in touch", "Contact")),
@@ -305,7 +384,8 @@ def rules_scenes(idea: str, lang: str = "fa") -> list[dict]:
 
     «معرفیِ چغر؛ سه مزیت: الف، ب و ج. در پایان دعوت به ثبت‌نام.» ⇒ عنوان «معرفیِ چغر»، فهرستِ «سه مزیت» با بندهای کامل و
     دعوتِ «همین حالا ثبت‌نام کنید» با دکمهٔ «ثبت‌نام» (جمله‌های دستوری مثلِ «در پایان …» روی صفحه نمی‌آیند)."""
-    parts = [p.strip(" -•\t") for p in re.split(r"[\n؛;.!؟?]+", idea) if p.strip(" -•\t")]
+    parts = [p.strip(" -•\t") for p in _SENTENCE.split(idea) if p and p.strip(" -•\t")]
+    parts = [p for n, p in enumerate(parts) if n == 0 or not _DIRECTIVE.search(p)]
     if not parts:
         parts = [idea.strip()]
     first, rest = parts[0], parts[1:]
@@ -317,6 +397,15 @@ def rules_scenes(idea: str, lang: str = "fa") -> list[dict]:
         words = m.group("head").split()
         list_title, items = " ".join(words[:2]), _items(m.group("body"))
         title_src = m.group("head") if len(words) > 2 else ""
+    else:
+        hb = _HEAD_BODY.match(first)
+        found = _items(hb.group("body")) if hb else []
+        if len(found) >= 2:
+            title_src, items = hb.group("head").strip(), found
+        elif hb and _LIST_INTRO.match(hb.group("body")):      # «توسعهٔ فردی: سه عادت: الف، ب»
+            title_src, rest = hb.group("head").strip(), [hb.group("body"), *rest]
+        elif hb and len(first) > 90:
+            title_src, rest = hb.group("head").strip(), [hb.group("body"), *rest]
     for part in rest:
         m = _LIST_INTRO.match(part)
         if m and not items:
@@ -325,6 +414,8 @@ def rules_scenes(idea: str, lang: str = "fa") -> list[dict]:
             cta_src = cta_src or part
         else:
             others.append(part)
+    contact = next((x for x in items if _PHONE.search(x)), "")      # «استعلام قیمت 0919…» دکمه است، نه بندِ فهرست
+    items = [x for x in items if x is not contact] if contact else items
     scenes: list[dict] = []
     if title_src:
         scenes.append({"type": "title", "duration": 4, "title": _fit(title_src, 12, 90)})
@@ -337,8 +428,11 @@ def rules_scenes(idea: str, lang: str = "fa") -> list[dict]:
     if items:
         scenes.append({"type": "list", "duration": round(min(9.0, 3 + 1.3 * len(items)), 1), "title": list_title or ("نکته‌ها" if fa else "Highlights"),
                        "items": items, "numbered": bool(list_title)})
-    if cta_src or len(scenes) > 1:
-        title, button = _cta_from(cta_src, lang)
+    if cta_src or contact or len(scenes) > 1:
+        title, button = _cta_from(cta_src or contact, lang)
+        reach = _PHONE.search(contact or cta_src) or _SITE.search(cta_src or contact)
+        if reach:                                              # شماره یا نشانیِ خودِ کاربر روی دکمه می‌نشیند
+            button = f"{button}: {reach.group(0).strip()}" if fa else reach.group(0).strip()
         scenes.append({"type": "cta", "duration": 4, "title": title, "button": button})
     else:
         scenes.append({"type": "cta", "duration": 3, "title": "شروع کنید" if fa else "Get started", "button": "ادامه" if fa else "Go"})

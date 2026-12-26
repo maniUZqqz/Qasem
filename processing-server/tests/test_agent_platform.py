@@ -137,6 +137,51 @@ class KindsAndCapsTests(unittest.TestCase):
             self.assertNotIn(heavy, agent.LIGHT_KINDS)
 
 
+class DeliveringLaneTests(Base):
+    """۲٫۵۴: کاری که فقط فایلش در راه است کارتِ گرافیک را نگه نمی‌دارد — 3 آزمون."""
+
+    @staticmethod
+    def _t(**kw):
+        """یک «رشتهٔ» ساختگی با همان نشانه‌هایی که حلقهٔ اصلی می‌بیند."""
+        return type("T", (), kw)()
+
+    def test_a_job_that_is_only_sending_its_file_frees_the_lane(self):
+        """آزمون: در حالِ ساخت ⇒ راه پر؛ فقط در حالِ ارسال ⇒ راه آزاد؛ دانلود و راهروی سبک مثلِ قبل حساب نمی‌شوند."""
+        self.assertEqual(agent.main_lane_busy([]), 0)
+        self.assertEqual(agent.main_lane_busy([self._t()]), 1)
+        self.assertEqual(agent.main_lane_busy([self._t(nm_delivering=True)]), 0)
+        self.assertEqual(agent.main_lane_busy([self._t(nm_delivering=True), self._t()]), 1)
+        self.assertEqual(agent.main_lane_busy([self._t(nm_background=True), self._t(nm_light=True)]), 0)
+
+    def test_too_many_waiting_uploads_hold_the_lane_again(self):
+        """آزمون: وقتی خط گلوگاه است (بیش از DELIVER_SLOTS ارسالِ هم‌زمان) کارِ تازه برداشته نمی‌شود تا دیسک پر نشود."""
+        many = [self._t(nm_delivering=True) for _ in range(agent.DELIVER_SLOTS + 1)]
+        self.assertEqual(agent.main_lane_busy(many), 1)
+
+    def test_run_job_marks_itself_before_the_upload_and_not_before_the_work_ends(self):
+        """آزمون: نشانه هنگامِ کار نیست و هنگامِ تحویل هست (در رشتهٔ خودِ کار)."""
+        import threading
+        seen = {}
+
+        def handler(job):
+            """کارِ ساختگی: وضعیتِ نشانه را حینِ کار یادداشت می‌کند."""
+            seen["work"] = getattr(threading.current_thread(), "nm_delivering", False)
+            return {}
+
+        real = agent.finish_result
+
+        def deliver(*a, **kw):
+            """تحویلِ ساختگی: وضعیتِ نشانه را حینِ ارسال یادداشت می‌کند."""
+            seen["send"] = getattr(threading.current_thread(), "nm_delivering", False)
+            return real(*a, **kw)
+
+        with mock.patch.object(agent, "finish_result", deliver):
+            t = threading.Thread(target=self.run_with, args=("comfy.graph", handler))
+            t.start()
+            t.join(30)
+        self.assertEqual(seen, {"work": False, "send": True})
+
+
 class RunJobTests(Base):
     """کلاسِ «RunJobTests»
 

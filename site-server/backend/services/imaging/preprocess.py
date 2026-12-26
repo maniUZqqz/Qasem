@@ -26,6 +26,22 @@ LOW_RES_PIXELS = 700 * 700
 JPEG_QUALITY = 96
 
 
+#: کفِ روشنِ استودیو زیرِ عکسِ بی‌پس‌زمینه
+STUDIO_GREY = (236, 237, 239)
+
+
+def flatten(image: Image.Image, background=STUDIO_GREY) -> Image.Image:
+    """عکسِ شفاف را روی زمینهٔ روشن می‌نشاند؛ `convert("RGB")` ِ خالی زمینه را سیاه و لبه را دندانه‌دار می‌کرد.
+
+    ورودی: عکس با هر حالتی؛ خروجی: RGB."""
+    if image.mode in ("RGBA", "LA", "PA") or "transparency" in image.info:
+        rgba = image.convert("RGBA")
+        base = Image.new("RGB", rgba.size, background)
+        base.paste(rgba, (0, 0), rgba)
+        return base
+    return image.convert("RGB")
+
+
 def _cover_resize(image: Image.Image, width: int, height: int) -> Image.Image:
     """Scale to fully cover width x height, then centre-crop to exactly that."""
     src_w, src_h = image.size
@@ -49,7 +65,7 @@ def prepare_source_image(source_path, out_path, width: int, height: int) -> Path
     source_path, out_path = Path(source_path), Path(out_path)
     try:
         with Image.open(source_path) as raw:
-            image = ImageOps.exif_transpose(raw).convert("RGB")
+            image = flatten(ImageOps.exif_transpose(raw))
             original_pixels = image.width * image.height
 
             # even exposure and colour before anything is scaled up

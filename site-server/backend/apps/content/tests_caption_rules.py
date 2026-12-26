@@ -445,7 +445,7 @@ class ValidateWithProductTests(TestCase):
         text = prompts.build_captions_prompt(self.single, None, ["INSTAGRAM"], "", "")
         self.assertNotIn("«نیم‌فاصله»", text)
         self.assertNotIn("«نیم‌فاصله»", text)
-        self.assertEqual(prompts.CAPTIONS_PROMPT_VERSION, "8")
+        self.assertEqual(prompts.CAPTIONS_PROMPT_VERSION, "9")
 
 
 def _answer(**over):

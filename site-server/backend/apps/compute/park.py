@@ -79,6 +79,15 @@ def _current_task():
         return None
 
 
+def held_by_other_work(cap: str) -> bool:
+    """آیا همهٔ سرورهای روشنِ این توانایی همین الان دستشان بندِ کارِ دیگری است؟
+
+    ۱۴۰۵/۱۰/۰۵: پوسترِ یک مشتری پشتِ یک ویدیوی پانزده‌دقیقه‌ای چهار بار در مهلتِ ۴۵ ثانیه نوبت نگرفت و «ناموفق» شد؛ سرور ایرادی نداشت،
+    فقط سرگرم بود. چنین دوری شمرده نمی‌شود: کار در صف می‌ماند و جای خالی که شد (`_free_slots`) بیدار می‌شود."""
+    nodes = SV.online_nodes(cap)
+    return bool(nodes) and all(SV.main_busy(n) >= SV.node_slots(n) for n in nodes)
+
+
 def maybe_park(job, error) -> bool:
     """از `apps.jobs.models.Job.mark_failed` صدا زده می‌شود. True ⇒ کار پارک شد و «ناموفق» ثبت نشود."""
     cap = _flag_of(error)
@@ -98,7 +107,7 @@ def maybe_park(job, error) -> bool:
         nw = dict((job.context or {}).get("node_wait") or {})
         epoch = job.created_at.isoformat() if getattr(job, "created_at", None) else ""   # «پردازشِ دوباره» created_at را نو می‌کند
         rounds = int(nw.get("busy_rounds") or 0) if nw.get("rounds_for") == epoch else 0
-        if cap != "any" and SV.online_nodes(cap):
+        if cap != "any" and SV.online_nodes(cap) and not held_by_other_work(cap):
             rounds += 1
             if rounds > MAX_BUSY_ROUNDS:
                 job._park_note = ("سرورِ پردازش روشن بود ولی %d بار پشتِ سرِ هم این کار را در مهلت انجام نداد؛ برای این‌که "
@@ -136,13 +145,13 @@ def maybe_park(job, error) -> bool:
             else:
                 ph = ComputeJob.objects.create(
                     kind=PARK_KIND, payload=payload, origin="park", store=getattr(job, "store", None), priority=100,
-                    state=ComputeJob.State.QUEUED, queued_at=now, message=SV.NO_NODE_QUEUED_TEXT,
+                    state=ComputeJob.State.QUEUED, queued_at=now, message=SV.queued_text(cap),
                     request_hash="", timeout_s=0)
             ctx = dict(job.context or {})
             ctx["node_wait"] = {"since": ctx.get("node_wait", {}).get("since") or now.isoformat(), "cap": cap,
                                 "park": str(ph.uid), "busy_rounds": rounds, "rounds_for": epoch}
             job.state = Job.State.QUEUED
-            job.current_step_label = SV.NO_NODE_QUEUED_TEXT
+            job.current_step_label = SV.queued_text(cap)
             job.error = ""
             job.context = ctx
             job.save(update_fields=["state", "current_step_label", "error", "context", "updated_at"])
@@ -284,17 +293,17 @@ def _free_slots(cap: str, cache: dict) -> int:
     پارک می‌شدند (۵۰ بار، هر بار با «لغو شد»). حالا فقط به‌اندازهٔ جای خالی بیدار می‌شود."""
     if cap in cache:
         return cache[cap]
-    slots = 0
+    # ۱۴۰۵/۱۰/۰۵: کارِ در دستِ گره از هر نوعی که باشد جا را گرفته (قبلاً فقط هم‌نوع‌ها شمرده می‌شد و کارِ متن وسطِ رندرِ ویدیو بیهوده بیدار می‌شد)
+    slots, here = 0, []
     for node in SV.online_nodes(cap):
-        try:
-            slots += max(1, int((node.capabilities or {}).get("slots") or 1))
-        except (TypeError, ValueError):
-            slots += 1
+        slots += max(0, SV.node_slots(node) - SV.main_busy(node))
+        here.append(node.pk)
     active = 0
     # آزمونِ خودکار و کارِ بی‌صاحبِ کهنه (۱۱ کارِ آزمایشیِ ۲۶ روزه) تقاضای واقعی نیستند: «در صف» بودنشان جای خالی را نمی‌خورد
     # (آزمونی که همین الان روی گره اجراست البته گره را اشغال کرده و می‌شمارد)
     demand = (ComputeJob.objects.filter(state__in=[ComputeJob.State.QUEUED, ComputeJob.State.CLAIMED, ComputeJob.State.RUNNING])
-              .exclude(kind=PARK_KIND).exclude(Q(state=ComputeJob.State.QUEUED) & SV.demand_excluded_q()))
+              .exclude(kind=PARK_KIND).exclude(Q(state=ComputeJob.State.QUEUED) & SV.demand_excluded_q())
+              .exclude(node__in=here))
     for kind in demand.values_list("kind", flat=True):
         if capability_for(kind) == cap:
             active += 1

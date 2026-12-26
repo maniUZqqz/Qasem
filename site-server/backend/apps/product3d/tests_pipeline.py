@@ -353,12 +353,12 @@ class SolidMeshTests(SimpleTestCase):
         self.assertIn("retry_alt", [a["action"] for a in q["actions"]])
 
     def test_detached_part_and_dimensions(self):
-        """دستهٔ شناور ⇒ ضعیف؛ بُعدِ ۸۶٪ متفاوت ⇒ ناموفق؛ ۵۵٪ ⇒ ضعیف؛ ۳۰٪ ⇒ بی‌سقف."""
+        """دستهٔ شناور ⇒ ضعیف؛ بُعدِ ۸۶٪ متفاوت ⇒ ناموفق؛ ۵۵٪ ⇒ ضعیف؛ ۳۰٪ ⇒ حداکثر «خوب»."""
         q = self.qc(self.save([((0, 0, 0), (1, 0.6, 1)), ((0.2, 0, 0.8), (0.9, 0.2, 0.1))]))
         self.assertEqual(q["verdict"], "poor")
         self.assertIn("detached_part", [i["code"] for i in q["issues"]])
         box = self.save([((0, 0, 0), (1, 0.6, 1))])
-        for dv, want in ((0.86, "failed"), (0.55, "poor"), (0.30, "excellent")):
+        for dv, want in ((0.86, "failed"), (0.55, "poor"), (0.30, "good")):
             self.assertEqual(self.qc(box, {"depth": {"wanted_cm": 6.2, "got_cm": 1.0, "deviation": dv}})["verdict"], want, dv)
 
     def test_really_flat_product_is_allowed(self):
@@ -458,6 +458,18 @@ class QcTests(SimpleTestCase):
         self.assertEqual(ok["metrics"]["verdict_capped_by"], [])
         self.assertEqual(p3d_qc.cap_verdict("excellent", 90.0, 0.5, 0.0), ("poor", 44.9, ["silhouette"]))
         self.assertEqual(p3d_qc.cap_verdict("poor", 30.0, 0.5, 0.0), ("poor", 30.0, []))
+
+    def test_excellent_means_no_warning_and_not_a_draft(self):
+        """«عالی — آمادهٔ انتشار» با هشدار یا با کیفیتِ پیش‌نویس جور نیست: حداکثر «خوب» و دلیلش نوشته می‌شود."""
+        ok = p3d_qc.build_qc(self.BUILD, {"primary_iou": 0.93, "others": []}, self.PREP, 0, "triposr", [], True)
+        self.assertEqual(ok["verdict"], "excellent")
+        draft = p3d_qc.build_qc(self.BUILD, {"primary_iou": 0.93, "others": []}, self.PREP, 0, "triposr", [], True, quality="draft")
+        self.assertEqual(draft["verdict"], "good")
+        self.assertLess(draft["score"], 80)
+        self.assertIn("draft_quality", [r["code"] for r in draft["issues"]])
+        self.assertIn("draft", draft["metrics"]["verdict_capped_by"])
+        mid = p3d_qc.build_qc(self.BUILD, {"primary_iou": 0.77, "others": []}, self.PREP, 0, "triposr", [], True)
+        self.assertIn(mid["verdict"], ("good", "fair"))
 
     def _rgba(self, name, rgb, size=(120, 160)):
         """یک PNG ِ شفاف با یک مستطیلِ مات به رنگِ rgb می‌سازد (شبیهِ cut ِ عکس یا رندرِ شفاف). خروجی: مسیر."""

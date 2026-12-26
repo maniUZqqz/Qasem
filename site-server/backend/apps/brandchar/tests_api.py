@@ -454,7 +454,7 @@ class ConceptTests(Base):
 
         out = concepts.generate(self.store, "مربی", ask=boom)
         self.assertEqual(out["source"], "rule")
-        self.assertIn("402", out["note"])
+        self.assertIn("اعتبارِ هوش مصنوعیِ ابری تمام شده است", out["note"])
         self.assertEqual(len(out["options"]), 4)
 
 

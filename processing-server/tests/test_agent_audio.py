@@ -323,6 +323,44 @@ class AgentAudioTests(unittest.TestCase):
         m.reap_audio(60)
         self.assertEqual(stopped, ["sfx"])
 
+    def test_brandchar_starts_comfyui(self):
+        """ساختِ شخصیتِ برند از ComfyUI استفاده می‌کند، پس مثلِ comfy.graph باید پیش از کار روشنش کند."""
+        for kind in ("comfy.graph", "brandchar.render"):
+            m = agent.ServiceManager.__new__(agent.ServiceManager)
+            started = []
+            m.running = lambda key: False
+            m.start = lambda key, **kw: started.append(key) or True
+            m.stop_audio = lambda *a: None
+            m.hand_over_vram = lambda *a: None
+            m.prepare_for(kind, True)
+            self.assertEqual(started, ["comfyui"], kind)
+
+    def test_idle_comfyui_gives_its_memory_back_once(self):
+        """بعد از بی‌کاری فقط یک بار /free زده می‌شود؛ وسطِ کار یا وقتی اصلاً استفاده نشده هرگز."""
+        m = agent.ServiceManager.__new__(agent.ServiceManager)
+        freed = []
+        m.running = lambda key: True
+        m.free_comfy = lambda: freed.append(1) or True
+        old = dict(agent.COMFY_USE)
+        try:
+            agent.COMFY_USE.update(last=None, busy=0)
+            self.assertFalse(m.reap_comfy(600))
+            seen = []
+            run = agent._comfy_in_use(lambda g, j: seen.append(agent.COMFY_USE["busy"]) or "ok")
+            self.assertEqual(run({}, None), "ok")
+            self.assertEqual((seen, agent.COMFY_USE["busy"]), ([1], 0))
+            self.assertFalse(m.reap_comfy(600), "just used")
+            agent.COMFY_USE["last"] -= 700
+            agent.COMFY_USE["busy"] = 1
+            self.assertFalse(m.reap_comfy(600), "a job runs")
+            agent.COMFY_USE["busy"] = 0
+            self.assertTrue(m.reap_comfy(600))
+            self.assertFalse(m.reap_comfy(600), "only once")
+            self.assertEqual(freed, [1])
+        finally:
+            agent.COMFY_USE.clear()
+            agent.COMFY_USE.update(old)
+
     def test_prepare_for_uses_the_payload(self):
         """آزمون: «prepare for uses the payload»"""
         self.install("moss")

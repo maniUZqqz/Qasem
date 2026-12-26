@@ -329,7 +329,7 @@ class DeckTests(Base):
         doc = self.make("deck", use_ai=True, brief="آزمون")                # زیرِ آزمون هوشِ مصنوعی صدا زده نمی‌شود
         ai = doc["meta"]["ai"]
         self.assertFalse(ai["used"])
-        self.assertIn("در دسترس نبود", ai["message"])
+        self.assertIn("در دسترس نیست", ai["message"])
         self.assertGreaterEqual(len(doc["data"]["slides"]), 5)
         r = self.api.post(f"{self.base}/docs/{doc['id']}/ai/", {"brief": "دوباره", "use_ai": True}, format="json")
         self.assertEqual(r.status_code, 200)

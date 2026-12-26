@@ -116,7 +116,7 @@ const Shapes: React.FC<DProps> = ({ d }) => {
   const n = d.n ?? 16;
   const items = Array.from({ length: n }).map((_, i) => {
     const s = (50 + R(`ms${i}`) * 90) * u * (d.size ?? 1);
-    const [x, y] = avoidText(R(`mx${i}`) * W, R(`my${i}`) * H + Math.sin(t * 0.8 + i) * 14 * u, W, H, !!d.avoid);     // d.avoid: keep clear of the middle (the text)
+    const [x, y] = avoidText(R(`mx${i}`) * W, R(`my${i}`) * H + Math.sin(t * 0.8 + i) * 14 * u, W, H, d.avoid !== false);     // keep clear of the middle (the text) unless the style says avoid: false
     const rot = R(`mr${i}`) * 360 + t * (d.spin ?? 14) * (i % 2 ? 1 : -1);
     const c = cols[i % cols.length];
     const kind = (d.kinds ?? ["circle", "tri", "squiggle", "cross", "half", "dots", "ring"])[i % (d.kinds?.length ?? 7)];

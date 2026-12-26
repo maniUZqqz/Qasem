@@ -149,8 +149,8 @@ export function NodeBanner({ status }: { status: NodeStatus }) {
     const n = status.nodes.find((x) => x.online && x.ready);
     return (
       <Alert tone="ok" title="سرورِ پردازش آماده است">
-        {n ? `${n.name}${n.gpu ? ` · ${n.gpu}` : ""} — مدلِ پیش‌فرض (TripoSR) و Blender نصب است.` : ""}
-        {n && !n.engines["hunyuan"] ? " مدلِ جایگزین (Hunyuan3D-2) هنوز نصب نشده؛ شبانه و خودکار نصب می‌شود." : ""}
+        {n ? `${n.name}${n.gpu ? ` · ${n.gpu}` : ""} — موتورِ ساختِ مدل و Blender نصب است.` : ""}
+        {n && !n.engines["hunyuan"] ? " مدلِ دقیق‌تر (Hunyuan3D-2) هنوز نصب نشده؛ شبانه و خودکار نصب می‌شود." : ""}
       </Alert>
     );
   }
@@ -247,7 +247,7 @@ export function NewModelCard({
   /** موتوری که روی هیچ سرورِ پردازشی آماده نیست (پیش‌فرض همیشه مجاز است تا کار مثلِ قبل در صف بماند). */
   const engineOff = (key: string) => !!enginesReady && enginesReady[key] === false && !presets.engines.find((e) => e.key === key)?.default;
   useEffect(() => {
-    if (engineOff(engine)) setEngine(presets.defaults.engine);
+    if (engineOff(engine)) setEngine(presets.engines.find((e) => e.default)?.key ?? presets.defaults.engine);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enginesReady, engine]);
   const product = products.find((p) => p.id === productId);

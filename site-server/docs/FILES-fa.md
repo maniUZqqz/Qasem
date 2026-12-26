@@ -587,6 +587,7 @@
 - `admin.py` — ثبتِ مدل‌های اپِ «content» در ادمینِ جنگو (/admin/): Caption، GeneratedImage، VideoScript.
 - `apps.py` — پیکربندیِ اپِ Django «content»: نام، برچسب و (در صورتِ وجود) کارهای هنگامِ بالا آمدنِ اپ.
 - `caption_guard.py` — دروازهٔ کیفیتِ متنِ کپشن بر پایهٔ قواعدِ خودِ فروشگاه.
+- `product_scene.py` — عکسِ تبلیغاتی با خودِ محصول: صحنهٔ خالی را مدل می‌سازد و پیکسل‌های واقعیِ محصول با سایه رویش می‌نشینند (`cutout`، `prepare`، `finish`، `render`).
 - `caption_rules.py` — قواعدِ پرامپتِ کپشن که در کد هم اِعمال می‌شود.
 - `editor_project.py` — رسانهٔ فضای کارِ ویدیوی «دستی»: سطلِ رسانه (چیزی که روی تایم‌لاین می‌رود) و تبدیلِ ارجاع‌ها به فایلِ واقعی.
 - `hashtags.py` — هشتگ‌ها به شکلی که اینستاگرام می‌خواهد و اصلاحِ هشتگ‌های چسبیده.
@@ -607,6 +608,7 @@
 - `tests_caption_quality.py` — کیفیتِ کپشن، دورِ دوم: آنچه نگهبانِ اول در فروشگاهِ ۳۴ از دست داد.
 - `tests_caption_round3.py` — کیفیتِ کپشن، دورِ سوم (بازبینیِ ۱۱/۱۳): خطاهایی که خواننده فوراً می‌بیند و قاعده‌های قبلی نمی‌گرفتند.
 - `tests_caption_rules.py` — آزمونِ اعمالِ قاعده‌های خودِ پرامپتِ کپشن روی پاسخِ مدل.
+- `tests_product_scene.py` — آزمونِ عکس با محصولِ واقعی: برش، جاگذاری، سایه، دست‌نخوردنِ رنگِ محصول و مسیرِ جایگزین.
 - `tests_clipfx_r5.py` — Round 5 clip tools in the export: «لایهٔ تنظیم» (adjustment layer), «کلیدِ روشنایی» (luma key) and «اصلاحِ …
 - `tests_collect.py` — «جمع‌کردنِ فایل‌های پروژه»: one zip with the project and every original it uses.
 - `tests_director_api.py` — آزمونِ API ِ کارگردان: کاتالوگ، ابزارهای یک‌کلیکی (director/apply)، reframe ِ خودکار و نسخه‌های پروژه.
@@ -2650,6 +2652,7 @@
 - `tests_qc.py` — آزمون‌های «services» — موضوع: qc (34 آزمون در 6 کلاس).
 - `tests_repurpose.py` — آزمون‌های «services» — موضوع: repurpose (20 آزمون در 4 کلاس).
 - `tests_scene_state.py` — آزمون‌های «services» — موضوع: scene state (18 آزمون در 5 کلاس).
+- `tests_modest.py`، `tests_plain_objects.py`، `tests_video_script_points.py` — آزمون‌های پوششِ آدم‌ها، وسایلِ بی‌نوشته و نکته‌های قول‌داده‌شده.
 - `tests_silence_intel.py` — آزمون‌های «services» — موضوع: silence intel (28 آزمون در 6 کلاس).
 - `tests_subtitles.py` — آزمون‌های «services» — موضوع: subtitles (30 آزمون در 5 کلاس).
 - `tests_subtitles_stamp.py` — آزمون‌های «services» — موضوع: subtitles stamp (7 آزمون در 3 کلاس).
@@ -2667,6 +2670,9 @@
 - `factory.py` — ساختِ کلاینتِ قابل‌استفاده از یک ردیفِ ارائه‌دهنده: می‌داند «چگونه» با Ollama، ComfyUI یا API سازگار با OpenAI صحبت کند، ولی «آیا» اجازه دارد یا نه را gateway تعیین می‌کند.
 - `gateway.py` — تنها دروازهٔ بینِ منطقِ کسب‌وکار و هر ارائه‌دهندهٔ AI.
 - `model_catalog.py` — فهرستِ مدل‌های لوکالِ شناخته‌شده: اندازه، کار، زنجیرهٔ جایگزین و فهرستِ مجازِ دانلود (۱۴۰۵/۰۸/۱۲).
+- `promise.py` — تعدادِ وعده‌داده‌شده در عنوان، مثلِ «سه عادت» (`promised_points`).
+- `modest.py` — پوششِ آدم‌ها در تصویر و ویدیوی ساخته‌شده (`modest_people`، `modest_negative`)؛ `NM_MODEST_PEOPLE=0` خاموشش می‌کند.
+- `away.py` — یک جملهٔ سادهٔ فارسی برای وقتی هوش مصنوعی جواب نداده است (`away`).
 - `model_pull.py` — دانلودِ مدلِ لوکال از پنل: کارِ `ollama.pull` در صفِ سرورِ پردازش (۱۴۰۵/۰۸/۱۲).
 - `models_registry.py` — «این ماشین واقعاً چه مدل‌های Ollamaای دارد؟» — نامِ مدل در کد ثابت نیست؛ این ماژول مدل‌های نصب‌شده را می‌خواند و برای هر کار بهترین موجود را برمی‌گرداند: `installed`، `resolve_installed`، `candidates`.
 - `ollama.py` — تنها جایی که با APIِ Ollama صحبت می‌کند (`OllamaProvider`): تولیدِ متن/JSON، چتِ تصویری، بازیابی از خروجیِ ناقص (`repair_json`، `close_truncated_json`) و حذفِ زنجیرهٔ استدلال.

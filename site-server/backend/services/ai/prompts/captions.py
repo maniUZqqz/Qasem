@@ -7,7 +7,8 @@ import json
 from .product_analysis import brand_context, product_context
 
 CAPTIONS_PROMPT_ID = "captions"
-CAPTIONS_PROMPT_VERSION = "8"
+#: 9: a caption about tips must CONTAIN the tips, not advertise that the shop has some.
+CAPTIONS_PROMPT_VERSION = "9"
 
 CAPTIONS_SYSTEM = (
     "You are an expert Persian social-media copywriter for e-commerce. "
@@ -87,6 +88,10 @@ def build_captions_prompt(
         "name or with «معرفی محصول».\n"
         "- The three lengths must say DIFFERENT things (a different angle each), "
         "not the same sentence stretched or trimmed.\n"
+        "- USEFUL FIRST: when the objective or the content is about tips, habits, steps, training or news, the medium "
+        "and long texts must CONTAIN at least two concrete, usable points (what to do, how long, how often) that are "
+        "common knowledge and safe. Telling the reader that the shop «has useful content» is not a caption. "
+        "No health, weight-loss or income promise, and no invented statistic.\n"
         "- Write like a person, not a brochure. Banned unless the data actually "
         "backs them: «بهترین», «بی‌نظیر», «فوق‌العاده», «کیفیت تضمینی», "
         "«با ما همراه باشید».\n"

@@ -379,7 +379,7 @@ def run(job, log=print):
     color = p3d_qc.color_check(rows[primary]["cut"] if rows else None, os.path.join(out, "angle_front.png"))
     if color:
         log("qc: colour photo L%.0f model L%.0f dE %.1f" % (color["photo_lab"][0], color["model_lab"][0], color["delta_e"]))
-    qc = p3d_qc.build_qc(build, sil, rows, primary, engine, all_names, bool(job.get("dims_cm")), ori, validation, color, solid)
+    qc = p3d_qc.build_qc(build, sil, rows, primary, engine, all_names, bool(job.get("dims_cm")), ori, validation, color, solid, quality=quality)
     timings["qc"] = round(time.time() - t, 1)
     timings["total"] = round(time.time() - t_all, 1)
     res["qc"] = qc

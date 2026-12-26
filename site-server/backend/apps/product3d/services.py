@@ -64,9 +64,9 @@ BUILD_MAX_WAIT_S = 7 * 24 * 3600
 
 ENGINES = {
     "triposr": {"label": "TripoSR", "default": True, "territory": False, "license": "MIT",
-                "note": "سریع (چند ثانیه روی کارت گرافیک)، رنگِ سه‌بعدی هم می‌دهد؛ برای همهٔ فروشگاه‌ها و همهٔ کشورها آزاد است. شکل کمی نرم‌تر است."},
+                "note": "سریع، برای دیدنِ شکلِ کلی و محصول‌های ساده؛ جزئیاتِ ریزِ محصولِ فنی نرم و درهم می‌شود. در همهٔ کشورها آزاد است."},
     "hunyuan": {"label": "Hunyuan3D-2 mini", "default": False, "territory": True, "license": "Tencent Hunyuan 3D 2.0 Community",
-                "note": "شکلِ تیزتر و دقیق‌تر (لبه‌ها، رزوه‌ها)؛ کندتر و حجیم‌تر. طبقِ مجوزِ سازنده در اتحادیهٔ اروپا، بریتانیا و کرهٔ جنوبی نباید استفاده شود "
+                "note": "پیشنهادی: شکلِ تیز و دقیق (لبه‌ها، پیچ‌ها، رزوه‌ها)؛ چند دقیقه طول می‌کشد. طبقِ مجوزِ سازنده در اتحادیهٔ اروپا، بریتانیا و کرهٔ جنوبی نباید استفاده شود "
                         "و بالای یک میلیون کاربرِ ماهانه به مجوزِ جداگانه نیاز دارد."},
 }
 QUALITIES = {
@@ -286,12 +286,12 @@ def auto_dims(product) -> dict:
 def presets() -> dict:
     """گزینه‌هایی که پنل نشان می‌دهد (برچسب‌ها فارسی، کلیدها انگلیسی). خروجی: dict."""
     return {
-        "engines": [{"key": k, **v} for k, v in ENGINES.items()],
+        "engines": [{"key": k, **ENGINES[k]} for k in sorted(ENGINES, key=lambda k: k != best_engine())],
         "qualities": [{"key": k, **v} for k, v in QUALITIES.items()],
         "materials": [{"key": k, "label": v} for k, v in MATERIALS.items()],
         "formats": [{"key": k, "label": v} for k, v in FORMATS.items()],
         "limits": {"max_photos": MAX_PHOTOS, "max_upload_mb": MAX_UPLOAD_BYTES // 1024 ** 2},
-        "defaults": {"engine": "triposr", "quality": "standard", "material": "auto"},
+        "defaults": {"engine": best_engine(), "quality": "standard", "material": "auto"},
         "file_labels": FILE_LABELS,
         "angles": ANGLE_FA,
     }
@@ -338,6 +338,15 @@ def engine_ready(engine: str) -> bool:
     if ENGINES.get(engine, {}).get("default"):
         return True
     return any(((_caps(n).get("product3d_ready") or {}).get("engines") or {}).get(engine) for n in product3d_nodes())
+
+
+def best_engine() -> str:
+    """موتوری که پنل از اول انتخاب می‌کند: Hunyuan اگر روی یک سرورِ پردازش آماده است، وگرنه TripoSR. خروجی: کلیدِ موتور.
+
+    آزمونِ واقعی (آب‌پاشِ گیربکسیِ ABAone، ۱۴۰۵/۱۰/۰۵): با یک عکس، TripoSR بدنه را ذوب‌شده ساخت و Hunyuan در ۴ دقیقه پیچ و گیربکس را درست درآورد.
+    درخواستِ API ِ بی‌«engine» مثلِ قبل TripoSR می‌ماند، چون شرطِ قلمروِ Hunyuan را باید خودِ کاربر تأیید کند.
+    """
+    return "hunyuan" if engine_ready("hunyuan") else "triposr"
 
 
 def engines_ready() -> dict:

@@ -28,6 +28,7 @@ export type Ctx = {
   spring: [number, number, number];
   easeName: string;
   align: "center" | "start" | "end";
+  roomy: boolean;           // a tall frame (story / reel) whose scene has nothing laid over it: text and cards may grow to fill it (see tallScale in fit.tsx)
   capBand: { top: number; bottom: number };   // px kept free for the word-highlight captions track (only while this scene has narration words)
 };
 
@@ -164,6 +165,7 @@ export function buildCtx(style: StyleDef, spec: Spec, W: number, H: number, fps:
     platform: spec.platform || "",
     fonts: false,
     qa: !!spec.qa,
+    roomy: false,
     cues: [],
     emphasis: [],
     fontScale: 1,
@@ -205,6 +207,7 @@ export function sceneCtx(base: Omit<Ctx, "scene">, sc: any, frames: number, inde
     easeName: typeof sc?.ease === "string" && sc.ease ? sc.ease : (typeof base.style.motion.ease === "string" && base.style.motion.ease ? base.style.motion.ease : "out-expo"),
     align: t.align === "start" || t.align === "end" ? t.align : "center",
     capBand: captionBand(base, sc, cues.length),
+    roomy: base.H > base.W * 1.6 && !t.font_scale && !(Array.isArray(sc?.overlays) && sc.overlays.some((o: any) => o && o.type !== "captions")),
   };
 }
 

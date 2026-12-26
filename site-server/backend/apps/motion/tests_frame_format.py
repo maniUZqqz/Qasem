@@ -81,6 +81,35 @@ class FrameFormatFunction(SimpleTestCase):
                                {"imageFormat": "jpeg", "jpegQuality": 92}, {"imageFormat": "jpeg", "jpegQuality": 85}])
 
 
+class BitrateCap(SimpleTestCase):
+    """سقفِ حجمِ ویدیو (render.mjs: bitrateCap) — یک ویدیوی دانه‌دارِ ۱۸ ثانیه‌ای ۲۵ مگابایت شده بود."""
+
+    def caps(self, cases):
+        """bitrateCap را روی فهرستِ [w, h, fps, override] اجرا می‌کند؛ خروجی: فهرستِ dict."""
+        m = re.search(r"/\* BITRATE-CAP-BEGIN.*?/\* BITRATE-CAP-END \*/", RENDER.read_text(encoding="utf-8"), re.S)
+        self.assertTrue(m, "bitrateCap must stay between its markers")
+        return json.loads(run_node(m.group(0) + "\nconst cases = %s;\nconsole.log(JSON.stringify(cases.map((c) => bitrateCap(...c))));" % json.dumps(cases)))
+
+    def test_the_cap_follows_the_picture_size(self):
+        """آزمون: ریلزِ کامل حدودِ ۷ مگابیت، پیش‌نمایشِ کوچک کمینه، ۴K سقفِ ثابت؛ بافر دو برابر."""
+        reel, small, big = self.caps([[1080, 1920, 30], [270, 480, 30], [2160, 3840, 60]])
+        k = int(reel["encodingMaxRate"][:-1])
+        self.assertTrue(6500 <= k <= 8000, reel)
+        self.assertEqual(reel["encodingBufferSize"], "%dk" % (2 * k))
+        self.assertEqual(small["encodingMaxRate"], "2500k")
+        self.assertEqual(big["encodingMaxRate"], "12000k")
+
+    def test_a_job_may_set_or_remove_it(self):
+        """آزمون: عددِ خودِ کار جای پیش‌فرض می‌نشیند؛ صفر یعنی بی‌سقف."""
+        own, off = self.caps([[1080, 1920, 30, 4000], [1080, 1920, 30, 0]])
+        self.assertEqual(own["encodingMaxRate"], "4000k")
+        self.assertEqual(off, {})
+
+    def test_the_render_uses_it(self):
+        """آزمون: renderMedia واقعاً سقف را می‌گیرد."""
+        self.assertIn("...bitrateCap(dims.width, dims.height, composition.fps, job.max_kbps)", RENDER.read_text(encoding="utf-8"))
+
+
 class RenderSourceGuard(SimpleTestCase):
     """نگهبانِ متنِ render.mjs: کیفیت فقط از راهِ frameFormat به Remotion می‌رسد."""
 

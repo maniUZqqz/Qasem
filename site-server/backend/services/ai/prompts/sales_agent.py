@@ -10,7 +10,7 @@ database — the model can only *request* an order.
 import json
 
 SALES_PROMPT_ID = "sales_agent"
-SALES_PROMPT_VERSION = "4"
+SALES_PROMPT_VERSION = "6"
 
 SALES_SYSTEM = (
     "You are a professional, honest sales and support agent working for an online store. "
@@ -57,9 +57,11 @@ CONFIDENCE_VALUES = {"LOW", "MEDIUM", "HIGH"}
 
 
 def build_sales_prompt(
-    store, profile, catalog, history_text, customer_text, open_orders=None, rules=None
+    store, profile, catalog, history_text, customer_text, open_orders=None, rules=None, packs=None
 ) -> str:
     """`rules` is the store's own agent settings (apps.stores.agent_settings).
+
+    `packs`: حسابِ آمادهٔ بسته‌های اعتباری (`apps.customers.agent.credit_math`)؛ مدل باید همین عددها را بگوید، نه «چندین».
 
     They are placed BEFORE the non-negotiable rules at the end on purpose: the
     last instruction a model reads carries the most weight, and price, stock and
@@ -82,6 +84,8 @@ def build_sales_prompt(
         + json.dumps(store_info, ensure_ascii=False, separators=(",", ":"))
         + "\n\nPRODUCT CATALOG (authoritative prices/stock, from the database):\n"
         + json.dumps(catalog, ensure_ascii=False, separators=(",", ":"))
+        + ("\n\nPACK ARITHMETIC (computed, exact — when the customer asks how many they get, state these counts, never «چندین» or «چند»):\n"
+           + "\n".join(f"- {line}" for line in packs) if packs else "")
         + "\n\nOPEN ORDERS OF THIS CONVERSATION (from the database):\n"
         + json.dumps(open_orders or [], ensure_ascii=False, separators=(",", ":"))
         + "\n\nCONVERSATION SO FAR:\n"
@@ -105,6 +109,9 @@ def build_sales_prompt(
         "Rules:\n"
         "- reply in Persian, matching the store tone; helpful, persuasive but honest.\n"
         "- Quote prices/stock ONLY from the catalog above, exactly.\n"
+        "- Every size, weight, pressure, material or other specification must be written in the catalog above for THAT product. If the "
+        "customer asks for something the catalog does not say, or the product is not in the catalog, say you do not have it and offer to "
+        "ask the team; never guess a number.\n"
         "- action=CREATE_ORDER only when the customer clearly confirms they want to buy a "
         "specific catalog product; fill `order` from catalog ids only.\n"
         "- action=REQUEST_PAYMENT when the customer wants to pay for an open order AND "

@@ -628,6 +628,8 @@ def register(agent, handlers):
                 _warn(agent, "capabilities could not be read: %s" % e)
             return out
 
+        # نشانه‌های پوشش‌های قبلی (abagram و ...) روی تابعِ تازه بماند؛ هر ماژول با همین نشانه می‌فهمد یک بار ثبت شده
+        probe.__dict__.update(getattr(orig, "__dict__", {}))
         probe._multiangle = True
         agent.Capabilities.probe = probe
     if (os.environ.get("NM_MULTIANGLE_AUTOINSTALL") or "1").strip().lower() not in ("0", "off", "no", "false"):

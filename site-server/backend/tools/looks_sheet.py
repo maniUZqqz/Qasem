@@ -30,10 +30,12 @@ SHOTS = [("title", "9:16", TITLE, 84), ("title", "1:1", TITLE, 84), ("title", "1
 
 
 def style_ids() -> list[str]:
+    """شناسهٔ همهٔ سبک‌های کاتالوگ."""
     return re.findall(r'^\s+S\("([a-z0-9-]+)"', CATALOG_LOOKS.read_text(encoding="utf-8"), re.M)
 
 
 def jobs_for(ids: list[str], scale: float) -> list[dict]:
+    """کارهای ساختِ عکسِ نمونه برای هر سبک."""
     out = []
     for sid in ids:
         for kind, aspect, scene, frame in SHOTS:
@@ -43,6 +45,7 @@ def jobs_for(ids: list[str], scale: float) -> list[dict]:
 
 
 def montage(ids: list[str], stills: Path, out: Path, per_sheet: int = 6, row_h: int = 330) -> list[Path]:
+    """عکس‌های نمونه را در برگه‌های مرورِ کنارِ هم می‌چیند."""
     from PIL import Image, ImageDraw, ImageFont
 
     try:
@@ -84,6 +87,7 @@ def montage(ids: list[str], stills: Path, out: Path, per_sheet: int = 6, row_h: 
 
 
 def main() -> int:
+    """گزینه‌ها را می‌خواند، عکس‌ها را می‌سازد و برگه‌ها را می‌نویسد."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--bundle", required=True)
     ap.add_argument("--out", required=True)

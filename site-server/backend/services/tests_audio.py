@@ -116,6 +116,20 @@ class PronunciationTests(SimpleTestCase):
             lexicon.spell_numbers_in("1,250,000"), lexicon.spell_number(1_250_000),
         )
 
+    def test_persian_separator_is_understood(self):
+        """جداکنندهٔ فارسی («٬») هم قیمت را نمی‌شکند."""
+        self.assertEqual(lexicon.spell_numbers_in("۱٬۲۵۰٬۰۰۰"), lexicon.spell_number(1_250_000))
+
+    def test_phone_numbers_and_codes_are_not_quantities(self):
+        """شمارهٔ موبایل/ثابت، کدِ با صفرِ اول و تاریخ «مقدار» خوانده نمی‌شوند («نهصد و دوازده میلیون…» نمی‌شود)."""
+        for text in ("با ۰۹۱۲۳۴۵۶۷۸۹ تماس بگیرید", "تلفن ۰۲۱-۱۲۳۴۵۶۷۸"):
+            spoken = lexicon.spell_numbers_in(text)
+            self.assertIn("صفر", spoken)
+            self.assertNotIn("میلیون", spoken)
+            self.assertNotRegex(spoken, r"[0-9۰-۹]")
+        self.assertEqual(lexicon.spell_numbers_in("کد ۰۴۵۰"), "کد صفر چهار پنج صفر")
+        self.assertIn("هزار و چهارصد و پنج", lexicon.spell_numbers_in("۱۴۰۵/۱۰/۰۵"))
+
     def test_a_short_number_is_left_alone(self):
         """A model number like 250 is already read correctly, and rewriting it
         only adds a chance of being wrong."""
@@ -546,3 +560,29 @@ class SummaryTests(SimpleTestCase):
         """آزمون: retries are counted for the shop to see."""
         summary = narration.summarize([self._scene(90, attempts=2), self._scene(90)])
         self.assertEqual(summary["retries"], 1)
+
+
+class NodeOutputChoiceTests(SimpleTestCase):
+    """از چند فایلِ برگشتیِ گره، خودِ گفتار برداشته می‌شود نه نمونهٔ لحن (پیش‌تر صدای لحن‌دار چند ثانیه نمونه بود)."""
+
+    def _pick(self, names, primary="", out=""):
+        """نامِ فایلی که `output_file` برمی‌دارد."""
+        import tempfile
+        from types import SimpleNamespace
+
+        from services.audio import node_audio
+
+        with tempfile.TemporaryDirectory() as folder:
+            for name in names:
+                (Path(folder) / name).write_bytes(b"RIFF")
+            job = SimpleNamespace(result={"meta": {"primary": primary}}, payload={"out": out}, outputs=lambda: [{"name": n} for n in names])
+            with patch("apps.compute.services.output_path", side_effect=lambda _job, name: Path(folder) / name):
+                found = node_audio.output_file(job)
+        return found.name if found else None
+
+    def test_the_speech_wins_over_the_tone_sample(self):
+        """آزمون: primary، بعد نامِ خواسته‌شده، بعد هر چیزی جز ref."""
+        self.assertEqual(self._pick(["ref-tone.wav", "speech.wav"], primary="speech.wav"), "speech.wav")
+        self.assertEqual(self._pick(["ref-tone.wav", "speech.wav"], out="speech.wav"), "speech.wav")
+        self.assertEqual(self._pick(["ref-tone.wav", "speech.wav"]), "speech.wav")
+        self.assertIsNone(self._pick(["log.txt"]))

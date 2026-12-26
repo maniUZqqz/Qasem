@@ -128,7 +128,7 @@ class ImageSource:
         im = self.open(ref, 96) if size else None
         if size is None or im is None:
             return None
-        return {"w": size[0], "h": size[1], **content_metrics(im)}
+        return {"w": size[0], "h": size[1], "alpha": _has_alpha(im), **content_metrics(im)}
 
     def fingerprint(self, ref: str) -> str:
         """اثرانگشتِ ریزِ تصویر (برای تشخیصِ عکس‌های هم‌محتوا)."""
@@ -153,16 +153,22 @@ def content_metrics(im: Image.Image) -> dict:
     edge = [px[x] for x in range(w)] + [px[(h - 1) * w + x] for x in range(w)] + [px[y * w] for y in range(h)] + [px[y * w + w - 1] for y in range(h)]
     edge_rgb = sorted(p[:3] for p in edge if p[3] > 20)
     bg = edge_rgb[len(edge_rgb) // 2] if edge_rgb else (255, 255, 255)
-    xs, ys = [], []
+    xs, ys, solid = [], [], None
     for i, p in enumerate(px):
         if p[3] <= 20:
             continue
         if max(abs(p[0] - bg[0]), abs(p[1] - bg[1]), abs(p[2] - bg[2])) >= 30:
             xs.append(i % w)
             ys.append(i // w)
+    if sum(1 for p in edge if p[3] <= 20) * 2 > len(edge):           # زمینهٔ شفاف: هر پیکسلِ دیده‌شونده خودِ کالاست (نقشهٔ خطیِ سیاه با میانهٔ «سیاهِ» لبه تهی حساب می‌شد و در کادر بریده می‌شد)
+        xs = [i % w for i, p in enumerate(px) if p[3] > 20]
+        ys = [i // w for i, p in enumerate(px) if p[3] > 20]
+        solid = sum(1 for p in px if p[3] > 140)                     # خطِ نازکِ نقشه در نسخهٔ ریز نیم‌شفاف است ⇒ «چگال» به حساب نمی‌آید
+    near = sum(1 for p in edge if p[3] <= 20 or max(abs(p[0] - bg[0]), abs(p[1] - bg[1]), abs(p[2] - bg[2])) < 30)
+    plain = round(near / (len(edge) or 1), 3)                     # سهمِ لبه که رنگِ پس‌زمینه را دارد: عکسِ کالا ≈ ۱، صحنه و پوستر کم
     if not xs:
-        return {"fill_w": 0.0, "fill_h": 0.0, "density": 0.0}
-    return {"fill_w": round((max(xs) - min(xs) + 1) / w, 3), "fill_h": round((max(ys) - min(ys) + 1) / h, 3), "density": round(len(xs) / (w * h), 3)}
+        return {"fill_w": 0.0, "fill_h": 0.0, "density": 0.0, "plain": plain}
+    return {"fill_w": round((max(xs) - min(xs) + 1) / w, 3), "fill_h": round((max(ys) - min(ys) + 1) / h, 3), "density": round((len(xs) if solid is None else solid) / (w * h), 3), "plain": plain}
 
 
 def _has_alpha(im: Image.Image) -> bool:
@@ -198,6 +204,20 @@ def fit_rect(iw: int, ih: int, bw: float, bh: float, fit: str, focus) -> tuple[t
     ch = iw / box_ratio
     y0 = max(0.0, min(ih - ch, fy * ih - ch / 2))
     return (0, y0, iw, y0 + ch), (0, 0, bw, bh)
+
+
+def crop_cuts(q: dict | None, bw: float, bh: float) -> bool:
+    """آیا پر کردنِ کادرِ bw×bh (حالتِ «cover») خودِ کالا را می‌بُرد؟ ورودی: خروجیِ ImageSource.quality؛ خروجی: True ⇐ عکس را کامل (contain) بگذار.
+
+    عکسِ کالا (پس‌زمینهٔ یک‌دست یا شفاف): همین که کادرِ دربرگیرندهٔ کالا از بخشِ ماندگار بیرون بزند بریده شده است.
+    صحنه و پوستر و کمیک (تا لبه پر): تا ۲۲٪ بُرش عیبی ندارد؛ بیشتر از آن نوشته یا سرِ آدم را می‌برد."""
+    if not q or bw <= 0 or bh <= 0:
+        return False
+    x0, y0, x1, y1 = fit_rect(q["w"], q["h"], bw, bh, "cover", None)[0]
+    keep_w, keep_h = (x1 - x0) / (q["w"] or 1), (y1 - y0) / (q["h"] or 1)
+    if q.get("alpha") or q.get("plain", 0) >= 0.6:
+        return q["fill_w"] > keep_w + 0.02 or q["fill_h"] > keep_h + 0.02
+    return min(keep_w, keep_h) < 0.78
 
 
 def jpeg_bytes(im: Image.Image, quality: int = 88, dpi: int | None = None) -> bytes:

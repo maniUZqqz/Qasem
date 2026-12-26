@@ -17,6 +17,12 @@ rm -rf src out && cp -r $ROOT/processing/tools/PersianAiKit src
 for K in Photo Video Voice; do
   dotnet publish src/$K/src/PersianAiKit.$K.Server/PersianAiKit.$K.Server.csproj -c Release -r win-x64 --self-contained true -o out/PersianAiKit/$K/app
 done
+# Vosk's package copies the native files of the BUILD machine (libvosk.so here); the Windows ones are added by hand, and also
+# offered alone (kit-vosk-win-x64.zip) for nodes that got an older package.
+VOSK_NATIVE=$(ls -d "${NUGET_PACKAGES:-$HOME/.nuget/packages}"/vosk/*/build/lib/win-x64 | sort -V | tail -1)
+cp "$VOSK_NATIVE"/*.dll out/PersianAiKit/Voice/app/ && rm -f out/PersianAiKit/Voice/app/libvosk.so
+rm -rf voskpack && mkdir -p voskpack/PersianAiKit/Voice/app && cp "$VOSK_NATIVE"/*.dll voskpack/PersianAiKit/Voice/app/
+(cd voskpack && rm -f "$OUT/kit-vosk-win-x64.zip" && zip -qr9 "$OUT/kit-vosk-win-x64.zip" PersianAiKit)
 get https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip ff.zip
 rm -rf ff && unzip -oq ff.zip -d ff && mkdir -p out/PersianAiKit/Video/tools/ffmpeg/bin && cp ff/*/bin/ffmpeg.exe ff/*/bin/ffprobe.exe out/PersianAiKit/Video/tools/ffmpeg/bin/
 (cd out && rm -f "$OUT/kit-apps-windows.zip" && zip -qr9 "$OUT/kit-apps-windows.zip" PersianAiKit)

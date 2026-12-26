@@ -74,6 +74,7 @@ OUT = None            # Path, set in main()
 
 # ===================================================================== reporting
 def record(status, name, detail=""):
+    """نتیجهٔ یک بررسی را نگه می‌دارد و چاپ می‌کند."""
     RESULTS.append((status, name, detail))
     print("[%-4s] %-38s %s" % (status, name, detail), flush=True)
 
@@ -89,6 +90,7 @@ def fail(name, what, hint, exc=None):
 
 
 def http(method, url, payload=None, timeout=30):
+    """یک درخواستِ JSON می‌زند و پاسخ را برمی‌گرداند."""
     data = json.dumps(payload).encode() if payload is not None else None
     req = urllib.request.Request(url, data=data, method=method,
                                  headers={"Content-Type": "application/json"})
@@ -98,6 +100,7 @@ def http(method, url, payload=None, timeout=30):
 
 
 def listening(url, timeout=3):
+    """آیا سرویس روی این نشانی جواب می‌دهد (حتی با صفحهٔ خطا)؟"""
     try:
         urllib.request.urlopen(url, timeout=timeout).read()
         return True
@@ -116,6 +119,7 @@ def near_limit(took, configured, what, env_name):
 
 # ===================================================================== GPU
 def vram():
+    """حافظهٔ مصرف‌شده و کلِ کارتِ گرافیک، یا None اگر کارتی دیده نشود."""
     exe = shutil.which("nvidia-smi")
     if not exe:
         return None
@@ -129,15 +133,18 @@ def vram():
 
 
 def vram_note():
+    """حافظهٔ کارت به شکلِ یک جملهٔ کوتاه برای گزارش."""
     v = vram()
     return "VRAM %d/%d MB" % v if v else "VRAM n/a"
 
 
 def ollama_base():
+    """نشانیِ Ollama از تنظیمات."""
     return AI["OLLAMA_BASE_URL"].rstrip("/")
 
 
 def comfy_base():
+    """نشانیِ ComfyUI از تنظیمات."""
     return AI["COMFYUI_BASE_URL"].rstrip("/")
 
 
@@ -164,6 +171,7 @@ def unload_ollama(wait=180):
 
 
 def free_comfyui():
+    """از ComfyUI می‌خواهد مدل‌ها را از حافظهٔ کارت بیرون بگذارد؛ شکستش مهم نیست."""
     try:
         http("POST", comfy_base() + "/free", {"unload_models": True, "free_memory": True}, timeout=60)
     except Exception:  # noqa: BLE001
@@ -187,6 +195,7 @@ def settle(label, target_mb=2500, wait=120):
 
 
 def check_gpu():
+    """کارتِ گرافیک و درایورش را بررسی می‌کند."""
     exe = shutil.which("nvidia-smi")
     if not exe:
         return record("WARN", "GPU (nvidia-smi)", "nvidia-smi not found — no NVIDIA GPU visible to this shell")
@@ -200,6 +209,7 @@ def check_gpu():
 
 # ===================================================================== starting what is not running
 def _spawn(label, cmd, cwd, env=None):
+    """یک سرویس را با لاگِ خودش اجرا می‌کند و برای خاموش کردنِ پایانی نگه می‌دارد."""
     log = open(OUT / ("svc-%s.log" % label), "w", encoding="utf-8", errors="replace")
     flags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
     p = subprocess.Popen(cmd, cwd=str(cwd), env=env, stdin=subprocess.DEVNULL,
@@ -209,6 +219,7 @@ def _spawn(label, cmd, cwd, env=None):
 
 
 def ensure_ollama(no_start):
+    """اگر Ollama روشن نیست، روشنش می‌کند (مگر `no_start`)."""
     base = ollama_base()
     if listening(base + "/api/tags"):
         return record("PASS", "Ollama running", "%s (already up — its settings are whatever it was started with)" % base)
@@ -238,6 +249,7 @@ COMFY_CANDIDATES = ["ComfyUI_windows_portable", "ComfyUI", os.path.join("Ai", "C
 
 
 def find_comfyui(explicit):
+    """پوشهٔ ComfyUI را در جاهای معمول پیدا می‌کند."""
     places = []
     for value in (explicit, os.getenv("COMFYUI_DIR")):
         if value:
@@ -256,6 +268,7 @@ def find_comfyui(explicit):
 
 
 def ensure_comfyui(no_start, explicit_dir, boot_wait):
+    """اگر ComfyUI روشن نیست، روشنش می‌کند و تا آماده شدنش صبر می‌کند."""
     base = comfy_base()
     if listening(base + "/system_stats"):
         return record("PASS", "ComfyUI running", "%s (already up)" % base)
@@ -285,6 +298,7 @@ def ensure_comfyui(no_start, explicit_dir, boot_wait):
 
 
 def stop_started():
+    """فقط سرویس‌هایی را که همین آزمون روشن کرده خاموش می‌کند."""
     for label, p in STARTED:
         try:
             subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True, timeout=30)
@@ -295,11 +309,13 @@ def stop_started():
 
 # ===================================================================== text models
 def installed_models():
+    """نامِ مدل‌های نصب‌شده در Ollama."""
     tags = http("GET", ollama_base() + "/api/tags", timeout=20)
     return {m["name"] for m in tags.get("models", [])}
 
 
 def has_model(name, installed):
+    """آیا این مدل (با یا بدونِ ‎:latest‎) نصب است؟"""
     return name in installed or (":" not in name and name + ":latest" in installed)
 
 
@@ -315,6 +331,7 @@ def test_image_b64():
 
 
 def run_text_model(role, model, timeout, with_image=False):
+    """یک پاسخِ واقعی از مدلِ متن می‌گیرد و زمان و حافظه‌اش را ثبت می‌کند."""
     name = "real generation: %s" % role
     payload = {"model": model, "stream": False, "keep_alive": "30s",
                "prompt": "Reply with exactly one word: OK", "options": {"num_predict": 96}}
@@ -347,6 +364,7 @@ def run_text_model(role, model, timeout, with_image=False):
 
 
 def check_text_models(fast, timeout):
+    """همهٔ نقش‌های متن را با مدلِ خودشان می‌آزماید."""
     try:
         installed = installed_models()
     except Exception as e:  # noqa: BLE001
@@ -394,6 +412,7 @@ def check_text_models(fast, timeout):
 
 # ===================================================================== image + video, through the project's own workflows
 def comfy_hint(exc):
+    """از متنِ خطای ComfyUI یک راهنمای فارسی می‌سازد."""
     text = str(exc)
     if "out of memory" in text.lower() or "OOM" in text:
         return ("حافظه‌ی کارت کم آمد. run_nvidia_gpu.bat را با --lowvram اجرا کنید، و مطمئن شوید Ollama مدلی در "
@@ -407,6 +426,7 @@ def comfy_hint(exc):
 
 
 def check_image_and_video(fast, t_image, t_video, full_video):
+    """یک تصویر و یک ویدیوی واقعی می‌سازد و خروجی را می‌سنجد."""
     if fast:
         record("SKIP", "real FLUX image", "--fast")
         return record("SKIP", "real Wan 2.2 clip", "--fast")
@@ -495,6 +515,7 @@ def check_models_command():
 
 
 def check_ffmpeg():
+    """همان ffmpeg ی را که خودِ برنامه به کار می‌برد می‌آزماید."""
     # The project's own answer to "where is ffmpeg" — the same one every video,
     # voice and subtitle job gets — not a second opinion worked out here.
     from services.video.ffmpeg import FFMPEG as ffmpeg, FFPROBE as ffprobe
@@ -524,6 +545,7 @@ def check_ffmpeg():
 
 
 def check_voice(fast):
+    """یک گفتارِ فارسیِ کوتاه می‌سازد."""
     try:
         import edge_tts  # noqa: F401
     except Exception as e:  # noqa: BLE001
@@ -537,6 +559,7 @@ def check_voice(fast):
     out.parent.mkdir(exist_ok=True)
 
     async def speak():
+        """متنِ نمونه را با صدای فارسی در فایل می‌نویسد."""
         import edge_tts
 
         await edge_tts.Communicate("این یک آزمایش صدا است.", "fa-IR-DilaraNeural").save(str(out))
@@ -552,6 +575,7 @@ def check_voice(fast):
 
 
 def check_libs():
+    """کتابخانه‌های لازم (زیرنویس، تصویر و …) را بررسی می‌کند."""
     for mod, label, hint in (("faster_whisper", "faster-whisper (subtitles)", "pip install faster-whisper"),
                              ("cv2", "opencv (face-aware zoom)", "pip install opencv-python-headless"),
                              ("PIL", "Pillow", "pip install Pillow")):
@@ -563,6 +587,7 @@ def check_libs():
 
 
 def check_redis():
+    """اتصال به Redis ِ صف را بررسی می‌کند."""
     url = getattr(settings, "CELERY_BROKER_URL", "") or ""
     if not url.startswith("redis"):
         return record("SKIP", "Redis", "broker is %r" % url[:40])
@@ -577,6 +602,7 @@ def check_redis():
 
 
 def write_errors():
+    """جزئیاتِ خطاها را در یک فایل می‌نویسد؛ اگر خطایی نباشد فایلِ قبلی را برمی‌دارد."""
     path = OUT / "ERRORS-real-stack.txt"
     if not ERRORS:
         if path.exists():
@@ -599,6 +625,7 @@ def write_errors():
 
 
 def main():
+    """گزینه‌ها را می‌خواند، همهٔ بررسی‌ها را به‌ترتیب اجرا و نتیجه را خلاصه می‌کند."""
     global OUT
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--fast", action="store_true", help="no generation at all — only 'is it installed and reachable'")

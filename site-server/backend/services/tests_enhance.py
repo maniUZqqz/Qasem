@@ -321,7 +321,7 @@ class ScriptValidatorTests(SimpleTestCase):
 
     def test_the_prompt_forbids_invented_people(self):
         """آزمون: the prompt forbids invented people."""
-        self.assertEqual(script_prompts.VIDEO_SCRIPT_PROMPT_VERSION, "8")
+        self.assertEqual(script_prompts.VIDEO_SCRIPT_PROMPT_VERSION, "9")
 
 
 class StripReasoningTests(SimpleTestCase):

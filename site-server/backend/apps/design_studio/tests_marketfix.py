@@ -1,7 +1,9 @@
 """دورِ «آمادگیِ بازار» (۱۲/۰۵) در استودیوی طراحی: پشتِ جلدِ لمس‌شدنی با QR و برچسبِ فارسی، جدولِ سایز و کد برای هر خانواده، رقمِ لاتین برای نشانی/کد،
 آمارِ واقعیِ ارائه و مقایسهٔ بی‌ویژگیِ داخلی، قالبِ صفحهٔ فرودِ فروشگاهی. هیچ دادهٔ واقعی‌ای این‌جا نیست."""
+import json
+
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 
 from apps.products.models import Category, Product, ProductAttribute
 from apps.stores.models import Store, StoreProfile
@@ -197,3 +199,115 @@ class PlaceholderAndPriceTests(TestCase):
         self.assertEqual(ctx.price({"price": None, "attrs": [["هزینه", "50 توکن"]]}), "۵۰ توکن")
         self.assertEqual(ctx.price({"price": None, "attrs": [["معادلِ تومانی", "x"]]}), "—")
         self.assertEqual(ctx.price({"price": None, "price_note": "استعلام قیمت"}), "استعلام قیمت")
+
+
+class ServiceLandingTests(TestCase):
+    """کسب‌وکارِ خدماتی با «دانشِ برند» ⇒ صفحهٔ فرودِ پرشده، بی‌متنِ جای‌نگهدار و بی‌قیمتِ نمونه (آزمونِ واقعیِ ۱۲/۲۶ روی چغر)."""
+
+    RULES = ("۱) کارِ ما چیست؟\n- برنامه‌سازِ دستی: مربی خودش جلسه‌ها را می‌چیند؛ ویرایش رایگان است.\n- خروجیِ چاپی: فایلِ PDF با نشانِ خودتان.\n"
+             "- نشانی‌ها: سایت example.test\n\n۲) چهار قدم تا شروع\n۱. ثبت‌نام: ساختِ حساب در یک دقیقه.\n۲. واردکردنِ اطلاعات: تجهیزات و غذاها.\n۳. تولیدِ برنامه: پیش‌نویس آماده می‌شود.\n\n"
+             "۳) پرسش‌های پرتکرار\n- این چیست؟ دستیارِ مربی است.\n- برای چه کسی است؟ مربی‌های باشگاه.\n")
+
+    def test_landing_is_filled_from_the_shop_knowledge(self):
+        """گام‌ها، پرسش‌ها و ویژگی‌های خودِ فروشگاه در صفحه است؛ «تیترِ اصلی را این‌جا بنویس» و بلوکِ قیمت نیست."""
+        from unittest import mock
+
+        info = mock.Mock(store=object(), persona={"about": "دستیارِ مربی‌ها", "business": "نرم‌افزار"}, contacts=[{"kind": "website", "label": "سایت", "value": "example.test", "href": "https://example.test/"}])
+        info.name = "نمونه"
+        know = {"steps": [{"title": "ثبت‌نام", "text": "ساختِ حساب"}, {"title": "شروع", "text": "برنامه بسازید"}],
+                "faq": [{"q": "این چیست؟", "a": "دستیارِ مربی"}, {"q": "برای کیست؟", "a": "مربی‌ها"}], "objections": []}
+        points = [{"title": "برنامه‌سازِ دستی", "text": "خودِ مربی می‌چیند"}, {"title": "خروجیِ چاپی", "text": "فایلِ PDF"}]
+        with mock.patch("apps.mktplan.knowledge.facts_from_store", return_value=know), mock.patch("apps.mktplan.knowledge.points_from_store", return_value=points), \
+                mock.patch.object(ui_doc, "_lines_for", return_value=[]), mock.patch.object(ui_doc, "_tagline", return_value="برنامه در یک دقیقه"):
+            blocks = ui_doc.starter_blocks("landing", info)
+        text = json.dumps(blocks, ensure_ascii=False)
+        for want in ("برنامه در یک دقیقه", "ثبت‌نام", "این چیست؟", "برنامه‌سازِ دستی", "https://example.test/"):
+            self.assertIn(want, text)
+        self.assertNotIn("این‌جا بنویس", text)
+        self.assertNotIn("c_price_three_tier", text)
+
+    def test_points_come_only_from_the_shop_text(self):
+        """«- عنوان: توضیح» خوانده می‌شود؛ خطِ نشانی ویژگی نیست؛ بی‌پروفایل ⇒ خالی."""
+        from types import SimpleNamespace
+
+        from apps.mktplan import knowledge
+
+        shop = SimpleNamespace(profile=SimpleNamespace(business_rules=self.RULES))
+        self.assertEqual([p["title"] for p in knowledge.points_from_store(shop)], ["برنامه‌سازِ دستی", "خروجیِ چاپی"])
+        self.assertEqual(knowledge.points_from_store(SimpleNamespace()), [])
+
+    def test_texts_are_never_cut_inside_a_word(self):
+        """جملهٔ کامل، وگرنه واژهٔ کامل؛ کوتاه‌تر از حد دست نمی‌خورد."""
+        self.assertEqual(ui_doc._fit("نرم‌افزار و خدمات برای مربیان ورزشی", 30), "نرم‌افزار و خدمات برای مربیان")
+        self.assertEqual(ui_doc._fit("جملهٔ اول کامل است. جملهٔ دوم جا نمی‌شود", 30), "جملهٔ اول کامل است.")
+        self.assertEqual(ui_doc._fit("کوتاه", 30), "کوتاه")
+        self.assertEqual(ui_doc._fit(None, 30), "")
+
+
+class CataloguePriceLineTests(SimpleTestCase):
+    """خطِ «سفارش» در کاتالوگ با قیمت‌های چاپ‌شده می‌خواند (کاتالوگِ چغر قیمت داشت و می‌نوشت «قیمت با استعلام»)."""
+
+    def _lead(self, prices):
+        """خطِ آخرِ «دربارهٔ ما» برای کالاهایی با این قیمت‌ها (None = بی‌قیمت)."""
+        from types import SimpleNamespace
+
+        from apps.design_studio.catalog_doc import about_extras
+
+        info = SimpleNamespace(persona={}, contacts=[{"kind": "phone", "label": "تلفن", "value": "۰۲۱"}])
+        return about_extras(info, [{"name": f"کالا {i}", "price": p} for i, p in enumerate(prices)], [])[-1]
+
+    def test_line_follows_the_prices(self):
+        """آزمون: همه قیمت‌دار، بعضی، هیچ‌کدام."""
+        self.assertIn("سفارش و پرسش", self._lead([600_000, 300_000]))
+        self.assertIn("بقیهٔ کالاها با استعلام", self._lead([600_000, None]))
+        self.assertIn("قیمت و موجودی با استعلام", self._lead([None, None]))
+
+
+class WholePictureTests(SimpleTestCase):
+    """۴٫۴۷: کالا و نوشتهٔ عکس در کاتالوگ و ارائه بریده نمی‌شود، و یک کالا کارتِ کوچک در صفحهٔ خالی نمی‌گیرد."""
+
+    TALL = {"w": 600, "h": 900, "alpha": True, "fill_w": 0.8, "fill_h": 1.0, "density": 0.4, "plain": 0.9}
+    TUBE = {"w": 900, "h": 900, "alpha": False, "fill_w": 0.9, "fill_h": 0.2, "density": 0.1, "plain": 1.0}
+    COMIC = {"w": 1600, "h": 900, "alpha": False, "fill_w": 1.0, "fill_h": 1.0, "density": 0.8, "plain": 0.3}
+
+    def src(self, q):
+        """منبعِ عکسِ ساختگی که برای هر عکس همین کیفیت را می‌دهد."""
+        return type("Src", (), {"quality": staticmethod(lambda ref: q)})()
+
+    def test_the_crop_rule(self):
+        """کالای بلند ⇒ کامل؛ لولهٔ باریکِ وسطِ عکس ⇒ پر کردنِ کادر عیبی ندارد؛ پوستر فقط با بُرشِ کم؛ بی اطلاعات ⇒ مثلِ قبل."""
+        from . import images
+        self.assertTrue(images.crop_cuts(self.TALL, 200, 100))
+        self.assertFalse(images.crop_cuts(self.TUBE, 200, 100))
+        self.assertTrue(images.crop_cuts(self.COMIC, 100, 100))
+        self.assertFalse(images.crop_cuts(self.COMIC, 200, 100))
+        self.assertFalse(images.crop_cuts(None, 200, 100))
+
+    def ctx(self, q, n=1):
+        """زمینهٔ کاتالوگ با n کالا."""
+        from . import brand, catalog_pages as cp
+        kit = brand.kit(None, {})
+        items = {i: {"id": i, "name": "کالا", "images": ["x"], "price": 1000} for i in range(1, n + 1)}
+        return cp, cp.Ctx({}, kit, items, "آزمون", [], src=self.src(q))
+
+    def test_cover_and_grid(self):
+        """جلد: کالای شفاف روی کارتِ سفید و کامل، پوستر قابی به نسبتِ خودش؛ شبکه: یک کالا کارتِ پهن و عکسِ کامل."""
+        cp, c = self.ctx(self.TALL)
+        els = {e["id"]: e for e in cp.cover({"image": "x", "title": "ک"}, c)["elements"]}
+        self.assertEqual(els["hero"]["fit"], "contain")
+        self.assertIn("hero-card", els)
+        grid = {e["id"]: e for e in cp.grid({"products": [1]}, c)["elements"]}
+        self.assertEqual(grid["p1-img"]["fit"], "contain")
+        self.assertAlmostEqual(grid["p1-card"]["w"], c.cw)
+        cp, c = self.ctx(self.COMIC)
+        hero = next(e for e in cp.cover({"image": "x", "title": "ک"}, c)["elements"] if e["id"] == "hero")
+        self.assertAlmostEqual(hero["w"] / hero["h"], 1600 / 900, places=2)
+
+    def test_deck_picture(self):
+        """اسلاید: کالای شفاف کارتِ سفید می‌گیرد؛ پوسترِ پهن در کادرِ ایستاده قابِ خودش را؛ بی منبع ⇒ رفتارِ پیشین."""
+        from . import deck_slides as ds
+        kw = {"radius": 4, "shadow": None}
+        get = lambda q: ds._picture(type("C", (), {"src": self.src(q) if q else None})(), "a", 0, 0, 100, 160, "x", **kw)  # noqa: E731
+        self.assertEqual([e["type"] for e in get(self.TALL)], ["rect", "image"])
+        self.assertAlmostEqual(get(self.COMIC)[0]["h"], 100 * 900 / 1600)
+        self.assertEqual((get(None)[0]["h"], get(None)[0]["fit"]), (160, "cover"))

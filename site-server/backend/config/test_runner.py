@@ -78,6 +78,44 @@ def sweep_stale(base: str | Path | None = None) -> int:
     return removed
 
 
+# آزمون‌های خودکارِ سمتِ سایت که به گره، تنظیمات و دیتابیس کاری ندارند و هر بار یک حکم می‌دهند (فقط پردازنده می‌خواهند؛ با هم ۳۰ تا ۶۰ ثانیه)
+SITE_ENGINES = ("img2code_engine", "brandchar_engine", "mascot_render", "design_offline", "site_styles_render")
+
+
+def share_site_engines() -> None:
+    """هر موتورِ SITE_ENGINES در کلِ این اجرا فقط یک بار واقعاً اجرا می‌شود و حکمِ «قبول»اش به آزمون‌های بعدی داده می‌شود.
+
+    مشکل (۱۴۰۵/۱۰/۰۵): ده‌ها آزمونِ صف و گره «آزمونِ خودکارِ کامل» را راه می‌اندازند و هر کدام این موتورها را از نو اجرا می‌کرد؛
+    فقط همان بیش از نیم ساعت از زمانِ آزمون‌های compute بود. حکمِ «رد» نگه داشته نمی‌شود، و صدا زدنِ مستقیمِ `test.virtual(ctx)`
+    (آزمون‌های خودِ موتورها) یا جایگزینِ ساختگی (mock) همیشه همان را اجرا می‌کند.
+    """
+    import copy
+    import dataclasses
+
+    from apps.compute.selftests import runner
+
+    real, memo = runner._step_virtual, {}
+
+    def shared(t, r, ctx):
+        """همان `_step_virtual` با حافظهٔ حکم برای موتورهای سمتِ سایت."""
+        if t.key not in SITE_ENGINES:
+            return real(t, r, ctx)
+        key = (t.key, id(t.virtual))
+
+        def once(c):
+            """حکمِ نگه‌داشته‌شده، یا یک بار اجرای واقعی."""
+            if key in memo:
+                return copy.deepcopy(memo[key])
+            v = t.virtual(c)
+            if v.ok:
+                memo[key] = copy.deepcopy(v)
+            return v
+
+        return real(dataclasses.replace(t, virtual=once), r, ctx)
+
+    runner._step_virtual = shared
+
+
 class NMTestRunner(DiscoverRunner):
     """DiscoverRunner + پوشهٔ موقتِ اختصاصیِ هر اجرا که آخرش پاک می‌شود."""
 
@@ -130,6 +168,7 @@ class NMTestRunner(DiscoverRunner):
         """اجرای آزمون‌ها با پوشهٔ موقتِ ایزوله: اول `_enter_tmp`، بعد اجرای معمولِ DiscoverRunner، و
         در پایان (حتی با خطا) پاک‌سازیِ فایل‌های جانبیِ دیتابیسِ آزمون و `_leave_tmp`.
         """
+        share_site_engines()
         self._enter_tmp()  # پیش از کشفِ آزمون‌ها: کدِ سطحِ ماژول (mkdtemp در import) همین‌جا می‌افتد
         try:
             return super().run_tests(test_labels, **kwargs)

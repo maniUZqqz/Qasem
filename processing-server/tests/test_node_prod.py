@@ -141,6 +141,37 @@ class AceHomeTests(unittest.TestCase):
         self.assertEqual(cfg["music"]["start"], "D:\\my\\python.exe my_ace.py")
 
 
+class ComfyMovedTests(unittest.TestCase):
+    """پوشهٔ ComfyUI که مالک جابه‌جا کرده (۱۲/۲۶: E: ⇒ D:\\Ai): نشانیِ کهنه رها و جای تازه پیدا می‌شود."""
+
+    def test_gone_start_is_replaced_and_env_follows(self):
+        """فایلِ شروعِ ناموجود ⇒ جست‌وجوی دوباره و ذخیره؛ متغیرِ پوشهٔ کهنه هم به جای تازه می‌رود؛ فایلِ موجود دست نمی‌خورد."""
+        with tempfile.TemporaryDirectory() as d:
+            new = os.path.join(d, "Ai", "portable")
+            os.makedirs(os.path.join(new, "ComfyUI"))
+            bat = os.path.join(new, "run_nvidia_gpu.bat")
+            open(bat, "w").close()
+            old = '"%s"' % os.path.join(d, "old place", "run_nvidia_gpu.bat")
+            data = os.path.join(d, "data")
+            os.makedirs(data)
+            path = os.path.join(data, "services.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump({"comfyui": {"start": old}}, fh)
+            env = {"NM_COMFY_DIR": os.path.join(d, "old place", "ComfyUI")}
+            with mock.patch.object(agent, "DATA", data), mock.patch.object(agent, "find_comfy_start", lambda: '"%s"' % bat), mock.patch.dict(os.environ, env):
+                cfg = agent.load_services_cfg()
+                self.assertEqual(cfg["comfyui"]["start"], '"%s"' % bat)
+                self.assertEqual(os.environ["NM_COMFY_DIR"], os.path.join(new, "ComfyUI"))
+                with mock.patch.object(agent, "find_comfy_start", side_effect=AssertionError("must not search")):
+                    self.assertEqual(agent.load_services_cfg()["comfyui"]["start"], '"%s"' % bat)
+
+    def test_bare_command_and_not_found_are_kept(self):
+        """فرمانِ بی‌مسیر داوری نمی‌شود؛ پیدا نشد ⇒ همان نشانیِ قبلی می‌ماند (پاک نمی‌شود)."""
+        self.assertFalse(agent.comfy_start_gone("comfyui --listen"))
+        self.assertFalse(agent.comfy_start_gone(""))
+        self.assertEqual(agent.start_program('"C:\\a b\\run.bat" --x'), "C:\\a b\\run.bat")
+
+
 class EnvBlockTests(unittest.TestCase):
     """node_ready.EnvBlocks و کمک‌تابع‌ها."""
 
@@ -287,6 +318,28 @@ class ModelChoiceTests(unittest.TestCase):
         p, sub = ollama_jobs.choose_model({"model": "gemma3:12b"}, ["qwen3:8b"])
         self.assertEqual((p["model"], sub), ("gemma3:12b", ""))
 
+    SIZES = {"qwen3-vl:30b": 19.6e9, "qwq:32b": 19.9e9, "gemma3:12b": 8.1e9, "qwen3:8b": 5.2e9}
+
+    def test_a_model_too_heavy_for_the_computer_is_replaced(self):
+        """آزمون: مدلِ ۳۰ میلیاردی روی کارتِ ۱۲ گیگ + رمِ ۱۶ گیگ ⇒ اولین جایگزینی که کامل روی کارت جا می‌شود؛ ترتیبِ زنجیره حفظ می‌شود."""
+        body = {"model": "qwen3-vl:30b", "think": False, "model_alternatives": ["qwen3-vl:30b", "qwq:32b", "gemma3:12b", "qwen3:8b"]}
+        p, sub = ollama_jobs.choose_model(body, list(self.SIZES), self.SIZES, 12288, 16197)
+        self.assertEqual((p["model"], sub), ("gemma3:12b", "gemma3:12b"))
+        self.assertNotIn("think", p)
+
+    def test_a_big_model_stays_where_the_ram_can_hold_it(self):
+        """آزمون: همان مدل روی رمِ ۶۴ گیگ یا کارتِ ۲۴ گیگ ⇒ انتخابِ مالک می‌ماند؛ اندازه یا رمِ نامعلوم ⇒ مثلِ قبل."""
+        body = {"model": "qwen3-vl:30b", "model_alternatives": ["qwen3-vl:30b", "gemma3:12b"]}
+        for vram, ram, sizes in ((12288, 65400, self.SIZES), (24576, 16197, self.SIZES), (12288, None, self.SIZES), (12288, 16197, {})):
+            p, sub = ollama_jobs.choose_model(body, list(self.SIZES), sizes, vram, ram)
+            self.assertEqual((p["model"], sub), ("qwen3-vl:30b", ""), (vram, ram))
+
+    def test_too_heavy_without_a_fitting_alternative_runs_as_asked(self):
+        """آزمون: هیچ جایگزینِ نصب‌شده‌ای جا نمی‌شود ⇒ همان مدلِ خواسته‌شده (کار رد نمی‌شود)."""
+        body = {"model": "qwen3-coder:30b", "model_alternatives": ["qwen3-coder:30b", "qwen3:14b"]}
+        p, sub = ollama_jobs.choose_model(body, ["qwen3-coder:30b"], {"qwen3-coder:30b": 18.6e9}, 12288, 16197)
+        self.assertEqual((p["model"], sub), ("qwen3-coder:30b", ""))
+
 
 class OllamaGuardTests(unittest.TestCase):
     """Ollama ِ بیرونی: تشخیص، نوشتنِ فقط کلیدهای جاافتاده، بی بستنِ برنامهٔ مالک."""
@@ -367,6 +420,84 @@ class CapsTests(unittest.TestCase):
         self.assertGreater(tuple(int(x) for x in agent.VERSION.split(".")), (2, 42))
         self.assertIn("node_ready.py", agent.CODE_FILES)
         self.assertIn("ollama_guard.py", agent.CODE_FILES)
+
+
+class ServiceNotOfferedTests(unittest.TestCase):
+    """۲٫۵۳: پنل نباید سرویسی را «آماده» نشان بدهد که برنامه‌اش نیست یا پشتِ هم روشن نمی‌شود."""
+
+    def manager(self, start):
+        """یک ServiceManager بی تنظیمِ واقعی، با همین فرمانِ شروع برای ComfyUI."""
+        m = agent.ServiceManager.__new__(agent.ServiceManager)
+        m.cfg, m.procs, m.start_fails = {"comfyui": {"start": start, "url": "comfyui"}}, {}, {}
+        return m
+
+    def test_a_program_that_is_gone_is_not_startable(self):
+        """مسیرِ کاملی که فایلش نیست ⇒ startable = False؛ فایلِ موجود ⇒ True."""
+        with tempfile.TemporaryDirectory() as d:
+            bat = os.path.join(d, "run_nvidia_gpu.bat")
+            self.assertFalse(self.manager('"%s"' % bat).startable("comfyui"))
+            with open(bat, "w") as fh:
+                fh.write("rem")
+            self.assertTrue(self.manager('"%s"' % bat).startable("comfyui"))
+
+    def test_two_failed_starts_close_it_for_ten_minutes(self):
+        """یک شکست هنوز فرصت دارد؛ دو شکستِ پشتِ هم ⇒ ده دقیقه بسته، بعد دوباره باز."""
+        m = self.manager("comfyui")
+        m._start_failed("comfyui")
+        self.assertTrue(m.startable("comfyui"))
+        m._start_failed("comfyui")
+        self.assertFalse(m.startable("comfyui"))
+        m.start_fails["comfyui"][1] -= agent.START_RETRY_S + 1
+        self.assertTrue(m.startable("comfyui"))
+
+
+class MattingOnTheCardTests(unittest.TestCase):
+    """۲٫۵۳: BiRefNet روی کارتِ ۱۲ گیگی باید روی کارت بماند و اگر برگشت، دلیلش گفته شود."""
+
+    def test_the_heavy_model_opens_without_graph_fusion_and_a_fallback_says_why(self):
+        """onnxruntime ِ ساختگی: گزینهٔ DML فقط برای مدلِ سنگین، و پیامِ کمبودِ حافظه در note."""
+        import types
+
+        import photo_matting as pm
+        seen = []
+
+        class Opts:
+            """جای SessionOptions."""
+            def add_session_config_entry(self, k, v):
+                """گزینه‌ها را نگه می‌دارد."""
+                seen.append((k, v))
+
+        class Sess:
+            """جای InferenceSession: روی کارت کمبودِ حافظه می‌دهد، روی پردازنده جواب."""
+            def __init__(self, path, sess_options=None, providers=None):
+                """زنجیرهٔ provider را نگه می‌دارد."""
+                self.p = providers
+
+            def get_providers(self):
+                """نامِ providerها."""
+                return self.p
+
+            def run(self, names, feed):
+                """اجرای مدل."""
+                if self.p[0] != "CPUExecutionProvider":
+                    raise RuntimeError("8007000E Not enough memory resources are available")
+                return ["out"]
+
+        ort = types.SimpleNamespace(SessionOptions=Opts, InferenceSession=Sess, ExecutionMode=types.SimpleNamespace(ORT_SEQUENTIAL=0),
+                                    get_available_providers=lambda: ["DmlExecutionProvider", "CPUExecutionProvider"])
+        for key, want in (("isnet", []), ("birefnet-lite", [("ep.dml.disable_graph_fusion", "1")])):
+            del seen[:]
+            m = pm.Matter.__new__(pm.Matter)
+            m.ort, m.np, m.spec, m.threads, m.path, m.note = ort, None, pm.MODELS[key], 0, "x", ""
+            m.sess = m._open("x", "auto")
+            m.provider = m.sess.get_providers()[0]
+            self.assertEqual(seen, want)
+            self.assertEqual(m.provider, "DmlExecutionProvider")
+        m._feed = lambda rgb: {}
+        m._post = lambda out: types.SimpleNamespace(shape=(2, 2))
+        m.predict(types.SimpleNamespace(shape=(2, 2, 3)))
+        self.assertEqual(m.provider, "CPUExecutionProvider")
+        self.assertIn("memory", m.note)
 
 
 if __name__ == "__main__":

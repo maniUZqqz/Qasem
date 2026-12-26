@@ -9,11 +9,13 @@ import copy
 import json
 import re
 
-from . import colors, fonts, scene, typeset, ui_blocks as ub, ui_frames as uf
+from . import colors, fonts, images, products as prod, scene, typeset, ui_blocks as ub, ui_frames as uf
 
 KIND = "ui"
 MAX_FRAMES = 30
 MAX_NODES = 300
+#: بخش‌هایی که منوی سایتِ یک‌صفحه‌ای به آن‌ها می‌پرد: نامِ لنگر ⇒ نوشتهٔ منو
+ANCHOR_FA = {"products": "محصولات", "features": "امکانات", "steps": "چطور شروع کنم", "order": "چطور سفارش بدهم", "faq": "پرسش‌ها", "contact": "تماس"}
 LINK_KEYS = ("btn_link", "btn1_link", "link", "cta_link", "announce_link")
 
 
@@ -86,15 +88,16 @@ def _from_builder_blocks(blocks: list[dict]) -> list[dict]:
     return out
 
 
-def _lines_for(info) -> list[dict]:
-    """خط‌های اصلیِ کالای فروشگاه (نام + «n خانواده، m کدِ کالا» از دادهٔ ثبت‌شده)؛ خطا یا بی‌محصول ⇒ []."""
+def _lines_for(info, pictures: bool = False) -> list[dict]:
+    """خط‌های اصلیِ کالای فروشگاه (نام + «n خانواده، m کدِ کالا» از دادهٔ ثبت‌شده)؛ خطا یا بی‌محصول ⇒ []. ``pictures`` ⇒ عکسِ محصولِ شاخصِ هر خط هم می‌آید."""
     store = getattr(info, "store", None)
     if store is None:
         return []
     try:
         from apps.mktplan import lines
 
-        return [{"name": ln["name"], "stats": lines.stats_text(ln), "url": ln.get("site_url", "")} for ln in lines.top_lines(store, limit=8, light=True)]
+        return [{"name": ln["name"], "stats": lines.stats_text(ln), "url": ln.get("site_url", ""), "variants": ln.get("variants") or 0,
+                 "image": _line_picture(store, ln) if pictures and ln.get("image_id") else ""} for ln in lines.top_lines(store, limit=9, light=not pictures)]
     except Exception:  # noqa: BLE001 — فقط برای پرکردنِ قالب است
         return []
 
@@ -102,6 +105,84 @@ def _lines_for(info) -> list[dict]:
 def is_product_shop(info) -> bool:
     """فروشگاهِ کالا (دست‌کم ۳ خطِ محصولِ دارای محصول) است؟ آن‌گاه صفحهٔ فرود «فروشگاهی» (گروه‌های کالا، جدولِ سایز، استعلام) می‌شود، نه قالبِ عمومیِ SaaS (بسته‌ها و قیمتِ نمونه)."""
     return len(_lines_for(info)) >= 3
+
+
+_LATIN_KASRA = re.compile(r"(?<=[A-Za-z0-9])[\u064b-\u0652]")          # حرکتِ چسبیده به حرف یا رقمِ لاتین
+
+
+def _fit(text: str, limit: int) -> str:
+    """متن را در ``limit`` نویسه جا می‌دهد: تا آخرین جملهٔ کامل، وگرنه تا آخرین واژهٔ کامل؛ هرگز وسطِ واژه بریده نمی‌شود («… مربیان ور» نمی‌شود)."""
+    t = re.sub(r"\s+", " ", str(text or "")).strip()
+    if len(t) <= limit:
+        return t
+    head = t[:limit + 1]
+    ends = [m.end() for m in re.finditer(r"[.؟!](?=\s)", head)]
+    if ends and ends[-1] >= limit * 0.4:
+        return head[:ends[-1]].strip()
+    comma = max(head.rfind("،"), head.rfind("؛"))
+    if comma >= limit * 0.5:                                        # عبارتِ نیمه‌کاره نمی‌ماند («آبیاری، مستقیم» از «مستقیم از تولیدکننده»)
+        return head[:comma].strip()
+    return head.rsplit(" ", 1)[0].rstrip(" ،؛:-—")
+
+
+def _tagline(store) -> str:
+    """شعارِ برند از «شخصیتِ برند» (یا پیش‌نویسش)؛ نبود یا خطا ⇒ «»."""
+    try:
+        from apps.brandchar import persona as P, persona_store
+
+        row = persona_store.get(store) if store is not None else None
+        return str(((P.normalize(row.data) if row is not None and row.data else (P.draft(store) or {}).get("persona")) or {}).get("tagline") or "")
+    except Exception:  # noqa: BLE001 — فقط برای پرکردنِ قالب است
+        return ""
+
+
+def _line_picture(store, line: dict) -> str:
+    """عکسِ نمایندهٔ یک گروهِ کالا: عکسِ محصولِ شاخص؛ اگر آن عکس نقشهٔ خطی یا بسیار تُنُک بود، گویاترین عکسِ محصولِ دیگری از همان گروه."""
+    own = f"product:{line['image_id']}"
+    try:
+        src = images.ImageSource(store)
+        if (src.quality(own) or {}).get("density", 0) >= prod.LOOKBOOK_MIN_DENSITY:
+            return own
+        from apps.products.models import ProductImage
+
+        refs = [f"product:{pk}" for pk in ProductImage.objects.filter(product__store=store, product_id__in=line.get("product_ids") or [], is_main=True).order_by("product_id").values_list("pk", flat=True)[:24]]
+        return (prod.lookbook_images([{"images": [r]} for r in refs], src, 1) or [own])[0]
+    except Exception:  # noqa: BLE001 — انتخابِ عکسِ بهتر نشد؛ همان عکسِ شاخص
+        return own
+
+
+def _best_picture(store, refs: list[str]) -> tuple[str, float]:
+    """گویاترین عکس برای بالای صفحه (کالا کادر را پر کرده و درشت است؛ نه لولهٔ باریک) و نسبتِ بلندی به پهنایش؛ بی‌عکس ⇒ («»، ۰)."""
+    try:
+        src = images.ImageSource(store)
+        best = prod.lookbook_images([{"images": [r]} for r in refs if r], src, 1) or [r for r in refs if r][:1]
+        size = src.size(best[0]) if best else None
+        return (best[0], round(size[1] / size[0], 3)) if size and size[0] else ("", 0.0)
+    except Exception:  # noqa: BLE001 — صفحهٔ بی‌عکس هم درست است
+        return "", 0.0
+
+
+def _prices_published(store) -> bool:
+    """آیا بیشترِ کالاهای فروشگاه قیمتِ منتشرشده دارند؟ (آن‌گاه دکمه‌ها «سفارش» می‌گویند، نه «استعلامِ قیمت»)."""
+    try:
+        from apps.products.models import Product
+
+        qs = Product.objects.filter(store=store, is_available=True)
+        n = qs.count()
+        return bool(n) and qs.filter(price__gt=0).count() * 2 >= n
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def menu_of(nodes: list[dict]) -> list[tuple[str, str]]:
+    """منوی صفحهٔ یک‌برگی از بخش‌های لنگردارِ خودش: [(لنگر، نوشته)] به ترتیبِ صفحه؛ بی‌لنگر ⇒ []."""
+    out, seen = [], set()
+    for n in nodes:
+        a = str((n.get("props") or {}).get("anchor") or "")
+        if a in ANCHOR_FA and a not in seen:
+            seen.add(a)
+            out.append((a, ANCHOR_FA[a]))
+    return out
 
 
 def shop_blocks(info) -> list[dict]:
@@ -116,14 +197,7 @@ def shop_blocks(info) -> list[dict]:
     wa_href = (wa or {}).get("wa") or (wa or {}).get("href") or (phone or {}).get("wa") or "#"
     reach = f"{(phone or wa or {}).get('label', '')}: {(phone or wa or {}).get('value', '')}".strip(": ") if (phone or wa) else ""
     about = [ln.strip() for ln in (persona.get("about") or "").split("\n") if ln.strip() and not ln.strip().startswith("گروه‌های کالا")]
-    tagline = ""
-    try:
-        from apps.brandchar import persona as P, persona_store
-
-        row = persona_store.get(store) if store is not None else None
-        tagline = str(((P.normalize(row.data) if row is not None and row.data else (P.draft(store) or {}).get("persona")) or {}).get("tagline") or "")
-    except Exception:  # noqa: BLE001
-        tagline = ""
+    tagline = _tagline(store)
     know = {"steps": [], "faq": []}
     try:
         from apps.mktplan import knowledge
@@ -131,23 +205,92 @@ def shop_blocks(info) -> list[dict]:
         know = knowledge.facts_from_store(store) if store is not None else know
     except Exception:  # noqa: BLE001
         pass
-    lines_ = _lines_for(info)
+    lines_ = _lines_for(info, True)
+    lines_ = lines_[:9 if len(lines_) >= 9 else 6 if len(lines_) >= 6 else 8]      # ردیفِ سه‌تاییِ کامل
+    coded = any(ln.get("variants") for ln in lines_)                  # کالای سایز و کددار (اتصالات، یراق)؛ برای بقیه حرفی از جدولِ سایز نیست
+    priced = _prices_published(store)
+    ask = "سفارش" if priced else "استعلامِ قیمت"
     icons = ["zap", "shield", "settings", "tag"]
-    nodes = [block_node("c_nav_classic", btn="استعلامِ قیمت", btn_link=wa_href, sticky=True),
-             block_node("c_hero_center_glow", kicker=(persona.get("business") or "")[:40], title=tagline or name, subtitle=(about[0] if about else "")[:180],
-                        btn1="استعلام و سفارش", btn1_link=wa_href, btn2="گروه‌های کالا", btn2_link="#", note="هر کالا با جدولِ سایز و کدِ خودش" if lines_ else ""),
-             block_node("c_feat_icon_grid", title="گروه‌های کالا", subtitle="هر گروه با جدولِ سایز و کدِ جداگانه",
-                        items=[{"icon": icons[i % len(icons)], "title": ln["name"], "text": ln["stats"]} for i, ln in enumerate(lines_[:8])])]
+    nodes = [block_node("c_nav_classic", btn=ask, btn_link=wa_href, sticky=True)]
+    pictured = [ln for ln in lines_ if ln.get("image")]
+    pic, ratio = _best_picture(store, [ln["image"] for ln in pictured])
+    if pic:                                                           # مشتری اول خودِ کالا را می‌بیند
+        totals = prod.site_totals(store) if store is not None else {}
+        fa = lambda v: typeset.digits(f"{int(v):,}".replace(",", "٬"), "fa")  # noqa: E731
+        facts = [f"{fa(totals['families'])} خانوادهٔ کالا" + (f" با {fa(totals['variants'])} کد" if totals.get("variants") else "") if totals.get("families") else "",
+                 "جدولِ سایز و کد برای هر کالا" if coded else "", (f"{'سفارش و پرسش' if priced else 'قیمت و موجودی'} در واتساپ" if wa else "")]
+        nodes.append(block_node("c_hero_split_media", kicker=_fit(persona.get("business"), 40), title=tagline or name, subtitle=_fit(about[0] if about else "", 180),
+                                btn1="ثبتِ سفارش" if priced else "استعلام و سفارش", btn1_link=wa_href, btn2="گروه‌های کالا", btn2_link="#products", image=pic, image_ratio=ratio, image_alt=name,
+                                bullets=[{"icon": "check", "text": f} for f in facts if f]))
+    else:
+        nodes.append(block_node("c_hero_center_glow", kicker=_fit(persona.get("business"), 40), title=tagline or name, subtitle=_fit(about[0] if about else "", 180),
+                                btn1="ثبتِ سفارش" if priced else "استعلام و سفارش", btn1_link=wa_href, btn2="گروه‌های کالا", btn2_link="#products", note="هر کالا با جدولِ سایز و کدِ خودش" if coded else ""))
+    sub_ = "هر گروه با جدولِ سایز و کدِ جداگانه" if coded else ""
+    if len(pictured) >= 3 and len(pictured) >= len(lines_) - 1:       # عکسِ واقعیِ هر گروه؛ عکس کم بود ⇒ همان فهرستِ نمادین (نه کارتِ خالی)
+        nodes.append(block_node("c_cards_product", anchor="products", title="گروه‌های کالا", subtitle=sub_,
+                                items=[{"image": ln["image"], "name": ln["name"], "note": "", "price": ln["stats"].replace("کدِ کالا", "کد"), "button": "دیدنِ کالاها" if ln["url"] else ask, "link": ln["url"] or wa_href} for ln in pictured]))
+    else:
+        nodes.append(block_node("c_feat_icon_grid", anchor="products", title="گروه‌های کالا", subtitle=sub_,
+                                items=[{"icon": icons[i % len(icons)], "title": ln["name"], "text": ln["stats"]} for i, ln in enumerate(lines_)]))
     steps = know["steps"][:4]
     if len(steps) >= 2:
-        nodes.append(block_node("c_steps_horizontal", title="چطور سفارش بدهم؟", subtitle="مسیرِ سفارش، قدم‌به‌قدم", items=[{"title": s["title"], "text": s["text"] or s["title"]} for s in steps]))
+        nodes.append(block_node("c_steps_horizontal", anchor="order", title="چطور سفارش بدهم؟", subtitle="مسیرِ سفارش، قدم‌به‌قدم", items=[{"title": s["title"], "text": s["text"] or s["title"]} for s in steps]))
     faq = know["faq"][:6]
     if faq:
-        nodes.append(block_node("c_faq_two_col", title="پرسش‌های پرتکرار", subtitle="پاسخ‌ها از خودِ فروشگاه است", btn="استعلام در واتساپ", btn_link=wa_href,
+        nodes.append(block_node("c_faq_two_col", anchor="faq", title="پرسش‌های پرتکرار", subtitle="", btn="پرسشِ دیگری دارم", btn_link=wa_href,
                                 items=[{"q": x["q"], "a": x["a"]} for x in faq]))
-    nodes.append(block_node("c_cta_center_box", title="قیمت و موجودی با استعلام", text=(f"{reach}؛ " if reach else "") + "کد یا سایزِ کالا را بفرستید تا قیمت و موجودی را برایتان بفرستیم.",
-                            btn1="استعلام در واتساپ", btn1_link=wa_href, btn2="تماس", btn2_link=(phone or {}).get("href") or "#"))
-    nodes.append(block_node("c_footer_columns", about=(about[0] if about else name)[:200], col3_title="تماس", col3_text=("\n".join(f"{c['label']}: {c['value']}" for c in contacts[:4])) or "",
+    nodes.append(block_node("c_cta_center_box", anchor="contact", title="سفارش و پرسش" if priced else "قیمت و موجودی با استعلام",
+                            text=(f"{reach}؛ " if reach else "") + ("نامِ کالا را بفرستید تا سفارشتان را ثبت کنیم." if priced else f"{'کد یا سایزِ' if coded else 'نامِ'} کالا را بفرستید تا قیمت و موجودی را برایتان بفرستیم."),
+                            btn1="سفارش در واتساپ" if priced and wa else "استعلام در واتساپ" if wa else "تماس با ما", btn1_link=wa_href, btn2="تماس", btn2_link=(phone or {}).get("href") or "#"))
+    nodes.append(block_node("c_footer_columns", about=_fit(about[0] if about else name, 200), col3_title="تماس", col3_text=("\n".join(f"{c['label']}: {c['value']}" for c in contacts[:4])) or "",
+                            col2_title="گروه‌های کالا", col2_links="\n".join(f"{ln['name']} | {ln['url'] or '#products'}" for ln in lines_[:6]),
+                            copy=f"{name} — همهٔ حقوق محفوظ است."))
+    return nodes
+
+
+def service_blocks(info) -> list[dict]:
+    """صفحهٔ فرودِ کسب‌وکارِ خدماتی/نرم‌افزاری از «دانشِ برند»ِ خودش: قهرمان (شعار و معرفی)، ویژگی‌ها، گام‌های شروع، پرسش‌ها، دعوت و پابرگ.
+
+    اگر دانشِ برند کم‌تر از دو گام و دو پرسش داشته باشد ⇒ [] (آن‌گاه قالبِ خامِ قابلِ‌ویرایش می‌آید). بخشِ «بسته‌ها و قیمتِ نمونه» عمداً نیست: قیمتِ
+    ساختگی روی صفحهٔ یک فروشگاهِ واقعی نباید بیاید؛ مالک خودش بلوکِ قیمت را اضافه می‌کند."""
+    store = getattr(info, "store", None)
+    if store is None:
+        return []
+    try:
+        from apps.mktplan import knowledge
+
+        know, points = knowledge.facts_from_store(store), knowledge.points_from_store(store)
+    except Exception:  # noqa: BLE001 — فقط برای پرکردنِ قالب است
+        return []
+    steps, faq = know["steps"][:4], know["faq"][:6]
+    if len(steps) < 2 or len(faq) < 2:
+        return []
+    name = getattr(info, "name", "") or "برند"
+    persona = info.persona or {}
+    contacts = getattr(info, "contacts", None) or []
+    site = next((c for c in contacts if c.get("kind") == "website" and c.get("href")), None)
+    reach = next((c for c in contacts if c.get("wa") or c.get("kind") in ("whatsapp", "phone", "telegram", "instagram")), None)
+    go = (site or {}).get("href") or (reach or {}).get("wa") or (reach or {}).get("href") or "#"
+    ask = (reach or {}).get("wa") or (reach or {}).get("href") or go
+    about = [ln.strip() for ln in (persona.get("about") or "").split("\n") if ln.strip()]
+    intro = _fit(about[0] if about else faq[0]["a"], 180)
+    icons = ["zap", "shield", "settings", "tag"]
+    vis = prod.brand_visuals(store)
+    pic, ratio = _best_picture(store, [r for k in ("square", "portrait", "wide") for r in vis.get(k, [])[:1]])
+    hero = dict(kicker=_fit(persona.get("business"), 40), title=_tagline(store) or name, subtitle=intro, btn1="شروع کنید", btn1_link=go, btn2="پرسش دارم", btn2_link=ask)
+    nodes = [block_node("c_nav_classic", btn="شروع کنید", btn_link=go, sticky=True),
+             block_node("c_hero_split_media", image=pic, image_ratio=ratio, image_alt=name, bullets=[{"icon": "check", "text": _fit(p["title"] if len(p["title"].split()) > 1 else f"{p['title']}: {p['text']}", 60)} for p in points[:3]], **hero) if pic
+             else block_node("c_hero_center_glow", note="", **hero)]
+    if len(points) >= 2:
+        nodes.append(block_node("c_feat_icon_grid", anchor="features", title=f"با {name} چه کار می‌کنید؟", subtitle="",
+                                items=[{"icon": icons[i % len(icons)], "title": p["title"], "text": p["text"]} for i, p in enumerate(points)]))
+    nodes.append(block_node("c_steps_horizontal", anchor="steps", title="چطور شروع کنم؟", subtitle="قدم‌به‌قدم", items=[{"title": s["title"], "text": s["text"] if s["text"] != s["title"] else ""} for s in steps]))
+    nodes.append(block_node("c_faq_two_col", anchor="faq", title="پرسش‌های پرتکرار", subtitle="", btn="پرسشِ دیگری دارم", btn_link=ask, items=[{"q": x["q"], "a": x["a"]} for x in faq]))
+    nodes.append(block_node("c_cta_center_box", anchor="contact", title="همین حالا شروع کنید", text=_fit(steps[0]["text"] or steps[0]["title"], 180),
+                            btn1="شروع کنید", btn1_link=go, btn2="پرسش دارم", btn2_link=ask))
+    outside = [c for c in contacts if str(c.get("href") or "").startswith("http")][:4]
+    nodes.append(block_node("c_footer_columns", about=intro, col3_title="تماس", col3_text="\n".join(f"{c['label']}: {c['value']}" for c in contacts[:4]),
+                            col2_title="پیوندها" if outside else "", col2_links="\n".join(f"{c['label']} | {c['href']}" for c in outside),
                             copy=f"{name} — همهٔ حقوق محفوظ است."))
     return nodes
 
@@ -155,11 +298,16 @@ def shop_blocks(info) -> list[dict]:
 def starter_blocks(kind: str, info) -> list[dict]:
     """نمونهٔ شروع: «landing» = سربرگ، قهرمان، ویژگی‌ها، گام‌ها، قیمت، پرسش، دعوت، پابرگ (با متنِ پیش‌فرضِ سایت‌ساز).
 
-    فروشگاهِ کالا (دست‌کم ۳ خطِ محصول؛ ``is_product_shop``) به‌جای قالبِ عمومیِ SaaS، صفحهٔ «فروشگاهی»ِ پرشده با دادهٔ واقعی می‌گیرد (``shop_blocks``)."""
+    فروشگاهِ کالا (دست‌کم ۳ خطِ محصول؛ ``is_product_shop``) به‌جای قالبِ عمومیِ SaaS، صفحهٔ «فروشگاهی»ِ پرشده با دادهٔ واقعی می‌گیرد (``shop_blocks``)؛
+    کسب‌وکارِ خدماتی که «دانشِ برند» دارد صفحهٔ پرشده از همان دانش (``service_blocks``)."""
     if kind == "blank":
         return []
     if kind == "landing" and is_product_shop(info):
         return shop_blocks(info)
+    if kind == "landing":
+        filled = service_blocks(info)
+        if filled:
+            return filled
     name = getattr(info, "name", "") or "برند"
     nodes = [block_node("c_nav_classic", btn="شروع کنید", btn_link="#", sticky=True),
              block_node("c_hero_center_glow", title=f"{name}؛ تیترِ اصلی را این‌جا بنویس", subtitle="در یکی دو جمله بگو چه کاری انجام می‌دهی و چرا مشتری باید تو را انتخاب کند."),
@@ -203,8 +351,11 @@ def new_doc(info, *, template: str = "landing", settings: dict | None = None, de
         frames.append(new_frame(f"{name} · {uf.DEVICE_NAMES.get(dev, dev)}", dev, copy.deepcopy(nodes), of=main["id"] if main else "", fid=new_id("f")))
     if not frames:
         frames.append(new_frame(name, devices[0], nodes, fid="f1"))
+    own = menu_of(nodes)
+    if own and not s.get("style"):
+        s["style"] = "corporate-clean"                              # صفحهٔ پرشده از دادهٔ واقعی: زمینهٔ خنثی و خوانا که با رنگِ هر برندی می‌نشیند (سبکِ اولِ جدول بنفش بود)
     if not s.get("menu"):
-        s["menu"] = ["خانه", "امکانات", "قیمت", "تماس"]
+        s["menu"] = [label for _a, label in own] or ["خانه", "امکانات", "قیمت", "تماس"]
     return {"v": 1, "kind": KIND, "settings": s, "frames": frames, "meta": {"template": template}}
 
 
@@ -514,6 +665,33 @@ def tokens_css(tokens: dict, settings: dict) -> str:
 
 # ───────────────────────────── ساختِ سایت از این طرح
 
+def _site_picture(src, ref: str, ratio: float) -> bytes | None:
+    """عکسِ فروشگاه برای قابِ سایت (پهنا به بلندی = ``ratio``): کالای زمینه‌ساده روی بومِ سفید و کامل؛ صحنه/پوستر کامل روی نسخهٔ محوِ خودش. نبود ⇒ None.
+
+    چرا: قاب‌های سایت‌ساز عکس را «پُر» می‌کنند (object-fit: cover) و کالای بلند یا نوشتهٔ پوستر بریده می‌شد."""
+    from io import BytesIO
+
+    from PIL import Image, ImageFilter, ImageOps
+
+    im, q = src.open(ref, 1400), src.quality(ref)
+    if im is None:
+        return None
+    w = max(900, min(1400, im.width))
+    h = round(w / ratio)
+    product = bool(q) and (q.get("alpha") or q.get("plain", 0) >= 0.6)
+    pad = 0.07 if product else 0.0
+    if product:
+        bg = Image.new("RGB", (w, h), "#ffffff")
+    else:
+        bg = ImageOps.fit(im.convert("RGB"), (w, h)).filter(ImageFilter.GaussianBlur(40))
+    k = min(w * (1 - 2 * pad) / im.width, h * (1 - 2 * pad) / im.height)
+    fg = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
+    bg.paste(fg, ((w - fg.width) // 2, (h - fg.height) // 2), fg if fg.mode == "RGBA" else None)
+    buf = BytesIO()
+    bg.save(buf, "WEBP", quality=88)
+    return buf.getvalue()
+
+
 class SiteError(ValueError):
     """استثناءِ «SiteError»"""
     pass
@@ -621,6 +799,38 @@ def to_site(data: dict, info, *, name: str = "", slug: str = "", logo_bytes: byt
         except Exception:  # noqa: BLE001 — بدونِ لوگو هم کار می‌کند
             logo_ref = ""
 
+    src = images.ImageSource(getattr(info, "store", None)) if getattr(info, "store", None) is not None else None
+    uploaded: dict[tuple[str, float], str] = {}
+
+    def picture(ref: str, ratio: float) -> str:
+        """عکسِ «product:…»/«photo:…» ⇒ رسانهٔ همین سایت («m:<شناسه>»)؛ نشد ⇒ «» (سایت‌ساز مرجعِ ناشناخته را دور می‌ریخت و جای عکس خالی می‌ماند)."""
+        if (ref, ratio) not in uploaded:
+            uploaded[(ref, ratio)] = ""
+            try:
+                from django.core.files.uploadedfile import SimpleUploadedFile
+
+                from apps.projects.builder import media
+
+                raw = _site_picture(src, ref, ratio) if src is not None else None
+                if raw:
+                    asset = media.save_upload(p, SimpleUploadedFile(re.sub(r"[^a-z0-9]+", "-", ref) + ".webp", raw, content_type="image/webp"), alt=site_name)
+                    uploaded[(ref, ratio)] = f"m:{asset.pk}"
+            except Exception:  # noqa: BLE001 — سایتِ بی یک عکس هم ساخته می‌شود
+                pass
+        return uploaded[(ref, ratio)]
+
+    def fix_pictures(props: dict, ratio: float) -> None:
+        """مرجعِ عکسِ فروشگاه را در مشخصه‌ها و فهرست‌های بلوک با رسانهٔ سایت عوض می‌کند (درجا)."""
+        for key, v in list(props.items()):
+            if isinstance(v, str) and v.startswith(("product:", "photo:")):
+                props[key] = picture(v, ratio)
+            elif isinstance(v, str):
+                props[key] = _LATIN_KASRA.sub("", v)                # «PDFِ حرفه‌ای»: مرورگر کسرهٔ بعد از حرفِ لاتین را جدا و سرگردان می‌کشد
+            elif isinstance(v, list):
+                for it in v:
+                    if isinstance(it, dict):
+                        fix_pictures(it, ratio)
+
     def fix(block):
         """پیوندهای یک بلوک را به مسیرهای صفحه‌های سایتِ ساخته‌شده تبدیل می‌کند.
 
@@ -628,6 +838,7 @@ def to_site(data: dict, info, *, name: str = "", slug: str = "", logo_bytes: byt
         فراخوانی می‌کند: _apply_links.
         """
         b = _apply_links(block, plan["path_of"])
+        fix_pictures(b.setdefault("props", {}), 1.25 if "hero" in str(b.get("type")) else 1.0)
         if logo_ref and "logo" in (b.get("props") or {}) and not b["props"].get("logo"):
             b["props"]["logo"] = logo_ref
             b["props"].setdefault("logo_alt", site_name)
@@ -648,11 +859,16 @@ def to_site(data: dict, info, *, name: str = "", slug: str = "", logo_bytes: byt
         Design.objects.create(project=p, target="page", page=page, draft=doc, synced_hash=P.fingerprint(p, "page", page))
         created.append({"frame": pg["frame"], "title": pg["title"], "slug": pg["slug"], "blocks": len(doc["blocks"]), "page_id": page.pk})
     for target, blk in (("header", plan["header"]), ("footer", plan["footer"])):
+        if blk and str((blk.get("props") or {}).get("copy") or "").startswith(f"{site_name} — "):
+            blk = {**blk, "props": {**blk["props"], "copy": blk["props"]["copy"][len(site_name) + 3:]}}      # سایت خودش «© نامِ سایت —» می‌گذارد
         doc = clean_doc({"v": 1, "blocks": [fix(blk)] if blk else []}, target)
         Design.objects.create(project=p, target=target, draft=doc, synced_hash=P.fingerprint(p, target, None))
     t, _ = SiteTheme.objects.get_or_create(project=p)
     t.draft = th
     t.menu = [{"id": f"m{i + 1}", "url": plan["path_of"][pg["frame"]], "label": pg["title"][:40]} for i, pg in enumerate(plan["pages"])]
+    own = menu_of(plan["pages"][0]["blocks"]) if len(plan["pages"]) == 1 else []
+    if own:                                                         # سایتِ یک‌صفحه‌ای: منو به بخش‌های همان صفحه می‌پرد (نه فقط «صفحهٔ اصلی»)
+        t.menu = [{"id": f"m{i + 1}", "url": f"#{a}", "label": label} for i, (a, label) in enumerate(own)]
     t.save()
     first = created[0]["page_id"] if created else None
     return {"project_id": p.pk, "slug": p.slug, "pages": created, "url": f"/panel/tools/studio/p/{p.slug}",

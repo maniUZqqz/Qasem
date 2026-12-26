@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import shutil
 import tempfile
 from pathlib import Path
@@ -13,6 +14,8 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 
 from . import exports, render_png, scene, services, ui_doc, typeset
 from .models import DesignDoc, DesignExport
+
+logger = logging.getLogger(__name__)
 
 VIDEO_KIND = "edit.slides_mp4"
 VIDEO_PRIORITY = 85
@@ -156,7 +159,7 @@ def deck_to_video(doc: DesignDoc, user, params: dict | None = None) -> DesignExp
             raise services.DesignError(str(exc)) from exc
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    e = DesignExport.objects.create(doc=doc, created_by=user, kind="mp4", params={"seconds": seconds, "transition": transition}, doc_rev=doc.rev, state=DesignExport.State.RUNNING,
+    e = DesignExport.objects.create(doc=doc, created_by=user, kind="mp4", params={"seconds": seconds, "transition": transition, "music": p.get("music") is not False}, doc_rev=doc.rev, state=DesignExport.State.RUNNING,
                                     message=job.message or "در صفِ سرورِ پردازش", info={"job": str(job.uid), "slides": len(slides), "node": node_state()})
     return e
 
@@ -191,9 +194,16 @@ def refresh_video(e: DesignExport) -> DesignExport:
             dest = exports.data_root() / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(out, dest)
-            meta = (job.result or {}).get("meta") or {}
+            meta, bed = (job.result or {}).get("meta") or {}, {}
+            if (e.params or {}).get("music", True):
+                try:                                        # ویدیوی ارائه با موسیقیِ زمینهٔ فروشگاه؛ نشد ⇒ همان ویدیوی بی‌صدا
+                    from apps.motion import sound
+
+                    bed = sound.add_bed(e.doc.store, dest)
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("deck video %s: background music failed: %s", e.pk, exc)
             e.file, e.filename, e.size_bytes = rel, f"deck-{e.doc_id}.mp4", dest.stat().st_size
-            e.info = {**(e.info or {}), "encoder": meta.get("encoder", ""), "duration_s": meta.get("duration_s"), "render_s": meta.get("seconds")}
+            e.info = {**(e.info or {}), "encoder": meta.get("encoder", ""), "duration_s": meta.get("duration_s"), "render_s": meta.get("seconds"), "music": bed.get("title", "")}
             e.state, e.progress, e.message, e.error = DesignExport.State.READY, 1.0, "آماده", ""
     elif job.state in (S.FAILED, S.CANCELLED):
         e.state, e.error, e.message = DesignExport.State.FAILED, (job.error or "ساختِ ویدیو ناموفق بود.")[:500], "ناموفق"

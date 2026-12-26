@@ -60,7 +60,7 @@ background:var(--st-card-bg,var(--card));border:var(--st-card-bd,1px solid var(-
                       {'image': '', 'date': '', 'title': 'عنوانِ نوشتهٔ سوم', 'text': 'چند خطِ اولِ نوشتهٔ سوم.', 'link_text': 'ادامه', 'link': '#'}], 'title', 'افزودنِ نوشته')],
       _HEADHTML + """<div class="nbc-grid nbc-auto nbc-bl"><!--each:items--><article class="nbc-card nbc-bl-i"><img class="nbc-bl-img" data-i="image" data-alt="title"><div class="nbc-bl-b">"""
       """<time class="nbc-muted" data-s="date"></time><h3 class="nbc-h3" data-s="title"></h3><p class="nbc-text" data-s="text|m"></p><a class="nbc-link nbc-arrow" data-s="link_text" data-h="link"></a></div></article><!--/each--></div>""",
-      r""".nbc-bl-i{padding:0;overflow:hidden;display:grid;align-content:start}.nbc-bl-img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block}
+      r""".nbc .nbc-bl-i{padding:0;overflow:hidden;display:grid;align-content:start}.nbc-bl-img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block}
 .nbc-bl-b{display:grid;gap:6px;padding:clamp(16px,2.2vw,24px);align-content:start}.nbc-bl-b time:empty{display:none}
 .nbc-bl-i .nbc-arrow{font-weight:700;color:var(--brand-fg,var(--brand));opacity:1;justify-self:start}.nbc-bl-i .nbc-arrow::after{content:"\2190";margin-inline-start:8px}""",
       'کارت نوشته مقاله وبلاگ خبر', 'editorial corporate-clean minimalism soft-pastel organic bento-grid'),
@@ -72,10 +72,13 @@ background:var(--st-card-bg,var(--card));border:var(--st-card-bd,1px solid var(-
                       {'image': '', 'name': 'نامِ محصولِ سوم', 'note': '', 'price': 'قیمت را بنویس', 'button': 'مشاهده', 'link': '#'}], 'name', 'افزودنِ محصول')],
       _HEADHTML + """<div class="nbc-grid nbc-auto nbc-pd"><!--each:items--><article class="nbc-card nbc-pd-i"><div class="nbc-pd-m"><img class="nbc-pd-img" data-i="image" data-alt="name"><span class="nbc-pill nbc-pd-tag" data-s="note"></span></div>"""
       """<h3 class="nbc-h3" data-s="name"></h3><b class="nbc-pd-p" data-s="price"></b><a class="nbc-btn is-alt" data-s="button" data-h="link"></a></article><!--/each--></div>""",
-      """.nbc-pd-i{padding:0;overflow:hidden;display:grid;gap:6px;align-content:start;padding-bottom:clamp(16px,2vw,22px)}.nbc-pd-i>*:not(.nbc-pd-m){margin-inline:clamp(16px,2vw,22px)}
+      """.nbc .nbc-pd-i{padding:0;overflow:hidden;display:grid;gap:6px;align-content:start;padding-bottom:clamp(16px,2vw,22px)}.nbc-pd-i>*:not(.nbc-pd-m){margin-inline:clamp(16px,2vw,22px)}
 .nbc-pd-m{position:relative;background:color-mix(in srgb,var(--ink) 5%,var(--card));margin-bottom:8px}.nbc-pd-img{width:100%;aspect-ratio:1/1;object-fit:cover;display:block;border-radius:0}
 .nbc-pd-tag{position:absolute;inset-block-start:12px;inset-inline-start:12px;background:var(--brand);color:var(--brand-ink,#fff);font-size:.76rem}.nbc-pd-tag:empty{display:none}
-.nbc-pd-p{color:var(--brand-fg,var(--brand));font-size:1.1rem;margin-bottom:8px}""",
+.nbc-pd-p{color:var(--brand-fg,var(--brand));font-size:1.1rem;margin-bottom:8px}
+@media (min-width:900px){.nbc-pd:has(>:nth-child(5):last-child),.nbc-pd:has(>:nth-child(6):last-child),.nbc-pd:has(>:nth-child(9):last-child){grid-template-columns:repeat(3,1fr)}}
+@media (max-width:560px){.nbc-pd:has(>:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.nbc-pd:has(>:nth-child(4)) .nbc-pd-i>*:not(.nbc-pd-m){margin-inline:12px}
+.nbc-pd:has(>:nth-child(4)) .nbc-pd-p{font-size:.9rem}.nbc-pd:has(>:nth-child(4)) .nbc-btn{padding-inline:10px}}""",
       'کارت محصول فروشگاه قیمت خرید', 'bento-grid soft-pastel claymorphism corporate-clean minimalism organic'),
 
     # ─────────────── گالری و نشان‌ها

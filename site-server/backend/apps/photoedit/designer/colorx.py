@@ -204,7 +204,7 @@ def make_palette(dominant: str, accent: str, *, mood: str = "auto", variation: i
 
     هارمونی از رنگِ محصول: روشن = تینتِ بسیار کم‌رنگِ همان فام؛ تیره = سایهٔ عمیقِ همان فام؛ گرم/سرد = چرخشِ فام؛
     پرانرژی = اشباعِ بالا؛ شیک = مشکیِ گرم + طلایی. ``variation`` (۰..۲) وقتی mood=auto است سه حالتِ مختلف می‌دهد.
-    اگر برند رنگ داشت (brand[0]) رنگِ تأکید همان می‌شود. متن همیشه روی زمینه ≥ ۴٫۵ کنتراست دارد.
+    اگر برند رنگ داشت رنگِ تأکید اولین رنگِ برند است که روی زمینه پیدا باشد؛ کالای بی‌فام (مشکی، سفید) زمینه‌اش را از برند می‌گیرد. متن همیشه روی زمینه ≥ ۴٫۵ کنتراست دارد.
     """
     if not is_hex(dominant):
         dominant = "#64748b"
@@ -215,13 +215,21 @@ def make_palette(dominant: str, accent: str, *, mood: str = "auto", variation: i
     if mood == "auto":
         mood = ("light", "dark", "vibrant")[int(variation) % 3] if image_luma >= 0.35 else ("dark", "light", "vibrant")[int(variation) % 3]
     h, s, l = to_hsl(dominant)
+    rgb = hex_to_rgb(dominant)
+    neutral = max(rgb) - min(rgb) < 30
+    if neutral:                                        # کالای مشکی، سفید یا خاکستری فام ندارد: زمینه از رنگِ برند (یا تأکید) ساخته می‌شود، نه از فامِ تصادفیِ نزدیک به صفر (قرمز)
+        src = next((c for c in [*(brand or []), accent] if is_hex(c) and max(hex_to_rgb(c)) - min(hex_to_rgb(c)) >= 60), "")
+        h, s = (to_hsl(src)[0], 0.5) if src else (214.0, 0.3)
     s_ = max(0.25, min(0.75, s))
+    # زمینهٔ پرانرژی و تیره: رنگِ برند، مگر برند هم‌فامِ خودِ کالا باشد (کالای زرد روی زمینهٔ زرد گم می‌شد)
+    vh = next((to_hsl(c)[0] for c in brand or [] if is_hex(c) and max(hex_to_rgb(c)) - min(hex_to_rgb(c)) >= 60
+               and (neutral or 25 <= abs((to_hsl(c)[0] - h + 180) % 360 - 180))), None)
     if mood == "light":
         a, b = from_hsl(h, 0.30, 0.96), from_hsl(h + 8, 0.34, 0.88)
         text = from_hsl(h, 0.35, 0.12)
         acc = from_hsl(to_hsl(accent)[0], max(0.55, to_hsl(accent)[1]), 0.42)
     elif mood == "dark":
-        a, b = from_hsl(h, s_ * 0.8, 0.10), from_hsl(h + 10, s_ * 0.9, 0.20)
+        a, b = (from_hsl(h, s_ * 0.8, 0.10), from_hsl(h + 10, s_ * 0.9, 0.20)) if vh is None else (from_hsl(vh, 0.42, 0.10), from_hsl(vh + 10, 0.46, 0.19))
         text = "#ffffff"
         acc = from_hsl(to_hsl(accent)[0] + 0.0, max(0.6, to_hsl(accent)[1]), 0.62)
     elif mood == "warm":
@@ -233,7 +241,7 @@ def make_palette(dominant: str, accent: str, *, mood: str = "auto", variation: i
         text = from_hsl(224, 0.45, 0.13)
         acc = from_hsl(214, 0.8, 0.45)
     elif mood == "vibrant":
-        a, b = from_hsl(h, 0.78, 0.52), from_hsl(h + 28, 0.80, 0.40)
+        a, b = (from_hsl(vh, 0.62, 0.30), from_hsl(vh + 22, 0.66, 0.19)) if vh is not None else (from_hsl(h, 0.78, 0.52), from_hsl(h + 28, 0.80, 0.40))
         text = "#ffffff"
         acc = from_hsl(h + 180, 0.85, 0.55)
     elif mood == "elegant":
@@ -244,12 +252,11 @@ def make_palette(dominant: str, accent: str, *, mood: str = "auto", variation: i
         a, b = "#ffffff", "#f1f2f4"
         text = "#16181d"
         acc = from_hsl(h, max(0.5, s), 0.40)
-    if brand:
-        for cand in brand:
-            if is_hex(cand):
-                acc = cand
-                break
     mid = mix(a, b, 0.5)
+    if brand:                                          # اولین رنگِ برند که روی این زمینه پیداست؛ هیچ‌کدام نبود ⇒ همان رنگِ اول روشن‌تر یا تیره‌تر
+        cands = [c for c in brand if is_hex(c)]
+        if cands:
+            acc = next((c for c in cands if contrast(c, mid) >= 1.9), None) or with_lightness(cands[0], 0.70 if luminance(hex_to_rgb(mid)) < 0.3 else 0.34)
     # متن روی زمینه ≥ ۴٫۵؛ اگر نه، بهترین از سفید/تقریباً-سیاه
     if contrast(text, mid) < WCAG_NORMAL:
         text = next((c for c in ("#ffffff", "#111111", "#000000") if contrast(c, mid) >= WCAG_NORMAL),

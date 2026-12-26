@@ -31,17 +31,17 @@
 "static/css/pages/blog_post_list.css": "978c309c4bbac07b78aa546c721caebbd14d24da",
 "static/css/pages/blog_post_update.css": "882471c278b23b1c40b23d8547c2e123480e2d46",
 "static/css/pages/home.css": "bd80f6c73b445ec183b2cff42d0f64cf9500da5d",
-"templates/base.html": "d9cf584ade5f406cc9cdcde42e95d4250a7a7582",
-"templates/blog/post_create.html": "6357b3a6d36bc66fa9adb35b713fe96f8079d49c",
-"templates/blog/post_delete.html": "38973a45600cecef63c3d02e470ed30d1759f4b7",
-"templates/blog/post_detail.html": "10d8647cd38b8ce01b2558ba0832c6d1a3d29659",
-"templates/blog/post_list.html": "acf1bd80fab9cf9598cdd369d83baedeae6b8144",
-"templates/blog/post_update.html": "500adf7810ffe8f8aadb9fd2db6a9ead94d570dc",
+"templates/base.html": "392a5ec10111f0bf852a797f4b60d4948aa6df78",
+"templates/blog/post_create.html": "f986bf228c3b6b52649b4a8efdcd3dcdaaef3662",
+"templates/blog/post_delete.html": "e27c717a88124c5056abe8d85cf2d524da5c0fd1",
+"templates/blog/post_detail.html": "be851383d53781906d240b39a1d3bb86ceb1403d",
+"templates/blog/post_list.html": "156938057d007bc91ac5981094a0a7869e6786d5",
+"templates/blog/post_update.html": "e492716becd52b0ae61d5f9150abc6555b17f2d0",
 "templates/components/footer.html": "1e0f098a3925ea44a862cc6df9bdeed929c89bf2",
 "templates/components/header.html": "29a756beac3097bd01893d6f03d9dfdd52981c0d",
 "templates/components/product_card.html": "59c9964b6f4e6b7dd6690c567c1d3ce008db4014",
-"templates/pages/about.html": "e88f80a4449c1a2114ea52779cb1b451f9746cea",
-"templates/pages/home.html": "7f842d30f39aa238bccdc04b5f2cb9830601c83a"
+"templates/pages/about.html": "71447a86b157e961b3fbba8de035e8d25d6c8c87",
+"templates/pages/home.html": "1c745421ee73a5d0c26be32f404ca48a51856b79"
 },
 "imported": {
 ".gitignore": "99e9d689bf9d5853e7140a023c2559b7c2e14381",
@@ -111,15 +111,15 @@
 "static/css/pages/home.css": "3b02a7fe505e60d63e8f0bb364e5d60e39182fe9",
 "static/css/pages/product_detail.css": "adc83b19e793491b1c6ea0fd8b46cd9f32e592fc",
 "static/css/pages/products.css": "cab72138011ca9f92aec0783f2af3200a39aad9f",
-"templates/base.html": "d2dfb584996c79eda08343117d49ad9983b5d4f9",
+"templates/base.html": "948a0933c6c6381e71c74fcd1664f057edf158d5",
 "templates/components/footer.html": "4225a5771eefd24e7493408a5430a88eb94fd799",
 "templates/components/header.html": "871f7b12589abf0d7836328e5b618acc83902807",
 "templates/components/product_card.html": "59c9964b6f4e6b7dd6690c567c1d3ce008db4014",
-"templates/pages/cart.html": "99b3c1d4778ba95b0902d5a24e7781496df64ce3",
-"templates/pages/checkout.html": "bf5d340ccadb540042547d8eb849775384df677a",
-"templates/pages/home.html": "52aa380b51beda3499ebac583e5000866a2489c4",
+"templates/pages/cart.html": "fe7b80e44f8d4e7c99f020e1b72cceaf3f3496fc",
+"templates/pages/checkout.html": "df8bb84736863e1b0d0552f8c147ae33ec9e15a9",
+"templates/pages/home.html": "0c65917f7e24d840cda4ce0ac5b92f42e0f5d9a7",
 "templates/pages/order_done.html": "8ce9e8f8fedda3f06e749a9290a742099b4224a6",
-"templates/pages/product_detail.html": "e6b2fe97c2b556cb0d1545bc82f95f2982343cc1",
-"templates/pages/products.html": "f73273391e1df658e653c8a76f36a1c8d2a51d2e"
+"templates/pages/product_detail.html": "aa978d3d8007ca8fd9bbada932b9c289106f6627",
+"templates/pages/products.html": "53447b1974693e98926aeccc2e275e6de47fc1be"
 }
 }

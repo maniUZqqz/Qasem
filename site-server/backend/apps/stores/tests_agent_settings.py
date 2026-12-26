@@ -1,5 +1,5 @@
-"""آزمون‌های «stores» — موضوع: agent settings (23 آزمون در 5 کلاس).
-کلاس‌ها: SettingsModelTests، ViolationTests، PromptTests، EnforcementTests، SettingsAPITests.
+"""آزمون‌های «stores» — موضوع: agent settings (29 آزمون در 6 کلاس).
+کلاس‌ها: SettingsModelTests، ViolationTests، PromptTests، EnforcementTests، GroundedReplyTests، SettingsAPITests.
 اجرا: `python manage.py test apps.stores.tests_agent_settings`
 
 Settings that actually change what the agent says.
@@ -12,7 +12,7 @@ owner writes a rule that would break a promise made to their customers.
 from unittest.mock import MagicMock, patch
 
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 
 from apps.customers.models import Conversation, Customer
 from apps.products.models import Product
@@ -203,6 +203,98 @@ class EnforcementTests(TestCase):
         self.assertTrue(run_sales_agent(self.conversation, "سلام")["reply"])
 
 
+class CustomerFirstTests(SimpleTestCase):
+    """پاسخِ مشتری در صفِ سرورِ پردازش جلوتر از بقیهٔ متن‌هاست."""
+
+    def test_a_waiting_customer_goes_before_captions_and_background_work(self):
+        """۲۰ < ۵۰ < ۸۰؛ و بعد از بلوک به حالتِ پیشین برمی‌گردد."""
+        from services.ai import background as bg
+
+        self.assertEqual(bg.job_priority(), bg.JOB_PRIORITY_INTERACTIVE)
+        with bg.background():
+            self.assertEqual(bg.job_priority(), bg.JOB_PRIORITY_BACKGROUND)
+            with bg.person_waiting():
+                self.assertEqual(bg.job_priority(), bg.JOB_PRIORITY_PERSON)
+        self.assertLess(bg.JOB_PRIORITY_PERSON, bg.JOB_PRIORITY_INTERACTIVE)
+        self.assertEqual(bg.job_priority(), bg.JOB_PRIORITY_INTERACTIVE)
+
+
+class GroundedReplyTests(TestCase):
+    """دستیارِ فروش فقط عددی را می‌گوید که در دادهٔ فروشگاه هست و کالای پرسیده‌شده را پیدا می‌کند (آزمونِ واقعیِ ۱۴۰۵/۱۰/۰۵)."""
+
+    def setUp(self):
+        """فروشگاهی با کالاهای هم‌خانواده؛ کالای پرسیده‌شده میانِ کالاهای پرشمارِ مشابه است."""
+        self.owner = User.objects.create_user("grounded-owner", password="x")
+        self.store = Store.objects.create(owner=self.owner, name="فروشگاه آبیاری")
+        for n in range(1, 15):
+            Product.objects.create(store=self.store, name=f"آبپاش مدل {n}", description="آبپاش ضربه‌ای فلنج‌دار", price=100_000 + n * 1000)
+        self.gear = Product.objects.create(store=self.store, name="آبپاش گیربکسی سودو", description="بدنهٔ فلنجی ۴ اینچ", price=750_000)
+        self.flange = Product.objects.create(store=self.store, name="فلنج پلی‌اتیلن ۱۱۰", description="فلنج", price=90_000)
+        for n in range(15, 45):
+            Product.objects.create(store=self.store, name=f"شیر برقی {n}", description="شیر برقی یک اینچ", price=200_000)
+        customer = Customer.objects.create(store=self.store, name="مشتری")
+        self.conversation = Conversation.objects.create(store=self.store, customer=customer)
+
+    def _provider(self, *texts):
+        """ارائه‌دهندهٔ ساختگی که به‌ترتیب همین متن‌ها را پاسخ می‌دهد."""
+        provider = MagicMock()
+        provider.generate_json.side_effect = [({**GOOD_REPLY, "reply": t}, "{}") for t in texts]
+        return provider
+
+    def test_the_product_the_customer_named_comes_first(self):
+        """آزمون: کالای نام‌برده اول می‌آید، حتی وقتی ده‌ها کالای دیگر یکی از واژه‌ها را دارند."""
+        from apps.customers.agent import keyword_products
+
+        self.assertEqual(keyword_products(self.store, "سلام، آبپاش گیربکسی سودو چه سایزی دارید؟")[0].id, self.gear.id)
+        self.assertEqual(keyword_products(self.store, "قیمت فلنج ۱۱۰ چنده")[0].id, self.flange.id)
+        self.assertEqual(keyword_products(self.store, "فلنج 110")[0].id, self.flange.id)
+
+    def test_a_question_without_a_product_still_gets_products(self):
+        """آزمون: پیامِ بی نامِ کالا هم فهرستِ کالا می‌گیرد."""
+        from apps.customers.agent import CATALOG_LIMIT, keyword_products
+
+        self.assertEqual(len(keyword_products(self.store, "سلام خسته نباشید")), CATALOG_LIMIT)
+        self.assertTrue(keyword_products(self.store, "چرخ خیاطی"))
+
+    def test_numbers_that_are_not_in_the_shop_data_are_found(self):
+        """آزمون: اندازه و قیمتِ ساختگی پیدا می‌شود؛ عددِ واقعی، جمعِ سفارش و شمردن نه."""
+        from apps.customers.agent import invented_numbers
+
+        facts = {"price": "600000", "sizes": ["1 1/2", "110"]}
+        self.assertEqual(invented_numbers("سایزهای ۹۰ و ۱۶۰ میلی‌متر داریم", facts), ["90", "160"])
+        self.assertEqual(invented_numbers("وزنش ۴٫۳۸۱ کیلوگرم است", facts), ["4٫381"])
+        for fine in ("سایزِ ۱ ۱/۲ و ۱۱۰ داریم", "قیمتش ۶۰۰٬۰۰۰ تومان است", "۶۰۰ هزار تومان", "سه عدد می‌شود ۱٬۸۰۰٬۰۰۰ تومان", "یک میلیون و ۸۰۰ هزار", "۲ تا ۳ روزِ کاری"):
+            self.assertEqual(invented_numbers(fine, facts), [], fine)
+
+    @patch("apps.customers.agent.text_provider")
+    def test_an_invented_size_is_never_sent(self, mock_provider):
+        """آزمون: پاسخِ با سایزِ ساختگی کنار می‌رود و پاسخِ درستِ بعدی فرستاده می‌شود."""
+        mock_provider.return_value = self._provider("آبپاش گیربکسی در سایزهای ۹۰ و ۱۶۰ موجود است.", "بدنهٔ فلنجیِ ۴ اینچ دارد و قیمتش ۷۵۰ هزار تومان است.")
+        from apps.customers.agent import run_sales_agent
+
+        self.assertIn("۴ اینچ", run_sales_agent(self.conversation, "آبپاش گیربکسی سودو چه سایزی دارد؟")["reply"])
+
+    @patch("apps.customers.agent.text_provider")
+    def test_when_every_reply_invents_a_person_answers(self, mock_provider):
+        """آزمون: اگر همهٔ پاسخ‌ها عددِ ساختگی داشته باشند، گفتگو به انسان سپرده می‌شود."""
+        mock_provider.return_value = self._provider(*["سایزِ ۱۶۰ داریم."] * 4)
+        from apps.customers.agent import SalesRulesUnmet, run_sales_agent
+
+        with self.assertRaises(SalesRulesUnmet):
+            run_sales_agent(self.conversation, "آبپاش گیربکسی چه سایزی دارد؟")
+
+    def test_an_earlier_wrong_reply_is_not_a_source(self):
+        """آزمون: عددِ پاسخِ قبلیِ خودِ دستیار منبع نیست؛ عددی که مشتری گفته هست."""
+        from apps.customers.agent import people_said
+        from apps.customers.models import Message
+
+        Message.objects.create(conversation=self.conversation, role=Message.Role.CUSTOMER, text="برای ۲۵ هکتار می‌خواهم")
+        Message.objects.create(conversation=self.conversation, role=Message.Role.AI, text="سایزِ ۱۶۰ مناسب است")
+        said = people_said(self.conversation)
+        self.assertIn("۲۵", said)
+        self.assertNotIn("۱۶۰", said)
+
+
 class SettingsAPITests(TestCase):
     """مجموعهٔ آزمون‌های «Settings APITests» (پایه: TestCase)."""
 
@@ -263,3 +355,50 @@ class SettingsAPITests(TestCase):
         stranger = User.objects.create_user("settings-stranger", password="x")
         self.client.force_login(stranger)
         self.assertEqual(self.client.get(self.url).status_code, 404)
+
+
+class CreditMathTests(TestCase):
+    """حسابِ بستهٔ اعتباری در کد (بستهٔ ۵۰ توکنیِ چغر = یک برنامهٔ کامل، نه «چندین برنامه»)."""
+
+    def setUp(self):
+        """همان سه محصولِ واقعیِ چغر: بستهٔ توکن، برنامهٔ کامل، برنامهٔ تکی."""
+        from apps.products.models import ProductAttribute
+
+        self.owner = User.objects.create_user("credit-owner", password="x")
+        self.store = Store.objects.create(owner=self.owner, name="چغر")
+        rows = [("بستهٔ توکنِ «عادی» — ۵۰ توکن", 600_000, "تعدادِ توکن", "۵۰"),
+                ("برنامهٔ ورزشی + غذایی با هوش مصنوعی", 600_000, "هزینه", "۵۰ توکن"),
+                ("برنامهٔ تکی با هوش مصنوعی", 300_000, "هزینه", "۲۵ توکن"),
+                ("برنامه‌سازِ دستی", 0, "هزینهٔ فعلی", "۰ توکن")]
+        for name, price, key, value in rows:
+            product = Product.objects.create(store=self.store, name=name, price=price)
+            ProductAttribute.objects.create(product=product, key=key, value=value)
+        self.conversation = Conversation.objects.create(store=self.store, customer=Customer.objects.create(store=self.store, name="مربی"))
+
+    def test_counts_are_exact(self):
+        """آزمون: یک برنامهٔ کامل، دو برنامهٔ تکی؛ کارِ رایگان در حساب نمی‌آید."""
+        from apps.customers.agent import credit_math
+
+        text = "\n".join(credit_math(self.store.products.all()))
+        self.assertIn("exactly 1 × «برنامهٔ ورزشی", text)
+        self.assertIn("exactly 2 × «برنامهٔ تکی", text)
+        self.assertNotIn("دستی", text)
+
+    def test_a_shop_without_packs_gets_nothing(self):
+        """آزمون: فروشگاهِ معمولی هیچ خطِ تازه‌ای در پرامپت ندارد."""
+        from apps.customers.agent import credit_math
+
+        shop = Store.objects.create(owner=self.owner, name="ابزار")
+        Product.objects.create(store=shop, name="فلنج ۱۱۰", price=90_000)
+        self.assertEqual(credit_math(shop.products.all()), [])
+
+    @patch("apps.customers.agent.text_provider")
+    def test_a_vague_count_is_never_sent(self, mock_provider):
+        """آزمون: «چندین برنامه» رد می‌شود و پاسخِ دقیق می‌رود."""
+        provider = MagicMock()
+        provider.generate_json.side_effect = [({**GOOD_REPLY, "reply": t}, "{}") for t in (
+            "با یک بستهٔ ۵۰ توکنی می‌توانید چندین برنامه بسازید.", "با یک بستهٔ ۵۰ توکنی یک برنامهٔ کامل یا ۲ برنامهٔ تکی می‌سازید.")]
+        mock_provider.return_value = provider
+        from apps.customers.agent import run_sales_agent
+
+        self.assertIn("یک برنامهٔ کامل", run_sales_agent(self.conversation, "با هر بستهٔ توکن چند برنامه می‌شود ساخت؟")["reply"])

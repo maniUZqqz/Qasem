@@ -70,7 +70,7 @@ def status(store) -> tuple[bool, str]:
 
 
 def outage(store) -> bool:
-    """مدل الان نیست ولی «با صبر درست می‌شود» (⇒ ارزشِ «در صف تا روشن شدنِ سرورِ پردازش» دارد)؟"""
+    """مدل الان نیست ولی «با صبر درست می‌شود» (⇒ ارزشِ «در صفِ سرورِ پردازش» دارد)؟"""
     ok, _note, parkable = _probe(store)
     return (not ok) and parkable
 

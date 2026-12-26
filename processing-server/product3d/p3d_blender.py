@@ -193,9 +193,43 @@ def clean_mesh(obj, diag, max_hole_edges=24, smooth_iter=2):
     return st
 
 
+def srgb_to_linear(c):
+    """یک مؤلفهٔ رنگِ sRGB (۰..۱) ⇐ خطی. گره‌های Blender رنگِ خطی می‌خواهند؛ رنگِ عکس sRGB است: مشکیِ ۴۶/۲۵۵ اگر تبدیل نشود خاکستریِ ۱۱۸ دیده می‌شود."""
+    c = min(max(float(c), 0.0), 1.0)
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def point_colors(obj):
+    """رنگِ خطیِ رأس‌ها (N×4 float32) از ویژگیِ «Col»، یا None اگر رنگِ رأسی ندارد. ورودی: شیء. بی اثرِ جانبی."""
+    at = obj.data.color_attributes.get("Col")
+    if at is None or at.domain != "POINT" or len(at.data) != len(obj.data.vertices):
+        return None
+    c = np.empty(len(at.data) * 4, dtype=np.float32)
+    at.data.foreach_get("color", c)
+    return c.reshape(-1, 4)
+
+
+def carry_colors(obj, old_verts, old_colors):
+    """رنگِ مشِ قبلی را روی مشِ بازسازی‌شده می‌گذارد (هر رأسِ تازه رنگِ نزدیک‌ترین رأسِ قبلی). ورودی: شیء، رأس‌ها و رنگ‌های قبلی. خروجی: True.
+
+    پیش‌تر رنگ با بازسازی دور ریخته می‌شد و پهلو و پشتِ مدل یک رنگِ یکدستِ اشتباه می‌گرفت (آبپاشِ مشکیِ ABAone با هالهٔ سفید، ۱۴۰۵/۱۰/۰۵)."""
+    from mathutils import kdtree
+    tree = kdtree.KDTree(len(old_verts))
+    for i, p in enumerate(old_verts):
+        tree.insert(p, i)
+    tree.balance()
+    new, _f = mesh_arrays(obj)
+    near = np.fromiter((tree.find(p)[1] for p in new), dtype=np.int64, count=len(new))
+    for a in list(obj.data.color_attributes):
+        obj.data.color_attributes.remove(a)
+    at = obj.data.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
+    at.data.foreach_set("color", old_colors[near].astype(np.float32).ravel())
+    return True
+
+
 def remesh_voxel(obj, diag, divisions=220):
     """بازسازیِ یکدستِ مش با Remesh (voxel): مشِ خراب (لبهٔ ناجور، تکه‌تکه) را به یک سطحِ بستهٔ تمیز تبدیل می‌کند. رنگِ رأس‌ها از بین می‌رود
-    (رنگ از عکس و رنگِ پایه می‌آید). ورودی: شیء، قطرِ جعبه، تعدادِ تقسیم. خروجی: اندازهٔ voxel. اثر جانبی: تغییرِ مشِ شیء."""
+    (carry_colors برشان می‌گرداند). ورودی: شیء، قطرِ جعبه، تعدادِ تقسیم. خروجی: اندازهٔ voxel. اثر جانبی: تغییرِ مشِ شیء."""
     voxel = max(diag / float(divisions), 1e-6)
     md = obj.modifiers.new("nm_remesh", "REMESH")
     md.mode = "VOXEL"
@@ -549,13 +583,14 @@ def stage_build(job):
     res["timings"]["cleanup"] = round(time.time() - t, 2)
     v1, f1 = mesh_arrays(src)
     res["topology_after"] = M.topology_stats(f1, len(v1))
-    # مشِ هنوز خراب (لبهٔ ناجور) یا خواستهٔ صریح ⇐ بازسازیِ voxel؛ رنگِ رأس از دست می‌رود
+    # مشِ هنوز خراب (لبهٔ ناجور) یا خواستهٔ صریح ⇐ بازسازیِ voxel؛ رنگِ رأس‌ها از مشِ قبلی منتقل می‌شود
     mode = str(job.get("remesh", "auto"))
     if mode == "voxel" or (mode == "auto" and res["topology_after"]["nonmanifold"] > 0):
+        old_colors = point_colors(src) if has_vcol else None
         vox = remesh_voxel(src, diag)
-        has_vcol = False
+        has_vcol = old_colors is not None and len(src.data.vertices) > 0 and carry_colors(src, v1, old_colors)
         v1, f1 = mesh_arrays(src)
-        res["remesh"] = {"applied": True, "voxel_m": round(vox, 6), "tris": int(len(f1))}
+        res["remesh"] = {"applied": True, "voxel_m": round(vox, 6), "tris": int(len(f1)), "colors_kept": bool(has_vcol)}
         res["topology_after"] = M.topology_stats(f1, len(v1))
         res["cleaned_tris"] = int(len(f1))
     else:
@@ -563,7 +598,7 @@ def stage_build(job):
         res["cleaned_tris"] = int(len(f1))
 
     photos = list(job.get("photos") or [])
-    fb = [c / 255.0 for c in (job.get("fallback_color") or [150, 150, 150])]
+    fb = [srgb_to_linear(c / 255.0) for c in (job.get("fallback_color") or [150, 150, 150])]
     attach_projection(src, photos, fb)
 
     progress(0.14, "scale")
@@ -758,13 +793,17 @@ def studio_world(sc, strength=0.45):
 #: نگاشتِ رنگِ رندرهای محصول، به ترتیبِ ترجیح. پیش‌فرضِ Blender 4 (AgX) رنگ‌های اشباع را کم‌رنگ می‌کند (آزمونِ واقعیِ ۱۴۰۵/۰۹/۲۸:
 #: فوم‌رولرِ زردِ چغر کِرِم شد)؛ «Khronos PBR Neutral» دقیقاً برای عکسِ فروشگاهیِ محصول ساخته شده و رنگِ پایه را همان‌طور نشان می‌دهد.
 VIEW_TRANSFORMS = ("Khronos PBR Neutral", "Standard")
+#: نوردهیِ دوربین (EV). چراغ‌های استودیو حدودِ پنج برابرِ «نورِ برابر با عکس» است: بی این عدد خاکستریِ میانه سفید و هر کالای مشکی
+#: نقره‌ای/کروم دیده می‌شد (درپوش و آبپاشِ ABAone، ۱۴۰۵/۱۰/۰۵). با این مقدار روشنیِ رندر با روشنیِ عکس یکی است؛ اگر عوضش کردید منحنیِ
+#: RENDER_L_CURVE در p3d_qc.py را هم دوباره بسنجید.
+STUDIO_EXPOSURE = -2.2
 
 
-def product_color_management(sc):
+def product_color_management(sc, exposure=None):
     """نگاشتِ رنگِ صحنه را برای عکسِ محصول تنظیم می‌کند (رنگِ واقعیِ کالا، نه نگاشتِ سینمایی).
 
-    ورودی: scene. خروجی: نامِ نگاشتِ انتخاب‌شده (یا نامِ فعلی اگر هیچ‌کدام در این نسخهٔ Blender نبود).
-    اثر جانبی: view_transform، look=None، exposure=0 و gamma=1 روی scene.
+    ورودی: scene، exposure (EV؛ None = STUDIO_EXPOSURE). خروجی: نامِ نگاشتِ انتخاب‌شده (یا نامِ فعلی اگر هیچ‌کدام در این نسخهٔ Blender نبود).
+    اثر جانبی: view_transform، look=None، exposure و gamma=1 روی scene.
     """
     vs = sc.view_settings
     for name in VIEW_TRANSFORMS:
@@ -777,7 +816,7 @@ def product_color_management(sc):
         vs.look = "None"
     except Exception:  # noqa: BLE001
         pass
-    vs.exposure = 0.0
+    vs.exposure = float(STUDIO_EXPOSURE if exposure is None else exposure)
     vs.gamma = 1.0
     return vs.view_transform
 
@@ -883,7 +922,7 @@ def stage_render(job):
     except Exception:  # noqa: BLE001
         pass
     studio_world(sc)
-    view = product_color_management(sc)
+    view = product_color_management(sc, q.get("exposure"))
     objs = [o for o in bpy.data.objects if o.type == "MESH" and not o.hide_render]
     if not objs:
         raise RuntimeError("no visible model in build.blend")

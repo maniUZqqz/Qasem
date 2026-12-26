@@ -423,3 +423,21 @@ class RepairIdeasTests(TestCase):
         self.assertEqual(item.meta["needs_you"], producers.IDEAS_FULL_FA)
         self.assertEqual(other.status, S.FAILED)                           # خطای دیگر دست‌نخورده
         self.assertIn("ideas", repair.STEPS)
+
+
+class NewPlaceholderTests(SimpleTestCase):
+    """پولیشی که جای خالیِ تازه («[a]») می‌سازد پذیرفته نمی‌شود (آزمونِ واقعیِ ۱۲/۲۶)."""
+
+    def test_a_new_placeholder_is_rejected_and_an_old_one_is_not(self):
+        """«[a]»ِ تازه ⇒ failed و متنِ قبلی می‌ماند؛ متنِ بی‌جای‌خالی ⇒ از این بررسی رد می‌شود."""
+        from types import SimpleNamespace
+
+        from . import ai
+
+        draft = "سلام، این متنِ آمادهٔ معرفیِ کارِ ماست و جای خالی ندارد."
+        shop = SimpleNamespace(pk=1)
+        bad = ai.polish_outcome(shop, {}, draft, "caption", ask=lambda s, p: {"draft": "سلام [a]، این متنِ تازهٔ معرفیِ کارِ ماست و خوب است."})
+        self.assertEqual((bad.text, bad.kind), (None, "failed"))
+        self.assertIn("جای خالیِ تازه", bad.reason)
+        good = ai.polish_outcome(shop, {}, draft, "caption", ask=lambda s, p: {"draft": "سلام! این متنِ تازهٔ معرفیِ کارِ ماست؛ کوتاه و روشن."})
+        self.assertNotIn("جای خالیِ تازه", good.reason)

@@ -255,6 +255,9 @@ BASE_TPL = '''<!doctype html>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{%% block title %%}%(title)s{%% endblock %%}</title>
+  {%% block meta %%}{%% endblock %%}
+  <meta name="theme-color" content="%(brand)s">
+  <link rel="icon" href="%(icon)s">
   {%% load static %%}
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
   <link rel="stylesheet" href="{%% static 'css/base.css' %%}">
@@ -282,7 +285,11 @@ BASE_TPL = '''<!doctype html>
 PAGE_TPL = '''{%% extends "base.html" %%}
 {%% load static %%}
 
-{%% block title %%}%(title)s · {{ SITE_TITLE }}{%% endblock %%}
+{%% block title %%}%(title)s{%% endblock %%}
+
+{%% block meta %%}
+%(meta)s
+{%% endblock %%}
 
 {%% block extra_css %%}
 <link rel="stylesheet" href="{%% static 'css/pages/%(css)s.css' %%}">

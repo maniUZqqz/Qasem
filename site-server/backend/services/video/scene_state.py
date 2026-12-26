@@ -361,10 +361,76 @@ def people_allowed(scene, product=None, state: "SceneState | None" = None) -> bo
 
 
 _CLAUSE = re.compile(r"(?<=[.;,!?])\s+")
+#: جایی که «چیز» از «جا و حال»ِ صحنه جدا می‌شود («… interface on a tablet | in a bright gym»)
+_PLACE = re.compile(r"\s+(?=(?:with|while|beside|next to|near|in front of|inside|in an?|in the|on an?|on the|against)\s)", re.IGNORECASE)
 _JOINER = re.compile(
     r"\s+(?=(?:with|while|as|and|beside|next to|near|by|in front of|then|where)\s)",
     re.IGNORECASE,
 )
+
+
+#: رابطِ برنامه، سایت و سند: چیزی که مدلِ ویدیو با حروفِ بی‌معنی از خودش می‌سازد (ویدیوی چغر، ۱۴۰۵/۱۰/۰۵: «اپِ Cheghr» با انگلیسیِ من‌درآوردی)
+_INTERFACE = re.compile(
+    r"\b(?:apps?|mobile application|interfaces?|ui|ux|dashboards?|screenshots?|web ?(?:site|page)s?|home ?page|"
+    r"notifications?|pdfs?|documents?|charts?|graphs?|infographics?|spreadsheets?|qr(?: codes?)?|browser|software|"
+    r"user panel|text overlays?|typography|lettering|handwriting)\b", re.IGNORECASE)
+#: وسیله‌ای که صفحه‌اش در قاب است؛ برای فروشگاهی که خودِ همین وسیله را می‌فروشد مجاز است
+_DEVICE = re.compile(r"\b(?:tablets?|smart ?phones?|phones?|laptops?|(?:computer|touch)?-?screens?|monitors?|ipads?)\b", re.IGNORECASE)
+#: «no text, no letters, no typography» خودش قید است، نه چیزی که در قاب باشد
+_NEGATED = re.compile(r"\b(?:no|without|free of)\b[^.;,]*", re.IGNORECASE)
+#: پرامپتی که پس از بریدن فقط جا و نور دارد («in a bright gym, …») یک موضوع می‌خواهد
+_STARTS_WITH_PLACE = re.compile(r"^(?:in|on|inside|with|against|next to|near|beside|while)\b", re.IGNORECASE)
+#: واژه‌هایی در نام یا دستهٔ محصول که یعنی خودِ محصول صفحه دارد
+DEVICE_WORDS = frozenset({
+    "گوشی", "موبایل", "تبلت", "لپ‌تاپ", "لپتاپ", "مانیتور", "تلویزیون", "رایانه", "کامپیوتر", "نمایشگر", "قاب", "گلس", "شارژر", "هولدر",
+    "phone", "smartphone", "tablet", "laptop", "monitor", "tv", "television", "computer", "ipad", "iphone", "case", "charger",
+})
+#: در متنِ مثبت گفته می‌شود (Wan با cfg برابرِ ۱ پرامپتِ منفی را نمی‌خواند)
+NO_SCREENS = "no app interface, no screens, no documents, no writing anywhere"
+
+
+def shows_screen(text: str, product=None) -> bool:
+    """آیا این متن رابطِ برنامه، سایت، سند یا صفحهٔ روشنِ یک وسیله را در قاب می‌گذارد؟
+
+    ورودی: text (پرامپتِ انگلیسیِ صحنه)، product (اختیاری؛ فروشندهٔ گوشی و لپ‌تاپ خودِ وسیله را نشان می‌دهد)؛ خروجی: bool.
+    """
+    text = _NEGATED.sub(" ", text or "")
+    if _INTERFACE.search(text):
+        return True
+    sells_device = product is not None and any(w in DEVICE_WORDS for w in _product_words(product))
+    return bool(_DEVICE.search(text)) and not sells_device
+
+
+def without_screens_text(text: str, product=None) -> str:
+    """بخش‌هایی از پرامپتِ صحنه که رابطِ برنامه یا سند را نشان می‌دهد بیرون می‌آید و بقیه (جا، نور، سبک) می‌ماند.
+
+    «the Cheghr app interface on a tablet, in a bright gym, warm light» ⇒ «in a bright gym, warm light».
+    """
+    kept = []
+    for clause in _CLAUSE.split((text or "").strip()):
+        if not clause.strip():
+            continue
+        if not shows_screen(clause, product):
+            kept.append(clause.strip())
+            continue
+        rest = [p.strip() for p in _PLACE.split(clause) if p.strip() and not shows_screen(p, product)]
+        if rest and len(" ".join(rest).split()) >= 3:
+            kept.append(" ".join(rest).rstrip(".;,!? ") + ("," if clause.rstrip().endswith(",") else ""))
+    out = " ".join(kept).strip().rstrip(",;").strip()
+    return f"A tidy real-world scene {out}" if _STARTS_WITH_PLACE.match(out) else out
+
+
+def without_screens(state: "SceneState | None", product=None) -> "SceneState | None":
+    """همان وضعیتِ پیوستگی بی اشیا، جا یا کنشی که رابط و سند را به صحنهٔ بعد می‌برد."""
+    if state is None:
+        return None
+    nxt = SceneState.from_dict(state.as_dict())
+    nxt.objects = [o for o in nxt.objects if not shows_screen(o, product)]
+    if shows_screen(nxt.action, product):
+        nxt.action = CAMERA_ONLY_MOTION
+    if shows_screen(nxt.location, product):
+        nxt.location = ""
+    return nxt
 
 
 def without_people_text(text: str) -> str:
@@ -617,6 +683,15 @@ def compile_prompt(
             motion = CAMERA_ONLY_MOTION
     elif not visual:
         visual = product_shot_prompt(product, product_name=product_name, state=state)
+    # سناریوهای پیشین هم «app interface on a tablet» دارند؛ همین‌جا هم بیرون می‌آید
+    screens = shows_screen(visual, product)
+    if screens:
+        visual = without_screens_text(visual, product)
+        if len(visual.split()) < 4:
+            visual = product_shot_prompt(product, product_name=product_name, state=without_screens(state, product))
+    state = without_screens(state, product)
+    if shows_screen(motion, product):
+        motion = CAMERA_ONLY_MOTION
     scene_text = _trim_words(visual, SCENE_WORD_BUDGET)
     if attempt > 1 and any(c in _SIMPLIFY_MOTION_FOR for c in causes):
         motion = SIMPLE_MOTION
@@ -625,6 +700,8 @@ def compile_prompt(
     parts = [scene_text]
     if product_only:
         parts.append(PRODUCT_ONLY)
+    if screens:
+        parts.append(NO_SCREENS)
     if motion:
         parts.append(f"Motion: {motion}")
     people = (not product_only) and has_people(scene, state)

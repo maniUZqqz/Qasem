@@ -82,14 +82,14 @@ def _ref_font(path: str):
     return ImageFont.truetype(path, REF)
 
 
-@lru_cache(maxsize=64)
-def _px_font(path: str, px: int):
-    """فونت را با اندازهٔ px (حداقل ۴) باز می‌کند.
+@lru_cache(maxsize=96)
+def _px_font(path: str, px: float):
+    """فونت را با اندازهٔ px (حداقل ۴؛ کسری هم می‌شود) باز می‌کند.
 
     ورودی: path, px؛ خروجی: ImageFont.truetype(…).
     فراخوانی‌شده از: همین فایل: draw_line, line_width_px.
     """
-    return ImageFont.truetype(path, max(4, int(px)))
+    return ImageFont.truetype(path, max(4.0, float(px)))
 
 
 def is_rtl(text: str, direction: str = "auto") -> bool:
@@ -306,9 +306,38 @@ def draw_line(draw: ImageDraw.ImageDraw, x: float, baseline: float, text: str, f
     """یک خط را با لبهٔ چپِ x و خطِ پایهٔ baseline (پیکسل) می‌کشد."""
     if not text:
         return
-    f = _px_font(fonts.resolve(font, weight), round(px_size))
+    f = _px_font(fonts.resolve(font, weight), _exact(px_size))
     shaped = textlayer._shape(text, rtl)
     draw.text((x, baseline), shaped, font=f, fill=fill, anchor="ls", **textlayer._kw(rtl))
+
+
+#: زیرِ این اندازه (پیکسل) متن چهاربرابر بزرگ کشیده و کوچک می‌شود
+FINE_BELOW = 44
+
+
+def _exact(px: float) -> float:
+    """اندازهٔ فونت تا یک‌شانزدهمِ پیکسل (کشِ فونت کوچک بماند ولی گردکردن پهنای خط را عوض نکند)."""
+    return round(float(px) * 16) / 16
+
+
+def fine_line(x: float, baseline: float, text: str, font: str, weight: int, px_size: float, rtl: bool):
+    """یک خطِ ریز ⇒ (ماسکِ L، چپ، بالا) با پهنای درست؛ متنِ تهی ⇒ None.
+
+    چرا (۱۴۰۵/۱۰/۰۵): FreeType در اندازهٔ کوچک پهنای هر حرف را به پیکسلِ کامل گرد می‌کند؛ خطِ ۱۰ پیکسلی تا ۵٪ پهن‌تر از اندازه‌گیری درمی‌آمد و لبهٔ
+    راستِ متنِ فارسی در پیش‌نمایش و تصویرِ خروجی ناصاف می‌شد و از کارت بیرون می‌زد. چهاربرابر کشیدن و کوچک‌کردن هم پهنا را درست می‌کند هم لبه‌ها را نرم."""
+    if not text:
+        return None
+    k = 4
+    f = _px_font(fonts.resolve(font, weight), _exact(px_size * k))
+    shaped, kw = textlayer._shape(text, rtl), textlayer._kw(rtl)
+    l, t, r, b = _DRAW.textbbox((0, 0), shaped, font=f, anchor="ls", **kw)
+    if r <= l or b <= t:
+        return None
+    left, top = int((x * k + l) // k) - 1, int((baseline * k + t) // k) - 1
+    w, h = int((x * k + r) // k) + 2 - left, int((baseline * k + b) // k) + 2 - top
+    big = Image.new("L", (w * k, h * k), 0)
+    ImageDraw.Draw(big).text((x * k - left * k, baseline * k - top * k), shaped, font=f, fill=255, anchor="ls", **kw)
+    return big.reduce(k), left, top
 
 
 def line_width_px(text: str, font: str, weight: int, px_size: float, rtl: bool) -> float:
@@ -317,7 +346,7 @@ def line_width_px(text: str, font: str, weight: int, px_size: float, rtl: bool) 
     ورودی: text, font, weight, px_size, rtl؛ خروجی: float.
     فراخوانی می‌کند: _px_font.
     """
-    f = _px_font(fonts.resolve(font, weight), round(px_size))
+    f = _px_font(fonts.resolve(font, weight), _exact(px_size))
     return float(textlayer._len(_DRAW, text, f, rtl))
 
 

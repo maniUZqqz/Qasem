@@ -299,7 +299,7 @@ def heartbeat(request):
     try:
         from . import autopilot
 
-        autopilot.on_heartbeat(node)           # نسخهٔ تازهٔ عامل ⇒ آزمونِ خودکار؛ هرگز خطا نمی‌دهد
+        autopilot.on_heartbeat(node, step=False)     # نسخهٔ تازهٔ عامل ⇒ آزمونِ خودکار (کارهایش را tick می‌سازد)؛ هرگز خطا نمی‌دهد
     except Exception:  # noqa: BLE001
         logger.exception("compute: autopilot.on_heartbeat failed")
     control = _control(node)

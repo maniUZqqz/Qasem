@@ -44,7 +44,7 @@ class Base(SimpleTestCase):
         cls.items = fixtures.products(cls.refs)
         cls.src = fixtures.source()
         cls.info = fixtures.info("فروشگاهِ نمونه")
-        cls.cat = catalog_doc.new_doc(cls.info, cls.items, {}, {"featured": [1]}, cls.src)
+        cls.cat = catalog_doc.new_doc(cls.info, cls.items, {}, {"featured": [1], "force_toc": True}, cls.src)      # با فهرست، تا پیوندهای داخلیِ PDF هم سنجیده شود
         cls.cat_bundle = exports.make_bundle("catalog", cls.cat, cls.info, cls.src, "کاتالوگ نمونه", 1)
         steps = [{"title": f"گام {i}", "text": "توضیحِ کوتاه"} for i in range(1, 5)]
         cls.deck, _ = deck_doc.new_deck(cls.info, cls.items, {}, {"steps": steps, "featured": [1, 2], "team": [{"name": "نامِ نمونه", "role": "سمتِ نمونه"}]}, brief="یک ارائهٔ آزمایشی.")

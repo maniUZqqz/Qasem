@@ -86,7 +86,7 @@ urlpatterns = [
     path("schedule/rules/", views_rules.schedule_rule),
     path("schedule/preview/", views_rules.schedule_preview),
     path("schedule/release/", views_rules.schedule_release),
-    path("deferred/<uuid:uid>/", views_tonight.deferred_status),   # درخواستِ AI ِ «در صف تا روشن شدنِ سرورِ پردازش» (deferred.py)
+    path("deferred/<uuid:uid>/", views_tonight.deferred_status),   # درخواستِ AI ِ «در صفِ سرورِ پردازش» (deferred.py)
     path("deferred/<uuid:uid>/cancel/", views_tonight.deferred_cancel),
     path("readiness/", views_readiness.readiness_report),          # «اگر همین حالا گره را روشن کنند…»: فقط‌خواندنی (readiness.py)
     path("selftests/run/", views_platform.start),

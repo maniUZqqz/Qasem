@@ -115,7 +115,7 @@ function AiBox({ storeId, docId, brief, ov, onDone }: { storeId: string; docId: 
   const [text, setText] = useState(brief);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  // «در صف تا روشن شدنِ سرورِ پردازش»: پیش‌نویسِ هوش مصنوعی خودکار می‌رسد و (اگر طرح در این فاصله ویرایش نشده) جای پیش‌نویسِ آماده می‌نشیند
+  // «در صفِ سرورِ پردازش»: پیش‌نویسِ هوش مصنوعی خودکار می‌رسد و (اگر طرح در این فاصله ویرایش نشده) جای پیش‌نویسِ آماده می‌نشیند
   const qa = useQueuedAi<{ applied?: boolean; message?: string }>("deck-ai", `${storeId}:${docId}`, (r) => onDone(r?.message || "پیش‌نویسِ هوش مصنوعی رسید."));
   /**
    * تابع «run»: اجرای.
@@ -130,7 +130,7 @@ function AiBox({ storeId, docId, brief, ov, onDone }: { storeId: string; docId: 
     try {
       const r = await designApi.ai(storeId, docId, { brief: text, use_ai });
       qa.setQueued(r.queued);
-      onDone(r.queued ? "این درخواست «در صف تا روشن شدنِ سرورِ پردازش» ماند؛ پیش‌نویسِ آماده الان جایگزین شد و نسخهٔ هوش مصنوعی خودکار می‌رسد." : r.ai.message);
+      onDone(r.queued ? "این درخواست «در صفِ سرورِ پردازش» ماند؛ پیش‌نویسِ آماده الان جایگزین شد و نسخهٔ هوش مصنوعی خودکار می‌رسد." : r.ai.message);
     } catch (e) {
       setErr(apiError(e));
     } finally {

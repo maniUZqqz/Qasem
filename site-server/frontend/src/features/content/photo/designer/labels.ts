@@ -8,7 +8,7 @@ export const OPT_FA: Record<string, Record<string, string>> = {
   style: { solid: "تک‌رنگ", gradient: "شیب", studio: "استودیویی" },
   edge: { top: "از بالا", bottom: "از پایین", left: "از چپ", right: "از راست", full: "روی همه" },
   kind: { contact: "سایهٔ زیرِ محصول", drop: "سایهٔ پشتِ محصول", both: "هر دو", spotlight: "نورِ نقطه‌ای", vignette: "تیرگیِ گوشه‌ها", circle: "گرد", pill: "قرصی" },
-  fit: { cover: "پر کردن", contain: "جا دادن", keep: "همان‌جا", center: "وسط", hero: "درشت و وسطِ قاب" },
+  fit: { cover: "پر کردن", contain: "جا دادن", keep: "همان‌جا", center: "وسط", hero: "درشت و وسطِ قاب", free: "درشت، در جای خالیِ میانِ نوشته‌ها" },
   shape: { rect: "مستطیل", ellipse: "بیضی", line: "خط" },
   position: { tl: "بالا-چپ", tr: "بالا-راست", bl: "پایین-چپ", br: "پایین-راست", bottom_center: "پایین، وسط", top_center: "بالا، وسط" },
   focus: { smart: "خودکار", center: "وسط", top: "بالا", bottom: "پایین", left: "چپ", right: "راست" },

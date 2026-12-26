@@ -161,6 +161,27 @@ class WriteTests(ApiBase):
         self.assertTrue(all(i["category"] == "faq" for i in r2.json()["ideas"]))
 
 
+class BusyAiTests(ApiBase):
+    """هوش مصنوعی سرش شلوغ است و قالب‌های آماده هم تمام شده: درخواست در صف می‌ماند، نه خطا."""
+
+    def test_a_used_up_topic_waits_for_the_ai_instead_of_failing(self):
+        """parkable ⇒ ۲۰۰ با queued و پیامِ «در صف»؛ غیرِ parkable ⇒ همان خطای روشنِ قبلی."""
+        from unittest import mock
+
+        from .generator import IdeaPoolExhausted
+
+        for parkable, code in ((True, 200), (False, 400)):
+            boom = IdeaPoolExhausted("ایدهٔ تازه‌ای نمانده", ai={"tried": True, "ok": False, "parkable": parkable, "reason": "سرور مشغول است"})
+            with mock.patch("apps.ideabank.generator.generate_and_save", side_effect=boom), \
+                    mock.patch("apps.compute.deferred.defer", return_value={"id": 5}) as defer:
+                r = self.api.post(f"{self.base}/generate/", {"topic": "رایزر", "count": 3}, format="json")
+            self.assertEqual(r.status_code, code, r.content)
+            self.assertEqual(defer.called, parkable)
+            if parkable:
+                self.assertEqual(r.json()["queued"], {"id": 5})
+                self.assertIn("در صفِ سرورِ پردازش", r.json()["message"])
+
+
 class StartTests(ApiBase):
     """کلاسِ «StartTests»
 

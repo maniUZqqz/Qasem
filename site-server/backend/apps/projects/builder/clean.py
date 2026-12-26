@@ -19,6 +19,7 @@ MAX_DOC_BYTES = 1_500_000
 MAX_DEPTH = 8
 MAX_ITEMS = 60
 MAX_BLOCKS = 800
+ANCHOR_RE = re.compile(r'^[a-z][a-z0-9-]{1,30}$')
 ID_RE = re.compile(r'^[a-z0-9]{4,16}$')
 COLOR_RE = re.compile(r'^(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|#[0-9a-fA-F]{8}|t:(primary|on_primary|text|text2|muted|line|bg|surface|white|black))$')
 CLASS_RE = re.compile(r'^[A-Za-z_][\w -]*$')
@@ -364,6 +365,8 @@ class _Cleaner:
                 c = '-' if props[key] == '-' else clean_classes(props[key])
                 if c:
                     clean[key] = c
+        if ANCHOR_RE.match(str(props.get('anchor') or '')):      # لنگرِ بخش: منوی سایتِ یک‌صفحه‌ای با «#products» به همین‌جا می‌پرد
+            clean['anchor'] = props['anchor']
         if props.get('legacy'):
             clean['legacy'] = True
         if not clean.get('variant'):                # «چیدمانِ بخش» خالی = پیش‌فرض؛ کلیدش در سند نمی‌ماند (سندهای قبلی تغییر نکنند)

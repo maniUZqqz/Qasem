@@ -1043,9 +1043,23 @@ CELERY_BEAT_SCHEDULE["compute-maintenance"] = {
     "schedule": 60.0,
     "options": {"expires": 50},
 }
-# درخواست‌های هوش مصنوعیِ «در صف تا روشن شدنِ سرورِ پردازش» (compute.deferred): کارِ هوش مصنوعی است و تا ۱۵ دقیقه منتظرِ نوبتِ گره می‌ماند ⇒ روی صفِ «ai» ِ nm-celery-node؛
+# درخواست‌های هوش مصنوعیِ «در صفِ سرورِ پردازش» (compute.deferred): کارِ هوش مصنوعی است و تا ۱۵ دقیقه منتظرِ نوبتِ گره می‌ماند ⇒ روی صفِ «ai» ِ nm-celery-node؛
 # نخِ صفِ دقیقه‌ای (celery، ۴ نخ) را اشغال نکند
 CELERY_TASK_ROUTES["apps.compute.tasks.run_deferred"] = {"queue": "ai"}
+# هر کارِ دیگری که جوابِ مدلِ متن، زیرنویس یا گفتار را «منتظر می‌ماند». پیش‌تر در صفِ ۴نخیِ celery بودند: چهار زیرنویسِ منتظر کافی بود تا بریدنِ یک ویدیو هم شروع نشود
+# (آزمونِ دو فروشگاه، ۱۴۰۵/۱۰/۰۵). کارِ سنگینِ خودِ سایت (رندر، موج، پراکسی) عمداً در celery می‌ماند.
+for _name in (
+    "apps.ai.competitor_tasks.*", "apps.content.tasks_director.*", "apps.content.tasks_audio.mix_sound_task",
+    "apps.content.tasks_editing.captions_task", "apps.content.tasks_editing.transcribe_upload_task",
+    "apps.content.tasks_editing.translate_captions_task", "apps.content.tasks_editing.build_subtitles_task",
+    "apps.customers.tasks.analyse_call", "apps.customers.tasks.answer_inbound", "apps.customers.tasks.retry_conversation",
+    "apps.customers.tasks.retry_failed_ai_replies", "inbox.answer_later", "apps.mktplan.tasks.run_plan_task",
+    "apps.mobile.tasks.process_call", "apps.regen.tasks.prepare_session_task", "apps.shoot.tasks.analyze_task", "apps.shoot.tasks.voice_task",
+    "apps.photoedit.tasks.run_design_task", "apps.photoedit.tasks.genfill_translate_job_task", "apps.projects.tasks.run_site_job",
+    "apps.growth_engine.extraction.tasks.run_extraction_job", "apps.growth_engine.outreach.tasks.run_prepare_job",
+):
+    CELERY_TASK_ROUTES[_name] = {"queue": "ai"}
+del _name
 # تامنیل‌ساز: آزمونِ خودکارِ «پس‌زمینهٔ هوش مصنوعی» روی سرورِ پردازش (کار را در صفِ ماندگار می‌گذارد؛ با روشن‌شدنِ گره خودش اجرا و سنجیده می‌شود)
 CELERY_BEAT_SCHEDULE["thumbs-selftest"] = {
     "task": "apps.thumbs.tasks.selftest_when_online",

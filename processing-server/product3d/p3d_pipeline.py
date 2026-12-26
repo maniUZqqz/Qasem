@@ -279,7 +279,7 @@ def run(job, log=print):
     for p in trusted[:1]:
         a = np.asarray(Image.open(p["cut"]).convert("RGBA")).astype(np.float64)
         m = a[..., 3] > 127
-        mean_rgb = [float(x) for x in a[..., :3][m].mean(axis=0)] if m.any() else [150, 150, 150]
+        mean_rgb = [float(x) for x in np.median(a[..., :3][m], axis=0)] if m.any() else [150, 150, 150]       # رنگِ غالب، نه میانگینِ مشکی و زرد
     bjob = {"mesh": oriented, "work": work, "out": out, "frames": os.path.join(work, "frames"), "photos": [{"cut": p["cut"], "prm": p["prm"], "yaw": p["yaw"], "weight": p["weight"]} for p in trusted],
             "dims_cm": job.get("dims_cm") or None, "material": job.get("material") or "plastic", "lods": job.get("lods") or mq["lods"], "tex": job.get("tex") or mq["tex"],
             "smooth": job.get("smooth", 3 if engine == "triposr" else 1), "normal_strength": job.get("normal_strength", 0.5), "smooth_angle": job.get("smooth_angle", 50), "formats": job.get("formats") or ["glb", "fbx", "usdz", "obj", "blend"],

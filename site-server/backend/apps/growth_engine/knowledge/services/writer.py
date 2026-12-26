@@ -226,11 +226,11 @@ def run(version_id: int) -> GeneratedMessage | None:
         version.status = GeneratedMessage.Status.PROPOSED
     except ai.AiUnavailable as exc:
         version.status, version.error = GeneratedMessage.Status.FAILED, exc.message[:600]
-        try:                                              # با صبر درست می‌شود ⇒ «در صف تا روشن شدنِ سرورِ پردازش»؛ خودکار دوباره نوشته می‌شود (compute.deferred)
+        try:                                              # با صبر درست می‌شود ⇒ «در صفِ سرورِ پردازش»؛ خودکار دوباره نوشته می‌شود (compute.deferred)
             from apps.compute import deferred
 
             if deferred.is_outage(exc) and deferred.defer("growth.writer", None, {"version_id": version_id}, reason=exc.message):
-                version.error = (version.error.rstrip(" .") + ". این درخواست «در صف تا روشن شدنِ سرورِ پردازش» ماند و خودکار نوشته می‌شود.")[:600]
+                version.error = (version.error.rstrip(" .") + ". این درخواست «در صفِ سرورِ پردازش» ماند و خودکار نوشته می‌شود.")[:600]
         except Exception:  # noqa: BLE001 - صف نباید نوشتن را بخواباند
             logger.info("growth ai writer: could not queue version %s", version_id)
     except WriterError as exc:

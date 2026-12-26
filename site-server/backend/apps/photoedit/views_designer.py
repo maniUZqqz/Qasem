@@ -91,7 +91,7 @@ class DesignerInfoView(APIView):
             "quality": [{"key": "fast", "title": "سریع", "help": "بدونِ نقدِ هوش مصنوعی"}, {"key": "normal", "title": "معمولی", "help": "یک دورِ نقد و اصلاح"},
                         {"key": "best", "title": "دقیق", "help": "تا دو دورِ نقد و اصلاح (کندتر)"}],
             "tools": toolspec.ui_catalog(),
-            "slots": [{"key": k, "title": grid.SLOT_FA.get(k, k)} for k in toolspec.SLOTS],
+            "slots": [{"key": k, "title": grid.SLOT_FA.get(k, k)} for k in [*toolspec.SLOTS, "free"]],      # «free» فقط در ابزارهایی که خودشان این گزینه را دارند دیده می‌شود
             "fonts": services.fonts_list(),
             "ai": ai_status(store),
             "has_logo": services._store_logo(store) is not None,

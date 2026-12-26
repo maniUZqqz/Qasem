@@ -475,3 +475,25 @@ class TTSLanguageTests(SimpleTestCase):
 
         with self.assertRaises(TTSError):
             get_tts_provider(language="de")
+
+
+class PosterBadgeTests(SimpleTestCase):
+    """پوسترِ هوش مصنوعی: برچسبِ قیمت هم‌رنگِ برند و خوانا، تیترِ دوخطیِ متوازن."""
+
+    def test_badge_takes_the_brand_colour_with_readable_text(self):
+        """رنگِ برند روی برچسب می‌آید؛ روی رنگِ روشن متن تیره است؛ رنگِ نامعتبر پیش‌فرض می‌گیرد."""
+        from services.imaging.text_overlay import badge_colors
+
+        self.assertEqual(badge_colors("#55b947"), ((85, 185, 71, 240), (24, 24, 32, 255)))
+        self.assertEqual(badge_colors("#126F85")[1], (255, 255, 255, 255))
+        for bad in ("", None, "red", "#12"):
+            self.assertEqual(badge_colors(bad)[0][:3], (124, 58, 237))
+
+    def test_two_line_headline_is_balanced(self):
+        """واژهٔ آخر تنها در خطِ دوم نمی‌ماند؛ تیترِ کوتاه یک خط است."""
+        from services.imaging.text_overlay import balanced_lines
+
+        self.assertEqual(balanced_lines("آبپاش گیربکسی ۲ اینچ", 26), ["آبپاش گیربکسی ۲ اینچ"])
+        two = balanced_lines("برنامهٔ ورزشی و غذاییِ شخصی", 26)
+        self.assertEqual(len(two), 2)
+        self.assertGreater(len(two[1].split()), 1)

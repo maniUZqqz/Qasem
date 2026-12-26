@@ -114,8 +114,11 @@ def should_withhold(node) -> bool:
 
 # ───────────────────────────── آزمونِ خودکار
 
-def on_heartbeat(node) -> None:
+def on_heartbeat(node, step: bool = True) -> None:
     """نسخهٔ تازهٔ عامل (یا کد) دیده شد ⇒ آزمونِ کامل. ارزان: فقط وقتی کلید عوض شده کاری می‌کند.
+
+    step=False (از api.heartbeat): کارهای آزمون همین‌جا ساخته نمی‌شوند؛ tick ِ دقیقه‌ای می‌سازد. وگرنه اولین پیامِ گره پس از هر
+    به‌روزرسانی بیش از یک دقیقه بی‌جواب می‌ماند، گره «سایت در دسترس نیست» می‌دید و یک کارگرِ سایت هم گیر می‌کرد.
 
     دو قاعدهٔ مهم (سناریوی مالک: گره با نسخهٔ قدیمی روشن می‌شود و چند ثانیه بعد با نسخهٔ تازه برمی‌گردد):
       * تا وقتی به‌روزرسانیِ خودکار در راه است برای عاملِ قدیمی اجرا ساخته نمی‌شود (کلید «دیده‌شده» هم ثبت نمی‌شود)؛ آزمون برای
@@ -139,7 +142,7 @@ def on_heartbeat(node) -> None:
             return                                       # آن اجرا خودش تمام می‌شود؛ heartbeatِ بعدی اجرای تازه را می‌سازد
         auto.last_selftest_key = key
         auto.save(update_fields=["last_selftest_key", "updated_at"])
-        runner.start_run(node, "version")                # اجرای قدیمیِ همین گره (اگر هست) داخلش متوقف می‌شود
+        runner.start_run(node, "version", step=step)     # اجرای قدیمیِ همین گره (اگر هست) داخلش متوقف می‌شود
         return
     auto.last_selftest_key = key
     auto.save(update_fields=["last_selftest_key", "updated_at"])

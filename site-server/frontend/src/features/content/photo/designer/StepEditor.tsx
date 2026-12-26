@@ -164,7 +164,7 @@ function Field({ spec, value, slots, fonts, onChange }: { spec: DParamSpec; valu
   }
   if (spec.type === "enum") {
     const isSlot = spec.key === "slot";
-    const opts = isSlot ? slots.map((s) => [s.key, s.title] as const) : (spec.options ?? []).map((o) => [o, OPT_FA[spec.key]?.[o] ?? OPT_FA.format?.[o] ?? o] as const);
+    const opts = isSlot ? slots.filter((s) => !spec.options?.length || spec.options.includes(s.key)).map((s) => [s.key, s.title] as const) : (spec.options ?? []).map((o) => [o, OPT_FA[spec.key]?.[o] ?? OPT_FA.format?.[o] ?? o] as const);
     return (
       <label className="dz-field">
         {label}

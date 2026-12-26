@@ -153,6 +153,35 @@ def _tone_post(asset, src: Path, work: Path) -> Path:
         return src
 
 
+#: موسیقی این‌قدر ثانیه بلندتر خواسته می‌شود: مدل چند ثانیهٔ آخر را سکوت می‌گذارد (قطعهٔ ۲۰ ثانیه‌ای ۴ ثانیه سکوت داشت، ۱۴۰۵/۱۰/۰۵)
+MUSIC_SPARE_S = 6.0
+
+
+def _music_post(asset, src: Path, dest: Path) -> bool:
+    """موسیقیِ گره را آماده می‌کند: سکوتِ آخر بریده، درست به طولِ خواسته‌شده و با محوِ نرمِ ۱٫۵ ثانیه‌ای.
+
+    ورودی: asset (params.seconds)، src، dest؛ خروجی: True اگر dest نوشته شد (وگرنه صدازننده فایل را همان‌طور کپی می‌کند)."""
+    from services.video.ffmpeg import FFMPEG
+
+    want = float((asset.params or {}).get("seconds") or 0)
+    work = Path(str(dest) + ".cut.wav")
+    try:
+        quiet = "areverse,silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.15,areverse"
+        done = subprocess.run([str(FFMPEG), "-nostdin", "-y", "-v", "error", "-i", str(src), "-af", quiet, str(work)], capture_output=True, timeout=300)
+        have = _probe(work) if done.returncode == 0 and work.is_file() else 0.0
+        if have < 3:
+            return False
+        length = min(have, want) if want else have
+        done = subprocess.run([str(FFMPEG), "-nostdin", "-y", "-v", "error", "-i", str(work), "-af",
+                               f"atrim=0:{length:.3f},afade=t=out:st={max(0.0, length - 1.5):.3f}:d=1.5", str(dest)], capture_output=True, timeout=300)
+        return done.returncode == 0 and dest.is_file() and _probe(dest) > 1
+    except (OSError, subprocess.SubprocessError) as exc:
+        logger.info("music trimming skipped for asset %s: %s", getattr(asset, "pk", "?"), exc)
+        return False
+    finally:
+        work.unlink(missing_ok=True)
+
+
 def store_file(asset, src: Path, *, speed: float = 1.0) -> None:
     """فایلِ تولیدشده را در کتابخانه ذخیره می‌کند (در صورتِ `speed` تغییرِ سرعت) و مدت را ثبت می‌کند."""
     import tempfile
@@ -164,7 +193,7 @@ def store_file(asset, src: Path, *, speed: float = 1.0) -> None:
         with tempfile.TemporaryDirectory(prefix="nm-speech-tone-") as work:
             _tempo(_tone_post(asset, src, Path(work)), dest, speed)
         _level(asset, dest)
-    else:
+    elif not (asset.kind == asset.Kind.MUSIC and _music_post(asset, src, dest)):
         shutil.copyfile(src, dest)
     asset.file_name = rel
     asset.size = dest.stat().st_size
@@ -466,7 +495,7 @@ def create_music(store, user, *, description="", style="", seconds=30, bpm=None,
         raise StudioError("ضرب‌آهنگ باید بین ۵۰ و ۲۰۰ باشد.")
     _node_or_error("music")
     check_allowance(store, seconds)
-    payload = {"prompt": prompt, "seconds": seconds, "out": "music.wav"}
+    payload = {"prompt": prompt, "seconds": seconds + MUSIC_SPARE_S, "out": "music.wav"}
     if bpm:
         payload["bpm"] = int(bpm)
     if seed is not None:

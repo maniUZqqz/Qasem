@@ -48,20 +48,24 @@ STARTED_REDIS = None
 
 # ===================================================================== plumbing
 def say(text=""):
+    """یک خط را بی‌درنگ چاپ می‌کند."""
     print(text, flush=True)
 
 
 def summary(line):
+    """یک خط به خلاصهٔ نتیجه اضافه می‌کند."""
     with open(OUT / "SUMMARY.txt", "a", encoding="utf-8") as fh:
         fh.write(line + "\n")
 
 
 def errors(text):
+    """متنِ خطا را به فایلِ خطاها اضافه می‌کند."""
     with open(OUT / "ERRORS.txt", "a", encoding="utf-8") as fh:
         fh.write(text + "\n")
 
 
 def port_open(port, host="127.0.0.1"):
+    """آیا این پورت باز است؟"""
     try:
         with socket.create_connection((host, port), timeout=1):
             return True
@@ -70,6 +74,7 @@ def port_open(port, host="127.0.0.1"):
 
 
 def child_env():
+    """متغیرهای محیطیِ مرحله‌ها را می‌سازد (UTF-8، لاگِ بی‌تأخیر، ffmpeg ِ محلی)."""
     env = dict(os.environ)
     env["PYTHONUNBUFFERED"] = "1"          # the log must be current when a step hangs
     env["PYTHONIOENCODING"] = "utf-8"
@@ -80,6 +85,7 @@ def child_env():
 
 
 def kill_tree(pid):
+    """یک پردازه و فرزندانش را می‌بندد."""
     if os.name == "nt":
         subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
     else:
@@ -148,6 +154,7 @@ def run_step(name, cmd, cwd, log_name, timeout, informational=False, err_name=No
 
 
 def note(text):
+    """یک یادداشت در خلاصه و روی صفحه می‌نویسد."""
     summary("[NOTE] " + text)
     say("[NOTE] " + text)
 
@@ -174,15 +181,18 @@ def start_redis():
 
 
 def stop_redis():
+    """Redis را فقط اگر همین اجرا روشنش کرده باشد خاموش می‌کند."""
     if STARTED_REDIS is not None:
         kill_tree(STARTED_REDIS.pid)
 
 
 # ===================================================================== environment snapshot
 def environment():
+    """نسخه‌ها و مشخصاتِ سیستم را در گزارش می‌نویسد."""
     lines = []
 
     def grab(title, cmd):
+        """خروجیِ یک فرمان را با عنوانش به گزارش اضافه می‌کند."""
         lines.append("=== %s ===" % title)
         try:
             r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
@@ -207,6 +217,7 @@ def environment():
 
 # ===================================================================== the run
 def main():
+    """همهٔ مرحله‌های وارسی را به‌ترتیب اجرا و نتیجه را خلاصه می‌کند."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--quick", action="store_true", help="skip the full test suite and the builds")
     ap.add_argument("--fastai", action="store_true", help="real stack: only 'is it there', no generation")

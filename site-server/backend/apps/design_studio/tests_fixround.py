@@ -96,11 +96,11 @@ class DeckFactsTests(TestCase):
         """دسته‌های کالا، مخاطب و راهِ استعلام از دادهٔ ثبت‌شده؛ جمله‌ای که از پیش هست تکرار نمی‌شود؛ بی‌دادهٔ بیشتر ⇒ [] ."""
         info = catalog_doc.StoreInfo(name="اباوان", persona={"audience": "کشاورزان"}, contacts=[{"label": "تلفن", "value": "09190000000", "kind": "phone"}])
         out = catalog_doc.about_extras(info, self.ITEMS, ["آبپاش و اتصالات."], samples=True)
-        self.assertIn("مخاطب: کشاورزان", out)
+        self.assertIn("برای چه کسانی: کشاورزان", out)
         self.assertTrue(any(x.startswith("دسته‌های کالا: ") and "اتصالات" in x and "شیرآلات" in x for x in out))
         self.assertTrue(any(x.startswith("از جمله: ") for x in out))
         self.assertTrue(any("09190000000" in x for x in out))
-        self.assertNotIn("مخاطب: کشاورزان", catalog_doc.about_extras(info, self.ITEMS, ["مخاطب: کشاورزان"]))
+        self.assertNotIn("برای چه کسانی: کشاورزان", catalog_doc.about_extras(info, self.ITEMS, ["برای چه کسانی: کشاورزان"]))
         self.assertEqual(catalog_doc.about_extras(catalog_doc.StoreInfo(name="خالی"), [], []), [])
 
     def test_comparison_cards_get_size_code_and_group_points(self):

@@ -487,6 +487,8 @@ def register(agent, handlers):
                 _log(agent, "capabilities could not be read: %s" % e)
             return out
 
+        # نشانه‌های پوشش‌های قبلی (abagram و ...) روی تابعِ تازه بماند؛ هر ماژول با همین نشانه می‌فهمد یک بار ثبت شده
+        probe.__dict__.update(getattr(orig, "__dict__", {}))
         probe._product3d = True
         agent.Capabilities.probe = probe
     return True

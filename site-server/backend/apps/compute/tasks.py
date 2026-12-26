@@ -37,7 +37,7 @@ def maintenance():
         out["wake_error"] = str(exc)[:200]
     try:
         from . import deferred
-        out["deferred"] = deferred.wake()      # درخواست‌های هوش مصنوعی که «در صف تا روشن شدنِ سرورِ پردازش» ماندند (deferred.py)
+        out["deferred"] = deferred.wake()      # درخواست‌های هوش مصنوعی که «در صفِ سرورِ پردازش» ماندند (deferred.py)
     except Exception as exc:  # noqa: BLE001
         out["deferred_error"] = str(exc)[:200]
     try:

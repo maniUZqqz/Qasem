@@ -21,30 +21,36 @@ MIN_ON_ACCENT = 4.0   # the label on an accent-filled button / badge: the engine
 
 
 def _rgb(h: str) -> tuple[int, int, int]:
+    """رنگِ ‎#rrggbb‎ به سه عددِ ۰ تا ۲۵۵."""
     h = h.lstrip("#")
     return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
 
 
 def _hex(c) -> str:
+    """سه عدد به رنگِ ‎#rrggbb‎ (بیرون از بازه بریده می‌شود)."""
     return "#%02x%02x%02x" % tuple(max(0, min(255, round(v))) for v in c)
 
 
 def mix(a: str, b: str, t: float) -> str:
+    """آمیختهٔ دو رنگ؛ t=0 رنگِ اول و t=1 رنگِ دوم."""
     x, y = _rgb(a), _rgb(b)
     return _hex([x[i] + (y[i] - x[i]) * t for i in range(3)])
 
 
 def _lin(v: float) -> float:
+    """یک کانالِ sRGB به مقدارِ خطی (فرمولِ WCAG)."""
     v /= 255.0
     return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
 
 
 def luminance(h: str) -> float:
+    """روشناییِ نسبیِ رنگ (WCAG)."""
     r, g, b = _rgb(h)
     return 0.2126 * _lin(r) + 0.7152 * _lin(g) + 0.0722 * _lin(b)
 
 
 def contrast(a: str, b: str) -> float:
+    """نسبتِ تضادِ دو رنگ (WCAG؛ از ۱ تا ۲۱)."""
     la, lb = luminance(a), luminance(b)
     return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
 
@@ -151,6 +157,7 @@ def pick_accent(cands: list[str], bg: str, bg2: str, dark_bg: bool) -> str:
 
 
 def _chroma(c: str) -> int:
+    """پررنگیِ رنگ: فاصلهٔ بیشترین و کمترین کانال."""
     v = _rgb(c)
     return max(v) - min(v)
 
@@ -198,6 +205,7 @@ WOBBLE_PER_DEG = 2.5     # NM's `wobble` is in its own unit (stickman 4, stop-mo
 
 
 def zeta(spring) -> float:
+    """نسبتِ میراییِ فنر؛ کمتر از ۱ یعنی حرکت کمی تاب می‌خورد."""
     d, k, m = spring
     return d / (2.0 * math.sqrt(k * m))
 

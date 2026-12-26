@@ -44,7 +44,7 @@ export default function PersonaPage() {
   const [prompt, setPrompt] = useState<string>("");
   const [versions, setVersions] = useState<{ version: number; source: string; note: string; created_at: string; name: string }[]>([]);
   const n = useNotice();
-  // «در صف تا روشن شدنِ سرورِ پردازش»: نسخهٔ هوش مصنوعی که با روشن شدنِ گره خودکار می‌رسد جای پیش‌نویسِ قاعده‌محور می‌نشیند
+  // «در صفِ سرورِ پردازش»: نسخهٔ هوش مصنوعی که با روشن شدنِ گره خودکار می‌رسد جای پیش‌نویسِ قاعده‌محور می‌نشیند
   const qa = useQueuedAi<PersonaDraft>("persona", id, (r) => {
     setWiz(r);
     setDraft(r.persona);

@@ -479,7 +479,7 @@ export default function MotionStudioPage() {
     }
   };
 
-  // «در صف تا روشن شدنِ سرورِ پردازش»: «توصیف کن، بساز» وقتی هوش مصنوعی در دسترس نبود خودکار اجرا می‌شود و جای پیش‌نویسِ ساده می‌نشیند
+  // «در صفِ سرورِ پردازش»: «توصیف کن، بساز» وقتی هوش مصنوعی در دسترس نبود خودکار اجرا می‌شود و جای پیش‌نویسِ ساده می‌نشیند
   const qaScript = useQueuedAi<{ spec: Spec; source: "ai" | "rules"; message: string; title: string; components?: string[] }>("motion-script", id, (r) => {
     setScenes(r.spec.scenes as Scene[]);
     if (r.spec.platform) setPlatform(r.spec.platform);
@@ -531,7 +531,7 @@ export default function MotionStudioPage() {
       const r = await motionApi.aiCode(id, { idea: codeIdea, style: styleId, aspect });
       if (r.queued) {
         qaCode.setQueued(r.queued);
-        setNotice(r.message || "این درخواست «در صف تا روشن شدنِ سرورِ پردازش» ماند.");
+        setNotice(r.message || "این درخواست «در صفِ سرورِ پردازش» ماند.");
       } else {
         setCode(r.code ?? "");
         if (r.warning) setNotice(r.warning);

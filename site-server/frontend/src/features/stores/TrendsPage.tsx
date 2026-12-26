@@ -397,7 +397,7 @@ function MarketTrends({ tabs }: { tabs: ReactNode }) {
         ...(trendId ? { trend_id: trendId } : {}),
       });
       setIdeas(data.ideas);
-      if (data.queued) qaIdeas.setQueued(data.queued);        // «در صف تا روشن شدنِ سرورِ پردازش»: نسخهٔ هوش مصنوعی خودکار می‌رسد
+      if (data.queued) qaIdeas.setQueued(data.queued);        // «در صفِ سرورِ پردازش»: نسخهٔ هوش مصنوعی خودکار می‌رسد
       setNotice(data.note || `${fa(data.ideas.length)} ایده آماده شد.`);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
@@ -420,7 +420,7 @@ function MarketTrends({ tabs }: { tabs: ReactNode }) {
       const { data } = await api.post(`/stores/${id}/trends/relevance/`, { regions: picked });
       if (data.queued) {
         qaRank.setQueued(data.queued);
-        setNotice(data.note || "رتبه‌بندی «در صف تا روشن شدنِ سرورِ پردازش» ماند و خودکار انجام می‌شود.");
+        setNotice(data.note || "رتبه‌بندی «در صفِ سرورِ پردازش» ماند و خودکار انجام می‌شود.");
       } else {
         setNotice(`مدلِ زبانی ${fa(data.ranked)} ترند را سنجید.`);
       }

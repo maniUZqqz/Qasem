@@ -51,6 +51,26 @@ def _hashes_of(uids: set[str]) -> set[str]:
     return out
 
 
+def _job_titles(store, refs) -> dict[int, str]:
+    """{شناسهٔ کارِ سایت: «تولید کپشن: نامِ محصول»} برای کارهایی که منتظرِ سرورِ پردازش‌اند.
+
+    ردیفِ منتظر خودش فقط «کارِ منتظرِ سرورِ پردازش» است؛ صاحبِ فروشگاه باید بداند کدام کارش مانده. خطا ⇒ {} (همان عنوانِ کلی می‌ماند).
+    """
+    ids = {int(r) for r in refs if str(r or "").isdigit()}
+    if not ids:
+        return {}
+    try:
+        from apps.jobs.models import Job
+        from apps.products.models import Product
+
+        jobs = list(Job.objects.filter(store=store, pk__in=ids))
+        wanted = {j.pk: (j.context or {}).get("product_id") for j in jobs}
+        names = dict(Product.objects.filter(store=store, pk__in=[p for p in wanted.values() if p]).values_list("pk", "name"))
+        return {j.pk: j.get_type_display() + (f": {names[wanted[j.pk]]}" if wanted[j.pk] in names else "") for j in jobs}
+    except Exception:  # noqa: BLE001 — فقط زیباییِ عنوان است
+        return {}
+
+
 def overview(store) -> dict:
     """همهٔ کارهای منتظر/در حالِ ساختِ فروشگاه + شمارش‌ها + وضعِ سرورِ پردازش. خطا در یک منبع بقیه را نمی‌خواباند."""
     rows: list[dict] = []
@@ -121,7 +141,9 @@ def overview(store) -> dict:
         # یک ردیف‌اند (۱۲/۰۷: شش «ساختِ گفتار» کنارِ شش «گوینده» برای شش متن). امضای خالی (کارِ صف‌شدهٔ بی‌هش) هرگز با دیگری یکی حساب نمی‌شود.
         shown_hash = _hashes_of(covered)
         seen: set[tuple[str, str]] = set()
-        for j in J.objects.filter(store=store, state__in=(J.State.QUEUED, J.State.CLAIMED, J.State.RUNNING)).order_by("id"):
+        open_jobs = list(J.objects.filter(store=store, state__in=(J.State.QUEUED, J.State.CLAIMED, J.State.RUNNING)).order_by("id"))
+        titles = _job_titles(store, [j.job_ref for j in open_jobs])
+        for j in open_jobs:
             if str(j.uid) in covered:
                 continue
             h = (j.request_hash or "").strip()
@@ -129,7 +151,8 @@ def overview(store) -> dict:
                 continue
             if h:
                 seen.add((j.kind, h))
-            rows.append(_row("compute", cq.kind_label(j.kind), j, cq.kind_label(j.kind), j.state, j.get_state_display(), waiting=j.state == J.State.QUEUED, message=j.message))
+            title = titles.get(int(j.job_ref)) if str(j.job_ref or "").isdigit() else None
+            rows.append(_row("compute", cq.kind_label(j.kind), j, title or cq.kind_label(j.kind), j.state, j.get_state_display(), waiting=j.state == J.State.QUEUED, message=j.message))
     except Exception:  # noqa: BLE001
         pass
 

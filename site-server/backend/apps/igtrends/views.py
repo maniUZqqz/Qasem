@@ -397,7 +397,7 @@ class ClusterBriefView(StoreView):
             queued = deferred.defer("igtrends.brief", store, {"cluster_id": cluster.pk}, user=request.user, reason=str(result.get("note") or ""))
             if queued:
                 result["queued"] = queued
-                result["note"] = (str(result.get("note") or "") + " نسخهٔ هوش مصنوعی «در صف تا روشن شدنِ سرورِ پردازش» ماند و خودکار جایش می‌نشیند.").strip()
+                result["note"] = (str(result.get("note") or "") + " نسخهٔ هوش مصنوعی «در صفِ سرورِ پردازش» ماند و خودکار جایش می‌نشیند.").strip()
         return Response(result, status=http.HTTP_201_CREATED)
 
 

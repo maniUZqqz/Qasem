@@ -140,7 +140,7 @@ def spell_number(number: int) -> str:
 
 #: Long enough that reading it digit by digit is wrong, short enough that a
 #: model number like "A52" is left alone.
-_NUMBER = re.compile(r"(?<![\w؀-ۿ])(\d{1,3}(?:[,،]\d{3})+|\d+)(?![\w؀-ۿ])")
+_NUMBER = re.compile(r"(?<![\w؀-ۿ])(\d{1,3}(?:[,،٬]\d{3})+|\d+)(?![\w؀-ۿ])")
 
 
 def spell_numbers_in(text: str) -> str:
@@ -148,10 +148,17 @@ def spell_numbers_in(text: str) -> str:
 
     Four digits is the floor. Below that Persian TTS reads "۲۵۰" correctly as a
     quantity already, and rewriting it only adds a chance of being wrong.
+
+    تاریخ، شمارهٔ تلفن/کارت و کدِ با صفرِ اول «مقدار» نیستند: اول همان خواننده‌های `fa_pron.normalize` آن‌ها را درست به حروف می‌نویسند
+    («۰۹۱۲…» ⇒ «صفر نهصد و دوازده، …»)، بعد فقط عددهای باقی‌مانده مقدار خوانده می‌شوند. بی این ترتیب «۰۹۱۲۳۴۵۶۷۸۹» «نهصد و دوازده میلیون…» می‌شد.
     """
+    from .fa_pron.normalize import spell_dates, spell_phones   # دیر بار می‌شود: fa_pron واژه‌نامهٔ بزرگ دارد
+
     def replace(match: re.Match) -> str:
-        """یک عددِ تطبیق‌خورده (≥۴ رقم، با حذفِ جداکننده) را به حروف تبدیل می‌کند."""
-        raw = match.group(1).replace(",", "").replace("،", "")
+        """یک عددِ تطبیق‌خورده (≥۴ رقم، با حذفِ جداکننده) را به حروف تبدیل می‌کند؛ کدِ با صفرِ اول رقم‌به‌رقم."""
+        raw = re.sub("[,،٬]", "", match.group(1))
+        if len(raw) >= 4 and raw[0] == "0":
+            return " ".join(spell_number(int(d)) for d in raw)
         if len(raw) < 4:
             return match.group(1)
         try:
@@ -159,7 +166,7 @@ def spell_numbers_in(text: str) -> str:
         except ValueError:
             return match.group(1)
 
-    return _NUMBER.sub(replace, to_english_digits(text))
+    return _NUMBER.sub(replace, spell_phones(spell_dates(to_english_digits(text))))
 
 
 #: A letter of any script we care about, plus the zero-width non-joiner, which

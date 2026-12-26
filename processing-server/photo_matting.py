@@ -70,6 +70,9 @@ MODELS = {
         "file": "birefnet-lite.onnx", "rel": ("tools", "PersianAiKit", "Photo", "models", "background", "birefnet-lite.onnx"),
         "size": 224005088, "side": 1024, "mean": (0.485, 0.456, 0.406), "std": (0.229, 0.224, 0.225), "norm": "255",
         "out": "sigmoid",
+        # یکی کردنِ گره‌ها در DirectML برای این مدل بیش از ۱۲ گیگ حافظهٔ کارت می‌خواست (8007000E) و هر عکس ۴۰ ثانیه روی پردازنده می‌رفت؛
+        # بی آن ۱۰٫۷ گیگ و زیرِ دو ثانیه (اندازه‌گیری روی RTX 3060، ۱۴۰۵/۱۰/۰۵)
+        "dml_no_fusion": True,
     },
 }
 ORDER = ("u2netp", "isnet", "birefnet-lite")
@@ -405,7 +408,7 @@ def run(job, agent):
     with open(job.out("photo-matting.json"), "w", encoding="utf-8") as fh:
         json.dump(res, fh, ensure_ascii=False, indent=2)
     return {"primary": "cutout.png", "engine": "photo.matting", "model": key, "seconds": res.get("seconds"), "size": res.get("size"),
-            "device": res.get("device"), "python_ort": info.get("ort")}
+            "device": res.get("device"), "python_ort": info.get("ort"), **({"device_note": res["device_note"]} if res.get("device_note") else {})}
 
 
 # ───────────────────────────────────────────── the models themselves (need numpy + onnxruntime + Pillow/OpenCV)
@@ -424,6 +427,7 @@ class Matter:
 
         self.np, self.ort, self.key, self.spec = np, ort, key, MODELS[key]
         self.threads = int(threads or 0)
+        self.note = ""                          # چرا از کارت گرافیک به پردازنده برگشت (در گزارشِ کار دیده می‌شود)
         self.sess = self._open(model_file_path, (provider or "auto").lower())
         self.provider = self.sess.get_providers()[0]
         self.path = model_file_path
@@ -455,6 +459,11 @@ class Matter:
         if "DmlExecutionProvider" in chain:
             opts.enable_mem_pattern = False
             opts.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+            if self.spec.get("dml_no_fusion"):
+                try:
+                    opts.add_session_config_entry("ep.dml.disable_graph_fusion", "1")
+                except Exception:  # noqa: BLE001 - an older onnxruntime without this switch: the model still runs (or falls back)
+                    pass
         chain.append("CPUExecutionProvider")
         return ort.InferenceSession(path, sess_options=opts, providers=chain)
 
@@ -519,9 +528,11 @@ class Matter:
         feed = self._feed(rgb)
         try:
             out = self.sess.run(None, feed)
-        except Exception:  # noqa: BLE001 - a GPU that ran out of memory: finish on the CPU
+        except Exception as e:  # noqa: BLE001 - a GPU that ran out of memory: finish on the CPU
             if self.provider == "CPUExecutionProvider":
                 raise
+            low = str(e).lower()
+            self.note = "the graphics card ran out of memory" if "8007000e" in low or "memory" in low else "graphics card error: " + " ".join(str(e).split())[:160]
             self.sess = self._open(self.path, "cpu")
             self.provider = self.sess.get_providers()[0]
             out = self.sess.run(None, feed)
@@ -678,6 +689,8 @@ def _cli_run(args):
     _write_png(os.path.join(args.out_dir, "mask.png"), mask)
     res = {"model": args.model, "seconds": round(time.time() - t0, 2), "size": [int(rgba.shape[1]), int(rgba.shape[0])],
            "device": matter.provider.replace("ExecutionProvider", "").replace("Dml", "dml").replace("CUDA", "cuda").replace("CPU", "cpu")}
+    if matter.note:
+        res["device_note"] = matter.note
     print("RESULT " + json.dumps(res), flush=True)
     return 0
 

@@ -342,6 +342,19 @@ class Renderer:
         d = ImageDraw.Draw(target)
         col = colors.rgba(e["color"], 1.0)
         px = lay["size"] * s
+        fine = px < typeset.FINE_BELOW
+
+        def put(x: float, y: float, t: str) -> None:
+            """یک خط (یا واژه) را می‌کشد؛ متنِ ریز از راهِ ``typeset.fine_line`` تا لبه‌هایش سرِ جای خودش بماند."""
+            if not fine:
+                typeset.draw_line(d, x, y, t, e["font"], e["weight"], px, col, ln["rtl"])
+                return
+            got = typeset.fine_line(x, y, t, e["font"], e["weight"], px, ln["rtl"])
+            if got:
+                ink = Image.new("RGBA", got[0].size, col)
+                ink.putalpha(got[0])
+                _blit(target, ink, got[1], got[2])
+
         for ln in lay["lines"]:
             if not ln["t"]:
                 continue
@@ -349,9 +362,9 @@ class Renderer:
             base_x = (e["x"] + ox) * s - left
             if ln.get("words"):
                 for wd in ln["words"]:
-                    typeset.draw_line(d, base_x + wd["x"] * s, base_y, wd["t"], e["font"], e["weight"], px, col, ln["rtl"])
+                    put(base_x + wd["x"] * s, base_y, wd["t"])
             else:
-                typeset.draw_line(d, base_x + ln["x"] * s, base_y, ln["t"], e["font"], e["weight"], px, col, ln["rtl"])
+                put(base_x + ln["x"] * s, base_y, ln["t"])
             if e.get("underline") or e.get("strike"):
                 lw = ln["w"] * s
                 lx = base_x + ln["x"] * s

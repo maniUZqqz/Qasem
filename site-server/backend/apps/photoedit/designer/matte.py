@@ -111,6 +111,29 @@ def compute(img: Image.Image, subject_box=None) -> dict:
     return {"ok": ok, "method": method, "coverage": round(cov, 3), "mask": mask, "reason": reason}
 
 
+def fill_line_art(cut: Image.Image) -> Image.Image:
+    """نقشهٔ خطیِ کالا (فقط خط‌های تیره، داخلِ خالی) ⇒ همان خط‌ها با داخلِ سفید؛ هر عکسِ دیگری دست‌نخورده برمی‌گردد.
+
+    فروشگاهِ صنعتی برای بعضی کالاها نقشه دارد نه عکس؛ خطِ مشکی روی زمینهٔ رنگی گم می‌شد. حلقه و واشرِ مشکی نقشه نیستند: خطشان کلفت است یا یک سوراخ دارند.
+    """
+    px = np.asarray(cut.convert("RGBA"))
+    ink = (px[..., 3] > 60).astype(np.uint8)
+    if not ink.any() or float(px[ink > 0][:, :3].mean()) > 90:
+        return cut
+    joined = cv2.morphologyEx(ink, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+    outer, _h = cv2.findContours(joined, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    body = cv2.drawContours(np.zeros_like(ink), outer, -1, 1, thickness=cv2.FILLED)
+    n, _lab, stats, _c = cv2.connectedComponentsWithStats(((body > 0) & (joined == 0)).astype(np.uint8), connectivity=4)
+    holes = int((stats[1:, cv2.CC_STAT_AREA] > body.sum() * 0.002).sum()) if n > 1 else 0
+    thick = 2 * float(cv2.distanceTransform(ink, cv2.DIST_L2, 3).max()) / max(ink.shape)
+    if holes < 4 or ink.sum() > 0.5 * body.sum() or thick > 0.045:
+        return cut
+    base = np.zeros_like(px)
+    base[..., :3] = 255
+    base[..., 3] = body * 255
+    return Image.alpha_composite(Image.fromarray(base, "RGBA"), Image.fromarray(px, "RGBA"))
+
+
 def cutout_image(img: Image.Image, mask: np.ndarray) -> tuple[Image.Image, tuple[int, int, int, int]]:
     """تصویرِ RGBA ِ محصول، بریده به کادرِ ماسک. ⇒ (تصویر، (x0, y0, x1, y1) پیکسل در img)."""
     ys, xs = np.where(mask > 20)

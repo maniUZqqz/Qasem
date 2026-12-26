@@ -707,7 +707,7 @@ function Editor({ slug, boot }: { slug: string; boot: Bootstrap }) {
     },
     [catalog, commit],
   );
-  /** «در صف تا روشن شدنِ سرورِ پردازش»: ترجمهٔ AI ِ متن‌های قطعهٔ 21st که با روشن شدنِ گره خودکار می‌رسد؛ فقط ردیف‌هایی عوض می‌شوند که کاربر دست نزده. */
+  /** «در صفِ سرورِ پردازش»: ترجمهٔ AI ِ متن‌های قطعهٔ 21st که با روشن شدنِ گره خودکار می‌رسد؛ فقط ردیف‌هایی عوض می‌شوند که کاربر دست نزده. */
   const qaC21 = useQueuedAi<{ texts: string[]; seed: string; old: string[] }>("c21", slug, (r, _st, q) => {
     const blockId = String((q?.meta as Record<string, unknown> | undefined)?.blockId ?? "");
     const hit = blockId ? D.find(docRef.current, blockId)?.block : null;

@@ -342,7 +342,7 @@ class AudioStudioTests(TestCase):
         job = ComputeJob.objects.get(kind="voice.music")
         self.assertIn("santur", job.payload["prompt"])
         self.assertIn("instrumental", job.payload["prompt"].lower())
-        self.assertEqual(job.payload["seconds"], studio.MUSIC_MAX)
+        self.assertEqual(job.payload["seconds"], studio.MUSIC_MAX + studio.MUSIC_SPARE_S)      # چند ثانیه بیشتر می‌سازد تا پایانِ بی‌صدا بریده شود
         self.assertEqual(job.payload["bpm"], 90)
         self.assertEqual(a["license"], "MIT (ACE-Step)")
         self.assertEqual(self.post(kind="music").status_code, 400)

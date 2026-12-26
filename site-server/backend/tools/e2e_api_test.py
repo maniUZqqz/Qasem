@@ -42,12 +42,14 @@ PASS, FAIL = "✓", "✗"
 
 # --------------------------------------------------------------------------- utils
 def free_port() -> int:
+    """یک پورتِ آزادِ محلی از سیستم‌عامل می‌گیرد."""
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         return sock.getsockname()[1]
 
 
 def wait_for_port(port: int, timeout: float = 60.0, host: str = "127.0.0.1") -> bool:
+    """تا باز شدنِ پورت صبر می‌کند؛ اگر در مهلت باز نشد False برمی‌گرداند."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         try:
@@ -63,11 +65,13 @@ class Failure(Exception):
 
 
 def check(condition, message):
+    """اگر شرط برقرار نباشد، آزمون را با همین پیام رد می‌کند."""
     if not condition:
         raise Failure(message)
 
 
 def png_bytes(width=640, height=480, color=(40, 90, 160)) -> bytes:
+    """یک تصویرِ PNG ِ تک‌رنگ برای آزمونِ بارگذاری می‌سازد."""
     from PIL import Image
 
     buffer = io.BytesIO()
@@ -82,6 +86,7 @@ class FakeN8N(BaseHTTPRequestHandler):
     received = []
 
     def do_POST(self):
+        """درخواستِ وب‌هوک را می‌گیرد و بدنه‌اش را برای وارسیِ بعدی نگه می‌دارد."""
         length = int(self.headers.get("Content-Length") or 0)
         raw = self.rfile.read(length) if length else b"{}"
         try:
@@ -97,6 +102,7 @@ class FakeN8N(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def log_message(self, *args):
+        """گزارشِ پیش‌فرضِ سرورِ HTTP را خاموش می‌کند تا خروجیِ آزمون خوانا بماند."""
         pass
 
 
@@ -105,11 +111,13 @@ class Api:
     """Thin API client that behaves like the frontend (JWT + /api/v1 base)."""
 
     def __init__(self, base):
+        """نشستِ HTTP را برای این آدرس می‌سازد؛ توکن بعد از ورود پر می‌شود."""
         self.base = base.rstrip("/")
         self.session = requests.Session()
         self.token = None
 
     def request(self, method, path, *, expect=None, **kwargs):
+        """یک درخواست به API می‌زند (با توکن، اگر هست) و کدِ پاسخ را با `expect` می‌سنجد."""
         url = f"{self.base}/api/v1{path}"
         headers = kwargs.pop("headers", {})
         if self.token:
@@ -125,18 +133,23 @@ class Api:
         return response
 
     def get(self, path, **kw):
+        """درخواستِ GET."""
         return self.request("GET", path, **kw)
 
     def post(self, path, **kw):
+        """درخواستِ POST."""
         return self.request("POST", path, **kw)
 
     def patch(self, path, **kw):
+        """درخواستِ PATCH."""
         return self.request("PATCH", path, **kw)
 
     def put(self, path, **kw):
+        """درخواستِ PUT."""
         return self.request("PUT", path, **kw)
 
     def delete(self, path, **kw):
+        """درخواستِ DELETE."""
         return self.request("DELETE", path, **kw)
 
     #: States in which a job is parked until a person looks at the preview.
@@ -184,6 +197,7 @@ class Scenario:
     """Every screen of the product, driven over HTTP in the order a user would."""
 
     def __init__(self, api: Api, base: str, queue_mode: bool, stop_fakes=None):
+        """مرحله‌های آزمون را با کلاینتِ API، نشانی، حالتِ صف و راهِ خاموش کردنِ سرویس‌های ساختگی آماده می‌کند."""
         self.api = api
         self.base = base
         self.queue_mode = queue_mode
@@ -193,6 +207,7 @@ class Scenario:
 
     # ---------------------------------------------------------------- auth
     def auth(self):
+        """ثبت‌نام، ورود و حسابِ کاربری را می‌آزماید."""
         api = self.api
         api.post(
             "/auth/register/",
@@ -218,6 +233,7 @@ class Scenario:
 
     # ---------------------------------------------------------------- store
     def store(self):
+        """ساخت و ویرایشِ فروشگاه را می‌آزماید."""
         api = self.api
         store = api.post(
             "/stores/",
@@ -259,6 +275,7 @@ class Scenario:
 
     # ---------------------------------------------------------------- catalog
     def catalog(self):
+        """دسته‌بندی، محصول و عکسِ محصول را می‌آزماید."""
         api, store_id = self.api, self.state["store"]
         category = api.post(
             "/categories/", json={"store": store_id, "name": "هدفون"}, expect=201
@@ -344,6 +361,7 @@ class Scenario:
 
     # ---------------------------------------------------------------- tenancy
     def tenancy(self):
+        """ثابت می‌کند کاربرِ دیگر به داده‌های این فروشگاه دسترسی ندارد."""
         api = self.api
         other = Api(self.base)
         other.post(
@@ -387,6 +405,7 @@ class Scenario:
 
     # ---------------------------------------------------------------- intelligence
     def intelligence(self):
+        """تحلیلِ هوشمندِ محصول را می‌آزماید."""
         api, product_id = self.api, self.state["product"]
         empty = api.get(f"/products/{product_id}/intelligence/", expect=200)
         check(empty.json() is None, "un-analysed product must answer 200 + null, not 404")
@@ -401,6 +420,7 @@ class Scenario:
         return f"{len(data['selling_points'])} نقطه قوت، {len(data['visual_analysis'])} تحلیل بصری"
 
     def market(self):
+        """تحلیلِ بازار و رقیبان را می‌آزماید."""
         api, product_id = self.api, self.state["product"]
         empty = api.get(f"/products/{product_id}/market-analysis/", expect=200)
         check(empty.json() is None, "un-researched product must answer 200 + null")
@@ -419,6 +439,7 @@ class Scenario:
 
     # ---------------------------------------------------------------- image studio
     def image_studio(self):
+        """ساختِ تصویرِ محصول را می‌آزماید."""
         api, product_id = self.api, self.state["product"]
         check(
             api.get(f"/products/{product_id}/image-studio/", expect=200).json() == [],
@@ -464,6 +485,7 @@ class Scenario:
 
     # ---------------------------------------------------------------- captions
     def captions(self):
+        """ساخت و ویرایشِ کپشن را می‌آزماید."""
         api, product_id = self.api, self.state["product"]
         check(api.get(f"/products/{product_id}/captions/", expect=200).json() == [], "not empty")
 
@@ -503,6 +525,7 @@ class Scenario:
 
     # ---------------------------------------------------------------- video
     def video_script(self):
+        """ساختِ سناریوی ویدیو را می‌آزماید."""
         api, product_id = self.api, self.state["product"]
         empty = api.get(f"/products/{product_id}/video-script/", expect=200)
         check(empty.json() is None, "no script yet must be 200 + null, not 404")
@@ -522,6 +545,7 @@ class Scenario:
         return f"{len(script['scenes'])} صحنه، CTA: «{script['cta'][:26]}»"
 
     def video_render(self):
+        """ساختِ خودِ ویدیو را می‌آزماید؛ بدونِ صف باید پیامِ روشنِ ۵۰۳ بدهد."""
         api, script_id = self.api, self.state["script"]
         if not self.queue_mode:
             response = api.post(f"/video-scripts/{script_id}/generate/", expect=503)
@@ -583,6 +607,7 @@ class Scenario:
         )
 
     def voice(self):
+        """گفتار روی ویدیو را می‌آزماید؛ بدونِ ویدیوی نهایی باید ۴۰۰ بدهد."""
         api, script_id = self.api, self.state["script"]
         if not self.queue_mode:
             api.post(f"/video-scripts/{script_id}/voice/", expect=400)
@@ -605,6 +630,7 @@ class Scenario:
 
     # ---------------------------------------------------------------- sales chat
     def chat(self):
+        """گفتگوی فروش با مشتری تا ثبتِ سفارش را می‌آزماید."""
         api, store_id = self.api, self.state["store"]
         api.post(f"/stores/{store_id}/chat/", json={"message": "  "}, expect=400)
 
@@ -647,6 +673,7 @@ class Scenario:
         return f"۳ نوبت گفتگو، سفارش #{order_id}، درخواست پرداخت از پروفایل"
 
     def payment_flow(self):
+        """سفارش و مسیرِ پرداخت را می‌آزماید."""
         api, order_id = self.api, self.state["order"]
         orders = api.get(f"/stores/{self.state['store']}/orders/", expect=200).json()
         check(orders["count"] == 1, f"order list = {orders['count']}")
@@ -686,6 +713,7 @@ class Scenario:
         return "رسید نامعتبر رد شد، رسید واقعی → رد انسانی → رسید دوم → تأیید"
 
     def tickets_and_handoff(self):
+        """شکایت، تیکت و سپردنِ گفتگو به انسان را می‌آزماید."""
         api, store_id = self.api, self.state["store"]
         complaint = api.post(
             f"/stores/{store_id}/chat/",
@@ -725,6 +753,7 @@ class Scenario:
         return "تیکت فوری + حل آن، ارجاع به انسان، سکوت AI، بازگشت به AI"
 
     def notifications(self):
+        """اعلان‌ها و خوانده‌شدنشان را می‌آزماید."""
         api = self.api
         listed = api.get("/notifications/?unread=true", expect=200).json()
         check(listed["unread_count"] >= 3, f"expected several notifications, got {listed['unread_count']}")
@@ -740,6 +769,7 @@ class Scenario:
 
     # ---------------------------------------------------------------- campaigns
     def campaigns(self):
+        """ساختِ کمپین را می‌آزماید."""
         api = self.api
         campaign = api.post(
             "/campaigns/",
@@ -781,6 +811,7 @@ class Scenario:
         return f"کمپین #{campaign['id']}: پیش‌نویس → رد → تأیید + رد محتوای محصول دیگر"
 
     def publishing(self):
+        """انتشارِ کمپین (روی سرویس‌های ساختگی) را می‌آزماید."""
         api, campaign_id = self.api, self.state["campaign"]
         api.post(f"/campaigns/{campaign_id}/publish/", json={"platforms": []}, expect=400)
         api.post(f"/campaigns/{campaign_id}/publish/", json={"platforms": ["myspace"]}, expect=400)
@@ -823,6 +854,7 @@ class Scenario:
 
     # ---------------------------------------------------------------- analytics
     def analytics(self):
+        """آمارِ فروشگاه را می‌آزماید."""
         api, store_id = self.api, self.state["store"]
         overview = api.get(f"/stores/{store_id}/analytics/", expect=200).json()
         check(overview["products"]["total"] == 2, f"products: {overview['products']}")
@@ -864,6 +896,7 @@ class Scenario:
 
     # ---------------------------------------------------------------- jobs & embeddings
     def jobs(self):
+        """فهرست و وضعیتِ کارهای پس‌زمینه را می‌آزماید."""
         api = self.api
         listed = api.get("/jobs/", expect=200).json()
         check(listed["count"] >= 8, f"only {listed['count']} jobs recorded")
@@ -890,6 +923,7 @@ class Scenario:
         return f"{listed['count']} Job، صفر Job فعالِ جامانده، فیلترها و لغو سالم"
 
     def embeddings(self):
+        """نمایهٔ جستجوی معنایی را می‌آزماید."""
         api, store_id = self.api, self.state["store"]
         status = api.get(f"/stores/{store_id}/embeddings/", expect=200).json()
         check(status["enabled"] is True, "EMBEDDINGS_ENABLED was not picked up")
@@ -1056,6 +1090,7 @@ class Scenario:
 
     # ---------------------------------------------------------------- docs
     def api_docs(self):
+        """طرح‌وارهٔ API و صفحهٔ مستنداتش را می‌آزماید."""
         schema = requests.get(f"{self.base}/api/schema/", timeout=60)
         check(schema.status_code == 200, f"/api/schema/ -> {schema.status_code}")
         docs = requests.get(f"{self.base}/api/docs/", timeout=60)
@@ -1095,6 +1130,7 @@ STEPS = [
 
 class Runner:
     def __init__(self, args):
+        """پوشهٔ موقت و فهرستِ پردازه‌ها و سرویس‌های ساختگیِ این اجرا را آماده می‌کند."""
         self.args = args
         self.tmp = Path(tempfile.mkdtemp(prefix="upmarket-e2e-"))
         self.processes = []
@@ -1103,6 +1139,7 @@ class Runner:
 
     # -------------------------------------------------------------- lifecycle
     def start_fakes(self):
+        """سرویس‌های ساختگیِ هوش مصنوعی (Ollama و ComfyUI) و گیرندهٔ وب‌هوک را بالا می‌آورد."""
         ollama_port, comfy_port = free_port(), free_port()
         self.ollama_url, self.comfy_url, servers = fake_ai_stack.serve(ollama_port, comfy_port)
         self.ai_fakes = list(zip(("ollama", "comfy"), servers))
@@ -1116,6 +1153,7 @@ class Runner:
         self.n8n_url = f"http://127.0.0.1:{n8n_port}/webhook/upmarket"
 
     def child_env(self, api_port):
+        """متغیرهای محیطیِ پردازه‌های فرزند را می‌سازد (دیتابیسِ موقت و نشانیِ سرویس‌های ساختگی)."""
         env = dict(os.environ)
         env.update(
             {
@@ -1146,6 +1184,7 @@ class Runner:
         return env
 
     def spawn(self, name, argv, cwd=BACKEND, env=None):
+        """یک پردازه با لاگِ خودش اجرا و برای خاموش کردنِ پایانی ثبت می‌کند."""
         log = (self.tmp / f"{name}.log").open("wb")
         process = subprocess.Popen(argv, cwd=str(cwd), env=env, stdout=log, stderr=subprocess.STDOUT)
         self.processes.append((name, process, log))
@@ -1175,6 +1214,7 @@ class Runner:
             raise Failure(f"Redis ({command}) did not open port {self.redis_port}")
 
     def start_backend(self):
+        """دیتابیسِ موقت را می‌سازد و سرورِ جنگو (و در حالتِ صف، کارگرِ Celery) را بالا می‌آورد."""
         self.api_port = free_port()
         env = self.child_env(self.api_port)
         migrate = subprocess.run(
@@ -1228,6 +1268,7 @@ class Runner:
         self.ai_fakes = keep
 
     def stop(self):
+        """همهٔ پردازه‌ها و سرویس‌هایی را که همین اجرا بالا آورده خاموش می‌کند."""
         for name, process, log in self.processes:
             try:
                 process.terminate()
@@ -1245,6 +1286,7 @@ class Runner:
                 pass
 
     def dump_logs(self):
+        """انتهای لاگِ هر پردازه را برای عیب‌یابی چاپ می‌کند."""
         for name, _process, _log in self.processes:
             path = self.tmp / f"{name}.log"
             if not path.exists():
@@ -1262,6 +1304,7 @@ class Runner:
 
     # -------------------------------------------------------------- main
     def run(self):
+        """همهٔ مرحله‌ها را به‌ترتیب اجرا می‌کند و خلاصه را چاپ می‌کند."""
         mode = "صف واقعی (Redis + Celery)" if self.args.queue else "همگام (بدون Redis)"
         print(f"\n  UpMarket — تست سرتاسری API روی مدل‌های شبیه‌سازی‌شده — حالت: {mode}")
         print(f"  پوشهٔ موقت: {self.tmp}\n")
@@ -1318,6 +1361,7 @@ class Runner:
 
 
 def main():
+    """گزینه‌های خطِ فرمان را می‌خواند و آزمونِ سرتاسری را اجرا می‌کند."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--queue", action="store_true", help="run with real Redis + Celery workers")
     parser.add_argument("--keep", action="store_true", help="keep the temp dir and logs")

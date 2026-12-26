@@ -5,11 +5,11 @@
   "needs_gpu": true,
   "platform": ["win"],
   "kinds": ["asr.transcribe"],
-  "note": "faster-whisper 1.1.0 (MIT) on CTranslate2 4.5.0 (MIT) in its own environment venvs/asr; the CUDA 12 runtime comes from the pip wheels nvidia-cublas-cu12 / nvidia-cudnn-cu12 (NVIDIA proprietary redistributable, from PyPI) - asr_worker.py puts their DLL folders on the path. Model: Systran/faster-whisper-small (MIT), pinned revision, from hf-mirror.com then huggingface.co.",
+  "note": "setuptools is listed on purpose: ctranslate2 4.5.0 imports pkg_resources, Python 3.12 environments are created without it and setuptools 81+ no longer has it (2026-12-26: speech to text never started on a new node). requests is listed on purpose too: faster-whisper 1.1.0 imports it but never declared it, and huggingface_hub 1.x no longer brings it in. av, numpy, onnxruntime, tokenizers and huggingface_hub are pinned to the versions of the same months as faster-whisper 1.1.0: it leaves them open, and a new av (19) no longer has the metadata_errors argument it uses, so every job failed on a fresh install. faster-whisper 1.1.0 (MIT) on CTranslate2 4.5.0 (MIT) in its own environment venvs/asr; the CUDA 12 runtime comes from the pip wheels nvidia-cublas-cu12 / nvidia-cudnn-cu12 (NVIDIA proprietary redistributable, from PyPI) - asr_worker.py puts their DLL folders on the path. Model: Systran/faster-whisper-small (MIT), pinned revision, from hf-mirror.com then huggingface.co.",
   "items": [
     {"id": "venv", "type": "venv", "name": "asr", "title": "Python environment asr"},
     {"id": "pip", "type": "pip", "venv": "asr", "title": "faster-whisper, CTranslate2, CUDA 12 runtime wheels",
-     "packages": ["ctranslate2==4.5.0", "faster-whisper==1.1.0", "nvidia-cublas-cu12==12.4.5.8", "nvidia-cudnn-cu12==9.1.0.70"], "timeout_s": 10800,
+     "packages": ["setuptools==75.8.0", "requests==2.32.3", "av==13.1.0", "numpy==2.1.3", "onnxruntime==1.20.1", "tokenizers==0.21.0", "huggingface_hub==0.26.5", "ctranslate2==4.5.0", "faster-whisper==1.1.0", "nvidia-cublas-cu12==12.4.5.8", "nvidia-cudnn-cu12==9.1.0.70"], "timeout_s": 10800,
      "big": true},
     {"id": "model", "type": "files", "title": "Whisper small model (484 MB)", "dest": "models/faster-whisper-small", "big": true,
      "files": [

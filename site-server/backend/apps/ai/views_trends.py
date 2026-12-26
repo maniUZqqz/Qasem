@@ -228,7 +228,7 @@ class TrendIdeaView(APIView):
                 if queued:
                     open_ideas = TrendIdea.objects.filter(store=store, state=TrendIdea.State.OPEN).select_related("trend", "product")
                     return Response({"ideas": TrendIdeaSerializer(open_ideas, many=True).data, "dropped": 0, "queued": queued,
-                                     "note": "هوش مصنوعی الان در دسترس نیست؛ این درخواست «در صف تا روشن شدنِ سرورِ پردازش» ماند و ایده‌ها خودکار می‌رسند."})
+                                     "note": "هوش مصنوعی الان در دسترس نیست؛ این درخواست «در صفِ سرورِ پردازش» ماند و ایده‌ها خودکار می‌رسند."})
             logger.exception("Trend suggestion failed for store %s", store_id)
             return Response(
                 {"error": {"code": "ai_unavailable", "message": str(exc)}},
@@ -246,7 +246,7 @@ class TrendIdeaView(APIView):
             queued = deferred.defer("trends.ideas", store, params, user=request.user, reason=str(result.get("note") or ""))
             if queued:
                 out["queued"] = queued
-                out["note"] = str(out["note"]) + " نسخهٔ هوش مصنوعی «در صف تا روشن شدنِ سرورِ پردازش» ماند و خودکار جایش می‌نشیند."
+                out["note"] = str(out["note"]) + " نسخهٔ هوش مصنوعی «در صفِ سرورِ پردازش» ماند و خودکار جایش می‌نشیند."
         return Response(out)
 
 
@@ -272,7 +272,7 @@ class TrendRelevanceView(APIView):
             if deferred.is_outage(exc):
                 queued = deferred.defer("trends.rank", store, {"regions": regions}, user=request.user, reason=str(exc))
                 if queued:
-                    return Response({"ranked": 0, "queued": queued, "note": "هوش مصنوعی الان در دسترس نیست؛ رتبه‌بندی «در صف تا روشن شدنِ سرورِ پردازش» ماند و خودکار انجام می‌شود."},
+                    return Response({"ranked": 0, "queued": queued, "note": "هوش مصنوعی الان در دسترس نیست؛ رتبه‌بندی «در صفِ سرورِ پردازش» ماند و خودکار انجام می‌شود."},
                                     status=status.HTTP_202_ACCEPTED)
             return self._failure(exc)
         return Response(out)

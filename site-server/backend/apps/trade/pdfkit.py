@@ -177,6 +177,13 @@ class Page:
             self.text(x0 + wa + ws + wb, y, suffix, size, bold, "l", color)
         return total
 
+    def image(self, x: float, y: float, w: float, h: float, img) -> None:
+        """تصویر را کامل و وسطِ کادرِ (x, y, w, h) می‌نشاند. ورودی: img (PIL)؛ بخشِ شفاف سفید می‌شود."""
+        iw, ih = img.size
+        k = min(w / iw, h / ih)
+        dw, dh = iw * k, ih * k
+        self.ops.append(f"q {dw:.2f} 0 0 {dh:.2f} {x + (w - dw) / 2:.2f} {self._y(y + (h + dh) / 2):.2f} cm /{self.pdf.image_tag(img)} Do Q")
+
     def line(self, x1: float, y1: float, x2: float, y2: float, width: float = 0.5, color: str = "0 0 0") -> None:
         """خطِ مستقیم."""
         self.ops.append(f"{width:g} w {color} RG {x1:.2f} {self._y(y1):.2f} m {x2:.2f} {self._y(y2):.2f} l S")
@@ -237,6 +244,22 @@ class Pdf:
         self.title, self.author, self.subject, self.lang = title, author, subject, lang
         self.rtl = str(lang).lower().startswith("fa")  # سندِ فارسی راست‌به‌چپ است؛ en/bi چپ‌به‌راست (جهتِ بندِ مخلوط در `shape`)
         self.text_log: list[str] = []
+        self.images: list[tuple[str, tuple[int, int], bytes]] = []      # (نام، اندازه، RGB)
+
+    def image_tag(self, img) -> str:
+        """تصویر را یک بار در سند ثبت می‌کند (حداکثر ۶۰۰ پیکسل، روی زمینهٔ سفید) و نامِ منبعش را برمی‌گرداند."""
+        from PIL import Image
+
+        im = img.convert("RGBA")
+        im.thumbnail((600, 600))
+        flat = Image.new("RGB", im.size, "#ffffff")
+        flat.paste(im, (0, 0), im)
+        data = flat.tobytes()
+        for tag, size, old in self.images:
+            if size == flat.size and old == data:
+                return tag
+        self.images.append((f"Im{len(self.images) + 1}", flat.size, data))
+        return self.images[-1][0]
 
     def new_page(self) -> Page:
         """صفحهٔ تازه اضافه و برمی‌گرداند."""
@@ -280,7 +303,10 @@ class Pdf:
                       f"/FontDescriptor {desc} 0 R /DW 600 /W [{widths}] /CIDToGIDMap /Identity >>".encode("ascii"))
             tu = stream("", self._tounicode(f))
             font_ids[f.tag] = add(f"<< /Type /Font /Subtype /Type0 /BaseFont /{name} /Encoding /Identity-H /DescendantFonts [{cid} 0 R] /ToUnicode {tu} 0 R >>".encode("ascii"))
-        res = "<< /Font << " + " ".join(f"/{t} {i} 0 R" for t, i in font_ids.items()) + " >> >>"
+        pics = {tag: stream(f"/Type /XObject /Subtype /Image /Width {w} /Height {h} /ColorSpace /DeviceRGB /BitsPerComponent 8", data)
+                for tag, (w, h), data in self.images}
+        res = "<< /Font << " + " ".join(f"/{t} {i} 0 R" for t, i in font_ids.items()) + " >>"
+        res += (" /XObject << " + " ".join(f"/{t} {i} 0 R" for t, i in pics.items()) + " >>" if pics else "") + " >>"
         pages_id_placeholder = len(objs) + 2 * len(self.pages)  # شمارهٔ شیءِ Pages (پس از صفحه‌ها و محتواها)
         page_ids = []
         for pg in self.pages:

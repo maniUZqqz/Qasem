@@ -5,17 +5,22 @@
 Sales-agent orchestration: retrieve real store data → one structured qwq call →
 code-side grounding (validate product ids, create orders ONLY from DB data).
 """
+import json
 import logging
+import math
+import re
 from decimal import Decimal
 
 from apps.ai.models import AIRequest
 from apps.ai.services import recorded_json_call
 from apps.brandchar.inject import with_persona
+from apps.common.fatext import en_digits, normalize
 from services.ai.embeddings import semantic_product_ids
 from services.ai import gateway
 from services.ai.gateway import text_provider
 from services.ai.prompts import sales_agent as prompts
 from services.ai.ollama import OllamaMalformedOutput
+from services.ai.background import person_waiting
 from services.ai.router import TASK_REASONING, models_for
 
 from apps.products.pricing import inquiry_ways_en, product_is_inquiry
@@ -53,33 +58,71 @@ INQUIRY_ORDER_ERROR = "قیمتِ این محصول «استعلام قیمت» 
 OPEN_ORDER_STATES = [Order.Status.DRAFT, Order.Status.AWAITING_RECEIPT]
 
 
+#: واژه‌هایی که در پیامِ مشتری هستند ولی محصول را نشان نمی‌دهند (به شکلِ `normalize`)
+_STOP_WORDS = frozenset(
+    "سلام درود خسته نباشید لطفا ممنون مرسی این اون آن که از به با در بر تا یا هم را رو و چه چی چیه چند چنده چقدر کدوم کدام آیا است هست هستش نیست هستند "
+    "دارید دارین داری دارد داره داریم میخوام میخواهم میخواستم بخرم خرید قیمت قیمتش موجود موجوده موجودی سایز سایزهای اندازه مدل نوع برای واسه من ما شما "
+    "یک یه دو سه بفرمایید بگید بگویید بگو کنید کنم میشه میشود چطور چگونه توضیح بده بدید دربارهٔ درباره مورد محصول محصولات کالا the a an is of for and".split())
+_TOKEN = re.compile(r"\w+")
+#: بیش از این تعداد کالا یک‌جا در حافظه رتبه‌بندی نمی‌شود (اول با دیتابیس غربال می‌شود)
+_RANK_LIMIT = 1500
+
+
+def search_tokens(text) -> list[str]:
+    """واژه‌های جست‌وجوی پیامِ مشتری: بی نشانه‌گذاری، یکدست‌شده و بی واژه‌های عمومی («قیمت»، «دارید»، …). خروجی: حداکثر ۱۲ واژهٔ یکتا."""
+    return list(dict.fromkeys(t for t in _TOKEN.findall(normalize(text)) if len(t) >= 2 and t not in _STOP_WORDS))[:12]
+
+
 def keyword_products(store, text, limit=CATALOG_LIMIT):
-    """جست‌وجوی واقعیِ کالا در دیتابیسِ فروشگاه (مطابقتِ واژه‌ها با نام، توضیح، برند و ویژگی‌ها؛ در نبودِ نتیجه تازه‌ترین‌ها).
+    """جست‌وجوی واقعیِ کالا در دیتابیسِ فروشگاه با رتبه‌بندی: واژه در نام از همه مهم‌تر است، بعد برند و ویژگی، بعد توضیح؛ واژهٔ کمیاب
+    («گیربکسی») از واژهٔ همه‌جا («آبپاش») وزنِ بیشتری دارد. در نبودِ نتیجه تازه‌ترین‌ها.
 
-    ورودی: store، متنِ مشتری، سقفِ تعداد (CATALOG_LIMIT)؛ خروجی: فهرستِ Product. فقط می‌خواند.
+    پیش‌تر هر کالایی که یک واژهٔ پیام را داشت بی‌ترتیب برمی‌گشت؛ در فروشگاهی با ده‌ها کالا همان کالای پرسیده‌شده به مدل نمی‌رسید و مدل از خودش مشخصات می‌ساخت.
+    وقتی نامِ کالایی پیدا شد فقط چند کالای دیگر کنارش می‌آید تا مدل سراغِ کالای نامربوط نرود و پاسخ هم سریع‌تر شود.
 
-    Real DB retrieval: token match on name/description/brand; fallback to newest."""
+    ورودی: store، متنِ مشتری، سقفِ تعداد (CATALOG_LIMIT)؛ خروجی: فهرستِ Product. فقط می‌خواند."""
     from django.db.models import Q
 
     qs = store.products.filter(is_available=True)
-    tokens = [t for t in text.split() if len(t) >= 2][:8]
-    if tokens:
+    tokens = search_tokens(text)
+    if not tokens:
+        return list(qs[:limit])
+    pool = qs
+    if qs.count() > _RANK_LIMIT:
         query = Q()
         for token in tokens:
-            query |= (
-                Q(name__icontains=token)
-                | Q(description__icontains=token)
-                | Q(brand__icontains=token)
-                | Q(attributes__value__icontains=token)
-            )
-        matched = qs.filter(query).distinct()[:limit]
-        if matched:
-            remaining = limit - len(matched)
-            if remaining > 0:
-                extra = qs.exclude(id__in=[p.id for p in matched])[:remaining]
-                return list(matched) + list(extra)
-            return list(matched)
-    return list(qs[:limit])
+            query |= Q(name__icontains=token) | Q(description__icontains=token) | Q(brand__icontains=token) | Q(attributes__value__icontains=token)
+        pool = qs.filter(query).distinct()[:_RANK_LIMIT]
+    rows = []
+    for order, product in enumerate(pool.prefetch_related("attributes")):
+        rows.append((order, product, normalize(product.name), normalize(product.brand),
+                     normalize(" ".join(str(a.value) for a in product.attributes.all())),
+                     normalize(f"{product.short_description} {product.description}"[:4000])))
+
+    def has(field: str, token: str) -> bool:
+        """واژه در متن هست؟ واژهٔ کوتاه فقط به‌صورتِ واژهٔ کامل («۲» داخلِ «۱۲» نیست)."""
+        return token in field if len(token) >= 4 else token in _TOKEN.findall(field)
+
+    weight = {}
+    for token in tokens:
+        seen = sum(1 for r in rows if any(has(f, token) for f in r[2:]))
+        weight[token] = math.log(1 + (len(rows) + 1) / (seen + 1))
+    scored = []
+    for order, product, name, brand, attrs, body in rows:
+        in_name = sum(weight[t] for t in tokens if has(name, t))
+        score = 4 * in_name + sum(weight[t] * (2 * has(brand, t) + 1.5 * has(attrs, t) + has(body, t)) for t in tokens)
+        if score > 0:
+            scored.append((-score, order, product, in_name))
+    if not scored:
+        return list(qs[:limit])
+    scored.sort(key=lambda r: r[:2])
+    best = -scored[0][0]
+    named = any(r[3] for r in scored)
+    found = [r[2] for r in scored if not named or -r[0] >= 0.25 * best][:limit]
+    room = (min(limit, len(found) + 3) if named else limit) - len(found)
+    if room > 0:
+        found += list(qs.exclude(id__in=[p.id for p in found])[:room])
+    return found
 
 
 def relevant_products(store, text, limit=CATALOG_LIMIT):
@@ -166,6 +209,96 @@ def history_text(conversation, limit=HISTORY_LIMIT):
     return "\n".join(f"{labels.get(m.role, m.role)}: {m.text}" for m in messages)
 
 
+def people_said(conversation, limit=HISTORY_LIMIT) -> str:
+    """حرف‌های مشتری و همکارِ انسانی در گفتگو (بی پاسخ‌های خودِ دستیار). عددِ ساختگیِ یک پاسخِ قبلیِ دستیار نباید «منبع»ِ پاسخِ بعدی شود."""
+    rows = conversation.messages.exclude(role=Message.Role.AI).order_by("-created_at").values_list("text", flat=True)[:limit]
+    return "\n".join(rows)
+
+
+_NUMBER = re.compile(r"\d+(?:[,٬،]\d{3})+(?:[.٫/]\d+)?|\d+(?:[.٫/]\d+)?")
+
+
+def numbers_in(text) -> set[float]:
+    """عددهای یک متن (رقمِ فارسی/لاتین، جداکنندهٔ هزارگان، اعشارِ «٫» یا «/») به‌شکلِ float."""
+    out = set()
+    for raw in _NUMBER.findall(en_digits(str(text or ""))):
+        value = re.sub(r"[,٬،](?=\d{3})", "", raw)
+        parts = re.split(r"[.٫/]", value)
+        out.update(float(p) for p in parts)                      # «1/2» هم کسر است هم دو عدد
+        if len(parts) == 2:
+            out.add(float(f"{parts[0]}.{parts[1]}"))
+    return out
+
+
+_WORD_NUMBER = {"یک": 1, "دو": 2, "سه": 3, "چهار": 4, "پنج": 5, "شش": 6, "هفت": 7, "هشت": 8, "نه": 9, "ده": 10}
+#: «یک میلیون و ۸۰۰ هزار» یک عدد است (۱٬۸۰۰٬۰۰۰)، نه ۸۰۰ ِ بی‌منبع
+_MILLIONS = re.compile(r"(\d+|" + "|".join(_WORD_NUMBER) + r")\s*میلیون\s*و\s*(\d{1,3})\s*هزار")
+
+
+def _as_number(match) -> str:
+    """عددِ ترکیبیِ «X میلیون و Y هزار» به رقم. ورودی: match ِ `_MILLIONS`؛ خروجی: رشتهٔ عدد."""
+    millions = _WORD_NUMBER.get(match[1]) or int(match[1])
+    return str(millions * 1_000_000 + int(match[2]) * 1_000)
+
+
+def invented_numbers(reply: str, *facts) -> list[str]:
+    """عددهایی از پاسخ که در هیچ دادهٔ داده‌شده به مدل نیست: اندازه، وزن یا قیمتِ ساختگی.
+
+    مجاز: عددهای تا ۱۰ (شمردن، «۲ تا ۳ روز»)، همان عددِ داده با واژهٔ هزار/میلیون یا تبدیلِ ریال و تومان، و حاصلِ ضربِ قیمت در تعداد (جمعِ سفارش).
+    ورودی: reply، facts (متن یا دادهٔ JSON‌پذیر)؛ خروجی: فهرستِ عددها برای پیامِ خطا.
+    """
+    known = set()
+    for fact in facts:
+        known |= numbers_in(fact if isinstance(fact, str) else json.dumps(fact, ensure_ascii=False, default=str))
+    big = {k for k in known if k >= 1000}
+    allowed = known | {k / d for k in big for d in (10, 1_000, 10_000, 1_000_000, 10_000_000)} | {k * 10 for k in big}
+    totals = {k * q for k in big for q in range(2, 101)}
+    bad = []
+    for raw in _NUMBER.findall(_MILLIONS.sub(_as_number, en_digits(str(reply or "")))):
+        for value in numbers_in(raw):
+            if value > 10 and value not in allowed and value not in totals and not any(abs(value * m - t) < 0.5 for m in (1_000, 1_000_000) for t in totals):
+                bad.append(raw)
+                break
+    return list(dict.fromkeys(bad))
+
+
+#: واحدِ اعتباریِ بسته‌ها («۵۰ توکن»، «۱۰ جلسه»). فقط واژه‌هایی که خودشان «اعتبارِ مصرف‌شدنی»اند
+_CREDIT = re.compile(r"(\d+)\s*(توکن|اعتبار|سکه|امتیاز|جلسه|tokens?|credits?)")
+#: ویژگی‌ای که هزینهٔ هر کار را می‌گوید («هزینه: ۲۵ توکن») و ویژگی‌ای که اندازهٔ بسته را
+_COST_KEY = re.compile("هزینه|مصرف|cost")
+
+
+def credit_math(products) -> list[str]:
+    """حسابِ آمادهٔ بسته‌های اعتباری: هر بسته به چند کار می‌رسد. در کد حساب می‌شود تا مدل حدس نزند.
+
+    دستیارِ چغر گفته بود «با یک بستهٔ ۵۰ توکنی چندین برنامه بسازید»، در حالی که یک برنامهٔ کامل خودش ۵۰ توکن است.
+    ورودی: products (با ویژگی‌هایشان)؛ خروجی: جمله‌های انگلیسی برای پرامپت (خالی اگر فروشگاه بستهٔ اعتباری ندارد).
+    """
+    packs, costs = [], []
+    for product in products:
+        rows = [(str(a.key), normalize(en_digits(str(a.value)))) for a in product.attributes.all()]
+        cost = next((m for key, value in rows if _COST_KEY.search(normalize(key)) for m in [_CREDIT.search(value)] if m), None)
+        if cost and int(cost[1]) > 0:
+            costs.append((product.name, int(cost[1]), cost[2]))
+            continue
+        size = _CREDIT.search(normalize(en_digits(product.name)))
+        if size and int(size[1]) > 0:
+            packs.append((product.name, int(size[1]), size[2]))
+    lines = []
+    for pack, amount, unit in packs:
+        for thing, price, cost_unit in costs:
+            if unit != cost_unit:
+                continue
+            count, left = divmod(amount, price)
+            lines.append(f"One «{pack}» ({amount} {unit}) = exactly {count} × «{thing}» ({price} {unit} each)" + (f", {left} {unit} left over" if left else "")
+                         if count else f"One «{pack}» ({amount} {unit}) is NOT enough for one «{thing}» ({price} {unit})")
+    return lines[:12]
+
+
+#: «چندین برنامه»، «تعدادِ زیادی دوره» وقتی حسابِ دقیق موجود است
+_VAGUE_COUNT = re.compile(r"(?:چندین|تعداد زیادی|کلی)\s+(?!سال|روز|ماه|ساعت|دقیقه)\w+")
+
+
 def _try_create_order(store, conversation, order_request, products_by_id):
     """سفارشِ پیش‌نویس را فقط از دادهٔ دیتابیس می‌سازد؛ خروجی: (order, None) یا (None, پیامِ خطای فارسی).
 
@@ -250,10 +383,14 @@ def run_sales_agent(conversation: Conversation, customer_text: str) -> dict:
     products_by_id = {p.id: p for p in products}
     catalog = catalog_payload(products, store)
     open_orders = open_orders_payload(conversation)
+    packs = credit_math(products)
 
     # The shop's own rules for how this agent talks and what it may promise.
     settings = agent_settings.settings_for(store)
     banned = settings.banned_phrases
+    rules = settings.as_prompt_rules()
+    talk, said = history_text(conversation), people_said(conversation)
+    store_facts = [store.description, profile.shipping_policy, profile.return_policy, profile.refund_policy, profile.payment_info, profile.business_rules]
 
     def check(parsed):
         """اعتبارسنجِ پاسخِ مدل: اول ساختار، بعد «عبارت‌های ممنوعِ» فروشگاه؛ خروجی (ok, فهرستِ ایرادها).
@@ -272,33 +409,37 @@ def run_sales_agent(conversation: Conversation, customer_text: str) -> dict:
         broken = agent_settings.violations(parsed.get("reply", ""), banned)
         if broken:
             return False, [f"عبارت ممنوع: {phrase}" for phrase in broken]
+        if packs and _VAGUE_COUNT.search(normalize(parsed.get("reply", ""))):
+            return False, ["به‌جای «چندین»، تعدادِ دقیق را از «PACK ARITHMETIC» بگو"]
+        invented = invented_numbers(parsed.get("reply", ""), catalog, store_facts, said, customer_text, open_orders, rules or {}, packs)
+        if invented:
+            return False, [f"عددی که در دادهٔ فروشگاه نیست: {number}" for number in invented[:5]]
         return True, []
 
     # A customer's own words, not the shop's copy: this is the one call
     # site that carries third-party personal data, so it says so.
     provider = text_provider(store, gateway.CUSTOMER)
     try:
-        parsed, request_row = recorded_json_call(
-            store=store,
-            task_type=AIRequest.TaskType.REASONING,
-            prompt_id=prompts.SALES_PROMPT_ID,
-            prompt_version=prompts.SALES_PROMPT_VERSION,
-            provider=provider,
-            models=models_for(TASK_REASONING),
-            prompt=prompts.build_sales_prompt(
-                store, profile, catalog, history_text(conversation), customer_text,
-                open_orders, rules=settings.as_prompt_rules(),
-            ),
-            system=with_persona(store, prompts.SALES_SYSTEM, "sales"),
-            # a half-formed reply falls through to the next installed model rather
-            # than leaving the customer with an error
-            validate=check,
-            validation_message="پاسخ فروشنده ناقص بود",
-        )
+        with person_waiting():                     # جلوتر از کپشن و رندر در صفِ سرورِ پردازش
+            parsed, request_row = recorded_json_call(
+                store=store,
+                task_type=AIRequest.TaskType.REASONING,
+                prompt_id=prompts.SALES_PROMPT_ID,
+                prompt_version=prompts.SALES_PROMPT_VERSION,
+                provider=provider,
+                models=models_for(TASK_REASONING),
+                prompt=prompts.build_sales_prompt(
+                    store, profile, catalog, talk, customer_text,
+                    open_orders, rules=rules, packs=packs,
+                ),
+                system=with_persona(store, prompts.SALES_SYSTEM, "sales"),
+                # a half-formed reply falls through to the next installed model rather
+                # than leaving the customer with an error
+                validate=check,
+                validation_message="پاسخ فروشنده ناقص بود",
+            )
     except OllamaMalformedOutput:
-        if not banned:
-            raise
-        # Every model produced something the owner forbade. Saying nothing is
+        # Every model produced something the owner forbade or a size/price that is not in the shop's data. Saying nothing is
         # better than saying the forbidden thing, so a person takes over.
         logger.warning(
             "Sales agent could not produce a reply within store #%s rules", store.id,

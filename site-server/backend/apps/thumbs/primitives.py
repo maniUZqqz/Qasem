@@ -437,6 +437,25 @@ def soft_shadow(size: tuple[int, int], mask: Image.Image, dx: float, dy: float, 
     return solid(size, color, sh, opacity)
 
 
+def floor_shadow(sub: Image.Image, thick: float, opacity: float = 0.6, color: str = "#000000") -> tuple[Image.Image, tuple[float, float]]:
+    """سایهٔ نرمِ کف، درست زیرِ جایی که کالا روی زمین نشسته است.
+    جای پایه از نوارِ پایینیِ ماسکِ کالا (۵٪ ارتفاع) پیدا می‌شود، چون کالای نامتقارن وسطِ کادرِ خودش نمی‌نشیند؛ لایه آن‌قدر حاشیه
+    دارد که محوِ سایه پیش از لبهٔ تصویر به صفر برسد (وگرنه سایه نوارِ مستطیلی دیده می‌شود).
+    ورودی: sub (کالای بریدهٔ RGBA)، thick (ضخامتِ سایه به پیکسل)، opacity، color؛ خروجی: (لایه، (dx, dy)) — جابه‌جاییِ گوشهٔ لایه نسبت به
+    گوشهٔ پایین-چپِ کالا.
+    """
+    a = sub.getchannel("A")
+    band = a.crop((0, max(0, a.height - max(2, int(a.height * 0.05))), a.width, a.height)).point(lambda v: 255 if v > 60 else 0)
+    box = band.getbbox() or (0, 0, a.width, band.height)
+    bw, cx = max(4.0, box[2] - box[0]) * 1.25, (box[0] + box[2]) / 2
+    blur = max(1.0, thick * 0.32)
+    pad = int(math.ceil(blur * 3)) + 2
+    size = (int(math.ceil(bw)) + 2 * pad, int(math.ceil(thick)) + 2 * pad)
+    m = Image.new("L", size, 0)
+    ImageDraw.Draw(m).ellipse((pad, pad, size[0] - pad, size[1] - pad), fill=255)
+    return solid(size, color, m.filter(ImageFilter.GaussianBlur(blur)), opacity), (cx - size[0] / 2, -size[1] / 2)
+
+
 def with_opacity(img: Image.Image, opacity: float) -> Image.Image:
     """شفافیتِ کلِ تصویر را در opacity ضرب می‌کند.
     ورودی: img: Image.Image، opacity: float؛ خروجی: Image.Image.

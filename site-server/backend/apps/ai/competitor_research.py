@@ -128,12 +128,12 @@ def _llm_prompt(pairs: list[dict]) -> str:
 
 
 def _queued_note(competitor, exc, text: str) -> str:
-    """مدل الان نیست ولی «با صبر درست می‌شود» ⇒ «در صف تا روشن شدنِ سرورِ پردازش» (compute.deferred)؛ وگرنه همان متن."""
+    """مدل الان نیست ولی «با صبر درست می‌شود» ⇒ «در صفِ سرورِ پردازش» (compute.deferred)؛ وگرنه همان متن."""
     try:
         from apps.compute import deferred
 
         if deferred.is_outage(exc) and deferred.defer("competitor.confirm", competitor.store, {"competitor_id": competitor.pk}, reason=str(exc)):
-            return text + " این بررسی «در صف تا روشن شدنِ سرورِ پردازش» ماند و خودکار انجام می‌شود."
+            return text + " این بررسی «در صفِ سرورِ پردازش» ماند و خودکار انجام می‌شود."
     except Exception as err:  # noqa: BLE001 — صف نباید سنجشِ رقیب را بخواباند
         logger.info("competitor %s: could not queue the model check: %s", competitor.pk, err)
     return text

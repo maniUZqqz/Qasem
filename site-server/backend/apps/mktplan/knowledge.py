@@ -123,3 +123,31 @@ def facts_from_store(store) -> dict[str, list[dict[str, Any]]]:
     except Exception:  # noqa: BLE001 — فروشگاهِ بی‌پروفایل
         text = ""
     return parse(text)
+
+
+#: خطِ «- عنوان: توضیح» در دانشِ برند (ویژگیِ کار)؛ خطِ نشانی و قیمت ویژگی نیست
+_POINT = re.compile(r"^\s*[-•*]\s*([^:：\n]{3,48})[:：]\s*(\S.{8,})$")
+_NOT_POINT = ("نشانی", "آدرس", "تلفن", "قیمت", "هزینه", "بستهٔ", "شعار", "تیتر", "لینک")
+
+
+def points_from_store(store, limit: int = 6) -> list[dict[str, str]]:
+    """ویژگی‌های کارِ فروشگاه از خط‌های «- عنوان: توضیح»ِ دانشِ برند ⇒ ``[{"title", "text"}]`` (بی‌تکرار، حداکثر ``limit``).
+
+    فقط نوشتهٔ خودِ فروشگاه برمی‌گردد و چیزی ساخته نمی‌شود؛ خط‌های نشانی و قیمت کنار می‌روند (آن‌ها ویژگی نیستند). فروشگاهِ بی‌پروفایل ⇒ []."""
+    try:
+        text = store.profile.business_rules or ""
+    except Exception:  # noqa: BLE001 — فروشگاهِ بی‌پروفایل
+        return []
+    out, seen = [], set()
+    for line in text.splitlines():
+        m = _POINT.match(line)
+        if not m:
+            continue
+        title, body = m.group(1).strip(" «»"), m.group(2).strip()
+        if title in seen or any(w in title for w in _NOT_POINT) or re.search(r"https?://|instagram\.com", body):
+            continue
+        seen.add(title)
+        out.append({"title": title, "text": re.split(r"(?<=[.؛!؟])\s", body, maxsplit=1)[0].rstrip("؛").strip()})
+        if len(out) >= limit:
+            break
+    return out

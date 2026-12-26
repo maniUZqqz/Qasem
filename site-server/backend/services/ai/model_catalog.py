@@ -67,8 +67,10 @@ CHAINS: dict[str, list[str]] = {
     RESEARCH: ["qwq:32b", "qwen3:14b", "gemma3:12b", "qwen3-vl:30b"],
     # qwq:32b is not here on purpose: a whole site from a 32B thinking model on a 12 GB card runs past the site builder's
     # time limit — then Metis (or the clear error) is the better answer
-    CODE: ["qwen3-coder:30b", "qwen3:14b"],
-    VISION: ["qwen3-vl:30b", "gemma3:12b"],
+    CODE: ["qwen3-coder:30b", "qwen3:14b", "gemma3:12b"],
+    # روی کارتِ ۱۲ گیگابایتی Gemma 3 هر بررسیِ تصویر را ~۲۰ ثانیه جواب می‌دهد و qwen3-vl:30b ~۴ دقیقه (۱۴۰۵/۱۰/۰۵، همان ویدیوی چغر: هر دو نوشتهٔ ساختگی را «severe»
+    # دیدند). gemma3:12b-vision = همان مدل با بخشِ بینایی که روی گره‌ای که Gemma را بی بینایی دارد ساخته می‌شود؛ گره پیش از اجرا می‌پرسد مدل عکس می‌بیند یا نه (ollama_jobs.model_sees)
+    VISION: ["gemma3:12b", "gemma3:12b-vision", "qwen3-vl:30b"],
 }
 
 #: برچسبِ مجاز ⇒ ساختارِ ساده (حروفِ کوچک و بزرگ، رقم، نقطه، خط تیره/زیرخط؛ ممکن است namespace داشته باشد)
@@ -129,7 +131,7 @@ def chain_for(kind: str, wanted: str = "") -> list[str]:
 # ───────────────────────────── تنظیمِ هر درخواست
 
 _HYBRID_QWEN3 = re.compile(r"^qwen3:(\d+(?:\.\d+)?b)$", re.I)
-_BIG_GEMMA3 = re.compile(r"^gemma3:(12b|27b)$", re.I)
+_BIG_GEMMA3 = re.compile(r"^gemma3:(12b|27b)(-vision)?$", re.I)
 #: ۱۴۰۵/۰۸/۲۱: شبِ ۰۸/۲۰ از ۶۳ جوابِ تمام‌شده ۳۵ تا جوابشان را فقط در «thinking» داشتند (Qwen3-VL با فکر) و هر تحلیلِ عکس تا ۲۷
 #: دقیقه طول کشید ⇒ مهلت‌ها می‌گذشت. با `think: false` بی‌فکر جواب می‌دهد؛ اگر سرور قبول نکند، OllamaProvider بی آن تکرار می‌کند.
 _QWEN3_VL = re.compile(r"^qwen3-vl:", re.I)

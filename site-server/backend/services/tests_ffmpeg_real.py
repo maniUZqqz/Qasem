@@ -190,3 +190,63 @@ class RealRenderTests(SimpleTestCase):
             0.0, 8.0, audio_path=self.clip, work_dir=self.work,
         )
         self.assertTrue(measured)
+
+
+class MusicAndBedTests(SimpleTestCase):
+    """موسیقیِ گره بی سکوتِ آخر و درست به طولِ خواسته ذخیره می‌شود؛ ویدیوی بی‌صدا موسیقیِ زمینه می‌گیرد (ffmpeg واقعی)."""
+
+    def setUp(self):
+        """پوشهٔ موقتِ آزمون."""
+        import shutil
+        import tempfile
+        from pathlib import Path
+
+        self.dir = Path(tempfile.mkdtemp(prefix="nm-bedtest-"))
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
+
+    def _ff(self, *args):
+        """یک فرمانِ ffmpeg که باید بی خطا تمام شود."""
+        import subprocess
+
+        from services.video.ffmpeg import FFMPEG
+
+        subprocess.run([str(FFMPEG), "-nostdin", "-y", "-v", "error", *map(str, args)], check=True, capture_output=True, timeout=120)
+
+    def test_the_silent_tail_is_cut_to_the_asked_length(self):
+        """آزمون: ۱۲ ثانیه صدا + ۴ ثانیه سکوت، خواستهٔ ۱۰ ثانیه ⇒ ۱۰ ثانیه، و اگر فقط ۱۲ ثانیه صدا باشد خواستهٔ ۱۵ ⇒ حدودِ ۱۲."""
+        from types import SimpleNamespace
+
+        from services.audio import studio
+
+        src = self.dir / "music.wav"
+        self._ff("-f", "lavfi", "-i", "sine=440:d=12", "-af", "apad=pad_dur=4", src)
+        for want, low, high in ((10, 9.9, 10.1), (15, 11.8, 12.4)):
+            out = self.dir / f"out{want}.wav"
+            self.assertTrue(studio._music_post(SimpleNamespace(pk=1, params={"seconds": want}), src, out))
+            self.assertTrue(low <= studio._probe(out) <= high, (want, studio._probe(out)))
+
+    def test_silence_only_is_left_to_the_caller(self):
+        """آزمون: فایلی که همه‌اش سکوت است بریده نمی‌شود (False ⇒ کپیِ ساده)."""
+        from types import SimpleNamespace
+
+        from services.audio import studio
+
+        src = self.dir / "quiet.wav"
+        self._ff("-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono", "-t", "8", src)
+        self.assertFalse(studio._music_post(SimpleNamespace(pk=1, params={"seconds": 8}), src, self.dir / "o.wav"))
+
+    def test_a_silent_video_gets_music_and_keeps_its_length(self):
+        """آزمون: ردِ صدا اضافه می‌شود، طول همان می‌ماند، فایلِ موقت نمی‌ماند؛ بی موسیقی ویدیو دست‌نخورده است."""
+        from apps.motion import sound
+
+        music, video = self.dir / "bed.wav", self.dir / "v.mp4"
+        self._ff("-f", "lavfi", "-i", "sine=330:d=20", music)
+        self._ff("-f", "lavfi", "-i", "color=c=teal:s=320x240:d=4", "-pix_fmt", "yuv420p", video)
+        self.assertFalse(sound.has_audio(video))
+        self.assertEqual(sound.add_bed(None, video, music_fn=lambda *_a: (None, {})), {})
+        self.assertFalse(sound.has_audio(video))
+        info = sound.add_bed(None, video, music_fn=lambda *_a: (music, {"title": "زمینه"}))
+        self.assertEqual(info["title"], "زمینه")
+        self.assertTrue(sound.has_audio(video))
+        self.assertAlmostEqual(sound.duration_of(video), 4.0, delta=0.3)
+        self.assertEqual(sorted(p.name for p in self.dir.iterdir()), ["bed.wav", "v.mp4"])

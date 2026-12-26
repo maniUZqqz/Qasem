@@ -482,7 +482,7 @@ export default function CaptureFlow({
                 <img src={t.thumb || t.url} alt="" className="h-20 w-full rounded-lg object-cover" />
                 {t.vision_pending && (
                   <div className="mt-1 text-[11px] leading-snug" style={{ color: "var(--text-3)" }} data-testid="vision-pending">
-                    بررسیِ «محصول پیداست؟» در صف تا روشن شدنِ سرورِ پردازش
+                    بررسیِ «محصول پیداست؟» در صفِ سرورِ پردازش
                   </div>
                 )}
                 <div className="mt-1 flex items-center justify-between gap-1">

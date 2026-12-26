@@ -68,6 +68,24 @@ def _mix(a, b, t):
     return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
 
 
+def _on(fill: tuple) -> tuple:
+    """رنگِ متنِ خوانا روی این رنگ: سفید، مگر رنگِ برند روشن باشد (قیمتِ سفید روی سبزِ روشن یا زرد خوانده نمی‌شد)."""
+    from apps.photoedit.designer import colorx
+
+    return (255, 255, 255) if colorx.contrast((255, 255, 255), fill) >= 3.0 else (24, 24, 32)
+
+
+def _ink_on_white(color: tuple) -> tuple:
+    """همان رنگِ برند، آن‌قدر تیره که روی زمینهٔ سفید خوانا باشد (قالبِ ساده)."""
+    from apps.photoedit.designer import colorx
+
+    for k in range(8):
+        c = _mix(color, (0, 0, 0), k * 0.1)
+        if colorx.contrast(c, (248, 247, 250)) >= 4.5:
+            return c
+    return (28, 24, 40)
+
+
 def _font(size: int, bold: bool = True):
     """فونتِ Pillow برای پوستر (پررنگ یا معمولی) از ابزارِ ادیتورِ عکس.
     ورودی: size: int، bold: bool = True؛ خروجی: نتیجهٔ pe_font.
@@ -109,6 +127,12 @@ def _line_h(font) -> int:
     برمی‌گرداند: font.getbbox ('آگ')[3] + int (font.size * 0.3)
     """
     return font.getbbox("آگ")[3] + int(font.size * 0.3)
+
+
+def _mid(font, y: float, h: float) -> float:
+    """جای بالای متن تا وسطِ جعبه‌ای به ارتفاعِ h بنشیند (از روی خودِ حرف‌ها، نه ارتفاعِ خط: متن پایینِ دکمه می‌افتاد)."""
+    box = font.getbbox("آگن۲")
+    return y + (h - (box[1] + box[3])) / 2
 
 
 def _wrap(draw, text: str, font, max_w: int, max_lines: int) -> list[str]:
@@ -322,11 +346,17 @@ def compose(photo: Image.Image, *, size: tuple, template: str, texts: dict, cuto
         cw, ch = max(1, int(cut.width * scale)), max(1, int(cut.height * scale))
         cut = cut.resize((cw, ch), Image.Resampling.LANCZOS)
         cx, cy = area[0] + (aw - cw) // 2, area[1] + (ah - ch) // 2
+        if dark:                                       # کالای مشکی روی زمینهٔ تیره گم می‌شد: هالهٔ نورِ پشتِ کالا
+            glow = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+            r = int(max(cw, ch) * 0.5)
+            ImageDraw.Draw(glow).ellipse([cx + cw // 2 - r, cy + ch // 2 - r, cx + cw // 2 + r, cy + ch // 2 + r], fill=(255, 255, 255, 62))
+            canvas.alpha_composite(glow.filter(ImageFilter.GaussianBlur(max(20, r // 3))))
         shadow = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
-        sw = int(cw * 0.75)
-        ImageDraw.Draw(shadow).ellipse([cx + (cw - sw) // 2, cy + ch - int(ch * 0.04), cx + (cw + sw) // 2,
-                                        cy + ch + int(ch * 0.06)], fill=(0, 0, 0, 110))
-        canvas.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(max(4, cw // 25))))
+        foot = cut.getchannel("A").crop((0, int(ch * 0.93), cw, ch)).point(lambda v: 255 if v > 100 else 0).getbbox() or (0, 0, cw, 1)
+        mid, sw = cx + (foot[0] + foot[2]) // 2, int(max(foot[2] - foot[0], cw * 0.12) * 1.25)      # زیرِ پای خودِ کالا، نه وسطِ جعبه‌اش
+        ImageDraw.Draw(shadow).ellipse([mid - sw // 2, cy + ch - int(ch * 0.035), mid + sw // 2,
+                                        cy + ch + int(ch * 0.03)], fill=(0, 0, 0, 130))
+        canvas.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(max(4, sw // 22))))
         canvas.alpha_composite(cut, (cx, cy))
     else:
         ph = photo.copy()
@@ -356,11 +386,12 @@ def compose(photo: Image.Image, *, size: tuple, template: str, texts: dict, cuto
             x = (W + total) / 2          # راست‌به‌چپ: اولین ویژگی سمتِ راست
             for ft, w in row:
                 x0 = x - w
-                fill = (255, 255, 255, 40) if dark else (*_mix(brand, (255, 255, 255), 0.85), 255)
+                # رنگِ توپُر: ImageDraw شفافیت را نمی‌آمیزد، جایگزین می‌کند؛ ویژگی‌ها سفید روی سفید و نادیدنی می‌شدند
+                fill = _mix(_mix(brand, (0, 0, 0), 0.6), (255, 255, 255), 0.18) if dark else _mix(brand, (255, 255, 255), 0.85)
                 draw.rounded_rectangle([x0, y, x, y + chip_h], radius=chip_h // 2, fill=fill)
                 shaped = _shape(ft)
                 tw = draw.textlength(shaped, font=feat_f, **_kw())
-                draw.text((x0 + (w - tw) / 2, y + (chip_h - _line_h(feat_f)) / 2 + feat_f.size * 0.08), shaped,
+                draw.text((x0 + (w - tw) / 2, _mid(feat_f, y, chip_h)), shaped,
                           font=feat_f, fill=ink if dark else _mix(brand, (0, 0, 0), 0.45), **_kw())
                 x = x0 - cpad
             y += chip_h + int(gap * 0.5)
@@ -375,8 +406,8 @@ def compose(photo: Image.Image, *, size: tuple, template: str, texts: dict, cuto
         pw = int(_width(draw, price, price_f)) + int(price_f.size * 1.2)
         badge = (255, 211, 77) if dark else brand
         draw.rounded_rectangle([(W - pw) / 2, y, (W + pw) / 2, y + price_h], radius=price_h // 3, fill=badge)
-        _text_center(draw, y + (price_h - _line_h(price_f)) / 2 + price_f.size * 0.1, price, price_f,
-                     (30, 24, 10) if dark else (255, 255, 255), W)
+        _text_center(draw, _mid(price_f, y, price_h), price, price_f,
+                     (30, 24, 10) if dark else _on(badge), W)
         y += price_h
     if cta:
         y = max(y + gap, H - pad - cta_h)
@@ -384,12 +415,12 @@ def compose(photo: Image.Image, *, size: tuple, template: str, texts: dict, cuto
         if template == "minimal":
             draw.rounded_rectangle([(W - cw) / 2, y, (W + cw) / 2, y + cta_h], radius=cta_h // 2,
                                    outline=brand, width=max(3, W // 300))
-            color = brand
+            color = _ink_on_white(brand)
         else:
-            draw.rounded_rectangle([(W - cw) / 2, y, (W + cw) / 2, y + cta_h], radius=cta_h // 2,
-                                   fill=(255, 255, 255) if dark else _mix(brand, (0, 0, 0), 0.25))
-            color = (28, 24, 40) if dark else (255, 255, 255)
-        _text_center(draw, y + (cta_h - _line_h(cta_f)) / 2 + cta_f.size * 0.1, cta, cta_f, color, W)
+            fill = (255, 255, 255) if dark else _mix(brand, (0, 0, 0), 0.25)
+            draw.rounded_rectangle([(W - cw) / 2, y, (W + cw) / 2, y + cta_h], radius=cta_h // 2, fill=fill)
+            color = (28, 24, 40) if dark else _on(fill)
+        _text_center(draw, _mid(cta_f, y, cta_h), cta, cta_f, color, W)
     return canvas.convert("RGB")
 
 

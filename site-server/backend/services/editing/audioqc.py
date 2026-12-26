@@ -41,6 +41,10 @@ ECHO_R = 0.16
 #: the share of the speech windows that must show the SAME lag before it counts (a single window can be a held vowel)
 ECHO_SHARE = 0.34
 ACTIVE_DB = -45.0
+#: یک سیگنالِ دقیقاً متناوب (ملودی، ضرب، تُن) در تأخیرهای زیادی با خودش همبسته است و قله‌های هم‌اندازه در کلِ بازه تکرار می‌شوند؛ پژواکِ
+#: واقعیِ گفتار فقط «یک» قله دارد. پنجره‌ای با این تعداد قلهٔ قویِ دور از بلندترین قله «تونال» است، نه گفتارِ دوبار پخش‌شده (از InstAI).
+TONAL_PEAKS = 4
+TONAL_NEAR_S = 0.025
 
 
 #: the band a human voice lives in; the echo test looks only here so a stationary tone or the hiss above the voice cannot pose as a repeat
@@ -89,6 +93,17 @@ def _acorr(x: np.ndarray, lo: int, hi: int) -> np.ndarray:
     return ac / (ac[0] + 1e-12)
 
 
+def _tonal(band: np.ndarray, peak: float, lag_index: int, sr: int = SR) -> bool:
+    """آیا پنجرهٔ جست‌وجوی تأخیر به‌جای یک قله، انبوهی از قله‌های قوی دور از بلندترین قله دارد (صدای تونال مثلِ موسیقی)؟
+    ورودی: band (خودهمبستگی در بازهٔ تأخیر)، peak، lag_index، sr؛ خروجی: bool. (از InstAI)
+    """
+    floor = max(0.5 * peak, 0.6 * ECHO_R)
+    mid = band[1:-1]
+    idx = np.flatnonzero((mid >= band[:-2]) & (mid > band[2:]) & (mid >= floor)) + 1
+    near = int(TONAL_NEAR_S * sr)
+    return sum(1 for j in idx if abs(int(j) - lag_index) > near) >= TONAL_PEAKS
+
+
 def echo_report(x: np.ndarray, sr: int = SR) -> dict:
     """Is a delayed copy of the speech in this signal?  `{"doubled": bool, "lag_s", "strength", "share", "windows"}`."""
     out = {"doubled": False, "lag_s": None, "strength": 0.0, "share": 0.0, "windows": 0}
@@ -109,6 +124,8 @@ def echo_report(x: np.ndarray, sr: int = SR) -> dict:
         total += 1
         ac = _acorr(seg * np.hanning(len(seg)), lo, hi)[lo:]
         i = int(np.argmax(ac))
+        if _tonal(ac, float(ac[i]), i, sr):          # music / a beat repeats by nature: it is not a doubled voice (without this it was reported as echo)
+            continue
         found.append(((i + lo) / sr, float(ac[i])))
     out["windows"] = total
     if not total:

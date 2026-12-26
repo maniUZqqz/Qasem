@@ -150,6 +150,10 @@ def polish_outcome(store, f: dict, draft: str, kind: str, *, ask=None, extra: st
     lost = [s for s in set(slots_mod.open_slots(draft)) - set(slots_mod.open_slots(new)) if any(o in s for o in slots_mod.OWNER_ONLY)]
     if lost:
         return Outcome(None, "هوش مصنوعی جای‌گیرِ مخصوصِ مالک را برداشت؛ متنِ قبلی ماند.", "failed")
+    # جای‌گیرِ تازه‌ای که در متنِ قبلی نبود («[a]»، «[نام]») یعنی مدل جای خالی ساخته است؛ متنِ آماده نباید جای خالیِ تازه بگیرد
+    added = [s for s in slots_mod.open_slots(new) if s not in set(slots_mod.open_slots(draft))]
+    if added:
+        return Outcome(None, "هوش مصنوعی جای خالیِ تازه در متن گذاشت (" + added[0][:40] + ")؛ متنِ قبلی ماند.", "failed")
     problems = drafts.check(new, f)
     old_problems = set(drafts.check(draft, f))
     fresh = [p for p in problems if p not in old_problems]

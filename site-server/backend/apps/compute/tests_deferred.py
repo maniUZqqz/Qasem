@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""«در صف تا روشن شدنِ سرورِ پردازش» (deferred.py) + ترتیبِ مسیر (اول گره، بعد متیس) + ممیزیِ ایستا: هیچ ویژگی از دروازه دور نمی‌زند."""
+"""«در صفِ سرورِ پردازش» (deferred.py) + ترتیبِ مسیر (اول گره، بعد متیس) + ممیزیِ ایستا: هیچ ویژگی از دروازه دور نمی‌زند."""
 # ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
 # کلاس‌های آزمون: Base، DeferQueueTests، WakeTests، RunTests، ApiTests، FeatureHookTests، OutageClassificationTests،
 # RouteOrderTests و 3 مورد دیگر
@@ -61,7 +61,7 @@ class DeferQueueTests(Base):
         node(online=False)
         a = deferred.defer("brandchar.persona", self.store, {"brief": "شاد"}, user=self.user, reason="سرورِ پردازش خاموش است")
         self.assertIsNotNone(a)
-        self.assertEqual(a["message"], "در صف تا روشن شدنِ سرورِ پردازش")
+        self.assertEqual(a["message"], "در صفِ سرورِ پردازش")
         self.assertEqual(a["state"], "queued")
         row = ComputeJob.objects.get(uid=a["uid"])
         self.assertEqual(row.kind, park.PARK_KIND)
@@ -263,7 +263,7 @@ class ApiTests(Base):
         owner.force_authenticate(self.user)
         r = owner.get(url)
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.json()["message"], "در صف تا روشن شدنِ سرورِ پردازش")
+        self.assertEqual(r.json()["message"], "در صفِ سرورِ پردازش")
         stranger = User.objects.create_user("stranger", password="x")
         c = APIClient()
         c.force_authenticate(stranger)
@@ -317,8 +317,8 @@ class FeatureHookTests(Base):
         self.assertEqual(r.status_code, 200, r.content[:300])
         data = r.json()
         self.assertTrue(data["persona"]["archetype"])
-        self.assertEqual(data["queued"]["message"], "در صف تا روشن شدنِ سرورِ پردازش")
-        self.assertTrue(any("در صف تا روشن شدنِ سرورِ پردازش" in n for n in data["notes"]))
+        self.assertEqual(data["queued"]["message"], "در صفِ سرورِ پردازش")
+        self.assertTrue(any("در صفِ سرورِ پردازش" in n for n in data["notes"]))
         self.assertEqual(deferred.pending_count(), 1)
 
     def test_persona_draft_without_a_parkable_reason_is_not_queued(self):
@@ -350,7 +350,7 @@ class FeatureHookTests(Base):
         data = r.json()
         self.assertEqual(data["via"], "formula")
         self.assertEqual(data["queued"]["feature"], "ideabank.generate")
-        self.assertIn("در صف تا روشن شدنِ سرورِ پردازش", data["message"])
+        self.assertIn("در صفِ سرورِ پردازش", data["message"])
 
     def test_thumbs_ideas_are_queued(self):
         """آزمون: ایده‌های تامنیل صف می‌شوند."""
@@ -568,7 +568,7 @@ class RouteAuditTests(SimpleTestCase):
 
 
 class C21TranslateTests(Base):
-    """ترجمهٔ AI ِ قطعهٔ 21st: درجا با فرهنگ‌لغت درج می‌شود، بقیه «در صف تا روشن شدنِ سرورِ پردازش» می‌ماند و خودکار جایگزین می‌شود."""
+    """ترجمهٔ AI ِ قطعهٔ 21st: درجا با فرهنگ‌لغت درج می‌شود، بقیه «در صفِ سرورِ پردازش» می‌ماند و خودکار جایگزین می‌شود."""
 
     TEXTS = ["Build faster with our platform today", "Pricing"]
 
@@ -635,14 +635,14 @@ class C21TranslateTests(Base):
         self.assertEqual(res.status_code, 200, res.content[:300])
         data = res.json()
         self.assertEqual(data["ai"]["queued"]["feature"], "c21.translate")
-        self.assertIn("در صف تا روشن شدنِ سرورِ پردازش", data["ai"]["message"])
+        self.assertIn("در صفِ سرورِ پردازش", data["ai"]["message"])
         self.assertTrue(data["block"], "the block is still inserted with the dictionary translation")
         self.assertEqual(deferred.pending_count(), 1)
         self.assertIsNone(ComputeJob.objects.get(kind=park.PARK_KIND).store_id, "platform-level request")
 
 
 class ShootPlanTests(Base):
-    """برنامهٔ فیلم‌برداری: الگوی آماده همان لحظه، تحلیلِ هوشمند «در صف تا روشن شدنِ سرورِ پردازش»؛ بعداً خودکار جایگزین می‌شود."""
+    """برنامهٔ فیلم‌برداری: الگوی آماده همان لحظه، تحلیلِ هوشمند «در صفِ سرورِ پردازش»؛ بعداً خودکار جایگزین می‌شود."""
 
     def setUp(self):
         """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
@@ -671,7 +671,7 @@ class ShootPlanTests(Base):
         defer.assert_called_once()
         self.assertEqual(defer.call_args[0][0], "shoot.plan")
         self.assertEqual(out.plan_source, "template")
-        self.assertTrue(any("در صف تا روشن شدنِ سرورِ پردازش" in n for n in out.plan["notes"]))
+        self.assertTrue(any("در صفِ سرورِ پردازش" in n for n in out.plan["notes"]))
 
     def test_no_queue_when_the_failure_is_not_an_outage(self):
         """آزمون: وقتی خطا قطعی نیست صف نمی‌شود."""

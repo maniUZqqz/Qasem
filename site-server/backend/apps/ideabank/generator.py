@@ -33,8 +33,14 @@ class IdeaPoolExhausted(ValueError):
     """بانکِ ایده برای این درخواست خالی شده: هیچ ایدهٔ تازه‌ای (که عنوانش از قبل در بانک نباشد) نمانده.
 
     زیرکلاسِ ``ValueError`` است تا کدِ قدیمی که ``ValueError`` می‌گیرد (نمای API، پولیشِ برنامه) همان‌طور کار کند؛ برنامهٔ بازاریابی با گرفتنِ همین کلاس
-    کارِ «ایده‌ها» را «نیازمندِ شما» می‌کند، نه «ناموفق» (پیامش فارسی و برای مالک است). ورودی: پیامِ فارسی. بدون اثرِ جانبی.
+    کارِ «ایده‌ها» را «نیازمندِ شما» می‌کند، نه «ناموفق» (پیامش فارسی و برای مالک است). ورودی: پیامِ فارسی، ai (وضعِ هوش مصنوعیِ همین درخواست؛
+    ``parkable`` یعنی با صبر جواب می‌دهد و نما می‌تواند درخواست را در صف بگذارد). بدون اثرِ جانبی.
     """
+
+    def __init__(self, message: str = "", ai: dict | None = None):
+        """پیام و وضعِ هوش مصنوعی را نگه می‌دارد. ورودی: message، ai."""
+        super().__init__(message)
+        self.ai = dict(ai or {})
 
 
 SYSTEM = (
@@ -200,7 +206,7 @@ def generate(store, *, category: str = "", count: int = 5, topic: str = "", inst
     taken = bank.existing_titles(store, ctx)
     # عنوان‌های موجودِ همین دسته (و بعد بقیه) برای اینکه مدل تکرار نکند
     titles = [r["filled"]["title"] for r in all_rows if not category or r["category"] == category] + [r["filled"]["title"] for r in all_rows if category and r["category"] != category]
-    names = default_product_names(store, variation) if (product is None and not topic) else []
+    names = default_product_names(store, variation) if (product is None and (not topic or formulas.is_angle(topic))) else []
     source = source_text(store, product, topic, instruction, facts, names)
 
     ai_info = {"tried": False, "ok": False, "label": "", "reason": ""}
@@ -236,7 +242,8 @@ def generate(store, *, category: str = "", count: int = 5, topic: str = "", inst
         ideas = formulas.rule_ideas(ctx=ctx, topic=topic, product_name=getattr(product, "name", ""), facts=facts, category=category, count=count,
                                     variation=variation, liked=liked, taken=taken, source=source, today=today, product_names=names)
     if not ideas:
-        raise IdeaPoolExhausted("برای این درخواست ایدهٔ تازه‌ای نمانده؛ موضوعِ دیگری بنویسید، دستهٔ دیگری را امتحان کنید یا چند واقعیتِ برند اضافه کنید.")
+        raise IdeaPoolExhausted("برای این درخواست ایدهٔ تازه‌ای نمانده؛ موضوعِ دیگری بنویسید، دستهٔ دیگری را امتحان کنید یا چند واقعیتِ برند اضافه کنید.",
+                                ai=ai_info)
 
     if via == "ai":
         message = "ایده‌ها را هوش مصنوعی نوشت" + (f" ({ai_info['label']})" if ai_info["label"] else "") + "؛ همه را پیش از انتشار با واقعیتِ فروشگاهتان تطبیق بدهید."

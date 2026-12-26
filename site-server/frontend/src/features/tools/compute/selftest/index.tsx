@@ -134,6 +134,7 @@ export default function SelfTestPage() {
     act(`run-${node.id}-${deep ? "deep" : "std"}`, async () => {
       const { data: r } = await api.post<Run & { already_running?: boolean }>("/compute/selftests/run/", { node: node.id, deep });
       if (r.already_running) setNotice("یک آزمون همین حالا روی این سرور در جریان است؛ همان نشان داده می‌شود.");
+      else setNotice("آزمون شروع شد؛ اولین نتیجه‌ها تا یک دقیقهٔ دیگر می‌آیند.");
     });
 
   /**

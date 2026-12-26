@@ -21,6 +21,7 @@ def force_utf8_output():
 
 
 def main():
+    """نقطهٔ ورودِ فرمان‌های جنگو: خروجی را UTF-8 می‌کند، تنظیمات را معرفی می‌کند و فرمان را اجرا می‌کند."""
     force_utf8_output()
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
     try:

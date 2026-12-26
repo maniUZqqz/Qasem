@@ -254,12 +254,52 @@ def _norm(name):
     return n[:-7] if n.endswith(":latest") else n
 
 
-def choose_model(payload, installed):
+SPILL_RAM_SHARE = 0.45      # the part of a model that is not on the card may use at most this share of the computer's whole RAM
+
+
+def too_heavy(size_bytes, vram_total_mb, ram_total_mb):
+    """آیا این مدل برای این کامپیوتر بیش از حد سنگین است؟ مدلِ بزرگ‌تر از کارت بخشی از خودش را در رم می‌گذارد؛ اگر آن بخش از ۴۵٪ ِ کلِ رم
+    بیشتر شود ویندوز به دیسک می‌افتد: پاسخ چند دقیقه‌ای می‌شود، صف می‌ایستد و حتی ورودِ راهِ دور از کار می‌افتد (۲۰۲۶-۱۲-۲۶: مدلِ ۳۰ میلیاردی
+    روی ۱۶ گیگ رم، ۲ توکن در ثانیه).
+
+    ورودی: size_bytes (حجمِ مدل از /api/tags)، vram_total_mb، ram_total_mb؛ خروجی: True/False؛ اندازهٔ نامعلوم ⇒ False (مثلِ قبل اجرا می‌شود).
+    """
+    if not size_bytes or not vram_total_mb or not ram_total_mb:
+        return False
+    spill = size_bytes / 1e6 * 1.06 - max(0, vram_total_mb - gpu.OS_RESERVE_MB)
+    return spill > ram_total_mb * SPILL_RAM_SHARE
+
+
+def has_images(payload):
+    """آیا این کار عکس دارد؟ («images» در خودِ کار یا در یکی از پیام‌ها). ورودی: payload؛ خروجی: True/False."""
+    if payload.get("images"):
+        return True
+    return any(isinstance(m, dict) and m.get("images") for m in payload.get("messages") or [])
+
+
+def model_sees(base_url, model, http):
+    """آیا این مدل روی همین گره عکس را می‌بیند؟ از «capabilities» ِ پاسخِ ‎/api/show خوانده می‌شود، نه از نامِ مدل: gemma3:12b ِ رسمی بینایی دارد
+    ولی همان نام اگر از یک فایلِ GGUF ِ بی mmproj ساخته شده باشد فقط متن است (۲۰۲۶-۱۲-۲۶، گرهٔ ۴۲: «missing data required for image input»).
+
+    ورودی: base_url، model، http (همان agent.http)؛ خروجی: True / False؛ None = نامعلوم (Ollama ی قدیمی این کلید را نمی‌دهد ⇒ مثلِ قبل اجرا شود).
+    """
+    try:
+        caps = (http("POST", base_url + "/api/show", {"model": model}, timeout=8) or {}).get("capabilities")
+    except Exception:  # noqa: BLE001 - an unknown answer must not block the job
+        return None
+    return ("vision" in caps) if isinstance(caps, list) and caps else None
+
+
+def choose_model(payload, installed, sizes=None, vram_total_mb=None, ram_total_mb=None, sees=None):
     """۲٫۴۶ — انتخابِ مدلِ متن برای همین گره: اگر مدلِ خواسته‌شده این‌جا نصب نیست و کار فهرستِ جایگزین (model_alternatives) دارد،
     اولین جایگزینِ نصب‌شده اجرا می‌شود (گرهٔ ۵ qwen3:8b، گرهٔ ۴۲ gemma3:12b). با جایگزینی، کلیدِ «think» برای مدلِ تازه درست می‌شود:
     Qwen3 ⇒ think=false (حالتِ سریع)، بقیه ⇒ بی think (Gemma آن را نمی‌شناسد).
+    ۲٫۵۳ — مدلِ نصب‌شده‌ای که برای این کامپیوتر بیش از حد سنگین است (too_heavy) هم جای خود را به اولین جایگزینِ نصب‌شده‌ای می‌دهد که کامل
+    روی کارت جا می‌شود. اگر هیچ جایگزینی جا نشود همان مدلِ خواسته‌شده اجرا می‌شود.
+    کارِ عکس‌دار هرگز به مدلی داده نمی‌شود که عکس را نمی‌بیند: چنین مدلی نه جایگزین می‌شود و نه، اگر خودش خواسته شده باشد، نگه داشته می‌شود.
 
-    ورودی: payload (بدنهٔ کار)، installed (فهرستِ نامِ مدل‌های /api/tags؛ None = نامعلوم)؛
+    ورودی: payload (بدنهٔ کار)، installed (فهرستِ نامِ مدل‌های /api/tags؛ None = نامعلوم)، sizes ({نام: بایت})، vram_total_mb، ram_total_mb،
+    sees (تابعِ نام ⇒ True/False/None؛ فقط برای کارِ عکس‌دار داده می‌شود)؛
     خروجی: (payload ِ تازه، نامِ مدلِ جایگزین یا "" اگر عوض نشد).
     """
     p = dict(payload)
@@ -268,10 +308,21 @@ def choose_model(payload, installed):
     if not isinstance(alts, list) or installed is None:
         return p, ""
     have = {_norm(m): m for m in installed if m}
-    if not wanted or _norm(wanted) in have:
+    size_of = {_norm(k): v for k, v in (sizes or {}).items()}
+    present = _norm(wanted) in have
+    blind = present and sees is not None and sees(have[_norm(wanted)]) is False
+    heavy = present and not blind and too_heavy(size_of.get(_norm(wanted)), vram_total_mb, ram_total_mb)
+    if not wanted or (present and not heavy and not blind):
         return p, ""
     for cand in alts:
+        if blind and _norm(cand) == _norm(wanted):
+            continue
+        if heavy and (_norm(cand) == _norm(wanted) or gpu.num_ctx_for(size_of.get(_norm(cand)), vram_total_mb)[1] is not True
+                      or not size_of.get(_norm(cand))):
+            continue                                   # a replacement for a too heavy model must itself fit completely on the card
         if _norm(cand) in have:
+            if sees is not None and sees(have[_norm(cand)]) is False:
+                continue                               # a text-only model cannot take over a job that carries a picture
             p["model"] = have[_norm(cand)]
             if _QWEN3_HYBRID.match(p["model"]):
                 p["think"] = False
@@ -341,15 +392,33 @@ def run(job, agent):
         """
         return agent.http("GET", url, timeout=6)
 
-    installed = None                                  # 2.46: per-node text model (model_alternatives)
+    installed, sizes = None, {}                       # 2.46: per-node text model (model_alternatives)
     if isinstance(payload.get("model_alternatives"), list):
         try:
-            installed = [m.get("name") for m in (http_get(base + "/api/tags") or {}).get("models", []) if m.get("name")]
+            sizes = {m["name"]: m.get("size") for m in (http_get(base + "/api/tags") or {}).get("models", []) if m.get("name")}
+            installed = list(sizes)
         except Exception:  # noqa: BLE001 - unknown list: run the asked model as before
-            installed = None
-    payload, substitute = choose_model(payload, installed)
+            installed, sizes = None, {}
+    ram_total = (getattr(agent, "memory_mb", lambda: (None, None))() or (None, None))[0]      # 2.53: a model this computer cannot hold
+    seen = {}
+
+    def sees(name):
+        """بیناییِ یک مدل، با حافظهٔ همین کار (هر مدل یک بار پرسیده می‌شود). ورودی: name؛ خروجی: True/False/None."""
+        if name not in seen:
+            seen[name] = model_sees(base, name, agent.http)
+        return seen[name]
+
+    pictures = has_images(payload)
+    payload, substitute = choose_model(payload, installed, sizes, vtotal, ram_total, sees if pictures else None)
+    if pictures and sees(str(payload.get("model") or "")) is False:
+        raise agent.JobError("مدلِ «%s» روی این سرورِ پردازش عکس را نمی‌بیند و مدلِ بینای دیگری هم نصب نیست. در پنل، «اولویتِ هوش مصنوعی» ⇐ "
+                             "«تحلیلِ تصویر»، یک مدلِ بینا (مثلِ qwen3-vl) انتخاب یا دانلود کنید." % payload.get("model"), retryable=False)
     if substitute:
-        agent.log("ollama: '%s' is not on this node - running '%s' from the job's alternatives" % (job.payload.get("model"), substitute))
+        asked = str(job.payload.get("model") or "")
+        why = "cannot read pictures on this node" if pictures and seen.get(asked) is False \
+            else "is too heavy for this computer (%d MB; RAM %s MB, card %s MB)" % ((sizes.get(asked) or 0) / 1e6, ram_total, vtotal) \
+            if asked in sizes else "is not on this node"
+        agent.log("ollama: '%s' %s - running '%s' from the job's alternatives" % (asked, why, substitute))
     path, body, info = prepare_body(payload, base, vtotal, http_get)
     model = str(body.get("model") or "?")
     is_chat = path.rstrip("/").endswith("/chat")

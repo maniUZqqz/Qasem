@@ -264,7 +264,7 @@ class IdeasView(APIView):
                 user=request.user, reason=(result.get("ai") or {}).get("reason") or "")
             if queued:
                 result["queued"] = queued
-                result["message"] = str(result.get("message") or "").replace("وقتی هوش مصنوعی برگردد همین دکمه پیشنهادهای هوشمند می‌دهد.", "این درخواست «در صف تا روشن شدنِ سرورِ پردازش» ماند؛ ایده‌های هوشمند خودکار می‌رسد.")
+                result["message"] = str(result.get("message") or "").replace("وقتی هوش مصنوعی برگردد همین دکمه پیشنهادهای هوشمند می‌دهد.", "این درخواست «در صفِ سرورِ پردازش» ماند؛ ایده‌های هوشمند خودکار می‌رسد.")
         return Response(result)
 
 

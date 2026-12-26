@@ -10,7 +10,7 @@
 """
 # ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
 # کلاس‌های آزمون: AutoLogoTests، BadgePlacementTests، NoSubjectTests، DigitsAndForcedLinesTests، VariantsDifferTests،
-# IdeaQualityMixin، IdeaQualityTests، PhraseToolsTests و 3 مورد دیگر
+# IdeaQualityMixin، IdeaQualityTests، PhraseToolsTests، CollageTests، ListIconTests و 3 مورد دیگر
 # وابسته به: stores.models، thumbs.cutout، thumbs.fixtures، thumbs.formats، thumbs.hooks، thumbs.ideation،
 # thumbs.palette و 7 مورد دیگر
 import io
@@ -819,3 +819,70 @@ class AiFieldLimitTests(SimpleTestCase):
         self.assertTrue(sub.startswith(s), s)
         self.assertEqual(sub[len(s)], " ", s)
         self.assertFalse(phrases.dangling(s.split()[-1]), s)
+
+
+class CollageTests(SimpleTestCase):
+    """کلاژ با شمارِ خودِ عکس‌ها چیده می‌شود (۱۴۰۵/۱۰/۰۵: با یک عکس سه قابِ خالیِ رنگی می‌ماند)."""
+
+    def test_layout_follows_the_number_of_photos(self):
+        """۱ عکس ⇒ یک قابِ بزرگ، ۲ ⇒ دو، ۳ ⇒ یکی بزرگ‌تر، ۴ ⇒ شبکه؛ همه داخلِ ناحیه و بی هم‌پوشانی."""
+        from .styles import _collage_cells
+
+        box = (50.0, 80.0, 1030.0, 830.0)
+        for n in (1, 2, 3, 4):
+            cells = _collage_cells(box, n, 18.0)
+            self.assertEqual(len(cells), n)
+            for x0, y0, x1, y1 in cells:
+                self.assertTrue(box[0] - 0.1 <= x0 < x1 <= box[2] + 0.1 and box[1] - 0.1 <= y0 < y1 <= box[3] + 0.1, (n, cells))
+            for i, a in enumerate(cells):
+                for b in cells[i + 1:]:
+                    self.assertEqual(area(a, b), 0.0, n)
+        one = _collage_cells(box, 1, 18.0)[0]
+        self.assertGreater((one[2] - one[0]) * (one[3] - one[1]), 0.6 * (box[2] - box[0]) * (box[3] - box[1]))
+
+    def test_cut_out_product_is_whole_on_its_card(self):
+        """کالای بریده‌شده کامل و با حاشیه روی کارتِ سفید می‌نشیند (پیش‌تر لبه‌اش بریده می‌شد)."""
+        from .styles import _cut_on_card
+
+        im = Image.new("RGBA", (400, 200), (0, 0, 0, 0))
+        im.paste((200, 30, 30, 255), (0, 60, 400, 140))
+        for cell in ((0, 0, 300, 300), (0, 0, 500, 200), (0, 0, 200, 500)):
+            card = _cut_on_card(im, cell)
+            self.assertAlmostEqual(card.width / card.height, (cell[2] - cell[0]) / (cell[3] - cell[1]), delta=0.03)
+            for corner in ((0, 0), (card.width - 1, card.height - 1), (0, card.height // 2), (card.width - 1, card.height // 2)):
+                self.assertEqual(card.getpixel(corner), (255, 255, 255))
+
+
+class ListIconTests(SimpleTestCase):
+    """چیدمانِ «فهرست» بی‌عدد: نمادِ تیک‌ها زیرِ برچسب (۱۴۰۵/۱۰/۰۵: به برچسب می‌چسبید)."""
+
+    def test_icon_never_touches_the_label_or_the_title_in_any_format(self):
+        """در هر قالب: نماد به برچسب و عنوان نمی‌خورد؛ در بنر که جا نیست کشیده نمی‌شود و خطا هم نمی‌دهد."""
+        from .formats import FORMATS
+
+        for fmt in FORMATS:
+            raw = {"format": fmt, "style": "number_list", "content": {"title": "راهنمای خرید", "subtitle": "گام به گام", "kicker": "فروشگاه"}}
+            res = R.render(R.clean_spec(raw, STYLES), R.Inputs(), scale=0.24)
+            boxes = {x["name"]: x["bbox"] for x in res.layers}
+            label = next(b for n, b in boxes.items() if "برچسب" in n)
+            title = next(b for n, b in boxes.items() if n.startswith("عنوان"))
+            if "نمادِ فهرست" in boxes:
+                self.assertEqual(area(boxes["نمادِ فهرست"], label), 0, (fmt, boxes))
+                self.assertLess(area(boxes["نمادِ فهرست"], title), 60, (fmt, boxes))
+            else:
+                self.assertIn("banner", fmt)      # فقط نوارِ امنِ باریکِ بنر جا ندارد
+
+    def test_card_shadow_is_complete_and_the_card_stays_centred(self):
+        """سایهٔ کارتِ عکس زیرِ کلِ لبهٔ پایین هست، پیش از لبهٔ بوم محو می‌شود و کارت وسطِ جای خودش می‌ماند."""
+        seen = {}
+        c = R.Ctx.__new__(R.Ctx)
+        c.u = float
+        c.center_add = lambda name, kind, img, xy, *a, **k: seen.update(img=img, xy=xy)
+        c.put_photo("card", Image.new("RGB", (300, 200), "#ff0000"), (100, 100, 400, 300), shadow=True)
+        self.assertEqual(seen["xy"], (250, 200))
+        al = seen["img"].getchannel("A")
+        w, h = al.size
+        card = ((w - 300) // 2, (h - 200) // 2)
+        under = al.crop((card[0] + 40, card[1] + 208, card[0] + 260, card[1] + 209)).getextrema()
+        self.assertGreater(under[0], 20)
+        self.assertLess(max(al.crop((0, 0, w, 1)).getextrema()[1], al.crop((0, h - 1, w, h)).getextrema()[1]), 12)

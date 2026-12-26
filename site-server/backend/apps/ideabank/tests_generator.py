@@ -134,6 +134,29 @@ class FormulaPathTests(TestCase):
         r2 = self.gen(count=8, topic="", use_ai=False)
         self.assertTrue(any("نرم‌افزار برای مربیان ورزشی" in i["title"] or "نرم‌افزار" in i["title"] for i in r2["ideas"]))
 
+    def test_a_general_topic_is_the_angle_and_never_replaces_the_product(self):
+        """«معرفیِ کاربردیِ محصول» جای نامِ محصول نمی‌نشیند: عنوان و قلاب دربارهٔ خودِ محصول‌اند و زاویه در توضیح می‌آید."""
+        self.assertTrue(formulas.is_angle("معرفیِ کاربردیِ محصول"))
+        self.assertTrue(formulas.is_angle("مزیت‌های خدماتِ ما"))
+        self.assertFalse(formulas.is_angle("کمربندِ چرمی"))
+        self.assertFalse(formulas.is_angle("محصولاتِ چرمیِ دست‌دوز"))
+        ctx = fill.context(self.store)
+        for kw in ({"product_name": "رایزر پلیمری"}, {"product_names": ["رایزر پلیمری"]}):
+            ideas = formulas.rule_ideas(ctx=ctx, topic="معرفیِ کاربردیِ محصول", count=5, **kw)
+            self.assertEqual(len(ideas), 5)
+            for i in ideas:
+                self.assertNotIn("معرفیِ کاربردیِ محصول", i["title"] + i["hook"] + i["shoot"])
+                self.assertIn("«معرفیِ کاربردیِ محصول»", i["logline"])
+            self.assertTrue(any("رایزر پلیمری" in i["title"] for i in ideas))
+
+    def test_ready_ideas_come_before_the_ones_with_an_empty_slot(self):
+        """قلابِ «[…]» فقط وقتی می‌آید که ایدهٔ آماده تمام شده یا خودِ همان دسته خواسته شده باشد."""
+        ctx = fill.context(self.store)
+        for v in range(8):
+            for i in formulas.rule_ideas(ctx=ctx, topic="رایزر پلیمری", count=6, variation=v):
+                self.assertNotIn("[", i["hook"])
+        self.assertTrue(formulas.rule_ideas(ctx=ctx, topic="رایزر پلیمری", category="proof", count=1))
+
     def test_no_topic_and_no_product_uses_the_stores_own_products_and_does_not_run_dry(self):
         """آزمون: «no topic and no product uses the stores own products and does not run dry»"""
         from .tests_bank import CHAGHER_PRODUCTS

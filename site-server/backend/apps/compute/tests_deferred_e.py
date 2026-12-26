@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""دورِ «تعمیر امشب» (۱۴۰۵/۰۸/۲۸): «در صف تا روشن شدنِ سرورِ پردازش» برای فروشگاهِ «فقط لوکال» (چغر) هم کار می‌کند + چند مسیرِ AIِ دیگر که صف نبودند
+"""دورِ «تعمیر امشب» (۱۴۰۵/۰۸/۲۸): «در صفِ سرورِ پردازش» برای فروشگاهِ «فقط لوکال» (چغر) هم کار می‌کند + چند مسیرِ AIِ دیگر که صف نبودند
 (نقدِ موشن، سبکِ سفارشیِ موشن، ترند/رقبا، تماسِ موبایل، «محصول پیداست؟»)؛ وضعیتِ ردیف‌های «امشب»؛ قرمزِ کهنهٔ آزمون‌های شبانه."""
 # ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
 # کلاس‌های آزمون: Base، MotionScriptLocalOnlyTests، UnavailableErrorTests، MotionStyleTests، MotionCritiqueTests،
@@ -28,7 +28,7 @@ from .models import ComputeJob, ComputeNode
 from .tests_deferred import node
 
 User = get_user_model()
-QUEUED = "در صف تا روشن شدنِ سرورِ پردازش"
+QUEUED = "در صفِ سرورِ پردازش"
 
 
 def routed_failure(local="offline", metis="policy"):

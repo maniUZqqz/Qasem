@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import hashlib
+import re
 from dataclasses import dataclass
 
 from . import fill, guard
@@ -236,18 +237,35 @@ def upcoming_occasion(today: _dt.date | None = None, within_days: int = 45) -> d
     return {"key": best[0], **best[1]} if best else None
 
 
+_DIACRITICS = re.compile("[\u064b-\u0652\u0654\u0670]")
+_GENERIC_TAIL = re.compile(r"(?:^|\s)(?:محصول|محصولات|محصولی|کالا|کالاها|کالای|خدمت|خدمات|فروشگاه|برند)(?:[\s\u200c]*(?:ها|های|هایمان|مان|ما|خودمان|شما|تان))*$")
+
+
+def is_angle(topic: str) -> bool:
+    """آیا این «موضوع» فقط زاویهٔ نگاه است و نامِ چیزی در آن نیست؟ «معرفیِ کاربردیِ محصول» و «مزیت‌های خدماتِ ما» ⇒ True؛ «کمربندِ چرمی» ⇒ False.
+
+    چرا: قالب‌ها موضوع را جای نامِ محصول می‌گذارند؛ با چنین موضوعی «سفارشِ معرفیِ کاربردیِ محصول» ساخته می‌شد (آزمونِ دو فروشگاه، ۲۰۲۶-۱۲-۲۶).
+    ورودی: topic؛ خروجی: bool.
+    """
+    return bool(_GENERIC_TAIL.search(_DIACRITICS.sub("", str(topic or "")).strip(" .!؟?")))
+
+
 def rule_ideas(*, ctx: dict, topic: str = "", product_name: str = "", facts: list[str] | None = None, category: str = "", count: int = 6,
                variation: int = 0, liked: list[dict] | None = None, taken: set[str] | None = None, source: str = "", today: _dt.date | None = None,
                product_names: list[str] | None = None) -> list[dict]:
     """ایده‌های فرمولی (قطعی). ⇒ فهرستِ ایده‌های normalised با کلیدِ اضافهٔ ``formula``.
 
-    ``topic``: موضوعی که کاربر نوشته؛ بی‌موضوع از محصولِ انتخاب‌شده، و اگر آن هم نبود از ``product_names`` (محصول‌های خودِ فروشگاه، هر ایده برای یکی
-    از آن‌ها) و آخرِ همه از حوزهٔ فروشگاه استفاده می‌شود. ``liked``: ایده‌های ستاره‌دار؛ دسته و قالبِ آن‌ها در انتخابِ فرمول وزن می‌گیرد.
+    موضوعِ ایده به این ترتیب: محصولِ انتخاب‌شده (اگر ``topic`` نامِ آن را ندارد، ``topic`` زاویهٔ نگاه می‌شود و در توضیحِ ایده می‌آید)، ``topic``،
+    ``product_names`` (محصول‌های خودِ فروشگاه، هر ایده برای یکی از آن‌ها) و آخرِ همه حوزهٔ فروشگاه. ``topic`` ِ کلی (``is_angle``) هرگز موضوع نمی‌شود. ``liked``: ایده‌های ستاره‌دار؛ دسته و قالبِ آن‌ها در انتخابِ فرمول وزن می‌گیرد.
     ``taken``: عنوان‌های موجود (title_key) تا ایده‌ی تکراری ساخته نشود."""
     from . import bank
 
     values = ctx["values"]
-    chosen = fill.clip_phrase(topic, 8, 64) or fill.product_phrase(product_name)
+    product, wanted = fill.product_phrase(product_name), fill.clip_phrase(topic, 8, 64)
+    angle = ""
+    if wanted and (is_angle(topic) or (product and bank.title_key(product) not in bank.title_key(topic))):
+        angle, wanted = " ".join(topic.split())[:120], ""
+    chosen = wanted or product
     ms: list[str] = [chosen] if chosen else list(dict.fromkeys(x for x in (fill.product_phrase(n) for n in (product_names or [])) if x))
     if not ms:
         ms = [(values["محصول"] if ctx["known"]["محصول"] else "") or (values["حوزه"] if ctx["known"]["حوزه"] else "") or "کارتان"]
@@ -276,7 +294,8 @@ def rule_ideas(*, ctx: dict, topic: str = "", product_name: str = "", facts: lis
         """
         f, fact, m = item
         boost = (2 if f.category in liked_cat else 0) + (1 if f.format in liked_fmt else 0) + (2 if fact else 0)
-        return (-boost, _rot(f"{topic}|{m}|{variation}|{f.key}|{fact}"))
+        slot = 0 if category else int("[" in f.hook)      # قلابِ جای‌خالی‌دار ([متنِ واقعیِ نظر]) بی‌کارِ مالک آماده نیست ⇒ بعد از ایده‌های آماده
+        return (slot, -boost, _rot(f"{topic}|{m}|{variation}|{f.key}|{fact}"))
 
     ranked = sorted(pool, key=score)
     out: list[dict] = []
@@ -302,6 +321,8 @@ def rule_ideas(*, ctx: dict, topic: str = "", product_name: str = "", facts: lis
                 continue
             if guard.problems(" ".join(idea[x] for x in ("title", "logline", "hook", "shoot", "cta")), source or topic):
                 continue
+            if angle:
+                idea["logline"] = f"{idea['logline']} زاویه‌ای که خواستید: «{angle}»."[:600]
             idea["_fact"], idea["_m"] = fact, m
             taken.add(k)
             seen_cat[f.category] = seen_cat.get(f.category, 0) + 1

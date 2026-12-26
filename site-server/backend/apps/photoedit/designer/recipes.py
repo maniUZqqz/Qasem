@@ -132,6 +132,59 @@ def auto_grade(an: dict, mood: str, *, pop: float = 1.0) -> dict:
     return adj
 
 
+# ───────────────────────────── صحنهٔ محصول
+
+def _staged(b: dict) -> bool:
+    """آیا محصول تنهاست (عکسِ شفاف یا زمینهٔ ساده که جدا می‌شود)؟ آن‌وقت طرح روی صحنهٔ تازه ساخته می‌شود، نه روی خودِ عکس."""
+    return bool(b.get("studio"))
+
+
+def _cover_cuts(an: dict, fmt: str) -> bool:
+    """آیا «پر کردنِ قاب» لبهٔ خودِ محصول را می‌برد؟ (آبپاشِ پهن در استوری: لوله‌اش بریده می‌شد)"""
+    W, H = an["size"]
+    w, h = grid.canvas_size(fmt, (W, H))
+    x0, y0, x1, y1 = an["subject"]["box"]
+    seen = (w / h) / (W / H)
+    return (x1 - x0) > seen * 0.97 if seen < 1 else (y1 - y0) > 0.97 / seen
+
+
+def _focus(an: dict, fmt: str) -> str:
+    """کدام تکهٔ عکس در قاب بماند؟ اگر سوژه در برشِ وسط، بالا، پایین یا کنار کامل جا می‌شود همان؛ وگرنه انتخابِ خودکار (که گاهی سوژه را به لبه می‌چسباند)."""
+    if an["subject"]["method"] not in ("plain-bg", "saliency", "alpha"):
+        return "smart"
+    W, H = an["size"]
+    w, h = grid.canvas_size(fmt, (W, H))
+    x0, y0, x1, y1 = an["subject"]["box"]
+    seen = (w / h) / (W / H)
+    lo, hi, names = (x0, x1, ("center", "left", "right")) if seen < 1 else (y0, y1, ("center", "top", "bottom"))
+    part = seen if seen < 1 else 1 / seen
+    fits = [n for n, a in zip(names, ((1 - part) / 2, 0.0, 1 - part)) if a + 0.02 <= lo and hi <= a + part - 0.02]
+    return fits[0] if fits else "smart"
+
+
+def _frame(b: dict, cut: bool = False, why: str = "", padding: int = 0) -> dict:
+    """گامِ قاب. محصولی که جدا می‌شود هرگز در قاب بریده نمی‌شود: عکسِ شفاف با دورِ شفاف، زمینهٔ ساده با همان رنگ جا داده می‌شود."""
+    fmt, an = b["format"], b["an"]
+    how = {"fit": "cover", "focus": _focus(an, fmt)}
+    if cut or _staged(b):
+        if an["subject"]["method"] == "alpha":
+            how = {"fit": "contain", "fill": "transparent", "padding": padding}
+        elif an["background"]["plain"] and _cover_cuts(an, fmt):
+            how = {"fit": "contain", "fill": "color", "fill_color": an["background"]["color"]}
+    return _s("frame", "f", "قابِ خروجی", why or f"اندازهٔ {grid.FORMAT_FA.get(fmt, fmt)}", format=fmt, **how)
+
+
+def _scene(b: dict, mood: str, pop: float = 1.0) -> list[dict]:
+    """گام‌های صحنه: محصول در جای خالیِ میانِ نوشته‌ها، زمینهٔ هم‌رنگِ برند، سایه و کمی رنگ."""
+    var = b["variation"]
+    dark_item = mood != "light" and colorx.luminance(colorx.hex_to_rgb(b["an"]["dominant"])) < 0.12      # کالای مشکی روی زمینهٔ تیره گم می‌شد ⇒ نورِ پشتِ محصول
+    return [_s("cutout", "c", "جداکردنِ محصول", "محصول کامل دیده می‌شود و نوشته‌ای رویش نمی‌افتد", fit="free", scale=0.6, anchor_y=0.52, anchor_x=0.5),
+            _s("backdrop", "bg", "زمینهٔ هماهنگ", "رنگِ زمینه با برند و محصول هماهنگ است", style="studio" if dark_item else ("gradient", "studio", "gradient")[var % 3], c0="bg_a", c1="bg_b",
+               angle=100 + 25 * (var % 2), vignette=0.18 if var == 1 else 0.0),
+            _s("shadow", "sh", "سایهٔ محصول", "سایه تا محصول روی زمینه «بایستد»", kind="both", strength=0.55),
+            _grade(b["an"], mood, scope="all", pop=pop)]
+
+
 # ───────────────────────────── الگوها
 
 def _fmt_defaults(fmt: str, bottom_row: bool = True) -> dict:
@@ -181,8 +234,12 @@ def _text_steps(cp: dict, cls: str, *, variation: int, slot: str, with_cta: bool
 def _grade(an, mood, scope="auto", pop=1.0, **extra) -> dict:
     """گامِ «نور و رنگ» خودکار (با حالِ‌وهوا و دامنه).
     ورودی: an، mood، scope = «auto»، pop = 1.0، **extra؛ خروجی: dict.
+    روی صحنهٔ تازه (scope=all) نوردهی دست نمی‌خورد: اندازه‌گیری از عکسی است که زمینه‌اش سفید یا شفاف بود و «زمینهٔ سفیدِ کاتالوگ» را خاکستری می‌کرد.
     """
-    return _s("grade", "g", "نور و رنگ", "تنظیمِ خودکارِ نور و رنگ از روی اندازه‌گیریِ همین عکس", adjust=auto_grade(an, mood, pop=pop), scope=scope, **extra)
+    adj = auto_grade(an, mood, pop=pop)
+    if scope == "all":
+        adj = {k: v for k, v in adj.items() if k not in ("exposure", "contrast", "whites", "blacks", "highlights")}
+    return _s("grade", "g", "نور و رنگ", "تنظیمِ خودکارِ نور و رنگ از روی اندازه‌گیریِ همین عکس", adjust=adj, scope=scope, **extra)
 
 
 def product_ad(b: dict) -> dict:
@@ -194,10 +251,10 @@ def product_ad(b: dict) -> dict:
     cls = grid.class_of(fmt)
     mood = b["mood"]
     cutout_ok = b["can_cutout"]
-    steps = [_s("frame", "f", "قابِ خروجی", f"اندازهٔ {grid.FORMAT_FA.get(fmt, fmt)}", format=fmt, fit="cover", focus="smart")]
+    steps = [_frame(b, cut=cutout_ok)]
     d = _fmt_defaults(fmt, bool(cp["cta"] or cp["price"]))
     if cutout_ok:
-        steps.append(_s("cutout", "c", "جداکردنِ محصول", "محصول از زمینه جدا می‌شود تا روی زمینهٔ هماهنگ با رنگش بنشیند", fit="hero", **d))
+        steps.append(_s("cutout", "c", "جداکردنِ محصول", "محصول از زمینه جدا می‌شود تا روی زمینهٔ هماهنگ با رنگش بنشیند", fit="free", **d))
         steps.append(_s("backdrop", "bg", "زمینهٔ هماهنگ", "رنگِ زمینه از رنگِ خودِ محصول ساخته شد (هارمونی)",
                         style=("gradient", "studio", "solid")[var % 3], c0="bg_a", c1="bg_b", angle=100 + 25 * (var % 2),
                         vignette=0.18 if var == 1 else 0.0))
@@ -219,7 +276,7 @@ def product_ad(b: dict) -> dict:
             steps.append(_s("text", "p", "قیمت", "قیمت در کادرِ رنگی", text=cp["price"], role="price", slot="br", align="right", v="end",
                             plate="accent", font="estedad", weight=800, max_lines=1))
         else:
-            steps.append(_s("badge", "pb", "برچسبِ قیمت", "قیمت در برچسبِ گرد کنارِ محصول", text=cp["price"], kind="pill", slot="mr", size=0.3, color="accent"))
+            steps.append(_s("badge", "pb", "برچسبِ قیمت", "قیمت در برچسبِ گرد کنارِ محصول", text=cp["price"], kind="pill", slot="free" if cutout_ok else "mr", size=0.3, color="accent"))
     if cp["cta"] and not (cls == "wide" and cp["price"]):
         steps.append(_s("text", "cta", "دکمه", "فراخوان به اقدام", text=cp["cta"], role="cta", slot="cta" if cls != "wide" else "br",
                         align="center" if cls != "wide" else "right", v="center" if cls != "wide" else "end", plate="accent", font="estedad",
@@ -247,7 +304,7 @@ def catalog_white(b: dict) -> dict:
     فراخوانی‌ها: _s، _grade.
     """
     fmt, an, var = b["format"], b["an"], b["variation"]
-    steps = [_s("frame", "f", "قابِ خروجی", "قابِ فروشگاه/کاتالوگ", format=fmt, fit="cover", focus="smart")]
+    steps = [_frame(b, cut=b["can_cutout"], why="قابِ فروشگاه/کاتالوگ")]
     if b["can_cutout"]:
         steps += [_s("cutout", "c", "جداکردنِ محصول", "محصول روی زمینهٔ سفید", fit="hero", scale=0.74, anchor_y=0.5, anchor_x=0.5),
                   _s("backdrop", "bg", "زمینهٔ سفید", "زمینهٔ سفیدِ تمیز برای کاتالوگ و بازار", style="gradient", c0="#ffffff",
@@ -270,31 +327,38 @@ def sale_banner(b: dict) -> dict:
     """
     fmt, an, cp, var = b["format"], b["an"], b["copy"], b["variation"]
     cls = grid.class_of(fmt)
-    mood = b["mood"] if b["mood"] != "auto" else "vibrant"
+    staged = _staged(b)
+    mood = b["mood"] if b["mood"] != "auto" else (("vibrant", "light", "dark")[var % 3] if staged else "vibrant")
     head = cp["headline"] or "حراجِ ویژه"
-    steps = [_s("frame", "f", "قابِ خروجی", f"اندازهٔ {grid.FORMAT_FA.get(fmt, fmt)}", format=fmt, fit="cover", focus="smart"),
-             _grade(an, mood, scope="photo", pop=1.3)]
-    band_slot = ("top", "bottom", "top")[var % 3]
-    if var == 1:
-        steps.append(_s("scrim", "sc", "سایهٔ تیره", "عکس کمی تیره می‌شود تا متن بدرخشد", edge="full", strength=0.38, size=1.0))
+    steps = [_frame(b), *(_scene(b, mood) if staged else [_grade(an, mood, scope="photo", pop=1.3)])]
+    side = staged and cls == "wide"                    # قابِ افقی: نوشته‌ها یک ستون در راست، محصول در چپ (نوارِ سراسری جای محصول را می‌گرفت)
+    band_slot = "right" if side else "top"
+    if staged and (side or var == 1):
+        pass                                           # زمینهٔ تازه: تیتر خودش خواناست، نوار و تیرگی لازم نیست
+    elif var == 1:
+        steps.append(_s("scrim", "sc", "سایهٔ تیره", "عکس کمی تیره می‌شود تا متن بدرخشد", edge="full", strength=0.5, size=1.0, color="#0b0f1a"))
     else:
-        steps.append(_s("shape", "band", "نوارِ رنگی", "نوارِ هم‌رنگِ برند پشتِ تیتر", shape="rect", slot=band_slot, h_frac=0.62 if cls != "story" else 0.5,
+        steps.append(_s("shape", "band", "نوارِ رنگی", "نوارِ هم‌رنگِ برند پشتِ تیتر", shape="rect", slot=band_slot, h_frac=0.9 if cp["subline"] else 0.62 if cls != "story" else 0.5,
                         color="accent", opacity=0.94, radius=0.0))
     font, weight = _headline_fonts(1 if var != 2 else 0)
-    steps.append(_s("text", "h", "تیتر", "تیترِ درشت", text=head, role="display", slot=band_slot if var != 1 else "top", align="center", v="center",
-                    font=font, weight=weight, color="accent_text" if var != 1 else "white", max_lines=2, plate="none" if var != 1 else "auto"))
-    if cp["subline"]:
-        steps.append(_s("text", "s", "متنِ دوم", "شرطِ تخفیف یا مهلت", text=cp["subline"], role="sub", slot="low", v="center", font="estedad",
-                        weight=600, color="white", max_lines=2, plate="pill"))
+    ink = "auto" if side or (staged and var == 1) else "white" if var == 1 else "accent_text"
+    plate = "auto" if var == 1 and not staged else "none"
+    align = "right" if side else "center"
+    steps.append(_s("text", "h", "تیتر", "تیترِ درشت", text=head, role="display", slot=band_slot, align=align, v="start" if side else "center",
+                    font=font, weight=weight, color=ink, max_lines=2, plate=plate))
+    if cp["subline"]:                                  # زیرِ تیتر، نه روی محصول
+        steps.append(_s("text", "s", "متنِ دوم", "شرطِ تخفیف یا مهلت", text=cp["subline"], role="sub", slot=band_slot, align=align, below="h", font="estedad",
+                        weight=600, color=ink, max_lines=2, plate=plate))
     if cp["discount"]:
         steps.append(_s("badge", "d", "برچسبِ تخفیف", "درصدِ تخفیف، بزرگ و پرجلوه", text=typo.fa_digits(f"{cp['discount']}٪"), sub="تخفیف",
-                        kind="circle", slot="mr" if var != 2 else "ml", size=0.32, color="accent"))
+                        kind="circle", slot="free", size=0.17 if cls == "wide" else 0.27, color="accent"))
     elif cp["price"]:
-        steps.append(_s("badge", "d", "برچسبِ قیمت", "قیمت در برچسب", text=cp["price"], kind="pill", slot="mr", size=0.32, color="accent"))
+        steps.append(_s("badge", "d", "برچسبِ قیمت", "قیمت در برچسب", text=cp["price"], kind="pill", slot="free", size=0.2 if cls == "wide" else 0.32, color="accent"))
     cta = cp["cta"] or "همین حالا بخرید"
-    steps.append(_s("text", "cta", "دکمه", "فراخوان به اقدام", text=cta, role="cta", slot="cta", plate="accent", font="estedad", weight=700, max_lines=1))
+    steps.append(_s("text", "cta", "دکمه", "فراخوان به اقدام", text=cta, role="cta", slot="br" if side else "cta", align=align, v="end" if side else "center",
+                    plate="accent", font="estedad", weight=700, max_lines=1))
     if b["has_logo"]:
-        steps.append(_s("logo", "lg", "لوگو", "لوگوی فروشگاه", position="bl", size=0.13))
+        steps.append(_s("logo", "lg", "لوگو", "لوگوی فروشگاه", position="tl" if side else "bl", size=0.13))
     return {"recipe": "sale_banner", "format": fmt, "mood": mood, "variation": var, "title": "بنرِ تخفیف", "steps": steps}
 
 
@@ -307,17 +371,20 @@ def new_arrival(b: dict) -> dict:
     cls = grid.class_of(fmt)
     mood = b["mood"] if b["mood"] != "auto" else ("elegant", "light", "dark")[var % 3]
     head = cp["headline"] or "محصولِ جدید"
-    slot = "bottom" if cls != "wide" else "right"
-    steps = [_s("frame", "f", "قابِ خروجی", f"اندازهٔ {grid.FORMAT_FA.get(fmt, fmt)}", format=fmt, fit="cover", focus="smart"),
-             _grade(an, mood, scope="photo", pop=0.9),
-             _s("scrim", "sc", "سایهٔ نرم", "تیرگیِ ملایم برای خوانایی", edge="bottom" if cls != "wide" else "right", strength=0.5, size=0.55)]
+    staged = _staged(b)
+    slot = "right" if cls == "wide" else "bottom"
+    if not staged and slot == "bottom" and an["slots"]["top"]["score"] > an["slots"]["bottom"]["score"]:
+        slot = "top"                                   # روی خودِ عکس: سمتی که محصول نیست
+    steps = [_frame(b), *(_scene(b, mood, 0.9) if staged else [_grade(an, mood, scope="photo", pop=0.9), _s(
+        "scrim", "sc", "سایهٔ نرم", "تیرگیِ ملایم برای خوانایی", edge=slot, strength=0.5, size=0.55)])]
     font, weight = _headline_fonts(var)
-    steps.append(_s("badge", "n", "برچسبِ «جدید»", "نشانِ تازه‌بودن", text=cp["badge"] or "جدید", kind="pill", slot="tr", size=0.2, color="accent"))
-    steps.append(_s("text", "h", "تیتر", "نامِ محصول یا پیام", text=head, role=_title_role(head), slot=slot, align="right", v="end" if cls != "wide" else "center",
-                    font=font, weight=weight, color="white", max_lines=2, plate="none"))
+    steps.append(_s("badge", "n", "برچسبِ «جدید»", "نشانِ تازه‌بودن", text=cp["badge"] or "جدید", kind="pill", slot="tr" if slot == "bottom" else "free", size=0.2 if cls != "wide" else 0.12, color="accent",
+                    font=font))
+    steps.append(_s("text", "h", "تیتر", "نامِ محصول یا پیام", text=head, role=_title_role(head), slot=slot, align="right", v={"bottom": "end", "top": "start"}.get(slot, "center"),
+                    font=font, weight=weight, color="auto", max_lines=2, plate="none"))
     if cp["subline"]:
         steps.append(_s("text", "s", "متنِ دوم", "توضیحِ کوتاه", text=cp["subline"], role="sub", slot=slot, align="right", below="h", font="vazirmatn",
-                        weight=500, color="white", max_lines=2, plate="none"))
+                        weight=500, color="auto", max_lines=2, plate="none"))
     if b["has_logo"]:
         steps.append(_s("logo", "lg", "لوگو", "لوگوی فروشگاه", position="tl", size=0.13))
     return {"recipe": "new_arrival", "format": fmt, "mood": mood, "variation": var, "title": "محصولِ جدید", "steps": steps}
@@ -330,24 +397,25 @@ def price_tag(b: dict) -> dict:
     """
     fmt, an, cp, var = b["format"], b["an"], b["copy"], b["variation"]
     cls = grid.class_of(fmt)
-    mood = b["mood"] if b["mood"] != "auto" else "vibrant"
-    steps = [_s("frame", "f", "قابِ خروجی", f"اندازهٔ {grid.FORMAT_FA.get(fmt, fmt)}", format=fmt, fit="cover", focus="smart"),
-             _grade(an, mood, scope="photo", pop=1.0),
-             _s("scrim", "sc", "سایهٔ نرم", "تیرگیِ ملایمِ پایین برای برچسبِ قیمت", edge="bottom", strength=0.45, size=0.4)]
+    staged = _staged(b)
+    mood = b["mood"] if b["mood"] != "auto" else (("light", "vibrant", "dark")[var % 3] if staged else "vibrant")
+    steps = [_frame(b), *(_scene(b, mood) if staged else [_grade(an, mood, scope="photo", pop=1.0), _s(
+        "scrim", "sc", "سایهٔ نرم", "تیرگیِ ملایمِ پایین برای برچسبِ قیمت", edge="bottom", strength=0.45, size=0.4)])]
+    side = staged and cls == "wide"                    # قابِ افقی: نام و قیمت یک ستون در راست، محصول در چپ
     if cp["headline"]:
         font, weight = _headline_fonts(var)
-        steps.append(_s("text", "h", "تیتر", "نامِ محصول", text=cp["headline"], role="title", slot="top", align="center", v="start", font=font,
-                        weight=weight, color="auto", max_lines=2))
+        steps.append(_s("text", "h", "تیتر", "نامِ محصول", text=cp["headline"], role="hero" if side else "title", slot="right" if side else "top",
+                        align="right" if side else "center", v="start", font=font, weight=weight, color="auto", max_lines=2))
     if cp["old_price"]:
-        steps.append(_s("text", "op", "قیمتِ قبلی", "قیمتِ خط‌خورده", text=cp["old_price"], role="sub", slot="bottom", align="center", v="start",
-                        color="white", strike=True, font="estedad", weight=500, max_lines=1))
+        steps.append(_s("text", "op", "قیمتِ قبلی", "قیمتِ خط‌خورده", text=cp["old_price"], role="sub", slot="lower" if side else "bottom",
+                        align="right" if side else "center", v="center" if side else "start", color="auto", strike=True, font="estedad", weight=500, max_lines=1))
     price = cp["price"] or "قیمت را وارد کنید"
-    steps.append(_s("text", "p", "قیمت", "قیمت، درشت در کادرِ رنگی", text=price, role="hero" if len(price) < 14 else "price", slot="bottom",
-                    align="center", v="start" if cp["old_price"] else "end", below="op" if cp["old_price"] else "", plate="accent",
+    steps.append(_s("text", "p", "قیمت", "قیمت، درشت در کادرِ رنگی", text=price, role="title" if side else "hero" if len(price) < 14 else "price", slot="br" if side else "bottom",
+                    align="right" if side else "center", v="start" if cp["old_price"] and not side else "end", below="op" if cp["old_price"] and not side else "", plate="accent",
                     font="estedad", weight=800, max_lines=1))
     if cp["discount"]:
-        steps.append(_s("badge", "d", "برچسبِ تخفیف", "درصدِ تخفیف", text=typo.fa_digits(f"{cp['discount']}٪"), sub="تخفیف", kind="circle", slot="mr",
-                        size=0.26, color="accent"))
+        steps.append(_s("badge", "d", "برچسبِ تخفیف", "درصدِ تخفیف", text=typo.fa_digits(f"{cp['discount']}٪"), sub="تخفیف", kind="circle", slot="free",
+                        size=0.17 if cls == "wide" else 0.26, color="accent"))
     if b["has_logo"]:
         steps.append(_s("logo", "lg", "لوگو", "لوگوی فروشگاه", position="tl", size=0.13))
     return {"recipe": "price_tag", "format": fmt, "mood": mood, "variation": var, "title": "برچسبِ قیمت", "steps": steps}
@@ -360,11 +428,16 @@ def before_after(b: dict) -> dict:
     """
     fmt, an, var = b["format"], b["an"], b["variation"]
     mood = b["mood"] if b["mood"] != "auto" else "light"
-    steps = [_s("frame", "f", "قابِ خروجی", f"اندازهٔ {grid.FORMAT_FA.get(fmt, fmt)}", format=fmt, fit="cover", focus="smart"),
-             _grade(an, mood, scope="photo", pop=1.6),
+    if an["subject"]["method"] == "alpha":             # کالای شفاف: هر دو نیمه روی سفید، وگرنه «قبل» سیاه و «بعد» شطرنجی می‌شد
+        base = [_frame(b, cut=True, padding=17), _s("cutout", "c", "محصول", "محصول همان‌جا که هست", fit="keep"),
+                _s("backdrop", "bg", "زمینهٔ سفید", "هر دو نیمه روی یک زمینه", style="solid", c0="#ffffff", c1="#ffffff"),
+                _s("grade", "g", "نور و رنگ", "نیمهٔ «بعد» روشن‌تر و زنده‌تر", adjust={"exposure": 0.35, "contrast": 8, "vibrance": 24, "clarity": 14}, scope="all")]
+    else:
+        base = [_frame(b), _grade(an, mood, scope="photo", pop=1.6)]
+    steps = [*base,
              _s("compare", "cmp", "قبل و بعد", "نیمهٔ راست اصل، نیمهٔ چپ ویرایش‌شده", labels=True, before="قبل", after="بعد")]
     if b["has_logo"]:
-        steps.append(_s("logo", "lg", "لوگو", "لوگوی فروشگاه", position="bottom_center", size=0.14))
+        steps.append(_s("logo", "lg", "لوگو", "لوگوی فروشگاه", position="bottom_center" if an["subject"]["method"] != "alpha" else "bl", size=0.14))
     return {"recipe": "before_after", "format": fmt, "mood": mood, "variation": var, "title": "قبل و بعد", "steps": steps}
 
 
@@ -375,9 +448,12 @@ def caption(b: dict) -> dict:
     """
     fmt, an, cp, var = b["format"], b["an"], b["copy"], b["variation"]
     mood = b["mood"]
-    steps = [_s("frame", "f", "قابِ خروجی", f"اندازهٔ {grid.FORMAT_FA.get(fmt, fmt)}", format=fmt, fit="cover", focus="smart"),
-             _grade(an, mood, scope="photo")]
-    if cp["headline"]:
+    staged = _staged(b) and an["subject"]["method"] == "alpha"     # عکسِ معمولی با زمینهٔ ساده همان عکس می‌ماند؛ فقط عکسِ شفاف صحنه می‌خواهد
+    steps = [_frame(b, cut=staged) if staged or not _staged(b) else _frame(dict(b, studio=False)), *(_scene(b, mood) if staged else [_grade(an, mood, scope="photo")])]
+    if cp["headline"] and staged:
+        steps += _text_steps(cp, grid.class_of(fmt), variation=var, slot="right" if grid.class_of(fmt) == "wide" else "top",
+                             align="right" if grid.class_of(fmt) == "wide" else "center", role=None)
+    elif cp["headline"]:
         font, weight = _headline_fonts(var)
         steps.append(_s("scrim", "sc", "سایهٔ خوانایی", "تیرگیِ نرم از سمتی که متن می‌نشیند", edge="auto", strength=0.5, size=0.45))
         steps += _text_steps(cp, grid.class_of(fmt), variation=var, slot="auto", align="center", role=None)

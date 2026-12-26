@@ -155,6 +155,8 @@ def register(agent, handlers):
                 out["motionlib"] = {"version": VERSION, "ready": False, "error": str(e)[:160]}
             return out
 
+        # نشانه‌های پوشش‌های قبلی (abagram و ...) روی تابعِ تازه بماند؛ هر ماژول با همین نشانه می‌فهمد یک بار ثبت شده
+        probe.__dict__.update(getattr(orig, "__dict__", {}))
         probe._motionlib = True
         agent.Capabilities.probe = probe
     return True

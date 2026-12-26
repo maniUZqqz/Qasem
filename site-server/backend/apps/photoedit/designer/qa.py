@@ -163,6 +163,8 @@ def check(asset, build: dict, bg: np.ndarray | None = None) -> dict:
             a = grid.area(rects[i])
             if a > 0 and grid.overlap_area(rects[i], pbox) / a > 0.14:
                 issues.append({"kind": "product", "layer": i, "text": "متن روی محصول افتاده است"})
+        if any(m.get("kind") == "badge" and m.get("cover", 0) > 0.25 for m in meta.values()):
+            issues.append({"kind": "badge", "layer": "", "text": "برچسب بخشی از محصول را پوشانده است"})
     # سلسله‌مراتب
     big = [l for l in texts if meta[l["id"]].get("role") in ("title", "hero", "display")]
     sub = [l for l in texts if meta[l["id"]].get("role") in ("sub", "caption", "body")]

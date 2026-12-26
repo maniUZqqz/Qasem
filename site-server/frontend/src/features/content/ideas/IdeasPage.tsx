@@ -106,7 +106,7 @@ export default function IdeasPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [genOpen, setGenOpen] = useState(false);
   const [gen, setGen] = useState<GenerateResult | null>(null);
-  // «در صف تا روشن شدنِ سرورِ پردازش»: ایده‌های هوشمند که با روشن شدنِ گره خودکار ساخته و ذخیره می‌شوند
+  // «در صفِ سرورِ پردازش»: ایده‌های هوشمند که با روشن شدنِ گره خودکار ساخته و ذخیره می‌شوند
   const qa = useQueuedAi<GenerateResult>("ideas", id, (r) => {
     setGen(r);
     setFresh(new Set((r.ideas ?? []).map((x) => x.key)));

@@ -209,7 +209,7 @@ def ai_translate(texts: list[str], *, complete=None) -> tuple[list[str], dict]:
         try:
             from apps.compute.deferred import is_outage
 
-            parkable = is_outage(exc)                 # با صبر درست می‌شود ⇒ c21_block ترجمه را «در صف تا روشن شدنِ سرورِ پردازش» می‌گذارد
+            parkable = is_outage(exc)                 # با صبر درست می‌شود ⇒ c21_block ترجمه را «در صفِ سرورِ پردازش» می‌گذارد
         except Exception:                             # noqa: BLE001
             parkable = False
         return list(texts), {"ok": False, "translated": 0, "message": msg, "queued": False, "parkable": parkable}

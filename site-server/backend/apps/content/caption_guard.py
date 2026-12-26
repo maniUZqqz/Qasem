@@ -56,6 +56,10 @@ _LONG_MIN_CHARS = 120
 _PERSIAN_LETTER = re.compile(r"[\u0600-\u06FF]")
 #: ASCII digits inside Persian copy («1300 حرکت»): the shop writes Persian digits everywhere (Latin ones next to «۶۰۰٬۰۰۰» look like a slip)
 _LATIN_DIGITS = re.compile(r"(?<![A-Za-z0-9_])[0-9][0-9,.]*(?![A-Za-z_])")
+#: پیوند، ایمیل، شناسه و کدِ کالا (حرفِ لاتین چسبیده به رقم: «wa.me/98912…»، «GB-1500»): رقمش باید لاتین بماند
+_CODES = re.compile(r"(?:https?://|www\.)\S+|[A-Za-z0-9][\w.+-]*@\S+|(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}(?:/\S*)?|@\w+"
+                    r"|\b(?=[A-Za-z0-9/_.-]*[A-Za-z])(?=[A-Za-z0-9/_.-]*[0-9])[A-Za-z0-9][A-Za-z0-9/_.-]*"
+                    r"|\b\d{3,}(?:-\d{2,}){2,}\b|\b\d{5,}-\d{2,}\b")           # کدِ کالای تماماً رقمی: «3552000-83532-0001»
 #: a whole sentence in parentheses: the model's remark to the owner, not copy for followers
 #: («(مقایسه دربارهٔ روندِ کار است، نه وعدهٔ نتیجه.)» was printed in post #9)
 _INTERNAL_NOTE = re.compile(r"\(([^()\n]{18,}?[.؟!])\)")
@@ -70,6 +74,11 @@ _COLLOQUIAL = frozenset("رو میشه میتونه میتونید میتونم 
 _FORMAL_VERB = re.compile(r"^(?:میکند|میشود|میدهد|میتواند|میکنند|میدارد|میگذارد|میدهند|میگیرد|میکنیم|میشوند|مینویسد)$")
 #: the model sometimes writes the NAME of a typing character instead of using it («۳۰ نیم‌فاصله تومان»)
 _ARTIFACT = re.compile(r"نیم‌?\s?فاصله|ZWNJ")
+#: نقل‌قولِ مشتری/کاربر («مربیان می‌گویند: «…»»، «یکی از مشتری‌ها گفت …»): بی نظرِ واقعیِ ثبت‌شده، ساختگی است (به شکلِ `normalize`)
+_SPEAKERS = r"(?:مشتری|کاربر|مربی|ورزشکار|خریدار|شاگرد|دانشجو|بیمار|همکار|کشاورز|باغدار)"
+_TESTIMONIAL = re.compile(
+    _SPEAKERS + r"(?:ان|ها|های|هایمان|هامون|مان|ی|ا)*\s[^.!؟?\n«\"]{0,40}?(?:میگوید|میگویند|میگه|میگن|گفت|گفتند|گفته|نوشت|نوشته|تعریف میکن\w*)\s*[:،]?\s*[«\"]"
+    r"|[«\"][^»\"\n]{12,}[»\"]\s*[-–—(]\s*[^\n]{0,25}" + _SPEAKERS)
 _WORDS = re.compile(r"[\w]+")
 _HOOK_STRIP = re.compile(r"[\W_]+|" + _EMOJI.pattern)
 
@@ -95,6 +104,12 @@ def _repeated_phrase(text: str) -> str | None:
         if len(a) >= MIN_REPEAT_CHARS and a == b:
             return a
     return None
+
+
+def testimonial(text: str) -> str | None:
+    """نقل‌قولِ منسوب به مشتری/کاربر در متن (تکهٔ پیداشده) یا None. نظرِ مشتری فقط وقتی مجاز است که واقعاً ثبت شده باشد."""
+    m = _TESTIMONIAL.search(normalize(text))
+    return m.group(0)[:60] if m else None
 
 
 def hook_key(short_text: str) -> str:
@@ -155,7 +170,7 @@ def check(caption, banned: list[str] | None = None, hook_counts: dict[str, int] 
             )
         emoji_total += len(_EMOJI.findall(text))
         if _PERSIAN_LETTER.search(text):
-            for m in _LATIN_DIGITS.finditer(text):
+            for m in _LATIN_DIGITS.finditer(_CODES.sub(" ", text)):
                 add("latin_digits", f"عددِ لاتین در متنِ فارسی: «{m.group(0).strip(',.')}» — با ارقامِ فارسی بنویسید («{fa_digits(m.group(0).strip(',.'))}»).",
                     m.group(0))
         note = _INTERNAL_NOTE.search(text)
@@ -169,6 +184,9 @@ def check(caption, banned: list[str] | None = None, hook_counts: dict[str, int] 
         for claim in UNVERIFIED_CLAIMS:
             if contains_phrase(text, claim, ignore_negated=False):
                 add("unverified_claim", f"ادعایی که در واقعیت‌های برند نیامده: «{claim}» — پیش از انتشار با مالک بسنجید (لحنِ برند: بدونِ اغراق).", claim)
+        quoted = testimonial(text)
+        if quoted:
+            add("fake_testimonial", f"نقل‌قول از مشتری در متن آمده («{quoted}…»): اگر نظرِ واقعیِ ثبت‌شده ندارید حذفش کنید.", "testimonial")
         scan = _AUTO_SCAN.search(norm)
         if scan:
             add("unverified_claim", "«اسکنِ دستگاه» خودکار معرفی شده؛ طبقِ واقعیت‌های برند تا تأییدِ مربی چیزی ثبت نمی‌شود — این را بنویسید.", "auto-scan")

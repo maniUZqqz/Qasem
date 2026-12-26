@@ -125,7 +125,7 @@ class CatalogTests(Base):
         doc = self.make("catalog")
         types = [p["type"] for p in doc["data"]["pages"]]
         self.assertEqual(types[0], "cover")
-        self.assertIn("toc", types)
+        self.assertNotIn("toc", types)                     # کاتالوگِ چندصفحه‌ای فهرست نمی‌خواهد (قاعدهٔ MIN_TOC؛ آزمونِ بلندش در tests_market2)
         self.assertIn("grid", types)
         self.assertIn("price_list", types)
         self.assertEqual(types[-1], "back")

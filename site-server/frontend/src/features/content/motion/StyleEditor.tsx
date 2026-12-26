@@ -647,7 +647,7 @@ export default function StyleEditor({
       const next = { ...toDoc(r.style, schema.blank), name_fa: r.style.name_fa || keep.name_fa };
       setDoc(next);
       draftRef.current = JSON.stringify(next);
-      if (r.queued) qaStyle.setQueued(r.queued);          // «در صف تا روشن شدنِ سرورِ پردازش»: نسخهٔ هوش مصنوعی خودکار جایش می‌نشیند
+      if (r.queued) qaStyle.setQueued(r.queued);          // «در صفِ سرورِ پردازش»: نسخهٔ هوش مصنوعی خودکار جایش می‌نشیند
       setCheck(null);
       setInfo({ tone: r.source === "ai" ? "ok" : "warn", text: r.message || (r.source === "ai" ? "پیش‌نویس با هوش مصنوعی ساخته شد." : "پیش‌نویس ساخته شد.") });
       setTab("colors");
@@ -840,7 +840,7 @@ export default function StyleEditor({
                         <Icon name="sparkle" size={15} /> {busy === "describe" ? "در حال ساختن…" : "بساز"}
                       </Button>
                       <span className="text-xs" style={{ color: "var(--text-3)" }}>
-                        هوش مصنوعی فقط توکن می‌نویسد؛ اگر در دسترس نباشد، پیش‌نویس با واژه‌های کلیدیِ توصیفِ شما و یکی از سبک‌های آماده ساخته می‌شود (و درخواست «در صف تا روشن شدنِ سرورِ پردازش» می‌ماند). نتیجه را می‌توانید ویرایش کنید.
+                        هوش مصنوعی فقط توکن می‌نویسد؛ اگر در دسترس نباشد، پیش‌نویس با واژه‌های کلیدیِ توصیفِ شما و یکی از سبک‌های آماده ساخته می‌شود (و درخواست «در صفِ سرورِ پردازش» می‌ماند). نتیجه را می‌توانید ویرایش کنید.
                       </span>
                     </div>
                     {qaStyle.banner}

@@ -511,7 +511,9 @@ class ProviderHooks(Base):
         self.use_lexicon("edge")                  # Azure shares Edge's setting; SSML <sub> is what a lexicon depth gives it
         posted = {}
         engine = types.SimpleNamespace(base_url="westeurope", api_key="k", timeout_s=5)
-        with mock.patch.dict(sys.modules, {"requests": self._fake_requests(posted)}):
+        fake = self._fake_requests(posted)
+        # services.egress از پیش ماژولِ requestsِ خودش را گرفته است؛ هر دو راه باید جعلی باشد تا به ترتیبِ اجرا وابسته نباشد
+        with mock.patch.dict(sys.modules, {"requests": fake}), mock.patch("services.egress.core.requests", fake):
             p = tts.AzureTTSProvider(engine, "fa-IR-FaridNeural")
             p.store = self.store
             p.synthesize("معنی.", self.media / "az.mp3")
@@ -524,7 +526,9 @@ class ProviderHooks(Base):
         """آزمون: «openai like engines only get the normaliser»"""
         posted = {}
         engine = types.SimpleNamespace(base_url="https://x.test", api_key="k", timeout_s=5, model_name="m", options={})
-        with mock.patch.dict(sys.modules, {"requests": self._fake_requests(posted)}):
+        fake = self._fake_requests(posted)
+        # services.egress از پیش ماژولِ requestsِ خودش را گرفته است؛ هر دو راه باید جعلی باشد تا به ترتیبِ اجرا وابسته نباشد
+        with mock.patch.dict(sys.modules, {"requests": fake}), mock.patch("services.egress.core.requests", fake):
             p = tts.OpenAITTSProvider(engine, "onyx")
             p.store = self.store
             p.synthesize("معنی ۲۵۰,۰۰۰ تومان", self.media / "oa.mp3")

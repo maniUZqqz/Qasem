@@ -9,6 +9,7 @@ models); narration/concept/cta follow the chosen narration language (fa/en) —
 they feed the TTS voice-over and the user.
 """
 import json
+import re
 
 from .product_analysis import brand_context, product_context
 
@@ -16,7 +17,8 @@ VIDEO_SCRIPT_PROMPT_ID = "video_script"
 #: 7: product-only by default (no invented people/hands), camera-only motion,
 #: a per-scene "people" flag, and a validator that repairs instead of dropping
 #: a scene whose visual is missing or under another key.
-VIDEO_SCRIPT_PROMPT_VERSION = "8"
+#: 9: no app interface / screens / documents in a scene (the video model invents gibberish ones).
+VIDEO_SCRIPT_PROMPT_VERSION = "9"
 
 NARRATION_LANGUAGES = {
     "fa": "Persian (Farsi)",
@@ -71,8 +73,8 @@ def build_video_script_prompt(
         "Produce a single JSON object:\n"
         '{"concept": "...", "cta": "...", "scenes": [\n'
         '  {"index": 1, "duration": ' + str(segment_duration) + ', '
-        '"visual_prompt": "...EN, detailed, cinematic...", '
-        '"motion_prompt": "...EN camera/subject motion...", '
+        '"visual_prompt": "<detailed, cinematic description, in English>", '
+        '"motion_prompt": "<camera movement, in English>", '
         '"narration": "...", "transition": "NEW_SCENE|CONTINUE|TRANSITION", '
         '"people": false, '
         '"state": {"characters": [], "objects": ["..."], "location": "...", '
@@ -105,6 +107,11 @@ def build_video_script_prompt(
         "- NO TEXT IN THE IMAGE: diffusion models cannot render Persian and produce "
         "garbled letters. Every visual_prompt must state 'no text, no letters, no "
         "logos, no typography'.\n"
+        "- NO SCREENS, NO APP INTERFACE: never show an app, website, dashboard, phone, tablet or laptop "
+        "screen, document, chart or menu — the video model invents a fake one full of gibberish. If the "
+        "product is software, a digital service or a credit pack, show the REAL place and objects it is "
+        "about (a gym app: dumbbells, a bench, a water bottle in a bright gym). A device may appear only "
+        "when the product itself is that device.\n"
         "- visual_prompt must keep the product itself unchanged across scenes (same "
         "shape, colour and branding) and ask for sharp, well-lit commercial footage.\n"
         "- motion_prompt: ONE gentle CAMERA movement (slow push-in, slow orbit around "
@@ -226,13 +233,21 @@ def _first_text(scene: dict, keys) -> tuple[str, str]:
     return "", ""
 
 
+_LANG_TAG = re.compile(r"^[\s.…\"'<(\[]*(?:EN|ENG|English)\b[\s\])>]*[,:.\-–—]+\s*", re.IGNORECASE)
+
+
+def _no_lang_tag(text: str) -> str:
+    """برچسبِ زبانی که مدل از نمونهٔ پرامپت رونویسی کرده («EN, a sprinkler …») از اولِ متن برداشته می‌شود. ورودی: text؛ خروجی: str."""
+    return _LANG_TAG.sub("", text or "").strip()
+
+
 def _ascii_share(text: str) -> float:
     """نسبتِ حروفِ ASCII به کلِ حروفِ متن (برای تشخیصِ انگلیسی‌بودنِ پرامپت‌های دیداری)."""
     letters = [ch for ch in text if ch.isalpha()]
     return (sum(ch.isascii() for ch in letters) / len(letters)) if letters else 0.0
 
 
-def validate_video_script(parsed, segment_duration: int, product=None):
+def validate_video_script(parsed, segment_duration: int, product=None, language: str = ""):
     """خروجیِ JSON مدل برای فیلم‌نامه را می‌سنجد و تا جایی که می‌شود ترمیم می‌کند؛ ورودی: parsed (dict)، segment_duration (ثانیه)، product (اختیاری)؛ خروجی: (ok, مشکل‌ها)؛ اثرِ جانبی: صحنه‌ها را درجا بازشماره و اصلاح می‌کند و کارهای انجام‌شده را در parsed['repairs'] می‌نویسد.
 
     Return (ok, problems); normalizes scenes in place (sequential re-index).
@@ -273,6 +288,7 @@ def validate_video_script(parsed, segment_duration: int, product=None):
         motion, motion_key = _first_text(scene, MOTION_KEYS)
         if motion and motion_key != "motion_prompt":
             repairs.append({"scene": position, "fix": f"motion_prompt از کلید «{motion_key}»"})
+        visual, motion = _no_lang_tag(visual), _no_lang_tag(motion)
         state = _clean_state(scene.get("state"))
         if visual and _ascii_share(visual) < 0.6:
             # A Persian visual is noise to Wan's English text encoder.
@@ -304,6 +320,16 @@ def validate_video_script(parsed, segment_duration: int, product=None):
             if scene_state.mentions_people(motion):
                 motion = ""
             repairs.append({"scene": position, "fix": "آدم از صحنه حذف شد (محصول پوشیدنی نیست)"})
+        if scene_state.shows_screen(visual, product):
+            visual = scene_state.without_screens_text(visual, product)
+            if len(visual.split()) < 4:
+                clean = scene_state.without_screens(scene_state.SceneState.from_dict(state), product)
+                visual = scene_state.product_shot_prompt(product, product_name=product_name, state=clean)
+            repairs.append({"scene": position, "fix": "صفحهٔ برنامه و نوشته از صحنه حذف شد (مدلِ ویدیو آن را ساختگی می‌کشد)"})
+        if state.get("objects"):
+            state["objects"] = [o for o in state["objects"] if not scene_state.shows_screen(o, product)]
+        if scene_state.shows_screen(motion, product):
+            motion = ""
         if not motion:
             motion = scene_state.CAMERA_ONLY_MOTION
 
@@ -330,6 +356,12 @@ def validate_video_script(parsed, segment_duration: int, product=None):
                 "sound": _clean_sound(scene.get("sound"), duration),
             }
         )
+    if language == "fa" and _ascii_share(str(parsed.get("concept") or "")) > 0.6:
+        # the owner reads the concept in the panel; the Persian narration already tells the same story
+        told = [n["narration"] for n in normalized if n["narration"] and _ascii_share(n["narration"]) < 0.4][:2]
+        if told:
+            parsed["concept"] = " ".join(told)
+            repairs.append({"scene": 0, "fix": "کانسپت انگلیسی بود؛ از گفتارِ فارسیِ خودِ سناریو نوشته شد"})
     if repairs:
         parsed["repairs"] = repairs
     # sequential re-index (no gaps, regardless of model numbering);

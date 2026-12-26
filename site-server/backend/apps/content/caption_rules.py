@@ -147,6 +147,43 @@ def clean_hashtags(tags, limit: int) -> list[str]:
     return out[:limit]
 
 
+# ── brand name in Persian text ───────────────────────────────────────────────
+
+_TAIL_TAGS = re.compile(r"(?:\s*#[\w\u200c]+)+\s*$")
+
+
+def persian_brand(text: str, store) -> str:
+    """نامِ لاتینِ برند را در متنِ فارسی به نامِ فارسی‌اش برمی‌گرداند («ABAone» ⇒ «اباوان»)؛ نشانیِ سایت (abaone.ir)، ‎@شناسه و متنِ بی‌فارسی دست نمی‌خورد.
+
+    ورودی: text، store (یا None)؛ خروجی: str. بی نامِ فارسی یا با نامِ فارسیِ خودِ فروشگاه ⇒ همان متن.
+    """
+    from apps.stores.brand import display_name, is_latin_name
+
+    name = str(getattr(store, "name", "") or "").strip()
+    if not text or not is_latin_name(name) or not re.search("[\u0600-\u06ff]", text):
+        return text
+    fa = display_name(store)
+    if not fa or fa == name:
+        return text
+    return re.sub(r"(?<![A-Za-z0-9_@./#-])" + re.escape(name) + r"(?![A-Za-z0-9_@/-]|\.[A-Za-z])", lambda _m: fa, text, flags=re.IGNORECASE)
+
+
+def persian_brand_tags(tags, store) -> list[str]:
+    """هشتگی که خودِ نامِ لاتینِ برند است به نامِ فارسی برمی‌گردد («#ABAone» برای مخاطبِ فارسی‌زبان بی‌اثر است). ورودی: tags، store؛ خروجی: list."""
+    from apps.stores.brand import display_name
+
+    name, fa = _tag_key(str(getattr(store, "name", "") or "").lower()), display_name(store)
+    return [fa if fa and name and _tag_key(str(t).lstrip("#").lower()) == name else t for t in tags or []]
+
+
+def split_tail_hashtags(text: str) -> tuple[str, list[str]]:
+    """هشتگ‌هایی را که مدل، برخلافِ دستور، تهِ متن چسبانده جدا می‌کند. ورودی: text؛ خروجی: (متنِ بی هشتگِ پایانی، هشتگ‌ها). متنِ تمام‌هشتگ دست نمی‌خورد."""
+    m = _TAIL_TAGS.search(text or "")
+    if not m or not text[:m.start()].strip():
+        return text, []
+    return text[:m.start()].rstrip(), re.findall(r"#([\w\u200c]+)", m.group(0))
+
+
 # ── words that belong to the prompt, not to a post ───────────────────────────
 
 #: the NAME of a typing character or a format («۳۰ نیم‌فاصله تومان»,

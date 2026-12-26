@@ -188,9 +188,9 @@ class PersonaDraftView(Base):
             from apps.compute import deferred
 
             queued = deferred.defer("brandchar.persona", store, {"brief": brief}, user=request.user, reason=out["ai"].get("reason") or "")
-            if queued:                                   # «در صف تا روشن شدنِ سرورِ پردازش»: پیش‌نویسِ قاعده‌محور همین حالا هست، نسخهٔ هوش مصنوعی خودش می‌رسد
+            if queued:                                   # «در صفِ سرورِ پردازش»: پیش‌نویسِ قاعده‌محور همین حالا هست، نسخهٔ هوش مصنوعی خودش می‌رسد
                 data["queued"] = queued
-                data["notes"] = [n.replace("بعداً دوباره امتحان کنید.", "این درخواست «در صف تا روشن شدنِ سرورِ پردازش» ماند و نسخهٔ هوش مصنوعی خودکار می‌رسد.") for n in data["notes"]]
+                data["notes"] = [n.replace("بعداً دوباره امتحان کنید.", "این درخواست «در صفِ سرورِ پردازش» ماند و نسخهٔ هوش مصنوعی خودکار می‌رسد.") for n in data["notes"]]
         return Response(data)
 
 

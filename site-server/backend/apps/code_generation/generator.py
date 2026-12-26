@@ -29,6 +29,7 @@ import re
 
 from django.utils import timezone
 
+from . import page_meta
 from .tpl import (APP_CONFIG_TPL, BASE_CSS, BASE_TPL, CART_CP, CART_FORMS, CART_PY,
                   CART_URLS, CART_VIEWS, CONTEXT_TPL, DEFAULT_BODIES, DEFAULT_BODY,
                   DEFAULT_FOOTER, DEFAULT_HEADER, ENSURE_ADMIN_TPL, MANAGE_TPL, ORDER_DONE_TPL,
@@ -826,7 +827,7 @@ class ProjectGenerator:
                 self._safe_write('%s/templates/%s' % (app.dir, v.template_name), tpl)
             else:
                 self._safe_write('templates/%s' % v.template_name, PAGE_TPL % {
-                    'title': title, 'css': v.css_name, 'body': body})
+                    'title': title + ' · {{ SITE_TITLE }}', 'meta': '', 'css': v.css_name, 'body': body})
                 self._safe_write('static/css/pages/%s.css' % v.css_name,
                                  v.css or '/* CSSِ %s */\n' % v.css_name)
 
@@ -863,7 +864,9 @@ class ProjectGenerator:
         header = (parts.get('header') or '').strip() or DEFAULT_HEADER
         footer = (parts.get('footer') or '').strip() or DEFAULT_FOOTER
         from apps.projects.builder import genhook
-        self._safe_write('templates/base.html', genhook.patch_base(self.p, BASE_TPL % {'title': self.p.site_title or self.p.name}))
+        self._safe_write('templates/base.html', genhook.patch_base(self.p, BASE_TPL % {
+            'title': self.p.site_title or self.p.name, 'brand': self.p.brand_color,
+            'icon': page_meta.icon_href(self.p.site_title or self.p.name, self.p.brand_color)}))
         self._safe_write('templates/components/header.html', header)
         self._safe_write('templates/components/footer.html', footer)
         self._safe_write('templates/components/product_card.html', PRODUCT_CARD_TPL)
@@ -877,7 +880,7 @@ class ProjectGenerator:
                 body = DEFAULT_BODIES[pg.kind] if pg.kind in DEFAULT_BODIES else DEFAULT_BODY % {'title': pg.title}
             name = pg.css_name
             self._safe_write('templates/%s' % pg.template_path, PAGE_TPL % {
-                'title': pg.title, 'css': name, 'body': body})
+                'title': page_meta.page_title(pg, body), 'meta': page_meta.page_meta(pg, body), 'css': name, 'body': body})
             self._safe_write('static/css/pages/%s.css' % name, pg.css or '/* CSSِ صفحهٔ %s */\n' % name)
             pg.synced_hash = sha(pg.body_html + '\x00' + pg.css)
             pg.save(update_fields=['synced_hash'])
@@ -885,14 +888,14 @@ class ProjectGenerator:
         if self.has_catalog:
             if 'product_detail' not in kinds:
                 self._safe_write('templates/pages/product_detail.html',
-                                 PAGE_TPL % {'title': '{{ product.name }}', 'css': 'product_detail',
+                                 PAGE_TPL % {'title': '{{ product.name }} · {{ SITE_TITLE }}', 'meta': page_meta.PRODUCT_META, 'css': 'product_detail',
                                              'body': DEFAULT_BODIES['product_detail']})
                 self._safe_write('static/css/pages/product_detail.css', '')
         if self.has_cart:
             for k in ('cart', 'checkout'):
                 if k not in kinds:
                     self._safe_write('templates/pages/%s.html' % k,
-                                     PAGE_TPL % {'title': {'cart': 'سبد خرید', 'checkout': 'تسویه‌حساب'}[k],
+                                     PAGE_TPL % {'title': {'cart': 'سبد خرید', 'checkout': 'تسویه‌حساب'}[k] + ' · {{ SITE_TITLE }}', 'meta': page_meta.PRIVATE_META,
                                                  'css': k, 'body': DEFAULT_BODIES[k]})
                     self._safe_write('static/css/pages/%s.css' % k, '')
             self._safe_write('templates/pages/order_done.html', ORDER_DONE_TPL)

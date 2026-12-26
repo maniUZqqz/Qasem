@@ -953,6 +953,10 @@ def thumb_content(f: dict, pillar: str) -> dict:
 _ENUM = re.compile(r"(?:قدمِ|پرسش|اسلاید|فریم)\s*[۰-۹0-9]+\s*[):،]?|[۰-۹0-9]+\s*\)|\([۰-۹0-9]+\s*نویسه\)|[۰-۹0-9]+\s*(?:تا|-)\s*[۰-۹0-9]+\s*ثانیه|\bd[0-9]{2}\.\S+|[۰-۹0-9]+\s*ثانیه|[۰-۹0-9]+:[۰-۹0-9]+|سقفِ\s*[۰-۹0-9]+\s*نویسه|[۰-۹0-9]+\s*نویسه")
 
 
+#: سال («پاییزِ ۱۴۰۵»، «۲۰۲۶») ادعای عددی نیست؛ همان عدد با یکا («۱۴۰۵ تومان»، «۱۴۰۵ مشتری») هست
+_YEAR = re.compile(r"(?<![0-9۰-۹٬,./])(?:[1۱][4۴][01۰۱][0-9۰-۹]|[2۲][0۰][23۲۳][0-9۰-۹])(?![0-9۰-۹٬,]|[./][0-9۰-۹]|\s*(?:تومان|ریال|عدد|متر|نفر|گرم|کیلو|مشتری|محصول|درصد|٪|%|هزار|میلیون))")
+
+
 #: خطِ «لینکِ ردیابی‌شده: …» که ``tracking.with_link`` به پایانِ پیش‌نویس می‌افزاید (نشانیِ آن در بررسیِ «عددِ ساختگی» نمی‌آید)
 _LINK_LINE = re.compile(r"^لینکِ ردیابی‌شده:.*$", re.M)
 
@@ -962,7 +966,7 @@ def check(text: str, f: dict) -> list[str]:
     from apps.common.fatext import contains_phrase
     from .facts import source_blob
 
-    clean = _ENUM.sub(" ", _LINK_LINE.sub("", str(text or "")))         # خطِ «لینکِ ردیابی‌شده: http://87.107.160.17:8040/go/…» عددِ ادعا نیست (آی‌پی و شناسهٔ لینک)
+    clean = _YEAR.sub(" ", _ENUM.sub(" ", _LINK_LINE.sub("", str(text or ""))))         # خطِ «لینکِ ردیابی‌شده: http://87.107.160.17:8040/go/…» عددِ ادعا نیست (آی‌پی و شناسهٔ لینک)
     out = list(guard.problems(clean, source_blob(f)))
     for w in f.get("dont_words") or []:
         if w and contains_phrase(text, w, ignore_negated=True):

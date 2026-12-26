@@ -27,10 +27,12 @@ FEATURES = {"image_studio": "ساختِ تصویر", "photo_enhance": "بزرگ�
 
 
 def fa(n):
+    """عدد با رقم‌های فارسی."""
     return str(n).translate(str.maketrans("0123456789", FA))
 
 
 def size(b):
+    """حجم به مگابایت یا گیگابایت، با رقم‌های فارسی."""
     mb = b / 2 ** 20
     if mb < 1000:
         return "%s مگابایت" % fa(max(1, round(mb)))
@@ -39,6 +41,7 @@ def size(b):
 
 
 def main():
+    """سندِ کاتالوگِ مدل‌ها را از فایل‌های بستهٔ دانلود می‌سازد."""
     docs = {}
     for path in sorted(glob.glob(os.path.join(DOWNLOADS, "*.json"))):
         d = json.load(open(path, encoding="utf-8"))

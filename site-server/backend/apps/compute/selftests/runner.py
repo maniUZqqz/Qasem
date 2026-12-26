@@ -84,10 +84,14 @@ def abort_run(run: SelfTestRun, note: str) -> None:
     run.save()
 
 
-def start_run(node: ComputeNode, trigger: str = "manual", by: str = "", deep: bool = False, only=None) -> SelfTestRun:
+def start_run(node: ComputeNode, trigger: str = "manual", by: str = "", deep: bool = False, only=None,
+              step: bool = True) -> SelfTestRun:
     """یک اجرای تازه؛ اگر برای این گره اجرایی در جریان است همان برمی‌گردد (دو اجرای هم‌زمان نمی‌شود) — مگر اینکه آن اجرا برای نسخهٔ
     قدیمیِ عامل ساخته شده باشد: آن متوقف می‌شود و اجرای تازه برای نسخهٔ فعلی ساخته می‌شود (گزارشِ نسخهٔ قدیمی نباید جلوی گزارشِ
-    درستِ نسخهٔ تازه را بگیرد)."""
+    درستِ نسخهٔ تازه را بگیرد).
+
+    step=False: فقط فهرستِ آزمون‌ها ثبت می‌شود و ساختنِ کارها (صدا، عکس، بستهٔ فایل؛ تا بیش از یک دقیقه) به autopilot.tick می‌ماند
+    که هر دقیقه advance_all را صدا می‌زند. برای جایی که نباید معطل شود: جوابِ heartbeat ِ گره (۱۴۰۵/۱۰/۰۵)."""
     load_all()
     caps = node.capabilities or {}
     run = active_run(node)
@@ -118,7 +122,8 @@ def start_run(node: ComputeNode, trigger: str = "manual", by: str = "", deep: bo
         rows.append(SelfTestResult(run=run, key=t.key, label=t.label, group=t.group, order=i, optional=t.optional, state=S.PENDING,
                                    extra={"code_fp": fp} if fp else {}))
     SelfTestResult.objects.bulk_create(rows)
-    advance(run)
+    if step:
+        advance(run)
     return run
 
 
@@ -589,8 +594,9 @@ def advance_all() -> dict:
     return out
 
 
-def rerun(run: SelfTestRun, key: str) -> SelfTestResult | None:
-    """«دوباره» برای یک آزمون: همان ردیف از نو (پیش‌نیازهای قبول‌شده می‌مانند؛ آزمون‌های «ردشده به‌خاطرِ پیش‌نیاز» هم از نو)."""
+def rerun(run: SelfTestRun, key: str, step: bool = True) -> SelfTestResult | None:
+    """«دوباره» برای یک آزمون: همان ردیف از نو (پیش‌نیازهای قبول‌شده می‌مانند؛ آزمون‌های «ردشده به‌خاطرِ پیش‌نیاز» هم از نو).
+    step=False: مثلِ start_run، خودِ اجرا به tick ِ دقیقه‌ای می‌ماند تا دکمهٔ پنل معطل نشود."""
     load_all()
     r = run.results.filter(key=key).first()
     if r is None:
@@ -618,7 +624,8 @@ def rerun(run: SelfTestRun, key: str) -> SelfTestResult | None:
     requeued.pop(key, None)
     run.requeued = requeued
     run.save()
-    advance(run)
+    if step:
+        advance(run)
     return SelfTestResult.objects.get(pk=r.pk)
 
 

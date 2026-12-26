@@ -28,6 +28,10 @@ def short_name(name: str, limit: int = 40) -> str:
     return (cut or t[:limit].rstrip()) + "…"
 
 
+#: آمارِ خودکاری که در فروشگاهِ چندمحصولی به‌تنهایی اسلاید نمی‌سازد
+_THIN_FACTS = {"محصولِ ثبت‌شده در فروشگاه", "کم‌ترین قیمتِ ثبت‌شده", "بیشترین قیمتِ ثبت‌شده"}
+
+
 def auto_facts(items: list[dict], digits: str = "fa", totals: dict | None = None) -> list[dict]:
     """واقعیت‌های قابلِ‌اثباتِ فروشگاه: تعدادِ محصول و بازهٔ قیمتِ ثبت‌شده.
 
@@ -72,6 +76,8 @@ def _sentences(text: str, n: int = 4) -> list[str]:
 
 def rule_slides(info: StoreInfo, items: list[dict], settings: dict, options: dict, facts: list[dict], brief: str = "") -> list[dict]:
     """بدونِ هوش مصنوعی: اسلایدهایی که فقط از دادهٔ واقعی ساخته می‌شوند."""
+    from . import products as prod
+
     s = {**ds.DEFAULTS, **settings}
     opts = options or {}
     persona = info.persona or {}
@@ -88,7 +94,7 @@ def rule_slides(info: StoreInfo, items: list[dict], settings: dict, options: dic
     about = _sentences("\n".join(ln for ln in str(persona.get("about", "")).splitlines() if not ln.strip().startswith("گروه‌های کالا")), 4)
     sub = opts.get("subtitle") or (_sentences(brief, 1) or about[:1] or [""])[0]
     add(type="title", title=s.get("title") or info.name, subtitle=sub, date=opts.get("date") or _jalali_season(), kicker=opts.get("kicker", ""),
-        image=opts.get("cover_image", ""), notes=_note_title(persona))
+        image=opts.get("cover_image", next((p["images"][0] for p in items if p.get("images")), "")), notes=_note_title(persona))      # عکسِ واقعیِ کالا روی اسلایدِ اول
     by_id = {p["id"]: p for p in items}
     featured = [i for i in (opts.get("featured") or []) if i in by_id]
     n_prod = int(opts.get("products_count", 3))
@@ -96,32 +102,36 @@ def rule_slides(info: StoreInfo, items: list[dict], settings: dict, options: dic
     steps = [x for x in (opts.get("steps") or []) if isinstance(x, dict)]
     team = [x for x in (opts.get("team") or []) if isinstance(x, dict)]
     fact_rows = [f for f in (facts or []) if f.get("value") and f.get("label") and f.get("source")][:4]
+    if len(items) < 5 and all(f["label"] in _THIN_FACTS for f in fact_rows):
+        fact_rows = []                                              # «۲ محصول، کم‌ترین و بیشترین قیمت» خبری برای تماشاگر ندارد؛ قیمت‌ها در اسلایدِ محصول و مقایسه هست
     agenda_titles: list[str] = []
     if about:
         agenda_titles.append(f"دربارهٔ {info.name}" if info.name else "معرفی")
     for pid in chosen:
         agenda_titles.append(by_id[pid]["name"])
-    if len(chosen) >= 2:
+    comparable = len(chosen) >= 2 and _comparable([by_id[pid] for pid in chosen[:3]])
+    if comparable:
         agenda_titles.append("مقایسه")
     if fact_rows:
-        agenda_titles.append("عدد‌های واقعی")
+        agenda_titles.append("در یک نگاه")
     if steps:
         agenda_titles.append(opts.get("steps_title") or "گام‌ها")
     if team:
         agenda_titles.append("تیم")
-    add(type="agenda", title="دستورِ جلسه", items=[t[:60] for t in agenda_titles][:8], notes="مسیرِ ارائه را در ده ثانیه بگو و بگذر.")
+    if len(agenda_titles) >= 3:                                      # ارائهٔ سه چهار اسلایدی فهرست نمی‌خواهد
+        add(type="agenda", title="در این ارائه", items=[t[:60] for t in agenda_titles][:8], notes="مسیرِ ارائه را در ده ثانیه بگو و بگذر.")
     if about:
         add(type="text", title=f"دربارهٔ {info.name}" if info.name else "معرفی", bullets=(about + about_extras(info, items, about))[:6], notes=_note_text(persona))
     for pid in chosen:
         p = by_id[pid]
         add(type="product", product=pid, notes=_note_product(p, s))
-    if len(chosen) >= 2:
+    if comparable:
         cols = _comparison_columns([by_id[pid] for pid in chosen[:3]])
         for c, pid in zip(cols, chosen[:3]):
             c.update(product=pid, highlight=pid == chosen[0])
         add(type="comparison", title="مقایسه", items=cols, notes="فقط تفاوت‌های ثبت‌شده را بگو؛ چیزی اضافه نکن.")
     if fact_rows:
-        add(type="stats", title="عددهای واقعی", items=fact_rows, notes="منبعِ هر عدد زیرِ همان نوشته شده است؛ اگر پرسیدند همان را بگو.")
+        add(type="stats", title="در یک نگاه", items=fact_rows, notes="منبعِ هر عدد زیرِ همان نوشته شده است؛ اگر پرسیدند همان را بگو.")
     if steps:
         add(type="timeline", title=opts.get("steps_title") or "گام‌ها", steps=steps[:6], notes="گام‌ها را به ترتیب و کوتاه بگو.")
     if team:
@@ -129,7 +139,7 @@ def rule_slides(info: StoreInfo, items: list[dict], settings: dict, options: dic
     cta = opts.get("cta") or {}
     contact = next((c for c in (info.contacts or []) if c.get("kind") in ("website", "telegram", "instagram")), None)
     reach = next((c for c in (info.contacts or []) if c.get("kind") in ("whatsapp", "phone") and c.get("value")), None)
-    default_text = f"قیمت و موجودی با استعلام؛ {reach['label']}: {reach['value']}" if reach else ""
+    default_text = f"{prod.order_lead(items)}؛ {reach['label']}: {reach['value']}" if reach else ""
     add(type="cta", title=cta.get("title") or "گام بعدی با ما", text=cta.get("text") or default_text, button=cta.get("button") or (contact["value"] if contact else ""),
         link=cta.get("link") or ((contact or {}).get("href") or ""), note=cta.get("note", ""), notes="دعوتِ نهایی را یک جمله بگو و منتظرِ پرسش بمان.")
     return slides[:MAX_SLIDES]
@@ -139,21 +149,33 @@ def rule_slides(info: StoreInfo, items: list[dict], settings: dict, options: dic
 _SKIP_ATTR = ("نام (", "name (", "قیمت و موجودی", "نشانی در سایت", "تعداد سایز", "نمونه کد کالا", "گروه کالا", "وزن")
 
 
-def _comparison_columns(products: list[dict]) -> list[dict]:
-    """ستون‌های اسلایدِ «مقایسه»: فقط ویژگی‌هایی که بینِ ستون‌ها فرق دارد (و داخلی/انگلیسی/قیمتِ استعلامی نیست)؛ بی‌ویژگیِ تفاوت‌دار ⇒ توضیحِ کوتاهِ محصول. ⇒ [{points}]"""
-    rows: list[dict[str, str]] = []
-    for p in products:
-        rows.append({str(k): str(v) for k, v in p.get("attrs", []) if not any(str(k).startswith(s) for s in _SKIP_ATTR)})
-    keys = [k for k in (rows[0] if rows else {}) if len({r.get(k, "") for r in rows}) > 1] or list(rows[0] if rows else {})
+def _comparable(products: list[dict]) -> bool:
+    """آیا کنارِ هم گذاشتنِ این کالاها برای خریدار معنا دارد؟ هم‌گروه باشند یا دست‌کم دو مشخصهٔ مشترک داشته باشند (آبپاش در برابرِ اتصالِ لوله مقایسه نیست)."""
     from . import products as prod
 
+    if len({p.get("category") or "" for p in products}) == 1:
+        return True
+    keys = [{k for k, _ in prod.buyer_specs(p, 12, codes=False) if not k.startswith("تعدادِ سایز")} for p in products]
+    return len(set.intersection(*keys)) >= 2
+
+
+def _comparison_columns(products: list[dict]) -> list[dict]:
+    """ستون‌های اسلایدِ «مقایسه»: فقط ویژگی‌هایی که بینِ ستون‌ها فرق دارد (و داخلی/انگلیسی/قیمتِ استعلامی نیست)؛ بی‌ویژگیِ تفاوت‌دار ⇒ توضیحِ کوتاهِ محصول. ⇒ [{points}]"""
+    from . import products as prod
+
+    rows: list[dict[str, str]] = []
+    for p in products:
+        rows.append({k: v for k, v in prod.buyer_specs(p, 12, codes=False) if not any(k.startswith(s) for s in (*_SKIP_ATTR, "تعدادِ سایز"))})
+    shared = [k for k in (rows[0] if rows else {}) if all(k in r for r in rows)]
+    diff = [k for k in shared if len({r[k] for r in rows}) > 1]      # اول ویژگیِ مشترکی که فرق دارد، بعد ویژگیِ ویژهٔ هر کدام؛ ویژگیِ یکسان در مقایسه حرفی ندارد
     cols = []
     for p, r in zip(products, rows):
-        pts = [f"{k}: {typeset.clean_text(r[k], 70)}" for k in keys if k in r][:4] or ([p["short"]] if p.get("short") else [])
+        keys = (diff + [k for k in r if k not in shared]) or list(r)
+        pts = [f"{k}: {typeset.clean_text(r[k], 90)}" for k in keys][:4] or ([prod.pitch(p, 170)] if p.get("short") or p.get("desc") else [])
         attrs = {str(k): str(v) for k, v in p.get("attrs", [])}
-        extra = ([f"تعداد سایز و کد: {typeset.clean_text(attrs['تعداد سایز'], 20)}"] if attrs.get("تعداد سایز") else []) + \
+        extra = ([f"تعداد سایز و کد: {typeset.clean_text(attrs['تعداد سایز'], 20)}"] if attrs.get("تعداد سایز") and typeset.digits(attrs["تعداد سایز"], "en").strip() != "1" else []) + \
                 ([f"نمونه کد: {prod.sample_codes(attrs['نمونه کد کالا'], 48)}"] if attrs.get("نمونه کد کالا") else []) + \
-                ([f"گروه: {p['category']}"] if p.get("category") else [])
+                ([f"گروه: {p['category']}"] if p.get("category") and len({q.get("category") for q in products}) > 1 else [])
         pts = (pts + [x for x in extra if x not in pts])[:5] if len(pts) < 4 else pts      # کارتِ تقریباً خالی با سایز/کد/گروهِ ثبت‌شده پر می‌شود (۱۲/۰۶)
         cols.append({"points": pts})
     return cols
@@ -255,7 +277,7 @@ def clean_ai(parsed, items: list[dict], facts: list[dict], brief: str, info: Sto
         if t == "title":
             sp.update(title=txt(r.get("title"), 90) or info.name, subtitle=txt(r.get("subtitle"), 160))
         elif t == "agenda":
-            sp.update(title="دستورِ جلسه", items=[txt(x, 60) for x in (r.get("items") or [])[:8] if txt(x, 60)])
+            sp.update(title="در این ارائه", items=[txt(x, 60) for x in (r.get("items") or [])[:8] if txt(x, 60)])
             if not sp["items"]:
                 continue
         elif t == "text":
@@ -294,7 +316,7 @@ def clean_ai(parsed, items: list[dict], facts: list[dict], brief: str, info: Sto
                 rows2.append({"value": v, "label": lab, "source": srcx})
             if not rows2:
                 continue
-            sp.update(title=txt(r.get("title"), 60) or "عددهای واقعی", items=rows2)
+            sp.update(title=txt(r.get("title"), 60) or "در یک نگاه", items=rows2)
         elif t == "timeline":
             st = [{"title": txt(x.get("title"), 40), "text": txt(x.get("text"), 160)} for x in (r.get("steps") or [])[:6] if isinstance(x, dict)]
             st = [x for x in st if x["title"]]
@@ -358,7 +380,7 @@ def build_scene(data: dict, info: StoreInfo, src: images.ImageSource | None = No
     s = {**ds.DEFAULTS, **(data.get("settings") or {})}
     kit = info.kit_for(s)
     items = {int(p["id"]): p for p in data.get("products", [])}
-    ctx = ds.Ctx(s, kit, items, info.name, info.contacts, info.has_logo)
+    ctx = ds.Ctx(s, kit, items, info.name, info.contacts, info.has_logo, src=src)
     specs = [sp for sp in data.get("slides", []) if isinstance(sp, dict) and sp.get("type") in ds.SLIDE_TYPES][:MAX_SLIDES]
     ctx.total = len(specs)
     pages = []

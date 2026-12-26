@@ -36,6 +36,19 @@ class QueueOverviewTests(TestCase):
         self.assertTrue(all(r["waiting_node"] for r in o["rows"]))
         self.assertEqual(queue_overview.overview(self.other)["counts"]["total"], 1)
 
+    def test_a_waiting_job_says_which_work_it_is(self):
+        """کارِ منتظرِ سرور با نامِ خودش می‌آید («تولید کپشن: آبپاش»)، نه فقط «کارِ منتظرِ سرورِ پردازش»"""
+        from apps.jobs.models import Job
+        from apps.products.models import Product
+
+        product = Product.objects.create(store=self.store, name="آبپاش")
+        job = Job.objects.create(store=self.store, type=Job.Type.CAPTION_GENERATION, context={"product_id": product.pk})
+        foreign = Job.objects.create(store=self.other, type=Job.Type.CAPTION_GENERATION, context={"product_id": product.pk})
+        for ref in (job.pk, foreign.pk):
+            ComputeJob.objects.create(kind="wait.node", store=self.store, state=ComputeJob.State.QUEUED, job_ref=ref)
+        titles = [r["title"] for r in queue_overview.overview(self.store)["rows"] if r["kind"] == "compute"]
+        self.assertEqual(titles, ["کارِ منتظرِ سرورِ پردازش", "تولید کپشن: آبپاش", "کارِ منتظرِ سرورِ پردازش"])
+
     def test_api_is_member_only(self):
         """GET /stores/<id>/queue-overview/ همان شمارش را می‌دهد؛ غریبه ⇒ ۴۰۳/۴۰۴."""
         c = APIClient()

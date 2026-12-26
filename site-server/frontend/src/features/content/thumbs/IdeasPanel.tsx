@@ -45,7 +45,7 @@ export default function IdeasPanel({
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<IdeasResult | null>(null);
   const [variation, setVariation] = useState(0);
-  // «در صف تا روشن شدنِ سرورِ پردازش»: ایده‌های هوشمند که با روشن شدنِ گره خودکار جای فرمول‌های آماده می‌نشینند
+  // «در صفِ سرورِ پردازش»: ایده‌های هوشمند که با روشن شدنِ گره خودکار جای فرمول‌های آماده می‌نشینند
   const qa = useQueuedAi<IdeasResult>("thumb-ideas", storeId, (r) => setResult(r));
   const [board, setBoard] = useState<Archetype[] | null>(null);
   const [boardNote, setBoardNote] = useState("");

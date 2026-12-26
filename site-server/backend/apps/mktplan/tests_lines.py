@@ -190,6 +190,8 @@ class LineTextTests(TestCase):
         self.assertIn("۳ خانواده", self.f["lines_source"])
         self.assertEqual(drafts.check("این گروه ۳ خانواده دارد", self.f), [])
         self.assertNotEqual(drafts.check("همین حالا ۹۷ درصد تخفیف", self.f), [])
+        self.assertEqual(drafts.check("برنامهٔ پاییزِ ۱۴۰۵ را ببینید", self.f), [])          # سال ادعای عددی نیست
+        self.assertNotEqual(drafts.check("۱۴۰۵ مشتری به ما اعتماد کرده‌اند", self.f), [])
 
     def test_unpriced_imported_product_is_not_free(self):
         """محصولی که قیمتش «استعلام» است رایگان حساب نمی‌شود (واردشده از سایت: قیمتِ صفر یعنی منتشرنشده)."""

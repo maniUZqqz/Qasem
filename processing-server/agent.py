@@ -149,7 +149,7 @@ import uuid
 import zipfile
 from datetime import datetime, timezone
 
-VERSION = "2.52"  # 2.52: fix3d-fix — خروجیِ حرکت بی پارگیِ پوست و با رنگِ درستِ FBX؛ سنجشِ پارگی، تک‌تکِ استخوان‌ها و رنگ؛ پیش‌بررسیِ نقشهٔ ضخیم/عکاسی‌شده
+VERSION = "2.53"  # 2.53: مدلِ بینا و متن به اندازهٔ کارت، جابه‌جاییِ پوشهٔ ComfyUI، حذفِ پس‌زمینه روی کارت، رنگِ مدلِ سه‌بعدی، «آماده نیست» به‌جای انتظارِ بی‌پایان
 START_TIME = time.time()                                          # this process started now (the panel checks the agent really restarted)
 HERE = os.path.dirname(os.path.abspath(__file__))                 # the code (replaced by every update)
 if HERE not in sys.path:
@@ -255,6 +255,7 @@ def migrate_old_starts(cfg):
 
 
 COMFY_PLACEHOLDER = "${NM_COMFY_BAT}"
+START_RETRY_S = 600                                # a service that failed to start twice in a row is offered again after this
 _COMFY_FOUND = {}
 
 
@@ -285,6 +286,40 @@ def find_comfy_start():
     return _COMFY_FOUND["cmd"]
 
 
+def start_program(cmd):
+    """مسیرِ برنامه از یک فرمانِ شروع: «"D:\\Ai\\x\\run.bat" --a» ⇒ «D:\\Ai\\x\\run.bat»؛ خالی ⇒ «»."""
+    cmd = (cmd or "").strip()
+    if cmd.startswith('"'):
+        return cmd[1:].split('"', 1)[0]
+    return cmd.split(" ", 1)[0]
+
+
+def comfy_start_gone(cmd):
+    """آیا فرمانِ ذخیره‌شدهٔ ComfyUI به فایلی اشاره می‌کند که دیگر نیست؟ (۲٫۵۳: پوشه جابه‌جا شد و نود همان نشانیِ کهنه را می‌زد).
+
+    فقط مسیرِ کامل داوری می‌شود؛ فرمانِ بی‌مسیر («comfyui») و نشانیِ درایوی که الان وصل نیست (دیسکِ بیرونی) دست نمی‌خورد."""
+    prog = os.path.expandvars(start_program(cmd))
+    if not os.path.isabs(prog) or os.path.isfile(prog):
+        return False
+    drive = os.path.splitdrive(prog)[0]
+    return not drive or os.path.isdir(drive + os.sep)
+
+
+def comfy_env_follow(cmd):
+    """NM_COMFY_DIR / NM_COMFYUI_DIR ای که به پوشهٔ ناموجود اشاره می‌کنند را به جای تازهٔ ComfyUI می‌برد (فقط در همین اجرا، نه در فایل)."""
+    root = os.path.dirname(start_program(cmd))
+    inner = os.path.join(root, "ComfyUI")
+    if not root or not os.path.isdir(inner):
+        return []
+    moved = []
+    for key, val in (("NM_COMFY_DIR", inner), ("NM_COMFYUI_DIR", root)):
+        cur = os.environ.get(key, "").strip().strip('"')
+        if cur and not os.path.isdir(cur):
+            os.environ[key] = val
+            moved.append(key)
+    return moved
+
+
 def load_services_cfg():
     """تنظیمِ سرویس‌های محلیِ نود (ComfyUI، Ollama، …) را می‌خواند و در صورتِ نبودن می‌سازد (مسیرِ
     ComfyUI خودکار پیدا می‌شود).
@@ -309,13 +344,19 @@ def load_services_cfg():
     if moved:
         changed = True
         print("services.json: start command of %s updated to today's default" % ", ".join(moved), flush=True)
-    if (cfg["comfyui"].get("start") or "").strip() in ("", COMFY_PLACEHOLDER):
+    saved = (cfg["comfyui"].get("start") or "").strip()
+    gone = saved not in ("", COMFY_PLACEHOLDER) and comfy_start_gone(saved)
+    if gone:
+        print("ComfyUI is no longer at %s - looking for it again" % start_program(saved), flush=True)
+    if saved in ("", COMFY_PLACEHOLDER) or gone:
         found = find_comfy_start()
         if found:
             cfg["comfyui"]["start"] = found
             cfg["comfyui"]["note"] = "found automatically; change it here if ComfyUI lives elsewhere"
             changed = True
             print("ComfyUI found: %s (saved in services.json)" % found, flush=True)
+    for key in comfy_env_follow(cfg["comfyui"].get("start") or ""):
+        print("%s pointed to a folder that is gone; using ComfyUI's present folder" % key, flush=True)
     if changed:
         try:
             os.makedirs(DATA, exist_ok=True)
@@ -460,6 +501,30 @@ def fetch_pack(name, tick=None):
         pass
     log("%s: %d file(s) unpacked" % (name, added))
     return added
+
+
+#: speech-to-text on Windows: the voice editor published on a Linux server came with libvosk.so only (Vosk's package copies
+#: the files of the machine that builds, not of the machine that runs) -> every voice.asr job failed with HTTP 503
+VOSK_WIN_PACK = "kit-vosk-win-x64.zip"
+VOSK_WIN_FILES = ("libvosk.dll", "libstdc++-6.dll", "libgcc_s_seh-1.dll", "libwinpthread-1.dll")
+
+
+def ensure_vosk_native(tick=None):
+    """کتابخانه‌های ویندوزیِ Vosk را کنارِ ویرایشگرِ صدا می‌گذارد، اگر نباشند.
+
+    خروجی: True وقتی فایلی تازه آمد؛ روی سیستمِ غیرِ ویندوزی یا نصبِ کامل کاری نمی‌کند.
+    اثر جانبی: دانلودِ یک بستهٔ ۱۲ مگابایتی از سایت.
+    فراخوانی‌شده از: همین فایل: h_voice_asr.
+    """
+    if not sys.platform.startswith("win"):
+        return False
+    app = kit_dir("Voice", "app")
+    if not os.path.isfile(os.path.join(app, "Vosk.dll")):
+        return False
+    if all(os.path.isfile(os.path.join(app, f)) for f in VOSK_WIN_FILES):
+        return False
+    log("voice: the Windows files of speech-to-text are missing; fetching them")
+    return fetch_pack(VOSK_WIN_PACK, tick) > 0
 
 
 def run_logged(cmd, logf, tick=None, timeout=2400, label="", env=None):
@@ -1089,6 +1154,7 @@ class ServiceManager:
         self.cfg = load_services_cfg()
         self.procs = {}          # key -> Popen we started
         self.warned = set()
+        self.start_fails = {}    # key -> [how many starts failed in a row, when the last one did]
         self.deferred = {}       # editor key -> when we last said it waits for the download window
         self.applied = None
         self.lock = threading.Lock()
@@ -1119,7 +1185,17 @@ class ServiceManager:
             return False
         if "${NM_COMFY_BAT}" in cmd and not os.environ.get("NM_COMFY_BAT"):
             return False
-        return True
+        # 2.53: the panel said "ready" for an hour while ComfyUI's folder had moved away. A program that is not there, or that
+        # failed twice in a row just now, is not offered; ten minutes later it may be tried again.
+        if key == "comfyui" and comfy_start_gone(cmd):
+            return False
+        fails, last = self.start_fails.get(key) or (0, 0.0)
+        return not (fails >= 2 and time.time() - last < START_RETRY_S)
+
+    def _start_failed(self, key):
+        """یک شروعِ ناموفقِ سرویسِ key را می‌شمارد (startable دو بارِ پشتِ هم را «فعلاً نه» می‌خواند)؛ خروجی: False."""
+        self.start_fails[key] = [(self.start_fails.get(key) or [0])[0] + 1, time.time()]
+        return False
 
     def startable_map(self):
         """نگاشتِ «startable»
@@ -1274,7 +1350,7 @@ class ServiceManager:
                                                    start_new_session=True)
         except OSError as e:
             error("could not start %s: %s" % (key, e))
-            return False
+            return self._start_failed(key)
         if not wait:
             return True
         deadline = time.time() + int(self.cfg.get(key, {}).get("ready_timeout") or 60)
@@ -1282,12 +1358,13 @@ class ServiceManager:
         while time.time() < deadline:
             if self.running(key):
                 log("%s is up" % key)
+                self.start_fails.pop(key, None)
                 return True
             p = self.procs.get(key)
             if p and p.poll() is not None and self.cfg.get(key, {}).get("url"):
                 error("%s exited right after start (code %s). Last lines of logs\\%s:\n%s" % (
                     key, p.returncode, os.path.basename(logf), "\n".join(tail_lines(logf, 40)) or "(empty)"))
-                return False
+                return self._start_failed(key)
             if time.time() > next_note:
                 next_note = time.time() + 30
                 last = tail_lines(logf, 1)
@@ -1297,7 +1374,7 @@ class ServiceManager:
             time.sleep(2)
         warn("%s did not come up within %ss. Last lines of logs\\%s:\n%s" % (
             key, int(self.cfg.get(key, {}).get("ready_timeout") or 60), os.path.basename(logf), "\n".join(tail_lines(logf, 40)) or "(empty)"))
-        return False
+        return self._start_failed(key)
 
     def stop(self, key):
         """یک سرویسِ محلی (ComfyUI/Ollama/…) را متوقف و حافظهٔ GPU را آزاد می‌کند؛ موفق‌بودن را
@@ -4676,6 +4753,7 @@ def h_voice_asr(job):
     for k in ("phrases", "strict"):
         if p.get(k):
             q[k] = "|".join(p[k]) if isinstance(p[k], list) else str(p[k])
+    ensure_vosk_native(_job_tick(job, 0.05))
     path = "/api/asr" + ("?" + urllib.parse.urlencode(q) if q else "")
     _obj, name = _relay(job, "voice", "POST", path, {}, {"file": aud}, out_name="asr.json", timeout=600)
     return {"primary": name, "engine": "voice"}

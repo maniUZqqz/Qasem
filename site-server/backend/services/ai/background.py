@@ -21,10 +21,12 @@ import contextvars
 from django.conf import settings
 
 #: اولویتِ کارِ گره (کمتر = زودتر): درخواستِ تعاملی (چت، کپشن، «ایده بساز») ۵۰، پس‌زمینه ۸۰، رندرِ معمولی ۱۰۰
+JOB_PRIORITY_PERSON = 20             # مشتری همین حالا در گفتگو منتظرِ جواب است (``person_waiting``)
 JOB_PRIORITY_INTERACTIVE = 50
 JOB_PRIORITY_BACKGROUND = 80
 
 _BG = contextvars.ContextVar("nm_ai_background", default=False)
+_PERSON = contextvars.ContextVar("nm_ai_person_waiting", default=False)
 
 
 def is_background() -> bool:
@@ -42,8 +44,20 @@ def background():
         _BG.reset(token)
 
 
+@contextlib.contextmanager
+def person_waiting():
+    """مشتری پشتِ گفتگو منتظر است: کارِ متنِ داخلِ این بلوک با اولویتِ ۲۰، جلوتر از کپشن و رندر، به گره داده می‌شود."""
+    token = _PERSON.set(True)
+    try:
+        yield
+    finally:
+        _PERSON.reset(token)
+
+
 def job_priority() -> int:
-    """اولویتِ کارِ ``ollama.generate`` در صفِ گره: ۸۰ در پس‌زمینه، ۵۰ در حالتِ تعاملی."""
+    """اولویتِ کارِ ``ollama.generate`` در صفِ گره: ۲۰ برای مشتریِ منتظر، ۸۰ در پس‌زمینه، ۵۰ در حالتِ تعاملی."""
+    if _PERSON.get():
+        return JOB_PRIORITY_PERSON
     return JOB_PRIORITY_BACKGROUND if is_background() else JOB_PRIORITY_INTERACTIVE
 
 

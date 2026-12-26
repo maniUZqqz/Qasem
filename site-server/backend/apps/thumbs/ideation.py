@@ -139,11 +139,26 @@ def _risky(text: str, source: str) -> bool:
     return any(w in text and w not in source for w in RISKY)
 
 
+_TO_LATIN = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+
+
+def _bad_number(text: str, allowed: set, count: str = "") -> bool:
+    """آیا متن عددی دارد که در حقایق (موضوع/محصول/فروشگاه) نیست؟ (آمارِ ساختگی؛ از InstAI)
+    عددِ کوچکِ فهرست (تا ۱۰) وقتی همان فیلدِ number ِ ایده است مجاز است («۵ نکته»). ورودی: text، allowed (رقم‌های لاتین)، count؛ خروجی: bool.
+    """
+    for m in re.findall(r"[0-9۰-۹٠-٩]+", text or ""):
+        n = m.translate(_TO_LATIN)
+        if n not in allowed and not (n == count and int(n) <= 10):
+            return True
+    return False
+
+
 def clean_ai_ideas(parsed, *, fmt: str, source_text: str) -> list[dict]:
     """JSON ِ خام ⇒ ایده‌های وارسی‌شده (ایده‌ای که عنوانش بد است دور ریخته می‌شود؛ فیلدِ بدِ دیگر خالی می‌شود)."""
     if not isinstance(parsed, dict) or not isinstance(parsed.get("ideas"), list):
         return []
     pref = hooks.preferred_styles(fmt)
+    allowed = {m.translate(_TO_LATIN) for m in re.findall(r"[0-9۰-۹٠-٩]+", source_text)}
     out: list[dict] = []
     seen: set[str] = set()
     for i, raw in enumerate(parsed["ideas"][:MAX_IDEAS * 2]):
@@ -152,7 +167,9 @@ def clean_ai_ideas(parsed, *, fmt: str, source_text: str) -> list[dict]:
         title = _fa(raw.get("title"))
         title = _EMOJI.sub("", title).strip()
         words = typo.plain(title).split()
-        if not (2 <= len(words) <= 10) or len(typo.plain(title)) > 70 or _risky(title, source_text):
+        count_no = re.sub(r"\D", "", str(raw.get("number") or "").translate(_TO_LATIN))[:2]
+        # عددی که نه در موضوع است نه در اطلاعاتِ محصول (مثلاً «۵۰۰۰ مشتری») ادعای ساختگی برای کاسب است
+        if not (2 <= len(words) <= 10) or len(typo.plain(title)) > 70 or _risky(title, source_text) or _bad_number(title, allowed, count_no):
             continue
         key = typo.plain(title)
         if key in seen:
@@ -160,7 +177,7 @@ def clean_ai_ideas(parsed, *, fmt: str, source_text: str) -> list[dict]:
         seen.add(key)
         style = raw.get("style") if raw.get("style") in STYLES else pref[i % len(pref)]
 
-        def field(name, limit):
+        def field(name, limit, count_no=count_no):
             """یک فیلد از پاسخِ مدل را (بدونِ ایموجی، با ارقامِ فارسی و سقفِ طول) تمیز می‌کند.
             ورودی: name، limit.
             فراخوانی‌ها: _risky، phrases.clip، _fa.
@@ -168,7 +185,7 @@ def clean_ai_ideas(parsed, *, fmt: str, source_text: str) -> list[dict]:
             v = _EMOJI.sub("", _fa(raw.get(name))).strip()
             if len(v) > limit:                                   # سقفِ حرف: روی مرزِ واژه، نه وسطِ کلمه (و روی واژهٔ ناتمام هم نه)
                 v = phrases.clip(v, 999, limit)[0]
-            return "" if _risky(v, source_text) else v
+            return "" if _risky(v, source_text) or _bad_number(v, allowed, count_no) else v
 
         number = re.sub(r"\D", "", typo.clean(raw.get("number")).translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")))[:2]
         badge = field("badge", CONTENT_LIMITS["badge"])
@@ -214,7 +231,7 @@ def ideate(store, topic: str, *, product=None, fmt: str = "youtube", count: int 
     fmt_obj = F.get(fmt)
     count = max(2, min(MAX_IDEAS, int(count or 6)))
     facts = facts_of(store, product)
-    source_text = " ".join([topic, other, json.dumps(facts, ensure_ascii=False)])
+    source_text = " ".join([topic, other, str(number or ""), json.dumps(facts, ensure_ascii=False)])   # عددِ خودِ کاربر هم مجاز است
     prod_info = None
     if product is not None:
         prod_info = {"name": product.name, "short": product.short_description or "", "price_text": price_text(product) if use_price else ""}

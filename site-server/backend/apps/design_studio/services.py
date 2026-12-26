@@ -394,7 +394,7 @@ def scene_public(doc: DesignDoc, *, mode: str | None = None) -> dict:
 
 #: نسخهٔ موتورِ رندر در نامِ فایلِ کشِ پیش‌نمایش (۱۲/۱۳: جداسازیِ رقمِ فارسی و جهتِ خانه‌های جدول). هر بار که خروجیِ رندر برای همان سند عوض می‌شود
 #: این را بالا ببرید تا کشِ قدیمی (که با ``rev``ِ سند کلید خورده و با استقرارِ کد عوض نمی‌شود) کنار برود؛ پاک‌کردنِ کشِ کهنه با ``_prune_cache``.
-RENDER_REV = "b4"
+RENDER_REV = "b5"
 
 
 def preview_bytes(doc: DesignDoc, page_id: str, width: int = 900, mode: str | None = None) -> bytes:

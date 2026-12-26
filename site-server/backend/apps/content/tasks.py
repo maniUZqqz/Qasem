@@ -325,7 +325,7 @@ def generate_video_script_task(self, job_id, product_id, total_duration=30, obje
             ),
             system=script_prompts.VIDEO_SCRIPT_SYSTEM,
             validate=lambda parsed: script_prompts.validate_video_script(
-                parsed, segment_duration, product=product,
+                parsed, segment_duration, product=product, language=language,
             ),
             validation_message="سناریوی ویدیو ناقص بود",
         )
@@ -499,7 +499,8 @@ def generate_image_task(self, job_id, product_id, kind, style="", instructions="
                 badge = format_price_fa(product.price, product.currency)
 
                 overlaid = Path(image_path).with_name(Path(image_path).stem + "_text.png")
-                add_poster_text(image_path, overlaid, headline, subline, badge)
+                colors = product.store.colors if isinstance(product.store.colors, dict) else {}
+                add_poster_text(image_path, overlaid, headline, subline, badge, accent=colors.get("primary") or "")
                 image_path = overlaid
                 overlay_meta = {
                     "text_overlay": {"headline": headline, "subline": subline, "badge": badge}

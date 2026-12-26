@@ -12,6 +12,7 @@ import datetime as dt
 from decimal import Decimal
 
 from apps.common.fatext import fa_digits
+from services.audio.fa_pron.numwords import cardinal
 
 from . import inputs, params, services
 from .calc import jsonable, money
@@ -33,7 +34,7 @@ L = {
     "volume": ("Volume (CBM)", "حجم (مترمکعب)"), "marks": ("Shipping marks", "علامت‌گذاری"), "freight": ("Freight", "کرایهٔ حمل"), "insurance": ("Insurance", "بیمه"),
     "discount": ("Discount", "تخفیف"), "currency": ("Currency", "ارز"), "tel": ("Tel", "تلفن"), "email": ("Email", "ایمیل"), "taxid": ("Economic code", "کدِ اقتصادی"),
     "page": ("Page", "صفحه"), "of": ("of", "از"), "rfq_note": ("Please quote your best price, lead time and payment terms for the items below.", "لطفاً بهترین قیمت، زمانِ تحویل و شرایطِ پرداخت را برای اقلامِ زیر اعلام کنید."),
-    "totals_w": ("Totals", "جمع‌ها"),
+    "totals_w": ("Totals", "جمع‌ها"), "words": ("Amount in words", "مبلغ به حروف"),
 }
 #: روشِ پرداخت ⇐ (English، فارسی) برای «شرایطِ پرداخت» در سند؛ سندِ en فقط انگلیسی و سندِ fa فقط فارسی می‌گیرد
 PAYMENT_NAMES = {
@@ -46,6 +47,9 @@ PAYMENT_NAMES = {
 }
 MODE_NAMES = {"sea": ("Sea freight", "دریایی"), "air": ("Air freight", "هوایی"), "road": ("Road (truck)", "جاده‌ای"), "rail": ("Rail", "ریلی"),
               "multimodal": ("Multimodal", "ترکیبی"), "courier": ("Courier", "پیک"), "": ("", "")}
+#: یکای رایج که کاربر فارسی نوشته، در سندِ انگلیسی و دوزبانه؛ یکای دیگر همان‌طور چاپ می‌شود
+UNITS_EN = {"عدد": "pcs", "دستگاه": "unit", "کیلوگرم": "kg", "کیلو": "kg", "گرم": "g", "تن": "ton", "متر": "m", "مترمربع": "m²", "مترمکعب": "m³", "لیتر": "L",
+            "رول": "roll", "حلقه": "roll", "شاخه": "piece", "جفت": "pair", "بسته": "pack", "کارتن": "carton", "کیسه": "bag", "ست": "set"}
 GREY, DARK, LIGHT = "0.90 0.92 0.95", "0.12 0.20 0.33", "0.97 0.97 0.98"
 
 
@@ -58,10 +62,54 @@ def _party(obj) -> dict:
 
 
 def _us(settings_obj, store) -> dict:
-    """مشخصاتِ شرکتِ ما از تنظیماتِ تجارتِ فروشگاه."""
-    return {"name_en": settings_obj.legal_name_en or store.name, "name_fa": settings_obj.legal_name_fa or store.name, "address_en": settings_obj.address_en,
-            "address_fa": settings_obj.address_fa, "phone": settings_obj.phone, "email": settings_obj.email, "website": settings_obj.website,
-            "tax_id": settings_obj.economic_code, "country_en": "Iran", "country_fa": "ایران"}
+    """مشخصاتِ شرکتِ ما از تنظیماتِ تجارتِ فروشگاه؛ هر چه آنجا خالی است از خودِ فروشگاه (نامِ فارسی، تلفن، ایمیل، نشانی، لوگو) برداشته می‌شود تا
+    سند بی راهِ تماس به دستِ مشتری نرسد."""
+    c = store.contact if isinstance(store.contact, dict) else {}
+    return {"name_en": settings_obj.legal_name_en or store.name, "name_fa": settings_obj.legal_name_fa or store.brand_name_fa or store.name,
+            "address_en": settings_obj.address_en, "address_fa": settings_obj.address_fa or str(c.get("address") or ""),
+            "phone": settings_obj.phone or str(c.get("phone") or ""), "email": settings_obj.email or str(c.get("email") or ""), "website": settings_obj.website,
+            "tax_id": settings_obj.economic_code, "country_en": "Iran", "country_fa": "ایران", "logo": store.logo.name if store.logo else ""}
+
+
+def phone_text(v: str, lang: str) -> str:
+    """تلفن برای سند: فارسی «۰۹۱۲ ۰۰۰ ۰۰۰۰»، انگلیسی و دوزبانه «+98 912 000 0000» (خریدارِ خارجی باید بتواند بگیرد). شمارهٔ ناشناخته دست نمی‌خورد."""
+    raw = str(v or "").strip()
+    d = "".join(str(int(ch)) for ch in raw if ch.isdigit())
+    if d.startswith("0098"):
+        d = "0" + d[4:]
+    elif d.startswith("98") and len(d) == 12:
+        d = "0" + d[2:]
+    if len(d) != 11 or not d.startswith("0") or any(ch.isalpha() for ch in raw):
+        return raw
+    a, b, c = (d[1:4], d[4:7], d[7:]) if d[1] == "9" else (d[1:3], d[3:7], d[7:])
+    return fa_digits(f"0{a} {b} {c}") if lang == "fa" else f"+98 {a} {b} {c}"
+
+
+def _logo(name: str):
+    """لوگوی ذخیره‌شده در عکسِ لحظه‌ای را باز می‌کند (بی حاشیهٔ شفاف)؛ نبودن یا خرابیِ فایل ⇒ None و سند بی‌لوگو ساخته می‌شود."""
+    from django.core.files.storage import default_storage
+    from PIL import Image
+
+    if not name:
+        return None
+    try:
+        with default_storage.open(name) as f:
+            im = Image.open(f).convert("RGBA")
+        return im.crop(im.getchannel("A").getbbox() or (0, 0, *im.size))
+    except Exception:  # noqa: BLE001 - لوگو زینت است؛ سند باید ساخته شود
+        return None
+
+
+def amount_words(total, code: str, name_fa: str) -> str:
+    """مبلغ به حروف برای سندِ فارسی: «ده میلیون ریال (یک میلیون تومان)»، «سیصد و شصت دلارِ آمریکا». مبلغِ اعشاری ⇒ متنِ خالی (رقمش در جدول هست)."""
+    d = Decimal(str(total or 0))
+    if d <= 0 or d != d.to_integral_value() or d >= Decimal(10) ** 18:
+        return ""
+    n = int(d)
+    say = lambda v: cardinal(v).replace("نُه", "نه")  # noqa: E731
+    if code == "IRR":
+        return f"{say(n)} ریال" + (f" ({say(n // 10)} تومان)" if n % 10 == 0 else "")
+    return f"{say(n)} {name_fa or code}"
 
 
 def make_snapshot(deal, kind: str, lang: str = "bi", extras: dict | None = None, issued_on: dt.date | None = None) -> dict:
@@ -104,13 +152,16 @@ def make_snapshot(deal, kind: str, lang: str = "bi", extras: dict | None = None,
         charges.append({"label_en": c["label_en"], "label_fa": c["label_fa"], "amount": c["amount"]})
     discount = extras.get("discount") or Decimal("0")
     goods = sum((x["amount"] for x in out_lines), Decimal("0"))
+    if kind in ("proforma", "commercial_invoice", "quote") and goods <= 0:
+        raise services.TradeError("قیمتِ هیچ کالایی وارد نشده و جمعِ سند صفر می‌شود؛ اول قیمتِ واحد را در سطرهای پرونده بنویسید.", "no_price")
     total = goods + sum((c["amount"] for c in charges), Decimal("0")) - discount
     if total < 0:
         raise services.TradeError("تخفیف از جمعِ کالا و هزینه‌ها بیشتر است؛ جمعِ سند منفی می‌شود.", "bad_discount")
     snap = {
         "kind": kind, "lang": lang, "rfq": bool(kind == "quote" and deal.direction == "import"), "deal_number": deal.number, "direction": deal.direction,
         "issued_on": issued, "valid_until": valid, "seller": seller, "buyer": buyer, "lines": out_lines, "charges": charges, "discount": discount,
-        "goods_total": goods, "total": total, "currency": deal.currency.code if deal.currency_id else "", "incoterm": deal.incoterm.code if deal.incoterm_id else "",
+        "goods_total": goods, "total": total, "currency": deal.currency.code if deal.currency_id else "",
+        "currency_fa": deal.currency.name_fa if deal.currency_id else "", "decimals": deal.currency.decimals if deal.currency_id else 2, "incoterm": deal.incoterm.code if deal.incoterm_id else "",
         "named_place": deal.named_place, "payment_terms": deal.payment_terms_en or "", "payment_method": deal.get_payment_method_display(), "payment_key": deal.payment_method,
         "delivery_terms": deal.delivery_terms_en,
         "origin_country": deal.origin_country.name_en if deal.origin_country_id else "", "port_loading": deal.port_loading, "port_discharge": deal.port_discharge,
@@ -169,6 +220,18 @@ class _Doc:
         """عددِ قالب‌بندی‌شده (ارقامِ فارسی در سندِ فارسی)."""
         return _num(v, self.lang, places, min_places)
 
+    @property
+    def dec(self) -> int:
+        """شمارِ رقمِ اعشارِ ارزِ سند (ریال صفر، دلار دو)؛ عکسِ لحظه‌ایِ قدیمی ⇒ ۲."""
+        return int(self.s.get("decimals", 2))
+
+    def cur(self, long: bool = False) -> str:
+        """نامِ ارز به زبانِ سند: فارسی «ریال»، «دلارِ آمریکا»؛ وگرنه کدِ سه‌حرفی. long: در جعبهٔ مشخصات کد هم کنارش می‌آید."""
+        code, fa = self.s.get("currency") or "", self.s.get("currency_fa") or ""
+        if not self.rtl or not fa:
+            return code
+        return "ریال" if code == "IRR" else f"{fa} ({code})" if long else fa
+
     def x_edge(self) -> tuple[float, str]:
         """(مختصاتِ ابتدای خط، align) برای متنِ هم‌جهت با سند: راست‌به‌چپ ⇐ لبهٔ راست."""
         return (self.page.w - self.M, "r") if self.rtl else (self.M, "l")
@@ -194,9 +257,19 @@ class _Doc:
         p.rect(0, 0, p.w, 70, fill=DARK, stroke=None)
         x, al = self.x_edge()
         name = sel.get("name_fa") if self.rtl else sel.get("name_en")
-        p.text(x, 30, name or "", 15, bold=True, align=al, color="1 1 1")
-        sub = [t for t in (sel.get("address_fa") if self.rtl else sel.get("address_en"), sel.get("phone"), sel.get("email")) if t]
-        p.text(x, 48, " | ".join(sub)[:120], 8, align=al, color="0.85 0.88 0.93")
+        logo = _logo(sel.get("logo") or "")
+        room = self.W
+        if logo is not None:                               # لوگو روی پلاکِ سفید، آن سوی نوار
+            lw = min(120.0, max(46.0, 38.0 * logo.width / logo.height + 12))
+            lx = self.M if self.rtl else p.w - self.M - lw
+            p.rect(lx, 11, lw, 48, fill="1 1 1", stroke=None)
+            p.image(lx + 6, 15, lw - 12, 40, logo)
+            room -= lw + 14
+        sub = [str(t) for t in (phone_text(sel.get("phone"), self.lang), sel.get("email"), sel.get("website"), sel.get("address_fa") if self.rtl else sel.get("address_en")) if t]
+        p.text(x, 30 if sub else 41, name or "", 15, bold=True, align=al, color="1 1 1")
+        while sub and p.pdf.regular.width("  |  ".join(sub), 8) > room:      # جا نشد ⇒ نشانیِ بلند در جعبهٔ فروشنده هست
+            sub.pop()
+        p.text(x, 48, "  |  ".join(sub), 8, align=al, color="0.85 0.88 0.93")
         title = L["rfq"] if s.get("rfq") else L[s["kind"]]
         self.y = 92
         ex, eal = (p.w - self.M, "r") if self.rtl else (self.M, "l")
@@ -214,7 +287,7 @@ class _Doc:
         if s.get("valid_until"):
             rows.append(("valid", _date(s["valid_until"], self.lang)))
         if s.get("currency") and s["kind"] != "packing_list":
-            rows.append(("currency", s["currency"]))
+            rows.append(("currency", self.cur(long=True)))
         if s.get("incoterm"):
             rows.append(("incoterm", f"{s['incoterm']} {s['named_place']}".strip()))
         self._kv_box(rows)
@@ -251,9 +324,10 @@ class _Doc:
             addr = addr or party.get("address") or ""
             city = party.get("city", "")
             country = party.get("country_fa") if self.rtl else party.get("country_en")
-            for t in (addr, ", ".join(x for x in (city, country) if x), party.get("contact"), party.get("phone"), party.get("email")):
+            tax = f"{self.lab('taxid')[0]}: {party['tax_id']}" if party.get("tax_id") else ""
+            for t in (addr, ("، " if self.rtl else ", ").join(x for x in (city, country) if x), party.get("contact"), phone_text(party.get("phone"), self.lang), party.get("email"), tax):
                 if t:
-                    lines.append(str(t))
+                    lines += [w for w in self.page.wrap(str(t), 9, bw - 12) if w][:3]
             info.append((key, lines))
         hmax = max(len(x[1]) for x in info) * 12 + 26
         self.need(hmax)
@@ -265,7 +339,7 @@ class _Doc:
             tx, al = (x + bw - 6, "r") if self.rtl else (x + 6, "l")
             p.text2(tx, self.y + 11.5, a, b, 8, bold=True, align=al)
             for j, t in enumerate(lines):
-                p.text(tx, self.y + 29 + j * 12, t[:70], 9 if j else 10, bold=(j == 0), align=al)
+                p.text(tx, self.y + 29 + j * 12, t if j else t[:70], 9 if j else 10, bold=(j == 0), align=al)
         self.y += hmax + 10
 
     def table(self, cols: list[tuple[str, float, str]], rows: list[list[str]], total_row: list[str] | None = None) -> None:
@@ -281,6 +355,13 @@ class _Doc:
             xs[i] = cursor
             cursor += widths[i]
 
+        def edge(i: int, al: str) -> tuple[float, str]:
+            """(x، align) ِ متنِ ستونِ i: عدد به لبهٔ پایانی، «c» وسط، متن به لبهٔ آغاز."""
+            if al == "c":
+                return xs[i] + widths[i] / 2, "c"
+            right = (al == "n") != self.rtl
+            return (xs[i] + widths[i] - 4, "r") if right else (xs[i] + 4, "l")
+
         def head() -> None:
             """سرستون‌ها."""
             hh = 28.0 if self.lang == "bi" else 20.0
@@ -289,10 +370,10 @@ class _Doc:
             pg.rect(self.M, self.y, self.W, hh, fill=DARK, stroke=None)
             for i, (key, _, al) in enumerate(cols):
                 a, b = self.lab(key)
-                cx = xs[i] + (widths[i] / 2)
-                pg.text(cx, self.y + (11 if b else 13.5), a, 7.5, bold=True, align="c", color="1 1 1")
+                cx, ca = edge(i, al)                       # هم‌راستا با عددهای زیرش
+                pg.text(cx, self.y + (11 if b else 13.5), a, 7.5, bold=True, align=ca, color="1 1 1")
                 if b:
-                    pg.text(cx, self.y + 22, b, 7, align="c", color="0.85 0.88 0.93")
+                    pg.text(cx, self.y + 22, b, 7, align=ca, color="0.85 0.88 0.93")
             self.y += hh
 
         head()
@@ -311,14 +392,8 @@ class _Doc:
             elif ri % 2:
                 pg.rect(self.M, self.y, self.W, rh, fill=LIGHT, stroke=None)
             for i, w in enumerate(wrapped):
-                al = cols[i][2]
+                tx, a = edge(i, cols[i][2])
                 for j, t in enumerate(w):
-                    if al == "n":
-                        tx, a = (xs[i] + 4, "l") if self.rtl else (xs[i] + widths[i] - 4, "r")
-                    elif al == "c":
-                        tx, a = xs[i] + widths[i] / 2, "c"
-                    else:
-                        tx, a = (xs[i] + widths[i] - 4, "r") if self.rtl else (xs[i] + 4, "l")
                     pg.text(tx, self.y + 12 + j * 11, t, 8.5, bold=is_total, align=a)
             pg.line(self.M, self.y + rh, self.M + self.W, self.y + rh, 0.3, "0.75 0.77 0.8")
             self.y += rh
@@ -327,13 +402,12 @@ class _Doc:
     def totals(self) -> None:
         """جعبهٔ جمع‌ها (کالا، هزینه‌های افزوده، تخفیف، جمعِ کل)."""
         s = self.s
-        cur = s["currency"]
-        rows = [(self.lab("subtotal"), self.num(s["goods_total"]))]
+        rows = [(self.lab("subtotal"), self.num(s["goods_total"], self.dec))]
         for c in s["charges"]:
-            rows.append((((c["label_fa"] or c["label_en"]) if self.rtl else (c["label_en"] or c["label_fa"]), ""), self.num(c["amount"])))
+            rows.append((((c["label_fa"] or c["label_en"]) if self.rtl else (c["label_en"] or c["label_fa"]), ""), self.num(c["amount"], self.dec)))
         if Decimal(str(s["discount"])) != 0:
-            rows.append((self.lab("discount"), "-" + self.num(s["discount"])))
-        rows.append((self.lab("total"), f"{self.num(s['total'])} {cur}"))
+            rows.append((self.lab("discount"), "-" + self.num(s["discount"], self.dec)))
+        rows.append((self.lab("total"), f"{self.num(s['total'], self.dec)} {self.cur()}"))
         bw = 230.0
         h = len(rows) * 16 + 6
         self.need(h + 10)
@@ -346,6 +420,8 @@ class _Doc:
             p.text2((x + bw - 8) if self.rtl else (x + 8), yy, a, b, 9, bold=last, align="r" if self.rtl else "l")
             p.text((x + 8) if self.rtl else (x + bw - 8), yy, v, 9.5 if last else 9, bold=last, align="l" if self.rtl else "r")
         self.y += h + 12
+        if self.rtl:
+            self.kv_text("words", amount_words(s["total"], s.get("currency") or "", s.get("currency_fa") or ""))
 
     def kv_text(self, key: str, text: str) -> None:
         """یک پاراگرافِ «برچسب: متن» (شرایط، بانک، یادداشت)؛ متنِ خالی نادیده گرفته می‌شود."""
@@ -406,6 +482,12 @@ def render_pdf(snap: dict) -> tuple[bytes, list[str]]:
     if snap.get("rfq"):
         d.kv_text("notes", L["rfq_note"][1] if d.rtl else L["rfq_note"][0] + ("" if d.lang == "en" else "  " + L["rfq_note"][1]))
     lines = snap["lines"]
+    whole = lambda v: d.num(v, 0) if v else ""  # noqa: E731 - شمارِ صحیح با رقمِ زبانِ سند
+    some = lambda v, places: d.num(v, places) if Decimal(str(v or 0)) else ""  # noqa: E731 - وزن و حجمِ واردنشده خالی می‌ماند؛ «۰٫۰۰ کیلوگرم» دروغ است
+    keep = lambda cols, rows, drop: ([c for c in cols if c[0] not in drop], [[v for v, c in zip(r, cols) if c[0] not in drop] for r in rows])  # noqa: E731
+    unit = lambda v: v if d.rtl else UNITS_EN.get(str(v or "").replace("\u200c", "").strip(), v)  # noqa: E731
+    lines = [{**l, "unit": unit(l["unit"])} for l in lines]
+    blank = {k for k, f in (("hs", "hs"), ("ptype", "ptype"), ("unit", "unit")) if not any(str(l.get(f) or "").strip() for l in lines)}      # ستونی که هیچ سطری ندارد چاپ نمی‌شود
 
     def desc(l):
         """شرحِ کالا: فارسی در سندِ فارسی؛ انگلیسی (و فارسی در سندِ دوزبانه)."""
@@ -417,20 +499,22 @@ def render_pdf(snap: dict) -> tuple[bytes, list[str]]:
 
     if kind == "packing_list":
         cols = [("no", 4, "c"), ("desc", 24, "t"), ("qty", 8, "n"), ("unit", 6, "c"), ("packages", 8, "n"), ("ptype", 10, "c"), ("net", 10, "n"), ("gross", 10, "n"), ("volume", 9, "n")]
-        rows = [[str(l["no"]), desc(l), d.num(l["qty"], 3, 0), l["unit"], str(l["packages"] or ""), l["ptype"], d.num(l["net"], 2), d.num(l["gross"], 2), d.num(l["volume"], 3)] for l in lines]
-        tot = ["", "Total / جمع" if d.lang == "bi" else ("جمع" if d.rtl else "Total"), "", "", str(sum(int(l["packages"] or 0) for l in lines) or ""), "",
-               d.num(sum(Decimal(str(l["net"])) for l in lines), 2), d.num(sum(Decimal(str(l["gross"])) for l in lines), 2), d.num(sum(Decimal(str(l["volume"])) for l in lines), 3)]
+        rows = [[whole(l["no"]), desc(l), d.num(l["qty"], 3, 0), l["unit"], whole(l["packages"]), l["ptype"], some(l["net"], 2), some(l["gross"], 2), some(l["volume"], 3)] for l in lines]
+        tot = ["", "Total / جمع" if d.lang == "bi" else ("جمع" if d.rtl else "Total"), "", "", whole(sum(int(l["packages"] or 0) for l in lines)), "",
+               some(sum(Decimal(str(l["net"] or 0)) for l in lines), 2), some(sum(Decimal(str(l["gross"] or 0)) for l in lines), 2),
+               some(sum(Decimal(str(l["volume"] or 0)) for l in lines), 3)]
+        cols, (*rows, tot) = keep(cols, [*rows, tot], blank)
         d.table(cols, rows, tot)
         d.kv_text("marks", snap.get("marks"))
     else:
         if snap.get("rfq"):
             cols = [("no", 4, "c"), ("desc", 40, "t"), ("hs", 12, "c"), ("qty", 10, "n"), ("unit", 8, "c")]
-            rows = [[str(l["no"]), desc(l), l["hs"], d.num(l["qty"], 3, 0), l["unit"]] for l in lines]
-            d.table(cols, rows)
+            rows = [[whole(l["no"]), desc(l), l["hs"], d.num(l["qty"], 3, 0), l["unit"]] for l in lines]
+            d.table(*keep(cols, rows, blank))
         else:
             cols = [("no", 4, "c"), ("desc", 30, "t"), ("hs", 10, "c"), ("qty", 9, "n"), ("unit", 6, "c"), ("price", 12, "n"), ("amount", 14, "n")]
-            rows = [[str(l["no"]), desc(l), l["hs"], d.num(l["qty"], 3, 0), l["unit"], d.num(l["unit_price"], 4, 2), d.num(l["amount"])] for l in lines]
-            d.table(cols, rows)
+            rows = [[whole(l["no"]), desc(l), l["hs"], d.num(l["qty"], 3, 0), l["unit"], d.num(l["unit_price"], 4, d.dec), d.num(l["amount"], d.dec)] for l in lines]
+            d.table(*keep(cols, rows, blank))
             d.totals()
     mode = MODE_NAMES.get(snap.get("mode") or "", ("", ""))
     shipping = [("loading", snap.get("port_loading")), ("discharge", snap.get("port_discharge")), ("origin", snap.get("origin_country")),

@@ -143,3 +143,11 @@ cd processing && python -m unittest discover -s tests   (آزمون‌ها از 
 - `agent.audio_jobs_ready` ⇐ `caps.audio_jobs_ready`: موتورِ صوتیِ در حالِ دانلود یا با وزنِ ناقص (`node_ready.weights_complete`) از پیش
   «آماده نیست» اعلام می‌شود تا سایت کار را اصلاً به این گره ندهد.
 - آزمون: `tests/test_node_prod_fix.py`.
+
+## عاملِ ۲٫۵۳ — کارِ واقعی با دو فروشگاه (۱۴۰۵/۱۰/۰۵)
+
+- `load_services_cfg` + `comfy_start_gone` + `comfy_env_follow`: مسیرِ ذخیره‌شدهٔ ComfyUI اگر دیگر وجود ندارد (پوشه جابه‌جا شده)، دوباره جست‌وجو می‌شود و
+  `NM_COMFY_DIR`/`NM_COMFYUI_DIR` ِ همان اجرا هم درست می‌شود؛ تنظیمِ دستیِ مالک که هنوز معتبر است دست نمی‌خورد.
+- `ollama_jobs.choose_model`: مدلی که در حافظهٔ این رایانه جا نمی‌شود کنار می‌رود و جایگزینِ نصب‌شده برداشته می‌شود (پیش‌تر یک مدلِ ۳۰B صف را بیش از ۱۸ دقیقه نگه می‌داشت).
+- Vosk: بستهٔ ویندوز بی DLLهایش «نصب‌شده» شمرده نمی‌شود و فایل‌های جامانده گرفته می‌شود.
+- آزمون: `python -m unittest tests.test_node_prod tests.test_agent_downloads`.

@@ -375,6 +375,21 @@ class AutopilotTests(_Base):
         n.save()
         self.assertFalse(autopilot.update_wanted(n)[0])
 
+    def test_the_first_heartbeat_of_a_new_version_answers_without_building_the_test_jobs(self):
+        """آزمون: جوابِ heartbeat منتظرِ ساختنِ کارهای آزمون نمی‌ماند؛ tick ِ دقیقه‌ای آن‌ها را می‌سازد."""
+        self.node.capabilities["agent"] = "2.12"
+        self.node.save()
+        with mock.patch.object(runner, "advance") as adv:
+            autopilot.on_heartbeat(self.node, step=False)
+        adv.assert_not_called()
+        run = runner.active_run(self.node)
+        self.assertEqual(run.trigger, "version")
+        self.assertTrue(run.results.exists())
+        self.assertFalse(run.results.exclude(job_uid=None).exists())
+        with mock.patch.object(runner, "advance", return_value={"done": False}) as adv:
+            runner.advance_all()
+        self.assertEqual(adv.call_args[0][0], run)
+
     def test_new_agent_version_starts_one_acceptance_run(self):
         """آزمون: نسخهٔ تازهٔ عامل یک اجرای پذیرش شروع می‌کند."""
         self.node.capabilities["agent"] = "2.12"
@@ -1233,8 +1248,10 @@ class ApiTests(_Base):
         self.assertIn("percent", r["progress"])
 
     def test_start_run_rerun_and_detail(self):
-        """آزمون: شروع، اجرای دوباره و جزئیات."""
-        r = self.c.post("/api/v1/compute/selftests/run/", {"node": self.node.pk}, format="json")
+        """آزمون: شروع، اجرای دوباره و جزئیات؛ جوابِ دکمه منتظرِ اجرای آزمون‌های سمتِ سایت نمی‌ماند."""
+        with mock.patch.object(runner, "advance") as adv:
+            r = self.c.post("/api/v1/compute/selftests/run/", {"node": self.node.pk}, format="json")
+        adv.assert_not_called()
         self.assertEqual(r.status_code, 202, r.content)
         body = r.json()
         self.assertFalse(body["already_running"])

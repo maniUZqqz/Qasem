@@ -230,18 +230,24 @@ def hero(k: Kit, props: dict, block_id: str, key: str) -> dict:
     col = "#ffffff" if light else "var:text"
     kids = []
     if props.get("kicker") or props.get("eyebrow"):
-        kids.append(k.pill(_g(props, "kicker") or _g(props, "eyebrow"), light))
+        pill = k.pill(_g(props, "kicker") or _g(props, "eyebrow"), light)
+        kids.append(pill if center else k.frame([pill], dir="h", w="fill"))      # در ستونِ راست‌چین برچسب به اندازهٔ نوشته‌اش می‌ماند، نه تمام‌پهنا
     kids.append(k.head(_g(props, "title", "تیتر"), d["h1"], col, align="center" if center else "auto", w="fill", lh=1.25))
     if props.get("subtitle"):
         kids.append(k.text(_g(props, "subtitle"), d["lead"] if not k.phone else d["body"], 400, "#ffffff" if light else "var:muted", align="center" if center else "auto", w="fill", max_w=720))
+    for b in (props.get("bullets") if isinstance(props.get("bullets"), list) else []):      # مزیت‌ها پیش از دکمه‌ها، مثلِ سایتِ واقعی؛ رشته یا {icon، text}
+        b = str((b.get("text") if isinstance(b, dict) else b) or "").strip()
+        if b:
+            kids.append(k.frame([{"t": "rect", "w": 9, "h": 9, "fill": "var:primary" if not light else "#ffffff", "radius": 5}, k.text(b, d["body"], 500, col, w="hug")], dir="h", gap=10, w="fill", align="center"))
     btns = [k.button(_g(props, "btn1") or _g(props, "btn"), "filled" if not light else "dark", link=k.links.get(block_id)), k.button(_g(props, "btn2"), "outline" if not light else "soft")]
     btns = [b for b in btns if b]
     if btns:
+        if k.phone:
+            for b in btns:
+                b["w"] = "fill"                                      # دکمهٔ گوشی تمام‌پهنا و زیرِ انگشت
         kids.append(k.frame(btns, dir="h" if not k.phone else "v", gap=14, w="hug" if not k.phone else "fill", align="center", justify="center" if center else "start"))
     if props.get("note"):
         kids.append(k.text(_g(props, "note"), d["small"], 400, "#ffffff" if light else "var:muted", align="center" if center else "auto", w="fill"))
-    for b in _lines("\n".join(map(str, props.get("bullets") or []))) if isinstance(props.get("bullets"), list) else []:
-        kids.append(k.text("✓ " + b, d["body"], 500, col, w="fill"))
     copy = k.frame(kids, gap=20 if not k.phone else 14, w="fill" if (center or k.phone) else None, grow=None if (center or k.phone) else 1, align="center" if center else "stretch")
     stats = props.get("stats") or props.get("badges")
     extra = []
@@ -256,7 +262,12 @@ def hero(k: Kit, props: dict, block_id: str, key: str) -> dict:
         if cells:
             extra.append(k.frame(cells, dir="h" if not k.phone else "v", gap=24, w="fill", justify="center"))
     if split:
-        img = k.image(0.78, _g(props, "image"), w="fill" if k.phone else 520, alt=_g(props, "image_alt") or "تصویرِ اصلی")
+        try:
+            ratio = min(1.2, max(0.5, float(props.get("image_ratio") or 0.78)))      # صفحهٔ آماده نسبتِ خودِ عکس را می‌دهد تا کالا یا نوشتهٔ عکس بریده نشود
+        except (TypeError, ValueError):
+            ratio = 0.78
+        ref = _g(props, "image")
+        img = k.image(ratio, ref, w="fill" if k.phone else 520, alt=_g(props, "image_alt") or "تصویرِ اصلی", **({"fit": "contain"} if ref.startswith("product:") else {}))
         body = copy if k.phone else k.frame([copy, img], dir="h", gap=48, w="fill", align="center")
         content = [body] if not k.phone else [copy, img]
     else:
@@ -290,7 +301,7 @@ def features(k: Kit, props: dict, block_id: str, key: str) -> dict:
     bento = "bento" in key
     cards = []
     for i, it in enumerate(items[:9]):
-        kids = [k.icon(48), k.head(_g(it, "title"), d["h3"] * 0.8, align="auto", w="fill", lh=1.3)]
+        kids = [k.frame([k.icon(48)], dir="h", w="fill"), k.head(_g(it, "title"), d["h3"] * 0.8, align="auto", w="fill", lh=1.3)]
         if it.get("text"):
             kids.append(k.text(_g(it, "text"), d["body"], 400, "var:muted", w="fill", lh=1.65))
         if it.get("link_text"):
@@ -304,7 +315,7 @@ def features(k: Kit, props: dict, block_id: str, key: str) -> dict:
                 for it in items[:8]]
         body = k.frame(rows, gap=22, w="fill")
     else:
-        body = k.grid(cards, cols=d["cols"] if not bento else (1 if k.phone else 3))
+        body = k.grid(cards, cols=(4 if len(cards) in (4, 8) and d["cols"] == 3 else d["cols"]) if not bento else (1 if k.phone else 3))      # چهار کارت در یک ردیف، نه سه به‌علاوهٔ یک
     return k.section([x for x in (head, body) if x], id=block_id, name="ویژگی‌ها")
 
 
@@ -320,7 +331,7 @@ def steps(k: Kit, props: dict, block_id: str, key: str) -> dict:
     cells = []
     for i, it in enumerate(items[:6]):
         num = k.frame([k.text(str(i + 1), d["h3"] * 0.85, 800, "var:on_primary", font=k.fh, align="center", w="fill", lh=1.0)], w=48, h=48, fill="var:primary", radius=24, justify="center", align="center")
-        cells.append(k.frame([num, k.head(_g(it, "title"), d["h3"] * 0.8, align="center" if not k.phone else "auto", w="fill"), k.text(_g(it, "text"), d["body"], 400, "var:muted", align="center" if not k.phone else "auto", w="fill")],
+        cells.append(k.frame([num if not k.phone else k.frame([num], dir="h", w="fill"), k.head(_g(it, "title"), d["h3"] * 0.8, align="center" if not k.phone else "auto", w="fill"), k.text(_g(it, "text"), d["body"], 400, "var:muted", align="center" if not k.phone else "auto", w="fill")],
                              gap=10, w="fill", grow=1, align="center" if not k.phone else "stretch"))
     body = k.frame(cells, dir="h" if not k.phone else "v", gap=d["gap"] + 8, w="fill", align="start") if cells else None
     return k.section([x for x in (head, body) if x], id=block_id, name="گام‌ها")
@@ -419,12 +430,15 @@ def cards_family(k: Kit, props: dict, block_id: str, key: str) -> dict:
     head = k.title_block(props)
     cards = []
     for it in _items(props)[:9]:
-        kids = [k.image(0.62, _g(it, "image"), alt=_g(it, "title") or _g(it, "name"))]
+        ref = _g(it, "image")
+        kids = [k.image(0.78 if ref.startswith("product:") else 0.62, ref, alt=_g(it, "title") or _g(it, "name"), **({"fit": "contain"} if ref.startswith("product:") else {}))]      # کالا کامل دیده شود
         kids.append(k.head(_g(it, "title") or _g(it, "name"), d["h3"] * 0.8, w="fill"))
         if it.get("role") or it.get("price"):
             kids.append(k.text(_g(it, "role") or _g(it, "price"), d["small"], 600, "var:primary", w="fill"))
         if it.get("text"):
             kids.append(k.text(_g(it, "text"), d["body"], 400, "var:muted", w="fill"))
+        if it.get("button"):
+            kids.append(k.text(_g(it, "button") + " ←", d["small"], 700, "var:primary", w="fill"))
         cards.append(k.card(kids, gap=10))
     body = k.grid(cards, cols=d["cols"]) if cards else None
     return k.section([x for x in (head, body) if x], id=block_id, name="کارت‌ها")
@@ -460,7 +474,7 @@ def footer(k: Kit, props: dict, block_id: str, key: str) -> dict:
         title = _g(props, ti)
         if not title:
             continue
-        links = _lines(_g(props, li)) if li else k.menu
+        links = _lines(_g(props, li)) if li else k.menu if ti == "menu_title" else []      # زیرِ «تماس» فقط راهِ تماس می‌آید، نه منوی سایت
         kids = [k.head(title, d["body"], w="fill")] + [k.text(x.split("|")[0].strip(), d["small"], 400, "var:muted", w="fill") for x in links[:6]]
         if ti == "col3_title" and _g(props, "col3_text"):
             kids.append(k.text(_g(props, "col3_text"), d["small"], 400, "var:muted", w="fill"))

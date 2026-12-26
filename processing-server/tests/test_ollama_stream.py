@@ -328,6 +328,49 @@ class FakeAgent:
         self.warnings.append(msg)
 
 
+class VisionGuardTests(unittest.TestCase):
+    """کارِ عکس‌دار فقط به مدلی می‌رسد که عکس را می‌بیند (رخدادِ ۲۰۲۶-۱۲-۲۶ روی گرهٔ ۴۲)."""
+    SIZES = {"qwen3-vl:30b": 19_600_000_000, "gemma3:12b": 7_300_000_000, "qwen3-vl:8b": 6_100_000_000}
+
+    def pick(self, wanted, alts, have, seeing):
+        """choose_model روی کارتِ ۱۲ گیگی و رمِ ۱۶ گیگی، با فهرستِ مدل‌های بینا. خروجی: نامِ مدلی که اجرا می‌شود."""
+        sizes = {m: self.SIZES[m] for m in have}
+        p, _sub = oj.choose_model({"model": wanted, "model_alternatives": alts, "images": ["x"]}, have, sizes, 12288, 16384,
+                                           lambda m: m in seeing)
+        return p["model"]
+
+    def test_a_too_heavy_vision_model_is_not_replaced_by_a_text_only_one(self):
+        """مدلِ بینای سنگین جای خود را به مدلِ فقط‌متن نمی‌دهد؛ به مدلِ بینای سبک می‌دهد."""
+        alts = ["qwen3-vl:30b", "gemma3:12b", "qwen3-vl:8b"]
+        self.assertEqual(self.pick("qwen3-vl:30b", alts, ["qwen3-vl:30b", "gemma3:12b"], {"qwen3-vl:30b"}), "qwen3-vl:30b")
+        self.assertEqual(self.pick("qwen3-vl:30b", alts, list(self.SIZES), {"qwen3-vl:30b", "qwen3-vl:8b"}), "qwen3-vl:8b")
+
+    def test_a_blind_model_that_was_asked_for_gives_way_to_one_that_sees(self):
+        """اگر خودِ مدلِ خواسته‌شده بینا نیست، اولین جایگزینِ بینا اجرا می‌شود."""
+        self.assertEqual(self.pick("gemma3:12b", ["gemma3:12b", "qwen3-vl:30b"], ["gemma3:12b", "qwen3-vl:30b"], {"qwen3-vl:30b"}), "qwen3-vl:30b")
+
+    def test_unknown_capabilities_and_text_jobs_run_as_before(self):
+        """Ollama ی قدیمی (بی capabilities) و کارِ بی‌عکس مثلِ قبل اجرا می‌شوند."""
+        self.assertIsNone(oj.model_sees("http://x", "m", lambda *a, **k: {}))
+        self.assertTrue(oj.model_sees("http://x", "m", lambda *a, **k: {"capabilities": ["completion", "vision"]}))
+        self.assertIs(oj.model_sees("http://x", "m", lambda *a, **k: {"capabilities": ["completion"]}), False)
+        self.assertFalse(oj.has_images({"messages": [{"role": "user", "content": "سلام"}]}))
+        self.assertTrue(oj.has_images({"messages": [{"role": "user", "content": "سلام", "images": ["a.png"]}]}))
+
+    def test_a_job_with_a_picture_and_no_seeing_model_fails_with_a_clear_message(self):
+        """بی هیچ مدلِ بینا: پیامِ روشنِ فارسی و بی تلاشِ دوباره؛ نه خطای ۵۰۰ ِ Ollama."""
+        tmp = tempfile.mkdtemp()
+        try:
+            agent = FakeAgent("http://127.0.0.1:9", tmp)
+            agent.http = lambda method, url, data=None, **k: {"capabilities": ["completion"]} if url.endswith("/api/show") else {"models": []}
+            with self.assertRaises(FakeAgent.JobError) as e:
+                oj.run(FakeJob(tmp, {"model": "gemma3:12b", "prompt": "این چیست؟", "images": ["aGk="]}), agent)
+            self.assertIn("عکس را نمی‌بیند", str(e.exception))
+            self.assertFalse(e.exception.retryable)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 class RunTests(unittest.TestCase):
     """مجموعه آزمون‌های «RunTests» (5 تست)"""
     def setUp(self):

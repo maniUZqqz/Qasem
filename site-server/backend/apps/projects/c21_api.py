@@ -120,7 +120,7 @@ def c21_block(request, slug, key):
             ticket = deferred.defer("c21.translate", None, {"key": key}, user=request.user, reason=ai.get("message") or "")
             if ticket:                                 # قطعه همین حالا با فرهنگ‌لغت درج می‌شود؛ بقیهٔ ترجمه خودکار جایگزین می‌شود
                 ai["queued"] = ticket
-                ai["message"] = ("قطعه درج شد؛ ترجمهٔ بقیهٔ متن‌ها «در صف تا روشن شدنِ سرورِ پردازش» ماند و خودکار جایگزین می‌شود "
+                ai["message"] = ("قطعه درج شد؛ ترجمهٔ بقیهٔ متن‌ها «در صفِ سرورِ پردازش» ماند و خودکار جایگزین می‌شود "
                                  "(متن‌هایی که خودتان ویرایش کنید دست نمی‌خورند).")
                 out["ai"] = ai
         return Response(out)

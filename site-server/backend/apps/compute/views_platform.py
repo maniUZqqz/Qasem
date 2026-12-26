@@ -117,7 +117,8 @@ def start(request):
         return Response({"error": "سرورِ پردازش خاموش است؛ آزمون فقط روی سرورِ روشن اجرا می‌شود."}, status=status.HTTP_409_CONFLICT)
     existing = runner.active_run(node)
     only = [str(k) for k in d.get("only") or [] if str(k) in REGISTRY] or None
-    run = runner.start_run(node, "deep" if d.get("deep") else "manual", getattr(request.user, "username", "") or "", deep=bool(d.get("deep")), only=only)
+    run = runner.start_run(node, "deep" if d.get("deep") else "manual", getattr(request.user, "username", "") or "", deep=bool(d.get("deep")), only=only,
+                           step=False)      # کارها را tick ِ دقیقه‌ای می‌سازد؛ وگرنه جوابِ دکمه از یک دقیقه می‌گذشت و پنل خطا می‌دید
     return Response({**runner.run_json(run), "already_running": existing is not None}, status=status.HTTP_202_ACCEPTED)
 
 
@@ -134,7 +135,7 @@ def rerun(request, pk):
     key = str(_data(request).get("key") or "")
     if not run.node.online:
         return Response({"error": "سرورِ پردازش خاموش است."}, status=status.HTTP_409_CONFLICT)
-    if runner.rerun(run, key) is None:
+    if runner.rerun(run, key, step=False) is None:
         raise exceptions.NotFound("آزمونی با این کلید در این اجرا نیست.")
     run.refresh_from_db()
     return Response(runner.run_json(run))

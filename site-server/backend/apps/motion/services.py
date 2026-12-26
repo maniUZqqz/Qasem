@@ -192,7 +192,7 @@ def build_job(render: MotionRender) -> tuple[dict, dict[str, tuple[bytes, str]]]
 
 def create(store, user, *, mode: str, title: str = "", spec: dict | None = None, code: str = "", quality: str = "",
            target: str | None = None, fps: int | None = None, size: tuple[int, int] | None = None, plan=None, qa: bool = True,
-           critique: bool = False, prepare: bool = True) -> MotionRender:
+           critique: bool = False, prepare: bool = True, music: bool = True) -> MotionRender:
     """رندرِ موشنِ تازه می‌سازد: هدف (گره یا سایت)، سقفِ زمان، کیفیت و دادهٔ سبک/صحنه را می‌سنجد و
     ردیف را ذخیره می‌کند.
     ورودی: store، user، mode: str، title: str = «»، spec: dict | None = None، code: str = «»،
@@ -203,7 +203,7 @@ def create(store, user, *, mode: str, title: str = "", spec: dict | None = None,
     target = choose_target(target)
     max_total = specs.MAX_TOTAL_S_SITE if target == MotionRender.Target.SITE else specs.MAX_TOTAL_S_NODE
     quality = quality if quality in specs.QUALITY else specs.DEFAULT_QUALITY
-    opts = {"quality": quality, "qa": bool(qa), "critique": bool(critique), "prepare": bool(prepare)}
+    opts = {"quality": quality, "qa": bool(qa), "critique": bool(critique), "prepare": bool(prepare), "music": bool(music)}
     if mode == MotionRender.Mode.CODE:
         try:
             safety.scan(code)
@@ -491,6 +491,15 @@ def _ensure_audio(render: MotionRender, dest: Path) -> bool:
             tmp.unlink(missing_ok=True)
     elif mix and has:
         info["mux"] = "node"
+    elif not has and not render.plan_id and render.mode != MotionRender.Mode.CODE and (render.options or {}).get("music", True):
+        # رندری که استودیوی صدا ندارد (قالبی، از کمپین یا API): بی انتخابِ کاربر هم موسیقیِ زمینه می‌گیرد؛ options.music = false خاموشش می‌کند
+        try:
+            bed = sound.add_bed(render.store, dest)
+            if bed:
+                has, info["mux"], info["music"] = True, "bed", bed
+        except Exception as exc:  # noqa: BLE001 — موسیقی ننشست ⇒ همان ویدیوی بی‌صدا
+            logger.warning("motion: background music of render %s failed: %s", render.pk, exc)
+            info["mux_error"] = str(exc)[:200]
     info["has_audio"] = has
     render.audio_info = info
     return has

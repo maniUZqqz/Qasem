@@ -264,6 +264,99 @@ def sample_codes(value, limit: int = 48) -> str:
     return "، ".join(out)
 
 
+#: یادداشتِ داخلیِ درونِ پرانتز («محاسبه‌شده از…؛ جداگانه منتشر نشده») که برای فروشنده است، نه مشتری
+_INTERNAL_NOTE = re.compile(r"\s*[(（][^()（）]*(?:محاسبه[\u200c ]?شده|منتشر[\u200c ]?نشده|برآورد|تخمین|تأیید[\u200c ]?نشده|تایید[\u200c ]?نشده|نامشخص|استخراج)[^()（）]*[)）]")
+#: ویژگی‌هایی که در کاتالوگ و ارائه برای خریدار چیزی نمی‌گویند (نامِ انگلیسی، گروه، استعلام؛ گروه و قیمت جای خودشان را دارند)
+_SKIP_SPEC = ("نام (", "name (", "قیمت و موجودی", "نشانی در سایت", "گروه کالا", "گروهِ کالا")
+_NUM_CELL = re.compile(r"^(\d+(?:[./]\d+)?)(?:\s+(\d+)/(\d+))?$")
+_MIXED = re.compile(r"^(\d+)/(\d+)/(\d+)$")
+#: جملهٔ ماشینیِ «ورود از سایت» («X» از گروهِ «Y» در سایتِ Z با N سایز و کدِ جداگانه برای هر سایز)
+_IMPORT_LINE = re.compile(r"^«([^»]+)» از گروهِ? «[^»]+» در سایتِ? [^.]{1,40}? با (.+? سایز) و کدِ? جداگانه برای هر سایز\.?$")
+_DUMP = re.compile(r"^[^:.؛]{1,28}:\s*\S")
+
+
+def _cell_number(text: str) -> float | None:
+    """«73»، «0.196»، «2 1/2»، «3/4» ⇒ عدد (برای مرتب‌کردنِ سایزها)؛ چیزِ دیگر ⇒ None."""
+    from apps.common.fatext import en_digits
+
+    m = _NUM_CELL.match(_MIXED.sub(r"\1 \2/\3", en_digits(text).replace("٫", ".").strip()))
+    if not m:
+        return None
+    a, _, b = m.group(1).partition("/")
+    v = float(a) / float(b) if b and float(b) else float(a)
+    return v + (int(m.group(2)) / int(m.group(3)) if m.group(3) and int(m.group(3)) else 0)
+
+
+def buyer_specs(p: dict, limit: int = 6, *, codes: bool = True) -> list[tuple[str, str]]:
+    """مشخصاتِ ثبت‌شدهٔ محصول آن‌طور که مشتری باید ببیند: [(نام، مقدار)].
+
+    چرا (۱۴۰۵/۱۰/۰۵): ویژگی‌های خام روی کاتالوگ و اسلاید چاپ می‌شد و یادداشتِ داخلی («محاسبه‌شده از قیمتِ بستهٔ توکن؛ جداگانه منتشر نشده»)، نامِ انگلیسی،
+    قیمتِ تکراری و فهرستِ نامرتب و نیمه‌کارهٔ وزن‌ها جلوی مشتری می‌آمد. چیزی ساخته نمی‌شود؛ فقط همان داده پاک، مرتب و کوتاه می‌شود."""
+    from apps.common.fatext import en_digits
+
+    price = p.get("price")
+    out: list[tuple[str, str]] = []
+    code_row = None
+    for k, v in p.get("attrs") or []:
+        key, val = str(k).strip(), _INTERNAL_NOTE.sub("", str(v or "")).strip(" ؛،")
+        if not val or val == "نامشخص" or key.startswith(_SKIP_SPEC) or val == str(p.get("category") or ""):
+            continue
+        num = re.sub(r"\D", "", en_digits(val))
+        if price and num and num == str(int(price)):                 # همان قیمت است که درشت روی کارت آمده
+            continue
+        if key.startswith("نمونه کد"):
+            code_row = val
+            continue
+        if key == "تعداد سایز":
+            if num and int(num) > 1:
+                out.insert(0, ("تعدادِ سایز و کد", val))
+            continue
+        cells = [re.sub(r"[\s\-–—×]+$", "", c).strip() for c in val.split("،")]      # «1- -» دادهٔ سایت است (خانهٔ دومِ تهی) ⇒ «1»
+        cells = list(dict.fromkeys(c for c in cells if c))
+        val = "، ".join(cells)
+        nums = [_cell_number(c) for c in cells if "…" not in c]
+        if len(cells) > 2 and nums and all(n is not None for n in nums):
+            if val.rstrip().endswith("…"):                           # فهرستِ عددیِ بریده (وزن‌ها) نه کامل است نه بازهٔ درست
+                continue
+            cells = [c for _, c in sorted({n: _MIXED.sub(r"\1 \2/\3", c) for n, c in zip(nums, cells)}.items(), key=lambda t: t[0])]      # «1/1/2» همان «1 1/2» است و همان‌طور چاپ می‌شود
+            val = "، ".join(cells) if len(cells) <= 12 else f"{cells[0]} تا {cells[-1]}"
+        elif len(val) > 72 and len(cells) > 3:                       # فهرستِ بلندِ نوع‌ها: چند موردِ کامل + شمارِ بقیه (وگرنه روی کارت وسطِ واژه بریده می‌شد)
+            whole = [c for c in cells if not c.endswith("…")]
+            keep = [c for i, c in enumerate(whole) if not i or len("، ".join(whole[:i + 1])) <= 56]
+            rest = "" if len(keep) == len(cells) else " و موارد دیگر" if len(whole) < len(cells) else f" و {len(cells) - len(keep)} مورد دیگر"
+            val = "، ".join(keep) + rest
+        out.append((key, val))
+    if codes and code_row:
+        one = sample_codes(code_row, 1)
+        out.append(("کدِ کالا" if not any(k == "تعدادِ سایز و کد" for k, _ in out) else "نمونهٔ کد", one))
+        if len(out) > limit:                                         # کد برای سفارش لازم است؛ جایش را به ویژگیِ آخر نمی‌دهد
+            out = out[:limit - 1] + out[-1:]
+    return out[:limit]
+
+
+def pitch(p: dict, limit: int = 420) -> str:
+    """معرفیِ خواندنیِ محصول برای مشتری: جمله‌های کاملِ توضیحِ ثبت‌شده، بدونِ جمله‌های «نام: مقدار، مقدار…» (آن‌ها در ``buyer_specs`` می‌آیند).
+
+    جمله وسطش بریده نمی‌شود؛ توضیح نبود یا همه‌اش فهرست بود ⇒ توضیحِ کوتاه."""
+    text = _without_table(str(p.get("desc") or ""))
+    parts = [s.strip() for s in re.split(r"(?<=[.!؟?])\s+|\n+", text) if s.strip()]
+    out = ""
+    for s in parts:
+        if _DUMP.match(s) or s.endswith("…"):
+            continue
+        s = _IMPORT_LINE.sub(r"\1 در \2؛ هر سایز با کدِ جداگانه برای سفارش.", _INTERNAL_NOTE.sub("", s))
+        if out and len(out) + len(s) + 1 > limit:
+            break
+        out = f"{out} {s}".strip()
+    return (out if out and len(out) <= limit * 1.5 else "") or str(p.get("short") or "")
+
+
+def order_lead(items: list[dict]) -> str:
+    """سرِ جملهٔ راهِ تماس: همهٔ کالاها قیمتِ منتشرشده دارند ⇒ «سفارش و پرسش»؛ بعضی ندارند ⇒ «قیمتِ بقیهٔ کالاها با استعلام»؛ هیچ‌کدام ⇒ «قیمت و موجودی با استعلام»."""
+    unpriced = sum(1 for p in items if p.get("price") is None)
+    return "سفارش و پرسش" if items and not unpriced else "قیمتِ بقیهٔ کالاها با استعلام" if unpriced < len(items) else "قیمت و موجودی با استعلام"
+
+
 def by_id(items: list[dict]) -> dict[int, dict]:
     """شناسهٔ «by»
 

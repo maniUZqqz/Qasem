@@ -80,12 +80,12 @@ def run_analysis(session: ShootSession) -> ShootSession:
         logger.exception("shoot: analysis of session %s failed", session.pk)
         new_plan, source, notes = session.plan, session.plan_source or "template", [f"تحلیل نشد: {exc}"]
     if source == "template" and planmod.last_outage():
-        # هر دو مسیرِ هوش مصنوعی خاموش بودند: الگوی آماده همین حالا هست و تحلیلِ هوشمند «در صف تا روشن شدنِ سرورِ پردازش» می‌ماند (compute.deferred)
+        # هر دو مسیرِ هوش مصنوعی خاموش بودند: الگوی آماده همین حالا هست و تحلیلِ هوشمند «در صفِ سرورِ پردازش» می‌ماند (compute.deferred)
         try:
             from apps.compute import deferred
 
             if deferred.defer("shoot.plan", session.store, {"session_id": session.pk}, reason=" ".join(notes)[:300]):
-                notes = list(notes) + ["این تحلیل «در صف تا روشن شدنِ سرورِ پردازش» ماند و برنامهٔ هوشمند خودکار جایگزین می‌شود (اگر کارِ دیگری را شروع نکرده باشید)."]
+                notes = list(notes) + ["این تحلیل «در صفِ سرورِ پردازش» ماند و برنامهٔ هوشمند خودکار جایگزین می‌شود (اگر کارِ دیگری را شروع نکرده باشید)."]
         except Exception:  # noqa: BLE001
             logger.info("shoot: could not queue the analysis of session %s", session.pk)
     return _apply_analysis(session, new_plan, source, notes)
@@ -276,7 +276,7 @@ def _finalize_photo(session, part: Path, shot: dict, mode: str, vision: bool) ->
     return take
 
 
-VISION_QUEUED_TEXT = "بررسیِ «محصول پیداست؟» با هوش مصنوعی «در صف تا روشن شدنِ سرورِ پردازش» ماند؛ نتیجه خودکار به همین برداشت اضافه می‌شود."
+VISION_QUEUED_TEXT = "بررسیِ «محصول پیداست؟» با هوش مصنوعی «در صفِ سرورِ پردازش» ماند؛ نتیجه خودکار به همین برداشت اضافه می‌شود."
 
 
 def _queue_vision(session, take) -> None:
@@ -293,7 +293,7 @@ def _queue_vision(session, take) -> None:
     c = dict(take.checks or {})
     c.update(vision_pending=True, summary_base=c.get("summary", ""), queued={"uid": ticket["uid"], "message": ticket["message"]})
     c["summary"] = (str(c.get("summary") or "") + " " + VISION_QUEUED_TEXT).strip()
-    c["where"] = "سرورِ سایت؛ بررسیِ هوش مصنوعی در صف تا روشن شدنِ سرورِ پردازش"
+    c["where"] = "سرورِ سایت؛ بررسیِ هوش مصنوعی در صفِ سرورِ پردازش"
     take.checks = c
     take.save(update_fields=["checks", "updated_at"])
 

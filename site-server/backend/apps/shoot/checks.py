@@ -161,7 +161,7 @@ def vision_probe(store, img: Image.Image, *, product_name: str, shot: dict, use_
     """«محصول پیداست؟ زاویه درست است؟» از مدلِ بینایی ⇒ (نتیجه یا None، «مدل الان نیست ولی با صبر درست می‌شود؟»).
 
     هیچ خطایی بیرون نمی‌زند. دومی True یعنی گرهٔ پردازش خاموش/شلوغ یا اعتبارِ متیس تمام است ⇒ فراخوان می‌تواند بررسی را
-    «در صف تا روشن شدنِ سرورِ پردازش» بگذارد (compute.deferred). ``use_flag=False`` (اجرای صف‌دار) نشانهٔ «۵ دقیقه کنار» را نادیده می‌گیرد."""
+    «در صفِ سرورِ پردازش» بگذارد (compute.deferred). ``use_flag=False`` (اجرای صف‌دار) نشانهٔ «۵ دقیقه کنار» را نادیده می‌گیرد."""
     from django.core.cache import cache
 
     flag = f"shoot:vision-down:{getattr(store, 'pk', 0)}"

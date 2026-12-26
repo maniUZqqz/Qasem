@@ -159,19 +159,27 @@ def _median_color(img, box, exclude=(), pad=6):
 # تابعِ «x 1»
 #
 # ورودی: b؛ خروجی: مقدار.
-def _x1(b): return b[0] + b[2]
+def _x1(b):
+    """لبهٔ راستِ جعبهٔ (x, y, w, h)."""
+    return b[0] + b[2]
 # تابعِ «y 1»
 #
 # ورودی: b؛ خروجی: مقدار.
-def _y1(b): return b[1] + b[3]
+def _y1(b):
+    """لبهٔ پایینِ جعبهٔ (x, y, w, h)."""
+    return b[1] + b[3]
 # تابعِ «cx»
 #
 # ورودی: b؛ خروجی: مقدار.
-def _cx(b): return b[0] + b[2] / 2.0
+def _cx(b):
+    """مرکزِ افقیِ جعبه."""
+    return b[0] + b[2] / 2.0
 # تابعِ «cy»
 #
 # ورودی: b؛ خروجی: مقدار.
-def _cy(b): return b[1] + b[3] / 2.0
+def _cy(b):
+    """مرکزِ عمودیِ جعبه."""
+    return b[1] + b[3] / 2.0
 
 
 def _union(boxes):

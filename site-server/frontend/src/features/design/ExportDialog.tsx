@@ -19,7 +19,7 @@ const SINGLE: Record<string, string[]> = {
   ui: ["png_zip", "svg_zip", "screen_pdf", "tokens"],
 };
 const PRE: Record<string, string> = { print_pdf: "بلید ۳ میلی‌متر + علامت برش + عکس ۳۰۰ dpi + متنِ منحنی (فونت لازم نیست)", screen_pdf: "کم‌حجم، با فهرستِ کلیک‌پذیر، نشانک و متنِ قابل‌جست‌وجو و کپی", png_zip: "هر صفحه یک PNG", jpg_zip: "هر صفحه یک JPG",
-  pptx: "قابل‌ویرایش در PowerPoint و Google Slides؛ متنِ زنده راست‌به‌چپ", ppsx: "مستقیم به‌صورتِ نمایش باز می‌شود", svg_zip: "SVG با متنِ منحنی؛ در Figma و Inkscape باز می‌شود", tokens: "متغیرهای CSS و JSON (روشن/تیره)" };
+  pptx: "قابل‌ویرایش در PowerPoint و Google Slides؛ متنِ زنده راست‌به‌چپ. برای رایانه‌ای که این قلم‌ها را ندارد «بستهٔ جلسه» یا «بستهٔ سورس» را بدهید؛ قلم‌ها همراهش است", ppsx: "مستقیم به‌صورتِ نمایش باز می‌شود؛ قلم‌ها در «بستهٔ جلسه» هست", svg_zip: "SVG با متنِ منحنی؛ در Figma و Inkscape باز می‌شود", tokens: "متغیرهای CSS و JSON (روشن/تیره)" };
 
 /**
  * کامپوننت React «ExportItem»: خروجی‌گرفتن ازِ آیتم.

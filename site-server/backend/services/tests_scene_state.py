@@ -177,3 +177,62 @@ class BuildPromptTests(SimpleTestCase):
         """آزمون: an empty scene with only motion still works."""
         scene = FakeScene(motion_prompt="dolly in")
         self.assertIn("dolly in", scene_state.build_prompt(scene, SceneState()))
+
+
+class ScreenTests(SimpleTestCase):
+    """رابطِ برنامه و سند در پرامپتِ ویدیو نمی‌ماند: مدلِ ویدیو آن را با حروفِ بی‌معنی از خودش می‌سازد."""
+
+    SCRIPT = "Close-up of the Cheghr app interface on a tablet in a bright modern gym, warm light, no text, no letters, no typography"
+
+    class _Product:
+        """محصولِ ساختگی: فقط نام و ویژگی‌هایی که `_product_words` می‌خواند."""
+
+        def __init__(self, name):
+            self.name, self.category, self.tags = name, None, []
+
+    def test_interface_is_cut_and_the_place_stays(self):
+        """آزمون: «اپ روی تبلت» می‌رود؛ باشگاه و نور می‌ماند."""
+        out = scene_state.without_screens_text(self.SCRIPT)
+        self.assertFalse(scene_state.shows_screen(out), out)
+        self.assertIn("in a bright modern gym", out)
+        self.assertIn("warm light", out)
+
+    def test_saying_no_text_is_not_a_screen(self):
+        """آزمون: «no typography, no screens» قید است، نه صفحه."""
+        self.assertFalse(scene_state.shows_screen("A sprinkler on grass, no text, no letters, no typography, no screens"))
+        self.assertFalse(scene_state.shows_screen("The sprinkler displayed on a wooden table"))
+
+    def test_a_phone_shop_may_show_its_phone(self):
+        """آزمون: فروشندهٔ گوشی خودِ گوشی را نشان می‌دهد ولی رابطِ برنامه را نه."""
+        phone = self._Product("گوشی سامسونگ")
+        self.assertFalse(scene_state.shows_screen("a black smartphone on marble", phone))
+        self.assertTrue(scene_state.shows_screen("a black smartphone on marble", self._Product("بستهٔ توکن")))
+        self.assertTrue(scene_state.shows_screen("a smartphone with an app interface", phone))
+
+    def test_render_prompt_of_an_old_script_is_cleaned_too(self):
+        """آزمون: سناریویی که پیش از این قاعده نوشته شده هم موقعِ رندر پاک می‌شود."""
+        scene = FakeScene(visual_prompt=self.SCRIPT, motion_prompt="slow scroll through the app")
+        prompt, _negative = scene_state.compile_prompt(scene, SceneState(objects=["tablet with dashboard", "dumbbell"]))
+        self.assertIn(scene_state.NO_SCREENS, prompt)
+        self.assertFalse(scene_state.shows_screen(prompt), prompt)
+
+    def test_an_ordinary_scene_is_untouched(self):
+        """آزمون: صحنهٔ عادی هیچ جملهٔ تازه‌ای نمی‌گیرد."""
+        prompt, _negative = scene_state.compile_prompt(FakeScene(visual_prompt="a black sprinkler on wet grass"), SceneState())
+        self.assertNotIn(scene_state.NO_SCREENS, prompt)
+        self.assertIn("a black sprinkler on wet grass", prompt)
+
+    def test_the_script_validator_repairs_it(self):
+        """آزمون: سناریوی مدل هم ترمیم می‌شود، برچسبِ «EN,» می‌رود و کانسپتِ انگلیسی از گفتارِ فارسی نوشته می‌شود."""
+        from services.ai.prompts.video_script import validate_video_script
+
+        parsed = {"concept": "A coach saves time", "cta": "همین امروز شروع کنید", "scenes": [
+            {"visual_prompt": "EN, " + self.SCRIPT, "motion_prompt": "EN, slow push-in", "narration": "برنامهٔ شاگردت را زودتر آماده کن."},
+            {"visual_prompt": "user dashboard on a laptop", "motion_prompt": "", "narration": "وقتت را برای تمرین بگذار."}]}
+        ok, problems = validate_video_script(parsed, 5, product=self._Product("بستهٔ توکن"), language="fa")
+        self.assertTrue(ok, problems)
+        for scene in parsed["scenes"]:
+            self.assertFalse(scene_state.shows_screen(scene["visual_prompt"]), scene["visual_prompt"])
+            self.assertFalse(scene["visual_prompt"].startswith("EN"))
+            self.assertTrue(scene["motion_prompt"])
+        self.assertIn("برنامهٔ شاگردت", parsed["concept"])

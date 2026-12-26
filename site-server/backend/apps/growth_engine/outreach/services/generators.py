@@ -34,7 +34,9 @@ class MessageGenerator(Protocol):
     # تولید (متدِ «generate»)
     #
     # ورودی: template, lead, channel=None؛ خروجی: Generated.
-    def generate(self, template, lead, channel: str | None = None) -> Generated: ...
+    def generate(self, template, lead, channel: str | None = None) -> Generated:
+        """متنِ پیام را از روی قالب و مشخصاتِ سرنخ می‌سازد؛ هر سازنده (قالبی یا هوش مصنوعی) همین امضا را پیاده می‌کند."""
+        ...
 
 
 class PlaceholderGenerator:

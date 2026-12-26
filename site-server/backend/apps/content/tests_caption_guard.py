@@ -46,6 +46,20 @@ class GuardRuleTests(SimpleTestCase):
         self.assertIn("banned", codes(_Cap(medium="98% رضایت مربی‌ها"), banned))
         self.assertIn("banned", codes(_Cap(short="چغر جایگزينِ مربی است"), banned))
 
+    def test_a_product_code_or_a_link_keeps_its_latin_digits(self):
+        """آزمون: کدِ کالا، پیوند و شناسه عددِ لاتین دارند و هشدار نمی‌گیرند؛ عددِ معمولیِ لاتین هنوز می‌گیرد."""
+        for fine in ("کد کالا: 3552000-83532-0001. هر قطره سرِ جایش.", "مدلِ GB-1500 رسید.", "پیام بدهید: wa.me/989120000000", "سایتِ ما https://example.com/p/12 است"):
+            self.assertNotIn("latin_digits", codes(_Cap(medium=fine)), fine)
+        self.assertIn("latin_digits", codes(_Cap(medium="1300 حرکتِ ورزشی")))
+        self.assertIn("latin_digits", codes(_Cap(medium="هفته‌ای 10-12 حرکت")))
+
+    def test_a_customer_quote_nobody_said_is_flagged(self):
+        """آزمون: نقل‌قولِ منسوب به مشتری یا مربی هشدار می‌گیرد؛ حرف زدن دربارهٔ مربی‌ها نه."""
+        for fake in ("مربیان می‌گویند: «وقتم آزاد شد»", "یکی از مشتری‌ها گفت: «عالی بود، ممنون»", "«از وقتی این شیر را گذاشتیم نشتی نداریم» — کشاورز، شیراز"):
+            self.assertIn("fake_testimonial", codes(_Cap(medium=fake)), fake)
+        for fine in ("مربی برنامه را بازبینی می‌کند.", "مربیان می‌دانند که زمان مهم است.", "به کشاورزها می‌گوییم کدام سایز لازم است."):
+            self.assertNotIn("fake_testimonial", codes(_Cap(medium=fine)), fine)
+
     def test_the_owners_own_sentence_is_not_a_false_alarm(self):
         """آزمون: جملهٔ خودِ مالک هشدارِ کاذب نیست."""
         # «جایگزین‌کردنِ مربی نیست» is the brand line; it is not «جایگزین مربی»

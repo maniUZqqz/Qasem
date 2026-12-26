@@ -15,6 +15,7 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
+import numpy as np
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 from rest_framework.test import APIClient
 
@@ -542,6 +543,23 @@ class RenderTests(Base):
                     self.assertEqual(img.size, size)
                     lo, hi = img.convert("L").getextrema()
                     self.assertGreater(hi - lo, 100, (template, aspect))
+
+    def test_dark_poster_features_and_price_can_be_read(self):
+        """ویژگی‌ها در قالبِ تیره روی زمینهٔ تیره‌اند (سفید روی سفید نیستند) و متنِ روی رنگِ برند همیشه خواناست."""
+        from apps.photoedit.designer import colorx
+
+        photo = Image.new("RGB", (900, 900), (120, 130, 125))
+        cut = Image.new("RGBA", (400, 400), (0, 0, 0, 0))
+        cut.paste((25, 25, 25, 255), (40, 40, 200, 360))
+        texts = {"title": "آبپاش", "features": ["دوازده نازل", "بدنهٔ پلیمری"], "price": "", "cta": ""}
+        for c in (None, cut):
+            with_f = poster.compose(photo, size=(1080, 1080), template="bold", texts=texts, cutout=c, brand=(85, 185, 71))
+            rows = np.asarray(with_f.convert("L"))[-130:-66, 300:780]
+            self.assertLess(float((rows > 200).mean()), 0.45)             # نه یک نوارِ یک‌دستِ سفید
+            self.assertGreater(float((rows > 200).mean()), 0.01)          # خودِ حرف‌ها سفیدند
+        for brand in ((85, 185, 71), (245, 200, 40), (20, 40, 120), (255, 255, 255)):
+            self.assertGreaterEqual(colorx.contrast(poster._on(brand), brand), 3.0)
+            self.assertGreaterEqual(colorx.contrast(poster._ink_on_white(brand), (248, 247, 250)), 4.5)
 
     def test_render_poster_without_node_uses_blur(self):
         """آزمون: رندرِ پوستر بدونِ گره از محو استفاده می‌کند."""

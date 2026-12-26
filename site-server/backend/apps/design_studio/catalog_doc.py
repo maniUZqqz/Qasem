@@ -13,6 +13,8 @@ from . import brand, catalog_pages as cp, images, products as prod, scene, types
 KIND = "catalog"
 MAX_PAGES = 120
 LOGO_REF = "logo"
+#: کمترین شمارِ بخشِ داخلی برای داشتنِ صفحهٔ فهرست
+MIN_TOC = 5
 
 
 class StoreInfo:
@@ -80,9 +82,9 @@ def new_page_id(data: dict) -> str:
     return f"p{n}"
 
 
-def about_extras(info: "StoreInfo", items: list[dict], about: list[str], *, samples: bool = False) -> list[str]:
+def about_extras(info: "StoreInfo", items: list[dict], about: list[str], *, samples: bool = False, reach_line: bool = True) -> list[str]:
     """جمله‌های واقعیِ تکمیلیِ صفحهٔ/اسلایدِ «دربارهٔ…» از دادهٔ ثبت‌شده: مخاطب، گروه‌های کالا (با شمارِ محصول)، نمونهٔ کالاها (``samples``) و راهِ سفارش؛ جمله‌ای که از پیش در
-    ``about`` هست تکرار نمی‌شود.
+    ``about`` هست تکرار نمی‌شود. ``reach_line=False`` ⇒ بی جملهٔ راهِ سفارش (صفحهٔ کاتالوگ خودش کادرِ سفارش دارد).
 
     چرا (۱۲/۰۶): «دربارهٔ…» دو جمله داشت و نیمی از صفحه خالی بود. هیچ ادعای تازه‌ای ساخته نمی‌شود؛ فقط چیزی که در پروفایل، دستهٔ محصولات و تماسِ فروشگاه ثبت است."""
     persona = info.persona or {}
@@ -90,7 +92,7 @@ def about_extras(info: "StoreInfo", items: list[dict], about: list[str], *, samp
     out: list[str] = []
     aud = str(persona.get("audience") or "").strip()
     if aud and aud not in have:
-        out.append(f"مخاطب: {aud}")
+        out.append(f"برای چه کسانی: {aud}")                         # «مخاطب» واژهٔ برگهٔ برند است، نه حرفی که به مشتری می‌زنند
     cats: dict[str, int] = {}
     for p in items:
         if p.get("category"):
@@ -101,8 +103,8 @@ def about_extras(info: "StoreInfo", items: list[dict], about: list[str], *, samp
     if samples and len(items) >= 2:
         out.append("از جمله: " + "، ".join(typeset.clean_text(p["name"], 50) for p in items[:4]))
     reach = next((c for c in (info.contacts or []) if c.get("kind") in ("whatsapp", "phone") and c.get("value")), None)
-    if reach:
-        out.append(f"قیمت و موجودی با استعلام؛ {reach['label']}: {reach['value']}")
+    if reach and reach_line:                                        # کاتالوگی که قیمتِ همهٔ کالاها را چاپ کرده نباید بنویسد «قیمت با استعلام» (چغر، ۱۴۰۵/۱۰/۰۵)
+        out.append(f"{prod.order_lead(items)}؛ {reach['label']}: {reach['value']}")
     return [x for x in out if x not in have]
 
 
@@ -115,12 +117,22 @@ def _about_stats(items: list[dict], s: dict) -> list[dict]:
         tb = prod.size_table(p)
         rows += tb["total"] if tb else 0
     mode = s.get("digits", "fa")
-    out = [{"value": typeset.digits(str(fam), mode), "label": "خانوادهٔ کالا در این کاتالوگ"}] if fam else []
+    out = [{"value": typeset.digits(str(fam), mode), "label": "خانوادهٔ کالا در این کاتالوگ"}] if fam >= 2 else []        # «۱ خانوادهٔ کالا» چیزی نمی‌گوید
     if cats >= 2:
         out.append({"value": typeset.digits(str(cats), mode), "label": "گروهِ کالا"})
     if rows:
         out.append({"value": typeset.digits(f"{rows:,}".replace(",", "٬"), mode), "label": "ردیفِ جدولِ سایز و کد"})
     return out[:3]
+
+
+def _about_pictures(info: "StoreInfo", items: list[dict], src, cover: str) -> list[str]:
+    """تا سه عکسِ واقعی برای جای خالیِ صفحهٔ «دربارهٔ ما»: عکسِ متمایزِ کالاها؛ فروشگاهِ خدماتی که عکسِ کالا ندارد ⇒ صحنه‌های دیگرِ شخصیتِ برندش (نه همان عکسِ جلد)."""
+    pics = prod.distinct_images([p for p in items if not p.get("image_fallback")], src)
+    if len(pics) >= 2:
+        return pics[:3]
+    vis = prod.brand_visuals(info.store) if info.store is not None else {}
+    used = {cover, *(p["images"][0] for p in items if p.get("images"))}
+    return (pics + [r for k in ("wide", "square", "portrait") for r in vis.get(k, []) if r not in used])[:2] or [r for r in [cover] if r]
 
 
 def default_pages(items: list[dict], settings: dict, info: StoreInfo, options: dict, src: images.ImageSource | None = None) -> list[dict]:
@@ -148,7 +160,8 @@ def default_pages(items: list[dict], settings: dict, info: StoreInfo, options: d
         # «گروه‌های کالا در سایت: …» فهرستِ بلندِ شمارهاست و در صفحه‌های محصول/جدول می‌آید؛ در صفحهٔ «دربارهٔ ما» خوانا نیست
         about = [ln.strip() for ln in (info.persona.get("about") or "").split("\n") if ln.strip() and not ln.strip().startswith("گروه‌های کالا")][:4]
     if about and opts.get("with_about", True):
-        add(type="text", title=f"دربارهٔ {info.name}" if info.name else "دربارهٔ ما", kicker="معرفی", paragraphs=(about + about_extras(info, items, about, samples=True))[:6], stats=_about_stats(items, s))
+        add(type="text", title=f"دربارهٔ {info.name}" if info.name else "دربارهٔ ما", kicker="معرفی", paragraphs=(about + about_extras(info, items, about, samples=True, reach_line=False))[:6],
+            stats=_about_stats(items, s), pictures=_about_pictures(info, items, src, opts.get("cover_image", first_img)))
     for ex in opts.get("pre_pages", []):
         add(**{k: v for k, v in ex.items() if k != "id"})
     by_id = {p["id"]: p for p in items}
@@ -172,7 +185,7 @@ def default_pages(items: list[dict], settings: dict, info: StoreInfo, options: d
                 add(type="grid", title=title if i == 0 else f"{title} (ادامه)", cols=cols, rows=rows, products=[p["id"] for p in chunk])
         if opts.get("size_tables", True) and layout != "list":
             for p in group:                                   # «هر کالا با جدولِ سایز و کد»: برای هر خانوادهٔ دارای جدولِ ثبت‌شده یک (یا چند) صفحه
-                for k in range(cp.table_pages(p)):
+                for k in range(cp.table_pages(p) if len((prod.size_table(p) or {"rows": []})["rows"]) > 1 else 0):   # جدولِ یک‌ردیفه همان مشخصاتِ کارت است
                     add(type="size_table", product=p["id"], start=k * cp.TABLE_ROWS, count=cp.TABLE_ROWS, **({"title": f"{p['name']} (ادامه)"} if k else {}))
         if layout == "list":
             for i in range(0, len(group), 12):
@@ -186,10 +199,14 @@ def default_pages(items: list[dict], settings: dict, info: StoreInfo, options: d
         refs = prod.lookbook_images(items, src, 4) if src is not None else []        # فقط عکسِ پرجزئیات و پُر (نه لولهٔ باریکِ وسطِ کادرِ سفید یا عکسِ ریز)
         if len(refs) >= 3:
             names = {r: next((p["name"] for p in items if r in p.get("images", [])), "") for r in refs}
-            add(type="lookbook", title="لوک‌بوک", images=refs[:4], captions=[names[r] for r in refs[:4]])
+            add(type="lookbook", title="نگاهِ نزدیک", images=refs[:4], captions=[names[r] for r in refs[:4]])
     for ex in opts.get("extra_pages", []):
         add(**{k: v for k, v in ex.items() if k != "id"})
     add(type="back", title=info.name, text=opts.get("back_text", ""), **({"contacts": opts["back_contacts"]} if opts.get("back_contacts") else {}))
+    if sum(1 for p in pages if p["type"] not in ("cover", "toc", "divider", "back")) < MIN_TOC and not opts.get("force_toc"):
+        pages = [p for p in pages if p["type"] != "toc"]             # کاتالوگِ چهار پنج صفحه‌ای فهرست نمی‌خواهد؛ یک صفحهٔ تقریباً خالی می‌شد
+        for i, p in enumerate(pages, 1):
+            p["id"] = f"p{i}"
     return pages[:MAX_PAGES]
 
 
@@ -277,7 +294,7 @@ def build_scene(data: dict, info: StoreInfo, src: images.ImageSource | None = No
     kit = info.kit_for(s)
     items = {int(p["id"]): p for p in data.get("products", [])}
     specs = [p for p in data.get("pages", []) if isinstance(p, dict) and p.get("type") in cp.PAGE_TYPES and not _table_page_missing(p, items)][:MAX_PAGES]
-    ctx = cp.Ctx(s, kit, items, info.name, info.contacts, total=len(specs), has_logo=info.has_logo)
+    ctx = cp.Ctx(s, kit, items, info.name, info.contacts, total=len(specs), has_logo=info.has_logo, src=src)
     ctx.toc = [{"id": sp["id"], "index": i, "title": cp.page_title(sp, ctx)} for i, sp in enumerate(specs)
                if sp["type"] not in ("cover", "toc", "divider") and not (sp["type"] == "size_table" and int(sp.get("start") or 0) > 0)]
     pages = []

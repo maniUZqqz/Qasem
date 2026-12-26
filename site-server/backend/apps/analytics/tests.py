@@ -98,3 +98,18 @@ class AnalyticsTests(APITestCase):
         self.assertEqual(top["name"], "کفش")
         self.assertEqual(top["quantity"], 2)
         self.assertTrue(str(top["revenue"]).startswith("250000"))
+
+    def test_the_owners_own_test_chats_are_not_customers(self):
+        """چتِ آزمایشیِ صاحبِ فروشگاه در هیچ عددِ تحلیل (خلاصه، روزانه، نرخِ تبدیل) شمرده نمی‌شود"""
+        from apps.analytics import services
+
+        def numbers():
+            """(کلِ گفتگو، پیام، جمعِ روزانه، گفتگوهای نرخِ تبدیل)"""
+            view = services.store_overview(self.store)["conversations"]
+            return (view["total"], view["messages"], sum(d["conversations"] for d in services.store_timeseries(self.store, 7)["series"]),
+                    services.store_sales(self.store, 7)["conversion"]["conversations"])
+        before = numbers()
+        me = Customer.objects.create(store=self.store, name="آزمایش", channel="web-test")
+        chat = Conversation.objects.create(store=self.store, customer=me)
+        Message.objects.create(conversation=chat, role="CUSTOMER", text="سلام")
+        self.assertEqual(numbers(), before)

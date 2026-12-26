@@ -8,7 +8,7 @@ Store analytics — real aggregations over existing data. Nothing is fabricated.
 """
 from datetime import datetime, time, timedelta
 
-from django.db.models import Avg, Count, F, Sum
+from django.db.models import Avg, Count, F, Sum, Q
 from django.db.models.functions import TruncDate
 from django.utils import timezone
 
@@ -34,12 +34,20 @@ def _by_field(queryset, field):
     return {row[field]: row["n"] for row in queryset.values(field).annotate(n=Count("id"))}
 
 
+def real_conversations(store):
+    """گفت‌وگوهای واقعیِ فروشگاه، بدونِ «چتِ آزمایشی» (همان قاعدهٔ صندوق: پرچمِ آزمایشی یا کانالِ web-test).
+
+    صاحبِ فروشگاه با چتِ آزمایشی دستیارش را امتحان می‌کند؛ اگر آن‌ها هم مشتری شمرده شوند، نرخِ تبدیل بی‌دلیل پایین می‌آید.
+    """
+    return Conversation.objects.filter(store=store).exclude(Q(inbox_meta__is_test=True) | Q(customer__channel="web-test"))
+
+
 def store_overview(store) -> dict:
     """خلاصهٔ کلِ یک فروشگاه: شمارِ محصول/گفت‌وگو/سفارش، توزیعِ وضعیتِ انتشار و کارها، تعدادِ محتوای
     ساخته‌شده و میانگینِ تأخیرِ درخواست‌های AI. خروجی dict تو‌در‌تو.
     """
     products = store.products.all()
-    conversations = Conversation.objects.filter(store=store)
+    conversations = real_conversations(store)
     orders = Order.objects.filter(store=store)
     ai_requests = AIRequest.objects.filter(store=store)
     jobs = Job.objects.filter(store=store)
@@ -57,7 +65,7 @@ def store_overview(store) -> dict:
         "conversations": {
             "total": conversations.count(),
             "by_state": _by_field(conversations, "state"),
-            "messages": Message.objects.filter(conversation__store=store).count(),
+            "messages": Message.objects.filter(conversation__in=conversations).count(),
         },
         "orders": {
             "total": orders.count(),
@@ -111,7 +119,7 @@ def store_timeseries(store, days: int = 14) -> dict:
         )
         return {row["day"].isoformat(): row["n"] for row in rows}
 
-    conversations = daily(Conversation.objects.filter(store=store))
+    conversations = daily(real_conversations(store))
     orders = daily(Order.objects.filter(store=store))
     ai_requests = daily(AIRequest.objects.filter(store=store))
 
@@ -197,9 +205,7 @@ def store_sales(store, days: int = 30) -> dict:
     for row in top_products:
         row["revenue"] = str(row["revenue"] or 0)
 
-    conversations_total = Conversation.objects.filter(
-        store=store, created_at__gte=since
-    ).count()
+    conversations_total = real_conversations(store).filter(created_at__gte=since).count()
     orders_total = orders.count()
     confirmed_count = confirmed.count()
     revenue_total = confirmed.aggregate(s=Sum("total"))["s"] or 0

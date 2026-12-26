@@ -175,6 +175,8 @@ class QCReport:
     measurements: dict = field(default_factory=dict)
     localized_repair_available: bool = False
     error: str = ""
+    #: امتیازِ خودِ سنجه‌های کد، پیش از سقفِ «چشمی دیده نشده»؛ لایهٔ تعمیر با همین تصمیم می‌گیرد
+    code_overall: float | None = None
 
     def as_dict(self) -> dict:
         """گزارش را به dict برای API/ذخیره تبدیل می‌کند."""
@@ -863,7 +865,10 @@ def _vision_prompt(has_product_reference: bool, scene_note: str) -> str:
         "there is no product in the frames.\n"
         "- anatomy: hands, fingers, limbs. Extra fingers, fused hands, "
         "impossible joints. \"ok\" if no body parts are visible.\n"
-        "- artifacts: morphing, warping, smearing, ghosting, garbage text.\n"
+        "- artifacts: morphing, warping, smearing, ghosting. Also any writing, app "
+        "screen, menu, label or logo that is not in the product photo: invented, "
+        "misspelled or unreadable letters are always \"severe\" — quote what you "
+        "can read in the note.\n"
         "\nAlso report what you actually see, so the next clip can match it:\n"
         "- observed.product_colours: up to 3 colour words for the product\n"
         "- observed.clothing: up to 3 short items, empty if nobody is there\n"
@@ -1117,6 +1122,15 @@ def combine(axes: list[Axis]) -> float:
     return max(0.0, min(mean, worst + WORST_AXIS_HEADROOM))
 
 
+def unseen_cap(score: float) -> float:
+    """سقفِ امتیازِ ویدیویی که مدلِ بینایی ندیده است: زیرِ «عالی».
+
+    سنجه‌های کد فقط نور، لرزش و یخ‌زدن را می‌بینند؛ ویدیوی چغر با رابطِ ساختگی و نوشتهٔ بی‌معنی از همان‌ها ۱۰۰ گرفت و «عالی» نشان داده شد.
+    ورودی و خروجی: امتیازِ ۰ تا ۱۰۰.
+    """
+    return min(score, thresholds()["excellent"] - 1)
+
+
 def verdict_for(score: float) -> str:
     """امتیاز را با آستانه‌های `thresholds()` به حکم تبدیل می‌کند."""
     limits = thresholds()
@@ -1218,7 +1232,8 @@ def check_segment(
                 regenerate += causes
                 report.measurements["product_consistency"] = consistency
 
-        report.overall = combine(axes)
+        report.code_overall = combine(axes)
+        report.overall = report.code_overall if report.vision_checked else unseen_cap(report.code_overall)
         report.axes = axes
         report.code_fixable = found.code_fixable
         report.needs_regeneration = list(dict.fromkeys(regenerate))

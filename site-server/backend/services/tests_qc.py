@@ -377,3 +377,25 @@ class CheckSegmentTests(TestCase):
         self.assertFalse(report.vision_checked)
         # and the code axes still produced a usable number
         self.assertGreater(report.overall, 0)
+
+
+class UnseenClipTests(TestCase):
+    """کلیپی که مدلِ بینایی ندیده «عالی» نمی‌شود (ویدیوی چغر با نوشتهٔ بی‌معنی ۱۰۰ گرفته بود)."""
+
+    def test_cap_is_just_below_excellent(self):
+        """آزمون: سقف زیرِ «عالی» است و امتیازِ پایین را عوض نمی‌کند."""
+        self.assertEqual(qc.verdict_for(qc.unseen_cap(100)), "GOOD")
+        self.assertEqual(qc.unseen_cap(62), 62)
+
+    def test_a_healthy_but_unseen_clip_is_not_filtered(self):
+        """آزمون: سقف فقط برای برچسب است؛ لایهٔ تعمیر کلیپِ سالم را بیهوده فیلتر نمی‌کند، و کلیپِ واقعاً «خوب» همان رفتارِ پیشین را دارد."""
+        chain = {"EXPOSURE": "eq=gamma=1.1"}
+        with patch.object(repair, "filters_for", return_value=chain):
+            healthy = judged(overall=89, verdict="GOOD", code_overall=100.0)
+            self.assertEqual(repair.decide(healthy).action, repair.ACCEPT)
+            weak = judged(overall=84, verdict="GOOD", code_overall=84.0)
+            self.assertEqual(repair.decide(weak).action, repair.CODE_REPAIR)
+
+    def test_vision_is_told_that_invented_writing_is_severe(self):
+        """آزمون: پرامپتِ بینایی نوشته و رابطِ ساختگی را «severe» می‌خواهد."""
+        self.assertIn("not in the product photo", qc._vision_prompt(True, ""))

@@ -212,6 +212,17 @@ class RenderTests(Base):
         self.assertEqual(d.get('radius'), 80)
         self.assertNotIn('nope', d)
 
+    def test_section_anchor_becomes_the_id_the_menu_jumps_to(self):
+        """لنگرِ معتبر `id`ِ بخش می‌شود (منوی سایتِ یک‌صفحه‌ای به همان می‌پرد)؛ لنگرِ ناجور یا خطرناک دور ریخته می‌شود."""
+        good = clean.new_block('heading')
+        good['props']['anchor'] = 'products'
+        out = self.r(good)
+        self.assertIn(' id="products"', out.html)
+        for bad in ('"><script>', 'محصولات', 'A B', '1x', 'x' * 60):
+            b = clean.new_block('heading')
+            b['props']['anchor'] = bad
+            self.assertNotIn('anchor', clean.clean_doc(self.doc(b))['blocks'][0]['props'], bad)
+
     def test_links_are_safe(self):
         """آزمون: «links are safe»"""
         self.assertEqual(clean.safe_url('javascript:alert(1)'), '#')

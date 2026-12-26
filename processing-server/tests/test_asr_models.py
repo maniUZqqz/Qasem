@@ -191,6 +191,32 @@ class ManifestTests(unittest.TestCase):
         self.assertTrue(small["order"] < spec("asr-large")["order"])
         self.assertFalse([i for i in spec("asr-large")["items"] if i["type"] in ("venv", "pip")], "no second Python environment: faster-whisper 1.1.0 reads it as it is")
 
+    def test_the_libraries_faster_whisper_leaves_open_are_pinned(self):
+        """آزمون: کتابخانه‌هایی که faster-whisper نسخه‌شان را باز گذاشته، در نصبِ تازه نسخهٔ ثابت دارند (av تازه هر کار را می‌شکست)"""
+        pip = [i for i in spec("asr-gpu")["items"] if i["type"] == "pip"][0]["packages"]
+        names = {p.split("==")[0] for p in pip}
+        self.assertTrue({"av", "numpy", "onnxruntime", "tokenizers", "huggingface_hub", "requests", "setuptools"} <= names)
+        self.assertFalse([p for p in pip if "==" not in p], "every package has an exact version")
+
+    def test_the_check_opens_a_real_audio_file(self):
+        """آزمون: وارسیِ نصب یک فایلِ صدا را واقعاً باز می‌کند و خطای کتابخانه را پنهان نمی‌کند"""
+        import types
+        from unittest import mock
+
+        import asr_worker
+
+        def new_av(path):
+            raise TypeError("open() got an unexpected keyword argument 'metadata_errors'")
+
+        def fine(path):
+            with open(path, "rb") as fh:
+                return fh.read()[44:]
+        ct = types.SimpleNamespace(__version__="4.5.0", get_cuda_device_count=lambda: 1, get_supported_compute_types=lambda d: {"int8"})
+        for decode, code in ((new_av, 4), (fine, 0)):
+            audio = types.SimpleNamespace(decode_audio=decode)
+            with mock.patch.dict(sys.modules, {"ctranslate2": ct, "faster_whisper": types.SimpleNamespace(audio=audio), "faster_whisper.audio": audio}):
+                self.assertEqual(asr_worker.check(), code)
+
     def test_it_is_license_clean_and_documented(self):
         """آزمون: «it is license clean and documented»"""
         with open(os.path.join(PROC, "requirements.d", "asr-large.json"), encoding="utf-8") as fh:

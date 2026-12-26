@@ -34,6 +34,7 @@ class _Follow308(urllib.request.HTTPRedirectHandler):
     """Python < 3.11 does not follow HTTP 308 (hf-mirror.com answers with it); treat it like 307."""
 
     def http_error_308(self, req, fp, code, msg, headers):
+        """تغییرِ مسیرِ ۳۰۸ را مثلِ ۳۰۷ دنبال می‌کند (urllib خودش نمی‌شناسد)."""
         return self.http_error_307(req, fp, 307, msg, headers)
 
 
@@ -41,6 +42,7 @@ _OPENER = urllib.request.build_opener(_Follow308)
 
 
 def http_json(url):
+    """یک نشانی را می‌گیرد و JSON برمی‌گرداند."""
     with _OPENER.open(urllib.request.Request(url, headers=UA), timeout=90) as r:
         return json.load(r)
 
@@ -49,12 +51,14 @@ _info, _tree = {}, {}
 
 
 def repo_info(repo):
+    """مشخصاتِ مخزنِ HuggingFace را یک بار می‌گیرد و نگه می‌دارد."""
     if repo not in _info:
         _info[repo] = http_json("https://huggingface.co/api/models/%s" % repo)
     return _info[repo]
 
 
 def repo_tree(repo, sha):
+    """فهرستِ فایل‌های یک نسخهٔ مشخصِ مخزن را یک بار می‌گیرد و نگه می‌دارد."""
     if (repo, sha) not in _tree:
         rows = http_json("https://huggingface.co/api/models/%s/tree/%s?recursive=1" % (repo, sha))
         _tree[(repo, sha)] = {r["path"]: r for r in rows if r.get("type") == "file"}
@@ -62,6 +66,7 @@ def repo_tree(repo, sha):
 
 
 def sha256_url(url):
+    """اثرِ انگشتِ SHA-256 ِ یک فایلِ اینترنتی را بدونِ ذخیره حساب می‌کند."""
     h = hashlib.sha256()
     with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=120) as r:
         for chunk in iter(lambda: r.read(1 << 20), b""):
@@ -90,6 +95,7 @@ def F(pkg, slug, repo, path, dest, title, lic, aliases=(), optional=True):
 
 
 def G(pkg, slug, url, ref, dest, title, lic, size, aliases=()):
+    """یک قلمِ «مخزنِ گیت» برای فهرستِ بسته می‌سازد."""
     item = {"id": "%s:%s" % (pkg, slug), "package": pkg, "kind": "git", "title": title, "url": url, "ref": ref,
             "dest": dest, "size": size, "license": lic, "optional": True}
     if aliases:
@@ -98,6 +104,7 @@ def G(pkg, slug, url, ref, dest, title, lic, size, aliases=()):
 
 
 def vram(fit, gb, note):
+    """نیازِ حافظهٔ کارتِ گرافیک را با توضیحِ فارسی می‌سازد."""
     return {"fit": fit, "gb": gb, "note_fa": note}
 
 
@@ -112,6 +119,7 @@ FLUX_DEV_ALIASES = ["FLUX.1 [dev] FP8.safetensors", "flux1-dev-fp8.safetensors",
 
 
 def build():
+    """همهٔ فایل‌های فهرستِ مدل (تصویر، ویدیو، صدا و …) را می‌سازد."""
     files = {}
 
     # ───────────── image.json
@@ -505,6 +513,7 @@ def verify(files):
 
 
 def main():
+    """فهرست‌ها را می‌سازد و در پوشهٔ خروجی می‌نویسد."""
     files = build()
     os.makedirs(OUT, exist_ok=True)
     for name, doc in files.items():

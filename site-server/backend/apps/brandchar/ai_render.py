@@ -24,7 +24,7 @@ import logging
 
 import numpy as np
 from django.utils import timezone
-from PIL import Image
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 
 from apps.compute import services as C
 from apps.compute.models import ComputeJob
@@ -146,6 +146,92 @@ def reference_png(doc: dict, pose: str, expression: str, logo: Image.Image | Non
     return buf.getvalue()
 
 
+def reference_mask(doc: dict, pose: str, expression: str) -> Image.Image:
+    """سایه‌نمای شخصیت در همان مرجعِ ۱۰۲۴ (سفید = بدن)؛ مدل تقریباً همان‌جا می‌کشد، پس می‌گوید کدام سفیدی لباس و کفش است و کدام زمینه."""
+    from . import services as S
+
+    img, _info = S.R.sticker(doc, pose=pose, expression=expression, logo=None, height_px=REF_SIZE)
+    img.thumbnail((int(REF_SIZE * 0.9), int(REF_SIZE * 0.92)), Image.LANCZOS)
+    mask = Image.new("L", (REF_SIZE, REF_SIZE), 0)
+    mask.paste(img.convert("RGBA").getchannel("A"), ((REF_SIZE - img.width) // 2, (REF_SIZE - img.height) // 2 + 20))
+    return mask
+
+
+def blank_logo() -> Image.Image:
+    """لوگوی کاملاً شفاف: روی سینه فقط برچسبِ سفیدِ خالی می‌ماند (مدلِ تصویرساز نوشته را خراب می‌کند، پس لوگو را نمی‌بیند)."""
+    return Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+
+
+def badge_box(doc: dict, pose: str, expression: str) -> tuple[int, int, int, int] | None:
+    """جای برچسبِ سینه در مرجعِ ۱۰۲۴: تفاوتِ مرجع با برچسبِ خالی و بی‌برچسب. خروجی: (چپ، بالا، راست، پایین) یا None وقتی برچسبی نیست."""
+    with_badge = Image.open(io.BytesIO(reference_png(doc, pose, expression, blank_logo()))).convert("RGB")
+    without = Image.open(io.BytesIO(reference_png(D.normalize({**doc, "logo": "none"}), pose, expression, None))).convert("RGB")
+    diff = ImageChops.difference(with_badge, without).convert("L").point(lambda v: 255 if v > 24 else 0)
+    return diff.getbbox()
+
+
+def put_logo(img: Image.Image, logo: Image.Image, box: tuple[int, int, int, int]) -> tuple[Image.Image, bool]:
+    """لوگوی واقعیِ فروشگاه را روی برچسبِ سفیدی که مدل روی سینه کشیده می‌گذارد.
+    مدل جای برچسب را تقریباً نگه می‌دارد ولی چند پیکسل جابه‌جا یا کمی کج می‌کند؛ پس همان سطحِ روشن نزدیکِ جای اصلی پیدا، هر نقشِ ساختگی
+    رویش پاک و لوگو با همان کجی گذاشته می‌شود. اگر برچسب پیدا نشد تصویر دست نمی‌خورد (برچسبِ خالی از لوگوی غلط بهتر است).
+    ورودی: img (RGB ِ مدل)، logo (RGBA)، box (خروجیِ badge_box، در مقیاسِ ۱۰۲۴)؛ خروجی: (تصویر، گذاشته شد؟).
+    """
+    k = img.width / REF_SIZE
+    l, t, r, b = (v * k for v in box)
+    bw, bh, cx, cy = r - l, b - t, (l + r) / 2, (t + b) / 2
+    wl, wt = max(0, int(l - bw * 0.35)), max(0, int(t - bh * 0.35))
+    win = np.asarray(img.convert("RGB").crop((wl, wt, min(img.width, int(r + bw * 0.35)), min(img.height, int(b + bh * 0.35))))).astype(np.int16)
+    mx, my = int(cx - wl), int(cy - wt)
+    core = win[max(0, int(my - bh * 0.3)):int(my + bh * 0.3), max(0, int(mx - bw * 0.3)):int(mx + bw * 0.3)].reshape(-1, 3)
+    if not len(core):
+        return img, False
+    lum = core.sum(axis=1)
+    paper = np.median(core[lum >= np.percentile(lum, 55)], axis=0)                  # رنگِ خودِ برچسب (سفید یا کمی سایه‌دار)
+    if paper.min() < 150:
+        return img, False
+    raw = Image.fromarray((np.abs(win - paper).sum(axis=2) <= 60).astype(np.uint8) * 255)
+    odd = lambda n: max(3, int(n) // 2 * 2 + 1)
+    seeds = [(int(mx + bw * u), int(my + bh * v)) for v in (0, -0.25, 0.25) for u in (0, -0.25, 0.25)]
+    area = None
+    for cut in (0, 0.06, 0.16, 0.3):          # اگر برچسب به سطحِ روشنِ دیگری (نوارِ سفیدِ لباس) چسبیده، باریکهٔ اتصال قدم‌به‌قدم بریده می‌شود
+        m = raw if not cut else raw.filter(ImageFilter.MinFilter(odd(bw * cut)))
+        seed = next((p for p in seeds if 0 <= p[0] < m.width and 0 <= p[1] < m.height and m.getpixel(p) == 255), None)
+        if seed is None:
+            continue
+        m = m.copy()
+        ImageDraw.floodfill(m, seed, 128)
+        m = m.point(lambda v: 255 if v == 128 else 0)
+        if cut:
+            m = m.filter(ImageFilter.MaxFilter(odd(bw * cut)))
+        framed = ImageOps.expand(m, 1, 0)      # سوراخ‌ها (نقشِ ساختگیِ مدل): هرچه از بیرون به آن نمی‌رسیم جزوِ برچسب است
+        ImageDraw.floodfill(framed, (0, 0), 128)
+        a = np.asarray(framed)[1:-1, 1:-1] != 128
+        ys, xs = np.nonzero(a)
+        x0, x1, y0, y1 = np.percentile(xs, 1), np.percentile(xs, 99), np.percentile(ys, 1), np.percentile(ys, 99)
+        w, h = x1 - x0, y1 - y0
+        if 0.55 * bw <= w <= 1.4 * bw and 0.55 * bh <= h <= 1.4 * bh and a.sum() >= 0.75 * w * h:
+            area = a
+            break
+    if area is None:
+        return img, False
+    # کجیِ برچسب: شیبِ لبهٔ بالایی (میانهٔ اولین پیکسلِ هر ستون، دور از گوشه‌ها)
+    cols = np.arange(int(x0 + w * 0.2), int(x1 - w * 0.2))
+    top = np.array([np.argmax(area[:, c]) for c in cols], dtype=float)
+    slope = float(np.polyfit(cols, top, 1)[0]) if len(cols) > 8 else 0.0
+    angle = max(-8.0, min(8.0, -float(np.degrees(np.arctan(slope)))))
+    out = img.convert("RGB").copy()
+    clean = Image.fromarray(area.astype(np.uint8) * 255).filter(ImageFilter.MinFilter(odd(bw * 0.05))).filter(ImageFilter.GaussianBlur(1.0))
+    out.paste(Image.new("RGB", clean.size, tuple(int(v) for v in paper)), (wl, wt), clean)
+    side = min(w, h) * 0.78
+    pic = logo.convert("RGBA")
+    pic = pic.crop(pic.getchannel("A").getbbox() or (0, 0, pic.width, pic.height))
+    f = min(side / pic.width, side / pic.height)
+    big = pic.resize((max(1, round(pic.width * f * 4)), max(1, round(pic.height * f * 4))), Image.LANCZOS).rotate(angle, Image.BICUBIC, expand=True)
+    pic = big.resize((max(1, round(big.width / 4)), max(1, round(big.height / 4))), Image.LANCZOS)      # چرخش در چهار برابرِ اندازه: لبهٔ نوشته دندانه نمی‌شود
+    out.paste(pic, (int(round(wl + (x0 + x1) / 2 - pic.width / 2)), int(round(wt + (y0 + y1) / 2 - pic.height / 2))), pic)
+    return out, True
+
+
 def start(c: BrandCharacter, user, *, mode: str = "illustrated", look: str = "", extra: str = "", pose: str = "stand", expression: str = "happy", seed: int | None = None) -> CharacterAIJob:
     """کار را در صفِ ماندگارِ سرورِ پردازش می‌گذارد. گره خاموش ⇒ همان‌جا می‌ماند (پیامِ «در صف» دارد)."""
     from . import services as S
@@ -160,8 +246,7 @@ def start(c: BrandCharacter, user, *, mode: str = "illustrated", look: str = "",
         raise AIRenderError("برای حالتِ «سبک» یکی از سبک‌ها را انتخاب کنید.")
     p = build_prompt(c.doc, mode, look=look, extra=extra, store=c.store)
     doc = D.normalize(c.doc, name=c.name)
-    logo = S.store_logo(c.store) if doc["logo"] == "chest" else None
-    ref = reference_png(doc, pose, expression, logo)
+    ref = reference_png(doc, pose, expression, blank_logo() if doc["logo"] == "chest" else None)      # خودِ لوگو در _finalize گذاشته می‌شود
     seed = int(seed) if seed is not None else int(hashlib.sha256((str(c.pk) + str(timezone.now().timestamp())).encode()).hexdigest()[:8], 16)
     hints = p["hints"] or {}
     payload = {"prompt": p["positive"], "negative_prompt": p["negative"], "mode": mode, "reference": "reference.png", "identity": "auto", "width": 1024, "height": 1024,
@@ -200,31 +285,45 @@ def _job_of(row: CharacterAIJob) -> ComputeJob | None:
     return ComputeJob.objects.filter(uid=row.compute_uid).first() if row.compute_uid else None
 
 
-def key_background(img: Image.Image, tol: float = 26.0) -> Image.Image:
-    """زمینهٔ تقریباً یک‌رنگِ لبه‌ها را شفاف می‌کند (پرکردنِ سیل از چهار لبه با تلورانس)؛ سایه‌ها و رنگِ مشابهِ داخلِ بدن دست نمی‌خورد."""
+def key_background(img: Image.Image, tol: float = 26.0, keep: Image.Image | None = None) -> Image.Image:
+    """زمینهٔ تقریباً یک‌رنگِ لبه‌ها را شفاف می‌کند؛ رنگِ مشابهِ داخلِ بدن که به لبه راه ندارد دست نمی‌خورد.
+
+    ``keep`` ماسکِ همان شخصیت در مرجع (``reference_mask``) است: داخلِ آن فقط پیکسلی زمینه حساب می‌شود که واقعاً هم‌رنگِ زمینه باشد. بی آن، کفش و لباسِ
+    سفید روی زمینهٔ روشن هم پاک می‌شد (استیکر بی کفش می‌ماند). زمینهٔ گیرافتاده (میانِ دست و سر، داخلِ دستهٔ کیف) اگر در مرجع هم بیرونِ بدن باشد شفاف
+    می‌شود. تکه‌های ریزِ جدا (خطِ سایهٔ زیرِ پا) برداشته می‌شوند.
+    """
+    import cv2
+
     rgb = img.convert("RGB")
     arr = np.asarray(rgb).astype(np.int16)
-    h, w, _ = arr.shape
     edge = np.concatenate([arr[0], arr[-1], arr[:, 0], arr[:, -1]])
     bg = np.median(edge, axis=0)
-    close = (np.abs(arr - bg).sum(axis=2) <= tol * 3)
-    seen = np.zeros((h, w), bool)
-    stack = [(0, x) for x in range(w)] + [(h - 1, x) for x in range(w)] + [(y, 0) for y in range(h)] + [(y, w - 1) for y in range(h)]
-    from collections import deque
-
-    dq = deque((y, x) for y, x in stack if close[y, x])
-    for y, x in dq:
-        seen[y, x] = True
-    while dq:
-        y, x = dq.popleft()
-        for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
-            if 0 <= ny < h and 0 <= nx < w and not seen[ny, nx] and close[ny, nx]:
-                seen[ny, nx] = True
-                dq.append((ny, nx))
-    alpha = np.where(seen, 0, 255).astype(np.uint8)
+    diff = np.abs(arr - bg).sum(axis=2)
+    close = diff <= tol * 3
+    if keep is not None:
+        mask = (np.asarray(keep.convert("L").resize(img.size, Image.BILINEAR)) > 128).astype(np.uint8)
+        inner = cv2.erode(mask, np.ones((5, 5), np.uint8)) > 0
+        near = cv2.dilate(mask, np.ones((61, 61), np.uint8)) > 0       # مدل کفش را گاهی چند پیکسل آن‌طرف‌تر می‌کشد
+        noise = max(10.0, 1.5 * float(np.percentile(np.abs(edge - bg).sum(axis=1), 99)))
+        lighter = (arr - bg).sum(axis=2) > noise + 6                   # روشن‌تر از زمینه = کفش و لباسِ سفید؛ سایه و لبهٔ محو تیره‌ترند
+        close &= ~((inner & (diff > noise)) | (near & lighter))
+    _n, lab = cv2.connectedComponents(close.astype(np.uint8), connectivity=4)
+    border = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
+    body = (~np.isin(lab, border[border > 0])).astype(np.uint8)
+    if keep is not None:
+        n, gaps, stats, _c = cv2.connectedComponentsWithStats(((diff <= noise) & (body > 0)).astype(np.uint8), connectivity=4)
+        outside = np.bincount(gaps.ravel(), weights=(mask == 0).ravel(), minlength=n) / np.maximum(1, stats[:, cv2.CC_STAT_AREA])
+        trapped = [i for i in range(1, n) if stats[i, cv2.CC_STAT_AREA] >= 40 and outside[i] > 0.6]
+        if trapped:
+            hole = cv2.dilate(np.isin(gaps, trapped).astype(np.uint8), np.ones((7, 7), np.uint8)) > 0
+            body[hole & (diff <= tol * 3)] = 0
+    n, parts, stats, _c = cv2.connectedComponentsWithStats(body, connectivity=8)
+    if n > 2:
+        area, side = stats[1:, cv2.CC_STAT_AREA], np.minimum(stats[1:, cv2.CC_STAT_WIDTH], stats[1:, cv2.CC_STAT_HEIGHT])
+        line = (side <= 0.015 * max(img.size)) & (area < area.max() * 0.03)              # خطِ باریکِ جدا = سایهٔ زیرِ پا، نه دست یا وسیله
+        body = np.isin(parts, 1 + np.flatnonzero((area >= area.max() * 0.01) & ~line)).astype(np.uint8)
     out = rgb.convert("RGBA")
-    a = Image.fromarray(alpha).filter(__import__("PIL.ImageFilter", fromlist=["GaussianBlur"]).GaussianBlur(1.2))
-    out.putalpha(a)
+    out.putalpha(Image.fromarray(body * 255).filter(ImageFilter.GaussianBlur(1.2)))
     return out
 
 
@@ -301,8 +400,14 @@ def _finalize(row: CharacterAIJob, job: ComputeJob) -> CharacterAIJob:
     doc = D.normalize(c.doc, name=c.name)
     logo = S.store_logo(c.store) if doc["logo"] == "chest" else None
     ref, _ = S.R.sticker(doc, pose=row.pose or "stand", expression=(row.params or {}).get("expression", "happy"), logo=logo, height_px=700)
-    cut = key_background(img)
+    logo_ok = True
+    if logo is not None:
+        box = badge_box(doc, row.pose or "stand", (row.params or {}).get("expression", "happy"))
+        img, logo_ok = put_logo(img, logo, box) if box else (img, False)
+    cut = key_background(img, keep=reference_mask(doc, row.pose or "stand", (row.params or {}).get("expression", "happy")))
     check = consistency(doc, cut, ref)
+    if not logo_ok:
+        check["notes"].append("جای لوگو روی لباس پیدا نشد؛ لوگو روی این تصویر گذاشته نشده است.")
     key = hashlib.sha256((row.compute_uid + "ai").encode()).hexdigest()[:24]
     buf = io.BytesIO()
     img.save(buf, "PNG")

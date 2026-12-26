@@ -86,12 +86,35 @@ def _fit_font(draw, text, font_path, max_width, start_size, min_size=18):
     return ImageFont.truetype(font_path, min_size)
 
 
+def balanced_lines(text: str, width: int, limit: int = 2) -> list[str]:
+    """شکستنِ تیتر به خط‌های هم‌اندازه (یک واژهٔ تنها در خطِ دوم نمی‌ماند)؛ متنِ کوتاه یک خط، متنِ بلندتر از دو خط مثلِ قبل کوتاه می‌شود."""
+    lines = textwrap.wrap(text, width=width)
+    if len(lines) != 2 or limit < 2:
+        return lines[:limit]
+    words = text.split()
+    cuts = [(" ".join(words[:i]), " ".join(words[i:])) for i in range(1, len(words))]
+    return list(min(cuts, key=lambda c: max(len(c[0]), len(c[1]))))
+
+
+def badge_colors(accent: str = "") -> tuple[tuple, tuple]:
+    """(رنگِ برچسب، رنگِ متنِ رویش) از رنگِ برندِ فروشگاه؛ نامعتبر یا خالی ⇒ بنفشِ پیش‌فرض. روی رنگِ روشن متن تیره است."""
+    s = str(accent or "").strip().lstrip("#")
+    try:
+        rgb = tuple(int(s[i:i + 2], 16) for i in (0, 2, 4)) if len(s) == 6 else (124, 58, 237)
+    except ValueError:
+        rgb = (124, 58, 237)
+    lin = [(v / 255 / 12.92) if v / 255 <= 0.03928 else ((v / 255 + 0.055) / 1.055) ** 2.4 for v in rgb]
+    white_contrast = 1.05 / (0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2] + 0.05)
+    return (*rgb, 240), ((255, 255, 255, 255) if white_contrast >= 3.0 else (24, 24, 32, 255))
+
+
 def add_poster_text(
     image_path,
     out_path,
     headline: str,
     subline: str = "",
     badge: str = "",
+    accent: str = "",
 ):
     """
     متنِ فارسیِ پوستر (تیتر، زیرخط، نشان) را روی تصویر می‌کشد و در out_path ذخیره می‌کند؛ عدد/کد با shape_rtl یک‌تکه می‌ماند.
@@ -100,7 +123,7 @@ def add_poster_text(
 
     headline — main line (product / campaign title), bottom-centered on a
     dark gradient band; subline — smaller line under it; badge — short text
-    (e.g. price) in a pill at the top corner. Returns out_path.
+    (e.g. price) in a pill at the top corner; accent — brand colour (hex) of that pill. Returns out_path.
     """
     headline = (headline or "").strip()
     subline = (subline or "").strip()
@@ -147,7 +170,7 @@ def add_poster_text(
         cursor_y -= int(height * 0.012)
 
     if headline:
-        head_lines = textwrap.wrap(headline, width=26)[:2]
+        head_lines = balanced_lines(headline, 26)
         for line in reversed(head_lines):
             shaped = shape_rtl(line)
             font = _fit_font(draw, shaped, bold, max_text_width, int(width * 0.075))
@@ -174,22 +197,24 @@ def add_poster_text(
     if badge:
         shaped = shape_rtl(badge)
         badge_font = _fit_font(draw, shaped, bold, int(width * 0.42), int(width * 0.045))
-        pad_x, pad_y = int(width * 0.025), int(width * 0.014)
+        pad_x, pad_y = int(width * 0.03), int(width * 0.017)
         text_w = draw.textlength(shaped, font=badge_font, **_draw_kwargs())
-        text_h = badge_font.getbbox("آگ")[3]
+        top, bottom = (badge_font.getbbox("آگن۲")[k] for k in (1, 3))      # خودِ حرف‌ها، نه ارتفاعِ خط: متن به لبهٔ پایینِ برچسب می‌چسبید
+        text_h = bottom - top
         # RTL layout → pill sits in the top-right corner
+        fill, ink = badge_colors(accent)
         x1 = width - int(width * 0.04)
         x0 = x1 - text_w - 2 * pad_x
         y0 = int(height * 0.04)
         y1 = y0 + text_h + 2 * pad_y
         draw.rounded_rectangle(
-            [x0, y0, x1, y1], radius=(y1 - y0) // 2, fill=(124, 58, 237, 230)
+            [x0, y0, x1, y1], radius=(y1 - y0) // 2, fill=fill
         )
         draw.text(
-            ((x0 + x1) / 2, y0 + pad_y),
+            ((x0 + x1) / 2, y0 + pad_y - top),
             shaped,
             font=badge_font,
-            fill=(255, 255, 255, 255),
+            fill=ink,
             anchor="ma",
             **_draw_kwargs(),
         )

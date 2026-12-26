@@ -99,6 +99,15 @@ class DocumentPdfTests(TradeCase):
                 self.assertIn(b"/FontFile2", data, tag)
                 self.assertTrue(log, tag)
 
+    def test_a_priced_document_without_any_price_is_refused(self):
+        """پیش‌فاکتور، فاکتور و قیمت‌دهیِ بی‌قیمت (جمعِ صفر) ساخته نمی‌شود؛ پکینگ‌لیست مبلغ ندارد و مجاز است."""
+        self.deal.lines.update(unit_price=0)
+        for kind in ("proforma", "commercial_invoice", "quote"):
+            with self.assertRaises(services.TradeError) as cm:
+                docs_pdf.make_snapshot(self.deal, kind, "bi")
+            self.assertEqual(cm.exception.code, "no_price")
+        docs_pdf.make_snapshot(self.deal, "packing_list", "bi")
+
     def test_proforma_text_contents(self):
         """متنِ منطقیِ پیش‌فاکتورِ دوزبانه شامل عنوان، نامِ طرف‌ها، کدِ HS، جمعِ ۳۶۰ و اینکوترمز است."""
         snap, data, log = self.render("proforma", "bi", valid_until="2027-01-31")
@@ -190,3 +199,113 @@ class DocumentPdfTests(TradeCase):
         json.dumps(snap)
         data, _ = docs_pdf.render_pdf(json.loads(json.dumps(snap)))
         self.assertTrue(data.startswith(b"%PDF"))
+
+
+class MarketDocumentTests(TradeCase):
+    """سندی که به دستِ مشتری می‌رسد: لوگو و تلفن دارد، رقم‌ها فارسی و ستون‌ها هم‌راستاست (۱۴۰۵/۱۰/۰۵، پیش‌فاکتورِ واقعیِ اباوان)."""
+
+    def setUp(self):
+        """یک پروندهٔ صادرات با یک کالا و فروشگاهی که فقط تلفن و نامِ فارسی دارد (تنظیماتِ تجارت خالی)."""
+        super().setUp()
+        self.deal = self.make_deal("export")
+        self.add_line(self.deal, qty="9", unit_price="1", desc="Sprinkler")
+        type(self.deal.store).objects.filter(pk=self.deal.store_id).update(contact={"phone": "09120000000"}, brand_name_fa="نمونه")
+        self.deal.refresh_from_db()
+        self.deal.store.refresh_from_db()
+
+    def snap(self, lang="fa", **over):
+        """عکسِ لحظه‌ای با چند مقدارِ عوض‌شده."""
+        return {**docs_pdf.make_snapshot(self.deal, "proforma", lang), **over}
+
+    def test_store_contact_fills_what_the_trade_settings_leave_empty(self):
+        """نامِ فارسی و تلفن از خودِ فروشگاه می‌آید و در سربرگ و جعبهٔ فروشنده چاپ می‌شود."""
+        s = self.snap()
+        if not s["seller"]["phone"]:
+            self.fail("سند بی راهِ تماس است")
+        _, log = docs_pdf.render_pdf(s)
+        self.assertIn(docs_pdf.phone_text(s["seller"]["phone"], "fa"), "\n".join(log))
+        self.assertIn(s["seller"]["name_fa"], log)
+
+    def test_persian_document_has_no_latin_row_number_and_no_empty_column(self):
+        """شمارهٔ ردیف فارسی است و ستونِ «کدِ HS» وقتی هیچ کالایی کد ندارد چاپ نمی‌شود."""
+        s = self.snap()
+        for l in s["lines"]:
+            l["hs"] = ""
+        _, log = docs_pdf.render_pdf(s)
+        self.assertNotIn("1", log)
+        self.assertIn("۱", log)
+        self.assertNotIn("کدِ HS", log)
+        s["lines"][0]["hs"] = "8424"
+        self.assertIn("کدِ HS", docs_pdf.render_pdf(s)[1])
+
+    def test_rial_has_no_decimals_and_is_written_in_words_with_toman(self):
+        """مبلغِ ریالی بی اعشار است و به حروف، همراهِ تومان، نوشته می‌شود."""
+        s = self.snap(currency="IRR", currency_fa="ریالِ ایران", decimals=0, total="12500000", goods_total="12500000")
+        text = "\n".join(docs_pdf.render_pdf(s)[1])
+        self.assertIn("۱۲٬۵۰۰٬۰۰۰ ریال", text)
+        self.assertNotIn("٫۰۰", text.split("جمعِ کل")[1].split("شرایط")[0])
+        self.assertIn("دوازده میلیون و پانصد هزار ریال (یک میلیون و دویست و پنجاه هزار تومان)", text)
+
+    def test_words_are_left_out_when_the_amount_has_a_fraction(self):
+        """مبلغِ اعشاری به حروف نوشته نمی‌شود (اشتباه بهتر از ننوشتن نیست)؛ دلارِ صحیح نوشته می‌شود."""
+        self.assertEqual(docs_pdf.amount_words("10.5", "USD", "دلارِ آمریکا"), "")
+        self.assertEqual(docs_pdf.amount_words("9", "USD", "دلارِ آمریکا"), "نه دلارِ آمریکا")
+        self.assertEqual(docs_pdf.amount_words("0", "USD", "دلارِ آمریکا"), "")
+
+    def test_phone_and_unit_speak_the_language_of_the_document(self):
+        """خریدارِ خارجی «+98» و «pcs» می‌بیند؛ سندِ فارسی رقمِ فارسی و «عدد» دارد؛ شمارهٔ ناشناخته دست نمی‌خورد."""
+        for raw in ("09120000000", "+98 912 000 0000", "۰۹۱۲۰۰۰۰۰۰۰", "00989120000000"):
+            self.assertEqual(docs_pdf.phone_text(raw, "bi"), "+98 912 000 0000", raw)
+            self.assertEqual(docs_pdf.phone_text(raw, "fa"), "۰۹۱۲ ۰۰۰ ۰۰۰۰", raw)
+        self.assertEqual(docs_pdf.phone_text("02112345678", "en"), "+98 21 1234 5678")
+        for odd in ("+971 4 123 4567", "021-1234 ext 5", ""):
+            self.assertEqual(docs_pdf.phone_text(odd, "en"), odd)
+        for lang, word, other in (("en", "pcs", "عدد"), ("bi", "pcs", "عدد"), ("fa", "عدد", "pcs")):
+            s = self.snap(lang)
+            s["lines"][0]["unit"] = "عدد"
+            log = docs_pdf.render_pdf(s)[1]
+            self.assertIn(word, log, lang)
+            self.assertNotIn(other, log, lang)
+
+    def test_packing_list_never_prints_a_zero_weight(self):
+        """وزنی که وارد نشده خالی چاپ می‌شود؛ وزنِ واقعی با جمعش می‌آید."""
+        s = docs_pdf.make_snapshot(self.deal, "packing_list", "en")
+        for l in s["lines"]:
+            l.update(net="0", gross="0", volume="0")
+        log = docs_pdf.render_pdf(s)[1]
+        self.assertFalse([t for t in log if t.startswith("0.0")], log)
+        s["lines"][0]["net"] = "12.5"
+        self.assertEqual(docs_pdf.render_pdf(s)[1].count("12.50"), 2)
+
+    def test_logo_is_embedded_once_and_a_missing_file_does_not_stop_the_document(self):
+        """لوگو یک بار در فایل می‌نشیند؛ فایلِ گم‌شده فقط سندِ بی‌لوگو می‌دهد."""
+        from unittest import mock
+
+        from PIL import Image
+
+        s = self.snap()
+        with mock.patch.object(docs_pdf, "_logo", return_value=Image.new("RGBA", (300, 120), (10, 120, 60, 255))):
+            data, _ = docs_pdf.render_pdf(s)
+        self.assertEqual(data.count(b"/Subtype /Image"), 1)
+        self.assertIn(b"/XObject << /Im1 ", data)
+        s["seller"]["logo"] = "stores/logos/not-there.png"
+        data, _ = docs_pdf.render_pdf(s)
+        self.assertNotIn(b"/Subtype /Image", data)
+        self.assertTrue(data.startswith(b"%PDF"))
+
+    def test_column_titles_sit_over_their_numbers(self):
+        """لبهٔ عنوانِ «مبلغ» و لبهٔ عددِ زیرش یکی است."""
+        d = docs_pdf._Doc(self.snap())
+        seen = {}
+        real = d.page.text
+
+        def text(x, y, s, *a, align="l", **k):
+            """جای هر متن را ثبت می‌کند."""
+            seen[s] = (round(x, 1), align)
+            return real(x, y, s, *a, align=align, **k)
+
+        d.page.text = text
+        d.y = 100
+        d.table([("desc", 30, "t"), ("amount", 14, "n")], [["کالا", "۹٫۰۰"]])
+        self.assertEqual(seen["مبلغ"], seen["۹٫۰۰"])
+        self.assertEqual(seen["شرحِ کالا"], seen["کالا"])

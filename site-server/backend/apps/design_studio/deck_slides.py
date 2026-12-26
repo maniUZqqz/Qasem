@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 
-from . import colors, scene, typeset
+from . import colors, images, scene, typeset
 from .scene import gradient
 
 #: «منبع»ی که مسیرِ فایلِ داخلی است («docs/…/brand-facts-fa.md — بخش ۲») برای تماشاگر معنا ندارد؛ فقط در دادهٔ سند و بازبینی می‌ماند
@@ -34,10 +34,10 @@ class Ctx:
 
     متدها: T, theme, price.
     """
-    def __init__(self, settings: dict, kit: dict, products: dict[int, dict], store_name: str, contacts: list[dict], has_logo: bool):
+    def __init__(self, settings: dict, kit: dict, products: dict[int, dict], store_name: str, contacts: list[dict], has_logo: bool, src=None):
         """سازنده: مقداردهیِ اولیهٔ شیء
 
-        ورودی: settings, kit, products, store_name, contacts, has_logo.
+        ورودی: settings, kit, products, store_name, contacts, has_logo، src (منبعِ عکس‌ها؛ برای دیدنِ اندازه و پس‌زمینهٔ عکس).
         """
         self.s = {**DEFAULTS, **(settings or {})}
         self.kit = kit
@@ -51,6 +51,7 @@ class Ctx:
         self.digits = self.s.get("digits", "fa")
         self.index = 0
         self.total = 1
+        self.src = src
 
     def T(self, t) -> str:
         """اعدادِ متن را با رقم‌های انتخاب‌شدهٔ سند تایپ‌ست می‌کند.
@@ -132,7 +133,7 @@ def _title(ctx: Ctx, els: list, spec: dict, th: dict, *, ph: str = "عنوانِ
     """
     y = 64.0
     if kicker:
-        els.append(scene.text("kicker", M, y, W - 2 * M, 36, kicker, font=ctx.bf, weight=600, size=28, color=th["primary"], max_lines=1, align="right"))
+        els.append(scene.text("kicker", M, y, W - 2 * M, 44, kicker, font=ctx.bf, weight=600, size=28, color=th["primary"], max_lines=1, align="right"))
         y += 40
     _t(ctx, els, "title", M, y, W - 2 * M, 96, spec.get("title"), ph_text=ph, size=64, weight=800, th=th, font=ctx.hf, lh=1.25, max_lines=1, shrink=0.4, align="right")
     els.append(scene.rect("bar", W - M - 120, y + 92, 120, 8, th["primary"], radius=4))
@@ -148,6 +149,23 @@ def _attr_point(key, value) -> str:
 
     v = prod.sample_codes(value, 56) if str(key).startswith("نمونه کد") else value
     return f"{key}: {v}"
+
+
+def _spec_rows(ctx: Ctx, els: list, th: dict, id: str, x: float, y: float, w: float, rows: list[tuple[str, str]], *, size: float, max_h: float, fg: str = "", muted: str = "",
+               line: str = "", lead: float = 0.36) -> float:
+    """ردیف‌های «نام | مقدار» با خطِ جداکننده؛ ردیفی که جا نشود کشیده نمی‌شود. خروجی: y زیرِ آخرین ردیف."""
+    fg, muted, line = fg or th["fg"], muted or th["muted"], line or th["line"]
+    kw, y0 = w * lead, y
+    for i, (k, v) in enumerate(rows):
+        vw = w - kw - 16
+        h = max(size * 1.9, typeset.layout_text(ctx.T(v), font=ctx.bf, weight=600, size=size, w=vw, lh=1.4, max_lines=2, shrink=0.2)["h"] + size * 0.55)
+        if y + h > y0 + max_h + 0.5:
+            continue
+        els.append(scene.text(f"{id}{i}-k", x + w - kw, y, kw, h, k, font=ctx.bf, weight=500, size=size * 0.9, color=muted, align="right", valign="middle", lh=1.25, max_lines=2, shrink=0.3))
+        els.append(scene.text(f"{id}{i}", x, y, vw, h, v, font=ctx.bf, weight=600, size=size, color=fg, lh=1.4, max_lines=2, shrink=0.2, align="right", valign="middle"))
+        y += h
+        els.append(scene.line(f"{id}{i}-ln", x, y, x + w, y, line, 2, opacity=0.7))
+    return y
 
 
 def _product_ref(ctx: Ctx, spec: dict) -> dict | None:
@@ -177,14 +195,15 @@ def s_title(spec, ctx):
     img = spec.get("image")
     tw = W - 2 * M - (640 if img else 0)
     if spec.get("kicker"):
-        els.append(scene.text("kicker", W - M - tw, 330, tw, 44, spec["kicker"], font=ctx.bf, weight=600, size=34, color=th["accent"], align="right", max_lines=1))
+        els.append(scene.text("kicker", W - M - tw, 326, tw, 54, spec["kicker"], font=ctx.bf, weight=600, size=34, color=th["accent"], align="right", max_lines=1))
     _t(ctx, els, "title", W - M - tw, 390, tw, 300, spec.get("title"), ph_text="عنوانِ ارائه", size=112, weight=800, th=th, font=ctx.hf, lh=1.2, max_lines=3, shrink=0.45, align="right")
     els.append(scene.rect("bar", W - M - 180, 372, 180, 10, th["accent"], radius=5))
-    _t(ctx, els, "subtitle", W - M - tw, 720, tw, 150, spec.get("subtitle"), ph_text="زیرعنوان", size=42, weight=400, th=th, lh=1.6, max_lines=3, shrink=0.2, align="right", opacity=0.9)
+    th_h = typeset.layout_text(ctx.T(spec.get("title") or "عنوان"), font=ctx.hf, weight=800, size=112, w=tw, h=300, lh=1.2, max_lines=3, shrink=0.45)["h"]
+    _t(ctx, els, "subtitle", W - M - tw, 390 + min(300.0, th_h) + 34, tw, 200, spec.get("subtitle"), ph_text="زیرعنوان", size=42, weight=400, th=th, lh=1.6, max_lines=3, shrink=0.2, align="right", opacity=0.9)
     if spec.get("date"):
-        els.append(scene.text("date", W - M - tw, 920, 700, 52, spec["date"], font=ctx.bf, weight=500, size=30, color=th["fg"], opacity=0.8, align="right", max_lines=1))
+        els.append(scene.text("date", W - M - 700, 920, 700, 52, spec["date"], font=ctx.bf, weight=500, size=30, color=th["fg"], opacity=0.8, align="right", max_lines=1))
     if img:
-        els.append(scene.image("image", M, 190, 520, 700, img, radius=36, role="image", shadow={"dx": 0, "dy": 14, "blur": 40, "color": "#000000", "opacity": 0.35}))
+        els += _picture(ctx, "image", M, 190, 520, 700, img, radius=36, shadow={"dx": 0, "dy": 14, "blur": 40, "color": "#000000", "opacity": 0.35})
     return th, els
 
 
@@ -196,15 +215,16 @@ def s_agenda(spec, ctx):
     """
     th = ctx.theme("body")
     els: list[dict] = []
-    y = _title(ctx, els, spec, th, ph="دستورِ جلسه")
+    y = _title(ctx, els, spec, th, ph="در این ارائه")
     items = [str(i) for i in (spec.get("items") or []) if str(i).strip()][:8]
     if not items:
         _t(ctx, els, "item0", M, y, W - 2 * M, 60, "", ph_text="موضوع‌ها را بنویس", size=36, th=th, align="right")
     n = len(items)
-    cols = 2 if n > 4 else 1
+    cols = 2 if n > 5 else 1
     per = (n + cols - 1) // cols
     colw = (W - 2 * M - (60 if cols == 2 else 0)) / cols
-    rh = min(120, (H - 140 - y) / max(1, per))
+    rh = min(190, (H - 130 - y) / max(1, per))                    # ردیف‌ها ارتفاعِ اسلاید را پر می‌کنند؛ نیمهٔ پایین خالی نمی‌ماند
+    fs = 36 + min(12, max(0, (rh - 120) * 0.17))
     for i, it in enumerate(items):
         c, r = divmod(i, per)
         x = W - M - colw - c * (colw + 60)
@@ -212,7 +232,7 @@ def s_agenda(spec, ctx):
         els.append(scene.rect(f"row{i}", x, yy, colw, rh - 18, th["surface"], radius=22, stroke={"color": th["line"], "w": 2}))
         els.append(scene.ellipse(f"dot{i}", x + colw - 84, yy + (rh - 18 - 60) / 2, 60, 60, th["primary"]))
         els.append(scene.text(f"num{i}", x + colw - 84, yy + (rh - 18 - 60) / 2, 60, 60, str(i + 1), font=ctx.hf, weight=800, size=30, color=th["on_primary"], align="center", valign="middle", max_lines=1))
-        els.append(scene.text(f"item{i}", x + 32, yy, colw - 140, rh - 18, it, font=ctx.bf, weight=600, size=36, color=th["fg"], valign="middle", max_lines=2, shrink=0.25, align="right"))
+        els.append(scene.text(f"item{i}", x + 32, yy, colw - 140, rh - 18, it, font=ctx.bf, weight=600, size=fs, color=th["fg"], valign="middle", max_lines=2, shrink=0.25, align="right"))
     _chrome(ctx, els, th)
     return th, els
 
@@ -234,15 +254,44 @@ def s_text(spec, ctx):
     if not bullets:
         _t(ctx, els, "b0", W - M - tw, y, tw, 70, "", ph_text="نکته‌ها را بنویس", size=38, th=th, align="right")
     avail = H - 130 - y
-    rh = min(130, avail / max(1, len(bullets)))
+    size, hs = 40.0, []
+    for size in (40.0, 37.0, 34.0, 31.0, 28.0):                     # بزرگ‌ترین اندازه‌ای که همهٔ نکته‌ها کامل جا شوند (نه خطِ بریده)
+        hs = [typeset.layout_text(ctx.T(b), font=ctx.bf, weight=400, size=size, w=tw - 60, lh=1.6)["h"] for b in bullets]
+        if sum(hs) + 22 * max(0, len(hs) - 1) <= avail:
+            break
+    over = max(0.0, sum(hs) + 22 * max(0, len(hs) - 1) - avail)
+    if over:
+        hs = [h * (avail - 22 * (len(hs) - 1)) / sum(hs) for h in hs]
+    gap = min(54.0, max(22.0, (avail - sum(hs)) / max(1, len(hs))))
+    yy = y + 6
     for i, b in enumerate(bullets):
-        yy = y + i * rh
-        els.append(scene.ellipse(f"bul{i}", W - M - 22, yy + 24, 22, 22, th["primary"]))
-        els.append(scene.text(f"b{i}", W - M - tw, yy + 6, tw - 60, rh - 6, b, font=ctx.bf, weight=400, size=38, color=th["fg"], lh=1.55, max_lines=3, shrink=0.25, align="right"))
+        els.append(scene.ellipse(f"bul{i}", W - M - 22, yy + size * 0.8 - 11, 22, 22, th["primary"]))
+        els.append(scene.text(f"b{i}", W - M - tw, yy, tw - 60, hs[i] + 4, b, font=ctx.bf, weight=400, size=size, color=th["fg"], lh=1.6, shrink=0.3 if over else 0.0, align="right"))
+        yy += hs[i] + gap
     if img:
-        els.append(scene.image("image", M, y, 620, H - 130 - y, img, radius=32, role="image", shadow={"dx": 0, "dy": 10, "blur": 30, "color": "#000000", "opacity": 0.18}))
+        els += _picture(ctx, "image", M, y, 620, H - 130 - y, img, radius=32, shadow={"dx": 0, "dy": 10, "blur": 30, "color": "#000000", "opacity": 0.18})
     _chrome(ctx, els, th)
     return th, els
+
+
+def _picture(ctx, id: str, x: float, y: float, w: float, h: float, ref: str, *, radius: float, shadow: dict, role: str = "image", alt: str = "") -> list[dict]:
+    """عکسِ اسلاید در کادرِ w×h بی آنکه کالا یا نوشتهٔ عکس بریده شود؛ خروجی: عنصرها.
+
+    کالای پس‌زمینهٔ شفاف یا بریده‌شونده روی کارتِ سفید کامل می‌آید (سایهٔ مستطیلی پشتِ عکسِ شفاف لکهٔ خاکستری می‌شد)؛ پوستر و صحنه‌ای که بریده می‌شد قابی به
+    نسبتِ خودش می‌گیرد، وسطِ همان کادر؛ بقیه مثلِ قبل کادر را پر می‌کند."""
+    q = ctx.src.quality(ref) if ctx.src is not None and ref else None
+    kw = {"alt": alt} if alt else {}
+    product = bool(q) and (q.get("alpha") or q.get("plain", 0) >= 0.6)
+    cut = images.crop_cuts(q, w, h)
+    if product and (cut or q.get("alpha")):
+        pad = min(w, h) * 0.06
+        return [scene.rect(id + "-card", x, y, w, h, "#ffffff", radius=radius, stroke={"color": "#e5e7eb", "w": 2}, shadow=shadow, role="decor"),
+                scene.image(id, x + pad, y + pad, w - 2 * pad, h - 2 * pad, ref, fit="contain", role=role, **kw)]
+    if cut:
+        k = min(w / q["w"], h / q["h"])
+        fw, fh = q["w"] * k, q["h"] * k
+        return [scene.image(id, x + (w - fw) / 2, y + (h - fh) / 2, fw, fh, ref, radius=radius, role=role, shadow=shadow, **kw)]
+    return [scene.image(id, x, y, w, h, ref, radius=radius, role=role, shadow=shadow, **kw)]
 
 
 def s_product(spec, ctx):
@@ -263,33 +312,47 @@ def s_product(spec, ctx):
     ref = (p.get("images") or [""])[0]
     iw = 760
     if ref:
-        els.append(scene.image(pid + "-img", M, 110, iw, H - 260, ref, radius=40, role="product-image", alt=p["name"], shadow={"dx": 0, "dy": 14, "blur": 36, "color": "#000000", "opacity": 0.22}))
+        els += _picture(ctx, pid + "-img", M, 110, iw, H - 260, ref, radius=40, role="product-image", alt=p["name"], shadow={"dx": 0, "dy": 14, "blur": 36, "color": "#000000", "opacity": 0.22})
     else:
         els.append(scene.rect(pid + "-img", M, 110, iw, H - 260, gradient(135, (0, th["accent"], 1), (1, th["primary"], 1)), radius=40))
         els.append(scene.text(pid + "-ch", M, 110, iw, H - 260, p["name"][:1], font=ctx.hf, weight=800, size=300, color="#ffffff", opacity=0.5, align="center", valign="middle", max_lines=1))
     x = M + iw + 70
     tw = W - M - x
     if p.get("category"):
-        els.append(scene.text("kicker", x, 110, tw, 40, p["category"], font=ctx.bf, weight=600, size=28, color=th["primary"], align="right", max_lines=1))
+        els.append(scene.text("kicker", x, 110, tw, 44, p["category"], font=ctx.bf, weight=600, size=28, color=th["primary"], align="right", max_lines=1))
     els.append(scene.text(pid + "-name", x, 154, tw, 170, spec.get("title") or p["name"], font=ctx.hf, weight=800, size=62, color=th["fg"], lh=1.25, max_lines=3, shrink=0.4, align="right"))
-    body = spec.get("text") or p.get("short") or p.get("desc") or ""
-    els.append(scene.text(pid + "-desc", x, 340, tw, 250, body, font=ctx.bf, size=32, color=th["muted"] if th.get("dark") else colors.darken(th["fg"], 0.0), lh=1.7, max_lines=6, shrink=0.2, align="right"))
-    points = [str(t) for t in (spec.get("points") or []) if str(t).strip()] or [_attr_point(k, v) for k, v in (p.get("attrs") or [])][:4]
-    cy = 610.0
-    limit = H - 270
-    for i, pt in enumerate(points[:4]):
-        lay = typeset.layout_text(ctx.T(pt), font=ctx.bf, weight=500, size=30, w=tw - 40, lh=1.4, max_lines=2)
-        hh = max(46.0, lay["h"] + 6)
+    from . import products as prod
+
+    price = ctx.price(p)
+    limit = H - (270 if price else 150)
+    body = spec.get("text") or prod.pitch(p, 330)
+    name_h = typeset.layout_text(ctx.T(spec.get("title") or p["name"]), font=ctx.hf, weight=800, size=62, w=tw, lh=1.25, max_lines=3)["h"]
+    cy = 154 + min(170.0, name_h) + 26                              # توضیح درست زیرِ نام می‌آید (یک‌خطی یا سه‌خطی)، نه در جای ثابت با فاصلهٔ خالی
+    points = [str(t) for t in (spec.get("points") or []) if str(t).strip()]
+    rows = [] if points else prod.buyer_specs(p, 6)
+    size = 36 if len(body) < 150 else 32
+    body_max = (limit - cy) * (0.45 if rows or points else 1.0)
+    body_h = min(body_max, typeset.layout_text(ctx.T(body), font=ctx.bf, size=size, w=tw, lh=1.7, max_lines=6)["h"]) if body else 0.0
+    if body:
+        els.append(scene.text(pid + "-desc", x, cy, tw, body_h + 4, body, font=ctx.bf, size=size, color=th["muted"] if th.get("dark") else colors.darken(th["fg"], 0.0), lh=1.7, max_lines=6,
+                              shrink=0.2, align="right"))
+        cy += body_h + 30
+    for i, pt in enumerate(points[:5]):
+        lay = typeset.layout_text(ctx.T(pt), font=ctx.bf, weight=500, size=32, w=tw - 40, lh=1.4, max_lines=2)
+        hh = max(48.0, lay["h"] + 6)
         if cy + hh > limit:
             break
         els.append(scene.ellipse(f"pt{i}-dot", W - M - 18, cy + 14, 18, 18, th["primary"]))
-        els.append(scene.text(f"pt{i}", x, cy, tw - 40, hh, pt, font=ctx.bf, weight=500, size=30, color=th["fg"], lh=1.4, max_lines=2, shrink=0.15, align="right", valign="top"))
-        cy += hh + 12
-    price = ctx.price(p)
+        els.append(scene.text(f"pt{i}", x, cy, tw - 40, hh, pt, font=ctx.bf, weight=500, size=32, color=th["fg"], lh=1.4, max_lines=2, shrink=0.15, align="right", valign="top"))
+        cy += hh + 14
+    end_y = cy
+    if rows:                                                        # مشخصاتِ ثبت‌شده در جدولِ «نام | مقدار» که از ته سالن هم خوانده می‌شود
+        end_y = _spec_rows(ctx, els, th, "pt", x, cy, tw, rows, size=32, max_h=limit - cy)
     if price:
         pw = min(tw, typeset.measure(price, ctx.hf, 800, 48) + 110)
-        els.append(scene.rect(pid + "-price-bg", x, H - 250, pw, 100, th["primary"], radius=50))
-        els.append(scene.text(pid + "-price", x, H - 250, pw, 100, price, font=ctx.hf, weight=800, size=48, color=th["on_primary"], align="center", valign="middle", max_lines=1, shrink=0.4))
+        py = min(H - 250.0, end_y + 44)                             # قیمت دنبالِ مشخصات و هم‌ترازِ راستِ متن می‌آید، نه تنها در گوشه
+        els.append(scene.rect(pid + "-price-bg", x + tw - pw, py, pw, 100, th["primary"], radius=50))
+        els.append(scene.text(pid + "-price", x + tw - pw, py, pw, 100, price, font=ctx.hf, weight=800, size=48, color=th["on_primary"], align="center", valign="middle", max_lines=1, shrink=0.4))
     _chrome(ctx, els, th)
     return th, els
 
@@ -314,9 +377,11 @@ def s_comparison(spec, ctx):
             p = None
         name = it.get("name") or (p["name"] if p else "")
         price = it.get("price") or (ctx.price(p) if p else "")
-        pts = [str(x) for x in (it.get("points") or []) if str(x).strip()] or ([_attr_point(k, v) for k, v in (p.get("attrs") or [])][:5] if p else [])
-        if p and not pts and p.get("short"):
-            pts = [p["short"]]
+        from . import products as prod
+
+        pts = [str(x) for x in (it.get("points") or []) if str(x).strip()] or ([f"{k}: {v}" for k, v in prod.buyer_specs(p, 5)] if p else [])
+        if p and len(pts) < 3 and prod.pitch(p, 170) not in pts:    # ویژگیِ ثبت‌شده کم است ⇒ اول یک جملهٔ معرفی، تا ستون نیمه‌خالی نماند
+            pts = [t for t in [prod.pitch(p, 170)] if t] + pts
         cols.append({"name": name, "price": price, "points": pts, "ref": (p.get("images") or [""])[0] if p else it.get("image", ""), "id": f"c{len(cols)}", "hi": bool(it.get("highlight"))})
     if not cols:
         _t(ctx, els, "c0", M, y, W - 2 * M, 70, "", ph_text="دو یا سه مورد را برای مقایسه انتخاب کن", size=38, th=th, align="right")
@@ -330,17 +395,27 @@ def s_comparison(spec, ctx):
         els.append(scene.rect(c["id"] + "-card", x, y, cw, ch, th["primary"] if hl else th["surface"], radius=30, stroke=None if hl else {"color": th["line"], "w": 2},
                               shadow={"dx": 0, "dy": 8, "blur": 24, "color": "#000000", "opacity": 0.10}))
         fg = th["on_primary"] if hl else th["fg"]
-        yy = y + 34
-        els.append(scene.text(c["id"] + "-name", x + 34, yy, cw - 68, 110, c["name"], font=ctx.hf, weight=800, size=38, color=fg, lh=1.3, max_lines=2, shrink=0.35, align="right"))
-        yy += 112
+        yy = y + 30
+        if c["ref"]:                                                # عکسِ هر گزینه بالای ستونش: تماشاگر اول کالا را می‌شناسد بعد عددها را می‌خواند
+            ph = 280.0 if n == 2 else 230.0
+            els.append(scene.rect(c["id"] + "-imgbg", x + 30, yy, cw - 60, ph, "#ffffff", radius=22, role="decor"))
+            els.append(scene.image(c["id"] + "-img", x + 42, yy + 10, cw - 84, ph - 20, c["ref"], fit="contain", radius=14, role="product-image", alt=c["name"]))
+            yy += ph + 20
+        nh = min(110.0, typeset.layout_text(ctx.T(c["name"]), font=ctx.hf, weight=800, size=40, w=cw - 68, lh=1.3, max_lines=2)["h"])
+        els.append(scene.text(c["id"] + "-name", x + 34, yy, cw - 68, nh + 4, c["name"], font=ctx.hf, weight=800, size=40, color=fg, lh=1.3, max_lines=2, shrink=0.35, align="right"))
+        yy += nh + 10
         if c["price"]:
             els.append(scene.text(c["id"] + "-price", x + 34, yy, cw - 68, 70, c["price"], font=ctx.hf, weight=800, size=46, color=th["accent"] if hl else th["primary"], align="right", max_lines=1, shrink=0.4))
             yy += 90
         els.append(scene.line(c["id"] + "-rule", x + 34, yy, x + cw - 34, yy, th["on_primary"] if hl else th["line"], 2, opacity=0.5))
         yy += 24
-        per = max(1, int((y + ch - 30 - yy) // 78))
-        for j, pt in enumerate(c["points"][:per]):
-            els.append(scene.text(f"{c['id']}-pt{j}", x + 34, yy + j * 78, cw - 68, 70, pt, font=ctx.bf, weight=400, size=28, color=fg, lh=1.5, max_lines=2, shrink=0.2, align="right"))
+        for j, pt in enumerate(c["points"]):
+            size = 34 if n < 3 else 28
+            hh = typeset.layout_text(ctx.T(pt), font=ctx.bf, weight=500, size=size, w=cw - 68, lh=1.45, max_lines=5)["h"] + 4
+            if yy + hh > y + ch - 24:
+                break
+            els.append(scene.text(f"{c['id']}-pt{j}", x + 34, yy, cw - 68, hh, pt, font=ctx.bf, weight=500, size=size, color=fg, lh=1.45, max_lines=5, shrink=0.2, align="right"))
+            yy += hh + 12
     _chrome(ctx, els, th)
     return th, els
 
@@ -360,16 +435,17 @@ def s_stats(spec, ctx):
     n = max(1, len(items))
     gap = 36
     cw = (W - 2 * M - gap * (n - 1)) / n
-    ch = 460
+    ch = min(600.0, H - 160 - y)
+    big = 132 if n <= 3 else 104
     for i, it in enumerate(items):
         x = W - M - cw - i * (cw + gap)
         sid = f"s{i}"
         els.append(scene.rect(sid + "-card", x, y + 20, cw, ch, th["surface"], radius=30, stroke={"color": th["line"], "w": 2}))
-        els.append(scene.rect(sid + "-bar", x + cw - 12, y + 60, 8, 120, th["primary"], radius=4))
+        els.append(scene.rect(sid + "-bar", x + cw - 12, y + 90, 8, 160, th["primary"], radius=4))
         val = str(it.get("value", ""))
-        els.append(scene.text(sid + "-value", x + 24, y + 60, cw - 80, 150, val, font=ctx.hf, weight=800, size=96 if len(val) <= 8 else 60, color=th["primary"], align="right", valign="middle",
+        els.append(scene.text(sid + "-value", x + 24, y + 80, cw - 80, 190, val, font=ctx.hf, weight=800, size=big if len(val) <= 8 else 64, color=th["primary"], align="right", valign="middle",
                               max_lines=1 if len(val) <= 8 else 2, shrink=0.45, lh=1.2))
-        els.append(scene.text(sid + "-label", x + 24, y + 230, cw - 48, 110, it.get("label", ""), font=ctx.bf, weight=600, size=34, color=th["fg"], lh=1.4, max_lines=3, shrink=0.25, align="right"))
+        els.append(scene.text(sid + "-label", x + 24, y + 300, cw - 60, 170, it.get("label", ""), font=ctx.bf, weight=600, size=40, color=th["fg"], lh=1.4, max_lines=3, shrink=0.25, align="right"))
         src = str(it.get("source") or "").strip()
         shown = public_source(src)
         if shown:

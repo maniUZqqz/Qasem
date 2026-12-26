@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from apps.common import bidi as fa_bidi
 
-from . import colors, products as prod, qr, scene, typeset
+from . import colors, images, products as prod, qr, scene, typeset
 from .scene import gradient
 
 
@@ -60,10 +60,10 @@ class Ctx:
     متدها: cw, T, price.
     """
     def __init__(self, settings: dict, kit: dict, products: dict[int, dict], store_name: str, contacts: list[dict], *, toc: list | None = None,
-                 total: int = 1, has_logo: bool = False):
+                 total: int = 1, has_logo: bool = False, src=None):
         """سازنده: مقداردهیِ اولیهٔ شیء
 
-        ورودی: settings, kit, products, store_name, contacts, toc=None, total=1, has_logo=False.
+        ورودی: settings, kit, products, store_name, contacts, toc=None, total=1, has_logo=False، src=None (منبعِ عکس‌ها؛ برای دیدنِ اندازه و پس‌زمینهٔ عکس).
         فراخوانی می‌کند: page_geometry.
         """
         self.s = {**DEFAULTS, **(settings or {})}
@@ -80,6 +80,20 @@ class Ctx:
         self.has_logo = has_logo and bool(self.s.get("show_logo", True))
         self.digits = self.s.get("digits", "fa")
         self.index = 0
+        self.src = src
+        self._quality: dict[str, dict | None] = {}
+
+    def quality(self, ref: str) -> dict | None:
+        """اندازه و جنسِ عکس (images.ImageSource.quality)، یک بار برای هر عکس؛ بی منبع یا فایلِ نبود ⇒ None."""
+        if ref and ref not in self._quality:
+            self._quality[ref] = self.src.quality(ref) if self.src is not None else None
+        return self._quality.get(ref)
+
+    def fit(self, ref: str, w: float, h: float) -> str:
+        """«cover» یا «contain» برای این عکس در این کادر: انتخابِ کاربر، وگرنه هر جا پر کردنِ کادر خودِ کالا را ببُرد عکس کامل می‌آید."""
+        if self.s.get("image_fit") == "contain":
+            return "contain"
+        return "contain" if images.crop_cuts(self.quality(ref), w, h) else "cover"
 
     @property
     def cw(self) -> float:
@@ -193,10 +207,167 @@ def _product_image(c: Ctx, els: list, id: str, p: dict, x, y, w, h, radius) -> N
     """
     ref = (p.get("images") or [""])[0]
     if ref:
-        fit = "contain" if c.s.get("image_fit") == "contain" else "cover"            # «contain»: کالای بلند در شبکه بریده نمی‌شود
+        fit = c.fit(ref, w, h)                                   # کالای بلند و پوسترِ نوشته‌دار در شبکه بریده نمی‌شود
         els.append(scene.image(id, x, y, w, h, ref, fit=fit, radius=radius, role="product-image", alt=p.get("name", "")))
     else:
         _placeholder(c, els, id, x, y, w, h, p.get("name", ""), radius if not isinstance(radius, list) else radius[0])
+
+
+def _reach(c: Ctx) -> dict | None:
+    """اولین راهِ تماسِ مستقیم (واتساپ/تلفن) از پروفایلِ فروشگاه؛ نبود ⇒ None."""
+    return next((x for x in c.contacts if x.get("kind") in ("whatsapp", "phone") and x.get("value")), None)
+
+
+def _contact_strip(c: Ctx, els: list, y: float, h: float = 0) -> float:
+    """نوارِ «راهِ سفارش» (عنوانِ متناسب با فروشگاه + شمارهٔ ثبت‌شده) در پهنای صفحه؛ خروجی: y بعدی. بی‌تماس ⇒ همان y و چیزی کشیده نمی‌شود."""
+    r, u, pal = _reach(c), c.u, c.pal
+    if not r:
+        return y
+    h = h or 16 * u
+    els.append(scene.rect("help-box", c.m, y, c.cw, h, pal["light"], radius=3 * u, stroke={"color": pal["line"], "w": 0.25 * u}))
+    els.append(scene.text("help-title", c.m + c.cw / 2, y, c.cw / 2 - 6 * u, h, help_title(c), font=c.hf, weight=700, size=4.2 * u, color=pal["primary"], align="right", valign="middle",
+                          max_lines=1, shrink=0.4))
+    els.append(scene.text("help-value", c.m + 6 * u, y, c.cw / 2 - 8 * u, h, f"{r['label']}: {r['value']}", font=c.bf, weight=700, size=4.6 * u, color=pal["text"], align="left",
+                          valign="middle", max_lines=1, shrink=0.4, **({"link": {"url": r["href"]}} if r.get("href") else {})))
+    return y + h
+
+
+def _spec_table(c: Ctx, els: list, id: str, x: float, y: float, w: float, rows: list[tuple[str, str]], *, size: float, max_h: float, lead: float = 0.34, lines: int = 2) -> float:
+    """جدولِ دوستونهٔ «نام | مقدار» از ``products.buyer_specs``؛ ردیفی که در ``max_h`` جا نشود کشیده نمی‌شود (نصفه یا روی‌هم نه). خروجی: y زیرِ آخرین ردیف."""
+    pal, u = c.pal, c.u
+    kw, pad, y0, k = w * lead, size * 0.75, y, 0
+    for i, (key, val) in enumerate(rows):
+        vw = w - kw - 2 * pad
+        lay = typeset.layout_text(c.T(val), font=c.bf, weight=600, size=size, w=vw, lh=1.4, max_lines=lines, shrink=0.15)
+        h = max(size * 2.15, lay["h"] + size * 0.8)
+        if y + h > y0 + max_h + 0.01:
+            continue
+        if k % 2 == 0:
+            els.append(scene.rect(f"{id}-r{i}", x, y, w, h, pal["light"], radius=size * 0.35))
+        els.append(scene.text(f"{id}-k{i}", x + w - kw - pad / 2, y, kw - pad / 2, h, key, font=c.bf, weight=500, size=size * 0.94, color=pal["muted"], align="right", valign="middle",
+                              lh=1.25, max_lines=2, shrink=0.3))
+        els.append(scene.text(f"{id}-v{i}", x + pad, y, vw, h, val, font=c.bf, weight=600, size=size, color=pal["text"], align="right", valign="middle", lh=1.4, max_lines=lines,
+                              shrink=0.15, dir=cell_dir(val)))
+        y += h
+        k += 1
+    return y
+
+
+def _text_h(c: Ctx, text: str, size: float, w: float, lh: float, lines: int, weight: int = 400, font: str = "") -> float:
+    """بلندیِ واقعیِ یک متن در این پهنا (برای چیدنِ پشتِ سرِ هم، بی جای خالی و بی روی‌هم‌افتادن)."""
+    return typeset.layout_text(c.T(text), font=font or c.bf, weight=weight, size=size, w=w, lh=lh, max_lines=lines)["h"] if text else 0.0
+
+
+def _shown_price(c: Ctx, p: dict) -> str:
+    """قیمتِ روی کارت؛ «—» (بی قیمت و بی یادداشت) قرص نمی‌گیرد."""
+    t = c.price(p)
+    return "" if t == "—" else t
+
+
+def _scene_ratio(c: Ctx, ref: str) -> float:
+    """نسبتِ پهنا به بلندیِ عکسی که صحنه/پوستر است (نه کالا روی زمینهٔ ساده)؛ کالا یا عکسِ ناشناخته ⇒ ۰. قابِ صحنه به نسبتِ خودش است تا نوارِ سفید نداشته باشد و بریده نشود."""
+    q = c.quality(ref) if ref else None
+    return q["w"] / (q["h"] or 1) if q and not q.get("alpha") and q.get("plain", 0) < 0.6 else 0.0
+
+
+def _picture_card(c: Ctx, els: list, pid: str, p: dict, x: float, y: float, w: float, h: float) -> None:
+    """قابِ بزرگِ عکسِ محصول: عکسی که کامل (contain) می‌آید روی کارتِ سفید با حاشیه می‌نشیند؛ عکسی که کادر را پر می‌کند تا لبهٔ قاب می‌آید."""
+    pal, u = c.pal, c.u
+    els.append(scene.rect(pid + "-card", x, y, w, h, "#ffffff", radius=4 * u, stroke={"color": pal["line"], "w": 0.25 * u},
+                          shadow={"dx": 0, "dy": 0.8 * u, "blur": 2.5 * u, "color": "#000000", "opacity": 0.07}))
+    ref = (p.get("images") or [""])[0]
+    pad = 5 * u if ref and c.fit(ref, w, h) == "contain" else 0
+    _product_image(c, els, pid + "-img", p, x + pad, y + pad, w - 2 * pad, h - 2 * pad, (4 * u if not pad else 1.5 * u))
+
+
+def _feature(c: Ctx, els: list, p: dict, y: float, bottom: float) -> None:
+    """یک کالا در یک صفحه: عکسِ بزرگ، نام، معرفی، جدولِ مشخصات، قیمت و راهِ سفارش؛ بلندیِ عکس هر چه از متن می‌ماند را می‌گیرد تا صفحه نیمه‌خالی نماند.
+
+    صفحهٔ خوابیده ⇒ عکس نیمهٔ راست، متن نیمهٔ چپ."""
+    pal, u, m = c.pal, c.u, c.m
+    pid, price = f"p{p['id']}", _shown_price(c, p)
+    specs, text = prod.buyer_specs(p, 9), prod.pitch(p, 560)
+    wide = c.W > c.H * 1.05
+    strip = 16 * u + 5 * u if _reach(c) else 0
+    area = bottom - y - strip
+    tw = c.cw * 0.5 - 4 * u if wide else c.cw
+    nw = tw if wide or not price else tw - min(tw * 0.4, typeset.measure(price, c.bf, 700, 5.4 * u) + 11 * u) - 5 * u
+    name_h = _text_h(c, p["name"], 7.4 * u, nw, 1.3, 2, 800, c.hf)
+    text_h = _text_h(c, text, 4.3 * u, tw, 1.8, 7)
+    ghost: list = []
+    spec_h = _spec_table(c, ghost, "g", 0, 0, tw, specs, size=4 * u, max_h=area * (0.6 if wide else 0.42)) if specs else 0.0
+    if wide:
+        _picture_card(c, els, pid, p, c.W - m - (c.cw * 0.5 - 4 * u), y, c.cw * 0.5 - 4 * u, area)
+        x, ty = m, y
+    else:
+        need = name_h + 4 * u + (text_h + 5 * u if text else 0) + spec_h
+        ih = min(area * 0.66, max(area * 0.34, area - need - 8 * u))
+        ratio = _scene_ratio(c, (p.get("images") or [""])[0])
+        if ratio >= 1.2:
+            ih = min(ih, c.cw / ratio)
+        slack = min(8 * u, max(0.0, area - need - 8 * u - ih) / 4)   # جای مانده بینِ بخش‌ها پخش می‌شود، نه یکجا پایینِ صفحه
+        _picture_card(c, els, pid, p, m, y, c.cw, ih)
+        x, ty = m, y + ih + 7 * u + slack
+    els.append(scene.text(pid + "-name", x + tw - nw, ty, nw, name_h + 1 * u, p["name"], font=c.hf, weight=800, size=7.4 * u, color=pal["text"], lh=1.3, max_lines=2, shrink=0.3, align="right"))
+    if price:
+        py = ty if not wide else y + area - 11 * u
+        _pill(c, els, pid + "-price", x, py, price, size=5.4 * u, fill=pal["primary"], color=pal["on_primary"], h=11 * u, max_w=tw * (1 if wide else 0.4))
+        if p.get("compare_at") and p.get("price") and p["compare_at"] > p["price"]:
+            els.append(scene.text(pid + "-old", x, py + 11.5 * u if not wide else py - 6 * u, tw * 0.4, 5 * u, c.price({**p, "price": p["compare_at"]}), font=c.bf, size=3.4 * u, color=pal["muted"],
+                                  align="left", max_lines=1, strike=True))
+    ty += name_h + 4 * u + (0 if wide else slack)
+    end = y + area - (14 * u if wide and price else 0)
+    if text:
+        h = min(text_h, max(0.0, end - ty - min(spec_h, (end - ty) * 0.5)))
+        if h > 7 * u:
+            els.append(scene.text(pid + "-desc", x, ty, tw, h + 0.5 * u, text, font=c.bf, size=4.3 * u, color=pal["text"], lh=1.8, max_lines=max(1, int(round(h / (4.3 * u * 1.8)))), align="right"))
+            ty += h + 5 * u + (0 if wide else slack)
+    if specs:
+        _spec_table(c, els, pid + "-sp", x, ty, tw, specs, size=4 * u, max_h=end - ty)
+    if strip:
+        _contact_strip(c, els, bottom - 16 * u)
+
+
+def _wide_cards(c: Ctx, els: list, items: list[dict], y: float, bottom: float) -> None:
+    """دو یا سه کالا در صفحهٔ ایستاده: کارت‌های پهنِ تمام‌عرض (عکس راست، نام و معرفی و مشخصات و قیمت چپ) که کلِ صفحه را پر می‌کنند."""
+    pal, u, m = c.pal, c.u, c.m
+    n, gap = len(items), 5 * u
+    if n == 2 and _reach(c):
+        _contact_strip(c, els, bottom - 16 * u)
+        bottom -= 16 * u + gap
+    ch = (bottom - y - gap * (n - 1)) / n
+    pad = 4 * u
+    iw = min(c.cw * 0.42, ch * 1.05)
+    k = 1.0 if n == 2 else 0.88
+    for i, p in enumerate(items):
+        yy, pid, price = y + i * (ch + gap), f"p{p['id']}", _shown_price(c, p)
+        els.append(scene.rect(pid + "-card", m, yy, c.cw, ch, pal["surface"], radius=4 * u, stroke={"color": pal["line"], "w": 0.25 * u},
+                              shadow={"dx": 0, "dy": 0.8 * u, "blur": 2.5 * u, "color": "#000000", "opacity": 0.07}))
+        els.append(scene.rect(pid + "-imgbg", c.W - m - pad - iw, yy + pad, iw, ch - 2 * pad, "#ffffff", radius=2.5 * u, role="decor"))
+        _product_image(c, els, pid + "-img", p, c.W - m - pad - iw, yy + pad, iw, ch - 2 * pad, 2.5 * u)
+        x, tw = m + pad + 1 * u, c.cw - iw - 3 * pad - 1 * u
+        ty = yy + pad + 1 * u
+        name_h = _text_h(c, p["name"], 5.6 * u * k, tw, 1.3, 2, 800, c.hf)
+        els.append(scene.text(pid + "-name", x, ty, tw, name_h + 0.5 * u, p["name"], font=c.hf, weight=800, size=5.6 * u * k, color=pal["text"], lh=1.3, max_lines=2, shrink=0.25, align="right"))
+        ty += name_h + 2.5 * u * k
+        ph = 9 * u * k if price else 0
+        end = yy + ch - pad - (ph + 3 * u if price else 0)
+        specs, text = prod.buyer_specs(p, 7), prod.pitch(p, 230 if n == 2 else 150)
+        fs, lh = 3.6 * u * k, 1.7
+        lines = 5 if n == 2 else 3
+        if not specs:
+            text, lines = prod.pitch(p, 520), max(lines, int((end - ty) / (fs * lh)))
+        th = min(_text_h(c, text, fs, tw, lh, lines), end - ty)
+        if text and th > fs * lh * 0.9:
+            els.append(scene.text(pid + "-desc", x, ty, tw, th + 0.5 * u, text, font=c.bf, size=fs, color=pal["muted"], lh=lh, max_lines=max(1, int(round(th / (fs * lh)))), align="right"))
+            ty += th + 3 * u * k
+        if specs:
+            _spec_table(c, els, pid + "-sp", x, ty, tw, specs, size=3.5 * u * k, max_h=end - ty, lead=0.36)
+        if price:
+            _pill(c, els, pid + "-price", x, yy + ch - pad - ph, price, size=4.4 * u * k, fill=pal["primary"], color=pal["on_primary"], h=ph, max_w=tw)
+        if c.s.get("show_sku") and p.get("sku"):
+            els.append(scene.text(pid + "-sku", x + tw * 0.5, yy + ch - pad - 9 * u * k, tw * 0.5, 9 * u * k, p["sku"], font=c.bf, size=3 * u * k, color=pal["muted"], align="right",
+                                  valign="middle", max_lines=1))
 
 
 def _pids(spec: dict, c: Ctx) -> list[dict]:
@@ -217,6 +388,30 @@ def _pids(spec: dict, c: Ctx) -> list[dict]:
 
 
 # ───────────────────────────── جلد
+
+def _cover_picture(c: Ctx, ref: str, top: float, top_tall: float, bottom: float) -> list[dict]:
+    """عکسِ جلد بی آنکه کالا یا نوشتهٔ عکس بریده شود؛ خروجی: عنصرها.
+
+    کادرِ پهن اگر چیزی از عکس نبُرد همان می‌ماند. وگرنه: کالای پس‌زمینهٔ یک‌دست/شفاف روی کارتِ سفید می‌نشیند (سایهٔ مستطیلی پشتِ عکسِ شفاف لکه می‌شد)،
+    و صحنه/پوستر قابی به نسبتِ خودش می‌گیرد؛ عکسِ ایستاده از بالاتر (top_tall) شروع می‌شود تا ریز نشود."""
+    u, m = c.u, c.m
+    drop = {"dx": 0, "dy": 2 * u, "blur": 6 * u, "color": "#000000", "opacity": 0.3}
+    q = c.quality(ref)
+    product = bool(q) and (q.get("alpha") or q.get("plain", 0) >= 0.6)
+    if not q or (product and not q.get("alpha") and c.fit(ref, c.cw, bottom - top) != "contain"):
+        return [scene.image("hero", m, top, c.cw, bottom - top, ref, radius=6 * u, role="cover-image", shadow=drop)]
+    ratio = q["w"] / (q["h"] or 1)
+    if not product or ratio < 1.25:                                   # به اندازه‌ای که عکس لازم دارد بالا می‌آید، نه بیشتر
+        top = max(top_tall, min(top, bottom - c.cw / ratio))
+    box_h = bottom - top
+    if product:
+        pad = 6 * u
+        return [scene.rect("hero-card", m, top, c.cw, box_h, "#ffffff", radius=6 * u, shadow=drop, role="decor"),
+                scene.image("hero", m + pad, top + pad, c.cw - 2 * pad, box_h - 2 * pad, ref, fit="contain", role="cover-image")]
+    w = min(c.cw, box_h * ratio)
+    h = w / ratio
+    return [scene.image("hero", c.W - m - w, bottom - h, w, h, ref, radius=6 * u, role="cover-image", shadow=drop)]
+
 
 def cover(spec: dict, c: Ctx) -> dict:
     """صفحهٔ «جلد» کاتالوگ (لوگو، عنوان).
@@ -241,9 +436,8 @@ def cover(spec: dict, c: Ctx) -> dict:
     if tag:
         els.append(scene.text("tagline", m, y + 56 * u, c.cw * 0.8, 14 * u, tag, font=c.bf, weight=400, size=5 * u, color="#ffffff", opacity=0.9, lh=1.6, max_lines=3, align="right"))
     img = spec.get("image")
-    top = H * 0.60
     if img:
-        els.append(scene.image("hero", m, top, c.cw, H - top - m - 12 * u, img, radius=6 * u, role="cover-image", shadow={"dx": 0, "dy": 2 * u, "blur": 6 * u, "color": "#000000", "opacity": 0.3}))
+        els += _cover_picture(c, img, H * 0.60, H * (0.47 if tag else 0.42), H - m - 12 * u)
     date = spec.get("date_text") or c.s.get("date_text")
     if date:
         els.append(scene.text("date", m, H - m - 6 * u, c.cw / 2, 6 * u, date, font=c.bf, weight=500, size=3.8 * u, color="#ffffff", opacity=0.85, align="right", valign="middle", max_lines=1))
@@ -345,11 +539,30 @@ def text_page(spec: dict, c: Ctx) -> dict:
             els.append(scene.text(f"stat{i}-l", x + 3 * u, sy + 19 * u, sw - 6 * u, 8 * u, str(s["label"]), font=c.bf, weight=500, size=3.4 * u, color=pal["muted"], align="center",
                                   max_lines=2, shrink=0.2))
         y = sy + sh
-    contact = next((x for x in c.contacts if x.get("kind") in ("whatsapp", "phone") and x.get("value")), None)
-    if contact and y + 36 * u < bottom:                             # راهِ استعلام و سفارش (از پروفایل) زیرِ عددها
+    contact = _reach(c)
+    pics = [r for r in (spec.get("pictures") or []) if r][:3]
+    room = bottom - y - 8 * u - (32 * u if contact else 0)
+    if pics and room > 38 * u:                                      # جای خالیِ زیرِ متن: عکسِ چند کالای همین کاتالوگ (نه صفحهٔ نیمه‌سفید)
+        ph, gap = min(room, 92 * u), 4 * u
+        pw = (c.cw - gap * (len(pics) - 1)) / len(pics)
+        ratios = [_scene_ratio(c, r) for r in pics]
+        if all(ratios):                                             # صحنه‌های برند (نه کالای زمینه‌سفید): همه هم‌بلندی و هر کدام به نسبتِ خودش، بی بُرش
+            ph = min(ph, (c.cw - gap * (len(pics) - 1)) / sum(ratios))
+        for i, r in enumerate(pics):
+            if all(ratios):
+                iw = ph * ratios[i]
+                px = c.W - c.m - iw - sum(ph * q + gap for q in ratios[:i]) - (c.cw - gap * (len(pics) - 1) - ph * sum(ratios)) / 2
+                els.append(scene.image(f"pic{i}", px, y + 8 * u, iw, ph, r, radius=3 * u, role="image"))
+                continue
+            px = c.W - c.m - pw - i * (pw + gap)
+            els.append(scene.rect(f"pic{i}-bg", px, y + 8 * u, pw, ph, "#ffffff", radius=3 * u, stroke={"color": pal["line"], "w": 0.25 * u}, role="decor"))
+            pad = 2.5 * u if c.fit(r, pw, ph) == "contain" else 0
+            els.append(scene.image(f"pic{i}", px + pad, y + 8 * u + pad, pw - 2 * pad, ph - 2 * pad, r, fit="contain" if pad else "cover", radius=0 if pad else 3 * u, role="image"))
+        y += 8 * u + ph
+    if contact and y + 32 * u < bottom + 0.5 * u:                   # راهِ استعلام و سفارش (از پروفایل) زیرِ عددها
         by = y + 8 * u
         els.append(scene.rect("order-box", c.m, by, c.cw, 24 * u, pal["primary"], radius=3 * u))
-        els.append(scene.text("order-title", c.m + 6 * u, by + 3 * u, c.cw - 12 * u, 7 * u, "قیمت و موجودی با استعلام", font=c.hf, weight=700, size=4.6 * u, color=pal["on_primary"],
+        els.append(scene.text("order-title", c.m + 6 * u, by + 3 * u, c.cw - 12 * u, 7 * u, prod.order_lead(list(c.products.values())), font=c.hf, weight=700, size=4.6 * u, color=pal["on_primary"],
                               align="right", max_lines=1, shrink=0.3))
         els.append(scene.text("order-value", c.m + 6 * u, by + 11 * u, c.cw - 12 * u, 9 * u, f"{contact['label']}: {contact['value']}", font=c.bf, weight=600, size=4.8 * u,
                               color=pal["on_primary"], align="right", valign="middle", max_lines=1, shrink=0.3, **({"link": {"url": contact["href"]}} if contact.get("href") else {})))
@@ -405,7 +618,8 @@ def grid(spec: dict, c: Ctx) -> dict:
     """صفحهٔ کاتالوگِ «شبکه‌ای»: محصول‌ها در جدولِ ردیف/ستون؛ خروجی توصیفِ عناصرِ طراحی.
 
     ورودی: spec, c؛ خروجی: dict.
-    فراخوانی می‌کند: _pids, _heading, _footer, _product_image, _pill.
+    یک کالا ⇒ صفحهٔ کاملِ همان کالا (``_feature``)؛ دو یا سه کالا در صفحهٔ ایستاده ⇒ کارت‌های پهن (``_wide_cards``)؛ بیشتر ⇒ جدولِ ردیف/ستون.
+    فراخوانی می‌کند: _pids, _heading, _footer, _feature, _wide_cards, _product_image, _pill, _spec_table.
     """
     pal, u = c.pal, c.u
     els: list[dict] = []
@@ -413,8 +627,19 @@ def grid(spec: dict, c: Ctx) -> dict:
     y = _heading(c, els, spec.get("title") or "محصولات", kicker=spec.get("kicker", ""))
     cols = max(1, min(4, int(spec.get("cols") or c.s.get("grid_cols") or 2)))
     rows = max(1, min(5, int(spec.get("rows") or c.s.get("grid_rows") or 3)))
-    gap = 5 * u
     area_b = c.H - c.m - 10 * u
+    if len(items) == 1:
+        _feature(c, els, items[0], y, area_b)
+        _footer(c, els)
+        return {"bg": pal["bg"], "elements": els}
+    if len(items) in (2, 3) and cols <= 2 and c.H > c.W * 1.2:
+        _wide_cards(c, els, items, y, area_b)
+        _footer(c, els)
+        return {"bg": pal["bg"], "elements": els}
+    if len(items) < cols:                                             # ستونِ خالی جا نمی‌گیرد
+        cols = max(1, len(items))
+    rows = min(rows, max(1 if c.W > c.H else 2, -(-len(items) // cols)))   # ردیفِ خالی جا نمی‌گیرد؛ کارت‌ها بلندتر می‌شوند
+    gap = 5 * u
     cw = (c.cw - gap * (cols - 1)) / cols
     ch = (area_b - y - gap * (rows - 1)) / rows
     k = {1: 1.15, 2: 1.0, 3: 0.82, 4: 0.7}[cols]
@@ -426,19 +651,26 @@ def grid(spec: dict, c: Ctx) -> dict:
         pid = f"p{p['id']}"
         els.append(scene.rect(pid + "-card", x, yy, cw, ch, pal["surface"], radius=3.2 * u, stroke={"color": pal["line"], "w": 0.25 * u},
                               shadow={"dx": 0, "dy": 0.8 * u, "blur": 2.5 * u, "color": "#000000", "opacity": 0.07}))
-        ih = min(cw * 0.72, ch * 0.5)
+        ih = min(cw * 0.72, ch * (0.6 if ch > cw * 1.15 or cols == 1 else 0.5))
         _product_image(c, els, pid + "-img", p, x + pad, yy + pad, cw - 2 * pad, ih, 2.2 * u)
         ny = yy + pad + ih + 2.5 * u * k
-        price = c.price(p)
+        price = _shown_price(c, p)
         price_h = 7.2 * u * k if price else 0
         name_h = 2 * 4.6 * u * k * 1.3
         els.append(scene.text(pid + "-name", x + pad, ny, cw - 2 * pad, name_h, p["name"], font=c.hf, weight=700, size=4.4 * u * k, color=pal["text"], lh=1.3, max_lines=2,
                               shrink=0.2, align="right"))
         dy = ny + name_h + 1.2 * u
         dh = yy + ch - pad - price_h - dy - 1 * u
+        specs = prod.buyer_specs(p, 6) if dh > 24 * u * k else []     # کارتِ بلند: دو سه خط معرفی و زیرش مشخصاتِ واقعی؛ کارتِ کوتاه: فقط معرفی
         if dh > 5 * u and p.get("short"):
-            els.append(scene.text(pid + "-desc", x + pad, dy, cw - 2 * pad, dh, p["short"], font=c.bf, weight=400, size=3.1 * u * k, color=pal["muted"], lh=1.6,
-                                  max_lines=max(1, int(dh // (3.1 * u * k * 1.6))), align="right"))
+            dl = max(1, int(dh // (3.1 * u * k * 1.6)))
+            dl = min(dl, 3) if specs else dl
+            got = _text_h(c, p["short"], 3.1 * u * k, cw - 2 * pad, 1.6, dl)
+            els.append(scene.text(pid + "-desc", x + pad, dy, cw - 2 * pad, min(dh, got + 0.5 * u), p["short"], font=c.bf, weight=400, size=3.1 * u * k, color=pal["muted"], lh=1.6,
+                                  max_lines=dl, align="right"))
+            dy += got + 2 * u * k
+        if specs:
+            _spec_table(c, els, pid + "-sp", x + pad, dy, cw - 2 * pad, specs, size=2.9 * u * k, max_h=yy + ch - pad - price_h - 1.5 * u - dy, lead=0.38)
         if price:
             _pill(c, els, pid + "-price", x + pad, yy + ch - pad - price_h, price, size=3.5 * u * k, fill=pal["primary"], color=pal["on_primary"], h=price_h, max_w=cw - 2 * pad)
         if c.s.get("show_sku") and p.get("sku"):
@@ -466,10 +698,18 @@ def hero(spec: dict, c: Ctx) -> dict:
     ih = H * 0.50
     ref = (p.get("images") or [""])[0]
     if ref:
-        els.append(scene.image(pid + "-img", -c.bleed, -c.bleed, W + 2 * c.bleed, ih + c.bleed, ref, role="product-image", alt=p["name"]))
+        whole = c.fit(ref, W + 2 * c.bleed, ih + c.bleed) == "contain"
+        if whole:                                    # کالایی که در کادرِ پهن بریده می‌شد: کامل، روی زمینهٔ سفید، بالای نوارِ نام
+            els.append(scene.rect(pid + "-back", -c.bleed, -c.bleed, W + 2 * c.bleed, ih + c.bleed, "#ffffff", role="decor"))
+            els.append(scene.image(pid + "-img", m, 6 * u, c.cw, ih - 44 * u, ref, fit="contain", role="product-image", alt=p["name"]))
+            els.append(scene.rect("shade", -c.bleed, ih - 35 * u, W + 2 * c.bleed, 35 * u, pal["secondary"], role="decor"))
+        else:
+            els.append(scene.image(pid + "-img", -c.bleed, -c.bleed, W + 2 * c.bleed, ih + c.bleed, ref, role="product-image", alt=p["name"]))
     else:
+        whole = False
         els.append(scene.rect(pid + "-img", -c.bleed, -c.bleed, W + 2 * c.bleed, ih + c.bleed, gradient(135, (0, pal["secondary"], 1), (1, pal["primary"], 1))))
-    els.append(scene.rect("shade", -c.bleed, ih * 0.42, W + 2 * c.bleed, ih * 0.58, gradient(90, (0, "#000000", 0.0), (1, "#000000", 0.72)), role="decor"))
+    if not whole:
+        els.append(scene.rect("shade", -c.bleed, ih * 0.42, W + 2 * c.bleed, ih * 0.58, gradient(90, (0, "#000000", 0.0), (1, "#000000", 0.72)), role="decor"))
     if p.get("model3d_url"):                         # مدلِ سه‌بعدیِ عمومی (product3d): QR به نمایشگرِ چرخان و AR، گوشهٔ بالا-چپِ عکس
         qs = 24 * u
         qels = qr.elements(pid + "-qr3d", p["model3d_url"], m + 2.5 * u, m + 2.5 * u, qs, color="#111111", bg="#ffffff", pad=2.5 * u)
@@ -483,14 +723,17 @@ def hero(spec: dict, c: Ctx) -> dict:
     els.append(scene.text(pid + "-name", m, ih - 25 * u, c.cw, 22 * u, spec.get("title") or p["name"], font=c.hf, weight=800, size=10 * u, color="#ffffff", lh=1.25,
                           max_lines=2, shrink=0.4, align="right"))
     y = ih + 9 * u
-    body = spec.get("text") or p.get("desc") or p.get("short") or ""
+    body = spec.get("text") or prod.pitch(p, 620)
     bh = min(H * 0.20, 60 * u)
     if body:
         els.append(scene.text(pid + "-desc", m, y, c.cw, bh, body, font=c.bf, weight=400, size=4.1 * u, color=pal["text"], lh=1.8, shrink=0.25, max_lines=9, align="right"))
         y += min(bh, typeset.layout_text(c.T(body), font=c.bf, size=4.1 * u, w=c.cw, h=bh, lh=1.8, shrink=0.25, max_lines=9)["h"]) + 5 * u
     points = [str(x) for x in (spec.get("points") or []) if str(x).strip()]
-    if not points:
-        points = [f"{k}: {v}" for k, v in (p.get("attrs") or [])][:6] or [str(t) for t in (p.get("tags") or [])][:6]
+    specs = [] if points else prod.buyer_specs(p, 8)
+    if specs:                                                       # مشخصاتِ ثبت‌شده در جدولِ خوانا (قرصِ «کلید: مقدار» بلند از صفحه بیرون می‌زد)
+        _spec_table(c, els, pid + "-sp", m, y, c.cw, specs, size=3.8 * u, max_h=H - m - 42 * u - y)
+    elif not points:
+        points = [str(t) for t in (p.get("tags") or [])][:6]
     cx = c.W - m
     cy = y
     for i, pt in enumerate(points[:8]):
@@ -503,7 +746,7 @@ def hero(spec: dict, c: Ctx) -> dict:
         els.append(scene.rect(f"pt{i}-bg", cx - wt, cy, wt, 8 * u, pal["light"], radius=4 * u))
         els.append(scene.text(f"pt{i}", cx - wt, cy, wt, 8 * u, pt, font=c.bf, weight=500, size=3.3 * u, color=pal["primary"], align="center", valign="middle", max_lines=1, shrink=0.3))
         cx -= wt + 3 * u
-    price = c.price(p)
+    price = _shown_price(c, p)
     by = H - m - 38 * u
     if price:
         els.append(scene.rect("pricebox", m, by, 72 * u, 22 * u, pal["primary"], radius=4 * u))
@@ -585,16 +828,14 @@ def lookbook(spec: dict, c: Ctx) -> dict:
         return {"bg": pal["bg"], "elements": els}
 
     def cap(i: int, x: float, y: float, w: float, h: float) -> None:
-        """زیرنویسِ عکسِ شمارهٔ i را در لوک‌بوک جای می‌دهد (اگر زیرنویس باشد).
+        """نامِ کالا را در نوارِ زیرِ عکسِ شمارهٔ i می‌نویسد (اگر زیرنویس باشد). سایهٔ تیرهٔ روی عکس نه: کالای زمینه‌سفید را کثیف نشان می‌داد.
 
         ورودی: i, x, y, w, h؛ خروجی: None.
         """
         t = caps[i] if i < len(caps) else ""
         if t:
-            sh_h = min(h * 0.5, 22 * u)
-            els.append(scene.rect(f"cap{i}-shade", x, y + h - sh_h, w, sh_h, gradient(90, (0, "#000000", 0.0), (1, "#000000", 0.72)), radius=[0, 0, 2.5 * u, 2.5 * u], role="decor"))
-            els.append(scene.text(f"cap{i}", x + 4 * u, y + h - sh_h + 2 * u, w - 8 * u, sh_h - 4 * u, t, font=c.bf, weight=600, size=3.8 * u, color="#ffffff", max_lines=2, shrink=0.25,
-                                  align="right", valign="bottom"))
+            els.append(scene.text(f"cap{i}", x + 4 * u, y + h - cap_h, w - 8 * u, cap_h, t, font=c.bf, weight=600, size=(4.2 if w > c.cw * 0.6 else 3.3) * u, color=pal["text"], max_lines=2,
+                                  shrink=0.3, lh=1.3, align="center", valign="middle"))
 
     if len(refs) == 1:
         els.append(scene.image("img0", -c.bleed, -c.bleed, W + 2 * c.bleed, H + 2 * c.bleed, refs[0], role="image"))
@@ -602,15 +843,16 @@ def lookbook(spec: dict, c: Ctx) -> dict:
             els.append(scene.rect("cap0-shade", -c.bleed, H * 0.78, W + 2 * c.bleed, H * 0.22 + c.bleed, gradient(90, (0, "#000000", 0.0), (1, "#000000", 0.7)), role="decor"))
             els.append(scene.text("cap0", m, H - m - 16 * u, c.cw, 14 * u, caps[0], font=c.hf, weight=800, size=8 * u, color="#ffffff", max_lines=2, shrink=0.4, align="right"))
         return {"bg": pal["dark"], "elements": els}
-    y0 = _heading(c, els, spec.get("title") or "لوک‌بوک", kicker=spec.get("kicker", ""))
+    cap_h = 13 * u if any(caps[:len(refs)]) else 0
+    y0 = _heading(c, els, spec.get("title") or "نگاهِ نزدیک", kicker=spec.get("kicker", ""))
     area_b = H - m - 10 * u
     gap = 4 * u
     ah = area_b - y0
 
     def tile(i: int, x: float, y: float, w: float, h: float) -> None:
         """قابِ تصویرِ i: زمینهٔ سفید + عکسِ «contain» (کالا هرگز بریده یا بزرگ‌نمایی‌شده و دانه‌دانه نمی‌شود؛ ۱۲/۰۷)."""
-        els.append(scene.rect(f"img{i}-bg", x, y, w, h, "#ffffff", radius=3 * u, role="decor"))
-        els.append(scene.image(f"img{i}", x, y, w, h, refs[i], fit="contain", radius=3 * u, role="image"))
+        els.append(scene.rect(f"img{i}-bg", x, y, w, h, "#ffffff", radius=3 * u, stroke={"color": pal["line"], "w": 0.25 * u}, role="decor"))
+        els.append(scene.image(f"img{i}", x + 3 * u, y + 3 * u, w - 6 * u, h - 3 * u - (cap_h or 3 * u), refs[i], fit="contain", role="image"))
 
     if len(refs) == 2:
         h1 = (ah - gap) / 2
@@ -664,13 +906,16 @@ def back(spec: dict, c: Ctx) -> dict:
     target = next((x for x in contacts if x.get("kind") in ("whatsapp",) or x.get("wa")), None)
     qr_url = (target or {}).get("wa") or (target or {}).get("href") or next((x.get("href") for x in contacts if x.get("kind") == "website" and str(x.get("href")).startswith("http")), "")
     if qr_url:
+        kind = (target or {}).get("kind")
+        chat = bool((target or {}).get("wa")) or kind == "whatsapp"
+        tables = any(prod.size_table(p) for p in (c.products or {}).values())
         size = 34 * u
         qy = min(cy + min(len(contacts), 6) * row_h + 6 * u, H - m - size - 22 * u)
         qels = qr.elements("qr", qr_url, W / 2 - size / 2, qy, size, color="#111111", bg="#ffffff", pad=3 * u)
         if qels:
             els += qels
             els.append(scene.text("qr-label", m, qy + size + 5 * u, c.cw, 7 * u,
-                                  "برای گفت‌وگو و استعلام در واتساپ اسکن کنید" if (target or {}).get("wa") or (target or {}).get("kind") == "whatsapp" else "برای دیدنِ جدولِ کامل اسکن کنید",
+                                  "برای گفت‌وگو و استعلام در واتساپ اسکن کنید" if chat else "برای دیدنِ جدولِ کامل اسکن کنید" if tables else "برای دیدنِ سایت اسکن کنید",
                                   font=c.bf, weight=500, size=3.6 * u, color="#ffffff", opacity=0.9, align="center", max_lines=1, shrink=0.3))
     return {"bg": gradient(160, (0, pal["dark"], 1), (1, pal["secondary"], 1)), "elements": els}
 
@@ -729,6 +974,11 @@ def size_table(spec: dict, c: Ctx) -> dict:
         els.append(scene.line("tfoot", c.m, y + len(rows) * rh, c.W - c.m, y + len(rows) * rh, pal["primary"], 0.5 * u))
     if tb.get("note") and (start + len(rows) >= len(tb["rows"])):
         els.append(scene.text("note", c.m, y + len(rows) * rh + 2 * u, c.cw, 6 * u, tb["note"], font=c.bf, size=2.9 * u, color=pal["muted"], max_lines=2, align="right"))
+    top = y + len(rows) * rh + (16 * u if tb.get("note") else 9 * u)
+    end = c.H - c.m - 10 * u - (21 * u if _reach(c) else 0)
+    if rows and (p.get("images") or [""])[0] and end - top > 45 * u:         # جدولِ کوتاه: جای خالی را عکسِ همان کالا و راهِ سفارش پر می‌کند
+        _picture_card(c, els, f"p{p['id']}", p, c.m, top, c.cw, min(end - top, 120 * u))
+        _contact_strip(c, els, c.H - c.m - 26 * u)
     _footer(c, els)
     return {"bg": pal["bg"], "elements": els}
 

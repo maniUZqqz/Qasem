@@ -218,7 +218,7 @@ function AiTab({ onChosen }: { onChosen: (characterId: number, sheet: RenderItem
   const [busy, setBusy] = useState<string | null>(null);
   const [sheet, setSheet] = useState<RenderItem | null>(null);
   const n = useNotice();
-  // «در صف تا روشن شدنِ سرورِ پردازش»: مجموعهٔ ایده‌های هوش مصنوعی که با روشن شدنِ گره خودکار می‌رسد
+  // «در صفِ سرورِ پردازش»: مجموعهٔ ایده‌های هوش مصنوعی که با روشن شدنِ گره خودکار می‌رسد
   const qa = useQueuedAi<Concept>("concepts", id, (r) => {
     setConcept(r);
     setSheet(null);

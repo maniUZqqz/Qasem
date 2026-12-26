@@ -169,6 +169,34 @@ class HashtagRuleTests(SimpleTestCase):
         self.assertEqual(rules.clean_hashtags(["الف", "ب", "الف", "ج"], 8), ["الف", "ب", "ج"])
 
 
+class PersianBrandTests(SimpleTestCase):
+    """نامِ لاتینِ برند در کپشنِ فارسی («ABAone» ⇒ «اباوان») و هشتگِ چسبیده به تهِ متن."""
+
+    def setUp(self):
+        """فروشگاهی با نامِ لاتین و نامِ فارسیِ ثبت‌شده."""
+        from types import SimpleNamespace
+
+        self.shop = SimpleNamespace(name="ABAone", brand_name_fa="اباوان")
+
+    def test_the_name_is_persian_but_addresses_and_handles_stay(self):
+        """نام در جمله فارسی می‌شود؛ دامنه و شناسه همان می‌ماند."""
+        text = "آبپاش‌های ABAone را در abaone.ir و @abaone ببینید. abaone کنار شماست."
+        self.assertEqual(rules.persian_brand(text, self.shop), "آبپاش‌های اباوان را در abaone.ir و @abaone ببینید. اباوان کنار شماست.")
+        self.assertEqual(rules.persian_brand("ABAone sprinklers", self.shop), "ABAone sprinklers")
+        self.assertEqual(rules.persian_brand("سلام ABAone", None), "سلام ABAone")
+
+    def test_the_brand_hashtag_is_persian_and_not_repeated(self):
+        """«#ABAone» به «#اباوان» برمی‌گردد و با هشتگِ فارسیِ موجود یکی می‌شود."""
+        tags = rules.clean_hashtags(rules.persian_brand_tags(["#ABAone", "آبیاری", "اباوان"], self.shop), 8)
+        self.assertEqual(tags, ["اباوان", "آبیاری"])
+
+    def test_hashtags_glued_to_the_text_move_to_the_list(self):
+        """هشتگِ پایانِ متن از متن برداشته می‌شود؛ هشتگِ وسطِ جمله و متنِ تمام‌هشتگ دست نمی‌خورد."""
+        self.assertEqual(rules.split_tail_hashtags("متنِ پست\n\n#آبیاری #اباوان"), ("متنِ پست", ["آبیاری", "اباوان"]))
+        self.assertEqual(rules.split_tail_hashtags("با #آبیاری شروع کنید"), ("با #آبیاری شروع کنید", []))
+        self.assertEqual(rules.split_tail_hashtags("#فقط_هشتگ"), ("#فقط_هشتگ", []))
+
+
 class InstructionWordTests(SimpleTestCase):
     """گروهِ آزمون‌های «کلمهٔ دستورالعمل» — 3 آزمون."""
     def test_the_typing_character_name_inside_a_price_is_found(self):
@@ -417,7 +445,7 @@ class ValidateWithProductTests(TestCase):
         text = prompts.build_captions_prompt(self.single, None, ["INSTAGRAM"], "", "")
         self.assertNotIn("«نیم‌فاصله»", text)
         self.assertNotIn("«نیم‌فاصله»", text)
-        self.assertEqual(prompts.CAPTIONS_PROMPT_VERSION, "7")
+        self.assertEqual(prompts.CAPTIONS_PROMPT_VERSION, "8")
 
 
 def _answer(**over):

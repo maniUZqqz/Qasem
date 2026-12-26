@@ -336,7 +336,7 @@ class DescribeView(APIView):
             return _err(str(exc), "invalid")
         res["contrast"] = custom.contrast_report(res["style"])
         if res.get("source") == "rules" and res.get("parkable"):
-            # هر دو مسیرِ هوش مصنوعی خاموش‌اند ولی «با صبر درست می‌شود» ⇒ پیش‌نویسِ قاعده‌ای همین الان + «در صف تا روشن شدنِ سرورِ پردازش»
+            # هر دو مسیرِ هوش مصنوعی خاموش‌اند ولی «با صبر درست می‌شود» ⇒ پیش‌نویسِ قاعده‌ای همین الان + «در صفِ سرورِ پردازش»
             from apps.compute import deferred
 
             queued = deferred.defer("motion.style", store, {"text": text.strip()[:600], "base_id": base_style}, user=request.user, reason=str(res.get("message") or ""))

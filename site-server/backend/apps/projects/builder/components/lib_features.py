@@ -80,7 +80,7 @@ border:var(--st-card-bd,1px solid var(--line));box-shadow:var(--st-card-sh,none)
       _HEADHTML + """<ol class="nbc-stp"><!--each:items--><li><span class="nbc-stp-n">{{n}}</span><h3 class="nbc-h3" data-s="title"></h3><p class="nbc-text" data-s="text|m"></p></li><!--/each--></ol>""",
       """.nbc-stp{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:30px;position:relative;counter-reset:s}
 .nbc-stp::before{content:"";position:absolute;inset-inline:6%;top:27px;border-top:2px dashed var(--line)}
-.nbc-stp li{position:relative;text-align:center;display:grid;justify-items:center;gap:4px}
+.nbc-stp li{position:relative;text-align:center;display:grid;justify-items:center;gap:4px;align-content:start}
 .nbc-stp-n{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:var(--brand);color:var(--brand-ink,#fff);font-weight:800;font-size:1.3rem;margin-bottom:12px;position:relative;box-shadow:0 0 0 8px var(--bg)}
 @media (max-width:640px){.nbc-stp::before{display:none}}""",
       'گام مرحله روند چگونه کار می کند شماره', 'corporate-clean bento-grid minimalism glassmorphism soft-pastel'),

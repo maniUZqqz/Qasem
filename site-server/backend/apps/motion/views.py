@@ -390,8 +390,8 @@ class AiCodeView(APIView):
 
                 queued = deferred.defer("motion.code", store, {"idea": str(d.get("idea") or ""), "style": str(d.get("style") or ""), "aspect": str(d.get("aspect") or "9:16")},
                                         user=request.user, reason=str(exc))
-                if queued:                               # «در صف تا روشن شدنِ سرورِ پردازش»: کد خودکار می‌رسد
-                    return Response({"queued": queued, "message": "هوش مصنوعی الان در دسترس نیست؛ این درخواست «در صف تا روشن شدنِ سرورِ پردازش» ماند و کد خودکار می‌رسد.",
+                if queued:                               # «در صفِ سرورِ پردازش»: کد خودکار می‌رسد
+                    return Response({"queued": queued, "message": "هوش مصنوعی الان در دسترس نیست؛ این درخواست «در صفِ سرورِ پردازش» ماند و کد خودکار می‌رسد.",
                                      "reason": str(exc)}, status=status.HTTP_202_ACCEPTED)
             return _err(str(exc), "ai_unavailable", status.HTTP_503_SERVICE_UNAVAILABLE)
         return Response(res)
@@ -446,7 +446,8 @@ class RenderListView(APIView):
             if mode == "code" and d.get("width") and d.get("height"):
                 size = (int(d["width"]), int(d["height"]))
             r = services.create(store, request.user, mode=mode, title=str(d.get("title") or ""), spec=d.get("spec") if mode != "code" else None,
-                                code=str(d.get("code") or ""), quality=str(d.get("quality") or ""), target=str(d.get("target") or "") or None, size=size)
+                                code=str(d.get("code") or ""), quality=str(d.get("quality") or ""), target=str(d.get("target") or "") or None, size=size,
+                                music=d.get("music") is not False)
         except services.MotionError as exc:
             return _err(str(exc), "invalid")
         dispatch(r)

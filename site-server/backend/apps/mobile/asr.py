@@ -25,7 +25,7 @@ class AsrUnavailable(Exception):
     """No engine could transcribe; the message (Persian) is shown to the user.
 
     ``parkable`` = waiting helps (the processing node is registered but off/busy, Metis is out of credit) ⇒ the call can be queued
-    («در صف تا روشن شدنِ سرورِ پردازش», compute.deferred); False = waiting cannot help (the audio file itself is unreadable, the store's
+    («در صفِ سرورِ پردازش», compute.deferred); False = waiting cannot help (the audio file itself is unreadable, the store's
     data policy forbids the cloud); None = unknown. ``file_problem`` marks the unreadable-audio case (no engine could read it either)."""
 
     def __init__(self, *args, parkable: bool | None = None, file_problem: bool = False):

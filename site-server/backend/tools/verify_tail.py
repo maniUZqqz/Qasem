@@ -22,6 +22,7 @@ TAIL_LINES = 25
 
 
 def read(path):
+    """فایل را می‌خواند و کدگذاری‌اش را (UTF-8 یا ویندوزی) خودش پیدا می‌کند."""
     raw = Path(path).read_bytes()
     for enc in ("utf-8", "cp1256", "cp1252"):
         try:
@@ -51,6 +52,7 @@ def test_blocks(lines):
 
 
 def tracebacks(lines):
+    """خطاهای کاملِ پایتون را از لاگ جدا می‌کند."""
     blocks, i = [], 0
     while i < len(lines):
         if lines[i].startswith("Traceback (most recent call last)"):
@@ -65,11 +67,13 @@ def tracebacks(lines):
 
 
 def build_errors(lines):
+    """خط‌های خطای ساختِ فرانت (TypeScript، npm و …) را پیدا می‌کند."""
     pat = re.compile(r"error TS\d+|^\s*Error:|Failed to compile|Type error:|Module not found|ERR!|✗", re.I)
     return [ln for ln in lines if pat.search(ln)]
 
 
 def explain(path, title):
+    """خلاصهٔ فارسیِ یک مرحله را از لاگش می‌سازد: چه شد و کجا شکست."""
     out = ["#" * 70, "مرحله : %s" % title, "لاگ   : %s" % Path(path).name]
     if not Path(path).exists():
         out += ["(این مرحله هیچ لاگی ننوشت — یعنی خودِ دستور اصلاً اجرا نشد؛ python یا npm در PATH هست؟)", ""]

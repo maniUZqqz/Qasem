@@ -472,15 +472,14 @@ class QcTests(SimpleTestCase):
         return path
 
     def test_color_check_measures_the_difference(self):
-        """رنگ با «رنگِ مورد انتظارِ رندر» سنجیده می‌شود (رندرِ استودیو منظماً روشن‌تر است): مشکی ⇐ رندرِ خاکستریِ تیره درست است،
-        مشکی ⇐ رندرِ سفید غلط؛ ΔE ِ خام (raw) برای دو تصویرِ یکسان صفر است؛ فایلِ ناموجود ⇒ None."""
+        """مشکی ⇐ رندرِ مشکی درست است؛ مشکی ⇐ خاکستری (خطای نورِ ۴٫۴۶) و سفید غلط؛ ΔE ِ خام (raw) برای دو تصویرِ یکسان صفر است؛
+        فایلِ ناموجود ⇒ None."""
         black = self._rgba("b.png", (12, 12, 14))
         same = p3d_qc.color_check(black, black)
         self.assertLess(same["raw_delta_e"], 0.5)
-        dark_grey = self._rgba("g.png", (92, 92, 94))                     # L≈۳۹: همان چیزی که رندرِ استودیو از کالای مشکی می‌سازد
-        ok = p3d_qc.color_check(black, dark_grey)
-        self.assertLess(ok["delta_e"], p3d_qc.COLOR_WARN_DE)
-        self.assertGreater(ok["raw_delta_e"], 30)                           # مقایسهٔ خام همین را «غلط» می‌دانست
+        self.assertLess(same["delta_e"], p3d_qc.COLOR_WARN_DE)
+        silver = self._rgba("g.png", (106, 106, 108))                      # L≈۴۵: درپوشِ مشکی که با نورِ زیادِ ۴٫۴۶ نقره‌ای درآمد و «عالی» گرفت
+        self.assertGreater(p3d_qc.color_check(black, silver)["delta_e"], p3d_qc.COLOR_BAD_DE)
         white = self._rgba("w.png", (240, 240, 240))
         bad = p3d_qc.color_check(black, white)
         self.assertGreater(bad["delta_e"], p3d_qc.COLOR_BAD_DE)
@@ -491,23 +490,25 @@ class QcTests(SimpleTestCase):
         self.assertIsNone(p3d_qc.color_check(None, black))
 
     def test_render_curve_matches_the_real_renders(self):
-        """منحنیِ رنگِ مورد انتظار روی رندرهای واقعیِ گره ۴۲ (۰۹/۲۹) خطای کم دارد و هیچ‌کدام «رنگِ غلط» نمی‌گیرند."""
-        real = [((0.3, 0.0, 0.0), (32.7, -0.2, 0.6)), ((43.6, 0.0, 0.0), (85.3, -0.2, 0.9)), ((43.6, 0.0, 0.0), (88.5, -0.7, 4.7)),
-                ((68.9, -15.4, 64.5), (93.2, -8.5, 34.3)), ((77.9, -13.0, 67.8), (93.9, -6.8, 37.8)), ((77.9, -13.0, 67.8), (93.9, -6.1, 35.6)),
-                ((7.6, -1.0, -2.6), (44.2, -0.8, -1.0))]
+        """منحنیِ رنگ روی رندرهای واقعیِ گره ۴۲ با نورِ درست (۲۰۲۶-۱۲-۲۶: هشت رنگِ معلوم و دو محصولِ مشکی) خطای کم دارد و رندرهای نورِ قدیم رد می‌شوند."""
+        real = [((3.4, 0.3, -0.9), (7.8, 0.0, -0.1)), ((29.8, 0.4, -1.2), (28.8, 0.2, -0.8)), ((53.6, 0.0, 0.0), (53.7, -0.2, 0.5)),
+                ((76.3, 7.9, 74.4), (76.5, 8.8, 71.4)), ((41.6, 59.2, 40.4), (43.1, 59.4, 42.0)), ((36.0, 18.3, -52.7), (36.7, 18.6, -52.7)),
+                ((80.6, 0.0, 0.0), (82.0, -0.2, 0.5)), ((96.5, -0.3, 0.9), (94.5, -0.5, 1.4)),
+                ((7.6, -1.0, -2.6), (9.6, -0.8, -1.0)), ((18.5, 0.0, 0.0), (21.2, -0.2, 0.7))]
+        diff = lambda photo, model: sum((x - y) ** 2 for x, y in zip(p3d_qc.expected_render_lab(photo), model)) ** 0.5  # noqa: E731
         for photo, model in real:
-            e = p3d_qc.expected_render_lab(photo)
-            de = sum((x - y) ** 2 for x, y in zip(e, model)) ** 0.5
-            self.assertLess(de, 6.0, (photo, model, e))
-        # براقی (صدکِ ۹۰ ِ روشنی): درپوشِ «کروم‌شده» بالای آستانه، شیر توپیِ مشکیِ مات و بقیه زیرِ آن
+            self.assertLess(diff(photo, model), 5.0, (photo, model))
+        for photo, model in (((7.6, -1.0, -2.6), (44.5, -0.8, -1.0)), ((18.5, 0.0, 0.0), (60.9, -0.2, 0.7))):      # همان دو محصول با نورِ ۴٫۴۶
+            self.assertGreater(diff(photo, model), p3d_qc.COLOR_BAD_DE, (photo, model))
+        # براقی (صدکِ ۹۰ ِ روشنی): محصولِ مشکیِ مات زیرِ آستانه، همان درپوش وقتی کروم درآمده بود بالای آن
         shine = lambda p90, m90: m90 - p3d_qc.expected_render_lab((p90, 0, 0))[0]  # noqa: E731
-        self.assertGreater(shine(20.0, 78.5), p3d_qc.SHINE_WARN)               # درپوشِ مشکیِ ABAone (مدلِ زندهٔ ۱)
-        for p90, m90 in ((2.7, 50.0), (2.7, 48.9), (76.4, 96.1), (94.3, 96.3), (85.4, 95.0)):
-            self.assertLess(shine(p90, m90), p3d_qc.SHINE_WARN, (p90, m90))
+        self.assertLess(shine(20.1, 34.6), p3d_qc.SHINE_WARN)
+        self.assertLess(shine(41.1, 46.8), p3d_qc.SHINE_WARN)
+        self.assertGreater(shine(20.1, 77.5), p3d_qc.SHINE_WARN)
 
     def test_wrong_color_is_never_excellent(self):
         """شکل و بافت عالی ولی رنگ آشکارا غلط (مشکی ⇐ سفید) ⇒ حداکثر «قابل‌قبول» با color_mismatch؛ اختلافِ متوسط ⇒ حداکثر «خوب»؛
-        رنگِ درست (درپوشِ مشکیِ واقعی) سقف نمی‌خورد ولی یادداشتِ «محصولِ تیره در رندر روشن‌تر است» می‌گیرد."""
+        رنگِ درست (درپوشِ مشکیِ واقعی) سقف نمی‌خورد و یادداشتی هم نمی‌گیرد."""
         sil = {"primary_iou": 0.93, "others": []}
         black = [7.6, -1.0, -2.6]
 
@@ -525,15 +526,15 @@ class QcTests(SimpleTestCase):
         self.assertIn("تیره/مشکی", issue["text"])
         self.assertIn("روشن/سفید", issue["text"])
         self.assertIn("retry_same", [a["action"] for a in q["actions"]])
-        mid = p3d_qc.build_qc(self.BUILD, sil, self.PREP, 0, "triposr", [], True, color=col((62.0, 0.0, 0.0)))
+        mid = p3d_qc.build_qc(self.BUILD, sil, self.PREP, 0, "triposr", [], True, color=col((31.0, 0.0, 0.0)))
         self.assertEqual(mid["verdict"], "good")
-        ok = p3d_qc.build_qc(self.BUILD, sil, self.PREP, 0, "triposr", [], True, color=col((44.2, -0.8, -1.0)))
+        ok = p3d_qc.build_qc(self.BUILD, sil, self.PREP, 0, "triposr", [], True, color=col((9.6, -0.8, -1.0)))
         self.assertEqual(ok["verdict"], "excellent")
         self.assertFalse(any(i["code"] == "color_mismatch" for i in ok["issues"]))
-        self.assertTrue(any(i["code"] == "dark_product_render" and i["level"] == "info" for i in ok["issues"]))
+        self.assertFalse(any(i["code"] == "dark_product_render" for i in ok["issues"]))
         self.assertIn("color", ok["metrics"])
-        # همان درپوش با براقیِ واقعی‌اش (۲۱): دیگر «عالی» نیست؛ هشدارِ «براق‌تر/فلزی‌تر از عکس» و پیشنهادِ جنسِ مات
-        shiny = p3d_qc.build_qc(self.BUILD, sil, self.PREP, 0, "triposr", [], True, color=dict(col((44.2, -0.8, -1.0)), shine=21.2))
+        # رنگِ میانه درست ولی سطح آینه‌ای (براقیِ ۵۵): «عالی» نیست؛ هشدارِ «براق‌تر/فلزی‌تر از عکس» و پیشنهادِ جنسِ مات
+        shiny = p3d_qc.build_qc(self.BUILD, sil, self.PREP, 0, "triposr", [], True, color=dict(col((9.6, -0.8, -1.0)), shine=55.0))
         self.assertEqual(shiny["verdict"], "good")
         self.assertLess(shiny["score"], 80)
         self.assertIn("shine", shiny["metrics"]["verdict_capped_by"])

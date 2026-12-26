@@ -5,7 +5,7 @@
 
 Speech to text with faster-whisper on the GPU. Runs INSIDE the `asr` environment (venvs/asr), started by asr_jobs.py.
 
-    asr_worker.py --check                         exit 0 when CTranslate2 sees a CUDA device (prints what it found)
+    asr_worker.py --check                         exit 0 when CTranslate2 sees a CUDA device AND an audio file can be opened (prints what it found)
     asr_worker.py --audio in.wav --model-dir DIR --out result.json [--language fa] [--word-timestamps 1] [--device auto]
 
 CUDA 12 runtime DLLs (cuBLAS, cuDNN 9) come from the pip wheels nvidia-cublas-cu12 / nvidia-cudnn-cu12; their folders are put on
@@ -41,11 +41,38 @@ def add_cuda_dlls():
     return added
 
 
-def check():
-    """بررسی (متدِ «check»)
+def opens_audio():
+    """یک فایلِ صدای کوتاه را با خودِ faster-whisper باز می‌کند؛ خروجی: متنِ خطا، یا رشتهٔ خالی اگر سالم است.
 
-    خروجی: int.
-    فراخوانی می‌کند: add_cuda_dlls.
+    چرا: ۲۰۲۶-۱۲-۲۶ نصبِ تازه «آماده» بود ولی هر کار می‌شکست، چون pip نسخهٔ تازهٔ av را آورده بود که با این نسخهٔ faster-whisper نمی‌خواند.
+    دیدنِ کارتِ گرافیک این را نشان نمی‌دهد؛ باز کردنِ یک فایلِ واقعی نشان می‌دهد.
+    """
+    import tempfile
+    import wave
+    fd, path = tempfile.mkstemp(suffix=".wav")
+    os.close(fd)
+    try:
+        with wave.open(path, "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(16000)
+            w.writeframes(b"\0\0" * 8000)
+        from faster_whisper.audio import decode_audio
+        return "" if len(decode_audio(path)) >= 7000 else "the decoded audio is too short"
+    except Exception as e:  # noqa: BLE001 - every reason is told to the panel
+        return "%s: %s" % (type(e).__name__, e)
+    finally:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
+
+def check():
+    """بررسی (متدِ «check»): کارتِ گرافیک دیده می‌شود و یک فایلِ صدا باز می‌شود.
+
+    خروجی: int (۰ سالم، ۲ موتور بالا نیامد، ۳ کارت دیده نشد، ۴ فایلِ صدا باز نشد).
+    فراخوانی می‌کند: add_cuda_dlls, opens_audio.
     """
     add_cuda_dlls()
     try:
@@ -56,7 +83,13 @@ def check():
     n = ctranslate2.get_cuda_device_count()
     print("ctranslate2 %s: %d CUDA device(s); compute types: %s" % (
         ctranslate2.__version__, n, ", ".join(sorted(ctranslate2.get_supported_compute_types("cuda"))) if n else "-"))
-    return 0 if n else 3
+    if not n:
+        return 3
+    problem = opens_audio()
+    if problem:
+        print("faster-whisper cannot open audio: %s" % problem)
+        return 4
+    return 0
 
 
 def transcribe(args):

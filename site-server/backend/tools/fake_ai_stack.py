@@ -348,6 +348,7 @@ def answer_for(prompt: str, system: str):
 
 
 def kind_of(prompt: str, system: str) -> str:
+    """از روی متنِ پرامپت می‌فهمد کدام پاسخِ ساختگی لازم است."""
     text = f"{system}\n{prompt}"
     for needle, name in (
         ("analyzing a product photo", "vision"),
@@ -441,6 +442,7 @@ class FakeOllama(BaseHTTPRequestHandler):
     state = {"style": "clean", "first_model_fails": False, "seen": {}, "calls": []}
 
     def _send(self, payload, code=200, raw=None, content_type="application/json; charset=utf-8"):
+        """پاسخ (JSON یا بایتِ خام) را با کد و نوعِ محتوا می‌فرستد."""
         body = raw if raw is not None else json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", content_type)
@@ -449,6 +451,7 @@ class FakeOllama(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        """به درخواست‌های GET ِ سرویسِ ساختگی، مثلِ سرویسِ واقعی جواب می‌دهد."""
         path = urlparse(self.path).path
         if path == "/api/tags":
             self._send({"models": self.models})
@@ -460,6 +463,7 @@ class FakeOllama(BaseHTTPRequestHandler):
             self._send({"status": "ok"})
 
     def do_POST(self):
+        """به درخواست‌های POST ِ سرویسِ ساختگی، مثلِ سرویسِ واقعی جواب می‌دهد."""
         path = urlparse(self.path).path
         length = int(self.headers.get("Content-Length") or 0)
         raw = self.rfile.read(length).decode("utf-8") if length else "{}"
@@ -542,6 +546,7 @@ class FakeOllama(BaseHTTPRequestHandler):
         )
 
     def log_message(self, *args):
+        """گزارشِ پیش‌فرضِ سرورِ HTTP را خاموش می‌کند."""
         pass
 
 
@@ -559,6 +564,7 @@ class FakeComfyUI(BaseHTTPRequestHandler):
     sizes = {}
 
     def _send(self, payload, code=200, raw=None, content_type="application/json"):
+        """پاسخ (JSON یا بایتِ خام) را با کد و نوعِ محتوا می‌فرستد."""
         body = raw if raw is not None else json.dumps(payload).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", content_type)
@@ -591,6 +597,7 @@ class FakeComfyUI(BaseHTTPRequestHandler):
     }
 
     def do_GET(self):
+        """به درخواست‌های GET ِ سرویسِ ساختگی، مثلِ سرویسِ واقعی جواب می‌دهد."""
         parsed = urlparse(self.path)
         if parsed.path.startswith("/object_info/"):
             class_type = parsed.path.rsplit("/", 1)[-1]
@@ -643,6 +650,7 @@ class FakeComfyUI(BaseHTTPRequestHandler):
         self._send({"status": "ok"})
 
     def do_POST(self):
+        """به درخواست‌های POST ِ سرویسِ ساختگی، مثلِ سرویسِ واقعی جواب می‌دهد."""
         parsed = urlparse(self.path)
         length = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(length) if length else b""
@@ -678,6 +686,7 @@ class FakeComfyUI(BaseHTTPRequestHandler):
         self._send({"status": "ok"})
 
     def log_message(self, *args):
+        """گزارشِ پیش‌فرضِ سرورِ HTTP را خاموش می‌کند."""
         pass
 
 

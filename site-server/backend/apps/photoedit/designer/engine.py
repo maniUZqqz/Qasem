@@ -19,7 +19,7 @@ from django.utils import timezone
 from .. import brand as brand_mod, matting, services
 from ..models import PhotoAsset, PhotoDesign
 from . import ai as ai_mod
-from . import analyze, build as build_mod, colorx, grid, qa, recipes, render, toolspec
+from . import analyze, build as build_mod, colorx, grid, matte, qa, recipes, render, toolspec
 
 logger = logging.getLogger(__name__)
 
@@ -310,6 +310,9 @@ def _run(d: PhotoDesign, allow_wait: bool = False) -> None:
         fmt = "story"
     brief.update({"format": fmt, "mood": mood, "ai_copy": (ai_plan or {}).get("copy") or {},
                   "can_cutout": recipe in recipes.CUTOUT_RECIPES and (an_pub["background"]["plain"] or an_pub["has_alpha"] or matting.available())})
+    # محصولِ تنها: عکسِ شفاف، یا زمینهٔ ساده‌ای که جداسازی‌اش واقعاً جواب می‌دهد ⇒ همهٔ الگوها صحنهٔ تازه می‌سازند (نوشته روی خودِ کالا نمی‌افتد)
+    brief["studio"] = an_pub["subject"]["method"] == "alpha" or (
+        an_pub["background"]["plain"] and an_pub["subject"]["method"] == "plain-bg" and bool(matte.compute(src, an_pub["subject"]["box"])["ok"]))
     if recipe in recipes.CUTOUT_RECIPES and not brief["can_cutout"]:
         _log(d, "زمینهٔ عکس ساده نیست؛ محصول را جدا نمی‌کنم و طراحی را روی خودِ عکس می‌سازم (برای جداسازیِ دقیق «حذف پس‌زمینه» در حالتِ دستی را بزنید).")
     d.recipe, d.mood, d.fmt = recipe, mood, fmt

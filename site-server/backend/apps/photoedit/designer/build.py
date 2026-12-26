@@ -18,6 +18,7 @@ import json
 import logging
 from dataclasses import dataclass, field
 
+import numpy as np
 from PIL import Image
 
 from .. import brand as brand_mod, catalog, develop_np, fontreg, matting, services
@@ -61,6 +62,9 @@ class Ctx:
     tag: str = ""
     seq: int = 0
     texts: dict = field(default_factory=dict)        # step id ⇒ layer id (برای «زیرِ فلان متن»)
+    area: tuple | None = None                        # جای خالیِ میانِ نوشته‌ها که محصول در آن نشست (fit=free)
+    cut_alpha: object = None                         # آلفای کوچکِ محصول (۰ تا ۱) برای سنجشِ «این گوشه خالی است؟»
+    logo_room: tuple | None = None                   # جعبهٔ گوشهٔ بالایی که خودِ فروشگاه برای لوگو خواسته؛ نوشته‌ها زیرِ آن می‌نشینند
 
 
 # ───────────────────────────── ابزارها
@@ -181,6 +185,7 @@ def make_cutout(c: Ctx) -> dict:
     except ValueError as exc:
         return {"ok": False, "reason": str(exc), "method": m["method"]}
     W, H = c.frame.size
+    cut = matte.fill_line_art(cut)
     asset = services._asset_from_bytes(c.store, c.user, render.to_png_bytes(cut), title="محصولِ جداشده (طراحی)", source_ref=ref)
     bbox = [x0 / W, y0 / H, x1 / W, y1 / H]
     try:
@@ -188,6 +193,118 @@ def make_cutout(c: Ctx) -> dict:
     except OSError:
         logger.warning("designer: cut.json not written for %s", asset.pk)
     return {"ok": True, "asset": asset.pk, "bbox": bbox, "method": m["method"], "reason": "", "size": [asset.width, asset.height]}
+
+
+# ───────────────────────────── محصول در جای خالیِ میانِ نوشته‌ها
+
+def _alpha(c: Ctx) -> np.ndarray:
+    """آلفای محصولِ جداشده در اندازهٔ کوچک (۰ تا ۱)."""
+    if c.cut_alpha is None:
+        a = PhotoAsset.objects.get(pk=c.cut["asset"])
+        with Image.open(services.abs_path(a.original)) as im:
+            im = im.convert("RGBA").getchannel("A")
+            im.thumbnail((180, 180))
+            c.cut_alpha = np.asarray(im, np.float32) / 255.0
+    return c.cut_alpha
+
+
+def product_cover(c: Ctx, rect) -> float:
+    """چه سهمی از این مستطیل را خودِ محصول (نه جعبه‌اش) پوشانده است؟ ۰ = خالی."""
+    if not c.product:
+        return 0.0
+    x0, y0, x1, y1 = c.product["box"]
+    a = _alpha(c)
+    h, w = a.shape
+    fx = lambda v: int(round((v - x0) / max(1e-6, x1 - x0) * w))  # noqa: E731
+    fy = lambda v: int(round((v - y0) / max(1e-6, y1 - y0) * h))  # noqa: E731
+    part = a[max(0, fy(rect[1])):max(0, min(h, fy(rect[3]))), max(0, fx(rect[0])):max(0, min(w, fx(rect[2])))]
+    if not part.size:
+        return 0.0
+    total = max(1.0, (rect[2] - rect[0]) / (x1 - x0) * w * (rect[3] - rect[1]) / (y1 - y0) * h)
+    return float(part.sum() / total)
+
+
+def _obstacles(c: Ctx) -> list:
+    """جعبهٔ نوشته‌ها، نوارها و برچسب‌های جای‌ثابت (کسری از بوم)."""
+    out = [m["bbox"] for m in c.meta.values() if m.get("kind") == "text" and m.get("bbox")]
+    return out + [m["rect"] for m in c.meta.values() if m.get("kind") in ("shape", "badge") and m.get("rect") and not m.get("free")]
+
+
+def free_area(c: Ctx) -> tuple | None:
+    """جای خالیِ میانِ نوشته‌ها: در پست و استوری میانِ بلوکِ بالا و پایین، در قابِ افقی کنارِ ستونِ متن. خیلی کوچک بود ⇒ None."""
+    sx0, sy0, sx1, sy1 = grid.safe_rect(c.fmt)
+    wide = grid.class_of(c.fmt, c.W, c.H) == "wide"
+    x0, y0, x1, y1, gap = sx0 * 0.7, sy0, 1 - (1 - sx1) * 0.7, sy1, 0.022
+    for r in _obstacles(c):
+        if wide and r[2] - r[0] < 0.62:
+            if (r[0] + r[2]) / 2 >= 0.5:
+                x1 = min(x1, r[0] - gap)
+            else:
+                x0 = max(x0, r[2] + gap)
+        elif (r[1] + r[3]) / 2 < 0.5:
+            y0 = max(y0, r[3] + gap)
+        else:
+            y1 = min(y1, r[1] - gap)
+    return (x0, y0, x1, y1) if x1 - x0 > 0.2 and y1 - y0 > 0.18 else None
+
+
+def fit_product(c: Ctx, area: tuple) -> None:
+    """محصول را کامل و تا جای ممکن درشت در ناحیهٔ خالی می‌نشاند (عکسِ کوچک بیش از ۲٫۵ برابر بزرگ نمی‌شود)."""
+    W, H = c.W, c.H
+    bx0, by0, bx1, by1 = c.cut["bbox"]
+    bw, bh = (bx1 - bx0) * W, (by1 - by0) * H
+    k = min((area[2] - area[0]) * W / bw, (area[3] - area[1]) * H / bh, 2.5) * 0.96
+    w, h, cx, cy = bw * k / W, bh * k / H, (area[0] + area[2]) / 2, (area[1] + area[3]) / 2
+    c.area = area
+    c.product.update(cx=cx, cy=cy, w=w, h_px=bh * k, box=[cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2])
+    layer = next(x[2] for x in c.layers if x[2]["id"] == c.product["id"])
+    layer.update(cx=round(cx, 5), cy=round(cy, 5), w=round(w, 5))
+
+
+def hug_bands(c: Ctx) -> None:
+    """نوارِ پشتِ نوشته را هم‌اندازهٔ خودِ نوشته‌ها (با حاشیه) می‌کند: تیتر به لبهٔ نوار می‌چسبید و متنِ دوم از زیرش بیرون می‌زد."""
+    texts = [m["bbox"] for m in c.meta.values() if m.get("kind") == "text" and m.get("bbox")]
+    for lid, m in c.meta.items():
+        r = m.get("rect")
+        layer = next((x[2] for x in c.layers if x[2]["id"] == lid), None)
+        if m.get("kind") != "shape" or not r or layer is None or layer.get("shape") != "rect":
+            continue
+        on = [t for t in texts if grid.overlap_area(t, r) > 0.3 * grid.area(t)]
+        if not on:
+            continue
+        px, py = 0.045, 0.026 * c.W / c.H
+        r = [max(0.0, min(r[0], min(t[0] for t in on) - px)), max(0.0, min(t[1] for t in on) - py),
+             min(1.0, max(r[2], max(t[2] for t in on) + px)), min(1.0, max(t[3] for t in on) + py)]
+        m["rect"] = r
+        layer.update(cx=round((r[0] + r[2]) / 2, 5), cy=round((r[1] + r[3]) / 2, 5), w=round(r[2] - r[0], 5), h=round((r[3] - r[1]) * c.H / c.W, 5))
+
+
+def _free_corner(c: Ctx, bw: float, bh: float) -> tuple[float, float]:
+    """خالی‌ترین گوشهٔ کنارِ محصول برای برچسبی به اندازهٔ bw×bh (کسری از بوم)؛ هیچ گوشه‌ای خالی نبود ⇒ محصول کمی کنار می‌رود."""
+    if not (c.product and c.area):                     # روی خودِ عکس: دور از سوژه و نوشته‌ها
+        x0, y0, x1, y1 = grid.safe_rect(c.fmt)
+        subj, taken = c.an["subject"]["box"], _obstacles(c)
+        spots = [(x1 - bw / 2, y0 + (y1 - y0) * k) for k in (0.36, 0.5, 0.64, 0.12, 0.88)] + [(x0 + bw / 2, y0 + (y1 - y0) * k) for k in (0.36, 0.5, 0.64, 0.12, 0.88)]
+        spots = [(x, min(max(y, y0 + bh / 2), y1 - bh / 2)) for x, y in spots]
+
+        def cost(i: int) -> tuple:
+            """پوشاندنِ سوژه و (سه‌برابر) نوشته؛ مساوی ⇒ جای اولِ فهرست."""
+            x, y = spots[i]
+            r = (x - bw / 2, y - bh / 2, x + bw / 2, y + bh / 2)
+            return round(grid.overlap_area(r, subj) + 3 * sum(grid.overlap_area(r, o) for o in taken), 3), i
+
+        return spots[min(range(len(spots)), key=cost)]
+    for last in (False, True):
+        x0, y0, x1, y1 = c.area
+        spots = [(x1 - bw / 2, y0 + bh / 2), (x0 + bw / 2, y0 + bh / 2), (x1 - bw / 2, y1 - bh / 2), (x0 + bw / 2, y1 - bh / 2)]
+        rated = [(round(product_cover(c, (x - bw / 2, y - bh / 2, x + bw / 2, y + bh / 2)), 2), i) for i, (x, y) in enumerate(spots)]
+        cover, i = min(rated)
+        if cover <= 0.1 or last:
+            return spots[i]
+        full = c.area
+        fit_product(c, (x0, y0, x1 - bw * 0.8, y1))
+        c.area = full
+    return spots[i]
 
 
 def h_cutout(c: Ctx, st: dict) -> None:
@@ -272,8 +389,13 @@ def h_shadow(c: Ctx, st: dict) -> None:
     if p["kind"] in ("contact", "both"):
         ell = _rect_layer("shc", "سایهٔ زیرِ محصول", 0.5, 0.5, 1.0, H / W, fill=_solid("#000000", round(0.5 * p["strength"] + 0.1, 3)))
         by = pr["box"][3] - 0.012
-        ell["mask"] = {"type": "radial", "c": [round(pr["cx"], 4), round(by, 4)], "rx": round(pr["w"] * 0.5, 4),
-                       "ry": round(max(0.012, pr["w"] * 0.1) * 1.0, 4), "feather": 1.0, "invert": False}
+        # جای پا از نوارِ پایینیِ خودِ محصول: کالای نامتقارن وسطِ جعبه‌اش نایستاده است (سایهٔ آبپاش کنارش می‌افتاد)
+        al = _alpha(c)
+        foot = np.flatnonzero(al[int(al.shape[0] * 0.93):].max(axis=0) > 0.4)
+        f0, f1 = (foot[0] / al.shape[1], (foot[-1] + 1) / al.shape[1]) if len(foot) else (0.0, 1.0)
+        fw = max(0.12, f1 - f0) * pr["w"]
+        ell["mask"] = {"type": "radial", "c": [round(pr["box"][0] + (f0 + f1) / 2 * pr["w"], 4), round(by, 4)], "rx": round(min(pr["w"] * 0.5, fw * 0.85), 4),
+                       "ry": round(max(0.012, fw * 0.17), 4), "feather": 1.0, "invert": False}
         _add(c, Z["shadow"], ell, step=st["id"], kind="shadow")
     if p["kind"] in ("drop", "both"):
         for l in (x[2] for x in c.layers):
@@ -324,6 +446,9 @@ def h_scrim(c: Ctx, st: dict) -> None:
     p = st["params"]
     W, H = c.W, c.H
     col = rc(c, p["color"], c.pal["plate"])
+    if p["color"] == "plate" and p["edge"] in ("top", "bottom", "left", "right"):      # سایه هم‌سو با رنگِ متن: عکسِ روشن ⇒ متنِ تیره روی هالهٔ سفید (متنِ مشکی روی سایهٔ تیره گم می‌شد)
+        ink = _auto_text_color(c, grid.slot(p["edge"], c.fmt, W, H))
+        col = "#ffffff" if colorx.luminance(colorx.hex_to_rgb(ink)) < 0.2 else "#0b0f1a"
     lay = _rect_layer("scr" + st["id"][:8], "سایهٔ خوانایی", 0.5, 0.5, 1.0, H / W, fill=_solid(col, p["strength"]))
     e, s = p["edge"], p["size"]
     if e == "auto":
@@ -340,12 +465,41 @@ def h_scrim(c: Ctx, st: dict) -> None:
 def _slot_rect(c: Ctx, name: str, prefer=None) -> tuple[str, tuple]:
     """نامِ جا ⇒ (نامِ نهایی، جعبه). auto ⇒ آرام‌ترین جای بدونِ سوژه."""
     if name != "auto":
-        return name, grid.slot(name, c.fmt, c.W, c.H)
+        return name, _under_logo(c, grid.slot(name, c.fmt, c.W, c.H))
     cls = grid.class_of(c.fmt, c.W, c.H)
     cands = prefer or (("left", "right", "top", "bottom") if cls == "wide" else ("top", "bottom"))
     sc = c.an["slots"]
     best = max(cands, key=lambda k: (sc[k]["score"] + (0.02 if k == cands[0] else 0.0)))
-    return best, grid.slot(best, c.fmt, c.W, c.H)
+    return best, _under_logo(c, grid.slot(best, c.fmt, c.W, c.H))
+
+
+def _logo_box(c: Ctx, size: float, where: str) -> tuple[float, float, float, float]:
+    """جعبهٔ لوگو (کسری از بوم) در یکی از گوشه‌های ناحیهٔ امن."""
+    x0, y0, x1, y1 = grid.safe_rect(c.fmt)
+    h = size * c.W / c.logo_aspect / c.H
+    x = {"tl": x0, "bl": x0, "tr": x1 - size, "br": x1 - size}.get(where, 0.5 - size / 2)
+    y = y0 if where in ("tl", "tr", "top_center") else y1 - h
+    return x, y, x + size, y + h
+
+
+def _keep_logo_room(c: Ctx) -> None:
+    """فروشگاه در «سبکِ برند» گوشهٔ بالا را برای لوگو خواسته ⇒ جایش نگه داشته می‌شود تا تیتر رویش نیفتد.
+    لوگوی بلند (بیش از ۱۲٪ِ بوم) جا نگه نمی‌دارد: تیتر را تا وسطِ کالا پایین می‌برد؛ آن لوگو به گوشهٔ خالیِ همان سمت می‌رود."""
+    st, lg = toolspec.find(c.plan, "logo"), (c.kit or {}).get("logo") or {}
+    if not (st and st["on"] and c.logo_aspect and lg.get("position") in ("tl", "tr", "top_center")):
+        return
+    r = _logo_box(c, lg.get("size") or st["params"]["size"], lg["position"])
+    if r[3] - r[1] <= 0.12:
+        c.logo_room = r
+
+
+def _under_logo(c: Ctx, r: tuple) -> tuple:
+    """جعبهٔ نوشته اگر روی جای نگه‌داشتهٔ لوگو بیفتد، زیرِ آن می‌رود (باندِ بالا هم‌قد می‌ماند، ستونِ بلند فقط از بالا کوتاه می‌شود)."""
+    if not c.logo_room or grid.overlap_area(r, c.logo_room) <= 0:
+        return r
+    band = any(s["on"] and s["tool"] == "shape" for s in c.plan["steps"])          # نوارِ پشتِ تیتر حاشیه هم می‌خواهد
+    y0 = c.logo_room[3] + (0.056 if band else 0.02)
+    return r[0], y0, r[2], (y0 + r[3] - r[1] if r[3] - r[1] < 0.45 else max(r[3], y0 + 0.2))
 
 
 def h_shape(c: Ctx, st: dict) -> None:
@@ -369,7 +523,7 @@ def h_shape(c: Ctx, st: dict) -> None:
         lay = _rect_layer("sh" + st["id"][:8], "شکل", cx, cy, sx, sy * H / W, fill=fill, radius=p["radius"], shape=p["shape"])
         if col2:
             lay["opacity"] = p["opacity"]
-    _add(c, Z["shape"], lay, step=st["id"], kind="shape")
+    _add(c, Z["shape"], lay, step=st["id"], kind="shape", rect=[cx - sx / 2, cy - sy / 2, cx + sx / 2, cy + sy / 2])
     _done(c, st, "شکل", slot=name)
 
 
@@ -520,7 +674,8 @@ def h_badge(c: Ctx, st: dict) -> None:
     if not text:
         _skip(c, st, "متنی برای برچسب نیست")
         return
-    name, r = _slot_rect(c, p["slot"])
+    free = p["slot"] == "free"
+    name, r = _slot_rect(c, "mr" if free else p["slot"])
     col = rc(c, p["color"], c.pal["accent"])
     tcol = "#ffffff" if colorx.contrast("#ffffff", col) >= colorx.contrast("#111111", col) else "#111111"
     font = _font_for("badge", p["font"])
@@ -536,6 +691,9 @@ def h_badge(c: Ctx, st: dict) -> None:
         cy = r[1] + d / 2 * W / H
     elif name in ("bl", "br"):
         cy = r[3] - d / 2 * W / H
+    pw, ph = (d, d * W / H) if p["kind"] == "circle" else (d * 1.5, d * 0.5 * W / H)
+    if free:
+        cx, cy = _free_corner(c, pw, ph)
     bid = "bd" + st["id"][:8]
     if p["kind"] == "circle":
         sh = _rect_layer(bid, "برچسب", cx, cy, d, d, fill=_solid(col), shape="ellipse")
@@ -544,10 +702,12 @@ def h_badge(c: Ctx, st: dict) -> None:
         sh = _rect_layer(bid, "برچسب", cx, cy, d * 1.5, d * 0.5, fill=_solid(col), shape="rect", radius=1.0)
         inner_w, inner_h = d * 1.5 * W * 0.8, d * 0.5 * W * 0.62
     sh["fx"] = {"shadow": {"color": "#000000", "opacity": 0.22, "blur": 0.012, "dx": 0.0, "dy": 0.008}, "stroke": None, "glow": None}
-    _add(c, Z["badge"], sh, step=st["id"], kind="badge", rect=[cx - d / 2, cy - d / 2 * W / H, cx + d / 2, cy + d / 2 * W / H])
-    tl = _text_layer("bt" + st["id"][:8], text, typo.role_size("title", 0.9), font=font, weight=800, color=tcol, align="center", lh=1.1)
+    _add(c, Z["badge"], sh, step=st["id"], kind="badge", rect=[cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2], free=free,
+         cover=product_cover(c, (cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2)))
+    # درصدِ تخفیف باید از دور دیده شود: در دایره تا یک‌سومِ قطر
+    tl = _text_layer("bt" + st["id"][:8], text, max(typo.role_size("title", 0.9), d * 0.32 if p["kind"] == "circle" else 0.0), font=font, weight=800, color=tcol, align="center", lh=1.1)
     tl["name"] = "متنِ برچسب"
-    maxh = inner_h * (0.62 if p["sub"] else 1.0)
+    maxh = inner_h * (0.8 if p["sub"] else 1.0)
     typo.fit_text(tl, W, inner_w, maxh, min_size=0.02, max_lines=2)
     m = typo.measure(tl, W)
     ty = cy * H - (m["block_h"] * 0.0 if not p["sub"] else d * W * 0.08)
@@ -570,7 +730,7 @@ def h_compare(c: Ctx, st: dict) -> None:
     before, _n = render.render_frame(c.asset, plain_state)
     ref = f"dbef:{c.asset.pk}:{_frame_sig(c.plan)}"[:60]
     existing = PhotoAsset.objects.filter(store=c.store, source_ref=ref).first()
-    asset = existing or services._asset_from_bytes(c.store, c.user, render.to_png_bytes(before.convert("RGB")),
+    asset = existing or services._asset_from_bytes(c.store, c.user, render.to_png_bytes(render.on_white(before)),
                                                     title="قبل (طراحی)", source_ref=ref)
     lay = _common("before", "قبل", "image")
     lay.update({"src": {"kind": "asset", "asset": asset.pk}, "cx": 0.5, "cy": 0.5, "w": 1.0, "rot": 0, "flip_h": False, "flip_v": False,
@@ -596,14 +756,16 @@ def h_compare(c: Ctx, st: dict) -> None:
             tl["cx"] = round((sx1 - 0.12) if side == "right" else (sx0 + 0.12), 5)
             tl["cx"] = round(max(sx0 + half, min(sx1 - half, tl["cx"])), 5)
             tl["cy"] = round(sy0 + (m["block_h"] / 2 + 0.32 * tl["size"] * W) / H + 0.01, 5)
-            _add(c, Z["badge_text"], tl, step=st["id"], kind="text", role="badge", auto_color=False, plate_pref="accent")
+            half_h = (m["block_h"] / 2 + 0.32 * tl["size"] * W) / H
+            _add(c, Z["badge_text"], tl, step=st["id"], kind="text", role="badge", auto_color=False, plate_pref="accent",
+                 bbox=[tl["cx"] - half, tl["cy"] - half_h, tl["cx"] + half, tl["cy"] + half_h])
     _done(c, st, "قبل و بعد")
 
 
 def h_logo(c: Ctx, st: dict) -> None:
     """گامِ «لوگو»: لوگوی برند را در گوشهٔ مناسب می‌گذارد (بدونِ لوگو رد می‌شود).
     ورودی: c: Ctx، st: dict.
-    فراخوانی‌ها: grid.safe_rect، _common، _add، _done، _skip.
+    فراخوانی‌ها: _logo_box، _obstacles، product_cover، _logo_plate، _common، _add، _done، _skip.
     """
     if not c.logo_aspect:
         _skip(c, st, "لوگوی فروشگاه ثبت نشده (از «پروفایل برند» اضافه کنید)")
@@ -613,16 +775,57 @@ def h_logo(c: Ctx, st: dict) -> None:
     lgk = (c.kit or {}).get("logo") or {}
     w = lgk.get("size") or p["size"]
     h_px = w * W / c.logo_aspect
-    sx0, sy0, sx1, sy1 = grid.safe_rect(c.fmt)
-    m = 0.0
     pos = lgk.get("position") or p["position"]
-    cx = {"tl": sx0 + w / 2, "bl": sx0 + w / 2, "tr": sx1 - w / 2, "br": sx1 - w / 2}.get(pos, 0.5)
-    cy = {"tl": sy0 + h_px / H / 2, "tr": sy0 + h_px / H / 2, "top_center": sy0 + h_px / H / 2}.get(pos, sy1 - h_px / H / 2)
+
+    def busy(where: str) -> float:
+        """آن گوشه چقدر پر است (نوشته، نوار، برچسب یا خودِ محصول)؛ ۰ = خالی."""
+        r = _logo_box(c, w, where)
+        taken = _obstacles(c) + [q["rect"] for q in c.meta.values() if q.get("kind") == "badge" and q.get("free")]
+        return round(sum(grid.overlap_area(r, o) for o in taken) / max(1e-6, grid.area(r)) + product_cover(c, r), 2)
+
+    # گوشهٔ خواسته‌شده اگر خالی نباشد، گوشهٔ خالیِ همان سمت و بعد سمتِ دیگر (لوگو روی برچسب و کالا می‌افتاد)
+    if busy(pos) > 0.03:
+        same = {"tl": "bl", "bl": "tl", "tr": "br", "br": "tr"}.get(pos, "bottom_center")
+        pos = min([pos, same, "bl", "br", "tl", "tr", "bottom_center"], key=busy)
+    box = _logo_box(c, w, pos)
+    cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    plate = _logo_plate(c, (cx - w / 2, cy - h_px / H / 2, cx + w / 2, cy + h_px / H / 2))
+    if plate:
+        pad = 0.014
+        _add(c, Z["logo"] - 1, _rect_layer("logobg", "زمینهٔ لوگو", cx, cy, w + 2 * pad, h_px / W + 2 * pad, fill=_solid(plate, 0.96), radius=0.25),
+             step=st["id"], kind="logo_plate")
     lay = _common("logo", "لوگو", "image", p["opacity"])
     lay.update({"src": dict(c.logo_src), "cx": round(cx, 5), "cy": round(cy, 5), "w": round(w, 5), "rot": 0, "flip_h": False,
                 "flip_v": False, "fx": None})
     _add(c, Z["logo"], lay, step=st["id"], kind="logo", bbox=[cx - w / 2, cy - h_px / H / 2, cx + w / 2, cy + h_px / H / 2])
     _done(c, st, "لوگو", position=pos)
+
+
+def _logo_plate(c: Ctx, rect) -> str:
+    """رنگِ پلاکِ زیرِ لوگو اگر لوگو روی زمینهٔ خودش گم می‌شود؛ خالی = لازم نیست."""
+    p = _logo_path(c.store, c.kit)
+    if p is None:
+        return ""
+    with Image.open(p) as im:
+        im = im.convert("RGBA")
+        im.thumbnail((96, 96))
+        px = np.asarray(im)
+    ink = px[..., 3] > 128
+    if not ink.any() or float(ink.mean()) > 0.72:      # لوگویی که خودش قاب یا زمینهٔ پُر دارد همیشه خواناست
+        return ""
+    px = px[ink][:, :3]
+    if c.has_backdrop:
+        bg = np.array(colorx.hex_to_rgb(colorx.mix(c.pal["bg_a"], c.pal["bg_b"], 0.5)), np.float64)
+        step = next((s for s in c.plan["steps"] if s["on"] and s["tool"] == "backdrop"), None)
+        if step and colorx.is_hex(step["params"]["c0"]):
+            bg = np.array(colorx.hex_to_rgb(step["params"]["c0"]), np.float64)
+    else:
+        bg = analyze.region_stats(c.rgb_small, rect)["pixels"].reshape(-1, 3).mean(axis=0)
+    lum, lb = colorx.luminance_array(px), colorx.luminance(bg)
+    ratio = (np.maximum(lum, lb) + 0.05) / (np.minimum(lum, lb) + 0.05)
+    if float((ratio < 2.0).mean()) < 0.3:
+        return ""
+    return "#ffffff" if float(np.median(lum)) < 0.55 else "#111827"
 
 
 def h_image(c: Ctx, st: dict) -> None:
@@ -701,19 +904,21 @@ def _store_brand(store) -> list[str]:
     return []
 
 
+def _logo_path(store, kit: dict | None = None):
+    """مسیرِ فایلِ لوگوی مؤثر (سبکِ برند، وگرنه لوگوی فروشگاه)؛ نبود یا «بی‌لوگو» ⇒ None."""
+    la = brand_mod.logo_asset(store, kit)
+    if la is not None:
+        return services.abs_path(la.original)
+    return None if ((kit or {}).get("logo") or {}).get("mode") == "none" else services._store_logo(store)
+
+
 def _logo_aspect(store, kit: dict | None = None) -> float | None:
     """نسبتِ پهنا به ارتفاعِ لوگوی برند؛ نبود یا خطا ⇒ None.
     ورودی: store، kit: dict | None = None؛ خروجی: float | None.
-    فراخوانی‌ها: brand_mod.logo_asset، services.abs_path، services._store_logo.
+    فراخوانی‌ها: _logo_path.
     """
     try:
-        la = brand_mod.logo_asset(store, kit)
-        if la is not None:
-            p = services.abs_path(la.original)
-        elif ((kit or {}).get("logo") or {}).get("mode") == "none":
-            return None
-        else:
-            p = services._store_logo(store)
+        p = _logo_path(store, kit)
         if p is None:
             return None
         with Image.open(p) as im:
@@ -752,6 +957,9 @@ def build(asset: PhotoAsset, plan: dict, *, user=None, tag: str = "", src: Image
     store = asset.store
     state = base_state(plan)
     has_cutout = any(s["on"] and s["tool"] == "cutout" for s in plan["steps"])
+    cf = state["tools"].get("crop_format")
+    if cf and not has_cutout and render.is_transparent(src or render.source_image(asset)):      # عکسِ شفاف بی صحنه: کامل و روی سفید، نه زمینهٔ شطرنجی
+        cf.update(fit="contain", fill="white", padding=max(6, cf.get("padding") or 0))
     # رنگِ ظهور: روی عکسِ پایه (مگر scope=all یا محصولِ جداشده در کار باشد)
     g = toolspec.find(plan, "grade")
     grade_on_photo = False
@@ -773,11 +981,26 @@ def build(asset: PhotoAsset, plan: dict, *, user=None, tag: str = "", src: Image
     la = brand_mod.logo_asset(store, kit)
     if la is not None:
         c.logo_src = {"kind": "asset", "asset": la.pk}
+    _keep_logo_room(c)
     c.notes += fnotes
     c.layers.append((Z["base"], 0, _base_layer()))
     c.meta["base"] = {"z": 0, "kind": "base"}
     c.has_backdrop = any(s["on"] and s["tool"] == "backdrop" for s in plan["steps"]) and has_cutout
-    for st in plan["steps"]:
+    steps = plan["steps"]
+    cs = toolspec.find(plan, "cutout")
+    if cs and cs["params"]["fit"] == "free":           # اول محصول، بعد نوشته‌ها، بعد جای محصول میانِ آن‌ها؛ بقیه (زمینه، سایه، برچسبِ آزاد، لوگو) از رویِ جای نهایی
+        early = [s for s in steps if s["tool"] in ("cutout", "shape", "text") or (s["tool"] == "badge" and s["params"]["slot"] != "free")]
+        steps = [cs, *[s for s in early if s is not cs], None, *[s for s in steps if s not in early]]
+    elif any(s["tool"] == "badge" and s["params"]["slot"] == "free" for s in steps):         # برچسبِ آزاد بعد از نوشته‌ها، تا جای آن‌ها را بداند
+        late = [s for s in steps if s["tool"] == "logo" or (s["tool"] == "badge" and s["params"]["slot"] == "free")]
+        steps = [*[s for s in steps if s not in late], None, *sorted(late, key=lambda s: s["tool"] == "logo")]
+    for st in steps:
+        if st is None:
+            hug_bands(c)
+            area = free_area(c) if c.product else None
+            if area:
+                fit_product(c, area)
+            continue
         if not st["on"]:
             c.report[st["id"]] = {"ok": False, "note": "خاموش"}
             continue
@@ -801,6 +1024,8 @@ def build(asset: PhotoAsset, plan: dict, *, user=None, tag: str = "", src: Image
                 continue
         try:
             h(c, st)
+            if t == "cutout" and not c.product:
+                c.has_backdrop = False                 # زمینهٔ تازه‌ای در کار نخواهد بود ⇒ رنگِ نوشته‌ها از خودِ عکس
         except Exception as exc:  # noqa: BLE001 — یک مرحلهٔ خراب نباید کلِ طراحی را بکشد
             logger.exception("designer: step %s (%s) failed", st["id"], t)
             _skip(c, st, f"این مرحله انجام نشد: {exc}")

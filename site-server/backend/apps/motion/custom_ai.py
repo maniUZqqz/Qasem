@@ -209,7 +209,7 @@ def describe(store, text: str, *, base_id: str | None = None, provider=None) -> 
     except Exception as exc:  # noqa: BLE001 — هر شکستِ مسیرِ مدل ⇒ پیش‌نویسِ قاعده‌ای
         logger.info("motion style describe: falling back to rules (%s)", exc)
         note = f"{ai.MSG_UNAVAILABLE}: {ai.explain(exc)}" if not isinstance(exc, (ValueError, custom.StyleError)) else "پاسخِ هوش مصنوعی قابل‌استفاده نبود"
-        # «با صبر درست می‌شود» (گرهٔ پردازش خاموش/شلوغ، اعتبارِ متیس، مهلت) ⇒ view می‌تواند «در صف تا روشن شدنِ سرورِ پردازش» بگذارد (compute.deferred)
+        # «با صبر درست می‌شود» (گرهٔ پردازش خاموش/شلوغ، اعتبارِ متیس، مهلت) ⇒ view می‌تواند «در صفِ سرورِ پردازش» بگذارد (compute.deferred)
         parkable = (not isinstance(exc, (ValueError, custom.StyleError))) and ai._outage(exc)
     base = pick_base(text, base_id)
     msg = ai._then(note, f". پیش‌نویس با قاعده‌های ساده از روی توصیفِ شما (پایه: «{(catalog.get(base) or {}).get('name_fa', base)}») ساخته شد؛ ویرایشش کنید یا بعداً دوباره امتحان کنید.")

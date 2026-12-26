@@ -125,8 +125,9 @@ class BrandInDesignTests(DesignerBase):
         self.assertEqual(len(logos), 1, [l["name"] for l in b["state"]["layers"]])
         self.assertEqual(logos[0]["src"]["asset"], logo_asset.pk)
         self.assertAlmostEqual(logos[0]["w"], 0.2, places=3)
-        self.assertGreater(logos[0]["cx"], 0.5)                       # tr = سمتِ راست
-        self.assertLess(logos[0]["cy"], 0.5)
+        self.assertGreater(logos[0]["cx"], 0.5)                       # tr = سمتِ راست؛ این لوگو بلند است و زیرِ تیتر جا نمی‌شود ⇒ گوشهٔ خالیِ همان سمت
+        spot = next(m["bbox"] for m in b["meta"].values() if m.get("kind") == "logo")
+        self.assertFalse([m["bbox"] for m in b["meta"].values() if m.get("kind") == "text" and m.get("bbox") and build.grid.overlap_area(m["bbox"], spot) > 0.001])
         titles = [l for l in b["state"]["layers"] if l["type"] == "text"]
         self.assertTrue(any(l.get("font") == "vazirmatn" for l in titles), [(l.get("name"), l.get("font")) for l in titles])
         # بازنویسیِ همین طراحی: رنگ و موقعیتِ لوگو عوض می‌شود و بقیه از سبکِ ذخیره‌شده می‌ماند

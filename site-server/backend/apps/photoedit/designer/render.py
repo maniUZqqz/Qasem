@@ -155,6 +155,17 @@ def render_state(asset, state: dict, frame: Image.Image | None = None) -> tuple[
     return out, frame, notes
 
 
+def is_transparent(img: Image.Image) -> bool:
+    """آیا عکس بخشِ شفافِ واقعی دارد (کالای بی‌زمینه)؟"""
+    return img.mode in ("RGBA", "LA", "PA") and img.convert("RGBA").getchannel("A").getextrema()[0] < 200
+
+
+def on_white(img: Image.Image) -> Image.Image:
+    """همان عکس بی شفافیت، روی سفید (تبدیلِ مستقیم به RGB بخشِ شفاف را سیاه می‌کرد)."""
+    im = img.convert("RGBA")
+    return Image.alpha_composite(Image.new("RGBA", im.size, "#ffffff"), im).convert("RGB")
+
+
 def to_jpeg(img: Image.Image, quality: int = 86, max_side: int = PREVIEW_SIDE) -> bytes:
     """تصویر را به بایت‌های JPEG با کیفیتِ quality و حداکثرِ ضلعِ max_side تبدیل می‌کند.
     ورودی: img: Image.Image، quality: int = 86، max_side: int = PREVIEW_SIDE؛ خروجی: bytes.

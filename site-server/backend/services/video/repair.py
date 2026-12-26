@@ -296,7 +296,12 @@ def decide(report) -> Decision:
                 "یک رندر دوباره، فقط همین قطعه",
             )
     wanted = [p for p in ORDER if p in chain]
-    if wanted and report.verdict != "EXCELLENT":
+    # امتیازِ خودِ کد، نه امتیازی که چون چشمی دیده نشده سقف خورده: کلیپِ سالم با فیلترِ بیهوده دستکاری نمی‌شود
+    from .qc import thresholds
+
+    code = getattr(report, "code_overall", None)
+    healthy = report.verdict == "EXCELLENT" or (code is not None and code >= thresholds()["excellent"])
+    if wanted and not healthy:
         problems = "، ".join(NAMES.get(p, p) for p in wanted)
         return Decision(
             CODE_REPAIR, wanted, [chain[p] for p in wanted],

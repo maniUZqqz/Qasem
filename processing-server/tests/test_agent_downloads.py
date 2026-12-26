@@ -673,6 +673,31 @@ class EditorTests(Base):
         fetched, _b, err = self.run_editor("photo", background=False, published=True)
         self.assertEqual(fetched, ["kit-models-photo.zip"])
 
+    def test_speech_to_text_gets_its_missing_windows_files(self):
+        """آزمون: ویرایشگرِ صدای ساخته‌شده روی لینوکس کتابخانهٔ ویندوزیِ Vosk را ندارد و خودش آن را می‌گیرد"""
+        with tempfile.TemporaryDirectory() as root:
+            app = os.path.join(root, "Voice", "app")
+            os.makedirs(app)
+            fetched = []
+
+            def fetch(name, tick=None):
+                """دانلودِ ساختگی: فایل‌های بسته را می‌سازد"""
+                fetched.append(name)
+                for f in agent.VOSK_WIN_FILES:
+                    open(os.path.join(app, f), "wb").close()
+                return len(agent.VOSK_WIN_FILES)
+
+            with mock.patch.object(agent, "kit_dir", lambda *p: os.path.join(root, *p)), \
+                    mock.patch.object(agent, "fetch_pack", fetch), mock.patch.object(agent.sys, "platform", "win32"):
+                self.assertFalse(agent.ensure_vosk_native(), "no voice editor on this node: nothing to repair")
+                open(os.path.join(app, "Vosk.dll"), "wb").close()
+                self.assertTrue(agent.ensure_vosk_native())
+                self.assertFalse(agent.ensure_vosk_native(), "complete now: no second download")
+            self.assertEqual(fetched, [agent.VOSK_WIN_PACK])
+            with mock.patch.object(agent, "fetch_pack", fetch), mock.patch.object(agent.sys, "platform", "linux"):
+                self.assertFalse(agent.ensure_vosk_native())
+            self.assertEqual(len(fetched), 1)
+
     def test_no_window_means_nothing_is_deferred(self):
         """آزمون: «no window means nothing is deferred»"""
         fetched, _b, err = self.run_editor("voice", background=True)

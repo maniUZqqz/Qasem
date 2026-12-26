@@ -244,10 +244,16 @@ def enqueue(key: str, kind: str, payload: dict, files: dict | None = None, *, st
 
 
 def output_file(job, suffix: str = ".wav") -> Path | None:
-    """فایلِ صوتیِ خروجیِ یک کارِ گره (با پسوندِ `suffix`) یا None."""
+    """فایلِ صوتیِ خروجیِ یک کارِ گره (با پسوندِ `suffix`) یا None.
+    اول فایلی که خودِ گره «primary» نامیده، بعد نامِ خواسته‌شده در payload، بعد بقیه؛ چون کارِ لحن‌دار نمونهٔ لحن (ref-tone.wav) را هم
+    می‌فرستد و الفبایی اول است: پیش‌تر به‌جای متن همان نمونهٔ چندثانیه‌ای پخش می‌شد.
+    """
     from apps.compute import services as compute
 
-    for out in job.outputs():
+    wanted = [str(((job.result or {}).get("meta") or {}).get("primary") or ""), str((job.payload or {}).get("out") or "")]
+    outs = sorted(job.outputs(), key=lambda o: (wanted.index(str(o.get("name"))) if str(o.get("name")) in wanted else
+                                                9 if str(o.get("name", "")).lower().startswith("ref") else 5))
+    for out in outs:
         if str(out.get("name", "")).lower().endswith(suffix):
             path = compute.output_path(job, out["name"])
             if path.is_file():

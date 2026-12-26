@@ -196,6 +196,8 @@ class Renderer:
         if extra:
             klass = '%s %s' % (esc(extra), klass)
         out = 'class="%s"' % klass
+        if b['props'].get('anchor'):                              # لنگرِ بخش (clean آن را به حروفِ کوچکِ لاتین محدود کرده)
+            out += ' id="%s"' % esc(b['props']['anchor'])
         if self.ctx.canvas and not self.ctx.chrome_only:
             out += ' data-bid="%s" data-type="%s"' % (b['id'], b['type'])
         return out

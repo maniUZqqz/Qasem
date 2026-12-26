@@ -189,6 +189,12 @@ class GenerateView(APIView):
                   ctx=fill.context(store, product))
         try:
             result = generator.generate(store, **kw) if d.get("save") is False else generator.generate_and_save(store, **kw)
+        except generator.IdeaPoolExhausted as exc:
+            if not (kw["use_ai"] and exc.ai.get("parkable")):
+                return _err(str(exc))
+            # قالب‌های آماده برای این محصول تمام شده ولی هوش مصنوعی فقط سرش شلوغ است ⇒ خطا نه؛ همین درخواست در صف می‌ماند
+            result = {"via": "queued", "ai": exc.ai, "ideas": [], "saved": 0, "skipped": 0, "category": kw["category"], "topic": kw["topic"],
+                      "message": "قالب‌های آماده برای این موضوع تمام شده‌اند. وقتی هوش مصنوعی برگردد همین دکمه پیشنهادهای هوشمند می‌دهد."}
         except ValueError as exc:
             return _err(str(exc))
         if kw["use_ai"] and not result["ai"].get("ok") and result["ai"].get("parkable"):
@@ -200,7 +206,7 @@ class GenerateView(APIView):
                 user=request.user, reason=result["ai"].get("reason") or "")
             if queued:
                 result["queued"] = queued
-                result["message"] = str(result.get("message") or "").replace("وقتی هوش مصنوعی برگردد همین دکمه پیشنهادهای هوشمند می‌دهد.", "این درخواست «در صف تا روشن شدنِ سرورِ پردازش» ماند؛ ایده‌های هوشمند خودکار می‌رسد.")
+                result["message"] = str(result.get("message") or "").replace("وقتی هوش مصنوعی برگردد همین دکمه پیشنهادهای هوشمند می‌دهد.", "این درخواست «در صفِ سرورِ پردازش» ماند؛ ایده‌های هوشمند خودکار می‌رسد.")
         return Response(result)
 
 

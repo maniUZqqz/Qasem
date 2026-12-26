@@ -7,13 +7,14 @@ import json
 from .product_analysis import brand_context, product_context
 
 CAPTIONS_PROMPT_ID = "captions"
-CAPTIONS_PROMPT_VERSION = "7"
+CAPTIONS_PROMPT_VERSION = "8"
 
 CAPTIONS_SYSTEM = (
     "You are an expert Persian social-media copywriter for e-commerce. "
     "You always answer with a single valid JSON object and nothing else. "
     "All caption texts are written in Persian (Farsi). JSON keys stay in English. "
-    "You never invent prices, discounts, or product claims not present in the data."
+    "You never invent prices, discounts, or product claims not present in the data. "
+    "You never write a testimonial or quote words of a customer, coach or user: no «مشتریان می‌گویند», no quoted opinion of a person."
 )
 
 PLATFORMS = {"INSTAGRAM", "TELEGRAM", "LINKEDIN"}
@@ -170,6 +171,11 @@ def validate_captions(parsed, requested_platforms, *, product=None, strict=True)
 
         # 1) fixes with one right answer
         limits = rules.LIMITS.get(platform) or rules.LIMITS["INSTAGRAM"]
+        shop = getattr(product, "store", None)
+        for key in (*lengths, "cta"):
+            item[key], tail = rules.split_tail_hashtags(rules.persian_brand(str(item.get(key) or ""), shop))
+            item["hashtags"] = list(item["hashtags"]) + tail
+        item["hashtags"] = rules.persian_brand_tags(item["hashtags"], shop)
         item["hashtags"] = [
             tag for tag in rules.clean_hashtags(item["hashtags"], limits["hashtags"])
             if not rules.instruction_leaks(tag, shop_words)  # a tag made of an instruction word is dropped
@@ -178,7 +184,7 @@ def validate_captions(parsed, requested_platforms, *, product=None, strict=True)
             # سیاستِ هشتگِ «هویتِ کانال» (سقف + هشتگِ برند) همین‌جا اعمال می‌شود (۱۲/۲۰)؛ بی‌هویت ⇒ بی‌تغییر
             from apps.channel_identity import hooks as identity_hooks
 
-            item["hashtags"] = identity_hooks.apply_hashtag_policy(getattr(product, "store", None), item["hashtags"], limits["hashtags"])
+            item["hashtags"] = identity_hooks.apply_hashtag_policy(shop, item["hashtags"], limits["hashtags"])
         item["cta"] = str(item.get("cta") or "").strip()
         fields = (*lengths, "cta")
         item.update(rules.limit_emoji_budget({key: item[key] for key in fields}, limits["emoji"]))
@@ -192,6 +198,12 @@ def validate_captions(parsed, requested_platforms, *, product=None, strict=True)
             for key in (*lengths, "cta"):
                 for amount in rules.price_problems(item[key], allowed_prices):
                     found.append(f"{platform}: price {amount} in {key} is not the shop's price")
+        from apps.content import caption_guard
+
+        for key in lengths:
+            quoted = caption_guard.testimonial(item[key])
+            if quoted:
+                found.append(f"{platform}: invented customer quote in {key} («{quoted}»)")
         cta_issue = rules.cta_problem(item["cta"])
         if cta_issue:
             found.append(f"{platform}: cta {cta_issue}")

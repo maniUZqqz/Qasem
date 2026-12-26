@@ -76,7 +76,9 @@ export default function SegmentQualityChip({
           ? "warn"
           : "neutral";
 
-  const tone = quality ? VERDICT[quality.verdict].tone : statusTone;
+  // مدلِ بینایی این قطعه را ندیده: «خوب/عالی» ادعای نادرست است؛ فقط سنجه‌های فنی (نور، لرزش) قبول شده‌اند
+  const unseen = Boolean(quality && !quality.vision_checked && VERDICT[quality.verdict].tone === "ok");
+  const tone = unseen ? "warn" : quality ? VERDICT[quality.verdict].tone : statusTone;
   const style = TONE_STYLE[tone] ?? TONE_STYLE.neutral;
   const repaired = Boolean(quality?.repaired && quality.repaired.length > 0);
   const canCompare = repaired && Boolean(quality?.original_video) && Boolean(segment.video);
@@ -95,7 +97,9 @@ export default function SegmentQualityChip({
         <span className="font-bold">قطعه {fa(segment.index)}</span>
         <span>
           {quality
-            ? `${VERDICT[quality.verdict].label} · ${fa(Math.round(quality.overall))}`
+            ? unseen
+              ? "خودتان ببینید"
+              : `${VERDICT[quality.verdict].label} · ${fa(Math.round(quality.overall))}`
             : nodeOffline
               ? nodeWaiting
                 ? "در صف"
@@ -125,7 +129,7 @@ export default function SegmentQualityChip({
 
       {quality && !quality.vision_checked && (
         <div style={{ opacity: 0.7 }}>
-          فقط بررسی کد — مدل بینایی در دسترس نبود
+          فقط نور، لرزش و رنگ سنجیده شد؛ خودِ تصویر را هوش مصنوعی ندیده است
           {quality.vision_reason ? ` (${quality.vision_reason})` : ""}
         </div>
       )}

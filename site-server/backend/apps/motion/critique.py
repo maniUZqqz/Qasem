@@ -201,7 +201,7 @@ def _finish(plan, state, name: str, message: str) -> dict:
 
 
 def _ticket(plan, reason: str, exc=None) -> dict | None:
-    """«در صف تا روشن شدنِ سرورِ پردازش» (compute.deferred): صفِ ماندگار که با ری‌استارتِ سایت از بین نمی‌رود؛ ⇒ برگهٔ صف یا None
+    """«در صفِ سرورِ پردازش» (compute.deferred): صفِ ماندگار که با ری‌استارتِ سایت از بین نمی‌رود؛ ⇒ برگهٔ صف یا None
     (خطا «با صبر درست نمی‌شود» مثلِ کلیدِ نادرست، یا هیچ سرور/متیسی ثبت نیست ⇒ همان حلقهٔ ۶۰ثانیه‌ایِ Celery می‌ماند)."""
     if exc is not None and not ai._outage(exc):
         return None
@@ -215,7 +215,7 @@ def _ticket(plan, reason: str, exc=None) -> dict | None:
 
 
 def _wait(plan, state, reason: str, exc=None) -> dict:
-    """مدل نیست ⇒ «منتظر». اول صفِ ماندگار (deferred: «در صف تا روشن شدنِ سرورِ پردازش»، تا ۷۲ ساعت)؛ نشد ⇒ تسکِ Celery هر ۶۰ ثانیه
+    """مدل نیست ⇒ «منتظر». اول صفِ ماندگار (deferred: «در صفِ سرورِ پردازش»، تا ۷۲ ساعت)؛ نشد ⇒ تسکِ Celery هر ۶۰ ثانیه
     دوباره می‌آید (tasks.critique_task، تا ۴۸ ساعت)."""
     started = state.get("started_at")
     try:
@@ -229,7 +229,7 @@ def _wait(plan, state, reason: str, exc=None) -> dict:
     ticket = _ticket(plan, reason, exc)
     if ticket:
         state["queued"] = {"uid": ticket["uid"], "message": ticket["message"]}
-        state.update(state="waiting", message=tidy("در صف تا روشن شدنِ سرورِ پردازش؛ نقدِ تصویری با آماده‌شدنِ مدلِ بینایی (گرهٔ پردازش یا هوش مصنوعیِ ابری) خودکار اجرا می‌شود و "
+        state.update(state="waiting", message=tidy("در صفِ سرورِ پردازش؛ نقدِ تصویری با آماده‌شدنِ مدلِ بینایی (گرهٔ پردازش یا هوش مصنوعیِ ابری) خودکار اجرا می‌شود و "
                                                     "نتیجه همین‌جا می‌آید؛ لازم نیست صفحه باز بماند. " + reason[:160]))
     else:
         state.pop("queued", None)

@@ -14,7 +14,8 @@ from pathlib import Path
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.utils import timezone
-from PIL import Image
+import numpy as np
+from PIL import Image, ImageDraw
 from rest_framework.test import APIClient
 
 from apps.compute import services as C
@@ -710,6 +711,42 @@ class AIRenderTests(Base):
         self.assertEqual(again[0]["state"], "done")
         self.assertEqual(PhotoAsset.objects.filter(source_ref__startswith="brandchar:").count(), 2)
 
+    def test_the_real_logo_replaces_what_the_model_drew_on_the_chest(self):
+        """آزمون: مدل به‌جای لوگو نوشتهٔ ساختگی می‌کشد؛ لوگوی واقعی روی همان برچسب می‌نشیند و نوارِ سفیدِ لباس دست نمی‌خورد."""
+        from PIL import ImageDraw
+
+        box = (480, 430, 550, 500)
+        ai = Image.new("RGB", (1024, 1024), (20, 110, 135))
+        d = ImageDraw.Draw(ai)
+        d.rectangle((400, 480, 620, 492), fill=(255, 255, 255))                                                   # نوارِ سفیدِ لباس
+        d.rounded_rectangle((478, 428, 554, 504), 9, fill=(255, 255, 255), outline=(15, 80, 100), width=4)
+        d.text((490, 460), "bantie", fill=(200, 0, 0))
+        logo = Image.new("RGBA", (200, 80), (0, 0, 0, 0))
+        ImageDraw.Draw(logo).rectangle((10, 10, 190, 70), fill=(0, 60, 220, 255))
+        out, ok = ai_render.put_logo(ai, logo, box)
+        self.assertTrue(ok)
+        px = np.asarray(out).astype(int)
+        inside = px[434:498, 484:548].reshape(-1, 3)
+        self.assertFalse(((inside[:, 0] > 150) & (inside[:, 1] < 90)).any(), "نوشتهٔ ساختگی مانده است")
+        self.assertGreater(((inside[:, 2] > 180) & (inside[:, 0] < 60)).mean(), 0.15)
+        self.assertTrue((px[486, 410:470] == 255).all() and (px[470, 410:470] == [20, 110, 135]).all())            # بیرونِ برچسب دست‌نخورده
+        self.assertTrue((px[440:490, 479] < 120).all())                                                            # قابِ برچسب سالم است
+        plain = Image.new("RGB", (1024, 1024), (20, 110, 135))
+        same, ok = ai_render.put_logo(plain, logo, box)                                                            # برچسبی نیست ⇒ دست نمی‌زند
+        self.assertFalse(ok)
+        self.assertEqual(same.tobytes(), plain.tobytes())
+
+    def test_the_model_never_sees_the_logo(self):
+        """آزمون: مرجعِ فرستاده‌شده به مدل برچسبِ سفیدِ خالی دارد و جای آن پیدا می‌شود."""
+        from . import selftest
+
+        doc = selftest.chagher_doc("flat")
+        box = ai_render.badge_box(doc, "stand", "happy")
+        self.assertTrue(box and 40 < box[2] - box[0] < 120, box)
+        ref = Image.open(io.BytesIO(ai_render.reference_png(doc, "stand", "happy", ai_render.blank_logo()))).convert("RGB")
+        cx, cy = (box[0] + box[2]) // 2, (box[1] + box[3]) // 2
+        self.assertTrue((np.asarray(ref)[cy - 12:cy + 12, cx - 12:cx + 12] == 255).all())
+
     def test_a_drifting_ai_image_is_flagged(self):
         """آزمون: تصویرِ هوش‌مصنوعیِ منحرف علامت می‌خورد."""
         from . import selftest
@@ -754,6 +791,30 @@ class AIRenderTests(Base):
         self.assertIn("cartoon", p["positive"])
         self.assertIn(c["doc"]["hair"], p["positive"])
         self.assertIn("real person", p["negative"])
+
+    def test_white_shoes_on_a_light_background_stay_on_the_sticker(self):
+        """کفشِ سفید روی زمینهٔ روشن با ماسکِ مرجع می‌ماند (حتی اگر مدل کمی جابه‌جا کشیده باشد)؛ زمینه، سایهٔ جدا و بیرونِ بدن پاک می‌شود."""
+        im = Image.new("RGB", (400, 400), (235, 237, 240))
+        d = ImageDraw.Draw(im)
+        d.rectangle([160, 80, 240, 320], fill=(30, 120, 60))
+        d.rectangle([160, 321, 262, 350], fill=(251, 251, 249))
+        d.rectangle([150, 362, 270, 364], fill=(205, 207, 210))
+        ref = Image.new("L", (400, 400), 0)
+        ImageDraw.Draw(ref).rectangle([160, 80, 240, 350], fill=255)
+        d.rectangle([90, 120, 159, 200], fill=(240, 200, 170))            # دست که با بدن یک حلقه می‌سازد؛ وسطش زمینه پیداست
+        d.rectangle([110, 140, 159, 180], fill=(235, 237, 240))
+        d.rectangle([190, 200, 215, 225], fill=(235, 237, 240))           # جیبِ هم‌رنگِ زمینه روی خودِ لباس
+        r = ImageDraw.Draw(ref)
+        r.rectangle([90, 120, 159, 200], fill=255)
+        r.rectangle([112, 142, 157, 178], fill=0)
+        plain, out = ai_render.key_background(im), ai_render.key_background(im, keep=ref)
+        self.assertEqual(out.getpixel((134, 160))[3], 0)                 # زمینهٔ گیرافتاده میانِ دست و بدن
+        self.assertEqual(out.getpixel((202, 212))[3], 255)               # جیب می‌ماند
+        self.assertEqual(plain.getpixel((200, 338))[3], 0)               # همان ایراد: بی مرجع کفش پاک می‌شد
+        self.assertEqual(out.getpixel((200, 338))[3], 255)
+        self.assertEqual(out.getpixel((254, 338))[3], 255)
+        for xy in ((20, 20), (320, 200), (200, 363), (300, 340)):
+            self.assertEqual(out.getpixel(xy)[3], 0, xy)
 
     def test_key_background_makes_the_plain_background_transparent_but_keeps_the_body(self):
         """آزمون: پس‌زمینهٔ کلید زمینهٔ ساده را شفاف می‌کند ولی بدن را نگه می‌دارد."""

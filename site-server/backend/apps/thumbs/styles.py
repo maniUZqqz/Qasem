@@ -147,6 +147,10 @@ def _kicker(c: Ctx, rect, *, bg: str | None = None, fg: str | None = None, align
     img = typo.label(text, int(c.W * px), font_key="estedad", weight=800, fill=fg or p.ink, bg=bg or p.accent, slant=slant)
     if img is None:
         return None
+    # در قالب‌های افقی نوارِ برچسب از فاصلهٔ «rect تا لبهٔ بالا» بلندتر می‌شد و سرِ نوشته بیرونِ تصویر می‌افتاد (از InstAI): جمع می‌شود تا جا شود
+    room = rect[3] - c.u(6)
+    if img.height > room > 0:
+        img = img.resize((max(1, round(img.width * room / img.height)), int(room)), Image.LANCZOS)
     x = rect[2] - img.width if align == "right" else (rect[0] if align == "left" else (rect[0] + rect[2]) / 2 - img.width / 2)
     y = rect[3] - img.height
     return c.add("برچسبِ بالای عنوان", "badge", img, (x, y))
@@ -374,8 +378,11 @@ def number_list(c: Ctx) -> None:
                        extrude=(p.ink, 0.07), shadow=(0.03, 0.08, 0.05, "#000000", 0.5), font_key="lalezar", weight=400, align="center")
         c.text("عدد", num, num_rect, st, max_lines=1, min_f=0.1, max_f=0.6, ay="middle", ax="center")
     else:
-        ic = S.checklist(c.u(300), c.u(300), "#ffffff", p.accent, p.ink, rows=4)
-        c.center_add("نمادِ فهرست", "shape", ic, ((num_rect[0] + num_rect[2]) / 2, (num_rect[1] + num_rect[3]) / 2))
+        top = max(num_rect[1], c.safe[1] + c.u(92)) if c.has("kicker") else num_rect[1]      # زیرِ برچسب، نه چسبیده به آن
+        side = min(c.u(240), num_rect[3] - top)
+        if side >= c.u(70):                                # در بنرِ کم‌ارتفاع جا نیست؛ همان برچسب و عنوان می‌ماند
+            ic = S.checklist(side, side, "#ffffff", p.accent, p.ink, rows=3)
+            c.center_add("نمادِ فهرست", "shape", ic, ((num_rect[0] + num_rect[2]) / 2, (top + num_rect[3]) / 2))
     items = c.stack(title_rect, [("title", 1.0), ("subtitle", 0.35)])
     if "title" in items:
         c.text("عنوان", _strip_number(c.content["title"], num), items["title"], _title_style(c, align="center", auto_hl=True), max_lines=3, max_f=0.12)
@@ -606,16 +613,20 @@ def pinterest_collage(c: Ctx) -> None:
         text_rect = (W * 0.58, y0, x1, y1)
         if c.subject_side == "right":
             area, text_rect = (W * 0.44, y0, W * 0.97, y1), (x0, y0, W * 0.42, y1)
-        cells = _grid(area, 2, 2, c.u(18))
     else:
         area = (x0, y0 + (y1 - y0) * 0.02, x1, y0 + (y1 - y0) * 0.62)
         text_rect = (x0, y0 + (y1 - y0) * 0.66, x1, y1)
-        cells = _grid(area, 2, 2, c.u(18)) if c.orient != "tall" else _grid(area, 2, 2, c.u(18))
+    cells = _collage_cells(area, len(photos), c.u(18))
+    if len(photos) == 1:                                   # یک عکس: خودش بزرگ، دو کاغذِ رنگی از زیرش پیداست (پیش‌تر سه قابِ خالی کنارش می‌ماند)
+        for k, tilt in enumerate((-6.5, 5.5)):
+            back = _inset(cells[0], c.u(16))
+            c.put_photo(f"کاغذِ رنگی {k + 1}", P.gradient((int(back[2] - back[0]), int(back[3] - back[1])), [(0.0, swatches[k]), (1.0, P.lerp_hex(swatches[k], "#ffffff", 0.35))], 50),
+                        back, radius=c.u(18), border="#ffffff", bw=c.u(6), rot=tilt, shadow=True)
     rots = [-4.0, 3.0, 2.5, -3.0]
     for i, cell in enumerate(cells[:4]):
-        rot = rots[i % 4] + c.rnd.uniform(-1.2, 1.2)
+        rot = (rots[i % 4] if len(photos) != 1 else -1.5) + c.rnd.uniform(-1.2, 1.2)
         if i < len(photos):
-            c.put_photo(f"کارتِ عکس {i + 1}", photos[i] if photos[i].mode != "RGBA" else _flatten_cut(photos[i], p.paper), _inset(cell, c.u(8)),
+            c.put_photo(f"کارتِ عکس {i + 1}", photos[i] if photos[i].mode != "RGBA" else _cut_on_card(photos[i], cell), _inset(cell, c.u(8)),
                         radius=c.u(18), border="#ffffff", bw=c.u(9), rot=rot, shadow=True, focus=(0.5, 0.35))
         else:
             sw = P.gradient((int(cell[2] - cell[0]), int(cell[3] - cell[1])), [(0.0, swatches[i % 4]), (1.0, P.lerp_hex(swatches[i % 4], "#ffffff", 0.35))], 50)
@@ -642,6 +653,32 @@ def pinterest_collage(c: Ctx) -> None:
     c.finish(grain_amount=0.012)
 
 
+def _collage_cells(area, n: int, gap: float) -> list:
+    """جای عکس‌های کلاژ به شمارِ خودِ عکس‌ها: ۱ ⇒ یک قابِ بزرگ، ۲ ⇒ کنارِ هم (یا روی هم در ناحیهٔ بلند)، ۳ ⇒ یکی بزرگ و دو تا کوچک، بیشتر یا هیچ ⇒ شبکهٔ ۲×۲."""
+    x0, y0, x1, y1 = area
+    w, h = x1 - x0, y1 - y0
+    if n == 1:
+        cw, ch = min(w * 0.9, h * 1.25), min(h * 0.94, w * 1.1)
+        return [((x0 + x1 - cw) / 2, (y0 + y1 - ch) / 2, (x0 + x1 + cw) / 2, (y0 + y1 + ch) / 2)]
+    if n == 2:
+        return _grid(area, 2, 1, gap) if w > h * 0.95 else _grid(area, 1, 2, gap)
+    if n == 3:
+        mid = x0 + w * 0.56
+        return [(mid - w * 0.56 + 0.0, y0, mid - gap / 2, y1), *_grid((mid + gap / 2, y0, x1, y1), 1, 2, gap)]
+    return _grid(area, 2, 2, gap)
+
+
+def _cut_on_card(img: Image.Image, cell) -> Image.Image:
+    """کالای بریده‌شده وسطِ کارتِ سفید به نسبتِ همان قاب: کامل دیده می‌شود و لبه‌اش بریده نیست."""
+    im = img.convert("RGBA")
+    im = im.crop(im.getchannel("A").getbbox() or (0, 0, *im.size))
+    ratio = max(0.2, (cell[2] - cell[0]) / max(1.0, cell[3] - cell[1]))
+    w = max(im.width / 0.84, im.height / 0.84 * ratio)
+    base = Image.new("RGB", (int(w), int(w / ratio)), "#ffffff")
+    base.paste(im, ((base.width - im.width) // 2, (base.height - im.height) // 2), im)
+    return base
+
+
 def _grid(area, cols: int, rows: int, gap: float):
     """سلول‌های شبکه‌ای (ستون×ردیف با فاصله) را در ناحیهٔ area می‌سازد.
     ورودی: area، cols: int، rows: int، gap: float؛ خروجی: مقدارِ out.
@@ -663,15 +700,6 @@ def _inset(r, d):
     برمی‌گرداند: (r[0] + d, r[1] + d, r[2] - d, r[3] - d)
     """
     return (r[0] + d, r[1] + d, r[2] - d, r[3] - d)
-
-
-def _flatten_cut(img: Image.Image, bg: str) -> Image.Image:
-    """برشِ شفاف را روی زمینهٔ bg تخت می‌کند.
-    ورودی: img: Image.Image، bg: str؛ خروجی: Image.Image.
-    """
-    base = Image.new("RGB", img.size, P.rgb(bg))
-    base.paste(img.convert("RGBA"), (0, 0), img.convert("RGBA").getchannel("A"))
-    return base
 
 
 # ───────────────────────────── ۸. قهرمانِ محصول
@@ -714,8 +742,8 @@ def product_hero(c: Ctx) -> None:
         fade = P.edge_ramp(refl.size, "top", 0.5, 0.0, 1.2).point(lambda v: int(v * 0.28))
         refl.putalpha(ImageChops.multiply(refl.getchannel("A"), fade))
         c.add("بازتابِ کف", "fx", refl, (pcx - sub.width / 2, floor_y - c.u(4)))
-        sh = P.glow_blob((int(sub.width * 1.3), int(c.u(60))), (sub.width * 0.65, c.u(30)), sub.width * 0.6, "#000000", 0.6, 2.2)
-        c.add("سایهٔ کف", "fx", sh, (pcx - sub.width * 0.65, floor_y - c.u(30)))
+        sh, (dx, dy) = P.floor_shadow(sub, c.u(26))
+        c.add("سایهٔ کف", "fx", sh, (pcx - sub.width / 2 + dx, floor_y + dy))
         c.add("کالا", "subject", sub, (pcx - sub.width / 2, floor_y - sub.height))
     elif img is not None:
         c.put_photo("عکسِ کالا", img, _inset(pr, rr * 0.08), radius=c.u(22), border="#ffffff", bw=c.u(7), shadow=True)
@@ -1160,7 +1188,7 @@ def retro_poster(c: Ctx) -> None:
     if c.has("kicker"):
         lab = typo.label(c.content["kicker"], int(c.W * 0.03), font_key="estedad", weight=800, fill=cream_hi, bg=ink, radius=0.2)
         if lab:
-            lx, ly = W / 2 - lab.width / 2, c.u(24) - lab.height / 2
+            lx, ly = W / 2 - lab.width / 2, max(c.u(8), c.u(24) - lab.height / 2)     # هرگز بالاتر از لبهٔ تصویر (برچسبِ بلند بریده می‌شد)
             if any(c._overlap((lx, ly, lx + lab.width, ly + lab.height), a) > 0 for a in c.avoid):
                 ly = y0                                          # استوری/ریلز: نوارِ بالای برنامه روی برچسب می‌افتاد؛ زیرِ آن می‌نشیند
             c.add("برچسبِ بالا", "badge", lab, (lx, ly))

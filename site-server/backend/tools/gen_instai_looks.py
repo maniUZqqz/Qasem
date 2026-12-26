@@ -35,6 +35,7 @@ SOURCE_COMMIT = "2f8aa90 (v0.14.0)"
 
 
 def _load(name: str):
+    """یک ماژولِ کمکی را از پوشهٔ instai_looks با نامش بار می‌کند."""
     spec = importlib.util.spec_from_file_location("nm_instai_looks_" + name, LOOKS / (name + ".py"))
     mod = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = mod
@@ -47,6 +48,7 @@ recipes = _load("recipes")
 
 
 def snapshot() -> dict:
+    """رونوشتِ سبک‌های InstAI را از فایل می‌خواند: کلید ⇐ سبک."""
     data = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
     return {s["key"]: s for s in data["styles"]}
 
@@ -65,11 +67,13 @@ def group_labels() -> dict[str, str]:
 
 
 def known_groups() -> set[str]:
+    """گروه‌هایی که کاتالوگِ NM می‌شناسد."""
     return set(group_labels())
 
 
 # ───────────────────────────────────────────────────────────────────────── the conversion
 def build(snap: dict | None = None) -> list[dict]:
+    """ردیف‌های سبک‌های تازه را به شکلِ کاتالوگِ NM می‌سازد."""
     snap = snap or snapshot()
     out = []
     for r in recipes.RECIPES:
@@ -90,6 +94,7 @@ def classify(snap: dict | None = None) -> dict[str, tuple[str, str, str]]:
     res: dict[str, tuple[str, str, str]] = {}
 
     def put(key, status, to, note):
+        """نتیجهٔ یک سبک را ثبت می‌کند؛ ثبتِ دوباره یا کلیدِ ناشناس خطاست."""
         if key in res:
             raise ValueError(f"{key}: classified twice ({res[key][0]} and {status})")
         if key not in snap:
@@ -129,6 +134,7 @@ def lit(v, indent: int = 0) -> str:
 
 
 def _motion_literal(m: dict) -> str:
+    """تنظیماتِ حرکتِ یک سبک را به متنِ پایتون برمی‌گرداند."""
     d = {"enter": m["enter"], "spring": tuple(m["spring"]), "stagger": m["stagger"]}
     if m.get("stepFps"):
         d["stepFps"] = m["stepFps"]
@@ -140,6 +146,7 @@ def _motion_literal(m: dict) -> str:
 
 
 def row_source(r: dict) -> str:
+    """متنِ پایتونِ یک ردیفِ کاتالوگ را می‌سازد."""
     p = r["palette"]
     pal = " ".join(p[k] for k in ("bg", "bg2", "ink", "paper", "accent", "accent2", "accent3", "muted"))
     src = r["instai"]
@@ -166,6 +173,7 @@ def row_source(r: dict) -> str:
 
 
 def module_source(rows: list[dict] | None = None) -> str:
+    """متنِ کاملِ ماژولِ سبک‌های واردشده از InstAI را می‌سازد."""
     rows = rows or build()
     origin = {r["id"]: r["src"] for r in rows}
     head = f'''"""سی سبکِ تازه از کتابخانهٔ هنریِ InstAI — فایلِ تولیدشده؛ دستی ویرایش نکنید.
@@ -193,6 +201,7 @@ STATUS_FA = {"have": "NM دارد", "near": "نزدیک دارد", "ported": "ت
 
 
 def doc_table(snap: dict | None = None) -> str:
+    """جدولِ سندِ «هر سبکِ InstAI در NM کدام است» را می‌سازد."""
     snap = snap or snapshot()
     cls = classify(snap)
     rows = build(snap)
@@ -252,6 +261,7 @@ def qa_table(dirs: list[str]) -> str:
     fa = lambda v: str(v).translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
 
     def detail(sid):
+        """هشدارهای یک سبک را با تعدادشان خلاصه می‌کند."""
         c = Counter(f["code"] for f in fbs[sid] if f["severity"] != "error")
         return "، ".join(f"{codes.get(k, k)} ×{v}" for k, v in sorted(c.items())) or "—"
 
@@ -279,6 +289,7 @@ def qa_table(dirs: list[str]) -> str:
 
 
 def update_qa(path: Path, dirs: list[str]) -> int:
+    """بخشِ وارسیِ سند را (بینِ دو نشانهٔ qa) تازه می‌کند."""
     text = path.read_text(encoding="utf-8")
     table = qa_table(dirs)
     text, n = re.subn(r"(<!-- qa:begin -->\n).*?(\n<!-- qa:end -->)", lambda m: m.group(1) + table + m.group(2), text, flags=re.S)
@@ -291,6 +302,7 @@ def update_qa(path: Path, dirs: list[str]) -> int:
 
 
 def update_doc(path: Path) -> int:
+    """جدول‌های سند را (بینِ نشانه‌هایشان) تازه می‌کند."""
     text = path.read_text(encoding="utf-8")
     for name, table in (("looks", doc_table()), ("motion", motion_table()), ("springs", spring_table())):
         text, n = re.subn(rf"(<!-- {name}:begin -->\n).*?(\n<!-- {name}:end -->)", lambda m: m.group(1) + table + m.group(2), text, flags=re.S)
@@ -303,6 +315,7 @@ def update_doc(path: Path) -> int:
 
 
 def main(argv: list[str]) -> int:
+    """فرمان‌های این ابزار را اجرا می‌کند: ساختِ ماژول یا تازه کردنِ سند."""
     if "--doc" in argv:
         print(doc_table())
         return 0

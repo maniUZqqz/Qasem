@@ -333,10 +333,12 @@ class PlanValidatorTests(SimpleTestCase):
 
     def test_every_recipe_step_survives_validation_unchanged(self):
         """آزمون: هر گامِ دستور از اعتبارسنجی بدونِ تغییر می‌گذرد."""
-        an = {"brightness": {"p50": 0.5, "p5": 0.1, "p95": 0.9, "mean": 0.5, "contrast": 0.8}, "background": {"plain": True}}
-        for key in recipes.RECIPES:
+        an = {"brightness": {"p50": 0.5, "p5": 0.1, "p95": 0.9, "mean": 0.5, "contrast": 0.8}, "background": {"plain": True, "color": "#f4f4f4"}, "size": [1200, 900],
+              "dominant": "#334455", "slots": {k: {"score": 0.5} for k in ("top", "bottom", "left", "right")}}
+        for key, how in ((k, h) for k in recipes.RECIPES for h in ("plain-bg", "alpha", "center")):      # عکسِ زمینه‌ساده، کالای بی‌زمینه، سوژهٔ نامعلوم
+            an["subject"] = {"box": [0.1, 0.2, 0.9, 0.8], "method": how}
             for var in range(3):
-                raw = recipes.make_plan(key, {"prompt": "تخفیف ۳۰ درصدی «کفش ورزشی» ۴۵۰ هزار تومان", "an": an, "can_cutout": True, "has_logo": True,
+                raw = recipes.make_plan(key, {"studio": how != "center", "prompt": "تخفیف ۳۰ درصدی «کفش ورزشی» ۴۵۰ هزار تومان", "an": an, "can_cutout": True, "has_logo": True,
                                               "mood": "auto", "variation": var, "format": ""})
                 clean, notes = toolspec.clean_plan(raw)
                 self.assertEqual(len(clean["steps"]), len(raw["steps"]), (key, var, notes))

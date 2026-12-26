@@ -669,6 +669,31 @@ def has_audio(path) -> bool:
     return bool(p.stdout.strip())
 
 
+def add_bed(store, video, *, seconds: float | None = None, music_fn=None) -> dict:
+    """موسیقیِ زمینهٔ کتابخانهٔ فروشگاه را زیرِ یک ویدیوی بی‌صدا می‌گذارد (تصویر دوباره کد نمی‌شود) و همان فایل را عوض می‌کند.
+
+    چرا: ریل و ویدیوی ارائه بی‌صدا تحویل داده می‌شد (۱۴۰۵/۱۰/۰۵). موسیقی از صداهای خودِ فروشگاه یا قطعه‌های آمادهٔ آزاد (starter) است.
+    ورودی: store، video (مسیر)، seconds (None = از خودِ فایل)، music_fn (برای آزمون)؛ خروجی: {ref, title, license, bpm, lufs} یا {} (موسیقی نبود؛ ویدیو دست‌نخورده).
+    """
+    import tempfile
+
+    video = Path(video)
+    total = float(seconds or duration_of(video))
+    path, meta = (music_fn or pick_music)(store, "auto", total)
+    if not path or total < 1:
+        return {}
+    with tempfile.TemporaryDirectory(prefix="nm-bed-") as work:
+        mix = Path(work) / "bed.m4a"
+        stats = build_mix(Path(work), total, [], [], {"path": path, "level_db": 0}, mix)
+        out = video.with_suffix(".bed.mp4")
+        try:
+            mux(video, mix, out)
+            out.replace(video)
+        finally:
+            out.unlink(missing_ok=True)
+    return {**meta, "lufs": stats["lufs"]}
+
+
 # ───────────────────────────────────────────── همه با هم
 
 def wanted(spec: dict) -> bool:

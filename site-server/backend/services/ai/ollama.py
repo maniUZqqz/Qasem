@@ -258,6 +258,24 @@ def extract_ollama_text(data: dict) -> str:
     return ""
 
 
+#: بیشترین پنجره‌ای که برای پرامپتِ بلند باز می‌شود (مدلِ ۱۲B روی کارتِ ۱۲ گیگ هنوز کامل جا می‌شود)
+CTX_TOP = 16384
+
+
+def room_for(chars: int, num_ctx: int, num_predict: int | None = None, cap: int | None = None) -> int:
+    """پنجرهٔ مدل (num_ctx) به اندازهٔ همین پرامپت. ورودی: تعدادِ نویسه‌ها، پنجرهٔ تنظیم‌شده، سقفِ جواب، سقفِ خودِ مدل؛ خروجی: num_ctx.
+
+    Ollama پرامپتِ بلندتر از پنجره را بی هیچ خطایی از سر می‌بُرد: «ایده از ترندها»ی چغر ۳۴ هزار نویسه بود، مدل فقط تهش را دید و مثالِ داخلِ
+    پرامپت را پس داد (پالتوی زمستانی برای یک باشگاه، ۱۴۰۵/۱۰/۰۵). بازشدن پله‌ای است تا مدل بی‌جهت دوباره بار نشود."""
+    need = int(chars / 2.4) + min(int(num_predict or 1024), 2048) + 64
+    if need <= num_ctx:
+        return num_ctx
+    top = min(CTX_TOP, cap) if cap else CTX_TOP
+    if need > top:
+        logger.warning("ollama: a prompt of %d characters does not fit in %d tokens; its beginning will be cut", chars, top)
+    return max(int(num_ctx), min(top, -(-need // 4096) * 4096))
+
+
 class OllamaProvider:
     """کلاینتِ APIِ Ollama (تولیدِ متن/JSON، چتِ تصویری و فهرستِ مدل‌ها) با timeout و تلاشِ مجدد؛ تنها
     جایی که با Ollama حرف می‌زند. `generate`/`generate_json` پاسخ را می‌دهند و خروجیِ ناقص را (با
@@ -384,6 +402,8 @@ class OllamaProvider:
             opts["num_ctx"] = min(int(self.num_ctx), cap) if cap else self.num_ctx
 
         opts.update(options or {})
+        if opts.get("num_ctx"):
+            opts["num_ctx"] = room_for(len(prompt or "") + len(system or ""), opts["num_ctx"], opts.get("num_predict"), profile.get("num_ctx_max"))
         payload["options"] = opts
         if "think" in profile:
             payload["think"] = profile["think"]

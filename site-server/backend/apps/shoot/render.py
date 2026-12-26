@@ -26,6 +26,7 @@ from PIL import Image, ImageDraw
 
 from . import media, poster
 from .models import ShootOutput, ShootTake
+from .plan import spoken_fact
 from .services import best_take
 
 logger = logging.getLogger(__name__)
@@ -310,7 +311,7 @@ def render_video(output: ShootOutput, user=None, progress=lambda f, m: None) -> 
             cap_text = feats[k - 1] if k - 1 < len(feats) else ""
         else:
             cap_text = shot.get("caption") or ""
-        cap_text = cap_text.split(":")[-1].strip()
+        cap_text = spoken_fact(cap_text)
         cap = caption_png(cap_text, W, H, work / f"cap{i:02d}.png", style="title" if k == 0 else "lower")
         try:
             seg = segment_video(take, start, dur, W, H, work, len(segments), cap, stabilize)
@@ -332,7 +333,7 @@ def render_video(output: ShootOutput, user=None, progress=lambda f, m: None) -> 
     if len(segments) < 3 and photo_takes:
         for shot, t in photo_takes[:max(0, MAX_STILLS - len(segments))]:
             k = len(segments)
-            cap_text = headline if k == 0 else (feats[k - 1] if k - 1 < len(feats) else "").split(":")[-1].strip()
+            cap_text = headline if k == 0 else spoken_fact(feats[k - 1] if k - 1 < len(feats) else "")
             cap = caption_png(cap_text, W, H, work / f"capp{k:02d}.png", style="title" if k == 0 else "lower")
             progress(0.6, f"عکسِ «{shot.get('title')}» به‌عنوانِ نما")
             segments.append((segment_still(media.abs_path(t.file), STILL_SECONDS, W, H, work, k, cap), STILL_SECONDS))

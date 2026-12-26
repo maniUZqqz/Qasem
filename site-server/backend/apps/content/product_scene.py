@@ -9,6 +9,8 @@
      هم آزموده شد: مدل یک محصولِ دومِ خیالی پشتش می‌کشید و محصول روی هوا می‌ماند.)
   3. `prepare` جای محصول را در کادر پیدا می‌کند: پایه‌اش روی همان سطح.
   4. `finish`  سایهٔ نرم زیرِ محصول می‌افتد و پیکسل‌های واقعیِ محصول روی صحنه می‌نشیند (لبهٔ نرم، بی‌هالهٔ سفید).
+کالای دراز و باریک (لوله، تیپ) روی میز یک خطِ نازک و معلق می‌شد (پوسترِ ۳۷). برایش صحنه «از بالا» است (`flat_prompt`) و محصول مورب روی سطح می‌خوابد (`lay`):
+در نمای از بالا هر زاویه‌ای درست است و قاب پر می‌شود.
 
 برشی در کار نیست (عکسِ صفحهٔ گوشی، کارتِ خدمات) ⇒ None و همان مسیرِ قدیمیِ `flux_img_edit`.
 فراخوان: `apps.content.tasks.generate_image_task`. آزمون‌ها: `apps.content.tests_product_scene`.
@@ -16,6 +18,8 @@
 from __future__ import annotations
 
 import logging
+import math
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -24,12 +28,17 @@ from PIL import Image, ImageFilter, ImageOps
 
 logger = logging.getLogger(__name__)
 
-#: جای محصول در کادر برای هر نوع: (بیشترین پهنا، بیشترین بلندی، خطِ کفِ محصول) نسبت به کادر. پوستر پایینش جای نوشته است.
-BOXES = {"PRODUCT_SHOT": (0.74, 0.64, 0.83), "ENHANCED": (0.80, 0.72, 0.87), "POSTER": (0.86, 0.44, 0.63), "VIDEO": (0.60, 0.74, 0.88)}
+#: جای محصول در کادر برای هر نوع: (بیشترین پهنا، بیشترین بلندی، خطِ کفِ محصول) نسبت به کادر. پوستر چهل‌وپنج درصدِ پایینش جای تیتر و امضاست.
+BOXES = {"PRODUCT_SHOT": (0.74, 0.64, 0.83), "ENHANCED": (0.80, 0.72, 0.87), "POSTER": (0.84, 0.42, 0.55), "VIDEO": (0.60, 0.74, 0.88),
+         "TALL": (0.80, 0.60, 0.755)}              # قابِ ۹:۱۶: پایینِ ریلز و استوری زیرِ دکمه‌ها و کپشن می‌رود
 #: عکسِ کوچک بیش از این بزرگ نمی‌شود (تار می‌شد)؛ محصول کمی کوچک‌تر در کادر می‌نشیند
 MAX_UPSCALE = 2.4
 #: محصولِ دراز (لوله، رایزر): خطِ کف بالاتر می‌آید تا وسطِ کادر خالی نماند
 LONG_RATIO = 2.6
+#: از این درازتر: یک عدد در قاب نازک می‌ماند ⇒ دو عددِ موازی که هر کدام یک سرش را نشان می‌دهد و سرِ دیگرش از قاب بیرون می‌رود
+VERY_LONG = 5.0
+#: بخشی از کادر که کالای خوابیده در آن می‌نشیند: (حاشیهٔ چپ و راست، بالا، پایین)؛ پایینِ پوستر جای تیتر و امضاست
+FLAT_AREA = {"POSTER": (0.06, 0.07, 0.55), "": (0.07, 0.10, 0.90)}
 WORK_SIDE = 2000
 
 
@@ -39,6 +48,7 @@ class Prepared:
 
     layer: Image.Image
     box: tuple[int, int, int, int]
+    flat: bool = False                                     # نمای «از بالا» (`lay`): سایه دورِ خودِ محصول است، نه زیرِ پایه
 
 
 def has_alpha(im: Image.Image) -> bool:
@@ -90,7 +100,7 @@ def _place(size: tuple[int, int], canvas: tuple[int, int], kind: str) -> tuple[i
     k = min(W * bw / w, H * bh / h, MAX_UPSCALE)
     nw, nh = max(1, round(w * k)), max(1, round(h * k))
     if w / h > LONG_RATIO:
-        floor = min(floor, (0.5 if kind == "POSTER" else 0.6) + nh / H / 2)
+        floor = min(floor, (0.48 if kind == "POSTER" else 0.6) + nh / H / 2)
     return (W - nw) // 2, round(H * floor) - nh, nw, nh
 
 
@@ -114,8 +124,77 @@ def prepare(cut: Image.Image, canvas: tuple[int, int], kind: str) -> Prepared:
     return Prepared(layer, (x, y, nw, nh))
 
 
+def is_long(cut: Image.Image) -> bool:
+    """آیا کالا دراز و خوابیده است (لوله، تیپ، نوار)؟ رایزرِ ایستاده نه: آن روی پایه‌اش می‌ایستد."""
+    return cut.width / max(1, cut.height) > LONG_RATIO
+
+
+def is_dark(cut: Image.Image) -> bool:
+    """آیا خودِ کالا تیره است؟ (برای انتخابِ سطحِ روشن یا تیره؛ لولهٔ سیاه روی خاکِ تیره دیده نمی‌شود)"""
+    lum = np.asarray(cut.convert("L"), dtype=np.float32)
+    mask = np.asarray(cut.getchannel("A")) > 200
+    return bool(mask.any()) and float(np.median(lum[mask])) < 118
+
+
+def lay(cut: Image.Image, canvas: tuple[int, int], kind: str) -> Prepared:
+    """کالای دراز را مورب روی سطحِ نمای «از بالا» می‌خواباند. ورودی: RGBA ِ تمیز، کادر، نوع؛ خروجی: Prepared با `flat`.
+
+    یک عدد وقتی قاب را پر می‌کند؛ درازتر از `VERY_LONG` ⇒ دو عددِ موازیِ درشت: یکی سرِ راستش پیداست و یکی سرِ چپش (اتصال‌ها مهم‌ترین بخشِ لوله‌اند)."""
+    W, H = canvas
+    side, top, bottom = FLAT_AREA.get(kind, FLAT_AREA[""])
+    aw, ah = W * (1 - 2 * side), H * (bottom - top)
+    ratio = cut.width / cut.height
+    pair = ratio > VERY_LONG
+    angle = 28.0 if pair else min(42.0, max(24.0, math.degrees(math.atan2(ah, aw)) * 0.9))
+    cos, sin = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+    length = W * 1.30 / cos if pair else min(aw / (cos + sin / ratio), ah / (sin + cos / ratio))
+    k = min(length / cut.width, MAX_UPSCALE)
+    piece = cut.resize((max(1, round(cut.width * k)), max(1, round(cut.height * k))), Image.Resampling.LANCZOS)
+    if k > 1:
+        alpha = piece.getchannel("A")
+        piece = piece.convert("RGB").filter(ImageFilter.UnsharpMask(radius=1.6, percent=110, threshold=2)).convert("RGBA")
+        piece.putalpha(alpha)
+    turned = piece.rotate(angle, resample=Image.Resampling.BICUBIC, expand=True)
+    cx, cy = W / 2, H * (top + bottom) / 2
+    spots = [(cx, cy)]
+    if pair:
+        half, thick = piece.width / 2, piece.height
+        gap = max(thick * 0.8, ah * 0.15)                   # فاصلهٔ هر محور از خطِ وسط
+        # از مرکز تا جایی که سرِ پیدا می‌ایستد: نه از پهلو بیرون برود، نه بالای کادر بریده شود
+        reach = min(aw / 2 / cos * 0.96, (cy - H * 0.03 - cos * (gap + thick / 2)) / sin)
+        along, across = (cos, -sin), (sin, cos)
+        # بالاچپی سرِ راستش داخل است؛ پایین‌راستی سرِ چپش
+        spots = [(cx + along[0] * (reach - half) * s - across[0] * gap * s, cy + along[1] * (reach - half) * s - across[1] * gap * s) for s in (1, -1)]
+    layer = Image.new("RGBA", canvas, (0, 0, 0, 0))
+    for x, y in spots:
+        layer.alpha_composite(_shifted(turned, canvas, round(x - turned.width / 2), round(y - turned.height / 2)))
+    x0, y0, x1, y1 = layer.getchannel("A").getbbox() or (0, 0, W, H)
+    return Prepared(layer, (x0, y0, x1 - x0, y1 - y0), flat=True)
+
+
+def _shifted(piece: Image.Image, canvas: tuple[int, int], x: int, y: int) -> Image.Image:
+    """لایهٔ هم‌اندازهٔ کادر با تکه‌ای که از (x، y) شروع می‌شود؛ بخشِ بیرون از کادر بریده می‌شود (مختصاتِ منفی هم درست است)."""
+    layer = Image.new("RGBA", canvas, (0, 0, 0, 0))
+    layer.paste(piece, (x, y))
+    return layer
+
+
+def _flat_shadow(scene: Image.Image, prep: Prepared) -> Image.Image:
+    """سایهٔ نمای «از بالا»: همان شکلِ محصول، کمی پایین‌تر و راست‌تر (نور از بالا چپ)؛ یک لایهٔ تیرهٔ چسبیده و یک لایهٔ محوِ پهن‌تر."""
+    a = prep.layer.getchannel("A")
+    W = scene.width
+    dark = np.zeros((scene.height, W), dtype=np.float32)
+    for shift, blur, power in ((W * 0.006, W / 260, 0.62), (W * 0.020, W / 60, 0.40)):
+        soft = Image.new("L", scene.size, 0)
+        soft.paste(a, (round(shift), round(shift * 1.15)))
+        dark = np.maximum(dark, np.asarray(soft.filter(ImageFilter.GaussianBlur(max(2, blur))), dtype=np.float32) / 255.0 * power)
+    return Image.fromarray((np.asarray(scene.convert("RGB"), dtype=np.float32) * (1 - dark[..., None])).astype(np.uint8))
+
+
 def cast_shadow(scene: Image.Image, prep: Prepared) -> Image.Image:
     """سایهٔ محصول روی سطح: یک سایهٔ نرمِ خوابیده به شکلِ خودِ محصول و یک خطِ تیرهٔ باریک زیرِ پایه‌اش (وگرنه روی هوا دیده می‌شود)."""
+    if prep.flat:
+        return _flat_shadow(scene, prep)
     x, y, w, h = prep.box
     width, floor = scene.width, y + h
     piece = prep.layer.crop((x, y, x + w, floor))
@@ -134,12 +213,41 @@ def cast_shadow(scene: Image.Image, prep: Prepared) -> Image.Image:
     return Image.fromarray((np.asarray(scene.convert("RGB"), dtype=np.float32) * (1 - dark[..., None] * 0.92)).astype(np.uint8))
 
 
-def finish(result_path, prep: Prepared, out_path) -> Path:
+def surface_edge(scene: Image.Image) -> int | None:
+    """ردیفی که سطحِ جلو از آن شروع می‌شود (لبهٔ پشتِ میز یا سنگ): بلندترین خطِ افقیِ یک‌دست در نیمهٔ پایینِ کادر. پیدا نشد ⇒ None."""
+    small = np.asarray(scene.convert("RGB").resize((160, 240), Image.Resampling.BOX), dtype=np.float32)
+    step = small[4:] - small[:-4]                          # ردیفِ y+4 منهای ردیفِ y، هر رنگ جدا (چوبِ قهوه‌ای و سبزهٔ هم‌روشنایی فقط در رنگ فرق دارند)
+    mean = step.mean(axis=1, keepdims=True)
+    agree = (np.sign(step) == np.sign(mean)).mean(axis=1)
+    score = (np.abs(mean[:, 0]) * np.clip(agree - 0.5, 0, 1) * 2).max(axis=1)
+    low, high = int(240 * 0.40), int(240 * 0.86)
+    row = low + int(score[low:high].argmax())
+    return round((row + 2) * scene.height / 240) if score[row] >= 6 else None
+
+
+def raise_surface(scene: Image.Image, floor: int) -> Image.Image:
+    """صحنهٔ پوستر را آن‌قدر بالا می‌کشد که پایهٔ محصول روی سطح بیفتد، نه بالاتر از لبهٔ آن. ورودی: صحنه، ردیفِ کفِ محصول؛ خروجی: همان اندازه.
+
+    مدل سطح را پایین‌تر از خواسته می‌کشد و آبپاشِ اباوان بالای میز روی هوا بود (پوسترِ ۳۳). جای خالیِ پایین با آینهٔ همان سطح پر می‌شود؛ زیرِ تیتر و امضاست."""
+    edge = surface_edge(scene)
+    lift = 0 if edge is None else edge - (floor - round(scene.height * 0.075))
+    if lift <= 0 or lift > scene.height * 0.4:
+        return scene
+    out = Image.new("RGB", scene.size)
+    out.paste(scene, (0, -lift))
+    tail = scene.crop((0, scene.height - lift, scene.width, scene.height)).transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+    out.paste(tail, (0, scene.height - lift))
+    return out
+
+
+def finish(result_path, prep: Prepared, out_path, kind: str = "") -> Path:
     """سایه و پیکسل‌های واقعیِ محصول را روی صحنهٔ ساخته‌شده می‌گذارد. خروجی: مسیرِ فایلِ نهایی (PNG)."""
     with Image.open(result_path) as raw:
         scene = raw.convert("RGB")
     if scene.size != prep.layer.size:
         scene = ImageOps.fit(scene, prep.layer.size, Image.Resampling.LANCZOS)
+    if kind == "POSTER" and not prep.flat:
+        scene = raise_surface(scene, prep.box[1] + prep.box[3])
     scene = cast_shadow(scene, prep)
     scene.paste(prep.layer, (0, 0), prep.layer)
     out_path = Path(out_path)
@@ -183,8 +291,14 @@ def studio(path, out_path, fmt: str = "source") -> Path:
         size = STUDIO_SIZES.get(fmt, STUDIO_SIZES["source"])
         if fmt == "source" and cut.width > cut.height * 1.25:               # محصولِ پهن: قابِ مربع، نه ایستادهٔ خالی
             size = STUDIO_SIZES["1:1"]
-        prep = prepare(cut, size, "PRODUCT_SHOT")
-        done = cast_shadow(backdrop(size), prep)
+        prep = prepare(cut, size, "TALL" if size[1] > size[0] * 1.6 else "PRODUCT_SHOT")
+        plate = backdrop(size)
+        done = cast_shadow(plate.copy(), prep)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        files = layer_files(out_path)                                      # برای حرکتِ دوربین: زمینه، سایه و محصول جدا از هم
+        plate.save(files["plate"], "JPEG", quality=97, subsampling=0)
+        done.save(files["shade"], "JPEG", quality=97, subsampling=0)
+        prep.layer.save(files["cutout"], "PNG")
         done.paste(prep.layer, (0, 0), prep.layer)
     elif min(im.size) < MIN_SIDE:
         k = min(3.0, MIN_SIDE / min(im.size))
@@ -197,6 +311,18 @@ def studio(path, out_path, fmt: str = "source") -> Path:
     return out_path
 
 
+def layer_files(out_path) -> dict[str, Path]:
+    """نشانیِ سه لایهٔ کنارِ عکسِ استودیویی (`studio`): زمینهٔ خالی، زمینهٔ سایه‌دار، محصولِ شفاف. ورودی: مسیرِ عکس؛ خروجی: {plate, shade, cutout}."""
+    p = Path(out_path)
+    return {"plate": p.with_name(p.stem + ".plate.jpg"), "shade": p.with_name(p.stem + ".shade.jpg"), "cutout": p.with_name(p.stem + ".cutout.png")}
+
+
+def studio_layers(path) -> dict[str, Path]:
+    """لایه‌های یک عکسِ استودیویی، فقط اگر هر سه هست؛ وگرنه {}. ورودی: خروجیِ `studio_source`."""
+    files = layer_files(path)
+    return files if all(f.is_file() for f in files.values()) else {}
+
+
 def studio_source(path, fmt: str = "source") -> Path:
     """`studio` با حافظهٔ فایلی (generated/sources). ورودی: مسیرِ عکس، قالب؛ خروجی: مسیرِ آماده. هر خطا ⇒ همان عکسِ ورودی."""
     import hashlib
@@ -206,7 +332,7 @@ def studio_source(path, fmt: str = "source") -> Path:
     path = Path(path)
     try:
         key = hashlib.sha1(path.read_bytes()).hexdigest()[:20]
-        out = Path(settings.MEDIA_ROOT) / "generated" / "sources" / f"studio_{key}_{fmt.replace(':', 'x')}.jpg"
+        out = Path(settings.MEDIA_ROOT) / "generated" / "sources" / f"studio2_{key}_{fmt.replace(':', 'x')}.jpg"
         return out if out.is_file() else studio(path, out, fmt)
     except Exception as exc:  # noqa: BLE001 — زمینه‌سازی هرگز خودِ کار را نمی‌خواباند
         logger.warning("product scene: no studio picture for %s: %s", path, exc)
@@ -218,7 +344,12 @@ DEFAULT_STAGE = {
     "ENHANCED": "Seamless light grey studio backdrop with a smooth pale floor, large softbox light from the left",
     "": "Smooth pale stone table top, softly blurred bright interior with daylight from a window",
 }
-EMPTY = ("Eye-level view of an EMPTY display surface: the surface fills the lower third of the frame, is wide, flat and completely bare, nothing stands "
+#: چیزی که محصول می‌تواند رویش بایستد؛ صحنه‌ای که هیچ‌کدام را ندارد (دشت، آب، آسمان) سطحِ پیش‌فرض می‌گیرد، وگرنه محصول روی هوا می‌ماند (پوسترِ ۲۹)
+_SURFACE = re.compile(r"\b(?:table|slab|desk|bench|workbench|counter|countertop|shelf|plinth|podium|pedestal|platform|deck|board|plank|surface|floor|flooring|"
+                      r"marble|concrete|tiles?|pavement|ledge|crate|stump|boulder|rock|mat|tray)s?\b|\b(?:table|work|counter)tops?\b", re.IGNORECASE)
+_FOREGROUND = re.compile(r"\s*\b(?:fills?|covers?|occup(?:y|ies)|dominates?|stretch(?:es)? across|in|across|filling|covering)\s+the\s+(?:entire\s+)?foreground\b,?", re.IGNORECASE)
+GROUND = "A wide, flat, bare slab of weathered light stone in the foreground"
+EMPTY = ("Eye-level view of an EMPTY display surface: the surface fills the lower {part} of the frame, is wide, flat and completely bare, nothing stands "
          "on it; the background is softly out of focus. Empty scene ready for a product, no objects on the surface, no people, no text, no letters. "
          "Commercial product photography backdrop, high detail, natural light falloff")
 
@@ -226,8 +357,32 @@ EMPTY = ("Eye-level view of an EMPTY display surface: the surface fills the lowe
 def stage_prompt(scene: str, kind: str) -> str:
     """پرامپتِ «صحنهٔ خالی» برای FLUX. ورودی: توصیفِ انگلیسیِ صحنه (بی‌نامِ محصول؛ خالی ⇒ پیش‌فرض)، نوع؛ خروجی: متن."""
     base = " ".join(str(scene or "").split()).strip(" .,") or DEFAULT_STAGE.get(kind, DEFAULT_STAGE[""])
-    tail = ", calm darker area at the bottom edge of the frame" if kind == "POSTER" else ""
-    return f"{base}. {EMPTY}{tail}."
+    if not _SURFACE.search(base):
+        far = " ".join(_FOREGROUND.sub(" ", base).split()).strip(" .,")
+        base = f"{GROUND}; far behind it, out of focus: {far[:1].lower()}{far[1:]}"
+    poster = kind == "POSTER"                              # محصول بالاتر می‌نشیند و نیمهٔ پایین جای نوشته است ⇒ سطح باید از میانهٔ کادر شروع شود
+    tail = ", camera slightly above the surface, its front half falls into calm soft shadow" if poster else ""
+    return f"{base}. {EMPTY.format(part='60 percent' if poster else 'third')}{tail}."
+
+
+#: نشانه‌هایی در صحنهٔ کارگردان که حال‌وهوای نمای «از بالا» را می‌دهد؛ اولین جور می‌ماند
+_FLAT_MOOD = (
+    (re.compile(r"\b(?:field|farm|garden|crop|greenhouse|grass|leaf|leaves|plants?|orchard|green|irrigat\w*|soil|lawn|meadow)s?\b", re.I),
+     "a few fresh green leaves reach in at the upper left and the right edge, with soft leaf shadows"),
+    (re.compile(r"\b(?:gym|fitness|sport|training)\b", re.I), "a hard diagonal beam of light crosses it"),
+)
+
+
+def flat_prompt(scene: str, dark: bool) -> str:
+    """پرامپتِ «سطحِ خالی از بالا» برای کالای دراز. ورودی: صحنهٔ کارگردان (فقط حال‌وهوایش برداشته می‌شود)، آیا کالا تیره است؛ خروجی: متن.
+    جنسِ سطح با رنگِ کالا مخالف است تا کالا جدا دیده شود."""
+    wood = bool(re.search(r"\bwood|timber|plank|oak|pine", str(scene or ""), re.I))
+    surface = (("Pale sun-bleached wooden planks" if wood else "Smooth light beige concrete") if dark
+               else ("Dark walnut wooden planks" if wood else "Dark matte slate stone"))
+    mood = next((text for rx, text in _FLAT_MOOD if rx.search(str(scene or ""))), "soft window light falls diagonally across it")
+    return (f"Overhead flat lay photograph, the camera looks straight down. {surface} covering the whole frame from edge to edge as a clean, bare backdrop; {mood}. "
+            "The middle of the frame is completely empty, ready for a product. No objects, no tools, no people, no text, no letters, no horizon. "
+            "Commercial product photography backdrop, crisp texture, soft daylight from the upper left")
 
 
 def stage_of_state(state) -> str:
@@ -303,10 +458,11 @@ def render(client, cut: Image.Image, scene: str, kind: str, size: tuple[int, int
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     graph, manifest = load_workflow("flux_txt2img", "v1")
-    graph = patch_workflow(graph, manifest, positive=stage_prompt(scene, kind), negative="", seed=seed, width=size[0], height=size[1],
+    flat = is_long(cut)
+    graph = patch_workflow(graph, manifest, positive=flat_prompt(scene, is_dark(cut)) if flat else stage_prompt(scene, kind), negative="", seed=seed, width=size[0], height=size[1],
                            filename_prefix="upmarket/scenes/" + name)
     raw = Path(client.generate(graph, out_dir, filename=f"{name}_scene.png"))
-    done = finish(raw, prepare(cut, size, kind), out_dir / f"{name}.png")
+    done = finish(raw, (lay if flat else prepare)(cut, size, kind), out_dir / f"{name}.png", kind)
     if raw != done:
         raw.unlink(missing_ok=True)
     return done

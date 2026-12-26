@@ -14,7 +14,7 @@ import React from "react";
 import type { CSSProperties } from "react";
 import { useCtx, useQF } from "./ctx";
 import type { Any } from "./types";
-import { R, col, mix, rgba, shade } from "./util";
+import { R, col, mix, rgba, shade, avoidText } from "./util";
 
 type BgProps = { s: Any; v: number };
 type DProps = { d: Any };
@@ -373,16 +373,6 @@ export const LOOK_BG: { [k: string]: React.FC<BgProps> } = {
 
 // ───────────────────────────────────────────────────────────────────────────────────────────── decoration
 
-/** moves a floating decoration out of the middle of the frame (where the text sits) */
-function avoid(x: number, y: number, W: number, H: number, on: boolean): [number, number] {
-  if (!on) return [x, y];
-  const dx = (x - W / 2) / (W / 2), dy = (y - H / 2) / (H / 2);
-  const r = Math.hypot(dx / 0.88, dy / 0.5);
-  if (r >= 1) return [x, y];
-  const k = 1.12 / Math.max(r, 0.25);
-  return [Math.max(0, Math.min(W, W / 2 + dx * k * (W / 2))), Math.max(0, Math.min(H, H / 2 + dy * k * (H / 2)))];
-}
-
 const HEART = "M0,0.9 C-1.1,0.1 -0.95,-0.85 -0.45,-0.85 C-0.15,-0.85 0,-0.62 0,-0.45 C0,-0.62 0.15,-0.85 0.45,-0.85 C0.95,-0.85 1.1,0.1 0,0.9 Z";
 
 /** کاوایی (InstAI: kawaii): قلب، ستاره و ابرِ گونه‌صورتی که آرام بالا می‌روند. params: n, colors[], size, avoid */
@@ -399,7 +389,7 @@ const Kawaii: React.FC<DProps> = ({ d }) => {
           const y0 = (R(`ky${i}`) * (H + sz * 2) - t * (16 + R(`kv${i}`) * 26) * u) % (H + sz * 2);
           const y = (y0 + (H + sz * 2)) % (H + sz * 2) - sz;
           const x0 = R(`kx${i}`) * W + Math.sin(t * (0.8 + R(`kw${i}`)) + i) * 18 * u;
-          const [x, yy] = avoid(x0, y, W, H, d.avoid !== false);
+          const [x, yy] = avoidText(x0, y, W, H, d.avoid !== false);
           const c = cols[i % cols.length];
           const kind = i % 3;
           const rot = Math.sin(t * 1.1 + i) * 10;

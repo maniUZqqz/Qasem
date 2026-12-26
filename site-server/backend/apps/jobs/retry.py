@@ -21,7 +21,7 @@
 پردازش می‌سازد (ComputeJob.job_ref) بدانند مالِ کدام کارِ فروشگاه‌اند، و «پردازشِ دوباره» در صفِ پردازش به کارِ اصلی برسد.
 """
 # ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
-# اجزای اصلی: RetryError، current_job_id، record، on_task_prerun، on_task_postrun، connect_signals، plan_for، can_retry،
+# اجزای اصلی: RetryError، current_job_id، record، on_task_prerun، on_task_postrun، resume_orphans، on_worker_ready، connect_signals، plan_for، can_retry،
 # why_not و 2 مورد دیگر
 # وابسته به: compute.dbretry، compute.models، compute.park، jobs.models، jobs.services
 # توسط: compute.apps، compute.queue، compute.views_retry، jobs.apps، jobs.serializers، jobs.views
@@ -44,6 +44,11 @@ logger = logging.getLogger(__name__)
 TASK_KEY = "_task"
 RETRIES_KEY = "_retries"
 FIRST_CREATED_KEY = "_first_created_at"
+#: نامِ کارگرِ صفی که کار را برداشته («node@…»)؛ همان کارگر پس از خاموش/روشن شدن کارهای نیمه‌کارهٔ خودش را با آن می‌شناسد
+WORKER_KEY = "_worker"
+#: بیشترین دفعه‌ای که یک کار خودکار از سر گرفته می‌شود (کاری که خودش سرویس را می‌اندازد نباید تا ابد دوباره اجرا شود)
+MAX_AUTO_RESUME = 2
+RESUME_DELAY = 12.0          # ثانیه پس از بالا آمدنِ کارگر
 RETRYABLE_STATES = (Job.State.FAILED, Job.State.CANCELLED)
 RETRY_LABEL = "دوباره در صف — منتظرِ شروع…"
 
@@ -110,8 +115,8 @@ def _job_id_of(args, kwargs):
         return None
 
 
-def record(job_id: int, name: str, args, kwargs) -> bool:
-    """`Job.context["_task"]` = {name, args, kwargs}. فقط وقتی عوض شده می‌نویسد (یک UPDATE ِ کوچک)."""
+def record(job_id: int, name: str, args, kwargs, worker: str = "") -> bool:
+    """`Job.context["_task"]` = {name, args, kwargs} و نامِ کارگرِ صف. فقط وقتی عوض شده می‌نویسد (یک UPDATE ِ کوچک)."""
     from apps.compute.dbretry import call_with_retry
 
     rec = {"name": name, "args": _jsonable(list(args or [])), "kwargs": _jsonable(dict(kwargs or {}))}
@@ -121,9 +126,11 @@ def record(job_id: int, name: str, args, kwargs) -> bool:
     if row is None:
         return False
     ctx = dict(row.context or {})
-    if ctx.get(TASK_KEY) == rec:
+    if ctx.get(TASK_KEY) == rec and (not worker or ctx.get(WORKER_KEY) == worker):
         return False
     ctx[TASK_KEY] = rec
+    if worker:
+        ctx[WORKER_KEY] = worker
     call_with_retry(Job.objects.filter(pk=job_id).update, context=ctx, _what="Job._task")
     return True
 
@@ -134,6 +141,7 @@ def on_task_prerun(sender=None, task_id=None, task=None, args=None, kwargs=None,
     فراخوانی‌ها: _job_id_of، record، logger.debug، _takes_job_id.
     """
     _local.job_id = None
+    _sheet("note", task, args, kwargs)
     try:
         if task is None or not _takes_job_id(task):
             return
@@ -141,16 +149,27 @@ def on_task_prerun(sender=None, task_id=None, task=None, args=None, kwargs=None,
         if jid is None:
             return
         _local.job_id = jid
-        record(jid, task.name, args or [], kwargs or {})
+        record(jid, task.name, args or [], kwargs or {}, worker=str(getattr(getattr(task, "request", None), "hostname", "") or ""))
     except Exception as exc:  # noqa: BLE001 — ثبت فرعی است؛ نباید خودِ کار را بخواباند
         logger.debug("retry: could not record task %s: %s", getattr(task, "name", task), exc)
 
 
-def on_task_postrun(**_extra):
-    """سیگنالِ Celery پس از هر تسک: شناسهٔ Job را از _local پاک می‌کند.
-    ورودی: **_extra.
-    """
+def on_task_postrun(task=None, args=None, kwargs=None, **_extra):
+    """سیگنالِ Celery پس از هر تسک: شناسهٔ Job را از _local و برگهٔ «در حالِ انجام» را (`apps.jobs.inflight`) پاک می‌کند."""
     _local.job_id = None
+    _sheet("done", task, args, kwargs)
+
+
+def _sheet(act: str, task, args, kwargs) -> None:
+    """برگهٔ «در حالِ انجام» را می‌نویسد (act=note) یا برمی‌دارد (act=done)؛ خطا کار را نمی‌خواباند."""
+    from . import inflight
+
+    try:
+        name = str(getattr(task, "name", "") or "")
+        if name in inflight.SAFE:
+            getattr(inflight, act)(str(getattr(getattr(task, "request", None), "hostname", "") or ""), name, args, kwargs)
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("inflight: %s of %s failed: %s", act, task, exc)
 
 
 def connect_signals() -> None:
@@ -163,6 +182,12 @@ def connect_signals() -> None:
         return
     task_prerun.connect(on_task_prerun, weak=False, dispatch_uid="jobs.retry.prerun")
     task_postrun.connect(on_task_postrun, weak=False, dispatch_uid="jobs.retry.postrun")
+    try:
+        from celery.signals import worker_ready
+
+        worker_ready.connect(on_worker_ready, weak=False, dispatch_uid="jobs.retry.worker_ready")
+    except Exception:  # noqa: BLE001
+        pass
 
 
 # ───────────────────────────── «همان کار با همان ورودی‌ها»
@@ -422,6 +447,63 @@ def retry(job: Job, actor=None) -> Job:
     logger.info("retry: job %s (%s) dispatched again as %s", job.pk, job.type, name)
     job.refresh_from_db()
     return job
+
+
+def resume_orphans(worker: str) -> dict:
+    """کارهایی را که همین کارگر پیش از خاموش شدن در دست داشت از سر می‌گیرد. ورودی: نامِ کارگر؛ خروجی: {resumed, failed}.
+
+    چرا (۱۴۰۵/۱۰/۰۵): با هر نصبِ نسخه یا راه‌اندازیِ دوبارهٔ سرویس، عکس‌های در حالِ ساخت روی «در حالِ اجرا» می‌ماندند، نوبتِ کارِ بعدیِ همان فروشگاه
+    هم پشتشان گیر می‌کرد و بعدِ چند ده دقیقه «ناموفق» می‌شدند؛ کاربر باید خودش دوباره می‌زد. حالا همان تسک با همان ورودی خودکار دوباره در صف می‌رود."""
+    from .staleness import RUNNING_STALE_MESSAGE
+
+    out = {"resumed": 0, "failed": 0}
+    if not worker:
+        return out
+    states = [Job.State.RUNNING, Job.State.PROCESSING, Job.State.RENDERING, Job.State.QC]
+    for job in Job.objects.filter(state__in=states).order_by("id")[:200]:
+        ctx = job.context or {}
+        if ctx.get(WORKER_KEY) != worker or job.cancel_requested:
+            continue
+        taken = Job.objects.filter(pk=job.pk, state=job.state, updated_at=job.updated_at).update(
+            state=Job.State.FAILED, error=RUNNING_STALE_MESSAGE, updated_at=timezone.now())
+        if not taken:                                    # همین حالا کسی به آن دست زد؛ یتیم نیست
+            continue
+        job.refresh_from_db()
+        auto = sum(1 for r in ctx.get(RETRIES_KEY) or [] if RUNNING_STALE_MESSAGE[:20] in str(r.get("error") or ""))
+        try:
+            if auto >= MAX_AUTO_RESUME:
+                raise RetryError("سقفِ از سر گرفتنِ خودکار پر شد")
+            retry(job)
+            out["resumed"] += 1
+        except RetryError as exc:
+            out["failed"] += 1
+            logger.info("resume: job %s stays failed (%s)", job.pk, exc.message)
+    if any(out.values()):
+        logger.info("resume: worker %s came back; %s", worker, out)
+    return out
+
+
+def on_worker_ready(sender=None, **_extra):
+    """سیگنالِ Celery پس از بالا آمدنِ کارگرِ صف: چند ثانیه بعد (وقتی به پرسشِ «روشنی؟» جواب می‌دهد) یتیم‌ها را از سر می‌گیرد."""
+    from . import inflight
+
+    worker = str(getattr(sender, "hostname", "") or "")
+
+    def run():
+        """در نخِ جدا؛ خطا فقط در لاگ می‌آید تا کارگر نیفتد."""
+        from django.db import connection
+
+        try:
+            resume_orphans(worker)
+            inflight.resume(worker)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("resume: %s", exc)
+        finally:
+            connection.close()
+
+    timer = threading.Timer(RESUME_DELAY, run)
+    timer.daemon = True
+    timer.start()
 
 
 def retry_many(jobs, actor=None, limit: int = 100) -> dict:

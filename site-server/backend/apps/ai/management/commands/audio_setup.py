@@ -43,6 +43,8 @@ VOICES = {
     # The only female Persian Piper voice (MIT; CC-0 ManaTTS corpus).
     "fa_IR-mana-medium": "repo:MahtaFetrat/Mana-Persian-Piper",
 }
+#: نسخهٔ ثابتِ مخزنِ صداها: صاحبش فایل‌های شاخهٔ main را عوض می‌کند (دی ۱۴۰۵: صدای امیر و رضا) و صدای سایت نباید بی‌خبر عوض شود
+VOICES_REV = "2f358b6a560e3a913ebf509b2f3344f20b367f94"
 DEFAULT_VOICES = ["fa_IR-gyro-medium", "fa_IR-ganji-medium", "fa_IR-mana-medium",
                   "en_US-hfc_male-medium", "en_US-hfc_female-medium"]
 
@@ -53,7 +55,7 @@ def _voice_urls(name: str, suffix: str) -> list[str]:
     if where.startswith("repo:"):
         repo = where[len("repo:"):]
         return [f"{b}/{repo}/resolve/main/{name}{suffix}" for b in _hf_bases()]
-    return [f"{b}/rhasspy/piper-voices/resolve/main/{where}/{name}{suffix}" for b in _hf_bases()]
+    return [f"{b}/rhasspy/piper-voices/resolve/{VOICES_REV}/{where}/{name}{suffix}" for b in _hf_bases()]
 
 DEEPFILTER_URL = (
     "https://github.com/Rikorose/DeepFilterNet/releases/download/v0.5.6/"

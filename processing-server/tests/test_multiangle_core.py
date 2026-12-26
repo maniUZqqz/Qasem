@@ -971,6 +971,57 @@ class DepthCleanup(unittest.TestCase):
 
 
 @unittest.skipUnless(HAVE_NP, "numpy is needed")
+class ProductCard(unittest.TestCase):
+    """حرکتِ دوربین دورِ محصولِ بریده (سه لایه) و کانونِ امن: محصول در قابِ عمودی از هم نمی‌پاشد (آبپاشِ اباوان، ۱۰/۰۵)."""
+
+    def test_the_pivot_never_lies_far_behind_the_product(self):
+        """وسطِ عکس دیوار است و محصول پایین ⇒ کانون جلو می‌آید و جابه‌جاییِ محصول کوچک می‌ماند."""
+        d = np.zeros((90, 50), dtype=np.float32)
+        d[60:85, 10:40] = 1.0
+        focus = mc.safe_focus(0.0, d)
+        self.assertGreaterEqual(focus, 0.49)
+        self.assertGreater(float(mc.depth_to_z(d, focus).min()), 0.5)                 # before: 0.14 - the product stood inside the lens
+        self.assertAlmostEqual(mc.safe_focus(0.9, d), 0.9, places=5)
+
+    def test_the_inverse_map_undoes_a_smooth_flow(self):
+        """نقشهٔ وارون: رفتن و برگشتن به همان نقطه می‌رسد."""
+        z = np.ones((60, 80), dtype=np.float32)
+        z += 0.08 * np.sin(np.linspace(0, 3, 80, dtype=np.float32))[None, :]
+        dx, dy = mc.card_flow(z, "dolly_in", 1.0, 0.5, mc.FOCAL * 80, 40.0, 30.0)
+        bx, by = mc.invert_flow(dx, dy)
+        y, x = 22, 31
+        sx, sy = x + bx[y, x], y + by[y, x]
+        gx, gy = int(round(sx)), int(round(sy))
+        self.assertAlmostEqual(sx + dx[gy, gx], x, delta=0.35)
+        self.assertAlmostEqual(sy + dy[gy, gx], y, delta=0.35)
+
+    def test_a_wide_product_gets_a_gentler_move(self):
+        """محصولی که تقریباً قاب را پر کرده با حرکتِ ملایم‌تر داخلِ قاب می‌ماند؛ محصولِ کوچک همان حرکتِ خواسته‌شده را دارد."""
+        self.assertAlmostEqual(mc.card_amount("dolly_in", 0.5, (300, 300, 700, 700), (1080, 1080)), 0.5)
+        self.assertLess(mc.card_amount("dolly_in", 1.0, (60, 300, 1020, 800), (1080, 1080)), 0.5)
+
+    def test_the_layers_stay_whole(self):
+        """محصول در آخرین فریم یک تکه و هم‌رنگِ خودش است و زمینه و سایه سرِ جایشان."""
+        try:
+            import cv2  # noqa: F401
+            import multiangle_engine as me
+        except Exception:  # noqa: BLE001
+            self.skipTest("opencv is needed")
+        plate = np.full((320, 180, 3), 220, np.uint8)
+        shade = plate.copy()
+        shade[230:240, 40:140] = 150
+        cut = np.zeros((320, 180, 4), np.uint8)
+        cut[120:232, 50:130] = (40, 60, 90, 255)
+        depth = np.tile(np.linspace(0, 1, 180, dtype=np.float32), (320, 1))
+        w = me.CardWarper(plate, shade, cut, depth, "dolly_in", 0.5)
+        out = w.render(1.0, 0.0).astype(int)
+        body = out[125:225, 55:125]
+        self.assertLess(int(np.abs(body - np.array([40, 60, 90])).max()), 14)
+        self.assertGreater(int(out[20:60, 20:160].min()), 210)
+        self.assertLess(int(out[236:244, 60:120].mean()), 200)
+
+
+@unittest.skipUnless(HAVE_NP, "numpy is needed")
 class Warnings(unittest.TestCase):
     """مجموعه آزمون‌های «Warnings» (1 تست)"""
     def test_structured_warnings(self):

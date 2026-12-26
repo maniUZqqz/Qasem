@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 import re
 
-from apps.common.fatext import fa_digits, normalize
+from apps.common.fatext import fa_text_digits, normalize
 
 logger = logging.getLogger(__name__)
 
@@ -57,19 +57,66 @@ def main_image_ref(product) -> str:
     return f"pimg:{row.pk}" if row and getattr(row.image, "name", "") else ""
 
 
+#: یکای ستون‌های جدولِ سایز به فارسی: «سایز لوله (mm)» ⇒ «سایز لوله: … میلی‌متر»
+_UNITS = {"mm": "میلی‌متر", "cm": "سانتی‌متر", "m": "متر", "in": "اینچ", "inch": "اینچ", "bar": "بار", "kg": "کیلوگرم", "l": "لیتر"}
+_UNIT_KEY = re.compile(r"\s*\(([A-Za-z]{1,4})\)\s*$")
+FACT_MAX = 34
+
+
+def short_fact(key: str, value: str) -> str:
+    """یک مشخصه به شکلی که در یک برچسبِ کوتاهِ ویدو خوانده شود. ورودی: نامِ ویژگی، مقدار؛ خروجی: str یا ''.
+
+    فهرستِ بلندِ سایزها بازه می‌شود («سایز لوله: ۶۳ تا ۱۱۰ میلی‌متر»)، یکای انگلیسی فارسی، و چیزی که باز هم بلند بماند نمی‌آید (نصفه بریده نمی‌شود)."""
+    from apps.design_studio.products import _cell_number
+
+    unit = ""
+    m = _UNIT_KEY.search(key)
+    if m and m.group(1).lower() in _UNITS:
+        unit, key = " " + _UNITS[m.group(1).lower()], key[: m.start()].strip()
+    cells = [c.strip() for c in value.split("،") if c.strip()]
+    if unit.strip() == "اینچ":                                       # «21/2» در جدولِ سایت یعنی «2 1/2» (ده‌ونیم اینچ کسی نمی‌نویسد)
+        cells = [re.sub(r"^(\d)(1/2|1/4|3/4)$", r"\1 \2", c) for c in cells]
+    sizes = bool(cells) and all(re.match(r"^\d[\d ./]*$", c) for c in cells)
+    if len(cells) > 2 and sizes:
+        value = f"{cells[0]} تا {cells[-1]}"
+    elif len(cells) == 2:
+        value = " و ".join(sorted(cells, key=_cell_number) if sizes and None not in map(_cell_number, cells) else cells)
+    elif cells:
+        value = "، ".join(cells)
+    text = f"{key}: {value}{unit}"
+    return fa_text_digits(text) if len(text) <= FACT_MAX else ""     # رقمِ نامِ لاتین («PE100») لاتین می‌ماند
+
+
 def product_facts(product, limit: int = 3) -> list[str]:
-    """چند ویژگیِ کوتاهِ ثبت‌شدهٔ محصول («جنس: پلی‌پروپیلن») برای زیرِ عکس. ورودی: محصول، سقف؛ خروجی: فهرستِ str (شاید خالی)."""
+    """چند ویژگیِ کوتاهِ ثبت‌شده که به کارِ خریدار می‌آید («جنس: پلی‌پروپیلن») برای زیرِ عکس. ورودی: محصول، سقف؛ خروجی: فهرستِ str (شاید خالی).
+
+    پالایش همان است که کاتالوگ و اسلاید دارند (``design_studio.products.buyer_specs``): گروهِ کالا، نمونه‌کد، شمارِ سایز، نشانیِ سایت و یادداشتِ داخلی
+    مشخصه‌ی فروش نیستند (موشنِ ۹۱ اباوان زیرِ عکس «نمونه کد کالا: ۳۵۵۲۰۰۰-…» نوشته بود)."""
+    from apps.design_studio.products import buyer_specs
+
+    row = {"price": product.price, "category": product.category.name if product.category_id else "",
+           "attrs": [[a.key, re.sub(r"\s+", " ", str(a.value or "")).strip()] for a in product.attributes.all()[:20]]}
     out: list[str] = []
-    for row in product.attributes.all()[:20]:
-        key, value = str(row.key or "").strip(), re.sub(r"\s+", " ", str(row.value or "")).strip()
-        if not key or not value or re.search(r"https?://|www\.", value):
+    for key, value in buyer_specs(row, 12, codes=False):
+        if key.startswith(("تعدادِ سایز", "وزن", "گروه")) or re.search(r"https?://|www\.", value):
             continue
-        text = f"{key}: {value}"
-        if len(text) <= 34:
-            out.append(fa_digits(text) if re.search(r"[\u0600-\u06FF]", value) else text)
+        text = short_fact(key, value)
+        if text:
+            out.append(text)
         if len(out) >= limit:
             break
     return out
+
+
+def facts_line(product) -> str:
+    """دانسته‌های واقعیِ محصول برای پرامپتِ موشن: نام، توضیحِ کوتاه و مشخصاتِ خریدار. بی‌محصول ⇒ ''.
+
+    بی این خط مدل برای هر کالایی «دوامِ بیشتر، نصبِ آسان» می‌نوشت (موشنِ ۹۱)."""
+    if product is None:
+        return ""
+    about = re.sub(r"\s+", " ", " ".join(x for x in [str(product.short_description or ""), str(product.description or "")] if x)).strip()
+    specs = "؛ ".join(product_facts(product, limit=6))
+    return f"Product facts (the only facts you may state about it): {product.name}. {about[:700]}" + (f" | {specs}" if specs else "")
 
 
 def with_product_photo(scenes: list, store, idea: str) -> list:

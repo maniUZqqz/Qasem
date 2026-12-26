@@ -29,7 +29,7 @@ import random
 
 import numpy as np
 
-VERSION = "1.1"
+VERSION = "1.2"
 
 # ───────────────────────────────────────────────────────────── presets
 
@@ -1238,6 +1238,78 @@ def depth_to_z(d, focus_d, relief=1.0, z_near=0.45, z_far=3.2):
     q = qf + d * relief * (qn - qf)
     qfocus = qf + float(focus_d) * relief * (qn - qf)
     return (qfocus / np.maximum(q, 1e-4)).astype(np.float32)
+
+
+#: the focus plane never lies further back than this share of the nearest thing in the picture
+FOCUS_FLOOR = 0.5
+
+
+def safe_focus(focus_d, d):
+    """عمقِ کانون، هیچ‌وقت خیلی عقب‌تر از نزدیک‌ترین چیزِ تصویر.
+
+    The pivot is measured in the middle of the picture. When the middle is only wall (a product standing low in a vertical frame) the
+    product came out many times nearer than the pivot, and a small dolly tore it apart (ABAone sprinkler, 1405/10/05).
+    -> focus depth in nearness units."""
+    near = float(np.percentile(np.asarray(d, dtype=np.float32), 98.0))
+    return float(max(float(focus_d), FOCUS_FLOOR * near))
+
+
+# ------------------------------------------------------------------------------------------------ a cut-out product («card»)
+#: where the backdrop stands (the product is at 1.0), how much relief the product keeps around that plane, free margin of the frame
+CARD_BACK, CARD_RELIEF, CARD_MARGIN = 2.4, 0.09, 0.025
+
+
+def card_flow(z, move, u, amount, f_px, cx, cy):
+    """Where the pixels of the product (or of the backdrop, z = CARD_BACK) go at progress u. -> (dx, dy)."""
+    pose = camera_pose(move, np.asarray(u), amount)
+    c = tuple(float(np.asarray(v)) for v in pose["c"])
+    dx, dy, _z = project_flow(z, c, float(np.asarray(pose["yaw"])), float(np.asarray(pose["pitch"])), f_px, cx, cy)
+    return dx, dy
+
+
+def invert_flow(dx, dy, steps=4):
+    """Smooth forward flow -> backward offsets b with source = target + b (fixed point). Only for flows without tears."""
+    h, w = dx.shape
+    ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
+    bx, by = -dx, -dy
+    for _ in range(steps):
+        sx, sy = np.clip(xs + bx, 0, w - 1), np.clip(ys + by, 0, h - 1)
+        x0, y0 = np.floor(sx).astype(np.int32), np.floor(sy).astype(np.int32)
+        x1, y1 = np.minimum(x0 + 1, w - 1), np.minimum(y0 + 1, h - 1)
+        fx, fy = sx - x0, sy - y0
+
+        def at(a):
+            """خواندنِ نقشه در نقطهٔ اعشاری (دوخطی)."""
+            return (a[y0, x0] * (1 - fx) + a[y0, x1] * fx) * (1 - fy) + (a[y1, x0] * (1 - fx) + a[y1, x1] * fx) * fy
+
+        bx, by = -at(dx), -at(dy)
+    return bx.astype(np.float32), by.astype(np.float32)
+
+
+def card_amount(move, amount, box, size, focal=FOCAL):
+    """The strongest move (<= amount) that keeps the whole product inside the frame. box = (x0, y0, x1, y1), size = (w, h)."""
+    w, h = size
+    x0, y0, x1, y1 = box
+    cx, cy, f_px = (x0 + x1) / 2.0, (y0 + y1) / 2.0, focal * w
+    mx, my = CARD_MARGIN * w, CARD_MARGIN * h
+    xs, ys = np.array([x0, x1], dtype=np.float32), np.array([y0, y1], dtype=np.float32)
+    a = float(amount)
+    for _ in range(12):
+        ok = True
+        for u in (0.0, 0.5, 1.0):
+            pose = camera_pose(move, np.asarray(u), a)
+            c = tuple(float(np.asarray(v)) for v in pose["c"])
+            r = _rot(float(np.asarray(pose["yaw"])), float(np.asarray(pose["pitch"])))
+            near = 1.0 - CARD_RELIEF
+            px, py = np.meshgrid((xs - cx) / f_px * near, (ys - cy) / f_px * near)
+            q = np.stack([px - c[0], py - c[1], np.full_like(px, near - c[2])], axis=-1) @ r
+            u2, v2 = f_px * q[..., 0] / q[..., 2] + cx, f_px * q[..., 1] / q[..., 2] + cy
+            # an edge that already starts outside the margin (a very wide product) may stay where it is, not go further
+            ok = ok and u2.min() >= min(mx, x0) - 1 and u2.max() <= max(w - mx, x1) + 1 and v2.min() >= min(my, y0) - 1 and v2.max() <= max(h - my, y1) + 1
+        if ok:
+            return a
+        a *= 0.82
+    return a
 
 
 def camera_pose(move, u, amount=0.5):

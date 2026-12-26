@@ -323,7 +323,9 @@ export default function OpportunitiesPage() {
       ) : (
         <Card>
           <p className="text-sm leading-7" style={{ color: "var(--text-2)" }}>
-            {readiness?.channels
+            {readiness && !readiness.items.some((i) => i.key === "channels")
+              ? "محصولاتِ شما سرویسِ دیجیتال‌اند و در دیجی‌کالا، باسلام و ترب غرفه نمی‌خواهند؛ جای فروششان سایت و شبکه‌های اجتماعیِ خودتان است."
+              : readiness?.channels
               ? "در بررسیِ آخر، برای محصولاتِ شما در بازارها آگهیِ هم‌کالایی پیدا نشد که بشود از رویش پیشنهاد داد. جزئیاتِ هر بازار پایین‌تر است."
               : "هنوز بررسی نشده. «بازمحاسبه» را بزنید تا محصولاتتان در دیجی‌کالا، باسلام و ترب جست‌وجو شوند."}
           </p>
@@ -433,6 +435,7 @@ function OpportunityCard({
   onState: (row: Opportunity, state: string) => void;
 }) {
   const ev = row.evidence || {};
+  const { id: storeId } = useParams<{ id: string }>();
   return (
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -453,6 +456,19 @@ function OpportunityCard({
             <b>چه کنم: </b>
             {row.action}
           </p>
+          {row.product !== null && (
+            // پیشنهاد بی راهِ انجام فقط خواندنی است: یک لمس تا همان کالا (و استودیوی محتوا وقتی کار «ساختنِ محتوا» است)
+            <div className="mt-2 flex flex-wrap gap-3 text-xs">
+              <Link to={`/products/${row.product}`} className="underline">
+                بازکردنِ محصول
+              </Link>
+              {row.kind === "CONTENT" && ev.content != null && (
+                <Link to={`/stores/${storeId}/studio?product=${row.product}`} className="underline">
+                  ساختِ محتوا
+                </Link>
+              )}
+            </div>
+          )}
           {row.kind === "CHANNEL" && (
             <div className="mt-2 flex flex-wrap gap-2 text-xs">
               {ev.listings != null && <Badge tone="neutral">{fa(ev.listings)} آگهیِ مشابه</Badge>}

@@ -500,8 +500,9 @@ def bank_topup(ctx: Ctx, need: int, exclude: set[str]) -> list:
     """ایده‌های استفاده‌نشدهٔ بانکِ ایدهٔ همین فروشگاه برای پر کردنِ کارِ «ایده‌ها» («راهِ معمولِ NM»: همان ایده‌های بانک، نه ایدهٔ ساختگی).
 
     ورودی: ctx، need (چند ایده لازم است)، exclude (شناسه‌های ایدهٔ وصل‌شده به کارهای همین فروشگاه در هر دور). خروجی: list[StoreIdea] (تا need).
-    ترتیب: ستاره‌دار، بعد تازه‌تر. کنار: ایدهٔ پنهان‌شده (IdeaMark.hidden)، ایده‌ای که از آن کاری شروع شده (IdeaUse)، ایدهٔ دارای جای‌گیرِ فقط-مالک.
+    ترتیب: ستاره‌دار، بعد تازه‌تر. کنار: ایدهٔ پنهان‌شده (IdeaMark.hidden)، ایده‌ای که از آن کاری شروع شده (IdeaUse)، مناسبتی که گذشته، ایدهٔ دارای جای‌گیرِ فقط-مالک.
     مدل‌ها ⇐ خواندن: StoreIdea، IdeaMark، IdeaUse. بدونِ نوشتن."""
+    from apps.ideabank import bank
     from apps.ideabank.models import IdeaMark, IdeaUse, StoreIdea
 
     if need <= 0:
@@ -509,7 +510,8 @@ def bank_topup(ctx: Ctx, need: int, exclude: set[str]) -> list:
     marks = {m.key: m for m in IdeaMark.objects.filter(store=ctx.store)}
     used = set(IdeaUse.objects.filter(store=ctx.store).values_list("key", flat=True))
     rows = [r for r in StoreIdea.objects.filter(store=ctx.store).order_by("-id")
-            if str(r.pk) not in exclude and r.key not in used and not getattr(marks.get(r.key), "hidden", False) and not slots_mod.has_open(_idea_text(r))]
+            if str(r.pk) not in exclude and r.key not in used and not getattr(marks.get(r.key), "hidden", False) and not slots_mod.has_open(_idea_text(r))
+            and not bank.past_occasion(r.data or {})]
     rows.sort(key=lambda r: (not getattr(marks.get(r.key), "favorite", False),))           # پایدار: ستاره‌دار جلو، بقیه همان «تازه‌تر اول»
     return rows[:need]
 

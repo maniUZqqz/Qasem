@@ -47,6 +47,16 @@ class NewsTests(SimpleTestCase):
         got = news.latest("خبرِ تمرینِ قدرتی برای باشگاه", now=NOW, fetch=lambda f: rows)
         self.assertEqual([r["title"] for r in got], ["خوابِ کافی اثرِ تمرینِ قدرتی را بیشتر می‌کند", "نتیجهٔ دیدارهای هفتهٔ هفدهمِ لیگ"])
 
+    def test_a_general_feed_needs_the_field_in_the_title_and_dull_items_go(self):
+        """فیدِ عمومی: واژهٔ حوزه باید در تیتر باشد (ترانزیتِ کامیون نه)؛ قیمتِ روز وقتی سه خبرِ بهتر هست نمی‌آید."""
+        when = "Sat, 26 Dec 2026 16:00:00 GMT"
+        own = news.parse(feed(("روشِ تازهٔ آبیاریِ باغ در زمستان", "a", when), ("آموزشِ کاشتِ گندم در خاکِ شور", "b", when), ("بیمهٔ ذرت در هر هکتار بالا رفت", "c", when),
+                              ("پیاز ۳۳۵ هزار تومانی در بازارِ تهران", "کشاورزان", when)), "مهر")
+        general = news.parse(feed(("سندِ تازه برای هر کامیونِ ایرانی", "محصولات کشاورزی", when)), "ایسنا")
+        got = [r["title"] for r in news.latest("خبرِ کشاورزی", now=NOW, fetch=lambda f: general if f[1].endswith(news.ONLY) else own)]
+        self.assertEqual(len(got), 3)
+        self.assertFalse([t for t in got if "پیاز" in t or "کامیون" in t])
+
     def test_the_prompt_names_the_source_and_the_shamsi_day(self):
         """هر خبر شماره، تیتر و «منبع، روزِ شمسی» دارد."""
         text = news.block([{"title": "تیترِ واقعی", "summary": "خلاصه", "publisher": "ایسنا", "published": "2026-12-26T16:15:24+00:00", "url": "https://x"}])

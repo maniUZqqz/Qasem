@@ -1,12 +1,14 @@
 """قالب‌های پست و استوری با شخصیتِ برند (استودیوی تصویر): ۱۰ قالبِ آماده؛ متنِ حباب و کپشن از لحنِ ثبت‌شدهٔ برند می‌آید (یا جمله‌های بی‌ادعای عمومی)
 و همیشه از نگهبانِ ادعا می‌گذرد. هر قالب با ``render_shot`` ساخته می‌شود؛ پس کَش، کتابخانهٔ ادیتورِ عکس و بررسیِ رنگ همان است."""
 # ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
-# اجزای اصلی: persona_line، defaults، listing، options_for، render
+# اجزای اصلی: shop_line، persona_line، defaults، listing، options_for، render
 # وابسته به: brandchar.models، brandchar.services، mascot.engine، mascot.engine.brand، mascot.engine.compose،
 # mascot.engine.copy_guard، mascot.engine.scenes
 # توسط: brandchar.management.commands.brandchar_chagher، brandchar.views
 # آزمون‌ها: brandchar.tests_api
 from __future__ import annotations
+
+import re
 
 from apps.mascot.engine import compose, copy_guard, scenes
 
@@ -26,6 +28,34 @@ TEMPLATES: list[dict] = [
     {"id": "wide_cover", "fa": "کاورِ افقی", "size": "wide", "pose": "point_right", "expression": "happy", "bubble": ("explain", "نگاه کن"), "caption": "@catch", "kind": "say"},
 ]
 BY_ID = {t["id"]: t for t in TEMPLATES}
+
+#: متنِ حباب وقتی پرسونا هنوز جملهٔ نمونه ندارد: (خطابِ «تو»، خطابِ «شما»). پیش‌تر همه «این را ببین» و «نگاه کن» بود و پستی که چیزی نمی‌گوید
+#: قابلِ انتشار نیست (اباوان، ۱۴۰۵/۱۰/۰۵). هیچ‌کدام ادعایی دربارهٔ کالا نمی‌کند؛ {shop} نامِ فروشگاه است.
+LINES: dict[str, tuple[str, str]] = {
+    "greet": ("سلام! من از {shop} هستم؛ بگو دنبالِ چی می‌گردی.", "سلام! از {shop} در خدمتم؛ بفرمایید دنبالِ چه هستید."),
+    "ready": ("می‌خواهی شروع کنیم؟ بگو چی لازم داری.", "آماده‌اید شروع کنیم؟ بفرمایید چه لازم دارید."),
+    "question": ("سؤالی داری؟ همین‌جا بپرس.", "سؤالی دارید؟ همین‌جا بپرسید."),
+    "cheer": ("ایول!", "آفرین به شما!"),
+    "reminder": ("قبل از سفارش، مشخصاتش را یک بار ببین.", "پیش از سفارش، مشخصاتِ کالا را یک بار ببینید."),
+    "answer": ("هرچه می‌خواهی بدانی بپرس؛ از روی مشخصاتِ خودش جواب می‌دهم.", "هرچه لازم است بپرسید؛ از روی مشخصاتِ خودِ کالا جواب می‌دهم."),
+    "signoff": ("هر وقت سؤالی بود پیام بده؛ {shop} همین‌جاست.", "هر وقت سؤالی بود پیام بدهید؛ {shop} همین‌جاست."),
+}
+
+
+def shop_line(tid: str, persona: dict | None, store, default: str) -> str:
+    """متنِ پیش‌فرضِ حباب با نامِ فروشگاه و خطابِ برند؛ «نکته» و «کاورِ افقی» جملهٔ اولِ معرفیِ خودِ فروشگاه را می‌گویند.
+    ورودی: قالب، پرسونا، فروشگاه (None ⇒ همان متنِ عمومی)، متنِ عمومی؛ خروجی: متن."""
+    if store is None:
+        return default
+    if tid in LINES:
+        formal = (persona or {}).get("address") != "to"
+        return _clean(LINES[tid][formal].format(shop=store.name)) or default
+    if tid in ("tip", "wide_cover"):
+        for text in ((persona or {}).get("summary"), store.description):
+            first = re.split(r"(?<=[.!؟])\s", " ".join(str(text or "").split()))[0].strip(" .")
+            if 12 <= len(first) <= 110 and _clean(first):
+                return first
+    return default
 
 
 def _clean(text: str) -> str:
@@ -52,13 +82,13 @@ def persona_line(persona: dict | None, situation: str | None, default: str) -> s
     return default
 
 
-def defaults(tid: str, persona: dict | None) -> dict:
-    """گزینه‌های پیش‌فرضِ قالبِ tid را (با متنِ پرسونا) می‌سازد.
-    ورودی: tid: str، persona: dict | None؛ خروجی: dict.
-    فراخوانی‌ها: persona_line، _clean.
+def defaults(tid: str, persona: dict | None, store=None) -> dict:
+    """گزینه‌های پیش‌فرضِ قالبِ tid را (با متنِ پرسونا، وگرنه متنِ خودِ فروشگاه) می‌سازد.
+    ورودی: tid: str، persona: dict | None، store: فروشگاه یا None؛ خروجی: dict.
+    فراخوانی‌ها: persona_line، shop_line، _clean.
     """
     t = BY_ID[tid]
-    bubble = persona_line(persona, t["bubble"][0], t["bubble"][1]) if t["bubble"][1] or t["bubble"][0] else ""
+    bubble = persona_line(persona, t["bubble"][0], shop_line(tid, persona, store, t["bubble"][1])) if t["bubble"][1] or t["bubble"][0] else ""
     cap = t["caption"]
     if cap == "@catch":
         cap = (persona or {}).get("catchphrases", [""])[0] if persona and persona.get("catchphrases") else ""
@@ -75,7 +105,7 @@ def listing(c: BrandCharacter, persona: dict | None) -> list[dict]:
     out = []
     for t in TEMPLATES:
         s = compose.SIZES[t["size"]]
-        d = defaults(t["id"], persona)
+        d = defaults(t["id"], persona, c.store)
         if t["caption"] == "@catch" and not d["caption"]:
             continue                                  # شعاری ثبت نشده؛ قالبِ «شعار» پیشنهاد نمی‌شود
         out.append({"id": t["id"], "fa": t["fa"], "size": t["size"], "size_fa": s["fa"], "aspect": s["aspect"], "w": s["w"], "h": s["h"], "pose": t["pose"], "expression": t["expression"],
@@ -93,7 +123,7 @@ def options_for(c: BrandCharacter, tid: str, persona: dict | None, over: dict | 
     if t is None:
         raise KeyError(tid)
     over = over or {}
-    d = defaults(tid, persona)
+    d = defaults(tid, persona, c.store)
     bubble_text = str(over["bubble_text"]) if "bubble_text" in over else d["bubble"]
     caption_text = str(over["caption_text"]) if "caption_text" in over else d["caption"]
     bg = over.get("background") or (scenes.BACKGROUNDS and None) or None

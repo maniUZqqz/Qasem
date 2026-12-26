@@ -71,9 +71,9 @@ class StaleSuggestionTests(TestCase):
 
     def test_listing_shows_fixed_text_without_pressing_recompute(self):
         """آزمون: listing shows fixed text without pressing recompute."""
-        row = self._old_row()
+        self._old_row()
         data = self.client.get(self.url).json()
-        self.assertIn(row.pk, [r["id"] for r in data])
+        self.assertTrue([r for r in data if r["product"] == self.product.pk])
         text = " ".join(r["reason"] for r in data)
         self.assertNotIn("9999", text)
         self.assertNotIn("۹۹۹۹", text)
@@ -94,6 +94,9 @@ class StaleSuggestionTests(TestCase):
         """آزمون: the last marketplace check is written as shamsi tehran time."""
         from unittest.mock import patch
 
+        # سرویسِ دیجیتال غرفهٔ بازار ندارد؛ این سطر فقط برای فروشگاهِ کالای واقعی است
+        StoreProfile.objects.filter(store=self.store).update(shipping_policy="ارسال با پست")
+        Product.objects.filter(pk=self.product.pk).update(stock_quantity=5)
         fake = {"checked_at": "2026-11-14T02:30:00+00:00", "products": [1], "problems": []}
         with patch.object(opportunities, "last_channel_check", return_value=fake):
             items = opportunities.readiness(self.store)["items"]

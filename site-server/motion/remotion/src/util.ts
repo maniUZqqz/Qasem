@@ -69,6 +69,9 @@ export function clamp(v: number, a = 0, b = 1): number {
   return Math.max(a, Math.min(b, v));
 }
 
+/** may a style set this text in capitals? A web address, a handle and a name with its own capitals («ABAone») are written as they are, never «PANEL.CHAGHER.IR» */
+export const canUpper = (s: string): boolean => !/[a-z0-9-]\.[a-z]{2,}|@|:\/\//i.test(s || "") && !/[A-Z]{2,}[a-z]|[a-z][A-Z]/.test(s || "");
+
 export const hasArabic = (s: string): boolean => /[؀-ۿݐ-ݿ]/.test(s || "");
 
 const FA_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
@@ -99,6 +102,23 @@ export function fitSize(text: string, base: number, ok: number, min = 0.55): num
   const len = Array.from(text || "").length;
   if (len <= ok) return base;
   return base * Math.max(min, Math.sqrt(ok / len));
+}
+
+/** Moves a floating decoration out of the text area to the border of the frame, in the direction it already had.
+ *
+ *  Text of every scene lives in a rounded box around the middle (90 % of the width; from 72 % above to 60 % below the centre, because the lower
+ *  part of a reel is under the platform's buttons). A decoration in the ink colour behind ink text made words unreadable («برای چه کسی» lost its
+ *  «چه», motion 91, 2026-12-26). `on` = false (style parameter avoid: false) leaves the point where it is. */
+export function avoidText(x: number, y: number, W: number, H: number, on: boolean): [number, number] {
+  if (!on) return [x, y];
+  let dx = (x - W / 2) / (W / 2), dy = (y - H / 2) / (H / 2);
+  if (Math.abs(dx) < 0.02 && Math.abs(dy) < 0.02) dy = -0.02;                     // exactly in the middle: it has no direction, send it up
+  const a = Math.abs(dx) / 0.94, b = Math.abs(dy) / (dy < 0 ? 0.76 : 0.64);
+  const r = Math.pow(Math.pow(a, 6) + Math.pow(b, 6), 1 / 6);                      // superellipse: nearly a rectangle, so the corners are kept free too
+  if (r >= 1) return [x, y];
+  dx /= r;
+  dy /= r;
+  return [clamp(W / 2 + dx * (W / 2), 0, W), clamp(H / 2 + dy * (H / 2), 0, H)];
 }
 
 export function lerp(a: number, b: number, t: number): number {

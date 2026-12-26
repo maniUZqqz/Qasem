@@ -1,0 +1,154 @@
+"""آزمونِ متن و امضای پوستر: ادعای بی‌سند و تیترِ «فقط نام» رد شود، جوابِ بد پوستر را نخواباند، لوگو و سایتِ فروشگاه روی پوستر بیاید."""
+import tempfile
+from pathlib import Path
+from types import SimpleNamespace
+
+from django.test import SimpleTestCase
+from PIL import Image, ImageDraw
+
+from apps.content import poster_copy as C
+from apps.content import product_scene as PS
+from services.imaging import text_overlay as T
+
+
+def product(**kw):
+    """کالای ساختگی با همان فیلدهایی که `poster_copy` می‌خواند."""
+    store = SimpleNamespace(name="آب‌یار", description="آبپاش و اتصالات", contact={"phone": "09120000000"}, colors={"primary": "#55b947"},
+                            social_links={"website": "https://shop.example"}, logo=None)
+    base = dict(name="آبپاش گیربکسی", short_description="چرخشِ نرم با نیروی آب", description="پاششِ یکنواخت؛ در فشارِ پایین هم کار می‌کند. ورودی ۲ اینچ.", tags=[],
+                price=0, marketing_notes="", category_id=None, category=None, store=store, attributes=SimpleNamespace(all=lambda: []))
+    return SimpleNamespace(**{**base, **kw})
+
+
+class ProblemsTests(SimpleTestCase):
+    """گروهِ آزمون‌های «سنجشِ تیتر» — 3 آزمون."""
+
+    def test_unproved_claims_and_bare_names_are_refused(self):
+        """آزمون: «هوشمند» بی‌سند، نامِ تنها، کلیشه، عددِ بی‌سند و متنِ بلند رد می‌شوند."""
+        p = product()
+        self.assertIn("هوشمند", C.problems("آبیاری هوشمند، برداشت فراوان", "", p)[0])
+        self.assertIn("only the product's name", C.problems("آبپاشِ گیربکسی", "", p)[0])
+        self.assertTrue(C.problems("پاششِ نرم", "کلیدِ موفقیتِ شما", p))
+        self.assertTrue(C.problems("تا ۴۰ متر پاشش", "", p))
+        self.assertTrue(C.problems("پاششِ نرم و یکنواخت برای مزرعه و باغ و گلخانه و چمن", "", p))
+
+    def test_a_list_of_words_and_an_easy_promise_are_refused(self):
+        """آزمون: زیرخطِ «عادت، نظم، ریکاوری» جمله نیست؛ «دقیق، بدون دردسر» برای لوله قولِ بی‌سند است؛ فهرستِ اندازه‌ها مجاز است."""
+        p = product(description="آبپاش با ورودیِ ۲ اینچ، ۳ اینچ و ۴ اینچ")
+        self.assertIn("list of words", C.problems("تمرینت رو هدفمند کن", "چغر: عادت، نظم، ریکاوری، برنامهٔ منظم", p)[0])
+        self.assertTrue(C.problems("آبیاری دقیق، بدون دردسر", "", p))
+        self.assertEqual(C.problems("پاششِ نرم برای زمینِ تو", "ورودیِ ۲ اینچ، ۳ اینچ، ۴ اینچ", p), [])
+
+    def test_a_claim_found_in_the_data_is_allowed(self):
+        """آزمون: همان واژه وقتی در دادهٔ کالا هست ایراد نیست؛ عددِ ثبت‌شده هم."""
+        self.assertEqual(C.problems("پاششِ نرم و یکنواخت", "ورودیِ ۲ اینچ، در فشارِ پایین هم کار می‌کند", product()), [])
+        self.assertEqual(C.problems("آبیاریِ هوشمند", "", product(description="کنترلرِ هوشمند دارد")), [])
+
+
+class LinesTests(SimpleTestCase):
+    """گروهِ آزمون‌های «انتخابِ تیتر» — 5 آزمون."""
+
+    def test_the_first_clean_option_wins(self):
+        """آزمون: پیشنهادِ اولِ ایراددار کنار می‌رود و بعدی می‌ماند."""
+        ask = lambda prompt: {"options": [{"headline_fa": "بهترین آبپاش", "subline_fa": ""}, {"headline_fa": "«پاششِ نرم»", "subline_fa": "در فشارِ پایین هم کار می‌کند."}]}  # noqa: E731
+        self.assertEqual(C.lines(product(), ask), ("پاششِ نرم", "در فشارِ پایین هم کار می‌کند"))
+
+    def test_the_second_try_hears_why_the_first_was_refused(self):
+        """آزمون: دورِ دوم دلیلِ رد شدن را در پرامپت دارد."""
+        seen = []
+
+        def ask(prompt):
+            """بارِ اول ادعای بی‌سند، بارِ دوم جوابِ خوب."""
+            seen.append(prompt)
+            return {"options": [{"headline_fa": "آبیاری هوشمند" if len(seen) == 1 else "باد حریفش نیست", "subline_fa": ""}]}
+
+        self.assertEqual(C.lines(product(), ask)[0], "باد حریفش نیست")
+        self.assertIn("هوشمند» is not in the product data", seen[1])
+
+    def test_a_statement_loses_its_question_mark(self):
+        """آزمون: علامتِ پرسش فقط روی پرسشِ واقعی می‌ماند."""
+        self.assertEqual(C._clean("باد، پاشش را مختل نمی‌کند؟"), "باد، پاشش را مختل نمی‌کند")
+        self.assertEqual(C._clean("آب رو کجا می‌خوای هدایت کنی؟"), "آب رو کجا می‌خوای هدایت کنی؟")
+        self.assertEqual(C._clean("برنامهٔ تمرین داری؟"), "برنامهٔ تمرین داری؟")
+
+    def test_a_good_headline_survives_a_bad_subline(self):
+        """آزمون: زیرخطِ ایراددار حذف می‌شود، تیترِ خوب می‌ماند."""
+        ask = lambda prompt: {"options": [{"headline_fa": "پاششِ نرم", "subline_fa": "با کیفیتِ تضمینی"}]}  # noqa: E731
+        self.assertEqual(C.lines(product(), ask), ("پاششِ نرم", ""))
+
+    def test_a_dead_model_still_gives_a_true_poster(self):
+        """آزمون: مدل خطا داد ⇒ تیترِ کارگردان اگر درست است؛ وگرنه نامِ کالا و خطی از دادهٔ خودش."""
+        def dead(prompt):
+            """مدلِ خاموش."""
+            raise RuntimeError("offline")
+
+        self.assertEqual(C.lines(product(), dead, headline="پاششِ یکنواخت", subline="بهترینِ بازار"), ("پاششِ یکنواخت", ""))
+        self.assertEqual(C.lines(product(), dead, headline="آبیاری هوشمند"), ("آبپاش گیربکسی", "چرخشِ نرم با نیروی آب"))
+        self.assertFalse(C.valid({"options": []})[0])
+        self.assertTrue(C.valid({"options": [{"headline_fa": "الف"}, "x"]})[0])
+
+
+class DesignTests(SimpleTestCase):
+    """گروهِ آزمون‌های «طرحِ پوستر» — 3 آزمون."""
+
+    def _poster(self, **kw):
+        """پوستری روی زمینهٔ خاکستری می‌سازد و تصویرش را می‌دهد."""
+        d = Path(tempfile.mkdtemp())
+        Image.new("RGB", (832, 1216), (120, 120, 120)).save(d / "a.png")
+        with Image.open(T.add_poster_text(d / "a.png", d / "b.jpg", "پاششِ نرم و یکنواخت", "در فشارِ پایین هم کار می‌کند", **kw)) as im:
+            return im.convert("RGB").copy()
+
+    def test_the_shop_signs_its_poster(self):
+        """آزمون: لوگو در گوشهٔ راستِ پایین و قابِ سایت در چپ با رنگِ برند؛ پهنای خواسته‌شده رعایت می‌شود."""
+        logo = Image.new("RGBA", (200, 200), (0, 0, 0, 0))
+        ImageDraw.Draw(logo).rectangle([0, 0, 199, 199], fill=(255, 0, 0, 255))
+        im = self._poster(accent="#55b947", logo=logo, shop="آب‌یار", site="shop.example", phone="۰۹۱۲", min_width=1248)
+        W, H = im.size
+        self.assertEqual((W, H), (1248, 1824))
+        m, tile = round(W * 0.065), round(W * 0.115)
+        r, g, b = im.getpixel((W - m - tile // 2, H - m - tile // 2))
+        self.assertTrue(r > 200 and g < 60, (r, g, b))
+        r, g, b = im.getpixel((m + 16, H - m - tile // 2))
+        self.assertTrue(g > 150 and g > r + 50, (r, g, b))
+
+    def test_an_unreadable_logo_does_not_stop_the_poster(self):
+        """آزمون: لوگوی خراب فقط نمی‌آید؛ بی‌امضا هم پوستر ساخته می‌شود."""
+        bad = Path(tempfile.mkdtemp()) / "logo.png"
+        bad.write_bytes(b"x")
+        self.assertEqual(self._poster(logo=str(bad), shop="آب‌یار").size, (832, 1216))
+        self.assertEqual(self._poster().size, (832, 1216))
+
+    def test_the_brand_colour_is_readable_on_the_dark_base(self):
+        """آزمون: رنگِ تیره (سرمه‌ای) هم روی زمینهٔ خودش خوانا می‌شود."""
+        for accent in ("#126F85", "#0b1f3a", "#55b947", "", "#ffee00"):
+            ink, tone = T.poster_tones(accent)
+            self.assertGreaterEqual((T._luminance(tone) + 0.05) / (T._luminance(ink) + 0.05), 4.9, accent)
+
+
+class StageTests(SimpleTestCase):
+    """گروهِ آزمون‌های «سطحِ زیرِ محصول» — 2 آزمون."""
+
+
+    def test_a_field_gets_a_slab_to_stand_on(self):
+        """آزمون: صحنه‌ای که سطح ندارد (دشتِ غروب) تخته‌سنگ می‌گیرد و خودش پس‌زمینه می‌شود؛ میزِ چوبی دست نمی‌خورد؛ پوستر سطحِ بلندتر می‌خواهد."""
+        s = PS.stage_prompt("A field of vibrant green crops fills the foreground, softly blurred. Behind it, a golden sunset", "POSTER")
+        self.assertTrue(s.startswith(PS.GROUND), s)
+        self.assertNotIn("fills the foreground", s)
+        self.assertIn("lower 60 percent", s)
+        t = PS.stage_prompt("Wooden table at a wheat field", "PRODUCT_SHOT")
+        self.assertTrue(t.startswith("Wooden table"), t)
+        self.assertIn("lower third", t)
+
+    def test_the_table_is_lifted_under_the_product(self):
+        """آزمون: میزی که پایین‌تر از پایهٔ محصول کشیده شده بالا می‌آید؛ صحنهٔ بی‌لبه و میزِ سرِ جایش دست نمی‌خورند."""
+        im = Image.new("RGB", (832, 1216), (60, 120, 40))
+        ImageDraw.Draw(im).rectangle([0, 760, 832, 1216], fill=(150, 100, 60))
+        self.assertAlmostEqual(PS.surface_edge(im), 760, delta=14)
+        up = PS.raise_surface(im, 669)
+        self.assertEqual(up.size, im.size)
+        self.assertEqual(up.getpixel((400, 640)), (150, 100, 60))
+        self.assertEqual(up.getpixel((400, 1210)), (150, 100, 60))
+        self.assertEqual(up.getpixel((400, 500)), (60, 120, 40))
+        self.assertIs(PS.raise_surface(im, 900), im)
+        plain = Image.new("RGB", (832, 1216), (60, 120, 40))
+        self.assertIs(PS.raise_surface(plain, 669), plain)

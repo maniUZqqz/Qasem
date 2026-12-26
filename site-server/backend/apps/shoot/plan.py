@@ -85,6 +85,22 @@ ANGLES: dict[str, dict] = {
     "lifestyle": dict(title="در محیطِ استفاده", yaw=30, pitch=15, distance="far", arrow="out",
                       instruction="محصول را جایی بگذار که استفاده می‌شود (میز، اتاق، دست) و از کمی دورتر بگیر.",
                       check=dict(min_fill=0.03, max_fill=1.0, centered=False)),
+    # خدمات و نرم‌افزار: جسمی نیست که دورش بچرخی؛ آدم، صفحه، کار و نتیجه دیده می‌شود
+    "person": dict(title="خودِ شما رو به دوربین", yaw=0, pitch=0, distance="medium", arrow="none",
+                   instruction="از سینه به بالا، روبه‌روی دوربین؛ چشم‌ها در یک‌سومِ بالای کادر و پشتِ سر خلوت.",
+                   check=dict(min_fill=0.0, max_fill=1.0, centered=True)),
+    "screen": dict(title="صفحهٔ گوشی یا لپ‌تاپ", yaw=0, pitch=0, distance="close", arrow="in",
+                   instruction="همان صفحه‌ای را که مشتری می‌بیند باز کن و صاف از روبه‌رو بگیر؛ چراغ روی صفحه نیفتد.",
+                   check=dict(min_fill=0.0, max_fill=1.0, centered=True)),
+    "action": dict(title="وسطِ کار", yaw=45, pitch=0, distance="medium", arrow="orbit_right",
+                   instruction="کاری را که برای مشتری می‌کنی واقعاً انجام بده و از کنار، بی‌ژست، عکس بگیر.",
+                   check=dict(min_fill=0.0, max_fill=1.0, centered=False)),
+    "result": dict(title="نتیجه یا نمونهٔ کار", yaw=0, pitch=35, distance="close", arrow="in",
+                   instruction="یک نمونهٔ واقعی نشان بده (برنامه، برگه، خروجی)؛ نام و اطلاعاتِ مشتری پیدا نباشد.",
+                   check=dict(min_fill=0.0, max_fill=1.0, centered=False)),
+    "place": dict(title="محلِ کار", yaw=30, pitch=0, distance="far", arrow="out",
+                  instruction="از گوشهٔ اتاق یا سالن بگیر تا فضای کار دیده شود؛ چیزهای اضافه را از کادر بردار.",
+                  check=dict(min_fill=0.0, max_fill=1.0, centered=False)),
 }
 
 # ───────────────────────────── حرکت‌های ویدیو
@@ -97,7 +113,13 @@ MOVES: dict[str, dict] = {
     "tilt": dict(title="چرخشِ عمودیِ گوشی (تیلت)", duration=4, speed="slow", distance_cm=40, direction="up"),
     "reveal": dict(title="نمایانی (ریویل)", duration=4, speed="medium", distance_cm=40, direction="right"),
     "hand": dict(title="کار با دست", duration=5, speed="medium", distance_cm=35, direction="none"),
+    "talk": dict(title="رو به دوربین بگو", duration=8, speed="medium", distance_cm=100, direction="none"),
+    "work": dict(title="کار در حالِ انجام", duration=5, speed="medium", distance_cm=120, direction="none"),
+    "screen": dict(title="ضبط از صفحه", duration=6, speed="slow", distance_cm=30, direction="none"),
 }
+#: زاویه و حرکتِ مخصوصِ خدمات؛ برای کالای دست‌گرفتنی به مدل پیشنهاد نمی‌شود و برعکس
+SERVICE_ANGLES = ("person", "screen", "action", "result", "place")
+SERVICE_MOVES = ("talk", "work", "screen", "push_in", "pan")
 SPEED_FA = {"slow": "آرام", "medium": "معمولی", "fast": "تند"}
 
 
@@ -140,6 +162,13 @@ def move_instruction(shot: dict) -> str:
     if move == "reveal":
         return (f"اول دستت (یا یک کاغذ) جلوی دوربین باشد، بعد {speed} به {direction} کنار برو تا محصول نمایان شود؛ "
                 f"{sec} ثانیه.")
+    if move == "talk":
+        say = f": {shot['action']}" if shot.get("action") else " و یک نکته را ساده بگو"
+        return f"گوشی را روی پایه و هم‌ارتفاعِ چشم بگذار؛ {sec} ثانیه رو به دوربین حرف بزن{say}."
+    if move == "work":
+        return f"گوشی را ثابت بگذار و {shot.get('action') or 'همان کاری را که برای مشتری می‌کنی انجام بده'}؛ {sec} ثانیه، بی‌آن‌که به دوربین نگاه کنی."
+    if move == "screen":
+        return f"صفحهٔ گوشی را ضبط کن (یا از نزدیک فیلم بگیر) و {shot.get('action') or 'قدم‌به‌قدم نشان بده چطور کار می‌کند'}؛ {sec} ثانیه."
     action = shot.get("action") or "بچرخان یا استفاده کن"
     return f"گوشی را ثابت نگه دار و با دستِ دیگر محصول را {action}؛ {sec} ثانیه."
 
@@ -156,6 +185,9 @@ def move_cues(shot: dict) -> list[dict]:
         "tilt": "آرام ادامه بده…",
         "reveal": "حالا کنار برو…",
         "hand": "آرام، بی‌عجله…",
+        "talk": "به لنز نگاه کن، شمرده…",
+        "work": "طبیعی ادامه بده…",
+        "screen": "آرام، تا خوانده شود…",
     }.get(move, "ادامه بده…")
     cues = [{"at": 0.0, "text": "شروع"}, {"at": mid, "text": middle}]
     if d >= 4:
@@ -168,7 +200,7 @@ def move_cues(shot: dict) -> list[dict]:
 CATEGORIES = {
     "generic": "کالای عمومی", "apparel": "پوشاک", "shoes": "کفش", "cosmetics": "آرایشی و بهداشتی",
     "electronics": "لوازمِ الکترونیکی", "food": "خوراکی و نوشیدنی", "jewelry": "زیورآلات و ساعت",
-    "home": "خانه و دکور", "bag": "کیف و چمدان",
+    "home": "خانه و دکور", "bag": "کیف و چمدان", "service": "خدمات، آموزش و نرم‌افزار",
 }
 
 KEYWORDS = {
@@ -251,6 +283,13 @@ TEMPLATES: dict[str, dict] = {
         "setup": {"background": "سطح یا دیوارِ ساده؛ کیف را کمی پُر کن تا فرمش بماند",
                   "lighting": "نورِ نرمِ پنجره"},
     },
+    "service": {
+        "photos": ["person", "action", "screen", "result", "place"],
+        "video": [("talk", {"duration": 6, "action": "بگو این کار گرهِ چه کسی را باز می‌کند"}),
+                  ("work", {}), ("screen", {}), ("talk", {"duration": 6, "action": "بگو برای شروع چه کند"})],
+        "setup": {"background": "محلِ واقعیِ کار، مرتب و خلوت",
+                  "lighting": "رو به پنجره بایست؛ نور از روبه‌رو یا کنار بیاید، نه از پشتِ سر"},
+    },
 }
 
 GENERAL_TIPS = [
@@ -258,6 +297,23 @@ GENERAL_TIPS = [
     "گوشی را عمودی بگیر؛ ویدیو برای استوری و ریلز است.",
     "حرکت‌ها آرام باشد؛ تند بچرخی تار می‌شود.",
 ]
+
+
+def is_service(product) -> bool:
+    """آیا این «محصول» جسمِ دست‌گرفتنی ندارد (نرم‌افزار، آموزش، خدمات)؟ ورودی: محصول؛ خروجی: bool. شک ⇒ کالا."""
+    try:
+        from apps.products.digital import is_digital, store_is_digital
+
+        return bool(is_digital(product, store_is_digital(product.store)))
+    except Exception:  # noqa: BLE001 — محصولِ ساختگیِ آزمون یا فروشگاهِ نامعلوم
+        return False
+
+
+def category_of(product, *more: str) -> str:
+    """دستهٔ محصول: خدمات ⇒ service، وگرنه از کلیدواژه‌ها. ورودی: محصول، متن‌های کمکی؛ خروجی: کلیدِ CATEGORIES."""
+    if is_service(product):
+        return "service"
+    return detect_category(getattr(product, "name", "") or "", getattr(product, "description", "") or "", *more)
 
 
 def detect_category(*texts: str) -> str:
@@ -373,18 +429,24 @@ def video_item(index: int, move: str, params: dict | None = None, *, instruction
     return shot
 
 
+#: جمله‌ای که دربارهٔ خودِ کاتالوگ است، نه کالا («آبپاش — ۱ سایز با کد و مشخصات»)
+_CATALOGUE_NOTE = re.compile(r"سایز با کد|کد و مشخصات|جدول")
+
+
 def _fallback_features(product) -> list[str]:
     """ویژگی‌های جایگزینِ محصول (بدونِ هوش‌مصنوعی) را از نام/دسته می‌سازد.
     ورودی: product؛ خروجی: list[str].
     فراخوانی‌ها: _clip_text.
     """
     out = []
-    for attr in getattr(product, "attributes", None).all() if hasattr(product, "attributes") else []:
-        out.append(_clip_text(f"{attr.key}: {attr.value}", 60))
+    if hasattr(product, "attributes"):                         # نمونه‌کد و «تعدادِ سایز» ویژگیِ فروش نیست؛ همان پالایشِ کاتالوگ و موشن
+        from apps.motion.product_shot import product_facts
+
+        out = [_clip_text(f, 60) for f in product_facts(product, 4)]
     text = (getattr(product, "short_description", "") or "") + "\n" + (getattr(product, "description", "") or "")
     for part in re.split(r"[\n.،؛!؟]+", text):
         part = _clip_text(part, 60)
-        if 6 <= len(part) and part not in out:
+        if 6 <= len(part) and part not in out and not _CATALOGUE_NOTE.search(part):
             out.append(part)
         if len(out) >= 4:
             break
@@ -420,6 +482,23 @@ def _price_prompt_text(product) -> str:
     return _price_text(product) or '-'
 
 
+def spoken_fact(fact: str) -> str:
+    """مشخصه به شکلِ خواندنی: «رزوه: نر» ⇒ «رزوه نر» («نر» به‌تنهایی روی ویدیو معنی نمی‌داد). ورودی/خروجی: str."""
+    return re.sub(r"\s*:\s*", " ", str(fact or "")).strip()
+
+
+def default_cta(product) -> str:
+    """دعوتِ پایانِ تبلیغ: کالای بی‌قیمت ⇒ پرسیدنِ قیمت، خدمات ⇒ شروع، وگرنه خرید. ورودی: محصول؛ خروجی: str."""
+    try:
+        from apps.products.pricing import product_is_inquiry
+
+        if product_is_inquiry(product):
+            return "برای قیمت پیام بدهید"
+    except Exception:  # noqa: BLE001 — محصولِ ساختگی
+        pass
+    return "همین امروز شروع کنید" if is_service(product) else "همین حالا سفارش بدهید"
+
+
 def default_voiceover(name: str, features: list[str], cta: str) -> str:
     """متنِ گویندگیِ پیش‌فرض را از نام، ویژگی‌ها و CTA می‌سازد.
     ورودی: name: str، features: list[str]، cta: str؛ خروجی: str.
@@ -427,7 +506,7 @@ def default_voiceover(name: str, features: list[str], cta: str) -> str:
     """
     parts = [f"{name}."] if name else []
     if features:
-        parts.append("، ".join(f.split(":")[-1].strip() for f in features[:3]) + ".")
+        parts.append("، ".join(spoken_fact(f) for f in features[:3]) + ".")
     parts.append(cta.rstrip(".") + ".")
     return _clip_text(" ".join(parts), 300)
 
@@ -439,10 +518,10 @@ def template_plan(product, category: str | None = None, *, purpose: str = "ad") 
     _clip_text.
     """
     name = getattr(product, "name", "") or ""
-    cat = category if category in TEMPLATES else detect_category(
-        name, getattr(product, "description", ""), getattr(product, "brand", ""))
+    cat = category if category in TEMPLATES else category_of(product, getattr(product, "brand", "") or "")
     t = TEMPLATES[cat]
     features = _fallback_features(product)
+    cta = default_cta(product)
     plan = {
         "version": PLAN_VERSION,
         "product_type": CATEGORIES[cat] if cat != "generic" else (name or CATEGORIES[cat]),
@@ -453,8 +532,8 @@ def template_plan(product, category: str | None = None, *, purpose: str = "ad") 
                   "tips": list(GENERAL_TIPS)},
         "photos": [photo_item(a) for a in t["photos"][:MAX_PHOTOS]],
         "video": [video_item(i, move, params) for i, (move, params) in enumerate(t["video"][:MAX_VIDEO], 1)],
-        "ad": {"headline": _clip_text(name, 60), "cta": "همین حالا سفارش بده",
-               "voiceover": default_voiceover(name, features, "همین حالا سفارش بده"), "music_mood": "شاد و آرام",
+        "ad": {"headline": _clip_text(name, 60), "cta": cta,
+               "voiceover": default_voiceover(name, features, cta), "music_mood": "شاد و آرام",
                "price": _price_text(product)},
     }
     _assign_captions(plan)
@@ -472,7 +551,7 @@ def _assign_captions(plan: dict) -> None:
             if i == 0:
                 shot["caption"] = plan["ad"].get("headline", "")
             elif i - 1 < len(feats):
-                shot["caption"] = _clip_text(feats[i - 1].split(":")[-1], 60)
+                shot["caption"] = _clip_text(spoken_fact(feats[i - 1]), 60)
 
 
 def validate_plan(raw, product, *, fallback_category: str | None = None) -> tuple[dict, list[str]]:
@@ -483,11 +562,13 @@ def validate_plan(raw, product, *, fallback_category: str | None = None) -> tupl
         raw = {}
     cat = raw.get("category")
     if cat not in TEMPLATES:
-        guessed = fallback_category if fallback_category in TEMPLATES else detect_category(
-            getattr(product, "name", ""), getattr(product, "description", ""), str(raw.get("product_type") or ""))
+        guessed = fallback_category if fallback_category in TEMPLATES else category_of(product, str(raw.get("product_type") or ""))
         if cat:
             problems.append(f"دستهٔ «{_clip_text(cat, 30)}» ناشناخته بود ⇐ {CATEGORIES[guessed]}")
         cat = guessed
+    if cat != "service" and raw and is_service(product):       # مدل برای «توسعهٔ فردی» هم دستهٔ کالا می‌نوشت و می‌گفت دورش بچرخ
+        cat = "service"
+    service = cat == "service"
     base = template_plan(product, cat)
 
     # ویژگی‌ها
@@ -509,7 +590,7 @@ def validate_plan(raw, product, *, fallback_category: str | None = None) -> tupl
         if angle not in ANGLES:
             problems.append(f"زاویهٔ ناشناختهٔ «{_clip_text(angle, 20)}» کنار گذاشته شد.")
             continue
-        if angle in seen:
+        if angle in seen or (angle in SERVICE_ANGLES) != service:
             continue
         seen.add(angle)
         photos.append(photo_item(angle, instruction=item.get("instruction", ""), tip=item.get("tip", "")))
@@ -534,6 +615,8 @@ def validate_plan(raw, product, *, fallback_category: str | None = None) -> tupl
                 "interaction": "hand"}.get(move, move)
         if move not in MOVES:
             problems.append(f"حرکتِ ناشناختهٔ «{_clip_text(move, 20)}» کنار گذاشته شد.")
+            continue
+        if (service and move not in SERVICE_MOVES) or (not service and move in ("talk", "work", "screen")):
             continue
         video.append(video_item(len(video) + 1, move, item, instruction=item.get("instruction", ""),
                                 caption=item.get("caption", ""), cues=item.get("cues"), tip=item.get("tip", "")))
@@ -577,7 +660,7 @@ def validate_plan(raw, product, *, fallback_category: str | None = None) -> tupl
 # ───────────────────────────── هوش مصنوعی
 
 PROMPT_ID = "shoot.plan"
-PROMPT_VERSION = "1"
+PROMPT_VERSION = "2"
 
 SYSTEM = (
     "تو کارگردانِ عکاسی و فیلم‌برداریِ محصول برای تبلیغاتِ اینستاگرامی هستی. صاحبِ یک فروشگاهِ کوچک با گوشی "
@@ -591,10 +674,15 @@ def build_prompt(product, category_hint: str) -> str:
     ورودی: product، category_hint: str؛ خروجی: str.
     فراخوانی‌ها: _price_prompt_text، _clip_text.
     """
-    attrs = "؛ ".join(f"{a.key}: {a.value}" for a in product.attributes.all()[:12])
-    angles = ", ".join(ANGLES)
-    moves = ", ".join(MOVES)
-    cats = ", ".join(CATEGORIES)
+    from apps.motion.product_shot import product_facts
+
+    service = is_service(product)
+    attrs = "؛ ".join(product_facts(product, 8))
+    angles = ", ".join(SERVICE_ANGLES if service else [a for a in ANGLES if a not in SERVICE_ANGLES])
+    moves = ", ".join(SERVICE_MOVES if service else [m for m in MOVES if m not in ("talk", "work", "screen")])
+    cats = "service" if service else ", ".join(c for c in CATEGORIES if c != "service")
+    kind = ("این «محصول» جسم ندارد (خدمات، آموزش یا نرم‌افزار): آدم، صفحهٔ گوشی، خودِ کار و نتیجه را نشان بده و هیچ‌جا نگو دورِ محصول بچرخد یا آن را در دست بگیرد. "
+            "برای talk در action بنویس دقیقاً چه جمله‌ای بگوید.\n" if service else "")
     return f"""محصول:
 نام: {product.name}
 برند: {product.brand or '-'}
@@ -603,6 +691,7 @@ def build_prompt(product, category_hint: str) -> str:
 ویژگی‌های ثبت‌شده: {attrs or '-'}
 حدسِ دسته: {category_hint}
 
+{kind}فقط چیزی را بنویس که در اطلاعاتِ بالا یا خودِ عکس هست؛ «باکیفیت»، «مقاوم»، «بهترین» و عددی که اینجا نیست ننویس.
 اگر عکس فرستاده شده، از روی عکس بفهم محصول چیست و چه چیزهایی‌اش دیدنی و فروش‌ساز است.
 یک برنامهٔ عکاسی و فیلم‌برداری بده. JSON با همین کلیدها:
 {{
@@ -664,7 +753,7 @@ def ask_model(product) -> tuple[dict | None, str]:
     from services.ai import gateway
     from services.ai.router import TASK_REASONING, TASK_VISION, models_for
 
-    hint = CATEGORIES[detect_category(product.name, product.description, product.brand)]
+    hint = CATEGORIES[category_of(product, product.brand or "")]
     prompt = build_prompt(product, hint)
     images = _image_payload(product)
     attempts = []

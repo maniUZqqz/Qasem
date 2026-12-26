@@ -5,7 +5,7 @@ import { fontStack, useCtx } from "./ctx";
 import type { Ctx } from "./ctx";
 import { T } from "./text";
 import type { TProps } from "./text";
-import { hasArabic, toEnDigits, toFaDigits } from "./util";
+import { canUpper, hasArabic, toEnDigits, toFaDigits } from "./util";
 
 let _cx: CanvasRenderingContext2D | null = null;
 function cx(): CanvasRenderingContext2D | null {
@@ -21,7 +21,9 @@ function cx(): CanvasRenderingContext2D | null {
 const cache = new Map<string, number>();
 
 export function textWidth(text: string, font: string, rtl: boolean): number {
-  const key = `${(globalThis as any).__NM_FONTS_READY ? 1 : 0}|${font}|${rtl ? 1 : 0}|${text}`;     // a width measured with a fallback font must not survive the real font
+  // A width measured with a fallback font must not survive the real font: the number of loaded font families is part of the key. (It was a flag set in an
+  // effect, i.e. AFTER the re-render that should have measured again: in a still or a cover picture a wide word left the frame, «گیربکسی» in Memphis.)
+  const key = `${(globalThis as any).__NM_FONTS_GEN ?? 0}|${font}|${rtl ? 1 : 0}|${text}`;
   const hit = cache.get(key);
   if (hit !== undefined) return hit;
   const c = cx();
@@ -114,7 +116,7 @@ export function useFit(text: string, o: { role?: "display" | "body" | "label"; b
   const latin = role === "display" ? f.latin : f.body_latin ?? "vazirmatn";
   const faKey = role === "display" ? f.fa : f.body_fa ?? "vazirmatn";
   const fx = o.fx ?? (role === "display" ? style.text.fx : style.text.body_fx ?? "plain");
-  const upper = (o.upper ?? (f.case === "upper" && role !== "body")) && !fa;
+  const upper = (o.upper ?? (f.case === "upper" && role !== "body")) && !fa && canUpper(raw);
   const res = fitText({
     text: raw, stack: fontStack(latin, faKey), weight: o.weight ?? (role === "display" ? f.weight : role === "label" ? 700 : 500),
     lh: o.lh ?? (role === "display" ? f.lh ?? 1.3 : 1.55),

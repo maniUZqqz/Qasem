@@ -116,6 +116,7 @@ def _snapshot(c: BrandCharacter, user, note: str = "") -> None:
 #: واژه‌های حوزهٔ کارِ فروشگاه ⇒ نقشِ شخصیت (به ترتیبِ اولویت). نبودِ هرکدام ⇒ «فروشنده» (اگر محصول دارد) یا «مشاور».
 _ROLE_HINTS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("coach", ("ورزش", "باشگاه", "تناسب اندام", "بدنساز", "تمرین", "مربی", "gym", "fitness")),
+    ("farmer", ("کشاورز", "کشاورزی", "باغدار", "گلخانه", "مزرعه", "آبیاری", "نهال", "farm", "irrigation")),
     ("cook", ("آشپز", "رستوران", "کافه", "شیرینی", "قنادی", "غذا", "نانوایی", "restaurant", "cafe")),
     ("courier", ("پیک", "تحویلِ درب", "delivery", "courier")),
     ("advisor", ("مشاوره", "مشاور", "آموزش", "نرم‌افزار", "نرمافزار", "اپلیکیشن", "software")),
@@ -131,8 +132,10 @@ def suggest_role(store) -> str:
     prof = getattr(store, "profile", None)
     blob = " ".join(str(x or "") for x in (getattr(store, "name", ""), getattr(store, "business_type", ""), getattr(store, "description", ""),
                                             getattr(store, "target_audience", ""), getattr(prof, "tone", "") if prof else "")).lower()
+    from apps.common.fatext import has_word
+
     for role, words in _ROLE_HINTS:
-        if any(w in blob for w in words):
+        if has_word(blob, *words):
             return role
     try:
         has_products = store.products.exists()

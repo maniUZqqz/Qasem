@@ -55,7 +55,12 @@ _CENTS = Decimal("0.01")
 #: version they were written under (`evidence["rules"]`); `needs_refresh` notices an
 #: older one, so a deploy that fixes the wording fixes the owner's screen too - it
 #: used to keep showing «۹۹۹۹ عدد موجودی دارد» until someone pressed «بازمحاسبه».
-RULES_VERSION = 2
+RULES_VERSION = 3
+
+#: چند کالای «محتوا بسازید» هم‌زمان؛ بیشتر از این فهرستِ ۴۸تاییِ یک‌شکل می‌شود و کسی نمی‌خواندش
+IDLE_LIMIT = 3
+#: توضیحِ کوتاه‌تر از این (نویسه، بی‌ویژگی) برای جواب‌دادن به مشتری و نوشتنِ محتوا کافی نیست
+THIN_TEXT = 60
 
 
 def needs_refresh(store) -> bool:
@@ -164,6 +169,99 @@ def profit_report(store, days: int = 30) -> dict:
 # ------------------------------------------------------------ suggestions
 
 
+def _content_counts(store) -> dict[int, int]:
+    """چند محتوا (کپشن، تصویرِ ساخته‌شده، متنِ ویدیو) برای هر کالا هست؟ خروجی: {شناسهٔ کالا: تعداد}؛ کالای بی‌محتوا در آن نیست."""
+    from apps.content.models import Caption, GeneratedImage, VideoScript
+
+    counts: dict[int, int] = {}
+    for model in (Caption, GeneratedImage, VideoScript):
+        for pk, n in model.objects.filter(store=store).values_list("product_id").annotate(n=Count("id")):
+            counts[pk] = counts.get(pk, 0) + n
+    return counts
+
+
+def _names(products, limit: int = 3) -> str:
+    """نامِ چند کالا برای یک جمله: «الف، ب، ج و ۴ مورد دیگر»."""
+    text = "، ".join(p.name for p in products[:limit])
+    return text + (f" و {len(products) - limit} مورد دیگر" if len(products) > limit else "")
+
+
+def _idle_suggestions(idle: list[dict], days: int, sales_known: bool) -> list[dict]:
+    """«برای این کالا محتوا بسازید»: حداکثر `IDLE_LIMIT` کالا، کم‌محتواترین‌ها اول.
+
+    ورودی: idle ({product، units، digital، made: تعدادِ محتوا})، بازه، آیا این فروشگاه اصلاً سفارشی در سامانه ثبت کرده.
+    چرا دو حالت: فروشگاهی که هیچ سفارشی این‌جا ندارد «فروشی نداشته» نیست، فقط ثبت نشده؛ گفتنِ این جمله برای تک‌تکِ کالاها غلط بود
+    (چغر، ۱۴۰۵/۱۰/۰۵: شش ردیفِ یک‌شکل). آن‌جا ملاک، نبودنِ محتواست که خودمان می‌دانیم."""
+    from .competitor_models import Opportunity
+
+    if not sales_known:
+        idle = [row for row in idle if not row["made"]]
+    idle.sort(key=lambda r: (r["made"], not r["photo"], -min(r["product"].stock_quantity or 0, 9999), r["product"].pk))
+    out = []
+    for row in idle[:IDLE_LIMIT]:
+        product, units, digital = row["product"], row["units"], row["digital"]
+        made = f"{fa_digits(row['made'])} محتوا" if row["made"] else "هیچ پست، پوستر یا ویدیویی"
+        if digital:
+            head = "این یک سرویسِ دیجیتال است (ظرفیتِ فروشش محدود نیست)"
+        elif product.stock_quantity > 0:
+            head = f"{fa_digits(product.stock_quantity)} عدد موجودی دارد"
+        else:
+            head = "قیمتش با استعلام است و مشتری باید اول آن را ببیند"
+        if sales_known:
+            title = f"«{product.name}» در {fa_digits(days)} روز گذشته فروشی نداشته" if digital else f"«{product.name}» موجود است ولی نمی‌فروشد"
+            reason = f"{head} و در {fa_digits(days)} روز گذشته {fa_digits(units)} " + ("فروش ثبت شده." if digital else "عدد فروخته.")
+            if not row["made"]:
+                reason += f" {made} هم برایش ساخته نشده."
+        else:
+            title = f"«{product.name}» را معرفی کنید"
+            reason = f"{head} و هنوز {made} برایش ساخته نشده."
+        out.append({
+            "kind": Opportunity.Kind.CONTENT, "product": product, "title": title, "reason": reason,
+            "action": ("یک پستِ آموزشی یا ویدیوی کوتاه دربارهٔ همین سرویس بسازید و پیش‌نویسش را بازبینی کنید." if digital
+                       else "یک پوستر یا ویدیوی کوتاه برایش بسازید و منتشر کنید."),
+            "evidence": {"units": units, "content": row["made"], **({"digital": True} if digital else {"stock": product.stock_quantity})},
+            "priority": 50 if digital else 55,
+        })
+    return out
+
+
+def _data_suggestions(store, products: list, store_digital: bool) -> list[dict]:
+    """کمبودهایی که همین حالا جلوی فروش را می‌گیرند و صاحبِ فروشگاه خودش می‌تواند پرشان کند: راهِ تماس برای قیمتِ استعلامی، عکس، توضیح."""
+    from apps.products.pricing import inquiry_contact
+
+    from .competitor_models import Opportunity
+
+    out = []
+    inquiry = [p for p in products if product_is_inquiry(p)]
+    ways = inquiry_contact(store)
+    if inquiry and not (ways["phone"] or ways["whatsapp"]):
+        out.append({
+            "kind": Opportunity.Kind.CONTENT, "product": None, "title": "قیمت با استعلام است، ولی راهِ تماس ثبت نشده",
+            "reason": f"قیمتِ {len(inquiry)} محصول با استعلام اعلام می‌شود و مشتری هیچ شماره‌ای برای پرسیدن نمی‌بیند.",
+            "action": "در مشخصاتِ فروشگاه تلفن یا واتساپ را وارد کنید؛ پای پوسترها و آخرِ ویدیوها هم خودکار می‌آید.",
+            "evidence": {"inquiry": len(inquiry)}, "priority": 85,
+        })
+    if not store_digital:
+        with_photo = set(type(products[0]).objects.filter(store=store, images__isnull=False).values_list("pk", flat=True)) if products else set()
+        bare = [p for p in products if p.pk not in with_photo and not is_digital(p, store_digital)]
+        if bare:
+            out.append({
+                "kind": Opportunity.Kind.CONTENT, "product": bare[0] if len(bare) == 1 else None, "title": "چند محصول عکس ندارد" if len(bare) > 1 else f"«{bare[0].name}» عکس ندارد",
+                "reason": f"بی‌عکس: {_names(bare)}. پوستر و ویدیو از روی عکسِ واقعیِ کالا ساخته می‌شود و خریدار هم اول عکس را می‌بیند.",
+                "action": "از صفحهٔ هر محصول یک عکس بگذارید؛ عکسِ موبایل در نورِ روز کافی است.",
+                "evidence": {"no_photo": [p.name for p in bare][:50], "count": len(bare)}, "priority": 54,
+            })
+    thin = [p for p in products if len(f"{p.short_description or ''}{p.description or ''}".strip()) < THIN_TEXT and not p.attributes.exists()]
+    if thin:
+        out.append({
+            "kind": Opportunity.Kind.CONTENT, "product": thin[0] if len(thin) == 1 else None, "title": "توضیحِ چند محصول کوتاه است" if len(thin) > 1 else f"توضیحِ «{thin[0].name}» کوتاه است",
+            "reason": f"توضیحِ این‌ها خالی یا یکی‌دو کلمه است: {_names(thin)}. فروشندهٔ هوشمند و کپشن فقط چیزی را می‌گویند که این‌جا نوشته شده.",
+            "action": "کاربرد، جنس، اندازه و تفاوتِ هر کالا را در دو سه جمله بنویسید.",
+            "evidence": {"thin": [p.name for p in thin][:50], "count": len(thin)}, "priority": 48,
+        })
+    return out
+
+
 def _cheapest_competitor_price(product) -> tuple[int | None, str]:
     """Lowest observed competitor price for this product, and whose it was."""
     from .competitor_models import CompetitorProduct
@@ -190,16 +288,22 @@ def suggest(store, days: int = 30, channel_data: dict | None = None) -> list[dic
     ``channel_data`` is ``services.research.channels.check_products`` output;
     when given, «کجا بفروشم» (CHANNEL) suggestions are added from it.
     """
+    from apps.customers.models import Order
     from apps.products.models import Product
 
     from .competitor_models import Opportunity
 
     report = profit_report(store, days)
+    products = list(Product.objects.filter(store=store).prefetch_related("images"))
+    # بی هیچ سفارشِ تأییدشده، «فروش نداشته» را نمی‌دانیم؛ فقط ثبت نشده
+    sales_known = Order.objects.filter(store=store, status=Order.Status.CONFIRMED).exists()
+    since = timezone.now() - timedelta(days=max(1, min(365, days)))
+    made, idle = _content_counts(store), []
     by_id = {r["product_id"]: r for r in report["products"]}
     found = []
     store_digital = store_is_digital(store)
 
-    for product in Product.objects.filter(store=store):
+    for product in products:
         stats = by_id.get(product.pk, {})
         units = stats.get("units", 0)
 
@@ -247,35 +351,13 @@ def suggest(store, days: int = 30, channel_data: dict | None = None) -> list[dic
             })
 
         # ---- sitting stock ------------------------------------------------
-        if is_digital(product, store_digital) and units <= SLOW_MOVER_SALES:
-            # A service has no stock: «9999 عدد» is the owner's way of writing
-            # «unlimited». Say what is true - nothing was sold - instead of
-            # pretending there is a pile of boxes.
-            found.append({
-                "kind": Opportunity.Kind.CONTENT,
-                "product": product,
-                "title": f"«{product.name}» در {fa_digits(days)} روز گذشته فروشی نداشته",
-                "reason": (
-                    f"این یک سرویسِ دیجیتال است (ظرفیتِ فروشش محدود نیست) و در "
-                    f"{fa_digits(days)} روزِ گذشته {fa_digits(units)} فروش ثبت شده."
-                ),
-                "action": "یک پستِ آموزشی یا ویدیوی کوتاه دربارهٔ همین سرویس بسازید و پیش‌نویسش را بازبینی کنید.",
-                "evidence": {"digital": True, "units": units},
-                "priority": 50,
-            })
-        elif product.stock_quantity > 0 and units <= SLOW_MOVER_SALES:
-            found.append({
-                "kind": Opportunity.Kind.CONTENT,
-                "product": product,
-                "title": f"«{product.name}» موجود است ولی نمی‌فروشد",
-                "reason": (
-                    f"{fa_digits(product.stock_quantity)} عدد موجودی دارد و در {fa_digits(days)} روز "
-                    f"گذشته {fa_digits(units)} عدد فروخته."
-                ),
-                "action": "یک پوستر یا ویدیوی کوتاه برایش بسازید و منتشر کنید.",
-                "evidence": {"stock": product.stock_quantity, "units": units},
-                "priority": 55,
-            })
+        # A service has no stock: «9999 عدد» is the owner's way of writing «unlimited», so
+        # `_idle_suggestions` says what is true instead of pretending there is a pile of boxes.
+        digital = is_digital(product, store_digital)
+        sellable = digital or product.stock_quantity > 0 or product_is_inquiry(product)
+        fresh = sales_known and product.created_at > since          # کالای تازه هنوز فرصتِ فروش نداشته
+        if sellable and units <= SLOW_MOVER_SALES and not fresh and product.is_available:
+            idle.append({"product": product, "units": units, "digital": digital, "made": made.get(product.pk, 0), "photo": bool(product.images.all())})
 
         # ---- best seller with no companion --------------------------------
         if units >= 3:
@@ -291,28 +373,33 @@ def suggest(store, days: int = 30, channel_data: dict | None = None) -> list[dic
                     "priority": 60,
                 })
 
+    found += _idle_suggestions(idle, days, sales_known)
+    found += _data_suggestions(store, products, store_digital)
+
     # ---- shop-wide: costs missing, so profit is unknowable -----------------
-    if report["missing_cost"]:
-        names = "، ".join(report["missing_cost"][:4])
-        more = len(report["missing_cost"]) - 4
+    # کالای «استعلام قیمت» قیمتِ فروش ندارد؛ با قیمتِ خرید هم سودش حساب نمی‌شود، پس خواسته نمی‌شود
+    missing = [r["name"] for r in report["products"] if r["cost_price"] is None and not r["price_inquiry"]]
+    if missing:
+        more = len(missing) - 4
         found.append({
             "kind": Opportunity.Kind.INVENTORY,
             "product": None,
             "title": "قیمت تمام‌شده‌ی چند محصول وارد نشده",
             "reason": (
-                f"بدون آن، سود واقعی قابل محاسبه نیست: {names}"
+                f"بدون آن، سود واقعی قابل محاسبه نیست: {'، '.join(missing[:4])}"
                 + (f" و {more} مورد دیگر" if more > 0 else "")
             ),
-            "action": "قیمت خرید هر محصول را در صفحه‌ی همان محصول وارد کنید.",
-            "evidence": {"missing": report["missing_cost"]},
-            # Highest priority: every other profit number depends on it.
-            "priority": 90,
+            "action": "قیمت خرید هر محصول را در صفحه‌ی همان محصول وارد کنید." + (" سرویسی که خرجِ جدا ندارد ۰ بگیرد." if store_digital else ""),
+            "evidence": {"missing": missing},
+            # Every other profit number depends on it - once there are sales to
+            # compute a profit from. Before that, getting seen comes first.
+            "priority": 90 if sales_known else 40,
         })
 
     if channel_data:
-        products = {p.pk: p for p in Product.objects.filter(store=store, pk__in=list(channel_data))}
+        by_pk = {p.pk: p for p in products}
         for pk, per_channel in channel_data.items():
-            product = products.get(int(pk))
+            product = by_pk.get(int(pk))
             if product is not None:
                 found += channel_suggestions(product, per_channel)
 
@@ -512,6 +599,10 @@ def readiness(store, days: int = 30) -> dict:
     products = list(Product.objects.filter(store=store))
     n = len(products)
     since = timezone.now() - timedelta(days=max(1, min(365, days)))
+    # فقط چیزی خواسته می‌شود که به این کالاها می‌خورد: سرویسِ دیجیتال انبار و غرفهٔ دیجی‌کالا ندارد، کالای استعلامی قیمتِ فروش ندارد
+    store_digital = store_is_digital(store)
+    physical = [p for p in products if not is_digital(p, store_digital)]
+    priced_here = [p for p in products if not product_is_inquiry(p)]
     items = []
 
     items.append({
@@ -522,12 +613,12 @@ def readiness(store, days: int = 30) -> dict:
         "fix": {"label": "افزودنِ محصول", "to": f"/stores/{sid}"},
     })
 
-    missing_cost = [p for p in products if p.cost_price is None]
+    missing_cost = [p for p in priced_here if p.cost_price is None]
     items.append({
         "key": "cost_price", "title": "قیمتِ خرید (قیمتِ تمام‌شده)",
         "done": n > 0 and not missing_cost,
         "detail": (
-            f"برای {len(missing_cost)} از {n} محصول وارد نشده: "
+            f"برای {len(missing_cost)} از {len(priced_here)} محصول وارد نشده: "
             + "، ".join(p.name for p in missing_cost[:3])
             + ("…" if len(missing_cost) > 3 else "")
         ) if missing_cost else ("برای همه وارد شده." if n else "—"),
@@ -543,16 +634,17 @@ def readiness(store, days: int = 30) -> dict:
             matches__isnull=False, price_toman__isnull=False,
         ).values_list("matches_id", flat=True)
     )
-    without_rival = [p for p in products if p.pk not in priced]
+    without_rival = [p for p in priced_here if p.pk not in priced]
+    compare = bool(priced_here) or not n                       # همه استعلامی ⇒ قیمتی برای مقایسه نیست؛ فقط خودِ رقیب مهم است
     items.append({
-        "key": "competitors", "title": "رقیبِ هم‌کالا با قیمت",
-        "done": n > 0 and not without_rival,
+        "key": "competitors", "title": "رقیبِ هم‌کالا با قیمت" if compare else "رقیب‌ها",
+        "done": n > 0 and (not without_rival if compare else competitors > 0),
         "detail": (
-            f"{competitors} رقیب ثبت شده؛ برای {len(priced)} از {n} محصول قیمتِ همان کالا نزدِ رقیب را داریم."
-        ),
-        "unlocks": "مقایسه‌ی قیمت: «از رقیب گران‌ترید» با هر دو عدد.",
-        "unlocks_count": len(without_rival),
-        "fix": {"label": "یافتنِ رقیب / کرالِ سایتِ رقیب", "to": f"/stores/{sid}/competitors"} if without_rival else None,
+            f"{competitors} رقیب ثبت شده؛ برای {len(priced)} از {len(priced_here)} محصول قیمتِ همان کالا نزدِ رقیب را داریم."
+        ) if compare else (f"{competitors} رقیب ثبت شده." if competitors else "هنوز رقیبی ثبت نشده."),
+        "unlocks": "مقایسه‌ی قیمت: «از رقیب گران‌ترید» با هر دو عدد." if compare else "دیدنِ این‌که رقیب چه می‌فروشد و چه می‌گوید، برای ایدهٔ محتوا و تفاوتِ شما.",
+        "unlocks_count": len(without_rival) or None,
+        "fix": {"label": "یافتنِ رقیب / کرالِ سایتِ رقیب", "to": f"/stores/{sid}/competitors"} if (without_rival or not competitors) else None,
     })
 
     orders = Order.objects.filter(
@@ -567,7 +659,8 @@ def readiness(store, days: int = 30) -> dict:
         "fix": {"label": "ثبتِ سفارش‌ها", "to": f"/stores/{sid}/sales/orders"} if not orders else None,
     })
 
-    no_stock = [p for p in products if not p.stock_quantity]
+    stocked = [p for p in physical if not product_is_inquiry(p)]
+    no_stock = [p for p in stocked if not p.stock_quantity]
     items.append({
         "key": "stock", "title": "موجودیِ انبار",
         "done": n > 0 and not no_stock,
@@ -580,7 +673,7 @@ def readiness(store, days: int = 30) -> dict:
         "fix": {"label": "واردکردنِ موجودی", "to": f"/products/{no_stock[0].pk}"} if no_stock else None,
     })
 
-    last = last_channel_check(store)
+    last = last_channel_check(store) if physical or not n else None
     items.append({
         "key": "channels", "title": "بررسیِ بازارها (دیجی‌کالا، باسلام، ترب)",
         "done": bool(last),
@@ -590,10 +683,13 @@ def readiness(store, days: int = 30) -> dict:
             + (" مشکل: " + "؛ ".join(last.get("problems") or []) if last.get("problems") else "")
         ) if last else "هنوز بررسی نشده.",
         "unlocks": "پیشنهادِ «کجا بفروشم»: بازاری که کالای شما در آن خریدار دارد و قیمتتان رقابتی است.",
-        "unlocks_count": min(n, CHANNEL_CHECK_PRODUCTS),
+        "unlocks_count": min(len(physical), CHANNEL_CHECK_PRODUCTS),
         "fix": {"label": "بررسیِ بازارها", "action": "check_channels"},
     })
 
+    if n:
+        fits = {"cost_price": priced_here, "stock": stocked, "channels": physical}
+        items = [i for i in items if fits.get(i["key"], True)]
     for item in items:
         # a person reads these lines: Persian digits, like the rest of the panel
         item["detail"] = fa_digits(item["detail"])

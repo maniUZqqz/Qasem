@@ -501,7 +501,7 @@ def _sentences(obj) -> list[dict]:
     return rows[:2000]
 
 
-def _enqueue(run: MultiAngleRun, kind: str, payload: dict, name: str, path: Path, *, timeout_s: int):
+def _enqueue(run: MultiAngleRun, kind: str, payload: dict, name: str, path: Path, *, timeout_s: int, extra: dict | None = None):
     """Register the compute job and keep it in the durable queue.
 
     Normal case: a node that advertises «multiangle» is known (on or off) -> `enqueue_durable`. While every registered node still runs an agent
@@ -511,15 +511,16 @@ def _enqueue(run: MultiAngleRun, kind: str, payload: dict, name: str, path: Path
     from apps.compute import services as SV
 
     kw = dict(store=run.store, origin="multiangle", priority=60, timeout_s=timeout_s, dedupe=False)
+    inputs = {name: str(path), **(extra or {})}
     try:
-        job = SV.enqueue_durable(kind, payload, {name: str(path)}, **kw)
+        job = SV.enqueue_durable(kind, payload, inputs, **kw)
     except SV.ComputeUnavailable as exc:
         old = old_nodes()
         if not old:
             run.delete()
             raise MultiAngleError(NO_NODE_TEXT, 503, "no_node") from exc
         try:
-            job = SV.enqueue(kind, payload, {name: str(path)}, require_online=False, **kw)
+            job = SV.enqueue(kind, payload, inputs, require_online=False, **kw)
         except Exception:
             run.delete()
             raise
@@ -591,19 +592,23 @@ def create_move(store, user, data: dict) -> MultiAngleRun:
             raise MultiAngleError("حجمِ منبع بیش از ۷۰۰ مگابایت است.")
         is_video = info.get("kind") == "video"
         title = str(found.get("title") or "تصویر")
+        layers: dict = {}
         if not is_video:                                       # عکسِ بی‌پس‌زمینه زمینهٔ سیاه می‌گرفت و عکسِ کوچک ویدیوی ۵۴۶×۴۳۲ می‌داد (اباوان، ۱۰/۰۵)
-            from apps.content.product_scene import studio_source
+            from apps.content.product_scene import studio_layers, studio_source
 
             path = studio_source(path, opts["format"])
+            layers = studio_layers(path)                       # محصولِ بریده: سه لایهٔ جدا به گره می‌رود تا در حرکت پاره نشود
         run = MultiAngleRun.objects.create(store=store, created_by=user, mode=MultiAngleRun.Mode.MOVE, title=f"{title} — {ma.MOVE_FA[opts['move']]}",
                                            source_ref=str(data["source"]), params={**opts, "source_title": title, "video": is_video})
         payload = {"input": "source" + (path.suffix.lower() or (".mp4" if is_video else ".jpg")), **opts, "fps": 30,
                    "max_seconds": MAX_MOVE_SECONDS}
+        payload.update({key: f"{key}{file.suffix}" for key, file in layers.items()})
         if data.get("focus"):
             f = str(data["focus"])
             if re.fullmatch(r"\d(\.\d+)?,\d(\.\d+)?", f):
                 payload["focus"] = f
-        _enqueue(run, KIND_MOVE, payload, payload["input"], path, timeout_s=int(900 + opts["duration"] * 90))
+        _enqueue(run, KIND_MOVE, payload, payload["input"], path, timeout_s=int(900 + opts["duration"] * 90),
+                 extra={payload[key]: str(file) for key, file in layers.items()})
     _prune(store)
     return run
 

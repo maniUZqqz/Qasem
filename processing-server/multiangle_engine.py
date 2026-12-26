@@ -35,7 +35,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import multiangle_core as mc  # noqa: E402
 
-VERSION = "1.1"
+VERSION = "1.2"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform.startswith("win") else 0
 
 #: model file names inside --models (the manifest downloads them under these names)
@@ -1033,6 +1033,143 @@ class Warper:
         return out
 
 
+class CardWarper:
+    """حرکتِ دوربین دورِ یک محصولِ بریده‌شده: زمینه، سایه و محصول سه لایهٔ جدا هستند؛ محصول هیچ‌وقت پاره یا نقطه‌نقطه نمی‌شود.
+
+    Three layers instead of one picture with a depth map: the empty backdrop (far plane), the shadow (a darkening map that stays with the
+    product's foot) and the product itself (alpha), whose own relief comes from the smoothed depth map. The warp is a smooth inverse map,
+    so there are no holes to fill. A soft light passes over the product once."""
+
+    def __init__(self, plate, shade, cut, depth, move, amount, relief=1.0):
+        """ورودی: زمینهٔ خالی و زمینهٔ سایه‌دار (BGR)، محصول (BGRA هم‌اندازه)، نقشهٔ عمقِ عکسِ کامل (نزدیک = ۱)، حرکت، شدت."""
+        import cv2
+        import numpy as np
+
+        self.cv2, self.np = cv2, np
+        self.oh, self.ow = plate.shape[:2]
+        self.plate = plate.astype(np.float32)
+        ratio = shade.astype(np.float32).mean(axis=2) / np.maximum(self.plate.mean(axis=2), 1.0)
+        ratio = cv2.GaussianBlur(np.clip(ratio, 0.0, 1.0), (0, 0), 1.6)
+        self.shadow = np.minimum(1.0, ratio / 0.992).astype(np.float32)                       # JPEG noise away, without a visible edge
+        a = cut[:, :, 3].astype(np.float32) / 255.0
+        self.fg = np.dstack([cut[:, :, :3].astype(np.float32) * a[:, :, None], a])            # premultiplied: no dark or light seams
+        ys, xs = np.nonzero(a > 0.2)
+        if not len(xs):
+            raise EngineError("the product layer is empty", "no_image")
+        self.box = (int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max()))
+        self.move, self.amount = move, mc.card_amount(move, amount, self.box, (self.ow, self.oh))
+        k = min(1.0, 480.0 / max(self.ow, self.oh))
+        self.gw, self.gh, self.k = max(16, int(self.ow * k)), max(16, int(self.oh * k)), k
+        d = cv2.resize(depth.astype(np.float32), (self.gw, self.gh), interpolation=cv2.INTER_AREA)
+        m = cv2.resize(a, (self.gw, self.gh), interpolation=cv2.INTER_AREA)
+        inside = d[m > 0.6]
+        lo, hi = (float(np.percentile(inside, 5)), float(np.percentile(inside, 95))) if inside.size > 20 else (0.0, 0.0)
+        rel = np.clip((d - lo) / (hi - lo), 0.0, 1.0) - 0.5 if hi - lo > 0.02 else np.zeros_like(d)
+        # the relief is smoothed INSIDE the outline (normalised blur) and carried outwards: the outline itself never bends
+        s = max(2.0, 0.022 * max(self.gw, self.gh))
+        num, den = cv2.GaussianBlur(rel * m, (0, 0), s), cv2.GaussianBlur(m, (0, 0), s)
+        self.z = (1.0 - 2.0 * mc.CARD_RELIEF * float(relief) * num / np.maximum(den, 1e-3) * np.clip(den * 4, 0, 1)).astype(np.float32)
+        self.f_px = mc.FOCAL * self.gw
+        self.cx, self.cy = (self.box[0] + self.box[2]) / 2.0 * k, (self.box[1] + self.box[3]) / 2.0 * k
+        gy, gx = np.mgrid[0:self.oh, 0:self.ow].astype(np.float32)
+        self.gx, self.gy = gx, gy
+        self.holes_share = [0.0]
+
+    def _maps(self, z, u):
+        """نقشهٔ وارونِ حرکت در اندازهٔ کاملِ تصویر. ورودی: نقشهٔ فاصله، پیشرفتِ ۰ تا ۱؛ خروجی: (mapx, mapy)."""
+        cv2, np = self.cv2, self.np
+        dx, dy = mc.card_flow(z, self.move, u, self.amount, self.f_px, self.cx, self.cy)
+        bx, by = mc.invert_flow(dx, dy)
+        up = lambda b: cv2.resize(b, (self.ow, self.oh), interpolation=cv2.INTER_CUBIC) / self.k      # noqa: E731
+        return (self.gx + up(bx)).astype(np.float32), (self.gy + up(by)).astype(np.float32)
+
+    def _light(self, alpha, t):
+        """نورِ نرمی که یک بار اریب از روی محصول می‌گذرد. ورودی: پوششِ محصول، زمانِ ۰ تا ۱؛ خروجی: افزودهٔ روشنایی (۰ تا ۲۶)."""
+        np = self.np
+        w = max(1.0, float(self.box[2] - self.box[0]))
+        pos = self.box[0] - 0.5 * w + 2.0 * w * t
+        band = np.exp(-((self.gx + 0.45 * (self.gy - self.box[1]) - pos) / (0.15 * w)) ** 2)
+        return 26.0 * band * alpha
+
+    def render(self, u, t):
+        """یک فریم. ورودی: پیشرفتِ حرکت (نرم‌شده) و زمانِ خطی، هر دو ۰ تا ۱؛ خروجی: BGR."""
+        cv2, np = self.cv2, self.np
+        far = np.full((self.gh, self.gw), mc.CARD_BACK, dtype=np.float32)
+        mx, my = self._maps(far, u)
+        back = cv2.remap(self.plate, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT101)
+        fx, fy = self._maps(np.ones_like(far), u)
+        shadow = cv2.remap(self.shadow, fx, fy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        px, py = self._maps(self.z, u)
+        fg = cv2.remap(self.fg, px, py, cv2.INTER_CUBIC, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+        alpha = np.clip(fg[:, :, 3], 0.0, 1.0)
+        out = back * shadow[:, :, None] * (1.0 - alpha[:, :, None]) + np.maximum(fg[:, :, :3], 0.0) + self._light(alpha, t)[:, :, None]
+        return np.clip(out, 0, 255).astype(np.uint8)
+
+
+def load_layers(a, size):
+    """سه لایهٔ محصولِ بریده (اگر سایت فرستاده باشد). ورودی: گزینه‌ها، اندازهٔ (w, h) عکسِ کامل؛ خروجی: (زمینه، سایه‌دار، محصول) یا None."""
+    import cv2
+    import numpy as np
+
+    if not (getattr(a, "cutout", "") and getattr(a, "plate", "") and getattr(a, "shade", "")):
+        return None
+    got = []
+    for path, flag in ((a.plate, cv2.IMREAD_COLOR), (a.shade, cv2.IMREAD_COLOR), (a.cutout, cv2.IMREAD_UNCHANGED)):
+        try:
+            im = cv2.imdecode(np.fromfile(path, dtype=np.uint8), flag)
+        except OSError:
+            im = None
+        if im is None or (im.shape[1], im.shape[0]) != tuple(size):
+            log("a layer cannot be used: %s" % os.path.basename(path))
+            return None
+        got.append(im)
+    return tuple(got) if got[2].ndim == 3 and got[2].shape[2] == 4 else None
+
+
+def run_card(a, progress, layers, models, ff, t_all):
+    """حرکتِ دوربین با لایه‌های محصولِ بریده؛ خروجی و فایل‌ها هم‌شکلِ `run_move`. ورودی: گزینه‌ها، لایه‌ها، مدل‌ها؛ خروجی: نتیجه (dict)."""
+    import cv2
+    import numpy as np
+
+    plate, shade, cut = layers
+    oh, ow = plate.shape[:2]
+    base = load_image(a.input)
+    gw, gh = max(16, ow // 3), max(16, oh // 3)
+    depth_px = 518 if (models.depth is not None and models.depth.provider != "CPU") else int(a.depth_size)
+    if not models.have("depth"):
+        raise EngineError("the depth model is not installed on this node", "no_model")
+    progress(0.1, "depth")
+    depth = mc.normalise_depth(depth_grid(models, base, gw, gh, depth_px))
+    warp = CardWarper(plate, shade, cut, depth, a.move, a.amount, a.relief)
+    fps, duration = float(a.fps or 30.0), float(a.duration or 4.0)
+    n = max(2, int(round(duration * fps)))
+    ease_u = mc.move_progress(n, a.ease)
+    use_nv = nvenc_ok(ff)
+    enc = Encoder(ff, os.path.join(a.out_dir, "move.mp4"), (ow, oh), fps, None, 0.0, None, use_nv)
+    for fi in range(n):
+        out = warp.render(float(ease_u[fi]), fi / float(n - 1))
+        enc.write(out)
+        if fi == n // 2:
+            cv2.imwrite(os.path.join(a.out_dir, "preview.jpg"), out, [cv2.IMWRITE_JPEG_QUALITY, 85])
+            cv2.imwrite(os.path.join(a.out_dir, "depth.png"), (cv2.resize(depth, (ow, oh)).clip(0, 1) * 255).astype(np.uint8))
+        if fi % 6 == 0:
+            progress(0.2 + 0.79 * fi / float(n), "render")
+    enc.close()
+    dev, fell = models.devices()
+    cx, cy = (warp.box[0] + warp.box[2]) / 2.0 / ow, (warp.box[1] + warp.box[3]) / 2.0 / oh
+    result = {
+        "v": 1, "engine": "multiangle", "mode": "move25d", "version": VERSION, "move": a.move, "amount": round(warp.amount, 3), "asked_amount": a.amount, "layers": True,
+        "input": "image", "output": {"width": ow, "height": oh, "fps": fps, "frames": n, "duration": round(n / fps, 3), "format": a.format},
+        "bars_change": [], "focus": {"x": round(cx, 3), "y": round(cy, 3), "depth": 1.0}, "safe_zoom": 1.0, "depth_keys": 1, "holes": {"mean": 0.0, "max": 0.0},
+        "file": "move.mp4", "preview": "preview.jpg", "depth": "depth.png",
+        "device": {"models": dev, "model_fallback": fell, "encoder": "nvenc" if use_nv else "x264"}, "seconds": round(time.time() - t_all, 1), "warnings": [],
+    }
+    with open(os.path.join(a.out_dir, "plan.json"), "w", encoding="utf-8") as fh:
+        json.dump(result, fh, ensure_ascii=False, indent=1)
+    progress(1.0, "done")
+    return result
+
+
 def depth_grid(models, bgr, gw, gh, size):
     """نقشهٔ عمقِ تصویر را روی شبکهٔ gw×gh می‌سازد.
 
@@ -1073,6 +1210,11 @@ def run_move(a, progress):
         except ValueError:
             focus_xy = None
     progress(0.02, "load")
+    if not is_video and getattr(a, "cutout", ""):
+        shape = load_image(a.input).shape
+        layers = load_layers(a, (shape[1], shape[0]))
+        if layers is not None:
+            return run_card(a, progress, layers, models, ff, t_all)
     union = None                                  # a video: the picture area every frame lies in (pixels of the full frame)
     rects = None                                  # a video: the picture rectangle of every frame inside `union` (fractions)
     if is_video:
@@ -1133,8 +1275,8 @@ def run_move(a, progress):
             focus_xy = (0.5, 0.5)
     crop_img, crop_box = crop_to_aspect(base, out_aspect, focus_xy[0], focus_xy[1])
     ch_px, cw_px = crop_img.shape[:2]
-    long_cap = 1920 if max(cw_px, ch_px) > 1920 else max(cw_px, ch_px)
-    sc = min(1.0, a.out_height / float(ch_px) if a.out_height else 1.0, 1080.0 / ch_px if ch_px > 1080 and out_aspect < 1.2 else 1.0, long_cap / float(max(cw_px, ch_px)))
+    # the SHORT side goes up to 1080 and the long one up to 1920: a reel is 1080 x 1920 (the height was capped at 1080, so it came out 606 wide)
+    sc = min(1.0, a.out_height / float(ch_px) if a.out_height else 1.0, 1080.0 / min(cw_px, ch_px), 1920.0 / max(cw_px, ch_px))
     ow, oh = max(2, int(cw_px * sc) // 2 * 2), max(2, int(ch_px * sc) // 2 * 2)
     fx_local = (focus_xy[0] * bw - crop_box[0]) / float(crop_box[2])
     fy_local = (focus_xy[1] * bh - crop_box[1]) / float(crop_box[3])
@@ -1207,7 +1349,7 @@ def run_move(a, progress):
     # focus depth: the median depth around the focus point of the first frame (kept for the whole move: a steady pivot)
     px, py = int(min(max(fx_local, 0.05), 0.95) * gw), int(min(max(fy_local, 0.05), 0.95) * gh)
     rw, rh = max(2, gw // 12), max(2, gh // 12)
-    warp.focus_d = float(np.median(d0[max(0, py - rh):py + rh, max(0, px - rw):px + rw]))
+    warp.focus_d = mc.safe_focus(np.median(d0[max(0, py - rh):py + rh, max(0, px - rw):px + rw]), d0)
     zoom = warp.fit_zoom(d0)
     ease_u = mc.move_progress(n_frames, a.ease)
     use_nv = nvenc_ok(ff)
@@ -1465,6 +1607,9 @@ def build_parser():
     s.add_argument("--depth-fps", type=float, default=6.0)
     s.add_argument("--inpaint", action="store_true")
     s.add_argument("--out-height", type=int, default=0)
+    s.add_argument("--cutout", default="", help="RGBA layer of the product, as large as the picture (with --plate and --shade)")
+    s.add_argument("--plate", default="", help="the empty backdrop")
+    s.add_argument("--shade", default="", help="the backdrop with the product's shadow only")
     s.add_argument("--focus", default="", help="x,y fractions of the picture to keep still (default: the face, else the middle)")
     s = sub.add_parser("selftest")
     common(s)

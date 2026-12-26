@@ -18,7 +18,7 @@ from . import spec as S
 DEFAULT_PRIMARY = "#2f7fd1"
 INK = "#14213a"
 
-#: نقش ⇒ ظاهر و پیشنهادها. توکنِ رنگ: primary | secondary | limb | white | amber | kraft | ink
+#: نقش ⇒ ظاهر و پیشنهادها. توکنِ رنگ: primary | secondary | limb | white | amber | kraft | straw | ink
 ROLES: dict[str, dict] = {
     "coach": {
         "fa": "مربی", "hint": "هدبندِ برند، برگهٔ برنامه؛ برای ورزش، تمرین و آموزش",
@@ -43,6 +43,12 @@ ROLES: dict[str, dict] = {
         "look": {"head_style": "round", "eye_style": "round", "hair": "none", "hat": "cap", "neck": "none", "extra": "backpack", "prop": "box"},
         "colours": {"hat": "primary", "extra": "primary", "prop": "kraft", "neck": "primary", "hair": "ink"},
         "background": "brand", "expression": "happy", "pose": "run_a", "tags": ("greet", "exercise", "thumbs_up"),
+    },
+    "farmer": {
+        "fa": "کشاورز", "hint": "کلاهِ حصیری، پیش‌بندِ برند و بوت؛ برای کشاورزی، باغ، گلخانه و آبیاری",
+        "look": {"head_style": "round", "eye_style": "round", "hair": "none", "hat": "straw", "neck": "none", "extra": "apron", "prop": "none"},
+        "colours": {"hat": "straw", "extra": "limb", "prop": "primary", "neck": "primary", "hair": "ink"},
+        "background": "brand", "expression": "happy", "pose": "wave", "tags": ("greet", "explain", "point", "thumbs_up"),
     },
     "advisor": {
         "fa": "مشاور", "hint": "عینک و کراواتِ برند، تبلت؛ برای پاسخ به پرسش و راهنمایی",
@@ -108,7 +114,7 @@ def brand_palette(colours) -> dict[str, str]:
     if pl > 0.82:                                                           # رنگِ اصلیِ بسیار روشن روی سفید دیده نمی‌شود
         primary = _from_hsl(ph, max(ps, 0.5), 0.5)
     ink = _from_hsl(h, 0.45, 0.12)                                          # تیره و کم‌اشباع ⇒ «رنگِ امضا» حساب نمی‌شود
-    return {"primary": primary, "secondary": secondary or limb, "limb": limb, "ink": ink, "white": "#ffffff", "amber": "#e8a22b", "kraft": "#b0763c"}
+    return {"primary": primary, "secondary": secondary or limb, "limb": limb, "ink": ink, "white": "#ffffff", "amber": "#e8a22b", "kraft": "#b0763c", "straw": "#e3bf6b"}
 
 
 def spec_from_brand(role: str, colours, name: str = "", *, logo: bool = False) -> dict:

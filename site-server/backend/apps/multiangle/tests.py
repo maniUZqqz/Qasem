@@ -213,7 +213,7 @@ class OptionsTests(TestCase):
         """آزمون: ریاضیِ مشترک فایلِ خودِ گره است."""
         self.assertTrue(str(ma.core_path()).endswith("processing/multiangle_core.py"))
         self.assertTrue(ma.core_path().is_file())
-        self.assertEqual(ma.core().VERSION, "1.1")
+        self.assertEqual(ma.core().VERSION, "1.2")
 
 
 @override_settings(MEDIA_ROOT=str(MEDIA), NM_DATA_DIR=DATA, IS_TEST=True)

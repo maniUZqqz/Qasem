@@ -4,7 +4,7 @@ import { cameraCss, enterCss, enterProgress } from "./anim";
 import { fontStack, useCtx, useQF } from "./ctx";
 import type { Pal } from "./types";
 import { LABEL_CONTRAST, haloCss, readableOn } from "./brand";
-import { R, bestText, clamp, col, contrast, fixDigits, hasArabic, lum, mix, onColor, rgba, shade } from "./util";
+import { canUpper, R, bestText, clamp, col, contrast, fixDigits, hasArabic, lum, mix, onColor, rgba, shade } from "./util";
 
 export { LABEL_CONTRAST, haloCss, readableOn };
 
@@ -195,7 +195,7 @@ export const T: React.FC<TProps> = (p) => {
   const align = p.align ?? ctx.align;
   const lines = raw.split(/\n+/);
   let wi = 0;
-  const upper = (p.upper ?? (f.case === "upper" && role !== "body")) && !fa;
+  const upper = (p.upper ?? (f.case === "upper" && role !== "body")) && !fa && canUpper(raw);
   // only text that sits straight on the page: not inside a card (tone) and not on a chip (a chip's text gets an explicit hex colour computed from the chip)
   const onPage = !tone && (!p.color || !/^#|^rgb/.test(p.color));
   const halo = onPage && (role !== "display" || !!p.color) ? haloCss(col(pal, "bg"), size) : undefined;
@@ -319,7 +319,9 @@ export const Card: React.FC<CardProps> = (p) => {
     border: bw ? `${bw}px ${sh.dash ? "dashed" : "solid"} ${bc}` : undefined,
     boxShadow: shadow,
     padding: (p.pad ?? 28) * u,
-    paddingTop: sh.extra === "titlebar" ? ((p.pad ?? 28) + 44) * u : undefined,        // the title bar (44 px) is drawn over the card's top edge: the content starts below it
+    // the title bar (44 px) is drawn over the card's top edge: the content starts below it. Never write `paddingTop: undefined` here: React clears the
+    // property, and every card of every other style lost its top padding (the first row stuck to the edge)
+    ...(sh.extra === "titlebar" ? { paddingTop: ((p.pad ?? 28) + 44) * u } : {}),
     backdropFilter: fillName === "glass" ? `blur(${22 * u}px) saturate(1.4)` : undefined,
     WebkitBackdropFilter: fillName === "glass" ? `blur(${22 * u}px) saturate(1.4)` : undefined,
     clipPath: sh.clip === "notch" ? `polygon(${10 * u}px 0, calc(100% - ${10 * u}px) 0, calc(100% - ${10 * u}px) ${10 * u}px, 100% ${10 * u}px, 100% calc(100% - ${10 * u}px), calc(100% - ${10 * u}px) calc(100% - ${10 * u}px), calc(100% - ${10 * u}px) 100%, ${10 * u}px 100%, ${10 * u}px calc(100% - ${10 * u}px), 0 calc(100% - ${10 * u}px), 0 ${10 * u}px, ${10 * u}px ${10 * u}px)` : sh.clip === "torn" ? "polygon(0 2%, 8% 0, 22% 3%, 40% 0, 58% 2%, 76% 0, 100% 3%, 99% 40%, 100% 70%, 98% 100%, 80% 98%, 60% 100%, 38% 97%, 20% 100%, 0 98%, 2% 60%)" : undefined,
@@ -327,6 +329,9 @@ export const Card: React.FC<CardProps> = (p) => {
     ...anim,
     ...p.style,
   };
+  // the coloured band (14 px) is the card's top border, not a layer over it: the content always starts below it, also in a card with its own padding
+  // (it covered the first line of a checklist and the letters' dots in the chips of the product scene, motion 91)
+  if (sh.extra === "band") css.borderTop = `${14 * u}px solid ${col(pal, sh.bandColor ?? "accent")}`;
   if (anim.transform && tilt) css.transform = `rotate(${tilt}deg) ${anim.transform}`;
   const extra = sh.extra as string | undefined;
   return (
@@ -343,7 +348,6 @@ export const Card: React.FC<CardProps> = (p) => {
         </div>
       )}
       {extra === "tape" && <div style={{ position: "absolute", left: "50%", top: -18 * u, width: 150 * u, height: 40 * u, marginLeft: -75 * u, background: rgba(col(pal, "accent3"), 0.7), transform: `rotate(${(R(`tp${p.i ?? 0}`) - 0.5) * 8}deg)`, boxShadow: `0 ${2 * u}px ${4 * u}px rgba(0,0,0,0.2)` }} />}
-      {extra === "band" && <div style={{ position: "absolute", left: 0, right: 0, top: 0, height: 14 * u, background: col(pal, sh.bandColor ?? "accent"), borderRadius: `${(sh.radius ?? 0) * u}px ${(sh.radius ?? 0) * u}px 0 0` }} />}
       {extra === "corner" && [[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y], k) => <div key={k} style={{ position: "absolute", [x ? "right" : "left"]: 10 * u, [y ? "bottom" : "top"]: 10 * u, width: 22 * u, height: 22 * u, [`border${y ? "Bottom" : "Top"}`]: `${3 * u}px solid ${bc}`, [`border${x ? "Right" : "Left"}`]: `${3 * u}px solid ${bc}` }} />)}
       <TONE.Provider value={toneFinal}>{p.children}</TONE.Provider>
     </div>

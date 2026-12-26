@@ -142,6 +142,18 @@ class ProductNameTests(SimpleTestCase):
             self.assertFalse(fill.is_slogan(fact), fact)
 
 
+class PastOccasionTests(SimpleTestCase):
+    """گروهِ آزمون‌های «مناسبتِ گذشته» — 1 آزمون."""
+
+    def test_an_upcoming_occasion_leaves_when_it_is_over(self):
+        """آزمون: «مناسبتِ پیش‌رو: شب یلدا» ده روز پیش از یلدا هست، پنج روز بعدش نیست؛ ایدهٔ عادیِ یلدا دست نمی‌خورد."""
+        occ = {"month": 9, "day": 30, "name": "شب یلدا"}
+        soon = {"title": "مناسبتِ پیش‌رو: شب یلدا", "occasion": occ}
+        self.assertFalse(bank.past_occasion(soon, dt.date(2026, 12, 11)))
+        self.assertTrue(bank.past_occasion(soon, dt.date(2026, 12, 26)))
+        self.assertFalse(bank.past_occasion({"title": "شبِ یلدا با هدیه", "occasion": occ}, dt.date(2026, 12, 26)))
+
+
 class FillTests(TestCase):
     """مجموعه آزمون‌های «FillTests» (3 تست)"""
     def test_placeholders_come_from_the_profile_and_the_chosen_product(self):

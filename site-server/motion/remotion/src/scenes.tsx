@@ -157,6 +157,9 @@ const Placeholder: React.FC<{ label: string; w: number; h: number; round?: numbe
   );
 };
 
+/** the note of the last scene: a phone number and an address joined with « | » each get their own line */
+const noteLines = (note: unknown): string => String(note).replace(/\s*\|\s*/g, "\n");
+
 const Product: SC = ({ sc }) => {
   const ctx = useCtx();
   const { W, H, u, wide, rtl, pal, style } = ctx;
@@ -291,8 +294,8 @@ const Cta: SC = ({ sc }) => {
           </div>
         </Pop>
       ) : null}
-      {sc.note && roomy ? <FT role="label" box={[a.w, 260]} max={56} min={36} maxLines={3} delay={26} fx="plain">{String(sc.note)}</FT>
-        : sc.note ? <T role="label" size={44} delay={26} fx="plain">{String(sc.note)}</T> : null}
+      {sc.note && roomy ? <FT role="label" box={[a.w, 260]} max={56} min={36} maxLines={3} delay={26} fx="plain">{noteLines(sc.note)}</FT>
+        : sc.note ? <T role="label" size={44} delay={26} fx="plain">{noteLines(sc.note)}</T> : null}
     </Stage>
   );
 };

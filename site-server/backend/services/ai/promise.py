@@ -9,7 +9,7 @@ import re
 
 _COUNT_WORDS = {"دو": 2, "سه": 3, "چهار": 4, "پنج": 5, "شش": 6, "هفت": 7, "هشت": 8, "ده": 10,
                 "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7}
-_PROMISE = re.compile(
+PROMISE = re.compile(
     r"(?<![\w])(\d{1,2}|" + "|".join(_COUNT_WORDS) + r")\s+(?:تا\s+)?"
     r"(?:عادت|نکته|راه|روش|گام|قدم|مرحله|تمرین|حرکت|اشتباه|ترفند|دلیل|اصل|قانون|نشانه|پیشنهاد|ایده|خبر|مزیت|"
     r"tips?|habits?|steps?|ways?|mistakes?|reasons?|exercises?|ideas?|facts?|benefits?)", re.IGNORECASE)
@@ -18,7 +18,7 @@ _PROMISE = re.compile(
 def promised_points(text: str) -> int:
     """تعدادِ موردهایی که متن قولش را داده («سه عادتِ کوچک …» ⇒ 3). ورودی: هدف یا ایده؛ خروجی: عدد (۰ = قولی نیست)."""
     plain = str(text or "").translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789"))
-    found = _PROMISE.search(plain)
+    found = PROMISE.search(plain)
     if not found:
         return 0
     raw = found.group(1).lower()

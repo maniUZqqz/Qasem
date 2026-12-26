@@ -15,7 +15,8 @@ from .product_analysis import product_context
 IMAGE_PROMPT_ID = "image_studio"
 #: 6: people are fully clothed (services.ai.modest): the picture must be publishable by a business in Iran.
 #: 7: `scene_en` = the empty set; the shop's real product is placed on it (apps.content.product_scene). No shop or product name inside prompt_en, objects are plain (`plain_objects`): FLUX printed «CEIGHIOR» on a bottle.
-IMAGE_PROMPT_VERSION = "7"
+#: 8: scene_en must name a surface the product can stand on; a product without a photo is not «kept unchanged»; the poster's Persian text is a separate call (apps.content.poster_copy).
+IMAGE_PROMPT_VERSION = "8"
 
 IMAGE_SYSTEM = (
     "You are a senior creative director for e-commerce advertising photography. "
@@ -44,6 +45,10 @@ KINDS = {
     ),
 }
 
+#: محصولی که عکس ندارد (خدمات، محتوا): چیزی برای «همان محصول» نیست، پس خودِ موضوع تصویر می‌شود
+NO_PHOTO = ("There is NO product photo: picture the subject itself (the person, place or activity the product is about). Do not mention "
+            "'the product' or 'the exact same product' in prompt_en.")
+
 REQUIRED_KEYS = ["concept_fa", "prompt_en", "negative_en"]
 
 
@@ -69,8 +74,8 @@ def _identity_look(product) -> str:
         return ""
 
 
-def build_image_prompt(product, intelligence, kind, style, instructions, look=None) -> str:
-    """متنِ پرامپت: محصول، هوشِ محصول، نوعِ تصویر، سبک، دستورِ کاربر و (اختیاری) «ظاهر» انتخابی."""
+def build_image_prompt(product, intelligence, kind, style, instructions, look=None, has_photo=True) -> str:
+    """متنِ پرامپت: محصول، هوشِ محصول، نوعِ تصویر، سبک، دستورِ کاربر و (اختیاری) «ظاهر» انتخابی. `has_photo`: عکسِ واقعیِ محصول هست؟"""
     intelligence_part = ""
     if intelligence is not None:
         intelligence_part = "\n\nAI product intelligence:\n" + json.dumps(
@@ -87,7 +92,7 @@ def build_image_prompt(product, intelligence, kind, style, instructions, look=No
         "Design one image for the following product.\n\n"
         f"{product_context(product)}"
         f"{intelligence_part}\n\n"
-        f"Image type: {KINDS[kind]}\n"
+        f"Image type: {KINDS[kind] if has_photo else 'An advertising picture for a service or subject. ' + NO_PHOTO}\n"
         f"Requested style: {style or 'فروشگاه تصمیم نگرفته — خودت بهترین را انتخاب کن'}\n"
         f"{look_part(look)}"
         f"{_identity_look(product)}"
@@ -98,7 +103,8 @@ def build_image_prompt(product, intelligence, kind, style, instructions, look=No
         "Rules:\n"
         "- prompt_en: one rich, detailed English diffusion prompt (subject, scene, "
         "lighting, composition, style, quality tags). No camera brand names needed.\n"
-        "- scene_en: the EMPTY set of the same idea in at most 35 English words: which surface is in the foreground, what is softly "
+        "- scene_en: the EMPTY set of the same idea in at most 35 English words: which flat solid surface is in the foreground (a wooden table, "
+        "a stone slab, a concrete ledge — outdoors too; a field, grass or water is not a surface), what is softly "
         "blurred behind it, the light and the mood. Never mention the product, a similar object, a person or hands: the real "
         "product photo is placed on that surface by code.\n"
         "- THE IMAGE MUST CONTAIN NO TEXT AT ALL: diffusion models cannot render Persian "
@@ -120,8 +126,8 @@ def build_image_prompt(product, intelligence, kind, style, instructions, look=No
         "photography, no motion blur, no noise, no compression artifacts'.\n"
         "- negative_en must also include: 'blurry, soft focus, low resolution, "
         "pixelated, jpeg artifacts, noise, oversharpened halo, washed out'.\n"
-        "- The product identity must be preserved — say so explicitly inside prompt_en "
-        "(e.g. 'the exact same product, unchanged').\n"
+        + ("- The product identity must be preserved — say so explicitly inside prompt_en "
+           "(e.g. 'the exact same product, unchanged').\n" if has_photo else "") +
         "- If the Price line says NOT PUBLISHED (sold by inquiry), headline_fa and subline_fa "
         "must not contain an amount, «0» or «free» (the code draws no price badge either).\n"
         "- Output JSON only, no extra text."

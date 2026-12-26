@@ -86,9 +86,8 @@ class ConceptPreviewShowsTheProp(Base):
             self.assertEqual(o["prop_fa"], "دمبل")
             self.assertTrue(o["preview"].startswith("data:image/png;base64,"))
         r2 = self.api.post(f"{self.base}/concepts/", {"description": "فروشندهٔ خندان با کلاه"}, format="json")
-        plain = [o for o in r2.json()["options"] if o["prop"] == "none"]
-        self.assertTrue(plain)
-        self.assertEqual(plain[0]["prop_fa"], "")
+        for o in r2.json()["options"]:                       # نامِ وسیله فقط وقتی هست که وسیله‌ای در دست باشد
+            self.assertEqual(bool(o["prop_fa"]), o["prop"] != "none", o)
 
 
 class StableCover(Base):
@@ -155,3 +154,70 @@ class StableCover(Base):
         r = self.api.post(f"{self.base}/concepts/{cid}/choose/", {"index": 0}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
         self.assertEqual(r.json()["character"]["cover_kind"], "bust")
+
+
+class RoleAndWordsFitTheBusiness(Base):
+    """گروهِ آزمون‌های «شخصیت به کارِ فروشگاه می‌خورد» — 4 آزمون."""
+
+    def test_a_farmer_is_not_a_gym_coach(self):
+        """آزمون: توصیفِ کشاورز ⇒ کلاهِ حصیری، بی‌دمبل در هر چهار ایده."""
+        options = concepts.rule_options(self.store, "کشاورزِ باتجربه و خوش‌رو", [], logo=False)
+        self.assertEqual({o["role"] for o in options}, {"farmer"})
+        self.assertEqual({o["doc"]["hat"] for o in options}, {"straw"})
+        self.assertNotIn("dumbbell", {o["doc"]["prop"] for o in options})
+
+    def test_words_are_whole_words(self):
+        """آزمون: «گل» در «گلخانه»، «فر» در «فروشنده» و «کت» در «شرکت» دیده نمی‌شود؛ جمع و نسبت دیده می‌شود."""
+        from apps.common.fatext import has_word
+
+        from . import persona
+
+        self.assertFalse(has_word("کشاورزان و گلخانه‌دارها", "گل"))
+        self.assertTrue(has_word("گل‌های رز", "گل"))
+        self.assertNotIn("hair", concepts.parse_traits("فروشندهٔ خوش‌برخورد"))
+        self.assertNotIn("outfit", concepts.parse_traits("کارمندِ شرکت"))
+        self.assertEqual(persona.pick_archetype("آبپاش و اتصالاتِ آبیاری", "برای کشاورز، باغدار و گلخانه")[0], "everyman")
+        self.assertEqual(persona.pick_archetype("گل و هدیه")[0], "lover")
+
+    def test_the_title_says_what_is_drawn(self):
+        """آزمون: عنوانِ ایدهٔ هوش مصنوعی از ظاهرِ خودش می‌آید و دلیلِ دوکلمه‌ای جایگزین می‌شود."""
+        ask = lambda store, prompt: {"concepts": [{"title": "پروانه", "why": "شادی", "traits": {"hat": "cap", "prop": "tablet"}}]}  # noqa: E731
+        got = concepts.generate(self.store, "مربیِ جوان", ask=ask)["options"][0]
+        self.assertEqual(got["title"], "مربی با کلاهِ لبه‌دار و تبلت")
+        self.assertEqual(got["why"], concepts.WHY_AI)
+
+    def test_the_straw_hat_is_drawn_in_both_engines(self):
+        """آزمون: کلاهِ حصیری در شخصیتِ برند و ماسکوت تصویر را عوض می‌کند."""
+        from apps.mascot.engine import brand as B, parts
+
+        doc = D.normalize({**D.DEFAULTS, "hat": "straw", "hat_colour": "#e3bf6b"})
+        bare = D.normalize({**D.DEFAULTS, "hat": "none"})
+        self.assertNotEqual(R.sticker(doc)[0].tobytes(), R.sticker(bare)[0].tobytes())
+        spec = B.spec_from_brand("farmer", ["#55b947"])
+        self.assertEqual(spec["hat"], "straw")
+        self.assertTrue(hasattr(parts, "_eyes"))
+
+
+class TemplateTextsSaySomething(Base):
+    """قالبِ پست و استوری بی‌جملهٔ نمونه هم متنِ قابلِ انتشار دارد: نامِ فروشگاه، خطابِ برند و معرفیِ خودش."""
+
+    def test_a_shop_without_sample_lines_gets_its_own_words(self):
+        """آزمون: «این را ببین» و «نگاه کن» چاپ نمی‌شود؛ خطابِ «شما» رعایت می‌شود."""
+        from apps.brandchar import templates as T
+
+        self.store.name = "اباوان"
+        persona = {"summary": "فروشگاهِ آبپاش و اتصالاتِ آبیاری برای مزرعه. هر کالا با جدولِ سایز.", "address": "shoma", "sample_lines": [], "greeting": ""}
+        text = {tid: T.defaults(tid, persona, self.store)["bubble"] for tid in T.BY_ID}
+        self.assertEqual(text["tip"], "فروشگاهِ آبپاش و اتصالاتِ آبیاری برای مزرعه")
+        self.assertIn("اباوان", text["greet"])
+        self.assertIn("دارید", text["question"])
+        self.assertIn("داری؟", T.defaults("question", {**persona, "address": "to"}, self.store)["bubble"])
+        self.assertFalse({"این را ببین", "نگاه کن", "پاسخ را این‌جا می‌گویم", "یادت نره"} & set(text.values()))
+
+    def test_the_brands_own_lines_still_win(self):
+        """آزمون: جملهٔ ثبت‌شدهٔ برند بر متنِ پیش‌فرض مقدم است."""
+        from apps.brandchar import templates as T
+
+        persona = {"greeting": "سلام! بگو برنامهٔ چه کسی را بنویسیم؟", "sample_lines": [{"situation": "explain", "text": "پیش‌نویس در یک دقیقه"}], "address": "to"}
+        self.assertEqual(T.defaults("greet", persona, self.store)["bubble"], persona["greeting"])
+        self.assertEqual(T.defaults("tip", persona, self.store)["bubble"], "پیش‌نویس در یک دقیقه")

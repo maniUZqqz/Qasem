@@ -460,6 +460,27 @@ class NodeSelfTest(SimpleTestCase):
         self.assertTrue(self.module().site_engine_has_new_kinds(bundle), "rebuild the shell: manage.py motion_build --only catalog,shell")
 
 
+class CardAndTypeTests(SimpleTestCase):
+    """ایرادهای دیده‌شده روی ویدوی واقعیِ دو فروشگاه (۱۴۰۵/۱۰/۰۵): فاصلهٔ بالای کارت، نوارِ روی خطِ اول، اندازهٔ واژهٔ پهن، نشانیِ سایت با حروفِ بزرگ."""
+
+    def test_no_style_clears_the_padding_of_a_card(self):
+        """``paddingTop: … : undefined`` در React فاصله را پاک می‌کند؛ نباید برگردد."""
+        text = (SRC / "text.tsx").read_text(encoding="utf-8")
+        for line in text.splitlines():
+            self.assertNotRegex(line.split("//")[0], r"padding(Top|Bottom|Left|Right): [^,]*: undefined")
+        self.assertIn('if (sh.extra === "band") css.borderTop', text)
+
+    def test_widths_are_measured_again_when_a_font_arrives(self):
+        """شمارِ خانواده‌های بارشده جزوِ کلیدِ اندازه است."""
+        self.assertIn("__NM_FONTS_GEN", (SRC / "fit.tsx").read_text(encoding="utf-8"))
+        self.assertIn("__NM_FONTS_GEN", (SRC / "ctx.tsx").read_text(encoding="utf-8"))
+
+    def test_addresses_and_names_keep_their_letters(self):
+        """«panel.chagher.ir» و «ABAone» با سبکِ حروفِ بزرگ هم همان‌طور می‌مانند."""
+        for name in ("text.tsx", "fit.tsx"):
+            self.assertIn("&& canUpper(raw)", (SRC / name).read_text(encoding="utf-8"))
+
+
 class ShapesAvoidText(SimpleTestCase):
     """گروهِ آزمون‌های «اجتنابِ شکل‌ها (متن)» — 1 آزمون."""
     def test_the_engine_knows_the_avoid_option_and_every_new_row_with_shapes_uses_it(self):
@@ -468,6 +489,9 @@ class ShapesAvoidText(SimpleTestCase):
         self.assertIn("avoidText(R(`mx${i}`)", decor)
         # 4.49: دوری از متن پیش‌فرض است؛ فقط avoid: false خاموشش می‌کند (نقطهٔ تزئینی روی عنوانِ یک فروشگاهِ واقعی افتاده بود)
         self.assertIn("d.avoid !== false", decor)
+        # 4.51: یک تابع برای هر دو فایل؛ ناحیهٔ متن تقریباً مستطیل است (بیضیِ پیشین گوشه‌ها و وسطِ دقیق را رها می‌کرد، موشنِ ۹۱)
+        self.assertIn("export function avoidText(", (SRC / "util.ts").read_text(encoding="utf-8"))
+        self.assertNotIn("function avoid", decor + (SRC / "looks.tsx").read_text(encoding="utf-8"))
         for s in ported():
             for d in s["decor"]:
                 if d["kind"] == "shapes":

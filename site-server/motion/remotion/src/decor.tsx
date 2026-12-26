@@ -4,7 +4,7 @@ import { Fill, noiseTile } from "./bg";
 import { useCtx, useQF } from "./ctx";
 import type { Any } from "./types";
 import { LOOK_DECOR } from "./looks";
-import { R, col, mix, rgba, shade } from "./util";
+import { R, avoidText, col, mix, rgba, shade } from "./util";
 
 type DProps = { d: Any };
 
@@ -389,17 +389,6 @@ const Stickman: React.FC<DProps> = ({ d }) => {
     </Fill>
   );
 };
-
-/** moves a floating decoration out of the middle of the frame (where the text sits) to the edge of an ellipse around it */
-function avoidText(x: number, y: number, W: number, H: number, on: boolean): [number, number] {
-  if (!on) return [x, y];
-  const dx = (x - W / 2) / (W / 2), dy = (y - H / 2) / (H / 2);
-  const r = Math.hypot(dx / 0.88, dy / 0.5);
-  if (r >= 1) return [x, y];
-  const k = 1.12 / Math.max(r, 0.25);
-  const nx = W / 2 + dx * k * (W / 2), ny = H / 2 + dy * k * (H / 2);
-  return [Math.max(0, Math.min(W, nx)), Math.max(0, Math.min(H, ny))];
-}
 
 const Orbs: React.FC<DProps> = ({ d }) => {
   const { W, H, t, u, P } = useD();

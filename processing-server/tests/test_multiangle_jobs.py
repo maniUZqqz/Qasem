@@ -309,6 +309,11 @@ class Logic(unittest.TestCase):
         self.assertIn("--inpaint", s)
         bad = mj.build_command("multiangle.move", {"focus": "1;2"}, "py", {"input": "x"}, "/o", "/m", "ff", "auto")
         self.assertNotIn("--focus", bad)
+        layers = {"cutout": "/tmp/c.png", "plate": "/tmp/p.jpg", "shade": "/tmp/s.jpg"}
+        card = " ".join(mj.build_command("multiangle.move", {}, "py", {"input": "x", **layers}, "/o", "/m", "ff", "auto"))
+        self.assertIn("--cutout /tmp/c.png --plate /tmp/p.jpg --shade /tmp/s.jpg", card)
+        half = mj.build_command("multiangle.move", {}, "py", {"input": "x", "cutout": "/tmp/c.png"}, "/o", "/m", "ff", "auto")
+        self.assertNotIn("--cutout", half)                      # یک لایهٔ گم‌شده ⇒ همان راهِ نقشهٔ عمق
         st = mj.build_command("multiangle.selftest", {}, "py", {}, "/o", "/m", "ff", "auto")
         self.assertEqual(st[4], "selftest")
 

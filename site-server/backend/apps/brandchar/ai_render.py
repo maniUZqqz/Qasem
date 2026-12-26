@@ -77,7 +77,7 @@ BOTTOMS_EN = {"pants": "trousers", "shorts": "shorts", "joggers": "jogger pants"
 SHOES_EN = {"sneakers": "sneakers", "boots": "boots", "bare": "bare feet"}
 HAIR_EN = {"tuft": "a small tuft of {c} hair", "spikes": "spiky {c} hair", "bob": "{c} bob-cut hair", "ponytail": "{c} hair in a ponytail", "buzz": "buzz-cut {c} hair",
            "short": "short {c} hair", "bun": "{c} hair in a bun", "curly": "curly {c} hair", "long": "long {c} hair"}
-HAT_EN = {"cap": "baseball cap", "beanie": "knit beanie", "headband": "headband", "tophat": "top hat", "hood": "hood", "chef": "chef hat"}
+HAT_EN = {"cap": "baseball cap", "beanie": "knit beanie", "headband": "headband", "tophat": "top hat", "hood": "hood", "chef": "chef hat", "straw": "straw hat"}
 EXTRA_EN = {"glasses": "round glasses", "backpack": "backpack", "mask": "face mask", "apron": "apron"}
 PROP_EN = {"torch": "torch", "phone": "smartphone", "key": "key", "bat": "bat", "sign": "sign board", "map": "map", "dumbbell": "dumbbell", "barbell": "barbell", "clipboard": "clipboard",
            "bag": "shopping bag", "pan": "frying pan", "box": "parcel box", "tablet": "tablet", "megaphone": "megaphone"}

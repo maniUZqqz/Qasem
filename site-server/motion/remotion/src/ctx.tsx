@@ -96,7 +96,9 @@ export function loadFontKey(key: string): Promise<void> {
           console.warn("nm-motion: font failed", key, f.url, String(err));
         }
       }),
-    ).then(() => undefined);
+    ).then(() => {
+      (globalThis as any).__NM_FONTS_GEN = ((globalThis as any).__NM_FONTS_GEN ?? 0) + 1;      // widths measured before this moment are stale (see textWidth in fit.tsx)
+    });
   }
   return LOADED[key];
 }
@@ -131,7 +133,6 @@ export function useFonts(keys: string[]): boolean {
   }, []);
   useEffect(() => {
     if (ready && !released.current) {
-      (globalThis as any).__NM_FONTS_READY = true;
       released.current = true;
       continueRender(handle);
     }

@@ -150,7 +150,8 @@ import uuid
 import zipfile
 from datetime import datetime, timezone
 
-VERSION = "2.54"  # 2.54: ساختِ شخصیتِ برند خودش ComfyUI را روشن می‌کند؛ ComfyUI بعد از ده دقیقه بی‌کاری رم و حافظهٔ کارت را پس می‌دهد
+VERSION = "2.55"  # 2.55: حرکتِ دوربین دورِ محصولِ بریده با سه لایهٔ جدا (زمینه، سایه، محصول) و قابِ عمودیِ کاملِ ۱۰۸۰×۱۹۲۰
+# 2.54: ساختِ شخصیتِ برند خودش ComfyUI را روشن می‌کند؛ ComfyUI بعد از ده دقیقه بی‌کاری رم و حافظهٔ کارت را پس می‌دهد
 START_TIME = time.time()                                          # this process started now (the panel checks the agent really restarted)
 HERE = os.path.dirname(os.path.abspath(__file__))                 # the code (replaced by every update)
 if HERE not in sys.path:

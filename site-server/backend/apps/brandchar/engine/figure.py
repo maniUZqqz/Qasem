@@ -367,6 +367,12 @@ def _hat(B: _B, d: dict, st: St, rx: float, ry: float, front: list, back: list) 
         front.append(B.sh(V.rrect(-rx * 0.62, -ry * 1.7, rx * 1.24, ry * 1.2, 7), c))
         front.append(B.sh(V.rrect(-rx * 1.1, -ry * 0.62, rx * 2.2, ry * 0.2, 6), c))
         front.append(V.P(V.rrect(-rx * 0.62, -ry * 0.82, rx * 1.24, ry * 0.15, 0), fill=d["top2"]))
+    elif hat == "straw":                                    # کلاهِ حصیریِ کشاورز: لبهٔ پهن، گنبدِ کوتاه و نوارِ رنگِ لباس
+        front.append(B.sh(V.ellipse(0, -ry * 0.52, rx * 1.72, ry * 0.26), c))
+        front.append(B.sh(V.curve([(-rx * 0.84, -ry * 0.56), (-rx * 0.74, -ry * 1.16), (0, -ry * 1.36), (rx * 0.74, -ry * 1.16), (rx * 0.84, -ry * 0.56)], closed=True), c))
+        front.append(V.P(V.curve([(-rx * 0.83, -ry * 0.7), (0, -ry * 0.6), (rx * 0.83, -ry * 0.7)]), stroke=d["top"], sw=ry * 0.15, cap="butt"))
+        for k in (0.86, 1.02, 1.18):
+            front.append(V.P(V.curve([(-rx * (1.42 - k * 0.6), -ry * k), (0, -ry * (k + 0.07)), (rx * (1.42 - k * 0.6), -ry * k)]), stroke=shade(c, 0.84), sw=2.5))
     elif hat == "hood":
         front.append(V.P(V.ellipse(0, -ry * 0.02, rx * 1.1, ry * 1.1), stroke=B.ink if B.st.ow > 0 else None, sw=ry * 0.42 + B.st.ow * 1.6) if B.st.ow > 0 else None)
         front.append(V.P(V.ellipse(0, -ry * 0.02, rx * 1.1, ry * 1.1), stroke=c, sw=ry * 0.42))

@@ -19,11 +19,11 @@ import re
 
 from services.research import news as real_news
 from services.ai.away import away
-from services.ai.promise import promised_points
+from services.ai.promise import PROMISE, promised_points
 from apps.brandchar.inject import with_persona
 
 from . import assets, catalog, components, motionlib, patch as patch_mod, promptkit, safety, specs
-from .product_shot import with_product_photo
+from .product_shot import facts_line, product_in_idea, with_product_photo
 
 logger = logging.getLogger(__name__)
 
@@ -186,6 +186,8 @@ def polish(spec: dict) -> dict:
             nums = re.findall(r"[\d۰-۹][\d۰-۹.,٬]*", text)
             if nums:
                 sc["emphasis"] = nums[:2]
+        if sc["type"] == "price_card" and not re.search(r"[\d۰-۹]", str(sc.get("price") or "")):
+            sc.pop("unit", None)                     # «استعلام ریال» روی کارتِ قیمت
         scenes.append(sc)
     out["scenes"] = scenes
     return specs.normalize_spec(out)
@@ -231,6 +233,74 @@ def missing_points(scenes: list, idea: str) -> str:
             f"all {promised} as concrete actions the viewer can do today.")
 
 
+# ── «اول خودِ نکته‌ها» ─────────────────────────────────────────────────────────
+# شمردنِ موردها کافی نبود: موشنِ ۹۲ چغر «سه عادتِ کوچک» را وعده می‌داد و سه کارتِ تعریف از برند داشت. حالا مدل پیش از صحنه‌ها ``points`` را می‌نویسد
+# (کلیدِ اولِ شِما) و اگر همان‌ها در هیچ صحنه‌ای ننشسته باشد، این‌جا صحنهٔ فهرست از خودشان ساخته می‌شود.
+
+_BENEFIT = re.compile(r"مزیت|دلیل|ویژگی|benefits?|reasons?|features?", re.I)
+_HEAD_STOP = re.compile(r"\s+(?:که|برای|از|در|با|تا|و|تو|توی|به)\s|[،؛:.!؟?\n(«]")
+_POINT_MIN_WORDS = 3
+LIST_SCENE = "checklist"
+
+
+def points_rule(idea: str) -> str:
+    """جمله‌ای که از مدل خودِ نکته‌ها را (پیش از صحنه‌ها) می‌خواهد؛ ایدهٔ بی‌وعده ⇒ ''."""
+    n = min(promised_points(idea), 5)
+    if not n:
+        return ""
+    what = ("a true benefit of the product for its buyer, taken only from the product facts above (what it does and what the buyer gains)" if _BENEFIT.search(idea) else
+            "something the viewer can do today: what, how much, how often (example of the form: «شبِ قبل لباسِ تمرین را کنارِ در بگذارید»)")
+    return (f'\nFirst write "points": the {n} items themselves in Persian, each ONE complete sentence of 4 to 10 words, {what}. '
+            f"They are about the topic of the idea, never praise of the brand. Then write the scenes; one list scene shows exactly these {n} points.")
+
+
+def with_points_key(schema: dict, idea: str) -> dict:
+    """شِمای طرح با کلیدِ ``points`` در آغاز (مدل به ترتیبِ کلیدها می‌نویسد). بی‌وعده ⇒ همان شِما."""
+    n = min(promised_points(idea), 5)
+    if not n:
+        return schema
+    return {**schema, "properties": {"points": {"type": "array", "minItems": n, "maxItems": n, "items": {"type": "string"}}, **schema["properties"]},
+            "required": ["points", *schema.get("required", [])]}
+
+
+def _tokens(text: str) -> set:
+    """واژه‌های معنادارِ متن برای سنجیدنِ هم‌پوشانی."""
+    return {w for w in re.findall(r"\w{3,}", real_news.plain(str(text)))}
+
+
+def points_head(idea: str) -> str:
+    """تیترِ فهرست از خودِ ایده: «… سه عادتِ کوچک که تمرین را …» ⇒ «سه عادتِ کوچک». پیدا نشد ⇒ ''."""
+    m = PROMISE.search(idea)
+    if not m:
+        return ""
+    return _HEAD_STOP.split(idea[m.start():] + " ", maxsplit=1)[0].strip()[:60]
+
+
+def place_points(scenes: list, points, idea: str) -> list:
+    """نکته‌هایی را که مدل نوشته در طرح می‌نشاند. ورودی: صحنه‌ها، points ِ خام، ایده؛ خروجی: صحنه‌ها.
+
+    اگر صحنه‌ای همان نکته‌ها را دارد چیزی عوض نمی‌شود؛ وگرنه پرجمعیت‌ترین فهرستِ میانی (که معمولاً تعریف از برند است) جایش را به فهرستِ نکته‌ها می‌دهد،
+    و اگر فهرستی نبود یک صحنهٔ تازه پیش از دعوتِ آخر می‌آید."""
+    promised = min(promised_points(idea), 5)
+    rows = [re.sub(r"^[\s*•\-–\d۰-۹.)]+", "", re.sub(r"\s+", " ", str(p))).strip(" .") for p in (points or []) if isinstance(p, str)]
+    rows = [p[:100] for p in dict.fromkeys(rows) if len(p.split()) >= _POINT_MIN_WORDS and re.search("[\u0600-\u06ff]|[A-Za-z]{3}", p)][:promised or 5]
+    if not promised or len(rows) < min(promised, 2):
+        return scenes
+    middle = range(1, len(scenes))
+    texts = {i: _tokens(_on_screen([scenes[i]])) for i in middle if isinstance(scenes[i], dict)}
+    shown = [i for i, have in texts.items() if sum(len(_tokens(p) & have) >= 0.6 * max(1, len(_tokens(p))) for p in rows) >= max(2, len(rows) - 1)]
+    if shown:
+        return scenes
+    words = sum(len(p.split()) for p in rows)
+    scene = {"type": LIST_SCENE, "duration": round(min(12.0, max(6.0, 1.5 + 0.34 * words)), 1), "title": points_head(idea), "items": rows}
+    lists = [i for i in texts if any(isinstance(scenes[i].get(f), list) and scenes[i][f] for f in _POINT_FIELDS)]
+    if lists:
+        i = max(lists, key=lambda k: max(len(scenes[k].get(f) or []) for f in _POINT_FIELDS if isinstance(scenes[k].get(f), list)))
+        return [*scenes[:i], scene, *scenes[i + 1:]]
+    at = len(scenes) - 1 if isinstance(scenes[-1], dict) and scenes[-1].get("type") in ("cta", "social_cta", "logo") else len(scenes)
+    return [*scenes[:max(1, at)], scene, *scenes[max(1, at):]]
+
+
 def keep_contacts(scenes: list, idea: str) -> list:
     """شمارهٔ تماس و نشانیِ سایتی که کاربر در ایده نوشته اگر هیچ‌جای طرح نیامده، در یادداشتِ صحنهٔ دعوت می‌نشیند. خروجی: فهرستِ صحنه‌ها."""
     shown = re.sub(r"[\s\-]", "", _on_screen(scenes)).translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")).lower()
@@ -245,6 +315,20 @@ def keep_contacts(scenes: list, idea: str) -> list:
             break
     else:
         scenes = [*scenes, {"type": "cta", "duration": 4, "title": "با ما در تماس باشید", "button": lost[0], **({"note": lost[1]} if len(lost) > 1 else {})}]
+    return scenes
+
+
+def store_address(scenes: list, store) -> list:
+    """ویدویی که هیچ شماره و نشانی ندارد، نشانیِ سایتِ ثبت‌شدهٔ فروشگاه را در صحنهٔ دعوت می‌گیرد (بیننده باید بداند کجا برود). سایت ثبت نشده ⇒ بی‌تغییر."""
+    links = getattr(store, "social_links", None) or {}
+    site = re.sub(r"^https?://(www\.)?", "", str(links.get("website") or "")).strip("/ ") if isinstance(links, dict) else ""
+    said = _on_screen(scenes)
+    if not site or len(site) > 40 or _PHONE.search(said) or _SITE.search(said):
+        return scenes
+    for sc in reversed(scenes):
+        if isinstance(sc, dict) and sc.get("type") == "cta":
+            sc["note"] = " | ".join(x for x in [str(sc.get("note") or "").strip(), site] if x)
+            break
     return scenes
 
 
@@ -291,24 +375,32 @@ def script_from_idea(store, idea: str, *, style: str, aspect: str = "9:16", lang
         kit = promptkit.build_prompt(idea, style=style, aspect=aspect, lang=lang, seconds=seconds, brand_name=getattr(store, "name", ""),
                                      about=about or (getattr(store, "description", "") or ""), platform=platform)
         system = with_persona(store, kit["system"], "motion")
+        facts = facts_line(product_in_idea(store, idea))
+        if facts:
+            kit["user"] += "\n" + facts
         rows = news_for(store, idea)
         if rows:
             kit["user"] += "\n\n" + real_news.block(rows) + NEWS_RULE
+        kit["user"] += points_rule(idea)
+        kit["schema"] = with_points_key(kit["schema"], idea)
         data = _call_json(prov, kit["user"], system, kit["schema"], temperature=0.4, num_predict=2400)
         scenes = data.get("scenes") if isinstance(data, dict) else None
         if not isinstance(scenes, list) or not scenes:
             raise ValueError("پاسخِ هوش مصنوعی صحنه نداشت.")
+        scenes = place_points(scenes, data.get("points"), idea)
         lacking = missing_points(scenes, idea)
         if lacking:                                  # یک بارِ دیگر با گفتنِ دقیقِ کمبود؛ اگر باز هم کم بود همان طرحِ اول می‌ماند
             try:
                 again = _call_json(prov, kit["user"] + "\n\n" + lacking, system, kit["schema"], temperature=0.5, num_predict=2400)
-                if isinstance(again.get("scenes"), list) and again["scenes"] and not missing_points(again["scenes"], idea):
-                    data, scenes = again, again["scenes"]
+                if isinstance(again.get("scenes"), list) and again["scenes"]:
+                    better = place_points(again["scenes"], again.get("points"), idea)
+                    if not missing_points(better, idea):
+                        data, scenes = again, better
             except Exception as exc:  # noqa: BLE001 — تلاشِ دوم اختیاری است
                 logger.info("motion ai: second try for the promised items failed (%s)", exc)
         if rows:
             scenes = credit_news(scenes, rows)
-        spec, notes = salvage_scenes(with_product_photo(keep_contacts(scenes, idea), store, idea), base)
+        spec, notes = salvage_scenes(with_product_photo(store_address(keep_contacts(scenes, idea), store), store, idea), base)
         return {"spec": polish(spec), "source": "ai", "message": "؛ ".join(notes), "title": str(data.get("title") or "")[:120],
                 "components": kit["ids"], "prompt_chars": kit["chars"]}
     except Exception as exc:  # noqa: BLE001 — هر شکستِ مسیر ⇒ پیش‌نویسِ ساده

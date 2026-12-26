@@ -69,7 +69,7 @@ class OverviewAndCreateTests(MascotApiBase):
         r = self.api.get(f"{self.base}/")
         self.assertEqual(r.status_code, 200, r.content)
         b = r.json()
-        self.assertEqual({x["key"] for x in b["roles"]}, {"coach", "shopkeeper", "cook", "courier", "advisor"})
+        self.assertEqual({x["key"] for x in b["roles"]}, {"coach", "shopkeeper", "cook", "courier", "farmer", "advisor"})
         o = b["options"]
         self.assertGreaterEqual(len([p for p in o["poses"] if p["original"]]), 24)
         self.assertEqual(len(o["poses"]), len(poses.POSES))

@@ -30,6 +30,18 @@ def en_digits(text: str) -> str:
     return (text or "").translate(_FA_TO_EN)
 
 
+#: پسوندهایی که واژه را عوض نمی‌کنند (کشاورزان، عطرهای، باغداری)
+_SUFFIX = r"(?:هایی|های|ها|ان|انی|ات|ی|ای|یی|مان|تان|شان|م|ت|ش|s|es|ing)?"
+
+
+def has_word(text: str, *words: str) -> bool:
+    """آیا یکی از واژه‌ها به‌عنوانِ واژهٔ کامل (با پسوندِ جمع و نسبت) در متن هست؟ ورودی: متن، واژه‌ها؛ خروجی: bool.
+
+    چرا: جست‌وجوی زیررشته «گل» را در «گلخانه» و «فر» را در «فروشنده» می‌دید؛ شخصیتِ یک فروشگاهِ آبیاری «عاشقانه» و فروشنده «موفرفری» می‌شد (۱۴۰۵/۱۰/۰۵)."""
+    hay = normalize(text).lower()
+    return any(re.search(rf"(?<!\w){re.escape(normalize(w).lower())}{_SUFFIX}(?!\w)", hay) for w in words if w)
+
+
 def fa_digits(text) -> str:
     """ASCII digits -> Persian digits (for text a person will read)."""
     return str(text if text is not None else "").translate(_EN_TO_FA)

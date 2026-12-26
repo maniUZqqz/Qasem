@@ -18,6 +18,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 
+from .plan import spoken_fact
+
 logger = logging.getLogger(__name__)
 
 SIZES = {"1:1": (1080, 1080), "4:5": (1080, 1350), "9:16": (1080, 1920)}
@@ -286,7 +288,7 @@ def compose(photo: Image.Image, *, size: tuple, template: str, texts: dict, cuto
     gap = int(H * 0.018)
     title = (texts.get("title") or "").strip()
     title_lines = _wrap(draw, title, title_f, W - 2 * pad, 2) if title else []
-    features = [f.split(":")[-1].strip() for f in (texts.get("features") or []) if str(f).strip()][:3]
+    features = [spoken_fact(f) for f in (texts.get("features") or []) if str(f).strip()][:3]
     price = (texts.get("price") or "").strip()
     old_price = (texts.get("old_price") or "").strip()
     cta = (texts.get("cta") or "").strip() if show_cta else ""

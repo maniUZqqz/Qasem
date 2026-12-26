@@ -36,6 +36,15 @@ logger = logging.getLogger(__name__)
 #: acts on none.
 MAX_IDEAS = 6
 
+#: مدل چند ترند و چند کالا می‌بیند. همهٔ ترندهای همهٔ کشورها با همهٔ خبرهایشان ۳۴ هزار نویسه می‌شد و در پنجرهٔ مدل جا نمی‌گرفت؛
+#: نتیجه‌اش ایدهٔ «پالتوی زمستانی» برای چغر بود
+SEEN_TRENDS, SEEN_PRODUCTS = 12, 10
+#: کمتر از این ایده از ترندها درآمد ⇒ از خبرِ حوزهٔ خودِ فروشگاه هم ساخته می‌شود
+ENOUGH = 3
+
+#: `Trend.source` ِ خبرِ واقعیِ حوزهٔ یک فروشگاه؛ فقط زیرِ ایدهٔ خودش دیده می‌شود، نه در فهرستِ ترندهای همه
+FIELD_NEWS = "field_news"
+
 #: A reason shorter than this is not a reason.
 MIN_REASON = 15
 
@@ -91,7 +100,7 @@ def current(regions: list[str] | None = None, limit: int = 40) -> list[Trend]:
     """Trends that are still current. Stale ones are simply not returned."""
     rows = Trend.objects.filter(
         seen_at__gte=timezone.now() - source.FRESH_FOR,
-    )
+    ).exclude(source=FIELD_NEWS)
     if regions:
         rows = rows.filter(region__in=source.expand_regions(regions))
     return list(rows[:limit])
@@ -181,6 +190,9 @@ LEXICON = {
 GENERIC_WORDS = {
     "فقط", "بدون", "عادی", "هزینه", "تکی", "دستی", "ساز", "سازی", "بسته", "برنامه",
     "خدمات", "دیگر", "نوع", "کار", "دستگاه",
+    # صفت و واژه‌ای که نیمی از نامِ قطعه‌ها دارد و در هر خبری هم هست («تمام» جی‌کی رولینگ را به آبپاشِ «تمام دور» وصل می‌کرد؛ «پلی» = پلی‌آف)
+    "تمام", "سریع", "ماده", "دور", "ضربه", "پلی", "دوطرفه", "مساوی", "کامل", "بزرگ", "کوچک", "جدید", "میانی", "انتهایی",
+    "male", "female", "quick", "fast", "double", "single", "full",
 }
 
 
@@ -448,6 +460,82 @@ def heuristic_idea(store, trend, vocabulary: dict, products) -> TrendIdea | None
     )
 
 
+def shortlist(store, trends: list, products: list) -> list:
+    """ترندهایی که ارزشِ پرسیدن از مدل را دارند: اول آن‌ها که به فروشگاه ربط دارند (واژه یا رتبهٔ مدل)، بعد ترندِ ایران، بعد تازه‌ترها؛ حداکثر `SEEN_TRENDS`."""
+    vocabulary, ranked = vocabulary_for_store(store, products), stored_llm_relevance(store)
+
+    def key(t):
+        """کلیدِ مرتب‌سازی؛ کوچک‌تر = جلوتر."""
+        level = max(min(2, relevance(t, vocabulary)["score"]), (ranked.get(t.pk) or {}).get("relevance") or 0)
+        return -level, t.region != "IR", -t.seen_at.timestamp()
+
+    return sorted(trends, key=key)[:SEEN_TRENDS]
+
+
+def field_of(store) -> str:
+    """نامِ فارسیِ حوزهٔ خبریِ فروشگاه («ورزش»، «کشاورزی و آب») از معرفیِ خودش؛ ناشناخته ⇒ ''.
+
+    «فناوری» فقط وقتی حوزه است که حوزهٔ دیگری پیدا نشود: نرم‌افزارِ مربی‌ها با فناوری ساخته شده، ولی مخاطبش دنبالِ خبرِ ورزش است نه خبرِ دانشگاه و هوش مصنوعی."""
+    from services.research import news
+
+    about = f"{store.business_type or ''} {store.description or ''}".strip()
+    keys = news.topics_of(about) if about else []
+    if len(keys) > 1 and keys[0] == "tech":
+        keys = keys[1:]
+    return news.TOPICS[keys[0]][0] if keys else ""
+
+
+def _trend_of(row: dict) -> Trend:
+    """خبرِ واقعی به شکلِ یک ردیفِ `Trend` (منبعِ `FIELD_NEWS`) تا ایده به آن وصل بماند. ورودی: ردیفِ خبر؛ خروجی: Trend."""
+    from services.research import news
+
+    today = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    trend, _ = Trend.objects.get_or_create(
+        title=news.headline(row)[:200], region="IR", seen_at=today,
+        defaults={"source": FIELD_NEWS, "context": [{"title": row["title"], "url": row.get("url", ""), "source": news.credit(row)}]},
+    )
+    return trend
+
+
+def news_ideas(store, products: list, field: str, count: int, *, make=None) -> list:
+    """ایده از خبرهای واقعیِ همین روزهای حوزهٔ خودِ فروشگاه (ذخیره‌نشده).
+
+    چرا: ترندِ جست‌وجوی کشور بیشترِ روزها ربطی به یک کسب‌وکار ندارد (قیمتِ دلار، یک نویسنده) و دکمهٔ «ایده بده» دستِ خالی برمی‌گشت.
+    نوشتنش با همان ایده‌سازِ صفحهٔ «ایده‌ها»ست (`ideabank.generator.generate`): خبرِ واقعی، سنجشِ ادعا، و سه نکتهٔ به‌دردبخور؛ پرامپتِ جدا کالا را زورکی
+    به خبر می‌چسباند («مرغ به اندازه کافی هست» ⇐ لوله).
+    ورودی: فروشگاه، کالاها، حوزه، تعداد، سازنده (برای آزمون). خطا: LLMUnavailable وقتی مدل در دسترس نیست (view آن را در صف می‌گذارد)."""
+    from apps.ideabank import fill, generator
+
+    from . import research_llm
+
+    try:
+        result = (make or generator.generate)(store, topic=f"خبرِ روزِ {field}", count=count)
+    except generator.IdeaPoolExhausted:
+        return []
+    if not result["ai"].get("ok") and result["ai"].get("parkable"):
+        raise research_llm.LLMUnavailable(result["ai"].get("reason") or "", parkable=True)
+    kinds = {"story": TrendIdea.Kind.STORY, "post": TrendIdea.Kind.POST, "carousel": TrendIdea.Kind.POST, "caption": TrendIdea.Kind.CAPTION}
+    out = []
+    for idea in result["ideas"]:
+        if not idea.get("news"):
+            continue                                       # فرمولِ آمادهٔ بی‌خبر جایش صفحهٔ «ایده‌ها»ست
+        text = f"{idea['title']}\n{idea['logline']}"
+        product = _closest(products, text)
+        ctx = fill.context(store, product)                 # ایده‌سازِ اصلی «{محصول}» را خام نگه می‌دارد؛ اینجا متن همان‌طور ذخیره می‌شود
+        out.append(TrendIdea(
+            store=store, trend=_trend_of(idea["news"]), product=product, kind=kinds.get(str(idea.get("format")), TrendIdea.Kind.VIDEO),
+            idea=fill.fill_text(text, ctx)[:2000], hook=fill.fill_text(idea.get("hook"), ctx)[:300],
+            why=f"خبرِ واقعیِ حوزهٔ خودِ شماست ({field}) و مخاطبِ شما همین روزها دنبالش می‌کند؛ نکته‌هایش هم به کارِ خودِ او می‌آید.",
+        ))
+    return [i for i in out if "•" in i.idea] or out        # ایده‌ای که فقط می‌پرسد «چطور؟» و جوابی ندارد فقط وقتی می‌آید که بهتری نباشد
+
+
+def _closest(products: list, text: str):
+    """کالایی که بیشترین واژهٔ مشترک را با متنِ ایده دارد (برای دکمهٔ «بساز»)؛ هیچ ⇒ اولین کالا."""
+    said = set(_fold(text).split())
+    return max(products, key=lambda p: len(said & (set(_fold(f"{p.name} {p.description or ''}"[:400]).split()) - GENERIC_WORDS)), default=None)
+
+
 IDEA_SYSTEM = (
     "You connect current trends to a specific shop's products for short-form "
     "Persian marketing content. You answer with a single valid JSON object and "
@@ -457,32 +545,35 @@ IDEA_SYSTEM = (
 
 
 def build_idea_prompt(store, products, trends) -> str:
-    """متنِ درخواست برای مدل: از محصولات و ترندهای مرتبط، ایده‌های محتوا (JSON) بخواهد."""
+    """متنِ درخواست برای مدل: از محصولات و ترندهای مرتبط، ایده‌های محتوا (JSON) بخواهد. کوتاه می‌ماند (`SEEN_*`) تا در پنجرهٔ مدل جا شود."""
     import json
 
-    dumps = lambda value: json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    dumps = lambda value: json.dumps(value, ensure_ascii=False, separators=(",", ":"))  # noqa: E731
     profile = getattr(store, "profile", None)
 
+    def line(t) -> dict:
+        """یک ترند برای پرامپت: شناسه، عنوان، و دو تیترِ پشتش."""
+        return {"id": t.pk, "searched": t.title, "where": t.region_title, "headlines": [str(n.get("title", ""))[:110] for n in t.news[:2]]}
+
     return (
-        "Suggest content this shop should make, based on what is trending.\n\n"
-        f"Shop:\n{dumps({'name': store.name, 'business_type': store.business_type, 'tone': getattr(profile, 'tone', ''), 'brand_voice': getattr(profile, 'brand_voice', '')})}\n\n"
-        f"Their products:\n{dumps([{'id': p.pk, 'name': p.name, 'description': (p.description or '')[:200]} for p in products])}\n\n"
-        f"Trending now:\n{dumps([{'id': t.pk, 'title': t.title, 'where': t.region_title, 'context': t.context} for t in trends])}\n\n"
+        "Suggest content this shop should make, based on what is happening now.\n\n"
+        f"Shop:\n{dumps({'name': store.name, 'business_type': store.business_type, 'about': str(store.description or '')[:350], 'tone': getattr(profile, 'tone', ''), 'brand_voice': str(getattr(profile, 'brand_voice', '') or '')[:200]})}\n\n"
+        f"Their products:\n{dumps([{'id': p.pk, 'name': p.name, 'description': (p.description or '')[:110]} for p in products[:SEEN_PRODUCTS]])}\n\n"
+        f"What people search now, with the headlines behind it:\n{dumps([line(t) for t in trends])}\n\n"
         "Rules:\n"
-        "- At most "
-        f"{MAX_IDEAS} ideas. Fewer is better than forced.\n"
-        "- Only pair a trend with a product when there is a real connection. "
-        "Most trends fit no shop; leaving a trend out is the normal case.\n"
-        "- `why` must explain the connection specifically. "
-        "\"این ترند محبوب است\" is not a reason and will be thrown away.\n"
-        "- The trend is context, never the subject. A shoe shop riding a "
-        "football trend is selling shoes with football in the background — the "
+        f"- At most {MAX_IDEAS} ideas. Fewer is better than forced.\n"
+        "- `trend_id` is the `id` of ONE row of the list above and `product_id` the `id` of ONE product above. Never use another number.\n"
+        "- Only pair a search with a product when there is a real connection. Most searches fit no shop; leaving one out is the normal case.\n"
+        "- Say about the product only what its description says: no guarantee, no saving, no «دقیق», «باکیفیت» or «بهترین» of your own.\n"
+        "- Skip politics, war, accidents, death and currency prices.\n"
+        "- `idea`: 2 or 3 full Persian sentences: what is shown, what is said, what the viewer can do with it.\n"
+        "- `why` must explain the connection specifically. \"این ترند محبوب است\" is not a reason and will be thrown away.\n"
+        "- The trend is context, never the subject. A shoe shop riding a football trend is selling shoes with football in the background — the "
         "video is not about football.\n"
         "- `hook` is the first sentence of the content, in Persian, under 15 words.\n"
-        "- Everything in Persian except the JSON keys and the enum values.\n\n"
-        'Answer exactly: {"ideas": [{"trend_id": 1, "product_id": 2, '
-        '"kind": "VIDEO|POST|STORY|CAPTION", "idea": "...", "hook": "...", '
-        '"why": "..."}]}'
+        "- `idea`, `hook` and `why` are written in Persian. English text is thrown away.\n\n"
+        'Answer exactly: {"ideas": [{"trend_id": <id from the list>, "product_id": <id of a product>, '
+        '"kind": "VIDEO|POST|STORY|CAPTION", "idea": "...", "hook": "...", "why": "..."}]}'
     )
 
 
@@ -492,6 +583,32 @@ def _usable(reason: str) -> bool:
     if len(reason) < MIN_REASON:
         return False
     return not any(empty in reason for empty in EMPTY_REASONS)
+
+
+def _any_related(store, trends: list, products: list) -> bool:
+    """آیا دستِ‌کم یکی از ترندها به این فروشگاه ربط دارد (واژهٔ مشترک در عنوان یا دو خبرش، یا رتبهٔ قبلیِ مدل)؟ یک واژه در یک خبر کافی نیست: «پلیس» با «پلتفرم» به چغر وصل می‌شد."""
+    vocabulary, ranked = vocabulary_for_store(store, products), stored_llm_relevance(store)
+    return any(relevance(t, vocabulary)["score"] >= 2 or (ranked.get(t.pk) or {}).get("relevance") for t in trends)
+
+
+def unproved(text: str, product, extra: str = "") -> str:
+    """اولین ادعای بی‌سندِ متن («تضمین»، «بهترین»، «دقیق»)، یا ''. همان فهرستِ پوستر (`content.poster_copy.CLAIMS`) در برابرِ دادهٔ خودِ کالا."""
+    from apps.common.fatext import normalize
+    from apps.content.poster_copy import CLAIMS, facts
+
+    known = f"{facts(product) if product is not None else ''} {normalize(extra)}"
+    said = normalize(text)
+    return next((m.group(0) for rx in CLAIMS if (m := rx.search(said)) and not rx.search(known)), "")
+
+
+def _answers(parsed, known: set) -> tuple[bool, list[str]]:
+    """جوابِ مدل قابلِ استفاده است؟ فهرست باشد و اگر چیزی در آن هست، دستِ‌کم یک ردیف شناسهٔ واقعی داشته باشد (مدلِ گیج شناسهٔ مثال را پس می‌دهد)."""
+    ideas = (parsed or {}).get("ideas") if isinstance(parsed, dict) else None
+    if not isinstance(ideas, list):
+        return False, ["ideas باید فهرست باشد"]
+    if ideas and not any(isinstance(i, dict) and i.get("trend_id") in known for i in ideas):
+        return False, [f"trend_id must be one of {sorted(known)[:20]}"]
+    return True, []
 
 
 def suggest(store, *, regions=None, job=None, trend_ids=None, strict: bool = False) -> dict:
@@ -507,23 +624,26 @@ def suggest(store, *, regions=None, job=None, trend_ids=None, strict: bool = Fal
     """
     from apps.ai.models import AIRequest
     from apps.ai.services import recorded_json_call
+    from apps.common.fatext import fa_digits
+    from apps.ideabank import guard
     from apps.products.models import Product
     from services.ai.gateway import text_provider
     from services.ai.priority import RESEARCH
     from services.ai.router import TASK_RESEARCH, models_for
 
-    trends = current(regions)
+    products = list(Product.objects.filter(store=store, is_available=True)[:25])
     if trend_ids:
-        wanted = {int(t) for t in trend_ids}
-        trends = [t for t in Trend.objects.filter(pk__in=wanted)]
-    if not trends:
+        trends = list(Trend.objects.filter(pk__in={int(t) for t in trend_ids}))
+    else:
+        trends = shortlist(store, current(regions, limit=200), products)
+    field = "" if trend_ids or not products else field_of(store)
+    if not trends and not field:
         return {
             "ideas": [],
             "note": "ترند تازه‌ای نداریم. دکمه‌ی «به‌روزرسانی» را بزنید.",
             "dropped": 0,
         }
 
-    products = list(Product.objects.filter(store=store, is_available=True)[:25])
     if not products:
         return {
             "ideas": [],
@@ -555,22 +675,23 @@ def suggest(store, *, regions=None, job=None, trend_ids=None, strict: bool = Fal
                    "این ترند واژه‌ی مشترکی با فروشگاهِ شما ندارد، پس ایده‌ای ساخته نشد.")
             ),
         }
-    parsed, _ = recorded_json_call(
-        job=job,
-        store=store,
-        task_type=AIRequest.TaskType.REASONING,
-        prompt_id="trend_ideas",
-        prompt_version="1",
-        provider=text_provider(store, kind=RESEARCH),
-        models=models_for(TASK_RESEARCH),
-        prompt=build_idea_prompt(store, products, trends),
-        system=IDEA_SYSTEM,
-        validate=lambda parsed: (
-            isinstance((parsed or {}).get("ideas"), list),
-            ["ideas باید فهرست باشد"],
-        ),
-        validation_message="مدل فهرست ایده‌ها را برنگرداند",
-    )
+    # هیچ ترندی به این فروشگاه نمی‌خورد و حوزه‌اش معلوم است ⇒ یک راست سراغِ خبرِ خودش؛ پرسیدن دربارهٔ «قیمتِ لیر» فقط وقت می‌گیرد
+    asked = bool(trends) and not (field and not _any_related(store, trends, products))
+    parsed = {"ideas": []}
+    if asked:
+        parsed, _ = recorded_json_call(
+            job=job,
+            store=store,
+            task_type=AIRequest.TaskType.REASONING,
+            prompt_id="trend_ideas",
+            prompt_version="2",
+            provider=text_provider(store, kind=RESEARCH),
+            models=models_for(TASK_RESEARCH),
+            prompt=build_idea_prompt(store, products, trends),
+            system=IDEA_SYSTEM,
+            validate=lambda parsed: _answers(parsed, {t.pk for t in trends}),
+            validation_message="مدل فهرست ایده‌ها را برنگرداند",
+        )
 
     by_trend = {t.pk: t for t in trends}
     by_product = {p.pk: p for p in products}
@@ -587,6 +708,14 @@ def suggest(store, *, regions=None, job=None, trend_ids=None, strict: bool = Fal
         if trend is None or not idea_text or not _usable(why):
             dropped += 1
             continue
+        hook = str(row.get("hook", "")).strip()
+        if not all(guard.is_persian(x) for x in (idea_text, why, hook or idea_text)):
+            dropped += 1
+            continue
+        product = by_product.get(row.get("product_id"))
+        if unproved(f"{idea_text} {hook}", product, trend.title):
+            dropped += 1
+            continue
 
         kind = str(row.get("kind", "VIDEO")).upper()
         if kind not in TrendIdea.Kind.values:
@@ -595,14 +724,17 @@ def suggest(store, *, regions=None, job=None, trend_ids=None, strict: bool = Fal
         kept.append(TrendIdea(
             store=store,
             trend=trend,
-            product=by_product.get(row.get("product_id")),
+            product=product,
             kind=kind,
             idea=idea_text[:2000],
             why=why[:1000],
-            hook=str(row.get("hook", ""))[:300],
+            hook=hook[:300],
         ))
         if len(kept) >= MAX_IDEAS:
             break
+
+    from_news = news_ideas(store, products, field, MAX_IDEAS - len(kept) if not kept else ENOUGH) if field and len(kept) < ENOUGH else []
+    kept += from_news[: MAX_IDEAS - len(kept)]
 
     # Replace rather than accumulate: yesterday's open ideas are about trends
     # that have moved on, and a list that only grows is one nobody reads.
@@ -619,11 +751,11 @@ def suggest(store, *, regions=None, job=None, trend_ids=None, strict: bool = Fal
         ),
         "dropped": dropped,
         "note": (
-            f"{dropped} پیشنهاد کنار گذاشته شد چون ربطش به فروشگاه شما روشن نبود."
-            if dropped else (
-                "مدلِ زبانی برای این ترند(ها) ربطِ قابل‌دفاعی با محصولاتِ شما پیدا نکرد، "
-                "پس ایده‌ای نساخت — بهتر از ایده‌ی زورکی است."
-                if not kept else ""
+            f"ترندها و خبرهای امروز ({fa_digits(len(trends))} مورد) ربطِ قابل‌دفاعی به محصولاتِ شما نداشتند، پس ایده‌ی زورکی نساختیم. "
+            "برای ایدهٔ همیشگی «ایده‌های محتوا» را باز کنید."
+            if not kept else "ترندهای جست‌وجوی امروز به کارِ شما نمی‌خورد؛ این ایده‌ها از خبرهای واقعیِ حوزهٔ خودتان است. پیش از انتشار منبعِ خبر را باز کنید."
+            if len(from_news) == len(kept) else (
+                f"{fa_digits(dropped)} پیشنهاد کنار گذاشته شد چون ربطش به فروشگاه شما روشن نبود." if dropped else ""
             )
         ),
     }

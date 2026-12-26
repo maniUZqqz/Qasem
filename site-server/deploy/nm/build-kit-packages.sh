@@ -29,7 +29,7 @@ rm -rf ff && unzip -oq ff.zip -d ff && mkdir -p out/PersianAiKit/Video/tools/ffm
 # ---- models
 M=models/PersianAiKit; rm -rf models; mkdir -p "$M/Voice/models/piper/voices" "$M/Voice/models/vosk" "$M/Photo/models/upscale"
 get https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_windows_amd64.zip piper_win.zip && unzip -oq piper_win.zip -d "$M/Voice/models/piper"
-for v in gyro ganji amir ganji_adabi reza_ibrahim; do b="https://huggingface.co/rhasspy/piper-voices/resolve/main/fa/fa_IR/$v/medium/fa_IR-$v-medium.onnx"; get "$b" "$M/Voice/models/piper/voices/fa_IR-$v-medium.onnx"; get "$b.json" "$M/Voice/models/piper/voices/fa_IR-$v-medium.onnx.json"; done
+for v in gyro ganji amir ganji_adabi reza_ibrahim; do b="https://huggingface.co/rhasspy/piper-voices/resolve/2f358b6a560e3a913ebf509b2f3344f20b367f94/fa/fa_IR/$v/medium/fa_IR-$v-medium.onnx"; get "$b" "$M/Voice/models/piper/voices/fa_IR-$v-medium.onnx"; get "$b.json" "$M/Voice/models/piper/voices/fa_IR-$v-medium.onnx.json"; done
 b=https://huggingface.co/MahtaFetrat/Mana-Persian-Piper/resolve/main/fa_IR-mana-medium.onnx; get $b "$M/Voice/models/piper/voices/fa_IR-mana-medium.onnx"; get $b.json "$M/Voice/models/piper/voices/fa_IR-mana-medium.onnx.json"
 get https://alphacephei.com/vosk/models/vosk-model-small-fa-0.42.zip vosk.zip && unzip -oq vosk.zip -d "$M/Voice/models/vosk"
 get https://huggingface.co/CoderViking/realesr-general-x4v3-onnx/resolve/main/realesr-general-x4v3.onnx "$M/Photo/models/upscale/realesr-general-x4v3.onnx"

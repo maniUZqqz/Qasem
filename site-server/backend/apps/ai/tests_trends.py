@@ -1,5 +1,5 @@
-"""آزمون‌های «ai» — موضوع: trends (30 آزمون در 4 کلاس).
-کلاس‌ها: FetchTests، FreshnessTests، SuggestionTests، TrendAPITests.
+"""آزمون‌های «ai» — موضوع: trends (37 آزمون در 5 کلاس).
+کلاس‌ها: FetchTests، FreshnessTests، SuggestionTests، TrendAPITests، ShortPromptAndFieldNewsTests.
 اجرا: `python manage.py test apps.ai.tests_trends`
 
 Trends: freshness, honesty about sources, and the rule that kills most ideas.
@@ -249,6 +249,99 @@ class SuggestionTests(TestCase):
 
 
 @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
+class ShortPromptAndFieldNewsTests(TestCase):
+    """مدل فقط چیزی را می‌بیند که در پنجره‌اش جا می‌شود، و فروشگاهی که ترندِ روز به کارش نمی‌خورد از خبرِ حوزهٔ خودش ایده می‌گیرد (چغر، ۱۴۰۵/۱۰/۰۵)."""
+
+    NEWS = {"title": "پژوهشگران: پیاده‌روی روزانه عملکرد ورزشکاران را بهتر می‌کند", "summary": "نتیجهٔ یک مطالعه روی ورزشکاران", "url": "https://example.ir/1",
+            "publisher": "ایسنا", "published": "2026-12-26T06:00:00+00:00"}
+
+    def setUp(self):
+        """فروشگاهِ ورزشی با یک کالا، سیزده ترندِ بی‌ربطِ خارجی و دو ترندِ ایران."""
+        owner = User.objects.create_user("short-owner", password="x")
+        self.store = Store.objects.create(owner=owner, name="باشگاه", business_type="بدنسازی", description="برنامهٔ تمرین برای مربی و ورزشکار")
+        self.product = Product.objects.create(store=self.store, name="برنامهٔ تمرین", price=1000)
+        news = [{"title": "خبرِ بلند " * 30, "url": "u", "source": "s"}] * 5
+        for i in range(40):
+            Trend.objects.create(title=f"flood warning {i}", region="GB", seen_at=timezone.now(), context=news)
+        self.fit = Trend.objects.create(title="تمرین در خانه", region="GB", seen_at=timezone.now())
+        self.iran = Trend.objects.create(title="قیمت دلار", region="IR", seen_at=timezone.now())
+
+    def test_the_related_trend_comes_first_and_the_list_is_short(self):
+        """ترندِ هم‌واژه اول، بعد ایران؛ و پرامپت کوتاه می‌ماند هرچقدر هم ترند و خبر زیاد باشد."""
+        picked = engine.shortlist(self.store, engine.current(limit=200), [self.product])
+        self.assertEqual(picked[0].pk, self.fit.pk)
+        self.assertEqual(picked[1].pk, self.iran.pk)
+        self.assertLessEqual(len(picked), engine.SEEN_TRENDS)
+        self.assertLess(len(engine.build_idea_prompt(self.store, [self.product] * 25, picked)), 9000)
+
+    def _made(self, **ai):
+        """جوابِ ساختگیِ ایده‌ساز: یک ایدهٔ خبری و یک فرمولِ بی‌خبر."""
+        return {"ai": {"ok": True, **ai}, "ideas": [
+            {"title": "روزی چند قدم؟", "logline": "سه نکته از یک پژوهش (خبر: ایسنا، ۵ دی)\n• هر روز راه بروید.", "hook": "امروز راه رفتی؟", "format": "post", "news": self.NEWS},
+            {"title": "پشتِ صحنه", "logline": "فرمولِ آماده", "hook": "بیا ببین", "format": "reel", "news": None}]}
+
+    def test_the_shops_own_news_becomes_an_idea_with_its_source(self):
+        """ترندی به فروشگاه نمی‌خورد ⇒ ایدهٔ خبریِ حوزهٔ خودش با منبع؛ خبر در فهرستِ ترندهای همه نمی‌آید و مدل بی‌خود دربارهٔ دلار پرسیده نمی‌شود."""
+        self.fit.delete()
+        with patch("apps.ideabank.generator.generate", return_value=self._made()) as make, patch("apps.ai.services.recorded_json_call") as ask:
+            result = engine.suggest(self.store)
+        ask.assert_not_called()
+        self.assertIn("خبرِ روزِ", make.call_args.kwargs["topic"])
+        self.assertEqual(len(result["ideas"]), 1)
+        idea = result["ideas"][0]
+        self.assertIn("(خبر: ایسنا", idea.idea)
+        self.assertEqual((idea.trend.source, idea.product, idea.kind), (engine.FIELD_NEWS, self.product, TrendIdea.Kind.POST))
+        self.assertNotIn(idea.trend_id, [t.pk for t in engine.current(limit=200)])
+        self.assertIn("خبرهای واقعیِ حوزهٔ خودتان", result["note"])
+
+    def test_a_coaches_app_gets_sport_news_and_no_raw_placeholder(self):
+        """نرم‌افزارِ مربی‌ها خبرِ ورزش می‌گیرد نه فناوری؛ «{محصول}» در متنِ ذخیره‌شده با نامِ کالا پر می‌شود."""
+        self.store.business_type = "نرم‌افزار و خدمات دیجیتال"
+        self.store.description = "اپلیکیشن و هوش مصنوعی برای مربیان؛ فناوری در خدمتِ باشگاه و ورزشکار"
+        self.assertEqual(engine.field_of(self.store), "تمرین و تناسبِ اندام")
+        self.store.description = "اپلیکیشن و هوش مصنوعی"
+        self.assertEqual(engine.field_of(self.store), "فناوری")
+        made = self._made()
+        made["ideas"][0].update(logline="{محصول} چه کمکی می‌کند؟ (خبر: ایسنا، ۵ دی)", hook="{محصول} را دیده‌ای؟")
+        idea = engine.news_ideas(self.store, [self.product], "ورزش", 3, make=lambda *a, **k: made)[0]
+        self.assertNotIn("{", idea.idea + idea.hook)
+        self.assertIn(self.product.name, idea.hook)
+
+    def test_a_busy_model_parks_the_request_instead_of_an_empty_answer(self):
+        """مدل در دسترس نیست ⇒ خطای «قابلِ صف»، نه فهرستِ خالی."""
+        from apps.ai.research_llm import LLMUnavailable
+
+        made = {"ai": {"ok": False, "parkable": True, "reason": "مشغول"}, "ideas": []}
+        with self.assertRaises(LLMUnavailable):
+            engine.news_ideas(self.store, [self.product], "ورزش", 3, make=lambda *a, **k: made)
+
+    def test_an_unproved_claim_is_dropped(self):
+        """«آبیاری دقیق را تضمین می‌کند» وقتی در دادهٔ کالا نیست رد می‌شود؛ اگر باشد نه."""
+        self.assertTrue(engine.unproved("این برنامه نتیجه را تضمین می‌کند", self.product))
+        self.product.description = "نتیجه با قراردادِ کتبی تضمین می‌شود"
+        self.assertFalse(engine.unproved("این برنامه نتیجه را تضمین می‌کند", self.product))
+
+    def test_an_english_idea_and_a_copied_example_are_refused(self):
+        """ایدهٔ انگلیسی کنار می‌رود؛ جوابی که هیچ شناسهٔ واقعی ندارد دوباره پرسیده می‌شود."""
+        row = {"trend_id": self.fit.pk, "product_id": self.product.pk, "kind": "VIDEO", "idea": "Create a short video showcasing a winter coat collection",
+               "hook": "پوششِ شیک", "why": "The flood warning trend in the UK indicates winter"}
+        with patch.object(engine, "field_of", return_value=""), patch("apps.ai.services.recorded_json_call", return_value=({"ideas": [row]}, None)):
+            result = engine.suggest(self.store)
+        self.assertEqual(result["ideas"], [])
+        self.assertIn("ایده‌های محتوا", result["note"])
+        self.assertFalse(engine._answers({"ideas": [{"trend_id": 1}]}, {self.fit.pk})[0])
+        self.assertTrue(engine._answers({"ideas": []}, {self.fit.pk})[0])
+
+    def test_the_model_window_grows_with_the_prompt(self):
+        """پرامپتِ کوتاه پنجره را عوض نمی‌کند؛ بلند آن را پله‌ای باز می‌کند، تا سقف."""
+        from services.ai.ollama import CTX_TOP, room_for
+
+        self.assertEqual(room_for(6000, 8192, 4096), 8192)
+        self.assertEqual(room_for(20000, 8192, 4096), 12288)
+        self.assertEqual(room_for(90000, 8192, 4096), CTX_TOP)
+        self.assertEqual(room_for(90000, 8192, 4096, cap=8192), 8192)
+
+
 class TrendAPITests(TestCase):
     """مجموعهٔ آزمون‌های «Trend APITests» (پایه: TestCase)."""
 

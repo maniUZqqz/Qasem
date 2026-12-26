@@ -1,5 +1,5 @@
-"""آزمون‌های «ai» — موضوع: opportunities (31 آزمون در 7 کلاس).
-کلاس‌ها: ProfitMathTests، ProfitReportTests، CompetitorTests، SuggestionTests، RefreshTests،
+"""آزمون‌های «ai» — موضوع: opportunities (37 آزمون در 8 کلاس).
+کلاس‌ها: ProfitMathTests، ProfitReportTests، CompetitorTests، SuggestionTests، ShopWithoutSalesTests، RefreshTests،
 CompetitorAPITests، OpportunityAPITests.
 اجرا: `python manage.py test apps.ai.tests_opportunities`
 
@@ -19,6 +19,7 @@ from django.utils import timezone
 
 from apps.customers.models import Customer, Order, OrderItem
 from apps.products.models import Product
+from apps.products.pricing import NO_PRICE_NOTE
 from apps.stores.models import Store
 
 from . import opportunities
@@ -220,8 +221,8 @@ class SuggestionTests(TestCase):
         return {s["kind"] for s in opportunities.suggest(self.store)}
 
     def test_a_missing_cost_price_is_the_highest_priority_suggestion(self):
-        """Every other profit number depends on it."""
-        Product.objects.create(store=self.store, name="کفش", price=1000)
+        """Every other profit number depends on it - once something was sold."""
+        self._sell(Product.objects.create(store=self.store, name="کفش", price=1000), 2)
         found = opportunities.suggest(self.store)
         top = max(found, key=lambda s: s["priority"])
         self.assertEqual(top["kind"], Opportunity.Kind.INVENTORY)
@@ -291,6 +292,79 @@ class SuggestionTests(TestCase):
             self.assertTrue(suggestion["evidence"], suggestion["title"])
             self.assertTrue(suggestion["reason"])
             self.assertTrue(suggestion["action"])
+
+
+class ShopWithoutSalesTests(TestCase):
+    """فروشگاهی که هنوز سفارش یا قیمت در سامانه ندارد هم باید پیشنهادِ به‌دردبخور بگیرد (چغر و اباوان، ۱۴۰۵/۱۰/۰۵)."""
+
+    def setUp(self):
+        """یک فروشگاهِ تازه با صاحبش."""
+        self.owner = User.objects.create_user("nosale-owner", password="x")
+        self.store = Store.objects.create(owner=self.owner, name="فروشگاه تازه")
+
+    def _titles(self):
+        """عنوانِ همهٔ پیشنهادهای این فروشگاه."""
+        return [s["title"] for s in opportunities.suggest(self.store)]
+
+    def test_nothing_recorded_is_not_told_as_nothing_sold(self):
+        """بی هیچ سفارشِ ثبت‌شده «فروشی نداشته» گفته نمی‌شود و فهرست پر از ردیفِ یک‌شکل نیست."""
+        for i in range(8):
+            Product.objects.create(store=self.store, name=f"سرویس {i}", price=1000, stock_quantity=9999)
+        titles = self._titles()
+        self.assertFalse([t for t in titles if "فروشی نداشته" in t or "نمی‌فروشد" in t])
+        self.assertEqual(len([t for t in titles if "معرفی کنید" in t]), opportunities.IDLE_LIMIT)
+
+    def test_a_product_that_already_has_content_is_not_suggested_again(self):
+        """کالایی که پوستر یا کپشن دارد در «معرفی کنید» نمی‌آید."""
+        from apps.content.models import GeneratedImage
+
+        done = Product.objects.create(store=self.store, name="ساخته‌شده", price=1000, stock_quantity=5)
+        Product.objects.create(store=self.store, name="بی‌محتوا", price=1000, stock_quantity=5)
+        GeneratedImage.objects.create(store=self.store, product=done, kind="POSTER")
+        titles = self._titles()
+        self.assertIn("«بی‌محتوا» را معرفی کنید", titles)
+        self.assertNotIn("«ساخته‌شده» را معرفی کنید", titles)
+
+    def test_an_inquiry_shop_is_asked_for_a_phone_not_for_a_cost_price(self):
+        """قیمتِ همه با استعلام است: قیمتِ خرید خواسته نمی‌شود، راهِ تماس خواسته می‌شود؛ با ثبتِ تلفن دیگر نه."""
+        for i in range(3):
+            Product.objects.create(store=self.store, name=f"لوله {i}", price=0, stock_quantity=0, marketing_notes=NO_PRICE_NOTE)
+        titles = self._titles()
+        self.assertFalse([t for t in titles if "تمام‌شده" in t])
+        self.assertIn("قیمت با استعلام است، ولی راهِ تماس ثبت نشده", titles)
+        self.assertTrue([t for t in titles if "معرفی کنید" in t])
+        self.store.contact = {"phone": "02112345678"}
+        self.store.save()
+        self.assertNotIn("قیمت با استعلام است، ولی راهِ تماس ثبت نشده", self._titles())
+
+    def test_a_new_product_is_not_called_a_slow_mover(self):
+        """فروشگاهی که می‌فروشد: کالای تازه‌ثبت‌شده «نمی‌فروشد» نیست؛ کالای قدیمی هست."""
+        old = Product.objects.create(store=self.store, name="قدیمی", price=1000, stock_quantity=5)
+        Product.objects.filter(pk=old.pk).update(created_at=timezone.now() - timedelta(days=90))
+        Product.objects.create(store=self.store, name="تازه", price=1000, stock_quantity=5)
+        order = Order.objects.create(store=self.store, customer=Customer.objects.create(store=self.store, name="م"), status=Order.Status.CONFIRMED, total=1)
+        self.assertTrue(order.pk)
+        titles = self._titles()
+        self.assertIn("«قدیمی» موجود است ولی نمی‌فروشد", titles)
+        self.assertFalse([t for t in titles if "تازه" in t and "نمی‌فروشد" in t])
+
+    def test_missing_photos_and_thin_texts_are_said_once(self):
+        """کمبودِ عکس و توضیح یک ردیف برای همه است، نه یک ردیف برای هر کالا."""
+        for i in range(5):
+            Product.objects.create(store=self.store, name=f"کفش {i}", price=1000, stock_quantity=0)
+        titles = self._titles()
+        self.assertEqual(titles.count("چند محصول عکس ندارد"), 1)
+        self.assertEqual(titles.count("توضیحِ چند محصول کوتاه است"), 1)
+
+    def test_readiness_only_asks_what_fits_the_shop(self):
+        """سرویسِ دیجیتال موجودیِ انبار و غرفهٔ دیجی‌کالا ندارد؛ فروشگاهِ استعلامی قیمتِ خرید لازم ندارد."""
+        Product.objects.create(store=self.store, name="سرویس", price=1000, stock_quantity=9999)
+        keys = {i["key"] for i in opportunities.readiness(self.store)["items"]}
+        self.assertFalse(keys & {"stock", "channels"})
+        Product.objects.filter(store=self.store).update(price=0, stock_quantity=0, marketing_notes=NO_PRICE_NOTE)
+        keys = {i["key"] for i in opportunities.readiness(self.store)["items"]}
+        self.assertNotIn("cost_price", keys)
+        self.assertIn("channels", keys)
 
 
 class RefreshTests(TestCase):

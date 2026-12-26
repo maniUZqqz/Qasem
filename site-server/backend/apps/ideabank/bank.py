@@ -217,6 +217,20 @@ def occasion_info(occ: dict | None, today: _dt.date | None = None) -> dict | Non
     return {"date": when.isoformat(), "label": jalali.label(occ["month"], occ["day"]), "days": (when - today).days, "name": occ.get("name", "")}
 
 
+#: ایدهٔ «مناسبتِ پیش‌رو: …» فقط تا این تعداد روز مانده به مناسبت معنا دارد (همان سقفِ ساختنش در `formulas.upcoming_occasion`)
+SOON_DAYS = 45
+SOON_PREFIX = "مناسبتِ پیش‌رو:"
+
+
+def past_occasion(data: dict, today: _dt.date | None = None) -> bool:
+    """آیا ایدهٔ «مناسبتِ پیش‌رو» دیگر پیش‌رو نیست؟ (شبِ یلدا پنج روز پس از یلدا هنوز در برنامهٔ بازاریابیِ چغر می‌آمد، ۱۴۰۵/۱۰/۰۵).
+    ورودی: دادهٔ ایده، امروز؛ خروجی: bool. مناسبتِ گذشته تا سالِ بعد پنهان است و خودش دوباره برمی‌گردد."""
+    if not str(data.get("title") or "").startswith(SOON_PREFIX):
+        return False
+    info = occasion_info(data.get("occasion"), today)
+    return info is None or info["days"] > SOON_DAYS
+
+
 def _entry(key: str, data: dict, *, builtin: bool, origin: str, based_on: str, marks: dict, uses: dict, ctx: dict | None, today: _dt.date | None) -> dict:
     """یک ایده را (داخلی یا ساخته‌شدهٔ فروشگاه) با نشانگر و تعدادِ استفاده‌اش به dictِ نمایشی تبدیل می‌کند.
 
@@ -288,7 +302,7 @@ def list_ideas(store, *, q: str = "", category: str = "", tag: str = "", fmt: st
     """
     out = []
     for i in all_ideas(store, ctx, today):
-        if i["hidden"] and not include_hidden:
+        if (i["hidden"] or past_occasion(i, today)) and not include_hidden:
             continue
         if category and i["category"] != category:
             continue

@@ -21,6 +21,13 @@ _PERSON = re.compile(
     r"\b(?:wom[ae]n|m[ae]n|girls?|boys?|person|people|models?|athletes?|bodybuilders?|weightlifters?|lifters?|runners?|coach(?:es)?|"
     r"trainers?|customers?|workers?|farmers?|engineers?|lad(?:y|ies)|guys?|couple|male|female)\b", re.IGNORECASE)
 _NO_PERSON = re.compile(r"\b(?:no|without|free of)\s+(?:people|person|humans?|models?|hands?)\b[^.,;]*", re.IGNORECASE)
+#: وصفِ پوست و عضلهٔ برهنه: کنارِ «t-shirt» هم مدل را به بالاتنهٔ لخت می‌برد (پوسترِ ۳۴ چغر: «torso and arms visible … sweat glistening on his skin»)
+_SKIN = re.compile(
+    r",?\s*\b(?:(?:bare |muscular |toned )?(?:torso|chest|abs|abdomen|upper body)(?: and (?:bare )?arms?)? (?:clearly )?(?:visible|exposed|on display)|"
+    r"(?:highlighting|showing(?: off)?|revealing|emphasi[sz]ing|accentuating|displaying|showcasing) (?:his|her|their|the) (?:\w+ )?(?:physique|muscles|musculature|body|abs|torso)(?: and)?|"
+    r"(?:sharp(?:ly)?,? )?(?:well[- ])?(?:defined|chiseled|sculpted|ripped|bulging) (?:muscles|musculature|physique|abs|torso)|"
+    r"(?:beads of )?(?:sweat|perspiration) (?:\w+ )?(?:on|over|across|down) (?:his|her|their|the) (?:\w+ )?(?:skin|body|chest|torso|muscles))\b", re.IGNORECASE)
+_DRESSED = re.compile(r"\b(?:t-?shirts?|shirts?|hoodies?|jackets?|sweaters?|uniforms?|tracksuits?|sportswear|coats?|suits?|overalls?|jerseys?|chador|manteau)\b", re.IGNORECASE)
 _BARE = re.compile(r"\b(?:shirtless|bare[- ]?chest(?:ed)?|topless|naked|nude|in (?:his|her) underwear|six[- ]pack abs|bikini|lingerie)\b,?\s*", re.IGNORECASE)
 
 
@@ -34,11 +41,25 @@ def modest_people(prompt: str) -> str:
     text = str(prompt or "")
     if not enabled() or not _PERSON.search(_NO_PERSON.sub(" ", text)):
         return text
-    text = _BARE.sub("", text)
+    text = re.sub(r"\s+([,.;])", r"\1", re.sub(r"(?:,\s*){2,}", ", ", _SKIN.sub("", _BARE.sub("", text)))).strip()
     if "fully clothed" in text.lower():
         return text
     clothes = _CLOTHES_WOMAN if _WOMAN.search(text) else _CLOTHES
+    if not _DRESSED.search(text):                          # لباس کنارِ خودِ آدم گفته می‌شود: مدلِ تصویر به اولِ پرامپت بیشتر گوش می‌دهد
+        text = _dress(text, clothes.split(", fully")[0])
     return f"{text.rstrip(' .,')}, the person is {clothes}."
+
+
+def _dress(text: str, clothes: str) -> str:
+    """جملهٔ لباس را درست پس از اولین آدمِ متن می‌گذارد («a male athlete wearing …»). ورودی: پرامپت، لباس؛ خروجی: پرامپت."""
+    skip = [m.span() for m in _NO_PERSON.finditer(text)]
+    who = next((m for m in _PERSON.finditer(text) if not any(a <= m.start() < b for a, b in skip)), None)
+    if who is None:
+        return text
+    end = who.end()
+    while (more := _PERSON.match(text, end + 1)) is not None:      # «male athlete» یک نفر است
+        end = more.end()
+    return f"{text[:end]} {clothes}{text[end:]}"
 
 
 def modest_negative(negative: str) -> str:

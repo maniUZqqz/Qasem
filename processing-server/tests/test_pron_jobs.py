@@ -206,6 +206,7 @@ class Files(unittest.TestCase):
             self.assertEqual(len(f["sha256"]), 64)
             self.assertGreater(f["size"], 1000)
             self.assertTrue(f["sources"][0]["hf"].startswith("rhasspy/piper-voices/"))
+            self.assertNotIn("/resolve/main/", f["sources"][0]["hf"])        # a branch can change under a pinned sha256 (December 2026: amir)
         self.assertEqual({f["path"] for f in files if f["path"].endswith(".onnx")}, {v + ".onnx" for v in PJ.VOICES})
 
     def test_synth_worker_keeps_native_markers(self):

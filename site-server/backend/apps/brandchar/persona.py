@@ -248,6 +248,7 @@ def facts_text(root: Path | None = None, pack: str = "chagher") -> str:
 
 #: کلیدواژه (در نوعِ کسب‌وکار/توضیح/لحن) ⇒ کهن‌الگو؛ اولین تطبیقِ بیشترین وزن
 _ARCH_KEYWORDS: list[tuple[str, tuple[str, ...]]] = [
+    ("everyman", ("کشاورز", "کشاورزی", "باغدار", "گلخانه", "مزرعه", "آبیاری", "ابزار", "لوازم", "قطعات", "اتصالات", "تولیدکننده", "پخش", "سوپرمارکت", "tools", "supplies")),
     ("sage", ("مربی", "آموزش", "مشاوره", "دانش", "کتاب", "دوره", "coach", "teach", "consult")),
     ("hero", ("ورزش", "باشگاه", "تناسب", "بدنسازی", "gym", "fitness", "sport")),
     ("caregiver", ("سلامت", "مراقبت", "کودک", "پزشک", "دارو", "طب", "care", "health")),
@@ -264,10 +265,12 @@ def pick_archetype(*texts: str) -> tuple[str, str]:
     """از متن‌ها یک کهن‌الگو (archetype) را حدس می‌زند؛ برمی‌گرداند (کلید، دلیل).
     ورودی: *texts؛ خروجی: tuple[str, str].
     """
-    blob = " ".join(t for t in texts if t).lower()
+    from apps.common.fatext import has_word
+
+    blob = " ".join(t for t in texts if t)
     scores: dict[str, int] = {}
     for arch, words in _ARCH_KEYWORDS:
-        scores[arch] = sum(1 for w in words if w in blob)
+        scores[arch] = sum(1 for w in words if has_word(blob, w))
     ranked = [a for a, s in sorted(scores.items(), key=lambda kv: -kv[1]) if s > 0]
     first = ranked[0] if ranked else "everyman"
     second = ranked[1] if len(ranked) > 1 else ("everyman" if first != "everyman" else "")

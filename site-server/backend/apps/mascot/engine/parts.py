@@ -306,6 +306,9 @@ def _head(s: dict) -> Image.Image:
     elif hat == "tophat":
         _rr(d, (cx - rx - 10, top + 6, cx + rx + 10, top + 24), 6, hc, oc, 4)
         _rr(d, (cx - rx + 14, top - 50, cx + rx - 14, top + 12), 6, hc, oc, 4)
+    elif hat == "straw":                                   # کلاهِ حصیری: لبهٔ پهن + گنبدِ کوتاه
+        d.pieslice([(cx - rx + 8) * SS, (top - 34) * SS, (cx + rx - 8) * SS, (top + 62) * SS], 180, 360, fill=hc, outline=oc, width=4 * SS)
+        _ell(d, (cx - rx - 34, top + 8, cx + rx + 34, top + 34), hc, oc, 4)
     elif hat == "hood":
         _poly(d, [(cx - rx - 8, cy + 30), (cx - rx + 4, top - 6), (cx, top - 22), (cx + rx - 4, top - 6), (cx + rx + 8, cy + 30),
                   (cx + rx - 14, cy - 8), (cx - rx + 14, cy - 8)], hc, oc, 4)

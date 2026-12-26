@@ -1,6 +1,6 @@
 """«پردازشِ دوباره» برای کارهای فروشگاه (apps.jobs.retry)."""
 # ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
-# کلاس‌های آزمون: RecordTests، RetryTests
+# کلاس‌های آزمون: RecordTests، RetryTests، ResumeTests
 # وابسته به: compute.models، compute.park، jobs.models، jobs.retry، jobs.staleness، stores.models
 from datetime import timedelta
 from types import SimpleNamespace
@@ -202,3 +202,55 @@ class RetryTests(TestCase):
         c2 = APIClient()
         c2.force_authenticate(stranger)
         self.assertEqual(c2.post(f"/api/v1/jobs/{job.id}/retry/").status_code, 404)
+
+
+class ResumeTests(TestCase):
+    """سرویس که پس از نصب یا قطعی بالا می‌آید کارهای نیمه‌کارهٔ خودش را از سر می‌گیرد (عکس‌های ۲۲۶ و ۲۲۷ و ۲۳۰، ۱۴۰۵/۱۰/۰۵)."""
+
+    def setUp(self):
+        """یک کارِ در حالِ اجرا که کارگرِ «node@a» برداشته است."""
+        self.owner = User.objects.create_user("resume-owner", password="x")
+        self.store = Store.objects.create(owner=self.owner, name="فروشگاهِ آزمون")
+        self.task = {"name": "apps.content.tasks.generate_captions_task", "args": [1, 7, ["INSTAGRAM"]], "kwargs": {}}
+
+    def job(self, worker="node@a", state=Job.State.RUNNING, **ctx):
+        """ساختِ کار با کارگر و وضعیتِ دلخواه."""
+        return Job.objects.create(store=self.store, type=Job.Type.CAPTION_GENERATION, state=state, context={"_task": self.task, "_worker": worker, **ctx})
+
+    def resume(self, worker="node@a"):
+        """از سر گرفتن با تسکِ ساختگی."""
+        fake = _fake_task(self.task["name"], _captions)
+        with mock.patch.object(retry, "_resolve", return_value=fake), mock.patch.object(retry, "_queue_problem", return_value=""):
+            return retry.resume_orphans(worker), fake
+
+    def test_only_the_jobs_of_this_worker_come_back(self):
+        """کارِ همین کارگر دوباره در صف می‌رود؛ کارِ کارگرِ دیگر، کارِ منتظرِ آدم و کارِ لغوخواسته نه."""
+        mine, other = self.job(), self.job("celery@b")
+        waiting, stopped = self.job(state=Job.State.WAITING_APPROVAL), self.job()
+        Job.objects.filter(pk=stopped.pk).update(cancel_requested=True)
+        out, fake = self.resume()
+        self.assertEqual(out, {"resumed": 1, "failed": 0})
+        fake.apply_async.assert_called_once_with(args=self.task["args"], kwargs={})
+        states = {j.pk: j.state for j in Job.objects.all()}
+        self.assertEqual([states[j.pk] for j in (mine, other, waiting, stopped)],
+                         [Job.State.QUEUED, Job.State.RUNNING, Job.State.WAITING_APPROVAL, Job.State.RUNNING])
+
+    def test_a_job_that_kills_the_worker_is_not_repeated_for_ever(self):
+        """پس از دو بار از سر گرفتن، کار ناموفق می‌ماند و پیامش می‌گوید چه شد."""
+        for expected in (1, 1, 0):
+            job = Job.objects.first() or self.job()
+            Job.objects.filter(pk=job.pk).update(state=Job.State.RUNNING)
+            self.assertEqual(self.resume()[0]["resumed"], expected)
+        job.refresh_from_db()
+        self.assertEqual(job.state, Job.State.FAILED)
+        self.assertIn("نیمه‌کاره", job.error)
+
+    def test_the_worker_name_is_recorded(self):
+        """نامِ کارگر هنگامِ شروعِ تسک ثبت می‌شود."""
+        job = Job.objects.create(store=self.store, type=Job.Type.CAPTION_GENERATION)
+        task = _fake_task(self.task["name"], _captions)
+        task.request = SimpleNamespace(hostname="node@a")
+        retry.on_task_prerun(task=task, args=[job.id, 7, ["INSTAGRAM"]], kwargs={})
+        retry.on_task_postrun()
+        job.refresh_from_db()
+        self.assertEqual(job.context["_worker"], "node@a")

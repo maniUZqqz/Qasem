@@ -17,6 +17,7 @@ from __future__ import annotations
 import re
 from typing import Callable
 
+from apps.common.fatext import has_word
 from services.ai.away import away
 from apps.mascot.engine import brand as B
 
@@ -26,16 +27,16 @@ COLOUR_WORDS: dict[str, str] = {
     "فیروزه": "#126f85", "سرمه": "#163f75", "آبی": "#2f7fd1", "قرمز": "#d94a3d", "سبز": "#2e9e5b", "زرد": "#e8a22b", "نارنجی": "#f26b21", "بنفش": "#8a4fd1",
     "صورتی": "#e0568f", "مشکی": "#1f2430", "سیاه": "#1f2430", "سفید": "#ffffff", "خاکستری": "#6b7280", "قهوه": "#8a5a2c", "طلایی": "#d6a21d",
 }
-ROLE_WORDS = {"coach": ("مربی", "ورزش", "باشگاه", "تمرین", "بدنساز"), "shopkeeper": ("فروشنده", "فروشگاه", "مغازه"), "cook": ("آشپز", "غذا", "سرآشپز"), "courier": ("پیک", "ارسال", "پست‌چی"),
+ROLE_WORDS = {"farmer": ("کشاورز", "باغدار", "باغبان", "گلخانه", "دهقان"), "coach": ("مربی", "ورزش", "باشگاه", "تمرین", "بدنساز"), "shopkeeper": ("فروشنده", "فروشگاه", "مغازه"), "cook": ("آشپز", "غذا", "سرآشپز"), "courier": ("پیک", "ارسال", "پست‌چی"),
               "advisor": ("مشاور", "راهنما", "کارشناس", "پشتیبان")}
 HAIR_WORDS = [("موبلند", "long"), ("موکوتاه", "short"), ("موفر", "curly"), ("بدون مو", "none"), ("کچل", "none"), ("تراشیده", "buzz"), ("موی بلند", "long"), ("مو بلند", "long"), ("فر", "curly"), ("سیخ", "spikes"), ("دم‌اسبی", "ponytail"),
               ("دم اسبی", "ponytail"), ("گیس", "bun"), ("بافت", "bun"), ("موی کوتاه", "short"), ("مو کوتاه", "short"), ("باب", "bob")]
-HAT_WORDS = [("کلاه آشپز", "chef"), ("بافتنی", "beanie"), ("هدبند", "headband"), ("کلاه لبه", "cap"), ("کپ", "cap"), ("کلاه بلند", "tophat"), ("کلاه", "cap")]
+HAT_WORDS = [("کلاه آشپز", "chef"), ("حصیری", "straw"), ("بافتنی", "beanie"), ("هدبند", "headband"), ("کلاه لبه", "cap"), ("کپ", "cap"), ("کلاه بلند", "tophat"), ("کلاه", "cap")]
 OUTFIT_WORDS = [("هودی", "hoodie"), ("رکابی", "tank"), ("گرمکن", "track"), ("ورزشی", "jersey"), ("کت", "suit"), ("رسمی", "suit"), ("تی‌شرت", "tshirt"), ("تیشرت", "tshirt")]
 BOTTOM_WORDS = [("شلوارک", "shorts"), ("دامن", "skirt"), ("گرمکن", "joggers"), ("شلوار", "pants")]
 PROP_WORDS = [("دمبل", "dumbbell"), ("هالتر", "barbell"), ("گوشی", "phone"), ("تبلت", "tablet"), ("کیف", "bag"), ("بلندگو", "megaphone"), ("نقشه", "map"), ("کلید", "key"),
               ("برگه", "clipboard"), ("تابه", "pan"), ("بسته", "box"), ("مشعل", "torch")]
-BODY_WORDS = [("لاغر", "slim"), ("باریک", "slim"), ("عضل", "athletic"), ("ورزشکار", "athletic"), ("قوی", "athletic"), ("چاق", "round"), ("تپل", "round"), ("گرد", "round")]
+BODY_WORDS = [("لاغر", "slim"), ("باریک", "slim"), ("عضله", "athletic"), ("عضلانی", "athletic"), ("ورزشکار", "athletic"), ("قوی", "athletic"), ("چاق", "round"), ("تپل", "round"), ("گرد", "round")]
 STYLE_WORDS = [("چیبی", "chibi"), ("بامزه", "chibi"), ("کودکانه", "chibi"), ("عروسکی", "chibi"), ("استیکر", "sticker"), ("آدمک", "stick"), ("چوبی", "stick"), ("مینیمال", "flat"),
                ("ساده", "flat"), ("فلت", "flat")]
 SKIN_WORDS = [("روشن", 0), ("گندمی", 2), ("برنزه", 3), ("تیره", 5), ("سبزه", 3)]
@@ -49,7 +50,7 @@ def parse_traits(description: str) -> dict:
     out: dict = {}
     for words, key in ((HAIR_WORDS, "hair"), (HAT_WORDS, "hat"), (OUTFIT_WORDS, "outfit"), (BOTTOM_WORDS, "bottoms"), (PROP_WORDS, "prop"), (BODY_WORDS, "body"), (STYLE_WORDS, "style")):
         for w, v in words:
-            if w in t:
+            if has_word(t, w):
                 out[key] = v
                 break
     if "عینک" in t:
@@ -84,7 +85,7 @@ def parse_traits(description: str) -> dict:
         if f"پوست {word}" in t or f"پوستِ {word}" in t:
             out["skin"] = D.SKIN_PRESETS[idx]
     for words, role in ROLE_WORDS.items():
-        if any(w in t for w in role):
+        if has_word(t, *role):
             out["_role"] = words
             break
     cols = []
@@ -110,6 +111,26 @@ def _doc_for(role: str, brand: list[str], name: str, traits: dict, *, logo: bool
         if not k.startswith("_") and k in D.DEFAULTS:
             base[k] = v
     return D.normalize({**base, **tweak}, name=name)
+
+
+#: وقتی دلیلِ مدل فقط دو سه واژه است («شادی و کمک‌رسانی»)
+WHY_AI = "پیشنهادِ هوش مصنوعی از روی توصیفِ شما؛ هر تکه را بعداً می‌توانید عوض کنید."
+
+
+def look_title(role: str, doc: dict) -> str:
+    """عنوانِ ایده از خودِ ظاهرش («مربی با هدبند و گوشی»). ورودی: نقش، سند؛ خروجی: متن.
+
+    مدلِ کوچک عنوانِ بی‌معنا می‌نوشت («پروانه چغر»)؛ این عنوان همیشه همان چیزی است که در تصویر دیده می‌شود."""
+    seen = [D.CHOICE_LABELS_FA[k][doc[k]] for k in ("hat", "extra", "prop") if doc.get(k) not in (None, "none")]
+    who = (B.ROLES.get(role) or B.ROLES[B.DEFAULT_ROLE])["fa"]
+    return f"{who} با " + " و ".join(seen[:2]) if seen else f"{who}، {D.CHOICE_LABELS_FA['outfit'].get(doc.get('outfit'), 'ساده')}"
+
+
+def _role_of(store) -> str:
+    """نقشی که از حوزهٔ کارِ خودِ فروشگاه برمی‌آید (`services.suggest_role`) وقتی توصیف نقشی نگفته؛ پیش‌تر همه «مربیِ ورزش» با دمبل می‌شدند."""
+    from . import services as S
+
+    return S.suggest_role(store)
 
 
 def _colour_targets(description: str) -> dict:
@@ -138,14 +159,16 @@ def rule_options(store, description: str, brand: list[str], *, logo: bool, n: in
     فراخوانی‌ها: parse_traits، _colour_targets، _doc_for، D.normalize.
     """
     traits = parse_traits(description)
-    role = traits.get("_role") or "coach"
+    role = traits.get("_role") or _role_of(store)
     colours = _colour_targets(description)
     name = store.name
     variants = [
         {"style": "flat", "title": TITLES[0], "why": "رنگ‌های تخت و تمیز؛ برای پست و سایت مناسب است."},
         {"style": "chibi", "title": TITLES[1], "why": "سرِ بزرگ و چشمِ درشت؛ دوست‌داشتنی‌تر و برای استیکر و استوری عالی است.", "tweak": {"eye_style": "big", "blush": True}},
         {"style": "sticker", "title": TITLES[2], "why": "خطِ دورِ پررنگ و حاشیهٔ سفید؛ روی هر زمینه‌ای از پس‌زمینه جدا می‌شود.", "tweak": {"outfit": "hoodie" if role != "coach" else "jersey"}},
-        {"style": "flat", "title": TITLES[3], "why": "یک حالتِ پرانرژی‌تر با لباس و وسیلهٔ دیگر.", "tweak": {"outfit": "track", "bottoms": "joggers", "prop": "dumbbell" if role == "coach" else "none", "body": "athletic"}},
+        {"style": "flat", "title": TITLES[3], "why": "یک حالتِ پرانرژی‌تر با لباس و وسیلهٔ دیگر.", "tweak": {"outfit": "track", "bottoms": "joggers", "prop": "dumbbell", "body": "athletic"}}
+        if role == "coach" else
+        {"style": "flat", "title": "خبررسانِ پرانرژی", "why": "با بلندگو در دست؛ برای اعلامِ محصولِ تازه و پیشنهادِ روز.", "tweak": {"prop": "megaphone", "eye_style": "big"}},
     ]
     out = []
     for v in variants[:n]:
@@ -167,7 +190,7 @@ def rule_options(store, description: str, brand: list[str], *, logo: bool, n: in
 
 SYSTEM = ("You help a brand design a cartoon mascot from a short Persian description. Reply with ONE JSON object only. "
           "You may ONLY choose values from the given option lists (never invent new values, never describe a real person or a famous character). "
-          "Give 4 different concepts. Colours are #rrggbb. Titles and reasons are short natural Persian.")
+          "Give 4 different concepts. Colours are #rrggbb. why = one full natural Persian sentence of 8 to 16 words: what the viewer feels and why it suits this business.")
 
 
 def _schema() -> str:
@@ -266,13 +289,14 @@ def generate(store, description: str, *, logo: bool = False, n: int = 4, use_ai:
                 "note": away(reason) + ". ایده‌ها با قاعده‌های فارسی ساخته شد؛ بعداً دوباره امتحان کنید."}
     options = []
     base_traits = parse_traits(description)
-    role = base_traits.get("_role") or "coach"
+    role = base_traits.get("_role") or _role_of(store)
     for item in (parsed.get("concepts") or [])[:n] if isinstance(parsed, dict) else []:
         if not isinstance(item, dict) or not isinstance(item.get("traits"), dict):
             continue
         traits = {k: v for k, v in item["traits"].items() if k in D.DEFAULTS and k != "layers"}
         doc = _doc_for(role, brand, store.name, {**base_traits, **{k: v for k, v in traits.items() if k in D.CHOICES}}, logo=logo, tweak={k: v for k, v in traits.items() if k in D.COLOUR_KEYS or k in D.BOOLS})
-        options.append({"title": str(item.get("title") or "ایده")[:60], "why": str(item.get("why") or "")[:200], "doc": doc, "source": "ai", "role": role})
+        why = " ".join(str(item.get("why") or "").split())[:200]
+        options.append({"title": look_title(role, doc), "why": why if len(why.split()) >= 5 else WHY_AI, "doc": doc, "source": "ai", "role": role})
     if not options:
         return {"options": rule, "source": "rule", "note": "پاسخِ مدل قابلِ‌استفاده نبود؛ ایده‌ها با قاعده‌های فارسی ساخته شد."}
     for r in rule:                                     # اگر مدل کمتر از n ایده داد، با ایده‌های قاعده‌محور کامل شود

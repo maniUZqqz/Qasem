@@ -36,7 +36,7 @@ EYE_STYLES = ("dots", "round", "sleepy", "big", "happy", "wink")
 BROWS = ("normal", "thick", "thin", "none")
 NOSES = ("none", "dot", "button")
 HAIRS = ("none", "tuft", "spikes", "bob", "ponytail", "buzz", "short", "bun", "curly", "long")
-HATS = ("none", "cap", "beanie", "headband", "tophat", "hood", "chef")
+HATS = ("none", "cap", "beanie", "headband", "tophat", "hood", "chef", "straw")
 NECKS = ("none", "scarf", "tie", "bowtie")
 EXTRAS = ("none", "glasses", "backpack", "mask", "apron")
 OUTFITS = ("tshirt", "tank", "hoodie", "jersey", "suit", "track")
@@ -64,7 +64,7 @@ CHOICE_LABELS_FA: dict[str, dict[str, str]] = {
     "nose": {"none": "بدونِ بینی", "dot": "نقطه", "button": "گرد"},
     "hair": {"none": "بدونِ مو", "tuft": "تکه‌مو", "spikes": "موی سیخ‌سیخی", "bob": "موی کوتاهِ گرد", "ponytail": "موی بسته", "buzz": "مویِ تراشیده",
              "short": "موی کوتاه", "bun": "گیسِ جمع‌شده", "curly": "موی فر", "long": "موی بلند"},
-    "hat": {"none": "بدونِ کلاه", "cap": "کلاهِ لبه‌دار", "beanie": "کلاهِ بافتنی", "headband": "هدبند", "tophat": "کلاهِ بلند", "hood": "کلاهِ کاپشن", "chef": "کلاهِ آشپز"},
+    "hat": {"none": "بدونِ کلاه", "cap": "کلاهِ لبه‌دار", "beanie": "کلاهِ بافتنی", "headband": "هدبند", "tophat": "کلاهِ بلند", "hood": "کلاهِ کاپشن", "chef": "کلاهِ آشپز", "straw": "کلاهِ حصیری"},
     "neck": {"none": "بدونِ گردن‌آویز", "scarf": "شال", "tie": "کراوات", "bowtie": "پاپیون"},
     "extra": {"none": "بدونِ وسیلهٔ اضافه", "glasses": "عینک", "backpack": "کوله‌پشتی", "mask": "ماسک", "apron": "پیش‌بند"},
     "outfit": {"tshirt": "تی‌شرت", "tank": "رکابی", "hoodie": "هودی", "jersey": "لباسِ ورزشی", "suit": "کت و پیراهن", "track": "گرمکن"},
@@ -95,6 +95,7 @@ ROLE_LOOK: dict[str, dict] = {
     "shopkeeper": {"outfit": "tshirt", "bottoms": "pants", "hair": "short", "shoes_type": "sneakers", "body": "regular"},
     "cook": {"outfit": "tshirt", "bottoms": "pants", "hair": "none", "shoes_type": "boots", "body": "round"},
     "courier": {"outfit": "track", "bottoms": "joggers", "hair": "short", "shoes_type": "sneakers", "body": "slim"},
+    "farmer": {"outfit": "tshirt", "bottoms": "pants", "hair": "short", "shoes_type": "boots", "body": "regular"},
     "advisor": {"outfit": "suit", "bottoms": "pants", "hair": "bob", "shoes_type": "boots", "body": "slim"},
 }
 

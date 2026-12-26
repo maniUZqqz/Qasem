@@ -6,6 +6,7 @@
 # کلاس‌های آزمون: Base، PlanTests، CheckTests، ApiTests، RenderTests
 # وابسته به: content.models، products.models، shoot.checks، shoot.media، shoot.models، shoot.plan، shoot.poster و 5 مورد
 # دیگر
+import json
 import shutil
 import subprocess
 import tempfile
@@ -183,7 +184,7 @@ class PlanTests(Base):
         self.assertEqual(plan["video"][1]["move"], "push_in")
         self.assertEqual(plan["video"][1]["duration"], planmod.MOVES["push_in"]["duration"])
         self.assertEqual(len(plan["ad"]["headline"]), 60)
-        self.assertEqual(plan["ad"]["cta"], "همین حالا سفارش بده")
+        self.assertEqual(plan["ad"]["cta"], "همین حالا سفارش بدهید")
         self.assertTrue(any("spaceship" in p for p in problems))
         self.assertTrue(any("teleport" in p for p in problems))
 
@@ -215,6 +216,44 @@ class PlanTests(Base):
 
 
 # ───────────────────────────── وارسیِ عکس و ویدیو
+
+class ServiceAndFactsTests(Base):
+    """خدمات دورش چرخیدن ندارد، و کدِ کالا ویژگیِ فروش نیست (چغر و اباوان، ۱۰/۰۵)."""
+
+    def test_a_service_gets_people_and_screens(self):
+        """محصولِ دیجیتال ⇒ آدم، صفحه، کار و نتیجه؛ حتی اگر مدل زاویهٔ کالا بنویسد."""
+        self.product.stock_quantity = 9999
+        self.product.save()
+        plan = planmod.template_plan(self.product)
+        self.assertEqual(plan["category"], "service")
+        text = json.dumps(plan, ensure_ascii=False)
+        self.assertNotIn("دورِ محصول", text)
+        self.assertNotIn("در دست بگیر", text)
+        self.assertEqual({p["angle"] for p in plan["photos"]}, set(planmod.SERVICE_ANGLES))
+        raw = {"category": "generic", "photos": [{"angle": "back"}, {"angle": "screen"}, {"angle": "person"}],
+               "video": [{"move": "orbit"}, {"move": "talk", "action": "بگو «سه عادت»"}, {"move": "work"}]}
+        fixed, _ = planmod.validate_plan(raw, self.product)
+        self.assertEqual(fixed["category"], "service")
+        self.assertTrue({p["angle"] for p in fixed["photos"]} <= set(planmod.SERVICE_ANGLES))
+        self.assertEqual([v["move"] for v in fixed["video"]][:2], ["talk", "work"])
+        self.assertIn("بگو «سه عادت»", fixed["video"][0]["instruction"])
+        self.assertIn("جسم ندارد", planmod.build_prompt(self.product, "خدمات"))
+
+    def test_codes_are_not_features_and_a_shop_without_prices_asks_for_a_message(self):
+        """«نمونه کد کالا» و «تعداد سایز» نمی‌آید؛ مشخصه با نامش گفته می‌شود؛ کالای استعلامی «سفارش بده» ندارد."""
+        from apps.products.models import ProductAttribute
+        from apps.products.pricing import NO_PRICE_NOTE
+
+        for key, value in (("گروه کالا", "آبپاش"), ("تعداد سایز", "۱"), ("نمونه کد کالا", "3552000-83532"), ("رزوه", "نر")):
+            ProductAttribute.objects.create(product=self.product, key=key, value=value)
+        self.product.price, self.product.marketing_notes = 0, NO_PRICE_NOTE
+        self.product.save()
+        plan = planmod.template_plan(self.product)
+        self.assertNotIn("3552000", json.dumps(plan))
+        self.assertIn("رزوه: نر", plan["features"])
+        self.assertIn("رزوه نر", plan["ad"]["voiceover"])
+        self.assertEqual(plan["ad"]["cta"], "برای قیمت پیام بدهید")
+
 
 class CheckTests(Base):
     """گروهِ آزمون‌های «بررسی» — 7 آزمون."""

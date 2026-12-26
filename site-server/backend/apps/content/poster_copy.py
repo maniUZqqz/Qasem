@@ -1,0 +1,180 @@
+"""متن و امضای پوستر: تیتری که رهگذر را نگه می‌دارد و فقط چیزی را می‌گوید که در دادهٔ محصول هست.
+
+چرا (۱۴۰۵/۱۰/۰۵، پوسترهای واقعیِ چغر و اباوان): کارگردانِ تصویر در یک جواب هم صحنه را می‌نوشت هم تیتر را؛ نتیجه یا فقط نامِ محصول بود
+(«توسعه فردی، بدن‌سازی») یا ادعایی که در داده نبود («آبیاری هوشمند، برداشت فراوان» برای آبپاشِ مکانیکی). هیچ‌کدام چاپ‌کردنی نیست.
+
+راه: یک پرسشِ جدا و کوتاه از مدل (`lines`) با دانسته‌های محصول، پنج پیشنهاد، و سنجشِ هر پیشنهاد با کد (`problems`)؛ اولین پیشنهادِ بی‌ایراد می‌ماند.
+هیچ‌کدام خوب نبود ⇒ تیترِ خودِ کارگردان اگر بی‌ایراد است، وگرنه نامِ محصول با مشخصاتِ واقعی‌اش. `signature` لوگو، نام، سایت و تلفنِ فروشگاه را می‌دهد.
+
+فراخوان: `apps.content.tasks.generate_image_task`. رسم: `services.imaging.text_overlay.add_poster_text`. آزمون‌ها: `apps.content.tests_poster_copy`.
+"""
+from __future__ import annotations
+
+import logging
+import re
+
+from apps.common.fatext import normalize
+
+logger = logging.getLogger(__name__)
+
+PROMPT_ID = "poster_copy"
+PROMPT_VERSION = "2"
+MAX_HEAD, MAX_SUB = 34, 78                    # نویسه؛ بلندتر از این روی پوستر ریز می‌شود
+
+#: ادعاهایی که فقط وقتی مجازند که همان واژه در دادهٔ محصول آمده باشد (به شکلِ `normalize`: بی‌نیم‌فاصله و بی‌کسره)
+CLAIMS = tuple(re.compile(p) for p in (
+    r"هوشمند", r"خودکار|اتوماتیک", r"تضمین|ضمانت|گارانتی", r"رایگان|مجانی", r"ارزان|مقرون|اقتصادی|قیمت مناسب", r"بهترین|برترین|اولین|تنها ترین|شماره یک",
+    r"بی ?نظیر|بی ?رقیب|فوق ?العاده|شگفت|معجزه|استثنایی", r"صد ?در ?صد|100 ?%|۱۰۰", r"ضد ?زنگ|ضد ?آب|ضد ?ضربه", r"دوام|ماندگار|مقاوم|مستحکم|محکم",
+    r"فراوان|پربار|چند ?برابر|دو ?برابر|بیشترین", r"استاندارد", r"تخفیف|حراج|جشنواره", r"اورجینال|اصیل", r"ارگانیک", r"درمان|لاغری|(?:بدن|اندام) ?(?:ایده ?ال|رویایی)|چربی ?سوز|کاهش وزن|عضله ?سازی سریع",
+    r"سریع|فوری|لحظه ای", r"صادرات", r"(?:نصب|کاربرد|استفاده) (?:آسان|راحت|ساده)", r"کیفیت", r"دقیق|دقت", r"دردسر", r"مطمین|مطمئن|اطمینان|خیال راحت", r"نشتی?\b"))
+#: حرفِ کلیشه‌ای که هیچ خریداری را نگه نمی‌دارد
+CLICHE = re.compile(r"کلید موفقیت|راز موفقیت|مسیر موفقیت|راه موفقیت|برای موفقیت|همراه شما|همراه ما|با ما|تجربه ای متفاوت|تجربه متفاوت|آینده ای روشن|دنیای|انتخابی مطمین|انتخابی مطمئن|حرفه ای ها")
+#: پرسشِ واقعی واژهٔ پرسشی یا فعلِ خطاب به خواننده دارد؛ «آبپاشی نرم، بدون لرزش؟» و «باد، پاشش را مختل نمی‌کند؟» پرسش نیستند و علامتشان برداشته می‌شود
+_QUESTION = re.compile(r"\b(?:آیا|چرا|چطور|چگونه|چی|چه|کی|کجا|چند|کدام|کو|خسته ای|خسته اید|آماده ای|آماده اید|وقتش|ن?می\w*(?:ی|ید|ین)|ن?دار(?:ی|ید|ین)|هست(?:ی|ید|ین))\b")
+_SMALL = {"و", "با", "برای", "در", "از", "به", "را", "که", "هم", "یک", "این", "آن"}
+
+SYSTEM = ("You are a Persian advertising copywriter. You write short, natural Persian headlines for printed posters. "
+          "You answer with one valid JSON object and nothing else.")
+
+
+def _words(text: str) -> list[str]:
+    """واژه‌های معنادارِ متن به شکلِ `normalize` (بی حرفِ ربط و نشانه)."""
+    return [w for w in re.findall(r"[^\W_]+", normalize(text or "")) if w not in _SMALL]
+
+
+def facts(product) -> str:
+    """همهٔ دانسته‌های ثبت‌شده دربارهٔ کالا (نام، توضیح، ویژگی‌ها، برچسب‌ها، توضیحِ فروشگاه)؛ معیارِ درست‌بودنِ ادعا."""
+    parts = [product.name, product.short_description, product.description, " ".join(product.tags or []), getattr(product.store, "description", "")]
+    parts += [f"{a.key} {a.value}" for a in product.attributes.all()]
+    return normalize(" ".join(str(p or "") for p in parts))
+
+
+def problems(headline: str, subline: str, product, known: str = "") -> list[str]:
+    """ایرادهای یک پیشنهادِ تیتر و زیرخط (فهرستِ انگلیسی برای پرامپتِ دوباره)؛ خالی ⇒ چاپ‌کردنی.
+    ورودی: تیتر، زیرخط، محصول، دانسته‌ها (`facts`؛ خالی ⇒ خودش می‌خواند)."""
+    head, sub = str(headline or "").strip(), str(subline or "").strip()
+    known = known or facts(product)
+    out = []
+    words = _words(head)
+    if not words:
+        return ["empty headline"]
+    if len(head) > MAX_HEAD or len(sub) > MAX_SUB:
+        out.append("too long")
+    if set(words) <= set(_words(f"{product.name} {product.store.name}")):
+        out.append("the headline is only the product's name")
+    if re.search(r"[A-Za-z]{3,}", head) and not re.search(r"[A-Za-z]{3,}", product.name):
+        out.append("Latin letters in the headline")
+    if sub.count("،") >= 2 and not re.search(r"\d", sub):
+        out.append("the subline is only a list of words, write one sentence")     # «چغر: عادت، نظم، ریکاوری، برنامهٔ منظم» چیزی را ثابت نمی‌کند
+    both = normalize(f"{head} {sub}")
+    for rx in CLAIMS:
+        m = rx.search(both)
+        if m and not rx.search(known):
+            out.append(f"«{m.group(0)}» is not in the product data")
+    m = CLICHE.search(both)
+    if m:
+        out.append(f"«{m.group(0)}» is a cliché")
+    for number in re.findall(r"\d+(?:[.,/]\d+)?", both):
+        if number not in known:
+            out.append(f"the number {number} is not in the product data")
+    return out
+
+
+def build_prompt(product, *, idea: str = "", refused: list[str] | None = None) -> str:
+    """پرامپتِ «پنج تیتر». ورودی: محصول، ایدهٔ تصویر/دستورِ کاربر، ایرادهای دورِ پیش؛ خروجی: متن."""
+    from apps.motion.product_shot import product_facts
+    from apps.products.pricing import product_is_inquiry
+
+    about = re.sub(r"\s+", " ", f"{product.short_description or ''} {product.description or ''}").strip()[:900]
+    specs = "؛ ".join(product_facts(product, limit=5))
+    return (
+        f"Shop: {product.store.name} — {str(product.store.description or '')[:300]}\n"
+        f"Poster is about: {product.name}\nWhat is true about it (the only facts you may use): {about}" + (f" | {specs}" if specs else "") + "\n"
+        f"Picture on the poster: {idea or '-'}\n\n"
+        'Write FIVE different poster texts, best first: {"options": [{"headline_fa": "...", "subline_fa": "..."}, ...]}\n'
+        "Rules:\n"
+        "- headline_fa: 2 to 5 Persian words, at most 30 characters. One concrete benefit from the facts, or a short sentence or question the buyer says to himself. "
+        "Everyday spoken-quality Persian with correct half-spaces, a full thought — never the bare product name, never a list of topics with commas.\n"
+        "- subline_fa: at most 10 words; one more true fact that proves the headline, in plain words, as one natural sentence (not a list of words with commas). No slogan.\n"
+        "- Never state a property, number, guarantee, price or result that is not in the facts (no «هوشمند», «بهترین», «تضمینی», «موفقیت»).\n"
+        "- The five options use five different ideas.\n"
+        + ("- The price is by inquiry: say no amount.\n" if product_is_inquiry(product) else "")
+        + (f"- The last try was refused because: {'; '.join(refused[:6])}. Avoid that.\n" if refused else "")
+        + "- Output JSON only."
+    )
+
+
+def valid(parsed) -> tuple[bool, list[str]]:
+    """جوابِ مدل فهرستِ «options» با دستِ‌کم یک تیتر دارد؟ ⇒ (بله/نه، ایرادها)."""
+    options = parsed.get("options") if isinstance(parsed, dict) else None
+    good = [o for o in options or [] if isinstance(o, dict) and str(o.get("headline_fa") or "").strip()]
+    if not good:
+        return False, ["options"]
+    parsed["options"] = good
+    return True, []
+
+
+def _clean(text) -> str:
+    """فاصله‌های اضافه، گیومه و نقطهٔ پایان را از تیتر/زیرخط برمی‌دارد؛ رقم فارسی می‌شود."""
+    from apps.common.fatext import fa_digits
+
+    text = re.sub(r"\s+", " ", str(text or "")).strip(" «»\"'.،؛")
+    if text.endswith(("؟", "?")) and not _QUESTION.search(normalize(text)):
+        text = text.rstrip("؟? ")
+    return text if re.search(r"[A-Za-z]", text) else fa_digits(text)
+
+
+def lines(product, ask, *, idea: str = "", headline: str = "", subline: str = "") -> tuple[str, str]:
+    """تیتر و زیرخطِ نهاییِ پوستر. ورودی: محصول، `ask(prompt) -> dict` (تماس با مدل؛ خطایش بی‌اثر است)، ایدهٔ تصویر، تیتر/زیرخطِ کارگردان؛ خروجی: (تیتر، زیرخط)."""
+    known, refused, spare = facts(product), [], ""
+    for _ in range(2):
+        try:
+            options = ask(build_prompt(product, idea=idea, refused=refused))["options"]
+        except Exception as exc:  # noqa: BLE001 — متنِ بهتر اختیاری است؛ پوستر بی آن هم ساخته می‌شود
+            logger.info("poster copy: no better headline: %s", exc)
+            break
+        refused = []
+        for o in options:
+            head, sub = _clean(o.get("headline_fa")), _clean(o.get("subline_fa"))
+            bad = problems(head, sub, product, known)
+            if not bad:
+                return head, sub
+            if not spare and not problems(head, "", product, known):
+                spare = head                                  # تیتر خوب است و فقط زیرخطش ایراد دارد
+            refused.append(f"«{head} / {sub}»: {bad[0]}")
+    if spare:
+        return spare, ""
+    head, sub = _clean(headline), _clean(subline)
+    if head and not problems(head, "", product, known):
+        return head, sub if not problems(head, sub, product, known) else ""
+    return product.name, _clean(_true_line(product))
+
+
+def _true_line(product) -> str:
+    """یک خطِ درست از خودِ داده برای وقتی که مدل چیزِ چاپ‌کردنی نداد: مشخصاتِ خریدار، وگرنه اولِ توضیحِ کوتاه."""
+    from apps.motion.product_shot import product_facts
+
+    specs = " • ".join(product_facts(product, limit=2))
+    short = re.split(r"[.!؟\n]", str(product.short_description or ""))[0].strip()
+    return specs or (short if len(short) <= MAX_SUB else short[:MAX_SUB].rsplit(" ", 1)[0])
+
+
+def signature(store) -> dict:
+    """امضای فروشگاه برای پای پوستر: {logo، shop، site، phone، accent} از دادهٔ ثبت‌شده؛ هرچه ثبت نشده خالی است."""
+    from pathlib import Path
+
+    from apps.design_studio.brand import contacts
+
+    ways = {}
+    for row in contacts(store):
+        ways.setdefault(row["kind"], row["value"])
+    colors = store.colors if isinstance(store.colors, dict) else {}
+    logo = None
+    try:
+        if store.logo and Path(store.logo.path).is_file():
+            logo = store.logo.path
+    except Exception as exc:  # noqa: BLE001 — انبارِ بیرونی مسیرِ محلی ندارد
+        logger.info("poster signature: logo not local: %s", exc)
+    site = ways.get("website", "")
+    return {"logo": logo, "shop": store.name, "site": site if len(site) <= 34 else site.split("/")[0], "phone": ways.get("phone") or ways.get("whatsapp", ""),
+            "accent": colors.get("primary") or ""}

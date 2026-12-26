@@ -52,6 +52,7 @@ from services.video.ffmpeg import (
     probe_duration,
 )
 
+from . import poster_copy
 from .models import (
     Caption,
     GeneratedImage,
@@ -364,6 +365,23 @@ IMAGE_DIMENSIONS = {
 # generated product must be OUR product, not an invented one). POSTER keeps a
 # higher denoise for creative composition while the product stays anchored.
 EDIT_DENOISE = {"ENHANCED": 0.45, "PRODUCT_SHOT": 0.7, "POSTER": 0.75}
+#: پهنای فایلِ نهاییِ پوستر: تصویر ۱٫۵ برابر می‌شود تا نوشته و لوگو در چاپ و استوری تیز بماند
+POSTER_WIDTH = 1248
+#: پوستری که از روی متن ساخته می‌شود: سر و دستِ آدم زیرِ تیتر نماند
+POSTER_ROOM = (". Vertical poster composition: the head and the main action are in the upper half of the frame, the lower 45 percent is a calm, "
+               "darker, uncluttered area with nothing important in it")
+
+
+def _poster_lines(job, product, parsed, provider, models, instructions: str) -> tuple[str, str]:
+    """تیتر و زیرخطِ پوستر با پرسشی جدا از مدلِ متن (`poster_copy.lines`). ورودی: کار، محصول، جوابِ کارگردان، سرویس و مدل‌های متن، دستورِ کاربر؛ خروجی: (تیتر، زیرخط)."""
+    def ask(prompt: str) -> dict:
+        """یک تماسِ ثبت‌شده با مدلِ متن."""
+        return recorded_json_call(
+            job=job, store=product.store, task_type=AIRequest.TaskType.REASONING, prompt_id=poster_copy.PROMPT_ID,
+            prompt_version=poster_copy.PROMPT_VERSION, provider=provider, models=models, prompt=prompt, system=poster_copy.SYSTEM,
+            validate=poster_copy.valid, validation_message="تیترِ پوستر ناقص بود")[0]
+
+    return poster_copy.lines(product, ask, idea=instructions or parsed["concept_fa"], headline=parsed.get("headline_fa", ""), subline=parsed.get("subline_fa", ""))
 
 
 @shared_task(bind=True)
@@ -404,7 +422,8 @@ def generate_image_task(self, job_id, product_id, kind, style="", instructions="
             prompt_version=image_prompts.IMAGE_PROMPT_VERSION,
             provider=provider,
             models=reasoning_models,
-            prompt=image_prompts.build_image_prompt(product, intelligence, kind, style, instructions, look=look_ctx),
+            prompt=image_prompts.build_image_prompt(product, intelligence, kind, style, instructions, look=look_ctx,
+                                                     has_photo=kind in EDIT_DENOISE and product.images.exists()),
             system=image_prompts.IMAGE_SYSTEM,
             validate=image_prompts.validate_image,
             validation_message="طراحی کانسپت تصویر ناقص بود",
@@ -425,6 +444,11 @@ def generate_image_task(self, job_id, product_id, kind, style="", instructions="
         use_edit = kind in EDIT_DENOISE and source_image is not None
         if not use_edit:
             parsed["prompt_en"] = image_prompts.plain_objects(parsed["prompt_en"])   # عکسِ واقعی نداریم: وسایلِ بی‌نام و بی‌نوشته
+            if kind == GeneratedImage.Kind.POSTER:
+                parsed["prompt_en"] += POSTER_ROOM
+        poster_text = ("", "")
+        if kind == GeneratedImage.Kind.POSTER:             # تیتر و زیرخط در پرسشی جدا (همان مدل هنوز در حافظه است)؛ `poster_copy` هر ادعا را با داده می‌سنجد
+            poster_text = _poster_lines(job, product, parsed, provider, reasoning_models, instructions)
 
         job.mark_progress(1, "در حال تولید تصویر با FLUX")
         # reserved now, committed only if a file actually lands on disk
@@ -509,16 +533,14 @@ def generate_image_task(self, job_id, product_id, kind, style="", instructions="
         # for posters the real headline/price is drawn by code (Pillow + RTL).
         overlay_meta = {}
         if kind == GeneratedImage.Kind.POSTER:
-            headline = parsed.get("headline_fa") or product.name
-            subline = parsed.get("subline_fa") or ""
+            headline, subline = poster_text
             try:
                 from services.imaging.text_overlay import add_poster_text, format_price_fa
 
                 badge = format_price_fa(product.price, product.currency)
 
-                overlaid = Path(image_path).with_name(Path(image_path).stem + "_text.png")
-                colors = product.store.colors if isinstance(product.store.colors, dict) else {}
-                add_poster_text(image_path, overlaid, headline, subline, badge, accent=colors.get("primary") or "")
+                overlaid = Path(image_path).with_name(Path(image_path).stem + "_text.jpg")
+                add_poster_text(image_path, overlaid, headline, subline, badge, min_width=POSTER_WIDTH, **poster_copy.signature(product.store))
                 image_path = overlaid
                 overlay_meta = {
                     "text_overlay": {"headline": headline, "subline": subline, "badge": badge}

@@ -338,10 +338,10 @@ class TextEngineTests(SimpleTestCase):
 
 class BrandRoleTests(SimpleTestCase):
     """گروهِ آزمون‌های «نقشِ برند» — 4 آزمون."""
-    def test_five_roles_with_persian_names(self):
-        """آزمون: پنج نقش با نامِ فارسی."""
-        self.assertEqual(set(B.ROLES), {"coach", "shopkeeper", "cook", "courier", "advisor"})
-        self.assertEqual({r["fa"] for r in B.ROLES.values()}, {"مربی", "فروشنده", "آشپز", "پیک", "مشاور"})
+    def test_six_roles_with_persian_names(self):
+        """آزمون: شش نقش با نامِ فارسی."""
+        self.assertEqual(set(B.ROLES), {"coach", "shopkeeper", "cook", "courier", "farmer", "advisor"})
+        self.assertEqual({r["fa"] for r in B.ROLES.values()}, {"مربی", "فروشنده", "آشپز", "پیک", "کشاورز", "مشاور"})
         for key, r in B.ROLES.items():
             self.assertIn(r["background"], scenes.BACKGROUNDS)
             self.assertIn(r["pose"], poses.POSES)
@@ -370,7 +370,7 @@ class BrandRoleTests(SimpleTestCase):
     def test_roles_look_different(self):
         """آزمون: نقش‌ها با هم فرق دارند."""
         looks = {key: S.spec_hash(B.spec_from_brand(key, CHAGHER, "x")) for key in B.ROLES}
-        self.assertEqual(len(set(looks.values())), 5)
+        self.assertEqual(len(set(looks.values())), len(B.ROLES))
 
 
 class CopyGuardTests(SimpleTestCase):

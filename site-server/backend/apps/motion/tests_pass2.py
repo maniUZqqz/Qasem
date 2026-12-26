@@ -141,6 +141,57 @@ class PromiseTests(SimpleTestCase):
         self.assertEqual(ai.missing_points(good, self.IDEA), "")
         self.assertEqual(ai.missing_points(poor, "معرفیِ چغر"), "")
 
+    def test_points_come_first_and_reach_the_screen(self):
+        """نکته‌هایی که مدل نوشته جای سه کارتِ تعریف از برند می‌نشیند؛ طرحی که خودش آن‌ها را دارد دست نمی‌خورد (موشنِ ۹۲ چغر)."""
+        from apps.motion import ai
+
+        points = ["هر روز ساعتِ ثابتی را برای تمرین نگه دارید", "• شبِ قبل لباسِ تمرین را کنارِ در بگذارید", "۳. بعدِ هر تمرین وزنه‌ها را یادداشت کنید"]
+        praise = [{"type": "title", "title": "سه عادتِ کوچک"}, {"type": "kinetic_title", "text": "تمرینِ پیوسته"},
+                  {"type": "feature_cards", "title": "چغر چگونه کمک می‌کند؟", "cards": [{"title": "برنامه"}, {"title": "همکاری"}, {"title": "صرفه‌جویی"}]},
+                  {"type": "cta", "title": "شروع"}]
+        out = ai.place_points(praise, points, self.IDEA)
+        self.assertEqual([s["type"] for s in out], ["title", "kinetic_title", "checklist", "cta"])
+        self.assertEqual(out[2]["title"], "سه عادتِ کوچک")
+        self.assertEqual(out[2]["items"][1], "شبِ قبل لباسِ تمرین را کنارِ در بگذارید")
+        self.assertEqual(out[2]["items"][2], "بعدِ هر تمرین وزنه‌ها را یادداشت کنید")
+        self.assertEqual(ai.place_points(out, points, self.IDEA), out)
+        self.assertEqual([s["type"] for s in ai.place_points([praise[0], praise[3]], points, self.IDEA)], ["title", "checklist", "cta"])
+        self.assertEqual(ai.place_points(praise, ["کم"], self.IDEA), praise)
+        self.assertEqual(ai.place_points(praise, points, "معرفیِ چغر"), praise)
+
+    def test_the_schema_asks_for_the_points_before_the_scenes(self):
+        """کلیدِ points اولِ شِماست و فقط وقتی ایده وعده داده می‌آید."""
+        from apps.motion import ai, promptkit
+
+        schema = promptkit.json_schema(["checklist"])
+        self.assertEqual(list(ai.with_points_key(schema, self.IDEA)["properties"])[0], "points")
+        self.assertEqual(ai.with_points_key(schema, self.IDEA)["properties"]["points"]["minItems"], 3)
+        self.assertNotIn("points", schema["properties"])
+        self.assertIs(ai.with_points_key(schema, "معرفیِ چغر"), schema)
+        self.assertIn("benefit of the product", ai.points_rule("آبپاش: سه مزیتِ واقعی"))
+
+    def test_the_viewer_always_learns_where_to_go(self):
+        """بی شماره و نشانی در ایده، سایتِ ثبت‌شدهٔ فروشگاه می‌آید؛ اگر شماره‌ای روی صفحه هست چیزی اضافه نمی‌شود."""
+        from types import SimpleNamespace
+
+        from apps.motion import ai
+
+        shop = SimpleNamespace(social_links={"website": "https://chagher.ir/"})
+        out = ai.store_address([{"type": "title", "title": "خبر"}, {"type": "cta", "title": "شروع", "note": "برنامهٔ اختصاصی"}], shop)
+        self.assertEqual(out[-1]["note"], "برنامهٔ اختصاصی | chagher.ir")
+        self.assertEqual(ai.store_address(out, shop)[-1]["note"], "برنامهٔ اختصاصی | chagher.ir")
+        self.assertNotIn("note", ai.store_address([{"type": "cta", "title": "09199122517"}], shop)[0])
+        self.assertNotIn("note", ai.store_address([{"type": "cta", "title": "شروع"}], SimpleNamespace(social_links={}))[0])
+
+    def test_no_currency_after_a_word(self):
+        """«استعلام» یکا نمی‌گیرد؛ قیمتِ عددی می‌گیرد."""
+        from apps.motion import ai
+
+        base = {"style": "swiss-grid", "aspect": "9:16", "lang": "fa", "fps": 30, "brand": {}}
+        for price, unit in (("استعلام", ""), ("۱۲۰٬۰۰۰", "تومان")):
+            spec = ai.polish({**base, "scenes": [{"type": "price_card", "duration": 5, "name": "آبپاش", "price": price, "unit": "تومان"}]})
+            self.assertEqual(spec["scenes"][0].get("unit") or "", unit)
+
     def test_address_goes_to_the_last_scene(self):
         from apps.motion import ai
 

@@ -26,7 +26,7 @@ PALETTE_NAMES = {
 LIMB_COLOURS = ["#1f2430", "#d94a3d", "#2f7fd1", "#2e9e5b", "#e8a22b", "#8a4fd1", "#e0568f", "#1ba0a8", "#f26b21"]
 HEAD_STYLES = ("round", "tall", "wide")
 EYE_STYLES = ("dots", "round", "sleepy")
-HATS = ("none", "cap", "beanie", "headband", "tophat", "hood", "chef")
+HATS = ("none", "cap", "beanie", "headband", "tophat", "hood", "chef", "straw")
 HAIRS = ("none", "tuft", "spikes", "bob", "ponytail")
 NECK = ("none", "scarf", "tie", "bowtie")
 EXTRAS = ("none", "glasses", "backpack", "mask", "apron")
@@ -47,7 +47,7 @@ COLOUR_KEYS = ("limb_colour", "head_fill", "outline", "hat_colour", "hair_colour
 CHOICE_LABELS_FA: dict[str, dict[str, str]] = {
     "head_style": {"round": "گرد", "tall": "کشیده", "wide": "پهن"},
     "eye_style": {"dots": "نقطه‌ای", "round": "گرد", "sleepy": "خواب‌آلود"},
-    "hat": {"none": "بدونِ کلاه", "cap": "کلاهِ لبه‌دار", "beanie": "کلاهِ بافتنی", "headband": "هدبند", "tophat": "کلاهِ بلند", "hood": "کلاهِ کاپشن", "chef": "کلاهِ آشپز"},
+    "hat": {"none": "بدونِ کلاه", "cap": "کلاهِ لبه‌دار", "beanie": "کلاهِ بافتنی", "headband": "هدبند", "tophat": "کلاهِ بلند", "hood": "کلاهِ کاپشن", "chef": "کلاهِ آشپز", "straw": "کلاهِ حصیری"},
     "hair": {"none": "بدونِ مو", "tuft": "تکه‌مو", "spikes": "موی سیخ‌سیخی", "bob": "موی کوتاهِ گرد", "ponytail": "موی بسته"},
     "neck": {"none": "بدونِ گردن‌آویز", "scarf": "شال", "tie": "کراوات", "bowtie": "پاپیون"},
     "extra": {"none": "بدونِ وسیلهٔ اضافه", "glasses": "عینک", "backpack": "کوله‌پشتی", "mask": "ماسک", "apron": "پیش‌بند"},

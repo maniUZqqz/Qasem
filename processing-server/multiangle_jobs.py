@@ -36,7 +36,7 @@ import tempfile
 import threading
 import time
 
-VERSION = "1.1"
+VERSION = "1.2"
 HERE = os.path.dirname(os.path.abspath(__file__))
 ENGINE = os.path.join(HERE, "multiangle_engine.py")
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform.startswith("win") else 0
@@ -391,6 +391,10 @@ def _installer(agent):
 
 # ───────────────────────────────────────────── running the engine
 
+#: لایه‌های محصولِ بریده که سایت همراهِ عکس می‌فرستد (بدونِ آن‌ها همان راهِ نقشهٔ عمق)
+LAYERS = ("cutout", "plate", "shade")
+
+
 def _num(v, lo, hi, default):
     """عدد را در بازهٔ [lo, hi] نگه می‌دارد؛ نامعتبر ⇒ default.
 
@@ -445,6 +449,9 @@ def build_command(kind, p, py, files, out_dir, models, ff, provider):
             cmd += ["--focus", focus]
         if p.get("inpaint"):
             cmd.append("--inpaint")
+        if all(files.get(k) for k in LAYERS):                  # محصولِ بریده‌شده: سه لایهٔ جدا (`CardWarper`)
+            for k in LAYERS:
+                cmd += ["--" + k, files[k]]
         return cmd
     return base + ["selftest"] + common
 
@@ -572,6 +579,9 @@ def run(job, agent):
         files["input"] = job.input_path(p.get("input"))
         if not files["input"]:
             raise agent.JobError("the picture is not in the job package", retryable=False)
+        for key in LAYERS:
+            if p.get(key):
+                files[key] = job.input_path(p.get(key))
     work = os.path.join(job.dir, "multiangle-out")
     shutil.rmtree(work, ignore_errors=True)
     os.makedirs(work)

@@ -119,6 +119,97 @@ class SceneTests(SimpleTestCase):
         self.assertEqual(PS.stage_of_state(None), "")
 
 
+def pipe_png(size=(1000, 110), colour=(40, 40, 42)) -> Image.Image:
+    """کالای درازِ ساختگی: لولهٔ تیره با سرِ چپِ سبز و سرِ راستِ نارنجی."""
+    im = Image.new("RGBA", size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    w, h = size
+    d.rectangle([10, 20, w - 10, h - 20], fill=(*colour, 255))
+    d.rectangle([10, 8, 80, h - 8], fill=(20, 180, 60, 255))
+    d.rectangle([w - 80, 8, w - 10, h - 8], fill=(240, 120, 20, 255))
+    return im
+
+
+class StudioLayersTests(SimpleTestCase):
+    """لایه‌های جدا برای حرکتِ دوربین: زمینه، سایه و محصول کنارِ عکسِ استودیویی."""
+
+    def test_a_cutout_gets_three_layers_and_a_photo_none(self):
+        """عکسِ شفاف ⇒ سه فایلِ هم‌اندازه؛ در قابِ عمودی محصول بالاتر از دکمه‌های ریلز می‌ایستد. عکسِ معمولی ⇒ بی‌لایه."""
+        with tempfile.TemporaryDirectory() as d:
+            src, out = Path(d) / "a.png", Path(d) / "s.jpg"
+            im = Image.new("RGBA", (400, 300), (0, 0, 0, 0))
+            im.paste((60, 90, 40, 255), (60, 40, 340, 260))
+            im.save(src)
+            PS.studio(src, out, "reel")
+            got = PS.studio_layers(out)
+            self.assertEqual(sorted(got), ["cutout", "plate", "shade"])
+            sizes = {Image.open(f).size for f in [*got.values(), out]}
+            self.assertEqual(sizes, {(1080, 1920)})
+            box = Image.open(got["cutout"]).getchannel("A").getbbox()
+            self.assertLess(box[3], 1920 * 0.77)
+            photo = Path(d) / "b.jpg"
+            Image.new("RGB", (1200, 1200), "white").save(photo)
+            self.assertEqual(PS.studio_layers(PS.studio(photo, Path(d) / "c.jpg", "reel")), {})
+
+
+class LongProductTests(SimpleTestCase):
+    """کالای دراز (لوله، تیپ) «از بالا» و مورب می‌خوابد؛ روی میز یک خطِ نازکِ معلق می‌شد (پوسترِ ۳۷)."""
+
+    SIZE = (832, 1216)
+
+    def test_only_a_lying_long_product_takes_the_overhead_view(self):
+        """لوله بله؛ آبپاش و رایزرِ ایستاده نه."""
+        self.assertTrue(PS.is_long(PS.tidy(pipe_png())))
+        self.assertFalse(PS.is_long(PS.tidy(product_png())))
+        self.assertFalse(PS.is_long(PS.tidy(pipe_png().rotate(90, expand=True))))
+
+    def test_both_ends_of_a_very_long_pipe_are_inside_the_picture_above_the_headline(self):
+        """سرِ سبز و سرِ نارنجی هر دو در قاب و بالای جای تیتر دیده می‌شوند و قاب پر است."""
+        prep = PS.lay(PS.tidy(pipe_png()), self.SIZE, "POSTER")
+        a = np.asarray(prep.layer).astype(int)
+        for name, mask in (("green", (a[..., 1] > 140) & (a[..., 0] < 90)), ("orange", (a[..., 0] > 200) & (a[..., 2] < 90))):
+            ys, xs = np.nonzero(mask & (a[..., 3] > 200))
+            self.assertGreater(len(ys), 1500, name)
+            self.assertGreater(ys.min(), 10, name)
+            self.assertLess(ys.max(), self.SIZE[1] * 0.62, name)
+            self.assertGreater(xs.min(), 20, name)
+            self.assertLess(xs.max(), self.SIZE[0] - 20, name)
+        self.assertGreater(prep.box[3], self.SIZE[1] * 0.35)
+
+    def test_a_moderately_long_product_is_shown_once_and_whole(self):
+        """کالای نه‌چندان دراز یک بار و کامل می‌آید (هیچ لبه‌ای بریده نمی‌شود)."""
+        prep = PS.lay(PS.tidy(pipe_png((600, 190))), self.SIZE, "POSTER")
+        x, y, w, h = prep.box
+        self.assertGreater(x, 20)
+        self.assertLess(x + w, self.SIZE[0] - 20)
+        self.assertGreater(w, self.SIZE[0] * 0.6)
+        self.assertLess(y + h, self.SIZE[1] * 0.6)
+
+    def test_the_surface_contrasts_with_the_product_and_keeps_the_mood(self):
+        """کالای تیره روی سطحِ روشن؛ حال‌وهوای مزرعه با برگ می‌آید و صحنهٔ کارگردان (افق، میز) نه."""
+        self.assertTrue(PS.is_dark(PS.tidy(pipe_png())))
+        self.assertFalse(PS.is_dark(PS.tidy(pipe_png(colour=(210, 212, 215)))))
+        dark = PS.flat_prompt("A wooden workbench in a green field at sunrise", True)
+        self.assertIn("Pale sun-bleached wooden planks", dark)
+        self.assertIn("green leaves", dark)
+        self.assertNotIn("sunrise", dark)
+        self.assertIn("slate", PS.flat_prompt("", False))
+
+    def test_the_shadow_follows_the_product_and_the_pixels_stay(self):
+        """سایه کنارِ خودِ لوله است و رنگِ لوله دست نمی‌خورد."""
+        prep = PS.lay(PS.tidy(pipe_png()), self.SIZE, "POSTER")
+        scene = Image.new("RGB", self.SIZE, (214, 205, 190))
+        shaded = np.asarray(PS.cast_shadow(scene, prep)).astype(int)[..., 0]
+        self.assertLess(shaded.min(), 130)
+        self.assertGreater(shaded[-60:].min(), 208)              # پایینِ کادر سایه‌ای نیست
+        with tempfile.TemporaryDirectory() as d:
+            scene.save(Path(d) / "s.png")
+            out = Image.open(PS.finish(Path(d) / "s.png", prep, Path(d) / "o.png", "POSTER"))
+            solid = np.asarray(prep.layer.getchannel("A")) == 255
+            diff = np.abs(np.asarray(out).astype(int) - np.asarray(prep.layer.convert("RGB")).astype(int)).max(axis=-1)
+            self.assertLessEqual(int(diff[solid].max()), 1)
+
+
 class FlattenTests(SimpleTestCase):
     """گروهِ آزمون‌های «زمینهٔ سیاه» — 1 آزمون."""
 

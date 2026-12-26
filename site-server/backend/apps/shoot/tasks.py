@@ -1,4 +1,4 @@
-"""کارهای Celery ِ فیلم‌برداریِ هدایت‌شده (صفِ پیش‌فرضِ celery؛ همه روی سرورِ سایت به جز حذفِ پس‌زمینه)."""
+"""کارهای Celery ِ فیلم‌برداریِ هدایت‌شده (صفِ «ai»: صدای گوینده و حذفِ پس‌زمینه منتظرِ سرورِ پردازش می‌مانند و نباید چهار نخِ صفِ معمولی را ببندند)."""
 # ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
 # اجزای اصلی: analyze_task، voice_task، render_video_task، render_poster_task
 # وابسته به: shoot.models، shoot.render، shoot.services، shoot.voice
@@ -92,7 +92,7 @@ def render_video_task(output_id: int, user_id=None) -> None:
     _run_output(output_id, user_id, ShootOutput.Kind.VIDEO)
 
 
-@shared_task(ignore_result=True, soft_time_limit=600)
+@shared_task(ignore_result=True, soft_time_limit=1800)
 def render_poster_task(output_id: int, user_id=None) -> None:
     """تسکِ Celery: خروجیِ پوسترِ جلسه را رندر می‌کند.
     ورودی: output_id: int، user_id = None.

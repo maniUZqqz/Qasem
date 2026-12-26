@@ -60,8 +60,13 @@ def _points_rule(objective: str, scene_count: int, segment_duration: int) -> str
     )
 
 
+#: شکلِ کادر برای نویسندهٔ صحنه‌ها
+_FRAME_NOTE = {"9:16": "vertical 9:16 (Instagram reel): compose tall, the subject in the middle, free space above and below",
+               "1:1": "square 1:1 (feed post): the subject in the middle", "16:9": "horizontal 16:9"}
+
+
 def build_video_script_prompt(
-    product, intelligence, total_duration, segment_duration, objective, language="fa"
+    product, intelligence, total_duration, segment_duration, objective, language="fa", aspect="16:9"
 ) -> str:
     """پرامپت را می‌سازد: تعدادِ صحنه از مدتِ کل و مدتِ قطعه، زبانِ گفتار، هدف و دادهٔ محصول."""
     narration_lang = NARRATION_LANGUAGES.get(language, NARRATION_LANGUAGES["fa"])
@@ -85,7 +90,8 @@ def build_video_script_prompt(
         f"{intelligence_part}\n\n"
         f"Total duration: {total_duration} seconds, split into exactly {scene_count} scenes "
         f"of {segment_duration} seconds each.\n"
-        f"Campaign objective: {objective or 'فروش محصول'}\n\n"
+        f"Campaign objective: {objective or 'فروش محصول'}\n"
+        f"Frame shape: {_FRAME_NOTE.get(aspect, _FRAME_NOTE['16:9'])}\n\n"
         "The video is generated segment-by-segment with an image-to-video model; each "
         "segment starts from the LAST FRAME of the previous one, so visual continuity "
         "matters: keep the same product, environment, lighting and style across CONTINUE "

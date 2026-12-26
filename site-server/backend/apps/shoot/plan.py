@@ -406,6 +406,8 @@ def video_item(index: int, move: str, params: dict | None = None, *, instruction
         shot["direction"] = "none"
         shot["action"] = _clip_text(p.get("action"), 80)
     text = _clip_text(instruction, 220)
+    if move == "orbit":                                      # مدل در متن «۳۶۰ درجه» و در عدد ۱۸۰ نوشته بود؛ راهنمای روی صفحه از عدد کشیده می‌شود، پس متن هم همان را بگوید
+        text = re.sub(r"[0-9۰-۹]{2,3}(?= ?درجه)", fa_num(shot["degrees"]), text)
     shot["instruction"] = text if len(text) >= 8 else move_instruction(shot)
     shot["pre"] = f"{shot['title']}. {shot['instruction']}"
     shot["caption"] = _clip_text(caption, 60)
@@ -715,12 +717,13 @@ def _image_payload(product, limit: int = 2) -> list[str]:
     """
     from PIL import Image, ImageOps
 
+    from services.imaging.preprocess import flatten
+
     out = []
     for pi in list(product.images.all()[:limit]):
         try:
             with pi.image.open("rb") as fh:
-                img = ImageOps.exif_transpose(Image.open(fh))
-                img = img.convert("RGB")
+                img = flatten(ImageOps.exif_transpose(Image.open(fh)), (255, 255, 255))      # PNG ِ شفاف سیاه دیده نشود
                 img.thumbnail((768, 768))
                 buf = io.BytesIO()
                 img.save(buf, "JPEG", quality=85)
@@ -744,6 +747,52 @@ def friendly_error(exc) -> str:
     if "اتصال" in text or "Connection" in text:
         return "به سرویسِ هوش مصنوعی وصل نشد"
     return text[:100]
+
+
+#: دعوت به خریدِ مستقیم؛ برای کالایی که قیمتش منتشر نشده درست نیست
+_BUY_NOW = re.compile(r"بخرید|بخر\b|خرید کنید|خریداری|سفارش (?:دهید|بدهید|بده)")
+#: جمله‌ای که خودش دعوت است
+_CALL = re.compile(r"پیام|تماس|استعلام|ثبت ?نام|شروع کن|سفارش|بخر|خرید|دایرکت|سر بزن|مشورت|بپرس")
+
+
+def honest_raw(raw, product) -> dict:
+    """جوابِ مدل را پیش از `validate_plan` راست و یک‌لحن می‌کند: ادعا و کلیشه‌ای که در دادهٔ محصول نیست از ویژگی، کپشنِ نما، تیتر و متنِ گوینده برداشته می‌شود
+    (جایش الگوی آماده می‌نشیند). ویرایشِ خودِ کاربر از اینجا رد نمی‌شود. ورودی: خروجیِ خامِ مدل، محصول؛ خروجی: dict.
+
+    چرا (۱۴۰۵/۱۰/۰۵، تبلیغ‌های واقعی): گویندهٔ اباوان گفت «تضمین‌کنندهٔ عملکردِ طولانی‌مدت» و چغر «به بهترین نسخهٔ خودتون برسید … همین حالا بخرید»؛
+    اولی در دادهٔ محصول نبود، دومی کلیشه بود و کالا اصلاً قیمتِ منتشرشده نداشت."""
+    if not isinstance(raw, dict):
+        return raw
+    from apps.common import fa_register
+    from apps.common.fatext import normalize
+    from apps.content import poster_copy
+    from apps.products.pricing import product_is_inquiry
+
+    known = poster_copy.facts(product)
+    inquiry = product_is_inquiry(product)
+    raw = dict(raw)
+    raw["features"] = [f for f in raw.get("features") or [] if isinstance(f, str) and not poster_copy.unsupported(f, known)]
+    if len(raw["features"]) < 2:
+        raw["features"] = []                                   # یک ویژگی برای تبلیغ کم است؛ مشخصاتِ ثبت‌شده جایش می‌نشیند
+    raw["video"] = [{**v, "caption": "" if poster_copy.unsupported(str(v.get("caption") or ""), known) else fa_register.to_written(v.get("caption") or "")}
+                    if isinstance(v, dict) else v for v in raw.get("video") or []]
+    ad = dict(raw.get("ad")) if isinstance(raw.get("ad"), dict) else {}
+    ad.update(fa_register.unify({k: str(ad.get(k) or "") for k in ("headline", "cta", "voiceover")}))
+    if poster_copy.unsupported(ad["headline"], known):
+        ad["headline"] = ""
+    if poster_copy.unsupported(ad["cta"], known) or (inquiry and _BUY_NOW.search(normalize(ad["cta"]))):
+        ad["cta"] = ""
+    said = [s.strip() for s in re.split(r"(?<=[.!؟?])\s+", ad["voiceover"]) if s.strip()]
+    kept = [s for s in said if not poster_copy.unsupported(s, known) and not (inquiry and _BUY_NOW.search(normalize(s)))]
+    body = [s for s in kept if not _CALL.search(normalize(s))]
+    if len(" ".join(body)) < 25:
+        ad["voiceover"] = ""                                   # چیزی از متن نماند ⇒ نام + ویژگی‌ها + دعوت
+    elif len(body) == len(kept):
+        ad["voiceover"] = " ".join(kept).rstrip(" !.") + ". " + (ad["cta"] or default_cta(product)).rstrip(" !.") + "."
+    else:
+        ad["voiceover"] = " ".join(kept)
+    raw["ad"] = ad
+    return raw
 
 
 def ask_model(product) -> tuple[dict | None, str]:
@@ -790,5 +839,5 @@ def analyze(product) -> tuple[dict, str, list[str]]:
     raw, how = ask_model(product)
     if raw is None:
         return template_plan(product), "template", [f"تحلیلِ هوش مصنوعی انجام نشد ({how}) ⇐ الگوی آمادهٔ همین دسته."]
-    plan, problems = validate_plan(raw, product)
+    plan, problems = validate_plan(honest_raw(raw, product), product)
     return plan, "ai", [f"تحلیل با هوش مصنوعی ({how})."] + problems

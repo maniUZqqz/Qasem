@@ -672,7 +672,7 @@ def refresh(run: MultiAngleRun) -> MultiAngleRun:
     if job.state == S.COMPLETED:
         if run.state == MultiAngleRun.State.INGEST:
             return run                                                  # someone else is bringing it home
-        won = MultiAngleRun.objects.filter(pk=run.pk, state__in=(MultiAngleRun.State.QUEUED, MultiAngleRun.State.RUNNING)).update(state=MultiAngleRun.State.INGEST)
+        won = MultiAngleRun.objects.filter(pk=run.pk, state__in=(MultiAngleRun.State.QUEUED, MultiAngleRun.State.RUNNING)).update(state=MultiAngleRun.State.INGEST, updated_at=timezone.now())
         if won:
             run.refresh_from_db()
             try:

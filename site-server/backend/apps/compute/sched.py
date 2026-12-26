@@ -12,6 +12,9 @@
   * میانِ کوتاه‌ها، موتورِ همان کارِ قبلی (Ollama / ComfyUI / صدا) ترجیح دارد تا مدل بی‌دلیل بین حافظهٔ کارت و دیسک نرود،
     مگر قدیمی‌ترین کارِ کوتاهِ موتورِ دیگر بیش از ۱۰ دقیقه منتظر مانده باشد.
   * دانلودها (ollama.pull، node.models) آخرند و فقط وقتی گره کارِ دیگری ندارد.
+
+میانِ اولویت‌ها (۱۴۰۵/۱۰/۰۵): کارِ کاربر که منتظر می‌ماند پله‌پله جلو می‌آید (``effective``). پیش‌تر هر متنِ تازه (اولویتِ ۵۰) از عکسی که ۱۸ دقیقه منتظر بود
+(اولویتِ ۱۰۰) جلو می‌زد و با چند مشتری نوبتِ عکس هیچ‌وقت نمی‌رسید. جوابِ گفتگوی زنده (اولویتِ ۲۰) همیشه جلوتر می‌ماند و کارِ پس‌زمینه پیر نمی‌شود.
 """
 # ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
 # اجزای اصلی: engine_of، est_seconds، job_class، burst_of، order، system_turn، after_claim، light_only و 1 مورد دیگر
@@ -30,6 +33,12 @@ LONG_MAX_WAIT = timedelta(hours=2)
 SAME_ENGINE_MAX_WAIT = timedelta(minutes=10)
 DEFAULT_BURST = 12
 
+#: پیرشدنِ کارِ کاربر: بعد از AGING_GRACE هر دقیقه این‌قدر از عددِ اولویت کم می‌شود (عکس ۱۰، ویدیوی بلند ۴) تا کفِ AGED_FLOOR
+AGING_GRACE_S = 180
+AGING_PER_MINUTE = {"short": 10, "medium": 10, "long": 4}
+AGED_FLOOR = 45
+#: بالاتر از این عدد کارِ پس‌زمینه و دسته‌ای است (نمونهٔ سبک‌ها، آزمونِ خودکار) و همیشه پشتِ کارِ کاربر می‌ماند
+AGING_MAX_PRIORITY = 110
 #: کارهایی که پهنای‌باند می‌گیرند نه کارت؛ فقط وقتی گره بی‌کار است
 DOWNLOAD_KINDS = ("ollama.pull", "node.models")
 #: کارهایی که کارتِ گرافیک را اشغال نمی‌کنند: «راهروی سبک» ِ گره (کنارِ یک کارِ بلند) فقط همین‌ها را می‌گیرد
@@ -107,15 +116,29 @@ def burst_of(settings_obj=None) -> int:
         return DEFAULT_BURST
 
 
+def effective(job, node, now) -> int:
+    """اولویتِ مؤثرِ کار با حسابِ انتظار: هرچه بیشتر مانده، عددِ کمتر (جلوتر)، تا کفِ ``AGED_FLOOR``.
+
+    ورودی: job، node، now؛ خروجی: int. کارِ فوری (≤ ۴۵)، کارِ پس‌زمینه (> ۱۱۰)، دانلود و متنِ پس‌زمینه (اولویتِ ۸۰) عوض نمی‌شوند."""
+    p = job.priority
+    if p <= AGED_FLOOR or p > AGING_MAX_PRIORITY or (job.kind.startswith("ollama.") and p >= 80):
+        return p
+    rate = AGING_PER_MINUTE.get(job_class(job, node), 0)
+    minutes = int(max(0.0, (now - _since(job, now)).total_seconds() - AGING_GRACE_S) // 60)
+    return max(AGED_FLOOR, p - rate * minutes) if rate and minutes else p
+
+
 def order(node, candidates, auto, node_busy: bool = False, burst: int = DEFAULT_BURST, now=None):
-    """candidates: already sorted by (priority, created_at). Returns them in the order they should be offered to the node."""
+    """candidates: sorted by (priority, created_at). Returns them in the order they should be offered to the node (waiting raises a job: ``effective``)."""
     now = now or timezone.now()
     out = []
     i = 0
     cands = list(candidates)
+    rank = {j.pk: effective(j, node, now) for j in cands}
+    cands.sort(key=lambda j: rank[j.pk])                              # پایدار: هم‌عددها به همان ترتیبِ ورود
     while i < len(cands):
         j = i
-        while j < len(cands) and cands[j].priority == cands[i].priority:
+        while j < len(cands) and rank[cands[j].pk] == rank[cands[i].pk]:
             j += 1
         out.extend(_order_band(node, cands[i:j], auto, node_busy, burst, now))
         i = j

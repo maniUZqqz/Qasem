@@ -354,12 +354,28 @@ EMPTY = ("Eye-level view of an EMPTY display surface: the surface fills the lowe
          "Commercial product photography backdrop, high detail, natural light falloff")
 
 
+#: «میزِ چوبی در کارگاه، نورِ پنجره» را FLUX آشپزخانه می‌کشید (عکسِ ۴۴ اباوان: شیرِ چدنی میانِ گلدان و کابینت)؛ جزئیاتِ خودِ جا باید گفته شود
+_PLACES = (
+    (re.compile(r"\b(?:workshop|work-?bench|garage|factory|warehouse|industrial|plant room|pump (?:room|house))s?\b", re.I),
+     "the background is an industrial workshop with a raw concrete wall, steel racks stacked with pipes and metal fittings, and hanging hand tools"),
+    (re.compile(r"\b(?:gym|fitness|weight room)\b", re.I), "the background is a training hall with barbell racks and black rubber flooring"),
+    (re.compile(r"\bgreenhouses?\b", re.I), "the background is a commercial greenhouse with long rows of crops under a steel and glass roof"),
+)
+
+
+def _place_detail(scene: str) -> str:
+    """جزئیاتِ جای صحنه برای مدلِ تصویر («» اگر جا از این فهرست نیست). ورودی: توصیفِ انگلیسی؛ خروجی: متن."""
+    return next((text for rx, text in _PLACES if rx.search(scene)), "")
+
+
 def stage_prompt(scene: str, kind: str) -> str:
     """پرامپتِ «صحنهٔ خالی» برای FLUX. ورودی: توصیفِ انگلیسیِ صحنه (بی‌نامِ محصول؛ خالی ⇒ پیش‌فرض)، نوع؛ خروجی: متن."""
     base = " ".join(str(scene or "").split()).strip(" .,") or DEFAULT_STAGE.get(kind, DEFAULT_STAGE[""])
+    place = _place_detail(base)
     if not _SURFACE.search(base):
         far = " ".join(_FOREGROUND.sub(" ", base).split()).strip(" .,")
         base = f"{GROUND}; far behind it, out of focus: {far[:1].lower()}{far[1:]}"
+    base = f"{base}; {place}" if place else base
     poster = kind == "POSTER"                              # محصول بالاتر می‌نشیند و نیمهٔ پایین جای نوشته است ⇒ سطح باید از میانهٔ کادر شروع شود
     tail = ", camera slightly above the surface, its front half falls into calm soft shadow" if poster else ""
     return f"{base}. {EMPTY.format(part='60 percent' if poster else 'third')}{tail}."

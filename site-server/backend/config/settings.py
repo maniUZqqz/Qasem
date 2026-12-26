@@ -1051,6 +1051,9 @@ CELERY_BEAT_SCHEDULE["compute-maintenance"] = {
 # درخواست‌های هوش مصنوعیِ «در صفِ سرورِ پردازش» (compute.deferred): کارِ هوش مصنوعی است و تا ۱۵ دقیقه منتظرِ نوبتِ گره می‌ماند ⇒ روی صفِ «ai» ِ nm-celery-node؛
 # نخِ صفِ دقیقه‌ای (celery، ۴ نخ) را اشغال نکند
 CELERY_TASK_ROUTES["apps.compute.tasks.run_deferred"] = {"queue": "ai"}
+# نتیجهٔ سرورِ پردازش بی‌بازبودنِ صفحه به فروشگاه بیاید (compute.homecoming)؛ آوردنِ ویدیو چند ثانیه تا چند دقیقه است ⇒ صفِ ai
+CELERY_BEAT_SCHEDULE["compute-bring-home"] = {"task": "apps.compute.tasks.bring_home", "schedule": 120.0, "options": {"expires": 100}}
+CELERY_TASK_ROUTES["apps.compute.tasks.bring_home"] = {"queue": "ai"}
 # هر کارِ دیگری که جوابِ مدلِ متن، زیرنویس یا گفتار را «منتظر می‌ماند». پیش‌تر در صفِ ۴نخیِ celery بودند: چهار زیرنویسِ منتظر کافی بود تا بریدنِ یک ویدیو هم شروع نشود
 # (آزمونِ دو فروشگاه، ۱۴۰۵/۱۰/۰۵). کارِ سنگینِ خودِ سایت (رندر، موج، پراکسی) عمداً در celery می‌ماند.
 for _name in (
@@ -1059,7 +1062,7 @@ for _name in (
     "apps.content.tasks_editing.translate_captions_task", "apps.content.tasks_editing.build_subtitles_task",
     "apps.customers.tasks.analyse_call", "apps.customers.tasks.answer_inbound", "apps.customers.tasks.retry_conversation",
     "apps.customers.tasks.retry_failed_ai_replies", "inbox.answer_later", "apps.mktplan.tasks.run_plan_task",
-    "apps.mobile.tasks.process_call", "apps.regen.tasks.prepare_session_task", "apps.shoot.tasks.analyze_task", "apps.shoot.tasks.voice_task",
+    "apps.mobile.tasks.process_call", "apps.regen.tasks.prepare_session_task", "apps.shoot.tasks.*",
     "apps.photoedit.tasks.run_design_task", "apps.photoedit.tasks.genfill_translate_job_task", "apps.projects.tasks.run_site_job",
     "apps.growth_engine.extraction.tasks.run_extraction_job", "apps.growth_engine.outreach.tasks.run_prepare_job",
 ):

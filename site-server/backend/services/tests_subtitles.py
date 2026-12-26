@@ -23,6 +23,17 @@ from services.video import subtitles as sub
 SENTENCE = "این کفش چرم طبیعی است. دو سال ضمانت دارد، و ارسالش رایگان است."
 
 
+class UprightFrameTests(SimpleTestCase):
+    """زیرنویس در ریلزِ عمودی (۴٫۵۳)."""
+
+    def test_the_letters_shrink_with_the_width_not_the_height(self):
+        """کادرِ افقی همان ۵٫۵٪؛ ریلز کوچک‌تر تا جمله در دو سطر جا شود."""
+        self.assertEqual(sub.size_for_frame(5.5, 1280, 720), 5.5)
+        self.assertAlmostEqual(sub.size_for_frame(5.5, 720, 1280), 4.18, places=2)
+        self.assertEqual(sub.size_for_frame(2.0, 720, 1280), 3.0)
+        self.assertEqual(sub.size_for_frame(5.5, 0, 0), 5.5)
+
+
 class SplittingTests(SimpleTestCase):
     """مجموعهٔ آزمون‌های «Splitting Tests» (پایه: SimpleTestCase)."""
 

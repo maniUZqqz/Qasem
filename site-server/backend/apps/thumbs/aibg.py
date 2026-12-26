@@ -116,6 +116,9 @@ def txt2img_choice(caps) -> dict:
 def build_graph(choice: dict, prompt: str, seed: int, size: tuple[int, int], *, steps: int | None = None,
                 guidance: float | None = None, prefix: str = FILENAME_PREFIX) -> dict:
     """گرافِ API ِ ComfyUI برای متن‌به‌تصویرِ FLUX (فقط نودهای هستهٔ ComfyUI)."""
+    from services.ai.modest import modest_people
+
+    prompt = modest_people(prompt)                       # آدمِ پشتِ کاور هم لباسِ کامل دارد
     g: dict = {}
     if choice["loader"] == "checkpoint":
         g["10"] = {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": choice["ckpt"]}}

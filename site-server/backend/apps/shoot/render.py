@@ -19,6 +19,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from pathlib import Path
 
@@ -48,12 +49,36 @@ def _even(x: float) -> int:
     return int(round(x / 2)) * 2
 
 
+#: نمای افقی در کادرِ عمودی تا این نسبت از دو طرف بریده می‌شود تا نوارِ باریک نباشد؛ نمای عمودی در کادرِ مربع همین‌طور از بالا و پایین
+WIDE_KEEP, TALL_KEEP = 1.25, 0.8
+#: بلندیِ صدای تبلیغ برای شبکه‌های اجتماعی (LUFS) و سقفِ قله (dBTP)
+LUFS, PEAK = -14.0, -1.0
+
+
 def fit_graph(src_w: int, src_h: int, W: int, H: int, inp: str, out: str) -> str:
-    """کادرِ مقصد: نزدیک به همان نسبت ⇐ برش؛ خیلی متفاوت (افقی در ۹:۱۶) ⇐ روی نسخهٔ محوشدهٔ خودش."""
+    """کادرِ مقصد: نزدیک به همان نسبت ⇐ برش؛ خیلی متفاوت (افقی در ۹:۱۶) ⇐ روی نسخهٔ محوشدهٔ خودش، با کمی برش و لبهٔ محو.
+
+    پیش از ۴٫۵۳ نمای افقی نواری با لبهٔ تیز وسطِ کادر بود و تبلیغ سرهم‌بندی دیده می‌شد. ماسکِ لبه یک بار ساخته و تکرار می‌شود (ارزان)."""
     ar_s = (src_w or W) / max(1, (src_h or H))
     ar_d = W / H
     if abs(ar_s / ar_d - 1) < 0.28:
         return f"[{inp}]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1[{out}]"
+    wide = ar_s > ar_d
+    ar_f = min(ar_s, max(ar_d, WIDE_KEEP)) if wide else max(ar_s, min(ar_d, TALL_KEEP))
+    fw, fh = (W, _even(W / ar_f)) if wide else (_even(H * ar_f), H)
+    if abs(ar_f / ar_d - 1) < 0.05:
+        return f"[{inp}]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1[{out}]"
+    if all(media.has_filter(x) for x in ("geq", "alphamerge", "loop")):
+        side, axis = (fh, "Y") if wide else (fw, "X")
+        soft = max(8, int(side * 0.07))
+        return (f"[{inp}]split=2[{out}a][{out}b];"
+                f"[{out}a]scale={_even(W / 4)}:{_even(H / 4)}:force_original_aspect_ratio=increase,"
+                f"crop={_even(W / 4)}:{_even(H / 4)},boxblur=10:2,scale={W}:{H},eq=brightness=-0.06[{out}bg];"
+                f"[{out}b]scale={fw}:{fh}:force_original_aspect_ratio=increase,crop={fw}:{fh},setsar=1,format=yuva420p[{out}fg];"
+                f"color=c=black:s={fw}x{fh}:r={FPS},trim=end_frame=1,format=gray,"
+                f"geq=lum='255*clip(min({axis}\\,{side - 1}-{axis})/{soft}\\,0\\,1)',loop=loop=-1:size=1:start=0[{out}m];"
+                f"[{out}fg][{out}m]alphamerge=shortest=1[{out}fa];"
+                f"[{out}bg][{out}fa]overlay=(W-w)/2:(H-h)/2:shortest=1,setsar=1,format=yuv420p[{out}]")
     return (f"[{inp}]split=2[{out}a][{out}b];"
             f"[{out}a]scale={_even(W / 4)}:{_even(H / 4)}:force_original_aspect_ratio=increase,"
             f"crop={_even(W / 4)}:{_even(H / 4)},boxblur=10:2,scale={W}:{H},eq=brightness=-0.06[{out}bg];"
@@ -226,6 +251,19 @@ def add_audio(silent: Path, out: Path, total: float, voice_mp3: Path | None) -> 
     return out
 
 
+def settle_audio(path: Path) -> dict:
+    """بلندیِ صدای فایلِ نهایی را به ‎-14 LUFS می‌رساند (تصویر دست نمی‌خورد)؛ خطا ⇒ فایل همان می‌ماند. ورودی: فایل؛ خروجی: dict ِ گزارش یا {}.
+
+    تبلیغِ واقعیِ اباوان (۱۰/۰۵) با میانگینِ ‎-31 dB کنارِ ریلزهای دیگر تقریباً بی‌صدا بود."""
+    from services.editing import audioqc
+
+    try:
+        return audioqc.settle_loudness(path, target=LUFS, tp=PEAK) or {}
+    except Exception as exc:  # noqa: BLE001 — صدای کم بهتر از تبلیغِ نساخته است
+        logger.warning("shoot: loudness not settled for %s: %s", path.name, exc)
+        return {}
+
+
 def _trim_window(take_dur: float, want: float) -> tuple[float, float]:
     """پنجرهٔ برش (شروع، مدت) را برای برداشتی به درازای take_dur و مدتِ دلخواه تعیین می‌کند.
     ورودی: take_dur: float، want: float؛ خروجی: tuple[float, float].
@@ -254,7 +292,29 @@ def music_path(store, asset_id) -> tuple[Path | None, str]:
     return studio.asset_path(asset), asset.title or asset.text[:40]
 
 
+#: تدوینِ تبلیغ دو هستهٔ سرورِ سایت را می‌گیرد: هم‌زمان یکی. انتظار برای صدای گوینده بیرونِ این نوبت است
+_edit_slot = threading.Semaphore(1)
+
+
 def render_video(output: ShootOutput, user=None, progress=lambda f, m: None) -> dict:
+    """ویدیوی تبلیغاتی را می‌سازد: اول صدای گوینده (انتظارِ سرورِ پردازش، بی‌اشغالِ نوبت)، بعد تدوین (هم‌زمان فقط یکی). ورودی/خروجی: مثلِ ``_render_video``."""
+    held = []
+
+    def take_slot() -> None:
+        """نوبتِ تدوین را می‌گیرد (یک بار)."""
+        if not _edit_slot.acquire(blocking=False):
+            progress(0.08, "در نوبتِ تدوین")
+            _edit_slot.acquire()
+        held.append(True)
+
+    try:
+        return _render_video(output, user, progress, take_slot)
+    finally:
+        if held:
+            _edit_slot.release()
+
+
+def _render_video(output: ShootOutput, user, progress, take_slot) -> dict:
     """ویدیوی تبلیغاتی را از برداشت‌های جلسه می‌سازد (نماها، گذار، صدا، موسیقی) و نتیجه را برمی‌گرداند.
     ورودی: output: ShootOutput، user = None، progress = …؛ خروجی: dict.
     اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ خطا: ValueError؛ فراخوانی‌ها:
@@ -292,6 +352,7 @@ def render_video(output: ShootOutput, user=None, progress=lambda f, m: None) -> 
             notes.append(f"گوینده ساخته نشد ({str(exc)[:120]}) ⇐ بی‌گوینده.")
             voice_mp3 = None
 
+    take_slot()
     # ── نماها
     shots = plan.get("video") or []
     segments: list[tuple[Path, float]] = []
@@ -396,6 +457,9 @@ def render_video(output: ShootOutput, user=None, progress=lambda f, m: None) -> 
             final = with_audio
     else:
         final = with_audio
+    loud = settle_audio(final) if (voice_mp3 is not None or mpath is not None) else {}
+    if loud:
+        steps.append({"step": "بلندیِ صدا به اندازهٔ شبکه‌های اجتماعی", "where": "سرورِ سایت (ffmpeg)"})
 
     rel = f"{session.dir_rel}/out/video_{output.aspect.replace(':', 'x')}_v{output.version}_{output.pk}.mp4"
     dest = media.abs_path(rel)
@@ -411,7 +475,7 @@ def render_video(output: ShootOutput, user=None, progress=lambda f, m: None) -> 
         pass
     return {"file": rel, "thumb": thumb_rel, "stats": {
         "seconds": round(total, 1), "render_seconds": round(time.monotonic() - t0, 1), "segments": used,
-        "stabilized": stabilize, "voice_engine": voice_engine, "music": mtitle, "notes": notes, "steps": steps,
+        "stabilized": stabilize, "voice_engine": voice_engine, "loudness": loud, "music": mtitle, "notes": notes, "steps": steps,
         "size": dest.stat().st_size}}
 
 
@@ -441,9 +505,9 @@ def render_poster(output: ShootOutput, user=None, progress=lambda f, m: None) ->
     cutout, note = None, ""
     if opts.get("cutout", True):
         progress(0.2, "حذفِ پس‌زمینه روی سرورِ پردازش (اگر روشن باشد)")
-        cutout, note = poster.request_cutout(session, take, user)
+        cutout, note = poster.request_cutout(session, take, user, lambda message: progress(0.2, message))
         steps.append({"step": "حذفِ پس‌زمینه" if cutout is not None else "زمینهٔ محو و رنگی",
-                      "where": "سرورِ پردازش (GPU)" if cutout is not None else "سرورِ سایت (Pillow)"})
+                      "where": "سرورِ پردازش (GPU)" if cutout is not None and (take.checks or {}).get("cutout_by") != "upload" else "سرورِ سایت (Pillow)"})
     progress(0.8, "چیدنِ متن و قیمت")
     photo = Image.open(media.abs_path(take.file)).convert("RGB")
     img = poster.compose(

@@ -69,3 +69,11 @@ def run_deferred(uid):
     from . import deferred
 
     return deferred.run(uid)
+
+
+@shared_task(name="apps.compute.tasks.bring_home", ignore_result=True)
+def bring_home():
+    """تسکِ Celery (beat، هر ۲ دقیقه): نتیجهٔ تمام‌شدهٔ بخش‌هایی که خودشان پیگیری ندارند را به فروشگاه می‌آورد. خروجی: {بخش: تعداد}."""
+    from . import homecoming
+
+    return homecoming.tick()

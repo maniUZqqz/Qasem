@@ -32,6 +32,7 @@ from apps.photoedit import brand as photo_brand
 from apps.photoedit import ops
 from apps.photoedit import services as photo
 from apps.photoedit.models import PhotoAsset
+from services.imaging.preprocess import flatten
 
 from . import aibg, cutout, hooks, palette
 from . import primitives as P
@@ -128,7 +129,7 @@ def prepare_inputs(store, spec: dict, *, allow_matting: bool = True) -> tuple[R.
         a = _asset(store, bg["asset"])
         img = cutout.load_asset(a) if a is not None else None
         if img is not None:
-            inp.background = img.convert("RGB")
+            inp.background = flatten(img)                            # PNG ِ شفاف زمینهٔ سیاه نشود
         else:
             notes.append("عکسِ پس‌زمینه در کتابخانه پیدا نشد؛ پس‌زمینهٔ خودکار گذاشته شد.")
     for aid in spec.get("extra_assets") or []:

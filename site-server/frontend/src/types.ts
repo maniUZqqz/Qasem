@@ -614,6 +614,8 @@ export interface VideoScriptInfo {
   objective: string;
   cta: string;
   total_duration: number;
+  /** شکلِ ویدیو؛ سناریوی تازه عمودی است. */
+  aspect?: "9:16" | "1:1" | "16:9";
   narration_language: "fa" | "en";
   status: "DRAFT" | "GENERATING" | "READY" | "FAILED";
   final_video: string | null;

@@ -261,6 +261,7 @@ class VideoScriptSerializer(serializers.ModelSerializer):
             "objective",
             "cta",
             "total_duration",
+            "aspect",
             "narration_language",
             "status",
             "final_video",

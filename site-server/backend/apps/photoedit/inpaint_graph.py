@@ -223,12 +223,15 @@ def grow_for(size) -> int:
 
 
 def effective_prompt(prompt: str) -> str:
-    """دستورِ پرکردن را تمیز می‌کند (فاصله‌ها)؛ خالی ⇒ پیش‌فرضِ حذفِ شیء.
+    """دستورِ پرکردن را تمیز می‌کند (فاصله‌ها)؛ خالی ⇒ پیش‌فرضِ حذفِ شیء. آدمی که تازه ساخته می‌شود لباسِ کامل دارد (services.ai.modest).
     ورودی: prompt: str؛ خروجی: str.
     """
+    from services.ai.modest import modest_people
+
     p = " ".join(str(prompt or "").split()).strip()
     if not p:
         return DEFAULT_PROMPT
+    p = modest_people(p)
     return p if p.endswith((".", "!", "؟", "?")) else f"{p}, {PROMPT_SUFFIX}"
 
 

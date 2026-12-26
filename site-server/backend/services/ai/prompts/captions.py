@@ -140,6 +140,7 @@ def validate_captions(parsed, requested_platforms, *, product=None, strict=True)
       out of `problems`, so the owner still gets a draft — `caption_guard` then
       names each problem beside the text.
     """
+    from apps.common import fa_register
     from apps.content import caption_rules as rules
 
     if not isinstance(parsed, dict):
@@ -201,6 +202,7 @@ def validate_captions(parsed, requested_platforms, *, product=None, strict=True)
         for key in lengths:
             item[key] = rules.tidy_lines(item[key])
         fields = (*lengths, "cta")
+        item.update(fa_register.unify({key: item[key] for key in fields}))     # «کمک می‌کنه» کنارِ «تبدیل می‌شود» ⇒ همه معیار
         item.update(rules.limit_emoji_budget({key: item[key] for key in fields}, limits["emoji"]))
 
         # 2) what only a better answer can fix

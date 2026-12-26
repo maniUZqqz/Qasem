@@ -148,6 +148,32 @@ class SchedulerTests(_Base):
         self.job("ollama.generate", priority=50)
         self.assertEqual(SV.claim(self.node).kind, "comfy.profile")
 
+    def _waited(self, job, minutes):
+        """کار را «این‌قدر دقیقه منتظر» می‌کند. ورودی: کار، دقیقه؛ خروجی: همان کار."""
+        ComputeJob.objects.filter(pk=job.pk).update(queued_at=timezone.now() - timedelta(minutes=minutes))
+        return job
+
+    def test_a_picture_is_not_starved_by_a_stream_of_texts(self):
+        """عکسِ مشتری (۱۰۰) که ۹ دقیقه منتظر مانده جلوتر از متنِ تازه (۵۰) می‌رود؛ زودتر از آن نه."""
+        picture = self._waited(self.job("comfy.profile", payload={"profile": "flux-product-fast"}), 5)
+        self.job("ollama.generate", priority=50, payload={"i": 1})
+        self.assertEqual(SV.claim(self.node).kind, "ollama.generate")
+        self._waited(picture, 9)
+        self.job("ollama.generate", priority=50, payload={"i": 2})
+        self.assertEqual(SV.claim(self.node).pk, picture.pk)
+
+    def test_aging_never_passes_a_live_chat_and_ignores_background_work(self):
+        """گفتگوی زنده (۲۰) همیشه جلوتر است؛ کارِ پس‌زمینه (۱۶۰) و متنِ پس‌زمینه (۸۰) با انتظار جلو نمی‌آیند؛ ویدیوی بلند آرام‌تر پیر می‌شود."""
+        now = timezone.now()
+        rank = lambda job, minutes: sched.effective(ComputeJob.objects.get(pk=self._waited(job, minutes).pk), self.node, now)   # noqa: E731
+        self.assertEqual(rank(self.job("ollama.generate", priority=20), 60), 20)
+        self.assertEqual(rank(self.job("comfy.profile", priority=160, payload={"profile": "flux-product-fast"}), 600), 160)
+        self.assertEqual(rank(self.job("ollama.generate", priority=80, payload={"b": 1}), 60), 80)
+        self.assertEqual(rank(self.job("comfy.profile", payload={"profile": "flux-product-fast"}), 60), sched.AGED_FLOOR)
+        wan = self.job("comfy.profile", payload={"profile": "wan22-480p-short"})
+        self.assertGreater(rank(wan, 10), 50)
+        self.assertEqual(rank(wan, 20), sched.AGED_FLOOR)
+
     def test_downloads_run_only_when_nothing_else_waits(self):
         """آزمون: دانلودها فقط وقتی چیزِ دیگری منتظر نیست اجرا می‌شوند."""
         pull = self.job("ollama.pull", payload={"tag": "qwen3:8b"})

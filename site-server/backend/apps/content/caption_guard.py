@@ -52,6 +52,8 @@ _PRICE = re.compile(r"(\d[\d,.٬،]*\s*(?:هزار\s*|میلیون\s*)?(?:توم
 #: a long text should end where a sentence ends (or on an emoji)
 _SENTENCE_END = tuple(".!؟?…)»\"'")
 _LONG_MIN_CHARS = 120
+#: «پیام بدهید: https://wa.me/98…»، «@shop» یا شمارهٔ تلفن هم پایانِ درستِ متن است
+_ENDS_WITH_CONTACT = re.compile(r"(?:https?://\S+|www\.\S+|[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}(?:/\S*)?|@\w[\w.]*|[0-9۰-۹][0-9۰-۹ \-]{6,})$")
 
 # ── Round 3 (review of 2026-11-13): errors a reader sees at once that none of the rules above could see ──
 _PERSIAN_LETTER = re.compile(r"[\u0600-\u06FF]")
@@ -208,6 +210,7 @@ def check(caption, banned: list[str] | None = None, hook_counts: dict[str, int] 
     if (
         len(long_text) >= _LONG_MIN_CHARS
         and not long_text.endswith(_SENTENCE_END)
+        and not _ENDS_WITH_CONTACT.search(long_text)
         and not _EMOJI.search(long_text[-1])
     ):
         add("truncated", "متنِ بلند ناتمام به نظر می‌رسد (جمله به نقطه نرسیده) — پیش از انتشار تکمیلش کنید.")

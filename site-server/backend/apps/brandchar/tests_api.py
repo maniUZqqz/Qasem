@@ -422,6 +422,20 @@ class ConceptTests(Base):
         self.assertEqual(b["character"]["concept"]["description"], "فروشندهٔ عینکی با کلاه")
         self.assertEqual(self.api.get(f"{self.base}/concepts/").json()["items"][0]["chosen"], 1)
 
+    def test_prop_and_outfit_belong_to_the_trade(self):
+        """«کشاورز با هالتر» برای فروشندهٔ آبپاش: وسیله و لباسِ بی‌ربط عوض می‌شود، گفتهٔ خودِ کاربر و مربی نه."""
+        from . import concepts
+
+        gym = {"concepts": [{"title": "الف", "why": "با استایلِ ورزشی و نگاهِ مصمم حسِ دوام می‌دهد.", "traits": {"prop": "barbell", "outfit": "tank"}},
+                            {"title": "ب", "why": "با نقشهٔ مزرعه در دست حسِ برنامه‌ریزی و اعتماد می‌دهد.", "traits": {"prop": "map", "outfit": "hoodie"}}]}
+        out = concepts.generate(self.store, "کشاورزِ خوش‌رو", ask=lambda _s, _p: gym, n=2)["options"]
+        self.assertEqual((out[0]["doc"]["prop"], out[0]["doc"]["outfit"], out[0]["why"]), ("clipboard", "tshirt", concepts.WHY_AI))
+        self.assertEqual((out[1]["doc"]["prop"], out[1]["doc"]["outfit"]), ("map", "hoodie"))
+        said = concepts.generate(self.store, "کشاورز با هالتر", ask=lambda _s, _p: gym, n=1)["options"][0]
+        self.assertEqual(said["doc"]["prop"], "barbell")
+        coach = concepts.generate(self.store, "مربیِ باشگاه", ask=lambda _s, _p: gym, n=1)["options"][0]
+        self.assertEqual((coach["doc"]["prop"], coach["doc"]["outfit"]), ("barbell", "tank"))
+
     def test_ai_answer_is_clamped_to_the_library(self):
         """آزمون: پاسخِ هوش‌مصنوعی در محدودهٔ کتابخانه نگه داشته می‌شود."""
         from . import concepts

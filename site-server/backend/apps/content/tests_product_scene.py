@@ -114,6 +114,10 @@ class SceneTests(SimpleTestCase):
     def test_the_stage_has_a_default_and_comes_from_the_scene_state(self):
         """آزمون: بی‌توصیف ⇒ صحنهٔ پیش‌فرض؛ در ویدیو مکان و نورِ همان صحنه."""
         self.assertIn("studio backdrop", PS.stage_prompt("", "ENHANCED"))
+        workshop = PS.stage_prompt("Weathered wooden workbench in a workshop, daylight from a window", "ENHANCED")      # عکسِ ۴۴: آشپزخانه شد
+        self.assertIn("steel racks stacked with pipes", workshop)
+        self.assertTrue(workshop.startswith("Weathered wooden workbench"))
+        self.assertNotIn("steel racks", PS.stage_prompt("Marble table top in a bright cafe", "PRODUCT_SHOT"))
         self.assertIn("table top", PS.stage_prompt("", "PRODUCT_SHOT"))
         self.assertEqual(PS.stage_of_state({"location": "orchard at dawn.", "lighting": "low warm sun"}), "orchard at dawn, low warm sun")
         self.assertEqual(PS.stage_of_state(None), "")

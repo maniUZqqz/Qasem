@@ -190,7 +190,30 @@ def rule_options(store, description: str, brand: list[str], *, logo: bool, n: in
 
 SYSTEM = ("You help a brand design a cartoon mascot from a short Persian description. Reply with ONE JSON object only. "
           "You may ONLY choose values from the given option lists (never invent new values, never describe a real person or a famous character). "
-          "Give 4 different concepts. Colours are #rrggbb. why = one full natural Persian sentence of 8 to 16 words: what the viewer feels and why it suits this business.")
+          "Give 4 different concepts. Colours are #rrggbb. why = one full natural Persian sentence of 8 to 16 words: what the viewer feels and why it suits this business; never give the character a personal name. "
+          "prop and outfit belong to THIS business: a barbell or a tank top only for a gym or a coach, a pan only for food.")
+
+
+#: وسیله‌ای که به کارِ هر نقش می‌آید (برای پیشنهادِ بی‌ربطِ مدل). آزمونِ دو فروشگاه، ۱۴۰۵/۱۰/۰۵: مدل برای فروشندهٔ آبپاش «کشاورز با هالتر» داد
+ROLE_PROPS = {"coach": ("clipboard", "dumbbell", "phone"), "farmer": ("clipboard", "box", "map"), "cook": ("pan", "clipboard"), "courier": ("box", "phone", "map"),
+              "advisor": ("tablet", "clipboard", "phone")}
+#: وسیله و لباسی که فقط با یک نقش معنا دارد (یا فقط وقتی خودِ کاربر گفته)
+ONLY_FOR = {"dumbbell": "coach", "barbell": "coach", "pan": "cook", "torch": "", "bat": "", "tank": "coach", "jersey": "coach"}
+_GYM_TALK = re.compile(r"ورزش|هالتر|دمبل|باشگاه|عضل|تمرین")
+
+
+def fit_to_trade(traits: dict, role: str, said: dict, used: set[str]) -> tuple[dict, bool]:
+    """وسیله و لباسِ پیشنهادیِ مدل را با کارِ فروشگاه می‌سنجد؛ بی‌ربط ⇒ وسیلهٔ همان نقش (تکراری نباشد). گفتهٔ خودِ کاربر دست نمی‌خورد.
+
+    ورودی: ویژگی‌های مدل، نقش، ویژگی‌های گفته‌شدهٔ کاربر، وسیله‌های گزینه‌های پیشین؛ خروجی: (ویژگی‌ها، عوض شد؟)."""
+    out, changed = dict(traits), False
+    prop = out.get("prop")
+    if "prop" not in said and ONLY_FOR.get(prop, role) != role:
+        choices = ROLE_PROPS.get(role, ("box", "tablet", "clipboard"))
+        out["prop"], changed = next((p for p in choices if p not in used), choices[0]), True
+    if "outfit" not in said and ONLY_FOR.get(out.get("outfit"), role) != role:
+        out["outfit"], changed = "tshirt", True
+    return out, changed
 
 
 def _schema() -> str:
@@ -294,8 +317,11 @@ def generate(store, description: str, *, logo: bool = False, n: int = 4, use_ai:
         if not isinstance(item, dict) or not isinstance(item.get("traits"), dict):
             continue
         traits = {k: v for k, v in item["traits"].items() if k in D.DEFAULTS and k != "layers"}
+        traits, changed = fit_to_trade(traits, role, base_traits, {o["doc"].get("prop") for o in options})
         doc = _doc_for(role, brand, store.name, {**base_traits, **{k: v for k, v in traits.items() if k in D.CHOICES}}, logo=logo, tweak={k: v for k, v in traits.items() if k in D.COLOUR_KEYS or k in D.BOOLS})
         why = " ".join(str(item.get("why") or "").split())[:200]
+        if changed and role != "coach" and _GYM_TALK.search(why):
+            why = ""                                       # دلیلِ «استایلِ ورزشی» دیگر با شخصیت جور نیست
         options.append({"title": look_title(role, doc), "why": why if len(why.split()) >= 5 else WHY_AI, "doc": doc, "source": "ai", "role": role})
     if not options:
         return {"options": rule, "source": "rule", "note": "پاسخِ مدل قابلِ‌استفاده نبود؛ ایده‌ها با قاعده‌های فارسی ساخته شد."}

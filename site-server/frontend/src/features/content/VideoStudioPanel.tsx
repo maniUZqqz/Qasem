@@ -37,6 +37,12 @@ import VideoSoundPanel, { NarratorPicker } from "../audio/VideoSoundPanel";
 import { loadToneOptions } from "../audio/api";
 import ToneSelector, { NO_TONE, toneBody, type ToneValue } from "../audio/ToneSelector";
 
+const ASPECT_LABEL = {
+  "9:16": "عمودی (ریلز و استوری)",
+  "1:1": "مربع (پست)",
+  "16:9": "افقی (یوتیوب و سایت)",
+} as const;
+
 const TRANSITION_LABEL: Record<string, string> = {
   NEW_SCENE: "صحنه جدید",
   CONTINUE: "ادامه از فریم آخر",
@@ -68,6 +74,8 @@ export default function VideoStudioPanel({
   const [duration, setDuration] = useState("15");
   const [objective, setObjective] = useState(brief.slice(0, 1200));
   const [language, setLanguage] = useState<"fa" | "en">("fa");
+  // شکلِ ویدیو؛ پیش‌فرض عمودی، چون بیشترِ خروجی‌ها ریلز و استوری است
+  const [aspect, setAspect] = useState<"9:16" | "1:1" | "16:9">("9:16");
   const [showScenes, setShowScenes] = useState(false);
   // Ambience (rain, street, café…) and moment effects (a lamp click, heels)
   // under the narration. On by default; the admin's mix settings decide
@@ -201,7 +209,7 @@ export default function VideoStudioPanel({
     try {
       const { data } = await api.post<{ job_id: number; job: Job }>(
         `/products/${productId}/video-script/`,
-        { duration: Number(duration) || 15, objective, language },
+        { duration: Number(duration) || 15, objective, language, aspect },
       );
       scriptRunner.track(data.job_id, data.job);
     } catch (err) {
@@ -290,6 +298,21 @@ export default function VideoStudioPanel({
               onChange={(e) => setObjective(e.target.value)}
               placeholder="مثلاً معرفی محصول جدید"
             />
+          </Field>
+        </div>
+        <div className="w-48">
+          <Field label="شکلِ ویدیو">
+            <select
+              value={aspect}
+              onChange={(e) => setAspect(e.target.value as "9:16" | "1:1" | "16:9")}
+              className="u-input"
+            >
+              {(Object.keys(ASPECT_LABEL) as (keyof typeof ASPECT_LABEL)[]).map((k) => (
+                <option key={k} value={k}>
+                  {ASPECT_LABEL[k]}
+                </option>
+              ))}
+            </select>
           </Field>
         </div>
         <div className="w-40">
@@ -391,8 +414,8 @@ export default function VideoStudioPanel({
 
       {!script && !anyRunning && (
         <p className="text-sm text-slate-400">
-          هنوز سناریویی ساخته نشده. اول سناریو تولید کنید؛ بعد ویدیو قطعه‌قطعه با Wan 2.2 ساخته
-          می‌شود (نیازمند ComfyUI روی سیستم اصلی + حداقل یک عکس محصول).
+          هنوز سناریویی ساخته نشده. اول سناریو بسازید؛ بعد ویدیو تکه‌تکه ساخته می‌شود. برای کالا یک عکسِ
+          محصول لازم است؛ برای آموزش و خدمات صحنه‌ها از خودِ سناریو ساخته می‌شوند.
         </p>
       )}
 
@@ -414,6 +437,7 @@ export default function VideoStudioPanel({
           <div className="flex items-center gap-3 text-sm">
             <Chip>{fa(script.total_duration)} ثانیه</Chip>
             <Chip>{fa(script.scenes.length)} صحنه</Chip>
+            {script.aspect && <Chip>{ASPECT_LABEL[script.aspect]}</Chip>}
             <Chip>{script.narration_language === "en" ? "نریشن انگلیسی" : "نریشن فارسی"}</Chip>
             <button
               onClick={() => setShowScenes((v) => !v)}

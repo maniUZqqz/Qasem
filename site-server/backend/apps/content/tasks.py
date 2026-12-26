@@ -293,9 +293,9 @@ def generate_captions_task(
 
 
 @shared_task(bind=True)
-def generate_video_script_task(self, job_id, product_id, total_duration=30, objective="", language="fa"):
+def generate_video_script_task(self, job_id, product_id, total_duration=30, objective="", language="fa", aspect="9:16"):
     """تسکِ Celery: فیلم‌نامهٔ ویدیو را برای محصول (مدت، هدف، ...) با هوش‌مصنوعی می‌سازد و در Job ثبت می‌کند.
-    ورودی: job_id، product_id، total_duration = 30، objective = «»، language = «fa»؛ خروجی: dict
+    ورودی: job_id، product_id، total_duration = 30، objective = «»، language = «fa»، aspect = «9:16»؛ خروجی: dict
     با کلیدهای script_id | dict با کلیدهای error.
     اثر: نوشتن در دیتابیس؛ مدل‌ها: Job، VideoScript، VideoScene، ProductIntelligence، Product؛
     فراخوانی‌ها: shared_task، job.mark_running، models_for، gpu.before_ollama_work،
@@ -308,6 +308,7 @@ def generate_video_script_task(self, job_id, product_id, total_duration=30, obje
         )
         intelligence = ProductIntelligence.objects.filter(product=product).first()
         segment_duration = settings.UPMARKET_AI["VIDEO_SEGMENT_DURATION"]
+        aspect = VideoScript.clean_aspect(aspect)
         job.total_steps = 1
         job.mark_running("در حال نوشتن سناریوی ویدیو")
         reasoning_models = models_for(TASK_REASONING)
@@ -324,7 +325,7 @@ def generate_video_script_task(self, job_id, product_id, total_duration=30, obje
             models=reasoning_models,
             prompt=script_prompts.build_video_script_prompt(
                 product, intelligence, int(total_duration), segment_duration,
-                real_news.brief(objective, product.store.description or ""), language
+                real_news.brief(objective, product.store.description or ""), language, aspect
             ),
             system=script_prompts.VIDEO_SCRIPT_SYSTEM,
             validate=lambda parsed: script_prompts.validate_video_script(
@@ -340,6 +341,7 @@ def generate_video_script_task(self, job_id, product_id, total_duration=30, obje
             objective=objective,
             cta=str(parsed.get("cta", "")),
             total_duration=sum(s["duration"] for s in parsed["scenes"]),
+            aspect=aspect,
             narration_language=language if language in {"fa", "en"} else "fa",
             raw=parsed,
             source_request=request_row,
@@ -825,7 +827,7 @@ ANCHOR_DENOISE = 0.7
 
 
 def _product_anchor(client, scene, out_dir, product_image_path, state, product=None):
-    """فریمِ آغازِ یک صحنه با پیکسل‌های خودِ محصول در صحنهٔ خواسته‌شده (۸۳۲×۴۸۰)، یا None وقتی عکس بریده‌شدنی نیست.
+    """فریمِ آغازِ یک صحنه با پیکسل‌های خودِ محصول در صحنهٔ خواسته‌شده (به اندازهٔ شکلِ ویدیو)، یا None وقتی عکس بریده‌شدنی نیست.
 
     پیش از ۴٫۴۹ صحنهٔ اول خودِ عکسِ محصول بود: عکسِ بی‌پس‌زمینه با زمینهٔ سیاه و لبهٔ دندانه‌دار شروع می‌شد و Wan همان را ادامه می‌داد."""
     from . import product_scene
@@ -835,7 +837,7 @@ def _product_anchor(client, scene, out_dir, product_image_path, state, product=N
     cut = product_scene.cutout(product_image_path, store=getattr(product, "store", None))
     if cut is None:
         return None
-    return product_scene.render(client, cut, product_scene.stage_of_state(state or scene.state), "VIDEO", (832, 480), out_dir,
+    return product_scene.render(client, cut, product_scene.stage_of_state(state or scene.state), "VIDEO", scene.script.frame, out_dir,
                                 random.randint(1, 2**31), f"anchor_{scene.index}")
 
 
@@ -857,13 +859,14 @@ def _flux_anchor(client, scene, out_dir, *, product_image_path=None, state=None,
         allow_people=allow_people, product=product,
     )
     seed = random.randint(1, 2**31)
+    wide, tall = scene.script.frame
     real = _product_anchor(client, scene, out_dir, product_image_path, state, product)
     if real is not None:
         return real
     if product_image_path and Path(product_image_path).exists():
         graph, manifest = load_workflow("flux_img_edit", "v1")
         prepared = prepare_source_image(
-            product_image_path, Path(out_dir) / f"anchor_{scene.index}_src.png", 832, 480,
+            product_image_path, Path(out_dir) / f"anchor_{scene.index}_src.png", wide, tall,
         )
         uploaded = client.upload_image(prepared)
         patched = patch_workflow(
@@ -874,8 +877,8 @@ def _flux_anchor(client, scene, out_dir, *, product_image_path=None, state=None,
             negative=negative,
             seed=seed,
             denoise=ANCHOR_DENOISE,
-            width=832,
-            height=480,
+            width=wide,
+            height=tall,
             filename_prefix=f"upmarket/anchors/scene_{scene.index}",
         )
     else:
@@ -886,8 +889,8 @@ def _flux_anchor(client, scene, out_dir, *, product_image_path=None, state=None,
             positive=positive,
             negative=negative,
             seed=seed,
-            width=832,
-            height=480,
+            width=wide,
+            height=tall,
             filename_prefix=f"upmarket/anchors/scene_{scene.index}",
         )
     return client.generate(patched, out_dir, filename=f"anchor_{scene.index}.png")
@@ -1085,6 +1088,10 @@ def _anchor_for_segment(scene, previous_frame_path, product_image_path, segment,
     """تصویرِ لنگرِ واقعیِ یک تکهٔ ویدیو را انتخاب و منشأش را ثبت می‌کند (فریمِ آخرِ تکهٔ قبل، عکسِ محصول یا لنگرِ تازهٔ FLUX).
 
     Choose the real anchor image for a segment, recording its origin."""
+    if product_image_path is None and (scene.index == 1 or previous_frame_path is None):
+        # خدمات و آموزش عکسِ کالا ندارند (چغر، «توسعهٔ فردی»): آغاز از صحنهٔ خودِ سناریو
+        segment.anchor_source = "flux_scene (no product photo)"
+        return _flux_anchor(client, scene, out_dir, state=state, product_name=product_name, allow_people=allow_people, product=product)
     if scene.index == 1 or previous_frame_path is None:
         try:
             real = _product_anchor(client, scene, out_dir, product_image_path, state, product)
@@ -1122,6 +1129,7 @@ def generate_video_task(self, job_id, script_id):
     Segment-by-segment Wan 2.2 generation with last-frame continuity (Phase 12)."""
     job = Job.objects.get(id=job_id)
     from apps.compute import park as node_park
+    from apps.shoot.plan import is_service
     if node_park.gate_comfy(job):       # صفِ ماندگار: سرورِ پردازش خاموش ⇒ کار در صف می‌ماند، ناموفق نمی‌شود
         return {"waiting": "node"}
     script = None
@@ -1135,11 +1143,11 @@ def generate_video_task(self, job_id, script_id):
         if not scenes:
             raise RuntimeError("سناریو هیچ صحنه‌ای ندارد.")
         product_image = script.product.images.first()
-        if product_image is None:
+        if product_image is None and not is_service(script.product):
             raise RuntimeError("برای تولید ویدیو حداقل یک عکس محصول لازم است.")
         product_image_path = open_media.enter_context(
             media.reading(product_image.image)
-        )
+        ) if product_image is not None else None
 
         # one segment row per scene; completed segments are never regenerated
         for scene in scenes:
@@ -1263,6 +1271,8 @@ def generate_video_task(self, job_id, script_id):
                         positive=positive,
                         negative=negative,
                         length=scene.duration * WAN_FPS + 1,
+                        width=script.frame[0],
+                        height=script.frame[1],
                         seed=seed,
                         filename_prefix=f"upmarket/script_{script.id}/segment_{scene.index}",
                     )

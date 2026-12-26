@@ -40,6 +40,7 @@ from django.conf import settings
 from PIL import Image, ImageOps
 
 from services import safenet
+from services.imaging.preprocess import flatten
 
 from . import formats as F
 from . import palette as pal
@@ -310,7 +311,7 @@ def format_hint(w: int, h: int, source: str = "") -> str:
 
 def analyze(img: Image.Image, *, source: str = "upload") -> dict:
     """تصویر ⇒ {size, aspect, format_hint, palette[], roles, mood, brightness, saturation, contrast, layout, styles[]}."""
-    im = ImageOps.exif_transpose(img).convert("RGB")
+    im = flatten(ImageOps.exif_transpose(img))
     w, h = im.size
     small = im.copy()
     small.thumbnail((160, 160))

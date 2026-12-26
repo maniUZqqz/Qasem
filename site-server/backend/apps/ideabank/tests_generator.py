@@ -598,3 +598,60 @@ class NewsWithoutAITests(SimpleTestCase):
                "shoot": "عکسِ باغ‌های پسته از خبرگزاری.", "cta": "نظرت چیست؟", "news": 1}
         out = generator.clean_ai_ideas({"ideas": [raw]}, category="", source="", taken=set(), news=[self.ROW])
         self.assertIn("فیلمِ خودتان", out[0]["shoot"])
+
+
+class MarketWordingTests(SimpleTestCase):
+    """آزمونِ عملیاتیِ دو فروشگاه (۱۴۰۵/۱۰/۰۵): جمله‌هایی که تست را رد می‌کردند ولی مشتری را نه."""
+
+    RAW = {"format": "reel", "title": "برنامه‌ریزیِ آبیاریِ دقیق", "logline": "با برنامه‌ریزیِ درست آبِ کمتری مصرف کنید.", "hook": "آبیاریِ هوشمند، کلیدِ موفقیتِ کشاورزان است.",
+           "points": ["نیازِ آبیِ گیاه را هر هفته در یک دفتر یادداشت کنید.", "اتصال‌های فرسوده را پیش از شروعِ فصل عوض کنید."], "shoot": "یک نما از باغ.",
+           "cta": "برنامه‌ریزی را شروع کنید"}
+
+    def ideas(self, **change):
+        """یک ایدهٔ خام با تغییرِ خواسته‌شده از همان وارسی می‌گذرد. ورودی: change؛ خروجی: فهرستِ ایده."""
+        return generator.clean_ai_ideas({"ideas": [{**self.RAW, **change}]}, category="", source="", taken=set())
+
+    def test_hollow_hook_and_cta_become_concrete(self):
+        """«کلیدِ موفقیت» و «شروع کنید» به قلاب و دعوتِ مشخص تبدیل می‌شود."""
+        i = self.ideas()[0]
+        self.assertEqual(i["hook"], "برنامه‌ریزیِ آبیاریِ دقیق؛ دو کارِ مشخص.")
+        self.assertEqual(i["cta"], "این پست را ذخیره کنید")
+
+    def test_hollow_hook_without_points_is_no_idea(self):
+        """نه قلاب دارد نه نکته ⇐ ایده نیست."""
+        self.assertEqual(self.ideas(points=[]), [])
+
+    def test_question_is_not_a_point(self):
+        """«پرسش‌های متداول» با دو پرسشِ بی‌جواب: پرسش نکته حساب نمی‌شود."""
+        i = self.ideas(hook="دربارهٔ آبیاری سؤال دارید؟", points=["چگونه بفهمیم که گیاهانِ ما به آب نیاز دارند؟", "چه نوعِ اتصالاتی برای باغِ ما مناسب‌ترند؟"])[0]
+        self.assertNotIn("•", i["logline"])
+
+    def test_trade_placeholder_is_refused(self):
+        """«دشمنِ بهره‌وریِ {حوزه} شماست» بعد از پرشدن بی‌معنی بود."""
+        self.assertEqual(self.ideas(hook="آبیاریِ بی‌برنامه، دشمنِ بهره‌وریِ {حوزه} شماست."), [])
+        self.assertEqual(len(self.ideas(hook="این سه کار را {مخاطب} هر هفته انجام می‌دهند.")), 1)
+
+    def test_vague_advice_is_not_a_point(self):
+        """ایدهٔ خبریِ اباوان نکته‌اش «از منابعِ معتبر دنبال کنید» و «به دنبالِ جایگزین باشید» بود."""
+        i = self.ideas(hook="بازارِ غلات تغییر کرده است.", points=["تحولاتِ بازار غلات را از منابعِ معتبر دنبال کنید.", "به دنبالِ جایگزین‌های مقرون‌به‌صرفه برای این محصولات باشید.",
+                                                                   "در مورد نقشِ تنظیم بازار در کنترل قیمت‌ها تحقیق کنید."])[0]
+        self.assertNotIn("•", i["logline"])
+
+    def test_polish(self):
+        """نتیجهٔ بازی، عددِ لاتین، نیم‌فاصلهٔ «کننده»، و کدِ فنیِ دست‌نخورده."""
+        self.assertEqual(generator.polish("برایتون با پیروزی 4-0 دوم شد.", True), "برایتون با پیروزی ۴ بر ۰ دوم شد.")
+        self.assertEqual(generator.polish("هر هفته 2-3 بار"), "هر هفته ۲-۳ بار")
+        self.assertEqual(generator.polish("آمارهای خیره کننده، لولهٔ PN16 و 12 متر"), "آمارهای خیره\u200cکننده، لولهٔ PN16 و ۱۲ متر")
+
+    def test_prompt_offers_no_placeholder(self):
+        """پرامپت دیگر جای‌گیرِ آکولادی پیشنهاد نمی‌کند."""
+        store = Store(name="فروشگاهِ آزمون", business_type="آبپاش")
+        text = generator.build_prompt(store=store, product=None, category="", count=3, topic="آبیاری", instruction="", facts=[], liked=[], existing_titles=[])
+        for name in ("{حوزه}", "{مخاطب}", "{محصول}"):
+            self.assertNotIn(name, text)
+
+    def test_business_phrase_drops_the_sales_tail(self):
+        """«، مستقیم از تولیدکننده» وسطِ جملهٔ ایده نمی‌آید؛ نامِ معمولی دست نمی‌خورد."""
+        self.assertEqual(fill.business_phrase("آبپاش، اتصالات و شیرآلاتِ آبیاری، مستقیم از تولیدکننده"), "آبپاش، اتصالات و شیرآلاتِ آبیاری")
+        self.assertEqual(fill.business_phrase("کیف، کفش و لباس"), "کیف، کفش و لباس")
+        self.assertEqual(fill.business_phrase("ارسالِ گل"), "ارسالِ گل")

@@ -539,6 +539,14 @@ _LIBASS_LINES = 288.0
 DEFAULT_SIZE_PCT = 5.5
 
 
+def size_for_frame(size_pct: float, width: int, height: int) -> float:
+    """اندازهٔ زیرنویس برای کادرِ عمودی: درصدِ بلندی در ریلزِ ۷۲۰×۱۲۸۰ حرف را آن‌قدر بزرگ می‌کرد که یک جمله چهار سطر می‌شد؛ پهنا تعیین‌کننده است.
+    ورودی: درصدِ بلندی، پهنا، بلندی؛ خروجی: درصدِ بلندی (برای کادرِ افقی همان)."""
+    if not width or not height or width >= height:
+        return size_pct
+    return max(3.0, size_pct * (width / height) * 1.35)
+
+
 def style_filter(srt_path, *, position: str = "bottom", size_pct: float = DEFAULT_SIZE_PCT) -> str:
     """The one `subtitles=` filter string every burn-in path uses.
 
@@ -590,6 +598,13 @@ def burn_in(video_path, srt_path, out_path, *, position: str = "bottom",
     # Sizes handed in from before the unit change were libass units (42);
     # anything above the percentage range is one of those.
     size_pct = float(size) / _LIBASS_LINES * 100.0 if float(size) > 20 else float(size)
+    try:
+        from services.video.ffmpeg import probe_video
+
+        shape = probe_video(video_path)
+        size_pct = size_for_frame(size_pct, shape["width"], shape["height"])
+    except Exception:  # noqa: BLE001 — اندازه خوانده نشد ⇒ همان درصد
+        pass
 
     _run([
         FFMPEG, "-y", "-i", str(video_path),

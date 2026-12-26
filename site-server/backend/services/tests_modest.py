@@ -22,6 +22,12 @@ class ModestTests(SimpleTestCase):
             self.assertNotIn(word, out)
         self.assertIn("metallic sheen", out)
 
+    def test_a_trainer_in_a_rebuilt_clip_is_dressed(self):
+        """«male fitness instructor … full workout attire» مربی را با رکابی و شلوارک ساخت (بازسازیِ تکه، ۱۰/۰۵): لباس کنارِ خودِ آدم گفته می‌شود."""
+        out = modest.modest_people("A male fitness instructor, in full workout attire, smoothly lifts a dumbbell from the floor.")
+        self.assertIn("A male fitness instructor wearing a sports t-shirt and long training trousers,", out)
+        self.assertIn("fully clothed", out)
+
     def test_a_dressed_person_keeps_his_own_clothes(self):
         """آزمون: لباسی که خودِ پرامپت گفته دو بار گفته نمی‌شود."""
         out = modest.modest_people("A farmer in a blue shirt beside a pump")

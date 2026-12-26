@@ -220,13 +220,14 @@ class VideoScriptView(APIView):
         language = str(request.data.get("language", "") or "fa").lower()
         if language not in {"fa", "en"}:
             language = "fa"
+        aspect = VideoScript.clean_aspect(request.data.get("aspect"))
         job = Job.objects.create(
             store=product.store,
             type=Job.Type.VIDEO_SCRIPT,
-            context={"product_id": product.id, "duration": total_duration, "language": language},
+            context={"product_id": product.id, "duration": total_duration, "language": language, "aspect": aspect},
         )
         error = dispatch_job(
-            job, generate_video_script_task, job.id, product.id, total_duration, objective, language
+            job, generate_video_script_task, job.id, product.id, total_duration, objective, language, aspect
         )
         if error is not None:
             return error
@@ -413,7 +414,9 @@ class VideoGenerateView(APIView):
         )
         if not isinstance(request.data, dict):          # ۱۲/۲۰ (voicech2): بدنهٔ آرایه/رشته ⇒ ۴۰۰ (پیش‌تر request.data.get ⇒ ۵۰۰)
             return Response({"error": {"code": "bad_body", "message": "بدنهٔ درخواست باید یک شیءِ JSON باشد."}}, status=status.HTTP_400_BAD_REQUEST)
-        if not script.product.images.exists():
+        from apps.shoot.plan import is_service
+
+        if not script.product.images.exists() and not is_service(script.product):      # خدمات و آموزش: صحنه از خودِ سناریو ساخته می‌شود
             return Response(
                 {
                     "error": {

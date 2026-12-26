@@ -312,6 +312,60 @@ class ContentTaskTests(APITestCase):
         second = script.segments.get(index=2)
         self.assertEqual(second.anchor_source, "previous_frame")
 
+    def _graphs_of(self, script):
+        """ویدیوی سناریو را با ComfyUI ِ ساختگی می‌سازد و گراف‌های فرستاده‌شده را برمی‌گرداند. ورودی: script؛ خروجی: (کار، فهرستِ گراف‌ها)."""
+        graphs = []
+
+        def fake_generate(workflow, dest, filename=None, timeout=None):
+            """گراف را نگه می‌دارد و یک فایلِ ساختگی می‌نویسد."""
+            graphs.append(workflow)
+            Path(dest).mkdir(parents=True, exist_ok=True)
+            (Path(dest) / filename).write_bytes(b"fake")
+            return Path(dest) / filename
+
+        def write(_src, out):
+            """فریمِ آخر یا ویدیوی نهاییِ ساختگی."""
+            Path(out).parent.mkdir(parents=True, exist_ok=True)
+            Path(out).write_bytes(b"fake")
+            return Path(out)
+
+        job = Job.objects.create(store=self.store, type=Job.Type.VIDEO_GENERATION, mode=Job.Mode.AUTO)
+        with patch("apps.content.tasks.ComfyUIClient") as client_cls, patch("apps.content.tasks.extract_last_frame", side_effect=write) as extract, \
+                patch("apps.content.tasks.concat_videos", side_effect=write), \
+                patch("apps.content.tasks.video_anchor.apply", side_effect=anchor_via(extract)):
+            client_cls.return_value.upload_image.return_value = "uploaded.png"
+            client_cls.return_value.generate.side_effect = fake_generate
+            generate_video_task.apply(args=(job.id, script.id))
+        job.refresh_from_db()
+        return job, graphs
+
+    def test_a_reel_is_rendered_upright(self):
+        """سناریوی عمودی ⇒ هر تکه ۴۸۰×۸۳۲؛ سناریوی پیش از ۴٫۵۳ همان ۸۳۲×۴۸۰ می‌ماند."""
+        for aspect, size in (("9:16", (480, 832)), ("16:9", (832, 480)), ("1:1", (640, 640))):
+            script = self._make_script_with_image()
+            script.aspect = aspect
+            script.save()
+            job, graphs = self._graphs_of(script)
+            self.assertEqual(job.state, Job.State.COMPLETED, job.error)
+            wan = [g["12"]["inputs"] for g in graphs if "length" in g.get("12", {}).get("inputs", {})]
+            self.assertEqual([(i["width"], i["height"]) for i in wan], [size, size], aspect)
+        self.assertEqual(VideoScript(store=self.store, product=self.product).frame, (832, 480))
+        self.assertEqual([VideoScript.clean_aspect(v) for v in ("16:9", "", None, "7:3")], ["16:9", "9:16", "9:16", "9:16"])
+
+    def test_a_service_without_a_photo_gets_a_video(self):
+        """«توسعهٔ فردی» عکسِ کالا ندارد: صحنهٔ اول از خودِ سناریو ساخته می‌شود؛ کالای بی‌عکس همچنان عکس می‌خواهد."""
+        script = VideoScript.objects.create(store=self.store, product=self.product, total_duration=10, aspect="9:16")
+        for scene in VALID_SCRIPT["scenes"]:
+            VideoScene.objects.create(script=script, **scene)
+        self.product.images.all().delete()
+        job, _graphs = self._graphs_of(script)
+        self.assertEqual(job.state, Job.State.FAILED)
+        with patch("apps.shoot.plan.is_service", return_value=True):
+            job, graphs = self._graphs_of(script)
+        self.assertEqual(job.state, Job.State.COMPLETED, job.error)
+        self.assertEqual(len(graphs), 3)                                  # یک صحنهٔ آغاز + دو تکه
+        self.assertIn("no product photo", script.segments.get(index=1).anchor_source)
+
     @patch("apps.content.tasks.concat_videos")
     @patch("apps.content.tasks.extract_last_frame")
     @patch("apps.content.tasks.ComfyUIClient")
@@ -638,7 +692,7 @@ class ContentTaskTests(APITestCase):
             )
             self.assertEqual(resp.status_code, 202, resp.content)
             # language is forwarded to the task and stored in the job context
-            self.assertEqual(mock_task.delay.call_args.args[-1], "en")
+            self.assertEqual(mock_task.delay.call_args.args[-2:], ("en", "9:16"))      # زبان و شکلِ ویدیو (پیش‌فرض عمودی)
         job = Job.objects.get(id=resp.data["job_id"])
         self.assertEqual(job.context["language"], "en")
 

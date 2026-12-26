@@ -114,12 +114,23 @@ class VideoScript(TimeStampedModel):
         READY = "READY", "ویدیو آماده"
         FAILED = "FAILED", "شکست خورد"
 
+    class Aspect(models.TextChoices):
+        """شکلِ ویدیو: عمودی (ریلز و استوری)، مربع، افقی."""
+        TALL = "9:16", "عمودی (ریلز و استوری)"
+        SQUARE = "1:1", "مربع (پست)"
+        WIDE = "16:9", "افقی (یوتیوب و سایت)"
+
+    #: اندازهٔ رندرِ Wan 2.2 برای هر شکل (۴۸۰p؛ همان تعدادِ پیکسل، پس همان زمان و همان حافظهٔ کارت)
+    FRAMES = {"9:16": (480, 832), "1:1": (640, 640), "16:9": (832, 480)}
+
     store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="video_scripts")
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="video_scripts")
     concept = models.TextField(blank=True)
     objective = models.TextField(blank=True)
     cta = models.CharField(max_length=300, blank=True)
     total_duration = models.PositiveIntegerField(default=30)
+    #: شکلِ ویدیو؛ پیش‌فرضِ ستون افقی است تا ویدیوهای پیش از ۴٫۵۳ همان بمانند، سناریوی تازه «۹:۱۶» می‌گیرد (تسکِ `generate_video_script_task`)
+    aspect = models.CharField(max_length=5, choices=Aspect.choices, default=Aspect.WIDE)
     # narration + voice-over language ('fa' or 'en') — chosen in the UI
     narration_language = models.CharField(max_length=5, default="fa")
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT)
@@ -189,6 +200,17 @@ class VideoScript(TimeStampedModel):
     def __str__(self):
         """نمایشِ متنیِ شیء (در ادمین، لاگ و print دیده می‌شود)."""
         return f"Video script #{self.id} for {self.product.name}"
+
+    @property
+    def frame(self) -> tuple[int, int]:
+        """(پهنا، بلندی) ِ رندرِ هر تکه بر پایهٔ شکلِ ویدیو."""
+        return self.FRAMES.get(self.aspect, self.FRAMES["16:9"])
+
+    @classmethod
+    def clean_aspect(cls, value) -> str:
+        """شکلِ خواسته‌شده یا «۹:۱۶» اگر ناشناخته/خالی است (بازارِ ما ریلز است). ورودی: هر مقدار؛ خروجی: یکی از `Aspect`."""
+        value = str(value or "").strip()
+        return value if value in cls.FRAMES else cls.Aspect.TALL.value
 
 
 class VideoScene(models.Model):

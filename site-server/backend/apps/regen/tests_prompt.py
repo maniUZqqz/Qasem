@@ -12,8 +12,11 @@ from unittest import mock
 from django.test import TestCase
 
 from apps.regen import services
+from services.ai.modest import modest_people
 
 ENGLISH = "A young woman walks slowly along a rainy street at night, same lighting and camera as the surrounding shot."
+#: همان متن پس از قاعدهٔ لباسِ پوشیده (۴٫۵۳): تکهٔ تازه‌ای که آدم دارد همیشه لباسِ کامل دارد
+DRESSED = modest_people(ENGLISH)
 
 
 class ModelPromptTests(TestCase):
@@ -41,7 +44,8 @@ class ModelPromptTests(TestCase):
         provider = self.provider(({"prompt": ENGLISH}, '{"prompt": "..."}'))
         out, source = self.run_prompt(provider)
         self.assertEqual(source, "ai")
-        self.assertEqual(out, ENGLISH)
+        self.assertEqual(out, DRESSED)
+        self.assertIn("headscarf", out)
         args, kwargs = provider.generate_json.call_args
         self.assertIn("زنی آرام", args[1])
         self.assertEqual(kwargs["system"], services.PROMPT_SYSTEM)
@@ -49,7 +53,7 @@ class ModelPromptTests(TestCase):
     def test_a_plain_dict_still_works(self):
         """آزمون: dictِ ساده هنوز کار می‌کند."""
         out, source = self.run_prompt(self.provider({"prompt": ENGLISH}))
-        self.assertEqual((out, source), (ENGLISH, "ai"))
+        self.assertEqual((out, source), (DRESSED, "ai"))
 
     def test_an_answer_that_is_still_persian_or_too_short_is_not_used(self):
         """آزمون: پاسخی که هنوز فارسی یا خیلی کوتاه است استفاده نمی‌شود."""

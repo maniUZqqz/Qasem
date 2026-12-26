@@ -443,7 +443,15 @@ QUALITY_TAIL = ("smooth natural continuous motion, same scene, same lighting and
 
 
 def model_prompt(store, text: str) -> tuple[str, str]:
-    """(پرامپتِ انگلیسیِ مدل، از کجا آمد). متنِ انگلیسی بی‌تغییر؛ فارسی با همان مدلِ متنیِ سامانه."""
+    """(پرامپتِ انگلیسیِ مدل، از کجا آمد). آدمی که در تکهٔ تازه ساخته شود لباسِ کامل دارد (services.ai.modest). ورودی: فروشگاه، متنِ کاربر."""
+    from services.ai.modest import modest_people
+
+    prompt, source = _translated_prompt(store, text)
+    return (prompt if source == "default" else modest_people(prompt)), source
+
+
+def _translated_prompt(store, text: str) -> tuple[str, str]:
+    """(پرامپتِ انگلیسی، از کجا آمد). متنِ انگلیسی بی‌تغییر؛ فارسی با همان مدلِ متنیِ سامانه."""
     text = (text or "").strip()
     if not text:
         return "the same shot continues naturally, " + QUALITY_TAIL, "default"

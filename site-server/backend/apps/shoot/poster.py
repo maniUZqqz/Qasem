@@ -13,19 +13,27 @@
 from __future__ import annotations
 
 import logging
+import os
+import threading
 import time
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 
-from .plan import spoken_fact
+from .plan import _FA_DIGITS, spoken_fact
 
 logger = logging.getLogger(__name__)
 
 SIZES = {"1:1": (1080, 1080), "4:5": (1080, 1350), "9:16": (1080, 1920)}
 TEMPLATES = {"clean": "روشن و تمیز", "bold": "تیره و پررنگ", "minimal": "ساده و سفید"}
 DEFAULT_BRAND = (124, 58, 237)
-CUTOUT_WAIT_S = 150
+#: صبرِ پوستر برای نوبتِ سرورِ پردازش. ۱۵۰ ثانیه کم بود: سرور سرگرمِ ساختِ یک عکس (۱۰۰ ثانیه) و چند متن بود و هر چهار پوسترِ آزمون بی‌حذفِ پس‌زمینه تحویل شد.
+#: کار پس‌زمینه‌ای است و نوبت را به کاربر نشان می‌دهد
+CUTOUT_WAIT_S = int(os.getenv("SHOOT_CUTOUT_WAIT", "900"))
+CUTOUT_POLL_S = 5
+#: برای هر برداشت یک کار: پوسترِ ۴:۵ و ۹:۱۶ ِ هم‌زمان یک نسخهٔ بی‌پس‌زمینه می‌خواهند، نه دو کارِ تکراری در صف
+_cut_locks: dict[int, threading.Lock] = {}
+_cut_guard = threading.Lock()
 
 
 def _hex(value) -> tuple | None:
@@ -428,8 +436,44 @@ def compose(photo: Image.Image, *, size: tuple, template: str, texts: dict, cuto
 
 # ───────────────────────────── حذفِ پس‌زمینه با سرورِ پردازش
 
-def request_cutout(session, take, user) -> tuple[Image.Image | None, str]:
-    """(عکسِ بی‌پس‌زمینه یا None، یادداشت). فقط وقتی سرورِ پردازشِ عکس آنلاین است؛ حداکثر ۱۵۰ ثانیه صبر."""
+def _ready_cut(take) -> tuple[Image.Image, str] | None:
+    """نسخهٔ بی‌پس‌زمینهٔ ذخیره‌شدهٔ برداشت با یادداشتش؛ نبود ⇒ None. ورودی: برداشت؛ خروجی: (RGBA، متن) یا None."""
+    from . import media
+
+    checks = take.checks or {}
+    rel = checks.get("cutout")
+    if not rel or not media.abs_path(rel).is_file():
+        return None
+    note = "عکس خودش بی‌پس‌زمینه بود." if checks.get("cutout_by") == "upload" else "پس‌زمینه با سرورِ پردازش حذف شده بود (همان نسخه)."
+    return Image.open(media.abs_path(rel)).convert("RGBA"), note
+
+
+def request_cutout(session, take, user, progress=lambda message: None) -> tuple[Image.Image | None, str]:
+    """(عکسِ بی‌پس‌زمینه یا None، یادداشت). نسخهٔ آماده (عکسِ شفافِ خودِ کاربر یا نتیجهٔ قبلی) بی‌درنگ برمی‌گردد؛ وگرنه اگر سرورِ پردازش روشن است تا
+    ``CUTOUT_WAIT_S`` برای نوبت صبر می‌کند. هم‌زمان برای یک برداشت فقط یک کار به صف می‌رود؛ خروجیِ دوم منتظرِ همان می‌ماند.
+
+    ورودی: جلسه، برداشت، کاربر، progress (پیامِ نوبت برای صفحه)؛ خروجی: (تصویر یا None، یادداشتِ فارسی)."""
+    if (ready := _ready_cut(take)) is not None:
+        return ready
+    deadline = time.monotonic() + CUTOUT_WAIT_S
+    with _cut_guard:
+        lock = _cut_locks.setdefault(take.pk, threading.Lock())
+    if not lock.acquire(timeout=CUTOUT_WAIT_S):
+        return None, "سرورِ پردازش دیر جواب داد ⇐ زمینهٔ محو (نسخهٔ بی‌پس‌زمینه بعداً در ادیتورِ عکس هست)."
+    try:
+        take.refresh_from_db()
+        return _ready_cut(take) or _new_cutout(session, take, user, progress, deadline)
+    finally:
+        lock.release()
+        with _cut_guard:
+            if not lock.locked():
+                _cut_locks.pop(take.pk, None)
+
+
+def _new_cutout(session, take, user, progress, deadline: float) -> tuple[Image.Image | None, str]:
+    """کارِ «حذفِ پس‌زمینه» را به سرورِ پردازش می‌دهد و تا ``deadline`` منتظرِ نتیجه می‌ماند (نتیجه کنارِ برداشت ذخیره می‌شود).
+
+    ورودی: جلسه، برداشت، کاربر، progress، deadline (time.monotonic)؛ خروجی: مثلِ ``request_cutout``."""
     from django.core.files import File
 
     from apps.photoedit import services as ps
@@ -437,10 +481,8 @@ def request_cutout(session, take, user) -> tuple[Image.Image | None, str]:
     from apps.photoedit.tasks import start_edit_task
 
     from . import media
+    from .services import cutout_rel
 
-    cached = (take.checks or {}).get("cutout")
-    if cached and media.abs_path(cached).is_file():
-        return Image.open(media.abs_path(cached)).convert("RGBA"), "پس‌زمینه با سرورِ پردازش حذف شده بود (همان نسخه)."
     try:
         if not ps.node_status()["online"]:
             return None, "سرورِ پردازش (GPU) خاموش است ⇐ به جای حذفِ پس‌زمینه، زمینهٔ محو و رنگی."
@@ -454,8 +496,10 @@ def request_cutout(session, take, user) -> tuple[Image.Image | None, str]:
             start_edit_task.delay(edit.pk)
         except Exception:  # noqa: BLE001 — بی‌بروکر
             start_edit_task(edit.pk)
-        deadline = time.monotonic() + CUTOUT_WAIT_S
+        started = time.monotonic()
         while time.monotonic() < deadline:
+            waited = int((time.monotonic() - started) // 60)
+            progress("حذفِ پس‌زمینه روی سرورِ پردازش" + (f"؛ در نوبت ({waited} دقیقه)".translate(_FA_DIGITS) if waited else ""))
             edit.refresh_from_db()
             if edit.state == PhotoEdit.State.NODE:
                 ps.refresh(edit)
@@ -468,7 +512,7 @@ def request_cutout(session, take, user) -> tuple[Image.Image | None, str]:
                 img.load()
                 if img.mode != "RGBA":
                     return None, "سرورِ پردازش پس‌زمینهٔ شفاف برنگرداند ⇐ زمینهٔ محو."
-                rel = f"{session.dir_rel}/takes/{take.shot}_cut_{take.pk}.png"
+                rel = cutout_rel(session, take)
                 media.abs_path(rel).parent.mkdir(parents=True, exist_ok=True)
                 img.save(media.abs_path(rel))
                 take.checks = dict(take.checks or {}) | {"cutout": rel}
@@ -476,7 +520,7 @@ def request_cutout(session, take, user) -> tuple[Image.Image | None, str]:
                 return img.convert("RGBA"), "پس‌زمینه روی سرورِ پردازش (GPU) حذف شد."
             if edit.state in (PhotoEdit.State.FAILED, PhotoEdit.State.CANCELLED):
                 return None, "حذفِ پس‌زمینه روی سرورِ پردازش ناموفق بود ⇐ زمینهٔ محو."
-            time.sleep(5)
+            time.sleep(CUTOUT_POLL_S)
         return None, "سرورِ پردازش دیر جواب داد ⇐ زمینهٔ محو (نسخهٔ بی‌پس‌زمینه بعداً در ادیتورِ عکس هست)."
     except Exception as exc:  # noqa: BLE001
         logger.exception("shoot: cutout for take %s failed", take.pk)

@@ -21,6 +21,7 @@ from django.utils import timezone
 from PIL import Image, ImageOps
 
 from apps.products.pricing import product_is_inquiry
+from services.imaging.preprocess import flatten
 
 from . import checks, media
 from . import plan as planmod
@@ -236,6 +237,24 @@ def finalize(session: ShootSession, *, upload_id: str, shot_key: str, kind: str,
         part.unlink(missing_ok=True)
 
 
+def cutout_rel(session, take) -> str:
+    """نشانیِ نسبیِ نسخهٔ بی‌پس‌زمینهٔ یک برداشت (PNG). ورودی: جلسه، برداشت؛ خروجی: str."""
+    return f"{session.dir_rel}/takes/{take.shot}_cut_{take.pk}.png"
+
+
+def _ready_cutout(img: Image.Image) -> Image.Image | None:
+    """عکسی که خودش بی‌پس‌زمینه است (PNG/WebP ِ شفافِ آمادهٔ محصول) ⇒ همان عکس با شفافیتش؛ وگرنه None.
+
+    آزمونِ دو فروشگاه (۱۴۰۵/۱۰/۰۵): شفافیتِ عکسِ محصولِ اباوان دور ریخته می‌شد؛ محصول روی مربعِ سیاه با لبهٔ شطرنجی نشست، «تاریک است» گرفت و پوستر برای
+    برداشتنِ پس‌زمینه‌ای که نبود منتظرِ سرورِ پردازش می‌ماند. ورودی: عکسِ بازشده؛ خروجی: RGBA یا None (سوژه باید ۳ تا ۹۵٪ِ قاب باشد)."""
+    if img.mode not in ("RGBA", "LA", "PA") and "transparency" not in img.info:
+        return None
+    rgba = img.convert("RGBA")
+    hist = rgba.getchannel("A").histogram()
+    solid = sum(hist[200:]) / max(1, rgba.width * rgba.height)
+    return rgba if 0.03 <= solid <= 0.95 and sum(hist[:16]) else None
+
+
 def _finalize_photo(session, part: Path, shot: dict, mode: str, vision: bool) -> ShootTake:
     """عکسِ برداشت را پردازش می‌کند: کوچک‌کردن تا PHOTO_MAX_SIDE، تامنیل، امتیازدهی (و اختیاری بینایشِ هوش‌مصنوعی).
     ورودی: session، part: Path، shot: dict، mode: str، vision: bool؛ خروجی: ShootTake.
@@ -246,7 +265,9 @@ def _finalize_photo(session, part: Path, shot: dict, mode: str, vision: bool) ->
     try:
         img = Image.open(part)
         img.load()
-        img = ImageOps.exif_transpose(img).convert("RGB")
+        img = ImageOps.exif_transpose(img)
+        ready = _ready_cutout(img)
+        img = flatten(img, (255, 255, 255))
     except Exception as exc:  # noqa: BLE001
         raise ShootError("این عکس خوانده نشد؛ در تنظیماتِ دوربین قالبِ JPEG («سازگارترین») را انتخاب کنید.",
                          "bad_image") from exc
@@ -271,6 +292,12 @@ def _finalize_photo(session, part: Path, shot: dict, mode: str, vision: bool) ->
         checks={"problems": checks.clean_problems(result["problems"]), "metrics": metrics, "vision": vis,
                 "summary": checks.summary(result), "where": "سرورِ سایت" + (" + هوش مصنوعیِ بینایی" if vis else "")},
         ok=result["ok"], accepted=result["ok"], score=result["score"])
+    if ready is not None:
+        rel = cutout_rel(session, take)
+        ready.thumbnail((PHOTO_MAX_SIDE, PHOTO_MAX_SIDE), Image.Resampling.LANCZOS)
+        ready.save(media.abs_path(rel))
+        take.checks = dict(take.checks) | {"cutout": rel, "cutout_by": "upload"}
+        take.save(update_fields=["checks", "updated_at"])
     if vision and result["ok"] and vis is None and outage:
         _queue_vision(session, take)
     return take
@@ -397,7 +424,7 @@ def delete_take(take: ShootTake) -> None:
     ورودی: take: ShootTake.
     اثر: نوشتن/حذفِ فایل یا پوشه؛ فراخوانی‌ها: take.delete، unlink، media.abs_path.
     """
-    for rel in (take.file, take.thumb, take.preview):
+    for rel in (take.file, take.thumb, take.preview, (take.checks or {}).get("cutout")):
         if rel:
             media.abs_path(rel).unlink(missing_ok=True)
     take.delete()

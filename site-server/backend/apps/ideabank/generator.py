@@ -31,6 +31,8 @@ LIKED_LIMIT = 6
 #: تکراری‌ها را به هر حال کد می‌اندازد، پس فقط هم‌موضوع‌ها گفته می‌شوند
 TITLES_LIMIT = 12
 KNOWN_PLACEHOLDERS = set(fill.FALLBACK) | {"فروشگاه"}
+#: در جوابِ هوش مصنوعی «{حوزه}» قبول نیست: مدل آن را به معنیِ کارِ خواننده می‌نوشت و پر که می‌شد می‌خواندی «دشمنِ بهره‌وریِ آبپاش و اتصالات شماست»
+AI_PLACEHOLDERS = KNOWN_PLACEHOLDERS - {"حوزه"}
 _EMOJI = re.compile("[\U0001F000-\U0001FAFF☀-➿️]")
 _HAS_DIGIT = re.compile("[0-9۰-۹٠-٩]")
 
@@ -220,7 +222,7 @@ def build_prompt(*, store, product, category: str, count: int, topic: str, instr
         "- No emoji. title: 2-9 words. logline: one sentence saying what the post is. hook: the first sentence of the content, under 15 words. "
         "shoot: what to photograph/film, 1-2 sentences. cta: a short call to action, under 8 words.\n"
         f"{EXAMPLE}"
-        "- You may use these placeholders inside texts when natural: {محصول} {فروشگاه} {مخاطب} {حوزه}.\n"
+        "- Write every word out in full. Never leave a curly-brace placeholder; name the readers by what they are (farmers, coaches).\n"
         f"- format is one of: {', '.join(FORMATS)}. channel is one of: {', '.join(CHANNELS)}.\n"
         + (f"THE SUBJECT OF ALL {count} IDEAS: «{topic}»." + (f" The owner asked: {instruction}" if instruction else "") + " Titles are new; never copy one from existing_titles.\n" if topic else "") +
         'Reply with ONLY this JSON: {"ideas": [{"category": "", "title": "", "logline": "", "hook": "", "points": ["", "", ""], "shoot": "", "cta": "", "format": "", "channel": "", "tags": [""]' + (', "news": 1' if news else "") + "}]}"
@@ -246,13 +248,39 @@ _VERB_END = re.compile(r"(?:ید|ند|[^ا]د|ست|یم|کن|نکن|باش|نب�
 _RESEARCH = re.compile(r"(?:تحقیقات|مطالعات|پژوهش ?ها|پژوهشگران|محققان|دانشمندان) (?:نشان|ثابت|می ?گوی|کشف|اعلام)|ثابت شده است که|از نظر علمی ثابت")
 #: شعار به‌جای کارِ مشخص (دورِ خبرِ ورزشیِ چغر: «اهدافِ بلندپروازانه تعیین کنید و تلاش کنید»)
 _SLOGAN = re.compile(r"تلاش (?:کنید|کن|خود)|انگیزه|بلندپروازانه|درس بگیر|نقاط قوت|رویا|باور داشته|موفقیت|بهترین نسخه|جزئیات بیشتر|اطلاعات بیشتر|مراجعه کنید|در سایت|قابل مشاهده|موجود است|"
-                     r"کمک می ?کند|دست یابید|ایمان داشته|نگرش مثبت|جشن بگیر|به راحتی")
+                     r"تحقیق کنید|(?:منابع|منبع) معتبر|به دنبال .{2,40} باشید|آمادگی داشته باش|(?:مرتب|منظم)ا? (?:بررسی|دنبال) کنید|گفت ?و ?گو کنید|گفتگو کنید|شرایط بازار|کمک می ?کند|دست یابید|ایمان داشته|نگرش مثبت|جشن بگیر|به راحتی")
 #: «سپس …» وقتی نکتهٔ پیش از آن افتاده باشد بی‌معناست
 _STEP_WORD = re.compile(r"^(?:ابتدا|اول|نخست|سپس|بعد|در نهایت|در پایان|در آخر)[،:]?\s+")
 #: برچسبِ خالی به‌جای خودِ نکته
 _LABEL = re.compile(r"^(?:نکات|چند نکته|معرفی|بررسی|آشنایی با|توضیح|راهنمای|اهمیت|فواید|مزایای)(?!\w)")
+#: عبارتِ توخالی در قلاب یا دعوت (آزمونِ دو فروشگاه، ۱۴۰۵/۱۰/۰۵: «… کلیدِ موفقیتِ کشاورزان است»، «برنامه‌ریزی را شروع کنید»): پرامپت منعش کرده بود، مدلِ کوچک باز می‌نوشت
+_HOLLOW = re.compile(r"کلید (?:موفقیت|طلایی|رسیدن)|با ما همراه|همین (?:امروز|الان|حالا)|شروع کنید[.!]*$|جزئیات بیشتر|(?:سوالات|سؤالات|اطلاعات) بیشتر|تلاش ?(?:تان|خود)? ?را ادامه|"
+                     r"با ما به اشتراک|دنیای جدید|تجربه ?ای متفاوت")
+_DEFAULT_CTA = {"story": "جوابتان را بنویسید"}
+_SAVE_CTA = "این پست را ذخیره کنید"
+_COUNT_FA = {2: "دو", 3: "سه"}
+#: نتیجهٔ بازی («4-0» ⇐ «۴ بر ۰») و عددِ تنها؛ عددِ چسبیده به لاتین (PN16، 1/2in) کدِ فنی است و دست نمی‌خورد
+_SCORE = re.compile(r"(?<![0-9A-Za-z۰-۹./-])([0-9۰-۹]{1,2})\s*[-–]\s*([0-9۰-۹]{1,2})(?![0-9A-Za-z۰-۹./-])")
+_NUMBER = re.compile(r"(?<![0-9A-Za-z./_#])(?<![A-Za-z]-)[0-9]+(?![0-9A-Za-z/_])")
+_AGENT_NOUN = re.compile(r"(?<=[آ-ی]) کننده(?=[\s،.؛:!؟«»)]|\u200c|$)")
 _NOT_OURS = re.compile("تصویر|عکس|ویدئو|ویدیو|فیلم|صحنه")
 _OWN_SHOT = "تیترِ خبر با حروفِ درشت روی فیلمِ خودتان؛ بعد یک نفر همان نکتهٔ عملی را جلوی دوربین نشان بدهد."
+
+
+def polish(text: str, score: bool = False) -> str:
+    """ویرایشِ آخرِ جملهٔ مدل: عددِ لاتین فارسی می‌شود و «خیره کننده» ⇐ «خیره‌کننده». ورودی: متن، score (نتیجهٔ بازیِ «4-0» ⇐ «۴ بر ۰»؛ فقط در ایدهٔ خبری،
+    چون «2-3 بار» بازه است)؛ خروجی: متن. کدِ فنیِ چسبیده به لاتین (PN16) دست نمی‌خورد."""
+    t = _SCORE.sub(r"\1 بر \2", text) if score else text
+    t = _NUMBER.sub(lambda m: m.group(0).translate(_FA_DIGITS), t)
+    return _AGENT_NOUN.sub("\u200cکننده", t)
+
+
+_FA_DIGITS = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
+
+
+def _is_question(text: str) -> bool:
+    """جمله پرسش است؟ (پرسشِ بی‌جواب «خودِ محتوا» نیست.) ورودی: متن؛ خروجی: bool."""
+    return str(text or "").rstrip(" .»)").endswith(("؟", "?"))
 
 
 def _names_in(title: str, shoot: str) -> bool:
@@ -275,7 +303,7 @@ def _points(raw) -> list[str]:
     raw = [raw] if isinstance(raw, str) else raw if isinstance(raw, list) else []
     rows = [_clean(line).lstrip("•-–0123456789۰۱۲۳۴۵۶۷۸۹.) ").strip() for p in raw if isinstance(p, str) for line in p.split("\n")]
     rows = [_STEP_WORD.sub("", p) for p in rows]
-    good = [p[:170] for p in rows if len(p.split()) >= 5 and guard.is_persian(p) and not _LABEL.search(_plain(p)) and not _SLOGAN.search(_plain(p)) and _VERB_END.search(_plain(p))]
+    good = [p[:170] for p in rows if len(p.split()) >= 5 and not _is_question(p) and guard.is_persian(p) and not _LABEL.search(_plain(p)) and not _SLOGAN.search(_plain(p)) and _VERB_END.search(_plain(p))]
     return good[:3] if len(good) >= 2 else []
 
 
@@ -317,8 +345,16 @@ def clean_ai_ideas(parsed, *, category: str, source: str, taken: set[str], limit
             shoot = _OWN_SHOT                                        # عکسِ آدمِ خبر مالِ خبرگزاری است؛ به‌جایش فیلمِ خودِ فروشگاه
         if guard.problems(joined, f"{source} {item['title']} {item['summary']}" if item else source):
             continue
-        if any(p not in KNOWN_PLACEHOLDERS for p in guard.PLACEHOLDER.findall(joined)):
-            continue                                                 # {چیزِ ناشناخته} هیچ‌وقت پر نمی‌شود
+        if any(p not in AI_PLACEHOLDERS for p in guard.PLACEHOLDER.findall(joined)):
+            continue                                                 # {چیزِ ناشناخته} هیچ‌وقت پر نمی‌شود؛ {حوزه} کارِ فروشگاه است، نه کارِ خواننده
+        if _HOLLOW.search(_plain(hook)):
+            if not points:
+                continue                                             # نه قلابِ درست دارد نه نکته: ایده‌ای نمانده
+            hook = f"{title}؛ {_COUNT_FA[len(points)]} کارِ مشخص."
+        if not cta or _HOLLOW.search(_plain(cta)):
+            cta = _DEFAULT_CTA.get(fmt, _SAVE_CTA)
+        title, logline, hook, shoot, cta = (polish(x, bool(item)) for x in (title, logline, hook, shoot, cta))
+        points = [polish(p, bool(item)) for p in points]
         if any(day in _plain(f"{title} {logline} {hook}") for day in distant):
             continue                                                 # «روزِ درختکاری» وقتی دو ماه مانده: ایدهٔ امروز نیست
         if not item and _RESEARCH.search(_plain(joined)) and not _RESEARCH.search(said):

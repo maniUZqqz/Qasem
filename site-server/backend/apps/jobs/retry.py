@@ -262,7 +262,7 @@ def _b_script(job):
     if not _need(pid):
         return None
     return ("apps.content.tasks.generate_video_script_task",
-            [job.id, pid, c.get("duration") or 30, c.get("objective") or "", c.get("language") or "fa"], {})
+            [job.id, pid, c.get("duration") or 30, c.get("objective") or "", c.get("language") or "fa", c.get("aspect") or "9:16"], {})
 
 
 def _b_video(job):

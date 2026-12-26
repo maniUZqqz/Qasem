@@ -129,6 +129,31 @@ class Base(TestCase):
 
 class PlanTests(Base):
     """گروهِ آزمون‌های «برنامه» — 7 آزمون."""
+    def test_ad_words_the_product_does_not_support_are_dropped(self):
+        """تضمین، کلیشه و «بخرید» برای کالای بی‌قیمت در تبلیغِ مدل نمی‌ماند؛ ادعای ثبت‌شده و ویرایشِ کاربر می‌ماند."""
+        ad = {"headline": "دوامِ تضمینی", "cta": "همین حالا بخرید!",
+              "voiceover": "آبپاشی با چرخشِ نرم و پاششِ یکنواخت. تضمین کننده عملکرد طولانی مدت. همین حالا بخرید!"}
+        raw = {"features": ["چرخش نرم", "تضمینِ دائمی", "ورودی ۱٫۵ اینچ"], "video": [{"move": "orbit", "caption": "بهترین آبپاش"}], "ad": ad}
+        product = Product.objects.create(store=self.store, name="آبپاش", price=0, description="چرخشِ نرم و پاششِ یکنواخت. ورودی ۱٫۵ اینچ.")
+        with mock.patch("apps.products.pricing.product_is_inquiry", return_value=True):
+            out = planmod.honest_raw(raw, product)
+        self.assertEqual(out["features"], ["چرخش نرم", "ورودی ۱٫۵ اینچ"])
+        self.assertEqual((out["video"][0]["caption"], out["ad"]["headline"], out["ad"]["cta"]), ("", "", ""))
+        self.assertIn("چرخشِ نرم", out["ad"]["voiceover"])
+        self.assertNotRegex(out["ad"]["voiceover"], "تضمین|بخرید")
+        self.assertIn("پیام بدهید", out["ad"]["voiceover"])
+        self.assertEqual(ad["headline"], "دوامِ تضمینی")                       # ورودی دست نمی‌خورد
+        product.description += " با تضمینِ یک‌ساله."
+        with mock.patch("apps.products.pricing.product_is_inquiry", return_value=False):
+            self.assertIn("تضمین", planmod.honest_raw(raw, product)["ad"]["voiceover"])
+
+    def test_ad_text_has_one_register(self):
+        """«به بهترین نسخهٔ خودتون برسید» می‌رود و باقی معیار می‌شود."""
+        raw = {"ad": {"headline": "تمرین رو ثبت کنید", "cta": "امروز شروع کنید", "voiceover": "با برنامه‌ای که مربی می‌نویسد تمرینتون منظم می‌شه. به بهترین نسخه خودتون برسید!"}}
+        ad = planmod.honest_raw(raw, self.product)["ad"]
+        self.assertEqual(ad["headline"], "تمرین را ثبت کنید")
+        self.assertEqual(ad["voiceover"], "با برنامه‌ای که مربی می‌نویسد تمرینتان منظم می‌شود. امروز شروع کنید.")
+
     def test_category_detection(self):
         """آزمون: تشخیصِ دسته."""
         self.assertEqual(planmod.detect_category("قهوه ترک"), "food")
@@ -187,6 +212,11 @@ class PlanTests(Base):
         self.assertEqual(plan["ad"]["cta"], "همین حالا سفارش بدهید")
         self.assertTrue(any("spaceship" in p for p in problems))
         self.assertTrue(any("teleport" in p for p in problems))
+
+    def test_orbit_text_says_the_same_degrees_as_the_guide(self):
+        """عددِ درجه در متن و راهنمای تصویری یکی است."""
+        shot = planmod.video_item(1, "orbit", {"degrees": 180}, instruction="دورِ محصول بچرخید، 360 درجه.")
+        self.assertEqual((shot["degrees"], shot["instruction"]), (180, "دورِ محصول بچرخید، ۱۸۰ درجه."))
 
     def test_analyze_fallback_when_ai_unavailable(self):
         """آزمون: تحلیل وقتی هوش‌مصنوعی نیست به جایگزین برمی‌گردد."""
@@ -555,6 +585,31 @@ class RenderTests(Base):
         self.assertEqual((info["w"], info["h"]), (360, 360))
         self.assertTrue(info["audio"], "صدای بی‌صدا هم باید باشد (اینستاگرام)")
 
+    def test_wide_take_is_not_a_thin_hard_band(self):
+        """نمای افقی در ۹:۱۶ دست‌کم ۴۰٪ِ کادر را می‌گیرد و لبه‌اش محو است؛ صدای کم به بلندیِ شبکه‌ها می‌رسد."""
+        graph = render.fit_graph(1920, 1080, 1080, 1920, "src", "fit")
+        self.assertIn("scale=1080:864", graph)
+        self.assertIn("alphamerge", graph)
+        self.assertNotIn("alphamerge", render.fit_graph(1080, 1920, 1080, 1920, "src", "fit"))
+        src = self.work / "wide.mp4"
+        make_clip(src, seconds=2, size="640x360")
+        out = self.work / "band.png"
+        media.run_ff(["-y", "-i", src, "-filter_complex", "[0:v]null[src];" + render.fit_graph(640, 360, 360, 640, "src", "fit"), "-map", "[fit]", "-frames:v", "1", out])
+        with Image.open(out) as im:
+            self.assertEqual(im.size, (360, 640))
+
+    def test_quiet_voice_is_brought_to_social_loudness(self):
+        """گویندهٔ ‎-31 dB کنارِ ریلزهای دیگر شنیده نمی‌شد."""
+        from services.editing import audioqc
+
+        silent, voice, out = self.work / "s.mp4", self.work / "v.wav", self.work / "o.mp4"
+        make_clip(silent, seconds=6, size="320x180")
+        media.run_ff(["-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=5:sample_rate=48000,volume=-12dB", voice])
+        render.add_audio(silent, out, 6.0, voice)
+        self.assertLess(audioqc.loudness_lufs(out), -25)
+        render.settle_audio(out)
+        self.assertAlmostEqual(audioqc.loudness_lufs(out), render.LUFS, delta=1.5)
+
     def test_render_task_marks_ready_or_failed(self):
         """آزمون: تسکِ رندر آماده یا ناموفق علامت می‌زند."""
         from .tasks import render_poster_task
@@ -611,6 +666,68 @@ class RenderTests(Base):
         self.assertEqual(img.size, (1080, 1350))
         self.assertFalse(result["stats"]["cutout"])
         self.assertIn("خاموش", result["stats"]["notes"][0])
+
+    def _upload_png(self, img):
+        """عکسِ شفاف را از همان راهِ آپلود به برداشت تبدیل می‌کند. ورودی: RGBA؛ خروجی: ShootTake."""
+        session = self._session_with_takes(n_video=0, photo=False)
+        part = self.work / "cut.png"
+        img.save(part)
+        shot = session.plan["photos"][0]
+        return session, services._finalize_photo(session, part, shot, "upload", False)
+
+    def test_transparent_product_photo_is_never_black(self):
+        """عکسِ شفافِ محصول روی سفید می‌نشیند، «تاریک» نیست و خودش نسخهٔ بی‌پس‌زمینهٔ پوستر است (بی‌نیاز به سرورِ پردازش)."""
+        img = Image.new("RGBA", (900, 900), (0, 0, 0, 0))
+        ImageDraw.Draw(img).rectangle([250, 200, 650, 700], fill=(170, 55, 40, 255))
+        for i in range(250, 650, 12):
+            ImageDraw.Draw(img).line([(i, 200), (i, 700)], fill=(250, 210, 90, 255), width=3)
+        session, take = self._upload_png(img)
+        self.assertEqual(Image.open(media.abs_path(take.file)).getpixel((5, 5)), (255, 255, 255))
+        self.assertNotIn("dark", [p["code"] for p in take.checks["problems"]])
+        with mock.patch("apps.photoedit.services.node_status", side_effect=AssertionError("به سرورِ پردازش نیازی نیست")):
+            cut, note = poster.request_cutout(session, take, None)
+        self.assertEqual(cut.mode, "RGBA")
+        self.assertIn("خودش بی‌پس‌زمینه", note)
+        rel = take.checks["cutout"]
+        services.delete_take(take)
+        self.assertFalse(media.abs_path(rel).exists())
+
+    def test_fully_opaque_or_empty_png_is_not_a_cutout(self):
+        """PNG ِ پر یا خالی نسخهٔ بی‌پس‌زمینه نیست."""
+        self.assertIsNone(services._ready_cutout(Image.new("RGBA", (50, 50), (9, 9, 9, 255))))
+        self.assertIsNone(services._ready_cutout(Image.new("RGBA", (50, 50), (9, 9, 9, 0))))
+        self.assertIsNone(services._ready_cutout(Image.new("RGB", (50, 50), (9, 9, 9))))
+
+    def test_two_posters_share_one_cutout_job(self):
+        """پوسترِ ۴:۵ و ۹:۱۶ ِ یک برداشت یک کارِ حذفِ پس‌زمینه می‌سازند و دومی نتیجهٔ همان را می‌گیرد."""
+        session = self._session_with_takes(n_video=0)
+        take = session.takes.filter(kind=ShootTake.Kind.PHOTO).first()
+        jobs = []
+
+        def new(session, take, user, progress, deadline):
+            """جای سرورِ پردازش: یک نسخهٔ بی‌پس‌زمینه می‌سازد و کنارِ برداشت می‌گذارد."""
+            jobs.append(take.pk)
+            rel = services.cutout_rel(session, take)
+            Image.new("RGBA", (40, 40), (200, 0, 0, 255)).save(media.abs_path(rel))
+            take.checks = dict(take.checks or {}) | {"cutout": rel}
+            take.save(update_fields=["checks"])
+            return Image.open(media.abs_path(rel)), "تازه"
+
+        with mock.patch.object(poster, "_new_cutout", side_effect=new):
+            poster.request_cutout(session, take, None)
+            stale = ShootTake.objects.get(pk=take.pk)
+            stale.checks = {}                                        # نسخهٔ کهنهٔ همان برداشت در کارِ دوم
+            again, _note = poster.request_cutout(session, stale, None)
+        self.assertEqual(len(jobs), 1)
+        self.assertIsNotNone(again)
+        self.assertEqual(poster._cut_locks, {})
+
+    def test_shoot_jobs_that_wait_do_not_block_the_site_queue(self):
+        """پوستر و تبلیغ منتظرِ سرورِ پردازش می‌مانند؛ در صفِ چهارنخیِ معمولی نیستند."""
+        from django.conf import settings
+
+        self.assertEqual(settings.CELERY_TASK_ROUTES["apps.shoot.tasks.*"], {"queue": "ai"})
+        self.assertGreaterEqual(poster.CUTOUT_WAIT_S, 600)
 
     def test_output_to_product_and_content(self):
         """آزمون: خروجی به محصول و محتوا."""

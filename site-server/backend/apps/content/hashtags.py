@@ -106,11 +106,19 @@ def repair(tag) -> str:
 def parse(value) -> list[str]:
     """What a person typed or a model stored -> a list of tags.
 
-    A list is taken as is; text with «#» is split on the hashtags; other text is
+    A list is taken as is (one cell that holds several tags is split); text with «#» is split on the hashtags; other text is
     split on commas and new lines (so «برنامه ورزشی» stays ONE tag).
     """
     if isinstance(value, (list, tuple)):
-        return [v.strip() for v in value if isinstance(v, str) and v.strip()]
+        out = []
+        for item in value:
+            if not isinstance(item, str) or not item.strip():
+                continue
+            if "#" in item.strip()[1:]:                        # همهٔ هشتگ‌ها در یک خانه: «آبپاش_#_ABAone_#آبیاری» (کپشنِ واقعیِ اباوان، ۱۰/۰۵)
+                out += [p for p in (re.sub(r"^[\s_،,]+|[\s_،,]+$", "", x) for x in item.split("#")) if p]
+            else:
+                out.append(item.strip())
+        return out
     text = str(value or "")
     if "#" in text:
         return re.findall(r"#[^\s#،,]+", text)

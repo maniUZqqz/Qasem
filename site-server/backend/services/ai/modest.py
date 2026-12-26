@@ -4,7 +4,8 @@
 قاعده هم در پرامپت گفته می‌شود (MODEST_RULE) و هم پس از جوابِ مدل، به پرامپتی که آدم دارد افزوده می‌شود (`modest_people`)، چون مدل همیشه
 قاعده را رعایت نمی‌کند. خاموش کردن برای فروشِ خارج از ایران: متغیرِ محیطیِ NM_MODEST_PEOPLE=0.
 
-استفاده: `services.ai.prompts.image_studio` (عکس و پوستر) و `services.ai.prompts.video_script` (صحنه‌های ویدیو).
+استفاده: `services.ai.prompts.image_studio` (عکس و پوستر)، `services.ai.prompts.video_script` (صحنه‌های ویدیو)، `apps.regen.services` (تکهٔ
+بازسازی‌شده)، `apps.photoedit.inpaint_graph` (پر کردنِ ناحیهٔ عکس) و `apps.thumbs.aibg` (پس‌زمینهٔ کاور).
 """
 import os
 import re
@@ -19,7 +20,9 @@ _CLOTHES_WOMAN = "wearing a headscarf and loose long-sleeved clothing, fully clo
 _WOMAN = re.compile(r"\b(?:woman|women|girl|girls|lady|ladies|female|mother|bride)\b", re.IGNORECASE)
 _PERSON = re.compile(
     r"\b(?:wom[ae]n|m[ae]n|girls?|boys?|person|people|models?|athletes?|bodybuilders?|weightlifters?|lifters?|runners?|coach(?:es)?|"
-    r"trainers?|customers?|workers?|farmers?|engineers?|lad(?:y|ies)|guys?|couple|male|female)\b", re.IGNORECASE)
+    r"trainers?|instructors?|customers?|workers?|farmers?|engineers?|lad(?:y|ies)|guys?|couple|male|female)\b", re.IGNORECASE)
+#: ادامهٔ نامِ همان آدم، با یک واژهٔ شغلی در میان
+_SAME = re.compile(r"(?:(?:fitness|gym|sports?|personal|young|professional|football|volleyball)\s+){0,2}" + _PERSON.pattern, re.IGNORECASE)
 _NO_PERSON = re.compile(r"\b(?:no|without|free of)\s+(?:people|person|humans?|models?|hands?)\b[^.,;]*", re.IGNORECASE)
 #: وصفِ پوست و عضلهٔ برهنه: کنارِ «t-shirt» هم مدل را به بالاتنهٔ لخت می‌برد (پوسترِ ۳۴ چغر: «torso and arms visible … sweat glistening on his skin»)
 _SKIN = re.compile(
@@ -57,7 +60,7 @@ def _dress(text: str, clothes: str) -> str:
     if who is None:
         return text
     end = who.end()
-    while (more := _PERSON.match(text, end + 1)) is not None:      # «male athlete» یک نفر است
+    while (more := _SAME.match(text, end + 1)) is not None:        # «male athlete» و «male fitness instructor» یک نفرند
         end = more.end()
     return f"{text[:end]} {clothes}{text[end:]}"
 

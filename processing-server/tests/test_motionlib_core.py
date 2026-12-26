@@ -449,16 +449,59 @@ class GeomCheckTests(unittest.TestCase):
         self.assertIn("خراب", geomcheck.fail_text("a.fbx", g))
         self.assertFalse(geomcheck.compare(self.ref, {"rest": self.rest * 1.1, "poses": self.poses})["ok"])
 
-    def test_missing_motion_empty_and_ignored_vertices(self):
-        """حرکتِ کم یا مشِ خالی رد؛ رأس‌های skip فقط در ژستِ استراحت سنجیده می‌شوند."""
+    def test_missing_motion_and_empty(self):
+        """حرکتِ کم یا مشِ خالی رد."""
         self.assertIn("missing_motion", geomcheck.compare(self.ref, {"rest": self.rest, "poses": self.poses[:1]})["reasons"])
         self.assertIn("empty", geomcheck.compare(self.ref, {"rest": np.zeros((0, 3)), "poses": []})["reasons"])
+
+    def test_one_wrong_part_is_not_hidden_by_the_rest_of_the_body(self):
+        """سری که ۴۰ درجه اشتباه چرخیده در صدکِ کلِ بدن دیده نمی‌شود ولی سنجهٔ همان قطعه آن را می‌گیرد؛ جابه‌جاییِ یک‌جای قطعه خطای چرخش نیست."""
+        head = self.rest[:, 2] > 1.6
+        parts = np.where(head, "Head", "Body")
+        c = self.rest[head].mean(0)
+        q = Q.from_axis_angle(np.array([0.0, 0.0, 1.0]), np.radians(40.0))
         bad = [p.copy() for p in self.poses]
-        skip = self.rest[:, 2] < 0.3
-        for p in bad:
-            p[skip] += 5.0
-        self.assertFalse(geomcheck.compare(self.ref, {"rest": self.rest, "poses": bad})["ok"])
-        self.assertTrue(geomcheck.compare(dict(self.ref, skip=skip), {"rest": self.rest, "poses": bad})["ok"])
+        for p, src in zip(bad, self.poses):
+            p[head] = Q.rotate(q, src[head] - c) + c
+        loose = {"rest_max": 1.0, "pose_p95": 50.0, "pose_max": 90.0}
+        ref = dict(self.ref, parts=parts)
+        self.assertTrue(geomcheck.compare(ref, {"rest": self.rest, "poses": bad}, loose)["ok"])
+        g = geomcheck.compare(ref, {"rest": self.rest, "poses": bad}, dict(loose, part_pct={"*": 35.0}))
+        self.assertEqual((g["reasons"], g["bad_parts"]), (["part"], ["Head"]), g)
+        moved = [p + head[:, None] * 0.05 for p in self.poses]
+        self.assertLess(geomcheck.compare(ref, {"rest": self.rest, "poses": moved}, dict(loose, part_pct={"*": 35.0}))["parts_pct"]["Head"], 1.0)
+
+    def test_torn_skin_is_found_without_any_reference(self):
+        """تکه‌ای که در مبدأ جا می‌ماند (یالِ کش‌آمده یا قطعهٔ جدا) بی مرجع پیدا می‌شود؛ جابه‌جاییِ کلِ بدن پارگی نیست."""
+        order = np.argsort(self.rest[:, 2])
+        edges = np.stack([order[:-1], order[1:]], axis=1)
+        walk = self.rest + np.array([0.0, -3.0, 0.0])
+        self.assertTrue(geomcheck.torn(self.rest, [walk], edges)["ok"])
+        left = walk.copy()
+        stay = np.abs(self.rest[:, 2] - 0.9) < 0.05
+        left[stay] = self.rest[stay]
+        g = geomcheck.torn(self.rest, [walk, left], edges)
+        self.assertEqual(g["reasons"], ["torn", "left_behind"], g)
+        self.assertGreater(g["edges"], 0)
+        self.assertEqual(geomcheck.torn(self.rest, [left], np.zeros((0, 2)))["reasons"], ["left_behind"])
+        self.assertIn("پاره", geomcheck.fail_text("a.glb", g))
+
+    def test_frozen_bone_and_colour_are_reported_by_name(self):
+        """استخوانی که حرکتش نیامده با نام گزارش می‌شود؛ محورِ متفاوتِ استخوان خطا نیست؛ رنگِ خاکستریِ جاافتاده رد می‌شود."""
+        t = np.radians(np.linspace(0, 20, 9))
+        axis = np.array([1.0, 0.0, 0.0])
+        head = np.array([Q.from_axis_angle(axis, a) for a in t])
+        ref = [{"head": head, "hips": head}]
+        other = Q.mul(head, Q.from_euler_xyz(30, 10, -50))
+        self.assertTrue(geomcheck.compare_bones(ref, [{"head": other, "hips": head}])["ok"])
+        g = geomcheck.compare_bones(ref, [{"head": np.repeat(head[:1], 9, axis=0), "hips": head}])
+        self.assertEqual((g["ok"], g["bad"]), (False, ["head"]))
+        self.assertAlmostEqual(g["max_deg"]["head"], 20.0, places=1)
+        self.assertEqual(geomcheck.compare_bones(ref, [{"hips": head}])["bad"], ["head"])
+        want = {"Suit": (0.01, 0.02, 0.02, False), "Skin": (0.5, 0.3, 0.2, False)}
+        self.assertTrue(geomcheck.compare_colors(want, dict(want))["ok"])
+        self.assertEqual(geomcheck.compare_colors(want, dict(want, Suit=(0.8, 0.8, 0.8, False)))["bad"], ["Suit"])
+        self.assertEqual(geomcheck.compare_colors(want, {"Suit": want["Suit"]})["bad"], ["Skin"])
 
 
 class Pose2dAndRobloxTests(unittest.TestCase):

@@ -102,6 +102,28 @@ class ExportRequestTests(Base):
             self.assertEqual(b["status"], status, b)
             self.assertIn("خراب", b["message"] if status == "done" else b["error"])
 
+    def test_exports_of_old_agents_are_marked_and_broken_roblox_is_withdrawn(self):
+        """گزارشِ بی‌هندسه (عاملِ قدیمی): بستهٔ رُبلاکس از فهرست و دانلود بیرون می‌رود، بقیه «قدیمی» نشان داده می‌شود؛ خروجیِ تازه دست نمی‌خورد."""
+        j = AssetJob.objects.get(pk=self._post().json()["id"])
+        cks = [{"format": "glb", "ok": True, "file": n, "detail": {"bones": 15}} for n in ("man.glb", "man_roblox.glb")]
+        finish_job(ComputeJob.objects.get(uid=j.uid), {"man.glb": b"glTF....", "man_roblox.glb": b"glTF....", "report.json": {"ok": True, "checks": cks, "roblox": {"height_studs": 5.5}}}, meta={"ok": True})
+        b = self.api.get("%s/jobs/%d/" % (self.sbase, j.pk)).json()["result"]
+        self.assertEqual(b["files"], ["man.glb"])
+        self.assertEqual((b["outdated"]["removed"], b["outdated"]["files"]), (["man_roblox.glb"], ["man.glb"]))
+        self.assertEqual([(c["ok"], c["outdated"]) for c in b["report"]["checks"]], [(True, True), (False, True)])
+        self.assertNotIn("roblox", b["report"])
+        self.assertIn("دوباره بسازید", " ".join(b["outdated"]["texts"]))
+        self.assertEqual(self.api.get("%s/jobs/%d/download/man_roblox.glb/" % (self.base, j.pk)).status_code, 404)
+        self.assertEqual(self.api.get("%s/jobs/%d/download/man.glb/" % (self.base, j.pk)).status_code, 200)
+        self.assertIn("man_roblox.glb", AssetJob.objects.get(pk=j.pk).result["files"])          # دیتابیس دست نمی‌خورد
+        k = AssetJob.objects.get(pk=self._post().json()["id"])
+        for c in cks:
+            c["detail"] = {"geometry": {"ok": True, "torn": {"edges": 0}}}
+        finish_job(ComputeJob.objects.get(uid=k.uid), {"man.glb": b"glTF....", "man_roblox.glb": b"glTF....", "report.json": {"ok": True, "checks": cks}}, meta={"ok": True})
+        b = self.api.get("%s/jobs/%d/" % (self.sbase, k.pk)).json()["result"]
+        self.assertNotIn("outdated", b)
+        self.assertEqual(set(b["files"]), {"man.glb", "man_roblox.glb"})
+
     def test_failed_export_reports_error(self):
         """شکستِ کار ⇒ وضعیتِ failed با پیامِ خطا."""
         j = AssetJob.objects.get(pk=self._post().json()["id"])
@@ -218,7 +240,7 @@ class BlockingRulesTests(Base):
         cj = self._job()
         kinds = ["echo", "motionlib.export", "motionlib.ingest_model"]
         a = ComputeNode.objects.create(name="a", capabilities={"kinds": kinds, "motionlib": {"ready": False}})
-        b = ComputeNode.objects.create(name="b", capabilities={"kinds": kinds, "motionlib": {"ready": True}})
+        b = ComputeNode.objects.create(name="b", capabilities={"kinds": kinds, "motionlib": {"ready": True, "version": "1.1"}})
         c = ComputeNode.objects.create(name="c", capabilities={"kinds": ["echo"]})
         self.assertTrue(SV.motionlib_blocked(a, cj))
         self.assertFalse(SV.motionlib_blocked(b, cj))
@@ -226,6 +248,35 @@ class BlockingRulesTests(Base):
         self.assertFalse(SV.job_blocked(b, cj))
         self.assertTrue(SV.job_blocked(c, cj))
         self.assertTrue(SV.kind_unsupported(c, cj))
+
+    def test_old_exporter_does_not_get_exports(self):
+        """عاملی که motionlib قدیمی (۱٫۰) دارد خروجی نمی‌گیرد ولی کارهای دیگرِ کتابخانه را می‌گیرد؛ وضعیتِ گره «نسخهٔ تازه ندارد» می‌شود."""
+        from django.utils import timezone
+        cj = self._job()
+        node = ComputeNode.objects.create(name="old", enabled=True, last_seen=timezone.now(),
+                                          capabilities={"kinds": ["motionlib.export", "motionlib.preview"], "motionlib": {"ready": True, "version": "1.0"}})
+        self.assertTrue(SV.job_blocked(node, cj))
+        self.assertFalse(SV.motionlib_blocked(node, ComputeJob(kind="motionlib.preview")))
+        self.assertEqual(nodejobs.node_status()["ready"], 0)
+        node.capabilities = dict(node.capabilities, motionlib={"ready": True, "version": "1.1"})
+        node.save()
+        self.assertFalse(SV.job_blocked(node, cj))
+        self.assertEqual(nodejobs.node_status()["ready"], 1)
+
+    def test_old_agent_does_not_get_photo_to_3d_builds(self):
+        """ساختِ «عکس به سه‌بعدی» به عاملِ پیش از ۲٫۵۰ (بی پس‌بررسیِ مش) داده نمی‌شود؛ گرهِ بی‌نسخه مسدود نمی‌شود."""
+        ready = {"product3d_ready": {"build": True, "engines": {"triposr": True}}}
+        job = ComputeJob(kind="product3d.build", payload={"engine": "triposr"})
+        for agent, blocked in (("2.49", True), ("2.50", False), ("2.51", False), ("3.0", False), (None, False)):
+            self.assertEqual(SV.product3d_blocked(ComputeNode(name="n", capabilities=dict(ready, agent=agent)), job), blocked, agent)
+        from django.utils import timezone
+
+        from apps.product3d import services as P3
+        n = ComputeNode.objects.create(name="p", enabled=True, last_seen=timezone.now(), capabilities=dict(ready, agent="2.49", product3d=True))
+        self.assertEqual(P3.waiting_text(), P3.OLD_AGENT_TEXT)
+        n.capabilities = dict(n.capabilities, agent="2.51")
+        n.save()
+        self.assertEqual(P3.waiting_text(), "")
 
     def test_motionlib_kinds_are_offered_to_nodes(self):
         """پیشوندِ motionlib. در فهرستِ نوعِ کارهای قابلِ‌عرضه به گره است و ظرفیتِ «any» دارد (گره خودش اعلام می‌کند)."""

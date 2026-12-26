@@ -5,6 +5,7 @@ blender -b --factory-startup --python make_fixture.py -- <پوشهٔ خروجی>
   fixture_unrigged.glb  آدمکِ بی‌اسکلتِ ژستِ T از چند مشِ ساده (تنه، سر، دست‌ها، پاها) — برای آزمونِ اسکلت‌گذاریِ خودکار
   fixture_rigged.glb    همان آدمک با اسکلتِ NM-H22 (autorig) — برای آزمونِ خروجی
   fixture_scaled.glb    همان مدلِ اسکلت‌دار با آرماتورِ ×۱۰۰ و چرخیده (شکلِ خروجیِ FBX2glTF) — برای آزمونِ خروجیِ رُبلاکس
+  fixture_orphan.glb    همان مدلِ ×۱۰۰ که بخشی از لگنش به استخوانِ «Body» (والدِ لگن) وزن دارد و رنگش «رنگِ رأس × ضریب» است (شکلِ مدل‌های Quaternius)
 قد ≈ ۱٫۷ متر، رو به −Y، Z بالا، دست‌ها در امتدادِ X (چپِ شخصیت = +X).
 """
 import math
@@ -64,6 +65,42 @@ def build_humanoid():
     return body
 
 
+def add_orphan_bone(arm, ops):
+    """استخوانِ Body را والدِ لگن می‌کند، وزنِ نیمهٔ پایینیِ لگن را به آن می‌دهد و مادهٔ رنگِ «رنگِ رأس × ضریب» می‌سازد. اثرِ جانبی: صحنه عوض می‌شود."""
+    bpy.ops.object.select_all(action="DESELECT")
+    arm.select_set(True)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = arm.data.edit_bones
+    hips = eb["hips"]
+    body = eb.new("Body")
+    body.head, body.tail = hips.head.copy(), hips.head + (hips.tail - hips.head) * 0.5
+    hips.parent = body
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for o in ops.meshes():
+        h, b = o.vertex_groups["hips"], o.vertex_groups.new(name="Body")
+        for v in o.data.vertices:
+            w = sum(g.weight for g in v.groups if g.group == h.index)
+            if w > 0.2 and (o.matrix_world @ v.co).z < 0.9:
+                b.add([v.index], w, "REPLACE")
+                h.remove([v.index])
+        col = o.data.color_attributes.new("Color", "BYTE_COLOR", "CORNER")
+        for d in col.data:
+            d.color = (1.0, 1.0, 1.0, 1.0)
+        mat = o.data.materials[0]
+        mat.use_nodes = True
+        tree = mat.node_tree
+        mix = tree.nodes.new("ShaderNodeMix")
+        mix.data_type, mix.blend_type = "RGBA", "MULTIPLY"
+        mix.inputs[0].default_value = 1.0
+        vc = tree.nodes.new("ShaderNodeVertexColor")
+        vc.layer_name = "Color"
+        tree.links.new(vc.outputs["Color"], mix.inputs[6])
+        mix.inputs[7].default_value = (0.02, 0.05, 0.2, 1.0)
+        bsdf = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED")
+        tree.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
+
+
 def main():
     """نقطهٔ ورود."""
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["."]
@@ -88,6 +125,8 @@ def main():
     arm.matrix_world = m
     bpy.context.view_layer.update()
     bpy.ops.export_scene.gltf(filepath=os.path.join(out, "fixture_scaled.glb"), export_format="GLB")
+    add_orphan_bone(arm, ops)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(out, "fixture_orphan.glb"), export_format="GLB")
     print("FIXTURE_DONE", method)
 
 

@@ -88,7 +88,7 @@ export type Job = {
   status: "queued" | "running" | "done" | "failed";
   message: string;
   error: string;
-  result: { files?: string[]; report?: Record<string, unknown>; clips?: string[]; models?: unknown[]; download_base?: string };
+  result: { files?: string[]; report?: Record<string, unknown>; clips?: string[]; models?: unknown[]; download_base?: string; outdated?: { removed: string[]; files: string[]; texts: string[] } };
   model: string | null;
   clip: string | null;
   created_at: string;

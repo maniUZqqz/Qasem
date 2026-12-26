@@ -32,19 +32,23 @@ NOT_HUMANOID_TEXT = "شکلِ این مدل انسان‌نما نیست؛ اس�
 KINDS = ("motionlib.ingest_model", "motionlib.ingest_motion", "motionlib.import_blend", "motionlib.export", "motionlib.preview")
 NODE_OFF_TEXT = "سرورِ پردازش خاموش است؛ کار در صفِ ماندگار می‌ماند و با روشن‌شدنِ آن خودکار انجام می‌شود."
 NODE_READY_TEXT = "در صفِ سرورِ پردازش (آنلاین است)؛ به‌زودی شروع می‌شود."
-NODE_OLD_TEXT = "سرورِ پردازش آنلاین است ولی هنوز ماژولِ کتابخانهٔ حرکت را ندارد (عامل خودش به‌روز می‌شود)؛ کار در صف می‌ماند."
+NODE_OLD_TEXT = "سرورِ پردازش آنلاین است ولی هنوز نسخهٔ تازهٔ کتابخانهٔ حرکت را ندارد (خودش به‌روز می‌شود)؛ کار در صف می‌ماند."
+#: فایل‌هایی که عاملِ قدیمی ساخته و هندسه‌شان سنجیده نشده
+OLD_ROBLOX_TEXT = "این بستهٔ رُبلاکس با نسخهٔ قدیمی ساخته شده و شکلش خراب است؛ دیگر دانلود نمی‌شود. همین خروجی را دوباره بسازید."
+OLD_FILES_TEXT = "این فایل‌ها با نسخهٔ قدیمی ساخته شده‌اند و سالم‌بودنشان هنگامِ حرکت سنجیده نشده است؛ اگر پوستِ مدل موقعِ راه‌رفتن کش می‌آید، دوباره بسازید."
 CLAIMED_TEXT = "سرورِ پردازش کار را برداشت؛ به‌زودی شروع می‌شود."
 
 
 def node_status() -> dict:
     """وضعیتِ سرورِ پردازش برای کارهای motionlib. خروجی: {online: تعدادِ گره‌های آنلاین، ready: تعدادِ گره‌های دارای ماژول، text: متنِ فارسی}.
 
-    گره «آماده» است اگر آنلاین باشد و kind ِ motionlib.export را در capabilities اعلام کرده باشد. خطای پایگاه‌داده ⇒ «نامعلوم» (بی‌استثنا)."""
+    گره «آماده» است اگر آنلاین باشد، kind ِ motionlib.export را در capabilities اعلام کرده باشد و ماژولش قدیمی نباشد (services.MOTIONLIB_EXPORT_MIN). خطای پایگاه‌داده ⇒ «نامعلوم» (بی‌استثنا)."""
     try:
         SV = _sv()
         nodes = SV.online_nodes()
-        ok = [n for n in nodes if "motionlib.export" in ((n.capabilities or {}).get("kinds") or [])]
-        text = "آماده" if ok else ("آنلاین ولی بدونِ ماژولِ کتابخانهٔ حرکت" if nodes else "خاموش — کارها در صف می‌مانند")
+        ok = [n for n in nodes if "motionlib.export" in ((n.capabilities or {}).get("kinds") or [])
+              and not SV._older_than((SV.caps_of(n).get("motionlib") or {}).get("version"), SV.MOTIONLIB_EXPORT_MIN)]
+        text = "آماده" if ok else ("آنلاین ولی بدونِ نسخهٔ تازهٔ کتابخانهٔ حرکت" if nodes else "خاموش — کارها در صف می‌مانند")
         return {"online": len(nodes), "ready": len(ok), "text": text}
     except Exception:  # noqa: BLE001
         return {"online": 0, "ready": 0, "text": "نامعلوم"}
@@ -287,6 +291,37 @@ def _finish_export(job: AssetJob, cj) -> None:
     failed = rep.get("failed") or []
     if failed and not outs:
         raise ValueError("هیچ خروجیِ سالمی ساخته نشد: " + " ".join(rep.get("warnings") or [])[:300])
+
+
+def public_result(job: AssetJob) -> dict:
+    """نتیجهٔ کار برای پنل، با نشانه‌گذاریِ خروجی‌های ساختِ قدیم.
+
+    عاملِ پیش از ۲٫۵۰ هندسه را نمی‌سنجید (detail.geometry نیست) و بستهٔ رُبلاکسش همیشه خراب بود ⇒ آن فایل‌ها از files برداشته و check شان ناموفق
+    می‌شود؛ پیش از ۲٫۵۱ هم پارگیِ پوست سنجیده نمی‌شد (geometry.torn نیست) ⇒ فایل می‌ماند ولی «قدیمی» نشان داده می‌شود.
+    ورودی: job. خروجی: dict ِ تازه با outdated = {removed، files، texts}؛ دیتابیس دست نمی‌خورد."""
+    res = dict(job.result or {})
+    rep = res.get("report")
+    if job.kind != "export" or not isinstance(rep, dict) or not isinstance(rep.get("checks"), list):
+        return res
+    removed, old, checks = [], [], []
+    for c in rep["checks"]:
+        c = dict(c)
+        name, geo = str(c.get("file") or ""), (c.get("detail") or {}).get("geometry")
+        if c.get("ok") and not geo and "_roblox." in name:
+            c.update(ok=False, outdated=True)
+            removed.append(name)
+        elif c.get("ok") and not (geo or {}).get("torn"):
+            c["outdated"] = True
+            old.append(name)
+        checks.append(c)
+    if not removed and not old:
+        return res
+    rep = dict(rep, checks=checks)
+    if removed:
+        rep.pop("roblox", None)
+    res.update(report=rep, files=[f for f in res.get("files") or [] if f not in removed],
+               outdated={"removed": removed, "files": old, "texts": ([OLD_ROBLOX_TEXT] if removed else []) + ([OLD_FILES_TEXT] if old else [])})
+    return res
 
 
 def _done_message(job: AssetJob) -> str:

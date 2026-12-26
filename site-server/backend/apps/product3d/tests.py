@@ -35,7 +35,7 @@ TMP = Path(tempfile.mkdtemp(prefix="nmp3d-tests-"))
 MEDIA = TMP / "media"
 DATA = TMP / "data"
 
-READY_CAPS = {"agent": "2.40", "product3d": True, "product3d_version": "1.0", "kinds": ["product3d.build", "product3d.fetch", "product3d.drop", "product3d.selftest"],
+READY_CAPS = {"agent": "2.50", "product3d": True, "product3d_version": "1.0", "kinds": ["product3d.build", "product3d.fetch", "product3d.drop", "product3d.selftest"],
               "gpu": "RTX 3060", "code": {"id": "abc", "version": "1"},
               "product3d_ready": {"build": True, "engines": {"triposr": True, "hunyuan": False}, "blender": True, "isnet": True, "detail": ""}}
 BOTH_CAPS = {**READY_CAPS, "product3d_ready": {"build": True, "engines": {"triposr": True, "hunyuan": True}, "blender": True, "isnet": True, "detail": ""}}

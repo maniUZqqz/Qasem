@@ -327,7 +327,7 @@ def _job_json(j: AssetJob | None) -> dict | None:
     """ردیفِ API کار."""
     if j is None:
         return None
-    return {"id": j.pk, "kind": j.kind, "status": j.status, "message": j.message, "error": j.error, "result": j.result, "model": j.model.slug if j.model else None,
+    return {"id": j.pk, "kind": j.kind, "status": j.status, "message": j.message, "error": j.error, "result": nodejobs.public_result(j), "model": j.model.slug if j.model else None,
             "clip": j.clip.slug if j.clip else None, "created_at": j.created_at.isoformat(), "finished_at": j.finished_at.isoformat() if j.finished_at else None}
 
 
@@ -679,7 +679,7 @@ class JobDownloadView(APIView):
         if j is None or j.store is None:
             raise Http404()
         access.get_store(request.user, j.store_id, access.CONTENT, write=False)
-        if j.status != "done" or name not in (j.result or {}).get("files", []):
+        if j.status != "done" or name not in (nodejobs.public_result(j).get("files") or []):
             raise Http404()
         from apps.compute import services as SV
         from apps.compute.models import ComputeJob

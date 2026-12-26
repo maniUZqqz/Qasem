@@ -15,12 +15,14 @@ import tempfile
 import types
 import unittest
 
+import numpy as np
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROC = os.path.dirname(HERE)
 sys.path.insert(0, PROC)
 
 import motionlib_jobs  # noqa: E402
-from motionlib_core import author, fixtures, packfmt  # noqa: E402
+from motionlib_core import author, fixtures, packfmt, quat, skeleton  # noqa: E402
 from motionlib_node import runner  # noqa: E402
 
 WIN = sys.platform.startswith("win")
@@ -229,6 +231,7 @@ class RealBlenderTests(unittest.TestCase):
         cls.unrigged = os.path.join(cls.tmp, "fixture_unrigged.glb")
         cls.rigged = os.path.join(cls.tmp, "fixture_rigged.glb")
         cls.scaled = os.path.join(cls.tmp, "fixture_scaled.glb")
+        cls.orphan = os.path.join(cls.tmp, "fixture_orphan.glb")
         cls.clips = []
         cls.ins = {"model.glb": cls.rigged}
         for i, cid in enumerate(["wave_hello", "idle_neutral"]):
@@ -237,6 +240,70 @@ class RealBlenderTests(unittest.TestCase):
             packfmt.save_gz(os.path.join(cls.tmp, fn), rot, root, 30.0, {"loop": c["loop"]})
             cls.ins[fn] = os.path.join(cls.tmp, fn)
             cls.clips.append({"file": fn, "name": c["name_en"], "slug": cid, "loop": c["loop"]})
+        # همان سلام‌کردن، ولی با سه متر راه‌رفتن و سر و ساقِ چرخان (برای پارگیِ پوست و استخوانِ یخ‌زده)
+        rot, root, c = author.make("wave_hello")
+        n = len(root)
+        rot, root = rot.copy(), root.copy()
+        root[:, 2] += np.linspace(0.0, 3.0, n)
+        for bone in ("head", "leftLowerLeg"):
+            i = skeleton.INDEX[bone]
+            rot[:, i] = quat.mul(rot[:, i], np.array([quat.from_axis_angle(np.array([1.0, 0.0, 0.0]), a) for a in np.radians(np.linspace(0.0, 25.0, n))]))
+        cls.walk = os.path.join(cls.tmp, "walk.nmclip")
+        packfmt.save_gz(cls.walk, rot, root, 30.0, {"loop": False})
+
+    def export_walk(self, name, formats, patch=""):
+        """مدلِ fixture_orphan را با حرکتِ راه‌رونده خروجی می‌گیرد. patch: خط‌های پایتون که پیش از اجرا روی blender_ops (نامِ B) می‌نشیند تا یک خرابی را شبیه‌سازی کند. خروجی: گزارش."""
+        script = os.path.join(self.tmp, name + "_ops.py")
+        with open(script, "w", encoding="utf-8") as fh:
+            fh.write("import sys\nsys.path.insert(0, %r)\nimport blender_ops as B\n%s\nB.main()\n" % (os.path.join(PROC, "motionlib_node"), patch))
+        orig = runner.BLENDER_OPS
+        runner.BLENDER_OPS = script
+        try:
+            rep, _ = runner.run_op(self.exe, "export", os.path.join(self.tmp, name + "_w"), os.path.join(self.tmp, name), {"model.glb": self.orphan, "walk.nmclip": self.walk},
+                                   {"model": name, "clips": [{"file": "walk.nmclip", "name": "راه و سلام"}], "formats": formats, "options": {"fps": 30}}, timeout=280)
+        finally:
+            runner.BLENDER_OPS = orig
+        self.assertNotIn("error", rep, rep)
+        return rep
+
+    def test_skin_on_a_bone_above_the_hips_travels_with_the_body(self):
+        """پوستِ وصل به Body (والدِ لگن) با راه‌رفتن جا نمی‌ماند، حرکتِ همهٔ استخوان‌ها دقیق است و رنگِ «رنگِ رأس × ضریب» در FBX می‌ماند."""
+        rep = self.export_walk("orphan_ok", ["blend", "glb", "fbx", "roblox"])
+        self.assertTrue(rep["ok"], [c["detail"].get("geometry", c["detail"]) for c in rep["checks"]])
+        self.assertEqual(len(rep["checks"]), 5)
+        for c in rep["checks"]:
+            g = c["detail"]["geometry"]
+            self.assertEqual(g["torn"]["edges"], 0, c["file"])
+            self.assertLess(max(g["bones"]["max_deg"].values()), 0.5, c["file"])
+            self.assertGreaterEqual(len(g["bones"]["max_deg"]), 14, c["file"])
+
+    def test_the_old_torn_export_is_rejected(self):
+        """عیبِ قدیمی (پوستِ Body در مبدأ می‌ماند) در مرجع هم هست، پس فقط سنجهٔ پارگی/جاماندن آن را می‌گیرد؛ فایل تحویل نمی‌شود."""
+        rep = self.export_walk("orphan_torn", ["glb"], "B.merge_orphan_weights = lambda *a: 0")
+        g = rep["checks"][0]["detail"]["geometry"]
+        self.assertTrue(g["source"]["ok"], g)
+        self.assertTrue({"torn", "left_behind"} & set(g["reasons"]), g)
+        self.assertEqual((rep["failed"], rep["formats"]), (["orphan_torn.glb"], {}))
+
+    def test_frozen_head_or_leg_and_grey_colour_are_rejected(self):
+        """سر یا ساقی که حرکتش در R15 نیامده، و رنگِ جاافتادهٔ FBX، رد می‌شود (پیش‌تر «درست» اعلام می‌شد)."""
+        freeze = """
+orig = B.apply_clip
+def frozen(arm, *a, **k):
+    act = orig(arm, *a, **k)
+    if arm.name.startswith("R15Rig"):
+        for fc in [f for f in act.fcurves if '"%s"' in f.data_path]:
+            act.fcurves.remove(fc)
+    return act
+B.apply_clip = frozen
+"""
+        for bone, role in (("Head", "head"), ("LeftLowerLeg", "leftLowerLeg")):
+            rep = self.export_walk("frozen_" + bone, ["roblox"], freeze % bone)
+            self.assertEqual(len(rep["failed"]), 2, rep["checks"])
+            for c in rep["checks"]:
+                self.assertIn(role, c["detail"]["geometry"]["bones"]["bad"])
+        rep = self.export_walk("grey", ["fbx"], "B.simplify_materials_for_fbx = lambda: []")
+        self.assertEqual(rep["checks"][0]["detail"]["geometry"]["reasons"], ["color"])
 
     @classmethod
     def tearDownClass(cls):

@@ -23,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-VERSION = "1.0"
+VERSION = "1.1"        # 1.1: خروجی از نظرِ پارگیِ پوست، تک‌تکِ استخوان‌ها و رنگ هم سنجیده می‌شود (سایت کارِ export را به نسخهٔ کمتر نمی‌دهد)
 KINDS = ("motionlib.ingest_model", "motionlib.ingest_motion", "motionlib.import_blend", "motionlib.export", "motionlib.preview")
 TIMEOUT = {"motionlib.ingest_model": 1500, "motionlib.ingest_motion": 1500, "motionlib.import_blend": 1800, "motionlib.export": 2400, "motionlib.preview": 1200}
 

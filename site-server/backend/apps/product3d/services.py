@@ -381,7 +381,20 @@ def waiting_text(engine: str = "triposr") -> str:
         if engine == "hunyuan":
             return "مدلِ جایگزین (Hunyuan3D-2) هنوز روی سرورِ پردازش نصب نشده؛ نصبِ آن شبانه و خودکار انجام می‌شود و کارِ شما پس از آن اجرا می‌شود."
         return "محیطِ ساختِ مدلِ سه‌بعدی (Blender و مدلِ TripoSR) روی سرورِ پردازش در حالِ نصبِ خودکار است؛ کارِ شما پس از آن اجرا می‌شود."
+    if all(_agent_too_old(n) for n in ok):
+        return OLD_AGENT_TEXT
     return ""
+
+
+#: گره روشن و نصب کامل است، ولی عاملش پیش از پس‌بررسیِ مش ساخته شده و صف به آن کارِ ساخت نمی‌دهد
+OLD_AGENT_TEXT = "نرم‌افزارِ سرورِ پردازش قدیمی است و خودش به‌روز می‌شود؛ کارِ شما پس از آن اجرا می‌شود."
+
+
+def _agent_too_old(node) -> bool:
+    """آیا صف به‌خاطرِ نسخهٔ عامل (compute.services.P3D_MIN_AGENT) به این گره کارِ ساخت نمی‌دهد؟ ورودی: node. خروجی: bool."""
+    from apps.compute import services as SV
+
+    return SV._older_than(_caps(node).get("agent"), SV.P3D_MIN_AGENT)
 
 
 def status() -> dict:

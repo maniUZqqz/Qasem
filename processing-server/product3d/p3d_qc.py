@@ -64,6 +64,7 @@ FLAT_RATIO = 0.10           # کوچک‌ترین بُعد / بزرگ‌ترین
 FLAT_MID = 0.25             # ... و هم‌زمان کوچک‌ترین / میانی (میله و لوله هم دو بُعدِ کوچک دارند ولی تخت نیستند)
 WIRE_WALL = 0.015           # ضخامتِ میانگینِ جسم (۲V/A) / بزرگ‌ترین بُعد: سیم/توری
 SHEET_WALL = 0.030          # تخت و هم‌زمان نازک
+SHEET_FILL = 0.40           # حجم/حجمِ جعبه: ورقِ توپُر (کارت، برچسب) بالای این است و توری یا قابِ سیمی خیلی پایین‌تر
 FAIL_DIMS = 0.75            # اختلافِ یک بُعد با اندازهٔ واردشده
 POOR_DIMS = 0.50
 #: سهمِ سطحِ تکه‌های جداافتاده (بیرون از جعبهٔ تکهٔ اصلی) که حکم را پایین می‌آورد
@@ -129,7 +130,8 @@ def solid_verdict(solid, iou, dims_dev, dims_flat, source_code=""):
     if solid:
         wall = solid["wall"]
         flat = solid["flat"] < FLAT_RATIO and solid["flat_mid"] < FLAT_MID and not dims_flat
-        if wall < WIRE_WALL:
+        # کارت و ورقِ واقعاً نازک (اندازه‌ها می‌گویند) همین ضخامت را دارد؛ فقط اگر جعبه‌اش پُر نباشد سیم/توری است
+        if wall < WIRE_WALL and not (dims_flat and solid["fill"] >= SHEET_FILL):
             add("failed", "wire_mesh", "مدل جسمِ توپُر نیست؛ فقط لایه یا رشته‌های بسیار نازک ساخته شده است.")
         elif flat and wall < SHEET_WALL:
             add("failed", "flat_mesh", "مدل یک صفحهٔ تخت و نازک شده و عمقِ محصول ساخته نشده است.")

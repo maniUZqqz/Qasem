@@ -21,7 +21,7 @@ const STATUS_FA: Record<string, { label: string; tone: "ok" | "warn" | "bad" | "
   failed: { label: "ناموفق", tone: "bad" },
 };
 
-type Check = { format: string; ok: boolean; file: string; detail?: Record<string, unknown> };
+type Check = { format: string; ok: boolean; file: string; outdated?: boolean; detail?: Record<string, unknown> };
 
 /** کارتِ یک کارِ خروجی با دانلود و گزارش. */
 function JobCard({ j }: { j: Job }) {
@@ -51,7 +51,7 @@ function JobCard({ j }: { j: Job }) {
             <ul className="ml-checks">
               {rep.checks.map((c) => (
                 <li key={c.file}>
-                  <Badge tone={c.ok ? "ok" : "bad"}>{c.ok ? "بازخوانی موفق" : "بازخوانی ناموفق"}</Badge> <span dir="ltr">{c.file}</span>
+                  <Badge tone={c.outdated ? (c.ok ? "warn" : "bad") : c.ok ? "ok" : "bad"}>{c.outdated ? (c.ok ? "ساختِ قدیمی" : "قدیمی و خراب") : c.ok ? "بازخوانی موفق" : "بازخوانی ناموفق"}</Badge> <span dir="ltr">{c.file}</span>
                   {c.detail && (
                     <small>
                       {" "}
@@ -68,6 +68,9 @@ function JobCard({ j }: { j: Job }) {
             </small>
           )}
           {rep.roblox && <Alert tone={rep.roblox.limit_messages?.length ? "warn" : "ok"} title="رُبلاکس">{rep.roblox.limit_messages?.length ? rep.roblox.limit_messages.join(" ") : `قدِ ${rep.roblox.height_studs} استاد، ${rep.roblox.triangles} مثلث؛ در حدّ‌های شناخته‌شدهٔ رُبلاکس.`}</Alert>}
+          {(j.result.outdated?.texts ?? []).map((t) => (
+            <Alert key={t} tone="warn">{t}</Alert>
+          ))}
           {(rep.warnings ?? []).map((w, i) => (
             <Alert key={i} tone="warn">{w}</Alert>
           ))}

@@ -715,6 +715,160 @@ def push_nla(arm, actions):
         tr.strips.new(act.name, 1, act)
 
 
+def orphan_bones(rig, roles):
+    """استخوان‌های «بالادستِ لگن» یا بیرون از بدن (مثلِ Root و Body در مدل‌های Quaternius) که در NM-H22 نقشی ندارند و هیچ جدِ نقش‌داری هم ندارند. خروجی: فهرستِ نام."""
+    mapped = set(roles.values())
+    return [n for i, n in enumerate(rig.names) if i not in mapped and R._nearest_mapped_ancestor(rig, i, mapped) is None]
+
+
+def merge_orphan_weights(bone_map=None):
+    """پوستِ وصل به استخوان‌های بالادستِ لگن را به خودِ لگن می‌دهد تا همراهِ بدن برود.
+
+    حرکتِ ریشه روی استخوانِ لگن کلید می‌خورد؛ در مدل‌هایی که بخشی از شلوار/کمر به والدِ لگن (Body) وزن دارد آن رأس‌ها در مبدأ جا می‌ماندند و با راه‌رفتن
+    یک نیزهٔ کشیده از لگن تا مبدأ درست می‌شد. ژستِ استراحت عوض نمی‌شود. ورودی: bone_map ِ مدل. خروجی: تعدادِ رأس‌های جابه‌جاشده.
+    اثرِ جانبی: گروه‌های رأس و قطعه‌های صلبِ آویزان به همان استخوان‌ها عوض می‌شوند."""
+    ams = armatures()
+    if not ams:
+        return 0
+    arm = max(ams, key=lambda a: len(a.data.bones))
+    rig, _ = rig_from_armature(arm)
+    try:
+        roles = roles_for(rig, bone_map)
+    except R.MapError:
+        return 0
+    names, hips, n = set(orphan_bones(rig, roles)), rig.names[roles["hips"]], 0
+    for o in meshes():
+        if o.parent_type == "BONE" and o.parent is arm and o.parent_bone in names:
+            mw = o.matrix_world.copy()
+            o.parent_bone = hips
+            bpy.context.view_layer.update()
+            o.matrix_world = mw
+        idx = {g.index for g in o.vertex_groups if g.name in names}
+        if not idx:
+            continue
+        add = [(v.index, sum(g.weight for g in v.groups if g.group in idx)) for v in o.data.vertices]
+        target = o.vertex_groups.get(hips) or o.vertex_groups.new(name=hips)
+        for vi, w in add:
+            if w > 0.0:
+                target.add([vi], w, "ADD")
+                n += 1
+        for g in [g for g in o.vertex_groups if g.name in names]:
+            o.vertex_groups.remove(g)
+    bpy.context.view_layer.update()
+    return n
+
+
+def flat_color(sock, me_colors, depth=0):
+    """رنگِ یک ورودیِ شیدر را به «ضریب × بافت» ساده می‌کند. ورودی: سوکت، me_colors {نامِ لایه یا "": میانگینِ رنگِ رأس}. خروجی: ((r،g،b)، تصویر یا None) یا None (ناشناخته)."""
+    if not sock.is_linked:
+        return tuple(sock.default_value)[:3], None
+    nd = sock.links[0].from_node
+    if nd.type == "TEX_IMAGE":
+        return (1.0, 1.0, 1.0), nd.image
+    if nd.type in ("VERTEX_COLOR", "ATTRIBUTE"):
+        name = getattr(nd, "layer_name", "") or getattr(nd, "attribute_name", "")
+        return me_colors.get(name, me_colors.get("", (1.0, 1.0, 1.0))), None
+    if nd.type in ("MIX", "MIX_RGB") and nd.blend_type == "MULTIPLY" and depth < 4:
+        ins = [s for s in nd.inputs if s.enabled]
+        cols = [s for s in ins if s.type == "RGBA"]
+        fac = next((s for s in ins if s.type == "VALUE"), None)
+        if len(cols) != 2 or fac is None or fac.is_linked or abs(fac.default_value - 1.0) > 1e-3:
+            return None
+        a, b = (flat_color(s, me_colors, depth + 1) for s in cols)
+        if a is None or b is None or (a[1] and b[1]):
+            return None
+        return tuple(x * y for x, y in zip(a[0], b[0])), a[1] or b[1]
+    return None
+
+
+def mean_vertex_colors(mat):
+    """میانگینِ رنگِ رأسِ گوشه‌هایی که مادهٔ mat را دارند. خروجی: {نامِ لایه: (r،g،b)}؛ کلیدِ "" لایهٔ اول است؛ بی لایه ⇒ {}."""
+    acc = {}
+    for o in meshes():
+        slots = [i for i, s in enumerate(o.material_slots) if s.material is mat]
+        me = o.data
+        if not slots or not me.color_attributes:
+            continue
+        faces = np.empty(len(me.polygons), dtype=np.int32)
+        me.polygons.foreach_get("material_index", faces)
+        total = np.empty(len(me.polygons), dtype=np.int32)
+        me.polygons.foreach_get("loop_total", total)
+        pick = np.repeat(np.isin(faces, slots), total)
+        for k, at in enumerate(me.color_attributes):
+            c = np.empty(len(at.data) * 4, dtype=np.float32)
+            at.data.foreach_get("color", c)
+            c = c.reshape(-1, 4)[:, :3]
+            if at.domain == "POINT":
+                vi = np.empty(len(me.loops), dtype=np.int32)
+                me.loops.foreach_get("vertex_index", vi)
+                c = c[vi]
+            for key in ([at.name, ""] if k == 0 else [at.name]):
+                acc.setdefault(key, []).append(c[pick])
+    return {k: tuple(float(x) for x in np.concatenate(v).mean(0)) for k, v in acc.items() if sum(len(x) for x in v)}
+
+
+def principled_nodes():
+    """(ماده، گرهِ Principled) برای همهٔ موادِ به‌کاررفته روی مش‌ها."""
+    used = {s.material for o in meshes() for s in o.material_slots if s.material}
+    return [(m, nd) for m in sorted(used, key=lambda x: x.name) if m.use_nodes for nd in m.node_tree.nodes if nd.type == "BSDF_PRINCIPLED"]
+
+
+def material_colors():
+    """رنگِ پایهٔ سادهٔ هر ماده در صحنه، برای مقایسهٔ منبع و فایل. خروجی: {نام: (r، g، b، بافت دارد؟)}؛ مادهٔ ناشناخته نمی‌آید."""
+    out = {}
+    for m, nd in principled_nodes():
+        c = flat_color(nd.inputs["Base Color"], mean_vertex_colors(m))
+        if c:
+            out[m.name] = tuple(round(x, 4) for x in c[0]) + (c[1] is not None,)
+    return out
+
+
+def tinted_image(img, rgb):
+    """کپیِ یک بافت ضرب‌در رنگِ خطیِ rgb (برای FBX که ضریبِ رنگِ روی بافت ندارد). خروجی: Image ِ بسته‌بندی‌شده."""
+    w, h = img.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(-1, 4)
+    c = px[:, :3]
+    if img.colorspace_settings.name == "sRGB":
+        c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4) * np.array(rgb, dtype=np.float32)
+        c = np.where(c <= 0.0031308, c * 12.92, 1.055 * np.maximum(c, 0.0) ** (1 / 2.4) - 0.055)
+    else:
+        c = c * np.array(rgb, dtype=np.float32)
+    px[:, :3] = np.clip(c, 0.0, 1.0)
+    new = bpy.data.images.new(img.name + "_tint", w, h, alpha=True)
+    new.colorspace_settings.name = img.colorspace_settings.name
+    new.pixels.foreach_set(px.ravel())
+    new.pack()
+    return new
+
+
+def simplify_materials_for_fbx():
+    """رنگِ پایهٔ هر ماده را به چیزی که FBX می‌فهمد (یک رنگ یا یک بافت) تبدیل می‌کند.
+
+    FBX گرهِ «ضرب» ندارد: کت‌وشلوارِ business_man (رنگِ رأس × رنگِ ماده) در فایل خاکستریِ پیش‌فرض می‌شد. اثرِ جانبی: گره‌های صحنهٔ فعلی عوض می‌شوند
+    (پس فقط درست پیش از نوشتنِ FBX). خروجی: نامِ موادِ عوض‌شده."""
+    done = []
+    for m, nd in principled_nodes():
+        sock = nd.inputs["Base Color"]
+        if not sock.is_linked or sock.links[0].from_node.type == "TEX_IMAGE":
+            continue
+        c = flat_color(sock, mean_vertex_colors(m))
+        if c is None:
+            NOTES.append("رنگِ مادهٔ «%s» در FBX ساده نشد؛ برای رنگِ کامل فایلِ GLB را به کار ببرید." % m.name)
+            continue
+        rgb, img = c
+        tree = m.node_tree
+        tree.links.remove(sock.links[0])
+        sock.default_value = (*rgb, 1.0)
+        if img is not None:
+            tex = tree.nodes.new("ShaderNodeTexImage")
+            tex.image = img if max(abs(x - 1.0) for x in rgb) < 0.01 else tinted_image(img, rgb)
+            tree.links.new(tex.outputs["Color"], sock)
+        done.append(m.name)
+    return done
+
+
 def normalize_units():
     """مدل‌هایی که واحدشان متر نیست (قدِ تخمینی > ۲٫۶ یا < ۰٫۵) تا ≈ ۱٫۷۵ متر مقیاس می‌شوند (مقیاسِ شیء روی آرماتور و مش‌های بی‌والد).
 
@@ -902,7 +1056,9 @@ def to_r15():
     bpy.data.objects.remove(old, do_unlink=True)
     rig2, bones2 = rig_from_armature(arm)
     nm_idx = {n: i for i, n in enumerate(rig2.names)}
-    roles2 = {"hips": nm_idx["LowerTorso"], "upperChest": nm_idx["UpperTorso"], "head": nm_idx["Head"]}
+    # بالاتنه نقشِ بالاترین مهرهٔ خودِ مدل را می‌گیرد؛ مدلی که upperChest ندارد (man) با upperChest تا ۱۰ درجه از منبع دور می‌شد
+    top = next((r for r in ("upperChest", "chest", "spine") if r in roles), "upperChest")
+    roles2 = {"hips": nm_idx["LowerTorso"], top: nm_idx["UpperTorso"], "head": nm_idx["Head"]}
     for side, sname in (("Left", "left"), ("Right", "right")):
         for part in ("UpperArm", "LowerArm", "Hand", "UpperLeg", "LowerLeg", "Foot"):
             roles2[sname + part] = nm_idx[side + part]
@@ -1007,6 +1163,40 @@ CHECK_AT = (0.0, 0.35, 0.7, 1.0)
 CHECK_CLIPS = 4
 
 
+def deformed_edges():
+    """یال‌های همهٔ مش‌ها با نمایهٔ رأس به همان ترتیبِ deformed_vertices. خروجی: آرایهٔ (E، ۲)."""
+    dg, base, chunks = bpy.context.evaluated_depsgraph_get(), 0, []
+    for o in sorted(meshes(), key=lambda x: x.name):
+        eo = o.evaluated_get(dg)
+        me = eo.to_mesh()
+        e = np.empty(len(me.edges) * 2, dtype=np.int64)
+        me.edges.foreach_get("vertices", e)
+        chunks.append(e.reshape(-1, 2) + base)
+        base += len(me.vertices)
+        eo.to_mesh_clear()
+    return np.concatenate(chunks) if chunks else np.zeros((0, 2), dtype=np.int64)
+
+
+#: تعدادِ فریمِ نمونه برای سنجشِ چرخشِ استخوان‌ها (ارزان است؛ مش محاسبه نمی‌شود)
+BONE_FRAMES = 16
+
+
+def sample_bones(arm, act, bone_of):
+    """چرخشِ جهانیِ استخوان‌ها در BONE_FRAMES فریمِ یک Action. ورودی: bone_of {نقش: نامِ استخوان}. خروجی: {نقش: آرایهٔ (f،۴)} (استخوانِ ناموجود نمی‌آید)."""
+    use_action(arm, act)
+    f0, f1 = act.frame_range
+    have = {r: arm.pose.bones[n] for r, n in bone_of.items() if n in arm.pose.bones}
+    rest = {r: rot_of(arm.matrix_world @ pb.bone.matrix_local).inverted() for r, pb in have.items()}
+    out = {r: [] for r in have}
+    for t in np.linspace(0.0, 1.0, BONE_FRAMES):
+        bpy.context.scene.frame_set(int(round(f0)) + int(round(t * (f1 - f0))))
+        bpy.context.view_layer.update()
+        for r, pb in have.items():
+            out[r].append(mq(rot_of(arm.matrix_world @ pb.matrix) @ rest[r]))
+    use_action(arm, None)
+    return {r: np.array(v) for r, v in out.items()}
+
+
 def sample_poses(arm, act):
     """رأس‌های پوست‌دار در فریم‌های CHECK_AT ِ یک Action. خروجی: فهرستِ آرایه‌ها. اثرِ جانبی: حرکتِ فعال را برمی‌دارد."""
     use_action(arm, act)
@@ -1041,7 +1231,7 @@ def geometry_snapshot(arm, acts):
 
 def scaled_snapshot(snap, k):
     """همان snapshot با ضریبِ مقیاسِ یکنواختِ k دورِ مبدأ (متر ⇒ استاد)."""
-    return {"rest": snap["rest"] * k, "clips": [[p * k for p in c] for c in snap["clips"]], "frames": snap["frames"], "skip": snap.get("skip")}
+    return dict(snap, rest=snap["rest"] * k, clips=[[p * k for p in c] for c in snap["clips"]])
 
 
 def source_snapshot(model_path, pl, opts, clips, fps):
@@ -1054,24 +1244,48 @@ def source_snapshot(model_path, pl, opts, clips, fps):
     roles = roles_for(rig, pl.get("bone_map"))
     acts = [apply_clip(arm, rig, roles, rot, root, name, fps) for name, rot, root, _loop in clips[:CHECK_CLIPS]]
     snap = geometry_snapshot(arm, acts)
-    snap["skip"] = orphan_vertices(rig, roles)
-    if len(snap["skip"]) != len(snap["rest"]):
-        snap["skip"] = None
+    snap["bone_of"] = {r: rig.names[i] for r, i in roles.items()}
+    snap["bones"] = [sample_bones(arm, a, snap["bone_of"]) for a in acts]
+    snap["colors"] = material_colors()
+    snap["parts"] = r15_parts(rig, roles)
+    if len(snap["parts"]) != len(snap["rest"]):
+        snap["parts"] = None
+    reset_pose(arm)
     return snap
 
 
-def orphan_vertices(rig, roles):
-    """رأس‌هایی که به استخوانِ «بالادستِ لگن» (مثلِ Body در مدل‌های Quaternius) وزن دارند.
+#: نقشِ NM-H22 ⇒ قطعهٔ R15 (ترقوه و سه مهره در UpperTorso، گردن در Head، پنجه در Foot)
+R15_OF_ROLE = {r: n for n, chain in roblox.R15_FROM_NMH22.items() for r in chain}
+R15_OF_ROLE.update(leftShoulder="UpperTorso", rightShoulder="UpperTorso", leftToes="LeftFoot", rightToes="RightFoot")
 
-    این استخوان‌ها در نگاشتِ NM-H22 نیستند و با حرکتِ ریشه جابه‌جا نمی‌شوند، ولی در R15 به LowerTorso می‌پیوندند و همراهِ بدن می‌روند؛ پس در
-    مقایسهٔ R15 با منبع فقط ژستِ استراحتشان سنجیده می‌شود. خروجی: آرایهٔ بولی به ترتیبِ deformed_vertices."""
-    mapped = set(roles.values())
-    names = {n for i, n in enumerate(rig.names) if i not in mapped and R._nearest_mapped_ancestor(rig, i, mapped) is None}
-    out = []
+
+def r15_owner(rig, roles):
+    """قطعهٔ R15 ِ هر استخوانِ مدل: قطعهٔ نزدیک‌ترین جدِ نقش‌دار؛ بی‌جد ⇒ LowerTorso. خروجی: {نامِ استخوان: نامِ قطعه}."""
+    role_of = {i: r for r, i in roles.items() if r in R15_OF_ROLE}
+    out = {}
+    for i, name in enumerate(rig.names):
+        j = i
+        while j >= 0 and j not in role_of:
+            j = rig.parent[j]
+        out[name] = R15_OF_ROLE[role_of[j]] if j >= 0 else "LowerTorso"
+    return out
+
+
+def r15_parts(rig, roles, least=0.9):
+    """قطعهٔ R15 ِ هر رأس، فقط برای رأس‌هایی که دست‌کم least وزنشان به یک قطعه است (مرزِ مفصل‌ها در R15 کمی فرق دارد). خروجی: آرایهٔ نام ("" = مرزی) به ترتیبِ deformed_vertices."""
+    owner, out = r15_owner(rig, roles), []
     for o in sorted(meshes(), key=lambda x: x.name):
-        idx = {g.index for g in o.vertex_groups if g.name in names}
-        out += [any(g.group in idx and g.weight > 0.01 for g in v.groups) for v in o.data.vertices]
-    return np.array(out, dtype=bool)
+        names = {g.index: owner.get(g.name) for g in o.vertex_groups}
+        rigid = owner.get(o.parent_bone) if o.parent_type == "BONE" else None
+        for v in o.data.vertices:
+            acc = {}
+            for g in v.groups:
+                if names.get(g.group):
+                    acc[names[g.group]] = acc.get(names[g.group], 0.0) + g.weight
+            tot = sum(acc.values())
+            best = max(acc, key=acc.get) if acc else rigid
+            out.append(best if best and (not acc or (tot > 0 and acc[best] / tot >= least)) else "")
+    return np.array(out, dtype=object).astype(str)
 
 
 def match_action(name, acts):
@@ -1084,14 +1298,16 @@ def match_action(name, acts):
 def check_geometry(expect):
     """هندسهٔ صحنهٔ بازخوانده را با مرجع‌های expect["refs"] می‌سنجد.
 
-    ورودی: expect = {"refs": [(نام، snapshot، حدِ خطا)]، "names": نامِ اکشن‌ها هنگامِ خروجی}. خروجی: dict(ok، reasons، <نامِ مرجع>: سنجه‌ها)."""
+    ورودی: expect = {"refs": [(نام، snapshot، حدِ خطا)]، "names": نامِ اکشن‌ها هنگامِ خروجی، "source": snapshot ِ منبع، "bone_of": {نقش: استخوانِ فایل}}.
+    جز مقایسه با مرجع‌ها، پارگیِ پوست (بی مرجع)، چرخشِ تک‌تکِ استخوان‌ها و رنگِ مواد هم سنجیده می‌شود. خروجی: dict(ok، reasons، <نامِ مرجع>: سنجه‌ها)."""
     arm = max(armatures(), key=lambda a: len(a.data.bones))
     acts = list(bpy.data.actions)
     for a in armatures():
         a.data.pose_position = "POSE"
     rest = rest_vertices()
     first = expect["refs"][0][1]
-    picked, lengths = [], []
+    edges = deformed_edges()
+    picked, lengths, bones = [], [], []
     for i, name in enumerate(expect["names"][:len(first["clips"])]):
         best = None
         for act in match_action(name, acts):
@@ -1099,20 +1315,31 @@ def check_geometry(expect):
             if abs(length - first["frames"][i]) > 1.5:           # حرکتِ کوتاه/بلندشده همان حرکت نیست
                 continue
             poses = sample_poses(arm, act)
-            g = geomcheck.compare({"rest": first["rest"], "poses": first["clips"][i], "skip": None}, {"rest": rest, "poses": poses}, expect["refs"][0][2], samples=200)
+            g = geomcheck.compare({"rest": first["rest"], "poses": first["clips"][i]}, {"rest": rest, "poses": poses}, expect["refs"][0][2], samples=200)
             key = (g.get("pose_p95_pct", 1e9), g.get("pose_max_pct", 1e9))
             if best is None or key < best[0]:
-                best = (key, poses, length)
+                best = (key, poses, length, act)
         if best:
             picked.append((i, best[1]))
             lengths.append(best[2])
+            bones.append(sample_bones(arm, best[3], expect.get("bone_of") or {}))
     out = {"ok": True, "reasons": [], "motions_checked": len(picked), "frames": lengths}
     for label, snap, tol in expect["refs"]:
         ref = [p for i, _g in picked for p in snap["clips"][i]]
-        g = geomcheck.compare({"rest": snap["rest"], "poses": ref, "skip": snap.get("skip") if tol else None}, {"rest": rest, "poses": [p for _i, ps in picked for p in ps]}, tol)
+        g = geomcheck.compare({"rest": snap["rest"], "poses": ref, "parts": snap.get("parts")}, {"rest": rest, "poses": [p for _i, ps in picked for p in ps]}, tol)
         if len(picked) < len(first["clips"]):
             g["ok"] = False
             g["reasons"].append("missing_motion")
+        out[label] = g
+        out["ok"] = out["ok"] and g["ok"]
+        out["reasons"] += [x for x in g["reasons"] if x not in out["reasons"]]
+    extra = {"torn": geomcheck.torn(rest, [p for _i, ps in picked for p in ps], edges)}
+    src = expect.get("source")
+    if src:
+        want = [{r: v for r, v in src["bones"][i].items() if r in expect["bone_of"]} for i, _g in picked]
+        extra["bones"] = geomcheck.compare_bones(want, bones)
+        extra["colors"] = geomcheck.compare_colors(src["colors"], material_colors())
+    for label, g in extra.items():
         out[label] = g
         out["ok"] = out["ok"] and g["ok"]
         out["reasons"] += [x for x in g["reasons"] if x not in out["reasons"]]
@@ -1224,6 +1451,7 @@ def load_source(model_path, pl, opts, builder=True):
     if builder and opts.get("apply_builder", True) and pl.get("build_params"):
         apply_builder(pl["build_params"])
     normalize_units()
+    merge_orphan_weights(pl.get("bone_map"))
 
 
 def drop_broken(reps, out):
@@ -1305,6 +1533,7 @@ def op_export(job):
                     ("source", scaled_snapshot(src, studs / max(float(z.max() - z.min()), 1e-9)), geomcheck.TOL_R15_SOURCE)]
         else:
             refs = [("source", src, None)]
+        bone_of = {r: rig.names[i] for r, i in roles.items()}
         bpy.context.scene.frame_start = 1
         bpy.context.scene.frame_end = int(max(a.frame_range[1] for a in acts))
         targets = ["blend", "glb", "fbx"] if fmt == "roblox" else [fmt]
@@ -1322,9 +1551,11 @@ def op_export(job):
                     arm.animation_data.nla_tracks.remove(tr)
             else:
                 p = os.path.join(out, base + ("_roblox" if fmt == "roblox" else "") + ".fbx")
+                simplify_materials_for_fbx()
                 export_fbx(p, roblox_mode=(fmt == "roblox"))
             reps["formats"][t if fmt != "roblox" else "roblox_" + t] = os.path.basename(p)
-            reps["checks"].append(("pending", p, t, {"clips": len(clips), "bone_names": bone_names, "refs": refs, "names": [a.name for a in acts], "fps": fps}))
+            reps["checks"].append(("pending", p, t, {"clips": len(clips), "bone_names": bone_names, "refs": refs, "names": [a.name for a in acts], "fps": fps,
+                                                    "source": src, "bone_of": bone_of}))
     reps["warnings"] += [w for w in NOTES if w not in reps["warnings"]]
     final = []
     for _, p, t, exp in reps["checks"]:
@@ -1363,6 +1594,7 @@ def op_preview(job):
     strip_import_helpers()
     clear_animations()
     normalize_units()
+    merge_orphan_weights(pl.get("bone_map"))
     arm = max(armatures(), key=lambda a: len(a.data.bones))
     rig, _ = rig_from_armature(arm)
     roles = roles_for(rig, pl.get("bone_map"))

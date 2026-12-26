@@ -564,12 +564,35 @@ def multiangle_blocked(node: ComputeNode, job: ComputeJob) -> bool:
     return not ready.get(job.kind.split(".", 1)[1])
 
 
+#: کمترین نسخهٔ عاملی که مدلِ خرابِ «عکس به سه‌بعدی» را خودش «ناموفق» می‌کند (پس‌بررسیِ مش)
+P3D_MIN_AGENT = (2, 50)
+#: کمترین نسخهٔ processing/motionlib_jobs.py که خروجی‌اش پارگیِ پوست، تک‌تکِ استخوان‌ها و رنگ را می‌سنجد
+MOTIONLIB_EXPORT_MIN = (1, 1)
+
+
+def caps_of(node: ComputeNode) -> dict:
+    """توانایی‌های اعلام‌شدهٔ گره (همیشه dict). ورودی: گره."""
+    return node.capabilities if isinstance(node.capabilities, dict) else {}
+
+
+def _older_than(version, minimum: tuple) -> bool:
+    """آیا نسخهٔ متنی («2.49») از minimum قدیمی‌تر است؟ نسخهٔ نامعلوم/ناخوانا ⇒ False (گره‌ای که نسخه نمی‌گوید مسدود نمی‌شود)."""
+    try:
+        have = tuple(int(x) for x in str(version).split(".")[:len(minimum)])
+    except ValueError:
+        return False
+    return have < minimum
+
+
 def product3d_blocked(node: ComputeNode, job: ComputeJob) -> bool:
     """یک کارِ product3d.build که این گره هنوز نباید بگیرد: محیطِ ساخت (Blender، torch، مدلِ TripoSR) یا موتورِ خواسته‌شده (مثلاً Hunyuan3D-2) هنوز نصب نیست.
     گره خودش همه‌چیز را نصب می‌کند (requirements.d/product3d*.json) و caps.product3d_ready {build، engines{...}، blender} را گزارش می‌دهد؛ کار تا آن موقع در صف می‌ماند.
+    عاملِ پیش از P3D_MIN_AGENT هم کار را نمی‌گیرد، چون مدلِ خراب را «قابل‌قبول» تحویل می‌داد؛ گره خودش به‌روز می‌شود.
     product3d.fetch / drop / selftest فقط عاملِ به‌روز می‌خواهند و مسدود نمی‌شوند."""
     if job.kind != "product3d.build":
         return False
+    if _older_than(caps_of(node).get("agent"), P3D_MIN_AGENT):
+        return True
     ready = (node.capabilities or {}).get("product3d_ready") or {}
     if not ready.get("build"):
         return True
@@ -618,11 +641,14 @@ def brandchar_blocked(node: ComputeNode, job: ComputeJob) -> bool:
 
 def motionlib_blocked(node: ComputeNode, job: ComputeJob) -> bool:
     """کارِ motionlib.* که این گره هنوز نباید بگیرد: عاملش می‌گوید Blender نیست (caps.motionlib.ready = False؛ processing/motionlib_jobs.py).
+    خروجیِ Blender/رُبلاکس (motionlib.export) به عاملی با سنجشِ کاملِ فایل نیاز دارد (MOTIONLIB_EXPORT_MIN)؛ عاملِ قدیمی فایلِ خراب را سالم اعلام می‌کرد.
     ورودی: گره و کار؛ خروجی: True یعنی کار در صفِ ماندگار بماند (شکست نخورد). عاملِ قدیمی اصلاً این نوع را اعلام نمی‌کند (kind_unsupported)."""
     if not (job.kind or "").startswith("motionlib."):
         return False
     ml = (node.capabilities or {}).get("motionlib")
-    return isinstance(ml, dict) and ml.get("ready") is False
+    if not isinstance(ml, dict):
+        return False
+    return ml.get("ready") is False or (job.kind == "motionlib.export" and _older_than(ml.get("version"), MOTIONLIB_EXPORT_MIN))
 
 
 def job_blocked(node: ComputeNode, job: ComputeJob) -> bool:

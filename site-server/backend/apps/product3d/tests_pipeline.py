@@ -230,6 +230,47 @@ class SourceCheckTests(SimpleTestCase):
             self.assertEqual((r["level"], r["code"]), ("refuse", "line_drawing"), r)
             self.assertIn("خط‌نگاری", r["text"])
 
+    def uneven(self, im, low=0.45):
+        """همان تصویر، انگار با موبایل زیرِ نورِ یک‌طرفه گرفته شده: شیبِ روشنایی، نوفه و JPEG. خروجی: Image."""
+        import io
+
+        from PIL import Image
+        a = np.asarray(im.convert("RGB"), dtype=float)
+        h, w = a.shape[:2]
+        yy, xx = np.mgrid[0:h, 0:w]
+        a = a * (1 - (1 - low) * (0.7 * xx / w + 0.3 * yy / h))[..., None] + np.random.RandomState(4).normal(0, 6, a.shape)
+        b = io.BytesIO()
+        Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(b, "JPEG", quality=80)
+        return Image.open(b)
+
+    def test_thick_and_photographed_drawings_are_noticed(self):
+        """خطِ ضخیمِ ۲۰ پیکسلی هشدار می‌گیرد؛ نقشهٔ نازکی که با نورِ نایکنواخت عکس گرفته شده رد می‌شود."""
+        for w in (12, 20, 30):
+            self.assertEqual(p3d_source.check(self.draw(self.valve(w), size=(900, 900)))["code"], "maybe_drawing", w)
+        for w in (3, 5):
+            r = p3d_source.check(self.uneven(self.draw(self.valve(w), size=(900, 900))))
+            self.assertEqual((r["level"], r["code"]), ("refuse", "line_drawing"), r)
+        self.assertEqual(p3d_source.check(self.uneven(self.draw(self.valve(20), size=(900, 900))))["level"], "warn")
+
+    def test_products_in_uneven_light_and_real_rings_pass(self):
+        """جسمِ سایه‌خورده زیرِ همان نور و حلقهٔ واقعی (اورینگِ براق) نقشه فرض نمی‌شوند؛ کاغذِ خالیِ سایه‌دار فقط هشدار است."""
+        from PIL import Image
+        yy, xx = np.mgrid[0:900, 0:900]
+        t = (np.hypot(xx - 450, yy - 450) - 320) / 20.0
+        a = np.full((900, 900, 3), 255.0)
+        a[np.abs(t) < 1] = (25 + 150 * (1 - t ** 2) * (0.5 + 0.5 * np.cos(np.arctan2(yy - 450, xx - 450))))[np.abs(t) < 1][:, None]
+        ring = Image.fromarray(a.astype(np.uint8))
+        for im in (self.uneven(self.shaded(20, 110)), self.uneven(self.shaded(150, 235)), ring, self.uneven(ring)):
+            self.assertEqual(p3d_source.check(im)["level"], "ok", p3d_source.check(im))
+        self.assertEqual(p3d_source.check(self.uneven(self.draw(lambda d: None)))["level"], "warn")
+
+    def test_a_tiny_file_is_called_small_not_empty(self):
+        """فایلِ ۶۰×۶۰ یکدست یا شلوغ: «خیلی کوچک»، نه «محصولی پیدا نشد» و نه قبولِ بی‌صدا."""
+        from PIL import Image
+        noisy = Image.fromarray(np.random.RandomState(1).randint(0, 255, (60, 60, 3), dtype=np.uint8))
+        for im in (Image.new("RGB", (60, 60), (200, 10, 10)), noisy):
+            self.assertEqual((p3d_source.check(im)["level"], p3d_source.check(im)["code"]), ("refuse", "too_small"))
+
     def test_solid_products_pass(self):
         """محصولِ تیره، روشنِ سایه‌خورده، رنگیِ شفاف و عکس با زمینهٔ شلوغ رد نمی‌شوند."""
         from PIL import Image
@@ -324,6 +365,15 @@ class SolidMeshTests(SimpleTestCase):
         """محصولی که خودش تخت است (اندازه‌ها می‌گویند) رد نمی‌شود."""
         dev = {k: {"wanted_cm": w, "got_cm": w, "deviation": 0.0} for k, w in (("height", 20.0), ("width", 20.0), ("depth", 1.0))}
         self.assertEqual(self.qc(self.save([((0, 0, 0), (1, 0.05, 1))]), dev)["verdict"], "excellent")
+
+    def test_a_card_is_not_wire_but_a_flat_lattice_is(self):
+        """کارتِ ۸٫۵×۵٫۴×۰٫۰۸ با اندازهٔ واردشده سالم است؛ بی اندازه، یا توریِ سیمی با همان اندازه‌ها، «ناموفق» می‌ماند."""
+        dev = {k: {"wanted_cm": w, "got_cm": w, "deviation": 0.0} for k, w in (("width", 8.5), ("height", 5.4), ("depth", 0.08))}
+        card = self.save([((0, 0, 0), (8.5, 0.08, 5.4))])
+        self.assertEqual(self.qc(card, dev)["verdict"], "excellent")
+        self.assertEqual(self.qc(card)["verdict"], "failed")
+        q = self.qc(self.lattice(), dev)
+        self.assertEqual((q["verdict"], q["issues"][0]["code"]), ("failed", "wire_mesh"), q["metrics"]["solid"])
 
     def test_long_rod_is_not_flat(self):
         """لوله/میلهٔ بلند (۱ به ۱۶) توپُر است و «تخت» یا «سیم» شمرده نمی‌شود."""

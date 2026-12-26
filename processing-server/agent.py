@@ -149,7 +149,7 @@ import uuid
 import zipfile
 from datetime import datetime, timezone
 
-VERSION = "2.51"  # 2.51: صفحهٔ «الان»: فایل‌ها کجا هستند و برای چیست؛ پس از ورود به ویندوز خودش باز می‌شود
+VERSION = "2.52"  # 2.52: fix3d-fix — خروجیِ حرکت بی پارگیِ پوست و با رنگِ درستِ FBX؛ سنجشِ پارگی، تک‌تکِ استخوان‌ها و رنگ؛ پیش‌بررسیِ نقشهٔ ضخیم/عکاسی‌شده
 START_TIME = time.time()                                          # this process started now (the panel checks the agent really restarted)
 HERE = os.path.dirname(os.path.abspath(__file__))                 # the code (replaced by every update)
 if HERE not in sys.path:

@@ -169,6 +169,31 @@ class HashtagRuleTests(SimpleTestCase):
         self.assertEqual(rules.clean_hashtags(["الف", "ب", "الف", "ج"], 8), ["الف", "ب", "ج"])
 
 
+class PlatformLinkTests(SimpleTestCase):
+    """لینکِ کپشن در هر شبکه همان‌طور که آن‌جا کار می‌کند."""
+
+    URL = "https://abaone.net/products/sprinklers/f05d3b51321"
+
+    def test_instagram_says_link_in_bio_once(self):
+        """آزمون: «لینک در بیو» همراهِ خودِ لینک (کپشنِ ۵۳ اباوان) فقط «لینک در بیو» می‌ماند."""
+        out = rules.platform_links(f"برای استعلام قیمت، همین حالا از طریق لینک در بیو اقدام کنید: {self.URL}", "INSTAGRAM")
+        self.assertEqual(out, "برای استعلام قیمت، همین حالا از طریق لینک در بیو اقدام کنید")
+        self.assertEqual(rules.platform_links(f"ببینید: {self.URL}", "INSTAGRAM"), f"ببینید: {self.URL}")
+
+    def test_instagram_gets_a_number_instead_of_a_dead_whatsapp_link(self):
+        """آزمون: لینکِ واتساپ در کپشنِ اینستاگرام کلیک نمی‌شود ⇒ شماره."""
+        self.assertEqual(rules.platform_links("در واتساپ پیام بدهید: https://wa.me/989121234567", "INSTAGRAM"), "در واتساپ پیام بدهید: ۰۹۱۲۱۲۳۴۵۶۷")
+
+    def test_telegram_has_no_bio(self):
+        """آزمون: تلگرام «بیو» ندارد و لینکش کلیک می‌شود."""
+        self.assertEqual(rules.platform_links(f"همین حالا از طریق لینک در بیو اقدام کنید: {self.URL}", "TELEGRAM"), f"همین حالا از این لینک اقدام کنید: {self.URL}")
+        self.assertEqual(rules.platform_links("در واتساپ: https://wa.me/989121234567", "TELEGRAM"), "در واتساپ: https://wa.me/989121234567")
+
+    def test_marks_and_half_spaces_do_not_cut_a_hashtag(self):
+        """آزمون: نیم‌فاصله و خط‌تیره در هشتگ «_» می‌شود."""
+        self.assertEqual(rules.clean_hashtags(["Gear_-_drive_sprinkler", "بدن\u200cسازی", "توسعهٔ فردی"], 8), ["Gear_drive_sprinkler", "بدن_سازی", "توسعه_فردی"])
+
+
 class PersianBrandTests(SimpleTestCase):
     """نامِ لاتینِ برند در کپشنِ فارسی («ABAone» ⇒ «اباوان») و هشتگِ چسبیده به تهِ متن."""
 

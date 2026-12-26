@@ -33,6 +33,8 @@
 * ``labels`` — (۱۲/۱۳) نامِ برنامه با رقمِ فارسی («دورِ ۲»)، برچسبِ پیوندها از عنوانِ امروزِ همان ردیف با نامِ فارسیِ برند و نامِ فارسیِ ژست، یادداشتِ فارسیِ
   پیوندها (``runner.sync_plan``)، و عنوانِ کارِ کمپینِ پیش‌نویسِ برنامه با نامِ فارسیِ برند.
 * ``calendar`` — (۱۲/۱۳) کارِ منتظرِ تاریخ‌گذشته در برنامهٔ فعال نمی‌ماند و برنامه‌های یک فروشگاه روی هم نمی‌افتند (``pace.settle_store``).
+* ``short`` — (۱۲/۲۶) پیش‌نویسِ پولیش‌شدهٔ خراب به قالبِ امروز برمی‌گردد (``fix_short``): پیامک/دایرکتِ بلند، جملهٔ وارونه، جای خالیِ «[a]»، ساختارِ ازدست‌رفته،
+  و پستِ «از کجا شروع کنم؟» که به مشتری راهِ همکار شدن را می‌گفت.
 * ``docs`` — (۱۲/۰۵) کاتالوگ/ارائهٔ پیش‌نویسِ قاعده‌ایِ فروشگاه در جا با سازنده‌های امروز دوباره ساخته می‌شود (نامِ فارسی، جدولِ سایز و کد، پشتِ جلد با QR)؛
   پس از آن «استعلام قیمت»/نگهدارِ قیمت دوباره روی سند می‌نشیند و ویدیوی منتظرِ ارائه با اسلایدهای تازه ساخته می‌شود.
 * ``texts`` — پیش‌نویس‌های برنامهٔ دو هفته که همه یک محصول را تکرار می‌کردند (همان ``#رایزر_پلیمری`` زیرِ هر پست) و ریلزِ «نگرانیِ رایج» که نگرانی نداشت:
@@ -56,7 +58,7 @@ logger = logging.getLogger(__name__)
 
 #: ترتیبِ اجرا مهم است: «spoken» (املای تلفظ) پیش از «texts» تا صداهای بازنویسی‌شده با املای تازه ساخته شوند
 STEPS = ("prices", "character", "numbers", "spoken", "texts", "brand", "drafts", "fresh", "linesync", "docs", "visuals", "links", "cycles", "ideas", "queue",
-         "labels", "calendar")
+         "labels", "calendar", "short")
 #: نوع‌های کارِ محتوایی که پیش‌نویسِ متنی دارند و در برنامهٔ دو هفته با زاویه (pillar) ساخته می‌شوند
 _CONTENT = ("post", "carousel", "story", "reel")
 
@@ -1006,6 +1008,45 @@ def fix_fresh(store, log: Callable[[str], None]) -> dict:
     return rep
 
 
+#: جای خالی‌ای که مدل ساخته («[a]»، «[q1]»)؛ جای‌گیرِ مالک همیشه فارسی است
+_MODEL_SLOT = re.compile(r"\[[A-Za-z][A-Za-z0-9_ ]{0,12}\]")
+
+
+def fix_short(store, log: Callable[[str], None]) -> dict:
+    """پیش‌نویسِ خرابِ پولیش‌شده به قالبِ امروز برمی‌گردد و دوباره در صفِ بازنویسی می‌رود. ⇒ {items}. اجرای دوباره بی‌اثر است.
+
+    خراب یعنی: پیامک/دایرکتِ بلندتر از سقف، جملهٔ وارونه، جای خالیِ ساختهٔ مدل («[a]»)، ساختارِ ازدست‌رفتهٔ اسلاید/ثانیه، یا «چطور کار می‌کند»ِ مشتری با قدم‌های همکار.
+
+    کارِ تصمیم‌گرفته‌شده و متنِ ویرایش‌شدهٔ مالک دست نمی‌خورد. ارسالِ گروهیِ پیش‌نویسِ وصل هم همان متن را می‌گیرد (``runner._apply_text``)."""
+    rep = {"items": 0}
+    for plan in MarketingPlan.objects.filter(store=store):
+        if (plan.summary or {}).get("archived"):
+            continue
+        f = _ctx(store, plan, log).f
+        for item in plan.items.filter(kind__in=(*drafts.LIMITS, *_CONTENT), decision="").exclude(draft=""):
+            meta, pillar = item.meta or {}, (item.meta or {}).get("pillar") or ""
+            if meta.get("edited") or meta.get("adopted") or (item.kind in _CONTENT and not pillar):
+                continue
+            old = item.draft
+            if item.kind in _CONTENT:
+                fresh = drafts.content_draft(item.kind, pillar, f, _variant(plan, item))
+            else:
+                fresh = drafts.sms_text(f, pillar or "offer") if item.kind == "sms" else drafts.dm_text(f)
+            broken = (drafts.too_long(item.kind, old) or drafts.flipped(old, f) or _MODEL_SLOT.search(old)
+                      or (meta.get("polished") and drafts.lost_structure(fresh, old))
+                      or (pillar == "how" and drafts.partner_steps(f) and "از کجا شروع کنم" in old))
+            new = tracking.carry_link(old, fresh)
+            if not broken or new == old:
+                continue
+            runner._apply_text(item, new, old)
+            item.draft, item.ai_wait = new, True
+            item.meta = {**slots_mod.status_after({k: v for k, v in meta.items() if k not in ("polished", "polish")}, new), "checks": drafts.check(new, f)}
+            item.save()
+            rep["items"] += 1
+            log(f"  «{item.key}»: پیش‌نویسِ خراب بود؛ با قالبِ امروز نوشته شد.")
+    return rep
+
+
 def fix_labels(store, log: Callable[[str], None]) -> dict:
     """نامِ برنامه‌ها با رقمِ فارسی، برچسب/یادداشتِ پیوندها فارسی و با نامِ امروزِ برند، عنوانِ کارِ کمپینِ پیش‌نویس با نامِ فارسیِ برند. ⇒ {plans، tasks، items}.
 
@@ -1110,6 +1151,8 @@ def repair_store(store, *, steps: tuple[str, ...] = STEPS, respell: dict[str, st
                 out[step] = fix_labels(store, log)
             elif step == "calendar":
                 out[step] = fix_calendar(store, log)
+            elif step == "short":
+                out[step] = fix_short(store, log)
             else:
                 out[step] = fix_spoken(store, respell or {}, log)
         except Exception as exc:  # noqa: BLE001 — خرابیِ یک گام بقیه را نمی‌خواباند

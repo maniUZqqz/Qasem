@@ -464,6 +464,44 @@ class AIPathTests(TestCase):
         self.assertEqual(StoreIdea.objects.count(), before)
 
 
+class TwoPartTopicTests(TestCase):
+    """موضوعِ دوبخشی («توسعهٔ فردی و بدن‌سازی؛ خبرِ ورزشیِ روز»): هر بخش ایدهٔ خودش را می‌گیرد."""
+
+    TOPIC = "توسعهٔ فردی و بدن‌سازی؛ خبرِ ورزشیِ روز"
+
+    def setUp(self):
+        """فروشگاهِ آزمون."""
+        self.user, self.store = make_store(owner="two-part")
+        self.ctx = fill.context(self.store)
+
+    def test_parts(self):
+        """آزمون: فقط «؛» و سرِ خط و « / » جدا می‌کند، نه ویرگول و «و»."""
+        self.assertEqual(formulas.topic_parts(self.TOPIC), ["توسعهٔ فردی و بدن‌سازی", "خبرِ ورزشیِ روز"])
+        self.assertEqual(formulas.topic_parts("آبیاری برای باغ، مزرعه و گلخانه"), ["آبیاری برای باغ، مزرعه و گلخانه"])
+        self.assertEqual(formulas.topic_parts(""), [""])
+
+    def test_no_idea_carries_the_whole_list_of_topics(self):
+        """آزمون: قالبِ آماده هر بار یک موضوع می‌گیرد و هر دو موضوع سهم دارند."""
+        r = generator.generate(self.store, count=6, topic=self.TOPIC, use_ai=False, ctx=self.ctx, today=TODAY)
+        self.assertEqual(len(r["ideas"]), 6)
+        text = [" ".join(i[k] for k in ("title", "logline", "hook")) for i in r["ideas"]]
+        self.assertFalse([t for t in text if "؛ خبرِ ورزشی" in t])
+        self.assertTrue([t for t in text if "بدن‌سازی" in t])
+        self.assertTrue([t for t in text if "ورزشیِ روز" in t])
+
+    def test_the_model_is_asked_once_for_each_part(self):
+        """آزمون: پرامپتِ هر بخش فقط همان موضوع را دارد."""
+        asked = []
+
+        def ask(store, prompt, system):
+            asked.append(prompt)
+            return {"ideas": []}, {"label": "x"}
+
+        generator.generate(self.store, count=4, topic=self.TOPIC, ask=ask, ctx=self.ctx, today=TODAY, find_news=lambda *a, **k: [])
+        self.assertEqual(len(asked), 2)
+        self.assertNotIn("خبرِ ورزشیِ روز", asked[0].split("owner_topic")[1][:120])
+
+
 class BoundedWaitTests(SimpleTestCase):
     """«ایده بساز» هرگز بی‌پایان منتظرِ هوش مصنوعی نمی‌ماند (بازبینی ۱۴۰۵/۰۸/۲۴: AI_TIMEOUT تعریف شده بود ولی استفاده نمی‌شد)."""
 

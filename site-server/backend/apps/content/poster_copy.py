@@ -18,7 +18,9 @@ from apps.common.fatext import normalize
 logger = logging.getLogger(__name__)
 
 PROMPT_ID = "poster_copy"
-PROMPT_VERSION = "2"
+#: 3: کالایی که داده‌اش فقط سایز و کد است هم تیترِ گویا می‌گیرد (کارِ کالا در زمین)، نه «انتخابِ مدلِ مناسب» (پوسترِ ۴۶ اباوان)
+#: 4: «حتی …» باید شرطِ سخت را بگوید (پوسترِ ۶۰ اباوان نوشت «پاشش نرم، حتی با بادِ کم»؛ مزیتِ کالا کار کردن در بادِ شدید است)
+PROMPT_VERSION = "4"
 MAX_HEAD, MAX_SUB = 34, 78                    # نویسه؛ بلندتر از این روی پوستر ریز می‌شود
 
 #: ادعاهایی که فقط وقتی مجازند که همان واژه در دادهٔ محصول آمده باشد (به شکلِ `normalize`: بی‌نیم‌فاصله و بی‌کسره)
@@ -28,9 +30,11 @@ CLAIMS = tuple(re.compile(p) for p in (
     r"فراوان|پربار|چند ?برابر|دو ?برابر|بیشترین", r"استاندارد", r"تخفیف|حراج|جشنواره", r"اورجینال|اصیل", r"ارگانیک", r"درمان|لاغری|(?:بدن|اندام) ?(?:ایده ?ال|رویایی)|چربی ?سوز|کاهش وزن|عضله ?سازی سریع",
     r"سریع|فوری|لحظه ای", r"صادرات", r"(?:نصب|کاربرد|استفاده) (?:آسان|راحت|ساده)", r"کیفیت", r"دقیق|دقت", r"دردسر", r"مطمین|مطمئن|اطمینان|خیال راحت", r"نشتی?\b"))
 #: حرفِ کلیشه‌ای که هیچ خریداری را نگه نمی‌دارد
-CLICHE = re.compile(r"بهترین نسخه|نسخه (?:ی )?(?:بهتر|بهترین)|هدف ?ها\w*(?: (?:رو|را))? محقق|رویا(?:ی|های) (?:شما|تو|خود)|به اوج|کلید موفقیت|راز موفقیت|مسیر موفقیت|راه موفقیت|برای موفقیت|همراه شما|همراه ما|با ما|تجربه ای متفاوت|تجربه متفاوت|آینده ای روشن|دنیای|انتخابی مطمین|انتخابی مطمئن|حرفه ای ها")
+CLICHE = re.compile(r"انتخاب (?:مدل|سایز|قطر|درست|مناسب|هوشمندانه|حرفه ?ای)|(?:مدل|سایز|قطر|ابعاد|گزینه)(?:ی)? (?:دلخواه|مناسب)|بهترین نسخه|نسخه (?:ی )?(?:بهتر|بهترین)|هدف ?ها\w*(?: (?:رو|را))? محقق|رویا(?:ی|های) (?:شما|تو|خود)|به اوج|کلید موفقیت|راز موفقیت|مسیر موفقیت|راه موفقیت|برای موفقیت|همراه شما|همراه ما|با ما|تجربه ای متفاوت|تجربه متفاوت|آینده ای روشن|دنیای|انتخابی مطمین|انتخابی مطمئن|حرفه ای ها")
 #: پرسشِ واقعی واژهٔ پرسشی یا فعلِ خطاب به خواننده دارد؛ «آبپاشی نرم، بدون لرزش؟» و «باد، پاشش را مختل نمی‌کند؟» پرسش نیستند و علامتشان برداشته می‌شود
 _QUESTION = re.compile(r"\b(?:آیا|چرا|چطور|چگونه|چی|چه|کی|کجا|چند|کدام|کو|خسته ای|خسته اید|آماده ای|آماده اید|وقتش|ن?می\w*(?:ی|ید|ین)|ن?دار(?:ی|ید|ین)|هست(?:ی|ید|ین))\b")
+#: مزیتِ وارونه: سختیِ «کم» که مزیت نیست («حتی با بادِ کم»). «حتی در فشارِ کم» درست است، چون فشارِ کم خودش سختی است
+WEAK_EVEN = re.compile(r"حتی (?:با|در|زیر|توی) ?(?:باد|باران|گرما|سرما|آفتاب|گرد ?و ?غبار|شیب|ضربه|یخبندان)\w* ?(?:ی |های )?(?:کم|ملایم|ضعیف|اندک|سبک|آرام)")
 _SMALL = {"و", "با", "برای", "در", "از", "به", "را", "که", "هم", "یک", "این", "آن"}
 
 SYSTEM = ("You are a Persian advertising copywriter. You write short, natural Persian headlines for printed posters. "
@@ -85,6 +89,9 @@ def problems(headline: str, subline: str, product, known: str = "") -> list[str]
     m = CLICHE.search(both)
     if m:
         out.append(f"«{m.group(0)}» is a cliché")
+    m = WEAK_EVEN.search(both)
+    if m:
+        out.append(f"«{m.group(0)}» is no benefit, name the hard condition instead (for example «حتی در باد»)")
     for number in re.findall(r"\d+(?:[.,/]\d+)?", both):
         if number not in known:
             out.append(f"the number {number} is not in the product data")
@@ -107,6 +114,9 @@ def build_prompt(product, *, idea: str = "", refused: list[str] | None = None) -
         "- headline_fa: 2 to 5 Persian words, at most 30 characters. One concrete benefit from the facts, or a short sentence or question the buyer says to himself. "
         "Everyday spoken-quality Persian with correct half-spaces, a full thought — never the bare product name, never a list of topics with commas.\n"
         "- subline_fa: at most 10 words; one more true fact that proves the headline, in plain words, as one natural sentence (not a list of words with commas). No slogan.\n"
+        "- If the facts are only sizes, models and codes, the headline says the plain job this item does for its buyer, as its name already tells (a branch valve: "
+        "«هر ردیف، یک شیرِ جدا»; a riser: «آبپاش، بالاتر از محصول»), and the subline gives the real sizes. Never a headline about choosing a model or a size.\n"
+        "- If you write «حتی …», what follows is the HARD condition the item copes with («حتی در باد», «حتی در فشارِ کم»), never an easy one («حتی با بادِ کم»).\n"
         "- Never state a property, number, guarantee, price or result that is not in the facts (no «هوشمند», «بهترین», «تضمینی», «موفقیت»).\n"
         "- The five options use five different ideas.\n"
         + ("- The price is by inquiry: say no amount.\n" if product_is_inquiry(product) else "")

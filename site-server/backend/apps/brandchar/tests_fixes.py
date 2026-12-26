@@ -75,8 +75,8 @@ class ArmsNeverCoverTheFace(SimpleTestCase):
 
         saved = dict(stage.POSE_VARIANTS)
         try:
-            stage.POSE_VARIANTS.clear()                       # بدونِ جدولِ «brand» همان ژستِ مشترکِ ماسکوت: بازو روی صورت می‌افتد
-            self.assertGreater(self._stick("wave", register=False), 50)
+            stage.POSE_VARIANTS.clear()                       # از ۴٫۵۴ ژستِ مشترکِ ماسکوت هم بی جدولِ «brand» صورت را نمی‌پوشاند
+            self.assertEqual(self._stick("wave", register=False), 0)
         finally:
             stage.POSE_VARIANTS.update(saved)
 
@@ -100,9 +100,9 @@ class ArmsNeverCoverTheFace(SimpleTestCase):
         # آدمک‌چوبی همان ژستِ مشترکِ ماسکوت است؛ جدولِ ژست‌های برداری فقط برای سه سبکِ برداری است
         from apps.mascot.engine import poses
 
-        self.assertEqual(poses.POSES["wave"]["arm_r"]["rot"], -150)
+        self.assertEqual(poses.POSES["wave"]["arm_r"]["rot"], -108)
         self.assertNotIn("stick", F.VECTOR_POSES)
-        # ماسکوتِ قدیمی spec["pose_variant"] ندارد ⇒ همان جدولِ مشترک (بازوی ‎−۱۵۰)
+        # ماسکوتِ قدیمی spec["pose_variant"] ندارد ⇒ همان جدولِ مشترک (بازوی ‎−۱۰۸ از ۴٫۵۴)
         from apps.mascot.engine import stage
 
         legacy = {"name": "قدیمی", "limb_colour": MAGENTA}

@@ -13,6 +13,7 @@ SOURCE: ported from InstAI:instai/ideabank/agent.py @ 2f8aa90 (idea_generator: �
 from __future__ import annotations
 
 import datetime as _dt
+import itertools
 import json
 import logging
 import re
@@ -405,6 +406,10 @@ def generate(store, *, category: str = "", count: int = 5, topic: str = "", inst
     if category and category not in CATEGORIES:
         raise ValueError("دستهٔ نامعتبر است.")
     count = max(1, min(MAX_IDEAS, int(count or 5)))
+    parts = [_clean(p) for p in formulas.topic_parts(str(topic or "")[:200])]
+    if len(parts) > 1 and count > 1:
+        return _generate_parts(store, parts[:count], category=category, count=count, instruction=instruction, facts=facts, product=product, use_ai=use_ai,
+                               variation=variation, ask=ask, ctx=ctx, today=today, find_news=find_news)
     topic = _clean(topic)[:200]
     instruction = _clean(instruction)[:500]
     facts = [_clean(f)[:240] for f in (facts or []) if _clean(f)][:5]
@@ -469,6 +474,32 @@ def generate(store, *, category: str = "", count: int = 5, topic: str = "", inst
     else:
         message = "ایده‌ها از فرمول‌های آمادهٔ فارسی ساخته شد (هوش مصنوعی خاموش بود)."
     return {"via": via, "ai": ai_info, "message": message, "ideas": ideas, "category": category, "topic": topic}
+
+
+def _generate_parts(store, parts: list[str], *, count: int, **kw) -> dict:
+    """موضوعِ چندبخشی: برای هر بخش جدا ایده می‌سازد و یکی در میان کنارِ هم می‌گذارد. ورودی: بخش‌ها، تعدادِ کل، بقیهٔ ورودی‌های ``generate``؛ خروجی: همان شکل.
+
+    بخشی که ایدهٔ تازه ندارد کنار می‌رود؛ اگر هیچ بخشی نداشت همان IdeaPoolExhausted بالا می‌رود. پیام و وضعِ هوش مصنوعی از بخشی می‌آید که جواب داده."""
+    share, extra = divmod(count, len(parts))
+    results, last = [], None
+    for i, part in enumerate(parts):
+        try:
+            results.append(generate(store, topic=part, count=share + (i < extra), **kw))
+        except IdeaPoolExhausted as exc:
+            last = exc
+    if not results:
+        raise last
+    ideas, seen = [], set()
+    for row in itertools.zip_longest(*(r["ideas"] for r in results)):
+        for idea in row:
+            key = bank.title_key(idea["title"]) if idea else ""
+            if idea and key not in seen:
+                seen.add(key)
+                ideas.append(idea)
+    best = next((r for r in results if r["ai"].get("ok")), results[0])
+    via = best["via"] if len({r["via"] for r in results}) == 1 else "mixed"
+    message = best["message"] if via == best["via"] else "برای هر بخشِ موضوع جدا ایده آوردیم؛ بخشی را هوش مصنوعی نوشت و بخشی از فرمول‌های آمادهٔ فارسی است."
+    return {**best, "via": via, "message": message, "ideas": ideas[:count], "topic": "؛ ".join(parts)}
 
 
 def deferred_generate(store, *, category: str = "", count: int = 5, topic: str = "", instruction: str = "", facts=None, product_id=None, variation: int = 0,

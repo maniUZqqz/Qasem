@@ -32,12 +32,12 @@ RAMPS = {
 }
 #: Persian caption looks: size is a % of the frame height; `y` is overridden by the platform's safe zone.
 CAPTION_STYLES: dict[str, dict] = {
-    "pop": {"title": "درشت و پرانرژی", "style": {"font": "vazir_black", "bold": False, "size": 7.2, "color": "#ffffff", "stroke_color": "#000000",
+    "pop": {"title": "درشت و پرانرژی", "style": {"font": "vazir_black", "bold": False, "size": 6.4, "color": "#ffffff", "stroke_color": "#000000",
                                               "stroke": 14.0, "box": False, "hl_color": "#ffd400", "hl_mode": "scale", "shadow": 10.0,
                                               "anim_in": "pop", "anim_dur": 0.18}},
     "box": {"title": "کادرِ تیره", "style": {"font": "vazir", "bold": True, "size": 5.6, "color": "#ffffff", "stroke": 0.0, "box": True,
                                             "box_color": "#000000", "box_opacity": 0.62, "box_pad": 22.0, "hl_color": "#ffd400", "hl_mode": "color"}},
-    "karaoke": {"title": "کارائوکه (هایلایت)", "style": {"font": "vazir_black", "bold": False, "size": 6.6, "color": "#ffffff", "stroke_color": "#000000",
+    "karaoke": {"title": "کارائوکه (هایلایت)", "style": {"font": "vazir_black", "bold": False, "size": 6.2, "color": "#ffffff", "stroke_color": "#000000",
                                                        "stroke": 12.0, "box": False, "hl_color": "#ffd400", "hl_mode": "box", "shadow": 8.0}},
     "clean": {"title": "ساده و تمیز", "style": {"font": "vazir", "bold": True, "size": 5.2, "color": "#ffffff", "stroke": 6.0, "stroke_color": "#000000",
                                               "box": False, "shadow": 14.0, "hl_color": "#ffd400", "hl_mode": "color"}},
@@ -514,7 +514,8 @@ def _title_y(st: State, template: str) -> float | None:
 def _captions(st: State, p: dict):
     """زیرنویسِ واژه‌به‌واژه را از گفتار می‌سازد و روی تراکِ زیرنویس می‌گذارد."""
     style = dict(CAPTION_STYLES[p["style"]]["style"])
-    style["y"] = round(min(0.78, 1 - st.safe["bottom"] - 0.04), 3)
+    style["y"] = captions.safe_y(style, st.safe["bottom"])
+    fits = captions.lines_fit(style, st.fmt["width"], st.fmt["height"])
     track = ops.text_track(st.project, caption=True)
     made: list[dict] = []
     why = ""
@@ -541,7 +542,7 @@ def _captions(st: State, p: dict):
                 continue
             k = 1.0 / max(0.25, float(c.get("speed") or 1))
             scaled = [{"w": w["w"], "s": w["s"] * k, "e": w["e"] * k} for w in words]
-            groups = captions.group_words(scaled)
+            groups = captions.group_words(scaled, fits=fits)
             made += captions.caption_clips(groups, offset=float(c["at"]), style=style)
     if not made:
         raise StepError(why or "گفتاری برای زیرنویس پیدا نشد (یا تشخیصِ گفتار در دسترس نیست — سرورِ پردازش را روشن کنید).")
@@ -566,7 +567,7 @@ def _captions(st: State, p: dict):
 def _caption_style(st: State, p: dict):
     """سبکِ زیرنویس‌ها را (از `CAPTION_STYLES`) عوض می‌کند."""
     style = CAPTION_STYLES[p["style"]]["style"]
-    y = p.get("y") or round(min(0.78, 1 - st.safe["bottom"] - 0.04), 3)
+    y = p.get("y") or captions.safe_y(style, st.safe["bottom"])
     n = 0
     for t in st.project["tracks"]:
         if t["kind"] != "text":

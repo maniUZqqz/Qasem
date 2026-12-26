@@ -301,6 +301,27 @@ def profile_review_draft(f: dict, still_open: list[str] | None = None) -> str:
 
 # ----------------------------------------------------------------- محتوا (پست / کاروسل / استوری / ریلز)
 
+def partner_steps(f: dict) -> bool:
+    """آیا قدم‌های ثبت‌شدهٔ فروشگاه مسیرِ «همکاری/نمایندگی» است (نه مسیرِ مشتریِ نهایی)؟ ورودی: f؛ خروجی: bool."""
+    return any(_PARTNER.search(f"{s.get('title')} {s.get('text')}") for s in f.get("steps") or [])
+
+
+def _how_lines(f: dict, p: str, variant: int, alt: str) -> tuple[str, list[str]] | None:
+    """قلاب و قدم‌های «چطور کار می‌کند» برای فروشگاهی که قدم‌های ثبت‌شده‌اش مالِ همکار است؛ وگرنه None.
+
+    پستِ اباوان (۱۴۰۵/۱۰/۰۶) می‌پرسید «با شیرآلات از کجا شروع کنم؟» و جواب می‌داد «نامِ فروشگاه و شهر را در فرمِ همکاری بنویسید»: پرسشِ کشاورز، جوابِ
+    فروشنده. یکی در میان: کارِ اول مسیرِ خریدِ مشتری از کاتالوگِ استعلامی، کارِ بعد مسیرِ همکار با قلابِ خودش. چیزی ساخته نمی‌شود."""
+    if not partner_steps(f):
+        return None
+    if variant % 2 or not (f.get("inquiry") and (f.get("site") or f.get("phone"))):
+        return (f"چطور همکارِ {_name(f)} شوم؟", _beat_how(f))
+    where = f"در {site_host(f)} " if f.get("site") else ""
+    ask = " یا ".join(x for x in ("دکمهٔ «استعلامِ قیمت»" if f.get("site") else "", "واتساپ" if f.get("whatsapp") else "", "تلفن" if f.get("phone") else "") if x)
+    return (alt or f"{p} را چطور سفارش بدهم؟",
+            [f"قدمِ ۱: کالا را پیدا کنید — {where}گروهِ {p} را باز کنید.", "قدمِ ۲: سایز را انتخاب کنید — کدِ هر سایز در جدولِ همان کالا نوشته شده است.",
+             f"قدمِ ۳: قیمت و موجودی را بپرسید — با {ask}."])
+
+
 def _beat_how(f: dict) -> list[str]:
     """قدم‌های «چطور کار می‌کند» از روندِ کارِ ثبت‌شدهٔ فروشگاه؛ نبود ⇒ جای‌گیرِ مالک."""
     steps = f.get("steps") or []
@@ -381,6 +402,8 @@ def _pillar_lines(pillar: str, f: dict, variant: int = 0) -> tuple[str, list[str
         return (f"{n}؛ {f['tagline'] or one or 'یک معرفیِ کوتاه'}",
                 [f"{n} چیست؟ {one or '[یک جمله دربارهٔ کارتان]'}", f"برای چه کسی؟ {who}", f"از کجا شروع کنم؟ {_host_or_slot(f)}"], cta)
     if pillar == "how":
+        if mine := _how_lines(f, p, variant, alt):
+            return (*mine, cta)
         if alt and f.get("steps"):
             return (alt, [slots_mod.step_line(s) for s in (f.get("steps") or [])[:3]], cta)
         return (alt or f"با {p} از کجا شروع کنم؟", _beat_how(f), cta)
@@ -716,6 +739,8 @@ def _spoken_beats(pillar: str, f: dict, variant: int = 0) -> list[str]:
     if pillar == "process":
         pair = before_after(f, p, variant)                                 # «قبل و بعد»ِ واقعی (۱۲/۱۳)، نه «همان کار با …»ِ نیمه‌کاره
         return [re.sub(r"^(?:قبل|بعد|مسیرِ تازه):\s*", lambda m: {"قبل": "قبلاً: ", "بعد": "حالا: "}.get(m.group(0).split(":")[0], ""), b) for b in pair]
+    if pillar == "how" and (mine := _how_lines(f, p, variant, "")):
+        return [re.sub(r"^قدمِ [۰-۹0-9]+: ?", "", b).replace(" — ", "، ") for b in mine[1]]
     if pillar == "how" and f.get("steps"):
         return [f"{s.get('title')}: {slots_mod._short(s.get('text'), 90)}" if s.get("text") and s.get("text") != s.get("title") else str(s.get("title"))
                 for s in (f.get("steps") or [])[:3]]
@@ -961,6 +986,53 @@ _YEAR = re.compile(r"(?<![0-9۰-۹٬,./])(?:[1۱][4۴][01۰۱][0-9۰-۹]|[2۲][0
 _LINK_LINE = re.compile(r"^لینکِ ردیابی‌شده:.*$", re.M)
 
 
+#: سقفِ نویسهٔ پیام‌های کوتاه (بی خطِ لینکِ ردیابی). پیامکِ فارسی هر ۶۷ نویسه یک صفحه است و صفحه‌ای پول دارد: پولیشِ هوش مصنوعی پیامکِ اباوان را
+#: ۹۰۰ نویسه (۱۴ صفحه) کرده بود و مالِ چغر وسطِ جمله بریده شد (۱۴۰۵/۱۰/۰۶)
+LIMITS = {"sms": 200, "dm": 480}
+
+
+#: برچسب‌هایی که ساختارِ پیش‌نویس‌اند: «اسلاید ۲)»، «فریم ۱»، «۳ تا ۹ ثانیه:»، «متنِ گویندگی»
+_LABEL = re.compile(r"^\s*(?:اسلاید\s*[۰-۹0-9]+|فریم\s*[۰-۹0-9]+|[۰-۹0-9]+\s*تا\s*[۰-۹0-9]+\s*ثانیه|جهتِ تصویر|متنِ گویندگی|کپشنِ پیشنهادی|متنِ روی تصویر)", re.M)
+
+
+def lost_structure(old: str, new: str) -> bool:
+    """آیا بازنویسی برچسب‌های ساختار را انداخته است؟ (ریلزِ اباوان بازه‌های ثانیه و متنِ گویندگی‌اش را از دست داد، ۱۴۰۵/۱۰/۰۶). ورودی: دو متن؛ خروجی: bool."""
+    had, has = len(_LABEL.findall(str(old or ""))), len(_LABEL.findall(str(new or "")))
+    return had >= 2 and has < had - 1
+
+
+#: واژه‌ای که گیرنده با آن از فهرست بیرون می‌رود؛ در پیامک و دایرکت باید بماند
+OPT_OUT_WORD = "لغو"
+
+
+def too_long(kind: str, text: str) -> bool:
+    """آیا متنِ این نوعِ پیام از سقفش بلندتر است؟ ورودی: کلیدِ نوع (``sms``، ``dm``)، متن؛ خروجی: bool (نوعِ بی‌سقف ⇒ نادرست)."""
+    limit = LIMITS.get(kind, 0)
+    return bool(limit) and len(_LINK_LINE.sub("", str(text or "")).strip()) > limit
+
+
+#: «… صرفِ مربیگری شود، نه نوشتنِ برنامه»: چیزی که کسب‌وکار می‌گوید وقتِ مشتری را نمی‌گیرد
+_NOT_THIS = re.compile(r"(?:صرف|وقت|زمان)[^.؟!\n]{0,60}?،? نه ([^.،؛؟!\n]{4,40})")
+_TIME_WORD = re.compile(r"صرف|وقت|زمان")
+_SAVES = re.compile(r"(?<!\S)نه(?!\S)|به ?جای|کمتر|بدون|بی ?نیاز|صرفه ?جویی|آزاد|نجات|کاهش|دیگر|هدر|نمی|کوتاه|سریع|دقیقه")
+
+
+def flipped(text: str, f: dict) -> str:
+    """جمله‌ای که حرفِ خودِ کسب‌وکار را برعکس می‌گوید، یا «». ورودی: متن، واقعیت‌ها؛ خروجی: همان جمله.
+
+    دایرکتِ چغر (۱۴۰۵/۱۰/۰۶): «وقتِ مربی صرفِ مربیگری شود، نه نوشتنِ برنامه» را هوش مصنوعی «تا زمانِ خود را در نوشتنِ برنامه صرف کنند» نوشت."""
+    from apps.common.fatext import normalize
+
+    said = normalize(" . ".join(str(f.get(k) or "") for k in ("about", "one_liner", "tagline", "values")))
+    for m in _NOT_THIS.finditer(said):
+        words = [w for w in m.group(1).split() if len(w) > 2][:3]
+        for sentence in re.split(r"[.؟!\n]", str(text or "")):
+            plain = normalize(sentence)
+            if words and all(w in plain for w in words) and _TIME_WORD.search(plain) and not _SAVES.search(plain):
+                return sentence.strip()
+    return ""
+
+
 def check(text: str, f: dict) -> list[str]:
     """هشدارِ ادعاهای پرخطر (عدد/درصد/قیمتی که در منبع نیست) و واژه‌های «نگو»ی شخصیتِ برند. بازنویسی نمی‌کند."""
     from apps.common.fatext import contains_phrase
@@ -971,6 +1043,8 @@ def check(text: str, f: dict) -> list[str]:
     for w in f.get("dont_words") or []:
         if w and contains_phrase(text, w, ignore_negated=True):
             out.append(f"واژهٔ «{w}» در فهرستِ «نگو»ی شخصیتِ برند است")
+    if wrong := flipped(text, f):
+        out.insert(0, f"این جمله برعکسِ حرفِ کسب‌وکار است: «{wrong[:70]}»")
     return out[:6]
 
 

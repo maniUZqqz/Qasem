@@ -753,6 +753,15 @@ class EvalFlow(Base):
         self.assertEqual({r.sample for r in runs}, {"full"})
         self.assertTrue(all(r.store is None for r in runs))
 
+    def test_automatic_checks_wait_behind_customer_work(self):
+        """سنجشِ خودکار پشتِ عکس و ویدیوی مشتری می‌ماند؛ سنجشی که کاربر زده جلوترست."""
+        from types import SimpleNamespace
+
+        from apps.compute.sched import AGING_MAX_PRIORITY
+
+        self.assertEqual(evalrun._priority(SimpleNamespace(created_by_id=2)), 70)
+        self.assertGreater(evalrun._priority(SimpleNamespace(created_by_id=None)), AGING_MAX_PRIORITY)
+
     def test_normalize_depth_sends_plain_normalised_text(self):
         """آزمون: «normalize depth sends plain normalised text»"""
         rows = evalrun.sentences("quick")[:2]

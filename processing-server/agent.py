@@ -150,7 +150,7 @@ import uuid
 import zipfile
 from datetime import datetime, timezone
 
-VERSION = "2.56"  # 2.56: رنگِ پهلو و پشتِ مدلِ سه‌بعدی از خودِ عکس، بی عبورِ عکس از سطحِ جلو؛ ریلزِ چندزاویه با ضلعِ کوتاهِ ۷۲۰ تا ۱۰۸۰
+VERSION = "2.57"  # 2.57: نام‌های خودِ فروشگاه به مدلِ شنیدن گفته می‌شود (payload.hint)؛ 2.56: رنگِ پهلو و پشتِ مدلِ سه‌بعدی از خودِ عکس، بی عبورِ عکس از سطحِ جلو؛ ریلزِ چندزاویه با ضلعِ کوتاهِ ۷۲۰ تا ۱۰۸۰
 # 2.54: ساختِ شخصیتِ برند خودش ComfyUI را روشن می‌کند؛ ComfyUI بعد از ده دقیقه بی‌کاری رم و حافظهٔ کارت را پس می‌دهد
 START_TIME = time.time()                                          # this process started now (the panel checks the agent really restarted)
 HERE = os.path.dirname(os.path.abspath(__file__))                 # the code (replaced by every update)
@@ -2209,6 +2209,7 @@ class Capabilities:
 
             caps["asr_models"] = asr_jobs.installed_models(DATA)
             caps["asr_languages"] = list(asr_jobs.LANGUAGES)            # agent 2.24: "auto" (language detection) is understood
+            caps["asr_hint"] = True                                     # agent 2.57: payload.hint = names that may be said
         except Exception as e:  # noqa: BLE001 - an optional key must never keep the heartbeat from going out
             warn("asr models could not be listed: %s" % e)
         caps["http_relays"] = ["comfy" if k == "comfyui" else k for k in SERVICES]       # <prefix>.http relays (h_relay) this agent can do

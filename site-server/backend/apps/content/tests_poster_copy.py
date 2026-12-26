@@ -23,6 +23,14 @@ def product(**kw):
 class ProblemsTests(SimpleTestCase):
     """گروهِ آزمون‌های «سنجشِ تیتر» — 3 آزمون."""
 
+    def test_a_headline_about_choosing_a_model_says_nothing(self):
+        """«انتخابِ مدلِ مناسب» (پوسترِ ۴۶ اباوان) و «قطر دلخواه، ابعاد مناسب» (۳۸) رد می‌شود؛ تیترِ کارِ کالا می‌ماند."""
+        known = "شیر انشعاب لی فلت 20 16 bbl rb"
+        for text in ("انتخاب مدلِ مناسب", "قطر دلخواه، ابعاد مناسب"):
+            self.assertTrue(C.unsupported(text, known), text)
+        for text in ("هر ردیف، یک شیرِ جدا", "آبپاش، بالاتر از محصول"):
+            self.assertEqual(C.unsupported(text, known), "", text)
+
     def test_unproved_claims_and_bare_names_are_refused(self):
         """آزمون: «هوشمند» بی‌سند، نامِ تنها، کلیشه، عددِ بی‌سند و متنِ بلند رد می‌شوند."""
         p = product()
@@ -38,6 +46,13 @@ class ProblemsTests(SimpleTestCase):
         self.assertIn("list of words", C.problems("تمرینت رو هدفمند کن", "چغر: عادت، نظم، ریکاوری، برنامهٔ منظم", p)[0])
         self.assertTrue(C.problems("آبیاری دقیق، بدون دردسر", "", p))
         self.assertEqual(C.problems("پاششِ نرم برای زمینِ تو", "ورودیِ ۲ اینچ، ۳ اینچ، ۴ اینچ", p), [])
+
+    def test_even_names_the_hard_condition(self):
+        """«حتی با بادِ کم» مزیت نیست (پوسترِ ۶۰ اباوان)؛ «حتی در باد» و «حتی در فشارِ کم» درست‌اند."""
+        p = product(description="آبپاشی که باد روی چرخشِ آن اثر ندارد و در فشارِ کم کار می‌کند")
+        self.assertIn("hard condition", " ".join(C.problems("پاششِ نرم، حتی با بادِ کم", "", p)))
+        for text in ("پاششِ نرم، حتی در باد", "پاششِ نرم، حتی در فشارِ کم"):
+            self.assertEqual(C.problems(text, "", p), [], text)
 
     def test_a_claim_found_in_the_data_is_allowed(self):
         """آزمون: همان واژه وقتی در دادهٔ کالا هست ایراد نیست؛ عددِ ثبت‌شده هم."""

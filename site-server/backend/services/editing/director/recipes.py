@@ -38,6 +38,18 @@ def step(tool: str, params: dict | None = None, why: str = "", sid: str | None =
     return out
 
 
+#: نامِ گونه وقتی ضرب‌آهنگ را خودِ صاحبِ فروشگاه گفته یا نوعِ ویدیو تعیین می‌کند: فرقِ گونه‌ها آن‌وقت فقط شکلِ زیرنویس و گذار است.  ویدیوی
+#: گفتاریِ آرام با موسیقیِ ملایم «تند و ضرب‌دار» نامیده می‌شد (۱۴۰۵/۱۰/۰۵)
+LOOK_TITLES = {"a": "زیرنویسِ درشت", "b": "ساده و رسمی", "c": "زیرنویسِ واژه‌به‌واژه"}
+
+
+def variant_title(brief: dict, key: str) -> str:
+    """نامِ فارسیِ یک گونه برای همین ویدیو. ورودی: brief (recipe، pace_explicit)، کلیدِ گونه؛ خروجی: متن."""
+    v = VARIANTS.get(key, VARIANTS["a"])
+    own_pace = brief.get("recipe") in ("product_showcase", "sale") and not brief.get("pace_explicit")
+    return v["title"] if own_pace else LOOK_TITLES.get(key, v["title"])
+
+
 def variant_keys(brief: dict) -> list[str]:
     """کلیدِ گونه‌های پیشنهادی (`a`، `b`، `c`)."""
     return ["a", "b", "c"]

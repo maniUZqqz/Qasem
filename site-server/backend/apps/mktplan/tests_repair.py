@@ -233,15 +233,15 @@ class CharacterRepairTests(TestCase):
     """شخصیتِ دیداریِ خودکار: نقش از حوزهٔ کار؛ دست‌خورده یا ورزشی ⇒ بی‌تغییر."""
 
     def test_suggest_role_follows_the_business(self):
-        """فروشگاهِ آبیاری ⇒ فروشنده (نه مربی)؛ باشگاه ⇒ مربی؛ آشپزی ⇒ آشپز؛ مشاوره ⇒ مشاور؛ بی‌محصول و بی‌نشانه ⇒ مشاور."""
+        """فروشگاهِ آبیاری ⇒ کشاورز (نه مربی)؛ باشگاه ⇒ مربی؛ آشپزی ⇒ آشپز؛ مشاوره ⇒ مشاور؛ بی‌محصول و بی‌نشانه ⇒ مشاور."""
         from apps.brandchar import services as BS
 
         _o, shop, _c = make_irrigation()
-        self.assertEqual(BS.suggest_role(shop), "shopkeeper")
+        self.assertEqual(BS.suggest_role(shop), "farmer")
         _o, gym, _p = make_store(name="باشگاه نمونه")
         self.assertEqual(BS.suggest_role(gym), "coach")
         for words, want in (("رستورانِ خانوادگی", "cook"), ("مشاوره و آموزشِ کسب‌وکار", "advisor")):
-            Store.objects.filter(pk=shop.pk).update(business_type=words, description="")
+            Store.objects.filter(pk=shop.pk).update(name="نمونه", business_type=words, description="", target_audience="")
             shop.refresh_from_db()
             self.assertEqual(BS.suggest_role(shop), want)
         Product.objects.filter(store=shop).delete()
@@ -250,7 +250,7 @@ class CharacterRepairTests(TestCase):
         self.assertEqual(BS.suggest_role(shop), "advisor")
 
     def test_untouched_auto_coach_becomes_the_right_role_once(self):
-        """مربیِ خودکارِ فروشگاهِ آبیاری ⇒ فروشنده (نام و ظاهر)؛ دوباره‌اجرا بی‌اثر."""
+        """مربیِ خودکارِ فروشگاهِ آبیاری ⇒ کشاورز (نام و ظاهر)؛ دوباره‌اجرا بی‌اثر."""
         from apps.brandchar import services as BS
 
         owner, store, _c = make_irrigation()
@@ -258,11 +258,11 @@ class CharacterRepairTests(TestCase):
         self.assertEqual(char.name, "مربی آبیاریِ نمونه")
         old_doc = dict(char.doc)
         rep = repair.fix_character(store, lambda m: None)
-        self.assertEqual((rep["changed"], rep["role"]), (1, "shopkeeper"))
+        self.assertEqual((rep["changed"], rep["role"]), (1, "farmer"))
         char.refresh_from_db()
-        self.assertEqual((char.role, char.name), ("shopkeeper", "فروشنده آبیاریِ نمونه"))
+        self.assertEqual((char.role, char.name), ("farmer", "کشاورز آبیاریِ نمونه"))
         self.assertNotEqual(char.doc, old_doc)
-        self.assertEqual(char.doc, BS.new_doc("shopkeeper", BS.effective_brand(char), char.name, style=old_doc.get("style", "flat"), logo=old_doc.get("logo") == "chest"))
+        self.assertEqual(char.doc, BS.new_doc("farmer", BS.effective_brand(char), char.name, style=old_doc.get("style", "flat"), logo=old_doc.get("logo") == "chest"))
         self.assertEqual(repair.fix_character(store, lambda m: None)["changed"], 0)
 
     def test_sports_store_touched_or_locked_character_is_left_alone(self):
@@ -284,13 +284,13 @@ class CharacterRepairTests(TestCase):
         self.assertEqual(repair.fix_character(store2, lambda m: None)["changed"], 0)
 
     def test_character_producer_creates_the_right_role_from_the_start(self):
-        """سازندهٔ برنامه برای فروشگاهِ آبیاری از اول «فروشنده» می‌سازد (نه مربی)."""
+        """سازندهٔ برنامه برای فروشگاهِ آبیاری از اول «کشاورز» می‌سازد (نه مربی)."""
         from apps.brandchar.models import BrandCharacter
 
         owner, store, _c = make_irrigation()
         plan, _ = planner.ensure_plan(store, owner, start=clock.today_tehran() + dt.timedelta(days=1))
         runner.run_plan(plan, force=True, kinds_only={"character"})
-        self.assertEqual(list(BrandCharacter.objects.filter(store=store).values_list("role", flat=True)), ["shopkeeper"])
+        self.assertEqual(list(BrandCharacter.objects.filter(store=store).values_list("role", flat=True)), ["farmer"])
 
 
 class NumbersAndTextsRepairTests(TestCase):

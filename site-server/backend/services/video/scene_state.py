@@ -25,6 +25,8 @@ import re
 
 from dataclasses import asdict, dataclass, field
 
+from services.ai.modest import people_only
+
 #: The axes that visibly break when they are not carried forward. Kept short on
 #: purpose: every field is one more thing in the prompt, and a prompt stuffed
 #: with fifty attributes describes nothing.
@@ -183,9 +185,11 @@ SCENE_WORD_BUDGET = 55
 MOTION_WORD_BUDGET = 12
 CONTINUITY_WORD_BUDGET = 28
 
+_SAME_PRODUCT = "the same product throughout with unchanged shape, colour and details, "
+_SAME_PERSON = "the same person, clothes and place throughout, "
 #: Short by design: each phrase is one failure mode the video model has.
 QUALITY_ANCHORS = (
-    "the same product throughout with unchanged shape, colour and details, "
+    _SAME_PRODUCT +
     "stable environment and lighting, one smooth continuous camera move, "
     "natural motion, no sudden transformation, no cuts, sharp commercial footage, "
     "no text"
@@ -235,7 +239,7 @@ def has_people(scene, state: "SceneState | None") -> bool:
         getattr(scene, "state", None), dict) else None
     if declared:
         return True
-    return bool(_PEOPLE.search(getattr(scene, "visual_prompt", "") or ""))
+    return bool(_PEOPLE.search(people_only(getattr(scene, "visual_prompt", ""))))
 
 
 # ---------------------------------------------------------------------------
@@ -271,8 +275,10 @@ CAMERA_ONLY_MOTION = "slow push-in on the product, camera only, nothing else mov
 
 #: Parts of a body, and what bodies do to a product. A hand alone is a person
 #: to the video model: it has to belong to somebody, and Wan draws them.
+#: «sprinkler arm» و «palm trees» آدم نیستند: با «arm»ِ تنها، جملهٔ خودِ آبپاش از صحنه بریده می‌شد و فقط «spraying water» می‌ماند (سناریوی ۱۹ اباوان)
 _BODY = re.compile(
-    r"\b(?:hands?|fingers?|arms?|faces?|lips|mouth|smil(?:e|es|ed|ing)|eyes|wrists?|palms?|"
+    r"\b(?:hands?|fingers?|(?:bare|human|outstretched|raised|muscular|his|her|their|someone's) arms?|arms? (?:reach\w*|crossed|outstretched|raised|hold\w*)|"
+    r"faces?|lips|mouth|smil(?:e|es|ed|ing)|eyes|wrists?|palms?(?! (?:trees?|leaf|leaves|groves?|fronds?|oil))|"
     r"someone|somebody|anyone|holding|holds|grabs?|grabbing|reach(?:es|ing)?|picks? up|"
     r"sips?|sipping|wears|wearing|human|humans)\b",
     re.IGNORECASE,
@@ -333,17 +339,28 @@ def _product_words(product) -> list[str]:
     return words
 
 
-def people_fit(product) -> bool:
-    """Is this a product a person naturally appears with (worn, applied)?"""
+def is_service(product) -> bool:
+    """خدمات، آموزش یا نرم‌افزار (چیزی برای در دست گرفتن نیست)؟ ورودی: محصول یا None؛ خروجی: bool. قاعده همان قاعدهٔ راهنمای فیلم‌برداری است."""
     if product is None:
         return False
-    return any(word in WEARABLE_WORDS for word in _product_words(product))
+    from apps.shoot.plan import is_service as rule
+
+    return rule(product)
+
+
+def people_fit(product) -> bool:
+    """Is this a product a person naturally appears with (worn, applied)?
+
+    خدمات هم همین‌طور است: ویدیوی «توسعهٔ فردی و بدن‌سازیِ» چغر بی آدم فقط یک دسته کاغذ روی میز بود (سناریوی ۱۵، ۱۴۰۵/۱۰/۰۵) و کسی نگاهش نمی‌کرد."""
+    if product is None:
+        return False
+    return any(word in WEARABLE_WORDS for word in _product_words(product)) or is_service(product)
 
 
 def mentions_people(text: str) -> bool:
     """Does this text put a person — or a part of one — in the frame?"""
     text = text or ""
-    return bool(_PEOPLE.search(text) or _BODY.search(text))
+    return bool(_PEOPLE.search(people_only(text)) or _BODY.search(text))          # «model CUDU23» و «male thread» آدم نیستند
 
 
 def people_allowed(scene, product=None, state: "SceneState | None" = None) -> bool:
@@ -376,6 +393,13 @@ _INTERFACE = re.compile(
     r"user panel|text overlays?|typography|lettering|handwriting)\b", re.IGNORECASE)
 #: وسیله‌ای که صفحه‌اش در قاب است؛ برای فروشگاهی که خودِ همین وسیله را می‌فروشد مجاز است
 _DEVICE = re.compile(r"\b(?:tablets?|smart ?phones?|phones?|laptops?|(?:computer|touch)?-?screens?|monitors?|ipads?)\b", re.IGNORECASE)
+#: برگهٔ چاپی (برنامه، راهنما، بروشور): مدلِ ویدیو رویش حروفِ بی‌معنی می‌کشد؛ فقط برای چاپخانه و فروشندهٔ کتاب می‌ماند
+_PRINTED = re.compile(
+    r"\b(?:printed (?:\w+ ){0,2}(?:plans?|guides?|sheets?|pages?|materials?|cards?|papers?)|brochures?|booklets?|flyers?|leaflets?|certificates?|"
+    r"(?:workout|training|nutrition(?:al)?|meal|diet) (?:plans?|guides?|schedules?|charts?|logs?)|clipboards?|paperwork|stacks? of papers?)\b", re.IGNORECASE)
+PRINT_WORDS = frozenset({"چاپ", "کتاب", "دفتر", "دفترچه", "بروشور", "کاتالوگ", "پوستر", "کارت", "تقویم", "سررسید", "مجله", "book", "notebook", "planner", "print", "poster", "card"})
+#: «branded with the Chegar logo»: نشانِ برند را مدل غلط می‌کشد؛ نشانِ درست را خودِ سامانه روی ویدیو می‌گذارد
+_BRAND_MARK = re.compile(r",?\s*\b(?:(?:branded|marked|printed|engraved|embossed) with (?:the |a |its |their )?[^.,;]*|(?:with|bearing|featuring|showing) (?:the |a |its |their )?(?:[\w'-]+ ){0,3}logos?(?: [^.,;]*)?)", re.IGNORECASE)
 #: «no text, no letters, no typography» خودش قید است، نه چیزی که در قاب باشد
 _NEGATED = re.compile(r"\b(?:no|without|free of)\b[^.;,]*", re.IGNORECASE)
 #: پرامپتی که پس از بریدن فقط جا و نور دارد («in a bright gym, …») یک موضوع می‌خواهد
@@ -437,6 +461,11 @@ def lost_subject(before: str, after: str) -> bool:
     return not (words & left)
 
 
+def without_brand_mark(text: str) -> str:
+    """عبارتِ «با نشانِ برند» از پرامپتِ صحنه بیرون می‌آید («guides, branded with the X logo.» ⇒ «guides.»)؛ قیدِ «no logos» می‌ماند."""
+    return re.sub(r"\s+([.,;])", r"\1", _BRAND_MARK.sub("", text or "")).strip()
+
+
 def shows_screen(text: str, product=None) -> bool:
     """آیا این متن رابطِ برنامه، سایت، سند یا صفحهٔ روشنِ یک وسیله را در قاب می‌گذارد؟
 
@@ -444,6 +473,8 @@ def shows_screen(text: str, product=None) -> bool:
     """
     text = _NEGATED.sub(" ", text or "")
     if _INTERFACE.search(text):
+        return True
+    if _PRINTED.search(text) and not (product is not None and any(w in PRINT_WORDS for w in _product_words(product))):
         return True
     sells_device = product is not None and any(w in DEVICE_WORDS for w in _product_words(product))
     return bool(_DEVICE.search(text)) and not sells_device
@@ -556,6 +587,15 @@ def _visual_subject(product) -> str:
     return ""
 
 
+def service_shot_prompt(state: "SceneState | None" = None) -> str:
+    """صحنهٔ خدماتی که سناریو برایش چیزِ قابل‌کشیدن ننوشته: یک آدمِ مصمم در جای خودِ همان کار. ورودی: وضعیتِ صحنه؛ خروجی: پرامپتِ انگلیسی."""
+    who = ", ".join(state.characters[:2]) if state is not None and state.characters else "a determined Iranian adult"
+    where = state.location if state is not None and state.location else "a bright tidy room beside a large window"
+    light = state.lighting if state is not None and state.lighting else "soft natural morning light"
+    return (f"{who[:1].upper()}{who[1:]} calmly busy with the day's first task in {where}, {light}, documentary style, sharp focus, "
+            "true-to-life colours, shallow depth of field, no text, no letters, no logos")
+
+
 def product_shot_prompt(product=None, *, product_name: str = "",
                         state: "SceneState | None" = None) -> str:
     """A product-faithful visual prompt built from what we know about the product.
@@ -565,6 +605,8 @@ def product_shot_prompt(product=None, *, product_name: str = "",
     starts from the shop's own photo, so "the product from the reference
     photo" is enough for Wan when the name is not English.
     """
+    if product is not None and not product_name and is_service(product):
+        return service_shot_prompt(state)
     subject = (
         product_name
         or (english_name(product) if product is not None else "")
@@ -776,7 +818,8 @@ def compile_prompt(
         # Right after the motion: it is about the motion of one body part,
         # and it outranks the generic anchors.
         parts.append(ON_CAMERA if on_camera else MOUTH_CLOSED)
-    parts.append(QUALITY_ANCHORS)
+    # خدمات کالایی ندارد که «همان بماند»؛ جمله‌اش مدل را به گذاشتنِ یک شیشه یا جعبه وامی‌داشت
+    parts.append(QUALITY_ANCHORS.replace(_SAME_PRODUCT, _SAME_PERSON) if people and is_service(product) else QUALITY_ANCHORS)
 
     continuity = state.continuity_prompt() if state else ""
     if continuity and getattr(scene, "transition", None) != "NEW_SCENE":

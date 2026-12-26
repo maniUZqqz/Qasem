@@ -258,6 +258,15 @@ _THING_ONLY = {"behind_make", "behind_why", "behind_tools", "prod_intro", "prod_
                "engage_caption", "engage_guess", "offer_weekly", "offer_consult", "offer_howto"}
 
 
+def topic_parts(topic: str) -> list[str]:
+    """موضوعِ چندبخشی را جدا می‌کند: «توسعهٔ فردی و بدن‌سازی؛ خبرِ ورزشیِ روز» ⇒ دو موضوع. ورودی: topic؛ خروجی: فهرستِ یک تا چهار موضوع.
+
+    چرا: قالب‌ها کلِ متن را جای یک موضوع می‌گذاشتند («چالشِ این هفته: توسعهٔ فردی و بدن‌سازی؛ خبرِ ورزشیِ روز») و مدل هم فقط یکی از دو بخش را
+    می‌نوشت (ایده‌های ۲۶۹ تا ۲۸۲ چغر، ۱۴۰۵/۱۰/۰۵). ویرگول و «و» جدا نمی‌کند، چون درونِ یک موضوع هم می‌آید."""
+    parts = [p.strip(" .،,") for p in re.split(r"\s*(?:[؛;|\n]|\s[/+]\s)\s*", str(topic or "")) if p.strip(" .،,")]
+    return list(dict.fromkeys(parts))[:4] or [""]
+
+
 def is_subject(topic: str) -> bool:
     """آیا موضوع یک بحث است، نه چیزی که فروخته شود؟ «آبیاریِ کم‌مصرف» ⇒ True؛ «آبپاشِ گیربکسی» ⇒ False. ورودی: topic؛ خروجی: bool."""
     return bool(_SUBJECT.search(_DIACRITICS.sub("", str(topic or "")).replace("\u200c", " ").strip()))

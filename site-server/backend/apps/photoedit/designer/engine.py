@@ -146,6 +146,19 @@ def _log(d: PhotoDesign, text: str, progress: float | None = None, message: str 
     d.save(update_fields=upd)
 
 
+def item_of(asset: PhotoAsset) -> dict:
+    """محصولِ وصل‌شده به عکس ⇒ {name, price, service} برای تیتر، برچسبِ قیمت و جای نوشته؛ قیمتِ «استعلامی» یا صفر ⇒ price = «». بی‌محصول ⇒ {}."""
+    p = asset.product
+    if p is None:
+        return {}
+    from apps.products import pricing
+
+    price = "" if pricing.product_is_inquiry(p) or not p.price else f"{int(p.price)} تومان"
+    from services.video.scene_state import is_service
+
+    return {"name": p.name, "price": price, "service": is_service(p)}
+
+
 # ───────────────────────────── ساختِ یک پیشنهاد
 
 def _composite(qa_score: float, ai_mean: float | None) -> float:
@@ -284,7 +297,7 @@ def _run(d: PhotoDesign, allow_wait: bool = False) -> None:
     kit = brand_mod.effective(store, d.options)
     has_logo = (services._store_logo(store) is not None or brand_mod.logo_asset(store, kit) is not None) and ((kit or {}).get("logo") or {}).get("mode") != "none"
     brief = {"prompt": d.prompt, "format": d.fmt, "copy": d.copy, "mood": d.mood, "has_logo": has_logo, "an": an_pub,
-             "brand_tone": (kit or {}).get("tone", "")}
+             "brand_tone": (kit or {}).get("tone", ""), "item": item_of(asset)}
 
     ai_plan = None
     if use_ai:
@@ -303,7 +316,7 @@ def _run(d: PhotoDesign, allow_wait: bool = False) -> None:
         ai_info["planner"] = {"used": False, "reason": "خاموش بود (بدونِ هوش مصنوعی)"}
 
     parsed = recipes.parse_prompt(d.prompt)
-    recipe = d.recipe or (ai_plan or {}).get("recipe") or parsed.get("recipe") or ("product_ad" if an_pub["background"]["plain"] else "caption")
+    recipe = d.recipe or (ai_plan or {}).get("recipe") or recipes.pick(d.prompt, an_pub["background"]["plain"])
     mood = d.mood if d.mood != "auto" else ((ai_plan or {}).get("mood") if (ai_plan or {}).get("mood") not in (None, "auto") else parsed.get("mood", "auto"))
     fmt = d.fmt or recipes.RECIPES[recipe]["format"]
     if recipe == "story":

@@ -1078,7 +1078,7 @@ def captions_task(self, job_id, ref, start, end, at, speed=1.0, language="fa"):
     caption lines with per-word timing, placed on the timeline at `at` (the clip's speed followed)."""
     import tempfile
 
-    from services.editing import captions
+    from services.editing import captions, heard as heard_fix
 
     from . import editor_project
 
@@ -1103,12 +1103,14 @@ def captions_task(self, job_id, ref, start, end, at, speed=1.0, language="fa"):
         words = heard.get("words") or []
         if not words:
             raise captions.CaptionsUnavailable("حرفی در این بخش شنیده نشد.")
+        job.mark_progress(1, "در حال درست‌کردنِ املای زیرنویس")
+        words, _checked = heard_fix.repair(words, store=job.store)
         k = 1.0 / max(0.25, float(speed or 1.0))
         scaled = [{"w": w["w"], "s": w["s"] * k, "e": w["e"] * k} for w in words]
         groups = captions.group_words(scaled)
         clips = captions.caption_clips(groups, offset=float(at))
         job.mark_progress(2, "")
-        result = {"clips": clips, "text": heard.get("text", ""), "engine": heard.get("engine", ""), "count": len(clips)}
+        result = {"clips": clips, "text": " ".join(w["w"] for w in words), "engine": heard.get("engine", ""), "count": len(clips)}
         job.mark_progress(3, "")
         job.mark_completed(result)
         return result

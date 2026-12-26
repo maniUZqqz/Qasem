@@ -89,6 +89,30 @@ def shorten(text: str, max_chars: int) -> tuple[str, bool]:
     return (" ".join(words) + "…") if words else t[: max(1, max_chars - 1)] + "…", True
 
 
+#: واژه‌هایی که خطِ دوم با آن‌ها شروع شود خواناتر است («برنامهٔ تمرین و غذا / در کمتر از یک دقیقه»)
+_JOIN = ("در", "با", "از", "به", "برای", "تا", "که", "و", "بی", "بدون")
+
+
+_NUMBER = re.compile(r"[\d۰-۹٫٬.,٪]+|یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده|پانزده|بیست|سی|چهل|پنجاه|شصت|نود|صد|هزار")
+
+
+def balance(text: str, min_chars: int = 24) -> str:
+    """تیترِ بلندِ یک‌خطی را در مرزِ معناییِ نزدیک به وسط دوخطی می‌کند تا یک واژهٔ تنها در خطِ آخر نماند.
+    ورودی: متن، کمترین طول برای شکستن؛ خروجی: همان متن با یک «\n» یا بی‌تغییر (کوتاه، یا خودش خط دارد)."""
+    t = str(text or "").strip()
+    words = t.split(" ")
+    if len(t) < min_chars or "\n" in t or len(words) < 4:
+        return t
+
+    def cost(i: int) -> float:
+        """دوری از وسط؛ شروعِ خطِ دوم با حرفِ ربط امتیاز دارد و پایانِ خطِ اول با حرفِ ربط یا عدد («پانزده / دقیقه») جریمه."""
+        a, b = len(" ".join(words[:i])), len(" ".join(words[i:]))
+        return abs(a - b) / len(t) - (0.22 if words[i] in _JOIN else 0) + (0.5 if words[i - 1] in _JOIN or words[i - 1].endswith(("ۀ", "هٔ")) or _NUMBER.fullmatch(words[i - 1]) else 0)
+
+    i = min(range(2, len(words) - 1), key=cost)
+    return " ".join(words[:i]) + "\n" + " ".join(words[i:])
+
+
 def measure(layer: dict, canvas_w: int) -> dict:
     """اندازه‌گیریِ بلوکِ متنِ لایه روی بومی با پهنای canvas_w (چیدمانِ textlayer).
     ورودی: layer: dict، canvas_w: int؛ خروجی: dict.

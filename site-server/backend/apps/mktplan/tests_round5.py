@@ -310,3 +310,47 @@ class RepairStepsTests(TestCase):
         self.assertEqual(again["fresh"]["items"], 0)
         self.assertEqual(again["labels"]["plans"], 0)
         self.assertEqual(again["calendar"], {"caught_up": [], "aligned": []})
+
+
+class ShortMessageTests(SimpleTestCase):
+    """پیامک و دایرکت: کوتاه، بی‌جملهٔ وارونه، با «لغو» (برنامهٔ چغر و اباوان، ۱۴۰۵/۱۰/۰۶)."""
+
+    ABOUT = "پیش‌نویسِ برنامه در یک دقیقه تا وقتِ مربی صرفِ مربیگری شود، نه نوشتنِ برنامه."
+
+    def test_a_reversed_promise_is_found(self):
+        """آزمون: «زمانِ خود را در نوشتنِ برنامه صرف کنند» برعکسِ وعده است؛ خودِ وعده و «وقتِ کمتر» نه."""
+        f = {"about": self.ABOUT}
+        self.assertTrue(drafts.flipped("این ابزار طراحی شده تا زمان خود را در نوشتن برنامه صرف کنند.", f))
+        self.assertEqual(drafts.flipped(self.ABOUT, f), "")
+        self.assertEqual(drafts.flipped("وقتِ کمتری را در نوشتنِ برنامه بگذارید.", f), "")
+        self.assertEqual(drafts.flipped("هر متنی دربارهٔ زمان", {}), "")
+
+    def test_a_long_polished_sms_is_refused(self):
+        """آزمون: جوابِ بلندتر از سقف یا بی «لغو» کنار می‌رود؛ جوابِ کوتاه پذیرفته می‌شود و لحنش یکی است."""
+        from . import ai
+
+        draft = "نمونه: هر قطره سرِ جای خودش. https://a.test\nبرای لغو، «لغو» را بفرستید."
+
+        def got(text):
+            return ai.polish_outcome(None, {"about": "", "brand": "نمونه"}, draft, "پیامک", ask=lambda s, p: {"draft": text}, key="sms")
+
+        self.assertEqual(got("نمونه: " + "آبیاریِ دقیق برای باغ و مزرعه " * 12 + " لغو").kind, "unchanged")
+        self.assertEqual(got("نمونه: آبیاریِ دقیقِ باغ و مزرعه. https://a.test").kind, "unchanged")
+        self.assertEqual(got("نمونه: آبیاریِ دقیق، هر قطره سرِ جایش. https://a.test\nلغو: «لغو» را بفرستید.").kind, "ok")
+
+    def test_lost_slide_numbers_are_refused(self):
+        """آزمون: بازنویسی‌ای که برچسبِ اسلاید و ثانیه را بیندازد ساختار را خراب کرده است."""
+        old = "نوع: ریلز\n۰ تا ۳ ثانیه (قلاب): الف\n۳ تا ۹ ثانیه: ب\n۹ تا ۱۵ ثانیه: پ\nمتنِ گویندگی (پیشنهادی): ت"
+        self.assertTrue(drafts.lost_structure(old, "الف\nب\nپ"))
+        self.assertFalse(drafts.lost_structure(old, old.replace("الف", "ث")))
+        self.assertFalse(drafts.lost_structure("یک متنِ ساده", "متنِ دیگر"))
+
+    def test_a_farmer_is_not_told_how_to_become_a_partner(self):
+        """آزمون: «چطور کار می‌کند» برای مشتری مسیرِ خرید است و مسیرِ همکار قلابِ خودش را دارد؛ فروشگاهِ بی‌قدمِ همکار مثلِ پیش می‌ماند."""
+        f = {"steps": [{"title": "فرمِ همکاری", "text": "نامِ فروشگاه را بنویسید."}], "inquiry": True, "site": "https://a.test", "phone": "0912", "whatsapp": "",
+             "name_fa": "نمونه", "name": "نمونه", "brand": "نمونه"}
+        hook, beats = drafts._how_lines(f, "آبپاش", 0, "")
+        self.assertEqual(hook, "آبپاش را چطور سفارش بدهم؟")
+        self.assertNotIn("همکار", " ".join(beats))
+        self.assertIn("همکارِ", drafts._how_lines(f, "آبپاش", 1, "")[0])
+        self.assertIsNone(drafts._how_lines({"steps": [{"title": "ثبت‌نام", "text": ""}]}, "آبپاش", 0, ""))

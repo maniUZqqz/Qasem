@@ -93,6 +93,15 @@ def build_items(engine: str, rows: list[tuple[int, str, str]], store=None, depth
     return items, shown
 
 
+#: سنجشی که کاربر در صفحه می‌زند و منتظرش می‌ماند / سنجشِ کاملِ خودکارِ دو هفته یک بار (پشتِ همهٔ کارهای مشتری؛ عددِ بزرگ‌تر = عقب‌تر)
+PRIORITY_USER, PRIORITY_AUTO = 70, 130
+
+
+def _priority(run) -> int:
+    """اولویتِ کارهای این سنجش. ورودی: EvalRun؛ خروجی: int. سنجشِ خودکار ۶۷ کار در صف می‌گذاشت و عکس و ویدیوی مشتری پشتش می‌ماند (۱۴۰۵/۱۰/۰۵)."""
+    return PRIORITY_USER if run.created_by_id else PRIORITY_AUTO
+
+
 def start(user, store, engine: str, *, voice: str = "", sample: str = "quick", depth: str = "") -> EvalRun:
     """یک اجرای ارزیابیِ تلفظ را برای یک موتور/صدا می‌سازد و در نخِ پس‌زمینه شروع می‌کند.
 
@@ -152,7 +161,7 @@ def _enqueue_node(run: EvalRun, engine: str, voice: str, rows, store, depth: str
         ids = {r[0] for r in rows[i:i + CHUNK]}
         part = [it for it in items if it["id"] in ids]
         job = compute.enqueue_durable("voice.pron_eval", {"engine": engine, "voice": voice, "language": "fa", "items": part},
-                                      store=None, origin="pron_eval", priority=70, timeout_s=2400)
+                                      store=None, origin="pron_eval", priority=_priority(run), timeout_s=2400)
         uids.append(str(job.uid))
     run.jobs = uids
     run.message = "کارها در صفِ ماندگارِ سرورِ پردازش‌اند؛ با روشن شدنِ آن خودکار انجام می‌شوند."
@@ -272,7 +281,7 @@ def _edge_synth(run_id: int, items: list[dict]) -> None:
             part = files[i:i + CHUNK * 2]
             inputs = {f["name"]: str(folder / f["name"]) for f in part}
             job = compute.enqueue_durable("voice.pron_asr", {"engine": "edge", "voice": run.voice, "files": part}, inputs,
-                                          origin="pron_eval", priority=70, timeout_s=2400)
+                                          origin="pron_eval", priority=_priority(run), timeout_s=2400)
             uids.append(str(job.uid))
         run.jobs = uids
         run.state = EvalRun.State.WAITING

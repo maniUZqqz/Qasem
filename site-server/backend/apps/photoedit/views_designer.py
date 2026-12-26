@@ -122,7 +122,7 @@ class DesignerAnalyzeView(APIView):
             return _err(str(exc))
         pub = analyze.public(an)
         pub["description"] = analyze.describe_fa(an)
-        pub["suggested_recipe"] = recipes.infer_recipe(request.data.get("prompt") or "") or ("product_ad" if pub["background"]["plain"] else "caption")
+        pub["suggested_recipe"] = recipes.pick(request.data.get("prompt") or "", pub["background"]["plain"])
         return Response({"analysis": pub})
 
 

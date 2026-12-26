@@ -466,7 +466,8 @@ def polish_item(plan: MarketingPlan, item: PlanItem, f: dict, *, ask=None) -> st
         return "skip"
     if fill_item_slots(item, f):
         item.save(update_fields=["draft", "meta", "updated_at"])
-    out = plan_ai.polish_outcome(plan.store, f, item.draft, kinds.label(item.kind), ask=ask, extra=_refocus_extra(plan.store) if refocus else "")
+    out = plan_ai.polish_outcome(plan.store, f, item.draft, kinds.label(item.kind), ask=ask, extra=_refocus_extra(plan.store) if refocus else "",
+                                 key=item.kind)
     if out.kind == "skipped":
         return out.reason
     if out.kind == "busy":                                           # گره سرگرم است: شکست نیست، شمارنده نمی‌خورد؛ تیکِ بعد همان درخواستِ در صف را تحویل می‌گیرد

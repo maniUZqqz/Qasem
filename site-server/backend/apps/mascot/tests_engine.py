@@ -69,6 +69,29 @@ class SpecTests(SimpleTestCase):
             for p in poses.MARKETING_TAGS[tag]["poses"]:
                 self.assertIn(p, poses.POSES)
 
+    def test_standing_poses_show_two_legs_and_both_arms(self):
+        """آزمون: در ژست‌های ایستاده پاها روی هم نمی‌افتند و دستِ آزاد به تنه نمی‌چسبد؛ دستِ خودِ ژست دست نمی‌خورد."""
+        for name in poses.STANDING:
+            p = poses.POSES[name]
+            self.assertNotEqual(p["leg_l"]["rot"], p["leg_r"]["rot"], name)
+            self.assertNotEqual(p["arm_l"].get("rot", 0), 0, name)
+            self.assertNotEqual(p["arm_r"].get("rot", 0), 0, name)
+        self.assertEqual(poses.POSES["point_right"]["arm_r"]["rot"], -92)
+        self.assertEqual(poses.POSES["think"]["arm_l"]["rot"], 8)
+        self.assertNotIn("forearm_l", poses.POSES["think"])                               # بازویی که ژست گفته ساعدِ پیش‌فرض نمی‌گیرد
+
+    def test_the_waving_arm_leaves_the_face_free(self):
+        """آزمون: در سلام، مچِ دست بیرون از دایرهٔ سر است و بازو از جلوی صورت نمی‌گذرد."""
+        magenta = "#ff00ff"
+        shot = stage.render_actor({"spec": S.normalize({"limb_colour": magenta, "neck": "none", "hat": "none"}, name="x"), "pose": "wave", "height": 0.8}, 600, 900)
+        hx, hy, hr = shot.head
+        px, hits = shot.layer.load(), 0
+        for x in range(int(hx - hr), int(hx + hr)):
+            for y in range(int(hy - hr), int(hy + hr)):
+                if (x - hx) ** 2 + (y - hy) ** 2 < (hr * 0.8) ** 2 and px[x, y][:3] == (255, 0, 255) and px[x, y][3] > 200:
+                    hits += 1
+        self.assertEqual(hits, 0)
+
     def test_rig_has_every_part_the_poses_move(self):
         """آزمون: اسکلت هر قطعه‌ای را که ژست‌ها حرکت می‌دهند دارد."""
         rig = parts.build_rig(S.normalize({}, name="x"))

@@ -105,6 +105,14 @@ class StarterMusicTests(TestCase):
         self.assertEqual(starter_music.ensure_for_store(self.store, upgrade_on_node=False)["created"], 0)
         self.assertEqual(list(self.music().values_list("pk", flat=True)), [mine.pk])
 
+    def test_the_starters_join_a_shop_whose_own_track_does_not_fit(self):
+        """آهنگِ خودِ فروشگاه می‌ماند و قطعه‌های آماده یک بار کنارش می‌نشیند (اباوان فقط یک آهنگ داشت و همان زیرِ هر ویدیو می‌رفت)."""
+        mine = AudioAsset.objects.create(store=self.store, kind=AudioAsset.Kind.MUSIC, status=AudioAsset.Status.READY, title="آهنگِ خودم", file_name="x.wav")
+        first = starter_music.ensure_for_store(self.store, upgrade_on_node=False, beside_own=True)
+        self.assertEqual((first["created"], self.music().count()), (6, 7))
+        self.assertTrue(self.music().filter(pk=mine.pk).exists())
+        self.assertEqual(starter_music.ensure_for_store(self.store, upgrade_on_node=False, beside_own=True)["created"], 0)
+
     def test_it_can_be_switched_off(self):
         """آزمون: می‌شود خاموشش کرد."""
         with override_settings(AUTOEDIT_STARTER_MUSIC=False):

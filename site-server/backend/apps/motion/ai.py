@@ -23,6 +23,7 @@ from services.ai.promise import PROMISE, promised_points
 from apps.brandchar.inject import with_persona
 
 from . import assets, catalog, components, motionlib, patch as patch_mod, promptkit, safety, specs
+from . import icon_words, scene_photo, sense
 from .product_shot import facts_line, product_in_idea, with_product_photo
 
 logger = logging.getLogger(__name__)
@@ -176,7 +177,8 @@ def polish(spec: dict) -> dict:
         out["platform"] = motionlib.DEFAULT_PLATFORM[out["aspect"]]
     scenes = []
     for i, sc in enumerate(spec["scenes"]):
-        sc = dict(sc)
+        # نشانِ بی‌ربط («ترازو» برای بدن‌سازی)، «۱ ۱/۲ اینچ» و دکمهٔ بی‌فعل درست می‌شود
+        sc = dict(sense.cta_button(sense.walk(icon_words.fix(dict(sc)), sense.inch_decimals)))
         if "camera" not in sc and sc["type"] in ("title", "kinetic_title", "quote", "stat", "image_hero", "logo", "counter") and i % 2 == 0:
             sc["camera"] = {"move": "push-in", "amount": 0.35}
         elif "camera" not in sc and sc["type"] in ("product", "app", "price_card") and i % 2 == 1:
@@ -358,8 +360,10 @@ def credit_news(scenes: list, rows: list) -> list:
 
 
 def script_from_idea(store, idea: str, *, style: str, aspect: str = "9:16", lang: str = "fa", seconds: int = 24,
-                     provider=None, brand: dict | None = None, platform: str = "", about: str = "") -> dict:
-    """⇒ {"spec", "source": "ai"|"rules", "message", "title", "components", "prompt_chars"}."""
+                     provider=None, brand: dict | None = None, platform: str = "", about: str = "", picture: bool = False) -> dict:
+    """⇒ {"spec", "source": "ai"|"rules", "message", "title", "components", "prompt_chars"}.
+
+    ``picture``: برای ایدهٔ بی‌عکس (خدمات، خبر) عکسِ آغاز هم ساخته شود (چند دقیقه کارِ کارت؛ فقط از مسیرِ صف‌دار)."""
     idea = (idea or "").strip()
     if len(idea) < 3:
         raise specs.SpecError("ایده را بنویسید (حداقل چند کلمه).")
@@ -375,7 +379,8 @@ def script_from_idea(store, idea: str, *, style: str, aspect: str = "9:16", lang
         kit = promptkit.build_prompt(idea, style=style, aspect=aspect, lang=lang, seconds=seconds, brand_name=getattr(store, "name", ""),
                                      about=about or (getattr(store, "description", "") or ""), platform=platform)
         system = with_persona(store, kit["system"], "motion")
-        facts = facts_line(product_in_idea(store, idea))
+        named = product_in_idea(store, idea)
+        facts = facts_line(named)
         if facts:
             kit["user"] += "\n" + facts
         rows = news_for(store, idea)
@@ -383,6 +388,10 @@ def script_from_idea(store, idea: str, *, style: str, aspect: str = "9:16", lang
             kit["user"] += "\n\n" + real_news.block(rows) + NEWS_RULE
         kit["user"] += points_rule(idea)
         kit["schema"] = with_points_key(kit["schema"], idea)
+        picture = picture and scene_photo.is_wanted(store, named)
+        if picture:
+            kit["user"] += scene_photo.rule(named, bool(rows))
+            kit["schema"] = scene_photo.with_key(kit["schema"])
         data = _call_json(prov, kit["user"], system, kit["schema"], temperature=0.4, num_predict=2400)
         scenes = data.get("scenes") if isinstance(data, dict) else None
         if not isinstance(scenes, list) or not scenes:
@@ -399,8 +408,11 @@ def script_from_idea(store, idea: str, *, style: str, aspect: str = "9:16", lang
             except Exception as exc:  # noqa: BLE001 — تلاشِ دوم اختیاری است
                 logger.info("motion ai: second try for the promised items failed (%s)", exc)
         if rows:
-            scenes = credit_news(scenes, rows)
-        spec, notes = salvage_scenes(with_product_photo(store_address(keep_contacts(scenes, idea), store), store, idea), base)
+            scenes = sense.news_first(credit_news(scenes, rows), rows)
+        scenes = with_product_photo(store_address(keep_contacts(scenes, idea), store), store, idea)
+        if picture:
+            scenes = scene_photo.with_scene_picture(scenes, store, data.get("picture"), aspect=aspect, news=bool(rows))
+        spec, notes = salvage_scenes(scenes, base)
         return {"spec": polish(spec), "source": "ai", "message": "؛ ".join(notes), "title": str(data.get("title") or "")[:120],
                 "components": kit["ids"], "prompt_chars": kit["chars"]}
     except Exception as exc:  # noqa: BLE001 — هر شکستِ مسیر ⇒ پیش‌نویسِ ساده
@@ -609,7 +621,7 @@ def deferred_code_from_idea(store, *, idea: str, style: str = "", aspect: str = 
 def deferred_script_from_idea(store, *, idea: str, style: str, aspect: str = "9:16", lang: str = "fa", seconds: int = 24, brand=None, platform: str = "",
                               about: str = "", _user_id=None) -> dict:
     """اجرای صف‌دار (compute.deferred): همان script_from_idea با هوش مصنوعیِ واقعی."""
-    return script_from_idea(store, idea, style=style, aspect=aspect, lang=lang, seconds=seconds, brand=brand or {}, platform=platform, about=about)
+    return script_from_idea(store, idea, style=style, aspect=aspect, lang=lang, seconds=seconds, brand=brand or {}, platform=platform, about=about, picture=True)
 
 
 __all__ = ["script_from_idea", "code_from_idea", "rules_scenes", "AIUnavailable", "assets"]

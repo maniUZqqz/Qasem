@@ -440,8 +440,8 @@ def enabled() -> bool:
         return False
 
 
-def ensure_for_store(store, *, upgrade_on_node: bool = True) -> dict:
-    """If the shop's library has no ready music, give it the starter tracks; and while its library holds starter tracks, ask the processing node
+def ensure_for_store(store, *, upgrade_on_node: bool = True, beside_own: bool = False) -> dict:
+    """If the shop's library has no ready music (`beside_own`: or has music of its own but none that fits, and never got the starters), give it the starter tracks; and while its library holds starter tracks, ask the processing node
     for real generated ones (once per two weeks, see `queue_node_music`).  Returns `{"created": n, "ids": [...], "queued_node": n}`; never raises -
     the edit goes on without music rather than fail."""
     out = {"created": 0, "ids": [], "queued_node": 0}
@@ -452,6 +452,8 @@ def ensure_for_store(store, *, upgrade_on_node: bool = True) -> dict:
         from services.audio import studio
 
         have = AudioAsset.objects.filter(store=store, kind=AudioAsset.Kind.MUSIC, status=AudioAsset.Status.READY)
+        if beside_own:
+            have = have.filter(engine=STARTER_ENGINE)
         if not have.exists():
             with _lock():
                 if not have.exists():                                          # another worker may have just done it

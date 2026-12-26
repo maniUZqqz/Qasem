@@ -94,6 +94,9 @@ class PickModelTests(unittest.TestCase):
         self.assertEqual(cmd[cmd.index("--cpu-model-dir") + 1], small)
         self.assertNotIn("--cpu-model-dir", asr_jobs.worker_command("py", "a.wav", small, "o.json", "fa", True, True, cpu_model_dir=small))
         self.assertNotIn("--cpu-model-dir", asr_jobs.worker_command("py", "a.wav", small, "o.json", "fa", True, True))
+        self.assertNotIn("--hint", asr_jobs.worker_command("py", "a.wav", small, "o.json", "fa", True, True))
+        named = asr_jobs.worker_command("py", "a.wav", small, "o.json", "fa", True, True, hint=" چغر،  اباوان ")      # agent 2.57
+        self.assertEqual(named[named.index("--hint") + 1], "چغر، اباوان")
 
 
 class FakeAgent:

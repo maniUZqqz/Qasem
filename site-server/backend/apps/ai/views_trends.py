@@ -134,6 +134,7 @@ class TrendListView(APIView):
             # so a disagreement is visible rather than silently resolved.
             return (
                 -max(llm_level, min(2, rel["score"])),
+                {"IR": 0, source.INSTAGRAM: 1}.get(t.region, 2),      # میانِ هم‌ربط‌ها: ایران، بعد اینستاگرام، بعد کشورهای دیگر
                 -len(also_in.get(t.pk, [])),
                 -t.seen_at.timestamp(),
             )

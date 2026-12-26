@@ -134,7 +134,7 @@ def build_variant(key: str, brief: dict, assets: list[dict], an: dict, ctx: Ctx,
         all_steps += fixes
         report = critique_mod.critique(project, an, brief)
         rounds_used = r
-    return {"key": key, "title": recipes.VARIANTS.get(key, {}).get("title", key), "project": project, "plan": views, "critique": report,
+    return {"key": key, "title": recipes.variant_title(brief, key) if key in recipes.VARIANTS else key, "project": project, "plan": views, "critique": report,
             "score": report["score"], "rounds": rounds_used, "ai_steps": 0}
 
 
@@ -200,7 +200,7 @@ def run(prompt: str, assets: list[dict], ctx: Ctx, *, store=None, options: Optio
     keys = recipes.variant_keys(brief)[: max(1, opts.variants)]
     variants: list[dict] = []
     for i, key in enumerate(keys):
-        tick(0.35 + 0.35 * i / max(1, len(keys)), f"ساختنِ نسخهٔ «{recipes.VARIANTS[key]['title']}»…")
+        tick(0.35 + 0.35 * i / max(1, len(keys)), f"ساختنِ نسخهٔ «{recipes.variant_title(brief, key)}»…")
         variants.append(build_variant(key, brief, assets, an, ctx, music_ref=music_ref, rounds=opts.rounds, store=store, request=request))
 
     primary = max(variants, key=lambda v: v["score"])

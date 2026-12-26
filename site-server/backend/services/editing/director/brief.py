@@ -90,9 +90,10 @@ def parse_prompt(prompt: str, *, assets: list[dict] | None = None) -> dict:
         brief["discount"] = max(1, min(95, int(m.group(1))))
         brief["matched"].append("درصدِ تخفیف")
 
-    if re.search(r"سریع|تند|پرانرژی|هیجان|پر[ ‌]?شور|fast|energetic|punchy|dynamic", low):
+    # «تند» و «کند» فقط وقتی دربارهٔ ریتم باشند: «مشتری را جذب کند» و «تندرستی» ویدیو را کند یا تند نمی‌کند
+    if re.search(r"سریع|(?<!\w)تند(?:تر)?(?![\w\u200c])|پرانرژی|هیجان|پر[ ‌]?شور|fast|energetic|punchy|dynamic", low):
         brief["pace"] = "fast"
-    elif re.search(r"آرام|لوکس|ملایم|سینمایی|کند|calm|slow|luxury|elegant|cinematic", low):
+    elif re.search(r"آرام|لوکس|ملایم|سینمایی|(?:ریتم|ضرب|سرعت|حرکت|تدوین)[ِ‌ ]*(?:را )?کند|کندتر|calm|slow|luxury|elegant|cinematic", low):
         brief["pace"] = "slow"
     brief["pace_explicit"] = bool(brief["pace"])
     if brief["pace"]:

@@ -129,11 +129,51 @@ def is_long(cut: Image.Image) -> bool:
     return cut.width / max(1, cut.height) > LONG_RATIO
 
 
-def is_dark(cut: Image.Image) -> bool:
-    """آیا خودِ کالا تیره است؟ (برای انتخابِ سطحِ روشن یا تیره؛ لولهٔ سیاه روی خاکِ تیره دیده نمی‌شود)"""
+def tone(cut: Image.Image) -> float:
+    """روشناییِ میانهٔ خودِ کالا (۰ سیاه تا ۲۵۵ سفید). ورودی: محصولِ بریده؛ خروجی: عدد (بی‌پیکسل ⇒ ۱۲۸)."""
     lum = np.asarray(cut.convert("L"), dtype=np.float32)
     mask = np.asarray(cut.getchannel("A")) > 200
-    return bool(mask.any()) and float(np.median(lum[mask])) < 118
+    return float(np.median(lum[mask])) if mask.any() else 128.0
+
+
+def is_dark(cut: Image.Image) -> bool:
+    """آیا خودِ کالا تیره است؟ (برای انتخابِ سطحِ روشن یا تیره؛ لولهٔ سیاه روی خاکِ تیره دیده نمی‌شود)"""
+    return tone(cut) < 118
+
+
+#: کالای تیره‌تر از این زمینهٔ روشن می‌خواهد و روشن‌تر از آن یکی زمینهٔ سایه‌دار
+DARK_TONE, LIGHT_TONE = 90, 205
+_DARK_WORD = re.compile(r"\b(?:(?:very|deep|matte|rich)\s+)?(?:dark(?:er|ened)?|black|charcoal|midnight|moody|dim(?:ly[- ]lit)?|low-key|shadowy|ebony|anthracite)\b", re.IGNORECASE)
+_LIGHT_WORD = re.compile(r"\b(?:(?:pure|bright|crisp|clean)\s+)?(?:white|ivory|snowy|pale)\b", re.IGNORECASE)
+#: زمینهٔ بارِ دوم، وقتی کالا در عکسِ اول گم شده بود
+_SURE = {"dark": "Seamless light grey studio backdrop with a smooth pale floor, large softbox light from the left",
+         "light": "Smooth slate-blue stone surface, a softly shaded blue-grey wall far behind, directional daylight from the left"}
+
+
+def contrasting(scene: str, level: float) -> str:
+    """صحنه‌ای که کالا در آن گم نمی‌شود: برای کالای تیره واژه‌های تیرهٔ صحنه روشن می‌شود و برعکس. ورودی: توصیفِ انگلیسی، روشناییِ کالا؛ خروجی: توصیف.
+
+    آبپاشِ سیاهِ اباوان روی «dark grey concrete» دیده نمی‌شد (عکسِ ۵۵، ۱۴۰۵/۱۰/۰۶). کالای میان‌روشن ⇒ بی‌تغییر."""
+    text = str(scene or "")
+    if level < DARK_TONE:
+        return ", ".join(x for x in (_DARK_WORD.sub("light", text).strip(" .,"), "bright airy light-toned backdrop") if x) if text.strip() else text
+    if level > LIGHT_TONE:
+        return ", ".join(x for x in (_LIGHT_WORD.sub("mid-grey", text).strip(" .,"), "softly shaded mid-tone backdrop") if x) if text.strip() else _SURE["light"]
+    return text
+
+
+def stands_out(scene: Image.Image, prep: Prepared, least: float = 24.0) -> bool:
+    """آیا کالا از زمینهٔ دورش جدا دیده می‌شود؟ روشناییِ لبهٔ کالا با نوارِ باریکِ دورِ آن سنجیده می‌شود. ورودی: صحنهٔ خالی، محصولِ جاگذاری‌شده؛ خروجی: bool."""
+    size = (256, max(1, round(256 * prep.layer.height / prep.layer.width)))
+    small = prep.layer.resize(size, Image.Resampling.BILINEAR)
+    solid = small.getchannel("A").point(lambda v: 255 if v > 150 else 0)
+    ring = (np.asarray(solid.filter(ImageFilter.MaxFilter(13))) > 0) & (np.asarray(solid.filter(ImageFilter.MaxFilter(3))) == 0)
+    edge = (np.asarray(solid) > 0) & (np.asarray(solid.filter(ImageFilter.MinFilter(9))) == 0)
+    if not ring.any() or not edge.any():
+        return True
+    back = np.asarray(ImageOps.fit(scene.convert("RGB"), size, Image.Resampling.BILINEAR), dtype=np.float32)
+    front = np.asarray(small.convert("RGB"), dtype=np.float32)
+    return float(np.abs(np.median(back[ring], axis=0) - np.median(front[edge], axis=0)).max()) >= least     # رنگِ جدا هم کافی است (شیرِ آبی روی خاکستریِ هم‌روشنایی)
 
 
 def lay(cut: Image.Image, canvas: tuple[int, int], kind: str) -> Prepared:
@@ -349,8 +389,9 @@ _SURFACE = re.compile(r"\b(?:table|slab|desk|bench|workbench|counter|countertop|
                       r"marble|concrete|tiles?|pavement|ledge|crate|stump|boulder|rock|mat|tray)s?\b|\b(?:table|work|counter)tops?\b", re.IGNORECASE)
 _FOREGROUND = re.compile(r"\s*\b(?:fills?|covers?|occup(?:y|ies)|dominates?|stretch(?:es)? across|in|across|filling|covering)\s+the\s+(?:entire\s+)?foreground\b,?", re.IGNORECASE)
 GROUND = "A wide, flat, bare slab of weathered light stone in the foreground"
-EMPTY = ("Eye-level view of an EMPTY display surface: the surface fills the lower {part} of the frame, is wide, flat and completely bare, nothing stands "
-         "on it; the background is softly out of focus. Empty scene ready for a product, no objects on the surface, no people, no text, no letters. "
+#: لبهٔ جلوی میز نباید دیده شود: لولهٔ اباوان (عکسِ ۴۸، ۱۰/۰۵) جلوتر از لبهٔ پیشخوان افتاد و معلق دیده می‌شد
+EMPTY = ("Eye-level view of an EMPTY display surface: the surface fills the lower {part} of the frame and continues past the bottom of the picture, its front "
+         "edge is outside the frame, it is wide, flat and completely bare, nothing stands on it; the background is softly out of focus. Empty scene ready for a product, no objects on the surface, no people, no text, no letters. "
          "Commercial product photography backdrop, high detail, natural light falloff")
 
 
@@ -473,12 +514,20 @@ def render(client, cut: Image.Image, scene: str, kind: str, size: tuple[int, int
 
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    graph, manifest = load_workflow("flux_txt2img", "v1")
-    flat = is_long(cut)
-    graph = patch_workflow(graph, manifest, positive=flat_prompt(scene, is_dark(cut)) if flat else stage_prompt(scene, kind), negative="", seed=seed, width=size[0], height=size[1],
-                           filename_prefix="upmarket/scenes/" + name)
-    raw = Path(client.generate(graph, out_dir, filename=f"{name}_scene.png"))
-    done = finish(raw, (lay if flat else prepare)(cut, size, kind), out_dir / f"{name}.png", kind)
+    blank, manifest = load_workflow("flux_txt2img", "v1")
+    flat, level = is_long(cut), tone(cut)
+    prep = (lay if flat else prepare)(cut, size, kind)
+    words = flat_prompt(scene, is_dark(cut)) if flat else stage_prompt(contrasting(scene, level), kind)
+    for n in range(2):                                     # کالا در زمینه گم شد ⇒ یک بار دیگر با زمینهٔ مطمئن
+        graph = patch_workflow(blank, manifest, positive=words, negative="", seed=seed + n, width=size[0], height=size[1], filename_prefix="upmarket/scenes/" + name)
+        raw = Path(client.generate(graph, out_dir, filename=f"{name}_scene.png"))
+        with Image.open(raw) as im:
+            seen = stands_out(im, prep)
+        if seen or n:
+            break
+        logger.info("product scene %s: the product is lost in its background, once more with a plain backdrop", name)
+        words = flat_prompt("", level < 128) if flat else stage_prompt(_SURE["dark" if level < 128 else "light"], kind)
+    done = finish(raw, prep, out_dir / f"{name}.png", kind)
     if raw != done:
         raw.unlink(missing_ok=True)
     return done

@@ -22,7 +22,8 @@ VIDEO_SCRIPT_PROMPT_ID = "video_script"
 #: 9: no app interface / screens / documents in a scene (the video model invents gibberish ones).
 #: 10: the script must DELIVER its objective («سه عادت» ⇒ three named habits, one per scene, listed in `points`),
 #: and no goods the shop does not sell (supplements, medicine) in a scene.
-VIDEO_SCRIPT_PROMPT_VERSION = "10"
+#: 11: خدمات و آموزش آدمِ واقعی نشان می‌دهد (هر صحنه جایی دیگر)، نه کاغذ و نشان؛ «تضمین» و شعارِ توخالی در گفتار نمی‌آید.
+VIDEO_SCRIPT_PROMPT_VERSION = "11"
 
 NARRATION_LANGUAGES = {
     "fa": "Persian (Farsi)",
@@ -60,6 +61,42 @@ def _points_rule(objective: str, scene_count: int, segment_duration: int) -> str
     )
 
 
+_PRODUCT_ONLY_RULE = (
+    "- PRODUCT ONLY, NO PEOPLE: show the product and its setting, nothing else. "
+    "Do NOT put people, hands, fingers, faces, smiles or any body part in any "
+    "visual_prompt, motion_prompt or state — a person who appears from nowhere "
+    "looks fake in a generated video. The ONLY exception is a product worn or "
+    "applied on the body (clothing, shoes, bags, jewellery, glasses, watches, "
+    "cosmetics, perfume): then a person may appear in that scene and it sets "
+    '"people": true. Every other scene sets "people": false and '
+    '"characters": [].\n'
+)
+#: خدمات چیزی برای نشان دادن ندارد؛ بیننده باید خودش را در صحنه ببیند
+_SERVICE_RULE = (
+    "- THIS IS A SERVICE: THERE IS NO OBJECT TO SHOW. Every scene shows one or two real Iranian adults living what this service is about, "
+    "already in the frame from its first moment, doing ONE simple slow natural thing (examples for a training service: a man in a t-shirt "
+    "tying his running shoes at dawn; a coach standing beside an athlete who does a slow squat; a woman in a headscarf stretching beside a window). "
+    "Take the people and places from the narration of that scene. Each scene is a DIFFERENT moment in a DIFFERENT place, so every scene uses "
+    'NEW_SCENE. Set "people": true and describe the people in "characters". Never show paper, plans, guides, books, cards, a logo or the brand name.\n'
+)
+
+
+def _people_rule(service: bool) -> str:
+    """قاعدهٔ آدم در صحنه. ورودی: آیا خدمات است؟؛ خروجی: متنِ قاعده برای پرامپت."""
+    return _SERVICE_RULE if service else _PRODUCT_ONLY_RULE
+
+
+#: گفتاری که سند ندارد یا توخالی است؛ «تضمین می‌کند» بی ضمانتِ ثبت‌شده برای فروشگاه دردسر است
+_GUARANTEE = re.compile(r"تضمین(?=\s*(?:می[\u200c ]?(?:کند|کنند|کنیم|کنم)))")
+_HAS_GUARANTEE = re.compile(r"تضمین|ضمانت|گارانتی")
+
+
+def _plain_promise(text: str, product) -> str:
+    """«پاششِ یکنواخت را تضمین می‌کند» ⇒ «… فراهم می‌کند» مگر ضمانت در دادهٔ خودِ محصول باشد. ورودی: گفتار، محصول؛ خروجی: گفتار."""
+    known = " ".join(str(getattr(product, k, "") or "") for k in ("name", "short_description", "description")) if product is not None else ""
+    return text if _HAS_GUARANTEE.search(known) else _GUARANTEE.sub("فراهم", text)
+
+
 #: شکلِ کادر برای نویسندهٔ صحنه‌ها
 _FRAME_NOTE = {"9:16": "vertical 9:16 (Instagram reel): compose tall, the subject in the middle, free space above and below",
                "1:1": "square 1:1 (feed post): the subject in the middle", "16:9": "horizontal 16:9"}
@@ -71,6 +108,9 @@ def build_video_script_prompt(
     """پرامپت را می‌سازد: تعدادِ صحنه از مدتِ کل و مدتِ قطعه، زبانِ گفتار، هدف و دادهٔ محصول."""
     narration_lang = NARRATION_LANGUAGES.get(language, NARRATION_LANGUAGES["fa"])
     scene_count = max(1, min(MAX_SCENES, total_duration // segment_duration))
+    from services.video.scene_state import is_service
+
+    service = is_service(product)
     intelligence_part = ""
     if intelligence is not None:
         intelligence_part = "\n\nAI product intelligence:\n" + json.dumps(
@@ -92,10 +132,12 @@ def build_video_script_prompt(
         f"of {segment_duration} seconds each.\n"
         f"Campaign objective: {objective or 'فروش محصول'}\n"
         f"Frame shape: {_FRAME_NOTE.get(aspect, _FRAME_NOTE['16:9'])}\n\n"
-        "The video is generated segment-by-segment with an image-to-video model; each "
-        "segment starts from the LAST FRAME of the previous one, so visual continuity "
-        "matters: keep the same product, environment, lighting and style across CONTINUE "
-        "scenes. Use NEW_SCENE only when a hard cut is creatively necessary.\n\n"
+        + ("The video is a montage: every scene is filmed separately, in its own place, with the same warm natural light and documentary style.\n\n"
+           if service else
+           "The video is generated segment-by-segment with an image-to-video model; each "
+           "segment starts from the LAST FRAME of the previous one, so visual continuity "
+           "matters: keep the same product, environment, lighting and style across CONTINUE "
+           "scenes. Use NEW_SCENE only when a hard cut is creatively necessary.\n\n") +
         f"Narration language: {narration_lang} — concept, cta and every narration "
         "value MUST be written in this language.\n\n"
         "Produce a single JSON object:\n"
@@ -117,21 +159,15 @@ def build_video_script_prompt(
         "- visual_prompt: rich English description of what is on screen (product, "
         "environment, lighting, style). motion_prompt: short English description of "
         "the CAMERA movement suitable for an image-to-video model.\n"
-        "- PRODUCT ONLY, NO PEOPLE: show the product and its setting, nothing else. "
-        "Do NOT put people, hands, fingers, faces, smiles or any body part in any "
-        "visual_prompt, motion_prompt or state — a person who appears from nowhere "
-        "looks fake in a generated video. The ONLY exception is a product worn or "
-        "applied on the body (clothing, shoes, bags, jewellery, glasses, watches, "
-        "cosmetics, perfume): then a person may appear in that scene and it sets "
-        '"people": true. Every other scene sets "people": false and '
-        '"characters": [].\n'
-        f"- narration: {narration_lang}, and it MUST fit the scene when spoken. Budget "
+        + _people_rule(service)
+        + f"- narration: {narration_lang}, and it MUST fit the scene when spoken. Budget "
         f"about 2.5 words per second, so roughly {max(4, int(segment_duration * 2.5))} "
         "words for this scene — one sentence, two at most. A narration that overruns "
         "gets cut off in the finished video.\n"
         "- The narration tells a story across the scenes (hook, then benefit, then "
         "proof, then call to action); it must not repeat the same sentence with "
-        "different words in every scene.\n"
+        "different words in every scene. Every sentence says something concrete the viewer can picture; no empty slogan "
+        "(«کلید موفقیت», «بهترین», «رویاهایتان») and no guarantee («تضمین») unless the product data gives one.\n"
         + _points_rule(objective, scene_count, segment_duration)
         + "- The picture shows what the narration of that scene talks about: real objects and places the viewer "
         "recognises, never an abstract idea.\n"
@@ -146,13 +182,16 @@ def build_video_script_prompt(
         "product is software, a digital service or a credit pack, show the REAL place and objects it is "
         "about (a gym app: dumbbells, a bench, a water bottle in a bright gym). A device may appear only "
         "when the product itself is that device.\n"
-        "- visual_prompt must keep the product itself unchanged across scenes (same "
-        "shape, colour and branding) and ask for sharp, well-lit commercial footage.\n"
-        "- motion_prompt: ONE gentle CAMERA movement (slow push-in, slow orbit around "
-        "the product, slow parallax pan, tilt up...). The product itself stays still "
-        "and nothing enters the frame. Image-to-video models break down on complex "
-        "motion.\n"
-        "- The last scene should include the call to action.\n"
+        + ("- visual_prompt asks for sharp, well-lit documentary footage of real life.\n" if service else
+           "- visual_prompt must keep the product itself unchanged across scenes (same "
+           "shape, colour and branding) and ask for sharp, well-lit commercial footage.\n")
+        + ("- motion_prompt: ONE gentle CAMERA movement (slow push-in, slow parallax pan...) plus the one slow movement of the person in "
+           "that scene. Nobody enters or leaves the frame.\n" if service else
+           "- motion_prompt: ONE gentle CAMERA movement (slow push-in, slow orbit around "
+           "the product, slow parallax pan, tilt up...). The product itself stays still "
+           "and nothing enters the frame. Image-to-video models break down on complex "
+           "motion.\n")
+        + "- The last scene should include the call to action.\n"
         "- If the Price line says NOT PUBLISHED (sold by inquiry), no narration or cta may "
         "state an amount, «0» or «free»: the call to action invites viewers to ask for the "
         "price («استعلام قیمت») through the channel given in the data.\n"
@@ -310,6 +349,7 @@ def validate_video_script(parsed, segment_duration: int, product=None, language:
     if not isinstance(scenes, list) or not scenes:
         return False, problems + ["scenes"]
     wearable = scene_state.people_fit(product)
+    service = scene_state.is_service(product)
     product_name = scene_state.english_name(product) if product is not None else ""
     normalized = []
     for position, scene in enumerate(scenes[:MAX_SCENES], start=1):
@@ -354,6 +394,7 @@ def validate_video_script(parsed, segment_duration: int, product=None, language:
             if scene_state.mentions_people(motion):
                 motion = ""
             repairs.append({"scene": position, "fix": "آدم از صحنه حذف شد (محصول پوشیدنی نیست)"})
+        visual = scene_state.without_brand_mark(visual)
         if scene_state.shows_foreign_goods(visual, product):
             original = visual
             visual = scene_state.without_foreign_goods_text(visual, product)
@@ -373,11 +414,15 @@ def validate_video_script(parsed, segment_duration: int, product=None, language:
             state["objects"] = [o for o in state["objects"] if not scene_state.shows_screen(o, product)]
         if scene_state.shows_screen(motion, product):
             motion = ""
+        if service and not scene_state.mentions_people(visual):
+            # میز و کاغذِ خالی خدمات را نمی‌فروشد؛ آدمِ مشغول در همان جا
+            visual = scene_state.service_shot_prompt(scene_state.without_screens(scene_state.SceneState.from_dict(state), product))
+            repairs.append({"scene": position, "fix": "صحنه چیزِ قابل‌دیدنی از این خدمات نداشت؛ آدمِ مشغول در همان جا گذاشته شد"})
         if not motion:
-            motion = scene_state.CAMERA_ONLY_MOTION
-        visual = modest_people(visual)
+            motion = "slow push-in, the person keeps moving calmly" if service else scene_state.CAMERA_ONLY_MOTION
+        visual = modest_people(visual, loosen=service or not scene_state.people_fit(product))
 
-        transition = str(scene.get("transition", "CONTINUE")).upper()
+        transition = "NEW_SCENE" if service else str(scene.get("transition", "CONTINUE")).upper()     # هر صحنهٔ خدمات جایی دیگر است
         if transition not in TRANSITIONS:
             transition = "CONTINUE"
         try:
@@ -389,7 +434,7 @@ def validate_video_script(parsed, segment_duration: int, product=None, language:
                 "duration": max(1, min(10, duration)),
                 "visual_prompt": visual,
                 "motion_prompt": motion,
-                "narration": str(scene.get("narration", "") or "").strip(),
+                "narration": _plain_promise(str(scene.get("narration", "") or "").strip(), product),
                 "transition": transition,
                 # Optional and tolerant: a model that answers without it must not
                 # fail the script. The continuity engine fills what is missing
@@ -400,6 +445,7 @@ def validate_video_script(parsed, segment_duration: int, product=None, language:
                 "sound": _clean_sound(scene.get("sound"), duration),
             }
         )
+    parsed["concept"], parsed["cta"] = (_plain_promise(str(parsed.get(k) or ""), product) for k in ("concept", "cta"))
     if language == "fa" and _ascii_share(str(parsed.get("concept") or "")) > 0.6:
         # the owner reads the concept in the panel; the Persian narration already tells the same story
         told = [n["narration"] for n in normalized if n["narration"] and _ascii_share(n["narration"]) < 0.4][:2]

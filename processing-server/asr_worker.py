@@ -127,7 +127,8 @@ def transcribe(args):
     load_s = time.time() - t0
     t1 = time.time()
     segments, info = model.transcribe(args.audio, language=args.language or None, word_timestamps=bool(int(args.word_timestamps)),
-                                      vad_filter=bool(int(args.vad)), beam_size=5, condition_on_previous_text=False)
+                                      vad_filter=bool(int(args.vad)), beam_size=5, condition_on_previous_text=False,
+                                      hotwords=args.hint or None)          # the shop's own names: heard and spelled as they are
     segs, words = [], []
     for s in segments:
         row = {"start": round(s.start, 3), "end": round(s.end, 3), "text": s.text.strip(), "avg_logprob": round(s.avg_logprob, 3)}
@@ -162,6 +163,7 @@ def main(argv=None):
     ap.add_argument("--word-timestamps", default="1")
     ap.add_argument("--vad", default="1")
     ap.add_argument("--device", default="auto")
+    ap.add_argument("--hint", default="", help="names that may be said in the recording (faster-whisper hotwords)")
     args = ap.parse_args(argv)
     if args.check:
         return check()

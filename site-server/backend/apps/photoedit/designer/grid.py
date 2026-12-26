@@ -89,6 +89,7 @@ def slot(name: str, fmt: str, W: int, H: int) -> tuple[float, float, float, floa
         "br": box(0.5, 0.8, 1, 1),
         "full": box(0, 0, 1, 1),
         "low": box(0, 0.65, 1, 0.78),
+        "talk": box(0, 0.48, 1, 0.775),                # تیتر و متنِ دوم درست بالای دکمه، وقتی بالای عکس صورتِ آدم یا خودِ کالاست
         "mr": box(0.62, 0.34, 1, 0.66),
         "ml": box(0, 0.34, 0.38, 0.66),
         "cta": box(0.22, 0.80 if cls != "wide" else 0.76, 0.78, 0.96 if cls != "wide" else 0.96),
@@ -98,11 +99,11 @@ def slot(name: str, fmt: str, W: int, H: int) -> tuple[float, float, float, floa
     return table[name]
 
 
-SLOT_NAMES = ("top", "bottom", "middle", "upper", "lower", "left", "right", "tl", "tr", "bl", "br", "mr", "ml", "low", "full", "cta")
+SLOT_NAMES = ("top", "bottom", "middle", "upper", "lower", "left", "right", "tl", "tr", "bl", "br", "mr", "ml", "low", "talk", "full", "cta")
 #: نامِ فارسیِ جا (برای مرحله‌های خوانا)
 SLOT_FA = {"top": "بالا", "bottom": "پایین", "middle": "وسط", "upper": "نیمهٔ بالا", "lower": "نیمهٔ پایین", "left": "چپ",
            "right": "راست", "tl": "گوشهٔ بالا-چپ", "tr": "گوشهٔ بالا-راست", "bl": "گوشهٔ پایین-چپ", "br": "گوشهٔ پایین-راست",
-           "mr": "وسطِ راست", "ml": "وسطِ چپ", "low": "پایین‌تر از وسط", "full": "کلِ قاب", "cta": "جای دکمه", "free": "گوشهٔ خالیِ کنارِ محصول", "auto": "خودکار (آرام‌ترین جا)"}
+           "mr": "وسطِ راست", "ml": "وسطِ چپ", "low": "پایین‌تر از وسط", "talk": "بالای دکمه", "full": "کلِ قاب", "cta": "جای دکمه", "free": "گوشهٔ خالیِ کنارِ محصول", "auto": "خودکار (آرام‌ترین جا)"}
 
 
 def inside(rect, safe) -> bool:

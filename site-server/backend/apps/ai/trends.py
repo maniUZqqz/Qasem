@@ -21,6 +21,7 @@ because it is the failure mode of every trend-jacking tool.
 from __future__ import annotations
 
 import logging
+import re
 from functools import lru_cache
 
 from django.utils import timezone
@@ -169,6 +170,12 @@ LEXICON = {
         "chatgpt", "openai", "saas", "automation", "dashboard", "startup", "chatbot", "logiciel",
         "plateforme", "yazilim", "uygulama", "yapay zeka", "kunstliche intelligenz",
     ],
+    "کشاورزی و آبیاری": [
+        "کشاورزی", "کشاورز", "آبیاری", "آبپاش", "قطره ای", "مزرعه", "باغداری", "باغدار", "گلخانه", "گندم", "ذرت", "خشکسالی", "بارندگی", "چاه آب",
+        "آب کشاورزی", "کود", "بذر", "آفات", "برداشت محصول",
+        "agriculture", "farm", "farmer", "farmers", "farming", "irrigation", "sprinkler", "drought", "harvest", "crops", "greenhouse",
+        "agriculteur", "agriculteurs", "secheresse", "landwirtschaft", "bauern", "durre", "tarim", "ciftci", "sulama", "kuraklik",
+    ],
     "خانه و دکور": [
         "خانه", "دکور", "مبل", "آشپزخانه", "home", "decor", "furniture", "kitchen", "maison",
         "cuisine", "mobel", "kuche", "mobilya", "ikea",
@@ -194,6 +201,18 @@ GENERIC_WORDS = {
     "تمام", "سریع", "ماده", "دور", "ضربه", "پلی", "دوطرفه", "مساوی", "کامل", "بزرگ", "کوچک", "جدید", "میانی", "انتهایی",
     "male", "female", "quick", "fast", "double", "single", "full",
 }
+
+#: واژهٔ روزمرهٔ انگلیسی که در نامِ کالا هست و در هر تیتری هم هست: «Ball Valve» و «TOP» آبپاشِ اباوان را به مسابقهٔ کریکت («Ball by Ball … top billing»)
+#: وصل کرده بود و کارت می‌گفت «مرتبط با فروشگاهِ شما» (۱۴۰۵/۱۰/۰۵). واژهٔ دسته‌ها (LEXICON) از این صافی نمی‌گذرد.
+COMMON_LATIN = frozenset("""
+top one two three ball line lines mini max maxi pro plus set kit box air sun star smart super power light lite black white red blue green gold silver gray grey
+brown pink orange best big small large medium long short high low style type size color colour gear drive water hot cold ice fire city king queen prince royal
+classic modern premium basic standard special limited edition series class level point part parts piece body head hand foot arm eye face heart life live love
+day night time year week home house work office shop store sale free open close start stop first last next back front side left right center middle inner outer
+end upper lower cap ring lock key pin tab pad cup pot pan bag case cover band belt strap wheel motor engine speed flow jet spray joint elbow tee cross
+people world game play player team club cup win master expert original simple easy hard soft strong flat round square deep wide thin
+""".split())
+_WEB_ADDRESS = re.compile(r"\S+\.(?:com|net|org|info|io|app|shop|ir|de|fr|uk|tr|ae|co)\b\S*", re.IGNORECASE)
 
 
 def _fold(text: str) -> str:
@@ -248,7 +267,7 @@ def store_vocabulary(store, products=None, groups: list[str] | None = None) -> d
         texts += parts
         for part in parts:
             for token in _fold(part).split():
-                if (len(token) > 2 and token not in STOPWORDS and token not in GENERIC_WORDS
+                if (len(token) > 2 and token not in STOPWORDS and token not in GENERIC_WORDS and token not in COMMON_LATIN
                         and not token.isdigit()):
                     words.setdefault(token, product.name)
     folded_texts = " ".join(_fold(t) for t in texts)
@@ -293,7 +312,7 @@ def _matches(text: str, vocabulary: dict) -> dict[str, str]:
     family («ورزشی» is both «ورزش» and «ورزشی»): the exact one is kept.
     """
     index, phrases = _compiled(vocabulary)
-    folded = _fold(text)
+    folded = _fold(_WEB_ADDRESS.sub(" ", text or ""))      # «h-rorevion-pro-app.com» واژهٔ «app» نیست
     tokens = folded.split()
     sequence = [stems(t) for t in tokens]
     found: dict[str, str] = {}

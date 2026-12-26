@@ -164,6 +164,8 @@ const Product: SC = ({ sc }) => {
   const ctx = useCtx();
   const { W, H, u, wide, rtl, pal, style } = ctx;
   const img = useAsset(sc.image);
+  // a photo without background (PNG): its blurred copy would look like a dirty stain on the card, so it gets a small ground shadow instead
+  const cutout = !!img && /^data:image\/png|\.png(\?|$)/i.test(img);
   const feats: string[] = (sc.features || []).map(String).slice(0, 4);
   const imgW = wide ? H * 0.62 : W * (ctx.roomy ? 0.76 : 0.62);
   const media = (
@@ -171,8 +173,8 @@ const Product: SC = ({ sc }) => {
       {/* the whole product stays visible: the photo "contained" over a soft blurred copy of itself (a wide or tall photo was cropped before) */}
       {img ? (
         <div style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden", borderRadius: Math.max(0, (style.shape.radius ?? 0) - 4) * u }}>
-          <Img src={img} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", filter: `blur(${26 * u}px)`, transform: "scale(1.15)", opacity: 0.55 }} />
-          <Img src={img} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain" }} />
+          {cutout ? null : <Img src={img} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", filter: `blur(${26 * u}px)`, transform: "scale(1.15)", opacity: 0.55 }} />}
+          <Img src={img} style={{ position: "absolute", inset: cutout ? `${5 * u}px ${18 * u}px ${26 * u}px` : 0, width: cutout ? `calc(100% - ${36 * u}px)` : "100%", height: cutout ? `calc(100% - ${31 * u}px)` : "100%", objectFit: "contain", filter: cutout ? `drop-shadow(0 ${12 * u}px ${12 * u}px rgba(0,0,0,0.22))` : undefined }} />
         </div>
       ) : <Placeholder label={String(sc.name || "")} w={imgW - 28 * u} h={imgW - 28 * u} round={Math.max(0, (style.shape.radius ?? 0) - 4)} />}
       {sc.badge ? (

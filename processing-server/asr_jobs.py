@@ -4,7 +4,7 @@
 
 asr.transcribe - speech to text with faster-whisper on the GPU (agent 2.11). Python 3.8+ standard library only.
 
-    payload = {"audio": "<input file name>", "language": "fa", "model": "auto", "word_timestamps": true, "vad": true}
+    payload = {"audio": "<input file name>", "language": "fa", "model": "auto", "word_timestamps": true, "vad": true, "hint": "names that may be said"}
     outputs : transcript.json {language, duration, device, text, segments[{start,end,text,avg_logprob,words[]}], words[], ...}
 
 `model`: "auto" (or empty) = the BEST model installed on this node (large-v3-turbo when requirements.d/asr-large.json has put it there, else
@@ -89,7 +89,7 @@ def pick_model(data, wanted):
     return have[0], "model '%s' is not on this node yet; '%s' answered" % (asked, have[0])
 
 
-def worker_command(py, audio, mdir, out, language, words, vad, cpu_model_dir=None):
+def worker_command(py, audio, mdir, out, language, words, vad, cpu_model_dir=None, hint=""):
     """فرمانِ اجرای کارگرِ گفتار به متن را (پایتون، صدا، پوشهٔ مدل، خروجی، زبان…) می‌سازد.
 
     ورودی: py, audio, mdir, out, language, words, vad, cpu_model_dir=None؛ خروجی: cmd.
@@ -98,6 +98,8 @@ def worker_command(py, audio, mdir, out, language, words, vad, cpu_model_dir=Non
     here = os.path.dirname(os.path.abspath(__file__))
     cmd = [py, os.path.join(here, "asr_worker.py"), "--audio", audio, "--model-dir", mdir, "--out", out,
            "--language", language or "", "--word-timestamps", "1" if words else "0", "--vad", "1" if vad else "0"]
+    if hint:
+        cmd += ["--hint", " ".join(str(hint).split())[:400]]      # agent 2.57: names of the shop (payload.hint)
     if cpu_model_dir and cpu_model_dir != mdir:
         cmd += ["--cpu-model-dir", cpu_model_dir]      # the card cannot be used: the small model on the CPU, not the big one (minutes per minute of speech)
     return cmd
@@ -129,7 +131,8 @@ def run(job, agent):
     mdir = model_dir(agent.DATA, name)
     small = model_dir(agent.DATA, "small") if model_ready(agent.DATA, "small") else None
     out = job.out("transcript.json")
-    cmd = worker_command(py, path, mdir, out, worker_language(p.get("language")), p.get("word_timestamps", True), p.get("vad", True), cpu_model_dir=small)
+    cmd = worker_command(py, path, mdir, out, worker_language(p.get("language")), p.get("word_timestamps", True), p.get("vad", True), cpu_model_dir=small,
+                         hint=p.get("hint") or "")
     env = gpu.env_with_cuda_dlls(venv)
     env.setdefault("PYTHONUTF8", "1")
     job.progress(0.1, "faster-whisper: starting")

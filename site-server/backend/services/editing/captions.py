@@ -25,7 +25,7 @@ import os
 import re
 from pathlib import Path
 
-from . import titles
+from . import heard as heard_fix, titles
 from .errors import TimelineError
 
 logger = logging.getLogger(__name__)
@@ -155,30 +155,58 @@ _SENTENCE_END = re.compile(r"[.!?؟…]+[\"'»)\]]*$")
 _SOFT_BREAK = re.compile(r"[,،؛;:]+$")
 
 
+#: واژه‌هایی که به واژهٔ بعدی می‌چسبند: خطِ زیرنویس با این‌ها تمام نمی‌شود («آبپاش، اتصالات و» ⇐ «و» می‌رود سرِ خطِ بعد)
+_JOINERS = frozenset("و یا از به با در برای تا که بر بی هر این آن یک اگر چون".split())
+
+
 def group_words(words: list[dict], *, max_chars: int = 32, max_words: int = 7, max_gap: float = 0.7,
-                max_dur: float = 4.5) -> list[dict]:
-    """Words → screen-sized lines: [{"text","s","e","words"}] (absolute seconds, words keep absolute times)."""
+                max_dur: float = 4.5, fits=None) -> list[dict]:
+    """Words → screen-sized lines: [{"text","s","e","words"}] (absolute seconds, words keep absolute times).
+
+    `fits(text) -> bool`: does this text still fit the caption area of the real frame and font? (`lines_fit`); None = only the counts decide."""
     groups: list[dict] = []
     current: list[dict] = []
 
-    def flush():
-        """گروهِ جاری واژه‌ها را به‌صورتِ یک زیرنویس می‌بندد."""
+    def flush(carry: bool = False):
+        """گروهِ جاری واژه‌ها را به‌صورتِ یک زیرنویس می‌بندد؛ carry = واژهٔ ربطِ آخرِ خط به خطِ بعد برود."""
+        rest = [current.pop()] if carry and len(current) > 2 and current[-1]["w"] in _JOINERS else []
         if current:
             groups.append({"text": " ".join(w["w"] for w in current), "s": current[0]["s"], "e": current[-1]["e"],
                            "words": [dict(w) for w in current]})
             current.clear()
+        current.extend(rest)
 
     for word in words:
         if current:
             joined = len(" ".join(w["w"] for w in current)) + 1 + len(word["w"])
             prev = current[-1]
             if (word["s"] - prev["e"] > max_gap or len(current) >= max_words or joined > max_chars
-                    or word["e"] - current[0]["s"] > max_dur or _SENTENCE_END.search(prev["w"])
+                    or word["e"] - current[0]["s"] > max_dur or (fits and not fits(" ".join([*(w["w"] for w in current), word["w"]])))
+                    or _SENTENCE_END.search(prev["w"])
                     or (len(current) >= 4 and _SOFT_BREAK.search(prev["w"]))):
-                flush()
+                flush(carry=word["s"] - prev["e"] <= max_gap)
         current.append(word)
     flush()
     return groups
+
+
+#: زیرنویس بیشتر از دو خط نمی‌شود؛ سه خطِ درشت هم تصویر را می‌پوشاند هم زیرِ دکمه‌های اینستاگرام می‌رود (ویدیوی چغر، ۱۴۰۵/۱۰/۰۵)
+MAX_LINES = 2
+
+
+def lines_fit(style: dict, width: int, height: int, lines: int = MAX_LINES):
+    """تابعی که می‌گوید یک متن با این سبک، در این قاب، در `lines` خط جا می‌شود یا نه. ورودی: سبک (font، size)، عرض و ارتفاعِ قاب."""
+    look = {**DEFAULT_STYLE, **(style or {})}
+    font, em = titles.FONTS[look["font"]], float(look["size"]) / 100.0 * float(height)
+    wrap = 0.88 * float(width) * 0.97
+    return lambda text: titles.estimate_lines(text, em, wrap, font) <= lines
+
+
+def safe_y(style: dict, bottom: float, lines: int = MAX_LINES, top_limit: float = 0.78) -> float:
+    """مرکزِ عمودیِ زیرنویس، طوری که پایینِ خطِ آخرش هم بالای نوارِ پایینِ شبکه بماند. ورودی: سبک، سهمِ نوارِ پایین از قاب؛ خروجی: ۰ تا ۱."""
+    look = {**DEFAULT_STYLE, **(style or {})}
+    half = float(look["size"]) / 100.0 * titles.FONTS[look["font"]]["line"] * lines / 2
+    return round(max(0.5, min(top_limit, 1 - float(bottom) - half - 0.005)), 3)
 
 
 #: How a caption looks unless the panel's caption style says otherwise.
@@ -202,7 +230,11 @@ def caption_clips(groups: list[dict], *, offset: float = 0.0, style: dict | None
         end = max(end, start + 0.3)
         words = [{"w": w["w"], "s": round(max(0.0, w["s"] - group["s"]), 3), "e": round(max(0.0, w["e"] - group["s"]), 3)}
                  for w in group["words"]]
-        clips.append(titles.clean({**merged, "text": group["text"], "at": round(start, 3), "duration": round(end - start, 3),
+        # نقطه و ویرگولِ آخرِ خط روی تصویر نوشته نمی‌شود
+        text = heard_fix.screen_text(group["text"])
+        if words:
+            words[-1]["w"] = heard_fix.screen_text(words[-1]["w"]) or words[-1]["w"]
+        clips.append(titles.clean({**merged, "text": text, "at": round(start, 3), "duration": round(end - start, 3),
                                    "words": words, "caption": True, "label": group["text"][:20]}, i))
     return clips
 
@@ -307,7 +339,7 @@ def clean_language(value, default: str = "fa") -> str:
     return v if v in LANGUAGES else default
 
 
-def whisper_payload(nodes, language: str = "fa") -> dict:
+def whisper_payload(nodes, language: str = "fa", store=None) -> dict:
     """The `asr.transcribe` payload.  `model: "auto"` = the BEST Whisper model installed on the node (large-v3-turbo once requirements.d/asr-large.json
     has put it there - far better Persian than `small` for the word-boundary cuts and the subtitles); sent only when EVERY node that may take the job
     advertises `caps.asr_models` (agent 2.19+), because an older agent knows only "small" and would refuse "auto"."""
@@ -325,6 +357,13 @@ def whisper_payload(nodes, language: str = "fa") -> dict:
             detects = False
         lang = "" if detects else "fa"             # "" = detect (faster-whisper language=None); an older agent keeps Persian
     payload["language"] = lang
+    try:                                            # agent 2.57+: the shop's own names help the model hear them («چغر», not «چقره»)
+        if lang == "fa" and store is not None and nodes and all((getattr(n, "capabilities", None) or {}).get("asr_hint") for n in nodes):
+            names = heard_fix.hint(store)
+            if names:
+                payload["hint"] = names
+    except Exception:  # noqa: BLE001 - a hint is a help, never a condition
+        pass
     return payload
 
 
@@ -358,7 +397,7 @@ def transcribe_wav(wav, *, store=None, on_tick=None, timeout_s: int = 900, langu
 
     if nodes or whisper:
         # the Whisper job first (when the card has it), the PersianAiKit's recogniser as the second chance
-        attempts = ([(WHISPER_KIND, whisper_payload(whisper, language))] if whisper else []) + ([("voice.asr", {"audio": "audio.wav"})] if nodes and language == "fa" else [])
+        attempts = ([(WHISPER_KIND, whisper_payload(whisper, language, store))] if whisper else []) + ([("voice.asr", {"audio": "audio.wav"})] if nodes and language == "fa" else [])
         last: Exception | None = None
         for kind, payload in attempts:
             try:

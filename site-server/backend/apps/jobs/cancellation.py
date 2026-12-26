@@ -102,6 +102,23 @@ def _release_gpu() -> None:
         logger.info("GPU release after cancel did not complete: %s", exc)
 
 
+def _drop_compute(job: Job, reason: str) -> int:
+    """کارهایی را که همین Job به سرورِ پردازش سپرده از صف بیرون می‌آورد (یا به گرهٔ مشغول می‌گوید رها کند). ورودی: Job، علت؛ خروجی: تعداد.
+
+    چرا: لغو فقط صفحهٔ کاربر را آرام می‌کرد؛ تکهٔ ویدیو در صف می‌ماند و کارت گرافیک نیم ساعت برای کارِ لغوشده کار می‌کرد (کارِ ۲۶۸، ۱۴۰۵/۱۰/۰۵).
+    کاری که درخواستِ دیگری هم منتظرش است (dedupe) دست نمی‌خورد."""
+    from apps.compute import services as compute
+    from apps.compute.models import ComputeJob
+
+    dropped = 0
+    for row in ComputeJob.objects.filter(job_ref=job.pk):
+        if row.final or ComputeJob.objects.filter(dedupe_of=row).exclude(job_ref=job.pk).filter(finished_at__isnull=True).exists():
+            continue
+        compute.cancel(row, reason)
+        dropped += 1
+    return dropped
+
+
 def cancel(job: Job, *, actor=None, reason: str = "توسط کاربر لغو شد.") -> dict:
     """Stop the job and undo what can be undone.
 
@@ -145,6 +162,10 @@ def cancel(job: Job, *, actor=None, reason: str = "توسط کاربر لغو ش
         park.drop_placeholder(job)
     except Exception as exc:  # noqa: BLE001 - the queue sweep removes it later anyway
         logger.info("park placeholder of job %s not dropped: %s", job.pk, exc)
+    try:
+        _drop_compute(job, reason)
+    except Exception as exc:  # noqa: BLE001 - لغو باید همیشه تمام شود، حتی اگر صفِ پردازش جواب ندهد
+        logger.warning("compute jobs of job %s not dropped: %s", job.pk, exc)
 
     logger.info(
         "job %s cancelled: %s credits back, %s partial files removed",

@@ -88,6 +88,15 @@ def describe_track(ref: str, title: str = "", text: str = "", *, bpm: float | No
     return {"ref": ref, "title": title, "text": text, "bpm": bpm, "energy": energy, "duration": float(duration or 0.0), "moods": moods, "license": license}
 
 
+#: امتیازی که از آن بالاتر آهنگ واقعاً به ویدیو می‌خورد (حال‌وهوا، ضرب، انرژی و طول با هم)
+GOOD_FIT = 0.8
+
+
+def felt_bpm(bpm: float, lo: float, hi: float) -> int:
+    """ضربی که شنیده می‌شود: ۱۶۲ برای هدفِ ۶۰ تا ۹۵ همان ۸۱ است (سنجش گاهی دو برابر می‌شمارد). ورودی: ضرب، بازهٔ هدف؛ خروجی: عدد."""
+    return round(next((bpm * f for f in (1.0, 0.5, 2.0) if lo <= bpm * f <= hi), bpm))
+
+
 def _band_fit(bpm: float | None, lo: float, hi: float) -> float:
     """1 inside the band, falling to 0 at ±40 % outside it; half-time / double-time of an in-band tempo counts as 0.7 (a 70 bpm track
     felt in 140)."""
@@ -117,7 +126,7 @@ def score(track: dict, target: dict, *, need_seconds: float = 0.0) -> tuple[floa
         s_mood = 0.35                                   # unlabelled: neither for nor against
     s_bpm = _band_fit(track.get("bpm"), *target["bpm"])
     if track.get("bpm") and s_bpm >= 0.7:
-        why.append(f"ضرب‌آهنگ {round(track['bpm'])}")
+        why.append(f"ضرب‌آهنگ {felt_bpm(track['bpm'], *target['bpm'])}")
     en = track.get("energy")
     s_en = 0.5 if en is None else max(0.0, 1.0 - abs(en - target["energy"]) / 0.6)
     if en is not None and s_en >= 0.7:

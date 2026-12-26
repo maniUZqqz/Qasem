@@ -242,6 +242,11 @@ export default function ImageStudioPanel({ product, brief = "" }: { product: Pro
                     ⚠️ متن فارسی روی این تصویر نوشته نشد ({img.metadata.text_overlay_error})
                   </p>
                 )}
+                {(img.metadata?.cover_check?.left?.length ?? 0) > 0 && (
+                  <p className="text-xs leading-5 text-amber-600">
+                    ⚠️ پیش از انتشار پوششِ آدمِ تصویر را ببینید: {img.metadata!.cover_check!.left.join("، ")}
+                  </p>
+                )}
                 <p className="text-xs text-slate-400">
                   {new Date(img.created_at).toLocaleString("fa-IR")}
                 </p>

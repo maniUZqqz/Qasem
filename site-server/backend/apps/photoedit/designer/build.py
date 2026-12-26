@@ -272,7 +272,7 @@ def hug_bands(c: Ctx) -> None:
         on = [t for t in texts if grid.overlap_area(t, r) > 0.3 * grid.area(t)]
         if not on:
             continue
-        px, py = 0.045, 0.026 * c.W / c.H
+        px, py = 0.045, 0.034 * c.W / c.H
         r = [max(0.0, min(r[0], min(t[0] for t in on) - px)), max(0.0, min(t[1] for t in on) - py),
              min(1.0, max(r[2], max(t[2] for t in on) + px)), min(1.0, max(t[3] for t in on) + py)]
         m["rect"] = r
@@ -482,13 +482,18 @@ def _logo_box(c: Ctx, size: float, where: str) -> tuple[float, float, float, flo
     return x, y, x + size, y + h
 
 
+def _logo_w(c: Ctx, size: float) -> float:
+    """پهنای لوگو (کسری از بوم). لوگوی مربع در قابِ افقی از ۱۷٪ ارتفاع بلندتر نمی‌شود: لوگوی چغر در بنرِ افقی یک‌چهارمِ ارتفاع بود و روی سرِ مربی می‌افتاد."""
+    return min(size, 0.17 * c.H * c.logo_aspect / c.W) if c.W > c.H * 1.2 and c.logo_aspect else size
+
+
 def _keep_logo_room(c: Ctx) -> None:
     """فروشگاه در «سبکِ برند» گوشهٔ بالا را برای لوگو خواسته ⇒ جایش نگه داشته می‌شود تا تیتر رویش نیفتد.
     لوگوی بلند (بیش از ۱۲٪ِ بوم) جا نگه نمی‌دارد: تیتر را تا وسطِ کالا پایین می‌برد؛ آن لوگو به گوشهٔ خالیِ همان سمت می‌رود."""
     st, lg = toolspec.find(c.plan, "logo"), (c.kit or {}).get("logo") or {}
     if not (st and st["on"] and c.logo_aspect and lg.get("position") in ("tl", "tr", "top_center")):
         return
-    r = _logo_box(c, lg.get("size") or st["params"]["size"], lg["position"])
+    r = _logo_box(c, _logo_w(c, lg.get("size") or st["params"]["size"]), lg["position"])
     if r[3] - r[1] <= 0.12:
         c.logo_room = r
 
@@ -773,7 +778,7 @@ def h_logo(c: Ctx, st: dict) -> None:
     p = st["params"]
     W, H = c.W, c.H
     lgk = (c.kit or {}).get("logo") or {}
-    w = lgk.get("size") or p["size"]
+    w = _logo_w(c, lgk.get("size") or p["size"])
     h_px = w * W / c.logo_aspect
     pos = lgk.get("position") or p["position"]
 
@@ -950,6 +955,21 @@ def base_state(plan: dict) -> dict:
     return s
 
 
+def shifted_view(cf: dict, size: tuple[int, int], shift: float) -> list | None:
+    """جای عکسِ «جا داده» در قاب، وقتی باید از وسط کنار برود (چپِ بنرِ افقی، پایین‌ترِ استوری). ⇒ [zoom, cx, cy] برای `crop_format.view` یا None.
+
+    ورودی: پارامترهای crop_format، اندازهٔ عکس، جابه‌جایی از ۵۰- تا ۵۰ درصدِ جای خالی."""
+    from .. import ops
+
+    if cf.get("fit") != "contain" or not shift:
+        return None
+    (tw, th, _label), (w, h) = ops.crop_format_target(cf), size
+    k = min(tw / w, th / h) * (1 - 2 * float(cf.get("padding") or 0) / 100)
+    fw, fh, part = w * k, h * k, shift / 50
+    dx, dy = (tw - fw) / 2 * part, (th - fh) / 2 * part
+    return [1.0, round(0.5 - (dx / fw if tw - fw > th - fh else 0), 5), round(0.5 - (dy / fh if tw - fw <= th - fh else 0), 5)]
+
+
 def build(asset: PhotoAsset, plan: dict, *, user=None, tag: str = "", src: Image.Image | None = None, kit: dict | None = None) -> dict:
     """برنامهٔ وارسی‌شده ⇒ {state, canvas, report, notes, needs, analysis, palette, meta, frame}.
 
@@ -960,6 +980,11 @@ def build(asset: PhotoAsset, plan: dict, *, user=None, tag: str = "", src: Image
     cf = state["tools"].get("crop_format")
     if cf and not has_cutout and render.is_transparent(src or render.source_image(asset)):      # عکسِ شفاف بی صحنه: کامل و روی سفید، نه زمینهٔ شطرنجی
         cf.update(fit="contain", fill="white", padding=max(6, cf.get("padding") or 0))
+    fr = toolspec.find(plan, "frame")
+    if cf and fr and not any(s["on"] and s["tool"] == "crop" for s in plan["steps"]):
+        view = shifted_view(cf, (src or render.source_image(asset)).size, fr["params"].get("shift") or 0)
+        if view:
+            cf.update(subject="auto", view=view)
     # رنگِ ظهور: روی عکسِ پایه (مگر scope=all یا محصولِ جداشده در کار باشد)
     g = toolspec.find(plan, "grade")
     grade_on_photo = False

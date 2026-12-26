@@ -1,4 +1,5 @@
 """آزمونِ «خودِ محصول در صحنهٔ تازه»: شکلِ محصول عوض نشود، زمینه سیاه نشود، سایه زیرِ پایهٔ محصول باشد."""
+import json
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -259,3 +260,68 @@ class StudioTests(SimpleTestCase):
         p = Path(tempfile.mkdtemp()) / "x.png"
         p.write_bytes(b"no")
         self.assertEqual(PS.studio_source(p), p)
+
+
+class SurfaceTests(SimpleTestCase):
+    """سطحِ زیرِ محصول."""
+
+    def test_the_front_edge_of_the_table_is_never_in_the_picture(self):
+        """لولهٔ اباوان جلوتر از لبهٔ پیشخوان معلق بود (عکسِ ۴۸)."""
+        from apps.content import product_scene
+
+        for kind in ("POSTER", "PRODUCT_SHOT", "ENHANCED"):
+            self.assertIn("its front edge is outside the frame", product_scene.stage_prompt("Concrete counter in a workshop", kind))
+
+
+class ServicePictureTests(SimpleTestCase):
+    """خدمات عکسِ کالا ندارد: طرحِ گرافیکیِ ثبت‌شده زمینهٔ تصویر نمی‌شود (تصویرِ ۴۵ چغر)."""
+
+    def test_only_enhancing_uses_the_cover_of_a_service(self):
+        from unittest import mock
+
+        from apps.content.tasks import edits_photo
+
+        with mock.patch("apps.shoot.plan.is_service", return_value=True):
+            self.assertEqual([edits_photo(None, k) for k in ("ENHANCED", "PRODUCT_SHOT", "POSTER", "LIFESTYLE")], [True, False, False, False])
+        with mock.patch("apps.shoot.plan.is_service", return_value=False):
+            self.assertEqual([edits_photo(None, k) for k in ("ENHANCED", "PRODUCT_SHOT", "POSTER", "LIFESTYLE")], [True, True, True, False])
+
+
+class ContrastTests(SimpleTestCase):
+    """کالا در زمینه گم نمی‌شود (آبپاشِ سیاه روی بتنِ تیره، عکسِ ۵۵ اباوان)."""
+
+    def cut(self, colour):
+        """کالای یک‌رنگِ بریده. ورودی: رنگ؛ خروجی: RGBA."""
+        im = Image.new("RGBA", (400, 500), (0, 0, 0, 0))
+        im.paste(Image.new("RGBA", (300, 400), (*colour, 255)), (50, 50))
+        return im
+
+    def test_a_dark_product_asks_for_a_light_scene_and_the_other_way(self):
+        """آزمون: واژه‌های تیره برای کالای تیره روشن می‌شوند؛ کالای سفید زمینهٔ سایه‌دار می‌گیرد؛ کالای میانه همان صحنه را."""
+        self.assertEqual(PS.contrasting("Dark grey concrete surface", 40), "light grey concrete surface, bright airy light-toned backdrop")
+        self.assertIn("mid-grey marble", PS.contrasting("white marble table", 240))
+        self.assertEqual(PS.contrasting("Dark walnut table", 140), "Dark walnut table")
+        self.assertEqual(PS.contrasting("", 40), "")
+
+    def test_a_product_lost_in_its_background_is_seen(self):
+        """آزمون: سیاه روی سیاه گم است؛ سیاه روی خاکستریِ روشن و آبی روی خاکستریِ هم‌روشنایی نه."""
+        prep = PS.prepare(self.cut((35, 35, 38)), (512, 512), "ENHANCED")
+        self.assertFalse(PS.stands_out(Image.new("RGB", (512, 512), (28, 30, 32)), prep))
+        self.assertTrue(PS.stands_out(Image.new("RGB", (512, 512), (190, 190, 190)), prep))
+        blue = PS.prepare(self.cut((30, 90, 200)), (512, 512), "ENHANCED")
+        self.assertTrue(PS.stands_out(Image.new("RGB", (512, 512), (95, 95, 95)), blue))
+
+    def test_the_scene_is_made_once_more_when_the_product_is_lost(self):
+        """آزمون: بارِ اول گم بود ⇒ یک بار دیگر با زمینهٔ روشن؛ بارِ دوم هر چه بود می‌ماند."""
+        asked = []
+
+        def generate(graph, out_dir, filename):
+            asked.append(json.dumps(graph))
+            path = Path(out_dir) / filename
+            Image.new("RGB", (512, 512), (30, 30, 30) if len(asked) == 1 else (200, 200, 200)).save(path)
+            return path
+
+        with tempfile.TemporaryDirectory() as d:
+            PS.render(SimpleNamespace(generate=generate), PS.tidy(self.cut((35, 35, 38))), "Concrete surface", "ENHANCED", (512, 512), d, 7, "t")
+        self.assertEqual(len(asked), 2)
+        self.assertIn("light grey studio backdrop", asked[1])

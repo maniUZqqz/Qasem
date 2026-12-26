@@ -143,9 +143,12 @@ class SlotTests(TestCase):
 
     def test_how_and_faq_drafts_have_no_open_slot_and_faq_rotates(self):
         """«چطور کار می‌کند» قدم‌های واقعی را می‌نویسد؛ «پرسش‌ها» از پرسش‌وپاسخ؛ دو کارِ هم‌زاویه همان پرسش‌ها را تکرار نمی‌کنند."""
-        how = drafts.content_draft("post", "how", self.f)
-        self.assertEqual(slots.open_slots(how), [])
-        self.assertIn("ورود با موبایل", how)
+        # قدم‌های ثبت‌شدهٔ این فروشگاه مالِ همکار است: کارِ اول مسیرِ خریدِ مشتری، کارِ بعد همان قدم‌ها برای همکار (4.54)
+        buyer, partner = (drafts.content_draft("post", "how", self.f, variant=v) for v in (0, 1))
+        self.assertEqual((slots.open_slots(buyer), slots.open_slots(partner)), ([], []))
+        self.assertIn("استعلامِ قیمت", buyer)
+        self.assertNotIn("فرمِ همکاری", buyer)
+        self.assertIn("ورود با موبایل", partner)
         q0, q1 = drafts.content_draft("post", "faq", self.f, variant=0), drafts.content_draft("story", "faq", self.f, variant=1)
         self.assertEqual((slots.open_slots(q0), slots.open_slots(q1)), ([], []))
         self.assertNotEqual(q0, q1)

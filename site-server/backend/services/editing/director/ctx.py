@@ -47,11 +47,12 @@ def store_ctx(store, *, user=None, asr: bool = True, tts_wait: float = 150.0, la
     (ثانیه) می‌گذارد.
     """
     from apps.content import editor_project
-    from services.editing import captions, media_cache
+    from services.editing import captions, heard as heard_fix, media_cache
     from services.editing import timeline as tl
 
     language = captions.clean_language(language)
     cache: dict[str, dict | None] = {}
+    spelled: dict[str, list] = {}               # تصحیحِ املا در هر اجرا فقط یک بار برای هر فایل پرسیده می‌شود
 
     def describe(ref: str):
         """اطلاعاتِ یک رسانه (مسیر، نوع، مدت، …) با مرجع؛ کش‌شده."""
@@ -94,7 +95,10 @@ def store_ctx(store, *, user=None, asr: bool = True, tts_wait: float = 150.0, la
         whole = min(float(item.get("duration") or 0) or captions.MAX_SECONDS, float(captions.MAX_SECONDS))
         # Persian keeps the old key (the cache of every earlier run stays valid); another language has its own transcript
         cache_file = media_cache.cache_dir() / f"asr-{media_cache._key(Path(item['path']), 'asr-whole' if language == 'fa' else 'asr-whole-' + language)}.json"
-        words_all = media_cache._read_json(cache_file)
+        # املای تصحیح‌شده فایلِ خودش را دارد؛ رونوشتِ خام می‌ماند تا اگر مدلِ متن خاموش بود بارِ بعد فقط همان مرحله تکرار شود
+        fixed_file = cache_file.with_name(cache_file.stem + "-spelled.json")
+        fixed = spelled.get(str(fixed_file)) or media_cache._read_json(fixed_file)
+        words_all = fixed if isinstance(fixed, list) and fixed else media_cache._read_json(cache_file)
         if not (isinstance(words_all, list) and words_all):
             state = captions.status()
             if asr and state.get("waiting"):
@@ -110,6 +114,11 @@ def store_ctx(store, *, user=None, asr: bool = True, tts_wait: float = 150.0, la
                     media_cache._write_atomic(cache_file, json.dumps(words_all, ensure_ascii=False).encode("utf-8"))
             finally:
                 wav.unlink(missing_ok=True)
+        if words_all and not fixed:
+            words_all, checked = heard_fix.repair(words_all, store=store)
+            spelled[str(fixed_file)] = words_all
+            if checked:
+                media_cache._write_atomic(fixed_file, json.dumps(words_all, ensure_ascii=False).encode("utf-8"))
         lo, hi = float(a), float(b)
         return [{"w": w["w"], "s": round(max(0.0, w["s"] - lo), 3), "e": round(min(hi - lo, w["e"] - lo), 3)}
                 for w in words_all if w["e"] > lo and w["s"] < hi]
@@ -197,7 +206,21 @@ def store_ctx(store, *, user=None, asr: bool = True, tts_wait: float = 150.0, la
         return stats
 
     def rank_music(target: dict, seconds: float):
-        """موسیقی‌های فروشگاه را بر اساسِ هدف (حال‌وهوا/تمپو) و مدتِ لازم رتبه می‌دهد."""
+        """موسیقی‌های فروشگاه را بر اساسِ هدف (حال‌وهوا/تمپو) و مدتِ لازم رتبه می‌دهد؛ اگر آهنگِ خودِ فروشگاه خوب نمی‌خورد، قطعه‌های آمادهٔ سایت هم
+        کنارش می‌آید (فروشگاهی که فقط یک آهنگ داشت همان را زیرِ همهٔ ویدیوها می‌گرفت)."""
+        from services.editing import music_match
+
+        ranked = _rank_library(target, seconds)
+        if (not ranked or ranked[0]["score"] < music_match.GOOD_FIT) and len(music_seeded) < 2:
+            from services.audio import starter_music
+
+            music_seeded.append(2)
+            if starter_music.ensure_for_store(store, upgrade_on_node=False, beside_own=True)["created"]:
+                ranked = _rank_library(target, seconds)
+        return ranked
+
+    def _rank_library(target: dict, seconds: float):
+        """رتبهٔ آهنگ‌هایی که همین حالا در کتابخانهٔ فروشگاه‌اند."""
         from services.editing import music_match
 
         cands = []

@@ -57,6 +57,18 @@ class CancellationTests(TestCase):
         row.refresh_from_db()
         self.assertEqual(row.state, Usage.State.REFUNDED)
 
+    def test_the_graphics_card_is_not_kept_for_a_cancelled_job(self):
+        """آزمون: تکهٔ در صفِ همان کار هم لغو می‌شود؛ کارِ دیگری که همان کارت را می‌خواهد دست نمی‌خورد."""
+        from apps.compute.models import ComputeJob
+
+        mine = ComputeJob.objects.create(kind="comfy.graph", job_ref=self.job.pk, state=ComputeJob.State.QUEUED)
+        done = ComputeJob.objects.create(kind="comfy.graph", job_ref=self.job.pk, state=ComputeJob.State.COMPLETED)
+        other = ComputeJob.objects.create(kind="comfy.graph", job_ref=self.job.pk + 999, state=ComputeJob.State.QUEUED)
+        cancellation.cancel(self.job)
+        for row, state in ((mine, "CANCELLED"), (done, "COMPLETED"), (other, "QUEUED")):
+            row.refresh_from_db()
+            self.assertEqual(row.state, state)
+
     def test_a_reservation_that_was_never_charged_is_released_not_refunded(self):
         """Refunding it would claim we gave back something we never took."""
         row = billing.reserve(self.store, Usage.Metric.VIDEO_SECONDS, 5, job=self.job)

@@ -155,8 +155,18 @@ def plain_objects(prompt: str) -> str:
     return text if not text or "unbranded" in text.lower() else f"{text.rstrip('.')}, {PLAIN}"
 
 
-def validate_image(parsed):
-    """خروجیِ مدل را اعتبارسنجی می‌کند: `(معتبر؟, فهرستِ ایرادها)`."""
+def loosens(product) -> bool:
+    """آیا لباسِ آدمِ تصویر را می‌شود عوض کرد؟ بله، مگر خودِ لباس کالای فروشگاه باشد. ورودی: محصول یا None؛ خروجی: bool."""
+    from services.video import scene_state
+
+    return product is not None and (scene_state.is_service(product) or not scene_state.people_fit(product))
+
+
+def validate_image(parsed, product=None):
+    """خروجیِ مدل را اعتبارسنجی می‌کند: `(معتبر؟, فهرستِ ایرادها)`.
+
+    product: لباسِ تنگِ آدمِ تصویر فقط وقتی گشاد می‌شود که خودِ لباس کالای فروشگاه نباشد (عکسِ ۵۰ چغر: خدمات است و باز با لگ درآمد)."""
+    loosen = loosens(product)
     if not isinstance(parsed, dict):
         return False, ["output is not a JSON object"]
     problems = [key for key in REQUIRED_KEYS if key not in parsed]
@@ -164,7 +174,7 @@ def validate_image(parsed):
         problems.append("prompt_en")
     if not problems:
         parsed["concept_fa"] = str(parsed["concept_fa"]).strip()
-        parsed["prompt_en"] = modest_people(str(parsed["prompt_en"]).strip())
+        parsed["prompt_en"] = modest_people(str(parsed["prompt_en"]).strip(), loosen=loosen)
         parsed["scene_en"] = str(parsed.get("scene_en", "") or "").strip()[:400]
         parsed["negative_en"] = modest_negative(str(parsed.get("negative_en", "") or "").strip())
         parsed["headline_fa"] = str(parsed.get("headline_fa", "") or "").strip()

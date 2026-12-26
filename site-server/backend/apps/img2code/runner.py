@@ -201,9 +201,14 @@ def cmd_shot(args) -> None:
             page = ctx.new_page()
             page.set_default_timeout(25000)
             try:
-                page.goto(url, wait_until="load", timeout=40000)
+                # «load» منتظرِ آخرین فایلِ بیرونی هم می‌ماند؛ یک نشانِ کند (اینماد، آمارگیر) کلِ کار را «صفحه باز نشد» می‌کرد (abaone.net، ۱۰/۰۵)
+                page.goto(url, wait_until="domcontentloaded", timeout=40000)
             except Exception as exc:  # noqa: BLE001
                 return fail("load_failed", "صفحه باز نشد یا بیش از اندازه کند بود.", detail=str(exc)[:200])
+            try:
+                page.wait_for_load_state("load", timeout=15000)
+            except Exception:  # noqa: BLE001 — با همان چیزی که تا اینجا رسیده عکس می‌گیریم
+                pass
             try:
                 page.wait_for_load_state("networkidle", timeout=6000)
             except Exception:  # noqa: BLE001 — سایت‌های همیشه‌پرسه‌زن

@@ -13,6 +13,7 @@ queue with concurrency 1 (see settings.CELERY_TASK_ROUTES).
 import contextlib
 import logging
 import random
+from functools import partial
 from pathlib import Path
 
 from celery import shared_task
@@ -28,7 +29,7 @@ from apps.billing import credits
 from apps.billing import services as billing
 from apps.billing.models import Usage
 from services.research import news as real_news
-from services.ai import providers
+from services.ai import modest_check, providers
 from services.ai.gateway import text_provider
 from services.ai.prompts import captions as caption_prompts
 from services.ai.prompts import image_studio as image_prompts
@@ -386,6 +387,18 @@ def _poster_lines(job, product, parsed, provider, models, instructions: str) -> 
     return poster_copy.lines(product, ask, idea=instructions or parsed["concept_fa"], headline=parsed.get("headline_fa", ""), subline=parsed.get("subline_fa", ""))
 
 
+def edits_photo(product, kind: str) -> bool:
+    """آیا این نوعِ تصویر از روی عکسِ خودِ محصول ساخته می‌شود؟ ورودی: محصول، نوعِ تصویر؛ خروجی: bool.
+
+    خدمات عکسِ «کالا» ندارد و تصویرِ ثبت‌شده‌اش معمولاً یک طرحِ گرافیکی است؛ تصویرِ ۴۵ چغر همان نوارهای صورتیِ طرح را روی مربی کشید (۱۴۰۵/۱۰/۰۵).
+    پس برای خدمات صحنه از نو ساخته می‌شود و فقط «بهتر کردنِ عکس» با عکسِ خودش کار می‌کند."""
+    if kind not in EDIT_DENOISE:
+        return False
+    from apps.shoot.plan import is_service
+
+    return kind == GeneratedImage.Kind.ENHANCED or not is_service(product)
+
+
 @shared_task(bind=True)
 def generate_image_task(self, job_id, product_id, kind, style="", instructions="", source_image_id=None, look="", look_theme=""):
     """تسکِ Celery ِ «استودیوی تصویر»: کارگردانیِ خلاقانه با مدلِ متنی و ساختِ تصویر با FLUX از راهِ ComfyUI؛ نتیجه در ردیفِ Job و تصویرهای محصول ذخیره می‌شود.
@@ -425,9 +438,9 @@ def generate_image_task(self, job_id, product_id, kind, style="", instructions="
             provider=provider,
             models=reasoning_models,
             prompt=image_prompts.build_image_prompt(product, intelligence, kind, style, instructions, look=look_ctx,
-                                                     has_photo=kind in EDIT_DENOISE and product.images.exists()),
+                                                     has_photo=(bool(source_image_id) or edits_photo(product, kind)) and kind in EDIT_DENOISE and product.images.exists()),
             system=image_prompts.IMAGE_SYSTEM,
-            validate=image_prompts.validate_image,
+            validate=partial(image_prompts.validate_image, product=product),
             validation_message="طراحی کانسپت تصویر ناقص بود",
         )
         look_kw = {}
@@ -441,9 +454,9 @@ def generate_image_task(self, job_id, product_id, kind, style="", instructions="
         source_image = None
         if source_image_id:
             source_image = product.images.filter(id=source_image_id).first()
-        if source_image is None and kind in EDIT_DENOISE:
+        if source_image is None and edits_photo(product, kind):
             source_image = product.images.first()
-        use_edit = kind in EDIT_DENOISE and source_image is not None
+        use_edit = kind in EDIT_DENOISE and source_image is not None            # عکسی که خودِ کاربر برگزیده همیشه به کار می‌رود
         if not use_edit:
             parsed["prompt_en"] = image_prompts.plain_objects(parsed["prompt_en"])   # عکسِ واقعی نداریم: وسایلِ بی‌نام و بی‌نوشته
             if kind == GeneratedImage.Kind.POSTER:
@@ -499,13 +512,12 @@ def generate_image_task(self, job_id, product_id, kind, style="", instructions="
                     height,
                 )
             uploaded = client.upload_image(prepared)
-            patched = patch_workflow(
+            patched = partial(
+                patch_workflow,
                 graph,
                 manifest,
                 image=uploaded,
-                positive=parsed["prompt_en"],
                 negative=negative,
-                seed=seed,
                 denoise=EDIT_DENOISE[kind],
                 width=width,
                 height=height,
@@ -515,12 +527,11 @@ def generate_image_task(self, job_id, product_id, kind, style="", instructions="
             workflow_version = "flux_img_edit@v1"
         else:
             graph, manifest = load_workflow("flux_txt2img", "v1")
-            patched = patch_workflow(
+            patched = partial(
+                patch_workflow,
                 graph,
                 manifest,
-                positive=parsed["prompt_en"],
                 negative=negative,
-                seed=seed,
                 width=width,
                 height=height,
                 filename_prefix=prefix,
@@ -528,8 +539,20 @@ def generate_image_task(self, job_id, product_id, kind, style="", instructions="
             )
             workflow_version = "flux_txt2img@v1"
 
+        cover_meta = {}
         if patched is not None:
-            image_path = client.generate(patched, out_dir)
+            def shoot(prompt, n):
+                """یک بار ساختِ عکس با همین گراف. ورودی: پرامپت، شمارهٔ بار (دانهٔ تازه)؛ خروجی: مسیرِ فایل."""
+                if n:
+                    job.mark_progress(1, "پوششِ آدمِ تصویر مناسبِ انتشار نبود؛ یک بار دیگر ساخته می‌شود")
+                    gpu.before_comfyui_work()
+                return client.generate(patched(positive=prompt, seed=seed + n), out_dir)
+
+            # مدلِ تصویر همیشه به پرامپت گوش نمی‌دهد (شکمِ برهنه در پوسترِ ۵۲ چغر): خودِ عکس هم دیده و در صورتِ نیاز یک بار دیگر ساخته می‌شود
+            image_path, left, shots = modest_check.covered_image(
+                shoot, product.store, parsed["prompt_en"], loosen=image_prompts.loosens(product), job=job)
+            if shots > 1 or left:
+                cover_meta = {"cover_check": {"shots": shots, "left": left}}
 
         # beter.md #4b: Persian text is NEVER left to the diffusion model —
         # for posters the real headline/price is drawn by code (Pillow + RTL).
@@ -563,7 +586,7 @@ def generate_image_task(self, job_id, product_id, kind, style="", instructions="
             source_image=source_image if use_edit else None,
             workflow_version=workflow_version,
             source_request=request_row,
-            metadata={"seed": seed, "width": width, "height": height, **overlay_meta,
+            metadata={"seed": seed, "width": width, "height": height, **overlay_meta, **cover_meta,
                       **({"look": {"key": look_ctx["look"], "name_fa": look_ctx["name_fa"], "theme": look_ctx["theme"],
                                    "scene_only": look_ctx["scene_only"]}} if look_ctx else {})},
         )
@@ -572,7 +595,8 @@ def generate_image_task(self, job_id, product_id, kind, style="", instructions="
 
         billing.commit(quota)  # a real file exists — now it counts
         job.mark_progress(2, "")
-        job.mark_completed({"image_id": generated.id, "image_url": generated.image.url})
+        warning = {"warning": f"پیش از انتشار نگاهش کنید: {'، '.join(cover_meta['cover_check']['left'])}"} if (cover_meta.get("cover_check") or {}).get("left") else {}
+        job.mark_completed({"image_id": generated.id, "image_url": generated.image.url, **warning})
         return {"image_id": generated.id}
     except Exception as exc:  # noqa: BLE001
         logger.exception("Image generation job %s failed", job_id)
@@ -869,13 +893,12 @@ def _flux_anchor(client, scene, out_dir, *, product_image_path=None, state=None,
             product_image_path, Path(out_dir) / f"anchor_{scene.index}_src.png", wide, tall,
         )
         uploaded = client.upload_image(prepared)
-        patched = patch_workflow(
+        patched = partial(
+            patch_workflow,
             graph,
             manifest,
             image=uploaded,
-            positive=positive,
             negative=negative,
-            seed=seed,
             denoise=ANCHOR_DENOISE,
             width=wide,
             height=tall,
@@ -883,17 +906,24 @@ def _flux_anchor(client, scene, out_dir, *, product_image_path=None, state=None,
         )
     else:
         graph, manifest = load_workflow("flux_txt2img", "v1")
-        patched = patch_workflow(
+        patched = partial(
+            patch_workflow,
             graph,
             manifest,
-            positive=positive,
             negative=negative,
-            seed=seed,
             width=wide,
             height=tall,
             filename_prefix=f"upmarket/anchors/scene_{scene.index}",
         )
-    return client.generate(patched, out_dir, filename=f"anchor_{scene.index}.png")
+
+    def shoot(prompt, n):
+        """یک بار ساختِ فریمِ آغاز. ورودی: پرامپت، شمارهٔ بار (دانهٔ تازه)؛ خروجی: مسیرِ فایل."""
+        if n:
+            gpu.before_comfyui_work()
+        return client.generate(patched(positive=prompt, seed=seed + n), out_dir, filename=f"anchor_{scene.index}{f'_{n + 1}' if n else ''}.png")
+
+    # همهٔ این کلیپ از روی همین فریم ساخته می‌شود: پوششِ آدمش پیش از ده دقیقه کارِ Wan وارسی می‌شود
+    return modest_check.covered_image(shoot, scene.script.store, positive, loosen=image_prompts.loosens(product))[0]
 
 
 def _should_pause(job, segment) -> bool:

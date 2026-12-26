@@ -18,6 +18,8 @@ from typing import NamedTuple
 
 from apps.ideabank import ai as idea_ai
 
+from apps.common import fa_register
+
 from . import drafts, slots as slots_mod
 
 logger = logging.getLogger(__name__)
@@ -32,6 +34,7 @@ SYSTEM = (
     "if the facts do NOT contain the answer, keep that slot EXACTLY as is — never invent it. "
     "NEVER invent prices, discounts, percentages, statistics, results, guarantees, awards or customer quotes; "
     "use only the facts given. Keep the same structure and the same line labels, keep phone numbers and links with Latin digits. "
+    "Never reverse the meaning of a fact and never add a benefit the draft does not state. "
     "Do not return the draft unchanged: improve wording, hook and flow while keeping every fact. Reply with ONLY this JSON: {\"draft\": \"...\"}"
 )
 
@@ -124,18 +127,22 @@ def prompt_hash(store, f: dict, draft: str, kind: str) -> str:
     return hashlib.sha1(f"{getattr(store, 'pk', 0)}|{kind}|{draft}".encode("utf-8")).hexdigest()[:16]
 
 
-def polish_outcome(store, f: dict, draft: str, kind: str, *, ask=None, extra: str = "") -> Outcome:
+def polish_outcome(store, f: dict, draft: str, kind: str, *, ask=None, extra: str = "", key: str = "") -> Outcome:
     """پولیشِ یک پیش‌نویس ⇒ ``Outcome`` (ok | unchanged | busy | failed | skipped). هیچ‌وقت استثنا نمی‌دهد.
 
     ``unchanged``: هوش مصنوعی همان قالب را برگرداند (پس ``ai_wait`` پاک نمی‌شود). ``busy``: گره سرگرم است یا درخواستِ پیشین هنوز در صف است
     (شکست نیست؛ بی‌افزودنِ شمارندهٔ خطا بعداً دوباره می‌آید). جای‌گیرِ «[…]»ی که واقعیتِ فروشگاه جوابش را دارد می‌تواند پر شود؛ جای‌گیرِ مالک نمی‌تواند حذف شود.
+    `key`: کلیدِ نوعِ کار (``sms``، ``dm``) برای سقفِ طولِ پیام (``drafts.LIMITS``)؛ جوابِ بلندتر از سقف کنار می‌رود و همان قالبِ کوتاه می‌ماند.
     `extra`: دستورِ اضافه که به انتهای پرامپت می‌چسبد (مثلاً هویتِ کانال برای «بازنویسی در حوزهٔ کانال»؛ ۱۲/۲۰). خالی ⇒ مثلِ پیش.
     """
     from django.conf import settings
 
     if getattr(settings, "IS_TEST", False) and ask is None:
         return Outcome(None, "زیرِ آزمون هوشِ مصنوعیِ واقعی صدا زده نمی‌شود.", "skipped")
-    prompt = _prompt(f, draft, kind) + (str(extra) if extra else "")
+    limit = drafts.LIMITS.get(key, 0)
+    short = (f"\n\nHARD LIMIT: this is one short phone message. At most {limit} characters in total, no list, no steps, one call to action, "
+             "and keep the opt-out line.") if limit else ""
+    prompt = _prompt(f, draft, kind) + short + (str(extra) if extra else "")
     try:
         parsed = (ask or (lambda s, p: idea_ai.run_bounded(("mktplan", getattr(s, "pk", 0)), lambda: _ask(s, p), timeout=_WAIT_S)))(store, prompt)
     except idea_ai.AIUnavailable as exc:
@@ -146,6 +153,13 @@ def polish_outcome(store, f: dict, draft: str, kind: str, *, ask=None, extra: st
     new = re.sub(r"\n{3,}", "\n\n", str(parsed.get("draft") or "")).strip()
     if len(new) < 20:
         return Outcome(None, "هوش مصنوعی جوابِ قابل‌استفاده نداد.", "failed")
+    new = fa_register.unify({"draft": new})["draft"]           # «می‌تونم» کنارِ «می‌شود»: یک پیام یک لحن دارد
+    if drafts.too_long(key, new):
+        return Outcome(None, f"متنِ هوش مصنوعی از {limit} نویسه بلندتر بود؛ متنِ کوتاهِ قبلی ماند.", "unchanged")
+    if drafts.lost_structure(draft, new):
+        return Outcome(None, "هوش مصنوعی شماره‌بندیِ اسلاید یا زمانِ صحنه‌ها را برداشت؛ متنِ قبلی ماند.", "unchanged")
+    if limit and drafts.OPT_OUT_WORD in draft and drafts.OPT_OUT_WORD not in new:
+        return Outcome(None, "هوش مصنوعی جملهٔ «لغو» را برداشت؛ متنِ قبلی ماند.", "unchanged")
     # جای‌گیرِ مالک نباید حذف شود؛ جای‌گیری که پر شد (واقعیتِ فروشگاه) مجاز است
     lost = [s for s in set(slots_mod.open_slots(draft)) - set(slots_mod.open_slots(new)) if any(o in s for o in slots_mod.OWNER_ONLY)]
     if lost:

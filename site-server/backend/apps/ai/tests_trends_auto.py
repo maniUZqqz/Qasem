@@ -187,6 +187,37 @@ class ChagherRelevanceTests(TestCase):
         self.assertGreaterEqual(len(self.vocab["groups"]), 2)
 
 
+class ValveShopRelevanceTests(TestCase):
+    """فروشگاهِ آبیاری: واژهٔ روزمرهٔ انگلیسیِ نامِ کالا، مسابقهٔ کریکت را «مرتبط» نمی‌کند (اباوان، ۱۴۰۵/۱۰/۰۵)."""
+
+    def setUp(self):
+        """فروشگاه با همان نام‌های واقعی."""
+        user = User.objects.create_user("valve-shop", password="x")
+        self.store = Store.objects.create(owner=user, name="ABAone", business_type="آبپاش، اتصالات و شیرآلاتِ آبیاری")
+        for name in ("شیر توپی پلیمری Ball Valve", "شیر خودکار پلیمری مدل TOP", "شیر خودکار یک تکه One Piece", "شیر انشعاب Mini Valve"):
+            Product.objects.create(store=self.store, name=name)
+        self.vocab = engine.store_vocabulary(self.store)
+
+    def _key(self, title, *news):
+        """ربطِ یک ترند با تیترِ خبرهایش."""
+        return engine.relevance(Trend(title=title, region="GB", context=[{"title": n, "url": "", "source": "x"} for n in news]), self.vocab)["key"]
+
+    def test_cricket_is_not_about_valves(self):
+        """آزمون: «Ball by Ball» و «top billing» ربط نیست."""
+        self.assertEqual(self._key("south africa vs england", "Ball by Ball Commentary", "We are No.1 for a reason: Proteas want to show top billing"), "none")
+        self.assertEqual(self._key("kate beckinsale", "Kate in a white mini dress"), "none")
+
+    def test_farm_news_is_about_this_shop(self):
+        """آزمون: دستهٔ کشاورزی و آبیاری شناخته می‌شود."""
+        self.assertIn("کشاورزی و آبیاری", self.vocab["groups"])
+        self.assertNotEqual(self._key("drought warning", "Farmers face drought as irrigation water runs low"), "none")
+
+    def test_a_web_address_is_not_a_word(self):
+        """آزمون: «…-pro-app.com» واژهٔ «app» نیست."""
+        vocab = engine.store_vocabulary(self.store, groups=["نرم‌افزار و ابزار"])
+        self.assertEqual(engine._matches("H Rorevion (h-rorevion-pro-app.com): Anwalt warnt", vocab), {})
+
+
 class TrendRefreshTests(TestCase):
     """مجموعهٔ آزمون‌های «Trend Refresh Tests» (پایه: TestCase)."""
 

@@ -35,7 +35,7 @@ from __future__ import annotations
 import re
 from difflib import SequenceMatcher
 
-from apps.common.fatext import en_digits, normalize
+from apps.common.fatext import en_digits, fa_digits, normalize
 
 from . import hashtags as hashtag_tools
 
@@ -224,6 +224,26 @@ def persian_brand_tags(tags, store) -> list[str]:
 
     name, fa = _tag_key(str(getattr(store, "name", "") or "").lower()), display_name(store)
     return [fa if fa and name and _tag_key(str(t).lstrip("#").lower()) == name else t for t in tags or []]
+
+
+_URL = r"https?://[^\s،؛)»]+"
+_BIO = re.compile(r"(?:از طریق |روی |با )?لینک (?:موجود )?(?:در|داخل|توی) (?:بیو|بایو)(?:گرافی)?")
+_WHATSAPP = re.compile(r"(?:https?://)?wa\.me/(?:98|0098|\+98)(9\d{9})\b[^\s،؛)»]*")
+
+
+def platform_links(text: str, platform: str) -> str:
+    """لینکِ کپشن به شکلی که در همان شبکه کار می‌کند. ورودی: متن، نامِ شبکه؛ خروجی: متن.
+
+    اینستاگرام: لینکِ داخلِ کپشن کلیک نمی‌شود ⇒ «لینک در بیو: https://…» فقط «لینک در بیو» می‌ماند و نشانیِ واتساپ شماره می‌شود که بشود گرفت.
+    تلگرام و لینکدین: لینک کلیک می‌شود ⇒ «از طریق لینک در بیو … https://…» می‌شود «از این لینک … https://…». بی لینک ⇒ همان متن.
+    """
+    text = text or ""
+    if platform == "INSTAGRAM":
+        text = _WHATSAPP.sub(lambda m: "۰" + fa_digits(m.group(1)), text)
+        if _BIO.search(text):
+            text = re.sub(r"[ \t]*[:：،]?[ \t]*\(?" + _URL + r"\)?", "", text)
+        return text
+    return _BIO.sub("از این لینک", text) if re.search(_URL, text) else text
 
 
 def split_tail_hashtags(text: str) -> tuple[str, list[str]]:

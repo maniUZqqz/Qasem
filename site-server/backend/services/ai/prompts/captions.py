@@ -201,6 +201,8 @@ def validate_captions(parsed, requested_platforms, *, product=None, strict=True)
         item["long"] = rules.with_points(item["long"], points)
         for key in lengths:
             item[key] = rules.tidy_lines(item[key])
+        for key in (*lengths, "cta"):
+            item[key] = rules.platform_links(item[key], platform)
         fields = (*lengths, "cta")
         item.update(fa_register.unify({key: item[key] for key in fields}))     # «کمک می‌کنه» کنارِ «تبدیل می‌شود» ⇒ همه معیار
         item.update(rules.limit_emoji_budget({key: item[key] for key in fields}, limits["emoji"]))

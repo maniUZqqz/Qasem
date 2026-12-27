@@ -493,6 +493,22 @@ class VramHandOverTests(unittest.TestCase):
         self.run_prepare(m, "comfy.graph", True)
         self.assertEqual(m.calls, ["stop_audio", "unload_ollama"])
 
+    def test_a_model_that_is_already_on_the_card_starts_at_once(self):
+        """کارِ دومِ همان مدل منتظرِ کارت نمی‌ماند (هر کارِ متن ۱۴ ثانیه بیهوده می‌ایستاد)؛ مدلِ دیگر، مدلِ نصفه روی کارت یا بی‌پاسخی ⇒ راهِ همیشگی."""
+        ps = {"models": [{"name": "gemma3:12b", "size": 8000, "size_vram": 8000}]}
+        cases = [("ollama.generate", {"model": "gemma3:12b"}, ps, None, []), ("ollama.generate", {"model": "qwq:32b"}, ps, None, ["free_comfy"]),
+                 ("ollama.generate", {"model": "gemma3:12b"}, {"models": [{"name": "gemma3:12b", "size": 8000, "size_vram": 4000}]}, None, ["free_comfy"]),
+                 ("ollama.generate", {"model": "gemma3:12b"}, OSError("off"), None, ["free_comfy"]),
+                 ("comfy.graph", {}, {"models": []}, 5.0, []), ("comfy.graph", {}, {"models": []}, None, ["unload_ollama"]), ("comfy.graph", {}, ps, 5.0, ["unload_ollama"])]
+        for kind, payload, answer, last, expect in cases:
+            m = self.manager({"ollama", "comfyui"})
+            say = mock.Mock(side_effect=answer) if isinstance(answer, Exception) else mock.Mock(return_value=answer)
+            with mock.patch.object(agent, "http", say), mock.patch.dict(agent.COMFY_USE, {"last": last}), mock.patch.object(agent.gpu, "peers", lambda d: []), \
+                    mock.patch.object(agent, "vram_mb", lambda: (9000, 12288)), mock.patch.object(agent.gpu, "settle_vram", lambda before, **kw: 0), \
+                    mock.patch.object(agent, "log", lambda *a, **k: None), mock.patch.object(agent, "warn", lambda *a, **k: None):
+                m.prepare_for(kind, True, payload=payload)
+            self.assertEqual([c for c in m.calls if c != "stop_audio"], expect, (kind, payload, last))
+
     def test_an_ollama_job_frees_comfy_with_auto_switch_on(self):
         """آزمون: «an ollama job frees comfy with auto switch on»"""
         m = self.manager({"ollama", "comfyui"})

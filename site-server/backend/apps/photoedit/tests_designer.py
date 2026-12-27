@@ -851,6 +851,7 @@ class DesignRunTests(DesignerBase):
         self.assertTrue(h.get("ai"))
         head = [l["text"] for l in v0["state"]["layers"] if l["type"] == "text"]
         self.assertIn("حراجِ پاییزه", head)                                 # متنِ هوش مصنوعی
+        self.assertIn("تا پایانِ هفته", head)                               # تیترِ بزرگ‌ترشده زیرتیتر را به «تا…» نمی‌بُرد
         self.assertEqual(len(fake.calls), 3)                               # ۱ برنامه + ۲ نقد (هر پیشنهاد یک دور)؛ جواب‌های اضافی مصرف نشد
         self.assertIn("images", fake.calls[0])
         self.assertEqual(fake.calls[0]["images"], 1)

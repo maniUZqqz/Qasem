@@ -19,14 +19,16 @@ from .spec import Ctx, StepError
 logger = logging.getLogger(__name__)
 
 
-def _faces_in_window(folder: Path, faces) -> bool | None:
-    """Is somebody in the frames `analysis.window_stats` just cut out (`look_*.png`)?  True / False, or None when the face model is not available
-    (the caller then looks the old way).  The measurement of a shot and the answer «is there a person in it» come from the same three frames."""
+def _faces_in_window(folder: Path, faces) -> tuple[bool | None, float | None]:
+    """Is somebody in the frames `analysis.window_stats` just cut out (`look_*.png`), and how bright is the SKIN?  (True / False, median luma of the
+    middle of the biggest face) - (None, None) when the face model is not available (the caller then looks the old way).  The measurement of a shot
+    and the answer «is there a person in it» come from the same three frames."""
     try:
         import cv2
     except Exception:  # noqa: BLE001
-        return None
+        return None, None
     seen = 0
+    skin: list[float] = []
     for png in sorted(Path(folder).glob("look_*.png")):
         img = cv2.imread(str(png))
         if img is None:
@@ -34,11 +36,18 @@ def _faces_in_window(folder: Path, faces) -> bool | None:
         try:
             found = faces._yunet(img)
         except Exception:  # noqa: BLE001
-            return None
+            return None, None
         if found is None:
-            return None
-        seen += sum(1 for b in found if b.area >= faces.MIN_FACE_FRACTION)
-    return seen > 0
+            return None, None
+        big = [b for b in found if b.area >= faces.MIN_FACE_FRACTION]
+        seen += len(big)
+        if big:
+            b = max(big, key=lambda x: x.area)
+            rows, cols = img.shape[:2]
+            patch = img[int((b.y + 0.25 * b.h) * rows):int((b.y + 0.80 * b.h) * rows) + 1, int((b.x + 0.22 * b.w) * cols):int((b.x + 0.78 * b.w) * cols) + 1]
+            if patch.size:
+                skin.append(float(cv2.cvtColor(patch, cv2.COLOR_BGR2GRAY).mean()))
+    return seen > 0, (sorted(skin)[len(skin) // 2] if skin else None)
 
 
 def store_ctx(store, *, user=None, asr: bool = True, tts_wait: float = 150.0, language: str = "fa") -> Ctx:
@@ -193,7 +202,7 @@ def store_ctx(store, *, user=None, asr: bool = True, tts_wait: float = 150.0, la
             stats = analysis.window_stats(item["path"], max(0.0, float(a)), max(float(a) + 0.5, float(b)), work, tag="look", pre_filter=pre) or {}
             if not stats:
                 return {}
-            seen = _faces_in_window(Path(work) / "shots", faces)             # a person in THIS shot (the three frames just measured)
+            seen, skin = _faces_in_window(Path(work) / "shots", faces)       # a person in THIS shot (the three frames just measured), and the light on the skin
             if seen is None:                                                    # the face model is not here: look the old way, once per video
                 if ref not in face_seen:
                     try:
@@ -202,6 +211,7 @@ def store_ctx(store, *, user=None, asr: bool = True, tts_wait: float = 150.0, la
                         face_seen[ref] = False
                 seen = face_seen[ref]
             stats["faces"] = 1 if seen else 0
+            stats["face_p50"] = round(skin, 1) if skin else None
             stats["height"] = int(item.get("height") or 0)
         return stats
 

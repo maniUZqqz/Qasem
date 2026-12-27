@@ -178,7 +178,7 @@ class PlatformLinkTests(SimpleTestCase):
         """آزمون: «لینک در بیو» همراهِ خودِ لینک (کپشنِ ۵۳ اباوان) فقط «لینک در بیو» می‌ماند."""
         out = rules.platform_links(f"برای استعلام قیمت، همین حالا از طریق لینک در بیو اقدام کنید: {self.URL}", "INSTAGRAM")
         self.assertEqual(out, "برای استعلام قیمت، همین حالا از طریق لینک در بیو اقدام کنید")
-        self.assertEqual(rules.platform_links(f"ببینید: {self.URL}", "INSTAGRAM"), f"ببینید: {self.URL}")
+        self.assertEqual(rules.platform_links(f"از طریقِ وبسایت سفارش بدهید: {self.URL}", "INSTAGRAM"), "از طریقِ وبسایت سفارش بدهید (لینک در بیو)")
 
     def test_instagram_gets_a_number_instead_of_a_dead_whatsapp_link(self):
         """آزمون: لینکِ واتساپ در کپشنِ اینستاگرام کلیک نمی‌شود ⇒ شماره."""
@@ -189,9 +189,77 @@ class PlatformLinkTests(SimpleTestCase):
         self.assertEqual(rules.platform_links(f"همین حالا از طریق لینک در بیو اقدام کنید: {self.URL}", "TELEGRAM"), f"همین حالا از این لینک اقدام کنید: {self.URL}")
         self.assertEqual(rules.platform_links("در واتساپ: https://wa.me/989121234567", "TELEGRAM"), "در واتساپ: https://wa.me/989121234567")
 
+    def test_life_and_rust_promises_need_the_product_data(self):
+        """گفتارِ فیلم‌نامهٔ ۳۳ اباوان: «نازل‌های برنجی، عمر را افزایش داده و زنگ‌زدگی را می‌شکنند»؛ هیچ‌کدام در دادهٔ کالا نیست."""
+        known = rules.normalize("آبپاش ضربه ای پلاستیکی سایز 3/4 اینچ دو نازل برنجی")
+        for text in ("نازل‌های برنجی آبپاش، عمر را افزایش داده و زنگ‌زدگی را می‌شکنند.", "عمرِ آبپاش بیشتر می‌شود.", "این شیر زنگ نمی‌زند."):
+            self.assertTrue(rules.claim_problem(text, known), text)
+        for text in ("آبپاشِ عمران", "این آبپاش دو نازلِ برنجی دارد.", "با هم تماس بگیرید."):
+            self.assertEqual(rules.claim_problem(text, known), "", text)
+        self.assertEqual(rules.claim_problem("بدنه از زنگ‌زدگی در امان است.", known + " رنگ ضد زنگ زدگی"), "")
+
+    def test_a_made_up_working_pressure_is_a_claim(self):
+        known = rules.normalize("آبپاش ضربه ای پلاستیکی سایز 3/4 اینچ دو نازل برنجی")
+        self.assertTrue(rules.claim_problem("فشار آب را دقیقاً روی ۲٫۵ تا ۳ بار تنظیم کنید.", known))
+        self.assertEqual(rules.claim_problem("هر هفته سه بار صافی را بشویید.", known), "")
+        self.assertEqual(rules.claim_problem("فشار آب را روی ۳ بار تنظیم کنید.", known + " فشار کار 2 تا 4 بار"), "")
+
+    def test_sending_to_a_colleague_is_a_share_order_too(self):
+        order = "سه نکته برای جلوگیری از گرفتگیِ آبپاش؛ دعوت به فرستادن برای همکار"
+        self.assertIn("بفرستید", rules.asked_cta("برای استعلام قیمت پیام بدهید", order))
+
     def test_marks_and_half_spaces_do_not_cut_a_hashtag(self):
         """آزمون: نیم‌فاصله و خط‌تیره در هشتگ «_» می‌شود."""
         self.assertEqual(rules.clean_hashtags(["Gear_-_drive_sprinkler", "بدن\u200cسازی", "توسعهٔ فردی"], 8), ["Gear_drive_sprinkler", "بدن_سازی", "توسعه_فردی"])
+
+
+class WantedTipTests(SimpleTestCase):
+    """هدفِ «یک عادتِ کوچک» کپشنِ «چغر کمک می‌کند» را نمی‌پذیرد (کپشنِ ۶۸)."""
+
+    HOLLOW = ["چغر به شما کمک می‌کند عادتِ تمرین را بسازید", "با چغر برنامهٔ خود را بسازید و پیشرفت کنید تا کمک می‌کند", "محتوای آموزشی چغر را ببینید و یاد می‌گیرید"]
+
+    def test_only_a_tip_objective_asks_for_the_tip(self):
+        self.assertTrue(rules.wants_tips("یک عادتِ کوچک برای پیوسته ماندنِ تمرین"))
+        self.assertFalse(rules.wants_tips("آبیاریِ یکنواختِ مزرعه؛ دعوت به استعلام"))
+
+    def test_counted_moves_are_tips_too(self):
+        self.assertTrue(rules.wants_tips("سه حرکتِ کششیِ ساده بعد از تمرین"))
+        self.assertFalse(rules.wants_tips("سه خبرِ ورزشیِ امروز"))
+
+    def test_the_invitation_the_owner_asked_for_is_the_one_printed(self):
+        """«دعوت به ذخیرهٔ پست» خواسته شد و کپشنِ ۸۱ نوشت «همین حالا ثبت‌نام کنید»."""
+        order = "یک عادتِ کوچک برای پیوسته ماندنِ تمرین؛ دعوت به ذخیرهٔ پست"
+        self.assertIn("ذخیره کنید", rules.asked_cta("همین حالا ثبت‌نام کنید!", order))
+        self.assertEqual(rules.asked_cta("پست را ذخیره کنید و فردا امتحانش کنید.", order), "پست را ذخیره کنید و فردا امتحانش کنید.")
+        self.assertEqual(rules.asked_cta("برای استعلام پیام بدهید.", "آبیاریِ مزرعه؛ دعوت به استعلام"), "برای استعلام پیام بدهید.")
+        answer = {"points": ["هر شب ساعتِ تمرینِ فردا را روی کاغذ بنویسید", "کیفِ باشگاه را از شبِ قبل کنارِ در بگذارید"], "captions": [item()]}
+        prompts.validate_captions(answer, {"INSTAGRAM"}, strict=False, said=order)
+        self.assertIn("ذخیره", answer["captions"][0]["cta"])
+
+    def test_shop_talk_instead_of_the_tip_is_sent_back(self):
+        answer = {"points": self.HOLLOW, "captions": [item()]}
+        prompts.validate_captions(answer, {"INSTAGRAM"}, strict=False, said="یک عادتِ کوچک برای تمرین")
+        self.assertTrue([w for w in answer["weak"] if w.startswith("points")])
+        good = {"points": ["هر شب ساعتِ تمرینِ فردا را روی کاغذ بنویسید", "کیفِ باشگاه را از شبِ قبل کنارِ در بگذارید"], "captions": [item()]}
+        prompts.validate_captions(good, {"INSTAGRAM"}, strict=False, said="یک عادتِ کوچک برای تمرین")
+        self.assertFalse([w for w in good["weak"] if w.startswith("points")])
+
+
+class StockCodeTests(SimpleTestCase):
+    """کدِ انبار و نتیجه‌گیری از وزن در کپشن نمی‌ماند (کپشنِ ۶۷ اباوان)."""
+
+    def test_a_sentence_with_a_stock_code_goes_and_the_rest_stays(self):
+        text = "سایزهای ۱۶ و ۲۰ میلی‌متر موجود است.\n• کدِ ۲۰ میلی‌متر: 0981157-83532-2020001 است.\n• دبیِ هر ردیف جدا تنظیم می‌شود."
+        self.assertEqual(rules.without_codes(text), "سایزهای ۱۶ و ۲۰ میلی‌متر موجود است.\n• دبیِ هر ردیف جدا تنظیم می‌شود.")
+        self.assertEqual(rules.without_codes("شیرِ ۲۰ میلی‌متر (کد 0981157-83532-2020001) موجود است."), "شیرِ ۲۰ میلی‌متر موجود است.")
+
+    def test_phones_and_years_are_not_codes(self):
+        for text in ("تماس: ۰۲۱-۸۸۷۷۶۶۵۵", "واتساپ ۰۹۱۹۹۱۲۲۵۱۷", "۱۴۰۵-۱۰-۰۶", "https://abaone.net/p/12345-678"):
+            self.assertEqual(rules.without_codes(text), text)
+
+    def test_quality_is_not_concluded_from_weight(self):
+        self.assertTrue(rules.claim_problem("وزنِ ۱ کیلوگرم نشان‌دهندهٔ استحکام آن است", "وزن 1 کیلوگرم"))
+        self.assertTrue(rules.claim_problem("از اصالت و کیفیت آن اطمینان خواهید داشت", "شیر انشعاب"))
 
 
 class PersianBrandTests(SimpleTestCase):
@@ -470,7 +538,20 @@ class ValidateWithProductTests(TestCase):
         text = prompts.build_captions_prompt(self.single, None, ["INSTAGRAM"], "", "")
         self.assertNotIn("«نیم‌فاصله»", text)
         self.assertNotIn("«نیم‌فاصله»", text)
-        self.assertEqual(prompts.CAPTIONS_PROMPT_VERSION, "11")
+        self.assertEqual(prompts.CAPTIONS_PROMPT_VERSION, "12")
+
+    def test_a_news_caption_tells_the_news_and_names_its_source(self):
+        """مدل خبر را گرفت و کپشنِ «نظم داشته باشید» نوشت ⇒ یافته ثبت و تیترِ واقعی با منبع بالای متن می‌آید؛ متنِ درست فقط منبع می‌گیرد."""
+        row = {"title": "نخستین طلای والیبال ایران در جهان", "publisher": "مهر", "published": "2026-12-26T08:00:00+00:00", "summary": ""}
+        plain = {"captions": [item(medium="هر روز سرِ یک ساعتِ مشخص تمرین کنید تا عادت شود.")]}
+        prompts.validate_captions(plain, {"INSTAGRAM"}, strict=False, news=[row])
+        got = plain["captions"][0]
+        self.assertTrue(got["medium"].startswith("نخستین طلای والیبال ایران در جهان\n(منبع: مهر، ۵ دی)"), got["medium"])
+        self.assertTrue([w for w in plain["weak"] if "news" in w])
+        told = {"captions": [item(medium="والیبالِ ایران نخستین طلای جهان را گرفت؛ پشتِ آن تمرینِ پیوسته بود.")]}
+        prompts.validate_captions(told, {"INSTAGRAM"}, strict=False, news=[row])
+        self.assertIn("(منبع: مهر، ۵ دی)", told["captions"][0]["medium"])
+        self.assertFalse([w for w in told["weak"] if "news" in w])
 
 
 def _answer(**over):
@@ -586,3 +667,74 @@ class PointsTests(SimpleTestCase):
         self.assertEqual(rules.clean_points(["\n".join(self.POINTS)]), self.POINTS)          # هر سه در یک رشته
         self.assertEqual(rules.clean_points(["چغر یاد می‌دهد چطور هدف‌گذاری کنید", "نظم روزانه", self.POINTS[0]]), [])
 
+
+class TipsNotShopTalkTests(SimpleTestCase):
+    """کپشنِ آموزشی خودِ نکته را می‌دهد، نه «چغر به شما کمک می‌کند»."""
+
+    POINTS = ["هر روز یک زمانِ ثابت برای تمرین بگذارید و به آن پایبند باشید.", "پیش از خواب، وسایلِ تمرینِ فردا را کنارِ در بگذارید."]
+
+    def test_saying_it_matters_is_not_a_tip(self):
+        """کپشنِ ۷۵ چغر: «داشتن یک برنامهٔ منظم بسیار مهم است» جای نکته نشسته بود."""
+        hollow = "برای پیشرفت در ورزش، داشتن یک برنامهٔ منظم و مشخص بسیار مهم است."
+        real = "هر شب ساعتِ تمرینِ فردا را روی کاغذ بنویسید."
+        self.assertFalse(rules.is_tip(hollow))
+        self.assertTrue(rules.is_tip(real))
+        self.assertFalse(rules.is_tip("همین حالا در چغر برنامهٔ خودتان را بسازید.", "چغر"))
+        self.assertIn(real, rules.with_a_tip(f"امروز تمرین دارید؟ {hollow}", [hollow, real]))
+        self.assertNotIn("مهم است", rules.with_a_tip(f"امروز تمرین دارید؟ {hollow}", [hollow, real]))
+        self.assertNotIn("مهم است", rules.only_tips(f"• {hollow}\n• {real}\n• بعد از تمرین دو دقیقه آرام راه بروید."))
+
+    def test_shop_talk_leaves_the_list_when_two_tips_stay(self):
+        long = "تیترِ خبر\n• چغر با ارائهٔ محتوا به مربیان کمک می‌کند تا پیش بروند.\n• " + "\n• ".join(self.POINTS)
+        self.assertNotIn("چغر", rules.only_tips(long))
+        self.assertIn(self.POINTS[1], rules.only_tips(long))
+        short = "• چغر به شما کمک می‌کند.\n• " + self.POINTS[0]
+        self.assertEqual(rules.only_tips(short), short)
+
+    def test_the_medium_text_gets_a_real_tip(self):
+        text = "والیبالِ نوجوانان قهرمانِ جهان شد. چغر به شما کمک می‌کند تا به نتیجه برسید. منبع: مهر"
+        out = rules.with_a_tip(text, self.POINTS)
+        self.assertNotIn("کمک می‌کند", out)
+        self.assertIn("منبع: مهر", out)
+        self.assertTrue(out.endswith("• " + self.POINTS[1]))
+        self.assertEqual(rules.with_a_tip(out, self.POINTS), out)
+
+    def test_worn_out_phrase_is_found(self):
+        self.assertTrue(rules.cliche("تمرین منظم، کلید موفقیت است."))
+        self.assertEqual(rules.cliche("کلیدِ برق را خاموش کنید."), "")
+
+    def test_the_call_to_action_inside_the_text_fills_the_empty_box(self):
+        text = "پاشش یکنواخت در فشارِ پایین. برای استعلام قیمت، همین حالا از طریق واتساپ پیام بدهید: ۰۹۱۹۹۱۲۲۵۱۷"
+        self.assertEqual(rules.cta_in(text), "برای استعلام قیمت، همین حالا از طریق واتساپ پیام بدهید: ۰۹۱۹۹۱۲۲۵۱۷")
+        self.assertEqual(rules.cta_in("ورودیِ آن ۱٫۵ اینچ است."), "")
+
+    def test_a_glued_shop_word_is_cut(self):
+        from apps.content import hashtags
+
+        self.assertEqual([hashtags.repair(t) for t in ("صرفهجویی", "شیرآلات", "آبیاری", "بهرهوری")], ["صرفه_جویی", "شیرآلات", "آبیاری", "بهره_وری"])
+
+    def test_an_invented_technical_difference_is_a_claim(self):
+        """«BBL برای فشارِ کم» در دادهٔ شیرِ انشعاب نیست؛ در آبپاش «فشارهای پایین» هست و می‌ماند."""
+        valve = rules.normalize("شیر انشعاب لی فلت. سایز (mm): 20، 16. مدل: BBL، RB")
+        sprinkler = rules.normalize("آبپاش. سایز (in) 1 1/2. عملکرد حرفه‌ای در فشارهای پایین، کاهش هزینه برق موتور")
+        self.assertTrue(rules.claim_problem("مدل BBL برای سیستم‌های آبیاری با فشار کم مناسب است.", valve))
+        self.assertTrue(rules.claim_problem("وزن سبک این شیر نصبش را آسان می‌کند.", valve))
+        self.assertEqual(rules.claim_problem("در فشارهای پایین هم خوب کار می‌کند.", sprinkler), "")
+        self.assertEqual(rules.claim_problem("تمرین با فشار کم شروع شود.", rules.normalize("برنامهٔ تمرینی آنلاین")), "")
+
+    def test_the_call_to_action_goes_after_the_list(self):
+        text = "شیر انشعاب در دو سایز. برای استعلام قیمت پیام بدهید.\n• سایز ۱۶\n• سایز ۲۰"
+        self.assertEqual(rules.cta_last(text), "شیر انشعاب در دو سایز.\n• سایز ۱۶\n• سایز ۲۰\nبرای استعلام قیمت پیام بدهید.")
+        self.assertEqual(rules.cta_last(rules.cta_last(text)), rules.cta_last(text))
+
+
+class ForeignNumberTests(SimpleTestCase):
+    """عددِ کالای دیگر در دعوتِ پایانی نمی‌آید (کپشنِ ۹۹ چغر)."""
+
+    def test_only_the_products_own_numbers(self):
+        cta = "برای ساختن برنامهٔ ورزشکارانتان، همین حالا ۵۰ توکن را تهیه کنید!"
+        self.assertEqual(rules.foreign_number(cta, "محتوای آموزشیِ توسعهٔ فردی"), "50")
+        self.assertEqual(rules.foreign_number(cta, "بستهٔ ۵۰ توکن، ۶۰۰٬۰۰۰ تومان"), "")
+        self.assertEqual(rules.foreign_number("با ۶۰۰ هزار تومان شروع کنید", "{600000} قیمت ۶۰۰ هزار تومان"), "")
+        self.assertEqual(rules.foreign_number("به 09121234567 پیام بدهید", ""), "")
+        self.assertIsNone(rules.cta_problem(rules.PLAIN_CTA))

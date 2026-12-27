@@ -45,7 +45,7 @@ def tearDownModule():
 
 @override_settings(CELERY_TASK_ALWAYS_EAGER=True)
 class AudioAndCutTests(TestCase):
-    """گروهِ آزمون‌های «صدا و برش» — 8 آزمون."""
+    """گروهِ آزمون‌های «صدا و برش» — 9 آزمون."""
     def setUp(self):
         """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.media = Path(tempfile.mkdtemp(prefix="nmregen-amedia-"))
@@ -162,6 +162,16 @@ class AudioAndCutTests(TestCase):
         z = self.client.get(f"{self.base}/sessions/{self.session['id']}/waveform/",
                             {"from": 0.9, "to": 1.2, "n": 30}).json()
         self.assertEqual(len(z["peaks"]), 30)
+
+    def test_a_text_motion_keeps_its_picture(self):
+        """آزمون: تصویرِ موشنِ نوشته‌دار با مدل بازسازی نمی‌شود (پیامِ راهنما)؛ برش و صدایش کار می‌کند."""
+        self.upload.facts = {"source": "motion"}
+        self.upload.save(update_fields=["facts"])
+        url = f"{self.base}/sessions/{self.session['id']}/versions/"
+        r = self.client.post(url, {"mode": "picture", "start": 30, "end": 60, "prompt": "x"}, content_type="application/json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("موشنِ نوشته‌دار", r.content.decode())
+        self._version({"mode": "cut", "start": 30, "end": 60})
 
     def test_bad_requests(self):
         """آزمون: درخواست‌های بد."""

@@ -7,6 +7,7 @@ the code (the real render of the fix was judged on frames of the template on the
 # ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
 # کلاس‌های آزمون: CameraFloorContractTests، NodeCopyTests، DeleteProjectFilesTests
 # وابسته به: up3d.models، up3d.services
+import ast
 import re
 from pathlib import Path
 from unittest import mock
@@ -25,6 +26,18 @@ def src(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
+def code(path: Path) -> str:
+    """کدِ فایل بی توضیح‌ها (توضیحِ دو رونوشت ممکن است فرق کند، رفتارشان نه).
+    ورودی: path: Path؛ خروجی: str.
+    """
+    tree = ast.parse(src(path))
+    for node in ast.walk(tree):
+        body = getattr(node, "body", None)
+        if isinstance(body, list) and body and isinstance(body[0], ast.Expr) and isinstance(getattr(body[0], "value", None), ast.Constant):
+            node.body = body[1:] or [ast.Pass()]
+    return ast.dump(tree)
+
+
 class CameraFloorContractTests(SimpleTestCase):
     """گروهِ آزمون‌های «contract کفِ camera» — 3 آزمون."""
     def test_the_camera_height_is_clamped_to_the_floor_plus_a_clearance(self):
@@ -33,7 +46,10 @@ class CameraFloorContractTests(SimpleTestCase):
         self.assertRegex(text, r"CAM_FLOOR_CLEARANCE\s*=\s*0\.0\d+")
         self.assertIn("floor_min = float(getattr(ctx, 'floor_z', 0.0) or 0.0) + CAM_FLOOR_CLEARANCE", text)
         # the clamp is applied to the final position (after the handheld offsets), just before the keys are stored
-        clamp = text.index("if pos.z < floor_min:")
+        # (cam_min starts at the floor and is only ever raised, for a product on its plinth)
+        self.assertIn("cam_min = floor_min\n", text)
+        self.assertIn("cam_min = max(floor_min, ", text)
+        clamp = text.index("if pos.z < cam_min:")
         self.assertLess(text.index("pos += dp", 0), clamp)
         self.assertLess(clamp, text.index("locs.append(pos[:])"))
 
@@ -56,8 +72,10 @@ class NodeCopyTests(SimpleTestCase):
         """The processing node runs the copy in processing/engine: a fix that is only in up3d-engine never reaches the GPU."""
         if not NODE.is_dir():
             self.skipTest("no node copy of the engine in this tree")
-        for name in ("camera.py", "main.py"):
-            self.assertEqual(src(ENGINE / name).replace("\r\n", "\n"), src(NODE / name).replace("\r\n", "\n"), name)
+        names = sorted(p.name for p in ENGINE.glob("*.py"))
+        self.assertGreater(len(names), 8)
+        for name in names:
+            self.assertEqual(code(ENGINE / name), code(NODE / name), name)
 
 
 class DeleteProjectFilesTests(TestCase):

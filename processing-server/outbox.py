@@ -32,7 +32,9 @@ import urllib.parse
 
 VERSION = "1.0"
 SMALL_FILE = 4 << 20                      # up to here a file travels in the multipart upload, above it in resumable chunks
-CHUNK = 8 << 20
+CHUNK = 4 << 20
+#: کندترین خطی که هنوز ارسالش را صبر می‌کنیم (بایت در ثانیه)؛ کندتر از این یعنی خط قطع است و فایل باید از نو فرستاده شود
+SLOWEST = 30_000
 KEEP_S = 3 * 86400                        # an undeliverable entry is dropped after three days
 FLUSH_WAITS = (15, 30, 60, 120, 300)
 SPOOL_MAX_LINES = 2000
@@ -72,6 +74,13 @@ def sha256_file(path, chunk=1 << 20):
         for b in iter(lambda: fh.read(chunk), b""):
             h.update(b)
     return h.hexdigest()
+
+
+def send_timeout(size):
+    """مهلتِ یک ارسال از روی حجمش: یک دقیقه به‌اضافهٔ زمانِ کندترین خطِ پذیرفتنی. ورودی: حجم (بایت)؛ خروجی: ثانیه.
+
+    چرا: مهلتِ ثابتِ ۳۰ دقیقه‌ای. وای‌فای وسطِ ارسال قطع شد، سایت فایل را گرفته بود ولی جوابش نرسید و عامل با خطِ سالم هم منتظرِ همان جواب ماند (۱۴۰۵/۱۰/۰۶)."""
+    return 60 + int(size) // SLOWEST
 
 
 class Connectivity:
@@ -292,7 +301,7 @@ class Outbox:
                 chunk = fh.read(CHUNK)
                 q = urllib.parse.urlencode({"offset": offset, "total": total, "sha256": sha})
                 try:
-                    r = site._req("PUT", base + "?" + q, chunk, {"Content-Type": "application/octet-stream"}, timeout=300)
+                    r = site._req("PUT", base + "?" + q, chunk, {"Content-Type": "application/octet-stream"}, timeout=send_timeout(len(chunk)))
                 except self.agent.SiteError as e:
                     if "HTTP 409" in str(e):               # the site has a different amount: ask again and continue from there
                         r = site.get_json(base, timeout=60)
@@ -310,11 +319,11 @@ class Outbox:
 
     def deliver(self, site, uid, say=None):
         """Try to send one entry. Returns 'done' | 'retry' | 'dropped' | 'wait' (2.47: HTTP 507, the site's disk is full - kept,
-        the next entries are still tried). Never raises for network trouble."""
+        the next entries are still tried) | 'busy' (another thread is sending it right now). Never raises for network trouble."""
         a = self.agent
         with self.lock:
             if uid in self.busy:
-                return "retry"
+                return "busy"
             self.busy.add(uid)
         try:
             d = self.entry_dir(uid)
@@ -338,7 +347,7 @@ class Outbox:
                     for f in batch:
                         with open(os.path.join(d, "outputs", f["name"]), "rb") as fh:
                             files["file_" + f["name"]] = (f["name"], fh.read())
-                    site.upload("/api/v1/compute/jobs/%s/upload/" % uid, files, attempts=1)
+                    site.upload("/api/v1/compute/jobs/%s/upload/" % uid, files, timeout=send_timeout(sum(f["size"] for f in batch)), attempts=1)
                     uploaded.update(f["name"] for f in batch)
                     m["uploaded"] = sorted(uploaded)
                     _jwrite(mpath, m)
@@ -387,8 +396,8 @@ class Outbox:
             r = self.deliver(site, uid, say)
             if r == "retry":
                 break
-            if r == "wait":
-                continue                    # 2.47: the site's disk is full for this one; the others still go
+            if r in ("wait", "busy"):
+                continue                    # 2.47: the site's disk is full for this one; the others still go. busy: another thread is on it
             done += 1
         return done, self.count()
 
@@ -416,6 +425,8 @@ class Flusher(threading.Thread):
             done, left = self.outbox.flush(self.site)
             did = True
             if left:
+                if left <= len(self.outbox.busy):       # فقط آن که همین حالا نخِ دیگری می‌فرستد مانده: صبرِ بلند لازم نیست
+                    return FLUSH_WAITS[0]
                 self.step = min(self.step + 1, len(FLUSH_WAITS) - 1)
                 return FLUSH_WAITS[self.step]
             self.step = 0

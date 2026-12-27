@@ -65,6 +65,12 @@ class Context:
         self.products[pid].holds.append({'actor': actor, 'side': side, 'f_grasp': f_grasp, 'f_release': None,
                                          'gp': gp, 'release_world': None})
 
+    def regrip(self, pid, f0, f1, G=None):
+        """محصول در همان دست جابه‌جا می‌شود (از «برداشتن» به «نشان‌دادن» و برعکس)، نرم بینِ دو فریم. G = جای تازهٔ محصول نسبت به مچ؛ None = جای لحظهٔ گرفتن."""
+        hold = self.products[pid].holds[-1]
+        hold.setdefault('regrips', []).append((f0, f1, G))
+        self.hold_G[pid] = G if G is not None else hold['gp']['G']
+
     def end_hold(self, pid, f_release, release_world, surface_id):
         for spans in self._holding.values():
             for sp in spans:

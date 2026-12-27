@@ -16,8 +16,13 @@ MODEST_RULE = (
     "and loose clothing, never leggings, shorts or a tank top. The picture is published by a business in Iran.\n"
 )
 _CLOTHES = "wearing a sports t-shirt and long training trousers, fully clothed, modest"
-_CLOTHES_WOMAN = "wearing a headscarf and loose long-sleeved clothing, fully clothed, modest"
-_CLOTHES_SPORT = "wearing a headscarf, a long loose long-sleeved tunic that covers the hips and baggy wide-leg sweatpants, fully clothed, modest"
+#: لباسِ آقا همان لباسِ جایش است: کشاورز تی‌شرتِ ورزشی نمی‌پوشد (فیلم‌نامهٔ ۴۳ اباوان، ۱۴۰۵/۱۰/۰۶)
+_CLOTHES_PLAIN = "wearing a plain shirt and long trousers, fully clothed, modest"
+_CLOTHES_WORK = "wearing simple long-sleeved work clothes and long trousers, fully clothed, modest"
+_WORKER = re.compile(r"\b(?:farmers?|gardeners?|workers?|engineers?|technicians?|mechanics?|plumbers?|carpenters?|welders?)\b", re.IGNORECASE)
+#: «headscarf»ِ تنها را مدلِ تصویر پشتِ سر گره می‌زند و گوش و گردن پیدا می‌ماند (پوسترِ ۸۱ چغر)؛ پس جای روسری هم گفته می‌شود
+_CLOTHES_WOMAN = "wearing a headscarf wrapped over her hair, ears and neck and loose long-sleeved clothing, fully clothed, modest"
+_CLOTHES_SPORT = "wearing a headscarf wrapped over her hair, ears and neck, a long loose long-sleeved tunic that covers the hips and baggy wide-leg sweatpants, fully clothed, modest"
 _WOMAN = re.compile(r"\b(?:woman|women|girl|girls|lady|ladies|female|mother|bride)\b", re.IGNORECASE)
 _PERSON = re.compile(
     r"\b(?:wom[ae]n|m[ae]n|girls?|boys?|person|people|models?|athletes?|bodybuilders?|weightlifters?|lifters?|runners?|coach(?:es)?|"
@@ -52,11 +57,14 @@ _PANTS = re.compile(
     r"(?:(?:training|jogging|track|sweat|sports?|athletic|gym|workout) ?(?:trousers|pants)|sweatpants|joggers)\b", re.IGNORECASE)
 _SPORT = re.compile(r"\b(?:athletes?|athletic|gym|fitness|workouts?|training|exercis\w+|lung(?:e|es|ing)|squat\w*|yoga|run(?:ner|ners|ning)|stretch\w*|dumbbells?|barbells?|coach(?:es)?|sports?)\b", re.IGNORECASE)
 #: «Athletic wear, modest clothing, headscarf» مدلِ تصویر را به نیم‌تنهٔ کوتاه می‌بُرد (پوسترِ ۵۲ چغر)؛ برای خانم نامِ خودِ لباس گفته می‌شود
+_COLOUR = r"(?:(?:light|dark|pale|navy|bright|soft)[- ])?(?:black|white|gr[ae]y|navy|blue|green|beige|brown|red|pink|purple|maroon|teal|olive|cream|yellow|orange)"
 _SPORTSWEAR = re.compile(
-    r"\b(?:(?:tight|fitted|form-fitting|loose|loose-fitting|modern|stylish|sleek|comfortable|modest)\s+)*(?:(?:athletic|sports?|workout|gym|yoga|fitness|active|exercise|training)[- ]?"
+    rf"(?:\b(?:an?|her|the)\s+)?\b(?:(?:tight|fitted|form-fitting|loose|loose-fitting|modern|stylish|sleek|comfortable|modest|matching)(?:,?\s+))*(?:({_COLOUR})\s+)?" r"(?:(?:athletic|sports?|workout|gym|yoga|fitness|active|exercise|training)[- ]?"
     r"(?:wear|clothes|clothing|attire|outfits?|apparel|gear|set)|activewear|sportswear|tracksuit)\b", re.IGNORECASE)
 _WORN = re.compile(r"^[^.;]{0,24}?\b(?:wearing|dressed in|clad in|in (?:an? )?(?:\w+[ -]){0,4}(?:headscarf|hijab|tunic|manteau|hoodie|jacket|coat|sweater|shirt|top|dress|uniform|chador))\b", re.IGNORECASE)
 _TEE = re.compile(r"\b(?:short[- ]sleeved? )?t-?shirts?\b", re.IGNORECASE)
+#: خوابیدن و دراز کشیدن روی تخت: چنین تصویری از خانم در تبلیغِ ایران خطر دارد، هر قدر هم پوشیده باشد
+_BED = re.compile(r"\b(?:asleep|sleep(?:s|ing)?|napping|(?:l(?:ying|ies|aying)|resting|reclin\w+) (?:down )?(?:peacefully |comfortably )?(?:in|on) (?:\w+ ){0,4}(?:bed|sofa|couch|mattress|pillows?)|in (?:her|his|their|a|the) (?:\w+ )?bed)\b", re.IGNORECASE)
 _MAN = re.compile(r"\b(?:m[ae]n|male|boys?|guys?|father|groom)\b", re.IGNORECASE)
 
 
@@ -65,7 +73,7 @@ def _loosen(text: str) -> str:
     text = _LEGS.sub("loose training trousers", text)
     who = people_only(text)
     if _WOMAN.search(who) and not _MAN.search(who):
-        text = _SPORTSWEAR.sub("a long loose tunic with baggy sweatpants", text)
+        text = _SPORTSWEAR.sub(lambda m: f"a long loose {m.group(1) + ' ' if m.group(1) else ''}tunic with baggy sweatpants", text)
         text = _PANTS.sub(lambda m: f"baggy wide-leg {m.group(1) or ''}sweatpants", text)
         return _TEE.sub("loose long-sleeved top", _TOPS.sub("loose long-sleeved top", text))
     if _WOMAN.search(who):
@@ -103,7 +111,10 @@ def modest_people(prompt: str, loosen: bool = True) -> str:
     people = people_only(text)
     woman = bool(_WOMAN.search(people))
     hers = _CLOTHES_SPORT if loosen and _SPORT.search(text) else _CLOTHES_WOMAN
-    clothes = hers if woman else _CLOTHES
+    his = _CLOTHES if _SPORT.search(text) or re.search(r"muscular|bodybuild|weightlift", text, re.I) else _CLOTHES_WORK if _WORKER.search(people) else _CLOTHES_PLAIN
+    clothes = hers if woman else his
+    if not woman and _DRESSED.search(text):                # لباسش را خودِ متن گفته؛ لباسِ دوم حرفِ متناقض است
+        return f"{text.rstrip(' .,')}, fully clothed, modest."
     who = _WOMAN.search(people) if clothes is _CLOTHES_SPORT else None
     far = who is not None and not _WORN.search(text[who.end():who.end() + 90])       # لباس ته جمله آمده و کنارِ خودِ خانم نیست
     if far or not _DRESSED.search(text):                   # لباس کنارِ خودِ آدم گفته می‌شود: مدلِ تصویر به اولِ پرامپت بیشتر گوش می‌دهد
@@ -121,11 +132,47 @@ def stricter(prompt: str, loosen: bool = True) -> str:
     parts = []
     people = people_only(text)
     if _WOMAN.search(people):
-        parts.append("the woman wears a headscarf, a long dark loose knee-length coat with long sleeves and wide straight trousers down to the shoes" if loosen
+        parts.append("the woman wears a headscarf wrapped over her hair, ears and neck, a long dark loose knee-length coat with long sleeves and wide straight trousers down to the shoes" if loosen
                      else "the woman wears a headscarf and is covered by cloth from neck to ankles")
     if _MAN.search(people) or not parts:
         parts.append("the man wears a loose crew-neck t-shirt and long trousers" if _MAN.search(people) else "the person wears a loose crew-neck t-shirt and long trousers")
     return f"Modest family-friendly photo: {' and '.join(parts)}. {text}"
+
+
+#: لباسی که خودِ همین فایل به پرامپت افزوده، و روسری در متنِ مدل؛ برای `as_man` برداشته می‌شود
+_ADDED = re.compile("|".join([r",?\s*the (?:woman|man|person) is (?:%s)" % "|".join(re.escape(c.split(", fully")[0]) for c in (_CLOTHES, _CLOTHES_PLAIN, _CLOTHES_WORK, _CLOTHES_WOMAN, _CLOTHES_SPORT)),
+                              *(re.escape(c.split(", fully")[0]) for c in (_CLOTHES_SPORT, _CLOTHES_WOMAN, _CLOTHES_PLAIN, _CLOTHES_WORK, _CLOTHES)),
+                              r",?\s*(?:everyone is )?fully clothed, modest\.?"]), re.IGNORECASE)
+_SCARF = re.compile(r"(?:,\s*|\b(?:wearing|in|with|and)\s+)(?:an? |her )?(?:(?:modest|loose|dark|light|white|black|gr[ae]y|navy|beige|green|blue|brown|simple|sports?)\s+){0,3}"
+                    r"(?:headscar(?:f|ves)|hijabs?|chadors?)\b(?:\s+and\b)?", re.IGNORECASE)
+_TO_HIM = ((r"women|ladies|girls", "men"), (r"woman|lady|girl", "man"), (r"female", "male"),
+           (r"she", "he"), (r"her(?= \w)|hers", "his"), (r"her", "him"), (r"herself", "himself"))
+
+
+def as_man(prompt: str) -> str:
+    """همان صحنه با یک آقا، برای بارِ آخر: وقتی مدلِ تصویر دو بار پوششِ خانم را رعایت نکرد (پوسترِ کششِ چغر، ۱۴۰۵/۱۰/۰۶). ورودی/خروجی: پرامپتِ انگلیسی."""
+    text = _SCARF.sub("", _ADDED.sub("", str(prompt or "")))
+    for pattern, word in _TO_HIM:
+        text = re.sub(rf"\b(?:{pattern})\b", lambda m, w=word: w.capitalize() if m.group(0)[0].isupper() else w, text, flags=re.IGNORECASE)
+    people = people_only(text)
+    if not _MAN.search(people):
+        who = _PERSON.search(people)
+        if who is not None:
+            text = f"{text[:who.start()]}{'man' if who.group(0).lower() in ('person', 'model') else 'male ' + who.group(0)}{text[who.end():]}"
+    text = re.sub(r"\b([Aa])n (?=male\b|man\b)", r"\1 ", text)
+    text = re.sub(r"\s+([,.;])", r"\1", re.sub(r"(?:,\s*){2,}", ", ", re.sub(r"\s{2,}", " ", text))).strip(" ,")
+    return modest_people(text)
+
+
+def asked_for_woman(*texts) -> bool:
+    """آیا صاحبِ فروشگاه خودش خانم خواسته یا کالا زنانه است؟ ورودی: دستور، نامِ کالا، …؛ خروجی: bool."""
+    joined = " ".join(str(t or "") for t in texts)
+    return bool(_WOMAN.search(joined) or re.search(r"(?<![آ-ی])(?:خانم|بانو|بانوان|زن|زنان|زنانه|دختر|دخترانه|مادر|عروس|دامن|روسری|مانتو)", joined))
+
+
+def in_bed(prompt: str) -> bool:
+    """آیا آدمِ این پرامپت خوابیده یا روی تخت است؟ (`modest_check.covered_image` چنین صحنه‌ای را با آقا می‌سازد.) ورودی: پرامپتِ انگلیسی؛ خروجی: bool."""
+    return has_person(prompt) and bool(_BED.search(people_only(prompt)))
 
 
 def _dress(text: str, clothes: str) -> str:

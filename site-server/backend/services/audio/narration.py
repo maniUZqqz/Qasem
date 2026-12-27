@@ -29,6 +29,7 @@ free or nearly so.
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -45,11 +46,20 @@ from .tts import TTSError
 
 logger = logging.getLogger(__name__)
 
-#: Characters per second of natural Persian narration, for the free estimate we
-#: make before spending a synthesis call. Deliberately on the slow side: over-
-#: estimating the length costs one short rewrite, under-estimating costs a
-#: sentence cut in half.
-SPEAKING_CPS = 12.5
+#: حرف در ثانیهٔ گفتارِ فارسی. از روی ۲۲ برداشتِ واقعیِ همین صدا اندازه گرفته شده (۷٫۹ تا ۱۲٫۸؛ میانگین ۹٫۶). عددِ قبلی ۱۲٫۵ بود و
+#: جملهٔ ۷ ثانیه‌ای را ۵ ثانیه حساب می‌کرد؛ نتیجه‌اش بریده شدنِ آخرِ جمله در فیلمِ خبرِ چغر بود (سناریوی ۲۵، ۱۴۰۵/۱۰/۰۶).
+SPEAKING_CPS = 9.5
+#: همان برای متنِ انگلیسی
+SPEAKING_CPS_EN = 14.5
+#: متن طوری کوتاه می‌شود که با همین تندیِ کم جا شود؛ فاصله‌اش تا MAX_TEMPO ذخیره‌ای است برای گوینده‌ای که کندتر از میانگین می‌خواند
+CALM_TEMPO = 1.12
+#: آخرین راه، وقتی متن دیگر کوتاه نمی‌شود: تندتر خواندن از بریدنِ واژهٔ آخر بهتر است
+LAST_TEMPO = 1.5
+#: تندیِ پذیرفتنیِ خواندنِ خبر. متنِ خبر را مدل بازنویسی نمی‌کند («در فهرستِ تیمِ لهستانی» شده بود «در تیمِ لهستان»؛ یعنی خبرِ نادرست)،
+#: پس کمی تندتر خوانده می‌شود، مثلِ گویندهٔ خبر
+NEWS_TEMPO = 1.4
+#: چند بار متن از روی طولِ واقعیِ صدا دوباره کوتاه و خوانده می‌شود
+MAX_REWRITES = 2
 
 #: How much `fit_audio` may compress before it stops sounding human. Matches the
 #: default there; named here because it is the number that decides whether a
@@ -68,6 +78,8 @@ class SceneAudio:
 
     path: Path
     spoken_text: str = ""
+    #: متنِ فارسیِ همان چیزی که خوانده شد (پیش از تبدیل به شکلِ گفتاری)؛ زیرنویس و پنل باید همین را نشان بدهند
+    written_text: str = ""
     silent: bool = False
     attempts: int = 0
     report: qc.AudioQCReport | None = None
@@ -92,17 +104,51 @@ class SceneAudio:
         }
 
 
+_DIGITS = re.compile(r"\d+")
+_WORD_CHAR = re.compile(r"[^\W_]")
+_MARK = re.compile("[\u064b-\u0655\u0670]")
+_LATIN = re.compile(r"[A-Za-z]")
+
+
+def count_letters(text: str) -> int:
+    """شمارِ حرف‌هایی که واقعاً گفته می‌شود: بی اعراب و نشانه‌گذاری، و هر عدد به اندازهٔ شکلِ گفته‌شده‌اش («۲۳» = «بیست و سه»)."""
+    def said(m: re.Match) -> str:
+        """عدد به حروف؛ عددِ خیلی بزرگ همان رقم‌ها می‌ماند."""
+        try:
+            return lexicon.spell_number(int(m.group(0)))
+        except (ValueError, OverflowError):
+            return m.group(0)
+
+    return len(_WORD_CHAR.findall(_DIGITS.sub(said, _MARK.sub("", text or ""))))
+
+
+def speaking_rate(text: str) -> float:
+    """حرف در ثانیه برای زبانِ همین متن (فارسی یا انگلیسی)."""
+    letters = _WORD_CHAR.findall(text or "")
+    return SPEAKING_CPS_EN if letters and len(_LATIN.findall(text)) > 0.6 * len(letters) else SPEAKING_CPS
+
+
 def estimate_seconds(text: str) -> float:
     """How long this will take to say, without asking the voice engine."""
-    letters = len([c for c in (text or "") if not c.isspace()])
-    return letters / SPEAKING_CPS if letters else 0.0
+    return count_letters(text) / speaking_rate(text)
+
+
+def letter_budget(text: str, target_duration: float) -> int:
+    """بیشترین شمارِ حرفی که آرام در این صحنه گفته می‌شود. ورودی: متن (برای زبانش)، طولِ صحنه؛ خروجی: عدد."""
+    return max(12, int(target_duration * CALM_TEMPO * speaking_rate(text)))
 
 
 def fits(text: str, target_duration: float) -> bool:
-    """Will this fit the scene window without being rushed or cut?"""
-    if target_duration <= 0:
-        return True
-    return estimate_seconds(text) <= target_duration * MAX_TEMPO
+    """Will this fit the scene window without being rushed or cut?
+
+    مرز همان تندیِ طبیعی (MAX_TEMPO) است: جمله‌ای که فقط چند حرف بلندتر است دست نمی‌خورد، چون هر کوتاه کردن چیزی از معنا کم می‌کند
+    («زانو را به سمتِ سینه بیاورید» شده بود «زانو را بیاورید»)."""
+    return target_duration <= 0 or count_letters(text) <= target_duration * tempo_limit(text) * speaking_rate(text)
+
+
+def tempo_limit(text: str) -> float:
+    """تندترین خواندنی که هنوز طبیعی است: برای جملهٔ خبر (با «به گزارشِ …») `NEWS_TEMPO`، برای بقیه `MAX_TEMPO`."""
+    return NEWS_TEMPO if _CREDIT.match(text or "") else MAX_TEMPO
 
 
 TIGHTEN_SYSTEM = (
@@ -117,32 +163,84 @@ def build_tighten_prompt(text: str, max_seconds: float, max_letters: int) -> str
     """پرامپتِ «این جملهٔ گفتار را کوتاه کن تا در `max_seconds` ثانیه / `max_letters` حرف جا شود» برای مدل."""
     return (
         "Shorten this Persian narration line so it can be spoken calmly in "
-        f"{max_seconds:.1f} seconds — at most about {max_letters} letters "
+        f"{max_seconds:.1f} seconds — at most {max(4, int(max_letters / 4.3))} words and about {max_letters} letters "
         "(spaces excluded).\n\n"
         f"Original line:\n{text}\n\n"
         "Rules:\n"
         "- Persian only. Keep the same meaning and the same selling point.\n"
-        "- Keep the product name and any number that was already there.\n"
-        "- Remove filler and adjectives before removing information.\n"
+        "- Keep the product name, any number that was already there, and the news source at the start («به گزارشِ …») if there is one.\n"
+        "- Remove filler, politeness and adverbs («به آرامی»، «حتماً») first. An instruction keeps what is moved or done, to where, and for how long.\n"
         "- It must be a complete sentence, not a fragment.\n"
         "- Do not invent anything that was not in the original.\n\n"
         'Answer exactly: {"text": "..."}'
     )
 
 
-def tighten(text: str, target_duration: float, *, store=None, job=None) -> tuple[str, bool]:
+_UNIT = re.compile(r"[^.!؟?؛;،,\n]+[.!؟?؛;،,\n]*")
+_SENTENCE_END = re.compile(r"[.!؟?؛;\n]\s*$")
+#: بندی که با این‌ها شروع شود بی بندِ قبلی معنا ندارد
+_LEANING = re.compile(r"^(?:و|که|تا|چون|زیرا|اما|ولی|بلکه|یا|پس|سپس|هم|نیز|بنابراین|این|آن|آنها|همان|همین(?! (?:حالا|امروز|الان|امشب)))\b")
+#: بندی که با این‌ها شروع شود بی بندِ بعدی معنا ندارد («اگر تیم ببرد، …»)
+_OPENING = re.compile(r"^(?:اگر|وقتی|هنگامی که|زمانی که|در صورتی که|در حالی که|با اینکه|هرچند|هرگاه)\b")
+#: بندِ قیدیِ اولِ جمله («برای رسیدن به هدف، …»)؛ بی آن هم جمله کامل است. بندی که این‌طور شروع نشود نهادِ جمله است و حذف نمی‌شود
+_ASIDE = re.compile(r"^(?:برای|با|در|از|پس از|بعد|قبل|پیش|هنگام|موقع|امروز|امسال|همیشه|بدون|علاوه|به (?:کمک|لطف|جای|دلیل))\b")
+#: فعل‌های گذشته‌ای که بند رویشان تمام می‌شود («… قهرمانِ جهان شدند،»)؛ بقیه را `phrases.is_verb` می‌شناسد
+_PAST = re.compile(r"^(?:ن)?(?:کرد|شد|بود|گرفت|رسید|رفت|داد|زد|آورد|برد|باخت|یافت|گفت|خورد|شکست)(?:م|ی|یم|ید|ند)?$")
+#: منبعِ خبر؛ هر چه کوتاه شود این می‌ماند
+_CREDIT = re.compile(r"^\s*(?:به گزارشِ?|به نقل از)\s[^،,.]{2,30}[،,:]\s*")
+
+
+def whole_part(text: str, max_letters: int) -> str:
+    """نخستین تکهٔ کاملِ متن که صحنه را پر می‌کند (وگرنه بلندترینشان)، بی کمکِ مدل. ورودی: متن، سقفِ حرف؛ خروجی: تکه، یا '' اگر تکهٔ سالمی نبود.
+
+    فقط سرِ نشانه‌گذاری می‌بُرد و تکه باید به آخرِ جمله یا به فعل برسد («همین حالا با چغر شروع کنید.» از «برای رسیدن به هدف، همین حالا …»). منبعِ خبر همیشه می‌ماند."""
+    from apps.thumbs.phrases import is_verb
+
+    credit = _CREDIT.match(text or "")
+    lead = credit.group(0).strip() + " " if credit else ""
+    units = [u.strip() for u in _UNIT.findall((text or "")[credit.end() if credit else 0:]) if u.strip()]
+    room, best = max_letters - count_letters(lead), ""
+    closed = [bool(_SENTENCE_END.search(u) or (w := u.rstrip(" .!؟?؛;،,").split()) and (is_verb(w[-1]) or _PAST.match(_MARK.sub("", w[-1])))) for u in units]
+    for a in range(len(units)):
+        if a and (_LEANING.match(units[a]) or not (closed[a - 1] or _ASIDE.match(units[a - 1]))):
+            continue
+        for b in range(a, len(units)):
+            last = units[b].rstrip(" .!؟?؛;،,")
+            if a == b and b < len(units) - 1 and _OPENING.match(units[a]) and not _SENTENCE_END.search(units[b]):
+                continue
+            if not last or not (closed[b] or b == len(units) - 1):
+                continue
+            part = " ".join(units[a:b + 1]).rstrip(" ؛;،,")
+            if len(part.split()) >= 3 and count_letters(best) < count_letters(part) <= room:
+                best = part
+        if count_letters(best) >= room / 2:
+            break                              # حرفِ اصلی معمولاً اول گفته می‌شود؛ تکهٔ بعدی فقط وقتی که اولی نبود یا خیلی کوتاه بود
+    if not best:
+        return ""
+    return lead + (best if best[-1] in ".!؟?" else best + ".")
+
+
+def tighten(text: str, target_duration: float, *, store=None, job=None, max_letters: int = 0) -> tuple[str, bool]:
     """Rewrite one line short enough to fit. Returns (text, was_tightened).
+
+    اول مدل جمله را کوتاه می‌نویسد؛ جوابی که باز بلند باشد، منبعِ خبر را انداخته باشد یا عددِ تازه آورده باشد پذیرفته نمی‌شود و `whole_part` جایش را می‌گیرد.
+    `max_letters` را `narrate_scene` می‌دهد، وقتی طولِ واقعیِ صدا را اندازه گرفته است. جملهٔ خبر هرگز به مدل داده نمی‌شود: یا یک بندِ کاملِ خودش
+    می‌ماند (`whole_part`)، یا همان می‌ماند و تندتر خوانده می‌شود.
 
     Never raises and never returns something longer than what it was given. A
     voice job that dies because the shortening model was unreachable would be a
     worse outcome than a slightly rushed sentence, so every failure path here
     returns the original text and lets the QC axes report the consequence.
     """
-    if fits(text, target_duration):
+    if not max_letters and fits(text, target_duration):
         return text, False
 
-    budget = max(1.0, target_duration * MAX_TEMPO)
-    max_letters = max(12, int(budget * SPEAKING_CPS))
+    max_letters = max_letters or letter_budget(text, target_duration)
+    budget = max_letters / speaking_rate(text)
+    if _CREDIT.match(text):
+        shorter = whole_part(text, max(max_letters, int(target_duration * NEWS_TEMPO * speaking_rate(text))))
+        return (shorter, True) if shorter and count_letters(shorter) < count_letters(text) else (text, False)
+    parsed = None
     try:
         from apps.ai.models import AIRequest
         from apps.ai.services import recorded_json_call
@@ -154,7 +252,7 @@ def tighten(text: str, target_duration: float, *, store=None, job=None) -> tuple
             store=store,
             task_type=AIRequest.TaskType.REASONING,
             prompt_id="narration_tighten",
-            prompt_version="1",
+            prompt_version="3",
             provider=text_provider(store),
             models=models_for(TASK_REASONING),
             prompt=build_tighten_prompt(text, budget, max_letters),
@@ -167,15 +265,33 @@ def tighten(text: str, target_duration: float, *, store=None, job=None) -> tuple
         )
     except Exception as exc:  # noqa: BLE001 — shortening is an optimisation
         logger.info("Could not tighten narration: %s", exc)
-        return text, False
 
-    shorter = str((parsed or {}).get("text", "")).strip()
-    # Both guards matter: a model that returns the same line, or a longer one,
-    # has not helped, and accepting it would mean reporting `tightened=True`
-    # about a line we did not change.
-    if not shorter or len(shorter) >= len(text):
+    shorter = str((parsed or {}).get("text", "") or "").strip()
+    if shorter and _CREDIT.match(text) and not _CREDIT.match(shorter):
+        shorter = ""
+    if set(_DIGITS.findall(shorter)) - set(_DIGITS.findall(text)):
+        shorter = ""
+    # A model that returns the same line, a longer one, or one that still does
+    # not fit has not helped: the longest whole piece that fits takes its place.
+    if not shorter or count_letters(shorter) > max_letters * 1.05:
+        shorter = whole_part(shorter, max_letters) or whole_part(text, max_letters) or shorter
+    if not shorter or count_letters(shorter) >= count_letters(text):
         return text, False
     return shorter, True
+
+
+def fit_script(scenes: list[dict], *, store=None, job=None) -> list[dict]:
+    """گفتارِ هر صحنهٔ فیلم‌نامهٔ تازه را همان موقعِ نوشتن به طولِ صحنه می‌رساند (درجا)، تا مالک متنِ نهایی را در پنل ببیند.
+
+    ورودی: صحنه‌ها (`narration`، `duration`)؛ خروجی: شرحِ اصلاح‌ها برای `parsed["repairs"]`."""
+    fixes = []
+    for position, scene in enumerate(scenes, start=1):
+        said = str(scene.get("narration") or "").strip()
+        shorter, changed = tighten(said, float(scene.get("duration") or 0), store=store, job=job) if said else (said, False)
+        if changed:
+            scene["narration"] = shorter
+            fixes.append({"scene": position, "fix": f"گفتار از صحنه بلندتر بود و کوتاه شد؛ متنِ قبلی: «{said}»"})
+    return fixes
 
 
 def _synthesize(tts, text: str, out_path: Path) -> Path:
@@ -215,24 +331,25 @@ def narrate_scene(
         return SceneAudio(path=out_path, silent=True)
 
     # --- what the voice should actually say -------------------------------
-    spoken = lexicon.apply(text, store)
-    spoken, was_tightened = tighten(spoken, target_duration, store=store, job=job)
+    # متنِ نوشته‌شده کوتاه می‌شود، نه شکلِ گفتاری‌اش: زیرنویس باید همان جمله را با املای درست نشان بدهد
+    written, was_tightened = tighten(text.strip(), target_duration, store=store, job=job)
+    spoken = lexicon.apply(written, store)
 
-    result = SceneAudio(path=out_path, spoken_text=spoken, tightened=was_tightened)
-    if was_tightened:
-        result.warnings.append(
-            f"نریشن {label} برای جا شدن در صحنه کوتاه‌تر نوشته شد"
-        )
+    result = SceneAudio(path=out_path, spoken_text=spoken, written_text=written, tightened=was_tightened)
     unresolved = lexicon.unresolved_latin(spoken, store)
     if unresolved:
+        from .fa_pron.latin import speak_latin
+
         result.warnings.append(
-            f"تلفظ این کلمه‌ها را نداریم و حرف‌به‌حرف خوانده می‌شوند: "
-            f"{'، '.join(unresolved[:5])}"
+            "تلفظِ این نام‌ها ثبت نشده و گوینده آن‌ها را این‌طور می‌خواند؛ اگر درست نیست، در «تلفظ‌های فروشگاه» بنویسید: "
+            + "، ".join(f"{w} ⇐ «{speak_latin(w)[0]}»" for w in unresolved[:5])
         )
 
     best: tuple[float, Path, qc.AudioQCReport | None] | None = None
+    rewrites = attempt = 0
 
-    for attempt in range(1, max_attempts + 1):
+    while attempt < max_attempts + rewrites:
+        attempt += 1
         result.attempts = attempt
         raw = work / f"{out_path.stem}_take{attempt}.mp3"
         try:
@@ -240,7 +357,7 @@ def narrate_scene(
             # PCM .wav rather than encoding an .mp3 it would only decode again).
             raw = _synthesize(tts, spoken, raw)
         except TTSError:
-            if attempt == 1:
+            if best is None:
                 raise
             # A later take failing is survivable: an earlier one exists.
             logger.info("Narration take %s failed for %s", attempt, label)
@@ -251,14 +368,27 @@ def narrate_scene(
         raw = polish.maybe_polish(raw, work / f"{out_path.stem}_polished{attempt}.wav")
 
         raw_seconds = probe_duration(raw)
-        if raw_seconds > target_duration * MAX_TEMPO + 0.05:
+        limit = tempo_limit(written)
+        too_long = raw_seconds > target_duration * limit + 0.05
+        if too_long and best is not None:
+            break                              # برداشتِ سالمی داریم؛ برداشتِ بلندتر جایش را نمی‌گیرد
+        if too_long and rewrites < MAX_REWRITES:
+            # این گوینده کندتر از برآورد خواند: متن به اندازهٔ سرعتِ واقعیِ خودش کوتاه و دوباره خوانده می‌شود، نه بریده
+            room = int(count_letters(written) * target_duration * CALM_TEMPO / raw_seconds)
+            shorter, changed = tighten(written, target_duration, store=store, job=job, max_letters=max(12, room))
+            if changed:
+                rewrites += 1
+                written, spoken = shorter, lexicon.apply(shorter, store)
+                result.written_text, result.spoken_text, result.tightened = written, spoken, True
+                continue
+        if too_long:
             result.warnings.append(
                 f"نریشن {label} ({raw_seconds:.1f} ثانیه) از پنجره‌ی صحنه "
-                f"({target_duration:.1f} ثانیه) بلندتر است"
+                f"({target_duration:.1f} ثانیه) بلندتر است و تندتر خوانده می‌شود؛ متنش را کوتاه‌تر کنید"
             )
 
         candidate = work / f"{out_path.stem}_fit{attempt}.m4a"
-        fit_audio(raw, candidate, target_duration, max_tempo=MAX_TEMPO)
+        fit_audio(raw, candidate, target_duration, max_tempo=LAST_TEMPO if too_long else limit)
 
         if not score:
             _publish(candidate, out_path)
@@ -291,11 +421,13 @@ def narrate_scene(
         if not report.judged or report.acceptable:
             break
 
-        if attempt < max_attempts:
+        if attempt < max_attempts + rewrites:
             result.warnings.append(
                 f"صدای {label} نمره‌ی {report.overall:.0f} گرفت و دوباره ساخته شد"
             )
 
+    if result.tightened:
+        result.warnings.append(f"نریشن {label} برای جا شدن در صحنه کوتاه‌تر نوشته شد: «{result.written_text}»")
     if best is None:
         # Every take failed after the first one already succeeded — not
         # reachable through the loop above, but silence is the safe floor.

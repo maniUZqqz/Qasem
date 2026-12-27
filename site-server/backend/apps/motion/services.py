@@ -494,7 +494,7 @@ def _ensure_audio(render: MotionRender, dest: Path) -> bool:
     elif not has and not render.plan_id and render.mode != MotionRender.Mode.CODE and (render.options or {}).get("music", True):
         # رندری که استودیوی صدا ندارد (قالبی، از کمپین یا API): بی انتخابِ کاربر هم موسیقیِ زمینه می‌گیرد؛ options.music = false خاموشش می‌کند
         try:
-            bed = sound.add_bed(render.store, dest)
+            bed = sound.add_bed(render.store, dest, mood=sound.mood_of(render.spec), turn=render.pk)
             if bed:
                 has, info["mux"], info["music"] = True, "bed", bed
         except Exception as exc:  # noqa: BLE001 — موسیقی ننشست ⇒ همان ویدیوی بی‌صدا

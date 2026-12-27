@@ -140,6 +140,34 @@ def _free_shot(ctx, shot, coll, sensor, cam_pos):
 CAM_FLOOR_CLEARANCE = 0.05
 
 
+#: دوربینِ کالا دستِ‌کم این‌قدر بالای رویهٔ پایه می‌ماند (متر): پایین‌تر از آن، لبهٔ پایه پایینِ کالا را می‌پوشاند
+PRODUCT_CLEARANCE = 0.012
+#: دایرهٔ تاریِ پذیرفتنی = حسگر ÷ این عدد (در ویدیوی ۱۰۸۰ حدودِ یک‌ونیم پیکسل)
+COC_DIVISOR = 1200.0
+#: بیشترین زاویه‌ای که دوربین (یا خودِ کالا) در هر حرکت از روبه‌رو دور می‌شود
+SWING = {'hero_orbit': 20.0, 'arc_left': 30.0, 'arc_right': 30.0, 'turntable': 90.0, 'orbit_full': 90.0, 'orbit_left': 9.0, 'orbit_right': 9.0,
+         'drift': 3.0, 'reveal_pull': 26.0}
+
+
+def product_depth(dims, move, azimuth=0.0):
+    """عمقِ کالا در راستای نگاهِ دوربین (متر)، در بدترین زاویهٔ همان حرکت؛ ورودی: dims، move، azimuth به درجه؛ خروجی: float."""
+    w, d = float(dims[0]), float(dims[1])
+    a = math.radians(min(90.0, abs(azimuth) + SWING.get(move, 0.0)))
+    if a >= math.atan2(w, d or 1e-6):
+        return math.hypot(w, d)
+    return w * math.sin(a) + d * math.cos(a)
+
+
+def product_fstop(fstop, depth, dist, lens, sensor, widest=22.0):
+    """دیافراگمی که کلِ عمقِ کالا را واضح نگه دارد؛ هرگز بازتر از دیافراگمِ خودِ نما.
+
+    ورودی: fstop (نما)، depth و dist به متر، lens و sensor به میلی‌متر، widest (سقفِ عدد)؛ خروجی: عددِ f.
+    چرا: عکسِ تبلیغاتیِ کالا با f/11 تا f/16 گرفته می‌شود. نماهای استیج f/3.5 داشتند و از ۷۰ سانتی‌متری فقط ۲ سانت واضح بود: کالای
+    واقعیِ پهن (آبپاش) سراسر تار می‌شد. زمینهٔ دور با همین دیافراگم هم نرم می‌ماند."""
+    need = depth * 1000.0 * lens ** 2 / (2.0 * (sensor / COC_DIVISOR) * (dist * 1000.0) ** 2)
+    return max(fstop, min(widest, need))
+
+
 def build(ctx, series):
     """series(kind, id, anchor, frame) ⇐ نقطهٔ جهانیِ لنگرِ سوژه در آن فریم."""
     sc = bpy.context.scene
@@ -187,7 +215,16 @@ def build(ctx, series):
         cam_data.clip_end = 60
         cam_data.dof.use_dof = bool(ctx.quality.get('dof', True)) and rnd.get('dof') is not False
         fstop = float(rnd.get('fstop') or fr.get('fstop', 2.8))
-        cam_data.dof.aperture_fstop = max(0.7, fstop / max(0.2, float(rnd.get('dof_strength') or 1.0)))
+        strength = max(0.2, float(rnd.get('dof_strength') or 1.0))
+        fstop = max(0.7, fstop / strength)
+        prod = ctx.products.get(subj['id']) if subj['type'] == 'product' else None
+        depth = product_depth(prod.dims, move, float(fr.get('azimuth', 0.0))) if prod is not None else 0.0
+        if prod is not None and not rnd.get('fstop') and 'fstop' not in (shot.get('params') or {}):      # دیافراگمِ خواستهٔ کاربر دست نمی‌خورد
+            fstop = product_fstop(fstop, depth / max(1.0, strength / 1.25), dist, lens, sensor)
+        cam_data.dof.aperture_fstop = fstop
+        cam_min = floor_min
+        if prod is not None and not ctx.c['actors']:                      # کالای روی پایه: دوربین بالای رویهٔ پایه می‌ماند
+            cam_min = max(floor_min, p0.z - prod.dims[2] * prod.base['scale'][2] * 0.5 + PRODUCT_CLEARANCE)
         cam_data.dof.aperture_blades = 7
         cam = bpy.data.objects.new('cam.' + shot['id'], cam_data)
         link(cam, coll)
@@ -266,8 +303,10 @@ def build(ctx, series):
             if move == 'rack_focus' and rack:
                 other = series(rack.split(':')[0], rack.split(':')[1], 'product' if rack.startswith('product') else 'eyes', f)
                 fpt = other.lerp(fpt, ease_inout(min(1.0, max(0.0, (u - 0.35) / 0.4))))
-            if pos.z < floor_min:                    # هرگز زیرِ کف: بدونِ این، دوربینِ پایین از پشتِ کف می‌دید ⇒ قابِ تاریک
-                pos.z = floor_min
+            elif prod is not None and 'focus' not in fr:                  # فوکوس روی رویهٔ جلوی کالا، نه وسطِ توپُرِ آن
+                fpt = fpt + dirv * (depth * 0.3)
+            if pos.z < cam_min:                      # هرگز زیرِ کف: بدونِ این، دوربینِ پایین از پشتِ کف می‌دید ⇒ قابِ تاریک
+                pos.z = cam_min
             locs.append(pos[:])
             aims.append(look[:])
             focs.append(fpt[:])

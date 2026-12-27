@@ -229,7 +229,7 @@ def generate(payload: dict, *, base_url: str = "agent://any", timeout_s: int = 6
 
     logger.info("ollama(remote): %s queued as %s (model=%s)", JOB_KIND, job.uid, body.get("model"))
     try:
-        job = compute.wait(job, timeout_s=int(timeout_s), poll=POLL_SECONDS, on_tick=on_tick)
+        job = compute.wait(job, timeout_s=int(timeout_s), poll=POLL_SECONDS, on_tick=on_tick, queue_s=getattr(on_tick, "queue_s", None))
     except compute.ComputeTimeout as exc:
         raise OllamaTimeout(
             f"سرورِ پردازش در {int(timeout_s)} ثانیه جوابِ مدل {body.get('model')} را نداد."

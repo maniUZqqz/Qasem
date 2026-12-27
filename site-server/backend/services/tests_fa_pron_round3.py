@@ -221,6 +221,9 @@ class SlashAsDecimal(unittest.TestCase):
         """آزمون: a plain fraction stays a fraction."""
         self.assertEqual(norm("۱/۲ کیلو"), "یک دوم کیلو")
         self.assertEqual(norm("۳/۴ لیتر"), "سه چهارم لیتر")
+        for text, said in (("ورودی ۱ ۱/۲ اینچ", "ورودی یک و نیم اینچ"), ("لوله ۲ ۱/۴ اینچ", "لوله دو و یک چهارم اینچ"), ("1-1/2 اینچ", "یک و نیم اینچ"),
+                           ("شیر ۱/۲ اینچ", "شیر نیم اینچ"), ("سایز ۳/۴ اینچ", "سایز سه چهارم اینچ"), ("ساعت ۱۲/۳۰", norm("ساعت ۱۲/۳۰"))):
+            self.assertEqual(norm(text), said)
         self.assertEqual(norm("۳/۴"), "سه چهارم")
         self.assertEqual(norm("۲/۵"), "دو پنجم", "no unit: the fraction")
 

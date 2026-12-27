@@ -137,15 +137,34 @@ def calm_score(st: dict) -> float:
     return float(max(0.0, 1.0 - min(1.0, st["std"] * 3.2 + st["edge"] * 2.4)))
 
 
-def slot_scores(rgb: np.ndarray, fmt: str, W: int, H: int, subject_box) -> dict:
-    """امتیازِ هر «جا» برای نشستنِ متن: آرام‌بودن منهای هم‌پوشانی با سوژه."""
+def faces_of(rgb: np.ndarray) -> list[list[float]]:
+    """صورت‌های عکس (YuNet، روی همین سرور): فهرستِ [x0, y0, x1, y1] به کسرِ عکس، بزرگ‌ترین اول. نبودِ مدل یا خطا ⇒ [] (یعنی «ندیدم»، نه «آدم ندارد»).
+
+    طراحیِ ۷۴ چغر (۱۰/۰۶) تیتر را روی صورتِ دو ورزشکار چاپ کرد و نمرهٔ ۱۰۰ گرفت؛ آرامی و برجستگی صورت را نمی‌شناسند."""
+    try:
+        from services.video import faces
+
+        found = faces._yunet(cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)) or []
+    except Exception:  # noqa: BLE001
+        return []
+    keep = sorted((b for b in found if b.area >= 0.0012), key=lambda b: -b.area)[:8]
+    return [[round(b.x, 4), round(b.y, 4), round(b.x + b.w, 4), round(b.y + b.h, 4)] for b in keep]
+
+
+def face_cover(rect, faces: list) -> float:
+    """بیشترین سهمی از یک صورت که این مستطیل می‌پوشاند (۰ تا ۱). ورودی: مستطیل، صورت‌ها؛ خروجی: float."""
+    return max((grid.overlap_area(rect, f) / max(1e-9, grid.area(f)) for f in faces or []), default=0.0)
+
+
+def slot_scores(rgb: np.ndarray, fmt: str, W: int, H: int, subject_box, faces: list | None = None) -> dict:
+    """امتیازِ هر «جا» برای نشستنِ متن: آرام‌بودن منهای هم‌پوشانی با سوژه و با صورتِ آدم‌ها."""
     out = {}
     for name in ("top", "bottom", "middle", "left", "right", "tl", "tr", "bl", "br"):
         r = grid.slot(name, fmt, W, H)
         st = region_stats(rgb, r)
         ov = grid.overlap_area(r, subject_box) / max(1e-9, grid.area(r))
         out[name] = {"rect": [round(v, 4) for v in r], "calm": round(calm_score(st), 3), "luma": round(st["luma"], 3),
-                     "subject_overlap": round(ov, 3), "score": round(calm_score(st) - 0.9 * ov, 3)}
+                     "subject_overlap": round(ov, 3), "score": round(calm_score(st) - 0.9 * ov - 0.9 * face_cover(r, faces), 3)}
     return out
 
 
@@ -167,7 +186,8 @@ def analyze(img: Image.Image, *, fmt: str = "orig", facts: dict | None = None, f
     dom, accent = colorx.pick_dominant_and_accent(pal)
     bg = border_stats(rgb)
     bg_hex = colorx.rgb_to_hex(bg["median"])
-    scores = slot_scores(rgb, fmt, W, H, sub["box"])
+    faces = faces_of(rgb) if alpha is None and sub["method"] != "plain-bg" else []
+    scores = slot_scores(rgb, fmt, W, H, sub["box"], faces)
     best_slot = max(scores, key=lambda k: scores[k]["score"])
     area = (sub["box"][2] - sub["box"][0]) * (sub["box"][3] - sub["box"][1])
     out = {
@@ -180,7 +200,7 @@ def analyze(img: Image.Image, *, fmt: str = "orig", facts: dict | None = None, f
                        "luma": round(colorx.luminance(bg["median"]), 3)},
         "subject": {"box": [round(v, 4) for v in sub["box"]], "area": round(float(area), 4), "method": sub["method"],
                     "center": [round((sub["box"][0] + sub["box"][2]) / 2, 4), round((sub["box"][1] + sub["box"][3]) / 2, 4)]},
-        "slots": scores, "best_text_slot": best_slot, "has_alpha": alpha is not None,
+        "faces": faces, "slots": scores, "best_text_slot": best_slot, "has_alpha": alpha is not None,
         "findings": [f.get("what") for f in (findings or []) if isinstance(f, dict)],
     }
     out["_mask"] = mask

@@ -169,6 +169,14 @@ class PromiseTests(SimpleTestCase):
         self.assertNotIn("points", schema["properties"])
         self.assertIs(ai.with_points_key(schema, "معرفیِ چغر"), schema)
         self.assertIn("benefit of the product", ai.points_rule("آبپاش: سه مزیتِ واقعی"))
+        one = "توسعهٔ فردی: یک عادتِ کوچکِ هرروزه که تمرین را پیوسته نگه می‌دارد"
+        self.assertEqual((ai.wanted_points(one), ai.wanted_points("معرفیِ چغر"), ai.wanted_points("یک کارت برای هدیه")), (3, 0, 0))
+        self.assertIn("NAMES that one thing", ai.points_rule(one))
+        self.assertEqual(ai.with_points_key({"properties": {}, "required": []}, one)["required"], ["points"])
+        vague = [{"type": "title", "title": "یک عادت"}, {"type": "checklist", "title": "چطور؟", "items": ["تعیین زمان", "فقط ۵ دقیقه", "هر روز"]}, {"type": "cta", "title": "شروع کنید"}]
+        said = ["هر شب پیش از خواب پنج دقیقه حرکاتِ کششی انجام دهید", "لباسِ تمرین را از شبِ قبل کنارِ تخت بگذارید", "اگر یک روز جا افتاد فردا همان پنج دقیقه را انجام دهید"]
+        fixed = ai.place_points(vague, said, one)
+        self.assertEqual((fixed[1]["items"], fixed[1]["title"]), (said, "یک عادتِ کوچکِ هرروزه"))
 
     def test_the_viewer_always_learns_where_to_go(self):
         """بی شماره و نشانی در ایده، سایتِ ثبت‌شدهٔ فروشگاه می‌آید؛ اگر شماره‌ای روی صفحه هست چیزی اضافه نمی‌شود."""

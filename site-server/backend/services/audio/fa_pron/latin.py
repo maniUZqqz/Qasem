@@ -270,6 +270,18 @@ def transliterate(word: str) -> str:
 
 
 _TOKEN = re.compile(r"[A-Za-z][A-Za-z0-9'’\-]*|[A-Za-z]+")
+#: نامی که با حرفِ بزرگ نوشته شده ولی هجا دارد (BOOMI، SODO، CUDU) واژه است، نه سرواژه (BBL، PDF، HTML)
+_CAPS_NAME = re.compile(r"[^AEIOU]?(?:[AEIOU]{1,2}[^AEIOU])*[AEIOU]{0,2}")
+
+
+def is_caps_name(letters: str) -> bool:
+    """آیا این واژهٔ تمام‌بزرگ خواندنی است؟ ورودی: حرف‌های لاتین؛ خروجی: bool."""
+    return letters.isupper() and len(letters) >= 4 and bool(re.search(r"[^AEIOU]", letters)) and bool(_CAPS_NAME.fullmatch(letters))
+
+
+def speak_name(letters: str) -> str:
+    """نامِ تمام‌بزرگ به شکلِ گفتاری: BOOMI ⇒ «بومی»؛ «U» در نام‌ها «او» است، نه «اَ»ِ cut. ورودی: حرف‌ها؛ خروجی: متنِ فارسی."""
+    return transliterate(re.sub(r"(?<!o)u", "oo", letters.lower()))
 
 
 def speak_latin(token: str) -> tuple[str, bool]:
@@ -292,8 +304,10 @@ def speak_latin(token: str) -> tuple[str, bool]:
         pieces = re.findall(r"[A-Za-z]+|\d+", raw)
         spoken = []
         for p in pieces:
-            spoken.append(p if p.isdigit() else spell_letters(p))
-        return " ".join(spoken), False
+            spoken.append(p if p.isdigit() else speak_name(p) if is_caps_name(p) else spell_letters(p))
+        return " ".join(spoken), any(is_caps_name(p) for p in pieces)
+    if is_caps_name(letters):
+        return speak_name(letters), True
     if letters.isupper() and 2 <= len(letters) <= 5:
         return spell_letters(letters), False
     if len(letters) == 1:

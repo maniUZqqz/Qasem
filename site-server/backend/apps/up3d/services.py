@@ -22,6 +22,7 @@ from up3d.assets import registry
 from up3d.tts import TTSError
 from up3d.validate import needs_v13, repair, validate
 
+from . import own_voice
 from .models import FINAL, AiSettings, Job, Project, SceneVersion, Worker
 
 DATA = str(settings.UP3D_DATA_DIR)
@@ -578,6 +579,7 @@ def process_prepare(job):
     job.started = timezone.now()
     job.set_state('SCENE_BUILDING', 'آماده‌سازی: برچسب، صدا، هماهنگیِ لب')
     ai = AiSettings.get()
+    own_voice.begin()
     doc = job.params.get('document') or job.version.document
     overrides = job.params.get('quality') or None
     try:
@@ -590,7 +592,7 @@ def process_prepare(job):
         job.add_log('صدای آنلاین در دسترس نیست (%s)؛ این رندر بی‌صدا ادامه می‌یابد. وقتی سرویسِ صدا برگشت دوباره رندر بگیرید تا صدادار شود.' % str(exc)[:200])
         job.report = {**(job.report or {}), 'silent_fallback': str(exc)[:300]}
         job.save(update_fields=['report'])
-        info = pipeline.prepare(doc, job_dir(job), job.profile, {'api_key': ''}, log=job.add_log, reg=reg(), profile_overrides=overrides)
+        info = pipeline.prepare(doc, job_dir(job), job.profile, {'api_key': '', 'silent': True}, log=job.add_log, reg=reg(), profile_overrides=overrides)
     if job.kind == 'render':
         job.frames_total = len(range(1, info['frames'] + 1, info['frame_step']))
     job.owner = 'worker'
@@ -913,7 +915,9 @@ def orchestrate_once():
     did = 0
     for job in Job.objects.filter(cancel_requested=True, owner='panel').exclude(state__in=FINAL):
         job.set_state('CANCELLED', 'لغو شد')
-    for job in Job.objects.filter(owner='panel').exclude(state__in=FINAL).order_by('created')[:5]:
+    # نقشهٔ صحنه (چند ثانیه) پیش از آماده‌سازیِ رندر (صدای هر جمله روی کارتِ گرافیک، چند دقیقه): کاربری که پروژه ساخته پشتِ صدای دیگری نماند
+    todo = sorted(Job.objects.filter(owner='panel').exclude(state__in=FINAL).order_by('created')[:5], key=lambda j: j.kind != 'plan')
+    for job in todo:
         try:
             if job.kind == 'plan' and job.state == 'PENDING':
                 process_plan(job)

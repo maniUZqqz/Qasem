@@ -16,7 +16,7 @@
       "elevation": 28,
       "distance": 1.9,
       "size": 1.3,
-      "power": 140,
+      "power": 112,
       "kelvin": 5000,
       "target": "face"
     },
@@ -36,7 +36,7 @@
       "elevation": 40,
       "distance": 1.6,
       "size": 0.5,
-      "power": 130,
+      "power": 95,
       "kelvin": 5600,
       "target": "face"
     },
@@ -55,13 +55,14 @@
       "type": "AREA",
       "position": [
         0,
-        1.0,
-        0.25
+        1.7,
+        0.7
       ],
       "size": 3.0,
-      "power": 55,
+      "power": 52,
       "kelvin": 4200,
-      "target": "backdrop"
+      "target": "backdrop",
+      "size_y": 1.6
     }
   ],
   "world": {

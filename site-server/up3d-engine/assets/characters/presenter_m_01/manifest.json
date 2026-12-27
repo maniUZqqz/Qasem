@@ -10,6 +10,7 @@
     "en": "Male ~32, short dark hair, smart-casual. Confident presenter."
   },
   "gender": "male",
+  "default": true,
   "order": 2,
   "provider": "mpfb",
   "rig": "default",
@@ -19,7 +20,7 @@
     "age": 0.5,
     "muscle": 0.55,
     "weight": 0.5,
-    "height": 0.62,
+    "height": 0.555,
     "proportions": 0.65,
     "race": {
       "african": 0.03,
@@ -28,20 +29,21 @@
     }
   },
   "skin": "skins/young_caucasian_male2/young_caucasian_male2.mhmat",
+  "skin_tint": "#dfbfa6",
   "skin_type": "ENHANCED_SSS",
   "skin_detail": 1.0,
   "eyebrows": "eyebrows/eyebrow009/eyebrow009.mhclo",
   "eyelashes": "eyelashes/eyelashes02/eyelashes02.mhclo",
-  "hair": "hair/short02/short02.mhclo",
+  "hair": "hair/short04/short04.mhclo",
   "hair_color": "#1c120d",
   "eye_color": "#3d2616",
   "clothes": [
-    "clothes/male_casualsuit02/male_casualsuit02.mhclo",
+    "clothes/male_casualsuit01/male_casualsuit01.mhclo",
     "clothes/shoes01/shoes01.mhclo"
   ],
   "outfits": {
     "casual": [
-      "clothes/male_casualsuit02/male_casualsuit02.mhclo",
+      "clothes/male_casualsuit01/male_casualsuit01.mhclo",
       "clothes/shoes01/shoes01.mhclo"
     ],
     "elegant": [
@@ -68,6 +70,11 @@
       "type": "color",
       "default": "#1c120d",
       "label": "رنگِ مو"
+    },
+    "skin_tint": {
+      "type": "color",
+      "default": "#dfbfa6",
+      "label": "رنگِ پوست"
     }
   },
   "license": "CC0 (MakeHuman/MPFB2 system assets)"

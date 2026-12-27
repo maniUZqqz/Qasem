@@ -167,6 +167,7 @@ class Progress:
         """
         self.label, self.total, self.done = label, total, start
         self.t0, self.last, self.base = time.time(), 0.0, start
+        STATUS.resume(start)
         self.tty = sys.stdout.isatty()
 
     def add(self, n):
@@ -214,6 +215,7 @@ class Status:
         self.data = {}
         self.last = 0.0
         self.base = 0
+        self.first = None
 
     def start(self, path, packages, items_total, bytes_total):
         """شروع (متدِ «start»)
@@ -238,7 +240,16 @@ class Status:
         self.data["current"] = {"id": item["id"], "package": item.get("package") or "", "kind": item["kind"],
                                 "title": item.get("title") or "", "done": 0, "total": total}
         self.base = self.data["bytes_done"]
+        self.first = None                                   # تا اولین Progress این آیتم، نامعلوم
         self.write(force=True)
+
+    def resume(self, start):
+        """بایت‌هایی که از دفعهٔ قبل روی دیسک بود (`start`)؛ «کلِ» این بار آن‌ها را ندارد، پس «انجام‌شده» هم نباید داشته باشد.
+
+        فقط اولین بارِ هر آیتم حساب است: قطع و وصلِ وسطِ همین دانلود «از قبل» نیست.
+        """
+        if self.first is None:
+            self.first = start
 
     def progress(self, done, total):
         """پیشرفتِ آیتمِ جاری (انجام‌شده از کل) را در فایلِ وضعیت به‌روز می‌کند.
@@ -249,9 +260,9 @@ class Status:
         if not self.path or not self.data.get("current"):
             return
         cur = self.data["current"]
-        delta = max(0, done - cur.get("done", 0)) if cur.get("total") == total else 0
         cur["done"], cur["total"] = done, total
-        self.data["bytes_done"] += delta
+        # از نو شمردن (نه جمعِ تکه‌ها): قطع و وصلِ دانلود همان بایت‌ها را دوباره نمی‌شمارد
+        self.data["bytes_done"] = self.base + max(0, done - (self.first or 0))
         self.write()
 
     def item_done(self, item, status, reason=""):

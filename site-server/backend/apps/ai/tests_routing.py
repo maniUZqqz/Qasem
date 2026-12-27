@@ -72,7 +72,7 @@ def _node_answers(node, answer):
     """A stand-in for the processing node: claims the queued job, uploads
     `ollama.json` with Ollama's answer and finishes — inside `compute.wait`."""
 
-    def fake_wait(job, timeout_s=None, poll=2.0, on_tick=None):
+    def fake_wait(job, timeout_s=None, poll=2.0, on_tick=None, **_):
         """ابزارِ کمکیِ درونیِ آزمون: fake wait."""
         claimed = compute.claim(node)
         assert claimed is not None and claimed.pk == job.pk, "the node did not get the job"

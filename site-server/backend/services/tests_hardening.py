@@ -159,7 +159,7 @@ class MarketPromptCompactionTests(SimpleTestCase):
         """آزمون: items are capped and snippets truncated."""
         items = [
             {
-                "source": "digikala",
+                "source": "web",
                 "title": "T" * 400,
                 "price_toman": 120000,
                 "url": "https://www.example-shop.ir/a/b?utm=1",

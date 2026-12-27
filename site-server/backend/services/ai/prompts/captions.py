@@ -5,13 +5,15 @@ Versioned prompt for platform-specific caption generation (Phase 10).
 import json
 import re
 
+from ..promise import promised_points
 from .product_analysis import brand_context, product_context
 
 CAPTIONS_PROMPT_ID = "captions"
 #: 9: a caption about tips must CONTAIN the tips, not advertise that the shop has some.
 #: 10: the points are their own JSON key, written first; `caption_rules.with_points` puts them in the long text if the model forgot them.
 #: 11: ادعای بی‌پشتوانه از جواب برداشته می‌شود و یک بار دوباره پرسیده می‌شود (`_drop_claims`, `retry_note`)
-CAPTIONS_PROMPT_VERSION = "11"
+#: 12: کپشنِ خبری خودِ خبر و منبعش را دارد (`_tell_news`)
+CAPTIONS_PROMPT_VERSION = "12"
 
 CAPTIONS_SYSTEM = (
     "You are an expert Persian social-media copywriter for e-commerce. "
@@ -121,6 +123,7 @@ def build_captions_prompt(
         "(sold by inquiry), write no amount, no «0» and no «free»: say «استعلام قیمت» "
         "and send the reader to the inquiry channel given in the data.\n"
         "- Inside JSON strings use \\n for line breaks — never raw newlines.\n"
+        "- Never print stock or item codes (0981157-83532-…), and never conclude strength or quality from a weight or a size.\n"
         "- Do not exceed the length caps; the full JSON must stay complete and parseable.\n"
         "- Output JSON only, no extra text."
     )
@@ -140,10 +143,13 @@ def _drop_claims(item: dict, known: str, platform: str) -> list[str]:
     """ادعای بی‌پشتوانه را از سه متن و دعوتِ یک کپشن بیرون می‌آورد (درجا). ورودی: کپشن، دانسته‌ها، پلتفرم؛ خروجی: فهرستِ یافته‌ها برای درخواستِ دوباره از مدل.
 
     متنی که همه‌اش ادعا بود («آب‌رسانیِ دقیق، باغِ پربار!») با نخستین جملهٔ سالمِ متنِ دیگر پر می‌شود، تا کپشن خالی نماند."""
+    from apps.common import sizes
     from apps.content import caption_rules as rules
 
     weak = []
     for key in ("short", "medium", "long", "cta"):
+        if known and isinstance(item.get(key), str):
+            item[key] = sizes.true_sizes(item[key], known)          # «۱/۲ اینچ»ِ کالای ۱ ۱/۲ اینچی کامل می‌شود، جمله حذف نمی‌شود
         claim = rules.claim_problem(item.get(key) or "", known)
         if claim:
             weak.append(f"{platform}: «{claim}» in {key} is not in the product data")
@@ -155,14 +161,41 @@ def _drop_claims(item: dict, known: str, platform: str) -> list[str]:
     return weak
 
 
+def _tell_news(item: dict, news: list, platform: str) -> list[str]:
+    """کپشنِ «خبرِ روز» باید خودِ خبر و منبعش را داشته باشد (درجا). ورودی: کپشن، خبرهای واقعی، پلتفرم؛ خروجی: یافته‌ها برای درخواستِ دوباره.
+
+    چرا: مدل با این‌که خبرها را گرفته بود دو کپشنِ معمولیِ «نظم داشته باشید» نوشت. اگر بارِ دوم هم ننویسد، تیترِ واقعی با منبع بالای متن می‌آید."""
+    from services.research import news as real_news
+
+    row = next((r for r in news if r.get("story")), None)
+    if row:                                                          # متنِ سنجیدهٔ همین خبر آماده است (`prompts.news_story`)؛ حرفِ کلیِ مدل جایش را نمی‌گیرد
+        item["medium"] = row["story"]
+        item["long"] = row["story"] if not real_news.related(item["long"], row) else real_news.with_source(real_news.not_urgent(item["long"]), row)
+        item["short"] = real_news.headline(row) if len(real_news.headline(row)) <= 90 else real_news.not_urgent(item["short"])
+        return []
+    row = real_news.told(item["medium"], news) or real_news.told(item["long"], news)
+    weak = [] if row else [f"{platform}: the text tells none of the real news items above; start with what happened and name its source"]
+    row = row or news[0]
+    for key in ("short", "medium", "long"):
+        item[key] = real_news.not_urgent(item[key])
+    for key in ("medium", "long"):
+        item[key] = real_news.with_source(item[key], row) if real_news.related(item[key], row) else f"{real_news.lead(row)}\n\n{item[key]}"
+    if not real_news.related(item["short"], row) and len(real_news.headline(row)) <= 80:
+        item["short"] = real_news.headline(row)
+    return weak
+
+
 def retry_note(weak: list[str]) -> str:
     """متنی که درخواستِ دوم به پرامپت می‌افزاید: چه چیزی در جوابِ اول پذیرفتنی نبود. ورودی: یافته‌ها؛ خروجی: str."""
     return ("\n\nYour last answer was refused because: " + "; ".join(weak[:6]) + ". Write the captions again without these. "
             "Say only what the data says; replace each refused claim with a concrete fact from the data or a practical use of the product.") if weak else ""
 
 
-def validate_captions(parsed, requested_platforms, *, product=None, strict=True):
+def validate_captions(parsed, requested_platforms, *, product=None, strict=True, said="", news=None, tips=None):
     """Return (ok, problems). Keeps only captions for requested platforms.
+    `said`: what the owner wrote in the request (a phone or address in it is theirs and stays).
+    `news`: خبرهای واقعی، وقتی کپشنِ خبری خواسته شده (`_tell_news`).
+    `tips`: نکته‌های سنجیدهٔ `prompts.tips`؛ اگر مدل نکتهٔ مشخصی ننوشته باشد همین‌ها می‌نشینند.
 
     The prompt's own rules are enforced here, because a model follows them most
     of the time and not always (`apps.content.caption_rules` has the reasoning):
@@ -178,7 +211,9 @@ def validate_captions(parsed, requested_platforms, *, product=None, strict=True)
       out of `problems`, so the owner still gets a draft — `caption_guard` then
       names each problem beside the text.
     """
-    from apps.common import fa_register
+    from apps.common import fa_register, spelling
+    from apps.common.contacts import true_contacts
+    from apps.common.fatext import fa_text_digits
     from apps.content import caption_rules as rules
 
     if not isinstance(parsed, dict):
@@ -191,6 +226,17 @@ def validate_captions(parsed, requested_platforms, *, product=None, strict=True)
     allowed_prices = rules.allowed_amounts(product) if product is not None else None
     shop_words = rules.own_words(product) if product is not None else ""
     known, weak = _known_facts(product), []
+    words = f"{shop_words} {said}"
+    brand = str(getattr(getattr(product, "store", None), "display_name", "") or getattr(getattr(product, "store", None), "name", "") or "")
+    one = getattr(tips[0], "story", "") if len(tips or []) == 1 else ""
+    moves = [t for t in tips or [] if getattr(t, "exact", False)]           # حرکتِ بدنی: فقط از کتابخانهٔ درست، نه از خودِ مدل
+    if moves:
+        points = moves[:max(3, promised_points(said))]
+    elif tips and rules.wants_tips(said):
+        points = ([p for p in points if rules.is_tip(p, brand)] + list(tips))[:3] if len([p for p in points if rules.is_tip(p, brand)]) < 2 else [p for p in points if rules.is_tip(p, brand)]
+    if rules.wants_tips(said) and not any(rules.is_tip(p, brand) for p in points):
+        weak.append("points: the objective asks for the tip itself, but the points only say what the shop offers or that something is important. Name the habit or step: "
+                    "what to do, when, for how long («هر شب ساعتِ تمرینِ فردا را روی کاغذ بنویسید»)")
     cleaned, found_all = [], []
     for item in captions:
         if not isinstance(item, dict):
@@ -224,7 +270,8 @@ def validate_captions(parsed, requested_platforms, *, product=None, strict=True)
         limits = rules.LIMITS.get(platform) or rules.LIMITS["INSTAGRAM"]
         shop = getattr(product, "store", None)
         for key in (*lengths, "cta"):
-            item[key], tail = rules.split_tail_hashtags(rules.persian_brand(str(item.get(key) or ""), shop))
+            text = true_contacts(str(item.get(key) or ""), shop, f"{known} {said}")          # نشانی یا شماره‌ای که مدل ساخته به مشتری نمی‌رسد
+            item[key], tail = rules.split_tail_hashtags(rules.persian_brand(text, shop))
             item["hashtags"] = list(item["hashtags"]) + tail
         item["hashtags"] = rules.persian_brand_tags(item["hashtags"], shop)
         item["hashtags"] = [
@@ -237,11 +284,34 @@ def validate_captions(parsed, requested_platforms, *, product=None, strict=True)
 
             item["hashtags"] = identity_hooks.apply_hashtag_policy(shop, item["hashtags"], limits["hashtags"])
         item["cta"] = str(item.get("cta") or "").strip()
-        item["long"] = rules.with_points(item["long"], points)
+        if moves:
+            item["short"] = rules.only_checked_moves(item["short"], moves) or item["short"]
+            for key in ("medium", "long"):                      # «سه حرکت» یعنی هر سه، با دستورِ کامل
+                item[key] = rules.tell_moves(item[key], points)
+        if one:                                                  # «یک عادتِ کوچک» یعنی همان یکی، کامل؛ نه سه عادتِ گذرا
+            item["medium"], item["short"] = one, one.split("\n")[0]
+            item["long"] = item["long"] if rules.says(item["long"], tips[0]) else one
+        else:
+            item["long"] = rules.with_points(item["long"], points)
+        if rules.wants_tips(said) and not one:
+            item["long"] = rules.only_tips(item["long"])
+            item["medium"] = rules.with_a_tip(item["medium"], points)
         for key in lengths:
-            item[key] = rules.ordered_ranges(rules.plain_opening(rules.tidy_lines(item[key])))
+            item[key] = rules.ordered_ranges(rules.plain_opening(spelling.fix(rules.tidy_lines(rules.without_codes(item[key])), words)))
         if known:
             weak += _drop_claims(item, known, platform)
+        if news:
+            weak += _tell_news(item, news, platform)
+        item["cta"] = item["cta"] or rules.cta_in(item["medium"]) or rules.cta_in(item["long"])
+        odd = rules.foreign_number(item["cta"], f"{known} {words} {allowed_prices or ''}") if product is not None else ""
+        if odd:
+            weak.append(f"{platform}: the CTA says «{odd}», a number that belongs to another product; invite the reader without it")
+            item["cta"] = rules.PLAIN_CTA
+        item["cta"] = rules.asked_cta(item["cta"], said)         # «دعوت به ذخیرهٔ پست» خواسته شده، «ثبت‌نام کنید» جوابش نیست
+        if item["long"].startswith("• "):                       # متنِ بلند با قلاب آغاز می‌شود، نه با نقطه‌فهرست
+            item["long"] = f"{item['short']}\n{item['long']}"
+        for key in ("medium", "long"):
+            item[key] = rules.cta_last(item[key])
         for key in (*lengths, "cta"):
             item[key] = rules.platform_links(item[key], platform)
         fields = (*lengths, "cta")
@@ -263,13 +333,18 @@ def validate_captions(parsed, requested_platforms, *, product=None, strict=True)
             quoted = caption_guard.testimonial(item[key])
             if quoted:
                 found.append(f"{platform}: invented customer quote in {key} («{quoted}»)")
+        worn = rules.cliche(" ".join(item[key] for key in lengths))
+        if worn:
+            weak.append(f"{platform}: worn-out phrase «{worn}»; say the concrete thing instead")
         cta_issue = rules.cta_problem(item["cta"])
         if cta_issue:
             found.append(f"{platform}: cta {cta_issue}")
-        if produced["medium"] and produced["long"] and rules.too_similar(
+        ready = bool(one) or any(r.get("story") for r in news or [])      # متنِ آماده و سنجیده ممکن است هر دو جا بیاید؛ ایرادِ مدل نیست
+        if not ready and produced["medium"] and produced["long"] and rules.too_similar(
             item["medium"], item["long"]
         ):
             found.append(f"{platform}: medium and long text are the same paragraph")
+        item.update({key: fa_text_digits(item[key]) for key in fields})          # «20 و 16 میلی‌متر» ⇒ «۲۰ و ۱۶»؛ نشانی و کد دست نمی‌خورد
         found_all += found
         if strict:
             problems.extend(dict.fromkeys(found))

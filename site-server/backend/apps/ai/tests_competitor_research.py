@@ -373,10 +373,11 @@ class ChannelTests(TestCase):
         def boom(q, n):
             """ابزارِ کمکیِ درونیِ آزمون: boom."""
             raise RuntimeError("captcha")
-        with patch.dict(channels.web.SOURCES, {"torob": boom}):
+        with patch.dict(channels.web.SOURCES, {"torob": boom}), self.assertLogs("services.research.web", "WARNING") as logs:
             row = channels.presence("torob", "قهوه", 1000)
         self.assertFalse(row["ok"])
-        self.assertIn("captcha", row["error"])
+        self.assertIn("ترب", row["error"])                    # صاحبِ فروشگاه فارسی می‌خواند
+        self.assertIn("captcha", logs.output[0])              # متنِ خام برای مدیر در لاگ
 
     def test_competitive_price_becomes_a_channel_suggestion(self):
         """آزمون: competitive price becomes a channel suggestion."""

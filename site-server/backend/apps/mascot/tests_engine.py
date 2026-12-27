@@ -77,8 +77,9 @@ class SpecTests(SimpleTestCase):
             self.assertNotEqual(p["arm_l"].get("rot", 0), 0, name)
             self.assertNotEqual(p["arm_r"].get("rot", 0), 0, name)
         self.assertEqual(poses.POSES["point_right"]["arm_r"]["rot"], -92)
-        self.assertEqual(poses.POSES["think"]["arm_l"]["rot"], 8)
-        self.assertNotIn("forearm_l", poses.POSES["think"])                               # بازویی که ژست گفته ساعدِ پیش‌فرض نمی‌گیرد
+        for name in ("think", "hold", "thumbs_up", "stop", "curl"):                       # ۴٫۵۶: دستِ آزاد مثلِ ایستادن از تنه دور است و روی نشانِ سینه نمی‌افتد
+            self.assertEqual((poses.POSES[name]["arm_l"]["rot"], poses.POSES[name]["forearm_l"]["rot"]), (16, -8), name)
+        self.assertEqual(poses.POSES["shrug"]["forearm_l"]["rot"], 38)                   # دستی که خودِ ژست گفته دست نمی‌خورد
 
     def test_the_waving_arm_leaves_the_face_free(self):
         """آزمون: در سلام، مچِ دست بیرون از دایرهٔ سر است و بازو از جلوی صورت نمی‌گذرد."""

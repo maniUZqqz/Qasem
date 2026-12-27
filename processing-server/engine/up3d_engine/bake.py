@@ -13,6 +13,15 @@ from . import anim
 from .util import log, progress
 
 
+def _between(a, b, u):
+    """تبدیلِ میانِ دو تبدیل: جا خطی، چرخش از راهِ کوتاه (u از ۰ تا ۱)."""
+    if u <= 0.0:
+        return a
+    la, qa, _ = a.decompose()
+    lb, qb, _ = b.decompose()
+    return Matrix.LocRotScale(la.lerp(lb, u), qa.slerp(qb, u), Vector((1, 1, 1)))
+
+
 def run(ctx):
     """مرحلهٔ «بیک» انیمیشن (Blender): حرکت‌ها را روی فریم‌ها اعمال و تثبیت می‌کند.
 
@@ -75,7 +84,10 @@ def run(ctx):
                 hold_state[key] = W.inverted() @ resting
                 ideal = rig.root.matrix_world @ Matrix.LocRotScale(active['gp']['wrist'], active['gp']['q'], Vector((1, 1, 1)))
                 grasp_err.append((W.translation - ideal.translation).length * 1000)
-            cur = W @ hold_state[key]
+            G = hold_state[key]
+            for a, b, to in active.get('regrips') or ():
+                G = _between(G, to if to is not None else hold_state[key], anim.smootherstep((f - a) / max(1.0, b - a)))
+            cur = W @ G
             if active['f_release'] is not None and f == active['f_release']:
                 rw = active['release_world']
                 err = (cur.translation - rw.translation).length * 1000

@@ -176,6 +176,40 @@ class Sfx(SimpleTestCase):
         self.assertEqual(sound.sfx_events(off, [0, 3]), [])
 
 
+class MusicMood(SimpleTestCase):
+    """موسیقی با حال‌وهوای سبک جور است (موشنِ ۹۷ ورزشی با پیانوی آرامِ ۷۲ ضرب ساخته شده بود)."""
+
+    def rows(self):
+        """کتابخانهٔ واقعیِ چغر به‌کوچک: قطعه‌های آمادهٔ سایت و دو آهنگِ ساختهٔ مدل."""
+        from types import SimpleNamespace as N
+
+        from services.audio.starter_music import STARTER_ENGINE, TRACKS
+
+        out = [N(pk=i, title=t["title"], text=t["text"], prompt=t["style"], engine=STARTER_ENGINE, saved=True, duration=70.0,
+                 params={"bpm": t["bpm"], "style": t["style"], "mood": t["mood"], "starter": t["key"]}) for i, t in enumerate(TRACKS, 1)]
+        for pk, title, style, bpm in ((45, "موسیقی: آرام و گرم", "calm", 80), (46, "موسیقی: شاد و پرانرژی", "upbeat", 118)):
+            out.append(N(pk=pk, title=title, text=title, prompt=style, engine="acestep", saved=True, duration=60.0, params={"bpm": bpm, "style": style}))
+        return out
+
+    def best(self, style, **kw):
+        return sound.rank_music(self.rows(), 20, sound.mood_of({"style": style}), **kw)[0]["row"]
+
+    def test_the_style_chooses_the_tempo(self):
+        self.assertGreaterEqual(self.best("sport-energy").params["bpm"], 112)
+        self.assertLessEqual(self.best("watercolor").params["bpm"], 95)
+        self.assertEqual(self.best("film-noir").params.get("mood"), "dramatic")
+        self.assertEqual(self.best("newspaper").params.get("mood"), "inspiring")
+
+    def test_every_style_has_a_mood_the_matcher_knows(self):
+        from apps.motion import catalog
+        from services.editing import music_match
+
+        ids = {s["id"] for s in catalog.STYLES}
+        self.assertEqual(set(sound.STYLE_MOOD) - ids, set())
+        self.assertEqual({sound.mood_of({"style": i}) for i in ids} - set(music_match.MOODS), set())
+        self.assertEqual({s["group"] for s in catalog.STYLES} - set(sound.GROUP_MOOD), set())
+
+
 class RealPauses(SimpleTestCase):
     """گروهِ آزمون‌های «مکث‌های واقعی» — 1 آزمون."""
     def test_inner_pauses_are_found_in_a_real_recording(self):

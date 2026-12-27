@@ -96,3 +96,27 @@ def prepare_source_image(source_path, out_path, width: int, height: int) -> Path
     except Exception as exc:  # noqa: BLE001 — never fail a job over preprocessing
         logger.warning("Source image preprocessing failed for %s: %s", source_path, exc)
         return source_path
+
+
+def fit_guide(source_path, out_path, width: int, height: int) -> Path:
+    """راهنمای تن را بی‌برش در قابِ خواسته می‌نشاند و کناره را با ادامهٔ همان دیوار و کف پر می‌کند. ورودی: عکسِ راهنما، مقصد، پهنا، بلندی؛ خروجی: مسیرِ PNG.
+
+    `prepare_source_image` قاب را با برش پر می‌کند و در فیلمِ افقی سر و پای آدمِ ایستاده بیرون می‌افتد."""
+    out_path = Path(out_path)
+    with Image.open(source_path) as raw:
+        image = raw.convert("RGB")
+    scale = min(width / image.width, height / image.height)
+    image = image.resize((max(1, round(image.width * scale)), max(1, round(image.height * scale))), Image.LANCZOS)
+    left, top = (width - image.width) // 2, (height - image.height) // 2
+    canvas = Image.new("RGB", (width, height))
+    if left > 0:
+        canvas.paste(image.crop((0, 0, 1, image.height)).resize((left + 1, image.height)), (0, top))
+        canvas.paste(image.crop((image.width - 1, 0, image.width, image.height)).resize((width - left - image.width + 1, image.height)), (left + image.width - 1, top))
+    canvas.paste(image, (left, top))
+    if top > 0:
+        canvas.paste(canvas.crop((0, top, width, top + 1)).resize((width, top + 1)), (0, 0))
+        low = top + image.height
+        canvas.paste(canvas.crop((0, low - 1, width, low)).resize((width, height - low + 1)), (0, low - 1))
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    canvas.save(out_path, format="PNG")
+    return out_path

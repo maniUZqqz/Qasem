@@ -78,3 +78,30 @@ class RealCaptionTests(SimpleTestCase):
         for tail, bad in (("https://wa.me/989120000000", False), ("@abaone", False), ("۰۲۱ ۱۲۳۴۵۶۷۸", False), ("abaone.net", False), ("و همچنین", True)):
             row = SimpleNamespace(short_text="", medium_text="", long_text=body + tail, cta="", hashtags=[])
             self.assertEqual("truncated" in {w["code"] for w in caption_guard.check(row)}, bad, tail)
+
+    def test_spoken_past_and_transform_verbs(self):
+        """«می‌دونستید … متحول کنه؟» کنارِ «می‌تواند» (کپشنِ ۸۴ چغر)؛ «کنه»ی گیاه دست نمی‌خورد."""
+        text = "می‌دونستید یک کم تنفسِ عمیق می‌تواند تمرینتان را متحول کنه؟"
+        self.assertTrue(fr.mixed(text))
+        self.assertEqual(fr.to_written(text), "می‌دانستید کمی تنفسِ عمیق می‌تواند تمرینتان را متحول کند؟")
+        self.assertEqual(fr.to_written("نمی‌تونستن بیایند"), "نمی‌توانستند بیایند")
+        self.assertEqual(fr.to_written("برنامه‌ریزی را آسون کنید"), "برنامه‌ریزی را آسان کنید")
+        self.assertEqual(fr.to_written("کنه را با آب بشویید"), "کنه را با آب بشویید")
+
+
+class OneSpokenVerbTests(SimpleTestCase):
+    def test_one_spoken_verb(self):
+        """کپشنِ ۹۸ اباوان: یک «خشک نشن» وسطِ متنِ معیار."""
+        from apps.common import fa_register
+
+        text = "با این سه نکته آبپاش را در برابرِ سرما محافظت کنید؛ کمی روغن روی اتصالات بزنید تا قطعات خشک نشن."
+        self.assertTrue(fa_register.unify({"a": text})["a"].endswith("تا قطعات خشک نشوند."))
+        self.assertEqual(fa_register.unify({"a": "تا خسته نشن"})["a"], "تا خسته نشن")          # متنِ یک‌دستِ محاوره‌ای می‌ماند
+
+    def test_spoken_breakfast(self):
+        """کپشنِ ۱۰۱ چغر: «صبحونه خوردین؟» بالای متنِ معیار؛ «شیرین» و «آخرین» فعل نیستند."""
+        from apps.common import fa_register
+
+        out = fa_register.unify({"a": "صبحونه خوردین؟ یک هدفِ کوچک تعیین کنید؛ سپاسگزاری هم مهم است."})["a"]
+        self.assertTrue(out.startswith("صبحانه خوردید؟"))
+        self.assertEqual(fa_register.to_written("آخرین میوهٔ شیرین را بچینید"), "آخرین میوهٔ شیرین را بچینید")

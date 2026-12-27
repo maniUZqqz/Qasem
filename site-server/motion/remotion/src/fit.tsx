@@ -5,7 +5,7 @@ import { fontStack, useCtx } from "./ctx";
 import type { Ctx } from "./ctx";
 import { T } from "./text";
 import type { TProps } from "./text";
-import { canUpper, hasArabic, toEnDigits, toFaDigits } from "./util";
+import { canUpper, glueWords, hasArabic, toEnDigits, toFaDigits } from "./util";
 
 let _cx: CanvasRenderingContext2D | null = null;
 function cx(): CanvasRenderingContext2D | null {
@@ -59,10 +59,11 @@ export function wrapWords(text: string, font: string, maxW: number, rtl: boolean
   let widest = 0;
   const space = textWidth(" ", font, rtl);
   for (const para of text.split(/\n+/)) {
-    const words = para.split(/[ \t]+/).filter(Boolean);
+    const words = glueWords(para);
     let cur = "", curW = 0;
-    for (const w of words) {
-      const ww = textWidth(w, font, rtl) + wordPadPx;
+    for (const group of words) {
+      const w = group.join(" ");
+      const ww = textWidth(w, font, rtl) + wordPadPx * group.length;
       if (cur && curW + space + ww > maxW) {
         lines.push(cur);
         widest = Math.max(widest, curW);
@@ -90,7 +91,7 @@ export function fitText(o: FitOpts): FitResult {
     const font = `${o.weight} ${size}px ${o.stack}`;
     const { lines, width } = wrapWords(text, font, o.boxW, !!o.rtl, (o.wordPad ?? 0) * size);
     const height = lines.length * size * o.lh;
-    const longest = Math.max(0, ...text.split(/[\s]+/).map((w) => textWidth(w, font, !!o.rtl) + (o.wordPad ?? 0) * size));
+    const longest = Math.max(0, ...glueWords(text).map((g) => textWidth(g.join(" "), font, !!o.rtl) + (o.wordPad ?? 0) * size * g.length));
     const fits = longest <= o.boxW + 0.5 && height <= o.boxH + 0.5 && (!o.maxLines || lines.length <= o.maxLines);
     last = { size, lines, width, height, fits };
     if (fits || size <= o.min) break;
@@ -153,6 +154,26 @@ export function tallScale(ctx: Ctx, n: number): number {
   return n <= 2 ? 1.5 : n === 3 ? 1.35 : n === 4 ? 1.2 : 1.08;
 }
 
+/** one font size for texts that stand in equal boxes (the cards of one row): the smallest of the sizes each of them would take. Fitted one by one, neighbours
+ *  got different sizes and the longest card looked like a mistake. */
+export function sameSize(ctx: Ctx, texts: string[], o: { box: [number, number]; max: number; min: number; maxLines: number; weight: number; lh?: number }): number {
+  const f = ctx.style.font;
+  const stack = fontStack(f.body_latin ?? "vazirmatn", f.body_fa ?? "vazirmatn");
+  const { u } = ctx;
+  return texts.filter(Boolean).reduce((size, s) => {
+    const raw = prepText(ctx, s);
+    const r = fitText({ text: raw, stack, weight: o.weight, lh: o.lh ?? 1.55, boxW: o.box[0] * u * 0.97, boxH: o.box[1] * u, max: o.max * u * ctx.fontScale, min: o.min * u, maxLines: o.maxLines, rtl: hasArabic(raw) });
+    return Math.min(size, r.size / u);
+  }, o.max * ctx.fontScale);
+}
+
+/** height of a text wrapped to `w` at `size` (px at 1080), in the body font */
+export function textHeight(ctx: Ctx, text: string, size: number, w: number, weight: number, lh = 1.55): number {
+  const f = ctx.style.font;
+  const raw = prepText(ctx, text);
+  return raw ? wrapWords(raw, `${weight} ${size}px ${fontStack(f.body_latin ?? "vazirmatn", f.body_fa ?? "vazirmatn")}`, w * 0.97, hasArabic(raw)).lines.length * size * lh : 0;
+}
+
 /** one font size for a list of texts (px at 1080): the largest in [min, max] at which all the wrapped rows together are at most `h` high.
  *  `w(size)` is the text width a row has at that size, `extra(size)` the height a row needs besides its text. */
 export function rowsSize(ctx: Ctx, texts: string[], o: { w: (size: number) => number; h: number; max: number; min: number; lh: number; weight: number; extra: (size: number) => number }): number {
@@ -164,7 +185,7 @@ export function rowsSize(ctx: Ctx, texts: string[], o: { w: (size: number) => nu
     const w = o.w(size) * 0.97;
     const font = `${o.weight} ${size}px ${stack}`;
     const total = raw.reduce((sum, t) => sum + wrapWords(t, font, w, hasArabic(t)).lines.length * size * o.lh + o.extra(size), 0);
-    const longest = Math.max(0, ...raw.flatMap((t) => t.split(/\s+/)).map((x) => textWidth(x, font, hasArabic(x))));
+    const longest = Math.max(0, ...raw.flatMap((t) => glueWords(t)).map((g) => textWidth(g.join(" "), font, hasArabic(g.join(" ")))));
     if (total <= o.h && longest <= w) break;
     size = Math.max(o.min, size * 0.95);
   }

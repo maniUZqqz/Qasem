@@ -15,6 +15,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 from unittest.mock import patch
 
 import numpy as np
@@ -285,3 +286,57 @@ class NoMusicRunTests(SimpleTestCase):
         """آزمون: the words without music do not either."""
         looked, _res = self.run_it("بدون موسیقی")
         self.assertEqual(looked, [])
+
+
+class SpeechModelStaysOffTheServerTests(SimpleTestCase):
+    """مدلِ ۴۸۰ مگابایتیِ گفتار بی‌خبر روی سرورِ تقریباً پر دانلود نمی‌شود (فیلمِ ۴۹ اباوان، ۱۴۰۵/۱۰/۰۶)."""
+
+    def test_name_timing_is_estimated_when_the_model_is_not_here(self):
+        from services.audio import timing, transcribe
+
+        with mock.patch.object(transcribe, "on_disk", return_value=False), mock.patch.object(transcribe, "transcribe") as heard, \
+                mock.patch.object(timing, "speech_span", return_value=(0.0, 4.0)):
+            at, how = timing.name_time("x.m4a", "با این آبپاش مزرعه یکنواخت آبیاری می‌شود", ["آبپاش"])
+        self.assertEqual(how, "estimate")
+        self.assertTrue(0 < at < 4)
+        heard.assert_not_called()
+
+    def test_no_download_on_a_nearly_full_disk(self):
+        from types import SimpleNamespace
+
+        from services.audio import transcribe
+
+        with mock.patch.object(transcribe, "available", return_value=(True, "")), mock.patch.object(transcribe, "on_disk", return_value=False), \
+                mock.patch.dict("sys.modules", {"faster_whisper": SimpleNamespace(WhisperModel=mock.Mock(side_effect=AssertionError("downloaded")))}), \
+                mock.patch("shutil.disk_usage", return_value=SimpleNamespace(free=2000 * 1048576)), mock.patch.object(transcribe, "_MODEL_CACHE", {}):
+            with self.assertRaises(transcribe.TranscriptionUnavailable) as told:
+                transcribe._load("small", "cpu")
+        self.assertIn("دیسک", str(told.exception))
+
+
+class MendedSubtitleTests(SimpleTestCase):
+    """زیرنویسِ گفتارِ شنیده‌شده بی واژهٔ دوتکه (آزمونِ واقعیِ فیلمِ ۴۸ چغر روی سرورِ پردازش، ۱۴۰۵/۱۰/۰۶)."""
+
+    @staticmethod
+    def said(text, gap=0.05):
+        out, at = [], 0.0
+        for w in text.split():
+            out.append({"w": w, "s": round(at, 2), "e": round(at + 0.3, 2)})
+            at += 0.3 + gap
+        return out
+
+    def test_split_words_come_together_and_keep_their_time(self):
+        from services.editing.captions import mend_words
+
+        got = mend_words(self.said("ورزش 3، بعد از تمرین حد دقل یک ساعت است راحت کنید، در دفترچه یاد داشت کنید و می توانید نکته های تازه را ببینید."))
+        self.assertEqual(" ".join(w["w"] for w in got), "ورزش ۳، بعد از تمرین حداقل یک ساعت استراحت کنید، در دفترچه یادداشت کنید و می\u200cتوانید نکته\u200cهای تازه را ببینید.")
+        rest = next(w for w in got if w["w"] == "استراحت")
+        self.assertAlmostEqual(rest["e"] - rest["s"], 0.65, places=2)
+
+    def test_two_real_words_and_other_languages_stay(self):
+        from services.editing.captions import mend_words
+
+        for text in ("این کار ساده است راحت باشید", "او را به یاد، داشت نگاه می‌کرد"):
+            self.assertEqual(" ".join(w["w"] for w in mend_words(self.said(text))), text)
+        self.assertEqual(len(mend_words(self.said("یاد داشت", gap=0.8))), 2)
+        self.assertEqual(" ".join(w["w"] for w in mend_words(self.said("step 3 of 5"), "auto")), "step 3 of 5")

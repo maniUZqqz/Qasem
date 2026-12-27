@@ -8,10 +8,11 @@
   app_showcase   نمایشِ اپلیکیشن: گوشی با اسکرین‌شاتِ اپ (یا صفحه‌های نمونهٔ برند)، حرکتِ کمانی، برشِ خودکارِ صفحه‌ها
   logo_reveal    آشکارسازیِ لوگو یا نامِ برندِ سه‌بعدی (فارسی/لاتین) با جنسِ دلخواه
   neon_launch    معرفیِ نئونیِ شبانه: استیجِ تاریک، لولهٔ نئون، بازتابِ رنگی روی کفِ آینه‌ای
-  golden_hour    قهرمانِ ساعتِ طلایی: آسمانِ فیزیکیِ غروب، نورِ زرین از پشتِ محصول
+  golden_hour    قهرمانِ ساعتِ طلایی: غروبِ واقعی (HDRI) با خورشید پشتِ محصول و رنگِ واقعیِ خودِ محصول
   material_trio  سه متریالِ واقعی (طلا، کروم، شیشه…) کنارِ هم برای معرفیِ جنس/رنگ‌بندی
 """
 import copy
+import math
 
 from . import scene as S
 
@@ -49,6 +50,30 @@ LOOKS = {
     'golden_hour': {'look': 'agx_golden', 'bloom': 0.45, 'vignette': 0.18, 'fade_in': 0.8, 'fade_out': 0.8, 'motion_blur': True, 'shutter': 0.4},
     'material_trio': {'exposure': -0.55, 'look': 'agx', 'bloom': 0.2, 'vignette': 0.12, 'fade_in': 0.5, 'fade_out': 0.5, 'motion_blur': True, 'shutter': 0.4},
 }
+
+
+#: نماهایی که کلِ کالا باید در آن‌ها دیده شود (stage_macro نمای جزئیات است و عمداً بریده)
+WHOLE_PRODUCT_SHOTS = ('stage_low', 'stage_hero', 'stage_wide')
+#: کالا در نزدیک‌ترین لحظهٔ حرکت بیش از این سهمِ پهنای قاب را نمی‌گیرد
+FIT_WIDTH = 0.74
+#: نزدیک‌ترین فاصلهٔ دوربین در هر حرکت نسبت به قابِ پایه، و بیشترین زاویه‌ای که از روبه‌رو دور می‌شود (همان عددهای engine/camera.py)
+MOVE_REACH = {'push_in': (0.86, 0), 'pull_out': (0.86, 0), 'hero_orbit': (0.92, 20), 'arc_left': (0.94, 30), 'arc_right': (0.94, 30),
+              'drift': (0.965, 3), 'turntable': (0.975, 90), 'orbit_full': (1.0, 90), 'orbit_left': (1.0, 9), 'orbit_right': (1.0, 9),
+              'dolly_zoom': (1.0, 0), 'reveal_pull': (1.0, 26)}
+
+
+def fit_height(dims, aspect, move, height):
+    """ارتفاعِ قاب را آن‌قدر زیاد می‌کند که کلِ پهنای کالا در تمامِ حرکتِ دوربین داخلِ قاب بماند.
+
+    ورودی: dims (پهنا، عمق، بلندی به متر)، aspect (مثلِ «9:16»)، move، height (قابِ خواسته‌شده)؛ خروجی: ارتفاعِ قاب به متر.
+    چرا: قالب‌ها فقط بلندیِ کالا را می‌دیدند؛ آبپاشی با پهنای ۲۰ سانت در فیلمِ عمودی از دو طرف بریده می‌شد. کالای باریک (بطری) تغییری نمی‌کند."""
+    w, d = float(dims[0] or 0), float(dims[1] or 0)
+    if w <= 0:
+        return height
+    near, swing = MOVE_REACH.get(move, (1.0, 0))
+    a = math.radians(min(swing, math.degrees(math.atan2(d, w))))         # پهن‌ترین نما: زاویهٔ قطر، اگر حرکت به آن برسد
+    extent = w * math.cos(a) + d * math.sin(a)
+    return max(height, round(extent / FIT_WIDTH / ASPECT_WH.get(aspect, 9 / 16) / near, 3))
 
 
 def _s(v):
@@ -102,6 +127,13 @@ class _Doc:
         sa = self.reg.get('shot', shot_id)
         if scale and scale != 1.0 and 'height' not in params and sa:
             params['height'] = round(sa['framing']['height'] * scale, 3)
+        if sa and shot_id in WHOLE_PRODUCT_SHOTS:
+            asset = next((p['asset'] for p in self.doc['products'] if p['id'] == subject), None)
+            dims = (self.reg.get('product', asset) or {}).get('dimensions') if asset else None
+            h = params.get('height') or sa['framing']['height']
+            fitted = fit_height(dims, self.b['aspect'], move, h) if dims else h
+            if fitted > h:
+                params['height'] = fitted
         self.doc['shots'].append({'shot': shot_id, 'start': round(self.t, 3), 'duration': round(dur, 3), 'subject': subject, 'move': move,
                                   'params': params})
         self.t += dur
@@ -133,7 +165,13 @@ def _product_params(b):
 
 
 def _default_asset(b, reg):
-    return b.get('product_asset') or reg.default('product').id
+    from .shape import shape_for
+    return shape_for(b, reg)
+
+
+def phone_screens(brief, reg):
+    """صفحه‌های گوشی برای خلاصهٔ خام: عکس‌های کاربر، وگرنه صفحه‌های نمونه با نام، شعار و رنگِ برند. خروجی: فهرستِ مسیرِ عکس."""
+    return _screens(_brief(brief, 'app_showcase', reg), reg)
 
 
 def build_ad(template, brief, reg):

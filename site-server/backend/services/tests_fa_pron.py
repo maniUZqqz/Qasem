@@ -295,6 +295,13 @@ class LatinWords(unittest.TestCase):
         self.assertEqual(norm("GPS"), "جی‌پی‌اس")       # letter names joined by half-spaces: the pipeline reads them as letters, not as «پی» (footprint)
         self.assertEqual(norm("HIIT"), "هیت")
 
+    def test_a_name_in_capitals_is_a_word_not_letters(self):
+        """«BOOMI» در فیلمِ آبپاش «بی‌او‌او‌ام‌آی» خوانده می‌شد."""
+        self.assertIn("بومی", norm("آبپاش BOOMI"))
+        self.assertIn("کودو", norm("مدل CUDU23"))
+        for spelled in ("PDF", "BBL", "VYR", "HTML"):
+            self.assertIn("\u200c", norm(spelled))
+
     def test_model_numbers(self):
         """آزمون: model numbers."""
         self.assertEqual(norm("iPhone 15"), "آیفون پانزده")

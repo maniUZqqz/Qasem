@@ -13,6 +13,7 @@ import time
 from . import scene as S
 from . import templates
 from .assets import registry
+from .shape import with_shape
 from .validate import repair, validate
 
 SYSTEM = """You are the film director of "UpMarket 3D", an engine that renders realistic 3D advertising videos
@@ -47,7 +48,7 @@ HARD RULES (the validator rejects violations):
 - Spoken lines of one actor must not overlap; Persian TTS speaks ~13 characters per second; leave time.
 - Everything must end before output.duration. Typical ad: 10-15 seconds, 3-5 shots, 3-4 short spoken lines.
 GOOD DIRECTION:
-- Open with a greeting (wave_hello) in a medium shot, then pick_up + present in medium_close, cut to product_macro on the product
+- Open with a greeting (wave_hello) in a medium shot, then pick_up + present in the hands shot (face, hands and table visible), cut to product_macro on the product
   while it is held (rotate_show), end with put_down/point_at/thumbs_up and a call to action. Put "talk" under spoken lines
   when hands are free. Use expressions for emotion. Cut on actions. Match voice gender to the character.
 Return ONLY the JSON object."""
@@ -121,6 +122,7 @@ def _brief_text(brief):
 def plan(brief, settings, reg=None, log=print):
     """خلاصهٔ کار ⇐ سندِ صحنهٔ معتبر. خروجی: (doc, info)"""
     reg = reg or registry()
+    asked, brief = brief, with_shape(brief, reg)     # شکلِ کالا را مدل حدس نمی‌زند: برای همه «شیشهٔ عطر» برمی‌داشت
     info = {'source': 'ai', 'model': settings.get('model'), 'attempts': [], 'repairs': []}
     example = templates.build('showcase', {'product_name': 'نمونه'}, reg)
     for k in ('meta',):
@@ -150,7 +152,7 @@ def plan(brief, settings, reg=None, log=print):
                                  'tokens': getattr(usage, 'total_tokens', None)})
         info['repairs'] = changes
         if rep.ok:
-            doc['meta'].update({'source': 'ai', 'model': settings.get('model'), 'brief': brief or {},
+            doc['meta'].update({'source': 'ai', 'model': settings.get('model'), 'brief': asked or {},
                                 'repairs': changes, 'seconds': round(time.time() - t0, 1)})
             info['seconds'] = round(time.time() - t0, 1)
             return doc, info
@@ -190,6 +192,8 @@ def _apply_brief(doc, brief, reg):
         if b.get('product_name'):
             p['name'] = b['product_name']
         if b.get('product_asset') and reg.get('product', b['product_asset']):
+            if p.get('asset') != b['product_asset']:
+                p['params'] = {}                    # تنظیمِ یک شکلِ دیگر (رنگِ مایع، درِ شیشه) روی این شکل معنا ندارد
             p['asset'] = b['product_asset']
         for k in ('label_image', 'brand', 'model_path'):
             if b.get(k):
@@ -201,6 +205,7 @@ def _apply_brief(doc, brief, reg):
         doc['actors'][0]['character'] = b['character']
     if b.get('environment') and reg.get('environment', b['environment']):
         doc['environment']['id'] = b['environment']
+    templates.lift_titles(doc)
     if b.get('voice') and reg.get('voice', b['voice']):
         for sp in doc['speech']:
             sp['voice'] = b['voice']

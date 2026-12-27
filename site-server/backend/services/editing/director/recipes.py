@@ -287,6 +287,14 @@ def _testimonial(ctx: dict) -> list[dict]:
     return steps
 
 
+def _screen_lines(b: dict) -> dict:
+    """گامِ «نوشته‌های کوتاهِ روی تصویر» برای فیلمِ بی‌گفتار (`brief["lines"]` از `screen_lines.write`)."""
+    from .tools import CAPTION_STYLES
+
+    return step("add_captions", {"clip": "all", "style": b["caption_style"] if b.get("caption_style") in CAPTION_STYLES else "pop", "lines": b["lines"]},
+                "فیلم گفتار ندارد؛ نوشته‌های کوتاه از روی نماها و دستورِ شما نوشته شد")
+
+
 def _polish(ctx: dict) -> list[dict]:
     """A talking video made professional WITHOUT re-cutting its story: the whole thing stays, in the owner's order.
 
@@ -331,10 +339,14 @@ def _polish(ctx: dict) -> list[dict]:
 
             look = b.get("caption_style") if b.get("caption_style") in CAPTION_STYLES else ("karaoke" if ctx["v"]["captions"] == "karaoke" else "pop")
             steps.append(step("add_captions", {"clip": "all", "style": look}, "زیرنویس با کلمهٔ هایلایت، بیرون از دکمه‌های شبکه"))
+    elif b.get("lines"):                                        # nobody speaks but on-screen text was asked for: written from the shots themselves (screen_lines)
+        steps.append(_screen_lines(b))
     if b.get("title"):
         steps.append(step("add_title", {"text": b["title"], "at": 0.3, "duration": 2.6, "template": ctx["v"]["title_template"]}, "تیتر روی ثانیه‌های اول"))
     if b.get("music") is not False:
-        steps.append(step("pick_music", {"mood": "auto", "volume_db": -18, "duck": True}, "موسیقی از روی حال‌وهوای ویدیو انتخاب شد و زیرِ گفتار کم می‌شود"))
+        asked = b.get("music_mood") or ""
+        steps.append(step("pick_music", {"mood": asked or "auto", "volume_db": -18, "duck": True},
+                          "موسیقی با همان حال‌وهوایی که گفتید انتخاب شد" if asked else "موسیقی از روی حال‌وهوای ویدیو انتخاب شد و زیرِ گفتار کم می‌شود"))
     steps.append(step("auto_mix", {}, "بلندیِ گفتار و موسیقی متعادل شد"))
     steps.append(step("set_loudness", {"on": True, "target": -14, "tp": -1}, "بلندیِ نهایی برای شبکه‌های اجتماعی"))
     return steps

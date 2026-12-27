@@ -13,6 +13,7 @@ queue with concurrency 1 (see settings.CELERY_TASK_ROUTES).
 import contextlib
 import logging
 import random
+import shutil
 from functools import partial
 from pathlib import Path
 
@@ -29,9 +30,11 @@ from apps.billing import credits
 from apps.billing import services as billing
 from apps.billing.models import Usage
 from services.research import news as real_news
-from services.ai import modest_check, providers
+from services.ai import modest, modest_check, providers
 from services.ai.gateway import text_provider
 from services.ai.prompts import captions as caption_prompts
+from services.ai.prompts import moves
+from services.ai.prompts.tips import with_tips
 from services.ai.prompts import image_studio as image_prompts
 from services.ai.prompts import video_script as script_prompts
 from services.ai.router import TASK_REASONING, models_for
@@ -39,12 +42,13 @@ from services.audio import narration, soundscape
 from services.audio.tts import get_tts_provider
 from services.comfyui.client import ComfyUIClient, ComfyUIUnavailable
 from services.comfyui.workflows import load_workflow, patch_workflow
-from services.imaging.preprocess import prepare_source_image
+from services.imaging.preprocess import fit_guide, prepare_source_image
 from services.media import files as media
 from apps.jobs import metrics
 from apps.jobs.metrics import RenderMetric
 from services.video import anchor as video_anchor
-from services.video import qc, repair, repurpose, scene_state
+from services.video import enhance as video_enhance
+from services.video import product_lock, qc, repair, repurpose, scene_state
 from services.video.ffmpeg import (
     concat_audio,
     concat_videos,
@@ -186,6 +190,119 @@ def _guard_warnings(captions, store) -> dict:
         return {}
 
 
+def _subject_of(product) -> str:
+    """رشته‌ای که نکته باید از آن باشد: نام و توضیحِ خودِ محصول. توضیحِ فروشگاه فقط وقتی محصول توضیحی ندارد (با آن، نکتهٔ «عادتِ تمرین» دربارهٔ کار با برنامهٔ چغر می‌شد)."""
+    about = str(getattr(product, "description", "") or getattr(product, "short_description", "") or "")
+    return f"{getattr(product, 'name', '')}: {about}" if about else f"{getattr(product, 'name', '')}. {product.store.description or product.store.name}"
+
+
+def _real_tips(job, product, provider, models, objective, max_words: int = 20) -> list:
+    """نکته‌های مشخصِ یک پستِ آموزشی («یک عادتِ کوچک…»)، با یک درخواستِ کوچکِ جدا پیش از متنِ اصلی (`services.ai.prompts.tips`).
+    ورودی: کار، محصول، ارائه‌دهنده، مدل‌ها، هدف؛ خروجی: list[str]؛ هدفِ غیرِآموزشی یا خطا ⇒ []."""
+    from apps.content.caption_rules import wants_tips
+    from services.ai.prompts import moves, tips as tips_prompts
+
+    if not wants_tips(objective):
+        return []
+    store = product.store
+    known = moves.for_objective(objective, tips_prompts.wanted(objective), _subject_of(product), seed=getattr(job, "id", 0) or 0)
+    if known:                                                      # «سه حرکتِ کششی»: دستورِ بدنی را مدل حدس نمی‌زند
+        return known
+    brand = str(getattr(store, "display_name", "") or store.name or "")
+    try:
+        from apps.content import caption_rules, poster_copy
+
+        facts = poster_copy.facts(product)                        # «فشار را روی ۲٫۵ بار تنظیم کنید» برای کالایی که فشارش نوشته نشده، نکته نیست؛ مشخصهٔ ساختگی است
+        tips, prompt = [], tips_prompts.build_tips_prompt(objective, _subject_of(product), max_words)
+        for _turn in range(2):
+            parsed, _row = recorded_json_call(
+                job=job, store=store, task_type=AIRequest.TaskType.REASONING, prompt_id=tips_prompts.TIPS_PROMPT_ID, prompt_version=tips_prompts.TIPS_PROMPT_VERSION,
+                provider=provider, models=models, prompt=prompt, system=tips_prompts.TIPS_SYSTEM,
+                validate=lambda p: tips_prompts.validate_tips(p, brand), validation_message="نکته‌ها ناقص بود",
+            )
+            made_up = {t: said for t in parsed["tips"] if (said := caption_rules.claim_problem(t, facts))}
+            tips += [t for t in parsed["tips"] if t not in made_up and t not in tips]
+            if not made_up or len(tips) >= min(2, tips_prompts.wanted(objective)):
+                break                                             # نکتهٔ ساختگی هرگز برنمی‌گردد؛ کم آمد، یک بارِ دیگر می‌پرسیم
+            prompt += "\nRejected, because the product data does not say it: " + "; ".join(f"«{v}»" for v in made_up.values()) + ". Give tips that need no figure or claim about the product."
+        if len(tips) > tips_prompts.wanted(objective):
+            # پرسشِ دوم: از میانِ نامزدها فقط آن‌ها که به همین هدف می‌رسانند («روزی یک وعده سبزی» جوابِ «پیوسته ماندنِ تمرین» نیست)
+            try:
+                best, _row = recorded_json_call(
+                    job=job, store=store, task_type=AIRequest.TaskType.REASONING, prompt_id="content_tips_pick", prompt_version=tips_prompts.TIPS_PROMPT_VERSION,
+                    provider=provider, models=models, prompt=tips_prompts.build_pick_prompt(objective, tips), system=tips_prompts.TIPS_SYSTEM,
+                    validate=lambda p: (isinstance(p, dict) and isinstance(p.get("scores"), list), ["scores"]), validation_message="انتخابِ نکته‌ها ناقص بود",
+                )
+                return tips_prompts.picked(best, tips, objective)
+            except Exception as exc:  # noqa: BLE001 — انتخاب کمک است؛ بی آن همان ترتیبِ اول
+                logger.info("tips: pick skipped (%s)", exc)
+        return tips[:tips_prompts.wanted(objective)]
+    except Exception as exc:  # noqa: BLE001 — نکتهٔ آماده کمک است؛ بی آن هم متن مثلِ قبل ساخته می‌شود
+        logger.info("tips: skipped (%s)", exc)
+        return []
+
+
+def _one_tip(job, product, provider, models, objective, tips: list) -> list:
+    """وقتی سفارش «یک عادت» یا «یک نکته» است: بهترین نکته با متنِ کاملش (`services.ai.prompts.one_tip`).
+    ورودی: کار، محصول، ارائه‌دهنده، مدل‌ها، هدف، نکته‌های سنجیده؛ خروجی: [همان یک نکته با story]؛ سفارشِ دیگر ⇒ همان نکته‌ها.
+    جوابِ ناجور هم سه نکته برنمی‌گرداند: پاره‌های درستِ دو جواب کنارِ همان یک نکته می‌نشینند."""
+    from services.ai.promise import promises_one
+    from services.ai.prompts import one_tip
+    from services.ai.prompts.moves import Tip
+
+    if not tips or getattr(tips[0], "exact", False) or not promises_one(objective):
+        return tips
+    from apps.content import poster_copy
+
+    best, said, refused, facts = Tip(str(tips[0]), getattr(tips[0], "picture", "")), {}, [], poster_copy.facts(product)
+    for _turn in range(2):
+        try:
+            answer, _row = recorded_json_call(
+                job=job, store=product.store, task_type=AIRequest.TaskType.REASONING, prompt_id=one_tip.PROMPT_ID, prompt_version=one_tip.PROMPT_VERSION,
+                provider=provider, models=models, prompt=one_tip.build(objective, tips[0], refused), system=one_tip.SYSTEM,
+                validate=lambda p: (isinstance(p, dict) and bool(p.get("how")), ["how"]), validation_message="متنِ نکته ناقص بود",
+            )
+        except Exception as exc:  # noqa: BLE001 — کمک است؛ بی آن هم کپشن با نکته‌ها ساخته می‌شود
+            logger.info("one tip: skipped (%s)", exc)
+            break
+        good, refused = one_tip.parts(answer, tips[0], facts)
+        said = {**said, **good}
+        if not refused or {"hook", "how", "change"} <= set(said):
+            break
+    if refused:
+        logger.info("one tip: kept %s, refused (%s)", sorted(said), "; ".join(refused))
+    if said.get("hook") or said.get("how") or said.get("whole"):      # هیچ پاره‌ای درست نبود ⇒ همان یک نکته، بی متنِ آماده؛ نویسندهٔ کپشن فقط همان را می‌بیند
+        best.story = one_tip.text(said, best)
+    return [best]
+
+
+def _news_story(job, product, provider, models, objective, news: list, tips: list) -> list:
+    """متنِ سنجیدهٔ کپشنِ خبری: یک خبر برگزیده و درسِ همان خبر نوشته می‌شود (`services.ai.prompts.news_story`).
+    ورودی: کار، محصول، ارائه‌دهنده، مدل‌ها، هدف، ردیف‌های خبر، نکته‌های آماده؛ خروجی: [همان یک ردیف با کلیدِ story]؛ نشد ⇒ همان ردیف‌ها."""
+    from services.ai.prompts import news_story
+
+    if not news:
+        return news
+    refused = []
+    for _turn in range(2):
+        try:
+            answer, _row = recorded_json_call(
+                job=job, store=product.store, task_type=AIRequest.TaskType.REASONING, prompt_id=news_story.PROMPT_ID, prompt_version=news_story.PROMPT_VERSION,
+                provider=provider, models=models, prompt=news_story.build(objective, _subject_of(product), news, refused), system=news_story.SYSTEM,
+                validate=lambda p: (isinstance(p, dict) and bool(p.get("what")), ["what"]), validation_message="متنِ خبر ناقص بود",
+            )
+        except Exception as exc:  # noqa: BLE001 — کمک است؛ بی آن هم کپشن با تیتر و منبعِ واقعی ساخته می‌شود
+            logger.info("news story: skipped (%s)", exc)
+            return news
+        story, refused = news_story.read(answer, news, last=_turn == 1)
+        if story:
+            if tips:                                               # «خبرِ روز و یک نکتهٔ تمرینی»: کارِ امروز همان نکتهٔ سنجیده است
+                story["today"] = str(tips[0])
+            return [dict(story["row"], story=news_story.text(story, story["row"]))]
+    logger.info("news story: refused (%s)", "; ".join(refused))
+    return news
+
+
 @shared_task(bind=True)
 def generate_captions_task(
     self, job_id, product_id, platforms, tone="", objective="", image_id=None, video_script_id=None
@@ -223,6 +340,10 @@ def generate_captions_task(
         # are kept as warnings instead, so the owner gets a draft, not an error.
         calls = {"n": 0}
         budget = _caption_attempt_budget(provider, reasoning_models)
+        news = real_news.rows_for(objective, product.store.description or "")       # «خبرِ ورزشیِ روز» ⇒ تیترهای واقعیِ خبرگزاری‌ها
+        tips = _real_tips(job, product, provider, reasoning_models, objective)      # «یک عادتِ کوچک» ⇒ خودِ عادت، پیش از کپشن
+        tips = tips if news else _one_tip(job, product, provider, reasoning_models, objective, tips)      # سفارشِ «یک عادت» ⇒ یک عادت، کامل
+        news = _news_story(job, product, provider, reasoning_models, objective, news, tips)      # «درسی که از آن می‌گیریم» ⇒ درسِ همین خبر، نه حرفِ کلی
 
         def _validate(parsed):
             """خروجیِ هوش‌مصنوعی را برای کپشن‌ها اعتبارسنجی می‌کند و شمارندهٔ تلاش را یکی زیاد می‌کند.
@@ -231,11 +352,11 @@ def generate_captions_task(
             """
             calls["n"] += 1
             return caption_prompts.validate_captions(
-                parsed, set(requested), product=product, strict=calls["n"] < budget,
+                parsed, set(requested), product=product, strict=calls["n"] < budget, said=objective, news=news, tips=tips,
             )
 
         prompt = caption_prompts.build_captions_prompt(
-            product, intelligence, requested, tone, real_news.brief(objective, product.store.description or ""), subject,
+            product, intelligence, requested, tone, with_tips(real_news.brief(objective, rows=news), tips), subject,
             avoid_ctas=_recent_ctas(product.store),
         )
         parsed, request_row = recorded_json_call(
@@ -263,7 +384,7 @@ def generate_captions_task(
                     prompt_id=caption_prompts.CAPTIONS_PROMPT_ID, prompt_version=caption_prompts.CAPTIONS_PROMPT_VERSION,
                     provider=provider, models=reasoning_models, prompt=prompt + caption_prompts.retry_note(weak),
                     system=with_persona(product.store, caption_prompts.CAPTIONS_SYSTEM, "caption"),
-                    validate=lambda p: caption_prompts.validate_captions(p, set(requested), product=product, strict=False),
+                    validate=lambda p: caption_prompts.validate_captions(p, set(requested), product=product, strict=False, said=objective, news=news, tips=tips),
                     validation_message="خروجی کپشن ناقص بود",
                 )
                 if len(again.get("weak") or []) < len(weak):
@@ -334,25 +455,44 @@ def generate_video_script_task(self, job_id, product_id, total_duration=30, obje
         gpu.before_ollama_work(reasoning_models[0])
 
         provider = text_provider(product.store)
-        parsed, request_row = recorded_json_call(
-            job=job,
-            store=product.store,
-            task_type=AIRequest.TaskType.REASONING,
-            prompt_id=script_prompts.VIDEO_SCRIPT_PROMPT_ID,
-            prompt_version=script_prompts.VIDEO_SCRIPT_PROMPT_VERSION,
-            provider=provider,
-            models=reasoning_models,
-            prompt=script_prompts.build_video_script_prompt(
-                product, intelligence, int(total_duration), segment_duration,
-                real_news.brief(objective, product.store.description or ""), language, aspect
-            ),
-            system=script_prompts.VIDEO_SCRIPT_SYSTEM,
-            validate=lambda parsed: script_prompts.validate_video_script(
-                parsed, segment_duration, product=product, language=language, objective=objective,
-            ),
-            validation_message="سناریوی ویدیو ناقص بود",
-        )
+        news = real_news.rows_for(objective, product.store.description or "")       # فیلمِ خبری فقط از تیترهای واقعیِ خبرگزاری‌ها می‌گوید
+        tips = _real_tips(job, product, provider, reasoning_models, objective, max_words=max(9, int(segment_duration * 2.2))) if language == "fa" else []
+        prompt = script_prompts.build_video_script_prompt(
+            product, intelligence, int(total_duration), segment_duration,
+            with_tips(real_news.brief(objective, rows=news) + (real_news.PICTURE_NOTE if news else ""), tips), language, aspect)
 
+        def _write(note: str = ""):
+            """یک بار نوشتنِ فیلم‌نامه با مدل. ورودی: یادداشتِ ایرادِ جوابِ قبل؛ خروجی: (جواب، ردیفِ درخواست)."""
+            return recorded_json_call(
+                job=job,
+                store=product.store,
+                task_type=AIRequest.TaskType.REASONING,
+                prompt_id=script_prompts.VIDEO_SCRIPT_PROMPT_ID,
+                prompt_version=script_prompts.VIDEO_SCRIPT_PROMPT_VERSION,
+                provider=provider,
+                models=reasoning_models,
+                prompt=prompt + note,
+                system=script_prompts.VIDEO_SCRIPT_SYSTEM,
+                validate=lambda parsed: script_prompts.validate_video_script(
+                    parsed, segment_duration, product=product, language=language, objective=objective, news=news, tips=tips,
+                ),
+                validation_message="سناریوی ویدیو ناقص بود",
+            )
+
+        parsed, request_row = _write()
+        if parsed.get("weak"):                                  # «یک نکته» خواسته شده و فیلم نکته‌ای نمی‌گوید ⇐ یک بارِ دیگر، با گفتنِ همان ایراد
+            try:
+                again, again_row = _write(script_prompts.retry_note(parsed["weak"]))
+                faults = lambda p: (len(p.get("weak") or []), p.get("stand_ins") or 0)      # noqa: E731 — «یک ادعا» بهتر از «سه ادعا» است، هر دو یک ایرادند
+                if faults(again) < faults(parsed):              # ایرادِ کمتر، جوابِ بهتر
+                    parsed, request_row = again, again_row
+            except Exception as exc:  # noqa: BLE001 — تلاشِ دوم اختیاری است؛ جوابِ اول می‌ماند
+                logger.info("video script: second try failed (%s)", exc)
+
+        # گفتاری که از صحنه‌اش بلندتر است همین جا کوتاه می‌شود، تا متنِ پنل همان باشد که گوینده می‌خواند و آخرش بریده نشود
+        shortened = narration.fit_script(parsed["scenes"], store=product.store, job=job)
+        if shortened:
+            parsed["repairs"] = [*(parsed.get("repairs") or []), *shortened]
         script = VideoScript.objects.create(
             store=product.store,
             product=product,
@@ -405,7 +545,8 @@ def _poster_lines(job, product, parsed, provider, models, instructions: str, new
 
     if news:                                                       # «خبرِ ورزشیِ روز»: تیترِ واقعی با نامِ منبع، نه شعارِ محصول
         return poster_copy.news_lines(news, ask)
-    return poster_copy.lines(product, ask, idea=instructions or parsed["concept_fa"], headline=parsed.get("headline_fa", ""), subline=parsed.get("subline_fa", ""))
+    return poster_copy.lines(product, ask, idea=parsed["concept_fa"] or instructions, headline=parsed.get("headline_fa", ""), subline=parsed.get("subline_fa", ""),
+                             order=instructions)
 
 
 def edits_photo(product, kind: str) -> bool:
@@ -585,7 +726,8 @@ def generate_image_task(self, job_id, product_id, kind, style="", instructions="
 
             # مدلِ تصویر همیشه به پرامپت گوش نمی‌دهد (شکمِ برهنه در پوسترِ ۵۲ چغر): خودِ عکس هم دیده و در صورتِ نیاز یک بار دیگر ساخته می‌شود
             image_path, left, shots = modest_check.covered_image(
-                shoot, product.store, parsed["prompt_en"], loosen=image_prompts.loosens(product), job=job)
+                shoot, product.store, parsed["prompt_en"], loosen=image_prompts.loosens(product), job=job,
+                man_ok=not modest.asked_for_woman(instructions, product.name))
             if shots > 1 or left:
                 cover_meta = {"cover_check": {"shots": shots, "left": left}}
 
@@ -597,7 +739,7 @@ def generate_image_task(self, job_id, product_id, kind, style="", instructions="
             try:
                 from services.imaging.text_overlay import add_poster_text, format_price_fa
 
-                badge = format_price_fa(product.price, product.currency)
+                badge = poster_copy.badge(format_price_fa(product.price, product.currency), instructions)
 
                 overlaid = Path(image_path).with_name(Path(image_path).stem + "_text.jpg")
                 add_poster_text(image_path, overlaid, headline, subline, badge, min_width=POSTER_WIDTH, **poster_copy.signature(product.store))
@@ -701,6 +843,11 @@ def generate_voice_task(self, job_id, script_id):
                 scene_label=f"صحنه {scene.index}",
             ))
             scene_clips.append(fitted)
+            said = takes[-1].written_text
+            if takes[-1].tightened and said and said != scene.narration:
+                # زیرنویس از روی همین متن ساخته می‌شود؛ باید با صدا یکی باشد
+                scene.narration = said
+                scene.save(update_fields=["narration"])
 
         audio_quality = narration.summarize(takes)
         warnings = list(audio_quality["warnings"])
@@ -898,8 +1045,61 @@ def _product_anchor(client, scene, out_dir, product_image_path, state, product=N
     cut = product_scene.cutout(product_image_path, store=getattr(product, "store", None))
     if cut is None:
         return None
-    return product_scene.render(client, cut, product_scene.stage_of_state(state or scene.state), "VIDEO", scene.script.frame, out_dir,
+    return product_scene.render(client, cut, product_scene.stage_in_film(scene, state, product), "VIDEO", scene.script.frame, out_dir,
                                 random.randint(1, 2**31), f"anchor_{scene.index}")
+
+
+def _product_lock(client, scene, out_dir, product_image_path, state, product, *, allow_people, cuts: dict):
+    """صحنهٔ بی‌آدمِ کالا: کالا به مدلِ ویدیو داده نمی‌شود تا شکلش عوض نشود؛ فقط صحنهٔ خالی زنده می‌شود و کالای واقعی قاب‌به‌قاب رویش می‌نشیند.
+
+    ورودی: کلاینت، صحنه، پوشه، عکسِ کالا، حالتِ صحنه، کالا، آدم مجاز است؟، حافظهٔ برشِ همین کار؛ خروجی: ``product_lock.Lock`` یا None (راهِ قبلی: خودِ عکس قابِ اول).
+    صحنه‌ای که ادامهٔ قبلی است همان صحنهٔ خالی را با نمای نزدیک‌تر می‌گیرد؛ اگر عکس برای نمای نزدیک کوچک است، صحنه‌های زوج گوشهٔ دیگری از همان جا را می‌گیرند
+    (سه نمای یکسانِ پشتِ هم فیلم را یکنواخت می‌کرد، سناریوی ۲۶ اباوان). دلیل و شرحِ کامل: ``services/video/product_lock.py``."""
+    from PIL import Image
+
+    from . import product_scene
+
+    if allow_people or getattr(scene, "speaker_on_camera", False) or not product_image_path or not Path(product_image_path).exists():
+        return None
+    key = str(product_image_path)
+    if key not in cuts:
+        cuts[key] = product_scene.cutout(product_image_path, store=getattr(product, "store", None))
+    cut = cuts[key]
+    if cut is None:
+        return None
+    place = product_scene.stage_in_film(scene, state, product)
+    stage = product_scene.at_work(place, product)
+    wide, tall = scene.script.frame
+    kind = "TALL_VIDEO" if tall > wide * 1.3 else "VIDEO"
+    name = f"plate_{scene.index}"
+    here = Path(out_dir) / f"{name}_scene.png"
+    try:
+        layer, shade, box = product_scene.lock_parts(cut, scene.script.frame, kind, detail=product_lock.DETAIL)
+        view = None
+        if scene.index == 2 and scene.script.scenes.count() >= 3:           # صحنهٔ آخر دعوت است و کلِ کالا را می‌خواهد
+            view = product_lock.detail_view(layer, box, cut.width)
+            if view:
+                layer, shade, box = product_scene.lock_parts(cut, scene.script.frame, kind, detail=product_lock.DETAIL + 1)
+        # نماها یکی در میان: صحنهٔ ۳ به جای صحنهٔ ۱ برمی‌گردد، صحنهٔ ۴ به جای صحنهٔ ۲
+        # … مگر جایش فرق کند: مزرعه و کارگاه یک صحنهٔ خالی ندارند
+        places = {s.index: product_scene.stage_in_film(s, None, product) for s in product_scene.film_scenes(scene) if s.index < scene.index}
+        before = next((p for i, p in ((i, Path(out_dir) / f"plate_{i}_scene.png") for i in (scene.index - 2, scene.index - 1) if i > 0)
+                       if p.exists() and product_scene.same_place(places.get(i, ""), place)), None)
+        other_corner = scene.index == 2 and view is None
+        if scene.index > 1 and scene.transition != VideoScene.Transition.NEW_SCENE and before is not None and not other_corner:
+            shutil.copyfile(before, here)
+        else:
+            here, prep = product_scene.plate(client, cut, stage, kind, scene.script.frame, out_dir, random.randint(1, 2**31), name)
+            if kind == "TALL_VIDEO" and not prep.flat:       # مدل سطح را گاهی پایین‌تر می‌کشد؛ کالا نباید روی هوا باشد
+                with Image.open(here) as raw:
+                    lifted = product_scene.raise_surface(raw.convert("RGB"), prep.box[1] + prep.box[3])
+                lifted.save(here, "PNG")
+    except ComfyUIUnavailable:
+        raise
+    except Exception as exc:  # noqa: BLE001 — راهِ قبلی هنوز ویدیو می‌سازد
+        logger.warning("product lock for scene %s not possible, falling back to the photo as first frame: %s", scene.index, exc)
+        return None
+    return product_lock.Lock(here, layer, shade, box, stage, view=view)
 
 
 def _flux_anchor(client, scene, out_dir, *, product_image_path=None, state=None,
@@ -921,10 +1121,24 @@ def _flux_anchor(client, scene, out_dir, *, product_image_path=None, state=None,
     )
     seed = random.randint(1, 2**31)
     wide, tall = scene.script.frame
-    real = _product_anchor(client, scene, out_dir, product_image_path, state, product)
+    guide = moves.guide_for(scene.visual_prompt)            # حرکتِ ورزشی: تن از راهنمای همان حرکت، نه از روی واژه و نه از عکسِ کالا
+    real = None if guide else _product_anchor(client, scene, out_dir, product_image_path, state, product)
     if real is not None:
         return real
-    if product_image_path and Path(product_image_path).exists():
+    if guide:
+        graph, manifest = load_workflow("flux_img_edit", "v1")
+        patched = partial(
+            patch_workflow,
+            graph,
+            manifest,
+            image=client.upload_image(fit_guide(guide, Path(out_dir) / f"anchor_{scene.index}_guide.png", wide, tall)),
+            negative=negative,
+            denoise=moves.GUIDE_DENOISE,
+            width=wide,
+            height=tall,
+            filename_prefix=f"upmarket/anchors/scene_{scene.index}",
+        )
+    elif product_image_path and Path(product_image_path).exists():
         graph, manifest = load_workflow("flux_img_edit", "v1")
         prepared = prepare_source_image(
             product_image_path, Path(out_dir) / f"anchor_{scene.index}_src.png", wide, tall,
@@ -1253,6 +1467,7 @@ def generate_video_task(self, job_id, script_id):
 
         previous_frame_path = None
         previous_state = None
+        cuts: dict = {}                                    # برشِ کالا یک بار برای کلِ کار
         for step, scene in enumerate(scenes, start=1):
             segment = segments[scene.index]
             if segment.status == VideoSegment.Status.DONE and segment.last_frame:
@@ -1307,11 +1522,15 @@ def generate_video_task(self, job_id, script_id):
             allow_people = scene_state.people_allowed(scene, script.product, state)
             if not allow_people:
                 state = scene_state.without_people(state)
-            anchor_path = _anchor_for_segment(
-                scene, previous_frame_path, product_image_path, segment, client, out_dir,
-                state=state, product_name=product_name,
-                allow_people=allow_people, product=script.product,
-            )
+            lock = _product_lock(client, scene, out_dir, product_image_path, state, script.product, allow_people=allow_people, cuts=cuts)
+            if lock is not None:
+                anchor_path, segment.anchor_source = lock.plate, "product_lock"
+            else:
+                anchor_path = _anchor_for_segment(
+                    scene, previous_frame_path, product_image_path, segment, client, out_dir,
+                    state=state, product_name=product_name,
+                    allow_people=allow_people, product=script.product,
+                )
             segment.save()
             # Safe mode renders once and asks; Auto mode may re-roll a segment
             # QC rejects, a bounded number of times, and keeps the best.
@@ -1330,6 +1549,8 @@ def generate_video_task(self, job_id, script_id):
                         attempt=attempt_no, base_negative=NEGATIVE_PROMPT,
                         allow_people=allow_people, product=script.product,
                     )
+                    if lock is not None:
+                        positive = product_lock.plate_prompt(lock.stage, attempt_no)
                     seed = random.randint(1, 2**31)
                     patched = patch_workflow(
                         graph_template,
@@ -1337,7 +1558,7 @@ def generate_video_task(self, job_id, script_id):
                         image=uploaded_name,
                         positive=positive,
                         negative=negative,
-                        length=scene.duration * WAN_FPS + 1,
+                        length=scene.duration * WAN_FPS + 1 if lock is None else product_lock.plate_frames(scene.duration * WAN_FPS + 1),
                         width=script.frame[0],
                         height=script.frame[1],
                         seed=seed,
@@ -1363,7 +1584,11 @@ def generate_video_task(self, job_id, script_id):
                         },
                     )
                     with measurement:
-                        video_path = client.generate(patched, out_dir, filename=rendered_name)
+                        video_path = client.generate(patched, out_dir, filename=rendered_name if lock is None else f"plate_{rendered_name}")
+                    lock_report = None
+                    if lock is not None:                   # کالای واقعی روی هر قاب
+                        lock_report = product_lock.compose(video_path, lock, Path(out_dir) / rendered_name, index=scene.index, frames_wanted=scene.duration * WAN_FPS + 1)
+                        video_path = Path(out_dir) / rendered_name
 
                     # Look at what came out, before the customer does. Everything
                     # the code layer can fix gets fixed here — a colour curve costs
@@ -1378,7 +1603,10 @@ def generate_video_task(self, job_id, script_id):
                     # positive, "product only, no people" included — not the
                     # script's raw words, which may still name the person the
                     # compiler cut out.
-                    scene_note = positive[:600]
+                    scene_note = positive[:600] if lock is None else (
+                        (f"Product only, no people. The product stands still on a surface: {lock.stage}. The background is alive and the camera moves slowly towards the product."
+                        + (" This shot is an intentional close-up: the camera glides to one detail and the rest of the product leaves the frame." if lock.view else ""))[:600]
+                    )
                     report = qc.check_segment(
                         video_path,
                         out_dir,
@@ -1433,6 +1661,7 @@ def generate_video_task(self, job_id, script_id):
                         "report_before": report_before,
                         "code_repair": code_repair,
                         "decision": decision,
+                        "lock": lock_report,
                     }
                     history.append({
                         "attempt": attempt_no,
@@ -1534,7 +1763,8 @@ def generate_video_task(self, job_id, script_id):
                 }
                 segment.metadata = {
                     **metadata,
-                    "workflow": "wan22_i2v@v1",
+                    "workflow": "wan22_i2v@v1" + ("+product_lock" if chosen["lock"] else ""),
+                    "product_lock": chosen["lock"],
                     "positive": chosen["positive"],
                     "negative": chosen["negative"],
                     "seed": chosen["seed"],
@@ -1568,6 +1798,11 @@ def generate_video_task(self, job_id, script_id):
                 segment.save()
                 billing.release(quota, reason=type(exc).__name__)
                 raise
+
+            if job.cancel_pending():
+                # لغو وسطِ ساختِ همین تکه رسیده: اعتبار همان‌جا برگشته، پس نه حساب می‌شود و نه تأیید می‌خواهد؛ خودِ تکه برای بارِ بعد می‌ماند
+                logger.info("Job %s was cancelled while segment %s was rendering", job.id, scene.index)
+                return {"script_id": script.id, "cancelled_after_segment": scene.index}
 
             # This segment exists and is watchable — now it counts.
             billing.commit(quota)
@@ -1618,7 +1853,7 @@ def generate_video_task(self, job_id, script_id):
         job.mark_progress(len(scenes) + 1, "در حال اتصال قطعات ویدیو")
         done_segments = [segments[s.index] for s in scenes]
         with media.reading_all([seg.video for seg in done_segments]) as parts:
-            final_path = concat_videos(parts, out_dir / "final.mp4")
+            final_path = concat_videos(video_enhance.even_rate(parts, out_dir), out_dir / "final.mp4")
         # 16 → 32 fps, 480p → 720p, denoise and sharpen, on the site's CPU.
         # final.mp4 stays the raw original; the published file is final_hd.mp4.
         final_path, enhanced = _finish_picture(final_path, out_dir / "final_hd.mp4", job=job)

@@ -244,6 +244,29 @@ class OutboxTests(unittest.TestCase):
         json.dump(d, open(m, "w"))
         self.assertEqual(self.box.deliver(self.site, "old"), "dropped")
 
+    def test_a_silent_line_is_given_up_after_a_time_that_fits_the_file(self):
+        """۱۴۰۵/۱۰/۰۶: وای‌فای پس از ارسالِ یک عکسِ ۳۵۵ کیلوبایتی بی‌صدا قطع شد و عامل با مهلتِ ۳۰ دقیقه‌ای منتظرِ جوابی ماند که نمی‌آمد."""
+        self.assertLess(ob.send_timeout(355_000), 90)
+        self.assertGreater(ob.send_timeout(16 << 20), 300)                 # خطِ کند ولی سالم فرصت دارد
+        asked, real = [], self.site.upload
+
+        def upload(path, files, timeout=1800, attempts=8, sleep=None):
+            asked.append(timeout)
+            return real(path, files, timeout, attempts, sleep)
+        self.site.upload = upload
+        self.box.stash("u1", "x", True, "", {}, self.make_outputs(**{"a": b"1"}))
+        self.assertEqual(self.box.deliver(self.site, "u1"), "done")
+        self.assertTrue(asked and max(asked) < 90, asked)
+
+    def test_a_result_another_thread_is_sending_does_not_slow_the_others(self):
+        self.box.stash("a1", "x", True, "", {}, self.make_outputs(**{"a": b"1"}))
+        self.box.stash("b2", "x", True, "", {}, self.make_outputs(**{"a": b"1"}))
+        self.box.busy.add("a1")
+        self.assertEqual(self.box.deliver(self.site, "a1"), "busy")
+        self.assertEqual(self.box.flush(self.site), (1, 1))                     # b2 رفت و a1 پیشِ نخِ خودش است
+        fl = ob.Flusher(self.box, self.site)
+        self.assertEqual([fl.once(), fl.once(), fl.step], [ob.FLUSH_WAITS[0]] * 2 + [0])
+
     def test_flush_stops_at_the_first_dead_line_and_delivers_the_rest_later(self):
         """آزمون: «flush stops at the first dead line and delivers the rest later»"""
         for i in range(3):

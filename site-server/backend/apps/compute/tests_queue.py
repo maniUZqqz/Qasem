@@ -297,6 +297,30 @@ class PatientWaitTests(TestCase):
         job.refresh_from_db()
         self.assertEqual(job.state, "CANCELLED")
 
+    def test_the_time_a_caller_accepts_in_the_queue_is_not_cut_by_the_overall_limit(self):
+        """آزمون: با `queue_s` کارِ کوتاهی که پشتِ یک کلیپِ بلند مانده پس از ۲×مهلت+۶۰ لغو نمی‌شود؛ سقفِ تازه «صف + اجرا + ۶۰» است.
+        مسیریاب همین عدد را روی بازرسش می‌گذارد و ollama_remote آن را به wait می‌دهد."""
+        from services.ai import routing
+
+        n = node(online=True)
+        job = SV.enqueue_durable("photo.edit", {"w": 11}, timeout_s=10)
+        clock = FakeClock()
+        start = clock.monotonic()
+
+        def tick(j):
+            """پس از ۱۵۰ ثانیه (بیش از ۲×۱۰+۶۰) نوبتِ کار می‌رسد و تمام می‌شود."""
+            if clock.monotonic() - start > 150 and j.state == "QUEUED":
+                ComputeNode.objects.filter(pk=n.pk).update(last_seen=timezone.now())
+                live = ComputeNode.objects.get(pk=n.pk)
+                SV.finish(SV.claim(live), live, True)
+
+        with self._patched(clock):
+            self.assertEqual(SV.wait(job, timeout_s=10, poll=0, on_tick=tick, queue_s=400).state, "COMPLETED")
+            late = SV.enqueue_durable("photo.edit", {"w": 12}, timeout_s=10)
+            with self.assertRaises(SV.ComputeTimeout):
+                SV.wait(late, timeout_s=10, poll=0, queue_s=100)
+        self.assertEqual(routing.node_provider("n1", claim_s=900, run_s=150).on_tick.queue_s, 900)
+
     def test_patient_wait_survives_long_queueing_and_returns_when_done(self):
         """آزمون: انتظارِ صبور از صفِ طولانی جان به در می‌برد و با تمام‌شدن برمی‌گردد."""
         n = node()

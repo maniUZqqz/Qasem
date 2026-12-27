@@ -47,7 +47,7 @@ HARD RULES (the validator rejects violations):
 - Spoken lines of one actor must not overlap; Persian TTS speaks ~13 characters per second; leave time.
 - Everything must end before output.duration. Typical ad: 10-15 seconds, 3-5 shots, 3-4 short spoken lines.
 GOOD DIRECTION:
-- Open with a greeting (wave_hello) in a medium shot, then pick_up + present in medium_close, cut to product_macro on the product
+- Open with a greeting (wave_hello) in a medium shot, then pick_up + present in the hands shot (face, hands and table visible), cut to product_macro on the product
   while it is held (rotate_show), end with put_down/point_at/thumbs_up and a call to action. Put "talk" under spoken lines
   when hands are free. Use expressions for emotion. Cut on actions. Match voice gender to the character.
 Return ONLY the JSON object."""

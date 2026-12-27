@@ -63,7 +63,7 @@ class ModestTests(SimpleTestCase):
     def test_sportswear_at_the_end_of_the_prompt_does_not_bare_the_belly(self):
         """پوسترِ ۵۲ چغر: «torso and legs visible … Athletic wear, headscarf» نیم‌تنه و شکمِ برهنه ساخت."""
         out = modest.modest_people("A determined Iranian woman running on a track, torso and legs visible, dawn light. Athletic wear, modest clothing, headscarf.")
-        self.assertTrue(out.startswith("A determined Iranian woman wearing a headscarf, a long loose long-sleeved tunic that covers the hips"), out)
+        self.assertTrue(out.startswith("A determined Iranian woman wearing a headscarf wrapped over her hair, ears and neck, a long loose long-sleeved tunic that covers the hips"), out)
         self.assertNotIn("visible", out)
         self.assertNotIn("Athletic wear", out)
 
@@ -87,6 +87,63 @@ class ModestTests(SimpleTestCase):
     def test_product_only_picture_is_untouched(self):
         text = "A sprinkler on a wooden table, no people, no text"
         self.assertEqual(modest.modest_people(text), text)
+
+
+class AsManTests(SimpleTestCase):
+    """بارِ آخر: همان صحنه با یک آقا."""
+
+    def test_the_same_scene_with_a_man(self):
+        """خانم، آدمِ بی‌جنس و ورزشکار آقا می‌شوند؛ لباسِ خانم نمی‌ماند و لباسِ آقا یک بار گفته می‌شود."""
+        for text in ("A young woman stretching in a bright gym, her arms raised, soft light", "A person stretching by a window", "An athlete warms up",
+                     "Female runner in a park, wearing a dark headscarf and training pants"):
+            got = modest.as_man(modest.modest_people(text))
+            self.assertRegex(got.lower(), r"\b(?:man|male)\b", got)
+            self.assertNotRegex(got.lower(), r"woman|female|headscarf|tunic|\bher\b|\ban male", got)
+            self.assertIn("t-shirt", got)
+            self.assertLessEqual(got.count("fully clothed"), 1, got)
+        self.assertEqual(modest.as_man("A water bottle, no people"), "A water bottle, no people")
+
+    def test_a_bed_scene_is_shot_with_a_man(self):
+        """پوسترِ ۸۱ چغر («خواب از تمرین مهم‌تر است»): خانمِ خوابیده در تبلیغِ ایران خطر دارد؛ دستورِ خودِ صاحبِ فروشگاه («با یک خانم») می‌ماند."""
+        seen = []
+        shoot = lambda prompt, n: seen.append(prompt) or n  # noqa: E731
+        for text in ("A young woman sleeping peacefully in a bright bedroom", "A woman lying on a bed by the window", "An Iranian woman in her bed, morning light"):
+            self.assertTrue(modest.in_bed(text), text)
+            modest_check.covered_image(shoot, None, modest.modest_people(text), check_with=lambda *a, **k: [], man_ok=True)
+            self.assertNotRegex(seen[-1].lower(), r"woman|headscarf|\bher\b")
+            modest_check.covered_image(shoot, None, modest.modest_people(text), check_with=lambda *a, **k: [])
+            self.assertIn("woman", seen[-1])
+        for text in ("A woman standing in a park", "A valve on a flower bed, no people", "A bed of lettuce, a farmer walking"):
+            self.assertFalse(modest.in_bed(text), text)
+
+    def test_a_bare_neck_is_one_more_try_not_a_man(self):
+        """گردنِ پیدا یک بار دیگر ساخته می‌شود و اگر ماند فقط هشدارش می‌ماند."""
+        self.assertEqual(modest_check.problems({"people": [{"who": "woman", "bare": ["face", "neck"]}]}), [modest_check.NECK])
+        self.assertEqual(modest_check.problems({"people": [{"who": "man", "bare": ["face", "neck"]}]}), [])
+        got = modest_check.covered_image(lambda p, n: n, None, "A woman at a desk", check_with=lambda *a, **k: [modest_check.NECK], man_ok=True)
+        self.assertEqual(got, (0, [modest_check.NECK], 2))
+
+    def test_a_shop_that_asked_for_a_woman_keeps_her(self):
+        """«خانم»، «زنانه» و «woman» در دستور یا نامِ کالا؛ «وزنه» و «توسعه» نه."""
+        self.assertTrue(modest.asked_for_woman("با یک خانمِ محجبه", ""))
+        self.assertTrue(modest.asked_for_woman("", "مانتوی زنانه"))
+        self.assertFalse(modest.asked_for_woman("وزنهٔ بدن‌سازی", "توسعهٔ فردی"))
+
+    def test_the_last_try_is_a_man_only_when_allowed_and_only_for_a_woman_problem(self):
+        """دو بار «موی خانم» ⇒ بارِ سوم با آقا؛ بی اجازه یا با ایرادِ دیگر بارِ سومی نیست."""
+        seen = []
+
+        def shoot(prompt, n):
+            """پرامپتِ هر بار را نگه می‌دارد."""
+            seen.append(prompt)
+            return n
+
+        woman = "A woman stretching at home"
+        answers = iter([["موی خانم پوشیده نیست"], ["موی خانم پوشیده نیست"], []])
+        self.assertEqual(modest_check.covered_image(shoot, None, woman, check_with=lambda *a, **k: next(answers), man_ok=True), (2, [], 3))
+        self.assertIn("man", seen[2].split()[1])
+        for ok, bad in ((False, "موی خانم پوشیده نیست"), (True, "آقا پیراهن ندارد")):
+            self.assertEqual(modest_check.covered_image(shoot, None, woman, check_with=lambda *a, **k: [bad], man_ok=ok)[2], 2)
 
 
 class ModestCheckTests(SimpleTestCase):

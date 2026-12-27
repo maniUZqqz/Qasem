@@ -486,7 +486,7 @@ def ensure_for_store(store, *, upgrade_on_node: bool = True, beside_own: bool = 
 
 
 #: the ACE-Step styles worth asking the node for (studio.MUSIC_STYLES ids): a calm bed for talking videos, a bright one, a cinematic one
-NODE_STYLES = ("calm", "upbeat", "cinematic")
+NODE_STYLES = ("calm", "upbeat", "corporate", "cinematic")
 
 
 #: a failed try (no node registered, engine not installed, the day's allowance used) is not repeated for this long

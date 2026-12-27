@@ -117,7 +117,7 @@ Blender همان ۴٫۵ LTSِ موتورِ سه‌بعدی است (`<data>/vendo
 - **خروجیِ GLB**: `blender_ops.strip_stray_objects` شکلِ استخوان و Emptyهای بی‌فرزند را پاک می‌کند؛ `glb_file_stats` مش/مثلث/ریشهٔ خالی را از JSON ِ فایل می‌شمارد. Icosphereِ پس از وارد کردن در Blender ساختهٔ واردکنندهٔ glTF است (مجموعهٔ glTF_not_exported).
 - **کاتالوگ**: قد به متر با `ingest.normalized_height` (همان قاعدهٔ `normalize_units` ِ خروجی؛ قدِ خام در `report.raw_height_units`)، نامِ یکتا با `catalog.dedupe_clip_names` (هر دو در `load_pack` و مهاجرتِ 0002)، بندانگشتیِ مدل با `manage.py motionlib_model_thumbs` (Blenderِ vendored ِ up3d روی سایت، زیرِ /root/nm-heavy.lock؛ هر مدل چند ثانیه) و در بارگذاریِ دوبارهٔ بسته حفظ می‌شود.
 - **حذفِ مدل**: `storage.remove_empty_dir` پوشهٔ `models/<slug>/` را هم برمی‌دارد.
-- **up3d**: `up3d-engine/up3d/templates.NATURAL_FOR` و `up3d_bridge.natural_slugs` (این کلیپ‌ها همیشه در بسته‌اند؛ کلیپِ حلقه‌شدنی تا ۳۰ ثانیه).
+- **up3d**: `up3d-engine/up3d/templates.NATURAL_FOR` و `up3d_bridge.natural_slugs` (این کلیپ‌ها همیشه در بسته‌اند؛ کلیپِ حلقه‌شدنی تا ۳۰ ثانیه). از ۴٫۵۶ فقط `idle` جایگزین می‌شود: کلیپ‌های دست‌تکان‌دادن/شست انگشت ندارند و دست از قابِ عمودی بیرون می‌رود.
 - **جای فایل‌ها**: روی سایت فقط کلیپ‌های فشرده، GLBِ سبک، بندانگشتی و MP4ِ کوتاه (≈۳۳ مگابایت)؛ بقیه روی گره.
 - آزمون: `tests_fixes.py` و در processing `tests/test_motionlib_shape_names.py`.
 

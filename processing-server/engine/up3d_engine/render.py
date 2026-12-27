@@ -245,9 +245,9 @@ def _compositor(sc, prof):
         cb = nt.nodes.new('CompositorNodeColorBalance')
         try:
             cb.correction_method = 'LIFT_GAMMA_GAIN'
-            cb.gain = (1.1, 1.0, 0.82)
-            cb.gamma = (1.03, 1.0, 0.93)
-            cb.lift = (1.0, 0.99, 0.97)
+            cb.gain = (1.05, 1.0, 0.91)               # ملایم: گرمیِ غروب بی‌آنکه رنگِ واقعیِ کالا طلایی شود
+            cb.gamma = (1.01, 1.0, 0.975)
+            cb.lift = (1.0, 0.995, 0.985)
         except (AttributeError, TypeError, ValueError):
             pass
         try:
@@ -328,6 +328,29 @@ def render_one(ctx, path):
     raise RuntimeError('رندرِ فریم شکست خورد: %s' % last)
 
 
+def _moves(prod, f, eps=1e-7):
+    """کالا در این فریم جابه‌جا یا چرخانده می‌شود؟ (نسبت به فریمِ پیش یا پس)؛ ورودی: prod، f؛ خروجی: bool."""
+    here = prod.baked.get(f)
+    if here is None:
+        return False
+    for g in (f - 1, f + 1):
+        there = prod.baked.get(g)
+        if there is not None and any(abs(here[r][c] - there[r][c]) > eps for r in range(3) for c in range(4)):
+            return True
+    return False
+
+
+def forget_scene_after(ctx, f, nxt):
+    """پس از این فریم باید دادهٔ نگه‌داشته‌شدهٔ Cycles دور ریخته شود؟ بله، وقتی کالایی در f در حرکت است و در فریمِ بعد ایستاده.
+
+    ورودی: ctx، f، nxt (فریمِ بعدیِ رندر یا None)؛ خروجی: bool.
+    چرا: با use_persistent_data و تاریِ حرکت، Cycles ۴٫۵ در اولین فریمِ ایستا هنوز شکلِ «در حرکت» را به کار می‌برد؛ کالا یک فریم شیشه‌ای و سیاه
+    می‌شد (جرقه سرِ برشِ «چرخ‌میز» و لحظهٔ گذاشتنِ کالا روی میز). ساختنِ دوبارهٔ صحنه فقط همان یک بار یکی دو ثانیه می‌برد."""
+    if nxt is None:
+        return False
+    return any(_moves(p, f) and not _moves(p, nxt) for p in ctx.products.values())
+
+
 def render_frames(ctx, frames_dir, frames=None):
     """فریم‌ها را یکی‌یکی رندر و در frames_dir می‌نویسد.
 
@@ -350,6 +373,7 @@ def render_frames(ctx, frames_dir, frames=None):
             continue
         sc.frame_set(f)
         sc.render.filepath = path
+        sc.render.use_persistent_data = not forget_scene_after(ctx, f, todo[i + 1] if i + 1 < total else None)
         t = time.time()
         render_one(ctx, path)
         times.append(time.time() - t)
@@ -373,6 +397,7 @@ def still(ctx, path, frame):
     sc.frame_set(frame)
     sc.render.filepath = path
     sc.render.use_overwrite = True
+    sc.render.use_persistent_data = False          # قاب‌های تکیِ دور از هم: هر کدام با دادهٔ تازه (forget_scene_after را ببینید)
     render_one(ctx, path)
 
 

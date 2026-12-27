@@ -2,6 +2,7 @@
 
 هر محصول مبدأش وسطِ کفِ خودش است و «جلو»ی آن (جای برچسب) رو به -Y.
 «گرفتن» (grasp) در manifest: ارتفاعِ نقطهٔ گرفتن (کسری از قد)، شعاعِ مؤثر، خمِ انگشت‌ها و زاویهٔ دست دورِ محصول.
+کالایی که پهن‌تر از یک مشت است از باریک‌ترین جای بدنه‌اش گرفته می‌شود (grip_of).
 """
 import math
 import os
@@ -250,9 +251,12 @@ def from_file(entry, coll, root):
             c.objects.unlink(o)
         coll.objects.link(o)
         if o.parent is None:
-            o.matrix_world = Matrix.Scale(s, 4) @ Matrix.Translation(-center) @ o.matrix_world
+            # جای مدل نسبت به پایه (نه جهان): پیش‌تر وارونِ جای پایه ضرب می‌شد و مدلِ واقعیِ فروشگاه ۲۵ سانت پشتِ پایه و ۶ سانت پایین‌تر
+            # می‌ایستاد؛ فوکوس و مرکزِ چرخشِ دوربین روی پایهٔ خالی بود ⇒ کالای تار که در چرخش از قاب بیرون می‌رفت
+            local = Matrix.Scale(s, 4) @ Matrix.Translation(-center) @ o.matrix_world
             o.parent = root
-            o.matrix_parent_inverse = root.matrix_world.inverted()
+            o.matrix_parent_inverse = Matrix.Identity(4)
+            o.matrix_basis = local
 
 
 # ── engine 1.3: phone / app showcase ---------------------------------------------------------------------------------------------------
@@ -579,7 +583,8 @@ class Product:
     # موقعیت‌های مهم (جهان)
     def grasp_center_world(self, mat=None):
         mat = mat or self.rest_world
-        return mat @ Vector((0, 0, self.dims[2] * self.grasp.get('height', 0.4)))
+        g = grip_of(self)
+        return mat @ Vector((*g.get('at', (0, 0)), self.dims[2] * g.get('height', 0.4)))
 
     def center_world(self, frame=None):
         mat = self.baked.get(frame, self.rest_world) if frame is not None else self.rest_world
@@ -614,13 +619,72 @@ def build_prop(ctx, entry):
     return root
 
 
+THIN_SLIDE = 0.014       # متر: چیزِ باریک این‌قدر از وسطِ کفِ دست به سمتِ انگشت‌ها می‌رود
+GRIP_MAX = 0.046         # پهن‌تر از این (نصفِ پهنا، متر) در یک دست جمع نمی‌شود
+
+
+def narrow_part(slices, top, half_max=GRIP_MAX, least=0.035, clear=0.045):
+    """جایی از کالا که دست دورش بسته می‌شود. ورودی: slices = [(z, x0, x1, y0, y1)] از پایین به بالا، top = قدِ کالا؛
+    خروجی: (x وسط، y وسط، z، نصفِ پهنا) یا None وقتی هیچ جای باریکی به بلندیِ least نیست.
+
+    بلندترین تکهٔ پیوستهٔ باریک برنده است و در برابری، پایین‌ترین. نقطهٔ گرفتن از کفِ کالا دستِ‌کم clear بالاتر می‌ماند تا دست در میز نرود."""
+    runs, run = [], []
+    for z, x0, x1, y0, y1 in slices:
+        if max(x1 - x0, y1 - y0) / 2 <= half_max:
+            run.append((z, x0, x1, y0, y1))
+        else:
+            runs, run = runs + [run], []
+    runs = [r for r in runs + [run] if len(r) > 1 and r[-1][0] - r[0][0] >= least]
+    if not runs:
+        return None
+    best = max(runs, key=lambda r: round(r[-1][0] - r[0][0], 3))
+    lo, hi = best[0][0], best[-1][0]
+    z = min(max((lo + hi) / 2, lo if lo > clear else clear), hi)
+    near = [r for r in best if abs(r[0] - z) <= 0.02] or best        # فقط همان‌جا که انگشت‌ها می‌نشینند؛ شانهٔ پهنِ بالاتر شعاع را غلط نکند
+    x0, x1, y0, y1 = (sorted(r[i] for r in near)[len(near) // 2] for i in (1, 2, 3, 4))
+    return (x0 + x1) / 2, (y0 + y1) / 2, min(z, top), max(x1 - x0, y1 - y0) / 2
+
+
+def _slices(product, n=32):
+    """مقطعِ کالا در n ارتفاع: از برخوردِ یال‌های مِشِ واقعی با هر صفحه. خروجی: [(z, x0, x1, y0, y1)]"""
+    if _skin(product) is None:
+        return []
+    verts, faces = product._mesh
+    step, cut = product.dims[2] / n, {}
+    for f in faces:
+        for a, b in zip(f, f[1:] + f[:1]):
+            p, q = (verts[a], verts[b]) if verts[a].z <= verts[b].z else (verts[b], verts[a])
+            for k in range(max(0, math.ceil(p.z / step - 0.5)), min(n - 1, math.floor(q.z / step - 0.5)) + 1):
+                u = ((k + 0.5) * step - p.z) / ((q.z - p.z) or 1.0)
+                x, y = p.x + (q.x - p.x) * u, p.y + (q.y - p.y) * u
+                c = cut.setdefault(k, [x, x, y, y])
+                c[0], c[1], c[2], c[3] = min(c[0], x), max(c[1], x), min(c[2], y), max(c[3], y)
+    return [((k + 0.5) * step, *cut[k]) for k in sorted(cut)]
+
+
+def grip_of(product):
+    """شناسنامهٔ گرفتنِ این کالا. اگر پهناش در یک دست جا نمی‌شود (آبپاشِ دوبازو)، نقطه و شعاع از باریک‌ترین جای بدنهٔ واقعی می‌آید.
+
+    چرا: شعاع از روی پهنای کل حساب می‌شد و دست نوکِ بازوی آبپاش را می‌گرفت، نه بدنه‌اش را."""
+    if not hasattr(product, '_grip'):
+        g = dict(product.grasp)
+        if g.get('radius', 0.03) > GRIP_MAX:
+            part = narrow_part(_slices(product), product.dims[2])
+            if part:
+                x, y, z, half = part
+                g.update(at=(x, y), height=z / product.dims[2], radius=half)
+                log('grip', 'narrow part at', round(x, 3), round(y, 3), round(z, 3), 'half', round(half, 3))
+        product._grip = g
+    return product._grip
+
+
 def grasp_pose(rig, side, product, prod_world=None):
     """مچ کجا و با چه جهتی باشد تا محصول در prod_world گرفته شود (فضای بازیگر).
     خروجی: (wrist_pos, wrist_quat, G) — G = تبدیلِ محصول نسبت به مچ (ثابت در تمامِ نگه‌داشتن)."""
-    g = product.grasp
+    g = grip_of(product)
     pw = prod_world or product.rest_world
     pa = rig.root.matrix_world.inverted() @ pw          # محصول در فضای بازیگر
-    C = pa @ Vector((0, 0, product.dims[2] * g.get('height', 0.4)))
+    C = pa @ Vector((*g.get('at', (0, 0)), product.dims[2] * g.get('height', 0.4)))
     az = math.radians(g.get('azimuth', 35))
     sgn = -1.0 if side == 'R' else 1.0
     d = Vector((sgn * math.cos(az), math.sin(az), 0))           # از محورِ محصول به سمتِ دست
@@ -629,11 +693,105 @@ def grasp_pose(rig, side, product, prod_world=None):
     tilt = math.radians(g.get('tilt', 8))                        # انگشت‌ها کمی رو به پایین (طبیعی‌تر)
     f = (f * math.cos(tilt) + Vector((0, 0, -1)) * math.sin(tilt)).normalized()
     q = rig.hand_rot(side, f, p)
-    palm = C + d * (g.get('radius', 0.03) + g.get('gap', 0.006))
+    r = g.get('radius', 0.03)
+    # چیزِ باریک (تنهٔ ۳ سانتی) در گودیِ بندِ انگشت‌ها می‌نشیند، نه وسطِ کفِ دست؛ وگرنه انگشت‌ها به آن نمی‌رسند
+    palm = C + d * (r + g.get('gap', 0.006)) - f * (THIN_SLIDE * max(0.0, min(1.0, (0.032 - r) / 0.015)))
     wrist = rig.wrist_for_palm(side, palm, q)
     W = Matrix.LocRotScale(wrist, q, Vector((1, 1, 1)))
     G = W.inverted() @ pa
     return {'wrist': wrist, 'q': q, 'G': G, 'C': C, 'd': d, 'palm': palm}
+
+
+def held_by_edge(product):
+    """آیا این چیزِ تخت و باریک (گوشی، کارت) باید از لبه گرفته شود تا رویش دیده شود؟"""
+    w, d, _h = product.dims
+    return d <= 0.02 and d <= 0.35 * w and w <= 0.11
+
+
+def edge_grasp(rig, side, product):
+    """نشان‌دادنِ چیزِ تخت: دست پشتِ آن، چهار انگشت روی لبهٔ سمتِ خودش، صفحه رو به دوربین. خروجی: G (جای محصول نسبت به مچ).
+
+    عددها روی میزِ آزمون با گوشیِ ۷ سانتی و دستِ مجری پیدا شدند؛ با پهنای محصول جابه‌جا می‌شوند تا سرِ انگشت همیشه روی لبه بیفتد."""
+    w, d, h = product.dims
+    sg = -1.0 if side == 'R' else 1.0
+    q = rig.hand_rot(side, Vector((sg * 0.92, 0, 0.39)).normalized(), Vector((0, -1, 0)))
+    palm = Vector((sg * max(0.0, w / 2 - 0.027), d / 2 + 0.024, max(0.045, h * 0.32)))
+    return Matrix.LocRotScale(rig.wrist_for_palm(side, palm, q), q, Vector((1, 1, 1))).inverted()
+
+
+FINGER_R = 0.0075        # ضخامتِ نصفِ انگشت: مرکزِ انگشت از این نزدیک‌تر به سطح نمی‌رود
+
+
+def _skin(product):
+    """درختِ سطحِ واقعیِ محصول (همهٔ مِش‌هایش، در فضای خودِ محصول)؛ یک بار ساخته می‌شود. مِشِ نداشته ⇒ None"""
+    if hasattr(product, '_skin'):
+        return product._skin
+    from mathutils.bvhtree import BVHTree
+    deps = bpy.context.evaluated_depsgraph_get()
+    inv, verts, faces = product.root.matrix_world.inverted(), [], []
+    for ob in product.root.children_recursive:
+        if ob.type != 'MESH' or ob.hide_render:
+            continue
+        ev = ob.evaluated_get(deps)
+        me = ev.to_mesh()
+        M, base = inv @ ob.matrix_world, len(verts)
+        verts += [M @ v.co for v in me.vertices]
+        faces += [[base + i for i in p.vertices] for p in me.polygons]
+        ev.to_mesh_clear()
+    product._skin, product._mesh = (BVHTree.FromPolygons(verts, faces) if faces else None), (verts, faces)
+    return product._skin
+
+
+def fit_fingers(rig, side, product, G):
+    """خمِ هر انگشت برای این محصول: انگشت از حالتِ باز بسته می‌شود و همان‌جا که به سطح می‌رسد می‌ایستد؛ شست اگر از اول داخلِ محصول بیفتد کنار می‌رود.
+
+    ورودی: G = جای محصول نسبت به مچ؛ خروجی: دیکشنریِ خم‌ها (مثلِ FINGER_PRESETS). انگشتی که به محصول نمی‌رسد خمِ آمادهٔ همان محصول را می‌گیرد.
+    چرا: با خمِ ثابت، انگشتِ اشاره داخلِ قوطی و شست داخلِ جعبه می‌رفت و در نمای نزدیک پیدا بود."""
+    from .rig import FINGER_PRESETS, FINGERS
+    k = product.grasp.get('curl', 1.0)
+    out = {f: v * k for f, v in FINGER_PRESETS[product.grasp.get('preset', 'grip')].items()}
+    skin = _skin(product)
+    if skin is None or not rig.roles['fingers.%s' % side]:
+        return out
+    to_product = G.inverted()
+
+    def near(fname, curl, aside=0.0):
+        """کمترین فاصلهٔ انگشت تا سطحِ محصول"""
+        return min(skin.find_nearest(to_product @ p)[3] or 1.0 for p in rig.finger_points(side, fname, curl, aside))
+
+    def close(fname, aside=0.0):
+        """بزرگ‌ترین خمی که انگشت هنوز داخلِ محصول نرفته؛ None = از اول داخل است، ۲ = هرگز نزدیکش هم نمی‌شود.
+        انگشتی که فقط از کنارِ چیزِ باریک رد می‌شود در نزدیک‌ترین خم می‌ایستد (دورش بسته می‌ماند)."""
+        if near(fname, 0.0, aside) < FINGER_R * 0.8:
+            return None
+        best = (0.03, 2.0)
+        for i in range(1, 53):
+            gap = near(fname, i / 40, aside)
+            if gap < FINGER_R:
+                return (i - 1) / 40
+            best = min(best, (gap, i / 40))
+        return best[1]
+
+    def thumb():
+        """(خم، زاویهٔ کنار) که نوکِ شست را روی کالا می‌نشاند بی‌آنکه جایی از آن درونِ کالا برود؛ زاویهٔ کمتر طبیعی‌تر است.
+        پیش‌تر اولین زاویهٔ «بیرون از کالا» پذیرفته می‌شد و شست کنارِ تنهٔ باریک صاف می‌ایستاد، انگار به جایی اشاره می‌کند."""
+        best = (9.0, 0.0, 46.0)
+        for aside in (0.0, 12.0, 24.0, 36.0, 46.0):
+            for i in range(0, 41, 2):
+                gaps = [skin.find_nearest(to_product @ p)[3] or 1.0 for p in rig.finger_points(side, 'thumb', i / 40, aside)]
+                if min(gaps) < FINGER_R * 0.8:
+                    if i:
+                        break                                    # از این‌جا به بعد درونِ کالاست
+                    continue
+                best = min(best, (gaps[-1] + aside * 0.0002, i / 40, aside))
+        return best[1], best[2]
+    for fname in FINGERS:
+        if fname == 'thumb':
+            out['thumb'], out['aside'] = thumb()
+            continue
+        stop = close(fname)
+        out[fname] = 0.0 if stop is None else stop if stop < 2.0 else min(out[fname], 0.5)
+    return out
 
 
 def wrist_for_product(rig, G, prod_actor):

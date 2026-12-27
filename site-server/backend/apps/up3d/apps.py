@@ -47,4 +47,13 @@ class Up3dConfig(AppConfig):
                 return text
             return pronounce.text_for(text, "plain")
 
+        def _own_voice(text, voice, wav_path):
+            """جملهٔ فارسی با صدای خودیِ NM (``own_voice``)؛ متنِ غیرفارسی ⇒ None (همان سرویسِ آنلاین)."""
+            if not _PERSIAN.search(text or ""):
+                return None
+            from . import own_voice
+
+            return own_voice.speak(text, voice, wav_path)
+
         up3d_tts.TEXT_FILTER = _persian_text
+        up3d_tts.OWN_VOICE = _own_voice

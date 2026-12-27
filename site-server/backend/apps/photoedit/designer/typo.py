@@ -163,6 +163,19 @@ def fit_text(layer: dict, canvas_w: int, max_w_px: float, max_h_px: float, *, mi
             "tight_w": widest}
 
 
+def no_orphan(layer: dict, text: str, size: float, W: int, max_w: float, max_h: float, max_lines: int, fit: dict) -> dict:
+    """تیتری که یک واژهٔ تنها در خطِ آخرش مانده («از خانه شروع / کن»): اول یک‌خطی و کمی کوچک‌تر، وگرنه شکستنِ متعادل. ورودی: لایه، متن، اندازه‌ها، نتیجهٔ جاگذاری؛ خروجی: نتیجهٔ تازه."""
+    if len(fit["lines"]) < 2 or "\n" in text or len(str(fit["lines"][-1]).split()) > 1:
+        return fit
+    for body, lines, floor in ((text, 1, max(MIN_KEY_LEGIBLE, size * 0.72)), (balance(text, 1), max_lines, MIN_KEY_LEGIBLE)):
+        probe = dict(layer, text=body, size=size)
+        got = fit_text(probe, W, max_w, max_h, min_size=floor, max_lines=lines)
+        if got["fits"] and not got["truncated"] and len(str(got["lines"][-1]).split()) > 1:
+            layer.update(text=probe["text"], size=probe["size"], width=probe["width"])
+            return got
+    return fit
+
+
 def tighten_width(layer: dict, canvas_w: int, slack: float = 1.04, cap_px: float | None = None) -> None:
     """پهنای جعبه را به پهنای واقعیِ بلندترین خط (+ کمی جا) می‌رساند — برای کادرِ پشتِ متن که باید به متن بچسبد.
     ``cap_px``: از این بیشتر نمی‌شود (جعبهٔ جا)."""

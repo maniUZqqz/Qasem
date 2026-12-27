@@ -24,6 +24,10 @@ PROMPT = (
 _FA = {"upper_arms": "بازوی", "shoulders": "شانهٔ", "chest": "سینهٔ", "belly": "شکمِ", "back": "کمرِ", "thighs": "رانِ", "lower_legs": "ساقِ پای"}
 
 
+#: گردنِ پیدا یک بار ساختِ دوباره می‌ارزد (روسری را مدل گاهی پشتِ سر گره می‌زند)، ولی مدلِ بینا گاهی زیرِ روسری هم گردن می‌بیند؛ پس بارِ سوم با آقا ندارد
+NECK = "گردنِ خانم پیداست"
+
+
 def _validate(parsed):
     """جوابِ مدل باید فهرستِ people داشته باشد."""
     ok = isinstance(parsed, dict) and isinstance(parsed.get("people"), list)
@@ -55,6 +59,8 @@ def problems(answer: dict) -> list[str]:
                 out.append("آقا پیراهن ندارد")
             continue
         out += [f"{_FA[x]} خانم پیداست" for x in (str(v).lower() for v in person.get("bare") or []) if x in _FA]
+        if "neck" in (str(v).lower() for v in person.get("bare") or []):
+            out.append(NECK)
         if person.get("hair_covered") is False:
             out.append("موی خانم پوشیده نیست")
         if person.get("tight") is True:
@@ -62,13 +68,20 @@ def problems(answer: dict) -> list[str]:
     return list(dict.fromkeys(out))
 
 
-def covered_image(shoot, store, prompt_en: str, *, loosen: bool = True, tries: int = 2, check_with=None, job=None):
-    """عکس را می‌سازد و اگر پوششِ آدمش مناسب نبود یک بار دیگر، با پرامپتِ محکم‌تر، می‌سازد؛ بهترینِ دو عکس می‌ماند.
+def covered_image(shoot, store, prompt_en: str, *, loosen: bool = True, tries: int = 2, check_with=None, job=None, man_ok: bool = False):
+    """عکس را می‌سازد و اگر پوششِ آدمش مناسب نبود یک بار دیگر، با پرامپتِ محکم‌تر، می‌سازد؛ بهترینِ عکس‌ها می‌ماند.
 
-    ورودی: shoot(prompt, n) ⇒ مسیرِ عکس، فروشگاه، پرامپت، loosen (نادرست = خودِ لباس کالاست)؛ خروجی: (مسیر، ایرادهای مانده، شمارِ ساخت)."""
-    best, best_left = None, []
-    for n in range(max(1, tries)):
-        path = shoot(prompt_en if not n else modest.stricter(prompt_en, loosen=loosen), n)
+    ورودی: shoot(prompt, n) ⇒ مسیرِ عکس، فروشگاه، پرامپت، loosen (نادرست = خودِ لباس کالاست)، man_ok (صاحبِ فروشگاه خانم نخواسته: اگر ایرادِ
+    پوششِ خانم پس از همهٔ بارها ماند، یک بارِ آخر همان صحنه با یک آقا؛ صحنهٔ خواب و تخت از همان اول با آقا)؛ خروجی: (مسیر، ایرادهای مانده، شمارِ ساخت)."""
+    if man_ok and loosen and modest.enabled() and modest.in_bed(prompt_en):
+        prompt_en = modest.as_man(prompt_en)
+    best, best_left, n = None, [], 0
+    tries = max(1, tries)
+    for n in range(tries + (1 if man_ok and loosen else 0)):
+        if n == tries and not any("خانم" in x and x != NECK for x in best_left):
+            n -= 1
+            break
+        path = shoot(prompt_en if not n else modest.as_man(prompt_en) if n == tries else modest.stricter(prompt_en, loosen=loosen), n)
         left = (check_with or check)(store, path, prompt_en=prompt_en, loosen=loosen, job=job)
         if best is None or len(left or []) < len(best_left):
             best, best_left = path, left or []

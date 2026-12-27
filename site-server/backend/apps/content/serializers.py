@@ -10,6 +10,8 @@ services.audio، services.audio.soundscape
 توسط: campaigns.serializers، content.views، content.views_caption_edit، content.views_sound
 """
 
+import re
+
 from rest_framework import serializers
 
 from apps.common.fatext import fa_digits
@@ -250,6 +252,20 @@ class VideoScriptSerializer(serializers.ModelSerializer):
     """
     scenes = VideoSceneSerializer(many=True, read_only=True)
     segments = VideoSegmentSerializer(many=True, read_only=True)
+    notes = serializers.SerializerMethodField()
+
+    def get_notes(self, script) -> list[str]:
+        """آنچه مالک پیش از ساختِ فیلم باید بداند: متنی که کد عوض کرده و یادآوریِ «مربی ببیند». شرح‌های فنی (با واژهٔ لاتین) نشان داده نمی‌شود."""
+        from .caption_rules import body_advice
+
+        repairs = (script.raw or {}).get("repairs") if isinstance(script.raw, dict) else None
+        out = [body_advice(" \n ".join(s.narration for s in script.scenes.all()))]
+        for row in repairs if isinstance(repairs, list) else []:
+            fix = str((row or {}).get("fix") or "") if isinstance(row, dict) else ""
+            if fix and not re.search(r"[A-Za-z]{3,}", fix):
+                scene = row.get("scene")
+                out.append(f"صحنهٔ {fa_digits(scene)}: {fix}" if scene else fix)
+        return [n for n in dict.fromkeys(out) if n][:6]
 
     class Meta:
         """تنظیماتِ Django برای «VideoScriptSerializer»: model، fields."""
@@ -272,6 +288,7 @@ class VideoScriptSerializer(serializers.ModelSerializer):
             "final_video_music",
             "sound_design",
             "finishing",
+            "notes",
             "scenes",
             "segments",
             "created_at",

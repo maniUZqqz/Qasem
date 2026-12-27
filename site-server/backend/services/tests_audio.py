@@ -254,12 +254,33 @@ class DistortionTests(SimpleTestCase):
         self.assertEqual(scores(speech())[qc.DISTORTION], 100.0)
 
 
+class FarmSoundTests(SimpleTestCase):
+    """پاششِ آبپاش صدای شیشهٔ عطر ندارد (فیلمِ ۲۴ اباوان)."""
+
+    def test_a_spray_in_a_field_is_a_sprinkler(self):
+        from types import SimpleNamespace
+
+        from services.audio import soundscape
+
+        def keys(visual):
+            """اثرهای یک صحنه."""
+            return [e["key"] for e in soundscape.plan_scene(SimpleNamespace(visual_prompt=visual, motion_prompt="", narration="", duration=5, sound={"effects": [{"key": "spray", "at": 1}]}))["effects"]]
+
+        self.assertEqual(keys("An impact sprinkler at the edge of a crop field"), ["sprinkler"])
+        self.assertEqual(keys("A perfume bottle on a marble table"), ["spray"])
+
+
 class CompletenessTests(SimpleTestCase):
     """مجموعهٔ آزمون‌های «Completeness Tests» (پایه: SimpleTestCase)."""
 
     def test_a_clip_ending_mid_word_is_caught(self):
         """§7: «وسط جمله قطع نمی‌شود»."""
-        self.assertLess(scores(speech(tail_silence=0.0))[qc.COMPLETENESS], 50)
+        whole = speech(tail_silence=0.0)
+        self.assertLess(scores(whole[:-int(RATE * 0.14)])[qc.COMPLETENESS], 50)          # درست وسطِ آخرین هجا
+
+    def test_a_voice_that_closes_the_file_right_after_the_last_word_is_whole(self):
+        """گویندهٔ محلی ۵۰ تا ۱۰۰ هزارمِ ثانیه بعد از آخرین حرف فایل را می‌بندد؛ این بریده نیست."""
+        self.assertEqual(scores(speech(tail_silence=0.08))[qc.COMPLETENESS], 100.0)
 
     def test_a_clip_that_finishes_its_sentence_is_not(self):
         """آزمون: a clip that finishes its sentence is not."""
@@ -362,6 +383,7 @@ class NarrationLengthTests(SimpleTestCase):
     def test_the_estimate_costs_nothing(self):
         """Deciding to shorten before synthesising saves a round trip; the
         estimate has to work without one."""
+        self.assertAlmostEqual(narration.estimate_seconds("سلام"), 4 / narration.SPEAKING_CPS)
         self.assertGreater(narration.estimate_seconds("سلام دوستان عزیز"), 0)
 
     def test_tightening_keeps_the_original_when_the_model_is_unreachable(self):
@@ -386,6 +408,81 @@ class NarrationLengthTests(SimpleTestCase):
         self.assertFalse(changed)
 
 
+    #: گفتارِ واقعیِ فیلمِ خبرِ چغر: ۷ ثانیه برای صحنهٔ ۵ ثانیه‌ای
+    NEWS = "به گزارشِ مهر، نوجوانان والیبال نشسته ایران برای اولین بار قهرمان جهان شدند."
+
+    def _down(self, text, seconds, **kw):
+        """کوتاه کردن وقتی مدل در دسترس نیست (فقط قاعده‌ها)."""
+        with patch("apps.ai.services.recorded_json_call", side_effect=RuntimeError("down")):
+            return narration.tighten(text, seconds, **kw)
+
+    def _model(self, text, answer, seconds=5):
+        """کوتاه کردن با جوابِ ساختگیِ مدل."""
+        with patch("apps.ai.services.recorded_json_call", return_value=({"text": answer}, None)):
+            return narration.tighten(text, seconds)
+
+    def test_the_estimate_matches_the_real_voice(self):
+        """جمله‌ای که صدایش ۷ ثانیه شد، با تندیِ عادی در ۵ ثانیه جا نمی‌شود؛ برآوردِ قبلی می‌گفت می‌شود و آخرش بریده شد."""
+        self.assertGreater(narration.estimate_seconds(self.NEWS), 5.06 * narration.MAX_TEMPO)
+        self.assertTrue(narration.fits(self.NEWS, 5.06))                       # گویندهٔ خبر کمی تندتر می‌خواند؛ متنِ خبر دست نمی‌خورد
+        self.assertGreater(narration.estimate_seconds(self.NEWS), 6)
+
+    def test_numbers_and_marks_are_counted_as_spoken(self):
+        """عدد به اندازهٔ شکلِ گفته‌شده‌اش حساب می‌شود و اعراب چیزی اضافه نمی‌کند."""
+        self.assertEqual(narration.count_letters("۲۳"), narration.count_letters("بیست و سه"))
+        self.assertEqual(narration.count_letters("گزارشِ مهر،"), narration.count_letters("گزارش مهر"))
+
+    def test_a_line_only_a_little_long_is_not_touched(self):
+        """فیلم‌نامهٔ ۳۱ چغر: چند حرف بیشتر بود و کوتاه شدنش جهتِ حرکت را انداخت."""
+        self.assertTrue(narration.fits("زانوی جلو را به آرامی به سمت قفسه سینه بیاورید و ۲۰ ثانیه نگه دارید.", 5))
+
+    def test_english_is_spoken_faster(self):
+        """حرفِ بیشتری از انگلیسی در همان زمان گفته می‌شود."""
+        self.assertGreater(narration.letter_budget("Water every row evenly", 5), narration.letter_budget("آب به هر ردیف یکسان", 5))
+
+    def test_a_whole_piece_is_kept_never_a_fragment(self):
+        """بی کمکِ مدل فقط سرِ نشانه‌گذاری بریده می‌شود و تکه جملهٔ کامل است."""
+        text = "برای برنامه‌ریزی و دستیابی به اهدافتان در هر روزِ هفته، همین حالا با چغر شروع کنید."
+        self.assertEqual(self._down(text, 4), ("همین حالا با چغر شروع کنید.", True))
+        text = "هر شب ساعتِ تمرینِ فردا را روی کاغذ بنویسید. این کار کمک می‌کند تا برنامه هر روز سرِ جایش بماند."
+        self.assertEqual(self._down(text, 5), ("هر شب ساعتِ تمرینِ فردا را روی کاغذ بنویسید.", True))
+        self.assertEqual(narration.whole_part("آب به همهٔ ردیف‌ها می‌رسد، که باعث می‌شود محصول یکدست رشد کند و سود بیشتر شود", 30), "آب به همهٔ ردیف‌ها می‌رسد.")
+        self.assertEqual(narration.whole_part("یک جملهٔ بلندِ بی نشانه‌گذاری که هیچ جای سالمی برای بریدن ندارد", 20), "")
+
+    def test_the_news_source_always_stays(self):
+        """خبر بی منبع گفته نمی‌شود: نه از قاعده، نه از جوابِ مدل."""
+        text = "به گزارشِ مهر، نوجوانانِ والیبالِ نشسته قهرمانِ جهان شدند، این نخستین طلای این رده در تاریخِ ورزشِ ایران است."
+        self.assertEqual(self._down(text, 5), ("به گزارشِ مهر، نوجوانانِ والیبالِ نشسته قهرمانِ جهان شدند.", True))
+        self.assertEqual(self._model(text, "نوجوانان قهرمان شدند.")[0], "به گزارشِ مهر، نوجوانانِ والیبالِ نشسته قهرمانِ جهان شدند.")
+
+    def test_the_model_never_rewrites_the_news(self):
+        """فیلم‌نامهٔ ۳۲ چغر: «در فهرستِ تیمِ لهستانی» با بازنویسیِ مدل شد «در تیمِ لهستان»؛ یعنی خبرِ نادرست."""
+        text = "به گزارشِ ایرنا، پدیدهٔ جوانِ والیبالِ ایران، در فهرستِ تیمِ لهستانی قرار گرفت."
+        self.assertEqual(self._model(text, "به گزارشِ ایرنا، جوان والیبال ایران، در تیم لهستان قرار گرفت."), (text, False))
+        self.assertEqual(self._model(text, "به گزارشِ ایرنا، جوان والیبال ایران، در تیم لهستان قرار گرفت.", seconds=3), (text, False))
+
+    def test_a_condition_is_not_left_without_its_answer(self):
+        """«اگر تیم ببرد» تنها جمله نیست."""
+        self.assertEqual(narration.whole_part("اگر فشارِ آب کم باشد، آبپاش یکنواخت نمی‌چرخد و ردیفِ آخر خشک می‌ماند.", 22), "")
+
+    def test_an_answer_that_is_still_too_long_or_brings_a_new_number_is_not_used(self):
+        """جوابِ مدل هم سنجیده می‌شود."""
+        text = "هر شب ساعتِ تمرینِ فردا را روی کاغذ بنویسید. این کار کمک می‌کند تا برنامه هر روز سرِ جایش بماند."
+        for answer in ("هر شب ساعتِ تمرینِ فردا را روی کاغذ بنویسید و صبح دوباره نگاهش کنید تا یادتان بماند", "در ۷ روز نتیجه بگیرید."):
+            self.assertEqual(self._model(text, answer)[0], "هر شب ساعتِ تمرینِ فردا را روی کاغذ بنویسید.")
+        self.assertEqual(self._model(text, "هر شب ساعتِ تمرینِ فردا را بنویسید."), ("هر شب ساعتِ تمرینِ فردا را بنویسید.", True))
+
+    def test_a_new_script_is_fitted_scene_by_scene(self):
+        """گفتارِ بلندِ فیلم‌نامه همان موقعِ نوشتن کوتاه می‌شود و متنِ قبلی در شرحِ اصلاح می‌ماند."""
+        scenes = [{"narration": "آب به هر ردیف یکسان می‌رسد.", "duration": 5}, {"narration": "", "duration": 5},
+                  {"narration": "برای برنامه‌ریزی و دستیابی به اهدافتان در هر روزِ هفته، همین حالا با چغر شروع کنید.", "duration": 4}]
+        with patch("apps.ai.services.recorded_json_call", side_effect=RuntimeError("down")):
+            fixes = narration.fit_script(scenes)
+        self.assertEqual([s["narration"] for s in scenes], ["آب به هر ردیف یکسان می‌رسد.", "", "همین حالا با چغر شروع کنید."])
+        self.assertEqual([f["scene"] for f in fixes], [3])
+        self.assertIn("اهدافتان", fixes[0]["fix"])
+
+
 class NarrateSceneTests(TestCase):
     """The orchestration, with ffmpeg stubbed — it is not installed here and
     these tests are about the decisions, not about the filters."""
@@ -405,10 +502,11 @@ class NarrateSceneTests(TestCase):
 
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def _run(self, text, *, reports, tts=None, target=5.0):
-        """Run one scene with a scripted sequence of QC verdicts."""
+    def _run(self, text, *, reports, tts=None, target=5.0, seconds=1.0):
+        """Run one scene with a scripted sequence of QC verdicts. `seconds`: طولِ صدای هر برداشت (عدد یا فهرست)."""
         tts = tts or FakeTTS()
         made = []
+        self.tempos = []
 
         def fake_silence(duration, out_path, **kwargs):
             """ابزارِ کمکیِ درونیِ آزمون: fake silence."""
@@ -421,11 +519,13 @@ class NarrateSceneTests(TestCase):
             """ابزارِ کمکیِ درونیِ آزمون: fake fit."""
             Path(out_path).parent.mkdir(parents=True, exist_ok=True)
             Path(out_path).write_bytes(b"\0")
+            self.tempos.append(kwargs.get("max_tempo"))
             return Path(out_path)
 
+        lengths = {"side_effect": list(seconds)} if isinstance(seconds, (list, tuple)) else {"return_value": seconds}
         with patch.object(narration, "make_silence", fake_silence), \
                 patch.object(narration, "fit_audio", fake_fit), \
-                patch.object(narration, "probe_duration", return_value=1.0), \
+                patch.object(narration, "probe_duration", **lengths), \
                 patch.object(narration.qc, "check", side_effect=list(reports)):
             result = narration.narrate_scene(
                 tts=tts, text=text, target_duration=target,
@@ -467,6 +567,25 @@ class NarrateSceneTests(TestCase):
         tts = FakeTTS()
         self._run("سلام", reports=[self._report(95)], tts=tts)
         self.assertEqual(len(tts.said), 1)
+
+    def test_a_voice_slower_than_the_estimate_gets_a_shorter_line_not_a_cut(self):
+        """گویندهٔ کند: جمله از روی طولِ واقعیِ صدا کوتاه و دوباره خوانده می‌شود؛ زیرنویس هم همان متن را دارد."""
+        tts = FakeTTS()
+        text = "هر شب ساعتِ تمرین را بنویسید. صبح دوباره نگاهش کنید."
+        with patch("apps.ai.services.recorded_json_call", side_effect=RuntimeError("down")):
+            result = self._run(text, reports=[self._report(95)], tts=tts, seconds=[8.0, 4.4])
+        self.assertEqual(len(tts.said), 2)
+        self.assertEqual(result.written_text, "هر شب ساعتِ تمرین را بنویسید.")
+        self.assertTrue(result.tightened)
+        self.assertEqual(self.tempos, [narration.MAX_TEMPO])
+        self.assertIn("کوتاه‌تر نوشته شد", " ".join(result.warnings))
+
+    def test_a_line_that_cannot_be_shortened_is_read_faster(self):
+        """آخرین راه تندتر خواندن است، نه انداختنِ واژهٔ آخر؛ و مالک خبردار می‌شود."""
+        with patch("apps.ai.services.recorded_json_call", side_effect=RuntimeError("down")):
+            result = self._run("سلام دوستان", reports=[self._report(95)], seconds=7.0)
+        self.assertEqual(self.tempos, [narration.LAST_TEMPO])
+        self.assertIn("تندتر خوانده می‌شود", " ".join(result.warnings))
 
     def test_a_bad_take_is_made_again(self):
         """§7: «اگر بد بود، دوباره ساخته می‌شود»."""
@@ -586,3 +705,7 @@ class NodeOutputChoiceTests(SimpleTestCase):
         self.assertEqual(self._pick(["ref-tone.wav", "speech.wav"], out="speech.wav"), "speech.wav")
         self.assertEqual(self._pick(["ref-tone.wav", "speech.wav"]), "speech.wav")
         self.assertIsNone(self._pick(["log.txt"]))
+
+    def test_compressed_music_of_the_node_is_found(self):
+        """آزمون: عاملِ ۲٫۵۹ موسیقی را m4a می‌فرستد."""
+        self.assertEqual(self._pick(["music.m4a"], primary="music.m4a", out="music.wav"), "music.m4a")

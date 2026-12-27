@@ -400,10 +400,12 @@ def concat_videos(video_paths, out_path) -> Path:
         finally:
             os.unlink(list_file)
 
-    first = probe_video(parts[0])
-    width, height = first["width"], first["height"]
-    fps = first["fps_text"]
-    has_audio = all(probe_video(p)["has_audio"] for p in parts)
+    # بزرگ‌ترین اندازه و تندترین نرخِ میانِ صحنه‌ها: صحنهٔ ۷۲۰ِ «کالای قفل» کنارِ صحنهٔ ۴۸۰ِ مدل کوچک و کند نمی‌شود
+    known = [probe_video(p) for p in parts]
+    biggest = max(known, key=lambda i: i["width"] * i["height"])
+    width, height = biggest["width"], biggest["height"]
+    fps = max(known, key=lambda i: i["fps"] or 0)["fps_text"]
+    has_audio = all(i["has_audio"] for i in known)
     graph = []
     for index in range(len(parts)):
         graph.append(

@@ -26,6 +26,7 @@ from . import transfer
 from .models import ComputeJob, ComputeNode
 
 S = ComputeJob.State
+REAL_TIGHT = retention.tight_disk
 
 
 class _Base(TestCase):
@@ -33,6 +34,9 @@ class _Base(TestCase):
     def setUp(self):
         """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.tmp = Path(tempfile.mkdtemp(prefix="nm-retention-test-"))
+        roomy = mock.patch.object(retention, "tight_disk", return_value=False)          # نتیجهٔ آزمون به جای خالیِ دیسکِ این دستگاه بند نباشد
+        roomy.start()
+        self.addCleanup(roomy.stop)
         self.ctx = override_settings(NM_DATA_DIR=self.tmp, IS_TEST=True)
         self.ctx.enable()
         self.node = ComputeNode.objects.create(name="gpu-r", token="r-tok", last_seen=timezone.now(),
@@ -155,6 +159,29 @@ class RetentionTests(_Base):
         self.assertEqual(note["outputs_gone"], ["out.png"])
         self.assertEqual(old.result["outputs"], [], "no dead link is shown")
         self.assertIn("پاک شد", QV.files_removed_text(old))
+
+    def test_a_tight_disk_shortens_the_wait_but_never_takes_an_unseen_result(self):
+        """آزمون: دیسکِ تنگ ⇒ خروجیِ کارِ سه‌روزه می‌رود (و دلیلش گفته می‌شود)، ولی نتیجه‌ای که صفحه هنوز برنداشته می‌ماند."""
+        job = self.make(age_h=72)
+        with mock.patch.object(retention, "tight_disk", return_value=False):
+            retention.run()
+        self.assertTrue((SV.job_root(job) / "outputs" / "out.png").exists())
+        with mock.patch.object(retention, "tight_disk", return_value=True), mock.patch.object(retention, "consumer_pending", return_value=True):
+            retention.run()
+        self.assertTrue((SV.job_root(job) / "outputs" / "out.png").exists())
+        with mock.patch.object(retention, "tight_disk", return_value=True):
+            retention.run()
+        self.assertFalse((retention.jobs_dir() / str(job.uid)).exists())
+        job.refresh_from_db()
+        self.assertIn("جای خالی", job.result["retention"]["why_text"])
+
+    def test_the_disk_counts_as_tight_only_near_the_reserve(self):
+        """آزمون: ذخیرهٔ سایت + ۲ گیگ مرزِ «تنگ» است."""
+        from collections import namedtuple
+        usage = namedtuple("usage", "total used free")
+        for free_gb, want in ((3, True), (9, False)):
+            with mock.patch.object(retention.shutil, "disk_usage", return_value=usage(40 << 30, 0, free_gb << 30)):
+                self.assertIs(REAL_TIGHT(), want)
 
     def test_a_failed_job_keeps_its_inputs_for_the_retry_for_two_weeks(self):
         """آزمون: کارِ ناموفق ورودی‌ها را برای تلاشِ دوباره دو هفته نگه می‌دارد."""

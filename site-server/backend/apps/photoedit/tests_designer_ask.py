@@ -108,3 +108,62 @@ class PlanCopyTests(SimpleTestCase):
             looks = [str([(s["tool"], {k: v for k, v in s["params"].items() if k not in ("font", "weight")}) for s in recipes.make_plan(recipe, dict(brief, variation=v))["steps"]])
                      for v in range(3)]
             self.assertEqual(len(set(looks)), 3, (recipe, prompt))
+
+
+class PeopleInThePhotoTests(SimpleTestCase):
+    """عکسِ آدم‌دار (طراحیِ ۷۴ چغر): نوشته روی صورت نمی‌افتد، دعوت و قیمت هر دو چاپ می‌شوند."""
+
+    AN = dict(PlanCopyTests.AN, faces=[[0.55, 0.14, 0.62, 0.26], [0.33, 0.08, 0.41, 0.2]], size=[1024, 1024])
+
+    def plan(self, recipe, fmt="square", **kw):
+        """برنامهٔ الگو با عکسِ دو نفره. خروجی: برنامه."""
+        brief = {"prompt": "", "format": fmt, "mood": "auto", "copy": {}, "has_logo": True, "an": self.AN, "can_cutout": False, "studio": False, "variation": 0} | kw
+        return recipes.make_plan(recipe, brief)
+
+    def test_poster_with_a_price_and_an_invitation(self):
+        said = "پوسترِ باشگاه برای برنامهٔ ورزشی؛ تیتر «هر شاگرد، برنامهٔ خودش»، قیمت ۶۰۰٬۰۰۰ تومان، دعوت به امتحانِ رایگان"
+        self.assertEqual(recipes.infer_recipe(said), "product_ad")
+        self.assertEqual(recipes.infer_recipe("قیمت ۶۰۰ هزار تومان، دعوت به ثبت‌نام"), "product_ad")
+        self.assertEqual(recipes.infer_recipe("قیمت ۶۰۰ هزار تومان"), "price_tag")
+        self.assertEqual(recipes.infer_recipe("پوستر با برچسبِ قیمت"), "price_tag")
+        steps = {s["id"]: s["params"] for s in self.plan("product_ad", prompt=said)["steps"]}
+        self.assertEqual((steps["p"]["slot"], steps["cta"]["slot"], steps["cta"]["text"]), ("cta_r", "cta_l", "رایگان امتحان کنید"))
+        self.assertEqual(steps["h"]["slot"], "talk")
+
+    def test_every_recipe_keeps_clear_of_the_faces(self):
+        from .designer import analyze, grid
+
+        for recipe in ("product_ad", "price_tag", "sale_banner", "new_arrival"):
+            for fmt in ("square", "portrait"):
+                for s in self.plan(recipe, fmt, copy={"headline": "تیتر", "price": "۶۰۰٬۰۰۰ تومان", "cta": "ثبت‌نام کنید"})["steps"]:
+                    slot = s["params"].get("slot")
+                    if s["tool"] == "text" and slot not in ("free", "auto"):
+                        self.assertLess(analyze.face_cover(grid.slot(slot, fmt, 1080, 1080), self.AN["faces"]), 0.12, (recipe, fmt, s["id"], slot))
+
+    def test_logo_moves_off_a_face(self):
+        an = dict(self.AN, faces=[[0.05, 0.05, 0.25, 0.3]])
+        self.assertEqual(recipes._logo_spot({"an": an, "format": "square"}, "tl", "tr"), "tr")
+        self.assertEqual(recipes._logo_spot({"an": self.AN, "format": "square"}, "tl", "tr"), "tl")
+
+    def test_the_check_reports_words_on_a_face_and_cut_words(self):
+        from .designer import analyze, qa
+
+        self.assertEqual(analyze.face_cover((0, 0, 1, 0.3), self.AN["faces"]), 1.0)
+        self.assertEqual(analyze.face_cover((0, 0.6, 1, 1), self.AN["faces"]), 0.0)
+        self.assertTrue({"face", "cut"} <= set(qa.PENALTY) and set(qa.PENALTY) == set(qa.CAPS))
+
+    def test_sale_for_an_audience(self):
+        got = recipes.parse_prompt("تخفیفِ ۳۰ درصدی برای مربی‌ها، دعوت به ثبت‌نام")
+        self.assertEqual((got["headline"], got["discount"], got["cta"]), ("تخفیف ویژهٔ مربی‌ها", "30", "ثبت‌نام کنید"))
+        self.assertNotIn("subline", got)
+        words = [s["params"]["text"] for s in self.plan("sale_banner", prompt="تخفیفِ ۲۰ درصدی")["steps"] if s["params"].get("text")]
+        self.assertIn("تخفیفِ ویژه", words)
+
+    def test_no_lonely_last_word_in_a_headline(self):
+        from .designer import typo
+
+        text = "از خانه شروع کن"
+        layer = {"type": "text", "text": text, "size": 0.1, "font": "estedad", "weight": 800, "align": "right", "lh": 1.3, "color": "#111111", "width": 0.5}
+        fit = typo.fit_text(layer, 1200, 520, 400, min_size=0.03, max_lines=2)
+        fit = typo.no_orphan(layer, text, 0.1, 1200, 520, 400, 2, fit)
+        self.assertGreater(len(str(fit["lines"][-1]).split()), 1)

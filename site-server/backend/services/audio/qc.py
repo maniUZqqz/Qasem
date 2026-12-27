@@ -79,7 +79,9 @@ CLIP_LEVEL = 32_000
 
 #: Speech in the last window means the clip was cut mid-sentence — «وسط جمله
 #: قطع نمی‌شود» is the requirement this measures.
-TAIL_MS = 120
+#: ۴۰، نه ۱۲۰: گویندهٔ محلی فایل را ۵۰ تا ۱۰۰ هزارمِ ثانیه بعد از آخرین حرف می‌بندد؛ آن برداشتِ کامل «بریده» حساب می‌شد و بی‌جهت دوباره
+#: ساخته می‌شد (صداهای فیلم‌نامهٔ ۲۴ و ۲۵، ۱۴۰۵/۱۰/۰۶). صدای واقعاً بریده تا آخرین پنجره بلند است.
+TAIL_MS = 40
 
 #: Same cap as video QC, for the same reason: a clip that is perfect on five
 #: axes and silent on the sixth is not a good clip.

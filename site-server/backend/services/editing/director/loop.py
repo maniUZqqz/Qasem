@@ -25,7 +25,7 @@ from . import ai as ai_mod
 from . import analyze as analyze_mod
 from . import critique as critique_mod
 from . import projectops as ops
-from . import recipes
+from . import recipes, screen_lines
 from .brief import PLATFORMS, RECIPES, finish_brief, parse_prompt
 from .brief import looks_like_talking_video as brief_looks_talking
 from .runner import apply_steps, describe_step, validate_plan
@@ -118,7 +118,10 @@ def build_variant(key: str, brief: dict, assets: list[dict], an: dict, ctx: Ctx,
     """One finished variant: project + executed plan (with fix rounds) + critique. `steps` replaces the recipe (a re-run of an
     edited plan)."""
     plan = steps if steps is not None else recipes.build_plan(brief, assets, an, variant=key, music_ref=music_ref)
-    project, views = _run_plan(base or ops.new_project(PLATFORMS[brief["platform"]]["preset"]), plan, ctx, brief["platform"])
+    start = base or ops.new_project(PLATFORMS[brief["platform"]]["preset"])
+    if brief.get("pace_explicit") and not start.get("director"):        # «پرانرژی»/«آرام» reaches the tools that choose by mood (pick_music) while the plan runs
+        start["director"] = {"brief": {"pace": brief.get("pace"), "recipe": brief.get("recipe")}}
+    project, views = _run_plan(start, plan, ctx, brief["platform"])
     report = critique_mod.critique(project, an, brief)
     done: set[str] = set()
     all_steps = list(plan)
@@ -191,6 +194,13 @@ def run(prompt: str, assets: list[dict], ctx: Ctx, *, store=None, options: Optio
         if not ai_info.get("ok"):
             degraded.append("فهمیدنِ دستور با کلمه‌های کلیدی انجام شد چون هوش مصنوعی جواب نداد — " + (ai_info.get("error") or "در دسترس نبود"))
     brief = finish_brief(brief, assets, request=request, store_name=str(getattr(store, "name", "") or ""))
+    if brief["recipe"] == "polish" and not an["has_speech"] and brief.get("captions") is not False and screen_lines.asked(request):
+        # on-screen text was asked for but nobody speaks: there is nothing to transcribe, the lines are written from the shots (needs the model even
+        # when «use_ai» is off - the request itself is for words that do not exist yet)
+        tick(0.33, "نوشتنِ متن‌های کوتاهِ روی تصویر…")
+        brief["lines"], why = screen_lines.write(store, request, assets, ctx, call=call, job=job)
+        if not brief["lines"]:
+            degraded.append("در این فیلم کسی حرف نمی‌زند و نوشته‌های روی تصویر را باید هوش مصنوعی بنویسد؛ این بار نوشته نشد — " + (why or "در دسترس نبود"))
     if brief.get("order"):
         pos = {r: i for i, r in enumerate(brief["order"])}
         assets = sorted(assets, key=lambda a: pos.get(a["ref"], 999))

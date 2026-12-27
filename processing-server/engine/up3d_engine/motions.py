@@ -15,6 +15,10 @@ from . import products as P
 from .rig import FINGER_PRESETS, SIDES, SIGN
 
 LIBRARY = {}
+#: قابِ عمودیِ «نمای متوسط» ۳۰ سانت از هر طرفِ مجری را نشان می‌دهد و دستِ جلوآمده بزرگ‌تر دیده می‌شود؛ مچِ هیچ ژستی از این بیرون‌تر نمی‌رود تا
+#: دست و انگشت‌ها کامل در قاب بمانند
+MOST_OUT = 0.19
+LOOK_DOWN = 0.42         # سهمِ سر از نگاه به میز هنگامِ برداشتن و گذاشتن (بقیهٔ حرکت‌ها ۰٫۸۲)
 
 
 def motion(name):
@@ -75,7 +79,7 @@ class M:
         ورودی: s.
         فراخوانی می‌کند: self.anchor.
         """
-        self.anchor('hand.' + s, 'handrot.' + s, 'fingers.' + s)
+        self.anchor('hand.' + s, 'handrot.' + s, 'fingers.' + s, 'thumb.' + s)
 
     def free(self, s):
         """آیا دستِ سمتِ s آزاد (چیزی نگرفته) است؟
@@ -107,6 +111,11 @@ class M:
         return None
 
 
+def _seen(pos):
+    """جای مچ را داخلِ قابِ عمودی نگه می‌دارد. ورودی/خروجی: Vector در فضای بازیگر."""
+    return Vector((max(-MOST_OUT, min(MOST_OUT, pos.x)), pos.y, pos.z))
+
+
 def _neutral(rig, s, f, mode='auto'):
     """دست را در فریم f به حالتِ خنثی برمی‌گرداند.
 
@@ -127,7 +136,7 @@ def _hold_pose(m, s, pid, f, point=None, yaw=None, tilt=0.0, roll=0.0, mode='aut
         point = Vector((sg * 0.12, -0.27, L['chest'].z - 0.11))
     if yaw is None:
         yaw = -sg * 8.0
-    T = P.product_pose(point, yaw, tilt, roll, prod.dims[2] * prod.grasp.get('height', 0.4))
+    T = P.product_pose(point, yaw, tilt, roll, prod.dims[2] * P.grip_of(prod).get('height', 0.4))
     loc, rot = P.wrist_for_product(rig, m.ctx.hold_G[pid], T)
     rig.key_hand(s, f, loc, rot, mode)
 
@@ -208,14 +217,14 @@ def talk(ctx, rig, act):
                 rot_out = rig.hand_rot(s, Vector((-sg * 0.3, -1, 0.35)), Vector((-sg * 0.7, -0.2, -0.3)))
                 fing = 'pinch'
             else:
-                out = S + Vector((sg * (0.07 + 0.1 * amp * k), -0.3 - 0.04 * amp, -0.27 + 0.05 * amp * k))
+                out = _seen(S + Vector((sg * (-0.04 + 0.07 * amp * k), -0.32 - 0.04 * amp, -0.26 + 0.06 * amp * k)))
                 rot_out = rig.hand_rot(s, Vector((sg * 0.2, -1, 0.05)), Vector((sg * 0.3, -0.25, 1)))
                 fing = 'open'
             pre = p0 + Vector((0, 0.015, 0.012))
             rig.key_hand(s, fb - 0.2 * fps, pre, q0)
             rig.key_hand(s, fb, out, rot_out)
             rig.key_fingers(s, fb - 0.04 * fps, fing)
-            rig.ch['elbow.' + s].key(fb, 0.35 if kind != 'pinch' else 0.2)
+            rig.ch['elbow.' + s].key(fb, 0.2)
             hold = out + Vector((sg * 0.008, -0.006, -0.01))
             rig.key_hand(s, fb + 0.16 * fps, hold, rot_out)
             back, q1 = ready(s, (r * 3.7) % 1.0)
@@ -246,23 +255,24 @@ def wave_hello(ctx, rig, act):
     m.anchor('head_tilt', 'spine', 'elbow.' + s)
     cur, cq = rig.hand_state(s, m.f0)
     rig.key_hand(s, m.F(0.08), cur + Vector((0, 0.015, -0.015)), cq)          # پیش‌حرکت
-    up = S + Vector((sg * 0.19, -0.16, 0.13))      # کنارِ سر؛ آرنج پایین‌تر از دست
+    up = _seen(S + Vector((-sg * 0.01, -0.25, 0.05)))      # کنارِ صورت و داخلِ قاب؛ آرنج زیرِ دست و ساعد تقریباً عمود
     fing = Vector((sg * 0.12, -0.12, 1))
     palm = Vector((-sg * 0.1, -1, 0.05))
     mid = S + Vector((sg * 0.07, -0.25, -0.2))      # مسیرِ بالا آمدن از جلوی بدن (نه تابِ بازو به بیرون)
     rig.key_hand(s, m.F(0.2), mid, rig.hand_rot(s, Vector((0, -0.6, 0.8)), Vector((-sg * 0.6, -0.4, -0.3))))
     rig.key_fingers(s, m.F(0.2), 'relaxed', index=0.12)
     rig.ch['elbow.' + s].key(m.F(0.2), 0.1)
-    rig.ch['elbow.' + s].key(m.F(0.34), 0.3)
+    rig.ch['elbow.' + s].key(m.F(0.34), 0.12)
     rig.key_hand(s, m.F(0.34), up, rig.hand_rot(s, fing, palm))
-    rig.key_fingers(s, m.F(0.3), 'open', thumb=0.12, index=0.05, middle=0.06, ring=0.09, pinky=0.12)
+    for u, mode in ((0.3, 'auto'), (0.8, 'flat')):          # کفِ دست تا پایانِ تاب باز می‌ماند
+        rig.key_fingers(s, m.F(u), 'open', mode, thumb=0.12, index=0.05, middle=0.06, ring=0.09, pinky=0.12)
     n = 4
     for i in range(n):
         u = 0.4 + i * (0.38 / n)
         a = (1.0, 0.9, 0.78, 0.6)[i]
         ang = math.radians(17 * a if i % 2 == 0 else -15 * a)
         f2 = Quaternion((0, -1, 0), ang) @ fing
-        dx = -math.sin(ang) * 0.06
+        dx = -math.sin(ang) * 0.045
         rig.key_hand(s, m.F(u), up + Vector((dx, 0, -0.005 * i)), rig.hand_rot(s, f2, palm))
     rig.key_hand(s, m.F(0.8), up + Vector((0, 0.005, -0.03)), rig.hand_rot(s, fing, palm))
     rig.key_hand(s, m.F(0.92), mid + Vector((0, 0.03, -0.1)),
@@ -323,34 +333,44 @@ def pick_up(ctx, rig, act):
     wrist, q, G, C = gp['wrist'], gp['q'], gp['G'], gp['C']
     ctx.hold_G[pid] = G
     m.anchor_side(s)
-    m.anchor('spine', 'head_tilt', 'noise.' + s)
-    reach = (wrist - L['shoulder.' + s]).length
-    need = max(0.0, reach - 0.86 * L['arm_len.' + s])
-    pitch = 4.0 + math.degrees(math.asin(min(0.6, need / 0.42)))
+    m.anchor('spine', 'head_tilt', 'head_follow', 'noise.' + s)
+    pitch, drop = rig.lean_for(s, wrist)
     yaw = 7.0 * max(-1.0, min(1.0, C.x / 0.3))
+    m.anchor('hips')
+    rig.key_hips(m.F(0.5), (0, 0, drop))
+    rig.key_hips(m.F(0.7), (0, 0, drop))
+    rig.key_hips(m.F(1.0))
     away = Vector((wrist.x - C.x, wrist.y - C.y, 0)).normalized()
     pre = wrist + away * 0.06 + Vector((0, 0, 0.06))
     rig.key_spine(m.F(0.38), pitch * 0.8, yaw, 0)
+    rig.key_head(m.F(0.3), follow=LOOK_DOWN)                  # سر کمی پایین می‌آید، نه آن‌قدر که فقط فرقِ سر دیده شود
+    rig.key_head(m.F(0.95), follow=0.82)
     rig.key_hand(s, m.F(0.38), pre, q)
     rig.key_fingers(s, m.F(0.38), 'open')
     rig.key_noise(s, m.F(0.3), 0.0)
     rig.key_hand(s, m.F(0.56), wrist, q, 'flat')
     rig.key_spine(m.F(0.56), pitch, yaw, 0)
     rig.key_fingers(s, m.F(0.56), 'open')
-    grip = dict(FINGER_PRESETS[prod.grasp.get('preset', 'grip')])
-    k = prod.grasp.get('curl', 1.0)
-    grip = {f: v * k for f, v in grip.items()}
+    grip = P.fit_fingers(rig, s, prod, G)
     f_grasp = m.F(0.66)
     rig.key_hand(s, f_grasp, wrist, q, 'flat')
     rig.key_fingers(s, f_grasp, grip, 'flat')
+    rig.key_noise(s, f_grasp, 0.0)                      # تا لحظهٔ گرفتن دست دقیقاً روی هدف است
+    rig.key_spine(f_grasp, pitch, yaw, 0)
     ctx.begin_hold(pid, rig.id, s, int(round(f_grasp)), gp)
     lift = wrist + Vector((0, 0, 0.05))
     rig.key_hand(s, m.F(0.74), lift, q)
     rig.key_fingers(s, m.F(0.74), grip)
     rig.key_spine(m.F(0.8), pitch * 0.3, yaw * 0.4, 0)
     rig.key_noise(s, m.F(0.8), 0.6)
+    show = grip
+    ctx.regrip(pid, m.F(0.7), m.F(0.9), G)              # خطای میلی‌متریِ لحظهٔ گرفتن در راهِ بالا آمدن صاف می‌شود تا انگشت‌ها روی سطح بنشینند
+    if P.held_by_edge(prod):                            # گوشی و کارت: در راهِ بالا آمدن از لبه گرفته می‌شود تا صفحه پیدا باشد
+        ctx.regrip(pid, m.F(0.72), m.F(0.95), P.edge_grasp(rig, s, prod))
+        show = 'edge'
     _hold_pose(m, s, pid, m.F(0.95))
-    rig.key_fingers(s, m.F(1.0), grip, 'flat')
+    rig.key_fingers(s, m.F(0.95), show)
+    rig.key_fingers(s, m.F(1.0), show, 'flat')
     rig.key_spine(m.F(1.0), 1.0, 0, 0)
 
 
@@ -426,6 +446,8 @@ def put_down(ctx, rig, act):
     sid = m.p.get('surface') or prod.surface_id
     target_world = ctx.surface_matrix(sid)
     gp = P.grasp_pose(rig, s, prod, target_world)
+    if P.held_by_edge(prod):                            # برگشت به گرفتنِ کناری تا دست به میز نخورد
+        ctx.regrip(pid, m.F(0.02), m.F(0.38))
     G = ctx.hold_G[pid]
     T = rig.root.matrix_world.inverted() @ target_world
     wrist, q = P.wrist_for_product(rig, G, T)
@@ -433,19 +455,25 @@ def put_down(ctx, rig, act):
     above.translation.z += 0.06
     wa, qa = P.wrist_for_product(rig, G, above)
     m.anchor_side(s)
-    m.anchor('spine', 'noise.' + s)
-    reach = (wrist - L['shoulder.' + s]).length
-    need = max(0.0, reach - 0.86 * L['arm_len.' + s])
-    pitch = 4.0 + math.degrees(math.asin(min(0.6, need / 0.42)))
+    m.anchor('spine', 'head_follow', 'noise.' + s)
+    pitch, drop = rig.lean_for(s, wrist)
     yaw = 7.0 * max(-1.0, min(1.0, gp['C'].x / 0.3))
+    m.anchor('hips')
+    rig.key_hips(m.F(0.45), (0, 0, drop))
+    rig.key_hips(m.F(0.72), (0, 0, drop))
+    rig.key_hips(m.F(1.0))
     rig.key_spine(m.F(0.42), pitch * 0.8, yaw, 0)
+    rig.key_head(m.F(0.35), follow=LOOK_DOWN)
+    rig.key_head(m.F(0.95), follow=0.82)
     rig.key_hand(s, m.F(0.42), wa, qa)
     rig.key_noise(s, m.F(0.4), 0.0)
     f_rel = m.F(0.62)
     rig.key_hand(s, f_rel, wrist, q, 'flat')
     rig.key_spine(m.F(0.62), pitch, yaw, 0)
-    grip = rig.ch['fingers.' + s].value(m.f0)
-    rig.key_fingers(s, f_rel, {f: v for f, v in zip(('thumb', 'index', 'middle', 'ring', 'pinky'), grip)}, 'flat')
+    grip = P.fit_fingers(rig, s, prod, G)
+    rig.key_fingers(s, m.F(0.4), grip)
+    rig.key_fingers(s, f_rel, grip, 'flat')
+    rig.key_noise(s, f_rel, 0.0)
     ctx.end_hold(pid, int(round(f_rel)), target_world, sid)
     rig.key_fingers(s, m.F(0.7), 'open')
     rig.key_hand(s, m.F(0.7), wrist, q, 'flat')
@@ -519,6 +547,7 @@ def point_at(ctx, rig, act):
     rig.ch['elbow.' + s].key(m.F(0.3), 0.4)
     rig.key_hand(s, m.F(0.32), wrist + d * 0.015, rig.hand_rot(s, d, palm))   # کمی جلوتر می‌رود و برمی‌گردد
     rig.key_fingers(s, m.F(0.26), 'point')
+    rig.key_fingers(s, m.F(0.76), 'point', 'flat')
     rig.key_hand(s, m.F(0.42), wrist, rig.hand_rot(s, d, palm))
     rig.key_hand(s, m.F(0.75), wrist - d * 0.008, rig.hand_rot(s, d, palm), 'flat')
     rig.key_spine(m.F(0.35), 2.0, -sg * 3.0, 0)
@@ -541,10 +570,12 @@ def thumbs_up(ctx, rig, act):
     L = rig.L
     m.anchor_side(s)
     m.anchor('elbow.' + s, 'head_tilt')
-    pos = L['shoulder.' + s] + Vector((-sg * 0.01, -0.3, -0.17))
-    rot = rig.hand_rot(s, Vector((-sg * 0.45, -0.9, 0)), Vector((-sg, 0.2, 0)))
+    pos = L['shoulder.' + s] + Vector((-sg * 0.05, -0.32, -0.13))
+    # انگشت‌ها کمی رو به پایین ⇐ شست راست رو به بالا
+    rot = rig.hand_rot(s, Vector((-sg * 0.5, -0.85, -0.2)), Vector((-sg, 0.45, 0.6)))
     rig.key_hand(s, m.F(0.28), pos + Vector((0, -0.012, 0.015)), rot)        # کمی جلوتر و بالاتر، بعد می‌نشیند
     rig.key_fingers(s, m.F(0.22), 'thumbs_up')
+    rig.key_fingers(s, m.F(0.78), 'thumbs_up', 'flat')
     rig.ch['elbow.' + s].key(m.F(0.28), 0.2)
     rig.key_hand(s, m.F(0.38), pos, rot)
     rig.key_hand(s, m.F(0.75), pos + Vector((0, -0.006, 0.008)), rot, 'flat')
@@ -567,13 +598,19 @@ def hand_on_chest(ctx, rig, act):
     sg = SIGN[s]
     L = rig.L
     m.anchor_side(s)
-    m.anchor('head_tilt')
-    palm_pt = L['chest'] + Vector((-sg * 0.05, -0.115, 0.02))
+    m.anchor('head_tilt', 'elbow.' + s, 'elbow_fwd.' + s)
+    x, z = -sg * 0.04, L['chest'].z + 0.0
+    palm_pt = Vector((x, min(rig.front(x, z), rig.front(x + sg * 0.08, z)) - 0.022, z))      # روی لباس، نه روی استخوان
     q = rig.hand_rot(s, Vector((-sg * 0.8, 0, 0.5)), Vector((0, 1, 0)))
     w = rig.wrist_for_palm(s, palm_pt, q)
     rig.key_hand(s, m.F(0.3), w + Vector((0, -0.012, 0.006)), q)       # کمی جلوتر می‌رسد و روی سینه می‌نشیند
     rig.key_hand(s, m.F(0.4), w, q)
-    rig.key_fingers(s, m.F(0.3), 'relaxed', index=0.05, middle=0.05)
+    for u, mode in ((0.3, 'auto'), (0.7, 'flat')):
+        rig.key_fingers(s, m.F(u), 'open', mode, thumb=0.1, index=0.05, middle=0.06, ring=0.07, pinky=0.09)
+        rig.ch['elbow.' + s].key(m.F(u), 1.3, mode)
+        rig.ch['elbow_fwd.' + s].key(m.F(u), 1.0, mode)
+    rig.ch['elbow.' + s].key(m.F(1.0), 0.25)
+    rig.ch['elbow_fwd.' + s].key(m.F(1.0), 0.0)
     rig.key_hand(s, m.F(0.68), w + Vector((0, -0.004, -0.004)), q, 'flat')
     rig.key_head(m.F(0.4), tilt=sg * 5.0)
     rig.key_spine(m.F(0.4), 2.5, 0, 0)
@@ -597,12 +634,13 @@ def open_arms(ctx, rig, act):
         m.anchor_side(s)
         m.anchor('elbow.' + s)
         d = j * 2
-        pos = L['shoulder.' + s] + Vector((sg * 0.17, -0.31, -0.25))
-        rot = rig.hand_rot(s, Vector((sg * 0.55, -0.8, -0.05)), Vector((sg * 0.05, -0.45, 0.9)))
+        pos = _seen(L['shoulder.' + s] + Vector((sg * 0.02, -0.35, -0.24)))
+        rot = rig.hand_rot(s, Vector((sg * 0.3, -0.72, 0.5)), Vector((sg * 0.05, -0.55, 0.8)))      # کفِ دست رو به بیننده و بالا
         rig.key_hand(s, m.F(0.1) + d, rig.hand_state(s, m.f0)[0] + Vector((0, 0.01, -0.01)), None)
         rig.key_hand(s, m.F(0.36) + d, pos + Vector((sg * 0.012, -0.01, 0.015)), rot)
-        rig.key_fingers(s, m.F(0.3) + d, 'open', thumb=0.1, ring=0.08, pinky=0.12)
-        rig.ch['elbow.' + s].key(m.F(0.36), 0.45)
+        for u, mode in ((0.3, 'auto'), (0.76, 'flat')):
+            rig.key_fingers(s, m.F(u) + d, 'open', mode, thumb=0.1, ring=0.08, pinky=0.12)
+        rig.ch['elbow.' + s].key(m.F(0.36), 0.3)
         rig.key_hand(s, m.F(0.48) + d, pos, rot)
         rig.key_hand(s, m.F(0.74) + d, pos + Vector((-sg * 0.01, 0.005, -0.012)), rot, 'flat')
         rig.key_fingers(s, m.F(0.86) + d, 'relaxed')

@@ -243,8 +243,12 @@ def enqueue(key: str, kind: str, payload: dict, files: dict | None = None, *, st
         raise NodeAudioError(str(exc), "offline") from exc
 
 
-def output_file(job, suffix: str = ".wav") -> Path | None:
-    """فایلِ صوتیِ خروجیِ یک کارِ گره (با پسوندِ `suffix`) یا None.
+#: شکل‌های صدایی که گره می‌فرستد؛ عاملِ ۲٫۵۹ موسیقی را فشرده (m4a) می‌فرستد، گفتار و نمونهٔ لحن WAV می‌مانند
+AUDIO_SUFFIXES = (".wav", ".m4a", ".mp3", ".flac")
+
+
+def output_file(job, suffix=AUDIO_SUFFIXES) -> Path | None:
+    """فایلِ صوتیِ خروجیِ یک کارِ گره (با پسوندِ `suffix`: یک رشته یا چندتایی از رشته‌ها) یا None.
     اول فایلی که خودِ گره «primary» نامیده، بعد نامِ خواسته‌شده در payload، بعد بقیه؛ چون کارِ لحن‌دار نمونهٔ لحن (ref-tone.wav) را هم
     می‌فرستد و الفبایی اول است: پیش‌تر به‌جای متن همان نمونهٔ چندثانیه‌ای پخش می‌شد.
     """

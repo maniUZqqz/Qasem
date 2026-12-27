@@ -359,6 +359,7 @@ CHECKS = {
     "canned": _exists("apps.inbox.models.CannedReply", "پاسخِ آماده در صندوق", DRAFT),
     "video_project": _exists("apps.content.models.VideoProject", "پروژهٔ ویدیو", DRAFT),
     "caption": _exists("apps.content.models.Caption", "کپشن", DRAFT),
+    "photo_asset": _exists("apps.photoedit.models.PhotoAsset", "عکسِ آماده در کتابخانهٔ ادیتورِ عکس", READY),
     "photo_design": _exists("apps.photoedit.models.PhotoDesign", "طرحِ آماده در ادیتورِ عکس", READY),
     "site_project": _exists("apps.projects.models.Project", "پیش‌نویسِ سایت در سایت‌ساز", DRAFT),
     "up3d_project": _exists("apps.up3d.models.Project", "پروژهٔ سه‌بعدی", DRAFT),

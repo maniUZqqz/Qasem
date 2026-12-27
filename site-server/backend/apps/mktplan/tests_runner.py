@@ -93,7 +93,8 @@ class AdoptionTests(TestCase):
         self.assertIn("#فروشگاه", it.draft)                            # هشتگ فقط از نامِ خودِ فروشگاه
         self.assertNotIn("تومان", it.draft)
         self.assertTrue(it.ai_wait)                                   # منتظرِ بازنویسیِ هوشمند
-        self.assertEqual(it.status, S.DRAFTED)
+        self.assertEqual(it.status, S.READY)                          # (۴٫۵۶) اسلایدهای کاروسل کشیده و پیوند شده‌اند
+        self.assertGreaterEqual(len(refs.of_type(it, "photo_asset")), 3)
         n = CampaignTask.objects.filter(store=store).count()
         _run(plan, kinds_only={"carousel"})
         self.assertEqual(CampaignTask.objects.filter(store=store).count(), n)

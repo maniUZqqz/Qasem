@@ -43,7 +43,7 @@ Job kinds:
                   engine "moss-fa": MOSS-TTS-Realtime + Persian LoRA on the GPU (commercial use allowed); the voice comes
                   from a reference clip: {voice: "mana"|"arash"|... (kit voices) | reference: <input wav>}; strict, no fallback
   voice.sfx       ambience / sound effect from an English description (MOSS-SoundEffect v2.0): {prompt, seconds<=30}
-  voice.music     instrumental background music (ACE-Step 1.5): {prompt, seconds, bpm?}
+  voice.music     instrumental background music (ACE-Step 1.5): {prompt, seconds, bpm?, format?: "m4a" (2.59: compressed before the upload)}
   node.bench      benchmark one voice model: {model: speech|clone|sfx|music} -> load / generation time, real-time
                   factor, peak VRAM / RAM, GPU use and the audio (bench.json + bench.wav)
   node.models     {action: "download", packages: [...]} -> runs Download-Models in the background (progress in the panel)
@@ -151,7 +151,7 @@ import uuid
 import zipfile
 from datetime import datetime, timezone
 
-VERSION = "2.58"  # 2.58: هنگامِ ارسالِ تکه‌تکهٔ ویدیو کارت برای کارِ بعدی آزاد است؛ سنجشِ تلفظ با MOSS موتورش را روشن می‌کند و موتورِ خاموش زود گفته می‌شود؛ 2.57: نام‌های خودِ فروشگاه به مدلِ شنیدن گفته می‌شود (payload.hint)؛ 2.56: رنگِ پهلو و پشتِ مدلِ سه‌بعدی از خودِ عکس، بی عبورِ عکس از سطحِ جلو؛ ریلزِ چندزاویه با ضلعِ کوتاهِ ۷۲۰ تا ۱۰۸۰
+VERSION = "2.59"  # 2.59: مدلی که از قبل روی کارت است دیگر ۱۴ ثانیه منتظرِ خالی‌شدنِ کارت نمی‌ماند (`card_is_ready`)؛ موسیقی فشرده (m4a) فرستاده می‌شود تا کارت پشتِ ارسال نماند؛ 2.58: هنگامِ ارسالِ تکه‌تکهٔ ویدیو کارت برای کارِ بعدی آزاد است؛ سنجشِ تلفظ با MOSS موتورش را روشن می‌کند و موتورِ خاموش زود گفته می‌شود؛ 2.57: نام‌های خودِ فروشگاه به مدلِ شنیدن گفته می‌شود (payload.hint)؛ 2.56: رنگِ پهلو و پشتِ مدلِ سه‌بعدی از خودِ عکس، بی عبورِ عکس از سطحِ جلو؛ ریلزِ چندزاویه با ضلعِ کوتاهِ ۷۲۰ تا ۱۰۸۰
 # 2.54: ساختِ شخصیتِ برند خودش ComfyUI را روشن می‌کند؛ ComfyUI بعد از ده دقیقه بی‌کاری رم و حافظهٔ کارت را پس می‌دهد
 START_TIME = time.time()                                          # this process started now (the panel checks the agent really restarted)
 HERE = os.path.dirname(os.path.abspath(__file__))                 # the code (replaced by every update)
@@ -1539,9 +1539,11 @@ class ServiceManager:
         if not need:
             return
         if auto_switch:
+            voice_was_on = any(p.poll() is None for k, p in (getattr(self, "procs", None) or {}).items() if k in AUDIO_ENGINES)
             if need in ("comfyui", "ollama"):
                 self.stop_audio()                 # a GPU audio engine left loaded would starve ComfyUI / Ollama
-            self.hand_over_vram(need, kind)
+            if voice_was_on or not self.card_is_ready(need, payload):
+                self.hand_over_vram(need, kind)
             if not self.running(need):
                 log("auto-switch: %s job needs %s — starting it" % (kind, need))
                 if not self.start(need, tick=tick) and not self.running(need):
@@ -1558,6 +1560,30 @@ class ServiceManager:
             # auto-switch off: nothing is started or stopped, but the other engine's MODELS are still let go of (they reload on their
             # next use) - otherwise Ollama / ComfyUI would be pushed to the weak CPU by the memory the other one still holds
             self.hand_over_vram(need, kind)
+
+    def card_is_ready(self, need, payload=None):
+        """آیا کارتِ گرافیک همین حالا دستِ همان موتوری است که کار لازم دارد (پس تحویل و انتظار لازم نیست)؟
+
+        The hand-over waits until nvidia-smi shows freed memory. When the engine of the last job is also the engine of this job, there is
+        nothing to free: every text job of a series waited 14 s in front of a model that was already loaded (12/27: 35-50 s for a 20 s answer).
+          * ollama: /api/ps lists the model of this job, (almost) completely in VRAM;
+          * comfyui: ComfyUI had the last GPU job, Ollama holds no model and no other program is listed in gpu-peers.json.
+        ورودی: need («ollama» یا «comfyui»)، payload ِ کار؛ خروجی: bool (در هر تردیدی False = راهِ همیشگی). فراخوانی‌شده از: prepare_for.
+        """
+        try:
+            if gpu is None or need not in ("ollama", "comfyui") or not self.running(need):
+                return False
+            models = []
+            if self.running("ollama"):
+                ps = http("GET", service_url("ollama") + "/api/ps", timeout=10)
+                models = [m for m in ((ps or {}).get("models") or []) if isinstance(m, dict)]
+            if need == "comfyui":
+                return not models and COMFY_USE.get("last") is not None and not gpu.peers(DATA)
+            full = lambda n: n if ":" in n else n + ":latest"  # noqa: E731
+            want = full(str((payload or {}).get("model") or "?"))
+            return any(full(str(m.get("name") or m.get("model") or "")) == want and (m.get("size_vram") or 0) >= 0.9 * (m.get("size") or 1) for m in models)
+        except Exception:  # noqa: BLE001 - no answer: do it the safe way
+            return False
 
     def hand_over_vram(self, need, kind):
         """VRAM coordination between Ollama, ComfyUI and the other programs on this PC (InstAI ... <data>/gpu-peers.json): before a
@@ -3459,7 +3485,55 @@ def audio_ready(key, job, limit=1500):
         AUDIO_ENGINES[key]["label"], limit, last, key))
 
 
-def audio_run(key, url, body, timeout):
+#: هر چند ثانیه هنگامِ ساختِ صدا به سایت خبر داده می‌شود (پیشرفت + دیدنِ لغو)
+AUDIO_BEAT_S = 10.0
+
+
+def audio_run(key, url, body, timeout, job=None, start=0.2, message=""):
+    """ساختِ یک صدا با موتورِ محلی؛ با job هر چند ثانیه پیشرفت گزارش می‌شود و لغو همان‌جا کار را می‌برد.
+
+    ورودی: key (moss/sfx)، url، body، timeout، job (اختیاری)، start (پیشرفتِ آغاز)، message؛ خروجی: پاسخِ موتور.
+    خطا: JobError از موتور؛ Cancelled/Requeued از job.progress.
+    چرا: درخواستِ موتور تا پایانِ ساخت پاسخ نمی‌دهد؛ پیش‌تر «لغو» دیده نمی‌شد و کارت تا آخرِ کار (گاهی ۲۰ دقیقه) گرفتار می‌ماند.
+    موتور وسطِ ساخت شنونده نیست، پس با لغو خودش بسته می‌شود و برای کارِ بعدی دوباره بالا می‌آید."""
+    if job is None:
+        return _audio_post(key, url, body, timeout)
+    import math
+
+    box = {}
+
+    def target():
+        """درخواست در رشتهٔ جدا؛ نتیجه یا خطا در box می‌ماند."""
+        try:
+            box["result"] = _audio_post(key, url, body, timeout)
+        except BaseException as e:  # noqa: BLE001 - پایین دوباره پرتاب می‌شود
+            box["error"] = e
+
+    th = threading.Thread(target=target, name="audio-%s" % key, daemon=True)
+    th.start()
+    t0 = beat = time.time()
+    while True:
+        th.join(min(1.0, AUDIO_BEAT_S))
+        if not th.is_alive():
+            break
+        now = time.time()
+        if now - beat < AUDIO_BEAT_S:
+            continue
+        beat = now
+        try:
+            job.progress(round(start + (0.9 - start) * (1 - math.exp(-(now - t0) / 60.0)), 3), message)
+        except BaseException:
+            log("audio: %s was cancelled while generating - restarting its engine to free the GPU" % key)
+            if MANAGER is not None:
+                MANAGER.stop(key)
+            th.join(20)
+            raise
+    if "error" in box:
+        raise box["error"]
+    return box.get("result")
+
+
+def _audio_post(key, url, body, timeout):
     """POST /run on one of our workers; their errors come back as JobError with the worker's words."""
     AUDIO_BUSY[key] = AUDIO_BUSY.get(key, 0) + 1
     AUDIO_USE[key] = time.time()
@@ -3632,10 +3706,12 @@ def h_voice_sfx(job):
         raise JobError("seconds must be a number", retryable=False)
     out = os.path.basename(str(p.get("out") or "sfx.wav"))
     url = audio_ready("sfx", job)
-    job.progress(0.2, "MOSS-SoundEffect: generating %.1f s" % seconds)
+    note = "MOSS-SoundEffect: generating %.1f s" % seconds
+    job.progress(0.2, note)
     r = audio_run("sfx", url, {"prompt": prompt, "seconds": seconds, "out": job.out(out), "steps": p.get("steps"),
                                "cfg_scale": p.get("cfg_scale"), "seed": p.get("seed") or 0,
-                               "negative_prompt": p.get("negative_prompt") or ""}, timeout=max(600, int(job.timeout_s or 600)))
+                               "negative_prompt": p.get("negative_prompt") or ""}, timeout=max(600, int(job.timeout_s or 600)),
+                  job=job, start=0.2, message=note)
     return {"primary": out, "engine": "audio:moss-sfx", "seconds": (r or {}).get("seconds", seconds), "license": "Apache-2.0"}
 
 
@@ -3655,6 +3731,35 @@ def _ace(url, method, path, body=None, timeout=120):
     return r
 
 
+def compact_audio(job, name, kbps=192):
+    """2.59: a finished WAV becomes an AAC file (.m4a) before the upload. ورودی: job، نامِ فایلِ WAV در پوشهٔ خروجی، نرخ؛ خروجی: نامِ فایلی که می‌ماند.
+
+    یک دقیقه موسیقیِ WAV حدودِ ۱۰ مگابایت است و با خطِ ۱۰۰ کیلوبایتی دو دقیقه ارسال می‌خواهد؛ سه تای آن کارتِ گرافیک را بی‌کار نگه می‌داشت.
+    نبودِ ffmpeg یا هر خطا ⇒ همان WAV؛ فشردن هرگز موسیقیِ ساخته‌شده را از دست نمی‌دهد.
+    """
+    src, new = job.out(name), os.path.splitext(name)[0] + ".m4a"
+    dest = job.out(new)
+    try:
+        import edit_render
+
+        ff = edit_render.ffmpeg_exe(sys.modules[__name__])
+        if not ff:
+            return name
+        r = subprocess.run([ff, "-nostdin", "-y", "-v", "error", "-i", src, "-vn", "-c:a", "aac", "-b:a", "%dk" % kbps, "-movflags", "+faststart", dest],
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, timeout=300)
+        if r.returncode == 0 and os.path.isfile(dest) and os.path.getsize(dest) > 1000:
+            os.remove(src)
+            return new
+    except Exception as e:  # noqa: BLE001 - the WAV is still there
+        warn("music was not compressed: %s" % e)
+    try:
+        if os.path.isfile(dest) and os.path.isfile(src):
+            os.remove(dest)               # a half written file must not be sent
+    except OSError:
+        pass
+    return name
+
+
 def h_voice_music(job):
     """کارگزارِ کارِ «موسیقی/صدا»: با ACE-Step موسیقی می‌سازد و مشخصات (مدت، bpm، مجوز) را برمی‌گرداند؛
     خطا ⇒ JobError.
@@ -3662,7 +3767,7 @@ def h_voice_music(job):
     ورودی: job؛ خروجی: dict(primary, engine, seconds, bpm, license).
     اثر جانبی: انتظار (sleep)، نوشتن/تغییرِ فایل یا پوشه.
     خطا: JobError.
-    فراخوانی می‌کند: audio_ready, _ace, _job_tick, http.
+    فراخوانی می‌کند: audio_ready, _ace, _job_tick, http, compact_audio (وقتی payload.format=m4a).
     فراخوانی‌شده از: آزمون‌ها.
     """
     p = job.payload
@@ -3708,6 +3813,8 @@ def h_voice_music(job):
                 with open(job.out(out), "wb") as fh:
                     fh.write(data)
                 metas = (items[0] or {}).get("metas") or {}
+                if str(p.get("format") or "").lower() == "m4a":
+                    out = compact_audio(job, out)
                 return {"primary": out, "engine": "audio:acestep", "seconds": metas.get("duration") or seconds,
                         "bpm": metas.get("bpm"), "license": "MIT"}
             if status == 2:

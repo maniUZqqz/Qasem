@@ -581,5 +581,29 @@ class DownloaderTests(unittest.TestCase):
         self.assertEqual(dm.main(["--yes"]), 0)
 
 
+
+class StatusBytesTest(unittest.TestCase):
+    """شمارِ بایت‌های نوارِ دانلود."""
+
+    def test_resumed_and_repeated_bytes_are_not_counted_twice(self):
+        """آزمون: بخشِ دفعهٔ قبل و تکه‌ای که از نو گرفته می‌شود نوار را از ۱۰۰٪ رد نمی‌کند."""
+        folder = tempfile.mkdtemp()
+        status = dm.Status()
+        status.start(os.path.join(folder, "s.json"), ["p"], 2, 100)
+        status.item({"id": "a", "kind": "file"}, 60)
+        status.resume(40)                                   # ۴۰ بایت از قبل روی دیسک بود
+        for done in (70, 100):
+            status.progress(done, 100)
+        self.assertEqual(status.data["bytes_done"], 60)
+        status.item_done({"id": "a", "kind": "file"}, "OK")
+        status.item({"id": "b", "kind": "file"}, 40)
+        status.resume(0)
+        status.progress(30, 40)
+        status.resume(30)                                   # قطع و وصلِ وسطِ همین دانلود
+        for done in (20, 40):
+            status.progress(done, 40)
+        self.assertEqual(status.data["bytes_done"], 100)
+
+
 if __name__ == "__main__":
     unittest.main()

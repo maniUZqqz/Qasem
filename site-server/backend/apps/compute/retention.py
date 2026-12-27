@@ -17,6 +17,8 @@
   * پوشه‌ای که ردیفِ ComputeJob ندارد و بیش از ۱ روز از آخرین تغییرش گذشته (یتیم) پاک می‌شود.
   * ردیف‌های قدیمیِ COMPLETED/CANCELLED (بیش از max(۹۰ روز، «نگه‌داریِ آمار»)) و FAILED (بیش از یک سال؛ خطاها برای گزارش می‌مانند) پاک می‌شوند.
   * کارِ در جریان (QUEUED/CLAIMED/RUNNING) هرگز دست نمی‌خورد.
+  * دیسکِ تنگ (`tight_disk`: کمتر از ذخیرهٔ سایت + ۲ گیگ خالی) ⇒ مهلت‌ها کوتاه می‌شوند (`TIGHT_DAYS`)؛ نتیجه‌ای که صفحه‌اش هنوز برنداشته همچنان
+    می‌ماند. چرا: زیرِ ذخیرهٔ سایت، نتیجهٔ کارهای تازه پذیرفته نمی‌شود و ساختِ محتوا می‌ایستد؛ فایلِ کهنه نباید جای کارِ تازه را بگیرد.
 مقدارِ آزادشده در `<داده>/compute/retention.json` جمع می‌شود و صفحهٔ گزارش نشانش می‌دهد (`report()`).
 """
 # ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
@@ -34,6 +36,7 @@ import time
 from datetime import timedelta
 from pathlib import Path
 
+from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
 
@@ -51,6 +54,9 @@ TAKEN_AFTER_S = 6 * 3600
 OUTPUT_DAYS = {S.COMPLETED: 7, S.FAILED: 14, S.CANCELLED: 3}
 #: ورودی‌های کارِ ناموفق/لغوشده برای «پردازشِ دوباره» می‌مانند؛ کارِ COMPLETED ۲ روز (صفحهٔ دنبال‌کننده ممکن است دیرتر برگردد و ورودی را بخواند)
 INPUT_DAYS = {S.COMPLETED: 2, S.FAILED: 14, S.CANCELLED: 3}
+#: همان مهلت‌ها وقتی دیسکِ سایت تنگ است
+TIGHT_DAYS = {S.COMPLETED: 2, S.FAILED: 5, S.CANCELLED: 1}
+TIGHT_EXTRA = 2 << 30
 #: ردیفِ صفحه‌ای که هنوز نتیجه را برنداشته تا این‌قدر روز جلوی پاک شدن را می‌گیرد
 PENDING_MAX_DAYS = 14
 ORPHAN_AFTER_S = 24 * 3600
@@ -149,8 +155,17 @@ def consumer_pending(job) -> bool:
     return False
 
 
-def plan(job, now) -> dict:
-    """چه چیزی از پوشهٔ این کارِ تمام‌شده باید برود؟ {"package", "inputs", "outputs", "why"} (why فقط وقتی outputs است)."""
+def tight_disk() -> bool:
+    """آیا جای خالیِ دیسکِ سایت به ذخیره‌ای که برای پذیرشِ نتیجه لازم است نزدیک شده؟ (ذخیره = NM_COMPUTE_UPLOAD_RESERVE_MB، مثلِ transfer)"""
+    try:
+        reserve = int(getattr(settings, "NM_COMPUTE_UPLOAD_RESERVE_MB", 2048)) << 20
+        return shutil.disk_usage(SV.data_root()).free < reserve + TIGHT_EXTRA
+    except OSError:
+        return False
+
+
+def plan(job, now, tight: bool = False) -> dict:
+    """چه چیزی از پوشهٔ این کارِ تمام‌شده باید برود؟ {"package", "inputs", "outputs", "why"} (why فقط وقتی outputs است). tight = دیسک تنگ است."""
     since = job.finished_at or job.updated_at or now
     age = (now - since).total_seconds()
     out = {"package": False, "inputs": False, "outputs": False, "why": ""}
@@ -160,11 +175,11 @@ def plan(job, now) -> dict:
     if job.state == S.COMPLETED and age < PENDING_MAX_DAYS * 86400 and consumer_pending(job):
         return out                                       # صفحه هنوز نتیجه را برنداشته: فقط بستهٔ گره (که دیگر لازم نیست) می‌رود
     taken = job.state == S.COMPLETED and age >= TAKEN_AFTER_S and owner_taken(job)
-    keep_inputs = INPUT_DAYS.get(job.state, 2)
+    keep_inputs = min(INPUT_DAYS.get(job.state, 2), TIGHT_DAYS.get(job.state, 2) if tight else 99)
     out["inputs"] = taken or age >= keep_inputs * 86400
-    days = OUTPUT_DAYS.get(job.state, 7)
+    days = min(OUTPUT_DAYS.get(job.state, 7), TIGHT_DAYS.get(job.state, 2) if tight else 99)
     if age >= days * 86400:
-        out["outputs"], out["why"] = True, "age"
+        out["outputs"], out["why"] = True, "tight" if tight and age < OUTPUT_DAYS.get(job.state, 7) * 86400 else "age"
     elif taken:
         out["outputs"], out["why"] = True, "taken"
     return out
@@ -176,16 +191,18 @@ def why_text(why: str, job) -> str:
     """
     if why == "taken":
         return "نتیجه پیش‌تر به فروشگاه منتقل شده بود"
+    if why == "tight":
+        return "جای خالیِ دیسکِ سایت کم بود و فایل‌های کارِ تمام‌شده زودتر پاک شد"
     days = OUTPUT_DAYS.get(job.state, 7)
     return ("از مهلتِ نگه‌داریِ فایل‌ها (%d روز) گذشته بود" % days).translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
 
 
-def clean_job(job, now) -> int:
+def clean_job(job, now, tight: bool = False) -> int:
     """یک کارِ تمام‌شده را طبقِ `plan` پاک می‌کند؛ بایتِ آزادشده. پوشهٔ نبود یعنی کاری نیست."""
     d = jobs_dir() / str(job.uid)
     if not d.is_dir():
         return 0
-    p = plan(job, now)
+    p = plan(job, now, tight)
     if not (p["package"] or p["inputs"] or p["outputs"]):
         return 0
     freed = 0
@@ -294,6 +311,7 @@ def run(now=None, deadline: float | None = None) -> dict:
     rows = list(ComputeJob.objects.filter(state__in=ComputeJob.FINAL, finished_at__lt=cutoff).exclude(kind=PARK_KIND)
                 .order_by("finished_at").values_list("pk", "uid"))
     root = jobs_dir()
+    tight = tight_disk()
     for pk, uid in rows:
         if out["jobs"] >= MAX_JOBS_PER_RUN or time.monotonic() > deadline:
             break
@@ -302,7 +320,7 @@ def run(now=None, deadline: float | None = None) -> dict:
         job = ComputeJob.objects.filter(pk=pk).first()
         if job is None:
             continue
-        freed = clean_job(job, now)
+        freed = clean_job(job, now, tight)
         if freed:
             out["jobs"] += 1
             out["freed"] += freed

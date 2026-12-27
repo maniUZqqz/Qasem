@@ -309,7 +309,7 @@ def discover(store, *, max_products: int = 6, per_source: int = 20) -> dict:
                 rows = web.SOURCES[source](product.name, per_source)
                 sources.append({"source": source, "query": product.name, "ok": True, "count": len(rows)})
             except Exception as exc:  # noqa: BLE001
-                sources.append({"source": source, "query": product.name, "ok": False, "error": str(exc)[:200]})
+                sources.append({"source": source, "query": product.name, "ok": False, "error": web.plain_error(source, exc)})
                 continue
             for row in rows:
                 seller = (row.get("seller") or "").strip()

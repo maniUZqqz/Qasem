@@ -121,6 +121,7 @@ class Job(TimeStampedModel):
         """
         from . import machine
 
+        self._heed_cancel()
         machine.check(self.state, target)
         self.state = target
         fields = ["state", "updated_at"]
@@ -175,6 +176,15 @@ class Job(TimeStampedModel):
         """Checkpoint call for a worker: should I stop now?"""
         return Job.objects.filter(pk=self.pk, cancel_requested=True).exists()
 
+    def _heed_cancel(self) -> bool:
+        """اگر کاربر همین حالا کار را لغو کرده، حالتِ حافظهٔ کارگر را با دیتابیس یکی می‌کند. خروجی: لغو شده؟
+
+        کارگر ده دقیقه روی یک تکه ویدیو کار می‌کند و حالتِ کهنه در حافظه دارد؛ بی این، ذخیره‌اش «لغو شد» را با «منتظرِ تأیید» یا «تمام شد» پاک می‌کرد (کارِ ۳۰۳، ۱۰/۰۶)."""
+        if self.pk and self.state != self.State.CANCELLED and Job.objects.filter(pk=self.pk, state=self.State.CANCELLED).exists():
+            self.refresh_from_db(fields=["state", "error", "current_step_label", "cancel_requested"])
+            return True
+        return self.state == self.State.CANCELLED
+
     def mark_running(self, label=""):
         """Legacy entry point, still used by the non-video tasks.
 
@@ -201,6 +211,8 @@ class Job(TimeStampedModel):
         ورودی: result = None.
         اثر: نوشتن در دیتابیس؛ فراخوانی‌ها: self.save.
         """
+        if self._heed_cancel():
+            return
         self.state = self.State.COMPLETED
         self.result = result or {}
         self.current_step_label = ""
@@ -214,6 +226,8 @@ class Job(TimeStampedModel):
         کار را ناموفق نمی‌کند؛ کارِ کاربر در صف می‌ماند و با روشن شدنِ سرور دوباره اجرا می‌شود.
         هر شکستی در این قلاب ⇒ مثلِ قدیم «ناموفق».
         """
+        if self._heed_cancel():
+            return
         # صفِ ماندگار (apps.compute.park): خطایی که می‌گوید «سرورِ پردازش خاموش است» کار را ناموفق نمی‌کند؛
         # کارِ کاربر در صف می‌ماند و با روشن شدنِ سرور دوباره اجرا می‌شود. هر شکستی در این قلاب ⇒ مثلِ قدیم «ناموفق».
         try:

@@ -28,12 +28,10 @@ TEMPLATES.update({k: dict(v, group='ad') for k, v in AD_TEMPLATES.items()})
 #: حرکت‌های طبیعیِ پیش‌فرض: شناسهٔ حرکتِ رویه‌ایِ قالب ⇐ کلیپ‌های «کتابخانهٔ حرکت NM» (بستهٔ motionlib، به ترتیبِ ترجیح).
 #: فقط وقتی جایگزین می‌شود که بسته نصب و فعال باشد، حرکت پارامتر (محصول) نداشته باشد و brief.natural_motions خاموش نباشد.
 #: برداشتن/گذاشتنِ محصول، چرخاندن و اسپری (دست روی محصول) و «talk» (هم‌گام با صدا و لب) عمداً رویه‌ای می‌مانند.
+#: «thumbs_up»، «hand_on_chest» و «wave_hello» هم رویه‌ای‌اند: کلیپ‌ها انگشت ندارند (شستِ افتاده)، سطحِ واقعیِ سینه را نمی‌شناسند و در قابِ عمودی دست بیرون می‌ماند.
 #: cmu_* = موشن‌کپچرِ واقعیِ CMU؛ style_* = 100STYLE (CC BY 4.0، ذکرِ نام در manifest)؛ nm_* = دست‌کلیدیِ NM با لایهٔ طبیعی‌ساز.
 NATURAL_FOR = {
-    'wave_hello': ('cmu_111_37', 'nm_wave_hello'),
     'idle': ('style_neutral_id', 'nm_idle_neutral', 'ual_idle_loop'),
-    'thumbs_up': ('nm_thumbs_up',),
-    'hand_on_chest': ('nm_hand_on_chest',),
 }
 
 
@@ -168,7 +166,7 @@ def build(template, brief, reg=None):
     P = {'product': pid}
     if template == 'showcase':
         bt.beat(['wave_hello'], 'سلام! با %s آشنا بشید.' % name, 'medium', move='push_in')
-        bt.beat([('pick_up', P), ('present', P)], ben[0] + '.', 'medium_close', move='static')
+        bt.beat([('pick_up', P), ('present', P)], ben[0] + '.', 'hands', move='static')         # دست و میز در کادر: برداشتنِ محصول دیده شود
         bt.beat([('rotate_show', P)], (ben[1] + '.') if len(ben) > 1 else None, 'product_macro', subject=pid, move='orbit_left',
                 min_len=2.2)
         bt.beat([('put_down', P), ('point_at', {'target': 'product'})], b['cta'], 'medium', move='pull_out')
@@ -178,12 +176,12 @@ def build(template, brief, reg=None):
         bt.beat([('point_at', {'target': 'product'})], ben[0] + '.', 'product_hero', subject=pid, move='push_in', min_len=2.0)
         bt.beat(['talk', 'thumbs_up'], b['cta'], 'medium_close', move='static')
     elif template == 'testimonial':
-        bt.beat(['hand_on_chest'], 'من خودم %s رو امتحان کردم.' % name, 'medium_close', move='push_in')
-        bt.beat([('pick_up', P), ('present', P)], ben[0] + '.', 'medium', move='static')
-        bt.beat(['talk'], (ben[1] + '.') if len(ben) > 1 else 'واقعاً راضی‌ام.', 'product_macro', subject=pid, move='orbit_right')
+        bt.beat(['hand_on_chest'], 'بذارید %s رو از نزدیک نشونتون بدم.' % name, 'medium_close', move='push_in')
+        bt.beat([('pick_up', P), ('present', P)], ben[0] + '.', 'hands', move='static')
+        bt.beat(['talk'], (ben[1] + '.') if len(ben) > 1 else 'خودتون از نزدیک ببینیدش.', 'product_macro', subject=pid, move='orbit_right')
         bt.beat([('put_down', P), 'thumbs_up'], b['cta'], 'medium', move='pull_out')
     elif template == 'ritual':
-        bt.beat([('pick_up', P)], 'هر روز صبح با %s.' % name, 'medium', move='push_in')
+        bt.beat([('pick_up', P)], 'هر روز صبح با %s.' % name, 'hands', move='push_in')
         use = 'spray' if b['product_asset'] == 'perfume_bottle' else 'rotate_show'
         bt.beat([(use, P)], ben[0] + '.', 'medium_close', move='static')
         bt.beat([('present', P)], (ben[1] + '.') if len(ben) > 1 else None, 'product_macro', subject=pid, move='push_in', min_len=2.0)

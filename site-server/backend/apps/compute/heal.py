@@ -31,16 +31,17 @@ FAIL_WINDOW = timedelta(hours=12)
 
 
 def _live_states():
-    """وضع‌های Jobِ «زنده» (در صف/در حال اجرا) برای شمارش.
-    خروجی: tuple (4 مقدار).
-    """
+    """وضع‌های Jobِ «زنده»: هر وضعی که پایانی نیست. خروجی: list.
+
+    پیش‌تر فهرستِ دستی بود و «RUNNING» را نداشت: تحلیلِ در حالِ اجرا «نیست» شمرده می‌شد و تا پایانش هر دقیقه یک تحلیلِ تکراری به صف می‌رفت (۱۴۰۵/۱۰/۰۶: شش تا در شش دقیقه)."""
+    from apps.jobs import machine
     from apps.jobs.models import Job
 
-    return (Job.State.QUEUED, Job.State.PROCESSING, Job.State.PREVIEW, Job.State.WAITING_APPROVAL)
+    return [s for s in Job.State.values if s not in machine.TERMINAL]
 
 
 def orphaned_products(limit: int = 20) -> list:
-    """محصول‌هایی که تحلیل خواسته‌اند ولی نه تحلیل دارند و نه کارِ زنده؛ قدیمی‌ترین درخواست اول."""
+    """محصول‌هایی که تحلیل خواسته‌اند ولی نه تحلیل دارند و نه کارِ زنده؛ قدیمی‌ترین درخواست اول. آخرین کاری که خودِ کاربر لغو کرده دیگر «خواسته» نیست."""
     from apps.ai.models import ProductIntelligence
     from apps.jobs.models import Job
     from apps.products.models import Product
@@ -49,11 +50,13 @@ def orphaned_products(limit: int = 20) -> list:
     live: set[int] = set()
     now = timezone.now()
     recent_fail: dict[int, int] = {}
+    last: dict[int, tuple] = {}
     for job in Job.objects.filter(type=Job.Type.PRODUCT_ANALYSIS).only("id", "state", "context", "updated_at").iterator():
         pid = (job.context or {}).get("product_id")
         if not pid:
             continue
-        asked.setdefault(int(pid), job.pk)
+        asked[int(pid)] = min(job.pk, asked.get(int(pid), job.pk))
+        last[int(pid)] = max(last.get(int(pid), (0, "")), (job.pk, job.state))
         if job.state in _live_states():
             live.add(int(pid))
         elif job.state == Job.State.FAILED and job.updated_at and now - job.updated_at <= FAIL_WINDOW:
@@ -61,7 +64,7 @@ def orphaned_products(limit: int = 20) -> list:
     have = set(ProductIntelligence.objects.values_list("product_id", flat=True))
     out = []
     for pid in sorted(asked, key=asked.get):
-        if pid in have or pid in live or recent_fail.get(pid, 0) >= MAX_RECENT_FAILS:
+        if pid in have or pid in live or last[pid][1] == Job.State.CANCELLED or recent_fail.get(pid, 0) >= MAX_RECENT_FAILS:
             continue
         product = Product.objects.filter(pk=pid, is_available=True).select_related("store").first()
         if product is not None:

@@ -87,7 +87,7 @@ def run_timeout():
 def solo_claim_timeout():
     """لوکال تنها مسیر است (متیس مجاز نیست یا خراب است) ⇒ کار در صفِ گره منتظرِ نوبتش می‌ماند، نه این‌که پس از ۴۵ ثانیه لغو و
     پارک شود و دوباره بیاید (۱۴۰۵/۰۸/۱۷: گره یک جا دارد و هر کار ۱ تا ۷ دقیقه ⇒ کارهای بعدی همیشه بیش از ۴۵ ثانیه منتظر بودند).
-    سقفِ کلیِ compute.wait (۲×مهلت+۶۰) همچنان سرِ جایش است."""
+    سقفِ کلیِ compute.wait دستِ‌کم «همین مهلت + اجرا + ۶۰» است (`queue_s`)."""
     return int(_conf('AI_NODE_CLAIM_TIMEOUT_SOLO', 900))
 
 
@@ -292,6 +292,7 @@ def _watch(state):
             if not node.online:
                 compute.cancel(job, 'سرورِ پردازش وسطِ کار قطع شد.')
                 raise NodeFailed('سرورِ پردازش وسطِ کار قطع شد.')
+    tick.queue_s = state['claim_s']            # ollama_remote همین را به compute.wait می‌دهد تا سقفِ کلی از مهلتِ صف کوتاه‌تر نشود
     return tick
 
 

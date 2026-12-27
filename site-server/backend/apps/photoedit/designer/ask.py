@@ -29,7 +29,8 @@ _PEOPLE = re.compile(r"\b(?:مربی|ورزشکار|باشگاه|شاگرد|ما
 _FOR = re.compile(r"\b(?:برای|درباره|در مورد|از)\s+(.+)$")
 _TAIL = re.compile(r"\s+(?:با|که|بدون|به همراه|همراه|تا|در ابعاد|در قالب)\s.*$")
 #: دکمه: دعوتی که خودِ دستور گفته؛ «استعلام» اول، چون «دعوت به استعلامِ قیمت برای خرید» هم استعلام است
-_CTA = (("استعلام", "استعلام قیمت"), ("ثبت نام", "ثبت‌نام کنید"), ("مشاوره", "مشاوره بگیرید"), ("نوبت", "نوبت بگیرید"), ("رزرو", "رزرو کنید"),
+_CTA = (("استعلام", "استعلام قیمت"), ("امتحان رایگان", "رایگان امتحان کنید"), ("رایگان امتحان", "رایگان امتحان کنید"), ("دعوت به امتحان", "همین امروز امتحان کنید"),
+        ("امتحان کن", "همین امروز امتحان کنید"), ("ثبت نام", "ثبت‌نام کنید"), ("مشاوره", "مشاوره بگیرید"), ("نوبت", "نوبت بگیرید"), ("رزرو", "رزرو کنید"),
         ("سفارش", "همین حالا سفارش دهید"), ("بخر", "همین حالا بخرید"), ("خرید", "همین حالا بخرید"), ("تماس", "تماس بگیرید"), ("زنگ", "تماس بگیرید"),
         ("دایرکت", "پیام بدهید"), ("پیام بد", "پیام بدهید"), ("عضو", "عضو شوید"), ("نصب", "نصب کنید"), ("دانلود", "دانلود کنید"), ("ببین", "ببینید"))
 #: «تخفیفِ ۲۰ درصدیِ شیرِ انشعاب برای باغدارها» ⇒ چیزی که ارزان شده
@@ -82,7 +83,7 @@ def _on_sale(clause: str) -> tuple[str, str]:
 
 def read(prompt: str) -> dict:
     """دستور ⇒ {headline?, subline?, cta?}؛ فقط آنچه می‌شود روی طرح چاپ کرد. ورودی: متنِ دستور؛ خروجی: dict (کلیدِ نیامده یعنی چیزی نبود)."""
-    topic, audience, said = "", "", []
+    topic, audience, said, sale = "", "", [], False
     cta = call_to_action(prompt)
     for raw in _SPLIT.split(str(prompt or "")):
         clause = printed(raw)
@@ -99,7 +100,7 @@ def read(prompt: str) -> dict:
         clause = printed(re.sub(r"^و\s+", "", clause))
         if re.search(r"تخفیف|حراج", test) and not topic:
             what, people = _on_sale(clause)
-            topic, audience = (f"تخفیف {what}" if what else ""), audience or people
+            topic, audience, sale = (f"تخفیف {what}" if what else ""), audience or people, True
             continue
         if _GENERIC.match(test) or (cta and len(test.split()) <= 4 and any(w in test for w, label in _CTA if label == cta)):
             continue
@@ -111,6 +112,8 @@ def read(prompt: str) -> dict:
         out["headline"] = said.pop(0)
     elif topic:
         out["headline"], topic = topic, ""
+    elif sale and audience:                             # «تخفیفِ ۳۰ درصدی برای مربی‌ها»: مخاطب خودش خبرِ اصلی است
+        out["headline"], audience = f"تخفیف ویژهٔ {audience}", ""
     if out.get("headline"):
         second = topic or (said[0] if said else "") or (f"ویژهٔ {audience}" if audience else "")
         if second:

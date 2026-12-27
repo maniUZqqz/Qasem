@@ -226,7 +226,8 @@ TALKING_NEGATIVE = "talking, speaking, open mouth, moving lips, lip movement, ch
 _PEOPLE = re.compile(
     r"\b(?:woman|women|man|men|girl|girls|boy|boys|person|people|model|models|customer|"
     r"lady|guy|child|children|kid|kids|couple|she|he|her|his|influencer|"
-    r"presenter|barista|chef|shopper|athlete|bride|groom|mother|father|friend|friends)\b",
+    r"presenter|barista|chef|shopper|athletes?|bride|groom|mother|father|friend|friends|"
+    r"(?:farmers?|gardeners?|workers?|technicians?|engineers?|mechanics?|coach(?:es)?|trainers?|customers)(?!['’]))\b",
     re.IGNORECASE,
 )
 

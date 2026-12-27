@@ -462,6 +462,24 @@ class AgentAudioTests(unittest.TestCase):
         self.assertEqual(release["audio_duration"], 30)
         self.assertEqual(release["bpm"], 90)
         self.assertTrue(os.path.getsize(j.out("music.wav")) > 1000)
+        # 2.59: the site asks for a compressed file; a node without ffmpeg (or a broken run) still sends the WAV
+        import edit_render
+
+        def fake_run(cmd, **kw):
+            """جایگزینِ ffmpeg: فایلِ مقصد را می‌نویسد."""
+            with open(cmd[-1], "wb") as fh:
+                fh.write(b"m" * 5000)
+            return mock.Mock(returncode=self.ff_code)
+
+        for code, want in ((0, "music.m4a"), (1, "music.wav")):
+            self.ff_code = code
+            j, _ = self.job("voice.music", {"prompt": "calm", "seconds": 20, "format": "m4a"})
+            with mock.patch.object(agent.time, "sleep", lambda s: None), mock.patch.object(edit_render, "ffmpeg_exe", return_value="ffmpeg"), \
+                    mock.patch.object(agent.subprocess, "run", side_effect=fake_run):
+                meta = agent.h_voice_music(j)
+            self.assertEqual(meta["primary"], want)
+            self.assertTrue(os.path.isfile(j.out(want)))
+            self.assertFalse(os.path.isfile(j.out("music.wav" if code == 0 else "music.m4a")), "one file is sent, not two")
         Ace.fail = True
         j, _ = self.job("voice.music", {"prompt": "x", "seconds": 20})
         with mock.patch.object(agent.time, "sleep", lambda s: None):

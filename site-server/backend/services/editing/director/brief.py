@@ -40,6 +40,15 @@ _PLAT_WORDS = (
     ("square", r"مربع|square|1:1"),
     ("feed", r"پست|فید|feed"),
 )
+#: حال‌وهوای موسیقی از واژه‌های کنارِ «موسیقی/آهنگ» (کلیدها همان `music_match.MOODS`)؛ «شاد و پرانرژی» شاد حساب می‌شود
+_MUSIC_MOODS = (
+    ("happy", r"شاد(?!اب)|happy|cheerful|upbeat"),
+    ("energetic", r"پر[ ‌]?انرژی|پر[ ‌]?شور|هیجان|ورزشی|باشگاه|(?<!\w)تند(?![\w‌])|energetic|workout|sport"),
+    ("dramatic", r"حماسی|دراماتیک|سینمایی|epic|cinematic|dramatic"),
+    ("inspiring", r"انگیزشی|انگیزه|الهام|motivational|inspiring"),
+    ("calm", r"آرام|ملایم|calm|soft"),
+    ("warm", r"گرم|صمیمی|warm"),
+)
 _RECIPE_WORDS = (
     ("unboxing", r"جعبه[ ‌]?گشایی|unbox"),
     ("before_after", r"قبل( و |/|\s)+بعد|before.?after"),
@@ -59,7 +68,7 @@ def parse_prompt(prompt: str, *, assets: list[dict] | None = None) -> dict:
     raw = digits(prompt or "")
     low = raw.lower()
     brief: dict = {"recipe": "", "platform": "", "duration": 0, "pace": "", "title": "", "subtitle": "", "cta": "", "discount": 0,
-                   "captions": None, "music": None, "background": "", "background_ref": "", "look": "", "hook": "", "notes": [], "matched": []}
+                   "captions": None, "music": None, "background": "", "background_ref": "", "look": "", "hook": "", "music_mood": "", "notes": [], "matched": []}
 
     for key, pattern in _PLAT_WORDS:
         if re.search(pattern, low):
@@ -107,6 +116,10 @@ def parse_prompt(prompt: str, *, assets: list[dict] | None = None) -> dict:
         brief["music"] = False
     elif re.search(r"موسیقی|آهنگ|music|beat|ضرب", low):
         brief["music"] = True
+
+    near = re.search(r"[^.،,;؛\n]{0,24}(?:موسیقی|آهنگ|music)[^.،,;؛\n]{0,40}", low)      # «موسیقیِ پرانرژیِ ورزشی» · «یک آهنگِ شاد»
+    if near and brief["music"]:
+        brief["music_mood"] = next((key for key, pattern in _MUSIC_MOODS if re.search(pattern, near.group(0))), "")
 
     # the background behind the speaker: «پس‌زمینه را محو کن» · «پس‌زمینه ساده/سفید/رنگی» · nothing said = left as it is
     if re.search(r"(?:پس[ ‌]?زمینه|بک[ ‌]?گراند|background).{0,24}(?:محو|بلر|مات|blur)|(?:محو|بلر|blur).{0,16}(?:پس[ ‌]?زمینه|بک[ ‌]?گراند|background)", low):

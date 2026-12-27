@@ -37,11 +37,12 @@ def render_overlay(item, size, style=None, out_path=None):
     lh = int(fnt.size * 1.3)
     block_h = lh * len(lines)
     pos = item.get('position')
-    y_frac = {'top': 0.09, 'center': 0.45, 'bottom': 0.82}.get(pos, st.get('y', 0.1))
+    # chest: قابِ مجری؛ بالای قاب صورت است و ۰٫۷۶ به پایین جای زیرنویس
+    y_frac = {'top': 0.09, 'center': 0.45, 'chest': 0.56, 'bottom': 0.82}.get(pos, st.get('y', 0.1))
     top = int(h * y_frac)
     widths = [T.text_size(d, ln, fnt)[0] for ln in lines] or [0]
     pad_x, pad_y = int(fnt.size * 0.7), int(fnt.size * 0.35)
-    bg = _rgba(st.get('bg') or st.get('box'))
+    bg = _rgba(st.get('bg') or st.get('box') or ('#0000008c' if pos == 'chest' else None))   # روی لباسِ راه‌راه نوشتهٔ بی‌زمینه خوانده نمی‌شد
     if bg:
         bw = max(widths) + pad_x * 2
         x0 = (w - bw) // 2

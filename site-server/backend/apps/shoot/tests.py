@@ -15,7 +15,7 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 import numpy as np
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 from rest_framework.test import APIClient
@@ -146,6 +146,16 @@ class PlanTests(Base):
         product.description += " با تضمینِ یک‌ساله."
         with mock.patch("apps.products.pricing.product_is_inquiry", return_value=False):
             self.assertIn("تضمین", planmod.honest_raw(raw, product)["ad"]["voiceover"])
+
+    def test_the_size_in_the_ad_is_the_size_of_the_product(self):
+        """پوسترِ ۱۵ اباوان: مدل برای ورودیِ «۱ ۱/۲ اینچ» نوشته بود «۱/۲ اینچ»؛ کامل می‌شود. اندازه‌ای که در داده نیست حذف می‌شود."""
+        product = Product.objects.create(store=self.store, name="آبپاش گیربکسی", price=0, description="چرخشِ نرم. ورودی این آبپاش ۱ ۱/۲ اینچ است.")
+        raw = {"features": ["چرخش نرم", "ورودی ۱/۲ اینچ", "بدنهٔ ۵۰ میلی‌متری"], "video": [{"move": "orbit", "caption": "ورودی ۱/۲ اینچ"}],
+               "ad": {"headline": "چرخش نرم", "cta": "", "voiceover": "آبپاش گیربکسی با چرخشِ نرم و ورودی ۱/۲ اینچی. برای قیمت پیام بدهید."}}
+        out = planmod.honest_raw(raw, product)
+        self.assertEqual(out["features"], ["چرخش نرم", "ورودی ۱ ۱/۲ اینچ"])
+        self.assertEqual(out["video"][0]["caption"], "ورودی ۱ ۱/۲ اینچ")
+        self.assertIn("ورودی ۱ ۱/۲ اینچی", out["ad"]["voiceover"])
 
     def test_ad_text_has_one_register(self):
         """«به بهترین نسخهٔ خودتون برسید» می‌رود و باقی معیار می‌شود."""
@@ -750,3 +760,52 @@ class RenderTests(Base):
         services.delete_session(session)
         self.assertFalse(folder.exists())
         self.assertFalse(ShootSession.objects.filter(pk=session.pk).exists())
+
+
+class PosterReadsWellTests(SimpleTestCase):
+    """تیترِ دوخطی متعادل است و پوستر نشانیِ فروشگاه را دارد (جلسهٔ ۱۸ چغر، ۱۴۰۵/۱۰/۰۶)."""
+
+    def test_no_lonely_word_on_the_second_line(self):
+        from PIL import Image, ImageDraw
+
+        from apps.shoot import poster
+
+        draw, font = ImageDraw.Draw(Image.new("RGB", (10, 10))), poster._font(75, True)
+        self.assertEqual(poster._wrap(draw, "برنامهٔ ورزشی + غذایی با هوش مصنوعی", font, 950, 2), ["برنامهٔ ورزشی + غذایی", "با هوش مصنوعی"])
+        self.assertEqual(poster._wrap(draw, "آبپاشِ مزرعه", font, 950, 2), ["آبپاشِ مزرعه"])
+        long = poster._wrap(draw, "یک تیترِ بسیار بلند که در دو خط هم جا نمی‌شود و باید کوتاه شود تا پوستر خوانا بماند", font, 700, 2)
+        self.assertTrue(len(long) == 2 and long[-1].endswith("…"))
+
+    def test_the_address_is_printed_when_the_shop_has_one(self):
+        from types import SimpleNamespace
+
+        from PIL import Image, ImageChops
+
+        from apps.shoot import poster
+
+        shop = SimpleNamespace(social_links={"website": "https://www.chagher.ir/"}, contact={"phone": "0901"})
+        self.assertEqual(poster.contact_line(shop), "chagher.ir")
+        self.assertEqual(poster.contact_line(SimpleNamespace(social_links={}, contact={"phone": "0901"})), "0901")
+        self.assertEqual(poster.contact_line(SimpleNamespace(social_links=None, contact=None)), "")
+        photo = Image.new("RGB", (400, 400), (90, 120, 150))
+        for template in poster.TEMPLATES:
+            for size in ((1080, 1080), (1080, 1350), (1080, 1920)):
+                texts = {"title": "عنوان", "features": ["ویژگی"], "price": "۱۰ تومان", "cta": "امتحان کنید"}
+                with_it = poster.compose(photo, size=size, template=template, texts={**texts, "contact": "chagher.ir"})
+                box = ImageChops.difference(with_it, poster.compose(photo, size=size, template=template, texts=texts)).getbbox()
+                self.assertIsNotNone(box)
+                self.assertLess(box[3], size[1] - 10)          # نشانی از لبهٔ پایین بیرون نمی‌زند
+
+    def test_the_photo_gets_the_room(self):
+        """در کادرِ مربع عکسِ مربع دست‌کم ۴۰٪ پهنای پوستر است و روی لوگو نمی‌افتد؛ عکسِ پهن زیرِ لوگو می‌ماند."""
+        from PIL import Image
+
+        from apps.shoot import poster
+
+        logo = Image.new("RGBA", (200, 200), (0, 0, 255, 255))
+        texts = {"title": "برنامهٔ ورزشی + غذایی با هوش مصنوعی", "features": ["برنامه غذایی ایرانی"], "price": "۶۰۰٬۰۰۰ تومان", "cta": "همین حالا امتحان کنید!", "contact": "chagher.ir"}
+        out = poster.compose(Image.new("RGB", (800, 800), (255, 0, 0)), size=(1080, 1080), template="minimal", texts=texts, logo=logo)
+        red = [x for x in range(1080) if (p := out.getpixel((x, 330)))[0] > 200 and p[1] < 60 and p[2] < 60]
+        self.assertGreater(len(red), 430)
+        self.assertEqual(poster._roomier((65, 160, 1015, 600), (200, 50, 880, 600), (1600, 900)), (65, 160, 1015, 600))
+        self.assertEqual(poster._roomier((65, 160, 1015, 600), (200, 50, 880, 600), (900, 900)), (200, 50, 880, 600))

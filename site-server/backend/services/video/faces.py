@@ -176,6 +176,10 @@ def _yunet(frame) -> list[Box] | None:
         return None
     height, width = frame.shape[:2]
     try:
+        cv2.utils.logging.setLogLevel(cv2.utils.logging.LOG_LEVEL_ERROR)      # OpenCV 5 برای هر عکس یک هشدارِ بی‌اثر در لاگ می‌نوشت
+    except AttributeError:  # pragma: no cover
+        pass
+    try:
         detector = cv2.FaceDetectorYN.create(str(YUNET_MODEL), "", (width, height),
                                              score_threshold=YUNET_SCORE)
         _ok, found = detector.detect(frame)

@@ -23,7 +23,9 @@ VIDEO_SCRIPT_PROMPT_ID = "video_script"
 #: 10: the script must DELIVER its objective («سه عادت» ⇒ three named habits, one per scene, listed in `points`),
 #: and no goods the shop does not sell (supplements, medicine) in a scene.
 #: 11: خدمات و آموزش آدمِ واقعی نشان می‌دهد (هر صحنه جایی دیگر)، نه کاغذ و نشان؛ «تضمین» و شعارِ توخالی در گفتار نمی‌آید.
-VIDEO_SCRIPT_PROMPT_VERSION = "11"
+#: 12: کالا در جای واقعیِ کاربردش نشان داده می‌شود (آبپاش کنارِ مزرعه)، نه «استودیو»؛ صحنهٔ آخر دعوت را به زبان می‌آورد.
+#: 14: قاعدهٔ خدمات نمونهٔ آماده ندارد (مدل همان «بستنِ بندِ کفش» را برای هر فیلم رونویسی می‌کرد)؛ تصویرِ نکته و خبر از خودِ نکته و خبر می‌آید.
+VIDEO_SCRIPT_PROMPT_VERSION = "14"
 
 NARRATION_LANGUAGES = {
     "fa": "Persian (Farsi)",
@@ -71,12 +73,20 @@ _PRODUCT_ONLY_RULE = (
     '"people": true. Every other scene sets "people": false and '
     '"characters": [].\n'
 )
+#: بیننده باید در یک نگاه بفهمد این کالا به کارِ او می‌آید؛ آبپاشِ مزرعه جلوی گلدانِ آپارتمان نمی‌فروشد
+_PLACE_RULE = (
+    "- REAL PLACE OF USE: set every scene where the buyer really uses this product, and write that place in state.location in a few "
+    "words, with a flat surface the product can stand on. Examples: a farm sprinkler or pipe fitting: a stone ledge at the edge of a "
+    "green crop field in the morning; coffee: a wooden counter in a warm kitchen; a drill: a workbench in a bright workshop; a "
+    "notebook: a desk by a window. The place must fit the target audience. 'studio', 'plain background' and 'concrete surface' are "
+    "NOT places: use a studio only for jewellery, perfume or cosmetics. Lighting is the natural light of that place.\n"
+)
 #: خدمات چیزی برای نشان دادن ندارد؛ بیننده باید خودش را در صحنه ببیند
 _SERVICE_RULE = (
     "- THIS IS A SERVICE: THERE IS NO OBJECT TO SHOW. Every scene shows one or two real Iranian adults living what this service is about, "
-    "already in the frame from its first moment, doing ONE simple slow natural thing (examples for a training service: a man in a t-shirt "
-    "tying his running shoes at dawn; a coach standing beside an athlete who does a slow squat; a woman in a headscarf stretching beside a window). "
-    "Take the people and places from the narration of that scene. Each scene is a DIFFERENT moment in a DIFFERENT place, so every scene uses "
+    "already in the frame from its first moment, doing ONE simple slow natural thing. Build each visual_prompt from the narration of that same scene, in this order: "
+    "who (age, clothing), the one visible action that this narration talks about, the object in the hand, the place, the time of day. "
+    "A viewer without sound must be able to guess the narration from the picture. Each scene is a DIFFERENT moment in a DIFFERENT place, so every scene uses "
     'NEW_SCENE. Set "people": true and describe the people in "characters". Never show paper, plans, guides, books, cards, a logo or the brand name.\n'
 )
 
@@ -91,10 +101,84 @@ _GUARANTEE = re.compile(r"تضمین(?=\s*(?:می[\u200c ]?(?:کند|کنند|ک
 _HAS_GUARANTEE = re.compile(r"تضمین|ضمانت|گارانتی")
 
 
-def _plain_promise(text: str, product) -> str:
-    """«پاششِ یکنواخت را تضمین می‌کند» ⇒ «… فراهم می‌کند» مگر ضمانت در دادهٔ خودِ محصول باشد. ورودی: گفتار، محصول؛ خروجی: گفتار."""
+_LINK = re.compile(r"\s*(?:https?://|www\.)\S+")
+
+
+def _plain_promise(text: str, product, used: list | None = None, order: str = "") -> str:
+    """«پاششِ یکنواخت را تضمین می‌کند» ⇒ «… فراهم می‌کند» مگر ضمانت در دادهٔ خودِ محصول باشد؛ نشانیِ اینترنتی هم گفتنی نیست.
+    ورودی: گفتار، محصول، جمله‌های جایگزینِ قبلی، سفارشِ خودِ فروشنده (حرفِ او سند است)؛ خروجی: گفتار."""
+    text = _LINK.sub("", text or "").strip()
     known = " ".join(str(getattr(product, k, "") or "") for k in ("name", "short_description", "description")) if product is not None else ""
-    return text if _HAS_GUARANTEE.search(known) else _GUARANTEE.sub("فراهم", text)
+    text = text if _HAS_GUARANTEE.search(known) else _GUARANTEE.sub("فراهم", text)
+    return _true_only(text, product, used, order)
+
+
+_SPEC = re.compile(r"(?:^|[.\n•،؛]\s*)([\u0600-\u06ff][^.:\n•،؛«»()]{1,28}?)\s*(?:\(([^()]{1,14})\))?:\s*([^.:\n•]{1,40}?)(?=\.(?:\s|$)|\n|$)")
+_UNITS = {"in": "اینچ", "inch": "اینچ", "mm": "میلی‌متر", "cm": "سانتی‌متر", "m": "متر", "°": "درجه", "bar": "بار", "kg": "کیلوگرم", "l/h": "لیتر در ساعت"}
+#: این‌ها مشخصاتِ انبار است، نه حرفِ گوینده
+_NOT_SAID = re.compile(r"کد|مدل|برند|گروه|جدول|دسته|شناسه|قیمت|تاریخ|لینک|سایت")
+
+
+def spoken_facts(product) -> list[str]:
+    """جمله‌های گفتنی از دادهٔ خودِ کالا: اول جمله‌های کاملِ توضیح، بعد مشخصات («نازل: دو نازلِ برنجی» ⇒ «این آبپاش دو نازلِ برنجی دارد.»). ورودی: محصول؛ خروجی: فهرست."""
+    from apps.common.fatext import fa_text_digits
+    from apps.thumbs.phrases import is_verb
+
+    kind = (str(getattr(product, "name", "") or "کالا").split() or ["کالا"])[0].strip("«»()")
+    texts = [str(getattr(product, k, "") or "") for k in ("short_description", "description")]
+    shop = str(getattr(getattr(product, "store", None), "description", "") or "")
+    specs: list[tuple[str, str]] = []
+    out = [s.strip() for t in texts for s in re.split(r"(?<=[.!؟?])\s+|\n|…", t)
+           if 4 <= len(s.split()) <= 16 and ":" not in s and "—" not in s and is_verb(s.strip(" .!؟?").split()[-1])]
+    for key, unit, value in (m.groups() for t in texts for m in _SPEC.finditer(t)):
+        value = value.strip(" .")
+        if _NOT_SAID.search(key) or re.search(r"[A-Za-z]{2,}|https?|[·|]", value):
+            continue
+        unit = _UNITS.get((unit or "").strip().lower(), "")
+        if key.split()[0] in value.split():
+            out.append(f"این {kind} {value} دارد.")
+        else:
+            specs.append((key, f"{value}{' ' + unit if unit else ''}"))
+    # دو مشخصهٔ کوتاه یک جمله می‌شوند: «سایز این آبپاش ۳/۴ اینچ و رزوه‌اش نر است.»؛ جدا جدا، فیلم شکلِ خواندنِ جدول می‌گرفت (فیلم‌نامهٔ ۳۸ اباوان)
+    for (key, value), nxt in zip(specs[::2], [*specs[1::2], None]):
+        out.append(f"{key} این {kind} {value} است." if nxt is None or len(key + value + nxt[0] + nxt[1]) > 34
+                   else f"{key} این {kind} {value} و {nxt[0]}{'‌اش' if nxt[0][-1] in 'هی' else 'ش'} {nxt[1]} است.")
+        if nxt is not None and len(key + value + nxt[0] + nxt[1]) > 34:
+            out.append(f"{nxt[0]} این {kind} {nxt[1]} است.")
+    # آنچه فروشگاه دربارهٔ خودش گفته و به همین کالا می‌رسد: «آبپاش، … برای مزرعه، باغ و گلخانه» و «مستقیم از تولیدکننده»
+    for sentence in re.split(r"(?<=[.!؟\n])\s*", shop):
+        users = re.search(r"\sبرای\s+([^.!؟\n:]{4,40})[.!؟]?\s*$", sentence)
+        if users and re.search(rf"(?<!\w){re.escape(kind)}(?!\w)", sentence[:users.start()]) and not is_verb(users.group(1).split()[-1]):
+            out.insert(0, f"این {kind} برای {users.group(1).strip()} است.")
+    if re.search(r"مستقیم(?:اً)?\s+از\s+(?:خودِ?\s+)?تولید ?کننده", shop):
+        out.append(f"این {kind} مستقیم از تولیدکننده به دستِ شما می‌رسد.")
+    return list(dict.fromkeys(fa_text_digits(s if s[-1] in ".!؟" else s + ".") for s in out))
+
+
+def _true_only(text: str, product, used: list | None = None, order: str = "") -> str:
+    """گفتارِ گوینده بی ادعایی که در دادهٔ کالا نیست (همان سنجشِ کپشن و پوستر: `caption_rules.without_claims`). ورودی: متن، محصول؛ خروجی: متن.
+
+    اگر همهٔ جمله ادعا بود، جمله‌ای از دادهٔ خودِ کالا می‌آید (`spoken_facts`)، هر صحنه یکی و بی تکرار (`used`)؛ «آبپاش — ۱ سایز با کد و مشخصات» جملهٔ گوینده نیست (فیلم‌نامهٔ ۳۰)."""
+    if product is None or not text:
+        return text
+    from apps.common.sizes import true_sizes
+    from apps.content import caption_rules, poster_copy
+
+    try:
+        known = poster_copy.facts(product)
+    except Exception:  # noqa: BLE001 — محصولِ آزمایشیِ بی‌دیتابیس
+        return text
+    if known and order:                                         # فروشنده خودش نوشته «با فشارِ کم»؛ حرفِ صاحبِ کالا سند است
+        from apps.common.fatext import normalize
+
+        known = f"{known} {normalize(order)}"
+    clean = caption_rules.without_claims(true_sizes(text, known), known) if known else text
+    if clean:
+        return clean
+    said = next((s for s in spoken_facts(product) if s not in (used or [])), "")
+    if used is not None:
+        used.append(said)
+    return said
 
 
 #: شکلِ کادر برای نویسندهٔ صحنه‌ها
@@ -160,10 +244,11 @@ def build_video_script_prompt(
         "environment, lighting, style). motion_prompt: short English description of "
         "the CAMERA movement suitable for an image-to-video model.\n"
         + _people_rule(service)
+        + ("" if service else _PLACE_RULE)
         + f"- narration: {narration_lang}, and it MUST fit the scene when spoken. Budget "
-        f"about 2.5 words per second, so roughly {max(4, int(segment_duration * 2.5))} "
-        "words for this scene — one sentence, two at most. A narration that overruns "
-        "gets cut off in the finished video.\n"
+        f"2 words per second: at most {max(4, int(segment_duration * 2.1))} "
+        f"words (about {max(16, int(segment_duration * 9.5))} letters) for this scene — ONE short sentence. "
+        "A longer narration is shortened by the voice step and loses its point.\n"
         "- The narration tells a story across the scenes (hook, then benefit, then "
         "proof, then call to action); it must not repeat the same sentence with "
         "different words in every scene. Every sentence says something concrete the viewer can picture; no empty slogan "
@@ -191,7 +276,7 @@ def build_video_script_prompt(
            "the product, slow parallax pan, tilt up...). The product itself stays still "
            "and nothing enters the frame. Image-to-video models break down on complex "
            "motion.\n")
-        + "- The last scene should include the call to action.\n"
+        + "- The narration of the LAST scene ends with the call to action, spoken in a few words (what to do and where).\n"
         "- If the Price line says NOT PUBLISHED (sold by inquiry), no narration or cta may "
         "state an amount, «0» or «free»: the call to action invites viewers to ask for the "
         "price («استعلام قیمت») through the channel given in the data.\n"
@@ -309,6 +394,9 @@ def _first_text(scene: dict, keys) -> tuple[str, str]:
 _LANG_TAG = re.compile(r"^[\s.…\"'<(\[]*(?:EN|ENG|English)\b[\s\])>]*[,:.\-–—]+\s*", re.IGNORECASE)
 
 
+_LONE_NAME = re.compile(r"([.!؟])\s+[^\s.!؟]+[.!]?$")
+
+
 def _no_lang_tag(text: str) -> str:
     """برچسبِ زبانی که مدل از نمونهٔ پرامپت رونویسی کرده («EN, a sprinkler …») از اولِ متن برداشته می‌شود. ورودی: text؛ خروجی: str."""
     return _LANG_TAG.sub("", text or "").strip()
@@ -320,7 +408,187 @@ def _ascii_share(text: str) -> float:
     return (sum(ch.isascii() for ch in letters) / len(letters)) if letters else 0.0
 
 
-def validate_video_script(parsed, segment_duration: int, product=None, language: str = "", objective: str = ""):
+def _show_news(scene: dict, row: dict, service: bool) -> None:
+    """تصویرِ صحنهٔ خبر رشتهٔ همان خبر می‌شود، اگر مدل چیزِ دیگری کشیده باشد (درجا). ورودی: صحنه، ردیفِ خبر، آیا خدمات است؟ کالا عکسِ خودش را دارد و دست نمی‌خورد."""
+    from services.research.news import picture_of
+
+    picture = picture_of(row, scene.get("visual_prompt", "")) if service else ""
+    if picture:
+        scene["visual_prompt"], scene["motion_prompt"] = modest_people(picture, loosen=True), "slow push-in"
+        scene["state"] = {}
+
+
+def _tell_news(scenes: list[dict], news: list, service: bool = False) -> str:
+    """گفتارِ فیلمِ خبری باید خودِ خبر و منبعش را بگوید (درجا). ورودی: صحنه‌ها، خبرهای واقعی؛ خروجی: شرحِ اصلاح، یا '' اگر درست بود.
+
+    مدل خبر را می‌گرفت و گاهی فقط «منظم تمرین کنید» می‌نوشت؛ آن وقت جملهٔ صحنهٔ اول تیترِ واقعی می‌شود."""
+    from services.research import news as real_news
+
+    row = real_news.told(" ".join(s["narration"] for s in scenes), news)
+    if row is None:
+        row = news[0]
+        scenes[0]["narration"] = f"به گزارشِ {row['publisher']}: {real_news.headline(row)}."
+        _show_news(scenes[0], row, service)
+        return "گفتار خبر را نگفته بود؛ تیترِ واقعی با منبع در صحنهٔ اول نشست"
+    scene = max(scenes, key=lambda s: len(real_news.words_of(row["title"]) & real_news.words_of(s["narration"])))
+    _show_news(scene, row, service)
+    fixed, credited = "", set()
+    for s in scenes:                                        # دو خبر در یک فیلم: هر کدام منبعِ خودش را می‌گوید (فیلم‌نامهٔ ۴۳ اباوان)
+        told = row if s is scene else real_news.told(s["narration"], news)
+        if told is None or told["title"] in credited:
+            continue
+        credited.add(told["title"])
+        spoken = " ".join(x["narration"] for x in scenes) if told is row else s["narration"]
+        if real_news.plain(told["publisher"]) not in real_news.plain(spoken):
+            s["narration"] = f"به گزارشِ {told['publisher']}، {s['narration']}"
+            fixed = "منبعِ خبر به گفتار اضافه شد"
+    return fixed
+
+
+def _say_the_invitation(scenes: list[dict], cta: str, removed: list, objective: str = "", product=None) -> str:
+    """صحنهٔ آخر دعوت را به زبان می‌آورد (درجا). ورودی: صحنه‌ها، دعوتِ فیلم‌نامه، جمله‌های جایگزین، سفارش («…؛ دعوت به ذخیرهٔ پست»)؛ خروجی: شرحِ اصلاح یا ''.
+
+    فیلم‌نامهٔ ۳۸ اباوان با «این آبپاش دو نازلِ برنجی دارد» تمام می‌شد و بیننده نمی‌فهمید چه کند.
+    فیلم‌نامهٔ ۴۸ چغر با یک نکته تمام می‌شد («… در دفترچه یادداشت کنید») و چون فعلِ امری داشت، دعوت حساب شده بود (`caption_rules.invites`)."""
+    from apps.content.caption_rules import asked_cta, invites, short_cta
+    from apps.motion.ai import _orders
+    from services.audio import narration
+
+    last, cta = scenes[-1], _LINK.sub("", str(cta or "")).strip()
+    ordered = asked_cta(last["narration"], objective) != last["narration"]          # سفارش دعوتِ مشخصی خواسته و صحنهٔ آخر آن را نگفته
+    if ordered:
+        cta = asked_cta(cta, objective)
+        cta = cta if narration.fits(cta, float(last["duration"])) else asked_cta("", objective)
+    store = getattr(product, "store", None)
+    invited = _orders(last["narration"]) and invites(last["narration"], str(getattr(store, "display_name", "") or getattr(store, "name", "") or ""))
+    if len(scenes) < 2 or len(cta.split()) < 3 or not _orders(cta) or (invited and not ordered):
+        return ""
+    # «سه عادت» با سه صحنه: نکتهٔ سوم در صحنهٔ آخر است و دعوت جایش را نمی‌گیرد؛ فقط اگر جا شد کنارش می‌آید
+    owed = _is_tip(last["narration"], product) and not invited and sum(_is_tip(s["narration"], product) for s in scenes[:-1]) < (promised_points(objective) or (0 if ordered else 1))
+    cta = cta if cta[-1] in ".!؟" else cta + "."
+    both = f"{last['narration']} {cta}".strip()
+    if last["narration"] and last["narration"] not in removed and narration.fits(both, float(last["duration"])):
+        last["narration"] = both
+    elif not owed and narration.fits(cta, float(last["duration"])):
+        last["narration"] = cta
+    elif ordered and last["narration"] not in removed and (room := _room_for(last["narration"], short_cta(objective), last["duration"])):
+        last["narration"], last["duration"] = room            # هر سه صحنه نکته دارد (فیلم‌نامهٔ ۵۳ چغر)؛ دعوتِ سفارش حذف نمی‌شود، صحنه یک ثانیه بلندتر می‌شود
+    else:
+        return ""
+    return "صحنهٔ آخر دعوت نداشت؛ دعوتِ خودِ فیلم‌نامه در گفتار نشست"
+
+
+def _room_for(said: str, invitation: str, duration) -> tuple | None:
+    """جمله و دعوتِ کوتاه کنارِ هم، با کمترین مدتی که طبیعی خوانده شود: خودِ صحنه یا یک ثانیه بیشتر (کلیپِ شش‌ثانیه‌ای را مدلِ ویدیو می‌سازد).
+    ورودی: گفتارِ صحنه، دعوت، مدت؛ خروجی: (گفتار، مدت) یا None اگر باز هم جا نشد."""
+    from services.audio import narration
+
+    both = f"{said} {invitation}".strip()
+    return next(((both, d) for d in (int(duration), int(duration) + 1) if said and invitation and d <= 10 and narration.fits(both, float(d))), None)
+
+
+def _is_tip(text: str, product) -> bool:
+    """آیا جمله خودش کارِ مشخصی به بیننده می‌گوید؟ همان قاعدهٔ کپشن (`caption_rules.is_tip`) با نامِ همین فروشگاه."""
+    from apps.content.caption_rules import is_tip
+
+    store = getattr(product, "store", None)
+    return is_tip(text, str(getattr(store, "display_name", "") or getattr(store, "name", "") or ""))
+
+
+def _told(points, scenes: list[dict]) -> list[str]:
+    """کدام نکته‌ها واقعاً در گفتار آمده‌اند (دستِ‌کم ۵۵٪ واژه‌های معنادارشان در یک صحنه). ورودی: نکته‌ها، صحنه‌ها؛ خروجی: همان‌ها."""
+    from services.research.news import words_of
+
+    heard = [words_of(s["narration"]) for s in scenes]
+    return [p for p in points if (w := words_of(p)) and max((len(w & h) / len(w) for h in heard), default=0) >= 0.55]
+
+
+_MOVES_BODY = re.compile(r"\b(?:stretch|exercis|lift|squat|push|pull|plank|jog|run|walk|workout|train|dumbbell|weights?|yoga|mat|gym)\w*", re.I)
+
+
+def _show_tip(scene: dict, tip) -> None:
+    """صحنه همان کاری را نشان می‌دهد که گوینده می‌گوید (درجا). ورودی: صحنه، نکته (`moves.Tip`)؛ نکتهٔ بی‌تصویر ⇒ دست نمی‌خورد.
+
+    فیلم‌نامهٔ ۳۴ چغر: گوینده کششِ پشتِ ران را می‌گفت و تصویر، کشیدنِ دست‌ها کنارِ پنجره بود."""
+    picture = getattr(tip, "picture", "")
+    if not picture:
+        return
+    if not getattr(tip, "exact", False):
+        # مدل برای نکته‌ها «An adult …» می‌نویسد؛ آدمِ صحنه معلوم می‌شود. ورزش با آقا نشان داده می‌شود و کارِ آرام یک‌درمیان با خانم
+        woman = len(str(tip)) % 2 and not _MOVES_BODY.search(picture)
+        who = "An Iranian woman in a headscarf and long loose clothing" if woman else "An Iranian man in a plain t-shirt and long trousers"
+        picture = re.sub(r"^(?:an?|one) (?:adult|person|man|woman|user|individual)\b", who, picture, flags=re.I)
+        picture = re.sub(r"^two (?:adults|people|persons|friends)\b", "Two Iranian men in t-shirts and long trousers", picture, flags=re.I)
+        picture = re.sub(r"\btheir\b", "her" if woman else "his" if picture.startswith("An Iranian") else "their", picture)
+        picture = f"{picture.rstrip('. ')}, soft natural light, documentary style, sharp focus, no text, no letters, no logos"
+    scene["visual_prompt"] = modest_people(picture, loosen=True)
+    scene["motion_prompt"] = getattr(tip, "motion", "") or "slow push-in, the person keeps moving calmly"
+    scene["state"] = {}
+
+
+def _exact_moves(scenes: list[dict], tips: list) -> int:
+    """حرکتِ بدنیِ کتابخانه عیناً گفته و نشان داده می‌شود، حتی اگر مدل آن را با واژه‌های خودش نوشته باشد؛ نکتهٔ دیگر فقط تصویرِ خودش را می‌آورد (درجا).
+    ورودی: صحنه‌ها، نکته‌ها؛ خروجی: چند حرکتِ بدنی درست شد. فیلم‌نامهٔ ۴۲ چغر «روزی پنج دقیقه تمرین» را با هم زدنِ ماست نشان می‌داد."""
+    from services.research.news import words_of
+
+    done = 0
+    for scene in scenes:
+        heard = words_of(scene["narration"])
+        near = max(((len(words_of(t) & heard) / max(1, len(words_of(t))), t) for t in tips if getattr(t, "picture", "")), key=lambda x: x[0], default=(0, None))
+        if near[1] is not None and near[0] >= 0.55:
+            _show_tip(scene, near[1])
+            if getattr(near[1], "exact", False):
+                scene["narration"] = str(near[1])
+                done += 1
+    return done
+
+
+def _tell_tip(scenes: list[dict], points, product, keep: set, checked: list | None = None) -> tuple[str, str]:
+    """اگر هیچ صحنه‌ای خودِ نکته را نمی‌گوید، نکتهٔ مشخصِ فهرستِ `points` جای کلی‌گوترین صحنهٔ میانی می‌نشیند (درجا).
+
+    ورودی: صحنه‌ها، points ِ مدل، محصول، شمارهٔ صحنه‌هایی که دست نمی‌خورند (خبر و دعوت)، نکته‌های سنجیدهٔ `prompts.tips`؛ خروجی: (شرحِ اصلاح، ایراد برای درخواستِ دوباره).
+    وقتی نکتهٔ سنجیده داریم «حتماً استراحت کنید» جایش را نمی‌گیرد؛ خودِ همان نکته باید گفته شود."""
+    if checked:
+        if _told(checked, scenes):
+            return "", ""
+        points = checked
+    elif any(_is_tip(s["narration"], product) for s in scenes):
+        return "", ""
+    from apps.content import caption_rules, poster_copy
+
+    facts = poster_copy.facts(product) if product is not None else ""       # نکته‌ای که مشخصهٔ ساختگی دارد («روی ۲٫۵ بار تنظیم کنید») گفته نمی‌شود
+    found = next((p for p in (points if isinstance(points, list) else []) if _is_tip(str(p), product) and not caption_rules.claim_problem(str(p), facts)), "")
+    tip = str(found).strip()
+    free = [i for i in range(len(scenes)) if i not in keep]
+    if tip and free:
+        scenes[free[0]]["narration"] = tip if tip[-1] in ".!؟" else tip + "."
+        _show_tip(scenes[free[0]], found)
+        return "هیچ صحنه‌ای خودِ نکته را نمی‌گفت؛ نکتهٔ فهرستِ خودِ مدل در گفتار نشست", ""
+    return "", ("the objective asks for a tip, but no scene says one. One scene's narration must be the tip itself, a full command with what, when and for how long "
+                "(«هر شب ساعتِ تمرینِ فردا را روی کاغذ بنویسید»), not that discipline is important")
+
+
+def _tell_points(scenes: list[dict], points: list[str], promised: int, keep_first: bool) -> tuple[str, str]:
+    """«سه حرکتِ کششی» یعنی هر سه حرکت گفته شود، نه «سه حرکتِ کششی انجام دهید». ورودی: صحنه‌ها، نکته‌های سنجیده، تعدادِ قول، صحنهٔ اول دست نخورد؟؛
+    خروجی: (شرحِ اصلاح، ایراد برای درخواستِ دوباره). نکته‌ها در صحنه‌های میانی می‌نشینند و دعوتِ پایانی می‌ماند (فیلم‌نامهٔ ۲۷ چغر)."""
+    if len(_told(points, scenes)) >= min(promised, len(points)):
+        return "", ""
+    fault = f"the objective promises {promised} things and the narration does not name each one. Every one of the {promised} gets its own scene, said almost word for word as in CHECKED TIPS"
+    room = [s for i, s in enumerate(scenes[:-1]) if i or not keep_first]
+    if len(room) < promised:
+        return "", fault
+    for scene, tip in zip(room[-promised:], points):
+        scene["narration"] = str(tip)
+        _show_tip(scene, tip)
+    return "گفتار موردهای قول‌داده‌شده را نام نبرده بود؛ خودِ نکته‌ها در صحنه‌ها نشستند", fault
+
+
+def retry_note(weak: list[str]) -> str:
+    """متنی که درخواستِ دوم به پرامپت می‌افزاید. ورودی: ایرادها؛ خروجی: str."""
+    return "\n\nYour last answer was refused because: " + "; ".join(weak[:4]) + ". Write the whole script again without this fault. Output JSON only." if weak else ""
+
+
+def validate_video_script(parsed, segment_duration: int, product=None, language: str = "", objective: str = "", news: list | None = None, tips: list | None = None):
     """خروجیِ JSON مدل برای فیلم‌نامه را می‌سنجد و تا جایی که می‌شود ترمیم می‌کند؛ ورودی: parsed (dict)، segment_duration (ثانیه)، product (اختیاری)؛ خروجی: (ok, مشکل‌ها)؛ اثرِ جانبی: صحنه‌ها را درجا بازشماره و اصلاح می‌کند و کارهای انجام‌شده را در parsed['repairs'] می‌نویسد.
 
     Return (ok, problems); normalizes scenes in place (sequential re-index).
@@ -348,10 +616,14 @@ def validate_video_script(parsed, segment_duration: int, product=None, language:
     scenes = parsed.get("scenes")
     if not isinstance(scenes, list) or not scenes:
         return False, problems + ["scenes"]
+    if language == "fa" and not re.search(r"[\u0600-\u06ff]", str(parsed.get("concept") or "")) and re.search(r"[\u0600-\u06ff]", objective or ""):
+        # صاحبِ فروشگاه ایده را در پنل می‌خواند؛ مدل گاهی آن را انگلیسی می‌نویسد
+        parsed["concept"] = objective
+        repairs.append({"scene": 0, "fix": "ایده فارسی نبود؛ هدفِ خودِ کاربر جایش نشست"})
     wearable = scene_state.people_fit(product)
     service = scene_state.is_service(product)
     product_name = scene_state.english_name(product) if product is not None else ""
-    normalized = []
+    normalized, stand_ins = [], []                              # stand_ins: جمله‌هایی از دادهٔ کالا که جای ادعای بی‌سند نشستند
     for position, scene in enumerate(scenes[:MAX_SCENES], start=1):
         if not isinstance(scene, dict):
             problems.append(f"scene {position}: not an object")
@@ -435,7 +707,7 @@ def validate_video_script(parsed, segment_duration: int, product=None, language:
                 "duration": max(1, min(10, duration)),
                 "visual_prompt": visual,
                 "motion_prompt": motion,
-                "narration": _plain_promise(str(scene.get("narration", "") or "").strip(), product),
+                "narration": _plain_promise(str(scene.get("narration", "") or "").strip(), product, stand_ins, objective),
                 "transition": transition,
                 # Optional and tolerant: a model that answers without it must not
                 # fail the script. The continuity engine fills what is missing
@@ -446,7 +718,7 @@ def validate_video_script(parsed, segment_duration: int, product=None, language:
                 "sound": _clean_sound(scene.get("sound"), duration),
             }
         )
-    parsed["concept"], parsed["cta"] = (_plain_promise(str(parsed.get(k) or ""), product) for k in ("concept", "cta"))
+    parsed["concept"], parsed["cta"] = (_plain_promise(str(parsed.get(k) or ""), product, order=objective) for k in ("concept", "cta"))
     if language == "fa" and _ascii_share(str(parsed.get("concept") or "")) > 0.6:
         # the owner reads the concept in the panel; the Persian narration already tells the same story
         told = [n["narration"] for n in normalized if n["narration"] and _ascii_share(n["narration"]) < 0.4][:2]
@@ -460,6 +732,41 @@ def validate_video_script(parsed, segment_duration: int, product=None, language:
             if isinstance(parsed.get("points"), list) else []
         if len(points) < promised:
             problems.append(f"points: the objective promises {promised}, only {len(points)} given")
+    if news and normalized and language == "fa":
+        fixed = _tell_news(normalized, news, service)
+        if fixed:
+            repairs.append({"scene": 1, "fix": fixed})
+    from apps.content.caption_rules import cliche, wants_tips
+
+    parsed["weak"], parsed["stand_ins"] = [], len(stand_ins)
+    if stand_ins and language == "fa":
+        parsed["weak"].append(f"{len(stand_ins)} narration(s) claimed something the product data does not say and were removed. Say only what the product data gives, "
+                              f"for example: «{' '.join(spoken_facts(product)[:4])}»")
+    if normalized and language == "fa" and promised and tips and len(tips) >= promised and wants_tips(objective):
+        fixed, fault = _tell_points(normalized, list(tips)[:promised], promised, bool(news))
+        if fixed:
+            repairs.append({"scene": 0, "fix": fixed})
+        if fault:
+            parsed["weak"].append(fault)
+    if normalized and language == "fa" and not promised and wants_tips(objective):
+        fixed, fault = _tell_tip(normalized, [*(parsed.get("points") if isinstance(parsed.get("points"), list) else []), *(tips or [])], product, {len(normalized) - 1} | ({0} if news else set()), list(tips or []))
+        if fixed:
+            repairs.append({"scene": 0, "fix": fixed})
+        if fault:
+            parsed["weak"].append(fault)
+    if normalized and language == "fa" and service and tips and _exact_moves(normalized, list(tips)):
+        repairs.append({"scene": 0, "fix": "حرکتِ بدنی با متن و تصویرِ درستِ کتابخانه گفته شد"})
+    if normalized and language == "fa":                          # پس از متنِ دقیقِ حرکت‌ها، تا دعوتِ کنارِ حرکتِ آخر پاک نشود
+        fixed = _say_the_invitation(normalized, parsed["cta"], stand_ins, objective, product)
+        if fixed:
+            repairs.append({"scene": len(normalized), "fix": fixed})
+    if language == "fa":
+        for scene in normalized:                                # «… را حفظ کنید. چغر.»: نامِ تنهای فروشگاه در آخرِ گفتار جمله نیست
+            scene["narration"] = _LONE_NAME.sub(r"\1", scene["narration"])
+        # «به رویاهایتان برسید» چیزی نمی‌گوید؛ یک بار با گفتنِ همان عبارت دوباره خواسته می‌شود
+        worn = next((c for n in normalized if (c := cliche(n["narration"]))), "")
+        if worn:
+            parsed["weak"].append(f"a narration uses the worn-out phrase «{worn}». Say something concrete from the product data instead")
     if repairs:
         parsed["repairs"] = repairs
     # sequential re-index (no gaps, regardless of model numbering);

@@ -11,6 +11,8 @@
   * کارِ متوسط/بلندی که بیش از ۲ ساعت منتظر مانده، از همه جلوتر است (گرسنگیِ کارِ بلند هم نداریم).
   * میانِ کوتاه‌ها، موتورِ همان کارِ قبلی (Ollama / ComfyUI / صدا) ترجیح دارد تا مدل بی‌دلیل بین حافظهٔ کارت و دیسک نرود،
     مگر قدیمی‌ترین کارِ کوتاهِ موتورِ دیگر بیش از ۱۰ دقیقه منتظر مانده باشد.
+  * همین ترجیح میانِ متن و صدا با اختلافِ اولویتِ کم (`NEAR`) هم هست، و پس از هر جملهٔ گویندگی کارت `LINGER_S` ثانیه برای جملهٔ بعدی صبر می‌کند
+    (`linger`): آوردنِ مدلِ گفتار ۸۰ ثانیه است و جملهٔ بعدیِ همان ویدیو چند ثانیه بعد می‌رسد (۱۴۰۵/۱۰/۰۷).
   * دانلودها (ollama.pull، node.models) آخرند و فقط وقتی گره کارِ دیگری ندارد.
 
 میانِ اولویت‌ها (۱۴۰۵/۱۰/۰۵): کارِ کاربر که منتظر می‌ماند پله‌پله جلو می‌آید (``effective``). پیش‌تر هر متنِ تازه (اولویتِ ۵۰) از عکسی که ۱۸ دقیقه منتظر بود
@@ -32,6 +34,10 @@ MEDIUM_S = 480
 LONG_MAX_WAIT = timedelta(hours=2)
 SAME_ENGINE_MAX_WAIT = timedelta(minutes=10)
 DEFAULT_BURST = 12
+#: موتورِ گرم می‌ماند اگر کارِ بعدی‌اش از نظرِ اولویت این‌قدر یا کمتر عقب‌تر باشد
+NEAR = 20
+#: صبرِ کارت پس از یک جملهٔ گویندگی (ثانیه)؛ جملهٔ بعدیِ همان ویدیو پس از آماده‌سازیِ جملهٔ قبلی حدودِ ۷ ثانیه بعد می‌رسد
+LINGER_S = 15
 
 #: پیرشدنِ کارِ کاربر: بعد از AGING_GRACE هر دقیقه این‌قدر از عددِ اولویت کم می‌شود (عکس ۱۰، ویدیوی بلند ۴) تا کفِ AGED_FLOOR
 AGING_GRACE_S = 180
@@ -142,7 +148,36 @@ def order(node, candidates, auto, node_busy: bool = False, burst: int = DEFAULT_
             j += 1
         out.extend(_order_band(node, cands[i:j], auto, node_busy, burst, now))
         i = j
-    return out
+    return _warm_first(node, out, rank, auto, burst, now)
+
+
+def _warm_first(node, out, rank, auto, burst, now):
+    """متن و صدا: کارِ بعدیِ همان موتورِ گرم جلو می‌آید وقتی اولویتش نزدیک است (`NEAR`) و کارِ اول کمتر از ده دقیقه منتظر مانده.
+
+    با پیرشدنِ دقیقه‌به‌دقیقه، دو کار تقریباً هیچ‌وقت هم‌عدد نیستند و ترجیحِ درونِ نوار (``_order_band``) به کار نمی‌آمد: یک جملهٔ گویندگی، یک متن، یک جمله… و هر بار
+    ۳۰ تا ۸۰ ثانیه بار کردنِ مدل. نوبتِ عکس و ویدیو و گفتگوی زنده دست نمی‌خورد."""
+    warm = getattr(auto, "last_engine", "") if auto is not None else ""
+    if len(out) < 2 or warm not in ("ollama", "audio") or getattr(auto, "short_streak", 0) >= burst:
+        return out
+    head = out[0]
+    if engine_of(head.kind) not in ("ollama", "audio") or engine_of(head.kind) == warm or rank[head.pk] < AGED_FLOOR or now - _since(head, now) > SAME_ENGINE_MAX_WAIT:
+        return out
+    near = next((j for j in out[1:] if engine_of(j.kind) == warm and rank[j.pk] <= rank[head.pk] + NEAR and job_class(j, node) in ("short", "medium")), None)
+    return [near] + [j for j in out if j.pk != near.pk] if near is not None else out
+
+
+def linger(node, candidates, now=None) -> bool:
+    """آیا کارت چند ثانیه برای جملهٔ بعدیِ گویندگی صبر کند؟ True ⇒ الان کاری داده نشود (گره چند ثانیه بعد دوباره می‌پرسد).
+
+    فقط اگر آخرین کارِ این گره همین حالا یک جملهٔ گویندگی (origin="narration") بوده، کارِ صوتی در صف نیست و کارِ اول گفتگوی زنده نیست."""
+    from .models import ComputeJob as J
+
+    if not candidates or candidates[0].priority < AGED_FLOOR or any(engine_of(j.kind) == "audio" for j in candidates):
+        return False
+    now = now or timezone.now()
+    last = J.objects.filter(node=node, finished_at__isnull=False).order_by("-finished_at").only("kind", "origin", "state", "finished_at").first()
+    return bool(last is not None and last.kind == "voice.tts" and last.origin == "narration" and last.state == J.State.COMPLETED
+                and timedelta(0) <= now - last.finished_at < timedelta(seconds=LINGER_S))
 
 
 def _since(job, now):

@@ -86,7 +86,9 @@ def short_fact(key: str, value: str) -> str:
         value = " و ".join(sorted(cells, key=_cell_number) if sizes and None not in map(_cell_number, cells) else cells)
     elif cells:
         value = "، ".join(cells)
-    text = f"{key}: {value}{unit}"
+    said = set(normalize(value).split())
+    # «نازل: دو نازل برنجی» روی پوستر «نازل دو نازل برنجی» خوانده می‌شد؛ مقداری که نامِ ویژگی را دارد خودش کامل است
+    text = value if not unit and all(w in said for w in normalize(key).split()) else f"{key}: {value}{unit}"
     return fa_text_digits(text) if len(text) <= FACT_MAX else ""     # رقمِ نامِ لاتین («PE100») لاتین می‌ماند
 
 

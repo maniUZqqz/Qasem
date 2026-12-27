@@ -163,7 +163,26 @@ def _wrap(draw, text: str, font, max_w: int, max_lines: int) -> list[str]:
     if len(lines) > max_lines:
         lines = lines[:max_lines]
         lines[-1] = lines[-1].rstrip("،.") + "…"
-    return lines
+        return lines
+    return _even(draw, words, font, max_w) if len(lines) == 2 else lines
+
+
+def _even(draw, words: list[str], font, max_w: int) -> list[str]:
+    """دو خطِ هم‌اندازه که خطِ اول روی واژهٔ ناتمام («با»، «+»، «برنامهٔ») تمام نشود. ورودی: قلم، واژه‌ها، فونت، پهنا؛ خروجی: دو خط.
+
+    پوسترِ جلسهٔ ۱۸ چغر «برنامهٔ ورزشی + غذایی با هوش | مصنوعی» بود؛ یک واژهٔ تنها در خطِ دوم."""
+    from apps.thumbs.phrases import dangling
+
+    best = None
+    for i in range(1, len(words)):
+        first, second = " ".join(words[:i]), " ".join(words[i:])
+        a, b = _width(draw, first, font), _width(draw, second, font)
+        if max(a, b) > max_w:
+            continue
+        cost = abs(a - b) + (0.6 * max_w if dangling(words[i - 1]) else 0) + (0.05 * max_w if b > a else 0)
+        if best is None or cost < best[0]:
+            best = (cost, [first, second])
+    return best[1] if best else [" ".join(words)]
 
 
 def _text_center(draw, y, text, font, fill, W, shadow=None):
@@ -271,7 +290,7 @@ def compose(photo: Image.Image, *, size: tuple, template: str, texts: dict, cuto
     draw = ImageDraw.Draw(canvas)
 
     # ── سربرگ: لوگو یا نامِ فروشگاه
-    header = 0
+    header = lw = 0
     if logo is not None:
         lg = logo.convert("RGBA")
         lw = int(W * 0.17)
@@ -300,6 +319,9 @@ def compose(photo: Image.Image, *, size: tuple, template: str, texts: dict, cuto
     price = (texts.get("price") or "").strip()
     old_price = (texts.get("old_price") or "").strip()
     cta = (texts.get("cta") or "").strip() if show_cta else ""
+    contact = (texts.get("contact") or "").strip() if show_cta else ""        # پوستری که دست‌به‌دست می‌شود باید بگوید مالِ کجاست
+    contact_f = _font(int(W * (0.03 if square else 0.034)), True)
+    contact_h = _line_h(contact_f) if contact else 0
 
     def chip_rows(feats):
         """چیپ‌های ویژگی را در ردیف‌هایی که در عرض جا شوند می‌چیند.
@@ -324,6 +346,10 @@ def compose(photo: Image.Image, *, size: tuple, template: str, texts: dict, cuto
     chip_h = _line_h(feat_f) + int(feat_f.size * 0.5)
     price_h = (_line_h(price_f) + int(price_f.size * 0.5)) if price else 0
     cta_h = (_line_h(cta_f) + int(cta_f.size * 0.9)) if cta else 0
+    price_w = int(_width(draw, price, price_f)) + int(price_f.size * 1.2) if price else 0
+    cta_w = int(_width(draw, cta, cta_f)) + int(cta_f.size * 2.2) if cta else 0
+    # در کادرِ مربع قیمت و دکمه کنارِ هم می‌نشینند تا جای عکس تنگ نشود (پوسترِ ۲۳ چغر: عکس یک‌چهارمِ کادر بود)
+    beside = bool(square and price and cta and not old_price and price_w + cta_w + 2 * gap <= W - 2 * pad)
 
     def text_block_h(rows_):
         """ارتفاعِ کلِ بلوکِ متن (تیتر، زیرتیتر، چیپ‌ها).
@@ -336,8 +362,8 @@ def compose(photo: Image.Image, *, size: tuple, template: str, texts: dict, cuto
         if price:
             h += gap + price_h + (int(_line_h(feat_f) * 0.9) if old_price else 0)
         if cta:
-            h += gap + cta_h
-        return h
+            h += max(0, cta_h - price_h) if beside else gap + cta_h
+        return h + (contact_h + int(gap * 0.6) if contact else 0)
 
     text_h = text_block_h(rows)
     area_top = pad + header
@@ -349,9 +375,11 @@ def compose(photo: Image.Image, *, size: tuple, template: str, texts: dict, cuto
     area = (pad, area_top, W - pad, max(area_top + int(H * 0.25), area_bottom))
 
     # ── محصول
+    cut = _trim_alpha(cutout.convert("RGBA")) if cutout is not None else None
+    if logo is not None:
+        area = _roomier(area, (pad + lw + 2 * gap, int(pad * 0.8), W - pad - lw - 2 * gap, area[3]), (cut or photo).size)
     aw, ah = area[2] - area[0], area[3] - area[1]
-    if cutout is not None:
-        cut = _trim_alpha(cutout.convert("RGBA"))
+    if cut is not None:
         scale = min(aw * 0.92 / cut.width, ah * 0.9 / cut.height)
         cw, ch = max(1, int(cut.width * scale)), max(1, int(cut.height * scale))
         cut = cut.resize((cw, ch), Image.Resampling.LANCZOS)
@@ -369,8 +397,8 @@ def compose(photo: Image.Image, *, size: tuple, template: str, texts: dict, cuto
         canvas.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(max(4, sw // 22))))
         canvas.alpha_composite(cut, (cx, cy))
     else:
-        ph = photo.copy()
-        ph.thumbnail((aw, ah), Image.Resampling.LANCZOS)
+        scale = min(aw / photo.width, ah / photo.height)              # عکسِ کوچک هم تا اندازهٔ جا بزرگ می‌شود
+        ph = photo.resize((max(1, int(photo.width * scale)), max(1, int(photo.height * scale))), Image.Resampling.LANCZOS)
         radius = int(W * 0.035)
         px, py = area[0] + (aw - ph.width) // 2, area[1] + (ah - ph.height) // 2
         _drop_shadow(canvas, [px, py + int(W * 0.01), px + ph.width, py + ph.height + int(W * 0.01)], radius,
@@ -413,25 +441,48 @@ def compose(photo: Image.Image, *, size: tuple, template: str, texts: dict, cuto
             mid = y + _line_h(f) * 0.45
             draw.line([((W - tw) / 2, mid), ((W + tw) / 2, mid)], fill=(220, 38, 38), width=max(2, f.size // 12))
             y += int(_line_h(feat_f) * 0.9)
-        pw = int(_width(draw, price, price_f)) + int(price_f.size * 1.2)
         badge = (255, 211, 77) if dark else brand
-        draw.rounded_rectangle([(W - pw) / 2, y, (W + pw) / 2, y + price_h], radius=price_h // 3, fill=badge)
-        _text_center(draw, _mid(price_f, y, price_h), price, price_f,
-                     (30, 24, 10) if dark else _on(badge), W)
-        y += price_h
+        pc, ph_ = (W + cta_w + 2 * gap) / 2 if beside else W / 2, max(price_h, cta_h) if beside else price_h      # کنارِ هم: قیمت سمتِ راست
+        draw.rounded_rectangle([pc - price_w / 2, y, pc + price_w / 2, y + ph_], radius=ph_ // 3, fill=badge)
+        _text_center(draw, _mid(price_f, y, ph_), price, price_f, (30, 24, 10) if dark else _on(badge), 2 * pc)
+        y += 0 if beside else price_h
     if cta:
-        y = max(y + gap, H - pad - cta_h)
-        cw = int(_width(draw, cta, cta_f)) + int(cta_f.size * 2.2)
+        if beside:
+            cta_h = max(price_h, cta_h)
+        else:
+            y = max(y + gap, H - pad - cta_h - (contact_h + int(gap * 0.6) if contact else 0))
+        cc, cw = (W - price_w - 2 * gap) / 2 if beside else W / 2, cta_w
         if template == "minimal":
-            draw.rounded_rectangle([(W - cw) / 2, y, (W + cw) / 2, y + cta_h], radius=cta_h // 2,
+            draw.rounded_rectangle([cc - cw / 2, y, cc + cw / 2, y + cta_h], radius=cta_h // 2,
                                    outline=brand, width=max(3, W // 300))
             color = _ink_on_white(brand)
         else:
             fill = (255, 255, 255) if dark else _mix(brand, (0, 0, 0), 0.25)
-            draw.rounded_rectangle([(W - cw) / 2, y, (W + cw) / 2, y + cta_h], radius=cta_h // 2, fill=fill)
+            draw.rounded_rectangle([cc - cw / 2, y, cc + cw / 2, y + cta_h], radius=cta_h // 2, fill=fill)
             color = (28, 24, 40) if dark else _on(fill)
-        _text_center(draw, _mid(cta_f, y, cta_h), cta, cta_f, color, W)
+        _text_center(draw, _mid(cta_f, y, cta_h), cta, cta_f, color, 2 * cc)
+        y += cta_h
+    if contact:
+        _text_center(draw, y + int(gap * 0.6), contact, contact_f, ink if dark else _mix(brand, (0, 0, 0), 0.35), W)
     return canvas.convert("RGB")
+
+
+def _roomier(under: tuple, beside: tuple, size: tuple) -> tuple:
+    """از دو جا (زیرِ لوگو، یا وسط و کنارِ لوگو) آن که عکس در آن بزرگ‌تر می‌شود. ورودی: دو کادر، اندازهٔ عکس؛ خروجی: کادر.
+
+    عکسِ مربع و عمودی کنارِ لوگو جا می‌شود و نوارِ خالیِ بالای پوستر را می‌گیرد؛ عکسِ پهن زیرِ لوگو می‌ماند."""
+    def fits(box):
+        return min((box[2] - box[0]) / max(1, size[0]), (box[3] - box[1]) / max(1, size[1]))
+
+    return beside if fits(beside) > fits(under) else under
+
+
+def contact_line(store) -> str:
+    """نشانیِ کوتاهِ فروشگاه برای پوستر: سایت، وگرنه تلفن. ورودی: فروشگاه؛ خروجی: متن یا ""."""
+    from apps.common.contacts import _host, own_contacts
+
+    own = own_contacts(store)
+    return _host(str(own.get("site") or "")) or str(own.get("phone") or "")
 
 
 # ───────────────────────────── حذفِ پس‌زمینه با سرورِ پردازش

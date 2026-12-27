@@ -32,6 +32,18 @@ class ProblemsTests(SimpleTestCase):
         for text in ("هر ردیف، یک شیرِ جدا", "آبپاش، بالاتر از محصول"):
             self.assertEqual(C.unsupported(text, known), "", text)
 
+    def test_true_training_advice_is_not_a_claim(self):
+        """موشنِ ۹۷ چغر: «۱۰ دقیقه پیاده‌روی» با ادعای «دقیق» یکی گرفته می‌شد و نکته‌ها حذف می‌شدند. ادعای واقعیِ همان واژه‌ها هنوز رد می‌شود."""
+        from apps.content.caption_rules import claim_problem
+
+        known = "چغر برنامه تمرین و غذا"
+        advice = ("۱۰ دقیقه پیاده‌رویِ سریع بعد از ناهار", "تمرینِ مقاومتی با کش", "شکم را محکم نگه دارید", "کیفیتِ خواب را بالا ببرید", "اولین قدم: کفش را کنارِ در بگذارید",
+                  "به نفس دقت کنید", "از گرم بودنِ بدن مطمئن شوید", "عضله را با ماساژ آرام کنید", "همراهِ ماست بخورید")
+        for text in advice:
+            self.assertEqual((C.unsupported(text, known), claim_problem(text, known)), ("", ""), text)
+        for text in ("اندازه‌گیریِ دقیق", "بدنهٔ مقاوم", "اتصالِ محکم", "اولین در ایران", "ارسالِ سریع", "کیفیتِ بالا", "انتخابی مطمئن", "با ما پیشرفت کنید"):
+            self.assertTrue(C.unsupported(text, known), text)
+
     def test_unproved_claims_and_bare_names_are_refused(self):
         """آزمون: «هوشمند» بی‌سند، نامِ تنها، کلیشه، عددِ بی‌سند و متنِ بلند رد می‌شوند."""
         p = product()
@@ -102,6 +114,44 @@ class LinesTests(SimpleTestCase):
         self.assertEqual(C.lines(product(), dead, headline="آبیاری هوشمند"), ("آبپاش گیربکسی", "چرخشِ نرم با نیروی آب"))
         self.assertFalse(C.valid({"options": []})[0])
         self.assertTrue(C.valid({"options": [{"headline_fa": "الف"}, "x"]})[0])
+
+
+class OwnerOrderTests(SimpleTestCase):
+    """سفارشِ مالک موضوعِ پوستر است (پوسترِ ۷۷ چغر: سفارش «سه حرکتِ کششی»، تیتر «تمرینت رو هدفمند کن»)."""
+
+    ORDER = "سه حرکتِ کششیِ ساده بعد از تمرین"
+    WANT = {"description": "ساختنِ عادتِ تمرین، هدف‌گذاری، خواب و ریکاوری", "name": "توسعهٔ فردی و بدن‌سازی", "short_description": "محتوای آموزشی دربارهٔ تمرین"}
+
+    def test_the_subject_is_the_order_without_its_look(self):
+        """رنگ، نور، تیتر و چیدمان موضوع نیستند."""
+        self.assertEqual(C.subject(self.ORDER + "؛ زمینهٔ روشن"), self.ORDER)
+        self.assertEqual(C.subject("نمای تمیز روی میزِ کارگاه؛ تیترِ ساده و استعلامِ قیمت"), "")
+        self.assertEqual(C.subject(""), "")
+
+    def test_a_headline_away_from_the_order_is_refused(self):
+        """تیترِ کلی رد می‌شود و تیتری که از کشش می‌گوید می‌ماند."""
+        ask = lambda prompt: {"options": [{"headline_fa": "تمرینت رو هدفمند کن", "subline_fa": "خواب هم بخشی از تمرین است."},  # noqa: E731
+                                          {"headline_fa": "بعد از تمرین، کشش یادت نره", "subline_fa": "ریکاوری هم بخشی از تمرین است."}]}
+        self.assertEqual(C.lines(product(**self.WANT), ask, order=self.ORDER), ("بعد از تمرین، کشش یادت نره", "ریکاوری هم بخشی از تمرین است"))
+
+    def test_the_inquiry_badge_only_when_ordered(self):
+        """قیمتِ ثبت‌شده همیشه می‌ماند؛ «استعلامِ قیمت» فقط با سفارشِ مالک."""
+        self.assertEqual(C.badge("", "تیترِ ساده و استعلامِ قیمت"), "استعلامِ قیمت")
+        self.assertEqual((C.badge("", "نمای تمیز"), C.badge("۱۲۰٬۰۰۰ تومان", "استعلام")), ("", "۱۲۰٬۰۰۰ تومان"))
+
+    def test_the_order_itself_is_the_last_resort(self):
+        """هیچ پیشنهادی از موضوع نگفت ⇒ خودِ سفارش تیتر می‌شود، نه نامِ محصول."""
+        ask = lambda prompt: {"options": [{"headline_fa": "تمرینت رو هدفمند کن", "subline_fa": ""}]}  # noqa: E731
+        self.assertEqual(C.lines(product(**self.WANT), ask, order=self.ORDER), (self.ORDER, ""))
+
+    def test_the_owners_quoted_headline_is_printed_as_is(self):
+        """تیترِ داخلِ گیومه عینِ خودش می‌ماند و عددِ خودِ مالک «بی‌سند» نیست."""
+        ask = lambda prompt: {"options": [{"headline_fa": "چیزِ دیگر", "subline_fa": "پاششِ نرم در فشارِ پایین."}]}  # noqa: E731
+        self.assertEqual(C.lines(product(), ask, order="رویش بنویس «۲۰٪ تخفیفِ یلدا»، زمینهٔ قرمز"), ("۲۰٪ تخفیفِ یلدا", "پاششِ نرم در فشارِ پایین"))
+        self.assertEqual(C.exact_headline("تیترِ پوستر: «جمعه‌ها هم بازیم»"), "جمعه‌ها هم بازیم")
+        self.assertEqual(C.exact_headline("پوستری با متنِ کم و حسِ «صبحِ زود»"), "")
+        ask = lambda prompt: {"options": [{"headline_fa": "تخفیفِ ۲۰ درصدیِ آخرِ هفته", "subline_fa": ""}]}  # noqa: E731
+        self.assertEqual(C.lines(product(), ask, order="تخفیفِ ۲۰ درصدی تا آخرِ هفته")[0], "تخفیفِ ۲۰ درصدیِ آخرِ هفته")
 
 
 class NewsPosterTests(SimpleTestCase):

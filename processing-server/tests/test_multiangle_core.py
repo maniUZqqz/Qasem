@@ -1084,5 +1084,51 @@ class Warnings(unittest.TestCase):
         self.assertEqual({x["code"] for x in w2}, {"no_subject", "no_cut_points", "too_short"})
 
 
+class EditedSourceTests(unittest.TestCase):
+    """A clip that is already edited, and a head that turns away (chapter «multiangle» of 4.56)."""
+
+    def test_a_lost_face_is_held_inside_its_shot(self):
+        """Holes between and after sightings are filled, but not for longer than allowed."""
+        f = np.full((10, 4), np.nan)
+        f[1] = (0.4, 0.3, 0.1, 0.1)
+        f[3] = (0.6, 0.3, 0.1, 0.1)
+        got = mc.hold_face(f, 4)
+        self.assertAlmostEqual(got[2, 0], 0.5)
+        self.assertAlmostEqual(got[6, 0], 0.6)
+        self.assertTrue(np.isnan(got[9]).all())
+        self.assertTrue(np.isnan(mc.hold_face(np.full((4, 4), np.nan), 4)).all())
+
+    def test_the_operator_never_glides_over_a_cut(self):
+        """Two shots with the subject left and then right: the frame after the cut is already framed."""
+        t = (np.arange(20) + 0.5) / 5.0
+        tg = np.array([[0.3 if x < 2 else 0.7, 0.4, 0.5] for x in t])
+        smooth = mc.build_path("close", t, tg, 120, 30.0, 9 / 16.0, 9 / 16.0, handheld_amount=0.0)
+        cut = mc.build_path("close", t, tg, 120, 30.0, 9 / 16.0, 9 / 16.0, handheld_amount=0.0, cuts=[60])
+        self.assertEqual(len(cut["cx"]), 120)
+        self.assertAlmostEqual(cut["cx"][59], 0.3, delta=0.02)
+        self.assertAlmostEqual(cut["cx"][60], 0.7, delta=0.02)
+        self.assertLess(smooth["cx"][60], 0.6)
+
+    def test_heads_of_one_shot_do_not_lift_the_next(self):
+        """The running minimum of the head top stops at the cut."""
+        t = (np.arange(20) + 0.5) / 5.0
+        tops = [0.1 if x < 2 else 0.4 for x in t]
+        got = mc.head_top_series(t, tops, 120, 30.0, cuts=[60])
+        self.assertAlmostEqual(got[59], 0.1)
+        self.assertAlmostEqual(got[60], 0.4)
+
+    def test_raised_arms_are_not_hair(self):
+        """The measured «head top» of a person whose hands are far above the head stays near the head."""
+        subj = {"face": (0.6, 0.40, 0.12, 0.10), "box": (0.3, 0.05, 0.5, 0.95), "yaw": 0.0, "top": 0.20}
+        self.assertAlmostEqual(mc.head_top_of(subj), 0.34)
+        self.assertAlmostEqual(mc.head_top_of({**subj, "box": (0.5, 0.33, 0.3, 0.67), "top": 0.31}), 0.31)
+        self.assertAlmostEqual(mc.head_top_of({**subj, "box": (0.5, 0.33, 0.3, 0.67), "top": 0.10}), 0.264)      # a window frame above the scarf
+
+    def test_shot_ranges(self):
+        """Edges, duplicates and cuts outside the clip."""
+        self.assertEqual(mc.shot_ranges([60, 60, 0, 500], 120), [(0, 60), (60, 120)])
+        self.assertEqual(mc.shot_ranges(None, 5), [(0, 5)])
+
+
 if __name__ == "__main__":
     unittest.main()

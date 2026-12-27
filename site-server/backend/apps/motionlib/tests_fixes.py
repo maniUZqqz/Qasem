@@ -253,8 +253,8 @@ class Up3dNaturalDefaultsTests(Base):
         doc = templates.build("showcase", dict({"product_name": "عطر"}, **brief), reg)
         return [a["motion"] for a in doc["actions"]]
 
-    def test_template_uses_library_wave_when_pack_installed(self):
-        """بی‌بسته ⇒ wave_hello/thumbs_up؛ با بسته ⇒ nm_wave_hello/…؛ حرکت‌های محصول‌دار رویه‌ای می‌مانند؛ خاموش‌کردن کار می‌کند."""
+    def test_hand_gestures_stay_procedural_and_only_the_idle_is_replaced(self):
+        """با بسته هم wave_hello/thumbs_up رویه‌ای می‌مانند (کلیپِ کتابخانه انگشت ندارد و دست از قابِ عمودی بیرون می‌رود)؛ فقط idle عوض می‌شود؛ خاموش‌کردن کار می‌کند."""
         from up3d import assets as up3d_assets
         from up3d import templates
         from . import up3d_bridge
@@ -265,10 +265,11 @@ class Up3dNaturalDefaultsTests(Base):
         reg = up3d_assets.registry(reload=True)
         self.assertTrue(reg.has("motion", "nm_wave_hello"))
         nat = self._motions(reg)
-        self.assertIn("nm_wave_hello", nat)
-        self.assertNotIn("wave_hello", nat)
+        self.assertIn("wave_hello", nat)                               # دستِ آدم در قاب و با انگشت‌های درست
+        self.assertNotIn("nm_wave_hello", nat)
         self.assertIn("pick_up", nat)                                  # دست روی محصول ⇒ رویه‌ای
         self.assertEqual(templates.natural_motion(reg, "pick_up", {"product": "p1"}), "pick_up")
+        self.assertEqual(templates.natural_motion(reg, "idle", {}), "nm_idle_neutral")
         off = self._motions(reg, natural_motions=False)
         self.assertIn("wave_hello", off)
         mf = json.loads(open(os.path.join(r["pack_dir"], "motions", "nm_idle_neutral", "manifest.json"), encoding="utf-8").read())

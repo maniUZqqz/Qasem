@@ -20,7 +20,7 @@ from django.utils import timezone
 from apps.common import fatext
 
 from . import ai as plan_ai
-from . import clock, drafts, errors, facts as facts_mod, kinds, pace, producers, refs, shift as shift_mod, slots as slots_mod, tracking
+from . import carousel, clock, drafts, errors, facts as facts_mod, kinds, pace, producers, refs, shift as shift_mod, slots as slots_mod, tracking
 from .models import MarketingPlan, PlanItem
 
 logger = logging.getLogger(__name__)
@@ -282,6 +282,7 @@ def run_plan(plan: MarketingPlan, *, user=None, keys=None, kinds_only=None, log=
             out["ok" if res["ok"] else "failed"] += 1
             out["waiting"] += int(res["waiting"])
             say(f"{item.key}: {'✓' if res['ok'] else '✗'} {item.message or item.last_error}"[:240])
+        carousel.refresh_plan(plan, user)                                 # (۴٫۵۶) متنِ کاروسل ⇒ اسلایدِ آمادهٔ انتشار، با رنگ و لوگوی برند
         sync_plan(plan, refresh=True)
     finally:
         _unlock(plan)
@@ -551,6 +552,7 @@ def tick(plan_id: int | None = None, *, ask=None) -> dict:
     for plan in plans.select_related("store"):
         out["plans"] += 1
         try:
+            carousel.refresh_plan(plan)                                    # متنِ تازهٔ کاروسل (بازنویسیِ هوشمند یا ویرایشِ مالک) ⇒ اسلایدها از نو
             sync_plan(plan, refresh=True)
             try:
                 tracking.refresh_clicks(plan)                              # شمارِ کلیکِ لینک‌های ردیابی‌شده از nm_insight

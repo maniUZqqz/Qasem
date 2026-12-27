@@ -21,6 +21,8 @@ from services.research import news as real_news
 from services.ai.away import away
 from services.ai.promise import PROMISE, promised_points
 from apps.brandchar.inject import with_persona
+from apps.common import fatext
+from apps.common.contacts import true_contacts
 
 from . import assets, catalog, components, motionlib, patch as patch_mod, promptkit, safety, specs
 from . import honest, icon_words, scene_photo, sense
@@ -170,6 +172,195 @@ def salvage_scenes(scenes: list, base: dict) -> tuple:
     return specs.normalize_spec({**base, "scenes": good}), notes
 
 
+def _seconds(scene: dict) -> float:
+    """مدتِ صحنه (ثانیه)؛ نبود یا ناخوانا ⇒ ۴."""
+    try:
+        return max(1.0, float(scene.get("duration") or 4))
+    except (TypeError, ValueError):
+        return 4.0
+
+
+def fit_seconds(scenes: list, seconds: int, *, lang: str = "fa", promised: bool = False) -> list:
+    """مدتِ طرح را به خواستهٔ کاربر می‌رساند. ورودی: صحنه‌های معتبر، ثانیهٔ خواسته‌شده، زبان، ایده نکته وعده داده؟؛ خروجی: صحنه‌ها.
+
+    «موشنِ ۲۰ ثانیه‌ای» ۳۳ ثانیه می‌شد: مدل به هر صحنه وقتِ دلخواه می‌داد و فهرستِ کامل‌شده طولانی‌تر هم می‌شد. اول هر صحنه تا وقتِ خواندنش کوتاه می‌شود
+    (``qa.reading_needed``)؛ اگر باز بیش از ۲۰٪ بلندتر بود، صحنهٔ میانی‌ای می‌رود که مدت را به خواسته نزدیک‌تر کند. صحنهٔ اول، دعوتِ آخر و خودِ نکته‌ها می‌مانند."""
+    from . import qa
+
+    total = sum(map(_seconds, scenes))
+    if not seconds or total <= seconds * 1.12:
+        return scenes
+    keep = list(scenes)
+
+    def least(sc: dict) -> float:
+        """کوتاه‌ترین مدتِ خواندنیِ صحنه (هیچ‌وقت بلندتر از مدتِ خودش نمی‌شود)."""
+        return min(_seconds(sc), max(2.5, qa.reading_needed(sc, lang), qa.speech_needed(sc)))
+
+    def rows(sc: dict) -> int:
+        """تعدادِ نکته‌های صحنه؛ پرنکته‌ترین صحنه همان وعدهٔ ایده است."""
+        return max((len(sc[f]) for f in _POINT_FIELDS if isinstance(sc.get(f), list)), default=0)
+
+    while sum(map(least, keep)) > seconds * 1.2 and len(keep) > 3:
+        middle = [i for i in range(1, len(keep)) if keep[i].get("type") not in ("cta", "social_cta", "logo")]
+        if promised and middle and max(rows(keep[i]) for i in middle):
+            middle.remove(max(middle, key=lambda i: rows(keep[i])))
+        now = sum(map(least, keep))
+        middle = [i for i in middle if now - least(keep[i]) >= seconds * 0.6]
+        if not middle:
+            break
+        keep.pop(min(middle, key=lambda i: abs(now - least(keep[i]) - seconds)))
+    floor, full = sum(map(least, keep)), sum(map(_seconds, keep))
+    room = 0.0 if floor >= seconds or full <= floor else min(1.0, (seconds - floor) / (full - floor))
+    return [{**sc, "duration": round(least(sc) + (_seconds(sc) - least(sc)) * room, 1)} for sc in keep]
+
+
+#: صحنهٔ بی‌تصویر بیش از این برابرِ زمانِ خواندنش روی صفحه نمی‌ماند؛ فیلم هم از این سهمِ مدتِ خواسته‌شده کوتاه‌تر نمی‌شود
+STILL_FACTOR, STILL_MIN, SHORTEST = 1.7, 4.0, 0.7
+
+
+def no_dead_time(scenes: list, seconds: int, *, lang: str = "fa") -> list:
+    """صحنهٔ کم‌متن و بی‌تصویر را کوتاه می‌کند تا بیننده به قابِ ساکن خیره نماند. ورودی: صحنه‌ها، مدتِ خواسته‌شده؛ خروجی: صحنه‌ها.
+
+    موشنِ «خبرِ ورزشیِ روز» یک تیترِ خوانده‌شده را ۷٫۵ ثانیه نگه می‌داشت تا فیلم ۲۴ ثانیه شود. فیلمِ ۱۷ ثانیه‌ایِ پرضرب از ۲۴ ثانیهٔ نیمه‌ساکن بهتر
+    دیده می‌شود. صحنه‌ای که عکس، ویدیو یا گفتار دارد دست نمی‌خورد."""
+    from . import qa
+
+    def most(sc: dict) -> float:
+        """بیشترین مدتِ مناسبِ صحنه."""
+        if sc.get("narration") or sc.get("cues") or any(v and re.search("image|video|screen|photo", k) for k, v in sc.items()):
+            return _seconds(sc)
+        return min(_seconds(sc), max(STILL_MIN, qa.reading_needed(sc, lang) * STILL_FACTOR))
+
+    now, best = sum(map(_seconds, scenes)), sum(map(most, scenes))
+    if best >= now:
+        return scenes
+    floor = min(now, max(best, seconds * SHORTEST))
+    share = (now - floor) / (now - best)
+    return [{**sc, "duration": round(_seconds(sc) - (_seconds(sc) - most(sc)) * share, 1)} for sc in scenes]
+
+
+# ── توصیهٔ درست ────────────────────────────────────────────────────────────────
+#: صحنه‌هایی که به بیننده می‌گویند چه کند
+_ADVICE_SCENES = ("checklist", "steps", "list", "feature_cards")
+_ADVICE_SCHEMA = {"type": "object", "required": ["tips"], "properties": {"tips": {"type": "array", "items": {
+    "type": "object", "required": ["n", "correct", "why", "better"],
+    "properties": {"n": {"type": "integer"}, "why": {"type": "string"}, "correct": {"type": "boolean"}, "better": {"type": "string"}}}}}}
+
+
+#: واژه‌هایی که به «ید» ختم می‌شوند ولی فعلِ دستوری نیستند
+_NOT_DO = {"دارید", "هستید", "باشید", "شمایید", "خورشید", "امید", "ناامید", "سفید", "جدید", "تولید", "خرید", "کلید", "مفید", "شدید", "بعید", "اسید", "تردید",
+           "تقلید", "تأیید", "تایید", "بازدید", "رسید", "سپید", "مروارید", "دید", "نوید", "تهدید", "تمدید", "تجدید", "تشدید", "اسپرید"}
+#: بازبین به‌جای جملهٔ درست گاهی نظرش را دربارهٔ جمله می‌نویسد («این یک شعارِ تبلیغاتی است»)؛ آن هرگز روی فیلم نمی‌رود
+_REMARK = re.compile(r"اطلاعات|شعار|مربوط\s+به|نامربوط|بی[‌ ]?ربط|تبلیغاتی|توصیه|جمله|موضوع|نکته")
+
+
+def _orders(text: str) -> list:
+    """فعل‌های امر و نهیِ «شما» در جمله («ببندید»، «نکنید»). ورودی: متن؛ خروجی: فهرستِ واژه."""
+    words = re.findall(r"[آ-یأئؤ‌]+", re.sub(r"[ً-ْٔ]", "", str(text or "")))
+    return [w for before, w in zip(["", *words], words) if len(w) >= 4 and w.endswith("ید") and not w.startswith("می‌")
+            and (w not in _NOT_DO or (w == "دارید" and before in ("نگه", "بر", "باز")))]          # «نگه دارید» دستور است، «نیاز دارید» نه
+
+
+def _instructs(text: str) -> bool:
+    """آیا جمله به بیننده می‌گوید کاری بکند (یا نکند)؟ ورودی: متن؛ خروجی: bool."""
+    return bool(_orders(text))
+
+
+def _stems(text: str) -> set:
+    """ریشهٔ تقریبیِ واژه‌های معنادار (بی حرف‌های ربط، فعلِ کمکی و پسوندِ جمع)."""
+    words = re.findall(r"[آ-ی‌]{3,}", re.sub(r"[ً-ْٔ]", "", str(text or "")))
+    return {re.sub(r"(?:‌?(?:ها|های|هایی|هایتان|تان))$", "", w).replace("‌", "")[:5] for w in words if w not in {"کنید", "نکنید", "برای", "این", "است", "های", "آن‌ها", "خود"}}
+
+
+def _advice_slots(scenes: list) -> list:
+    """جای هر توصیهٔ کامل (دستِ‌کم سه واژه): (صحنه، فیلد، ردیف، کلید یا None، متن).
+
+    ردیفِ چک‌لیست و گام همیشه توصیه است؛ کارت فقط وقتی جمله‌اش دستوری است («۳۱ خانواده، ۶۵ کالا» معرفیِ فروشگاه است، نه توصیه)."""
+    out = []
+    for i, sc in enumerate(scenes):
+        if sc.get("type") not in _ADVICE_SCENES:
+            continue
+        for f in _POINT_FIELDS:
+            for r, row in enumerate(sc.get(f) if isinstance(sc.get(f), list) else []):
+                cells = [(None, row)] if isinstance(row, str) else [(k, row.get(k)) for k in ("text", "title", "label", "body")] if isinstance(row, dict) else []
+                cells = [(k, v) for k, v in cells if isinstance(v, str) and len(v.split()) >= _POINT_MIN_WORDS]
+                if sc["type"] == "feature_cards":
+                    cells = [(k, v) for k, v in cells if _instructs(v)]
+                if cells:
+                    k, v = max(cells, key=lambda c: len(c[1]))
+                    out.append((i, f, r, k, v))
+    return out
+
+
+def true_advice(prov, idea: str, scenes: list) -> list:
+    """هر توصیهٔ روی فیلم یک بار از نگاهِ متخصصِ همان کار سنجیده می‌شود و توصیهٔ نادرست با جملهٔ درست عوض می‌شود.
+
+    ورودی: ارائه‌دهندهٔ متن، ایده، صحنه‌ها؛ خروجی: صحنه‌ها (هر خطا ⇒ همان ورودی). چرا: موشنِ «پیش از یخبندان» به باغدار می‌گفت «یخ‌زدایی را شروع
+    کنید»؛ توصیهٔ غلط آبروی فروشگاه را می‌برد. فقط متنِ همان ردیف عوض می‌شود، نه ساختارِ صحنه."""
+    slots = _advice_slots(scenes)
+    if not slots:
+        return scenes
+    listed = "\n".join(f"{n}. {s[4]}" for n, s in enumerate(slots, 1))
+    ask = (f"Topic of the film: {idea}\nAdvice shown to the viewer:\n{listed}\n\n"
+           "Judge each line as a practitioner with 20 years in this very field. In \"why\" first say in a few words what happens if a reader does exactly this in the situation of the topic. "
+           "correct=false when the action is wrong, harmful, belongs to another moment (for example thawing pipes when the topic is preparing BEFORE frost), contradicts another line, or is too vague to act on. "
+           "\"better\": the corrected advice as ONE natural Persian sentence of 4 to 11 words that starts from the same subject; when correct=true repeat the line. No brand names, no invented numbers. "
+           "Never write a remark about the line itself in \"better\"; a line that is not an instruction is correct=true.")
+    try:
+        data = _call_json(prov, ask, "You check practical advice for accuracy. Answer only with the JSON.", _ADVICE_SCHEMA, temperature=0.1, num_predict=900)
+        tips = data.get("tips") if isinstance(data, dict) else None
+    except Exception as exc:  # noqa: BLE001 — بازبینی اختیاری است؛ خودِ فیلم نباید بماند
+        logger.info("motion ai: advice check skipped (%s)", exc)
+        return scenes
+    out = [dict(sc) for sc in scenes]
+    for tip in tips if isinstance(tips, list) else []:
+        n = tip.get("n") if isinstance(tip, dict) else None
+        better = tidy(str((tip or {}).get("better") or "")) if isinstance(tip, dict) else ""
+        if not isinstance(n, int) or not 1 <= n <= len(slots) or tip.get("correct") is not False:
+            continue
+        if not _POINT_MIN_WORDS <= len(better.split()) <= 14 or re.search(r"[A-Za-z]{4,}", better):
+            continue
+        i, f, r, k, old = slots[n - 1]
+        if _REMARK.search(better) or (_instructs(old) and not _instructs(better)) or not _stems(better) & _stems(old):
+            continue                                        # نظرِ بازبین یا حرفِ دیگر، نه همان توصیه به شکلِ درست
+        rows = list(out[i][f])
+        rows[r] = better if k is None else {**rows[r], k: better}
+        out[i][f] = rows
+        logger.info("motion ai: advice fixed «%s» -> «%s» (%s)", old, better, str(tip.get("why"))[:120])
+    return out
+
+
+#: تیتری که قولِ «اشتباه» می‌دهد، و ردیفی که واقعاً اشتباه یا نهی است
+_WRONG_HEAD = re.compile(r"اشتباه|خطا|نکنید|نباید")
+_WRONG_ROW = re.compile(r"اشتباه|خطا|بدون|بی‌|فراموش|نادیده|بیش\s+از\s+حد|زیاده|نباید|دیر|ن(?:کردن|شستن|بستن|داشتن)")
+
+
+def true_heading(scenes: list) -> list:
+    """تیترِ «این سه اشتباه را نکنید» بالای سه کارِ درست («فیلترها را تمیز کنید») پیام را وارونه می‌کند؛ تیتر راست می‌شود.
+
+    ورودی: صحنه‌ها؛ خروجی: همان با تیترِ درست. ردیف‌ها دست نمی‌خورند."""
+    out = []
+    for sc in scenes:
+        rows = next((sc[f] for f in ("items", "steps") if isinstance(sc.get(f), list) and sc[f]), [])
+        said = [r if isinstance(r, str) else str((r or {}).get("title") or (r or {}).get("text") or "") for r in rows]
+        if _WRONG_HEAD.search(str(sc.get("title") or "")) and said and all(_instructs(s) and not _WRONG_ROW.search(s) and not any(w.startswith("ن") for w in _orders(s)) for s in said):
+            sc = {**sc, "title": "کارِ درست این است"}
+        out.append(sc)
+    return out
+
+
+def whole_cards(scenes: list) -> list:
+    """کارتِ بی‌عنوان کنارِ کارت‌های عنوان‌دار ناقص دیده می‌شود: متنش عنوان می‌شود. ورودی: صحنه‌ها؛ خروجی: همان."""
+    out = []
+    for sc in scenes:
+        cards = sc.get("cards")
+        if isinstance(cards, list) and any(isinstance(c, dict) and not str(c.get("title") or "").strip() and str(c.get("text") or "").strip() for c in cards):
+            sc = {**sc, "cards": [({**{k: v for k, v in c.items() if k != "text"}, "title": str(c["text"]).strip(" .")}
+                                   if isinstance(c, dict) and not str(c.get("title") or "").strip() and str(c.get("text") or "").strip() else c) for c in cards]}
+        out.append(sc)
+    return out
+
+
 def polish(spec: dict) -> dict:
     """«صیقلِ کارگردان» روی هر طرحی (هوش مصنوعی یا قاعده‌ای): پلتفرم، حرکتِ دوربین، تأکیدِ عددها؛ فقط چیزهایی که کاربر نگذاشته."""
     out = dict(spec)
@@ -178,7 +369,7 @@ def polish(spec: dict) -> dict:
     scenes = []
     for i, sc in enumerate(spec["scenes"]):
         # نشانِ بی‌ربط («ترازو» برای بدن‌سازی)، «۱ ۱/۲ اینچ» و دکمهٔ بی‌فعل درست می‌شود
-        sc = dict(sense.cta_button(sense.walk(icon_words.fix(dict(sc)), sense.inch_decimals)))
+        sc = dict(sense.cta_button(sense.walk(sense.walk(icon_words.fix(dict(sc)), sense.inch_decimals), fatext.half_spaces)))
         if "camera" not in sc and sc["type"] in ("title", "kinetic_title", "quote", "stat", "image_hero", "logo", "counter") and i % 2 == 0:
             sc["camera"] = {"move": "push-in", "amount": 0.35}
         elif "camera" not in sc and sc["type"] in ("product", "app", "price_card") and i % 2 == 1:
@@ -235,21 +426,51 @@ def missing_points(scenes: list, idea: str) -> str:
             f"all {promised} as concrete actions the viewer can do today.")
 
 
+_FRAME_SCENES = ("title", "cta", "social_cta", "logo", "captions")
+
+
+def hollow_plan(scenes: list, seconds: int) -> str:
+    """طرحِ توخالی: بینِ عنوان و دعوت چیزی نیست که بیننده یاد بگیرد یا ببیند. ورودی: صحنه‌ها، طولِ خواسته‌شده؛ خروجی: توضیحِ انگلیسی برای مدل یا «».
+
+    موشنِ ۹۷ چغر «یک عادتِ کوچکِ هرروزه» را وعده می‌داد، ولی هیچ‌جا نمی‌گفت کدام عادت: فقط عنوان و دکمه، ۷ ثانیه به‌جای ۲۰."""
+    body = [sc for sc in scenes if isinstance(sc, dict) and sc.get("type") not in _FRAME_SCENES]
+    if len(body) >= (2 if seconds >= 15 else 1):
+        return ""
+    return ("Your plan is hollow: between the opening title and the call to action the viewer gets nothing. Rewrite it with 2 to 4 body scenes that deliver the content itself. "
+            "If the idea talks about a habit, tip, exercise or mistake, NAME it as one concrete action (what, how long, how often), then a checklist or steps scene that shows how to do it. "
+            "Use only true, general advice or the given facts; no praise of the brand, no invented numbers about it.")
+
+
 # ── «اول خودِ نکته‌ها» ─────────────────────────────────────────────────────────
 # شمردنِ موردها کافی نبود: موشنِ ۹۲ چغر «سه عادتِ کوچک» را وعده می‌داد و سه کارتِ تعریف از برند داشت. حالا مدل پیش از صحنه‌ها ``points`` را می‌نویسد
 # (کلیدِ اولِ شِما) و اگر همان‌ها در هیچ صحنه‌ای ننشسته باشد، این‌جا صحنهٔ فهرست از خودشان ساخته می‌شود.
 
+#: ایده‌ای که فقط یک چیز را وعده می‌دهد؛ همان یک چیز باید نام برده و راهِ انجامش گفته شود
+ONE_THING = re.compile(r"(?<!\w)(?:یک|یه|1|۱)\s+(?:عادت|نکته|تمرین|حرکت|اشتباه|ترفند|راه|روش|توصیه|کار(?!\w))")
+ONE_POINTS = 3
 _BENEFIT = re.compile(r"مزیت|دلیل|ویژگی|benefits?|reasons?|features?", re.I)
 _HEAD_STOP = re.compile(r"\s+(?:که|برای|از|در|با|تا|و|تو|توی|به)\s|[،؛:.!؟?\n(«]")
 _POINT_MIN_WORDS = 3
 LIST_SCENE = "checklist"
 
 
+def wanted_points(idea: str) -> int:
+    """چند نکته پیش از صحنه‌ها از مدل خواسته می‌شود؟ «سه عادت» ⇒ ۳، «یک عادتِ کوچک» ⇒ ۳ (خودِ عادت، شروعش، روزِ جاافتاده)، بی‌وعده ⇒ ۰.
+
+    موشنِ چغر برای «یک عادتِ کوچکِ هرروزه» فهرستِ «تعیین زمان، فقط ۵ دقیقه، هر روز» داشت و هیچ‌جا نمی‌گفت کدام عادت."""
+    return min(promised_points(idea), 5) or (ONE_POINTS if ONE_THING.search(str(idea or "")) else 0)
+
+
 def points_rule(idea: str) -> str:
     """جمله‌ای که از مدل خودِ نکته‌ها را (پیش از صحنه‌ها) می‌خواهد؛ ایدهٔ بی‌وعده ⇒ ''."""
-    n = min(promised_points(idea), 5)
+    n = wanted_points(idea)
     if not n:
         return ""
+    if not promised_points(idea):
+        return (f'\nThe idea is about ONE thing. First write "points": {n} complete Persian sentences of 5 to 11 words. Point 1 NAMES that one thing as a concrete action with its amount and '
+                "time (example of the form: «هر شب پیش از خواب پنج دقیقه حرکاتِ کششی انجام دهید»). Point 2 tells how to make the start easy. Point 3 tells what to do on a day it was missed, or the "
+                "most common mistake. True, general, safe advice; no praise of the brand, no headings like «هر روز». "
+                f"Then write the scenes: the scene right after the title says point 1 itself, and one list scene shows exactly these {n} points.")
     what = ("a true benefit of the product for its buyer, taken only from the product facts above (what it does and what the buyer gains)" if _BENEFIT.search(idea) else
             "something the viewer can do today: what, how much, how often (example of the form: «شبِ قبل لباسِ تمرین را کنارِ در بگذارید»)")
     return (f'\nFirst write "points": the {n} items themselves in Persian, each ONE complete sentence of 4 to 10 words, {what}. '
@@ -258,7 +479,7 @@ def points_rule(idea: str) -> str:
 
 def with_points_key(schema: dict, idea: str) -> dict:
     """شِمای طرح با کلیدِ ``points`` در آغاز (مدل به ترتیبِ کلیدها می‌نویسد). بی‌وعده ⇒ همان شِما."""
-    n = min(promised_points(idea), 5)
+    n = wanted_points(idea)
     if not n:
         return schema
     return {**schema, "properties": {"points": {"type": "array", "minItems": n, "maxItems": n, "items": {"type": "string"}}, **schema["properties"]},
@@ -272,7 +493,7 @@ def _tokens(text: str) -> set:
 
 def points_head(idea: str) -> str:
     """تیترِ فهرست از خودِ ایده: «… سه عادتِ کوچک که تمرین را …» ⇒ «سه عادتِ کوچک». پیدا نشد ⇒ ''."""
-    m = PROMISE.search(idea)
+    m = PROMISE.search(idea) or ONE_THING.search(idea)
     if not m:
         return ""
     return _HEAD_STOP.split(idea[m.start():] + " ", maxsplit=1)[0].strip()[:60]
@@ -283,7 +504,7 @@ def place_points(scenes: list, points, idea: str) -> list:
 
     اگر صحنه‌ای همان نکته‌ها را دارد چیزی عوض نمی‌شود؛ وگرنه پرجمعیت‌ترین فهرستِ میانی (که معمولاً تعریف از برند است) جایش را به فهرستِ نکته‌ها می‌دهد،
     و اگر فهرستی نبود یک صحنهٔ تازه پیش از دعوتِ آخر می‌آید."""
-    promised = min(promised_points(idea), 5)
+    promised = wanted_points(idea)
     rows = [re.sub(r"^[\s*•\-–\d۰-۹.)]+", "", re.sub(r"\s+", " ", str(p))).strip(" .") for p in (points or []) if isinstance(p, str)]
     rows = [p[:100] for p in dict.fromkeys(rows) if len(p.split()) >= _POINT_MIN_WORDS and re.search("[\u0600-\u06ff]|[A-Za-z]{3}", p)][:promised or 5]
     if not promised or len(rows) < min(promised, 2):
@@ -292,6 +513,10 @@ def place_points(scenes: list, points, idea: str) -> list:
     texts = {i: _tokens(_on_screen([scenes[i]])) for i in middle if isinstance(scenes[i], dict)}
     shown = [i for i, have in texts.items() if sum(len(_tokens(p) & have) >= 0.6 * max(1, len(_tokens(p))) for p in rows) >= max(2, len(rows) - 1)]
     if shown:
+        i = shown[0]                                           # همان نکته‌ها هست ولی فهرست نصفه مانده («یک حرکت انتخاب کنید، هر روز تکرار کنید» از سه تا) ⇒ کامل می‌شود
+        field = next((f for f in ("items", "steps", "points") if isinstance(scenes[i].get(f), list) and scenes[i][f] and all(isinstance(x, str) for x in scenes[i][f])), "")
+        if field and len(scenes[i][field]) < len(rows):
+            scenes = [*scenes[:i], {**scenes[i], field: rows}, *scenes[i + 1:]]
         return scenes
     words = sum(len(p.split()) for p in rows)
     scene = {"type": LIST_SCENE, "duration": round(min(12.0, max(6.0, 1.5 + 0.34 * words)), 1), "title": points_head(idea), "items": rows}
@@ -301,6 +526,62 @@ def place_points(scenes: list, points, idea: str) -> list:
         return [*scenes[:i], scene, *scenes[i + 1:]]
     at = len(scenes) - 1 if isinstance(scenes[-1], dict) and scenes[-1].get("type") in ("cta", "social_cta", "logo") else len(scenes)
     return [*scenes[:max(1, at)], scene, *scenes[max(1, at):]]
+
+
+def one_ending(scenes: list) -> list:
+    """طرح یک پایان دارد: فقط آخرین صحنهٔ دعوت می‌ماند و آخرِ همه می‌آید. ورودی/خروجی: صحنه‌ها.
+
+    مدل گاهی پس از دعوت از نو شروع می‌کند («با چغر شروع کنید!»، بعد عنوانِ «اطلاعات بیشتر»، سه کارت و یک دعوتِ دیگر؛ در اباوان نامِ برند و نشانی پس از دعوت).
+    صحنهٔ محتوایی نگه داشته می‌شود و پیش از دعوت می‌آید؛ عنوانِ دوم و جملهٔ تنهای پس از دعوت می‌رود."""
+    ends = [i for i, sc in enumerate(scenes) if isinstance(sc, dict) and sc.get("type") in ("cta", "social_cta")]
+    if not ends or (len(ends) == 1 and ends[0] >= len(scenes) - 2 and scenes[-1].get("type") in ("cta", "social_cta", "logo")):
+        return scenes
+    first, last = ends[0], ends[-1]
+    body = [sc for i, sc in enumerate(scenes) if i not in ends and not (i > first and isinstance(sc, dict) and sc.get("type") in ("title", "kinetic_title", "logo"))]
+    logo = [sc for i, sc in enumerate(scenes) if i > first and isinstance(sc, dict) and sc.get("type") == "logo"][:1]
+    return [*body, scenes[last], *logo]
+
+
+_REACH = re.compile(r"@|(?:[+＋]?98|[0۰])[0-9۰-۹][0-9۰-۹\-\s]{7,12}[0-9۰-۹]|\b(?:[a-z0-9\-]+\.)+[a-z]{2,}\b", re.I)
+_REACH_ASKED = re.compile(r"تماس|تلفن|شماره|ایمیل|آدرس|نشانی|contact|phone|email", re.I)
+
+
+def no_contact_cards(scenes: list, idea: str) -> list:
+    """صحنه‌ای که همهٔ کارت‌هایش شماره، ایمیل یا نشانی است می‌رود، مگر سفارش تماس خواسته باشد. ورودی: صحنه‌ها، ایده؛ خروجی: صحنه‌ها.
+
+    موشنِ «یک عادتِ کوچکِ هرروزه» (چغر، ۱۲/۲۷) پیش از دعوت یک صحنهٔ «اطلاعات تماس» با تلفن و جی‌میل داشت: چهار ثانیه از بیست ثانیه که هیچ نکته‌ای نمی‌گفت؛
+    راهِ تماس در خودِ صحنهٔ دعوت هست. دعوتی اگر نباشد، یا همین تنها صحنهٔ محتوا باشد، دست نمی‌خورد."""
+    if _REACH_ASKED.search(idea or "") or not any(isinstance(s, dict) and s.get("type") in ("cta", "social_cta") for s in scenes):
+        return scenes
+
+    def only_reach(scene) -> bool:
+        cards = scene.get("cards") or scene.get("items") if isinstance(scene, dict) and scene.get("type") in ("feature_cards", "checklist", "icon_grid") else None
+        return bool(cards) and all(_REACH.search(" ".join(str(v) for v in c.values()) if isinstance(c, dict) else str(c)) for c in cards)
+
+    kept = [s for s in scenes if not only_reach(s)]
+    return kept if len(kept) >= 3 else scenes
+
+
+#: جمله‌ای که فقط خبر می‌دهد نکته‌ای در راه است
+_ANNOUNCES = re.compile(r"(?:حواستان|توجه|دقت|گوش|نگاه)\D{0,25}(?:نکته|نکات|موارد|ویدی?و)|(?:نکته|نکات|موارد)\D{0,20}(?:توجه|دقت|حواستان)|همراه (?:ما )?باشید|تا آخر (?:ببینید|همراه)|(?:بیایید|بریم) (?:ببینیم|سراغ)")
+
+
+def no_announcement(scenes: list) -> list:
+    """صحنهٔ تک‌جمله‌ای که فقط می‌گوید «حواستان به این نکات باشد» می‌رود؛ خودِ نکته‌ها صحنهٔ بعد هستند. ورودی/خروجی: صحنه‌ها.
+
+    موشنِ «پیش از یخبندان» اباوان (۱۲/۲۷) سه ثانیه و نیم را با همین جمله پر کرده بود؛ در ویدیوی کوتاه بیننده همان‌جا رد می‌شود."""
+    said = lambda s: str(s.get("text") or s.get("title") or "").replace("\u200c", " ")      # noqa: E731
+    kept = [s for s in scenes if not (isinstance(s, dict) and s.get("type") == "kinetic_title" and len(said(s).split()) <= 12 and _ANNOUNCES.search(said(s)))]
+    return kept if len(kept) >= 3 else scenes
+
+
+def own_contacts_only(value, store, known: str):
+    """همهٔ متن‌های یک صحنه (تودرتو) با `apps.common.contacts.true_contacts`: نشانی و شمارهٔ ساختگی مالِ خودِ فروشگاه می‌شود. ورودی/خروجی: همان ساختار."""
+    if isinstance(value, str):
+        return true_contacts(value, store, known)
+    if isinstance(value, list):
+        return [own_contacts_only(v, store, known) for v in value]
+    return {k: (v if k in ("type", "image", "screenshot", "before_image", "after_image") else own_contacts_only(v, store, known)) for k, v in value.items()} if isinstance(value, dict) else value
 
 
 def keep_contacts(scenes: list, idea: str) -> list:
@@ -335,8 +616,10 @@ def store_address(scenes: list, store) -> list:
 
 
 NEWS_RULE = (
-    "This is a NEWS video. Choose the ONE item that suits this audience best. Scene 1 (title) is its headline, shortened to at most 9 words. Then say in one scene what "
-    "happened, only from the item. Then a list or steps scene with the practical points the audience can use (general, true advice, no invented facts). End with the cta."
+    "This is a NEWS video. Choose the ONE item that suits this audience best; prefer an achievement of the audience's own country or a finding about training and health over "
+    "foreign transfer rumours. Scene 1 (title) is its headline, shortened to at most 9 words; a question stays a question. Then say in one scene what happened, only from the "
+    "item. Then one scene with the facts of the same item (its names, numbers, dates). Only when the item itself is about training, health or a method, add a list of 2 or 3 "
+    "practical sentences, each a complete instruction. Never a scene about how to 'use' the news. End with the cta."
 )
 
 
@@ -406,26 +689,37 @@ def script_from_idea(store, idea: str, *, style: str, aspect: str = "9:16", lang
         scenes = data.get("scenes") if isinstance(data, dict) else None
         if not isinstance(scenes, list) or not scenes:
             raise ValueError("پاسخِ هوش مصنوعی صحنه نداشت.")
-        scenes = place_points(scenes, data.get("points"), idea)
-        lacking = missing_points(scenes, idea)
+        known = honest.known_text(store, named, about, idea, *[f"{r.get('title')} {r.get('summary')}" for r in rows or []])
+        true_facts = product_facts(named, limit=6) if named is not None else None
+
+        def ready(plan: dict) -> list:
+            """صحنه‌های طرح پس از نشاندنِ نکته‌ها و برداشتنِ ادعای بی‌پشتوانه («نصبِ آسان»، «باکیفیت») و سایزِ ناخوانا."""
+            placed = no_contact_cards(no_announcement(one_ending(place_points([s for s in own_contacts_only(plan["scenes"], store, known) if isinstance(s, dict)], plan.get("points"), idea))), idea)
+            return honest.clean([s for s in placed if isinstance(s, dict)], known, product=named, facts=true_facts)
+
+        scenes = ready(data)
+        lacking = " ".join(x for x in (missing_points(scenes, idea), hollow_plan(scenes, seconds)) if x)
         if lacking:                                  # یک بارِ دیگر با گفتنِ دقیقِ کمبود؛ اگر باز هم کم بود همان طرحِ اول می‌ماند
             try:
                 again = _call_json(prov, kit["user"] + "\n\n" + lacking, system, kit["schema"], temperature=0.5, num_predict=2400)
                 if isinstance(again.get("scenes"), list) and again["scenes"]:
-                    better = place_points(again["scenes"], again.get("points"), idea)
-                    if not missing_points(better, idea):
+                    better = ready(again)
+                    if not missing_points(better, idea) and not hollow_plan(better, seconds):
                         data, scenes = again, better
             except Exception as exc:  # noqa: BLE001 — تلاشِ دوم اختیاری است
-                logger.info("motion ai: second try for the promised items failed (%s)", exc)
-        # ادعای بی‌پشتوانه («نصبِ آسان»، «باکیفیت») و سایزِ ناخوانا پیش از هر چیزِ دیگر برداشته می‌شود
-        scenes = honest.clean([s for s in scenes if isinstance(s, dict)], honest.known_text(store, named, about, idea, *[f"{r.get('title')} {r.get('summary')}" for r in rows or []]),
-                              product=named, facts=product_facts(named, limit=6) if named is not None else None)
+                logger.info("motion ai: second try for the missing content failed (%s)", exc)
         if rows:
-            scenes = sense.news_first(credit_news(scenes, rows), rows)
+            scenes = sense.other_news(sense.news_only(sense.news_first(credit_news(scenes, rows), rows), rows, _instructs), rows)
+        if not rows and (named is None or not _BENEFIT.search(idea)):       # مزیتِ محصول از دادهٔ خودش و خبر از منبعش می‌آید؛ توصیه را متخصص می‌سنجد
+            fixed = true_advice(prov, idea, scenes)
+            scenes = honest.clean(fixed, known, product=named, facts=true_facts) if fixed is not scenes else scenes
+        scenes = sense.count_fits(sense.no_repeats(whole_cards(true_heading(scenes))))
+        scenes = sense.asked_button(scenes if rows else sense.kept_message(scenes, idea, _CTA_KINDS), idea, _CTA_KINDS, lang)
         scenes = with_product_photo(store_address(keep_contacts(scenes, idea), store), store, idea)
         if picture:
             scenes = scene_photo.with_scene_picture(scenes, store, data.get("picture"), aspect=aspect, news=bool(rows))
         spec, notes = salvage_scenes(scenes, base)
+        spec["scenes"] = no_dead_time(fit_seconds(spec["scenes"], seconds, lang=lang, promised=bool(wanted_points(idea))), seconds, lang=lang)
         return {"spec": polish(spec), "source": "ai", "message": "؛ ".join(notes), "title": str(data.get("title") or "")[:120],
                 "components": kit["ids"], "prompt_chars": kit["chars"]}
     except Exception as exc:  # noqa: BLE001 — هر شکستِ مسیر ⇒ پیش‌نویسِ ساده

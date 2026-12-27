@@ -23,7 +23,7 @@ import re
 from apps.common.fatext import contains_phrase, en_digits, fa_digits, normalize
 
 from . import hashtags as hashtag_tools
-from .caption_rules import count_emoji
+from .caption_rules import body_advice, count_emoji
 
 #: a Persian/Latin price whose thousands separator is followed by 1-2 digits,
 #: i.e. a number that lost its last zero(s): «600,00» «۶۰۰٬۰۰»
@@ -193,6 +193,9 @@ def check(caption, banned: list[str] | None = None, hook_counts: dict[str, int] 
         scan = _AUTO_SCAN.search(norm)
         if scan:
             add("unverified_claim", "«اسکنِ دستگاه» خودکار معرفی شده؛ طبقِ واقعیت‌های برند تا تأییدِ مربی چیزی ثبت نمی‌شود — این را بنویسید.", "auto-scan")
+        advice = body_advice(text)
+        if advice:
+            add("body_advice", advice, "body")
         glued = (brand or {}).get("slogan_glued")
         if glued and normalize(glued) in norm:
             add("slogan_spelling", f"شعارِ برند «{brand.get('slogan') or ''}» است؛ «{glued}» چسبیده نوشته شده — با همان فاصله‌ها بنویسید.", "slogan")

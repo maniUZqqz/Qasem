@@ -67,7 +67,7 @@ MAX_STEP = 0.35
 EVENT = "event"
 RHYTHM = "rhythm"
 MODES = {
-    "door": EVENT, "switch": EVENT, "camera": EVENT, "spray": EVENT, "pour": EVENT,
+    "door": EVENT, "switch": EVENT, "camera": EVENT, "spray": EVENT, "sprinkler": EVENT, "pour": EVENT,
     "clink": EVENT, "zipper": EVENT, "paper": EVENT, "cloth": EVENT,
     "footsteps": RHYTHM, "heels": RHYTHM, "keyboard": RHYTHM,
 }

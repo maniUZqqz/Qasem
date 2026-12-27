@@ -25,6 +25,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+from apps.common.fatext import half_spaces
+
 from . import media, poster
 from .models import ShootOutput, ShootTake
 from .plan import spoken_fact
@@ -336,7 +338,7 @@ def _render_video(output: ShootOutput, user, progress, take_slot) -> dict:
     caps = media.capabilities()
     stabilize = bool(opts.get("stabilize", True)) and caps["stabilize"]
     texts = opts.get("texts") or {}
-    headline = (texts.get("title") or plan.get("ad", {}).get("headline") or session.product.name).strip()
+    headline = half_spaces(texts.get("title") or plan.get("ad", {}).get("headline") or session.product.name).strip()
     feats = texts.get("features") if isinstance(texts.get("features"), list) else plan.get("features") or []
 
     # ── گوینده (اول، تا طولِ کارتِ پایانی را بدانیم)
@@ -415,7 +417,8 @@ def _render_video(output: ShootOutput, user, progress, take_slot) -> dict:
     card = poster.compose(base_img, size=(W, H), template=opts.get("template") or "bold",
                           texts={"title": headline, "features": [], "price": texts.get("price", plan.get("ad", {})
                                                                                    .get("price", "")),
-                                 "cta": texts.get("cta") or plan.get("ad", {}).get("cta", "")},
+                                 "cta": texts.get("cta") or plan.get("ad", {}).get("cta", ""),
+                                 "contact": texts.get("contact", poster.contact_line(session.store))},
                           logo=poster.store_logo(session.store) if opts.get("logo", True) else None,
                           brand=poster.brand_color(session.store), store_name=session.store.name)
     card_path = work / "outro.png"
@@ -512,12 +515,13 @@ def render_poster(output: ShootOutput, user=None, progress=lambda f, m: None) ->
     photo = Image.open(media.abs_path(take.file)).convert("RGB")
     img = poster.compose(
         photo, size=(W, H), template=output.template or "clean", cutout=cutout,
-        texts={"title": texts.get("title") or plan.get("ad", {}).get("headline") or session.product.name,
+        texts={"title": half_spaces(texts.get("title") or plan.get("ad", {}).get("headline") or session.product.name),
                "features": texts.get("features") if isinstance(texts.get("features"), list)
                else plan.get("features") or [],
                "price": texts.get("price", plan.get("ad", {}).get("price", "")),
                "old_price": texts.get("old_price", ""),
-               "cta": texts.get("cta") or plan.get("ad", {}).get("cta", "")},
+               "cta": texts.get("cta") or plan.get("ad", {}).get("cta", ""),
+               "contact": texts.get("contact", poster.contact_line(session.store))},
         logo=poster.store_logo(session.store) if opts.get("logo", True) else None,
         brand=poster.brand_color(session.store), store_name=session.store.name)
     steps.append({"step": "طرحِ «" + poster.TEMPLATES.get(output.template, output.template) + "» با متن، قیمت، لوگو",

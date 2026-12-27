@@ -20,13 +20,13 @@ import numpy as np
 from PIL import Image
 
 from .. import textlayer
-from . import colorx, grid, render, typo
+from . import analyze, colorx, grid, render, typo
 
 TEXT_KINDS = ("text", "badge_text")
 LARGE_SIZE = 0.045          # کسری از پهنا (≈ ۴۹px در ۱۰۸۰) — «متنِ درشت» برای WCAG
 LARGE_BOLD = 0.035
-PENALTY = {"contrast": 16, "safe": 9, "overlap": 12, "tiny": 7, "product": 10, "hierarchy": 5, "balance": 4, "fonts": 3}
-CAPS = {"contrast": 40, "safe": 20, "overlap": 24, "tiny": 14, "product": 20, "hierarchy": 5, "balance": 4, "fonts": 3}
+PENALTY = {"cut": 14, "face": 24, "contrast": 16, "safe": 9, "overlap": 12, "tiny": 7, "product": 10, "hierarchy": 5, "balance": 4, "fonts": 3}
+CAPS = {"cut": 28, "face": 48, "contrast": 40, "safe": 20, "overlap": 24, "tiny": 14, "product": 20, "hierarchy": 5, "balance": 4, "fonts": 3}
 
 
 def text_rect(layer: dict, W: int, H: int) -> list[float]:
@@ -150,6 +150,9 @@ def check(asset, build: dict, bg: np.ndarray | None = None) -> dict:
         floor = typo.MIN_KEY_LEGIBLE if meta[l["id"]].get("role") in ("title", "hero", "display", "price") else typo.MIN_LEGIBLE
         if l["size"] < floor - 1e-6 and meta[l["id"]].get("kind") == "text":
             issues.append({"kind": "tiny", "layer": l["id"], "text": f"متنِ «{l['text'][:18]}» روی گوشی خیلی ریز است"})
+    for l in texts:
+        if l["text"].rstrip().endswith("…"):
+            issues.append({"kind": "cut", "layer": l["id"], "text": f"متنِ «{l['text'][:18]}» کامل جا نشده و بریده است"})
     ids = [l["id"] for l in texts if meta[l["id"]].get("kind") == "text"]
     for i, a in enumerate(ids):
         for b in ids[i + 1:]:
@@ -157,6 +160,12 @@ def check(asset, build: dict, bg: np.ndarray | None = None) -> dict:
             small = min(grid.area(rects[a]), grid.area(rects[b]))
             if small > 0 and ov / small > 0.06:
                 issues.append({"kind": "overlap", "layer": b, "other": a, "text": "دو متن روی هم افتاده‌اند"})
+    heads = (build.get("analysis") or {}).get("faces") or []
+    if heads and not build.get("product_box"):         # عکسِ خودِ کاربر در زمینه است: هیچ نوشته و برچسبی روی صورتِ کسی نیست
+        covers = [(i, rects[i]) for i in ids] + [(i, m["rect"]) for i, m in meta.items() if m.get("kind") == "badge" and m.get("rect")]
+        for i, r in covers:
+            if analyze.face_cover(r, heads) > 0.12:
+                issues.append({"kind": "face", "layer": i, "text": "نوشته یا برچسب روی صورتِ آدمِ عکس افتاده است"})
     pbox = build.get("product_box")
     if pbox:
         for i in ids:
@@ -221,7 +230,10 @@ def _apply_plate(build: dict, layer: dict, text_color: str) -> None:
         max_h = (rect[3] - rect[1]) * H - 2 * pad_px
         if max_w < 60 or max_h < 20:
             break
-        typo.fit_text(layer, W, max_w, max_h, min_size=floor, max_lines=int(m.get("max_lines") or 3))
+        size0, text0, lines = layer["size"], layer["text"], int(m.get("max_lines") or 3)
+        fit = typo.fit_text(layer, W, max_w, max_h, min_size=floor, max_lines=lines)
+        if role in ("title", "hero", "display") and not fit["truncated"]:
+            typo.no_orphan(layer, text0, size0, W, max_w, max_h, lines, fit)          # کادر جا را تنگ‌تر کرده؛ دوباره واژهٔ تنها نماند
         typo.tighten_width(layer, W, cap_px=max_w)
 
 

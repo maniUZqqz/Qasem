@@ -26,10 +26,14 @@ FINGER_PRESETS = {
     'open': {'thumb': 0.0, 'index': 0.02, 'middle': 0.03, 'ring': 0.04, 'pinky': 0.05},
     'grip': {'thumb': 0.55, 'index': 0.62, 'middle': 0.68, 'ring': 0.72, 'pinky': 0.75},
     'pinch': {'thumb': 0.45, 'index': 0.5, 'middle': 0.42, 'ring': 0.5, 'pinky': 0.55},
-    'point': {'thumb': 0.5, 'index': 0.0, 'middle': 0.85, 'ring': 0.9, 'pinky': 0.9},
-    'fist': {'thumb': 0.7, 'index': 0.95, 'middle': 0.95, 'ring': 0.95, 'pinky': 0.95},
-    'thumbs_up': {'thumb': -0.1, 'index': 0.95, 'middle': 0.95, 'ring': 0.95, 'pinky': 0.95},
+    'point': {'thumb': 0.5, 'index': 0.0, 'middle': 1.1, 'ring': 1.15, 'pinky': 1.15},
+    # مشتِ واقعی حدودِ ۲۴۵ درجه خم می‌خواهد (۱٫۳ برابرِ CURL_MAX)؛ با ۰٫۹۵ دست نیمه‌باز می‌ماند
+    'fist': {'thumb': 0.7, 'index': 1.3, 'middle': 1.3, 'ring': 1.3, 'pinky': 1.3},
+    # aside منفی = شست از انگشت‌ها دور و رو به بالا
+    'thumbs_up': {'thumb': -0.1, 'index': 1.3, 'middle': 1.3, 'ring': 1.3, 'pinky': 1.3, 'aside': -24.0},
     'spread': {'thumb': -0.05, 'index': 0.0, 'middle': 0.0, 'ring': 0.02, 'pinky': 0.03},
+    # گرفتنِ لبهٔ چیزِ تخت (گوشی، کارت): چهار انگشت روی لبه، شست پشتِ آن (aside = درجهٔ کنار رفتنِ شست) ⇐ صفحه کاملاً دیده می‌شود
+    'edge': {'thumb': 0.15, 'index': 0.7, 'middle': 0.74, 'ring': 0.76, 'pinky': 0.74, 'aside': 34.0},
 }
 CURL_MAX = (0.9, 1.4, 1.0)      # بیشترین خمِ هر بندِ انگشت (رادیان) در curl=1
 
@@ -179,11 +183,14 @@ class ActorRig:
             'noise.R': Channel(1, [1.0]), 'noise.L': Channel(1, [1.0]),
             # آرنج چقدر به بیرون باز شود (۰ = چسبیده به پهلو، ۱ = کاملاً بیرون) — جهتِ قطبِ IK از این و جای دست
             'elbow.R': Channel(1, [0.25]), 'elbow.L': Channel(1, [0.25]),
+            # ۱ = آرنج جلوی تنه (دستِ روی سینه)؛ وگرنه ساعد از درونِ بدن رد می‌شود
+            'elbow_fwd.R': Channel(1, [0.0]), 'elbow_fwd.L': Channel(1, [0.0]),
         }
         for s in SIDES:
             self.ch['hand.%s' % s] = Channel(3, self.neutral_pos(s)[:])
             self.ch['handrot.%s' % s] = QuatChannel(self.neutral_rot(s))
             self.ch['fingers.%s' % s] = Channel(5, [FINGER_PRESETS['relaxed'][f] for f in FINGERS])
+            self.ch['thumb.%s' % s] = Channel(1, [0.0])                    # شست چند درجه به پشتِ دست کنار رفته
         self._build_targets(coll)
         self._calibrate()
 
@@ -257,6 +264,26 @@ class ActorRig:
         L = self.L
         return L['shoulder.' + s] + Vector((SIGN[s] * 0.045, -0.055, -0.955 * L['arm_len.' + s]))
 
+    def lean_for(self, s, wrist, most=34.0):
+        """برای رسیدنِ مچ به این نقطه تنه چند درجه خم شود و لگن چقدر پایین بیاید؟ خروجی: (درجه، متر).
+
+        شانه را با همان تقسیمِ خم روی مهره‌ها (مثلِ realize) جلو می‌برد و کمترین خمی را برمی‌گزیند که بازو تقریباً کشیده به هدف برسد؛ اگر با خمِ ``most``
+        هم نرسید بقیه را زانوها (پایین آمدنِ لگن، حداکثر ۶ سانت) می‌دهند. چرا: با تخمینِ قبلی دست ۵ سانت مانده به محصول می‌ایستاد و محصول می‌پرید."""
+        spine = self.roles['spine']
+        wts = self.roles.get('spine_weights') or [1.0 / len(spine)] * len(spine)
+        reach = 0.955 * self.L['arm_len.' + s]
+
+        def gap(deg):
+            p = self.L['shoulder.' + s].copy()
+            for b, w in reversed(list(zip(spine, wts))):
+                h = self.bone(b).head_local
+                p = h + Matrix.Rotation(math.radians(deg * w), 3, 'X') @ (p - h)
+            return (Vector(wrist) - p).length - reach
+        deg = 4.0
+        while deg < most and gap(deg) > 0:
+            deg += 1.0
+        return deg, -min(0.06, max(0.0, gap(deg)))
+
     def neutral_rot(self, s):
         """کفِ دست رو به ران و کمی رو به عقب، انگشت‌ها پایین و کمی جلو
 
@@ -266,12 +293,24 @@ class ActorRig:
         # کفِ دست رو به ران و کمی رو به عقب، انگشت‌ها پایین و کمی جلو
         return self.hand_rot(s, Vector((-SIGN[s] * 0.05, -0.2, -1)), Vector((-SIGN[s], 0.35, 0)))
 
-    def pole_for(self, s, hand, out=0.25):
+    def front(self, x, z, r=0.03):
+        """سطحِ جلوی تنه (با لباس) در این نقطه: y ِ جلوترین رأس‌ها در فضای بازیگر. ورودی: x، z به متر، r = شعاعِ جست‌وجو؛ خروجی: y.
+
+        استخوانِ سینه وسطِ بدن است و لباس ۲۱ سانت جلوتر از آن؛ دستی که از روی استخوان جا می‌گرفت درونِ بدن می‌رفت."""
+        if not hasattr(self, '_skin'):
+            inv, self._skin = self.arm.matrix_world.inverted(), []
+            for m in self.meshes:
+                M = inv @ m.matrix_world
+                self._skin += [M @ v.co for v in m.data.vertices]
+        near = [v.y for v in self._skin if abs(v.x - x) < r and abs(v.z - z) < r]
+        return min(near) if near else self.L['chest'].y - 0.2
+
+    def pole_for(self, s, hand, out=0.25, fwd=0.0):
         """جای قطبِ IK ِ آرنج برای این جای دست: همیشه «پایین و عقب و کمی بیرون» نسبت به خطِ شانه-مچ.
         فقط مؤلفهٔ عمود بر بازو اثر دارد ⇐ دستِ آویزان: آرنج رو به عقب؛ دستِ جلوی سینه: آرنج رو به پایین؛
         دستِ بالا (سلام): آرنج پایین و بیرون — نه افقی و کناری."""
         sh = self.L['shoulder.' + s]
-        k = Vector((SIGN[s] * (0.12 + 0.5 * out), 0.55, -0.8)).normalized()
+        k = Vector((SIGN[s] * (0.12 + 0.5 * out), 0.55 - 0.9 * fwd, -0.8 + 0.3 * fwd)).normalized()
         return (sh + Vector(hand)) * 0.5 + k * 0.45
 
     def hand_rot(self, s, fingers, palm):
@@ -343,8 +382,27 @@ class ActorRig:
             c.target = self.t['look_eyes']
             ax = r.get('eye_forward_axis') or 'auto'
             c.track_axis = self._axis_toward(e, Vector((0, -1, 0))) if ax == 'auto' else ax
+            self._limit_eye(e, c.track_axis[-1])
         for pbn in self.pb:
             pbn.rotation_mode = 'QUATERNION'
+
+    def _limit_eye(self, bone_name, forward):
+        """چرخشِ چشم را محدود می‌کند: ۷ درجه پایین، ۱۴ درجه بالا، ۲۸ درجه به کنار؛ بقیهٔ نگاه را سر می‌برد.
+
+        چرا: وقتی مجری به گوشیِ جلوی سینه‌اش نگاه می‌کرد مردمک زیرِ پلک می‌رفت و چشم یک‌دست سفید می‌شد. پایین تنگ‌تر است چون پلکِ بالا با چشم
+        پایین نمی‌آید و سفیدیِ بالای مردمک حالتِ وحشت‌زده می‌سازد."""
+        M = self.bone(bone_name).matrix_local.to_3x3()
+        sides = [i for i, nm in enumerate('XYZ') if nm != forward]
+        nod = max(sides, key=lambda i: abs(M[0][i]))                       # محوری که چپ‌به‌راست است ⇐ بالا و پایینِ نگاه
+        c = self.pb[bone_name].constraints.new('LIMIT_ROTATION')
+        c.owner_space = 'LOCAL'
+        for i in sides:
+            nm, low, high = 'xyz'[i], 28.0, 28.0
+            if i == nod:                                                   # چرخشِ مثبت دورِ محورِ چپ‌به‌راست نگاه را پایین می‌برد
+                low, high = (14.0, 7.0) if M[0][i] > 0 else (7.0, 14.0)
+            setattr(c, 'use_limit_' + nm, True)
+            setattr(c, 'min_' + nm, -math.radians(low))
+            setattr(c, 'max_' + nm, math.radians(high))
 
     def _chain(self, tip, base):
         """تعدادِ استخوان‌های زنجیرهٔ IK از tip تا base (با هر تعداد استخوانِ پیچش در میان)."""
@@ -388,7 +446,7 @@ class ActorRig:
         return self.arm.matrix_world @ (pb.tail if tail else pb.head)
 
     def _calibrate(self):
-        """زاویهٔ قطبِ IK و جهتِ خمِ انگشت‌ها را خودکار از روی اسکلت پیدا می‌کند (برای هر اسکلت درست است)."""
+        """زاویهٔ قطبِ IK را خودکار از روی اسکلت پیدا می‌کند و محورِ خمِ هر بندِ انگشت را حساب می‌کند (برای هر اسکلت درست است)."""
         vl = bpy.context.view_layer
         r = self.roles
         for s in SIDES:
@@ -412,34 +470,57 @@ class ActorRig:
                     best = (d, deg)
             c.pole_angle = math.radians(best[1])
         vl.update()
-        # خمِ انگشت: محوری که نوکِ انگشت را به سمتِ کفِ دست می‌برد
-        self.curl = {}
-        for s in SIDES:
-            fm = r['fingers.%s' % s]
-            p_world = (self.root.matrix_world.to_3x3() @ self.hand_rest[s]['p0']).normalized()
-            palm_pt = self.arm.matrix_world @ (self.L['palm_center.' + s] + self.hand_rest[s]['p0'] * 0.03)
-            self.curl[s] = {}
-            for fname in (FINGERS if fm else ()):
-                chain = fm[fname]
-                best = None
-                for axis in ((1, 0, 0), (0, 0, 1)):
-                    for sign in (1, -1):
-                        tip0 = self._world(chain[-1], True)
-                        for b in chain:
-                            self.pb[b].rotation_quaternion = Quaternion(axis, 0.35 * sign)
-                        vl.update()
-                        tip1 = self._world(chain[-1], True)
-                        for b in chain:
-                            self.pb[b].rotation_quaternion = Quaternion()
-                        vl.update()
-                        score = (tip1 - tip0).dot(p_world) + ((tip0 - palm_pt).length - (tip1 - palm_pt).length)
-                        if fname != 'thumb' and axis != (1, 0, 0):
-                            score -= 1.0     # چهار انگشت فقط روی محورِ X خم می‌شوند
-                        if best is None or score > best[0]:
-                            best = (score, axis, sign)
-                self.curl[s][fname] = (Vector(best[1]), best[2])
+        # خمِ انگشت: محورِ هر بند، از هندسهٔ حالتِ استراحت (بی ژست و بی آزمون‌وخطا)
+        self.curl = {s: {f: self._curl_axes(s, f) for f in (FINGERS if r['fingers.%s' % s] else ())} for s in SIDES}
+        self.aside = {s: self._aside_axis(s) for s in SIDES if r['fingers.%s' % s]}
         log('rig', self.id, 'poles', [round(math.degrees(self.t[k].pole_angle)) for k in ('ik.R', 'ik.L', 'ik2.R', 'ik2.L')],
-            'curl', {s: {f: (tuple(v[0]), v[1]) for f, v in self.curl[s].items()} for s in SIDES})
+            'curl', {s: {f: tuple(round(x, 2) for x in v[0]) for f, v in self.curl[s].items()} for s in SIDES})
+
+    def finger_quats(self, s, fname, curl, aside=0.0):
+        """چرخشِ محلیِ هر بندِ یک انگشت برای مقدارِ خم (۰ تا ۱)؛ aside = درجهٔ کنار رفتنِ شست."""
+        k = 0.8 if fname == 'thumb' else 1.0
+        out = [Quaternion(ax, curl * CURL_MAX[i] * k) for i, ax in enumerate(self.curl[s][fname])]
+        if fname == 'thumb' and aside:
+            out[0] = Quaternion(self.aside[s], math.radians(aside)) @ out[0]
+        return out
+
+    def finger_points(self, s, fname, curl, aside=0.0, per_bone=4):
+        """نقطه‌های روی دو بندِ آخرِ انگشت نسبت به مچ (بی تغییرِ ژست): برای سنجیدنِ اینکه انگشت کجا به محصول می‌رسد."""
+        parent = self.bone(self.roles['arm.%s' % s]['hand']).matrix_local
+        M, prev, pts = Matrix.Identity(4), parent, []
+        for i, (name, q) in enumerate(zip(self.roles['fingers.%s' % s][fname], self.finger_quats(s, fname, curl, aside))):
+            bone = self.bone(name)
+            M = M @ prev.inverted() @ bone.matrix_local @ q.to_matrix().to_4x4()
+            prev = bone.matrix_local
+            if i:
+                pts += [M @ Vector((0, bone.length * (j + 1) / per_bone, 0)) for j in range(per_bone)]
+        return pts
+
+    def _aside_axis(self, s):
+        """محورِ محلیِ بندِ اولِ شست؛ چرخشِ مثبت شست را از جلوی کفِ دست به کنار و پشتِ انگشت‌ها می‌برد (برای گرفتنِ لبهٔ گوشی)."""
+        rest, bone = self.hand_rest[s], self.bone(self.roles['fingers.%s' % s]['thumb'][0])
+        along = (bone.tail_local - bone.head_local).normalized()
+        axis = along.cross((rest['f0'] * 0.85 - rest['p0'] * 0.5).normalized())
+        return (bone.matrix_local.to_3x3().inverted() @ axis).normalized()
+
+    def _curl_axes(self, s, fname):
+        """محورِ محلیِ هر بندِ یک انگشت؛ چرخشِ مثبت دورِ آن، بند را به سمتِ کفِ دست می‌بندد.
+
+        محور = راستای بند × جهتی که باید به آن خم شود: برای چهار انگشت عمود بر کفِ دست، برای شست نقطه‌ای جلوی کفِ دست (شست روبه‌روی انگشت‌ها می‌نشیند).
+        چرا هندسی: پیش‌تر جهت با آزمون‌وخطا پیدا می‌شد، ولی دست در آن لحظه پایین بود و کفِ دست از حالتِ استراحت خوانده می‌شد ⇐ همهٔ انگشت‌ها برعکس
+        (به سمتِ پشتِ دست) خم می‌شدند و مجری گوشی را با دستِ باز «چسبیده به مچ» نشان می‌داد."""
+        p0 = self.hand_rest[s]['p0'].normalized()
+        goal = self.L['palm_center.' + s] + p0 * 0.045
+        axes = []
+        for b in self.roles['fingers.%s' % s][fname]:
+            bone = self.bone(b)
+            along = (bone.tail_local - bone.head_local).normalized()
+            to = (goal - bone.head_local).normalized() if fname == 'thumb' else p0
+            axis = along.cross(to)
+            if axis.length < 1e-3:
+                axis = along.cross(p0)
+            axes.append((bone.matrix_local.to_3x3().inverted() @ axis).normalized())
+        return axes
 
     # ───────── API ِ حرکت‌ها (همه در فضای بازیگر، زمان = فریم)
     def key_hand(self, s, frame, pos=None, rot=None, mode='auto'):
@@ -460,6 +541,7 @@ class ActorRig:
         vals = dict(FINGER_PRESETS.get(preset, FINGER_PRESETS['relaxed']) if isinstance(preset, str) else preset)
         vals.update(override)
         self.ch['fingers.' + s].key(frame, [vals[f] for f in FINGERS], mode)
+        self.ch['thumb.' + s].key(frame, vals.get('aside', 0.0), mode)
 
     def key_spine(self, frame, pitch=0.0, yaw=0.0, roll=0.0, mode='auto'):
         """خمشِ ستون فقرات (pitch، yaw، roll) را کلید می‌زند.
@@ -608,9 +690,9 @@ class ActorRig:
             anim.bulk_keys(self.t['hand.' + s], 'location', frames, locs)
             anim.bulk_keys(self.t['hand.' + s], 'rotation_quaternion', frames, rots)
             # قطبِ آرنج از جای واقعیِ دست
-            ech = self.ch['elbow.' + s]
+            ech, efw = self.ch['elbow.' + s], self.ch['elbow_fwd.' + s]
             anim.bulk_keys(self.t['pole.' + s], 'location', frames,
-                           [self.pole_for(s, hand_locs[s][i], ech.value(f)[0])[:] for i, f in enumerate(frames)])
+                           [self.pole_for(s, hand_locs[s][i], ech.value(f)[0], efw.value(f)[0])[:] for i, f in enumerate(frames)])
             # انگشت‌ها: دیرتر از دست + رهاتر هنگامِ حرکتِ تند + ریزتغییرِ جدا برای هر انگشت
             fch = self.ch['fingers.' + s]
             raw = [fch.value(f) for f in frames]
@@ -631,12 +713,10 @@ class ActorRig:
                     v = v + (relaxed[fi] - v) * drag
                     v += anim.noise1(t * 0.45, sd + 31 + fi * 3) * 0.025 * g
                     vals.append(v)
+                aside = self.ch['thumb.' + s].value(f)[0]
                 for fi, fname in enumerate(FINGERS):
-                    axis, sign = self.curl[s][fname]
-                    c = vals[fi]
-                    for bi, b in enumerate(fm[fname]):
-                        ang = c * CURL_MAX[bi] * sign * (0.8 if fname == 'thumb' else 1.0)
-                        per_bone.setdefault(b, []).append(Quaternion(axis, ang)[:])
+                    for b, q in zip(fm[fname], self.finger_quats(s, fname, vals[fi], aside)):
+                        per_bone.setdefault(b, []).append(q[:])
             bone_q.update(per_bone)
         # همراهیِ تنه با دست‌ها
         couple = []

@@ -522,7 +522,12 @@ class Up3dRenderTests(TestCase):
         proj, plan_job = U.create_project(self.owner, {"product_name": "برنامه", "description": "یک جملهٔ کوتاه دربارهٔ برنامه.", "brand": self.store.name},
                                           mode="template", template="showcase", title=f"{self.store.name} — ویدیوی سه‌بعدیِ کوتاه")
         U.process_plan(plan_job)
-        self.assertIn(default, json.dumps(proj.current.document, ensure_ascii=False))          # شرطِ آزمون: صحنهٔ قدیمی همان ایراد را دارد
+        # از ۴٫۵۶ خودِ موتور نامِ برند را می‌نویسد؛ صحنهٔ قدیمیِ پایگاه (با نامِ آپ‌مارکت) این‌جا دستی ساخته می‌شود
+        ver = proj.current
+        old = json.dumps(ver.document, ensure_ascii=False)
+        self.assertIn(f"به {self.store.name} پیام بدید", old)
+        ver.document = json.loads(old.replace(f"به {self.store.name} پیام بدید", f"از {default} سفارش بدید"))
+        ver.save()
         self.assertEqual(proj.current.number, 1)
         res = self._run()
         self.assertTrue(res["ok"], res)

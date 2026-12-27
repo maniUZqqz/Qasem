@@ -51,6 +51,9 @@ STOPWORDS = {
     "همراه", "طرح", "سری", "نوع", "کد", "محصول", "کالا", "ارسال", "رایگان",
     "تخفیف", "پیشنهاد", "شگفت", "انگیز", "the", "and", "for", "with", "of",
     "new", "original", "pack", "buy", "price", "model",
+    # what a half-space leaves behind («ضربه‌ای» → «ضربه ای»): two titles that share
+    # only «ای» share nothing.
+    "ای", "ها", "های", "هایی", "ترین", "می",
 }
 
 #: Unit words glued to the preceding number («250 گرم» → "250g").

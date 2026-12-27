@@ -7,7 +7,7 @@
 * بندِ فهرست/کارتِ نادرست حذف می‌شود و جایش مشخصهٔ واقعیِ کالا می‌آید؛ اگر کمتر از دو بند ماند کلِ صحنه حذف می‌شود.
 * زیرتیتر، نشان و یادداشتِ نادرست خالی می‌شود؛ تیترِ نادرست نامِ کالا می‌شود؛ جملهٔ کاملِ نادرست (`text`) صحنه‌اش حذف می‌شود.
 * چیزی که در یک فهرستِ پیش از این آمده دوباره فهرست نمی‌شود.
-معیارِ ادعا همان معیارِ پوستر است: `apps.content.poster_copy.unsupported`؛ واژه‌ای که خودِ کاربر در ایده نوشته یا در خبر آمده آزاد است.
+اندازهٔ ناقص کامل و اندازهٔ نادرست حذف می‌شود (`apps.common.sizes`). معیارِ ادعا همان معیارِ پوستر است: `apps.content.poster_copy.unsupported`؛ واژه‌ای که خودِ کاربر در ایده نوشته یا در خبر آمده آزاد است.
 
 استفاده: `apps.motion.ai.script_from_idea`. آزمون: `apps.motion.tests_honest`.
 """
@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import re
 
+from apps.common import sizes
 from apps.common.fatext import normalize
 
 #: فهرستِ متنیِ صحنه‌ها؛ در این‌ها هر بند یک ادعاست
@@ -29,6 +30,8 @@ _FRACTION = re.compile(r"(?<![\d۰-۹])[1-9۱-۹]\s*/\s*[248۲۴۸]")
 _PLAIN_BIG = re.compile(r"(?<![\d۰-۹/.])[1-9۱-۹][0-9۰-۹](?![\d۰-۹/.])")
 _UNIT = re.compile(r"میلی|سانتی|متر|اینچ|\bmm\b|\bcm\b|\bin\b|\"", re.I)
 _CONTACT = re.compile(r"تماس با ما")
+#: واژه‌ای که مدل به‌جای واژهٔ درست می‌نویسد؛ فقط وقتی عوض می‌شود که خودِ کاربر آن را نگفته باشد («برنامه‌نویسی در کمتر از یک دقیقه» برای برنامهٔ تمرین)
+_SLIPS = ((re.compile("برنامه[\u200c ]?نویسی"), "برنامه‌ریزی"),)
 
 
 def _bad_keys(product) -> set:
@@ -56,9 +59,19 @@ def clean(scenes: list, known: str, *, product=None, facts: list | None = None) 
 
     ورودی: صحنه‌ها، `known` (خروجیِ `known_text`)، محصول، مشخصه‌های واقعیِ کوتاه (`product_facts`) برای پر کردنِ جای خالی؛
     خروجی: فهرستِ تازه. اگر کمتر از دو صحنه بماند همان ورودی برمی‌گردد تا فیلم خالی نشود."""
-    from apps.content.poster_copy import unsupported
+    from apps.content.poster_copy import CLICHE, unsupported
 
     keys, spare, shown = _bad_keys(product), list(facts or []), set()
+
+    def sized(value):
+        """اندازهٔ ناقص («۱/۲ اینچ» برای ۱ ۱/۲) در هر متنِ صحنه کامل می‌شود."""
+        if isinstance(value, str):
+            for wrong, right in _SLIPS:
+                value = value if wrong.search(known) else wrong.sub(right, value)
+            return sizes.true_sizes(value, known)
+        if isinstance(value, list):
+            return [sized(v) for v in value]
+        return {k: sized(v) for k, v in value.items()} if isinstance(value, dict) else value
 
     def wrong(text) -> bool:
         text = str(text or "")
@@ -100,7 +113,7 @@ def clean(scenes: list, known: str, *, product=None, facts: list | None = None) 
         if not isinstance(scene, dict) or scene.get("type") in _SKIP:
             result.append(scene)
             continue
-        scene, keep = dict(scene), True
+        scene, keep = sized(scene), True
         for key in _OPTIONAL:
             if isinstance(scene.get(key), str) and wrong(scene[key]):
                 scene.pop(key)
@@ -117,6 +130,8 @@ def clean(scenes: list, known: str, *, product=None, facts: list | None = None) 
         for key in ("text", "caption"):
             if isinstance(scene.get(key), str) and wrong(scene[key]):
                 keep = False
+        if scene.get("type") == "cta" and scene.get("button") and CLICHE.search(normalize(scene.get("title") or "")):
+            scene["title"] = scene.pop("button")                       # «ABAone همراه شماست» بیننده را جایی نمی‌برد؛ خودِ دعوت بزرگ نوشته می‌شود
         if isinstance(scene.get("title"), str) and scene.get("type") != "cta" and wrong(scene["title"]):
             if product is None:
                 keep = False

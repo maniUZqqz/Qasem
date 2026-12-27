@@ -70,7 +70,7 @@ class CaptionTruthTests(TestCase):
         ok, problems = prompt.validate_captions(parsed, {"INSTAGRAM"}, product=self.valve, strict=False)
         self.assertTrue(ok, problems)
         item = parsed["captions"][0]
-        self.assertEqual(item["long"], "• هر ردیفِ باغ جدا آب می‌گیرد و شیرِ خودش را دارد.")
+        self.assertEqual(item["long"], "هر ردیفِ باغ چه شیری می‌خواهد؟\n• هر ردیفِ باغ جدا آب می‌گیرد و شیرِ خودش را دارد.")      # با قلاب آغاز می‌شود
         self.assertTrue(item["short"].startswith("هر ردیفِ باغ چه شیری می‌خواهد؟"))
         self.assertEqual(len(parsed["weak"]), 2)
         self.assertIn("پربار", prompt.retry_note(parsed["weak"]))

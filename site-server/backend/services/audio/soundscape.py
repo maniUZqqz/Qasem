@@ -130,6 +130,8 @@ CATALOGUE: dict[str, SoundKind] = {k.key: k for k in (
               ("unbox", "unboxing", "opens the box", "box opens", "unwraps", "lid opens"), 2.5),
     SoundKind("spray", "اسپری عطر", SPOT, ("perfume spray",),
               ("sprays", "spraying", "sprayed", "spritz", "mists"), 1.5),
+    SoundKind("sprinkler", "آبپاش مزرعه", SPOT, ("garden sprinkler", "lawn sprinkler water", "irrigation sprinkler"),
+              ("sprinkler sprays", "sprinkler rotates", "sprinkler rotating", "irrigates"), 4.0),
     SoundKind("switch", "کلید برق", SPOT, ("light switch click",),
               ("switches on", "switch on", "turns on the", "lamp turns on", "light turns on",
                "flicks the switch", "lights up"), 0.8),
@@ -457,7 +459,7 @@ MUST_MENTION = {
     "camera": ("camera", "shutter"), "cloth": ("cloth", "fabric", "rustl", "clothes"),
     "zipper": ("zip",), "pour": ("pour",), "clink": ("clink", "glass"),
     "keyboard": ("keyboard", "typing"), "paper": ("paper", "cardboard", "box", "unbox", "package"),
-    "spray": ("spray", "aerosol", "perfume"), "switch": ("switch", "click"),
+    "spray": ("spray", "aerosol", "perfume"), "sprinkler": ("sprinkler", "irrigation"), "switch": ("switch", "click"),
 }
 
 #: Words that disqualify a recording for any category: things that would make
@@ -686,6 +688,9 @@ def _score(text: str, kind: SoundKind) -> float:
     return score
 
 
+_IRRIGATION = re.compile(r"sprinkler|irrigat|\bhose\b|crop field|greenhouse", re.I)
+
+
 def plan_scene(scene, *, ambience: bool = True, effects: bool = True) -> dict:
     """{"ambience": key|None, "effects": [{"key", "at"}]} for one scene.
 
@@ -723,6 +728,8 @@ def plan_scene(scene, *, ambience: bool = True, effects: bool = True) -> dict:
         if isinstance(wanted, list):
             for item in wanted[:2]:
                 key = item.get("key") if isinstance(item, dict) else item
+                if key == "spray" and _IRRIGATION.search(text):
+                    key = "sprinkler"                  # پاششِ آبپاشِ مزرعه صدای شیشهٔ عطر ندارد (فیلمِ ۲۴ اباوان)
                 if key in CATALOGUE and CATALOGUE[key].kind == SPOT:
                     at = item.get("at") if isinstance(item, dict) else None
                     try:

@@ -123,6 +123,48 @@ class SenseTests(SimpleTestCase):
             scene = {"type": "cta", "title": "چغر", "button": button}
             self.assertIs(sense.cta_button(scene), scene, button)
 
+    def test_an_empty_or_repeated_slide_is_dropped(self):
+        head = {"type": "title", "title": "نخستین طلای والیبال ایران در جهان", "duration": 4.5}
+        cards = {"type": "feature_cards", "title": "رکوردها", "cards": [{"title": "قهرمانی", "text": "تیم زیر ۱۷ سال پسر ایران"},
+                                                                      {"title": "تیم رویایی", "text": "سه بازیکن ایرانی انتخاب شدند"}]}
+        bare = {"type": "title", "title": "آمار و ارقام", "duration": 3.5}
+        same = {"type": "checklist", "title": "نکات مهم", "items": ["تیم زیر ۱۷ سال ایران قهرمان شد", "سه بازیکن ایرانی در تیم رویایی انتخاب شدند"]}
+        fresh = {"type": "checklist", "title": "بعدش چه؟", "items": ["مسابقهٔ بعدی مهرِ سالِ آینده است", "ثبت‌نامِ اردوی تازه از فردا باز می‌شود"]}
+        self.assertEqual(sense.no_repeats([head, bare, cards, same, fresh, CTA]), [head, cards, fresh, CTA])
+        self.assertEqual(sense.no_repeats([head, bare, CTA]), [head, bare, CTA])                       # فیلم زیرِ سه صحنه نمی‌رود
+        told = {**bare, "subtitle": "فدراسیونِ جهانی گزارش داد"}
+        self.assertEqual(sense.no_repeats([head, told, cards, CTA]), [head, told, cards, CTA])
+
+    def test_one_story_and_the_rest_with_their_own_sources(self):
+        """زیرِ خبرِ هاکی، کشتی و پاراگلایدر آمده بود با یک منبع؛ خبرهای دیگر صحنه و منبعِ خودشان را دارند."""
+        rows = [{"title": "لیگ برتر هاکی روی یخ زنان؛ قهرمانی استقلال در نخستین حضور", "publisher": "ایرنا", "published": "",
+                 "summary": "تیم استقلال با شکست حریف در فینال جام را بالای سر برد. رقابت‌ها در تهران بود."},
+                {"title": "امیرحسین زارع برترین آزادکار جهان شد", "publisher": "ایسنا", "published": "", "summary": ""},
+                {"title": "برترین‌های پاراگلایدینگ قهرمانی ایران معرفی شدند", "publisher": "مهر", "published": "", "summary": ""}]
+        head = {"type": "title", "duration": 4.5, "title": rows[0]["title"], "kicker": "منبع: ایرنا"}
+        mixed = {"type": "feature_cards", "duration": 7.0, "title": "برترین‌ها", "cards": [{"title": "امیرحسین زارع", "text": "برترین آزادکار جهان شد."},
+                                                                                       {"title": "پاراگلایدینگ", "text": "معرفی برترین‌های پاراگلایدینگ قهرمانی ایران."}]}
+        out = sense.other_news([head, mixed, CTA], rows)
+        self.assertEqual([s["type"] for s in out], ["title", "kinetic_title", "feature_cards", "cta"])
+        self.assertIn("فینال", out[1]["text"])
+        self.assertEqual((out[2]["title"], [c["title"] for c in out[2]["cards"]]), ("خبرهای دیگرِ امروز", ["ایسنا", "مهر"]))
+        same = {"type": "feature_cards", "title": "جزئیات", "cards": [{"title": "فینال", "text": "تیم استقلال حریف را شکست داد"}, {"title": "مکان", "text": "رقابت‌ها در تهران بود"}]}
+        self.assertIn(same, sense.other_news([head, same, CTA], rows))
+        self.assertEqual(sense.other_news([head, mixed], []), [head, mixed])
+        from apps.motion import ai
+        told = {**same, "cards": same["cards"] + [{"title": "منبع", "text": "خبر از ایرنا منتشر شد."}]}
+        self.assertEqual(len(sense.news_only([head, told, CTA], rows, ai._instructs)[1]["cards"]), 2)
+
+    def test_the_promised_number_is_the_number_of_rows(self):
+        """موشنِ «سه اشتباهِ رایج» اباوان فقط دو ردیف داشت؛ عددِ عنوان با ردیف‌ها یکی می‌شود و عددِ درست دست نمی‌خورد."""
+        rows = {"type": "checklist", "title": "کارِ درست این است", "items": ["فشارِ آب را اندازه بگیرید", "فیلتر را تمیز کنید"]}
+        head = {"type": "title", "title": "سه اشتباهِ رایج", "subtitle": "در آبیاریِ گلخانه"}
+        self.assertEqual(sense.count_fits([head, rows, CTA])[0]["title"], "دو اشتباهِ رایج")
+        full = {**rows, "items": rows["items"] + ["آب را صبح بدهید"]}
+        self.assertEqual(sense.count_fits([head, full, CTA])[0]["title"], "سه اشتباهِ رایج")
+        self.assertEqual(sense.count_fits([head, CTA]), [head, CTA])
+        self.assertEqual(sense.count_fits([{"type": "title", "title": "هر سه روز یک بار"}, rows])[0]["title"], "هر سه روز یک بار")
+
     def test_news_opens_with_the_headline_of_the_source(self):
         rows = [{"title": "زارع، شکست‌ناپذیرترین کشتی‌گیر جهان شد", "publisher": "ورزش سه", "published": ""}, {"title": "قرعهٔ لیگِ والیبال مشخص شد", "publisher": "ایسنا", "published": ""}]
         scenes = [{"type": "title", "duration": 5, "kicker": "منبع: ورزش سه، ۵ دی", "title": "اخبار ورزشی امروز", "subtitle": "تمرینات بدن‌سازی و نکات مهم"},
@@ -132,5 +174,13 @@ class SenseTests(SimpleTestCase):
         self.assertIn("شکست‌ناپذیرترین کشتی‌گیر جهان شد", out[0]["title"])
         self.assertEqual(out[0]["kicker"], "منبع: ورزش سه، ۵ دی")
         self.assertIs(sense.news_first(scenes, []), scenes)
+        asked = [{"title": "پاز به کدام غول اروپا می‌رود؟/ وسواس اروپایی روی گران‌ترین بازیکن سری آ", "summary": "ارزش او ۱۰۰ میلیون یورو است"}]
+        said = [{"type": "title", "title": "پاز به غول اروپا می‌رود", "subtitle": "ارزش نیکو پاز به ۱۰۰ میلیون یورو رسید"}, CTA]
+        self.assertEqual(sense.news_first(said, asked)[0]["title"], "وسواس اروپایی روی گران‌ترین بازیکن سری آ")           # پرسش خبرِ قطعی نشد
+        from apps.motion import ai
+        fact, tip = {"title": "ارزشِ پاز", "text": "۱۰۰ میلیون یورو"}, "پیش از تمرین ده دقیقه گرم کنید"
+        film = [said[0], {"type": "feature_cards", "cards": [fact, {"title": "سری آ", "text": "وسواس اروپایی"}]}, {"type": "checklist", "items": ["ارزیابی ریسک", "شناسایی فرصت‌ها", tip]}, CTA]
+        self.assertEqual(sense.news_only(film, asked, ai._instructs), [film[0], film[1], CTA])                                # پُرکننده رفت
+        self.assertIs(sense.news_only(film[:1] + film[2:], asked, ai._instructs)[1], film[2])                                  # فیلم زیرِ سه صحنه نمی‌رود
         other = [{"type": "title", "title": "تمرین در خانه"}, CTA]
         self.assertIs(sense.news_first(other, rows), other)

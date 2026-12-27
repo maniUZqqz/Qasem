@@ -26,6 +26,7 @@ import re
 import shutil
 import subprocess
 import wave
+import zlib
 from pathlib import Path
 
 from . import specs, timeline
@@ -553,8 +554,51 @@ def sfx_events(spec: dict, starts: list) -> list:
 
 # ───────────────────────────────────────────── موسیقی
 
-def pick_music(store, ref: str, seconds: float, mood: str = "calm"):
-    """⇒ (مسیرِ فایل, {ref,title,license,bpm}) یا (None, {})."""
+#: حال‌وهوای موسیقی (کلیدهای ``music_match.MOODS``) برای گروهِ هر سبکِ موشن؛ سبک‌هایی که با گروهشان فرق دارند در ``STYLE_MOOD``
+GROUP_MOOD = {"digital": "energetic", "cartoon": "happy", "craft": "warm", "dimensional": "inspiring", "graphic": "inspiring", "cinematic": "dramatic", "lines": "calm", "painted": "calm"}
+STYLE_MOOD = {
+    "sport-energy": "energetic", "kinetic-typography": "energetic", "neo-brutalism": "energetic", "graffiti": "energetic", "pop-art": "energetic", "comic-art": "energetic",
+    "aurora": "calm", "particles": "calm", "retro-terminal": "calm", "vaporwave": "calm", "newspaper": "inspiring", "whiteboard": "inspiring", "chalkboard": "inspiring",
+    "corporate-memphis": "inspiring", "flat-vector": "inspiring", "ghibli-inspired": "warm", "watercolor": "calm", "glassmorphism": "calm", "persian-tile": "warm", "persian-miniature": "warm",
+    "retro-70s": "warm", "art-deco": "dramatic", "dan-koe-style": "dramatic", "chrome-22k": "dramatic", "claymation-3d": "happy", "lego-bricks": "happy", "vinyl-toy": "happy",
+    "crayon-doodle": "happy", "dark-fantasy-art": "dramatic", "gothic-puppets": "dramatic", "blueprint": "inspiring", "y2k-bubble": "happy", "home-movie-8mm": "warm",
+}
+
+
+def mood_of(spec: dict) -> str:
+    """حال‌وهوای موسیقی برای یک طرحِ موشن، از سبکش. ورودی: spec؛ خروجی: کلیدِ ``music_match.MOODS`` («ورزشی» ⇒ energetic، نه پیانوی آرام)."""
+    from . import catalog
+
+    style = str((spec or {}).get("style") or "")
+    return STYLE_MOOD.get(style) or GROUP_MOOD.get((catalog.get(style) or {}).get("group", ""), "calm")
+
+
+#: آهنگ‌هایی که تا این اندازه از بهترین کمترند هم‌ارزش‌اند؛ بینشان نوبتی انتخاب می‌شود تا همهٔ ویدیوهای یک فروشگاه یک آهنگ نداشته باشند
+NEAR = 0.06
+
+
+def rank_music(rows: list, seconds: float, mood: str, *, speech: bool = False) -> list[dict]:
+    """آهنگ‌های کتابخانه از بهترین به بدترین برای این حال‌وهوا؛ همان سنجهٔ ادیتورِ خودکار (``services.editing.music_match``).
+
+    ورودی: ردیف‌های ``AudioAsset``، طولِ ویدیو، حال‌وهوا، گوینده دارد؟؛ خروجی: [{row, score}]. قطعهٔ ساختهٔ مدلِ موسیقی و آهنگِ نگه‌داشتهٔ کاربر کمی جلوترند."""
+    from services.audio.starter_music import STARTER_ENGINE
+    from services.editing import music_match
+
+    target = music_match.target_for(mood=mood, speech_share=0.6 if speech else 0.0)
+    out = []
+    for row in rows:
+        p = row.params if isinstance(row.params, dict) else {}
+        track = music_match.describe_track(f"audio:{row.pk}", row.title, f"{row.text} {row.prompt} {p.get('style') or ''}", bpm=p.get("bpm"), duration=float(row.duration or 0))
+        if p.get("mood") in music_match.MOODS:              # قطعهٔ آمادهٔ سایت حال‌وهوایش را خودش می‌گوید؛ واژه‌های عنوان گاهی دو حال را نشان می‌دهد
+            track["moods"], track["energy"] = {p["mood"]: 1.0}, music_match.MOODS[p["mood"]]["energy"]
+        value, _why = music_match.score(track, target, need_seconds=seconds)
+        out.append({"row": row, "score": value + (0.05 if row.engine != STARTER_ENGINE else 0) + (0.03 if row.saved else 0)})
+    return sorted(out, key=lambda r: -r["score"])
+
+
+def pick_music(store, ref: str, seconds: float, mood: str = "calm", *, speech: bool = False, turn: int = 0):
+    """موسیقیِ زمینه از کتابخانهٔ فروشگاه. ورودی: فروشگاه، «audio:12» یا «auto»، طول، حال‌وهوا (``mood_of``)، گوینده دارد؟، نوبت (شمارهٔ رندر)؛
+    خروجی: (مسیرِ فایل, {ref,title,license,bpm}) یا (None, {})."""
     from apps.ai.models import AudioAsset
     from services.audio import starter_music, studio
 
@@ -562,9 +606,20 @@ def pick_music(store, ref: str, seconds: float, mood: str = "calm"):
         a = AudioAsset.objects.filter(pk=int(ref.split(":")[1]), store=store, kind=AudioAsset.Kind.MUSIC, status=AudioAsset.Status.READY).first()
         rows = [a] if a else []
     else:
+        from services.editing import music_match
+
+        def ranked():
+            ready = AudioAsset.objects.filter(store=store, kind=AudioAsset.Kind.MUSIC, status=AudioAsset.Status.READY).order_by("-saved", "-created_at")
+            return rank_music(list(ready[:40]), seconds, mood, speech=speech)
+
         starter_music.ensure_for_store(store, upgrade_on_node=False)
-        rows = list(AudioAsset.objects.filter(store=store, kind=AudioAsset.Kind.MUSIC, status=AudioAsset.Status.READY).order_by("-saved", "-created_at")[:30])
-        rows.sort(key=lambda r: (0 if (r.params or {}).get("mood") == mood else 1, abs(float(r.duration or 0) - seconds)))
+        best = ranked()
+        if not best or best[0]["score"] < music_match.GOOD_FIT:      # آهنگِ خودِ فروشگاه به این سبک نمی‌خورد ⇒ قطعه‌های آمادهٔ سایت هم کنارش می‌آید
+            if starter_music.ensure_for_store(store, upgrade_on_node=False, beside_own=True)["created"]:
+                best = ranked()
+        near = [r for r in best if r["score"] >= best[0]["score"] - NEAR]
+        first = turn % len(near) if near else 0
+        rows = [r["row"] for r in [*near[first:], *near[:first], *best[len(near):]]]
     for a in rows:
         p = studio.asset_path(a)
         if p and Path(p).is_file():
@@ -669,17 +724,17 @@ def has_audio(path) -> bool:
     return bool(p.stdout.strip())
 
 
-def add_bed(store, video, *, seconds: float | None = None, music_fn=None) -> dict:
+def add_bed(store, video, *, seconds: float | None = None, mood: str = "calm", turn: int = 0, music_fn=None) -> dict:
     """موسیقیِ زمینهٔ کتابخانهٔ فروشگاه را زیرِ یک ویدیوی بی‌صدا می‌گذارد (تصویر دوباره کد نمی‌شود) و همان فایل را عوض می‌کند.
 
     چرا: ریل و ویدیوی ارائه بی‌صدا تحویل داده می‌شد (۱۴۰۵/۱۰/۰۵). موسیقی از صداهای خودِ فروشگاه یا قطعه‌های آمادهٔ آزاد (starter) است.
-    ورودی: store، video (مسیر)، seconds (None = از خودِ فایل)، music_fn (برای آزمون)؛ خروجی: {ref, title, license, bpm, lufs} یا {} (موسیقی نبود؛ ویدیو دست‌نخورده).
+    ورودی: store، video (مسیر)، seconds (None = از خودِ فایل)، mood (``mood_of``)، turn (شمارهٔ رندر؛ نوبتِ آهنگ‌های هم‌ارزش)، music_fn (برای آزمون)؛ خروجی: {ref, title, license, bpm, lufs} یا {} (موسیقی نبود؛ ویدیو دست‌نخورده).
     """
     import tempfile
 
     video = Path(video)
     total = float(seconds or duration_of(video))
-    path, meta = (music_fn or pick_music)(store, "auto", total)
+    path, meta = music_fn(store, "auto", total) if music_fn else pick_music(store, "auto", total, mood, turn=turn)
     if not path or total < 1:
         return {}
     with tempfile.TemporaryDirectory(prefix="nm-bed-") as work:
@@ -749,7 +804,9 @@ def prepare(store, user, spec: dict, workdir: Path, *, synth=None, asr=None, bea
     if audio.get("music"):
         say(0.55, "انتخابِ موسیقی و تشخیصِ بیت")
         rough = timeline.total_seconds(spec)
-        mp, mm = (music_fn or (lambda ref, secs: pick_music(store, ref, secs)))(audio["music"].get("ref", "auto"), rough)
+        spoken = bool(audio.get("voice")) or any(s.get("narration") for s in spec["scenes"])
+        turn = zlib.crc32(str(spec["scenes"][0].get("title") or "").encode())      # همان طرح ⇒ همان آهنگ؛ طرحِ دیگر ⇒ شاید آهنگی دیگر
+        mp, mm = (music_fn or (lambda ref, secs: pick_music(store, ref, secs, mood_of(spec), speech=spoken, turn=turn)))(audio["music"].get("ref", "auto"), rough)
         if mp:
             music_path, music_meta = Path(mp), dict(mm)
             b = (beats_fn or music_beats)(music_path)

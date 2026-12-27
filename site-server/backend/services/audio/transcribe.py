@@ -160,6 +160,25 @@ def available() -> tuple[bool, str]:
     return True, ""
 
 
+#: دانلودِ مدل فقط وقتی که بعد از آن هم دیسک جا داشته باشد (مگابایت)
+ROOM_FOR_DOWNLOAD_MB = 4096
+
+
+def on_disk(model: str = "") -> bool:
+    """آیا مدلِ گفتار از قبل روی همین ماشین هست (بی اینترنت)؟ ورودی: نامِ مدل (خالی = پیش‌فرض)؛ خروجی: bool.
+
+    کارِ جنبی (هم‌زمانیِ نامِ کالا با تصویر) اول همین را می‌پرسد: در ساختِ فیلمِ ۴۹ اباوان، ۴۸۰ مگابایت بی‌خبر روی سروری دانلود شد که ۲ گیگ جا داشت."""
+    from django.conf import settings
+
+    try:
+        from faster_whisper.utils import download_model
+
+        download_model(model or settings.UPMARKET_AI.get("WHISPER_MODEL", "small"), local_files_only=True)
+        return True
+    except Exception:  # noqa: BLE001 — نصب نیست یا دانلود نشده
+        return False
+
+
 def _load(model: str, device: str):
     """Load once per process and keep it.
 
@@ -175,7 +194,13 @@ def _load(model: str, device: str):
     if not ok:
         raise TranscriptionUnavailable(why)
 
+    import shutil
+    from pathlib import Path
+
     from faster_whisper import WhisperModel
+
+    if not on_disk(model) and shutil.disk_usage(Path.home()).free / 1048576 < ROOM_FOR_DOWNLOAD_MB:
+        raise TranscriptionUnavailable("مدلِ تشخیصِ گفتار روی این سرور نیست و دیسک برای دانلودش جا ندارد. سرورِ پردازش را روشن کنید تا همان‌جا انجام شود.")
 
     try:
         # int8 on CPU and float16 on GPU: the accuracy difference on speech is

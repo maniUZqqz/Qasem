@@ -171,6 +171,8 @@ def name_time(clip, spoken_text: str, names: list[str], language: str = "fa") ->
     try:
         from services.audio import transcribe
 
+        if not transcribe.on_disk():                             # برای چند دهمِ ثانیه دقت، مدلِ ۴۸۰ مگابایتی دانلود نمی‌شود
+            raise transcribe.TranscriptionUnavailable("speech model not on this machine")
         heard = transcribe.transcribe(clip, language=language, hint=spoken_text)
         words = transcribe.align(spoken_text, heard)
         target = _norm(tokens[index])

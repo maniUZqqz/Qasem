@@ -446,7 +446,7 @@ def enqueue_durable(kind: str, payload: dict | None = None, files: dict | None =
 
 
 def wait(job: ComputeJob, timeout_s: int | None = None, poll: float = 2.0, on_tick=None, *, patient: bool = False,
-         park_after_s: float | None = None) -> ComputeJob:
+         park_after_s: float | None = None, queue_s: float | None = None) -> ComputeJob:
     """تا پایانِ کار صبر می‌کند (برای Celery/درخواست‌های پس‌زمینه).
 
     پیش‌فرض (patient=False) مثلِ قدیم است: سقفِ کلی `2×مهلت+۶۰` ثانیه و پس از آن کار لغو و ComputeTimeout می‌شود.
@@ -455,11 +455,14 @@ def wait(job: ComputeJob, timeout_s: int | None = None, poll: float = 2.0, on_ti
     `patient=True` (صفِ ماندگار): ماندن در صف هیچ‌وقت کار را لغو نمی‌کند؛ فقط خطای واقعی، لغوِ کاربر یا «بیش از مهلتِ اجرا،
     روی گرهٔ زنده» آن را می‌بُرد. اگر گره‌ای که کار را داشت خاموش شده، ساعتِ اجرا کنار می‌ماند تا کار به صف برگردد.
     `park_after_s`: اگر کار این‌قدر ثانیه در صف بماند و هیچ گرهٔ توانایی آنلاین نباشد، کار لغو و NodeWaiting داده می‌شود
-    تا نخِ Celery اشغال نماند و فراخواننده (apps.jobs) کارِ کاربر را «در صف» بگذارد."""
+    تا نخِ Celery اشغال نماند و فراخواننده (apps.jobs) کارِ کاربر را «در صف» بگذارد.
+    `queue_s`: فراخواننده تا این‌قدر ثانیه ماندن در صف را پذیرفته است؛ سقفِ کلی دستِ‌کم «صف + اجرا + ۶۰» می‌شود. بی آن، متنِ موشن با مهلتِ اجرای
+    ۱۵۰ ثانیه پس از ۳۶۰ ثانیه لغو می‌شد، در حالی که مسیریاب برای کارِ پشتِ‌صحنه ۹۰۰ ثانیه صف را پذیرفته بود و کارت سرگرمِ یک کلیپِ ۱۱ دقیقه‌ای بود."""
     budget = timeout_s or job.timeout_s
     started = time.monotonic()
     # صف ممکن است شلوغ باشد؛ مهلت از لحظهٔ گرفته‌شدن حساب می‌شود، ولی سقفِ کلی هم هست (جز در حالتِ patient)
-    overall_deadline = None if patient else started + budget * 2 + 60
+    overall_s = max(budget * 2 + 60, float(queue_s or 0) + budget + 60)
+    overall_deadline = None if patient else started + overall_s
     run_deadline = None
     claim_stamp = None
     idle_since = None
@@ -496,7 +499,7 @@ def wait(job: ComputeJob, timeout_s: int | None = None, poll: float = 2.0, on_ti
                 cancel(job, f"مهلتِ اجرا تمام شد: سرورِ پردازش در {budget} ثانیه کار را تمام نکرد.")  # با progress ِ بعدی می‌فهمد
                 raise ComputeTimeout(f"سرورِ پردازش در {budget} ثانیه کار را تمام نکرد.")
         if overall_deadline and now > overall_deadline:
-            cancel(job, f"مهلتِ کلی تمام شد: کار در {int(budget * 2 + 60)} ثانیه برداشته یا تمام نشد.")  # گره بیهوده نگیرد
+            cancel(job, f"مهلتِ کلی تمام شد: کار در {int(overall_s)} ثانیه برداشته یا تمام نشد.")  # گره بیهوده نگیرد
             raise ComputeTimeout(f"سرورِ پردازش در {budget} ثانیه کار را تمام نکرد.")
         if on_tick:
             on_tick(job)
@@ -753,6 +756,8 @@ def claim(node: ComputeNode, lane: str = "") -> ComputeJob | None:
         aged, rest = sched.system_turn(node, system, now, lane)
         # آزمونِ کهنه (یکی در هر بازه) جلوتر از کارِ کاربر؛ بقیه فقط وقتی کارِ کاربری نمانده و گره چند لحظه ساکت بوده
         candidates = aged + candidates + sched.order(node, rest, auto, node_busy=busy or lane == "light", burst=burst, now=now)
+        if lane != "light" and sched.linger(node, candidates, now):
+            return None                       # جملهٔ بعدیِ همان گویندگی چند ثانیهٔ دیگر می‌رسد؛ مدلِ گفتار بیرون نرود
     except Exception as exc:  # noqa: BLE001 — ترتیبِ ساده (اولویت، زمان) اگر نوبت‌دهی خطا بدهد
         logger.warning("compute: fair ordering failed, using plain order: %s", exc)
         candidates = candidates + system

@@ -213,14 +213,14 @@ class MusicAndBedTests(SimpleTestCase):
         subprocess.run([str(FFMPEG), "-nostdin", "-y", "-v", "error", *map(str, args)], check=True, capture_output=True, timeout=120)
 
     def test_the_silent_tail_is_cut_to_the_asked_length(self):
-        """آزمون: ۱۲ ثانیه صدا + ۴ ثانیه سکوت، خواستهٔ ۱۰ ثانیه ⇒ ۱۰ ثانیه، و اگر فقط ۱۲ ثانیه صدا باشد خواستهٔ ۱۵ ⇒ حدودِ ۱۲."""
+        """آزمون: ۱۲ ثانیه صدا + ۴ ثانیه سکوت، خواستهٔ ۱۰ ثانیه ⇒ ۱۰ ثانیه، و خواستهٔ ۱۵ ⇒ همان ۱۲ ثانیه با همپوشانی ادامه داده می‌شود تا ۱۵."""
         from types import SimpleNamespace
 
         from services.audio import studio
 
         src = self.dir / "music.wav"
         self._ff("-f", "lavfi", "-i", "sine=440:d=12", "-af", "apad=pad_dur=4", src)
-        for want, low, high in ((10, 9.9, 10.1), (15, 11.8, 12.4)):
+        for want, low, high in ((10, 9.9, 10.1), (15, 14.9, 15.1)):
             out = self.dir / f"out{want}.wav"
             self.assertTrue(studio._music_post(SimpleNamespace(pk=1, params={"seconds": want}), src, out))
             self.assertTrue(low <= studio._probe(out) <= high, (want, studio._probe(out)))
@@ -234,6 +234,20 @@ class MusicAndBedTests(SimpleTestCase):
         src = self.dir / "quiet.wav"
         self._ff("-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono", "-t", "8", src)
         self.assertFalse(studio._music_post(SimpleNamespace(pk=1, params={"seconds": 8}), src, self.dir / "o.wav"))
+
+    def test_a_silent_start_is_cut_and_a_short_piece_is_carried_on(self):
+        """هفده ثانیه سکوت (با نویزِ آرام) اولِ موسیقیِ ۴۵۲ بود: بریده می‌شود و قطعهٔ کوتاه‌شده با همپوشانی به طولِ خواسته‌شده می‌رسد."""
+        from types import SimpleNamespace
+
+        from services.audio import studio
+
+        src, out = self.dir / "late.wav", self.dir / "late-out.m4a"
+        self._ff("-f", "lavfi", "-i", "anoisesrc=d=6:a=0.002:r=44100", "-f", "lavfi", "-i", "sine=frequency=330:duration=14:sample_rate=44100",
+                 "-f", "lavfi", "-i", "anoisesrc=d=5:a=0.002:r=44100", "-filter_complex", "[0][1][2]concat=n=3:v=0:a=1", src)
+        self.assertTrue(studio._music_post(SimpleNamespace(pk=1, params={"seconds": 24}), src, out))
+        self.assertAlmostEqual(studio._probe(out), 24.0, delta=0.3)
+        said = subprocess.run([str(FFMPEG), "-nostdin", "-i", str(out), "-af", "atrim=0:22,silencedetect=n=-40dB:d=0.5", "-f", "null", "-"], capture_output=True, text=True).stderr
+        self.assertNotIn("silence_start", said)
 
     def test_a_silent_video_gets_music_and_keeps_its_length(self):
         """آزمون: ردِ صدا اضافه می‌شود، طول همان می‌ماند، فایلِ موقت نمی‌ماند؛ بی موسیقی ویدیو دست‌نخورده است."""

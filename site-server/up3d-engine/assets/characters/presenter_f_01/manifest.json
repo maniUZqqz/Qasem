@@ -11,7 +11,6 @@
   },
   "gender": "female",
   "order": 1,
-  "default": true,
   "provider": "mpfb",
   "rig": "default",
   "rigmap": "mpfb_default",
@@ -20,7 +19,7 @@
     "age": 0.45,
     "muscle": 0.48,
     "weight": 0.45,
-    "height": 0.55,
+    "height": 0.605,
     "proportions": 0.7,
     "cupsize": 0.5,
     "firmness": 0.55,
@@ -48,12 +47,12 @@
       "clothes/shoes02/shoes02.mhclo"
     ],
     "casual": [
-      "clothes/female_casualsuit01/female_casualsuit01.mhclo",
+      "clothes/male_casualsuit01/male_casualsuit01.mhclo",
       "clothes/shoes02/shoes02.mhclo"
     ],
     "sport": [
-      "clothes/female_sportsuit01/female_sportsuit01.mhclo",
-      "clothes/shoes05/shoes05.mhclo"
+      "clothes/male_casualsuit01/male_casualsuit01.mhclo",
+      "clothes/shoes02/shoes02.mhclo"
     ]
   },
   "params": {

@@ -89,6 +89,23 @@ export function fixDigits(s: string, fa: boolean, en: boolean): string {
   return en ? toEnDigits(s) : s;
 }
 
+/** The words of a line in groups that must stay on one line: a number and the word it counts («۱۵ توپ», «۳۰ ثانیه», "600 g").
+ *
+ *  Every word is its own animated box, so a normal no-break space cannot hold them together. In the news motion of 2026-12-27 a row ended with
+ *  «رقابت‌ها: ۱۵» and the next line began with «توپ تیمی آسیا». Used by the wrapping measure (fit.tsx) and by the text itself (text.tsx).
+ *  The same function is in InstAI (remotion/src/components/util.ts): change both. */
+const COUNT = /^[(«"]?[\d۰-۹٠-٩](?:[\d۰-۹٠-٩.,٫٬/:]*[\d۰-۹٠-٩])?[٪%]?$/;
+export function glueWords(line: string): string[][] {
+  const words = line.split(/[ \t\n]+/).filter(Boolean);
+  const out: string[][] = [];
+  for (let i = 0; i < words.length; i++) {
+    const next = words[i + 1];
+    if (next && COUNT.test(words[i]) && /^\p{L}/u.test(next) && words[i].length + next.length <= 14) out.push([words[i], words[++i]]);
+    else out.push([words[i]]);
+  }
+  return out;
+}
+
 export function fmtNumber(n: number, fa: boolean, decimals = 0): string {
   const fixed = n.toFixed(decimals);
   const [ip, dp] = fixed.split(".");

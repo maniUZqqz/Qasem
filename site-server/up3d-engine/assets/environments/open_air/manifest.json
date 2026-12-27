@@ -1,6 +1,6 @@
 {
   "id": "open_air",
-  "version": 1,
+  "version": 2,
   "name": {
     "fa": "فضای باز (آسمان و زمین)",
     "en": "Open air"
@@ -66,12 +66,12 @@
   "params": {
     "ground_color": {
       "type": "color",
-      "default": "#7d6a4b",
+      "default": "#5a4a35",
       "label": "رنگِ زمین"
     },
     "platform_color": {
       "type": "color",
-      "default": "#b5ae9f",
+      "default": "#8f8779",
       "label": "رنگِ پایهٔ سنگی"
     },
     "platform": {

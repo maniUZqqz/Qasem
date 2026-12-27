@@ -113,7 +113,7 @@ def analyze_product_task(self, job_id, product_id):
 @shared_task(bind=True)
 def analyze_market_task(self, job_id, product_id, research_inputs=""):
     """Automated web research (code) → REASONING (qwq) → MarketResearch row."""
-    from services.research.web import research_product
+    from services.research.web import market_query, relevant, research_product, trade_words
 
     job = Job.objects.get(id=job_id)
     try:
@@ -136,8 +136,14 @@ def analyze_market_task(self, job_id, product_id, research_inputs=""):
         # Real competitor data fetched by code — the owner enters nothing.
         # Marketplaces get the plain product name; general web gets a buying-intent
         # query so competitor SITES surface too.
-        query = f"{product.name} {product.brand}".strip()
+        store = product.store
+        trade = trade_words(store.business_type, store.description, store.target_audience,
+                            product.category.name if product.category_id else "")
+        query = market_query(product.name, product.brand, (store.name, store.brand_name_fa, store.slug), trade)
         web_results = research_product(query, web_query=f"خرید {query}", skip_marketplaces=digital)
+        web_results["items"], web_results["dropped"] = relevant(
+            web_results.get("items") or [], product.name, product.price, trade,
+        )
         job.mark_progress(1, "در حال تحلیل بازار و رقبا")
         reasoning_models = models_for(TASK_RESEARCH)
         gpu.before_ollama_work(reasoning_models[0])

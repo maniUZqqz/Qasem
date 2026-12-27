@@ -24,7 +24,7 @@ from .models import Job
 
 
 class CancellationTests(TestCase):
-    """گروهِ آزمون‌های «cancellation» — 10 آزمون."""
+    """گروهِ آزمون‌های «cancellation» — 11 آزمون."""
     def setUp(self):
         """آماده‌سازیِ هر آزمون (دادهٔ نمونه، کلاینت API، تنظیمات)."""
         self.owner = User.objects.create_user("cancel-owner", password="x")
@@ -44,6 +44,22 @@ class CancellationTests(TestCase):
             store=self.store, type=Job.Type.VIDEO_GENERATION,
             state=Job.State.PROCESSING,
         )
+
+    def test_a_worker_with_old_memory_cannot_revive_a_cancelled_job(self):
+        """آزمون: کارگری که هنوز حالتِ کهنه را در حافظه دارد، کارِ لغوشده را زنده نمی‌کند."""
+        from . import machine
+
+        for finish in (lambda j: j.mark_completed({"x": 1}), lambda j: j.mark_failed("خطا")):
+            job = Job.objects.create(store=self.store, type=Job.Type.VIDEO_GENERATION, state=Job.State.PROCESSING)
+            worker = Job.objects.get(pk=job.pk)
+            cancellation.cancel(job, actor=self.owner)
+            with self.assertRaises(machine.IllegalTransition):
+                worker.advance(Job.State.PREVIEW, label="قطعه ۱ آماده شد")
+            worker = Job.objects.get(pk=job.pk)
+            worker.state = Job.State.PROCESSING
+            finish(worker)
+            job.refresh_from_db()
+            self.assertEqual(job.state, Job.State.CANCELLED)
 
     def test_committed_credit_comes_back(self):
         """آزمون: اعتبارِ ثبت‌شده برمی‌گردد."""

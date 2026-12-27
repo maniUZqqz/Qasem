@@ -28,12 +28,10 @@ TEMPLATES.update({k: dict(v, group='ad') for k, v in AD_TEMPLATES.items()})
 #: حرکت‌های طبیعیِ پیش‌فرض: شناسهٔ حرکتِ رویه‌ایِ قالب ⇐ کلیپ‌های «کتابخانهٔ حرکت NM» (بستهٔ motionlib، به ترتیبِ ترجیح).
 #: فقط وقتی جایگزین می‌شود که بسته نصب و فعال باشد، حرکت پارامتر (محصول) نداشته باشد و brief.natural_motions خاموش نباشد.
 #: برداشتن/گذاشتنِ محصول، چرخاندن و اسپری (دست روی محصول) و «talk» (هم‌گام با صدا و لب) عمداً رویه‌ای می‌مانند.
+#: «thumbs_up»، «hand_on_chest» و «wave_hello» هم رویه‌ای‌اند: کلیپ‌ها انگشت ندارند (شستِ افتاده)، سطحِ واقعیِ سینه را نمی‌شناسند و در قابِ عمودی دست بیرون می‌ماند.
 #: cmu_* = موشن‌کپچرِ واقعیِ CMU؛ style_* = 100STYLE (CC BY 4.0، ذکرِ نام در manifest)؛ nm_* = دست‌کلیدیِ NM با لایهٔ طبیعی‌ساز.
 NATURAL_FOR = {
-    'wave_hello': ('cmu_111_37', 'nm_wave_hello'),
     'idle': ('style_neutral_id', 'nm_idle_neutral', 'ual_idle_loop'),
-    'thumbs_up': ('nm_thumbs_up',),
-    'hand_on_chest': ('nm_hand_on_chest',),
 }
 
 
@@ -65,9 +63,9 @@ def _brief_defaults(brief, reg):
     فراخوانی می‌کند: _sentences.
     فراخوانی‌شده از: همین فایل: build.
     """
-    b = dict(brief or {})
+    from .shape import with_shape
+    b = with_shape(brief, reg)
     b.setdefault('product_name', b.get('name') or 'محصولِ ما')
-    b.setdefault('product_asset', reg.default('product').id)
     b.setdefault('environment', reg.default('environment').id)
     b.setdefault('character', reg.default('character').id)
     ch = reg.get('character', b['character'])
@@ -75,7 +73,9 @@ def _brief_defaults(brief, reg):
     if not b.get('voice'):
         b['voice'] = 'fa_female_nova' if gender == 'female' else 'fa_male_onyx'
     b.setdefault('aspect', '9:16')
-    b.setdefault('cta', 'همین حالا از آپ‌مارکت سفارش بدید!')
+    brand = str(b.get('brand') or '').strip()
+    b.setdefault('cta', 'همین حالا به %s پیام بدید!' % brand if brand else 'همین حالا به ما پیام بدید!')
+    b.setdefault('cta_short', b['cta'] if len(b['cta']) <= 32 else ('پیام به %s' % brand if brand else 'به ما پیام بدید'))
     benefits = b.get('benefits') or []
     if isinstance(benefits, str):
         benefits = _sentences(benefits)
@@ -85,6 +85,21 @@ def _brief_defaults(brief, reg):
         benefits = ['کیفیتی که از اولین لحظه حسش می‌کنید', 'انتخابی مطمئن برای هر روزِ شما']
     b['benefits'] = benefits
     return b
+
+
+def lift_titles(doc):
+    """عنوانِ بالای قاب را در صحنهٔ مجری پایین‌تر، روی سینه می‌آورد تا روی صورت نیفتد؛ قابِ بی‌مجری دست نمی‌خورد. سند درجا عوض می‌شود."""
+    if not doc.get('actors'):
+        return doc
+    hosts = {a.get('id') for a in doc['actors']}
+    for item in doc.get('overlays') or []:
+        if item.get('type') != 'title' or item.get('position') not in (None, 'top'):
+            continue
+        at = float(item.get('start') or 0.0)
+        shot = next((s for s in reversed(doc.get('shots') or []) if float(s.get('start') or 0.0) <= at + 0.01), None)
+        if shot is None or shot.get('subject') in hosts:
+            item['position'] = 'chest'
+    return doc
 
 
 class _Beats:
@@ -168,7 +183,7 @@ def build(template, brief, reg=None):
     P = {'product': pid}
     if template == 'showcase':
         bt.beat(['wave_hello'], 'سلام! با %s آشنا بشید.' % name, 'medium', move='push_in')
-        bt.beat([('pick_up', P), ('present', P)], ben[0] + '.', 'medium_close', move='static')
+        bt.beat([('pick_up', P), ('present', P)], ben[0] + '.', 'hands', move='static')         # دست و میز در کادر: برداشتنِ محصول دیده شود
         bt.beat([('rotate_show', P)], (ben[1] + '.') if len(ben) > 1 else None, 'product_macro', subject=pid, move='orbit_left',
                 min_len=2.2)
         bt.beat([('put_down', P), ('point_at', {'target': 'product'})], b['cta'], 'medium', move='pull_out')
@@ -178,12 +193,12 @@ def build(template, brief, reg=None):
         bt.beat([('point_at', {'target': 'product'})], ben[0] + '.', 'product_hero', subject=pid, move='push_in', min_len=2.0)
         bt.beat(['talk', 'thumbs_up'], b['cta'], 'medium_close', move='static')
     elif template == 'testimonial':
-        bt.beat(['hand_on_chest'], 'من خودم %s رو امتحان کردم.' % name, 'medium_close', move='push_in')
-        bt.beat([('pick_up', P), ('present', P)], ben[0] + '.', 'medium', move='static')
-        bt.beat(['talk'], (ben[1] + '.') if len(ben) > 1 else 'واقعاً راضی‌ام.', 'product_macro', subject=pid, move='orbit_right')
+        bt.beat(['hand_on_chest'], 'بذارید %s رو از نزدیک نشونتون بدم.' % name, 'medium_close', move='push_in')
+        bt.beat([('pick_up', P), ('present', P)], ben[0] + '.', 'hands', move='static')
+        bt.beat(['talk'], (ben[1] + '.') if len(ben) > 1 else 'خودتون از نزدیک ببینیدش.', 'product_macro', subject=pid, move='orbit_right')
         bt.beat([('put_down', P), 'thumbs_up'], b['cta'], 'medium', move='pull_out')
     elif template == 'ritual':
-        bt.beat([('pick_up', P)], 'هر روز صبح با %s.' % name, 'medium', move='push_in')
+        bt.beat([('pick_up', P)], 'هر روز صبح با %s.' % name, 'hands', move='push_in')
         use = 'spray' if b['product_asset'] == 'perfume_bottle' else 'rotate_show'
         bt.beat([(use, P)], ben[0] + '.', 'medium_close', move='static')
         bt.beat([('present', P)], (ben[1] + '.') if len(ben) > 1 else None, 'product_macro', subject=pid, move='push_in', min_len=2.0)
@@ -197,7 +212,8 @@ def build(template, brief, reg=None):
     doc['overlays'].append({'type': 'title', 'text': name, 'start': 0.4, 'duration': min(3.0, dur / 3), 'position': 'top'})
     if b.get('price'):
         doc['overlays'].append({'type': 'price', 'text': str(b['price']), 'start': round(dur * 0.45, 2), 'duration': 2.5})
-    doc['overlays'].append({'type': 'cta', 'text': b.get('cta_short') or 'سفارش در آپ‌مارکت', 'start': round(max(0, dur - 3.0), 2),
+    lift_titles(doc)
+    doc['overlays'].append({'type': 'cta', 'text': b['cta_short'], 'start': round(max(0, dur - 3.0), 2),
                             'duration': 2.9})
     if b.get('music'):
         doc['audio']['music'] = b['music']

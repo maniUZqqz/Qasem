@@ -35,7 +35,8 @@ from __future__ import annotations
 import re
 from difflib import SequenceMatcher
 
-from apps.common.fatext import en_digits, fa_digits, normalize
+from apps.common import sizes
+from apps.common.fatext import en_digits, fa_digits, half_spaces, normalize
 
 from . import hashtags as hashtag_tools
 
@@ -136,11 +137,60 @@ _MARKDOWN_ITEM = re.compile(r"^[ \t]*(?:[*\-–—▪●◦·]|•)[ \t]+", re.M
 def tidy_lines(text: str) -> str:
     """فهرست و تأکیدِ مارک‌داونیِ مدل به شکلی که اینستاگرام و تلگرام درست نشان می‌دهند: «* نکته» ⇒ «• نکته»، «**مهم**» ⇒ «مهم». ورودی/خروجی: str."""
     t = re.sub(r"(\*\*|__)(?=\S)(.+?)(?<=\S)\1", r"\2", text or "")
-    return re.sub(r"\n{3,}", "\n\n", _MARKDOWN_ITEM.sub("• ", t)).strip()
+    return half_spaces(re.sub(r"\n{3,}", "\n\n", _MARKDOWN_ITEM.sub("• ", t)).strip())
 
 
 #: برچسبِ خالی یا وعده به‌جای خودِ نکته
 _NOT_A_POINT = re.compile(r"یاد می ?دهد|یاد می ?ده|یاد می ?گیرید|محتوای آموزشی|کمک می ?کند|کمک می ?کنه|کمکتون|کمک میکنه")
+
+
+#: واژهٔ کامل: «هنگامِ صبح» گام نیست و «فروش» روش نیست؛ فیلم‌نامهٔ ۴۹ اباوان به همین خاطر «نکته» گرفت و فشارِ ساختگی گفت
+_TIPS = re.compile(r"(?<!\w)(?:عادت|نکته|ترفند|راهکار|روش(?!ن)|چطور|چگونه|آموزش|اشتباه|توصیه|گام|مرحله|یادگیری)"
+                   r"|(?:یک|دو|سه|چهار|پنج|شش|هفت|ده|\d) (?:تا )?(?:حرکت|راه|قدم|کار|تمرین|پیشنهاد)\b")
+#: دعوتی که صاحبِ فروشگاه خودش خواسته («دعوت به ذخیرهٔ پست»): (نشانه در سفارش، نشانه در جوابِ درست، جملهٔ آماده)
+_ASKED = (
+    (re.compile(r"ذخیره|سیو|\bsave\b"), re.compile(r"ذخیره"), "این پست را ذخیره کنید تا دمِ دستتان باشد."),
+    (re.compile(r"(?:فرستادن|ارسال|اشتراک)(?: ?گذاشتن| ?گذاری)? .{0,12}(?:دوست|پست|دیگران|همکار|آشنا|هم ?تیمی|گروه|خانواده)|\bshare\b"), re.compile(r"بفرست|به اشتراک|ارسال"), "این پست را برای دوستی که به کارش می‌آید بفرستید."),
+    (re.compile(r"کامنت|دیدگاه|نظر (?:دادن|بدهید|بگذارید|نوشتن)|\bcomment\b"), re.compile(r"کامنت|نظر|دیدگاه|بنویسید"), "تجربهٔ خودتان را زیرِ همین پست بنویسید."),
+    (re.compile(r"دنبال ?کردن|دنبال کنید|فالو|\bfollow\b"), re.compile(r"دنبال|فالو"), "برای نکته‌های بعدی صفحه را دنبال کنید."),
+)
+
+
+def wants_tips(objective: str) -> bool:
+    """هدف خودِ نکته را می‌خواهد («یک عادتِ کوچک»، «سه اشتباه»)، نه معرفیِ فروشگاه؟ ورودی: هدف؛ خروجی: bool."""
+    return bool(_TIPS.search(normalize(objective or "")))
+
+
+#: دعوتی که همیشه درست است؛ جای دعوتی که عددِ کالای دیگری را می‌گفت
+PLAIN_CTA = "سؤالی دارید؟ همین‌جا پیام بدهید."
+
+
+def foreign_number(cta: str, known: str) -> str:
+    """عددی در دعوت که در داده‌های همین کالا نیست («همین حالا ۵۰ توکن را تهیه کنید» زیرِ محتوای آموزشی: از دعوتِ کالای دیگر آمده بود).
+    ورودی: دعوت، همهٔ دانسته‌های کالا و سفارش؛ خروجی: عدد یا ''. نشانی و شمارهٔ تماس عدد شمرده نمی‌شود."""
+    plain = lambda s: re.sub(r"(?<=\d)[,٬،](?=\d)", "", normalize(s or ""))      # noqa: E731
+    mine = set(re.findall(r"\d+", plain(known)))
+    text = re.sub(r"https?://\S+|\S+\.\S+/\S*|@\S+", " ", plain(cta))
+    return next((n for n in re.findall(r"\d+", text) if n not in mine and len(n) < 7), "")
+
+
+def asked_cta(cta: str, objective: str) -> str:
+    """دعوتِ پایانی، همان که سفارش خواسته. ورودی: دعوتِ مدل، سفارش («…؛ دعوت به ذخیرهٔ پست»)؛ خروجی: دعوتِ مدل اگر همان را گفته یا سفارشی نبوده، وگرنه جملهٔ آماده."""
+    order = normalize(objective or "").replace("\u200c", " ").lower()
+    for wanted, said, ready in _ASKED:
+        if wanted.search(order):
+            return cta if said.search(normalize(cta or "").replace("\u200c", " ")) else ready
+    return cta
+
+
+#: همان دعوت در چند واژه، برای صحنه‌ای که جای جملهٔ کامل ندارد (به ترتیبِ `_ASKED`)
+_ASKED_SHORT = ("این پست را ذخیره کنید.", "برای یک دوست بفرستید.", "تجربه‌تان را بنویسید.", "صفحه را دنبال کنید.")
+
+
+def short_cta(objective: str) -> str:
+    """کوتاه‌ترین شکلِ دعوتی که سفارش خواسته. ورودی: سفارش؛ خروجی: جمله، یا '' اگر سفارش دعوتِ مشخصی نخواسته."""
+    order = normalize(objective or "").replace("\u200c", " ").lower()
+    return next((short for (wanted, _said, _ready), short in zip(_ASKED, _ASKED_SHORT) if wanted.search(order)), "")
 
 
 def clean_points(raw) -> list[str]:
@@ -170,6 +220,131 @@ def with_points(long_text: str, points: list[str]) -> str:
         paragraphs = [p for p in re.split(r"\n+", text) if p.strip()]
         head, tail = (paragraphs[:-1], paragraphs[-1:]) if len(paragraphs) > 1 else (paragraphs, [])
     return "\n".join(x for x in ("\n".join(head).strip(), block, "\n".join(tail).strip()) if x)
+
+
+#: «چغر به شما کمک می‌کند …»، «تمرکزِ اصلیِ چغر بر …»: تعریف از فروشگاه است، نه نکته
+_SHOP_TALK = re.compile(r"کمک می ?کن(?:د|ند|یم|ه)|تمرکز اصلی|با ارائه|ارائه می ?ده")
+
+
+#: حرفِ درست ولی توخالی: می‌گوید چیزی مهم است، نمی‌گوید چه باید کرد
+_HOLLOW = re.compile(r"مهم (?:است|هست)|مهمه|اهمیت (?:دارد|زیادی)|ضروری (?:است|ه)|باید شامل|لازم است|تأثیر (?:زیادی|بسزایی)|نقش (?:مهمی|کلیدی)")
+
+
+def hollow(text: str) -> bool:
+    """جمله‌ای که فقط می‌گوید چیزی «مهم است» یا «باید تلاش کرد»، بی این‌که چیزی بگوید. ورودی: متن؛ خروجی: bool."""
+    return bool(_HOLLOW.search(normalize(text or "")))
+
+
+def is_tip(text: str, name: str = "") -> bool:
+    """آیا جمله خودش کارِ مشخصی به خواننده می‌گوید («هر شب ساعتِ تمرینِ فردا را بنویسید»)؟ دعوت به فروشگاه و حرفِ کلی نکته نیست.
+    ورودی: متن، نامِ فروشگاه؛ خروجی: bool. ویدیو هم همین را صدا می‌زند (`video_script._is_tip`)."""
+    from apps.motion.ai import _orders
+
+    return any(len(s.split()) >= 5 and [w for w in _orders(s) if w not in ("شوید", "برسید", "باشید")]
+               and not _SHOP_TALK.search(s.replace("\u200c", " ")) and not _HOLLOW.search(s.replace("\u200c", " ")) and not (name and name in s)
+               for s in re.split(r"(?<=[.!؟?])\s+", text or ""))
+
+
+_BODY = r"(?:ران|زانو|کمر|گردن|شانه|ساق|ستون فقرات|مچ|لگن|باسن|عضلات?|ماهیچه|سینه|بازو|همسترینگ|آرنج|مفصل)"
+_MOVE = r"(?:بکشید|بکش|خم کنید|بچرخانید|بچسبانید|بیاورید|بالا ببرید|نگه دارید|تکیه دهید|تکیه بدهید|تکرار کنید|فشار دهید|انجام دهید|کشش|اسکات|اسکوات)"
+_BODY_ADVICE = re.compile(rf"{_BODY}\w*\b[^.!؟\n]{{0,80}}\b{_MOVE}|{_MOVE}\b[^.!؟\n]{{0,80}}\b{_BODY}"
+                          r"|\d+ ?(?:کالری|کیلوکالری|گرم (?:پروتئین|کربوهیدرات))|(?:مکمل|دارو|قرص)[^.!؟\n]{0,40}(?:مصرف کنید|بخورید)")
+
+
+def body_advice(text: str) -> str:
+    """یادآوری برای متنی که حرکتِ بدنی یا رژیم یاد می‌دهد. مدل در جهتِ یک کشش اشتباه می‌کند و کد نمی‌تواند آن را بسنجد؛ چشمِ یک مربی لازم است. ورودی: متن؛ خروجی: پیام یا ''."""
+    plain = normalize(text or "").replace("\u200c", " ").translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789"))
+    return "این متن حرکتِ بدنی یا رژیم یاد می‌دهد؛ پیش از انتشار یک مربی یا کارشناس درستی‌اش را ببیند." if _BODY_ADVICE.search(plain) else ""
+
+
+def only_checked_moves(text: str, tips: list) -> str:
+    """دستورِ حرکتِ بدنی که در فهرستِ سنجیده نیست از متن برداشته می‌شود؛ مدل جهتِ کشش را اشتباه می‌گوید. ورودی: متن، حرکت‌های `prompts.moves`؛ خروجی: متن."""
+    known = [set(normalize(t).split()) for t in tips]
+    lines = []
+    for line in (text or "").split("\n"):
+        kept = [s for s in re.split(r"(?<=[.!؟?])\s+", line) if not body_advice(s) or any(len(k & set(normalize(s).split())) >= 0.8 * len(k) for k in known)]
+        lines.append(" ".join(kept))
+    out = "\n".join(x for x, raw in zip(lines, (text or "").split("\n")) if x.strip(" •") or not raw.strip())
+    return re.sub(r"\n{3,}", "\n\n", out).strip()
+
+
+_LISTS = re.compile(rf"^([^:\n]{{6,90}}:)\s*\S.*")
+
+
+def tell_moves(text: str, moves: list) -> str:
+    """متنِ آموزشِ حرکت، با همهٔ حرکت‌های سنجیده و دستورِ کاملِ هرکدام. ورودی: متن، حرکت‌های `prompts.moves`؛ خروجی: متن.
+
+    کپشنِ ۹۴ چغر می‌گفت «این سه حرکت را انجام بدهید: دایره زدنِ دست‌ها، حرکتِ پا به دیوار و …» و زیرش فقط یکی را شرح می‌داد؛ خواننده دو حرکت را بلد نمی‌شد.
+    شرحِ آزادِ مدل بعد از دونقطه برداشته می‌شود، فهرستِ کامل همان‌جا می‌نشیند و جمله‌های بعدی زیرِ فهرست می‌آید."""
+    head, tail, seen = [], [], False
+    for line in (text or "").split("\n"):
+        if line.lstrip().startswith("•") or not line.strip():
+            continue
+        for s in _SENTENCES.split(line):
+            m = _LISTS.match(s.strip())
+            if not seen and m and re.search(r"حرکت|تمرین|کشش|نرمش", m.group(1)):
+                head.append(m.group(1)); seen = True
+            elif s.strip().endswith(":") and not seen:
+                head.append(s.strip()); seen = True
+            elif s.strip():
+                (tail if seen else head).append(s.strip())
+    if not seen and len(head) > 1 and (cta_in(head[-1]) or re.search(r"ذخیره|بفرست|دنبال کنید|بنویسید|امتحان کنید|شروع کنید", head[-1])):                  # دعوت زیرِ فهرست می‌ماند
+        tail = [head.pop()]
+    out = only_checked_moves(" ".join(head), moves), "\n".join(f"• {str(m).strip()}" for m in moves), only_checked_moves(" ".join(tail), moves)
+    return "\n".join(x for x in out if x)
+
+
+def only_tips(text: str) -> str:
+    """از فهرستِ یک کپشنِ آموزشی ردیف‌هایی را که تعریف از فروشگاه است برمی‌دارد، به‌شرطِ این‌که دستِ‌کم دو نکته بماند. ورودی/خروجی: متن."""
+    lines = (text or "").split("\n")
+    talk = [i for i, l in enumerate(lines) if l.startswith("• ") and (_SHOP_TALK.search(l.replace("\u200c", " ")) or _HOLLOW.search(l.replace("\u200c", " ")))]
+    if not talk or sum(l.startswith("• ") for l in lines) - len(talk) < 2:
+        return text
+    return "\n".join(l for i, l in enumerate(lines) if i not in talk)
+
+
+def says(text: str, tip: str) -> bool:
+    """آیا متن همین نکته را گفته (دستِ‌کم شش‌دهمِ واژه‌هایش)؟ ورودی: متن، نکته؛ خروجی: bool."""
+    words = lambda t: set(w for w in _TOKEN.findall(normalize(t)) if len(w) > 2)  # noqa: E731
+    return len(words(tip) & words(text)) >= 0.6 * max(1, len(words(tip)))
+
+
+def with_a_tip(medium: str, points: list[str]) -> str:
+    """متنِ میانه‌ای که دستِ‌کم یک نکتهٔ به‌کاربردنی دارد. ورودی: متن، خروجیِ clean_points؛ خروجی: متن.
+
+    اگر هیچ نکته‌ای در متن نبود، جمله‌های «چغر به شما کمک می‌کند …» جای خود را به کوتاه‌ترین نکته می‌دهد (یا نکته زیرِ متن می‌آید)."""
+    words = lambda t: set(w for w in _TOKEN.findall(normalize(t)) if len(w) > 2)  # noqa: E731
+    have = words(medium)
+    points = [p for p in points if is_tip(p)] or points              # نکتهٔ کاربردی جلوتر از «… مهم است»
+    if not points or any(len(words(p) & have) >= 0.5 * len(words(p)) for p in points):
+        return medium
+    tip = min(points, key=len)
+    out = []
+    for line in (medium or "").split("\n"):
+        kept = [s for s in _SENTENCES.split(line) if not (_SHOP_TALK.search(s.replace("\u200c", " ")) or _HOLLOW.search(s.replace("\u200c", " ")))]
+        if kept or not line.strip():
+            out.append(" ".join(kept))
+    return f"{chr(10).join(out).strip()}\n\n• {tip}".strip()
+
+
+def cta_last(text: str) -> str:
+    """دعوتی که پیش از فهرست آمده («… اقدام کنید» و بعد «• …») به آخرِ متن می‌رود. ورودی/خروجی: متن."""
+    lines = (text or "").split("\n")
+    for i, line in enumerate(lines[:-1]):
+        call = cta_in(line)
+        if call and not line.startswith("• ") and any(l.startswith("• ") for l in lines[i + 1:]) and line.rstrip().endswith(call):
+            rest = line.rstrip()[: -len(call)].rstrip()
+            return "\n".join([*lines[:i], *([rest] if rest else []), *[l for l in lines[i + 1:] if l.strip()], call])
+    return text
+
+
+_CLICHE = re.compile(r"کلید (?:اصلی )?(?:موفقیت|پیروزی|رسیدن|پیشرفت|تمرین)|بهترین نسخه(?:‌| )?ی? ?(?:از )?خود|به اوج برس|فراتر از (?:یک|حد)|دنیایی از|ر[وؤ]یا(?: ?ها)? ?ی?(?:ت|تان|تون)\b|ر[وؤ]یا(?: ?ها)? ?ی (?:شما|تو|خود)\b")
+
+
+def cliche(text: str) -> str:
+    """عبارتِ نخ‌نما («کلیدِ موفقیت») برای درخواستِ دوباره از مدل. ورودی: متن؛ خروجی: عبارت یا ''."""
+    m = _CLICHE.search(normalize(text or "").replace("\u200c", " "))
+    return m.group(0) if m else ""
 
 
 # ── hashtags ─────────────────────────────────────────────────────────────────
@@ -234,15 +409,15 @@ _WHATSAPP = re.compile(r"(?:https?://)?wa\.me/(?:98|0098|\+98)(9\d{9})\b[^\s،؛
 def platform_links(text: str, platform: str) -> str:
     """لینکِ کپشن به شکلی که در همان شبکه کار می‌کند. ورودی: متن، نامِ شبکه؛ خروجی: متن.
 
-    اینستاگرام: لینکِ داخلِ کپشن کلیک نمی‌شود ⇒ «لینک در بیو: https://…» فقط «لینک در بیو» می‌ماند و نشانیِ واتساپ شماره می‌شود که بشود گرفت.
+    اینستاگرام: لینکِ داخلِ کپشن کلیک نمی‌شود ⇒ «لینک در بیو: https://…» فقط «لینک در بیو» می‌ماند، هر نشانیِ دیگر «(لینک در بیو)» می‌شود و نشانیِ واتساپ شماره می‌شود که بشود گرفت.
     تلگرام و لینکدین: لینک کلیک می‌شود ⇒ «از طریق لینک در بیو … https://…» می‌شود «از این لینک … https://…». بی لینک ⇒ همان متن.
     """
     text = text or ""
     if platform == "INSTAGRAM":
         text = _WHATSAPP.sub(lambda m: "۰" + fa_digits(m.group(1)), text)
         if _BIO.search(text):
-            text = re.sub(r"[ \t]*[:：،]?[ \t]*\(?" + _URL + r"\)?", "", text)
-        return text
+            return re.sub(r"[ \t]*[:：،]?[ \t]*\(?" + _URL + r"\)?", "", text)
+        return re.sub(r"[ \t]*[:：،]?[ \t]*\(?" + _URL + r"\)?", " (لینک در بیو)", text).strip()
     return _BIO.sub("از این لینک", text) if re.search(_URL, text) else text
 
 
@@ -359,8 +534,21 @@ def own_words(product) -> str:
 #: ادعاهایی که مشتری از فروشگاه طلب می‌کند؛ بی پشتوانه در دانسته‌های کالا در کپشن نمی‌ماند. («هدف‌گذاریِ دقیق» نکتهٔ آموزشی است و این‌جا نیست.)
 _HARD_CLAIMS = tuple(re.compile(p) for p in (
     r"تضمین|ضمانت|گارانتی", r"بهترین|برترین|شماره یک", r"بی ?نظیر|بی ?رقیب|فوق ?العاده|شگفت|معجزه|استثنایی", r"صد ?در ?صد|100 ?%", r"پربار|چند ?برابر|دو ?برابر|محصول بیشتر",
-    r"(?:از )?آسیب (?:دیدن|رسیدن)[^.،]{0,20} جلوگیری", r"چشمگیر", r"ارگانیک", r"(?:نصب|کاربرد|استفاده) (?:آسان|راحت|ساده)", r"مطمین|مطمئن|خیال راحت",
-    r"دوام|ماندگار|مقاوم|مستحکم|محکم", r"استاندارد", r"تخفیف|حراج", r"ضد ?زنگ|ضد ?آب|ضد ?ضربه", r"باکیفیت|با کیفیت|کیفیت بالا"))
+    r"(?:از )?آسیب (?:دیدن|رسیدن)[^.،]{0,20} جلوگیری", r"چشمگیر", r"ارگانیک", r"(?:نصب|کاربرد|استفاده) (?:آسان|راحت|ساده)", r"(?:مطمین|مطمئن)(?! (?:شو|باش))|خیال راحت",
+    r"دوام|ماندگار|مقاوم(?!تی)|مستحکم|محکم(?! (?:نگه|بگیر|ببند|کن|شو))", r"استاندارد", r"تخفیف|حراج", r"ضد ?زنگ|ضد ?آب|ضد ?ضربه", r"باکیفیت|با کیفیت|کیفیت بالا",
+    # نتیجه‌گیری از وزن و اندازه («وزنِ ۱ کیلو نشان‌دهندهٔ استحکام است»، کپشنِ ۶۷ اباوان) و قولِ «اصالت»
+    r"نشان ?دهنده (?:ی )?[^.،]{0,30}(?:کیفیت|استحکام|مرغوبیت)", r"(?:اصالت|کیفیت)[^.،]{0,30} اطمینان",
+    # «دیگر نیازی به مربی ندارید»: هم خلافِ توصیهٔ ایمنی است هم مشتریِ خودِ چغر مربی است (متنِ گویندهٔ جلسهٔ ۱۶ فیلم‌برداری)
+    r"(?:نیاز|احتیاج)ی? به (?:مربی|متخصص|پزشک|دکتر|کارشناس|وکیل)[^.،!]{0,25}(?:ندار|نیست|نخواه)|(?:بدون|بی) (?:نیاز به )?(?:مربی|پزشک|دکتر|متخصص)(?!\w)|جایگزین (?:مربی|پزشک|دکتر|متخصص)"))
+#: ویژگیِ فنی که مدل از خودش می‌سازد («BBL برای فشارِ کم و RB برای فشارِ بالاتر»، کپشنِ ۷۳ شیرِ انشعابِ اباوان)؛ خریدارِ صنعتی با همین اشتباه می‌خرد.
+#: فقط برای کالای مشخصات‌دار سنجیده می‌شود: «تمرین زیرِ فشارِ کم» در کپشنِ باشگاه ادعای فنی نیست.
+_TECH_CLAIMS = tuple(re.compile(p) for p in (
+    r"فشار(?: ?های)? (?:کم|پایین|بالا|قوی|زیاد|بیشتر)|(?:کم|پر) ?فشار", r"(?:دما|حرارت|گرما|سرما|یخ ?زدگی|آفتاب|اشعه|خوردگی|مواد شیمیایی)[^.،]{0,25}(?:تحمل|مناسب|بالا|پایین)",
+    r"(?:جلوگیری|بدون|کاهش|مانع)[^.،]{0,20}(?:نشت|گرفتگی|رسوب)", r"(?<!\w)عمر[^.،]{0,18}(?:طولانی|مفید|بالا|افزایش|بیشتر|زیاد)|طول عمر|(?:افزایش|بیشتر|طولانی)[^.،]{0,12}(?<!\w)عمر(?!\w)", r"زنگ ?زدگی|زنگ نمی ?زن|پوسیدگی|نمی ?پوسد", r"(?:وزن|بسیار) سبک|سبک ?وزن", r"صرفه ?جویی[^.،]{0,25}(?:برق|انرژی|آب|هزینه)|(?:کاهش|کمتر)[^.،]{0,12}(?:مصرف|برق|انرژی)",
+    r"مدل(?: ?های)? [a-z]{2,8}[^.،]{0,14}(?:برای|مناسب)", 
+    # «فشار … دقیقاً روی ۲٫۵ بار» و «بین ۲ تا ۳ بار»؛ «هفته‌ای ۲ بار» و «۲ بار در هفته» شمارش است، نه فشار
+    r"فشار[^\n؛؟!]{0,60}?(?:(?<!\w)(?:روی|به|حدود|بین|از|تا|با|فشار)\s+\d+|\d+[.,/٫]\d+)(?:[.,/٫]\d+)?\s*(?:(?:تا|و|الی)\s*\d+(?:[.,/٫]\d+)?\s*)?(?:بار|اتمسفر|psi|bar)(?!\w)(?!\s+(?:در|بررسی|شست))"))
+_HAS_SPECS = re.compile(r"سایز|وزن|ابعاد|جنس|اینچ|(?<!\w)mm(?!\w)")
 #: ادعایی که با برداشتنِ یک واژه جمله‌ای درست می‌شود: «پاششِ یکنواختی را تضمین می‌کند» ⇒ «پاششِ یکنواختی دارد»
 _SOFTER = ((re.compile(r"\s*را\s+(?:به\s+خوبی\s+)?تضمین\s+می[\u200c ]?کن(?:د|ند)"), " دارد"),
            (re.compile(r"\s*(?:به\s+طور|به\s+شکلِ?|به\s+میزانِ?)\s+(?:چشمگیری|قابل[\u200c ]?توجهی)"), ""),
@@ -371,14 +559,22 @@ _RANGE = re.compile(r"از\s+([\d۰-۹]+)\s+تا\s+([\d۰-۹]+)(?=\s*(?:میلی
 _SENTENCES = re.compile(r"(?<=[.!؟?])\s+(?=\S)")
 
 
+def tech_claim(plain: str, known: str) -> str:
+    """ویژگیِ فنیِ ساختگی («برای فشارِ کم»، «وزن سبک») که در دادهٔ کالای مشخصات‌دار نیست؛ هیچ ⇒ ''. پوستر و متنِ گوینده هم همین را صدا می‌زنند (`poster_copy`).
+    ورودی: متنِ `normalize`شده، دانسته‌ها؛ خروجی: str."""
+    if not _HAS_SPECS.search(known or ""):
+        return ""
+    return next((m.group(0) for rx in _TECH_CLAIMS if (m := rx.search(plain)) and not rx.search(known)), "")
+
+
 def claim_problem(text: str, known: str) -> str:
-    """نخستین ادعای سختِ متن که در دانسته‌های کالا نیست («تضمین»، «محصولِ بیشتر»)؛ هیچ ⇒ ''. ورودی: متن، دانسته‌ها (`poster_copy.facts`)؛ خروجی: str."""
+    """نخستین ادعای سخت یا اندازهٔ نادرستِ متن که در دانسته‌های کالا نیست («تضمین»، «محصولِ بیشتر»، «۱/۲ اینچ»)؛ هیچ ⇒ ''. ورودی: متن، دانسته‌ها (`poster_copy.facts`)؛ خروجی: str."""
     plain = normalize(text or "")
     for rx in _HARD_CLAIMS:
         m = rx.search(plain)
         if m and not rx.search(known):
             return m.group(0)
-    return ""
+    return tech_claim(plain, known) or (sizes.wrong_size(plain, known) if known else "")
 
 
 def plain_opening(text: str) -> str:
@@ -416,6 +612,25 @@ def without_claims(text: str, known: str) -> str:
     return "\n".join(lines).strip()
 
 
+#: کدِ انبار («0981157-83532-2020001»)؛ تلفن («۰۲۱-۸۸۷۷۶۶۵۵») و سال کوتاه‌ترند و کد حساب نمی‌شوند
+_STOCK_CODE = re.compile(r"(?<![\w/-])\d{5,}(?:-\d{3,})+(?![\w/-])")
+_CODE_IN_BRACKETS = re.compile(r"\s*[(（](?:کد[^()]{0,20})?" + r"\d{5,}(?:-\d{3,})+[^()]{0,20}[)）]")
+
+
+def without_codes(text: str) -> str:
+    """کدِ انبار برای مشتری بی‌معنی است: پرانتزِ کد و جمله‌ای که کد دارد برداشته می‌شود. ورودی: متن؛ خروجی: متن (اگر همهٔ متن همان بود، فقط خودِ کد می‌رود)."""
+    text = _CODE_IN_BRACKETS.sub("", text or "")
+    if not _STOCK_CODE.search(en_digits(text)):
+        return text
+    lines = []
+    for line in text.split("\n"):
+        kept = [s for s in _SENTENCES.split(line) if not _STOCK_CODE.search(en_digits(s))]
+        if kept or not line.strip():
+            lines.append(" ".join(kept))
+    out = "\n".join(lines).strip()
+    return out or re.sub(r"\s{2,}", " ", _STOCK_CODE.sub("", en_digits(text))).strip()
+
+
 def price_problems(text: str, allowed: set[int]) -> list[int]:
     """Amounts in `text` that are not one of the shop's own prices."""
     return [amount for amount in amounts_in(text) if amount not in allowed]
@@ -446,6 +661,23 @@ def cta_problem(cta: str) -> str | None:
         shown = " ".join(re.split(r"\s+", text.strip())[-3:])
         return f"«{shown}» جملهٔ خبری/مجهول است، نه دعوت به اقدام"
     return None
+
+
+_CTA_ABOUT = re.compile(r"استعلام|سفارش|خرید|پیام|تماس|ثبت ?نام|لینک|ذخیره|دنبال|واتساپ|تلگرام|مشاوره|وب ?سایت|برنامه")
+_CTA_VERB = re.compile(r"(?<!\w)(?:بدهید|بگیرید|کنید|بزنید|بسازید|ببینید|بخوانید|بفرستید|بپرسید)(?:\s*[(（][^)）]*[)）])?\s*[:：]?[\s\d۰-۹+-]*[.!]*$")
+
+
+def invites(text: str, brand: str = "") -> bool:
+    """آیا گفتار بیننده را به فروشگاه یا کاری با همین پست دعوت می‌کند؟ «برنامه‌ات را در دفترچه بنویس» نکته است، نه دعوت. ورودی: متن، نامِ فروشگاه؛ خروجی: bool."""
+    plain = (text or "").replace("\u200c", " ")
+    return bool(brand and brand in plain) or bool(re.search(r"استعلام|سفارش|بخرید|خرید کنید|پیام (?:بدهید|بفرستید|دهید)|تماس|ثبت ?نام|لینک|ذخیره|دنبال کنید|واتساپ|تلگرام|مشاوره|سایت|بفرستید|کامنت|امتحان کنید|سر بزنید|دانلود|نصب کنید", plain))
+
+
+def cta_in(text: str) -> str:
+    """دعوتی که خودِ متن دارد («برای استعلامِ قیمت در واتساپ پیام بدهید: ۰۹…») برای خانهٔ «دعوت» وقتی مدل آن را خالی گذاشته. ورودی: متن؛ خروجی: جمله یا ''."""
+    found = [s.strip(" •\u200c") for line in (text or "").split("\n") for s in _SENTENCES.split(line)]
+    found = [s for s in found if 3 <= len(s.split()) and len(s) <= 140 and _CTA_VERB.search(_CLUSTER.sub("", s).strip()) and _CTA_ABOUT.search(s.replace("\u200c", " "))]
+    return found[-1] if found else ""
 
 
 # ── three lengths that must say different things ─────────────────────────────

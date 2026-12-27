@@ -134,6 +134,11 @@ flock -w 3600 /root/nm-heavy.lock ../venv/bin/python -X utf8 manage.py test apps
 - فیلدِ تازه در طرح ⇒ `specs.py` (اعتبارسنجی) + قطعه‌ها در `components.py` + بخشِ Remotion.
 - نشانی‌ها ⇒ `urls.py`؛ نماهای نسخهٔ ۲ ⇒ `views_v2.py`؛ سبکِ تازه ⇒ `views_custom.py`.
 
+## متنِ طرح پیش از رندر (۴٫۵۶)
+
+`ai.script_from_idea` پس از گرفتنِ طرح این‌ها را به ترتیب اجرا می‌کند: `own_contacts_only`، `one_ending`، `hollow_plan` (وعدهٔ توخالی)،
+`true_advice` (درستیِ توصیه‌ها یک بار جدا پرسیده می‌شود)، `no_dead_time` (صحنهٔ کم‌حرف کوتاه می‌شود) و `polish` (نیم‌فاصله و کوتاهی). ضرباهنگِ آمدنِ ردیف‌ها در `motion/remotion/src/kit.tsx` ⇐ `itemDelay` است.
+
 ## نکته‌های ایمنی
 
 - هر فایلِ پایتون با یک docstring/کامنتِ سرفایل شروع می‌شود و هر کلاس/تابع توضیحِ خودش را دارد؛ پیش از تغییر همان‌ها را بخوانید و پس از تغییرِ رفتار، توضیح را هم درست کنید.

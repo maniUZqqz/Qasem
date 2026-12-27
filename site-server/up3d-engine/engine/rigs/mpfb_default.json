@@ -42,7 +42,7 @@
       "neutral": {},
       "smile": {"mouthSmileLeft": 0.45, "mouthSmileRight": 0.45, "cheekSquintLeft": 0.15, "cheekSquintRight": 0.15},
       "big_smile": {"mouthSmileLeft": 0.8, "mouthSmileRight": 0.8, "cheekSquintLeft": 0.35, "cheekSquintRight": 0.35, "eyeSquintLeft": 0.2, "eyeSquintRight": 0.2, "browInnerUp": 0.1},
-      "warm": {"mouthSmileLeft": 0.28, "mouthSmileRight": 0.28, "browInnerUp": 0.12, "cheekSquintLeft": 0.08, "cheekSquintRight": 0.08},
+      "warm": {"mouthSmileLeft": 0.78, "mouthSmileRight": 0.78, "cheekSquintLeft": 0.34, "cheekSquintRight": 0.34, "eyeSquintLeft": 0.14, "eyeSquintRight": 0.14, "browOuterUpLeft": 0.16, "browOuterUpRight": 0.16},
       "surprised": {"browInnerUp": 0.6, "browOuterUpLeft": 0.5, "browOuterUpRight": 0.5, "eyeWideLeft": 0.4, "eyeWideRight": 0.4, "jawOpen": 0.15},
       "thinking": {"browDownLeft": 0.25, "mouthPressLeft": 0.3, "mouthPressRight": 0.3, "eyeSquintLeft": 0.15, "mouthRollLower": 0.15},
       "confident": {"mouthSmileLeft": 0.35, "mouthSmileRight": 0.2, "browDownLeft": 0.08, "browDownRight": 0.08, "eyeSquintLeft": 0.1, "eyeSquintRight": 0.1},

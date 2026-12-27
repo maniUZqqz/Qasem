@@ -8,11 +8,14 @@ research inputs the user provides; everything else must be category-level
 reasoning clearly phrased as possibility, with a confidence grade.
 """
 import json
+import re
+
+from services.research.web import SOURCE_LABELS
 
 from .product_analysis import product_context
 
 MARKET_PROMPT_ID = "market_analysis"
-MARKET_PROMPT_VERSION = "5"
+MARKET_PROMPT_VERSION = "6"
 
 MARKET_SYSTEM = (
     "You are a senior market analyst for e-commerce businesses. "
@@ -68,6 +71,65 @@ COMPETITOR_FIELDS = [
 CONFIDENCE_VALUES = {"LOW", "MEDIUM", "HIGH"}
 
 
+#: Marketplaces are where a rival sells, never the rival itself.
+_MARKETPLACES = {
+    "torob": "ترب", "ترب": "ترب", "torob.com": "ترب",
+    "basalam": "باسلام", "باسلام": "باسلام", "با سلام": "باسلام", "basalam.com": "باسلام",
+    "digikala": "دیجی‌کالا", "دیجیکالا": "دیجی‌کالا", "دیجی کالا": "دیجی‌کالا",
+    "digikala.com": "دیجی‌کالا",
+}
+_GUESS = re.compile(r"احتمال|شاید|ممکن|به نظر")
+_POOR = re.compile(r"کیفیت[^،؛.]{0,24}(پایین|پائین|کمتر|بد|ضعیف|نازل)|بی\s*کیفیت")
+_UNKNOWN = re.compile(r"(اطلاعات|جزئیات|جزییات|مشخصات)[^،؛.]{0,24}(محدود|ناقص|ناکافی|موجود نیست|ندار|کم )|(نامشخص|مشخص نیست)")
+
+
+#: Half-Latin words the model really wrote («باسalam», «650,000 Toman»).
+_WORDS = (
+    (re.compile(r"باس\s?alam|basalam(?:\.com)?", re.IGNORECASE), "باسلام"),
+    (re.compile(r"\btorob(?:\.com)?\b", re.IGNORECASE), "ترب"),
+    (re.compile(r"\bdigikala(?:\.com)?\b", re.IGNORECASE), "دیجی‌کالا"),
+    (re.compile(r"\btomans?\b", re.IGNORECASE), "تومان"),
+)
+
+
+def _persian(value):
+    """نامِ بازارگاه و «تومان» را در هر متنِ جواب (تودرتو) به فارسی برمی‌گرداند."""
+    if isinstance(value, str):
+        for pattern, word in _WORDS:
+            value = pattern.sub(word, value)
+        return value
+    if isinstance(value, list):
+        return [_persian(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _persian(item) for key, item in value.items()}
+    return value
+
+
+def _marketplace(name: str) -> str:
+    """اگر `name` نامِ یک بازارگاه باشد نامِ فارسی‌اش، وگرنه رشتهٔ خالی."""
+    return _MARKETPLACES.get(re.sub(r"[\u200c\s]+", " ", (name or "")).strip().lower(), "")
+
+
+def honest_competitor(item: dict) -> dict:
+    """یک رقیب را راست‌گو می‌کند: بازارگاه به «کجا می‌فروشد» می‌رود و حدسِ بی‌سند دربارهٔ کیفیتش برداشته می‌شود.
+
+    A real answer named «Torob» as three different competitors and wrote
+    «احتمالاً کیفیت پایین‌تر» about goods it knew only the title and price of. The
+    owner may repeat that sentence in an advert, so a *guess* about a rival's
+    quality is dropped, and «we know little about it» is not listed as a weakness.
+    """
+    place = _marketplace(item["name"])
+    if place:
+        item["where_sells"] = item["where_sells"] or place
+        brand = "" if _marketplace(item["brand"]) else item["brand"]
+        item["name"] = brand or f"فروشنده‌ای در {place}"
+    item["weaknesses"] = [
+        line for line in (str(value).strip() for value in item["weaknesses"])
+        if line and not (_POOR.search(line) and _GUESS.search(line)) and not _UNKNOWN.search(line)
+    ]
+    return item
+
+
 # Every token of prompt is prefill time, and prefill runs on the CPU for the
 # layers that did not fit in VRAM. A pretty-printed dump of 20 results with
 # full URLs was a large part of why market analysis hit the 10-minute timeout
@@ -92,21 +154,33 @@ def compact_web_items(items) -> list[dict]:
     compacted = []
     for item in items[:MAX_WEB_ITEMS]:
         entry = {
-            "source": item.get("source", ""),
+            "source": SOURCE_LABELS.get(item.get("source", ""), item.get("source", "")),
             "title": (item.get("title") or "")[:120],
         }
+        if item.get("match"):
+            entry["match"] = item["match"]
         if item.get("price_toman") is not None:
             entry["price_toman"] = item["price_toman"]
         if item.get("seller"):
             entry["seller"] = str(item["seller"])[:60]
         site = _domain(item.get("url", ""))
-        if site:
+        if site and item.get("source") not in SOURCE_LABELS:
             entry["site"] = site
         snippet = (item.get("snippet") or "").strip()
         if snippet:
             entry["snippet"] = snippet[:MAX_SNIPPET_CHARS]
         compacted.append(entry)
     return compacted
+
+
+def _silent_sources(web_results) -> str:
+    """یک خط برای مدل: کدام بازارگاه این بار جواب نداد (مدل «ترب: …» می‌نوشت، بی‌آن‌که ترب چیزی گفته باشد)."""
+    names = [SOURCE_LABELS[row["source"]] for row in (web_results or {}).get("sources") or []
+             if row.get("source") in SOURCE_LABELS and not row.get("ok")]
+    if not names:
+        return ""
+    return (f"\nThese marketplaces did NOT answer this time: {'، '.join(names)}. "
+            "Nothing is known from them: never name them as a source or a place of sale.")
 
 
 def build_market_prompt(product, intelligence=None, research_inputs: str = "", web_results=None) -> str:
@@ -137,9 +211,12 @@ def build_market_prompt(product, intelligence=None, research_inputs: str = "", w
         web_part = (
             "\n\nREAL search results fetched automatically by code "
             f"(fetched at {web_results.get('fetched_at', '?')}; marketplace items have "
-            "prices in Toman; 'web:*' items are general web results and may reveal "
+            "prices in Toman; match=same is the same kind of goods as ours, match=maybe only "
+            "similar, match=different another product: never call a 'different' row a "
+            "competitor or compare its price; 'web:*' items are general web results and may reveal "
             "competitor WEBSITES — these are OBSERVED FACTS you may cite):\n"
             + json.dumps(compact_web_items(items), ensure_ascii=False, separators=(",", ":"))
+            + _silent_sources(web_results)
         )
     elif web_results is not None:
         web_part = "\n\nAutomated marketplace search returned no results (sources may be unavailable)."
@@ -172,6 +249,17 @@ def build_market_prompt(product, intelligence=None, research_inputs: str = "", w
         "to our product. Only include what the data supports; unknown fields = \"\" and "
         "unsupported claims phrased as possibility. NO invented competitors — empty list "
         "if the data shows none.\n"
+        "- Torob, Basalam and Digikala are marketplaces, not competitors: they go in "
+        "where_sells. name = the seller, or the brand written in the title; if neither is "
+        "given write «فروشنده‌ای در ترب» (or the marketplace it was on).\n"
+        "- You saw only titles, prices and sales counters. Never say or guess that a "
+        "competitor's quality is lower (or higher) than ours, and missing information is "
+        "not a weakness: leave the list empty instead.\n"
+        "- You have not seen the competitors' pages, pictures or videos: content_patterns and "
+        "content_gaps describe this product category in general, phrased as possibility, and never "
+        "judge a named competitor's pictures.\n"
+        "- One competitor who sells several goods is ONE entry per product, and the seller's name is "
+        "not the brand of the goods unless the title says so.\n"
         "- comparison = direct our-product-vs-competitors bullet points (price, features, "
         "quality signals, selling channels), each grounded in the data above or clearly "
         "phrased as possibility.\n"
@@ -230,10 +318,18 @@ def validate_market(parsed):
                         item[field] = []
                 else:
                     item[field] = str(item.get(field, "") or "").strip()
-            cleaned.append(item)
+            cleaned.append(honest_competitor(item))
         parsed["competitors"] = cleaned
     if isinstance(parsed.get("comparison"), list):
-        parsed["comparison"] = [str(x) for x in parsed["comparison"] if str(x).strip()]
+        parsed["comparison"] = [
+            str(x) for x in parsed["comparison"]
+            if str(x).strip() and not (_POOR.search(str(x)) and _GUESS.search(str(x)))
+        ]
+    # what a rival's pictures or goods are like was never seen: such a line is a guess whatever its wording
+    for key in ("content_patterns", "competitor_positioning", "common_messaging"):
+        if isinstance(parsed.get(key), list):
+            parsed[key] = [line for line in parsed[key] if not _POOR.search(str(line))]
+    parsed.update(_persian({key: parsed[key] for key in REQUIRED_KEYS if key in parsed and key != "confidence"}))
     if "confidence" in parsed:
         value = str(parsed["confidence"]).upper().strip()
         parsed["confidence"] = value if value in CONFIDENCE_VALUES else "LOW"

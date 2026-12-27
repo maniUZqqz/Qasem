@@ -43,6 +43,7 @@ MODEL_FILES = {"yunet": "face_detection_yunet_2023mar.onnx", "yolos": "yolos-tin
 MAX_SECONDS = 180.0
 ANALYSIS_FPS = 5.0
 ANALYSIS_LONG = 960
+FACE_HOLD_S = 4.0            # a face that turned away is still followed this long (same shot only)
 
 
 class EngineError(Exception):
@@ -588,6 +589,7 @@ def analyse(ff, path, info, crop, models, duration, progress, start=0.0):
     tracker = mc.Tracker(n, max_miss=int(1.6 * ANALYSIS_FPS))
     motion = np.zeros((n, 3))                    # x, y, energy of the frame difference
     sal = np.zeros((n, 2))
+    jumps = []
     prev = None
     dec = Decoder(ff, path, (info["width"], info["height"]), ANALYSIS_FPS, crop=crop, scale=(sw, sh), start=start, duration=duration)
     i = 0
@@ -609,6 +611,8 @@ def analyse(ff, path, info, crop, models, duration, progress, start=0.0):
         if prev is not None:
             diff = np.abs(gray.astype(np.float32) - prev.astype(np.float32))
             e = float(diff.mean())
+            if shot_change(prev, gray, e):
+                jumps.append(i)                  # the clip is already edited: another shot starts between the samples i-1 and i
             if e > 1.0:
                 ys, xs = np.mgrid[0:diff.shape[0], 0:diff.shape[1]]
                 wsum = diff.sum() + 1e-6
@@ -624,21 +628,72 @@ def analyse(ff, path, info, crop, models, duration, progress, start=0.0):
     if got < 2:
         raise EngineError("the video could not be decoded", "no_video")
     tracks = mc.rank_subjects(tracker.tracks(), n)
-    return {"n": got, "tracks": tracks, "motion": motion[:got], "saliency": sal[:got], "size": (aw, ah)}
+    return {"n": got, "tracks": tracks, "motion": motion[:got], "saliency": sal[:got], "size": (aw, ah), "jumps": [j for j in jumps if j < got]}
 
 
-def subject_series(track, n, fps_a):
-    """One subject's boxes / face boxes / yaw as gap-filled arrays (None where the subject is never seen)."""
+def shot_change(prev, gray, mad=None, thr=24.0):
+    """Do two small grey frames belong to two different shots? Both the pixels AND the distribution of light changed a lot (a fast move changes the
+    first, a flash the second)."""
     import numpy as np
 
+    a, b = np.asarray(prev, dtype=np.float32), np.asarray(gray, dtype=np.float32)
+    mad = float(np.abs(a - b).mean()) if mad is None else mad
+    if mad <= thr:
+        return False
+    ha, hb = (np.histogram(x, bins=16, range=(0, 256))[0] / float(x.size) for x in (a, b))
+    return float(np.abs(ha - hb).sum()) / 2.0 > 0.16
+
+
+def cut_frames(ff, path, info, crop, fps, start, duration, jumps):
+    """The exact output frame where each shot change of `analyse` happens (the clip is walked once more, tiny, at the rate it is rendered with).
+    -> sorted frame numbers; [] when the clip is one shot."""
+    import cv2
+    import numpy as np
+
+    if not jumps:
+        return []
+    aw, ah = crop[2] - crop[0], crop[3] - crop[1]
+    size = (64, max(2, int(64 * ah / float(aw)) // 2 * 2))
+    near = [(int((j - 0.8) / ANALYSIS_FPS * fps), int((j + 1.2) / ANALYSIS_FPS * fps)) for j in jumps]
+    best = [(0.0, None)] * len(near)
+    prev = None
+    for fi, frame in enumerate(Decoder(ff, path, (info["width"], info["height"]), fps, crop=crop, scale=size, start=start, duration=duration)):
+        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY).astype(np.float32)
+        if prev is not None:
+            for k, (a, b) in enumerate(near):
+                if a <= fi <= b:
+                    d = float(np.abs(gray - prev).mean())
+                    if d > best[k][0]:
+                        best[k] = (d, fi)
+        prev = gray
+        if fi > near[-1][1]:
+            break
+    return sorted({f for d, f in best if f and d > 12.0})
+
+
+def subject_series(track, n, fps_a, jumps=()):
+    """One subject's boxes / face boxes / yaw as gap-filled arrays (None where the subject is never seen). `jumps` = samples where another shot of
+    the clip starts: nothing is filled or smoothed across a cut."""
+    import numpy as np
+
+    if jumps:
+        parts = [subject_series({k: (track[k][a:b] if track.get(k) is not None else None) for k in ("boxes", "faces", "yaw", "tops")}, b - a, fps_a)
+                 for a, b in mc.shot_ranges(jumps, n)]
+        return tuple(np.concatenate(x) for x in zip(*parts))
     gap = int(1.5 * fps_a)
     box = np.stack([mc.fill_gaps(mc.median_filter(track["boxes"][:n, k], 3) if not np.isnan(track["boxes"][:n, k]).any() else track["boxes"][:n, k], gap, int(1.0 * fps_a)) for k in range(4)], axis=1)
     face = np.stack([mc.fill_gaps(track["faces"][:n, k], int(0.8 * fps_a), int(0.5 * fps_a)) for k in range(4)], axis=1)
+    lost = np.isnan(face).any(axis=1)
+    face = mc.hold_face(face, int(FACE_HOLD_S * fps_a))
     yaw = mc.fill_gaps(track["yaw"][:n], int(1.0 * fps_a), int(0.5 * fps_a))
     top = np.full(n, np.nan)
-    if track.get("tops") is not None and not np.isnan(track["tops"][:n]).all():
+    tops = track.get("tops")
+    if tops is not None:
+        tops = np.array(tops[:n], dtype=np.float64)
+        tops[lost & ~np.isnan(face).any(axis=1)] = np.nan          # measured from the BODY box while the face was lost: that is a raised hand, not hair
+    if tops is not None and not np.isnan(tops).all():
         # the measured top of the head: a gap-filled, lightly smoothed series (a head top is a slow thing); the ends hold
-        top = mc.fill_gaps(track["tops"][:n], int(1.5 * fps_a), int(2.0 * fps_a))
+        top = mc.fill_gaps(tops, int(1.5 * fps_a), int(2.0 * fps_a))
         known = ~np.isnan(top)
         if known.sum() >= 3:
             top[known] = mc.median_filter(top[known], 5)
@@ -667,8 +722,8 @@ def pick_subjects(an):
     n = an["n"]
     good = [t for t in tracks if t["coverage"] >= 0.15]
     if good:
-        prim = subject_series(good[0], n, ANALYSIS_FPS)
-        sec = subject_series(good[1], n, ANALYSIS_FPS) if len(good) > 1 and good[1]["coverage"] >= 0.30 else None
+        prim = subject_series(good[0], n, ANALYSIS_FPS, an.get("jumps"))
+        sec = subject_series(good[1], n, ANALYSIS_FPS, an.get("jumps")) if len(good) > 1 and good[1]["coverage"] >= 0.30 else None
         return ("person" if good[0]["kind"] == "person" else "face"), prim, sec, good
     return "motion", None, None, []
 
@@ -773,6 +828,10 @@ def run_virtual(a, progress):
         active = [k for k in active if mc.ANGLES[k]["subjects"] == 1] or ["wide"]
         skipped = {k: "one_subject" for k in requested if k not in active and mc.ANGLES[k]["subjects"] == 2}
 
+    source_cuts = [c for c in cut_frames(ff, a.video, info, crop, fps, start, duration, an.get("jumps")) if c < n_frames]
+    if source_cuts:
+        log("the clip has %d shots of its own; new shots at %s s" % (len(source_cuts) + 1, ", ".join("%.2f" % (c / fps) for c in source_cuts)))
+
     # 2. the paths of every camera
     s1_rows = [series_row(*prim, i) for i in range(n_a)]
     s2_rows = [series_row(*sec, i) if sec is not None else None for i in range(n_a)]
@@ -780,7 +839,7 @@ def run_virtual(a, progress):
     for key in active:
         all_targets[key] = [mc.frame_for(key, s1_rows[i], src_aspect, out_aspect, subj2=s2_rows[i]) for i in range(n_a)]
     # where the head is, frame by frame: the hard rule that no close shot ever cuts the hair (mc.keep_headroom)
-    head_top = mc.head_top_series(t_a, [mc.head_top_of(r) if r is not None else float("nan") for r in s1_rows], n_frames, fps)
+    head_top = mc.head_top_series(t_a, [mc.head_top_of(r) if r is not None else float("nan") for r in s1_rows], n_frames, fps, cuts=source_cuts)
     if not a.out_height:
         # «auto» height: as many rows as the tightest shot can carry without being blown up much (the short side is never under 720 unless the
         # picture itself is smaller, never more than the wide shot has)
@@ -795,7 +854,7 @@ def run_virtual(a, progress):
         targets = all_targets[key]
         push = 0.04 if key == "wide" else None
         paths[key] = mc.build_path(key, t_a, targets, n_frames, fps, src_aspect, out_aspect, handheld_amount=a.handheld, seed=a.seed + idx, min_ch=min_ch, push=push,
-                                   rects=rects, head_top=head_top if key in ("medium", "close", "over_shoulder") else None)
+                                   rects=rects, head_top=head_top if key in ("medium", "close", "over_shoulder") else None, cuts=source_cuts)
         stats[key] = mc.upscale_stats(paths[key]["ch"], ah, out_h)
     progress(0.32, "paths")
 
@@ -827,6 +886,9 @@ def run_virtual(a, progress):
     else:
         if a.rhythm in ("auto", "beat"):
             beat = {"bpm": 0.0, "confidence": 0.0, "beats": []}
+    if source_cuts:                              # another angle starts best where the clip itself cuts; a second cut right beside it would look like a mistake
+        own = [{"t": c / float(fps), "w": 1.6, "kind": "shot"} for c in source_cuts]
+        boundaries = mc.merge_boundaries([b for b in boundaries if all(abs(b["t"] - o["t"]) > 1.0 for o in own)], own)
     kinds = sorted({b["kind"] for b in boundaries})
     plan = mc.plan_edit(duration, active, boundaries, a.pace, fps, energy, hop, a.seed)
 

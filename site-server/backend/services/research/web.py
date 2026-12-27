@@ -153,6 +153,126 @@ SOURCES = {"digikala": search_digikala, "torob": search_torob, "basalam": search
 #: Human labels for the panel.
 SOURCE_LABELS = {"digikala": "دیجی‌کالا", "torob": "ترب", "basalam": "باسلام"}
 
+#: Fewer relevant rows than this and nothing is dropped: a thin market is better
+#: shown whole (the reader sees the titles) than reported as «no competitor».
+MIN_RELEVANT = 3
+
+
+#: A name this short («درپوش فشاری») means something else in another trade (a salt shaker's lid).
+SHORT_NAME = 2
+
+#: Words every kind of shop uses about itself: they name no trade. «درپوش فشاری اتصالات»
+#: brought lids of water coolers and chair legs for an irrigation shop.
+GENERIC_TRADE = {
+    "اتصالات", "قطعات", "لوازم", "تجهیزات", "محصولات", "وسایل", "ابزار", "انواع", "فروش", "فروشگاه", "فروشنده", "خرید",
+    "تولید", "تولیدکننده", "تولیدی", "مستقیم", "پخش", "خدمات", "صنعتی", "کالا", "کالای", "گروه", "سایت", "سایز", "سفارش",
+    "قیمت", "همکار", "مشتری", "خانواده", "شرکت", "بازار", "کیفیت", "ایران",
+}
+
+
+def _naming(name: str) -> list[str]:
+    """واژه‌های نامِ کالا، بی اندازه و عدد."""
+    from .product_match import tokens
+
+    return [token for token in tokens(name) if not any(ch.isdigit() for ch in token)]
+
+
+def trade_words(*texts, limit: int = 8) -> list[str]:
+    """واژه‌های رشتهٔ فروشگاه («آبیاری»، «مزرعه») از متن‌های خودش: هرچه در دست‌کم دو متنِ جدا آمده (در متن‌های بیشتر ⇐ جلوتر)، بی واژه‌های همه‌جایی؛ خروجی: فهرستِ واژه."""
+    from collections import Counter
+
+    seen, total = Counter(), Counter()
+    for text in texts:
+        words = [word for word in _naming(str(text or "")) if len(word) > 3]
+        total.update(words)
+        seen.update(set(words))
+    found = [word for word in total if seen[word] >= 2 and word not in GENERIC_TRADE]
+    return sorted(found, key=lambda word: (-seen[word], -total[word]))[:limit]
+
+
+def market_query(name: str, brand: str = "", own_names=(), trade=()) -> str:
+    """عبارتِ جست‌وجوی رقیب: نامِ کالا، بی نامِ برندِ خودِ فروشگاه؛ نامِ کوتاه رشتهٔ فروشگاه را هم می‌گیرد؛ ورودی: نام، برند، نام‌های خودِ فروشگاه، واژه‌های رشته؛ خروجی: str.
+
+    A rival never writes *our* brand in its title, so «آبپاش … ABAone» only made
+    the marketplaces fall back to loosely related goods (a hairdresser's spray
+    bottle for an irrigation sprinkler). A brand the shop merely *resells* stays:
+    there it is what the buyer types.
+    """
+    from .product_match import normalize, tokens
+
+    own = {normalize(value) for value in own_names if normalize(value or "")}
+    words = (name or "").split()
+    kept = [word for word in words if normalize(word) not in own]
+    # «قهوه ایران ۲۵۰ گرم» without its own words is «۲۵۰ گرم»: keep the full name then.
+    named = [token for token in tokens(" ".join(kept)) if not any(ch.isdigit() for ch in token)]
+    query = " ".join(kept if len(named) >= 2 else words)
+    brand_key = normalize(brand or "")
+    if brand_key and brand_key not in own and brand_key not in normalize(query):
+        query = f"{query} {brand.strip()}"
+    if trade and len(_naming(query)) <= SHORT_NAME and trade[0] not in _naming(query):
+        query = f"{query} {trade[0]}"
+    return query.strip()
+
+
+def plain_error(source: str, exc: Exception) -> str:
+    """خطای یک منبع را به یک جملهٔ فارسیِ قابلِ فهم برای صاحبِ فروشگاه برمی‌گرداند (متنِ خام فقط در لاگ می‌ماند)."""
+    logger.warning("Research source %s: %s: %s", source, type(exc).__name__, exc)
+    label = SOURCE_LABELS.get(source, "جست‌وجوی وب" if source.startswith("web") else source)
+    if isinstance(exc, SourceBlocked):
+        return str(exc)
+    status = getattr(getattr(exc, "response", None), "status_code", None)
+    if isinstance(exc, requests.Timeout):
+        return f"{label} در زمانِ مقرر جواب نداد؛ بارِ بعد دوباره پرسیده می‌شود."
+    if isinstance(exc, requests.ConnectionError):
+        return f"ارتباط با {label} برقرار نشد؛ بارِ بعد دوباره پرسیده می‌شود."
+    if status == 429:
+        return f"{label} فعلاً جست‌وجوی بیشتر نمی‌پذیرد؛ کمی بعد دوباره امتحان کنید."
+    if status in (401, 403, 404, 410):
+        return f"{label} به جست‌وجوی خودکار جواب نمی‌دهد؛ قیمت‌های این منبع در تحلیل نیست."
+    if status:
+        return f"{label} الان خطا می‌دهد (کدِ {status})؛ بارِ بعد دوباره پرسیده می‌شود."
+    return f"جوابِ {label} خوانده نشد؛ قیمت‌های این منبع در تحلیل نیست."
+
+
+def relevant(items: list[dict], name: str, price=None, trade=()) -> tuple[list[dict], int]:
+    """کالاهای هم‌جنس را جلو می‌آورد و نامربوط‌ها و تکراری‌ها را کنار می‌گذارد؛ خروجی: (فهرست، تعدادِ کنارگذاشته).
+
+    A short name proves little: «درپوش فشاری» of an irrigation shop matched eight
+    lids of salt shakers and juicers word for word. For such a name a row whose
+    title has none of the shop's own ``trade`` words goes away, even when nothing
+    is left: «no rival found» is true, the price of a chair-leg cap is not.
+
+    Marketplaces pad a search with anything sharing one word. The same matcher
+    that decides «رقیبِ کالایی» (:mod:`product_match`) grades every row; each kept
+    row carries ``match`` = same | maybe. General web rows are pages, not goods,
+    and pass through untouched.
+    """
+    from .product_match import match_product, normalize, tokens
+
+    short = bool(trade) and len(_naming(name)) <= SHORT_NAME
+    goods, pages, seen = [], [], set()
+    for item in items:
+        if item.get("source") not in SOURCES:
+            pages.append(item)
+            continue
+        key = (item["source"], normalize(item.get("title", "")), item.get("price_toman"), item.get("seller", ""))
+        if key in seen:
+            continue
+        seen.add(key)
+        found = match_product(
+            name, item.get("title", ""),
+            our_price=float(price) if price else None, their_price=item.get("price_toman"),
+        )
+        ours = not short or bool(set(trade) & set(tokens(item.get("title", ""))))
+        goods.append((found.score + (1 if short and ours else 0), ours, {**item, "match": found.verdict}))
+    goods.sort(key=lambda row: -row[0])  # stable: equal scores keep the marketplace's order
+    if short:
+        goods = [row for row in goods if row[1]]
+    goods = [(score, item) for score, _ours, item in goods]
+    close = [item for _score, item in goods if item["match"] != "different"]
+    kept = close if len(close) >= MIN_RELEVANT else [item for _score, item in goods]
+    return kept + pages, len(items) - len(kept) - len(pages)
+
 
 def web_search_configured() -> bool:
     """True اگر ارائه‌دهندهٔ جست‌وجوی وب (searxng/brave) تنظیم شده باشد."""
@@ -317,10 +437,9 @@ def research_product(
                  "count": len(found)}
             )
         except Exception as exc:  # noqa: BLE001 — each source is optional
-            logger.warning("Research source %s failed for %r: %s", name, query, exc)
             sources_report.append(
                 {"source": name, "query": query, "fetched_at": fetched_at, "ok": False,
-                 "error": str(exc)[:300]}
+                 "error": plain_error(name, exc)}
             )
 
     # general web (competitor sites) — only when a proper provider is configured
@@ -335,15 +454,14 @@ def research_product(
                  "fetched_at": fetched_at, "ok": True, "count": len(found)}
             )
         except Exception as exc:  # noqa: BLE001
-            logger.warning("Web search (%s) failed for %r: %s", provider, effective_web_query, exc)
             sources_report.append(
                 {"source": f"web:{provider}", "query": effective_web_query,
-                 "fetched_at": fetched_at, "ok": False, "error": str(exc)[:300]}
+                 "fetched_at": fetched_at, "ok": False, "error": plain_error(f"web:{provider}", exc)}
             )
     else:
         sources_report.append(
             {"source": "web", "query": effective_web_query, "fetched_at": fetched_at,
              "ok": False, "skipped": True,
-             "error": "WEB_SEARCH_PROVIDER تنظیم نشده (searxng یا brave)"}
+             "error": "جست‌وجوی سایت‌های رقیب روشن نیست؛ مدیرِ سامانه باید یک سرویسِ جست‌وجو وصل کند."}
         )
     return {"fetched_at": fetched_at, "query": query, "sources": sources_report, "items": items}

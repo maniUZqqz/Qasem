@@ -17,6 +17,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 from django.test import SimpleTestCase
 
@@ -187,6 +188,31 @@ class EnhanceRealTests(SimpleTestCase):
             self.assertFalse(list(Path(tmp).glob("*.part.mp4")))
 
 
+    def test_a_slow_motion_step_still_leaves_a_better_video(self):
+        """آزمون: وقتی نرم‌کردنِ حرکت به مهلت نرسد، اندازه و وضوح باز هم بهتر می‌شود و یادداشت راستش را می‌گوید."""
+        real = enhance._run_niced
+
+        def slow(cmd, **kw):
+            """ابزارِ کمکیِ آزمون: فقط زنجیرهٔ دارای minterpolate «دیر» می‌کند."""
+            if any("minterpolate" in str(part) for part in cmd):
+                raise enhance.TooSlow("دیر شد")
+            return real(cmd, **kw)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "seg.mp4"
+            subprocess.run([FFMPEG, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+                            "testsrc2=size=208x120:rate=16:duration=1", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(src)],
+                           check=True, stdin=subprocess.DEVNULL)
+            with mock.patch.object(enhance, "_run_niced", side_effect=slow):
+                result = enhance.enhance(src, Path(tmp) / "hd.mp4", cfg={"enabled": True, "short_side": 180, "long_side": 320, "preset": "veryfast", "nice": 0})
+            self.assertTrue(result.ok, result.note)
+            self.assertEqual(result.applied, ["denoise", "deband", "upscale", "sharpen"])
+            self.assertIn("نرم‌کردنِ حرکت", result.note)
+        cfg = enhance.config()
+        self.assertEqual(enhance.time_limit({"width": 832, "height": 480, "duration": 20}, cfg), 800)
+        self.assertEqual(enhance.time_limit({"width": 720, "height": 1248, "duration": 20}, cfg), 1800)
+
+
 class PeopleRuleTests(SimpleTestCase):
     """مجموعهٔ آزمون‌های «People Rule Tests» (پایه: SimpleTestCase)."""
 
@@ -321,7 +347,7 @@ class ScriptValidatorTests(SimpleTestCase):
 
     def test_the_prompt_forbids_invented_people(self):
         """آزمون: the prompt forbids invented people."""
-        self.assertEqual(script_prompts.VIDEO_SCRIPT_PROMPT_VERSION, "11")
+        self.assertEqual(script_prompts.VIDEO_SCRIPT_PROMPT_VERSION, "14")
 
 
 class StripReasoningTests(SimpleTestCase):

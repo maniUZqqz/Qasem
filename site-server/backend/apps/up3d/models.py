@@ -107,7 +107,7 @@ class AiSettings(models.Model):
         خروجی: dict با کلیدهای api_key | dict با کلیدهای base_url/api_key/model.
         """
         if not self.tts_enabled:
-            return {'api_key': ''}
+            return {'api_key': '', 'silent': True}
         return {'base_url': self.tts_base_url or self.base_url, 'api_key': self.tts_api_key or self.api_key,
                 'model': self.tts_model}
 

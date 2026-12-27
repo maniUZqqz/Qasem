@@ -57,6 +57,12 @@ class ProductShotTests(TestCase):
         self.assertEqual(product_shot.short_fact("سر اول", "12، 1/2، 3/4، 16"), "")
         self.assertEqual(product_shot.short_fact("سر اول (in)", "1/2، 3/4"), "سر اول: ۱/۲ و ۳/۴ اینچ")
 
+    def test_the_name_of_the_attribute_is_not_said_twice(self):
+        """«نازل: دو نازل برنجی» روی پوستر تکراری خوانده می‌شد؛ مقداری که نامِ ویژگی را دارد تنها می‌آید."""
+        self.assertEqual(product_shot.short_fact("نازل", "دو نازل برنجی"), "دو نازل برنجی")
+        self.assertEqual(product_shot.short_fact("جنس نازل", "برنج"), "جنس نازل: برنج")
+        self.assertEqual(product_shot.short_fact("سایز نازل", "دو نازل برنجی"), "سایز نازل: دو نازل برنجی")
+
     def test_brand_name_is_persian(self):
         """نامِ روی فیلم نامِ فارسیِ فروشگاه است؛ فروشگاهِ بی‌نامِ فارسی همان نامِ ثبت‌شده."""
         from apps.motion import ai

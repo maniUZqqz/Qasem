@@ -134,7 +134,7 @@ class TelethonTests(EgressCase):
             reader, writer = await asyncio.open_connection(sock=sock)
             writer.write(b"GET /json HTTP/1.0\r\nHost: dc\r\n\r\n")
             await writer.drain()
-            data = await reader.read(65536)
+            data = await reader.read()                               # تا بسته‌شدن؛ یک تکه گاهی فقط سرآیند است و آزمون روی سرورِ شلوغ می‌افتاد
             writer.close()
             return data
 

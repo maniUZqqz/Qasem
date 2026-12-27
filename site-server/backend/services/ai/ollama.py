@@ -100,9 +100,14 @@ def strip_reasoning(text: str) -> str:
     often holds only the CLOSING tag: "reasoning… </think>{json}". Without the
     second rule the reasoning stayed in, and its first "{" (a draft object the
     model was thinking about) was taken as the start of the answer.
+
+    حرفِ روسی یا چینیِ وسطِ متنِ فارسی هم همین‌جا درست می‌شود (`fatext.native_letters`)، چون همهٔ جواب‌های مدلِ متن از این تابع می‌گذرند.
     """
     if not text:
         return ""
+    from apps.common.fatext import native_letters
+
+    text = native_letters(text)
     text = THINK_RE.sub("", text)
     if "</think>" in text:
         text = text.rsplit("</think>", 1)[1]
@@ -366,6 +371,13 @@ class OllamaProvider:
         the self-repair round cheap).
         """
 
+        if images:                                  # WebP و فایلِ خراب سرویسِ Ollama را می‌انداخت (services/ai/pictures.py)
+            from . import pictures
+
+            try:
+                images = pictures.for_models(images)
+            except ValueError as exc:
+                raise OllamaError(str(exc)) from exc
         url = f"{self.base_url}/api/generate"
         call_timeout = timeout or self.timeout
 

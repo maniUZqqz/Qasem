@@ -385,6 +385,14 @@ class HealTests(TestCase):
         self.assertEqual(names, [self.p1.pk])
         self.assertNotIn(self.p3.pk, names, "a product nobody asked to analyse is never analysed behind the owner's back")
 
+    def test_a_running_or_cancelled_analysis_is_not_repeated(self):
+        """آزمون: تحلیلِ در حالِ اجرا (RUNNING) زنده است و دوباره صف نمی‌شود؛ کاری که کاربر لغو کرده هم خودبه‌خود برنمی‌گردد."""
+        self.job(self.p1, self.Job.State.RUNNING)
+        self.job(self.p2, self.Job.State.FAILED)
+        self.job(self.p2, self.Job.State.CANCELLED)
+        self.assertEqual(heal.orphaned_products(), [])
+        self.assertEqual(heal.live_count(), 1)
+
     def test_a_product_that_failed_twice_recently_is_left_alone(self):
         """آزمون: محصولی که اخیراً دو بار ناموفق شده دست‌نخورده می‌ماند."""
         self.job(self.p1, self.Job.State.FAILED, 1)

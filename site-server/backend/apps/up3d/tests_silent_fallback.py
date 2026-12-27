@@ -58,7 +58,7 @@ class SilentFallbackTests(TestCase):
             U.process_prepare(job)
         job.refresh_from_db()
         self.assertEqual(len(calls), 2)
-        self.assertEqual(calls[1], {"api_key": ""})                 # بی‌صدا: «provider» ِ openai به silent برمی‌گردد
+        self.assertEqual(calls[1], {"api_key": "", "silent": True})                 # بی‌صدا: «provider» ِ openai به silent برمی‌گردد
         self.assertIn("بی‌صدا", job.log)
         self.assertIn("402", job.report["silent_fallback"])
         self.assertEqual(job.owner, "worker")                       # آمادهٔ برداشتنِ کارگر؛ نشکسته

@@ -44,7 +44,7 @@ def presence(channel: str, name: str, our_price: float | None) -> dict:
     try:
         rows = _search(channel, name)
     except Exception as exc:  # noqa: BLE001 — each marketplace is optional
-        out["error"] = str(exc)[:200]
+        out["error"] = web.plain_error(channel, exc)
         return out
     out["ok"] = True
     out["results"] = len(rows)

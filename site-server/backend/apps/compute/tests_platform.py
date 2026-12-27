@@ -193,6 +193,21 @@ class SchedulerTests(_Base):
         order = [SV.claim(self.node).pk for _ in range(3)]
         self.assertEqual(order[:2], [b.pk, c.pk])
 
+    def test_sentences_of_a_narration_are_spoken_together(self):
+        """آزمون: موتورِ گرم با اولویتِ نزدیک جلو می‌ماند و پس از یک جمله کارت چند ثانیه برای جملهٔ بعدی صبر می‌کند؛ گفتگوی زنده صبر نمی‌کند."""
+        NodeAuto.objects.update_or_create(node=self.node, defaults={"last_engine": "audio"})
+        text = self.job("ollama.generate", priority=50, payload={"i": 1})
+        voice = self.job("voice.tts", priority=60, payload={"engine": "moss-fa"}, origin="narration")
+        self.assertEqual(SV.claim(self.node).pk, voice.pk)
+        ComputeJob.objects.filter(pk=voice.pk).update(state=ComputeJob.State.COMPLETED, finished_at=timezone.now())
+        self.assertIsNone(SV.claim(self.node), "the next sentence is on its way")
+        ComputeJob.objects.filter(pk=voice.pk).update(finished_at=timezone.now() - timedelta(seconds=sched.LINGER_S + 1))
+        self.assertEqual(SV.claim(self.node).pk, text.pk)
+        ComputeJob.objects.filter(pk=text.pk).update(state=ComputeJob.State.COMPLETED, finished_at=timezone.now() - timedelta(minutes=5))
+        ComputeJob.objects.filter(pk=voice.pk).update(finished_at=timezone.now())
+        chat = self.job("ollama.generate", priority=20, payload={"i": 2})
+        self.assertEqual(SV.claim(self.node).pk, chat.pk)
+
     def test_progress_by_kind(self):
         """آزمون: پیشرفت به‌تفکیکِ نوع."""
         q = self.job("ollama.generate")

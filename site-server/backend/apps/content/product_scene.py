@@ -30,7 +30,8 @@ logger = logging.getLogger(__name__)
 
 #: جای محصول در کادر برای هر نوع: (بیشترین پهنا، بیشترین بلندی، خطِ کفِ محصول) نسبت به کادر. پوستر چهل‌وپنج درصدِ پایینش جای تیتر و امضاست.
 BOXES = {"PRODUCT_SHOT": (0.74, 0.64, 0.83), "ENHANCED": (0.80, 0.72, 0.87), "POSTER": (0.84, 0.42, 0.55), "VIDEO": (0.60, 0.74, 0.88),
-         "TALL": (0.80, 0.60, 0.755)}              # قابِ ۹:۱۶: پایینِ ریلز و استوری زیرِ دکمه‌ها و کپشن می‌رود
+         "TALL": (0.80, 0.60, 0.755),              # قابِ ۹:۱۶: پایینِ ریلز و استوری زیرِ دکمه‌ها و کپشن می‌رود
+         "TALL_VIDEO": (0.72, 0.54, 0.74)}         # همان، برای ویدیو: کمی کوچک‌تر تا دوربین جای نزدیک شدن داشته باشد؛ زیرنویس زیرِ کالا می‌آید
 #: عکسِ کوچک بیش از این بزرگ نمی‌شود (تار می‌شد)؛ محصول کمی کوچک‌تر در کادر می‌نشیند
 MAX_UPSCALE = 2.4
 #: محصولِ دراز (لوله، رایزر): خطِ کف بالاتر می‌آید تا وسطِ کادر خالی نماند
@@ -451,7 +452,8 @@ def stage_prompt(scene: str, kind: str) -> str:
     base = f"{base}; {place}" if place else base
     poster = kind == "POSTER"                              # محصول بالاتر می‌نشیند و نیمهٔ پایین جای نوشته است ⇒ سطح باید از میانهٔ کادر شروع شود
     tail = ", camera slightly above the surface, its front half falls into calm soft shadow" if poster else ""
-    return f"{base}. {EMPTY.format(part='60 percent' if poster else 'third')}{tail}."
+    part = '60 percent' if poster else 'half' if kind == 'TALL_VIDEO' else 'third'
+    return f"{base}. {EMPTY.format(part=part)}{tail}."
 
 
 #: نشانه‌هایی در صحنهٔ کارگردان که حال‌وهوای نمای «از بالا» را می‌دهد؛ اولین جور می‌ماند
@@ -478,6 +480,62 @@ def stage_of_state(state) -> str:
     """صحنهٔ خالی از وضعیتِ یک صحنهٔ ویدیو: مکان و نور (services.video.scene_state). ورودی: شیء یا dict یا None؛ خروجی: متن."""
     get = (lambda k: state.get(k)) if isinstance(state, dict) else (lambda k: getattr(state, k, ""))
     return ", ".join(str(get(k)).strip(" .,") for k in ("location", "lighting") if state is not None and str(get(k) or "").strip())
+
+
+#: کارِ خودِ کالا، دور و محو در پس‌زمینه: (کالا، جا، جمله). فیلمِ آبپاش در مزرعه‌ای خشک چیزی از آبیاری نمی‌گفت (سناریوی ۲۶ اباوان، ۱۴۰۵/۱۰/۰۶).
+#: خودِ کالا دست نمی‌خورد؛ فقط همان جا زنده‌تر است. کالای دیگری هم می‌شود افزود، به شرطی که جمله چیزی جز نتیجهٔ کارِ کالا نشان ندهد.
+_AT_WORK = (
+    (re.compile(r"آبپاش|آب ?پاش|آبیاری|آبفشان|قطره ?چکان|لی ?فلت|نوار ?تیپ|sprinkler|irrigat|dripper", re.I),
+     re.compile(r"\b(?:field|farm|garden|orchard|crop|lawn|meadow|landscape|yard|plantation)s?\b", re.I),
+     "in the far distance soft arcs of irrigation water spray over the green rows and fine backlit water mist drifts in the air"),
+)
+
+
+#: جای طبیعیِ کالا وقتی صحنه جایی را نام نبرده است
+_AT_HOME = (
+    (_AT_WORK[0][0], "green crop field, soft morning light"),
+    (re.compile(r"شیر ?آلات|شیر انشعاب|اتصال|رایزر|بست|لوله|کمربند|fitting|valve|riser|pipe", re.I), "irrigated farm yard, soft morning light"),
+)
+
+
+def film_scenes(scene) -> list:
+    """صحنه‌های همان فیلم. ورودی: صحنه؛ خروجی: فهرست (صحنهٔ بی‌فیلم ⇒ خالی)."""
+    rows = getattr(getattr(scene, "script", None), "scenes", None)
+    return list(rows.all()) if hasattr(rows, "all") else []
+
+
+def stage_in_film(scene, state, product) -> str:
+    """صحنهٔ خالیِ یک نمای فیلم، همیشه با یک جای درست. ورودی: صحنه، حالت، کالا؛ خروجی: متن («» فقط وقتی هیچ‌کدام معلوم نیست).
+
+    ترتیب: جای خودِ صحنه ⇐ جای نزدیک‌ترین صحنهٔ همین فیلم ⇐ جای طبیعیِ کالا (`_AT_HOME`). صحنهٔ بی‌جا پیش‌تر سطحِ سنگیِ کنارِ پنجره می‌گرفت و آبپاشِ مزرعه
+    در اتاقِ پذیرایی دیده می‌شد (فیلم‌نامهٔ ۴۹ اباوان، ۱۴۰۵/۱۰/۰۶)."""
+    own = stage_of_state(state or scene.state)
+    if place_of(state or scene.state):
+        return own
+    near = sorted((s for s in film_scenes(scene) if s.index != scene.index and place_of(s.state)), key=lambda s: abs(s.index - scene.index))
+    if near:
+        return stage_of_state(near[0].state)
+    name = " ".join(str(getattr(product, k, "") or "") for k in ("name", "short_description"))
+    home = next((place for goods, place in _AT_HOME if goods.search(name)), "")
+    return ", ".join(x for x in (home, own) if x)
+
+
+def place_of(state) -> str:
+    """فقط جای صحنه (بی نور). ورودی: شیء یا dict یا None؛ خروجی: متن."""
+    return str((state.get("location") if isinstance(state, dict) else getattr(state, "location", "")) or "").strip(" .,") if state is not None else ""
+
+
+def same_place(a: str, b: str) -> bool:
+    """آیا دو صحنهٔ خالی یک جا هستند؟ ورودی: دو متن؛ خروجی: bool. جای نامعلوم با همه یکی حساب می‌شود."""
+    words = lambda t: {w for w in re.findall(r"[a-z]{4,}", (t or "").lower())} - {"light", "soft", "warm", "morning", "with", "sunrise", "sunset", "natural"}  # noqa: E731
+    return not words(a) or not words(b) or bool(words(a) & words(b))
+
+
+def at_work(stage: str, product) -> str:
+    """صحنهٔ خالی به‌اضافهٔ نشانهٔ کارِ کالا در دوردست. ورودی: توصیفِ انگلیسیِ صحنه، کالا (یا None)؛ خروجی: متن (بی جورشدن ⇒ همان)."""
+    name = " ".join(str(getattr(product, k, "") or "") for k in ("name", "short_description"))
+    extra = next((text for goods, place, text in _AT_WORK if goods.search(name) and place.search(stage or "")), "")
+    return f"{stage}, {extra}" if extra else stage
 
 
 # ───────────────────────────── بخشِ وابسته به پروژه (فایل، سرورِ پردازش، ComfyUI)
@@ -591,11 +649,10 @@ def _node_cutout(path: Path, store) -> Image.Image | None:
     return im
 
 
-def render(client, cut: Image.Image, scene: str, kind: str, size: tuple[int, int], out_dir, seed: int, name: str) -> Path:
-    """یک عکسِ کامل: صحنهٔ خالی را FLUX می‌سازد و محصولِ واقعی با سایه‌اش روی آن می‌نشیند.
+def plate(client, cut: Image.Image, scene: str, kind: str, size: tuple[int, int], out_dir, seed: int, name: str) -> tuple[Path, Prepared]:
+    """فقط صحنهٔ خالی (بی‌کالا)، با جای درستِ کالا. ورودی: مثلِ ``render``؛ خروجی: (فایلِ ``<name>_scene.png``، محصولِ جاگذاری‌شده).
 
-    ورودی: کلاینتِ ComfyUI، محصولِ بریده، توصیفِ انگلیسیِ صحنه، نوع، اندازه، پوشهٔ خروجی، دانه، نامِ فایل (بی‌پسوند).
-    خروجی: مسیرِ PNG. خطا: خطاهای ComfyUI (مثلِ هر عکسِ دیگر در صف می‌ماند)."""
+    ``render`` محصول را رویش می‌نشاند؛ ویدیو همین صحنهٔ خالی را زنده می‌کند و کالا را قاب‌به‌قاب می‌گذارد (``services/video/product_lock.py``)."""
     from services.comfyui.workflows import load_workflow, patch_workflow
 
     out_dir = Path(out_dir)
@@ -613,7 +670,29 @@ def render(client, cut: Image.Image, scene: str, kind: str, size: tuple[int, int
             break
         logger.info("product scene %s: the product is lost in its background, once more with a plain backdrop", name)
         words = flat_prompt("", level < 128) if flat else stage_prompt(_SURE["dark" if level < 128 else "light"], kind)
-    done = finish(raw, prep, out_dir / f"{name}.png", kind)
+    return raw, prep
+
+
+def lock_parts(cut: Image.Image, size: tuple[int, int], kind: str = "VIDEO", *, detail: int = 2):
+    """کالای «قفل‌شده» برای ویدیو: لایهٔ کالا و سایه‌اش در اندازهٔ ``detail`` برابرِ کادر. خروجی: (لایهٔ RGBA، سایهٔ L که ۲۵۵ یعنی بی‌سایه، جعبهٔ نسبی).
+
+    جای کالا همان است که ``plate`` برای همین کادر برگزیده؛ فقط ریزتر کشیده می‌شود تا در نمای نزدیک تیز بماند."""
+    big = (size[0] * detail, size[1] * detail)
+    place = lay if is_long(cut) else prepare
+    small, prep = place(cut, size, kind), place(cut, big, kind)
+    if abs(prep.box[2] - small.box[2] * detail) > big[0] * 0.02:        # عکسِ کوچک: سقفِ بزرگ‌نمایی در دو اندازه یکی نیست ⇒ جای کادرِ کوچک معیار است
+        prep = Prepared(small.layer.resize(big, Image.Resampling.LANCZOS), tuple(v * detail for v in small.box), flat=small.flat)
+    shade = cast_shadow(Image.new("RGB", big, "white"), prep).convert("L")
+    return prep.layer, shade, tuple(v / s for v, s in zip(prep.box, big * 2))
+
+
+def render(client, cut: Image.Image, scene: str, kind: str, size: tuple[int, int], out_dir, seed: int, name: str) -> Path:
+    """یک عکسِ کامل: صحنهٔ خالی را FLUX می‌سازد (``plate``) و محصولِ واقعی با سایه‌اش روی آن می‌نشیند (``finish``).
+
+    ورودی: کلاینتِ ComfyUI، محصولِ بریده، توصیفِ انگلیسیِ صحنه، نوع، اندازه، پوشهٔ خروجی، دانه، نامِ فایل (بی‌پسوند).
+    خروجی: مسیرِ PNG. خطا: خطاهای ComfyUI (مثلِ هر عکسِ دیگر در صف می‌ماند)."""
+    raw, prep = plate(client, cut, scene, kind, size, out_dir, seed, name)
+    done = finish(raw, prep, Path(out_dir) / f"{name}.png", kind)
     if raw != done:
         raw.unlink(missing_ok=True)
     return done

@@ -19,6 +19,9 @@ Rules, each one a thing a colourist does by habit:
 * **Skin-tone safe**: with a face, saturation never goes above +8 % and shadow lift is limited, so a face is not pushed orange or grey.
 * **Noise follows light**: dark footage (median under 70) gets a gentle denoise; sharpening is mild and is dropped when denoising is strong
   (sharpening noise makes it worse).
+* **A face is metered on the face.**  When the skin itself is already well lit (`face_p50` between FACE_LOW and FACE_HIGH) a dark room or dark
+  clothes do not make the shot «underexposed»: the exposure moves at most FACE_OK_STOPS, contrast and colour are not pushed, so a moody gym
+  shot keeps its mood and the skin does not turn orange.  A dark face is brought up to FACE_AIM; no lift ever takes a face past FACE_HIGH.
 * **Do nothing when nothing is wrong** — a correct shot returns an empty block and the plan line says so.  A near-black or near-white shot
   (a slide, a title card) cannot be exposure-measured and is left alone.
 
@@ -37,6 +40,10 @@ FLAT_SPREAD = 150.0
 CAST_MIN = 6.0
 CAST_MAX_FACE = 12.0
 DARK_MEDIAN = 70.0
+FACE_LOW = 70.0                  # mean luma of the skin area (0..255): under this a face is really dark (a tanned face in evening light is 75-90 and right)
+FACE_HIGH = 172.0
+FACE_AIM = 105.0
+FACE_OK_STOPS = 0.15
 UNMEASURABLE_LOW = 8.0           # a median under this (a black slide) tells nothing about exposure
 UNMEASURABLE_HIGH = 247.0
 
@@ -67,13 +74,25 @@ def plan(stats: dict | None, *, has_face: bool = False, height: int = 0) -> dict
     stops = _clamp(want * 0.85, -cap, cap)
     if stops > 0 and p95 > 0:
         stops = min(stops, math.log2(HIGH_CEILING / p95)) if p95 < HIGH_CEILING else 0.0
+    # a person is exposed for the FACE, not for the room behind it
+    skin = stats.get("face_p50") if has_face else None
+    skin = float(skin) if skin else None
+    lit = skin is not None and FACE_LOW <= skin <= FACE_HIGH
+    if lit:
+        stops = _clamp(stops, -FACE_OK_STOPS, FACE_OK_STOPS)
+    elif skin is not None and skin < FACE_LOW:
+        lift = _clamp(math.log2(FACE_AIM / max(skin, 1.0)) * 0.85, 0.0, cap)
+        stops = min(lift, max(0.0, math.log2(HIGH_CEILING / p95))) if p95 > 0 else lift
+    if skin is not None and stops > 0:
+        stops = min(stops, max(0.0, math.log2(FACE_HIGH / max(skin, 1.0))))
     if abs(stops) >= 0.08:
         col["exposure"] = round(stops, 2)
         rep.append({"what": "exposure", "from": round(p50), "to": round(p50 * 2 ** stops), "note": "روشن‌تر" if stops > 0 else "تیره‌تر"})
 
     # --- contrast: only a flat picture, never one that is already burnt
     spread = p95 - p5
-    if spread < FLAT_SPREAD and clip_hi < 0.02:
+    moody = lit and p5 < 30                                      # real blacks and a lit face: low-key on purpose, not flat
+    if spread < FLAT_SPREAD and clip_hi < 0.02 and not moody:
         col["contrast"] = round(_clamp((FLAT_SPREAD - spread) / 3.0, 4, 24))
         rep.append({"what": "contrast", "from": round(spread), "to": round(spread * (1 + col["contrast"] / 100)), "note": "کنتراستِ کم‌رمق بیشتر شد"})
     # --- burnt highlights come down
@@ -97,7 +116,7 @@ def plan(stats: dict | None, *, has_face: bool = False, height: int = 0) -> dict
                     "note": "رنگ‌زدگیِ گرم گرفته شد" if float(cast) > 0 else "رنگ‌زدگیِ سرد گرفته شد"})
 
     # --- colour: skin-safe
-    if p50 < 90 or spread < FLAT_SPREAD:
+    if (p50 < 90 or spread < FLAT_SPREAD) and not moody:
         col["saturation"] = 108 if has_face else 112
     if not has_face and "contrast" in col:
         col["vibrance"] = 10

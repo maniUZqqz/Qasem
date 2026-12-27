@@ -595,6 +595,20 @@ def _check_range(info: dict, start: int, end: int, mode: str) -> None:
         raise RegenError("کلِ ویدیو انتخاب شده؛ برش باید چیزی از ویدیو باقی بگذارد.")
 
 
+#: مدلِ ویدیو نوشته را نمی‌فهمد: خطِ زیرِ تیتر کش می‌آید و حرف‌ها به هم می‌ریزد (موشنِ خبرِ چغر، ۱۰/۰۶)
+TEXT_VIDEO = ("این فیلم موشنِ نوشته‌دار است و هوش مصنوعی نوشته‌هایش را به هم می‌ریزد. برای عوض کردنِ متن یا صحنه، همان موشن را در «موشن» ویرایش کنید؛ "
+              "«برشِ بازه» و «صدا» روی همین فیلم درست کار می‌کند.")
+
+
+def _is_text_video(session: RegenSession) -> bool:
+    """آیا ویدیوی این جلسه خروجیِ سازندهٔ موشن است (سرتاسر نوشته)؟ ورودی: session؛ خروجی: bool."""
+    from apps.content.models import UploadedVideo
+    from apps.multiangle.services import is_text_video
+
+    m = re.match(r"upload:(\d+)", session.source_ref or "")
+    return bool(m) and is_text_video(UploadedVideo.objects.filter(pk=int(m.group(1)), store=session.store).first())
+
+
 def create_version(session: RegenSession, user, data: dict) -> RegenVersion:
     """نسخهٔ تازه. mode=picture: تکه با مدل (و اگر audio داده شد، صدای بازه هم)؛ audio: فقط صدای بازه، همین سرور،
     بی سرورِ پردازش؛ cut: بازه از تصویر و صدا حذف و دو طرف به هم چسبانده می‌شود."""
@@ -613,6 +627,8 @@ def create_version(session: RegenSession, user, data: dict) -> RegenVersion:
     mode = str(data.get("mode") or "picture")
     if mode not in ("picture", "audio", "cut"):
         raise RegenError("نوعِ کار نامعتبر است.")
+    if mode == "picture" and _is_text_video(session):
+        raise RegenError(TEXT_VIDEO)
     spec = audio_spec(session, data.get("audio")) if mode != "cut" else {}
     if mode == "audio" and spec.get("op", "keep") == "keep":
         raise RegenError("برای «فقط صدا» یکی از «بی‌صدا، آرام‌تر، صدای تازه» را انتخاب کنید.")

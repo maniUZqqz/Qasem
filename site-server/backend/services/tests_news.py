@@ -88,6 +88,28 @@ class NewsTests(SimpleTestCase):
         self.assertFalse(news.wants_news("کشتی‌گیرِ سال شد و درسِ آن (خبر: مهر، ۵ دی)"))
 
 
+class NewsFilmTests(SimpleTestCase):
+    """گفتارِ فیلمِ خبری خودِ خبر و منبعش را می‌گوید."""
+
+    ROW = {"title": "نخستین طلای والیبال ایران در جهان", "publisher": "مهر", "published": "2026-12-26T08:00:00+00:00", "summary": ""}
+
+    def _film(self, *lines):
+        """فیلم‌نامهٔ سنجیده‌شده با این گفتارها؛ خروجی: گفتارِ صحنه‌ها."""
+        from services.ai.prompts.video_script import validate_video_script
+
+        answer = {"concept": "خبر", "cta": "ذخیره کنید", "scenes": [{"visual_prompt": "an empty volleyball court at dawn, wide shot", "narration": x} for x in lines]}
+        validate_video_script(answer, 5, language="fa", news=[self.ROW])
+        return [s["narration"] for s in answer["scenes"]]
+
+    def test_a_film_that_forgot_the_news_opens_with_it(self):
+        self.assertEqual(self._film("هر روز تمرین کنید.", "خوابِ کافی داشته باشید."), ["به گزارشِ مهر: نخستین طلای والیبال ایران در جهان.", "خوابِ کافی داشته باشید."])
+
+    def test_a_film_that_told_it_only_gets_the_source(self):
+        got = self._film("والیبالِ ایران نخستین طلای جهان را گرفت.", "پشتِ این طلا تمرینِ پیوسته بود.")
+        self.assertEqual(got[0], "به گزارشِ مهر، والیبالِ ایران نخستین طلای جهان را گرفت.")
+        self.assertEqual(self._film("مهر: والیبالِ ایران نخستین طلای جهان را گرفت.")[0], "مهر: والیبالِ ایران نخستین طلای جهان را گرفت.")
+
+
 class UsefulNewsTests(SimpleTestCase):
     """خبری که به کارِ خوانندهٔ صفحهٔ یک کسب‌وکار نمی‌آید جلو نمی‌افتد (دورِ خبریِ چغر و اباوان، ۱۴۰۵/۱۰/۰۵)."""
 
@@ -113,6 +135,18 @@ class UsefulNewsTests(SimpleTestCase):
         self.assertEqual(self._latest("خبر کشاورزی", "جهش شاخص بورس در نخستین روز هفته", "قاچاق پیاز از کشور ادامه دارد هنوز", "سقف بیمه ذرت برای کشاورزان افزایش یافت"),
                          ["سقف بیمه ذرت برای کشاورزان افزایش یافت"])
 
+    def test_news_of_iran_comes_before_a_foreign_transfer(self):
+        """طلای والیبالِ ایران جلوتر از ماجرای مربی‌های لیگِ انگلیس می‌آید."""
+        got = self._latest("خبر ورزشی", "قهرمانی مربیان اسپانیایی در لیگ برتر انگلیس", "قهرمانی تاریخی ایران در والیبال جهان")
+        self.assertEqual(got[0], "قهرمانی تاریخی ایران در والیبال جهان")
+
+    def test_the_told_item_and_the_ready_line(self):
+        """`told` همان خبری را می‌یابد که متن گفته؛ `lead` تیتر و منبع را می‌دهد."""
+        row = {"title": "نخستین طلای والیبال ایران در جهان", "publisher": "مهر", "published": "2026-12-26T08:00:00+00:00"}
+        self.assertIs(news.told("والیبالِ ایران نخستین طلا را گرفت", [row]), row)
+        self.assertIsNone(news.told("هر روز سرِ ساعت تمرین کنید", [row]))
+        self.assertEqual(news.lead(row), "نخستین طلای والیبال ایران در جهان\n(منبع: مهر، ۵ دی)")
+
     def test_idea_must_speak_of_its_news(self):
         """دو واژهٔ معنادارِ تیتر باید در ایده باشد؛ «ورزش» و «باشگاه» ربط را ثابت نمی‌کند."""
         row = {"title": "رکورد جادویی زارع: نبازترین کشتی‌گیر جهان"}
@@ -132,3 +166,95 @@ class UsefulNewsTests(SimpleTestCase):
             months = news.MONTHS_FA
             num = int(m.translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")))
             self.assertEqual(news.day_fa(day + "T09:00:00+00:00"), f"{d.lstrip('۰')} {months[num - 1]}", day)
+
+
+class WhichNewsTests(SimpleTestCase):
+    """کدام خبر گفته شده، با چه منبعی، و کدام تیتر اصلاً خبر است (کپشن‌های ۶۹ و ۷۰ چغر، ۱۴۰۵/۱۰/۰۶)."""
+
+    ISNA = {"title": "بمب‌های نقل‌وانتقالاتی تاریخ لیگ برتر ایران", "summary": "افزایش احتمال حضور سردار آزمون در استقلال", "publisher": "ایسنا", "published": "2026-12-27T04:00:00+00:00"}
+    MEHR = {"title": "قهرمانی تاریخی در ۲۰۲۶؛ نخستین طلای والیبال ایران در جهان", "summary": "قهرمانی تاریخی تیم زیر ۱۷ سال پسر ایران در جهان", "publisher": "مهر",
+            "published": "2026-12-26T07:00:00+00:00"}
+    TEXT = "خبر فوری: تیم زیر ۱۷ سال پسر ایران در مسابقات جهانی والیبال قهرمان شدند! این موفقیت تاریخی است. منبع: مهر"
+
+    def test_the_closest_item_wins_not_the_first(self):
+        self.assertIs(news.told(self.TEXT, [self.ISNA, self.MEHR]), self.MEHR)
+
+    def test_one_source_and_the_right_one(self):
+        self.assertEqual(news.with_source(self.TEXT, self.MEHR), self.TEXT)
+        wrong = news.with_source(self.TEXT.replace("منبع: مهر", "منبع: ایسنا"), self.MEHR)
+        self.assertNotIn("ایسنا", wrong)
+        self.assertEqual(wrong.count("منبع"), 1)
+        self.assertIn("(منبع: مهر، ۵ دی)", wrong)
+        both = news.with_source(self.TEXT + "\n(منبع: ایسنا، ۶ دی)", self.MEHR)
+        self.assertEqual((both.count("منبع"), "ایسنا" in both), (1, False))
+
+    def test_yesterday_is_not_breaking_news(self):
+        self.assertTrue(news.not_urgent(self.TEXT).startswith("تیم زیر ۱۷ سال"))
+        self.assertEqual(news.not_urgent("تیم ملی برد."), "تیم ملی برد.")
+
+    def test_a_headline_without_an_event_is_not_picked_first(self):
+        now = dt.datetime(2026, 12, 27, 5, tzinfo=dt.timezone.utc)
+        rows = [{**self.ISNA, "url": "https://x.ir/1", "section": "ورزش"}, {**self.MEHR, "url": "https://x.ir/2", "section": "ورزش"}]
+        got = news.latest("خبرِ ورزشیِ روز", now=now, fetch=lambda feed: rows)
+        self.assertEqual(got[0]["publisher"], "مهر")
+
+
+class WholeHeadlineTests(SimpleTestCase):
+    """کپشنِ ۹۹ چغر «با پیروزی برابر هند در فینال؛» را چاپ کرد: روتیتر بی تیتر."""
+
+    def test_a_kicker_never_stands_alone(self):
+        from services.research import news
+
+        said = lambda t: news.headline({"title": t})      # noqa: E731
+        self.assertEqual(said("با پیروزی برابر هند در فینال؛/ تیم اسنوکر ایران قهرمان آسیا شد"), "با پیروزی برابر هند در فینال؛ تیم اسنوکر ایران قهرمان آسیا شد")
+        self.assertEqual(said("با پیروزی برابر هند در فینال / تیم اسنوکر ایران قهرمان آسیا شد"), "تیم اسنوکر ایران قهرمان آسیا شد")
+        self.assertEqual(said("تیم ایران قهرمان آسیا شد / در فینالِ رقابت‌های اسنوکر"), "تیم ایران قهرمان آسیا شد")
+        self.assertEqual(said("با هدایتِ مربیِ ایرانی تیم به فینال رسید"), "با هدایتِ مربیِ ایرانی تیم به فینال رسید")
+        self.assertFalse(said("سپاهان فاتح لیگ سه‌گانه ایران شد؛").endswith("؛"))
+
+
+class NewsStoryTests(SimpleTestCase):
+    """متنِ سنجیدهٔ کپشنِ خبری (کپشنِ ۱۰۰ چغر: زیرِ خبرِ اسنوکر حرفِ کلیِ «هدف‌گذاری» آمده بود)."""
+
+    ROWS = [{"title": "وزیر ورزش از باشگاه بازدید کرد", "summary": "", "publisher": "ایرنا", "published": "2026-12-27T06:00:00+00:00"},
+            {"title": "تیم اسنوکر ایران با پیروزی برابر هند قهرمان آسیا شد", "summary": "ایران در فینال ۳ بر ۱ برنده شد", "publisher": "ورزش سه", "published": "2026-12-27T06:00:00+00:00"}]
+    GOOD = {"pick": 2, "what": "تیم ملی اسنوکر ایران در فینال ۳ بر ۱ هند را شکست داد و قهرمان آسیا شد.",
+            "lesson": "فینال جای امتحانِ کارِ تازه نیست؛ شما هم روزِ مسابقه یا رکوردگیری همان گرم‌کردنِ همیشگی‌تان را تکرار کنید.",
+            "today": "امشب ساعت و جای تمرینِ فردا را روی کاغذ بنویسید."}
+
+    def read(self, **kw):
+        """جوابِ مدل با تغییرِ خواسته‌شده."""
+        from .ai.prompts import news_story
+
+        return news_story.read(dict(self.GOOD, **kw), self.ROWS)
+
+    def test_a_good_story_becomes_the_medium_text(self):
+        from .ai.prompts import captions, news_story
+
+        story, refused = self.read()
+        self.assertEqual(refused, [])
+        text = news_story.text(story, story["row"])
+        self.assertIn("(منبع: ورزش سه، ۶ دی)", text)
+        self.assertIn("فینال جای امتحانِ کارِ تازه نیست", text)
+        row = dict(story["row"], story=text)
+        item = {"short": "x", "medium": "با هدف‌گذاریِ دقیق به اهدافتان برسید.", "long": "نظم داشته باشید."}
+        self.assertEqual(captions._tell_news(item, [row], "INSTAGRAM"), [])
+        self.assertEqual((item["medium"], item["short"]), (text, "تیم اسنوکر ایران با پیروزی برابر هند قهرمان آسیا شد"))
+        self.assertIn("READY MEDIUM TEXT", news.brief("خبر روز", rows=[row]))
+
+    def test_a_lesson_for_any_news_is_refused(self):
+        self.assertTrue(self.read(lesson="با هدف‌گذاری دقیق و برنامه‌ریزی منظم می‌توانید به خواسته‌های خود برسید.")[1])
+        self.assertTrue(self.read(lesson="تلاشِ تیم اسنوکر ایران نشان داد که تمرین منظم بسیار مهم است و باید ادامه یابد.")[1])
+        self.assertTrue(self.read(lesson="این تیم اسنوکر ۱۲ سال هر روز تمرین کرده بود؛ شما هم برنامه‌تان را رها نکنید.")[1])
+
+    def test_a_title_is_not_what_happened(self):
+        from .ai.prompts import news_story
+
+        only_title = dict(self.GOOD, what="قهرمانی تیم اسنوکر ایران در آسیا با پیروزی برابر هند")
+        self.assertTrue(news_story.read(only_title, self.ROWS)[1])
+        self.assertEqual(news_story.read(only_title, self.ROWS, last=True)[1], [])
+
+    def test_a_made_up_number_or_a_vague_action_is_never_printed(self):
+        story, _ = self.read(what="تیم اسنوکر ایران در فینال ۵ بر ۰ هند را شکست داد و قهرمان آسیا شد.", today="تلاش مهم است و باید ادامه داشته باشد.")
+        self.assertEqual(story["what"], "تیم اسنوکر ایران با پیروزی برابر هند قهرمان آسیا شد")
+        self.assertEqual(story["today"], "")

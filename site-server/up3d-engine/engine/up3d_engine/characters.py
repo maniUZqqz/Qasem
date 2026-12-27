@@ -82,7 +82,7 @@ def build_mpfb(spec, actor_id, coll, quality):
         try:
             HumanService.add_mhclo_asset(J(rel), base, asset_type=typ,
                                          subdiv_levels=(0 if typ in ('Eyelashes', 'Eyebrows') else (1 if typ == 'Hair' and quality.get('subdiv', 0) >= 1 else (0 if typ == 'Hair' else subd_assets))),
-                                         material_type=('PROCEDURAL_EYES' if typ == 'Eyes' and quality.get('procedural_eyes', True)
+                                         material_type=('PROCEDURAL_EYES' if typ == 'Eyes' and quality.get('procedural_eyes', False)
                                                         else 'MAKESKIN'))
         except Exception as e:   # یک لباسِ خراب کلِ کاراکتر را نخواباند
             log('ASSET-FAIL', rel, e)
@@ -105,12 +105,14 @@ def build_mpfb(spec, actor_id, coll, quality):
         sd = base.modifiers.new('subd', 'SUBSURF')
         sd.levels = 0
         sd.render_levels = int(quality.get('subdiv', 1))
+    _tint_skin(base, params.get('skin_tint') or spec.get('skin_tint'))
     _enhance_skin(base, float(spec.get('skin_detail', 1.0)) * float(quality.get('skin_detail', 1.0)))
     eye = params.get('eye_color') or spec.get('eye_color')
     if eye:
         for o in children:
             if 'high-poly' in o.name or 'low-poly' in o.name:
                 _eye_color(o, eye)
+                _eye_texture(o, eye, J('eyes/materials'))
     _move_to([rig] + list(rig.children_recursive), coll)
     face_meshes = [o for o in [base] + children if o.data.shape_keys and len(o.data.shape_keys.key_blocks) > 1]
     log('character', actor_id, 'meshes=%d face_meshes=%d' % (len(children), len(face_meshes)))
@@ -150,11 +152,38 @@ def _tint_hair(obj, color):
                 nt.links.new(hsv.outputs['Color'], p.inputs['Base Color'])
             else:
                 p.inputs['Base Color'].default_value = c
-            p.inputs['Roughness'].default_value = 0.55
+            p.inputs['Roughness'].default_value = 0.72          # با ۰٫۵۵ نورِ لبه روی مو یک لکهٔ سفیدِ بزرگ می‌شد
             if 'Specular IOR Level' in p.inputs:
-                p.inputs['Specular IOR Level'].default_value = 0.3
+                p.inputs['Specular IOR Level'].default_value = 0.12
             if 'Sheen Weight' in p.inputs:
                 p.inputs['Sheen Weight'].default_value = 0.0
+
+
+def _tint_skin(body, tint):
+    """رنگِ پوست را در یک رنگ ضرب می‌کند (هرچه تیره‌تر و گرم‌تر، پوستِ گندمی‌تر). ورودی: tint = «#rrggbb»؛ خالی ⇒ بی‌تغییر.
+
+    چرا: بافت‌های آمادهٔ MakeHuman بیشتر پوستِ بسیار روشن دارند و زیرِ نورِ استودیو صورت سفید و بی‌جزئیات می‌شد."""
+    if not tint:
+        return
+    trees = [s.material.node_tree for s in body.material_slots if s.material and s.material.use_nodes]
+    trees += [n.node_tree for t in trees for n in t.nodes if n.type == 'GROUP' and n.node_tree]        # بافتِ پوستِ ENHANCED_SSS داخلِ گروه است
+    done = 0
+    for nt in dict.fromkeys(trees):
+        for tex in [n for n in nt.nodes if n.type == 'TEX_IMAGE' and n.image and n.image.colorspace_settings.name == 'sRGB']:
+            ends = [k.to_socket for k in tex.outputs['Color'].links if k.to_socket.type == 'RGBA']
+            if not ends:
+                continue
+            mix = nt.nodes.new('ShaderNodeMix')
+            mix.data_type, mix.blend_type = 'RGBA', 'MULTIPLY'
+            mix.inputs['Factor'].default_value = 1.0
+            a, b = [s for s in mix.inputs if s.type == 'RGBA'][:2]
+            b.default_value = hex_to_linear(tint)
+            nt.links.new(tex.outputs['Color'], a)
+            out = [s for s in mix.outputs if s.type == 'RGBA'][0]
+            for end in ends:
+                nt.links.new(out, end)
+            done += 1
+    log('skin-tint', body.name, tint, 'textures=%d' % done)
 
 
 def _enhance_skin(body, strength):
@@ -191,6 +220,33 @@ def _enhance_skin(body, strength):
             nt.links.new(bump.outputs['Normal'], t.inputs['Normal'])
         done += 1
     log('skin-detail', body.name, 'materials=%d' % done)
+
+
+#: بافت‌های آمادهٔ چشم (eyes/materials/<نام>_eye.png) و رنگِ عنبیهٔ هر کدام
+EYE_TEXTURES = {'brown': (0.24, 0.15, 0.09), 'brownlight': (0.45, 0.30, 0.16), 'green': (0.35, 0.42, 0.22), 'bluegreen': (0.30, 0.45, 0.42),
+                'blue': (0.30, 0.42, 0.60), 'lightblue': (0.50, 0.62, 0.75), 'grey': (0.45, 0.47, 0.50), 'deepblue': (0.15, 0.25, 0.50)}
+
+
+def eye_texture_name(color):
+    """نزدیک‌ترین بافتِ چشم به رنگِ خواسته‌شده. ورودی: «#rrggbb»؛ خروجی: نام."""
+    h = str(color).lstrip('#')
+    want = [int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4)]
+    return min(EYE_TEXTURES, key=lambda k: sum((a - b) ** 2 for a, b in zip(want, EYE_TEXTURES[k])))
+
+
+def _eye_texture(obj, color, folder):
+    """بافتِ چشم را با رنگِ خواسته‌شده عوض می‌کند.
+
+    چرا بافت و نه مادهٔ «چشمِ محاسبه‌ای» ِ MPFB: آن ماده در Blender ۴٫۵ ورودیِ «Scale» را پیدا نمی‌کند و کلِ کرهٔ چشم خاکستری می‌شد، بی‌سفیدی و مردمک
+    (فیلمِ آبپاشِ اباوان، ۱۴۰۵/۱۰/۰۷)."""
+    path = os.path.join(folder, eye_texture_name(color) + '_eye.png')
+    if not os.path.isfile(path):
+        return
+    for slot in obj.material_slots:
+        m = slot.material
+        for n in (m.node_tree.nodes if m and m.use_nodes else ()):
+            if n.type == 'TEX_IMAGE' and n.image and n.image.name.split('.')[0].endswith('_eye'):
+                n.image = bpy.data.images.load(path, check_existing=True)
 
 
 def _eye_color(obj, color):

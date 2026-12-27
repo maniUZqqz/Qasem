@@ -6266,6 +6266,25 @@
 - `backend/apps/up3d/tests_presenter.py` — آزمونِ مجریِ سه‌بعدی: نور و بدن، لباس، قابِ دست، گرفتن از لبه
 - `backend/services/ai/pictures.py` — آماده‌کردنِ عکس برای مدلِ بینایی (`for_model`، `for_models`)
 - `up3d-engine/up3d/shape.py` — شکلِ کالا در ویدیوی سه‌بعدی: مدلِ خودش، گوشی یا جعبهٔ برند (`shape_for`، `with_shape`)
+- `backend/services/video/product_lock.py` — «قفلِ کالا»: کالای واقعی و سایه‌اش قاب‌به‌قاب روی صحنهٔ خالیِ زنده (`plate_prompt`، `clean_until`، `timeline`، `track`، `window`، `compose`)؛ فراخوان: `apps/content/tasks.py` ⇐ `_product_lock`
+- `backend/apps/common/sizes.py` — سنجشِ اندازه‌های متنِ تبلیغ با دادهٔ کالا (`wrong_size`، `true_sizes`، `values`)؛ فراخوان: `poster_copy`، `caption_rules`، `motion/honest`، `shoot/plan`، `prompts/captions`
+- `backend/apps/common/tests_sizes.py` — آزمونِ اندازه‌ها (کسرِ ناقص، «21/2»ِ جدول، درصدِ ساختگی، تاریخ)
+- `backend/apps/common/contacts.py` — سایت، ایمیل، تلفن و شناسهٔ متنِ تبلیغ فقط از دادهٔ خودِ فروشگاه (`own_contacts`، `true_contacts`)؛ فراخوان: `motion/ai`، `shoot/plan`، `prompts/captions`
+- `backend/apps/common/tests_contacts.py` — آزمونِ نشانیِ ساختگی (جایگزینی، حذف، نشانیِ گفتهٔ کاربر)
+- `backend/services/ai/pictures.py` — عکسِ آمادهٔ مدلِ بینایی: WebP، شفاف و خیلی بزرگ ⇒ JPEG (`for_model`، `for_models`)؛ فراخوان: `services/ai/ollama.py` ⇐ `generate`
+- `backend/services/tests_ai_pictures.py` — آزمونِ آماده‌سازیِ عکس برای مدلِ بینایی (WebP شفاف، عکسِ خیلی بزرگ، فایلِ خراب)
+- `backend/services/tests_market_research.py` — آزمونِ تحلیلِ رقیبان (جست‌وجو بی نامِ خودِ برند، کالای هم‌جنس، پیامِ فارسیِ خطا، بازارگاه رقیب نیست)
+- `up3d-engine/up3d/shape.py` — شکلِ سه‌بعدیِ کالا از خودِ کالا (`shape_for`، `with_shape`)؛ فراخوان: `up3d/templates.py`، `up3d/templates_ad.py`، `up3d/director.py`
+- `backend/apps/up3d/tests_shape.py` — آزمونِ شکلِ کالا، جای عنوان و مجریِ پیش‌فرض در ویدیوی سه‌بعدی
+- `backend/apps/mktplan/carousel.py` — اسلایدهای آمادهٔ کاروسل از متنِ پیش‌نویس (`parse`، `pages`، `render`، `refresh`)؛ فراخوان: پیش‌نویسِ برنامهٔ بازاریابی
+- `backend/apps/mktplan/tests_carousel.py` — آزمونِ کاروسل
+- `backend/apps/up3d/own_voice.py` — گویندهٔ ویدیوی سه‌بعدی با صدای سیستمِ خودمان (`begin`، `speak`)؛ فراخوان: `up3d-engine/up3d/tts.py`
+- `backend/apps/up3d/tests_own_voice.py` — آزمونِ صدای خودیِ ویدیوی سه‌بعدی
+- `backend/apps/up3d/tests_real_product.py` — آزمونِ کالای واقعی در فیلمِ سه‌بعدی (قاب، وضوح، جا، جرقه، نور)
+- `backend/apps/motion/tests_true_advice.py` — آزمونِ صحنهٔ بی‌حرکت و توصیهٔ درست در موشن
+- `processing/tests/test_sfx_low_memory.py` — آزمونِ جلوهٔ صوتی روی کارتِ کم‌حافظه، برشِ سکوت و بلندیِ یکدست
+- `processing/tests/test_audio_cancel.py` — آزمونِ لغو و پیشرفت هنگامِ ساختِ صدا
+- `backend/services/tests_product_lock.py` — آزمونِ قفلِ کالا (کالا در همهٔ قاب‌ها همان عکس، صحنه‌ای که ناگهان عوض شد، دوربینِ لغزان)
 - `backend/apps/motion/honest.py` — پاک کردنِ ادعای بی‌پشتوانه و سایزِ ناخوانا از صحنه‌های موشن (`clean`، `known_text`، `mixed_units`)؛ فراخوان: `apps/motion/ai.py`؛ آزمون `tests_honest.py`
 - `backend/apps/content/tests_caption_truth.py` — آزمونِ ادعای کپشن، «آیا می‌دانید» و موضوعِ صحنهٔ فیلم‌نامه
 - `backend/apps/mktplan/tests_shortmsg.py` — آزمونِ پیامک، دایرکت و «دوباره بساز»

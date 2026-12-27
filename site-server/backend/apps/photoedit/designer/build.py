@@ -502,6 +502,10 @@ def _under_logo(c: Ctx, r: tuple) -> tuple:
     """جعبهٔ نوشته اگر روی جای نگه‌داشتهٔ لوگو بیفتد، زیرِ آن می‌رود (باندِ بالا هم‌قد می‌ماند، ستونِ بلند فقط از بالا کوتاه می‌شود)."""
     if not c.logo_room or grid.overlap_area(r, c.logo_room) <= 0:
         return r
+    frame = toolspec.find(c.plan, "frame")
+    beside = (r[0], r[1], c.logo_room[0] - 0.03, r[3]) if c.logo_room[0] > 0.5 else (c.logo_room[2] + 0.03, r[1], r[2], r[3])
+    if grid.class_of(c.fmt) == "story" and frame and frame["params"].get("fit") == "contain" and r[1] < 0.3 and beside[2] - beside[0] > 0.6:
+        return beside                                  # استوری با عکسِ کامل: نوارِ بالای عکس کوتاه است؛ نوشته کنارِ لوگو می‌نشیند، نه زیرش روی مرزِ عکس
     band = any(s["on"] and s["tool"] == "shape" for s in c.plan["steps"])          # نوارِ پشتِ تیتر حاشیه هم می‌خواهد
     y0 = c.logo_room[3] + (0.056 if band else 0.02)
     return r[0], y0, r[2], (y0 + r[3] - r[1] if r[3] - r[1] < 0.45 else max(r[3], y0 + 0.2))
@@ -566,6 +570,15 @@ def _auto_text_color(c: Ctx, rect) -> str:
     return col
 
 
+def _leave_room(c: Ctx, fp: dict, width: float, height: float) -> float:
+    """بلندیِ مجازِ تیتر، وقتی متنِ دومی زیرش می‌آید: جای آن متن (تا سه‌چهارمِ اندازهٔ خودش) کنار می‌ماند، ولی تیتر دستِ‌کم ۵۵٪ جا را دارد.
+    ورودی: گامِ متنِ دوم، پهنا و بلندیِ جا (پیکسل)؛ خروجی: بلندیِ مجاز."""
+    probe = _text_layer("tmp", fp["text"], max(typo.MIN_LEGIBLE, typo.role_size(fp["role"], fp["scale"]) * 0.75), font=_font_for(fp["role"], fp["font"], c.kit),
+                        weight=fp["weight"], color="#000000", align=fp["align"])
+    need = typo.fit_text(probe, c.W, width, height, min_size=typo.MIN_LEGIBLE, max_lines=fp["max_lines"])["block_h"] + 0.02 * c.H
+    return max(height * 0.55, height - need)
+
+
 def h_text(c: Ctx, st: dict) -> None:
     """گامِ «متن»: متن را در جایگاهِ طرح می‌گذارد و اگر لازم باشد کوچک و تنظیم می‌کند. (متن)
     ورودی: c: Ctx، st: dict.
@@ -589,6 +602,8 @@ def h_text(c: Ctx, st: dict) -> None:
     size = typo.role_size(role, p["scale"])
     weight = p["weight"]
     font = _font_for(role, p["font"], c.kit)
+    if role in ("title", "hero", "display") and font != p["font"]:
+        weight = max(weight, 800)                      # فونتِ برند جای «لاله‌زار» (که فقط وزنِ ۴۰۰ دارد) آمده؛ با همان وزن تیتر نازک و بی‌جان می‌شد
     plate = p["plate"]
     color_tok = p["color"]
     auto_color = color_tok == "auto" and plate != "accent"
@@ -600,6 +615,11 @@ def h_text(c: Ctx, st: dict) -> None:
     layer = _text_layer("t" + st["id"][:10], text, size, font=font, weight=weight, color=color, align=p["align"], lh=lh)
     layer["name"] = {"display": "تیتر", "hero": "تیتر", "title": "تیتر", "price": "قیمت", "sub": "متنِ دوم", "cta": "دکمه"}.get(role, "متن")
     max_w, max_h = (x1 - x0) * W, (y1 - y0) * H
+    max_lines = p["max_lines"]
+    if any(s["on"] and s["tool"] == "shape" and s["params"]["slot"] == p["slot"] for s in c.plan["steps"]):
+        max_w *= 0.9                                   # تیتر به لبهٔ نوارِ رنگی نمی‌چسبد
+        if len(text) <= 28 and "\n" not in text and any(s["on"] and s["params"].get("below") == st["id"] for s in c.plan["steps"]):
+            max_lines = 1                              # نوار جای دو خط تیتر و متنِ دوم را ندارد («ویژهٔ…» بریده می‌شد)؛ تیتر کوچک‌تر و یک‌خطی
     pad = 0.0
     if plate in ("solid", "pill", "accent"):
         pad = 0.36
@@ -609,8 +629,14 @@ def h_text(c: Ctx, st: dict) -> None:
         pad_px = pad * layer["size"] * W
         max_w = max(60.0, max_w - 2 * pad_px)
         max_h = max(20.0, max_h - 2 * pad_px)
+    follow = next((s for s in c.plan["steps"] if s["on"] and s["tool"] == "text" and s["params"].get("below") == st["id"]
+                   and s["params"]["text"].strip()), None)
+    if follow is not None and not below:                # تیترِ بزرگ جای متنِ دوم را نمی‌خورد («تا پایانِ هفته» به «تا…» بریده می‌شد)
+        max_h = _leave_room(c, follow["params"], (x1 - x0) * W, max_h)
     fit = typo.fit_text(layer, W, max_w, max_h, min_size=typo.MIN_KEY_LEGIBLE if role in ("title", "hero", "display", "price") else typo.MIN_LEGIBLE,
-                        max_lines=p["max_lines"])
+                        max_lines=max_lines)
+    if role in ("title", "hero", "display") and not fit["truncated"]:
+        fit = typo.no_orphan(layer, text, size, W, max_w, max_h, max_lines, fit)
     if p["align"] != "center" or plate in ("solid", "pill", "accent"):
         typo.tighten_width(layer, W, cap_px=max_w)
     m = typo.measure(layer, W)
@@ -627,8 +653,6 @@ def h_text(c: Ctx, st: dict) -> None:
     v = p["v"] if not below else "start"
     # اگر متنِ دومی «زیرِ» این بیاید، جایش را از همین حالا کنار می‌گذاریم تا دو متن یک بلوکِ منظم شوند (نه روی هم)
     reserve = 0.0
-    follow = next((s for s in c.plan["steps"] if s["on"] and s["tool"] == "text" and s["params"].get("below") == st["id"]
-                   and s["params"]["text"].strip()), None)
     if follow is not None and not below:
         fp = follow["params"]
         fl = _text_layer("tmp", fp["text"], typo.role_size(fp["role"], fp["scale"]), font=_font_for(fp["role"], fp["font"], c.kit),
@@ -786,7 +810,8 @@ def h_logo(c: Ctx, st: dict) -> None:
         """آن گوشه چقدر پر است (نوشته، نوار، برچسب یا خودِ محصول)؛ ۰ = خالی."""
         r = _logo_box(c, w, where)
         taken = _obstacles(c) + [q["rect"] for q in c.meta.values() if q.get("kind") == "badge" and q.get("free")]
-        return round(sum(grid.overlap_area(r, o) for o in taken) / max(1e-6, grid.area(r)) + product_cover(c, r), 2)
+        heads = [] if c.product else [(f[0] - 0.35 * (f[2] - f[0]), f[1] - 0.45 * (f[3] - f[1]), f[2] + 0.35 * (f[2] - f[0]), f[3]) for f in c.an.get("faces") or []]      # با مو و روسری
+        return round(sum(grid.overlap_area(r, o) for o in taken) / max(1e-6, grid.area(r)) + product_cover(c, r) + analyze.face_cover(r, heads), 2)
 
     # گوشهٔ خواسته‌شده اگر خالی نباشد، گوشهٔ خالیِ همان سمت و بعد سمتِ دیگر (لوگو روی برچسب و کالا می‌افتاد)
     if busy(pos) > 0.03:

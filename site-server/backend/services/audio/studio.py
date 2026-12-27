@@ -17,6 +17,7 @@ English captions) by the store's text model; a preset from the catalogue already
 from __future__ import annotations
 
 import logging
+import math
 import os
 import re
 import shutil
@@ -157,29 +158,60 @@ def _tone_post(asset, src: Path, work: Path) -> Path:
 MUSIC_SPARE_S = 6.0
 
 
-def _music_post(asset, src: Path, dest: Path) -> bool:
-    """موسیقیِ گره را آماده می‌کند: سکوتِ آخر بریده، درست به طولِ خواسته‌شده و با محوِ نرمِ ۱٫۵ ثانیه‌ای.
+#: موسیقیِ کوتاه‌تر از این (ثانیه) برای رسیدن به طولِ خواسته‌شده تکرار نمی‌شود؛ تکرارِ چندثانیه‌ای مثلِ گیرکردنِ صدا شنیده می‌شود
+MUSIC_LOOP_MIN = 10.0
+MUSIC_BLEND_S = 2.0
 
-    ورودی: asset (params.seconds)، src، dest؛ خروجی: True اگر dest نوشته شد (وگرنه صدازننده فایل را همان‌طور کپی می‌کند)."""
+
+def _quiet_db(src: Path) -> float:
+    """از چه بلندایی به پایین برای این قطعه «سکوت» است؟ ورودی: فایل؛ خروجی: دسی‌بل، ۲۴ پایین‌تر از بلندیِ میانگینِ خودِ قطعه (بینِ ۵۸- و ۳۸-).
+
+    آستانهٔ ثابتِ ۴۸- سکوتِ همراه با نویزِ آرامِ مدل را موسیقی حساب می‌کرد (دارایی‌های ۴۵۱ و ۴۵۲: شش ثانیهٔ آخر و هفده ثانیهٔ اول بی‌صدا)."""
+    from services.video.ffmpeg import FFMPEG
+
+    said = subprocess.run([str(FFMPEG), "-nostdin", "-hide_banner", "-i", str(src), "-af", "volumedetect", "-f", "null", "-"], capture_output=True, timeout=300)
+    m = re.search(rb"mean_volume:\s*(-?[\d.]+) dB", said.stderr or b"")
+    return max(-58.0, min(-38.0, float(m.group(1)) - 24.0)) if m else -48.0
+
+
+def _music_post(asset, src: Path, dest: Path) -> bool:
+    """موسیقیِ گره را آماده می‌کند: سکوتِ اول و آخر بریده، درست به طولِ خواسته‌شده و با محوِ نرمِ ۱٫۵ ثانیه‌ای.
+
+    ورودی: asset (params.seconds)، src، dest؛ خروجی: True اگر dest نوشته شد (وگرنه صدازننده فایل را همان‌طور کپی می‌کند).
+    اگر پس از بریدنِ سکوت قطعه کوتاه‌تر از خواسته ماند، با همپوشانیِ دوثانیه‌ای ادامه داده می‌شود (فقط قطعهٔ دستِ‌کم ``MUSIC_LOOP_MIN`` ثانیه‌ای)."""
     from services.video.ffmpeg import FFMPEG
 
     want = float((asset.params or {}).get("seconds") or 0)
-    work = Path(str(dest) + ".cut.wav")
+    work, joined = Path(str(dest) + ".cut.wav"), Path(str(dest) + ".join.wav")
     try:
-        quiet = "areverse,silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.15,areverse"
-        done = subprocess.run([str(FFMPEG), "-nostdin", "-y", "-v", "error", "-i", str(src), "-af", quiet, str(work)], capture_output=True, timeout=300)
+        cut = f"silenceremove=start_periods=1:start_threshold={_quiet_db(src):.0f}dB:start_duration=0.25:start_silence=0.32"
+        done = subprocess.run([str(FFMPEG), "-nostdin", "-y", "-v", "error", "-i", str(src), "-af", f"{cut},areverse,{cut},areverse", str(work)],
+                              capture_output=True, timeout=300)
         have = _probe(work) if done.returncode == 0 and work.is_file() else 0.0
         if have < 3:
             return False
+        if want and MUSIC_LOOP_MIN <= have < want - 0.5:
+            times = min(12, math.ceil((want - MUSIC_BLEND_S) / (have - MUSIC_BLEND_S)))
+            chain, last = [], "[0]"
+            for i in range(1, times):
+                chain.append(f"{last}[{i}]acrossfade=d={MUSIC_BLEND_S}:c1=qsin:c2=qsin[a{i}]")
+                last = f"[a{i}]"
+            done = subprocess.run([str(FFMPEG), "-nostdin", "-y", "-v", "error", *(x for _ in range(times) for x in ("-i", str(work))),
+                                   "-filter_complex", ";".join(chain), "-map", last, str(joined)], capture_output=True, timeout=300)
+            if done.returncode == 0 and joined.is_file() and _probe(joined) > have:
+                joined.replace(work)
+                have = _probe(work)
         length = min(have, want) if want else have
         done = subprocess.run([str(FFMPEG), "-nostdin", "-y", "-v", "error", "-i", str(work), "-af",
-                               f"atrim=0:{length:.3f},afade=t=out:st={max(0.0, length - 1.5):.3f}:d=1.5", str(dest)], capture_output=True, timeout=300)
+                               f"atrim=0:{length:.3f},afade=t=out:st={max(0.0, length - 1.5):.3f}:d=1.5",
+                               *([] if dest.suffix in (".wav", ".flac") else ["-b:a", "192k"]), str(dest)], capture_output=True, timeout=300)
         return done.returncode == 0 and dest.is_file() and _probe(dest) > 1
     except (OSError, subprocess.SubprocessError) as exc:
         logger.info("music trimming skipped for asset %s: %s", getattr(asset, "pk", "?"), exc)
         return False
     finally:
         work.unlink(missing_ok=True)
+        joined.unlink(missing_ok=True)
 
 
 def store_file(asset, src: Path, *, speed: float = 1.0) -> None:
@@ -495,7 +527,8 @@ def create_music(store, user, *, description="", style="", seconds=30, bpm=None,
         raise StudioError("ضرب‌آهنگ باید بین ۵۰ و ۲۰۰ باشد.")
     _node_or_error("music")
     check_allowance(store, seconds)
-    payload = {"prompt": prompt, "seconds": seconds + MUSIC_SPARE_S, "out": "music.wav"}
+    # format=m4a: یک دقیقه WAV ده مگابایت است؛ با اینترنتِ کندِ گره سه موسیقی کارتِ گرافیک را پشتِ ارسال نگه می‌داشت و دیسکِ سایت را پر می‌کرد
+    payload = {"prompt": prompt, "seconds": seconds + MUSIC_SPARE_S, "out": "music.wav", "format": "m4a"}
     if bpm:
         payload["bpm"] = int(bpm)
     if seed is not None:

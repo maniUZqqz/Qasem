@@ -59,6 +59,10 @@ CAMERA = {
 }
 #: the up-scaling a crop may need before we say so (1.0 = every output pixel comes from a source pixel)
 UPSCALE_SOFT = 1.35
+#: the hair of somebody with raised arms is believed at most this many face heights above the face box
+ARMS_UP_HAIR = 0.60
+#: ... and at most this many face heights above the estimate when the person detector and the face detector agree about the head
+HAIR_OVER_BODY = 0.66
 UPSCALE_HARD = 2.0
 
 
@@ -401,7 +405,14 @@ def _anatomy(subj):
     fh, ex, ey, top = _anatomy_prior(subj)
     measured = subj.get("top")
     if measured is not None and not (isinstance(measured, float) and math.isnan(measured)):
-        top = min(top, float(measured))
+        measured = float(measured)
+        face, box = subj.get("face"), subj.get("box")
+        if face is not None and not _nan(face) and box is not None and not _nan(box):
+            if box[1] < face[1] - 0.85 * face[3]:                           # the body reaches far above the head: raised arms, the picture above the hair is an arm
+                measured = max(measured, face[1] - ARMS_UP_HAIR * face[3])
+            else:                                                           # face and body agree where the head ends: a window frame or a lamp above it is not hair
+                measured = max(measured, top - HAIR_OVER_BODY * face[3])
+        top = min(top, measured)
     return fh, ex, ey, top
 
 
@@ -634,12 +645,46 @@ def head_top_of(subj):
     return float(_anatomy(subj)[3])
 
 
-def head_top_series(times, tops, n, fps, span=0.4):
+def shot_ranges(cuts, n):
+    """[(first, end)] frame ranges of the shots of a clip that is itself edited; `cuts` = frame numbers where a new shot starts."""
+    edges = [0] + sorted({int(c) for c in (cuts or []) if 0 < int(c) < n}) + [n]
+    return [(a, b) for a, b in zip(edges, edges[1:]) if b > a]
+
+
+def _of_shot(times, a, b, fps):
+    """Which samples belong to the frames a..b (the nearest one when the shot is shorter than the sampling step)."""
+    pick = np.flatnonzero((times >= a / fps) & (times < b / fps))
+    return pick if len(pick) else np.array([int(np.argmin(np.abs(times - (a + b) / 2.0 / fps)))])
+
+
+def hold_face(face, max_gap):
+    """Face boxes (n, 4) of ONE shot with the holes filled: a head that turns to profile is lost by the detector while it is still there, and without a
+    face the body box speaks - whose top is a raised HAND, so the close shot looked at the hands and pushed the head out of the frame. Linear between
+    two sightings and held before the first / after the last one, at most `max_gap` samples away from a sighting."""
+    f = np.asarray(face, dtype=np.float64).copy()
+    ok = np.flatnonzero(~np.isnan(f).any(axis=1))
+    if not len(ok) or len(ok) == len(f):
+        return f
+    idx = np.arange(len(f))
+    away = np.abs(idx[:, None] - ok[None, :]).min(axis=1)
+    fill = np.isnan(f).any(axis=1) & (away <= max_gap)
+    for k in range(4):
+        f[fill, k] = np.interp(idx[fill], ok, np.asarray(face, dtype=np.float64)[ok, k])
+    return f
+
+
+def head_top_series(times, tops, n, fps, span=0.4, cuts=None):
     """Per-frame head top (n,) from samples `tops` taken at `times` (seconds; NaN = unknown): linear in between, held at the ends, then a
     running MINIMUM over +-`span` seconds - the HIGHEST head the neighbourhood saw, so a sample that is too low never lets the crop cut the hair.
-    All NaN when there is no sample."""
+    All NaN when there is no sample. `cuts` (frame numbers): every shot of an edited clip has its own heads."""
     t = np.asarray(times, dtype=np.float64)
     v = np.asarray(tops, dtype=np.float64)
+    if cuts and len(t):
+        parts = []
+        for a, b in shot_ranges(cuts, n):
+            s = _of_shot(t, a, b, fps)
+            parts.append(head_top_series(t[s] - a / float(fps), v[s], b - a, fps, span))
+        return np.concatenate(parts)
     ok = ~np.isnan(v)
     if not ok.any():
         return np.full(n, np.nan)
@@ -670,11 +715,22 @@ def keep_headroom(cy, ch, top, fps, headroom=0.045, smooth_s=0.25):
     return cy - np.maximum(soft, corr)
 
 
-def build_path(shot, times, targets, n, fps, src_aspect, out_aspect, handheld_amount=0.35, seed=1, min_ch=0.0, push=None, rects=None, head_top=None, headroom=0.045):
+def build_path(shot, times, targets, n, fps, src_aspect, out_aspect, handheld_amount=0.35, seed=1, min_ch=0.0, push=None, rects=None, head_top=None, headroom=0.045, cuts=None):
     """The full path of one virtual camera -> {"cx","cy","ch","roll"} arrays of length n (every window inside the picture).
     `rects` = per-frame picture rectangles (black bars that change during the clip, see clean_rects): the window of every frame is also
     kept inside THAT frame's rectangle, so a bar that appears at second 8 is never shown.
-    `head_top` = per-frame top of the head (head_top_series): the window is lifted wherever it would cut the hair (keep_headroom)."""
+    `head_top` = per-frame top of the head (head_top_series): the window is lifted wherever it would cut the hair (keep_headroom).
+    `cuts` = frame numbers where the source itself cuts to another shot: the operator starts every shot already framed, he never glides over a cut."""
+    if cuts and len(times):
+        ts, tg_all = np.asarray(times, dtype=np.float64), np.asarray(targets, dtype=np.float64)
+        rr = resample_rects(rects, n) if rects is not None else None
+        ht = resample_series(head_top, n) if head_top is not None else None
+        parts = []
+        for j, (a, b) in enumerate(shot_ranges(cuts, n)):
+            s = _of_shot(ts, a, b, fps)
+            parts.append(build_path(shot, ts[s] - a / float(fps), tg_all[s], b - a, fps, src_aspect, out_aspect, handheld_amount, seed + 17 * j, min_ch, push,
+                                    rr[a:b] if rr is not None else None, ht[a:b] if ht is not None else None, headroom))
+        return {k: np.concatenate([p[k] for p in parts]) for k in ("cx", "cy", "ch", "roll")}
     params = dict(CAMERA[shot])
     params["src_aspect"], params["out_aspect"] = src_aspect, out_aspect
     t = np.asarray(times, dtype=np.float64)

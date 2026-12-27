@@ -152,8 +152,8 @@ class StarterMusicTests(TestCase):
             return row
 
         with patch("services.audio.studio.create_music", side_effect=fake_create):
-            self.assertEqual(starter_music.queue_node_music(self.store), 3)
-            self.assertEqual(created, ["calm", "upbeat", "cinematic"])
+            self.assertEqual(starter_music.queue_node_music(self.store), len(starter_music.NODE_STYLES))
+            self.assertEqual(created, list(starter_music.NODE_STYLES))
             self.assertEqual(starter_music.queue_node_music(self.store), 0, "once per shop per two weeks, not on every edit")
         self.assertTrue(all(r.saved for r in self.music().filter(engine="acestep")))
 
@@ -170,13 +170,13 @@ class StarterMusicTests(TestCase):
 
         with patch("services.audio.studio.create_music", side_effect=fake_create):
             first = starter_music.ensure_for_store(self.store)
-            self.assertEqual((first["created"], first["queued_node"]), (6, 3))
+            self.assertEqual((first["created"], first["queued_node"]), (6, 4))
             again = starter_music.ensure_for_store(self.store)
             self.assertEqual((again["created"], again["queued_node"]), (0, 0), "asked once, not on every edit")
             other = Store.objects.create(owner=self.owner, name="فروشگاهِ موسیقی‌دار")
             AudioAsset.objects.create(store=other, kind=AudioAsset.Kind.MUSIC, status=AudioAsset.Status.READY, title="آهنگِ خودش", file_name="y.wav")
             self.assertEqual(starter_music.ensure_for_store(other)["queued_node"], 0)
-        self.assertEqual(calls, ["calm", "upbeat", "cinematic"])
+        self.assertEqual(calls, ["calm", "upbeat", "corporate", "cinematic"])
 
     def test_a_refused_ask_is_remembered_so_the_next_edit_does_not_pay_for_it_again(self):
         """آزمون: درخواستِ ردشده به‌خاطر سپرده می‌شود تا ویرایشِ بعد دوباره هزینه نکند."""

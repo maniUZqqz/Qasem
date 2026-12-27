@@ -32,7 +32,14 @@ def codes(cap, banned=None):
 
 
 class GuardRuleTests(SimpleTestCase):
-    """گروهِ آزمون‌های «قاعدهٔ نگهبان» — 7 آزمون."""
+    """گروهِ آزمون‌های «قاعدهٔ نگهبان» — 8 آزمون."""
+    def test_a_movement_or_diet_lesson_asks_for_a_coach(self):
+        """متنی که حرکتِ بدنی یاد می‌دهد یادآوریِ «مربی ببیند» دارد؛ متنِ معمولی و آبیاری ندارد."""
+        for text in ("پشتِ ران را ۳۰ ثانیه بکشید.", "سر را به سمتِ راست خم کنید و گردن را ۱۵ ثانیه نگه دارید.", "روزی ۱۸۰۰ کالری بخورید."):
+            self.assertIn("body_advice", codes(_Cap(medium=text)), text)
+        for text in ("یک زمانِ مشخص در روز را برای تمرین تعیین کنید.", "شیر را یک‌چهارم دور باز کنید و لوله را از خاک بیرون بکشید.", "چغر پیش‌نویسِ برنامه را آماده می‌کند."):
+            self.assertNotIn("body_advice", codes(_Cap(medium=text)), text)
+
     def test_a_clean_caption_has_no_warnings(self):
         """آزمون: کپشنِ تمیز هشدار ندارد."""
         cap = _Cap(medium="چغر پیش‌نویس برنامه را در کمتر از یک دقیقه می‌دهد؛ بازبینی با مربی است.",

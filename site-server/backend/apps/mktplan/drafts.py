@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from apps.common.fatext import fa_text_digits
+from apps.common.fatext import fa_text_digits, half_spaces
 from apps.ideabank import guard
 
 from . import slots as slots_mod
@@ -1120,5 +1120,5 @@ def tidy_hashtag_lines(text: str) -> str:
 
 
 def tidy(text: str) -> str:
-    """یکدست‌سازیِ رقم‌های متنِ فارسی (رقمِ لاتین بینِ جمله‌ها ⇒ فارسی؛ نشانی/تلفن/کدِ کالا دست‌نخورده)."""
-    return fa_text_digits(text)
+    """یکدست‌سازیِ رقم‌ها و نیم‌فاصلهٔ متنِ فارسی (رقمِ لاتین بینِ جمله‌ها ⇒ فارسی، «لوله ها» ⇒ «لوله‌ها»؛ نشانی/تلفن/کدِ کالا دست‌نخورده)."""
+    return half_spaces(fa_text_digits(text))

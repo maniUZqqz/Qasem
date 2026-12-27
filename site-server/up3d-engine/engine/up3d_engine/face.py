@@ -9,6 +9,8 @@ from . import anim
 from .util import log
 
 OPEN = {'aa': 0.30, 'O': 0.22, 'E': 0.14, 'I': 0.08, 'U': 0.1}
+#: چهرهٔ خامِ MakeHuman اخموست؛ مجریِ تبلیغ باید همیشه کمی لبخند داشته باشد، هنگامِ حرف‌زدن هم (فیلمِ آبپاش، ۱۴۰۵/۱۰/۰۶: با ۰٫۲۸×۰٫۷×۰٫۵۵ دیده نمی‌شد)
+BASE_SMILE, SPEAKING = 0.85, 0.7
 MOUTH_KEYS = ('mouthSmileLeft', 'mouthSmileRight', 'mouthPressLeft', 'mouthPressRight', 'mouthRollLower')
 
 
@@ -75,7 +77,7 @@ def build(ctx, rig, face, peaks):
     # ── حالتِ چهره (پایه: «گرم»، مگر خلافش آمده باشد)
     items = list(face.get('expressions', []))
     if not any(e['f0'] <= ctx.f_start + 2 for e in items):
-        items.insert(0, {'f0': ctx.f_start, 'f1': ctx.f_end, 'expression': 'warm', 'intensity': 0.7, 'base': True})
+        items.insert(0, {'f0': ctx.f_start, 'f1': ctx.f_end, 'expression': 'warm', 'intensity': BASE_SMILE, 'base': True})
     fade = ctx.fps * 0.35
     for e in items:
         shape = exprs.get(e['expression'], {})
@@ -85,7 +87,7 @@ def build(ctx, rig, face, peaks):
                 continue
             k = e.get('intensity', 0.7) * r
             for key, v in shape.items():
-                damp = 0.55 if (key in MOUTH_KEYS and is_speaking(f)) else 1.0
+                damp = SPEAKING if (key in MOUTH_KEYS and is_speaking(f)) else 1.0
                 if e.get('base') and any(x['f0'] <= f <= x['f1'] for x in items if not x.get('base')):
                     damp *= 0.2
                 add(key, f, v * k * damp)
@@ -93,9 +95,9 @@ def build(ctx, rig, face, peaks):
     for f in peaks:
         for d in range(-4, 9):
             u = _ramp(f + d, f - 4, f + 8, 4)
-            add('browInnerUp', f + d, 0.22 * u)
-            add('browOuterUpLeft', f + d, 0.12 * u)
-            add('browOuterUpRight', f + d, 0.12 * u)
+            add('browInnerUp', f + d, 0.10 * u)          # بیشتر از این چهره نگران دیده می‌شود
+            add('browOuterUpLeft', f + d, 0.18 * u)
+            add('browOuterUpRight', f + d, 0.18 * u)
     # ── پلک: فاصلهٔ تصادفی (تکرارپذیر) ۲ تا ۴٫۵ ثانیه + هنگامِ جابه‌جاییِ بزرگِ نگاه
     blinks = []
     seed = ctx.seed(rig.id)

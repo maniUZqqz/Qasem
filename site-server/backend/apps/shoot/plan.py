@@ -763,7 +763,8 @@ def honest_raw(raw, product) -> dict:
     اولی در دادهٔ محصول نبود، دومی کلیشه بود و کالا اصلاً قیمتِ منتشرشده نداشت."""
     if not isinstance(raw, dict):
         return raw
-    from apps.common import fa_register
+    from apps.common import fa_register, sizes
+    from apps.common.contacts import true_contacts
     from apps.common.fatext import normalize
     from apps.content import poster_copy
     from apps.products.pricing import product_is_inquiry
@@ -771,13 +772,15 @@ def honest_raw(raw, product) -> dict:
     known = poster_copy.facts(product)
     inquiry = product_is_inquiry(product)
     raw = dict(raw)
-    raw["features"] = [f for f in raw.get("features") or [] if isinstance(f, str) and not poster_copy.unsupported(f, known)]
+    raw["features"] = [sizes.true_sizes(f, known) if isinstance(f, str) else f for f in raw.get("features") or []]
+    raw["video"] = [{**v, "caption": sizes.true_sizes(str(v.get("caption") or ""), known)} if isinstance(v, dict) else v for v in raw.get("video") or []]
+    raw["features"] = [f for f in raw["features"] if isinstance(f, str) and not poster_copy.unsupported(f, known)]
     if len(raw["features"]) < 2:
         raw["features"] = []                                   # یک ویژگی برای تبلیغ کم است؛ مشخصاتِ ثبت‌شده جایش می‌نشیند
-    raw["video"] = [{**v, "caption": "" if poster_copy.unsupported(str(v.get("caption") or ""), known) else fa_register.to_written(v.get("caption") or "")}
-                    if isinstance(v, dict) else v for v in raw.get("video") or []]
+    raw["video"] = [{**v, "caption": "" if poster_copy.unsupported(v["caption"], known) else fa_register.to_written(v["caption"])}
+                    if isinstance(v, dict) else v for v in raw["video"]]
     ad = dict(raw.get("ad")) if isinstance(raw.get("ad"), dict) else {}
-    ad.update(fa_register.unify({k: str(ad.get(k) or "") for k in ("headline", "cta", "voiceover")}))
+    ad.update(fa_register.unify({k: true_contacts(sizes.true_sizes(str(ad.get(k) or ""), known), product.store, known) for k in ("headline", "cta", "voiceover")}))
     if poster_copy.unsupported(ad["headline"], known):
         ad["headline"] = ""
     if poster_copy.unsupported(ad["cta"], known) or (inquiry and _BUY_NOW.search(normalize(ad["cta"]))):

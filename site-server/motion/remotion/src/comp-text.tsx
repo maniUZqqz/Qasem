@@ -5,8 +5,8 @@ import type { CSSProperties } from "react";
 import { Img, interpolate } from "remotion";
 import { fontStackOf, useAsset, useCtx, useQF } from "./ctx";
 import type { Ctx } from "./ctx";
-import { FT, prepText, tallScale, textWidth, useFit } from "./fit";
-import { Badge, EMOJI_NAMES, Emoji, Icon, ICON_NAMES, IconTile, PLATFORM_ICON, Pop, Stage, accentAt, area, itemDelay, stagger, useGrow } from "./kit";
+import { FT, prepText, rowsSize, sameSize, tallScale, textHeight, textWidth, useFit } from "./fit";
+import { Badge, EMOJI_NAMES, Emoji, Icon, ICON_NAMES, IconTile, PLATFORM_ICON, Pop, Stage, accentAt, accentOnCard, area, itemDelay, stagger, useGrow } from "./kit";
 import { Card, T } from "./text";
 import type { Scene } from "./types";
 import { BrandCharacterOverlay, BrandCharacterScene } from "./comp-brand";
@@ -86,15 +86,17 @@ const Tick: React.FC<{ progress: number; size: number; color: string }> = ({ pro
     </svg>
   );
 };
-const CheckRow: React.FC<{ i: number; text: string; delay: number; w: number; k?: number; h?: number }> = ({ i, text, delay, w, k = 1, h = 120 }) => {
+/** a row of the checklist. `size` = the size shared by all the rows of a tall frame (0 = fit this row alone, as in a wide frame) */
+const CheckRow: React.FC<{ i: number; text: string; delay: number; w: number; size?: number }> = ({ i, text, delay, w, size = 0 }) => {
   const ctx = useCtx();
   const { u, fps } = ctx;
   const g = useGrow(delay + 4, Math.round(fps * 0.5));
   return (
     <Pop delay={delay} i={i}>
       <div style={{ display: "flex", alignItems: "center", gap: 22 * u, direction: ctx.rtl ? "rtl" : "ltr" }}>
-        <Tick progress={g} size={70 * k} color={accentAt(ctx, 0)} />
-        <div style={{ flex: 1 }}><FT box={[w - 60 - 70 * k, h]} max={52 * k} min={26} maxLines={2} role="body" noAnim weight={600} align="start">{text}</FT></div>
+        <Tick progress={g} size={size ? size * 1.35 : 70} color={accentOnCard(ctx, 0)} />
+        <div style={{ flex: 1 }}>{size ? <T noAnim role="body" size={size} weight={600} align="start">{text}</T>
+          : <FT box={[w - 130, 120]} max={52} min={26} maxLines={2} role="body" noAnim weight={600} align="start">{text}</FT>}</div>
       </div>
     </Pop>
   );
@@ -106,12 +108,14 @@ const Checklist: SC = ({ sc }) => {
   const items = rows<string>(sc.items, 6).map(String);
   const per = Math.min(125, (a.h - 330) / Math.max(1, items.length));
   const k = tallScale(ctx, items.length);
-  const rowH = k > 1 ? Math.min(150 * k, (a.h - 420) / Math.max(1, items.length) - 36) : 120;
+  // tall frame: one size for all the rows, the largest at which the whole list fits under its title
+  const gap = k > 1 ? (items.length > 4 ? 30 : 44) : Math.max(18, per * 0.3);
+  const size = k > 1 ? rowsSize(ctx, items, { w: (s) => a.w - 68 - 40 - s * 1.35, h: a.h * 0.94 - (sc.title ? 300 : 0) - 68, max: items.length > 3 ? 68 : 80, min: 40, lh: 1.55, weight: 600, extra: () => gap }) : 0;
   return (
     <Stage gap={k > 1 ? 44 : 28}>
       <Title text={sc.title} w={a.w} />
-      <Card pad={34} delay={3} style={{ width: a.w * u, display: "flex", flexDirection: "column", gap: Math.max(18, per * 0.3) * u }}>
-        {items.map((it, i) => <CheckRow key={i} i={i} text={it} delay={itemDelay(ctx, i, items.length, Math.round(fps * 0.45), stagger(ctx, 9))} w={a.w - 68} k={k} h={rowH} />)}
+      <Card pad={34} delay={3} style={{ width: a.w * u, display: "flex", flexDirection: "column", gap: gap * u }}>
+        {items.map((it, i) => <CheckRow key={i} i={i} text={it} delay={itemDelay(ctx, i, items.length, Math.round(fps * 0.45), stagger(ctx, 9))} w={a.w - 68} size={size} />)}
       </Card>
     </Stage>
   );
@@ -129,11 +133,23 @@ const Steps: SC = ({ sc }) => {
   const g = useGrow(Math.round(fps * 0.3), Math.round(fps * (0.6 + 0.5 * n)));
   const accent = col(pal, "accent");
   const colW = horizontal ? (a.w - 30 * (n - 1)) / n : a.w;
-  const k = horizontal ? 1 : Math.max(1, Math.min(tallScale(ctx, n), (a.h - 330) / n / 270));
+  const tall = !horizontal && ctx.roomy;
+  const k = tall ? 1.25 : 1;
+  const tw = horizontal ? colW : a.w - 50 - 80 * k;
+  const gap = horizontal ? 30 : tall ? (n > 4 ? 34 : 52) : 26;
+  // all the steps share one size for their titles and one for their texts. In a tall frame it is the largest at which the whole list fits under its title: with a fixed
+  // box per step the text stayed small and the lower half of the frame was empty.
+  let headS = tall ? (n > 3 ? 66 : 76) : sameSize(ctx, steps.map((s) => s.title), { box: [tw, 110], max: horizontal ? 46 : 54, min: 26, maxLines: 2, weight: 800 });
+  if (tall) {
+    const room = a.h * 0.94 - (sc.title ? 300 : 0) - gap * (n - 1);
+    const high = (s: number) => steps.reduce((sum, x) => sum + Math.max(80 * k, textHeight(ctx, x.title, s, tw, 800) + textHeight(ctx, x.text ?? "", s * 0.74, tw, 500) + 6), 0);
+    while (headS > 34 && high(headS) > room) headS *= 0.96;
+  }
+  const textS = tall ? headS * 0.74 : sameSize(ctx, steps.map((s) => s.text ?? ""), { box: [tw, 130], max: 38, min: 22, maxLines: 3, weight: 500 });
   return (
     <Stage gap={k > 1 ? 44 : 28}>
       <Title text={sc.title} w={a.w} />
-      <div style={{ position: "relative", width: a.w * u, display: "flex", flexDirection: horizontal ? (rtl ? "row-reverse" : "row") : "column", gap: (horizontal ? 30 : 26) * u, direction: rtl ? "rtl" : "ltr" }}>
+      <div style={{ position: "relative", width: a.w * u, display: "flex", flexDirection: horizontal ? (rtl ? "row-reverse" : "row") : "column", gap: gap * u, direction: rtl ? "rtl" : "ltr" }}>
         {!horizontal ? (
           <div style={{ position: "absolute", top: 40 * u, bottom: 40 * u, [rtl ? "right" : "left"]: (40 * k - 2) * u, width: 8 * u, background: rgba(col(pal, "ink"), 0.14), borderRadius: 4 * u }}>
             <div style={{ width: "100%", height: `${clamp(g) * 100}%`, background: accent, borderRadius: 4 * u }} />
@@ -148,8 +164,8 @@ const Steps: SC = ({ sc }) => {
             <div style={{ width: horizontal ? colW * u : undefined, display: "flex", flexDirection: horizontal ? "column" : "row", alignItems: horizontal ? "center" : "flex-start", gap: 22 * u, position: "relative" }}>
               <Badge n={String(i + 1)} size={80 * k} />
               <div style={{ display: "flex", flexDirection: "column", gap: 6 * u, alignItems: horizontal ? "center" : "stretch", flex: 1, paddingTop: horizontal ? 0 : 4 * u }}>
-                <FT box={[horizontal ? colW : a.w - 50 - 80 * k, 110 * k]} max={horizontal ? 46 : 54 * k} min={26} maxLines={2} role="body" noAnim weight={800} align={horizontal ? "center" : "start"}>{s.title}</FT>
-                {s.text ? <FT box={[horizontal ? colW : a.w - 50 - 80 * k, 130 * k]} max={38 * k} min={22} maxLines={3} role="body" noAnim align={horizontal ? "center" : "start"}>{s.text}</FT> : null}
+                <T role="body" noAnim size={headS / ctx.fontScale} maxWidth={tw} weight={800} align={horizontal ? "center" : "start"}>{s.title}</T>
+                {s.text ? <T role="body" noAnim size={textS / ctx.fontScale} maxWidth={tw} align={horizontal ? "center" : "start"}>{s.text}</T> : null}
               </div>
             </div>
           </Pop>
@@ -177,7 +193,7 @@ const IconGrid: SC = ({ sc }) => {
         {items.map((it, i) => (
           <Pop key={i} delay={itemDelay(ctx, i, n, Math.round(fps * 0.3), stagger(ctx, 6))} i={i}>
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 18 * u }}>
-              <IconTile name={it.icon} size={tile} fill={accentAt(ctx, i)} />
+              <IconTile name={it.icon} size={tile} fill={accentOnCard(ctx, i)} />
               <FT box={[cellW, 110]} max={44} min={24} maxLines={2} role="body" noAnim weight={700}>{it.label}</FT>
             </div>
           </Pop>
@@ -198,16 +214,20 @@ const FeatureCards: SC = ({ sc }) => {
   const k = row ? 1 : tallScale(ctx, n);
   const per = row ? a.h * 0.55 : Math.min(300 * k, (a.h - 330) / n);
   const tile = row ? 120 : Math.min(130 * k, per - 60);
+  // all the cards share one size for their titles and one for their texts
+  const tw = row ? cw - 40 : cw - 90 - tile;
+  const headS = sameSize(ctx, cards.map((c) => c.title), { box: [tw, 90 * k], max: row ? 46 : 52 * k, min: 24, maxLines: 2, weight: 800 });
+  const textS = sameSize(ctx, cards.map((c) => c.text), { box: [tw, Math.max(60, per - (row ? tile + 90 : 54) - headS * 1.55)], max: row ? 38 : 40 * k, min: 20, maxLines: 3, weight: 500 });
   return (
     <Stage gap={k > 1 ? 44 : 26}>
       <Title text={sc.title} w={a.w} />
       <div style={{ display: "flex", flexDirection: row ? (rtl ? "row-reverse" : "row") : "column", gap: 24 * u, width: a.w * u, direction: rtl ? "rtl" : "ltr" }}>
         {cards.map((c, i) => (
           <Card key={i} i={i} delay={itemDelay(ctx, i, n, Math.round(fps * 0.3), stagger(ctx, 8))} pad={24} style={{ width: cw * u, height: per * u, display: "flex", flexDirection: row ? "column" : "row", alignItems: row ? "center" : "center", gap: 24 * u, boxSizing: "border-box" }}>
-            <IconTile name={c.icon} size={tile} fill={accentAt(ctx, i)} />
+            <IconTile name={c.icon} size={tile} fill={accentOnCard(ctx, i)} />
             <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 6 * u, alignItems: row ? "center" : "stretch", minWidth: 0 }}>
-              <FT box={[row ? cw - 40 : cw - 90 - tile, 90 * k]} max={row ? 46 : 52 * k} min={24} maxLines={2} role="body" noAnim weight={800} align={row ? "center" : "start"}>{c.title}</FT>
-              {c.text ? <FT box={[row ? cw - 40 : cw - 90 - tile, per - 60 - 90 * k]} max={38 * k} min={20} maxLines={3} role="body" noAnim align={row ? "center" : "start"}>{c.text}</FT> : null}
+              <T role="body" noAnim size={headS / ctx.fontScale} maxWidth={tw} weight={800} align={row ? "center" : "start"}>{c.title}</T>
+              {c.text ? <T role="body" noAnim size={textS / ctx.fontScale} maxWidth={tw} align={row ? "center" : "start"}>{c.text}</T> : null}
             </div>
           </Card>
         ))}

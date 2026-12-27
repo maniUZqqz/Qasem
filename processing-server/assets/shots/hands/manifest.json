@@ -1,0 +1,39 @@
+{
+  "id": "hands",
+  "version": 1,
+  "name": {
+    "fa": "دست و محصول",
+    "en": "Hands and product"
+  },
+  "description": {
+    "fa": "چهره، دست‌ها و میز با هم؛ برای برداشتن و نشان‌دادنِ محصول",
+    "en": "Face, hands and table together; for picking up and presenting the product."
+  },
+  "framing": {
+    "height": 1.24,
+    "anchor": "eyes",
+    "anchor_pos": 0.17,
+    "lens": 60,
+    "fstop": 4.0,
+    "elevation": 5,
+    "azimuth": -12
+  },
+  "subject": "actor",
+  "moves": [
+    "static",
+    "push_in",
+    "pull_out",
+    "orbit_left",
+    "orbit_right",
+    "crane_up",
+    "handheld",
+    "slide_left",
+    "slide_right",
+    "arc_left",
+    "arc_right",
+    "drift",
+    "dolly_zoom"
+  ],
+  "order": 6,
+  "license": "UpMarket 3D (procedural, own)"
+}

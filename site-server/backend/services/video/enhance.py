@@ -36,6 +36,9 @@ Rules that make it safe to run on every video:
 
 * **Skip-safe.** Any failure returns `ok=False` and the caller keeps the raw
   video; a finishing pass must never cost the shop the video itself.
+* **Something instead of nothing.** The time limit grows with the frame size
+  (`time_limit`); when the motion step still does not finish, the rest (size,
+  noise, sharpness) is done without it, because that part takes seconds.
 * **Same length.** `minterpolate` ends one source frame early; the last frame
   is held and the output cut to the source's exact duration, so narration,
   effects and subtitles timed against the segments still line up.
@@ -61,7 +64,14 @@ logger = logging.getLogger(__name__)
 #: frame is scaled to COVER the standard size and the overflow cropped.
 ASPECT_TOLERANCE = 0.04
 
+#: اندازه‌ای که `seconds_per_second` رویش سنجیده شده (فریمِ Wan)؛ تصویرِ بزرگ‌تر به همان نسبت وقتِ بیشتر می‌گیرد
+MEASURED_PIXELS = 832 * 480
+
 DEBAND = "deband=1thr=0.015:2thr=0.015:3thr=0.015:range=16:blur=1"
+
+
+class TooSlow(VideoProcessingError):
+    """ffmpeg به مهلت نرسید (نه این‌که خطا داده باشد)؛ `enhance` با زنجیرهٔ سبک‌تر دوباره می‌سازد."""
 
 
 def _conf(name: str, default):
@@ -98,6 +108,49 @@ def config() -> dict:
     }
 
 
+def motion_filters(fps: int, mode: str = "mci") -> list[str]:
+    """فیلترهای نرم‌کردنِ حرکت تا نرخِ `fps`. دو قابِ آخر پیش از کار تکرار می‌شود، وگرنه خروجی یک قاب کوتاه‌تر از اصل است.
+
+    Two cloned source frames BEFORE interpolating: minterpolate stops at the last input frame and ignores a tpad placed
+    after it (measured on script 1: 483 frames = 15.094 s for a 15.188 s source; padded first, 486 frames = exactly
+    15.188 s once -t cuts it).
+    """
+    how = (f"framerate=fps={fps}" if mode == "blend" else
+           f"minterpolate=fps={fps}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1:scd=fdiff")
+    return ["tpad=stop_mode=clone:stop=2", how]
+
+
+def even_rate(parts, folder) -> list[Path]:
+    """صحنه‌های یک ویدیو با یک نرخِ قاب: صحنهٔ «کالای قفل» ۳۲ قاب است و صحنهٔ آدم‌دارِ مدل ۱۶؛ کندتر پیش از دوخت نرم می‌شود.
+
+    ورودی: مسیرِ صحنه‌ها، پوشهٔ کارِ موقت؛ خروجی: همان مسیرها، یا نسخهٔ نرم‌شده. نشد ⇒ همان صحنه (دوخت فقط قاب‌هایش را تکرار می‌کند).
+    """
+    parts = [Path(p) for p in parts]
+    cfg = config()
+    try:
+        info = [probe_video(p) for p in parts]
+        fast = max(float(i["fps"] or 0) for i in info)
+        if not cfg["enabled"] or cfg["interpolation"] == "off" or not any(0 < float(i["fps"] or 0) < fast * 0.95 for i in info):
+            return parts
+    except Exception:  # noqa: BLE001 — unreadable probe: the join copes with it
+        return parts
+    out = []
+    for part, i in zip(parts, info):
+        if not 0 < float(i["fps"] or 0) < fast * 0.95:
+            out.append(part)
+            continue
+        smooth = Path(folder) / f"{part.stem}_smooth.mp4"
+        try:
+            _run_niced([FFMPEG, "-y", "-i", str(part), "-map", "0:v:0", "-map", "0:a?", "-vf", ",".join(motion_filters(int(round(fast)), cfg["interpolation"])),
+                        "-t", f"{float(i['duration']):.3f}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "14", "-pix_fmt", "yuv420p", "-c:a", "copy", str(smooth)],
+                       timeout=time_limit(i, cfg), nice=int(cfg.get("nice") or 0))
+            out.append(smooth)
+        except Exception as exc:  # noqa: BLE001 — skip-safe
+            logger.warning("Smoothing %s failed, joined as it is: %s", part, exc)
+            out.append(part)
+    return out
+
+
 def target_size(width: int, height: int, short_side: int = 720,
                 long_side: int = 1280) -> tuple[int, int, str]:
     """(width, height, mode) for the output frame.
@@ -110,10 +163,12 @@ def target_size(width: int, height: int, short_side: int = 720,
         return width, height, "none"
     portrait = height > width
     src_short, src_long = (width, height) if portrait else (height, width)
-    if src_short >= short_side:
-        return width, height, "none"
     wanted = long_side / short_side
     ratio = src_long / src_short
+    # صحنه‌های «کالای قفل» از پیش ۷۲۰×۱۲۴۸ است (product_lock)؛ فقط کنارهٔ باریکش بریده می‌شود تا دقیقاً ۹:۱۶ شود
+    nearly = src_short == short_side and 0.004 < abs(ratio - wanted) / wanted <= ASPECT_TOLERANCE
+    if src_short >= short_side and not nearly:
+        return width, height, "none"
     if long_side > 0 and abs(ratio - wanted) / wanted <= ASPECT_TOLERANCE:
         return (short_side, long_side, "cover") if portrait else (long_side, short_side, "cover")
     new_long = int(round(src_long * short_side / src_short / 2.0)) * 2
@@ -136,18 +191,7 @@ def build_filters(info: dict, cfg: dict) -> tuple[list[str], list[str], dict]:
     out_fps = fps
     mode = cfg.get("interpolation", "mci")
     if mode != "off" and target_fps and target_fps > fps * 1.05:
-        # Two cloned source frames BEFORE interpolating: minterpolate stops at
-        # the last input frame and ignores a tpad placed after it (measured on
-        # script 1: 483 frames = 15.094 s for a 15.188 s source; padded first,
-        # 486 frames = exactly 15.188 s once -t cuts it).
-        chain.append("tpad=stop_mode=clone:stop=2")
-        if mode == "blend":
-            chain.append(f"framerate=fps={target_fps}")
-        else:
-            chain.append(
-                f"minterpolate=fps={target_fps}:mi_mode=mci:mc_mode=aobmc"
-                ":me_mode=bidir:vsbmc=1:scd=fdiff"
-            )
+        chain += motion_filters(target_fps, mode)
         applied.append(f"interpolate_{mode}")
         out_fps = float(target_fps)
 
@@ -201,6 +245,7 @@ class EnhanceResult:
     note: str = ""
     engine: str = "ffmpeg"
     settings: dict = field(default_factory=dict)
+    too_slow: bool = False
 
     def as_dict(self) -> dict:
         """نتیجه را به dict تبدیل می‌کند."""
@@ -217,7 +262,7 @@ class EnhanceResult:
         }
 
 
-def _lower_priority(level: int):
+def lower_priority(level: int):
     """تابعِ `preexec_fn` که اولویتِ پردازشِ فرزند را کم می‌کند (فقط posix)."""
     if os.name != "posix" or level <= 0:
         return None
@@ -239,12 +284,12 @@ def _run_niced(cmd: list, *, timeout: float, nice: int) -> None:
         result = subprocess.run(
             cmd, capture_output=True, encoding="utf-8", errors="replace",
             stdin=subprocess.DEVNULL, timeout=timeout,
-            preexec_fn=_lower_priority(nice),
+            preexec_fn=lower_priority(nice),
         )
     except FileNotFoundError as exc:
         raise VideoProcessingError(f"{cmd[0]} binary not found") from exc
     except subprocess.TimeoutExpired as exc:
-        raise VideoProcessingError(
+        raise TooSlow(
             f"بهبود کیفیت بیش از {timeout:.0f} ثانیه طول کشید و متوقف شد"
         ) from exc
     if result.returncode != 0:
@@ -252,9 +297,34 @@ def _run_niced(cmd: list, *, timeout: float, nice: int) -> None:
         raise VideoProcessingError(f"ffmpeg: {detail}")
 
 
+def time_limit(info: dict, cfg: dict) -> float:
+    """مهلتِ ساخت (ثانیه): مدتِ ویدیو × `seconds_per_second` × بزرگیِ فریم نسبت به فریمِ Wan، میانِ کمترین و بیشترین.
+
+    نرم‌کردنِ حرکت در اندازهٔ منبع انجام می‌شود؛ فریمِ ۷۲۰×۱۲۴۸ ِ صحنه‌های «کالای قفل» ۲٫۲۵ برابر کار دارد.
+    """
+    bigger = max(1.0, float(info.get("width") or 0) * float(info.get("height") or 0) / MEASURED_PIXELS)
+    wanted = float(info.get("duration") or 0) * float(cfg["seconds_per_second"]) * bigger
+    return max(float(cfg["min_timeout"]), min(float(cfg["max_timeout"]), wanted))
+
+
 def enhance(source, out_path, *, cfg: dict | None = None) -> EnhanceResult:
-    """Finish one video. Never raises: `ok=False` means keep the source."""
+    """یک ویدیو را پرداخت می‌کند؛ اگر نرم‌کردنِ حرکت به مهلت نرسد، همان را بی این مرحله می‌سازد. هرگز خطا نمی‌دهد.
+
+    Finish one video. Never raises: `ok=False` means keep the source.
+    """
     cfg = {**config(), **(cfg or {})}
+    result = _enhance_once(source, out_path, cfg)
+    if result.too_slow and cfg.get("interpolation") != "off":
+        lighter = _enhance_once(source, out_path, {**cfg, "interpolation": "off"})
+        lighter.seconds += result.seconds
+        if lighter.ok:
+            lighter.note = "اندازه و وضوح بهتر شد؛ نرم‌کردنِ حرکت به‌موقع تمام نشد"
+        return lighter
+    return result
+
+
+def _enhance_once(source, out_path, cfg: dict) -> EnhanceResult:
+    """یک بار ساخت با همین تنظیم‌ها؛ `too_slow` می‌گوید شکست از تمام‌شدنِ مهلت بوده است."""
     source = Path(source)
     out = Path(out_path)
     started = time.monotonic()
@@ -277,8 +347,7 @@ def enhance(source, out_path, *, cfg: dict | None = None) -> EnhanceResult:
                              note="ویدیو از قبل در اندازه و نرخ فریم هدف است")
 
     duration = float(info.get("duration") or 0)
-    timeout = max(float(cfg["min_timeout"]),
-                  min(float(cfg["max_timeout"]), duration * float(cfg["seconds_per_second"])))
+    timeout = time_limit(info, cfg)
     out.parent.mkdir(parents=True, exist_ok=True)
     partial = out.with_name(out.stem + ".part" + out.suffix)
     command = [FFMPEG, "-y", "-i", str(source), "-map", "0:v:0", "-map", "0:a?",
@@ -312,6 +381,7 @@ def enhance(source, out_path, *, cfg: dict | None = None) -> EnhanceResult:
         logger.warning("Video enhancement of %s failed: %s", source, exc)
         return EnhanceResult(ok=False, before=before, applied=applied,
                              seconds=time.monotonic() - started, settings=settings_used,
+                             too_slow=isinstance(exc, TooSlow),
                              note=f"بهبود کیفیت انجام نشد و ویدیوی اصلی ماند: {exc}"[:400])
     return EnhanceResult(ok=True, path=out, applied=applied, before=before, after=after,
                          seconds=time.monotonic() - started, settings=settings_used)

@@ -26,6 +26,17 @@
 - `up3d_orchestrator.py` — هماهنگ‌کنندهٔ کارها (نیمهٔ پنل): برنامه‌ریزی، آماده‌سازی (صدا/لب/برچسب)، کنترلِ کیفیت و مونتاژ. رندرِ سنگین این‌جا نیست؛ کارگرها انجامش می‌دهند.
 - `up3d_setup.py` — راه‌اندازیِ اولیه: کاربرِ مدیر، کارگرِ محلی، تنظیماتِ AI (اختیاری از متغیرهای محیطی).
 
+## اگر خروجیِ سه‌بعدی خوب نبود، کجا را ببینم؟ (۴٫۵۶)
+
+- **دست و انگشت**: `up3d-engine/engine/up3d_engine/products.py` (`held_by_edge`، `edge_grasp`، `fit_fingers`) و `rig.py` (`_curl_axes`، `lean_for`). گزارشِ هر رندر `grasp_mm` را دارد: بالای ۱۵ هشدار، بالای ۳۵ خطا.
+- **نوارِ سوخته روی بدن**: نوری از مجری رد شده؛ `tests_presenter.LightTests` نامش را می‌گوید.
+- **لباس**: `assets/characters/<مجری>/manifest.json`؛ لباس‌های ممنوع در `tests_presenter.NEVER`.
+- **کالا بریده یا تار**: `up3d/templates_ad.py` ⇐ `fit_height` و `engine/up3d_engine/camera.py` ⇐ `product_fstop`.
+- **شکلِ کالا اشتباه است**: `up3d/shape.py` ⇐ `shape_for`.
+- **صدا نیامد**: `own_voice.py`؛ دلیل در لاگِ همان کار است.
+- هر تغییرِ `up3d-engine/` را در `processing/` هم بزنید؛ `tests_camera_floor.NodeCopyTests` دو رونوشت را می‌سنجد.
+- عکسِ کوچکِ دارایی کهنه شد؟ `POST /api/v1/up3d/assets/thumbnails/` با `{kind, ids}`.
+
 ## مدل‌های دیتابیس
 
 - `AiSettings` (`models.py`) — فیلدها: `enabled`، `base_url`، `api_key`، `model`، `temperature`، `tts_enabled`، `tts_model`، `tts_base_url`، `tts_api_key`، `updated`
@@ -106,6 +117,13 @@ flock -w 3600 /root/nm-heavy.lock ../venv/bin/python -X utf8 manage.py test apps
 
 - مرحلهٔ تازه در پروژه/کار ⇒ `services.py`.
 - نشانیِ پنل ⇒ `api_urls.py` + `panel.py`/`api.py`؛ نشانیِ کارگر ⇒ `urls.py`.
+
+## کالای واقعی و صدای خودی (۴٫۵۶)
+
+- موتور دو رونوشت دارد: `up3d-engine/` و `processing/`. هر تغییرِ `engine/` و `assets/` در هر دو (آزمون: `tests_camera_floor.NodeCopyTests`).
+- قاب از `templates_ad.fit_height`، وضوح از `camera.product_fstop`، جای مدل از `products.from_file`. حرکتِ تازهٔ دوربین ⇐ یک ردیف در `MOVE_REACH` و یک ردیف در `SWING`.
+- گوینده از `own_voice.speak` می‌آید (صدای سیستمِ خودمان)؛ سرویسِ بیرونی فقط وقتی آن نشد.
+- پیش از انتشار چند قابِ واقعی را با چشم ببینید؛ آزمون‌ها فقط قرارداد را می‌سنجند، نه زیبایی را.
 
 ## نکته‌های ایمنی
 

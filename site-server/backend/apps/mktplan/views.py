@@ -219,7 +219,7 @@ class ItemView(APIView):
         """اجرای دوبارهٔ فقط همین کار."""
         store = _store(request, store_id, write=True)
         item = get_object_or_404(PlanItem.objects.select_related("plan"), pk=item_id, plan__store=store)
-        res = runner.run_plan(item.plan, user=request.user, keys={item.key}, force=True)
+        res = runner.run_plan(item.plan, user=request.user, keys={item.key}, force=True, again=True)
         item.refresh_from_db()
         return Response({"item": runner.item_public(item), "result": {k: v for k, v in res.items() if k != "log"}})
 

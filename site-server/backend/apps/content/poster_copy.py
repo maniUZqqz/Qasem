@@ -20,7 +20,8 @@ logger = logging.getLogger(__name__)
 PROMPT_ID = "poster_copy"
 #: 3: کالایی که داده‌اش فقط سایز و کد است هم تیترِ گویا می‌گیرد (کارِ کالا در زمین)، نه «انتخابِ مدلِ مناسب» (پوسترِ ۴۶ اباوان)
 #: 4: «حتی …» باید شرطِ سخت را بگوید (پوسترِ ۶۰ اباوان نوشت «پاشش نرم، حتی با بادِ کم»؛ مزیتِ کالا کار کردن در بادِ شدید است)
-PROMPT_VERSION = "4"
+#: 5: پوسترِ خبری تیترِ واقعیِ منبع را دارد (`news_lines`)؛ «راهی به …» کلیشه است
+PROMPT_VERSION = "5"
 MAX_HEAD, MAX_SUB = 34, 78                    # نویسه؛ بلندتر از این روی پوستر ریز می‌شود
 
 #: ادعاهایی که فقط وقتی مجازند که همان واژه در دادهٔ محصول آمده باشد (به شکلِ `normalize`: بی‌نیم‌فاصله و بی‌کسره)
@@ -30,7 +31,7 @@ CLAIMS = tuple(re.compile(p) for p in (
     r"فراوان|پربار|چند ?برابر|دو ?برابر|بیشترین", r"استاندارد", r"تخفیف|حراج|جشنواره", r"اورجینال|اصیل", r"ارگانیک", r"درمان|لاغری|(?:بدن|اندام) ?(?:ایده ?ال|رویایی)|چربی ?سوز|کاهش وزن|عضله ?سازی سریع",
     r"سریع|فوری|لحظه ای", r"صادرات", r"(?:نصب|کاربرد|استفاده) (?:آسان|راحت|ساده)", r"کیفیت", r"دقیق|دقت", r"دردسر", r"مطمین|مطمئن|اطمینان|خیال راحت", r"نشتی?\b"))
 #: حرفِ کلیشه‌ای که هیچ خریداری را نگه نمی‌دارد
-CLICHE = re.compile(r"انتخاب (?:مدل|سایز|قطر|درست|مناسب|هوشمندانه|حرفه ?ای)|(?:مدل|سایز|قطر|ابعاد|گزینه)(?:ی)? (?:دلخواه|مناسب)|بهترین نسخه|نسخه (?:ی )?(?:بهتر|بهترین)|هدف ?ها\w*(?: (?:رو|را))? محقق|رویا(?:ی|های) (?:شما|تو|خود)|به اوج|کلید موفقیت|راز موفقیت|مسیر موفقیت|راه موفقیت|برای موفقیت|همراه شما|همراه ما|با ما|تجربه ای متفاوت|تجربه متفاوت|آینده ای روشن|دنیای|انتخابی مطمین|انتخابی مطمئن|حرفه ای ها")
+CLICHE = re.compile(r"انتخاب (?:مدل|سایز|قطر|درست|مناسب|هوشمندانه|حرفه ?ای)|(?:مدل|سایز|قطر|ابعاد|گزینه)(?:ی)? (?:دلخواه|مناسب)|بهترین نسخه|نسخه (?:ی )?(?:بهتر|بهترین)|هدف ?ها\w*(?: (?:رو|را))? محقق|رویا(?:ی|های) (?:شما|تو|خود)|به اوج|کلید موفقیت|راز موفقیت|مسیر موفقیت|راه موفقیت|برای موفقیت|همراه شما|همراه ما|با ما|تجربه ای متفاوت|تجربه متفاوت|آینده ای روشن|دنیای|راهی (?:به|برای|به سوی)|انتخابی مطمین|انتخابی مطمئن|حرفه ای ها")
 #: پرسشِ واقعی واژهٔ پرسشی یا فعلِ خطاب به خواننده دارد؛ «آبپاشی نرم، بدون لرزش؟» و «باد، پاشش را مختل نمی‌کند؟» پرسش نیستند و علامتشان برداشته می‌شود
 _QUESTION = re.compile(r"\b(?:آیا|چرا|چطور|چگونه|چی|چه|کی|کجا|چند|کدام|کو|خسته ای|خسته اید|آماده ای|آماده اید|وقتش|ن?می\w*(?:ی|ید|ین)|ن?دار(?:ی|ید|ین)|هست(?:ی|ید|ین))\b")
 #: مزیتِ وارونه: سختیِ «کم» که مزیت نیست («حتی با بادِ کم»). «حتی در فشارِ کم» درست است، چون فشارِ کم خودش سختی است
@@ -171,6 +172,64 @@ def lines(product, ask, *, idea: str = "", headline: str = "", subline: str = ""
     return product.name, _clean(_true_line(product))
 
 
+def news_row(store, instructions: str) -> dict | None:
+    """خبرِ واقعیِ پوستر وقتی کاربر «خبرِ ورزشیِ روز» خواسته. ورودی: فروشگاه، دستورِ کاربر؛ خروجی: ردیفِ خبر یا None (پوسترِ عادی، یا فید در دسترس نیست).
+
+    اول خبری که تیترش بی دست‌کاری روی پوستر جا می‌شود؛ وگرنه بهترین خبرِ روز."""
+    from services.research import news as real_news
+
+    if not real_news.wants_news(instructions):
+        return None
+    try:
+        rows = real_news.latest(instructions, getattr(store, "description", "") or "", limit=5)
+    except Exception as exc:  # noqa: BLE001 — خبر نرسید ⇒ پوسترِ عادی
+        logger.info("poster news: %s", exc)
+        return None
+    return next((r for r in rows if _news_pieces(r)[0]), rows[0] if rows else None)
+
+
+def _news_pieces(row: dict) -> tuple[str, str]:
+    """تیترِ خبر از خودِ تیترِ منبع: («نخستین طلای والیبال ایران در جهان»، «قهرمانی تاریخی در ۲۰۲۶»)؛ تکه‌ای که جا نشود ''."""
+    from services.research import news as real_news
+
+    parts = [_clean(p) for p in re.split(r"[؛:|/]", real_news.headline(row)) if len(p.split()) >= 3]
+    fits = [p for p in parts if len(p) <= MAX_HEAD and len(p.split()) >= 4]
+    head = max(fits, key=len) if fits else ""
+    return head, next((p for p in parts if p != head), "")
+
+
+def news_lines(row: dict, ask) -> tuple[str, str]:
+    """تیتر و زیرخطِ پوسترِ خبری: فقط همان چیزی که منبع گفته، با نامِ منبع و روز در زیرخط.
+
+    ورودی: ردیفِ خبر، `ask(prompt) -> dict` (مدل فقط وقتی پرسیده می‌شود که تیترِ منبع جا نشود)؛ خروجی: (تیتر، زیرخط)."""
+    from services.research import news as real_news
+
+    credit = f"منبع: {real_news.credit(row)}"
+    head, other = _news_pieces(row)
+    source = normalize(f"{row.get('title')} {row.get('summary')}")
+    if not head:
+        try:
+            options = ask(f"News: {real_news.headline(row)}\n{row.get('summary') or ''}\n\n"
+                          'Write THREE short Persian poster headlines of this exact news: {"options": [{"headline_fa": "..."}, ...]}\n'
+                          f"Rules: at most {MAX_HEAD} characters, 4 to 6 words, a full thought, only words and numbers of the news itself, no opinion, no question, no Latin letters. JSON only.")["options"]
+        except Exception as exc:  # noqa: BLE001
+            logger.info("poster news: no short headline: %s", exc)
+            options = []
+        for o in options:
+            text = _clean(o.get("headline_fa"))
+            words = _words(text)
+            if 3 <= len(words) and len(text) <= MAX_HEAD and sum(w[:4] in source for w in words) >= 0.8 * len(words) and all(n in source for n in re.findall(r"\d+", normalize(text))):
+                head, other = text, ""
+                break
+    if not head:                                              # آخرین راه: اولِ تیترِ منبع تا جایی که جا می‌شود، بی واژهٔ نیمه
+        head = real_news.headline(row)[:MAX_HEAD].rsplit(" ", 1)[0]
+        while head.split() and head.split()[-1] in _SMALL:
+            head = head.rsplit(" ", 1)[0]
+        head = _clean(head)
+    room = MAX_SUB - len(credit) - 3
+    return head, f"{other} • {credit}" if other and len(other) <= room else credit
+
+
 def _true_line(product) -> str:
     """یک خطِ درست از خودِ داده برای وقتی که مدل چیزِ چاپ‌کردنی نداد: مشخصاتِ خریدار، وگرنه اولِ توضیحِ کوتاه."""
     from apps.motion.product_shot import product_facts
@@ -178,6 +237,16 @@ def _true_line(product) -> str:
     specs = " • ".join(product_facts(product, limit=2))
     short = re.split(r"[.!؟\n]", str(product.short_description or ""))[0].strip()
     return specs or (short if len(short) <= MAX_SUB else short[:MAX_SUB].rsplit(" ", 1)[0])
+
+
+def _shop_name(store) -> str:
+    """نامِ فارسیِ فروشگاه برای امضا («اباوان»، نه «ABAone» که در لوگو هم هست). ورودی: Store؛ خروجی: str."""
+    try:
+        from apps.stores import brand
+
+        return brand.display_name(store) or store.name
+    except Exception:  # noqa: BLE001 — فروشگاهِ آزمایشی
+        return store.name
 
 
 def signature(store) -> dict:
@@ -197,5 +266,5 @@ def signature(store) -> dict:
     except Exception as exc:  # noqa: BLE001 — انبارِ بیرونی مسیرِ محلی ندارد
         logger.info("poster signature: logo not local: %s", exc)
     site = ways.get("website", "")
-    return {"logo": logo, "shop": store.name, "site": site if len(site) <= 34 else site.split("/")[0], "phone": ways.get("phone") or ways.get("whatsapp", ""),
+    return {"logo": logo, "shop": _shop_name(store), "site": site if len(site) <= 34 else site.split("/")[0], "phone": ways.get("phone") or ways.get("whatsapp", ""),
             "accent": colors.get("primary") or ""}

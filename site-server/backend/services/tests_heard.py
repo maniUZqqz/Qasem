@@ -53,6 +53,23 @@ class RepairTests(SimpleTestCase):
         out, _ = heard.repair(spoken("سلام به همه امروز آبپاش داریم"), ask=answers("سلام به همه."))
         self.assertEqual(said(out), "سلام به همه. امروز آبپاش داریم")
 
+    def test_the_shops_slogan_is_written_its_own_way(self):
+        """ویدیوی چغر (۱۲/۲۶): «با چقره چقره ترشو» ⇐ مدل «چغر ترشبو» نوشت؛ شعارِ ثبت‌شده بی‌حدس می‌نشیند و واژهٔ پیش از آن می‌ماند."""
+        words = spoken("اولین برنامه را بساز با چغر چغر ترشبو.")
+        out, n = heard.own_spelling(words, ["با چغر چغر تر شو"])
+        self.assertEqual((said(out), n), ("اولین برنامه را بساز با چغر چغر تر شو.", 1))
+        self.assertEqual((out[0]["s"], out[-1]["e"]), (words[0]["s"], words[-1]["e"]))
+        self.assertEqual(heard.own_spelling(out, ["با چغر چغر تر شو"])[1], 0)
+        other = spoken("با چغر برنامه را زودتر بنویس")
+        self.assertEqual(said(heard.own_spelling(other, ["با چغر چغر تر شو"])[0]), said(other))
+
+    def test_the_time_follows_the_sound_not_the_count(self):
+        """«را یگانست» و «رایگان است» هر دو دو واژه‌اند ولی مرزِ زمانشان یکی نیست."""
+        old = [{"w": "را", "s": 0.5, "e": 0.66}, {"w": "یگانست", "s": 0.66, "e": 1.18}]
+        out, _ = heard.apply_text(old, "رایگان است")
+        self.assertEqual(said(out), "رایگان است")
+        self.assertGreater(out[0]["e"], 0.85)
+
     def test_no_model_no_persian_or_too_long_leaves_the_words(self):
         """خاموش بودنِ مدلِ متن زیرنویس را نمی‌اندازد."""
         words = spoken("سلام دنیا")
@@ -96,6 +113,11 @@ class LineTests(SimpleTestCase):
         groups = captions.group_words(spoken("آبپاش اتصالات شیرآلات و گلخانه مزرعه"), max_words=4)
         self.assertEqual([g["text"] for g in groups], ["آبپاش اتصالات شیرآلات", "و گلخانه مزرعه"])
         self.assertEqual(sum(len(g["words"]) for g in groups), 6)
+
+    def test_a_line_breaks_at_the_comma_and_never_starts_with_ra(self):
+        """«شروع رایگان است، بدون کارت | اعتباری …» ⇐ خط سرِ ویرگول می‌شکند؛ «را» از واژهٔ پیش جدا نمی‌شود."""
+        groups = captions.group_words(spoken("شروع رایگان است، بدون کارت اعتباری. اولین و بهترین برنامه را بساز"), max_words=4)
+        self.assertEqual([g["text"] for g in groups], ["شروع رایگان است،", "بدون کارت اعتباری.", "اولین و بهترین", "برنامه را بساز"])
 
     def test_a_pause_keeps_the_word_where_it_was_said(self):
         """بعد از مکثِ بلند، واژه به خطِ بعد نمی‌رود."""

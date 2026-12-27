@@ -128,6 +128,8 @@ class Ctx:
     user: object
     f: dict
     log: Callable = lambda msg: None
+    #: مالک «دوباره بساز»ِ همین یک کار را زده است (نه اجرای کلِ برنامه)
+    again: bool = False
     _items: dict = field(default_factory=dict)
     _prior: object = None
 
@@ -496,13 +498,63 @@ def _idea_text(row) -> str:
     return " ".join(str(d.get(k) or "") for k in ("title", "logline", "hook", "shoot", "cta"))
 
 
+#: خبرِ کهنه‌تر از این، ایدهٔ «این هفته» نیست
+_NEWS_DAYS = 3
+
+
+def _stale_idea(row, now=None) -> bool:
+    """آیا وقتِ این ایده گذشته است؟ (مناسبتی که گذشته یا خبری که بیش از ``_NEWS_DAYS`` روز از آن رفته). ورودی: StoreIdea؛ خروجی: bool."""
+    from django.utils import timezone
+    from django.utils.dateparse import parse_datetime
+
+    from apps.ideabank import bank
+
+    data = row.data or {}
+    if bank.past_occasion(data):
+        return True
+    try:
+        at = parse_datetime(str((data.get("news") or {}).get("published") or ""))
+    except (AttributeError, TypeError, ValueError):
+        at = None
+    if at is None:
+        return False
+    at = at if timezone.is_aware(at) else timezone.make_aware(at)
+    return ((now or timezone.now()) - at).days >= _NEWS_DAYS
+
+
+def _idea_title(row, values: dict) -> str:
+    """عنوانِ ایده با جای‌خالیِ پرشده («استفادهٔ بهینه از {محصول}» ⇐ نامِ محصول). ورودی: StoreIdea، ``fill.context``؛ خروجی: str."""
+    from apps.ideabank import fill
+
+    return fill.fill_text((row.data or {}).get("title") or row.key, values)
+
+
+def _drop_old_ideas(ctx: Ctx, item) -> int:
+    """ایده‌ای که وقتش گذشته یا مالک پنهانش کرده از کار جدا می‌شود؛ با «دوباره بساز» همهٔ ایده‌های بی‌ستاره و استفاده‌نشده هم. ⇒ شمار.
+
+    چرا (۱۲/۲۶): فهرستِ برنامهٔ زندهٔ چغر پنج روز بعد از یلدا هنوز با «مناسبتِ پیش‌رو: شب یلدا» شروع می‌شد و «دوباره بساز» هیچ کاری نمی‌کرد، چون هشت ایدهٔ
+    قدیمی «زنده» بودند. خودِ ایده‌ها در بانک می‌مانند؛ فقط پیوندِ کار برداشته می‌شود."""
+    from apps.ideabank.models import IdeaMark, IdeaUse, StoreIdea
+
+    ids = [int(x["id"]) for x in refs.of_type(item, "idea") if str(x.get("id", "")).isdigit()]
+    marks = {m.key: m for m in IdeaMark.objects.filter(store=ctx.store)}
+    used = set(IdeaUse.objects.filter(store=ctx.store).values_list("key", flat=True))
+    gone = 0
+    for row in StoreIdea.objects.filter(store=ctx.store, pk__in=ids):
+        mark = marks.get(row.key)
+        kept = getattr(mark, "favorite", False) or row.key in used
+        if getattr(mark, "hidden", False) or (not kept and (ctx.again or _stale_idea(row))):
+            refs.remove(item, "idea", row.pk)
+            gone += 1
+    return gone
+
+
 def bank_topup(ctx: Ctx, need: int, exclude: set[str]) -> list:
     """ایده‌های استفاده‌نشدهٔ بانکِ ایدهٔ همین فروشگاه برای پر کردنِ کارِ «ایده‌ها» («راهِ معمولِ NM»: همان ایده‌های بانک، نه ایدهٔ ساختگی).
 
     ورودی: ctx، need (چند ایده لازم است)، exclude (شناسه‌های ایدهٔ وصل‌شده به کارهای همین فروشگاه در هر دور). خروجی: list[StoreIdea] (تا need).
-    ترتیب: ستاره‌دار، بعد تازه‌تر. کنار: ایدهٔ پنهان‌شده (IdeaMark.hidden)، ایده‌ای که از آن کاری شروع شده (IdeaUse)، مناسبتی که گذشته، ایدهٔ دارای جای‌گیرِ فقط-مالک.
-    مدل‌ها ⇐ خواندن: StoreIdea، IdeaMark، IdeaUse. بدونِ نوشتن."""
-    from apps.ideabank import bank
+    ترتیب: ستاره‌دار، بعد ایده‌ای که حرفِ واقعی دارد (نکته‌های زیرِ خلاصه)، بعد تازه‌تر. کنار: ایدهٔ پنهان‌شده (IdeaMark.hidden)، ایده‌ای که از آن کاری شروع
+    شده (IdeaUse)، مناسبت یا خبری که وقتش گذشته، ایدهٔ دارای جای‌گیرِ فقط-مالک. مدل‌ها ⇐ خواندن: StoreIdea، IdeaMark، IdeaUse. بدونِ نوشتن."""
     from apps.ideabank.models import IdeaMark, IdeaUse, StoreIdea
 
     if need <= 0:
@@ -511,8 +563,9 @@ def bank_topup(ctx: Ctx, need: int, exclude: set[str]) -> list:
     used = set(IdeaUse.objects.filter(store=ctx.store).values_list("key", flat=True))
     rows = [r for r in StoreIdea.objects.filter(store=ctx.store).order_by("-id")
             if str(r.pk) not in exclude and r.key not in used and not getattr(marks.get(r.key), "hidden", False) and not slots_mod.has_open(_idea_text(r))
-            and not bank.past_occasion(r.data or {})]
-    rows.sort(key=lambda r: (not getattr(marks.get(r.key), "favorite", False),))           # پایدار: ستاره‌دار جلو، بقیه همان «تازه‌تر اول»
+            and not _stale_idea(r)]
+    # پایدار: ستاره‌دار جلو، بعد ایدهٔ نکته‌دار («• …»)، بقیه همان «تازه‌تر اول»
+    rows.sort(key=lambda r: (not getattr(marks.get(r.key), "favorite", False), "\n•" not in str((r.data or {}).get("logline") or "")))
     return rows[:need]
 
 
@@ -542,8 +595,10 @@ def p_ideas(ctx: Ctx, item: PlanItem):
     from apps.ideabank.models import StoreIdea
 
     count = 8 if item.key.endswith(".bank") else 6
+    dropped = _drop_old_ideas(ctx, item)
+    values = fill.context(ctx.store)
     alive = _alive(item, "idea")
-    if len(alive) >= min(count, MIN_IDEAS):
+    if len(alive) >= min(count, MIN_IDEAS) and not dropped:
         return
     ok_ai, _why = plan_ai.available(ctx.store)
     # موضوع = محصولِ اصلی؛ واقعیت‌ها = جملهٔ معرفیِ خودِ فروشگاه (ایده‌ها فقط از همین‌ها می‌آیند، نه از نامِ بسته‌ها و قیمت‌ها)
@@ -561,7 +616,7 @@ def p_ideas(ctx: Ctx, item: PlanItem):
             return None
 
     results: list[dict] = []
-    if not alive:
+    if not alive or ctx.again:                                                # «دوباره بساز» با ایدهٔ ستاره‌دارِ مانده هم ایدهٔ تازه می‌خواهد
         if len(subjects) >= 3:
             # فروشگاهِ چندخطی: ایده‌ها بینِ خط‌های محصول تقسیم می‌شود (۱۲/۰۵: همه روی «رایزر پلیمری» می‌چرخید)؛ هر خط ۱ تا ۲ ایده، ترتیبِ خط‌ها با variation می‌چرخد
             k = (variation * 2) % len(subjects)
@@ -582,11 +637,11 @@ def p_ideas(ctx: Ctx, item: PlanItem):
     keys = [i.get("key") for i in usable if i.get("key")]
     fresh_rows = list(StoreIdea.objects.filter(store=ctx.store, key__in=keys))
     for row in fresh_rows:
-        refs.add(item, refs.make("idea", row.pk, (row.data or {}).get("title", row.key), ctx.url("ideas")))
+        refs.add(item, refs.make("idea", row.pk, _idea_title(row, values), ctx.url("ideas")))
     have = len(refs.of_type(item, "idea"))
     topped = bank_topup(ctx, count - have, _store_idea_ids(ctx)) if have < count else []
     for row in topped:
-        refs.add(item, refs.make("idea", row.pk, (row.data or {}).get("title", row.key), ctx.url("ideas")))
+        refs.add(item, refs.make("idea", row.pk, _idea_title(row, values), ctx.url("ideas")))
     rows = {r.pk: r for r in StoreIdea.objects.filter(pk__in=[int(x["id"]) for x in refs.of_type(item, "idea") if str(x.get("id", "")).isdigit()])}
     if not rows and full["n"]:
         item.ai_wait = False
@@ -596,7 +651,7 @@ def p_ideas(ctx: Ctx, item: PlanItem):
     meta.pop("pool_sig", None)
     item.meta = meta
     res_msg = next((r["message"] for r in results if r.get("message")), "")
-    item.draft = "\n".join(f"• {((rows[int(x['id'])].data or {}).get('title') or x.get('label') or '')}" for x in refs.of_type(item, "idea")
+    item.draft = "\n".join(f"• {_idea_title(rows[int(x['id'])], values)}" for x in refs.of_type(item, "idea")
                            if str(x.get("id", "")).isdigit() and int(x["id"]) in rows)
     item.ai_wait = bool(results) and all(r["via"] == "formula" for r in results)
     item.message = res_msg[:280]

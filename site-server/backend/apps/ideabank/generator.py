@@ -512,13 +512,19 @@ def deferred_generate(store, *, category: str = "", count: int = 5, topic: str =
         product = Product.objects.filter(store=store, pk=int(product_id)).first()
     kw = dict(category=category, count=count, topic=topic, instruction=instruction, facts=list(facts or []), product=product, use_ai=True,
               variation=variation, ctx=fill.context(store, product))
-    return generate_and_save(store, **kw) if save else generate(store, **kw)
+    result = generate(store, **kw)
+    if not save or result.get("via") not in ("ai", "mixed"):
+        return result                                       # هنوز بی هوش مصنوعی ⇒ در صف می‌ماند؛ ایده‌های قاعده‌ای همان بارِ اول ذخیره شده‌اند
+    return save_result(store, result, ctx=kw["ctx"])
 
 
 def generate_and_save(store, **kw) -> dict:
     """مثلِ ``generate`` ولی ایده‌ها را به‌عنوانِ ایده‌های خودِ فروشگاه ذخیره می‌کند (عنوانِ تکراری رد می‌شود)."""
-    result = generate(store, **kw)
-    ctx = kw.get("ctx") or fill.context(store, kw.get("product"))
+    return save_result(store, generate(store, **kw), ctx=kw.get("ctx") or fill.context(store, kw.get("product")))
+
+
+def save_result(store, result: dict, *, ctx) -> dict:
+    """نتیجهٔ ``generate`` را در بانکِ ایدهٔ فروشگاه ذخیره می‌کند. ورودی: store، result، ctx؛ خروجی: همان result با ideas/saved/skipped."""
     made = len(result["ideas"])
     saved = bank.add_generated(store, result["ideas"], ctx=ctx)
     result.update(ideas=saved, saved=len(saved), skipped=made - len(saved))

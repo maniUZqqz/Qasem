@@ -356,6 +356,66 @@ def own_words(product) -> str:
     return " ".join(str(part or "") for part in parts)
 
 
+#: ادعاهایی که مشتری از فروشگاه طلب می‌کند؛ بی پشتوانه در دانسته‌های کالا در کپشن نمی‌ماند. («هدف‌گذاریِ دقیق» نکتهٔ آموزشی است و این‌جا نیست.)
+_HARD_CLAIMS = tuple(re.compile(p) for p in (
+    r"تضمین|ضمانت|گارانتی", r"بهترین|برترین|شماره یک", r"بی ?نظیر|بی ?رقیب|فوق ?العاده|شگفت|معجزه|استثنایی", r"صد ?در ?صد|100 ?%", r"پربار|چند ?برابر|دو ?برابر|محصول بیشتر",
+    r"(?:از )?آسیب (?:دیدن|رسیدن)[^.،]{0,20} جلوگیری", r"چشمگیر", r"ارگانیک", r"(?:نصب|کاربرد|استفاده) (?:آسان|راحت|ساده)", r"مطمین|مطمئن|خیال راحت",
+    r"دوام|ماندگار|مقاوم|مستحکم|محکم", r"استاندارد", r"تخفیف|حراج", r"ضد ?زنگ|ضد ?آب|ضد ?ضربه", r"باکیفیت|با کیفیت|کیفیت بالا"))
+#: ادعایی که با برداشتنِ یک واژه جمله‌ای درست می‌شود: «پاششِ یکنواختی را تضمین می‌کند» ⇒ «پاششِ یکنواختی دارد»
+_SOFTER = ((re.compile(r"\s*را\s+(?:به\s+خوبی\s+)?تضمین\s+می[\u200c ]?کن(?:د|ند)"), " دارد"),
+           (re.compile(r"\s*(?:به\s+طور|به\s+شکلِ?|به\s+میزانِ?)\s+(?:چشمگیری|قابل[\u200c ]?توجهی)"), ""),
+           (re.compile(r"(راه|راهکار|انتخاب|گزینه)ی\s+(?:مطمئن|عالی|بی[\u200c ]?نظیر|فوق[\u200c ]?العاده)\s+برای"), r"\1ی برای"))
+_DO_YOU_KNOW = re.compile(r"^\s*آیا\s+(?:می[\u200c ]?دانید|می[\u200c ]?دانستید)\s*(?:که\s+)?[،,؟?]?\s*([^.!؟?\n]*)([؟?])")
+_ASKS = re.compile(r"(?:^|\s)(?:چه|چرا|چطور|چگونه|کدام|چند|کجا|کی)(?:\s|$|[\u200c])")
+_RANGE = re.compile(r"از\s+([\d۰-۹]+)\s+تا\s+([\d۰-۹]+)(?=\s*(?:میلی|سانتی|اینچ|متر|کیلو))")
+_SENTENCES = re.compile(r"(?<=[.!؟?])\s+(?=\S)")
+
+
+def claim_problem(text: str, known: str) -> str:
+    """نخستین ادعای سختِ متن که در دانسته‌های کالا نیست («تضمین»، «محصولِ بیشتر»)؛ هیچ ⇒ ''. ورودی: متن، دانسته‌ها (`poster_copy.facts`)؛ خروجی: str."""
+    plain = normalize(text or "")
+    for rx in _HARD_CLAIMS:
+        m = rx.search(plain)
+        if m and not rx.search(known):
+            return m.group(0)
+    return ""
+
+
+def plain_opening(text: str) -> str:
+    """«آیا می‌دانید …؟» که سرِ بیشترِ کپشن‌ها می‌آمد برداشته می‌شود: پرسشِ پشتش می‌ماند، و جملهٔ خبری نقطه می‌گیرد. ورودی/خروجی: متن."""
+    m = _DO_YOU_KNOW.match(text or "")
+    if not m or len(m.group(1).split()) < 3:
+        return text
+    return m.group(1).strip() + ("؟" if _ASKS.search(m.group(1)) else ".") + text[m.end():]
+
+
+def ordered_ranges(text: str) -> str:
+    """«از ۲۰ تا ۱۶ میلی‌متر» ⇒ «از ۱۶ تا ۲۰ میلی‌متر». ورودی/خروجی: متن."""
+    def one(m):
+        a, b = m.group(1), m.group(2)
+        return f"از {b} تا {a}" if int(en_digits(a)) > int(en_digits(b)) else m.group(0)
+    return _RANGE.sub(one, text or "")
+
+
+def without_claims(text: str, known: str) -> str:
+    """متن بی ادعای بی‌پشتوانه. اول واژهٔ نرم‌تر (`_SOFTER`)، بعد حذفِ همان جمله یا همان بندِ «• ».
+
+    ورودی: متن، دانسته‌ها؛ خروجی: متن (خالی اگر همهٔ متن ادعا بود؛ تصمیمش با صداکننده است)."""
+    for rx, word in _SOFTER:
+        if claim_problem(text, known):
+            text = rx.sub(word, text)
+    if not claim_problem(text, known):
+        return text
+    lines = []
+    for line in text.split("\n"):
+        kept = [s for s in _SENTENCES.split(line) if not claim_problem(s, known) and re.search(r"[^\W\d_]", s)]     # شکلکِ تنها جمله نیست
+        if kept and re.sub(r"^[•\s]+", "", " ".join(kept)):
+            lines.append(" ".join(kept))
+        elif not line.strip():
+            lines.append(line)
+    return "\n".join(lines).strip()
+
+
 def price_problems(text: str, allowed: set[int]) -> list[int]:
     """Amounts in `text` that are not one of the shop's own prices."""
     return [amount for amount in amounts_in(text) if amount not in allowed]

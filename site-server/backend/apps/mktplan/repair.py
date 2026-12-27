@@ -1008,6 +1008,8 @@ def fix_fresh(store, log: Callable[[str], None]) -> dict:
     return rep
 
 
+#: پیامک و پیامِ خصوصیِ قالبِ پیش از ۱۲/۲۶ (نه دلیل داشت نه دعوت)
+_OLD_SHORT = re.compile(r"برای لغو دریافتِ پیام، «لغو»|فکر کردم شاید برای ")
 #: جای خالی‌ای که مدل ساخته («[a]»، «[q1]»)؛ جای‌گیرِ مالک همیشه فارسی است
 _MODEL_SLOT = re.compile(r"\[[A-Za-z][A-Za-z0-9_ ]{0,12}\]")
 
@@ -1032,7 +1034,7 @@ def fix_short(store, log: Callable[[str], None]) -> dict:
                 fresh = drafts.content_draft(item.kind, pillar, f, _variant(plan, item))
             else:
                 fresh = drafts.sms_text(f, pillar or "offer") if item.kind == "sms" else drafts.dm_text(f)
-            broken = (drafts.too_long(item.kind, old) or drafts.flipped(old, f) or _MODEL_SLOT.search(old)
+            broken = (drafts.too_long(item.kind, old) or (item.kind in drafts.LIMITS and _OLD_SHORT.search(old)) or drafts.flipped(old, f) or _MODEL_SLOT.search(old)
                       or (meta.get("polished") and drafts.lost_structure(fresh, old))
                       or (pillar == "how" and drafts.partner_steps(f) and "از کجا شروع کنم" in old))
             new = tracking.carry_link(old, fresh)

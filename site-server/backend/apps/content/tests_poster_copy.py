@@ -2,6 +2,7 @@
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 from django.test import SimpleTestCase
 from PIL import Image, ImageDraw
@@ -101,6 +102,39 @@ class LinesTests(SimpleTestCase):
         self.assertEqual(C.lines(product(), dead, headline="آبیاری هوشمند"), ("آبپاش گیربکسی", "چرخشِ نرم با نیروی آب"))
         self.assertFalse(C.valid({"options": []})[0])
         self.assertTrue(C.valid({"options": [{"headline_fa": "الف"}, "x"]})[0])
+
+
+class NewsPosterTests(SimpleTestCase):
+    """پوسترِ «خبرِ ورزشیِ روز» تیترِ واقعی و نامِ منبع دارد (پوسترِ ۶۶ چغر فقط شعارِ محصول داشت)."""
+
+    ROW = {"title": "قهرمانی تاریخی در ۲۰۲۶؛ نخستین طلای والیبال ایران در جهان", "summary": "تیم زیر ۱۷ سال پسر ایران قهرمان جهان شد.", "publisher": "مهر",
+           "published": "2026-12-26T08:00:00+00:00", "url": "https://x"}
+
+    def dead(self, prompt):
+        """مدل نباید پرسیده شود."""
+        raise AssertionError("the model is not needed")
+
+    def test_the_source_title_is_the_headline(self):
+        head, sub = C.news_lines(self.ROW, self.dead)
+        self.assertEqual(head, "نخستین طلای والیبال ایران در جهان")
+        self.assertEqual(sub, "قهرمانی تاریخی در ۲۰۲۶ • منبع: مهر، ۵ دی")
+
+    def test_a_long_title_is_shortened_with_its_own_words_only(self):
+        row = {**self.ROW, "title": "کشتی جهان در سال ۲۰۲۶ از همه رشته‌ها پیشی گرفت و رکوردشکنی کرد", "summary": "به ۲.۱ میلیارد مخاطب رسید"}
+        ask = lambda prompt: {"options": [{"headline_fa": "فوتبال قهرمانِ بی‌رقیبِ جهان شد"}, {"headline_fa": "کشتی جهان رکوردشکنی کرد"}]}  # noqa: E731
+        self.assertEqual(C.news_lines(row, ask), ("کشتی جهان رکوردشکنی کرد", "منبع: مهر، ۵ دی"))
+
+        def off(prompt):
+            """مدلِ خاموش."""
+            raise RuntimeError("offline")
+        head, _sub = C.news_lines(row, off)
+        self.assertTrue(row["title"].replace("۲۰۲۶", "۲۰۲۶").startswith(head) and len(head) <= C.MAX_HEAD, head)
+
+    def test_only_a_news_order_brings_news(self):
+        store = SimpleNamespace(description="برنامهٔ تمرین و بدن‌سازی")
+        with mock.patch("services.research.news.latest", return_value=[{**self.ROW, "title": "کشتی جهان در سال ۲۰۲۶ از همه رشته‌ها پیشی گرفت"}, self.ROW]):
+            self.assertIs(C.news_row(store, "خبرِ ورزشیِ روز، پیستِ دو")["title"], self.ROW["title"])
+            self.assertIsNone(C.news_row(store, "مربی در باشگاهِ روشن"))
 
 
 class DesignTests(SimpleTestCase):

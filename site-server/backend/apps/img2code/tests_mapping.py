@@ -323,6 +323,41 @@ class MappingTests(SimpleTestCase):
         self.assertEqual(r["page"]["blocks"], [])
 
 
+class OpenPageTests(SimpleTestCase):
+    """بازکردنِ صفحهٔ کند: تلاشِ دوم با اتصالِ تازه."""
+    def _browser(self, results):
+        """مرورگرِ ساختگی: هر context یک نتیجه از results (خطا یا None) می‌دهد."""
+        from unittest import mock
+
+        made = []
+
+        def context(**_kw):
+            """یک context ِ تازه با نتیجهٔ نوبتِ خودش."""
+            ctx = mock.MagicMock()
+            ctx.new_page.return_value.goto.side_effect = results[len(made)]
+            made.append(ctx)
+            return ctx
+        return mock.MagicMock(new_context=context), made
+
+    def test_a_stalled_first_try_is_repeated_on_a_fresh_connection(self):
+        """آزمون: اگر بارِ اول گیر کرد، context ِ تازه ساخته و کهنه بسته می‌شود."""
+        from apps.img2code import runner
+
+        browser, made = self._browser([RuntimeError("Timeout 20000ms"), None])
+        page = runner._open_page(browser, "https://shop.example/", 1280, lambda route: None)
+        self.assertIs(page, made[1].new_page.return_value)
+        made[0].close.assert_called_once()
+
+    def test_two_failures_are_reported(self):
+        """آزمون: دو شکست ⇒ همان خطای تلاشِ آخر بالا می‌رود (پیامِ فارسیِ «صفحه باز نشد»)."""
+        from apps.img2code import runner
+
+        browser, made = self._browser([RuntimeError("a"), RuntimeError("b")])
+        with self.assertRaisesRegex(RuntimeError, "b"):
+            runner._open_page(browser, "https://shop.example/", 1280, lambda route: None)
+        self.assertEqual(len(made), 2)
+
+
 class NetGuardTests(SimpleTestCase):
     """مجموعه آزمون‌های «NetGuardTests» (5 تست)"""
     def fake(self, ip):

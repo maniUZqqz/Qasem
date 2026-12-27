@@ -100,6 +100,61 @@ class StartWindowsTests(unittest.TestCase):
         self.assertIn("_start_windows", src)
 
 
+class ComfyWithoutBrowserTests(unittest.TestCase):
+    """ComfyUI پشتِ دسکتاپ مرورگرِ نامرئی باز نمی‌کند (۱۴۰۵/۱۰/۰۶)."""
+
+    PORTABLE = ".\\python_embeded\\python.exe -s ComfyUI\\main.py --windows-standalone-build\r\npause\r\n"
+
+    def _run(self, text, folder="Comfy UI", args=""):
+        """یک run_nvidia_gpu.bat می‌سازد؛ (فرمانِ تازه، متنِ رونوشت، متنِ اصلی پس از کار، پوشه)."""
+        with tempfile.TemporaryDirectory() as d:
+            bat = os.path.join(d, folder, "run_nvidia_gpu.bat")
+            os.makedirs(os.path.dirname(bat))
+            with open(bat, "wb") as fh:
+                fh.write(text.encode("utf-8"))
+            with mock.patch.object(agent, "DATA", d):
+                cmd = agent.comfy_without_browser('"%s"%s' % (bat, args))
+            copy = os.path.join(d, "comfyui-no-browser.bat")
+            made = open(copy, "rb").read().decode("utf-8") if os.path.isfile(copy) else None
+            return cmd, made, open(bat, "rb").read().decode("utf-8"), os.path.dirname(bat), copy
+
+    def test_the_portable_bat_gets_the_flag_in_a_copy_and_the_users_file_stays(self):
+        """آزمون: رونوشت بی مرورگر است و فایلِ خودِ کاربر دست نمی‌خورد."""
+        cmd, made, own, _folder, copy = self._run(self.PORTABLE, args=" --port 8189")
+        self.assertEqual(cmd, '"%s" --port 8189' % copy)
+        self.assertIn("ComfyUI\\main.py --disable-auto-launch --windows-standalone-build", made)
+        self.assertTrue(made.endswith("pause\r\n"))
+        self.assertEqual(own, self.PORTABLE)
+
+    def test_the_folder_of_the_bat_is_kept(self):
+        """آزمون: «%~dp0» همان پوشهٔ اصلی می‌ماند؛ خطِ توضیح عوض نمی‌شود."""
+        _cmd, made, _own, folder, _copy = self._run('rem main.py starts here\r\ncd /d "%~dp0"\r\npython "ComfyUI\\main.py" --listen\r\n')
+        self.assertIn('cd /d "%s\\"' % folder, made)
+        self.assertIn("rem main.py starts here\r\n", made)
+        self.assertIn('"ComfyUI\\main.py" --disable-auto-launch --listen', made)
+
+    def test_an_unknown_start_is_left_alone(self):
+        """آزمون: فایلی که main.py ندارد، پرچم را از پیش دارد، یا برنامهٔ exe است همان می‌ماند."""
+        for text in ("call other.bat\r\n", self.PORTABLE.replace("--windows", "--disable-auto-launch --windows")):
+            cmd, made, _own, folder, _copy = self._run(text)
+            self.assertIsNone(made)
+            self.assertIn(folder, cmd)
+        for cmd in ('"C:\\Apps\\ComfyUI.exe"', "ollama serve", ""):
+            self.assertEqual(agent.comfy_without_browser(cmd), cmd)
+
+    def test_the_agent_starts_the_copy_in_comfys_own_folder(self):
+        """آزمون: عامل رونوشت را اجرا می‌کند، ولی در پوشهٔ خودِ ComfyUI (python_embeded کنارِ آن است)."""
+        with tempfile.TemporaryDirectory() as d:
+            bat = os.path.join(d, "c", "run_nvidia_gpu.bat")
+            os.makedirs(os.path.dirname(bat))
+            with open(bat, "wb") as fh:
+                fh.write(self.PORTABLE.encode())
+            with mock.patch.object(agent, "DATA", d):
+                args, kw = StartWindowsTests._start(StartWindowsTests(), '"%s"' % bat, os.path.join(d, "x.log"))
+            self.assertIn("comfyui-no-browser.bat", args[0])
+            self.assertEqual(kw["cwd"], os.path.dirname(bat))
+
+
 class MossDtypeTests(unittest.TestCase):
     """مجموعه آزمون‌های «MossDtypeTests» (1 تست)"""
     def test_the_moss_worker_runs_under_autocast(self):

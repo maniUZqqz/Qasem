@@ -22,7 +22,8 @@ _WORD = re.compile(r"[\w]+", re.UNICODE)
 
 def _words(text: str) -> list[str]:
     """واژه‌های یکدست‌شدهٔ متن (نیم‌فاصله = فاصله)، بی واژه‌های بسیار کوتاه و عمومی. خروجی: فهرستِ str."""
-    clean = normalize(str(text or "")).replace("\u200c", " ")
+    # نیم‌فاصله پیش از normalize فاصله می‌شود: آن تابع «لی‌فلت» را «لیفلت» می‌کند و «شیر انشعاب لی فلت» پیدا نمی‌شد (موشنِ ۹۹ عکسِ کالای دیگری داشت)
+    clean = normalize(str(text or "").replace("\u200c", " "))
     return [w for w in _WORD.findall(clean) if len(w) >= 3 and w not in _COMMON]
 
 
@@ -77,6 +78,8 @@ def short_fact(key: str, value: str) -> str:
     if unit.strip() == "اینچ":                                       # «21/2» در جدولِ سایت یعنی «2 1/2» (ده‌ونیم اینچ کسی نمی‌نویسد)
         cells = [re.sub(r"^(\d)(1/2|1/4|3/4)$", r"\1 \2", c) for c in cells]
     sizes = bool(cells) and all(re.match(r"^\d[\d ./]*$", c) for c in cells)
+    if sizes and not unit and any("/" in c for c in cells) and any("/" not in c and float(c.split()[0]) >= 10 for c in cells):
+        return ""                                                    # «۱۲، ۱/۲، ۳/۴، ۱۶» دو یکای قاطی است؛ «سر اول: ۱/۲ تا ۲۰» را کسی نمی‌فهمد
     if len(cells) > 2 and sizes:
         value = f"{cells[0]} تا {cells[-1]}"
     elif len(cells) == 2:

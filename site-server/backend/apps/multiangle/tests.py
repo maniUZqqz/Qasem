@@ -305,6 +305,15 @@ class VirtualFlow(Base):
         self.assertTrue((SV.job_root(job) / job.inputs[p["video"]]).is_file())
         self.assertEqual(p["max_seconds"], 180.0)
 
+    def test_a_text_motion_is_not_a_camera_source(self):
+        """آزمون: موشنِ نوشته‌دار نه در فهرست می‌آید و نه پذیرفته می‌شود (نمای نزدیک نوشته را نصفه می‌بُرد)."""
+        self.clip.facts = {**(self.clip.facts or {}), "source": "motion"}
+        self.clip.save()
+        self.assertNotIn(f"video:{self.clip.pk}", [v["ref"] for v in self.client.get(self.url()).data["sources"]["videos"]])
+        r = self.post_virtual()
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("موشن", str(r.data))
+
     def test_the_source_must_be_the_stores_own(self):
         """آزمون: منبع باید مالِ خودِ فروشگاه باشد."""
         other = User.objects.create_user("other", password="x")

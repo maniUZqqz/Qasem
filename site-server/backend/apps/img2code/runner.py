@@ -128,6 +128,32 @@ def _chrome_args() -> list[str]:
             "--disable-dev-shm-usage", "--mute-audio"]
 
 
+def _open_page(browser, url: str, width: int, guard, waits=(20000, 40000)):
+    """صفحه را باز می‌کند؛ اگر بارِ اول گیر کرد، یک بارِ دیگر با اتصالِ کاملاً تازه.
+
+    راهِ میانِ سرور و سایت‌های پشتِ کلودفلر گاهی وسطِ انتقال می‌ایستد (abaone.net، ۱۰/۰۶: یک بار از پنج بار) و همان اتصال دیگر راه نمی‌افتد؛
+    context ِ تازه یعنی اتصالِ تازه، پس صبرِ بیشتر روی همان اتصال فایده ندارد.
+
+    ورودی: browser، url، width، guard (نگهبانِ شبکه)، waits (مهلتِ هر تلاش، میلی‌ثانیه)؛ خروجی: page. خطا: خطای تلاشِ آخر.
+    فراخوانی‌شده از: همین فایل: cmd_shot.
+    """
+    last: Exception | None = None
+    for wait in waits:
+        ctx = browser.new_context(viewport={"width": width, "height": 900}, device_scale_factor=1, locale="fa-IR", service_workers="block",
+                                  java_script_enabled=True, accept_downloads=False, bypass_csp=False)
+        ctx.route("**/*", guard)
+        page = ctx.new_page()
+        page.set_default_timeout(25000)
+        try:
+            # «load» منتظرِ آخرین فایلِ بیرونی هم می‌ماند؛ یک نشانِ کند (اینماد، آمارگیر) کلِ کار را «صفحه باز نشد» می‌کرد (abaone.net، ۱۰/۰۵)
+            page.goto(url, wait_until="domcontentloaded", timeout=wait)
+            return page
+        except Exception as exc:  # noqa: BLE001
+            last = exc
+            ctx.close()
+    raise last
+
+
 def cmd_shot(args) -> None:
     """زیرفرمانِ shot: صفحه را با کروم می‌گشاید، عکس می‌گیرد و خطوطِ متنِ واقعیِ DOM را ثبت می‌کند؛
     ریدایرکت به شبکهٔ داخلی رد می‌شود.
@@ -195,14 +221,8 @@ def cmd_shot(args) -> None:
         kwargs = {"args": _chrome_args()}
         browser = pw.chromium.launch(executable_path=exe, **kwargs) if exe else pw.chromium.launch(channel="chromium", **kwargs)
         try:
-            ctx = browser.new_context(viewport={"width": width, "height": 900}, device_scale_factor=1, locale="fa-IR", service_workers="block",
-                                      java_script_enabled=True, accept_downloads=False, bypass_csp=False)
-            ctx.route("**/*", guard)
-            page = ctx.new_page()
-            page.set_default_timeout(25000)
             try:
-                # «load» منتظرِ آخرین فایلِ بیرونی هم می‌ماند؛ یک نشانِ کند (اینماد، آمارگیر) کلِ کار را «صفحه باز نشد» می‌کرد (abaone.net، ۱۰/۰۵)
-                page.goto(url, wait_until="domcontentloaded", timeout=40000)
+                page = _open_page(browser, url, width, guard)
             except Exception as exc:  # noqa: BLE001
                 return fail("load_failed", "صفحه باز نشد یا بیش از اندازه کند بود.", detail=str(exc)[:200])
             try:

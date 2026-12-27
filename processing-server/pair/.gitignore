@@ -1,0 +1,7 @@
+# رمزِ مشترک، کلید و نشانیِ همین دو سیستم؛ مخزن عمومی است
+key.pem
+cert.pem
+pair.json
+*.log
+*.bat
+status.json

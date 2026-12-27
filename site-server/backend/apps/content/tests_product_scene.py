@@ -58,8 +58,52 @@ class CutoutTests(SimpleTestCase):
         self.assertIsNone(PS.cutout(p))
 
 
+class DrawingTests(SimpleTestCase):
+    """کالایی که به‌جای عکس نقشهٔ خطی دارد، و عکسی که تقریباً خالی است (اباوان، ۱۲/۲۶)."""
+
+    def _drawing(self) -> Image.Image:
+        """نقشهٔ ساختگی: چند چهارگوشِ توخالیِ مشکی روی زمینهٔ شفاف."""
+        im = Image.new("RGBA", (420, 300), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        for x in range(20, 380, 72):
+            d.rectangle([x, 60, x + 70, 240], outline=(0, 0, 0, 255), width=3)
+        return im
+
+    def test_a_line_drawing_stands_on_a_white_card(self):
+        """آزمون: نقشه روی کارتِ مات می‌آید (کالا شفاف نیست)؛ عکسِ واقعی همان می‌ماند."""
+        card = PS.drawing_card(PS.tidy(self._drawing()))
+        self.assertTrue(card.info["drawing"])
+        px = np.asarray(card)
+        self.assertGreater((px[..., 3] > 250).mean(), 0.98)
+        self.assertEqual(px[0, 0, 3], 0)                       # گوشه گرد است
+        self.assertLess(px[..., :3].min(), 40)                 # خط‌ها مانده‌اند
+        photo = PS.tidy(product_png())
+        self.assertIsNone(PS.drawing_card(photo).info.get("drawing"))
+        self.assertIsNone(PS.drawing_card(None))
+
+    def test_an_almost_empty_photo_is_said_in_words(self):
+        """آزمون: عکسی که فقط یک خط دارد پیامِ فارسی می‌گیرد؛ عکسِ سالم و عکسِ بی‌آلفا نه."""
+        folder = Path(tempfile.mkdtemp())
+        thin = Image.new("RGBA", (300, 300), (0, 0, 0, 0))
+        ImageDraw.Draw(thin).line([(150, 10), (150, 290)], fill=(90, 90, 90, 255), width=2)
+        for name, im, bad in (("thin.png", thin, True), ("ok.png", product_png(), False), ("flat.png", Image.new("RGB", (200, 200), "white"), False)):
+            im.save(folder / name)
+            self.assertEqual("عکسِ سالم" in PS.photo_problem(folder / name), bad, name)
+        (folder / "broken.png").write_bytes(b"png")
+        self.assertIn("خراب است", PS.photo_problem(folder / "broken.png"))
+
+
 class SceneTests(SimpleTestCase):
-    """گروهِ آزمون‌های «صحنه» — 5 آزمون."""
+    """گروهِ آزمون‌های «صحنه» — 6 آزمون."""
+
+    def test_the_drawing_card_ends_above_the_dark_text_area(self):
+        """آزمون: کارتِ سفیدِ نقشه بالاتر از سایهٔ زیرِ نوشته تمام می‌شود و از کادر بیرون نمی‌زند."""
+        for size in ((1260, 900), (760, 1400)):
+            card = Image.new("RGBA", size, (252, 253, 253, 255))
+            card.info["drawing"] = True
+            _x, y, _w, h = PS.prepare(card, (832, 1216), "POSTER").box
+            self.assertGreaterEqual(y, 0)
+            self.assertLessEqual(y + h, 1216 * 0.48)
 
     def test_the_product_sits_inside_the_frame_for_every_kind(self):
         """آزمون: محصول در هر نوع کامل داخلِ کادر است؛ در پوستر جای نوشتهٔ پایین خالی می‌ماند."""
@@ -167,6 +211,19 @@ class LongProductTests(SimpleTestCase):
         self.assertTrue(PS.is_long(PS.tidy(pipe_png())))
         self.assertFalse(PS.is_long(PS.tidy(product_png())))
         self.assertFalse(PS.is_long(PS.tidy(pipe_png().rotate(90, expand=True))))
+
+    def test_a_slanted_long_product_is_laid_straight(self):
+        """رایزری که در عکس مورب است افقی می‌شود (و نمای «از بالا» می‌گیرد)؛ ایستاده و کالای معمولی دست نمی‌خورد."""
+        pipe = PS.tidy(pipe_png())
+        for turn in (25, -25, 60):
+            slanted = PS.tidy(pipe_png().rotate(turn, expand=True))
+            self.assertTrue(PS.is_long(PS.straight(slanted)), turn)
+        self.assertEqual(PS.straight(pipe).size, pipe.size)
+        upright = PS.tidy(pipe_png().rotate(90, expand=True))
+        self.assertEqual(PS.straight(upright).size, upright.size)
+        plain = PS.tidy(product_png())
+        self.assertIs(PS.straight(plain), plain)
+        self.assertIsNone(PS.straight(None))
 
     def test_both_ends_of_a_very_long_pipe_are_inside_the_picture_above_the_headline(self):
         """سرِ سبز و سرِ نارنجی هر دو در قاب و بالای جای تیتر دیده می‌شوند و قاب پر است."""

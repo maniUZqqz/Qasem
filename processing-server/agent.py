@@ -136,6 +136,7 @@ import json
 import mimetypes
 import os
 import platform
+import re
 import shutil
 import socket
 import subprocess
@@ -150,7 +151,7 @@ import uuid
 import zipfile
 from datetime import datetime, timezone
 
-VERSION = "2.57"  # 2.57: نام‌های خودِ فروشگاه به مدلِ شنیدن گفته می‌شود (payload.hint)؛ 2.56: رنگِ پهلو و پشتِ مدلِ سه‌بعدی از خودِ عکس، بی عبورِ عکس از سطحِ جلو؛ ریلزِ چندزاویه با ضلعِ کوتاهِ ۷۲۰ تا ۱۰۸۰
+VERSION = "2.58"  # 2.58: هنگامِ ارسالِ تکه‌تکهٔ ویدیو کارت برای کارِ بعدی آزاد است؛ سنجشِ تلفظ با MOSS موتورش را روشن می‌کند و موتورِ خاموش زود گفته می‌شود؛ 2.57: نام‌های خودِ فروشگاه به مدلِ شنیدن گفته می‌شود (payload.hint)؛ 2.56: رنگِ پهلو و پشتِ مدلِ سه‌بعدی از خودِ عکس، بی عبورِ عکس از سطحِ جلو؛ ریلزِ چندزاویه با ضلعِ کوتاهِ ۷۲۰ تا ۱۰۸۰
 # 2.54: ساختِ شخصیتِ برند خودش ComfyUI را روشن می‌کند؛ ComfyUI بعد از ده دقیقه بی‌کاری رم و حافظهٔ کارت را پس می‌دهد
 START_TIME = time.time()                                          # this process started now (the panel checks the agent really restarted)
 HERE = os.path.dirname(os.path.abspath(__file__))                 # the code (replaced by every update)
@@ -305,6 +306,44 @@ def comfy_start_gone(cmd):
         return False
     drive = os.path.splitdrive(prog)[0]
     return not drive or os.path.isdir(drive + os.sep)
+
+
+def comfy_without_browser(cmd):
+    """همان فرمانِ ComfyUI، بی باز کردنِ مرورگر: از `run_nvidia_gpu.bat` یک رونوشت در پوشهٔ داده می‌سازد که `--disable-auto-launch` دارد.
+
+    چرا (۱۴۰۵/۱۰/۰۶، ایرادِ واقعیِ هر دو سیستم): نسخهٔ قابل‌حملِ ComfyUI هنگامِ روشن شدن خودش مرورگر باز می‌کند. عامل پیش از ورودِ کاربر و پشتِ
+    دسکتاپ (session 0) کار می‌کند؛ آن مرورگر دیده نمی‌شود ولی پروفایلِ کاربر را می‌گیرد، و از آن به بعد هر صفحه‌ای که کاربر روی دسکتاپ باز کند
+    (از جمله میان‌بُرِ «الان چه کاری انجام می‌شود») داخلِ همان مرورگرِ نامرئی می‌رود و هیچ پنجره‌ای نمی‌آید. فایلِ خودِ کاربر دست نمی‌خورد: اگر
+    خودش رویش دوبارکلیک کند، مثلِ همیشه مرورگر هم باز می‌شود.
+
+    A portable ComfyUI opens the browser by itself; started from session 0 that browser is invisible, holds the user's profile and swallows
+    every page the user opens later. The user's own .bat stays as it is. ورودی: cmd؛ خروجی: cmd (هر چیزِ ناشناخته ⇒ همان فرمانِ اول)."""
+    prog = start_program(cmd)
+    if not prog.lower().endswith((".bat", ".cmd")) or not os.path.isfile(prog):
+        return cmd
+    folder = os.path.dirname(os.path.abspath(prog))
+    try:
+        with open(prog, "rb") as fh:
+            text = fh.read().decode("latin-1")            # byte for byte: a .bat may be in any code page
+        if "--disable-auto-launch" in text:
+            return cmd
+        lines, hit = [], False
+        for line in text.splitlines(True):
+            if not hit and not line.lstrip().lower().startswith(("rem ", "::", "@rem ", "echo ")):
+                line, n = re.subn(r'(main\.py"?)(?=\s|$)', r"\1 --disable-auto-launch", line, count=1)
+                hit = hit or bool(n)
+            lines.append(line)
+        text = "".join(lines)
+        if not hit:
+            return cmd
+        if "%~dp0" in text.lower():
+            text = re.sub(r"%~dp0", lambda m: folder.encode("ascii").decode("latin-1") + "\\", text, flags=re.I)      # the copy lives elsewhere
+        copy = os.path.join(DATA, "comfyui-no-browser.bat")
+        with open(copy, "wb") as fh:
+            fh.write(text.encode("latin-1"))
+    except (OSError, ValueError):                         # ValueError: a folder name that is not plain ASCII next to %~dp0
+        return cmd
+    return '"%s"%s' % (copy, cmd[len(prog) + (2 if cmd.startswith('"') else 0):])
 
 
 def comfy_env_follow(cmd):
@@ -1288,6 +1327,8 @@ class ServiceManager:
         cwd = HERE
         if prog.lower().endswith((".bat", ".cmd")) and os.path.isabs(prog) and os.path.isfile(prog):
             cwd = os.path.dirname(prog)
+        if key == "comfyui":
+            cmd = comfy_without_browser(cmd)              # still runs in ComfyUI's own folder (cwd above)
         env = dict(env)
         env.setdefault("PYTHONUNBUFFERED", "1")
         env.setdefault("PYTHONIOENCODING", "utf-8")
@@ -3314,7 +3355,8 @@ def audio_engine_for(kind, payload=None):
         return "sfx"
     if kind == "voice.music":
         return "music"
-    if kind in ("voice.tts", "voice.clone") and str((payload or {}).get("engine") or "").lower() in MOSS_ENGINES:
+    # agent 2.58: the pronunciation check speaks with MOSS too; without this its engine was never started and the card waited 25 minutes for it
+    if kind in ("voice.tts", "voice.clone", "voice.pron_eval") and str((payload or {}).get("engine") or "").lower() in MOSS_ENGINES:
         return "moss"
     return None
 
@@ -3391,6 +3433,7 @@ def audio_ready(key, job, limit=1500):
     """Wait until the engine answers /health as ready (the first load reads 5-12 GB from disk). Returns its URL."""
     url = service_url(key)
     deadline = time.time() + limit
+    silent = time.time() + 180                # 2.58: nobody listens on the port for 3 minutes = the engine is not running, waiting longer only idles the card
     tick = _job_tick(job, 0.05)
     last = ""
     while time.time() < deadline:
@@ -3398,6 +3441,10 @@ def audio_ready(key, job, limit=1500):
             h = http("GET", url + "/health", timeout=15)
         except Exception as e:  # noqa: BLE001 - not listening yet
             h, last = None, str(e)[:120]
+            if time.time() > silent:
+                raise JobError("SERVICE_DOWN: %s is not running on this node (%s); see logs\\service-%s.log" % (AUDIO_ENGINES[key]["label"], last, key))
+        else:
+            silent = time.time() + 180
         if isinstance(h, dict):
             status = h.get("status") or ((h.get("data") or {}).get("status") if isinstance(h.get("data"), dict) else None)
             if status in ("ready", "ok"):
@@ -5520,7 +5567,8 @@ def mark_delivering(job=None):
     for six minutes. | کار تمام شده و فقط فایلش در راه است؛ کارتِ گرافیک برای کارِ بعدی آزاد می‌شود."""
     t = threading.current_thread()
     t.nm_delivering = True
-    if job is not None and _dir_bytes(job.outputs) > 4 * 1024 * 1024:
+    outputs = getattr(job, "outputs", None)
+    if outputs and _dir_bytes(outputs) > 4 * 1024 * 1024:
         try:                                       # the site reads this sentence: the card is free, waiting work may be woken (park._free_slots)
             job.progress(0.99, DELIVERING_TEXT)
         except SiteError:

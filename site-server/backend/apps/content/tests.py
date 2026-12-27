@@ -540,9 +540,11 @@ class ContentTaskTests(APITestCase):
     @patch("apps.content.tasks.text_provider")
     def test_enhanced_uses_img_edit_with_source(self, mock_provider_cls, mock_client_cls):
         """آزمون: نسخهٔ بهبودیافته از ویرایشِ تصویر با منبع استفاده می‌کند."""
+        from PIL import Image as PILImage
+
         image_dir = Path(TEMP_MEDIA) / "products" / "images"
         image_dir.mkdir(parents=True, exist_ok=True)
-        (image_dir / "p.png").write_bytes(b"png")
+        PILImage.new("RGB", (64, 64), (180, 90, 40)).save(image_dir / "p.png")
         product_image = ProductImage(product=self.product)
         product_image.image.name = "products/images/p.png"
         product_image.save()

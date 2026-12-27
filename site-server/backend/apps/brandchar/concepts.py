@@ -286,6 +286,10 @@ def deferred_generate(store, *, description: str, logo: bool = False, _user_id=N
     from .views import _concept_dict
 
     out = generate(store, description, logo=logo, use_ai=True)
+    if out["source"] != "ai":
+        # هوش مصنوعی هنوز آزاد نیست ⇒ درخواست در صف می‌ماند و دوباره می‌آید. این‌جا هیچ ردیفی ساخته نمی‌شود، چون ایده‌های
+        # قاعده‌ای همان لحظهٔ درخواست (در view) یک بار ذخیره شده‌اند؛ پیش‌تر هر تلاشِ دوباره یک ردیفِ تکراری به فهرستِ مشتری می‌افزود.
+        return {"ai_used": False, "source": out["source"], "ai": {"used": False, "reason": out["note"]}}
     user = get_user_model().objects.filter(pk=_user_id).first() if _user_id else None
     row = CharacterConcept.objects.create(store=store, created_by=user, description=description[:600], options=out["options"], source=out["source"], note=out["note"][:240])
     return {**_concept_dict(row, store=store, previews=True), "ai_used": out["source"] == "ai"}

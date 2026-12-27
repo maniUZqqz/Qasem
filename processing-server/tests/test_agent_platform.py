@@ -153,6 +153,24 @@ class DeliveringLaneTests(Base):
         self.assertEqual(agent.main_lane_busy([self._t(nm_delivering=True), self._t()]), 1)
         self.assertEqual(agent.main_lane_busy([self._t(nm_background=True), self._t(nm_light=True)]), 0)
 
+    def test_a_chunked_upload_inside_a_job_frees_the_lane(self):
+        """آزمون: ویدیوی بزرگی که خودِ کار تکه‌تکه می‌فرستد (چندزاویه، مدلِ سه‌بعدی، ادیتور) از همان اولِ ارسال راه را آزاد می‌کند (۲٫۵۸)."""
+        import tempfile
+        import types
+        import edit_render
+        seen = []
+        fake = types.SimpleNamespace(site_base=lambda: "http://x", CONFIG={"token": "t"}, mark_delivering=lambda job: seen.append(job.uid))
+        with tempfile.NamedTemporaryFile(delete=False) as f:
+            f.write(b"x" * 10)
+        replies = [(200, {"size": 0}), (200, {"size": 10, "done": True, "complete": True, "bytes": 10, "sha256": "s", "path": "p"})]
+        with mock.patch.object(edit_render, "_request", lambda *a, **k: (seen.append("net"), replies.pop(0) if replies else (200, {"size": 10, "done": True, "complete": True}))[1]):
+            try:
+                edit_render.upload_resumable(types.SimpleNamespace(uid="u1", outputs=None), fake, f.name, "a.mp4", lambda *a: None)
+            finally:
+                os.unlink(f.name)
+        self.assertEqual(seen[0], "u1")
+        self.assertIn("net", seen)
+
     def test_too_many_waiting_uploads_hold_the_lane_again(self):
         """آزمون: وقتی خط گلوگاه است (بیش از DELIVER_SLOTS ارسالِ هم‌زمان) کارِ تازه برداشته نمی‌شود تا دیسک پر نشود."""
         many = [self._t(nm_delivering=True) for _ in range(agent.DELIVER_SLOTS + 1)]

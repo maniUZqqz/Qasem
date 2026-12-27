@@ -627,6 +627,8 @@ export interface VideoScriptInfo {
   final_video_music?: string | null;
   sound_design?: SoundDesign | null;
   finishing?: VideoFinishing | null;
+  /** یادآوری‌های پیش از ساخت: متنی که خودکار عوض شده، «مربی ببیند» و … */
+  notes?: string[];
   scenes: VideoSceneInfo[];
   segments: VideoSegmentInfo[];
   created_at: string;

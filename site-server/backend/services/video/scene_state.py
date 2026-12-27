@@ -530,6 +530,32 @@ def without_screens(state: "SceneState | None", product=None) -> "SceneState | N
     return nxt
 
 
+#: «A hand holding a Lay-flat mini valve» ⇒ موضوع شیر است، نه دست
+_EN_NAME_KEY = re.compile(r"\(en\)|\ben\b|english|انگلیسی", re.IGNORECASE)
+_HELD = re.compile(r"\b(?:(?:a|an|the|two|both|someone's|his|her|their)\s+)?(?:[\w'-]+\s+){0,3}?(?:hands?|fingers|man|woman|person|farmer|worker|gardener|technician|engineer)\b"
+                   r"(?:\s+(?:in|with|of|wearing)\s+[\w' -]+?)?\s+(?:is\s+|are\s+|carefully\s+|gently\s+|slowly\s+)*"
+                   r"(?:holding|holds|installing|installs|connecting|connects|attaching|attaches|inserting|inserts|showing|shows|using|uses|placing|places|adjusting|adjusts|"
+                   r"opening|opens|turning|turns|presenting|presents|picking up|picks up)\s+(?=(?:a|an|the|two|three|several|some)\s+\w)", re.IGNORECASE)
+_PERSIAN_BITS = re.compile(r"\s*\([^()]*[\u0600-\u06FF][^()]*\)|[«»]|[\u0600-\u06FF\u200c]+(?:\s+[\u0600-\u06FF\u200c]+)*")
+_CODES_ON_LABELS = re.compile(r"\s+(?:with|and|showing|displaying|bearing)\s+(?:their\s+|its\s+|the\s+)?(?:[\w-]+\s+){0,2}?(?:codes?|part numbers?|prices?|price tags?|labels?|stickers?)\b"
+                              r"(?:\s+(?:clearly\s+)?(?:printed|written|shown|displayed|visible))?(?:\s+on\s+(?:[\w-]+\s+){0,2}?(?:labels?|tags?|stickers?|them|it))?", re.IGNORECASE)
+
+
+def product_in_hand(text: str) -> str:
+    """کالایی که در دستِ کسی توصیف شده موضوعِ صحنه می‌شود: «A hand holding a valve, 20mm» ⇒ «Close-up of a valve, 20mm».
+
+    پیش از `without_people_text` صدا زده می‌شود؛ بی آن، بریدنِ «دست» خودِ کالا را هم می‌برد و از صحنه فقط «20mm, on a white background» می‌ماند
+    (فیلم‌نامهٔ ۲۲ اباوان). ورودی/خروجی: متنِ انگلیسیِ صحنه."""
+    out = _HELD.sub("Close-up of ", text or "", count=1)
+    return re.sub(r"\b(?:extreme |tight |medium )?(?:close-up(?: shot)?|shot|view|photo) (?:of )?close-up of\b", "Close-up of", out, flags=re.IGNORECASE)
+
+
+def readable_scene(text: str) -> str:
+    """پرامپتِ صحنه بی واژهٔ فارسی (رمزگذارِ انگلیسیِ مدل آن را نمی‌فهمد) و بی «کد و قیمت روی برچسب» (مدلِ ویدیو نوشته را درهم می‌کشد). ورودی/خروجی: متن."""
+    out = _CODES_ON_LABELS.sub("", _PERSIAN_BITS.sub("", text or ""))
+    return re.sub(r"\s{2,}", " ", re.sub(r"\s+([.,;])", r"\1", out)).strip()
+
+
 def without_people_text(text: str) -> str:
     """The scene's words with every clause that puts a person in cut out.
 
@@ -689,6 +715,14 @@ def english_name(product) -> str:
     other = sum(1 for ch in name if ch.isalpha() and not ch.isascii())
     if latin >= 3 and latin >= other:
         return name[:60]
+    # نامِ فارسی: ویژگیِ «نام (en)» اگر ثبت شده باشد («Lay-flat mini valve»)، همان چیزی است که مدلِ ویدیو می‌فهمد
+    try:
+        for attr in product.attributes.all():
+            value = str(attr.value or "").strip()
+            if _EN_NAME_KEY.search(str(attr.key or "")) and len(re.findall(r"[A-Za-z]", value)) >= 3 and value.isascii():
+                return value[:60]
+    except Exception:  # noqa: BLE001 — محصولِ ساختگیِ بی‌دیتابیس
+        pass
     return ""
 
 

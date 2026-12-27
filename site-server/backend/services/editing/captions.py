@@ -153,41 +153,81 @@ def words_from_asr(data) -> list[dict]:
 
 _SENTENCE_END = re.compile(r"[.!?؟…]+[\"'»)\]]*$")
 _SOFT_BREAK = re.compile(r"[,،؛;:]+$")
+_BARE = re.compile(r"[^\w\u200c]+")
 
 
 #: واژه‌هایی که به واژهٔ بعدی می‌چسبند: خطِ زیرنویس با این‌ها تمام نمی‌شود («آبپاش، اتصالات و» ⇐ «و» می‌رود سرِ خطِ بعد)
 _JOINERS = frozenset("و یا از به با در برای تا که بر بی هر این آن یک اگر چون".split())
+#: واژه‌ای که به واژهٔ پیش از خود چسبیده است: خط با آن شروع نمی‌شود («اولین برنامه‌ات / را بساز» ⇐ «اولین / برنامه‌ات را بساز»)
+_LEANERS = frozenset("را هم است نیست".split())
+
+
+def _line_cost(line: list[dict], coming: str, room: int, alone: bool) -> float:
+    """چقدر این خط بد است؟ (کمتر = بهتر). ورودی: واژه‌های خط، واژهٔ بعد از آن (خالی = آخرِ جمله)، درازای خطِ پر، آیا جمله فقط همین یک واژه است."""
+    text = " ".join(w["w"] for w in line)
+    last, comma = line[-1]["w"], bool(_SOFT_BREAK.search(line[-1]["w"]))
+    cost = 0.8 + (1 - min(1.0, len(text) / max(1, room))) ** 2
+    if coming and _BARE.sub("", last) in _JOINERS:
+        cost += 1.5                                   # «اتصالات و |»
+    if coming and not comma and _BARE.sub("", coming) in _LEANERS:
+        cost += 1.5                                   # «اولین برنامه‌ات | را بساز»
+    if len(line) == 1 and not alone:
+        cost += 1.2                                   # واژهٔ تنها روی تصویر چشمک می‌زند
+    if comma and len(line) >= 2:
+        cost -= 0.9
+    cost += 1.0 * sum(1 for k, w in enumerate(line[:-1]) if k >= 2 and _SOFT_BREAK.search(w["w"]))
+    return cost
+
+
+def _split_breath(breath: list[dict], ok) -> list[list[dict]]:
+    """یک جملهٔ بی‌مکث را به خط‌های هم‌اندازه می‌شکند (بهترین مجموعِ ``_line_cost``؛ نه «هر چه جا شد»). ``ok(line)`` = در یک زیرنویس جا می‌شود."""
+    n = len(breath)
+    if ok(breath) and not any(_SOFT_BREAK.search(w["w"]) for w in breath[2:-1]):
+        return [breath]
+    good: dict[tuple[int, int], bool] = {}
+    for i in range(n):
+        for j in range(i + 1, n + 1):
+            good[i, j] = j == i + 1 or ok(breath[i:j])
+            if not good[i, j]:
+                break
+    room = max(len(" ".join(w["w"] for w in breath[i:j])) for (i, j), v in good.items() if v)
+    best: list[tuple[float, int]] = [(0.0, 0)] + [(float("inf"), 0)] * n
+    for j in range(1, n + 1):
+        for i in range(j - 1, -1, -1):
+            if not good.get((i, j)):
+                break
+            nxt = breath[j]["w"] if j < n else ""
+            cost = best[i][0] + _line_cost(breath[i:j], nxt, room, n == 1)
+            if cost < best[j][0]:
+                best[j] = (cost, i)
+    out, j = [], n
+    while j:
+        i = best[j][1]
+        out.append(breath[i:j])
+        j = i
+    return out[::-1]
 
 
 def group_words(words: list[dict], *, max_chars: int = 32, max_words: int = 7, max_gap: float = 0.7,
                 max_dur: float = 4.5, fits=None) -> list[dict]:
     """Words → screen-sized lines: [{"text","s","e","words"}] (absolute seconds, words keep absolute times).
 
+    اول سرِ مکث و آخرِ جمله می‌شکند، بعد هر جمله به خط‌های هم‌اندازه: ترجیحاً سرِ ویرگول، نه بعد از «و/برای»، نه پیش از «را»، و نه یک واژهٔ تنها.
     `fits(text) -> bool`: does this text still fit the caption area of the real frame and font? (`lines_fit`); None = only the counts decide."""
-    groups: list[dict] = []
-    current: list[dict] = []
 
-    def flush(carry: bool = False):
-        """گروهِ جاری واژه‌ها را به‌صورتِ یک زیرنویس می‌بندد؛ carry = واژهٔ ربطِ آخرِ خط به خطِ بعد برود."""
-        rest = [current.pop()] if carry and len(current) > 2 and current[-1]["w"] in _JOINERS else []
-        if current:
-            groups.append({"text": " ".join(w["w"] for w in current), "s": current[0]["s"], "e": current[-1]["e"],
-                           "words": [dict(w) for w in current]})
-            current.clear()
-        current.extend(rest)
+    def ok(line: list[dict]) -> bool:
+        """آیا این واژه‌ها با هم یک زیرنویس می‌شوند؟"""
+        text = " ".join(w["w"] for w in line)
+        return len(line) <= max_words and len(text) <= max_chars and line[-1]["e"] - line[0]["s"] <= max_dur and (not fits or fits(text))
 
+    breaths: list[list[dict]] = []
     for word in words:
-        if current:
-            joined = len(" ".join(w["w"] for w in current)) + 1 + len(word["w"])
-            prev = current[-1]
-            if (word["s"] - prev["e"] > max_gap or len(current) >= max_words or joined > max_chars
-                    or word["e"] - current[0]["s"] > max_dur or (fits and not fits(" ".join([*(w["w"] for w in current), word["w"]])))
-                    or _SENTENCE_END.search(prev["w"])
-                    or (len(current) >= 4 and _SOFT_BREAK.search(prev["w"]))):
-                flush(carry=word["s"] - prev["e"] <= max_gap)
-        current.append(word)
-    flush()
-    return groups
+        prev = breaths[-1][-1] if breaths else None
+        if prev is None or word["s"] - prev["e"] > max_gap or _SENTENCE_END.search(prev["w"]):
+            breaths.append([])
+        breaths[-1].append(word)
+    return [{"text": " ".join(w["w"] for w in line), "s": line[0]["s"], "e": line[-1]["e"], "words": [dict(w) for w in line]}
+            for breath in breaths for line in _split_breath(breath, ok)]
 
 
 #: زیرنویس بیشتر از دو خط نمی‌شود؛ سه خطِ درشت هم تصویر را می‌پوشاند هم زیرِ دکمه‌های اینستاگرام می‌رود (ویدیوی چغر، ۱۴۰۵/۱۰/۰۵)

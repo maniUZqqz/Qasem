@@ -246,8 +246,28 @@ class AgentAudioTests(unittest.TestCase):
         self.assertEqual(agent.audio_engine_for("voice.music"), "music")
         self.assertEqual(agent.audio_engine_for("voice.tts", {"engine": "moss-fa"}), "moss")
         self.assertEqual(agent.audio_engine_for("voice.clone", {"engine": "moss-fa"}), "moss")
+        self.assertEqual(agent.audio_engine_for("voice.pron_eval", {"engine": "moss"}), "moss")      # 2.58: its engine was never started
+        self.assertIsNone(agent.audio_engine_for("voice.pron_eval", {"engine": "piper"}))
         self.assertIsNone(agent.audio_engine_for("voice.tts", {"engine": "pocket"}))
         self.assertIsNone(agent.audio_engine_for("comfy.graph"))
+
+    def test_an_engine_nobody_started_is_reported_within_minutes(self):
+        """agent 2.58: a dead port is told after 3 minutes; an engine that answers «loading» is still waited for."""
+        clock = [1000.0]
+
+        def sleep(s):
+            """The fake clock moves instead of waiting."""
+            clock[0] += s
+
+        with mock.patch.object(agent.time, "time", lambda: clock[0]), mock.patch.object(agent.time, "sleep", sleep), \
+                mock.patch.object(agent, "_job_tick", lambda job, p: (lambda text: None)):
+            with mock.patch.object(agent, "http", side_effect=OSError("refused")), self.assertRaises(agent.JobError) as e:
+                agent.audio_ready("moss", None)
+            self.assertIn("SERVICE_DOWN", str(e.exception))
+            self.assertLess(clock[0], 1000 + 240)
+            answers = [{"status": "loading"}] * 100 + [{"status": "ready"}]
+            with mock.patch.object(agent, "http", side_effect=lambda *a, **k: answers.pop(0)):
+                self.assertTrue(agent.audio_ready("moss", None))
 
     def test_missing_models_say_run_download_models(self):
         """آزمون: «missing models say run download models» — از عاملِ ۲٫۴۳: NodeNotReady (تکرارپذیر، بی‌شمارشِ تلاش) و دانلودِ

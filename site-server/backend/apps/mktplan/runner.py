@@ -245,8 +245,8 @@ def _unlock(plan: MarketingPlan) -> None:
     MarketingPlan.objects.filter(pk=plan.pk).update(running_since=None)
 
 
-def run_plan(plan: MarketingPlan, *, user=None, keys=None, kinds_only=None, log=None, force: bool = False) -> dict:
-    """همهٔ کارها (یا فقط ``keys``/``kinds_only``) را می‌سازد. ⇒ {ran, ok, failed, waiting, skipped, log[]}."""
+def run_plan(plan: MarketingPlan, *, user=None, keys=None, kinds_only=None, log=None, force: bool = False, again: bool = False) -> dict:
+    """همهٔ کارها (یا فقط ``keys``/``kinds_only``) را می‌سازد؛ ``again`` = مالک «دوباره بساز»ِ همین کار را زده. ⇒ {ran, ok, failed, waiting, skipped, log[]}."""
     now = timezone.now()
     if not _lock(plan, now) and not force:
         return {"ran": 0, "ok": 0, "failed": 0, "waiting": 0, "skipped": 0, "log": ["اجرای دیگری هنوز در جریان است"], "busy": True}
@@ -264,7 +264,7 @@ def run_plan(plan: MarketingPlan, *, user=None, keys=None, kinds_only=None, log=
     out = {"ran": 0, "ok": 0, "failed": 0, "waiting": 0, "skipped": 0}
     try:
         f = facts_mod.store_facts(plan.store)
-        ctx = producers.Ctx(plan=plan, store=plan.store, user=user, f=f, log=say)
+        ctx = producers.Ctx(plan=plan, store=plan.store, user=user, f=f, log=say, again=again)
         for item in plan.items.order_by("day", "order", "id"):
             if keys and item.key not in keys:
                 continue

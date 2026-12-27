@@ -44,6 +44,25 @@ class ProductShotTests(TestCase):
         self.assertIn("سایز لوله: ۶۳ تا ۱۱۰", product_shot.facts_line(self.gear))
         self.assertEqual(product_shot.facts_line(None), "")
 
+    def test_half_space_in_the_name_is_a_space(self):
+        """«لی‌فلت» در ایده همان «لی فلت» در نامِ کالاست؛ وگرنه عکسِ کالای دیگری می‌آمد (موشنِ ۹۹ اباوان)."""
+        valve = Product.objects.create(store=self.store, name="شیر انشعاب لی فلت", price=0, slug="v1")
+        plain = Product.objects.create(store=self.store, name="شیر انشعاب", price=0, slug="v2")
+        for p in (valve, plain):
+            ProductImage.objects.create(product=p, image="products/images/v.jpg", is_main=True)
+        self.assertEqual(product_shot.product_in_idea(self.store, "شیرِ انشعابِ لی‌فلت برای نوارِ تیپ"), valve)
+
+    def test_two_mixed_units_are_not_shown(self):
+        """فهرستی که اینچ و میلی‌متر در آن قاطی است روی فیلم نمی‌آید («سر اول: ۱/۲ تا ۲۰» را کسی نمی‌فهمد)."""
+        self.assertEqual(product_shot.short_fact("سر اول", "12، 1/2، 3/4، 16"), "")
+        self.assertEqual(product_shot.short_fact("سر اول (in)", "1/2، 3/4"), "سر اول: ۱/۲ و ۳/۴ اینچ")
+
+    def test_brand_name_is_persian(self):
+        """نامِ روی فیلم نامِ فارسیِ فروشگاه است؛ فروشگاهِ بی‌نامِ فارسی همان نامِ ثبت‌شده."""
+        from apps.motion import ai
+
+        self.assertEqual(ai._brand_name(self.store), "اباوان")
+
     def test_no_photo_leaves_the_plan_alone(self):
         scenes = [{"type": "title", "title": "معرفی"}]
         self.assertEqual(product_shot.with_product_photo(scenes, self.store, "آبپاش"), scenes)

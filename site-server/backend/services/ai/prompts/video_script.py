@@ -368,6 +368,7 @@ def validate_video_script(parsed, segment_duration: int, product=None, language:
             # A Persian visual is noise to Wan's English text encoder.
             repairs.append({"scene": position, "fix": "visual_prompt انگلیسی نبود"})
             visual = ""
+        visual = scene_state.readable_scene(visual)
         if not visual:
             visual = scene_state.product_shot_prompt(
                 product, product_name=product_name,
@@ -380,8 +381,8 @@ def validate_video_script(parsed, segment_duration: int, product=None, language:
         # Without the product the rule cannot be judged; the render-time gate
         # (scene_state.people_allowed) still applies.
         if wants_people and product is not None and not wearable:
-            cleaned = scene_state.without_people_text(visual)
-            if len(cleaned.split()) < 4:
+            cleaned = scene_state.without_people_text(scene_state.product_in_hand(visual))
+            if len(cleaned.split()) < 4 or scene_state.lost_subject(visual, cleaned):
                 cleaned = scene_state.product_shot_prompt(
                     product, product_name=product_name,
                     state=scene_state.SceneState.from_dict(state),

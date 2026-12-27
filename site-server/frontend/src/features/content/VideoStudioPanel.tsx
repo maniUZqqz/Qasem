@@ -433,6 +433,13 @@ export default function VideoStudioPanel({
               {script.cta}
             </p>
           )}
+          {(script.notes?.length ?? 0) > 0 && (
+            <ul className="space-y-1 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs leading-5 text-amber-800">
+              {script.notes!.map((n, i) => (
+                <li key={i}>⚠ {n}</li>
+              ))}
+            </ul>
+          )}
 
           <div className="flex items-center gap-3 text-sm">
             <Chip>{fa(script.total_duration)} ثانیه</Chip>

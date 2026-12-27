@@ -92,8 +92,36 @@ def tidy(im: Image.Image) -> Image.Image | None:
     return out
 
 
-def _place(size: tuple[int, int], canvas: tuple[int, int], kind: str) -> tuple[int, int, int, int]:
-    """جا و اندازهٔ محصول در کادر. ورودی: اندازهٔ محصول، کادر، نوع؛ خروجی: (چپ، بالا، پهنا، بلندی)."""
+def straight(cut: Image.Image | None) -> Image.Image | None:
+    """کالای درازی که در عکس مورب افتاده (رایزر، لوله) افقی می‌شود تا مثلِ دیگر کالاهای دراز روی سطح بخوابد.
+
+    بی این، کادرِ دورِ رایزرِ مورب «دراز» نبود و کالا اریب در هوای بالای میز می‌ماند (پوسترِ ۶۷ اباوان). ورودی/خروجی: RGBA ِ تمیز یا None."""
+    if cut is None:
+        return None
+    small = cut.getchannel("A").copy()
+    small.thumbnail((400, 400))
+    ys, xs = np.nonzero(np.asarray(small) > 128)
+    if len(xs) < 50:
+        return cut
+    cov = np.cov(np.stack([xs - xs.mean(), ys - ys.mean()]))
+    values, vectors = np.linalg.eigh(cov)
+    if values[1] <= 0 or math.sqrt(values[1] / max(values[0], 1e-6)) < LONG_RATIO * 1.5:
+        return cut                                                         # کالای معمولی، هرچند کج
+    angle = math.degrees(math.atan2(vectors[1, 1], vectors[0, 1]))         # محورِ دراز نسبت به افق (محورِ y رو به پایین)
+    angle = (angle + 90) % 180 - 90
+    if not 8 <= abs(angle) <= 80:
+        return cut                                                         # همین حالا خوابیده یا ایستاده است
+    turned = cut.rotate(angle, resample=Image.Resampling.BICUBIC, expand=True)
+    box = turned.getchannel("A").point(lambda v: 255 if v > 24 else 0).getbbox()
+    return turned.crop(box) if box else cut
+
+
+#: پایینِ کارتِ سفیدِ نقشه در پوستر: بالاتر از جایی که سایهٔ زیرِ نوشته شروع می‌شود، وگرنه پایینِ کارت خاکستری دیده می‌شود (شیرِ توپی، ۱۰/۰۶)
+CARD_FLOOR = 0.465
+
+
+def _place(size: tuple[int, int], canvas: tuple[int, int], kind: str, *, card: bool = False) -> tuple[int, int, int, int]:
+    """جا و اندازهٔ محصول در کادر. ورودی: اندازهٔ محصول، کادر، نوع، card (کارتِ نقشه است؟)؛ خروجی: (چپ، بالا، پهنا، بلندی)."""
     w, h = size
     W, H = canvas
     bw, bh, floor = BOXES.get(kind, BOXES["PRODUCT_SHOT"])
@@ -101,6 +129,10 @@ def _place(size: tuple[int, int], canvas: tuple[int, int], kind: str) -> tuple[i
     nw, nh = max(1, round(w * k)), max(1, round(h * k))
     if w / h > LONG_RATIO:
         floor = min(floor, (0.48 if kind == "POSTER" else 0.6) + nh / H / 2)
+    if card and kind == "POSTER":
+        floor = min(floor, CARD_FLOOR)
+        k = min(1.0, H * (floor - 0.04) / nh)              # کارتِ بلند از بالای پوستر بیرون نزند
+        nw, nh = round(nw * k), round(nh * k)
     return (W - nw) // 2, round(H * floor) - nh, nw, nh
 
 
@@ -113,7 +145,7 @@ def _foot(piece: Image.Image) -> tuple[int, int]:
 
 def prepare(cut: Image.Image, canvas: tuple[int, int], kind: str) -> Prepared:
     """محصولِ بریده را در جای درستِ کادر می‌گذارد. ورودی: RGBA ِ تمیز، اندازهٔ کادر، نوعِ تصویر؛ خروجی: Prepared."""
-    x, y, nw, nh = _place(cut.size, canvas, kind)
+    x, y, nw, nh = _place(cut.size, canvas, kind, card=bool(cut.info.get("drawing")))
     piece = cut.resize((nw, nh), Image.Resampling.LANCZOS)
     if nw > cut.width:                                    # بزرگ شده: تیزیِ ازدست‌رفته برگردد (آلفا نه)
         alpha = piece.getchannel("A")
@@ -456,6 +488,60 @@ NODE_WAIT_S = 240
 WORKFLOW = "flux_product_scene@v1"      # flux_txt2img ِ صحنهٔ خالی + محصولِ واقعی
 
 
+def photo_problem(path) -> str:
+    """عکسی که کالا در آن دیده نمی‌شود: پیامِ فارسی برای پنل، یا «» وقتی مشکلی نیست.
+
+    عکسِ «تبدیلِ جوشیِ» اباوان (۱۲/۲۶) شفاف بود و فقط دو خطِ باریک داشت؛ مدلِ تصویر از آن کالای خیالی می‌ساخت."""
+    try:
+        im = Image.open(path)
+        im.load()
+    except (OSError, ValueError):          # فایلِ خراب یا ناتمام: پیامِ روشن به‌جای خطای انگلیسیِ کتابخانه
+        return "فایلِ عکسِ این کالا خراب است و باز نمی‌شود. یک عکسِ سالم برایش بگذارید و دوباره بسازید."
+    with im:
+        im = ImageOps.exif_transpose(im)
+        if not has_alpha(im) and "A" not in im.getbands():
+            return ""
+        seen = 1 - sum(im.convert("RGBA").getchannel("A").histogram()[:16]) / max(1, im.width * im.height)
+    return "" if seen >= 0.03 else "در عکسِ این کالا تقریباً چیزی دیده نمی‌شود (فقط چند خط). یک عکسِ سالم برایش بگذارید و دوباره بسازید."
+
+
+#: پیامِ پنل وقتی «عکسِ» کالا نقشهٔ خطی است
+DRAWING_NOTE = "عکسِ این کالا نقشهٔ خطی است، نه عکس؛ نقشه روی یک کارتِ سفید نشست. با یک عکسِ واقعیِ کالا خروجی خیلی بهتر می‌شود."
+
+
+def drawing_card(cut: Image.Image | None) -> Image.Image | None:
+    """نقشهٔ خطیِ کالا ⇒ همان نقشه روی یک کارتِ سفیدِ گوشه‌گرد (``info["drawing"]``)؛ هر عکسِ دیگری دست‌نخورده برمی‌گردد.
+
+    «شیرِ توپیِ» اباوان (۱۲/۲۶) در سایت نقشه است: خط‌های مشکیِ توخالی روی سنگ و باغ نشسته بود و کالا مثلِ شیشه دیده می‌شد. واقعی کردنِ نقشه با هوش مصنوعی هم یعنی
+    ساختنِ کالایی که وجود ندارد؛ کارتِ مشخصات راستش را می‌گوید و مرتب است. تشخیص: ``photoedit.designer.matte.fill_line_art``."""
+    from PIL import ImageDraw
+
+    from apps.photoedit.designer import matte
+
+    if cut is None:
+        return None
+    cut = cut.convert("RGBA")
+    if matte.fill_line_art(cut) is cut:
+        return cut
+    art = cut.crop(cut.getchannel("A").getbbox())
+    k = 1000 / max(art.size)
+    art = art.resize((max(1, round(art.width * k)), max(1, round(art.height * k))), Image.LANCZOS)
+    pad = 130
+    w, h = max(art.width + 2 * pad, 760), max(art.height + 2 * pad, 760)      # کارتِ خیلی باریک نمی‌ایستد
+    card = Image.new("RGBA", (w, h), (252, 253, 253, 255))
+    pen = ImageDraw.Draw(card)
+    for v in range(40, max(w, h), 40):                                      # شطرنجیِ کم‌رنگِ کاغذِ نقشه
+        pen.line([(v, 0), (v, h)], fill=(233, 238, 241, 255))
+        pen.line([(0, v), (w, v)], fill=(233, 238, 241, 255))
+    card.alpha_composite(art, ((w - art.width) // 2, (h - art.height) // 2))
+    mask = Image.new("L", (w * 2, h * 2), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, w * 2 - 1, h * 2 - 1], radius=56, fill=255)
+    pen.rounded_rectangle([1, 1, w - 2, h - 2], radius=27, outline=(196, 204, 210, 255), width=3)
+    card.putalpha(mask.resize((w, h), Image.LANCZOS))
+    card.info["drawing"] = True
+    return card
+
+
 def cutout(path, *, store=None) -> Image.Image | None:
     """محصولِ بریدهٔ تمیز از فایلِ عکس، یا None وقتی برشِ مطمئن ممکن نیست (آن‌وقت مسیرِ قدیمی می‌رود).
 
@@ -470,7 +556,7 @@ def cutout(path, *, store=None) -> Image.Image | None:
             im = ImageOps.exif_transpose(raw)
             im.load()
         if has_alpha(im):
-            return tidy(im)
+            return drawing_card(straight(tidy(im)))
         cache = Path(settings.MEDIA_ROOT) / "generated" / "sources" / ("cut_%s.png" % hashlib.sha1(path.read_bytes()).hexdigest()[:20])
         if not cache.is_file():
             got = _node_cutout(path, store)
@@ -479,7 +565,7 @@ def cutout(path, *, store=None) -> Image.Image | None:
             cache.parent.mkdir(parents=True, exist_ok=True)
             got.save(cache, "PNG")
         with Image.open(cache) as c:
-            return tidy(c)
+            return drawing_card(straight(tidy(c)))
     except Exception as exc:  # noqa: BLE001 — نشدنِ برش هرگز ساختِ عکس را نمی‌خواباند
         logger.warning("product scene: no cutout for %s: %s", path, exc)
         return None

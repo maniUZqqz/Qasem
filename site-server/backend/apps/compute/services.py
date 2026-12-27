@@ -227,7 +227,7 @@ def main_busy(node: ComputeNode) -> int:
     from . import sched
 
     return (ComputeJob.objects.filter(node=node, state__in=[ComputeJob.State.CLAIMED, ComputeJob.State.RUNNING])
-            .exclude(kind__in=sched.LIGHT_KINDS + sched.DOWNLOAD_KINDS).exclude(message=SENDING_TEXT).count())
+            .exclude(kind__in=sched.LIGHT_KINDS + sched.DOWNLOAD_KINDS).exclude(message=SENDING_TEXT).exclude(message__endswith="|upload").count())
 
 
 def known_nodes(capability: str | None = None) -> list[ComputeNode]:
@@ -549,7 +549,7 @@ def audio_blocked(node: ComputeNode, job: ComputeJob) -> bool:
         key, purpose = "sfx", "sfx"
     elif job.kind == "voice.music":
         key, purpose = "music", "music"
-    elif job.kind in ("voice.tts", "voice.clone") and str(p.get("engine") or "").lower() in MOSS_ENGINES:
+    elif job.kind in ("voice.tts", "voice.clone", "voice.pron_eval") and str(p.get("engine") or "").lower() in MOSS_ENGINES:
         key = "moss"
         purpose = "clone" if job.kind == "voice.clone" or p.get("clone") or p.get("reference") else "speech"
     elif job.kind == "voice.clone" or (job.kind == "voice.tts" and p.get("clone")):

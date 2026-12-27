@@ -69,6 +69,55 @@ def shop_words(store, limit: int = 40) -> list[str]:
     return list(dict.fromkeys(x for x in clean if x))[:limit]
 
 
+def own_lines(store) -> list[str]:
+    """جمله‌هایی که فروشگاه خودش ثبت کرده و گوینده عیناً می‌گوید: شعار و دعوت (سه واژه به بالا، بی‌نشانی). خروجی: متن‌ها؛ خطا ⇒ تهی."""
+    if store is None:
+        return []
+    try:
+        from apps.brandchar import persona_store
+
+        data = getattr(persona_store.get(store), "data", None) or {}
+        out = [data.get("tagline"), *(data.get("catchphrases") or [])]
+    except Exception as exc:  # noqa: BLE001 — شعار کمک است، نه شرط
+        logger.debug("own lines: %s", exc)
+        return []
+    clean = (re.sub(r"\s+", " ", str(x or "")).strip(" .،!") for x in out)
+    return list(dict.fromkeys(x for x in clean if 3 <= len(x.split()) <= 12 and "/" not in x))
+
+
+#: شعار سه واژه یا بیشتر است؛ پس شباهتِ لازم بالاتر از یک واژهٔ تنهاست
+SAME_LINE = 0.86
+
+
+def own_spelling(words: list[dict], lines: list[str]) -> tuple[list[dict], int]:
+    """شعارِ ثبت‌شده هر جا گفته شده با املای خودِ فروشگاه نوشته می‌شود. ورودی: واژه‌ها، ``own_lines``؛ خروجی: (واژه‌ها، شمارِ جاها).
+
+    «با چغر چغر تر شو» را مدلِ شنیدن «با چقره چقره ترشو» و مدلِ متن «چغر ترشبو» نوشت (۱۲/۲۶)؛ این‌جا هیچ حدسی لازم نیست، جملهٔ درست را داریم."""
+    count = 0
+    for line in lines:
+        wanted, k = line.split(), 0
+        while k < len(words):
+            best = (0.0, 0)
+            for n in range(max(2, len(wanted) - 2), len(wanted) + 3):
+                if k + n <= len(words):
+                    best = max(best, (alike(" ".join(w["w"] for w in words[k:k + n]), line), n))
+            score, n = best
+            # یک واژه جلوتر بهتر می‌نشیند ⇒ صبر کن؛ وگرنه واژهٔ پیش از شعار هم خورده می‌شود
+            ahead = max((alike(" ".join(w["w"] for w in words[k + 1:k + 1 + m]), line) for m in range(max(2, len(wanted) - 2), len(wanted) + 3)
+                         if k + 1 + m <= len(words)), default=0.0)
+            if score >= SAME_LINE and score >= ahead:
+                span = words[k:k + n]
+                tail = _TAIL.search(span[-1]["w"])
+                fresh = _retime(span, wanted)
+                fresh[-1]["w"] += tail.group(0) if tail else ""
+                count += [w["w"] for w in span] != [w["w"] for w in fresh]
+                words = [*words[:k], *fresh, *words[k + n:]]
+                k += len(fresh)
+            else:
+                k += 1
+    return words, count
+
+
 def about(store) -> str:
     """یک خط دربارهٔ فروشگاه و مخاطبش (واژه‌های رشتهٔ کارش همین‌جاست). خروجی: متن، یا رشتهٔ خالی."""
     parts = (re.sub(r"\s+", " ", str(getattr(store, k, "") or "")).strip() for k in ("description", "target_audience"))
@@ -105,7 +154,8 @@ def _accept(old: list[dict], proposed: str) -> tuple[list[tuple[list[dict], list
 
 def _retime(heard: list[dict], wanted: list[str]) -> list[dict]:
     """زمانِ واژه‌های تازه را از حرف‌های هم‌صدای واژه‌های شنیده می‌گیرد (دو واژه یکی شده یا یکی دو تا شده باشد هم درست است)."""
-    if len(heard) == len(wanted):
+    # «را یگانست» ⇐ «رایگان است»: شمارِ واژه‌ها یکی است ولی مرزشان نه؛ پس تک‌تک هم باید هم‌صدا باشند
+    if len(heard) == len(wanted) and all(alike(w["w"], t) >= 0.6 for w, t in zip(heard, wanted)):
         return [{**w, "w": t} for w, t in zip(heard, wanted)]
     marks: list[tuple[float, float]] = []             # زمانِ هر حرفِ شنیده
     letters = ""
@@ -192,7 +242,8 @@ def repair(words: list[dict], *, store=None, ask=None, job=None) -> tuple[list[d
         logger.info("heard fix: %s words, %s places corrected", len(part), count)
         out += fixed
         checked = True
-    return out, checked
+    out, slogans = own_spelling(out, own_lines(store))
+    return out, checked or bool(slogans)
 
 
 def screen_text(text: str) -> str:

@@ -301,6 +301,8 @@ def deferred_ideas(store, *, topic: str = "", product_id=None, fmt: str = "youtu
 
     product = Product.objects.filter(store=store, pk=int(product_id)).first() if product_id else None
     result = ideate(store, topic, product=product, fmt=fmt, count=count, number=number, other=other, use_ai=True, variation=variation, use_price=use_price)
+    if result.get("via") not in ("ai", "mixed"):
+        return result                                       # هنوز بی هوش مصنوعی ⇒ در صف می‌ماند؛ ذخیره‌اش مجموعهٔ تکراری می‌ساخت
     user = get_user_model().objects.filter(pk=_user_id).first() if _user_id else None
     row = services.save_idea_set(store, user, product, result)
     result["id"] = row.pk

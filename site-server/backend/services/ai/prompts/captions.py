@@ -3,13 +3,15 @@
 Versioned prompt for platform-specific caption generation (Phase 10).
 """
 import json
+import re
 
 from .product_analysis import brand_context, product_context
 
 CAPTIONS_PROMPT_ID = "captions"
 #: 9: a caption about tips must CONTAIN the tips, not advertise that the shop has some.
 #: 10: the points are their own JSON key, written first; `caption_rules.with_points` puts them in the long text if the model forgot them.
-CAPTIONS_PROMPT_VERSION = "10"
+#: 11: ادعای بی‌پشتوانه از جواب برداشته می‌شود و یک بار دوباره پرسیده می‌شود (`_drop_claims`, `retry_note`)
+CAPTIONS_PROMPT_VERSION = "11"
 
 CAPTIONS_SYSTEM = (
     "You are an expert Persian social-media copywriter for e-commerce. "
@@ -97,6 +99,7 @@ def build_captions_prompt(
         "and long texts must CONTAIN at least two concrete, usable points (what to do, how long, how often) that are "
         "common knowledge and safe. Telling the reader that the shop «has useful content» is not a caption. "
         "No health, weight-loss or income promise, and no invented statistic.\n"
+        "- Never open two captions the same way, and never open with «آیا می‌دانید».\n"
         "- Write like a person, not a brochure. Banned unless the data actually "
         "backs them: «بهترین», «بی‌نظیر», «فوق‌العاده», «کیفیت تضمینی», "
         "«با ما همراه باشید», «کلید موفقیت», «سفر» for a habit, «به شما کمک می‌کنیم».\n"
@@ -121,6 +124,41 @@ def build_captions_prompt(
         "- Do not exceed the length caps; the full JSON must stay complete and parseable.\n"
         "- Output JSON only, no extra text."
     )
+
+
+def _known_facts(product) -> str:
+    """دانسته‌های کالا برای سنجیدنِ ادعا؛ محصولِ آزمایشیِ بی‌دیتابیس ⇒ '' (بی سنجش). خروجی: str."""
+    from apps.content import poster_copy
+
+    try:
+        return poster_copy.facts(product) if product is not None else ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def _drop_claims(item: dict, known: str, platform: str) -> list[str]:
+    """ادعای بی‌پشتوانه را از سه متن و دعوتِ یک کپشن بیرون می‌آورد (درجا). ورودی: کپشن، دانسته‌ها، پلتفرم؛ خروجی: فهرستِ یافته‌ها برای درخواستِ دوباره از مدل.
+
+    متنی که همه‌اش ادعا بود («آب‌رسانیِ دقیق، باغِ پربار!») با نخستین جملهٔ سالمِ متنِ دیگر پر می‌شود، تا کپشن خالی نماند."""
+    from apps.content import caption_rules as rules
+
+    weak = []
+    for key in ("short", "medium", "long", "cta"):
+        claim = rules.claim_problem(item.get(key) or "", known)
+        if claim:
+            weak.append(f"{platform}: «{claim}» in {key} is not in the product data")
+            item[key] = rules.without_claims(item[key], known)
+    for key, others in (("short", ("medium", "long")), ("medium", ("long", "short")), ("long", ("medium", "short"))):
+        if not item.get(key):
+            first = next((s for o in others for s in re.split(r"(?<=[.!؟?])\s+|\n", item.get(o) or "") if len(s.split()) >= 4), "")
+            item[key] = re.sub(r"^[•\s]+", "", first)
+    return weak
+
+
+def retry_note(weak: list[str]) -> str:
+    """متنی که درخواستِ دوم به پرامپت می‌افزاید: چه چیزی در جوابِ اول پذیرفتنی نبود. ورودی: یافته‌ها؛ خروجی: str."""
+    return ("\n\nYour last answer was refused because: " + "; ".join(weak[:6]) + ". Write the captions again without these. "
+            "Say only what the data says; replace each refused claim with a concrete fact from the data or a practical use of the product.") if weak else ""
 
 
 def validate_captions(parsed, requested_platforms, *, product=None, strict=True):
@@ -152,7 +190,8 @@ def validate_captions(parsed, requested_platforms, *, product=None, strict=True)
     points = rules.clean_points(parsed.get("points"))
     allowed_prices = rules.allowed_amounts(product) if product is not None else None
     shop_words = rules.own_words(product) if product is not None else ""
-    cleaned = []
+    known, weak = _known_facts(product), []
+    cleaned, found_all = [], []
     for item in captions:
         if not isinstance(item, dict):
             continue
@@ -200,7 +239,9 @@ def validate_captions(parsed, requested_platforms, *, product=None, strict=True)
         item["cta"] = str(item.get("cta") or "").strip()
         item["long"] = rules.with_points(item["long"], points)
         for key in lengths:
-            item[key] = rules.tidy_lines(item[key])
+            item[key] = rules.ordered_ranges(rules.plain_opening(rules.tidy_lines(item[key])))
+        if known:
+            weak += _drop_claims(item, known, platform)
         for key in (*lengths, "cta"):
             item[key] = rules.platform_links(item[key], platform)
         fields = (*lengths, "cta")
@@ -229,10 +270,12 @@ def validate_captions(parsed, requested_platforms, *, product=None, strict=True)
             item["medium"], item["long"]
         ):
             found.append(f"{platform}: medium and long text are the same paragraph")
+        found_all += found
         if strict:
             problems.extend(dict.fromkeys(found))
         cleaned.append(item)
     parsed["captions"] = cleaned
+    parsed["weak"] = weak + [f for f in dict.fromkeys(found_all) if f not in weak]
     missing = set(requested_platforms) - {c["platform"] for c in cleaned}
     if missing:
         problems.append(f"missing platforms: {sorted(missing)}")

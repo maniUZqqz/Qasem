@@ -57,6 +57,16 @@ class NewsTests(SimpleTestCase):
         self.assertEqual(len(got), 3)
         self.assertFalse([t for t in got if "پیاز" in t or "کامیون" in t])
 
+    def test_medical_news_is_not_for_a_gym(self):
+        """خبرِ بارداری و دارو برای باشگاه نمی‌آید تا وقتی خبرِ بهتری هست؛ برای موضوعِ سلامت می‌آید."""
+        when = "Sat, 26 Dec 2026 16:00:00 GMT"
+        rows = news.parse(feed(("در بارداری نیازی به غذای دو نفر نیست", "پژوهش", when), ("طلای تاریخیِ والیبال در جهان", "b", when),
+                               ("رکوردِ تازهٔ کشتی در سالِ نو", "c", when)), "مهر")
+        gym = [r["title"] for r in news.latest("خبرِ ورزشی و نکتهٔ تمرینی برای باشگاه", now=NOW, fetch=lambda f: rows)]
+        self.assertEqual(len(gym), 2)
+        self.assertFalse([t for t in gym if "بارداری" in t])
+        self.assertTrue([r for r in news.latest("خبرِ سلامت و تغذیه", now=NOW, fetch=lambda f: rows) if "بارداری" in r["title"]])
+
     def test_the_prompt_names_the_source_and_the_shamsi_day(self):
         """هر خبر شماره، تیتر و «منبع، روزِ شمسی» دارد."""
         text = news.block([{"title": "تیترِ واقعی", "summary": "خلاصه", "publisher": "ایسنا", "published": "2026-12-26T16:15:24+00:00", "url": "https://x"}])

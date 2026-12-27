@@ -465,7 +465,9 @@ def remote_items(snap, site_host="", relay_hosts=(), link_tasks=None):
                       "meaning": "کامپیوترِ %s همین حالا با %s به این کامپیوتر وصل است." % (mask(c.get("ra"), 60), label),
                       "from": mask(c.get("ra"), 60), "user": "", "key": "", "since": "", "command": "", "active": True,
                       "can_disconnect": False})
-    hosts = {h for h in ([site_host] + list(relay_hosts or ())) if h}
+    # نشانیِ همین کامپیوتر «سرورِ سایت» نیست: وقتی سایت از راهِ تونلِ محلی دیده می‌شد، MySQL و Abaqus و مرورگرِ خودِ کاربر هم «ارتباط با سرورِ سایت»
+    # نوشته می‌شد (سیستمِ دوم، ۱۴۰۵/۱۰/۰۶). خودِ تونل بالاتر با نامِ درستش آمده است.
+    hosts = {h for h in ([site_host] + list(relay_hosts or ())) if h and h not in LOOPBACK}
     streams = {}
     for c in conns:
         if (c.get("state") or "").lower() != "established" or c.get("pid") in tunnel_pids:

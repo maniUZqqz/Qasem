@@ -106,6 +106,8 @@ class WakeAndRoundsTests(TestCase):
         ComputeJob.objects.filter(pk=run.pk).update(message=SV.SENDING_TEXT)
         self.assertEqual(park._free_slots("ollama", {}), 1)
         self.assertFalse(park.held_by_other_work("ollama"))
+        ComputeJob.objects.filter(pk=run.pk).update(message="multiangle|upload")                   # ۲٫۵۸: ارسالِ تکه‌تکهٔ درونِ کار هم کارت را نمی‌گیرد
+        self.assertEqual(park._free_slots("ollama", {}), 1)
         ComputeJob.objects.create(kind="ollama.pull", payload={}, state="RUNNING", node=node)      # a download has its own place
         self.assertEqual(park._free_slots("ollama", {}), 1)
 

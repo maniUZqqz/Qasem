@@ -23,8 +23,8 @@ from services.ai.promise import PROMISE, promised_points
 from apps.brandchar.inject import with_persona
 
 from . import assets, catalog, components, motionlib, patch as patch_mod, promptkit, safety, specs
-from . import icon_words, scene_photo, sense
-from .product_shot import facts_line, product_in_idea, with_product_photo
+from . import honest, icon_words, scene_photo, sense
+from .product_shot import facts_line, product_facts, product_in_idea, with_product_photo
 
 logger = logging.getLogger(__name__)
 
@@ -359,6 +359,16 @@ def credit_news(scenes: list, rows: list) -> list:
     return [first, *scenes[1:]]
 
 
+def _brand_name(store) -> str:
+    """نامِ برند برای نوشتهٔ روی فیلم: نامِ فارسیِ خودِ فروشگاه («اباوان»، نه «ABAone»). ورودی: Store؛ خروجی: str."""
+    from apps.stores import brand
+
+    try:
+        return brand.display_name(store) or getattr(store, "name", "")
+    except Exception:  # noqa: BLE001 — فروشگاهِ آزمایشیِ بی‌دیتابیس
+        return getattr(store, "name", "")
+
+
 def script_from_idea(store, idea: str, *, style: str, aspect: str = "9:16", lang: str = "fa", seconds: int = 24,
                      provider=None, brand: dict | None = None, platform: str = "", about: str = "", picture: bool = False) -> dict:
     """⇒ {"spec", "source": "ai"|"rules", "message", "title", "components", "prompt_chars"}.
@@ -376,7 +386,7 @@ def script_from_idea(store, idea: str, *, style: str, aspect: str = "9:16", lang
     try:
         prov = provider if provider is not None else get_provider(store)
         ensure_available(prov)
-        kit = promptkit.build_prompt(idea, style=style, aspect=aspect, lang=lang, seconds=seconds, brand_name=getattr(store, "name", ""),
+        kit = promptkit.build_prompt(idea, style=style, aspect=aspect, lang=lang, seconds=seconds, brand_name=_brand_name(store),
                                      about=about or (getattr(store, "description", "") or ""), platform=platform)
         system = with_persona(store, kit["system"], "motion")
         named = product_in_idea(store, idea)
@@ -407,6 +417,9 @@ def script_from_idea(store, idea: str, *, style: str, aspect: str = "9:16", lang
                         data, scenes = again, better
             except Exception as exc:  # noqa: BLE001 — تلاشِ دوم اختیاری است
                 logger.info("motion ai: second try for the promised items failed (%s)", exc)
+        # ادعای بی‌پشتوانه («نصبِ آسان»، «باکیفیت») و سایزِ ناخوانا پیش از هر چیزِ دیگر برداشته می‌شود
+        scenes = honest.clean([s for s in scenes if isinstance(s, dict)], honest.known_text(store, named, about, idea, *[f"{r.get('title')} {r.get('summary')}" for r in rows or []]),
+                              product=named, facts=product_facts(named, limit=6) if named is not None else None)
         if rows:
             scenes = sense.news_first(credit_news(scenes, rows), rows)
         scenes = with_product_photo(store_address(keep_contacts(scenes, idea), store), store, idea)

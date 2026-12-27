@@ -340,6 +340,29 @@ class FeatureHookTests(Base):
         self.assertEqual(r.json()["queued"]["feature"], "brandchar.concepts")
         self.assertTrue(r.json()["options"], "the rule-based ideas are still there")
 
+    def test_a_retry_that_still_has_no_ai_saves_nothing(self):
+        """آزمون: تلاشِ دوبارهٔ درخواستِ صف‌دار، وقتی هوش مصنوعی هنوز سرگرم است، ردیفِ تکراری نمی‌سازد."""
+        from apps.brandchar import concepts
+        from apps.brandchar.models import CharacterConcept
+        from apps.ideabank import ai as IA
+        from apps.ideabank import generator
+        from apps.ideabank.models import StoreIdea
+        from apps.thumbs import ideation
+        from apps.thumbs.models import IdeaSet
+
+        err = ideation.AIUnavailable("سرگرم")
+        err.parkable = True
+        before = (CharacterConcept.objects.count(), StoreIdea.objects.count(), IdeaSet.objects.count())
+        with mock.patch.object(concepts, "default_ask", side_effect=self.outage()), mock.patch.object(IA, "default_ask", side_effect=self.outage()), \
+                mock.patch.object(ideation, "_default_ask", side_effect=err):
+            out = concepts.deferred_generate(self.store, description="مربیِ خندانِ موبلند", _user_id=self.user.pk)
+            bank = generator.deferred_generate(self.store, count=3, topic="کفش")
+            thumbs = ideation.deferred_ideas(self.store, topic="تمرینِ خانگی", _user_id=self.user.pk)
+        self.assertFalse(deferred.FEATURES["brandchar.concepts"]["used"](out))
+        self.assertFalse(deferred.FEATURES["ideabank.generate"]["used"](bank))
+        self.assertFalse(deferred.FEATURES["thumbs.ideas"]["used"](thumbs))
+        self.assertEqual((CharacterConcept.objects.count(), StoreIdea.objects.count(), IdeaSet.objects.count()), before)
+
     def test_ideabank_is_queued(self):
         """آزمون: بانکِ ایده صف می‌شود."""
         from apps.ideabank import ai as IA

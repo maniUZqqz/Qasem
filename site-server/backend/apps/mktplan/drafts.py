@@ -15,7 +15,8 @@ from apps.ideabank import guard
 
 from . import slots as slots_mod
 
-OPT_OUT = "برای لغو دریافتِ پیام، «لغو» را بفرستید."
+#: جملهٔ پایانیِ پیامک؛ کوتاه، چون هر ۶۷ نویسه یک صفحهٔ پولی است
+OPT_OUT = "لغوِ پیام‌ها: «لغو» را بفرستید."
 SLOT = "[پیشنهادِ واقعیِ شما]"
 NOTE_SLOTS = "فقط پیش‌نویس است؛ چیزی خودکار منتشر نمی‌شود. هرچه در [ ] آمده را خودتان پر کنید."
 NOTE_PLAIN = "فقط پیش‌نویس است؛ چیزی خودکار منتشر نمی‌شود."
@@ -874,43 +875,88 @@ def email_draft(f: dict, pillar: str, variant: int = 0) -> str:
     return fa_text_digits(f"موضوع: {subject}\n\n" + "\n".join(body))
 
 
-def sms_text(f: dict, pillar: str = "offer") -> str:
-    """متنِ «sms» (پیامکِ کوتاهِ ارسالِ گروهی با نشانی و جملهٔ لغو).
+#: چه چیزی در حرفِ خودِ فروشگاه برای خواننده «دلیل» است، از قوی به ضعیف: رایگان بودن، مستقیم از سازنده، پیدا بودنِ قیمت، دردسرِ کمتر
+_REASON_RANK = (re.compile(r"رایگان|تخفیف|هدیه"), re.compile(r"مستقیم از|بی‌?واسطه|ضمانت|گارانتی"), re.compile(r"قیمت.{0,40}(?:می‌آید|نوشته|پیداست|جدول|کنار)"),
+                re.compile(r"نمی‌خواهد|لازم نیست|بدونِ? |کمتر از"))
+#: جمله‌ای که پشتش به جملهٔ قبلی است («با همان وارد می‌شوید») تنها در پیامک معنی ندارد
+_LEANS = re.compile(r"^(?:و |با همان|همین|اگر |در این|این |بله|خیر|نه[،. ]|رمز )|\[")
+#: جملهٔ کامل (فعل دارد)؛ تکه‌ای از یک جواب مثلِ «بدونِ هوش مصنوعی و فعلاً بدونِ هزینهٔ توکن» دلیل نیست
+_SENTENCE_END = re.compile(r"(?:ست|ند|ود|یم|ید|کند|دهد|دارد|سازد|خواهد)$")
 
-    ورودی: f, pillar='offer'؛ خروجی: str. (۱۲/۱۳) دورِ دوم به بعد (``f["cycle"]``) جملهٔ دیگری از واقعیت‌ها می‌آید، نه همان شعارِ دورِ قبل.
-    فراخوانی می‌کند: _name, _clip, _one_liner.
-    فراخوانی‌شده از: فایل‌های دیگر: mktplan/producers.py.
+
+def reasons(f: dict, limit: int = 75) -> list[str]:
+    """دلیل‌های کوتاهِ «چرا سر بزنم؟» از واقعیت‌های ثبت‌شده، قوی‌ترین اول؛ هیچ ادعایی ساخته نمی‌شود.
+
+    ورودی: f (``facts.store_facts``)، limit (سقفِ نویسهٔ هر جمله)؛ خروجی: فهرستِ جمله‌های بی‌نقطهٔ پایان (تهی = دلیلی ثبت نشده).
+    چرا (۱۲/۲۶): پیامکِ چغر فقط «چغر دستیار هوش مصنوعیِ مربی‌هاست + نشانی» بود؛ «ثبت‌نام و شروع رایگان است» که خواننده را می‌آورد در پرسش‌وپاسخِ خودش مانده بود.
+    فراخوانی‌شده از: همین فایل: sms_text, dm_text."""
+    about = re.split(r"(?<=[.؟!])\s+", str(f.get("about") or ""))[1:]            # جملهٔ اولِ معرفی همان خودِ معرفی است
+    pool = list(about)
+    for x in f.get("faq") or []:
+        if not _PARTNER.search(f"{x.get('q', '')} {x.get('a', '')}"):            # شرطِ همکاری حرفِ مشتری نیست
+            pool += re.split(r"(?<=[.؟!؛])\s+", str(x.get("a") or ""))
+    ranked, seen = [], set()
+    for text in pool:
+        whole = text in about
+        text = re.sub(r"\s+", " ", text).strip(" .؛!…")
+        if not whole and not _SENTENCE_END.search(text):
+            continue
+        if not 12 <= len(text) <= limit or _URL.search(text) or _LEANS.search(text) or text.endswith("؟") or norm_text(text) in seen:
+            continue
+        rank = next((k for k, rx in enumerate(_REASON_RANK) if rx.search(text)), None)
+        if rank is not None:
+            seen.add(norm_text(text))
+            ranked.append((rank, text))
+    return [t for _, t in sorted(ranked, key=lambda r: r[0])]
+
+
+def sms_text(f: dict, pillar: str = "offer") -> str:
+    """پیامکِ کوتاهِ ارسالِ گروهی: چه کسی هستیم + چرا سر بزنید + دعوت با نشانی + جملهٔ لغو (تا سقفِ ``LIMITS['sms']``).
+
+    ورودی: f, pillar='offer'؛ خروجی: str. (۱۲/۱۳) دورِ دوم به بعد (``f["cycle"]``) معرفی و دلیلِ دیگری از واقعیت‌ها می‌آید، نه همان متنِ دورِ قبل.
+    (۱۲/۲۶) پیش از این فقط شعار و نشانی بود؛ پیامکی که نه پیشنهاد دارد نه دعوت، پولِ هدررفته است.
+    فراخوانی می‌کند: _name, _one_liner, who_line, reasons, slots._short.
+    فراخوانی‌شده از: فایل‌های دیگر: mktplan/producers.py، mktplan/repair.py.
     """
-    n, site = _name(f), f["site"] or "[لینک]"
-    line = f['tagline'] or _one_liner(f) or '[پیامِ کوتاه]'
-    first = norm_text(_clip(line, 70).rstrip('.'))                     # جملهٔ دورِ ۱ (برای کنار گذاشتنِ گزینهٔ هم‌متن)
-    if _cycle(f) >= 2:
-        # دورِ تازه: جملهٔ دیگری از واقعیت‌ها (معرفیِ یک‌خطی، مخاطب، پاسخِ ثبت‌شدهٔ «شروع/ثبت‌نام» بی‌نشانی)، نه همان شعارِ دورِ قبل (۱۲/۱۳)؛ کوتاه تا مرزِ بند
-        starts = [slots_mod._short(x["a"], 70) for x in (f.get("faq") or [])
-                  if re.search(r"شروع|ثبت‌?نام", x.get("q", "")) and x.get("a") and not _PARTNER.search(x["q"] + x["a"]) and not _URL.search(x["a"])]
-        options = [x for x in (slots_mod._short(_one_liner(f), 70) if _one_liner(f) else "", f"ویژهٔ {who_line(f)}" if who_line(f) else "", *starts) if x]          # معرفی، مخاطب، بعد پاسخِ «شروع»
-        options = [x for x in options if norm_text(x.rstrip(" .")) != first]          # همان جملهٔ دورِ ۱ گزینه نیست (فروشگاهِ بی‌شعار: معرفی = شعار)
-        if not options:                                                                  # هیچ جملهٔ دیگری نیست ⇒ همان معرفی با سرخطِ چرخشیِ «این دور» (ادعای تازه نمی‌سازد)
-            heads = ("تازه‌های این دور", "یادآوری", "پیشنهادِ این دور")
-            options = [f"{heads[(_cycle(f) - 2) % len(heads)]}: {_clip(line, 60).rstrip('.')}"]
-        if options:
-            text = options[(_cycle(f) - 2) % len(options)].rstrip(" .")
-            head = text if text.startswith(n) else f"{n}: {text}"
-            return f"{head}{'' if head.endswith(('؟', '?', '!', '…')) else '.'} {site}\n{OPT_OUT}"
-    base = f"{n}: {_clip(line, 70).rstrip('.')}. {site}"
-    return f"{base}\n{OPT_OUT}"
+    n, site, turn = _name(f), f["site"] or "[لینک]", _cycle(f) - 1
+    who, tag, line = who_line(f), str(f.get("tagline") or "").strip(), _one_liner(f)
+    intros = [x for x in (slots_mod._short(line, 70) if line else "", tag if len(tag) <= 70 else "", f"ویژهٔ {who}" if who and len(who) <= 60 else "") if x] or ["[پیامِ کوتاه]"]
+    if turn:                                                              # ترتیبِ دورهای بعد: معرفی، مخاطب، شعار
+        intros = [intros[0], *reversed(intros[1:])]
+    intro = intros[turn % len(intros)].rstrip(" .…")
+    intro = intro if intro.startswith(n) or (tag and n in intro) else f"{n}: {intro}"
+    why = reasons(f)
+    why = why[turn % len(why)] if why else ""
+    if not why and turn:                                                  # هیچ دلیلی ثبت نشده ⇒ سرخطِ چرخشی تا متن همان متنِ دورِ قبل نباشد (ادعا نمی‌سازد)
+        heads = ("تازه‌های این دور", "یادآوری", "پیشنهادِ این دور")
+        intro = f"{heads[(turn - 1) % len(heads)]}؛ {intro}"
+    act = "از این‌جا شروع کنید" if re.search(r"رایگان|ثبت‌?نام|شروع", why) else "ببینید و انتخاب کنید" if f.get("products") else "بیشتر بدانید"
+    head = re.split(r"[:؛]\s", intro[len(n) + 1:] if intro.startswith(f"{n}:") else intro)[0]      # «… دستیارِ مربی‌هاست: برنامهٔ هر ورزشکار را…» ⇐ بندِ اول
+    lead = head if n in head else f"{n}: {head}"
+    for parts in ((intro, why), (lead, why), (intro,)):                   # بلندتر از سقف شد ⇒ اول معرفی کوتاه می‌شود، دلیل آخر می‌رود
+        body = " ".join(p if p.endswith(("؟", "!", "…")) else f"{p}." for p in parts if p)
+        text = f"{body} {act}: {site}\n{OPT_OUT}"
+        if not too_long("sms", text):
+            break
+    return text
 
 
 def dm_text(f: dict) -> str:
-    """متنِ «dm»
+    """پیامِ خصوصیِ اول: سلام، از طرفِ چه کسی، یک جمله معرفی، یک دلیل، و یک کارِ ساده برای جواب دادن («بله»).
 
-    ورودی: f؛ خروجی: str.
-    فراخوانی می‌کند: _name, _clip, _one_liner.
-    فراخوانی‌شده از: فایل‌های دیگر: mktplan/producers.py.
+    ورودی: f؛ خروجی: str (تا سقفِ ``LIMITS['dm']``). (۱۲/۲۶) «شاید برای کشاورزان مفید باشد» با خودِ گیرنده حرف نمی‌زد و برای جواب، کاری نمی‌خواست.
+    فراخوانی می‌کند: _name, _one_liner, reasons.
+    فراخوانی‌شده از: فایل‌های دیگر: mktplan/producers.py، mktplan/repair.py.
     """
-    n, aud = _name(f), f["audience_short"]
-    return (f"سلام، وقتتان بخیر. من از طرفِ {n} پیام می‌دهم؛ {_clip(_one_liner(f), 190) or '[یک جملهٔ معرفی]'} "
-            f"فکر کردم شاید برای {aud} مفید باشد. اگر خواستید توضیحِ کوتاهی بفرستم، بنویسید. (برای نفرستادنِ پیام‌های بعدی، «لغو» را بنویسید.)")
+    n, line = _name(f), _clip(_one_liner(f), 190) or "[یک جملهٔ معرفی]"
+    link = "." if ":" in line else ":"                                    # دو «:» پشتِ هم خوانده نمی‌شود
+    why = reasons(f)
+    parts = [f"سلام، وقتتان بخیر. از طرفِ {n} پیام می‌دهم{link} {line if line.endswith(('.', '…', ']')) else line + '.'}",
+             f"{why[(_cycle(f) - 1) % len(why)]}." if why else "",
+             "اگر به کارتان می‌آید، بنویسید «بله» تا توضیحِ کوتاهی برایتان بفرستم.",
+             "(برای نگرفتنِ پیامِ بعدی، «لغو» را بنویسید.)"]
+    text = " ".join(p for p in parts if p)
+    return text if not too_long("dm", text) else " ".join(p for k, p in enumerate(parts) if p and k != 1)
 
 
 def testimonial_request(f: dict) -> str:

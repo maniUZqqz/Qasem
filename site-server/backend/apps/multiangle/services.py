@@ -138,15 +138,33 @@ def _image_size(url: str | None) -> tuple[int, int]:
         return 0, 0
 
 
+#: موشن سرتاسر نوشته است؛ نمای نزدیک واژه‌ها را نصفه می‌بُرد (چندزاویهٔ ۵۳ چغر: «سعهٔ دی و»)، پس منبعِ چندزاویه نیست
+TEXT_VIDEO = ("این فیلم موشنِ نوشته‌دار است و دوربینِ نزدیک نوشته‌هایش را نصفه می‌بُرد. فیلمی انتخاب کنید که با دوربین گرفته شده "
+              "(آدم، کالا، کارگاه) یا ویدیویی که از فیلم‌نامه ساخته شده است.")
+
+
+def is_text_video(video) -> bool:
+    """آیا این فیلم از سازندهٔ موشن آمده و سرتاسر نوشته است؟ ورودی: UploadedVideo (یا None)؛ خروجی: bool."""
+    facts = getattr(video, "facts", None)
+    return isinstance(facts, dict) and facts.get("source") == "motion"
+
+
+def _text_video_refs(store) -> set:
+    """نشانیِ فیلم‌های موشنِ فروشگاه («video:88») که در فهرستِ انتخاب نمی‌آیند."""
+    from apps.content.models import UploadedVideo
+
+    return {f"video:{pk}" for pk in UploadedVideo.objects.filter(store=store, facts__source="motion").values_list("pk", flat=True)}
+
+
 def list_sources(store) -> dict:
     """{"videos": [...], "images": [...]} from the editor's media bin (so the refs are the same ones the editor uses).
     Pictures carry their real size (read from the file header - the bin itself leaves it 0), so the picker never shows «۰×۰»."""
     from apps.content import editor_project
 
-    bin_ = editor_project.bin_items(store, limit=40)
+    bin_, skip = editor_project.bin_items(store, limit=40), _text_video_refs(store)
     videos = [{"ref": v["ref"], "title": v["title"], "duration": v.get("duration") or 0, "width": v.get("width") or 0, "height": v.get("height") or 0,
                "has_audio": bool(v.get("has_audio")), "url": v.get("url"), "source": v.get("source")}
-              for v in bin_.get("videos", []) if (v.get("duration") or 0) >= 1.0]
+              for v in bin_.get("videos", []) if (v.get("duration") or 0) >= 1.0 and v["ref"] not in skip]
     images = []
     for i in bin_.get("images", []):
         if i.get("kind") != "image":
@@ -553,6 +571,8 @@ def create_virtual(store, user, data: dict) -> MultiAngleRun:
     """One video -> several virtual cameras (+ the auto-switched multicam edit)."""
     opts = clean_virtual(data)
     ctx, found = _locate_input(store, data.get("source"), ("video",))
+    if is_text_video(found.get("obj")):
+        raise MultiAngleError(TEXT_VIDEO)
     with ctx as resolve:
         info = resolve(str(data.get("source")))
         path = Path(info["path"])

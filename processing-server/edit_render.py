@@ -466,7 +466,13 @@ def _request(method, url, token, data=None, timeout=120):
 
 
 def upload_resumable(job, agent, path, name, say):
-    """Send `path` as <name> in 8 MB chunks; after a break ask the site how much it has and continue from there."""
+    """Send `path` as <name> in 8 MB chunks; after a break ask the site how much it has and continue from there.
+
+    2.58: from the first byte the job only uses the line, not the graphics card, so the main lane is handed over (`agent.mark_delivering`);
+    66 MB of multi-angle videos on a slow Wi-Fi line kept the card idle for eleven minutes. | هنگامِ ارسالِ فایلِ بزرگ کارت برای کارِ بعدی آزاد است."""
+    free_lane = getattr(agent, "mark_delivering", None)
+    if callable(free_lane):
+        free_lane(job)
     base = agent.site_base()
     token = (agent.CONFIG or {}).get("token") or os.environ.get("NM_TOKEN") or ""
     url = "%s/api/v1/compute/jobs/%s/chunks/%s/" % (base, job.uid, urllib.parse.quote(name))

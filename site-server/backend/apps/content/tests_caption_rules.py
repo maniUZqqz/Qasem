@@ -470,7 +470,7 @@ class ValidateWithProductTests(TestCase):
         text = prompts.build_captions_prompt(self.single, None, ["INSTAGRAM"], "", "")
         self.assertNotIn("«نیم‌فاصله»", text)
         self.assertNotIn("«نیم‌فاصله»", text)
-        self.assertEqual(prompts.CAPTIONS_PROMPT_VERSION, "10")
+        self.assertEqual(prompts.CAPTIONS_PROMPT_VERSION, "11")
 
 
 def _answer(**over):
@@ -524,7 +524,7 @@ class CaptionTaskEnforcementTests(TestCase):
         )
         job, calls = self.run_task([_answer(**bad), _answer(**bad)])
         self.assertEqual(job.state, Job.State.COMPLETED, job.error)
-        self.assertEqual(calls, 2)
+        self.assertEqual(calls, 3)
         caption = Caption.objects.get()
         # fixed in place whatever the attempt
         self.assertLessEqual(len(caption.hashtags), 8)

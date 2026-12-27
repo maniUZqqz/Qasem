@@ -2809,6 +2809,7 @@
 - `export.py` — خروجی گرفتن: پیش‌تنظیم‌های خروجی (`ExportSpec`، `catalogue`، `resolve`)، اجرای ffmpeg با پیشرفت و لغو (`run_ffmpeg`) و «پیش‌نمایشِ دقیق» یک بازهٔ کوتاه؛ ترکیبِ گراف در compose.py انجام می‌شود.
 - `framing.py` — ترکیب‌بندیِ بازقاب‌گیریِ خودکار: سوژه کجای کادر بنشیند (نه فقط اینکه پنجره دنبالش کند): `window_target`، `targets`، `lead_directions`، `describe`.
 - `heard.py` — تصحیحِ املای گفتارِ شنیده‌شده بی عوض کردنِ حرف (`repair`، `alike`، `hint`، `screen_text`): «موزره» ⇐ «مزرعه»؛ فراخوان: `captions_task` و `director/ctx.py`.
+- (۴٫۵۵) `heard.py` ⇐ `own_lines`، `own_spelling`: شعار و نامِ فروشگاه در زیرنویس همیشه با املای خودش؛ آزمون `services/tests_heard.py`
 - `keyframes.py` — کلیدفریم: easing، ارزیابی و عبارت‌های ffmpeg.
 - `letterbox.py` — تشخیصِ نوارهای سیاهِ دورِ تصویرِ واقعی (فیلمِ گوشی داخلِ قابِ افقی، 4:3 در 16:9، …) و محاسبهٔ پنجرهٔ تصویرِ واقعی: `detect` و `window`.
 - `luts.py` — LUTهای رنگ (`.cube`): اعتبارسنجی، ذخیره برای هر فروشگاه، ترکیب با اصل و تحویل به `lut3d` ffmpeg: `parse`، `store`، `listing`، `path_of`، `remove`، `blended`، `write_cube`.
@@ -6254,3 +6255,18 @@
 - `processing/agent.py` — نسخهٔ ۲٫۴۷؛ `audio_jobs_ready` و کلیدِ heartbeat ِ `audio_jobs_ready`؛ پیامِ «دیسکِ سایت پر است» در `finish_result`.
 - `processing/tests/test_node_prod_fix.py` — (تازه) آزمون‌های عامل.
 - `frontend/src/features/tools/compute/NodeHealth.tsx` — ممیزِ فارسی؛ `index.tsx` — `last_error_fa`.
+
+## فایل‌های تازهٔ ۴٫۵۵
+
+- `backend/apps/common/contacts.py` — راهِ تماسِ درست در همهٔ متن‌ها (`own_contacts`، `true_contacts`)
+- `backend/apps/common/sizes.py` — اندازهٔ درستِ کالا در متن (`wrong_size`، `true_sizes`)
+- `backend/apps/common/spelling.py` — غلطِ یک‌حرفیِ مدل در متنِ فارسی (`fix`)
+- `backend/apps/mktplan/carousel.py` — کاروسل: پیش‌نویس ⇐ اسلایدهای آمادهٔ انتشار با رنگ و لوگوی برند
+- `backend/apps/up3d/own_voice.py` — گویندهٔ فارسیِ خودی برای ویدیوی سه‌بعدی (`begin`، `speak`)
+- `backend/apps/up3d/tests_presenter.py` — آزمونِ مجریِ سه‌بعدی: نور و بدن، لباس، قابِ دست، گرفتن از لبه
+- `backend/services/ai/pictures.py` — آماده‌کردنِ عکس برای مدلِ بینایی (`for_model`، `for_models`)
+- `up3d-engine/up3d/shape.py` — شکلِ کالا در ویدیوی سه‌بعدی: مدلِ خودش، گوشی یا جعبهٔ برند (`shape_for`، `with_shape`)
+- `backend/apps/motion/honest.py` — پاک کردنِ ادعای بی‌پشتوانه و سایزِ ناخوانا از صحنه‌های موشن (`clean`، `known_text`، `mixed_units`)؛ فراخوان: `apps/motion/ai.py`؛ آزمون `tests_honest.py`
+- `backend/apps/content/tests_caption_truth.py` — آزمونِ ادعای کپشن، «آیا می‌دانید» و موضوعِ صحنهٔ فیلم‌نامه
+- `backend/apps/mktplan/tests_shortmsg.py` — آزمونِ پیامک، دایرکت و «دوباره بساز»
+- `processing/pair/` — کیتِ بردنِ سیستمِ پردازش به کامپیوترِ دوم: `make_kit.py` (ساختِ بسته)، `first.ps1`، `pair.py` (فرستنده و گیرنده)، `window.ps1` (پنجرهٔ پیشرفت)، `activate.ps1`، `harden.ps1`، `README-fa.md`

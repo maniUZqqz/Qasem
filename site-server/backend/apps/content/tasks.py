@@ -234,6 +234,10 @@ def generate_captions_task(
                 parsed, set(requested), product=product, strict=calls["n"] < budget,
             )
 
+        prompt = caption_prompts.build_captions_prompt(
+            product, intelligence, requested, tone, real_news.brief(objective, product.store.description or ""), subject,
+            avoid_ctas=_recent_ctas(product.store),
+        )
         parsed, request_row = recorded_json_call(
             job=job,
             store=product.store,
@@ -242,16 +246,30 @@ def generate_captions_task(
             prompt_version=caption_prompts.CAPTIONS_PROMPT_VERSION,
             provider=provider,
             models=reasoning_models,
-            prompt=caption_prompts.build_captions_prompt(
-                product, intelligence, requested, tone, real_news.brief(objective, product.store.description or ""), subject,
-                avoid_ctas=_recent_ctas(product.store),
-            ),
+            prompt=prompt,
             system=with_persona(product.store, caption_prompts.CAPTIONS_SYSTEM, "caption"),
             # validated inside the call: an incomplete answer moves on to the
             # next installed model instead of failing the job
             validate=_validate,
             validation_message="خروجی کپشن ناقص بود",
         )
+
+        # یک مدل بیشتر نصب نیست که «مدلِ بعدی» جوابِ بهتری بدهد؛ پس اگر جواب ایراد داشت یک بار با گفتنِ همان ایرادها دوباره پرسیده می‌شود
+        weak = parsed.get("weak") or []
+        if weak:
+            try:
+                again, again_row = recorded_json_call(
+                    job=job, store=product.store, task_type=AIRequest.TaskType.REASONING,
+                    prompt_id=caption_prompts.CAPTIONS_PROMPT_ID, prompt_version=caption_prompts.CAPTIONS_PROMPT_VERSION,
+                    provider=provider, models=reasoning_models, prompt=prompt + caption_prompts.retry_note(weak),
+                    system=with_persona(product.store, caption_prompts.CAPTIONS_SYSTEM, "caption"),
+                    validate=lambda p: caption_prompts.validate_captions(p, set(requested), product=product, strict=False),
+                    validation_message="خروجی کپشن ناقص بود",
+                )
+                if len(again.get("weak") or []) < len(weak):
+                    parsed, request_row = again, again_row
+            except Exception as exc:  # noqa: BLE001 — تلاشِ دوم اختیاری است؛ جوابِ اول (پاک‌شده) می‌ماند
+                logger.info("captions: second try failed (%s)", exc)
 
         created_ids = []
         created = []
@@ -375,8 +393,9 @@ POSTER_ROOM = (". Vertical poster composition: the head and the main action are 
                "darker, uncluttered area with nothing important in it")
 
 
-def _poster_lines(job, product, parsed, provider, models, instructions: str) -> tuple[str, str]:
-    """تیتر و زیرخطِ پوستر با پرسشی جدا از مدلِ متن (`poster_copy.lines`). ورودی: کار، محصول، جوابِ کارگردان، سرویس و مدل‌های متن، دستورِ کاربر؛ خروجی: (تیتر، زیرخط)."""
+def _poster_lines(job, product, parsed, provider, models, instructions: str, news: dict | None = None) -> tuple[str, str]:
+    """تیتر و زیرخطِ پوستر با پرسشی جدا از مدلِ متن (`poster_copy.lines`؛ پوسترِ خبری: `news_lines`).
+    ورودی: کار، محصول، جوابِ کارگردان، سرویس و مدل‌های متن، دستورِ کاربر، ردیفِ خبر (اختیاری)؛ خروجی: (تیتر، زیرخط)."""
     def ask(prompt: str) -> dict:
         """یک تماسِ ثبت‌شده با مدلِ متن."""
         return recorded_json_call(
@@ -384,6 +403,8 @@ def _poster_lines(job, product, parsed, provider, models, instructions: str) -> 
             prompt_version=poster_copy.PROMPT_VERSION, provider=provider, models=models, prompt=prompt, system=poster_copy.SYSTEM,
             validate=poster_copy.valid, validation_message="تیترِ پوستر ناقص بود")[0]
 
+    if news:                                                       # «خبرِ ورزشیِ روز»: تیترِ واقعی با نامِ منبع، نه شعارِ محصول
+        return poster_copy.news_lines(news, ask)
     return poster_copy.lines(product, ask, idea=instructions or parsed["concept_fa"], headline=parsed.get("headline_fa", ""), subline=parsed.get("subline_fa", ""))
 
 
@@ -423,6 +444,13 @@ def generate_image_task(self, job_id, product_id, kind, style="", instructions="
             from apps.looks import compose as looks_compose
 
             look_ctx = looks_compose.compose(look, kind, product.store, theme_key=look_theme)
+        # پوسترِ «خبرِ ورزشیِ روز»: یک خبرِ واقعی برگزیده می‌شود تا تصویر و تیتر هر دو از همان بگویند
+        news = poster_copy.news_row(product.store, instructions) if kind == GeneratedImage.Kind.POSTER else None
+        scene_order = instructions
+        if news:
+            from services.research import news as real_news
+
+            scene_order = f"{instructions}\nموضوعِ تصویر همین خبر است (بی هیچ نوشته‌ای در تصویر و بی چهرهٔ آدمِ شناخته‌شده): {real_news.headline(news)}"
         job.total_steps = 2
         job.mark_running("در حال طراحی کانسپت تصویر")
         reasoning_models = models_for(TASK_REASONING)
@@ -437,7 +465,7 @@ def generate_image_task(self, job_id, product_id, kind, style="", instructions="
             prompt_version=image_prompts.IMAGE_PROMPT_VERSION,
             provider=provider,
             models=reasoning_models,
-            prompt=image_prompts.build_image_prompt(product, intelligence, kind, style, instructions, look=look_ctx,
+            prompt=image_prompts.build_image_prompt(product, intelligence, kind, style, scene_order, look=look_ctx,
                                                      has_photo=(bool(source_image_id) or edits_photo(product, kind)) and kind in EDIT_DENOISE and product.images.exists()),
             system=image_prompts.IMAGE_SYSTEM,
             validate=partial(image_prompts.validate_image, product=product),
@@ -457,13 +485,20 @@ def generate_image_task(self, job_id, product_id, kind, style="", instructions="
         if source_image is None and edits_photo(product, kind):
             source_image = product.images.first()
         use_edit = kind in EDIT_DENOISE and source_image is not None            # عکسی که خودِ کاربر برگزیده همیشه به کار می‌رود
+        if use_edit:
+            from . import product_scene
+
+            with media.reading(source_image.image) as source_path:
+                problem = product_scene.photo_problem(source_path)
+            if problem:
+                raise RuntimeError(problem)
         if not use_edit:
             parsed["prompt_en"] = image_prompts.plain_objects(parsed["prompt_en"])   # عکسِ واقعی نداریم: وسایلِ بی‌نام و بی‌نوشته
             if kind == GeneratedImage.Kind.POSTER:
                 parsed["prompt_en"] += POSTER_ROOM
         poster_text = ("", "")
         if kind == GeneratedImage.Kind.POSTER:             # تیتر و زیرخط در پرسشی جدا (همان مدل هنوز در حافظه است)؛ `poster_copy` هر ادعا را با داده می‌سنجد
-            poster_text = _poster_lines(job, product, parsed, provider, reasoning_models, instructions)
+            poster_text = _poster_lines(job, product, parsed, provider, reasoning_models, instructions, news)
 
         job.mark_progress(1, "در حال تولید تصویر با FLUX")
         # reserved now, committed only if a file actually lands on disk
@@ -482,17 +517,17 @@ def generate_image_task(self, job_id, product_id, kind, style="", instructions="
         )
         seed = random.randint(1, 2**31)
         prefix = f"upmarket/images/product_{product.id}"
-        image_path = None
+        image_path, drawing_note = None, ""
         if use_edit:
             # خودِ محصول دست نمی‌خورد: فقط صحنهٔ دورش ساخته می‌شود (product_scene). برش ممکن نبود ⇒ همان ویرایشِ کلِ عکس، پایین‌تر
-            from . import product_scene
-
             with media.reading(source_image.image) as source_path:
                 cut = product_scene.cutout(source_path, store=product.store)
             if cut is not None:
                 image_path = product_scene.render(
                     client, cut, parsed.get("scene_en") or "", kind, (width, height), out_dir, seed, f"product_{product.id}_{seed}")
                 workflow_version = product_scene.WORKFLOW
+                if cut.info.get("drawing"):
+                    drawing_note = product_scene.DRAWING_NOTE
 
         if image_path is not None:
             patched = None
@@ -596,6 +631,8 @@ def generate_image_task(self, job_id, product_id, kind, style="", instructions="
         billing.commit(quota)  # a real file exists — now it counts
         job.mark_progress(2, "")
         warning = {"warning": f"پیش از انتشار نگاهش کنید: {'، '.join(cover_meta['cover_check']['left'])}"} if (cover_meta.get("cover_check") or {}).get("left") else {}
+        if drawing_note and not warning:
+            warning = {"warning": drawing_note}
         job.mark_completed({"image_id": generated.id, "image_url": generated.image.url, **warning})
         return {"image_id": generated.id}
     except Exception as exc:  # noqa: BLE001

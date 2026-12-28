@@ -1,0 +1,51 @@
+{
+  "workflow": "flux_beside",
+  "version": "v1",
+  "description": "FLUX.1-dev FP8 image-to-image on ONE HALF of a double picture: the finished picture stays as it is (black in the mask) and the model paints the other half next to it, so both show the same person. Used by apps/content/same_person.py.",
+  "inputs": {
+    "image": [
+      "16",
+      "image"
+    ],
+    "positive": [
+      "4",
+      "text"
+    ],
+    "negative": [
+      "3",
+      "text"
+    ],
+    "seed": [
+      "2",
+      "seed"
+    ],
+    "steps": [
+      "2",
+      "steps"
+    ],
+    "denoise": [
+      "2",
+      "denoise"
+    ],
+    "guidance": [
+      "19",
+      "guidance"
+    ],
+    "width": [
+      "17",
+      "width"
+    ],
+    "height": [
+      "17",
+      "height"
+    ],
+    "filename_prefix": [
+      "7",
+      "filename_prefix"
+    ],
+    "mask": [
+      "20",
+      "image"
+    ]
+  }
+}

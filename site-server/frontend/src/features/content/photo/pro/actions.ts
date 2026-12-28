@@ -37,7 +37,7 @@ export const ACTION_MAX_STEPS = 80;
 
 /** لایه‌هایی که بی‌پیکسلِ این عکس‌اند و روی هر عکسی می‌نشینند */
 const PORTABLE = new Set(["text", "shape", "adjust"]);
-const RESERVED_KEYS = new Set(["layers", "fv", "liquify"]);
+const RESERVED_KEYS = new Set(["layers", "fv", "liquify", "guides", "comps"]);
 const NO_PATCH = new Set(["id", "type", "src", "parent", "path"]);
 
 /**

@@ -130,6 +130,8 @@ FEATURES: dict[str, dict] = {
     # سطحِ پلتفرم: اپِ موبایل فروشگاهِ تماس را از تنظیماتِ دستگاه برمی‌دارد (notes.resolve_store)
     "mobile.call": {"fn": "apps.mobile.tasks:deferred_process_call", "label": "تبدیل به متن و یادداشتِ تماسِ موبایل", "used": _always, "platform": True,
                     "on_end": "apps.mobile.tasks:on_deferred_end"},
+    "mobile.playbook": {"fn": "apps.mobile.guide_ai:deferred_prepare", "label": "جواب‌های بهترِ راهنمای تماس", "used": _used_ai_flag,
+                        "on_end": "apps.mobile.guide_ai:on_deferred_end"},
     "shoot.vision": {"fn": "apps.shoot.services:deferred_vision", "label": "بررسیِ «محصول پیداست؟» با هوش مصنوعیِ بینایی", "used": _always,
                      "on_end": "apps.shoot.services:on_vision_end"},
 }

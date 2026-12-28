@@ -281,9 +281,12 @@ class EstimateView(APIView):
         q = request.query_params
         _cur, _path, info = services.current_base(s)
         try:
-            plan = planmod.make_plan(info, int(q.get("start")), int(q.get("end")),
-                                     engine=q.get("engine") or "wan22_flf", quality=q.get("quality") or "480p",
-                                     context=int(q.get("context") or 1), max_seconds=services.max_seconds())
+            extend = q.get("mode") == "extend"
+            start = int(info["n_frames"]) if extend else int(q.get("start"))
+            end = start + services.extend_count(info, q) - 1 if extend else int(q.get("end"))
+            plan = services.make_plan(info, "extend" if extend else "picture", start, end,
+                                      engine=q.get("engine") or "wan22_flf", quality=q.get("quality") or "480p",
+                                      context=int(q.get("context") or 1), max_seconds=services.max_seconds())
         except (TypeError, ValueError) as exc:
             return _err(str(exc) if isinstance(exc, planmod.PlanError) else "start و end لازم است.")
         return Response({"plan": services.plan_summary(plan), "estimate": services.estimate(plan, info)})

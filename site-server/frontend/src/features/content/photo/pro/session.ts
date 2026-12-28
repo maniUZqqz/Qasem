@@ -18,7 +18,8 @@ import { newCanvas } from "./gl/raster";
 export type ToolId =
   | "move" | "hand" | "crop" | "straighten" | "persp" | "text" | "brush" | "gradient" | "clone" | "heal" | "spot"
   | "marquee" | "ellipse" | "lasso" | "subject" | "wb" | "redeye" | "pen" | "liquify" | "genfill"
-  | "paint" | "pencil" | "eraser" | "bucket" | "history" | "picker" | "blur" | "sharpen" | "smudge" | "dodge" | "burn" | "sponge";
+  | "paint" | "pencil" | "eraser" | "bucket" | "history" | "picker" | "blur" | "sharpen" | "smudge" | "dodge" | "burn" | "sponge"
+  | "polylasso" | "maglasso" | "patch" | "camove" | "creplace" | "freepen" | "sampler" | "rotateview";
 
 /**
  * ثابت «SAMPLE_TOOLS»: نمونه‌برداریِ ابزار — آرایه با 6 عنصر.
@@ -67,6 +68,14 @@ export type ToolOpts = {
   brushPreset: string;
   /** اسفنج: true = اشباع را زیاد می‌کند، false = کم (دورِ ۸) */
   spongeUp: boolean;
+  /** دورِ ۱۱: کمندِ مغناطیسی (پهنای جستجوی لبه، پیکسلِ صفحه)، وصله، جابه‌جاییِ آگاه از محتوا، جایگزینیِ رنگ، چرخشِ نما */
+  magWidth: number;
+  patchMode: "source" | "destination";
+  camMode: "move" | "extend";
+  camAdapt: number;
+  crTol: number;
+  crMode: "color" | "hue";
+  viewRot: number;
 };
 
 /**
@@ -78,6 +87,7 @@ export const defaultToolOpts = (): ToolOpts => ({
   eyeR: 0.012, eyeAmount: 1, eyeDarken: 0.6, liq: "push", liqSize: 0.08, liqStrength: 0.7, liqRate: 0.5,
   color: "#e11d48", brushKind: "soft", bucketTol: 24, bucketAll: true, bucketContig: true, histSrc: "",
   brushSpacing: 0.14, brushScatter: 0, brushPreset: "", spongeUp: false,
+  magWidth: 10, patchMode: "source", camMode: "move", camAdapt: 0.8, crTol: 26, crMode: "color", viewRot: 0,
 });
 
 /**

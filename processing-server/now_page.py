@@ -174,7 +174,7 @@ class Control:
         with self.lock:
             info = self.jobs.pop(job.uid, None) or {}
             started = info.get("started") or self.clock()
-            self.recent.appendleft({"uid": job.uid, "kind": job.kind, "kind_fa": NI.kind_fa(job.kind), "outcome": outcome,
+            self.recent.appendleft({"uid": job.uid, "kind": job.kind, "kind_fa": NI.job_fa(job.kind, getattr(job, "payload", {})), "outcome": outcome,
                                     "error": NI.mask(error, 200), "seconds": round(self.clock() - started), "at": self.clock(),
                                     "purpose": NI.local_purpose(job.kind, getattr(job, "payload", {}))})
 
@@ -589,7 +589,7 @@ class Now:
             svc = NI.kind_service(info["kind"])
             svc_vram = sum(v for k, v in vram.items() if svc and svc.lower()[:5] in k.lower().replace(" ", ""))
             out.append({
-                "uid": job.uid, "short": job.uid[:8], "kind": info["kind"], "kind_fa": NI.kind_fa(info["kind"]),
+                "uid": job.uid, "short": job.uid[:8], "kind": info["kind"], "kind_fa": NI.job_fa(info["kind"], getattr(job, "payload", {})),
                 "purpose": sr.get("purpose_fa") or NI.local_purpose(info["kind"], getattr(job, "payload", {})),
                 "store": sr.get("store") or "", "title": sr.get("title") or "", "lane": info.get("lane"),
                 "started": info["started"], "progress": info.get("fraction") or 0.0, "message": info.get("message") or "",

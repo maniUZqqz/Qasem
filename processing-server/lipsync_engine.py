@@ -27,7 +27,8 @@ import cv2
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VENDOR = os.path.join(HERE, "vendor", "latentsync")
+#: کدِ شبکه کنارِ همین فایل؛ نامِ پوشه «vendor» نیست، چون آن نام روی گره پوشهٔ داده است و هرگز در بستهٔ کد فرستاده نمی‌شود (updates.SKIP_TOP)
+VENDOR = os.path.join(HERE, "lipsync_net", "latentsync")
 #: اندازهٔ صورتی که مدل می‌بیند، و تعدادِ قابِ هر پنجره
 SIZE, WINDOW = 256, 16
 #: جای سه نقطهٔ صورت (ابروی چپ، ابروی راست، بینی) در قابِ مدل؛ همان الگوی LatentSync، با کشیدگیِ ۲۱۰×۲۸۰ به ۲۵۶×۲۵۶
@@ -269,7 +270,7 @@ class Lips:
         import torch
         from diffusers import AutoencoderKL, DDIMScheduler
 
-        sys.path.insert(0, os.path.join(HERE, "vendor"))
+        sys.path.insert(0, os.path.join(HERE, "lipsync_net"))
         from latentsync.unet import UNet3DConditionModel
 
         self.t, self.steps, self.guidance = torch, steps, guidance

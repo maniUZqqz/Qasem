@@ -241,6 +241,14 @@ export const TOOL_META: Record<string, { en: string; syn: string[] }> = {
   marquee: { en: "Rectangular Marquee", syn: ["انتخاب مربع", "مستطیل", "select box", "rectangle select"] },
   ellipse: { en: "Elliptical Marquee", syn: ["انتخاب دایره", "بیضی", "oval select", "circle select"] },
   lasso: { en: "Lasso", syn: ["لاسو", "کمند", "انتخاب آزاد", "freehand select"] },
+  polylasso: { en: "Polygonal Lasso", syn: ["کمند چندضلعی", "خط راست", "polygon select"] },
+  maglasso: { en: "Magnetic Lasso", syn: ["کمند مغناطیسی", "آهنربایی", "چسبیدن به لبه", "magnetic"] },
+  patch: { en: "Patch", syn: ["وصله", "ترمیم ناحیه", "حذف عیب", "patch tool"] },
+  camove: { en: "Content-Aware Move", syn: ["جابجایی هوشمند", "جابه‌جا کردن شیء", "جابه‌جایی آگاه از محتوا", "content aware move", "move object"] },
+  creplace: { en: "Color Replacement", syn: ["تعویض رنگ", "عوض کردن رنگ", "رنگ کالا", "color replacement", "recolor"] },
+  freepen: { en: "Freeform Pen", syn: ["قلم آزاد", "مسیر دستی", "freeform pen", "draw path"] },
+  sampler: { en: "Color Sampler / Info", syn: ["نمونه گیر", "اطلاعات", "کد رنگ", "info panel", "color sampler", "rgb", "hex"] },
+  rotateview: { en: "Rotate View", syn: ["چرخش نما", "چرخاندن صفحه", "rotate view"] },
   subject: { en: "Select Subject", syn: ["سوژه", "انتخاب خودکار", "quick selection", "auto select", "object select"] },
   wb: { en: "White Balance Picker", syn: ["قطره چکان", "تعادل سفیدی", "رنگ زدگی", "eyedropper", "white balance", "color cast"] },
   redeye: { en: "Red Eye", syn: ["قرمزی چشم", "چشم قرمز", "red-eye"] },
@@ -495,7 +503,10 @@ export function buildCommands(tools: ToolMeta[], extra: Command[] = []): Command
 
   // ── ابزارها: هر ابزارِ نوارِ کناری یک دستور (منوی «نما ← ابزارها» و «انتخاب» برای ابزارهای انتخاب…)
   const toolMenu = (id: string): { menu: MenuId; group: string } => {
-    if (["marquee", "ellipse", "lasso", "subject"].includes(id)) return { menu: "select", group: "ابزارهای انتخاب" };
+    if (["marquee", "ellipse", "lasso", "polylasso", "maglasso", "subject"].includes(id)) return { menu: "select", group: "ابزارهای انتخاب" };
+    if (["patch", "camove"].includes(id)) return { menu: "image", group: "ابزارهای ترمیم" };
+    if (id === "creplace") return { menu: "layer", group: "ابزارهای نقاشی" };
+    if (id === "freepen") return { menu: "layer", group: "ابزارهای ساخت" };
     if (["clone", "heal", "spot", "redeye"].includes(id)) return { menu: "image", group: "ابزارهای ترمیم" };
     if (id === "liquify") return { menu: "filter", group: "ابزارهای ویژه" };
     if (id === "genfill") return { menu: "select", group: "استفاده از انتخاب" };

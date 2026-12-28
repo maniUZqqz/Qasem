@@ -145,6 +145,7 @@ export const PAGES: PanelPage[] = [
   // «چت آزمایشی»: ابزارِ امتحانِ ایجنتِ فروش است، نه صفحهٔ کار؛ دکمهٔ «چت فروش (آزمایشی)» در سربرگِ فروشگاه و پیوندِ زیرِ «ایجنت فروش» به آن می‌رسانَد (منوی ۱۴۰۵/۰۹/۱۶)
   { key: "chat", section: "sales", label: "چت آزمایشی", icon: "chat", to: (id) => `/stores/${id}/chat`, menu: false },
   { key: "outreach", section: "sales", label: "بازاریابی تلفنی", icon: "mic", to: (id) => `/stores/${id}/outreach` },
+  { key: "call_guide", section: "sales", label: "راهنمای تماس", icon: "mic", to: (id) => `/stores/${id}/call-guide` },
 
   // ----------------------------------------------------- تجارت خارجی
   { key: "trade_home", section: "trade", label: "نمای کلیِ تجارت", icon: "dashboard", to: (id) => `/stores/${id}/trade`, end: true },

@@ -118,7 +118,7 @@ export default function VersionCard({
         </p>
       ) : (v.audio as { op?: string }).op && (v.audio as { op?: string }).op !== "keep" ? (
         <p className="text-sm" style={{ color: "var(--text-2)" }} data-testid="regen-version-summary">
-          صدا: {audioText(v.audio)}{v.mode === "audio" ? " · تصویر دست نخورد" : ""}
+          صدا: {audioText(v.audio)}{v.mode === "audio" ? " · تصویر دست نخورد" : v.mode === "extend" ? " · بخشِ تازه بی‌صداست" : ""}
         </p>
       ) : null}
 
@@ -149,7 +149,7 @@ export default function VersionCard({
           compact
           beforeUrl={v.urls.before}
           afterUrl={v.urls.after}
-          beforeLabel={v.mode === "cut" ? "قبل (با بازه)" : "قبل (اصل)"}
+          beforeLabel={v.mode === "cut" ? "قبل (با بازه)" : v.mode === "extend" ? "پایانِ فعلی" : "قبل (اصل)"}
           afterLabel={v.mode === "cut" ? `بعد (بازه حذف شد)` : `بعد (نسخهٔ ${fa(v.number)})`}
           note={v.mode === "cut"
             ? "هر دو با صدا: «قبل» دو ثانیه پیش و پس از بازه را دارد و «بعد» همان دو ثانیه را بی بازه، پشتِ هم."
@@ -157,7 +157,7 @@ export default function VersionCard({
         />
       )}
 
-      {ready && v.mode !== "picture" && v.assemble.checks && (
+      {ready && v.mode !== "picture" && v.mode !== "extend" && v.assemble.checks && (
         <div className="flex flex-wrap gap-1.5 text-xs" data-testid="regen-audio-checks">
           {Object.entries(v.assemble.checks).map(([k, c]) => (
             <Badge key={k} tone={c.ok ? "ok" : "bad"}>
@@ -170,7 +170,7 @@ export default function VersionCard({
         </div>
       )}
 
-      {ready && v.mode === "picture" && (
+      {ready && (v.mode === "picture" || v.mode === "extend") && (
         <div className="grid gap-3 md:grid-cols-2">
           {v.urls.piece && (
             <div className="space-y-1">

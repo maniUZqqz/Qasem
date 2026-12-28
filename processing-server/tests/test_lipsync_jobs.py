@@ -35,7 +35,11 @@ class Lipsync(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.TemporaryDirectory()
         self.addCleanup(self.d.cleanup)
-        self.agent = types.SimpleNamespace(DATA=self.d.name, JobError=Err, Cancelled=KeyboardInterrupt, FFMPEG="ffmpeg", MANAGER=None)
+        self.agent = types.SimpleNamespace(DATA=self.d.name, JobError=Err, Cancelled=KeyboardInterrupt, MANAGER=None)
+        import edit_render
+        found = mock.patch.object(edit_render, "ffmpeg_exe", return_value="C:/kit/ffmpeg.exe")
+        self.ffmpeg = found.start()
+        self.addCleanup(found.stop)
         self.engine = os.path.join(self.d.name, "engine.py")
         with open(self.engine, "w", encoding="utf-8") as f:
             f.write(ENGINE)
@@ -68,6 +72,16 @@ class Lipsync(unittest.TestCase):
             J.run(self.job("a.mp4"), self.agent)
         self.assertTrue(c.exception.retryable)
         self.assertEqual(J.missing(self.d.name), ["latentsync_unet", "whisper/tiny.pt", "vae", "venvs/lipsync"])
+
+    def test_the_engine_gets_the_ffmpeg_of_this_computer(self):
+        """نامِ خالیِ «ffmpeg» روی سیستمی که آن را در PATH ندارد همهٔ لب‌خوانی‌ها را می‌انداخت (سیستمِ پردازش، ۱۴۰۵/۱۰/۰۷)."""
+        with open(self.engine, "w", encoding="utf-8") as f:
+            f.write("import json, sys; print('NMRESULT ' + json.dumps([{'faces': 0, 'ff': sys.argv[sys.argv.index('--ffmpeg') + 1]}]))")
+        self.assertEqual(self.run_it(self.job("a.mp4"))["scenes"][0]["ff"], "C:/kit/ffmpeg.exe")
+        self.ffmpeg.return_value = None
+        with self.assertRaisesRegex(Err, "ffmpeg") as c:
+            self.run_it(self.job("a.mp4"))
+        self.assertFalse(c.exception.retryable)
 
     def test_numbers_stay_in_range(self):
         cmd = J.command("py", "D", [("v", "a")], ["o"], {"steps": 900, "guidance": "x"}, "ff")

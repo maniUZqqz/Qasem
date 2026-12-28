@@ -761,6 +761,13 @@ function CallDetail({ uid, onChanged }: { uid: string; onChanged: () => void }) 
         {list("قول‌ها", c.commitments)}
         {list("قدم‌های بعدی", c.next_steps)}
       </div>
+      {c.guide?.map((g: Dict) => (
+        <div key={g.client_key} className="my-3">
+          <div className="text-sm font-bold">یادداشتِ «راهنمای تماس»{g.outcome_label ? ` — ${g.outcome_label}` : ""}</div>
+          {g.notes && <p className="whitespace-pre-wrap text-sm leading-7">{g.notes}</p>}
+          {list("مشتری گفت", g.taps.map((t: Dict) => t.title))}
+        </div>
+      ))}
       {c.transcript && (
         <div className="mt-3">
           <div className="text-sm font-bold">متنِ تماس</div>

@@ -37,6 +37,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from services.video.regen import assemble as asm
+from services.video.regen import extend as extendmod
 from services.video.regen import media, seams
 from services.video.regen import plan as planmod
 from services.video.regen import stitch
@@ -438,19 +439,28 @@ PROMPT_SYSTEM = (
     "setting, lighting, colours and camera of the surrounding shot, smooth natural continuous motion, no cuts, "
     "no text. Never mention frames, gaps or editing. Answer as JSON: {\"prompt\": \"...\"}"
 )
+#: همان برای «درازتر کردن»: بعد از تکه فریمی نیست که به آن برسد
+EXTEND_SYSTEM = (
+    "You write prompts for an image-to-video model (Wan 2.2) that continues an existing video shot after its last "
+    "frame. Turn the user's request (often in Persian) into ONE English prompt of 40-90 words: first what moves and "
+    "how, step by step, then the subject and setting in a few words. Keep the same subject identity, clothes, "
+    "setting, lighting, colours and camera, smooth natural continuous motion, no cuts, no text. Never mention "
+    "frames or editing. Answer as JSON: {\"prompt\": \"...\"}"
+)
 QUALITY_TAIL = ("smooth natural continuous motion, same scene, same lighting and camera as the surrounding shot, "
                 "consistent identity, photorealistic, no cuts")
 
 
-def model_prompt(store, text: str) -> tuple[str, str]:
-    """(پرامپتِ انگلیسیِ مدل، از کجا آمد). آدمی که در تکهٔ تازه ساخته شود لباسِ کامل دارد (services.ai.modest). ورودی: فروشگاه، متنِ کاربر."""
+def model_prompt(store, text: str, system: str = PROMPT_SYSTEM) -> tuple[str, str]:
+    """(پرامپتِ انگلیسیِ مدل، از کجا آمد). آدمی که در تکهٔ تازه ساخته شود لباسِ کامل دارد (services.ai.modest).
+    ورودی: فروشگاه، متنِ کاربر، دستورِ مدلِ متنی (EXTEND_SYSTEM برای درازتر کردن)."""
     from services.ai.modest import modest_people
 
-    prompt, source = _translated_prompt(store, text)
+    prompt, source = _translated_prompt(store, text, system)
     return (prompt if source == "default" else modest_people(prompt)), source
 
 
-def _translated_prompt(store, text: str) -> tuple[str, str]:
+def _translated_prompt(store, text: str, system: str = PROMPT_SYSTEM) -> tuple[str, str]:
     """(پرامپتِ انگلیسی، از کجا آمد). متنِ انگلیسی بی‌تغییر؛ فارسی با همان مدلِ متنیِ سامانه."""
     text = (text or "").strip()
     if not text:
@@ -463,7 +473,7 @@ def _translated_prompt(store, text: str) -> tuple[str, str]:
 
         provider = text_provider(store)
         models = models_for(TASK_REASONING)
-        result = provider.generate_json(models[0], f"User request:\n{text}", system=PROMPT_SYSTEM, timeout=120)
+        result = provider.generate_json(models[0], f"User request:\n{text}", system=system, timeout=120)
         # generate_json returns (parsed_dict, raw_text) — every provider (Ollama, the API client, the routed one).
         # The old code treated that tuple as the dict, so the translation never worked and a Persian request
         # always reached the video model untranslated.
@@ -609,9 +619,22 @@ def _is_text_video(session: RegenSession) -> bool:
     return bool(m) and is_text_video(UploadedVideo.objects.filter(pk=int(m.group(1)), store=session.store).first())
 
 
+def extend_count(info: dict, data) -> int:
+    """خواستهٔ «چند ثانیه درازتر» ⇒ تعدادِ فریم (بینِ extend.MIN_SECONDS و MAX_SECONDS؛ پیش‌فرض ۵ ثانیه)."""
+    seconds = _num(data, "seconds", 5, extendmod.MIN_SECONDS, extendmod.MAX_SECONDS)
+    return max(4, int(round(seconds * float(info["fps"]))))
+
+
+def make_plan(info: dict, mode: str, start: int, end: int, **kw) -> dict:
+    """طرحِ تولید: «تکه» وسطِ ویدیو (plan.make_plan) یا «درازتر کردن» بعد از پایانِ آن (extend.make_plan)."""
+    if mode == "extend":
+        return extendmod.make_plan(info, end - start + 1, **kw)
+    return planmod.make_plan(info, start, end, **kw)
+
+
 def create_version(session: RegenSession, user, data: dict) -> RegenVersion:
     """نسخهٔ تازه. mode=picture: تکه با مدل (و اگر audio داده شد، صدای بازه هم)؛ audio: فقط صدای بازه، همین سرور،
-    بی سرورِ پردازش؛ cut: بازه از تصویر و صدا حذف و دو طرف به هم چسبانده می‌شود."""
+    بی سرورِ پردازش؛ cut: بازه از تصویر و صدا حذف و دو طرف به هم چسبانده می‌شود؛ extend: `seconds` ثانیهٔ تازه بعد از آخرین فریم."""
     from apps.billing import services as billing
     from apps.billing.models import Usage
 
@@ -620,16 +643,20 @@ def create_version(session: RegenSession, user, data: dict) -> RegenVersion:
     if session.versions.filter(state__in=RegenVersion.ACTIVE).exists():
         raise RegenError("یک نسخه همین حالا در حالِ ساخت است؛ تا تمام شود صبر کنید یا لغوش کنید.")
     base_version, _path, info = current_base(session)
-    try:
-        start, end = int(data.get("start")), int(data.get("end"))
-    except (TypeError, ValueError):
-        raise RegenError("شروع و پایانِ بازه (شمارهٔ فریم) لازم است.")
     mode = str(data.get("mode") or "picture")
-    if mode not in ("picture", "audio", "cut"):
+    if mode not in ("picture", "audio", "cut", "extend"):
         raise RegenError("نوعِ کار نامعتبر است.")
-    if mode == "picture" and _is_text_video(session):
+    if mode == "extend":
+        start = int(info["n_frames"])
+        end = start + extend_count(info, data) - 1
+    else:
+        try:
+            start, end = int(data.get("start")), int(data.get("end"))
+        except (TypeError, ValueError):
+            raise RegenError("شروع و پایانِ بازه (شمارهٔ فریم) لازم است.")
+    if mode in ("picture", "extend") and _is_text_video(session):
         raise RegenError(TEXT_VIDEO)
-    spec = audio_spec(session, data.get("audio")) if mode != "cut" else {}
+    spec = audio_spec(session, data.get("audio")) if mode in ("picture", "audio") else {}
     if mode == "audio" and spec.get("op", "keep") == "keep":
         raise RegenError("برای «فقط صدا» یکی از «بی‌صدا، آرام‌تر، صدای تازه» را انتخاب کنید.")
     if mode in ("audio", "cut"):
@@ -647,8 +674,8 @@ def create_version(session: RegenSession, user, data: dict) -> RegenVersion:
     blend = data.get("blend")
     blend = None if blend in (None, "", "auto") else max(0, min(8, int(blend)))
     try:
-        plan = planmod.make_plan(info, start, end, engine=engine, quality=quality, context=context, blend=blend,
-                                 max_seconds=max_seconds())
+        plan = make_plan(info, mode, start, end, engine=engine, quality=quality, context=context, blend=blend,
+                         max_seconds=max_seconds())
     except planmod.PlanError as exc:
         raise RegenError(str(exc))
     seed = data.get("seed")
@@ -664,7 +691,7 @@ def create_version(session: RegenSession, user, data: dict) -> RegenVersion:
             raise RegenError(f"سهمیهٔ ثانیهٔ ویدیو کافی نیست ({exc}).")
         version = RegenVersion.objects.create(
             session=session, number=number, base=base_version, created_by=user, start_frame=start, end_frame=end,
-            mode="picture", audio=spec,
+            mode=mode, audio=spec,
             prompt=str(data.get("prompt") or "")[:4000], engine=engine, quality=plan["quality"], seed=seed,
             context=context, blend=blend, plan=plan_summary(plan), usage_id=getattr(usage, "pk", None),
             negative_prompt=planmod.NEGATIVE, message="در صف")
@@ -731,9 +758,9 @@ def start_version(version: RegenVersion) -> RegenVersion:
     session = version.session
     try:
         base_path, info = base_of(session, version)
-        plan = planmod.make_plan(info, version.start_frame, version.end_frame, engine=version.engine,
-                                 quality=version.quality, context=version.context, blend=version.blend,
-                                 max_seconds=max_seconds() + 1)
+        plan = make_plan(info, version.mode, version.start_frame, version.end_frame, engine=version.engine,
+                         quality=version.quality, context=version.context, blend=version.blend,
+                         max_seconds=max_seconds() + 1)
         vdir = abs_path(version.dir_rel)
         tag = f"s{session.pk}v{version.number}_{version.seed % 100000}"
         s_names, e_names, files = stitch.model_inputs(plan, info, base_path, vdir / "inputs", tag)
@@ -743,7 +770,7 @@ def start_version(version: RegenVersion) -> RegenVersion:
                 (vdir / f"{key}.jpg").write_bytes(media.jpeg(media.read_frame(base_path, info, idx), width=640))
                 version.files[key] = f"{version.dir_rel}/{key}.jpg"
         _set(version, progress=0.05, message="نوشتنِ پرامپتِ مدل", files=version.files)
-        prompt, source = model_prompt(session.store, version.prompt)
+        prompt, source = model_prompt(session.store, version.prompt, EXTEND_SYSTEM if version.mode == "extend" else PROMPT_SYSTEM)
         models = _models_on_nodes()
         graph = planmod.build_graph(plan, prompt=prompt, negative=version.negative_prompt or planmod.NEGATIVE,
                                     seed=version.seed, start_names=s_names, end_names=e_names,
@@ -884,8 +911,9 @@ def _previews(version: RegenVersion, base_path: Path, info: dict, result: Path, 
     vdir = abs_path(version.dir_rel)
     pad = int(round(PREVIEW_PAD_SECONDS * info["fps"]))
     start, end = version.start_frame, version.end_frame
-    lo, hi = max(0, start - pad), min(info["n_frames"] - 1, end + pad)
-    media.encode_window(base_path, info, vdir / "before.mp4", lo, hi)
+    extended = version.mode == "extend"           # تکه بعد از پایانِ پایه است ⇒ «قبل» همان دو ثانیهٔ آخر است
+    lo, hi = max(0, start - pad), min((out_info if extended else info)["n_frames"] - 1, end + pad)
+    media.encode_window(base_path, info, vdir / "before.mp4", lo, min(hi, info["n_frames"] - 1))
     if cut:
         # بعد از برش: همان دو ثانیه قبل از جای خالی و دو ثانیه بعد از آن، پشتِ هم
         a_lo, a_hi = lo, min(out_info["n_frames"] - 1, start + pad - 1)
@@ -971,9 +999,9 @@ def _stitch_picture(version: RegenVersion) -> RegenVersion:
     try:
         job = ComputeJob.objects.get(uid=version.compute_job)
         base_path, info = base_of(session, version)
-        plan = planmod.make_plan(info, version.start_frame, version.end_frame, engine=version.engine,
-                                 quality=version.quality, context=version.context, blend=version.blend,
-                                 max_seconds=max_seconds() + 1)
+        plan = make_plan(info, version.mode, version.start_frame, version.end_frame, engine=version.engine,
+                         quality=version.quality, context=version.context, blend=version.blend,
+                         max_seconds=max_seconds() + 1)
         outs = compute.job_root(job) / "outputs"
         by_chunk: dict[int, list] = {}
         for p in outs.glob("*.png"):
@@ -983,13 +1011,19 @@ def _stitch_picture(version: RegenVersion) -> RegenVersion:
         gen = stitch.GenFrames(stitch.gen_index_files(plan, by_chunk), plan)
         work.mkdir(parents=True, exist_ok=True)
         piece = work / "piece.mkv"
+        # بعد از پایانِ ویدیو فریمی نیست که رنگِ مدل را مهار کند ⇒ رنگِ هر فریم به رنگِ آخرین فریم برگردانده می‌شود
+        track = extendmod.tone_track(plan, gen, media.read_frame(base_path, info, info["n_frames"] - 1)) if version.mode == "extend" else None
         st = stitch.build_piece(plan, gen, info, base_path, piece, seed=version.seed,
-                                on_progress=tick(0.8, 0.86, "تطبیقِ رنگ، زمان و جزئیاتِ تکه"))
+                                on_progress=tick(0.8, 0.86, "تطبیقِ رنگ، زمان و جزئیاتِ تکه"), track=track)
         result = vdir / ("result" + asm.container_for(info))
         with_audio_op = (version.audio or {}).get("op", "keep") != "keep"
         target = work / ("picture" + result.suffix) if with_audio_op else result
-        res = asm.assemble(base_path, info, piece, plan["start"], plan["end"], target, work,
-                           on_progress=tick(0.86, 0.94, "چسباندنِ تکه در ویدیو"))
+        extended = version.mode == "extend"
+        if extended:
+            res = extendmod.append(base_path, info, piece, plan["count"], target, work, on_progress=tick(0.86, 0.94, "چسباندن به پایانِ ویدیو"))
+        else:
+            res = asm.assemble(base_path, info, piece, plan["start"], plan["end"], target, work,
+                               on_progress=tick(0.86, 0.94, "چسباندنِ تکه در ویدیو"))
         arep = None
         if with_audio_op:
             RegenVersion.objects.filter(pk=version.pk).update(progress=0.94, message="تغییرِ صدای بازه")
@@ -998,7 +1032,9 @@ def _stitch_picture(version: RegenVersion) -> RegenVersion:
         RegenVersion.objects.filter(pk=version.pk).update(progress=0.95, message="وارسیِ درزها و پیش‌نمایش")
         out_info = media.probe(result)
         media.save_index(out_info, vdir / "index.json")
-        sm = seams.measure(base_path, info, result, out_info, plan["start"], plan["end"])
+        # درازتر کردن فقط درزِ آغاز دارد؛ فریم‌های پیش از آن در نتیجه همان فریم‌های پایه‌اند
+        ref, ref_info = (result, out_info) if extended else (base_path, info)
+        sm = seams.measure(ref, ref_info, result, out_info, plan["start"], plan["end"])
         files, window = _previews(version, base_path, info, result, out_info, cut=False)
         stats = dict(version.stats)
         stats.update({"stitch": st, "assemble": res, "result_info": media.summary(out_info),

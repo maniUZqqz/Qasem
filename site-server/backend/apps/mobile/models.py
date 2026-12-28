@@ -534,3 +534,7 @@ class ProfileLookup(models.Model):
         verbose_name_plural = "نتیجه‌های جستجوی پیام‌رسان"
         ordering = ["-looked_up_at", "-id"]
         indexes = [models.Index(fields=["number", "platform", "-looked_up_at"])]
+
+
+# ------------------------------------------------------------------ «راهنمای تماس»
+from .guide_models import CallGuideSession, CallGuideTap, CallPlaybook, PlaybookLine  # noqa: E402,F401

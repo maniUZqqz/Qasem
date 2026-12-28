@@ -15,7 +15,7 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from . import assistant_facts, callerid, calls, lookups, monitor, phone, products, sms
+from . import assistant_facts, callerid, calls, guide_sessions, lookups, monitor, phone, products, sms
 from .base import (IsDevice, MobileAPIView, MobileError, PairThrottle, client_ip, log_action, require_fields)
 from .models import (MobileActionLog, MobileCall, MobileContact, MobileDevice, MobileSettings, SmsMessage, hash_token,
                      new_device_token)
@@ -471,6 +471,8 @@ class CallDetailView(MobileAPIView):
         data = calls.call_dict(c, detail=True)
         data["profiles"] = lookups.latest_profiles(c.number)
         data["consent"] = calls.consent_state(c.number)
+        # یادداشت و دکمه‌های «راهنمای تماس» ِ همین تماس (فقط از فروشگاه‌های خودِ کاربر)
+        data["guide"] = guide_sessions.for_call(request.user, c)
         return Response(data)
 
 

@@ -138,7 +138,8 @@ export type GeoState = {
   crop: Rect;
 };
 
-export type ViewState = { s: number | null; x: number; y: number };
+/** r = چرخشِ نما به درجه (فقط نمایش؛ عکس عوض نمی‌شود) */
+export type ViewState = { s: number | null; x: number; y: number; r?: number };
 
 /** هندسهٔ بی‌اثر — برای نمای «بوم» (frame-first) که فقط زوم و جابه‌جایی دارد: `new Geo(Wf, Hf, GEO_IDENTITY, true, …)` */
 export const GEO_IDENTITY: GeoState = {
@@ -184,12 +185,16 @@ export class Geo {
     [this.Wt, this.Ht] = innerRect(turned ? this.ph : this.pw, turned ? this.pw : this.ph, g.straighten);
     const c = showFull ? { x: 0, y: 0, w: 1, h: 1 } : g.crop;
     this.frame = { x0: c.x * this.Wt, y0: c.y * this.Ht, w: Math.max(1, c.w * this.Wt), h: Math.max(1, c.h * this.Ht) };
-    this.fitS = Math.max(0.01, Math.min((box.w * 0.94) / this.frame.w, (box.h * 0.94) / this.frame.h));
+    // نمای چرخیده: کادرِ محیطیِ قابِ چرخیده باید در پنجره جا شود
+    const va = ((view.r ?? 0) * Math.PI) / 180;
+    const ac = Math.abs(Math.cos(va));
+    const as = Math.abs(Math.sin(va));
+    this.fitS = Math.max(0.01, Math.min((box.w * 0.94) / (this.frame.w * ac + this.frame.h * as), (box.h * 0.94) / (this.frame.w * as + this.frame.h * ac)));
     this.s = view.s ?? this.fitS;
     const fcx = this.frame.x0 + this.frame.w / 2;
     const fcy = this.frame.y0 + this.frame.h / 2;
     // T (پیکسلِ قابِ تبدیل‌شده) ⇐ صفحه:  p_screen = center + s·(T − fc)
-    const A_toScreen = mul(tr(box.w / 2 + view.x, box.h / 2 + view.y), mul(sc(this.s, this.s), tr(-fcx, -fcy)));
+    const A_toScreen = mul(tr(box.w / 2 + view.x, box.h / 2 + view.y), mul(view.r ? rot(view.r) : I3, mul(sc(this.s, this.s), tr(-fcx, -fcy))));
     // پرسپکتیو: خروجی (pw×ph) ⇐ سند
     const Hq = q ? mul(unitToQuad([q.tl, q.tr, q.br, q.bl].map((p) => [p[0] * Wo, p[1] * Ho] as Pt2) as [Pt2, Pt2, Pt2, Pt2]), sc(1 / this.pw, 1 / this.ph)) : I3;
     // تصویرِ خروجیِ پرسپکتیو ⇒ T

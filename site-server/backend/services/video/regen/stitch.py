@@ -233,8 +233,9 @@ def smoothstep(x: float) -> float:
 
 
 def build_piece(plan: dict, gen: GenFrames, info: dict, base_path, out_path, *, seed: int = 1,
-                on_progress=None) -> dict:
-    """فریم‌های start…end ِ تازه را در out_path (x264 ِ تقریباً بی‌اتلاف، اندازه و fps ِ منبع) می‌نویسد."""
+                on_progress=None, track=None) -> dict:
+    """فریم‌های start…end ِ تازه را در out_path (x264 ِ تقریباً بی‌اتلاف، اندازه و fps ِ منبع) می‌نویسد.
+    track: اصلاحِ رنگِ هر فریمِ مدل، آرایهٔ (G+1, 2, 3) (extend.tone_track)؛ بی آن رنگ فقط بینِ دو سرِ تکه میان‌یابی می‌شود."""
     W, H = int(info["width"]), int(info["height"])
     G = plan["G"]
     start, end, count = plan["start"], plan["end"], plan["count"]
@@ -295,6 +296,8 @@ def build_piece(plan: dict, gen: GenFrames, info: dict, base_path, out_path, *, 
             img = from_model(img, plan, W, H)
             gain = (1 - tau) * cp_s[0] + tau * cp_e[0]
             off = (1 - tau) * cp_s[1] + tau * cp_e[1]
+            if track is not None:
+                gain, off = (1 - f) * track[min(G, k0)] + f * track[min(G, k0 + 1)]
             img = apply_color(img, gain, off)
             img = sharpen(img, (1 - tau) * sh_s + tau * sh_e)
             img = add_grain(img, (1 - tau) * gr_s + tau * gr_e, rng)

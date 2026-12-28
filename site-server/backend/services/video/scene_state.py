@@ -225,6 +225,14 @@ ON_CAMERA = (
     "the person faces the camera and looks at the viewer, face clearly visible and well lit, "
     "mouth relaxed, head steady"
 )
+#: «آدمِ گوینده در تصویر»: کادر و حرکتِ خودش را دارد. با متنِ خودِ صحنه (مثلاً زانو زدن و کشش) صورت کوچک و نیم‌رخ می‌شد و لب‌خوانی دیده نمی‌شد.
+SPEAKER_SHOT = "Medium shot from the waist up at eye level, space above the head, the person looks straight into the camera"
+SPEAKER_NOBODY = "Candid photo of a friendly Iranian presenter in modest everyday clothes"
+#: دست در کادر نیست: دستِ تازه‌واردِ کنارِ صورت بیشتر از همه بدشکل می‌شد
+SPEAKER_MOTION = (
+    "the person talks to the viewer in a calm friendly way, small natural nods, the eyebrows and the shoulders move a little, "
+    "the person blinks and breathes, the camera stays still"
+)
 TALKING_NEGATIVE = "talking, speaking, open mouth, moving lips, lip movement, chewing"
 
 #: English words in a scene description that mean a person is in the frame.
@@ -367,6 +375,34 @@ def mentions_people(text: str) -> bool:
     """Does this text put a person — or a part of one — in the frame?"""
     text = text or ""
     return bool(_PEOPLE.search(people_only(text)) or _BODY.search(text))          # «model CUDU23» و «male thread» آدم نیستند
+
+
+#: جای صحنه: «… in a sunny living room, soft daylight» (نه «in front of him»)
+_ROOM = re.compile(r"\b(?:in|at|on) (?:a|an|the|his|her|their) (?!front\b|floor\b|mat\b|hand)[^.]*", re.IGNORECASE)
+
+
+def speaks_on_camera(scene) -> bool:
+    """آیا مشتری برای این صحنه «آدمِ گوینده در تصویر» را روشن کرده است؟"""
+    return bool(getattr(scene, "speaker_on_camera", False))
+
+
+def person_look(scene) -> str:
+    """جمله‌ای که ظاهرِ آدمِ صحنه را می‌گوید («Candid photo of an Iranian man with …»)؛ بی آدم ⇒ خالی، گویندهٔ بی‌شرح ⇒ ``SPEAKER_NOBODY``.
+
+    دو صحنه با یک جملهٔ یکسان همان یک نفرند (``apps/content/same_person.py``)."""
+    lines = [s.strip(" .") for s in re.split(r"(?<=[.!?])\s+", getattr(scene, "visual_prompt", "") or "")]
+    return next((s for s in lines if s and _PEOPLE.search(people_only(s))), SPEAKER_NOBODY if speaks_on_camera(scene) else "")
+
+
+def speaker_visual(text: str) -> str:
+    """متنِ صحنهٔ «آدمِ گوینده»: از صحنهٔ سناریو فقط ظاهرِ آدم و جا می‌ماند؛ حالتِ بدن کنار می‌رود و کادر نمای نزدیکِ رو به دوربین می‌شود.
+
+    ورودی: ``visual_prompt``؛ خروجی: متنِ انگلیسی. صحنه‌ای که آدم ندارد (کالا) یک گویندهٔ ساده می‌گیرد، در همان جا.
+    کالا در این نما نیست: صحنه‌های دیگر آن را از عکسِ واقعی نشان می‌دهند و این‌جا فقط از روی واژه شکلِ دیگری می‌گرفت."""
+    lines = [s.strip(" .") for s in re.split(r"(?<=[.!?])\s+", text or "") if s.strip(" .")]
+    look = next((s for s in lines if _PEOPLE.search(people_only(s))), "")
+    rooms = [m.group(0).strip(" ,.") for s in lines if s != look for m in [_ROOM.search(s)] if m]
+    return ". ".join(p for p in (SPEAKER_SHOT, look or SPEAKER_NOBODY, rooms[-1][:1].upper() + rooms[-1][1:] if rooms else "") if p)
 
 
 def people_allowed(scene, product=None, state: "SceneState | None" = None) -> bool:
@@ -844,9 +880,12 @@ def compile_prompt(
     state = without_screens(state, product)
     if shows_screen(motion, product):
         motion = CAMERA_ONLY_MOTION
-    people = (not product_only) and has_people(scene, state)
-    scene_text = _trim_words(visual, VIDEO_SCENE_WORD_BUDGET if people else SCENE_WORD_BUDGET)
-    if attempt > 1 and any(c in _SIMPLIFY_MOTION_FOR for c in causes):
+    on_camera = speaks_on_camera(scene) and not product_only
+    if on_camera:
+        visual, motion = speaker_visual(visual), SPEAKER_MOTION
+    people = (not product_only) and (on_camera or has_people(scene, state))
+    scene_text = _trim_words(visual, VIDEO_SCENE_WORD_BUDGET if people and not on_camera else SCENE_WORD_BUDGET)
+    if attempt > 1 and not on_camera and any(c in _SIMPLIFY_MOTION_FOR for c in causes):
         motion = SIMPLE_MOTION_PERSON if people and is_service(product) else SIMPLE_MOTION
     motion = _trim_words(motion, MOTION_WORD_BUDGET)
     if people and motion:
@@ -860,19 +899,18 @@ def compile_prompt(
         parts.append(NO_SCREENS)
     if motion and not people:
         parts.append(f"Motion: {motion}")
-    on_camera = bool(getattr(scene, "speaker_on_camera", False))
     if people:
         # Right after the motion: it is about the motion of one body part,
         # and it outranks the generic anchors.
         parts.append(ON_CAMERA if on_camera else MOUTH_CLOSED)
     # خدمات کالایی ندارد که «همان بماند»؛ جمله‌اش مدل را به گذاشتنِ یک شیشه یا جعبه وامی‌داشت
     if people:
-        parts.append((_SAME_PERSON if is_service(product) else _SAME_PRODUCT) + PERSON_ANCHORS)
+        parts.append((_SAME_PERSON if on_camera or is_service(product) else _SAME_PRODUCT) + PERSON_ANCHORS)
     else:
         parts.append(QUALITY_ANCHORS)
 
     continuity = state.continuity_prompt() if state else ""
-    if continuity and getattr(scene, "transition", None) != "NEW_SCENE":
+    if continuity and not on_camera and getattr(scene, "transition", None) != "NEW_SCENE":
         parts.append(_trim_words(continuity, CONTINUITY_WORD_BUDGET))
 
     for cause in causes:

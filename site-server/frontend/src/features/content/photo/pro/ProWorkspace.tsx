@@ -72,6 +72,12 @@ import { Stop, DEFAULT_STOPS, canvasGradient } from "./gradients";
 import GradientStopsEditor from "./menu/GradientStopsEditor";
 import { settingsApi } from "../designer/brandApi";
 import { effectCommands } from "./menu/effects";
+import { tools11Commands } from "./menu/tools11Cmds";
+import { Tools11, TOOLS11, type Env as Env11 } from "./tools11/controller";
+import { AlignDialog, CompsCard, FillDialog } from "./tools11/Dialogs";
+import WarpDialog from "./tools11/WarpDialog";
+import { maskBounds, type Box, type Rgba } from "./tools11/img";
+import { alignBoxes, applyComp, applyXformTo, captureComp, addGuide, xformFromStates, type AlignKind, type LayerComp, type Xform } from "./tools11/layerTools";
 import MenuBar from "./menu/MenuBar";
 import { actionCommands, buildCommands, pageCommands, type Command, type Host } from "./menu/registry";
 import "./pro.css";
@@ -121,7 +127,15 @@ const TOOLS: ToolDef[] = [
   { id: "marquee", key: "M", title: "انتخابِ مستطیلی", hint: "بکشید؛ Shift = افزودن، Alt = کم کردن", icon: "M4 4h16v16H4V4Z", dashed: true, sep: true },
   { id: "ellipse", key: "E", title: "انتخابِ بیضی", hint: "بکشید؛ Shift = افزودن، Alt = کم کردن", icon: "M12 5c5 0 9 3 9 7s-4 7-9 7-9-3-9-7 4-7 9-7Z", dashed: true },
   { id: "lasso", key: "L", title: "انتخابِ آزاد (کمند)", hint: "دورِ ناحیه بکشید", icon: "M5 13c0-4 3-8 8-8s7 2 7 5-3 5-8 5c-1 0-2 0-3-.3L7 20l1-3.5C6 16 5 14.5 5 13Z" },
+  { id: "polylasso", key: "", title: "کمندِ چندضلعی", hint: "نقطه‌به‌نقطه کلیک کنید؛ کلیک روی نقطهٔ اول یا دوبار کلیک = بستن؛ Backspace = برداشتنِ آخرین؛ Shift = افزودن، Alt = کم کردن", icon: "M5 7l7-3 7 6-3 9-10-2-1-10Z", dashed: true },
+  { id: "maglasso", key: "", title: "کمندِ مغناطیسی", hint: "یک بار روی لبهٔ شیء بزنید و دورش بروید؛ خط خودش به لبه می‌چسبد؛ کلیک روی نقطهٔ اول = بستن", icon: "M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4H6Zm0 4h4m4 0h4" },
   { id: "subject", key: "W", title: "انتخابِ سوژه", hint: "روی عکس کلیک کنید تا سوژه خودکار انتخاب شود (کیت یا الگوریتمِ سبک)", icon: "M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm-7 18a7 7 0 0 1 14 0" },
+  { id: "patch", key: "", title: "وصله", hint: "دورِ عیب خط بکشید، بعد داخلش را بگیرید و روی یک جای سالم بکشید؛ رنگ و نور خودش یکی می‌شود", icon: "M7 7h10v10H7V7Zm2 3h.01M12 10h.01M15 10h.01M9 14h.01M12 14h.01M15 14h.01M3 9h4M17 15h4", sep: true },
+  { id: "camove", key: "", title: "جابه‌جاییِ آگاه از محتوا", hint: "دورِ کالا خط بکشید، بعد بگیریدش و به جای تازه ببرید؛ جای خالی خودش پر می‌شود", icon: "M4 8h8v8H4V8Zm10 4h7m-3-3 3 3-3 3" },
+  { id: "creplace", key: "", title: "جایگزینیِ رنگ", hint: "روی بخشی که باید رنگش عوض شود بکشید؛ فقط همان رنگ عوض می‌شود و سایه‌روشن می‌ماند (رنگِ تازه را از نوارِ بالا بردارید)", icon: "M4 20l5-1 10-10-4-4L5 15l-1 5Zm10-13 3 3M15 18h5m-2-2v4" },
+  { id: "freepen", key: "", title: "قلمِ آزاد", hint: "با دست بکشید؛ خط صاف و تبدیل به مسیر می‌شود (بعد انتخاب، ماسک یا شکل بسازید)", icon: "M4 17c2-6 5 3 8-3s4-9 8-7M4 21h4" },
+  { id: "sampler", key: "", title: "نمونه‌گیرِ رنگ و اطلاعات", hint: "کدِ رنگِ زیرِ اشاره‌گر را ببینید؛ با کلیک تا چهار نقطه نگه دارید (کلیکِ دوباره = برداشتن)", icon: "M12 8v8m-4-4h8M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z" },
+  { id: "rotateview", key: "", title: "چرخشِ نما", hint: "بکشید تا صفحهٔ کار بچرخد (Shift = گام‌های ۱۵°)؛ دوبار کلیک = صاف. خودِ عکس عوض نمی‌شود", icon: "M20 12a8 8 0 1 1-3-6.2M20 4v5h-5M9 12h6" },
   { id: "wb", key: "I", title: "قطره‌چکانِ تعادلِ سفیدی", hint: "روی یک بخشِ خاکستریِ عکس کلیک کنید تا رنگ‌زدگی برطرف شود", icon: "M14 4l6 6-9 9H5v-6l9-9Zm-2 2 6 6", sep: true },
   { id: "redeye", key: "R", title: "قرمزیِ چشم", hint: "روی مردمکِ قرمز کلیک کنید؛ لکهٔ قرمز خودکار پیدا و اصلاح می‌شود (هر کلیک یک چشم در لایهٔ «قرمزیِ چشم»)", icon: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Zm10-3a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z", sep: true },
   { id: "pen", key: "P", title: "قلم (Pen)", hint: "کلیک = نقطه، کلیک و کشیدن = منحنیِ نرم، کلیک روی نقطهٔ اول = بستن؛ Enter = پایان، Esc = لغو، Backspace = حذفِ آخرین، Alt+کلیک روی نقطه = گوشه/نرم", icon: "M4 20l4-1 11-11-3-3L5 16l-1 4Zm10-14 3 3" },
@@ -372,6 +386,32 @@ export default function ProWorkspace(props: Props) {
   });
   const [brandColors, setBrandColors] = useState<string[]>([]);
   const [fxOpen, setFxOpen] = useState<string | null>(null);
+  // ── دورِ ۱۱
+  const t11 = useRef<Tools11 | null>(null);
+  t11.current ??= new Tools11();
+  const [t11Ver, setT11Ver] = useState(0);
+  const [rulers, setRulersRaw] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem("nm.photo.rulers") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const setRulers = (v: boolean) => {
+    setRulersRaw(v);
+    try {
+      window.localStorage.setItem("nm.photo.rulers", v ? "1" : "0");
+    } catch {
+      /* حافظهٔ مرورگر بسته است */
+    }
+  };
+  const [showGuides, setShowGuides] = useState(true);
+  const [warp, setWarp] = useState<{ mode: "mesh" | "puppet"; source: Rgba; box: Box; keep: boolean; layer: Layer | null } | null>(null);
+  const [fillDlg, setFillDlg] = useState<{ full: Rgba; content: Rgba; layer: Layer } | null>(null);
+  const [alignOpen, setAlignOpen] = useState(false);
+  const lastXform = useRef<Xform | null>(null);
+  const seenEntries = useRef(new WeakSet<object>());
+  const compAt = useRef(-1);
   const [amountOp, setAmountOp] = useState<"grow" | "shrink" | "smooth" | "border" | null>(null);
   const [crOpen, setCrOpen] = useState(false);
   const [savedOpen, setSavedOpen] = useState(false);
@@ -2089,7 +2129,8 @@ export default function ProWorkspace(props: Props) {
         return;
       }
       // قلم (Pen): Enter = پایانِ مسیر، Esc = لغو، Backspace/Delete = حذفِ آخرین نقطه (پیش از «حذفِ لایه» ِ پایین)
-      if (toolRef.current === "pen" && penRef.current(e.key)) { e.preventDefault(); return; }
+      if ((toolRef.current === "pen" || toolRef.current === "freepen") && penRef.current(e.key)) { e.preventDefault(); return; }
+      if (t11.current!.key(e.key)) { e.preventDefault(); return; }
       // برش: Enter = اعمال
       if (toolRef.current === "crop" && e.key === "Enter") { e.preventDefault(); applyCropRef.current(); return; }
       if (e.key === "?" || e.key === "؟") { e.preventDefault(); return setHelp((h) => !h); }
@@ -2162,6 +2203,19 @@ export default function ProWorkspace(props: Props) {
   applyCropRef.current = applyCrop;
   const cancelCropRef = useRef(cancelCrop);
   cancelCropRef.current = cancelCrop;
+  // دورِ ۱۱: عوض‌شدنِ ابزار کارِ نیمه‌تمام (کمند، پیش‌نمایش) را پاک می‌کند
+  useEffect(() => {
+    t11.current!.reset();
+  }, [tool]);
+  // «تبدیلِ دوباره»: هر گامِ تازه‌ای که فقط جا/اندازه/چرخش را عوض کرده به خاطر سپرده می‌شود
+  useEffect(() => {
+    const e = hist.entries[hist.index];
+    if (!e || seenEntries.current.has(e)) return;
+    seenEntries.current.add(e);
+    if (hist.index === 0 || hist.index !== hist.entries.length - 1) return;
+    const t = xformFromStates(hist.entries[hist.index - 1].state, e.state, activeIdRef.current);
+    if (t) lastXform.current = t;
+  }, [hist.entries, hist.index]);
   // ورود به ابزارِ برش ⇒ عکسِ لحظه‌ای برای «انصراف»
   useEffect(() => {
     if (tool === "crop") {
@@ -2184,7 +2238,7 @@ export default function ProWorkspace(props: Props) {
      */
     const onEsc = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (toolRef.current !== "pen" && toolRef.current !== "crop") return;
+      if (toolRef.current !== "pen" && toolRef.current !== "freepen" && toolRef.current !== "crop" && !t11.current!.drawing) return;
       const t = e.target as HTMLElement | null;
       if (t instanceof HTMLInputElement && t.type !== "range" && t.type !== "checkbox" && t.type !== "number") return;
       if (t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || t?.isContentEditable) return;
@@ -2195,7 +2249,7 @@ export default function ProWorkspace(props: Props) {
         cancelCropRef.current();
         return;
       }
-      if (!penRef.current("Escape")) return; // مسیری در جریان نیست
+      if (!t11.current!.key("Escape") && !penRef.current("Escape")) return; // مسیری در جریان نیست
       e.preventDefault();
       e.stopImmediatePropagation();
     };
@@ -2210,6 +2264,13 @@ export default function ProWorkspace(props: Props) {
   const info = TOOLS.find((x) => x.id === tool)!;
 
   // ───────────────────────── نوارِ گزینه‌های ابزار
+  const sizeRange = (label: string, value: number, min: number, max: number, set: (v: number) => void) => (
+    <label className="ws-muted" style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+      {label}
+      <input type="range" min={min} max={max} value={value} onChange={(e) => set(Number(e.target.value))} aria-label={label} />
+      <b>{fa(value)}</b>
+    </label>
+  );
   const redeyeLayer = activeLayer?.type === "redeye" && !activeLayer.locked ? activeLayer : null;
   const sizeSlider = (
     <>
@@ -2353,6 +2414,62 @@ export default function ProWorkspace(props: Props) {
           <button type="button" className={chip(opts.bucketAll)} onClick={() => setOpts({ bucketAll: !opts.bucketAll })} aria-pressed={opts.bucketAll} data-testid="bucket-all" title="روشن: رنگ‌ها از ترکیبِ همهٔ لایه‌ها سنجیده می‌شود؛ خاموش: فقط از خودِ لایهٔ نقاشی">همهٔ لایه‌ها</button>
         </>
       )}
+      {tool === "maglasso" && (
+        <>
+          {sizeRange("پهنای جستجوی لبه", opts.magWidth, 4, 40, (v) => setOpts({ magWidth: v }))}
+          <button type="button" className="ws-btn" onClick={() => t11.current!.finishLasso()} data-testid="lasso-close">بستن و انتخاب</button>
+          <button type="button" className="ws-btn" onClick={() => t11.current!.backLasso()}>برداشتنِ آخرین</button>
+          <button type="button" className="ws-btn" onClick={() => t11.current!.key("Escape")}>لغو</button>
+        </>
+      )}
+      {tool === "polylasso" && (
+        <>
+          <button type="button" className="ws-btn" onClick={() => t11.current!.finishLasso()} data-testid="lasso-close">بستن و انتخاب</button>
+          <button type="button" className="ws-btn" onClick={() => t11.current!.backLasso()}>برداشتنِ آخرین</button>
+          <button type="button" className="ws-btn" onClick={() => t11.current!.key("Escape")}>لغو</button>
+        </>
+      )}
+      {tool === "patch" && (
+        <>
+          <label className="ws-muted">انتخاب یعنی{" "}
+            <select value={opts.patchMode} onChange={(e) => setOpts({ patchMode: e.target.value as "source" | "destination" })} data-testid="patch-mode">
+              <option value="source">عیب (بکشید روی جای سالم)</option><option value="destination">تکهٔ سالم (بکشید روی عیب)</option>
+            </select>
+          </label>
+          <span className="ws-muted">{selection.active ? "داخلِ انتخاب را بگیرید و بکشید" : "اول دورِ ناحیه خط بکشید"}</span>
+        </>
+      )}
+      {tool === "camove" && (
+        <>
+          <label className="ws-muted">کار{" "}
+            <select value={opts.camMode} onChange={(e) => setOpts({ camMode: e.target.value as "move" | "extend" })} data-testid="cam-mode">
+              <option value="move">جابه‌جا کن</option><option value="extend">یک نسخهٔ دیگر بساز</option>
+            </select>
+          </label>
+          {sizeRange("هم‌رنگی با جای تازه", Math.round(opts.camAdapt * 100), 0, 100, (v) => setOpts({ camAdapt: v / 100 }))}
+          <span className="ws-muted">{selection.active ? "داخلِ انتخاب را بگیرید و ببرید" : "اول دورِ کالا خط بکشید"}</span>
+        </>
+      )}
+      {tool === "creplace" && (
+        <>
+          <label className="ws-muted">رنگِ تازه <input type="color" value={opts.color} onChange={(e) => setColor(e.target.value)} data-testid="cr-color" /></label>
+          {sizeRange("اندازه", Math.round(opts.size * 1000), 3, 200, (v) => setOpts({ size: v / 1000 }))}
+          {sizeRange("شباهتِ رنگ", opts.crTol, 5, 80, (v) => setOpts({ crTol: v }))}
+          <label className="ws-muted">حالت{" "}
+            <select value={opts.crMode} onChange={(e) => setOpts({ crMode: e.target.value as "color" | "hue" })}>
+              <option value="color">رنگِ کامل</option><option value="hue">فقط فام</option>
+            </select>
+          </label>
+        </>
+      )}
+      {tool === "rotateview" && (
+        <>
+          {sizeRange("زاویهٔ نما", opts.viewRot, -180, 180, (v) => setOpts({ viewRot: v }))}
+          <button type="button" className="ws-btn" onClick={() => setOpts({ viewRot: 0 })} data-testid="view-reset">صاف</button>
+          <span className="ws-muted">فقط نمایش می‌چرخد؛ عکس عوض نمی‌شود</span>
+        </>
+      )}
+      {tool === "sampler" && <button type="button" className="ws-btn" onClick={() => { t11.current!.samples = []; setT11Ver((v) => v + 1); }}>پاک‌کردنِ نقطه‌ها</button>}
       {tool === "picker" && <span className="ws-muted">روی عکس کلیک کنید تا رنگِ آن نقطه رنگِ پیش‌زمینه شود</span>}
       {tool === "gradient" && (
         <>
@@ -2361,7 +2478,7 @@ export default function ProWorkspace(props: Props) {
           <span className="ws-muted">بکشید؛ لغزنده‌ها در «لایه‌ها»</span>
         </>
       )}
-      {(tool === "marquee" || tool === "ellipse" || tool === "lasso" || tool === "subject") && (
+      {(tool === "marquee" || tool === "ellipse" || tool === "lasso" || tool === "polylasso" || tool === "maglasso" || tool === "subject") && (
         <>
           <label className="pro-opt">
             <span>لبهٔ نرم</span>
@@ -2400,7 +2517,7 @@ export default function ProWorkspace(props: Props) {
           <span className="ws-muted">روی مردمکِ قرمز کلیک کنید · {redeyeLayer ? `${fa(redeyeLayer.eyes.length)} چشم در لایهٔ فعال` : "هر کلیک چشمی به لایهٔ «قرمزیِ چشم» می‌افزاید"}</span>
         </>
       )}
-      {tool === "pen" && (
+      {(tool === "pen" || tool === "freepen") && (
         <>
           <label className="pro-opt">
             <span>لبهٔ نرم</span>
@@ -2515,7 +2632,7 @@ export default function ProWorkspace(props: Props) {
         </>
       )}
       {(tool === "move" || tool === "hand" || tool === "text" || tool === "wb") && <span className="ws-muted">{info.hint}</span>}
-      {(tool === "marquee" || tool === "ellipse" || tool === "lasso") && selection.active && <span className="ws-muted" data-testid="sel-active">انتخاب فعال است</span>}
+      {(tool === "marquee" || tool === "ellipse" || tool === "lasso" || tool === "polylasso" || tool === "maglasso") && selection.active && <span className="ws-muted" data-testid="sel-active">انتخاب فعال است</span>}
       <span className="ws-spacer" />
       <select className="pro-grid-sel" value={opts.grid} onChange={(e) => setOpts({ grid: e.target.value as ToolOpts["grid"] })} aria-label="شبکهٔ راهنما" data-testid="grid-select">
         <option value="off">بی‌شبکه</option>
@@ -2842,6 +2959,12 @@ export default function ProWorkspace(props: Props) {
         layerBox={(id) => { const l = state.layers.find((x) => x.id === id); return l && stage ? stage.layerSize(l) : null; }}
         canvasAspect={frameSpec.Hf / frameSpec.Wf}
       />
+      <CompsCard
+        comps={state.comps ?? []} onSave={() => compSave()} onApply={(c) => compApply(c)}
+        onUpdate={(id) => hist.apply("به‌روزکردنِ ترکیب", (s) => ({ ...s, comps: (s.comps ?? []).map((c) => (c.id === id ? captureComp(s, c.id, c.name) : c)) }))}
+        onRename={(id, name) => hist.apply("نامِ ترکیب", (s) => ({ ...s, comps: (s.comps ?? []).map((c) => (c.id === id ? { ...c, name: name.slice(0, 40) } : c)) }))}
+        onDelete={(id) => hist.apply("حذفِ ترکیب", (s) => ({ ...s, comps: (s.comps ?? []).filter((c) => c.id !== id) }))}
+      />
       <PathsCard
         paths={savedPaths} aspect={frameSpec.Wf / frameSpec.Hf} penPoints={pen.pts.length}
         onSave={savePath} onLoad={(id) => void loadPath(id)}
@@ -3037,7 +3160,7 @@ export default function ProWorkspace(props: Props) {
   const hasPageCmds = !!props.onOpenSettings && !!props.onOpenBatch;
   const actionList = useMemo(() => (savedActs ?? []).map((a) => ({ id: a.id, name: a.name })), [savedActs]);
   const menuCmds = useMemo(
-    () => buildCommands(TOOLS.map((x) => ({ id: x.id, key: x.key, title: x.title, hint: x.hint })), [...effectCommands(), ...(hasPageCmds ? pageCommands() : []), ...actionCommands(actionList)]),
+    () => buildCommands(TOOLS.map((x) => ({ id: x.id, key: x.key, title: x.title, hint: x.hint })), [...effectCommands(), ...tools11Commands(), ...(hasPageCmds ? pageCommands() : []), ...actionCommands(actionList)]),
     [hasPageCmds, actionList],
   );
   /** تصویرِ مبدأِ فیلتر: ترکیبِ همهٔ لایه‌ها یا فقط لایهٔ فعال (PNG، حداکثر ۳۰۰۰ پیکسل) */
@@ -3269,9 +3392,172 @@ export default function ProWorkspace(props: Props) {
       multi: (m) => setMultiMode(m as MultiMode),
       colorTool: (m) => setColorMode(m as ColorMode),
       selectAuto: (k) => void selectAuto(k as "sky" | "focus"),
+      warpMesh: () => openWarp("mesh"),
+      warpPuppet: () => openWarp("puppet"),
+      fillOpacity: () => openFill(),
+      alignLayers: () => setAlignOpen(true),
+      xformAgain: () => xformAgain(false),
+      xformDup: () => xformAgain(true),
+      compSave: () => compSave(),
+      compNext: () => compNext(),
+      rulers: () => setRulers(!rulers),
+      guidesCenter: () => guidesAdd([0.5]),
+      guidesThirds: () => guidesAdd([1 / 3, 2 / 3]),
+      guidesShow: () => setShowGuides((v) => !v),
+      guidesClear: () => hist.apply("پاک‌کردنِ راهنماها", (s) => ({ ...s, guides: { x: [], y: [] } })),
+      rotRight: () => setOpts({ viewRot: ((optsRef.current.viewRot + 15 + 180) % 360) - 180 }),
+      rotLeft: () => setOpts({ viewRot: ((optsRef.current.viewRot - 15 + 540) % 360) - 180 }),
+      rotReset: () => setOpts({ viewRot: 0 }),
     },
   };
   hostRef.current = host;
+
+  // ───────────────────────── دورِ ۱۱
+  const readComposite = (): Rgba | null => {
+    const api = stageRef.current;
+    const full = api?.readFull();
+    return full ? { data: new Uint8ClampedArray(full.data), w: full.w, h: full.h } : null;
+  };
+  /** تصویرِ هم‌اندازهٔ بوم ⇒ لایهٔ نقاشیِ تازه؛ `replaces` = لایه‌ای که جایش را می‌گیرد (پنهان می‌شود). یک گامِ تاریخچه */
+  const addResultLayer = (img: Rgba, label: string, replaces: Layer | null = null) => {
+    if (paints.w <= 1) {
+      const z = paintSize();
+      paints.setSize(z.w, z.h);
+    }
+    const pid = nid();
+    const cv = paints.create(pid);
+    const tmp = document.createElement("canvas");
+    tmp.width = img.w;
+    tmp.height = img.h;
+    tmp.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(img.data), img.w, img.h), 0, 0);
+    cv.getContext("2d", { willReadFrequently: true })!.drawImage(tmp, 0, 0, cv.width, cv.height);
+    paints.touch(pid);
+    paints.snapshot(pid, 1);
+    const l = makePaintLayer(pid, replaces ? `${replaces.name} · ${label}`.slice(0, 60) : label);
+    (l as unknown as { src: { rev: number } }).src.rev = 1;
+    if (replaces) {
+      l.opacity = replaces.opacity;
+      l.blend = replaces.blend;
+      (l as Layer & { parent?: string | null }).parent = (replaces as { parent?: string | null }).parent ?? null;
+      (l as Layer & { clip?: boolean }).clip = !!(replaces as { clip?: boolean }).clip;
+      // ماسکِ لایهٔ اصلی روی نتیجه هم می‌ماند (ماسکِ نقاشی‌شده رونوشت می‌شود)
+      if (replaces.mask?.type === "paint") {
+        const nm = nid();
+        masks.copy(replaces.mask.id, nm);
+        l.mask = { ...replaces.mask, id: nm, rev: 0 };
+      } else if (replaces.mask) l.mask = JSON.parse(JSON.stringify(replaces.mask));
+    }
+    hist.apply(label, (s) => {
+      if (!replaces) return { ...s, layers: [...s.layers, l] };
+      const i = s.layers.findIndex((x) => x.id === replaces.id);
+      const arr = s.layers.map((x) => (x.id === replaces.id ? ({ ...x, visible: false } as Layer) : x));
+      arr.splice(i + 1, 0, l);
+      return { ...s, layers: canonical(arr) };
+    });
+    setActiveId(l.id);
+    stage?.redraw();
+  };
+  const replaceLayer = (layer: Layer | null, img: Rgba, label: string) => addResultLayer(img, label, layer);
+  const env11: Env11 = {
+    tool, opts, setOpts, selection, onSelection: () => { bumpSel(); stage?.redraw(); }, pen, onPen: bumpPen, paints, ensurePaint,
+    commitPaint, commitOverlay: (img, label) => addResultLayer(img, label), read: readComposite, state,
+    live: hist.live, end: hist.end, status: setStatus, setBusy: setBusyOp, error: (text) => setNotice({ tone: "bad", text }),
+    rulers, guidesShown: showGuides, bump: () => setT11Ver((v) => v + 1),
+  };
+  t11.current!.env = env11;
+  const objectLayer = () => {
+    const l = stateRef.current.layers.find((x) => x.id === activeIdRef.current);
+    return l && (l.type === "image" || l.type === "text" || l.type === "shape") ? l : null;
+  };
+  const openWarp = (mode: "mesh" | "puppet") => {
+    const l = objectLayer();
+    if (l) {
+      const r = renderLayerAlone(l);
+      if (!r) return setNotice({ tone: "bad", text: "لایه خوانده نشد." });
+      const alpha = { w: r.w, h: r.h, data: new Uint8Array(r.w * r.h) };
+      for (let i = 0; i < alpha.data.length; i++) alpha.data[i] = r.data[i * 4 + 3];
+      const b = maskBounds(alpha, 8);
+      if (!b) return setNotice({ tone: "info", text: "این لایه چیزی برای خم‌کردن ندارد." });
+      setWarp({ mode, source: r, box: b, keep: false, layer: l });
+      return;
+    }
+    const img = readComposite();
+    if (!img) return setNotice({ tone: "bad", text: "بوم هنوز آماده نیست." });
+    const m = t11.current!.selectionMask();
+    setWarp({ mode, source: img, box: (m && maskBounds(m, 128)) || { x0: 0, y0: 0, x1: img.w, y1: img.h }, keep: true, layer: null });
+  };
+  const openFill = () => {
+    const l = objectLayer();
+    if (!l) return setNotice({ tone: "info", text: "اول یک لایهٔ تصویر، متن یا شکل را انتخاب کنید." });
+    const bare = { ...l, fx: null, ...(l.type === "shape" ? { stroke: null } : l.type === "text" ? { stroke: null, shadow: null, box: null } : {}) } as Layer;
+    const full = renderLayerAlone(l);
+    // رندرِ «بی‌سبک» باید همان لایه را با همان شناسه ببیند
+    const content = renderLayerAlone(bare);
+    if (!full || !content) return setNotice({ tone: "bad", text: "لایه خوانده نشد." });
+    setFillDlg({ full, content, layer: l });
+  };
+  const alignItems = () => state.layers.filter((l) => (l.type === "image" || l.type === "text" || l.type === "shape") && !isPaintLayer(l) && !(l.type === "text" && l.tile) && l.visible && !effectivelyLocked(state.layers, l)).map((l) => ({ id: l.id, name: l.name }));
+  const doAlign = (ids: string[], kind: AlignKind, ref: "layers" | "canvas") => {
+    const spec = stage?.frame() ?? frameSpec;
+    const asp = spec.Wf / spec.Hf;
+    const boxes = stateRef.current.layers.filter((l) => ids.includes(l.id)).flatMap((l) => {
+      const sz = stage?.layerSize(l);
+      if (!sz || !("cx" in l)) return [];
+      const a = ((("rot" in l ? l.rot : 0) || 0) * Math.PI) / 180;
+      const hx = (Math.abs(sz.w * Math.cos(a)) + Math.abs(sz.h * Math.sin(a))) / 2;
+      const hy = ((Math.abs(sz.w * Math.sin(a)) + Math.abs(sz.h * Math.cos(a))) / 2) * asp;
+      return [{ id: l.id, x0: l.cx - hx, x1: l.cx + hx, y0: l.cy - hy, y1: l.cy + hy }];
+    });
+    const d = alignBoxes(boxes, kind, ref);
+    hist.apply("تراز و پخشِ لایه‌ها", (s) => ({ ...s, layers: s.layers.map((l) => (d[l.id] && "cx" in l ? ({ ...l, cx: +(l.cx + d[l.id][0]).toFixed(5), cy: +(l.cy + d[l.id][1]).toFixed(5) } as Layer) : l)) }));
+  };
+  const xformAgain = (copy: boolean) => {
+    const t = lastXform.current;
+    const l = objectLayer();
+    if (!t) return setNotice({ tone: "info", text: "هنوز تبدیلی انجام نشده؛ اول یک لایه را جابه‌جا، بزرگ/کوچک یا بچرخانید." });
+    if (!l || effectivelyLocked(stateRef.current.layers, l)) return setNotice({ tone: "info", text: "اول یک لایهٔ بازِ تصویر، متن یا شکل را انتخاب کنید." });
+    if (!copy) return hist.apply("تبدیلِ دوباره", (s) => ({ ...s, layers: s.layers.map((x) => (x.id === l.id ? applyXformTo(x, t) : x)) }));
+    const dup = JSON.parse(JSON.stringify(l)) as Layer;
+    dup.id = nid();
+    dup.name = `${l.name} کپی`.slice(0, 60);
+    if (dup.mask?.type === "paint") {
+      const nm = nid();
+      masks.copy(dup.mask.id, nm);
+      dup.mask = { ...dup.mask, id: nm, rev: 0 };
+    }
+    if (isPaintLayer(dup)) {
+      const np = nid();
+      paints.copy(dup.src.id, np);
+      (dup as Layer & { src: unknown }).src = { kind: "paint", id: np, rev: 0 };
+    }
+    const moved = applyXformTo(dup, t);
+    hist.apply("رونوشت و تبدیلِ دوباره", (s) => {
+      const arr = [...s.layers];
+      arr.splice(s.layers.findIndex((x) => x.id === l.id) + 1, 0, moved);
+      return { ...s, layers: canonical(arr) };
+    });
+    setActiveId(moved.id);
+  };
+  const compSave = () => {
+    const n = (stateRef.current.comps ?? []).length;
+    if (n >= 20) return setNotice({ tone: "info", text: "بیشتر از ۲۰ ترکیب نمی‌شود." });
+    hist.apply("ذخیرهٔ ترکیبِ لایه", (s) => ({ ...s, comps: [...(s.comps ?? []), captureComp(s, nid(), `ترکیبِ ${fa(n + 1)}`)] }));
+    setTab("layers");
+    setPanelOpen(true);
+  };
+  const compApply = (c: LayerComp) => {
+    compAt.current = (stateRef.current.comps ?? []).findIndex((x) => x.id === c.id);
+    hist.apply(`ترکیب: ${c.name}`, (s) => applyComp(s, c));
+  };
+  const compNext = () => {
+    const list = stateRef.current.comps ?? [];
+    if (!list.length) return setNotice({ tone: "info", text: "هنوز ترکیبی ذخیره نشده (لایه ‹ ذخیرهٔ ترکیبِ لایه)." });
+    compApply(list[(compAt.current + 1) % list.length]);
+  };
+  const guidesAdd = (at: number[]) => {
+    setShowGuides(true);
+    hist.apply("خطِ راهنما", (s) => ({ ...s, guides: at.reduce((g, v) => addGuide(addGuide(g, "x", v), "y", v), s.guides ?? { x: [], y: [] }) }));
+  };
   /** همهٔ لایه‌های تصویر/متن/شکلِ دیده‌شدهٔ سطحِ بالا ⇒ یک لایهٔ تصویری (مثلِ ادغامِ دیده‌شده‌ها) */
   const mergeVisible = async () => {
     const st = stateRef.current;
@@ -3772,7 +4058,25 @@ export default function ProWorkspace(props: Props) {
             onSelectionChange={bumpSel} pen={pen} onPenChange={bumpPen} liquify={liquify} onMaskEdited={() => undefined} onWb={onWb} onSubject={() => void pickSubject()}
             onNeedTextFocus={() => window.setTimeout(() => actions.focusText(), 80)} onToolChange={setTool}
             onError={(m) => setNotice({ tone: "bad", text: m })} onImageSizes={() => stage?.redraw()}
+            t11={t11.current!} t11Ver={t11Ver} rulers={rulers} showGuides={showGuides}
           />
+          {tool === "sampler" && (
+            <details className="t11-info" dir="rtl" data-testid="info-panel" open>
+              <summary style={{ cursor: "pointer" }}>اطلاعاتِ رنگ</summary>
+              {[...(t11.current!.hover ? [{ n: "زیرِ اشاره‌گر", s: t11.current!.hover, x: null, y: null }] : []), ...t11.current!.samples.map((s, i) => ({ n: `نقطهٔ ${fa(i + 1)}`, s: s.s, x: s.x, y: s.y }))].map((r) => (
+                <div key={r.n} className="t11-info-row">
+                  <i style={{ background: r.s.hex }} />
+                  <span>{r.n}{r.x !== null && <small> ({fa(Math.round(r.x * frameSpec.Wf))}، {fa(Math.round(r.y! * frameSpec.Hf))})</small>}</span>
+                  <code dir="ltr">{r.s.hex}</code>
+                  <small>سرخ {fa(r.s.r)} · سبز {fa(r.s.g)} · آبی {fa(r.s.b)} · فام {fa(r.s.h)}° · اشباع {fa(r.s.s)}٪ · روشنی {fa(r.s.l)}٪</small>
+                </div>
+              ))}
+              {!t11.current!.hover && !t11.current!.samples.length && <span className="ws-muted">اشاره‌گر را روی عکس ببرید یا بزنید.</span>}
+            </details>
+          )}
+          {opts.viewRot !== 0 && (
+            <button type="button" className="t11-rot" dir="rtl" onClick={() => setOpts({ viewRot: 0 })} data-testid="view-rot-badge">نما چرخیده ({fa(opts.viewRot)}°) — صاف‌کردن</button>
+          )}
           {notice && (
             <div className={`pw-overlay-msg ${notice.tone === "bad" ? "bad" : ""}`} data-testid="notice" onClick={() => setNotice(null)}>{notice.text}</div>
           )}
@@ -3847,6 +4151,10 @@ export default function ProWorkspace(props: Props) {
             onOpenAsset={(a) => props.onNewPhoto?.(a)} onNotice={(text, tone = "info") => setNotice({ tone, text })}
           />
         )}
+        {warp && <WarpDialog mode={warp.mode} source={warp.source} box={warp.box} keep={warp.keep} onClose={() => setWarp(null)}
+          onApply={(img) => { replaceLayer(warp.layer, img, warp.mode === "mesh" ? "تابِ مش" : "تابِ عروسکی"); setWarp(null); }} />}
+        {fillDlg && <FillDialog full={fillDlg.full} content={fillDlg.content} onClose={() => setFillDlg(null)} onApply={(img) => { replaceLayer(fillDlg.layer, img, "شفافیتِ پرکننده"); setFillDlg(null); }} />}
+        {alignOpen && <AlignDialog items={alignItems()} onAlign={doAlign} onUndo={hist.undo} canUndo={hist.canUndo} onClose={() => setAlignOpen(false)} />}
         {shapeOpen && <ShapeDialog onPick={addLibShape} onClose={() => setShapeOpen(false)} />}
         {styleOpen && (
           <StyleDialog

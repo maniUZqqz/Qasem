@@ -296,6 +296,10 @@ export type ProState = EditState & {
   persp: Quad | null;
   /** مایع‌سازی (Liquify): نشانِ نقشهٔ جابه‌جاییِ پروژه روی سرور — null/نبود = بی‌نقشه (بقیه را ابزارِ مایع‌سازی پر می‌کند) */
   liquify?: { rev: number } | null;
+  /** خط‌های راهنمای کشیدنی (کسری از بوم) — دورِ ۱۱ */
+  guides?: { x: number[]; y: number[] };
+  /** ترکیب‌های لایه (Layer Comps): نام‌دارِ دیده‌شدن و جای لایه‌ها — دورِ ۱۱ */
+  comps?: { id: string; name: string; layers: Record<string, Record<string, unknown>> }[];
 };
 
 /** پایه + کارهای مشترک */

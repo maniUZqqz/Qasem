@@ -846,12 +846,12 @@ class ClonedVoiceProvider(BaseTTSProvider):
         self._takes[text] = takes + 1
         # a retake (narration QC asked for one) must be a different take, not the cached first one
         seed = None if takes == 0 else 7919 * takes + len(text)
-        try:
-            job = synthesize_job(self.row, text, seed=seed, wait_s=self.wait_s)
-        except VoiceCloneError as exc:
-            raise TTSError(str(exc)) from exc
         from . import listen
 
+        try:
+            job = listen.without_stale_mistakes(lambda s: synthesize_job(self.row, text, seed=s, wait_s=self.wait_s), seed, length=len(text))
+        except VoiceCloneError as exc:
+            raise TTSError(str(exc)) from exc
         self.last_heard = listen.heard_of(job)
         listen.remember(self.row.store, self.last_heard, context=text)
         shutil.copyfile(speech_output(job), out)

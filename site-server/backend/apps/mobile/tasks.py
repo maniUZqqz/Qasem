@@ -130,3 +130,17 @@ def on_deferred_end(store, *, state: str = "", message: str = "", call_id=None, 
     if call.status == MobileCall.Status.UPLOADED:
         call.status = MobileCall.Status.FAILED
     call.save(update_fields=["status", "error", "updated_at"])
+
+
+@shared_task(name="apps.mobile.tasks.prepare_call_playbook")
+def prepare_call_playbook(store_id: int, product_id: int | None = None) -> str:
+    """تسکِ Celery: «جواب‌های بهترِ تماس» را برای یک فروشگاه/محصول آماده می‌کند (guide_ai.run)."""
+    from apps.stores.models import Store
+
+    from . import guide_ai
+
+    store = Store.objects.filter(pk=store_id).first()
+    if store is None:
+        return "missing"
+    guide_ai.run(store, product_id)
+    return "done"

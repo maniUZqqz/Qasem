@@ -82,6 +82,9 @@ CLIP_LEVEL = 32_000
 #: ۴۰، نه ۱۲۰: گویندهٔ محلی فایل را ۵۰ تا ۱۰۰ هزارمِ ثانیه بعد از آخرین حرف می‌بندد؛ آن برداشتِ کامل «بریده» حساب می‌شد و بی‌جهت دوباره
 #: ساخته می‌شد (صداهای فیلم‌نامهٔ ۲۴ و ۲۵، ۱۴۰۵/۱۰/۰۶). صدای واقعاً بریده تا آخرین پنجره بلند است.
 TAIL_MS = 40
+#: «وسطِ حرف» یعنی آخرین پنجره تقریباً به بلندیِ خودِ حرف است. نفس و خش‌خشِ آرامِ آخرِ جمله (۵ تا ۱۵٪) حرف نیست: با کفِ سکوت سنجیده می‌شد، جملهٔ
+#: کامل نمرهٔ ۵۰ می‌گرفت و هر بار دو دقیقه کارت صرفِ ساختِ دوباره می‌شد (فیلم‌های ۵۴ و ۵۵، ۱۴۰۵/۱۰/۰۷)
+CUT_RATIO = 0.3
 
 #: Same cap as video QC, for the same reason: a clip that is perfect on five
 #: axes and silent on the sixth is not a good clip.
@@ -238,6 +241,17 @@ def reference_level(levels: list[float]) -> float:
     if len(active) < 25:
         return peak
     return active[min(len(active) - 1, int(len(active) * 0.9))]
+
+
+def speech_end(audio_path, work_dir) -> float | None:
+    """ثانیه‌ای که آخرین حرف تمام می‌شود (نفس و خش‌خشِ بعدش حساب نیست)؛ نشد ⇒ None. برای بریدنِ دنبالهٔ بی‌حرف پیش از تند کردنِ صدا."""
+    try:
+        samples, rate = decode(audio_path, work_dir)
+    except Exception:  # noqa: BLE001 — نخواندن یعنی نبریدن
+        return None
+    levels = _windows(samples, rate)
+    loud = [i for i, level in enumerate(levels) if level > reference_level(levels) * 0.18]
+    return round((loud[-1] + 1) * WINDOW_MS / 1000, 3) if loud else None
 
 
 def silence_floor(levels: list[float]) -> float:
@@ -420,7 +434,7 @@ def measure(samples: array.array, rate: int, *, text: str = "") -> list[Axis]:
 
     # --- cut off mid-sentence ---------------------------------------------
     tail = max(1, int(TAIL_MS / WINDOW_MS))
-    ends_talking = any(level > floor for level in levels[-tail:])
+    ends_talking = any(level > max(floor, reference_level(levels) * CUT_RATIO) for level in levels[-tail:])
     axes.append(Axis(
         COMPLETENESS,
         35.0 if ends_talking else 100.0,

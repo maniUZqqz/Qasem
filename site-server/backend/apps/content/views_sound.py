@@ -490,7 +490,7 @@ class SceneSoundView(APIView):
         # output); a person who picked one should be told instead.
         if "ambience" in wanted and "ambience" not in cleaned:
             return _error("bad_ambience", f"صدای محیط «{wanted['ambience']}» شناخته نشد")
-        scene.sound = cleaned
+        scene.sound = {**cleaned, "by": "user"}            # انتخابِ خودِ فروشگاه: soundscape.plan_scene آن را رد نمی‌کند
         scene.save(update_fields=["sound"])
 
         from .serializers import VideoSceneSerializer

@@ -1,0 +1,31 @@
+{
+  "workflow": "zimage_turbo",
+  "version": "v1",
+  "description": "Z-Image Turbo bf16 (Apache-2.0): text to image, 8 steps, no negative prompt (cfg 1). Settings of ComfyUI's own template image_z_image_turbo.",
+  "inputs": {
+    "positive": [
+      "4",
+      "text"
+    ],
+    "seed": [
+      "2",
+      "seed"
+    ],
+    "steps": [
+      "2",
+      "steps"
+    ],
+    "width": [
+      "5",
+      "width"
+    ],
+    "height": [
+      "5",
+      "height"
+    ],
+    "filename_prefix": [
+      "7",
+      "filename_prefix"
+    ]
+  }
+}

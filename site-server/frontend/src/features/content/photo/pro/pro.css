@@ -112,3 +112,10 @@
 @keyframes pw-rec-blink { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .pw-rec-dot { animation: none; } }
 .pw-act-steps { margin: 6px 0; padding: 0 18px 0 0; font-size: 12px; color: var(--text-2); display: flex; flex-direction: column; gap: 2px; }
+
+/* دورِ ۱۱: پنلِ اطلاعاتِ رنگ و نشانِ نمای چرخیده */
+.t11-info { position: absolute; bottom: 8px; right: 8px; max-width: min(320px, 92%); max-height: 45%; overflow: auto; display: grid; gap: 6px; padding: 8px 10px; border-radius: 10px; background: rgba(12, 16, 26, .92); border: 1px solid var(--line); font-size: 12px; z-index: 5; }
+.t11-info-row { display: grid; grid-template-columns: 18px 1fr auto; gap: 2px 8px; align-items: center; }
+.t11-info-row i { width: 18px; height: 18px; border-radius: 5px; border: 1px solid #fff6; }
+.t11-info-row > small { grid-column: 2 / -1; color: var(--text-3); }
+.t11-rot { position: absolute; top: 28px; left: 50%; transform: translateX(-50%); z-index: 5; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--brand); background: rgba(12, 16, 26, .92); color: #fff; font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }

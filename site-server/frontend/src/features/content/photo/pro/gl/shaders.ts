@@ -467,8 +467,9 @@ export const SH = {
       vec2 t = q / uS + 0.5;
       if (t.x < 0.0 || t.y < 0.0 || t.x > 1.0 || t.y > 1.0) { oc = d; return; }
       s = texture(uSrc, t);
-      if (uPremul > 0.5) s.rgb = s.a > 1e-4 ? s.rgb / s.a : vec3(0.0);
     }
+    // بافتِ ضرب‌شده در آلفا (از جمله لایهٔ نقاشیِ تمام‌بوم) ⇒ رنگِ مستقیم؛ وگرنه لبهٔ نرم تیره دیده می‌شد
+    if (uPremul > 0.5) s.rgb = s.a > 1e-4 ? s.rgb / s.a : vec3(0.0);
     float as = s.a * uOpacity * maskVal(vUv);
     if (uUseClip > 0.5) as *= texture(uClip, vUv).a;
     float ab = d.a;

@@ -28,6 +28,7 @@ import {
   fa,
 } from "../../../components/ui";
 import { clock, Engine, Estimate, minutes, mmss, regenApi, Session, Source, Version, Waveform as Wave } from "./api";
+import ExtendCard from "./ExtendCard";
 import AudioPanel, { AudioForm, DEFAULT_AUDIO, specOf } from "./AudioPanel";
 import RangePicker from "./RangePicker";
 import TimeInput from "./TimeInput";
@@ -342,6 +343,7 @@ function SessionView({ storeId, sessionId }: { storeId: string; sessionId: strin
   const [audioForm, setAudioForm] = useState<AudioForm>(DEFAULT_AUDIO);
   const [wave, setWave] = useState<Wave | null>(null);
   const [zoom, setZoom] = useState<Wave | null>(null);
+  const [longer, setLonger] = useState({ prompt: "", seconds: 5, motion: true });
   const video = useRef<HTMLVideoElement>(null);
   const formRef = useRef<HTMLDivElement>(null);
 
@@ -603,6 +605,21 @@ function SessionView({ storeId, sessionId }: { storeId: string; sessionId: strin
     }
   }
 
+  /** چند ثانیهٔ تازه بعد از آخرین فریم؛ نتیجه یک نسخهٔ تازه است و مثلِ بقیه قبول یا دور انداخته می‌شود. */
+  async function extend(prompt: string, seconds: number, motion: boolean) {
+    if (!session) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await regenApi.create(storeId, session.id, { mode: "extend", seconds, prompt, engine: form.engine, quality: form.quality, context: motion ? 5 : 1 });
+      await load();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   /**
    * تابع «cutRange»: بازهٔ برش.
    * خروجی: Promise.
@@ -658,6 +675,10 @@ function SessionView({ storeId, sessionId }: { storeId: string; sessionId: strin
    * اثر جانبی: تغییر state: setRange.
    */
   function again(v: Version) {
+    if (v.mode === "extend") {
+      extend(v.prompt, Math.round(v.seconds), v.context === 5);
+      return;
+    }
     setRange([v.start, v.end]);
     if (v.mode === "cut") return;
     build({ prompt: v.prompt, engine: v.engine || "wan22_flf", quality: v.quality || "480p", seed: "", context: v.context || 1,
@@ -672,6 +693,11 @@ function SessionView({ storeId, sessionId }: { storeId: string; sessionId: strin
    * اثر جانبی: تغییر state: setRange، setPicture، setAudioForm، setForm.
    */
   function edit(v: Version) {
+    if (v.mode === "extend") {
+      setLonger({ prompt: v.prompt, seconds: Math.round(v.seconds), motion: v.context === 5 });
+      document.getElementById("regen-extend")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
     setRange([v.start, v.end]);
     setPicture(v.mode === "picture");
     setAudioForm(audioOf(v));
@@ -1060,6 +1086,8 @@ function SessionView({ storeId, sessionId }: { storeId: string; sessionId: strin
           </div>
         </Card>
       </div>
+
+      <ExtendCard value={longer} onChange={setLonger} disabled={busy || running} onBuild={() => extend(longer.prompt, longer.seconds, longer.motion)} />
 
       {range && (
         <Card className="space-y-2">

@@ -27,6 +27,8 @@ import { canonical, descendantIds, effectivelyHidden, effectivelyLocked } from "
 import {
   AdjustLayer, Layer, ProState, Pt2, Quad, RetouchLayer, Stroke, isPaintLayer, makeAdjust, makeRedeye, makeRetouch, makeText,
 } from "./types";
+import Overlay11 from "./tools11/Overlay";
+import type { Ctx as Ctx11, Tools11 } from "./tools11/controller";
 
 /**
  * نوع داده «StageApi».
@@ -101,10 +103,16 @@ type Props = {
   onToolChange: (t: ToolId) => void;
   onError: (msg: string) => void;
   onImageSizes?: () => void;
+  /** ابزارهای دورِ ۱۱ (کمندها، وصله، جابه‌جایی، راهنما…) */
+  t11: Tools11;
+  t11Ver: number;
+  rulers: boolean;
+  showGuides: boolean;
 };
 
 type Handle = "move" | "n" | "s" | "e" | "w" | "nw" | "ne" | "sw" | "se";
 type Drag =
+  | { k: "t11" }
   | { k: "pan"; sx: number; sy: number; vx: number; vy: number }
   | { k: "split" }
   | { k: "crop"; handle: Handle; sx: number; sy: number; rect: Rect }
@@ -126,10 +134,10 @@ type Drag =
   | { k: "gf"; last: Pt2; sub: boolean };
 
 const SNAP_PX = 7;
-const SEL_TOOLS = new Set<ToolId>(["marquee", "ellipse", "lasso", "subject", "genfill", "pen"]);
+const SEL_TOOLS = new Set<ToolId>(["polylasso", "maglasso", "patch", "camove", "creplace", "freepen", "marquee", "ellipse", "lasso", "subject", "genfill", "pen"]);
 /** ابزارهایی که دایرهٔ اندازهٔ قلم زیرِ اشاره‌گر دارند */
-const CURSOR_TOOLS = new Set<ToolId>(["brush", "clone", "heal", "liquify", "genfill", "redeye", "paint", "pencil", "eraser", "history", "blur", "sharpen", "smudge", "dodge", "burn", "sponge"]);
-const CROSS_TOOLS = ["brush", "clone", "heal", "spot", "gradient", "marquee", "ellipse", "lasso", "wb", "subject", "text", "pen", "redeye", "liquify", "genfill", "paint", "pencil", "eraser", "bucket", "history", "picker", "blur", "sharpen", "smudge", "dodge", "burn", "sponge"];
+const CURSOR_TOOLS = new Set<ToolId>(["creplace", "brush", "clone", "heal", "liquify", "genfill", "redeye", "paint", "pencil", "eraser", "history", "blur", "sharpen", "smudge", "dodge", "burn", "sponge"]);
+const CROSS_TOOLS = ["polylasso", "maglasso", "patch", "camove", "creplace", "freepen", "sampler", "brush", "clone", "heal", "spot", "gradient", "marquee", "ellipse", "lasso", "wb", "subject", "text", "pen", "redeye", "liquify", "genfill", "paint", "pencil", "eraser", "bucket", "history", "picker", "blur", "sharpen", "smudge", "dodge", "burn", "sponge"];
 
 /**
  * تابع «rad»: شعاع.
@@ -443,12 +451,14 @@ export default function Stage(p: Props) {
   }, [PW, PH, frameInput, ready, photoMode]);
   specRef.current = spec;
 
+  // چرخشِ نما فقط روی «بوم»؛ در حالتِ هندسه و مقایسهٔ نیمه‌به‌نیمه صاف می‌ماند
+  const viewRot = photoMode || p.compare === "split" ? 0 : p.opts.viewRot;
   const geo = useMemo(
     () => (photoMode
       ? new Geo(PW, PH, gs, true, box, view)
-      : new Geo(spec.Wf, spec.Hf, GEO_IDENTITY, true, box, view)),
+      : new Geo(spec.Wf, spec.Hf, GEO_IDENTITY, true, box, { ...view, r: viewRot })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [PW, PH, photoMode, spec.Wf, spec.Hf, gs.turn, gs.straighten, gs.flipH, gs.flipV, gs.persp, gs.crop.x, gs.crop.y, gs.crop.w, gs.crop.h, box, view],
+    [PW, PH, photoMode, spec.Wf, spec.Hf, gs.turn, gs.straighten, gs.flipH, gs.flipV, gs.persp, gs.crop.x, gs.crop.y, gs.crop.w, gs.crop.h, box, view, viewRot],
   );
   geoRef.current = geo;
   const Wo = geo.Wo;
@@ -719,15 +729,17 @@ export default function Stage(p: Props) {
     if (!g) return [dx, dy];
     const bx = [b.x0 + dx, (b.x0 + b.x1) / 2 + dx, b.x1 + dx];
     const by = [b.y0 + dy, (b.y0 + b.y1) / 2 + dy, b.y1 + dy];
-    const lines = [0, 1 / 3, 0.5, 2 / 3, 1];
+    const gl = propsRef.current.showGuides ? stateRef.current.guides : undefined;
+    const lx = [0, 1 / 3, 0.5, 2 / 3, 1, ...(gl?.x ?? [])];
+    const ly = [0, 1 / 3, 0.5, 2 / 3, 1, ...(gl?.y ?? [])];
     let bestX = SNAP_PX / (g.s * Wo);
     let bestY = SNAP_PX / (g.s * Ho);
     let ox = 0;
     let oy = 0;
     let gx: number | null = null;
     let gy: number | null = null;
-    for (const v of bx) for (const ln of lines) if (Math.abs(v - ln) < bestX) { bestX = Math.abs(v - ln); ox = ln - v; gx = ln; }
-    for (const v of by) for (const ln of lines) if (Math.abs(v - ln) < bestY) { bestY = Math.abs(v - ln); oy = ln - v; gy = ln; }
+    for (const v of bx) for (const ln of lx) if (Math.abs(v - ln) < bestX) { bestX = Math.abs(v - ln); ox = ln - v; gx = ln; }
+    for (const v of by) for (const ln of ly) if (Math.abs(v - ln) < bestY) { bestY = Math.abs(v - ln); oy = ln - v; gy = ln; }
     setGuides({ x: gx, y: gy });
     return [dx + ox, dy + oy];
   };
@@ -781,7 +793,9 @@ export default function Stage(p: Props) {
     const ys = c.map((q) => q[1]);
     const bx = [Math.min(...xs), cx, Math.max(...xs)];
     const by = [Math.min(...ys), cy, Math.max(...ys)];
-    const lines = [0, 1 / 3, 0.5, 2 / 3, 1];
+    const gl = propsRef.current.showGuides ? stateRef.current.guides : undefined;
+    const lx = [0, 1 / 3, 0.5, 2 / 3, 1, ...(gl?.x ?? [])];
+    const ly = [0, 1 / 3, 0.5, 2 / 3, 1, ...(gl?.y ?? [])];
     const thrX = SNAP_PX / (g.s * Wo);
     const thrY = SNAP_PX / (g.s * Ho);
     let gx: number | null = null;
@@ -790,8 +804,8 @@ export default function Stage(p: Props) {
     let bestY = thrY;
     let ox = 0;
     let oy = 0;
-    for (const b of bx) for (const ln of lines) if (Math.abs(b - ln) < bestX) { bestX = Math.abs(b - ln); ox = ln - b; gx = ln; }
-    for (const b of by) for (const ln of lines) if (Math.abs(b - ln) < bestY) { bestY = Math.abs(b - ln); oy = ln - b; gy = ln; }
+    for (const b of bx) for (const ln of lx) if (Math.abs(b - ln) < bestX) { bestX = Math.abs(b - ln); ox = ln - b; gx = ln; }
+    for (const b of by) for (const ln of ly) if (Math.abs(b - ln) < bestY) { bestY = Math.abs(b - ln); oy = ln - b; gy = ln; }
     setGuides({ x: gx, y: gy });
     return [cx + ox, cy + oy];
   };
@@ -934,6 +948,11 @@ export default function Stage(p: Props) {
    * خروجی: نتیجهٔ p.onStatus() یا بدون مقدار.
    * اثر جانبی: تغییر state: setCloneSrc؛ زمان‌بندی (setInterval).
    */
+  const ctx11 = (e: React.PointerEvent): Ctx11 => {
+    const [sx, sy] = local(e);
+    return { sx, sy, pt: docPt(sx, sy), geo: geoRef.current!, box: boxRef.current, shift: e.shiftKey, alt: e.altKey, touch: e.pointerType === "touch" };
+  };
+
   const onPointerDown = (e: React.PointerEvent) => {
     if ((e.target as HTMLElement).closest("[data-nodrag]")) return;
     const [sx, sy] = local(e);
@@ -951,6 +970,12 @@ export default function Stage(p: Props) {
       return;
     }
     if (e.button !== 0) return;
+
+    if (!photoModeRef.current) {
+      const r = p.t11.down(ctx11(e));
+      if (r === "drag") beginDrag(e, { k: "t11" });
+      if (r) return;
+    }
 
     switch (tool) {
       case "move": {
@@ -1347,7 +1372,18 @@ export default function Stage(p: Props) {
     if (CURSOR_TOOLS.has(p.tool) || (p.tool === "pen" && p.pen.active)) setCursor([sx, sy]);
     else if (cursor) setCursor(null);
     const d = drag.current;
-    if (!d) return;
+    if (!d) {
+      if (!photoModeRef.current && e.pointerType !== "touch") p.t11.moveFree(ctx11(e));
+      return;
+    }
+    if (d.k === "t11") {
+      p.t11.move(ctx11(e));
+      if (p.tool === "creplace") {
+        dirty.current.render = true;
+        schedule();
+      }
+      return;
+    }
     const pt = docPt(sx, sy);
     switch (d.k) {
       case "pan":
@@ -1624,7 +1660,14 @@ export default function Stage(p: Props) {
    * خروجی: بدون مقدار.
    * اثر جانبی: تغییر state: setGuides.
    */
-  const onPointerUp = () => {
+  const onPointerUp = (e: React.PointerEvent) => {
+    if (drag.current?.k === "t11") {
+      drag.current = null;
+      p.t11.up(ctx11(e));
+      dirty.current.render = true;
+      schedule();
+      return;
+    }
     const d = drag.current;
     drag.current = null;
     setGuides({ x: null, y: null });
@@ -1755,7 +1798,7 @@ export default function Stage(p: Props) {
   const cursorDia = ((p.tool === "liquify" ? p.opts.liqSize : p.tool === "redeye" ? p.opts.eyeR * 1.2 : p.opts.size) * Wo) * geo.s * 2;
   const cursorStyle = p.tool === "hand" ? "grab" : CROSS_TOOLS.includes(p.tool) ? "crosshair" : undefined;
   // قلم (Pen): خمِ در حالِ ساخت (+ ریسمانِ کشسان تا نشانگر)، نقطه‌ها و دستگیره‌ها
-  const penOn = p.tool === "pen" && p.pen.active;
+  const penOn = (p.tool === "pen" || p.tool === "freepen") && p.pen.active;
   const penCursor: Pt2 | null = penOn && !p.pen.finished && cursor ? docPt(cursor[0], cursor[1]) : null;
   const penD = penOn ? penSvgD(p.pen, (x, y) => geo.toScreen(x, y), penCursor) : "";
 
@@ -1785,13 +1828,19 @@ export default function Stage(p: Props) {
       )}
 
       <svg className="pv-svg" width={box.w} height={box.h} aria-hidden="true">
-        {grid && gridKind !== "off" && <GridLines kind={gridKind} fr={fr} />}
+        {grid && gridKind !== "off" && (() => {
+          if (!viewRot) return <GridLines kind={gridKind} fr={fr} />;
+          const cx = box.w / 2 + view.x;
+          const cy = box.h / 2 + view.y;
+          const hw = (geo.frame.w * geo.s) / 2;
+          const hh = (geo.frame.h * geo.s) / 2;
+          return <g transform={`rotate(${viewRot} ${cx} ${cy})`}><GridLines kind={gridKind} fr={{ x0: cx - hw, y0: cy - hh, x1: cx + hw, y1: cy + hh }} /></g>;
+        })()}
         {guides.x !== null && (() => { const a = sc([guides.x, 0]); const b = sc([guides.x, 1]); return <line className="pv-guide" x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />; })()}
         {guides.y !== null && (() => { const a = sc([0, guides.y]); const b = sc([1, guides.y]); return <line className="pv-guide" x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />; })()}
         {gbox && (() => {
-          const a = sc([gbox.x0, gbox.y0]);
-          const b = sc([gbox.x1, gbox.y1]);
-          return <rect className="pv-gbox" data-testid="group-box" x={Math.min(a[0], b[0])} y={Math.min(a[1], b[1])} width={Math.abs(b[0] - a[0])} height={Math.abs(b[1] - a[1])} />;
+          const q4 = [sc([gbox.x0, gbox.y0]), sc([gbox.x1, gbox.y0]), sc([gbox.x1, gbox.y1]), sc([gbox.x0, gbox.y1])];
+          return <polygon className="pv-gbox" data-testid="group-box" points={q4.map((c) => c.join(",")).join(" ")} />;
         })()}
         {hp && (
           <g data-testid="layer-handles">
@@ -1818,10 +1867,10 @@ export default function Stage(p: Props) {
         })()}
         {gm && gm.type === "radial" && (() => {
           const c = sc(gm.c); const r = sc([gm.c[0] + gm.rx, gm.c[1]]);
-          const rxs = Math.abs(r[0] - c[0]); const rys = rxs * (gm.ry / gm.rx) * (Wo / Ho) * (Ho / Wo);
+          const rxs = Math.hypot(r[0] - c[0], r[1] - c[1]); const rys = rxs * (gm.ry / gm.rx) * (Wo / Ho) * (Ho / Wo);
           return (
             <g data-testid="grad-handles">
-              <ellipse className="pv-grad" cx={c[0]} cy={c[1]} rx={rxs} ry={rys} />
+              <ellipse className="pv-grad" cx={c[0]} cy={c[1]} rx={rxs} ry={rys} transform={viewRot ? `rotate(${viewRot} ${c[0]} ${c[1]})` : undefined} />
               <circle className="pv-handle" cx={c[0]} cy={c[1]} r={6} />
               <circle className="pv-handle" cx={r[0]} cy={r[1]} r={6} />
             </g>
@@ -1869,6 +1918,10 @@ export default function Stage(p: Props) {
           </g>
         )}
       </svg>
+
+      {!photoMode && (
+        <Overlay11 ctl={p.t11} geo={geo} box={box} guides={p.showGuides ? p.state.guides : undefined} rulers={p.rulers} tool={p.tool} realW={spec.Wf} realH={spec.Hf} rot={viewRot} />
+      )}
 
       {p.tool === "crop" && (
         <div className="vp-crop" data-testid="crop-overlay">

@@ -40,6 +40,7 @@ from services.ai.prompts import video_script as script_prompts
 from services.ai.router import TASK_REASONING, models_for
 from services.audio import narration, soundscape
 from services.audio.tts import get_tts_provider
+from services.comfyui import style_models
 from services.comfyui.client import ComfyUIClient, ComfyUIUnavailable
 from services.comfyui.workflows import load_workflow, patch_workflow
 from services.imaging.preprocess import fit_guide, prepare_source_image
@@ -702,6 +703,9 @@ def generate_image_task(self, job_id, product_id, kind, style="", instructions="
                 **look_kw,
             )
             workflow_version = "flux_img_edit@v1"
+        elif (own := style_models.pick(look_ctx["hints"]) if look_ctx else None) is not None:      # سبکی که مدلِ خودش را دارد (انیمه)
+            patched = partial(own.patch, negative=negative, width=width, height=height, filename_prefix=prefix)
+            workflow_version = own.version
         else:
             graph, manifest = load_workflow("flux_txt2img", "v1")
             patched = partial(
@@ -1128,8 +1132,9 @@ def _flux_anchor(client, scene, out_dir, *, product_image_path=None, state=None,
     )
     seed = random.randint(1, 2**31)
     wide, tall = scene.script.frame
-    guide = moves.guide_for(scene.visual_prompt)            # حرکتِ ورزشی: تن از راهنمای همان حرکت، نه از روی واژه و نه از عکسِ کالا
-    real = None if guide else _product_anchor(client, scene, out_dir, product_image_path, state, product)
+    speaker = scene_state.speaks_on_camera(scene)           # گوینده: نمای نزدیکِ خودش؛ نه راهنمای حرکت، نه عکسِ کالا
+    guide = None if speaker else moves.guide_for(scene.visual_prompt)            # حرکتِ ورزشی: تن از راهنمای همان حرکت، نه از روی واژه و نه از عکسِ کالا
+    real = None if guide or speaker else _product_anchor(client, scene, out_dir, product_image_path, state, product)
     if real is not None:
         return real
     if guide:
@@ -1145,7 +1150,7 @@ def _flux_anchor(client, scene, out_dir, *, product_image_path=None, state=None,
             height=tall,
             filename_prefix=f"upmarket/anchors/scene_{scene.index}",
         )
-    elif product_image_path and Path(product_image_path).exists():
+    elif not speaker and product_image_path and Path(product_image_path).exists():
         graph, manifest = load_workflow("flux_img_edit", "v1")
         prepared = prepare_source_image(
             product_image_path, Path(out_dir) / f"anchor_{scene.index}_src.png", wide, tall,
@@ -1174,6 +1179,22 @@ def _flux_anchor(client, scene, out_dir, *, product_image_path=None, state=None,
             filename_prefix=f"upmarket/anchors/scene_{scene.index}",
         )
 
+    from . import same_person
+
+    try:                                                    # همان آدمِ صحنه‌های قبل؛ نشد ⇒ راهِ همیشگی
+        again = same_person.same_speaker(scene, out_dir) if speaker else None
+        if again is not None:
+            return again
+        beside = same_person.shooter(client, scene, out_dir, negative=negative, seed=seed, before=gpu.before_comfyui_work) if guide or speaker else None
+        if beside is not None:
+            made = modest_check.covered_image(beside[0], scene.script.store, beside[1], loosen=image_prompts.loosens(product))[0]
+            same_person.keep(out_dir, scene, made)
+            return made
+    except ComfyUIUnavailable:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("scene %s could not be drawn next to an earlier one: %s", scene.index, exc)
+
     def shoot(prompt, n):
         """یک بار ساختِ فریمِ آغاز. ورودی: پرامپت، شمارهٔ بار (دانهٔ تازه)؛ خروجی: مسیرِ فایل."""
         if n:
@@ -1181,7 +1202,10 @@ def _flux_anchor(client, scene, out_dir, *, product_image_path=None, state=None,
         return client.generate(patched(positive=prompt, seed=seed + n), out_dir, filename=f"anchor_{scene.index}{f'_{n + 1}' if n else ''}.png")
 
     # همهٔ این کلیپ از روی همین فریم ساخته می‌شود: پوششِ آدمش پیش از ده دقیقه کارِ Wan وارسی می‌شود
-    return modest_check.covered_image(shoot, scene.script.store, positive, loosen=image_prompts.loosens(product))[0]
+    made = modest_check.covered_image(shoot, scene.script.store, positive, loosen=image_prompts.loosens(product))[0]
+    if guide or speaker:
+        same_person.keep(out_dir, scene, made)
+    return made
 
 
 def _autofix_segment(job, script, scene, chosen, report, *, out_dir, client, graph_template, manifest, uploaded_name,
@@ -1437,6 +1461,17 @@ def _anchor_for_segment(scene, previous_frame_path, product_image_path, segment,
     """تصویرِ لنگرِ واقعیِ یک تکهٔ ویدیو را انتخاب و منشأش را ثبت می‌کند (فریمِ آخرِ تکهٔ قبل، عکسِ محصول یا لنگرِ تازهٔ FLUX).
 
     Choose the real anchor image for a segment, recording its origin."""
+    if scene_state.speaks_on_camera(scene):
+        # «آدمِ گوینده»: همیشه برشِ تازه با نمای نزدیکِ خودش؛ ادامهٔ فریمِ قبل یا عکسِ کالا صورتی برای لب‌خوانی ندارد
+        try:
+            anchor = _flux_anchor(client, scene, out_dir, state=state, product_name=product_name, allow_people=allow_people, product=product)
+            segment.anchor_source = "flux_speaker"
+            return anchor
+        except ComfyUIUnavailable:
+            raise
+        except Exception as exc:  # noqa: BLE001 — نشد ⇒ راهِ همیشگی
+            logger.warning("speaker anchor failed, using the usual one: %s", exc)
+            segment.metadata = {**segment.metadata, "speaker_anchor_failed": str(exc)[:300]}
     if product_image_path is None and (scene.index == 1 or previous_frame_path is None):
         # خدمات و آموزش عکسِ کالا ندارند (چغر، «توسعهٔ فردی»): آغاز از صحنهٔ خودِ سناریو
         segment.anchor_source = "flux_scene (no product photo)"

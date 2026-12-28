@@ -19,6 +19,8 @@ VERSION = "1.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 ENGINE = os.path.join(HERE, "lipsync_engine.py")
 KIND = "lipsync.video"
+#: فایل‌هایی از بستهٔ کد که موتور بی آن‌ها بار نمی‌شود
+NET_FILES = ("lipsync_engine.py", "lipsync_net/latentsync/unet.py", "lipsync_net/latentsync/mel_filters.npz", "lipsync_net/latentsync/mask.png")
 MAX_PAIRS = 12
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 _LOCK = threading.Lock()
@@ -61,6 +63,8 @@ def missing(data):
         out.append("vae")
     if python_of(data) is None:
         out.append("venvs/lipsync")
+    if not all(os.path.isfile(os.path.join(HERE, *rel.split("/"))) for rel in NET_FILES):
+        out.append("lipsync_net")                # کدِ شبکه با بستهٔ گره نیامده؛ آماده نیست، حتی اگر مدل نصب باشد
     return out
 
 
@@ -72,6 +76,21 @@ def _free_card(agent):
     except Exception as exc:  # noqa: BLE001 - خالی نشد؛ موتور خودش با کمبودِ حافظه خطا می‌دهد و کار دوباره می‌آید
         print("lipsync: the card could not be freed: %s" % exc, flush=True)
         return []
+
+
+def ffmpeg_of(agent):
+    """ffmpeg ِ همین رایانه (بستهٔ ویدیو یا نصبِ مالک)؛ بیشترِ سیستم‌ها آن را در PATH ندارند. نبود ⇒ خطای روشن.
+
+    تا ۲٫۶۰ نامِ خالیِ «ffmpeg» به موتور می‌رفت و همهٔ لب‌خوانی‌های سایت با WinError 2 می‌ماند؛ خودآزما هم ffmpeg را صدا نمی‌زد و سبز بود (۱۴۰۵/۱۰/۰۷)."""
+    try:
+        import edit_render
+        found = edit_render.ffmpeg_exe(agent)
+    except Exception as exc:  # noqa: BLE001 - پیدا نکردن با همان پیامِ پایین گفته می‌شود
+        print("lipsync: ffmpeg lookup failed: %s" % exc, flush=True)
+        found = None
+    if not found:
+        raise agent.JobError("ffmpeg is not installed on this node (the video kit brings it) | ffmpeg روی این سیستم نیست", retryable=False)
+    return found
 
 
 def command(py, data, pairs, outs, payload, ffmpeg):
@@ -109,7 +128,7 @@ def run(job, agent):
     outs = [job.out("lips_%d.mp4" % i) for i in range(len(pairs))]
     with _LOCK:
         _free_card(agent)
-        rows = _engine(job, agent, command(python_of(agent.DATA), agent.DATA, pairs, outs, job.payload, getattr(agent, "FFMPEG", None) or "ffmpeg"))
+        rows = _engine(job, agent, command(python_of(agent.DATA), agent.DATA, pairs, outs, job.payload, ffmpeg_of(agent)))
     for i, row in enumerate(rows):
         row["file"] = os.path.basename(outs[i]) if row.get("faces") and os.path.isfile(outs[i]) else ""
     if rows and all(r.get("error") for r in rows):
@@ -125,7 +144,7 @@ def run_selftest(job, agent):
         raise agent.JobError("DOWNLOADING: lip-sync is still being installed on this node (%s) | لب‌خوانی هنوز نصب نشده است" % ", ".join(lack))
     with _LOCK:
         _free_card(agent)
-        row = _engine(job, agent, command(python_of(agent.DATA), agent.DATA, [], [], job.payload, "ffmpeg"))[0]
+        row = _engine(job, agent, command(python_of(agent.DATA), agent.DATA, [], [], job.payload, ffmpeg_of(agent)))[0]
     with open(job.out("selftest.json"), "w", encoding="utf-8") as fh:
         json.dump(row, fh)
     if not row.get("ok"):

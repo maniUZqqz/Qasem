@@ -110,6 +110,7 @@ import ComputeSelfTestPage from "./features/tools/compute/selftest";
 import ComputeSchedulePage from "./features/tools/compute/rules";
 import { ComputeFrame } from "./features/tools/compute/ComputeTabs";
 import MobilePage from "./features/mobile/MobilePage";
+import CallGuidePage from "./features/mobile/callguide/CallGuidePage";
 import DomainPage from "./features/tools/domain";
 import StudioRoutes from "./features/tools/studio";
 import Up3dRoutes from "./features/tools/up3d";
@@ -229,6 +230,8 @@ export default function App() {
               {/* صفحه ۷ — بازاریابی تلفنی. خودِ فهرست ساخته شد؛ جست‌وجوی
                   شماره و ضبط تماس عمداً نه — صفحه خودش می‌گوید چرا. */}
               <Route path="/stores/:id/outreach" element={<PageGate k="outreach"><OutreachPage /></PageGate>} />
+              {/* راهنمای زندهٔ تماس: چه کسی پشتِ خط است و چه جوابی بدهم */}
+              <Route path="/stores/:id/call-guide" element={<PageGate k="call_guide"><CallGuidePage /></PageGate>} />
               <Route path="/stores/:id/api" element={<PageGate k="api_keys"><ApiKeysPage /></PageGate>} />
               <Route path="/stores/:id/editor" element={<PageGate k="editor"><VideoEditorPage /></PageGate>} />
               <Route path="/stores/:id/motion" element={<PageGate k="motion"><MotionStudioPage /></PageGate>} />

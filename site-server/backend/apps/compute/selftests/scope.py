@@ -49,7 +49,7 @@ FEATURE_FILES = {
     "autoedit_words": ("asr_jobs.py", "asr_worker.py"),
     "autoedit_words_large": ("asr_jobs.py", "asr_worker.py"),
     "multiangle": ("multiangle_*.py",),
-    "lipsync": ("lipsync_*.py", "vendor/latentsync/*.py"), "video_guard": ("vguard_*.py",),
+    "lipsync": ("lipsync_*.py", "lipsync_net/latentsync/*.py"), "video_guard": ("vguard_*.py",),
     "motion_studio": ("motion_jobs.py",),
     "ig_health": ("abagram_jobs.py", "abagram/*"),
     "ig_scrape": ("abagram_jobs.py", "abagram/*"),

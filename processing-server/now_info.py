@@ -136,6 +136,30 @@ def kind_fa(kind):
     return KIND_PREFIX_FA.get(kind.split(".", 1)[0], "کارِ سرورِ پردازش")
 
 
+def comfy_fa(payload):
+    """کارِ ComfyUI دقیقاً چه می‌سازد؟ «قابِ اولِ ویدیو» عکس است ولی کارِ ویدیوست؛ «تولیدِ تصویر» نوشتنش مالک را گمراه کرد (۱۴۰۵/۱۰/۰۷).
+
+    ورودی: payload ِ کار (graph)؛ خروجی: نامِ فارسی، یا «» وقتی گراف خوانده نشد. همین تابع در backend/apps/compute/queue.py هم هست؛ هر دو را با هم عوض کن."""
+    graph = (payload or {}).get("graph") if isinstance(payload, dict) else None
+    nodes = [n for n in graph.values() if isinstance(n, dict)] if isinstance(graph, dict) else []
+    if not nodes:
+        return ""
+    names = [str((n.get("inputs") or {}).get("filename_prefix") or "") for n in nodes]
+    prefix = next((x for x in names if x), "")
+    number = re.search(r"(?:scene|segment|plate)_(\d+)", prefix)
+    scene = " صحنهٔ " + number.group(1).translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")) if number else ""
+    if any("Wan" in str(n.get("class_type") or "") for n in nodes):
+        return "ساختِ ویدیو:" + scene if scene else "ساختِ ویدیو"
+    if "/anchors/" in prefix or "/plate_" in prefix:
+        return "ساختِ ویدیو: قابِ اولِ" + (scene or " صحنه")
+    return "ساختِ عکس"
+
+
+def job_fa(kind, payload=None):
+    """نامِ فارسیِ یک کارِ مشخص: مثلِ kind_fa، ولی کارِ ComfyUI می‌گوید ویدیو می‌سازد یا عکس."""
+    return (comfy_fa(payload) if str(kind or "").startswith("comfy.") else "") or kind_fa(kind)
+
+
 def kind_service(kind):
     """کلیدِ سرویسی که این نوع کار رویش اجرا می‌شود (comfyui، ollama، …) یا «».
 

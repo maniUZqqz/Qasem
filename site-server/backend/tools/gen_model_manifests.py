@@ -140,6 +140,7 @@ def build():
             "flux-kontext": "FLUX.1 Kontext dev fp8 (non-commercial) - instruction-based image editing",
             "sdxl-base": "SDXL 1.0 base + fp16-fix VAE (OpenRAIL++)",
             "sdxl-realvis": "RealVisXL V5.0 fp16 (OpenRAIL++) - photorealistic SDXL",
+            "sdxl-anime": "Animagine XL 4.0 Opt (OpenRAIL++) - anime and manga picture styles",
             "zimage-turbo": "Z-Image Turbo bf16 + Qwen3-4B text encoder + ae VAE (Apache-2.0)",
         },
         "package_info": {
@@ -193,6 +194,13 @@ def build():
                 "vram": vram("full", 8, "کاملاً روی کارتِ ۱۲ گیگابایتی اجرا می‌شود."),
                 "features": ["design_styles", "thumbnails"], "needs": [], "auto": False,
             },
+            "sdxl-anime": {
+                "display": "image", "priority": 23, "license": "CreativeML OpenRAIL++-M", "license_class": "open",
+                "title_fa": "Animagine XL 4.0 — مدلِ انیمه",
+                "note_fa": "عکس‌های سبکِ انیمه و مانگا با مدلِ خودشان ساخته می‌شوند؛ مجوزِ OpenRAIL++ (تجاری مجاز).",
+                "vram": vram("full", 8, "کاملاً روی کارتِ ۱۲ گیگابایتی اجرا می‌شود."),
+                "features": ["design_styles"], "needs": [], "auto": False,
+            },
             "zimage-turbo": {
                 "display": "image", "priority": 22, "license": "Apache-2.0", "license_class": "open",
                 "title_fa": "Z-Image Turbo — تصویرِ سریع و باکیفیت",
@@ -227,6 +235,8 @@ def build():
               C + "vae\\sdxl_vae.safetensors", "SDXL VAE fp16-fix (MIT) - no NaN in half precision", "MIT", aliases=["sdxl.vae.safetensors"]),
             F("sdxl-realvis", "realvisxl_v5", "SG161222/RealVisXL_V5.0", "RealVisXL_V5.0_fp16.safetensors",
               C + "checkpoints\\RealVisXL_V5.0_fp16.safetensors", "RealVisXL V5.0 fp16 checkpoint (CreativeML OpenRAIL++-M)", "OpenRAIL++-M"),
+            F("sdxl-anime", "animagine_xl_4", "cagliostrolab/animagine-xl-4.0", "animagine-xl-4.0-opt.safetensors",
+              C + "checkpoints\\animagine-xl-4.0-opt.safetensors", "Animagine XL 4.0 Opt checkpoint (CreativeML OpenRAIL++-M)", "OpenRAIL++-M"),
             F("zimage-turbo", "zimage_bf16", "Comfy-Org/Z-Image-Turbo", "split_files/diffusion_models/z_image_turbo_bf16.safetensors",
               C + "diffusion_models\\z_image_turbo_bf16.safetensors", "Z-Image Turbo diffusion model bf16 (Apache-2.0)", "Apache-2.0"),
             F("zimage-turbo", "qwen3_4b_fp8", "Comfy-Org/Z-Image-Turbo", "split_files/text_encoders/qwen_3_4b_fp8_mixed.safetensors",

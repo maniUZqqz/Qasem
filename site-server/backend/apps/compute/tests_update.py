@@ -12,7 +12,8 @@ import zipfile
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.conf import settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -217,3 +218,22 @@ class UpdatePackageTests(TestCase):
         self.assertEqual(SV.claim(self.node).pk, job.pk)
         s = self.staff.get("/api/v1/compute/settings/").data
         self.assertEqual(s["package"]["version"], "2.0")
+
+
+class EverythingTheNodeNeedsIsShipped(SimpleTestCase):
+    """بستهٔ واقعیِ گره (نه نمونهٔ آزمون) باید هر فایلی را که کارها صدا می‌زنند داشته باشد."""
+
+    def test_the_lip_sync_network_is_in_the_real_package(self):
+        """پوشهٔ «vendor» روی گره پوشهٔ داده است و فرستاده نمی‌شود؛ شبکهٔ لب‌خوانی آن‌جا بود و هیچ گره‌ای آن را نگرفت (۱۴۰۵/۱۰/۰۷)."""
+        import ast
+
+        root = Path(settings.BASE_DIR).parent / "processing"
+        tree = ast.parse((root / "lipsync_jobs.py").read_text(encoding="utf-8"))
+        need = next(ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "NET_FILES")
+        shipped = {rel for rel, _p in U.source_files(root)}
+        self.assertEqual([x for x in need if x not in shipped], [])
+
+    def test_no_code_folder_hides_behind_a_data_folder_name(self):
+        """هیچ پوشهٔ بالاییِ کد نامِ پوشهٔ دادهٔ گره را ندارد (وگرنه بی‌صدا از بسته می‌افتد)."""
+        root = Path(settings.BASE_DIR).parent / "processing"
+        self.assertEqual([p.name for p in root.iterdir() if p.is_dir() and not p.is_symlink() and p.name in U.SKIP_TOP and any(p.rglob("*.py"))], [])

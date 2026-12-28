@@ -29,8 +29,10 @@ logger = logging.getLogger(__name__)
 KIND = "vguard.scan"
 AXIS_NAME = "تعمیرِ خودکار"
 SCAN_TIMEOUT_S = 600
-#: بیشترین ماندن در صفِ نود برای یک سنجش؛ بیشتر از این یعنی نود سرش شلوغ است و خط منتظر نمی‌ماند
-SCAN_QUEUE_S = 240
+#: بیشترین ماندن در صفِ نود برای یک سنجش. ۴ دقیقه بود و در صفِ شلوغ کلیپ بی سنجش به مشتری می‌رسید؛ ساختِ خودِ کلیپ ده دقیقه است.
+SCAN_QUEUE_S = 1200
+#: سنجش کوتاه است و مدلِ بزرگی بار نمی‌کند: پیش از صدا (۶۰) و تصویر (۱۰۰). ساختِ دوبارهٔ تکه سنگین است و پشتِ صدا می‌ماند.
+SCAN_PRIORITY = 55
 PRIORITY = 90
 
 
@@ -89,7 +91,7 @@ def inspect(video_path, *, job=None, store=None, allow_people: bool = True) -> d
     name = "clip" + (Path(video_path).suffix.lower() or ".mp4")
     try:
         row = compute.enqueue(KIND, {"videos": [name]}, {name: str(video_path)}, store=store, origin="autofix",
-                              priority=PRIORITY, timeout_s=SCAN_TIMEOUT_S)
+                              priority=SCAN_PRIORITY, timeout_s=SCAN_TIMEOUT_S)
         row = _wait(row, job=job, queue_s=SCAN_QUEUE_S)
         data = json.loads(compute.output_path(row, "observations_0.json").read_text(encoding="utf-8"))
         return core.analyze(data, allow_people=allow_people, acting=acting_kinds())

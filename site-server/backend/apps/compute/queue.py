@@ -264,6 +264,25 @@ def status_text(j: ComputeJob, reason_text: str) -> str:
     return "ناموفق" + (f" — {(j.error or '').strip().splitlines()[-1][:140]}" if (j.error or "").strip() else "")
 
 
+def comfy_label(payload) -> str:
+    """کارِ ComfyUI دقیقاً چه می‌سازد؟ «قابِ اولِ ویدیو» عکس است ولی کارِ ویدیوست؛ «تولیدِ تصویر» نوشتنش مالک را گمراه کرد (۱۴۰۵/۱۰/۰۷).
+
+    ورودی: payload ِ کار (graph)؛ خروجی: نامِ فارسی، یا «» وقتی گراف خوانده نشد. همین تابع در processing/now_info.py (comfy_fa) هم هست؛ هر دو را با هم عوض کن."""
+    graph = (payload or {}).get("graph") if isinstance(payload, dict) else None
+    nodes = [n for n in graph.values() if isinstance(n, dict)] if isinstance(graph, dict) else []
+    if not nodes:
+        return ""
+    names = [str((n.get("inputs") or {}).get("filename_prefix") or "") for n in nodes]
+    prefix = next((x for x in names if x), "")
+    number = re.search(r"(?:scene|segment|plate)_(\d+)", prefix)
+    scene = " صحنهٔ " + number.group(1).translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")) if number else ""
+    if any("Wan" in str(n.get("class_type") or "") for n in nodes):
+        return "ساختِ ویدیو:" + scene if scene else "ساختِ ویدیو"
+    if "/anchors/" in prefix or "/plate_" in prefix:
+        return "ساختِ ویدیو: قابِ اولِ" + (scene or " صحنه")
+    return "ساختِ عکس"
+
+
 def title_of(j: ComputeJob) -> str:
     """عنوانِ خوانای کار برای پنل از روی نوع و payload (مثلاً نامِ مدلِ در حالِ دانلود).
     ورودی: j: ComputeJob؛ خروجی: str.
@@ -277,7 +296,7 @@ def title_of(j: ComputeJob) -> str:
     if j.kind == "node.models":
         pk = p.get("packages")
         return "دانلودِ مدل‌ها" + (f": {'، '.join(map(str, pk))}" if pk else "")
-    return kind_label(j.kind)
+    return (comfy_label(p) if j.kind.startswith("comfy.") else "") or kind_label(j.kind)
 
 
 def can_cancel(j: ComputeJob) -> bool:

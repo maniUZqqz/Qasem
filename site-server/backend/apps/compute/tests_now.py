@@ -185,3 +185,20 @@ class CatalogParityTests(TestCase):
         self.assertEqual(set(mod.ACTIONS), set(N.ACTIONS))
         self.assertEqual(mod.MAX_MINUTES, N.MAX_MINUTES)
         self.assertEqual(mod.DEFAULT_MINUTES, N.DEFAULT_MINUTES)
+
+
+class ComfyTitleTests(TestCase):
+    """نامِ کارِ ComfyUI در صفِ پنل و کنسولِ سیستمِ پردازش یکی است و قابِ اولِ ویدیو «عکس» نامیده نمی‌شود."""
+
+    def test_titles(self):
+        """قابِ اول، صحنهٔ ویدیو، عکس."""
+        from apps.compute import queue as QV
+
+        def title(prefix, node="KSampler"):
+            graph = {"1": {"class_type": node, "inputs": {}}, "2": {"class_type": "SaveImage", "inputs": {"filename_prefix": prefix}}}
+            return QV.title_of(ComputeJob(kind="comfy.graph", payload={"graph": graph}))
+
+        self.assertEqual(title("upmarket/anchors/scene_1"), "ساختِ ویدیو: قابِ اولِ صحنهٔ ۱")
+        self.assertEqual(title("upmarket/script_54/segment_3", "WanFirstLastFrameToVideo"), "ساختِ ویدیو: صحنهٔ ۳")
+        self.assertEqual(title("upmarket/images/product_57"), "ساختِ عکس")
+        self.assertEqual(QV.title_of(ComputeJob(kind="comfy.graph", payload={})), QV.kind_label("comfy.graph"))

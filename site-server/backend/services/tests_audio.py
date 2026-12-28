@@ -270,6 +270,35 @@ class FarmSoundTests(SimpleTestCase):
         self.assertEqual(keys("A perfume bottle on a marble table"), ["spray"])
 
 
+class SoundsThatFitTheScene(SimpleTestCase):
+    """صدایی که با صحنه نمی‌خواند، حتی اگر مدلِ متن خواسته باشد، نمی‌آید؛ انتخابِ دستیِ فروشگاه همیشه می‌ماند."""
+
+    STRETCH = ("Candid photo of an Iranian man with black hair, gray t-shirt. He stands in an open wooden doorway, one forearm on the door frame, "
+               "in a bright home, soft daylight, DSLR photo")
+
+    def plan(self, visual, **sound):
+        """طرحِ صدای یک صحنه."""
+        from types import SimpleNamespace
+
+        from services.audio import soundscape
+
+        return soundscape.plan_scene(SimpleNamespace(visual_prompt=visual, motion_prompt="he breathes, the camera pushes in very slowly", narration="", duration=5, sound=sound))
+
+    def test_no_shutter_and_no_office_in_an_exercise_film(self):
+        got = self.plan(self.STRETCH, ambience="office", effects=[{"key": "camera", "at": 3}])
+        self.assertEqual((got["ambience"], got["effects"]), ("room_tone", []))
+        self.assertEqual(self.plan("A photographer in a photo shoot takes a photo", effects=["camera"])["effects"][0]["key"], "camera")
+        self.assertEqual(self.plan("A woman works in a coworking office", ambience="office")["ambience"], "office")
+
+    def test_a_choice_by_hand_is_kept(self):
+        got = self.plan(self.STRETCH, ambience="office", effects=[{"key": "camera", "at": 3}], by="user")
+        self.assertEqual((got["ambience"], got["effects"][0]["key"]), ("office", "camera"))
+
+    def test_the_thing_that_makes_the_sound_is_enough(self):
+        self.assertEqual(self.plan("Tea in a glass on a tray", effects=["clink"])["effects"][0]["key"], "clink")
+        self.assertEqual(self.plan("A field at sunrise", ambience="wind")["ambience"], "wind")
+
+
 class CompletenessTests(SimpleTestCase):
     """مجموعهٔ آزمون‌های «Completeness Tests» (پایه: SimpleTestCase)."""
 
@@ -277,6 +306,13 @@ class CompletenessTests(SimpleTestCase):
         """§7: «وسط جمله قطع نمی‌شود»."""
         whole = speech(tail_silence=0.0)
         self.assertLess(scores(whole[:-int(RATE * 0.14)])[qc.COMPLETENESS], 50)          # درست وسطِ آخرین هجا
+
+    def test_a_breath_after_the_last_word_is_not_a_cut_sentence(self):
+        """نفسِ آرامِ آخرِ جمله (یک‌دهمِ بلندیِ حرف) نمره را ۵۰ نمی‌کند؛ بریدنِ وسطِ حرف هنوز می‌کند."""
+        whole = speech(tail_silence=0.0)
+        loud = max(abs(v) for v in whole)
+        breath = [int(loud * 0.1 * (1 if i % 2 else -1)) for i in range(int(RATE * 0.25))]
+        self.assertGreater(scores(whole + type(whole)(breath) if isinstance(whole, list) else whole + __import__("array").array("h", breath))[qc.COMPLETENESS], 90)
 
     def test_a_voice_that_closes_the_file_right_after_the_last_word_is_whole(self):
         """گویندهٔ محلی ۵۰ تا ۱۰۰ هزارمِ ثانیه بعد از آخرین حرف فایل را می‌بندد؛ این بریده نیست."""

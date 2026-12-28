@@ -157,7 +157,8 @@ export type Version = {
   result_pruned: boolean;
   editor_upload: number | null;
   /** picture = تکهٔ تازهٔ تصویر (و شاید صدا)، audio = فقط صدای بازه، cut = بازه حذف شد */
-  mode: "picture" | "audio" | "cut";
+  /** extend = چند ثانیهٔ تازه بعد از آخرین فریم */
+  mode: "picture" | "audio" | "cut" | "extend";
   mode_label: string;
   audio: AudioSpec | Record<string, never>;
   audio_report: { op?: string; mix?: string; gain_db?: number; fade_samples?: number; peak?: number; clip_shorter_by?: number; xfade_ms?: number };

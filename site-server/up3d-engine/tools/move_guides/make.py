@@ -166,16 +166,20 @@ for name, P in POSES.items():
     z, pts = low(); ARM.location.z -= z; upd()
     for p in pts: p.z -= z
     lo = Vector((min(p.x for p in pts), min(p.y for p in pts), 0)); hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
-    for b in P.get("boxes") or []:          # [پهنا, ژرفا, بلندی, چپ, جلو, بالا, رنگ]؛ «edge» = چسبیده به لبهٔ بدن
+    for b in P.get("boxes") or []:          # [پهنا, ژرفا, بلندی, چپ, جلو, بالا, رنگ]؛ «edge» = چسبیده به لبهٔ بدن، «beside» = چسبیده به ساعدِ همان طرف
         loc = [b["at"][0], -b["at"][1], b["at"][2]]
         if b.get("edge") == "front": loc[1] = lo.y - b["size"][1] / 2 + b.get("in", 0)
         if b.get("edge") == "back": loc[1] = hi.y + b["size"][1] / 2 - b.get("in", 0)
+        if b.get("beside"):                 # ستونی که ساعدِ همین طرف (R یا L) به رویهٔ داخلی‌اش تکیه دارد
+            e, k = at("elbow." + b["beside"]), at("hand." + b["beside"]); side = -1 if b["beside"] == "R" else 1
+            loc[0] = (min if side < 0 else max)(e.x, k.x) + side * (0.035 + b["size"][0] / 2); loc[1] = (e.y + k.y) / 2
         o = solid("prop", b["size"], loc, b.get("color", (0.8, 0.78, 0.74))); extra.append(o)
         if b.get("color") and b["color"][0] > b["color"][2] * 1.3: planks(o.data.materials[0], tuple(x * 0.75 for x in b["color"]), tuple(x * 0.6 for x in b["color"]), vertical=True)
     c = (lo + hi) / 2; h = hi.z; az = math.radians(P.get("view", 0)); half = max(h * 0.56, 0.45)
     wide = max((Vector((p.x, p.y, 0)) - Vector((c.x, c.y, 0))).dot(Vector((math.cos(az), math.sin(az), 0))) for p in pts)
     narrow = min((Vector((p.x, p.y, 0)) - Vector((c.x, c.y, 0))).dot(Vector((math.cos(az), math.sin(az), 0))) for p in pts)
     half = max(half, max(wide, -narrow) * 1.12 * 896 / 512)
+    half = P.get("half", half)            # نمای نزدیک («گوینده»): نیمِ بلندیِ کادر به متر، با «aim» بلندیِ مرکزِ کادر
     if P.get("room", True): extra += room(c, az, h, P.get("back", 2.6))
     if P.get("mat", h < 1.05): extra += mat(c, hi.y - lo.y, hi.x - lo.x)
     dist = half / math.tan(cam.data.angle_y / 2 if cam.data.sensor_fit == "VERTICAL" else math.atan(18 / 50 * 1)); aimz = P.get("aim", h * 0.5)

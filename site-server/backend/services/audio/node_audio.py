@@ -321,12 +321,22 @@ class NodeMossProvider(BaseTTSProvider):
         payload.update(tone_payload(self.tone))          # لحن: پارامترهای نمونه‌برداری + مرجعِ هم‌لحن (گره اجرا می‌کند)
         if takes:
             payload["seed"] = 7919 * takes + len(text)      # a retake must be a different take
-        info: dict = {}
+        files: dict = {}
+
+        def make(seed):
+            """یک گفتار با این دانه؛ خروجی: کارِ تمام‌شده (فایلش در `files`)."""
+            info: dict = {}
+            path = run_and_wait("moss", "voice.tts", {**payload, **({"seed": seed} if seed is not None else {})}, origin="narration",
+                                wait_s=self.wait_s, purpose="speech", info=info)
+            files[id(info.get("job"))] = (path, info.get("job"))
+            return info.get("job")
+
         try:
-            path = run_and_wait("moss", "voice.tts", payload, origin="narration", wait_s=self.wait_s, purpose="speech", info=info)
+            job = listen.without_stale_mistakes(make, payload.pop("seed", None), length=len(text))
         except NodeAudioError as exc:
             raise TTSError(str(exc)) from exc
-        self.last_heard = listen.heard_of(info.get("job"))
+        path = files[id(job)][0]
+        self.last_heard = listen.heard_of(job)
         listen.remember(self.store, self.last_heard, context=text)
         shutil.copyfile(path, out)
         return _require_output(out, "MOSS-TTS")

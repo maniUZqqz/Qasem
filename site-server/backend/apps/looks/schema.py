@@ -87,14 +87,15 @@ AD_FITS = {
     "story": {"fa": "استوری"},
 }
 
-# مدل‌هایی که NM دارد (processing/downloads/image.json). «sdxl_anime» نامِ قدیمیِ InstAI است و به sdxl نگاشت می‌شود.
-BASE_MODELS = ["flux_dev", "flux_schnell", "sdxl", "zimage", "any"]
-MODEL_ALIASES = {"sdxl_anime": "sdxl"}
+# مدل‌هایی که NM دارد (processing/downloads/image.json). کدام‌شان واقعاً عکس می‌سازند: services/comfyui/style_models.py (بقیه با FLUX)
+BASE_MODELS = ["flux_dev", "flux_schnell", "sdxl", "sdxl_anime", "zimage", "any"]
+MODEL_ALIASES = {}
 #: هر مدل در NM با کدام جریانِ کار/بسته اجرا می‌شود (فقط توضیح برای پنل و مستندات؛ جریانِ واقعیِ تبلیغ را خودِ ویژگی انتخاب می‌کند)
 MODEL_WORKFLOWS = {
     "flux_dev": "flux_txt2img / flux_img_edit (FLUX.1 dev fp8)",
     "flux_schnell": "FLUX.1 schnell fp8 (۴ گام)",
     "sdxl": "SDXL base / RealVisXL",
+    "sdxl_anime": "Animagine XL 4.0 (مدلِ مخصوصِ انیمه؛ نصب نبود ⇒ FLUX)",
     "zimage": "Z-Image Turbo",
     "any": "هر مدلِ تصویرِ موجود",
 }

@@ -688,6 +688,25 @@ def _score(text: str, kind: SoundKind) -> float:
     return score
 
 
+#: «Candid photo», «DSLR photo»، «the camera pushes in»: زبانِ عکس‌برداری است، نه کارِ داخلِ صحنه؛ برای صدا خوانده نمی‌شود
+_JARGON = re.compile(r"\b(?:candid |dslr |stock |professional |product )?photo(?:graph(?:y|ic)?|realistic)?\b(?! shoot)|\bdslr\b|\bcamera (?:pushes|pulls|pans|tilts|moves|glides|dollies|stays|zooms)\b[^.,;]*", re.I)
+#: صدایی که نامِ یک جا را می‌گوید فقط وقتی می‌آید که متنِ صحنه همان جا را گفته باشد
+_PLACES = frozenset({"office", "cafe", "kitchen", "shop", "city", "ocean", "fireplace"})
+
+
+def _fits(key: str, text: str) -> bool:
+    """آیا متنِ صحنه از این صدا پشتیبانی می‌کند؟ واژهٔ خودِ صدا، یا اسمِ چیزی که صدا از آن درمی‌آید (لیوان، جعبه، پارچه…).
+
+    چرا: مدلِ متن برای فیلمِ کششیِ چغر «دفتر کار» و «شاتر دوربین» خواست، چون در پرامپت «Candid photo» بود (فیلمِ ۵۴، ۱۴۰۵/۱۰/۰۷)."""
+    kind = CATALOGUE[key]
+    if _score(text, kind) > 0:
+        return True
+    if key == "camera":
+        return False
+    things = {w for q in kind.queries for w in q.split() if len(w) > 3 and w not in ("open", "close", "light", "sound", "ambience", "transition")}
+    return any(re.search(rf"\b{re.escape(w)}", text) for w in things)
+
+
 _IRRIGATION = re.compile(r"sprinkler|irrigat|\bhose\b|crop field|greenhouse", re.I)
 
 
@@ -700,13 +719,14 @@ def plan_scene(scene, *, ambience: bool = True, effects: bool = True) -> dict:
     recording booth, and a little air sounds like a place.
     """
     declared = getattr(scene, "sound", None) or {}
-    text = _scene_text(scene)
+    by_hand = declared.get("by") == "user"                  # انتخابِ دستی همیشه می‌ماند؛ پیشنهادِ مدل باید با صحنه بخواند
+    text = _JARGON.sub(" ", _scene_text(scene))
     duration = float(getattr(scene, "duration", 5) or 5)
     out = {"ambience": None, "effects": []}
 
     if ambience:
         chosen = declared.get("ambience")
-        if chosen in CATALOGUE and CATALOGUE[chosen].kind == BED:
+        if chosen in CATALOGUE and CATALOGUE[chosen].kind == BED and (by_hand or chosen not in _PLACES or _fits(chosen, text)):
             out["ambience"] = chosen
         elif chosen == "none":
             out["ambience"] = None
@@ -730,7 +750,7 @@ def plan_scene(scene, *, ambience: bool = True, effects: bool = True) -> dict:
                 key = item.get("key") if isinstance(item, dict) else item
                 if key == "spray" and _IRRIGATION.search(text):
                     key = "sprinkler"                  # پاششِ آبپاشِ مزرعه صدای شیشهٔ عطر ندارد (فیلمِ ۲۴ اباوان)
-                if key in CATALOGUE and CATALOGUE[key].kind == SPOT:
+                if key in CATALOGUE and CATALOGUE[key].kind == SPOT and (by_hand or _fits(key, text)):
                     at = item.get("at") if isinstance(item, dict) else None
                     try:
                         at = float(at)

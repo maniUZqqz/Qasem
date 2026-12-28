@@ -66,6 +66,38 @@ def heard_of(job) -> dict | None:
         return None
 
 
+#: سایت همان درخواست را تا ۷۲ ساعت از انبار پس می‌دهد؛ این سقفِ گشتن میانِ نسخه‌های انبار است، نه شمارِ ساخت (اولین ساختِ تازه کار را تمام می‌کند)
+STALE_TRIES = 12
+
+
+def without_stale_mistakes(make, seed=None, *, length: int = 0):
+    """«دوباره بگو» نباید همان غلطِ قبلی را پس بدهد: صدای انبارشده‌ای که واژهٔ غلط دارد یک بارِ تازه گفته می‌شود و بهترینِ همه برمی‌گردد.
+
+    make(seed) ⇒ کارِ تمام‌شدهٔ گفتار؛ seed: دانهٔ برداشتِ اول (None = پیش‌فرضِ گره). خروجی: همان کار یا کارِ بهتر.
+    صدای بی‌غلط از انبار همان می‌ماند (رایگان و فوری)؛ پیش از این تا سه روز هر بار همان صدای غلط برمی‌گشت (۱۴۰۵/۱۰/۰۷)."""
+    from django.utils import timezone
+
+    def flaws(job):
+        """کمتر بهتر: (شمارِ واژهٔ غلط، منفیِ نمره)؛ نشنیده ⇒ بی‌طرف."""
+        heard = heard_of(job)
+        return (len(heard["wrong"]), -heard["score"]) if heard else (0, 0.0)
+
+    began = timezone.now()
+    best = last = make(seed)
+    for n in range(1, STALE_TRIES + 1):
+        made = getattr(last, "created_at", None)
+        if made is None or made >= began or not flaws(best)[0]:
+            break
+        try:
+            last = make(104729 * n + (seed or 0) + length)
+        except Exception as exc:  # noqa: BLE001 — صدای قبلی هست؛ نشدنِ برداشتِ تازه آن را از بین نمی‌برد
+            logger.warning("no fresh take, the stored one stays: %s", exc)
+            break
+        if flaws(last) < flaws(best):
+            best = last
+    return best
+
+
 def warning(heard, label: str = "") -> str:
     """هشدارِ فارسیِ واژه‌هایی که بعد از همهٔ برداشت‌ها هنوز درست شنیده نشدند؛ همه درست ⇒ رشتهٔ خالی."""
     words = (heard or {}).get("wrong") or []

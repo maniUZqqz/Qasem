@@ -11,6 +11,7 @@
   "flux-kontext": "FLUX.1 Kontext dev fp8 (non-commercial) - instruction-based image editing",
   "sdxl-base": "SDXL 1.0 base + fp16-fix VAE (OpenRAIL++)",
   "sdxl-realvis": "RealVisXL V5.0 fp16 (OpenRAIL++) - photorealistic SDXL",
+  "sdxl-anime": "Animagine XL 4.0 Opt (OpenRAIL++) - anime and manga picture styles",
   "zimage-turbo": "Z-Image Turbo bf16 + Qwen3-4B text encoder + ae VAE (Apache-2.0)"
  },
  "package_info": {
@@ -153,6 +154,24 @@
    ],
    "needs": [],
    "auto": true
+  },
+  "sdxl-anime": {
+   "display": "image",
+   "priority": 23,
+   "license": "CreativeML OpenRAIL++-M",
+   "license_class": "open",
+   "title_fa": "Animagine XL 4.0 — مدلِ انیمه",
+   "note_fa": "عکس‌های سبکِ انیمه و مانگا با مدلِ خودشان ساخته می‌شوند؛ مجوزِ OpenRAIL++ (تجاری مجاز).",
+   "vram": {
+    "fit": "full",
+    "gb": 8,
+    "note_fa": "کاملاً روی کارتِ ۱۲ گیگابایتی اجرا می‌شود."
+   },
+   "features": [
+    "design_styles"
+   ],
+   "needs": [],
+   "auto": false
   },
   "zimage-turbo": {
    "display": "image",
@@ -351,6 +370,21 @@
    "sha256": "6a35a7855770ae9820a3c931d4964c3817b6d9e3c6f9c4dabb5b3a94e5643b80",
    "license": "OpenRAIL++-M",
    "source": "https://huggingface.co/SG161222/RealVisXL_V5.0/blob/ac93e0dda1f6d448cae19bbfab8c5e720a5e48bc/RealVisXL_V5.0_fp16.safetensors",
+   "optional": true
+  },
+  {
+   "id": "sdxl-anime:animagine_xl_4",
+   "package": "sdxl-anime",
+   "kind": "file",
+   "title": "Animagine XL 4.0 Opt checkpoint (CreativeML OpenRAIL++-M)",
+   "urls": [
+    "{HF}/cagliostrolab/animagine-xl-4.0/resolve/2b7c1b397761bf5bd3cc42e5b39ec99314a75a96/animagine-xl-4.0-opt.safetensors"
+   ],
+   "dest": "{COMFYUI}\\models\\checkpoints\\animagine-xl-4.0-opt.safetensors",
+   "size": 6938350040,
+   "sha256": "6327eca98bfb6538dd7a4edce22484a1bbc57a8cff6b11d075d40da1afb847ac",
+   "license": "OpenRAIL++-M",
+   "source": "https://huggingface.co/cagliostrolab/animagine-xl-4.0/blob/2b7c1b397761bf5bd3cc42e5b39ec99314a75a96/animagine-xl-4.0-opt.safetensors",
    "optional": true
   },
   {

@@ -73,7 +73,6 @@ class LibraryDataTests(SimpleTestCase):
             self.assertTrue(all(re.match(r"^#[0-9A-F]{6}$", c) for c in s["palette"]), key)
             g = s["gen"]
             self.assertIn(g["model"], schema.BASE_MODELS, key)
-            self.assertNotEqual(g["model"], "sdxl_anime", "نامِ قدیمیِ InstAI باید به مدلِ واقعیِ NM نگاشت شود")
             self.assertIn(g["aspect"], schema.ASPECTS, key)
             self.assertTrue(4 <= g["steps"] <= 60 and 0 <= g["cfg"] <= 30 and g["sampler"], key)
             self.assertIn(s["motif"], preview_svg.MOTIFS, f"{key}: نمونهٔ رنگی برای الگوی {s['motif']!r} نقاشی ندارد")
@@ -213,7 +212,7 @@ class LibraryDataTests(SimpleTestCase):
         self.assertEqual(st["palette"], ["#112233"])
         self.assertTrue("fps_feel" not in st and "techniques" not in st and "evil" not in st)
         self.assertEqual(st["gen"]["steps"], 60)
-        self.assertEqual(st["gen"]["model"], "sdxl", "sdxl_anime ⇒ sdxl")
+        self.assertEqual(st["gen"]["model"], "sdxl_anime", "مدلِ انیمه حالا گردشِ کارِ خودش را دارد (services/comfyui/style_models.py)")
         self.assertEqual(st["gen"]["aspect"], "9:16")
         self.assertEqual(st["ad_fit"], ["poster"])
         self.assertEqual(st["motif"], "pixel")

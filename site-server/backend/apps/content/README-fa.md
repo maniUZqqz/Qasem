@@ -22,6 +22,7 @@
 - `hashtags.py` — هشتگ‌ها به شکلی که اینستاگرام می‌خواهد و اصلاحِ هشتگ‌های چسبیده.
 - `media_cleanup.py` — بهداشتِ دیسکِ ادیتورِ ویدیو (ممیزیِ ۲۰۲۶-۱۱-۱۴): پاک‌کردنِ پس‌مانده‌های ویرایش.
 - `models.py` — مدل‌های دیتابیسِ اپِ «content»: هر کلاسِ Model یک جدول است (Caption، GeneratedImage، VideoScript، VideoScene، VideoCut، VideoSegment، EditDecision، UploadedVideo، …
+- `same_person.py` — همان آدم در همهٔ صحنه‌های فیلم: صحنهٔ تازه کنارِ عکسِ صحنهٔ آماده کشیده می‌شود و ماسک نیمهٔ آماده را نگه می‌دارد (گردشِ کارِ `flux_beside`). فقط برای صحنه‌هایی که راهنمای تن دارند: حرکت‌های ورزشی و «آدمِ گوینده در تصویر».
 - `serializers.py` — سریالایزرهای DRF اپِ «content»: تبدیلِ مدل‌ها به JSON و اعتبارسنجیِ ورودیِ API (GeneratedImageSerializer، CaptionSerializer، VideoSceneSerializer، …
 - `tasks.py` — تسک‌های Celeryِ دامنهٔ محتوا: کپشن، ویدیو، تصویر، صدا و انتشار.
 - `tasks_audio.py` — صدای پس‌زمینهٔ ویدیوی اجتماعیِ تمام‌شده: موسیقی و فضای صوتیِ فروشگاه، زیرِ صدای گوینده.

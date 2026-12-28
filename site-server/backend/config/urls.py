@@ -67,6 +67,7 @@ urlpatterns = [
     path("api/v1/panel/", include("apps.panel.urls")),       # دفترِ صفحه‌ها/قابلیت‌های پنل (خاموش/روشن از ادمین)
     path("api/v1/up3d/", include("apps.up3d.api_urls")),      # ویدیوی سه‌بعدی (پنل)
     path("api/v1/studio/", include("apps.projects.api_urls")),  # سایت‌ساز (پنل)
+    path("api/v1/", include("apps.mobile.guide_urls")),          # راهنمای زندهٔ تماس (پنلِ هر فروشگاه)
     path("api/v1/mobile/", include("apps.mobile.urls")),      # برنامهٔ همراهِ اندروید (NM-Mobile)
     path("api/v1/growth/", include("apps.growth_engine.urls")),  # جذب مشتری (فقط کارکنان)
     path("api/v1/insight/", include("apps.insight_hooks.urls")),  # آزمایش A/B روی ردیابِ nm_insight (فقط کارکنان)

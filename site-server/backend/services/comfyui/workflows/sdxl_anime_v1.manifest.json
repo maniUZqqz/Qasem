@@ -1,0 +1,35 @@
+{
+  "workflow": "sdxl_anime",
+  "version": "v1",
+  "description": "Animagine XL 4.0 Opt (SDXL anime, OpenRAIL++-M): text to image with the settings of its model card (Euler a, CFG 5, 28 steps). Used for looks whose own model is sdxl_anime.",
+  "inputs": {
+    "positive": [
+      "4",
+      "text"
+    ],
+    "negative": [
+      "3",
+      "text"
+    ],
+    "seed": [
+      "2",
+      "seed"
+    ],
+    "steps": [
+      "2",
+      "steps"
+    ],
+    "width": [
+      "5",
+      "width"
+    ],
+    "height": [
+      "5",
+      "height"
+    ],
+    "filename_prefix": [
+      "7",
+      "filename_prefix"
+    ]
+  }
+}

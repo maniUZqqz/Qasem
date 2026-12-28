@@ -85,3 +85,47 @@ class Narration(SimpleTestCase):
         self.assertEqual(scene.as_dict()["heard"]["wrong"], ["کشتی"])
         narration._note_heard(scene, None, "صحنهٔ ۳")
         self.assertEqual(len(scene.warnings), 1)
+
+
+class SayItAgain(SimpleTestCase):
+    """«دوباره بگو»: صدای انبارشدهٔ غلط‌دار دیگر برنمی‌گردد."""
+
+    def shelf(self, *rows):
+        """انبارِ ساختگی: هر ردیف (چند ثانیه پیش ساخته شده، واژه‌های غلط)؛ خروجی: (make، دانه‌های خواسته‌شده)."""
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        seeds = []
+
+        def make(seed):
+            """کارِ بعدیِ انبار؛ سنِ منفی یعنی همین حالا ساخته شد."""
+            age, wrong = rows[len(seeds)]
+            seeds.append(seed)
+            return SimpleNamespace(created_at=timezone.now() - timedelta(seconds=age), result={"meta": {"heard": {"takes": 1, "score": 0.9, "wrong": wrong, "heard": "x"}}})
+
+        return make, seeds
+
+    def test_a_clean_stored_voice_is_reused(self):
+        make, seeds = self.shelf((900, []))
+        self.assertEqual(listen.heard_of(listen.without_stale_mistakes(make))["wrong"], [])
+        self.assertEqual(seeds, [None])
+
+    def test_a_stored_mistake_is_said_again_until_a_fresh_take(self):
+        make, seeds = self.shelf((900, ["چغر", "سقف"]), (600, ["چغر", "نظم"]), (-5, []))
+        self.assertEqual(listen.heard_of(listen.without_stale_mistakes(make, length=7))["wrong"], [])
+        self.assertEqual(len(set(seeds)), 3)
+
+    def test_the_better_one_stays_when_the_fresh_take_is_worse(self):
+        make, _ = self.shelf((900, ["چغر"]), (-5, ["چغر", "سقف"]))
+        self.assertEqual(listen.heard_of(listen.without_stale_mistakes(make))["wrong"], ["چغر"])
+
+    def test_a_fresh_mistake_is_not_repeated_here(self):
+        make, seeds = self.shelf((-5, ["چغر"]))
+        listen.without_stale_mistakes(make)
+        self.assertEqual(len(seeds), 1)
+
+    def test_a_failed_fresh_take_keeps_the_stored_voice(self):
+        make, seeds = self.shelf((900, ["چغر"]))
+        self.assertEqual(listen.heard_of(listen.without_stale_mistakes(make))["wrong"], ["چغر"])
+        self.assertEqual(len(seeds), 1)

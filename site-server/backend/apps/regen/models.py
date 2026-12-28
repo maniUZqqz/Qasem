@@ -84,13 +84,15 @@ class RegenVersion(TimeStampedModel):
     ACTIVE = ("QUEUED", "PREPARING", "GENERATING", "STITCHING")
 
     class Mode(models.TextChoices):
-        """فهرستِ گزینه‌ها (enum) «حالت»: PICTURE، AUDIO، CUT."""
+        """فهرستِ گزینه‌ها (enum) «حالت»: PICTURE، AUDIO، CUT، EXTEND."""
         PICTURE = "picture", "تصویرِ تازه (و اگر خواسته شد صدا)"
         AUDIO = "audio", "فقط صدای بازه"
         CUT = "cut", "حذفِ بازه (برش)"
+        EXTEND = "extend", "درازتر کردنِ ویدیو"
 
     session = models.ForeignKey(RegenSession, on_delete=models.CASCADE, related_name="versions")
-    #: picture = تکه با مدل دوباره ساخته می‌شود؛ audio = فقط صدای بازه عوض می‌شود (تصویر copy)؛ cut = بازه حذف
+    #: picture = تکه با مدل دوباره ساخته می‌شود؛ audio = فقط صدای بازه عوض می‌شود (تصویر copy)؛ cut = بازه حذف؛ extend = بعد از
+    #: آخرین فریم چند ثانیهٔ تازه (start_frame = تعدادِ فریم‌های پایه، چون آن فریم‌ها هنوز وجود ندارند)
     mode = models.CharField(max_length=8, choices=Mode.choices, default=Mode.PICTURE)
     #: عملِ صدا روی بازه: {"op": keep|mute|volume|replace, "gain_db", "source": "upload:x"|"asset:12", "offset",
     #: "clip_gain_db", "mix": replace|mix, "bed_db", "fade_ms"} (برای cut خالی)

@@ -78,6 +78,17 @@ class InfoTests(unittest.TestCase):
         for k in list(NI.KIND_FA) + ["weird.kind", "", "comfy.unknown", "x"]:
             self.assertRegex(NI.kind_fa(k), r"[\u0600-\u06FF]")
 
+    def test_a_video_picture_is_called_video(self):
+        """قابِ اولِ ویدیو «ویدیو» نامیده می‌شود، نه «عکس»؛ عکسِ واقعی همان عکس است."""
+        def job(prefix, kind="KSampler"):
+            return {"graph": {"1": {"class_type": kind, "inputs": {}}, "2": {"class_type": "SaveImage", "inputs": {"filename_prefix": prefix}}}}
+        self.assertEqual(NI.job_fa("comfy.graph", job("upmarket/anchors/scene_1")), "ساختِ ویدیو: قابِ اولِ صحنهٔ ۱")
+        self.assertEqual(NI.job_fa("comfy.graph", job("upmarket/scenes/plate_2")), "ساختِ ویدیو: قابِ اولِ صحنهٔ ۲")
+        self.assertEqual(NI.job_fa("comfy.graph", job("upmarket/script_54/segment_3", "WanImageToVideo")), "ساختِ ویدیو: صحنهٔ ۳")
+        self.assertEqual(NI.job_fa("comfy.graph", job("upmarket/images/product_57")), "ساختِ عکس")
+        self.assertEqual(NI.job_fa("comfy.graph", {}), NI.kind_fa("comfy.graph"))
+        self.assertEqual(NI.job_fa("voice.tts", None), "ساختِ گفتار")
+
     def test_eta(self):
         """ETA از شیبِ پیشرفت؛ کمتر از دو نمونه ⇒ None."""
         now = 1000.0

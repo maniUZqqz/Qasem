@@ -34,6 +34,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from services.video.ffmpeg import (
+    FFMPEG,
+    _run,
     VideoProcessingError,
     fit_audio,
     make_silence,
@@ -297,6 +299,21 @@ def fit_script(scenes: list[dict], *, store=None, job=None) -> list[dict]:
     return fixes
 
 
+def _without_breath(raw: Path, seconds: float, work: Path, name: str) -> Path:
+    """دنبالهٔ بی‌حرفِ آخرِ جمله (نفس، خش‌خش) را می‌بُرد تا صدا کمتر تند شود؛ ۸۰ هزارمِ ثانیه با محوِ نرم می‌ماند. چیزی برای بریدن نبود یا نشد ⇒ همان فایل."""
+    end = qc.speech_end(raw, work)
+    if end is None or end < 0.5 or seconds - end < 0.12:
+        return raw
+    keep = end + 0.08
+    out = work / name
+    try:
+        _run([FFMPEG, "-y", "-i", str(raw), "-af", f"atrim=0:{keep:.3f},afade=t=out:st={end:.3f}:d=0.08", str(out)])
+    except VideoProcessingError as exc:
+        logger.info("The breath at the end was not trimmed: %s", exc)
+        return raw
+    return out
+
+
 def _synthesize(tts, text: str, out_path: Path) -> Path:
     """با `tts` متن را در `out_path` به صدا تبدیل می‌کند (پوشهٔ مقصد را می‌سازد) و مسیر را برمی‌گرداند."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -374,6 +391,10 @@ def narrate_scene(
         raw = polish.maybe_polish(raw, work / f"{out_path.stem}_polished{attempt}.wav")
 
         raw_seconds = probe_duration(raw)
+        if raw_seconds > target_duration:
+            calm = _without_breath(raw, raw_seconds, work, f"{out_path.stem}_trim{attempt}.wav")
+            if calm != raw:
+                raw, raw_seconds = calm, probe_duration(calm)
         limit = tempo_limit(written)
         too_long = raw_seconds > target_duration * limit + 0.05
         if too_long and best is not None:

@@ -228,7 +228,7 @@ def build_video_script_prompt(
         '{"concept": "...", "cta": "...", "points": ["..."], "scenes": [\n'
         '  {"index": 1, "duration": ' + str(segment_duration) + ', '
         '"visual_prompt": "<detailed, cinematic description, in English>", '
-        '"motion_prompt": "<camera movement, in English>", '
+        '"motion_prompt": "<what moves, step by step, then one gentle camera move, in English>", '
         '"narration": "...", "transition": "NEW_SCENE|CONTINUE|TRANSITION", '
         '"people": false, '
         '"state": {"characters": [], "objects": ["..."], "location": "...", '
@@ -241,8 +241,8 @@ def build_video_script_prompt(
         "- EVERY scene MUST have a non-empty visual_prompt and motion_prompt (these "
         "exact key names).\n"
         "- visual_prompt: rich English description of what is on screen (product, "
-        "environment, lighting, style). motion_prompt: short English description of "
-        "the CAMERA movement suitable for an image-to-video model.\n"
+        "environment, lighting, style). motion_prompt: 12 to 35 English words that say what MOVES "
+        "during the shot, starting from that picture: the video model already sees the picture, so do not describe it again.\n"
         + _people_rule(service)
         + ("" if service else _PLACE_RULE)
         + f"- narration: {narration_lang}, and it MUST fit the scene when spoken. Budget "
@@ -270,10 +270,12 @@ def build_video_script_prompt(
         + ("- visual_prompt asks for sharp, well-lit documentary footage of real life.\n" if service else
            "- visual_prompt must keep the product itself unchanged across scenes (same "
            "shape, colour and branding) and ask for sharp, well-lit commercial footage.\n")
-        + ("- motion_prompt: ONE gentle CAMERA movement (slow push-in, slow parallax pan...) plus the one slow movement of the person in "
-           "that scene. Nobody enters or leaves the frame.\n" if service else
+        + ("- motion_prompt: FIRST the one action of the person, step by step (he lowers the bar to his chest, pauses, pushes it back up), "
+           "then a small living detail (breath, cloth, leaves in the wind), LAST one gentle camera move (slow push-in). "
+           "Nobody enters or leaves the frame.\n" if service else
            "- motion_prompt: ONE gentle CAMERA movement (slow push-in, slow orbit around "
-           "the product, slow parallax pan, tilt up...). The product itself stays still "
+           "the product, slow parallax pan, tilt up...), plus at most one small natural movement around it that fits the "
+           "scene (steam, moving light, leaves, water). The product itself stays still "
            "and nothing enters the frame. Image-to-video models break down on complex "
            "motion.\n")
         + "- The narration of the LAST scene ends with the call to action, spoken in a few words (what to do and where).\n"
@@ -522,7 +524,7 @@ def _show_tip(scene: dict, tip) -> None:
         picture = re.sub(r"\btheir\b", "her" if woman else "his" if picture.startswith("An Iranian") else "their", picture)
         picture = f"{picture.rstrip('. ')}, soft natural light, documentary style, sharp focus, no text, no letters, no logos"
     scene["visual_prompt"] = modest_people(picture, loosen=True)
-    scene["motion_prompt"] = getattr(tip, "motion", "") or "slow push-in, the person keeps moving calmly"
+    scene["motion_prompt"] = getattr(tip, "motion", "") or "the person continues this action calmly and naturally, breathes and blinks, the camera pushes in very slowly"
     scene["state"] = {}
 
 

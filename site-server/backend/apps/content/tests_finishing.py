@@ -156,6 +156,27 @@ class FinishingPipelineTests(APITestCase):
         self.assertTrue(self.script.final_video.name.endswith("final.mp4"))
         self.assertFalse(self.script.finishing["enhance"]["ok"])
 
+    @override_settings(UPMARKET_AI={**ON, "VIDEO_END_CARD": True})
+    @patch("apps.jobs.services.dispatch_job", return_value=None)
+    def test_the_end_card_goes_on_the_published_file_and_the_shop_can_refuse_it(self, dispatch):
+        """آزمون: کارتِ پایانی روی فایلِ پرداخت‌شده می‌نشیند و اندازه‌اش برای مرحلهٔ صدا می‌ماند؛ `end_card: false` ⇒ بی کارت."""
+        from .tasks import _end_card
+
+        def fake_append(video, product, store, *, cta, photo_path, out_path):
+            """جایگزینِ ساختِ کارت."""
+            self.assertTrue(str(video).endswith("final_hd.mp4"))
+            self.assertTrue(Path(photo_path).is_file())
+            Path(out_path).write_bytes(b"card")
+            return Path(out_path), {"ok": True, "seconds": 2.6}
+
+        with patch("services.video.endcard.append", side_effect=fake_append) as made:
+            job, _, _ = self._run()
+            self.assertEqual(job.state, Job.State.COMPLETED, job.error)
+            self.assertTrue(self.script.final_video.name.endswith("final_card.mp4"))
+            self.assertEqual(self.script.finishing["end_card"]["seconds"], 2.6)
+            self.assertEqual(_end_card(self.script, "x.mp4", "y.mp4", {"end_card": False}), (Path("x.mp4"), None))
+        self.assertEqual(made.call_count, 1)
+
     @override_settings(UPMARKET_AI=ON)
     @patch("apps.jobs.services.dispatch_job", return_value=None)
     def test_a_coffee_scene_is_rendered_without_the_hand(self, dispatch):

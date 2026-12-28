@@ -41,7 +41,7 @@ from services.video.ffmpeg import (
     probe_duration,
 )
 
-from . import lexicon, polish, qc
+from . import lexicon, listen, polish, qc
 from .tts import TTSError
 
 logger = logging.getLogger(__name__)
@@ -85,6 +85,8 @@ class SceneAudio:
     report: qc.AudioQCReport | None = None
     warnings: list[str] = field(default_factory=list)
     tightened: bool = False
+    #: آنچه از برداشتِ برگزیده شنیده شد (`listen.heard_of`)؛ None ⇒ موتور شنیده نمی‌شود
+    heard: dict | None = None
 
     @property
     def score(self) -> float:
@@ -99,6 +101,7 @@ class SceneAudio:
             "silent": self.silent,
             "attempts": self.attempts,
             "tightened": self.tightened,
+            "heard": self.heard,
             "warnings": self.warnings,
             "qc": self.report.as_dict() if self.report else None,
         }
@@ -347,6 +350,8 @@ def narrate_scene(
 
     best: tuple[float, Path, qc.AudioQCReport | None] | None = None
     rewrites = attempt = 0
+    ears: dict[int, dict | None] = {}
+    best_take = 0
 
     while attempt < max_attempts + rewrites:
         attempt += 1
@@ -362,6 +367,7 @@ def narrate_scene(
             # A later take failing is survivable: an earlier one exists.
             logger.info("Narration take %s failed for %s", attempt, label)
             break
+        ears[attempt] = getattr(tts, "last_heard", None)
         # Studio polish before anything measures it: rumble out, sibilance
         # tamed, level to target, 48 kHz. QC then scores the voice the viewer
         # will actually hear, not the engine's raw output.
@@ -392,6 +398,7 @@ def narrate_scene(
 
         if not score:
             _publish(candidate, out_path)
+            _note_heard(result, ears.get(attempt), label)
             return result
 
         report = qc.check(candidate, work, text=spoken, store=store)
@@ -417,6 +424,7 @@ def narrate_scene(
         # avoids.
         if best is None or report.overall > best[0]:
             best = (report.overall, candidate, report)
+            best_take = attempt
 
         if not report.judged or report.acceptable:
             break
@@ -438,7 +446,16 @@ def narrate_scene(
 
     _publish(best[1], out_path)
     result.report = best[2]
+    _note_heard(result, ears.get(best_take), label)
     return result
+
+
+def _note_heard(result: SceneAudio, heard, label: str) -> None:
+    """آنچه از برداشتِ برگزیده شنیده شد را به نتیجهٔ صحنه می‌دهد و اگر واژه‌ای درست شنیده نشد هشدارِ فارسی می‌نویسد."""
+    result.heard = heard
+    note = listen.warning(heard, f"نریشن {label}")
+    if note:
+        result.warnings.append(note)
 
 
 def _publish(candidate: Path, out_path: Path) -> None:

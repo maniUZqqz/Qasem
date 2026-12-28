@@ -61,7 +61,7 @@ def full_caps(kinds) -> dict:
             "matting_models": {"u2netp": {"state": "installed"}}, "audio": {"moss": True, "sfx": True, "music": True},
             "edit": {"render": True, "nvenc": {"h264": True}, "matte": True}, "comfy_profiles": ["flux-product-fast", "wan22-480p-short"],
             "comfy_models": {"checkpoints": ["FLUX.1 [dev] FP8.safetensors"]}, "blender": True, "motion_render": True,
-            "motion": {"state": "ready"}, "multiangle": True, "instagram": True, "models": models_caps(),
+            "motion": {"state": "ready"}, "multiangle": True, "lipsync_ready": True, "vguard_ready": True, "instagram": True, "models": models_caps(),
             "bootstrap": {"summary": {"ready": 5}, "blocked_kinds": {}, "features": {}}}
 
 

@@ -243,7 +243,27 @@ def _venv_check(ctx, item):
     ورودی: ctx, item؛ خروجی: tuple(2).
     """
     py = ctx.venv_python(item["name"])
+    if py and item.get("inherit") and not _inherited(ctx, item):
+        return False, "venv %s does not see the packages of %s" % (item["name"], item["inherit"])
     return bool(py), py or "venv %s is not created" % item["name"]
+
+
+def _site_packages(ctx, name):
+    """پوشهٔ site-packages یک محیط (ویندوز و لینوکس) یا ""؛ ورودی: ctx، نامِ محیط."""
+    import glob
+    found = [p for tail in (("Lib", "site-packages"), ("lib", "python3*", "site-packages"))
+             for p in glob.glob(os.path.join(ctx.venv_dir(name), *tail))]
+    return found[0] if found else ""
+
+
+def _inherited(ctx, item):
+    """آیا محیطِ تازه بسته‌های محیطِ `inherit` را می‌بیند؟ (nm-inherit.pth همان نشانی را دارد)."""
+    mine, base = _site_packages(ctx, item["name"]), _site_packages(ctx, item["inherit"])
+    try:
+        with open(os.path.join(mine, "nm-inherit.pth"), encoding="utf-8") as fh:
+            return bool(base) and fh.read().strip() == base
+    except OSError:
+        return False
 
 
 def _venv_install(ctx, item):
@@ -254,11 +274,21 @@ def _venv_install(ctx, item):
     خطا: BootstrapError.
     """
     d = ctx.venv_dir(item["name"])
+    # inherit: محیطِ تازه بسته‌های سنگینِ محیطِ دیگری (torch، diffusers) را قرض می‌گیرد؛ دو گیگ دانلود و پنج گیگ دیسک کمتر، و بسته‌های خودش جلوترند
+    base, maker = item.get("inherit"), ctx.py
+    if base:
+        maker = ctx.venv_python(base)
+        if not maker or not _site_packages(ctx, base):
+            raise BootstrapError("WAIT: waiting for the environment %s (its packages are shared)" % base)
     os.makedirs(os.path.dirname(d), exist_ok=True)
     ctx.say("creating the Python environment %s" % item["name"], 0.2)
-    rc, tail = ctx.run([ctx.py, "-m", "venv", d], timeout=300)
-    if rc != 0 or not ctx.venv_python(item["name"]):
-        raise BootstrapError("venv creation failed: %s" % tail[-300:])
+    if not ctx.venv_python(item["name"]):
+        rc, tail = ctx.run([maker, "-m", "venv", d], timeout=300)
+        if rc != 0 or not ctx.venv_python(item["name"]):
+            raise BootstrapError("venv creation failed: %s" % tail[-300:])
+    if base:
+        with open(os.path.join(_site_packages(ctx, item["name"]), "nm-inherit.pth"), "w", encoding="utf-8") as fh:
+            fh.write(_site_packages(ctx, base) + "\n")
 
 
 DIST_PROBE = (

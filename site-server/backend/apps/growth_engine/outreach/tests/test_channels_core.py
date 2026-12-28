@@ -79,6 +79,15 @@ class DeepLinkTests(SimpleTestCase):
         self.assertEqual(deeplinks.build(Channel.TELEGRAM, "http://t.me/raha", "x")["link"], "")
         self.assertEqual(deeplinks.build(Channel.WHATSAPP, "not a number", "x")["link"], "")
 
+    def test_an_instagram_direct_link_is_built_from_any_form_of_the_page_address(self):
+        """آزمون: از هر شکلِ نشانیِ پیج فقط پیوندِ دایرکتِ همان پیج ساخته می‌شود"""
+        for raw in ("https://www.instagram.com/Raha.Shop/", "instagram.com/raha.shop?igsh=abc", "@raha.shop"):
+            data = deeplinks.build(Channel.INSTAGRAM, raw, "سلام")
+            self.assertEqual((data["link"], data["copy_text"]), ("https://ig.me/m/raha.shop", True))
+            self.assertIn("بچسبانید", data["steps"])
+        for bad in ("https://www.instagram.com/p/Cabc123/", "https://evil.example/raha", "javascript:alert(1)", ""):
+            self.assertEqual(deeplinks.build(Channel.INSTAGRAM, bad, "x")["link"], "", bad)
+
     def test_a_call_is_a_tel_link(self):
         """آزمون: «a call is a tel link»"""
         data = deeplinks.build(Channel.PHONE_CALL, "02112345678", "script")
@@ -156,7 +165,7 @@ class ChannelConfigApiTests(NoNetworkMixin, TestCase):
     def test_listing_has_every_channel_in_priority_order(self):
         """آزمون: «listing has every channel in priority order»"""
         data = self.client.get(f"{G}/outreach/channels/").json()["channels"]
-        self.assertEqual([c["key"] for c in data], ["contact_form", "email", "sms", "whatsapp", "telegram", "eitaa", "bale", "rubika", "phone_call"])
+        self.assertEqual([c["key"] for c in data], ["contact_form", "email", "sms", "whatsapp", "instagram", "telegram", "eitaa", "bale", "rubika", "phone_call"])
         by = {c["key"]: c for c in data}
         self.assertTrue(by["contact_form"]["enabled"])
         self.assertFalse(by["email"]["enabled"])
@@ -288,7 +297,7 @@ class CampaignChannelRuleTests(TestCase):
 
     def test_a_messenger_or_call_campaign_must_be_a_manual_queue(self):
         """آزمون: «a messenger or call campaign must be a manual queue»"""
-        for channel in (Channel.WHATSAPP, Channel.TELEGRAM, Channel.EITAA, Channel.BALE, Channel.RUBIKA, Channel.PHONE_CALL):
+        for channel in (Channel.WHATSAPP, Channel.INSTAGRAM, Channel.TELEGRAM, Channel.EITAA, Channel.BALE, Channel.RUBIKA, Channel.PHONE_CALL):
             with self.assertRaises(campaigns.CampaignError) as cm:
                 campaigns.create_campaign(name="x", template=make_template(), mode=Campaign.Mode.AUTO, channel=channel)
             self.assertEqual(cm.exception.code, "manual_channel_mode")

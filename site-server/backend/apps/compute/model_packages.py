@@ -38,7 +38,7 @@ logger = logging.getLogger(__name__)
 GROUPS = [
     {"key": "image", "title": "تصویر: ساختِ عکس با هوش مصنوعی", "from": ("image",),
      "note": "FLUX و SDXL روی ComfyUI. همه روی کارتِ ۱۲ گیگابایتی کار می‌کنند؛ مدل‌های سنگین‌تر کمی کندترند. مدل‌های «غیرتجاری» هرگز خودکار دانلود نمی‌شوند."},
-    {"key": "video", "title": "ویدیوی هوش مصنوعی و نرم‌کردنِ حرکت", "from": ("video", "video-extra"),
+    {"key": "video", "title": "ویدیوی هوش مصنوعی و نرم‌کردنِ حرکت", "from": ("video", "video-extra", "vguard"),
      "note": "Wan ۲٫۲ سنگین‌اند (چند ده گیگابایت)؛ بهتر است در بازهٔ شبانه دانلود شوند. Wan ۵B و LTX سبک‌ترند."},
     {"key": "upscale", "title": "بزرگ‌کردن و ترمیمِ عکس", "from": ("upscale",),
      "note": "بزرگ‌کردنِ ۴ برابریِ عکس و ترمیمِ چهره؛ همه کوچک‌اند."},
@@ -91,6 +91,7 @@ LABELS = {
     "fun-inp": ("ساختِ دوبارهٔ سریعِ تکه — Wan Fun-InP 1.3B", "کاملاً در کارتِ ۱۲ گیگابایتی جا می‌شود"),
     "multiangle-runtime": ("چندزاویه — محیطِ پایتون (OpenCV، onnxruntime-directml)", "خودِ سرور آن را نصب می‌کند؛ روی کارتِ گرافیک اجرا می‌شود"),
     "multiangle-detect": ("چندزاویه — تشخیصِ چهره و آدم (YuNet، YOLOS-tiny)", "کوچک؛ می‌داند چه کسی کجای قاب است"),
+    "vguard-models": ("نگهبانِ ویدیو — پیدا کردنِ تکهٔ خراب", "آدمِ اضافه، پرش و چهرهٔ عوض‌شده را در ویدیوی ساخته‌شده پیدا می‌کند؛ روی پردازندهٔ معمولی اجرا می‌شود"),
     "multiangle-depth": ("چندزاویه — عمق (Depth-Anything-V2-Small، ONNX)", "برای حرکتِ دوربینِ ۲٫۵بعدی"),
 }
 
@@ -110,6 +111,7 @@ _OLD = {
     "wan22-4step": ("video", "Apache-2.0", "open", "offload", ["video_wan"]),
     "wan-i2v-legacy": ("video", "Apache-2.0", "open", "offload", ["video_wan"]),
     "fun-inp": ("video", "Apache-2.0", "open", "full", ["video_wan"]),
+    "vguard-models": ("video", "Apache-2.0 / MIT / BSD-3-Clause", "open", "", ["video_wan"]),
     "multiangle-runtime": ("depth", "BSD-3-Clause / Apache-2.0 / MIT", "open", "full", ["multiangle"]),
     "multiangle-detect": ("depth", "MIT / Apache-2.0", "open", "full", ["multiangle"]),
     "multiangle-depth": ("depth", "Apache-2.0", "open", "full", ["multiangle", "depth_3d"]),

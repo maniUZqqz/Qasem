@@ -49,6 +49,8 @@ PREVIEW_WIDTH = 720
 THUMB_SIDE = 480
 KEEP_IDEA_SETS = 30
 MAX_ITEMS_PER_STORE = 120
+#: بیشترین کاورِ یک بار ساختنِ «سریِ هم‌شکل» (هر کدام یک رندرِ کامل است)
+SERIES_MAX = 12
 _render_slots = threading.BoundedSemaphore(2)
 
 STATE_FA = {"READY": "آماده", "WAITING_BG": "منتظرِ پس‌زمینهٔ هوش مصنوعی", "FAILED": "ناموفق"}
@@ -385,6 +387,57 @@ def create(store, user, raw_spec, *, variants: int = 1, title: str = "", ai: dic
                 t.state, t.message = Thumbnail.State.FAILED, f"ساخته نشد: {exc}"[:300]
                 t.save()
             made.append(t)
+    finally:
+        _render_slots.release()
+    return made
+
+
+def series_content(content: dict, style, title: str, mark: str) -> dict:
+    """متن‌های یک کاورِ سری: عنوانِ تازه، و شمارهٔ قسمت در خانه‌ای که همان سبک نشان می‌دهد (برچسبِ بالا، وگرنه زیرعنوان، نشان یا اولِ عنوان).
+    زیرعنوان و عددِ کاورِ الگو مالِ موضوعِ خودش بود و تکرار نمی‌شود.
+    """
+    shown = {k for k, _ in style.fields}
+    out = {**content, "title": title, "subtitle": "", "number": ""}
+    for k in ("kicker", "subtitle", "badge"):
+        if k in shown:
+            out[k] = mark
+            return out
+    out["title"] = f"{mark}: {title}"
+    return out
+
+
+def series(t: Thumbnail, titles: list, *, start: int = 1, label: str = "قسمت", user=None) -> list[Thumbnail]:
+    """«سریِ هم‌شکل»: برای هر عنوان یک کاور با طرح، رنگ، عکس و پس‌زمینهٔ کاورِ ``t`` و شمارهٔ خودش («قسمت ۴»). همه یک دسته‌اند و با هم دانلود می‌شوند.
+    پس‌زمینهٔ هوش مصنوعیِ الگو دوباره ساخته نمی‌شود، همان به کار می‌رود.
+    """
+    names = [typo.clean(x).strip() for x in titles if isinstance(x, str) and typo.clean(x).strip()] if isinstance(titles, list) else []
+    if not names:
+        raise ThumbError("عنوانِ قسمت‌ها را بنویسید؛ هر خط یک کاور.")
+    if len(names) > SERIES_MAX:
+        raise ThumbError(f"در هر بار تا {hooks.fa_digits(SERIES_MAX)} کاور ساخته می‌شود؛ بقیه را بارِ بعد بسازید.")
+    if Thumbnail.objects.filter(store=t.store).count() + len(names) > MAX_ITEMS_PER_STORE:
+        raise ThumbError(f"تاریخچهٔ تامنیل‌ها پر است ({hooks.fa_digits(MAX_ITEMS_PER_STORE)} مورد)؛ چند مورد را پاک کنید.")
+    label = typo.clean(label).strip()[:20] or "قسمت"
+    base = clean(t.spec)
+    batch = uuid.uuid4().hex[:12]
+    made: list[Thumbnail] = []
+    if not _render_slots.acquire(timeout=60):
+        raise ThumbError("سرور هم‌اکنون سرگرمِ ساختنِ چند تامنیل است؛ چند ثانیه بعد دوباره امتحان کنید.")
+    try:
+        for i, name in enumerate(names):
+            mark = f"{label} {hooks.fa_digits(start + i)}"
+            sp = copy.deepcopy(base)
+            sp["content"] = series_content(sp["content"], STYLES[sp["style"]], name, mark)
+            m = Thumbnail.objects.create(store=t.store, created_by=user, title=f"{mark}: {typo.plain(name)}"[:200], format=sp["format"], style=sp["style"], batch=batch,
+                                         variant=chr(65 + i), variant_note=mark, spec=clean(sp),
+                                         notes={k: (t.notes or {}).get(k, "") for k in ("ai_text", "ai_preset", "ai_prompt")})
+            try:
+                render_thumbnail(m, user=user)
+            except Exception as exc:  # noqa: BLE001 — یک کاور نباید بقیهٔ سری را بخواباند
+                logger.exception("thumbs: series render of %s failed", m.pk)
+                m.state, m.message = Thumbnail.State.FAILED, f"ساخته نشد: {exc}"[:300]
+                m.save()
+            made.append(m)
     finally:
         _render_slots.release()
     return made

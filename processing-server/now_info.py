@@ -536,8 +536,11 @@ def diagnose(st):
     jobs = st.get("jobs") or {}
     running = jobs.get("running") or []
     if node.get("paused"):
-        out.append({"level": "bad", "text": "کلِ سرورِ پردازش مکث شده (حالتِ بازی/استراحت)؛ کارِ تازه برداشته نمی‌شود.",
-                    "hint": "از کادرِ «کنترلِ کلی» ادامه بدهید."})
+        why = node["paused"].get("why") if isinstance(node["paused"], dict) else ""
+        # مکثی که دلیل دارد (مثلاً آزمایشِ یک مدل) خرابی نیست: همان دلیل نوشته می‌شود
+        out.append({"level": "warn" if why else "bad", "text": ("سرورِ پردازش مکث شده، چون: %s. کارِ تازه تا پایانِ آن برداشته نمی‌شود." % why) if why
+                    else "کلِ سرورِ پردازش مکث شده (حالتِ بازی/استراحت)؛ کارِ تازه برداشته نمی‌شود.",
+                    "hint": "خودش باز می‌شود؛ اگر عجله دارید «ادامهٔ کارِ سرور» را بزنید." if why else "از کادرِ «کنترلِ کلی» ادامه بدهید."})
     for j in running:
         if j.get("paused"):
             out.append({"level": "warn", "text": "کارِ «%s» به خواستِ شما مکث شده است." % j.get("kind_fa", ""), "hint": "از کارتِ همان کار «ادامه» بزنید."})

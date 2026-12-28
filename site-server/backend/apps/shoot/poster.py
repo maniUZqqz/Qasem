@@ -467,6 +467,29 @@ def compose(photo: Image.Image, *, size: tuple, template: str, texts: dict, cuto
     return canvas.convert("RGB")
 
 
+def compose_any(photo: Image.Image, *, size: tuple, **kw) -> Image.Image:
+    """همان `compose`، برای هر قابی. طرحِ پوستر عمودی و مربع است و اندازهٔ نوشته‌ها از پهنا می‌آید؛ در قابِ افقی دکمهٔ «سفارش» و راهِ تماس
+    از پایین بیرون می‌زد (۱۴۰۵/۱۰/۰۷). پس در قابِ افقی همان مربع وسط می‌نشیند و کناره‌ها ادامهٔ نرمِ لبه‌های خودش است.
+
+    ورودی: همان ورودی‌های `compose`؛ خروجی: تصویرِ RGB به اندازهٔ size. صدا می‌زنند: render.py (کارتِ پایانی)، services/video/endcard.py."""
+    w, h = size
+    if w <= h:
+        return compose(photo, size=size, **kw).convert("RGB")
+    card = compose(photo, size=(h, h), **kw).convert("RGB")
+    strip, half = max(2, h // 24), (w + 1) // 2
+    wide = Image.new("RGB", (w, h))
+    wide.paste(card.crop((0, 0, strip, h)).resize((half, h)), (0, 0))
+    wide.paste(card.crop((h - strip, 0, h, h)).resize((w - half, h)), (half, 0))
+    wide = wide.filter(ImageFilter.GaussianBlur(h // 16))
+    soft = h // 10
+    edge = Image.new("L", (h, 1), 255)
+    for x in range(soft):
+        for at in (x, h - 1 - x):
+            edge.putpixel((at, 0), 255 * x // soft)
+    wide.paste(card, ((w - h) // 2, 0), edge.resize((h, h)))
+    return wide
+
+
 def _roomier(under: tuple, beside: tuple, size: tuple) -> tuple:
     """از دو جا (زیرِ لوگو، یا وسط و کنارِ لوگو) آن که عکس در آن بزرگ‌تر می‌شود. ورودی: دو کادر، اندازهٔ عکس؛ خروجی: کادر.
 

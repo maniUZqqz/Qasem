@@ -36,6 +36,9 @@ WAN22 = {
     "low": "wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors",
     "lora_high": "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
     "lora_low": "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
+    # نسخهٔ ۱۰۲۲ ِ lightx2v (مهرِ ۱۴۰۴ به بعد؛ حرکتِ طبیعی‌تر): اگر هر دو فایلش باشد همین به کار می‌رود (processing/wan_speed.py)
+    "lora_high_1022": "wan2.2_i2v_A14b_high_noise_lora_rank64_lightx2v_4step_1022.safetensors",
+    "lora_low_1022": "wan2.2_i2v_A14b_low_noise_lora_rank64_lightx2v_4step_1022.safetensors",
     "lora_21": "lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors",
     "clip": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
     "vae": "wan_2.1_vae.safetensors",
@@ -238,10 +241,21 @@ def _pick(names: list | None, wanted: str) -> str:
     return wanted
 
 
+#: جفت‌های شتاب‌دهندهٔ ۴گامیِ Wan 2.2 به ترتیبِ ترجیح
+LORA_PAIRS = (("lora_high_1022", "lora_low_1022"), ("lora_high", "lora_low"))
+
+
+def lora_pair(loras: list | None) -> tuple[str, str]:
+    """بهترین جفتِ شتاب‌دهندهٔ ۴گامی که روی گره هست (نامِ فایل‌ها همان‌طور که ComfyUI می‌گوید)."""
+    base = {str(n).replace("\\", "/").rsplit("/", 1)[-1] for n in (loras or [])}
+    high, low = next(((h, lo) for h, lo in LORA_PAIRS if WAN22[h] in base and WAN22[lo] in base), LORA_PAIRS[-1])
+    return _pick(loras, WAN22[high]), _pick(loras, WAN22[low])
+
+
 def lora_mode(loras: list | None) -> str:
     """حالتِ LoRA (نام‌هایی که فعال‌اند) را از فهرست تشخیص می‌دهد."""
     base = {str(n).replace("\\", "/").rsplit("/", 1)[-1] for n in (loras or [])}
-    if WAN22["lora_high"] in base and WAN22["lora_low"] in base:
+    if any(WAN22[h] in base and WAN22[lo] in base for h, lo in LORA_PAIRS):
         return "wan22_4step"
     if WAN22["lora_21"] in base:
         return "wan21_8step"
@@ -290,8 +304,9 @@ def build_graph(plan: dict, *, prompt: str, negative: str = NEGATIVE, seed: int 
         hi = g.add("UNETLoader", unet_name=_pick(unets, WAN22["high"]), weight_dtype="default")
         lo = g.add("UNETLoader", unet_name=_pick(unets, WAN22["low"]), weight_dtype="default")
         if mode == "wan22_4step":
-            hi = g.add("LoraLoaderModelOnly", model=[hi, 0], lora_name=_pick(loras, WAN22["lora_high"]), strength_model=1.0)
-            lo = g.add("LoraLoaderModelOnly", model=[lo, 0], lora_name=_pick(loras, WAN22["lora_low"]), strength_model=1.0)
+            high, low = lora_pair(loras)
+            hi = g.add("LoraLoaderModelOnly", model=[hi, 0], lora_name=high, strength_model=1.0)
+            lo = g.add("LoraLoaderModelOnly", model=[lo, 0], lora_name=low, strength_model=1.0)
             steps, split, cfg, shift = 4, 2, 1.0, 5.0
         elif mode == "wan21_8step":
             hi = g.add("LoraLoaderModelOnly", model=[hi, 0], lora_name=_pick(loras, WAN22["lora_21"]), strength_model=3.0)

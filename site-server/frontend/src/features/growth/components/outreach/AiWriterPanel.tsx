@@ -10,11 +10,11 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import Icon from "../../../../components/Icon";
-import { Alert, Badge, Button, Input, Spinner, fa } from "../../../../components/ui";
+import { Alert, Badge, Button, Input, Select, Spinner, fa } from "../../../../components/ui";
 import { g, useGet } from "../../api";
 import { faDateTime } from "../../format";
 import { useAction } from "../../outreach/api";
-import type { MessageVersion, OutreachItem, VersionCompare, VersionList } from "../../outreach/types";
+import type { LeadResearch, MessageVersion, OutreachItem, VersionCompare, VersionList } from "../../outreach/types";
 import { Flash } from "./shared";
 import { SmsMeter } from "./ChannelBits";
 
@@ -26,6 +26,9 @@ const TONE: Record<MessageVersion["status"], "neutral" | "brand" | "ok" | "warn"
   rejected: "neutral",
   failed: "bad",
 };
+
+/** لحن‌های آماده (همان کلیدهای writer.TONES در بک‌اند). */
+const TONES: Record<MessageVersion["tone"], string> = { "": "لحن: پیش‌فرض", formal: "رسمی", friendly: "دوستانه", short: "خیلی کوتاه" };
 
 const VIA: Record<string, string> = { local: "سرورِ پردازشِ خودمان", metis: "متیس (API)" };
 
@@ -110,6 +113,8 @@ function VersionCard({ campaignId, item, version, onChanged }: { campaignId: num
       <div className="flex flex-wrap items-center gap-2">
         <b style={{ color: "var(--text)" }}>نسخهٔ {fa(version.version)}</b>
         <Badge tone={TONE[version.status]}>{version.status_label}</Badge>
+        {version.tone && <Badge tone="neutral">{TONES[version.tone]}</Badge>}
+        {version.language === "en" && <Badge tone="neutral">انگلیسی</Badge>}
         {version.route?.via && (
           <span className="text-xs" style={{ color: "var(--text-3)" }}>
             نوشته‌شده با {VIA[version.route.via] ?? version.route.via}
@@ -222,6 +227,35 @@ function VersionCard({ campaignId, item, version, onChanged }: { campaignId: num
   );
 }
 
+/** «شناختِ این کسب‌وکار»: چه می‌کند، احتمالاً به چه نیاز دارد و از کجا فهمیدیم. */
+function ResearchCard({ data }: { data: LeadResearch }) {
+  return (
+    <details className="rounded-xl p-3 text-sm" style={{ background: "var(--surface-2)", border: "1px solid var(--line)", color: "var(--text-2)" }} data-testid="lead-research" open>
+      <summary className="font-bold" style={{ cursor: "pointer", color: "var(--text)" }}>
+        شناختِ این کسب‌وکار (برداشتِ ما؛ حتمی نیست)
+      </summary>
+      <div className="mt-2 space-y-1.5 leading-7">
+        {data.what && <p>{data.what}</p>}
+        {data.customers && <p>{data.customers}</p>}
+        {data.needs.length > 0 && (
+          <ul className="list-disc ps-5">
+            {data.needs.map((n) => (
+              <li key={n.text}>
+                {n.text}
+                {n.because.length > 0 && <span style={{ color: "var(--text-3)" }}> (از روی: {n.because.join("، ")})</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+        {data.unsure.length > 0 && <p style={{ color: "var(--text-3)" }}>بهتر است از خودشان بپرسید: {data.unsure.join("؛ ")}</p>}
+        <p className="text-xs" style={{ color: "var(--text-3)" }}>
+          {faDateTime(data.updated_at)}
+        </p>
+      </div>
+    </details>
+  );
+}
+
 /**
  * The AI writer for one item: ask for a version, read it with its evidence and warnings, compare it with the current text, approve
  * (replaces the item's text; the send approval must be given again) or reject. The templates keep working without it.
@@ -231,6 +265,8 @@ export default function AiWriterPanel({ campaignId, item, editable, onChanged }:
   const [poll, setPoll] = useState<number | undefined>(undefined);
   const list = useGet<VersionList>(`${base}/versions/`, undefined, { poll });
   const [instructions, setInstructions] = useState("");
+  const [tone, setTone] = useState<MessageVersion["tone"]>("");
+  const [language, setLanguage] = useState<MessageVersion["language"]>("fa");
   const ask = useAction();
   const versions = list.data?.versions ?? [];
   const generating = versions.some((v) => v.status === "generating");
@@ -248,7 +284,7 @@ export default function AiWriterPanel({ campaignId, item, editable, onChanged }:
    * اثر جانبی: تغییر state: setPoll.
    */
   const start = async () => {
-    const done = await ask.run(() => g.post(`${base}/ai/`, { instructions: instructions.trim() }));
+    const done = await ask.run(() => g.post(`${base}/ai/`, { instructions: instructions.trim(), tone, language }));
     if (done !== undefined) {
       list.reload();
       setPoll(2500);
@@ -284,6 +320,21 @@ export default function AiWriterPanel({ campaignId, item, editable, onChanged }:
           <div className="min-w-[14rem] flex-1">
             <Input value={instructions} onChange={(e) => setInstructions(e.target.value)} maxLength={500} placeholder="راهنمای اضافه (اختیاری)؛ مثلاً: کوتاه‌تر و گرم‌تر بنویس" aria-label="راهنمای نویسنده" data-testid="ai-instructions" />
           </div>
+          <div className="w-36">
+            <Select value={tone} onChange={(e) => setTone(e.target.value as MessageVersion["tone"])} aria-label="لحنِ پیام" data-testid="ai-tone">
+              {Object.entries(TONES).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div className="w-28">
+            <Select value={language} onChange={(e) => setLanguage(e.target.value as MessageVersion["language"])} aria-label="زبانِ پیام" data-testid="ai-language">
+              <option value="fa">فارسی</option>
+              <option value="en">انگلیسی</option>
+            </Select>
+          </div>
           <Button size="sm" onClick={start} disabled={ask.busy || generating} data-testid="ai-write">
             <Icon name="sparkle" size={14} /> {versions.length ? "نوشتنِ نسخهٔ تازه" : "نوشتنِ پیام با هوش مصنوعی"}
           </Button>
@@ -295,6 +346,8 @@ export default function AiWriterPanel({ campaignId, item, editable, onChanged }:
       )}
       {ask.error && <Flash tone="bad">{ask.error.message}</Flash>}
       {list.error && <Flash tone="bad">{list.error}</Flash>}
+
+      {list.data?.research && <ResearchCard data={list.data.research} />}
 
       {versions.length === 0 && !list.loading ? (
         <p className="text-xs leading-6" style={{ color: "var(--text-3)" }}>

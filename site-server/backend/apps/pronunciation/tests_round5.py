@@ -46,7 +46,7 @@ class PreviewRound5(Base):
     def test_the_text_engines_get_sobh_with_a_he_that_is_not_final(self):
         """آزمون: «the text engines get sobh with a he that is not final»"""
         d = self.preview("هر روز صبح", depth="lexicon")
-        self.assertIn("سُبح", d["engines"]["edge"]["text"])
+        self.assertIn("صُبح", d["engines"]["edge"]["text"], "املای خودِ واژه می‌ماند، فقط نشانه می‌گیرد")
         self.assertNotIn("سُبه", d["engines"]["edge"]["text"])
 
     def test_a_spaced_times_sign_and_an_english_date_in_the_normalised_text(self):

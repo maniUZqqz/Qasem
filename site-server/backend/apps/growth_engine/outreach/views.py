@@ -186,7 +186,7 @@ class TemplatePreviewView(GrowthView):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         lead = get_object_or_404(Lead, pk=data["lead_id"]) if data.get("lead_id") else None
-        return Response(templates.preview(data["body"], data.get("subject", ""), lead, data.get("channel") or None))
+        return Response(templates.preview(data["body"], data.get("subject", ""), lead, data.get("channel") or None, "en" if data.get("language") == "en" else "fa"))
 
 
 # --------------------------------------------------------------------------- campaigns

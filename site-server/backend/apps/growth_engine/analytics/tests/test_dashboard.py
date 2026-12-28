@@ -41,7 +41,7 @@ class DashboardTests(NoNetworkMixin, TestCase):
         self.assertEqual(len(data["daily"]), 14)
         self.assertEqual(sum(d["value"] for d in data["daily"]), 0)
         self.assertEqual((data["recent_jobs"], data["recent_activity"], data["top_cities"], data["pending_duplicates"]), ([], [], [], 0))
-        self.assertTrue(data["coming_soon"])
+        self.assertIsInstance(data["coming_soon"], list)
 
     def test_numbers_are_the_database_truth(self):
         """آزمون: «numbers are the database truth»"""

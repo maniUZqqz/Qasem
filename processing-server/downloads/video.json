@@ -6,7 +6,8 @@
  "packages": {
   "wan22-flf": "Wan 2.2 I2V A14B fp8 (high + low noise), 4-step lightx2v LoRAs, umT5 text encoder, Wan VAE - AI video and 'regenerate a piece' (quality)",
   "wan-i2v-legacy": "lightx2v 8-step LoRA used by the existing Wan 2.2 video profiles (wan22-480p-short/long)",
-  "fun-inp": "Wan 2.1 Fun-InP 1.3B + CLIP-Vision-H - 'regenerate a piece' (fast fallback, fits 12 GB VRAM completely)"
+  "fun-inp": "Wan 2.1 Fun-InP 1.3B + CLIP-Vision-H - 'regenerate a piece' (fast fallback, fits 12 GB VRAM completely)",
+  "wan22-distill": "lightx2v 4-step LoRAs (1022) made for Wan 2.2 I2V A14B: natural motion and half the time; every video uses them once they are here (wan_speed.py)"
  },
  "items": [
   {
@@ -119,6 +120,32 @@
    "dest": "{COMFYUI}\\models\\clip_vision\\clip_vision_h.safetensors",
    "size": 1264219396,
    "sha256": "64a7ef761bfccbadbaa3da77366aac4185a6c58fa5de5f589b42a65bcc21f161",
+   "optional": true
+  },
+  {
+   "id": "wan22-distill:high",
+   "package": "wan22-distill",
+   "kind": "file",
+   "title": "lightx2v 4-step LoRA 1022 for Wan 2.2 I2V, high noise (Apache-2.0)",
+   "urls": [
+    "{HF}/lightx2v/Wan2.2-Distill-Loras/resolve/57adea585d1d21085e2dfc91ce3c7b646cdd9345/wan2.2_i2v_A14b_high_noise_lora_rank64_lightx2v_4step_1022.safetensors"
+   ],
+   "dest": "{COMFYUI}\\models\\loras\\wan2.2_i2v_A14b_high_noise_lora_rank64_lightx2v_4step_1022.safetensors",
+   "size": 634645944,
+   "sha256": "887c3bdeb74e83859c920438e16ca31f39ab18ce189abc5f0e36f8348c5bbb19",
+   "optional": true
+  },
+  {
+   "id": "wan22-distill:low",
+   "package": "wan22-distill",
+   "kind": "file",
+   "title": "lightx2v 4-step LoRA 1022 for Wan 2.2 I2V, low noise (Apache-2.0)",
+   "urls": [
+    "{HF}/lightx2v/Wan2.2-Distill-Loras/resolve/57adea585d1d21085e2dfc91ce3c7b646cdd9345/wan2.2_i2v_A14b_low_noise_lora_rank64_lightx2v_4step_1022.safetensors"
+   ],
+   "dest": "{COMFYUI}\\models\\loras\\wan2.2_i2v_A14b_low_noise_lora_rank64_lightx2v_4step_1022.safetensors",
+   "size": 739472104,
+   "sha256": "8833bd4fd7c8eabebf0bc8ee5cfaf47f4f310ce116928a02c1adf8941dd4b0f1",
    "optional": true
   }
  ]

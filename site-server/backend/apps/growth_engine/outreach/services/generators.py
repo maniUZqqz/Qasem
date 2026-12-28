@@ -99,4 +99,4 @@ def build_message(template, lead, settings_obj, channel: str | None = None) -> r
     """The final message for ``lead``: generator output + the system's sender block and opt-out line (in the channel's form)."""
     generator = get(template.generator)
     generated = generator.generate(template, lead, channel) if _takes_channel(generator) else generator.generate(template, lead)
-    return rendering.compose(generated.body, generated.subject, settings_obj, generated.warnings, channel)
+    return rendering.compose(generated.body, generated.subject, settings_obj, generated.warnings, channel, getattr(template, "language", "") or "fa")

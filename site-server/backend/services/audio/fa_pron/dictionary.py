@@ -162,8 +162,13 @@ _MAX_PHRASE = 5
 class Dictionary:
     """Layered lexicon. ``store``/``extra`` map written word -> PN."""
 
-    def __init__(self, store: dict[str, str] | None = None, extra: dict[str, str] | None = None):
-        """دو لایهٔ دلخواه: `store` (واژه‌نامهٔ فروشگاه) و `extra` (سراسری)؛ فقط تلفظ‌های معتبر پذیرفته می‌شوند."""
+    def __init__(self, store: dict[str, str] | None = None, extra: dict[str, str] | None = None,
+                 base: dict[str, str] | None = None):
+        """لایه‌های دلخواه: `store` (واژه‌نامهٔ فروشگاه)، `extra` (سراسری) و `base` (کتابخانهٔ بزرگ)؛ فقط تلفظ‌های معتبر پذیرفته می‌شوند.
+
+        `base` پایین‌ترین اولویت را دارد و فقط جای خالی را پر می‌کند: نه روی واژه‌نامهٔ دست‌چین می‌نشیند، نه روی هم‌نویسه‌ها و نه روی فعل‌ها
+        (فرهنگِ بزرگ «می‌کند» را «می‌کَنَد» نوشته بود). دیکشنریِ آماده است و کپی نمی‌شود (ده هزار واژه، برای هر متن از نو ساخته نمی‌شود)."""
+        self._base = base or {}
         self._store = {canon(k): v for k, v in (store or {}).items() if P.is_valid(v)}
         self._extra = {canon(k): v for k, v in (extra or {}).items() if P.is_valid(v)}
         for table in (self._store, self._extra):
@@ -189,6 +194,15 @@ class Dictionary:
         for k in key_variants(word):
             if k in sh:
                 return sh[k]
+        return None
+
+    def lookup_base(self, word: str) -> Entry | None:
+        """تلفظ از کتابخانهٔ بزرگ (`base`)؛ جدا از `lookup` تا هیچ‌گاه جلوی واژه‌نامهٔ دست‌چین نیفتد."""
+        if not self._base:
+            return None
+        for k in key_variants(word):
+            if k in self._base:
+                return Entry(word, self._base[k], "base", "-")
         return None
 
     def has_owner_words(self) -> bool:

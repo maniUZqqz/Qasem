@@ -364,7 +364,7 @@ class ToneOptionsView(APIView):
 class ToneSuggestView(APIView):
     """`POST /stores/{id}/voice/tone-suggest/` — لحنِ پیشنهادیِ یک کار ⇒ {tone, label, reason, source}.
 
-    بدنه: {kind?، pillar?، goal?}. اولویت: لحنِ ستونِ محتوایی در هویتِ کانال، واژه‌های ستون، قالبِ کار، هدفِ کانال.
+    بدنه: {kind?، pillar?، goal?، text?}. اولویت: لحنِ ستونِ محتوایی در هویتِ کانال، واژه‌های ستون، واژه‌های متن، قالبِ کار، هدفِ کانال.
     فقط می‌خواند؛ هیچ‌چیز ذخیره نمی‌شود. خروجیِ `tone` برای پر کردنِ انتخابگرِ لحنِ هر کار در برنامه است.
     """
 
@@ -378,6 +378,7 @@ class ToneSuggestView(APIView):
         kind = str(request.data.get("kind") or "")[:40]
         pillar = str(request.data.get("pillar") or "")[:120]
         goal = str(request.data.get("goal") or "")[:40]
+        text = str(request.data.get("text") or "")[:4000]
         pillar_tone = ""
         try:
             from apps.channel_identity import service as identity_service
@@ -388,7 +389,7 @@ class ToneSuggestView(APIView):
                 pillar_tone = ctx.pillar_tone(pillar)
         except Exception:  # noqa: BLE001 — هویتِ کانال اختیاری است؛ نبودنش پیشنهاد را نمی‌شکند
             pass
-        key, why = tone_mod.suggest(kind, pillar, goal, pillar_tone)
+        key, why = tone_mod.suggest(kind, pillar, goal, pillar_tone, text)
         return Response({"tone": key, "label": tone_mod.TONES[key].label, "reason": why, "source": "planner"})
 
 

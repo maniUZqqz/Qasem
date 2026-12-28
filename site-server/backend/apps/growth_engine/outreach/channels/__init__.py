@@ -75,25 +75,32 @@ SPECS: dict[str, ChannelSpec] = {
         (ContactKind.WHATSAPP, ContactKind.PHONE), 4, True,
         hint="اگر فقط شمارهٔ موبایل داریم، ممکن است آن شماره واتساپ نداشته باشد.",
     ),
+    # دایرکتِ اینستاگرام: فقط پیوندِ بازکردنِ گفت‌وگو و متنِ آماده. سامانه نه واردِ حسابی می‌شود، نه چیزی از اینستاگرام می‌خواند،
+    # نه خودش پیام می‌فرستد؛ آدم متن را می‌چسباند و نتیجه را ثبت می‌کند (نامِ پیج را خودِ تیم یا سایتِ کسب‌وکار داده است).
+    Channel.INSTAGRAM: ChannelSpec(
+        Channel.INSTAGRAM, "دایرکتِ اینستاگرام", "manual", "لینکِ باز کردنِ دایرکتِ پیج و متنِ آماده برای چسباندن؛ شما می‌فرستید و نتیجه را ثبت می‌کنید.",
+        (ContactKind.INSTAGRAM,), 5, True,
+        hint="دایرکتِ اول به کسی که شما را دنبال نمی‌کند به «درخواست‌ها» می‌رود؛ کوتاه بنویسید و روزی چند پیام بیشتر نفرستید تا اینستاگرام محدودتان نکند.",
+    ),
     Channel.TELEGRAM: ChannelSpec(
         Channel.TELEGRAM, "تلگرام", "manual", "لینکِ باز کردنِ چت و متنِ آماده برای چسباندن؛ شما می‌فرستید و نتیجه را ثبت می‌کنید.",
-        (ContactKind.TELEGRAM,), 5, True,
+        (ContactKind.TELEGRAM,), 6, True,
     ),
     Channel.EITAA: ChannelSpec(
         Channel.EITAA, "ایتا", "manual", "لینکِ باز کردنِ چت و متنِ آماده برای چسباندن؛ شما می‌فرستید و نتیجه را ثبت می‌کنید.",
-        (ContactKind.EITAA,), 6, True,
+        (ContactKind.EITAA,), 7, True,
     ),
     Channel.BALE: ChannelSpec(
         Channel.BALE, "بله", "manual", "لینکِ باز کردنِ چت و متنِ آماده برای چسباندن؛ شما می‌فرستید و نتیجه را ثبت می‌کنید.",
-        (ContactKind.BALE,), 7, True,
+        (ContactKind.BALE,), 8, True,
     ),
     Channel.RUBIKA: ChannelSpec(
         Channel.RUBIKA, "روبیکا", "manual", "لینکِ باز کردنِ چت و متنِ آماده برای چسباندن؛ شما می‌فرستید و نتیجه را ثبت می‌کنید.",
-        (ContactKind.RUBIKA,), 8, True,
+        (ContactKind.RUBIKA,), 9, True,
     ),
     Channel.PHONE_CALL: ChannelSpec(
         Channel.PHONE_CALL, "تماس تلفنی", "manual", "یک کارِ دستی برای تماس: شماره، متنِ پیشنهادیِ گفتگو و ثبتِ نتیجه.",
-        (ContactKind.PHONE,), 9, True,
+        (ContactKind.PHONE,), 10, True,
     ),
 }
 

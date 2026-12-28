@@ -5,6 +5,7 @@ The AI message writer: one version of one outreach item's message, grounded ONLY
 
 Flow of ``run`` (never raises; the version row carries the outcome):
 
+0. know the business first (``research.ensure``): what they do and what they probably need, each need tied to a fact we hold;
 1. build the context (``context.build``): the active knowledge items + the facts we really stored about the lead + the sender;
 2. build the prompt (rules in plain words: only these facts, never invent, no prices that are not in the knowledge, short);
 3. ask the routed model for a JSON object ``{subject, message, personalization_reason, evidence_references, warnings}``;
@@ -31,7 +32,7 @@ from apps.growth_engine.outreach.models import Channel
 from apps.growth_engine.outreach.services import channel_config, rendering
 
 from ..models import GeneratedMessage
-from . import ai, context
+from . import ai, context, research
 
 logger = logging.getLogger(__name__)
 
@@ -49,20 +50,36 @@ SYSTEM = (
     '"evidence_references" (فهرستِ شناسه‌های حقایقِ استفاده‌شده)، "warnings" (فهرستِ رشته‌ها؛ هر چیزی که فکر می‌کنی جای نگرانی است، وگرنه خالی).'
 )
 
+#: پیامِ انگلیسی: همان قاعده‌های سخت، فقط زبانِ خروجی عوض می‌شود. دلیلِ شخصی‌سازی و هشدارها فارسی می‌ماند چون تیمِ خودمان می‌خواندشان.
+SYSTEM_EN = SYSTEM.replace(
+    "فقط فارسیِ روان، محترمانه و کوتاه بنویس.",
+    "subject و message را فقط به انگلیسیِ روان، محترمانه و کوتاه بنویس (حقایق فارسی‌اند؛ معنی‌شان را درست به انگلیسی بگو و عددها را عیناً نگه دار). personalization_reason و warnings را فارسی بنویس.",
+)
+
+#: لحن‌های آماده: کلید ⇒ (نامِ نمایشی، دستور به نویسنده، ضریبِ طول)
+TONES = {
+    "": ("پیش‌فرضِ کانال", "", 1.0),
+    "formal": ("رسمی", "لحن: رسمی و اداری؛ «شما»، فعلِ کامل، بدونِ شکلک و بدونِ عبارتِ خودمانی.", 1.0),
+    "friendly": ("دوستانه", "لحن: گرم و صمیمی ولی مؤدب، مثلِ یک آدمِ واقعی که خودش پیام می‌دهد؛ حداکثر یک شکلک.", 1.0),
+    "short": ("خیلی کوتاه", "لحن: خیلی کوتاه؛ حداکثر سه جمله: سلام و معرفی در یک جمله، فایده در یک جمله، یک سؤالِ ساده.", 0.45),
+}
+
 #: per channel: (max characters of the message part or None, whether a subject is wanted, how it should read)
 STYLE = {
     Channel.CONTACT_FORM: (900, True, "یک پیام کوتاهِ رسمی برای ثبت در فرمِ تماسِ سایتِ آن‌ها"),
     Channel.EMAIL: (1400, True, "یک ایمیلِ کوتاهِ رسمی با موضوعِ روشن (حداکثر ۸۰ نویسه)"),
     Channel.SMS: (None, False, "یک پیامکِ بسیار کوتاه؛ بدون موضوع، بدون لینک"),
     Channel.WHATSAPP: (700, False, "یک پیامِ دوستانه و کوتاه برای چت"),
+    Channel.INSTAGRAM: (500, False, "یک دایرکتِ کوتاهِ دوستانه (دو تا چهار جمله)، بدون لینک"),
     Channel.TELEGRAM: (700, False, "یک پیامِ دوستانه و کوتاه برای چت"),
     Channel.EITAA: (700, False, "یک پیامِ دوستانه و کوتاه برای چت"),
     Channel.BALE: (700, False, "یک پیامِ دوستانه و کوتاه برای چت"),
     Channel.RUBIKA: (700, False, "یک پیامِ دوستانه و کوتاه برای چت"),
     Channel.PHONE_CALL: (900, False, "راهنمای تماسِ تلفنی برای یک آدم: چند جملهٔ معرفی، دلیلِ تماس، پیشنهاد، و اگر مایل نبودند چه بگوید"),
 }
-SOFT_CLAIMS = ("تضمین", "تضمینی", "صد درصد", "۱۰۰ درصد", "100%", "۱۰۰٪", "بهترین", "ارزان‌ترین", "ارزانترین", "بی‌نظیر", "رکورد")
-_PRICE_WITH_NUMBER = re.compile(r"[0-9]+\s*(?:هزار|میلیون|تومان|ریال)|(?:تومان|ریال)\s*[0-9]+|[0-9]+\s*(?:درصد|%|٪)|تخفیف", re.I)
+SOFT_CLAIMS = ("تضمین", "تضمینی", "صد درصد", "۱۰۰ درصد", "100%", "۱۰۰٪", "بهترین", "ارزان‌ترین", "ارزانترین", "بی‌نظیر", "رکورد",
+               "guarantee", "the best", "cheapest", "number one")
+_PRICE_WITH_NUMBER = re.compile(r"[0-9]+\s*(?:هزار|میلیون|تومان|ریال)|(?:تومان|ریال)\s*[0-9]+|[0-9]+\s*(?:درصد|%|٪)|تخفیف|\bdiscount|[$€]\s*[0-9]|[0-9]+\s*(?:toman|rial|dollar|percent)", re.I)
 _PERSIAN = re.compile(r"[؀-ۿ]")
 _BRACES = re.compile(r"[{}]")
 
@@ -101,7 +118,7 @@ def warning(code: str, text: str, *, blocking: bool = False) -> dict:
 # --------------------------------------------------------------------------- the prompt
 
 
-def size_hint(channel: str, settings_obj: GrowthSettings) -> int | None:
+def size_hint(channel: str, settings_obj: GrowthSettings, tone: str = "") -> int | None:
     """How many characters the AI's part may have (SMS: what is left of the parts after the closing block)."""
     limit, _, _ = STYLE.get(channel, (700, False, ""))
     if channel == Channel.SMS:
@@ -109,10 +126,10 @@ def size_hint(channel: str, settings_obj: GrowthSettings) -> int | None:
         units = {1: 70, 2: 134, 3: 201}[parts]
         closing = rendering.closing_block(settings_obj, channel)
         return max(20, units - len(closing) - 1)
-    return limit
+    return max(200, int(limit * TONES.get(tone, TONES[""])[2])) if limit else limit
 
 
-def build_prompt(item, ctx: context.Context, instructions: str, settings_obj: GrowthSettings) -> tuple[str, str]:
+def build_prompt(item, ctx: context.Context, instructions: str, settings_obj: GrowthSettings, *, tone: str = "", language: str = "fa") -> tuple[str, str]:
     """ساختنِ «prompt»
 
     ورودی: item, ctx, instructions, settings_obj؛ خروجی: tuple[str, str].
@@ -120,7 +137,7 @@ def build_prompt(item, ctx: context.Context, instructions: str, settings_obj: Gr
     """
     channel = item.channel or Channel.CONTACT_FORM
     _, wants_subject, how = STYLE.get(channel, (700, False, "پیامی کوتاه"))
-    limit = size_hint(channel, settings_obj)
+    limit = size_hint(channel, settings_obj, tone)
     lines = ["حقایقِ داده‌شده (هر خط یک حقیقت):"]
     lines += [f"[{f.ref}] {f.label}: {f.text}" for f in ctx.facts]
     if not ctx.price_known:
@@ -132,16 +149,20 @@ def build_prompt(item, ctx: context.Context, instructions: str, settings_obj: Gr
         "موضوع لازم است." if wants_subject else "موضوع لازم نیست؛ subject را خالی بگذار.",
         f"گیرنده: {item.lead.display_name}.",
     ]
+    if TONES.get(tone, TONES[""])[1]:
+        lines.append(TONES[tone][1])
+    if language == "en":
+        lines.append("زبانِ subject و message: انگلیسی.")
     if instructions:
         lines += ["", f"راهنمای اضافیِ مسئولِ فروش (در چارچوبِ قاعده‌ها): {instructions}"]
     lines += ["", "فقط JSON بده."]
-    return SYSTEM, "\n".join(line for line in lines if line is not None)
+    return (SYSTEM_EN if language == "en" else SYSTEM), "\n".join(line for line in lines if line is not None)
 
 
 # --------------------------------------------------------------------------- checking the answer
 
 
-def check(raw: dict, item, ctx: context.Context, settings_obj: GrowthSettings) -> Draft:
+def check(raw: dict, item, ctx: context.Context, settings_obj: GrowthSettings, *, language: str = "fa") -> Draft:
     """Turn the model's JSON into a ``Draft`` with the warnings every check raised. Raises ``WriterError`` when there is no message at all."""
     channel = item.channel or Channel.CONTACT_FORM
     message = _BRACES.sub("", str(raw.get("message") or "")).strip()
@@ -184,17 +205,20 @@ def check(raw: dict, item, ctx: context.Context, settings_obj: GrowthSettings) -
     # a price / discount nobody wrote down
     if not ctx.price_known and _PRICE_WITH_NUMBER.search(nz.to_ascii_digits(message + " " + subject)):
         warnings.append(warning("price_mentioned", "قیمت یا تخفیف ذکر شده در حالی که در دانشِ محصول قیمتی ثبت نشده است.", blocking=True))
-    found = [c for c in SOFT_CLAIMS if c in message or c in subject]
+    found = [c for c in SOFT_CLAIMS if c in message.lower() or c in subject.lower()]
     if found:
         warnings.append(warning("absolute_claim", "ادعای مطلق یا وعدهٔ قطعی دارد (" + "، ".join(found[:3]) + ")؛ مطمئن شوید راست است."))
     letters = _PERSIAN.findall(message)
-    if len(letters) < 0.4 * max(1, len(re.findall(r"[^\W\d_]", message))):
+    share = len(letters) / max(1, len(re.findall(r"[^\W\d_]", message)))
+    if language == "en" and share > 0.3:  # نامِ فارسیِ کسب‌وکار اشکالی ندارد؛ متنِ فارسی چرا
+        warnings.append(warning("not_english", "زبانِ انگلیسی خواسته بودید ولی بیشترِ متن فارسی است؛ یک نسخهٔ دیگر بخواهید."))
+    if language != "en" and share < 0.4:
         warnings.append(warning("not_persian", "متن فارسی نیست یا بیشترش لاتین است."))
     for text in [str(w).strip() for w in (raw.get("warnings") or []) if str(w).strip()][:3]:
         warnings.append(warning("model_note", "یادداشتِ نویسنده: " + text[:200]))
 
     # SMS: the whole message (text + closing) must fit the parts the operator allows
-    composed = rendering.compose(message, subject, settings_obj, channel=channel).text
+    composed = rendering.compose(message, subject, settings_obj, channel=channel, language=language).text
     if channel == Channel.SMS:
         seg = sms_channel.segments(composed)
         allowed = channel_config.sms_max_parts()
@@ -215,13 +239,13 @@ def run(version_id: int) -> GeneratedMessage | None:
     item = version.item
     try:
         settings_obj = GrowthSettings.load()
-        ctx = context.build(item)
-        system, prompt = build_prompt(item, ctx, version.instructions, settings_obj)
+        ctx = context.build(item, research.as_facts(research.ensure(item.lead)))  # اول شناختِ کسب‌وکار، بعد پیام
+        system, prompt = build_prompt(item, ctx, version.instructions, settings_obj, tone=version.tone, language=version.language)
         version.prompt_sha256 = hashlib.sha256((system + "\n" + prompt).encode("utf-8")).hexdigest()
         parsed, route = ai.complete_json(system, prompt)
-        draft = check(parsed, item, ctx, settings_obj)
+        draft = check(parsed, item, ctx, settings_obj, language=version.language)
         version.subject, version.body = draft.subject, draft.body
-        version.text = rendering.compose(draft.body, draft.subject, settings_obj, channel=item.channel).text
+        version.text = rendering.compose(draft.body, draft.subject, settings_obj, channel=item.channel, language=version.language).text
         version.personalization_reason, version.evidence, version.warnings, version.route = draft.reason, draft.evidence, draft.warnings, route
         version.status = GeneratedMessage.Status.PROPOSED
     except ai.AiUnavailable as exc:

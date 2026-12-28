@@ -13,7 +13,7 @@ from apps.growth_engine.core.testing import NoNetworkMixin, client_for, make_pla
 from apps.growth_engine.knowledge.models import GeneratedMessage, KnowledgeItem
 from apps.growth_engine.knowledge.services import ai, context, seed, versions, writer
 from apps.growth_engine.outreach.models import Campaign, Channel, ItemStatus, MessageTemplate, OutreachItem
-from apps.growth_engine.outreach.services import approval, campaigns, items, preparing
+from apps.growth_engine.outreach.services import approval, campaigns, items, preparing, rendering
 
 from apps.growth_engine.outreach.tests.helpers import configure, make_lead, make_template
 
@@ -607,3 +607,74 @@ class ApiTests(Base):
         with mock.patch.object(ai, "complete_json", side_effect=AssertionError("the AI must not be called")):
             built = items.rerender_item(self.item, self.staff)
         self.assertTrue(built.rendered_text)
+
+
+class ToneAndLanguageTests(Base):
+    """لحن و زبانِ پیام و کانالِ دایرکتِ اینستاگرام (موردِ ۸ِ ایده‌های جامانده)."""
+
+    def ask(self, payload, **options):
+        """تابعِ کمکیِ آزمون: یک نسخه با لحن/زبانِ خواسته‌شده می‌نویسد"""
+        version, _ = versions.request_version(self.item, self.staff, "", **options)
+        with mock.patch.object(ai, "complete_json", return_value=(payload, ROUTE)) as fake:
+            writer.run(version.pk)
+        version.refresh_from_db()
+        self.fake = fake
+        return version
+
+    def test_the_tone_reaches_the_prompt_and_short_is_really_shorter(self):
+        """آزمون: لحن در پرامپت می‌آید و «خیلی کوتاه» سقفِ طول را هم کم می‌کند"""
+        self.ask(answer(), tone="formal")
+        self.assertIn("رسمی و اداری", self.fake.call_args.args[1])
+        normal, short = (writer.size_hint(Channel.INSTAGRAM, GrowthSettings.load(), t) for t in ("", "short"))
+        self.assertLess(short, normal)
+
+    def test_an_english_message_keeps_both_opt_out_lines_and_gets_no_not_persian_warning(self):
+        """آزمون: پیامِ انگلیسی هر دو جملهٔ لغو را دارد (نگهبانِ ارسال جملهٔ فارسی را می‌خواهد) و هشدارِ «فارسی نیست» نمی‌گیرد"""
+        text = "Hello, we turn a photo of your product into posters and short ad videos. Would you like to see a sample?"
+        version = self.ask(answer(subject="A short hello", message=text), language="en")
+        self.assertEqual(version.status, "proposed")
+        self.assertIn("انگلیسی", self.fake.call_args.args[0])
+        self.assertIn(rendering.OPT_OUT_EN, version.text)
+        self.assertIn(GrowthSettings.load().opt_out_line, version.text)
+        codes = {w["code"] for w in version.warnings}
+        self.assertFalse(codes & {"not_persian", "not_english"}, codes)
+
+    def test_english_was_asked_but_persian_came_back(self):
+        """آزمون: زبانِ انگلیسی خواسته شد و فارسی آمد ⇒ هشدار"""
+        self.assertIn("not_english", {w["code"] for w in self.ask(answer(), language="en").warnings})
+
+    def test_an_invented_price_in_english_is_blocked_too(self):
+        """آزمون: قیمتِ ساختگیِ انگلیسی هم مانع می‌شود"""
+        version = self.ask(answer(message="Hello! Our plan is $49 a month with a discount for you. Shall I tell you more about it?"), language="en")
+        self.assertIn("price_mentioned", {w["code"] for w in version.warnings if w["blocking"]})
+
+    def test_the_api_takes_the_tone_and_the_language_and_refuses_others(self):
+        """آزمون: API لحن و زبان را می‌گیرد و مقدارِ ناشناخته را رد می‌کند"""
+        url = f"{G}/outreach/campaigns/{self.campaign.pk}/items/{self.item.pk}/ai/"
+        with mock.patch("apps.growth_engine.knowledge.views.enqueue"):
+            self.assertEqual(self.client.post(url, {"tone": "angry"}, format="json").status_code, 400)
+            res = self.client.post(url, {"tone": "friendly", "language": "en"}, format="json")
+        self.assertEqual(res.status_code, 202, res.content)
+        self.assertEqual((res.json()["tone"], res.json()["language"]), ("friendly", "en"))
+
+    def test_an_instagram_queue_gives_the_ready_text_and_the_direct_link(self):
+        """آزمون: صفِ دایرکت: گیرنده از پیجِ ثبت‌شده، متن از قالبِ آماده"""
+        lead = make_lead("ig1.ir", name="گالری نقره", instagram="https://www.instagram.com/noghre.gallery/")
+        template = MessageTemplate.objects.get(seed_key="instagram")
+        campaign = campaigns.create_campaign(name="دایرکت", template=template, mode=Campaign.Mode.MANUAL, channel=Channel.INSTAGRAM, user=self.staff)
+        item = campaigns.add_leads(campaign, [lead.pk]).added[0]
+        item.refresh_from_db()
+        self.assertIn("noghre.gallery", item.recipient)
+        self.assertIn("گالری نقره", item.rendered_text)
+        self.assertIn(GrowthSettings.load().opt_out_line, item.rendered_text)
+
+    def test_the_ready_english_template_closes_in_both_languages(self):
+        """آزمون: قالبِ آمادهٔ انگلیسی: متنِ انگلیسی با هر دو جملهٔ لغو"""
+        template = MessageTemplate.objects.get(seed_key="intro_en")
+        self.assertEqual(template.language, "en")
+        campaign = campaigns.create_campaign(name="انگلیسی", template=template, mode=Campaign.Mode.MANUAL, channel=Channel.WHATSAPP, user=self.staff)
+        item = campaigns.add_leads(campaign, [make_lead("en1.ir", name="Noor Gallery").pk]).added[0]
+        item.refresh_from_db()
+        self.assertIn("useful for Noor Gallery", item.rendered_text)
+        self.assertIn(rendering.OPT_OUT_EN, item.rendered_text)
+        self.assertIn(GrowthSettings.load().opt_out_line, item.rendered_text)

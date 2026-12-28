@@ -65,6 +65,24 @@ class KnowledgeItem(TimeStampedModel):
         return self.section == self.Section.PRICE and not (self.body or "").strip()
 
 
+class LeadResearch(TimeStampedModel):
+    """شناختِ یک کسب‌وکار پیش از پیام (برداشتِ مستند؛ ``services/research.py``). هر لید یکی."""
+
+    lead = models.OneToOneField("growth_leads.Lead", on_delete=models.CASCADE, related_name="research", verbose_name="لید")
+    data = models.JSONField("شناخت", default=dict, blank=True, help_text="{what, customers, needs:[{text, refs}], opener, unsure, facts}")
+    facts_sha256 = models.CharField("اثرِ انگشتِ واقعیت‌ها", max_length=64, blank=True)
+    route = models.JSONField("چه کسی نوشت", default=dict, blank=True)
+
+    class Meta:
+        """تنظیماتِ جدولِ مدل"""
+        verbose_name = "شناختِ کسب‌وکار"
+        verbose_name_plural = "شناختِ کسب‌وکارها"
+
+    def __str__(self):
+        """نمایشِ متنیِ شیء"""
+        return f"شناختِ لیدِ {self.lead_id}"
+
+
 class GeneratedMessage(models.Model):
     """یک پیامِ تولیدشده برای یک مورد (نسخه، وضعیت، موضوع، متن) و هشدارهای مانع‌شونده.
 
@@ -87,6 +105,8 @@ class GeneratedMessage(models.Model):
     version = models.PositiveIntegerField("نسخه")
     status = models.CharField("وضعیت", max_length=12, choices=Status.choices, default=Status.GENERATING)
     instructions = models.CharField("راهنمای شما به نویسنده", max_length=500, blank=True)
+    tone = models.CharField("لحن", max_length=12, blank=True, default="", help_text="کلیدِ writer.TONES؛ خالی = لحنِ خودِ کانال")
+    language = models.CharField("زبان", max_length=2, default="fa", choices=[("fa", "فارسی"), ("en", "English")])
     subject = models.CharField("موضوع", max_length=300, blank=True)
     body = models.TextField("متنِ نوشته‌شده", blank=True, help_text="آنچه هوش مصنوعی نوشت (بدونِ امضا و جملهٔ لغو)")
     text = models.TextField("متنِ نهایی", blank=True, help_text="همان متن + امضای فرستنده + جملهٔ لغو؛ این متن جایگزینِ پیام می‌شود")

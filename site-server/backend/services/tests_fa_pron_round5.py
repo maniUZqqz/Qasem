@@ -338,7 +338,8 @@ class RespellingOfAFinalH(unittest.TestCase):
         self.assertEqual(P.to_respelling(P.parse("sobh")), "سُبح")
         self.assertEqual(P.to_respelling(P.parse("fath")), "فَتح")
         text = render.render_text(pipeline.prepare("هر روز صبح", depth="lexicon"), engine="edge").text
-        self.assertIn("سُبح", text)
+        self.assertIn("صُبح", text, "حرف‌های خودِ واژه می‌ماند، فقط نشانه اضافه می‌شود")
+        self.assertNotIn("سُبح", text)
         self.assertNotIn("سُبه", text)
 
     def test_a_he_after_a_vowel_or_inside_a_word_stays(self):

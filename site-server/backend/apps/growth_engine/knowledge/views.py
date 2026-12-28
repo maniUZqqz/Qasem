@@ -16,7 +16,7 @@ from apps.growth_engine.outreach.models import OutreachItem
 
 from . import products
 from .models import GeneratedMessage, KnowledgeItem
-from .services import ai, kb, seed, versions
+from .services import ai, kb, research, seed, versions, writer
 from .tasks import enqueue
 
 MAX_BULK = 30
@@ -45,6 +45,12 @@ class KnowledgeInputSerializer(serializers.Serializer):
 class WriteSerializer(serializers.Serializer):
     """سریالایزرِ DRF «WriteSerializer»: تبدیلِ مدل ⇄ JSON و اعتبارسنجی"""
     instructions = serializers.CharField(required=False, allow_blank=True, max_length=2000, default="")
+    tone = serializers.ChoiceField(choices=[k for k in writer.TONES if k], required=False, allow_blank=True, default="")
+    language = serializers.ChoiceField(choices=["fa", "en"], required=False, default="fa")
+
+    def options(self) -> dict:
+        """لحن و زبانِ خواسته‌شده، آمادهٔ ``versions.request_version``."""
+        return {"tone": self.validated_data["tone"], "language": self.validated_data["language"]}
 
 
 class BulkWriteSerializer(WriteSerializer):
@@ -210,7 +216,7 @@ class WriteView(GrowthView):
         serializer = WriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
-            version, created = versions.request_version(item, request.user, serializer.validated_data["instructions"])
+            version, created = versions.request_version(item, request.user, serializer.validated_data["instructions"], **serializer.options())
         except ValidationFailed as exc:
             return validation_response(exc)
         if created:
@@ -241,7 +247,7 @@ class BulkWriteView(GrowthView):
         started, refused = [], []
         for item in OutreachItem.objects.select_related("lead", "campaign", "campaign__template", "template").filter(campaign_id=pk, pk__in=data["item_ids"]):
             try:
-                version, created = versions.request_version(item, request.user, data["instructions"])
+                version, created = versions.request_version(item, request.user, data["instructions"], **serializer.options())
             except ValidationFailed as exc:
                 refused.append({"item_id": item.pk, "text": exc.errors[0]["message"]})
                 continue
@@ -262,7 +268,8 @@ class VersionListView(GrowthView):
         # فراخوانی می‌کند: _item.
         item = _item(pk, item_id)
         rows = item.versions.select_related("created_by", "decided_by")
-        return Response({"versions": [versions.version_json(v, current_text=item.rendered_text) for v in rows], "current_text": item.rendered_text, "current_subject": item.subject})
+        return Response({"versions": [versions.version_json(v, current_text=item.rendered_text) for v in rows], "current_text": item.rendered_text, "current_subject": item.subject,
+                         "research": research.as_json(research.current(item.lead))})
 
 
 class VersionCompareView(GrowthView):

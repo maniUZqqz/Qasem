@@ -796,6 +796,10 @@ UPMARKET_AI = {
     "VIDEO_ENHANCE_SHARPEN": float(os.getenv("VIDEO_ENHANCE_SHARPEN", "0.45")),
     "VIDEO_ENHANCE_DENOISE": os.getenv("VIDEO_ENHANCE_DENOISE", "1.5:1.5:4:4"),
     "VIDEO_ENHANCE_DEBAND": env_bool("VIDEO_ENHANCE_DEBAND", True),
+    # نگهبانِ همهٔ فریم‌ها و تعمیرِ خودکار (services/video/autofix.py)؛ بی سرورِ پردازشِ توانا هیچ اثری ندارد. VIDEO_AUTOFIX=0 خاموشش می‌کند
+    "VIDEO_AUTOFIX": env_bool("VIDEO_AUTOFIX", True),
+    # کارتِ پایانی با عکسِ واقعیِ کالا (services/video/endcard.py)؛ هر ویدیو جدا هم می‌تواند نخواهد (end_card: false)
+    "VIDEO_END_CARD": env_bool("VIDEO_END_CARD", not IS_TEST),
     "VIDEO_ENHANCE_CRF": int(os.getenv("VIDEO_ENHANCE_CRF", "18")),
     # medium, not slow: on these 2 shared cores slow saved ~2% size at CRF 18
     "VIDEO_ENHANCE_PRESET": os.getenv("VIDEO_ENHANCE_PRESET", "medium"),

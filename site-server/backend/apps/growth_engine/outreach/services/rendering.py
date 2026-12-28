@@ -120,7 +120,11 @@ def render(text: str, values: dict[str, str]) -> RenderResult:
     return RenderResult(text=out.strip(), warnings=warnings, unknown=unknown)
 
 
-def closing_block(settings_obj, channel: str | None = None) -> str:
+#: ترجمهٔ جملهٔ لغو برای پیامِ انگلیسی. جملهٔ فارسیِ تنظیمات هم سرِ جایش می‌ماند: نگهبانِ ارسال (guard) و ویرایش همان را می‌خواهند.
+OPT_OUT_EN = 'If you would rather not hear from us, just reply "لغو" (cancel).'
+
+
+def closing_block(settings_obj, channel: str | None = None, language: str = "fa") -> str:
     """Sender block + opt-out line, from Growth Settings (only the parts that are filled in).
 
     An SMS keeps it to the company (or the name) and the opt-out line: the whole message must fit a couple of SMS parts. A phone
@@ -128,6 +132,8 @@ def closing_block(settings_obj, channel: str | None = None) -> str:
     opt_out = settings_obj.opt_out_line.strip()
     if channel == "phone_call":
         return ""
+    if language == "en" and opt_out and channel != "sms":  # پیامک جای دو جمله ندارد
+        opt_out = f"{OPT_OUT_EN}\n{opt_out}"
     if channel == "sms":
         who = settings_obj.sender_company.strip() or settings_obj.sender_name.strip()
         return "\n".join(p for p in (who, opt_out) if p)
@@ -145,9 +151,9 @@ class BuiltMessage:
     warnings: list[str] = field(default_factory=list)
 
 
-def compose(body_text: str, subject: str, settings_obj, warnings: list[str] | None = None, channel: str | None = None) -> BuiltMessage:
+def compose(body_text: str, subject: str, settings_obj, warnings: list[str] | None = None, channel: str | None = None, language: str = "fa") -> BuiltMessage:
     """Append the closing block (the channel's own form of it) to an already-rendered body."""
-    closing = closing_block(settings_obj, channel)
+    closing = closing_block(settings_obj, channel, language)
     glue = "\n" if channel == "sms" else "\n\n"
     text = body_text.strip() + (f"{glue}{closing}" if closing else "")
     return BuiltMessage(text=text, subject=subject.strip(), warnings=list(warnings or []))

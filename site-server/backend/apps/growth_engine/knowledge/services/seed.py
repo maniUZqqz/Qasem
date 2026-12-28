@@ -32,7 +32,7 @@ def seed_templates() -> int:
     added = 0
     for seed_key, channel, name, subject, body in seed_data.TEMPLATES:
         _, created = MessageTemplate.objects.get_or_create(
-            seed_key=seed_key, defaults={"channel": channel, "name": name, "subject": subject, "body": body, "language": "fa", "is_active": True},
+            seed_key=seed_key, defaults={"channel": channel, "name": name, "subject": subject, "body": body, "language": "en" if seed_key.endswith("_en") else "fa", "is_active": True},
         )
         added += int(created)
     return added

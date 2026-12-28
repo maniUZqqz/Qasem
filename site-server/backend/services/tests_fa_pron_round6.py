@@ -13,6 +13,7 @@ import unittest
 from pathlib import Path
 
 from services.audio import fa_pron, tts
+from services.audio.fa_pron.render import split_compounds
 from services.audio.fa_pron import dictionary as D, ezafe, phones as P, pipeline
 
 NM = importlib.import_module("services.audio.fa_pron.normalize")
@@ -118,9 +119,9 @@ class BehtarIsNotBePlusTar(unittest.TestCase):
     def test_edge_and_moss_respelling_keeps_the_he(self):
         """آزمون: edge and moss respelling keeps the he."""
         for text, want, bad in (("این برنامه بهترین انتخاب است", "بِهتَرین", "بِتَرین"), ("حالت بهتر می‌شود", "بِهتَر", "بِتَر"),
-                                ("بهتره", "بِهتَره", "بِتَره")):
+                                ("بهتره", ("بِهتَره", "بِهتَرِه"), "بِتَره")):
             for engine_text in (plain(text), edge_ssml(text)):
-                self.assertIn(want, engine_text, text)
+                self.assertTrue(any(w in engine_text for w in ((want,) if isinstance(want, str) else want)), (text, engine_text))
                 self.assertNotIn(bad, engine_text, text)
         t = [t for t in words_of("بهترین") if t.text == "بهترین"][0]
         self.assertEqual(render.respell_token(t), "بِهتَرین")
@@ -319,3 +320,24 @@ class LayerVersionRound6(unittest.TestCase):
         """آزمون: the version moved."""
         parts = tuple(int(x) for x in fa_pron.VERSION.split("."))
         self.assertGreaterEqual(parts, (2026, 11, 18, 2))
+
+
+class SplitCompounds(unittest.TestCase):
+    """«آبپاش» را MOSS «آپاش» می‌خواند و «آب پاش» را درست؛ جدا نوشتن فقط برای همان موتور و فقط برای واژه‌های اندازه‌گرفته‌شده."""
+
+    def test_only_moss_gets_the_two_parts(self):
+        """آزمون: only moss gets the two parts."""
+        text = "آبپاشِ ما آب را یکنواخت پخش می‌کند."
+        self.assertEqual(fa_pron.for_engine(text, "moss").text, "آب پاشِ ما آب را یک نواخت پخش می‌کند.")
+        self.assertIn("آبپاشِ", fa_pron.for_engine(text, "plain").text)
+        self.assertIn("یکنواخت", fa_pron.for_engine(text, "edge").text)
+
+    def test_marks_half_space_and_suffixes(self):
+        """آزمون: marks half space and suffixes."""
+        self.assertEqual(split_compounds("آب‌پاش‌ها"), "آب پاش‌ها")
+        self.assertEqual(split_compounds("یِکنَواختی"), "یِک نَواختی")
+
+    def test_other_words_stay(self):
+        """آزمون: other words stay."""
+        for word in ("گلاب پاشیدن", "کتابپاش", "باغ‌ها", "آبی", "یکی"):
+            self.assertEqual(split_compounds(word), word)

@@ -29,7 +29,7 @@ from pathlib import Path
 from django.conf import settings
 from django.utils import timezone
 
-from . import node_audio
+from . import listen, node_audio
 
 logger = logging.getLogger(__name__)
 
@@ -397,6 +397,9 @@ def create_speech(store, user, *, text, voice_id, speed=1.0, title="", seed=None
 
         payload = {"text": pronounce.text_for(spoken, "moss", store=store), "engine": "moss-fa", "voice": row["id"],
                    "out": "speech.wav", "strict": True}
+        check = listen.check_for(spoken, payload["text"], store=store)
+        if check:
+            payload["check"] = check             # گوش: بگو، بشنو، اگر واژه‌ای غلط بود دوباره بگو
         payload.update(node_audio.tone_payload(spec))
         if seed is not None:
             payload["seed"] = int(seed)
@@ -587,6 +590,10 @@ def sync(asset):
         if path is None:
             asset.status, asset.error = AudioAsset.Status.FAILED, "سرورِ پردازش فایلِ صوتی برنگرداند."
         else:
+            heard = listen.heard_of(job)
+            if heard:
+                asset.params = {**(asset.params or {}), "heard": heard, "heard_note": listen.warning(heard)}
+                listen.remember(asset.store, heard, context=asset.text or "")
             store_file(asset, path, speed=float((asset.params or {}).get("speed") or 1.0))
             if asset.cloned_voice_id:
                 from . import voice_clone as vc

@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass, field
 
 #: شدتِ اثر: کم / متوسط / زیاد ⇒ ضریبِ همهٔ محورها
@@ -294,17 +295,24 @@ def options() -> dict:
 # ---------------------------------------------------------------------- choosing a tone
 
 
-def suggest(kind: str = "", pillar: str = "", goal: str = "", pillar_tone: str = "") -> tuple[str, str]:
+def suggest(kind: str = "", pillar: str = "", goal: str = "", pillar_tone: str = "", text: str = "") -> tuple[str, str]:
     """لحنِ پیشنهادیِ یک کار ⇒ (کلیدِ لحن، دلیلِ فارسی).
 
-    اولویت: لحنِ ثبت‌شده برای ستونِ محتوایی در هویتِ کانال ⇒ واژه‌های ستون ⇒ نوعِ کار ⇒ هدفِ کانال ⇒ گرم و صمیمی.
+    اولویت: لحنِ ثبت‌شده برای ستونِ محتوایی در هویتِ کانال ⇒ واژه‌های ستون ⇒ واژه‌های خودِ متن (`text`، دکمهٔ «لحنِ پیشنهادی») ⇒ نوعِ کار ⇒
+    هدفِ کانال ⇒ گرم و صمیمی.
     """
     if pillar_tone in TONES and pillar_tone != NEUTRAL:
         return pillar_tone, "لحنِ ثبت‌شده برای این ستونِ محتوایی در «هویتِ کانال»"
-    text = str(pillar or "")
+    column = str(pillar or "")
     for words, key in PILLAR_WORDS:
-        if any(w in text for w in words):
+        if any(w in column for w in words):
             return key, f"مناسبِ ستونِ «{pillar}»"
+    # در متن فقط واژهٔ کامل، نه تکهٔ واژه («خبر» در «خبره» نیست)، و آن لحنی که واژه‌های بیشتری دارد
+    said = re.findall(r"[^\W\d_]+(?:\u200c[^\W\d_]+)*", str(text or ""))
+    hits = [([w for w in words if w in said or (" " in w and w in str(text))], key) for words, key in PILLAR_WORDS]
+    found, key = max(hits, key=lambda h: len(h[0]))
+    if found:
+        return key, f"چون متن از «{found[0]}» می‌گوید"
     if kind in KIND_TONE:
         return KIND_TONE[kind], "مناسبِ قالبِ این کار"
     if goal in GOAL_TONE:

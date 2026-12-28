@@ -10,9 +10,10 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from django.db.models import Count, Max, OuterRef, Q, Subquery
+from django.db.models import Count, Exists, Max, OuterRef, Q, Subquery
 from django.utils import timezone
 
+from apps.growth_engine.compliance.services import suppression
 from apps.growth_engine.core import normalization as nz
 from apps.growth_engine.leads.choices import ActivityKind, LeadStatus
 from apps.growth_engine.leads.models import Lead
@@ -194,8 +195,33 @@ def reminder_dict(r: LeadReminder, now=None) -> dict:
     }
 
 
+#: چند روز بعد از آخرین اتفاق، لیدِ «تماس گرفته‌شده»ی بی‌جواب خودش در فهرستِ پیگیری می‌آید
+SILENT_DAYS = 3
+
+
+def silent_leads(now=None):
+    """لیدهایی که پیام گرفته‌اند و هنوز خبری ازشان نیست: وضعیتِ «تماس گرفته‌شده»، بی هیچ رویدادی در ``SILENT_DAYS`` روزِ گذشته و بی یادآورِ باز.
+
+    چیزی ذخیره نمی‌شود؛ هر بار از روی دفترِ رویدادها حساب می‌شود. همین که کسی یادداشتی بنویسد، وضعیت را عوض کند یا یادآور بگذارد، لید از
+    فهرست بیرون می‌رود. لیدهای «تماس نگیر» را ``reminders`` کنار می‌گذارد."""
+    now = now or timezone.now()
+    return (
+        Lead.objects.filter(is_archived=False, status=LeadStatus.CONTACTED)
+        .exclude(Exists(LeadReminder.objects.filter(lead=OuterRef("pk"), done_at__isnull=True)))
+        .annotate(last_event=Max("activities__created_at"))
+        .filter(last_event__lte=now - timedelta(days=SILENT_DAYS)).order_by("last_event", "pk")
+    )
+
+
+def _silent(now, limit: int) -> list[Lead]:
+    """لیدهای بی‌جواب منهای فهرستِ «تماس نگیر»."""
+    leads = list(silent_leads(now)[:limit])
+    blocked = suppression.suppressed_lead_ids([lead.pk for lead in leads])
+    return [lead for lead in leads if lead.pk not in blocked]
+
+
 def reminders(*, when: str = "open", lead_id=None, limit: int = 200) -> dict:
-    """``when``: open (all not done) | overdue | today | week | done."""
+    """``when``: open (all not done) | overdue | today | week | done | silent (پیام گرفته و بی‌جواب مانده؛ ``id`` ندارد چون یادآور نیست)."""
     now = timezone.now()
     qs = LeadReminder.objects.select_related("lead")
     if lead_id:
@@ -204,6 +230,14 @@ def reminders(*, when: str = "open", lead_id=None, limit: int = 200) -> dict:
     base_open = qs.filter(done_at__isnull=True)
     counts = {"overdue": base_open.filter(due_at__lt=now).count(), "today": base_open.filter(due_at__gte=now, due_at__lte=end_today).count(),
               "week": base_open.filter(due_at__gte=now, due_at__lte=end_today + timedelta(days=7)).count(), "open": base_open.count()}
+    silent = [] if lead_id else _silent(now, limit)
+    counts["silent"] = len(silent)
+    if when == "silent":
+        return {"counts": counts, "silent_days": SILENT_DAYS, "items": [
+            {"id": None, "lead_id": lead.pk, "lead_name": lead.display_name, "city": lead.city, "status": lead.status, "status_label": lead.get_status_display(),
+             "due_at": lead.last_event + timedelta(days=SILENT_DAYS), "note": f"{(now - lead.last_event).days} روز است خبری نیست", "done_at": None, "overdue": True}
+            for lead in silent
+        ]}
     if when == "overdue":
         qs = base_open.filter(due_at__lt=now)
     elif when == "today":

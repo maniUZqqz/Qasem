@@ -38,7 +38,7 @@ def _fail(field: str, code: str, message: str):
     raise ValidationFailed([{"field": field, "code": code, "message": message}])
 
 
-def request_version(item: OutreachItem, user, instructions: str = "") -> tuple[GeneratedMessage, bool]:
+def request_version(item: OutreachItem, user, instructions: str = "", *, tone: str = "", language: str = "fa") -> tuple[GeneratedMessage, bool]:
     """Create a ``generating`` version row. Returns ``(version, created)``; ``created`` False = one was already being written.
     The caller enqueues ``tasks.write_version`` after the transaction commits."""
     if item.campaign.status in (Campaign.Status.COMPLETED, Campaign.Status.CANCELLED):
@@ -60,7 +60,7 @@ def request_version(item: OutreachItem, user, instructions: str = "") -> tuple[G
         try:
             with transaction.atomic():
                 version = GeneratedMessage.objects.create(
-                    item=item, version=number, instructions=instructions, created_by=user if getattr(user, "is_authenticated", False) else None
+                    item=item, version=number, instructions=instructions, tone=tone, language=language, created_by=user if getattr(user, "is_authenticated", False) else None
                 )
             return version, True
         except IntegrityError:
@@ -89,7 +89,7 @@ def version_json(version: GeneratedMessage, *, current_text: str | None = None) 
     """
     return {
         "id": version.pk, "item_id": version.item_id, "version": version.version, "status": version.status, "status_label": version.get_status_display(),
-        "instructions": version.instructions, "subject": version.subject, "body": version.body, "text": version.text,
+        "instructions": version.instructions, "tone": version.tone, "language": version.language, "subject": version.subject, "body": version.body, "text": version.text,
         "personalization_reason": version.personalization_reason, "evidence": version.evidence, "warnings": version.warnings,
         "blocking_warnings": len(version.blocking_warnings), "route": version.route, "error": version.error,
         "created_by_name": version.created_by.username if version.created_by_id else "", "created_at": version.created_at,

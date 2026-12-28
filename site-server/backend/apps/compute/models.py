@@ -38,6 +38,8 @@ CAPABILITY_FOR_KIND = {
     "edit": "ffmpeg",        # ویرایشگرِ ویدیو: رندرِ نهایی (edit.render)، ردیابی (edit.track)، حذفِ پس‌زمینه (edit.matte)
     "product3d": "product3d",   # مدل سه‌بعدی از عکس محصول: ساخت، دریافتِ فایل، حذفِ دارایی (processing/product3d_jobs.py؛ Blender + TripoSR)
     "multiangle": "multiangle",   # چندزاویه: زاویه‌های مجازی از یک دوربین، حرکتِ دوربینِ ۲٫۵بعدی، آزمونِ خودکار (processing/multiangle_jobs.py)
+    "lipsync": "any",        # لب‌خوانی (lipsync.video؛ processing/lipsync_jobs.py): گره خودش نوع را اعلام می‌کند
+    "vguard": "any",         # نگهبانِ فریم‌به‌فریمِ ویدیو (vguard.scan؛ processing/vguard_jobs.py): گره خودش نوع را اعلام می‌کند
     "crawl": "crawl",        # مشتری‌یاب: خواندنِ سایت‌ها و رندرِ صفحه‌های جاوااسکریپتی (processing/crawl_jobs.py) - گره با caps["crawl"] اعلام می‌کند
     "ig": "instagram",       # خواننده‌ی اینستاگرام (آباگرام) روی گره: ig.scrape، ig.health — گره با caps["instagram"] اعلام می‌کند
     "brandchar": "comfyui",     # شخصیتِ برند: brandchar.render = FLUX روی ComfyUIِ گره (processing/brandchar_jobs.py)

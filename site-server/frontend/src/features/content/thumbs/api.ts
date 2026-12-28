@@ -455,6 +455,14 @@ export const thumbsApi = {
    */
   patch: async (id: string, item: number, body: { title?: string; spec?: Partial<Spec> }) => (await api.patch<ThumbItem>(`${P(id)}/items/${item}/`, body)).data,
   /**
+   * متدِ شیء «thumbsApi.series»: سریِ هم‌شکل از یک کاور.
+   * ورودی: id: string، item: number، body: { titles؛ start؛ label }.
+   * خروجی: Promise ⇐ { items، batch }.
+   * اثر جانبی: فراخوانی POST {…}/items/{…}/series/.
+   */
+  series: async (id: string, item: number, body: { titles: string[]; start: number; label: string }) =>
+    (await api.post<{ items: ThumbItem[]; batch: string }>(`${P(id)}/items/${item}/series/`, body)).data,
+  /**
    * متدِ شیء «thumbsApi.remove»: حذف.
    * ورودی: id: string، item: number.
    * خروجی: Promise ⇐ نتیجهٔ api.delete().

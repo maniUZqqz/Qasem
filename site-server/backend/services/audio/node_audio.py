@@ -26,6 +26,7 @@ from pathlib import Path
 
 from django.conf import settings
 
+from . import listen
 from .tts import BaseTTSProvider, TTSError, _require_output
 
 logger = logging.getLogger(__name__)
@@ -266,8 +267,9 @@ def output_file(job, suffix=AUDIO_SUFFIXES) -> Path | None:
 
 
 def run_and_wait(key: str, kind: str, payload: dict, files: dict | None = None, *, store=None, origin="audio",
-                 wait_s: int = 1200, prefer: str = "", purpose=None) -> Path:
-    """Enqueue on a node with the engine and wait (Celery tasks, short web requests). Raises NodeAudioError."""
+                 wait_s: int = 1200, prefer: str = "", purpose=None, info: dict | None = None) -> Path:
+    """Enqueue on a node with the engine and wait (Celery tasks, short web requests). Raises NodeAudioError.
+    info: اگر داده شود، `info["job"]` کارِ تمام‌شده است (برای خواندنِ آنچه شنیده شد: listen.heard_of)."""
     from apps.compute import services as compute
 
     job = enqueue(key, kind, payload, files, store=store, origin=origin, timeout_s=wait_s, prefer=prefer, purpose=purpose)
@@ -276,6 +278,8 @@ def run_and_wait(key: str, kind: str, payload: dict, files: dict | None = None, 
     except compute.ComputeError as exc:
         job.refresh_from_db()
         raise NodeAudioError(friendly(job.error or str(exc)), "failed") from exc
+    if info is not None:
+        info["job"] = job
     path = output_file(job)
     if path is None:
         raise NodeAudioError("سرورِ پردازش فایلِ صوتی برنگرداند.", "failed")
@@ -311,13 +315,19 @@ class NodeMossProvider(BaseTTSProvider):
         rendered = self._pron(text, "moss")
         spoken = rendered.text if (rendered is not None and rendered.text.strip()) else text
         payload = {"text": spoken, "engine": "moss-fa", "voice": self.voice, "out": "speech.wav", "strict": True}
+        check = listen.check_for(text, spoken, store=self.store, language=self.language)
+        if check:
+            payload["check"] = check                     # گوش: بگو، بشنو، اگر واژه‌ای غلط بود دوباره بگو
         payload.update(tone_payload(self.tone))          # لحن: پارامترهای نمونه‌برداری + مرجعِ هم‌لحن (گره اجرا می‌کند)
         if takes:
             payload["seed"] = 7919 * takes + len(text)      # a retake must be a different take
+        info: dict = {}
         try:
-            path = run_and_wait("moss", "voice.tts", payload, origin="narration", wait_s=self.wait_s, purpose="speech")
+            path = run_and_wait("moss", "voice.tts", payload, origin="narration", wait_s=self.wait_s, purpose="speech", info=info)
         except NodeAudioError as exc:
             raise TTSError(str(exc)) from exc
+        self.last_heard = listen.heard_of(info.get("job"))
+        listen.remember(self.store, self.last_heard, context=text)
         shutil.copyfile(path, out)
         return _require_output(out, "MOSS-TTS")
 

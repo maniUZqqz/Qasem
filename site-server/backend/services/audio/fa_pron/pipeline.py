@@ -104,7 +104,7 @@ HOMOGRAPHS: dict[str, tuple[str, list[tuple[str, set[str]]]]] = {
         ("karam", {"لطف", "جود", "بخشش", "سخاوت", "بزرگواری", "مهر", "کرمش", "احسان"}),
     ]),
     "کشتی": ("keSti", [
-        ("kuSti", {"قهرمان", "مسابقه", "ورزش", "ورزشکار", "فرنگی", "آزاد", "پهلوان", "گیر", "گیری",
+        ("koSti", {"قهرمان", "مسابقه", "ورزش", "ورزشکار", "فرنگی", "آزاد", "پهلوان", "گیر", "گیری",
                    "وزنه", "جودو", "المپیک", "مبارزه", "تیم", "ملی", "کشتی‌گیر", "کشتی‌گیران", "کشتی‌گیری",
                    "تشک", "حریف", "رقیب", "زورخانه", "گود", "فدراسیون"}),
     ]),
@@ -131,7 +131,7 @@ HOMOGRAPHS: dict[str, tuple[str, list[tuple[str, set[str]]]]] = {
 #: forms that cannot be listed one by one (conjugated verbs, possessive endings): word -> [(PN, regex on a neighbour)]
 _RE_GIR = re.compile(r"^(?:ن?می‌?|ب|ن)?(?:گیر|گرف)")            # گرفتن: کشتی گرفت / می‌گیرد / بگیر / نگیر / گرفته
 HOMOGRAPH_PATTERNS: dict[str, list[tuple[str, "re.Pattern[str]"]]] = {
-    "کشتی": [("kuSti", _RE_GIR)],
+    "کشتی": [("koSti", _RE_GIR)],
 }
 
 HOMOGRAPH_TAGS = {"mord": "V", "di": "F"}          # read as a verb / a letter name: no ezafe in front of it
@@ -186,7 +186,7 @@ def _homograph(word: str, words: list[str], i: int) -> str | None:
         if nxt == "را":                  # «کشتی را گرفتند»: they seized the ship
             return default
         if any(rx.match(w) for pn, rx in HOMOGRAPH_PATTERNS["کشتی"] for w in near):
-            return "kuSti"
+            return "koSti"
     return default
 
 
@@ -234,7 +234,7 @@ def _morph(word: str, dic: D.Dictionary, depth: int = 0) -> str | None:
                 if k > 0 and p in _ZWNJ_SUFFIXES:          # «خانه‌ای»: the suffix, not the word «ای»
                     out.append(_ZWNJ_SUFFIXES[p])
                     continue
-                e = dic.lookup(p)
+                e = dic.lookup(p) or (dic.lookup_base(p) if len(p) > 2 else None)
                 if e:
                     out.append(e.pn)
                     continue
@@ -255,7 +255,7 @@ def _morph(word: str, dic: D.Dictionary, depth: int = 0) -> str | None:
                 continue                  # «رضای» is not a stem: its ی is the glide of the suffix itself («رضایی»)
             if stem in _NO_SUFFIX_STEMS:
                 continue                  # «بهتر» is not «به» + «تر» (betar): the preposition never takes a suffix
-            e = dic.lookup(stem)
+            e = dic.lookup(stem) or (dic.lookup_base(stem) if len(stem) > 2 else None)
             stem_pn = e.pn if e else _morph(stem, dic, depth + 1)
             if stem_pn:
                 return stem_pn + (pv if _final_is_vowel(stem_pn) else pc)
@@ -472,6 +472,9 @@ def _resolve_core(t: Token, w: str, words: list[str], i: int, dic: D.Dictionary,
     if e:
         return Token("word", w, pn=e.pn, source="shared", tag=e.tag,
                      apply=not (e.safe and depth == "lexicon"))
+    b = dic.lookup_base(w)
+    if b:                                 # کتابخانهٔ بزرگ: پس از دست‌چین و هم‌نویسه، پیش از حدسِ ریشه و پسوند
+        return Token("word", w, pn=b.pn, source="base", tag="-")
     m = _morph(w, dic)
     if m:
         tok = Token("word", w, pn=m, source="morph", tag="N", ezafe_inside=_plural_with_ezafe(w, m))

@@ -1,0 +1,28 @@
+{
+ "feature": "lipsync",
+ "title_fa": "لب‌خوانی: هماهنگ کردنِ دهانِ آدمِ ویدیو با صدای گوینده (LatentSync 1.5)",
+ "order": 75,
+ "needs_gpu": true,
+ "platform": ["win"],
+ "requires": [],
+ "respect_window": true,
+ "kinds": ["lipsync.video"],
+ "note": "Redraws the mouth of the person in a rendered scene to match the narration. LatentSync 1.5 (ByteDance; code Apache-2.0, weights OpenRAIL++, needs 8 GB of card memory; 1.6 needs 18 GB and does not fit a 12 GB card), the VAE of Stable Diffusion (stabilityai/sd-vae-ft-mse, MIT) and OpenAI Whisper tiny (MIT) inside the LatentSync repository. Faces are found with MediaPipe (Apache-2.0); InsightFace, which the official pipeline uses, is NOT used because its models are not for commercial work. The environment venvs/lipsync borrows torch, diffusers and numpy from venvs/moss-sfx («inherit»), so only ~70 MB of Python packages are new. respect_window: the 5.5 GB never start by themselves while the site's download rule is «manual».",
+ "items": [
+  {"id": "venv", "type": "venv", "name": "lipsync", "inherit": "moss-sfx", "title": "Python environment lipsync (torch comes from moss-sfx)"},
+  {"id": "pip", "type": "pip", "venv": "lipsync", "title": "MediaPipe + OpenCV", "big": true, "no_deps": true, "timeout_s": 3600,
+   "packages": ["mediapipe==0.10.21", "opencv-python-headless==4.11.0.86", "absl-py==2.1.0", "attrs==24.3.0", "flatbuffers==24.3.25", "protobuf==4.25.8"]},
+  {"id": "models", "type": "files", "title": "LatentSync 1.5 (5.1 GB) + VAE (335 MB)", "dest": "models/latentsync-1.5", "big": true,
+   "files": [
+    {"path": "whisper/tiny.pt", "size": 75572083, "sha256": "65147644a518d12f04e32d6f3b26facc3f8dd46e5390956a9424a650c0ce22b9",
+     "sources": [{"hf": "ByteDance/LatentSync-1.5/resolve/32a20d29aead0498e3e885e90dbbe8027da1b61b/whisper/tiny.pt"}]},
+    {"path": "vae/config.json", "size": 547,
+     "sources": [{"hf": "stabilityai/sd-vae-ft-mse/resolve/31f26fdeee1355a5c34592e401dd41e45d25a493/config.json"}]},
+    {"path": "vae/diffusion_pytorch_model.safetensors", "size": 334643276, "sha256": "a1d993488569e928462932c8c38a0760b874d166399b14414135bd9c42df5815",
+     "sources": [{"hf": "stabilityai/sd-vae-ft-mse/resolve/31f26fdeee1355a5c34592e401dd41e45d25a493/diffusion_pytorch_model.safetensors"}]},
+    {"path": "latentsync_unet.pt", "size": 5072348184, "sha256": "6440b49a7ccceff56cdc001f5f17605216337f5bbd66fa360139768926e23f51",
+     "sources": [{"hf": "ByteDance/LatentSync-1.5/resolve/32a20d29aead0498e3e885e90dbbe8027da1b61b/latentsync_unet.pt"}]}]},
+  {"id": "verify", "type": "cmd", "title": "torch sees the card and MediaPipe imports",
+   "check": ["{VENVPY:lipsync}", "-c", "import torch, diffusers, mediapipe, cv2; assert torch.cuda.is_available()"], "check_timeout_s": 300}
+ ]
+}

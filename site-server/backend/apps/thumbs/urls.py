@@ -27,6 +27,7 @@ urlpatterns = [
     path(P + "render/", views.RenderView.as_view(), name="thumbs-render"),
     path(P + "items/", views.ItemListView.as_view(), name="thumbs-items"),
     path(P + "items/<int:pk>/", views.ItemView.as_view(), name="thumbs-item"),
+    path(P + "items/<int:pk>/series/", views.ItemSeriesView.as_view(), name="thumbs-item-series"),
     path(P + "items/<int:pk>/download/", views.ItemDownloadView.as_view(), name="thumbs-item-download"),
     path(P + "items/<int:pk>/editor/", views.ItemEditorView.as_view(), name="thumbs-item-editor"),
     path(P + "items/<int:pk>/layers/", views.ItemLayersView.as_view(), name="thumbs-item-layers"),

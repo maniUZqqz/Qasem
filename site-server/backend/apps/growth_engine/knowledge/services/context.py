@@ -35,7 +35,7 @@ class Fact:
     ref: str
     label: str
     text: str
-    kind: str  # kb | lead | sender
+    kind: str  # kb | lead | research | sender
 
 
 @dataclass
@@ -78,44 +78,18 @@ def numbers_known(texts: list[str]) -> set[str]:
     return known
 
 
-def build(item) -> Context:
-    """زمینهٔ تولیدِ پیام را از بندهای دانش و دادهٔ سرنخ می‌سازد؛ فقط اطلاعاتِ واقعاً موجود را وارد
-    می‌کند.
-
-    ورودی: item؛ خروجی: Context.
-    مدل‌ها ⇐ خواندن: KnowledgeItem.
-    فراخوانی می‌کند: numbers_known.
-    """
-    ctx = Context()
-    used = 0
-    product = products.normalize(getattr(getattr(item, "campaign", None), "product", ""))
-    for k in KnowledgeItem.objects.filter(is_active=True, product=product).order_by("section", "sort_order", "id"):
-        if k.needs_value:
-            continue  # a price nobody typed in: not a fact
-        body = k.body.strip()
-        if not body:
-            continue
-        text = body + (f" ({k.url})" if k.url else "")
-        if used + len(text) > KB_CHAR_BUDGET:
-            continue
-        used += len(text)
-        ctx.facts.append(Fact(f"K{k.pk}", f"{k.get_section_display()}: {k.title}", text, "kb"))
-        if k.section == KnowledgeItem.Section.PRICE:
-            ctx.price_known = True
-
-    lead = item.lead
-    n = 0
+def lead_facts(lead) -> list[Fact]:
+    """آنچه واقعاً دربارهٔ یک لید داریم (``F1``، ``F2`` …)؛ چیزی که نداریم نوشته نمی‌شود. نویسندهٔ پیام و «شناختِ کسب‌وکار» هر دو از همین می‌خوانند."""
+    facts: list[Fact] = []
 
     def add(label: str, value: str) -> None:
         """افزودن (متدِ «add»)
 
         ورودی: label, value؛ خروجی: None.
         """
-        nonlocal n
         value = nz.normalize_text(str(value or ""))
         if value:
-            n += 1
-            ctx.facts.append(Fact(f"F{n}", label, value, "lead"))
+            facts.append(Fact(f"F{len(facts) + 1}", label, value, "lead"))
 
     add("نامِ کسب‌وکار", lead.business_name)
     add("دسته", lead.category)
@@ -148,6 +122,47 @@ def build(item) -> Context:
     tags = [t.name for t in lead.tags.all()[:8]]
     if tags:
         add("برچسب‌ها", "، ".join(tags))
+    insight = getattr(lead, "insight", None) if hasattr(lead, "insight") else None  # مشتری‌یاب: نقشه و سایت
+    if insight is not None:
+        if insight.types:
+            add("نوع روی نقشه", "، ".join(str(x) for x in insight.types[:6]))
+        if insight.rating:
+            add("امتیازِ مشتری‌ها روی نقشه", f"{insight.rating:g} از ۵")
+        site = (insight.signals or {}).get("site") or {}
+        if isinstance(site, dict):
+            add("عنوانِ سایت", str(site.get("title") or "")[:200])
+            if site.get("words"):
+                add("واژه‌های پرتکرارِ سایت", "، ".join(str(x) for x in site["words"][:10]))
+    return facts
+
+
+def build(item, research_facts: list[Fact] | tuple = ()) -> Context:
+    """زمینهٔ تولیدِ پیام را از بندهای دانش و دادهٔ سرنخ می‌سازد؛ فقط اطلاعاتِ واقعاً موجود را وارد
+    می‌کند.
+
+    ورودی: item؛ خروجی: Context.
+    مدل‌ها ⇐ خواندن: KnowledgeItem.
+    فراخوانی می‌کند: numbers_known.
+    """
+    ctx = Context()
+    used = 0
+    product = products.normalize(getattr(getattr(item, "campaign", None), "product", ""))
+    for k in KnowledgeItem.objects.filter(is_active=True, product=product).order_by("section", "sort_order", "id"):
+        if k.needs_value:
+            continue  # a price nobody typed in: not a fact
+        body = k.body.strip()
+        if not body:
+            continue
+        text = body + (f" ({k.url})" if k.url else "")
+        if used + len(text) > KB_CHAR_BUDGET:
+            continue
+        used += len(text)
+        ctx.facts.append(Fact(f"K{k.pk}", f"{k.get_section_display()}: {k.title}", text, "kb"))
+        if k.section == KnowledgeItem.Section.PRICE:
+            ctx.price_known = True
+
+    ctx.facts += lead_facts(item.lead)
+    ctx.facts += research_facts
 
     settings_obj = GrowthSettings.load()
     sender = " | ".join(p for p in (settings_obj.sender_name.strip(), settings_obj.sender_company.strip()) if p)

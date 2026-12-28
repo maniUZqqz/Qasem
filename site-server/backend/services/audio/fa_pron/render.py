@@ -20,12 +20,14 @@ Nothing here talks to an engine; the glue lives in ``tts.py`` and on the node.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Callable
 from xml.sax.saxutils import escape
 
 from . import latin, phones as P
 from .pipeline import Prepared, Token
+from .vocalize import vocalize
 
 ZWNJ = "‌"
 KASRA = "ِ"
@@ -71,6 +73,41 @@ def respell_token(tok: Token, *, sukun: bool = False) -> str:
             return base + ZWNJ + "ی" + KASRA
         return base + "ی" + KASRA
     return base + KASRA
+
+
+def vocalize_token(tok: Token) -> str:
+    """همان املای خودِ واژه + نشانه‌ها («صُبح»، «مُصاحِبِه‌یِ»)؛ برای موتورهای متنی.
+
+    مدلِ متن‌خوان «صبح» را در آموزش دیده و «سُبه» را نه؛ پس حرف‌ها عوض نمی‌شوند. اگر آوا با حرف‌ها هم‌تراز نشد خودِ واژه دست‌نخورده می‌ماند
+    (بهتر از فرستادنِ املای ساختگی). ورودی: Token؛ خروجی: str. فراخوانی‌شده از: render_text."""
+    if not tok.pn or not tok.apply:
+        return _surface_with_ezafe(tok)
+    base = vocalize(tok.text, tok.pn)
+    if base is None:
+        return _surface_with_ezafe(tok)
+    if not tok.ezafe or tok.ezafe_inside:
+        return base + (KASRA if tok.ezafe_inside and base.endswith("ی") else "")
+    last = (P.parse(tok.pn) or [""])[-1]
+    if last in P.VOWELS and last != "i":
+        if tok.text.endswith("ه"):
+            return base + ZWNJ + "ی" + KASRA
+        return base + "ی" + KASRA
+    return base + KASRA
+
+
+#: واژه‌های مرکبی که MOSS سرِ هم خراب می‌خواند («آبپاش» ⇐ «آپاش»، «آباش»): برای صدا دو تکه نوشته می‌شوند. اندازه‌گیری ۱۲/۲۸ روی ۱۶ جمله و ۲۰۷ واژه:
+#: سرِ هم ۱۶ غلط، با نیم‌فاصله ۱۲، با فاصله ۸ («آبپاش» از ۸ به ۱). «باغ‌ها» و جمع‌های دیگر با فاصله بهتر نشد، پس این‌جا نیستند.
+SPLIT_COMPOUNDS = (("آب", "پاش"), ("سم", "پاش"), ("کود", "پاش"), ("بذر", "پاش"), ("یک", "نواخت"))
+_MARK = "[\u064b-\u0652\u0670]*"
+_LETTER = "\u0621-\u063a\u0641-\u0652\u0670-\u06d3"
+_SPLIT_RE = [re.compile(f"(?<![{_LETTER}\u200c])({_MARK.join(a)}{_MARK})\u200c?(?={_MARK.join(b)})") for a, b in SPLIT_COMPOUNDS]
+
+
+def split_compounds(text: str) -> str:
+    """«آبپاش» ⇒ «آب پاش» فقط در متنی که به موتورِ صدا می‌رود؛ زیرنویس و متنِ نمایش دست نمی‌خورد. فراخوانی‌شده از: render_text (موتورِ moss)."""
+    for rx in _SPLIT_RE:
+        text = rx.sub(r"\1 ", text)
+    return text
 
 
 def _surface_with_ezafe(tok: Token) -> str:
@@ -128,15 +165,20 @@ def _subs(prep: Prepared, *, glottal: str = "keep") -> list[dict]:
 # ------------------------------------------------------------------ renderers
 
 def render_text(prep: Prepared, *, engine: str = "plain", sukun: bool = False,
-                only_sources: set[str] | None = None, **_ignored) -> Rendered:
-    """Plain text with known words respelled (MOSS-TTS and any text-in engine)."""
+                only_sources: set[str] | None = None, style: str = "vocal", **_ignored) -> Rendered:
+    """Plain text with known words marked (MOSS-TTS and any text-in engine).
+
+    style ``vocal``    همان حرف‌ها + نشانه («صُبح»)؛ پیش‌فرض
+    style ``respell``  بازنویسیِ آوایی («سُبه»)؛ راهِ قدیمی، فقط برای مقایسه"""
     def word(t: Token) -> str:
         """متنِ یک توکن: بازنویسی‌شده اگر تلفظ دارد و مجاز است، وگرنه ظاهرش."""
         if t.pn and t.apply and (only_sources is None or t.source in only_sources):
-            return respell_token(t, sukun=sukun)
+            return respell_token(t, sukun=sukun) if style == "respell" else vocalize_token(t)
         return _surface_with_ezafe(t) if t.ezafe else t.text
 
     text = _joined_text(prep.tokens, word)
+    if engine == "moss":
+        text = split_compounds(text)
     return Rendered(engine=engine, depth=prep.depth, text=text, subs=_subs(prep))
 
 

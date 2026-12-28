@@ -62,8 +62,8 @@ class PluralAndGlideEzafe(unittest.TestCase):
 
     def test_text_engines_get_a_kasra_not_a_nonsense_respelling(self):
         """آزمون: text engines get a kasra not a nonsense respelling."""
-        for text, want in (("برنامه‌های تمرینی", "بَرنامِهایِ تَمرینی"), ("ورزش‌های سنگین", "وَرزِشهایِ سَنگین"),
-                           ("وزنه‌های سنگین", "وَزنِهایِ سَنگین")):
+        for text, want in (("برنامه‌های تمرینی", "بَرنامِه‌هایِ تَمرینی"), ("ورزش‌های سنگین", "وَرزِش‌هایِ سَنگین"),
+                           ("وزنه‌های سنگین", "وَزنِه‌هایِ سَنگین")):
             got = moss(text)
             self.assertEqual(got, want)
             self.assertNotIn("ایه", got)
@@ -93,12 +93,12 @@ class PluralAndGlideEzafe(unittest.TestCase):
         for text in ("غذای سالم", "غذای من"):
             first = piper(text).ipa.split(" ")[0]
             self.assertEqual(first, "q1azˈɑje", text)
-        self.assertEqual(moss("غذای سالم"), "غَزایِ سالِم")
+        self.assertEqual(moss("غذای سالم"), "غَذایِ سالِم")
 
     def test_the_indefinite_ending_is_still_indefinite(self):
         """آزمون: the indefinite ending is still indefinite."""
         self.assertTrue(piper("برنامه‌ای عالی").ipa.startswith("barnɑmejˈi"))
-        self.assertEqual(moss("برنامه‌ای عالی"), "بَرنامه‌ای عالی", "«خانه‌ای» is written the way a person writes it")
+        self.assertEqual(moss("برنامه‌ای عالی"), "بَرنامِه‌ای عالی", "«خانه‌ای» is written the way a person writes it")
 
     def test_a_text_is_prepared_to_the_same_thing_twice(self):
         """آزمون: a text is prepared to the same thing twice."""

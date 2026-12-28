@@ -263,8 +263,9 @@ export type Board = { stages: (StageInfo & { count: number; cards: BoardCard[] }
  * نوع داده «Reminder».
  * فیلدها (10): id، lead_id، lead_name، city، status، status_label، due_at، note، done_at، overdue.
  */
-export type Reminder = { id: number; lead_id: number; lead_name: string; city: string; status: string; status_label: string; due_at: string; note: string; done_at: string | null; overdue: boolean };
-export type Reminders = { counts: { overdue: number; today: number; week: number; open: number }; items: Reminder[] };
+/** id خالی = خودِ برنامه پیدایش کرده (پیام گرفته و بی‌جواب مانده)، نه یادآورِ ثبت‌شده */
+export type Reminder = { id: number | null; lead_id: number; lead_name: string; city: string; status: string; status_label: string; due_at: string; note: string; done_at: string | null; overdue: boolean };
+export type Reminders = { counts: { overdue: number; today: number; week: number; open: number; silent: number }; silent_days?: number; items: Reminder[] };
 
 /**
  * نوع داده «Draft».

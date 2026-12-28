@@ -212,7 +212,7 @@ class Homographs(unittest.TestCase):
         """آزمون: kushti wrestling."""
         for text in ("او کشتی می‌گیرد", "کشتی گرفتن", "او کشتی گرفت", "کشتی بگیر", "برادرم کشتی می‌گیرد و هر هفته مسابقه دارد",
                      "ورزش کشتی", "مسابقهٔ کشتی", "قهرمان کشتی"):
-            self.assertEqual(self.pn(text, "کشتی"), "kuSti", text)
+            self.assertEqual(self.pn(text, "کشتی"), "koSti", text)
 
     def test_keshti_ship(self):
         """آزمون: keshti ship."""
@@ -450,7 +450,7 @@ class Reconcile(unittest.TestCase):
     def test_a_correction_keeps_its_segments_and_the_voices_stress(self):
         """آزمون: a correction keeps its segments and the voices stress."""
         out = piper("او کشتی گرفت", native=self.native)
-        self.assertIn("kuːʃtˈi", out.ipa)
+        self.assertIn("koʃtˈi", out.ipa)
 
     def test_a_failing_front_end_falls_back_to_our_own_stress(self):
         """آزمون: a failing front end falls back to our own stress."""

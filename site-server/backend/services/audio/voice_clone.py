@@ -719,9 +719,10 @@ def enqueue_tts(voice, text: str, *, seed=None, origin: str = "voice_clone", res
 
     from . import pronounce
 
+    written = text
     text = pronounce.text_for(text, "moss", store=voice.store)      # the Persian pronunciation layer (idempotent)
     if voice.engine == "moss-fa":
-        return _enqueue_moss_tts(voice, text, seed=seed, origin=origin, durable=durable)
+        return _enqueue_moss_tts(voice, text, seed=seed, origin=origin, durable=durable, written=written)
     node = pick_node(voice, allow_offline=durable)
     payload = {"text": text, "voice": voice.node_voice_id or kit_name(voice), "engine": voice.engine or ENGINE,
                "clone": True, "strict": True, "out": "speech.wav", "rev": voice.revision, "nm_voice": voice.pk}
@@ -734,7 +735,7 @@ def enqueue_tts(voice, text: str, *, seed=None, origin: str = "voice_clone", res
                            timeout_s=TTS_TIMEOUT_S, node=node, require_online=not durable)
 
 
-def _enqueue_moss_tts(voice, text, *, seed=None, origin="voice_clone", durable=False):
+def _enqueue_moss_tts(voice, text, *, seed=None, origin="voice_clone", durable=False, written=""):
     """MOSS speaks in the voice of the reference that travels with every job: any node with the model will do."""
     from . import node_audio
 
@@ -750,6 +751,11 @@ def _enqueue_moss_tts(voice, text, *, seed=None, origin="voice_clone", durable=F
         ref, _chosen = build_moss_reference(voice, clips)
     payload = {"text": text, "engine": "moss-fa", "reference": "moss_ref.wav", "clone": True, "strict": True,
                "out": "speech.wav", "rev": voice.revision, "nm_voice": voice.pk}
+    from . import listen
+
+    check = listen.check_for(written or text, text, store=voice.store)
+    if check:
+        payload["check"] = check                 # گوش: بگو، بشنو، اگر واژه‌ای غلط بود دوباره بگو
     if seed is not None:
         payload["seed"] = int(seed)
     try:
@@ -844,6 +850,10 @@ class ClonedVoiceProvider(BaseTTSProvider):
             job = synthesize_job(self.row, text, seed=seed, wait_s=self.wait_s)
         except VoiceCloneError as exc:
             raise TTSError(str(exc)) from exc
+        from . import listen
+
+        self.last_heard = listen.heard_of(job)
+        listen.remember(self.row.store, self.last_heard, context=text)
         shutil.copyfile(speech_output(job), out)
         return _require_output(out, "voice clone")
 

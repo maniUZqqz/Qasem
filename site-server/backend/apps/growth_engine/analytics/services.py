@@ -13,17 +13,12 @@ from apps.growth_engine.discovery.models import DiscoveryJob
 from apps.growth_engine.leads.choices import ActivityKind, ContactKind, LeadOrigin, LeadStatus
 from apps.growth_engine.leads.models import ContactPoint, Lead, LeadActivity
 
-from . import registry
+from . import conversion, registry
 
 DAILY_WINDOW_DAYS = 14
 
 #: what the dashboard will show once the modules behind it exist (an honest roadmap, not numbers)
-COMING_SOON = [
-    {"key": "discovery_auto", "title": "کشفِ خودکار از دایرکتوری‌ها و موتورهای جست‌وجو", "milestone": "M3"},
-    {"key": "research", "title": "تحلیلِ کسب‌وکار و امتیازدهی به لیدها (کیفیتِ لید)", "milestone": "M5"},
-    {"key": "ai_writer", "title": "پیام‌نویسِ هوش مصنوعی و پیشنهادِ فروش", "milestone": "M6–M7"},
-    {"key": "pipeline", "title": "قیف فروش و تحلیلِ نرخ تبدیل", "milestone": "M9"},
-]
+COMING_SOON: list[dict] = []
 
 
 def build_dashboard() -> dict:
@@ -91,6 +86,7 @@ def build_dashboard() -> dict:
             }
             for a in activity
         ],
+        "conversion": conversion.summary(),
         "extra": registry.collect(),
         "coming_soon": COMING_SOON,
     }

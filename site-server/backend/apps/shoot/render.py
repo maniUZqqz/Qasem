@@ -414,7 +414,7 @@ def _render_video(output: ShootOutput, user, progress, take_slot) -> dict:
         last = media.abs_path(best_take(session, used[0]["shot"]).file)
         media.run_ff(["-y", "-ss", "1", "-i", last, "-frames:v", "1", frame])
         base_img = Image.open(frame).convert("RGB")
-    card = poster.compose(base_img, size=(W, H), template=opts.get("template") or "bold",
+    card = poster.compose_any(base_img, size=(W, H), template=opts.get("template") or "bold",
                           texts={"title": headline, "features": [], "price": texts.get("price", plan.get("ad", {})
                                                                                    .get("price", "")),
                                  "cta": texts.get("cta") or plan.get("ad", {}).get("cta", ""),

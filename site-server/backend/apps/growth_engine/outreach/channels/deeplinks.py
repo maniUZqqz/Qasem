@@ -18,6 +18,7 @@ _HOSTS = {
 }
 _STEPS = {
     Channel.WHATSAPP: "چت باز می‌شود و متن آماده است؛ فقط «ارسال» را بزنید.",
+    Channel.INSTAGRAM: "دایرکتِ پیج باز می‌شود؛ متن را کپی کنید، بچسبانید و بفرستید. اگر باز نشد، صفحهٔ پیج را باز کنید و «Message / پیام» را بزنید.",
     Channel.TELEGRAM: "چت باز می‌شود؛ متن را کپی کنید و بچسبانید.",
     Channel.EITAA: "چت باز می‌شود؛ متن را کپی کنید و بچسبانید.",
     Channel.BALE: "چت باز می‌شود؛ متن را کپی کنید و بچسبانید.",
@@ -34,6 +35,9 @@ def build(channel: str, recipient: str, text: str = "") -> dict:
             digits = nz.normalize_phone(recipient).e164.lstrip("+")
             suffix = f"?text={quote(text, safe='')}" if text else ""
             out.update(link=f"https://wa.me/{digits}{suffix}", link_kind="https", label="باز کردنِ چتِ واتساپ")
+        elif channel == Channel.INSTAGRAM:
+            handle = nz.parse_instagram(recipient).handle  # هر شکلِ نشانیِ پیج ⇒ نامِ کاربری؛ پستِ تکی یا سایتِ دیگر رد می‌شود
+            out.update(link=f"https://ig.me/m/{handle}", link_kind="https", label="باز کردنِ دایرکتِ اینستاگرام")
         elif channel in _HOSTS:
             parts = urlsplit(recipient)
             if parts.scheme == "https" and (parts.hostname or "") in _HOSTS[channel]:

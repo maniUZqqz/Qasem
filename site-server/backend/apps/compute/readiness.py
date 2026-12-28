@@ -45,6 +45,7 @@ REQUIRED = {
     "تشخیصِ گفتار (ASR)": ["asr_vosk", "asr_gpu"],
     "رندرِ نهاییِ ویرایشگر": ["edit_render"],
     "چندزاویه": ["multiangle"],
+    "لب‌خوانی و نگهبانِ ویدیو": ["lipsync", "video_guard"],
     "استودیوی موشن (رندرِ ۳ ثانیه‌ای)": ["motion_studio"],
     "تدوینِ خودکار": ["autoedit_words", "autoedit_mix", "autoedit_matte"],
     "تامنیل‌ساز (پس‌زمینهٔ هوش مصنوعی)": ["thumbs_bg"],

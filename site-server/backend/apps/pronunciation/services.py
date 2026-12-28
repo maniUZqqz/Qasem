@@ -58,20 +58,28 @@ def _stamp(store_id) -> tuple:
     return (mine["n"], mine["t"], glob["n"], glob["t"])
 
 
+def library():
+    """کتابخانهٔ بزرگِ تلفظ (fa_pron.library، ده‌ها هزار واژه) از پوشهٔ دادهٔ سایت، یا None اگر روی این سرور ساخته نشده.
+
+    فقط جای خالیِ واژه‌نامهٔ خودمان را پر می‌کند. ساخت: ``python -m services.audio.fa_pron.library build …`` (سرآغازِ همان فایل)."""
+    return fa_pron.library.find(settings.NM_DATA_DIR / fa_pron.library.FILENAME)
+
+
 def dictionary_for(store) -> fa_pron.Dictionary:
-    """Shared lexicon + global additions + this store's entries (store wins)."""
+    """Shared lexicon + global additions + this store's entries (store wins); the big library only fills the gaps."""
     sid = getattr(store, "pk", None)
+    big = library()
     try:
-        stamp = _stamp(sid)
+        stamp = (_stamp(sid), id(big))
     except Exception:  # noqa: BLE001 - no table yet (before migrate)
-        return fa_pron.Dictionary()
+        return fa_pron.Dictionary(base=big)
     with _LOCK:
         hit = _CACHE.get(sid)
         if hit and hit[0] == stamp:
             return hit[1]
     own = {e.word: e.pn for e in LexiconEntry.objects.filter(store_id=sid, enabled=True)} if sid else {}
     glob = {e.word: e.pn for e in LexiconEntry.objects.filter(store__isnull=True, enabled=True)}
-    dic = fa_pron.Dictionary(store=own, extra=glob)
+    dic = fa_pron.Dictionary(store=own, extra=glob, base=big)
     with _LOCK:
         _CACHE[sid] = (stamp, dic)
     return dic

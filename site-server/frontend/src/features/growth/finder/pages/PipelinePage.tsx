@@ -18,6 +18,7 @@ import { Section } from "../components/bits";
 import type { Board, BoardCard, Mission, Paged, Reminders } from "../types";
 
 const WHEN: [string, string][] = [
+  ["silent", "بی‌جواب"],
   ["overdue", "عقب‌افتاده"],
   ["today", "تا امروز"],
   ["week", "این هفته"],
@@ -82,6 +83,17 @@ export default function PipelinePage() {
   const reminder = async (id: number, body: Record<string, unknown>) => {
     try {
       await g.patch(`/finder/reminders/${id}/`, body);
+      rem.reload();
+      board.reload();
+    } catch (err) {
+      setNotice({ tone: "bad", text: problem(err).message });
+    }
+  };
+
+  /** برای لیدِ بی‌جواب: یادآورِ «دوباره پیام بده» می‌گذارد؛ لید از فهرستِ بی‌جواب‌ها بیرون می‌رود. */
+  const later = async (leadId: number, days: number) => {
+    try {
+      await g.post(`/finder/leads/${leadId}/reminders/`, { in_days: days, note: "پیگیریِ پیامِ بی‌جواب" });
       rem.reload();
       board.reload();
     } catch (err) {
@@ -234,23 +246,39 @@ export default function PipelinePage() {
               </div>
               <ul className="mt-3 space-y-2">
                 {rem.data?.items.map((r) => (
-                  <li key={r.id} className="rounded-xl p-2.5 text-sm" style={{ background: "var(--surface-2)", border: `1px solid ${r.overdue ? "var(--bad)" : "var(--line)"}` }}>
+                  <li key={r.id ?? `lead-${r.lead_id}`} className="rounded-xl p-2.5 text-sm" style={{ background: "var(--surface-2)", border: `1px solid ${r.overdue ? "var(--bad)" : "var(--line)"}` }}>
                     <button type="button" className="font-bold" style={{ color: "var(--text)" }} onClick={() => setOpen(r.lead_id)}>
                       {r.lead_name}
                     </button>
                     <div className="text-xs" style={{ color: "var(--text-3)" }}>
                       {r.note || "—"} · {r.done_at ? `انجام شد ${faAgo(r.done_at)}` : faDateTime(r.due_at)}
                     </div>
-                    {!r.done_at && (
+                    {r.id === null && (
+                      <div className="mt-1.5 flex flex-wrap gap-1.5" data-testid="rem-silent-actions">
+                        <Button size="sm" onClick={() => later(r.lead_id, 0)}>
+                          امروز پیگیری می‌کنم
+                        </Button>
+                        <Button size="sm" variant="secondary" onClick={() => later(r.lead_id, 3)}>
+                          سه روزِ دیگر
+                        </Button>
+                        <Button size="sm" variant="secondary" onClick={() => move(r.lead_id, "interested")}>
+                          علاقه‌مند شد
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => move(r.lead_id, "rejected")}>
+                          نخواست
+                        </Button>
+                      </div>
+                    )}
+                    {r.id !== null && !r.done_at && (
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        <Button size="sm" onClick={() => reminder(r.id, { done: true })} data-testid="rem-done">
+                        <Button size="sm" onClick={() => reminder(r.id as number, { done: true })} data-testid="rem-done">
                           <Icon name="check" size={12} />
                           انجام شد
                         </Button>
-                        <Button size="sm" variant="secondary" onClick={() => reminder(r.id, { in_days: 1 })}>
+                        <Button size="sm" variant="secondary" onClick={() => reminder(r.id as number, { in_days: 1 })}>
                           فردا
                         </Button>
-                        <Button size="sm" variant="secondary" onClick={() => reminder(r.id, { in_days: 7 })}>
+                        <Button size="sm" variant="secondary" onClick={() => reminder(r.id as number, { in_days: 7 })}>
                           هفتهٔ بعد
                         </Button>
                       </div>
@@ -260,7 +288,7 @@ export default function PipelinePage() {
                 {rem.data && !rem.data.items.length && (
                   <li>
                     <EmptyState icon="bell" title="یادآوری‌ای نیست">
-                      از پنجرهٔ هر لید «یادآوریِ پیگیری» بگذارید.
+                      {when === "silent" ? "هر کسی که پیام گرفته و سه روز خبری از او نشده، خودش اینجا می‌آید." : "از پنجرهٔ هر لید «یادآوریِ پیگیری» بگذارید."}
                     </EmptyState>
                   </li>
                 )}

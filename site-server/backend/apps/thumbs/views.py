@@ -474,6 +474,26 @@ class ItemView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+class ItemSeriesView(APIView):
+    """نمای API «سریِ هم‌شکل»؛ مسیر: /api/v1/stores/<int:store_id>/thumbnails/items/<int:pk>/series/؛
+    متدها: POST؛ دسترسی: IsAuthenticated.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST: ``{titles: [...], start, label}`` ⇒ برای هر عنوان یک کاورِ هم‌شکل با شمارهٔ خودش."""
+        store = _store(request, store_id)
+        t = _item(store, pk)
+        if t is None:
+            return _not_found()
+        d = request.data
+        try:
+            made = services.series(t, d.get("titles"), start=max(1, min(999, _int(d.get("start"), 1))), label=str(d.get("label") or ""), user=request.user)
+        except services.ThumbError as exc:
+            return _err(str(exc))
+        return Response({"items": [services.thumb_dict(m, full=True) for m in made], "batch": made[0].batch}, status=status.HTTP_201_CREATED)
+
+
 class ItemDownloadView(APIView):
     """نمای API «دانلودِ مورد»؛ مسیر:
     /api/v1/stores/<int:store_id>/thumbnails/items/<int:pk>/download/؛ متدها: GET؛ دسترسی:

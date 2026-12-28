@@ -283,7 +283,7 @@ def _is_unknown_word(t, dic: D.Dictionary) -> bool:
         return False
     if t.source in ("store", "global", "phrase", "conj", "letters", "rule", "homograph") or t.n_words > 1:
         return False
-    return t.tag == "-" and not t.pn or t.source == "shared" and t.tag == "-"
+    return t.tag == "-" and not t.pn or t.source in ("shared", "base") and t.tag == "-"   # کتابخانهٔ بزرگ فقط تلفظ می‌داند، نه نقشِ واژه
 
 
 #: nouns that merely END in what looks like a possessive clitic («مردم» = people, not «مرد» + «م»)
@@ -294,7 +294,7 @@ _NOT_POSSESSED = {D.canon(w) for w in ("کارت", "مردم", "قدرت", "حک
 
 def _is_possessed(t, dic: D.Dictionary) -> bool:
     """«پدرش», «کتابم», «خانه‌مان»: a noun we know + a possessive clitic. It never takes an ezafe itself."""
-    if t.source in ("shared", "store", "global", "phrase", "letters", "conj") or t.pn and t.source != "morph":
+    if t.source in ("shared", "store", "global", "phrase", "letters", "conj") or t.pn and t.source not in ("morph", "base"):
         return False
     w = D.canon(t.text).replace(ZWNJ, "")
     if w in _NOT_POSSESSED or dic.lookup(w) is not None:

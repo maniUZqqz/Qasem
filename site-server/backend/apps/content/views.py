@@ -450,7 +450,9 @@ class VideoGenerateView(APIView):
         job = Job.objects.create(
             store=script.store,
             type=Job.Type.VIDEO_GENERATION,
-            context={"script_id": script.id, "product_id": script.product_id, **({"tone": tone} if tone else {})},
+            context={"script_id": script.id, "product_id": script.product_id, **({"tone": tone} if tone else {}),
+                     # کارتِ پایانی با عکسِ واقعیِ کالا (services/video/endcard.py)؛ فقط «نه»ِ صریح خاموشش می‌کند
+                     "end_card": str(request.data.get("end_card", True)).strip().lower() not in {"0", "false", "no", "off"}},
         )
         error = dispatch_job(job, generate_video_task, job.id, script.id)
         if error is not None:

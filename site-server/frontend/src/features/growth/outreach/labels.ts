@@ -95,6 +95,7 @@ export const CHANNELS: { key: ChannelKey; label: string; kind: "auto" | "manual"
   { key: "email", label: "ایمیل", kind: "auto", short: "ایمیل" },
   { key: "sms", label: "پیامک (از گوشیِ شما)", kind: "auto", short: "پیامک" },
   { key: "whatsapp", label: "واتساپ", kind: "manual", short: "واتساپ" },
+  { key: "instagram", label: "دایرکتِ اینستاگرام", kind: "manual", short: "دایرکت" },
   { key: "telegram", label: "تلگرام", kind: "manual", short: "تلگرام" },
   { key: "eitaa", label: "ایتا", kind: "manual", short: "ایتا" },
   { key: "bale", label: "بله", kind: "manual", short: "بله" },

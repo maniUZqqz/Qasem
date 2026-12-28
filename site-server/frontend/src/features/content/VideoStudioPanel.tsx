@@ -82,6 +82,8 @@ export default function VideoStudioPanel({
   // whether they exist at all.
   const [ambience, setAmbience] = useState(true);
   const [effects, setEffects] = useState(true);
+  // آخرِ ویدیو ۲٫۶ ثانیه عکسِ واقعیِ کالا با نام، قیمت و راهِ تماس می‌آید
+  const [endCard, setEndCard] = useState(true);
   // Every sound the mixer can place — loaded when the scene table opens.
   const [catalogue, setCatalogue] = useState<SoundOption[]>([]);
   // Set once a scene's sound was changed after the last voicing.
@@ -228,7 +230,7 @@ export default function VideoStudioPanel({
     try {
       const { data } = await api.post<{ job_id: number; job: Job }>(
         `/video-scripts/${script.id}/generate/`,
-        toneBody(tone),
+        { end_card: endCard, ...toneBody(tone) },
       );
       videoRunner.track(data.job_id, data.job);
     } catch (err) {
@@ -335,6 +337,12 @@ export default function VideoStudioPanel({
             {videoRunner.running ? "در حال تولید ویدیو…" : "🎥 تولید ویدیو (Wan 2.2)"}
           </Button>
         )}
+        {script && (
+          <label className="flex items-center gap-1 text-sm" style={{ color: "var(--text-2)" }} title="آخرِ ویدیو، عکسِ واقعیِ کالا با نام، قیمت و راهِ تماسِ فروشگاه می‌آید">
+            <input type="checkbox" checked={endCard} onChange={(e) => setEndCard(e.target.checked)} disabled={anyBusy} data-testid="video-end-card" />
+            کارتِ پایانی
+          </label>
+        )}
         {script?.final_video && (
           <div className="flex flex-wrap items-center gap-3">
             <Button onClick={generateVoice} disabled={anyBusy} variant="secondary">
@@ -371,7 +379,8 @@ export default function VideoStudioPanel({
         )}
         {script?.final_video && toneOptions && showTone && (
           <div className="w-full" data-testid="video-tone">
-            <ToneSelector options={toneOptions} value={tone} onChange={setTone} allowAuto autoLabel="لحنِ پیش‌فرضِ فروشگاه / هویتِ کانال" compact disabled={anyBusy} />
+            <ToneSelector options={toneOptions} value={tone} onChange={setTone} allowAuto autoLabel="لحنِ پیش‌فرضِ فروشگاه / هویتِ کانال" compact disabled={anyBusy}
+              suggest={storeId ? { storeId, kind: "voiceover", text: script.scenes.map((s) => s.narration).join(" ") } : undefined} />
           </div>
         )}
       </div>

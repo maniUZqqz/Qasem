@@ -182,7 +182,10 @@ def build_prompt(scene, state: SceneState) -> str:
 #: Words the scene text may take before it is trimmed. umT5 has room for far
 #: more, but a long prompt dilutes the anchors that keep the product itself.
 SCENE_WORD_BUDGET = 55
-MOTION_WORD_BUDGET = 12
+#: ویدیو از عکسِ صحنه شروع می‌شود؛ پس عکس جا و آدم را خودش نشان می‌دهد و دستورِ ویدیو باید بگوید **چه چیزی تکان می‌خورد**. تا ۱۴۰۵/۱۰/۰۷ برعکس بود
+#: (۵۵ واژه صحنه، ۱۲ واژه حرکت) و آدم‌ها خشک می‌ماندند. صحنه در این دستور کوتاه می‌شود، حرکت جا می‌گیرد و اول می‌آید.
+VIDEO_SCENE_WORD_BUDGET = 28
+MOTION_WORD_BUDGET = 60
 CONTINUITY_WORD_BUDGET = 28
 
 _SAME_PRODUCT = "the same product throughout with unchanged shape, colour and details, "
@@ -194,6 +197,8 @@ QUALITY_ANCHORS = (
     "natural motion, no sudden transformation, no cuts, sharp commercial footage, "
     "no text"
 )
+#: همان برای صحنه‌ای که آدم دارد: «دوربین حرکت می‌کند» دیگر نمی‌گوییم (مدل فقط همان را می‌ساخت)
+PERSON_ANCHORS = "natural realistic human movement, stable environment and lighting, no sudden transformation, no cuts, sharp documentary footage, no text"
 
 #: Added to every Wan negative prompt. These are VIDEO failure modes; the
 #: image negative (blurry, text, watermark...) already covers the rest.
@@ -685,6 +690,8 @@ HINTS = {
 #: model" — on a retry the camera does the simplest thing that still moves.
 _SIMPLIFY_MOTION_FOR = {"ANATOMY", "OBJECT_CONSISTENCY", "ARTIFACTS", "MOTION_JUMP", "UNWANTED_PERSON"}
 SIMPLE_MOTION = "slow push-in on the product, camera only, nothing else moves"
+#: همان برای صحنه‌ای که آدم دارد و کالایی در آن نیست: ساده‌ترین حرکتی که هنوز زنده است
+SIMPLE_MOTION_PERSON = "the person stays in place, breathes calmly, blinks and shifts their weight slightly, the camera pushes in very slowly"
 
 
 def _trim_words(text: str, budget: int) -> str:
@@ -802,8 +809,10 @@ def compile_prompt(
 ) -> tuple[str, str]:
     """(positive, negative) for one Wan segment.
 
-    Order inside the positive is the order of importance to the model: the
-    scene, its motion, the anchors, the continuity, then the repair hint. On a
+    Order inside the positive is the order of importance to the model: with a
+    person, what moves comes first and the scene is short (the start picture
+    already shows it); without one, the scene, its motion, the anchors, the
+    continuity, then the repair hint. On a
     retry for a cause that implies the motion was too ambitious, the motion is
     replaced by the simplest move that still moves.
 
@@ -835,26 +844,32 @@ def compile_prompt(
     state = without_screens(state, product)
     if shows_screen(motion, product):
         motion = CAMERA_ONLY_MOTION
-    scene_text = _trim_words(visual, SCENE_WORD_BUDGET)
+    people = (not product_only) and has_people(scene, state)
+    scene_text = _trim_words(visual, VIDEO_SCENE_WORD_BUDGET if people else SCENE_WORD_BUDGET)
     if attempt > 1 and any(c in _SIMPLIFY_MOTION_FOR for c in causes):
-        motion = SIMPLE_MOTION
+        motion = SIMPLE_MOTION_PERSON if people and is_service(product) else SIMPLE_MOTION
     motion = _trim_words(motion, MOTION_WORD_BUDGET)
+    if people and motion:
+        motion = motion[0].upper() + motion[1:]
 
-    parts = [scene_text]
+    # آدم دارد ⇒ اول حرکت، بعد صحنه؛ کالا دارد ⇒ اول خودِ کالا (که باید همان بماند)
+    parts = [motion, scene_text] if people else [scene_text]
     if product_only:
         parts.append(PRODUCT_ONLY)
     if screens:
         parts.append(NO_SCREENS)
-    if motion:
+    if motion and not people:
         parts.append(f"Motion: {motion}")
-    people = (not product_only) and has_people(scene, state)
     on_camera = bool(getattr(scene, "speaker_on_camera", False))
     if people:
         # Right after the motion: it is about the motion of one body part,
         # and it outranks the generic anchors.
         parts.append(ON_CAMERA if on_camera else MOUTH_CLOSED)
     # خدمات کالایی ندارد که «همان بماند»؛ جمله‌اش مدل را به گذاشتنِ یک شیشه یا جعبه وامی‌داشت
-    parts.append(QUALITY_ANCHORS.replace(_SAME_PRODUCT, _SAME_PERSON) if people and is_service(product) else QUALITY_ANCHORS)
+    if people:
+        parts.append((_SAME_PERSON if is_service(product) else _SAME_PRODUCT) + PERSON_ANCHORS)
+    else:
+        parts.append(QUALITY_ANCHORS)
 
     continuity = state.continuity_prompt() if state else ""
     if continuity and getattr(scene, "transition", None) != "NEW_SCENE":

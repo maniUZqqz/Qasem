@@ -104,14 +104,14 @@ def delete(template: MessageTemplate) -> None:
     template.delete()
 
 
-def preview(body: str, subject: str, lead=None, channel: str | None = None) -> dict:
+def preview(body: str, subject: str, lead=None, channel: str | None = None, language: str = "fa") -> dict:
     """What a message would look like. Without a lead the placeholders show as ‹label› markers (nothing is made up)."""
     unknown = rendering.unknown_placeholders(body, subject)
     values = rendering.lead_values(lead, GrowthSettings.load()) if lead is not None else {k: f"‹{label}›" for k, label in rendering.LABELS.items()}
     body_result = rendering.render(body, values)
     subject_result = rendering.render(subject, values)
     channel = channel if channel in Channel.values else None
-    built = rendering.compose(body_result.text, subject_result.text, GrowthSettings.load(), channel=channel)
+    built = rendering.compose(body_result.text, subject_result.text, GrowthSettings.load(), channel=channel, language=language)
     warnings = list(body_result.warnings) + [w for w in subject_result.warnings if w not in body_result.warnings]
     out = {"text": built.text, "subject": built.subject, "warnings": warnings if lead is not None else [w for w in warnings if "جاگذارِ ناشناخته" in w], "unknown_placeholders": unknown}
     if channel == Channel.SMS:

@@ -522,6 +522,8 @@ def _kinds_q(node: ComputeNode) -> Q:
     q |= Q(kind__startswith="up3d.")                                       # agent 2.12: the 3D video engine (up3d_jobs.py), same rule
     q |= Q(kind__startswith="motionlib.")                                  # کتابخانهٔ حرکت و مدل (processing/motionlib_jobs.py)، همان قاعده: فقط گره‌هایی که اعلام می‌کنند
     q |= Q(kind__startswith="crawl21.")                                    # the 21st.dev crawler (processing/crawl21_jobs.py), same rule: only nodes that advertise it
+    q |= Q(kind__startswith="lipsync.")                                    # لب‌خوانی (processing/lipsync_jobs.py)، همان قاعده
+    q |= Q(kind__startswith="vguard.")                                     # نگهبانِ ویدیو (processing/vguard_jobs.py)، همان قاعده
     for prefix, capability in CAPABILITY_PREFIXES.items():
         if node.has(capability):
             fam = Q(kind__startswith=prefix)
@@ -598,6 +600,16 @@ def multiangle_blocked(node: ComputeNode, job: ComputeJob) -> bool:
         return False
     ready = (node.capabilities or {}).get("multiangle_ready") or {}
     return not ready.get(job.kind.split(".", 1)[1])
+
+
+def vguard_blocked(node: ComputeNode, job: ComputeJob) -> bool:
+    """کارِ vguard.scan تا وقتی مدل‌ها و محیطِ پایتونِ این گره آماده نیست (caps.vguard_ready) در صف می‌ماند. ورودی: گره و کار."""
+    return job.kind == "vguard.scan" and not (node.capabilities or {}).get("vguard_ready")
+
+
+def lipsync_blocked(node: ComputeNode, job: ComputeJob) -> bool:
+    """کارِ lipsync.video تا وقتی مدل و محیطِ لب‌خوانیِ این گره آماده نیست (caps.lipsync_ready) در صف می‌ماند. ورودی: گره و کار."""
+    return job.kind == "lipsync.video" and not (node.capabilities or {}).get("lipsync_ready")
 
 
 #: کمترین نسخهٔ عاملی که مدلِ خرابِ «عکس به سه‌بعدی» را خودش «ناموفق» می‌کند (پس‌بررسیِ مش)
@@ -697,6 +709,7 @@ def job_blocked(node: ComputeNode, job: ComputeJob) -> bool:
     return (audio_blocked(node, job) or matting_blocked(node, job) or kind_unsupported(node, job)
             or bootstrap_blocked(node, job) or multiangle_blocked(node, job) or product3d_blocked(node, job)
             or motion_blocked(node, job) or brandchar_blocked(node, job) or motionlib_blocked(node, job)
+            or vguard_blocked(node, job) or lipsync_blocked(node, job)
             or node_guard.env_blocked(node, job) or node_guard.not_ready_here(node, job)
             or node_guard.ollama_blocked(node, job) or node_guard.site_disk_blocked(node, job))
 

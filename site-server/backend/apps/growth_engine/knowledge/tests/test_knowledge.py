@@ -81,11 +81,12 @@ class DefaultsTests(NoNetworkMixin, TestCase):
     def test_one_default_template_per_channel_each_tied_to_its_channel(self):
         """آزمون: «one default template per channel each tied to its channel»"""
         seed.restore_defaults()
-        self.assertEqual({t.channel for t in MessageTemplate.objects.all()}, {c.value for c in Channel})
-        for template in MessageTemplate.objects.all():
+        self.assertEqual({t.channel for t in MessageTemplate.objects.filter(language="fa")}, {c.value for c in Channel})
+        for template in MessageTemplate.objects.filter(language="fa"):
             self.assertTrue(template.seed_key)
             self.assertEqual(template.seed_key, template.channel)
-            self.assertEqual(template.language, "fa")
+        english = MessageTemplate.objects.exclude(language="fa").get()  # one English template, for every channel
+        self.assertEqual((english.seed_key, english.channel, english.language), ("intro_en", "any", "en"))
 
     def test_every_default_template_passes_the_template_rules(self):
         """آزمون: «every default template passes the template rules»"""

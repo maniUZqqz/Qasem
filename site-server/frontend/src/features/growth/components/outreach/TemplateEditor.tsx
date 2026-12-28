@@ -87,7 +87,7 @@ export default function TemplateEditor({
     }
     let cancelled = false;
     setPreviewing(true);
-    g.post<PreviewResult>("/outreach/templates/preview/", { body, subject, lead_id: leadId, channel: channelNow === "any" ? "" : channelNow })
+    g.post<PreviewResult>("/outreach/templates/preview/", { body, subject, lead_id: leadId, channel: channelNow === "any" ? "" : channelNow, language: form.language })
       .then((r) => {
         if (!cancelled) {
           setPreview(r);
@@ -103,7 +103,7 @@ export default function TemplateEditor({
     return () => {
       cancelled = true;
     };
-  }, [open, body, subject, leadId, channelNow]);
+  }, [open, body, subject, leadId, channelNow, form.language]);
 
   const errors = fieldErrorsOf(save.error);
   /**

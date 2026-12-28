@@ -37,6 +37,12 @@
 | `multiangle_core.py` | Multi-angle video from ONE camera: the pure math (agent 2.11, feature «چندزاویه»). |
 | `multiangle_engine.py` | The pixels of «چندزاویه»: subject tracking, virtual cameras, the auto-edit and 2.5D camera moves (agent 2.11). |
 | `multiangle_jobs.py` | Node side of «چندزاویه» (multi-angle video from one camera): job kinds, heartbeat capabilities and the AUTOMATIC install (agent 2.11). |
+| `hear.py` | «گوشِ گوینده»: گفتارِ ساخته‌شده را می‌شنود (ASR در پردازشِ جدا)، با متن می‌سنجد و اگر واژه‌ای جا افتاده یا عوض شده، برداشتِ بهتر را نگه می‌دارد. `compare` همان سنجه‌ای است که آزمونِ موتورها هم با آن انجام شد. آزمون: `tests/test_hear.py`. |
+| `wan_speed.py` | تعدادِ گام و چیدمانِ شتاب‌دهندهٔ Wan 2.2 (`fast` / `steady` / `best` / `old`)؛ تنها جای تغییرِ سرعت و کیفیتِ ویدیو. آزمون: `tests/test_wan_speed.py`. |
+| `lipsync_jobs.py` | سمتِ نودِ لب‌خوانی: کارِ `lipsync.video` و `caps.lipsync_ready`. آزمون: `tests/test_lipsync_jobs.py`. |
+| `lipsync_engine.py` | خودِ لب‌خوانی (LatentSync 1.5): ردیابیِ چهره، بریدن، ساختِ دهان، برگرداندن روی فیلم. اجرا در `venvs\lipsync`. آزمون: `tests/test_lipsync_engine.py`. |
+| `vguard_jobs.py` | سمتِ نودِ نگهبانِ همهٔ فریم‌ها: `vguard.scan` و `vguard.selftest`، `caps.vguard_ready`، نصبِ خودکارِ مدل‌ها (`downloads/vguard.json`)؛ پایتونِ محیطِ multiangle؛ آزمون: `tests/test_vguard_jobs.py`. |
+| `vguard_engine.py` | مشاهدهٔ فریم‌به‌فریم (آدم و نقطه‌های بدن، چهره، شیء، جریانِ نوری)؛ حکم در سایت است (`backend/services/video/guard_core.py`). |
 | `product3d_jobs.py` | Node side of «مدل سه‌بعدی از عکس محصول»: kinds `product3d.build/fetch/drop/selftest`, heartbeat `caps.product3d_ready`, assets kept on this node (`<data>/assets/product3d`). Pipeline code: `product3d/` (README-fa.md there); installs: `requirements.d/product3d*.json`. |
 | `nm_data.py` | جایی که این نود هر چیزِ دانلودشده، ساخته‌شده یا شخصی را نگه می‌دارد (جدا از کد). |
 | `nm_fetch.py` | یک دانلودکنندهٔ پایدار برای هر چیزِ بزرگی که نود از سایت می‌گیرد (بستهٔ به‌روزرسانی، ویرایشگرها، Blender …). |
@@ -151,3 +157,12 @@ cd processing && python -m unittest discover -s tests   (آزمون‌ها از 
 - `ollama_jobs.choose_model`: مدلی که در حافظهٔ این رایانه جا نمی‌شود کنار می‌رود و جایگزینِ نصب‌شده برداشته می‌شود (پیش‌تر یک مدلِ ۳۰B صف را بیش از ۱۸ دقیقه نگه می‌داشت).
 - Vosk: بستهٔ ویندوز بی DLLهایش «نصب‌شده» شمرده نمی‌شود و فایل‌های جامانده گرفته می‌شود.
 - آزمون: `python -m unittest tests.test_node_prod tests.test_agent_downloads`.
+
+## عاملِ ۲٫۶۰ — مرحلهٔ دوم: صدا و ویدیو (۱۴۰۵/۱۰/۰۷)
+
+- **گوشِ گوینده (`hear.py`)**: بعد از ساختِ گفتار، همان صدا با شنوندهٔ فارسی به متن برمی‌گردد و با متنِ اصلی سنجیده می‌شود. اگر واژه‌ای غلط شنیده شد، گفتار با بذرِ دیگر دوباره ساخته و بهترین برداشت نگه داشته می‌شود. در آزمونِ ۴۱۱ واژه‌ای، غلط‌ها از ۱۷ به ۱۱ رسید. سایت نتیجه را در `services/audio/listen.py` می‌خواند. هم‌ارزِ InstAI: `instai/voicetone/hear.py` و `ear.py`.
+- **ویدیو (`wan_speed.py`)**: گامِ کم با LoRA شتاب‌دهنده. حالتِ پیش‌فرض با `DEFAULT` عوض می‌شود، نه در گرافِ ComfyUI. هم‌ارزِ InstAI: `instai/providers/comfy/wan_speed.py`.
+  نتیجهٔ آزمون (۱۴۰۵/۱۰/۰۷، همان عکس‌ها، نگاه کردن به همهٔ فریم‌ها): «fast + متنی که فقط حرکت را می‌گوید» در هر دو نما بهترین بود (حدودِ ۳۷۰ ثانیه)؛ «best» ۲٫۴ برابر کندتر بود و پا یا دست را در ثلثِ آخر خراب کرد. پس متنِ ویدیو همیشه با حرکت شروع می‌شود و صحنه کوتاه می‌ماند (`services/video/scene_state.compile_prompt`).
+- **لب‌خوانی (`lipsync_*.py`)**: پیش از این سایت LatentSync 1.6 را می‌خواست که ۱۸ گیگ حافظهٔ کارت لازم دارد و روی هیچ‌یک از کارت‌های ۱۲ گیگی اجرا نمی‌شد. نسخهٔ ۱٫۵ با ۸ گیگ کار می‌کند. کدِ مدل در `vendor/latentsync` است (Apache-2.0، وزن‌ها openrail++). InsightFace برای کارِ تجاری مجاز نیست، پس چهره با MediaPipe پیدا می‌شود. بارِ اول وزنِ ۵ گیگی به `latentsync_unet_fp16.safetensors` تبدیل می‌شود. خاموش: `NM_LIPSYNC=0`.
+- **محیطِ ارثی در `bootstrap.py`**: در `requirements.d/*.json` کلیدِ `inherit` یعنی «torch را از محیطِ دیگری بگیر» (فایلِ `nm-inherit.pth`)؛ چند گیگ دانلودِ تکراری حذف می‌شود.
+- **قانونِ دانلود**: بسته‌ای که مدلِ بزرگ دارد باید `"respect_window": true` داشته باشد. بدونِ آن، سیستمی که با اینترنتِ گوشی کار می‌کند هم خودش چند گیگ دانلود می‌کند.

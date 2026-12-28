@@ -13,6 +13,7 @@ import { DailyBarChart, StatRow, StatTile } from "../../../components/charts";
 import { Alert, Badge, Button, Card, EmptyState, SectionTitle, fa } from "../../../components/ui";
 import { useGet } from "../api";
 import HBars from "../components/dashboard/Bars";
+import ConversionCard from "../components/dashboard/ConversionCard";
 import ExtraBlocks from "../components/dashboard/ExtraBlocks";
 import { JobBadge, LoadState } from "../components/bits";
 import { faAgo, faDateTime, num } from "../format";
@@ -132,6 +133,8 @@ function Body({ data }: { data: Dashboard }) {
         </Card>
       </div>
 
+      <ConversionCard data={data.conversion} finder={data.extra.finder} />
+
       <div className="grid gap-4 lg:grid-cols-3">
         <Card>
           <SectionTitle>لیدها بر پایهٔ روشِ کشف</SectionTitle>
@@ -202,6 +205,7 @@ function Body({ data }: { data: Dashboard }) {
             )}
           </Card>
         </div>
+        {data.coming_soon.length > 0 && (
         <Card>
           <SectionTitle>به‌زودی</SectionTitle>
           <p className="mb-2 text-xs" style={{ color: "var(--text-3)" }}>
@@ -216,6 +220,7 @@ function Body({ data }: { data: Dashboard }) {
             ))}
           </ul>
         </Card>
+        )}
       </div>
 
       <Alert tone="info" title="یادآوری">

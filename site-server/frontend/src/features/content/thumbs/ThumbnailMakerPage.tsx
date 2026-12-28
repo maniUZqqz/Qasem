@@ -14,6 +14,7 @@ import { Alert, Badge, Button, Card, EmptyState, ErrorBox, Input, PageHeader, Se
 import LookPicker, { ThemeChips } from "../../looks/LookPicker";
 import ImagePicker from "./ImagePicker";
 import IdeasPanel from "./IdeasPanel";
+import SeriesForm from "./SeriesForm";
 import { HISTORY_PHONE_LIMIT, splitWarnings, visibleHistory } from "./historyUtil";
 import {
   BgJob, CutoutNodeModel, Idea, LibraryAsset, Overview, Preview, Spec, ThumbItem, aspectStyle, applyIdea, defaultSpec, thumbsApi,
@@ -120,6 +121,8 @@ export default function ThumbnailMakerPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [batch, setBatch] = useState<ThumbItem[]>([]);
+  /** کاورِ الگوی «سریِ هم‌شکل» (فرمش باز است) */
+  const [seriesOf, setSeriesOf] = useState<ThumbItem | null>(null);
   const [history, setHistory] = useState<ThumbItem[]>([]);
   const [editing, setEditing] = useState<number | null>(null);
   const [showLayers, setShowLayers] = useState(false);
@@ -489,6 +492,10 @@ export default function ThumbnailMakerPage() {
             <a className="u-btn u-btn-secondary u-btn-sm" href={it.urls.png} download={`thumbnail-${it.id}.png`}>PNG</a>
             {it.urls.jpg && <a className="u-btn u-btn-secondary u-btn-sm" href={it.urls.jpg} download={`thumbnail-${it.id}.jpg`}>JPG ({fa(it.size_kb)} کیلوبایت)</a>}
             <Button size="sm" variant="secondary" onClick={() => void editItem(it)}>ویرایش</Button>
+            <Button size="sm" variant="secondary" onClick={() => {
+              setSeriesOf(it);
+              window.setTimeout(() => outputTop.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+            }}>ساختِ سری</Button>
             <Button size="sm" variant="secondary" onClick={() => void toEditor(it)}>باز کردن در ادیتور عکس</Button>
             <Button size="sm" variant="ghost" onClick={() => void downloadBlob(thumbsApi.layersUrl(id, it.id), `thumbnail-${it.id}-layers.psd`).catch((e) => setError(errorMessage(e)))}>فایل لایه‌دار</Button>
             <Button size="sm" variant="ghost" onClick={() => void removeItem(it)}>حذف</Button>
@@ -928,6 +935,14 @@ export default function ThumbnailMakerPage() {
 
         {/* نتیجه و تاریخچه زیرِ هر دو ستون می‌آیند، نه داخلِ ستونِ چسبان: وگرنه کارت‌هایشان هنگامِ اسکرول روی کارتِ «ساخت» می‌افتاد (بازبینیِ ۱۱/۱۳). */}
         <div className="th-output" ref={outputTop}>
+          {seriesOf && (
+            <SeriesForm key={seriesOf.id} storeId={id} item={seriesOf} onClose={() => setSeriesOf(null)} onMade={(items) => {
+              setBatch(items);
+              setSeriesOf(null);
+              setNotice(`${fa(items.length)} کاورِ هم‌شکل ساخته شد.`);
+              void thumbsApi.items(id).then((o) => setHistory(o.items)).catch(() => undefined);
+            }} />
+          )}
           {batch.length > 0 && (
             <Card>
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">

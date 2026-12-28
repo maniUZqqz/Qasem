@@ -153,7 +153,7 @@ export type PreviewResult = { text: string; subject: string; warnings: string[];
  * نوع «ChannelKey»: یکی از "contact_form"، "email"، "sms"، "whatsapp"، "telegram"، "eitaa"، "bale"،
  * "rubika" و 1 مورد دیگر.
  */
-export type ChannelKey = "contact_form" | "email" | "sms" | "whatsapp" | "telegram" | "eitaa" | "bale" | "rubika" | "phone_call";
+export type ChannelKey = "contact_form" | "email" | "sms" | "whatsapp" | "instagram" | "telegram" | "eitaa" | "bale" | "rubika" | "phone_call";
 
 /**
  * نوع «CampaignChannel» = ChannelKey | "auto".
@@ -479,6 +479,8 @@ export type MessageVersion = {
   status: "generating" | "proposed" | "approved" | "superseded" | "rejected" | "failed";
   status_label: string;
   instructions: string;
+  tone: "" | "formal" | "friendly" | "short";
+  language: "fa" | "en";
   subject: string;
   body: string;
   text: string;
@@ -497,7 +499,18 @@ export type MessageVersion = {
   sms: SmsSize | null;
 };
 
-export type VersionList = { versions: MessageVersion[]; current_text: string; current_subject: string };
+/** شناختِ کسب‌وکارِ گیرنده پیش از پیام: برداشتِ مستند (backend: knowledge/services/research.py). */
+export type LeadResearch = {
+  what: string;
+  customers: string;
+  opener: string;
+  unsure: string[];
+  needs: { text: string; because: string[] }[];
+  facts: { ref: string; label: string; text: string }[];
+  updated_at: string;
+};
+
+export type VersionList = { versions: MessageVersion[]; current_text: string; current_subject: string; research?: LeadResearch | null };
 
 export type DiffOp = { op: "equal" | "delete" | "insert"; a: string; b: string };
 export type VersionCompare = { a: { label: string; text: string }; b: { label: string; text: string }; ops: DiffOp[] };

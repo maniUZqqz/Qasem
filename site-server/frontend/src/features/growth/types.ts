@@ -360,12 +360,16 @@ export type JobRow = {
 
 // ------------------------------------------------------------------ dashboard
 
+/** نرخِ تبدیل: شمارش‌ها و درصدها (null = نمونه هنوز کم است). */
+export type ConversionRow = { contacted: number; replied: number; interested: number; won: number; reply_rate: number | null; interest_rate: number | null; win_rate: number | null };
+
 /**
  * نوع داده «Dashboard».
  * فیلدها (11): generated_at، totals، by_status، by_origin، top_cities، daily، pending_duplicates،
- * recent_jobs، recent_activity، extra، coming_soon.
+ * recent_jobs، recent_activity، conversion، extra، coming_soon.
  */
 export type Dashboard = {
+  conversion: { total: ConversionRow; by_channel: (ConversionRow & { key: string; label: string })[]; min_sample: number };
   generated_at: string;
   totals: {
     leads: number;

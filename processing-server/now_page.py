@@ -114,12 +114,14 @@ class Control:
             return None
         return st
 
-    def set_pause(self, minutes, who, requeue=True):
+    def set_pause(self, minutes, who, requeue=True, why=""):
         """مکثِ کلی: کارِ تازه برداشته نمی‌شود؛ کارهای در حالِ اجرا (اگر requeue) به صف برمی‌گردند.
 
-        ورودی: minutes (۰ = تا ادامهٔ دستی)، who، requeue؛ خروجی: dict ِ وضع؛ اثر جانبی: نوشتنِ فایل.
+        ورودی: minutes (۰ = تا ادامهٔ دستی)، who، requeue، why (دلیل به زبانِ ساده؛ همان روی صفحه دیده می‌شود)؛ خروجی: dict ِ وضع؛ اثر جانبی: نوشتنِ فایل.
         """
         st = {"at": self.clock(), "until": (self.clock() + minutes * 60) if minutes else 0, "by": who, "requeue": bool(requeue)}
+        if why:
+            st["why"] = str(why)[:200]
         _write_json(self._pause_path(), st)
         if requeue:
             with self.lock:

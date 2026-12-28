@@ -20,6 +20,11 @@ TITLES = {
     "Browser for Abagram (Microsoft Edge / Chrome)": "مرورگرِ آباگرام (Edge یا Chrome)",
     "Python environment asr": "محیطِ پایتونِ تشخیصِ گفتار",
     "Python environment pron": "محیطِ پایتونِ بررسیِ تلفظ",
+    # «لب‌خوانی» (requirements.d/lipsync.json)
+    "Python environment lipsync (torch comes from moss-sfx)": "محیطِ پایتونِ لب‌خوانی (torch از محیطِ صدای محیط می‌آید)",
+    "MediaPipe + OpenCV": "MediaPipe و OpenCV (پیدا کردنِ چهره و دهان)",
+    "LatentSync 1.5 (5.1 GB) + VAE (335 MB)": "مدلِ لب‌خوانی LatentSync 1.5 (۵٫۱ گیگابایت) و VAE (۳۳۵ مگابایت)",
+    "torch sees the card and MediaPipe imports": "torch کارتِ گرافیک را می‌بیند و MediaPipe بالا می‌آید",
     "piper-tts 1.8.0 (+ onnxruntime, numpy)": "piper-tts 1.8.0 (به‌همراهِ onnxruntime و numpy)",
     "Persian Piper voices amir + gyro (2 x 63 MB)": "دو صدای فارسیِ Piper: امیر و گیرو (۲ × ۶۳ مگابایت)",
     "piper-tts + onnxruntime import in venvs/pron": "piper-tts و onnxruntime در محیطِ بررسیِ تلفظ بالا می‌آیند",

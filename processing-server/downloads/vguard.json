@@ -1,0 +1,47 @@
+{
+ "group": "vguard",
+ "title": "Whole-frame video guard (نگهبانِ همهٔ فریم‌ها): find the broken part of a generated clip - person/object detector, whole-body pose, face identity; runs on the node's CPU in the multiangle Python environment",
+ "license_note": "Permissively licensed, used only on this node on the site's own generated clips: YOLOX-s (Megvii, Apache-2.0; OpenCV Zoo export), DWPose dw-ll whole-body (IDEA-Research, Apache-2.0; trained on COCO-WholeBody, whose ANNOTATIONS are published for research use - the weights themselves are Apache-2.0), SFace (OpenCV Zoo, Apache-2.0). YuNet (MIT) comes with downloads/multiangle.json. NOT used: Ultralytics YOLO (AGPL-3.0), InsightFace models (non-commercial). The Python packages are those of multiangle-runtime; no new environment.",
+ "generated": "2026-12-28",
+ "packages": {
+  "vguard-models": "Video guard models: YOLOX-s (36 MB) + DWPose whole-body (134 MB) + SFace (39 MB)"
+ },
+ "items": [
+  {
+   "id": "vguard:yolox-s",
+   "package": "vguard-models",
+   "kind": "file",
+   "title": "YOLOX-s person/object detector, ONNX (Apache-2.0)",
+   "urls": [
+    "{HF}/opencv/object_detection_yolox/resolve/78c368f74ce73ee28fc7a1be418a598c71b58b52/object_detection_yolox_2022nov.onnx"
+   ],
+   "dest": "{MODELS}\\vguard\\object_detection_yolox_2022nov.onnx",
+   "size": 35858002,
+   "sha256": "c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063"
+  },
+  {
+   "id": "vguard:dwpose",
+   "package": "vguard-models",
+   "kind": "file",
+   "title": "DWPose dw-ll whole-body pose 384x288, ONNX (Apache-2.0)",
+   "urls": [
+    "{HF}/yzd-v/DWPose/resolve/1a7144101628d69ee7a3768d1ee3a094070dc388/dw-ll_ucoco_384.onnx"
+   ],
+   "dest": "{MODELS}\\vguard\\dw-ll_ucoco_384.onnx",
+   "size": 134399116,
+   "sha256": "724f4ff2439ed61afb86fb8a1951ec39c6220682803b4a8bd4f598cd913b1843"
+  },
+  {
+   "id": "vguard:sface",
+   "package": "vguard-models",
+   "kind": "file",
+   "title": "SFace face recognition, ONNX (Apache-2.0)",
+   "urls": [
+    "{HF}/opencv/face_recognition_sface/resolve/3d7082438a6e4551e840c9b2bb60b71e8da4b524/face_recognition_sface_2021dec.onnx"
+   ],
+   "dest": "{MODELS}\\vguard\\face_recognition_sface_2021dec.onnx",
+   "size": 38696353,
+   "sha256": "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79"
+  }
+ ]
+}

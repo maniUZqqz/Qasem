@@ -273,3 +273,45 @@ class CleanPhraseTests(SimpleTestCase):
         """«a list of small,» بی «… PDF pages» جمله نیست (فیلم‌نامهٔ ۱۲ چغر)."""
         out = scene_state.without_screens_text("A notebook on a desk. The notebook is open to a page with a list of small, branded PDF pages. The desk is clean.")
         self.assertEqual(out, "A notebook on a desk. The desk is clean.")
+
+
+class MotionComesFirst(SimpleTestCase):
+    """دستورِ ویدیو برای صحنهٔ آدم‌دار: اول حرکت، صحنه کوتاه (آدم‌های خشک، ۱۴۰۵/۱۰/۰۷)."""
+
+    def compiled(self, visual, motion, **kw):
+        """متنِ مثبتِ یک صحنه."""
+        return scene_state.compile_prompt(FakeScene(visual_prompt=visual, motion_prompt=motion), None, product_name="", **kw)[0]
+
+    def test_a_person_moves_before_the_place_is_described(self):
+        """آزمون: حرکت کامل می‌ماند (قبلاً به ۱۲ واژه بریده می‌شد) و پیش از صحنه می‌آید."""
+        from services.ai.prompts import moves
+
+        for guide in moves.MOTION:
+            motion = moves.motion_for(guide, True)
+            text = self.compiled("An Iranian man in a gray t-shirt stands in a bright gym " + "with large windows and wooden floor " * 8, motion)
+            self.assertTrue(text.lower().startswith(motion.lower()[:60]), guide)
+            self.assertIn("pushes in very slowly", text, guide)
+            self.assertLess(len(text.split("the person's mouth")[0].split()), 95, guide)
+
+    def test_every_move_has_its_own_motion(self):
+        """آزمون: هیچ حرکتی دستورِ کلیِ «این حرکت را انجام می‌دهد» ندارد."""
+        from services.ai.prompts import moves
+
+        self.assertEqual({m[4] for m in moves.MOVES}, set(moves.MOTION))
+        self.assertEqual(len(set(moves.MOTION.values())), len(moves.MOTION))
+
+    def test_a_product_scene_still_starts_with_the_product(self):
+        """آزمون: صحنهٔ کالا مثلِ قبل: اول کالا، بعد حرکتِ دوربین."""
+        text = self.compiled("A ceramic mug on a wooden table", "slow push-in", allow_people=False)
+        self.assertTrue(text.startswith("A ceramic mug"))
+        self.assertIn("Motion: slow push-in", text)
+
+    def test_a_retry_for_a_bad_body_does_not_invent_a_product(self):
+        """آزمون: تلاشِ دومِ صحنهٔ آدم‌دارِ خدمات از «کالا» حرف نمی‌زند."""
+        from types import SimpleNamespace
+        from unittest import mock
+
+        with mock.patch.object(scene_state, "is_service", return_value=True):
+            text = self.compiled("A man does a squat in a gym", "he lowers his hips", hints=["ANATOMY"], attempt=2, product=SimpleNamespace())
+        self.assertIn("breathes calmly", text)
+        self.assertNotIn("push-in on the product", text)

@@ -8,6 +8,7 @@
 - ایده‌پردازی: «موضوع یا محصول» ⇒ عنوان‌های قلاب‌دار + مفهومِ تصویری (`ideation.py`، `hooks.py`، `archetypes.py`، `references.py`).
 - طراحی: سبک‌ها (`styles.py`)، پالت (`palette.py`)، متنِ فارسی (`typo.py`، `phrases.py`)، شکل‌ها و تکه‌های تصویری (`shapes.py`، `primitives.py`)، اندازه‌ها و حاشیهٔ امنِ هر پلتفرم (`formats.py`).
 - پس‌زمینهٔ هوش مصنوعی (FLUX روی گره — `aibg.py`) و برشِ سوژه (`cutout.py`)؛ تامنیلِ منتظرِ تصویر را تسکِ `tasks.py` پیگیری می‌کند.
+- «سریِ هم‌شکل»: از یک کاور، برای هر عنوان یک کاور با همان طرح و شمارهٔ قسمت (`services.series`؛ `POST items/<id>/series/`).
 - منطقِ اصلی: `services.py`؛ API زیرِ `stores/<id>/thumbnails/` در `views.py`.
 
 ## نقشهٔ فایل‌ها

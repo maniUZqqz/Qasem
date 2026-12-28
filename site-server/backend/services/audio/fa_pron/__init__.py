@@ -13,9 +13,9 @@ See ``docs/pronunciation/README-fa.md``.
 from __future__ import annotations
 
 #: Bump whenever a rule or the lexicon changes what a text turns into: caches of finished audio include it.
-VERSION = "2026.11.18.2"
+VERSION = "2026.12.28.2"
 
-from . import dictionary, eval_set, quality
+from . import dictionary, eval_set, library, quality
 from .dictionary import Dictionary, canon
 from .normalize import normalize as normalize_text
 from .pipeline import DEPTHS, Prepared, Token, prepare
@@ -48,5 +48,5 @@ def for_engine(text: str, engine: str, *, dictionary: Dictionary | None = None, 
     return render_prepared(prep, engine, **render_opts)
 
 
-__all__ = ["VERSION", "dictionary", "eval_set", "quality", "Dictionary", "canon", "normalize_text", "prepare", "render_prepared", "for_engine", "Prepared",
+__all__ = ["VERSION", "dictionary", "eval_set", "library", "quality", "Dictionary", "canon", "normalize_text", "prepare", "render_prepared", "for_engine", "Prepared",
            "Token", "Rendered", "ENGINES", "DEPTHS", "DEFAULT_DEPTH"]

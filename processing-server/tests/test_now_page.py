@@ -207,6 +207,16 @@ class ControlTests(unittest.TestCase):
         self.t[0] += 10 ** 6
         self.assertTrue(self.ctl.paused())
 
+    def test_the_reason_of_a_pause_is_kept_and_said(self):
+        """دلیلِ مکث نگه داشته و در تشخیص گفته می‌شود (مالک ۱۴۰۵/۱۰/۰۷ پرسید «چرا تا ۱۰:۴۵ مکث شده؟» و صفحه جوابی نداشت)."""
+        self.ctl.set_pause(50, "nm", requeue=False, why="آزمایشِ موتورِ صدای تازه")
+        self.assertEqual(self.ctl.paused()["why"], "آزمایشِ موتورِ صدای تازه")
+        said = NI.diagnose({"node": {"paused": self.ctl.paused()}})[0]
+        self.assertEqual(said["level"], "warn")
+        self.assertIn("آزمایشِ موتورِ صدای تازه", said["text"])
+        self.ctl.set_pause(50, "owner")
+        self.assertEqual(NI.diagnose({"node": {"paused": self.ctl.paused()}})[0]["level"], "bad")
+
     def test_gate_pause_cancel_requeue(self):
         """مکث تا پایانِ زمان صبر می‌کند و «زنده‌ام» می‌فرستد؛ لغو ⇒ cancelled؛ برگرداندن ⇒ Requeued."""
         job = FakeJob()

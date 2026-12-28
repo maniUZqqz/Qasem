@@ -151,7 +151,7 @@ import uuid
 import zipfile
 from datetime import datetime, timezone
 
-VERSION = "2.59"  # 2.59: مدلی که از قبل روی کارت است دیگر ۱۴ ثانیه منتظرِ خالی‌شدنِ کارت نمی‌ماند (`card_is_ready`)؛ موسیقی فشرده (m4a) فرستاده می‌شود تا کارت پشتِ ارسال نماند؛ 2.58: هنگامِ ارسالِ تکه‌تکهٔ ویدیو کارت برای کارِ بعدی آزاد است؛ سنجشِ تلفظ با MOSS موتورش را روشن می‌کند و موتورِ خاموش زود گفته می‌شود؛ 2.57: نام‌های خودِ فروشگاه به مدلِ شنیدن گفته می‌شود (payload.hint)؛ 2.56: رنگِ پهلو و پشتِ مدلِ سه‌بعدی از خودِ عکس، بی عبورِ عکس از سطحِ جلو؛ ریلزِ چندزاویه با ضلعِ کوتاهِ ۷۲۰ تا ۱۰۸۰
+VERSION = "2.60"  # 2.60: هر جملهٔ گویندگی بعد از گفتن شنیده می‌شود و اگر واژه‌ای غلط بود دوباره گفته می‌شود (hear.py، payload.check)؛ 2.59: مدلی که از قبل روی کارت است دیگر ۱۴ ثانیه منتظرِ خالی‌شدنِ کارت نمی‌ماند (`card_is_ready`)؛ موسیقی فشرده (m4a) فرستاده می‌شود تا کارت پشتِ ارسال نماند؛ 2.58: هنگامِ ارسالِ تکه‌تکهٔ ویدیو کارت برای کارِ بعدی آزاد است؛ سنجشِ تلفظ با MOSS موتورش را روشن می‌کند و موتورِ خاموش زود گفته می‌شود؛ 2.57: نام‌های خودِ فروشگاه به مدلِ شنیدن گفته می‌شود (payload.hint)؛ 2.56: رنگِ پهلو و پشتِ مدلِ سه‌بعدی از خودِ عکس، بی عبورِ عکس از سطحِ جلو؛ ریلزِ چندزاویه با ضلعِ کوتاهِ ۷۲۰ تا ۱۰۸۰
 # 2.54: ساختِ شخصیتِ برند خودش ComfyUI را روشن می‌کند؛ ComfyUI بعد از ده دقیقه بی‌کاری رم و حافظهٔ کارت را پس می‌دهد
 START_TIME = time.time()                                          # this process started now (the panel checks the agent really restarted)
 HERE = os.path.dirname(os.path.abspath(__file__))                 # the code (replaced by every update)
@@ -1676,6 +1676,8 @@ class ServiceManager:
         ورودی: keep=None.
         فراخوانی می‌کند: self.stop.
         """
+        if keep != "moss" and EAR is not None:
+            EAR.stop()                         # مدلِ شنیدن هم حافظهٔ کارت را پس می‌دهد
         for k in AUDIO_ENGINES:
             if k != keep and k in self.procs and self.procs[k].poll() is None and not AUDIO_BUSY.get(k):
                 self.stop(k)
@@ -2512,10 +2514,28 @@ def _comfy_in_use(fn):
 
 
 @_comfy_in_use
+def comfy_speed(graph, job, base):
+    """2.60: ویدیوی Wan 2.2 روی گره‌ای که شتاب‌دهندهٔ درستِ ۲٫۲ را دارد با همان اجرا می‌شود (wan_speed.py). هر خطا ⇒ همان گراف."""
+    try:
+        import wan_speed
+
+        if wan_speed.OLD not in json.dumps(graph):
+            return graph
+        info = http("GET", base + "/object_info/LoraLoaderModelOnly", timeout=60)
+        graph, note = wan_speed.upgrade(graph, wan_speed.installed(info), str((getattr(job, "payload", None) or {}).get("speed") or ""))
+        if note:
+            job.speed_note = note
+            log("comfy: video accelerator %s" % note)
+    except Exception as e:  # noqa: BLE001 - a newer accelerator must never cost the video
+        warn("video accelerator unchanged: %s" % e)
+    return graph
+
+
 def comfy_run(graph, job):
     """queue -> wait -> download outputs. Returns (saved files, primary output name)."""
     base = service_url("comfyui")
     client_id = "nm-" + uuid.uuid4().hex[:12]
+    graph = comfy_speed(graph, job, base)
     try:
         r = http("POST", base + "/prompt", {"prompt": graph, "client_id": client_id}, timeout=120)
     except urllib.error.HTTPError as e:
@@ -3307,6 +3327,7 @@ AUDIO_ENGINES = {
                         "vendor/ACE-Step-1.5/acestep/api_server.py"]},
 }
 AUDIO_USE = {}          # engine -> last time a job needed it (idle reaping)
+EAR = None              # گوشِ گوینده (hear.Ear)؛ pron_jobs.install می‌سازدش
 AUDIO_BUSY = {}         # engine -> jobs running on it right now
 COMFY_USE = {"last": None, "busy": 0}   # when the last ComfyUI job ended (None = its memory was given back) and how many run now
 # خانوادهٔ کار (بخشِ پیش از نقطه) ⇒ سرویسی که پیش از شروع باید بالا باشد. کارِ تازه‌ای که از comfy_run استفاده می‌کند این‌جا نوشته شود؛
@@ -3652,11 +3673,28 @@ def h_moss_tts(job):
     for key in MOSS_SAMPLING_KEYS:
         if p.get(key) not in (None, ""):
             body[key] = p[key]
-    r = audio_run("moss", url, body, timeout=max(600, int(job.timeout_s or 600)))
-    if not os.path.isfile(job.out(out)):
-        raise JobError("MOSS-TTS returned no audio")
-    return {"primary": out, "engine": "voice:moss-fa", "seconds": (r or {}).get("seconds"),
-            "voice": p.get("voice") or ("clone" if p.get("reference") else "mana"), "license": "Apache-2.0"}
+    seconds, heard = {}, {}
+
+    def say(said, seed, path):
+        """یک برداشت."""
+        r = audio_run("moss", url, dict(body, text=said, seed=seed, out=path), timeout=max(600, int(job.timeout_s or 600)))
+        if not os.path.isfile(path):
+            raise JobError("MOSS-TTS returned no audio")
+        seconds[path] = (r or {}).get("seconds")
+
+    check = p.get("check") if isinstance(p.get("check"), dict) else None
+    if check and str(check.get("want") or "").strip() and EAR is not None and EAR.available():
+        import hear
+
+        # گفتن، شنیدن، و اگر واژه‌ای غلط بود دوباره گفتن (hear.py)
+        heard = hear.speak_checked(say, EAR.hear, str(check["want"]), job.out(out), texts=[text] + [str(t) for t in (check.get("alts") or [])[:3]],
+                                   seed=p.get("seed"), takes=check.get("takes") or 3,
+                                   progress=lambda n, s: job.progress(min(0.9, 0.3 + 0.2 * n), "MOSS-TTS: take %d heard %d%%" % (n, round(100 * s))))
+    else:
+        say(text, p.get("seed"), job.out(out))
+    return {"primary": out, "engine": "voice:moss-fa", "seconds": seconds.get(job.out(out)) if heard.get("takes", 1) == 1 else None,
+            "voice": p.get("voice") or ("clone" if p.get("reference") else "mana"), "license": "Apache-2.0",
+            **({"heard": {k: heard[k] for k in ("takes", "score", "wrong", "heard")}} if heard.get("score") is not None else {})}
 
 
 def h_moss_clone(job):
@@ -4580,7 +4618,8 @@ def h_comfy_graph(job):
         comfy_upload(name, job.input_bytes(name))
     job.progress(0.03, "inputs uploaded to ComfyUI")
     _saved, primary = comfy_run(graph, job)
-    return {"primary": primary, "engine": "comfyui"}
+    note = getattr(job, "speed_note", "")
+    return {"primary": primary, "engine": "comfyui", **({"speed": note} if note else {})}
 
 
 def h_comfy_profile(job):
@@ -5608,6 +5647,20 @@ try:  # product photo -> 3D model (product3d_jobs.py): handlers (build / fetch /
     product3d_jobs.register(sys.modules[__name__], HANDLERS)
 except Exception as _e:  # noqa: BLE001
     print("product3d module not loaded: %s" % _e)
+
+
+# نگهبانِ فریم‌به‌فریمِ ویدیو: `vguard.scan` / `vguard.selftest` (vguard_jobs.py)؛ ماژولِ اختیاری، هرگز عامل را از کار نمی‌اندازد
+try:
+    __import__("vguard_jobs").register(sys.modules[__name__], HANDLERS)
+except Exception as _e:  # noqa: BLE001
+    print("note: module vguard_jobs is not available (%s)" % _e, flush=True)
+
+
+# لب‌خوانی: `lipsync.video` (lipsync_jobs.py + lipsync_engine.py)؛ ماژولِ اختیاری، هرگز عامل را از کار نمی‌اندازد
+try:
+    __import__("lipsync_jobs").register(sys.modules[__name__], HANDLERS)
+except Exception as _e:  # noqa: BLE001
+    print("note: module lipsync_jobs is not available (%s)" % _e, flush=True)
 
 
 # the Persian pronunciation check: `voice.pron_eval` / `voice.pron_asr` (pron_jobs.py + requirements.d/pron.json); optional, never fatal

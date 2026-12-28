@@ -182,6 +182,12 @@ export default function AssetCard({
           {asset.error}
         </div>
       )}
+      {asset.status === "READY" && asset.params?.heard != null && (
+        // «گوش»: سیستمِ پردازش این صدا را شنیده و با متن مقایسه کرده است (services/audio/listen.py)
+        <div className="text-xs" style={{ color: asset.params.heard_note ? "var(--warn)" : "var(--ok)" }}>
+          {asset.params.heard_note ? String(asset.params.heard_note) : "شنیده شد: همهٔ واژه‌ها درست گفته شده‌اند."}
+        </div>
+      )}
       {!compact && asset.text && asset.kind === "SPEECH" && (
         <p className="text-sm" style={{ color: "var(--text-2)" }}>
           {asset.text}

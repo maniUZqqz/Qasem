@@ -238,7 +238,31 @@ def run_asr(job, agent):
     return _finish(job, agent, str(p.get("engine") or "edge"), str(p.get("voice") or ""), synth, res, order)
 
 
+def ear_command(agent):
+    """فرمانِ «گوشِ گوینده» (hear.Ear): کارگرِ شنیدن در حالتِ ماندگار؛ None اگر موتورِ تشخیصِ گفتار نصب نیست."""
+    import asr_jobs
+
+    name, _note = asr_jobs.pick_model(agent.DATA, "auto")
+    py = gpu.venv_python(_venv(agent, "asr"))
+    if not py or name is None or name == "small":          # مدلِ کوچک فارسی را بد می‌شنود و جملهٔ درست را غلط می‌شمارد
+        return None
+    return [py, os.path.join(HERE, "pron_asr_worker.py"), "--serve", "--model-dir", asr_jobs.model_dir(agent.DATA, name)]
+
+
+def make_ear(agent):
+    """یک گوش برای همین گره (مدل با اولین جمله بار می‌شود)."""
+    import hear
+
+    def env():
+        """محیطِ اجرا با کتابخانه‌های کارتِ گرافیک."""
+        e = gpu.env_with_cuda_dlls(_venv(agent, "asr"))
+        e.setdefault("PYTHONUTF8", "1")
+        return e
+    return hear.Ear(lambda: ear_command(agent), env=env, cwd=HERE)
+
+
 def install(agent):
     """agent.py calls this once at start (one guarded line). A broken module never stops the agent."""
+    agent.EAR = make_ear(agent)
     agent.HANDLERS[KIND_EVAL] = lambda job: run_eval(job, agent)
     agent.HANDLERS[KIND_ASR] = lambda job: run_asr(job, agent)

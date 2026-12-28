@@ -599,7 +599,7 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(dict((w, p) for w, p, _ in words("کرم ضدآفتاب را بمال"))["کرم"], "kerem")
         self.assertEqual(dict((w, p) for w, p, _ in words("کرم خاکی در باغ"))["کرم"], "kerm")
         self.assertEqual(dict((w, p) for w, p, _ in words("از لطف و کرم شما"))["کرم"], "karam")
-        self.assertEqual(dict((w, p) for w, p, _ in words("کشتی ورزش باستانی است"))["کشتی"], "kuSti")
+        self.assertEqual(dict((w, p) for w, p, _ in words("کشتی ورزش باستانی است"))["کشتی"], "koSti")
         self.assertEqual(dict((w, p) for w, p, _ in words("کشتی در بندر است"))["کشتی"], "keSti")
         self.assertEqual(dict((w, p) for w, p, _ in words("او مرد."))["مرد"], "mord")
         self.assertEqual(dict((w, p) for w, p, _ in words("یک مرد آمد"))["مرد"], "mard")
@@ -610,8 +610,8 @@ class Pipeline(unittest.TestCase):
 
     def test_store_entry_overrides_homograph_default(self):
         """آزمون: store entry overrides homograph default."""
-        d = D.Dictionary(store={"کشتی": "kuSti"})
-        self.assertEqual(dict((w, p) for w, p, _ in words("کشتی در بندر است", dictionary=d))["کشتی"], "kuSti")
+        d = D.Dictionary(store={"کشتی": "koSti"})
+        self.assertEqual(dict((w, p) for w, p, _ in words("کشتی در بندر است", dictionary=d))["کشتی"], "koSti")
 
     def test_morphology_builds_plurals_from_known_stems(self):
         """آزمون: morphology builds plurals from known stems."""

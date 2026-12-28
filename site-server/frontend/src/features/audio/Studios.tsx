@@ -138,7 +138,8 @@ export function SpeechStudio({ storeId, overview, setError, onCreated, compact }
             لحن و احساس {tone.tone ? "· انتخاب شد" : "· (پیش‌فرضِ فروشگاه)"}
           </summary>
           <div className="mt-3">
-            <ToneSelector options={toneOptions} value={tone} onChange={setTone} allowAuto autoLabel="لحنِ پیش‌فرضِ فروشگاه" />
+            <ToneSelector options={toneOptions} value={tone} onChange={setTone} allowAuto autoLabel="لحنِ پیش‌فرضِ فروشگاه"
+              suggest={{ storeId, kind: "voiceover", text }} />
           </div>
         </details>
       )}

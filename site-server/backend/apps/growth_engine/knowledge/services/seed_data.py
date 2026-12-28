@@ -121,6 +121,14 @@ TEMPLATES: list[tuple] = [
      "سلام؛ از روی عکسِ محصول پوستر و ویدیو می‌سازیم. ۲ هفته رایگان."),
     ("whatsapp", "whatsapp", "معرفی (واتساپ)", "",
      "سلام، وقتتان بخیر. من از {company} پیام می‌دهم. ما برای فروشگاه‌هایی که محصولِ فیزیکی می‌فروشند، از روی عکسِ محصول پوستر، ویدیوی تبلیغاتی و کپشن می‌سازیم. دو هفته رایگان است، بدونِ کارتِ بانکی. اگر مایل بودید بیشتر توضیح بدهم."),
+    ("instagram", "instagram", "معرفی (دایرکتِ اینستاگرام)", "",
+     "سلام، وقتتان بخیر 🌿 پیجِ {business_name|شما} را دیدم. من از {company} پیام می‌دهم؛ از روی عکسِ محصول، پوستر، ویدیوی تبلیغاتی و کپشن می‌سازیم. دو هفته رایگان است، بدونِ کارتِ بانکی. اگر دوست داشتید همین‌جا بگویید تا بیشتر توضیح بدهم."),
+    # کلیدِ «_en» در انتها = قالبِ انگلیسی (seed.seed_templates زبانش را en می‌گذارد و جملهٔ لغوِ انگلیسی هم اضافه می‌شود)
+    ("intro_en", "any", "Introduction (English)", "{company}: posters and ad videos from your product photos",
+     "Hello,\n"
+     "I am writing from {company}. From a real photo of a product we make posters, short ad videos and captions for shops that sell physical goods.\n"
+     "You can try it free for two weeks, with no bank card and no automatic renewal.\n"
+     "If this could be useful for {business_name|your shop}, just reply here and I will gladly tell you more."),
     ("telegram", "telegram", "معرفی (تلگرام)", "",
      "سلام، وقتتان بخیر. من از {company} پیام می‌دهم. ما برای فروشگاه‌هایی که محصولِ فیزیکی می‌فروشند، از روی عکسِ محصول پوستر، ویدیوی تبلیغاتی و کپشن می‌سازیم. دو هفته رایگان است، بدونِ کارتِ بانکی. اگر مایل بودید بیشتر توضیح بدهم."),
     ("eitaa", "eitaa", "معرفی (ایتا)", "",

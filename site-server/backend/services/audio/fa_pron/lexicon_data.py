@@ -67,12 +67,12 @@ SHARED_TEXT = r"""
 هزار hazAr
 میلیون milyun
 میلیارد milyArd
-تریلیون tirilyun
+تریلیون terilyun
 کوادریلیون kuAdrilyun
 صفر sefr
 نیم nim N
 منفی manfi
-ممیز mamiz
+ممیز momayyez
 دهم dahom
 اول avval N
 یکم yekom
@@ -193,7 +193,7 @@ SHARED_TEXT = r"""
 معذرت ma'zerat N
 معجزه mo'jeze N
 معاف mo'Af N
-متعادل mo'tadel N
+متعادل mota'Adel N
 تعادل ta'Adol N
 تعداد te'dAd N
 تعریف ta'rif N
@@ -237,7 +237,7 @@ SHARED_TEXT = r"""
 شعر Se'r N
 شعار Se'Ar N
 شعله So'le N
-شعبه Sa'be N
+شعبه So'be N
 شعور So'ur N
 شروع Soru' N
 مشروع maSru' N
@@ -309,11 +309,11 @@ SHARED_TEXT = r"""
 نعناع na'nA' N
 نفع naf' N
 منفعت manfa'at N
-مضاعف moza'af N
+مضاعف mozA'af N
 متعدد mota'added N
 متعهد mota'ahhed N
 تبعیض tab'iz N
-شجاعت SajA'at N
+شجاعت SojA'at N
 وسعت vos'at N
 توسعه towse'e N
 سرعت sor'at N
@@ -340,7 +340,7 @@ SHARED_TEXT = r"""
 چه Ce F
 به be F
 سه se
-ته te N
+ته tah N
 شه Sah N
 آه Ah
 اله 'elAh N
@@ -411,7 +411,7 @@ SHARED_TEXT = r"""
 مسئله mas'ale N
 مساله mas'ale N
 مسابقه mosAbeqe N
-مصاحبه moSAhebe N
+مصاحبه mosAhebe N
 مطالعه motAle'e N
 معاینه mo'Ayene N
 مجله majalle N
@@ -420,8 +420,8 @@ SHARED_TEXT = r"""
 مجموعه majmu'e N
 وسیله vasile N
 وظیفه vazife N
-ویژه vije N
-ویژگی vijegi N
+ویژه viZe N
+ویژگی viZegi N
 هزینه hazine N
 هدیه hediye N
 تخفیف taxfif N
@@ -448,11 +448,11 @@ SHARED_TEXT = r"""
 خاطرات xAterAt N
 ارزش arzeS N
 ارزشمند arzeSmand N
-پروژه poroje N
+پروژه poroZe N
 پرونده parvande N
 پروتئین porote'in N
 کلاس kelAs N
-کلاس_ها kelAsehA N
+کلاس_ها kelAshA N
 ## و و او
 او u F
 وی vey F
@@ -460,7 +460,7 @@ SHARED_TEXT = r"""
 اوج owj N
 اوقات owqAt N
 اوضاع owzA' N
-اورژانس orZAns N
+اورژانس urZAns N
 اولین avvalin N
 اول avval N
 اونها unhA F
@@ -628,7 +628,7 @@ SHARED_TEXT = r"""
 وسایل vasAyel N
 وسط vasat N
 ویدیو vidiyo N
-ویدئو vidiyo N
+ویدئو vide'o N
 ویتامین vitAmin N
 ویتامین_ها vitAminhA N
 ویرایش virAyeS N
@@ -728,10 +728,10 @@ SHARED_TEXT = r"""
 کیف kif N
 کیفیت keyfiyyat N
 کیلو kilo N
-کیلوگرم kilogerAm N
-میلی_گرم miligerAm N
+کیلوگرم kilogeram N
+میلی_گرم miligeram N
 کیلومتر kilumetr N
-کیک kik N
+کیک keyk N
 لیست list N
 لیوان livAn N
 لیمو limu N
@@ -783,7 +783,7 @@ SHARED_TEXT = r"""
 یادآوری yAdAvari N
 یا yA F
 یار yAr N
-یوگا yogA N
+یوگا yugA N
 ## کلمه‌های ربط و قیدها ~
 از az F
 در dar F
@@ -830,8 +830,8 @@ SHARED_TEXT = r"""
 کجا kojA F
 کدام kodAm F
 چند Cand F
-چقدر Caqadr F
-چنین Canin F
+چقدر Ceqadr F
+چنین Cenin F
 همچنین hamCenin F
 همیشه hamiSe F
 هرگز hargez F
@@ -843,14 +843,14 @@ SHARED_TEXT = r"""
 فعلا fe'lan F
 لطفا lotfan F
 احتمالا ehtemAlan F
-تقریبا taqribAn F
+تقریبا taqriban F
 مخصوصا maxsusan F
 اصلا aslan F
 حتما hatman F
 قطعا qat'an F
 دقیقا daqiqan F
 حداقل haddeaqal F
-حداکثر haddeakSar F
+حداکثر haddeaksar F
 حدود hodud F
 بالاخره bAlAxare F
 نهایتا nahAyatan F
@@ -995,7 +995,7 @@ SHARED_TEXT = r"""
 برنامه_غذایی barnAmeqazAyi N
 برنامه_تمرینی barnAmetamrini N
 تمرینی tamrini N
-دسترسی dastrasi N
+دسترسی dastresi N
 امکانات emkAnAt N
 قابلیت qAbeliyyat N
 قابلیت_ها qAbeliyyathA N
@@ -1011,7 +1011,7 @@ SHARED_TEXT = r"""
 کیفیت keyfiyyat N
 ضمانت zamAnat N
 گارانتی gArAnti N
-مرجوعی marjuyi N
+مرجوعی marju'i N
 پرداخت pardAxt N
 پرداخت_ها pardAxthA N
 قیمت qeymat N
@@ -1104,7 +1104,7 @@ SHARED_TEXT = r"""
 ظهر zohr N
 عصر 'asr N
 شب Sab N
-شبانه Sabane N
+شبانه SabAne N
 شبانه_روز SabAneruz N
 فردا fardA F
 پس_فردا pasfardA F
@@ -1113,7 +1113,7 @@ SHARED_TEXT = r"""
 حالا hAlA F
 الان alAn F
 الآن alAn F
-اکنون akonun F
+اکنون aknun F
 سپس sepas F
 سپس sepas F
 گاهی gAhi F
@@ -1121,7 +1121,7 @@ SHARED_TEXT = r"""
 اغلب aqlab F
 غالبا qAleban F
 دائما dA'eman F
-داشتن dASan N
+داشتن dAStan N
 دارد dArad V
 دارید dArid V
 دارم dAram V
@@ -1134,15 +1134,15 @@ SHARED_TEXT = r"""
 همینطور hamintowr F
 همین_طور hamintowr F
 همچین hamCin F
-چنان Canan F
+چنان CenAn F
 آری Ari F
 خیر xeyr F
 بله bale F
 نخیر naxeyr F
 باشه bASe F
-اوکی oke F
+اوکی okey F
 ممنون mamnun N
-متشکرم motaSakkeram F
+متشکرم moteSakkeram F
 سپاس sepAs N
 سپاسگزارم sepAsgozAram F
 خداحافظ xodAhAfez F
@@ -1190,7 +1190,7 @@ SHARED_TEXT = r"""
 مه me N
 ژوئن Zuan N
 ژوئیه Zuiye N
-اوت owt N
+اوت ut N
 سپتامبر septAmbr N
 اکتبر oktobr N
 نوامبر novAmbr N
@@ -1204,7 +1204,7 @@ SHARED_TEXT = r"""
 متر metr N
 سانتی_متر sAntimetr N
 میلی_متر milimetr N
-کیلوگرم kilogerAm N
+کیلوگرم kilogeram N
 لیتر litr N
 میلی_لیتر mililitr N
 درجه daraje N
@@ -1313,9 +1313,9 @@ SHARED_TEXT = r"""
 بگیرد begirad V
 بگیرید begirid V
 نگیر negir V
-کشتی_گیر kuStigir N
-کشتی_گیری kuStigiri N
-کشتی_گیران kuStigirAn N
+کشتی_گیر koStigir N
+کشتی_گیری koStigiri N
+کشتی_گیران koStigirAn N
 کتاب ketAb N
 جلسه jalase N
 بزرگ bozorg N

@@ -29,6 +29,7 @@ NO_TARGET = {
     Channel.EMAIL: ("no_email", "ایمیلِ معتبر ندارد."),
     Channel.SMS: ("no_mobile", "شمارهٔ موبایل ندارد (تلفنِ ثابت پیامک نمی‌گیرد)."),
     Channel.WHATSAPP: ("no_whatsapp", "واتساپ یا شمارهٔ موبایل ندارد."),
+    Channel.INSTAGRAM: ("no_instagram", "پیجِ اینستاگرام ندارد."),
     Channel.TELEGRAM: ("no_telegram", "تلگرام ندارد."),
     Channel.EITAA: ("no_eitaa", "ایتا ندارد."),
     Channel.BALE: ("no_bale", "بله ندارد."),
@@ -94,7 +95,7 @@ def resolve(lead: Lead, channel: str) -> Target | None:
         if fallback:
             return Target(channel, fallback.value, nz.format_phone_display(fallback.value), "فقط شمارهٔ موبایل داریم؛ ممکن است واتساپ نداشته باشد.", fallback.pk)
         return None
-    if channel in (Channel.TELEGRAM, Channel.EITAA, Channel.BALE, Channel.RUBIKA):
+    if channel in (Channel.INSTAGRAM, Channel.TELEGRAM, Channel.EITAA, Channel.BALE, Channel.RUBIKA):
         contact = _best(by_kind.get(SPECS[channel].contact_kinds[0], []))
         return Target(channel, contact.value, contact.value, contact_id=contact.pk) if contact else None
     if channel == Channel.PHONE_CALL:

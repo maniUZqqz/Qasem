@@ -48,9 +48,10 @@ from apps.jobs import metrics
 from apps.jobs.metrics import RenderMetric
 from services.video import anchor as video_anchor
 from services.video import enhance as video_enhance
-from services.video import product_lock, qc, repair, repurpose, scene_state
+from services.video import autofix, product_lock, qc, repair, repurpose, scene_state
 from services.video.ffmpeg import (
     concat_audio,
+    make_silence,
     concat_videos,
     extract_last_frame,
     mix_audio,
@@ -818,6 +819,7 @@ def generate_voice_task(self, job_id, script_id):
         scene_clips = []
         takes = []
         durations = []
+        card_seconds = float(((script.finishing or {}).get("end_card") or {}).get("seconds") or 0)
         for step, scene in enumerate(scenes, start=1):
             job.mark_progress(step, f"صداگذاری صحنه {scene.index} از {len(scenes)}")
             fitted = out_dir / f"scene_{scene.index}.m4a"
@@ -905,7 +907,7 @@ def generate_voice_task(self, job_id, script_id):
                         segment_paths[scene.index] = stack.enter_context(media.reading(segment.video))
                 narration_paths = {scene.index: clip for scene, clip in zip(scenes, scene_clips)}
                 synced, lipsync_rows = lipsync.apply(
-                    scenes, segment_paths, narration_paths, out_dir / "lipsync",
+                    scenes, segment_paths, narration_paths, out_dir / "lipsync", store=script.store,
                 )
                 if synced:
                     parts = [synced.get(scene.index) or segment_paths.get(scene.index) for scene in scenes]
@@ -916,12 +918,17 @@ def generate_voice_task(self, job_id, script_id):
                         picture_path, _ = _finish_picture(
                             picture_path, out_dir / "picture_lipsynced_hd.mp4",
                         )
+                        if card_seconds:                     # تصویر از صحنه‌های خام چیده شد؛ کارتِ پایانی هم دوباره
+                            picture_path, card = _end_card(script, picture_path, out_dir / "picture_lipsynced_card.mp4")
+                            card_seconds = float((card or {}).get("seconds") or 0)
                     else:
                         warnings.append("همه‌ی تکه‌های ویدیو در دسترس نبود؛ لب‌خوانی روی ویدیو اعمال نشد")
             warnings += [row["note"] for row in lipsync_rows if row["status"] not in ("done",)]
 
         job.mark_progress(len(scenes) + 1, "در حال ساخت صدای محیط و افکت‌ها")
-        voice_path = concat_audio(scene_clips, out_dir / "voice.m4a")
+        # سکوتِ زیرِ کارتِ پایانی؛ بی آن میکس (-shortest) کارت را از ته می‌بُرید
+        tail = [make_silence(card_seconds, out_dir / "end_card.m4a")] if card_seconds else []
+        voice_path = concat_audio([*scene_clips, *tail], out_dir / "voice.m4a")
 
         # Everything that is not the voice: ambience per scene and effects on
         # the moments that call for one, mixed under the narration and ducked
@@ -1177,6 +1184,56 @@ def _flux_anchor(client, scene, out_dir, *, product_image_path=None, state=None,
     return modest_check.covered_image(shoot, scene.script.store, positive, loosen=image_prompts.loosens(product))[0]
 
 
+def _autofix_segment(job, script, scene, chosen, report, *, out_dir, client, graph_template, manifest, uploaded_name,
+                     anchor_path, lock, allow_people, product_image_path, scene_note, watch_mouth, state, product_name):
+    """تعمیرِ خودکارِ یک قطعه پس از QC (services/video/autofix.py) ⇒ (مسیرِ نهایی، گزارشِ QC ِ همان فایل، سابقه | None).
+
+    ورودی: قطعهٔ برگزیده (chosen) و زمینهٔ ساختش؛ «ساختِ دوبارهٔ کلِ نما» همان گرافِ Wan با seed تازه است و هزینهٔ
+    تازه‌ای از مشتری نمی‌گیرد (ایرادِ سیستم است). صدا زننده: generate_video_task. بی سرورِ توانا هیچ تغییری نمی‌دهد.
+    """
+    frames = scene.duration * WAN_FPS + 1
+
+    def rerender(number: int):
+        """کلِ نما از نو با seed تازه؛ صحنهٔ «کالای واقعی» دوباره کالا را روی قاب می‌نشاند."""
+        gpu.before_comfyui_work()
+        name = f"segment_{scene.index}_auto_re{number}.mp4"
+        # همان سازندهٔ دستورِ خطِ تولید (با شمارهٔ تلاشِ بعدی، پس صحنهٔ آدم‌دار حرکتِ ساده‌تر می‌گیرد)
+        attempt_no = chosen["attempt"] + number
+        positive, negative = scene_state.compile_prompt(
+            scene, state, product_name=product_name, hints=list(chosen["decision"].causes), attempt=attempt_no,
+            base_negative=NEGATIVE_PROMPT, allow_people=allow_people, product=script.product,
+        )
+        if lock is not None:
+            positive = product_lock.plate_prompt(lock.stage, attempt_no)
+        patched = patch_workflow(
+            graph_template, manifest, image=uploaded_name, positive=positive, negative=negative,
+            length=frames if lock is None else product_lock.plate_frames(frames), width=script.frame[0],
+            height=script.frame[1], seed=random.randint(1, 2**31),
+            filename_prefix=f"upmarket/script_{script.id}/segment_{scene.index}",
+        )
+        path = client.generate(patched, out_dir, filename=name if lock is None else f"plate_{name}")
+        if lock is not None:
+            product_lock.compose(path, lock, Path(out_dir) / name, index=scene.index, frames_wanted=frames)
+            path = Path(out_dir) / name
+        return path
+
+    source = chosen["video_path"]
+    fixed, record = autofix.run(
+        source, work_dir=out_dir, job=job, store=script.store, allow_people=allow_people,
+        need_seconds=narration.estimate_seconds(scene.narration) if (scene.narration or "").strip() else 0.0,
+        anchor_path=anchor_path, prompt=chosen["positive"], rerender=rerender, lock=lock, tag=f"segment_{scene.index}",
+    )
+    if not record or not record.get("changed"):
+        return source, report, record
+    fresh = any(s["kept"] and s["action"] == autofix.core.REGENERATE for s in record["steps"])
+    checked = qc.check_segment(
+        fixed, out_dir, store=script.store, product_image_path=product_image_path, scene_note=scene_note, job=job,
+        use_vision=fresh, reuse_vision=None if fresh else report, mouth_check=watch_mouth,
+    )
+    _flag_unwanted_people(checked, allow_people, observed=None if fresh else report.observed)
+    return fixed, checked, record
+
+
 def _should_pause(job, segment) -> bool:
     """آیا این تکهٔ تمام‌شدهٔ ویدیو باید پیش از ادامه به تأییدِ یک نفر برسد؟ (حالتِ «ایمن» پیش‌فرض است)؛ ورودی: job، segment؛ خروجی: bool.
 
@@ -1306,6 +1363,17 @@ def _finish_picture(raw_path, out_path, job=None) -> tuple[Path, dict]:
     if result.ok and result.path is not None:
         return result.path, info
     return raw_path, info
+
+
+def _end_card(script, picture, out_path, context=None) -> tuple[Path, dict | None]:
+    """کارتِ پایانی با عکسِ واقعیِ کالا (services/video/endcard.py). خروجی: (ویدیو، گزارش)؛ خاموش ⇒ (همان ویدیو، None)."""
+    from services.video import endcard
+
+    if not endcard.wanted(context):
+        return Path(picture), None
+    image = script.product.images.first()
+    with (media.reading(image.image) if image is not None and image.image else contextlib.nullcontext(None)) as photo:
+        return endcard.append(picture, script.product, script.store, cta=script.cta, photo_path=photo, out_path=out_path)
 
 
 def _start_auto_voice(script, video_job) -> dict:
@@ -1716,6 +1784,15 @@ def generate_video_task(self, job_id, script_id):
                 chosen = best
                 report = chosen["report"]
                 video_path = chosen["video_path"]
+                # نگهبانِ همهٔ فریم‌ها: بازهٔ خراب پیدا و تعمیر می‌شود؛ پیش از انتخابِ فریمِ لنگر، تا صحنهٔ بعد از فایلِ سالم شروع کند
+                video_path, report, auto_record = _autofix_segment(
+                    job, script, scene, chosen, report, out_dir=out_dir, client=client, graph_template=graph_template,
+                    manifest=manifest, uploaded_name=uploaded_name, anchor_path=anchor_path, lock=lock,
+                    allow_people=allow_people, product_image_path=product_image_path, scene_note=scene_note,
+                    watch_mouth=watch_mouth, state=state, product_name=product_name,
+                )
+                if auto_record and auto_record.get("changed") and chosen["original_path"] is None:
+                    chosen["original_path"] = chosen["video_path"]
                 # The anchor comes from the FINAL file, after any repair. Taking
                 # it from the dark original would hand the next segment the
                 # lighting we just corrected, and the correction would undo
@@ -1771,7 +1848,8 @@ def generate_video_task(self, job_id, script_id):
                     "attempt": chosen["attempt"],
                     "attempts": history,
                     "duration": scene.duration,
-                    "qc": report.as_dict(),
+                    "qc": autofix.attach(report.as_dict(), auto_record),
+                    "autofix": auto_record,
                     "qc_before_repair": (
                         chosen["report_before"].as_dict() if chosen["report_before"] else None
                     ),
@@ -1857,9 +1935,10 @@ def generate_video_task(self, job_id, script_id):
         # 16 → 32 fps, 480p → 720p, denoise and sharpen, on the site's CPU.
         # final.mp4 stays the raw original; the published file is final_hd.mp4.
         final_path, enhanced = _finish_picture(final_path, out_dir / "final_hd.mp4", job=job)
+        final_path, card = _end_card(script, final_path, out_dir / "final_card.mp4", job.context)
         media.store(script.final_video, final_path)
         script.status = VideoScript.Status.READY
-        script.finishing = {**(script.finishing or {}), "enhance": enhanced}
+        script.finishing = {**(script.finishing or {}), "enhance": enhanced, "end_card": card}
         script.save()
 
         # Sound by default: hand the finished picture to the voice job.

@@ -117,6 +117,8 @@ class BaseTTSProvider:
     applies_tone = True
     #: آخرین لحنی که واقعاً روی خروجی اعمال شد (برای گزارش)
     tone_applied = ""
+    #: آنچه سیستمِ پردازش از آخرین برداشت شنید (`listen.heard_of`)؛ None ⇒ این موتور شنیده نمی‌شود
+    last_heard = None
 
     def set_tone(self, spec) -> None:
         """لحنِ این گوینده را تنظیم می‌کند (`ToneSpec` یا None)؛ خنثی/None ⇒ رفتارِ پیشینِ بی‌لحن."""
@@ -814,6 +816,7 @@ class ChainTTSProvider(BaseTTSProvider):
                     f"صدای «{self.used.name}» در دسترس نبود و «{provider.name}» جایش خواند"
                 )
             self.used = provider
+            self.last_heard = provider.last_heard
             self.voice = provider.voice
             self.processor = provider.processor
             return result

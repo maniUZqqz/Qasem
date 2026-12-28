@@ -174,6 +174,7 @@ class PreviewSerializer(serializers.Serializer):
     subject = serializers.CharField(required=False, allow_blank=True, max_length=2000, default="")
     lead_id = serializers.IntegerField(required=False, allow_null=True, min_value=1)
     channel = serializers.CharField(required=False, allow_blank=True, max_length=16, default="")
+    language = serializers.CharField(required=False, allow_blank=True, max_length=2, default="")
 
 
 class CampaignCreateSerializer(serializers.Serializer):

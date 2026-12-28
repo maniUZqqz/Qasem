@@ -8,6 +8,7 @@
 
 import { useState } from "react";
 
+import { api, errorMessage } from "../../api/client";
 import Icon from "../../components/Icon";
 import { Badge, Field, fa } from "../../components/ui";
 import type { ToneOptions } from "../../types";
@@ -64,6 +65,7 @@ export default function ToneSelector({
   autoLabel = "خودکار",
   compact = false,
   disabled = false,
+  suggest,
 }: {
   options: ToneOptions;
   value: ToneValue;
@@ -74,13 +76,38 @@ export default function ToneSelector({
   autoLabel?: string;
   compact?: boolean;
   disabled?: boolean;
+  /** با این، دکمهٔ «لحنِ پیشنهادی» می‌آید: برنامه از روی متن و هویتِ کانال یک لحن برمی‌دارد و دلیلش را می‌گوید. */
+  suggest?: { storeId: string | number; kind?: string; text?: string };
 }) {
   const [showEngines, setShowEngines] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [why, setWhy] = useState("");
   const chosen = options.tones.find((t) => t.key === value.tone);
   const active = !!value.tone && value.tone !== "neutral";
 
   /** انتخابِ یک لحن؛ شدت و ریزتنظیم همان می‌ماند. */
-  const pick = (key: string) => onChange({ ...value, tone: key });
+  const pick = (key: string) => {
+    setWhy("");
+    onChange({ ...value, tone: key });
+  };
+
+  /** لحنِ پیشنهادیِ برنامه را می‌پرسد و همان را انتخاب می‌کند. اثر: POST /stores/{id}/voice/tone-suggest/. */
+  const askSuggestion = async () => {
+    if (!suggest) return;
+    setAsking(true);
+    try {
+      const { data } = await api.post<{ tone: string; label: string; reason: string }>(`/stores/${suggest.storeId}/voice/tone-suggest/`, {
+        kind: suggest.kind ?? "",
+        text: suggest.text ?? "",
+      });
+      onChange({ ...value, tone: data.tone });
+      setWhy(`${data.label}: ${data.reason}`);
+    } catch (err) {
+      setWhy(errorMessage(err));
+    } finally {
+      setAsking(false);
+    }
+  };
 
   return (
     <div className="space-y-3" data-testid="tone-selector">
@@ -181,6 +208,16 @@ export default function ToneSelector({
       )}
 
       <div className="flex flex-wrap items-center gap-2">
+        {suggest && (
+          <button type="button" className="u-btn u-btn-secondary u-btn-sm" disabled={disabled || asking} onClick={() => void askSuggestion()} data-testid="tone-suggest">
+            {asking ? "کمی صبر کنید…" : "✨ لحنِ پیشنهادی"}
+          </button>
+        )}
+        {why && (
+          <span className="text-xs" style={{ color: "var(--text-3)" }} role="status">
+            {why}
+          </span>
+        )}
         {onHear && (
           <button type="button" className="u-btn u-btn-secondary u-btn-sm" disabled={disabled || hearing} onClick={onHear} data-testid="tone-hear">
             <Icon name="play" size={14} />

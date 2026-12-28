@@ -27,6 +27,7 @@ class Channel(models.TextChoices):
     EMAIL = "email", "ایمیل"
     SMS = "sms", "پیامک (از گوشیِ شما)"
     WHATSAPP = "whatsapp", "واتساپ"
+    INSTAGRAM = "instagram", "دایرکتِ اینستاگرام"
     TELEGRAM = "telegram", "تلگرام"
     EITAA = "eitaa", "ایتا"
     BALE = "bale", "بله"
@@ -35,7 +36,7 @@ class Channel(models.TextChoices):
 
 
 AUTO_CHANNELS = (Channel.CONTACT_FORM, Channel.EMAIL, Channel.SMS)
-MANUAL_CHANNELS = (Channel.WHATSAPP, Channel.TELEGRAM, Channel.EITAA, Channel.BALE, Channel.RUBIKA, Channel.PHONE_CALL)
+MANUAL_CHANNELS = (Channel.WHATSAPP, Channel.INSTAGRAM, Channel.TELEGRAM, Channel.EITAA, Channel.BALE, Channel.RUBIKA, Channel.PHONE_CALL)
 #: a campaign's channel: one of ``Channel`` or ``auto`` (every lead gets the first enabled channel, by priority, it can be reached on)
 AUTO = "auto"
 ANY = "any"  # a template that suits every channel

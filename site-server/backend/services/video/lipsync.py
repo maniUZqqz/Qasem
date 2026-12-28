@@ -1,35 +1,18 @@
-"""لب‌خوانی: فردِ روی صحنه گفتارِ راوی را با دهانِ خودش می‌گوید؛ برای صحنه‌های «گوینده در تصویر» رندر
-به مدلِ لب‌خوانی (LatentSync) روی گره سپرده می‌شود: `enabled`، `node_available`، `sync_segment`،
-`apply`.
+"""لب‌خوانی: آدمِ داخلِ ویدیو جملهٔ گوینده را با دهانِ خودش می‌گوید؛ فقط برای صحنه‌های «گوینده در تصویر» (`VideoScene.speaker_on_camera`).
 
-Lip-sync: the person on screen says the narration with their own mouth.
+دو راه، به ترتیب:
+1. **کارِ گره** `lipsync.video` ‏(`processing/lipsync_jobs.py`، از ۱۴۰۵/۱۰/۰۷): LatentSync 1.5 روی کارتِ ۱۲ گیگ، همهٔ صحنه‌ها با یک بار بار شدنِ مدل. وقتی
+   گره‌ای `caps.lipsync_ready` بدهد همین راه می‌رود (`_on_node`).
+2. **گرافِ ComfyUI** (`latentsync_v1`، نودِ سفارشیِ LatentSyncWrapper): راهِ قدیمی برای نصبِ محلی با کارتِ ۱۸ گیگ به بالا (`sync_segment`). تا نسخهٔ ۴.۵۶ فقط همین
+   بود، مدلش (1.6) روی کارتِ هیچ سرورِ ما جا نمی‌شد و لب‌خوانی هیچ‌وقت اجرا نشد.
 
-For a scene marked «گوینده در تصویر» (`VideoScene.speaker_on_camera`), the
-rendered segment and that scene's fitted narration go to ComfyUI, where
-ByteDance's LatentSync 1.6 (custom node ComfyUI-LatentSyncWrapper) redraws the
-mouth region frame by frame to match the audio. Everything else in the frame
-is left as rendered.
+سه چیزی که درست نشستنِ نتیجه را تعیین می‌کند:
+* **نرخِ قاب.** مدل با ۲۵ قاب در ثانیه آموزش دیده؛ تکهٔ ۱۶ قابیِ Wan به ۲۵ می‌رود (زمان‌بندی همان) و نتیجه به نرخ و طولِ خودِ تکه برمی‌گردد تا چسباندنِ
+  بی‌رمزگذاری و زمانِ صحنه‌های بعدی به هم نخورد.
+* **طول.** روایت از پیش اندازهٔ تکه شده (narration.narrate_scene).
+* **شکست فقط مالِ همان صحنه است.** بی گره، بی صورت یا با خطا، تصویرِ اولِ همان صحنه می‌ماند و گزارش می‌گوید چرا؛ `apply` هرگز خطا بیرون نمی‌دهد.
 
-Honest status: the workflow is built from the node's own source (inputs
-`images, audio, seed, lips_expression, inference_steps`, outputs `images,
-audio`) and the core ComfyUI video/audio nodes, and the plumbing is exercised
-against the fake ComfyUI of the self-check — but it has not yet run on the real
-GPU system. `manage.py lipsync_setup --check` there says whether the node and
-its checkpoints are in place.
-
-Three details that decide whether the result lines up:
-
-* **Frame rate.** The node writes its frames as a 25 fps video internally, so
-  it must RECEIVE 25 fps: Wan's 16 fps segment is converted to 25 fps before
-  upload (frames repeated, timing unchanged), and the result is converted back
-  to the segment's own rate and exact duration, so the final concatenation
-  keeps its stream-copy path and its timing.
-* **Length.** The narration was already fitted to the segment's real length by
-  narration.narrate_scene, so audio and video match; the node needs no
-  length adjuster.
-* **Failure is per scene.** A scene that cannot be synced (no GPU, node not
-  installed, no face found by the model) keeps its original picture and the
-  voiced video says so — a lip-sync step must never cost the whole video.
+که صدا می‌زند: `apps/content/tasks.py` (پیش از صداگذاری). InstAI هنوز صحنهٔ «گویندهٔ واقعی» ندارد؛ وقتی آمد همین کارِ گره را صدا می‌زند.
 """
 from __future__ import annotations
 
@@ -75,10 +58,69 @@ def node_available(client) -> tuple[bool, str]:
         return True, ""
     if not present:
         return False, (
-            "نود لب‌خوانی (LatentSync) روی ComfyUI نصب نیست — "
-            "start.bat نصبش را پیشنهاد می‌دهد، یا: python manage.py lipsync_setup"
+            "مدلِ لب‌خوانی هنوز روی سیستمِ پردازش نصب نیست؛ دهان با صدا هماهنگ نشد"
         )
     return True, ""
+
+
+KIND = "lipsync.video"
+#: بیشترین صحنه در یک کار، و بیشترین ماندن در صف پیش از کنار گذاشتن (ویدیو برای لب‌خوانی ساعت‌ها معطل نمی‌ماند)
+MAX_PAIRS, QUEUE_S = 12, 1800
+
+
+def ready_node() -> bool:
+    """آیا گرهِ آنلاینی هست که مدلِ لب‌خوانی رویش آماده باشد؟"""
+    from apps.compute import services as compute
+
+    try:
+        return any(compute.caps_of(n).get("lipsync_ready") and KIND in (compute.caps_of(n).get("kinds") or []) for n in compute.online_nodes())
+    except Exception:  # noqa: BLE001 - نبودِ گره ویدیو را نمی‌شکند
+        logger.debug("lipsync: node list not readable", exc_info=True)
+        return False
+
+
+def _on_node(rows: list, work_dir, *, store=None) -> tuple[dict, list[dict]]:
+    """همهٔ صحنه‌ها در یک کارِ گره. rows: ‏[(شمارهٔ صحنه، ویدیو، صدا)]. خروجی مثلِ `apply`."""
+    from apps.compute import services as compute
+    from services.video.ffmpeg import FFMPEG, _run, probe_video
+
+    work = Path(work_dir)
+    work.mkdir(parents=True, exist_ok=True)
+    synced, report = {}, []
+    for at in range(0, len(rows), MAX_PAIRS):
+        part, files, pairs, info = rows[at:at + MAX_PAIRS], {}, [], []
+        for index, video, voice in part:
+            source = probe_video(video)
+            info.append((float(source.get("fps") or 16.0), float(source.get("duration") or 0.0)))
+            names = (f"scene{index}.mp4", f"scene{index}.wav")
+            files[names[0]] = str(_to_rate(Path(video), work / f"scene{index}_in25.mp4", MODEL_FPS))
+            _run([FFMPEG, "-y", "-i", str(voice), "-ac", "1", "-ar", "16000", str(work / names[1])])
+            files[names[1]] = str(work / names[1])
+            pairs.append(list(names))
+        try:
+            seconds = sum(d for _f, d in info)
+            row = compute.enqueue(KIND, {"pairs": pairs, "steps": int(_conf("LIPSYNC_STEPS", 20)),
+                                         "guidance": float(_conf("LIPSYNC_LIPS_EXPRESSION", 1.5))}, files, store=store, origin="lipsync",
+                                  timeout_s=int(600 + 40 * seconds))
+            row = compute.wait(row, row.timeout_s, queue_s=QUEUE_S, park_after_s=60)
+            scenes = ((row.result or {}).get("meta") or {}).get("scenes") or []
+        except Exception as exc:  # noqa: BLE001 - تصویرِ اول می‌ماند
+            logger.warning("Lip-sync job failed: %s", exc)
+            report += [{"scene": i, "status": "failed", "note": f"لب‌خوانی انجام نشد و تصویر اصلی ماند: {exc}"[:300]} for i, _v, _a in part]
+            continue
+        for (index, _video, _voice), (fps, duration), got in zip(part, info, scenes + [{}] * len(part)):
+            if got.get("file"):
+                try:
+                    synced[index] = _to_rate(Path(compute.output_path(row, got["file"])), work / f"scene{index}_synced.mp4", fps, duration or None)
+                    report.append({"scene": index, "status": "done", "note": "لب‌ها با نریشن هماهنگ شد"})
+                    continue
+                except Exception as exc:  # noqa: BLE001
+                    got = {"error": str(exc)}
+            if got.get("error"):
+                logger.warning("Lip-sync failed for scene %s: %s", index, got["error"])
+            note = "لب‌خوانی انجام نشد و تصویر اصلی ماند" if got.get("error") else "در این صحنه صورتی که لبش دیده شود پیدا نشد؛ تصویر اصلی ماند"
+            report.append({"scene": index, "status": "failed" if got.get("error") else "skipped", "note": note})
+    return synced, report
 
 
 def _to_rate(source: Path, out: Path, fps: float, duration: float | None = None) -> Path:
@@ -140,7 +182,7 @@ def sync_segment(client, segment_video, narration_audio, work_dir, *, label: str
     return _to_rate(Path(synced), work / f"{label}_synced.mp4", fps, duration or None)
 
 
-def apply(scenes, segment_paths: dict, narration_paths: dict, work_dir) -> tuple[dict, list[dict]]:
+def apply(scenes, segment_paths: dict, narration_paths: dict, work_dir, *, store=None) -> tuple[dict, list[dict]]:
     """Lip-sync every scene marked `speaker_on_camera`.
 
     `segment_paths` and `narration_paths` map scene index → local file.
@@ -153,6 +195,21 @@ def apply(scenes, segment_paths: dict, narration_paths: dict, work_dir) -> tuple
     if not enabled():
         return {}, [{"scene": s.index, "status": "off", "note": "لب‌خوانی در تنظیمات خاموش است"}
                     for s in wanted]
+
+    if ready_node():
+        rows = []
+        for s in wanted:
+            segment, voice = segment_paths.get(s.index), narration_paths.get(s.index)
+            if segment is None or voice is None or not (getattr(s, "narration", "") or "").strip():
+                report.append({"scene": s.index, "status": "skipped", "note": "این صحنه ویدیو یا نریشن ندارد"})
+            else:
+                rows.append((s.index, segment, voice))
+        try:
+            synced, more = _on_node(rows, work_dir, store=store)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Lip-sync could not start: %s", exc)
+            synced, more = {}, [{"scene": i, "status": "failed", "note": "لب‌خوانی انجام نشد و تصویر اصلی ماند"} for i, _v, _a in rows]
+        return synced, report + more
 
     from services import gpu
     from services.comfyui.client import ComfyUIClient

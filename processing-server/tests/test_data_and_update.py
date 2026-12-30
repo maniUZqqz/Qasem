@@ -282,6 +282,8 @@ class Site:
     token = "TOK"
     enroll_key = "ENROLL-KEY"
     manifest_down = 0          # answer HTTP 503 to this many manifest requests (a site restart)
+    changes = False            # knows /update/changes/ (4.65)
+    part_zip = b""
     boot_zip = b""             # what /update/bootstrap/ serves (update.py + nm_data.py + nm_fetch.py)
 
 
@@ -305,7 +307,7 @@ class SiteHandler(BaseHTTPRequestHandler):
         if self.headers.get("Authorization") != "Node " + Site.token:
             return self._send(401, b'{"detail": "bad token"}')
         if self.path.startswith("/api/v1/compute/update/package/"):
-            body = Site.zip_bytes
+            body = Site.part_zip if "part=" in self.path else Site.zip_bytes
             if Site.corrupt:
                 body = body[:-10] + b"0123456789"
             rng = self.headers.get("Range")
@@ -334,6 +336,14 @@ class SiteHandler(BaseHTTPRequestHandler):
             if body.get("key") != Site.enroll_key:
                 return self._send(403, b'{"detail": "wrong key"}')
             return self._send(201, json.dumps({"name": body.get("name"), "token": Site.token, "created": True}).encode())
+        if self.path.startswith("/api/v1/compute/update/changes/") and Site.changes:
+            buf = io.BytesIO()
+            with zipfile.ZipFile(io.BytesIO(Site.zip_bytes)) as whole, zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+                for p in body["paths"]:
+                    z.writestr("processing-server/" + p, whole.read("processing-server/" + p))
+            Site.part_zip = buf.getvalue()
+            return self._send(200, json.dumps({"part": "a" * 16 + "-" + "b" * 16, "size": len(Site.part_zip),
+                                               "sha256": hashlib.sha256(Site.part_zip).hexdigest()}).encode())
         return self._send(404, b"{}")
 
     def _send(self, code, body, ctype="application/json"):
@@ -536,9 +546,12 @@ class UpdateTests(unittest.TestCase):
     def test_the_panels_update_asks_a_broken_line_again_and_says_when_it_failed(self):
         """آزمون: دستورِ پنل با خطِ ضعیف چند بار می‌پرسد و نشدن را «نشد» می‌گوید (۱۴۰۵/۱۰/۰۹: «done» می‌گفت و گره بیست دقیقه بی‌کار ماند)."""
         write(os.path.join(self.data, "node.json"), json.dumps({"site": "http://127.0.0.1:9", "token": "T"}))
-        with mock.patch.dict(os.environ, {"NM_UPDATE_ASKED": "1"}), mock.patch.object(update.time, "sleep") as nap:
+        # only update.py's own clock is replaced: patching time.sleep itself also counts the naps of other tests' threads
+        clock = mock.Mock(wraps=update.time)
+        clock.sleep = mock.Mock()
+        with mock.patch.dict(os.environ, {"NM_UPDATE_ASKED": "1"}), mock.patch.object(update, "time", clock):
             rc, lines = self.run_update(auto=True)
-        self.assertEqual((rc, nap.call_count), (1, 5))
+        self.assertEqual((rc, clock.sleep.call_count), (1, 5))
         self.assertIn("UPDATE FAILED", "\n".join(lines))
 
     def test_not_registered_and_unreachable_site(self):
@@ -594,6 +607,38 @@ class UpdateTests(unittest.TestCase):
         for bad in ("../evil.py", "C:/x.py", "/etc/x", "a//b"):
             with self.assertRaises(update.UpdateError):
                 update.safe_join(self.code, bad)
+
+    def big_release(self):
+        """نسخه‌ای با یک فایلِ بزرگِ دست‌نخورده، تا بستهٔ کامل خیلی بزرگ‌تر از تفاوت باشد."""
+        big = os.urandom(200_000).hex()
+        write(os.path.join(self.code, "big.txt"), big)
+        Site.zip_bytes, Site.manifest = build_package(dict(self.new, **{"big.txt": big}), "2.0")
+        Site.manifest["changes_url"] = "/api/v1/compute/update/changes/"
+        self.addCleanup(setattr, Site, "changes", False)
+
+    def test_only_the_changed_files_travel(self):
+        """آزمون: گره فقط فایل‌های عوض‌شده را می‌گیرد، نه بستهٔ کامل را (خطِ ۱۶ کیلوبایتیِ ۱۴۰۵/۱۰/۰۹)؛ پشتیبان و نسخه مثلِ همیشه."""
+        self.big_release()
+        Site.changes = True
+        rc, lines = self.run_update()
+        self.assertEqual(rc, 0, lines)
+        self.assertEqual(self.read("agent.py"), AGENT_HEAD % "2.0")
+        got = [h for h in Site.hits if "package" in h]
+        self.assertTrue(got and all("part=" in h for h in got), got)
+        self.assertLess(len(Site.part_zip), 3000)
+        self.assertEqual(jload(os.path.join(self.code, ".nm-version.json"))["id"], Site.manifest["id"])
+
+    def test_the_whole_package_when_the_small_one_is_not_to_be_had(self):
+        """آزمون: سایت بستهٔ کوچک را نداد یا بیشترِ بستهٔ کامل قبلاً رسیده ⇒ همان بستهٔ کامل."""
+        self.big_release()
+        rc, lines = self.run_update()                                     # 404 for the small one
+        self.assertEqual((rc, self.read("agent.py")), (0, AGENT_HEAD % "2.0"), lines)
+        self.assertIn("taking the whole one", "\n".join(lines))
+        write(os.path.join(self.code, "agent.py"), AGENT_HEAD % "1.9")
+        Site.changes, Site.hits = True, []
+        rc, lines = self.run_update()                                     # the whole package is already on this disk
+        self.assertEqual((rc, self.read("agent.py")), (0, AGENT_HEAD % "2.0"), lines)
+        self.assertFalse([h for h in Site.hits if "part=" in h])
 
     def test_the_package_is_resumed_not_started_again(self):
         """Update.bat: a package that stopped half-way is continued with a Range request (the site supports it)."""

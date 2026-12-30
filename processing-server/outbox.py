@@ -30,6 +30,11 @@ import threading
 import time
 import urllib.parse
 
+try:
+    import packing
+except ImportError:                      # نیمه‌به‌روز: بی بسته‌بندی، مثلِ قبل
+    packing = None
+
 VERSION = "1.0"
 SMALL_FILE = 4 << 20                      # up to here a file travels in the multipart upload, above it in resumable chunks
 CHUNK = 4 << 20
@@ -96,13 +101,22 @@ class Pace:
         """با تکهٔ بزرگ شروع می‌شود؛ خطِ سالم هیچ فرقی نمی‌بیند."""
         self.size = CHUNK
         self.weak = False
+        self.rate = 0.0
 
-    def good(self, sent):
-        """این تکه رسید. ورودی: چند بایت بود."""
+    def good(self, sent, seconds=0.0):
+        """این تکه رسید. ورودی: چند بایت بود و چند ثانیه طول کشید."""
+        if seconds > 0 and sent >= 32768:
+            now = sent / seconds
+            self.rate = now if not self.rate else 0.5 * self.rate + 0.5 * now
         if sent >= self.size:
             self.size = min(CHUNK, self.size * 2)
         if self.size >= CHUNK:
             self.weak = False
+
+    @property
+    def slow(self):
+        """خط تنگ است (قطع می‌شود یا کمتر از ``packing.SLOW_RATE`` می‌برد)؟ آن‌وقت عکس کوچک‌شده می‌رود."""
+        return self.weak or bool(packing and 0 < self.rate < packing.SLOW_RATE)
 
     def bad(self):
         """خط وسطِ ارسال قطع شد."""
@@ -261,6 +275,7 @@ class Outbox:
         self.lock = threading.Lock()
         self.busy = set()
         self.pace = Pace()
+        self.known = packing.Known(os.path.join(os.path.dirname(os.path.abspath(root)), "known")) if packing else None      # what this PC made or got
         self.sleep = time.sleep
 
     # ---- writing
@@ -320,9 +335,11 @@ class Outbox:
         فراخوانی می‌کند: sha256_file.
         فراخوانی‌شده از: متدهای همین کلاس: deliver.
         """
+        base = "/api/v1/compute/jobs/%s/chunks/%s/" % (uid, urllib.parse.quote(name))
+        whole, own = os.path.getsize(path), path
+        path, packed = self._packed(site, base, path)
         total = os.path.getsize(path)
         sha = sha256_file(path)
-        base = "/api/v1/compute/jobs/%s/chunks/%s/" % (uid, urllib.parse.quote(name))
         offset, broken, spoke = None, 0, False
         with open(path, "rb") as fh:
             while True:
@@ -330,13 +347,14 @@ class Outbox:
                     if offset is None:                     # at the start and after every break: what has really arrived?
                         r = site.get_json(base, timeout=30) or {}
                         spoke = True
-                        if r.get("complete") and int(r.get("final_size") or 0) == total:
+                        if r.get("complete") and (packed or int(r.get("final_size") or 0) == whole):
                             return                         # everything had arrived, only the answer was lost
                         offset = int(r.get("size") or 0)
                         offset = offset if 0 <= offset <= total else 0
                     fh.seek(offset)
                     chunk = fh.read(self.pace.size)
-                    q = urllib.parse.urlencode({"offset": offset, "total": total, "sha256": sha})
+                    q = urllib.parse.urlencode(dict({"offset": offset, "total": total, "sha256": sha}, **({"pack": packed} if packed else {})))
+                    t0 = time.monotonic()
                     r = site._req("PUT", base + "?" + q, chunk, {"Content-Type": "application/octet-stream"}, timeout=self.pace.timeout(len(chunk)))
                 except self.agent.JobLost:
                     raise
@@ -356,12 +374,34 @@ class Outbox:
                     self.sleep(min(20, 2 * broken))
                     continue
                 broken = 0
-                self.pace.good(len(chunk))
+                self.pace.good(len(chunk), time.monotonic() - t0)
                 offset = int((r or {}).get("size") or offset + len(chunk))
                 if say:
                     say("upload %s %d%%" % (name, int(100 * offset / max(1, total))))
                 if (r or {}).get("complete") or offset >= total:
+                    if not packed or (r or {}).get("sha256"):
+                        self._keep(own, r["sha256"] if packed else None)
                     return
+
+    def _keep(self, path, sha=None):
+        """نسخه‌ای از نتیجهٔ رسیده را نگه می‌دارد، چون ورودیِ کارِ بعدی خیلی وقت‌ها همین است (عکس ⇐ کلیپ). ``sha``: چکیدهٔ نسخهٔ سایت."""
+        if self.known and os.path.getsize(path) >= packing.MIN_BYTES:
+            self.known.keep(path, sha)
+
+    def _packed(self, site, base, path):
+        """روی خطِ تنگ عکسِ PNG را کوچک می‌کند، اگر سایت بلد است دوباره بازش کند (``packs`` در جوابِ «چقدر رسیده؟»).
+
+        ورودی: سایت، نشانیِ خروجی، فایل؛ خروجی: (فایلی که باید برود، نامِ بسته‌بندی یا ''). فایلِ کوچک کنارِ نتیجه می‌ماند تا بعد از قطعی همان ادامه یابد."""
+        if packing is None or not self.pace.slow or not path.lower().endswith(".png"):
+            return path, ""
+        small = os.path.join(os.path.dirname(os.path.dirname(path)), "packed", os.path.basename(path) + "." + packing.KIND)
+        if not os.path.isfile(small):
+            if packing.KIND not in ((site.get_json(base, timeout=30) or {}).get("packs") or []):
+                return path, ""
+            os.makedirs(os.path.dirname(small), exist_ok=True)
+            if not packing.pack(path, small):
+                return path, ""
+        return small, packing.KIND
 
     def deliver(self, site, uid, say=None):
         """Try to send one entry. Returns 'done' | 'retry' | 'dropped' | 'wait' (2.47: HTTP 507, the site's disk is full - kept,
@@ -386,7 +426,7 @@ class Outbox:
             try:
                 uploaded = set(m.get("uploaded") or [])
                 # بارِ اول روی خطِ سالم فایلِ کوچک یک‌جا می‌رود؛ خطی که قطع می‌شود همه را تکه‌تکه می‌گیرد
-                whole = SMALL_FILE if m["tries"] == 1 and not self.pace.weak else 0
+                whole = SMALL_FILE if m["tries"] == 1 and not self.pace.slow else 0
                 small = [f for f in m.get("files", []) if f["name"] not in uploaded and f["size"] <= whole]
                 big = [f for f in m.get("files", []) if f["name"] not in uploaded and f["size"] > whole]
                 for i in range(0, len(small), 4):
@@ -395,7 +435,11 @@ class Outbox:
                     for f in batch:
                         with open(os.path.join(d, "outputs", f["name"]), "rb") as fh:
                             files["file_" + f["name"]] = (f["name"], fh.read())
-                    site.upload("/api/v1/compute/jobs/%s/upload/" % uid, files, timeout=send_timeout(sum(f["size"] for f in batch)), attempts=1)
+                    t0, weight = time.monotonic(), sum(f["size"] for f in batch)
+                    site.upload("/api/v1/compute/jobs/%s/upload/" % uid, files, timeout=send_timeout(weight), attempts=1)
+                    self.pace.good(weight, time.monotonic() - t0)
+                    for f in batch:
+                        self._keep(os.path.join(d, "outputs", f["name"]))
                     uploaded.update(f["name"] for f in batch)
                     m["uploaded"] = sorted(uploaded)
                     _jwrite(mpath, m)

@@ -107,6 +107,36 @@ class UpdatePackageTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(zipfile.ZipFile(io.BytesIO(b"".join(r.streaming_content))).testzip(), None)
 
+    def test_a_node_can_take_only_the_changed_files(self):
+        """آزمون: زیپِ کوچکِ «فقط همین فایل‌ها» درست، تکرارپذیر و با Range است؛ نامِ ناشناخته ۴۰۰، ساختِ کهنه ۴۱۰، بی‌توکن ۴۰۱/۴۰۳."""
+        m = self.nc.get("/api/v1/compute/update/").data
+        url, one = m["changes_url"], m["files"][0]
+        ask = lambda body, c=self.nc: c.post(url, body, format="json")  # noqa: E731
+        r = ask({"zip": m["zip_sha256"], "paths": [one["path"]]})
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(ask({"zip": m["zip_sha256"], "paths": [one["path"]]}).data, r.data, "a broken download can go on")
+        get = "/api/v1/compute/update/package/?part=" + r.data["part"]
+        body = b"".join(self.nc.get(get).streaming_content)
+        self.assertEqual((len(body), hashlib.sha256(body).hexdigest()), (r.data["size"], r.data["sha256"]))
+        with zipfile.ZipFile(io.BytesIO(body)) as z:
+            self.assertEqual(z.namelist(), ["processing-server/" + one["path"]])
+            self.assertEqual(hashlib.sha256(z.read(z.namelist()[0])).hexdigest(), one["sha256"])
+        half = self.nc.get(get, HTTP_RANGE="bytes=50-")
+        self.assertEqual((half.status_code, b"".join(half.streaming_content)), (206, body[50:]))
+        self.assertEqual(ask({"zip": m["zip_sha256"], "paths": ["../settings.py"]}).status_code, 400)
+        self.assertEqual(ask({"zip": m["zip_sha256"], "paths": []}).status_code, 400)
+        self.assertEqual(ask({"zip": "0" * 64, "paths": [one["path"]]}).status_code, 410)
+        self.assertEqual(self.nc.get("/api/v1/compute/update/package/?part=../../x").status_code, 410)
+        self.assertIn(ask({"zip": m["zip_sha256"], "paths": [one["path"]]}, APIClient()).status_code, (401, 403))
+
+    def test_the_two_copies_of_packing_are_one_file(self):
+        """آزمون: packing.py ِ سایت و گره بایت‌به‌بایت یکی است (هر دو سرِ خط باید یک چیز بفهمند)."""
+        from django.conf import settings
+
+        here = Path(__file__).with_name("packing.py")
+        node = Path(settings.BASE_DIR).parent / "processing" / "packing.py"
+        self.assertEqual(here.read_bytes(), node.read_bytes())
+
     def test_package_download_resumes_with_range(self):
         """آزمون: دانلودِ بسته با Range ازسر گرفته می‌شود."""
         m = U.current_manifest()

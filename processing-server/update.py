@@ -325,6 +325,36 @@ def download(site, token, manifest, folder, attempts=4, timeout=60, out=print, s
     return dest
 
 
+def download_changes(site, token, manifest, write, folder, timeout=60, out=print, stall=STALL_MANUAL):
+    """فقط فایل‌های عوض‌شده را از سایت می‌گیرد (زیپِ کوچک، با ادامه بعد از قطعی). خروجی: مسیرِ زیپ، یا None ⇒ بستهٔ کامل گرفته شود.
+
+    ۱۴۰۵/۱۰/۰۹: روی خطِ ۱۶ کیلوبایتی بستهٔ ۱۵ مگابایتی بیشتر از یک ربع راه داشت، در حالی که بینِ دو نسخه چند صد کیلوبایت فرق است.
+
+    Only the changed files, as a small resumable zip; None means: take the whole package instead."""
+    size = int(manifest.get("zip_size") or 0)
+    have = os.path.join(folder, "package-%s.zip" % manifest["zip_sha256"][:16])
+    got = max([os.path.getsize(p) for p in (have, have + ".part") if os.path.isfile(p)] or [0])
+    if not manifest.get("changes_url") or not write or not size or sum(f["size"] for f in write) > 0.7 * sum(f["size"] for f in manifest["files"]):
+        return None
+    body = json.dumps({"zip": manifest["zip_sha256"], "paths": [f["path"] for f in write]}).encode("utf-8")
+    req = urllib.request.Request(site + manifest["changes_url"], data=body, method="POST",
+                                 headers={"Content-Type": "application/json", "User-Agent": UA, "Authorization": "Node " + token})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            d = json.loads(r.read().decode("utf-8"))
+        if int(d["size"]) >= size - got:                         # بیشترِ بستهٔ کامل از قبل رسیده است
+            return None
+        os.makedirs(folder, exist_ok=True)
+        dest = os.path.join(folder, "package-%s.zip" % d["part"])
+        nm_fetch.fetch_with_progress(site + (manifest.get("url") or "/api/v1/compute/update/package/") + "?part=" + d["part"], dest, out=out,
+                                     headers={"Authorization": "Node " + token}, size=int(d["size"]), sha256=d["sha256"], stall=stall,
+                                     timeout=timeout, label="changed files", sleep=lambda s: time.sleep(s))
+        return dest
+    except (urllib.error.URLError, OSError, ValueError, KeyError, TypeError, nm_fetch.FetchError) as e:
+        out("  the small package was not available (%s) - taking the whole one" % str(e)[:120])
+        return None
+
+
 # ───────────────────────────────────────────── plan / apply / roll back
 
 def plan(manifest, root=None):
@@ -862,7 +892,8 @@ def run(auto=False, check_only=False, out=print, root=None, bat=False, stop_node
             out("UPDATE NOT DONE - nothing was changed.")
             return 1
         try:
-            zpath = download(site, token, manifest, upd_dir(root), out=out, stall=stall)
+            zpath = (download_changes(site, token, manifest, write, upd_dir(root), out=out, stall=stall)
+                     or download(site, token, manifest, upd_dir(root), out=out, stall=stall))
             backup = apply(manifest, zpath, write, retire, root, out)
         except (UpdateError, OSError, zipfile.BadZipFile) as e:
             out(("Update not applied: %s" if quiet else "UPDATE FAILED: %s") % e)

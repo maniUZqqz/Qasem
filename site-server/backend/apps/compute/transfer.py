@@ -30,7 +30,7 @@ from django.http import StreamingHttpResponse
 from django.utils import timezone
 from rest_framework.response import Response
 
-from . import services as SV
+from . import packing, services as SV
 from .api import _job_of, node_api
 
 ASSETS = "assets.json"
@@ -228,7 +228,10 @@ def output_chunks(request, uid, name):
     have = part.stat().st_size if part.is_file() else 0
     if request.method == "GET":
         return Response({"size": have, "complete": final.is_file() and not part.is_file(),
-                         "final_size": final.stat().st_size if final.is_file() else 0})
+                         "final_size": final.stat().st_size if final.is_file() else 0, "packs": [packing.KIND]})
+    pack = request.query_params.get("pack") or ""
+    if pack and pack != packing.KIND:
+        return Response({"error": "بسته‌بندیِ ناشناخته"}, status=400)
     try:
         offset = int(request.query_params.get("offset", ""))
         total = int(request.query_params.get("total", ""))
@@ -272,6 +275,15 @@ def output_chunks(request, uid, name):
         if sha and file_sha256(part) != sha:
             part.unlink(missing_ok=True)
             return Response({"size": 0, "error": "sha256"}, status=422)
+        if pack:                                        # عکس برای خطِ تنگ کوچک شده بود؛ همین‌جا دوباره PNG می‌شود
+            try:
+                packing.unpack(part, final)
+            except ValueError as exc:
+                logger.warning("compute: packed output %s/%s: %s", job.uid, name, exc)
+                part.unlink(missing_ok=True)
+                return Response({"size": 0, "error": "pack"}, status=422)
+            part.unlink(missing_ok=True)
+            return Response({"size": size, "complete": True, "sha256": file_sha256(final)})      # گره همین عکس را با این نام نگه می‌دارد
         os.replace(part, final)
         return Response({"size": size, "complete": True})
     return Response({"size": size, "complete": False})

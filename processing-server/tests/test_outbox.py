@@ -241,6 +241,89 @@ class OutboxTests(unittest.TestCase):
         self.assertEqual(self.box.deliver(self.site, "w3"), "done")
         self.assertEqual((self.site.chunk_calls, self.site.upload_calls), (0, 0))
 
+    def picture(self, name="shot.png", size=700):
+        """عکسِ رنگیِ شبیهِ خروجیِ مدل (با دانهٔ ریز، پس PNG ِ آن بزرگ است). خروجی: پوشهٔ نتیجه، بایت‌های عکس."""
+        from PIL import Image
+
+        d = os.path.join(self.tmp, "job-outputs")
+        shutil.rmtree(d, ignore_errors=True)
+        os.makedirs(d)
+        im = Image.effect_mandelbrot((size, size), (-2, -1.5, 1, 1.5), 60).convert("RGB")
+        im = Image.blend(im, Image.effect_noise((size, size), 30).convert("RGB"), 0.25)
+        im.save(os.path.join(d, name))
+        with open(os.path.join(d, name), "rb") as fh:
+            return d, fh.read()
+
+    def test_a_picture_travels_small_over_a_slow_line_and_whole_over_a_healthy_one(self):
+        """آزمون: روی خطِ کند عکس به‌صورتِ WebP می‌رود (سایت دوباره PNG می‌کندش) و نسخه‌اش با چکیدهٔ سایت این‌جا می‌ماند؛ خطِ سالم و سایتِ قدیمی ⇒ خودِ PNG."""
+        asked, real = [], self.site._req
+
+        def put(method, path, data=None, headers=None, timeout=60, raw=False):
+            """سایتی که بستهٔ کوچک را می‌شناسد."""
+            asked.append(dict(urllib.parse.parse_qsl(path.split("?", 1)[1])))
+            r = real(method, path, data, headers, timeout, raw)
+            return dict(r, sha256="ab" * 32) if r.get("complete") and asked[-1].get("pack") else r
+        self.site._req = put
+        self.site.get_json = lambda path, timeout=30: {"size": len(self.site.parts.get("shot.png", b"")), "packs": ["webp"]}
+        self.box.pace.good(100_000, 6.0)                              # 16 KB/s
+        self.assertTrue(self.box.pace.slow and not self.box.pace.weak)
+        d, png = self.picture()
+        self.box.stash("p1", "comfy.graph", True, "", {}, d)
+        self.assertEqual(self.box.deliver(self.site, "p1"), "done")
+        self.assertEqual(self.site.uploaded["shot.png"][8:12], b"WEBP")
+        self.assertLess(len(self.site.uploaded["shot.png"]), 0.6 * len(png))
+        self.assertEqual({a["pack"] for a in asked}, {"webp"})
+        back = os.path.join(self.tmp, "again.png")
+        self.assertTrue(self.box.known.take("ab" * 32, back), "the site knows this picture by its own checksum")
+        with open(back, "rb") as fh:
+            self.assertEqual(fh.read(), png)
+
+        self.site.get_json = lambda path, timeout=30: {"size": 0}     # a site older than 4.65
+        d, png = self.picture()
+        self.box.stash("p2", "comfy.graph", True, "", {}, d)
+        self.assertEqual(self.box.deliver(self.site, "p2"), "done")
+        self.assertEqual(self.site.uploaded["shot.png"], png)
+        self.site._req, self.box.pace = real, ob.Pace()               # a healthy line: one request with the picture itself
+        d, png = self.picture()
+        self.box.stash("p3", "comfy.graph", True, "", {}, d)
+        n = self.site.upload_calls
+        self.assertEqual(self.box.deliver(self.site, "p3"), "done")
+        self.assertEqual((self.site.uploaded["shot.png"], self.site.upload_calls), (png, n + 1))
+        self.assertTrue(self.box.known.take(ob.hashlib.sha256(png).hexdigest(), back))
+
+    def test_masks_depth_and_small_pictures_are_never_packed(self):
+        """آزمون: نقاب و نقشهٔ عمق (که عددِ هر نقطه‌اش معنی دارد)، عکسِ کوچک و فایلِ خراب بسته‌بندی نمی‌شوند."""
+        from PIL import Image
+
+        d, _ = self.picture("a.png")
+        a, out = os.path.join(d, "a.png"), os.path.join(self.tmp, "x.webp")
+        for mode in ("L", "I;16"):
+            Image.frombytes(mode, (700, 700), os.urandom(700 * 700 * (2 if mode != "L" else 1))).save(a)
+            self.assertIsNone(ob.packing.pack(a, out), mode)
+        Image.new("RGB", (64, 64)).save(a)
+        self.assertIsNone(ob.packing.pack(a, out))
+        with open(a, "wb") as fh:
+            fh.write(os.urandom(300_000))
+        self.assertIsNone(ob.packing.pack(a, out))
+        with self.assertRaises(ValueError):
+            ob.packing.unpack(a, out)
+        self.assertFalse([n for n in os.listdir(self.tmp) if n.startswith("x.webp")])
+
+    def test_the_kept_files_stay_under_their_limit(self):
+        """آزمون: انبارِ فایل‌های آشنا از سقفش که گذشت کهنه‌ترها را پاک می‌کند."""
+        k = ob.packing.Known(os.path.join(self.tmp, "known"), limit=2500)
+        shas = []
+        for i in range(4):
+            p = os.path.join(self.tmp, "f%d" % i)
+            with open(p, "wb") as fh:
+                fh.write(bytes([i]) * 1000)
+            k.keep(p)
+            shas.append(ob.packing.digest(p))
+            os.utime(os.path.join(k.root, shas[-1]), (time.time() - 100 + i,) * 2) if i < 3 and os.path.exists(os.path.join(k.root, shas[-1])) else None
+        self.assertEqual([k.take(s, os.path.join(self.tmp, "o")) for s in shas], [False, False, True, True])
+        self.assertEqual(k.short().split(","), [shas[3][:12], shas[2][:12]])
+        self.assertFalse(k.take("../x", os.path.join(self.tmp, "o")) or k.take(None, os.path.join(self.tmp, "o")))
+
     def test_a_409_makes_it_continue_from_the_sites_size(self):
         """آزمون: «a 409 makes it continue from the sites size»"""
         ob.SMALL_FILE, ob.CHUNK = 10, 8

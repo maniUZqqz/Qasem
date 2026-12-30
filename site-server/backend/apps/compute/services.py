@@ -25,6 +25,7 @@ from django.db import transaction
 from django.db.models import F, Q
 from django.utils import timezone
 
+from . import packing
 from .dbretry import call_with_retry, is_lock_error, retry_on_lock
 from .models import ComputeJob, ComputeNode, capability_for
 
@@ -806,23 +807,34 @@ def adopt_orphan(job: ComputeJob, node: ComputeNode) -> bool:
     return bool(n)
 
 
-def package(job: ComputeJob) -> Path:
+def package(job: ComputeJob, known=()) -> Path:
     """بستهٔ کار برای گره: payload.json + فایل‌های ورودی.
+
+    ``known``: آغازِ چکیدهٔ فایل‌هایی که گره خودش دارد (سرآیندِ ``X-NM-Known``). آن‌ها در بسته نمی‌آیند و نامشان با چکیدهٔ کامل در
+    ``here`` ِ payload.json نوشته می‌شود. ۱۴۰۵/۱۰/۰۹: در چهار روز ۱۶۳ فایلِ ورودی رفت که بیشترِ حجمش تکراری بود یا همان گره ساخته بودش.
 
     یک بار ساخته می‌شود (ورودی‌ها بعد از ثبت عوض نمی‌شوند) و اتمی جایش می‌نشیند؛ وگرنه هر GET دوباره
     می‌نوشت و گرهٔ دیگری که هم‌زمان می‌خواند zip ِ نیمه‌نوشته می‌گرفت."""
     root = job_root(job)
-    path = root / "package.zip"
+    here = {}
+    if known:
+        for name, rel in (job.inputs or {}).items():
+            src = root / rel
+            if src.is_file() and src.stat().st_size >= packing.MIN_BYTES:
+                sha = packing.digest(src)
+                if sha[:packing.SHORT] in known:
+                    here[name] = sha
+    path = root / ("package-%s.zip" % hashlib.sha256("|".join(sorted(here)).encode("utf-8")).hexdigest()[:10] if here else "package.zip")
     if path.is_file():
         return path
     tmp = root / f"package.{uuid.uuid4().hex[:8]}.tmp"
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("payload.json", json.dumps({"uid": str(job.uid), "kind": job.kind, "payload": job.payload,
-                                                "inputs": job.inputs, "timeout_s": job.timeout_s},
+                                                "inputs": job.inputs, "timeout_s": job.timeout_s, **({"here": here} if here else {})},
                                                ensure_ascii=False))
         for name, rel in (job.inputs or {}).items():
             src = root / rel
-            if src.is_file():
+            if src.is_file() and name not in here:
                 zf.write(src, f"inputs/{name}")
     try:
         os.replace(tmp, path)

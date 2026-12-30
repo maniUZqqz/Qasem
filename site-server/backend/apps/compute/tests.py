@@ -125,6 +125,40 @@ class ComputeQueueTests(TestCase):
         self.assertEqual(SV.package(job).stat().st_mtime_ns, stamp)
         self.assertFalse(list(first.parent.glob("package.*.tmp")))
 
+    def test_a_file_the_node_has_stays_out_of_the_package(self):
+        """آزمون: گره آغازِ چکیدهٔ فایل‌هایش را می‌گوید؛ همان فایل در بسته نمی‌آید و نام و چکیدهٔ کاملش در payload.json است. فایلِ کوچک همیشه می‌آید."""
+        import hashlib
+        import json
+        import os
+        import tempfile
+        import zipfile
+        from pathlib import Path
+
+        from rest_framework.test import APIClient
+
+        big, small = os.urandom(300_000), b"tiny"
+        with tempfile.TemporaryDirectory() as d:
+            files = {"big.png": Path(d) / "big.png", "small.png": Path(d) / "small.png"}
+            files["big.png"].write_bytes(big)
+            files["small.png"].write_bytes(small)
+            job = SV.enqueue("comfy.graph", {"graph": {"x": 77}}, files=files)
+        self.assertEqual(SV.claim(self.a).pk, job.pk)
+        sha = hashlib.sha256(big).hexdigest()
+        c, url = APIClient(), f"/api/v1/compute/jobs/{job.uid}/package/"
+
+        def names(**head):
+            """نام‌های داخلِ بسته و فهرستِ «خودت داری»."""
+            r = c.get(url, HTTP_AUTHORIZATION=f"Node {self.a.token}", **head)
+            p = SV.job_root(job) / "got.zip"
+            p.write_bytes(b"".join(r.streaming_content))
+            with zipfile.ZipFile(p) as z:
+                return sorted(n for n in z.namelist() if n.startswith("inputs/")), json.loads(z.read("payload.json")).get("here")
+        both = (["inputs/big.png", "inputs/small.png"], None)
+        self.assertEqual(names(), both)
+        self.assertEqual(names(HTTP_X_NM_KNOWN="0" * 12 + "," + hashlib.sha256(small).hexdigest()[:12]), both)
+        self.assertEqual(names(HTTP_X_NM_KNOWN="0" * 12 + "," + sha[:12]), (["inputs/small.png"], {"big.png": sha}))
+        self.assertEqual(names(), both, "the whole package is still there for another node")
+
     def test_summary_counts_only_true_flags(self):
         """آزمون: خلاصه فقط پرچم‌های درست را می‌شمارد."""
         self.a.capabilities = {"comfyui": True, "slots": 2, "comfy_nodes": ["LoadImage"], "gpu": "RTX", "photo": False}

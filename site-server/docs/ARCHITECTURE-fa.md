@@ -1008,5 +1008,9 @@ SPA با React 18 + TypeScript + Vite + Tailwind 4، زیرِ `/panel/` (`vite.c
 - **کپشن برای همین کالا دعوت می‌کند:** `caption_rules.without_foreign_call` فروشِ کالای دیگر («۵۰ توکن را تهیه کنید») را از تهِ متن برمی‌دارد و `shop_call` خواستهٔ صاحبِ فروشگاه را به درخواستِ دوم می‌دهد. `fa_register.reader_verb` فعلِ سوم‌شخص را وسطِ حرف زدن با «شما» درست می‌کند (همتا: `instai/publishing/fa_register.py`).
 - **یک عدد خلاصه نیست:** کاتالوگ و ارائه وقتی فقط یک ردیف دارند کارتِ «آمار» نمی‌سازند (`catalog_doc`، `deck_doc.auto_facts`).
 
-همتای InstAI ۰٫۴۳: `instai/remote/agent.py` ⇐ `Pace` و `_send_file`، `instai/jobs/worker_api.py` ⇐ `_output_piece`.
+- **عکس روی خطِ کند کوچک می‌رود (۴٫۶۵):** `processing/packing.py` (رونوشتِ بایت‌به‌بایتش در سایت: `apps/compute/packing.py`). وقتی خط کمتر از ۱۲۰ کیلوبایت در ثانیه می‌برد یا قطع می‌شود (`Pace.slow`)، عکسِ رنگی با WebP ِ کیفیتِ ۹۶ می‌رود که یک‌پنجمِ PNG است و `transfer.output_chunks` همان لحظه PNG ذخیره‌اش می‌کند. نقاب و نقشهٔ عمق هرگز فشرده نمی‌شود. خطِ سالم هیچ فرقی نمی‌بیند. سایتِ قدیمی که در جوابِ «چقدر رسیده؟» `packs` نمی‌گوید خودِ PNG را می‌گیرد.
+- **فایلی که گره دارد دوباره نمی‌رود (۴٫۶۵):** `packing.Known` نتیجه‌ها و ورودی‌های اخیر را (تا ۳ گیگابایت، در `<داده>/known`) با چکیده نگه می‌دارد. گره در گرفتنِ بستهٔ کار سرآیندِ `X-NM-Known` را می‌فرستد و `services.package` آن فایل‌ها را در بسته نمی‌گذارد (`here` در payload.json). در چهار روز از ۹۶ مگابایت ورودی ۴۸ مگابایت تکراری بود و ۱۷ مگابایت را خودِ گره ساخته بود.
+- **به‌روزرسانی فقط با فایل‌های عوض‌شده (۴٫۶۵):** `update.download_changes` از `POST update/changes/` یک زیپِ کوچک می‌گیرد (`updates.changes`)؛ بینِ دو نسخه چند صد کیلوبایت است، نه ۱۵ مگابایت. نشد ⇒ همان بستهٔ کامل.
+
+همتای InstAI ۰٫۴۴: `instai/remote/packing.py`، `instai/remote/agent.py` ⇐ `Pace`، `_send_file` و `download_inputs`، `instai/jobs/worker_api.py` ⇐ `_output_piece`.
 آزمون‌ها: `processing/tests/test_outbox.py`، `processing/tests/test_data_and_update.py`، `apps/compute/tests_platform.py`، `apps/content/tests_audio_studio.py`، `apps/design_studio/tests_market2.py`.

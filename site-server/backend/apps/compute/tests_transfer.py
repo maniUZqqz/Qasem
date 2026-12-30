@@ -97,7 +97,7 @@ class TransferTests(TestCase):
         """آزمون: آپلودِ ازسرگرفتنی در تکه‌ها با checksum."""
         total, sha = len(self.data), hashlib.sha256(self.data).hexdigest()
         q = lambda off: f"?offset={off}&total={total}&sha256={sha}"  # noqa: E731
-        self.assertEqual(self.get("/chunks/render.mp4/").json(), {"size": 0, "complete": False, "final_size": 0})
+        self.assertEqual(self.get("/chunks/render.mp4/").json(), {"size": 0, "complete": False, "final_size": 0, "packs": ["webp"]})
         r = self.put("/chunks/render.mp4/" + q(0), self.data[:300_000])
         self.assertEqual((r.status_code, r.json()), (200, {"size": 300_000, "complete": False}))
         self.assertEqual(self.get("/chunks/render.mp4/").json()["size"], 300_000, "a node that lost its connection asks and continues")
@@ -111,6 +111,29 @@ class TransferTests(TestCase):
         self.assertEqual(final.read_bytes(), self.data)
         self.assertFalse(final.with_name("render.mp4.part").exists())
         self.assertTrue(self.get("/chunks/render.mp4/").json()["complete"])
+
+    def test_a_packed_picture_becomes_a_png_again(self):
+        """آزمون: عکسی که برای خطِ تنگ WebP شده در سایت PNG ذخیره می‌شود و چکیدهٔ همان PNG برمی‌گردد؛ بستهٔ خراب یا ناشناخته رد می‌شود."""
+        import io
+
+        from PIL import Image
+
+        im = Image.effect_mandelbrot((320, 200), (-2, -1, 1, 1), 50).convert("RGB")
+        buf = io.BytesIO()
+        im.save(buf, "WEBP", quality=96)
+        raw = buf.getvalue()
+        q = lambda b, off=0, kind="webp": f"?offset={off}&total={len(b)}&sha256={hashlib.sha256(b).hexdigest()}&pack={kind}"  # noqa: E731
+        self.assertEqual(self.put("/chunks/a.png/" + q(raw), raw[:900]).json(), {"size": 900, "complete": False})
+        r = self.put("/chunks/a.png/" + q(raw, 900), raw[900:]).json()
+        final = SV.output_path(self.job, "a.png")
+        self.assertEqual(r, {"size": len(raw), "complete": True, "sha256": hashlib.sha256(final.read_bytes()).hexdigest()})
+        with Image.open(final) as back:
+            self.assertEqual((back.format, back.mode, back.size), ("PNG", "RGB", (320, 200)))
+        self.assertEqual([p.name for p in final.parent.iterdir()], ["a.png"])
+        junk = b"not a picture" * 40
+        r = self.put("/chunks/b.png/" + q(junk), junk)
+        self.assertEqual((r.status_code, r.json()["error"], SV.output_path(self.job, "b.png").exists()), (422, "pack", False))
+        self.assertEqual(self.put("/chunks/b.png/" + q(raw, kind="zip"), raw).status_code, 400)
 
     def test_a_wrong_checksum_throws_the_file_away_and_oversize_is_refused(self):
         """آزمون: checksum ِ غلط فایل را دور می‌اندازد و حجمِ بیش‌ازحد رد می‌شود."""

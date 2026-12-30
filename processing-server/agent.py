@@ -151,7 +151,7 @@ import uuid
 import zipfile
 from datetime import datetime, timezone
 
-VERSION = "2.64"  # 2.64: به‌روزرسانیِ پنل با اینترنتِ ضعیف شش بار می‌پرسد و اگر نشد «نشد» می‌گوید؛ 2.63: نشانِ برندی که مدل روی لباس کشیده از کلیپ پاک می‌شود (brandmark.py)؛ ضبط سرِ مکث‌ها بریده و هر تکه جدا شنیده می‌شود تا جملهٔ آرام جا نیفتد (asr_pieces.py)؛ 2.62: نوبتِ کارت با InstAI ِ همین رایانه یکی‌درمیان است (gpu_turn.py)؛ نگهبانِ ویدیو دست‌ها را می‌شمارد تا آدمِ سه‌دست پذیرفته نشود (بستهٔ vguard-hands)؛ 2.61: لب‌خوانی ffmpeg ِ خودِ بستهٔ ویدیو را پیدا می‌کند (پیش از این همیشه بی‌خروجی می‌ماند)؛ نامِ کارها در صفحهٔ «الان» می‌گوید عکس برای چیست (قابِ اولِ ویدیو یا عکسِ تبلیغاتی)؛ 2.60: هر جملهٔ گویندگی بعد از گفتن شنیده می‌شود و اگر واژه‌ای غلط بود دوباره گفته می‌شود (hear.py، payload.check)؛ 2.59: مدلی که از قبل روی کارت است دیگر ۱۴ ثانیه منتظرِ خالی‌شدنِ کارت نمی‌ماند (`card_is_ready`)؛ موسیقی فشرده (m4a) فرستاده می‌شود تا کارت پشتِ ارسال نماند؛ 2.58: هنگامِ ارسالِ تکه‌تکهٔ ویدیو کارت برای کارِ بعدی آزاد است؛ سنجشِ تلفظ با MOSS موتورش را روشن می‌کند و موتورِ خاموش زود گفته می‌شود؛ 2.57: نام‌های خودِ فروشگاه به مدلِ شنیدن گفته می‌شود (payload.hint)؛ 2.56: رنگِ پهلو و پشتِ مدلِ سه‌بعدی از خودِ عکس، بی عبورِ عکس از سطحِ جلو؛ ریلزِ چندزاویه با ضلعِ کوتاهِ ۷۲۰ تا ۱۰۸۰
+VERSION = "2.65"  # 2.65: روی خطِ تنگ عکس با WebP می‌رود و سایت دوباره PNG می‌کندش، فایلی که همین رایانه دارد دوباره فرستاده نمی‌شود (packing.py) و به‌روزرسانی فقط فایل‌های عوض‌شده را می‌گیرد؛ 2.64: به‌روزرسانیِ پنل با اینترنتِ ضعیف شش بار می‌پرسد و اگر نشد «نشد» می‌گوید؛ 2.63: نشانِ برندی که مدل روی لباس کشیده از کلیپ پاک می‌شود (brandmark.py)؛ ضبط سرِ مکث‌ها بریده و هر تکه جدا شنیده می‌شود تا جملهٔ آرام جا نیفتد (asr_pieces.py)؛ 2.62: نوبتِ کارت با InstAI ِ همین رایانه یکی‌درمیان است (gpu_turn.py)؛ نگهبانِ ویدیو دست‌ها را می‌شمارد تا آدمِ سه‌دست پذیرفته نشود (بستهٔ vguard-hands)؛ 2.61: لب‌خوانی ffmpeg ِ خودِ بستهٔ ویدیو را پیدا می‌کند (پیش از این همیشه بی‌خروجی می‌ماند)؛ نامِ کارها در صفحهٔ «الان» می‌گوید عکس برای چیست (قابِ اولِ ویدیو یا عکسِ تبلیغاتی)؛ 2.60: هر جملهٔ گویندگی بعد از گفتن شنیده می‌شود و اگر واژه‌ای غلط بود دوباره گفته می‌شود (hear.py، payload.check)؛ 2.59: مدلی که از قبل روی کارت است دیگر ۱۴ ثانیه منتظرِ خالی‌شدنِ کارت نمی‌ماند (`card_is_ready`)؛ موسیقی فشرده (m4a) فرستاده می‌شود تا کارت پشتِ ارسال نماند؛ 2.58: هنگامِ ارسالِ تکه‌تکهٔ ویدیو کارت برای کارِ بعدی آزاد است؛ سنجشِ تلفظ با MOSS موتورش را روشن می‌کند و موتورِ خاموش زود گفته می‌شود؛ 2.57: نام‌های خودِ فروشگاه به مدلِ شنیدن گفته می‌شود (payload.hint)؛ 2.56: رنگِ پهلو و پشتِ مدلِ سه‌بعدی از خودِ عکس، بی عبورِ عکس از سطحِ جلو؛ ریلزِ چندزاویه با ضلعِ کوتاهِ ۷۲۰ تا ۱۰۸۰
 # 2.54: ساختِ شخصیتِ برند خودش ComfyUI را روشن می‌کند؛ ComfyUI بعد از ده دقیقه بی‌کاری رم و حافظهٔ کارت را پس می‌دهد
 START_TIME = time.time()                                          # this process started now (the panel checks the agent really restarted)
 HERE = os.path.dirname(os.path.abspath(__file__))                 # the code (replaced by every update)
@@ -1024,17 +1024,20 @@ class Site:
         """
         return self._req("GET", path, timeout=timeout)
 
-    def download(self, path, dest, timeout=600, attempts=5):
+    def download(self, path, dest, timeout=600, attempts=5, extra=None):
         """Streamed download with a short read timeout and a size check, retried: on a flaky line a body can stop
         half-way (seen 1405/07/27: 45 KB of 873 KB, then silence) and a single long read would hang the job.
         Agent 2.11: what already arrived (<dest>.part) is kept and asked for again with `Range: bytes=N-` (a site that answers 200
-        instead of 206 simply sends the whole file again), so a big job package survives a line that drops several times."""
+        instead of 206 simply sends the whole file again), so a big job package survives a line that drops several times.
+        `extra`: more request headers. The attempts are counted from the last byte that arrived (2.65: a weak line)."""
         last = None
         tmp = dest + ".part"
-        for attempt in range(1, attempts + 1):
+        attempt = done = tried = 0
+        while attempt < attempts:
+            attempt, tried = attempt + 1, tried + 1
             try:
                 have = os.path.getsize(tmp) if os.path.isfile(tmp) else 0
-                headers = {"Authorization": "Node " + self.token}
+                headers = dict(extra or {}, Authorization="Node " + self.token)
                 if have:
                     headers["Range"] = "bytes=%d-" % have
                 req = urllib.request.Request(self.base + path, headers=headers)
@@ -1053,8 +1056,8 @@ class Site:
                 if expected and got != expected:
                     raise OSError("truncated download: %d of %d bytes" % (got, expected))
                 os.replace(tmp, dest)
-                if attempt > 1:
-                    log("download ok on attempt %d (%d bytes%s)" % (attempt, got, ", resumed" if resumed else ""))
+                if tried > 1:
+                    log("download ok on attempt %d (%d bytes%s)" % (tried, got, ", resumed" if resumed else ""))
                 return
             except urllib.error.HTTPError as e:
                 if e.code == 416:                      # the kept part does not fit the file any more: start again
@@ -1069,6 +1072,9 @@ class Site:
                 last = e
             except (urllib.error.URLError, socket.timeout, OSError) as e:
                 last = e
+            have = os.path.getsize(tmp) if os.path.isfile(tmp) else 0
+            if have > done:                            # something arrived: a weak line, not a dead one
+                attempt, done = 1, have
             warn("download %s failed (attempt %d/%d): %s" % (path, attempt, attempts, last))
             time.sleep(min(30, 3 * attempt))
         raise SiteError("download failed after %d attempts: %s" % (attempts, last))
@@ -2843,18 +2849,44 @@ class Job:
         os.makedirs(self.outputs, exist_ok=True)
         pkg = os.path.join(self.dir, "package.zip")
         self.progress(0.01, "downloading inputs")
-        self.site.download("/api/v1/compute/jobs/%s/package/" % self.uid, pkg)
+        known = getattr(OUTBOX, "known", None)
+        self._package(pkg, known)
+        if self._unpack(pkg, known):
+            return
+        self._package(pkg, None)                       # a file the site counted on is gone from here: take the whole package
+        self._unpack(pkg, None)
+
+    def _package(self, pkg, known):
+        """بستهٔ کار را می‌گیرد و به سایت می‌گوید کدام فایل‌ها همین‌جا هست تا دوباره نفرستد (packing.Known؛ ۱۴۰۵/۱۰/۰۹ خطِ ۱۶ کیلوبایتی)."""
+        have = known.short() if known else ""
+        path = "/api/v1/compute/jobs/%s/package/" % self.uid
+        if have:
+            self.site.download(path, pkg, extra={"X-NM-Known": have})
+        else:
+            self.site.download(path, pkg)
+
+    def _unpack(self, pkg, known):
+        """بسته را باز می‌کند و فایل‌های آشنا را از انبارِ خودِ رایانه می‌گذارد. خروجی: False اگر یکی از آن‌ها دیگر این‌جا نیست."""
         with zipfile.ZipFile(pkg) as z:
+            fresh = []
             for member in z.namelist():
                 if member.startswith("inputs/") and not member.endswith("/"):
-                    with z.open(member) as src, open(os.path.join(self.inputs, os.path.basename(member)), "wb") as dst:
+                    fresh.append(os.path.join(self.inputs, os.path.basename(member)))
+                    with z.open(member) as src, open(fresh[-1], "wb") as dst:
                         shutil.copyfileobj(src, dst)
             try:
                 meta = json.loads(z.read("payload.json").decode("utf-8"))
+                for name, sha in (meta.get("here") or {}).items():
+                    if not (known and known.take(sha, os.path.join(self.inputs, os.path.basename(name)))):
+                        return False
                 self.payload = meta.get("payload") or self.payload
                 self.timeout_s = int(meta.get("timeout_s") or self.timeout_s)
             except (KeyError, ValueError):
                 pass
+        for p in fresh if known else ():
+            if os.path.getsize(p) >= outbox_mod.packing.MIN_BYTES:
+                known.keep(p)
+        return True
 
     def upload_outputs(self):
         """آپلودِ «outputs»
@@ -4598,7 +4630,7 @@ def h_node_models(job):
 # ───────────────────────────────────────────── code updates (update.py / Update.bat / the panel)
 
 CODE_FILES = ("agent.py", "nm_data.py", "nm_fetch.py", "update.py", "download_models.py", ".nm-version.json", "gpu.py", "ollama_jobs.py",
-              "outbox.py", "bootstrap.py", "autostart.py", "selftest_jobs.py", "asr_jobs.py", "abagram_jobs.py", "instance_lock.py", "gpu_turn.py", "model_auto.py", "up3d_jobs.py", "instai_jobs.py", "motionlib_jobs.py",
+              "outbox.py", "packing.py", "bootstrap.py", "autostart.py", "selftest_jobs.py", "asr_jobs.py", "abagram_jobs.py", "instance_lock.py", "gpu_turn.py", "model_auto.py", "up3d_jobs.py", "instai_jobs.py", "motionlib_jobs.py",
               "now_page.py", "now_info.py", "now_page.html")     # 2.45: «الان چه کاری انجام می‌شود» (node_helper.py restarts itself)
 CODE_FILES += ("asr_worker.py", "asr_pieces.py")  # 2.63: شنیدنِ تکه‌به‌تکه
 CODE_FILES += ("node_ready.py", "ollama_guard.py")              # 2.46: سخت‌سازیِ تولید (فایل‌های تازهٔ گره هم با به‌روزرسانیِ خودکار می‌روند)

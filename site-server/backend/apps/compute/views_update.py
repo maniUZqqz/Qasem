@@ -117,13 +117,34 @@ def package(request):
     """
     _node_or_staff(request)
     try:
-        path = U.package_path((request.query_params.get("zip") or "").strip().lower() or None)
+        part = (request.query_params.get("part") or "").strip().lower()
+        path = U.changes_path(part) if part else U.package_path((request.query_params.get("zip") or "").strip().lower() or None)
         m = U.current_manifest()
     except FileNotFoundError as exc:
         return Response({"error": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
     if path is None or not path.is_file():
         return Response({"error": "this build is gone - ask for the manifest again"}, status=status.HTTP_410_GONE)
     return ranged_file(request, path, "application/zip", "processing-server-%s.zip" % m.get("version", ""))
+
+
+@api_view(["POST"])
+@authentication_classes([NodeAuth] + list(api_settings.DEFAULT_AUTHENTICATION_CLASSES))
+@permission_classes([permissions.AllowAny])
+@throttle_classes([])
+def changes(request):
+    """POST {"zip": چکیدهٔ ساخت, "paths": [...]}: زیپِ کوچکِ فقط همان فایل‌ها را آماده می‌کند؛ خودش با `update/package/?part=` گرفته می‌شود (با Range).
+    ورودی: request؛ خروجی: Response با part، size، sha256؛ ساختِ کهنه ⇒ ۴۱۰، نامِ ناشناخته ⇒ ۴۰۰."""
+    _node_or_staff(request)
+    paths = request.data.get("paths") if isinstance(request.data, dict) else None
+    if not isinstance(paths, list) or not 0 < len(paths) <= 5000:
+        return Response({"error": "paths is needed"}, status=status.HTTP_400_BAD_REQUEST)
+    try:
+        r = U.changes(str(request.data.get("zip") or "").strip().lower(), paths)
+    except FileNotFoundError as exc:
+        return Response({"error": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+    except ValueError as exc:
+        return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+    return Response(r) if r else Response({"error": "this build is gone - ask for the manifest again"}, status=status.HTTP_410_GONE)
 
 
 @_public

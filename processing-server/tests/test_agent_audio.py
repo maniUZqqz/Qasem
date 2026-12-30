@@ -121,7 +121,7 @@ class FakeSite:
         self.posts.append((path, data))
         return {"cancel": False}
 
-    def download(self, path, dest, timeout=600, attempts=5):
+    def download(self, path, dest, timeout=600, attempts=5, extra=None):
         """تابعِ کمکیِ آزمون: دانلود (متدِ «download»)"""
         with zipfile.ZipFile(dest, "w") as z:
             z.writestr("payload.json", json.dumps({"payload": self.payload, "timeout_s": 600}))
@@ -225,6 +225,42 @@ class AgentAudioTests(unittest.TestCase):
         j = agent.Job(site, {"uid": "a%08x" % id(site), "kind": kind, "payload": payload})
         j.fetch()
         return j, site
+
+    def test_a_file_this_computer_has_is_not_sent_to_it_again(self):
+        """آزمون: گره می‌گوید کدام فایل‌ها را دارد، سایت آن‌ها را در بسته نمی‌گذارد و از انبارِ خودِ گره می‌آیند؛ گم شده بود ⇒ بستهٔ کامل."""
+        import outbox
+
+        box = outbox.Outbox(os.path.join(self.home, "outbox"), agent)
+        photo, asked = os.urandom(300_000), []
+        src = os.path.join(self.home, "photo.bin")
+        with open(src, "wb") as fh:
+            fh.write(photo)
+        sha = outbox.packing.digest(src)
+
+        class Knows(FakeSite):
+            """سایتی که سرآیندِ «این‌ها را دارم» را می‌فهمد."""
+            def download(self, path, dest, timeout=600, attempts=5, extra=None):
+                """تابعِ کمکیِ آزمون: بستهٔ کامل یا بستهٔ بی آن فایل"""
+                asked.append((extra or {}).get("X-NM-Known"))
+                lean = sha[:12] in (asked[-1] or "")
+                with zipfile.ZipFile(dest, "w") as z:
+                    z.writestr("payload.json", json.dumps(dict({"payload": {"n": 1}}, **({"here": {"image.png": sha}} if lean else {}))))
+                    if not lean:
+                        z.writestr("inputs/image.png", photo)
+
+        def run():
+            """یک کار. خروجی: بایت‌های عکسِ ورودی."""
+            j = agent.Job(Knows({}, None), {"uid": "k%d" % len(asked), "kind": "x", "payload": {}})
+            j.fetch()
+            with open(os.path.join(j.inputs, "image.png"), "rb") as fh:
+                return fh.read(), j.payload
+        with mock.patch.object(agent, "OUTBOX", box):
+            self.assertEqual(run(), (photo, {"n": 1}))                    # the first time it travels and is kept
+            self.assertEqual(run(), (photo, {"n": 1}))
+            self.assertEqual(asked, [None, sha[:12]])
+            with mock.patch.object(box.known, "take", lambda sha, dest: False):
+                self.assertEqual(run(), (photo, {"n": 1}))
+            self.assertEqual(asked[2:], [sha[:12], None])
 
     def manager(self, running=()):
         """تابعِ کمکیِ آزمون: تابعِ «manager»"""

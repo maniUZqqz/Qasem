@@ -404,7 +404,7 @@ def package(request, uid):
     فراخوانی‌ها: node_api، _job_of، SV.package، _byte_range، StreamingHttpResponse، path.stat.
     """
     node, job = _job_of(request, uid, adopt=False)
-    path = SV.package(job)
+    path = SV.package(job, {k for k in request.headers.get("X-NM-Known", "")[:4000].split(",") if len(k) >= 12})
     size = path.stat().st_size
     start = _byte_range(request.headers.get("Range", ""))
     if start is None or start == 0:

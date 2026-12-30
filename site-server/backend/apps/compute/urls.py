@@ -34,6 +34,7 @@ urlpatterns = [
     # به‌روزرسانیِ کدِ گره از خودِ سایت (توکنِ گره یا کارمند) — updates.py
     path("update/", views_update.manifest),
     path("update/package/", views_update.package),
+    path("update/changes/", views_update.changes),               # خطِ تنگ: زیپِ کوچکِ فقط فایل‌های عوض‌شده
     path("update/Update.bat", views_update.update_bat),            # همگانی (بی راز): دانلودِ Update.bat برای هر پوشهٔ نسخه
     path("update/bootstrap/", views_update.bootstrap),             # همگانی: ابزارِ کوچکِ به‌روزرسانی که Update.bat می‌گیرد
     path("downloads/", views_update.downloads),                    # اندازه + sha256 ِ فایل‌های بزرگِ سایت (توکنِ گره/کارمند)

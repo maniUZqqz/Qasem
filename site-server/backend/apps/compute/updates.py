@@ -160,7 +160,7 @@ def _build(src: Path, files, fp: str) -> dict:
     manifest = {"version": agent, "agent": agent, "downloader": _version_of(src / "download_models.py"),
                 "updater": _version_of(src / "update.py"), "id": content_id, "zip_sha256": zsha,
                 "zip_size": final.stat().st_size, "zip_name": final.name, "built": time.strftime("%Y-%m-%dT%H:%M:%S"),
-                "fingerprint": fp, "count": len(rows), "url": "/api/v1/compute/update/package/", "files": rows}
+                "changes_url": "/api/v1/compute/update/changes/", "fingerprint": fp, "count": len(rows), "url": "/api/v1/compute/update/package/", "files": rows}
     tmpm = out / ("manifest-%d.json.tmp" % os.getpid())
     tmpm.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
     os.replace(tmpm, out / "manifest.json")
@@ -206,6 +206,46 @@ def package_path(zip_sha: str | None = None) -> Path | None:
     if not re.fullmatch(r"[0-9a-f]{64}", zip_sha):
         return None
     p = build_dir() / ("package-%s.zip" % zip_sha[:16])
+    return p if p.is_file() else None
+
+
+def changes(zip_sha: str, paths) -> dict | None:
+    """زیپِ کوچکِ «فقط همین فایل‌ها» از یک ساختِ بسته، برای خطِ تنگ: ۱۵ مگابایت می‌شود چند صد کیلوبایت (۱۴۰۵/۱۰/۰۹).
+
+    ورودی: چکیدهٔ ساختِ بسته، نامِ فایل‌هایی که گره ندارد یا کهنه‌اند. خروجی: {"part", "size", "sha256"}؛ ساخت دیگر نیست ⇒ None؛ نامِ ناشناخته ⇒ ValueError.
+    همان درخواست همان فایل را می‌دهد، پس دانلودِ قطع‌شده از وسط ادامه پیدا می‌کند."""
+    base = package_path(zip_sha)
+    if base is None or not base.is_file():
+        return None
+    wanted = sorted({str(p) for p in paths})
+    part = "%s-%s" % (zip_sha[:16], hashlib.sha256("\n".join(wanted).encode("utf-8")).hexdigest()[:16])
+    out = build_dir() / ("changes-%s.zip" % part)
+    if not out.is_file():
+        with zipfile.ZipFile(base) as z:
+            missing = [p for p in wanted if PREFIX + p not in set(z.namelist())]
+            if missing or not wanted:
+                raise ValueError("not in this package: %s" % ", ".join(missing[:3]))
+            tmp = out.with_name(out.name + ".%d-%d.tmp" % (os.getpid(), threading.get_ident()))
+            with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as small:
+                for p in wanted:
+                    info = zipfile.ZipInfo(PREFIX + p, date_time=z.getinfo(PREFIX + p).date_time)
+                    info.compress_type, info.external_attr = zipfile.ZIP_DEFLATED, 0o644 << 16
+                    small.writestr(info, z.read(PREFIX + p))
+            os.replace(tmp, out)
+        for old in build_dir().glob("changes-*.zip*"):
+            try:
+                if time.time() - old.stat().st_mtime > 3 * 86400:
+                    old.unlink()
+            except OSError:
+                pass
+    return {"part": part, "size": out.stat().st_size, "sha256": _sha(out)}
+
+
+def changes_path(part: str) -> Path | None:
+    """فایلِ زیپِ کوچکی که `changes` ساخته. ورودی: کلیدش؛ خروجی: مسیر یا None."""
+    if not re.fullmatch(r"[0-9a-f]{16}-[0-9a-f]{16}", part or ""):
+        return None
+    p = build_dir() / ("changes-%s.zip" % part)
     return p if p.is_file() else None
 
 

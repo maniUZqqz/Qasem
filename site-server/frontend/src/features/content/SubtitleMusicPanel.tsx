@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, errorMessage } from "../../api/client";
+import FilePick from "../../components/FilePick";
 import SubtitleSwitch from "../../components/SubtitleSwitch";
 import MusicLibrary from "./MusicLibrary";
 import { useJobRunner } from "../../hooks/useJobRunner";
@@ -319,11 +320,9 @@ export default function SubtitleMusicPanel({
           <span className="self-center text-xs" style={{ color: "var(--text-3)" }}>
             یا فایل خودتان:
           </span>
-          <input
+          <FilePick
             ref={fileInput}
-            type="file"
             accept="audio/*"
-            className="text-sm"
             disabled={busy}
             onChange={(e) => {
               const file = e.target.files?.[0];

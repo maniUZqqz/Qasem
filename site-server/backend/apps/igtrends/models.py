@@ -42,6 +42,8 @@ class IgSeed(TimeStampedModel):
 
     class Meta:
         """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
+        verbose_name = "نقطهٔ شروعِ جست‌وجو"
+        verbose_name_plural = "نقطه‌های شروعِ جست‌وجو"
         ordering = ["kind", "value"]
         constraints = [models.UniqueConstraint(fields=["store", "kind", "value"], name="uniq_ig_seed")]
 
@@ -77,6 +79,8 @@ class IgAccount(TimeStampedModel):
 
     class Meta:
         """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
+        verbose_name = "صفحهٔ اینستاگرام"
+        verbose_name_plural = "صفحه‌های اینستاگرام"
         ordering = ["username"]
 
     def __str__(self):
@@ -132,6 +136,8 @@ class IgPost(TimeStampedModel):
 
     class Meta:
         """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
+        verbose_name = "پستِ اینستاگرام"
+        verbose_name_plural = "پست‌های اینستاگرام"
         ordering = ["-taken_at"]
         indexes = [models.Index(fields=["account", "-taken_at"])]
 
@@ -179,6 +185,8 @@ class IgHashtag(TimeStampedModel):
 
     class Meta:
         """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
+        verbose_name = "هشتگ"
+        verbose_name_plural = "هشتگ‌ها"
         ordering = ["-score", "tag"]
         constraints = [models.UniqueConstraint(fields=["store", "tag"], name="uniq_ig_hashtag")]
 
@@ -201,6 +209,8 @@ class IgAudio(TimeStampedModel):
 
     class Meta:
         """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
+        verbose_name = "صدای ترند"
+        verbose_name_plural = "صداهای ترند"
         ordering = ["-score", "title"]
         constraints = [models.UniqueConstraint(fields=["store", "key"], name="uniq_ig_audio")]
 
@@ -228,6 +238,8 @@ class IgTrendCluster(TimeStampedModel):
 
     class Meta:
         """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
+        verbose_name = "ترند"
+        verbose_name_plural = "ترندها"
         ordering = ["-score", "label"]
         constraints = [models.UniqueConstraint(fields=["store", "key"], name="uniq_ig_cluster")]
 
@@ -246,6 +258,11 @@ class IgStoreConfig(TimeStampedModel):
     seeded = models.BooleanField(default=False)                      # default seeds were applied once
     dirty = models.BooleanField(default=True)                        # new data since the clusters were built
     last_auto_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        """نامِ فارسی در ادمین."""
+        verbose_name = "تنظیمِ ترندِ فروشگاه"
+        verbose_name_plural = "تنظیم‌های ترندِ فروشگاه"
 
 
 class IgScanRun(TimeStampedModel):
@@ -286,6 +303,8 @@ class IgScanRun(TimeStampedModel):
 
     class Meta:
         """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
+        verbose_name = "دورِ جمع‌آوری"
+        verbose_name_plural = "دورهای جمع‌آوری"
         ordering = ["-created_at"]
 
     @property

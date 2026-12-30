@@ -174,8 +174,8 @@ function Body({ data }: { data: Dashboard }) {
         </Card>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+      <div className="grid gap-4">
+        <div className="min-w-0">
           <Card>
             <SectionTitle action={<Link to="/growth/leads" className="text-xs">همهٔ لیدها</Link>}>آخرین رویدادها</SectionTitle>
             {data.recent_activity.length === 0 ? (
@@ -205,22 +205,6 @@ function Body({ data }: { data: Dashboard }) {
             )}
           </Card>
         </div>
-        {data.coming_soon.length > 0 && (
-        <Card>
-          <SectionTitle>به‌زودی</SectionTitle>
-          <p className="mb-2 text-xs" style={{ color: "var(--text-3)" }}>
-            این بخش‌ها هنوز ساخته نشده‌اند و عددی ندارند؛ وقتی آماده شوند همین‌جا می‌آیند.
-          </p>
-          <ul className="space-y-2" data-testid="coming-soon">
-            {data.coming_soon.map((item) => (
-              <li key={item.key} className="flex items-start justify-between gap-2 text-sm" style={{ color: "var(--text-2)" }}>
-                <span>{item.title}</span>
-                <Badge>{item.milestone}</Badge>
-              </li>
-            ))}
-          </ul>
-        </Card>
-        )}
       </div>
 
       <Alert tone="info" title="یادآوری">

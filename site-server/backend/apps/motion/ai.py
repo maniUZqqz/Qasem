@@ -25,7 +25,7 @@ from apps.common import fatext
 from apps.common.contacts import true_contacts
 
 from . import assets, catalog, components, motionlib, patch as patch_mod, promptkit, safety, specs
-from . import honest, icon_words, scene_photo, sense
+from . import honest, icon_words, said_numbers, scene_photo, sense
 from .product_shot import facts_line, product_facts, product_in_idea, with_product_photo
 
 logger = logging.getLogger(__name__)
@@ -692,10 +692,13 @@ def script_from_idea(store, idea: str, *, style: str, aspect: str = "9:16", lang
         known = honest.known_text(store, named, about, idea, *[f"{r.get('title')} {r.get('summary')}" for r in rows or []])
         true_facts = product_facts(named, limit=6) if named is not None else None
 
+        untold: dict[int, int] = {}                          # هر پاسخِ مدل ⇐ چند صحنه‌اش عددی داشت که در متن نیست
+
         def ready(plan: dict) -> list:
             """صحنه‌های طرح پس از نشاندنِ نکته‌ها و برداشتنِ ادعای بی‌پشتوانه («نصبِ آسان»، «باکیفیت») و سایزِ ناخوانا."""
             placed = no_contact_cards(no_announcement(one_ending(place_points([s for s in own_contacts_only(plan["scenes"], store, known) if isinstance(s, dict)], plan.get("points"), idea))), idea)
-            return honest.clean([s for s in placed if isinstance(s, dict)], known, product=named, facts=true_facts)
+            told, untold[id(plan)] = said_numbers.true_numbers([s for s in placed if isinstance(s, dict)], known)          # نمودار و شمارنده فقط با عددی که در ایده یا مشخصهٔ کالا هست
+            return honest.clean(told, known, product=named, facts=true_facts)
 
         scenes = ready(data)
         lacking = " ".join(x for x in (missing_points(scenes, idea), hollow_plan(scenes, seconds)) if x)
@@ -719,6 +722,8 @@ def script_from_idea(store, idea: str, *, style: str, aspect: str = "9:16", lang
         if picture:
             scenes = scene_photo.with_scene_picture(scenes, store, data.get("picture"), aspect=aspect, news=bool(rows))
         spec, notes = salvage_scenes(scenes, base)
+        if untold.get(id(data)):
+            notes.append("نموداری که عددش در متنِ شما نبود کنار گذاشته شد؛ برای نمودار، عددها را در ایده بنویسید")
         spec["scenes"] = no_dead_time(fit_seconds(spec["scenes"], seconds, lang=lang, promised=bool(wanted_points(idea))), seconds, lang=lang)
         return {"spec": polish(spec), "source": "ai", "message": "؛ ".join(notes), "title": str(data.get("title") or "")[:120],
                 "components": kit["ids"], "prompt_chars": kit["chars"]}

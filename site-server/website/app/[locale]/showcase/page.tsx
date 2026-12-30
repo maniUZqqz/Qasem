@@ -94,6 +94,13 @@ export default async function Showcase({ params }: Props) {
 
                   <div className="grid g2 in-view-stagger mt">
                     <div>
+                      {w.input && (
+                        <figure className="mb-sm">
+                          <figcaption className="muted mb-sm">{c.inputLabel}</figcaption>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img className="shot" src={w.input} alt={c.inputAlt(w.product)} loading="lazy" />
+                        </figure>
+                      )}
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         className="shot"

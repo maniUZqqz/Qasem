@@ -580,6 +580,15 @@ def sync(asset):
     """Bring a PENDING / RUNNING row up to date with its compute job (cheap; called by every read)."""
     from apps.ai.models import AudioAsset
 
+    p = asset.params or {}
+    if (p.get("said") or {}).get("state") == "running":        # «به متن تبدیل کن»ِ یک ضبط (revoice)
+        from . import revoice
+
+        asset = revoice.hear_sync(asset)
+    if p.get("parts") and not asset.final:                      # جمله‌جمله با صدای دیگر (revoice)
+        from . import revoice
+
+        return revoice.sync_parts(asset)
     if asset.final or not asset.job_uid:
         return asset
     job = job_of(asset)
@@ -623,6 +632,10 @@ def job_progress(asset) -> dict | None:
     """پیشرفتِ زندهٔ کارِ دارایی (مرحله و درصد) یا None اگر دارایی نهایی است."""
     if asset.final:
         return None
+    if (asset.params or {}).get("parts"):
+        from . import revoice
+
+        return revoice.progress(asset)
     job = job_of(asset)
     if job is None:
         return None
@@ -692,8 +705,12 @@ def cancel_orphan_jobs(store=None, *, min_age_min: int = 10) -> int:
     if store is not None:
         qs = qs.filter(store=store)
     n = 0
+    wanted: set[str] = set()                # کارهای جمله‌جملهٔ «همین حرف با صدای دیگر» (params["parts"])
+    for params in (AudioAsset.objects.filter(status__in=(AudioAsset.Status.PENDING, AudioAsset.Status.RUNNING), params__has_key="parts")
+                   .values_list("params", flat=True) if qs else ()):
+        wanted.update(str(x.get("uid")) for x in params.get("parts") or [])
     for job in qs:
-        if AudioAsset.objects.filter(job_uid=job.uid).exists():
+        if str(job.uid) in wanted or AudioAsset.objects.filter(job_uid=job.uid).exists():
             continue
         CS.cancel(job, "صدایی که این کار برایش ساخته شده بود دیگر نیست (حذف یا جایگزین شد)")
         n += 1
@@ -715,6 +732,10 @@ def retry(asset, user):
         raise StudioError("فقط صدای ناموفق دوباره ساخته می‌شود.", 409, "not_failed")
     p = asset.params or {}
     store = asset.store
+    if p.get("parts"):
+        from . import revoice
+
+        return revoice.retry(asset)
     if asset.kind == AudioAsset.Kind.SPEECH:
         fresh = create_speech(store, user, text=asset.text, voice_id=p.get("voice"), speed=p.get("speed", 1.0),
                               title=asset.title, seed=p.get("seed"), tone=p.get("tone"))
@@ -741,6 +762,10 @@ def delete(asset) -> None:
     path = asset_path(asset)
     if path is not None:
         path.unlink(missing_ok=True)
+    if (asset.params or {}).get("parts") and not asset.final:
+        from . import revoice
+
+        revoice.cancel_parts(asset, "این صدا پاک شد")
     asset.delete()
 
 
@@ -752,8 +777,8 @@ def _error_fa(asset) -> str:
     already fixed on the node). Show what it means and what to do, not the traceback line."""
     err = asset.error or ""
     if asset.status == asset.Status.FAILED and _RAW_PYTHON.search(err) and not re.search(r"[؀-ۿ]", err):
-        return ("ساختنِ این صدا روی سرورِ پردازش با یک خطای فنی تمام شد (نسخهٔ قدیمیِ مدل). "
-                "«دوباره بساز» را بزنید؛ جزئیاتِ فنی: " + err[:160])
+        # متنِ خام در ردیف می‌ماند (ادمین)؛ اگر این‌جا هم بیاید، پاک‌کنندهٔ خطاها همین راهنما را با یک جملهٔ کلی عوض می‌کند
+        return "ساختنِ این صدا روی سرورِ پردازش با یک خطای فنی تمام شد. «دوباره بساز» را بزنید."
     return err
 
 

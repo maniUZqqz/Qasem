@@ -6,7 +6,7 @@
  */
 
 import { useEffect, useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { api, errorMessage } from "../../api/client";
 import ReferralCard from "../../components/ReferralCard";
@@ -25,6 +25,7 @@ import {
   fa,
   toman,
 } from "../../components/ui";
+import PaymentsCard from "./PaymentsCard";
 
 type Metric = {
   metric: string;
@@ -46,7 +47,11 @@ type Snapshot = {
     period_end: string;
     days_left: number;
     price_toman: number;
+    is_trial?: boolean;
+    wanted_plan?: { slug: string; name: string; price_toman: number } | null;
   } | null;
+  /** دسترسیِ همیشگیِ فروشگاه‌های پیش از فروشِ اشتراک */
+  complimentary?: boolean;
   metrics: Metric[];
   blocked: boolean;
   billing?: boolean;
@@ -106,6 +111,7 @@ const STATE_LABEL: Record<string, string> = {
  */
 export default function PlanPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [history, setHistory] = useState<Usage[]>([]);
@@ -115,6 +121,8 @@ export default function PlanPage() {
     { key: string; label: string; automatic: boolean }[]
   >([]);
   const [provider, setProvider] = useState<string>("");
+  const [providersLoaded, setProvidersLoaded] = useState(false);
+  const [paymentsRefresh, setPaymentsRefresh] = useState(0);
   const [message, setMessage] = useState("");
   const [denied, setDenied] = useState("");
   const [rejecting, setRejecting] = useState<number | null>(null);
@@ -215,6 +223,7 @@ export default function PlanPage() {
       .then(({ data }) => {
         setProviders(data.providers ?? []);
         setProvider((current) => current || data.default || data.providers?.[0]?.key || "");
+        setProvidersLoaded(true);
       })
       // یک راه پرداخت که فهرست نشد، دلیل نمی‌شود صفحه بالا نیاید: سرور
       // بدون `provider` هم پیش‌فرض خودش را برمی‌دارد.
@@ -257,12 +266,14 @@ export default function PlanPage() {
         [
           `فاکتور ${data.invoice_number} به مبلغ ${toman(data.amount_toman)} تومان ثبت شد.`,
           data.instructions,
-          "پس از واریز، رسید را بفرستید تا تأیید شود.",
+          "پس از واریز، شمارهٔ پیگیری و عکسِ رسید را در بخشِ «پرداخت‌ها و فاکتورها» بفرستید.",
         ]
           .filter(Boolean)
           .join("\n"),
       );
       await load();
+      setPaymentsRefresh((n) => n + 1);
+      window.setTimeout(() => document.getElementById("payments")?.scrollIntoView({ behavior: "smooth" }), 300);
     } catch (err) {
       setMessage(errorMessage(err));
     } finally {
@@ -290,8 +301,8 @@ export default function PlanPage() {
         <Card>
           <EmptyState
             icon="receipt"
-            title="سیستم اشتراک هنوز فعال نشده"
-            description="تا وقتی پلنی تعریف نشده باشد، سقفی هم اعمال نمی‌شود. مدیرِ سیستم پلن‌ها را از بخشِ مدیریتِ سایت (پلن‌ها) می‌سازد."
+            title="فروشِ اشتراک هنوز شروع نشده"
+            description="فعلاً همهٔ امکانات بدونِ سقف و رایگان است."
           />
         </Card>
       </>
@@ -309,7 +320,25 @@ export default function PlanPage() {
     );
   }
 
+  if (snap?.complimentary) {
+    return (
+      <>
+        <PageHeader title="پلن و مصرف" />
+        <Card>
+          <EmptyState
+            icon="ok"
+            title="دسترسیِ شما همیشگی است"
+            description="این فروشگاه از پیش با ما بوده است: همهٔ امکانات بدونِ سقف و بدونِ تاریخِ پایان باز است و نیازی به خرید ندارید."
+          />
+        </Card>
+      </>
+    );
+  }
+
   const sub = snap?.subscription;
+  const expired = !!sub && !!snap?.blocked;
+  const wanted = sub?.wanted_plan;
+  const noGateway = providersLoaded && providers.length === 0;
   // «مدیر» (و هر نقشی که مصرف را می‌بیند ولی صاحبِ پرداخت نیست): صفحه باز است، دکمه‌ها نه
   const readOnly = snap?.can_manage === false;
   const statusTone =
@@ -333,7 +362,44 @@ export default function PlanPage() {
 
       {message && (
         <div className="mb-5">
-          <Alert tone="info">{message}</Alert>
+          <Alert tone="info">
+            <span className="whitespace-pre-line">{message}</span>
+          </Alert>
+        </div>
+      )}
+
+      {expired && (
+        <div className="mb-5">
+          <Alert tone="warn" title={sub!.is_trial ? "دورهٔ آزمایشی تمام شده" : "اشتراک تمام شده"}>
+            محصولات و محتوای شما سر جای خودشان‌اند. برای ادامهٔ تولید و انتشار، یکی از پلن‌ها را بخرید.
+          </Alert>
+        </div>
+      )}
+
+      {!readOnly && !noGateway && wanted && (
+        <div className="mb-5">
+          <Alert
+            tone="brand"
+            title={`پلنِ انتخابیِ شما: ${wanted.name} — ماهی ${toman(wanted.price_toman)} تومان`}
+            action={
+              <Button onClick={() => choose(wanted.slug, wanted.price_toman)} disabled={saving === wanted.slug}>
+                پرداخت برای {wanted.name}
+              </Button>
+            }
+          >
+            {sub!.is_trial && !expired
+              ? `${fa(sub!.days_left)} روز از دورهٔ آزمایشی مانده است. اگر همین حالا بخرید، این روزها از دست نمی‌روند و به دورهٔ پولی اضافه می‌شوند.`
+              : "تا وقتی پرداخت نشود، پلنِ فعلی تغییر نمی‌کند."}
+          </Alert>
+        </div>
+      )}
+
+      {noGateway && (
+        <div className="mb-5">
+          <Alert tone="info" title="خریدِ آنلاین هنوز فعال نیست">
+            برای خرید یا تمدیدِ پلن به ما پیام بدهید؛ راهِ پرداخت را می‌گوییم و پلن را برایتان فعال می‌کنیم.{" "}
+            <Link to="/support" className="font-bold underline">پیام به پشتیبانی</Link>
+          </Alert>
         </div>
       )}
 
@@ -345,7 +411,7 @@ export default function PlanPage() {
             description="برای تولید محتوا یکی از پلن‌های زیر را انتخاب کنید."
           />
         </Card>
-      ) : (
+      ) : expired ? null : (
         <>
           {snap!.metrics.some((m) => m.percent >= 90) && (
             <div className="mb-5">
@@ -424,7 +490,7 @@ export default function PlanPage() {
               {p.label}
               {!p.automatic && (
                 <span className="text-xs" style={{ color: "var(--text-3)" }}>
-                  (دستی — رسید لازم دارد)
+                  (با فرستادنِ رسید)
                 </span>
               )}
             </label>
@@ -434,6 +500,8 @@ export default function PlanPage() {
       <div className="mb-8 grid gap-4 md:grid-cols-3">
         {plans.map((plan) => {
           const current = sub?.plan_slug === plan.slug;
+          // پلنِ پولیِ فعلی دوباره خریدنی است (تمدید)
+          const renew = current && plan.price_toman > 0;
           return (
             <Card
               key={plan.slug}
@@ -462,24 +530,28 @@ export default function PlanPage() {
                 <li>
                   ✓ {plan.max_products === 0 ? "محصول نامحدود" : `تا ${fa(plan.max_products)} محصول`}
                 </li>
-                {plan.allows_publishing && <li>✓ انتشار خودکار</li>}
+                {plan.allows_publishing && <li>✓ انتشار با حساب نوین‌هاب شما</li>}
                 {plan.allows_sales_agent && <li>✓ پشتیبان فروش</li>}
               </ul>
 
               <Button
                 variant={current ? "secondary" : "primary"}
-                disabled={current || readOnly || saving === plan.slug}
-                onClick={() => choose(plan.slug, plan.price_toman)}
+                disabled={(current && !renew) || readOnly || saving === plan.slug}
+                onClick={() => (noGateway ? navigate("/support") : choose(plan.slug, plan.price_toman))}
                 className="mt-4 w-full"
                 title={readOnly && !current ? "فقط مالکِ فروشگاه می‌تواند پلن را عوض کند" : undefined}
               >
-                {current
+                {current && !renew
                   ? "پلن فعلی شما"
                   : readOnly
                     ? "فقط مالک تغییر می‌دهد"
+                    : noGateway
+                    ? "پیام برای خرید"
                     : saving === plan.slug
                     ? "…"
-                    : plan.price_toman > 0
+                    : renew
+                      ? "تمدید یک‌ماهه"
+                      : plan.price_toman > 0
                       ? "پرداخت و فعال‌سازی"
                       : "انتخاب این پلن"}
               </Button>
@@ -487,6 +559,10 @@ export default function PlanPage() {
           );
         })}
       </div>
+
+      {id && (
+        <PaymentsCard storeId={id} canManage={!readOnly} refresh={paymentsRefresh} onChanged={() => void load()} />
+      )}
 
       <SectionTitle>تاریخچه‌ی مصرف</SectionTitle>
       <Card padded={false}>

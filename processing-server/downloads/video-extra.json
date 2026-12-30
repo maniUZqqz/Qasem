@@ -9,7 +9,7 @@
   "frame-interp": "RIFE v4.25 / v4.25 lite and FILM fp16 for ComfyUI frame interpolation (MIT / Apache-2.0)"
  },
  "package_info": {
-  "wan22-ti2v-5b": {
+  "wan22-ti2v-5b": {"retired": true, 
    "display": "video",
    "priority": 20,
    "license": "Apache-2.0",
@@ -27,7 +27,7 @@
    "needs": [],
    "auto": true
   },
-  "ltx-video-distilled": {
+  "ltx-video-distilled": {"retired": true, 
    "display": "video",
    "priority": 40,
    "license": "LTXV Open Weights License 0.X",
@@ -47,7 +47,7 @@
    ],
    "auto": false
   },
-  "frame-interp": {
+  "frame-interp": {"retired": true, 
    "display": "video",
    "priority": 10,
    "license": "MIT / Apache-2.0",

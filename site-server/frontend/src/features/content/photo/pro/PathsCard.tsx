@@ -1,6 +1,6 @@
 /**
  * کارتِ مسیرهای ذخیره‌شدهٔ قلم (`SavedPath`).
- * نمادهای اصلی: type SavedPath، default PathsCard().
+ * نمادهای اصلی: withPath()، default PathsCard().
  * وابسته به: components/ui.tsx، features/content/photo/pro/pen.ts،
  * features/content/photo/pro/types.ts.
  * استفاده می‌شود در: features/content/photo/pro/ProWorkspace.tsx.
@@ -8,13 +8,16 @@
 
 import { fa } from "../../../../components/ui";
 import { flattenPx } from "./pen";
-import type { ShapePath } from "./types";
+import type { SavedPath } from "./types";
 
-/**
- * نوع داده «SavedPath».
- * فیلدها (4): id، name، path، frameKey.
- */
-export type SavedPath = { id: string; name: string; path: ShapePath; frameKey: string };
+/** بیشترین شمارِ مسیر در یک پروژه؛ از آن بیشتر، قدیمی‌ترین می‌رود */
+export const MAX_PATHS = 20;
+
+/** پروژه با یک مسیرِ تازه. نامِ خودکار شمارهٔ بعدی است، نه شمارِ مسیرها، تا بعد از حذف دو «مسیر ۲» نماند. */
+export function withPath(paths: SavedPath[], made: Omit<SavedPath, "name">): SavedPath[] {
+  const used = paths.map((p) => Number(p.name.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).match(/^مسیر (\d+)$/)?.[1] ?? 0));
+  return [...paths, { ...made, name: `مسیر ${fa(Math.max(0, ...used) + 1)}` }].slice(-MAX_PATHS);
+}
 
 /**
  * ورودی‌های (props) کامپوننت «PathsCard».
@@ -39,7 +42,7 @@ export default function PathsCard({ paths, aspect, penPoints, onSave, onLoad, on
   return (
     <div className="ws-card" data-testid="paths-card">
       <div className="ws-card-title">مسیرها و کانال‌ها</div>
-      <p className="ws-hint">مسیرهایی که با ابزارِ قلم می‌کشید را اینجا نگه دارید؛ با بستنِ صفحه پاک می‌شوند. «کانال‌ها» قرمز، سبز، آبی، شفافیت و روشنایی را سیاه‌وسفید نشان می‌دهد و هر کدام را می‌شود انتخاب کرد.</p>
+      <p className="ws-hint">مسیرهایی که با ابزارِ قلم می‌کشید را اینجا نگه دارید؛ با خودِ پروژه ذخیره می‌شوند. «کانال‌ها» قرمز، سبز، آبی، شفافیت و روشنایی را سیاه‌وسفید نشان می‌دهد و هر کدام را می‌شود انتخاب کرد.</p>
       <div className="flex flex-wrap gap-1">
         <button type="button" className="ws-btn primary" disabled={penPoints < 2} onClick={onSave} data-testid="path-save" title={penPoints < 2 ? "اول با ابزارِ قلم یک مسیر بکشید" : "مسیرِ فعلی را نگه می‌دارد"}>ذخیرهٔ مسیرِ فعلی</button>
         <button type="button" className="ws-btn" onClick={onChannels} data-testid="channels-open">کانال‌ها…</button>

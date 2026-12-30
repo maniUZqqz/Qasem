@@ -10,7 +10,7 @@ A reframe is `{"w","h","cx","cy"}` (+ optional `"kx"`, `"ky"` keyframes of the c
 clip and returns a reframe whose centre follows what matters, in this order:
 
 1. **faces** (YuNet through `services.video.faces`, the largest face wins);
-2. **motion** (the centre of what moved between two sampled frames);
+2. **motion** (the centre of what moved between two sampled frames, the hand's own shake taken out; see `settle`);
 3. **saliency** (spectral residual on a 64² thumbnail — what stands out: a product on a plain table);
 4. otherwise the middle.
 
@@ -92,20 +92,12 @@ def centred(src_w: float, src_h: float, aspect, zoom: float = 1.0, cx: float = 0
 
 def _probe_size(path) -> tuple[int, int]:
     """اندازهٔ `(عرض, ارتفاع)` ویدیو را با ffprobe می‌خواند (۰ در خطا)."""
-    from services.video.ffmpeg import probe
+    from services.video.ffmpeg import probe, shown_size
 
     data = probe(path)
     for stream in data.get("streams", []):
         if stream.get("codec_type") == "video":
-            w, h = int(stream.get("width") or 0), int(stream.get("height") or 0)
-            # a phone video is often stored sideways with a rotation flag: ffmpeg's decoder applies it, so swap
-            rot = 0
-            for side in stream.get("side_data_list") or []:
-                if "rotation" in side:
-                    rot = int(float(side["rotation"])) % 180
-            if rot == 90:
-                w, h = h, w
-            return w, h
+            return shown_size(stream)
     raise TimelineError("اندازهٔ تصویر خوانده نشد.")
 
 
@@ -113,9 +105,12 @@ def _frames(path, start: float, seconds: float, fps: float, thumb_w: int, src_w:
     """Raw BGR thumbnails at `fps` over [start, start+seconds] as an (n, h, w, 3) uint8 array (n may be 0)."""
     from services.video.ffmpeg import FFMPEG
 
+    from .sourcecolour import look_filter
+
     th = max(2, int(round(thumb_w * src_h / max(1, src_w) / 2)) * 2)
+    colour = look_filter(path)
     cmd = [FFMPEG, "-v", "error", "-ss", f"{max(0.0, start):.3f}", "-t", f"{seconds:.3f}", "-i", str(path), "-an",
-           "-vf", f"fps={fps:g},scale={thumb_w}:{th}", "-frames:v", str(MAX_SAMPLES), "-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
+           "-vf", f"fps={fps:g},scale={thumb_w}:{th}" + (f",{colour}" if colour else ""), "-frames:v", str(MAX_SAMPLES), "-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
     try:
         raw = subprocess.run(cmd, capture_output=True, timeout=120, check=False).stdout
     except (OSError, subprocess.TimeoutExpired) as exc:
@@ -188,12 +183,14 @@ def sample_subject(frames: np.ndarray, *, faces_fn=None) -> list[dict]:
         else:
             moved = None
             if prev_gray is not None:
-                diff = cv2.absdiff(gray, prev_gray)
+                diff = cv2.absdiff(gray, _still(prev_gray, gray))
                 diff = cv2.blur(diff, (7, 7))
                 mask = (diff > 18).astype(np.float32)
                 mx, my, mass = _centroid(mask)
                 if 0.004 <= mass <= 0.6:
-                    moved = {"cx": mx, "cy": my, "engine": "motion"}
+                    cols = mask.sum(0)
+                    spread = float(np.sqrt((cols * ((np.arange(cols.size) + 0.5) / cols.size - mx) ** 2).sum() / max(1.0, float(cols.sum()))))
+                    moved = {"cx": mx, "cy": my, "engine": "motion", "spread": spread}
             if moved is not None:
                 out.append(moved)
             elif flat:
@@ -205,6 +202,50 @@ def sample_subject(frames: np.ndarray, *, faces_fn=None) -> list[dict]:
                 out.append({"cx": sx, "cy": sy, "engine": "saliency" if mass > 0 else "center"})
         prev_gray = gray
     return out
+
+
+#: with no face to follow: how much of the measured offset from the middle is believed
+TRUST = 0.5
+#: what counts as a subject that really walks through the picture (share of the width it covers) and is one compact thing
+WALKS, COMPACT = 0.24, 0.16
+
+
+def settle(subject: list[dict], win: tuple[float, float] = (1.0, 1.0)) -> list[dict]:
+    """بی چهره، قاب باید یک‌جا بماند: وسطِ «چیزی که تکان می‌خورد» را برای کلِ نما یک نقطه می‌کند و نیمه‌راه به وسطِ تصویر می‌کشد.
+
+    No face: what moves is often NOT the subject but what happens around it (the jet of water, leaves, shadows), and people film a product
+    in the middle of the picture. So the window holds still at one place, halfway between the middle and the measured movement. Only one
+    compact thing that crosses the picture (a car, a dog) is followed as before. Measured on six takes of a sprinkler that stood in the
+    middle of all six: following the movement put it on the edge or outside of the vertical frame in four; this keeps it inside in all.
+    `win` = the window's size as a share of the picture: the tighter the window, the less it may leave the middle (a close-up of half the picture
+    pushed the same sprinkler out of the frame)."""
+    if any(s["engine"] == "face" for s in subject):
+        return subject
+    moving = [s for s in subject if s["engine"] == "motion"]
+    if len(moving) >= max(2, 0.3 * len(subject)):
+        xs = [s["cx"] for s in moving]
+        if float(np.percentile(xs, 90) - np.percentile(xs, 10)) >= WALKS and float(np.median([s.get("spread", 0.0) for s in moving])) <= COMPACT:
+            return subject
+        pool, trust, leave = moving, TRUST, 0.22
+    else:
+        pool, trust, leave = [s for s in subject if s["engine"] == "saliency"], 0.7, 0.40       # nothing moves: a product that stands out on a plain table is worth more trust
+    if not pool:
+        return subject
+    near = lambda d, size: max(-leave * size, min(leave * size, d))                    # noqa: E731
+    cx = 0.5 + near(trust * (float(np.median([s["cx"] for s in pool])) - 0.5), win[0])
+    cy = 0.52 + near(0.5 * trust * (float(np.median([s["cy"] for s in pool])) - 0.5), win[1])     # things stand on the ground: a hair below the middle, and height is trusted less
+    return [{**s, "cx": cx, "cy": cy} for s in subject]
+
+
+def _still(prev: np.ndarray, gray: np.ndarray) -> np.ndarray:
+    """قابِ قبلی، جابه‌جا شده به اندازهٔ لرزشِ دست؛ تا «تکان خوردن» یعنی تکانِ چیزها، نه دوربین."""
+    import cv2
+
+    h, w = gray.shape
+    (dx, dy), sure = cv2.phaseCorrelate(prev.astype(np.float32), gray.astype(np.float32), cv2.createHanningWindow((w, h), cv2.CV_32F))
+    if sure < 0.08 or abs(dx) > 0.2 * w or abs(dy) > 0.2 * h or (abs(dx) < 0.3 and abs(dy) < 0.3):
+        return prev
+    return cv2.warpAffine(prev, np.float32([[1, 0, dx], [0, 1, dy]]), (w, h), borderMode=cv2.BORDER_REPLICATE)
 
 
 def _faces_yunet(frame) -> list[tuple[float, float, float]]:
@@ -317,7 +358,7 @@ def plan(path, start: float, end: float, aspect, *, follow: str = "auto", zoom: 
     if n == 0:
         return {"reframe": base, "engine": "center", "samples": 0, "notes": notes + ["فریمی برای بررسی پیدا نشد؛ پنجره وسطِ قاب ماند."]}
 
-    subject = sample_subject(frames, faces_fn=faces_fn)
+    subject = settle(sample_subject(frames, faces_fn=faces_fn), (w, h))
     counts: dict[str, int] = {}
     for s in subject:
         counts[s["engine"]] = counts.get(s["engine"], 0) + 1

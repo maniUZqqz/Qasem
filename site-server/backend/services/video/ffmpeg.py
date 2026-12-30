@@ -286,6 +286,28 @@ def _rate(text) -> float:
         return 0.0
 
 
+def turned(stream: dict) -> int:
+    """چند درجه باید چرخاند تا فیلم ایستاده دیده شود (۰ = هیچ). گوشی فیلمِ ایستاده را خوابیده ذخیره می‌کند و چرخش را در برچسب می‌نویسد."""
+    for side in stream.get("side_data_list") or []:
+        try:
+            got = int(round(float(side.get("rotation", 0) or 0)))
+        except (TypeError, ValueError):
+            continue
+        if got:
+            return got
+    try:
+        return int(round(float((stream.get("tags") or {}).get("rotate", 0) or 0)))
+    except (TypeError, ValueError):
+        return 0
+
+
+def shown_size(stream: dict) -> tuple[int, int]:
+    """(پهنا، بلندی) همان‌طور که بیننده و هر فیلترِ ffmpeg می‌بیند. A phone MP4 shot upright is stored sideways with a display-matrix rotation; ffmpeg
+    autorotates it on decode, so every filter sees the PORTRAIT frame. Whoever needs the size of a picture asks here, never the raw stream fields."""
+    w, h = int(stream.get("width") or 0), int(stream.get("height") or 0)
+    return (h, w) if abs(turned(stream)) % 180 == 90 else (w, h)
+
+
 def probe_video(path) -> dict:
     """Shape of a video in one ffprobe call: width, height, fps, duration,
     has_audio, color_range.
@@ -306,27 +328,9 @@ def probe_video(path) -> dict:
         duration = float(info.get("format", {}).get("duration") or video.get("duration") or 0)
     except (TypeError, ValueError):
         duration = 0.0
-    width = int(video.get("width") or 0)
-    height = int(video.get("height") or 0)
-    # A phone MP4 shot upright is stored sideways with a display-matrix
-    # rotation; ffmpeg autorotates it on decode, so every filter sees the
-    # PORTRAIT frame. Reporting the coded size would make a zoom scale a
-    # 360×640 picture back to 640×360 and squash it.
-    rotation = 0
-    for side in video.get("side_data_list") or []:
-        try:
-            rotation = int(round(float(side.get("rotation", 0) or 0)))
-        except (TypeError, ValueError):
-            continue
-        if rotation:
-            break
-    if not rotation:
-        try:
-            rotation = int(round(float((video.get("tags") or {}).get("rotate", 0) or 0)))
-        except (TypeError, ValueError):
-            rotation = 0
-    if abs(rotation) % 180 == 90:
-        width, height = height, width
+    rotation = turned(video)
+    # Reporting the coded size of a phone clip would make a zoom scale a 360×640 picture back to 640×360 and squash it.
+    width, height = shown_size(video)
     return {
         "width": width,
         "height": height,
@@ -353,6 +357,7 @@ def _stream_signature(path) -> tuple:
         video.get("codec_name"), video.get("width"), video.get("height"),
         video.get("pix_fmt"), video.get("profile"), video.get("level"),
         video.get("r_frame_rate"), video.get("sample_aspect_ratio") or "1:1",
+        video.get("color_space") or "", video.get("color_range") or "",
         None if audio is None else (
             audio.get("codec_name"), audio.get("sample_rate"), audio.get("channels"),
         ),
@@ -406,11 +411,15 @@ def concat_videos(video_paths, out_path) -> Path:
     width, height = biggest["width"], biggest["height"]
     fps = max(known, key=lambda i: i["fps"] or 0)["fps_text"]
     has_audio = all(i["has_audio"] for i in known)
+    from services.editing import sourcecolour
+
+    common = any(sourcecolour.is_709(p) for p in parts)      # یکی رنگش را گفته ⇒ همه به همان رنگ می‌رسند
     graph = []
-    for index in range(len(parts)):
+    for index, part in enumerate(parts):
+        colour = "" if not common else sourcecolour.FROM_OURS if sourcecolour.ours(part) else ":out_color_matrix=bt709:out_range=tv"
         graph.append(
-            f"[{index}:v]scale={width}:{height}:force_original_aspect_ratio=decrease,"
-            f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},format=yuv420p[v{index}]"
+            f"[{index}:v]scale={width}:{height}{colour}:force_original_aspect_ratio=decrease,"
+            f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},format=yuv420p{',' + sourcecolour.TAGGED if common else ''}[v{index}]"
         )
         if has_audio:
             graph.append(f"[{index}:a]aresample=48000,aformat=channel_layouts=stereo[a{index}]")
@@ -427,7 +436,7 @@ def concat_videos(video_paths, out_path) -> Path:
     command += ["-filter_complex", ";".join(graph), "-map", "[v]"]
     if has_audio:
         command += ["-map", "[a]", *AUDIO_DELIVERY]
-    command += [*VIDEO_DELIVERY, str(out)]
+    command += [*VIDEO_DELIVERY, *(sourcecolour.TAGS if common else []), str(out)]
     _run(command)
     return out
 

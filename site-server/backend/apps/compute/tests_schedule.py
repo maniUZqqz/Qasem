@@ -269,6 +269,16 @@ class PullScheduleTests(Base):
         self.assertIn("منتظرِ بازهٔ دانلود", view["text"])
         self.assertIn("ادامه فردا ۰۲:۰۰", view["text"])
 
+    def test_a_night_only_check_is_not_called_a_download(self):
+        """آزمون: کارِ شبانه‌ای که دانلود نیست (سنجشِ خودکارِ تلفظ) در صف «منتظرِ ساعت‌های خلوتِ شب» خوانده می‌شود، نه «بازهٔ دانلود»."""
+        hour = SV.tehran_now().hour
+        window = "%02d:00-%02d:00" % ((hour + 2) % 24, (hour + 4) % 24)          # بازه‌ای که الان بسته است
+        for category, words in (("", "ساعت‌های خلوتِ شب"), ("download", "بازهٔ دانلود")):
+            job = ComputeJob(kind="voice.pron_eval", window=window, category=category)
+            key, text = QV._wait_reason(job, timezone.now(), [], 1)
+            self.assertEqual(key, "window")
+            self.assertIn(words, text)
+
 
 # ───────────────────────────── دانلودِ مدل‌های صدا
 

@@ -69,6 +69,12 @@
 - `__init__.py` — اپِ «کاربران و دسترسی»: ثبت‌نام، ورود (JWT و نشست)، «من کیستم» و بازیابیِ رمز.
 - `apps.py` — پیکربندیِ اپِ جنگوی `accounts` (نام و برچسب) که در INSTALLED_APPS ثبت می‌شود.
 - `password_reset.py` — منطقِ «بازیابیِ رمز»: ساختِ لینکِ یک‌بارمصرف (uid + توکنِ جنگو)، فرستادنِ ایمیل، بررسیِ توکن و ثبتِ رمزِ تازه.
+- `account_views.py` — «حساب من»: ویرایشِ نام و ایمیل، تغییرِ رمز، خروج از دستگاه‌های دیگر و درخواستِ بستنِ حساب.
+- `admin.py` — فهرستِ درخواست‌های بستنِ حساب در ادمین.
+- `authentication.py` — ورود با توکن، با رد کردنِ نشست‌هایی که باطل شده‌اند.
+- `models.py` — `AccountState`: زمانِ باطل شدنِ نشست‌ها و درخواستِ بستنِ حساب.
+- `sessions.py` — باطل کردنِ نشست‌ها و تازه‌سازیِ توکن.
+- `tests_account.py` — آزمونِ «حساب من».
 - `serializers.py` — سریالایزرهای DRF برای ثبت‌نام (`RegisterSerializer`) و نمایشِ کاربرِ واردشده (`UserSerializer`).
 - `tests.py` — آزمون‌های «accounts» — موضوع: عمومی (3 آزمون در 1 کلاس).
 - `tests_password_reset.py` — آزمون‌های «accounts» — موضوع: password reset (27 آزمون در 5 کلاس).
@@ -207,11 +213,14 @@
 - `payment_models.py` — مدل‌های پرداخت: `Payment` (هر «تلاشِ» پرداخت، حتی ناموفق، برای تحلیل) و `BillingEvent` (دفترِ حسابرسیِ رویدادهای مالی).
 - `payment_services.py` — تبدیلِ «پرداخت» به «اشتراکِ فعال» — قواعدِ تغییرناپذیر یک‌جا: فعال‌سازی فقط پس از تأییدِ سمتِ سرور، هر پرداخت حداکثر یک‌بار فعال می‌شود، همهٔ رویدادها در BillingEvent ثبت می‌شود.
 - `payment_views.py` — نقطه‌های API پرداخت: فهرستِ درگاه‌ها، شروعِ پرداخت، بازگشت از درگاه (callback؛ تنها نقطهٔ عمومی) و تاریخچهٔ پرداخت.
+- `receipts.py` — رسیدِ کارت به کارت: بررسیِ فایل، نگهداریِ خصوصی، وضعیتِ بررسی و خبر دادن به مشتری.
 - `serializers.py` — سریالایزرهای DRF اپِ `billing` (تبدیلِ مدل ⇄ JSON و اعتبارسنجیِ ورودی): PlanSerializer، SubscriptionSerializer، UsageSerializer.
 - `services.py` — دروازهٔ سهمیه: هر کارِ پرهزینه اول سهمیه را «رزرو» می‌کند (`reserve`)، پس از موفقیت «تأیید» (`commit`) و در شکست «آزاد» (`release`) تا رندرِ ناموفق از ماه کم نشود.
 - `signals.py` — سیگنالِ `start_trial`: با ساختِ هر فروشگاه، دورهٔ آزمایشیِ رایگان («دو هفته، بدونِ کارتِ بانکی») بلافاصله آغاز می‌شود.
 - `tests.py` — آزمون‌های «billing» — موضوع: عمومی (19 آزمون در 2 کلاس).
 - `tests_credits.py` — آزمون‌های «billing» — موضوع: credits (21 آزمون در 5 کلاس).
+- `tests_limits.py` — آزمونِ سقف‌های پلن (محصول، انتشار، فروشنده).
+- `tests_money.py` — آزمونِ پلن‌ها، دورهٔ آزمایشی، رسیدِ بانکی و فاکتور.
 - `tests_payments.py` — آزمون‌های «billing» — موضوع: payments (24 آزمون در 2 کلاس).
 - `tests_roles.py` — آزمون‌های «billing» — موضوع: roles (10 آزمون در 1 کلاس).
 - `urls.py` — مسیرهای `/api/v1/…` برای پلن‌ها، مصرفِ فروشگاه، اشتراک، تاریخچهٔ مصرف/پرداخت، شروعِ پرداخت و بازگشت از درگاه (callback).
@@ -224,7 +233,7 @@
 ### `backend/apps/billing/management/commands/`
 
 - `__init__.py` — بستهٔ پایتونیِ `apps/billing/management/commands` (فایلِ خالی؛ فقط برای شناساییِ پکیج).
-- `seed_plans.py` — دستورِ مدیریتیِ `manage.py seed_plans`: پلن‌های فروش را از data.json می‌سازد یا به‌روز می‌کند Create the sellable plans, matching the pitch deck's data.json.
+- `seed_plans.py` — `manage.py seed_plans`: پلن‌های فروش را می‌سازد؛ دوباره اجرا کردنش قیمت‌های ویرایش‌شده را نگه می‌دارد (`--reset` بازنویسی می‌کند) و فروشگاه‌های پیش از پلن‌ها را بی‌مدت و رایگان می‌کند.
 
 ### `backend/apps/billing/migrations/`
 
@@ -236,7 +245,7 @@
 - `__init__.py` — ثبتِ درگاه‌ها: `get_provider(key)` تنها راهِ گرفتنِ یک درگاه است؛ `available_providers()` فقط درگاه‌های پیکربندی‌شده، و `default_provider_key()` درگاهِ پیش‌فرض.
 - `base.py` — انتزاعِ درگاهِ پرداخت: هر درگاهِ ایرانی سه گام دارد (درخواستِ توکن، هدایتِ مشتری، تأییدِ سمتِ سرور).
 - `manual.py` — درگاهِ «کارت به کارت / واریزِ بانکی» که انسان آن را تأیید می‌کند (`ManualTransferProvider`)؛ مشتری واریز و رسید ارسال می‌کند.
-- `sandbox.py` — درگاهِ آزمایشی (`SandboxProvider`) فقط برای حالتِ توسعه (DEBUG): کلِ جریانِ پرداخت را بدونِ پولِ واقعی می‌توان آزمود.
+- `sandbox.py` — درگاهِ آزمایشی (`SandboxProvider`)، فقط وقتی `PAYMENT_SANDBOX` صریحاً روشن باشد.
 - `zarinpal.py` — درگاهِ زرین‌پال (API v4): `ZarinPalProvider`.
 
 ### `backend/apps/brandchar/`
@@ -409,10 +418,12 @@
 - `fatext.py` — ابزارهای متنِ فارسی: `en_digits`/`fa_digits` (تبدیلِ ارقام)، `fa_datetime` (تاریخ شمسی)، `normalize` (یکدست‌سازیِ نویسه‌ها)، `contains_phrase` (جست‌وجوی عبارت، با گزینهٔ نادیده‌گرفتنِ نفی).
 - `models.py` — مدلِ پایهٔ مشترکِ اپ‌ها: `TimeStampedModel` (فیلدهای `created_at` و `updated_at`).
 - `numbers.py` — تبدیلِ عددهای فارسی/عربی به عددِ قابل‌خواندن برای کد (`normalize_number_text`، `parse_decimal`) و نمایشِ عدد/پول به فارسی (`fa_digits`، `fa_money`).
+- `staff_notify.py` — خبر دادن به کارکنان: اعلانِ داخلِ پنل و ایمیل (اگر تنظیم شده باشد).
 - `renderers.py` — رندرِ JSON که هرگز بدنهٔ خالی نمی‌دهد: `NullableJSONRenderer` مقدارِ `None` را به `null` تبدیل می‌کند (در REST_FRAMEWORK["DEFAULT_RENDERER_CLASSES"] ثبت شده).
 - `tests_bidi.py` — آزمونِ `bidi.isolate_ltr` (قاعده‌ها، تکرارپذیری، حالتِ LRM) و رندرِ واقعیِ Pillow/raqm: کدِ `1111-2222-3333` در متنِ فارسی به همان ترتیب کشیده می‌شود؛ (۱۲/۱۳) تلفن و کسرِ رقمِ فارسی، واحد، «×»، «+98»، رقمِ عربی، استثناها، `content_dir`/`split_words`، رندرِ واقعیِ ترتیبِ گروه‌های تلفن و نقطه‌های شکل‌دهیِ پوستر/تامبنیل/لایهٔ متنِ PDF.
 - `tests_api_errors.py` — آزمون‌های «common» — موضوع: api errors (۶ آزمون در ۳ کلاس)؛ کلاسِ `IntOverflowTests`: عددِ صحیحِ بزرگ در `/jobs/?store=` و `store_id` ِ site-import ⇒ ۴۰۰/۴۰۴ نه ۵۰۰ (سرریز).
 - `tests_autopush_mirror.py` — آزمونِ «ساخت‌های سایت و پنل در آینهٔ عمومی نمی‌مانند»: `git-autopush.sh` را روی ریشه/آینه/راه‌دورِ ساختگی اجرا می‌کند (زبالهٔ `.next.prev-*`، `.next.failed-*`، `dist.*` از آینه می‌رود و به راه‌دور نمی‌رود، کدِ واقعی می‌ماند، اجرای دوم بی‌تغییر است) و می‌بیند مسیرِ `/favicon.ico` پویا (force-dynamic) است (۵ آزمون در ۲ کلاس).
+- `tests_css_names.py` — دو صفحهٔ پنل نباید یک نامِ سبک (class) را با دو معنی داشته باشند.
 - `tests_fatext.py` — آزمون‌های «common» — موضوع: fatext (10 آزمون در 3 کلاس).
 - `tests_ops.py` — آزمونِ «عملیاتِ سرور» (ممیزیِ ۱۴۰۵/۰۸/۲۳، دستهٔ nm_ops): پوشهٔ موقتِ آزمون‌ها، اسکریپت‌های deploy/nm/ops، لاگ، و ۴۰۴ ِ JSON.
 - `tests_post_r6_cleanup.py` — آزمونِ `deploy/nm/post-r6-cleanup.sh` روی ریشهٔ موقت: اصلاحِ املای «آباوان»، حذفِ دقیقِ `dist.prev-abaone*` فقط با پنلِ سالم و پرهیز از بقیهٔ `dist.prev-*`.
@@ -582,6 +593,7 @@
 
 ### `backend/apps/content/`
 
+- `tests_revoice.py` — آزمونِ «همین حرف با صدای دیگر»: شنیدن، درست کردنِ متن، گفتنِ جمله‌جمله و چیدن سرِ زمانِ ضبط.
 - `tests_tone_studio.py` — آزمونِ «لحن و احساسِ صدا» در استودیوی صدا (payload کارِ گره، لحنِ پیش‌فرضِ فروشگاه، پردازشِ بعد از برگشتِ فایل، کلیدِ استفادهٔ دوبارهٔ Piper).
 - `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — بستهٔ پایتونیِ «content»؛ جز علامتِ بسته بودن چیزِ دیگری در این فایل نیست.
@@ -933,6 +945,7 @@
 - `test_api_pipeline_drafts.py` — آزمون‌ها: «api pipeline drafts» — The API (staff only), the results list / map / CSV, the pipeline and reminders, and the outreach drafts (approval gates, opt-out, nothing is sent).
 - `test_engine_units.py` — آزمون‌ها: «engine units» — Units of the finder's engine: names and distances, candidate merging, the sources' parsers, scoring. No network, no real clock.
 - `test_fixes.py` — آزمون‌ها: «fixes» — The fixes after the review of the finder on the live site (2026-11-17): wrong-city leads, false cross-city merges, the personal trainers, personal data and filler values…
+- `test_pitch_link.py` — پیامِ معرفی باید نشانیِ سایت داشته باشد، در دو بخشِ پیامک جا شود و ادعای نادرست نگوید (ردیفِ ۶۰، ۱۴۰۵/۱۰/۰۸).
 - `test_round3.py` — آزمون‌ها: «round3» — The second fix round after the live review (2026-11-17, site v3.44): the SMS drafts, Instagram discovery by hashtag and location, the repair of old rows, one result per…
 - `test_runs.py` — آزمون‌ها: «runs» — A whole run against a fake web: plan -> discover -> dedupe -> enrich -> finalize, pause / resume / cancel, budgets, the schedule, the node hand-over.
 - `test_selftest_and_node_contract.py` — آزمون‌ها: «selfand node contract» — The finder's entry in the node acceptance run, and the contract between the site and the node (kinds, capability, install list).
@@ -1675,6 +1688,9 @@
 - `__init__.py` — بستهٔ پایتون «mobile» (فایلِ خالی؛ فقط برای شناساییِ پوشه به‌عنوان package).
 - `admin.py` — ادمینِ موبایل: دستگاه‌ها، پیامک‌ها، opt-out و تماس‌ها.
 - `api.py` — APIِ پایدارِ پایتونِ NM-Mobile برای اپ‌های دیگرِ NM (موتورِ رشد، کمپین…)؛ از همین‌جا import شود، نه از اجزای داخلی.
+- `apk_info.py` — خواندنِ مشخصاتِ یک فایلِ APK بی هیچ ابزارِ اندروید: نامِ بسته، شمارهٔ نسخه، کمینهٔ اندروید و اثرِ انگشتِ کلیدِ امضا.
+- `app_release.py` — انتشارِ برنامهٔ گوشی (NM Mobile) از سایتِ خودمان: گذاشتنِ نسخه، «تازه‌ترین نسخه» و دانلود.
+- `app_views.py` — نماهای «برنامهٔ گوشی»: تازه‌ترین نسخه، دانلود و QR (برای همه) و گذاشتن/ویرایشِ نسخه (فقط کارمند از پنل).
 - `apps.py` — پیکربندیِ AppConfig این اپ در Django (اپ «mobile»).
 - `asr.py` — صدای تماس ⇐ متن، از طریقِ مسیریابِ هوش مصنوعیِ موجودِ NM.
 - `assistant_facts.py` — «حقایقی» که دستیارِ حینِ تماس می‌تواند استفاده کند: چه کسی زنگ می‌زند، محصول‌های مورد بحث و خودِ تماس تا اینجا.
@@ -1691,6 +1707,7 @@
 - `tasks.py` — کارهای پس‌زمینهٔ تماس: رونویسی و سپس یادداشتِ هوش مصنوعی؛ هرگز خطا نمی‌دهد (ردیفِ گیرکرده شبیهِ قابلیتِ خراب است).
 - `telegram_provider.py` — جست‌وجوی تلگرامیِ تماس‌گیرنده با MTProto رسمی (Telethon) و با حسابِ تلگرامِ خودِ مالک.
 - `tests_admin_assistant.py` — آزمون‌ها: «admin assistant» — Panel endpoints, the AI assistant (fake model only) and the Python API other NM apps use.
+- `tests_app_release.py` — آزمونِ «برنامهٔ گوشی از سایتِ خودمان»: خواندنِ APK، قاعده‌های انتشار، پرسشِ نسخه، دانلود، QR و پنل.
 - `tests_base.py` — آزمون‌ها: «base» — Shared helpers for the NM-Mobile tests. Nothing here talks to a real SMS gateway, phone, Telegram or AI provider.
 - `tests_calls.py` — آزمون‌های «calls» (Django TestCase)؛ اجرا: manage.py test
 - `tests_lookups.py` — آزمون‌ها: «lookups» — Messenger lookup guardrails. Every platform is a fake; no real person's number is ever looked up.
@@ -1732,6 +1749,7 @@
 - `qa_browser.py` — اندازه‌گیری روی فریم‌های واقعی: همان بستهٔ رندر (Remotion) در حالتِ QA، با مرورگرِ بی‌سرِ سایت.
 - `runner.py` — اجرای رندر روی سرورِ سایت (و ساختنِ توضیحِ کارِ رندر برای گره).
 - `safety.py` — اسکنرِ امنیتیِ کدِ کاربر (حالتِ «کد»).
+- `said_numbers.py` — عددی که روی صفحه می‌آید باید گفته شده باشد: نمودار و شمارنده فقط از عددهای متن ساخته می‌شود، نه از عددِ ساختگیِ مدل.
 - `samples.py` — کدهای نمونهٔ حالتِ «کد (Remotion)». هر سه با اسکنرِ امنیتی و کامپایلر می‌گذرند و رندر می‌شوند (آزمون: tests_code.py).
 - `selftest.py` — آزمونِ خودکارِ گره برای «استودیوی موشن»: یک رندرِ قالبیِ ۳ ثانیه‌ای (۵۴۰×۹۶۰) با متنِ فارسی.
 - `services.py` — منطقِ «استودیوی موشن»: ساختنِ رندر، فرستادن به گرهٔ پردازش یا رندرِ سایت، پیگیری و ثبتِ ویدیو در رسانهٔ فروشگاه.
@@ -2310,6 +2328,7 @@
 - `admin.py` — ثبتِ مدل‌های اپِ «shoot» در ادمینِ جنگو (/admin/): ShootSession، ShootTake، ShootOutput.
 - `apps.py` — پیکربندیِ اپِ Django «shoot»: نام، برچسب و (در صورتِ وجود) کارهای هنگامِ بالا آمدنِ اپ.
 - `checks.py` — وارسیِ هر برداشت، همان لحظه: تاری، نور، «محصول دیده می‌شود و وسطِ کادر است؟».
+- `cut.py` — تدوینِ «فیلم‌برداری با راهنما» با موتورِ تبلیغِ کارگردان: برداشت‌های جلسه ⇐ پروژهٔ ادیتور ⇐ فیلمِ نهایی.
 - `media.py` — فایل‌ها و ffmpeg ِ «فیلم‌برداریِ هدایت‌شده».
 - `models.py` — فیلم‌برداری و عکاسیِ هدایت‌شده (پنل › محتوا، و دکمهٔ «عکس‌برداری با دوربین» در تعریفِ محصول).
 - `plan.py` — تحلیلِ محصول ⇐ برنامهٔ عکاسی و فیلم‌برداری (shot plan).
@@ -2318,6 +2337,7 @@
 - `services.py` — جلسه، برداشت (با آپلودِ تکه‌تکه و قابلِ ادامه) و خروجی‌ها.
 - `tasks.py` — کارهای Celery ِ فیلم‌برداریِ هدایت‌شده (صفِ پیش‌فرضِ celery؛ همه روی سرورِ سایت به جز حذفِ پس‌زمینه).
 - `tests.py` — آزمون‌های فیلم‌برداریِ هدایت‌شده: برنامه، الگوی جایگزین، وارسیِ عکس و ویدیو، آپلودِ تکه‌تکه، تدوین و پوستر.
+- `tests_cut.py` — آزمون‌های تدوینِ «فیلم‌برداری با راهنما» با موتورِ تبلیغ (`cut.py`) و چیزهایی که برایش ساخته شد: لرزش‌گیرِ هر قطعه، فیلمِ چرخیدهٔ گوشی، برداشتی که در آن حرف می‌زنند، متنی که مالِ یک نماست، عکس‌ها، کارتِ پایانی در هر قاب.
 - `urls.py` — مسیرهای HTTP اپِ «shoot» (پیشوند: /api/v1/): 9 مسیر؛ هر مسیر به یک نما در views.py وصل است.
 - `views.py` — API ِ «فیلم‌برداریِ هدایت‌شده» (پنل › محتوا) و «عکس‌برداری با دوربین» (تعریفِ محصول).
 - `voice.py` — صدای راهنمای فیلم‌برداری و گویندهٔ تبلیغ، با همان موتورِ گفتارِ سایت (services.audio.tts: Edge/Piper/…).
@@ -2617,6 +2637,7 @@
 - `net.py` — بررسیِ سریعِ «آیا این سرویس اصلاً گوش می‌دهد؟» با اتصالِ TCP کوتاه (روی ویندوز رد شدنِ اتصال به localhost چند ثانیه طول می‌کشد): `is_listening(url)` و `clear_cache()`.
 - `safenet.py` — GET امنِ خروجی برای قابلیت‌هایی که چیزی را از نشانیِ کاربر/کاتالوگ می‌گیرند (تصویر، صفحه، JSON): فقط http/https، فقط IPهای عمومی (ضدِ SSRF)، سقفِ حجم و ریدایرکت، و redact کردنِ نشانی در لاگ.
 - `tests.py` — آزمون‌های «services» — موضوع: عمومی (29 آزمون در 5 کلاس).
+- `tests_adcut.py` — «تبلیغ از فیلمِ واقعی»: موتورِ برش روی ضرب، قاب‌های بی‌پرشِ سیاه، رنگِ یکسانِ منبع‌های جورواجور، کادری که محصول را نمی‌اندازد بیرون.
 - `tests_audio.py` — آزمون‌های «services» — موضوع: audio (51 آزمون در 13 کلاس).
 - `tests_autoedit_asr.py` — آزمون‌های «services» — موضوع: autoedit asr (4 آزمون در 2 کلاس).
 - `tests_autoedit_audio.py` — «خروجی همزمان پخش می‌شود و صداها روی هم می‌افتند» — the regression tests of the overlapping-sound bug (1405/08/22).
@@ -2652,10 +2673,12 @@
 - `tests_media.py` — آزمون‌های «services» — موضوع: media (11 آزمون در 3 کلاس).
 - `tests_media_cache.py` — آزمون‌های «services» — موضوع: media cache (16 آزمون در 6 کلاس).
 - `tests_music.py` — آزمون‌های «services» — موضوع: music (21 آزمون در 5 کلاس).
+- `tests_narrator.py` — گویندهٔ تبلیغِ فیلمِ واقعی: چه وقت خواسته شده، چه می‌گوید، کجا می‌نشیند و وقتی نشد چه می‌شود.
 - `tests_placement.py` — آزمون‌های «services» — موضوع: placement (19 آزمون در 2 کلاس).
 - `tests_profile.py` — آزمون‌های «services» — موضوع: profile (20 آزمون در 5 کلاس).
 - `tests_qc.py` — آزمون‌های «services» — موضوع: qc (34 آزمون در 6 کلاس).
 - `tests_repurpose.py` — آزمون‌های «services» — موضوع: repurpose (20 آزمون در 4 کلاس).
+- `tests_rolling_shutter.py` — آزمونِ «رفعِ کج‌شدنِ تصویر»: فیلمِ ساختگی با رولینگ شاترِ دانسته ساخته می‌شود.
 - `tests_scene_state.py` — آزمون‌های «services» — موضوع: scene state (18 آزمون در 5 کلاس).
 - `tests_modest.py`، `tests_plain_objects.py`، `tests_video_script_points.py` — آزمون‌های پوششِ آدم‌ها، وسایلِ بی‌نوشته و نکته‌های قول‌داده‌شده.
 - `tests_silence_intel.py` — آزمون‌های «services» — موضوع: silence intel (28 آزمون در 6 کلاس).
@@ -2704,6 +2727,8 @@
 
 ### `backend/services/audio/`
 
+- `revoice.py` — «همین حرف، با صدای دیگر» — نیمهٔ سایت.
+- `revoice_core.py` — «همین حرف، با صدای دیگر» — نیمهٔ بی‌وابستگی: واژه‌های شنیده‌شده ⇐ جمله‌ها، چیدنِ جمله‌های تازه سرِ زمان‌های ضبط، و چسباندنِ آن‌ها به یک صدا.
 - `tone.py` — «لحن و احساسِ صدا»: هشت لحن روی شش محور، `ToneSpec`، پیشنهاد/انتخاب و نگاشتِ بومیِ هر موتور.
 - `tone_dsp.py` — بخشِ باقی‌ماندهٔ لحن با ffmpeg/numpy (مکث، rubberband با حفظِ فورمنت، شلفِ روشنی، بررسیِ روشنی پس از rubberband (۱۲/۲۱)، loudnorm ≈ −۱۸) و فیلترِ مرجعِ هم‌لحنِ MOSS.
 - `moss_level.py` — ترازِ روشنیِ خروجیِ MOSS پیش از لحن: `expected_tilt(text)` و `level_db(text, raw_tilt)`؛ ثابت‌ها از اجراهای واقعی (docs/voice-tone-fa.md).
@@ -2808,7 +2833,9 @@
 - `errors.py` — خطاهای مشترکِ ماژول‌های ویرایش (در یک ماژولِ برگ تا titles/color/timeline همه همان خطای فارسی را پرتاب کنند): `TimelineError`.
 - `export.py` — خروجی گرفتن: پیش‌تنظیم‌های خروجی (`ExportSpec`، `catalogue`، `resolve`)، اجرای ffmpeg با پیشرفت و لغو (`run_ffmpeg`) و «پیش‌نمایشِ دقیق» یک بازهٔ کوتاه؛ ترکیبِ گراف در compose.py انجام می‌شود.
 - `framing.py` — ترکیب‌بندیِ بازقاب‌گیریِ خودکار: سوژه کجای کادر بنشیند (نه فقط اینکه پنجره دنبالش کند): `window_target`، `targets`، `lead_directions`، `describe`.
-- `heard.py` — تصحیحِ املای گفتارِ شنیده‌شده بی عوض کردنِ حرف (`repair`، `alike`، `hint`، `screen_text`): «موزره» ⇐ «مزرعه»؛ فراخوان: `captions_task` و `director/ctx.py`.
+- `heard.py` — تصحیحِ املای گفتارِ شنیده‌شده بی عوض کردنِ حرف (`repair`، `alike`، `hint`، `screen_text`): «موزره» ⇐ «مزرعه»؛ فراخوان: `captions_task`، `director/ctx.py` و `audio/revoice.py`.
+- `heard_words.py` — نوشته‌ای که مدلِ گفتار می‌شنود، به فارسیِ درست: واژه‌های دوتکه، نیم‌فاصله و رقم.
+- `respell.py` — قاعدهٔ «هم‌صدا»: کدام واژهٔ پیشنهادیِ مدل فقط املای درستِ همان واژهٔ شنیده است (`same_sound`، `pairs`)؛ نفی، عدد و زمانِ فعل هرگز عوض نمی‌شود. همین فایل در InstAI هم هست.
 - (۴٫۵۵) `heard.py` ⇐ `own_lines`، `own_spelling`: شعار و نامِ فروشگاه در زیرنویس همیشه با املای خودش؛ آزمون `services/tests_heard.py`
 - `keyframes.py` — کلیدفریم: easing، ارزیابی و عبارت‌های ffmpeg.
 - `letterbox.py` — تشخیصِ نوارهای سیاهِ دورِ تصویرِ واقعی (فیلمِ گوشی داخلِ قابِ افقی، 4:3 در 16:9، …) و محاسبهٔ پنجرهٔ تصویرِ واقعی: `detect` و `window`.
@@ -2830,6 +2857,8 @@
 - `shapes.py` — شکل‌ها (مستطیل، بیضی، ستاره، قلب، پیکان، …): توصیفِ برداری ⇐ یک PNGِ شفاف: `clean`، `render_png`، `render_cached`، `catalogue`.
 - `silence_intel.py` — هوشِ سکوت: کدام مکث «هوای مرده» است، کدام نشانه‌گذاریِ خودِ گوینده است و کدام را فقط مالک می‌تواند قضاوت کند؛ `find_silences`، `classify`، پاسخ‌های ذخیره‌شدهٔ مالک (`load_answers`).
 - `social_sizes.py` — «یک ویرایش، همهٔ شبکه‌ها»: اندازه‌های واقعاً مورد استفادهٔ فروشگاهِ ایرانی و تبدیلِ یک پروژهٔ تمام‌شده به هر کدام: `catalogue`، `for_platform`، `derive_steps`، `derive` ⇒ `Derived`.
+- `sourcecolour.py` — «رنگِ درستِ منبع»: هر فیلم و عکسِ مشتری پیش از تدوین به یک رنگِ مشترک (BT.709، همان که گوشی و مرورگر نشان می‌دهند) می‌رسد: `tag_fix` (برچسبِ جاافتاده)، `hdr_steps` (فیلمِ HDRِ آیفون و گوشی‌های تازه)، `TAGGED` و `TAGS` (برچسبِ خروج.
+- `steady.py` — لرزش‌گیرِ یک قطعه از تایم‌لاین.
 - `stickers.py` — استیکر: بستهٔ کوچکِ داخلیِ PNGهای شفاف (ایموجی از Noto Color Emoji، نشان‌ها و پیکان‌های ساخته‌شده با shapes): `path_of`، `title_of`، `available`.
 - `timeline.py` — خط زمانِ چندتراکه و ویرایشِ پروکسی (بند ۲۳٫۴): EDL یک عملیات روی یک منبع است؛ `Timeline` چند تراک، کلیپ، ترنزیشن، سرعت و کلیدفریم را نگه می‌دارد؛ `Clip`، `TextClip`، `Track`، `Timeline` + `cut_segments`، `ramp_speeds`.
 - `titles.py` — عنوان‌های فارسی/انگلیسی که با libass رندر می‌شوند (راست‌به‌چپ، شکل‌دهی، فونت): `clean`، `plain_text`، `is_rtl` و ساختِ فایلِ ASS (`_item_ass`) و حالت‌های ورود/خروج/برجسته‌سازیِ واژه‌به‌واژه.
@@ -2842,13 +2871,16 @@
 
 - `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `__init__.py` — «کارگردان»: ادیتورِ نیمه‌خودکار — از یک جمله تا یک ویدیوی ویرایش‌شده: brief.py (جمله ⇒ خواست)، analyze.py (تحلیلِ فیلم‌ها)، recipes.py (دستورِ پخت)، tools.py (فهرستِ ابزارها)، runner.py (اجرای طرح)، critique.py (نقدِ…
+- `adcut.py` — «برشِ تبلیغ»: از چند برداشتِ واقعیِ مشتری یک تبلیغِ کوتاه می‌سازد که چیدمانش کارِ تدوینگر است، نه پشتِ هم گذاشتنِ فیلم‌ها.
 - `ai.py` — سه پرسشی که کارگردان از مدل می‌پرسد — و فقط همین‌ها (بقیه قطعی است): `refine_brief` (پالایشِ خواست)، `extra_steps` (گام‌های اضافه)، `vision_review` (بازبینیِ بصری از چند فریم).
 - `analyze.py` — آنچه کارگردان پیش از طرح‌ریزی از فیلم‌ها می‌فهمد: نماها، سکوت/گفتار، ضرب‌ها و (در صورتِ امکان) متنِ گفتار؛ توابع: `analyze`، `moment_scores`، `best_windows`، `snap_to_speech`، `pick_segments`.
 - `brief.py` — از یک جمله تا «خواست» (brief): آنچه مالک می‌خواهد به‌صورت مقدارهای ساده که دستورهای پخت (recipes) می‌توانند بخوانند.
 - `critique.py` — «دستورالعملِ نقد» ویرایش: نقدِ قطعیِ یک پروژهٔ تمام‌شده با هشت وارسی و اصلاح‌های قابلِ‌اجرای خودکار: `critique(project, an, brief)` و `auto_fixes`.
 - `ctx.py` — `Ctx` در محدودهٔ فروشگاه: چگونه کارگردان به رسانه‌ها، کش‌های تحلیل، تشخیصِ گفتار و صداهای فروشگاه می‌رسد.
 - `drafts.py` — «کارگردان»: lightweight drafts, and the editor settings that go with them.
+- `footage.py` — «نگاه به فیلم»: هر نیم‌ثانیه از فیلمِ مشتری چقدر قشنگ، روشن، تیز، پرحرکت و بی‌لرزش است: `measure`، `beauty`، `best_window`.
 - `loop.py` — حلقهٔ عاملِ کارگردان: تحلیل ⇒ طرح ⇒ اعمال ⇒ پیش‌نمایش ⇒ نقد ⇒ بازبینی (حداکثر N دور) ⇒ ارائهٔ چند گونه (variant): `run(...)`، `rerun(...)`، `build_variant`؛ تنظیمات در `Options`.
+- `narrator.py` — گویندهٔ تبلیغی که از فیلمِ واقعیِ گوشی ساخته می‌شود: متن را می‌نویسد (یا همان متنِ مالک را برمی‌دارد)، با صدای خودِ فروشگاه می‌خواند و طولِ فیلم را با حرفش جور می‌کند.
 - `projectops.py` — عملیاتِ خط زمان روی JSON پروژه — همتای پایتونیِ `frontend/.../manual/model.ts`: ساختِ پروژه (`new_project`)، تراک‌ها (`add_track`، `main_track`، …)، کلیپ‌ها (`text_clip`، `split_all`، `delete_clips`)، سرعت و کلیدفریم…
 - `recipes.py` — «دستورِ پخت»‌های ویرایش: لایهٔ قطعی که کارگردان را بدونِ هیچ AI به سطحِ حرفه‌ای می‌رساند؛ `build_plan(ctx, variant)` برای هر نوعِ ویدیو (نمایشِ محصول، جعبه‌گشایی، قبل/بعد، حراج، نظر مشتری، اسلایدشو) فهرستِ گام‌ها را می‌سازد؛…
 - `runner.py` — اجرای یک طرح روی یک پروژه: هر گام اعتبارسنجی و اعمال می‌شود و یک گامِ بد بقیه را خراب نمی‌کند: `normalize_step`، `describe_step`، `validate_plan`، `apply_steps(project, steps, ctx, platform=)`.
@@ -2918,6 +2950,7 @@
 - `qc.py` — «دیدنِ آنچه مدلِ ویدیو واقعاً ساخت، پیش از مشتری» (نقشهٔ راه ۹٫۲): سنجشِ کدمحور (روشنایی، لرزش، ثابت‌ماندن، قطع) و (اختیاری) بازبینیِ بصری با مدل؛ خروجی `QCReport` با حکم و ایرادهای قابل‌اصلاح.
 - `repair.py` — «هرچه با کد درست می‌شود با کد درست کن تا GPU آخرین گزینه باشد» (نقشهٔ راه ۹٫۳): از گزارشِ کنترلِ کیفیت `decide` تصمیم می‌گیرد، `filters_for` فیلترِ ffmpeg می‌سازد و `repair_with_code` تعمیر را اجرا می‌کند.
 - `repurpose.py` — «یک فیلم‌برداری، همهٔ پلتفرم‌ها» (بند ۱۰): یک ویدیوی تمام‌شده را به نسبت و مدتِ هر پلتفرم (`Format`) برش می‌دهد با دنبال‌کردنِ سوژه: `available_formats`، `make`، `make_all`.
+- `rolling_shutter.py` — رفعِ «کج‌شدنِ تصویر در حرکتِ تند» (رولینگ شاتر): خطِ راستِ ستون و در، وقتی گوشی تند می‌چرخد، کج و لرزان می‌شود.
 - `scene_state.py` — پیوستگی بینِ قطعه‌های پنج‌ثانیه‌ای فراتر از آخرین فریم: `SceneState` (آدم‌ها، لباس، نور و …) از صحنه ساخته و در پرامپتِ قطعهٔ بعد وارد می‌شود (`from_scene`، `build_prompt`)، و قواعدِ «آدم مجاز است یا نه».
 - `subtitles.py` — Subtitles. §8 — «زیرنویس خودکار، با زمان‌بندی هر کلمه».
 
@@ -3000,6 +3033,7 @@
 
 - `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `client.ts` — کلاینتِ axios به `/api/v1`: افزودنِ توکن JWT، تازه‌سازیِ خودکارِ توکن روی 401، ثبتِ آخرین خطاهای API، `fetchAllPages` و `errorMessage`.
+- `fieldErrors.ts` — نامِ فارسیِ خانه‌های فرم در پیامِ خطا.
 - `jobStream.ts` — خواندنِ جریانِ SSE ِ پیشرفتِ کارها (`/jobs/{id}/stream/`) با fetch (چون EventSource هدرِ Authorization نمی‌فرستد).
 
 ### `frontend/src/components/`
@@ -3010,6 +3044,7 @@
 - `CodeField.tsx` — فیلدِ ورودیِ کدِ تخفیف/معرف با بررسیِ زنده (`/codes/check/`).
 - `DataPolicyCard.tsx` — کارتِ سیاستِ داده و حریم خصوصیِ هوش مصنوعیِ فروشگاه (`/stores/{id}/ai-policy/`).
 - `EmbeddingsCard.tsx` — کارتِ وضعیتِ و بازسازیِ embedding های فروشگاه (`/stores/{id}/embeddings/`).
+- `FilePick.tsx` — خانهٔ انتخابِ فایل با دکمهٔ فارسی و نامِ فایل؛ جای `<input type="file">`ِ خامِ مرورگر که نوشته‌اش انگلیسی است.
 - `Icon.tsx` — مجموعهٔ آیکون‌های SVG دست‌ساز پنل و کامپوننتِ `Icon` (جایگزینِ ایموجی).
 - `JobProgress.tsx` — نوارِ پیشرفتِ یک Job (وضعیت، درصد، «در انتظارِ نود»، خطا).
 - `Layout.tsx` — قابِ اصلیِ پنل: نوارِ کناری، منوی ابزارها، انتخابِ فروشگاه، عنوانِ تب و `Outlet` ِ صفحه‌ها.
@@ -3045,6 +3080,11 @@
 
 - `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 
+### `frontend/src/features/account/`
+
+- `AccountPage.tsx` — صفحهٔ «حساب من».
+- `SupportPage.tsx` — صفحهٔ «پشتیبانی»: فرمِ تماس و راه‌های ارتباط.
+
 ### `frontend/src/features/admin/`
 
 - `AdminLayout.tsx` — قابِ بخشِ مدیریت (فقط مدیر): زبانه‌ها و کارتِ «دسترسی ندارید».
@@ -3069,6 +3109,7 @@
 
 ### `frontend/src/features/audio/`
 
+- `RevoicePage.tsx` — «تغییرِ صدا»: یک ضبط (یا صدای یک فیلم) به متن تبدیل می‌شود، کاربر اگر واژه‌ای غلط بود درستش می‌کند و همان حرف با صدای دیگری، سرِ همان زمان‌ها، گفته می‌شود (بک‌اند: services/audio/revoice.py).
 - `ToneSelector.tsx` — انتخابگرِ «لحن و احساسِ صدا»: کارتِ لحن‌ها، شدت، ریزتنظیمِ سرعت/زیروبمی، «بشنو» و راهنمای صادقانهٔ موتورها.
 - `AssetCard.tsx` — کارتِ یک صدای تولیدشده (گفتار/افکت/موسیقی) و هوکِ `useLiveAsset` که تا نهایی‌شدنِ کارِ نود هر ۳ ثانیه وضعیت را تازه می‌کند.
 - `AudioLayout.tsx` — قابِ بخشِ «صدا» (گفتار، کلونِ صدا، افکت، موسیقی، کتابخانه) و Context ِ `useAudio`؛ مدل‌های سنگین فقط روی نودِ GPU.
@@ -3092,6 +3133,7 @@
 - `AuthContext.tsx` — Context ِ احراز هویت: ورود/خروج، نگهداریِ کاربرِ جاری و توکن، هوکِ `useAuth`.
 - `ForgotPasswordPage.tsx` — صفحهٔ «فراموشیِ رمز»: ارسالِ درخواستِ بازیابی (`/auth/password-reset/`).
 - `LoginPage.tsx` — صفحهٔ ورود.
+- `LegalLinks.tsx` — پیوندِ قوانین و حریم خصوصی زیرِ ورود و ثبت‌نام.
 - `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `RegisterPage.tsx` — صفحهٔ ثبت‌نام (با کد/پلنِ ازپیش‌انتخاب‌شده از سایت).
 - `ResetPasswordPage.tsx` — صفحهٔ تعیینِ رمزِ تازه با توکنِ ایمیل (بررسی و تأیید).
@@ -3100,6 +3142,8 @@
 ### `frontend/src/features/billing/`
 
 - `PlanPage.tsx` — صفحهٔ پلن و مصرف: پلن‌های موجود، سهمیه، ارتقا (`/plans/`, `/stores/{id}/usage/`).
+- `PaymentsCard.tsx` — پرداخت‌ها و فاکتورها؛ فرستادنِ رسیدِ بانکی و دیدنِ نتیجه.
+- `InvoicePage.tsx` — فاکتورِ قابلِ چاپ.
 - `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 - `pendingCode.ts` — نگهداریِ موقتِ کدِ معرفی/تخفیفِ آمده از پیوند تا هنگامِ ساختنِ فروشگاه.
 - `pendingPlan.ts` — نگهداریِ موقتِ پلنی که بازدیدکننده در سایتِ عمومی برگزیده تا پایانِ ثبت‌نام.
@@ -3704,6 +3748,7 @@
 
 ### `frontend/src/features/mobile/`
 
+- `AppReleaseCard.tsx` — کارتِ «برنامهٔ گوشی» در «دستگاه‌های موبایل»: نشانیِ دانلود و QR، نسخهٔ روی سایت، گذاشتنِ نسخهٔ تازه و تاریخچه.
 - `MobilePage.tsx` — پنلِ «دستگاه‌های موبایل» (NM-Mobile اندروید): جفت‌شدن، صفِ پیامک و لغو، تماس‌ها و رضایت.
 - `README-fa.md` — راهنمای فارسیِ این پوشه: هدف، فایل‌ها و جاهایی که برای تغییر باید دید.
 
@@ -4335,6 +4380,7 @@
 - `featurePages.ts` — صفحه‌های اختصاصیِ ویژگی‌ها (`featurePagesFor`، `getFeaturePage`).
 - `i18n.ts` — زیرساختِ زبان: فارسی در ریشه و انگلیسی با پیشوندِ `/en` (`LOCALES`، `isLocale`).
 - `legal.ts` — متنِ صفحه‌های حقوقی (پیش‌نویسِ صادقانه؛ مشاورهٔ حقوقی نیست). سیاستِ حریمِ خصوصی و کوکی‌ها دقیقاً می‌گویند چه ثبت می‌شود: کوکی‌های `nmi_v`/`nmi_vj`/`nmi_s`/`nmi_cl` (حدودِ دو سال)، `localStorage` ِ `nmi_vid`، `sessionStorage` ِ `upmarket.sid`، IPِ هش‌شده، نگه‌داری، ضبطِ نشستِ پیش‌فرض خاموش؛ بدونِ نوار و پرسشِ رضایت.
+- `mobileApp.ts` — «برنامهٔ گوشی» (NM Mobile): تازه‌ترین نسخه از همین سرور، برای صفحهٔ /app، فوتر و نقشهٔ سایت.
 - `plans.ts` — دریافتِ پلن‌ها از بک‌اند و قالبِ تومان (`getPlans`، `toman`).
 - `proof.ts` — مطالعه‌های موردی، مشتریان، نظرات و منابع (§11، §12، §13، §19).
 - `publicApi.ts` — نشانیِ API برای کدی که در مرورگرِ بازدیدکننده اجرا می‌شود (`NEXT_PUBLIC_*`).
@@ -4394,10 +4440,12 @@
 - `abagram_jobs.py` — اباگرام (خوانندهٔ اینستاگرام) به‌عنوان سرویسِ محلیِ مدیریت‌شدهٔ این نود + انواعِ کارِ ig.scrape و ig.health.
 - `agent.py` — عاملِ نودِ پردازشِ UpMarket (کامپیوترِ GPU): از سرور کار می‌گیرد، اجرا می‌کند و نتیجه را برمی‌گرداند.
 - `asr_jobs.py` — asr.transcribe: تبدیلِ گفتار به متن با faster-whisper روی GPU (فقط کتابخانهٔ استانداردِ پایتون).
+- `asr_pieces.py` — شنیدنِ یک ضبط، تکه به تکه: ضبط سرِ مکث‌ها بریده می‌شود و هر تکه جدا به مدلِ گفتار می‌رسد.
 - `asr_worker.py` — کارگرِ گفتار به متن با faster-whisper؛ داخلِ محیطِ asr اجرا می‌شود و asr_jobs.py آن را شروع می‌کند.
 - `autostart.py` — راه‌اندازیِ خودکارِ نود وقتی کامپیوتر روشن می‌شود.
 - `bootstrap.py` — نصبِ خودکار و idempotentِ هرچه یک قابلیت روی نود لازم دارد.
 - `brandchar_jobs.py` — استودیوی شخصیتِ برند روی نودِ GPU: کارِ brandchar.render (نسخهٔ تصویرسازی‌شده/سه‌بعدی از شخصیتِ مالک).
+- `brandmark.py` — پاک کردنِ نشانِ برندی که مدلِ ویدیو از خودش روی لباس کشیده است.
 - `crawl21_jobs.py` — کارِ نودیِ crawl21.run: خزندهٔ 21st.dev سایت‌ساز با مرورگرِ واقعی.
 - `crawl_jobs.py` — نیمهٔ سنگینِ «مشتری‌یاب» روی نودِ پردازش: کارهای crawl.run / crawl.render / crawl.selftest.
 - `design_jobs.py` — Node side of the Design studio («استودیوی طراحی»): `edit.slides_mp4` - a deck's slide pictures -> one MP4 with cross-fades, on this GPU.
@@ -4916,9 +4964,11 @@
 - `test_agent_voice.py` — آزمون‌ها: «agent voice» — agent.py voice handlers against a fake PersianAiKit Voice server (stdlib only; runs on Windows and Linux).
 - `test_asr_language.py` — آزمون‌ها: «asr language» — The node's speech language (review of 2026-11-13): Persian default, English, and "auto" (language detection).
 - `test_asr_models.py` — آزمون‌ها: «asr models» — The node picks the best Whisper model it really has (agent 2.19) - Persian cuts and subtitles need better ears than `small`.
+- `test_asr_pieces.py` — آزمونِ شنیدنِ تکه‌به‌تکه (`asr_pieces.py`): جای آرام بلند می‌شود و تکه‌ها سرِ مکث‌اند.
 - `test_autoedit_manifest.py` — آزمون‌ها: «autoedit manifest» — The automatic video edit asks nothing of the node's owner (agent 2.11 platform).
 - `test_autostart.py` — آزمون‌ها: «autostart» — agent 2.11: autostart.py - the user's Startup folder shortcut (no admin), idempotent, switch-off honoured.
 - `test_bootstrap.py` — آزمون‌ها: «bootstrap» — agent 2.11: bootstrap.py - declarative, idempotent installs with fake installers (no network, no pip).
+- `test_brandmark.py` — پاک کردنِ نشانِ برندی که مدلِ ویدیو روی لباس کشیده (brandmark.py): روی کلیپِ ساختگی، بی مدل و بی کارتِ گرافیک.
 - `test_crawl21.py` — آزمون‌ها: «crawl21» — crawl21.run - the node side of the 21st.dev crawler: robots.txt rules, the crawl loop (with a fake Playwright), the agent handler, the install list and the automatic…
 - `test_crawl_jobs.py` — آزمون‌ها: «crawl jobs» — crawl_jobs.py (the customer finder's node half), without a real browser and without the internet: a local web server stands in for the sites, a fake renderer stands in…
 - `test_data_and_update.py` — آزمون‌ها: «data and update» — Agent 2.0: the data folder outside the code (nm_data.py), moving older copies' downloads into it, and the in-place update from the site (update.py) - with fake folder…

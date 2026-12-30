@@ -31,7 +31,7 @@ class LeadAdmin(admin.ModelAdmin):
     'created_at').
     """
     name_en = "Growth leads"
-    description = "کسب‌وکارهایی که می‌خواهیم به آن‌ها آپ‌مارکت را بفروشیم (بخشِ «جذب مشتری» در پنل). برای کارِ روزمره از خودِ پنل استفاده کنید."
+    description = "کسب‌وکارهایی که می‌خواهیم به آن‌ها NMarketing را بفروشیم (بخشِ «جذب مشتری» در پنل). برای کارِ روزمره از خودِ پنل استفاده کنید."
     list_display = ("display_name", "website", "city", "status", "origin", "is_archived", "created_at")
     list_filter = ("status", "origin", "is_archived", "country")
     search_fields = ("business_name", "website", "instagram_url", "city", "contacts__value")

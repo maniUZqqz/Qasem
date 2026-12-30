@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { api, errorMessage } from "../api/client";
+import { useAuth } from "../features/auth/AuthContext";
 import Icon from "./Icon";
 import { Alert, Badge, Button, Card, ErrorBox, Meter, SectionTitle, fa } from "./ui";
 
@@ -44,6 +45,7 @@ export default function EmbeddingsCard({ storeId }: { storeId: string | number }
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const staff = Boolean(useAuth().user?.is_staff);
 
   /**
    * تابعِ پایدار (useCallback) «load»: بارگذاری.
@@ -85,7 +87,8 @@ export default function EmbeddingsCard({ storeId }: { storeId: string | number }
     }
   };
 
-  if (!state) return null;
+  // تا وقتی خاموش است چیزی برای صاحبِ فروشگاه ندارد؛ راهِ روشن کردنش کارِ مدیرِ سرویس است
+  if (!state || (!state.enabled && !staff)) return null;
 
   const missing = Math.max(0, state.products - state.embedded);
 
@@ -126,9 +129,11 @@ export default function EmbeddingsCard({ storeId }: { storeId: string | number }
                 <span className="u-num">{fa(state.embedded)}</span> از{" "}
                 <span className="u-num">{fa(state.products)}</span> محصول بردار دارد
               </span>
-              <span className="text-xs" style={{ color: "var(--text-3)" }} dir="ltr">
-                {state.model}
-              </span>
+              {staff && (
+                <span className="text-xs" style={{ color: "var(--text-3)" }} dir="ltr">
+                  {state.model}
+                </span>
+              )}
             </div>
             <Meter used={state.embedded} total={state.products || 1} />
           </div>

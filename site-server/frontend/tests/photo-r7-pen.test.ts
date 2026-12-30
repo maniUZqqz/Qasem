@@ -1,6 +1,8 @@
 // آزمونِ نوبت ۷: ویرایشِ مسیرِ قلم (افزودن/برداشتنِ نقطه، برعکس، نقطه‌گذاریِ میانی) و کانال‌ها.
 import { CHANNELS, channelGray } from "../src/features/content/photo/pro/channels";
 import { PenPath, flattenPx } from "../src/features/content/photo/pro/pen";
+import { MAX_PATHS, withPath } from "../src/features/content/photo/pro/PathsCard";
+import type { SavedPath } from "../src/features/content/photo/pro/types";
 
 let fails = 0;
 let total = 0;
@@ -127,6 +129,16 @@ ok(channelGray(px, "a")[0] === 255 && channelGray(px, "a")[1] === 0, "کانال
 ok(channelGray(px, "l")[0] === Math.round(0.2126 * 200 + 0.7152 * 100 + 0.0722 * 50), "روشنایی");
 ok(channelGray(px, "r", true)[0] === 55, "معکوس");
 ok(CHANNELS.length === 5 && new Set(CHANNELS.map((x) => x.id)).size === 5, "پنج کانال");
+
+// ── مسیرهای ذخیره‌شده با پروژه می‌مانند (۱۴۰۵/۱۰/۰۸)
+const one = { id: "a", path: line.toShapePath(), frameKey: "k" };
+let kept: SavedPath[] = withPath(withPath([], one), { ...one, id: "b" });
+ok(kept.map((p) => p.name).join() === "مسیر ۱,مسیر ۲", "نامِ خودکار");
+kept = withPath(kept.filter((p) => p.id !== "a"), { ...one, id: "c" });
+ok(kept.map((p) => p.name).join() === "مسیر ۲,مسیر ۳", "بعد از حذف نامِ تکراری نمی‌آید");
+ok(JSON.stringify(JSON.parse(JSON.stringify(kept))) === JSON.stringify(kept) && kept[0].path.pts.length === line.pts.length, "رفت و برگشت در JSON ِ پروژه");
+for (let i = 0; i < 25; i++) kept = withPath(kept, { ...one, id: `n${i}` });
+ok(kept.length === MAX_PATHS && kept[kept.length - 1].id === "n24", "حداکثر ۲۰ مسیر؛ تازه‌ترین می‌ماند");
 
 console.log(fails ? `photo-r7-pen: ${fails} FAIL از ${total}` : `photo-r7-pen: همهٔ ${total} بررسی درست`);
 if (fails) process.exit(1);

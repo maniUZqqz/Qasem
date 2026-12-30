@@ -26,6 +26,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(os.path.dirname(os.path.dirname(HERE)), "processing", "downloads")
 GENERATED = "2026-11-13"
 UA = {"User-Agent": "nm-model-catalog/1"}
+#: بسته‌هایی که هیچ موتوری دیگر به کار نمی‌برد: در فهرست می‌مانند (نصب‌شده‌ها دیده می‌شوند) ولی نه پیشنهاد می‌شوند و نه خودکار دانلود. بی این، اجرای
+#: دوبارهٔ همین فایل برچسب را می‌انداخت و ده‌ها گیگابایت مدلِ بی‌مصرف دوباره دانلود می‌شد.
+RETIRED = frozenset({"flux-schnell", "flux-kontext", "sdxl-base", "sdxl-realvis", "esrgan-x4plus", "ultrasharp-4x", "nmkd-siax-4x", "face-restore",
+                     "codeformer", "controlnet-union-sdxl", "controlnet-union-flux", "ipadapter-sdxl", "nodes-ipadapter-plus", "wan22-ti2v-5b",
+                     "ltx-video-distilled", "frame-interp"})
 C = "{COMFYUI}\\models\\"
 M = "{MODELS}\\"
 
@@ -125,9 +130,9 @@ def build():
     # ───────────── image.json
     files["image.json"] = {
         "group": "image",
-        "title": "Image generation for ComfyUI: FLUX.1 schnell / dev / Fill / Kontext (fp8), SDXL base + RealVisXL, Z-Image Turbo",
-        "license_note": ("FLUX.1 schnell (Apache-2.0), SDXL 1.0 (CreativeML OpenRAIL++-M), RealVisXL V5.0 (OpenRAIL++), Z-Image Turbo "
-                         "(Apache-2.0), the VAE and the text encoders (Apache-2.0 / MIT) may be used commercially. FLUX.1 dev, Fill dev and "
+        "title": "Image generation for ComfyUI: FLUX.1 schnell / dev / Fill / Kontext (fp8), SDXL base + RealVisXL, Z-Image Turbo, FLUX.2 klein 4B",
+        "license_note": ("FLUX.1 schnell (Apache-2.0), SDXL 1.0 (CreativeML OpenRAIL++-M), RealVisXL V5.0 (OpenRAIL++), Z-Image Turbo and "
+                         "FLUX.2 klein 4B (Apache-2.0), the VAE and the text encoders (Apache-2.0 / MIT) may be used commercially. FLUX.1 dev, Fill dev and "
                          "Kontext dev are under the FLUX.1 [dev] Non-Commercial License: the weights are not for commercial use (the images "
                          "you make with them may be used as the licence allows) - they are optional, never automatic. Files ComfyUI "
                          "already has (any models subfolder, also under another listed name) are never downloaded again."),
@@ -142,6 +147,7 @@ def build():
             "sdxl-realvis": "RealVisXL V5.0 fp16 (OpenRAIL++) - photorealistic SDXL",
             "sdxl-anime": "Animagine XL 4.0 Opt (OpenRAIL++) - anime and manga picture styles",
             "zimage-turbo": "Z-Image Turbo bf16 + Qwen3-4B text encoder + ae VAE (Apache-2.0)",
+            "flux2-klein": "FLUX.2 klein 4B fp8 + Qwen3-4B text encoder + FLUX.2 VAE (Apache-2.0) - the same person in every scene",
         },
         "package_info": {
             "flux-common": {
@@ -208,6 +214,13 @@ def build():
                 "vram": vram("offload", 12, OFFLOAD12),
                 "features": ["image_studio", "thumbnails"], "needs": [], "auto": False,
             },
+            "flux2-klein": {
+                "display": "image", "priority": 12, "license": "Apache-2.0", "license_class": "open",
+                "title_fa": "FLUX.2 klein — همان آدم در همهٔ صحنه‌ها",
+                "note_fa": "چهره، لباس و جای یک آدم را در صحنه‌های ویدیو یکی نگه می‌دارد (۴ گام). بی این بسته هم ویدیو ساخته می‌شود، ولی هر صحنه آدمِ خودش را دارد. رمزگذارِ متنش همان فایلِ Z-Image است و دوباره دانلود نمی‌شود.",
+                "vram": vram("full", 9, "کاملاً روی کارتِ ۱۲ گیگابایتی اجرا می‌شود؛ رمزگذارِ متن فقط لحظهٔ خواندنِ متن روی کارت می‌آید."),
+                "features": ["consistency"], "needs": [], "auto": False,
+            },
         },
         "items": [
             F("flux-common", "t5xxl_fp8", "comfyanonymous/flux_text_encoders", "t5xxl_fp8_e4m3fn.safetensors",
@@ -243,6 +256,12 @@ def build():
               C + "text_encoders\\qwen_3_4b_fp8_mixed.safetensors", "Qwen3-4B text encoder fp8 mixed (Apache-2.0)", "Apache-2.0"),
             F("zimage-turbo", "ae_vae", "Comfy-Org/Z-Image-Turbo", "split_files/vae/ae.safetensors",
               C + "vae\\ae.safetensors", "ae VAE (same file as flux-common:ae_vae - fetched once)", "Apache-2.0", aliases=["ae.sft"]),
+            F("flux2-klein", "klein_4b_fp8", "black-forest-labs/FLUX.2-klein-4b-fp8", "flux-2-klein-4b-fp8.safetensors",
+              C + "diffusion_models\\flux-2-klein-4b-fp8.safetensors", "FLUX.2 klein 4B diffusion model fp8 (Apache-2.0)", "Apache-2.0"),
+            F("flux2-klein", "qwen3_4b_fp8", "Comfy-Org/Z-Image-Turbo", "split_files/text_encoders/qwen_3_4b_fp8_mixed.safetensors",
+              C + "text_encoders\\qwen_3_4b_fp8_mixed.safetensors", "Qwen3-4B text encoder fp8 mixed (same file as zimage-turbo:qwen3_4b_fp8 - fetched once)", "Apache-2.0"),
+            F("flux2-klein", "flux2_vae", "Comfy-Org/Flux-2-Klein-4B", "split_files/vae/flux2-vae.safetensors",
+              C + "vae\\flux2-vae.safetensors", "FLUX.2 VAE (Apache-2.0)", "Apache-2.0"),
         ],
     }
 
@@ -488,6 +507,10 @@ def build():
             info["auto"] = pk in AUTO and info["license_class"] == "open"
             if info["license_class"] != "open":
                 assert not any(i.get("optional") is not True for i in doc["items"] if i["package"] == pk)
+    for doc in files.values():
+        info = doc["package_info"]
+        for key in RETIRED & set(info):
+            info[key] = {"retired": True, **info[key]}
     return files
 
 

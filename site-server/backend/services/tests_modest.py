@@ -19,7 +19,7 @@ class ModestTests(SimpleTestCase):
         """آزمون: وصفِ عضله و عرقِ روی پوست می‌رود و لباس درست کنارِ خودِ ورزشکار گفته می‌شود (پوسترِ ۳۴ چغر بی‌پیراهن شد)."""
         out = modest.modest_people("A muscular Iranian male athlete, torso and arms visible, lifting a barbell. Side light, highlighting his physique and the "
                                    "metallic sheen of the weights. Sharp, defined muscles, sweat glistening on his skin. No people in the back.")
-        self.assertTrue(out.startswith("A muscular Iranian male athlete wearing a sports t-shirt and long training trousers, lifting a barbell"), out)
+        self.assertTrue(out.startswith("A muscular Iranian male athlete wearing a plain t-shirt and plain long trousers, lifting a barbell"), out)
         for word in ("torso", "physique", "defined muscles", "his skin"):
             self.assertNotIn(word, out)
         self.assertIn("metallic sheen", out)
@@ -27,7 +27,7 @@ class ModestTests(SimpleTestCase):
     def test_a_trainer_in_a_rebuilt_clip_is_dressed(self):
         """«male fitness instructor … full workout attire» مربی را با رکابی و شلوارک ساخت (بازسازیِ تکه، ۱۰/۰۵): لباس کنارِ خودِ آدم گفته می‌شود."""
         out = modest.modest_people("A male fitness instructor, in full workout attire, smoothly lifts a dumbbell from the floor.")
-        self.assertIn("A male fitness instructor wearing a sports t-shirt and long training trousers,", out)
+        self.assertIn("A male fitness instructor wearing a plain t-shirt and plain long trousers,", out)
         self.assertIn("fully clothed", out)
 
     def test_a_dressed_person_keeps_his_own_clothes(self):
@@ -41,15 +41,22 @@ class ModestTests(SimpleTestCase):
         self.assertIn("A woman in a loose long-sleeved top and baggy wide-leg sweatpants stretching", out)
         self.assertTrue(out.endswith("covers the hips and baggy wide-leg sweatpants, fully clothed, modest."), out)
         self.assertTrue(modest.modest_people("A woman at a desk").endswith("and loose long-sleeved clothing, fully clothed, modest."))
-        self.assertIn("a t-shirt and loose training trousers", modest.modest_people("A man in a tank top and shorts runs"))
+        self.assertIn("a t-shirt and loose plain trousers", modest.modest_people("A man in a tank top and shorts runs"))
 
     def test_training_trousers_of_a_woman_are_named_baggy(self):
         """«black training trousers» را مدلِ تصویر لگِ چسبان کشید (عکسِ ۵۰ چغر)؛ شلوارِ مرد و شلوارِ فروشی دست نمی‌خورد."""
         out = modest.modest_people("A female athlete wearing a dark grey t-shirt and black training trousers, performing a lunge in a gym")
         self.assertIn("a dark grey loose long-sleeved top and baggy wide-leg black sweatpants", out)
         self.assertEqual(out.count("baggy wide-leg"), 2)
-        self.assertIn("black training trousers", modest.modest_people("A male athlete in a t-shirt and black training trousers"))
+        self.assertIn("in a t-shirt and plain black trousers", modest.modest_people("A male athlete in a t-shirt and black training trousers"))
         self.assertIn("black training trousers", modest.modest_people("A woman in black training trousers", loosen=False))
+
+    def test_sportswear_is_named_plainly(self):
+        """«sports t-shirt» و «training trousers» نشانِ یک برندِ خارجی روی لباس می‌آورد (کلیپِ خبرِ ورزشی، ۱۰/۰۹)؛ جای دویدن و خودِ ورزش دست نمی‌خورد."""
+        self.assertEqual(modest.unbranded("a navy sports t-shirt, dark blue training trousers and white sports shoes"), "a plain navy t-shirt, plain dark blue trousers and plain white shoes")
+        self.assertEqual(modest.unbranded("a plain gray sports t-shirt"), "a plain gray t-shirt")
+        for text in ("a coach on a running track in a sports hall", "gym equipment and training plans"):
+            self.assertEqual(modest.unbranded(text), text)
 
     def test_clothes_for_sale_stay_what_they_are(self):
         """آزمون: وقتی لباس خودش کالاست، تی‌شرت همان تی‌شرت می‌ماند."""

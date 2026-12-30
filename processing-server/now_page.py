@@ -54,6 +54,30 @@ A = None                          # ماژولِ agent (register آن را می�
 NOW = None                        # نمونهٔ Now
 
 
+def _instai():
+    """ماژولِ همسایگیِ InstAI، اگر در این نسخه باشد و کارِ کارگر را بلد باشد."""
+    try:
+        import instai_jobs
+
+        return instai_jobs if hasattr(instai_jobs, "worker_now") else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _hold_instai(st):
+    """مکثِ کلِ سرور کارگرِ InstAI را هم نگه می‌دارد (همان کارت است)؛ «ادامه» هر دو را. ورودی: وضعِ مکث یا None."""
+    IJ = _instai()
+    if IJ is None:
+        return
+    try:
+        if st:
+            IJ.hold_worker(st.get("until") or 0, st.get("by") or "", st.get("requeue", True))
+        else:
+            IJ.release_worker()
+    except Exception as e:  # noqa: BLE001
+        print("[now] InstAI worker: %s" % e, flush=True)
+
+
 class Requeued(Exception):
     """کار به خواستِ مالکِ سرورِ پردازش رها و به صف برگردانده می‌شود (run_job آن را می‌گیرد)."""
 
@@ -88,7 +112,7 @@ class Control:
         self.lock = threading.RLock()
         self.jobs = {}                                  # uid -> {job, kind, lane, started, hist, message, live, paused_until, want}
         self.recent = collections.deque(maxlen=20)      # کارهای تمام‌شدهٔ همین اجرای عامل
-        self.on_pause = None                            # تابعی که عامل هنگامِ مکثِ کلی صدا می‌زند (خالی کردنِ کارتِ گرافیک)
+        self.on_pause = None                            # هنگامِ مکثِ کلی با وضعِ مکث، و هنگامِ ادامه با None صدا زده می‌شود (کارگرِ InstAI)
 
     # ---- مکثِ کلی (حالتِ بازی)
     def _pause_path(self):
@@ -123,6 +147,8 @@ class Control:
         if why:
             st["why"] = str(why)[:200]
         _write_json(self._pause_path(), st)
+        if self.on_pause is not None:
+            self.on_pause(st)                          # کارگرِ InstAI روی همین کارت هم می‌ایستد
         if requeue:
             with self.lock:
                 for info in self.jobs.values():
@@ -138,6 +164,8 @@ class Control:
             os.remove(self._pause_path())
         except OSError:
             return False
+        if self.on_pause is not None:
+            self.on_pause(None)
         self.log_action({"action": "node.resume", "who": who, "source": source, "ok": True, "text": "سرورِ پردازش دوباره کار برمی‌دارد."})
         return True
 
@@ -599,6 +627,26 @@ class Now:
             })
         return out
 
+    def instai(self):
+        """کارگرِ InstAI روی همین کارت: {alive, state, task, recent, paused, server, version} یا None (این رایانه با سایتِ InstAI جفت نیست)."""
+        IJ = _instai()
+        if IJ is None:
+            return None
+        try:
+            svc = IJ.get_service()
+            w = IJ.worker_now(svc.folder or svc.remembered())
+        except Exception:  # noqa: BLE001 - یک بخشِ صفحه هرگز بقیه را نمی‌اندازد
+            return None
+        if not w:
+            return None
+        t = w.get("task") or None
+        return {"alive": bool(w.get("alive")), "state": w.get("state") or "off", "online": bool(w.get("online")), "server": NI.mask(w.get("server"), 80),
+                "version": NI.mask(w.get("version"), 20), "note": NI.mask(w.get("note"), 160), "paused": w.get("paused"),
+                "task": {"title": NI.mask(t.get("title"), 80), "text": NI.mask(t.get("text_fa") or t.get("text"), 160), "progress": t.get("progress") or 0.0,
+                         "started": t.get("started")} if isinstance(t, dict) else None,
+                "recent": [{"title": NI.mask(r.get("title"), 80), "at": r.get("at"), "seconds": r.get("seconds"), "outcome": r.get("outcome"), "error": NI.mask(r.get("error"), 160)}
+                           for r in (w.get("recent") or [])[:12] if isinstance(r, dict)]}
+
     def downloads(self):
         """دانلودها و نصب‌ها: دانلودِ مدل‌های NM (DownloadManager)، دانلودِ مدلِ Ollama (کارِ ollama.pull)، نصب‌های خودکار (bootstrap)، فایل‌های نیمه‌کاره.
 
@@ -726,6 +774,33 @@ class Now:
         return {"items": items, "recent": NI.recent_remote(snap), "timers": timers, "helper": self.helper_alive(),
                 "privileged": bool(snap.get("privileged")), "is_windows": IS_WIN}
 
+    #: فقط وقتی سایت جواب نمی‌دهد: آیا جای دیگری جواب می‌دهد؟ (تنها یک اتصالِ خالی به سرورِ نامِ دامنه؛ هیچ داده‌ای فرستاده نمی‌شود)
+    NET_PROBES = (("217.218.127.127", 53), ("1.1.1.1", 443), ("8.8.8.8", 53))
+
+    def net_ok(self):
+        """اینترنتِ همین کامپیوتر کار می‌کند؟ یعنی دست‌کم یکی از NET_PROBES وصل می‌شود.
+
+        خروجی: bool.
+        """
+        for addr in self.NET_PROBES:
+            try:
+                socket.create_connection(addr, timeout=1.5).close()
+                return True
+            except OSError:
+                continue
+        return False
+
+    def server_down(self):
+        """راهِ سایت بسته است: دلیل، شروعِ قطعی و تعدادِ نتیجه‌های منتظر را در کش می‌گذارد (متن: now_info.link_text)."""
+        con, box = getattr(self.A, "CONNECT", None), getattr(self.A, "OUTBOX", None)
+        since = getattr(con, "down_since", None) or self.server.get("since") or _now()
+        try:
+            unsent = box.count() if box is not None else 0
+        except Exception:  # noqa: BLE001 - شمارشِ صندوق نباید صفحه را خراب کند
+            unsent = 0
+        net = self.net_ok()
+        self.server.update(since=since, net=net, unsent=unsent, err=NI.link_text(net, since, unsent, _now()))
+
     def server_queue(self):
         """صفِ همین سرور از دیدِ سایت (GET /api/v1/compute/node/now/ با توکنِ گره)، هر ۱۵ ثانیه.
 
@@ -739,13 +814,18 @@ class Now:
             self.server["err"] = "هنوز به سایت وصل نشده"
             return self.server
         try:
-            d = site.get_json("/api/v1/compute/node/now/", timeout=20)
+            # راهِ بسته صفحه را ۲۰ ثانیه منتظر نمی‌گذارد: بعد از اولین شکست مهلت کوتاه می‌شود
+            d = site.get_json("/api/v1/compute/node/now/", timeout=20 if not self.server.get("since") else 5)
             if isinstance(d, dict):
-                self.server.update(data=d, err="", got=_now())
+                self.server.update(data=d, err="", got=_now(), since=None, net=None, unsent=0)
         except Exception as e:  # noqa: BLE001
-            msg = str(e)
-            self.server["err"] = ("سایت هنوز این بخش را ندارد (نسخهٔ قدیمی)" if "404" in msg else
-                                  "سرورِ سایت جواب نداد (اینترنت یا خاموشیِ سایت)")
+            code = re.search(r"HTTP (\d{3})", str(e))
+            if code and code.group(1) == "404":
+                self.server.update(err="سایت هنوز این بخش را ندارد (نسخهٔ قدیمی)", since=None, net=None)
+            elif code:               # سایت جواب داد، ولی با خطا: راه باز است
+                self.server.update(err="سایت جواب داد ولی با خطا (کدِ %s)؛ خودش دوباره امتحان می‌شود." % NI.fa(code.group(1)), since=None, net=None)
+            else:
+                self.server_down()
         return self.server
 
     def collect(self):
@@ -775,13 +855,15 @@ class Now:
             "jobs": {"running": self.jobs_running(gpu, programs), "waiting": sd.get("waiting") or [],
                      "recent": list(self.ctl.recent), "server_recent": sd.get("recent") or [], "counts": sd.get("counts") or {}},
             "downloads": self.downloads(),
+            "instai": self.instai(),
             "system": {"cpu": snap.get("cpu"), "mem_total": snap.get("mem_total"), "mem_free": snap.get("mem_free"), "gpu": gpu,
                        "disks": self.disks(), "line": line},
             "models": self.models(),
             "programs": programs,
             "remote": self.remote(snap),
             "autopilot": self.autopilot(),
-            "server": {"ok": bool(sd) and not self.server.get("err"), "err": self.server.get("err"), "at": self.server.get("got")},
+            "server": {"ok": bool(sd) and not self.server.get("err"), "err": self.server.get("err"), "at": self.server.get("got"),
+                       "since": self.server.get("since"), "net": self.server.get("net"), "unsent": self.server.get("unsent") or 0},
             "actions": self.ctl.actions(30),
             "catalog": {k: {"title": v[0], "effect": v[1]} for k, v in NI.ACTIONS.items()},
             "limits": {"max": NI.MAX_MINUTES, "default": NI.DEFAULT_MINUTES},
@@ -875,6 +957,14 @@ class Now:
             if dm is not None and hasattr(dm, "release"):
                 dm.release()
             return True, "سرورِ پردازش دوباره کار برمی‌دارد." if was else "سرور مکث نبود."
+        if action in ("instai.pause", "instai.resume"):
+            IJ = _instai()
+            if IJ is None or not self.instai():
+                return False, "این کامپیوتر با سایتِ InstAI جفت نیست."
+            if action == "instai.resume":
+                return bool(IJ.release_worker()), "InstAI دوباره کار برمی‌دارد."
+            ok = IJ.hold_worker(_now() + a["minutes"] * 60 if a["minutes"] else 0, who, a.get("requeue", True))
+            return bool(ok), "InstAI مکث شد؛ کارش به صفِ سایت برمی‌گردد و با «ادامه» از سر گرفته می‌شود." if ok else "فرمان نوشته نشد."
         if action.startswith("job."):
             info = self.ctl.mark_job(a["uid"], want={"job.cancel": "cancel", "job.requeue": "requeue"}.get(action),
                                      pause_minutes=a.get("minutes") if action == "job.pause" else (0 if action == "job.resume" else None))
@@ -994,6 +1084,11 @@ class Now:
                            "gpu": {k: g.get(k) for k in ("name", "util", "mem_used", "mem_total", "temp")}, "line": sysm.get("line"),
                            "disks": sysm.get("disks")}
             d["models"] = st.get("models")
+            ia = st.get("instai") or None                  # همان ردیفِ InstAI ِ کنسول، برای پنلِ سایت
+            if ia:
+                t = ia.get("task") or None
+                d["instai"] = {**{k: ia.get(k) for k in ("alive", "online", "server", "version", "paused")},
+                               "task": {k: str(t.get(k) or "")[:160] if k in ("title", "text") else t.get(k) for k in ("title", "text", "progress", "started")} if t else None}
             d["programs"] = [{k: p.get(k) for k in ("pid", "key", "title", "why", "by_node", "can_stop", "gpu_mem")} for p in (st.get("programs") or [])[:12]]
             rm = st.get("remote") or {}
             d["remote"] = {"items": [{k: i.get(k) for k in ("id", "kind", "title", "meaning", "from", "user", "key", "since", "can_disconnect")}
@@ -1199,7 +1294,7 @@ def serve(port=None, host="127.0.0.1"):
     """
     if host not in ("127.0.0.1", "localhost"):
         raise ValueError("the now page listens on 127.0.0.1 only")
-    srv = ThreadingHTTPServer(("127.0.0.1", port or PORT), Handler)
+    srv = ThreadingHTTPServer(("127.0.0.1", PORT if port is None else port), Handler)   # 0 = هر پورتِ آزاد (آزمون‌ها)
     srv.daemon_threads = True
     threading.Thread(target=srv.serve_forever, daemon=True, name="now-page-http").start()
     return srv
@@ -1215,6 +1310,7 @@ def register(agent, site=None):
     A = agent
     agent.SITE_FOR_NOW = site
     ctl = Control(agent.DATA)
+    ctl.on_pause = _hold_instai                  # مکث و ادامهٔ کلِ سرور کارگرِ InstAI را هم شامل می‌شود
     NOW = Now(agent, ctl)
     if ctl.downloads_held():
         dm = getattr(agent, "DOWNLOADS", None)

@@ -25,7 +25,7 @@ import "./inbox.css";
  * دو کار مشترک این‌جاست که همهٔ زیرصفحه‌ها لازم دارند:
  *  - «حضور»: تا این قاب باز است هر ۶۰ ثانیه به سرور می‌گوییم این نفر پای صندوق است؛
  *    تقسیم خودکارِ گفتگو فقط به آنلاین‌ها می‌دهد و با بسته‌شدن صفحه خودش آفلاین می‌شود.
- *  - شمارنده‌ها: «منتظر پاسخ» و «ردشدهٔ SLA» کنار زبانه‌ها.
+ *  - شمارنده‌ها: «منتظر پاسخ» و «مهلت‌گذشته» کنار زبانه‌ها.
  */
 
 type Ctx = {
@@ -176,7 +176,7 @@ export default function InboxLayout() {
       badge: <Badge n={counts?.waiting ?? 0} bad />,
     },
     { key: "inbox_channels", to: "channels", label: "کانال‌ها", icon: "link" },
-    { key: "inbox_team", to: "team", label: "تیم و SLA", icon: "users", badge: <Badge n={counts?.breached ?? 0} bad /> },
+    { key: "inbox_team", to: "team", label: "تیم و مهلتِ پاسخ", icon: "users", badge: <Badge n={counts?.breached ?? 0} bad /> },
     { key: "inbox_bot", to: "bot", label: "ربات و تنظیمات", icon: "sparkle" },
     { key: "inbox_crm", to: "crm", label: "مشتریان", icon: "tag" },
     { key: "inbox_broadcasts", to: "broadcasts", label: "ارسال گروهی", icon: "send" },

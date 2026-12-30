@@ -16,7 +16,7 @@ import { MediaClip, Params, ProgramOp, Project, AnyClip, Track, uid } from "./mo
 /** افکت‌هایی که روی «یک قطعه» می‌نشینند (همان فهرستِ timeline.CLIP_EFFECT_TOOLS ِ سرور) */
 const CLIP_TOOLS = ["brightness", "contrast", "saturation", "white_balance", "deflicker", "sharpen", "vignette", "blur_region", "rotate"];
 /** ابزارهایی که روی «کلِ ویدیو یا یک بازه» اعمال می‌شوند (مرحلهٔ دوم رندر، از راهِ EDL) */
-const PROGRAM_TOOLS = ["cut", "trim_silence", "brightness", "contrast", "saturation", "white_balance", "deflicker", "stabilize", "zoom",
+const PROGRAM_TOOLS = ["cut", "trim_silence", "brightness", "contrast", "saturation", "white_balance", "deflicker", "stabilize", "rolling_shutter", "zoom",
   "speed", "crop_format", "denoise_audio", "normalize_audio", "fade", "rotate", "watermark", "blur_region", "sharpen", "vignette", "transition"];
 const PREVIEWED = ["brightness", "contrast", "saturation", "white_balance", "sharpen", "vignette", "blur_region", "rotate"];
 
@@ -24,6 +24,7 @@ const PREVIEWED = ["brightness", "contrast", "saturation", "white_balance", "sha
 const WHERE: Record<string, string> = {
   cut: "برش: در تایم‌لاین با S تقسیم و با Delete حذف کنید؛ یا بازهٔ «از–تا» را از کلِ ویدیو بردارید.",
   trim_silence: "حذفِ سکوت: روی کلِ ویدیو (سکوت‌ها از خودِ صدا پیدا می‌شوند).",
+  rolling_shutter: "رفعِ کج‌شدن: روی کلِ ویدیو؛ اول می‌سنجد و اگر فیلم کج‌شدن نداشته باشد دست نمی‌زند.",
   subtitle: "زیرنویس: از زیرنویسِ ساخته‌شدهٔ ویدیو، ترکِ متن می‌سازد (دکمهٔ پایین).",
   speed: "سرعت: هم ویژگیِ هر قطعه (تب «قطعه») هم روی کلِ ویدیو.",
   fade: "محو شدن: هم ویژگیِ هر قطعه (ابتدا/انتها) هم روی کلِ ویدیو.",

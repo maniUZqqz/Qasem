@@ -5,8 +5,8 @@
 توابع که در `settings.NM_INSIGHT` معرفی شده‌اند کمک می‌گیرد. اینجا همان ابزارهای موجودِ NM به آن وصل می‌شوند:
   • تلگرام  ⇐ `services.egress` (سرویسِ «telegram»؛ مسیرِ پراکسی/VPN را از «پراکسی و VPN» در پنل می‌خواند)
   • پیامک   ⇐ دروازهٔ پیامکِ `apps.mobile.sms` (صف می‌شود و گوشیِ جفت‌شده می‌فرستد؛ نیازمندِ تأییدِ کمپین)
-  • ایمیل   ⇐ `django.core.mail.send_mail` (همان SMTPِ بازیابیِ رمز)
-  • لغوِ دریافت ⇐ فهرستِ «تماس نگیر»ِ جذب مشتری و فهرستِ لغوِ پیامک
+  • ایمیل   ⇐ `django.core.mail` (همان SMTPِ بازیابیِ رمز)
+  • لغوِ دریافت ⇐ فهرستِ «تماس نگیر»ِ جذب مشتری (پیوندِ لغوِ پایانِ ایمیل هم همان را پر می‌کند: `stop.py`) و فهرستِ لغوِ پیامک
 
 قاعدهٔ ایمنی: هیچ‌چیز خودبه‌خود نمی‌رود. سه کلیدِ جدا باید روشن شود: «هشدار تلگرام فعال باشد» (+ توکن و چت)، «یادآوری
 سبد رهاشده فعال باشد» و خودِ قانونِ یادآوری؛ و برای پیامک تأییدِ کمپینِ `insight-cart` در «دستگاه‌های موبایل».
@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 SMS_CAMPAIGN_REF = "insight-cart"
 #: پایانِ هر پیامک/ایمیلِ یادآوری (راهِ لغو)
 SMS_FOOTER = "\nلغو پیام‌ها: «لغو» را پاسخ دهید."
-EMAIL_FOOTER = "\n\nاگر نمی‌خواهید این یادآوری‌ها را بگیرید، به همین ایمیل پاسخ دهید و بنویسید «لغو»."
+EMAIL_FOOTER = "\n\nاگر دیگر این یادآوری‌ها را نمی‌خواهید، اینجا لغو کنید:\n%s"
 #: کلیدهایی از `Store.contact` که شمارهٔ تلفن را نگه می‌دارند (به همین ترتیب جست‌وجو می‌شود)
 PHONE_KEYS = ("phone", "mobile", "tel", "whatsapp", "تلفن", "موبایل")
 
@@ -47,6 +47,15 @@ def _user(user_id):
         return get_user_model().objects.filter(pk=user_id, is_active=True).first()
     except Exception:  # noqa: BLE001
         return None
+
+
+def display_name(user_id) -> str:
+    """نامی که در یادآوری می‌آید («سلام مریم، …»): نامِ کوچک و اگر نبود نامِ خانوادگیِ حساب؛ هیچ‌کدام نبود ⇒ '' (پیام بی‌نام نوشته می‌شود).
+
+    نامِ کاربری عمداً نمی‌آید: «سلام sara_1990،» در پیامِ فارسی ناشیانه است. ورودی: user_id. خروجی: نام یا ''. اثر: یک کوئریِ خواندن.
+    """
+    user = _user(user_id)
+    return str(getattr(user, "first_name", "") or getattr(user, "last_name", "") or "").strip()
 
 
 def user_phone(user_id) -> str:
@@ -167,14 +176,19 @@ def email(user_id, subject, text, **ctx) -> bool:
     خروجی: True وقتی ایمیل تحویلِ SMTP شد؛ وگرنه `NotSent` (کاربر یا ایمیل نیست، SMTP خطا داد).
     اثرِ جانبی: ارسالِ یک ایمیلِ واقعی.
     """
-    from django.core.mail import send_mail
+    from django.core.mail import EmailMessage
+
+    from . import stop
 
     user = _user(user_id)
     if user is None or not user.email:
         raise NotSent("این کاربر ایمیل ندارد یا غیرفعال است.")
-    body = _with_link(str(text), user_id) + EMAIL_FOOTER
+    off = stop.link(user_id)
+    body = _with_link(str(text), user_id) + (EMAIL_FOOTER % off if off else "")
+    # دو سرآیندِ لغو: دکمهٔ «لغوِ اشتراک» کنارِ نامِ فرستنده در جیمیل و یاهو (RFC 8058)
+    headers = {"List-Unsubscribe": "<%s>" % off, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"} if off else {}
     try:
-        sent = send_mail(str(subject)[:150], body, settings.DEFAULT_FROM_EMAIL, [user.email], fail_silently=False)
+        sent = EmailMessage(str(subject)[:150], body, settings.DEFAULT_FROM_EMAIL, [user.email], headers=headers).send(fail_silently=False)
     except Exception as exc:  # noqa: BLE001
         logger.warning("insight reminder email failed: %s", type(exc).__name__)
         raise NotSent("ارسالِ ایمیل ممکن نشد (%s)." % type(exc).__name__)

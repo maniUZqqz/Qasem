@@ -49,21 +49,6 @@ export default function LegalPage({ slug, locale }: { slug: string; locale: Loca
             {doc.updated}
           </p>
 
-          {/* Saying this out loud beats a false air of authority. Anyone
-              relying on these before review deserves the warning. */}
-          <div className="card mt-md" style={{ borderColor: "var(--color-brand-400)" }}>
-            <strong>
-              {fa
-                ? "⚠️ این متن هنوز بازبینی حقوقی نشده است."
-                : "⚠️ This text has not been reviewed by a lawyer yet."}
-            </strong>
-            <p className="muted mt-sm">
-              {fa
-                ? "پیش‌نویسی است بر اساس کاری که محصول واقعاً انجام می‌دهد. پیش از دریافت پرداخت واقعی باید یک وکیل بازبینی‌اش کند."
-                : "It is an honest draft describing what the product actually does. A lawyer needs to review it before we take real payments."}
-            </p>
-          </div>
-
           <div className="prose narrow mt-md">
             {doc.sections.map((sec) => (
               <section key={sec.heading} className="mt-md">

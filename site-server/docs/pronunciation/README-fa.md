@@ -133,7 +133,7 @@ API: `GET/PATCH /stores/<id>/pronunciation/…` (overview، settings، preview،
 |---|---|---|
 | ماژولِ کارها | `processing/pron_jobs.py` + `pron_synth_worker.py` + `pron_asr_worker.py` | یک خطِ محافظت‌شده در `agent.py`؛ نوع‌های `voice.pron_eval` و `voice.pron_asr` در `caps["kinds"]` می‌آیند، پس عاملِ قدیمی این‌ها را نمی‌گیرد و کار در صف می‌ماند |
 | نصبِ خودکار | `processing/requirements.d/pron.json` | محیطِ `venvs/pron` با `piper-tts==1.8.0`، دو صدای `fa_IR-amir-medium` و `fa_IR-gyro-medium` (۲×۶۳ مگابایت، sha256 و اندازه پین‌شده، از hf-mirror سپس huggingface) و وارسیِ ایمپورت؛ پیش‌نیاز `asr-gpu`؛ تا آماده شدن، کارها «در صف» می‌مانند و پیشرفت/خطا در پنلِ نصب دیده می‌شود |
-| آزمونِ خودکار | `apps/compute/selftests/pron.py` (`pron_piper`) | با روشن شدنِ گره: ۹ جملهٔ ثابت (از جمله «برنامه‌ی تمرینی چغر»، «خروجی PDF»، «او کشتی می‌گیرد»)، پیش/پس، Whisper؛ قبول اگر >۸۰٪ فایل‌ها شنیده شد، خطای پس ≤ ۶۰٪ و بدتر از پیش نشد؛ بعد سنجشِ کامل برای Piper/Edge/MOSS خودکار در صف می‌رود (`ensure_full_runs`) |
+| آزمونِ خودکار | `apps/compute/selftests/pron.py` (`pron_piper`) | با روشن شدنِ گره: ۹ جملهٔ ثابت (از جمله «برنامه‌ی تمرینی چغر»، «خروجی PDF»، «او کشتی می‌گیرد»)، پیش/پس، Whisper؛ قبول اگر >۸۰٪ فایل‌ها شنیده شد، خطای پس ≤ ۶۰٪ و بدتر از پیش نشد؛ بعد سنجشِ کامل برای Piper/Edge/MOSS خودکار در صف می‌رود (`ensure_full_runs`؛ فقط ۰۲:۰۰ تا ۰۷:۰۰ تهران انجام می‌شود، `NIGHT_WINDOW`) |
 | مدلِ صدا | هیچ مدلی عوض یا جایگزین نمی‌شود | دو صدای Piper همان‌هایی‌اند که سایت دارد (مجوزِ MIT، دادهٔ CC0)؛ دانلودشان در نصبِ بالا، با اندازه و هش، و دیده‌شدنی است؛ MOSS از همان سرویسِ صوتیِ گره استفاده می‌شود |
 
 ## ۷. افزودنِ واژه (برای تیم)

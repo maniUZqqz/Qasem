@@ -1,0 +1,47 @@
+{
+  "workflow": "flux2_face",
+  "version": "v1",
+  "description": "FLUX.2 klein 4B (Apache-2.0), 4 steps: image 1 stays as it is and only the head becomes the person of image 2. Used by apps/content/same_person.py; the InstAI twin is flux2_klein_refs.",
+  "inputs": {
+    "image": [
+      "20",
+      "image"
+    ],
+    "face": [
+      "30",
+      "image"
+    ],
+    "positive": [
+      "4",
+      "text"
+    ],
+    "seed": [
+      "8",
+      "noise_seed"
+    ],
+    "width": [
+      [
+        "7",
+        "width"
+      ],
+      [
+        "10",
+        "width"
+      ]
+    ],
+    "height": [
+      [
+        "7",
+        "height"
+      ],
+      [
+        "10",
+        "height"
+      ]
+    ],
+    "filename_prefix": [
+      "13",
+      "filename_prefix"
+    ]
+  }
+}

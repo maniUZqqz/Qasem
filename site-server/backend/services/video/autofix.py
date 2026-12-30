@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import random
 import re
 import shutil
@@ -34,6 +35,7 @@ SCAN_QUEUE_S = 1200
 #: سنجش کوتاه است و مدلِ بزرگی بار نمی‌کند: پیش از صدا (۶۰) و تصویر (۱۰۰). ساختِ دوبارهٔ تکه سنگین است و پشتِ صدا می‌ماند.
 SCAN_PRIORITY = 55
 PRIORITY = 90
+MARK_FA = "نشانِ یک برند که مدل از خودش روی لباس کشیده بود پاک شد."
 
 
 class Cancelled(Exception):
@@ -84,22 +86,42 @@ def _wait(job_row, *, job, queue_s: float):
     return compute.wait(job_row, job_row.timeout_s, on_tick=tick, queue_s=queue_s, park_after_s=60)
 
 
-def inspect(video_path, *, job=None, store=None, allow_people: bool = True) -> dict | None:
-    """گزارشِ نگهبان برای یک کلیپ (guard_core.analyze)؛ None یعنی «نشد بسنجیم»."""
+def inspect(video_path, *, job=None, store=None, allow_people: bool = True, hold: bool = False, own=None) -> dict | None:
+    """گزارشِ نگهبان برای یک کلیپ (guard_core.analyze)؛ None یعنی «نشد بسنجیم».
+
+    اگر مدل روی لباس نشانِ یک برند کشیده باشد، نود همان کلیپ را بی نشان هم می‌فرستد و **جای همان فایل می‌نشیند**؛ شمارش در ``report["marks"]``.
+    ``own``: عکسِ کالای مشتری؛ اگر خودش آن نشان را دارد، نود چیزی پاک نمی‌کند (processing/brandmark.py)."""
     from apps.compute import services as compute
 
     name = "clip" + (Path(video_path).suffix.lower() or ".mp4")
     try:
-        row = compute.enqueue(KIND, {"videos": [name]}, {name: str(video_path)}, store=store, origin="autofix",
+        files, payload = {name: str(video_path)}, {"videos": [name], "unbrand": True}
+        if own and Path(own).is_file():
+            payload["own"] = "own" + (Path(own).suffix.lower() or ".png")
+            files[payload["own"]] = str(own)
+        row = compute.enqueue(KIND, payload, files, store=store, origin="autofix",
                               priority=SCAN_PRIORITY, timeout_s=SCAN_TIMEOUT_S)
         row = _wait(row, job=job, queue_s=SCAN_QUEUE_S)
         data = json.loads(compute.output_path(row, "observations_0.json").read_text(encoding="utf-8"))
-        return core.analyze(data, allow_people=allow_people, acting=acting_kinds())
+        report = core.analyze(data, allow_people=allow_people, acting=acting_kinds(), hold=hold)
+        report["marks"] = _take_clean(data, compute.output_path(row, "clean_0.mp4"), Path(video_path))
+        return report
     except Cancelled:
         raise
     except Exception as exc:  # noqa: BLE001
         logger.warning("autofix: clip not inspected (%s): %s", type(exc).__name__, exc)
         return None
+
+
+def _take_clean(data: dict, cleaned, video: Path) -> int:
+    """کلیپِ بی‌نشانِ نود را جای همان فایل می‌گذارد ⇒ شمارِ نشان‌های پاک‌شده (۰: نشانی نبود یا نشد)."""
+    marks = data.get("marks") or {}
+    if not marks.get("cleaned") or not cleaned or not Path(cleaned).is_file():
+        return 0
+    fresh = video.with_name(video.stem + ".clean" + video.suffix)
+    shutil.copyfile(cleaned, fresh)
+    os.replace(fresh, video)
+    return int(marks.get("count") or 1)
 
 
 def trim(video_path, keep, out_path) -> Path:
@@ -158,8 +180,9 @@ def still_clip(image_path, out_path, *, width: int, height: int, fps: float, sec
     return Path(out_path)
 
 
-def photo_move(image_path, out_path, *, width: int, height: int, fps: float, seconds: float, store=None, job=None) -> Path:
-    """حرکتِ دوربینِ ۲٫۵بعدیِ موجود (``multiangle.move`` روی نود)؛ نبودِ نود ⇒ ``still_clip``."""
+def photo_move(image_path, out_path, *, width: int, height: int, fps: float, seconds: float, store=None, job=None, breath: float = 0.0,
+               queue_s: float = SCAN_QUEUE_S) -> Path:
+    """حرکتِ دوربینِ ۲٫۵بعدیِ موجود (``multiangle.move`` روی نود)؛ نبودِ نود ⇒ ``still_clip``. ``breath``: بلندیِ نفسِ آدمِ خواب (``framing.BREATH``)؛ ``queue_s``: چقدر در صف بماند."""
     from apps.compute import services as compute
 
     try:
@@ -168,9 +191,9 @@ def photo_move(image_path, out_path, *, width: int, height: int, fps: float, sec
             raise RuntimeError("no node for multiangle.move")
         name = "still" + (Path(image_path).suffix.lower() or ".png")
         row = compute.enqueue("multiangle.move", {"input": name, "move": "dolly_in", "amount": 0.35, "duration": seconds,
-                                                  "fps": fps, "format": "source"}, {name: str(image_path)},
+                                                  "fps": fps, "format": "source", **({"breath": breath} if breath else {})}, {name: str(image_path)},
                               store=store, origin="autofix", priority=PRIORITY, timeout_s=900)
-        row = _wait(row, job=job, queue_s=SCAN_QUEUE_S)
+        row = _wait(row, job=job, queue_s=queue_s)
         _run([FFMPEG, "-y", "-i", str(compute.output_path(row, "move.mp4")), "-an", "-vf",
               f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},fps={fps}",
               *VIDEO_DELIVERY, str(out_path)])
@@ -184,9 +207,10 @@ def photo_move(image_path, out_path, *, width: int, height: int, fps: float, sec
 
 def line_fa(record: dict) -> str:
     """یک جملهٔ کوتاهِ فارسی برای پنل: چه پیدا شد و چه شد. خالی ⇒ چیزی برای گفتن نیست."""
+    marks = MARK_FA if record.get("marks") else ""
     acting = [w for w in record.get("found") or [] if w.get("acting")]
     if not acting:
-        return ""
+        return marks
     first = max(acting, key=lambda w: w["severity"])
     done = [s for s in record.get("steps") or [] if s.get("kept")]
     what = {core.TRIM: "آن تکه بریده شد", core.REBUILD: "همان تکه دوباره ساخته شد", core.REGENERATE: "نما از نو ساخته شد",
@@ -194,15 +218,15 @@ def line_fa(record: dict) -> str:
     outcome = what.get(done[-1]["action"]) if done else "تعمیرِ خودکار بهترش نکرد؛ خودتان ببینید"
     if done and record.get("left"):
         outcome += "؛ هنوز کمی ایراد دارد، نگاهی بینداز"
-    return f"{first['why_fa']}؛ {outcome}."
+    return f"{first['why_fa']}؛ {outcome}. {marks}".strip()
 
 
 def run(video_path, *, work_dir, job=None, store=None, allow_people: bool = True, need_seconds: float = 0.0,
-        anchor_path=None, prompt: str = "", rerender=None, lock=None, tag: str = "shot"):
+        anchor_path=None, prompt: str = "", rerender=None, lock=None, tag: str = "shot", hold: bool = False, own=None):
     """کلِ چرخه برای یک نما ⇒ (مسیرِ نهایی، سابقه | None).
 
     ``rerender(n)``: ساختِ دوبارهٔ کلِ نما (مسیرِ فایل می‌دهد)؛ ``lock``: صحنهٔ «کالای واقعی روی قاب» (product_lock) که وسطش
-    هرگز با مدل وصله نمی‌شود (مدل کالا را عوض می‌کرد)؛ ``need_seconds``: کوتاه‌ترین نمایی که گفتارِ صحنه لازم دارد.
+    هرگز با مدل وصله نمی‌شود (مدل کالا را عوض می‌کرد)؛ ``hold``: حرکتِ «نگه دارید» که باید تا آخر بماند؛ ``own``: عکسِ کالای مشتری (نشانی که خودش دارد پاک نمی‌شود)؛ ``need_seconds``: کوتاه‌ترین نمایی که گفتارِ صحنه لازم دارد.
     """
     source = Path(video_path)
     if not enabled():
@@ -211,7 +235,7 @@ def run(video_path, *, work_dir, job=None, store=None, allow_people: bool = True
         if not available():
             return source, None
         return _cycle(source, Path(work_dir), job=job, store=store, allow_people=allow_people, need_seconds=need_seconds,
-                      anchor_path=anchor_path, prompt=prompt, rerender=rerender, lock=lock, tag=tag)
+                      anchor_path=anchor_path, prompt=prompt, rerender=rerender, lock=lock, tag=tag, hold=hold, own=own)
     except Cancelled:
         return source, {"cancelled": True, "found": [], "steps": []}
     except Exception:  # noqa: BLE001 - نگهبان هرگز ساختِ ویدیو را نمی‌شکند
@@ -219,9 +243,9 @@ def run(video_path, *, work_dir, job=None, store=None, allow_people: bool = True
         return source, None
 
 
-def _cycle(source, work_dir, *, job, store, allow_people, need_seconds, anchor_path, prompt, rerender, lock, tag):
+def _cycle(source, work_dir, *, job, store, allow_people, need_seconds, anchor_path, prompt, rerender, lock, tag, hold=False, own=None):
     """حلقهٔ «بسنج ⇐ کاری بکن ⇐ دوباره بسنج» (بدنهٔ run)."""
-    report = inspect(source, job=job, store=store, allow_people=allow_people)
+    report = inspect(source, job=job, store=store, allow_people=allow_people, hold=hold, own=own)
     if report is None:
         return source, None
     record = {"version": core.VERSION, "found": report["windows"], "bad_share": report["bad_share"], "steps": [],
@@ -270,7 +294,7 @@ def _cycle(source, work_dir, *, job, store, allow_people, need_seconds, anchor_p
             if action in (core.TRIM, core.FALLBACK):
                 break
             continue
-        after = inspect(candidate, job=job, store=store, allow_people=allow_people)
+        after = inspect(candidate, job=job, store=store, allow_people=allow_people, hold=hold, own=own)
         if after is None:
             step["error"] = "نسخهٔ تازه سنجیده نشد"
             break
@@ -282,7 +306,7 @@ def _cycle(source, work_dir, *, job, store, allow_people, need_seconds, anchor_p
         if action in (core.TRIM, core.FALLBACK):
             break
     record["left"] = [w for w in report["windows"] if w.get("acting")]
-    record["rebuilds"] = tries
+    record["rebuilds"], record["marks"] = tries, report.get("marks") or 0
     record["line_fa"] = line_fa(record)
     return best, record
 

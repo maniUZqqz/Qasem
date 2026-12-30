@@ -39,15 +39,15 @@ MOTION: dict[str, str] = {
     "calf": "he slowly bends his front knee and leans toward the wall while his back heel stays pressed to the floor",
     "hipflexor": "he slowly moves his hips forward over the front foot while his torso stays upright",
     "child": "his back rises and falls with slow deep breaths, his hands slide a little further forward on the mat",
-    "neck": "he slowly tilts his head a little closer to his shoulder, then relaxes it, his shoulders stay low",
-    "triceps": "he gently pulls the raised elbow a little further behind his head, then eases it",
+    "neck": "he slowly tilts his head a little closer to his shoulder and keeps it there, his shoulders stay low",
+    "triceps": "he gently pulls the raised elbow a little further behind his head and keeps it there",
     "squat": "he lowers his hips back and down until his thighs are level with the floor, pauses, then pushes back up to standing",
-    "plank": "he keeps his body in one straight line, his stomach tightens as he breathes and his shoulders tremble slightly with effort",
+    "plank": "he keeps his body in one straight line, his whole body stays firm while he breathes slowly",
     "kneepushup": "he bends his elbows and lowers his chest close to the mat, then pushes back up until his arms are straight",
     "bridge": "he lowers his hips slowly toward the mat, then lifts them again until his body is straight from knees to shoulders",
     "lunge": "he bends both knees and lowers his back knee toward the floor, then pushes back up through the front foot",
     "birddog": "he stretches the raised arm and leg a little longer, holds them steady, then lowers them slowly",
-    "wallsit": "his back stays flat on the wall, his thighs tremble slightly with effort as he breathes deeply",
+    "wallsit": "his back stays flat on the wall, his thighs stay level with the floor while he breathes slowly",
     "march": "he lowers the lifted knee and raises the other one to waist height, his arms swing in rhythm, marching on the spot",
     "circles": "both straight arms draw small steady circles in the air from the shoulders",
     "legswing": "he swings the straight leg forward and then back like a pendulum while his torso stays upright",
@@ -66,7 +66,7 @@ def motion_for(guide: str, hold: bool) -> str:
 _LOOK = "soft daylight, DSLR photo"
 #: همان یک نفر در همهٔ صحنه‌ها: مو، ریش و کفش گفته می‌شود؛ وگرنه هر صحنه آدمِ دیگری است و پا نیمه‌جوراب می‌شود. «Candid photo» اول می‌آید چون بی آن، عکسِ ساخته‌شده از راهنما
 #: گاهی نقاشی می‌شود؛ «training trousers» و «no logos» هم نشانِ یک برندِ خارجی روی شلوار می‌آورد (۱۴۰۵/۱۰/۰۶)
-_MAN = "Candid photo of an Iranian man with black hair and a short beard, gray t-shirt, black trousers, dark blue sports shoes. He"
+_MAN = "Candid photo of an Iranian man with black hair and a short beard, gray crew-neck t-shirt, black trousers, dark blue sneakers. He"
 
 #: (نوع، واژه‌هایی که همین حرکت را می‌خواهند، جمله، تصویر، نامِ راهنمای تن در `move_guides/`). هر جمله در پنج ثانیه گفته می‌شود و تصویرش با `_MAN` و `_LOOK` از ۵۵ واژه نمی‌گذرد
 #: (سقفِ `scene_state.SCENE_WORD_BUDGET` در NM؛ بلندتر، آخرش بریده می‌شود)
@@ -116,6 +116,9 @@ MOVES: tuple[tuple[str, str, str, str, str], ...] = (
 )
 
 _ASKED = re.compile(r"حرکت|کشش|نرمش|گرم ?کردن|سرد ?کردن|اسکات|پلانک|تمرین\w* (?:های )?(?:خانگی|کششی|قدرتی|بدون|بی)|stretch|warm[- ]?up|exercise", re.I)
+#: سفارشِ بلند وقتی «حرکت می‌خواهد» که یادش بدهد یا چندتا بخواهد؛ داستانی که وسطش «گرم کردن» آمده حرکت نمی‌خواهد (۱۴۰۵/۱۰/۰۹: سه نرمش وسطِ داستان نشسته بود)
+_TEACH = re.compile(r"(?:\d|[۰-۹]|(?<!\w)(?:یک|دو|سه|چهار|پنج|شش|هفت|هشت|ده|چند))\s*(?:تا\s*)?(?:حرکت|تمرین|کشش|نرمش)|آموزش|یاد ?(?:بد|می ?ده)|نشان (?:بد|می ?ده)|چطور|چگونه|بهترین (?:حرکت|تمرین|نرمش)|\b(?:how to|show|teach|\d+ (?:moves|exercises|stretches))\b", re.I)
+STORY_WORDS = 16
 #: این‌ها یا حرکت نمی‌خواهند یا به پزشک و مربی مربوط‌اند
 _NOT = re.compile(r"اشتباه|باور|عادت|درد|آسیب|دیسک|جراحی|باردار|فیزیوتراپی|توان ?بخشی|کودک|نوزاد|\bpain|injur|mistake|habit", re.I)
 _KINDS = (("warmup", re.compile(r"گرم ?کردن|warm[- ]?up", re.I)),
@@ -134,6 +137,8 @@ def _plain(text) -> str:
 def for_objective(objective: str, count: int, field: str = "", seed: int = 0) -> list[Tip]:
     """حرکت‌های آماده برای سفارشی که حرکتِ بدنی می‌خواهد. ورودی: سفارش، چند تا، موضوعِ محصول، عددی که انتخاب را هر بار عوض می‌کند (شمارهٔ کار)؛ خروجی: list[Tip]؛ سفارشِ دیگر ⇒ []."""
     text = _plain(objective)
+    if len(text.split()) > STORY_WORDS and not _TEACH.search(text):
+        return []
     if not _ASKED.search(text) or _NOT.search(text) or not _BODY_FIELD.search(f"{text} {_plain(field)}"):
         return []
     kind = next((k for k, rx in _KINDS if rx.search(text)), "")
@@ -144,13 +149,24 @@ def for_objective(objective: str, count: int, field: str = "", seed: int = 0) ->
     rows = rows[start:] + rows[:start]
     asked = [m for m in rows if m[1] and re.search(rf"(?<!\w)(?:{m[1]})(?!\w)", text)]            # «برای گردن و شانه» ⇐ اول همان‌ها
     rows = asked + [m for m in rows if m not in asked]
-    return [Tip(t, f"{_MAN} {p}, {_LOOK}", motion_for(guide, "ثانیه" in t and k == "stretch" or guide in ("plank", "wallsit", "birddog")), True) for k, _parts, t, p, guide in rows[:max(1, count)]]
+    return [Tip(t, f"{_MAN} {p}, {_LOOK}", motion_for(guide, _held(k, t, guide)), True) for k, _parts, t, p, guide in rows[:max(1, count)]]
 
 
 #: عکسِ راهنمای هر حرکت: آدمکِ سه‌بعدیِ خودمان در حالتِ درست. ساخت: `up3d-engine/tools/move_guides/make.py` (روی سیستمِ پردازش)
 GUIDES = Path(__file__).with_name("move_guides")
 #: عکسِ واقعی چقدر از راهنما دور می‌شود: در ۰٫۷ دستی که مچِ پا را گرفته بود روی کمر رفت (۱۴۰۵/۱۰/۰۶)؛ ۰٫۶ هم واقعی است و هم تن را نگه می‌دارد
 GUIDE_DENOISE = 0.6
+
+
+def _held(kind: str, text: str, guide: str) -> bool:
+    """آیا این حرکت را باید چند ثانیه نگه داشت؟ ورودی: نوع، جملهٔ گفتنی، نامِ راهنما."""
+    return ("ثانیه" in text and kind == "stretch") or guide in ("plank", "wallsit", "birddog")
+
+
+def held(prompt: str) -> bool:
+    """آیا تصویرِ این صحنه یکی از حرکت‌های «نگه دارید» است؟ (نگهبانِ ویدیو: ``guard_core.hold_flags``)."""
+    guide = guide_for(prompt)
+    return guide is not None and any(_held(kind, text, name) for kind, _parts, text, _picture, name in MOVES if name == guide.stem)
 
 
 def guide_for(prompt: str) -> Path | None:

@@ -8,6 +8,8 @@
 
 import axios, { AxiosError, InternalAxiosRequestConfig } from "axios";
 
+import { fieldErrorMessage } from "./fieldErrors";
+
 /**
  * نمونهٔ axios «api»: API.
  */
@@ -138,9 +140,8 @@ export function errorMessage(err: unknown): string {
       if (typeof data.error === "string") return data.error;
       const nested = data.error as { message?: string } | undefined;
       if (nested?.message) return nested.message;
-      const firstKey = Object.keys(data)[0];
-      const firstVal = firstKey ? data[firstKey] : undefined;
-      if (Array.isArray(firstVal) && firstVal.length) return `${firstKey}: ${firstVal[0]}`;
+      const field = fieldErrorMessage(data);
+      if (field) return field;
     }
     if (err.response?.status) return `خطای سرور (${err.response.status})`;
     return "ارتباط با سرور برقرار نشد";

@@ -256,7 +256,7 @@ export default async function Pricing({ params }: Props) {
                 </tr>
               </thead>
               <tbody>
-                <Row label={c.vsRows.cost} a={`${toman(TEAM_COST)}+`} b={c.vsRows.unclear} c={c.vsRows.from(toman(paid[0]?.price_toman ?? 0))} />
+                <Row label={c.vsRows.cost} a={`≈ ${toman(TEAM_COST)}`} b={c.vsRows.unclear} c={c.vsRows.from(toman(paid[0]?.price_toman ?? 0))} />
                 <Row label={c.vsRows.firstOutput} a={c.vsRows.weeks} b={c.vsRows.days} c={c.vsRows.sameSession} />
                 <Row label={c.vsRows.expertise} a={c.vsRows.manageTeam} b={c.vsRows.manageContract} c={c.vsRows.none} />
                 <Row label={c.vsRows.control} a={c.vsRows.full} b={c.vsRows.low} c={c.vsRows.fullYours} />

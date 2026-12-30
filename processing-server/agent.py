@@ -151,7 +151,7 @@ import uuid
 import zipfile
 from datetime import datetime, timezone
 
-VERSION = "2.61"  # 2.61: لب‌خوانی ffmpeg ِ خودِ بستهٔ ویدیو را پیدا می‌کند (پیش از این همیشه بی‌خروجی می‌ماند)؛ نامِ کارها در صفحهٔ «الان» می‌گوید عکس برای چیست (قابِ اولِ ویدیو یا عکسِ تبلیغاتی)؛ 2.60: هر جملهٔ گویندگی بعد از گفتن شنیده می‌شود و اگر واژه‌ای غلط بود دوباره گفته می‌شود (hear.py، payload.check)؛ 2.59: مدلی که از قبل روی کارت است دیگر ۱۴ ثانیه منتظرِ خالی‌شدنِ کارت نمی‌ماند (`card_is_ready`)؛ موسیقی فشرده (m4a) فرستاده می‌شود تا کارت پشتِ ارسال نماند؛ 2.58: هنگامِ ارسالِ تکه‌تکهٔ ویدیو کارت برای کارِ بعدی آزاد است؛ سنجشِ تلفظ با MOSS موتورش را روشن می‌کند و موتورِ خاموش زود گفته می‌شود؛ 2.57: نام‌های خودِ فروشگاه به مدلِ شنیدن گفته می‌شود (payload.hint)؛ 2.56: رنگِ پهلو و پشتِ مدلِ سه‌بعدی از خودِ عکس، بی عبورِ عکس از سطحِ جلو؛ ریلزِ چندزاویه با ضلعِ کوتاهِ ۷۲۰ تا ۱۰۸۰
+VERSION = "2.63"  # 2.63: نشانِ برندی که مدل روی لباس کشیده از کلیپ پاک می‌شود (brandmark.py)؛ ضبط سرِ مکث‌ها بریده و هر تکه جدا شنیده می‌شود تا جملهٔ آرام جا نیفتد (asr_pieces.py)؛ 2.62: نوبتِ کارت با InstAI ِ همین رایانه یکی‌درمیان است (gpu_turn.py)؛ نگهبانِ ویدیو دست‌ها را می‌شمارد تا آدمِ سه‌دست پذیرفته نشود (بستهٔ vguard-hands)؛ 2.61: لب‌خوانی ffmpeg ِ خودِ بستهٔ ویدیو را پیدا می‌کند (پیش از این همیشه بی‌خروجی می‌ماند)؛ نامِ کارها در صفحهٔ «الان» می‌گوید عکس برای چیست (قابِ اولِ ویدیو یا عکسِ تبلیغاتی)؛ 2.60: هر جملهٔ گویندگی بعد از گفتن شنیده می‌شود و اگر واژه‌ای غلط بود دوباره گفته می‌شود (hear.py، payload.check)؛ 2.59: مدلی که از قبل روی کارت است دیگر ۱۴ ثانیه منتظرِ خالی‌شدنِ کارت نمی‌ماند (`card_is_ready`)؛ موسیقی فشرده (m4a) فرستاده می‌شود تا کارت پشتِ ارسال نماند؛ 2.58: هنگامِ ارسالِ تکه‌تکهٔ ویدیو کارت برای کارِ بعدی آزاد است؛ سنجشِ تلفظ با MOSS موتورش را روشن می‌کند و موتورِ خاموش زود گفته می‌شود؛ 2.57: نام‌های خودِ فروشگاه به مدلِ شنیدن گفته می‌شود (payload.hint)؛ 2.56: رنگِ پهلو و پشتِ مدلِ سه‌بعدی از خودِ عکس، بی عبورِ عکس از سطحِ جلو؛ ریلزِ چندزاویه با ضلعِ کوتاهِ ۷۲۰ تا ۱۰۸۰
 # 2.54: ساختِ شخصیتِ برند خودش ComfyUI را روشن می‌کند؛ ComfyUI بعد از ده دقیقه بی‌کاری رم و حافظهٔ کارت را پس می‌دهد
 START_TIME = time.time()                                          # this process started now (the panel checks the agent really restarted)
 HERE = os.path.dirname(os.path.abspath(__file__))                 # the code (replaced by every update)
@@ -179,6 +179,7 @@ outbox_mod = _optional("outbox")
 bootstrap_mod = _optional("bootstrap")
 autostart_mod = _optional("autostart")
 instance_lock_mod = _optional("instance_lock")
+gpu_turn = _optional("gpu_turn")
 node_ready = _optional("node_ready")                               # 2.46: «گره برای این نوع آماده نیست» بی‌شمارشِ تلاش + فضای درایوِ سیستم
 ollama_guard = _optional("ollama_guard")                           # 2.46: Ollama ِ برنامهٔ سینیِ مالک (تشخیص/هشدار/تنظیمِ ماندگار)
 ENV_BLOCKS = node_ready.EnvBlocks() if node_ready is not None else None
@@ -1480,6 +1481,30 @@ class ServiceManager:
             warn("comfyui free failed: %s" % e)
             return False
 
+    def wait_for_comfy(self, tick=None, max_s=1800):
+        """پیش از مدلِ متن یا صدا: تا وقتی ComfyUI چیزی می‌سازد صبر می‌کند. خروجی: ثانیه‌های انتظار.
+
+        کارهای خودِ عامل نوبتی‌اند، پس این کلیپِ برنامهٔ دیگری است یا آدمی که خودش با ComfyUI کار می‌کند. مدلِ متن کنارِ کلیپِ نیمه‌کاره
+        روی یک کارتِ ۱۲ گیگی قفل می‌شد: ۲۵ دقیقه نه متن جلو رفت نه کلیپ (۱۴۰۵/۱۰/۰۹). بی‌پاسخ یا خاموش ⇐ انتظار ندارد؛ سقف نیم ساعت.
+        همتا: InstAI gpu/arbiter.py (comfy_at_work). فراخوانی‌شده از: prepare_for, prepare_audio.
+        """
+        t0 = time.time()
+        while self.running("comfyui"):
+            try:
+                q = http("GET", service_url("comfyui") + "/queue", timeout=10)
+            except Exception:  # noqa: BLE001 - it cannot be told: behave as before
+                break
+            if not isinstance(q, dict) or not (q.get("queue_running") or q.get("queue_pending")):
+                break
+            waited = time.time() - t0
+            if waited >= max_s:
+                warn("ComfyUI has been busy for %d minutes - this job goes ahead next to it" % (max_s // 60))
+                break
+            if tick:
+                tick("کارتِ گرافیک دارد عکس یا کلیپِ برنامهٔ دیگری را می‌سازد؛ بعد از آن نوبتِ این کار است")
+            time.sleep(3)
+        return time.time() - t0
+
     # ---- panel desired state
     def apply(self, desired):
         """Bring services to the panel's desired state; missing key = leave as is (node default)."""
@@ -1538,6 +1563,8 @@ class ServiceManager:
         need = NEEDS_SERVICE.get(family)
         if not need:
             return
+        if need == "ollama":
+            self.wait_for_comfy(tick)
         if auto_switch:
             voice_was_on = any(p.poll() is None for k, p in (getattr(self, "procs", None) or {}).items() if k in AUDIO_ENGINES)
             if need in ("comfyui", "ollama"):
@@ -1642,6 +1669,7 @@ class ServiceManager:
         if self.running(key):
             return
         others = [k for k in AUDIO_ENGINES if k != key and self.running(k)]
+        self.wait_for_comfy(tick)
         if auto_switch:
             self.unload_ollama()
             self.free_comfy()
@@ -3588,6 +3616,22 @@ def kit_reference_voices():
     return out
 
 
+#: صدایی که لایهٔ فارسیِ MOSS با خودش آموزش دیده؛ فقط این یکی با قدرتِ کامل هم خودش می‌ماند
+MOSS_OWN_VOICES = ("mana", "lora")
+
+
+def moss_strength(p, take=None):
+    """قدرتِ لایهٔ فارسی برای این گفتار در برداشتِ چندم (hear.person_strength)؛ None = صدای خودِ لایه است و سرور خودش انتخاب می‌کند.
+
+    ورودی: payloadِ کار، شمارهٔ برداشت از ۰ (None = بی گوش دادن). فراخوانی‌شده از: h_moss_tts و h_moss_clone."""
+    import hear
+
+    if p.get("strength") not in (None, ""):
+        return float(p["strength"])
+    voice = str(p.get("voice") or "mana").replace("preset:", "").replace("kit:", "")
+    return None if not p.get("reference") and voice in MOSS_OWN_VOICES else hear.person_strength(take)
+
+
 def moss_reference(job, p):
     """The clip whose voice MOSS speaks in: an attached reference (a shop's cloned voice) or a named kit voice."""
     ref = p.get("reference")
@@ -3674,16 +3718,19 @@ def h_moss_tts(job):
         if p.get(key) not in (None, ""):
             body[key] = p[key]
     seconds, heard = {}, {}
+    check = p.get("check") if isinstance(p.get("check"), dict) else None
+    listening = bool(check and str(check.get("want") or "").strip() and EAR is not None and EAR.available())
 
     def say(said, seed, path):
-        """یک برداشت."""
-        r = audio_run("moss", url, dict(body, text=said, seed=seed, out=path), timeout=max(600, int(job.timeout_s or 600)))
+        """یک برداشت؛ صدای یک شخص اول با لایهٔ فارسیِ کم گفته می‌شود تا شبیهِ خودش بماند (moss_strength)."""
+        strength = moss_strength(p, len(seconds) if listening else None)
+        extra = {} if strength is None else {"strength": strength}
+        r = audio_run("moss", url, dict(body, text=said, seed=seed, out=path, **extra), timeout=max(600, int(job.timeout_s or 600)))
         if not os.path.isfile(path):
             raise JobError("MOSS-TTS returned no audio")
         seconds[path] = (r or {}).get("seconds")
 
-    check = p.get("check") if isinstance(p.get("check"), dict) else None
-    if check and str(check.get("want") or "").strip() and EAR is not None and EAR.available():
+    if listening:
         import hear
 
         # گفتن، شنیدن، و اگر واژه‌ای غلط بود دوباره گفتن (hear.py)
@@ -3712,11 +3759,30 @@ def h_moss_clone(job):
     url = audio_ready("moss", job)
     job.progress(0.5, "MOSS-TTS: speaking a test sentence in the new voice")
     sample_text = str(p.get("sample_text") or "سلام! این صدای ساخته شده من است.")
-    t0 = time.time()
-    audio_run("moss", url, {"text": sample_text, "reference": ref_path, "out": job.out("sample.wav")},
-              timeout=max(600, int(job.timeout_s or 600)))
+    t0, said_paths = time.time(), []
+    listening = EAR is not None and EAR.available()
+
+    def say(said, seed, path):
+        """یک برداشت از جملهٔ آزمون با همان صدای مرجع؛ همان قدرت‌هایی که گفتارهای بعدیِ این صدا می‌گیرند."""
+        strength = moss_strength(p, len(said_paths) if listening else None)
+        said_paths.append(path)
+        audio_run("moss", url, {"text": said, "reference": ref_path, "out": path, "strength": strength, **({} if seed is None else {"seed": seed})},
+                  timeout=max(600, int(job.timeout_s or 600)))
+        if not os.path.isfile(path):
+            raise JobError("MOSS-TTS returned no audio")
+
+    check, wrong = None, []
+    if listening:
+        import hear
+
+        # جملهٔ آزمونِ صدای تازه هم مثلِ هر گفتارِ دیگر شنیده می‌شود: اگر واژه‌ای غلط بود دوباره گفته می‌شود
+        heard = hear.speak_checked(say, EAR.hear, sample_text, job.out("sample.wav"), texts=[sample_text], takes=3,
+                                   progress=lambda n, s: job.progress(min(0.9, 0.5 + 0.12 * n), "MOSS-TTS: take %d heard %d%%" % (n, round(100 * s))))
+        check, wrong = hear.word_error(heard, sample_text), list(heard.get("wrong") or [])
+    else:
+        say(sample_text, None, job.out("sample.wav"))
     shutil.copyfile(ref_path, job.out("ref.wav"))
-    out = {"ready": True, "voice_id": str(p.get("name") or "moss-voice"), "engine": "moss-fa", "check": None,
+    out = {"ready": True, "voice_id": str(p.get("name") or "moss-voice"), "engine": "moss-fa", "check": check, "wrong": wrong,
            "sample_text": sample_text, "took": round(time.time() - t0, 1), "node": CONFIG.get("name"),
            "clips": [{"index": c.get("index"), "ok": True, "message": "در مرجعِ صدای MOSS به کار رفت" if c.get("in_reference")
                       else "پذیرفته (وارسیِ سایت)", "seconds": c.get("seconds")} for c in clips],
@@ -4532,8 +4598,9 @@ def h_node_models(job):
 # ───────────────────────────────────────────── code updates (update.py / Update.bat / the panel)
 
 CODE_FILES = ("agent.py", "nm_data.py", "nm_fetch.py", "update.py", "download_models.py", ".nm-version.json", "gpu.py", "ollama_jobs.py",
-              "outbox.py", "bootstrap.py", "autostart.py", "selftest_jobs.py", "asr_jobs.py", "abagram_jobs.py", "instance_lock.py", "model_auto.py", "up3d_jobs.py", "instai_jobs.py", "motionlib_jobs.py",
+              "outbox.py", "bootstrap.py", "autostart.py", "selftest_jobs.py", "asr_jobs.py", "abagram_jobs.py", "instance_lock.py", "gpu_turn.py", "model_auto.py", "up3d_jobs.py", "instai_jobs.py", "motionlib_jobs.py",
               "now_page.py", "now_info.py", "now_page.html")     # 2.45: «الان چه کاری انجام می‌شود» (node_helper.py restarts itself)
+CODE_FILES += ("asr_worker.py", "asr_pieces.py")  # 2.63: شنیدنِ تکه‌به‌تکه
 CODE_FILES += ("node_ready.py", "ollama_guard.py")              # 2.46: سخت‌سازیِ تولید (فایل‌های تازهٔ گره هم با به‌روزرسانیِ خودکار می‌روند)
 
 
@@ -5727,6 +5794,7 @@ def mark_delivering(job=None):
     for six minutes. | کار تمام شده و فقط فایلش در راه است؛ کارتِ گرافیک برای کارِ بعدی آزاد می‌شود."""
     t = threading.current_thread()
     t.nm_delivering = True
+    give_card_turn(job)
     outputs = getattr(job, "outputs", None)
     if outputs and _dir_bytes(outputs) > 4 * 1024 * 1024:
         try:                                       # the site reads this sentence: the card is free, waiting work may be woken (park._free_slots)
@@ -5736,6 +5804,58 @@ def mark_delivering(job=None):
     ctl = _now_ctl()
     if ctl is not None and job is not None and hasattr(ctl, "job_delivering"):
         ctl.job_delivering(job)
+
+
+#: kinds that do no heavy work on the graphics card: they never wait for its turn
+NO_CARD_KINDS = ("echo", "node.", "ig.", "crawl", "motionlib.", "ollama.pull", "edit.track", "selftest.gpu", "photo.analyze")
+CARD_TURN = gpu_turn.Turn("nm") if gpu_turn is not None else None
+_CARD_HELD = {"uid": ""}
+
+
+def needs_card(kind, payload=None):
+    """آیا این کار کارتِ گرافیک را مشغول می‌کند؟ گفتار فقط با موتورِ MOSS. ورودی: نوع و دادهٔ کار؛ خروجی: bool."""
+    kind = kind or ""
+    if kind == "voice.tts" and gpu is not None:
+        return gpu.expects_gpu(kind, payload)
+    return not any(kind == k or kind.startswith(k) for k in NO_CARD_KINDS)
+
+
+def take_card_turn(job):
+    """2.62: کارتِ این رایانه بینِ NMarketing و InstAI مشترک است: پیش از کارِ سنگین نوبت گرفته می‌شود (gpu_turn.py). هنگامِ انتظار دلیل در صفحه دیده می‌شود، لغو کار
+    می‌کند و اجارهٔ کار روی سایت زنده می‌ماند. نبودِ InstAI ⇒ نوبت همان لحظه می‌رسد. ورودی: job.
+
+    One heavy job at a time between the two programs of this PC, taking turns."""
+    if CARD_TURN is None or not needs_card(job.kind, job.payload) or _CARD_HELD["uid"]:
+        return
+    last = [0.0]
+
+    def waiting(who):
+        """هر چند ثانیه هنگامِ انتظار."""
+        if time.time() - last[0] >= 20:
+            last[0] = time.time()
+            job.progress(0.02, "منتظرِ نوبتِ کارت؛ %s دارد کار می‌کند" % ("InstAI" if who in ("instai", "") else who))
+
+    if CARD_TURN.take(waiting):
+        _CARD_HELD["uid"] = job.uid
+
+
+def give_card_turn(job):
+    """نوبتِ کارت را پس می‌دهد، اگر همین کار آن را گرفته بود (دو بار صدا زدن بی‌اثر است)."""
+    if CARD_TURN is not None and job is not None and _CARD_HELD["uid"] == getattr(job, "uid", None):
+        _CARD_HELD["uid"] = ""
+        CARD_TURN.give()
+
+
+def card_room_loop(sleep=time.sleep):
+    """2.62: هر دو ثانیه: اگر InstAI نوبتِ کارت را دارد و جا می‌خواهد، موتورِ صدای بی‌کارِ NM از حافظهٔ کارت بیرون می‌رود (موتوری که مشغول است دست نمی‌خورد:
+    `ServiceManager.stop_audio`). ورودی: sleep (برای آزمون)؛ خروجی ندارد، تا پایانِ برنامه می‌چرخد."""
+    while True:
+        sleep(2.0)
+        try:
+            if CARD_TURN is not None and MANAGER is not None and not _CARD_HELD["uid"] and CARD_TURN.others_need_room():
+                MANAGER.stop_audio()
+        except Exception as e:  # noqa: BLE001 - housekeeping must not stop the node
+            warn("card room: %s" % e)
 
 
 def main_lane_busy(running):
@@ -5843,6 +5963,7 @@ def run_job(site, data):
         handler = HANDLERS.get(job.kind) or (h_relay if job.kind.endswith(".http") else None)
         if handler is None:
             raise RuntimeError("this node does not know job kind '%s'" % job.kind)
+        take_card_turn(job)
         if MANAGER is not None:
             job.progress(0.02, "preparing services")
             last = [0.0]
@@ -5941,6 +6062,7 @@ def run_job(site, data):
         except SiteError as e2:
             error("could not report the failed job: %s" % e2)
     finally:
+        give_card_turn(job)
         if sampler is not None:
             try:
                 sampler.stop()
@@ -6104,6 +6226,8 @@ def main():
     except Exception as e:  # noqa: BLE001 - a checklist problem must not keep the node down
         warn("start-up checklist failed: %s" % e)
     threading.Thread(target=background_setup, daemon=True).start()
+    if CARD_TURN is not None:                     # 2.62: کارتِ مشترک با InstAI: موتورِ صدای بی‌کار جا باز می‌کند
+        threading.Thread(target=card_room_loop, daemon=True, name="card-room").start()
 
     def late_start():
         """شروعِ «late»

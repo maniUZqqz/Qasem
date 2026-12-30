@@ -22,6 +22,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
+from apps.common import friendly_errors
 from apps.ai.models import ClonedVoice
 from apps.compute import services as SV
 from apps.compute.models import ComputeJob, ComputeNode
@@ -301,7 +302,7 @@ class VoiceCloneTests(TestCase):
         self.fake_node(job, {}, ok=False, error="JobError: VOICE_SETUP: run tools\\PersianAiKit\\Voice\\Setup-Voice.bat once")
         detail = self.client.get(f"{self.base}{voice_id}/").json()
         self.assertEqual(detail["status"], "FAILED")
-        self.assertIn("Setup-Voice.bat", detail["error"])
+        self.assertEqual(detail["error"], friendly_errors.NOT_READY)   # مشتری جملهٔ ساده می‌بیند
 
     # ------------------------------------------------------------------ narration
     def test_narration_routes_to_the_cloned_voice(self):
@@ -431,7 +432,19 @@ class VoiceCloneTests(TestCase):
         state = self.client.get(status_url).json()["job"]
         self.assertEqual(state["state"], "COMPLETED")
         self.assertTrue(state["audio"])
+        self.assertEqual(state["check"], 0.1)
         self.assertEqual(self.client.get(status_url + "audio/").status_code, 200)
+
+    def test_the_test_box_says_which_words_were_not_clear(self):
+        """آزمون: گفتهٔ صدای کلون‌شده شنیده شده است و صفحه همان واژه‌های ناواضح را می‌گوید."""
+        voice = self.ready_voice()
+        r = self.client.post(f"{self.base}{voice.pk}/test/", {"text": "چرم طبیعی آب را جذب می‌کند"}, content_type="application/json")
+        job = ComputeJob.objects.get(uid=r.json()["job"]["uid"])
+        self.fake_node(job, {"speech.wav": wav_bytes(speechlike(2))},
+                       meta={"heard": {"takes": 3, "score": 0.96, "wrong": ["جذب"], "heard": "چرم طبیعی آب را جزد می کند"}})
+        state = self.client.get(f"{self.base}{voice.pk}/test/{job.uid}/").json()["job"]
+        self.assertEqual(state["wrong"], ["جذب"])
+        self.assertAlmostEqual(state["check"], 1 / 6, places=2)
 
     def test_delete_removes_everything_and_the_choice(self):
         """آزمون: حذف همه‌چیز و انتخاب را پاک می‌کند."""

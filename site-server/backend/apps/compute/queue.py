@@ -172,7 +172,8 @@ def _wait_reason(j: ComputeJob, now, nodes: list, pos: int) -> tuple[str, str]:
     if j.not_before and j.not_before > now:
         return "scheduled", f"زمان‌بندی‌شده — شروع {_clock(j.not_before)} (وقتِ تهران)"
     if j.window and not SV.in_window(j.window, now):
-        return "window", f"منتظرِ بازهٔ دانلود ({fa(j.window)}، وقتِ تهران) — باز می‌شود {_clock(SV.next_window_start(j.window, now))}"
+        what = "بازهٔ دانلود" if j.category else "ساعت‌های خلوتِ شب"          # دانلودها دسته دارند؛ بقیه (مثلِ سنجشِ خودکارِ تلفظ) نه
+        return "window", f"منتظرِ {what} ({fa(j.window)}، وقتِ تهران) — باز می‌شود {_clock(SV.next_window_start(j.window, now))}"
     try:
         from . import rules
 

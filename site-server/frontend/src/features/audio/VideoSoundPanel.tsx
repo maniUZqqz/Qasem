@@ -85,7 +85,7 @@ export function NarratorPicker({
         <select className="u-input max-w-xs" value={value} disabled={saving || busy} aria-label="گوینده"
           onChange={(e) => void choose(e.target.value)}>
           {moss && moss.presets.length > 0 && (
-            <optgroup label={`MOSS-TTS فارسی — تجاری مجاز${moss.ready ? "" : " (سرورِ پردازش آماده نیست)"}`}>
+            <optgroup label={`صداهای فارسی (استفادهٔ تجاری آزاد)${moss.ready ? "" : " — الان آماده نیست"}`}>
               {moss.presets.map((x) => (
                 <option key={x.id} value={`moss:${x.id}`}>
                   {x.name} ({x.gender === "female" ? "زن" : "مرد"})
@@ -121,7 +121,7 @@ export function NarratorPicker({
       </div>
       {moss && !moss.ready && value.startsWith("moss:") && (
         <div className="text-xs" style={{ color: "var(--warn)" }}>
-          {moss.why} تا آن موقع موتورِ بعدیِ فهرست (Edge یا Piper) می‌خواند.
+          {moss.why} تا آن موقع صدای بعدیِ فهرست می‌خواند.
         </div>
       )}
       <ErrorBox message={error} />

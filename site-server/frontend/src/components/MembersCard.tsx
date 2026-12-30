@@ -182,7 +182,7 @@ export default function MembersCard({ storeId }: { storeId: string | number }) {
         </Button>
       </form>
       <div className="mt-2 text-xs" style={{ color: "var(--text-3)" }}>
-        همکارت باید اول خودش در آپ‌مارکت حساب بسازد؛ بعد با همان نام کاربری اضافه‌اش کن.
+        همکارت باید اول خودش در NMarketing حساب بسازد؛ بعد با همان نام کاربری اضافه‌اش کن.
       </div>
 
       {error && (

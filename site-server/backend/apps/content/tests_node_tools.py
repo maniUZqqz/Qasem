@@ -23,6 +23,7 @@ from django.contrib.auth.models import User
 from django.test import LiveServerTestCase, override_settings
 from django.utils import timezone
 
+from apps.common import friendly_errors
 from apps.compute.models import ComputeNode
 from apps.jobs.models import Job
 from apps.stores.models import Store
@@ -253,8 +254,7 @@ class NodeToolsTests(LiveServerTestCase):
         """آزمون: matte بدونِ گره دقیقاً می‌گوید چه لازم است."""
         st = self.client.get(f"{self.base}/editor/matte/status/").json()
         self.assertFalse(st["ok"])
-        for word in ("photo-background", "BiRefNet", "روشن نیست", "Robust Video Matting", "onnxruntime", "GPL-3.0"):
-            self.assertIn(word, st["message"], word)
+        self.assertEqual(st["message"], friendly_errors.UNREACHABLE)   # مشتری جملهٔ ساده می‌بیند
         self.assertEqual(self.post("/editor/mattes/", {"ref": f"video:{self.plain_up.pk}", "s0": 0, "s1": 3}).status_code, 503)
 
     def test_a_node_without_the_model_is_not_offered_the_job(self):
@@ -262,8 +262,7 @@ class NodeToolsTests(LiveServerTestCase):
         self.start_node({"v": 1, "render": True, "matte": False})
         st = self.client.get(f"{self.base}/editor/matte/status/").json()
         self.assertFalse(st["ok"])
-        self.assertIn("آماده ندارد", st["message"])
-        self.assertIn("photo-background", st["message"])
+        self.assertEqual(st["message"], friendly_errors.NOT_READY)   # مشتری جملهٔ ساده می‌بیند
 
     def test_the_status_says_which_engine_the_node_has_and_how_long_a_stretch_it_takes(self):
         """آزمون: وضع می‌گوید گره کدام موتور را دارد و هر پاره چه‌قدر می‌کشد."""

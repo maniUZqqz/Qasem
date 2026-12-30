@@ -113,6 +113,7 @@ export default function ConnectionsPage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
+  const [found, setFound] = useState<{ id: string; name: string }[] | null>(null);
 
   /**
    * تابعِ پایدار (useCallback) «load»: بارگذاری.
@@ -176,6 +177,19 @@ export default function ConnectionsPage() {
     }
   };
 
+  /** حساب‌های وصل‌شده در نوین‌هاب را می‌خواند تا مشتری شناسهٔ عددی را خودش پیدا نکند. */
+  const readAccounts = async () => {
+    setError(null);
+    try {
+      const { data: body } = await api.get<{ accounts: { id: string; name: string }[] }>(
+        `/stores/${storeId}/connections/accounts/`,
+      );
+      setFound(body.accounts);
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+
   /**
    * تابع «clearTelegramToken»: پاک‌سازیِ توکنِ تلگرام.
    * خروجی: Promise.
@@ -217,7 +231,7 @@ export default function ConnectionsPage() {
     if (
       !window.confirm(
         data?.shared_token_available
-          ? "توکن اختصاصی پاک شود؟ بعد از آن انتشار از حساب مشترک آپ‌مارکت انجام می‌شود."
+          ? "توکن اختصاصی پاک شود؟ بعد از آن انتشار از حساب مشترک سرویس انجام می‌شود."
           : "توکن اختصاصی پاک شود؟ توکن مشترکی وجود ندارد، پس تا توکن تازه‌ای وارد نکنید انتشار در اینستاگرام متوقف می‌شود.",
       )
     ) {
@@ -308,6 +322,28 @@ export default function ConnectionsPage() {
           {data.shared_token_note}
         </Alert>
 
+        <details className="mt-3 text-sm" open={!data.has_token && !data.shared_token_available}>
+          <summary className="cursor-pointer font-medium">توکن را از کجا بیاورم؟</summary>
+          <ol className="mt-2 list-decimal space-y-1 pr-5" style={{ color: "var(--text-2)" }}>
+            <li>
+              انتشار خودکار از راه «نوین‌هاب» (<span dir="ltr">novinhub.com</span>) انجام می‌شود؛ سرویسی جدا با شرایط و
+              هزینهٔ خودش. آنجا حساب بسازید.
+            </li>
+            <li>در پنل نوین‌هاب، صفحهٔ اینستاگرام فروشگاه را به حساب خودتان وصل کنید.</li>
+            <li>
+              از تنظیمات حساب نوین‌هاب یک «توکن دسترسی» بسازید و کپی کنید. اگر پیدایش نکردید، از پشتیبانی نوین‌هاب
+              توکن دسترسی بخواهید.
+            </li>
+            <li>توکن را در کادر پایین بچسبانید و «ذخیره» را بزنید.</li>
+            <li>«خواندن حساب‌ها» را بزنید، صفحهٔ خودتان را انتخاب کنید و دوباره «ذخیره» را بزنید.</li>
+          </ol>
+          <p className="mt-2" style={{ color: "var(--text-3)" }}>
+            بدون توکن هم عکس، ویدیو و کپشن ساخته می‌شود: از کارت کمپینِ تأییدشده آن‌ها را دانلود و کپی کنید و خودتان
+            منتشر کنید. تلگرام و لینکدین هم، مگر مدیر سرویس انتشار خودکارشان را وصل کرده باشد، همین‌طور دستی منتشر
+            می‌شوند.
+          </p>
+        </details>
+
         <div className="mt-4 grid gap-4">
           <Field
             label="توکن نوین‌هاب این فروشگاه"
@@ -315,8 +351,8 @@ export default function ConnectionsPage() {
               data.has_token
                 ? "توکنی ثبت شده است. برای عوض کردنش توکن تازه را بنویسید؛ خالی گذاشتن چیزی را پاک نمی‌کند."
                 : data.shared_token_available
-                  ? "اختیاری. خالی بماند، از حساب مشترک آپ‌مارکت استفاده می‌شود."
-                  : "لازم است؛ بدون آن پست‌ها در اینستاگرام منتشر نمی‌شوند."
+                  ? "اختیاری. خالی بماند، از حساب مشترک سرویس استفاده می‌شود."
+                  : "فقط برای انتشار خودکار لازم است."
             }
           >
             <Input
@@ -345,6 +381,30 @@ export default function ConnectionsPage() {
               placeholder="مثلاً ۱۲۳۴۵، ۶۷۸۹۰"
             />
           </Field>
+
+          {data.has_token && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="secondary" size="sm" onClick={() => void readAccounts()} disabled={saving}>
+                خواندن حساب‌ها
+              </Button>
+              {found?.length === 0 && (
+                <span className="text-xs">در نوین‌هاب هنوز هیچ صفحه‌ای به حساب شما وصل نیست.</span>
+              )}
+              {found?.map((a) => (
+                <Button
+                  key={a.id}
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setAccounts(accounts.split(/[,،]/).map((x) => x.trim()).filter((x) => x && x !== a.id).concat(a.id).join("، "));
+                    setSaved(false);
+                  }}
+                >
+                  انتخابِ <span dir="ltr">{a.name}</span>
+                </Button>
+              ))}
+            </div>
+          )}
 
           {data.has_token && (
             <div>

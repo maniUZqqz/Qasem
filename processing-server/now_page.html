@@ -54,6 +54,7 @@ footer{color:var(--mute);font-size:13px;text-align:center;margin-top:16px}
 <header>
   <h1>الان چه کاری روی این کامپیوتر انجام می‌شود؟</h1>
   <div id="sum">در حالِ خواندن…</div>
+  <div id="net" class="warnbox" hidden></div>
   <div class="topbar" id="top"></div>
 </header>
 <main>
@@ -97,7 +98,7 @@ function confirmAct(action, args){
   document.getElementById('dlg-e').textContent = c.effect;
   let x = '';
   if (lim.max[action] != null){
-    const opts = action==='node.pause' ? [[0,'تا وقتی «ادامه» بزنم'],[60,'۱ ساعت'],[120,'۲ ساعت'],[240,'۴ ساعت'],[480,'۸ ساعت']]
+    const opts = action==='node.pause' || action==='instai.pause' ? [[0,'تا وقتی «ادامه» بزنم'],[60,'۱ ساعت'],[120,'۲ ساعت'],[240,'۴ ساعت'],[480,'۸ ساعت']]
                : action==='link.pause' ? [[15,'۱۵ دقیقه'],[30,'۳۰ دقیقه'],[60,'۱ ساعت'],[120,'۲ ساعت'],[240,'۴ ساعت']]
                : action==='job.pause' ? [[5,'۵ دقیقه'],[15,'۱۵ دقیقه'],[30,'۳۰ دقیقه']]
                : [[15,'۱۵ دقیقه'],[60,'۱ ساعت'],[180,'۳ ساعت'],[480,'۸ ساعت'],[1440,'۲۴ ساعت']];
@@ -135,7 +136,8 @@ document.addEventListener('click', e => { const b = e.target.closest('button[dat
 // بخش‌ها
 function rRun(s){
   const run = s.jobs.running || [];
-  return [run.length, run.map(j => {
+  const ia = instaiRow(s), busy = run.length + (s.instai && s.instai.task ? 1 : 0);
+  return [busy, (run.map(j => {
     const pct = Math.round((j.progress||0)*100);
     const st = j.paused ? '<span class="pill warn">مکث شده'+(j.paused_until?' تا '+clock(j.paused_until):'')+'</span>' : j.want ? '<span class="pill warn">'+(j.want==='cancel'?'در حالِ لغو':'در حالِ برگشت به صف')+'</span>' : '<span class="pill ok">در حالِ اجرا</span>';
     return `<div class="item"><div class="t">${esc(j.kind_fa)} ${st}</div>
@@ -143,7 +145,17 @@ function rRun(s){
       <div class="meta">${FA(pct)}٪ ${j.message ? '— '+esc(j.message) : ''} — شروع ${clock(j.started)} (${ago(j.started)})${j.eta_s!=null ? ' — حدوداً '+dur(j.eta_s)+' مانده' : ''}
       ${j.vram_mb ? ' — کارتِ گرافیک: '+FA(j.vram_mb)+' مگابایت' : ''} ${j.store ? ' — فروشگاه: '+esc(j.store) : ''} — شناسه <code>${esc(j.short)}</code></div>
       <div class="acts">${j.paused ? btn('job.resume',{uid:j.uid},'ادامه') : btn('job.pause',{uid:j.uid},'مکث')}${btn('job.requeue',{uid:j.uid},'برگرداندن به صف')}${btn('job.cancel',{uid:j.uid},'لغو','danger')}</div></div>`;
-  }).join('') || '<div class="empty">الان هیچ کارِ سایتی روی این کامپیوتر اجرا نمی‌شود.</div>'];
+  }).join('') || '<div class="empty">الان هیچ کارِ سایتِ NMarketing روی این کامپیوتر اجرا نمی‌شود.</div>') + ia];
+}
+function instaiRow(s){
+  const w = s.instai; if (!w) return '';
+  const t = w.task, held = w.paused;
+  const st = !w.alive ? '<span class="pill warn">خاموش</span>' : held ? '<span class="pill warn">مکث شده'+(held.until?' تا '+clock(held.until):'')+'</span>' : t ? '<span class="pill ok">در حالِ اجرا</span>' : w.online ? '<span class="pill">منتظرِ کار</span>' : '<span class="pill warn">سایت جواب نمی‌دهد</span>';
+  const pct = t ? Math.round((t.progress||0)*100) : 0;
+  return `<div class="item"><div class="t">InstAI${t ? ' — '+esc(t.title) : ''} ${st}</div>
+     <div class="why">${t ? esc(t.text||'') : 'کارهای سایتِ InstAI هم روی همین کارت انجام می‌شود؛ دو برنامه نوبتی کار می‌کنند.'}</div>${t ? bar(pct) : ''}
+     <div class="meta">${t ? FA(pct)+'٪ — شروع '+clock(t.started)+' ('+ago(t.started)+') — ' : ''}سایت: <bdi>${esc(w.server||'')}</bdi>${w.version ? ' — نسخهٔ '+FA(String(w.version)) : ''}${!w.alive ? ' — تا چند دقیقهٔ دیگر خودش روشن می‌شود' : ''}</div>
+     <div class="acts">${held ? btn('instai.resume',{},'ادامهٔ InstAI') : w.alive ? btn('instai.pause',{},'مکثِ InstAI…') : ''}</div></div>`;
 }
 function rDl(s){
   const d = s.downloads || [];
@@ -202,7 +214,8 @@ function rWait(s){
   return [w.length, h || '<div class="empty">صفِ این سرور خالی است.</div>'];
 }
 function rDone(s){
-  const loc = s.jobs.recent || [], srv = s.jobs.server_recent || [];
+  const ia = ((s.instai||{}).recent||[]).map(r => ({at:r.at, seconds:r.seconds, outcome:r.outcome, error:r.error, kind_fa:r.title, purpose:'سایتِ InstAI'}));
+  const loc = (s.jobs.recent || []).concat(ia).sort((a,b) => (toEpoch(b.at)||0)-(toEpoch(a.at)||0)).slice(0,20), srv = s.jobs.server_recent || [];
   const OUT = {done:['انجام شد','ok'], failed:['ناموفق','bad'], cancelled:['لغو شد','warn'], requeued:['به صف برگشت','warn'], lost:['سایت پس گرفت','warn']};
   let h = loc.map(j => { const o = OUT[j.outcome] || [j.outcome,'']; return `<div class="item"><div class="t">${esc(j.kind_fa)} <span class="pill ${o[1]}">${o[0]}</span></div><div class="why">${esc(j.purpose||'')}</div><div class="meta">${clock(j.at)} — ${dur(j.seconds)}${j.error ? ' — '+esc(j.error) : ''}</div></div>`; }).join('');
   if (!loc.length) h += srv.map(j => `<div class="item"><div class="t">${esc(j.kind_label||j.kind)} <span class="pill">${esc(j.state_label||'')}</span></div><div class="why">${esc(j.purpose_fa||'')}</div><div class="meta">${clock(j.finished)}${j.error ? ' — '+esc(j.error) : ''}</div></div>`).join('');
@@ -257,8 +270,10 @@ function render(s){
   S = s;
   const n = s.node || {}, run = (s.jobs||{}).running || [];
   let sum = `سرورِ پردازشِ «${esc(n.name||'')}» — نسخهٔ ${FA(String(n.version||'').replace('.', '٫'))} — `;
-  sum += n.paused ? `<b class="warn">مکث شده${n.paused.until ? ' تا '+clock(n.paused.until) : ''} (${esc(n.paused.by||'')})</b>` : (run.length ? `${FA(run.length)} کار در حالِ اجرا` : 'بیکار، منتظرِ کار');
+  sum += n.paused ? `<b class="warn">مکث شده${n.paused.until ? ' تا '+clock(n.paused.until) : ''}، ${n.paused.why ? 'چون: '+esc(n.paused.why) : 'از طرفِ '+esc(n.paused.by||'نامعلوم')}</b>` : (run.length + (s.instai && s.instai.task ? 1 : 0) ? `${FA(run.length + (s.instai && s.instai.task ? 1 : 0))} کار در حالِ اجرا` : (s.server && s.server.since) ? '<b class="warn">بیکار، چون راهِ سایت بسته است</b>' : 'بیکار، منتظرِ کار');
   document.getElementById('sum').innerHTML = sum;
+  const net = document.getElementById('net'), lost = s.server && s.server.since && s.server.err;
+  net.hidden = !lost; net.textContent = lost ? s.server.err : '';
   document.getElementById('top').innerHTML = (n.paused ? btn('node.resume',{},'ادامهٔ کارِ سرور','primary') : btn('node.pause',{},'مکثِ کلِ سرور (حالتِ بازی)…')) + btn('diagnose',{},'چرا کند است؟');
   for (const [id, f] of [['s-run',rRun],['s-dl',rDl],['s-remote',rRemote],['s-models',rModels],['s-wait',rWait],['s-done',rDone],['s-ap',rAp],['s-prog',rProg],['s-log',rLog],['s-diag',rDiag]]) {
     try { const [cnt, html] = f(s); set(id, html, cnt); } catch(e) { set(id, '<div class="meta bad">نمایشِ این بخش خطا داد: '+esc(e)+'</div>'); }

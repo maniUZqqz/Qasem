@@ -6,6 +6,8 @@
 from decimal import Decimal
 from types import SimpleNamespace
 
+from unittest import mock
+
 from django.contrib.auth.models import User
 from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APITestCase
@@ -279,8 +281,15 @@ class SurfaceTests(TestCase):
         self.assertTrue(FakeProduct(0, price_inquiry=True).price_is_inquiry)
         self.assertFalse(FakeProduct(0, price_inquiry=False).price_is_inquiry)
         self.assertFalse(FakeProduct(250000, price_inquiry=True).price_is_inquiry, "قیمتِ مثبت هرگز استعلام نیست")
-        self.assertEqual(FakeProduct(250000, price_inquiry=True).price_display, "250,000")
-        self.assertEqual(FakeProduct(250000).price_display, "250,000")
+        import sys
+        import types
+        numbers = types.ModuleType("config.numbers")                       # همان فایلی که سایتِ خروجی دارد (جداکننده و رقمِ زبانِ سایت)
+        exec(compile(tpl.NUMBERS_PY, "<numbers>", "exec"), numbers.__dict__)  # noqa: S102 — کدِ ثابتِ خودِ مخزن
+        with mock.patch.dict(sys.modules, {"config.numbers": numbers}):
+            for code, text in (("fa", "۲۵۰٬۰۰۰"), ("en", "250,000")):
+                with self.settings(LANGUAGE_CODE=code):
+                    self.assertEqual(FakeProduct(250000, price_inquiry=True).price_display, text)
+                    self.assertEqual(FakeProduct(250000).price_display, text)
         self.assertIn("{% if p.price %} <small>تومان</small>{% endif %}", tpl.PRODUCT_CARD_TPL)
         self.assertIn("{% if p.price_is_inquiry %} inquiry{% endif %}", tpl.PRODUCT_CARD_TPL, "کلاسِ استعلام از پرچم می‌آید، نه از صفر بودنِ قیمت")
 

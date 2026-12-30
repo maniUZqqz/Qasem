@@ -159,7 +159,7 @@ class CategorySerializer(serializers.ModelSerializer):
         parent = attrs.get("parent")
         store = attrs.get("store") or (self.instance.store if self.instance else None)
         if parent and store and parent.store_id != store.id:
-            raise serializers.ValidationError({"parent": "Parent category must belong to the same store."})
+            raise serializers.ValidationError({"parent": "دستهٔ مادر باید از همین فروشگاه باشد."})
         return attrs
 
 
@@ -340,7 +340,7 @@ class ProductSerializer(serializers.ModelSerializer):
         category = attrs.get("category")
         store = attrs.get("store") or (self.instance.store if self.instance else None)
         if category and store and category.store_id != store.id:
-            raise serializers.ValidationError({"category": "Category must belong to the same store."})
+            raise serializers.ValidationError({"category": "دسته‌بندی باید از همین فروشگاه باشد."})
 
         # «قیمت قبل از تخفیف» is the crossed-out price: it only means something
         # when it is *higher* than what the product sells for. Checked whenever

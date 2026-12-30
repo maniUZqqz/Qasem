@@ -34,7 +34,7 @@ class SpeakerShot(SimpleTestCase):
     def test_the_prompt_talks_to_the_viewer(self):
         positive, negative = scene_state.compile_prompt(scene(KNEEL), None, allow_people=True, attempt=2, hints=["MOTION"])
         self.assertIn("talks to the viewer", positive)
-        self.assertIn("waist up", positive)
+        self.assertIn("from the chest up", positive)
         self.assertIn("short beard, gray t-shirt", positive)          # سقفِ واژهٔ صحنه ظاهرِ آدم را نمی‌اندازد
         self.assertIn("sunny living room", positive)
         self.assertNotIn("hips", positive)

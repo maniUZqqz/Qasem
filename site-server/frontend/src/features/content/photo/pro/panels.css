@@ -112,7 +112,7 @@
 .pn-num { width: 100%; height: 36px; padding: 0 8px; font-size: 13px; text-align: center; }
 .pn-check { display: flex; align-items: center; gap: 8px; min-height: 34px; font-size: 12px; color: var(--text-2); cursor: pointer; }
 .pn-check input { width: 18px; height: 18px; accent-color: var(--brand); }
-.pn-select-full { width: 100%; height: 36px; font-size: 13px; }
+.pn-select-full { width: 100%; height: 36px; padding-block: 0; font-size: 13px; }
 .pn-align { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin-top: 6px; }
 .pn-align button { min-height: 34px; padding: 2px; font-size: 11px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text-2); cursor: pointer; }
 .pn-align button:hover:not(:disabled) { border-color: var(--brand); color: var(--text); }

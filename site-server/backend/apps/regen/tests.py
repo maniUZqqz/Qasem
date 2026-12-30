@@ -312,7 +312,9 @@ class FlowTests(TestCase):
         compute.finish(job, self.node, False, error="CUDA out of memory")
         v = self.client.get(f"{self.base}/versions/{v['id']}/").json()["version"]
         self.assertEqual(v["state"], "FAILED")
-        self.assertIn("out of memory", v["error"])
+        self.assertIn("سنگین", v["error"])                        # مشتری جملهٔ ساده می‌بیند …
+        self.assertNotIn("CUDA", v["error"])
+        self.assertIn("out of memory", ComputeJob.objects.get(pk=job.pk).error)      # … و متنِ فنی برای پشتیبانی می‌ماند
 
     def test_persian_prompt_falls_back_when_no_text_model(self):
         """آزمون: پرامپتِ فارسی وقتی مدلِ متنی نیست برمی‌گردد."""

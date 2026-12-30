@@ -23,9 +23,14 @@ from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
 
+from apps.common.numbers import fa_digits
+
 from .models import Plan, Subscription, Usage
 
 logger = logging.getLogger(__name__)
+
+#: slugِ پلنِ پنهانِ دسترسیِ همیشگی
+COMPLIMENTARY_SLUG = "complimentary"
 
 # usage that still counts against the period
 COUNTED = (Usage.State.RESERVED, Usage.State.COMMITTED)
@@ -39,9 +44,9 @@ class QuotaExceeded(Exception):
         self.metric, self.need, self.left, self.plan = metric, need, left, plan
         label = dict(Usage.Metric.choices).get(metric, metric)
         super().__init__(
-            f"سهمیه‌ی «{label}» پلن {plan} تمام شده است. "
-            f"باقی‌مانده: {left} · درخواست: {need}. "
-            "برای ادامه، پلن را ارتقا بده یا تا دوره‌ی بعد صبر کن."
+            f"سهمیهٔ «{label}» در پلنِ «{plan}» تمام شده است "
+            f"(باقی‌مانده: {fa_digits(left)}، لازم: {fa_digits(need)}). "
+            "برای ادامه، از صفحهٔ «پلن و مصرف» پلنِ بالاتر بخرید یا تا دورهٔ بعد صبر کنید."
         )
 
 
@@ -51,12 +56,33 @@ class NoSubscription(Exception):
     def __init__(self):
         """خطای «این فروشگاه اشتراک فعالی ندارد» با پیامِ فارسیِ ثابت."""
         super().__init__(
-            "این فروشگاه اشتراک فعالی ندارد. "
-            "برای تولید محتوا ابتدا یک پلن انتخاب کن."
+            "دورهٔ آزمایشی یا اشتراکِ این فروشگاه تمام شده است. "
+            "برای ادامه، از صفحهٔ «پلن و مصرف» یک پلن بخرید."
+        )
+
+
+class PlanLimit(QuotaExceeded):
+    """سقفِ ثابتِ پلن (مثلِ تعدادِ محصول) پر شده است."""
+
+    def __init__(self, cap: int, plan: str):
+        """پیامِ فارسیِ سقفِ محصول؛ می‌گوید داده‌های موجود سر جایشان می‌مانند و راهِ افزایش کجاست."""
+        self.metric, self.need, self.left, self.plan = "PRODUCTS", 1, 0, plan
+        Exception.__init__(
+            self,
+            f"پلنِ «{plan}» تا {fa_digits(cap)} محصول را می‌پذیرد و شما به این سقف رسیده‌اید. "
+            "محصولاتِ فعلی‌تان سر جای خود می‌مانند؛ برای افزودنِ محصولِ تازه، از صفحهٔ «پلن و مصرف» پلنِ بالاتر بخرید.",
         )
 
 
 # --------------------------------------------------------------- lookup
+
+
+def current_subscription(store, *, create_trial: bool = True) -> Subscription | None:
+    """اشتراکِ فروشگاه حتی اگر تمام شده باشد (برای نمایش و سقف‌ها)؛ `None` اگر هیچ نیست."""
+    try:
+        return subscription_for(store, create_trial=create_trial)
+    except NoSubscription:
+        return Subscription.objects.filter(store=store).select_related("plan").first()
 
 
 def billing_enabled() -> bool:
@@ -73,10 +99,8 @@ def subscription_for(store, *, create_trial: bool = True) -> Subscription:
     """The store's live subscription, starting a trial when that is allowed."""
     sub = Subscription.objects.filter(store=store).select_related("plan").first()
 
-    if sub and sub.period_end <= timezone.now():
-        # the period lapsed — roll it so a returning customer is not blocked
-        # by a stale window, then re-check usability
-        sub.roll_period()
+    if sub:
+        sub.lapse()
 
     if sub and sub.is_usable:
         return sub
@@ -123,10 +147,11 @@ def snapshot(store) -> dict:
     """Everything the UI needs to draw the usage bars."""
     if not billing_enabled():
         return {"subscription": None, "metrics": [], "blocked": False, "billing": False}
-    try:
-        sub = subscription_for(store, create_trial=False)
-    except NoSubscription:
+    sub = current_subscription(store, create_trial=False)
+    if sub is None:
         return {"subscription": None, "metrics": [], "blocked": True}
+    if sub.complimentary:
+        return {"subscription": None, "metrics": [], "blocked": False, "complimentary": True}
 
     # Refunds this period, per metric. Shown next to usage on purpose: a store
     # that got three credits back should see that, not quietly notice its
@@ -139,8 +164,10 @@ def snapshot(store) -> dict:
         ).values("metric").annotate(total=Sum("quantity"))
     }
 
+    usable = sub.is_usable
+    wanted = sub.wanted_plan
     metrics = []
-    for metric, label in Usage.Metric.choices:
+    for metric, label in Usage.Metric.choices if usable else ():
         allowed = sub.allowance(metric)
         spent = used(sub, metric)
         metrics.append({
@@ -160,11 +187,16 @@ def snapshot(store) -> dict:
             "status_label": sub.get_status_display(),
             "period_start": sub.period_start,
             "period_end": sub.period_end,
-            "days_left": sub.days_left,
+            "days_left": sub.days_left if usable else 0,
             "price_toman": sub.plan.price_toman,
+            "is_trial": sub.status == Subscription.Status.TRIALING,
+            "wanted_plan": (
+                {"slug": wanted.slug, "name": wanted.name, "price_toman": wanted.price_toman} if wanted else None
+            ),
         },
         "metrics": metrics,
-        "blocked": not sub.is_usable,
+        "blocked": not usable,
+        "complimentary": False,
     }
 
 
@@ -258,27 +290,80 @@ class reserved:
 # --------------------------------------------------------------- limits
 
 
-def check_product_limit(store) -> None:
-    """Plans may cap how many products a store keeps."""
-    if not billing_enabled():
-        return
-    sub = subscription_for(store)
-    cap = sub.plan.max_products
-    if not cap:
-        return
-    from apps.products.models import Product
-
-    count = Product.objects.filter(store=store).count()
-    if count >= cap:
-        raise QuotaExceeded("PRODUCTS", 1, 0, sub.plan.name)
-
-
-def feature_allowed(store, feature: str) -> bool:
-    """`publishing` / `sales_agent` gates that are on/off rather than counted."""
+def is_exempt(store, user=None) -> bool:
+    """آیا سقف‌های پلن برای این فروشگاه اعمال نمی‌شود؟ (فروش هنوز راه نیفتاده، کارکنان، یا دسترسیِ همیشگی)."""
     if not billing_enabled():
         return True
+    if user is not None and getattr(user, "is_staff", False):
+        return True
+    if getattr(store.owner, "is_staff", False):
+        return True
+    return Subscription.objects.filter(store=store, complimentary=True).exists()
+
+
+def product_room(store, user=None) -> int | None:
+    """چند محصولِ تازهٔ دیگر در این پلن جا دارد؛ `None` یعنی سقفی نیست."""
+    if is_exempt(store, user):
+        return None
+    sub = current_subscription(store)
+    if sub is None or not sub.plan.max_products:
+        return None
+    from apps.products.models import Product
+
+    return max(0, sub.plan.max_products - Product.objects.filter(store=store).count())
+
+
+def check_product_limit(store, user=None) -> None:
+    """Plans may cap how many products a store keeps."""
+    if product_room(store, user) == 0:
+        sub = current_subscription(store)
+        raise PlanLimit(sub.plan.max_products, sub.plan.name)
+
+
+def feature_allowed(store, feature: str, user=None) -> bool:
+    """`publishing` / `sales_agent` gates that are on/off rather than counted."""
+    if is_exempt(store, user):
+        return True
     try:
-        sub = subscription_for(store, create_trial=False)
+        sub = subscription_for(store, create_trial=not Subscription.objects.filter(store=store).exists())
     except NoSubscription:
         return False
     return bool(getattr(sub.plan, f"allows_{feature}", False))
+
+
+def feature_message(store, feature: str) -> str:
+    """جملهٔ فارسیِ «چرا این قابلیت باز نیست و چه کنم»."""
+    name = {"publishing": "انتشار در شبکه‌های اجتماعی", "sales_agent": "کارمندِ فروشِ هوشمند"}.get(feature, "این قابلیت")
+    sub = Subscription.objects.filter(store=store).select_related("plan").first()
+    if sub is None or not sub.is_usable:
+        return str(NoSubscription())
+    return f"«{name}» در پلنِ «{sub.plan.name}» نیست. برای استفاده، از صفحهٔ «پلن و مصرف» پلنی بخرید که آن را دارد."
+
+
+# --------------------------------------------------------------- complimentary
+
+
+def complimentary_plan() -> Plan:
+    """پلنِ پنهانِ «دسترسی همیشگی» (هرگز فروخته یا در سایت دیده نمی‌شود)."""
+    plan, _ = Plan.objects.get_or_create(
+        slug=COMPLIMENTARY_SLUG,
+        defaults={
+            "name": "دسترسی همیشگی", "price_toman": 0, "is_public": False, "sort_order": 90,
+            "max_products": 0, "allows_publishing": True, "allows_sales_agent": True,
+            "description": "فروشگاه‌هایی که پیش از فروشِ اشتراک ساخته شده‌اند",
+        },
+    )
+    return plan
+
+
+def grant_complimentary(store) -> Subscription:
+    """به یک فروشگاه دسترسیِ همیشگی و بی‌سقف می‌دهد (بدونِ تاریخِ پایانِ واقعی و بدونِ شمارشِ معکوس)."""
+    now = timezone.now()
+    sub, _ = Subscription.objects.update_or_create(
+        store=store,
+        defaults={
+            "plan": complimentary_plan(), "status": Subscription.Status.ACTIVE, "complimentary": True,
+            "period_start": now, "period_end": now + timedelta(days=36500), "wanted_plan": None,
+        },
+    )
+    return sub

@@ -138,7 +138,7 @@ API = Channel(
     title="از طریق API",
     can_receive=True,
     can_send=True,
-    note="وقتی سیستم خودتان پیام‌ها را به آپ‌مارکت می‌دهد.",
+    note="وقتی سیستم خودتان پیام‌ها را به NMarketing می‌دهد.",
 )
 
 CHANNELS = [WEBSITE, INSTAGRAM, TELEGRAM, BALE, EITAA, RUBIKA, WEBCHAT, WHATSAPP, SMS, API]

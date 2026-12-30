@@ -108,7 +108,9 @@ def assemble(video_in, out_path, duration, fps, voice_wav=None, music=None, musi
         fades += ',fade=t=in:st=0:d=%.3f' % min(fade_in, duration / 2)
     if fade_out and fade_out > 0:
         fades += ',fade=t=out:st=%.3f:d=%.3f' % (max(0.0, duration - fade_out), min(fade_out, duration / 2))
-    chain.append('%sformat=yuv420p%s[vout]' % (cur, fades))
+    # رنگِ بیرون‌رفته BT.709 با برچسبش است، وگرنه گوشی سبز و سرخ را جابه‌جا نشان می‌دهد (همان قاعدهٔ services/editing/sourcecolour.py)
+    chain.append('%sscale=out_color_matrix=bt709:out_range=tv,format=yuv420p,'
+                 'setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709%s[vout]' % (cur, fades))
     amap = None
     if a_voice is not None and a_music is not None:
         chain.append('[%d:a]aformat=channel_layouts=stereo,asplit=2[vo1][vo2]' % a_voice)
@@ -127,7 +129,7 @@ def assemble(video_in, out_path, duration, fps, voice_wav=None, music=None, musi
     if amap:
         cmd += ['-map', amap, '-c:a', 'aac', '-b:a', '192k', '-ar', '48000']
     cmd += ['-c:v', 'libx264', '-preset', 'medium', '-crf', str(crf), '-pix_fmt', 'yuv420p',
-            '-t', '%.3f' % duration, '-movflags', '+faststart', out_path]
+            '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-t', '%.3f' % duration, '-movflags', '+faststart', out_path]
     run(cmd)
     result = {'video': out_path}
     if poster:

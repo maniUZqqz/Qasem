@@ -148,3 +148,14 @@ def retry_stale_failed_audio(limit: int = 5) -> int:
     if done:
         logger.info("audio: %d takes that failed on the old MOSS bug were queued again", done)
     return done
+
+
+@shared_task
+def mend_heard_task(asset_id):
+    """املای متنِ شنیده‌شدهٔ «تغییرِ صدا» با مدلِ متن درست می‌شود. ورودی: شناسهٔ صدا؛ خطا ⇐ صفحه بعد از ``MEND_WAIT`` ثانیه متنِ خام را نشان می‌دهد."""
+    from apps.ai.models import AudioAsset
+    from services.audio import revoice
+
+    asset = AudioAsset.objects.select_related("store").filter(pk=asset_id).first()
+    if asset is not None:
+        revoice.mend(asset)

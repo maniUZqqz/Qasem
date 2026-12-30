@@ -22,6 +22,7 @@ same codebase runs on the dev machine (no AI services) and on the main system
 """
 from datetime import timedelta
 from pathlib import Path
+from config.links import public_link
 import os
 import sys
 
@@ -424,7 +425,7 @@ CELERY_WORKER_TASK_LOG_FORMAT = "[%(asctime)sZ: %(levelname)s/%(processName)s] %
 # تنظیمِ Django REST Framework: احرازِ هویت با JWT یا نشست، دسترسیِ پیش‌فرض «واردشده»، خروجیِ JSON، سقفِ درخواست (throttle) و صفحه‌بندی؛ همچنین مستندِ OpenAPI (drf-spectacular).
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "apps.accounts.authentication.PanelJWTAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
@@ -484,16 +485,12 @@ SIMPLE_JWT = {
 }
 
 SPECTACULAR_SETTINGS = {
-    "TITLE": "UpMarket API",
+    "TITLE": "NMarketing API",
     "DESCRIPTION": "AI Sales & Marketing Employee for online stores",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
-    # schema/docs are public in dev, authenticated-only in production
-    "SERVE_PERMISSIONS": (
-        ["rest_framework.permissions.AllowAny"]
-        if DEBUG
-        else ["rest_framework.permissions.IsAuthenticated"]
-    ),
+    # مستنداتِ API (با مسیرهای مدیریتی) فقط برای کارمند؛ حتی وقتی DEBUG روشن است
+    "SERVE_PERMISSIONS": ["rest_framework.permissions.IsAdminUser"],
 }
 
 # ---------------------------------------------------------------- CORS
@@ -642,9 +639,17 @@ UPMARKET_PAYMENT = {
     # a renewal fails loses customers whose card simply expired.
     "GRACE_DAYS": int(os.getenv("BILLING_GRACE_DAYS", "3")),
     # Where the gateway sends the browser back to.
-    "CALLBACK_BASE": os.getenv("PAYMENT_CALLBACK_BASE", "http://127.0.0.1:8000"),
-    "PANEL_URL": os.getenv("PANEL_URL", "http://127.0.0.1:5173"),
+    "CALLBACK_BASE": public_link(os.getenv("PAYMENT_CALLBACK_BASE", ""), os.getenv("PUBLIC_BASE_URL", ""), "", "http://127.0.0.1:8000"),
+    "PANEL_URL": public_link(os.getenv("PANEL_URL", ""), os.getenv("PUBLIC_BASE_URL", ""), "/panel", "http://127.0.0.1:5173"),
+    # درگاهِ آزمایشی (فعال‌سازی بدونِ پول)؛ فقط با درخواستِ صریح، حتی وقتی DEBUG روشن است
+    "SANDBOX": env_bool("PAYMENT_SANDBOX", False),
+    # مشخصاتِ فروشنده که روی فاکتور چاپ می‌شود (نام، شناسه و …)؛ خالی = چاپ نمی‌شود
+    "INVOICE_SELLER_INFO": os.getenv("INVOICE_SELLER_INFO", ""),
 }
+# بیشترین حجمِ فایلِ رسیدِ واریز
+RECEIPT_MAX_MB = int(os.getenv("RECEIPT_MAX_MB", "8"))
+# نشانیِ ایمیلِ کسانی که باید از پیام‌ها و رسیدها خبر شوند (با ویرگول)؛ خالی = ایمیلِ همهٔ کارکنان
+STAFF_NOTIFY_EMAILS = os.getenv("STAFF_NOTIFY_EMAILS", "")
 
 # ---------------------------------------------------------------- UpMarket AI stack
 # پشتهٔ هوش مصنوعی: نشانیِ API سازگار با OpenAI (Metis و …) یا Ollama/ComfyUI محلی، نامِ مدل‌ها و زمان‌سنج‌ها — خوانده‌شده در `services/ai`.
@@ -1315,12 +1320,13 @@ if NM_INSIGHT_ON:
         # فقط یک تایمرِ ماهانهٔ systemd (nm-insight-geoip.timer) آن را تازه می‌کند؛ NM فقط می‌خواند.
         "GEOIP_PATH": [os.getenv("NM_INSIGHT_GEOIP_SHARED", "/var/lib/nm-insight-geoip/dbip-city-lite.mmdb"),
                        os.path.join(str(NM_DATA_DIR), "geoip", "dbip-city-lite.mmdb")],
-        "CART_URL": (os.getenv("PANEL_URL") or "/panel").rstrip("/") + "/",
+        "CART_URL": public_link(os.getenv("PANEL_URL", ""), os.getenv("PUBLIC_BASE_URL", ""), "/panel", "/panel").rstrip("/") + "/",
         # آداپتورها: همه پیش‌فرض خاموش‌اند تا مالک در ادمین (تنظیمات) روشن کند
         "TELEGRAM_ADAPTER": "apps.insight_hooks.adapters.telegram",
         "SMS_ADAPTER": "apps.insight_hooks.adapters.sms",
         "EMAIL_ADAPTER": "apps.insight_hooks.adapters.email",
         "OPTOUT_CHECKER": "apps.insight_hooks.adapters.optout",
+        "USER_NAME": "apps.insight_hooks.adapters.display_name",   # نامِ داخلِ یادآوری (nm_insight ۱٫۲٫۵؛ نسخهٔ قدیمی‌تر این کلید را نادیده می‌گیرد)
     }
     # فلاشر و کارهای شبانهٔ بسته روی Celery beat (هر کدام `expires` دارد تا صفِ کارگر روی هم نیفتد)
     from nm_insight.tasks import BEAT_SCHEDULE as _NMI_BEAT

@@ -214,6 +214,8 @@ class UsageEvent(TimeStampedModel):
 
     class Meta:
         """تنظیماتِ Django برای «UsageEvent»: ordering."""
+        verbose_name = "استفاده از شخصیت"
+        verbose_name_plural = "استفاده‌های شخصیت"
         ordering = ["-created_at", "-id"]
 
 

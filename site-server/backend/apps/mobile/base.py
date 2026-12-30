@@ -13,7 +13,7 @@ from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
-from rest_framework_simplejwt.authentication import JWTAuthentication
+from apps.accounts.authentication import PanelJWTAuthentication
 
 from .models import MobileActionLog, MobileDevice, hash_token
 
@@ -173,7 +173,7 @@ class PairThrottle(_FixedRateThrottle):
 class MobileAPIView(APIView):
     """Device token or staff login (panel). Errors in the mobile format."""
 
-    authentication_classes = [DeviceAuthentication, JWTAuthentication, authentication.SessionAuthentication]
+    authentication_classes = [DeviceAuthentication, PanelJWTAuthentication, authentication.SessionAuthentication]
     permission_classes = [IsDeviceOrStaff]
     throttle_classes = [DeviceThrottle]
 

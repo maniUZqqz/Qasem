@@ -59,7 +59,8 @@ class MattingStatusTests(ApiTestBase):
         self.assertEqual(rows["u2netp"]["installed_on"], ["gpu-mat"])
         self.assertEqual(rows["isnet"]["state"], "downloading")
         self.assertIn("۴۰", rows["isnet"]["state_fa"].translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")))
-        self.assertEqual((rows["birefnet-lite"]["state"], rows["birefnet-lite"]["error"]), ("failed", "disk full"))
+        self.assertEqual(rows["birefnet-lite"]["state"], "failed")
+        self.assertIn("جای خالی", rows["birefnet-lite"]["error"])          # مشتری جملهٔ فارسی می‌بیند، نه «disk full»
         self.assertTrue(j["node_known"] and j["node_online"])
         self.assertTrue(j["runtime"]["ok"])
 

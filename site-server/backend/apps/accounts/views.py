@@ -17,6 +17,8 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 from apps.insight_hooks import events as insight_events
 
 from . import password_reset
+from .account_views import update_profile
+from .authentication import PanelJWTAuthentication
 from .serializers import RegisterSerializer, UserSerializer
 
 logger = logging.getLogger(__name__)
@@ -82,6 +84,11 @@ class MeView(APIView):
     def get(self, request):
         """کاربرِ جاری (`request.user`) را سریالایز کرده و برمی‌گرداند."""
         return Response(UserSerializer(request.user).data)
+
+    def patch(self, request):
+        """نام و ایمیل از صفحهٔ «حساب من»."""
+        denied = update_profile(request)
+        return denied or Response(UserSerializer(request.user).data)
 
 
 class PasswordResetRequestView(APIView):
@@ -184,14 +191,13 @@ class SessionLoginView(APIView):
         from django.contrib.auth import login
         from django.http import HttpResponseRedirect
         from django.utils.http import url_has_allowed_host_and_scheme
-        from rest_framework_simplejwt.authentication import JWTAuthentication
         from rest_framework_simplejwt.exceptions import AuthenticationFailed, InvalidToken, TokenError
 
         raw = request.data.get("token") or ""
         header = request.META.get("HTTP_AUTHORIZATION", "")
         if not raw and header.startswith("Bearer "):
             raw = header[7:]
-        auth = JWTAuthentication()
+        auth = PanelJWTAuthentication()
         try:
             user = auth.get_user(auth.get_validated_token(raw))
         except (AuthenticationFailed, InvalidToken, TokenError):

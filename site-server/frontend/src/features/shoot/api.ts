@@ -174,6 +174,8 @@ export type Overview = {
   templates: { key: string; title: string }[];
   aspects: { video: string[]; poster: string[] };
   transitions: { key: string; title: string }[];
+  /** کارتِ پایانیِ ویدیو: روی خودِ فیلم یا یکی از طرح‌های پوستر */
+  outros: { key: string; title: string }[];
   angles: { key: string; title: string }[];
   moves: { key: string; title: string }[];
   categories: { key: string; title: string }[];

@@ -201,6 +201,8 @@ ACTIONS = {
     "job.resume": ("ادامهٔ این کار", "کار از همان‌جا ادامه پیدا می‌کند."),
     "job.cancel": ("لغوِ این کار", "کار متوقف و «لغوشده» ثبت می‌شود؛ صاحبِ کار باید دوباره درخواست بدهد."),
     "job.requeue": ("برگرداندن به صف", "کار رها می‌شود و بی آن‌که یک «تلاش» حساب شود به صف برمی‌گردد (دو دقیقه بعد دوباره گرفتنی است)."),
+    "instai.pause": ("مکثِ InstAI", "برنامهٔ InstAI روی آن کامپیوتر کارِ تازه برنمی‌دارد و کارِ فعلی‌اش به صفِ سایتِ InstAI برمی‌گردد. کارهای NMarketing ادامه دارند."),
+    "instai.resume": ("ادامهٔ InstAI", "InstAI دوباره از صفِ سایتش کار برمی‌دارد."),
     "download.pause": ("مکثِ دانلودِ مدل‌ها", "دانلود تمیز متوقف می‌شود؛ فایل‌های نیمه‌کاره می‌مانند."),
     "download.resume": ("ادامهٔ دانلودِ مدل‌ها", "دانلودِ مکث‌شده از همان‌جا ادامه پیدا می‌کند."),
     "autopilot.pause": ("مکثِ این کارِ پس‌زمینه", "این کارِ خودگردان متوقف می‌شود و تا «ادامه» دوباره شروع نمی‌شود."),
@@ -214,8 +216,8 @@ ACTIONS = {
     "link.resume": ("وصلِ دوبارهٔ تونلِ پیوند", "تونل همین حالا دوباره روشن می‌شود."),
     "diagnose": ("چرا کند است؟", "فقط بررسی است و چیزی را تغییر نمی‌دهد."),
 }
-MAX_MINUTES = {"remote.block": 24 * 60, "link.pause": 4 * 60, "node.pause": 12 * 60, "job.pause": 30}
-DEFAULT_MINUTES = {"remote.block": 60, "link.pause": 60, "node.pause": 0, "job.pause": 30}
+MAX_MINUTES = {"remote.block": 24 * 60, "link.pause": 4 * 60, "node.pause": 12 * 60, "instai.pause": 12 * 60, "job.pause": 30}
+DEFAULT_MINUTES = {"remote.block": 60, "link.pause": 60, "node.pause": 0, "instai.pause": 0, "job.pause": 30}
 MAX_PENDING = 10
 PENDING_TTL_S = 10 * 60          # کنترلی که گره در ۱۰ دقیقه برنداشت/جواب نداد ⇒ «بی‌جواب»
 WATCH_S = 120                    # پنل در ۲ دقیقهٔ اخیر نگاه کرده ⇒ گره هر ۱۵ ثانیه می‌فرستد
@@ -251,14 +253,14 @@ def check_action(action: str, args) -> dict:
             m = int(a.get("minutes", DEFAULT_MINUTES[action]))
         except (TypeError, ValueError):
             raise NowError("زمان نامعتبر است.") from None
-        if m < 0 or (m == 0 and action != "node.pause"):
+        if m < 0 or (m == 0 and action not in ("node.pause", "instai.pause")):
             m = DEFAULT_MINUTES[action] or 60
         clean["minutes"] = min(m, MAX_MINUTES[action])
     if action == "link.pause":
         if a.get("i_understand") is not True:
             raise NowError("برای مکثِ تونلِ پیوند باید هشدار را بخوانید و تیکِ «می‌دانم» را بزنید.")
         clean["i_understand"] = True
-    if action == "node.pause":
+    if action in ("node.pause", "instai.pause"):
         clean["requeue"] = bool(a.get("requeue", True))
     if action.startswith("job.") and not clean.get("uid"):
         raise NowError("کدام کار؟")

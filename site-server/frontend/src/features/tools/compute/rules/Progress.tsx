@@ -145,13 +145,13 @@ export function NodePicker({ nodes, auto, onPick }: { nodes: NodeCard[]; auto: b
               <button
                 key={n.id}
                 type="button"
-                className={`nmr-node ${n.selected ? "selected" : ""}`}
+                className={`nmr-rule-node ${n.selected ? "selected" : ""}`}
                 aria-pressed={n.selected}
                 data-node={n.id}
                 data-online={n.online ? "1" : "0"}
                 onClick={() => onPick(n.id)}
               >
-                <span className="nmr-node-head">
+                <span className="nmr-rule-node-head">
                   <span className={`nmt-dot ${n.online ? "online" : "offline"}`} />
                   <b className="nmt-wrap">{n.name}</b>
                   <Badge tone={n.online ? "ok" : "neutral"}>{n.online ? "روشن" : "خاموش"}</Badge>

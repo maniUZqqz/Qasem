@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { errorMessage } from "../../../../../api/client";
+import FilePick from "../../../../../components/FilePick";
 import { fa } from "../../../../../components/ui";
 import type { Asset } from "../../api";
 import { proApi } from "../../api";
@@ -91,7 +92,7 @@ export default function ColorToolsDialog({ storeId, mode, asset, assets, onClose
           {mode === "lut" ? (
             <label className="fx-row">
               <span>فایلِ LUT</span>
-              <input type="file" accept=".cube,text/plain" onChange={(e) => setFile(e.target.files?.[0] ?? null)} data-testid="lut-file" />
+              <FilePick accept=".cube,text/plain" onChange={(e) => setFile(e.target.files?.[0] ?? null)} data-testid="lut-file" />
             </label>
           ) : (
             <div>

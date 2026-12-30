@@ -15,8 +15,9 @@ app.config_from_object("django.conf:settings", namespace="CELERY")
 app.autodiscover_tasks()
 
 # لاگِ worker و beat هم UTC با «Z» (مثلِ لاگ‌های جنگو)؛ قبلاً به وقتِ تهران و بی‌نشانه بود (nm_ops)
-from celery.signals import after_setup_logger, after_setup_task_logger  # noqa: E402
+from celery.signals import after_setup_logger, after_setup_task_logger, celeryd_init, task_postrun  # noqa: E402
 
+from apps.common import memory  # noqa: E402
 from config.logging_utils import utc_celery_handlers  # noqa: E402
 
 
@@ -27,3 +28,15 @@ def _utc_celery_logs(logger=None, **_kwargs):
     فقط لاگ را عوض می‌کند، به‌جز آن اثری ندارد.
     """
     utc_celery_handlers(logger)
+
+
+@celeryd_init.connect
+def _few_arenas(**_kwargs):
+    """شروعِ worker، پیش از ساختنِ نخ‌ها: حافظه در دو انبار، نه یکی برای هر نخ (apps/common/memory.py)."""
+    memory.limit_arenas()
+
+
+@task_postrun.connect
+def _give_memory_back(**_kwargs):
+    """بعد از هر تسک: حافظهٔ آزادشده به سیستم برمی‌گردد (حداکثر دقیقه‌ای یک بار). بدونِ این دو worker روی سرور تا ۵۰۰ مگابایت بزرگ می‌شدند."""
+    memory.trim()

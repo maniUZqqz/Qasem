@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, errorMessage } from "../../api/client";
+import FilePick from "../../components/FilePick";
 import Icon from "../../components/Icon";
 import {
   Alert,
@@ -330,7 +331,7 @@ export default function CallPanel({
         <SectionTitle>تماس‌های ضبط‌شده</SectionTitle>
         {mayRecord ? (
           <div className="mb-4 flex flex-wrap items-center gap-2">
-            <input ref={file} type="file" accept="audio/*,video/*" className="text-sm" />
+            <FilePick ref={file} accept="audio/*,video/*" />
             <Button onClick={upload} disabled={busy}>
               <Icon name="upload" /> آپلود
             </Button>

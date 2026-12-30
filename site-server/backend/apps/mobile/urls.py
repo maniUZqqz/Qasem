@@ -3,6 +3,7 @@
 /api/v1/mobile/ — see docs/api-contract.md in the NM-Mobile repository."""
 from django.urls import path
 
+from . import app_views as app
 from . import views as v
 from . import views_admin as a
 
@@ -44,7 +45,13 @@ urlpatterns = [
     path("lookups/latest/", v.LookupLatestView.as_view()),
     path("lookups/<uuid:uid>/avatar/", v.LookupAvatarView.as_view()),
     path("lookups/", v.LookupListView.as_view()),
+    # the phone app itself: newest version, download, QR (public)
+    path("app/latest/", app.AppLatestView.as_view()),
+    path("app/download/", app.AppDownloadView.as_view()),
+    path("app/qr.svg", app.AppQrView.as_view()),
     # panel (staff login)
+    path("admin/app/", app.AdminAppView.as_view()),
+    path("admin/app/<int:pk>/", app.AdminAppDetailView.as_view()),
     path("admin/overview/", a.OverviewView.as_view()),
     path("admin/devices/", a.DevicesView.as_view()),
     path("admin/devices/<uuid:uid>/", a.DeviceDetailView.as_view()),

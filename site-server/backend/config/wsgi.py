@@ -10,3 +10,7 @@ from django.core.wsgi import get_wsgi_application
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 
 application = get_wsgi_application()
+
+from apps.common import memory  # noqa: E402 - بعد از بالا آمدنِ جنگو
+
+memory.web()                       # پروسهٔ سایت حافظهٔ آزاد را پس می‌دهد (سرورِ ۴ گیگابایتی، سه سایت)

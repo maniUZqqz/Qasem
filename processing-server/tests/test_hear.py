@@ -36,9 +36,35 @@ class Compare(unittest.TestCase):
         self.assertEqual(hear.compare("مصاحبه با مربی", "مشابه با مربی")["wrong"], ["مصاحبه"])
         self.assertLess(hear.compare("هر روز صبح ورزش کن", "هر روز")["score"], 0.6)
 
+    def test_natural_speech_is_not_a_mistake(self):
+        """آزمون: آنچه در گفتارِ طبیعی به هم می‌چسبد غلط نیست (سنجشِ ۳۰۰ گفته: از ۱۰۹ هشدار ۳۴ تا همین‌ها بود)؛ واژهٔ دیگر هنوز غلط است."""
+        for want, got in (("آبپاش سودو", "آپاش سودو"), ("انتخابی ایده‌آل", "انتخابی ایدئال"), ("لیگ سه‌گانه ایران", "لیگ سگانه ایران"),
+                          ("عملکرد حرفه‌ای خود", "عمل کرد حرفه خود"), ("با برندِ خودت تحویل بده", "با برند خود تحویل بده"), ("بدتر شد", "بتر شد"),
+                          ("روزِ شنبه", "روز شمبه")):
+            self.assertEqual(hear.compare(want, got)["wrong"], [], (want, got))
+        for want, got, bad in (("مصرف برق", "مصرف برگ", "برق"), ("چرم آب را جذب می‌کند", "چرم آب را جلب می کند", "جذب"), ("راه‌آهن تهران", "را آن تهران", "راهآهن")):
+            self.assertEqual(hear.compare(want, got)["wrong"], [bad], (want, got))
+
+    def test_share_of_wrong_words(self):
+        """آزمون: سهمِ واژه‌های ناواضح، برای جمله‌ای که صفحه به کاربر می‌گوید."""
+        res = hear.compare("چرم طبیعی آب را جذب می‌کند", "چرم طبیعی آب را جلب می کند")
+        self.assertAlmostEqual(hear.word_error(res, "چرم طبیعی آب را جذب می‌کند"), 1 / 6, places=2)
+        self.assertIsNone(hear.word_error({"score": None, "wrong": []}, "سلام"))
+
     def test_nothing_to_say(self):
         """آزمون: متنِ بی واژه."""
         self.assertEqual(hear.compare("…", "")["score"], 1.0)
+
+
+class PersonStrength(unittest.TestCase):
+    """صدای هر شخص شبیهِ خودش بماند: لایهٔ فارسی کم شروع می‌شود و با هر برداشتِ دوباره بیشتر."""
+
+    def test_it_starts_low_and_rises_only_with_retakes(self):
+        """آزمون: برداشتِ اول کمترین، بعدی‌ها بیشتر، از آخری بالاتر نمی‌رود؛ بی گوش ⇒ میانه."""
+        got = [hear.person_strength(n) for n in range(5)]
+        self.assertEqual(got, sorted(got))
+        self.assertEqual((got[0], got[2], got[4]), (0.5, 0.8, 0.8))
+        self.assertEqual(hear.person_strength(None), 0.65)
 
 
 class Takes(unittest.TestCase):

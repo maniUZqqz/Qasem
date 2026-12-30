@@ -16,6 +16,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
+from apps.common.staff_notify import notify_staff
 from .models import Lead
 from .serializers import LeadCreateSerializer
 
@@ -86,6 +87,11 @@ class LeadCreateView(APIView):
             user_agent=request.META.get("HTTP_USER_AGENT", "")[:300],
         )
         logger.info("Lead #%s from %s <%s>", lead.pk, lead.name, lead.email)
+        notify_staff(
+            "پیامِ تازه از فرمِ تماس",
+            f"{lead.name} ({lead.email}{' · ' + lead.phone if lead.phone else ''}) — {lead.get_subject_display()}:\n{lead.message[:700]}",
+            link=f"/admin/marketing/lead/{lead.pk}/change/",
+        )
 
         # Nothing about the stored row is echoed back: the form only needs to
         # know it worked.

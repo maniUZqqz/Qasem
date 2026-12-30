@@ -49,13 +49,13 @@ export default function OutputsPanel({
   const [logo, setLogo] = useState(true);
   // ویدیو
   const [vAspects, setVAspects] = useState<string[]>(["9:16"]);
-  const [transition, setTransition] = useState("fade");
+  const [transition, setTransition] = useState("none");
   const [stabilize, setStabilize] = useState(caps.stabilize);
   const [music, setMusic] = useState<string>(overview.music[0] ? String(overview.music[0].id) : "");
   const [musicDb, setMusicDb] = useState(-24);
   const [voiceover, setVoiceover] = useState(false);
   const [voText, setVoText] = useState(plan.ad.voiceover);
-  const [outroTemplate, setOutroTemplate] = useState("bold");
+  const [outroTemplate, setOutroTemplate] = useState("film");
   // پوستر
   const [pAspects, setPAspects] = useState<string[]>(["1:1", "4:5"]);
   const [template, setTemplate] = useState("clean");
@@ -273,7 +273,7 @@ export default function OutputsPanel({
             </div>
             <Field label="طرحِ کارتِ پایانی">
               <Select value={outroTemplate} onChange={(e) => setOutroTemplate(e.target.value)}>
-                {overview.templates.map((t) => (
+                {overview.outros.map((t) => (
                   <option key={t.key} value={t.key}>
                     {t.title}
                   </option>

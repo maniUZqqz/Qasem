@@ -8,7 +8,9 @@
   1. `/insight/…` را به جنگوی NM می‌رساند (پراکسیِ هم‌مبدأ؛ فقط این مسیر، نه چیزِ دیگر).
   2. در صفحه‌های HTMLِ سایت پیش از `</body>` یک خط `<script src="/insight/t.js" defer>` می‌گذارد (sub_filter)؛ این ردیاب
      فقط ثبت می‌کند و (از ۱٫۱) هیچ نوار و پرسشی به بازدیدکننده نشان نمی‌دهد.
-  3. هنگامِ رسیدنِ خودِ t.js مسیرِ صفحه را با پیشوندِ `/sites/<کلیدِ سایت>` می‌فرستد؛ در گزارش‌های ادمین صفحه‌های هر
+     در `<head>` هم یک فایلِ خیلی کوچک (`/insight/h.js`) می‌آید که فقط وقتی آزمایشِ A/B در حال اجراست المانِ زیرِ آزمایش را تا رسیدنِ نسخهٔ
+     بازدیدکننده ناپیدا نگه می‌دارد (بی‌آزمایش خالی است و یک دقیقه در مرورگر می‌ماند)؛ مهلتش کوتاه است تا صفحه هیچ‌وقت منتظرِ NM نماند.
+  3. هنگامِ رسیدنِ خودِ t.js و h.js مسیرِ صفحه را با پیشوندِ `/sites/<کلیدِ سایت>` می‌فرستد؛ در گزارش‌های ادمین صفحه‌های هر
      فروشگاه از صفحه‌های خودِ NM (`/pricing`، `/panel/…`) جدا و قابلِ فیلتر (پیشوندِ مسیر) می‌مانند و قیف‌های NM
      را آلوده نمی‌کنند. (nm_insight بُعدِ «سایت» ندارد؛ بازدیدکننده‌ها در یک فهرست‌اند.)
 
@@ -25,6 +27,8 @@ from django.conf import settings
 TRACKER_PATH_FUNC = "function path() { return location.pathname; }"
 #: تگِ اسکریپتِ ردیاب که در هر صفحه می‌نشیند
 SCRIPT_TAG = '<script src="/insight/t.js" defer></script>'
+#: فایلِ کوچکِ نگه‌داشتنِ المان‌های زیرِ آزمایش؛ در `<head>` و بی `defer` تا پیش از اولین رسمِ صفحه اجرا شود (nm_insight ۱٫۲٫۵)
+HOLD_TAG = '<script src="/insight/h.js"></script>'
 
 
 def enabled() -> bool:
@@ -45,27 +49,28 @@ def upstream() -> str:
 
 
 def html_filter() -> str:
-    """خط‌هایی که داخلِ `location /` ِ سایت می‌روند تا `<script …/insight/t.js>` پیش از `</body>` بنشیند.
+    """خط‌هایی که داخلِ `location /` ِ سایت می‌روند تا `<script …/insight/t.js>` پیش از `</body>` و `h.js` پیش از `</head>` بنشیند.
 
     خروجی: متنِ nginx یا '' وقتی خاموش است. `Accept-Encoding` خالی می‌شود چون sub_filter روی پاسخِ فشرده کار نمی‌کند.
     """
     if not enabled():
         return ""
     return ('        proxy_set_header Accept-Encoding "";\n'
+            "        sub_filter '</head>' '%s</head>';\n"
             "        sub_filter '</body>' '%s</body>';\n"
-            "        sub_filter_once on;\n") % SCRIPT_TAG
+            "        sub_filter_once on;\n") % (HOLD_TAG, SCRIPT_TAG)
 
 
-def _proxy_lines() -> str:
-    """خط‌های مشترکِ پراکسی به NM (آی‌پیِ واقعیِ بازدیدکننده را می‌رساند تا nm_insight درست بشمارد)."""
+def _proxy_lines(connect: int = 3, read: int = 10) -> str:
+    """خط‌های مشترکِ پراکسی به NM (آی‌پیِ واقعیِ بازدیدکننده را می‌رساند تا nm_insight درست بشمارد). connect و read مهلت‌ها به ثانیه‌اند."""
     return ("        proxy_pass %s;\n"
             "        proxy_set_header X-Real-IP $remote_addr;\n"
             "        proxy_set_header X-Forwarded-For $remote_addr;\n"
             "        proxy_set_header X-Forwarded-Proto $scheme;\n"
             "        proxy_set_header Accept-Encoding \"\";\n"
-            "        proxy_connect_timeout 3s;\n"
-            "        proxy_read_timeout 10s;\n"
-            "        error_page 502 503 504 = @nmi_empty;\n") % upstream()
+            "        proxy_connect_timeout %ds;\n"
+            "        proxy_read_timeout %ds;\n"
+            "        error_page 502 503 504 = @nmi_empty;\n") % (upstream(), connect, read)
 
 
 def relay_locations(key: str, local_port: int) -> str:
@@ -80,10 +85,13 @@ def relay_locations(key: str, local_port: int) -> str:
         return ""
     port = int(local_port)
     safe = "".join(ch for ch in str(key) if ch.isalnum() or ch in "-_")
-    exact = ("    location = /insight/t.js {\n%s"
-             "        sub_filter_types application/javascript text/javascript;\n"
-             "        sub_filter '%s' 'function path() { return \"/sites/%s\" + location.pathname; }';\n"
-             "        sub_filter_once on;\n    }\n") % (_proxy_lines(), TRACKER_PATH_FUNC, safe)
+    # h.js جلوی رسمِ صفحه را می‌گیرد، پس مهلتش یک ثانیه است؛ دیرتر برسد صفحه بی آن نشان داده می‌شود
+    exact = "".join(
+        ("    location = /insight/%s {\n%s"
+         "        sub_filter_types application/javascript text/javascript;\n"
+         "        sub_filter '%s' 'function path() { return \"/sites/%s\" + location.pathname; }';\n"
+         "        sub_filter_once on;\n    }\n") % (name, lines, TRACKER_PATH_FUNC, safe)
+        for name, lines in (("t.js", _proxy_lines()), ("h.js", _proxy_lines(1, 1))))
     rest = ("    location ^~ /insight/ {\n%s"
             "        client_max_body_size 1m;\n    }\n") % _proxy_lines()
     admin = ("    location ^~ /admin/ {\n"

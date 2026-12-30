@@ -11,6 +11,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { errorMessage } from "../../api/client";
 import { Button, Card, ErrorBox, Field, Input } from "../../components/ui";
 import { useAuth } from "./AuthContext";
+import LegalLinks from "./LegalLinks";
 
 /**
  * کامپوننت React «LoginPage»: صفحهٔ ورود.
@@ -76,6 +77,7 @@ export default function LoginPage() {
             ثبت‌نام
           </Link>
         </p>
+        <LegalLinks />
       </Card>
     </div>
   );

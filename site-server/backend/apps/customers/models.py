@@ -6,6 +6,7 @@ Notification؛ توابع: notify.
 استفاده‌کننده‌ها: ai/opportunities.py، ai/tests_opportunities.py، analytics/services.py،
 analytics/tests.py، analytics/tests_sales_window.py (+66 فایلِ دیگر).
 """
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.db import models
 from django.utils import timezone
@@ -364,8 +365,15 @@ class Notification(TimeStampedModel):
         RECEIPT = "RECEIPT", "رسید پرداخت رسید"
         TICKET = "TICKET", "تیکت پشتیبانی"
         AI_ERROR = "AI_ERROR", "شکست هوش مصنوعی"
+        BILLING = "BILLING", "پرداخت و اشتراک"
+        SYSTEM = "SYSTEM", "پیام سیستم"
 
-    store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="notifications")
+    # اعلان یا مالِ یک فروشگاه است (همهٔ اعضایش می‌بینند) یا مالِ یک نفر (`recipient`، مثلاً کارمندِ پشتیبانی)
+    store = models.ForeignKey(Store, on_delete=models.CASCADE, null=True, blank=True, related_name="notifications")
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL, verbose_name="گیرنده", on_delete=models.CASCADE, null=True, blank=True,
+        related_name="notifications",
+    )
     type = models.CharField(max_length=16, choices=Type.choices)
     title = models.CharField(max_length=200)
     body = models.TextField(blank=True)

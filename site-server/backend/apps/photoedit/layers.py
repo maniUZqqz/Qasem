@@ -222,7 +222,8 @@ def _norm_text(src: dict, out: dict) -> None:
 
 
 def _norm_fx(v) -> dict | None:
-    """افکتِ لایه: {shadow, stroke, glow} هرکدام None یا شیء؛ هر سه None ⇒ None. (اشیاء با opacity/w صفر می‌مانند و فقط اثر ندارند.)"""
+    """افکتِ لایه: {shadow, stroke, glow} هرکدام None یا شیء، و جلوه‌های درونی {overlay, inner_glow, inner, pattern, satin, bevel, fill} فقط وقتی داده شده‌اند؛
+    هیچ‌کدام نبود ⇒ None. (اشیاء با opacity/w صفر می‌مانند و فقط اثر ندارند.)"""
     if not isinstance(v, dict):
         return None
     sh, st, gl = v.get("shadow"), v.get("stroke"), v.get("glow")
@@ -237,7 +238,33 @@ def _norm_fx(v) -> dict | None:
     if isinstance(gl, dict):
         out["glow"] = {"color": _color(gl.get("color"), "#ffd479"), "opacity": _r(_num(gl.get("opacity"), 0, 1, 0.8)),
                        "blur": _r(_num(gl.get("blur"), 0, 0.2, 0.02)), "size": _r(_num(gl.get("size"), 0, 0.05, 0.006))}
-    return out if any(out.values()) else None
+    ov, ig, ins = v.get("overlay"), v.get("inner_glow"), v.get("inner")
+    if isinstance(ov, dict):
+        out["overlay"] = {"color": _color(ov.get("color"), "#2563eb"), "color2": _color(ov.get("color2"), "#ffffff") if ov.get("color2") else None,
+                          "angle": _r(_num(ov.get("angle"), -180, 180, 90)), "opacity": _r(_num(ov.get("opacity"), 0, 1, 1.0))}
+    if isinstance(ig, dict):
+        out["inner_glow"] = {"color": _color(ig.get("color"), "#fff3c4"), "opacity": _r(_num(ig.get("opacity"), 0, 1, 0.7)),
+                             "blur": _r(_num(ig.get("blur"), 0, 0.2, 0.01)), "size": _r(_num(ig.get("size"), 0, 0.05, 0.002))}
+    if isinstance(ins, dict):
+        out["inner"] = {"color": _color(ins.get("color"), "#000000"), "opacity": _r(_num(ins.get("opacity"), 0, 1, 0.5)),
+                        "blur": _r(_num(ins.get("blur"), 0, 0.2, 0.008)), "dx": _r(_num(ins.get("dx"), -0.5, 0.5, 0.005)),
+                        "dy": _r(_num(ins.get("dy"), -0.5, 0.5, 0.005))}
+    pat, sat, bev = v.get("pattern"), v.get("satin"), v.get("bevel")
+    if isinstance(pat, dict):
+        out["pattern"] = {"kind": pat.get("kind") if pat.get("kind") in fxmod.PATTERNS else fxmod.PATTERNS[0], "color": _color(pat.get("color"), "#ffffff"),
+                          "size": _r(_num(pat.get("size"), 0.002, 0.2, 0.02)), "angle": _r(_num(pat.get("angle"), -180, 180, 45)),
+                          "opacity": _r(_num(pat.get("opacity"), 0, 1, 0.35))}
+    if isinstance(sat, dict):
+        out["satin"] = {"color": _color(sat.get("color"), "#000000"), "opacity": _r(_num(sat.get("opacity"), 0, 1, 0.45)),
+                        "blur": _r(_num(sat.get("blur"), 0, 0.2, 0.008)), "dist": _r(_num(sat.get("dist"), 0, 0.2, 0.012)),
+                        "angle": _r(_num(sat.get("angle"), -180, 180, 20))}
+    if isinstance(bev, dict):
+        out["bevel"] = {"light": _color(bev.get("light"), "#ffffff"), "dark": _color(bev.get("dark"), "#000000"),
+                        "opacity": _r(_num(bev.get("opacity"), 0, 1, 0.6)), "size": _r(_num(bev.get("size"), 0, 0.05, 0.004)),
+                        "soft": _r(_num(bev.get("soft"), 0, 0.05, 0.002)), "angle": _r(_num(bev.get("angle"), -180, 180, 45))}
+    if v.get("fill") is not None and (fill := _r(_num(v.get("fill"), 0, 1, 1.0))) < 1:
+        out["fill"] = fill
+    return out if any(out.values()) or "fill" in out else None
 
 
 def _handle(v):

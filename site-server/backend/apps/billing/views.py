@@ -70,7 +70,9 @@ class StoreSubscriptionView(APIView):
         return Response(SubscriptionSerializer(sub).data)
 
     def post(self, request, pk):
-        """Choose a plan. Payment is a separate step — this only records intent."""
+        """انتخابِ پلن. پلنِ پولی فقط «خواسته‌شده» ثبت می‌شود و دورهٔ آزمایشی یا اشتراکِ فعلی دست
+        نمی‌خورد؛ فعال‌سازی فقط کارِ پرداخت است.
+        """
         store = _owned_store(request, pk)
         slug = str(request.data.get("plan") or "")
         plan = Plan.objects.filter(slug=slug, is_public=True).first()
@@ -80,15 +82,24 @@ class StoreSubscriptionView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        sub = services.subscription_for(store)
-        sub.plan = plan
-        # a paid plan starts as PAST_DUE until a payment is recorded, so the
-        # quota gate cannot be opened by simply picking an expensive package
-        sub.status = (
-            Subscription.Status.ACTIVE if plan.price_toman == 0
-            else Subscription.Status.PAST_DUE
-        )
-        sub.save(update_fields=["plan", "status", "updated_at"])
+        sub = services.current_subscription(store)
+        if sub is None:
+            return Response(
+                {"error": {"code": "no_subscription", "message": "برای این پلن، از دکمهٔ پرداخت استفاده کنید."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if sub.complimentary:
+            return Response(
+                {"error": {"code": "complimentary", "message": "این فروشگاه دسترسیِ همیشگی دارد و نیازی به انتخابِ پلن نیست."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if plan.price_toman == 0:
+            sub.plan, sub.status, sub.wanted_plan = plan, Subscription.Status.ACTIVE, None
+        else:
+            # the quota gate cannot be opened by simply picking an expensive package
+            paying_for_it = sub.plan_id == plan.pk and sub.status == Subscription.Status.ACTIVE
+            sub.wanted_plan = None if paying_for_it else plan
+        sub.save(update_fields=["plan", "status", "wanted_plan", "updated_at"])
         insight_events.plan_selected(request, store, plan)  # «افزودن به سبد» در کنترل بازدید (فقط پلنِ پولی)
         return Response(SubscriptionSerializer(sub).data)
 

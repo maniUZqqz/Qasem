@@ -18,6 +18,12 @@ def good_spec(**kw):
 
 class SpecValidation(SimpleTestCase):
     """گروهِ آزمون‌های «validation مشخصات» — 8 آزمون."""
+    def test_a_step_does_not_repeat_its_title_under_itself(self):
+        """آزمون: زیرِ عنوانِ گام همان واژه‌ها دوباره نوشته نمی‌شود؛ توضیحِ واقعی می‌ماند."""
+        sc = specs.normalize_scene({"type": "steps", "duration": 5, "title": "مواد لازم", "steps": [{"title": "یک لیتر آبِ ولرم", "text": "یک لیتر آب ولرم"}, {"title": "آب‌پاش", "text": "پشتِ برگ‌ها را هم خیس کنید"}]})
+        self.assertFalse(sc["steps"][0].get("text"))
+        self.assertTrue(sc["steps"][1]["text"])
+
     def test_every_template_of_every_style_validates(self):
         """آزمون: هر قالبِ هر سبک اعتبارسنجی می‌شود."""
         for tpl in specs.TEMPLATES:

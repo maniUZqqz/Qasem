@@ -10,6 +10,7 @@ import Link from "next/link";
 import { getSite } from "@/lib/site";
 import { dict } from "@/lib/dict";
 import { localePath, type Locale } from "@/lib/i18n";
+import { getMobileApp } from "@/lib/mobileApp";
 import { getProof, getResources } from "@/lib/proof";
 import VersionBadge from "@/components/VersionBadge";
 
@@ -44,13 +45,14 @@ export default async function Footer({ locale }: { locale: Locale }) {
   // §11–§13 and §19 pages 404 until somebody writes something, so their links
   // appear the moment there is content and not before. A footer link to a 404
   // on every page of the site is worse than no link.
-  const [{ caseStudies, customers, testimonials }, { resources }] =
-    await Promise.all([getProof(), getResources()]);
+  const [{ caseStudies, customers, testimonials }, { resources }, app] =
+    await Promise.all([getProof(), getResources(), getMobileApp()]);
 
   // Keyed by column index rather than by title: `t.footer` is a list, and
   // matching on the heading text would put these in the wrong column the day
   // somebody renames one.
   const extra: Record<number, { href: string; label: string }[]> = {
+    0: app ? [{ href: "/app", label: locale === "fa" ? "برنامهٔ گوشی" : "Phone app" }] : [],
     1: resources.length
       ? [{ href: "/resources", label: locale === "fa" ? "منابع" : "Guides & templates" }]
       : [],
@@ -119,7 +121,7 @@ export default async function Footer({ locale }: { locale: Locale }) {
           }}
         >
           <span className="muted">
-            © {new Date().getFullYear()} {site.name} — {t.common.rights}
+            © {new Date().toLocaleDateString(locale === "fa" ? "fa-IR-u-ca-persian" : "en-US", { year: "numeric" })} {site.name} — {t.common.rights}
           </span>
 
           {/* Legal links belong in the footer on every page — that is where

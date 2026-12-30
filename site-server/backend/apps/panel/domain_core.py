@@ -215,6 +215,10 @@ LOCATIONS = """\
         proxy_request_buffering off;
     }
 
+    # ---- هنگامِ ری‌استارت: صفحهٔ «در حال به‌روزرسانی» به‌جای ۵۰۲ ِ خام (پاسخِ ۵۰۳ ِ خودِ جنگو دست‌نخورده می‌ماند)
+    error_page 502 503 504 /nm-updating.html;
+    location = /nm-updating.html { internal; root {root}/deploy/nm/maintenance; add_header Cache-Control "no-store" always; }
+
     # ---- سایتِ عمومی
     location / {
         proxy_pass http://127.0.0.1:3001;

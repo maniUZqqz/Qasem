@@ -30,8 +30,8 @@ ROOT = Path(__file__).resolve().parents[5]
 WEBSITE = ROOT / "website"
 
 SETTINGS = {
-    "name": "آپ‌مارکت",
-    "name_en": "UpMarket",
+    "name": "NMarketing",
+    "name_en": "NMarketing",
     "tagline": "کارمند فروش و مارکتینگ هوش مصنوعی برای فروشگاه‌های آنلاین",
     "tagline_en": "An AI sales and marketing employee for online shops",
     "one_liner": "اطلاعات محصولت را بده — پوستر، ویدیو، کپشن و پشتیبانی فروشش را تحویل بگیر.",

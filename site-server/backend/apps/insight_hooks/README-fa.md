@@ -25,7 +25,7 @@
 | `__init__.py` | توضیحِ کلیِ اپ. |
 | `apps.py` | `InsightHooksConfig`؛ هنگامِ بالا آمدنِ جنگو سیگنال‌های رویدادها (`events.connect`) و ساختِ پیش‌فرض‌ها بعد از migrate (`seed.connect`) را وصل می‌کند. |
 | `events.py` | توابعِ رویداد: `signup`، `login`، `plan_selected`، `checkout_started` (با request) و `store_created`، `purchase`، `feature_used` (بی‌request، از سیگنالِ Store / BillingEvent / Job بعد از commit). همه با `try/except`. |
-| `adapters.py` | `telegram`، `sms`، `email`، `optout` + کمک‌ها (`user_phone`، `plan_link`). با `NotSent` یک جملهٔ فارسیِ خطا می‌دهند که nm_insight در «سابقهٔ هشدارها/یادآوری‌ها» نشان می‌دهد. توکنِ تلگرام هرگز در پیام و لاگ نمی‌آید. |
+| `adapters.py` | `telegram`، `sms`، `email`، `optout`، `display_name` (نامِ داخلِ یادآوری) + کمک‌ها (`user_phone`، `plan_link`). با `NotSent` یک جملهٔ فارسیِ خطا می‌دهند که nm_insight در «سابقهٔ هشدارها/یادآوری‌ها» نشان می‌دهد. توکنِ تلگرام هرگز در پیام و لاگ نمی‌آید. |
 | `sites.py` | متنِ nginx برای سایت‌های منتشرشده: پراکسیِ هم‌مبدأِ `/insight/…` به NM، پیشوندِ `/sites/<کلید>` روی مسیرِ صفحه‌ها، تزریقِ `<script src="/insight/t.js">` قبل از `</body>` (sub_filter) و بیرون‌گذاشتنِ `/admin/` ِ سایت. |
 | `ab_api.py` | API ِ پنل برای «آزمایش A/B» (فقط کارکنان): `meta`، فهرست/ساخت، ویرایش/حذف، `start`، `stop`، `report`. منطق (اعتبارسنجی، تغییرهای مجاز، آزمونِ معناداری، جملهٔ فارسیِ «هنوز کافی نیست / برنده: …») در `nm_insight.experiments` است؛ این فایل فقط پوستهٔ DRF و دسترسی است. اگر بسته نصب نباشد ۵۰۳ با پیامِ فارسی. |
 | `urls.py` | مسیرهای `/api/v1/insight/ab/…` (از `config/urls.py`). |
@@ -39,6 +39,7 @@
 | `management/commands/insight_overhead.py` | اندازه‌گیریِ «قبل/بعد»ِ سربارِ middleware روی پشتهٔ واقعیِ NM. |
 | `tests_base.py` | `InsightCase`: nm_insight را برای آزمون روشن و صف را حافظه‌ای می‌کند. |
 | `tests_events.py` | آزمونِ رویدادها (ثبت‌نام، ورود، فروشگاه، پلن، پرداخت، قابلیت، پرداختِ ناتمام). |
+| `stop.py` | صفحهٔ «دیگر یادآوری نفرستید» (پیوندِ امضاشدهٔ پایانِ ایمیلِ یادآوری؛ ایمیل را در فهرستِ «تماس نگیر» می‌گذارد). |
 | `tests_adapters.py` | آزمونِ تلگرام/پیامک/ایمیل/لغو و خاموش‌بودنِ پیش‌فرض‌ها. |
 | `tests_wiring.py` | آزمونِ تنظیمات، middleware، آدرس‌ها، Celery، ادمین، پنل، بذر. |
 | `tests_sites.py` | آزمونِ متنِ nginx و نگهبانِ ارتقای ردیاب. |
@@ -104,3 +105,5 @@
 - ۱٫۲٫۳ (chgfield2): بی‌تغییرِ کدِ NM؛ فقط wheel + `collectstatic` + `nm-reload` (`docs/insight-fa.md` بندِ ۲ذ): شمارشِ فهرستِ کمپین با `f_camp` == ردیف‌ها، پرچم‌های خشمگین/بی‌اثرِ ردیاب ادغام می‌شوند.
 
 - ۱٫۲٫۴ (chgpolish): بی‌تغییرِ کدِ NM؛ فقط wheel + `collectstatic` + `nm-reload` (`docs/insight-fa.md` بندِ ۲ر): اسکنرهای آسیب‌پذیری ربات‌اند و تاریخچه با `nm_insight_reclassify_scanners --apply` بازطبقه‌بندی شد؛ عنوان‌ها فارسی.
+
+- ۱٫۲٫۵ (همراهِ NM ۴٫۶۱؛ `docs/insight-fa.md` بندِ ۲ز): سمتِ NM هم عوض شد: `ab_api.hold` (`GET /api/v1/insight/ab/hold/`) و خبر دادن به سایتِ عمومی با سیگنالِ `experiments.changed`، `sites.HOLD_TAG` برای سایت‌های منتشرشده، `adapters.display_name` (نامِ آدم در یادآوری) و `stop.py` (لغوِ یادآوری با یک دکمه).

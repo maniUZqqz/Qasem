@@ -76,7 +76,7 @@ const str = (v: unknown) => (typeof v === "string" ? v : v === undefined || v ==
  */
 function Swatches({ row }: { row: Row }) {
   return (
-    <div className="ds-swatches" dir="ltr">
+    <div className="dsrc-swatches" dir="ltr">
       {COLOR_KEYS.map(([k, label]) => {
         const v = str(row[k]);
         return /^#[0-9a-fA-F]{6}$/.test(v) ? (
@@ -106,7 +106,7 @@ function DocText({ path }: { path: string }) {
       .then((r) => setText(r.data.text))
       .catch((e) => setErr(studioError(e)));
   }, [path]);
-  if (err) return <p className="ds-warn">{err}</p>;
+  if (err) return <p className="dsrc-warn">{err}</p>;
   if (text === null) return <p className="ds-note">در حالِ خواندن…</p>;
   return <pre className="ds-pre" dir="ltr">{text}</pre>;
 }
@@ -135,7 +135,7 @@ function Card({ kind, row, open, onToggle }: { kind: string; row: Row; open: boo
       {kind === "colors" && Array.isArray(row.used_by) && (row.used_by as string[]).length > 0 && <p className="ds-note">سبک‌هایی که از این پالت ساخته شده‌اند: {(row.used_by as string[]).join("، ")}</p>}
       {kind === "styles" && site && (
         <p className="ds-site" data-testid="ds-site">
-          <span className="ds-dot" style={{ background: site.primary, outline: `2px solid ${site.bg}` }} />
+          <span className="dsrc-dot" style={{ background: site.primary, outline: `2px solid ${site.bg}` }} />
           در سایت‌ساز: <b>{site.label}</b> ({site.source === "hand" ? "نوشتهٔ دست" : "ساخته‌شده خودکار"})
         </p>
       )}
@@ -303,7 +303,7 @@ export default function DesignSourcesPage() {
         {fa(index.styles.total)} سبک در سایت‌ساز ({fa(index.styles.hand)} نوشتهٔ دست + {fa(index.styles.generated)} خودکار از ردیف‌های مخزن، هر کدام با آزمونِ تباین و قلمِ فارسی) · {fa(index.fonts.bundled)} قلمِ فارسی‌پذیرِ آزاد ·
         {" "}{fa(index.fonts.latin_mapped)} قلمِ لاتین به قلمِ فارسی نگاشته شده.
       </p>
-      <nav className="ds-tabs" role="tablist" data-testid="ds-tabs">
+      <nav className="dsrc-tabs" role="tablist" data-testid="dsrc-tabs">
         {index.kinds.map((k) => (
           <button key={k.key} type="button" role="tab" aria-selected={kind === k.key} className={kind === k.key ? "on" : ""} data-kind={k.key} onClick={() => pick(k.key)}>
             {k.label} <small>{fa(k.count)}</small>
@@ -329,14 +329,14 @@ export default function DesignSourcesPage() {
             ))}
             {kind === "google_fonts" && (
               <>
-                <label className="ds-check"><input type="checkbox" checked={arabic} onChange={(e) => { setArabic(e.target.checked); setPage(1); }} /> فقط عربی/فارسی‌پذیر</label>
-                <label className="ds-check"><input type="checkbox" checked={bundled} onChange={(e) => { setBundled(e.target.checked); setPage(1); }} /> فقط آنچه در سایت‌ساز هست</label>
+                <label className="dsrc-check"><input type="checkbox" checked={arabic} onChange={(e) => { setArabic(e.target.checked); setPage(1); }} /> فقط عربی/فارسی‌پذیر</label>
+                <label className="dsrc-check"><input type="checkbox" checked={bundled} onChange={(e) => { setBundled(e.target.checked); setPage(1); }} /> فقط آنچه در سایت‌ساز هست</label>
               </>
             )}
           </div>
-          {error && <p className="ds-warn">{error}</p>}
+          {error && <p className="dsrc-warn">{error}</p>}
           {data && <p className="ds-note" data-testid="ds-total">{fa(data.total)} ردیف{busy ? " …" : ""}</p>}
-          <div className="ds-list">
+          <div className="dsrc-list">
             {data?.items.map((row, i) => {
               const id = `${kind}:${str(row.id) || str(row.n) || str(row.path) || i}`;
               return <Card key={id} kind={kind} row={row} open={open === id} onToggle={() => setOpen(open === id ? null : id)} />;

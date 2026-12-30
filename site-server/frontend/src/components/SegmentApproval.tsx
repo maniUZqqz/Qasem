@@ -231,7 +231,7 @@ export default function SegmentApproval({
           ))}
           {quality.repaired && quality.repaired.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
-              <span>🔧 {quality.repaired.length} مشکل با کد اصلاح شد — بدون مصرف GPU.</span>
+              <span>🔧 {fa(quality.repaired.length)} مشکل خودکار و بدون ساختِ دوباره اصلاح شد.</span>
               {quality.original_video && (
                 <Button variant="ghost" onClick={() => setCompare((c) => !c)}>
                   {compare ? "فقط نسخه‌ی نهایی" : "قبل و بعد را ببین"}
@@ -244,7 +244,7 @@ export default function SegmentApproval({
           )}
           {quality.vision_checked === false && (
             <div style={{ color: "var(--text-3)" }}>
-              فقط بررسی کد انجام شد — مدل بینایی در دسترس نبود
+              بررسیِ تصویریِ خودکار کامل نشد
               {quality.vision_reason ? ` (${quality.vision_reason})` : ""}. محصول و چهره را خودتان چک کنید.
             </div>
           )}
@@ -254,8 +254,8 @@ export default function SegmentApproval({
       <p className="text-sm leading-7" style={{ color: "var(--text-2)" }}>
         {remaining > 0 ? (
           <>
-            تا اینجا فقط همین {done} قطعه رندر شده و بابت همین حساب شده‌اید.{" "}
-            <b style={{ color: "var(--text)" }}>{remaining} قطعه‌ی بعدی هنوز GPU مصرف نکرده.</b>{" "}
+            تا اینجا فقط همین {fa(done)} قطعه ساخته شده و بابت همین حساب شده‌اید.{" "}
+            <b style={{ color: "var(--text)" }}>{fa(remaining)} قطعه‌ی بعدی هنوز ساخته نشده و از سهمیه‌تان کم نکرده.</b>{" "}
             اگر این یکی درست نیست، دوباره بسازیدش یا متوقفش کنید.
           </>
         ) : (

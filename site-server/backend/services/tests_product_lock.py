@@ -332,6 +332,38 @@ class SceneTests(SimpleTestCase):
         self.assertEqual(made, ["plate_2"])
         self.assertEqual(colours, [(40, 90, 40), (180, 180, 170), (40, 90, 40)])
 
+    def test_a_sprinkler_with_a_small_photo_shows_what_it_does(self):
+        """آزمون: به‌جای قابِ تکراری، صحنهٔ ۲ نتیجهٔ کار است: عکسِ بی‌کالا با متنِ حرکتِ خودش؛ کالای دیگر، جای دیگر و صحنهٔ دیگر همان راهِ قبلی (فیلمِ ۵۷ اباوان)."""
+        folder = Path(tempfile.mkdtemp(prefix="nm-lock-"))
+        photo = folder / "p.png"
+        product().save(photo)
+        Image.new("RGB", (W, H), (180, 180, 170)).save(folder / "plate_1_scene.png")
+        said = []
+
+        def draw(_client, words, _size, out_dir, _seed, name):
+            """عکسِ ساختگیِ نمای نتیجه."""
+            said.append(words)
+            path = Path(out_dir) / f"{name}_scene.png"
+            Image.new("RGB", (W, H), (30, 120, 30)).save(path)
+            return path
+
+        def plate(_client, _cut, _stage, _kind, _frame, out_dir, _seed, name):
+            """صحنهٔ خالیِ ساختگی."""
+            path = Path(out_dir) / f"{name}_scene.png"
+            Image.new("RGB", (W, H), (40, 90, 40)).save(path)
+            return path, SimpleNamespace(flat=True, box=(0, 0, 10, 10))
+
+        goods = {"آبپاش گیربکسی": SimpleNamespace(name="آبپاش گیربکسی", short_description="", store=None), "دفترچه": SimpleNamespace(name="دفترچه", short_description="", store=None)}
+        with mock.patch.object(product_scene, "result_plate", side_effect=draw), mock.patch.object(product_scene, "plate", side_effect=plate), \
+                mock.patch.object(product_lock, "detail_view", return_value=None), mock.patch.object(product_scene, "cutout", return_value=product()), \
+                mock.patch.object(product_scene, "stage_of_state", return_value="green crop field, morning light"):
+            seen = {(n, i): tasks._product_lock(None, self._scene(i, "CONTINUE"), folder, photo, None, p, allow_people=False, cuts={}).result for n, p in goods.items() for i in (2, 3)}
+        self.assertIn("leaves", seen["آبپاش گیربکسی", 2])
+        self.assertEqual([seen["آبپاش گیربکسی", 3], seen["دفترچه", 2], seen["دفترچه", 3]], ["", "", ""])
+        self.assertEqual(len(said), 1)
+        self.assertNotIn("sprinkler", said[0].lower())
+        self.assertIsNone(product_scene.result_view("wooden table, workshop", goods["آبپاش گیربکسی"]))
+
     def test_the_final_frame_is_the_standard_size(self):
         """آزمون: ۷۲۰×۱۲۴۸ ِ صحنهٔ قفل‌شده دقیقاً ۷۲۰×۱۲۸۰ می‌شود و ویدیوی استاندارد دست نمی‌خورد."""
         self.assertEqual(enhance.target_size(720, 1248), (720, 1280, "cover"))

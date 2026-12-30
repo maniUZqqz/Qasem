@@ -4,8 +4,9 @@ password-reset (درخواست / بررسی / تأیید).
 """
 
 from django.urls import path
-from rest_framework_simplejwt.views import TokenRefreshView
 
+from .account_views import CloseAccountView, LogoutOthersView, PasswordChangeView
+from .sessions import PanelTokenRefreshView
 from .views import (
     LoginView,
     MeView,
@@ -19,8 +20,11 @@ from .views import (
 urlpatterns = [
     path("register/", RegisterView.as_view(), name="auth-register"),
     path("login/", LoginView.as_view(), name="auth-login"),
-    path("refresh/", TokenRefreshView.as_view(), name="auth-refresh"),
+    path("refresh/", PanelTokenRefreshView.as_view(), name="auth-refresh"),
     path("me/", MeView.as_view(), name="auth-me"),
+    path("password/", PasswordChangeView.as_view(), name="auth-password-change"),
+    path("logout-others/", LogoutOthersView.as_view(), name="auth-logout-others"),
+    path("close-request/", CloseAccountView.as_view(), name="auth-close-request"),
     path("session/", SessionLoginView.as_view(), name="auth-session"),
     path(
         "password-reset/",

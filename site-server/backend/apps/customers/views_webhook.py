@@ -26,6 +26,7 @@ from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.csrf import csrf_exempt
 
+from apps.billing import services as billing
 from services.ai.gateway import PolicyBlocked
 from services.ai.ollama import OllamaError
 
@@ -164,6 +165,10 @@ def run_agent_for(
     if conversation.state != Conversation.State.AI:
         return "skipped"
 
+    if not billing.feature_allowed(conversation.store, "sales_agent"):
+        _tell_agent_is_off(conversation)
+        return "skipped"
+
     try:
         turn = answer(conversation, text)
     except PolicyBlocked as exc:
@@ -190,6 +195,18 @@ def run_agent_for(
         logger.exception("inbox after_turn failed for conversation %s", conversation.pk)
     _send(conversation, reply)
     return "answered"
+
+
+def _tell_agent_is_off(conversation: Conversation) -> None:
+    """پیامِ مشتری می‌ماند تا آدم جواب دهد؛ صاحبِ فروشگاه (تا اعلانِ قبلی خوانده نشده، یک بار) خبر می‌شود."""
+    store = conversation.store
+    title = "کارمندِ فروشِ هوشمند خاموش است — مشتری منتظرِ جوابِ شماست"
+    if Notification.objects.filter(store=store, title=title, is_read=False).exists():
+        return
+    notify(
+        store, Notification.Type.BILLING, title,
+        body=billing.feature_message(store, "sales_agent"), link=f"/stores/{store.id}/plan",
+    )
 
 
 def _record_failure(conversation: Conversation, exc: Exception, retry: bool, policy: bool = False) -> None:

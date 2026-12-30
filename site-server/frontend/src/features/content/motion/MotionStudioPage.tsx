@@ -10,6 +10,7 @@ import { takeBrandScene } from "../../brandchar/motionBridge";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 
+import { useAuth } from "../../auth/AuthContext";
 import Icon from "../../../components/Icon";
 import { Alert, Badge, Button, Card, ErrorBox, Field, Input, PageHeader, SectionTitle, Select, Spinner, TextArea, fa } from "../../../components/ui";
 import {
@@ -86,10 +87,19 @@ function storeSet(key: string, v: string) {
  */
 function NodeBanner({ node, site, limits }: { node: NodeInfo; site: Overview["site"]; limits: Overview["limits"] }) {
   const d = node.detail || {};
+  const staff = Boolean(useAuth().user?.is_staff);
+  // مشتری فقط می‌داند خروجی کِی می‌رسد؛ نامِ ابزار، نصب و خطای سرور برای کارمند است
+  if (!staff)
+    return node.state === "ready" ? null : (
+      <Alert tone="info">
+        خروجیِ نهایی الان در صف می‌ماند و خودش ساخته می‌شود؛ لازم نیست صفحه باز بماند.
+        {site.ready ? ` اگر عجله دارید «رندر روی سایت» را بزنید (تا ${fa(limits.max_total_site)} ثانیه).` : ""}
+      </Alert>
+    );
   if (node.state === "ready")
     return (
       <Alert tone="ok" title="سرورِ پردازش آماده است">
-        رندرِ نهایی روی کارتِ گرافیکِ سرورِ پردازش انجام می‌شود{d.gpu ? " (با شتاب‌دهیِ GPU)" : ""}؛ نقدِ تصویری هم با مدلِ بینا روی همان سرور اجرا می‌شود.
+        خروجیِ نهایی همین حالا ساخته می‌شود و پیش از تحویل، هوشِ مصنوعی تصویرش را هم بررسی می‌کند.
       </Alert>
     );
   if (node.state === "installing")
@@ -893,7 +903,7 @@ export default function MotionStudioPage() {
     <div>
       <PageHeader
         title="استودیوی موشن"
-        subtitle="موشن‌گرافیک از روی کد (Remotion): قطعه‌های آمادهٔ فارسی، کنترلِ کیفیتِ خودکار، گویندهٔ فارسی و موسیقی، رندرِ نهایی روی کارتِ گرافیک"
+        subtitle="موشن‌گرافیکِ آمادهٔ فروشگاه شما: قطعه‌های آمادهٔ فارسی، کنترلِ کیفیتِ خودکار، گویندهٔ فارسی و موسیقی"
         actions={
           <div className="flex items-center gap-2">
             <Badge tone="brand">{fa(catalog.styles.length + customStyles.length)} سبک</Badge>

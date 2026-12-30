@@ -668,7 +668,8 @@ def ingest(voice, job) -> None:
     accepted = [r for r in results.values() if r.get("ok")]
     rejected = [r for r in results.values() if not r.get("ok")]
     report = {"accepted": len(accepted), "rejected": len(rejected), "minutes": data.get("minutes"),
-              "check": data.get("check"), "took": data.get("took"), "engine": data.get("engine") or ENGINE,
+              "check": data.get("check"), "wrong": [str(w)[:80] for w in (data.get("wrong") or [])][:12],
+              "took": data.get("took"), "engine": data.get("engine") or ENGINE,
               "job": str(job.uid), "node": job.node.name if job.node_id else "", "signature": signature(voice),
               "sample_text": data.get("sample_text") or SAMPLE_TEXT}
     voice.report = report

@@ -30,6 +30,8 @@ export type AudioCtx = {
   storeId: string;
   store: Store;
   overview: AudioOverview | null;
+  /** خلاصه نیامد و خطایش بالای صفحه نوشته شده است: صفحه‌ها چرخنده نشان نمی‌دهند */
+  failed: boolean;
   reloadOverview: () => Promise<void>;
   setError: (m: string | null) => void;
   setNotice: (m: string | null) => void;
@@ -49,6 +51,7 @@ export function useAudio() {
 const TABS: { key: string; to: string; label: string; icon: IconName; end?: boolean }[] = [
   { key: "audio_speech", to: "", label: "گفتار", icon: "mic", end: true },
   { key: "audio_clone", to: "clone", label: "کلونِ صدا", icon: "sparkle" },
+  { key: "audio_revoice", to: "revoice", label: "تغییرِ صدا", icon: "refresh" },
   { key: "audio_pronunciation", to: "pronunciation", label: "تلفظ", icon: "bulb" },
   { key: "audio_sfx", to: "sfx", label: "صدای محیط و افکت", icon: "cloud" },
   { key: "audio_music", to: "music", label: "موسیقیِ زمینه", icon: "music" },
@@ -97,12 +100,13 @@ export default function AudioLayout() {
     void reloadOverview();
   }, [storeId, reloadOverview]);
 
+  const failed = !!error && !overview;
   const ctx = useMemo<AudioCtx | null>(
     () =>
       storeId && store
-        ? { storeId, store, overview, reloadOverview, setError, setNotice, inAudioSection: true }
+        ? { storeId, store, overview, failed, reloadOverview, setError, setNotice, inAudioSection: true }
         : null,
-    [storeId, store, overview, reloadOverview],
+    [storeId, store, overview, failed, reloadOverview],
   );
 
   if (!storeId) return null;
@@ -148,9 +152,11 @@ export default function AudioLayout() {
       {ctx ? (
         <Outlet context={ctx} />
       ) : (
-        <div className="py-10 text-center">
-          <Spinner />
-        </div>
+        !error && (
+          <div className="py-10 text-center">
+            <Spinner />
+          </div>
+        )
       )}
     </div>
   );

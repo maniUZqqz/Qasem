@@ -192,6 +192,37 @@ export async function retryAsset(storeId: string | number, id: number): Promise<
   return data;
 }
 
+/** یک جملهٔ شنیده‌شده در ضبط، با زمانش (ثانیه). */
+export type SaidLine = { start: number; end: number; text: string };
+
+/** نتیجهٔ «به متن تبدیل کن» روی یک ضبط (`params.said`). */
+export type Said = { state: "running" | "ready" | "failed"; lines?: SaidLine[]; more?: number; error?: string };
+
+/** متنِ شنیده‌شدهٔ یک ضبط، یا undefined اگر هنوز خواسته نشده. */
+export const saidOf = (a: AudioAsset | null | undefined): Said | undefined => a?.params?.said as Said | undefined;
+
+/** «به متن تبدیل کن»: ضبط روی سرورِ پردازش شنیده می‌شود؛ جواب بعداً در `params.said` می‌آید. */
+export async function hearAsset(storeId: string | number, id: number): Promise<AudioAsset> {
+  const { data } = await api.post<AudioAsset>(`${audioBase(storeId)}assets/${id}/hear/`);
+  return data;
+}
+
+/** «همین حرف با صدای دیگر»: {voice, lines: [{i, text}], keep_timing, tone…} ⇒ صدای تازه که در صف ساخته می‌شود. */
+export async function revoiceAsset(storeId: string | number, id: number, body: Record<string, unknown>): Promise<AudioAsset> {
+  const { data } = await api.post<AudioAsset>(`${audioBase(storeId)}assets/${id}/revoice/`, body);
+  return data;
+}
+
+/** یک ضبط (یا فیلم؛ فقط صدایش) به کتابخانهٔ صدا می‌رود. */
+export async function uploadRecording(storeId: string | number, file: File): Promise<AudioAsset> {
+  const body = new FormData();
+  body.append("file", file);
+  body.append("kind", "speech");
+  body.append("title", file.name.replace(/\.[^.]+$/, "").slice(0, 100));
+  const { data } = await api.post<AudioAsset>(`${audioBase(storeId)}assets/upload/`, body, { timeout: 180_000 });
+  return data;
+}
+
 /**
  * تابع «deleteAsset»: حذفِ دارایی.
  * ورودی: storeId: string | number، id: number.

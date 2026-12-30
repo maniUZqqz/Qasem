@@ -18,12 +18,13 @@ import { AssetKind, AudioAsset, listAssets } from "./api";
 import { MusicStudio, SfxStudio, SpeechStudio } from "./Studios";
 
 /**
- * کامپوننت React «Waiting»: انتظار.
- * بدونِ props.
+ * کامپوننت React «Waiting»: انتظار تا خلاصهٔ صداها بیاید؛ اگر نیامد و خطایش بالای صفحه نوشته شد، چرخنده تا ابد نمی‌چرخد.
  * زیرکامپوننت‌ها: Spinner.
- * خروجی: JSX.
+ * خروجی: JSX یا هیچ.
  */
-function Waiting() {
+export function Waiting() {
+  const { failed } = useAudio();
+  if (failed) return null;
   return (
     <div className="py-10 text-center">
       <Spinner />
@@ -45,8 +46,8 @@ export function AudioSpeechPage() {
     <Card>
       <SectionTitle>گفتار: متن به صدا</SectionTitle>
       <p className="mb-4 text-sm" style={{ color: "var(--text-2)" }}>
-        پیش‌فرض <b>MOSS-TTS فارسی</b> روی سرورِ پردازش است (مجوزِ Apache-2.0، استفادهٔ تجاری مجاز). صدای خودتان را در
-        «کلونِ صدا» بسازید تا این‌جا هم باشد. Piper روی همین سرور و بی‌اینترنت می‌خواند؛ Edge آنلاین و غیررسمی است.
+        متن را بنویسید، یک صدا انتخاب کنید و فایلِ صدا را بگیرید. بالای هر گروه از صداها نوشته شده که برای کارِ تجاری آزاد است
+        یا نه. صدای خودتان را هم می‌توانید در «کلونِ صدا» بسازید تا این‌جا بیاید.
       </p>
       <SpeechStudio storeId={storeId} overview={overview} setError={setError} />
     </Card>
@@ -67,7 +68,7 @@ export function AudioSfxPage() {
     <Card>
       <SectionTitle>صدای محیط و افکت</SectionTitle>
       <p className="mb-4 text-sm" style={{ color: "var(--text-2)" }}>
-        با <b>MOSS-SoundEffect</b> روی سرورِ پردازش (Apache-2.0): باران، خیابان، کافه، قدم، باز شدنِ جعبه… تا ۳۰ ثانیه.
+        بنویسید چه صدایی می‌خواهید: باران، خیابان، کافه، قدم، باز شدنِ جعبه… تا ۳۰ ثانیه، آزاد برای کارِ تجاری.
         صدای محیطی که این‌جا می‌سازید در استودیوی ویدیو زیرِ گوینده می‌نشیند.
       </p>
       <SfxStudio storeId={storeId} overview={overview} setError={setError} />
@@ -89,8 +90,7 @@ export function AudioMusicPage() {
     <Card>
       <SectionTitle>موسیقیِ زمینه</SectionTitle>
       <p className="mb-4 text-sm" style={{ color: "var(--text-2)" }}>
-        موسیقیِ بی‌کلام با <b>ACE-Step 1.5</b> روی سرورِ پردازش (مجوزِ MIT؛ خروجی برای استفادهٔ تجاری آزاد است)، بی‌آن‌که
-        نگرانِ کپی‌رایتِ آهنگِ کسِ دیگری باشید.
+        موسیقیِ بی‌کلامِ تازه برای کارِ خودتان؛ استفادهٔ تجاری آزاد است و نگرانِ کپی‌رایتِ آهنگِ کسِ دیگری نیستید.
       </p>
       <MusicStudio storeId={storeId} overview={overview} setError={setError} />
     </Card>
@@ -166,11 +166,20 @@ export function AudioLibraryPage() {
                 onChange={(fresh) => {
                   if (!fresh.saved) setRows((r) => (r ?? []).filter((x) => x.id !== fresh.id));
                 }}
-                extra={a.used_in.length ? (
-                  <span className="text-xs" style={{ color: "var(--text-3)" }}>
-                    <Icon name="film" size={12} /> در ویدیوهای {a.used_in.map((u) => fa(u.script)).join("، ")}
-                  </span>
-                ) : undefined} />
+                extra={
+                  <>
+                    {a.kind === "SPEECH" && (
+                      <Link to={`/stores/${storeId}/audio/revoice?asset=${a.id}`} className="text-xs" style={{ color: "var(--brand)" }}>
+                        با صدای دیگر ›
+                      </Link>
+                    )}
+                    {a.used_in.length > 0 && (
+                      <span className="text-xs" style={{ color: "var(--text-3)" }}>
+                        <Icon name="film" size={12} /> در ویدیوهای {a.used_in.map((u) => fa(u.script)).join("، ")}
+                      </span>
+                    )}
+                  </>
+                } />
             ))}
           </>
         )}

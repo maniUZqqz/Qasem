@@ -19,6 +19,9 @@ export const HOME = {
     // "چند دقیقه" was a promise our own render figures contradict: captions are
     // minutes, a rendered video is not. This says what is true for both.
     heroBadge: "از عکس واقعی محصول",
+    heroBadge2: "متن فارسی روی تصویر",
+    heroNoTeam: "بدون گرافیست، بدون تدوینگر، بدون کپی‌رایتر.",
+    heroPills: ["🎨 پوستر", "🎬 ویدیو با گوینده", "✍️ کپشن", "🧊 مدل سه‌بعدی", "🤝 پشتیبان فروش"],
     seeWorkMore: "نمونه‌کارهای بیشتر",
     seeWorkMoreArrow: "نمونه‌کارهای بیشتر ←",
     oneProduct: "یک محصول، سه خروجی",
@@ -42,7 +45,7 @@ export const HOME = {
     solutionLead: "همه‌ی مسیر، از ثبت محصول تا انتشار و پاسخ به مشتری.",
 
     audienceEyebrow: "برای چه کسب‌وکارهایی",
-    audienceTitle: "هر فروشگاهی که محصول فیزیکی می‌فروشد",
+    audienceTitle: "فروشگاه‌ها و کسب‌وکارهای خدماتی",
     audienceLead: "سه دسته‌ی اول نمونه‌ی واقعی دارند؛ بقیه همان شکل از مسئله‌اند.",
     proven: "✓ نمونه دارد",
 
@@ -60,14 +63,14 @@ export const HOME = {
     trustEyebrow: "خیال راحت",
     trustTitle: "بدون ریسک شروع کنید",
 
-    savingLabel: "تومان صرفه‌جویی در ماه",
+    savingLabel: "تومان صرفه‌جویی در ماه (برآورد)",
     firstOutputValue: "همان جلسه",
     firstOutputLabel: "تا اولین خروجی",
     firstOutputNote: "کپشن در چند دقیقه؛ ویدیو در صف رندر",
 
     ctaTitle: "همین امروز شروع کنید",
     ctaLead:
-      "فروشگاه و چند محصولتان را ثبت کنید و اولین بسته‌ی محتوا را در همین جلسه تحویل بگیرید.",
+      "فروشگاه و چند محصول یا خدمتتان را ثبت کنید و اولین خروجی را همین امروز ببینید.",
     ctaNote: "دو هفته رایگان، بدون کارت بانکی",
     seePricing: "دیدن قیمت‌ها",
   },
@@ -78,6 +81,9 @@ export const HOME = {
     heroLead:
       "Poster, continuous video and caption — one input, all of it consistent.",
     heroBadge: "From your real product photo",
+    heroBadge2: "Persian text on the image",
+    heroNoTeam: "No designer, no video editor, no copywriter.",
+    heroPills: ["🎨 Poster", "🎬 Video with a narrator", "✍️ Caption", "🧊 3D model", "🤝 Sales assistant"],
     seeWorkMore: "More samples",
     seeWorkMoreArrow: "More samples →",
     oneProduct: "One product, three outputs",
@@ -98,7 +104,7 @@ export const HOME = {
     solutionLead: "The whole path, from adding a product to publishing it and answering buyers.",
 
     audienceEyebrow: "Who it is for",
-    audienceTitle: "Any shop selling a physical product",
+    audienceTitle: "Shops and service businesses",
     audienceLead: "The first three have real samples; the rest are the same shape of problem.",
     proven: "✓ Sample available",
 
@@ -116,14 +122,14 @@ export const HOME = {
     trustEyebrow: "Peace of mind",
     trustTitle: "Start without risk",
 
-    savingLabel: "toman saved per month",
+    savingLabel: "toman saved per month (estimate)",
     firstOutputValue: "Same sitting",
     firstOutputLabel: "to your first output",
     firstOutputNote: "Captions in minutes; video in the render queue",
 
     ctaTitle: "Start today",
     ctaLead:
-      "Add your shop and a few products, and take your first content pack away in this sitting.",
+      "Add your shop and a few products or services, and see your first output today.",
     ctaNote: "Two weeks free, no card required",
     seePricing: "See pricing",
   },

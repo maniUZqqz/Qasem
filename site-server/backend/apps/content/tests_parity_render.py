@@ -183,7 +183,7 @@ class RenderTests(TestCase):
         raw = subprocess.run([FFMPEG, "-v", "error", "-i", str(path), "-vf", "scale=32:18", "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True, check=True).stdout
         n = len(raw) // (32 * 18)
         arr = np.frombuffer(raw, dtype=np.uint8).reshape(n, 18, 32)
-        return n, sum(1 for i in range(1, n) if float(np.mean(np.abs(arr[i].astype(float) - arr[i - 1]))) > 0.01)
+        return n, sum(1 for i in range(1, n) if float(np.mean(np.abs(arr[i].astype(float) - arr[i - 1]))) > 0.1)          # زیرِ این، خشِ فشرده‌سازیِ قابِ تکراری است
 
     def test_slow_motion_with_blending_and_optical_flow_makes_new_frames(self):
         """آزمون: اسلوموشن با blending و optical flow فریمِ تازه می‌سازد."""

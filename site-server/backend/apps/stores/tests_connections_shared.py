@@ -65,7 +65,7 @@ class NothingSharedTests(_Base):
         self.assertFalse(body["shared_token_available"])
         self.assertFalse(body["telegram_shared_available"])
         self.assertFalse(body["telegram_shared"])
-        self.assertIn("توکن نوین‌هاب را در کادر پایین وارد کنید", body["shared_token_note"])
+        self.assertIn("خودتان دانلود و منتشر می‌کنید", body["shared_token_note"])
         self.assertNotIn("کار می‌کند", body["shared_token_note"])
         self.assertIn("@BotFather", body["telegram_note"])
 
@@ -123,7 +123,7 @@ class SharedCredentialsTests(_Base):
         self.assertTrue(body["shared_token_available"])
         self.assertTrue(body["telegram_shared_available"])
         self.assertTrue(body["telegram_shared"])           # no own token -> speaking through it
-        self.assertIn("از توکن مشترک NMarketing استفاده می‌شود", body["shared_token_note"])
+        self.assertIn("توکن مشترک سرویس به کار می‌رود", body["shared_token_note"])
         self.assertEqual(body["telegram_note"], "")
         # the token itself is still never sent
         self.assertNotIn("shared-nh", str(body))

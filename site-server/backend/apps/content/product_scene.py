@@ -491,6 +491,17 @@ _AT_WORK = (
 )
 
 
+#: نتیجهٔ کارِ کالا از نزدیک، بی خودِ کالا: (کالا، جا، عکس، حرکت). کالا نام برده نمی‌شود، وگرنه مدل کالای خیالی می‌کشد
+_RESULT_LOOK = "Real documentary photo, natural colours, soft morning backlight, shallow depth of field. Only plants, soil, water and sky; nobody, no machines, no pipes, no tools, no signs."
+_RESULT = (
+    (_AT_WORK[0][0], _AT_WORK[0][1],
+     "Close view low among the green leaves of a crop row in a field: fresh water drops sit on the leaves and roll off their edges, glittering in the light. "
+     f"Behind them, softly out of focus, more green rows and fine falling water. {_RESULT_LOOK}",
+     "The leaves tremble softly as fresh water drops fall on them and roll off the edges, fine water keeps falling in the background, "
+     "the camera glides very slowly to the side. Natural, realistic, real-time speed, steady light."),
+)
+
+
 #: جای طبیعیِ کالا وقتی صحنه جایی را نام نبرده است
 _AT_HOME = (
     (_AT_WORK[0][0], "green crop field, soft morning light"),
@@ -536,6 +547,12 @@ def at_work(stage: str, product) -> str:
     name = " ".join(str(getattr(product, k, "") or "") for k in ("name", "short_description"))
     extra = next((text for goods, place, text in _AT_WORK if goods.search(name) and place.search(stage or "")), "")
     return f"{stage}, {extra}" if extra else stage
+
+
+def result_view(stage: str, product) -> tuple[str, str] | None:
+    """نمای نتیجهٔ کارِ کالا (آب روی برگ برای آبپاش). ورودی: توصیفِ انگلیسیِ صحنه، کالا؛ خروجی: (متنِ عکس، متنِ حرکت) یا None وقتی برای این کالا و این‌جا نداریم."""
+    name = " ".join(str(getattr(product, k, "") or "") for k in ("name", "short_description"))
+    return next(((picture, move) for goods, place, picture, move in _RESULT if goods.search(name) and place.search(stage or "")), None)
 
 
 # ───────────────────────────── بخشِ وابسته به پروژه (فایل، سرورِ پردازش، ComfyUI)
@@ -671,6 +688,15 @@ def plate(client, cut: Image.Image, scene: str, kind: str, size: tuple[int, int]
         logger.info("product scene %s: the product is lost in its background, once more with a plain backdrop", name)
         words = flat_prompt("", level < 128) if flat else stage_prompt(_SURE["dark" if level < 128 else "light"], kind)
     return raw, prep
+
+
+def result_plate(client, words: str, size: tuple[int, int], out_dir, seed: int, name: str) -> Path:
+    """عکسِ نمای نتیجه (بی‌کالا) با همان مدلِ صحنهٔ خالی. ورودی: کلاینت، متن، اندازه، پوشه، دانه، نام؛ خروجی: مسیرِ PNG."""
+    from services.comfyui.workflows import load_workflow, patch_workflow
+
+    blank, manifest = load_workflow("flux_txt2img", "v1")
+    return Path(client.generate(patch_workflow(blank, manifest, positive=words, negative="", seed=seed, width=size[0], height=size[1], filename_prefix="upmarket/scenes/" + name),
+                                Path(out_dir), filename=f"{name}_scene.png"))
 
 
 def lock_parts(cut: Image.Image, size: tuple[int, int], kind: str = "VIDEO", *, detail: int = 2):

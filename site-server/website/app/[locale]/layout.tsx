@@ -23,6 +23,7 @@ import Footer from "@/components/Footer";
 import Header from "@/components/Header";
 import JsonLd from "@/components/JsonLd";
 import PointerGlow from "@/components/PointerGlow";
+import { getHold } from "@/lib/ab";
 import { dict } from "@/lib/dict";
 import { LOCALES, LOCALE_META, isLocale, alternatesFor } from "@/lib/i18n";
 import { getSite } from "@/lib/site";
@@ -128,11 +129,14 @@ export default async function LocaleLayout({ children, params }: Props) {
   // From the admin, with the shipped copy as the fallback. The header is a
   // client component, so it is handed the name rather than fetching it.
   const s = await getSite(locale);
+  // فقط وقتی آزمایشِ A/B در حال اجراست پر است (lib/ab.ts): المانِ زیرِ آزمایش از اولین رسمِ صفحه نگه داشته می‌شود.
+  const hold = await getHold();
 
   return (
     <html lang={meta.htmlLang} dir={meta.dir} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBoot }} />
+        {hold ? <script dangerouslySetInnerHTML={{ __html: hold }} /> : null}
         <JsonLd data={[organization(locale, s), website(locale, s)]} />
       </head>
       <body>

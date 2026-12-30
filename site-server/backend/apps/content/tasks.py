@@ -33,7 +33,7 @@ from services.research import news as real_news
 from services.ai import modest, modest_check, providers
 from services.ai.gateway import text_provider
 from services.ai.prompts import captions as caption_prompts
-from services.ai.prompts import moves
+from services.ai.prompts import cast, moves
 from services.ai.prompts.tips import with_tips
 from services.ai.prompts import image_studio as image_prompts
 from services.ai.prompts import video_script as script_prompts
@@ -42,14 +42,16 @@ from services.audio import narration, soundscape
 from services.audio.tts import get_tts_provider
 from services.comfyui import style_models
 from services.comfyui.client import ComfyUIClient, ComfyUIUnavailable
-from services.comfyui.workflows import load_workflow, patch_workflow
+from services.comfyui.workflows import both_ends, load_workflow, patch_workflow
 from services.imaging.preprocess import fit_guide, prepare_source_image
 from services.media import files as media
 from apps.jobs import metrics
 from apps.jobs.metrics import RenderMetric
 from services.video import anchor as video_anchor
+from services.video import framing
 from services.video import enhance as video_enhance
-from services.video import autofix, product_lock, qc, repair, repurpose, scene_state
+from services.audio import profile as voice_profile
+from services.video import autofix, pose_check, presenter_look, product_lock, qc, repair, repurpose, scene_state
 from services.video.ffmpeg import (
     concat_audio,
     make_silence,
@@ -491,6 +493,11 @@ def generate_video_script_task(self, job_id, product_id, total_duration=30, obje
             except Exception as exc:  # noqa: BLE001 — تلاشِ دوم اختیاری است؛ جوابِ اول می‌ماند
                 logger.info("video script: second try failed (%s)", exc)
 
+        # همان آدم در همهٔ صحنه‌ها: ظاهرِ کسی که دوباره می‌آید یک بار تعیین و در هر صحنه‌اش همان نوشته می‌شود
+        cast.fix(parsed["scenes"], lambda text: recorded_json_call(
+            job=job, store=product.store, task_type=AIRequest.TaskType.REASONING, prompt_id=cast.PROMPT_ID, prompt_version=cast.PROMPT_VERSION, provider=provider,
+            models=reasoning_models, prompt=text, system=cast.SYSTEM, validate=cast.valid, validation_message="فهرستِ آدم‌های فیلم ناقص بود")[0])
+
         # گفتاری که از صحنه‌اش بلندتر است همین جا کوتاه می‌شود، تا متنِ پنل همان باشد که گوینده می‌خواند و آخرش بریده نشود
         shortened = narration.fit_script(parsed["scenes"], store=product.store, job=job)
         if shortened:
@@ -811,8 +818,13 @@ def generate_voice_task(self, job_id, script_id):
         # the voice must match the language the narration was written in, and
         # the store must allow the narration text to reach an external voice
         # لحنِ همین صداگذاری (انتخابِ استودیوی ویدیو، ۱۲/۲۰)؛ نبودش ⇒ لحنِ پروفایل/فروشگاه/هویت (`_choose_tone`)
+        # گوینده در تصویر است ⇒ صدا باید با او جور باشد (خانم/آقا)
+        seen = next((s for s in scenes if s.speaker_on_camera), None)
+        matching, voice_note = voice_profile.for_speaker(script.store, script.narration_language or "fa",
+                                                         presenter_look.gender_in(scene_state.person_look(seen)) if seen else "")
         tts = get_tts_provider(
             language=script.narration_language or "fa", store=script.store,
+            **({"profile": matching} if matching else {}),
             **({"tone": (job.context or {})["tone"]} if (job.context or {}).get("tone") else {}),
         )
         out_dir = Path(settings.MEDIA_ROOT) / "generated" / "audio" / f"script_{script.id}"
@@ -858,7 +870,7 @@ def generate_voice_task(self, job_id, script_id):
         audio_quality = narration.summarize(takes)
         warnings = list(audio_quality["warnings"])
         speaker = tts.describe()
-        warnings += list(speaker.get("notes") or [])
+        warnings += list(speaker.get("notes") or []) + ([voice_note] if voice_note else [])
 
         # Say the product's name when the product is on screen: each scene's
         # narration is moved later inside its own scene (same length, silence
@@ -1064,8 +1076,9 @@ def _product_lock(client, scene, out_dir, product_image_path, state, product, *,
     """صحنهٔ بی‌آدمِ کالا: کالا به مدلِ ویدیو داده نمی‌شود تا شکلش عوض نشود؛ فقط صحنهٔ خالی زنده می‌شود و کالای واقعی قاب‌به‌قاب رویش می‌نشیند.
 
     ورودی: کلاینت، صحنه، پوشه، عکسِ کالا، حالتِ صحنه، کالا، آدم مجاز است؟، حافظهٔ برشِ همین کار؛ خروجی: ``product_lock.Lock`` یا None (راهِ قبلی: خودِ عکس قابِ اول).
-    صحنه‌ای که ادامهٔ قبلی است همان صحنهٔ خالی را با نمای نزدیک‌تر می‌گیرد؛ اگر عکس برای نمای نزدیک کوچک است، صحنه‌های زوج گوشهٔ دیگری از همان جا را می‌گیرند
-    (سه نمای یکسانِ پشتِ هم فیلم را یکنواخت می‌کرد، سناریوی ۲۶ اباوان). دلیل و شرحِ کامل: ``services/video/product_lock.py``."""
+    صحنه‌ای که ادامهٔ قبلی است همان صحنهٔ خالی را با نمای نزدیک‌تر می‌گیرد؛ اگر عکس برای نمای نزدیک کوچک است، صحنهٔ ۲ نتیجهٔ کارِ کالا را نشان می‌دهد
+    (``Lock.result``؛ آب روی برگ، بی خودِ کالا) و برای کالایی که چنین نمایی نداریم گوشهٔ دیگری از همان جا را می‌گیرد
+    (نماهای یکسانِ پشتِ هم فیلم را یکنواخت می‌کرد، سناریوی ۲۶ و ۵۷ اباوان). دلیل و شرحِ کامل: ``services/video/product_lock.py``."""
     from PIL import Image
 
     from . import product_scene
@@ -1091,6 +1104,9 @@ def _product_lock(client, scene, out_dir, product_image_path, state, product, *,
             view = product_lock.detail_view(layer, box, cut.width)
             if view:
                 layer, shade, box = product_scene.lock_parts(cut, scene.script.frame, kind, detail=product_lock.DETAIL + 1)
+            elif shown := product_scene.result_view(place, product):
+                picture = product_scene.result_plate(client, shown[0], scene.script.frame, out_dir, random.randint(1, 2**31), f"result_{scene.index}")
+                return product_lock.Lock(picture, layer, shade, box, stage, result=shown[1])
         # نماها یکی در میان: صحنهٔ ۳ به جای صحنهٔ ۱ برمی‌گردد، صحنهٔ ۴ به جای صحنهٔ ۲
         # … مگر جایش فرق کند: مزرعه و کارگاه یک صحنهٔ خالی ندارند
         places = {s.index: product_scene.stage_in_film(s, None, product) for s in product_scene.film_scenes(scene) if s.index < scene.index}
@@ -1190,32 +1206,46 @@ def _flux_anchor(client, scene, out_dir, *, product_image_path=None, state=None,
             made = modest_check.covered_image(beside[0], scene.script.store, beside[1], loosen=image_prompts.loosens(product))[0]
             same_person.keep(out_dir, scene, made)
             return made
+        known = None if guide or product_image_path else same_person.in_new_scene(client, scene, out_dir, positive, seed=seed, before=gpu.before_comfyui_work)
+        if known is not None:
+            made = modest_check.covered_image(known[0], scene.script.store, known[1], loosen=image_prompts.loosens(product))[0]
+            same_person.keep(out_dir, scene, made)
+            return made
     except ComfyUIUnavailable:
         raise
     except Exception as exc:  # noqa: BLE001
         logger.warning("scene %s could not be drawn next to an earlier one: %s", scene.index, exc)
 
-    def shoot(prompt, n):
-        """یک بار ساختِ فریمِ آغاز. ورودی: پرامپت، شمارهٔ بار (دانهٔ تازه)؛ خروجی: مسیرِ فایل."""
+    def shoot(prompt, n, less=0.0):
+        """یک بار ساختِ فریمِ آغاز. ورودی: پرامپت، شمارهٔ بار (دانهٔ تازه)، چقدر کمتر از راهنما دور شود؛ خروجی: مسیرِ فایل."""
         if n:
             gpu.before_comfyui_work()
-        return client.generate(patched(positive=prompt, seed=seed + n), out_dir, filename=f"anchor_{scene.index}{f'_{n + 1}' if n else ''}.png")
+        closer = {"denoise": round(moves.GUIDE_DENOISE - less, 2)} if less else {}
+        return client.generate(patched(positive=prompt, seed=seed + n, **closer), out_dir, filename=f"anchor_{scene.index}{f'_{n + 1}' if n else ''}.png")
+
+    if guide:                                               # حرکتِ ورزشی: دست و پا باید همان جای راهنما باشند
+        shoot = pose_check.matched(shoot, Path(out_dir) / f"anchor_{scene.index}_guide.png", store=scene.script.store)
+    elif allow_people and (speaker or scene_state.person_look(scene)):      # آدمِ بی‌راهنما: دستِ سوم پذیرفته نمی‌شود
+        shoot = pose_check.natural(shoot, store=scene.script.store)
 
     # همهٔ این کلیپ از روی همین فریم ساخته می‌شود: پوششِ آدمش پیش از ده دقیقه کارِ Wan وارسی می‌شود
-    made = modest_check.covered_image(shoot, scene.script.store, positive, loosen=image_prompts.loosens(product))[0]
-    if guide or speaker:
+    drawn = positive if guide or speaker or product_image_path else framing.bed(positive)              # آدمِ خوابیده: سر روی بالش و پتو تا سینه
+    made = modest_check.covered_image(shoot, scene.script.store, drawn, loosen=image_prompts.loosens(product))[0]
+    if guide or speaker or not product_image_path:
         same_person.keep(out_dir, scene, made)
     return made
 
 
 def _autofix_segment(job, script, scene, chosen, report, *, out_dir, client, graph_template, manifest, uploaded_name,
-                     anchor_path, lock, allow_people, product_image_path, scene_note, watch_mouth, state, product_name):
+                     anchor_path, lock, allow_people, product_image_path, scene_note, watch_mouth, state, product_name, result=""):
     """تعمیرِ خودکارِ یک قطعه پس از QC (services/video/autofix.py) ⇒ (مسیرِ نهایی، گزارشِ QC ِ همان فایل، سابقه | None).
 
     ورودی: قطعهٔ برگزیده (chosen) و زمینهٔ ساختش؛ «ساختِ دوبارهٔ کلِ نما» همان گرافِ Wan با seed تازه است و هزینهٔ
     تازه‌ای از مشتری نمی‌گیرد (ایرادِ سیستم است). صدا زننده: generate_video_task. بی سرورِ توانا هیچ تغییری نمی‌دهد.
     """
     frames = scene.duration * WAN_FPS + 1
+    hold = not scene_state.speaks_on_camera(scene) and moves.held(getattr(scene, "visual_prompt", "") or "")
+    again_graph = both_ends(graph_template) if hold and lock is None else graph_template       # حرکتِ رهاشده: قابِ آخر هم قفل می‌شود
 
     def rerender(number: int):
         """کلِ نما از نو با seed تازه؛ صحنهٔ «کالای واقعی» دوباره کالا را روی قاب می‌نشاند."""
@@ -1229,8 +1259,9 @@ def _autofix_segment(job, script, scene, chosen, report, *, out_dir, client, gra
         )
         if lock is not None:
             positive = product_lock.plate_prompt(lock.stage, attempt_no)
+        positive = result or positive                           # نمای نتیجهٔ کارِ کالا متنِ خودش را دارد
         patched = patch_workflow(
-            graph_template, manifest, image=uploaded_name, positive=positive, negative=negative,
+            again_graph, manifest, image=uploaded_name, positive=positive, negative=negative,
             length=frames if lock is None else product_lock.plate_frames(frames), width=script.frame[0],
             height=script.frame[1], seed=random.randint(1, 2**31),
             filename_prefix=f"upmarket/script_{script.id}/segment_{scene.index}",
@@ -1246,6 +1277,7 @@ def _autofix_segment(job, script, scene, chosen, report, *, out_dir, client, gra
         source, work_dir=out_dir, job=job, store=script.store, allow_people=allow_people,
         need_seconds=narration.estimate_seconds(scene.narration) if (scene.narration or "").strip() else 0.0,
         anchor_path=anchor_path, prompt=chosen["positive"], rerender=rerender, lock=lock, tag=f"segment_{scene.index}",
+        hold=hold, own=product_image_path,
     )
     if not record or not record.get("changed"):
         return source, report, record
@@ -1627,17 +1659,24 @@ def generate_video_task(self, job_id, script_id):
                 state = scene_state.without_people(state)
             lock = _product_lock(client, scene, out_dir, product_image_path, state, script.product, allow_people=allow_people, cuts=cuts)
             if lock is not None:
-                anchor_path, segment.anchor_source = lock.plate, "product_lock"
+                anchor_path, segment.anchor_source = lock.plate, "product_result" if lock.result else "product_lock"
             else:
                 anchor_path = _anchor_for_segment(
                     scene, previous_frame_path, product_image_path, segment, client, out_dir,
                     state=state, product_name=product_name,
                     allow_people=allow_people, product=script.product,
                 )
+            result = lock.result if lock is not None else ""        # نتیجهٔ کارِ کالا: از این‌جا به بعد یک ویدیوی معمولیِ بی‌کالاست
+            if result:
+                lock = None
+            shown_photo = None if result else product_image_path     # کالایی در این نما نیست که با عکسش مقایسه شود
+            # آدمی که تنها خوابیده: دوربینِ عمقی داخلِ عکس حرکت می‌کند، نه مدلِ ویدیو (که صورتِ خواب را به حرف و خمیازه می‌انداخت)
+            rests = (lock is None and not result and allow_people and not scene_state.speaks_on_camera(scene)
+                     and framing.sleeps_alone(scene.visual_prompt or ""))
             segment.save()
             # Safe mode renders once and asks; Auto mode may re-roll a segment
             # QC rejects, a bounded number of times, and keeps the best.
-            attempt_limit = auto_attempts if job.mode == Job.Mode.AUTO else 1
+            attempt_limit = auto_attempts if job.mode == Job.Mode.AUTO and not rests else 1      # دوربینِ عمقی هر بار همان را می‌سازد
             best = None
             try:
                 uploaded_name = client.upload_image(anchor_path)
@@ -1654,6 +1693,7 @@ def generate_video_task(self, job_id, script_id):
                     )
                     if lock is not None:
                         positive = product_lock.plate_prompt(lock.stage, attempt_no)
+                    positive = result or positive
                     seed = random.randint(1, 2**31)
                     patched = patch_workflow(
                         graph_template,
@@ -1677,7 +1717,7 @@ def generate_video_task(self, job_id, script_id):
                     # stays unrun.
                     measurement = metrics.measured(
                         RenderMetric.Kind.VIDEO_SEGMENT,
-                        "wan22_i2v@v1",
+                        "depth_camera@v1" if rests else "wan22_i2v@v1",
                         output_units=scene.duration,
                         job=job,
                         store=script.store,
@@ -1687,7 +1727,11 @@ def generate_video_task(self, job_id, script_id):
                         },
                     )
                     with measurement:
-                        video_path = client.generate(patched, out_dir, filename=rendered_name if lock is None else f"plate_{rendered_name}")
+                        if rests:
+                            video_path = autofix.photo_move(anchor_path, Path(out_dir) / rendered_name, width=script.frame[0], height=script.frame[1], fps=WAN_FPS,
+                                                            seconds=scene.duration, store=script.store, job=job, breath=framing.BREATH, queue_s=1800)
+                        else:
+                            video_path = client.generate(patched, out_dir, filename=rendered_name if lock is None else f"plate_{rendered_name}")
                     lock_report = None
                     if lock is not None:                   # کالای واقعی روی هر قاب
                         lock_report = product_lock.compose(video_path, lock, Path(out_dir) / rendered_name, index=scene.index, frames_wanted=scene.duration * WAN_FPS + 1)
@@ -1714,7 +1758,7 @@ def generate_video_task(self, job_id, script_id):
                         video_path,
                         out_dir,
                         store=script.store,
-                        product_image_path=product_image_path,
+                        product_image_path=shown_photo,
                         scene_note=scene_note,
                         job=job,
                         mouth_check=watch_mouth,
@@ -1737,7 +1781,7 @@ def generate_video_task(self, job_id, script_id):
                             # 77 into a 100.
                             after = qc.check_segment(
                                 fixed.path, out_dir, store=script.store,
-                                product_image_path=product_image_path,
+                                product_image_path=shown_photo,
                                 scene_note=scene_note, job=job,
                                 use_vision=False, reuse_vision=report,
                                 mouth_check=watch_mouth,
@@ -1820,11 +1864,11 @@ def generate_video_task(self, job_id, script_id):
                 report = chosen["report"]
                 video_path = chosen["video_path"]
                 # نگهبانِ همهٔ فریم‌ها: بازهٔ خراب پیدا و تعمیر می‌شود؛ پیش از انتخابِ فریمِ لنگر، تا صحنهٔ بعد از فایلِ سالم شروع کند
-                video_path, report, auto_record = _autofix_segment(
+                video_path, report, auto_record = (video_path, report, None) if rests else _autofix_segment(
                     job, script, scene, chosen, report, out_dir=out_dir, client=client, graph_template=graph_template,
                     manifest=manifest, uploaded_name=uploaded_name, anchor_path=anchor_path, lock=lock,
-                    allow_people=allow_people, product_image_path=product_image_path, scene_note=scene_note,
-                    watch_mouth=watch_mouth, state=state, product_name=product_name,
+                    allow_people=allow_people, product_image_path=shown_photo, scene_note=scene_note,
+                    watch_mouth=watch_mouth, state=state, product_name=product_name, result=result,
                 )
                 if auto_record and auto_record.get("changed") and chosen["original_path"] is None:
                     chosen["original_path"] = chosen["video_path"]
@@ -1863,7 +1907,7 @@ def generate_video_task(self, job_id, script_id):
                 identity_axes = [
                     report.axis(name) for name in ("ثبات محصول", "ثبات شخصیت")
                 ]
-                if (report.vision_checked and not report.needs_regeneration
+                if (not result and report.vision_checked and not report.needs_regeneration
                         and all(a is None or a.score >= good for a in identity_axes)):
                     state = scene_state.absorb_observed(state, report.observed)
                 if not allow_people:
@@ -1875,7 +1919,7 @@ def generate_video_task(self, job_id, script_id):
                 }
                 segment.metadata = {
                     **metadata,
-                    "workflow": "wan22_i2v@v1" + ("+product_lock" if chosen["lock"] else ""),
+                    "workflow": "depth_camera@v1" if rests else "wan22_i2v@v1" + ("+product_lock" if chosen["lock"] else ""),
                     "product_lock": chosen["lock"],
                     "positive": chosen["positive"],
                     "negative": chosen["negative"],

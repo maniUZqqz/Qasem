@@ -1,18 +1,15 @@
-"""تدوینِ خودکار: برداشت‌ها ⇐ ویدیوی تبلیغاتیِ ۹:۱۶ (یا ۱:۱). همه روی سرورِ سایت با ffmpeg (nice).
+"""تدوینِ خودکار: برداشت‌ها ⇐ ویدیوی تبلیغاتیِ ۹:۱۶ (یا ۱:۱) و پوستر. همه روی سرورِ سایت با ffmpeg.
 
-۱. بهترین برداشتِ هر نما (پذیرفته‌شده، بیشترین امتیاز).
-۲. برش به اندازهٔ برنامه (نیم‌ثانیهٔ اولِ لرزانِ «ضبط را زدم» کنار می‌رود).
-۳. لرزش‌گیری با vidstab (دو گذر) اگر ffmpeg دارد.
-۴. اصلاحِ نور و رنگ از روی روشناییِ اندازه‌گیری‌شدهٔ همان برداشت (eq).
-۵. کادر: پُرکردنِ ۹:۱۶؛ برداشتِ افقی روی نسخهٔ محوشدهٔ خودش.
-۶. متنِ هر نما (نام، ویژگی‌ها) به شکلِ PNG ِ راست‌به‌چپ روی تصویر با محو شدن.
-۷. ترتیبِ برنامه + گذار (xfade) + کارتِ پایانی (همان طرحِ پوستر: نام، قیمت، دعوت به خرید، لوگو).
-۸. گویندهٔ اختیاری (موتورِ گفتارِ سایت) + موسیقی از کتابخانهٔ صدا با داکینگ (services.audio.music).
+ویدیو از دو راه:
+
+* راهِ اصلی: `cut.make`، همان موتورِ تبلیغی که تدوینِ خودکارِ ادیتور دارد (بهترین ثانیه‌ها، برش روی ضرب، قاب روی کالا، صدای خودِ فیلم).
+* راهِ ساده (`_simple`)، فقط وقتی آن خطا داد: چند ثانیه از هر برداشت، متن در PNG، گذار و کارتِ پوستر.
+
+پیش و پس از هر دو یکی است: صدای گوینده (اختیاری)، انتخابِ بهترین برداشتِ هر نما (`chosen_takes`)، بلندیِ صدا و تصویرِ بندانگشتی.
 """
 # ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
-# اجزای اصلی: fit_graph، grade_filter، caption_png، segment_video، segment_still، join، add_audio، music_path و 2 مورد
-# دیگر
-# وابسته به: ai.models، shoot.media، shoot.models، shoot.poster، shoot.services، shoot.voice، services.audio و 3 مورد
+# اجزای اصلی: render_video، chosen_takes، _with_director، _simple، fit_graph، caption_png، segment_video، join، render_poster
+# وابسته به: ai.models، shoot.cut، shoot.media، shoot.models، shoot.poster، shoot.services، shoot.voice، services.audio و 3 مورد
 # دیگر
 # توسط: shoot.tasks، shoot.views
 # آزمون‌ها: shoot.tests
@@ -37,7 +34,8 @@ logger = logging.getLogger(__name__)
 SIZES = {"9:16": (1080, 1920), "1:1": (1080, 1080), "4:5": (1080, 1350)}
 FPS = 30
 XF = 0.4
-TRANSITIONS = {"fade": "fade", "slide": "slideleft", "zoom": "zoomin", "dissolve": "dissolve", "none": ""}
+TRANSITIONS = {"none": "", "fade": "fade", "slide": "slideleft", "zoom": "zoomin", "dissolve": "dissolve"}
+FILM_CARD = "film"           # «کارتِ پایانی روی خودِ فیلم»، به‌جای یکی از طرح‌های پوستر
 MIN_SEG = 1.2
 STILL_SECONDS = 2.6
 MAX_STILLS = 4
@@ -147,27 +145,12 @@ def _encode_args(out: Path) -> list:
     return ["-an", "-r", str(FPS), "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", out]
 
 
-def segment_video(take: ShootTake, start: float, dur: float, W: int, H: int, work: Path, idx: int,
-                  caption: Path | None, stabilize: bool) -> Path:
-    """یک تکهٔ ویدیو را از برداشت می‌بُرد، به اندازهٔ W×H درمی‌آورد، کپشن می‌چسباند و می‌نویسد.
-    ورودی: take: ShootTake، start: float، dur: float، W: int، H: int، work: Path، idx: int، …؛
-    خروجی: Path.
-    فراخوانی‌ها: media.abs_path، grade_filter، media.run_ff، fit_graph، _caption_tail،
-    _encode_args.
-    """
-    src = media.abs_path(take.file)
+def segment_video(take: ShootTake, start: float, dur: float, W: int, H: int, work: Path, idx: int, caption: Path | None) -> Path:
+    """یک تکه از برداشت را می‌بُرد، به اندازهٔ W×H درمی‌آورد، نور را درست می‌کند و کپشن را می‌چسباند. خروجی: فایلِ همان تکه."""
     out = work / f"seg{idx:02d}.mp4"
-    pre = f"[0:v]fps={FPS},format=yuv420p[src];" + fit_graph(take.width, take.height, W, H, "src", "fit")
-    stab = ""
-    if stabilize:
-        trf = work / f"seg{idx:02d}.trf"
-        media.run_ff(["-y", "-ss", f"{start:.2f}", "-t", f"{dur:.2f}", "-i", src, "-filter_complex",
-                      pre + f";[fit]vidstabdetect=shakiness=6:accuracy=12:result={trf}[d]", "-map", "[d]",
-                      "-f", "null", "-"])
-        stab = f"vidstabtransform=input={trf}:smoothing=12:zoom=3:optzoom=0,unsharp=5:5:0.5:3:3:0.2,"
-    grade = grade_filter((take.checks or {}).get("metrics", {}).get("brightness"))
-    graph = pre + f";[fit]{stab}{grade},format=yuv420p[g]"
-    args = ["-y", "-ss", f"{start:.2f}", "-t", f"{dur:.2f}", "-i", src]
+    graph = (f"[0:v]fps={FPS},format=yuv420p[src];" + fit_graph(take.width, take.height, W, H, "src", "fit")
+             + f";[fit]{grade_filter((take.checks or {}).get('metrics', {}).get('brightness'))},format=yuv420p[g]")
+    args = ["-y", "-ss", f"{start:.2f}", "-t", f"{dur:.2f}", "-i", media.abs_path(take.file)]
     if caption:
         args += ["-loop", "1", "-t", f"{dur:.2f}", "-i", caption]
         graph += ";" + _caption_tail(dur)
@@ -266,6 +249,17 @@ def settle_audio(path: Path) -> dict:
         return {}
 
 
+def with_sound(path: Path) -> None:
+    """فیلمِ بی‌صدا یک مسیرِ صدای خالی می‌گیرد (تصویر دست نمی‌خورد)؛ اینستاگرام و بعضی گوشی‌ها فایلِ بی مسیرِ صدا را نمی‌پذیرند."""
+    from services.video.ffmpeg import probe_video
+
+    if probe_video(path).get("has_audio"):
+        return
+    out = path.with_name("sound-" + path.name)
+    media.run_ff(["-y", "-i", path, "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "96k", "-shortest", "-movflags", "+faststart", out])
+    out.replace(path)
+
+
 def _trim_window(take_dur: float, want: float) -> tuple[float, float]:
     """پنجرهٔ برش (شروع، مدت) را برای برداشتی به درازای take_dur و مدتِ دلخواه تعیین می‌کند.
     ورودی: take_dur: float، want: float؛ خروجی: tuple[float, float].
@@ -322,7 +316,6 @@ def _render_video(output: ShootOutput, user, progress, take_slot) -> dict:
     اثر: نوشتن در دیتابیس؛ نوشتن/حذفِ فایل یا پوشه؛ خطا: ValueError؛ فراخوانی‌ها:
     media.abs_path، work.mkdir، media.capabilities، progress، poster.compose، card.save.
     """
-    from services.audio import music as music_mod
     from services.video.ffmpeg import probe_duration
 
     from . import voice
@@ -355,112 +348,35 @@ def _render_video(output: ShootOutput, user, progress, take_slot) -> dict:
             voice_mp3 = None
 
     take_slot()
-    # ── نماها
-    shots = plan.get("video") or []
-    segments: list[tuple[Path, float]] = []
-    used = []
-    for i, shot in enumerate(shots):
-        take = best_take(session, shot["key"])
-        if take is None or take.kind != ShootTake.Kind.VIDEO:
-            notes.append(f"نمای «{shot.get('title')}» برداشتِ پذیرفته نداشت ⇐ کنار رفت.")
-            continue
-        progress(0.1 + 0.55 * i / max(1, len(shots)), f"تدوینِ نمای {i + 1} از {len(shots)}: {shot.get('title')}")
-        start, dur = _trim_window(take.duration, float(shot.get("duration") or 4))
-        k = len(segments)
-        if k == 0:
-            cap_text = headline
-        elif isinstance(texts.get("features"), list):
-            # متن‌هایی که کاربر در فرمِ تدوین عوض کرد بر متنِ برنامه مقدم است
-            cap_text = feats[k - 1] if k - 1 < len(feats) else ""
-        else:
-            cap_text = shot.get("caption") or ""
-        cap_text = spoken_fact(cap_text)
-        cap = caption_png(cap_text, W, H, work / f"cap{i:02d}.png", style="title" if k == 0 else "lower")
-        try:
-            seg = segment_video(take, start, dur, W, H, work, len(segments), cap, stabilize)
-        except Exception as exc:  # noqa: BLE001
-            if not stabilize:
-                raise
-            notes.append(f"لرزش‌گیریِ نمای {i + 1} نشد ({str(exc)[:80]}) ⇐ بی‌لرزش‌گیری.")
-            seg = segment_video(take, start, dur, W, H, work, len(segments), cap, False)
-        segments.append((seg, dur))
-        used.append({"shot": shot["key"], "take": take.pk, "start": round(start, 2), "seconds": round(dur, 2),
-                     "score": take.score})
-
-    # ── عکس‌ها وقتی ویدیو کم است
-    photo_takes = []
-    for shot in plan.get("photos") or []:
-        t = best_take(session, shot["key"])
-        if t is not None and t.kind == ShootTake.Kind.PHOTO:
-            photo_takes.append((shot, t))
-    if len(segments) < 3 and photo_takes:
-        for shot, t in photo_takes[:max(0, MAX_STILLS - len(segments))]:
-            k = len(segments)
-            cap_text = headline if k == 0 else spoken_fact(feats[k - 1] if k - 1 < len(feats) else "")
-            cap = caption_png(cap_text, W, H, work / f"capp{k:02d}.png", style="title" if k == 0 else "lower")
-            progress(0.6, f"عکسِ «{shot.get('title')}» به‌عنوانِ نما")
-            segments.append((segment_still(media.abs_path(t.file), STILL_SECONDS, W, H, work, k, cap), STILL_SECONDS))
-            used.append({"shot": shot["key"], "take": t.pk, "still": True, "seconds": STILL_SECONDS})
-    if not segments:
-        raise ValueError("هیچ برداشتِ پذیرفته‌ای نیست؛ اول دست‌کم یک نمای ویدیو یا یک عکس بگیرید.")
-
-    # ── کارتِ پایانی (همان طرحِ پوستر)
-    progress(0.7, "کارتِ پایانی")
-    best_photo = photo_takes[0][1] if photo_takes else None
-    if best_photo is not None:
-        base_img = Image.open(media.abs_path(best_photo.file)).convert("RGB")
-    else:
-        frame = work / "outro_src.jpg"
-        last = media.abs_path(best_take(session, used[0]["shot"]).file)
-        media.run_ff(["-y", "-ss", "1", "-i", last, "-frames:v", "1", frame])
-        base_img = Image.open(frame).convert("RGB")
-    card = poster.compose_any(base_img, size=(W, H), template=opts.get("template") or "bold",
-                          texts={"title": headline, "features": [], "price": texts.get("price", plan.get("ad", {})
-                                                                                   .get("price", "")),
-                                 "cta": texts.get("cta") or plan.get("ad", {}).get("cta", ""),
-                                 "contact": texts.get("contact", poster.contact_line(session.store))},
-                          logo=poster.store_logo(session.store) if opts.get("logo", True) else None,
-                          brand=poster.brand_color(session.store), store_name=session.store.name)
-    card_path = work / "outro.png"
-    card.save(card_path)
-    est = sum(d for _p, d in segments) - XF * len(segments)
-    outro_dur = 3.0
-    if voice_dur and voice_dur + 1.4 > est + outro_dur:
-        outro_dur = min(8.0, voice_dur + 1.4 - est)
-    segments.append((segment_still(card_path, outro_dur, W, H, work, len(segments), None, zoom=False), outro_dur))
-
-    # ── چسباندن + گذار
-    progress(0.78, "چسباندنِ نماها و گذارها")
-    silent = work / "silent.mp4"
-    total = join(segments, silent, opts.get("transition") or "fade")
-    steps += [
-        {"step": "انتخابِ بهترین برداشت و برش به اندازهٔ برنامه", "where": "سرورِ سایت"},
-        {"step": "لرزش‌گیری (vidstab)" if stabilize else "لرزش‌گیری (خاموش یا در دسترس نیست)",
-         "where": "سرورِ سایت (ffmpeg)"},
-        {"step": "اصلاحِ نور و رنگ، کادرِ " + output.aspect + "، متن‌ها، گذارها", "where": "سرورِ سایت (ffmpeg)"},
-    ]
-
-    # ── صدا
-    progress(0.88, "صدا: گوینده و موسیقی")
-    with_audio = work / "with_audio.mp4"
-    add_audio(silent, with_audio, total, voice_mp3)
-    final = work / "final.mp4"
     mpath, mtitle = music_path(session.store, opts.get("music"))
     if opts.get("music") and mpath is None:
         notes.append("موسیقیِ انتخاب‌شده در کتابخانه پیدا نشد ⇐ بی‌موسیقی.")
-    if mpath is not None:
-        try:
-            level = float(opts.get("music_level_db", music_mod.MUSIC_DB))
-            music_mod.under_narration(with_audio, music_mod.Track(path=mpath, level_db=level), final,
-                                      duck=voice_mp3 is not None)
-            steps.append({"step": f"موسیقی «{mtitle}»" + (" با داکینگ زیرِ گوینده" if voice_mp3 else ""),
-                          "where": "سرورِ سایت (ffmpeg)"})
-        except Exception as exc:  # noqa: BLE001
-            notes.append(f"موسیقی ننشست ({str(exc)[:120]}).")
-            final = with_audio
-    else:
-        final = with_audio
-    loud = settle_audio(final) if (voice_mp3 is not None or mpath is not None) else {}
+    final, loud = work / "final.mp4", {}
+    job = {"session": session, "plan": plan, "opts": opts, "texts": texts, "headline": headline, "feats": feats, "size": (W, H), "aspect": output.aspect, "work": work,
+           "stabilize": stabilize, "voice": (voice_mp3, voice_dur) if voice_mp3 else None, "music": (mpath, mtitle) if mpath else None, "progress": progress}
+    chosen = chosen_takes(job, notes)
+    if not chosen:
+        raise ValueError("هیچ برداشتِ پذیرفته‌ای نیست؛ اول دست‌کم یک نمای ویدیو یا یک عکس بگیرید.")
+    try:
+        made = _with_director(job, chosen, final)
+        total, used = made["seconds"], made["segments"]
+        notes += made["notes"]
+        steps += [
+            {"step": "پیدا کردنِ بهترین ثانیه‌های هر برداشت و برش روی ضربِ آهنگ" if mpath else "پیدا کردنِ بهترین ثانیه‌های هر برداشت و برش", "where": "سرورِ سایت"},
+            {"step": "لرزش‌گیریِ نماهایی که دست در آن‌ها لرزیده بود" if made["stabilized"] else "هیچ نمایی لرزش‌گیری نخواست" if stabilize else "لرزش‌گیری خاموش بود", "where": "سرورِ سایت (ffmpeg)"},
+            {"step": f"نور و رنگِ هر نما، قابِ {output.aspect} روی خودِ کالا، متن‌ها و کارتِ پایانی", "where": "سرورِ سایت (ffmpeg)"},
+        ]
+        stabilize = made["stabilized"]
+        if mpath:
+            steps.append({"step": f"موسیقی «{mtitle}»" + (" که زیرِ حرف کم می‌شود" if voice_mp3 or any(s.get("talk") for s in used) else ""), "where": "سرورِ سایت (ffmpeg)"})
+    except Exception as exc:  # noqa: BLE001 — مشتری بی‌فیلم نمی‌ماند: تدوینِ ساده‌ترِ قبلی همان برداشت‌ها را می‌چسباند
+        logger.exception("shoot: the director's cut of output %s failed", output.pk)
+        notes.append(f"تدوینِ کامل نشد ({str(exc)[:120]}) ⇐ تدوینِ ساده.")
+        stabilize = False
+        total, used = _simple(job, chosen, final, notes, steps)
+    if voice_mp3 is not None or mpath is not None or any(s.get("talk") for s in used):
+        loud = settle_audio(final)
+    with_sound(final)
     if loud:
         steps.append({"step": "بلندیِ صدا به اندازهٔ شبکه‌های اجتماعی", "where": "سرورِ سایت (ffmpeg)"})
 
@@ -480,6 +396,106 @@ def _render_video(output: ShootOutput, user, progress, take_slot) -> dict:
         "seconds": round(total, 1), "render_seconds": round(time.monotonic() - t0, 1), "segments": used,
         "stabilized": stabilize, "voice_engine": voice_engine, "loudness": loud, "music": mtitle, "notes": notes, "steps": steps,
         "size": dest.stat().st_size}}
+
+
+def chosen_takes(job: dict, notes: list[str]) -> list[dict]:
+    """بهترین برداشتِ هر نمای برنامه، به ترتیب: [{key, title, path, kind, caption, seconds, take, score, row}]؛ وقتی فیلم کم است عکس‌ها هم می‌آیند.
+
+    متنِ نمای اول تیتر است؛ متنِ بقیه ویژگیِ همان نما (ویژگی‌هایی که کاربر در فرم عوض کرد بر متنِ برنامه مقدم است)."""
+    session, plan, feats = job["session"], job["plan"], job["feats"]
+    own = isinstance(job["texts"].get("features"), list)
+    out: list[dict] = []
+
+    def add(shot: dict, take, seconds: float) -> None:
+        """یک برداشت را با متنش به فهرست می‌افزاید."""
+        k = len(out)
+        nth = feats[k - 1] if 0 < k <= len(feats) else ""
+        text = job["headline"] if k == 0 else nth if own or take.kind == ShootTake.Kind.PHOTO else shot.get("caption") or ""
+        out.append({"key": shot["key"], "title": shot.get("title") or "", "path": media.abs_path(take.file), "kind": take.kind, "caption": spoken_fact(text), "seconds": seconds,
+                    "take": take.pk, "score": take.score, "row": take})
+
+    for shot in plan.get("video") or []:
+        take = best_take(session, shot["key"])
+        if take is None or take.kind != ShootTake.Kind.VIDEO:
+            notes.append(f"نمای «{shot.get('title')}» برداشتِ پذیرفته نداشت ⇐ کنار رفت.")
+            continue
+        add(shot, take, float(shot.get("duration") or 4))
+    if len(out) < 3:
+        for shot in plan.get("photos") or []:
+            take = best_take(session, shot["key"])
+            if len(out) < MAX_STILLS and take is not None and take.kind == ShootTake.Kind.PHOTO:
+                add(shot, take, STILL_SECONDS)
+    return out
+
+
+def _with_director(job: dict, chosen: list[dict], out: Path) -> dict:
+    """فیلم با موتورِ تبلیغِ کارگردان (`cut.make`). طرحِ «film» یعنی کارتِ پایانی روی خودِ فیلم؛ هر طرحِ دیگر همان کارتِ پوستر است."""
+    from . import cut
+
+    opts, session = job["opts"], job["session"]
+    card = None
+    if opts.get("template") in poster.TEMPLATES:
+        card = job["work"] / "outro.png"
+        _poster_card(job, chosen).save(card)
+    return cut.make(session, chosen, out, aspect=job["aspect"], size=job["size"], work=job["work"], texts=job["texts"], headline=job["headline"], transition=opts.get("transition") or "none",
+                    stabilize=job["stabilize"], voice=job["voice"], music=job["music"], music_db=max(-30.0, min(-9.0, float(opts.get("music_level_db") or -24) + 6)) if job["voice"] else None,      # the form speaks of the level UNDER a voice; −24 there is the editor's −18
+                    logo=poster.store_logo(session.store) if opts.get("logo", True) and card is None else None, card=card, progress=job["progress"])
+
+
+def _poster_card(job: dict, chosen: list[dict]) -> Image.Image:
+    """کارتِ پایانی با همان طرحِ پوستر (نام، قیمت، دعوت به خرید، نشانی، لوگو) روی بهترین عکس، وگرنه روی یک قاب از نمای اول."""
+    session, texts, ad = job["session"], job["texts"], job["plan"].get("ad") or {}
+    photo = next((best_take(session, s["key"]) for s in job["plan"].get("photos") or [] if (best_take(session, s["key"]) or ShootTake()).kind == ShootTake.Kind.PHOTO), None)
+    if photo is not None:
+        base = Image.open(media.abs_path(photo.file)).convert("RGB")
+    else:
+        frame = job["work"] / "outro_src.jpg"
+        media.run_ff(["-y", "-ss", "1", "-i", chosen[0]["path"], "-frames:v", "1", frame])
+        base = Image.open(frame).convert("RGB")
+    template = job["opts"].get("template")
+    return poster.compose_any(base, size=job["size"], template=template if template in poster.TEMPLATES else "bold",
+                              texts={"title": job["headline"], "features": [], "price": texts.get("price", ad.get("price", "")), "cta": texts.get("cta") or ad.get("cta", ""),
+                                     "contact": texts.get("contact", poster.contact_line(session.store))},
+                              logo=poster.store_logo(session.store) if job["opts"].get("logo", True) else None, brand=poster.brand_color(session.store), store_name=session.store.name)
+
+
+def _simple(job: dict, chosen: list[dict], out: Path, notes: list[str], steps: list[dict]) -> tuple[float, list[dict]]:
+    """تدوینِ سادهٔ پیش از ۴٫۶۲، فقط برای وقتی که موتورِ تبلیغ خطا داد: چند ثانیه از هر برداشت، متن، گذار و کارتِ پوستر. خروجی: (ثانیه، نماها)."""
+    from services.audio import music as music_mod
+
+    (W, H), work, progress, opts = job["size"], job["work"], job["progress"], job["opts"]
+    segments: list[tuple[Path, float]] = []
+    used = []
+    for k, shot in enumerate(chosen):
+        take = shot["row"]
+        progress(0.5 + 0.2 * k / len(chosen), f"تدوینِ سادهٔ نمای {k + 1} از {len(chosen)}")
+        cap = caption_png(shot["caption"], W, H, work / f"cap{k:02d}.png", style="title" if k == 0 else "lower")
+        if take.kind == ShootTake.Kind.PHOTO:
+            segments.append((segment_still(shot["path"], STILL_SECONDS, W, H, work, k, cap), STILL_SECONDS))
+            used.append({"shot": shot["key"], "take": take.pk, "still": True, "seconds": STILL_SECONDS})
+            continue
+        start, dur = _trim_window(take.duration, shot["seconds"])
+        segments.append((segment_video(take, start, dur, W, H, work, k, cap), dur))
+        used.append({"shot": shot["key"], "take": take.pk, "start": round(start, 2), "seconds": round(dur, 2), "score": take.score})
+    card = work / "outro.png"
+    _poster_card(job, chosen).save(card)
+    voice = job["voice"]
+    est, outro = sum(d for _p, d in segments) - XF * len(segments), 3.0
+    if voice and voice[1] + 1.4 > est + outro:
+        outro = min(8.0, voice[1] + 1.4 - est)
+    segments.append((segment_still(card, outro, W, H, work, len(segments), None, zoom=False), outro))
+    silent, sounded = work / "silent.mp4", work / "with_audio.mp4"
+    total = join(segments, silent, opts.get("transition") or "fade")
+    add_audio(silent, sounded, total, voice[0] if voice else None)
+    if job["music"]:
+        try:
+            music_mod.under_narration(sounded, music_mod.Track(path=job["music"][0], level_db=float(opts.get("music_level_db") or music_mod.MUSIC_DB)), out, duck=bool(voice))
+            steps.append({"step": f"موسیقی «{job['music'][1]}»", "where": "سرورِ سایت (ffmpeg)"})
+            return total, used
+        except Exception as exc:  # noqa: BLE001
+            notes.append(f"موسیقی ننشست ({str(exc)[:120]}).")
+    sounded.replace(out)
+    return total, used
 
 
 def render_poster(output: ShootOutput, user=None, progress=lambda f, m: None) -> dict:

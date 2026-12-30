@@ -488,5 +488,99 @@ class Registering(Base):
         self.assertTrue(warns)
 
 
+class PairedWorker(Base):
+    """1.1: این رایانه با سایتِ InstAI جفت است: کارگرِ پنهان روشن می‌ماند، وسطِ کار به‌روز نمی‌شود و با کنسول مکث می‌کند."""
+
+    def paired(self, version="0.40.0", **now):
+        """یک پوشهٔ InstAIِ جفت‌شده؛ now: محتوای now.json."""
+        d = make_instai(os.path.join(self.desk, "Instai-main"), version, bat=NEW_BAT, updater=True, port=free_port())
+        os.makedirs(os.path.join(d, "data-worker"))
+        with open(os.path.join(d, "data-worker", "worker.json"), "w") as fh:
+            json.dump({"server": "https://site.test", "token": "t", "name": "pc"}, fh)
+        if now:
+            self.say(d, **now)
+        return d
+
+    def say(self, d, **now):
+        """now.json را می‌نویسد."""
+        with open(os.path.join(d, "data-worker", "now.json"), "w", encoding="utf-8") as fh:
+            json.dump(now, fh)
+
+    def order(self, d):
+        """control.json یا {}."""
+        return IJ.read_json(os.path.join(d, "data-worker", "control.json"), {}) or {}
+
+    def test_an_unpaired_pc_has_no_worker(self):
+        """جفت نشده ⇒ همان رفتارِ قبلی؛ گزارش هم چیزی نمی‌گوید."""
+        d = make_instai(os.path.join(self.desk, "Instai-main"), "0.40.0", bat=NEW_BAT, updater=True, port=free_port())
+        self.assertIsNone(IJ.worker_now(d))
+        self.assertFalse(IJ.hold_worker(0, "x", folder=d))
+        svc = self.service()
+        self.assertEqual(svc.tick(now=1.0, start=lambda f: True, get_remote=lambda: "0.40.0"), "starting")
+        self.assertIsNone(svc.report()["worker"])
+
+    def test_the_worker_is_kept_running_and_the_studio_is_not_started(self):
+        """خاموش است ⇒ روشن می‌شود، ولی نه هر دو دقیقه یک بار؛ استودیوی کامل (START.bat) روشن نمی‌شود."""
+        d = self.paired()
+        svc, started, studio = self.service(), [], []
+        go = dict(start=lambda f: studio.append(f) or True, start_paired=lambda f: started.append(f) or True, get_remote=lambda: "0.40.0")
+        self.assertEqual(svc.tick(now=1000.0, **go), "worker_starting")
+        self.assertEqual(svc.tick(now=1120.0, **go), "worker_starting")
+        self.assertEqual((started, studio), ([d], []))
+        self.assertEqual(svc.tick(now=1400.0, **go), "worker_starting")
+        self.assertEqual(len(started), 2, "it did not come up in five minutes: once more")
+        svc.tick(now=1800.0, **go)
+        self.assertEqual(len(started), 2, "then with patience")
+        self.say(d, at=1900.0, state="idle", version="0.40.0", server="https://site.test")
+        self.assertEqual(svc.tick(now=1910.0, **go), "worker_ok")
+        self.assertEqual(svc.worker_started, 0.0)
+        self.assertEqual(self.service(NM_INSTAI_START="0").tick(now=9999.0, **go), "worker_off")
+
+    def test_an_update_waits_for_the_end_of_the_task(self):
+        """نسخهٔ تازه ⇒ از کارگر خواسته می‌شود بعد از کارش بسته شود؛ کد زیرِ پای کارگرِ روشن عوض نمی‌شود."""
+        d = self.paired("0.40.0", at=1000.0, state="working", task={"title": "نوشتنِ متن"})
+        svc, updates = self.service(), []
+        IJ.hold_worker(0, "کنسول", folder=d)
+        st = svc.tick(now=1010.0, update=self.fail, start=self.fail, start_paired=lambda f: updates.append(f), get_remote=lambda: "0.41.0")
+        self.assertEqual((st, updates), ("worker_updating", []))
+        self.assertTrue(self.order(d)["quit"] and "pause_until" in self.order(d), "the pause of the owner stays")
+
+    def test_hold_and_release(self):
+        """مکث و ادامه فقط کلیدهای خودشان را عوض می‌کنند."""
+        d = self.paired("0.40.0")
+        self.assertTrue(IJ.hold_worker(1234.0, "کنسول", folder=d))
+        self.assertEqual(self.order(d), {"pause_until": 1234.0, "by": "کنسول", "requeue": True})
+        IJ.worker_order(d, quit=True)
+        self.assertTrue(IJ.release_worker(folder=d))
+        self.assertEqual(self.order(d), {"quit": True})
+        IJ.worker_order(d, quit=None)
+        self.assertFalse(os.path.exists(os.path.join(d, "data-worker", "control.json")))
+
+    def test_an_old_file_means_off(self):
+        """now.jsonِ کهنه یا خراب ⇒ خاموش."""
+        d = self.paired("0.40.0", at=1000.0, state="working", task={"title": "x"})
+        self.assertTrue(IJ.worker_now(d, 1030.0)["alive"])
+        w = IJ.worker_now(d, 1000.0 + IJ.WORKER_FRESH_S + 1)
+        self.assertEqual((w["alive"], w["state"], w["task"]), (False, "off", None))
+        with open(os.path.join(d, "data-worker", "now.json"), "w") as fh:
+            fh.write("[1")
+        self.assertFalse(IJ.worker_now(d, 1000.0)["alive"])
+
+    def test_the_hidden_start(self):
+        """START-WORKER.bat بی پنجره و بی سؤال، با لاگِ خودش؛ جز ویندوز هیچ."""
+        d = self.paired("0.40.0")
+        with open(os.path.join(d, "START-WORKER.bat"), "w") as fh:
+            fh.write("x")
+        calls = []
+        with mock.patch.object(IJ, "IS_WIN", True), mock.patch.dict(os.environ, {"INSTAI_NO_UPDATE": "1"}):
+            self.assertTrue(IJ.start_worker(d, popen=lambda cmd, **kw: calls.append((cmd, kw))))
+        cmd, kw = calls[0]
+        self.assertEqual(cmd, ["cmd", "/c", "START-WORKER.bat"])
+        self.assertEqual((kw["env"]["INSTAI_NO_PAUSE"], "INSTAI_NO_UPDATE" in kw["env"], kw["cwd"]), ("1", False, d))
+        self.assertTrue(kw["creationflags"] & 0x08000000)
+        with mock.patch.object(IJ, "IS_WIN", False):
+            self.assertFalse(IJ.start_worker(d, popen=self.fail))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

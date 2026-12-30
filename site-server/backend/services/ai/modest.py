@@ -12,10 +12,10 @@ import re
 
 MODEST_RULE = (
     "- PEOPLE (only if the concept needs one): fully clothed in modest everyday or sports clothing, torso, arms and legs "
-    "covered (a t-shirt and training trousers for an athlete, never shirtless or in underwear); a woman wears a headscarf "
+    "covered (a plain t-shirt and plain long trousers for an athlete, never shirtless or in underwear); a woman wears a headscarf "
     "and loose clothing, never leggings, shorts or a tank top. The picture is published by a business in Iran.\n"
 )
-_CLOTHES = "wearing a sports t-shirt and long training trousers, fully clothed, modest"
+_CLOTHES = "wearing a plain t-shirt and plain long trousers, fully clothed, modest"
 #: لباسِ آقا همان لباسِ جایش است: کشاورز تی‌شرتِ ورزشی نمی‌پوشد (فیلم‌نامهٔ ۴۳ اباوان، ۱۴۰۵/۱۰/۰۶)
 _CLOTHES_PLAIN = "wearing a plain shirt and long trousers, fully clothed, modest"
 _CLOTHES_WORK = "wearing simple long-sleeved work clothes and long trousers, fully clothed, modest"
@@ -68,9 +68,21 @@ _BED = re.compile(r"\b(?:asleep|sleep(?:s|ing)?|napping|(?:l(?:ying|ies|aying)|r
 _MAN = re.compile(r"\b(?:m[ae]n|male|boys?|guys?|father|groom)\b", re.IGNORECASE)
 
 
+#: «لباسِ ورزشی» و «شلوارِ تمرین»: مدلِ عکس و ویدیو با این واژه‌ها نشانِ یک برندِ خارجی روی لباس می‌کشد (کلیپِ خبرِ ورزشی، ۱۴۰۵/۱۰/۰۹). «بی نشان» گفتن هم خودِ
+#: نشان را می‌آورد؛ پس فقط «ساده» گفته می‌شود
+_SPORTY = re.compile(
+    r"\b(?:plain )?((?:(?:light|dark|pale|bright|navy)[- ])?(?:black|white|gr[ae]y|navy|blue|green|beige|brown|red|pink|purple|teal|olive|cream|yellow|orange) )?"
+    r"(?:training|sports?|athletic|track|jogging|gym|workout|running)[- ](t-?shirts?|shirts?|tops?|trousers|pants|shorts|shoes|trainers|sneakers|hoodies?|jackets?)\b", re.IGNORECASE)
+
+
+def unbranded(text: str) -> str:
+    """«a navy sports t-shirt» ⇐ «a plain navy t-shirt»: لباسِ ورزشی با نامِ ساده گفته می‌شود تا نشانِ برند کشیده نشود. ورودی/خروجی: متن."""
+    return _SPORTY.sub(lambda m: f"plain {m.group(1) or ''}{m.group(2)}", str(text or ""))
+
+
 def _loosen(text: str) -> str:
     """لباسِ تنگ/کوتاهِ متن را گشاد و بلند می‌کند؛ تی‌شرت فقط وقتی عوض می‌شود که همهٔ آدم‌های متن خانم باشند. ورودی/خروجی: پرامپت."""
-    text = _LEGS.sub("loose training trousers", text)
+    text = _LEGS.sub("loose training trousers", text)      # خانم: پایین‌تر گشاد می‌شود؛ آقا: `unbranded` ساده‌اش می‌کند
     who = people_only(text)
     if _WOMAN.search(who) and not _MAN.search(who):
         text = _SPORTSWEAR.sub(lambda m: f"a long loose {m.group(1) + ' ' if m.group(1) else ''}tunic with baggy sweatpants", text)
@@ -107,7 +119,7 @@ def modest_people(prompt: str, loosen: bool = True) -> str:
     text = re.sub(r"\s+([,.;])", r"\1", re.sub(r"(?:,\s*){2,}", ", ", _SKIN.sub("", _BARE.sub("", text)))).strip()
     if "fully clothed" in text.lower():
         return text
-    text = _loosen(text) if loosen else text
+    text = unbranded(_loosen(text)) if loosen else text
     people = people_only(text)
     woman = bool(_WOMAN.search(people))
     hers = _CLOTHES_SPORT if loosen and _SPORT.search(text) else _CLOTHES_WOMAN

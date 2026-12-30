@@ -34,6 +34,7 @@ needs_bash = unittest.skipUnless(POSIX, "bash لازم است (لینوکس)")
 def run_script(name: str, *args: str, env: dict | None = None, timeout: int = 120) -> subprocess.CompletedProcess:
     """ابزارِ کمکیِ آزمون: run script."""
     full = dict(os.environ)
+    full["NM_NIGHTLY_MIN_MB"] = "0"   # آزمون منتظرِ خالی شدنِ حافظهٔ سرور نماند
     full.update(env or {})
     return subprocess.run(["bash", str(OPS / name), *args], capture_output=True, text=True, timeout=timeout, env=full)
 
@@ -396,6 +397,7 @@ if [ "$1" = "-X" ]; then
   case "$label" in
     apps.good) printf 'Creating test database\\n..s\\n----------------------------------------------------------------------\\nRan 3 tests in 0.010s\\n\\nOK (skipped=1)\\n'; exit 0;;
     apps.red) printf '.F.E\\n======================================================================\\nFAIL: test_a (apps.red.tests.A.test_a)\\n----------------------------------------------------------------------\\nTraceback (most recent call last):\\n  File "x.py", line 1\\nAssertionError: 1 != 2\\n\\n======================================================================\\nERROR: test_b (apps.red.tests.A.test_b)\\n----------------------------------------------------------------------\\nTraceback (most recent call last):\\nOperationalError: boom\\n\\n----------------------------------------------------------------------\\nRan 4 tests in 0.020s\\n\\nFAILED (failures=1, errors=1)\\n'; exit 1;;
+    apps.big) kill -9 $$;;
     apps.crash) printf 'Traceback (most recent call last):\\nImportError: nope\\n'; exit 1;;
   esac
 fi
@@ -459,6 +461,24 @@ exec python3 "$@"
             self.assertEqual(app["tests"], 0)
             self.assertEqual(rep["totals"]["lock_skipped"], 1)
             self.assertEqual(rep["totals"]["red_apps"], 0)
+
+    def test_a_test_closed_for_lack_of_memory_is_skipped_and_not_red(self):
+        """آزمون: سرور حافظه کم آورد و آزمون را بست ⇒ «رد شد»، نه قرمز؛ اپِ بعدی اجرا می‌شود."""
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "backend").mkdir()
+            fake = d / "fakepy"
+            fake.write_text(self.FAKE)
+            fake.chmod(0o755)
+            out = d / "report.json"
+            env = {"NM_ROOT": str(d), "NM_TEST_PYTHON": str(fake), "NM_TEST_REPORT": str(out), "NM_TEST_LOGDIR": str(d / "logs"), "NM_NIGHTLY_MIN_MB": "0",
+                   "NM_HEAVY_LOCK": str(d / "heavy.lock"), "NM_NIGHTLY_LOCK": str(d / "n.lock"), "NM_NIGHTLY_APPS": "big good", "NM_NIGHTLY_SKIP": ""}
+            self.assertEqual(run_script("nm-nightly-tests", env=env).returncode, 0)
+            rep = json.loads(out.read_text(encoding="utf-8"))
+            big, good = rep["apps"]
+            self.assertTrue(big["low_memory"] and big["ok"] and not big["crashed"], big)
+            self.assertEqual(good["tests"], 3)
+            self.assertEqual((rep["totals"]["memory_skipped"], rep["totals"]["red_apps"]), (1, 0))
 
     def test_skip_list_is_honoured(self):
         """آزمون: skip list is honoured."""

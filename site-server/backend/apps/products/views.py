@@ -17,6 +17,7 @@ from .serializers import (
     ProductSerializer,
     ProductVariantSerializer,
 )
+from apps.billing import guards as billing_guards
 from apps.stores import access
 
 
@@ -49,6 +50,16 @@ class ProductViewSet(viewsets.ModelViewSet):
     serializer_class = ProductSerializer
     parser_classes = [JSONParser, MultiPartParser, FormParser]
 
+    def create(self, request, *args, **kwargs):
+        """ساختِ محصول؛ اگر سقفِ محصولِ پلن پر است ۴۰۲ (محصولاتِ موجود دست نمی‌خورند)."""
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        denied = billing_guards.check_products(serializer.validated_data["store"], request.user)
+        if denied:
+            return denied
+        self.perform_create(serializer)
+        return Response(serializer.data, status=status.HTTP_201_CREATED, headers=self.get_success_headers(serializer.data))
+
     def get_queryset(self):
         """تعیینِ queryset (فیلتر دسترسی/جست‌وجو) برای این view
 
@@ -76,7 +87,7 @@ class ProductViewSet(viewsets.ModelViewSet):
         upload = request.FILES.get("image")
         if upload is None:
             return Response(
-                {"error": {"code": "missing_file", "message": "Field 'image' (file) is required."}},
+                {"error": {"code": "missing_file", "message": "فایلِ تصویر را انتخاب کنید."}},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         if upload.size > settings.MAX_UPLOAD_MB * 1024 * 1024:

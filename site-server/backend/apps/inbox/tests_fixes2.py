@@ -363,10 +363,12 @@ class PublicAddressTests(InboxTestCase):
         cfg.save()
         self.assertTrue(views_channels._public_url(request, self.store))
 
-    def test_the_guide_tells_the_owner_about_https(self):
-        """آزمون: «the guide tells the owner about https»"""
-        rows = {c["kind"]: c for c in self.channels()["channels"]}
-        self.assertTrue(any("https" in step for step in rows["WEBCHAT"]["steps"]))
+    def test_https_is_a_warning_when_missing_not_a_chore_in_the_guide(self):
+        """آزمون: «https is a warning when missing not a chore in the guide» (۱۴۰۵/۱۰/۰۸: صاحبِ فروشگاه کاری با سرور ندارد؛ فقط نشانیِ ناامن هشدار می‌گیرد)"""
+        data = self.channels()
+        rows = {c["kind"]: c for c in data["channels"]}
+        self.assertFalse(any("https" in step for step in rows["WEBCHAT"]["steps"]))
+        self.assertTrue(data["public"]["warning"])                 # opened over http (here: localhost): the page says so by itself
         self.assertTrue(any("https" in step for step in rows["BALE"]["steps"]))
 
 

@@ -5,6 +5,8 @@ JSON rendering that never answers a request with an empty body.
 """
 from rest_framework.renderers import JSONRenderer
 
+from . import friendly_errors
+
 # Responses that must NOT carry a body, per HTTP.
 BODYLESS_STATUSES = {204, 304}
 
@@ -31,4 +33,6 @@ class NullableJSONRenderer(JSONRenderer):
             if status_code in BODYLESS_STATUSES or status_code < 200:
                 return b""
             return b"null"
+        if friendly_errors.is_customer((renderer_context or {}).get("request")):
+            data = friendly_errors.scrub(data)
         return super().render(data, accepted_media_type, renderer_context)

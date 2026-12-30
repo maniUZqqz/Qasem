@@ -171,6 +171,8 @@ const fa: FeaturePage[] = [
       "قطعات ۵ ثانیه‌ای که به هم می‌چسبند",
       "صداگذاری فارسی یا انگلیسی، هماهنگ با طول هر صحنه",
       "اتصال نهایی و میکس صدا",
+      "سنجشِ هر قطعه و دوباره‌ساختنِ تکهٔ خراب، وقتی دستگاه پردازش در دسترس است",
+      "دوباره‌ساختنِ فقط همان تکه‌ای که نمی‌پسندید",
     ],
     how: [
       {
@@ -193,8 +195,6 @@ const fa: FeaturePage[] = [
     benefit:
       "ویدیو گران‌ترین قالب محتواست — این کار را از هفته‌ها به یک صف رندر تبدیل می‌کند.",
     planned: [
-      "کنترل کیفیت خودکار هر قطعه با بینایی ماشین",
-      "تعمیر خودکار نقص‌های کوچک با کد، پیش از رندر دوباره",
       "نمایش قطعه‌به‌قطعه و تأیید در حین ساخت",
     ],
     related: ["ai-image-generation", "caption-generation"],
@@ -247,6 +247,8 @@ const fa: FeaturePage[] = [
       "ثبت سفارش و دریافت رسید پرداخت",
       "ارجاع موارد حساس به شما",
       "ساخت تیکت پشتیبانی برای شکایت",
+      "لحن و قوانینِ فروشِ فروشگاهِ خودتان: همیشه چه بگوید، هرگز چه نگوید، تخفیف مجاز است یا نه",
+      "یک صندوقِ پیام برای تلگرام، بله، پیامک (با گوشیِ وصل‌شده)، واتساپ (حسابِ رسمیِ Business) و اینستاگرام (پس از تأییدِ Meta)",
     ],
     how: [
       {
@@ -268,23 +270,20 @@ const fa: FeaturePage[] = [
         "جواب فوری از روی موجودی واقعی، پیشنهاد سایز نزدیک اگر نبود، و ثبت سفارش اگر بود.",
     },
     benefit: "فروشی که به‌خاطر دیر جواب دادن از دست می‌رفت، از دست نمی‌رود.",
-    planned: [
-      "تنظیم لحن و قوانین فروش برای هر فروشگاه",
-      "صندوق واحد برای دایرکت، واتساپ، تلگرام و پیامک",
-    ],
     related: ["product-analysis", "campaigns-publishing"],
   },
   {
     slug: "campaigns-publishing",
     icon: "🚀",
-    title: "کمپین و انتشار خودکار",
+    title: "کمپین و انتشار",
     lead: "از تولید تا انتشار، با تأیید انسانی در وسط.",
     problem:
       "محتوا ساختن نصف کار است. نصف دیگر این است که کجا، کی و با چه ترتیبی منتشر شود — و اینکه چیزی بدون اجازه بیرون نرود.",
     does: [
       "گروه‌بندی پوستر، ویدیو و کپشن در یک کمپین",
       "چرخه‌ی تأیید: پیش‌نویس ← تأیید ← انتشار",
-      "انتشار مستقیم در اینستاگرام",
+      "انتشار در اینستاگرام از راه حساب نوین‌هاب خودتان (سرویسی جدا)",
+      "دانلود تصویر و ویدیو و کپی کپشن برای انتشار دستی",
       "گزارش وضعیت تحویل هر پلتفرم",
     ],
     how: [
@@ -303,9 +302,9 @@ const fa: FeaturePage[] = [
     ],
     example: {
       before: "پوستر در یک پوشه، کپشن در یادداشت‌ها، ویدیو در گالری.",
-      after: "یک کمپین با همه‌ی اقلام، یک دکمه‌ی تأیید، و انتشار خودکار.",
+      after: "یک کمپین با همه‌ی اقلام و یک دکمه‌ی تأیید؛ بعد انتشار از راه نوین‌هاب یا دانلود و انتشار دستی.",
     },
-    benefit: "کنترل کامل روی چیزی که بیرون می‌رود، بدون کار دستی.",
+    benefit: "کنترل کامل روی چیزی که بیرون می‌رود، و همه‌ی اقلام یک‌جا.",
     related: ["caption-generation", "sales-assistant"],
   },
 ];
@@ -432,6 +431,8 @@ const en: FeaturePage[] = [
       "Five-second segments that actually join",
       "Persian or English narration, fitted to each scene",
       "Final assembly and audio mix",
+      "Checks each segment and rebuilds a broken part, when the processing machine is available",
+      "Regenerate only the part you do not like",
     ],
     how: [
       {
@@ -454,8 +455,6 @@ const en: FeaturePage[] = [
     benefit:
       "Video is the most expensive format there is — this turns it from weeks into a render queue.",
     planned: [
-      "Automatic per-segment quality control with machine vision",
-      "Repairing small defects in code before paying for another render",
       "Segment-by-segment preview and approval while it builds",
     ],
     related: ["ai-image-generation", "caption-generation"],
@@ -508,6 +507,8 @@ const en: FeaturePage[] = [
       "Records the order and collects the payment receipt",
       "Escalates anything sensitive to you",
       "Opens a support ticket for complaints",
+      "Your shop's own tone and sales rules: what to always say, never say, and whether discounts are allowed",
+      "One inbox for Telegram, Bale, SMS (through a paired phone), WhatsApp (official Business account) and Instagram (once Meta approves)",
     ],
     how: [
       {
@@ -529,23 +530,20 @@ const en: FeaturePage[] = [
         "An immediate answer from real stock, a nearby size suggested if not, and the order recorded if so.",
     },
     benefit: "The sale you used to lose by answering late, you no longer lose.",
-    planned: [
-      "Per-shop tone and sales rules",
-      "A single inbox for Instagram, WhatsApp, Telegram and SMS",
-    ],
     related: ["product-analysis", "campaigns-publishing"],
   },
   {
     slug: "campaigns-publishing",
     icon: "🚀",
-    title: "Campaigns and automatic publishing",
+    title: "Campaigns and publishing",
     lead: "From generation to publication, with human approval in the middle.",
     problem:
       "Making the content is half the job. The other half is where, when and in what order it goes out — and making sure nothing leaves without permission.",
     does: [
       "Group poster, video and caption into one campaign",
       "An approval cycle: draft to approved to published",
-      "Publish straight to Instagram",
+      "Publish to Instagram through your own Novinhub account (a separate service)",
+      "Download the image or video and copy the caption to post by hand",
       "Per-platform delivery status",
     ],
     how: [
@@ -564,9 +562,9 @@ const en: FeaturePage[] = [
     ],
     example: {
       before: "The poster in a folder, the caption in notes, the video in the gallery.",
-      after: "One campaign with everything in it, one approve button, and automatic publishing.",
+      after: "One campaign with everything in it and one approve button; then publish through Novinhub or download and post by hand.",
     },
-    benefit: "Full control over what goes out, without the manual work.",
+    benefit: "Full control over what goes out, with everything in one place.",
     related: ["caption-generation", "sales-assistant"],
   },
 ];

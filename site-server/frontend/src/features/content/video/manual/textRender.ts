@@ -45,14 +45,14 @@ const POS_Y: Record<string, number> = { top: 0.12, middle: 0.5, bottom: 0.86 };
 type Align = "left" | "center" | "right";
 
 type Base = {
-  size: number; bold: boolean; italic: boolean; color: string; opacity: number; stroke_color: string; stroke: number; shadow: number;
+  size: number; bold: boolean; italic: boolean; color: string; opacity: number; stroke_color: string; stroke: number; shadow: number; soft: number;
   shadow_color: string; box: boolean; box_color: string; box_opacity: number; box_pad: number; align: Align | "auto"; y: number | null;
   rotation: number; scale: number; anim_in: string; anim_out: string; anim_dur: number; hl_color: string; hl_mode: string; accent: string;
   font: string; duration: number;
 };
 
 const BASE: Base = {
-  font: "vazir", size: 6, bold: true, italic: false, color: "#ffffff", opacity: 1, stroke_color: "#000000", stroke: 0, shadow: 0,
+  font: "vazir", size: 6, bold: true, italic: false, color: "#ffffff", opacity: 1, stroke_color: "#000000", stroke: 0, shadow: 0, soft: 0,
   shadow_color: "#000000", box: true, box_color: "#000000", box_opacity: 0.45, box_pad: 20, align: "center", y: null, rotation: 0,
   scale: 1, anim_in: "none", anim_out: "none", anim_dur: 0.4, hl_color: "#ffd400", hl_mode: "color", accent: "#ff3d71", duration: 2.5,
 };
@@ -67,6 +67,8 @@ export const TEMPLATE_DEFAULTS: Record<string, Partial<Base>> = {
   title_big: { size: 13, y: 0.5, box: false, stroke: 10, shadow: 16, anim_in: "pop", anim_out: "fade", duration: 3 },
   quote: { size: 6, y: 0.5, box: false, italic: true, bold: false, shadow: 12, anim_in: "fade", anim_out: "fade", duration: 4 },
   sticker: { size: 7, y: 0.35, rotation: -4, box: true, box_color: "#ffd400", box_opacity: 1, color: "#111111", box_pad: 28, anim_in: "pop", anim_out: "fade", duration: 3 },
+  ad_hook: { size: 7.6, y: 0.21, font: "vazir_black", bold: false, box: false, soft: 20, anim_in: "slide_up", anim_out: "fade", anim_dur: 0.32, duration: 2.4 },
+  ad_line: { size: 5.0, y: 0.7, font: "vazir_black", bold: false, box: false, soft: 22, anim_in: "slide_up", anim_out: "fade", anim_dur: 0.28, duration: 2 },
   bubble: { size: 5.4, y: 0.62, box: true, box_color: "#ffffff", box_opacity: 0.95, color: "#111111", box_pad: 34, bold: false, anim_in: "pop", anim_out: "fade", duration: 3.5 },
 };
 
@@ -123,7 +125,7 @@ export function inkOnBox(box: string): string {
  */
 export type Resolved = {
   text: string; text2: string; template: string; at: number; duration: number; font: string; size: number; bold: boolean; italic: boolean;
-  color: string; opacity: number; stroke_color: string; stroke: number; shadow: number; shadow_color: string; box: boolean; box_color: string;
+  color: string; opacity: number; stroke_color: string; stroke: number; shadow: number; shadow_color: string; soft: number; box: boolean; box_color: string;
   box_opacity: number; box_pad: number; align: Align; x: number; y: number; rotation: number; scale: number; anim_in: string; anim_out: string;
   anim_dur: number; words: TextWord[]; hl_color: string; hl_mode: string; accent: string;
 };
@@ -169,7 +171,7 @@ export function resolveText(clip: TextClip): Resolved {
     text, text2, template, at: num(raw.at, 0, 86400, 0), duration, font: font in FONT_CSS ? font : "vazir",
     size: num(pick("size"), 1, 30, 6), bold: !!pick("bold"), italic: !!pick("italic"), color: hex(pick("color"), "#ffffff"),
     opacity: num(pick("opacity"), 0.05, 1, 1), stroke_color: hex(pick("stroke_color"), "#000000"), stroke: num(pick("stroke"), 0, 100, 0),
-    shadow: num(pick("shadow"), 0, 100, 0), shadow_color: hex(pick("shadow_color"), "#000000"), box: !!pick("box"),
+    shadow: num(pick("shadow"), 0, 100, 0), shadow_color: hex(pick("shadow_color"), "#000000"), soft: num(pick("soft"), 0, 60, 0), box: !!pick("box"),
     box_color: hex(pick("box_color"), "#000000"), box_opacity: num(pick("box_opacity"), 0, 1, 0.45), box_pad: num(pick("box_pad"), 0, 100, 20),
     align, x: num(raw.x, 0, 1, 0.5), y, rotation: num(pick("rotation"), -180, 180, 0), scale: num(pick("scale"), 0.1, 4, 1),
     anim_in: animIn, anim_out: String(pick("anim_out")), anim_dur: num(pick("anim_dur"), 0.1, 2, 0.4), words,
@@ -191,7 +193,7 @@ export function templatePatch(template: string, clip: TextClip): Partial<TextCli
   const y = d.y ?? POS_Y.bottom;
   return {
     template: t, size: d.size, bold: d.bold, italic: d.italic, color: d.color, stroke: d.stroke, stroke_color: d.stroke_color, shadow: d.shadow,
-    shadow_color: d.shadow_color, box: d.box, box_color: d.box_color, box_opacity: d.box_opacity, box_pad: d.box_pad, align, y,
+    shadow_color: d.shadow_color, soft: d.soft, box: d.box, box_color: d.box_color, box_opacity: d.box_opacity, box_pad: d.box_pad, align, y,
     position: y < 0.3 ? "top" : y < 0.65 ? "middle" : "bottom", rotation: d.rotation, scale: d.scale,
     anim_in: (t.startsWith("lower_") ? (align === "right" ? "slide_left" : "slide_right") : d.anim_in) as TextClip["anim_in"],
     anim_out: d.anim_out as TextClip["anim_out"],
@@ -200,7 +202,7 @@ export function templatePatch(template: string, clip: TextClip): Partial<TextCli
 
 /** کلیدهای «سبک» (بدونِ متن/زمان/کلمه‌ها) — برای «اعمال روی همهٔ زیرنویس‌ها» */
 export const STYLE_KEYS = [
-  "template", "font", "size", "bold", "italic", "color", "opacity", "stroke_color", "stroke", "shadow", "shadow_color", "box", "box_color",
+  "template", "font", "size", "bold", "italic", "color", "opacity", "stroke_color", "stroke", "shadow", "shadow_color", "soft", "box", "box_color",
   "box_opacity", "box_pad", "align", "position", "x", "y", "rotation", "scale", "anim_in", "anim_out", "anim_dur", "hl_color", "hl_mode", "accent",
 ] as const;
 
@@ -660,6 +662,21 @@ export function drawText(ctx: CanvasRenderingContext2D, clip: TextClip, t: numbe
      */
     const paint = (txt: string, x: number, align: CanvasTextAlign, fill: string, extraStroke = 0, strokeColor = r.stroke_color) => {
       ctx.textAlign = align;
+      if (r.soft > 0) { // سایهٔ نرم: خودِ نوشته، تیره و محو، کمی پایین‌تر (همان لایهٔ «soft» در خروجی)
+        ctx.save();
+        // هالهٔ پهن و کم‌رنگ زیرِ آن: برگِ روشن یا سنگِ سفیدِ پشتِ نوشته را آرام می‌کند (لایهٔ «halo»)
+        ctx.strokeStyle = rgba(r.shadow_color, 0.36 * textA);
+        ctx.shadowColor = rgba(r.shadow_color, 0.36 * textA);
+        ctx.shadowBlur = (g.em * r.soft) / 100 * 4.8;
+        ctx.lineWidth = g.em * 0.40;
+        ctx.lineJoin = "round";
+        ctx.strokeText(txt, x, cy + g.em * 0.035);
+        ctx.fillStyle = rgba(r.shadow_color, 0.62 * textA);
+        ctx.shadowColor = rgba(r.shadow_color, 0.62 * textA);
+        ctx.shadowBlur = (g.em * r.soft) / 100 * 1.6;
+        ctx.fillText(txt, x, cy + g.em * 0.035);
+        ctx.restore();
+      }
       if (shadowPx > 0.4) {
         ctx.fillStyle = rgba(r.shadow_color, 0.6 * st.alpha);
         ctx.strokeStyle = ctx.fillStyle;

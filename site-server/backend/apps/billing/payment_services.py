@@ -25,6 +25,10 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from apps.common.fatext import fa_datetime
+from apps.common.numbers import fa_digits, fa_money
+
+from . import receipts
 from .models import Plan, Subscription
 from .payment_models import BillingEvent, Payment
 from .payments import PaymentError, get_provider
@@ -64,8 +68,18 @@ def start_payment(*, store, plan: Plan, provider_key: str, callback_url: str,
     """Create a pending Payment and ask the gateway for a redirect URL."""
     if plan.price_toman <= 0:
         raise PaymentError("این پلن رایگان است و پرداخت لازم ندارد.")
+    if Subscription.objects.filter(store=store, complimentary=True).exists():
+        raise PaymentError("این فروشگاه دسترسیِ همیشگی دارد و نیازی به پرداخت نیست.")
 
     provider = get_provider(provider_key)
+    if not provider.automatic:
+        # دو بار زدنِ دکمه نباید دو فاکتورِ واریز بسازد
+        open_one = Payment.objects.filter(
+            store=store, plan=plan, provider=provider.key,
+            status=Payment.Status.PENDING, amount_toman=plan.price_toman,
+        ).first()
+        if open_one is not None:
+            return open_one, ""
 
     payment = Payment.objects.create(
         store=store,
@@ -100,7 +114,7 @@ def start_payment(*, store, plan: Plan, provider_key: str, callback_url: str,
 
     log_event(
         store, BillingEvent.Kind.PAYMENT_STARTED,
-        f"شروع پرداخت {payment.amount_toman:,} تومان برای پلن {plan.name}",
+        f"شروع پرداخت {fa_money(payment.amount_toman)} تومان برای پلن {plan.name}",
         actor=actor, payment=payment, provider=provider.key,
     )
     return payment, result.redirect_url
@@ -128,6 +142,9 @@ def verify_payment(*, token: str, actor=None) -> Payment:
         return payment
 
     provider = get_provider(payment.provider)
+    # واریزِ دستی را فقط آدم تأیید یا رد می‌کند؛ کسی با بازدیدِ callback نباید بتواند آن را خراب کند
+    if not provider.automatic:
+        return payment
     result = provider.verify(token=token, amount_toman=payment.amount_toman)
 
     if not result.paid:
@@ -170,7 +187,7 @@ def verify_payment(*, token: str, actor=None) -> Payment:
     )
     log_event(
         payment.store, BillingEvent.Kind.PAYMENT_PAID,
-        f"پرداخت {payment.amount_toman:,} تومان تأیید شد (مرجع {result.reference})",
+        f"پرداخت {fa_money(payment.amount_toman)} تومان تأیید شد (مرجع {result.reference})",
         actor=actor, payment=payment,
     )
 
@@ -199,14 +216,18 @@ def activate(payment: Payment, *, actor=None) -> Subscription:
         # A first payment on a trial is an activation, and the audit trail is
         # read during billing disputes — calling it a renewal there is wrong.
         was_active = sub.status == Subscription.Status.ACTIVE
+    # روزهای مانده فقط از دوره‌ای منتقل می‌شود که واقعاً باز است (آزمایشی یا پولی)، نه از دورهٔ تمام‌شده
+    running = not created and sub.status in (Subscription.Status.ACTIVE, Subscription.Status.TRIALING)
     sub.plan = payment.plan
     sub.status = Subscription.Status.ACTIVE
     sub.cancel_at_period_end = False
 
     # A renewal while still inside a paid period should extend it, not throw
     # away the days already bought. A renewal after expiry starts from now.
-    base = sub.period_end if (not created and sub.period_end and sub.period_end > now) else now
-    sub.period_start = now if created or base == now else sub.period_start
+    base = sub.period_end if (running and sub.period_end and sub.period_end > now) else now
+    # هر پرداخت سهمیهٔ تازه می‌دهد؛ روزهای مانده به پایانِ دوره اضافه می‌شوند
+    sub.period_start = now
+    sub.wanted_plan = None
     sub.period_end = base + timedelta(days=period_days())
     sub.save()
 
@@ -226,7 +247,7 @@ def activate(payment: Payment, *, actor=None) -> Subscription:
     log_event(
         store,
         BillingEvent.Kind.RENEWED if was_active else BillingEvent.Kind.ACTIVATED,
-        f"اشتراک «{payment.plan.name}» تا {sub.period_end:%Y-%m-%d} فعال است",
+        f"اشتراک «{payment.plan.name}» تا {fa_datetime(sub.period_end, with_time=False)} فعال است",
         actor=actor, payment=payment,
         carried_over_days=max(0, (base - now).days) if not created else 0,
     )
@@ -240,22 +261,54 @@ def confirm_manual(payment: Payment, *, actor, reference: str = "") -> Payment:
     """Mark a bank transfer as received. Always a human decision."""
     if payment.provider != "manual":
         raise PaymentError("این پرداخت از درگاه آمده و تأیید دستی لازم ندارد.")
+    payment = Payment.objects.select_for_update().select_related("store", "plan").get(pk=payment.pk)
     if payment.status == Payment.Status.PAID:
         return payment
+    if payment.status == Payment.Status.REFUNDED:
+        raise PaymentError("وجهِ این پرداخت بازگردانده شده و دوباره تأیید نمی‌شود.")
 
     payment.status = Payment.Status.PAID
-    payment.reference = reference or payment.invoice_number
+    payment.error = ""
+    payment.reference = reference or payment.tracking_number or payment.invoice_number
     payment.paid_at = timezone.now()
     payment.confirmed_by = actor
     payment.save(
-        update_fields=["status", "reference", "paid_at", "confirmed_by", "updated_at"]
+        update_fields=["status", "error", "reference", "paid_at", "confirmed_by", "updated_at"]
     )
     log_event(
         payment.store, BillingEvent.Kind.PAYMENT_PAID,
-        f"واریز بانکی {payment.amount_toman:,} تومان توسط انسان تأیید شد",
+        f"واریز بانکی {fa_money(payment.amount_toman)} تومان تأیید شد",
         actor=actor, payment=payment,
     )
-    activate(payment, actor=actor)
+    sub = activate(payment, actor=actor)
+    receipts.tell_owner(
+        payment, "واریزِ شما تأیید شد",
+        f"پلنِ «{payment.plan.name}» فعال شد و {fa_digits(max(0, sub.days_left))} روز اعتبار دارد. شمارهٔ فاکتور: {payment.invoice_number}",
+    )
+    return payment
+
+
+@transaction.atomic
+def reject_manual(payment: Payment, *, actor, reason: str) -> Payment:
+    """رسیدِ واریز را با دلیلی که مشتری می‌بیند رد می‌کند؛ مشتری می‌تواند رسیدِ درست بفرستد."""
+    reason = (reason or "").strip()
+    if not reason:
+        raise PaymentError("دلیلِ رد را بنویسید تا مشتری بداند چه کند.")
+    payment = Payment.objects.select_for_update().select_related("store", "plan").get(pk=payment.pk)
+    if payment.provider != "manual" or payment.status != Payment.Status.PENDING:
+        raise PaymentError("فقط واریزِ دستیِ بررسی‌نشده رد می‌شود.")
+    payment.status = Payment.Status.FAILED
+    payment.error = reason[:300]
+    payment.confirmed_by = actor
+    payment.save(update_fields=["status", "error", "confirmed_by", "updated_at"])
+    log_event(
+        payment.store, BillingEvent.Kind.PAYMENT_FAILED,
+        f"رسیدِ واریز رد شد: {reason}"[:300], actor=actor, payment=payment,
+    )
+    receipts.tell_owner(
+        payment, "رسیدِ واریزِ شما تأیید نشد",
+        f"دلیل: {reason}\nاز صفحهٔ «پلن و مصرف» می‌توانید رسیدِ درست را دوباره بفرستید.",
+    )
     return payment
 
 
@@ -279,7 +332,7 @@ def refund(payment: Payment, *, actor, reason: str = "") -> Payment:
     )
     log_event(
         payment.store, BillingEvent.Kind.PAYMENT_REFUNDED,
-        f"بازگشت وجه {payment.amount_toman:,} تومان — {reason or 'بدون توضیح'}",
+        f"بازگشت وجه {fa_money(payment.amount_toman)} تومان — {reason or 'بدون توضیح'}",
         actor=actor, payment=payment,
     )
     return payment

@@ -188,6 +188,10 @@ export default function AssetCard({
           {asset.params.heard_note ? String(asset.params.heard_note) : "شنیده شد: همهٔ واژه‌ها درست گفته شده‌اند."}
         </div>
       )}
+      {asset.status === "READY" && !!asset.params?.fit_note && (
+        // «تغییرِ صدا»: حرفِ تازه از ضبط بلندتر شده و جمله‌ها کمی دیرتر می‌آیند (services/audio/revoice.py)
+        <div className="text-xs" style={{ color: "var(--warn)" }}>{String(asset.params.fit_note)}</div>
+      )}
       {!compact && asset.text && asset.kind === "SPEECH" && (
         <p className="text-sm" style={{ color: "var(--text-2)" }}>
           {asset.text}

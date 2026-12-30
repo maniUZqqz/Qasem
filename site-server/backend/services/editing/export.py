@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .errors import TimelineError
+from .sourcecolour import TAGS
 from .timeline import Timeline
 
 logger = logging.getLogger(__name__)
@@ -82,7 +83,7 @@ RESOLUTIONS = (480, 540, 720, 1080, 1440)
 FPS_CHOICES = (24, 25, 30, 50, 60)
 
 #: the render that existed before presets: «پیش‌نویس» / «نهایی» buttons (size unchanged)
-DRAFT_VIDEO = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "27", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
+DRAFT_VIDEO = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "27", "-pix_fmt", "yuv420p", *TAGS, "-movflags", "+faststart"]
 
 
 #: the Director's platforms → the export preset of the same name (story and shorts are 9:16 like reels; a square post goes out as a feed post)
@@ -205,12 +206,12 @@ def encode_args(spec: ExportSpec, *, draft: bool = False) -> list[str]:
         return list(DRAFT_VIDEO)
     if spec.codec in PRORES:
         four = spec.codec == "prores4444"
-        return ["-c:v", "prores_ks", "-profile:v", "4" if four else "3", "-pix_fmt", "yuva444p10le" if four else "yuv422p10le", "-vendor", "apl0"]
+        return ["-c:v", "prores_ks", "-profile:v", "4" if four else "3", "-pix_fmt", "yuva444p10le" if four else "yuv422p10le", *TAGS, "-vendor", "apl0"]
     if spec.codec == "h265":
         args = ["-c:v", "libx265", "-preset", spec.preset, "-crf", str(spec.crf), "-pix_fmt", "yuv420p", "-tag:v", "hvc1",
-                "-x265-params", "log-level=error", "-movflags", "+faststart"]
+                "-x265-params", "log-level=error", *TAGS, "-movflags", "+faststart"]
     else:
-        args = ["-c:v", "libx264", "-preset", spec.preset, "-crf", str(spec.crf), "-pix_fmt", "yuv420p", "-profile:v", "high",
+        args = ["-c:v", "libx264", "-preset", spec.preset, "-crf", str(spec.crf), "-pix_fmt", "yuv420p", "-profile:v", "high", *TAGS,
                 "-movflags", "+faststart"]
     if spec.max_kbps:
         args += ["-maxrate", f"{spec.max_kbps}k", "-bufsize", f"{spec.max_kbps * 2}k"]
@@ -223,10 +224,10 @@ def nvenc_args(spec: ExportSpec) -> list[str]:
     cq = str(min(51, int(spec.crf) + 1))
     if spec.codec == "h265":
         args = ["-c:v", "hevc_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", cq, "-b:v", "0", "-pix_fmt", "yuv420p",
-                "-tag:v", "hvc1", "-movflags", "+faststart"]
+                "-tag:v", "hvc1", *TAGS, "-movflags", "+faststart"]
     else:
         args = ["-c:v", "h264_nvenc", "-preset", "p5", "-tune", "hq", "-rc", "vbr", "-cq", cq, "-b:v", "0", "-pix_fmt", "yuv420p",
-                "-profile:v", "high", "-movflags", "+faststart"]
+                "-profile:v", "high", *TAGS, "-movflags", "+faststart"]
     if spec.max_kbps:
         args += ["-maxrate", f"{spec.max_kbps}k", "-bufsize", f"{spec.max_kbps * 2}k"]
     return args
@@ -471,6 +472,10 @@ def render(timeline: Timeline, out_path, *, quality: str = "final", export: dict
     if spec is not None:
         w, h = size_for(timeline, spec.short_side if quality != "draft" or export else None)
         work = dataclasses.replace(timeline, width=w, height=h, fps=spec.fps or timeline.fps)
+    if quality != "draft":                              # a quick draft stays quick: it shows the raw take
+        from . import steady
+
+        work = timeline = steady.apply(work, notes=notes)
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
 

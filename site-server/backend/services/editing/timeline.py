@@ -229,6 +229,8 @@ class Clip:
     #: «تفسیرِ فیلم»: {par: pixel aspect ratio, deinterlace: bool}
     interpret: dict = field(default_factory=dict)
     lens: dict = field(default_factory=dict)
+    #: «لرزش‌گیر»: a final render first makes a steadied copy of the seconds this clip uses (`steady.apply`).
+    steady: bool = False
 
     @property
     def source_length(self) -> float:
@@ -608,7 +610,7 @@ def render(timeline: Timeline, out_path, *, quality: str = "final", **kwargs) ->
 
 #: Tools that act on the whole finished program (stage two of a render, through the single-source EDL pipeline).
 PROGRAM_TOOLS = ("cut", "trim_silence", "brightness", "contrast", "saturation", "white_balance", "deflicker",
-                 "stabilize", "zoom", "speed", "crop_format", "denoise_audio", "normalize_audio", "fade", "rotate",
+                 "stabilize", "rolling_shutter", "zoom", "speed", "crop_format", "denoise_audio", "normalize_audio", "fade", "rotate",
                  "watermark", "blur_region", "sharpen", "vignette", "transition")
 
 
@@ -989,7 +991,7 @@ def from_project(data: dict, resolve, *, _depth: int = 0, _chain: tuple = ()) ->
                 fade_in=_num(rc.get("fade_in"), 0, 30, 0.0), fade_out=_num(rc.get("fade_out"), 0, 30, 0.0),
                 effects=effects, transition=transition, src_len=duration if src_kind != "image" else 0.0, **extras,
                 src_w=int(info.get("width") or 0), src_h=int(info.get("height") or 0), lut_file=lut_file, mask_file=mask_file,
-                matte_file=matte_file, matte_s0=matte_s0, nested=nested_tl,
+                matte_file=matte_file, matte_s0=matte_s0, nested=nested_tl, steady=rc.get("steady") is True and src_kind == "video",
             ))
         timeline.tracks.append(track)
     return timeline

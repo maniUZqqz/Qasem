@@ -48,6 +48,13 @@ class RepairTests(SimpleTestCase):
         out, _ = heard.repair(words, ask=answers("قیمت این کالا ۲۵۰ تومان شد"))
         self.assertEqual(said(out), "قیمت این کالا ۲۵۰ تومان شد")
 
+    def test_the_meaning_is_never_turned_around(self):
+        """نفی و زمانِ فعل با یک حرف عوض می‌شود؛ پیشنهادِ مدل پذیرفته نیست، ولی غلطِ کنارش درست می‌شود."""
+        out, _ = heard.repair(spoken("این آبپاش زنگ نمی‌زند و گارانتی ندارد و استلام می‌شود"), ask=answers("این آبپاش زنگ می‌زند و گارانتی دارد و استعلام می‌شد."))
+        self.assertEqual(said(out), "این آبپاش زنگ نمی‌زند و گارانتی ندارد و استعلام می‌شود")
+        out, _ = heard.repair(spoken("کارر نمی کند"), ask=answers("کار می‌کند"))
+        self.assertEqual(said(out), "کار نمی کند")
+
     def test_a_dropped_part_stays_as_it_was_heard(self):
         """خلاصه کردنِ متن پذیرفته نیست."""
         out, _ = heard.repair(spoken("سلام به همه امروز آبپاش داریم"), ask=answers("سلام به همه."))

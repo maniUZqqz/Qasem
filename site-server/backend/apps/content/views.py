@@ -22,7 +22,6 @@ from apps.jobs import staleness
 from apps.jobs.models import Job
 from apps.jobs.serializers import JobSerializer
 from apps.jobs.services import (
-    QUEUE_SETUP_HINT,
     dispatch_job,
     queue_is_available,
     queue_unavailable_response,
@@ -431,11 +430,7 @@ class VideoGenerateView(APIView):
         # The mode is detected at runtime (Redis up = queue mode), so nothing
         # here has to be switched by hand in .env (beter.md v2 #5).
         if not queue_is_available() and not settings.IS_TEST:
-            return queue_unavailable_response(
-                message="تولید ویدیو حتماً به صف پردازش نیاز دارد (هر کلیپ چند دقیقه طول "
-                "می‌کشد و داخل یک درخواست وب جا نمی‌شود). Redis روشن نیست. "
-                + QUEUE_SETUP_HINT
-            )
+            return queue_unavailable_response()
         active = _active_script_job(script, Job.Type.VIDEO_GENERATION)
         if active is not None:
             return _already_running_response(active)

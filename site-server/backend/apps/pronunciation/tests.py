@@ -752,6 +752,10 @@ class EvalFlow(Base):
         self.assertEqual({r.depth for r in runs}, {"lexicon", "normalize"})
         self.assertEqual({r.sample for r in runs}, {"full"})
         self.assertTrue(all(r.store is None for r in runs))
+        # dozens of long jobs: only at night, so they never take the card from the day's films; a person's own check starts at once
+        self.assertEqual(set(ComputeJob.objects.filter(origin="pron_eval").values_list("window", flat=True)), {evalrun.NIGHT_WINDOW})
+        mine = evalrun.start(self.owner, self.store, "piper", sample="quick", depth="full")
+        self.assertEqual(set(ComputeJob.objects.filter(uid__in=mine.jobs).values_list("window", flat=True)), {""})
 
     def test_automatic_checks_wait_behind_customer_work(self):
         """سنجشِ خودکار پشتِ عکس و ویدیوی مشتری می‌ماند؛ سنجشی که کاربر زده جلوترست."""

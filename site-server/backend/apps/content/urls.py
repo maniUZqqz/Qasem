@@ -13,6 +13,8 @@ from django.urls import path
 
 from .views_caption_edit import CaptionDetailView
 from .views_audio import (
+    AudioAssetHearView,
+    AudioAssetRevoiceView,
     AudioAssetDetailView,
     AudioAssetFileView,
     AudioAssetListView,
@@ -171,6 +173,8 @@ urlpatterns = [
     path("stores/<int:store_id>/audio/assets/upload/", AudioAssetUploadView.as_view(), name="audio-asset-upload"),
     path("stores/<int:store_id>/audio/assets/<int:pk>/", AudioAssetDetailView.as_view(), name="audio-asset"),
     path("stores/<int:store_id>/audio/assets/<int:pk>/retry/", AudioAssetRetryView.as_view(), name="audio-asset-retry"),
+    path("stores/<int:store_id>/audio/assets/<int:pk>/hear/", AudioAssetHearView.as_view(), name="audio-asset-hear"),
+    path("stores/<int:store_id>/audio/assets/<int:pk>/revoice/", AudioAssetRevoiceView.as_view(), name="audio-asset-revoice"),
     path("stores/<int:store_id>/audio/assets/<int:pk>/file/", AudioAssetFileView.as_view(),
          name="audio-asset-file"),
     path("stores/<int:store_id>/video-scripts/<int:pk>/sound-mix/", VideoSoundMixView.as_view(),

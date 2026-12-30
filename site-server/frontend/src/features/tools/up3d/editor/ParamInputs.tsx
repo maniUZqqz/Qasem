@@ -6,6 +6,7 @@
  * features/tools/up3d/scene/SceneInspector.tsx.
  */
 
+import FilePick from "../../../../components/FilePick";
 import { Field, Select } from "../../../../components/ui";
 import type { ParamSpec } from "../types";
 import { ColorInput, DraftInput, DraftNumber } from "./fields";
@@ -76,9 +77,7 @@ export default function ParamInputs({
           const name = cur ? String(cur).split(/[\\/]/).pop() : "";
           return (
             <Field key={k} label={lbl} hint={name ? `فایل: ${name}` : undefined}>
-              <input
-                type="file"
-                className="u-input"
+              <FilePick
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   if (f && onFile) onFile(k, f);

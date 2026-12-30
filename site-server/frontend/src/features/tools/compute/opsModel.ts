@@ -89,7 +89,7 @@ export type SiteTests = {
   finished_at?: string;
   version?: string;
   age_hours?: number | null;
-  totals?: { apps: number; red_apps: number; tests: number; failures: number; errors: number; skipped: number; lock_skipped?: number };
+  totals?: { apps: number; red_apps: number; tests: number; failures: number; errors: number; skipped: number; lock_skipped?: number; memory_skipped?: number };
   apps?: TestApp[];
 };
 
@@ -195,6 +195,7 @@ export function testsView(t: SiteTests | null | undefined, nowMs: number = Date.
     { key: "redapps", label: "اپِ قرمز", value: toFa(tot.red_apps), tone: (tot.red_apps ? "bad" : "ok") as Tone },
   ];
   if (tot.lock_skipped) tiles.push({ key: "lockskipped", label: "اپِ ردشده (قفل پر بود)", value: toFa(tot.lock_skipped), tone: "warn" as Tone });
+  if (tot.memory_skipped) tiles.push({ key: "memoryskipped", label: "اپِ ردشده (حافظهٔ سرور کم بود)", value: toFa(tot.memory_skipped), tone: "warn" as Tone });
   const red = (t.apps ?? [])
     .filter((a) => !a.ok)
     .map((a) => ({

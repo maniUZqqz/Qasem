@@ -8,6 +8,7 @@ from unittest import mock
 
 from django.utils import timezone
 
+from apps.common import friendly_errors
 from apps.compute import services as compute
 from apps.compute.models import ComputeJob, ComputeNode
 from apps.photoedit import inpaint_graph as ig
@@ -98,7 +99,7 @@ class QueueTests(ThumbsApiBase):
         self.assertFalse(out["possible"])
         r = self.api.post(f"{self.base}/backgrounds/", {"preset": "studio_light", "format": "youtube"}, format="json")
         self.assertEqual(r.status_code, 503)
-        self.assertIn("ComfyUI", r.json()["error"]["message"])
+        self.assertEqual(r.json()["error"]["message"], friendly_errors.NOT_READY)   # مشتری جملهٔ ساده می‌بیند
 
     def test_offline_node_parks_the_job_instead_of_failing(self):
         """آزمون: گرهٔ آفلاین کار را پارک می‌کند نه شکست."""
@@ -145,7 +146,7 @@ class QueueTests(ThumbsApiBase):
         aibg.finish_for_test(ComputeJob.objects.get(uid=uid), n, error="CUDA out of memory (oom)")
         st = self.api.get(f"{self.base}/backgrounds/{uid}/").json()
         self.assertEqual(st["state"], "FAILED")
-        self.assertIn("حافظهٔ کارتِ گرافیک", st["error"])
+        self.assertEqual(st["error"], friendly_errors.TOO_HEAVY)   # مشتری جملهٔ ساده می‌بیند
 
     def test_cancel(self):
         """آزمون: لغو."""
@@ -168,7 +169,7 @@ class QueueTests(ThumbsApiBase):
         node(caps={"comfyui": True, "comfy_nodes": ["KSampler"], "comfy_models": {"checkpoints": [ig.DEFAULT_DEV_CKPT], "unet": []}})
         r = self.api.post(f"{self.base}/backgrounds/", {"preset": "studio_light", "format": "youtube"}, format="json")
         self.assertEqual(r.status_code, 503)
-        self.assertIn("نودهای ComfyUI", r.json()["error"]["message"])
+        self.assertEqual(r.json()["error"]["message"], friendly_errors.NOT_READY)   # مشتری جملهٔ ساده می‌بیند
 
 
 class WaitingThumbnailTests(ThumbsApiBase):

@@ -828,6 +828,8 @@ def judge(before: dict, after: dict, operations) -> tuple[bool, list[dict]]:
                 verdict = "better" if metric_after < metric_before * 0.8 else (
                     "worse" if metric_after > metric_before * 1.2 else "neutral")
                 detail = f"لرزش {metric_before * 1000:.1f} → {metric_after * 1000:.1f}"
+        elif key == "rolling_shutter":
+            verdict = "applied"
         elif key == "denoise_audio":
             metric_before, metric_after = number(before, "snr_db"), number(after, "snr_db")
             if metric_before is not None and metric_after is not None:
@@ -923,6 +925,7 @@ def run(
             except Exception as exc:  # noqa: BLE001
                 logger.info("Stabilisation detect failed: %s", exc)
                 current.edl.stabilize = ""
+                current.edl.straighten = 0.0
                 current.edl.refusals.append(
                     "ثابت‌کردن تصویر روی این ویدیو ممکن نشد و از تدوین حذف شد"
                 )

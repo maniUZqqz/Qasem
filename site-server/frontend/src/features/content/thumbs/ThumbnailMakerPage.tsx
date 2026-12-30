@@ -19,6 +19,8 @@ import { HISTORY_PHONE_LIMIT, splitWarnings, visibleHistory } from "./historyUti
 import {
   BgJob, CutoutNodeModel, Idea, LibraryAsset, Overview, Preview, Spec, ThumbItem, aspectStyle, applyIdea, defaultSpec, thumbsApi,
 } from "./api";
+// خانه‌ها و تب‌های dz-* مالِ ادیتورِ عکس است؛ بی این خط سبکشان فقط بعد از یک بار باز کردنِ ادیتور می‌آمد
+import "../photo/designer/designer.css";
 import "./thumbs.css";
 
 type Slot = "subject" | "subject2" | "background" | "extra";

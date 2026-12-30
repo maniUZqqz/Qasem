@@ -878,7 +878,9 @@ from apps.orders.models import Order
 p2 = Product.objects.get(name='میانی')
 c.post('/cart/add/%d/' % p2.pk, {'next': '/'})
 r = c.post('/cart/checkout/', {'customer_name': 'علی', 'phone': '0912', 'address': 'تهران'})
-assert r.status_code in (200, 302) and Order.objects.count() == 1, r.status_code
+assert r.status_code == 200 and Order.objects.count() == 0, 'شمارهٔ ناقص سفارش نمی‌سازد'
+r = c.post('/cart/checkout/', {'customer_name': 'علی', 'phone': '09121234567', 'address': 'تهران'})
+assert r.status_code == 302 and Order.objects.count() == 1, r.status_code
 assert 'blocks.css' in c.get('/cart/').content.decode()
 print('DATA_OK')
 ''')

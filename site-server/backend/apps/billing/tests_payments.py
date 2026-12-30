@@ -35,6 +35,7 @@ CALLBACK = "http://testserver/api/v1/payments/callback/"
         "PANEL_URL": "http://panel",
         "MANUAL_ACCOUNT_INFO": "IR-TEST-ACCOUNT",
         "ZARINPAL_MERCHANT_ID": "",
+        "SANDBOX": True,
     },
 )
 class PaymentFlowTests(TestCase):

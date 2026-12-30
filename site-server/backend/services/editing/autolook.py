@@ -12,6 +12,10 @@ Rules, each one a thing a colourist does by habit:
 
 * **Exposure to the middle, never into the clip.**  Aim the median at a pleasant level (118 for footage with a person, 112 otherwise) but never
   push the brightest 5 % past 238 and never lift more than ±1 stop (a bigger move is a different problem: ask for a re-shoot, don't fake it).
+* **A bright background is not over-exposure.**  Against the sky, a window or a white table the MEDIAN is the background, so pulling it to the
+  middle turns the sky to lead and the product to a silhouette.  How far a shot may be darkened depends on its blacks: with real blacks in the
+  picture (p5 under DOWN_P5[0]) the camera did not over-expose and the shot moves at most DOWN_STOPS[0]; only a washed-out picture, whose
+  blacks are grey too, may come down by DOWN_STOPS[1].  A dark subject in front of the light gets its shadows opened instead.
 * **Contrast only where it is flat** (the 5–95 % spread under 150) and never where the highlights are already burnt.
 * **Burnt highlights are pulled down** in proportion to how many there are.
 * **White balance only when the neutrals really lean** (|R−B| > 6) and only by the measured amount; with a face in frame at most ±12 on the
@@ -44,6 +48,9 @@ FACE_LOW = 70.0                  # mean luma of the skin area (0..255): under th
 FACE_HIGH = 172.0
 FACE_AIM = 105.0
 FACE_OK_STOPS = 0.15
+DOWN_P5 = (40.0, 120.0)          # blacks this dark … this grey
+DOWN_STOPS = (0.12, 0.7)         # … may be darkened by this many stops
+BACKLIT_MEDIAN = 165.0           # the middle of the picture is bright and its blacks are real: something dark stands in front of the light
 UNMEASURABLE_LOW = 8.0           # a median under this (a black slide) tells nothing about exposure
 UNMEASURABLE_HIGH = 247.0
 
@@ -71,7 +78,10 @@ def plan(stats: dict | None, *, has_face: bool = False, height: int = 0) -> dict
     target = TARGET_MEDIAN_FACE if has_face else TARGET_MEDIAN
     want = math.log2(target / max(p50, 1.0))
     cap = MAX_STOPS_FACE if has_face else MAX_STOPS
-    stops = _clamp(want * 0.85, -cap, cap)
+    grey = _clamp((p5 - DOWN_P5[0]) / (DOWN_P5[1] - DOWN_P5[0]), 0.0, 1.0)
+    down = min(cap, DOWN_STOPS[0] + (DOWN_STOPS[1] - DOWN_STOPS[0]) * grey)
+    stops = _clamp(want * 0.85, -down, cap)
+    backlit = p50 > BACKLIT_MEDIAN and p5 < DOWN_P5[0]
     if stops > 0 and p95 > 0:
         stops = min(stops, math.log2(HIGH_CEILING / p95)) if p95 < HIGH_CEILING else 0.0
     # a person is exposed for the FACE, not for the room behind it
@@ -102,6 +112,9 @@ def plan(stats: dict | None, *, has_face: bool = False, height: int = 0) -> dict
     # --- lifted blacks / crushed shadows
     if p5 > 45:
         col["blacks"] = -round(_clamp((p5 - 30) / 1.6, 6, 30))
+    elif backlit:
+        col["shadows"] = 10 if has_face else 16
+        rep.append({"what": "shadows", "from": round(p5), "to": round(p5 + 8), "note": "سوژهٔ تیرهٔ جلوی نور روشن‌تر شد"})
     elif p5 < 6 and p50 < 95 and not has_face:
         col["shadows"] = 18
     elif p5 < 6 and p50 < 95 and has_face:

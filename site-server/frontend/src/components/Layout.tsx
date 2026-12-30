@@ -341,19 +341,26 @@ export default function Layout({ children }: { children?: ReactNode } = {}) {
             canView={storesLoaded && stores.find((s) => String(s.id) === activeStore)?.can_view_billing !== false}
           />
         )}
+        <NavLink to="/support" className={({ isActive }) => `u-nav-item mt-2.5 ${isActive ? "active" : ""}`}>
+          <Icon name="chat" />
+          پشتیبانی
+        </NavLink>
         <div
           className="mt-2.5 flex items-center gap-2 rounded-xl px-3 py-2"
           style={{ background: "rgb(255 255 255 / .05)", border: "1px solid var(--line)" }}
         >
-          <span
-            className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-xs font-bold"
-            style={{ background: "var(--brand-soft)", color: "var(--brand-strong)" }}
-          >
-            {user.username.slice(0, 2)}
-          </span>
-          <span className="min-w-0 flex-1 truncate text-sm" style={{ color: "var(--sidebar-fg)" }}>
-            {user.username}
-          </span>
+          <Link to="/account" className="flex min-w-0 flex-1 items-center gap-2 no-underline" title="حساب من">
+            <span
+              className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-xs font-bold"
+              style={{ background: "var(--brand-soft)", color: "var(--brand-strong)" }}
+            >
+              {user.username.slice(0, 2)}
+            </span>
+            <span className="min-w-0 flex-1 truncate text-sm" style={{ color: "var(--sidebar-fg)" }}>
+              {user.username}
+              <span className="block text-[11px]" style={{ opacity: 0.7 }}>حساب من</span>
+            </span>
+          </Link>
           <button
             onClick={logout}
             className="u-btn u-btn-ghost u-btn-sm"
@@ -411,7 +418,7 @@ export default function Layout({ children }: { children?: ReactNode } = {}) {
       <div className="flex min-w-0 flex-1 flex-col">
         <header
           className="u-glass sticky top-0 z-30 flex items-center gap-3 px-4 py-2.5"
-          style={{ borderBottom: "1px solid var(--line)", background: "transparent" }}
+          style={{ borderBottom: "1px solid var(--line)", background: "color-mix(in srgb, var(--bg) 78%, transparent)" }}
         >
           {/* `lg:hidden` روی خودِ دکمه کار نمی‌کرد: `.u-btn` بیرون از لایه‌هاست
               و `display` را پس می‌گرفت، پس همبرگر روی دسکتاپ هم دیده می‌شد.

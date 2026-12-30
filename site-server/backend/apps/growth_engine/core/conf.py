@@ -10,7 +10,7 @@ import os
 from django.conf import settings
 
 # تماسِ ربات = نشانیِ عمومیِ خودِ سایت (با وصل‌شدنِ دامنه توسطِ nm-domain.sh خودکار عوض می‌شود)
-_BOT_CONTACT = (os.getenv("NM_BOT_CONTACT") or os.getenv("PUBLIC_BASE_URL") or "http://87.107.160.17:8040").rstrip("/")
+_BOT_CONTACT = (os.getenv("NM_BOT_CONTACT") or os.getenv("PUBLIC_BASE_URL") or "https://nmarketing.ir").rstrip("/")
 
 DEFAULTS = {
     # --- CSV import ---------------------------------------------------------------------------

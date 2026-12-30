@@ -503,7 +503,7 @@ def game_pack_doc(character_id):
     doc['environment'] = {'id': 'studio_warm', 'params': {'decor': False}}
     doc['lighting'] = {'id': 'soft_beauty', 'params': {}}
     doc['actors'] = [{'id': 'host', 'character': character_id, 'mark': 'center'}]
-    doc['products'] = [{'id': 'p1', 'asset': 'perfume_bottle', 'name': 'UpMarket', 'surface': 'table_right'}]
+    doc['products'] = [{'id': 'p1', 'asset': 'perfume_bottle', 'name': 'NMarketing', 'surface': 'table_right'}]
     order = ['idle', 'talk', 'wave_hello', 'nod', 'thumbs_up', 'hand_on_chest', 'open_arms', 'point_at',
              'pick_up', 'present', 'rotate_show', 'spray', 'put_down']
     t = 0.2
@@ -957,7 +957,7 @@ def thumbnail_doc(kind, asset_id):
         doc['environment']['id'] = asset_id
         doc['lighting']['id'] = r.get('environment', asset_id).get('default_lighting', 'soft_beauty')
         doc['actors'] = [{'id': 'host', 'character': ch, 'mark': 'center'}]
-        doc['products'] = [{'id': 'p1', 'asset': 'perfume_bottle', 'name': 'UpMarket', 'surface': list(r.get('environment', asset_id)['surfaces'])[0]}]
+        doc['products'] = [{'id': 'p1', 'asset': 'perfume_bottle', 'name': 'NMarketing', 'surface': list(r.get('environment', asset_id)['surfaces'])[0]}]
         doc['shots'] = [{'shot': 'medium', 'start': 0, 'duration': 3, 'subject': 'host', 'move': 'static',
                          'params': {'height': 1.5, 'lens': 35, 'fstop': 4.0}}]
         doc['output']['aspect'] = '4:5'
@@ -966,8 +966,8 @@ def thumbnail_doc(kind, asset_id):
         doc['shots'] = [{'shot': 'medium_close', 'start': 0, 'duration': 3, 'subject': 'host', 'move': 'static'}]
         doc['output']['aspect'] = '4:5'
     elif kind == 'product':
-        doc['products'] = [{'id': 'p1', 'asset': asset_id, 'name': 'UpMarket', 'surface': 'table_center',
-                            'params': {'brand': 'UpMarket 3D'}}]
+        doc['products'] = [{'id': 'p1', 'asset': asset_id, 'name': 'NMarketing', 'surface': 'table_center',
+                            'params': {'brand': 'NMarketing 3D'}}]
         doc['shots'] = [{'shot': 'product_hero', 'start': 0, 'duration': 3, 'subject': 'p1', 'move': 'static'}]
     elif kind in ('lighting', 'shot'):
         # engine 1.3: pickers of the scene editor show a real picture of every light preset and every camera framing
@@ -982,34 +982,34 @@ def thumbnail_doc(kind, asset_id):
             doc['environment'] = {'id': 'stage', 'params': {}}
             doc['lighting'] = {'id': asset_id if kind == 'lighting' else 'studio_softbox', 'params': {}}
             prod = {'phone_front': 'phone_showcase', 'phone_angle': 'phone_showcase', 'logo_front': 'text_3d'}.get(asset_id, 'perfume_bottle')
-            pp = {'brand': 'UpMarket 3D'} if prod == 'perfume_bottle' else {}
+            pp = {'brand': 'NMarketing 3D'} if prod == 'perfume_bottle' else {}
             if prod == 'phone_showcase':           # a dark phone says nothing: show a sample app screen (the template's mock-up)
                 try:
                     from up3d import screens as SC
-                    pp['screen_image'] = SC.make_screens('UpMarket 3D', 'تبلیغِ سه‌بعدی', [], count=1)[0]
+                    pp['screen_image'] = SC.make_screens('NMarketing 3D', 'تبلیغِ سه‌بعدی', [], count=1)[0]
                 except Exception:       # noqa: BLE001 — without the picture the screen stays dark, the thumbnail still renders
                     pass
-            doc['products'] = [{'id': 'p1', 'asset': prod, 'name': 'UpMarket', 'surface': 'platform', 'params': pp}]
+            doc['products'] = [{'id': 'p1', 'asset': prod, 'name': 'NMarketing', 'surface': 'platform', 'params': pp}]
             shot = asset_id if kind == 'shot' else 'stage_hero'
             doc['shots'] = [{'shot': shot, 'start': 0, 'duration': 3, 'subject': 'p1', 'move': 'static'}]
         elif with_actor:
             if kind == 'lighting':
                 doc['lighting'] = {'id': asset_id, 'params': {}}
             doc['actors'] = [{'id': 'host', 'character': ch, 'mark': 'center'}]
-            doc['products'] = [{'id': 'p1', 'asset': 'perfume_bottle', 'name': 'UpMarket', 'surface': 'table_right'}]
+            doc['products'] = [{'id': 'p1', 'asset': 'perfume_bottle', 'name': 'NMarketing', 'surface': 'table_right'}]
             shot = asset_id if kind == 'shot' else 'medium'
             doc['shots'] = [{'shot': shot, 'start': 0, 'duration': 3, 'subject': 'host', 'move': 'static'}]
             doc['output']['aspect'] = '4:5'
         else:                                      # a product shot of the older (pre-1.3) kind
-            doc['products'] = [{'id': 'p1', 'asset': 'perfume_bottle', 'name': 'UpMarket', 'surface': 'table_center',
-                                'params': {'brand': 'UpMarket 3D'}}]
+            doc['products'] = [{'id': 'p1', 'asset': 'perfume_bottle', 'name': 'NMarketing', 'surface': 'table_center',
+                                'params': {'brand': 'NMarketing 3D'}}]
             doc['shots'] = [{'shot': asset_id, 'start': 0, 'duration': 3, 'subject': 'p1', 'move': 'static'}]
     elif kind == 'motion':
         m = r.get('motion', asset_id)
         d = m['duration']['default']
         doc['output']['duration'] = round(d + 1.0, 2)
         doc['actors'] = [{'id': 'host', 'character': ch, 'mark': 'center'}]
-        doc['products'] = [{'id': 'p1', 'asset': 'perfume_bottle', 'name': 'UpMarket', 'surface': 'table_right'}]
+        doc['products'] = [{'id': 'p1', 'asset': 'perfume_bottle', 'name': 'NMarketing', 'surface': 'table_right'}]
         acts = []
         t = 0.3
         req = (m.get('product') or {}).get('requires')
@@ -1082,7 +1082,7 @@ def preview_doc(kind, asset_id):
         doc['products'] = [{'id': 'p1', 'asset': 'box_package', 'name': '', 'surface': list(env['surfaces'])[0]}]
         doc['shots'] = [{'shot': 'product_hero', 'start': 0, 'duration': 3, 'subject': 'p1', 'move': 'static'}]
     elif kind == 'product':
-        doc['products'] = [{'id': 'p1', 'asset': asset_id, 'name': 'UpMarket', 'surface': 'table_center'}]
+        doc['products'] = [{'id': 'p1', 'asset': asset_id, 'name': 'NMarketing', 'surface': 'table_center'}]
         doc['shots'] = [{'shot': 'product_hero', 'start': 0, 'duration': 3, 'subject': 'p1', 'move': 'static'}]
     else:
         doc['actors'] = [{'id': 'host', 'character': asset_id, 'mark': 'center'}]

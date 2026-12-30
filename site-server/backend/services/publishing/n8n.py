@@ -12,6 +12,13 @@ from django.conf import settings
 logger = logging.getLogger(__name__)
 
 
+#: آنچه مشتری می‌خواند وقتی برای یک شبکه انتشارِ خودکاری وصل نیست
+NOT_CONNECTED = (
+    "انتشار خودکار برای این شبکه وصل نیست. تصویر یا ویدیو را از کارت کمپین دانلود و کپشن را کپی کنید و "
+    "خودتان منتشر کنید. برای اینستاگرام می‌توانید در «اتصال شبکه‌ها» توکن نوین‌هاب و حساب را وارد کنید."
+)
+
+
 class PublishError(Exception):
     """خطای انتشار/ارسال به n8n."""
 
@@ -24,9 +31,7 @@ def send_to_n8n(payload: dict, *, url=None, token=None, timeout=30, retries=2, b
     url = url or conf["N8N_WEBHOOK_URL"]
     token = token if token is not None else conf["N8N_WEBHOOK_TOKEN"]
     if not url:
-        raise PublishError(
-            "N8N_WEBHOOK_URL is not configured — set it in backend/.env"
-        )
+        raise PublishError(NOT_CONNECTED)
     headers = {"Content-Type": "application/json"}
     if token:
         headers["X-Upmarket-Token"] = token

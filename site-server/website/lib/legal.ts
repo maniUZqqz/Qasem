@@ -1,16 +1,11 @@
 /**
  * Legal pages.
  *
- * ⚠️ These are an honest first draft written from what the product actually
- * does — not legal advice, and not reviewed by a lawyer. Every page carries a
- * visible review notice for exactly that reason. Before taking real payments,
- * a lawyer has to read these.
- *
  * The rule followed here: describe only behaviour that exists in the code
  * today. Where the product sends data outside our servers, say so plainly
- * rather than claiming a blanket "everything stays local" — because the code
- * shows edge-tts (Microsoft) handles narration and competitor research hits
- * third-party sites.
+ * rather than claiming a blanket "everything stays local".
+ * The internal note about legal review lives in docs/legal-notes.md, not on
+ * the public pages.
  */
 
 import type { Locale } from "./i18n";
@@ -28,13 +23,15 @@ export type LegalDoc = {
 };
 
 const UPDATED = "۱۴۰۵/۰۶/۲۱";
+/** تاریخِ آخرین بازنویسیِ متن‌هایی که بعد از راه‌افتادنِ دستگاهِ پردازش عوض شدند. */
+const REVISED = "۱۴۰۵/۱۰/۰۸";
 
 const fa: LegalDoc[] = [
   {
     slug: "privacy-policy",
     title: "سیاست حریم خصوصی",
     description: "چه داده‌ای جمع می‌کنیم، کجا پردازش می‌شود و چه کسی به آن دسترسی دارد.",
-    updated: "۱۴۰۵/۰۹/۱۴",
+    updated: REVISED,
     sections: [
       {
         heading: "چه داده‌ای جمع می‌کنیم",
@@ -49,10 +46,11 @@ const fa: LegalDoc[] = [
       {
         heading: "کجا پردازش می‌شود",
         body: [
-          "بخش عمده‌ی پردازش روی سرورهای خودمان انجام می‌شود.",
-          "دو استثنا که باید بدانید: نریشن ویدیو برای تبدیل متن به گفتار به سرویس مایکروسافت فرستاده می‌شود، و تحلیل رقبا به سایت‌های عمومی مثل دیجی‌کالا و ترب و موتور جستجو وصل می‌شود.",
+          "پردازش، از جمله ساخت عکس و ویدیو و صدای گوینده، روی سرورها و دستگاه‌های پردازش خودمان انجام می‌شود.",
+          "استثناهایی که باید بدانید: اگر دستگاه پردازشِ صدا در دسترس نباشد و تنظیم فروشگاه شما اجازه بدهد، متن گوینده ممکن است برای ساخته‌شدن صدا به سرویس مایکروسافت فرستاده شود؛ و تحلیل رقبا به سایت‌های عمومی مثل دیجی‌کالا و ترب و موتور جستجو وصل می‌شود.",
+          "اگر انتشار یا پیام‌رسانی را وصل کنید، همان محتوا و پیام‌ها برای رسیدن به مقصد به آن سرویس (مثلاً نوین‌هاب یا تلگرام) فرستاده می‌شود.",
           "اگر تنظیمات فروشگاه شما روی استفاده از سرویس هوش مصنوعی بیرونی باشد، متن ارسالی به آن سرویس می‌رود. این تنظیم در پنل، صفحه‌ی فروشگاه، قابل مشاهده و تغییر است و سه حالت دارد: «فقط لوکال»، «فقط سرویس‌های تأییدشده»، و «ترکیبی».",
-          "در حالت «فقط لوکال» هیچ داده‌ای از سرور ما خارج نمی‌شود. یعنی اگر مدل محلی در دسترس نباشد، کار با پیام روشن متوقف می‌شود — به سرویس بیرونی نمی‌رود. صداگذاری هم در این حالت کار نمی‌کند، چون هنوز صدای فارسی لوکال نداریم.",
+          "در حالت «فقط لوکال» برای ساختن محتوا هیچ داده‌ای به سرویس هوش مصنوعی یا صداسازیِ بیرونی فرستاده نمی‌شود. اگر دستگاه پردازش خودمان در دسترس نباشد، کار با پیام روشن متوقف می‌شود.",
           "پیام‌های خصوصی مشتریان شما به‌طور پیش‌فرض به هیچ سرویس بیرونی فرستاده نمی‌شوند، حتی در حالت «ترکیبی». این کار فقط با اجازه‌ی صریح خود شما انجام می‌شود.",
         ],
       },
@@ -81,7 +79,8 @@ const fa: LegalDoc[] = [
         heading: "نگه‌داری و حذف",
         body: [
           "تا وقتی حساب فعال است، داده نگه داشته می‌شود.",
-          "با درخواست حذف حساب، داده‌ی فروشگاه و محتوای تولیدشده پاک می‌شود.",
+          "درخواست بستن حساب را از صفحه‌ی «حساب من» در پنل ثبت می‌کنید. حذف خودکار نیست: تیم پشتیبانی پس از هماهنگی با شما، داده‌ی فروشگاه و محتوای تولیدشده را پاک می‌کند.",
+          "فاکتورها و سابقه‌ی پرداخت برای حسابرسی ممکن است نگه داشته شوند.",
           "نسخه‌های پشتیبان ممکن است تا مدتی پس از حذف باقی بمانند و بعد بازنویسی شوند.",
         ],
       },
@@ -89,7 +88,7 @@ const fa: LegalDoc[] = [
         heading: "حقوق شما",
         body: [
           "می‌توانید داده‌ی خود را ببینید، اصلاح کنید یا حذفش را بخواهید.",
-          "برای هر کدام از این‌ها از صفحه‌ی تماس به ما پیام بدهید.",
+          "نام، ایمیل و رمز را خودتان در صفحه‌ی «حساب من» عوض می‌کنید؛ برای بقیه، از بخش «پشتیبانی» پنل یا صفحه‌ی تماس به ما پیام بدهید.",
         ],
       },
     ],
@@ -98,7 +97,7 @@ const fa: LegalDoc[] = [
     slug: "terms",
     title: "شرایط استفاده",
     description: "قواعد استفاده از NMarketing، مسئولیت‌ها و محدودیت‌ها.",
-    updated: UPDATED,
+    updated: REVISED,
     sections: [
       {
         heading: "حساب کاربری",
@@ -141,7 +140,7 @@ const fa: LegalDoc[] = [
       {
         heading: "خاتمه",
         body: [
-          "هر زمان می‌توانید حسابتان را ببندید.",
+          "هر زمان می‌توانید از صفحه‌ی «حساب من» در پنل درخواست بستن حساب بدهید؛ تیم پشتیبانی آن را انجام می‌دهد.",
           "در صورت نقض «سیاست استفاده‌ی مجاز»، ممکن است دسترسی را محدود کنیم.",
         ],
       },
@@ -151,7 +150,7 @@ const fa: LegalDoc[] = [
     slug: "refund-policy",
     title: "سیاست بازگشت وجه",
     description: "دوره‌ی آزمایشی، بازگشت اعتبار و شرایط لغو اشتراک.",
-    updated: UPDATED,
+    updated: REVISED,
     sections: [
       {
         heading: "دوره‌ی آزمایشی",
@@ -164,14 +163,13 @@ const fa: LegalDoc[] = [
         heading: "وقتی تولید شکست می‌خورد",
         body: [
           "اگر یک تولید به‌خاطر خطای سیستم انجام نشود، سهمیه یا اعتبار آن برمی‌گردد.",
-          "اگر کیفیت خروجی زیر آستانه‌ی کنترل کیفیت باشد، دوباره تولید می‌شود و بابتش هزینه‌ای کم نمی‌شود.",
-          "این یعنی هزینه‌ی خطای ما را شما نمی‌پردازید.",
+          "اگر کنترل کیفیت خودکارِ ویدیو قطعه‌ای را رد کند، سهمیهٔ آن تلاش برمی‌گردد و قطعه، تا تعداد تلاشِ مشخصی، دوباره ساخته می‌شود.",
         ],
       },
       {
         heading: "لغو اشتراک",
         body: [
-          "هر زمان می‌توانید لغو کنید.",
+          "هیچ مبلغی خودبه‌خود از حساب بانکی شما برداشت نمی‌شود؛ اگر تمدید نکنید، اشتراک در پایان دوره تمام می‌شود.",
           "سرویس تا پایان دوره‌ای که بابتش پرداخت کرده‌اید فعال می‌ماند.",
         ],
       },
@@ -259,7 +257,7 @@ const en: LegalDoc[] = [
     slug: "privacy-policy",
     title: "Privacy policy",
     description: "What we collect, where it is processed, and who can reach it.",
-    updated: "2026-12-05",
+    updated: "2026-12-29",
     sections: [
       {
         heading: "What we collect",
@@ -274,8 +272,9 @@ const en: LegalDoc[] = [
       {
         heading: "Where it is processed",
         body: [
-          "Most processing runs on our own servers.",
-          "Two exceptions you should know about: video narration is sent to Microsoft text-to-speech, and competitor analysis reads public sites such as Digikala and Torob plus a search engine.",
+          "Processing, including making images, video and narration voices, runs on our own servers and processing machines.",
+          "Exceptions you should know about: if our voice processing machine is unavailable and your shop settings allow it, narration text may be sent to Microsoft text-to-speech; and competitor analysis reads public sites such as Digikala and Torob plus a search engine.",
+          "If you connect publishing or messaging, that content is sent to the service concerned (for example Novinhub or Telegram) so it can be delivered.",
           "If your shop is configured to use an external AI service, the text sent for generation goes to that service. The setting is visible and changeable.",
         ],
       },
@@ -304,7 +303,8 @@ const en: LegalDoc[] = [
         heading: "Retention and deletion",
         body: [
           "Data is kept while the account is active.",
-          "On an account deletion request, shop data and generated content are removed.",
+          "You file a request to close your account on the “My account” page of the panel. Nothing is deleted automatically: support agrees it with you and then removes the shop data and generated content.",
+          "Invoices and payment history may be kept for bookkeeping.",
           "Backups may retain copies for a period after deletion before being overwritten.",
         ],
       },
@@ -312,7 +312,7 @@ const en: LegalDoc[] = [
         heading: "Your rights",
         body: [
           "You can see your data, correct it, or ask for it to be deleted.",
-          "For any of these, message us through the contact page.",
+          "You can change your name, email and password yourself on the “My account” page; for anything else, message us from the panel's Support page or the contact page.",
         ],
       },
     ],
@@ -321,7 +321,7 @@ const en: LegalDoc[] = [
     slug: "terms",
     title: "Terms of use",
     description: "The rules for using NMarketing, responsibilities and limits.",
-    updated: "2026-09-12",
+    updated: "2026-12-29",
     sections: [
       {
         heading: "Your account",
@@ -364,7 +364,7 @@ const en: LegalDoc[] = [
       {
         heading: "Ending it",
         body: [
-          "You can close your account at any time.",
+          "You can ask to close your account at any time from the “My account” page of the panel; support carries it out.",
           "If the acceptable use policy is broken, we may restrict access.",
         ],
       },
@@ -374,7 +374,7 @@ const en: LegalDoc[] = [
     slug: "refund-policy",
     title: "Refund policy",
     description: "The trial, returned credit, and how cancellation works.",
-    updated: "2026-09-12",
+    updated: "2026-12-29",
     sections: [
       {
         heading: "The trial",
@@ -387,14 +387,13 @@ const en: LegalDoc[] = [
         heading: "When a generation fails",
         body: [
           "If a generation fails because of a system error, its quota or credit is returned.",
-          "If output falls below the quality threshold it is regenerated, and you are not charged for the attempt.",
-          "In short: you do not pay for our mistakes.",
+          "If the automatic video quality check rejects a segment, that attempt's quota is returned and the segment is made again, up to a set number of attempts.",
         ],
       },
       {
         heading: "Cancelling",
         body: [
-          "You can cancel at any time.",
+          "Nothing is ever charged to your bank account automatically; if you do not renew, the subscription ends at the end of the period.",
           "The service stays active until the end of the period you already paid for.",
         ],
       },

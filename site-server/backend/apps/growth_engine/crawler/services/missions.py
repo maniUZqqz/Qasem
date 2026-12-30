@@ -128,7 +128,7 @@ def validate_spec(data: dict) -> dict:
         _err(errors, "max_results", "out_of_range", "«حداکثر نتیجه» باید ۱۰ تا ۲۰۰۰ و «حداقل امتیاز» ۰ تا ۱۰۰ باشد.")
         max_results, min_score = 300, 0
     pitch_in = data.get("pitch") if isinstance(data.get("pitch"), dict) else {}
-    pitch = {k: nz.normalize_text(str(pitch_in.get(k) or ""), multiline=True)[:600] for k in ("brand", "what", "benefit", "cta", "voice", "sms") if pitch_in.get(k)}
+    pitch = {k: nz.normalize_text(str(pitch_in.get(k) or ""), multiline=True)[:600] for k in ("brand", "what", "benefit", "cta", "voice", "sms", "link") if pitch_in.get(k)}
     if errors:
         raise ValidationFailed(errors)
     spec.update(
@@ -260,7 +260,7 @@ def create_from_preset(key: str, user=None, overrides: dict | None = None) -> Cr
     spec.setdefault("tag", _default_tag(preset))
     if preset.pitch is not None:
         p = preset.pitch
-        spec.setdefault("pitch", {"brand": p.brand, "what": p.what, "benefit": p.benefit, "cta": p.cta, "voice": p.voice, "sms": p.sms})
+        spec.setdefault("pitch", {"brand": p.brand, "what": p.what, "benefit": p.benefit, "cta": p.cta, "voice": p.voice, "sms": p.sms, "link": p.link})
     store = _store_of(preset.resolved_store_id())
     return create_mission(
         {"name": overrides.get("name") or preset.name, "preset_key": preset.key, "product": preset.product, "store_id": store.pk if store else None,

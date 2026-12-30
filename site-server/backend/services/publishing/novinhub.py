@@ -245,8 +245,12 @@ def publish_campaign(campaign, *, account_ids: list[int], schedule_ts=None) -> d
     kind = "image"
 
     video = getattr(campaign, "video_script", None)
-    if video is not None and getattr(video, "final_video", None):
-        files.append(Path(video.final_video.path))
+    # کامل‌ترین نسخه می‌رود (با موسیقی، بعد با صدا، بعد بی‌صدا)؛ همانی که پنل نشان می‌دهد
+    cut = next((getattr(video, name, None) for name in
+                ("final_video_music", "final_video_voiced", "final_video")
+                if video is not None and getattr(video, name, None)), None)
+    if cut:
+        files.append(Path(cut.path))
         kind = "video"
     else:
         for image in campaign.images.all():

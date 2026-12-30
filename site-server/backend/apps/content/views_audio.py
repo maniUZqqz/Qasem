@@ -306,6 +306,42 @@ class AudioAssetRetryView(APIView):
             return _error("node_" + exc.code, str(exc), status.HTTP_503_SERVICE_UNAVAILABLE)
 
 
+class AudioAssetHearView(APIView):
+    """«به متن تبدیل کن»: ضبطِ کتابخانه روی سرورِ پردازش شنیده می‌شود؛ جمله‌ها در `params.said` می‌آیند."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/audio/assets/<int:pk>/hear/."""
+        from services.audio import revoice, studio
+
+        _store, asset = _asset(request, store_id, pk, write=True)
+        try:
+            return Response(studio.asset_json(revoice.hear(asset)))
+        except studio.StudioError as exc:
+            return _error(exc.code, str(exc), exc.status)
+
+
+class AudioAssetRevoiceView(APIView):
+    """«همین حرف با صدای دیگر»: {voice, lines: [{i, text}], keep_timing, tone…} ⇒ یک صدای تازه در کتابخانه."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, store_id, pk):
+        """پاسخ به درخواستِ POST — /api/v1/stores/<int:store_id>/audio/assets/<int:pk>/revoice/."""
+        from services.audio import revoice, studio
+
+        store, source = _asset(request, store_id, pk, write=True)
+        d = request.data
+        try:
+            asset = revoice.create(store, request.user, source, voice_id=d.get("voice"), lines=d.get("lines"),
+                                   keep_timing=d.get("keep_timing", True) not in (False, "false", "0", 0),
+                                   tone=_tone_from(d), title=str(d.get("title") or "").strip())
+        except studio.StudioError as exc:
+            return _error(exc.code, str(exc), exc.status)
+        return Response(studio.asset_json(asset), status=status.HTTP_201_CREATED)
+
+
 class AudioAssetFileView(APIView):
     """نمای API «فایلِ داراییِ صدا»؛ مسیر:
     /api/v1/stores/<int:store_id>/audio/assets/<int:pk>/file/؛ متدها: GET؛ دسترسی:

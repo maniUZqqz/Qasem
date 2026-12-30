@@ -92,7 +92,7 @@ class DraftContentTests(Base):
         self.assertEqual(by_title['کتابخانهٔ بیش از ۱٬۳۰۰ حرکت'], 'gallery', 'کتابخانهٔ حرکت‌ها «کاربر» نیست')
         self.assertEqual(by_title['اسکنِ دستگاه‌های باشگاه'], 'camera')
         self.assertEqual(by_title['خروجیِ PDFِ برندشده'], 'book')
-        self.assertEqual(by_title['پیش‌نویسِ برنامه در کمتر از یک دقیقه'], 'zap')
+        self.assertEqual(by_title['پیش‌نویسِ برنامه در یکی دو دقیقه'], 'zap')
         self.assertEqual(len(set(by_title.values())), len(by_title), 'هر مورد نمادِ خودش را دارد')
 
     def test_the_hero_has_one_clear_visual_slot_and_never_a_fake_screenshot(self):

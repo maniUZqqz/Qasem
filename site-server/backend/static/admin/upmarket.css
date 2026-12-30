@@ -56,6 +56,21 @@ body { line-height: 1.75; }
   --default-button-hover-bg: #4738b8;
 }
 
+/* در تمِ تیره همان بنفشِ پیوند روی زمینهٔ سیاه خوانده نمی‌شود؛ پیوندها روشن‌تر می‌شوند. دو حالت: «تیره» را خودِ کاربر
+   برگزیده، یا روی «خودکار» است و دستگاهش تیره است. */
+html[data-theme="dark"] {
+  --link-fg: #a5b4fc;
+  --link-hover-color: #e0e7ff;
+  --link-selected-fg: #c7d2fe;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) {
+    --link-fg: #a5b4fc;
+    --link-hover-color: #e0e7ff;
+    --link-selected-fg: #c7d2fe;
+  }
+}
+
 /* ---- ماژول‌ها (جعبه‌ی هر اپ) ------------------------------- */
 .module {
   border-radius: 12px;

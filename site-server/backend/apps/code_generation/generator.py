@@ -26,10 +26,12 @@
 import hashlib
 import os
 import re
+import shutil
 
 from django.utils import timezone
 
 from . import page_meta
+from .tpl import (NOT_FOUND_TPL, NUMBERS_PY, SERVER_ERROR_TPL)
 from .tpl import (APP_CONFIG_TPL, BASE_CSS, BASE_TPL, CART_CP, CART_FORMS, CART_PY,
                   CART_URLS, CART_VIEWS, CONTEXT_TPL, DEFAULT_BODIES, DEFAULT_BODY,
                   DEFAULT_FOOTER, DEFAULT_HEADER, ENSURE_ADMIN_TPL, MANAGE_TPL, ORDER_DONE_TPL,
@@ -194,29 +196,84 @@ def model_code(mdl):
         if target:
             out.append('        return str(self.%s)' % target)
         else:
-            out.append("        return '%s #%%s' %% self.pk" % mdl.name)
+            out.append('        return %s %% self.pk' % _q((mdl.verbose_name_fa or mdl.name).replace('%', '%%') + ' #%s'))
     return '\n'.join(out)
+
+
+def _admin_parent(m, reg):
+    """مدلی از همین اپ که m جزءِ آن است (کلیدِ خارجیِ اجباری با حذفِ آبشاری، مثلِ «قلمِ سفارش» ⇐ «سفارش») و همان کلید؛ وگرنه (None, None)."""
+    for x in m.fields.all():
+        if x.field_type == 'ForeignKey' and x.on_delete == 'CASCADE' and not x.null and x.related_model_id != m.pk:
+            parent = next((r for r in reg if r.pk == x.related_model_id), None)
+            if parent is not None:
+                return parent, x
+    return None, None
+
+
+def _admin_search(m):
+    """ستون‌هایی که جست‌وجوی ادمین در آن‌ها می‌گردد: انتخابِ کاربر، وگرنه سه ستونِ متنیِ اول."""
+    fl = list(m.fields.all())
+    names = {x.name for x in fl}
+    return [x for x in _csv(m.admin_search_fields) if x in names] or \
+        [x.name for x in fl if x.field_type in ('CharField', 'TextField', 'SlugField')][:3]
+
+
+def _admin_columns(cols, fl):
+    """ستون‌های فهرست: مبلغ با جداکننده و تاریخ به وقت و تقویمِ خودِ سایت (config/numbers.py)، نه «1890000» و «Dec. 29, 2026».
+    خروجی: (نامِ ستون‌ها، خط‌های متد)."""
+    by, out, code = {x.name: x for x in fl}, [], []
+    for c in cols:
+        x = by.get(c)
+        kind = '' if x is None else 'when' if x.field_type == 'DateTimeField' else \
+            'show' if x.field_type == 'DecimalField' and not x.decimal_places else ''
+        if not kind:
+            out.append(c)
+            continue
+        out.append(c + '_text')
+        code += ['', '    @admin.display(description=%s, ordering=%r)' % (_q(x.verbose_name_fa or x.name), x.name),
+                 '    def %s_text(self, obj):' % c, '        return %s(obj.%s)' % (kind, c)]
+    return out, code
 
 
 def _admin_code(models):
     """کدِ admin.py ِ اپ را از فهرستِ مدل‌ها می‌سازد.
+    مدلی که جزءِ مدلِ دیگری از همین اپ است داخلِ صفحهٔ همان هم می‌آید: صاحبِ فروشگاه کالاهای هر سفارش را در خودِ سفارش می‌بیند.
     ورودی: models؛ خروجی: نتیجهٔ join.
-    فراخوانی‌ها: _csv.
+    فراخوانی‌ها: _csv، _admin_parent، _admin_search، _admin_columns.
     """
     adm = ['# -*- coding: utf-8 -*-', 'from django.contrib import admin', '']
     reg = [m for m in models if m.in_admin]
     if not reg:
         adm.append('# مدلی برای ادمین ثبت نشده است.')
         return '\n'.join(adm)
-    adm.append('from .models import %s' % ', '.join(sorted(m.name for m in reg)))
+    adm.append('@@IMPORT@@from .models import %s' % ', '.join(sorted(m.name for m in reg)))
     adm.append('')
+    inside = {}
+    for m in reg:
+        parent, key = _admin_parent(m, reg)
+        if parent is None:
+            continue
+        inside.setdefault(parent.pk, []).append(m.name + 'Inline')
+        far = [x for x in m.fields.all() if x.field_type == 'ForeignKey' and x.pk != key.pk]
+        # جست‌وجوی زنده فقط جایی که مدلِ آن سر در ادمین هست و ستونِ جست‌وجو دارد؛ وگرنه شماره + ذره‌بین
+        find = [x.name for x in far if x.related_model is not None and x.related_model.in_admin and _admin_search(x.related_model)]
+        far = [x.name for x in far if x.name not in find]
+        adm += ['', 'class %sInline(admin.TabularInline):' % m.name,
+                '    """%s، داخلِ صفحهٔ «%s»."""' % (m.verbose_plural_fa or m.verbose_name_fa or m.name, parent.verbose_name_fa or parent.name),
+                '    model = %s' % m.name, "    fk_name = '%s'" % key.name, '    extra = 0']
+        if find:
+            adm.append('    autocomplete_fields = %r' % (find,))
+        if far:
+            adm.append('    raw_id_fields = %r' % (far,))
+        adm.append('')
     for m in reg:
         fl = list(m.fields.all())
-        names = {x.name for x in fl}
+        names = {x.name for x in fl} | {'id'}
         cols = [x for x in _csv(m.admin_list_display) if x in names] or \
+               ([x.name for x in fl if x.field_type == 'ForeignKey'] if _admin_parent(m, reg)[0] is not None else []) + \
                [x.name for x in fl if not x.is_relational and x.field_type != 'custom'][:5] or ['id']
-        search = [x for x in _csv(m.admin_search_fields) if x in names] or \
-                 [x.name for x in fl if x.field_type in ('CharField', 'TextField', 'SlugField')][:3]
+        cols, methods = _admin_columns(cols, fl)
+        search = _admin_search(m)
         filters = [x for x in _csv(m.admin_list_filter) if x in names] or \
                   [x.name for x in fl if x.field_type in ('BooleanField', 'ForeignKey')][:3]
         adm.append('')
@@ -231,7 +288,13 @@ def _admin_code(models):
         name_f = next((x for x in fl if x.field_type == 'CharField'), None)
         if slug_f and name_f:
             adm.append("    prepopulated_fields = {'%s': ('%s',)}" % (slug_f.name, name_f.name))
-    return '\n'.join(adm)
+        if inside.get(m.pk):
+            adm.append('    inlines = [%s]' % ', '.join(inside[m.pk]))
+        adm += methods
+        adm += [''] if methods else []
+    text = '\n'.join(adm).rstrip('\n')
+    need = [w for w in ('show', 'when') if '        return %s(obj.' % w in text]
+    return text.replace('@@IMPORT@@', 'from config.numbers import %s\n\n' % ', '.join(need) if need else '')
 
 
 def _csv(text):
@@ -730,6 +793,7 @@ class ProjectGenerator:
             'aliases': ('\n'.join(aliases) + '\n') if aliases else '',
         })
         self._safe_write('config/wsgi.py', WSGI_TPL)
+        self._safe_write('config/numbers.py', NUMBERS_PY)
         from apps.projects.builder import genhook
         menu = genhook.menu_code(self.p, _q)
         self._safe_write('config/context.py', CONTEXT_TPL % {
@@ -870,6 +934,8 @@ class ProjectGenerator:
         self._safe_write('templates/components/header.html', header)
         self._safe_write('templates/components/footer.html', footer)
         self._safe_write('templates/components/product_card.html', PRODUCT_CARD_TPL)
+        self._safe_write('templates/404.html', NOT_FOUND_TPL)
+        self._safe_write('templates/500.html', SERVER_ERROR_TPL)
 
         kinds = {}
         for pg in self.p.pages.all():
@@ -907,6 +973,22 @@ class ProjectGenerator:
         parts = {s.kind: s.content for s in self.p.shared_parts.all()}
         base_css = (parts.get('base_css') or '').strip() or (BASE_CSS % {'brand': self.p.brand_color})
         self._safe_write('static/css/base.css', base_css)
+        from apps.projects.builder import genhook
+        if not genhook.active(self.p):          # پروژهٔ دیداری قلم‌هایش را در after_run می‌گیرد (blocks.css)
+            self._fonts()
+
+    def _fonts(self):
+        """قلمِ وزیرمتن را همراهِ سایت می‌گذارد؛ از اینترنت خوانده نمی‌شود، چون از ایران گاهی باز نمی‌شد و صفحه با قلمِ پیش‌فرض می‌آمد.
+        فراخوانی‌ها: theme.font_faces، self._safe_write، shutil.copyfile.
+        """
+        from apps.projects.builder import theme
+        css, used = theme.font_faces({}, '../fonts/')
+        self._safe_write('static/css/fonts.css', css)
+        folder = self._target('static/fonts')
+        os.makedirs(folder, exist_ok=True)
+        for name in [e[0] for key in used for e in theme.FONTS[key]['files']] + ['LICENSE-fontsource-variable-vazirmatn.txt']:
+            shutil.copyfile(os.path.join(theme.FONT_DIR, name), os.path.join(folder, name))
+            self.written.append('static/fonts/%s' % name)
 
     def _meta(self):
         """فایل‌های متادیتا (requirements.txt، README، .gitignore، ...) را می‌نویسد.
@@ -915,8 +997,13 @@ class ProjectGenerator:
         reqs = ['Django>=4.2,<5.1', 'Pillow>=10.0'] + self.p.extra_requirement_list
         self._safe_write('requirements.txt', '\n'.join(reqs) + '\n')
         self._safe_write('.env.example',
-                         '# نمونهٔ تنظیماتِ محیط\nDJANGO_SECRET_KEY=change-me\n'
-                         'DJANGO_DEBUG=True\nDJANGO_ALLOWED_HOSTS=127.0.0.1,localhost\n')
+                         '# نمونهٔ تنظیمات؛ با نامِ .env کپی کنید (راهنما: README.md، «گذاشتن روی اینترنت»)\nDJANGO_SECRET_KEY=change-me\n'
+                         'DJANGO_DEBUG=True\nDJANGO_ALLOWED_HOSTS=127.0.0.1,localhost\n'
+                         '# سایت با https باز می‌شود و پشتِ وب‌سرور است\nDJANGO_HTTPS=False\n'
+                         '# هاستِ بی‌وب‌سرور: خودِ برنامه عکس‌ها و استایل‌ها را بدهد\nDJANGO_SERVE_FILES=False\n'
+                         '# پایینِ صفحه‌ها نشان داده می‌شود\nSITE_PHONE=\nSITE_EMAIL=\n'
+                         '# خبرِ سفارشِ تازه به SITE_EMAIL (اطلاعاتِ صندوقِ ایمیلِ هاستتان)\n'
+                         'EMAIL_HOST=\nEMAIL_PORT=587\nEMAIL_HOST_USER=\nEMAIL_HOST_PASSWORD=\n')
         self._safe_write('.gitignore', 'venv/\n.venv/\n__pycache__/\n*.pyc\ndb.sqlite3\nmedia/\nstaticfiles/\n.env\n'
                          '.preview.*\n.admin-password.txt\n')
         # اجرای یک‌کلیکه: run.bat (ویندوز) / run.sh (لینوکس و مک) + ساختِ ادمین بدونِ پرسش
@@ -1062,7 +1149,7 @@ class Command(BaseCommand):
 
 
 SETTINGS_TPL = '''# -*- coding: utf-8 -*-
-"""تنظیماتِ پروژه — ساختهٔ Django Commerce Studio.
+"""تنظیماتِ پروژه — ساختهٔ سایت‌سازِ NMarketing.
 
 این فایل یک تنظیماتِ کاملاً استانداردِ جنگوست؛ بدونِ استودیو هم اجرا می‌شود.
 زبان، منطقهٔ زمانی، ALLOWED_HOSTS و اپ‌های بیرونی از «تنظیمات»ِ استودیو می‌آیند.
@@ -1072,11 +1159,38 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# فایلِ .env ِ کنارِ manage.py (KEY=VALUE)؛ متغیرِ خودِ سیستم بر آن مقدم است
+if (BASE_DIR / '.env').exists():
+    for _line in (BASE_DIR / '.env').read_text(encoding='utf-8-sig').splitlines():
+        if '=' in _line and not _line.lstrip().startswith('#'):
+            _key, _value = _line.split('=', 1)
+            os.environ.setdefault(_key.strip(), _value.strip().strip('"\\''))
+
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'dev-only-change-me')
 DEBUG = os.environ.get('DJANGO_DEBUG', 'True') == 'True'
-ALLOWED_HOSTS = os.environ.get('DJANGO_ALLOWED_HOSTS', '%(hosts)s').split(',')
+ALLOWED_HOSTS = [h.strip() for h in os.environ.get('DJANGO_ALLOWED_HOSTS', '%(hosts)s').split(',') if h.strip()]
+if not DEBUG and SECRET_KEY in ('', 'dev-only-change-me', 'change-me'):
+    raise RuntimeError('DJANGO_SECRET_KEY is not set: write a long random key in .env  /  کلیدِ محرمانه را در .env بنویسید (راهنما: README.md)')
+
+# پشتِ وب‌سروری که https را باز می‌کند، بی این سه خط فرم‌ها خطای ۴۰۳ می‌دهند
+HTTPS = os.environ.get('DJANGO_HTTPS') == 'True'
+CSRF_TRUSTED_ORIGINS = ['https://%%s' %% h.replace('.', '*.', 1) if h.startswith('.') else 'https://%%s' %% h for h in ALLOWED_HOSTS if h != '*']
+if HTTPS:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = True
 
 SITE_TITLE = '%(title)s'
+SITE_PHONE = os.environ.get('SITE_PHONE', '')
+SITE_EMAIL = os.environ.get('SITE_EMAIL', '')
+# خبرِ سفارشِ تازه به SITE_EMAIL؛ تا EMAIL_HOST خالی است چیزی فرستاده نمی‌شود (apps/cart/views.py)
+EMAIL_HOST = os.environ.get('EMAIL_HOST', '')
+EMAIL_PORT = int(os.environ.get('EMAIL_PORT') or 587)
+EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
+EMAIL_USE_SSL, EMAIL_USE_TLS, EMAIL_TIMEOUT = EMAIL_PORT == 465, EMAIL_PORT == 587, 8
+DEFAULT_FROM_EMAIL = EMAIL_HOST_USER or 'webmaster@localhost'
+# هاستی که وب‌سرورِ جدا ندارد: خودِ برنامه فایل‌های static و media را می‌دهد (config/urls.py)
+SERVE_FILES = os.environ.get('DJANGO_SERVE_FILES') == 'True'
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -1156,6 +1270,8 @@ from django.urls import include, path
 
 from . import views
 %(aliases)s
+admin.site.site_header = admin.site.site_title = settings.SITE_TITLE      # بالای صفحهٔ مدیریت: نامِ خودِ سایت
+
 urlpatterns = [
     path('admin/', admin.site.urls),
 %(includes)s%(routes)s
@@ -1164,6 +1280,11 @@ urlpatterns = [
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
     urlpatterns += static(settings.STATIC_URL, document_root=settings.STATICFILES_DIRS[0])
+elif getattr(settings, 'SERVE_FILES', False):
+    from django.urls import re_path
+    from django.views.static import serve
+    urlpatterns += [re_path(r'^media/(?P<path>.*)$', serve, {'document_root': settings.MEDIA_ROOT}),
+                    re_path(r'^static/(?P<path>.*)$', serve, {'document_root': settings.STATIC_ROOT})]
 '''
 
 STANDALONE_PAGE_TPL = '''<!doctype html>

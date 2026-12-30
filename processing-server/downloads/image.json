@@ -1,7 +1,7 @@
 {
  "group": "image",
- "title": "Image generation for ComfyUI: FLUX.1 schnell / dev / Fill / Kontext (fp8), SDXL base + RealVisXL, Z-Image Turbo",
- "license_note": "FLUX.1 schnell (Apache-2.0), SDXL 1.0 (CreativeML OpenRAIL++-M), RealVisXL V5.0 (OpenRAIL++), Z-Image Turbo (Apache-2.0), the VAE and the text encoders (Apache-2.0 / MIT) may be used commercially. FLUX.1 dev, Fill dev and Kontext dev are under the FLUX.1 [dev] Non-Commercial License: the weights are not for commercial use (the images you make with them may be used as the licence allows) - they are optional, never automatic. Files ComfyUI already has (any models subfolder, also under another listed name) are never downloaded again.",
+ "title": "Image generation for ComfyUI: FLUX.1 schnell / dev / Fill / Kontext (fp8), SDXL base + RealVisXL, Z-Image Turbo, FLUX.2 klein 4B",
+ "license_note": "FLUX.1 schnell (Apache-2.0), SDXL 1.0 (CreativeML OpenRAIL++-M), RealVisXL V5.0 (OpenRAIL++), Z-Image Turbo and FLUX.2 klein 4B (Apache-2.0), the VAE and the text encoders (Apache-2.0 / MIT) may be used commercially. FLUX.1 dev, Fill dev and Kontext dev are under the FLUX.1 [dev] Non-Commercial License: the weights are not for commercial use (the images you make with them may be used as the licence allows) - they are optional, never automatic. Files ComfyUI already has (any models subfolder, also under another listed name) are never downloaded again.",
  "generated": "2026-11-13",
  "packages": {
   "flux-common": "FLUX text encoders (T5-XXL fp8, CLIP-L) and the ae VAE - shared by every FLUX model",
@@ -12,7 +12,8 @@
   "sdxl-base": "SDXL 1.0 base + fp16-fix VAE (OpenRAIL++)",
   "sdxl-realvis": "RealVisXL V5.0 fp16 (OpenRAIL++) - photorealistic SDXL",
   "sdxl-anime": "Animagine XL 4.0 Opt (OpenRAIL++) - anime and manga picture styles",
-  "zimage-turbo": "Z-Image Turbo bf16 + Qwen3-4B text encoder + ae VAE (Apache-2.0)"
+  "zimage-turbo": "Z-Image Turbo bf16 + Qwen3-4B text encoder + ae VAE (Apache-2.0)",
+  "flux2-klein": "FLUX.2 klein 4B fp8 + Qwen3-4B text encoder + FLUX.2 VAE (Apache-2.0) - the same person in every scene"
  },
  "package_info": {
   "flux-common": {
@@ -34,7 +35,7 @@
    "needs": [],
    "auto": false
   },
-  "flux-schnell": {
+  "flux-schnell": {"retired": true, 
    "display": "image",
    "priority": 11,
    "license": "Apache-2.0",
@@ -96,7 +97,7 @@
    "auto": false,
    "provenance": "third-party fp8 conversion of black-forest-labs/FLUX.1-Fill-dev"
   },
-  "flux-kontext": {
+  "flux-kontext": {"retired": true, 
    "display": "image",
    "priority": 42,
    "license": "FLUX.1 [dev] Non-Commercial",
@@ -117,7 +118,7 @@
    ],
    "auto": false
   },
-  "sdxl-base": {
+  "sdxl-base": {"retired": true, 
    "display": "image",
    "priority": 20,
    "license": "CreativeML OpenRAIL++-M",
@@ -136,7 +137,7 @@
    "needs": [],
    "auto": true
   },
-  "sdxl-realvis": {
+  "sdxl-realvis": {"retired": true, 
    "display": "image",
    "priority": 21,
    "license": "CreativeML OpenRAIL++-M",
@@ -188,6 +189,24 @@
    "features": [
     "image_studio",
     "thumbnails"
+   ],
+   "needs": [],
+   "auto": false
+  },
+  "flux2-klein": {
+   "display": "image",
+   "priority": 12,
+   "license": "Apache-2.0",
+   "license_class": "open",
+   "title_fa": "FLUX.2 klein — همان آدم در همهٔ صحنه‌ها",
+   "note_fa": "چهره، لباس و جای یک آدم را در صحنه‌های ویدیو یکی نگه می‌دارد (۴ گام). بی این بسته هم ویدیو ساخته می‌شود، ولی هر صحنه آدمِ خودش را دارد. رمزگذارِ متنش همان فایلِ Z-Image است و دوباره دانلود نمی‌شود.",
+   "vram": {
+    "fit": "full",
+    "gb": 9,
+    "note_fa": "کاملاً روی کارتِ ۱۲ گیگابایتی اجرا می‌شود؛ رمزگذارِ متن فقط لحظهٔ خواندنِ متن روی کارت می‌آید."
+   },
+   "features": [
+    "consistency"
    ],
    "needs": [],
    "auto": false
@@ -433,6 +452,51 @@
    "aliases": [
     "ae.sft"
    ],
+   "optional": true
+  },
+  {
+   "id": "flux2-klein:klein_4b_fp8",
+   "package": "flux2-klein",
+   "kind": "file",
+   "title": "FLUX.2 klein 4B diffusion model fp8 (Apache-2.0)",
+   "urls": [
+    "{HF}/black-forest-labs/FLUX.2-klein-4b-fp8/resolve/5b4408e59397a4a37ccb46afe426d8ed86379441/flux-2-klein-4b-fp8.safetensors"
+   ],
+   "dest": "{COMFYUI}\\models\\diffusion_models\\flux-2-klein-4b-fp8.safetensors",
+   "size": 4070624520,
+   "sha256": "97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6",
+   "license": "Apache-2.0",
+   "source": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4b-fp8/blob/5b4408e59397a4a37ccb46afe426d8ed86379441/flux-2-klein-4b-fp8.safetensors",
+   "optional": true
+  },
+  {
+   "id": "flux2-klein:qwen3_4b_fp8",
+   "package": "flux2-klein",
+   "kind": "file",
+   "title": "Qwen3-4B text encoder fp8 mixed (same file as zimage-turbo:qwen3_4b_fp8 - fetched once)",
+   "urls": [
+    "{HF}/Comfy-Org/Z-Image-Turbo/resolve/6fc90a3b1b653e935a0d175e260736de25b84df5/split_files/text_encoders/qwen_3_4b_fp8_mixed.safetensors"
+   ],
+   "dest": "{COMFYUI}\\models\\text_encoders\\qwen_3_4b_fp8_mixed.safetensors",
+   "size": 5631994051,
+   "sha256": "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15",
+   "license": "Apache-2.0",
+   "source": "https://huggingface.co/Comfy-Org/Z-Image-Turbo/blob/6fc90a3b1b653e935a0d175e260736de25b84df5/split_files/text_encoders/qwen_3_4b_fp8_mixed.safetensors",
+   "optional": true
+  },
+  {
+   "id": "flux2-klein:flux2_vae",
+   "package": "flux2-klein",
+   "kind": "file",
+   "title": "FLUX.2 VAE (Apache-2.0)",
+   "urls": [
+    "{HF}/Comfy-Org/Flux-2-Klein-4B/resolve/5b3abca5c0dc1ecd4eaf3340868d09063fc1c965/split_files/vae/flux2-vae.safetensors"
+   ],
+   "dest": "{COMFYUI}\\models\\vae\\flux2-vae.safetensors",
+   "size": 336211292,
+   "sha256": "868fe7b343cc8f3a19dbcfcafbc3d5f888802be3f89bd81b65b3621a066ce8f3",
+   "license": "Apache-2.0",
+   "source": "https://huggingface.co/Comfy-Org/Flux-2-Klein-4B/blob/5b3abca5c0dc1ecd4eaf3340868d09063fc1c965/split_files/vae/flux2-vae.safetensors",
    "optional": true
   }
  ]

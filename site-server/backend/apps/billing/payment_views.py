@@ -14,17 +14,21 @@ from __future__ import annotations
 import logging
 
 from django.conf import settings
-from django.shortcuts import redirect
+from django.shortcuts import get_object_or_404, redirect
 from rest_framework import status
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.cms.models import SiteSettings
 from apps.insight_hooks import events as insight_events
+from apps.stores import access
 
+from . import receipts
 from .models import Plan, Subscription
 from .payment_models import BillingEvent, Payment
-from .payment_services import start_payment, verify_payment
+from .payment_services import period_days, start_payment, verify_payment
 from .payments import PaymentError, available_providers, default_provider_key
 from .views import _owned_store
 
@@ -78,7 +82,7 @@ class PaymentStartView(APIView):
         if not provider_key:
             return Response(
                 {"error": {"code": "no_provider",
-                           "message": "هیچ درگاه پرداختی پیکربندی نشده است."}},
+                           "message": "پرداختِ آنلاین هنوز فعال نیست؛ برای خرید با پشتیبانی تماس بگیرید."}},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
@@ -106,6 +110,7 @@ class PaymentStartView(APIView):
                 # Manual transfer has no redirect; the panel shows these
                 # instructions and waits for a receipt instead.
                 "instructions": payment.gateway_response.get("account_info", ""),
+                "payment_id": payment.pk,
             },
             status=status.HTTP_201_CREATED,
         )
@@ -190,6 +195,13 @@ class PaymentHistoryView(APIView):
                 ),
                 "payments": [
                     {
+                        "id": p.pk,
+                        "review_state": receipts.review_state(p)[0],
+                        "review_label": receipts.review_state(p)[1],
+                        "reject_reason": p.error if receipts.review_state(p)[0] == "rejected" else "",
+                        "has_receipt": bool(p.receipt),
+                        "tracking_number": p.tracking_number,
+                        "instructions": p.gateway_response.get("account_info", "") if p.provider == "manual" else "",
                         "invoice_number": p.invoice_number,
                         "amount_toman": p.amount_toman,
                         "plan": p.plan.name,
@@ -213,3 +225,68 @@ class PaymentHistoryView(APIView):
                 ],
             }
         )
+
+
+class PaymentReceiptView(APIView):
+    """`/stores/{id}/payments/{pid}/receipt/`: فرستادن (مالک) و دیدنِ رسیدِ واریز (اعضای مالی و کارکنان)."""
+
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def get(self, request, pk, payment_id):
+        """خودِ فایلِ رسید؛ برای دیگران مثلِ نبودنِ فروشگاه ۴۰۴."""
+        if not request.user.is_staff:
+            _owned_store(request, pk, write=False)
+        return receipts.file_response(get_object_or_404(Payment, pk=payment_id, store_id=pk))
+
+    def post(self, request, pk, payment_id):
+        """`receipt` (فایل) و `tracking_number` را می‌گیرد و پرداخت را «در حالِ بررسی» می‌کند."""
+        store = _owned_store(request, pk)
+        payment = get_object_or_404(Payment, pk=payment_id, store=store)
+        try:
+            payment = receipts.submit(
+                payment, upload=request.FILES.get("receipt"),
+                tracking_number=request.data.get("tracking_number", ""), actor=request.user,
+            )
+        except receipts.ReceiptError as exc:
+            return Response(
+                {"error": {"code": "bad_receipt", "message": str(exc)}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        key, label = receipts.review_state(payment)
+        return Response({"id": payment.pk, "review_state": key, "review_label": label})
+
+
+class InvoiceView(APIView):
+    """`/stores/{id}/invoices/{number}/`: همهٔ چیزی که برگهٔ فاکتورِ چاپی لازم دارد."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk, number):
+        """فاکتورِ یک پرداخت؛ مبلغ همان مبلغِ روزِ خرید است."""
+        if request.user.is_staff:
+            store_id = pk
+        else:
+            store_id = _owned_store(request, pk, write=False).pk
+        payment = get_object_or_404(
+            Payment.objects.select_related("plan", "store"), store_id=store_id, invoice_number=number,
+        )
+        site = SiteSettings.load()
+        owner = payment.store.owner
+        key, label = receipts.review_state(payment)
+        return Response({
+            "invoice_number": payment.invoice_number,
+            "paid": payment.status == Payment.Status.PAID,
+            "status_label": label,
+            "created_at": payment.created_at,
+            "paid_at": payment.paid_at,
+            "reference": payment.reference,
+            "plan": payment.plan.name,
+            "amount_toman": payment.amount_toman,
+            "period_days": period_days(),
+            "buyer": {"store": payment.store.name, "name": owner.get_full_name() or owner.username, "email": owner.email},
+            "seller": {
+                "name": "NMarketing", "info": _conf().get("INVOICE_SELLER_INFO", ""),
+                "address": site.address, "phone": site.phone, "email": site.email,
+            },
+        })

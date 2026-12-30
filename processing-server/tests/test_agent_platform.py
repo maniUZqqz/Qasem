@@ -509,6 +509,28 @@ class VramHandOverTests(unittest.TestCase):
                 m.prepare_for(kind, True, payload=payload)
             self.assertEqual([c for c in m.calls if c != "stop_audio"], expect, (kind, payload, last))
 
+    def test_a_text_job_waits_for_the_clip_another_program_is_making(self):
+        """مدلِ متن کنارِ کلیپِ نیمه‌کارهٔ برنامهٔ دیگری شروع نمی‌شود؛ صفِ خالی، ComfyUI ِ بی‌پاسخ یا نیم ساعت انتظار ⇒ کار جلو می‌رود."""
+        busy, idle, said = {"queue_running": [1], "queue_pending": []}, {"queue_running": [], "queue_pending": []}, []
+        for answers, asked in (([busy, busy, idle], 3), ([idle], 1), ([OSError("off")], 1)):
+            m = self.manager({"ollama", "comfyui"})
+            say = mock.Mock(side_effect=answers)
+            with mock.patch.object(agent, "http", say), mock.patch.object(agent.time, "sleep", lambda s: None):
+                m.wait_for_comfy(said.append)
+            self.assertEqual(say.call_count, asked)
+        self.assertEqual(len(said), 2)
+        m = self.manager({"ollama", "comfyui"})
+        with mock.patch.object(agent, "http", mock.Mock(return_value=busy)), mock.patch.object(agent.time, "sleep", lambda s: None), \
+                mock.patch.object(agent, "warn", said.append):
+            m.wait_for_comfy(max_s=0)
+        self.assertIn("goes ahead", said[-1])
+        m = self.manager({"ollama", "comfyui"})
+        order = []
+        m.wait_for_comfy = lambda tick=None: order.append("wait")
+        self.run_prepare(m, "ollama.generate", True)
+        self.run_prepare(m, "comfy.graph", True)
+        self.assertEqual(order, ["wait"], "a ComfyUI job stands in ComfyUI's own queue")
+
     def test_an_ollama_job_frees_comfy_with_auto_switch_on(self):
         """آزمون: «an ollama job frees comfy with auto switch on»"""
         m = self.manager({"ollama", "comfyui"})

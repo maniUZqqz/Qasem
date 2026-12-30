@@ -14,6 +14,7 @@ import re
 from ..modest import MODEST_RULE, modest_people
 from ..promise import promised_points
 from .product_analysis import brand_context, product_context
+from .spoken import clean_line
 
 VIDEO_SCRIPT_PROMPT_ID = "video_script"
 #: 7: product-only by default (no invented people/hands), camera-only motion,
@@ -709,7 +710,7 @@ def validate_video_script(parsed, segment_duration: int, product=None, language:
                 "duration": max(1, min(10, duration)),
                 "visual_prompt": visual,
                 "motion_prompt": motion,
-                "narration": _plain_promise(str(scene.get("narration", "") or "").strip(), product, stand_ins, objective),
+                "narration": _plain_promise(clean_line(scene.get("narration")), product, stand_ins, objective),      # یادداشت و دستورِ صحنه خوانده نمی‌شود
                 "transition": transition,
                 # Optional and tolerant: a model that answers without it must not
                 # fail the script. The continuity engine fills what is missing
@@ -720,7 +721,7 @@ def validate_video_script(parsed, segment_duration: int, product=None, language:
                 "sound": _clean_sound(scene.get("sound"), duration),
             }
         )
-    parsed["concept"], parsed["cta"] = (_plain_promise(str(parsed.get(k) or ""), product, order=objective) for k in ("concept", "cta"))
+    parsed["concept"], parsed["cta"] = (_plain_promise(clean_line(parsed.get(k)), product, order=objective) for k in ("concept", "cta"))
     if language == "fa" and _ascii_share(str(parsed.get("concept") or "")) > 0.6:
         # the owner reads the concept in the panel; the Persian narration already tells the same story
         told = [n["narration"] for n in normalized if n["narration"] and _ascii_share(n["narration"]) < 0.4][:2]

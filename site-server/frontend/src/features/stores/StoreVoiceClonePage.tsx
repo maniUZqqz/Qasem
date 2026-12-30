@@ -66,6 +66,7 @@ type JobState = {
   error: string;
   audio?: boolean;
   check?: number | null;
+  wrong?: string[];
 };
 
 type ClonedVoiceT = {
@@ -86,7 +87,7 @@ type ClonedVoiceT = {
   revision: number;
   built_at: string | null;
   error: string;
-  report: { accepted?: number; rejected?: number; minutes?: number; check?: number | null; took?: number; sample_text?: string };
+  report: { accepted?: number; rejected?: number; minutes?: number; check?: number | null; wrong?: string[]; took?: number; sample_text?: string };
   clips_ok: number;
   clips_total: number;
   seconds_ok: number;
@@ -127,6 +128,12 @@ type CloneList = {
   engines?: { id: string; label: string; license: string; commercial: boolean; note: string; ready: boolean; why: string }[];
   in_use: number | null;
 };
+
+/** برنامه به صدای ساخته‌شده گوش می‌دهد؛ این جمله نتیجه‌اش را ساده می‌گوید. */
+function heardLine(check: number, wrong?: string[]) {
+  if (wrong?.length) return `برنامه گوش داد؛ این واژه‌ها واضح شنیده نشد: ${wrong.map((w) => `«${w}»`).join("، ")}`;
+  return check === 0 ? "برنامه گوش داد؛ همهٔ واژه‌ها درست شنیده شد" : `برنامه گوش داد؛ ${fa(Math.round((1 - check) * 100))}٪ واژه‌ها درست شنیده شد`;
+}
 
 type ClipResult = { clip: CloneClip; check: { ok: boolean; message: string; seconds: number; snr: number; level: number }; voice: ClonedVoiceT };
 
@@ -1574,7 +1581,7 @@ function ReadyCard({
             </span>
           )}
           {typeof report.check === "number" && (
-            <span>درست‌خوانیِ جملهٔ نمونه با گفتار‌به‌متن: {fa(Math.round((1 - report.check) * 100))}٪</span>
+            <span>{heardLine(report.check, report.wrong)}</span>
           )}
         </div>
 
@@ -1622,7 +1629,7 @@ function ReadyCard({
             {spoken && (
               <span className="text-xs" style={{ color: "var(--text-3)" }}>
                 آنچه خوانده شد: {spoken}
-                {typeof job?.check === "number" ? ` · خطای واژه با گفتار‌به‌متن ${fa(Math.round(job.check * 100))}٪` : ""}
+                {typeof job?.check === "number" ? ` · ${heardLine(job.check, job.wrong)}` : ""}
               </span>
             )}
           </div>

@@ -106,6 +106,40 @@ const STEP_FA: Record<string, string> = {
   qc: "کنترلِ کیفیت",
 };
 
+/**
+ * نامِ فارسیِ دارایی‌ها و قالب‌ها در گزارشِ کار (همان title.fa ِ up3d-engine/assets/…/manifest.json و templates_ad.py).
+ * شناسهٔ ناشناخته، مثلاً داراییِ خودِ کاربر، همان که بود می‌ماند.
+ */
+const ASSET_FA: Record<string, string> = {
+  presenter_f_01: "سارا، مجریِ خانم",
+  presenter_f_02: "مینا، مجریِ خانم",
+  presenter_m_01: "علی، مجریِ آقا",
+  boutique: "فروشگاهِ بوتیک",
+  home_living: "خانهٔ مدرن",
+  neon_stage: "استیجِ نئونی",
+  open_air: "فضای باز",
+  stage: "استیجِ محصول",
+  studio_warm: "استودیوی گرم",
+  box_package: "جعبهٔ محصول",
+  can_drink: "قوطیِ نوشیدنی",
+  cream_jar: "ظرفِ کرم",
+  custom_model: "مدلِ خودِ شما",
+  logo_3d: "لوگوی سه‌بعدی",
+  material_object: "جسمِ نمایشِ متریال",
+  perfume_bottle: "شیشهٔ عطر",
+  phone_showcase: "گوشیِ نمایشِ اپلیکیشن",
+  text_3d: "متنِ سه‌بعدی",
+  app_showcase: "نمایشِ اپلیکیشن",
+  logo_reveal: "آشکارسازیِ لوگو",
+  hero_reveal: "رونماییِ محصول",
+  turntable: "چرخشِ محصول",
+  showcase: "معرفیِ محصول",
+  quick: "سریع",
+};
+
+/** نوعِ دارایی در «پیش‌نمایشِ … (environment)» ⇐ فارسی. */
+const KIND_FA: Record<string, string> = { environment: "محیط", product: "کالا", character: "شخصیت", motion: "حرکت", lighting: "نور" };
+
 /** نتیجهٔ کنترلِ کیفیت (pass/warn/fail) ⇐ فارسی. */
 const QC_FA: Record<string, string> = { pass: "قبول", warn: "هشدار", fail: "رد" };
 
@@ -149,6 +183,12 @@ export function logLineFa(line: string): string {
   s = s.replace(/پروفایلِ\s+([a-z_]+)/g, (m, t) => (PROFILE_FA[t] ? `کیفیتِ «${PROFILE_FA[t]}»` : m));
   s = s.replace(/«(animatic|preview|standard|high|ultra)»/g, (_m, t) => `«${PROFILE_FA[t]}»`);
   s = s.replace(/دستگاه:\s*\{\s*"type"\s*:\s*"(CPU|GPU)"[^}]*\}/g, (_m, t) => `دستگاه: ${t === "CPU" ? "پردازنده (CPU)" : "کارتِ گرافیک (GPU)"}`);
+  s = s.replace(/«([a-z][a-z0-9_]*)»/g, (m, t) => (ASSET_FA[t] ? `«${ASSET_FA[t]}»` : m));
+  s = s.replace(/قالبِ\s+([a-z][a-z0-9_]*)/g, (m, t) => (ASSET_FA[t] ? `قالبِ «${ASSET_FA[t]}»` : m));
+  s = s.replace(/\((environment|product|character|motion|lighting)\)/g, (_m, t) => `(${KIND_FA[t]})`);
+  s = s.replace(/\bserver-cpu\b/g, "سرورِ سایت");
+  s = s.replace(/\((openai|silent)(، کش)?\)/g, (_m, t, c) => `(${t === "openai" ? "صدای آنلاین" : "بی‌صدا"}${c ? "، از حافظه" : ""})`);
+  s = s.replace(/\s*\(OptiX\)/g, "").replace(/\bproducts\/p(\d+)/g, "کالای $1");
   s = s.replace(/(\d+)x(\d+)/g, "$1×$2");
   s = s.replace(/(\d)\s?KB\b/g, "$1 کیلوبایت");
   return faDigits(s);

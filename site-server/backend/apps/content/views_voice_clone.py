@@ -398,6 +398,7 @@ class ClonedVoiceTestStatusView(APIView):
         اثر: افزودن به صفِ پردازش (compute)؛ فراخوانی‌ها: _voice، _test_job، vc.needs_restore،
         vc.job_state، Response، vc.note_node_copy.
         """
+        from services.audio import listen
         from services.audio import voice_clone as vc
 
         _store, voice = _voice(request, store_id, pk, write=False)
@@ -413,7 +414,10 @@ class ClonedVoiceTestStatusView(APIView):
             vc.note_node_copy(voice, job)
         state = vc.job_state(job)
         state["audio"] = bool(job.state == "COMPLETED" and vc.speech_output(job))
-        state["check"] = ((job.result or {}).get("meta") or {}).get("check")
+        heard = listen.heard_of(job)                         # برنامه خودش به صدا گوش داده است
+        state["check"] = (listen.word_error(heard, (job.payload or {}).get("text") or "") if heard
+                          else ((job.result or {}).get("meta") or {}).get("check"))        # موتورهای قدیمی عددِ خودشان را می‌دهند
+        state["wrong"] = heard["wrong"] if heard else []
         return Response({"job": state})
 
 

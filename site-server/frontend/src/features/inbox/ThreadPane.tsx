@@ -96,10 +96,10 @@ function Bubble({ item, onUseDraft, agent }: { item: ThreadItem; onUseDraft: (te
  * خروجی: { tone: "warn" | "bad"; text: string } | null.
  */
 function slaText(row: ConvRow): { tone: "warn" | "bad"; text: string } | null {
-  if (row.sla === "breached") return { tone: "bad", text: "SLA رد شد" };
+  if (row.sla === "breached") return { tone: "bad", text: "مهلتِ پاسخ گذشت" };
   if (row.sla === "warning" && row.sla_due_at) {
     const left = Math.max(0, Math.round((new Date(row.sla_due_at).getTime() - Date.now()) / 60000));
-    return { tone: "warn", text: `SLA: ${faNum(left)} دقیقه مانده` };
+    return { tone: "warn", text: `${faNum(left)} دقیقه تا پایانِ مهلت` };
   }
   return null;
 }

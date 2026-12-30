@@ -78,7 +78,7 @@ export default function UsageWidget({
           {data.subscription.plan}
         </span>
         <span className="text-[11px]" style={{ color: "rgb(148 163 184 / .8)" }}>
-          {fa(data.subscription.days_left)} روز مانده
+          {data.blocked ? "تمام شده — خرید پلن" : `${fa(data.subscription.days_left)} روز مانده`}
         </span>
       </div>
 

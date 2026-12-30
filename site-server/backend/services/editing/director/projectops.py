@@ -17,7 +17,7 @@ import copy
 import itertools
 from typing import Iterable
 
-from .. import timeline as tl
+from .. import timeline as tl, titles
 
 PRESETS = {
     "reel": {"width": 1080, "height": 1920, "fps": 30},
@@ -228,7 +228,12 @@ def media_clip(project: dict, item: dict, at: float, *, start: float = 0.0, end:
 def text_clip(project: dict, text: str, at: float, duration: float, **extra) -> dict:
     """کلیپِ متنِ تازه (id یکتا، متن، آغاز، مدت و فیلدهای اضافه) می‌سازد."""
     c = {"id": uid(project, "x"), "type": "text", "text": text, "at": round(float(at), 3), "duration": round(float(duration), 3),
-         "position": "bottom", "size": 6, "color": "#ffffff", "box": True, "opacity": 1, "label": text[:20]}
+         "position": "bottom", "size": 6, "color": "#ffffff", "opacity": 1, "label": text[:20]}
+    look, fmt = titles._TEMPLATE_DEFAULTS.get(str(extra.get("template") or "")) or {}, project.get("format") or {}
+    if look.get("size") and extra.get("size") is None and fmt.get("width") and fmt.get("height"):
+        # an explicit 6 used to beat every template: a «big title» was as small as a caption. Now the template's own size, shrunk until the words fit this frame
+        c["size"] = titles.fit_size(text, look["size"], fmt["width"], fmt["height"], font=look.get("font") or "vazir", lines=1 if str(extra["template"]).startswith("lower_") else 2)
+    # («box» is NOT set here: an explicit value beats the template's own, and every big title of the Director used to get a grey box behind each line)
     c.update({k: v for k, v in extra.items() if v is not None})
     return c
 
@@ -453,6 +458,38 @@ def close_gaps(track: dict, start_at: float = 0.0) -> None:
     for c in track["clips"]:
         c["at"] = round(cur, 3)
         cur = clip_end(c)
+
+
+CARD = "کارتِ پایانی"
+
+
+def card_at(project: dict) -> float | None:
+    """لحظهٔ شروعِ کارتِ پایانی؛ نبود ⇒ None."""
+    return next((float(c["at"]) for c in main_track(project)["clips"] if c.get("label") == CARD), None)
+
+
+def follow_card(project: dict, before: float | None) -> None:
+    """After the picture changed its length: what belongs to the end card (its words, its button) moves with it, and the music and the room
+    sound end with the picture.  Without this a shortened film ended on an empty card, then seconds of black with the button floating in it."""
+    now = card_at(project)
+    if before is not None and now is not None and abs(now - before) > 0.001:
+        for t in project["tracks"]:
+            if t is main_track(project) or t["kind"] == "audio":
+                continue
+            for c in t["clips"]:
+                if float(c["at"]) >= before - 0.02:
+                    c["at"] = round(max(0.0, float(c["at"]) + now - before), 3)
+            sort_track(t)
+    end = end_of(main_track(project))
+    for t in project["tracks"]:
+        if t["kind"] != "audio" or t.get("role") not in ("music", "sfx") or end <= 0:
+            continue
+        t["clips"] = [c for c in t["clips"] if float(c["at"]) < end - 0.1]
+        for c in t["clips"]:
+            over = clip_end(c) - end
+            if over > 0.02:
+                c["end"] = round(float(c["end"]) - over * float(c.get("speed") or 1), 3)
+                c["fade_out"] = round(min(max(float(c.get("fade_out") or 0), 0.8), clip_length(c) / 2), 2)
 
 
 def set_speed(c: dict, speed: float) -> None:

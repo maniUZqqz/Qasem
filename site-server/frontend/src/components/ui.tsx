@@ -420,6 +420,14 @@ export function Chip({ children }: { children: ReactNode }) {
  *  drop it in unconditionally. */
 export function ErrorBox({ message }: { message?: string | null }) {
   if (!message) return null;
+  // پیامِ سقف یا تمام شدنِ پلن: پیوندِ مستقیم به همان صفحه
+  let store: string | null = null;
+  try {
+    store = localStorage.getItem("last-store");
+  } catch {
+    store = null;
+  }
+  const planLink = store && message.includes("«پلن و مصرف»") ? `/panel/stores/${store}/plan` : null;
   return (
     <div
       className="rounded-xl px-4 py-3 text-sm"
@@ -430,6 +438,11 @@ export function ErrorBox({ message }: { message?: string | null }) {
       }}
     >
       {message}
+      {planLink && (
+        <a href={planLink} className="mr-2 font-bold underline">
+          رفتن به پلن و مصرف
+        </a>
+      )}
     </div>
   );
 }

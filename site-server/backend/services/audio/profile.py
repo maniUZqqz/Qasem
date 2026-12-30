@@ -261,6 +261,37 @@ class VoiceProfile:
         )
 
 
+def gender_of(store, language: str = "fa") -> str:
+    """جنسِ صدایی که برای این فروشگاه حرف می‌زند («female» یا «male»): صدای آمادهٔ انتخاب‌شده، وگرنه جنسیتِ پروفایل. هرگز خطا نمی‌دهد."""
+    try:
+        saved = VoiceProfile.from_store(store, language)
+    except Exception:  # noqa: BLE001 — پروفایلِ خراب ⇒ همان پیش‌فرض
+        return "male"
+    if saved.preset and not saved.cloned_voice:
+        from . import node_audio
+
+        row = node_audio.preset(saved.preset)
+        if row:
+            return row["gender"]
+    return "female" if saved.gender == "female" else "male"
+
+
+def for_speaker(store, language: str, gender: str) -> tuple["VoiceProfile | None", str]:
+    """صدای فیلمی که گوینده‌اش در تصویر است: صدای مرد از دهانِ خانم (یا برعکس) همان لحظه ساختگی بودن را لو می‌دهد.
+
+    ورودی: زن یا مرد بودنِ گویندهٔ تصویر؛ خروجی: (پروفایلِ همین فیلم یا None = همان همیشگی، پیام برای مشتری). صدای شبیه‌سازی‌شدهٔ خودِ فروشگاه
+    عوض نمی‌شود، فقط گفته می‌شود. صدا زننده: ``tasks.generate_voice_task``."""
+    from dataclasses import replace
+
+    if gender not in ("female", "male") or gender_of(store, language) == gender:
+        return None, ""
+    who, other = ("خانم", "مرد") if gender == "female" else ("آقا", "زن")
+    saved = VoiceProfile.from_store(store, language)
+    if saved.cloned_voice and language == "fa":
+        return None, f"گویندهٔ تصویر {who} است ولی صدای شبیه‌سازی‌شدهٔ فروشگاه صدای {other} است؛ برای طبیعی شدن، صدا یا گوینده را عوض کنید."
+    return replace(saved, gender=gender, preset=""), f"گویندهٔ تصویر {who} است؛ برای همین فیلم صدای {who} به کار رفت."
+
+
 def _saved_tone(saved: dict) -> dict:
     """فیلدهای لحن را از `voice_profile`ِ ذخیره‌شده می‌خواند؛ دادهٔ قدیمی/خراب ⇒ بی‌لحن (هرگز خطا نمی‌دهد)."""
     from .tone import INTENSITY, TONES

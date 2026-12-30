@@ -427,7 +427,7 @@ class SmsDraftTests(Base, TestCase):
                 d = lead.crawl_drafts.get(channel="sms", mission=mission)
                 self.assertNotIn("…", d.body, (key, d.body))
                 self.assertLessEqual(sms_channel.segments(d.body)["parts"], 2, (key, company, d.body))
-                self.assertIn(draft_service.pitch_of(mission)["brand"], d.body)
+                self.assertIn(draft_service.pitch_of(mission)["brand"].lower(), d.body.lower())  # by name or inside its address
 
     def test_a_long_sms_line_of_the_mission_gives_way_to_the_presets_short_one(self):
         """آزمون: «a long sms line of the mission gives way to the presets short one»"""

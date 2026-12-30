@@ -114,7 +114,19 @@ export type FxStroke = { color: string; w: number; opacity: number };
  * فیلدها (4): color، opacity، blur، size.
  */
 export type FxGlow = { color: string; opacity: number; blur: number; size: number };
-export type LayerFx = { shadow: FxShadow | null; stroke: FxStroke | null; glow: FxGlow | null };
+/** پوششِ رنگ روی خودِ لایه؛ color2 ⇒ شیبِ خطی در کادرِ لایه با زاویهٔ angle (درجه: ۰ چپ به راست، ۹۰ بالا به پایین) */
+export type FxOverlay = { color: string; color2: string | null; angle: number; opacity: number };
+/** نقشِ تکرارشونده روی لایه؛ size = دورهٔ تکرار (کسری از پهنای بوم) */
+export type FxPattern = { kind: "stripes" | "dots" | "checker"; color: string; size: number; angle: number; opacity: number };
+export type FxSatin = { color: string; opacity: number; blur: number; dist: number; angle: number };
+/** لبهٔ برجسته؛ angle = جهتِ تابشِ نور (۴۵ = از بالا‌چپ) */
+export type FxBevel = { light: string; dark: string; opacity: number; size: number; soft: number; angle: number };
+/** سه تای اول بیرونِ لایه‌اند و همیشه کلید دارند؛ بقیه (درونی‌ها و fill = شفافیتِ پُری) فقط وقتی به کار رفته‌اند. قرارداد: backend/apps/photoedit/fx.py */
+export type LayerFx = {
+  shadow: FxShadow | null; stroke: FxStroke | null; glow: FxGlow | null;
+  overlay?: FxOverlay | null; inner_glow?: FxGlow | null; inner?: FxShadow | null;
+  pattern?: FxPattern | null; satin?: FxSatin | null; bevel?: FxBevel | null; fill?: number;
+};
 
 /**
  * نوع «BaseLayer» = Common & { type: "base" }.
@@ -300,7 +312,12 @@ export type ProState = EditState & {
   guides?: { x: number[]; y: number[] };
   /** ترکیب‌های لایه (Layer Comps): نام‌دارِ دیده‌شدن و جای لایه‌ها — دورِ ۱۱ */
   comps?: { id: string; name: string; layers: Record<string, Record<string, unknown>> }[];
+  /** مسیرهای ذخیره‌شدهٔ قلم؛ با پروژه می‌مانند و با «برگردان» برمی‌گردند (۱۴۰۵/۱۰/۰۸) */
+  paths?: SavedPath[];
 };
+
+/** یک مسیرِ ذخیره‌شدهٔ قلم؛ frameKey: نشانِ قابِ تصویر در لحظهٔ ذخیره */
+export type SavedPath = { id: string; name: string; path: ShapePath; frameKey: string };
 
 /** پایه + کارهای مشترک */
 export const nid = (): string => Math.random().toString(36).slice(2, 10);

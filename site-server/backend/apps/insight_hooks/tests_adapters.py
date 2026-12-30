@@ -141,6 +141,36 @@ class ReminderAdapterTests(InsightCase):
         self.assertIn("/stores/%d/plan" % self.store.pk, msg.body)
         self.assertNotIn(generic, msg.body)
         self.assertIn("لغو", msg.body)
+        self.assertNotIn("پاسخ دهید", msg.body)                  # فرستنده no-reply است؛ پاسخ به هیچ‌کس نمی‌رسد
+
+    def test_the_link_at_the_end_of_the_email_really_stops_the_reminders(self):
+        """پیوندِ لغو: باز کردنش کاری نمی‌کند (برنامه‌هایی پیوندها را پیشاپیش باز می‌کنند)، دکمه‌اش ایمیل را در «تماس نگیر» می‌گذارد؛ بارِ دوم هم بی‌خطاست."""
+        import re
+
+        from django.test import Client
+
+        with override_settings(DEFAULT_FROM_EMAIL="noreply@test", UPMARKET_PUBLISHING={"PUBLIC_BASE_URL": "https://site.example"}):
+            adapters.email(self.user.pk, "موضوع", "سلام")
+        msg = mail.outbox[0]
+        url = re.search(r"https://site\.example(/api/v1/insight/stop/\S+/)", msg.body).group(1)
+        self.assertEqual(msg.extra_headers["List-Unsubscribe"], "<https://site.example%s>" % url)
+        self.assertEqual(msg.extra_headers["List-Unsubscribe-Post"], "List-Unsubscribe=One-Click")
+        web = Client(enforce_csrf_checks=True)
+        self.assertContains(web.get(url), "دیگر نفرستید")
+        self.assertFalse(adapters.optout(self.user.pk))
+        for _ in range(2):
+            self.assertContains(web.post(url), "انجام شد")
+        self.assertTrue(adapters.optout(self.user.pk))
+        broken = web.post(url[:-4] + "xyz/")
+        self.assertEqual(broken.status_code, 404)
+        self.assertIn("این پیوند درست نیست", broken.content.decode())
+
+    def test_without_a_public_address_the_email_has_no_dead_link(self):
+        """نشانیِ عمومی تنظیم نشده ⇒ ایمیل بی جملهٔ لغو می‌رود، نه با پیوندِ شکسته."""
+        with override_settings(UPMARKET_PUBLISHING={"PUBLIC_BASE_URL": ""}):
+            adapters.email(self.user.pk, "موضوع", "سلام")
+        self.assertEqual(mail.outbox[0].body, "سلام")
+        self.assertNotIn("List-Unsubscribe", mail.outbox[0].extra_headers)
 
     def test_email_refused_without_address_or_for_inactive_user(self):
         """بدونِ ایمیل یا کاربرِ غیرفعال ⇒ NotSent و هیچ ایمیلی نمی‌رود."""
@@ -201,6 +231,24 @@ class ReminderAdapterTests(InsightCase):
         self.assertTrue(adapters.optout(self.user.pk))
         User.objects.filter(pk=self.user.pk).update(is_active=False)
         self.assertTrue(adapters.optout(self.user.pk))
+
+    def test_the_message_uses_the_persons_own_name_never_the_username(self):
+        """«سلام علی» فقط وقتی کاربر نامش را گفته؛ نامِ کاربری (یا ایمیل) جای نام نمی‌نشیند و جمله هم سوراخ نمی‌شود."""
+        from nm_insight.reminders import fill
+
+        from .adapters import display_name
+
+        self.user.first_name, self.user.last_name = " علی ", "رضایی"
+        self.user.save()
+        self.assertEqual(display_name(self.user.pk), "علی")
+        self.user.first_name = ""
+        self.user.save()
+        self.assertEqual(display_name(self.user.pk), "رضایی")
+        self.user.last_name = ""
+        self.user.save()
+        self.assertEqual(display_name(self.user.pk), "")
+        self.assertEqual(fill("سلام {name}، پرداختتان ناتمام مانده.", display_name(self.user.pk), ""), "سلام، پرداختتان ناتمام مانده.")
+        self.assertEqual(display_name(0), "")
 
     def test_reminder_run_is_off_by_default_even_with_an_abandoned_cart(self):
         """کلیدِ کلیِ یادآوری خاموش ⇒ `run_reminders` هیچ ایمیل/پیامکی نمی‌فرستد."""

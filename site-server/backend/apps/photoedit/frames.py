@@ -357,6 +357,11 @@ def _scale_fx(fx, k) -> None:
     _scale_keys(fx.get("shadow"), ("blur", "dx", "dy"), k)
     _scale_keys(fx.get("stroke"), ("w",), k)
     _scale_keys(fx.get("glow"), ("blur", "size"), k)
+    _scale_keys(fx.get("inner_glow"), ("blur", "size"), k)
+    _scale_keys(fx.get("inner"), ("blur", "dx", "dy"), k)
+    _scale_keys(fx.get("pattern"), ("size",), k)
+    _scale_keys(fx.get("satin"), ("blur", "dist"), k)
+    _scale_keys(fx.get("bevel"), ("size", "soft"), k)
 
 
 def _map_mask(m, mp: _Map, paint_ids: set) -> dict | None:

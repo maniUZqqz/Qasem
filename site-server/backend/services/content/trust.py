@@ -202,15 +202,19 @@ def append_to_video(video_path, photo: RealPhoto, out_path, *,
     duration = probe_duration(video_path)
     width, height, fps = video_shape(video_path)
 
+    from services.editing import sourcecolour
+
+    same = sourcecolour.is_709(video_path)                   # عکس همان رنگی را می‌گیرد که فیلم دارد
+    to = ":out_color_matrix=bt709:out_range=tv" if same else ""
     filtergraph = (
         f"[0:v]scale={width}:{height},setsar=1,fps={fps},format=yuv420p[main];"
         # Pad, never crop. Cropping a person's photo to fill a 9:16 frame cuts
         # their head off often enough that padding is the only safe default —
         # and the whole point of this frame is that a person is in it.
-        f"[1:v]scale={width}:{height}:force_original_aspect_ratio=decrease,"
+        f"[1:v]scale={width}:{height}{to}:force_original_aspect_ratio=decrease,"
         f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black,"
         f"setsar=1,fps={fps},format=yuv420p,"
-        f"fade=t=in:st=0:d={FADE_SECONDS}[tail];"
+        f"fade=t=in:st=0:d={FADE_SECONDS}{',' + sourcecolour.TAGGED if same else ''}[tail];"
         "[main][tail]concat=n=2:v=1:a=0[v]"
     )
 
@@ -224,7 +228,7 @@ def append_to_video(video_path, photo: RealPhoto, out_path, *,
         # narration still talking over it is worse than silence: the sentence is
         # about footage nobody is looking at any more.
         "-map", "0:a?",
-        *VIDEO_DELIVERY,
+        *VIDEO_DELIVERY, *(sourcecolour.TAGS if same else []),
         "-c:a", "copy",
         str(out),
     ])

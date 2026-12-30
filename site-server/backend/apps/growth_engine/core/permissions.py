@@ -11,7 +11,7 @@ from rest_framework.permissions import BasePermission
 
 class IsGrowthStaff(BasePermission):
     """کلاسِ دسترسیِ DRF «IsGrowthStaff»"""
-    message = "این بخش فقط برای کارکنانِ آپ‌مارکت است."
+    message = "این بخش فقط برای کارکنانِ NMarketing است."
 
     def has_permission(self, request, view):
         """اجازهٔ دسترسی در سطحِ درخواست (True/False)

@@ -11,6 +11,7 @@ import { useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import { NotificationInfo } from "../types";
 import Icon from "./Icon";
+import { openTool } from "./Layout";
 
 const POLL_MS = 30_000;
 
@@ -20,6 +21,8 @@ const TYPE_ICON: Record<NotificationInfo["type"], string> = {
   RECEIPT: "🧾",
   TICKET: "🎫",
   AI_ERROR: "⚠️",
+  BILLING: "💳",
+  SYSTEM: "📩",
 };
 
 /** Owner notification bell — the AI "pings" the user here whenever it needs a human. */
@@ -86,7 +89,9 @@ export default function NotificationsBell() {
     } catch {
       /* read-marker is best-effort */
     }
-    if (item.link) navigate(item.link);
+    // صفحه‌های مدیریت بیرون از پنل‌اند و ورودِ خودشان را می‌خواهند
+    if (item.link.startsWith("/admin/")) openTool(item.link);
+    else if (item.link) navigate(item.link);
   };
 
   /**
@@ -159,7 +164,7 @@ export default function NotificationsBell() {
                       </span>
                     )}
                     <span className="mt-0.5 block text-[10px]" style={{ color: "var(--text-3)" }}>
-                      {item.store_name} ·{" "}
+                      {item.store_name ? `${item.store_name} · ` : ""}
                       {new Date(item.created_at).toLocaleString("fa-IR", {
                         month: "short",
                         day: "numeric",

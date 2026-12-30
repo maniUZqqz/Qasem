@@ -117,3 +117,42 @@ class ToneFromTextTests(SimpleTestCase):
         self.assertIn("آموزش", why)
         self.assertEqual(tone.suggest("voiceover", text="او خبره است")[0], tone.KIND_TONE["voiceover"])
         self.assertEqual(tone.suggest("voiceover", "داستان مشتری", text="تخفیف")[0], "storyteller")
+
+
+class FilmColourTests(SimpleTestCase):
+    """رنگِ فیلمِ ساختهٔ خودمان روی گوشی همان رنگِ عکس است: از صحنهٔ خام تا پرداخت و کارتِ پایانی."""
+
+    GREEN = (40, 150, 60)
+
+    def on_a_phone(self, path, at: float) -> list[int]:
+        """رنگِ میانگینِ یک قاب آن‌طور که گوشی می‌خواند: برچسبِ فایل، و بی‌برچسبِ ۷۲۰ به بالا یعنی BT.709."""
+        import subprocess
+
+        import numpy as np
+
+        from services.editing import sourcecolour
+
+        c = sourcecolour.info(path)
+        matrix = "bt709" if c["space"] == "bt709" or (not c["space"] and c["lines"] >= 700) else "bt601"
+        raw = subprocess.run([FFMPEG, "-v", "error", "-ss", str(at), "-i", str(path), "-frames:v", "1", "-vf",
+                              f"scale=in_color_matrix={matrix}:in_range=tv,format=rgb24", "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
+        return [int(round(float(x))) for x in np.frombuffer(raw, np.uint8).reshape(-1, 3).mean(0)]
+
+    def test_the_green_of_the_scene_is_the_green_of_the_finished_film_and_of_its_end_card(self):
+        """آزمون: پیش از این سبز ۱۹ پله جابه‌جا می‌شد."""
+        from services.video import enhance
+
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            Image.new("RGB", (240, 416), self.GREEN).save(d / "k.png")
+            _run([FFMPEG, "-y", "-loop", "1", "-framerate", "16", "-i", str(d / "k.png"), "-t", "1", "-c:v", "libx264", "-crf", "10", "-pix_fmt", "yuv420p", str(d / "raw.mp4")])
+            cfg = {**enhance.config(), "enabled": True, "interpolation": "off", "short_side": 720, "long_side": 1280}
+            done = enhance.enhance(d / "raw.mp4", d / "hd.mp4", cfg=cfg)
+            self.assertTrue(done.ok, done.note)
+            for got, want in zip(self.on_a_phone(done.path, 0.5), self.GREEN):
+                self.assertAlmostEqual(got, want, delta=6)
+            with mock.patch.object(endcard, "draw", side_effect=lambda photo, size, product, store, cta, out: (Image.new("RGB", size, self.GREEN).save(out), Path(out))[1]):
+                film, rec = endcard.append(done.path, None, None, photo_path=d / "k.png", out_path=d / "out.mp4")
+            self.assertTrue(rec["ok"], rec)
+            for got, want in zip(self.on_a_phone(film, probe_video(film)["duration"] - 0.3), self.GREEN):
+                self.assertAlmostEqual(got, want, delta=6)

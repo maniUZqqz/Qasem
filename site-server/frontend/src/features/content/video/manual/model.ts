@@ -170,6 +170,8 @@ export type MediaClip = {
   /** ماتِ حذفِ پس‌زمینه (ویدیوی خاکستریِ ساخته‌شده روی سرورِ پردازش) */
   matte?: { key: string };
   follow?: Follow;
+  /** لرزش‌گیرِ همین قطعه: در خروجیِ نهایی انجام می‌شود، پیش‌نمایش فیلمِ خام است */
+  steady?: boolean;
   /** «لایهٔ تنظیم»: قطعه‌ای بی‌تصویر که رنگ و افکتش روی همهٔ ترک‌های زیرش اعمال می‌شود (ref = "adjust") */
   adjust?: boolean;
   /** «کلیدِ روشنایی»: تاریک‌ها یا روشن‌ها شفاف شوند */
@@ -227,7 +229,7 @@ export type TextClip = {
   label: string;
   // ---- عنوان‌های حرفه‌ای (titles.clean)
   text2?: string; template?: string; font?: string; bold?: boolean; italic?: boolean;
-  stroke_color?: string; stroke?: number; shadow?: number; shadow_color?: string;
+  stroke_color?: string; stroke?: number; shadow?: number; shadow_color?: string; soft?: number;
   box_color?: string; box_opacity?: number; box_pad?: number; align?: "right" | "center" | "left";
   x?: number; y?: number; rotation?: number; scale?: number;
   anim_in?: TextAnimIn; anim_out?: TextAnimIn; anim_dur?: number;

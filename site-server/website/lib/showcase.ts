@@ -34,6 +34,8 @@ export type Work = {
   category: string;
   product: string;
   image: string;
+  /** عکسِ ورودیِ خامِ همین نمونه («قبل»)؛ هر وقت باشد کنارِ خروجی نشان داده می‌شود. */
+  input?: string;
   /** The stitched video. Absent when a work has no video yet. */
   video?: string;
   /** Shown before the video is played, so the card is not a black rectangle. */
@@ -53,6 +55,7 @@ type ApiWork = {
   product: string;
   productEn: string;
   image: string | null;
+  input?: string | null;
   video: string | null;
   videoPoster: string | null;
   caption: string;
@@ -67,10 +70,17 @@ type FileWork = {
   category: string;
   product: string;
   image: string;
+  input?: string;
   video?: string;
+  videoPoster?: string;
   segmentCount?: number;
   caption: string;
 };
+
+/** سرتیترِ جامانده‌ی «کپشن:» (از خروجیِ قدیمی) را از متنِ کپشن برمی‌دارد. */
+function cleanCaption(text: string): string {
+  return (text || "").replace(/^\s*کپشن\s*[::]\s*$\r?\n(\r?\n)?/m, "");
+}
 
 /**
  * تابع «fromApi»: API from.
@@ -84,9 +94,10 @@ function fromApi(row: ApiWork, locale: Locale): Work {
     category: (en && row.categoryEn) || row.category,
     product: (en && row.productEn) || row.product,
     image: row.image ?? "",
+    input: row.input ?? undefined,
     video: row.video ?? undefined,
     videoPoster: row.videoPoster ?? row.image ?? undefined,
-    caption: (en && row.captionEn) || row.caption,
+    caption: cleanCaption((en && row.captionEn) || row.caption),
     segmentCount: row.segmentCount ?? 0,
     featured: row.featured,
   };
@@ -102,9 +113,10 @@ function fromFiles(): Work[] {
     category: w.category,
     product: w.product,
     image: w.image,
+    input: w.input,
     video: w.video,
-    videoPoster: w.image,
-    caption: w.caption,
+    videoPoster: w.videoPoster ?? w.image,
+    caption: cleanCaption(w.caption),
     segmentCount: w.segmentCount ?? 0,
     // Whichever shipped work has a video is the one the home page can honestly
     // use for "one product, three outputs".

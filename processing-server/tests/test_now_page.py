@@ -326,9 +326,51 @@ class NowTests(unittest.TestCase):
                 raise OSError("unreachable")
         self.agent.SITE_FOR_NOW = Down()
         self.now.snap_provider = lambda: {}
+        self.now.net_ok = lambda: True
         st = self.now.collect()
-        self.assertIn("جواب نداد", st["server"]["err"])
+        self.assertIn("سرورِ سایت جواب نمی‌دهد", st["server"]["err"])
+        self.assertTrue(st["server"]["since"])
         self.assertEqual(st["jobs"]["running"], [])
+
+    def test_lost_line_says_whose_fault_since_when_and_what_waits(self):
+        """اینترنتِ قطع از سایتِ خاموش جدا گفته می‌شود، با ساعتِ شروع و تعدادِ کارِ منتظرِ ارسال؛ با وصل شدن پاک می‌شود."""
+        calls = []
+
+        class Line(FakeSite):
+            """سایتی که راهش قطع و وصل می‌شود."""
+            err = OSError("getaddrinfo failed")
+
+            def get_json(self, path, timeout=30):
+                """تا وقتی err هست قطع است."""
+                calls.append(timeout)
+                if self.err:
+                    raise self.err
+                return super().get_json(path, timeout)
+
+        class Box:
+            """صندوقِ خروجی با دو نتیجهٔ مانده."""
+
+            def count(self):
+                """دو."""
+                return 2
+        site = Line()
+        self.agent.SITE_FOR_NOW, self.agent.OUTBOX = site, Box()
+        self.agent.CONNECT = type("C", (), {"down_since": 1798532940.0})()      # ۱۱:۵۹ به وقتِ تهران
+        self.now.net_ok = lambda: False
+        st = self.now.collect()
+        self.assertIn("اینترنتِ این کامپیوتر قطع است؛ از ساعتِ ۱۱:۵۹", st["server"]["err"])
+        self.assertIn("۲ کارِ تمام‌شده همین‌جا مانده", st["server"]["err"])
+        self.assertEqual([d["level"] for d in st["diagnosis"] if "اینترنتِ این کامپیوتر" in d["text"]], ["bad"])
+        self.now.server["at"] = 0
+        site.err = Exception("GET /x -> HTTP 503 busy")
+        st = self.now.collect()
+        self.assertIn("سایت جواب داد ولی با خطا (کدِ ۵۰۳)", st["server"]["err"])
+        self.assertIsNone(st["server"]["since"])
+        self.now.server["at"], site.err = 0, None
+        st = self.now.collect()
+        self.assertTrue(st["server"]["ok"])
+        self.assertEqual((st["server"]["err"], st["server"]["since"], st["server"]["unsent"]), ("", None, 0))
+        self.assertEqual(calls, [20, 5, 20])
 
     def test_perform_logs_who(self):
         """هر کنترل با «چه کسی» و «از کجا» ثبت می‌شود؛ کنترلِ ناشناخته رد و باز هم ثبت می‌شود."""
@@ -343,6 +385,47 @@ class NowTests(unittest.TestCase):
         ok, text = self.now.perform("node.resume", {}, "owner")
         self.assertTrue(ok)
         self.assertIsNone(self.ctl.paused())
+
+    def test_instai_is_seen_and_held(self):
+        """کارگرِ InstAI کنارِ کارهای خودمان دیده می‌شود، جدا یا همراهِ کلِ سرور مکث می‌کند و با «ادامه» برمی‌گردد؛ نبودش هیچ چیزی را خراب نمی‌کند."""
+        self.assertIsNone(self.now.collect()["instai"])
+        self.assertFalse(self.now.perform("instai.pause", {}, "x")[0])
+        told = []
+
+        class Svc:
+            """سرویسِ ساختگی."""
+            folder = "/x"
+
+            def remembered(self):
+                """هیچ."""
+                return ""
+
+        class IJ:
+            """ماژولِ ساختگیِ همسایگی."""
+            get_service = staticmethod(lambda: Svc())
+            worker_now = staticmethod(lambda f: {"alive": True, "state": "working", "online": True, "server": "https://site.test", "version": "0.40.0", "paused": None,
+                                                 "task": {"title": "نوشتنِ متن", "text": "writing the text", "text_fa": "در حالِ نوشتن", "progress": 0.4, "started": 5.0},
+                                                 "recent": [{"title": "ساختنِ صدا", "at": 4.0, "seconds": 61.0, "outcome": "done", "error": ""}]})
+            hold_worker = staticmethod(lambda until, by, requeue=True: told.append(("hold", bool(until), by, requeue)) or True)
+            release_worker = staticmethod(lambda: told.append(("release",)) or True)
+
+        with mock.patch.object(NP, "_instai", lambda: IJ):
+            st = self.now.collect()["instai"]
+            self.assertEqual((st["task"]["title"], st["task"]["text"], st["recent"][0]["outcome"]), ("نوشتنِ متن", "در حالِ نوشتن", "done"))
+            self.now.st, self.now.st_at = self.now.collect(), NP._now()
+            sent = self.now.compact()["instai"]                      # همین ردیف به پنلِ سایت هم می‌رسد
+            self.assertEqual((sent["alive"], sent["task"]["title"], sent["task"]["progress"], "recent" in sent), (True, "نوشتنِ متن", 0.4, False))
+            self.assertTrue(self.now.perform("instai.pause", {"minutes": 60}, "owner")[0])
+            self.assertTrue(self.now.perform("instai.resume", {}, "owner")[0])
+            self.assertEqual(told, [("hold", True, "owner", True), ("release",)])
+            del told[:]
+            self.ctl.on_pause = NP._hold_instai
+            self.ctl.set_pause(0, "owner")
+            self.ctl.clear_pause("owner")
+            self.assertEqual(told, [("hold", False, "owner", True), ("release",)])
+        for name in ("instaiRow(s)", "btn('instai.pause'", "btn('instai.resume'"):
+            with open(os.path.join(PROC, "now_page.html"), encoding="utf-8") as fh:
+                self.assertIn(name, fh.read())
 
     def test_helper_actions_need_the_helper(self):
         """بی دستیارِ سیستمی، کنترل‌های راه‌دور با توضیحِ فارسی رد می‌شوند (نه خطای خام)."""

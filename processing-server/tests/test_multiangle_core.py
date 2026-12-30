@@ -1130,5 +1130,41 @@ class EditedSourceTests(unittest.TestCase):
         self.assertEqual(mc.shot_ranges(None, 5), [(0, 5)])
 
 
+@unittest.skipUnless(HAVE_NP, "numpy is needed")
+class StillPicture(unittest.TestCase):
+    """دوربین داخلِ یک عکس: خط‌ها صاف می‌مانند و آدمِ خواب نفس می‌کشد."""
+
+    def test_a_shift_of_part_of_a_pixel_is_not_rounded(self):
+        """گرد شدنِ جابه‌جایی به خانهٔ صحیح دورِ همهٔ خط‌ها دندانه می‌انداخت."""
+        slope = np.tile(np.linspace(0.0, 3.0, 64, dtype=np.float32), (32, 1))
+        bx, by, filled, _z = mc.splat_backward(slope, slope * 0, np.ones((32, 64), np.float32), slope)
+        inside = bx[4:28, 6:58]
+        self.assertTrue(filled[4:28, 6:58].all())
+        self.assertLess(float(np.abs(np.diff(inside, axis=1)).max()), 0.2)          # بی پلهٔ یک‌پیکسلی
+        self.assertAlmostEqual(float(bx[16, 33]), -float(slope[16, 31]), delta=0.1)
+        self.assertEqual(float(np.abs(by).max()), 0.0)
+
+    def test_the_breath_is_smooth_and_starts_from_the_picture_itself(self):
+        """نفس نرم است، از قابِ خودِ عکس شروع می‌شود و دمش کوتاه‌تر از بازدم است."""
+        row = [mc.breath_curve(i / 30.0) for i in range(int(mc.BREATH_S * 30) + 1)]
+        self.assertAlmostEqual(row[0], 0.0)
+        self.assertAlmostEqual(max(row), 1.0, delta=0.01)
+        self.assertLess(max(abs(b - a) for a, b in zip(row, row[1:])), 0.04)
+        self.assertLess(row.index(max(row)), len(row) / 2)                          # دم کوتاه‌تر از بازدم
+
+    def test_only_the_body_breathes_not_the_face_and_not_the_wall(self):
+        """فقط سینه و پتو تکان می‌خورند؛ صورت و دیوار نه، حتی وقتی صورت پیدا نشود."""
+        depth = np.full((160, 90), 0.2, np.float32)
+        depth[40:75, 25:60] = 0.4                                                   # سر
+        depth[80:] = 0.8                                                            # پتو
+        w = mc.breath_weight(depth, (0.3, 0.27, 0.35, 0.18))
+        self.assertEqual(float(w[57, 42]), 0.0)
+        self.assertEqual(float(w[5, 80]), 0.0)
+        self.assertGreater(float(w[130, 45]), 0.9)
+        blind = mc.breath_weight(depth)                                             # صورتِ خوابیده را یابنده نمی‌بیند
+        self.assertEqual(float(blind[57, 42]), 0.0)
+        self.assertGreater(float(blind[150, 45]), 0.9)
+
+
 if __name__ == "__main__":
     unittest.main()

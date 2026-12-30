@@ -86,7 +86,7 @@ class FactsTests(SimpleTestCase):
 
     def test_every_fact_phrase_is_in_the_document(self):
         """آزمون: هر عبارتِ واقعیت در سند هست."""
-        for phrase in ("با چغر چغر تر شو", "پیش‌نویس", "کمتر از یک دقیقه", "مربی", "تصمیمِ نهایی با مربی است", "صمیمی ولی حرفه‌ای", "بدونِ اغراق", "جایگزینِ مربی", "تضمین"):
+        for phrase in ("با چغر چغر تر شو", "پیش‌نویس", "یکی دو دقیقه", "مربی", "تصمیمِ نهایی با مربی است", "صمیمی ولی حرفه‌ای", "بدونِ اغراق", "جایگزینِ مربی", "تضمین"):
             self.assertIn(phrase, self.facts, phrase)
         for key in ("tagline", "catchphrases"):
             for line in ([P.CHAGHER[key]] if isinstance(P.CHAGHER[key], str) else P.CHAGHER[key]):

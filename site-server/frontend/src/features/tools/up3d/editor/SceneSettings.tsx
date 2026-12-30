@@ -7,6 +7,7 @@
  * استفاده می‌شود در: features/tools/up3d/ProjectPage.tsx.
  */
 
+import FilePick from "../../../../components/FilePick";
 import { Field, Select } from "../../../../components/ui";
 import { label } from "../api";
 import type { Catalog, SceneDoc, UploadResult } from "../types";
@@ -288,10 +289,8 @@ export function AudioSettings({ doc, change, upload }: Omit<WithUpload, "cat">) 
         زیرنویسِ خودکار از گفتار
       </label>
       <Field label="موسیقیِ پس‌زمینه (اختیاری)" hint={doc.audio.music ? `فعلی: ${String(doc.audio.music).split(/[\\/]/).pop()}` : "mp3 / wav / ogg / m4a"}>
-        <input
-          type="file"
+        <FilePick
           accept="audio/*"
-          className="u-input"
           onChange={(e) => {
             const f = e.target.files?.[0];
             if (!f) return;

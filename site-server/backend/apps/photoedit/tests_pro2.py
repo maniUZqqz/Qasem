@@ -321,6 +321,88 @@ class FxTests(SimpleTestCase):
         again = layers.normalize_layers([base_layer(), self.layer(fx)])
         self.assertEqual(layers.normalize_layers(again), again, "normalize باید خودتوان باشد")
 
+    def test_inner_effects_are_optional_keys_with_clamped_values(self):
+        """آزمون: سه جلوهٔ درونی فقط وقتی داده شوند کلید دارند، عددشان گیره می‌خورد و با تغییرِ پهنای بوم مقیاس می‌گیرند."""
+        plain = layers.normalize_layers([base_layer(), self.layer({"shadow": {}})])[1]["fx"]
+        self.assertEqual(set(plain), {"shadow", "stroke", "glow"})
+        n = layers.normalize_layers([base_layer(), self.layer({"overlay": {"color": "#ABCDEF", "color2": "bad", "angle": 999, "opacity": 3},
+                                                                "inner_glow": {"size": 9}, "inner": {"blur": 9, "dx": -9}})])[1]["fx"]
+        self.assertEqual(n["overlay"], {"color": "#abcdef", "color2": "#ffffff", "angle": 180.0, "opacity": 1.0})
+        self.assertEqual(n["inner_glow"], {"color": "#fff3c4", "opacity": 0.7, "blur": 0.01, "size": 0.05})
+        self.assertEqual(n["inner"], {"color": "#000000", "opacity": 0.5, "blur": 0.2, "dx": -0.5, "dy": 0.005})
+        again = layers.normalize_layers([base_layer(), self.layer(n)])
+        self.assertEqual(again[1]["fx"], n)
+        from apps.photoedit import frames
+        frames._scale_fx(n, 0.5)
+        self.assertEqual((n["inner"]["blur"], n["inner_glow"]["size"], n["overlay"]["angle"]), (0.1, 0.025, 180.0))
+
+    def test_inner_shadow_stays_inside_and_comes_from_the_offset_side(self):
+        """آزمون: سایهٔ درونی بیرونِ لایه چیزی نمی‌کشد و dx مثبت از لبهٔ چپ می‌آید."""
+        out = self.render({"inner": {"color": "#000000", "opacity": 1, "blur": 0, "dx": 0.05, "dy": 0}})        # ۲۰ px
+        self.assertEqual(px(out, 160, 150), (0, 0, 0), "نوارِ چپِ درونِ لایه")
+        self.assertEqual(px(out, 180, 150), (255, 0, 0), "بعد از ۲۰ پیکسل خودِ لایه")
+        self.assertEqual(px(out, 245, 150), (255, 0, 0), "سمتِ راست سایه ندارد")
+        self.assertEqual(px(out, 140, 150), (255, 255, 255), "بیرونِ لایه")
+        soft = self.render({"inner": {"color": "#000000", "opacity": 1, "blur": 0.01, "dx": 0, "dy": 0}})        # σ = ۴ px
+        self.assertAlmostEqual(px(soft, 150, 150)[0], 127.5 + 13, delta=6)
+        self.assertGreater(px(soft, 165, 150)[0], 250)
+
+    def test_inner_glow_follows_the_edge(self):
+        """آزمون: درخششِ درونی نواری به اندازهٔ size از هر لبه به درون است."""
+        out = self.render({"inner_glow": {"color": "#00ff00", "opacity": 1, "blur": 0, "size": 0.02}})           # ۸ px
+        for x, y in ((153, 150), (246, 150), (200, 123), (200, 176)):
+            self.assertEqual(px(out, x, y), (0, 255, 0), (x, y))
+        self.assertEqual(px(out, 200, 150), (255, 0, 0))
+        self.assertEqual(px(out, 145, 150), (255, 255, 255))
+
+    def test_overlay_colour_gradient_and_order(self):
+        """آزمون: پوششِ تک‌رنگ و شیب با زاویه؛ سایهٔ درونی روی پوشش می‌نشیند و شکلِ لایه عوض نمی‌شود."""
+        half = self.render({"overlay": {"color": "#0000ff", "opacity": 0.5}})
+        self.assertAlmostEqual(px(half, 200, 150)[0], 127.5, delta=1.5)
+        self.assertAlmostEqual(px(half, 200, 150)[2], 127.5, delta=1.5)
+        self.assertEqual(px(half, 140, 150), (255, 255, 255))
+        grad = {"color": "#000000", "color2": "#ffffff", "opacity": 1}
+        right = self.render({"overlay": dict(grad, angle=0)})
+        self.assertLess(px(right, 152, 150)[0], 16)
+        self.assertGreater(px(right, 247, 150)[0], 239)
+        self.assertAlmostEqual(px(right, 200, 125)[0], px(right, 200, 175)[0], delta=1)
+        down = self.render({"overlay": dict(grad, angle=90)})
+        self.assertLess(px(down, 200, 121)[0], 16)
+        self.assertGreater(px(down, 200, 178)[0], 239)
+        both = self.render({"overlay": {"color": "#0000ff", "opacity": 1}, "inner": {"color": "#000000", "opacity": 1, "blur": 0, "dx": 0.05, "dy": 0}})
+        self.assertEqual((px(both, 160, 150), px(both, 200, 150)), ((0, 0, 0), (0, 0, 255)))
+
+    def test_bevel_lights_the_side_of_the_light(self):
+        """آزمون: نور از بالا‌چپ ⇒ لبهٔ بالا و چپ روشن، پایین و راست تیره، وسط و بیرون دست‌نخورده."""
+        out = self.render({"bevel": {"light": "#ffffff", "dark": "#000000", "opacity": 1, "size": 0.02, "soft": 0, "angle": 45}})        # o ≈ ۵٫۷ px
+        self.assertEqual((px(out, 152, 150), px(out, 200, 122)), ((255, 255, 255),) * 2)
+        self.assertEqual((px(out, 247, 150), px(out, 200, 177)), ((0, 0, 0),) * 2)
+        self.assertEqual((px(out, 200, 150), px(out, 145, 150)), ((255, 0, 0), (255, 255, 255)))
+
+    def test_pattern_satin_and_fill(self):
+        """آزمون: راه‌راه با دورهٔ خواسته‌شده تکرار می‌شود؛ ساتن فقط کنارِ لبه‌هاست؛ شفافیتِ پُری خودِ لایه را محو می‌کند، نه دورخط را."""
+        row = arr(self.render({"pattern": {"kind": "stripes", "color": "#0000ff", "size": 0.05, "angle": 0, "opacity": 1}}))[150, 150:250]        # دوره ۲۰ px
+        self.assertAlmostEqual(float((row[:, 2] > 127).mean()), 0.5, delta=0.02)
+        self.assertTrue((row[:80] == row[20:]).all(), "هر ۲۰ پیکسل تکرار می‌شود")
+        for kind in ("dots", "checker"):
+            blue = arr(self.render({"pattern": {"kind": kind, "color": "#0000ff", "size": 0.05, "angle": 30, "opacity": 1}}))[120:180, 150:250, 2]
+            self.assertAlmostEqual(float((blue > 127).mean()), {"dots": 0.283, "checker": 0.5}[kind], delta=0.03)
+        sat = self.render({"satin": {"color": "#000000", "opacity": 1, "blur": 0, "dist": 0.02, "angle": 0}})
+        self.assertEqual((px(sat, 153, 150), px(sat, 246, 150), px(sat, 200, 150)), ((0, 0, 0), (0, 0, 0), (255, 0, 0)))
+        out = self.render({"fill": 0, "stroke": {"color": "#00ff00", "w": 0.01, "opacity": 1}})
+        self.assertEqual((px(out, 147, 150), px(out, 140, 150)), ((0, 255, 0), (255, 255, 255)))
+        self.assertAlmostEqual(px(self.render({"fill": 0.5}), 200, 150)[1], 127.5, delta=1.5)
+
+    def test_new_effects_are_normalised_and_scaled(self):
+        """آزمون: عددهای نادرست گیره می‌خورند، «fill» کامل کلید نمی‌گیرد، طول‌ها با پهنای بوم مقیاس می‌گیرند."""
+        n = layers.normalize_layers([base_layer(), self.layer({"pattern": {"kind": "x", "size": 9}, "satin": {"dist": 9}, "bevel": {"size": 9, "light": "bad"}, "fill": 0})])[1]["fx"]
+        self.assertEqual((n["pattern"]["kind"], n["pattern"]["size"], n["satin"]["dist"], n["bevel"]["size"], n["bevel"]["light"], n["fill"]), ("stripes", 0.2, 0.2, 0.05, "#ffffff", 0.0))
+        self.assertEqual(layers.normalize_layers([base_layer(), self.layer(n)])[1]["fx"], n)
+        self.assertIsNone(layers.normalize_layers([base_layer(), self.layer({"fill": 1})])[1]["fx"])
+        from apps.photoedit import frames
+        frames._scale_fx(n, 0.5)
+        self.assertEqual((n["pattern"]["size"], n["satin"]["dist"], n["bevel"]["size"], n["fill"]), (0.1, 0.1, 0.025, 0.0))
+
     def test_shadow_offset_opacity_and_direction(self):
         """آزمون: آفست، شفافیت و جهتِ سایه."""
         fx = {"shadow": {"color": "#000000", "opacity": 1, "blur": 0, "dx": 0.05, "dy": 0.025}}   # ۲۰ px راست، ۱۰ px پایین

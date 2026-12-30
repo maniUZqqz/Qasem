@@ -164,6 +164,8 @@ class Ctx:
     path_of: Callable[[str], str | None] = lambda ref: None
     #: (text, voice) → audio ref "audio:<id>" (generates it), raising StepError with a Persian reason when impossible
     make_speech: Callable[[str, str], str] | None = None
+    #: text → {"ref": "audio:<id>", "seconds", "note"}: the advert's narrator in the shop's OWN voice (its profile, its cloned voice, the site's order of engines)
+    make_narration: Callable[[str], dict] | None = None
     #: query → audio ref of a music track the shop has (or None)
     find_music: Callable[[str], str | None] = lambda query: None
     #: (ref, start, end) → {p5, p50, p95, clip_hi, cast_rb, cast_measurable, faces} of that stretch of a video, or {} when it cannot be measured

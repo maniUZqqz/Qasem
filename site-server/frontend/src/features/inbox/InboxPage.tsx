@@ -26,7 +26,7 @@ const VIEW_TITLE: Record<View, string> = {
   mine: "مال من",
   unassigned: "بدون مسئول",
   unread: "نخوانده",
-  breached: "SLA رد شده",
+  breached: "مهلت گذشته",
 };
 
 /** هر بار این‌قدر گفتگوی بیشتر نشان داده می‌شود («نمایش بیشتر»)؛ سرور برای هر درخواست سقف دارد. */
@@ -85,8 +85,8 @@ function Row({ row, selected, onClick }: { row: ConvRow; selected: boolean; onCl
             {STATE_TITLE[row.state]}
           </span>
           {row.assigned_to && <span className="ib-chan">· {row.assigned_to.name}</span>}
-          {row.sla === "breached" && <span className="ib-sla breached">SLA رد شد</span>}
-          {row.sla === "warning" && <span className="ib-sla warning">نزدیک SLA</span>}
+          {row.sla === "breached" && <span className="ib-sla breached">مهلت گذشت</span>}
+          {row.sla === "warning" && <span className="ib-sla warning">مهلت رو به پایان</span>}
           {wait !== null && wait > 0 && row.sla === "none" && <span className="ib-chan">⏱ {minutesText(wait)}</span>}
           {row.ai_failed && <span className="ib-sla breached">ربات جواب نداد</span>}
           {row.is_test && <span className="ib-sla warning">آزمایشی</span>}

@@ -38,7 +38,7 @@ type FormState = {
   ig_locations: string;
   include_individuals: boolean;
   budget: { max_requests: string; max_sites: string; max_pages_per_site: string; max_minutes: string; domain_delay: string; max_search_queries: string; max_ig_queries: string };
-  pitch: { brand: string; what: string; benefit: string; cta: string; sms: string };
+  pitch: { brand: string; what: string; benefit: string; cta: string; sms: string; link: string };
 };
 
 const SCHEDULES = [
@@ -87,7 +87,7 @@ function fromSpec(spec: MissionSpec | undefined, mission?: Mission | null, prese
       max_search_queries: String(b.max_search_queries ?? 6),
       max_ig_queries: String(b.max_ig_queries ?? 6),
     },
-    pitch: { brand: spec?.pitch?.brand ?? "", what: spec?.pitch?.what ?? "", benefit: spec?.pitch?.benefit ?? "", cta: spec?.pitch?.cta ?? "", sms: spec?.pitch?.sms ?? "" },
+    pitch: { brand: spec?.pitch?.brand ?? "", what: spec?.pitch?.what ?? "", benefit: spec?.pitch?.benefit ?? "", cta: spec?.pitch?.cta ?? "", sms: spec?.pitch?.sms ?? "", link: spec?.pitch?.link ?? "" },
   };
 }
 
@@ -403,7 +403,8 @@ export default function MissionForm({ open, mission, onClose, onSaved }: { open:
             </div>
             <TextArea rows={3} value={form.pitch.what} onChange={(e) => set("pitch", { ...form.pitch, what: e.target.value })} placeholder="چیست؟ یک جمله" data-testid="pitch-what" />
             <TextArea rows={3} value={form.pitch.benefit} onChange={(e) => set("pitch", { ...form.pitch, benefit: e.target.value })} placeholder="چرا به درد این کسب‌وکار می‌خورد؟" />
-            <TextArea rows={2} value={form.pitch.cta} onChange={(e) => set("pitch", { ...form.pitch, cta: e.target.value })} placeholder="یک درخواست از گیرنده" className="md:col-span-2" />
+            <TextArea rows={2} value={form.pitch.cta} onChange={(e) => set("pitch", { ...form.pitch, cta: e.target.value })} placeholder="یک درخواست از گیرنده" />
+            <Input value={form.pitch.link} onChange={(e) => set("pitch", { ...form.pitch, link: e.target.value })} placeholder="نشانیِ سایت، مثلِ chagher.ir" dir="ltr" data-testid="pitch-link" />
           </div>
         </Field>
 

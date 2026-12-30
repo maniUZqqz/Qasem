@@ -89,6 +89,12 @@ def validate(p):
     return {"slides": slides, "width": w, "height": h, "fps": fps, "transition": tr, "transition_s": ts, "crf": max(14, min(34, int(p.get("crf") or 22)))}
 
 
+#: رنگِ فیلمِ بیرون‌رفته: BT.709 با برچسبش. بی آن، گوشی رنگِ برند را تا ۱۹ پله از ۲۵۵ جابه‌جا نشان می‌داد (همان قاعدهٔ services/editing/sourcecolour.py)
+TO_709 = ":out_color_matrix=bt709:out_range=tv"
+SAY_709 = "setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709"
+TAGS_709 = ["-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
+
+
 def build_command(ff, files, p, encoder, out):
     """ffmpeg argv: every picture is looped for its time, scaled/padded to the canvas, then chained with xfade (or concat when there is no fade)."""
     cmd = [ff, "-y", "-hide_banner", "-loglevel", "error"]
@@ -99,7 +105,8 @@ def build_command(ff, files, p, encoder, out):
         cmd += ["-loop", "1", "-framerate", str(fps), "-t", "%.3f" % (s["duration"] + extra), "-i", f]
     parts = []
     for i in range(n):
-        parts.append("[%d:v]scale=%d:%d:force_original_aspect_ratio=decrease,pad=%d:%d:(ow-iw)/2:(oh-ih)/2:color=white,setsar=1,fps=%d,format=yuv420p[v%d]" % (i, W, H, W, H, fps, i))
+        parts.append("[%d:v]scale=%d:%d%s:force_original_aspect_ratio=decrease,pad=%d:%d:(ow-iw)/2:(oh-ih)/2:color=white,setsar=1,fps=%d,format=yuv420p,%s[v%d]"
+                     % (i, W, H, TO_709, W, H, fps, SAY_709, i))
     if n == 1:
         last = "[v0]"
     elif T <= 0:
@@ -118,7 +125,7 @@ def build_command(ff, files, p, encoder, out):
         cmd += ["-c:v", "h264_nvenc", "-preset", "p4", "-cq", str(p["crf"] + 1), "-b:v", "0"]
     else:
         cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", str(p["crf"])]
-    cmd += ["-pix_fmt", "yuv420p", "-movflags", "+faststart", out]
+    cmd += ["-pix_fmt", "yuv420p", *TAGS_709, "-movflags", "+faststart", out]
     return cmd
 
 

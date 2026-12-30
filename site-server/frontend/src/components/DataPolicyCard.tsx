@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 
 import { api, errorMessage } from "../api/client";
+import { useAuth } from "../features/auth/AuthContext";
 import { Alert, Badge, Card, SectionTitle, Select, Skeleton } from "./ui";
 
 type Capability = {
@@ -51,6 +52,7 @@ const LOCATION_LABEL: Record<string, string> = {
  * thinking the product is broken.
  */
 export default function DataPolicyCard({ storeId }: { storeId: string | number }) {
+  const staff = Boolean(useAuth().user?.is_staff);
   const [policy, setPolicy] = useState<Policy | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -168,7 +170,7 @@ export default function DataPolicyCard({ storeId }: { storeId: string | number }
                   {row.label}
                 </div>
                 <div className="truncate text-xs" style={{ color: "var(--text-3)" }}>
-                  {row.blocked ? "غیرفعال" : row.model ?? "تنظیم نشده"}
+                  {row.blocked ? "غیرفعال" : staff ? (row.model ?? "تنظیم نشده") : row.model ? "آماده" : "تنظیم نشده"}
                 </div>
               </div>
               {row.blocked ? (

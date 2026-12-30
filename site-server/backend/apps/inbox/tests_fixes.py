@@ -353,7 +353,11 @@ class WaitingClockTests(InboxTestCase):
         with signals.suppressed():  # an old thread, or a demo one: the SLA clock never ran
             conversation = self.conversation(state=Conversation.State.HUMAN)
             Message.objects.create(conversation=conversation, role=Message.Role.CUSTOMER, text="سلام")
-            Message.objects.create(conversation=conversation, role=Message.Role.HUMAN, text="جواب")
+            answer = Message.objects.create(conversation=conversation, role=Message.Role.HUMAN, text="جواب")
+            # A minute ago: on a coarse clock (Windows: 16 ms) the next message would otherwise get the same time.
+            Message.objects.filter(pk=answer.pk).update(created_at=timezone.now() - timedelta(minutes=1))
+            Message.objects.filter(conversation=conversation, role=Message.Role.CUSTOMER).update(
+                created_at=timezone.now() - timedelta(minutes=2))
         Conversation.objects.filter(pk=conversation.pk).update(last_customer_at=timezone.now() - timedelta(hours=2))
         self.assertIsNone(self.row(conversation)["waiting_minutes"])
         with signals.suppressed():

@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
+import { useAuth } from "../../auth/AuthContext";
 import { errorMessage } from "../../../api/client";
 import ModeSwitch, { useEditorMode } from "../../../components/ModeSwitch";
 import {
@@ -94,6 +95,7 @@ function hasWebGL2(): boolean {
  */
 export default function PhotoEditorPage() {
   const { id = "" } = useParams<{ id: string }>();
+  const staff = Boolean(useAuth().user?.is_staff);
   const [mode, setMode] = useEditorMode("nm.photo.mode");
   // پیوندِ مستقیم از «تامنیل‌ساز»: ?asset=<شناسهٔ عکس>&mode=manual ⇒ همان عکس انتخاب و فضای کار باز می‌شود
   const [searchParams, setSearchParams] = useSearchParams();
@@ -471,8 +473,16 @@ export default function PhotoEditorPage() {
         </div>
       )}
 
+      {/* مشتری فقط وقتی چیزی باید منتظر بماند یک خطِ ساده می‌بیند؛ نامِ سرورها و جزئیات برای کارمند است */}
+      {!staff && !nodeOn && (
+        <div className="mb-3" data-testid="node-banner">
+          <Alert tone="info">
+            بهبودِ حرفه‌ای، حذفِ پس‌زمینه و بزرگ‌نمایی الان در صف می‌مانند و خودشان ساخته می‌شوند. برش، متن، لوگو و نور و رنگ همین حالا کار می‌کند.
+          </Alert>
+        </div>
+      )}
       {/* خلاصهٔ یک‌خطی؛ توضیحِ کامل پشتِ «جزئیات» تا پنلِ کار روی گوشی هم بدونِ اسکرول دیده شود (بازبینیِ ۱۴ آبان) */}
-      <div className="mb-3" data-testid="node-banner">
+      {staff && <div className="mb-3" data-testid="node-banner">
         <Alert tone={nodeOn ? "ok" : "warn"} title={nodeOn ? "سرورِ پردازش آنلاین است" : "سرورِ پردازش خاموش است"}>
           <span className="pe-banner-line">
             {nodeOn
@@ -496,7 +506,7 @@ export default function PhotoEditorPage() {
               </p>
             ))}
         </Alert>
-      </div>
+      </div>}
 
       {batchOpen && <BatchPanel storeId={id} assets={assets} onClose={() => setBatchOpen(false)} onApplied={onDesignApplied} onOpenSettings={(t) => setSettingsTab(t)} />}
       {settingsTab && <EditorSettings storeId={id} assets={assets} initialTab={settingsTab} onClose={() => setSettingsTab(null)} />}
@@ -852,7 +862,7 @@ function AssetCard({
         <div className="truncate text-sm font-bold" style={{ color: "var(--text)" }} title={asset.title}>
           {asset.title}
         </div>
-        <div className="mt-1 flex flex-wrap gap-1">
+        <div className="u-badge-row mt-1 flex flex-wrap gap-1">
           <Badge tone="neutral">{asset.source_label}</Badge>
           <Badge tone="neutral">{fa(asset.width)}×{fa(asset.height)}</Badge>
           {badge && (

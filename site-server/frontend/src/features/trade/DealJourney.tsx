@@ -10,6 +10,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import FilePick from "../../components/FilePick";
 import { Alert, Badge, Button, Card, Input, Select } from "../../components/ui";
 import { del, downloadFile, openFile, patch, post, problemOf, tradePath, type Problem, type Rec } from "./api";
 import { useRefs, useTrade } from "./context";
@@ -45,7 +46,7 @@ export function DocModal({ deal, doc, onClose, onSaved, stageKey }: { deal: Rec;
       extra={
         <div>
           <div className="mb-1 text-sm font-medium" style={{ color: "var(--text-2)" }}>فایل (PDF، تصویر یا اسناد؛ حداکثر طبقِ محدودیتِ سرور)</div>
-          <input type="file" data-testid="doc-file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          <FilePick data-testid="doc-file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           {doc?.has_file && !file && <Muted> — فایلِ فعلی: {doc.original_name} (با انتخابِ فایلِ تازه جایگزین می‌شود)</Muted>}
         </div>
       }

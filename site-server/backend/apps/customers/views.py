@@ -6,6 +6,7 @@ OrderReceiptView, OrderDecisionView, TicketListView (+3)؛ توابع: _owned_st
 استفاده‌کننده‌ها: customers/urls.py.
 """
 from django.conf import settings
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import generics, status
@@ -13,6 +14,7 @@ from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.billing import guards as billing_guards
 from apps.products.pricing import product_is_inquiry
 from apps.stores.models import Store
 from services.ai.gateway import PolicyBlocked
@@ -97,6 +99,10 @@ class ChatView(APIView):
                 {"error": {"code": "empty_message", "message": "Field 'message' is required."}},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+
+        denied = billing_guards.require_feature(store, "sales_agent", request.user)
+        if denied:
+            return denied
 
         conversation_id = request.data.get("conversation_id")
         if conversation_id:
@@ -559,6 +565,11 @@ class TicketResolveView(APIView):
         return Response(SupportTicketSerializer(ticket).data)
 
 
+def _notifications_of(user):
+    """اعلان‌هایی که این کاربر می‌بیند: مالِ فروشگاه‌هایش و آن‌هایی که به خودش فرستاده شده."""
+    return Notification.objects.filter(Q(store__in=access.stores_for(user)) | Q(recipient=user))
+
+
 class NotificationListView(generics.ListAPIView):
     """فهرستِ اعلان‌های کاربر در همهٔ فروشگاه‌هایش (فیلتر: store و unread).
 
@@ -572,7 +583,7 @@ class NotificationListView(generics.ListAPIView):
         خروجی: qs.
         مدل‌ها ⇐ خواندن: Notification.
         """
-        qs = Notification.objects.filter(store__in=access.stores_for(self.request.user)).select_related("store")
+        qs = _notifications_of(self.request.user).select_related("store")
         store_id = self.request.query_params.get("store")
         if store_id:
             qs = qs.filter(store_id=store_id)
@@ -587,9 +598,7 @@ class NotificationListView(generics.ListAPIView):
         فراخوانی می‌کند: self.get_queryset.
         """
         response = super().list(request, *args, **kwargs)
-        response.data["unread_count"] = self.get_queryset().model.objects.filter(
-            store__in=access.stores_for(request.user), is_read=False
-        ).count()
+        response.data["unread_count"] = _notifications_of(request.user).filter(is_read=False).count()
         return response
 
 
@@ -604,7 +613,7 @@ class NotificationReadView(APIView):
         # مسیر: POST /api/v1/notifications/read-all/ ؛ POST /api/v1/notifications/<int:pk>/read/.
         # ورودی: request, pk=None؛ خروجی: Response(…).
         # مدل‌ها ⇐ خواندن: Notification.
-        qs = Notification.objects.filter(store__in=access.stores_for(request.user))
+        qs = _notifications_of(request.user)
         if pk is not None:
             get_object_or_404(qs, pk=pk)
             qs = qs.filter(pk=pk)

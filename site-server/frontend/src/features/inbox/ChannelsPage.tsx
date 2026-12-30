@@ -460,7 +460,8 @@ export default function ChannelsPage() {
       <p className="text-sm" style={{ color: "var(--text-2)" }}>
         {faNum(on)} کانال از {faNum(rows.length)} کانال روشن است. هر کانال که وصل کنید، پیام‌هایش در همین صندوق می‌آید و پاسخ‌ها از همان کانال می‌رود.
       </p>
-      {pub && <PublicAddressCard storeId={storeId} pub={pub} canEdit={Boolean(me?.can_settings)} onChanged={() => void load()} />}
+      {/* وقتی نشانیِ سایت درست است صاحبِ فروشگاه با این کادر کاری ندارد؛ فقط با هشدار، نشانیِ دستی یا برای کارکنان می‌آید */}
+      {pub && (pub.warning || pub.configured || me?.is_staff) && <PublicAddressCard storeId={storeId} pub={pub} canEdit={Boolean(me?.can_settings)} onChanged={() => void load()} />}
       <div className="ib-grid">
         {rows.map((r) => (
           <ChannelCard key={r.kind} info={r} storeId={storeId} canEdit={Boolean(me?.can_settings)} isStaff={Boolean(me?.is_staff)} pub={pub} onChanged={() => void load()} />

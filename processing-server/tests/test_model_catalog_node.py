@@ -32,6 +32,32 @@ NEW = ["image.json", "upscale.json", "control.json", "depth.json", "video-extra.
 GB = 2 ** 30
 
 
+def unretired(groups):
+    """The same manifests without the `retired` mark: the mechanism tests (needs, licences, auto) use those packages."""
+    for g in groups:
+        for row in (g.get("package_info") or {}).values():
+            row.pop("retired", None)
+        for i in g["items"]:
+            i["_retired"] = False
+    return groups
+
+
+class RetiredTests(unittest.TestCase):
+    """A package no engine uses is downloaded only when it is named."""
+
+    def test_retired_is_never_automatic_nor_part_of_all(self):
+        """retired packages: not auto, not in --all, still fetched by name"""
+        groups = dm.load_manifests()
+        info = dm.package_info(groups)
+        retired = {k for k, r in info.items() if r["retired"]}
+        self.assertIn("flux-schnell", retired)
+        self.assertFalse([k for k in retired if info[k]["auto"]])
+        every = {it.get("package") for _g, it in dm.plan(groups, [], [], everything=True)}
+        self.assertFalse(every & retired)
+        named = {it.get("package") for _g, it in dm.plan(groups, ["flux-schnell"], [])}
+        self.assertIn("flux-schnell", named)
+
+
 # ───────────────────────────────────────────── the real manifests
 
 class RealManifestTests(unittest.TestCase):
@@ -39,7 +65,7 @@ class RealManifestTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         """آماده‌سازیِ یک‌بارهٔ کلاسِ آزمون"""
-        cls.groups = dm.load_manifests()
+        cls.groups = unretired(dm.load_manifests())
         cls.by_file = {g["_file"]: g for g in cls.groups}
         cls.info = dm.package_info(cls.groups)
 
@@ -55,7 +81,7 @@ class RealManifestTests(unittest.TestCase):
         """آزمون: «package info for every new package»"""
         want = {"flux-schnell", "flux-dev", "flux-common", "flux-fill", "sdxl-base", "sdxl-realvis", "esrgan-x4plus", "ultrasharp-4x",
                 "nmkd-siax-4x", "face-restore", "codeformer", "controlnet-union-sdxl", "controlnet-union-flux", "ipadapter-sdxl",
-                "depth-anything-v2-small", "wan22-ti2v-5b", "ltx-video-distilled", "frame-interp"}
+                "depth-anything-v2-small", "wan22-ti2v-5b", "ltx-video-distilled", "frame-interp", "flux2-klein"}
         self.assertLessEqual(want, set(self.info))
         for pk in want:
             row = self.info[pk]
@@ -124,7 +150,7 @@ class RealManifestTests(unittest.TestCase):
 NEW_PACKAGES = {"flux-schnell", "flux-dev", "flux-common", "flux-fill", "flux-kontext", "sdxl-base", "sdxl-realvis", "zimage-turbo",
                 "esrgan-x4plus", "ultrasharp-4x", "nmkd-siax-4x", "face-restore", "codeformer", "controlnet-union-sdxl",
                 "controlnet-union-flux", "ipadapter-sdxl", "nodes-ipadapter-plus", "depth-anything-v2-small", "wan22-ti2v-5b",
-                "ltx-video-distilled", "frame-interp"}
+                "ltx-video-distilled", "frame-interp", "flux2-klein"}
 
 
 # ───────────────────────────────────────────── downloads against a fake Hugging Face

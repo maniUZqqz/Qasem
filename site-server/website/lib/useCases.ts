@@ -95,9 +95,9 @@ const fa: UseCase[] = [
     steps: [
       { title: "سناریو تولید می‌شود", desc: "صحنه‌بندی، مدت هر صحنه و نریشن." },
       { title: "قطعات ۵ ثانیه‌ای ساخته می‌شوند", desc: "هر قطعه از فریم آخر قبلی شروع می‌شود." },
-      { title: "کیفیت هر قطعه سنجیده می‌شود", desc: "پیوستگی، ثبات محصول و طبیعی بودن حرکت.", soon: true },
+      { title: "کیفیت هر قطعه سنجیده می‌شود", desc: "پیوستگی، ثبات محصول و طبیعی بودن حرکت." },
       { title: "صداگذاری فارسی یا انگلیسی", desc: "طول صدا با طول واقعی هر صحنه جور می‌شود." },
-      { title: "اتصال نهایی", desc: "قطعات با FFmpeg به هم چسبانده و صدا میکس می‌شود." },
+      { title: "اتصال نهایی", desc: "قطعه‌ها به هم چسبانده و صدا رویشان گذاشته می‌شود." },
     ],
     output: ["ویدیوی پیوسته با نریشن", "کپشن مخصوص همان ویدیو"],
     effort: "رندر واقعی زمان می‌برد — در صف انجام می‌شود، نه بی‌درنگ",
@@ -112,7 +112,7 @@ const fa: UseCase[] = [
       "آنلاین باشد و قیمت و موجودی را از حفظ بداند.",
     steps: [
       { title: "کاتالوگ را وصل کنید", desc: "قیمت و موجودی از همان‌جا خوانده می‌شود." },
-      { title: "لحن و قوانین فروش را تنظیم کنید", desc: "چه بگوید، چه نگوید، تخفیف تا کجا.", soon: true },
+      { title: "لحن و قوانین فروش را تنظیم کنید", desc: "چه بگوید، چه نگوید، تخفیف تا کجا." },
       { title: "ایجنت جواب می‌دهد", desc: "پرسش محصول، قیمت، ارسال، مرجوعی، مقایسه و پیشنهاد." },
       { title: "سفارش ثبت می‌شود", desc: "مشتری رسید می‌فرستد و **شما** تأیید می‌کنید." },
       { title: "موارد حساس به شما ارجاع می‌شود", desc: "شکایت یا چیزی که از پس مدل برنمی‌آید." },
@@ -130,8 +130,8 @@ const fa: UseCase[] = [
     steps: [
       { title: "محصولاتتان تحلیل می‌شوند", desc: "زاویه‌های تبلیغاتی و ایده‌های محتوا." },
       { title: "بازار و رقبا بررسی می‌شوند", desc: "شکاف‌های محتوایی که رقبا پر نکرده‌اند." },
-      { title: "ترندها اضافه می‌شوند", desc: "چه چیزی الان داغ است و به محصول شما می‌خورد.", soon: true },
-      { title: "برنامه‌ی انتشار", desc: "چه محتوایی، برای چه محصولی، چه زمانی.", soon: true },
+      { title: "ترندها اضافه می‌شوند", desc: "چه چیزی الان داغ است و به محصول شما می‌خورد." },
+      { title: "برنامه‌ی انتشار", desc: "چه محتوایی، برای چه محصولی، چه زمانی." },
     ],
     output: ["فهرست ایده‌های محتوا", "شکاف‌های بازار", "برنامه‌ی انتشار"],
     effort: "چند دقیقه",
@@ -202,7 +202,7 @@ const en: UseCase[] = [
     steps: [
       { title: "A script is generated", desc: "Scene breakdown, duration per scene, and narration." },
       { title: "Five-second segments are built", desc: "Each one starts from the last frame of the one before." },
-      { title: "Each segment is quality-checked", desc: "Continuity, product consistency, and natural motion.", soon: true },
+      { title: "Each segment is quality-checked", desc: "Continuity, product consistency, and natural motion." },
       { title: "Persian or English narration", desc: "The audio is fitted to the real length of each scene." },
       { title: "Final assembly", desc: "Segments joined with FFmpeg and the audio mixed in." },
     ],
@@ -219,7 +219,7 @@ const en: UseCase[] = [
       "online all day who knows every price and stock level by heart.",
     steps: [
       { title: "Connect the catalogue", desc: "Price and stock are read from there." },
-      { title: "Set the tone and the sales rules", desc: "What to say, what not to say, how far a discount can go.", soon: true },
+      { title: "Set the tone and the sales rules", desc: "What to say, what not to say, how far a discount can go." },
       { title: "The agent answers", desc: "Product questions, price, shipping, returns, comparisons and recommendations." },
       { title: "Orders get recorded", desc: "The customer sends a receipt and **you** confirm it." },
       { title: "Sensitive cases come to you", desc: "A complaint, or anything the model cannot handle." },
@@ -237,8 +237,8 @@ const en: UseCase[] = [
     steps: [
       { title: "Your products get analysed", desc: "Advertising angles and content ideas." },
       { title: "Market and competitors are checked", desc: "Content gaps your competitors have not filled." },
-      { title: "Trends are added", desc: "What is hot right now that actually fits your product.", soon: true },
-      { title: "A publishing plan", desc: "What content, for which product, when.", soon: true },
+      { title: "Trends are added", desc: "What is hot right now that actually fits your product." },
+      { title: "A publishing plan", desc: "What content, for which product, when." },
     ],
     output: ["A list of content ideas", "Market gaps", "A publishing plan"],
     effort: "A few minutes",

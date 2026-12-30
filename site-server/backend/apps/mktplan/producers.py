@@ -789,7 +789,7 @@ def p_inbox(ctx: Ctx, item: PlanItem):
     steps = [
         (conns > 0, f"کانال: {fa_digits(conns)} کانالِ فعال" if conns else "کانال: هیچ کانالی وصل نیست — در «کانال‌های صندوق» توکنِ ربات یا ویجتِ سایت را وصل کنید"),
         (bool(st.bot_enabled), "ربات: روشن است" if st.bot_enabled else "ربات: خاموش است — در «ربات و تنظیمات» روشنش کنید"),
-        (bool(st.working_hours), "ساعتِ کاری: ثبت شده" if st.working_hours else "ساعتِ کاری: ثبت نشده — در «تیم و SLA» بنویسید"),
+        (bool(st.working_hours), "ساعتِ کاری: ثبت شده" if st.working_hours else "ساعتِ کاری: ثبت نشده — در «تیم و مهلتِ پاسخ» بنویسید"),
         (bool((st.greeting_message or "").strip()), "پیامِ خوش‌آمد: ثبت شده" if (st.greeting_message or "").strip() else "پیامِ خوش‌آمد: ثبت نشده"),
         (n_canned >= 3, f"پاسخ‌های آماده: {fa_digits(n_canned)} مورد"),
     ]

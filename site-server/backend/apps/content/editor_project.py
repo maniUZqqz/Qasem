@@ -72,7 +72,7 @@ def _probe(path: Path) -> dict:
         return {}
     if key in _PROBE_CACHE:
         return _PROBE_CACHE[key]
-    from services.video.ffmpeg import probe
+    from services.video.ffmpeg import probe, shown_size
 
     info = {"duration": 0.0, "has_audio": False, "width": 0, "height": 0, "fps": 0.0}
     try:
@@ -80,7 +80,7 @@ def _probe(path: Path) -> dict:
         info["duration"] = float((data.get("format") or {}).get("duration") or 0)
         for stream in data.get("streams", []):
             if stream.get("codec_type") == "video" and not info["width"]:
-                info["width"], info["height"] = int(stream.get("width") or 0), int(stream.get("height") or 0)
+                info["width"], info["height"] = shown_size(stream)          # as the viewer sees it: a phone clip is stored lying down
                 num, _, den = str(stream.get("avg_frame_rate") or stream.get("r_frame_rate") or "0/1").partition("/")
                 try:
                     info["fps"] = round(float(num) / float(den or 1), 3) if float(den or 1) else 0.0

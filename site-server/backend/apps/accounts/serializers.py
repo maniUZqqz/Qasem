@@ -80,5 +80,5 @@ class UserSerializer(serializers.ModelSerializer):
         """مدلِ `User`، فیلدهای نمایش و فیلدهای فقط‌خواندنی (`is_staff`)."""
 
         model = User
-        fields = ["id", "username", "email", "date_joined", "is_staff"]
+        fields = ["id", "username", "first_name", "email", "date_joined", "is_staff"]
         read_only_fields = ["is_staff"]

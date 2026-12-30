@@ -42,6 +42,30 @@ def fa_size(n):
     return fa(int(n)) + " بایت"
 
 
+def tehran_clock(epoch):
+    """ساعتِ تهران («۱۱:۵۹») از روی epoch؛ به ساعت و منطقهٔ زمانیِ خودِ کامپیوتر کاری ندارد.
+
+    ورودی: epoch (ثانیه)؛ خروجی: str.
+    """
+    return fa(time.strftime("%H:%M", time.gmtime(float(epoch) + 12600)))
+
+
+def link_text(net_ok, since=None, unsent=0, now=None):
+    """وقتی راهِ سایت بسته است: عیب از اینترنتِ همین کامپیوتر است یا از سایت، از کِی، و سرِ کارهای تمام‌شده چه می‌آید.
+
+    ورودی: net_ok (True=اینترنت کار می‌کند، False=قطع، None=معلوم نیست)، since (epoch ِ شروعِ قطعی)، unsent (نتیجهٔ منتظرِ ارسال)، now.
+    خروجی: str (یک یا دو جمله).
+    """
+    what = {True: "اینترنت وصل است، ولی سرورِ سایت جواب نمی‌دهد", False: "اینترنتِ این کامپیوتر قطع است"}.get(
+        net_ok, "سرورِ سایت جواب نداد (اینترنت یا خاموشیِ سایت)")
+    if since:
+        gone = max(0, (now or time.time()) - float(since))
+        what += "؛ از ساعتِ %s%s" % (tehran_clock(since), (" (%s)" % fa_duration(gone)) if gone >= 60 else "")
+    if unsent:
+        what += ". %s کارِ تمام‌شده همین‌جا مانده و با وصل شدن خودش فرستاده می‌شود" % fa(unsent)
+    return what + "."
+
+
 def fa_duration(seconds):
     """مدت را فارسی می‌کند («۳ ساعت و ۱۲ دقیقه»، «۴۵ ثانیه»).
 
@@ -605,8 +629,10 @@ def diagnose(st):
                     "hint": "معمولاً چند دقیقه طول می‌کشد و خودش تمام می‌شود."})
     server = st.get("server") or {}
     if server.get("err"):
-        out.append({"level": "warn", "text": "سرورِ سایت جواب نمی‌دهد: %s" % server.get("err"),
-                    "hint": "کارِ تمام‌شده روی همین کامپیوتر می‌ماند و بعداً تحویل می‌شود؛ اینترنت را بررسی کنید."})
+        out.append({"level": "bad" if server.get("net") is False else "warn", "text": server.get("err"),
+                    "hint": "مودم و کابلِ شبکه را ببینید؛ کارِ تمام‌شده روی همین کامپیوتر می‌ماند و با وصل شدن خودش تحویل می‌شود."
+                    if server.get("net") is False else
+                    "کارِ تمام‌شده روی همین کامپیوتر می‌ماند و با وصل شدن خودش تحویل می‌شود؛ لازم نیست کاری بکنید."})
     waiting = jobs.get("waiting") or []
     if len(waiting) >= 10:
         out.append({"level": "warn", "text": "%s کار در صفِ این سرور منتظرند." % fa(len(waiting)),
@@ -631,6 +657,8 @@ ACTIONS = {
     "job.resume": ("ادامهٔ این کار", "کار از همان‌جا ادامه پیدا می‌کند."),
     "job.cancel": ("لغوِ این کار", "کار متوقف و در سایت «لغوشده» ثبت می‌شود؛ صاحبِ کار باید دوباره درخواست بدهد."),
     "job.requeue": ("برگرداندن به صف", "کار این‌جا رها می‌شود و بی آن‌که یک «تلاش» حساب شود به صف برمی‌گردد؛ دو دقیقهٔ بعد سرورِ دیگری یا همین سرور دوباره آن را می‌گیرد."),
+    "instai.pause": ("مکثِ InstAI", "برنامهٔ InstAI روی این کامپیوتر کارِ تازه برنمی‌دارد و کارِ فعلی‌اش به صفِ سایتِ InstAI برمی‌گردد. کارهای NMarketing ادامه دارند."),
+    "instai.resume": ("ادامهٔ InstAI", "InstAI دوباره از صفِ سایتش کار برمی‌دارد."),
     "download.pause": ("مکثِ دانلودِ مدل‌ها", "دانلود تمیز متوقف می‌شود؛ فایل‌های نیمه‌کاره می‌مانند و با «ادامه» از همان‌جا ادامه می‌یابد."),
     "download.resume": ("ادامهٔ دانلودِ مدل‌ها", "دانلودِ مکث‌شده از همان‌جا ادامه پیدا می‌کند (اگر بازهٔ دانلودِ سایت باز باشد)."),
     "autopilot.pause": ("مکثِ این کارِ پس‌زمینه", "این کارِ خودگردان متوقف می‌شود و تا «ادامه» دوباره شروع نمی‌شود؛ کارهای خودگردان از جای قبلی ادامه می‌دهند."),
@@ -649,8 +677,8 @@ ACTIONS = {
 #: کنترل‌هایی که دستیارِ سیستمی (node_helper.py) لازم دارند
 HELPER_ACTIONS = ("remote.disconnect", "remote.block", "remote.allow", "link.pause", "link.resume", "autopilot.pause", "autopilot.resume")
 #: سقفِ دقیقه‌ها (بستنِ دسترسی تا ۲۴ ساعت؛ تونل تا ۴ ساعت؛ مکثِ کلی تا ۱۲ ساعت، ۰ = تا ادامهٔ دستی)
-MAX_MINUTES = {"remote.block": 24 * 60, "link.pause": 4 * 60, "node.pause": 12 * 60, "job.pause": 30}
-DEFAULT_MINUTES = {"remote.block": 60, "link.pause": 60, "node.pause": 0, "job.pause": 30}
+MAX_MINUTES = {"remote.block": 24 * 60, "link.pause": 4 * 60, "node.pause": 12 * 60, "instai.pause": 12 * 60, "job.pause": 30}
+DEFAULT_MINUTES = {"remote.block": 60, "link.pause": 60, "node.pause": 0, "instai.pause": 0, "job.pause": 30}
 
 
 def check_action(action, args):
@@ -678,12 +706,12 @@ def check_action(action, args):
             m = int(a.get("minutes", DEFAULT_MINUTES[action]))
         except (TypeError, ValueError):
             return False, "زمان نامعتبر است."
-        if m < 0 or (m == 0 and action != "node.pause"):
+        if m < 0 or (m == 0 and action not in ("node.pause", "instai.pause")):
             m = DEFAULT_MINUTES[action] or 60
         clean["minutes"] = min(m, MAX_MINUTES[action])
     if action == "link.pause" and a.get("i_understand") is not True:
         return False, "برای مکثِ تونلِ پیوند باید هشدار را بخوانید و تیکِ «می‌دانم» را بزنید."
-    if action == "node.pause":
+    if action in ("node.pause", "instai.pause"):
         clean["requeue"] = bool(a.get("requeue", True))
     if action.startswith("job.") and not clean.get("uid"):
         return False, "کدام کار؟"

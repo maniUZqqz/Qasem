@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import tempfile
 import time
 from pathlib import Path
@@ -50,17 +51,18 @@ def _faces_in_window(folder: Path, faces) -> tuple[bool | None, float | None]:
     return seen > 0, (sorted(skin)[len(skin) // 2] if skin else None)
 
 
-def store_ctx(store, *, user=None, asr: bool = True, tts_wait: float = 150.0, language: str = "fa") -> Ctx:
+def store_ctx(store, *, user=None, asr: bool = True, tts_wait: float = 150.0, language: str = "fa", files: dict | None = None) -> Ctx:
     """یک `Ctx` برای فروشگاه می‌سازد که دسترسی به رسانه‌ها، تحلیل و گفتار را به ابزارهای کارگردان
     می‌دهد (با کش داخلیِ هر مرجع)؛ `asr` تشخیصِ گفتار را روشن می‌کند و `tts_wait` مهلتِ ساختِ صدا را
-    (ثانیه) می‌گذارد.
+    (ثانیه) می‌گذارد. `files` = {مرجع: مشخصاتِ فایل} برای فایل‌هایی که در کتابخانهٔ فروشگاه نیستند
+    (برداشت‌های «فیلم‌برداری با راهنما»، صدای گویندهٔ همین کار): همان راه و همان سنجش‌ها برایشان کار می‌کند.
     """
     from apps.content import editor_project
     from services.editing import captions, heard as heard_fix, media_cache
     from services.editing import timeline as tl
 
     language = captions.clean_language(language)
-    cache: dict[str, dict | None] = {}
+    cache: dict[str, dict | None] = dict(files or {})
     spelled: dict[str, list] = {}               # تصحیحِ املا در هر اجرا فقط یک بار برای هر فایل پرسیده می‌شود
 
     def describe(ref: str):
@@ -286,6 +288,33 @@ def store_ctx(store, *, user=None, asr: bool = True, tts_wait: float = 150.0, la
         asset.save(update_fields=["saved", "updated_at"])
         return f"audio:{asset.pk}"
 
+    def make_narration(text: str) -> dict:
+        """گویندهٔ تبلیغ با صدای خودِ فروشگاه (پروفایلِ صدا، صدای کلون‌شده، ترتیبِ موتورهای سایت)؛ در کتابخانهٔ صدا می‌ماند.
+        خروجی: {"ref","seconds","note"}؛ نشدن ⇒ `StepError` فارسی."""
+        from apps.ai.models import AudioAsset
+        from services.audio import studio, tts
+
+        try:
+            studio.check_allowance(store, len(text) / studio.SPEAKING_CPS)
+            provider = tts.get_tts_provider("fa", store)
+            with tempfile.TemporaryDirectory(prefix="nm-narration-") as tmp:
+                raw = Path(provider.synthesize(text, Path(tmp) / "narration.mp3") or Path(tmp) / "narration.mp3")
+                engine = str(getattr(provider, "processor", "") or getattr(provider, "name", ""))
+                asset = AudioAsset.objects.create(store=store, created_by=user if getattr(user, "is_authenticated", False) else None, kind=AudioAsset.Kind.SPEECH,
+                                                  text=text, prompt=text, title=f"گویندگیِ تبلیغ: {text[:60]}"[:120], engine="narrator",
+                                                  voice_label=engine[:60], saved=True)
+                try:
+                    studio.store_file(asset, raw)
+                    asset.save()
+                except Exception:
+                    asset.delete()
+                    raise
+        except (tts.TTSError, studio.StudioError) as exc:
+            raise StepError(str(exc)) from exc
+        plain = re.search(r"piper|edge|translate", engine, re.I)
+        return {"ref": f"audio:{asset.pk}", "seconds": float(asset.duration or 0),
+                "note": "سرورِ پردازش در دسترس نبود و گوینده با صدای سادهٔ سایت خواند؛ وقتی روشن شد یک بارِ دیگر بسازید تا صدا طبیعی‌تر شود." if plain else ""}
+
     def make_matte(ref: str, s0: float, s1: float):
         """Cut the subject out of source seconds s0..s1 of a video, on the processing server's GPU (RVM): the same job the editor's «حذف پس‌زمینه»
         button runs, started from here and waited for.  Off → «در صف» (the Director fills the step in when the server comes back)."""
@@ -314,6 +343,6 @@ def store_ctx(store, *, user=None, asr: bool = True, tts_wait: float = 150.0, la
         except bridge.MotionBridgeError as exc:
             raise StepError(str(exc)) from exc
 
-    ctx = Ctx(describe=public, spans=spans, beats=beats, words=words, path_of=path_of, make_speech=make_speech, find_music=find_music, store=store,
+    ctx = Ctx(describe=public, spans=spans, beats=beats, words=words, path_of=path_of, make_speech=make_speech, make_narration=make_narration, find_music=find_music, store=store,
               look_stats=look_stats, rank_music=rank_music, make_matte=make_matte, content_box=content_box, make_motion=make_motion)
     return ctx

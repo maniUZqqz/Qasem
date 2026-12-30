@@ -5,8 +5,10 @@
 from django.urls import path
 
 from .payment_views import (
+    InvoiceView,
     PaymentCallbackView,
     PaymentHistoryView,
+    PaymentReceiptView,
     PaymentProviderListView,
     PaymentStartView,
 )
@@ -23,6 +25,8 @@ urlpatterns = [
     path("payment-providers/", PaymentProviderListView.as_view(), name="payment-providers"),
     path("stores/<int:pk>/payments/", PaymentStartView.as_view(), name="payment-start"),
     path("stores/<int:pk>/billing/", PaymentHistoryView.as_view(), name="billing-history"),
+    path("stores/<int:pk>/payments/<int:payment_id>/receipt/", PaymentReceiptView.as_view(), name="payment-receipt"),
+    path("stores/<int:pk>/invoices/<str:number>/", InvoiceView.as_view(), name="invoice"),
     path("payments/callback/", PaymentCallbackView.as_view(), name="payment-callback"),
     path("stores/<int:pk>/usage/", StoreUsageView.as_view(), name="store-usage"),
     path("stores/<int:pk>/usage/history/", StoreUsageHistoryView.as_view(), name="store-usage-history"),

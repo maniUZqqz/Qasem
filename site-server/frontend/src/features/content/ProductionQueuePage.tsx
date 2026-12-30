@@ -329,9 +329,8 @@ export default function ProductionQueuePage() {
       </StatRow>
 
       {active.length > 1 && (
-        <Alert tone="info" title="کارها یکی‌یکی روی GPU می‌روند">
-          کارت گرافیک همزمان یک کار سنگین بیشتر برنمی‌دارد، پس بقیه در صف می‌مانند.
-          این کندی نیست؛ جلوگیری از پر شدن حافظه‌ی کارت است.
+        <Alert tone="info" title="کارها یکی‌یکی ساخته می‌شوند">
+          بقیه در صف می‌مانند و به‌ترتیب خودشان شروع می‌شوند؛ لازم نیست صفحه باز بماند.
         </Alert>
       )}
 
@@ -379,10 +378,10 @@ export default function ProductionQueuePage() {
         </h2>
         {active.length === 0 ? (
           <Card>
-            <EmptyState icon="ok" title={pending > 0 ? "کاری الان روی GPU اجرا نمی‌شود" : "صف خالی است"}>
+            <EmptyState icon="ok" title={pending > 0 ? "الان کاری در حالِ ساخت نیست" : "صف خالی است"}>
               {pending > 0
                 ? "کارهای بالا منتظرِ نوبتِ سرورِ پردازش‌اند."
-                : "هیچ کاری روی GPU نیست. تولید محتوا از صفحه‌ی محصول شروع می‌شود."}
+                : "تولید محتوا از صفحه‌ی محصول شروع می‌شود."}
             </EmptyState>
           </Card>
         ) : (

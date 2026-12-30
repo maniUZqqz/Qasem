@@ -66,3 +66,16 @@ def patch_workflow(graph: dict, manifest: dict, **inputs) -> dict:
                 )
             patched[node_id]["inputs"][field] = value
     return patched
+
+
+def both_ends(graph: dict) -> dict:
+    """همان گرافِ «عکس به ویدیو»، با قابِ آخر برابرِ قابِ اول. برای حرکتِ «نگه دارید» که وسطِ کلیپ رها شد: مدل باید به همان حالت برگردد، پس بدن همان‌جا می‌ماند.
+
+    ورودی: گرافِ ``wan22_i2v``؛ خروجی: رونوشتِ تازه (گرافِ اصلی دست نمی‌خورد)؛ گرافِ بی گرهِ ``WanImageToVideo`` همان‌طور برمی‌گردد.
+    سنجیده روی دو کشش (۱۴۰۵/۱۰/۰۷): سر و شانه که با راهِ عادی برمی‌گشت، تا آخر ماند. همتای InstAI: ``hero.make_clip`` (``FLF_WORKFLOW``)."""
+    out = copy.deepcopy(graph)
+    for node in out.values():
+        if node.get("class_type") == "WanImageToVideo":
+            node["class_type"] = "WanFirstLastFrameToVideo"
+            node["inputs"]["end_image"] = list(node["inputs"]["start_image"])
+    return out

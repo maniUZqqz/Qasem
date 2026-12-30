@@ -112,21 +112,20 @@ export default async function Home({ params }: Props) {
               {c.heroTitle} <span className="gradient-text">{c.heroTitleAccent}</span>
             </h1>
             <p className="lead mt">
-              {site.oneLiner} بدون گرافیست، بدون تدوینگر، بدون کپی‌رایتر.
+              {site.oneLiner} {c.heroNoTeam}
             </p>
             <div className="row mt-md">
               <a href={`${site.panelUrl}/register`} className="btn btn-primary">
                 {t.cta.startFree}
               </a>
               <Link href={localePath(l, "/showcase")} className="btn btn-ghost">
-                نمونه‌کارهای بیشتر
+                {c.seeWorkMore}
               </Link>
             </div>
             <div className="pill-row mt-md" style={{ justifyContent: "flex-start" }}>
-              <span className="pill">🎨 پوستر</span>
-              <span className="pill">🎬 ویدیو</span>
-              <span className="pill">✍️ کپشن</span>
-              <span className="pill">🤝 پشتیبان فروش</span>
+              {c.heroPills.map((p) => (
+                <span key={p} className="pill">{p}</span>
+              ))}
             </div>
           </div>
 
@@ -140,10 +139,10 @@ export default async function Home({ params }: Props) {
               fetchPriority="high"
             />
             <div className="hero-float hero-float-1">
-              <span>🎨</span> از عکس واقعی محصول
+              <span>🎨</span> {c.heroBadge}
             </div>
             <div className="hero-float hero-float-2">
-              <span>🖼️</span> {c.heroBadge}
+              <span>🖼️</span> {c.heroBadge2}
             </div>
           </div>
         </div>
@@ -260,16 +259,14 @@ export default async function Home({ params }: Props) {
               )}
 
               <div className="card">
-                <div className="out-head">
-                  <span>✍️</span> کپشن
-                </div>
+                <div className="out-head">{c.outHeads.caption}</div>
                 <div className="caption-box">{sample.caption}</div>
               </div>
             </div>
 
             <div className="center mt-md">
               <Link href={localePath(l, "/showcase")} className="btn btn-ghost">
-                نمونه‌کارهای بیشتر ←
+                {c.seeWorkMoreArrow}
               </Link>
             </div>
           </div>
@@ -285,7 +282,7 @@ export default async function Home({ params }: Props) {
             lead={c.solutionLead}
           />
           <div className="bento mt-lg">
-            {features.map((f, i) => (
+            {features.slice(0, 11).map((f, i) => (
               <Link
                 key={f.id}
                 href={`${localePath(l, "/features")}#${f.id}`}

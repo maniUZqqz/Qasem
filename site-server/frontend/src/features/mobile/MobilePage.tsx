@@ -25,6 +25,7 @@ import {
   TextArea,
   fa,
 } from "../../components/ui";
+import AppReleaseCard from "./AppReleaseCard";
 
 /**
  * «دستگاه‌های موبایل» — پنلِ برنامهٔ NM-Mobile (اندروید).
@@ -203,6 +204,7 @@ function DevicesTab() {
   return (
     <div className="grid gap-5">
       <ErrorBox message={overview.error || devices.error || act.error} />
+      <AppReleaseCard />
       <Card>
         <SectionTitle>اتصالِ یک گوشی</SectionTitle>
         {o ? (
@@ -224,9 +226,11 @@ function DevicesTab() {
               <Stat value={fa(o.counts.sms_queued)} label="پیامکِ در صف" />
               <Stat value={fa(o.counts.calls)} label="تماسِ ثبت‌شده" />
             </div>
-            <Alert tone="warn" title="امنیتِ اتصال">
-              آدرسِ فعلی http است؛ توکنِ گوشی و ضبط‌ها بدونِ رمزنگاری می‌روند. برای استفادهٔ روزمره بهتر است سرور با https (دامنه + گواهی) بالا بیاید.
-            </Alert>
+            {String(o.server_url).startsWith("http://") && (
+              <Alert tone="warn" title="امنیتِ اتصال">
+                آدرسِ فعلی http است؛ توکنِ گوشی و ضبط‌ها بدونِ رمزنگاری می‌روند. برای استفادهٔ روزمره بهتر است سرور با https (دامنه + گواهی) بالا بیاید.
+              </Alert>
+            )}
           </div>
         ) : (
           <Spinner />

@@ -106,7 +106,9 @@ class BillingRoleTests(APITestCase):
         """آزمون: owner still changes plan. وضعیتِ مورد انتظار: 200."""
         r = self.as_(self.owner).post(f"{self.base}/subscription/", {"plan": "pro"})
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.data["status"], Subscription.Status.PAST_DUE)
+        # آزمایشی دست نمی‌خورد؛ پلنِ پولی فقط «خواسته‌شده» ثبت می‌شود
+        self.assertEqual(r.data["status"], Subscription.Status.TRIALING)
+        self.assertEqual(Subscription.objects.get(store=self.store).wanted_plan.slug, "pro")
 
     # ------------------------------------------------------- the store payload
     def test_store_payload_says_what_the_caller_may_do(self):

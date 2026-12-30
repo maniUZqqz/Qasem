@@ -51,6 +51,50 @@ const STATE_STYLE: Record<ApprovalState, string> = {
   ARCHIVED: "bg-slate-200 text-slate-500",
 };
 
+/**
+ * «خودتان منتشر کنید»: دانلودِ فایل‌های آمادهٔ کمپین و کپیِ کپشن، برای وقتی که انتشارِ خودکار وصل نیست.
+ */
+function ManualPublish({ campaign }: { campaign: CampaignInfo }) {
+  const [copied, setCopied] = useState(false);
+  const caption = campaign.caption_detail;
+  const text = caption
+    ? [caption.medium_text || caption.short_text, caption.cta, (caption.hashtags ?? []).join(" ")]
+        .filter(Boolean)
+        .join("\n\n")
+    : "";
+  const video = campaign.video_script_detail?.final_video_voiced || campaign.video_script_detail?.final_video;
+  const files: Array<[string, string | null | undefined]> = [
+    ["پوستر", campaign.poster_detail?.image],
+    ["عکس محصول", campaign.product_image_detail?.image],
+    ["ویدیو", video],
+  ];
+  const ready = files.filter((f): f is [string, string] => Boolean(f[1]));
+  if (!ready.length && !text) return null;
+
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2 text-xs" data-testid="manual-publish">
+      <span style={{ color: "var(--text-2)" }}>برای انتشار دستی:</span>
+      {ready.map(([label, url]) => (
+        <a key={label} className="u-btn u-btn-secondary u-btn-sm" href={url} download target="_blank" rel="noreferrer">
+          <Icon name="download" size={14} /> {label}
+        </a>
+      ))}
+      {text && (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            void navigator.clipboard?.writeText(text);
+            setCopied(true);
+          }}
+        >
+          <Icon name={copied ? "check" : "copy"} size={14} /> {copied ? "کپی شد" : "کپی کپشن"}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 const PLATFORMS = [
   { key: "instagram", label: "اینستاگرام" },
   { key: "telegram", label: "تلگرام" },
@@ -237,6 +281,10 @@ function CampaignCard({
         <p className="mt-2 text-xs" role="status" style={{ color: "var(--ok)" }}>
           {notice}
         </p>
+      )}
+
+      {(campaign.approval_state === "APPROVED" || campaign.approval_state === "PUBLISHED") && (
+        <ManualPublish campaign={campaign} />
       )}
 
       <div className="mt-4 flex flex-wrap items-center gap-2">

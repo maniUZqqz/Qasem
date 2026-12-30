@@ -4,18 +4,27 @@ Create the sellable plans, matching the pitch deck's data.json.
 
     python manage.py seed_plans
 
-Safe to re-run: plans are matched by slug and updated in place, so editing a
-price here does not orphan the subscriptions pointing at it.
+Safe to run on every deploy: a plan that already exists is left exactly as the
+admin last saved it (price, quotas, limits); only missing plans are created.
+`--reset` overwrites them with the file's values again.
+
+The first time plans are created, every store that already exists gets a free,
+never-expiring access, so switching billing on changes nothing for them.
 """
 import json
 from pathlib import Path
 
 from django.core.management.base import BaseCommand
+from django.db import transaction
+from django.utils import timezone
 
-from apps.billing.models import Plan
+from apps.billing import services
+from apps.billing.models import Plan, Subscription
+from apps.stores.models import Store
 
 # دیتا/1-داده/data.json — the pitch deck's single source of truth
-DATA = Path(__file__).resolve().parents[7] / "دیتا" / "0-منبع" / "data.json"
+_PARENTS = Path(__file__).resolve().parents
+DATA = _PARENTS[min(7, len(_PARENTS) - 1)] / "دیتا" / "0-منبع" / "data.json"
 
 FALLBACK = [
     {"id": "start", "name": "استارت", "price": 690000, "video_sec": 15, "posters": 5, "captions": 5},
@@ -35,23 +44,31 @@ TRIAL = {
 class Command(BaseCommand):
     """دستورِ مدیریتیِ جنگو: پلن‌های فروش را از data.json می‌سازد یا به‌روز می‌کند."""
 
-    help = "پلن‌های فروش را از data.json می‌سازد یا به‌روز می‌کند"
+    help = "پلن‌های فروشِ ناموجود را می‌سازد (قیمت‌های ویرایش‌شده دست نمی‌خورند)"
 
     def add_arguments(self, parser):
         """گزینه‌ها و آرگومان‌های خطِ فرمانِ دستور را تعریف می‌کند: --file."""
         parser.add_argument("--file", default=str(DATA), help="مسیر data.json")
+        parser.add_argument("--reset", action="store_true", help="پلن‌های موجود را هم با مقدارهای فایل بازنویسی کن")
 
+    @transaction.atomic
     def handle(self, *args, **options):
-        """پلنِ آزمایشی (TRIAL) و بسته‌های فروش را از فایلِ داده (یا مقدارهای پیش‌فرضِ FALLBACK) با
-        `update_or_create` می‌سازد/به‌روز می‌کند و هر کدام را چاپ می‌کند؛ اجرای دوباره بی‌خطر است.
+        """پلن‌های ناموجود را می‌سازد و به فروشگاه‌های پیش از فروشِ اشتراک دسترسیِ همیشگی می‌دهد؛
+        اجرای دوباره بی‌خطر است (ویرایش‌های ادمین می‌ماند).
         """
+        # پیش از ساختِ هر پلن: آیا فروشِ اشتراک همین حالا برای نخستین بار روشن می‌شود؟
+        since = (Plan.objects.exclude(slug=services.COMPLIMENTARY_SLUG)
+                 .order_by("created_at").values_list("created_at", flat=True).first())
+        first_time = since is None
+        since = since or timezone.now()
+        save = Plan.objects.update_or_create if options.get("reset") else Plan.objects.get_or_create
         packages = self._packages(Path(options["file"]))
 
-        plan, created = Plan.objects.update_or_create(slug=TRIAL["slug"], defaults=TRIAL)
-        self.stdout.write(f"  {'+' if created else '~'} {plan.name}")
+        plan, created = save(slug=TRIAL["slug"], defaults=TRIAL)
+        self.stdout.write(f"  {'+' if created else '='} {plan.name}")
 
         for order, pkg in enumerate(packages, start=1):
-            plan, created = Plan.objects.update_or_create(
+            plan, created = save(
                 slug=pkg["id"],
                 defaults={
                     "name": pkg["name"],
@@ -71,8 +88,20 @@ class Command(BaseCommand):
                     ),
                 },
             )
-            self.stdout.write(f"  {'+' if created else '~'} {plan.name} — {plan.price_toman:,}")
+            self.stdout.write(f"  {'+' if created else '='} {plan.name} — {plan.price_toman:,}")
 
+        granted = 0
+        old = Store.objects.filter(created_at__lte=since)
+        if first_time:
+            # هر چه آزمایشیِ پرداخت‌نشده دارد هم «از پیش» است
+            old = old.exclude(payments__status="PAID")
+        else:
+            old = old.exclude(pk__in=Subscription.objects.values("store_id"))
+        for store in old.distinct():
+            if not Subscription.objects.filter(store=store, complimentary=True).exists():
+                services.grant_complimentary(store)
+                granted += 1
+        self.stdout.write(f"دسترسی همیشگی به {granted} فروشگاهِ پیشین داده شد.")
         self.stdout.write(self.style.SUCCESS(f"{Plan.objects.count()} پلن آماده است."))
 
     def _packages(self, path: Path):

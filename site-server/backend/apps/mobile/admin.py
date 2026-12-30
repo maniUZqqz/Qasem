@@ -48,6 +48,19 @@ class CallAdmin(admin.ModelAdmin):
     exclude = ("transcript", "segments")
 
 
+@admin.register(m.AppRelease)
+class AppReleaseAdmin(admin.ModelAdmin):
+    """نسخه‌های برنامهٔ گوشی: خاموش/روشن و متنِ «چه چیزی تازه است». گذاشتنِ فایل فقط از پنل یا فرمان، چون آن‌جا فایل سنجیده می‌شود."""
+    list_display = ("version", "build", "is_active", "downloads", "created_at")
+    list_editable = ("is_active",)
+    fields = ("version", "build", "is_active", "min_build", "notes", "downloads", "size", "sha256", "file", "created_at")
+    readonly_fields = ("version", "build", "downloads", "size", "sha256", "file", "created_at")
+
+    def has_add_permission(self, request):
+        """افزودن از این‌جا نه: نسخه و کلیدِ امضا باید از خودِ فایل خوانده شود."""
+        return False
+
+
 admin.site.register(m.MobileSettings)
 admin.site.register(m.SmsCampaignApproval)
 admin.site.register(m.MobileActionLog)

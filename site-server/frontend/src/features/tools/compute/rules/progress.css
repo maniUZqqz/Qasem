@@ -15,11 +15,11 @@
 
 /* انتخابگرِ سرور: یک کارت برای هر سرورِ پردازشِ فعال (۱۴۰۵/۰۹/۱۶) */
 .nmr-nodes { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
-.nmr-node {
+.nmr-rule-node {
   display: grid; gap: 4px; text-align: start; padding: 10px 12px; border-radius: 12px; cursor: pointer; min-width: 0;
   background: var(--surface-2); border: 1px solid var(--line); color: var(--text); font: inherit;
 }
-.nmr-node:hover { border-color: var(--brand); }
-.nmr-node.selected { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand) inset; }
-.nmr-node-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.nmr-rule-node:hover { border-color: var(--brand); }
+.nmr-rule-node.selected { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand) inset; }
+.nmr-rule-node-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .nmr-link { background: none; border: none; padding: 0; color: var(--brand); cursor: pointer; font: inherit; text-decoration: underline; }

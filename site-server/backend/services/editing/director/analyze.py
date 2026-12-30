@@ -15,6 +15,7 @@ import logging
 import numpy as np
 
 from .. import reframe
+from . import footage
 from .spec import Ctx
 
 logger = logging.getLogger(__name__)
@@ -108,7 +109,7 @@ def analyze(assets: list[dict], ctx: Ctx, *, want_words: bool = False, want_mome
     for i, a in enumerate(assets):
         ref = a["ref"]
         row = {"ref": ref, "kind": a.get("kind"), "title": a.get("title", ""), "duration": float(a.get("duration") or 0), "has_audio": bool(a.get("has_audio")),
-               "width": int(a.get("width") or 0), "height": int(a.get("height") or 0), "spans": [], "words": [], "moments": [], "beats": [], "bpm": None, "box": {}}
+               "width": int(a.get("width") or 0), "height": int(a.get("height") or 0), "fps": float(a.get("fps") or 0), "look": [], "spans": [], "words": [], "moments": [], "beats": [], "bpm": None, "box": {}}
         if progress:
             progress(i / total, f"بررسیِ «{(a.get('title') or ref)[:24]}»")
         if a.get("kind") == "video":
@@ -118,6 +119,9 @@ def analyze(assets: list[dict], ctx: Ctx, *, want_words: bool = False, want_mome
                 except Exception as exc:  # noqa: BLE001
                     missing.append(f"تشخیصِ گفتارِ «{a.get('title', ref)[:20]}» ممکن نشد.")
                     logger.info("spans(%s) failed: %s", ref, exc)
+                path = ctx.path_of(ref) if row["spans"] else None
+                if path and not footage.speech_like(path, row["spans"]):      # water, wind, traffic: loud all along, but nobody is talking
+                    row["spans"] = []
                 speech_len = sum(e - s for s, e in row["spans"])
                 if want_words and speech_len >= 2.0 and not asr_failed:
                     try:
@@ -134,14 +138,15 @@ def analyze(assets: list[dict], ctx: Ctx, *, want_words: bool = False, want_mome
                 path = ctx.path_of(ref)
                 if path:
                     try:
-                        row["moments"] = moment_scores(path, row["duration"], (row["width"], row["height"]) if row["width"] else None)
+                        row["look"] = footage.measure(path, row["duration"], (row["width"], row["height"]) if row["width"] else None)
+                        row["moments"] = footage.per_second(row["look"])
                     except Exception as exc:  # noqa: BLE001
                         logger.info("moment scores for %s failed: %s", ref, exc)
         elif a.get("kind") == "audio":
             try:
                 b = ctx.beats(ref) or {}
                 row["beats"] = [float(x) for x in (b.get("beats") or [])]
-                row["bpm"] = b.get("bpm")
+                row["bpm"], row["grid"] = b.get("bpm"), [float(x) for x in (b.get("grid") or [])]
             except Exception as exc:  # noqa: BLE001
                 logger.info("beats(%s) failed: %s", ref, exc)
         by_ref[ref] = row

@@ -9,6 +9,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import FilePick from "../../../components/FilePick";
 import Icon from "../../../components/Icon";
 import { Badge, Button, Card, ErrorBox, Field, Input, PageHeader, Select, Spinner, TextArea } from "../../../components/ui";
 import { P, desc, errMsg, fa, label, thumbUrl, up3d } from "./api";
@@ -349,7 +350,7 @@ export default function NewProjectPage() {
                 <Input id="u3d-product-name" value={productName} onChange={(e) => setProductName(e.target.value)} required placeholder="مثلاً عطرِ رز" />
               </Field>
               <Field label="برند">
-                <Input value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="مثلاً UpMarket" />
+                <Input value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="مثلاً NMarketing" />
               </Field>
             </div>
             {fixedAsset ? (
@@ -384,10 +385,10 @@ export default function NewProjectPage() {
             <Advanced title="تنظیماتِ پیشرفتهٔ محصول" hint="عکسِ برچسب، مدلِ سه‌بعدیِ خودتان، رنگ‌ها">
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="عکس/لوگوی برچسب (اختیاری)" hint={labelFile.text}>
-                  <input type="file" accept="image/*" className="u-input" onChange={(e) => void uploadTo(e.target.files?.[0], setLabelFile)} />
+                  <FilePick accept="image/*" onChange={(e) => void uploadTo(e.target.files?.[0], setLabelFile)} />
                 </Field>
                 <Field label="مدلِ سه‌بعدیِ خودِ محصول (اختیاری)" hint={modelFile.text}>
-                  <input type="file" accept=".glb,.gltf,.obj,.fbx" className="u-input" onChange={(e) => void uploadTo(e.target.files?.[0], setModelFile)} />
+                  <FilePick accept=".glb,.gltf,.obj,.fbx" onChange={(e) => void uploadTo(e.target.files?.[0], setModelFile)} />
                 </Field>
               </div>
               <div className="flex flex-wrap gap-4">
@@ -462,7 +463,7 @@ export default function NewProjectPage() {
 
           <Section n={3} title="پیام و کارگردانی" help="دعوت به خرید در پایانِ ویدئو می‌آید. با کلیدِ AI، کارگردان از درخواستِ آزادِ شما صحنه می‌نویسد؛ بی‌آن، قالبِ آماده.">
             <Field label="دعوت به خرید">
-              <Input value={cta} onChange={(e) => setCta(e.target.value)} placeholder="همین حالا از آپ‌مارکت سفارش بدید!" />
+              <Input value={cta} onChange={(e) => setCta(e.target.value)} placeholder="همین حالا از NMarketing سفارش بدید!" />
             </Field>
             <Field label="درخواستِ آزاد برای کارگردانِ AI (اختیاری)">
               <TextArea
@@ -513,10 +514,8 @@ export default function NewProjectPage() {
                   <div className="grid gap-3 sm:grid-cols-2">
                     {screenFiles.map((s, i) => (
                       <Field key={i} label={`اسکرین‌شاتِ ${["اول", "دوم", "سوم", "چهارم"][i]}`} hint={s.text}>
-                        <input
-                          type="file"
+                        <FilePick
                           accept="image/*"
-                          className="u-input"
                           onChange={(e) => void uploadTo(e.target.files?.[0], (st) => setScreenFiles((arr) => arr.map((x, j) => (j === i ? st : x))))}
                         />
                       </Field>
@@ -528,7 +527,7 @@ export default function NewProjectPage() {
                 )}
                 {tplInputs.includes("logo") && (
                   <Field label="لوگو (اختیاری)" hint={logoFile.ok ? logoFile.text : "اگر ندهید، نامِ برند به‌صورتِ حروفِ سه‌بعدی ساخته می‌شود"}>
-                    <input type="file" accept="image/*" className="u-input" onChange={(e) => void uploadTo(e.target.files?.[0], setLogoFile)} />
+                    <FilePick accept="image/*" onChange={(e) => void uploadTo(e.target.files?.[0], setLogoFile)} />
                   </Field>
                 )}
                 {tplInputs.includes("brand_colors") && (

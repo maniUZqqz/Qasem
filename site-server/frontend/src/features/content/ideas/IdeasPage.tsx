@@ -286,7 +286,7 @@ export default function IdeasPage() {
   const missing = [!st.known["مخاطب"] && "مخاطبِ فروشگاه", !st.known["حوزه"] && "نوعِ کسب‌وکار"].filter(Boolean) as string[];
 
   return (
-    <div className="ib-root" ref={topRef}>
+    <div className="idb-root" ref={topRef}>
       <PageHeader
         title="بانکِ ایده"
         subtitle="«این هفته چه پستی بگذارم؟» — ایده‌های آمادهٔ فارسی برای فروشگاه شما؛ همیشه جواب دارد، حتی وقتی هوش مصنوعی خاموش است."
@@ -310,15 +310,15 @@ export default function IdeasPage() {
       {notice && <Alert tone="ok" action={<Button size="sm" variant="ghost" onClick={() => setNotice(null)}>بستن</Button>}>{notice}</Alert>}
 
       {/* ── پروفایلِ فروشگاه و محصول */}
-      <Card className="ib-profile">
-        <div className="ib-profile-row">
-          <div className="ib-chips">
+      <Card className="idb-profile">
+        <div className="idb-profile-row">
+          <div className="idb-chips">
             <Badge tone="brand">{st.name}</Badge>
             {st.known["مخاطب"] && <Badge tone="neutral">مخاطب: {st.values["مخاطب"]}</Badge>}
             {st.tone && <Badge tone="neutral">لحن: {st.tone}</Badge>}
             <Badge tone={ov.ai.ok ? "ok" : "neutral"}>{ov.ai.ok ? "هوش مصنوعی آماده است" : "هوش مصنوعی الان در دسترس نیست"}</Badge>
           </div>
-          <div className="ib-product">
+          <div className="idb-product">
             <Field label="محصول یا خدمتِ این ایده‌ها" hint="جای‌گیرِ «{محصول}» در همهٔ ایده‌ها با همین پر می‌شود">
               <Select value={product ?? ""} onChange={(e) => setProduct(e.target.value ? Number(e.target.value) : null)}>
                 <option value="">بدونِ انتخاب (واژهٔ «محصول»)</option>
@@ -330,12 +330,12 @@ export default function IdeasPage() {
           </div>
         </div>
         {!ov.ai.ok && (
-          <p className="ib-hint">
+          <p className="idb-hint">
             {ov.ai.why ? `${ov.ai.why.replace(/[.؛\s]+$/, "")}. ` : ""}ایده‌های آماده و «ایده بساز» (با فرمول‌های فارسی) همچنان کار می‌کنند؛ با برگشتنِ هوش مصنوعی همان دکمه ایده‌های هوشمند می‌دهد.
           </p>
         )}
         {missing.length > 0 && (
-          <p className="ib-hint">
+          <p className="idb-hint">
             برای ایده‌های دقیق‌تر {missing.join(" و ")} را در <Link to={`/stores/${id}/brand`}>پروفایل برند</Link> بنویسید؛ تا آن موقع واژهٔ عمومی («مشتری‌ها») می‌آید.
           </p>
         )}
@@ -367,10 +367,10 @@ export default function IdeasPage() {
 
       {/* ── ویرایشگر */}
       {editing && (
-        <Card className="ib-editor">
-          <h2 className="ib-h2">{editing.key ? "ویرایشِ ایده" : "ایدهٔ تازه"}</h2>
-          <p className="ib-hint">می‌توانید از {"{محصول} {فروشگاه} {مخاطب} {حوزه}"} استفاده کنید تا از پروفایلِ فروشگاه پر شود، و جای خالیِ «[...]» برای دادهٔ واقعی بگذارید.</p>
-          <div className="ib-form">
+        <Card className="idb-editor">
+          <h2 className="idb-h2">{editing.key ? "ویرایشِ ایده" : "ایدهٔ تازه"}</h2>
+          <p className="idb-hint">می‌توانید از {"{محصول} {فروشگاه} {مخاطب} {حوزه}"} استفاده کنید تا از پروفایلِ فروشگاه پر شود، و جای خالیِ «[...]» برای دادهٔ واقعی بگذارید.</p>
+          <div className="idb-form">
             <Field label="عنوان">
               <Input value={editing.draft.title ?? ""} maxLength={120} onChange={(e) => setEditing({ ...editing, draft: { ...editing.draft, title: e.target.value } })} />
             </Field>
@@ -391,17 +391,17 @@ export default function IdeasPage() {
                 <option value="both">اینستاگرام و تلگرام</option>
               </Select>
             </Field>
-            <div className="ib-wide">
+            <div className="idb-wide">
               <Field label="یک‌جمله‌ای (این پست چیست؟)">
                 <TextArea rows={2} value={editing.draft.logline ?? ""} maxLength={600} onChange={(e) => setEditing({ ...editing, draft: { ...editing.draft, logline: e.target.value } })} />
               </Field>
             </div>
-            <div className="ib-wide">
+            <div className="idb-wide">
               <Field label="قلاب (جملهٔ اولِ محتوا)">
                 <Input value={editing.draft.hook ?? ""} maxLength={300} onChange={(e) => setEditing({ ...editing, draft: { ...editing.draft, hook: e.target.value } })} />
               </Field>
             </div>
-            <div className="ib-wide">
+            <div className="idb-wide">
               <Field label="چه چیزی فیلم یا عکس بگیریم؟">
                 <TextArea rows={2} value={editing.draft.shoot ?? ""} maxLength={600} onChange={(e) => setEditing({ ...editing, draft: { ...editing.draft, shoot: e.target.value } })} />
               </Field>
@@ -413,7 +413,7 @@ export default function IdeasPage() {
               <Input value={editing.draft.tags ?? ""} onChange={(e) => setEditing({ ...editing, draft: { ...editing.draft, tags: e.target.value } })} />
             </Field>
           </div>
-          <div className="ib-actions">
+          <div className="idb-actions">
             <Button onClick={() => void saveDraft()} disabled={busy === "save" || !(editing.draft.title ?? "").trim() || !(editing.draft.logline ?? "").trim()}>
               {busy === "save" ? "…" : "ذخیره"}
             </Button>
@@ -423,19 +423,19 @@ export default function IdeasPage() {
       )}
 
       {/* ── جست‌وجو و فیلتر */}
-      <div className="ib-filters">
+      <div className="idb-filters">
         <Input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="جست‌وجو در عنوان، متن، برچسب و مناسبت…" aria-label="جست‌وجو" />
-        <div className="ib-cats" role="group" aria-label="دسته‌ها">
-          <button type="button" className={`ib-chip${category === "" ? " on" : ""}`} aria-pressed={category === ""} onClick={() => setCategory("")}>
+        <div className="idb-cats" role="group" aria-label="دسته‌ها">
+          <button type="button" className={`idb-chip${category === "" ? " on" : ""}`} aria-pressed={category === ""} onClick={() => setCategory("")}>
             همه <span>({fa(ov.total)})</span>
           </button>
           {ov.categories.map((c) => (
-            <button key={c.key} type="button" className={`ib-chip${category === c.key ? " on" : ""}`} aria-pressed={category === c.key} onClick={() => setCategory(category === c.key ? "" : c.key)}>
+            <button key={c.key} type="button" className={`idb-chip${category === c.key ? " on" : ""}`} aria-pressed={category === c.key} onClick={() => setCategory(category === c.key ? "" : c.key)}>
               {c.fa} <span>({fa(c.count)})</span>
             </button>
           ))}
         </div>
-        <div className="ib-row">
+        <div className="idb-row">
           <Select value={fmt} onChange={(e) => setFmt(e.target.value)} aria-label="قالب">
             <option value="">همهٔ قالب‌ها</option>
             {ov.formats.map((f) => (<option key={f.key} value={f.key}>{f.fa} ({fa(f.count)})</option>))}
@@ -448,13 +448,13 @@ export default function IdeasPage() {
             <option value="">همهٔ برچسب‌ها</option>
             {ov.tags.map((t) => (<option key={t.tag} value={t.tag}>{t.tag} ({fa(t.count)})</option>))}
           </Select>
-          <label className="ib-check"><input type="checkbox" checked={onlyFav} onChange={(e) => setOnlyFav(e.target.checked)} /> فقط ستاره‌دارها</label>
-          <label className="ib-check"><input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} /> ایده‌های من</label>
-          <label className="ib-check"><input type="checkbox" checked={onlyData} onChange={(e) => setOnlyData(e.target.checked)} /> نیازمندِ دادهٔ واقعی ({fa(ov.needs_data)})</label>
-          <label className="ib-check"><input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} /> پنهان‌ها</label>
+          <label className="idb-check"><input type="checkbox" checked={onlyFav} onChange={(e) => setOnlyFav(e.target.checked)} /> فقط ستاره‌دارها</label>
+          <label className="idb-check"><input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} /> ایده‌های من</label>
+          <label className="idb-check"><input type="checkbox" checked={onlyData} onChange={(e) => setOnlyData(e.target.checked)} /> نیازمندِ دادهٔ واقعی ({fa(ov.needs_data)})</label>
+          <label className="idb-check"><input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} /> پنهان‌ها</label>
           {filtered && <Button variant="ghost" size="sm" onClick={clearAll}>پاک‌کردنِ فیلترها</Button>}
         </div>
-        <div className="ib-count" aria-live="polite">{fa(list.length)} ایده نشان داده می‌شود</div>
+        <div className="idb-count" aria-live="polite">{fa(list.length)} ایده نشان داده می‌شود</div>
       </div>
 
       {/* ── کارت‌ها */}
@@ -468,7 +468,7 @@ export default function IdeasPage() {
           />
         </Card>
       ) : (
-        <div className="ib-grid">
+        <div className="idb-grid">
           {list.map((i) => (
             <IdeaCard
               key={i.key}
@@ -548,13 +548,13 @@ function Generator({
   const [variation, setVariation] = useState(0);
   const productName = ov.products.find((p) => p.id === product)?.name;
   return (
-    <Card className="ib-gen">
-      <h2 className="ib-h2"><Icon name="sparkle" /> ایده بساز</h2>
-      <p className="ib-hint">
+    <Card className="idb-gen">
+      <h2 className="idb-h2"><Icon name="sparkle" /> ایده بساز</h2>
+      <p className="idb-hint">
         ایده‌های تازه می‌نویسد و به «ایده‌های من» اضافه می‌کند؛ تکراری نمی‌سازد و از ایده‌های ستاره‌دارتان یاد می‌گیرد.
         {ov.ai.ok ? " هوش مصنوعی آماده است." : " هوش مصنوعی الان در دسترس نیست؛ از فرمول‌های آمادهٔ فارسی استفاده می‌شود."}
       </p>
-      <div className="ib-form">
+      <div className="idb-form">
         <Field label="دسته">
           <Select value={category} onChange={(e) => setCategory(e.target.value)}>
             <option value="">ترکیبی از همهٔ دسته‌ها</option>
@@ -566,24 +566,24 @@ function Generator({
             {[3, 5, 8].map((n) => (<option key={n} value={n}>{faDigits(n)} ایده</option>))}
           </Select>
         </Field>
-        <div className="ib-wide">
+        <div className="idb-wide">
           <Field label="موضوع (اختیاری)" hint={productName ? `بدونِ موضوع از «${productName}» استفاده می‌شود` : "بدونِ موضوع از محصولِ انتخاب‌شده یا حوزهٔ فروشگاه استفاده می‌شود"}>
             <Input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="مثلاً: برنامهٔ ورزشی برای مبتدی‌ها" onKeyDown={(e) => e.key === "Enter" && void onRun({ category, count, topic, instruction, facts: facts.split("\n"), ai: useAi, variation })} />
           </Field>
         </div>
-        <div className="ib-wide">
+        <div className="idb-wide">
           <Field label="توضیحِ بیشتر برای هوش مصنوعی (اختیاری)">
             <Input value={instruction} onChange={(e) => setInstruction(e.target.value)} placeholder="مثلاً: لحنِ صمیمی؛ برای نوروز" />
           </Field>
         </div>
-        <div className="ib-wide">
+        <div className="idb-wide">
           <Field label="واقعیت‌های برند (اختیاری؛ هر خط یک جمله)" hint="فقط جمله‌هایی که خودتان تأیید کرده‌اید؛ ایده‌ها آن‌ها را عیناً به کار می‌برند و هیچ عدد، قیمت یا آماری از خودشان نمی‌سازند.">
             <TextArea rows={3} value={facts} onChange={(e) => { setFacts(e.target.value); safeSet(factsKey, e.target.value); }} placeholder="مثلاً: شعارِ ما «…» است" />
           </Field>
         </div>
       </div>
-      <div className="ib-actions">
-        <label className="ib-check"><input type="checkbox" checked={useAi} onChange={(e) => setUseAi(e.target.checked)} /> با هوش مصنوعی (اگر در دسترس بود)</label>
+      <div className="idb-actions">
+        <label className="idb-check"><input type="checkbox" checked={useAi} onChange={(e) => setUseAi(e.target.checked)} /> با هوش مصنوعی (اگر در دسترس بود)</label>
         <Button
           disabled={busy}
           onClick={() => {
@@ -640,9 +640,9 @@ function IdeaCard(props: {
   const chan = ov.channels.find((c) => c.key === i.channel)?.fa ?? "اینستاگرام و تلگرام";
   const f = i.filled;
   return (
-    <article id={`idea-${i.key}`} className={`ib-card${i.hidden ? " is-hidden" : ""}${props.isFresh ? " is-fresh" : ""}${isOpen ? " is-open" : ""}`}>
-      <header className="ib-card-head">
-        <div className="ib-badges">
+    <article id={`idea-${i.key}`} className={`idb-card${i.hidden ? " is-hidden" : ""}${props.isFresh ? " is-fresh" : ""}${isOpen ? " is-open" : ""}`}>
+      <header className="idb-card-head">
+        <div className="idb-badges">
           <Badge tone="brand">{cat}</Badge>
           <Badge tone="neutral"><Icon name={FORMAT_ICON[i.format] ?? "file"} size={12} /> {fmtLabel}</Badge>
           <Badge tone="neutral">{chan}</Badge>
@@ -652,35 +652,35 @@ function IdeaCard(props: {
           {i.hidden && <Badge tone="neutral">پنهان</Badge>}
           {i.uses > 0 && <Badge tone="neutral">{faDigits(i.uses)} بار استفاده</Badge>}
         </div>
-        <button type="button" className={`ib-star${i.favorite ? " on" : ""}`} aria-pressed={i.favorite} title={i.favorite ? "برداشتنِ ستاره" : "ستاره بده"} onClick={props.onFav}>
+        <button type="button" className={`idb-star${i.favorite ? " on" : ""}`} aria-pressed={i.favorite} title={i.favorite ? "برداشتنِ ستاره" : "ستاره بده"} onClick={props.onFav}>
           {i.favorite ? "★" : "☆"}
         </button>
       </header>
 
-      <h3 className="ib-title">{f.title}</h3>
-      <p className="ib-logline">{f.logline}</p>
-      {f.hook && <p className="ib-hook">«{f.hook}»</p>}
+      <h3 className="idb-title">{f.title}</h3>
+      <p className="idb-logline">{f.logline}</p>
+      {f.hook && <p className="idb-hook">«{f.hook}»</p>}
       {i.news && (
-        <p className="ib-hint">
+        <p className="idb-hint">
           منبعِ خبر: <a href={i.news.url} target="_blank" rel="noreferrer noopener">{i.news.publisher ? `${i.news.publisher} — ` : ""}{i.news.title}</a>
         </p>
       )}
 
       {isOpen && (
-        <div className="ib-more">
+        <div className="idb-more">
           {f.shoot && (<p><b>چه چیزی بگیریم؟</b> {f.shoot}</p>)}
           {f.cta && (<p><b>دعوت به اقدام:</b> {f.cta}</p>)}
-          {i.tags.length > 0 && <div className="ib-tags">{i.tags.map((t) => (<span key={t}>{t}</span>))}</div>}
+          {i.tags.length > 0 && <div className="idb-tags">{i.tags.map((t) => (<span key={t}>{t}</span>))}</div>}
           {i.slots.length > 0 && (
             <Alert tone="warn" title="جاهای خالی">
               این ایده را فقط با دادهٔ واقعیِ فروشگاه پر کنید: {i.slots.join("، ")}. هیچ چیزی از خودمان نساخته‌ایم.
             </Alert>
           )}
-          {i.occasion_next && <p className="ib-hint">تاریخِ ثابتِ شمسی: {i.occasion_next.label}؛ نزدیک‌ترین بار {faDigits(i.occasion_next.days)} روز دیگر.</p>}
+          {i.occasion_next && <p className="idb-hint">تاریخِ ثابتِ شمسی: {i.occasion_next.label}؛ نزدیک‌ترین بار {faDigits(i.occasion_next.days)} روز دیگر.</p>}
         </div>
       )}
 
-      <div className="ib-actions">
+      <div className="idb-actions">
         {props.canStart && <Button size="sm" onClick={props.onStart} aria-expanded={starting}><Icon name="rocket" size={14} /> از این ایده شروع کن</Button>}
         <Button size="sm" variant="ghost" onClick={props.onToggle}>{isOpen ? "کمتر" : "جزئیات"}</Button>
         {i.builtin ? (
@@ -718,11 +718,11 @@ function StartPanel({ idea: i, ov, storeId, product, busy, onStudio, onThumbnail
     { key: "caption", label: "کپشن" },
   ];
   return (
-    <div className="ib-start" role="group" aria-label="شروع از این ایده">
+    <div className="idb-start" role="group" aria-label="شروع از این ایده">
       <section>
         <h4><Icon name="sparkle" size={14} /> تولید محتوا</h4>
-        <p className="ib-hint">استودیو با خلاصهٔ ایده در کادرِ «هدف» باز می‌شود؛ پیشنهادِ این ایده: {tabs.find((t) => t.key === studioDefault)?.label}.</p>
-        <div className="ib-actions">
+        <p className="idb-hint">استودیو با خلاصهٔ ایده در کادرِ «هدف» باز می‌شود؛ پیشنهادِ این ایده: {tabs.find((t) => t.key === studioDefault)?.label}.</p>
+        <div className="idb-actions">
           {tabs.map((t) => (
             <Button key={t.key} size="sm" variant={t.key === studioDefault ? "primary" : "secondary"} disabled={busy === `studio-${i.key}`} onClick={() => onStudio(t.key)}>
               {t.label}
@@ -732,8 +732,8 @@ function StartPanel({ idea: i, ov, storeId, product, busy, onStudio, onThumbnail
       </section>
       <section>
         <h4><Icon name="clock" size={14} /> تقویمِ انتشار</h4>
-        <p className="ib-hint">یک «کارِ محتوا» با تاریخِ پیشنهادی در تختهٔ کمپین ساخته می‌شود؛ چیزی منتشر یا زمان‌بندی نمی‌شود.</p>
-        <div className="ib-form ib-form-sm">
+        <p className="idb-hint">یک «کارِ محتوا» با تاریخِ پیشنهادی در تختهٔ کمپین ساخته می‌شود؛ چیزی منتشر یا زمان‌بندی نمی‌شود.</p>
+        <div className="idb-form idb-form-sm">
           {ov.campaigns.length > 0 && (
             <Field label="کمپین">
               <Select value={campaign} onChange={(e) => setCampaign(e.target.value)}>
@@ -754,7 +754,7 @@ function StartPanel({ idea: i, ov, storeId, product, busy, onStudio, onThumbnail
             <Input type="date" value={due} onChange={(e) => setDue(e.target.value)} />
           </Field>
         </div>
-        <div className="ib-actions">
+        <div className="idb-actions">
           <Button
             size="sm"
             disabled={busy === `plan-${i.key}` || (!campaign && !planProduct) || !due}
@@ -762,12 +762,12 @@ function StartPanel({ idea: i, ov, storeId, product, busy, onStudio, onThumbnail
           >
             {busy === `plan-${i.key}` ? "…" : "افزودن به تقویم"}
           </Button>
-          {done && <Link className="ib-link" to={`/stores/${storeId}/campaigns/calendar`}>دیدن در تقویم انتشار</Link>}
+          {done && <Link className="idb-link" to={`/stores/${storeId}/campaigns/calendar`}>دیدن در تقویم انتشار</Link>}
         </div>
       </section>
       <section>
         <h4><Icon name="image" size={14} /> تامنیل‌ساز</h4>
-        <p className="ib-hint">قالب و عنوانِ هماهنگ با ایده پر می‌شود (پیش از ساخت می‌توانید همه‌چیز را عوض کنید).</p>
+        <p className="idb-hint">قالب و عنوانِ هماهنگ با ایده پر می‌شود (پیش از ساخت می‌توانید همه‌چیز را عوض کنید).</p>
         <Button size="sm" variant="secondary" disabled={busy === `thumb-${i.key}`} onClick={onThumbnail}>باز کردنِ تامنیل‌ساز</Button>
       </section>
     </div>

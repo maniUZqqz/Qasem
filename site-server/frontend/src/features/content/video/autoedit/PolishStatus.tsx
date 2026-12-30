@@ -151,7 +151,7 @@ export default function PolishStatus({ jobId }: { jobId: number }) {
         </div>
         {job?.state === "QUEUED" && /منتظر/.test(job.current_step_label ?? "") && (
           <p className="mt-1 text-sm" data-testid="polish-waiting">
-            کارِ شما در صفِ ماندگار است و همین‌که سرورِ پردازش (کامپیوترِ گرافیکی) روشن شود خودش شروع می‌شود؛ لازم نیست این صفحه باز بماند. اگر الان نتیجهٔ فوری می‌خواهید «⚡ تدوینِ سریع» را بزنید.
+            کارِ شما در صفِ ماندگار است و همین‌که سرورِ پردازش آماده شود خودش شروع می‌شود؛ لازم نیست این صفحه باز بماند. اگر الان نتیجهٔ فوری می‌خواهید «⚡ تدوینِ سریع» را بزنید.
           </p>
         )}
         {job?.state === "COMPLETED" && !delivered && result.waiting_node && (

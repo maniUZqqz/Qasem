@@ -158,7 +158,7 @@ export default async function Blog({ params }: Props) {
                 </h2>
                 <p className="muted mt-sm">{post.description}</p>
                 <div className="muted mt" style={{ fontSize: ".76rem" }}>
-                  {post.date} · {c.minutes(num(post.readingMinutes, l))}
+                  {c.minutes(num(post.readingMinutes, l))}
                 </div>
               </Link>
             ))}

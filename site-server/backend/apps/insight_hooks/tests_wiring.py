@@ -86,7 +86,7 @@ class SettingsWiringTests(InsightCase):
         paths = settings.NM_INSIGHT["GEOIP_PATH"]
         self.assertIsInstance(paths, list)
         self.assertEqual(paths[0], "/var/lib/nm-insight-geoip/dbip-city-lite.mmdb")      # تنها جای نوشتنِ تایمرِ ماهانه
-        self.assertTrue(paths[1].endswith("geoip/dbip-city-lite.mmdb"))                  # نسخهٔ اختصاصیِ NM تا وقتی مشترک نیامده
+        self.assertTrue(paths[1].replace("\\", "/").endswith("geoip/dbip-city-lite.mmdb"))                  # نسخهٔ اختصاصیِ NM تا وقتی مشترک نیامده
         self.assertEqual(geoip.write_path(), paths[0])
         out = StringIO()
         try:

@@ -343,6 +343,35 @@ body::after {
   -webkit-backdrop-filter: blur(20px) saturate(140%);
 }
 
+/* خانهٔ انتخابِ فایل (components/FilePick.tsx): دکمهٔ فارسی و نامِ فایل در یک ردیف */
+.u-filepick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 6px;
+  font-size: .8125rem;
+}
+.u-filepick-btn {
+  flex: none;
+  min-height: 34px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.u-filepick-btn:disabled { opacity: .5; cursor: not-allowed; }
+.u-filepick-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.u-filepick-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); }
+
 .u-input {
   width: 100%;
   background: var(--surface-2);
@@ -428,6 +457,8 @@ select.u-input option { background: var(--void-2); color: var(--text); }
   font-size: .72rem; font-weight: 600; white-space: nowrap;
   border: 1px solid transparent;
 }
+/* برچسبِ جمله‌ای روی کارتِ باریک (کارتِ عکس در گوشی): به‌جای بریده شدن دو خط می‌شود */
+.u-badge-row > .u-badge, .u-badge-row > * > .u-badge { max-width: 100%; white-space: normal; text-align: start; line-height: 1.6; border-radius: 12px; }
 .u-badge-neutral { background: var(--surface-2); color: var(--text-2); border-color: var(--line); }
 .u-badge-brand   { background: var(--brand-soft); color: var(--brand-strong); border-color: color-mix(in srgb, var(--brand) 30%, transparent); }
 .u-badge-ok      { background: var(--ok-soft);    color: var(--ok);    border-color: color-mix(in srgb, var(--ok) 30%, transparent); }
@@ -533,7 +564,9 @@ select.u-input option { background: var(--void-2); color: var(--text); }
 .u-table tbody tr:last-child td { border-bottom: none; }
 .u-table tbody tr { transition: background .12s; }
 .u-table tbody tr:hover { background: var(--surface-2); }
-.u-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.u-num { white-space: nowrap; }
+/* رقمِ هم‌عرض فقط در جدول: در کارت و تیتر، صفرهای فارسی را از هم دور می‌کند («۶۹۰,۰ ۰ ۰») */
+.u-table .u-num { font-variant-numeric: tabular-nums; }
 
 /* لینک «بازگشت به …» بالای هر صفحه.
 

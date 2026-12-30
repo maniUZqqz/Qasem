@@ -72,11 +72,15 @@ def append(video_path, product, store, *, cta: str = "", photo_path=None, out_pa
         last = extract_last_frame(video, work / "last.png")
         card = draw(photo_path, (w, h), product, store, cta, work / "card.png")
         clip = work / "card.mp4"
+        from services.editing import sourcecolour
+
+        same = sourcecolour.is_709(video)                    # کارت همان رنگی را می‌گیرد که فیلم دارد؛ وگرنه تهِ فیلم رنگش می‌پرید
+        to = ":out_color_matrix=bt709:out_range=tv" if same else ""
         _run([FFMPEG, "-y", "-loop", "1", "-framerate", fps, "-t", f"{FADE + 0.1:.3f}", "-i", str(last),
               "-loop", "1", "-framerate", fps, "-t", f"{seconds:.3f}", "-i", str(card), "-filter_complex",
-              f"[0:v]scale={w}:{h},setsar=1,format=yuv420p[a];[1:v]scale={w}:{h},setsar=1,format=yuv420p[b];"
-              f"[a][b]xfade=transition=fade:duration={FADE}:offset=0,fps={fps}[v]",
-              "-map", "[v]", "-an", "-t", f"{seconds:.3f}", *VIDEO_DELIVERY, str(clip)])
+              f"[0:v]scale={w}:{h}{to},setsar=1,format=yuv420p[a];[1:v]scale={w}:{h}{to},setsar=1,format=yuv420p[b];"
+              f"[a][b]xfade=transition=fade:duration={FADE}:offset=0,fps={fps}{',' + sourcecolour.TAGGED if same else ''}[v]",
+              "-map", "[v]", "-an", "-t", f"{seconds:.3f}", *VIDEO_DELIVERY, *(sourcecolour.TAGS if same else []), str(clip)])
         concat_videos([video, clip], out)
         return out, {"ok": True, "seconds": round(probe_video(out)["duration"] - info["duration"], 3)}
     except Exception as exc:  # noqa: BLE001 - کارت یک اضافه است؛ ویدیوی آماده نباید به خاطرش از دست برود

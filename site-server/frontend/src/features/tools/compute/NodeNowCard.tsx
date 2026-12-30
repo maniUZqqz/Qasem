@@ -32,6 +32,7 @@ type NowView = {
 /** گزینه‌های زمان برای هر کنترلِ زمان‌دار (دقیقه، برچسب). */
 const MINUTES: Record<string, [number, string][]> = {
   "node.pause": [[0, "تا وقتی «ادامه» بزنیم"], [60, "۱ ساعت"], [120, "۲ ساعت"], [240, "۴ ساعت"], [480, "۸ ساعت"]],
+  "instai.pause": [[0, "تا وقتی «ادامه» بزنیم"], [60, "۱ ساعت"], [120, "۲ ساعت"], [240, "۴ ساعت"], [480, "۸ ساعت"]],
   "link.pause": [[15, "۱۵ دقیقه"], [30, "۳۰ دقیقه"], [60, "۱ ساعت"], [120, "۲ ساعت"], [240, "۴ ساعت"]],
   "job.pause": [[5, "۵ دقیقه"], [15, "۱۵ دقیقه"], [30, "۳۰ دقیقه"]],
   "remote.block": [[15, "۱۵ دقیقه"], [60, "۱ ساعت"], [180, "۳ ساعت"], [480, "۸ ساعت"], [1440, "۲۴ ساعت"]],
@@ -173,7 +174,7 @@ export default function NodeNowCard({ nodeId, nodeName, onClose }: { nodeId: num
     const args: Args = { ...ask.args };
     if (MINUTES[ask.action]) args.minutes = minutes;
     if (ask.action === "link.pause") args.i_understand = understand;
-    if (ask.action === "node.pause") args.requeue = requeue;
+    if (ask.action === "node.pause" || ask.action === "instai.pause") args.requeue = requeue;
     try {
       await api.post(`/compute/nodes/${nodeId}/now/`, { action: ask.action, args });
       setNote("فرستاده شد؛ با همگام‌سازیِ بعدیِ سرورِ پردازش (حدودِ ۱۵ ثانیه) اجرا می‌شود.");
@@ -195,6 +196,7 @@ export default function NodeNowCard({ nodeId, nodeName, onClose }: { nodeId: num
   const gpu = (sys.gpu || {}) as Row;
   const remote = (s?.remote || {}) as Row;
   const timers = (remote.timers || {}) as Row;
+  const instai = (s?.instai || null) as Row | null;
 
   return (
     <div className="space-y-2 py-1">
@@ -237,7 +239,7 @@ export default function NodeNowCard({ nodeId, nodeName, onClose }: { nodeId: num
               می‌دانم که تا پایانِ این زمان پشتیبانیِ NM به آن کامپیوتر راه ندارد.
             </label>
           )}
-          {ask.action === "node.pause" && (
+          {(ask.action === "node.pause" || ask.action === "instai.pause") && (
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={requeue} onChange={(e) => setRequeue(e.target.checked)} />
               کارهای در حالِ اجرا به صف برگردند (پیشنهادی)
@@ -288,6 +290,22 @@ export default function NodeNowCard({ nodeId, nodeName, onClose }: { nodeId: num
               </div>
             ))}
             {!(s?.running || []).length && <div>الان کاری روی این سرور اجرا نمی‌شود.</div>}
+            {instai && (
+              <div className="space-y-1" data-testid="instai-row">
+                <div className="font-bold" style={{ color: "var(--text)" }}>
+                  InstAI{instai.task ? ` — ${instai.task.title}` : ""}{" "}
+                  {!instai.alive ? <Badge tone="warn">خاموش</Badge>
+                    : instai.paused ? <Badge tone="warn">مکث شده{instai.paused.until ? ` تا ${clock(instai.paused.until)}` : ""}</Badge>
+                    : instai.task ? <Badge tone="ok">در حالِ اجرا</Badge>
+                    : instai.online ? <Badge>منتظرِ کار</Badge> : <Badge tone="warn">سایت جواب نمی‌دهد</Badge>}
+                </div>
+                <div>{instai.task ? instai.task.text : "کارهای سایتِ InstAI هم روی همین کارت انجام می‌شود؛ دو برنامه نوبتی کار می‌کنند."}</div>
+                {instai.task ? <Bar pct={(instai.task.progress || 0) * 100} /> : null}
+                <div className="flex flex-wrap gap-1">
+                  {instai.paused ? act("instai.resume", {}, "ادامهٔ InstAI") : instai.alive ? act("instai.pause", {}, "مکثِ InstAI…") : null}
+                </div>
+              </div>
+            )}
           </Section>
           <Section title="دانلودها و نصب‌ها" count={(s?.downloads || []).length}>
             <div className="flex flex-wrap gap-1">

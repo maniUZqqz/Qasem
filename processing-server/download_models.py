@@ -1747,7 +1747,8 @@ def load_manifests(directory=None):
             row = info.get(i.get("package") or i["id"])
             klass = str((row or {}).get("license_class") or "open") if isinstance(row, dict) else "open"
             i["_class"] = klass if klass in LICENSE_CLASSES else "noncommercial"     # an unknown class is the cautious one
-            if i["_class"] != "open":
+            i["_retired"] = bool(isinstance(row, dict) and row.get("retired"))     # no engine uses it: only when named
+            if i["_class"] != "open" or i["_retired"]:
                 i["optional"] = True                                               # never part of the default set
         groups.append(doc)
     return groups
@@ -1774,7 +1775,8 @@ def package_info(groups):
                                  "title_en": titles.get(pk, ""), "license": src.get("license") or "", "license_class": klass,
                                  "vram": src.get("vram") if isinstance(src.get("vram"), dict) else {},
                                  "features": list(src.get("features") or []), "needs": list(src.get("needs") or []),
-                                 "auto": bool(src.get("auto")) and klass == "open",
+                                 "auto": bool(src.get("auto")) and klass == "open" and not src.get("retired"),
+                                 "retired": bool(src.get("retired")),
                                  "priority": int(src.get("priority") or 50), "needs_restart": bool(src.get("needs_restart")),
                                  "provenance": src.get("provenance") or "", "optional": True, "size": 0, "items": 0,
                                  "kinds": [], "sources": []}
@@ -1831,7 +1833,7 @@ def selected(item, group, only, skip, everything=False):
         return tok in keys or item["id"].startswith(tok + ":") or item["id"].startswith(tok + "/")
     if any(hit(t) for t in skip):
         return False
-    if item.get("optional") and (not everything or item.get("_class", "open") != "open"):
+    if item.get("optional") and (not everything or item.get("_class", "open") != "open" or item.get("_retired")):
         # an optional item comes only when named by its package / id (a group name alone is not enough); one whose licence
         # is not open (non-commercial, conditions) comes only when named, never through --all
         named = {item.get("package") or "", item["id"]}

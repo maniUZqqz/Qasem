@@ -80,9 +80,7 @@ class EmbeddingsView(APIView):
                 {
                     "error": {
                         "code": "embeddings_disabled",
-                        "message": "جستجوی معنایی غیرفعال است. در backend/.env مقدار "
-                        "EMBEDDINGS_ENABLED=true بگذارید و مدل embedding را روی Ollama نصب کنید "
-                        "(مثلاً: ollama pull nomic-embed-text). تا آن موقع جستجوی کلیدواژه‌ای فعال است.",
+                        "message": "جستجوی هوشمند هنوز روی این سرویس فعال نیست؛ جستجوی معمولی کار می‌کند.",
                     }
                 },
                 status=status.HTTP_400_BAD_REQUEST,

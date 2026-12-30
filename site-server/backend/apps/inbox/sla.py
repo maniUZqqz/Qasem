@@ -139,12 +139,12 @@ def tick(now: datetime | None = None) -> dict:
             meta.sla_breached_at = now
             meta.save(update_fields=["sla_breached_at"])
             breached += 1
-            _alert(conversation, "SLA رد شد", "مشتری بیش از زمان مجاز منتظر پاسخ مانده است.", meta, "breached")
+            _alert(conversation, "مهلتِ پاسخ گذشت", "مشتری بیش از زمانی که تعیین کرده‌اید منتظرِ پاسخ مانده است.", meta, "breached")
         elif state == "warning" and meta.sla_warned_at is None:
             meta.sla_warned_at = now
             meta.save(update_fields=["sla_warned_at"])
             warned += 1
-            _alert(conversation, "SLA در آستانهٔ رد شدن", "کمی بعد مشتری از زمان مجاز انتظار می‌گذرد.", meta, "warning")
+            _alert(conversation, "مهلتِ پاسخ رو به پایان", "چند دقیقهٔ دیگر مهلتِ پاسخ به این مشتری می‌گذرد.", meta, "warning")
     return {"warned": warned, "breached": breached}
 
 

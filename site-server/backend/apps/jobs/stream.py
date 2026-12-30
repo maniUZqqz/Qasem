@@ -58,6 +58,8 @@ from apps.stores import access
 
 from . import machine
 from .models import Job
+from apps.common import friendly_errors
+
 from .serializers import JobSerializer
 
 logger = logging.getLogger(__name__)
@@ -136,7 +138,7 @@ def job_events(job_id: int, user):
     last_sent = started
 
     try:
-        yield from _tick(job_id, started, last_payload, last_sent)
+        yield from _tick(job_id, started, last_payload, last_sent, staff=bool(getattr(user, "is_staff", False)))
     finally:
         # Whatever ends the stream — the job finishing, the client closing the
         # tab, an exception — the slot has to come back. A leaked counter is a
@@ -144,7 +146,7 @@ def job_events(job_id: int, user):
         _release()
 
 
-def _tick(job_id: int, started: float, last_payload, last_sent):
+def _tick(job_id: int, started: float, last_payload, last_sent, staff: bool = False):
     """مولدِ جریانِ پیشرفتِ کار: هر چند ثانیه وضع را می‌فرستد تا پایانِ کار یا مهلت.
     ورودی: job_id: int، started: float، last_payload، last_sent؛ خروجی: generator.
     اثر: انتظار (sleep)؛ مدل‌ها: Job؛ فراخوانی‌ها: JobSerializer، logger.info، _event.
@@ -162,6 +164,8 @@ def _tick(job_id: int, started: float, last_payload, last_sent):
             return
 
         payload = JobSerializer(job).data
+        if not staff:       # مشتری متنِ خامِ خطا را نمی‌بیند؛ همان نگاشتِ پاسخ‌های API
+            payload = friendly_errors.scrub(payload)
         encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True)
 
         if encoded != last_payload:

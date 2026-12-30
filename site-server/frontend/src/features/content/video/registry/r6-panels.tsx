@@ -99,7 +99,7 @@ export function DefaultTransitionPanel({ api }: PanelProps) {
           ))}
         </select>
       </label>
-      <label className="fx-row"><span className="fx-label">مدت</span>
+      <label className="fxr-row"><span className="fx-label">مدت</span>
         <input type="range" min={0.1} max={2} step={0.05} value={dur} onChange={(e) => setDur(Number(e.target.value))} data-testid="dt-dur" />
         <span className="fx-val">{fa(Math.round(dur * 100) / 100)} ث</span>
       </label>

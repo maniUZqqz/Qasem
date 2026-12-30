@@ -217,6 +217,10 @@ def build(timeline, export_block: dict | None, *, profile: str = "final") -> Bun
 
     draft = profile == "draft"
     spec = export.resolve(export_block, timeline) if export_block and not draft else None
+    if not draft:
+        from . import steady
+
+        timeline = steady.apply(timeline)               # the shaky clips are steadied here (two passes over a few seconds); the node gets ordinary files
     work = timeline
     if spec is not None:
         w, h = export.size_for(timeline, spec.short_side)

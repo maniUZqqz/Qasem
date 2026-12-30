@@ -9,6 +9,9 @@
 `experiments/<id>/start/`، `experiments/<id>/stop/`، `experiments/<id>/report/`. خطای اعتبارسنجی ⇒ ۴۰۰ با `{"detail": "<پیامِ فارسی>"}`.
 اگر بستهٔ nm_insight نصب نباشد همه ۵۰۳ با پیامِ فارسی می‌دهند.
 
+یک مسیرِ عمومی هم هست: `hold/`. سایتِ عمومی (website، جدا از جنگو و با صفحه‌های کش‌شده) متنِ کوتاهِ «این المان زیرِ آزمایش است، تا نسخهٔ بازدیدکننده نیامده نشانش نده»
+را از آن می‌گیرد و در `<head>` می‌گذارد تا متنِ اصلی جلوی چشمِ بازدیدکننده عوض نشود. `tell_website()` بعد از هر شروع/توقف/ویرایش سایت را خبر می‌کند.
+
 چه کسی صدا می‌زند: `urls.py` (از `config/urls.py`)؛ فرانت: `frontend/src/features/marketing/ab/`.
 """
 from __future__ import annotations
@@ -39,6 +42,49 @@ def _not_ready() -> Response:
 def _bad(message: str) -> Response:
     """پاسخِ ۴۰۰ با پیامِ فارسی در `detail`."""
     return Response({"detail": message}, status=status.HTTP_400_BAD_REQUEST)
+
+
+HELD_KEY = "insight-ab-held"   # آخرین فهرستی که به سایت خبر داده شد (برای این‌که ذخیرهٔ پیش‌نویس‌ها سایت را بی‌خود تازه نکند)
+
+
+@api_view(["GET"])
+@permission_classes([permissions.AllowAny])
+def hold(request):
+    """GET /api/v1/insight/ab/hold/ ⇐ {"js": "…"}: متنِ `<head>` برای نگه داشتنِ المان‌های زیرِ آزمایش از اولین رسمِ صفحه؛ بی‌آزمایش یا بی‌بسته رشتهٔ خالی.
+
+    عمومی است، چون همان چیزی است که `/insight/t.js` به هر بازدیدکننده می‌دهد (مسیرِ صفحه و انتخابگرِ المان؛ نه نامِ آزمایش و نه نسخه‌ها).
+    """
+    ex, _ = _package()
+    script = getattr(ex, "hold_script", None)      # بستهٔ پیش از ۱٫۲٫۵ این را ندارد
+    return Response({"js": script() if script else ""})
+
+
+def tell_website(**_kwargs) -> bool:
+    """گیرندهٔ `nm_insight.experiments.changed`: اگر فهرستِ المان‌های زیرِ آزمایش واقعاً عوض شده، کشِ صفحه‌های سایتِ عمومی را تازه می‌کند.
+
+    خروجی: True اگر سایت خبر شد. اثرِ جانبی: یک کلید در کش و (بعد از commit، در رشتهٔ پس‌زمینه) یک درخواست به سایت (apps/cms/revalidate.py).
+    """
+    from django.core.cache import cache
+
+    from apps.cms import revalidate
+
+    ex, _ = _package()
+    if ex is None:
+        return False
+    held = ex.held_elements()
+    if cache.get(HELD_KEY, []) == held:
+        return False
+    cache.set(HELD_KEY, held, None)
+    revalidate.ping("ab")
+    return True
+
+
+def connect() -> None:
+    """`tell_website` را به سیگنالِ بسته وصل می‌کند (idempotent؛ بستهٔ پیش از ۱٫۲٫۵ سیگنال ندارد و هیچ کاری نمی‌شود). از `AppConfig.ready()` صدا زده می‌شود."""
+    ex, _ = _package()
+    signal = getattr(ex, "changed", None)
+    if signal is not None:
+        signal.connect(tell_website, dispatch_uid="insight_hooks_ab_hold")
 
 
 def _sites() -> list[dict]:

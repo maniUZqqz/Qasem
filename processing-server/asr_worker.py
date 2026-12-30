@@ -18,6 +18,8 @@ import os
 import sys
 import time
 
+import asr_pieces
+
 
 def add_cuda_dlls():
     """Put <site-packages>/nvidia/*/bin on the DLL search path (Windows) and on PATH."""
@@ -126,18 +128,10 @@ def transcribe(args):
         model = WhisperModel(model_dir, device="cpu", compute_type="int8", cpu_threads=4)
     load_s = time.time() - t0
     t1 = time.time()
-    segments, info = model.transcribe(args.audio, language=args.language or None, word_timestamps=bool(int(args.word_timestamps)),
-                                      vad_filter=bool(int(args.vad)), beam_size=5, condition_on_previous_text=False,
-                                      hotwords=args.hint or None)          # the shop's own names: heard and spelled as they are
-    segs, words = [], []
-    for s in segments:
-        row = {"start": round(s.start, 3), "end": round(s.end, 3), "text": s.text.strip(), "avg_logprob": round(s.avg_logprob, 3)}
-        if s.words:
-            row["words"] = [{"word": w.word, "start": round(w.start, 3), "end": round(w.end, 3), "probability": round(w.probability, 3)}
-                            for w in s.words]
-            words.extend(row["words"])
-        segs.append(row)
-    out = {"language": info.language, "language_probability": round(info.language_probability, 3), "duration": round(info.duration, 2),
+    # hint = the shop's own names: heard and spelled as they are
+    segs, language, sure, seconds = asr_pieces.listen(model, args.audio, args.language or None, bool(int(args.word_timestamps)), hotwords=args.hint or None)
+    words = [w for row in segs for w in row.get("words", ())]
+    out = {"language": language, "language_probability": sure, "duration": seconds,
            "device": device, "compute_type": compute, "fallback_reason": reason, "load_seconds": round(load_s, 1),
            "seconds": round(time.time() - t1, 1), "text": " ".join(s["text"] for s in segs), "segments": segs, "words": words,
            "model": os.path.basename(model_dir.rstrip("/\\")), "engine": "faster-whisper"}
@@ -161,7 +155,7 @@ def main(argv=None):
     ap.add_argument("--out")
     ap.add_argument("--language", default="fa")
     ap.add_argument("--word-timestamps", default="1")
-    ap.add_argument("--vad", default="1")
+    ap.add_argument("--vad", default="1", help="kept for older callers: the pauses are always cut out now (asr_pieces.py)")
     ap.add_argument("--device", default="auto")
     ap.add_argument("--hint", default="", help="names that may be said in the recording (faster-whisper hotwords)")
     args = ap.parse_args(argv)

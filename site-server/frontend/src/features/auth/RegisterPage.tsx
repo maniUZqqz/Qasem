@@ -16,6 +16,7 @@ import { readCodeFromUrl, setPendingCode } from "../billing/pendingCode";
 import { readPlanFromUrl, setPendingPlan } from "../billing/pendingPlan";
 import { adoptSessionFromUrl, trackSignup } from "./track";
 import { useAuth } from "./AuthContext";
+import LegalLinks from "./LegalLinks";
 
 /** Plan names, so the chosen package can be echoed back before the plans API
  *  is even reachable. Falls back to the raw slug for anything unknown. */
@@ -98,7 +99,7 @@ export default function RegisterPage() {
             پکیج انتخابی شما: <strong>{PLAN_LABELS[plan] ?? plan}</strong>
             <br />
             <span className="text-violet-500">
-              بعد از ساخت فروشگاه روی همان تنظیم می‌شود.
+              اول دو هفته رایگان است؛ بعد هر وقت خواستی همین را از «پلن و مصرف» می‌خری.
             </span>
           </p>
         ) : (
@@ -144,6 +145,7 @@ export default function RegisterPage() {
             ورود
           </Link>
         </p>
+        <LegalLinks />
       </Card>
     </div>
   );

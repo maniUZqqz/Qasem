@@ -63,12 +63,43 @@ def digits(text: str) -> str:
     return (text or "").translate(_FA)
 
 
+#: «برچسب: متن» داخلِ دستور. هر متن تا برچسبِ بعدی یا آخرِ خط ادامه دارد، پس «تیتر: … متنِ پایان: …» در یک خط هم درست جدا می‌شود
+_LABELS = (("title", r"(?:عنوان|تیتر|سرتیتر|title)"), ("cta", r"(?:متن[ِ]?\s+پایان(?:ی)?|پایان|دکمه|دعوت[ِ]?\s+به\s+(?:خرید|اقدام)|دعوت به|شعار|cta|call to action)"),
+           ("points", r"(?:ویژگی[\u200c ]?ها(?:ی محصول)?|مزیت[\u200c ]?ها|نکته[\u200c ]?ها|متن[ِ]?\s+وسط|features?|points?)"), ("price", r"(?:قیمت|price)"),
+           ("name", r"(?:نام[ِ]?\s+(?:محصول|کالا)|اسم[ِ]?\s+(?:محصول|کالا)|product name)"), ("subtitle", r"(?:زیرتیتر|زیر عنوان|زیرعنوان|subtitle)"),
+           ("say", r"(?:متن[ِ]?\s+(?:گوینده|گویندگی|نریشن)|گوینده بگوید|narration|voice ?over)"))
+#: مالک گوینده خواسته یا نخواسته؛ «پشتِ گوینده را محو کن» خواستنِ گوینده نیست
+_NARRATOR = re.compile(r"(?:با|یک|صدای)[ ‌]+(?:یک[ ‌]+)?(?:صدای[ِ]?[ ‌]+)?گوینده|گوینده[ ‌]+(?:هم[ ‌]+)?(?:داشته|بگذار|اضافه|معرفی|بگوید|توضیح)|نریشن|گویندگی|voice.?over|narrat", re.I)
+_NO_NARRATOR = re.compile(r"(?:بدون[ِ]?|بی)[ ‌]*(?:صدای[ِ]?[ ‌]+)?(?:گوینده|گویندگی|نریشن)|(?:گوینده|نریشن)[ ‌]+(?:نه|نداشته|نگذار|نمی[ ‌]?خواهم)|no (?:narrat|voice.?over)", re.I)
+
+
+def labelled(text: str) -> dict:
+    """{"title","cta","points","price","name","subtitle"} written as «label: words» in the request; the owner's own digits and punctuation stay."""
+    marks = []
+    for key, pattern in _LABELS:
+        marks += [(m.start(), m.end(), key) for m in re.finditer(rf"(?<![\w\u200c]){pattern}\s*[:：]\s*", text, re.I)]
+    marks.sort(key=lambda m: (m[0], -m[1]))
+    clean: list[tuple] = []
+    for m in marks:
+        if not clean or m[0] >= clean[-1][1]:
+            clean.append(m)
+    out: dict = {}
+    for i, (_a, b, key) in enumerate(clean):
+        words = text[b: clean[i + 1][0] if i + 1 < len(clean) else len(text)].split("\n" if key != "points" else "\n\n")[0]
+        if key not in ("points", "say"):
+            words = re.split(r"[.؛;]\s|[.؛;]$", words)[0]
+        words = " ".join(words.replace("«", " ").replace("»", " ").split()).strip(" ،,؛;-" if key == "say" else " .،,؛;-")
+        if len(words) >= 2:
+            out.setdefault(key, words)
+    return out
+
+
 def parse_prompt(prompt: str, *, assets: list[dict] | None = None) -> dict:
     """The deterministic brief. `assets` (describe dicts) only help to guess the recipe/platform when the words do not say."""
     raw = digits(prompt or "")
     low = raw.lower()
     brief: dict = {"recipe": "", "platform": "", "duration": 0, "pace": "", "title": "", "subtitle": "", "cta": "", "discount": 0,
-                   "captions": None, "music": None, "background": "", "background_ref": "", "look": "", "hook": "", "music_mood": "", "notes": [], "matched": []}
+                   "captions": None, "music": None, "background": "", "background_ref": "", "look": "", "hook": "", "music_mood": "", "narrator": None, "say": "", "notes": [], "matched": []}
 
     for key, pattern in _PLAT_WORDS:
         if re.search(pattern, low):
@@ -145,13 +176,23 @@ def parse_prompt(prompt: str, *, assets: list[dict] | None = None) -> dict:
     if q:
         brief["title"] = q.group(1).strip()
         brief["matched"].append("عنوان")
-    t = re.search(r"(?:عنوان|تیتر|title)\s*[:：]\s*([^\n.،,]{3,60})", raw, re.I)
-    if t and not brief["title"]:
-        brief["title"] = t.group(1).strip()
+    said = labelled(prompt or "")
+    if said.get("title") and not brief["title"]:
+        brief["title"] = said["title"][:60]
         brief["matched"].append("عنوان")
-    c = re.search(r"(?:دعوت به|شعار|cta|call to action)\s*[:：]\s*([^\n.،,]{3,60})", raw, re.I)
-    if c:
-        brief["cta"] = c.group(1).strip()
+    if said.get("cta"):
+        brief["cta"] = said["cta"][:60]
+    if said.get("say"):
+        brief["say"], brief["narrator"] = said["say"][:600], True
+    elif _NO_NARRATOR.search(low):
+        brief["narrator"] = False
+    elif _NARRATOR.search(low):
+        brief["narrator"] = True
+    for key in ("price", "name", "subtitle"):
+        if said.get(key):
+            brief[key] = said[key][:60]
+    if said.get("points"):
+        brief["points"] = [x.strip(" -•*") for x in re.split(r"[،,؛;\n]|\s[-•]\s", said["points"]) if len(x.strip(" -•*")) >= 2][:4]
 
     # nothing said → guess from the footage
     kinds = [a.get("kind") for a in (assets or [])]
@@ -353,4 +394,9 @@ def finish_brief(brief: dict, assets: list[dict], *, request: str = "", store_na
     if not b.get("cta"):
         b["cta"] = "همین حالا سفارش بده"
     b["subtitle"] = b.get("subtitle") or ""
+    b["brand"] = b.get("brand") or _fit(store_name, 30, 4)
+    b["points"] = [_fit(p, 34, 6) for p in (b.get("points") or []) if _fit(p, 34, 6)][:4]
+    if not b.get("name") and b["recipe"] != "polish":
+        named = phrase_from_prompt(request)
+        b["name"] = named if named and named != b["title"] else ""
     return b

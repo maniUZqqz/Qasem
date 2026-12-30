@@ -21,6 +21,7 @@ from . import scheduling
 from .models import Campaign, PublishJob
 from .serializers import CampaignSerializer
 from .tasks import publish_campaign_task
+from apps.billing import guards as billing_guards
 from apps.stores import access
 
 # one list for «انتشار حالا» and «زمان‌بندی»
@@ -169,6 +170,9 @@ class CampaignViewSet(viewsets.ModelViewSet):
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        denied = billing_guards.require_feature(campaign.store, "publishing", request.user)
+        if denied:
+            return denied
         platforms = request.data.get("platforms") or []
         platforms = [str(p).lower() for p in platforms if str(p).lower() in SUPPORTED_PLATFORMS]
         if not platforms:
@@ -298,6 +302,10 @@ class CampaignScheduleView(APIView):
                 "not_approved",
                 "قبل از زمان‌بندی، کمپین باید تأیید شود (کمپینِ پیش‌نویس یا ردشده زمان‌بندی نمی‌شود).",
             )
+
+        denied = billing_guards.require_feature(campaign.store, "publishing", request.user)
+        if denied:
+            return denied
 
         try:
             when = parse_datetime(str(request.data.get("when", "")))

@@ -50,7 +50,8 @@ def scaffold_shop(project):
 
     prod = Model.objects.create(app=catalog, name='Product',
                                 verbose_name_fa='محصول', verbose_plural_fa='محصول‌ها', order=20,
-                                ordering='-created_at')
+                                ordering='-created_at',
+                                admin_list_display='name, price, stock, is_active, category')
     for i, kw in enumerate([
         dict(name='name', verbose_name_fa='نامِ محصول', field_type='CharField', max_length=200),
         dict(name='slug', verbose_name_fa='اسلاگ', field_type='SlugField', max_length=200, unique=True),
@@ -68,7 +69,9 @@ def scaffold_shop(project):
         Field.objects.create(model=prod, order=i * 10, **kw)
 
     order = Model.objects.create(app=orders, name='Order', verbose_name_fa='سفارش',
-                                 verbose_plural_fa='سفارش‌ها', order=10, ordering='-created_at')
+                                 verbose_plural_fa='سفارش‌ها', order=10, ordering='-created_at',
+                                 admin_list_display='id, customer_name, phone, total, is_paid, created_at',
+                                 admin_list_filter='is_paid, created_at')
     for i, kw in enumerate([
         dict(name='customer_name', verbose_name_fa='نامِ مشتری', field_type='CharField', max_length=120),
         dict(name='phone', verbose_name_fa='تلفن', field_type='CharField', max_length=20),
@@ -245,7 +248,7 @@ def migrate(project):
 
 
 EXPORT_SKIP_DIRS = {'venv', '.venv', '__pycache__', 'staticfiles', 'node_modules'}
-EXPORT_SKIP_FILES = {'.admin-password.txt'}
+EXPORT_SKIP_FILES = {'.admin-password.txt', '.env'}
 DEFAULT_REQUIREMENTS = 'Django>=4.2,<5.1\nPillow>=10.0\n'
 
 

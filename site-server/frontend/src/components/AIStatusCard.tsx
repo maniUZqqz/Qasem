@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 
 import { api } from "../api/client";
+import { useAuth } from "../features/auth/AuthContext";
 import { Badge, Card, SectionTitle, Skeleton, fa } from "./ui";
 
 type Capability = {
@@ -29,6 +30,8 @@ type Capability = {
  */
 export default function AIStatusCard() {
   const [rows, setRows] = useState<Capability[] | null>(null);
+  // نامِ مدل‌ها جزئیاتِ فنی است و فقط کارمند می‌بیند
+  const staff = Boolean(useAuth().user?.is_staff);
 
   useEffect(() => {
     let alive = true;
@@ -54,10 +57,12 @@ export default function AIStatusCard() {
               <div className="text-sm font-medium" style={{ color: "var(--text)" }}>
                 {row.label}
               </div>
-              <div className="truncate text-xs" style={{ color: "var(--text-3)" }}>
-                {row.model ?? "تنظیم نشده"}
-                {row.fallbacks > 0 && ` · ${fa(row.fallbacks)} پشتیبان`}
-              </div>
+              {staff && (
+                <div className="truncate text-xs" style={{ color: "var(--text-3)" }}>
+                  {row.model ?? "تنظیم نشده"}
+                  {row.fallbacks > 0 && ` · ${fa(row.fallbacks)} پشتیبان`}
+                </div>
+              )}
             </div>
             <Badge tone={row.local ? "ok" : "info"}>
               {row.local ? "🖥️ سرور ما" : "☁️ سرویس بیرونی"}

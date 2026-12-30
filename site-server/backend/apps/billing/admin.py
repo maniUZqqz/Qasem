@@ -2,13 +2,20 @@
 UsageInline، SubscriptionAdmin، UsageAdmin، PaymentAdmin، BillingEventAdmin.
 """
 
+from datetime import timedelta
+
+from django import forms
 from django.contrib import admin
+from django.core.exceptions import PermissionDenied
+from django.shortcuts import get_object_or_404
+from django.urls import path, reverse
+from django.utils import timezone
 from django.utils.html import format_html
 
-from . import services
+from . import receipts, services
 from .models import Plan, Subscription, Usage
 from .payment_models import BillingEvent, Payment
-from .payment_services import confirm_manual
+from .payment_services import confirm_manual, reject_manual
 from .payments import PaymentError
 
 
@@ -68,14 +75,14 @@ class SubscriptionAdmin(admin.ModelAdmin):
         "هر فروشگاه الان روی چه پلنی است و دوره‌اش کی تمام می‌شود. یک ردیف به ازای هر "
         "فروشگاه."
     )
-    list_display = ["store", "plan", "status", "usage_bars", "days_left", "period_end"]
-    list_filter = ["status", "plan"]
+    list_display = ["store", "plan", "status", "complimentary", "wanted_plan", "usage_bars", "days_left", "period_end"]
+    list_filter = ["status", "complimentary", "plan"]
     search_fields = ["store__name"]
     autocomplete_fields = ["store"]
     inlines = [UsageInline]
     actions = ["roll_period", "mark_active"]
     fieldsets = [
-        (None, {"fields": ["store", "plan", "status", "note"]}),
+        (None, {"fields": ["store", "plan", "status", "complimentary", "wanted_plan", "note"]}),
         ("دوره", {"fields": ["period_start", "period_end", "cancel_at_period_end"]}),
         ("سهمیه‌ی اضافی دستی", {
             "fields": ["bonus_video_seconds", "bonus_images", "bonus_captions"],
@@ -114,7 +121,10 @@ class SubscriptionAdmin(admin.ModelAdmin):
         """اقدامِ دسته‌جمعیِ ادمین «فعال کردن»: روی رکوردهای انتخاب‌شده اعمال می‌شود (پیام نتیجه به
         کاربر نمایش داده می‌شود).
         """
+        now = timezone.now()
         n = queryset.update(status=Subscription.Status.ACTIVE)
+        # دوره‌ای که تاریخش گذشته دورهٔ تازهٔ سی‌روزه می‌گیرد، وگرنه همان لحظه دوباره منقضی می‌شد
+        queryset.filter(period_end__lte=now).update(period_start=now, period_end=now + timedelta(days=30))
         self.message_user(request, f"{n} اشتراک فعال شد.")
 
 
@@ -136,6 +146,52 @@ class UsageAdmin(admin.ModelAdmin):
     list_filter = ["metric", "state", "external"]
     search_fields = ["store__name", "detail"]
     readonly_fields = [f.name for f in Usage._meta.fields]
+
+
+class ReviewFilter(admin.SimpleListFilter):
+    """فیلترِ «رسیدهای منتظرِ بررسی»."""
+
+    title = "رسید واریز"
+    parameter_name = "review"
+
+    def lookups(self, request, model_admin):
+        """گزینه‌های فیلتر."""
+        return [("waiting", "منتظر بررسی")]
+
+    def queryset(self, request, queryset):
+        """فقط واریزهایی که رسید دارند و هنوز تصمیمی نگرفته‌ایم."""
+        if self.value() == "waiting":
+            return queryset.filter(provider="manual", status=Payment.Status.PENDING).exclude(receipt="")
+        return queryset
+
+
+class PaymentReviewForm(forms.ModelForm):
+    """فرمِ یک پرداخت با «تصمیم»: تأیید یا ردِ واریزِ دستی."""
+
+    decision = forms.ChoiceField(
+        label="تصمیم درباره این واریز", required=False,
+        choices=[("", "فعلاً هیچ"), ("approve", "تأیید و فعال‌سازی اشتراک"), ("reject", "رد رسید")],
+    )
+    reject_reason = forms.CharField(
+        label="دلیل رد (مشتری همین متن را می‌بیند)", required=False, max_length=300,
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )
+
+    class Meta:
+        """همهٔ فیلدهای مدل فقط‌خواندنی‌اند؛ فرم فقط تصمیم را می‌گیرد."""
+
+        model = Payment
+        fields = []
+
+    def clean(self):
+        """رد بدونِ دلیل پذیرفته نیست؛ تصمیم فقط برای واریزِ دستیِ باز معنا دارد."""
+        data = super().clean()
+        decision = data.get("decision")
+        if decision == "reject" and not (data.get("reject_reason") or "").strip():
+            raise forms.ValidationError("دلیلِ رد را بنویسید تا مشتری بداند چه کند.")
+        if decision and (self.instance.provider != "manual" or self.instance.status != Payment.Status.PENDING):
+            raise forms.ValidationError("این پرداخت دیگر منتظرِ تصمیم نیست.")
+        return data
 
 
 @admin.register(Payment)
@@ -160,16 +216,65 @@ class PaymentAdmin(admin.ModelAdmin):
 
     list_display = (
         "invoice_number", "created_at", "store", "plan",
-        "amount_toman", "provider", "status",
+        "amount_toman", "provider", "status", "review",
     )
-    list_filter = ("status", "provider", "created_at")
+    list_filter = (ReviewFilter, "status", "provider", "created_at")
+    form = PaymentReviewForm
+    fieldsets = [
+        ("بررسی واریز", {"fields": ["receipt_link", "tracking_number", "receipt_uploaded_at", "decision", "reject_reason"]}),
+        ("پرداخت", {"fields": [
+            "invoice_number", "store", "plan", "amount_toman", "provider", "status", "reference", "paid_at",
+            "refunded_at", "refund_reason", "confirmed_by", "error", "created_at", "updated_at",
+        ]}),
+        ("فنی", {"classes": ["collapse"], "fields": ["subscription", "token", "gateway_response"]}),
+    ]
     search_fields = ("invoice_number", "reference", "token", "store__name")
     date_hierarchy = "created_at"
     readonly_fields = (
         "invoice_number", "store", "plan", "amount_toman", "provider", "token",
         "reference", "paid_at", "refunded_at", "confirmed_by", "subscription",
         "gateway_response", "error", "created_at", "updated_at",
+        "status", "refund_reason", "tracking_number", "receipt_uploaded_at", "receipt_link",
     )
+
+    @admin.display(description="رسید")
+    def review(self, obj):
+        """ستونِ وضعیتِ رسیدِ واریز."""
+        return receipts.review_state(obj)[1] if obj.provider == "manual" else "—"
+
+    @admin.display(description="فایل رسید")
+    def receipt_link(self, obj):
+        """پیوندِ دیدنِ رسید (فقط از همین صفحهٔ مدیریت)."""
+        if not obj.pk or not obj.receipt:
+            return "هنوز فرستاده نشده"
+        url = reverse("admin:billing_payment_receipt", args=[obj.pk])
+        return format_html('<a href="{}" target="_blank" rel="noopener">دیدن رسید</a>', url)
+
+    def get_urls(self):
+        """نشانیِ خصوصیِ فایلِ رسید برای کارکنان."""
+        return [
+            path("<int:payment_id>/receipt/", self.admin_site.admin_view(self.receipt_view),
+                 name="billing_payment_receipt"),
+        ] + super().get_urls()
+
+    def receipt_view(self, request, payment_id):
+        """فایلِ رسید، فقط برای کارمندی که اجازهٔ دیدنِ پرداخت‌ها را دارد."""
+        if not self.has_view_permission(request):
+            raise PermissionDenied
+        return receipts.file_response(get_object_or_404(Payment, pk=payment_id))
+
+    def save_model(self, request, obj, form, change):
+        """تنها تغییرِ ممکن «تصمیم» است؛ خودِ ردیف دست‌کاری نمی‌شود."""
+        decision = form.cleaned_data.get("decision")
+        try:
+            if decision == "approve":
+                confirm_manual(obj, actor=request.user)
+                self.message_user(request, "واریز تأیید و اشتراک فعال شد.")
+            elif decision == "reject":
+                reject_manual(obj, actor=request.user, reason=form.cleaned_data["reject_reason"])
+                self.message_user(request, "رسید رد شد و به مشتری خبر داده شد.")
+        except PaymentError as exc:
+            self.message_user(request, str(exc), level="error")
 
     def has_add_permission(self, request):
         """اجازهٔ «افزودن» را کنترل می‌کند."""

@@ -34,6 +34,8 @@ const KNOWN_TAGS = new Set([
   "plans",
   "showcase",
   "settings",
+  "ab",
+  "mobile-app",
 ]);
 
 /**

@@ -41,6 +41,8 @@ from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
+
+from .sessions import revoke_sessions
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 
@@ -170,6 +172,8 @@ def confirm_reset(uid: str, token: str, new_password: str) -> User:
         raise ResetFailed(" ".join(exc.messages)) from exc
 
     user.set_password(new_password)
+    # کسی که رمزش را بازیابی می‌کند شاید حسابش دستِ دیگری است
+    revoke_sessions(user)
     user.save(update_fields=["password"])
     # Nothing else to invalidate: the token was derived from the old password
     # hash, so changing the password is what expires the link.

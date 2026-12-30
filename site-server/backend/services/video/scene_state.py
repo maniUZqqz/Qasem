@@ -26,6 +26,7 @@ import re
 from dataclasses import asdict, dataclass, field
 
 from services.ai.modest import people_only
+from services.video import framing, presenter_look
 
 #: The axes that visibly break when they are not carried forward. Kept short on
 #: purpose: every field is one more thing in the prompt, and a prompt stuffed
@@ -182,6 +183,8 @@ def build_prompt(scene, state: SceneState) -> str:
 #: Words the scene text may take before it is trimmed. umT5 has room for far
 #: more, but a long prompt dilutes the anchors that keep the product itself.
 SCENE_WORD_BUDGET = 55
+#: گوینده: کادر + ظاهر + جا؛ با سقفِ معمول «جا» (که آخر می‌آید) می‌افتاد و پشتِ سرِ گوینده هرچه مدل می‌خواست می‌شد
+SPEAKER_WORD_BUDGET = 100
 #: ویدیو از عکسِ صحنه شروع می‌شود؛ پس عکس جا و آدم را خودش نشان می‌دهد و دستورِ ویدیو باید بگوید **چه چیزی تکان می‌خورد**. تا ۱۴۰۵/۱۰/۰۷ برعکس بود
 #: (۵۵ واژه صحنه، ۱۲ واژه حرکت) و آدم‌ها خشک می‌ماندند. صحنه در این دستور کوتاه می‌شود، حرکت جا می‌گیرد و اول می‌آید.
 VIDEO_SCENE_WORD_BUDGET = 28
@@ -226,8 +229,9 @@ ON_CAMERA = (
     "mouth relaxed, head steady"
 )
 #: «آدمِ گوینده در تصویر»: کادر و حرکتِ خودش را دارد. با متنِ خودِ صحنه (مثلاً زانو زدن و کشش) صورت کوچک و نیم‌رخ می‌شد و لب‌خوانی دیده نمی‌شد.
-SPEAKER_SHOT = "Medium shot from the waist up at eye level, space above the head, the person looks straight into the camera"
-SPEAKER_NOBODY = "Candid photo of a friendly Iranian presenter in modest everyday clothes"
+#: «از کمر به بالا» با لباسِ بلند تا زانو باز می‌شد و چهره برای لب‌خوانی کوچک می‌ماند؛ همتای InstAI: ``depth_shots.SHOT``
+SPEAKER_SHOT = ("Close-up portrait framed from the chest up at eye level, the face is large in the centre, a little space above the head, "
+                "the person looks straight into the camera, calm friendly face, lips together")
 #: دست در کادر نیست: دستِ تازه‌واردِ کنارِ صورت بیشتر از همه بدشکل می‌شد
 SPEAKER_MOTION = (
     "the person talks to the viewer in a calm friendly way, small natural nods, the eyebrows and the shoulders move a little, "
@@ -387,22 +391,44 @@ def speaks_on_camera(scene) -> bool:
 
 
 def person_look(scene) -> str:
-    """جمله‌ای که ظاهرِ آدمِ صحنه را می‌گوید («Candid photo of an Iranian man with …»)؛ بی آدم ⇒ خالی، گویندهٔ بی‌شرح ⇒ ``SPEAKER_NOBODY``.
+    """جمله‌ای که ظاهرِ آدمِ صحنه را می‌گوید («Candid photo of an Iranian man with …»)؛ بی آدم ⇒ خالی، گویندهٔ بی‌شرح ⇒ ``speaker_look``.
 
     دو صحنه با یک جملهٔ یکسان همان یک نفرند (``apps/content/same_person.py``)."""
     lines = [s.strip(" .") for s in re.split(r"(?<=[.!?])\s+", getattr(scene, "visual_prompt", "") or "")]
-    return next((s for s in lines if s and _PEOPLE.search(people_only(s))), SPEAKER_NOBODY if speaks_on_camera(scene) else "")
+    return next((s for s in lines if s and _PEOPLE.search(people_only(s))), speaker_look(scene) if speaks_on_camera(scene) else "")
 
 
-def speaker_visual(text: str) -> str:
+def speaker_look(scene) -> str:
+    """ظاهرِ گوینده‌ای که سناریو شرحش نداده: نقش از ایدهٔ مشتری (باغدار، مربی، …)، زن یا مرد از ایده یا از صدای فروشگاه (``presenter_look``)."""
+    script = getattr(scene, "script", None)
+    idea = "؛ ".join(dict.fromkeys(str(x) for x in (getattr(script, "objective", ""), getattr(script, "concept", "")) if x))
+    store = getattr(script, "store", None)
+    voice = ""
+    if store is not None:
+        from services.audio.profile import gender_of
+
+        voice = gender_of(store, getattr(script, "narration_language", "") or "fa")
+    return presenter_look.look(idea, voice)
+
+
+def speaker_place(scene) -> str:
+    """جای گوینده از «جا و نور»ِ همان صحنه در سناریو («crop field, morning light»)؛ نبود ⇒ خالی."""
+    state = getattr(scene, "state", None)
+    state = state if isinstance(state, dict) else {}
+    return presenter_look.place(state.get("location"), state.get("lighting"))
+
+
+def speaker_visual(text: str, scene=None) -> str:
     """متنِ صحنهٔ «آدمِ گوینده»: از صحنهٔ سناریو فقط ظاهرِ آدم و جا می‌ماند؛ حالتِ بدن کنار می‌رود و کادر نمای نزدیکِ رو به دوربین می‌شود.
 
-    ورودی: ``visual_prompt``؛ خروجی: متنِ انگلیسی. صحنه‌ای که آدم ندارد (کالا) یک گویندهٔ ساده می‌گیرد، در همان جا.
+    ورودی: ``visual_prompt`` و خودِ صحنه؛ خروجی: متنِ انگلیسی. صحنه‌ای که آدم ندارد (کالا) گوینده‌اش را از ایدهٔ مشتری می‌گیرد، در همان جا.
     کالا در این نما نیست: صحنه‌های دیگر آن را از عکسِ واقعی نشان می‌دهند و این‌جا فقط از روی واژه شکلِ دیگری می‌گرفت."""
     lines = [s.strip(" .") for s in re.split(r"(?<=[.!?])\s+", text or "") if s.strip(" .")]
     look = next((s for s in lines if _PEOPLE.search(people_only(s))), "")
     rooms = [m.group(0).strip(" ,.") for s in lines if s != look for m in [_ROOM.search(s)] if m]
-    return ". ".join(p for p in (SPEAKER_SHOT, look or SPEAKER_NOBODY, rooms[-1][:1].upper() + rooms[-1][1:] if rooms else "") if p)
+    room = rooms[-1][:1].upper() + rooms[-1][1:] if rooms else ""
+    place = speaker_place(scene)
+    return ". ".join(p for p in (SPEAKER_SHOT, look or speaker_look(scene), (room or place) if look else (place or room)) if p)
 
 
 def people_allowed(scene, product=None, state: "SceneState | None" = None) -> bool:
@@ -882,12 +908,18 @@ def compile_prompt(
         motion = CAMERA_ONLY_MOTION
     on_camera = speaks_on_camera(scene) and not product_only
     if on_camera:
-        visual, motion = speaker_visual(visual), SPEAKER_MOTION
+        visual, motion = speaker_visual(visual, scene), SPEAKER_MOTION
     people = (not product_only) and (on_camera or has_people(scene, state))
-    scene_text = _trim_words(visual, VIDEO_SCENE_WORD_BUDGET if people and not on_camera else SCENE_WORD_BUDGET)
+    scene_text = _trim_words(visual, SPEAKER_WORD_BUDGET if on_camera else VIDEO_SCENE_WORD_BUDGET if people else SCENE_WORD_BUDGET)
     if attempt > 1 and not on_camera and any(c in _SIMPLIFY_MOTION_FOR for c in causes):
         motion = SIMPLE_MOTION_PERSON if people and is_service(product) else SIMPLE_MOTION
     motion = _trim_words(motion, MOTION_WORD_BUDGET)
+    if people and motion and not on_camera:                 # گوینده دوربینِ ثابتِ خودش را دارد
+        # تکه‌ای که چیزِ نبوده‌ای را می‌آورد (غبار، عینک، حیوان) کنار می‌رود؛ کارِ اصلی، که شاید خودِ کاربر نوشته، می‌ماند
+        seen = " ".join(str(x) for x in (getattr(scene, "visual_prompt", ""), visual, state, product_name, getattr(product, "name", "")) if x)
+        motion = framing.kept(framing.gentle(framing.tucked(framing.grounded(framing.calm(motion), seen, lead=True), seen), visual), visual)
+    if people and not on_camera:                            # آدمِ خواب: به‌جای حرکت، سکون (صحنهٔ دیگر دست نمی‌خورد)
+        motion, scene_text = framing.still(motion, visual), framing.unopened(scene_text, visual)
     if people and motion:
         motion = motion[0].upper() + motion[1:]
 
@@ -902,7 +934,7 @@ def compile_prompt(
     if people:
         # Right after the motion: it is about the motion of one body part,
         # and it outranks the generic anchors.
-        parts.append(ON_CAMERA if on_camera else MOUTH_CLOSED)
+        parts.append(ON_CAMERA if on_camera else "" if framing.asleep(visual) else MOUTH_CLOSED)      # آدمِ خواب: سکونش در خودِ حرکت گفته شده
     # خدمات کالایی ندارد که «همان بماند»؛ جمله‌اش مدل را به گذاشتنِ یک شیشه یا جعبه وامی‌داشت
     if people:
         parts.append((_SAME_PERSON if on_camera or is_service(product) else _SAME_PRODUCT) + PERSON_ANCHORS)

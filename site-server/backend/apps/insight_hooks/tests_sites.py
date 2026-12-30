@@ -47,7 +47,12 @@ class RelayTextTests(SimpleTestCase):
             text = sites.relay_locations("my-shop", 18000)
         self.assertIn("location = /insight/t.js {", text)
         self.assertIn("location ^~ /insight/ {", text)
-        self.assertEqual(text.count("proxy_pass http://127.0.0.1:8041;"), 2)
+        self.assertIn("location = /insight/h.js {", text)
+        self.assertEqual(text.count("proxy_pass http://127.0.0.1:8041;"), 3)
+        self.assertEqual(text.count('return "/sites/my-shop" + location.pathname;'), 2)      # t.js و h.js هر دو مسیرِ همین سایت را می‌سنجند
+        held = text.split("location = /insight/h.js {")[1].split("    }\n")[0]
+        self.assertIn("proxy_connect_timeout 1s;", held)                                     # پیش از رسمِ صفحه است: NM ِ کند صفحه را نگه نمی‌دارد
+        self.assertIn("proxy_read_timeout 1s;", held)
         self.assertIn("location ^~ /admin/ {", text)
         self.assertIn("proxy_pass http://127.0.0.1:18000;", text)
         self.assertIn('return "/sites/my-shop" + location.pathname;', text)
@@ -70,17 +75,20 @@ class RelayTextTests(SimpleTestCase):
         with self.on():
             text = sites.html_filter()
         self.assertIn("sub_filter '</body>' '<script src=\"/insight/t.js\" defer></script></body>';", text)
+        self.assertIn("sub_filter '</head>' '<script src=\"/insight/h.js\"></script></head>';", text)
         self.assertIn('proxy_set_header Accept-Encoding "";', text)
         self.assertIn("sub_filter_once on;", text)
 
     def test_html_filter_adds_nothing_but_the_script_tag(self):
-        """تنها چیزی که به صفحهٔ سایتِ منتشرشده اضافه می‌شود تگِ اسکریپتِ ردیاب است؛ نوار/دکمه/لینکِ حریم خصوصی نه."""
+        """تنها چیزی که به صفحهٔ سایتِ منتشرشده اضافه می‌شود دو تگِ اسکریپت است؛ نوار/دکمه/لینکِ حریم خصوصی نه."""
         with self.on():
             text = sites.html_filter()
         injected = text.split("sub_filter '</body>' '")[1].split("</body>';")[0]
         self.assertEqual(injected, sites.SCRIPT_TAG)
+        head = text.split("sub_filter '</head>' '")[1].split("</head>';")[0]
+        self.assertEqual(head, sites.HOLD_TAG)
         for needle in ("banner", "consent", "privacy", "<div", "<a "):
-            self.assertNotIn(needle, injected)
+            self.assertNotIn(needle, injected + head)
 
     def test_upstream_is_configurable(self):
         """نشانیِ جنگوی NM با تنظیمات عوض می‌شود."""
@@ -88,12 +96,13 @@ class RelayTextTests(SimpleTestCase):
             self.assertIn("proxy_pass http://127.0.0.1:9999;", sites.relay_locations("a", 18000))
 
     def test_tracker_still_has_the_line_the_prefix_is_applied_to(self):
-        """نگهبانِ ارتقا: ردیابِ nm_insight هنوز دقیقاً همان تابعِ `path()` را دارد که nginx عوضش می‌کند."""
+        """نگهبانِ ارتقا: ردیاب و فایلِ نگه‌داشتنِ nm_insight هنوز دقیقاً همان تابعِ `path()` را دارند که nginx عوضش می‌کند."""
         import nm_insight
         from pathlib import Path
 
-        src = (Path(nm_insight.__file__).parent / "static" / "nm_insight" / "tracker.js").read_text(encoding="utf-8")
-        self.assertEqual(src.count(sites.TRACKER_PATH_FUNC), 1)
+        for name in ("tracker.js", "hold.js"):
+            src = (Path(nm_insight.__file__).parent / "static" / "nm_insight" / name).read_text(encoding="utf-8")
+            self.assertEqual(src.count(sites.TRACKER_PATH_FUNC), 1, name)
 
 
 @needs_package

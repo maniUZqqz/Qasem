@@ -37,6 +37,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from apps.common import friendly_errors
 from .models import Product3D, Product3DPull
 
 logger = logging.getLogger(__name__)
@@ -730,7 +731,9 @@ def error_fa(raw: str) -> str:
         return "مدلِ جایگزین بدونِ تأییدِ قلمرو اجرا نمی‌شود."
     if "isnet" in low or "onnx" in low:
         return "حذفِ پس‌زمینه روی سرورِ پردازش ناموفق بود؛ دوباره امتحان کنید."
-    return ("ساختِ مدل ناموفق بود: " + t[:220]) if t else "ساختِ مدل ناموفق بود."
+    if not t or friendly_errors.is_technical(t):       # متنِ انگلیسی/فنیِ گره به صاحبِ فروشگاه نمی‌رسد
+        return "ساختِ مدل ناموفق بود. " + (friendly_errors.friendly(t) if t else "دوباره امتحان کنید.")
+    return "ساختِ مدل ناموفق بود: " + t[:220]
 
 
 def refresh(run: Product3D) -> Product3D:

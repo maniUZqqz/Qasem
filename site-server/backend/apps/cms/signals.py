@@ -87,3 +87,10 @@ def connect() -> None:
         # possible staleness, so this one is wired even though it is not a
         # CMS model.
         revalidate.ping("plans")
+
+    from apps.mobile.models import AppRelease
+
+    @receiver([post_save, post_delete], sender=AppRelease, dispatch_uid="cms-revalidate-app", weak=False)
+    def _app_changed(sender, **kwargs):
+        """نسخهٔ تازهٔ برنامهٔ گوشی: صفحهٔ دانلود و پیوندِ پایینِ سایت همان لحظه تازه می‌شوند، نه دو دقیقه بعد."""
+        revalidate.ping("mobile-app")

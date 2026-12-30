@@ -15,6 +15,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.common.staff_notify import notify_staff
 from apps.stores import access
 from apps.stores.models import Store
 
@@ -380,6 +381,10 @@ class BugReportsView(APIView):
             ext = ext if ext in ("png", "jpg", "jpeg", "webp", "gif") else "png"
             b.screenshot.save(f"{uuid.uuid4().hex}.{ext}", shot, save=True)        # نامِ تصادفی: نشانیِ عکس حدس‌زدنی نیست
         logger.info("mktplan: bug report #%s section=%s url=%s", b.pk, b.section, b.page_url)
+        notify_staff(
+            f"گزارشِ ایرادِ تازه: {b.section_title or b.section}", f"{request.user.username}: {b.note[:700]}",
+            link=f"/admin/mktplan/bugreport/{b.pk}/change/",
+        )
         return Response({"report": bug_public(b)}, status=status.HTTP_201_CREATED)
 
 

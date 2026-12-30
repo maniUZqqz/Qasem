@@ -13,6 +13,7 @@ import { sitemapPages } from "@/lib/content";
 import { DEFAULT_LOCALE, LOCALES, localePath, type Locale } from "@/lib/i18n";
 import { toolSlugs } from "@/lib/tools/meta";
 import { legalDocsFor } from "@/lib/legal";
+import { getMobileApp } from "@/lib/mobileApp";
 import { SITE_URL } from "@/lib/seo";
 import { getProof, getResources, RESOURCE_KINDS } from "@/lib/proof";
 import {
@@ -51,8 +52,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // §11–§13 and §19. These 404 while they are empty, so listing them
   // unconditionally would put four guaranteed 404s in the sitemap — which is
   // the one file Google reads as a promise that the URLs exist.
-  const [{ caseStudies, customers, testimonials }, { resources }] =
-    await Promise.all([getProof(), getResources()]);
+  const [{ caseStudies, customers, testimonials }, { resources }, app] =
+    await Promise.all([getProof(), getResources(), getMobileApp()]);
   const filledKinds = RESOURCE_KINDS.filter((k) =>
     resources.some((r) => r.kind === k),
   );
@@ -105,6 +106,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...(customers.length ? [entry(locale, "/customers", 0.5)] : []),
     ...(testimonials.length ? [entry(locale, "/testimonials", 0.5)] : []),
     ...(resources.length ? [entry(locale, "/resources", 0.7)] : []),
+    ...(app ? [entry(locale, "/app", 0.7)] : []),
     ...filledKinds.map((kind) => entry(locale, `/resources/${kind}`, 0.6)),
 
     ...legalDocsFor(locale).map((d) => entry(locale, `/${d.slug}`, 0.3, "yearly")),

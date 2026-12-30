@@ -30,10 +30,10 @@ from .audio_models import AudioEngine, AudioMix, SoundClip
 logger = logging.getLogger(__name__)
 
 SAMPLE_TEXT_FA = (
-    "سلام! این نمونه‌ی صدای گوینده‌ی آپ‌مارکت است. کت اورسایز کرم، با پارچه‌ی نرم "
+    "سلام! این نمونه‌ی صدای گوینده‌ی فروشگاه شماست. کت اورسایز کرم، با پارچه‌ی نرم "
     "و دوخت تمیز، همین حالا با ارسال رایگان."
 )
-SAMPLE_TEXT_EN = "Hello! This is a sample of the UpMarket narrator. Free delivery, today only."
+SAMPLE_TEXT_EN = "Hello! This is a sample of your shop's narrator. Free delivery, today only."
 
 
 def _media_url(path: Path) -> str:

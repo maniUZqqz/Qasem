@@ -18,6 +18,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from rest_framework.test import APIClient
 
+from apps.common import friendly_errors
 from apps.compute import services as C
 from apps.compute.models import ComputeJob, ComputeNode
 from apps.photoedit.models import PhotoAsset
@@ -655,7 +656,7 @@ class AIRenderTests(Base):
         c = self.make()
         r = self.api.post(f"{self.base}/characters/{c['id']}/ai-render/", {"mode": "illustrated"}, format="json")
         self.assertEqual(r.status_code, 400)
-        self.assertIn("سرورِ پردازش", r.json()["error"]["message"])
+        self.assertEqual(r.json()["error"]["message"], friendly_errors.NOT_READY)   # مشتری جملهٔ ساده می‌بیند
         self.assertEqual(ComputeJob.objects.count(), 0)
 
     def test_node_off_job_waits_in_the_durable_queue_with_a_persian_status(self):
@@ -782,7 +783,7 @@ class AIRenderTests(Base):
         ComputeJob.objects.filter(uid=row["compute_uid"]).update(state=ComputeJob.State.FAILED, error="ComfyUI execution error: out of memory")
         jobs = self.api.get(f"{self.base}/characters/{c['id']}/ai-jobs/").json()["items"]
         self.assertEqual(jobs[0]["state"], "failed")
-        self.assertIn("out of memory", jobs[0]["error"])
+        self.assertEqual(jobs[0]["error"], friendly_errors.TOO_HEAVY)   # مشتری جملهٔ ساده می‌بیند
 
     def test_look_mode_uses_the_looks_library_and_refuses_unknown_looks(self):
         """آزمون: حالتِ «سبک» از کتابخانهٔ سبک‌ها استفاده می‌کند و سبکِ ناشناخته را رد می‌کند."""

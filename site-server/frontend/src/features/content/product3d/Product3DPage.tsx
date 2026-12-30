@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import { errorMessage, fetchAllPages } from "../../../api/client";
+import FilePick from "../../../components/FilePick";
 import Icon from "../../../components/Icon";
 import { Alert, Badge, Button, Card, EmptyState, ErrorBox, Field, Input, PageHeader, SectionTitle, Select, Spinner, fa } from "../../../components/ui";
 import { Product } from "../../../types";
@@ -307,14 +308,12 @@ export function NewModelCard({
             </Select>
           </Field>
           <Field label={`عکس‌ها (تا ${fa(presets.limits.max_photos)} تا)`} hint="اولین عکس، نمای روبه‌رو و تمیزترین است؛ عکسِ پشت/کنار بافتِ بهتری می‌دهد. پس‌زمینهٔ ساده بهتر است.">
-            <input
+            <FilePick
               ref={picker}
-              type="file"
               multiple
               accept="image/*"
               data-testid="p3d-files"
               onChange={(e) => setFiles(Array.from(e.target.files ?? []).slice(0, presets.limits.max_photos))}
-              className="block w-full text-sm"
             />
           </Field>
           {previews.length > 0 && (
@@ -640,7 +639,7 @@ export function ModelDetailView({ storeId, m, presets, onChange, onCreated, onEr
               )}
               <div className="space-y-1.5 rounded-xl p-3" style={{ background: "var(--surface-2)" }}>
                 <div className="font-bold">عکسِ بیشتر اضافه کن</div>
-                <input type="file" multiple accept="image/*" className="block w-full text-xs" onChange={(e) => setExtra(Array.from(e.target.files ?? []))} />
+                <FilePick multiple accept="image/*" onChange={(e) => setExtra(Array.from(e.target.files ?? []))} />
                 <Button
                   size="sm"
                   variant="secondary"

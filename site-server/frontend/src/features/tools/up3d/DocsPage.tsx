@@ -1,5 +1,5 @@
 /**
- * راهنمای UpMarket 3D و نشانی‌های API ِ `/api/v1/up3d/`.
+ * راهنمای NMarketing 3D و نشانی‌های API ِ `/api/v1/up3d/`.
  * نمادهای اصلی: default DocsPage().
  * وابسته به: components/Layout.tsx، components/ui.tsx، features/tools/up3d/api.ts.
  * استفاده می‌شود در: features/tools/up3d/index.tsx.
@@ -11,7 +11,7 @@ import { openTool } from "../../../components/Layout";
 import { Card, PageHeader, Table } from "../../../components/ui";
 import { P } from "./api";
 
-/** راهنمای UpMarket 3D — همان docs.html ِ قدیمی، با نشانی‌های تازهٔ API زیرِ /api/v1/up3d/. */
+/** راهنمای NMarketing 3D — همان docs.html ِ قدیمی، با نشانی‌های تازهٔ API زیرِ /api/v1/up3d/. */
 
 const SECTIONS = [
   ["flow", "۱. روندِ کار"],
@@ -55,13 +55,13 @@ const SCENE_JSON = `{
  "lighting": {"id": "soft_beauty", "params": {"intensity": 1.0, "warmth": 0.2}},
  "actors":   [{"id": "host", "character": "presenter_f_01", "mark": "center", "params": {"outfit": "elegant"}}],
  "products": [{"id": "p1", "asset": "perfume_bottle", "name": "عطر رز", "surface": "table_right",
-               "params": {"brand": "UpMarket", "liquid_color": "#e8b04a", "label_image": "/path/logo.png"}}],
+               "params": {"brand": "NMarketing", "liquid_color": "#e8b04a", "label_image": "/path/logo.png"}}],
  "actions":  [{"actor": "host", "motion": "pick_up", "start": 2.0, "duration": 1.5, "params": {"product": "p1"}}],
  "speech":   [{"actor": "host", "text": "سلام! با عطرِ رز آشنا بشید.", "start": 0.3, "voice": "fa_female_nova"}],
  "expressions": [{"actor": "host", "expression": "smile", "start": 3, "duration": 2, "intensity": 0.7}],
  "gaze":     [{"actor": "host", "target": "product:p1", "start": 2, "duration": 1}],
  "shots":    [{"shot": "medium", "start": 0, "duration": 4, "subject": "host", "move": "push_in"}],
- "overlays": [{"type": "cta", "text": "سفارش در آپ‌مارکت", "start": 11, "duration": 2.5}],
+ "overlays": [{"type": "cta", "text": "سفارش در NMarketing", "start": 11, "duration": 2.5}],
  "audio": {"subtitles": true, "music": null, "music_volume": 0.14}
 }`;
 
@@ -124,7 +124,7 @@ export default function DocsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="راهنمای UpMarket 3D" />
+      <PageHeader title="راهنمای NMarketing 3D" />
       <div className="u3d-docs">
         <Card>
           <nav>
@@ -250,11 +250,11 @@ export default function DocsPage() {
 s = (Scene('عطر رز', duration=12)
      .environment('studio_warm').lighting('soft_beauty')
      .actor('host', 'presenter_f_01')
-     .product('p1', 'perfume_bottle', name='عطر رز', surface='table_right', brand='UpMarket')
+     .product('p1', 'perfume_bottle', name='عطر رز', surface='table_right', brand='NMarketing')
      .at(0.3).do('host', 'wave_hello').say('host', 'سلام! با عطرِ رز آشنا بشید.')
      .at(2.2).do('host', 'pick_up', product='p1').do('host', 'present', product='p1')
      .shot('medium', 0, move='push_in').shot('product_macro', 4.2, subject='p1', move='orbit_left')
-     .overlay('cta', 'سفارش در آپ‌مارکت', 9.5, 2.5))
+     .overlay('cta', 'سفارش در NMarketing', 9.5, 2.5))
 print(s.validate(repair=True))
 s.render('preview', server='${server}', token='...')`}</pre>
               <pre className="u3d-pre mt-2">{`python -m up3d assets motion                       # فهرستِ حرکت‌ها

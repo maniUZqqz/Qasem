@@ -110,7 +110,7 @@ export default function SegmentQualityChip({
 
       {repaired && (
         <div style={{ opacity: 0.85 }}>
-          🔧 با کد اصلاح شد — بدون مصرف GPU
+          🔧 خودکار و بدون ساختِ دوباره اصلاح شد
           {quality?.overall_before_repair != null
             ? ` (${fa(Math.round(quality.overall_before_repair))} ← ${fa(Math.round(quality.overall))})`
             : ""}
@@ -160,8 +160,8 @@ export default function SegmentQualityChip({
       {nodeOffline ? (
         <div style={{ opacity: 0.9 }}>
           {nodeWaiting
-            ? "منتظرِ روشن‌شدنِ سرورِ پردازش (کامپیوترِ گرافیکی) — همان لحظه خودکار ساخته می‌شود؛ کاری لازم نیست."
-            : "سرورِ پردازش (کامپیوترِ گرافیکی) در آن لحظه خاموش بود. وقتی روشن شد «ساختِ ویدیو» را دوباره بزنید."}
+            ? "منتظرِ سرورِ پردازش است و خودش ساخته می‌شود؛ کاری لازم نیست."
+            : "سرورِ پردازش در آن لحظه در دسترس نبود. «ساختِ ویدیو» را دوباره بزنید."}
         </div>
       ) : (
         !quality && segment.error && <div style={{ opacity: 0.9 }}>{segment.error}</div>

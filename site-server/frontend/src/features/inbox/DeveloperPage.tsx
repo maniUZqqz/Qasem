@@ -137,7 +137,7 @@ function Webhooks({ storeId, events }: { storeId: string; events: Docs["events"]
     <Card>
       <SectionTitle>وب‌هوک‌های خروجی</SectionTitle>
       <p className="mb-3 text-xs leading-6" style={{ color: "var(--text-3)" }}>
-        هر رویداد صندوق (پیام تازه، واگذاری، بسته‌شدن، رد شدن SLA…) با یک POST امضاشده به نشانی شما می‌رسد. نشانی باید عمومی باشد؛ نشانی‌های شبکهٔ داخلی پذیرفته نمی‌شوند.
+        هر رویداد صندوق (پیام تازه، واگذاری، بسته‌شدن، گذشتنِ مهلتِ پاسخ…) با یک POST امضاشده به نشانی شما می‌رسد. نشانی باید عمومی باشد؛ نشانی‌های شبکهٔ داخلی پذیرفته نمی‌شوند.
       </p>
       <ErrorBox message={error} />
       {created && (

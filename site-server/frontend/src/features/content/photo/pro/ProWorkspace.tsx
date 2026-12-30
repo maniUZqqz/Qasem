@@ -28,7 +28,7 @@ import CropBar from "./CropBar";
 import FrameCard, { STORE_FRAME } from "./FrameCard";
 import ActionsCard, { type RecState } from "./ActionsCard";
 import { channelCanvas } from "./channels";
-import PathsCard, { type SavedPath } from "./PathsCard";
+import PathsCard, { withPath } from "./PathsCard";
 import { ACTION_MAX_STEPS, diffStates, parseAction, playAction } from "./actions";
 import { cropFormatOpParams, effectiveCropFormat, makeFrameSpec, normalizeCropFormat } from "./frame";
 import { photoGeoSizes } from "./geo";
@@ -346,7 +346,6 @@ export default function ProWorkspace(props: Props) {
   const [snaps, setSnaps] = useState<Snap[]>([]);
   const [snapName, setSnapName] = useState("");
   // ───────────────────────── اکشن‌های ضبط‌شدنی (نوبت ۶)
-  const [savedPaths, setSavedPaths] = useState<SavedPath[]>([]);
   const [chanOpen, setChanOpen] = useState(false);
   const [mattOpen, setMattOpen] = useState(false);
   const [shapeOpen, setShapeOpen] = useState(false);
@@ -2744,12 +2743,12 @@ export default function ProWorkspace(props: Props) {
   /**
    * تابع «savePath»: ذخیرهٔ مسیر.
    * خروجی: نتیجهٔ setNotice().
-   * اثر جانبی: تغییر state: setNotice، setSavedPaths، setStatus.
+   * اثر جانبی: مسیر در خودِ پروژه (state.paths) می‌ماند؛ تغییر state: setNotice، setStatus.
    */
   const savePath = () => {
     if (pen.pts.length < 2) return setNotice({ tone: "info", text: "اول با ابزارِ قلم یک مسیر (دست‌کم ۲ نقطه) بکشید." });
-    const n = savedPaths.length + 1;
-    setSavedPaths((l) => [...l, { id: nid(), name: `مسیر ${fa(n)}`, path: pen.toShapePath(), frameKey: stage?.frame()?.key ?? "" }].slice(-20));
+    const made = { id: nid(), path: pen.toShapePath(), frameKey: stage?.frame()?.key ?? "" };
+    hist.apply("ذخیرهٔ مسیر", (s) => ({ ...s, paths: withPath(s.paths ?? [], made) }));
     setStatus("مسیر در پنلِ «مسیرها» (زبانهٔ لایه‌ها) نگه داشته شد");
   };
   /**
@@ -2759,7 +2758,7 @@ export default function ProWorkspace(props: Props) {
    * اثر جانبی: تغییر state: setTool، setStatus.
    */
   const loadPath = (id: string): boolean => {
-    const s = savedPaths.find((x) => x.id === id);
+    const s = (stateRef.current.paths ?? []).find((x) => x.id === id);
     if (!s) return false;
     pen.load(s.path);
     bumpPen();
@@ -2966,10 +2965,10 @@ export default function ProWorkspace(props: Props) {
         onDelete={(id) => hist.apply("حذفِ ترکیب", (s) => ({ ...s, comps: (s.comps ?? []).filter((c) => c.id !== id) }))}
       />
       <PathsCard
-        paths={savedPaths} aspect={frameSpec.Wf / frameSpec.Hf} penPoints={pen.pts.length}
+        paths={state.paths ?? []} aspect={frameSpec.Wf / frameSpec.Hf} penPoints={pen.pts.length}
         onSave={savePath} onLoad={(id) => void loadPath(id)}
         onSelect={(id) => { if (loadPath(id)) penToSel("new"); }}
-        onDelete={(id) => setSavedPaths((l) => l.filter((x) => x.id !== id))}
+        onDelete={(id) => hist.apply("حذفِ مسیر", (s) => ({ ...s, paths: (s.paths ?? []).filter((x) => x.id !== id) }))}
         onChannels={() => setChanOpen(true)}
       />
     </div>

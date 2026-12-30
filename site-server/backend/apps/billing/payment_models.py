@@ -12,7 +12,10 @@ The same row is the invoice and the transaction-history entry. A separate
 Invoice model would be a second source of truth for the same money, and those
 drift.
 """
+from pathlib import Path
+
 from django.conf import settings
+from django.core.files.storage import FileSystemStorage
 from django.db import models
 from django.utils import timezone
 
@@ -20,6 +23,11 @@ from apps.common.models import TimeStampedModel
 from apps.stores.models import Store
 
 from .models import Plan, Subscription
+
+
+def receipt_storage():
+    """انبارِ خصوصیِ رسیدها: پوشهٔ دادهٔ برنامه، نه پوشهٔ رسانه‌ای که وب‌سرور بی‌اجازه می‌دهد."""
+    return FileSystemStorage(location=Path(settings.NM_DATA_DIR) / "billing-receipts")
 
 
 class Payment(TimeStampedModel):
@@ -70,6 +78,11 @@ class Payment(TimeStampedModel):
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
         related_name="confirmed_payments",
     )
+
+    #: رسیدِ واریزِ بانکی (عکس یا PDF) که مشتری فرستاده
+    receipt = models.FileField("فایل رسید", storage=receipt_storage, upload_to="%Y/%m", blank=True)
+    tracking_number = models.CharField("شمارهٔ پیگیری واریز", max_length=40, blank=True)
+    receipt_uploaded_at = models.DateTimeField("زمان ارسال رسید", null=True, blank=True)
 
     #: whatever the gateway said, kept verbatim for disputes
     gateway_response = models.JSONField(default=dict, blank=True)

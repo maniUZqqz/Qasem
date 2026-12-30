@@ -20,6 +20,7 @@ import NodeNowCard from "./NodeNowCard";
 import NodeHealth, { type NodeHealthData } from "./NodeHealth";
 import CapabilityPills from "./CapabilityPills";
 import { summaryLabel } from "./capabilities";
+import FilePick from "../../../components/FilePick";
 import Icon, { type IconName } from "../../../components/Icon";
 import {
   Alert,
@@ -2228,9 +2229,8 @@ function SubmitCard({ nodes, onDone }: { nodes: Node[]; onDone: () => Promise<vo
 
         {preset.file && (
           <Field label={preset.file.label} hint={preset.file.hint}>
-            <Input
+            <FilePick
               key={preset.id}
-              type="file"
               accept={preset.file.accept}
               onChange={(e) => chooseFile(e.target.files?.[0] ?? null)}
             />

@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import { api, errorMessage } from "../../api/client";
+import FilePick from "../../components/FilePick";
 import { lazyPage } from "../../components/lazyPage";
 import ModeSwitch, { useEditorMode } from "../../components/ModeSwitch";
 import SubtitleSwitch from "../../components/SubtitleSwitch";
@@ -323,11 +324,9 @@ export default function VideoEditorPage() {
 
       <Card>
         <SectionTitle>ویدیوی تازه</SectionTitle>
-        <input
+        <FilePick
           ref={fileInput}
-          type="file"
           accept="video/*"
-          className="block w-full text-sm"
           disabled={busy || up.active}
           data-testid="video-upload"
           onChange={(e) => {

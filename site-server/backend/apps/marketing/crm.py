@@ -259,7 +259,7 @@ def customers(limit: int = 200) -> list[Row]:
     for store in stores:
         subscription = subscriptions.get(store.pk)
         paying = bool(
-            subscription and subscription.status == Subscription.Status.ACTIVE
+            subscription and subscription.status == Subscription.Status.ACTIVE and not subscription.complimentary
         )
         over = bool(
             subscription

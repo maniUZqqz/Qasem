@@ -536,5 +536,38 @@ class ProfileLookup(models.Model):
         indexes = [models.Index(fields=["number", "platform", "-looked_up_at"])]
 
 
+# ------------------------------------------------------------------ برنامهٔ گوشی (دانلود از سایت و به‌روزرسانی)
+
+class AppRelease(models.Model):
+    """یک نسخه از برنامهٔ گوشی که از سایتِ خودمان دانلود می‌شود (app_release.py می‌سازد).
+
+    ``build`` شمارهٔ ساخت است و گوشی با همان می‌فهمد نسخهٔ تازه‌تری هست. ``min_build``: گوشی‌های کهنه‌تر از آن باید به‌روز شوند.
+    """
+    package = models.CharField("نامِ بسته", max_length=120)
+    version = models.CharField("نسخه", max_length=40)
+    build = models.PositiveIntegerField("شمارهٔ ساخت", unique=True)
+    min_build = models.PositiveIntegerField("کمینهٔ نسخهٔ مجاز", default=0)
+    min_sdk = models.PositiveSmallIntegerField("کمینهٔ اندروید (API)", default=0)
+    notes = models.TextField("چه چیزی تازه است", blank=True)
+    file = models.FileField("فایل", upload_to="apps/", blank=True)
+    size = models.PositiveBigIntegerField("اندازه (بایت)", default=0)
+    sha256 = models.CharField(max_length=64)
+    cert_sha256 = models.CharField("اثرِ انگشتِ کلیدِ امضا", max_length=64)
+    is_active = models.BooleanField("به گوشی‌ها پیشنهاد شود", default=True)
+    downloads = models.PositiveIntegerField("دانلود", default=0)
+    uploaded_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        """نام و ترتیب در ادمین"""
+        verbose_name = "نسخهٔ برنامهٔ گوشی"
+        verbose_name_plural = "نسخه‌های برنامهٔ گوشی"
+        ordering = ["-build"]
+
+    def __str__(self):
+        """نمایشِ متنی"""
+        return f"{self.version} ({self.build})"
+
+
 # ------------------------------------------------------------------ «راهنمای تماس»
 from .guide_models import CallGuideSession, CallGuideTap, CallPlaybook, PlaybookLine  # noqa: E402,F401

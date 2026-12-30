@@ -22,6 +22,7 @@ from unittest.mock import patch
 
 from django.test import SimpleTestCase
 
+from services.editing import compose
 from services.editing import timeline as T
 
 
@@ -172,7 +173,7 @@ class FiltergraphTests(SimpleTestCase):
             clip(at=2.0, end=5.0),
         ])])
         _, graph = T.build_filtergraph(line)
-        self.assertIn("between(t,2.000,7.000)", graph)
+        self.assertIn(compose.shown(2.0, 7.0, line.fps), graph)
 
     def test_transparency_is_applied_only_when_asked_for(self):
         """آزمون: transparency is applied only when asked for."""

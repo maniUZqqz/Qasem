@@ -25,6 +25,7 @@ for all of it.
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -73,10 +74,17 @@ class EDL:
     #: The vidstabtransform fragment, applied FIRST so its transforms line up
     #: with the frames the detect pass measured.
     stabilize: str = ""
+    #: Rolling-shutter repair: 0 = none, else its strength (0.2–1). A pre-pass on the source, before the
+    #: stabiliser measures anything; it measures first and leaves clean footage alone.
+    straighten: float = 0.0
+    #: What that pre-pass found (services.video.rolling_shutter.Report), once it has run.
+    straighten_report: dict = field(default_factory=dict)
     #: Text the watermark draws, written to a file at render time.
     watermark_text: str = ""
     #: Where the detect pass wrote its transforms, once it has run.
     stabilize_file: Path | None = None
+    #: How much of the picture this film needs at the edges, percent (measured in the detect pass, `steady.crop_needed`).
+    stabilize_zoom: float = 6.0
     #: Noise-removal strength (1.0 = natural), or 0 for none. Run as a pre-pass
     #: on the audio with the admin's denoise engine; see render().
     denoise: float = 0.0
@@ -112,6 +120,7 @@ class EDL:
             "result_seconds": round(self.result_seconds, 2),
             "removed_seconds": round(self.removed_seconds, 2),
             "keep": [{"start": round(s.start, 2), "end": round(s.end, 2)} for s in self.keep],
+            "straighten": self.straighten_report or bool(self.straighten),
             "video_filters": (
                 ([self.stabilize] if self.stabilize else [])
                 + self.video_filters + ([self.zoom] if self.zoom else [])
@@ -269,7 +278,7 @@ def build(
                 placed["position"] = face_finder.best_caption_position(
                     face_boxes or [], default=str(params["position"]),
                 )
-                edl.overlays.append(_subtitle_filter(placed, subtitle_file))
+                edl.overlays.append(_subtitle_filter(placed, subtitle_file, shape))
         elif tool.key == "fade":
             fades.append(dict(params))
         elif tool.key == "transition":
@@ -283,6 +292,10 @@ def build(
             # First in the chain, before any cut, so the detect pass and the
             # transform pass see the same frame sequence; see render().
             edl.stabilize = tool.build(params)
+            if float(params.get("straighten", 1)) >= 0.5:
+                edl.straighten = edl.straighten or 1.0
+        elif tool.key == "rolling_shutter":
+            edl.straighten = float(params["strength"])
         elif tool.key == "watermark":
             edl.watermark_text = str(params.get("text", ""))
             edl.video_filters.append(tool.build(params))
@@ -437,7 +450,7 @@ def _zoom_filter(windows, faces_boxes=None, shape: dict | None = None) -> str:
     )
 
 
-def _subtitle_filter(params: dict, subtitle_file) -> str:
+def _subtitle_filter(params: dict, subtitle_file, shape: dict | None = None) -> str:
     """The same builder `subtitles.burn_in` uses — one place for the font, the
     alignment codes and the size unit, so the editor and the burn-in step
     cannot drift apart."""
@@ -445,6 +458,7 @@ def _subtitle_filter(params: dict, subtitle_file) -> str:
 
     return subtitles.style_filter(
         subtitle_file, position=str(params["position"]), size_pct=float(params["size"]),
+        width=int((shape or {}).get("width") or 0), height=int((shape or {}).get("height") or 0),
     )
 
 
@@ -491,7 +505,7 @@ def render(edl: EDL, out_path) -> Path:
         transforms = Path(edl.source).parent / "transforms.trf"
         video_chain.append(edl.stabilize.replace(
             tools_module.STABILIZE_INPUT, filter_path(edl.stabilize_file or transforms),
-        ))
+        ).replace(tools_module.STABILIZE_ZOOM, f"{edl.stabilize_zoom:g}"))
     if edl.cuts_anything:
         expression = _select_expression(edl.keep)
         video_chain.append(f"select='{expression}'")
@@ -600,8 +614,33 @@ def render(edl: EDL, out_path) -> Path:
 
 
 def needs_stabilization_pass(edl: EDL) -> bool:
-    """vidstabtransform reads a file the detect pass writes."""
-    return bool(edl.stabilize)
+    """vidstabtransform reads a file the detect pass writes; the rolling-shutter repair makes a new source."""
+    return bool(edl.stabilize or edl.straighten)
+
+
+def _straighten(source, work: Path, edl: EDL) -> Path:
+    """Undo the lean of rolling shutter before anything else looks at the picture.
+
+    The repaired copy becomes the edit's source. Footage that has none (or is
+    too still or too long to tell) stays as it is, and a failure here never
+    costs the customer the rest of the edit.
+    """
+    from services.video import rolling_shutter
+
+    fixed = work / "straight.mkv"
+    try:
+        report = rolling_shutter.correct(source, fixed, strength=edl.straighten)
+    except Exception as exc:  # noqa: BLE001 — the edit goes on without it
+        logger.info("Rolling-shutter repair failed: %s", exc)
+        edl.refusals.append("رفع کج‌شدن تصویر روی این ویدیو ممکن نشد و بقیهٔ تدوین بی آن انجام شد")
+        return Path(source)
+    edl.straighten_report = report.as_dict()
+    if not report.applied:
+        if any(op.tool == "rolling_shutter" for op in edl.operations):
+            edl.refusals.append(f"رفع کج‌شدن تصویر لازم نبود: {report.reason}")
+        return Path(source)
+    edl.source = fixed
+    return fixed
 
 
 def detect_stabilization(source, work_dir, edl: EDL | None = None) -> Path:
@@ -616,6 +655,10 @@ def detect_stabilization(source, work_dir, edl: EDL | None = None) -> Path:
 
     work = Path(work_dir)
     work.mkdir(parents=True, exist_ok=True)
+    if edl is not None and edl.straighten:
+        source = _straighten(source, work, edl)
+        if not edl.stabilize:
+            return Path(source)
     transforms = work / "transforms.trf"
     _run([
         FFMPEG, "-y", "-i", str(source),
@@ -624,4 +667,12 @@ def detect_stabilization(source, work_dir, edl: EDL | None = None) -> Path:
     ])
     if edl is not None:
         edl.stabilize_file = transforms
+        if tools_module.STABILIZE_ZOOM in edl.stabilize:
+            from . import steady
+
+            said = re.search(r"smoothing=(\d+)", edl.stabilize)
+            try:
+                edl.stabilize_zoom = steady.crop_needed(source, 0.0, steady.LONGEST, int(said[1]) if said else 10)
+            except Exception as exc:  # noqa: BLE001 — the middle value corrects ordinary hand shake
+                logger.info("stabilise room not measured: %s", exc)
     return transforms

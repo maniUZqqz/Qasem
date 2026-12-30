@@ -72,6 +72,9 @@ class Prompt(SimpleTestCase):
         self.assertIn("testimonial", promptkit.pick_components("نظر مشتری و رضایت"))
         for ids in (promptkit.pick_components("x"), promptkit.pick_components("")):
             self.assertEqual(ids[:2], ["title", "cta"])
+        for idea in ("فهرستِ سه مزیت", "چهار قدمِ سفارش", "قیمت ۲۵۰ هزار تومان"):
+            ids = promptkit.pick_components(idea)
+            self.assertEqual(len(ids), len(set(ids)), "هیچ قطعه‌ای دو بار به مدل داده نمی‌شود")
 
     def test_the_patch_prompt_shows_the_plan_without_the_noise(self):
         """آزمون: پرامپتِ patch طرح را بدونِ نویز نشان می‌دهد."""
@@ -106,7 +109,7 @@ class AiFlow(SimpleTestCase):
             {"type": "bar_chart", "duration": 6, "title": "مقایسه", "bars": [{"label": "الف", "value": 40}, {"label": "ب", "value": 70}], "transition": "wipe"},
             {"type": "cta", "duration": 4, "title": "ثبت‌نام کنید", "button": "ورود"}]}, ensure_ascii=False)
         prov = FakeProvider(reply)
-        res = ai.script_from_idea(None, "معرفی چغر و مقایسه", style="flat-vector", provider=prov)
+        res = ai.script_from_idea(None, "معرفی چغر و مقایسهٔ ۴۰ و ۷۰", style="flat-vector", provider=prov)
         self.assertEqual(res["source"], "ai")
         self.assertEqual(res["spec"]["scenes"][1]["transition"], "wipe")
         self.assertEqual(res["spec"]["platform"], "reels")                       # polish: platform from the aspect
@@ -123,6 +126,16 @@ class AiFlow(SimpleTestCase):
         self.assertEqual(res["source"], "ai")
         self.assertEqual([s["type"] for s in res["spec"]["scenes"]], ["title", "cta"])
         self.assertIn("کنار گذاشته شد", res["message"])
+
+    def test_a_chart_shows_only_numbers_that_were_given(self):
+        """آزمون: نمودار و شمارنده‌ای که عددش در ایده نیست به مشتری نمی‌رسد و دلیلش گفته می‌شود؛ عددی که گفته شده می‌ماند."""
+        scenes = [{"type": "title", "duration": 3, "title": "سلام"}, {"type": "bar_chart", "duration": 5, "title": "فروشِ سه ماهِ گذشته", "bars": [{"label": "الف", "value": 40}, {"label": "ب", "value": 90}]},
+                  {"type": "stat", "duration": 4, "value": "1300", "label": "حرکتِ تمرینی"}, {"type": "cta", "duration": 3, "title": "برو"}]
+        res = ai.script_from_idea(None, "معرفیِ چغر با ۱۳۰۰ حرکتِ تمرینی", style="flat-vector", provider=FakeProvider(json.dumps({"scenes": scenes}, ensure_ascii=False)))
+        self.assertEqual([s["type"] for s in res["spec"]["scenes"]], ["title", "kinetic_title", "stat", "cta"])
+        self.assertIn("عددش در متنِ شما نبود", res["message"])
+        self.assertFalse(set(promptkit.pick_components("معرفیِ یک کافهٔ آرام")) & {"bar_chart", "line_chart", "donut", "counter", "stat", "progress_ring", "progress_bars"})
+        self.assertIn("stat", promptkit.pick_components("هشتاد درصدِ مشتری‌ها برمی‌گردند"))
 
     def test_an_invented_component_name_refuses_the_whole_answer(self):
         """آزمون: نامِ قطعهٔ جعلی کلِ پاسخ را رد می‌کند."""

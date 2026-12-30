@@ -175,8 +175,14 @@ def target_size(width: int, height: int, short_side: int = 720,
     return (short_side, new_long, "fit") if portrait else (new_long, short_side, "fit")
 
 
-def build_filters(info: dict, cfg: dict) -> tuple[list[str], list[str], dict]:
-    """(filter chain, steps applied, expected output shape) for one source."""
+def build_filters(info: dict, cfg: dict, recolour: bool = False) -> tuple[list[str], list[str], dict]:
+    """(filter chain, steps applied, expected output shape) for one source.
+
+    ``recolour``: صحنه از موتورِ خودمان است و رنگش گفته نشده؛ به رنگِ مشترکِ گوشی و مرورگر می‌رسد. بی آن، فیلمِ ۷۲۰ و بزرگ‌تر روی گوشی تا ۱۹ پله از ۲۵۵ رنگِ دیگری داشت
+    (سبز و سرخ؛ سنجیده ۱۴۰۵/۱۰/۰۹)."""
+    from services.editing import sourcecolour
+
+    colour, fine = (sourcecolour.FROM_OURS, "+accurate_rnd+full_chroma_int+full_chroma_inp") if recolour else ("", "")
     chain: list[str] = []
     applied: list[str] = []
     if cfg.get("denoise"):
@@ -201,12 +207,14 @@ def build_filters(info: dict, cfg: dict) -> tuple[list[str], list[str], dict]:
     if fit == "cover":
         chain.append(
             f"scale={out_w}:{out_h}:force_original_aspect_ratio=increase"
-            f":force_divisible_by=2:flags=lanczos,crop={out_w}:{out_h}"
+            f":force_divisible_by=2:flags=lanczos{fine}{colour},crop={out_w}:{out_h}"
         )
         applied.append("upscale")
     elif fit == "fit":
-        chain.append(f"scale={out_w}:{out_h}:flags=lanczos")
+        chain.append(f"scale={out_w}:{out_h}:flags=lanczos{fine}{colour}")
         applied.append("upscale")
+    elif recolour:
+        chain.append(f"scale=flags=bicubic{fine}{colour}")
 
     sharpen = float(cfg.get("sharpen") or 0)
     if sharpen > 0:
@@ -215,7 +223,7 @@ def build_filters(info: dict, cfg: dict) -> tuple[list[str], list[str], dict]:
 
     # The output is cut to the source's exact length (-t), so the picture is
     # never shorter than the sound laid on it later.
-    chain.append("format=yuv420p")
+    chain.append("format=yuv420p" + (f",{sourcecolour.TAGGED}" if recolour else ""))
     return chain, applied, {"width": out_w, "height": out_h, "fps": out_fps}
 
 
@@ -339,7 +347,10 @@ def _enhance_once(source, out_path, cfg: dict) -> EnhanceResult:
         return EnhanceResult(ok=False, note=f"ویدیو خوانده نشد: {exc}"[:300],
                              settings=settings_used)
 
-    chain, applied, expected = build_filters(info, cfg)
+    from services.editing import sourcecolour
+
+    recolour = sourcecolour.ours(source)
+    chain, applied, expected = build_filters(info, cfg, recolour)
     if not any(step.startswith("interpolate") or step == "upscale" for step in applied):
         # Already at the target size and frame rate: re-encoding it only to
         # denoise and sharpen is not worth a generation of compression.
@@ -356,7 +367,7 @@ def _enhance_once(source, out_path, cfg: dict) -> EnhanceResult:
         command += ["-t", f"{duration:.3f}"]
     command += [
         "-c:v", "libx264", "-preset", str(cfg["preset"]), "-crf", str(int(cfg["crf"])),
-        "-pix_fmt", "yuv420p", "-profile:v", "high",
+        "-pix_fmt", "yuv420p", "-profile:v", "high", *(sourcecolour.TAGS if recolour else []),
         "-c:a", "copy", "-movflags", "+faststart", str(partial),
     ]
     try:

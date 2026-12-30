@@ -32,7 +32,7 @@ const DURATIONS = [0, 12, 15, 20, 30, 45, 60];
 const GROUP_FA: Record<string, string> = { structure: "ساختار", text: "متن", visual: "تصویر", audio: "صدا" };
 const KIND_ICON: Record<string, string> = { video: "🎞", image: "🖼", audio: "🎵" };
 
-type Choice = { recipe: string; platform: string; duration: number; pace: string; music: "auto" | "none" | string; background: "" | "keep" | "blur" | "color" | "image"; backgroundRef: string };
+type Choice = { recipe: string; platform: string; duration: number; pace: string; music: "auto" | "none" | string; background: "" | "keep" | "blur" | "color" | "image"; backgroundRef: string; narrator: "" | "on" | "off"; say: string };
 
 /**
  * هوک React «useCatalogue»: کاتالوگ.
@@ -195,7 +195,7 @@ export default function VideoDirector({ storeId, onOpenProject }: { storeId: str
   const [picked, setPicked] = useState<string[]>([]);
   const [sizesFor, setSizesFor] = useState<number | null>(null);
   const [prompt, setPrompt] = useState("");
-  const [choice, setChoice] = useState<Choice>({ recipe: "", platform: "", duration: 0, pace: "", music: "auto", background: "", backgroundRef: "" });
+  const [choice, setChoice] = useState<Choice>({ recipe: "", platform: "", duration: 0, pace: "", music: "auto", background: "", backgroundRef: "", narrator: "", say: "" });
   // خاموش تا وقتی تنظیمِ فروشگاه برسد: اگر پیش‌فرضِ مالک «خاموش» باشد و کسی پیش از رسیدنِ کاتالوگ «ساخت» را بزند، اعتبار خرج نشود
   const [useAi, setUseAi] = useState(false);
   /** تیکِ هوش مصنوعی تا وقتی کاربر دست نزده از «پیش‌فرضِ فروشگاه» می‌آید */
@@ -310,6 +310,8 @@ export default function VideoDirector({ storeId, onOpenProject }: { storeId: str
     if (choice.duration) override.duration = choice.duration;
     if (choice.pace) override.pace = choice.pace;
     if (choice.music === "none") override.music = false;
+    if (choice.narrator) override.narrator = choice.narrator === "on";
+    if (choice.narrator === "on" && choice.say.trim()) override.say = choice.say.trim();
     if (choice.background) override.background = choice.background;
     if (choice.background === "image" && choice.backgroundRef) override.background_ref = choice.backgroundRef;
     return { use_ai: useAi, preview, music_ref: choice.music !== "auto" && choice.music !== "none" ? choice.music : "", override };
@@ -508,6 +510,14 @@ export default function VideoDirector({ storeId, onOpenProject }: { storeId: str
                   {(bin?.audio ?? []).filter((a) => !/^گویندگی/.test(a.title)).map((a) => <option key={a.ref} value={a.ref}>{a.title}</option>)}
                 </select>
               </label>
+              <label className="dr-field"><span>صدای گوینده</span>
+                <select className="u-input" value={choice.narrator} onChange={(e) => setChoice({ ...choice, narrator: e.target.value as Choice["narrator"] })} data-testid="dr-narrator"
+                  title="برای فیلمی که در آن کسی حرف نمی‌زند؛ با همان صدایی که در تنظیماتِ صدای فروشگاه انتخاب کرده‌اید">
+                  <option value="">خودکار (اگر در دستور خواسته باشید)</option>
+                  <option value="on">گوینده معرفی کند</option>
+                  <option value="off">بدونِ گوینده</option>
+                </select>
+              </label>
               <label className="dr-field"><span>پس‌زمینهٔ پشتِ گوینده</span>
                 <select className="u-input" value={choice.background} onChange={(e) => setChoice({ ...choice, background: e.target.value as Choice["background"] })} data-testid="dr-background"
                   title="سوژه با پردازشِ گرافیکیِ سرورِ پردازش جدا می‌شود؛ اگر سرور خاموش باشد این مرحله در صف می‌ماند و خودکار انجام می‌شود">
@@ -527,6 +537,12 @@ export default function VideoDirector({ storeId, onOpenProject }: { storeId: str
                 </label>
               )}
             </div>
+            {choice.narrator === "on" && (
+              <label className="dr-field"><span>گوینده چه بگوید؟ (خالی بماند، خودش از روی دستور و مشخصاتِ کالا می‌نویسد)</span>
+                <textarea className="u-input" rows={3} maxLength={600} value={choice.say} onChange={(e) => setChoice({ ...choice, say: e.target.value })} data-testid="dr-say"
+                  placeholder="مثلاً: شیلنگِ حیاط هر بار گره می‌خورد؟ این آب‌پاش آب را نرم پخش می‌کند. برای قیمت پیام بدهید." />
+              </label>
+            )}
             <div className="dr-row">
               <label className="dr-check"><input type="checkbox" checked={useAi} onChange={(e) => { aiTouched.current = true; setUseAi(e.target.checked); }} disabled={!cat?.settings} data-testid="dr-use-ai" /> هوش مصنوعی کمک کند (درکِ دقیقِ دستور، تیتر، نقد)</label>
               <label className="dr-check"><input type="checkbox" checked={preview} onChange={(e) => setPreview(e.target.checked)} data-testid="dr-preview" /> پیش‌نمایشِ کم‌حجم بساز و نقد کن (فقط وقتی هوش مصنوعی جواب بدهد)</label>

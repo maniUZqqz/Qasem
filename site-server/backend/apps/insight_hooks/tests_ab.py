@@ -112,6 +112,48 @@ class AbApiTests(InsightCase):
         self.assertEqual(r.json()["key"], e["key"])
 
 
+class HoldTests(InsightCase):
+    """آزمایشِ بی‌پرش: سایتِ عمومی متنِ `<head>` را می‌گیرد و بعد از هر تغییرِ واقعی خبر می‌شود."""
+
+    def setUp(self):
+        """کشِ «آخرین فهرستِ خبرداده‌شده» از آزمونِ قبلی نماند."""
+        super().setUp()
+        from django.core.cache import cache
+
+        from .ab_api import HELD_KEY
+
+        cache.delete(HELD_KEY)
+        self.addCleanup(cache.delete, HELD_KEY)
+
+    def test_the_website_gets_the_head_text_without_logging_in(self):
+        """بی‌آزمایش خالی؛ با آزمایشِ در حال اجرا مسیر و انتخابگر هست، ولی نامِ آزمایش و متنِ نسخه‌ها نیست."""
+        from nm_insight import experiments as ex
+
+        anon = APIClient()
+        self.assertEqual(anon.get(BASE + "hold/").json(), {"js": ""})
+        ex.start(ex.save_experiment(payload()))
+        js = anon.get(BASE + "hold/").json()["js"]
+        self.assertIn('[["/pricing", "#buy"]]', js)
+        self.assertNotIn("دکمهٔ خرید سبز", js)
+        self.assertNotIn("همین حالا بخرید", js)
+
+    def test_the_website_is_told_only_when_the_list_really_changes(self):
+        """ساختنِ پیش‌نویس و ویرایشِ نامش سایت را تازه نمی‌کند؛ شروع و توقف هر کدام یک بار."""
+        from unittest.mock import patch
+
+        from nm_insight import experiments as ex
+
+        with patch("apps.cms.revalidate.ping") as ping:
+            exp = ex.save_experiment(payload())
+            exp.name = "نامِ دیگر"
+            exp.save()
+            self.assertEqual(ping.call_count, 0)
+            ex.start(exp)
+            self.assertEqual([c.args for c in ping.call_args_list], [("ab",)])
+            ex.stop(exp)
+            self.assertEqual(ping.call_count, 2)
+
+
 class AbServingTests(InsightCase):
     """ردیاب و پنل واقعاً نسخه را می‌دهند: `POST /insight/x`، چسبندگی، سایتِ منتشرشده، نتیجه."""
 

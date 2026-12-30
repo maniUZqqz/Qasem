@@ -75,6 +75,10 @@ class Plan(TimeStampedModel):
         }.get(metric, 0)
 
 
+#: عددی که در عمل هیچ‌وقت تمام نمی‌شود (سهمیهٔ دسترسیِ همیشگی)
+UNLIMITED = 10 ** 9
+
+
 class Subscription(TimeStampedModel):
     """One store's current plan and billing period."""
 
@@ -105,6 +109,16 @@ class Subscription(TimeStampedModel):
     bonus_captions = models.PositiveIntegerField(default=0)
 
     note = models.CharField(max_length=200, blank=True)
+
+    #: «دسترسی همیشگی»: فروشگاهی که پیش از راه افتادنِ اشتراک ساخته شده (یا پشتیبانی به آن بخشیده)
+    complimentary = models.BooleanField(
+        "دسترسی همیشگی و رایگان", default=False,
+        help_text="بدونِ سقف و بدونِ تاریخِ پایان؛ برای فروشگاه‌هایی که پیش از فروشِ اشتراک ساخته شده‌اند.",
+    )
+    #: پلنی که مشتری در سایت یا پنل خواسته ولی هنوز پولش را نداده
+    wanted_plan = models.ForeignKey(
+        Plan, verbose_name="پلنِ درخواستی", on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+    )
 
     class Meta:
         """تنظیماتِ فراداده‌ٔ مدل: نامِ فارسی «اشتراک»؛ ترتیب ['-created_at']."""
@@ -145,9 +159,11 @@ class Subscription(TimeStampedModel):
 
     @property
     def is_usable(self) -> bool:
-        """آیا فروشگاه اکنون می‌تواند از سهمیه استفاده کند؟ اشتراکِ فعال/آزمایشی در دورهٔ معتبر، یا
-        اشتراکِ پرداخت‌شدهٔ قبلی در مهلتِ تأخیر؛ آزمایشیِ تمام‌شده نه.
+        """آیا فروشگاه اکنون می‌تواند از سهمیه استفاده کند؟ دسترسیِ همیشگی، اشتراکِ فعال/آزمایشی در دورهٔ
+        معتبر، یا اشتراکِ پرداخت‌شدهٔ قبلی در مهلتِ تأخیر؛ آزمایشیِ تمام‌شده نه.
         """
+        if self.complimentary:
+            return True
         if self.status in (self.Status.ACTIVE, self.Status.TRIALING) and (
             self.period_end > timezone.now()
         ):
@@ -170,8 +186,28 @@ class Subscription(TimeStampedModel):
         }.get(metric, 0)
 
     def allowance(self, metric: str) -> int:
-        """سهمیهٔ کلِ این اشتراک برای یک معیار = سهمیهٔ پلن + هدیه."""
+        """سهمیهٔ کلِ این اشتراک برای یک معیار = سهمیهٔ پلن + هدیه؛ دسترسیِ همیشگی عملاً بی‌سقف است."""
+        if self.complimentary:
+            return UNLIMITED
         return self.plan.allowance(metric) + self.bonus(metric)
+
+    def lapse(self) -> None:
+        """دوره‌ای که تاریخش گذشته را می‌بندد تا پولِ یک ماه دسترسیِ همیشگی نشود.
+
+        آزمایشیِ تمام‌شده و اشتراکِ پولیِ گذشته از مهلت «منقضی» می‌شوند (تاریخِ پایان جلو نمی‌رود)؛
+        فقط پلنِ رایگان خودبه‌خود دورهٔ تازه می‌گیرد.
+        """
+        now = timezone.now()
+        if self.complimentary or self.period_end > now:
+            return
+        if self.status == self.Status.ACTIVE and not self.plan.price_toman:
+            self.roll_period()
+            return
+        if self.status == self.Status.TRIALING or (
+            self.status == self.Status.ACTIVE and now >= self.grace_until
+        ):
+            self.status = self.Status.EXPIRED
+            self.save(update_fields=["status", "updated_at"])
 
     def roll_period(self) -> None:
         """Start the next period. Usage rows are per-period, so nothing to reset."""

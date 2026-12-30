@@ -470,7 +470,7 @@ class SlaTests(InboxTestCase):
         self.assertEqual(sla.tick(), {"warned": 0, "breached": 1})
         self.assertEqual(sla.tick(), {"warned": 0, "breached": 0})
         titles = list(Notification.objects.filter(store=self.store).values_list("title", flat=True))
-        self.assertEqual(sum("SLA" in t for t in titles), 2)
+        self.assertEqual(sum("مهلتِ پاسخ" in t for t in titles), 2)
 
     def test_a_reply_stops_the_clock_and_records_how_long_it_took(self):
         """آزمون: «a reply stops the clock and records how long it took»"""

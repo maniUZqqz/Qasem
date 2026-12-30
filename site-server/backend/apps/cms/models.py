@@ -94,7 +94,7 @@ class Article(TimeStampedModel):
         help_text="یک جمله — همین در گوگل و زیر عنوان نشان داده می‌شود",
     )
     body = models.TextField(help_text="مارک‌داون")
-    author = models.CharField(max_length=120, default="تیم آپ‌مارکت")
+    author = models.CharField(max_length=120, default="تیم NMarketing")
     category = models.ForeignKey(
         Category, on_delete=models.PROTECT, related_name="articles",
     )
@@ -244,8 +244,8 @@ class SiteSettings(TimeStampedModel):
     blank because nobody opened the admin yet is worse than one with a default.
     """
 
-    name = models.CharField(max_length=80, default="آپ‌مارکت")
-    name_en = models.CharField(max_length=80, default="UpMarket")
+    name = models.CharField(max_length=80, default="NMarketing")
+    name_en = models.CharField(max_length=80, default="NMarketing")
     tagline = models.CharField(max_length=200, blank=True)
     tagline_en = models.CharField(max_length=200, blank=True)
     one_liner = models.CharField(max_length=300, blank=True)
@@ -584,7 +584,7 @@ class SeoRow(TimeStampedModel):
     page = models.ForeignKey(SeoPage, on_delete=models.CASCADE, related_name="rows")
     order = models.PositiveSmallIntegerField(default=1)
     aspect = models.CharField(max_length=120, verbose_name="از نظر")
-    us = models.CharField(max_length=300, verbose_name="آپ‌مارکت")
+    us = models.CharField(max_length=300, verbose_name="NMarketing")
     them = models.CharField(max_length=300, verbose_name="رقیب")
 
     class Meta:
@@ -683,7 +683,7 @@ class CaseStudy(TimeStampedModel):
 
     problem = models.TextField(verbose_name="مسئله‌ی کسب‌وکار")
     before = models.TextField(blank=True, verbose_name="قبل")
-    solution = models.TextField(blank=True, verbose_name="کاری که آپ‌مارکت کرد")
+    solution = models.TextField(blank=True, verbose_name="کاری که NMarketing کرد")
     process = models.TextField(blank=True, verbose_name="روند")
     outputs = models.TextField(blank=True, verbose_name="خروجی‌های تولیدشده")
     #: §34: «ادعاهای غیرقابل اثبات درباره افزایش فروش» — so results are the

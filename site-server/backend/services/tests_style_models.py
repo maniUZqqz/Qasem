@@ -1,5 +1,7 @@
 """آزمونِ «مدلِ مخصوصِ هر سبک»: فقط مدلِ نصب‌شده، گرافِ درست، و بی مدل همان FLUX."""
 
+from unittest import mock
+
 from django.test import SimpleTestCase
 
 from services.comfyui import style_models as S
@@ -9,7 +11,9 @@ ANIME = {"comfy_models": {"checkpoints": ["FLUX.1 [dev] FP8.safetensors", "anime
 
 class StyleModels(SimpleTestCase):
     def test_only_an_installed_model_is_used(self):
-        self.assertEqual(S.pick({"model": "sdxl_anime"}, ANIME).key, "sdxl_anime")
+        self.assertIsNone(S.pick({"model": "sdxl_anime"}, ANIME))                 # در مقایسه بدتر از FLUX بود، پس خودکار نیست
+        with mock.patch.object(S, "AUTOMATIC", frozenset({"sdxl_anime"})):
+            self.assertEqual(S.pick({"model": "sdxl_anime"}, ANIME).key, "sdxl_anime")
         self.assertIsNone(S.pick({"model": "sdxl_anime"}, {"comfy_models": {"checkpoints": ["FLUX.1 [dev] FP8.safetensors"]}}))
         self.assertIsNone(S.pick({"model": "sdxl_anime"}, {}))
         for hints in ({"model": "flux_dev", "alt_model": "sdxl_anime"}, {}, None):

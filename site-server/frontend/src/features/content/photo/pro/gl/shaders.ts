@@ -38,7 +38,8 @@ export const SH = {
    * تغییرِ اندازه (تصویر) و قرینه ⇒ بافتِ «پدشده». ۲) fxAlpha: آلفا ⇒ R (با جابه‌جاییِ دوخطیِ سایه). ۳) fxDilate: بیشینه روی دیسکِ
    * شعاعِ uS (هستهٔ ellipse ِ cv2: نیم‌پهنای ردیفِ dy = round(√(s²−dy²)))؛ شعاعِ بزرگ ⇒ چند گامِ ≤ ۱۲ پشتِ هم.
    * ۴) محو = همان blur ِ گاوسی (روی نسخهٔ ۱/f). ۵) fxFinal: سایه، درخشش، دورخط، پیکسل‌های لایه با «over» ِ معمولی و گردکردنِ
-   * نقشهٔ هر جلوه به ۸ بیت پس از ضرب در opacity (مثلِ fx.maps)؛ خروجی پیش‌ضرب‌شده.
+   * نقشهٔ هر جلوه به ۸ بیت پس از ضرب در opacity (مثلِ fx.maps)؛ خروجی پیش‌ضرب‌شده. جلوه‌های درونی (پوشش، درخشش، سایه؛ مثلِ
+   * fx.paint_inside) پیش از «over» رنگِ خودِ پیکسل‌های لایه را عوض می‌کنند و آلفا دست نمی‌خورد؛ fxInv = وارونهٔ آلفا برای درخششِ درونی.
    */
   fxPad: sh(`uniform sampler2D uT; uniform vec2 uOut; uniform vec2 uM; uniform vec2 uIn; uniform vec2 uFlip;
   void main(){
@@ -52,6 +53,8 @@ export const SH = {
   }`),
   fxAlpha: sh(`uniform sampler2D uT; uniform vec2 uOff;
   void main(){ float a = texture(uT, vUv - uOff).a; oc = vec4(a, a, a, a); }`),
+  fxInv: sh(`uniform sampler2D uT;
+  void main(){ float a = 1.0 - texture(uT, vUv).a; oc = vec4(a, a, a, a); }`),
   fxDilate: sh(`uniform sampler2D uT; uniform vec2 uPx; uniform float uS;
   void main(){
     int S = int(uS + 0.5);
@@ -65,7 +68,33 @@ export const SH = {
   fxFinal: sh(`uniform sampler2D uL; uniform sampler2D uSh; uniform sampler2D uGl; uniform sampler2D uSt;
   uniform vec3 uShC; uniform vec3 uGlC; uniform vec3 uStC; uniform vec3 uOp;
   uniform vec2 uOut; uniform vec2 uOff; uniform vec2 uPad;
+  uniform sampler2D uIg; uniform sampler2D uIn; uniform vec3 uIgC; uniform vec3 uInC; uniform vec3 uIop;
+  uniform vec3 uOv1; uniform vec3 uOv2; uniform vec4 uBox; uniform float uAng;
+  uniform sampler2D uSa; uniform sampler2D uSb; uniform sampler2D uBa; uniform sampler2D uBb;
+  uniform vec3 uSaC; uniform vec3 uBl; uniform vec3 uBd; uniform vec3 uPtC; uniform vec4 uPt; uniform vec4 uJop;
   float q(float a, float op){ return floor(a * op * 255.0 + 0.5) / 255.0; }
+  float cover(vec2 p){
+    float s = max(2.0, uPt.y); vec2 t = vec2(p.x * uPt.z + p.y * uPt.w, p.y * uPt.z - p.x * uPt.w) / s; t = t - floor(t) - 0.5;
+    if (uPt.x > 0.5 && uPt.x < 1.5) return clamp(0.5 - (length(t) - 0.3) * s, 0.0, 1.0);
+    vec2 b = clamp(0.5 - (abs(t) - 0.25) * s, 0.0, 1.0);
+    return uPt.x < 0.5 ? b.x : b.x * (1.0 - b.y) + b.y * (1.0 - b.x);
+  }
+  vec3 inside(vec3 c, vec2 uv){
+    if (uIop.x > 0.0) {
+      vec2 p = uv * uPad - uBox.xy - uBox.zw * 0.5; vec2 d = vec2(cos(uAng), sin(uAng));
+      float t = clamp(0.5 + dot(p, d) / max(1e-6, abs(uBox.z * d.x) + abs(uBox.w * d.y)), 0.0, 1.0);
+      c = mix(c, mix(uOv1, uOv2, t), uIop.x);
+    }
+    if (uJop.z > 0.0) c = mix(c, uPtC, cover(uv * uPad - uBox.xy - uBox.zw * 0.5) * uJop.z);
+    if (uJop.x > 0.0) c = mix(c, uSaC, q(abs(texture(uSb, uv).r - texture(uSa, uv).r), uJop.x));
+    if (uIop.y > 0.0) c = mix(c, uIgC, q(texture(uIg, uv).r, uIop.y));
+    if (uIop.z > 0.0) c = mix(c, uInC, q(1.0 - texture(uIn, uv).r, uIop.z));
+    if (uJop.y > 0.0) {
+      float d = texture(uBb, uv).r - texture(uBa, uv).r;
+      c = mix(c, uBd, q(max(0.0, -d), uJop.y)); c = mix(c, uBl, q(max(0.0, d), uJop.y));
+    }
+    return c;
+  }
   void main(){
     vec2 uv = (vUv * uOut + uOff) / uPad;
     vec3 pm = vec3(0.0); float ac = 0.0;
@@ -73,6 +102,8 @@ export const SH = {
     if (uOp.y > 0.0) { float al = q(texture(uGl, uv).r, uOp.y); pm = pm * (1.0 - al) + uGlC * al; ac = al + ac * (1.0 - al); }
     if (uOp.z > 0.0) { float al = q(texture(uSt, uv).r, uOp.z); pm = pm * (1.0 - al) + uStC * al; ac = al + ac * (1.0 - al); }
     vec4 L = texture(uL, uv);
+    if (uIop.x + uIop.y + uIop.z + uJop.x + uJop.y + uJop.z > 0.0 && L.a > 0.0) L.rgb = inside(L.rgb / L.a, uv) * L.a;
+    L *= uJop.w;
     pm = L.rgb + pm * (1.0 - L.a); ac = L.a + ac * (1.0 - L.a);
     oc = vec4(pm, ac);
   }`),

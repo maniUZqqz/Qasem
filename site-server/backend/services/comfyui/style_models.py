@@ -50,6 +50,16 @@ MODELS: dict[str, StyleModel] = {m.key: m for m in (
     StyleModel("zimage", "Z-Image Turbo", "zimage_turbo", (("unet", "z_image_turbo_bf16.safetensors"), ("clip", "qwen_3_4b_fp8_mixed.safetensors")), has_negative=False),
 )}
 
+#: مدلِ یکی‌کردنِ چهره (``apps/content/same_person.same_face``)؛ سبک نیست، پس در ``MODELS`` نمی‌آید
+FACE = StyleModel("flux2_face", "FLUX.2 klein (همان چهره)", "flux2_face", (("unet", "flux-2-klein-4b-fp8.safetensors"), ("clip", "qwen_3_4b_fp8_mixed.safetensors")), has_negative=False)
+
+#: همان مدل، بی عکس: چهرهٔ مرجعِ یک آدم فقط از روی متن (``same_person.portrait``)
+PORTRAIT = StyleModel("flux2_text", "FLUX.2 klein (چهرهٔ مرجع)", "flux2_text", FACE.files, has_negative=False)
+
+#: مدل‌هایی که بی‌پرسش جای FLUX می‌نشینند. خالی است، عمداً: ۱۴۰۵/۱۰/۰۷ Animagine کنارِ FLUX سنجیده شد و بدتر بود (برای «چای و خرما» یک دختر کشید،
+#: پوششِ خواسته‌شده را هم رعایت نکرد). مدلِ تازه فقط بعد از دیدنِ خروجیِ کنارِ هم این‌جا بیاید. همتای InstAI: ``production/pipeline.STYLE_WORKFLOWS``
+AUTOMATIC: frozenset = frozenset()
+
 
 def installed(model: StyleModel, caps: dict | None) -> bool:
     """آیا همهٔ فایل‌های این مدل روی گره هست؟ caps: گزارشِ گره (``comfy_models``)."""
@@ -60,7 +70,7 @@ def installed(model: StyleModel, caps: dict | None) -> bool:
 def pick(hints: dict | None, caps: dict | None = None) -> StyleModel | None:
     """مدلِ خودِ سبک اگر نصب است؛ None یعنی FLUX. هرگز خطا نمی‌دهد."""
     model = MODELS.get(str((hints or {}).get("model") or ""))
-    if model is None:
+    if model is None or model.key not in AUTOMATIC:
         return None
     try:
         if caps is None:

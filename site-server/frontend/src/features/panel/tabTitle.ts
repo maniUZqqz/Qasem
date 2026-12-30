@@ -42,6 +42,8 @@ export const PUBLIC_LABELS: Record<string, string> = {
   "/forgot-password": "فراموشیِ رمز",
   "/reset-password": "تغییرِ رمز",
   "/changelog": "چه چیزی تازه است",
+  "/account": "حساب من",
+  "/support": "پشتیبانی",
 };
 
 type Entry = { page: PanelPage; pattern: string; depth: number };
@@ -85,6 +87,7 @@ export function registryPageFor(pathname: string): PanelPage | null {
 export function pageLabelFor(pathname: string): string | null {
   const path = normalizePath(pathname);
   if (PUBLIC_LABELS[path]) return PUBLIC_LABELS[path];
+  if (/^\/stores\/[^/]+\/invoices\/[^/]+$/.test(path)) return "فاکتور";
   const page = registryPageFor(path);
   if (!page) return null;
   // «مشخصات» به‌تنهایی در تب معنا ندارد؛ زبانه‌های صفحهٔ محصول پیشوند می‌گیرند

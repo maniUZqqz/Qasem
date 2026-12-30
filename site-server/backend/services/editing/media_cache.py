@@ -189,7 +189,7 @@ def cleanup(max_bytes: int = DEFAULT_MAX_BYTES, max_age_days: float = DEFAULT_MA
 
 def _info(path) -> dict:
     """{duration, has_audio, has_video, width, height} from ffprobe, in Persian errors."""
-    from services.video.ffmpeg import VideoProcessingError, probe
+    from services.video.ffmpeg import VideoProcessingError, probe, shown_size
 
     _stat(path)
     try:
@@ -206,7 +206,7 @@ def _info(path) -> dict:
             info["has_audio"] = True
         elif stream.get("codec_type") == "video" and not info["has_video"]:
             info["has_video"] = True
-            info["width"], info["height"] = int(stream.get("width") or 0), int(stream.get("height") or 0)
+            info["width"], info["height"] = shown_size(stream)
     return info
 
 
@@ -426,31 +426,61 @@ def _estimate_bpm(env: np.ndarray, beats_s: list[float], fps: float) -> float | 
     zero_lag = float(np.dot(x, x))
     if zero_lag <= 1e-9:
         return None
+    size = min(x.size // 2, int(fps * 60 / 60) * 4 + 8)
+    ac = np.array([float(np.dot(x[:-k], x[k:])) if k else zero_lag for k in range(size)]) / zero_lag
+    ac = np.convolve(np.pad(ac, 1, mode="edge"), [0.25, 0.5, 0.25], mode="valid")          # one step of the envelope is 5 % of a fast beat: a peak between two steps still counts
     best_lag, best_score, best_ac = None, 0.0, 0.0
-    for lag in range(max(2, int(fps * 60 / 200)), int(fps * 60 / 60) + 1):
-        if lag >= x.size // 2:
+    for lag in np.arange(max(2.0, fps * 60 / 200), fps * 60 / 60 + 0.01, 0.1):
+        if lag * 4 >= size - 1:
             break
-        ac = float(np.dot(x[:-lag], x[lag:])) / zero_lag
+        # a beat comes back after one, two and four beats. One lag alone is fooled by syncopation: a track at 126 was measured as 86 (its strongest single echo is 3 half-beats)
+        one, two, four = (float(np.interp(lag * m, np.arange(size), ac)) for m in (1, 2, 4))
         bpm = 60.0 * fps / lag
         prior = math.exp(-0.5 * (math.log2(bpm / 120.0) / 0.7) ** 2)          # people tap near 120
-        score = ac * prior
+        score = (one + two + four) / 3 * prior
         if score > best_score:
-            best_lag, best_score, best_ac = lag, score, ac
+            best_lag, best_score, best_ac = float(lag), score, max(one, two, four)
     if best_lag is None or best_ac < 0.12:
         return None
-    period = best_lag / fps
-    iois = np.diff(np.asarray(beats_s))
-    near = iois[(iois > period * 0.75) & (iois < period * 1.25)]
-    if near.size >= 3:
-        period = float(np.median(near))
-    bpm = 60.0 / period
+    # the echo after 16 beats tells the length of one beat sixteen times more exactly
+    for m in (8, 16):
+        near = [k for k in range(int((best_lag - 0.35 * 4 / m) * m), int((best_lag + 0.35 * 4 / m) * m) + 2) if 0 < k < x.size // 2]
+        if near:
+            far = [float(np.dot(x[:-k], x[k:])) for k in near]
+            best_lag = near[int(np.argmax(far))] / m
+    bpm = 60.0 * fps / best_lag
+    if bpm >= 120 and float(np.median(np.diff(np.asarray(beats_s)))) > 1.7 * 60.0 / bpm:
+        bpm /= 2                                               # a slow song: its notes come only on every second «beat»
     return round(bpm, 1) if 50.0 <= bpm <= 220.0 else None
 
 
+def _track_grid(env: np.ndarray, bpm: float | None, fps: float) -> list[int]:
+    """ضربانِ خودِ آهنگ (نه هر ضربه): زنجیره‌ای با فاصلهٔ تقریباً یکسان که از بیشترین ضربه‌ها می‌گذرد (برنامه‌ریزیِ پویای الیس، ۲۰۰۷)."""
+    if not bpm or env.size < int(fps * 4):
+        return []
+    period = 60.0 / bpm * fps
+    power = env.astype(np.float64) / (float(env.std()) + 1e-9)
+    power = np.convolve(np.pad(power, 2, mode="edge"), [0.1, 0.2, 0.4, 0.2, 0.1], mode="valid")
+    steps = np.arange(int(round(period * 0.8)), int(round(period * 1.25)) + 1)
+    cost = -100.0 * np.log(steps / period) ** 2
+    best, came = power.copy(), np.full(env.size, -1)
+    for i in range(int(steps[-1]), env.size):
+        ways = best[i - steps] + cost
+        j = int(np.argmax(ways))
+        best[i], came[i] = power[i] + ways[j], i - steps[j]
+    i = int(env.size - period + np.argmax(best[-int(period):])) if env.size > period else int(np.argmax(best))
+    out = []
+    while i >= 0:
+        out.append(int(i))
+        i = int(came[i])
+    return out[::-1]
+
+
 def beats(path, *, max_beats: int = 400) -> dict:
-    """{"beats": [seconds …], "bpm": float | None, "duration": s} — onsets of the music (CapCut-style beat sync)."""
+    """{"beats": [seconds …], "grid": [seconds …], "bpm": float | None, "duration": s}: `beats` = every onset of the music (CapCut-style beat sync),
+    `grid` = its even pulse, the one a foot taps to (empty when the music has none)."""
     max_beats = max(1, min(2000, int(max_beats)))
-    dest = cache_dir() / f"{_key(path, 'beats', mb=max_beats)}.beats.json"
+    dest = cache_dir() / f"{_key(path, 'beats', mb=max_beats, v=3)}.beats.json"
     hit = _read_json(dest)
     if hit is not None:
         return hit
@@ -465,7 +495,9 @@ def beats(path, *, max_beats: int = 400) -> dict:
         fps = BEAT_SR / BEAT_HOP
         idx = _pick_onsets(env, fps, max_beats)
         times = [round((i * BEAT_HOP + BEAT_FRAME / 2) / BEAT_SR, 3) for i in idx]
-        result = {"beats": times, "bpm": _estimate_bpm(env, times, fps),
+        bpm = _estimate_bpm(env, times, fps)
+        grid = [round((i * BEAT_HOP + BEAT_FRAME / 2) / BEAT_SR, 3) for i in _track_grid(env, bpm, fps)][:1200]
+        result = {"beats": times, "grid": grid, "bpm": bpm,
                   "duration": round(info["duration"] or env.size / fps, 3)}
         _write_atomic(dest, json.dumps(result).encode("utf-8"))
         _maybe_cleanup()

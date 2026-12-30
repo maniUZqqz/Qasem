@@ -332,7 +332,10 @@ class PolicyAPITests(TestCase):
             self.assertTrue(narration["local"], "local-only, narrated externally")
             self.assertTrue(narration["engine"])
         else:
-            self.assertIn("لوکال", narration["reason"])
+            from apps.common.friendly_errors import has_developer_words
+
+            self.assertTrue(narration["reason"])                      # مشتری جملهٔ ساده می‌بیند، نه نامِ موتور و فایل
+            self.assertFalse(has_developer_words(narration["reason"]))
 
     def test_invalid_mode_is_rejected(self):
         """آزمون: invalid mode is rejected. وضعیتِ مورد انتظار: 400."""

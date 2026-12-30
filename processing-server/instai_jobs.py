@@ -40,7 +40,7 @@ import threading
 import time
 import urllib.request
 
-VERSION = "1.0"
+VERSION = "1.1"
 REPO = "maniUZqqz/Instai"
 BRANCH = "main"
 IS_WIN = sys.platform.startswith("win")
@@ -62,7 +62,105 @@ STATE_FA = {
     "starting": "InstAI روشن شد و بستهٔ خودش را آماده می‌کند (بار اول چند دقیقه)",
     "waiting_running": "نسخهٔ تازهٔ InstAI هست ولی InstAI روشن است؛ با STOP.bat و START.bat (یا بعد از خاموش شدنش) خودکار نصب می‌شود",
     "failed": "به‌روزرسانیِ InstAI شکست خورد؛ خودش دوباره تلاش می‌کند",
+    "worker_ok": "کارگرِ InstAI روشن است و کارهای سایتِ InstAI را انجام می‌دهد",
+    "worker_starting": "کارگرِ InstAI روشن شد و خودش را آماده می‌کند (بعد از نسخهٔ تازه چند دقیقه)",
+    "worker_updating": "نسخهٔ تازهٔ InstAI هست؛ کارگرش بعد از کارِ فعلی خودش به‌روز می‌شود",
+    "worker_off": "کارگرِ InstAI خاموش است",
 }
+
+# ───────────────────────────────────────────── 1.1: the hidden worker of InstAI's website
+#: پوشهٔ دادهٔ کارگر (START-WORKER.bat)، فایلِ جفت‌سازی، حال و فرمان؛ همتای InstAI: instai/remote/control.py
+WORKER_DATA = "data-worker"
+WORKER_FRESH_S = 60.0
+WORKER_RETRY_S = 300.0
+WORKER_LOG_MAX = 5000000
+
+
+def worker_dir(folder):
+    """پوشهٔ دادهٔ کارگر، اگر این رایانه با سایتِ InstAI جفت شده باشد؛ وگرنه رشتهٔ خالی. ورودی: folder."""
+    d = os.path.join(folder, WORKER_DATA) if folder else ""
+    return d if d and (read_json(os.path.join(d, "worker.json"), {}) or {}).get("token") else ""
+
+
+def worker_now(folder, now=None):
+    """حالِ کارگر از now.json: {alive, state, task, recent, paused, server, version…}؛ جفت نشده ⇒ None. فایلِ کهنه یعنی کارگر روشن نیست.
+
+    ورودی: folder، now؛ خروجی: dict | None."""
+    d = worker_dir(folder)
+    if not d:
+        return None
+    st = read_json(os.path.join(d, "now.json"), {}) or {}
+    st = dict(st) if isinstance(st, dict) else {}
+    try:
+        age = (now if now is not None else _now()) - float(st.get("at") or 0)
+    except (TypeError, ValueError):
+        age = 1e9
+    st["alive"] = age < WORKER_FRESH_S
+    if not st["alive"]:
+        st.update(state="off", task=None)
+    return st
+
+
+def worker_order(folder, **kw):
+    """یک فرمان را در control.json می‌گذارد؛ کلیدِ None برداشته می‌شود (مکث و بسته شدن جدا از هم‌اند). خروجی: نوشته شد یا نه."""
+    d = worker_dir(folder)
+    if not d:
+        return False
+    p = os.path.join(d, "control.json")
+    o = read_json(p, {}) or {}
+    o = dict(o) if isinstance(o, dict) else {}
+    for k, v in kw.items():
+        if v is None:
+            o.pop(k, None)
+        else:
+            o[k] = v
+    try:
+        if not o:
+            if os.path.exists(p):
+                os.remove(p)
+            return True
+        with open(p + ".tmp", "w", encoding="utf-8") as fh:
+            json.dump(o, fh, ensure_ascii=False)
+        os.replace(p + ".tmp", p)
+        return True
+    except OSError:
+        return False
+
+
+def hold_worker(until, by, requeue=True, folder=None):
+    """مکثِ کارگرِ InstAI تا until (ثانیهٔ یونیکس؛ ۰ = تا «ادامه»). requeue: کارِ در حالِ اجرا هم به صفِ سایت برمی‌گردد. خروجی: bool."""
+    f = folder or (get_service().folder or get_service().remembered())
+    return worker_order(f, pause_until=float(until or 0), by=str(by or "")[:80], requeue=bool(requeue))
+
+
+def release_worker(folder=None):
+    """پایانِ مکثِ کارگرِ InstAI. خروجی: bool."""
+    f = folder or (get_service().folder or get_service().remembered())
+    return worker_order(f, pause_until=None, by=None, requeue=None)
+
+
+def start_worker(folder, popen=subprocess.Popen):
+    """START-WORKER.bat پنهان: خودش به‌روز می‌شود، بسته‌هایش را می‌سنجد و عامل را روشن نگه می‌دارد؛ خروجی‌اش در data-worker/logs/worker.log. فقط ویندوز.
+
+    ورودی: folder، popen؛ خروجی: bool."""
+    if not IS_WIN or not os.path.isfile(os.path.join(folder, "START-WORKER.bat")):
+        return False
+    logs = os.path.join(folder, WORKER_DATA, "logs")
+    env = dict(os.environ)
+    env.pop("INSTAI_NO_UPDATE", None)
+    env.update(INSTAI_NO_BROWSER="1", INSTAI_NO_PAUSE="1", PYTHONIOENCODING="utf-8")
+    try:
+        os.makedirs(logs, exist_ok=True)
+        path = os.path.join(logs, "worker.log")
+        if os.path.exists(path) and os.path.getsize(path) > WORKER_LOG_MAX:
+            os.replace(path, path + ".old")
+        with open(path, "ab") as fh:
+            popen(["cmd", "/c", "START-WORKER.bat"], cwd=folder, env=env, stdin=subprocess.DEVNULL, stdout=fh, stderr=subprocess.STDOUT,
+                  creationflags=0x08000000 | 0x00000200, close_fds=True)         # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP: outlives an update of this agent
+        return True
+    except OSError as e:
+        log("could not start the InstAI worker: %s" % e)
+        return False
 
 
 def log(msg):
@@ -403,6 +501,7 @@ class Service:
         self.updating = False
         self.checked_at = 0.0
         self.others = []
+        self.worker_started = 0.0
 
     # -- switches
     def sync_on(self):
@@ -454,7 +553,7 @@ class Service:
                 pass
 
     # -- one look
-    def tick(self, now=None, update=run_update, start=start_instai, get_remote=remote_version):
+    def tick(self, now=None, update=run_update, start=start_instai, get_remote=remote_version, start_paired=start_worker):
         """یک گامِ نگهداریِ سرویسِ InstAI: نسخهٔ راه‌دور را می‌سنجد، در صورتِ نیاز به‌روز و راه‌اندازی
         می‌کند.
 
@@ -481,6 +580,8 @@ class Service:
         if not self.sync_on():
             self.state = "disabled"
             return self.state
+        if worker_dir(self.folder):
+            return self._tick_worker(now, stale, start_paired)
         if needs and info["running"]:
             self.state = "waiting_running"
             return self.state
@@ -494,6 +595,28 @@ class Service:
             self.started_this_run = True
             self.started_at = now if start(self.folder) else self.started_at
         self.state = self._derive(now, info)
+        return self.state
+
+    def _tick_worker(self, now, stale, start):
+        """1.1: این رایانه با سایتِ InstAI جفت است: کارگرِ پنهانش همیشه روشن می‌ماند و وسطِ کار به‌روز نمی‌شود. خودِ استودیو (START.bat) این‌جا روشن نمی‌شود.
+
+        ورودی: now، stale (نسخهٔ گیت‌هاب تازه‌تر است)، start؛ خروجی: وضع."""
+        w = worker_now(self.folder, now) or {}
+        if w.get("alive"):
+            self.worker_started = 0.0
+            if stale:
+                worker_order(self.folder, quit=True)          # it closes after its task; START-WORKER.bat then updates and starts it again
+            self.state = "worker_updating" if stale else "worker_ok"
+            return self.state
+        if not self.start_on():
+            self.state = "worker_off"
+            return self.state
+        grace = STARTING_GRACE_S if stale or self.failures else WORKER_RETRY_S
+        if not self.worker_started or now - self.worker_started > grace:
+            self.failures = self.failures + 1 if self.worker_started else 0
+            log("starting the InstAI worker in %s" % self.folder)
+            self.worker_started = now if start(self.folder) else 0.0
+        self.state = "worker_starting" if self.worker_started else "worker_off"
         return self.state
 
     def _derive(self, now, info):
@@ -579,7 +702,8 @@ class Service:
             msg_fa += ": " + (self.last_update.get("tail") or "")[-160:]
         if st == "waiting_running" and not i.get("start_bat_has_updater"):
             msg_fa = "پوشهٔ InstAI قدیمی است و خودش را به‌روز نمی‌کند، ولی InstAI روشن است؛ بعد از خاموش شدنش خودکار به‌روز می‌شود"
-        return {"found": bool(self.folder), "dir": self.folder, "version": i.get("version", ""), "github": self.remote, "mode": i.get("mode", ""),
+        w = worker_now(self.folder) if self.folder else None
+        return {"worker": {k: w.get(k) for k in ("alive", "state", "server", "version", "online")} if w else None, "found": bool(self.folder), "dir": self.folder, "version": i.get("version", ""), "github": self.remote, "mode": i.get("mode", ""),
                 "has_updater": bool(i.get("start_bat_has_updater")), "running": bool(i.get("running")), "running_version": i.get("running_version"),
                 "state": st, "message_fa": msg_fa, "selftest": i.get("selftest"), "last_update": self.last_update, "others": self.others[:3],
                 "sync": self.sync_on(), "checked_at": int(self.checked_at) if self.checked_at else 0, "module": VERSION}

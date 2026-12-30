@@ -438,6 +438,53 @@ class AgentAudioTests(unittest.TestCase):
         self.assertTrue(out["clips"][0]["ok"])
         self.assertTrue(os.path.getsize(j.out("sample.wav")) > 44 and os.path.getsize(j.out("ref.wav")) > 44)
 
+    def test_moss_clone_listens_to_its_own_sentence(self):
+        """جملهٔ آزمونِ صدای تازه شنیده می‌شود: واژهٔ غلط ⇐ دوباره گفتن، و سهمِ خطا در نتیجه می‌آید."""
+        said = ["سلام این صدای نو است", "سلام این صدای تو است", "سلام این صدای تو است"]
+        ear = mock.Mock()
+        ear.available.return_value = True
+        ear.hear.side_effect = ["چیز دیگری شنیده شد", *said[:1]]
+        j, _ = self.job("voice.clone", {"engine": "moss-fa", "name": "nm-s1-v3", "clips": [], "reference": "moss_ref.wav",
+                                        "consent": {"given": True, "text": "رضایت"}, "sample_text": "سلام این صدای نو است"},
+                        {"moss_ref.wav": wav(12)})
+        with mock.patch.object(agent, "EAR", ear):
+            agent.h_voice_clone(j)
+        out = json.load(open(j.out("clone.json"), encoding="utf-8"))
+        self.assertEqual((out["check"], out["wrong"]), (0.0, []))
+        self.assertEqual(ear.hear.call_count, 2, "the bad take is said again")
+        self.assertTrue(os.path.getsize(j.out("sample.wav")) > 44)
+
+    def test_a_persons_voice_starts_with_less_of_the_persian_layer(self):
+        """کلونِ مشتری و صدای آمادهٔ هر کسی جز مانا: قدرتِ کم، و فقط با واژهٔ غلط بیشتر؛ مانا دست‌نخورده می‌ماند."""
+        self.assertIsNone(agent.moss_strength({"voice": "preset:mana"}, 0))
+        self.assertIsNone(agent.moss_strength({}, None))
+        self.assertEqual([agent.moss_strength({"voice": "kit:arash"}, n) for n in (0, 1, 2)], [0.5, 0.65, 0.8])
+        self.assertEqual(agent.moss_strength({"reference": "moss_ref.wav", "voice": "mana"}, None), 0.65)
+        self.assertEqual(agent.moss_strength({"reference": "x.wav", "strength": 0.9}, 0), 0.9)
+        asked, real = [], agent.audio_run
+
+        def run(kind, url, body, **kw):
+            """همان اجرا، با یادداشتِ قدرتِ خواسته‌شده."""
+            asked.append(body.get("strength", "—"))
+            return real(kind, url, body, **kw)
+
+        def speak(payload, heard):
+            """یک گفتار با گوشی که این‌ها را می‌شنود."""
+            ear, lines = mock.Mock(), list(heard)
+            ear.available.return_value = bool(heard)
+            ear.hear.side_effect = lambda _p: lines.pop(0)
+            j, _ = self.job("voice.tts", {"engine": "moss-fa", "text": "کشتی سفید آمد", **payload}, {"moss_ref.wav": wav(12)})
+            asked.clear()
+            with mock.patch.object(agent, "EAR", ear), mock.patch.object(agent, "audio_run", run):
+                agent.h_moss_tts(j)
+            return list(asked)
+
+        check = {"check": {"want": "کشتی سفید آمد", "takes": 3}}
+        clone = {"reference": "moss_ref.wav", "clone": True}
+        self.assertEqual(speak({**clone, **check}, ["کشتی سفید آمد"]), [0.5])
+        self.assertEqual(speak({**clone, **check}, ["بله", "نه", "کشتی سفید آمد"]), [0.5, 0.65, 0.8])
+        self.assertEqual(speak(clone, []), [0.65], "nobody listens: the middle strength, once")
+
     def test_sound_effect(self):
         """آزمون: «sound effect»"""
         j, _ = self.job("voice.sfx", {"prompt": "light rain on a window", "seconds": 45})

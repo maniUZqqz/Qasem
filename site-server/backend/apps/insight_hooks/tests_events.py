@@ -23,7 +23,7 @@ from . import events
 from .tasks import flush_gently, rearm_unpaid_payments
 from .tests_base import UA_DESKTOP, InsightCase
 
-PAYMENT = {"PERIOD_DAYS": 30, "GRACE_DAYS": 3, "CALLBACK_BASE": "http://testserver", "PANEL_URL": "http://panel",
+PAYMENT = {"SANDBOX": True, "PERIOD_DAYS": 30, "GRACE_DAYS": 3, "CALLBACK_BASE": "http://testserver", "PANEL_URL": "http://panel",
            "MANUAL_ACCOUNT_INFO": "IR-TEST", "ZARINPAL_MERCHANT_ID": ""}
 
 

@@ -5,7 +5,9 @@
 چه می‌کند: کلیپ‌ها را به ``vguard_engine.py`` می‌دهد (پایتونِ محیطِ multiangle: numpy + OpenCV + onnxruntime؛ محیطِ تازه‌ای
 ساخته نمی‌شود) و مشاهده‌های فریم‌به‌فریم را برمی‌گرداند. حکم و قانون در سایت است (services/video/guard_core.py).
 ورودیِ ``vguard.scan``: payload ``{"videos": ["a.mp4", ...]}`` (حداکثر ۴) و همان فایل‌ها؛ خروجی: ``observations_<i>.json``.
-که صدا می‌زند: agent.py (``vguard_jobs.register``). مدل‌ها: downloads/vguard.json (~۲۱۰ مگابایت، Apache-2.0).
+با ``payload.unbrand`` نشانِ برندی که مدل روی لباس کشیده در ``clean_<i>.mp4`` پاک می‌شود (``brandmark.py``)؛ ``payload.own`` نامِ عکسِ کالای مشتری است.
+که صدا می‌زند: agent.py (``vguard_jobs.register``). مدل‌ها: downloads/vguard.json (~۲۱۰ مگابایت، Apache-2.0)؛
+شمارندهٔ دست (بستهٔ جدا، ۲۰۴ مگابایت) اختیاری است: تا نیاید نگهبان مثلِ قبل کار می‌کند و فقط دستِ سوم را نمی‌بیند.
 ضربانِ نود: ``caps["vguard_ready"]`` تا True نشود سایت کار را به این نود نمی‌دهد و خطِ تولید مثلِ قبل کار می‌کند.
 اجرا روی CPU است تا با ComfyUI سرِ حافظهٔ کارت دعوا نکند (``NM_VGUARD_PROVIDER=dml`` برای کارت)، ``NM_VGUARD=0`` خاموشش می‌کند.
 """
@@ -18,7 +20,7 @@ import time
 
 import multiangle_jobs
 
-VERSION = "1.0"
+VERSION = "1.1"
 HERE = os.path.dirname(os.path.abspath(__file__))
 ENGINE = os.path.join(HERE, "vguard_engine.py")
 KIND_SCAN = "vguard.scan"
@@ -33,6 +35,9 @@ FILES = (
     ("vguard", "face_recognition_sface_2021dec.onnx", 38696353),
     ("multiangle", "face_detection_yunet_2023mar.onnx", 232589),
 )
+#: شمارندهٔ دست (Grounding DINO tiny)؛ نبودنش نگهبان را از کار نمی‌اندازد (``vguard_engine.HANDS_FILE``)
+PKG_HANDS = "vguard-hands"
+HANDS = ("vguard", "grounding_dino_tiny_uint8.onnx", 203824675)
 _INSTALL = {"note": ""}
 
 
@@ -41,10 +46,10 @@ def enabled():
     return (os.environ.get("NM_VGUARD") or "1").strip().lower() not in ("0", "off", "no", "false")
 
 
-def missing_files(data_root):
+def missing_files(data_root, files=FILES):
     """فایل‌های مدلی که هنوز کامل نیستند."""
     out = []
-    for sub, name, size in FILES:
+    for sub, name, size in files:
         try:
             have = os.path.getsize(os.path.join(data_root, "models", sub, name))
         except OSError:
@@ -66,13 +71,15 @@ def ensure_installed(agent):
 
     همیشه زیرِ قاعدهٔ دانلودِ سایت: «فقط دستی» یا بیرون از بازه ⇒ چیزی شروع نمی‌شود (دانلودِ دستی از پنل جداست)."""
     dl = getattr(agent, "DOWNLOADS", None)
-    if dl is None or not dl.available() or not missing_files(getattr(agent, "DATA", "")):
+    data = getattr(agent, "DATA", "")
+    wanted = ([PKG] if missing_files(data) else []) + ([PKG_HANDS] if missing_files(data, (HANDS,)) else [])
+    if dl is None or not dl.available() or not wanted:
         return "ok"
     allowed = getattr(agent, "download_allowed", None)
     if allowed is None or not allowed():
         _INSTALL["note"] = "waiting for the site's download rule"
         return _INSTALL["note"]
-    _INSTALL["note"] = str(dl.start([PKG], "vguard: automatic install"))
+    _INSTALL["note"] = str(dl.start(wanted, "vguard: automatic install"))
     return _INSTALL["note"]
 
 
@@ -88,15 +95,26 @@ def _installer(agent):
         time.sleep(900)
 
 
-def _engine(job, agent, videos, outs):
-    """موتور را اجرا می‌کند، پیشرفت را می‌رساند و با لغو/مهلت می‌کشد ⇒ خلاصهٔ NMRESULT."""
+def _ffmpeg(agent):
+    """ffmpeg ِ همین رایانه یا متنِ خالی (آن وقت نشانِ برند پاک نمی‌شود و سنجش مثلِ قبل می‌ماند)."""
+    try:
+        import edit_render
+
+        return edit_render.ffmpeg_exe(agent) or ""
+    except Exception as exc:  # noqa: BLE001 - وارسیِ اضافه است
+        print("vguard: ffmpeg lookup failed: %s" % exc, flush=True)
+        return ""
+
+
+def _engine(job, agent, videos, outs, extra=()):
+    """موتور را اجرا می‌کند، پیشرفت را می‌رساند و با لغو/مهلت می‌کشد ⇒ خلاصهٔ NMRESULT. ``extra``: گزینه‌های بیشترِ خطِ فرمان."""
     py = multiangle_jobs.find_python(agent)[0]
     if py is None or missing_files(agent.DATA):
         raise agent.JobError("DOWNLOADING: the whole-frame video guard is still being installed on this node | "
                              "نگهبانِ فریم‌ها هنوز نصب نشده است")
     cmd = [py, "-X", "utf8", ENGINE, "--models", os.path.join(agent.DATA, "models"),
            "--provider", "dml" if os.environ.get("NM_VGUARD_PROVIDER") == "dml" else "cpu",
-           "--video"] + videos + ["--out"] + outs
+           "--video"] + videos + ["--out"] + outs + list(extra)
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=job.dir,
                             env=dict(os.environ, PYTHONUTF8="1", PYTHONUNBUFFERED="1"),
                             creationflags=multiangle_jobs.NO_WINDOW)
@@ -137,7 +155,10 @@ def run_scan(job, agent):
             raise agent.JobError("input file %s is not in the job package" % name, retryable=False)
         videos.append(path)
     outs = [job.out("observations_%d.json" % i) for i in range(len(names))]
-    info = _engine(job, agent, videos, outs)
+    ff = _ffmpeg(agent) if job.payload.get("unbrand") else ""
+    own = job.input_path(str(job.payload.get("own") or "")) if ff else None
+    extra = (["--ffmpeg", ff] + (["--own", own] if own else []) + ["--clean"] + [job.out("clean_%d.mp4" % i) for i in range(len(names))]) if ff else []
+    info = _engine(job, agent, videos, outs, extra)
     return {"primary": "observations_0.json", "engine": "vguard", "videos": len(names), "frames": info.get("frames"),
             "provider": info.get("provider")}
 
@@ -176,7 +197,8 @@ def register(agent, handlers):
             """ضربان + vguard / vguard_ready."""
             out = orig(self)
             try:
-                out.update({"vguard": True, "vguard_version": VERSION, "vguard_ready": ready(agent)})
+                out.update({"vguard": True, "vguard_version": VERSION, "vguard_ready": ready(agent),
+                            "vguard_hands": not missing_files(getattr(agent, "DATA", ""), (HANDS,))})
             except Exception as exc:  # noqa: BLE001 - ضربان باید برود
                 out["vguard"] = False
                 print("vguard: capabilities could not be read: %s" % exc, flush=True)

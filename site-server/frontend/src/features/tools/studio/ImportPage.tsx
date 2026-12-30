@@ -9,6 +9,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import FilePick from "../../../components/FilePick";
 import Icon from "../../../components/Icon";
 import { Alert, Button, Card, ErrorBox, Field, Input } from "../../../components/ui";
 import { api, fieldErrors, pUrl, studioError } from "./api";
@@ -99,11 +100,9 @@ export default function ImportPage() {
           </div>
           {src === "zip" ? (
             <div>
-              <input
-                type="file"
+              <FilePick
                 accept=".zip,application/zip"
                 onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-                className="u-input"
               />
               {errors.zip && (
                 <p className="mt-1 text-xs" style={{ color: "var(--bad)" }}>

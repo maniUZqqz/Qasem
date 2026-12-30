@@ -49,6 +49,7 @@ class SubscriptionSerializer(serializers.ModelSerializer):
             "id", "plan", "status", "period_start", "period_end",
             "days_left", "is_usable", "cancel_at_period_end",
             "bonus_video_seconds", "bonus_images", "bonus_captions",
+            "complimentary",
         ]
 
 

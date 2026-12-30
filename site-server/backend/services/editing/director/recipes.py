@@ -18,7 +18,7 @@ Craft rules baked in (they are what a pro editor does by habit):
 """
 from __future__ import annotations
 
-from . import analyze
+from . import adcut, analyze, narrator
 from .brief import PLATFORMS, RECIPES
 
 #: key → knobs. `pace` overrides the brief's only when the brief did not ask for one explicitly.
@@ -71,7 +71,7 @@ def build_plan(brief: dict, assets: list[dict], an: dict, *, variant: str = "a",
     ctx = {"brief": brief, "assets": assets, "an": an, "v": v, "pace": pace, "music": music_ref, "plat": PLATFORMS[brief["platform"]]}
     steps = [step("set_format", {"preset": ctx["plat"]["preset"]}, f"قاب برای {ctx['plat']['title']}")]
     steps += fn(ctx)
-    return steps
+    return narrator.steps_for(brief, steps, step)
 
 
 # ----------------------------------------------------------------------------- shared blocks
@@ -183,9 +183,22 @@ def _beat_cut(ctx: dict) -> list[dict]:
 # ----------------------------------------------------------------------------- recipes
 
 
+def _real_footage(ctx: dict, *, chronological: bool = False) -> list[dict]:
+    """Several real takes and nobody talking in them: `adcut` writes the whole advert (a few photos may follow the film). `[]` = not that kind of
+    material (mostly photos, a talk)."""
+    videos = [a["ref"] for a in ctx["assets"] if a.get("kind") == "video"]
+    others = [a for a in ctx["assets"] if a.get("kind") == "image"]
+    if not videos or len(others) > len(videos) or ctx["an"]["has_speech"]:
+        return []
+    return adcut.plan(ctx, step, chronological=chronological, stills=[a["ref"] for a in others][:3])
+
+
 def _showcase(ctx: dict) -> list[dict]:
     """دستورِ پختِ «نمایشِ محصول»."""
     an, b, plat = ctx["an"], ctx["brief"], ctx["plat"]
+    cut = _real_footage(ctx)
+    if cut:
+        return cut
     refs = _visual_refs(ctx["assets"])
     segs = analyze.pick_segments(an, refs, _body_target(ctx), plat["shot"], ctx["pace"])
     steps = _clip_steps(segs, ctx, why="قوی‌ترین لحظه اول آمد و بقیه نماها پشتِ سرِ هم چیده شد")
@@ -203,6 +216,9 @@ def _showcase(ctx: dict) -> list[dict]:
 def _unboxing(ctx: dict) -> list[dict]:
     """دستورِ پختِ «جعبه‌گشایی»."""
     an, plat = ctx["an"], ctx["plat"]
+    cut = _real_footage(ctx, chronological=True)
+    if cut:
+        return cut
     refs = _visual_refs(ctx["assets"])
     segs = analyze.pick_segments(an, refs, max(_body_target(ctx), 12.0), plat["shot"], "normal", chronological=True)
     steps = _clip_steps(segs, ctx, why="ترتیبِ فیلمِ شما حفظ شد")
@@ -250,6 +266,9 @@ def _before_after(ctx: dict) -> list[dict]:
 def _sale(ctx: dict) -> list[dict]:
     """دستورِ پختِ «حراج/تخفیف»."""
     an, b, plat = ctx["an"], ctx["brief"], ctx["plat"]
+    cut = _real_footage({**ctx, "pace": "fast", "brief": {**b, "look": b.get("look") or "vivid"}})
+    if cut:
+        return cut
     refs = _visual_refs(ctx["assets"])
     segs = analyze.pick_segments(an, refs, _body_target(ctx), plat["shot"], "fast")
     steps = _clip_steps(segs, ctx, why="برش‌های تند برای حس فروش")

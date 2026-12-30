@@ -423,7 +423,7 @@ class CopyGuardTests(SimpleTestCase):
         rows = copy_guard.suggested_lines(SimpleNamespace(name="هر نامی", brand_pack="chagher"))
         texts = [r["text"] for r in rows]
         self.assertIn("با چغر چغر تر شو", texts)
-        self.assertIn("پیش‌نویسِ برنامه در کمتر از یک دقیقه", texts)
+        self.assertIn("پیش‌نویسِ برنامه در یکی دو دقیقه", texts)
         self.assertTrue(all(r["source"] != "generic" for r in rows[:4]))
         self.assertTrue(all("brand-facts" in r["source"] for r in rows[:4]))
         other = copy_guard.suggested_lines(SimpleNamespace(name="چغر", brand_pack=""))          # نام به‌تنهایی چیزی نمی‌دهد

@@ -29,6 +29,8 @@ class MotionAsset(TimeStampedModel):
 
     class Meta:
         """تنظیماتِ Django برای «MotionAsset»: ordering."""
+        verbose_name = "تصویرِ موشن"
+        verbose_name_plural = "تصویرهای موشن"
         ordering = ["-created_at"]
 
     def __str__(self):
@@ -107,6 +109,8 @@ class MotionRender(TimeStampedModel):
 
     class Meta:
         """تنظیماتِ Django برای «MotionRender»: ordering، indexes."""
+        verbose_name = "فیلمِ موشن"
+        verbose_name_plural = "فیلم‌های موشن"
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["store", "-created_at"])]
 

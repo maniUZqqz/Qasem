@@ -210,6 +210,8 @@ def publish_scheduled_job(publish_job_id):
     not — ends as a FAILED row with a reason and a notification; nothing may
     leave the row RUNNING for ever.
     """
+    from apps.billing import services as billing
+
     from . import scheduling
     from .models import PublishJob
 
@@ -231,6 +233,8 @@ def publish_scheduled_job(publish_job_id):
 
     campaign = publish_job.campaign
     try:
+        if not billing.feature_allowed(campaign.store, "publishing"):
+            return _scheduled_failed(publish_job, billing.feature_message(campaign.store, "publishing"))
         if not scheduling.publishable(campaign):
             return _scheduled_failed(
                 publish_job,

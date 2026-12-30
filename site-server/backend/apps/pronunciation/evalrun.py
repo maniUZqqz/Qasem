@@ -102,6 +102,18 @@ def _priority(run) -> int:
     return PRIORITY_USER if run.created_by_id else PRIORITY_AUTO
 
 
+#: سنجشِ خودکار فقط شب شروع می‌شود (وقتِ تهران)
+NIGHT_WINDOW = "02:00-07:00"
+
+
+def _window(run) -> str:
+    """بازهٔ مجازِ شروعِ کارهای این سنجش. ورودی: EvalRun؛ خروجی: str (خالی = هر ساعتی).
+
+    سنجشِ خودکار ده‌ها کارِ چنددقیقه‌ای است. اولویتِ آخر کافی نبود: صبحِ ۱۴۰۵/۱۰/۰۹ وقتی کارِ دیگری در صفِ NM نبود شروع شد و کارت را از
+    فیلمی که برنامهٔ دیگرِ همان سیستم می‌ساخت گرفت. سنجشی که کاربر خودش زده همان لحظه انجام می‌شود."""
+    return "" if run.created_by_id else NIGHT_WINDOW
+
+
 def start(user, store, engine: str, *, voice: str = "", sample: str = "quick", depth: str = "") -> EvalRun:
     """یک اجرای ارزیابیِ تلفظ را برای یک موتور/صدا می‌سازد و در نخِ پس‌زمینه شروع می‌کند.
 
@@ -161,7 +173,7 @@ def _enqueue_node(run: EvalRun, engine: str, voice: str, rows, store, depth: str
         ids = {r[0] for r in rows[i:i + CHUNK]}
         part = [it for it in items if it["id"] in ids]
         job = compute.enqueue_durable("voice.pron_eval", {"engine": engine, "voice": voice, "language": "fa", "items": part},
-                                      store=None, origin="pron_eval", priority=_priority(run), timeout_s=2400)
+                                      store=None, origin="pron_eval", priority=_priority(run), window=_window(run), timeout_s=2400)
         uids.append(str(job.uid))
     run.jobs = uids
     run.message = "کارها در صفِ ماندگارِ سرورِ پردازش‌اند؛ با روشن شدنِ آن خودکار انجام می‌شوند."
@@ -281,7 +293,7 @@ def _edge_synth(run_id: int, items: list[dict]) -> None:
             part = files[i:i + CHUNK * 2]
             inputs = {f["name"]: str(folder / f["name"]) for f in part}
             job = compute.enqueue_durable("voice.pron_asr", {"engine": "edge", "voice": run.voice, "files": part}, inputs,
-                                          origin="pron_eval", priority=_priority(run), timeout_s=2400)
+                                          origin="pron_eval", priority=_priority(run), window=_window(run), timeout_s=2400)
             uids.append(str(job.uid))
         run.jobs = uids
         run.state = EvalRun.State.WAITING

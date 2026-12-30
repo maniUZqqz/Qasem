@@ -59,7 +59,7 @@ const fa: Solution[] = [
         desc: "نور و پس‌زمینه اصلاح می‌شود ولی خود محصول دست‌نخورده می‌ماند.",
       },
     ],
-    features: ["استودیوی تصویر", "موتور کپشن", "ایجنت فروش", "انتشار خودکار"],
+    features: ["استودیوی تصویر", "موتور کپشن", "ایجنت فروش", "کمپین و انتشار"],
     example: {
       before: "عکس کفش روی موکت، با نور زرد لامپ اتاق.",
       after: "همان کفش، روی پس‌زمینه‌ی تمیز با نور استودیویی و کپشن آماده‌ی پست.",
@@ -67,7 +67,7 @@ const fa: Solution[] = [
     workflow: [
       "محصولات را یک بار وارد می‌کنید",
       "برای هرکدام پوستر و کپشن می‌گیرید",
-      "تأیید می‌کنید و منتشر می‌شود",
+      "تأیید می‌کنید و منتشرش می‌کنید",
       "ایجنت جواب دایرکت‌ها را می‌دهد",
     ],
   },
@@ -206,7 +206,7 @@ const en: Solution[] = [
         desc: "Lighting and background are fixed; the product itself is left alone.",
       },
     ],
-    features: ["Image studio", "Caption engine", "Sales agent", "Auto publishing"],
+    features: ["Image studio", "Caption engine", "Sales agent", "Campaigns and publishing"],
     example: {
       before: "A shoe on the carpet, lit by a yellow ceiling bulb.",
       after: "The same shoe on a clean background in studio light, with the caption written.",
@@ -214,7 +214,7 @@ const en: Solution[] = [
     workflow: [
       "Add your products once",
       "Generate a poster and caption for each",
-      "Approve, and it publishes",
+      "Approve, then publish",
       "The agent handles the direct messages",
     ],
   },

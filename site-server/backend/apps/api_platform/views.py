@@ -33,6 +33,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
+from apps.billing import guards as billing_guards
 from apps.jobs.models import Job
 from apps.jobs.serializers import JobSerializer
 from apps.jobs.services import dispatch_job
@@ -192,6 +193,10 @@ class SalesAgentAPI(PublicAPIView):
         if self.is_sandbox:
             product = Product.objects.filter(store=self.store).first()
             return Response(sandbox.sales_agent(self.store, product, text))
+
+        denied = billing_guards.require_feature(self.store, "sales_agent")
+        if denied:
+            return denied
 
         # The caller identifies their own end user. Threads are per external
         # id so a conversation has history, which is what makes the agent

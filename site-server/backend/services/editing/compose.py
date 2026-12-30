@@ -32,7 +32,7 @@ import logging
 from dataclasses import dataclass, field
 
 from . import color as color_module
-from . import keyframes, transitions
+from . import keyframes, sourcecolour, transitions
 from .errors import TimelineError
 from .timeline import Clip, TextClip, Timeline, Track, _atempo, _effect_fragment, _f, cut_segments
 
@@ -77,6 +77,29 @@ def _q(x: float) -> str:
     return f"{x:.3f}"
 
 
+def frame_time(t: float, fps: float) -> float:
+    """زمانِ نزدیک‌ترین قاب به ثانیهٔ `t`."""
+    return round(t * fps) / fps
+
+
+def shown(a: float, b: float, fps: float) -> str:
+    """«از قابِ a تا پیش از قابِ b» برای `enable`: مرزها وسطِ دو قاب می‌افتند، پس در هر قاب دقیقاً یکی از دو قطعهٔ کنارِ هم روشن است.
+
+    Written as plain seconds (`between(t,1.904,…)`), a cut that is not on the frame grid — every cut on a music beat — belonged to neither clip for one
+    frame: the outgoing one had run out, the incoming one was not on yet, and the film flashed black (found 1405/10/09 in a real advert)."""
+    h = 0.5 / fps
+    return f"enable='between(t,{frame_time(a, fps) - h:.4f},{frame_time(b, fps) - h:.4f})'"
+
+
+#: ثانیه (روی خطِ زمان) فیلمِ بیشتر برای حرکتِ آهستهٔ نرم؛ `shown` لایه را سرِ وقت می‌بندد
+INBETWEEN_AHEAD = 0.2
+
+
+def moved_to(at: float, fps: float) -> str:
+    """`setpts` که لایه را درست روی قابِ شروعش می‌گذارد (بی‌گرد کردن، ffmpeg رو به پایین می‌بُرد)."""
+    return f"setpts=PTS+round({frame_time(at, fps):.6f}/TB)"
+
+
 def _even(x: float) -> int:
     """عدد را به نزدیک‌ترین زوجِ ≥۲ (کف) می‌برد (اندازهٔ پیکسل باید زوج باشد)."""
     return max(2, int(x) // 2 * 2)
@@ -85,24 +108,12 @@ def _even(x: float) -> int:
 @functools.lru_cache(maxsize=128)
 def _source_size(path: str) -> tuple[int, int]:
     """Displayed (width, height) of a video file — a phone clip with a rotation tag is shown turned, and so is its matte."""
-    from services.video.ffmpeg import probe
+    from services.video.ffmpeg import probe, shown_size
 
     info = probe(path)
     for stream in info.get("streams", []):
         if stream.get("codec_type") == "video" and stream.get("width"):
-            w, h = int(stream["width"]), int(stream["height"])
-            rot = 0
-            try:
-                rot = int(float((stream.get("tags") or {}).get("rotate") or 0))
-            except (TypeError, ValueError):
-                rot = 0
-            for side in stream.get("side_data_list") or []:
-                if "rotation" in side:
-                    try:
-                        rot = int(float(side["rotation"]))
-                    except (TypeError, ValueError):
-                        pass
-            return (h, w) if abs(rot) % 180 == 90 else (w, h)
+            return shown_size(stream)
     raise TimelineError("ابعادِ ویدیو خوانده نشد.")
 
 
@@ -209,7 +220,7 @@ class Builder:
         if self.alpha:
             self.parts.append(f"color=c=black@0:s={self.W}x{self.H}:r={self.fps}:d={length:.3f},format=yuva420p[{base}]")
         else:
-            self.parts.append(f"color=c=black:s={self.W}x{self.H}:r={self.fps}:d={length:.3f}[{base}]")
+            self.parts.append(f"color=c=black:s={self.W}x{self.H}:r={self.fps}:d={length:.3f},format=yuv420p,{sourcecolour.TAGGED}[{base}]")
         current = base
         self.plan_mattes()
         for track in tl.tracks:
@@ -220,7 +231,7 @@ class Builder:
         if self.alpha:
             self.parts.append(f"[{current}]format=yuva444p10le[{final}]")
         else:
-            self.parts.append(f"[{current}]null[{final}]")
+            self.parts.append(f"[{current}]{sourcecolour.BACK},format=yuv420p[{final}]")          # every slice of the film leaves with the same colour and says so
         return final
 
     def plan_mattes(self) -> None:
@@ -274,7 +285,7 @@ class Builder:
             self.parts.append(f"[{full_m}]format=gray{tail}[{gm}]")
         k1, k2, ka, m2, am, out = (self.lab(x) for x in ("mk", "mk", "mk", "mk", "mx", "mv"))
         self.parts.append(f"[{full_a}]split[{k1}][{k2}];[{k1}]alphaextract[{ka}];[{ka}][{gm}]blend=all_mode=multiply[{m2}];[{k2}][{m2}]alphamerge[{am}]")
-        self.parts.append(f"[{current}][{am}]overlay=x=0:y=0:enable='between(t,{_q(vs)},{_q(ve)})':eof_action=pass[{out}]")
+        self.parts.append(f"[{current}][{am}]overlay=x=0:y=0:{shown(vs, ve, self.fps)}:eof_action=pass[{out}]")
         self.matte_used.add(id(m))
         return out
 
@@ -352,7 +363,7 @@ class Builder:
         if not chain:
             return current
         keep, fx0, fx, out = self.lab("ak"), self.lab("af"), self.lab("ax"), self.lab("av")
-        enable = f"enable='between(t,{_q(t_from)},{_q(t_to)})'"
+        enable = shown(t_from, t_to, self.fps)
         self.parts.append(f"[{current}]split=2[{keep}][{fx0}]")
         self.parts.append(f"[{fx0}]" + ",".join(chain) + f"[{fx}]")
         if clip.opacity >= 0.999:
@@ -360,7 +371,7 @@ class Builder:
         else:
             a, b = self.lab("aa"), self.lab("ab")
             self.parts.append(f"[{keep}]format=gbrp[{a}];[{fx}]format=gbrp[{b}]")
-            self.parts.append(f"[{a}][{b}]blend=all_mode=normal:all_opacity={clip.opacity:.3f}:{enable},format=yuv420p[{out}]")
+            self.parts.append(f"[{a}][{b}]blend=all_mode=normal:all_opacity={clip.opacity:.3f}:{enable},{sourcecolour.BACK},format=yuv420p[{out}]")
         return out
 
     # ---------------------------------------------------------------- layer
@@ -391,7 +402,7 @@ class Builder:
         cur = src if src is not None else f"{idx}:v"
         if clip.matte_file and src is None and clip.kind == "video":
             cur = self.apply_matte(clip, idx, seek)
-        ch: list[str] = []
+        ch: list[str] = [x for x in [sourcecolour.tag_fix(clip.source) if clip.kind == "video" and src is None else ""] if x]
 
         def flush(out: str | None = None) -> None:
             """بخشِ انباشته را به خروجی می‌ریزد و حالت را برای ادامه آماده می‌کند."""
@@ -412,6 +423,8 @@ class Builder:
                    f"tpad=stop_mode=clone:stop_duration={_q(length + 0.1)}", f"trim=duration={_q(length)}", "setpts=PTS-STARTPTS"]
         elif len(segs) == 1:
             a, b, v = segs[0]
+            if self.fps_filter(clip, segs).startswith("minterpolate") and pad_tail <= 0.001 and not reverse:
+                b += INBETWEEN_AHEAD * v                         # a picture in between needs the next real one: without it the last two frames stood still
             ch += [f"trim={_q(a - seek)}:{_q(b - seek)}",
                    f"setpts=(PTS-STARTPTS)/{_f(v)}" if abs(v - 1) > 1e-6 else "setpts=PTS-STARTPTS"]
         else:
@@ -449,13 +462,15 @@ class Builder:
         if clip.flip_v:
             ch.append("vflip")
         bw, bh = _even(W * clip.width), _even(H * clip.height)
+        hdr = sourcecolour.hdr_steps(clip.source, self.file_opt) if clip.kind == "video" and src is None else []
+        same = "" if hdr else ":out_color_matrix=bt709:out_range=tv"             # the resize that is needed anyway also brings the colour to the common one
         if clip.fit == "cover":
-            ch.append(f"scale={bw}:{bh}:force_original_aspect_ratio=increase,crop={bw}:{bh}")
+            ch.append(f"scale={bw}:{bh}{same}:force_original_aspect_ratio=increase,crop={bw}:{bh}")
         elif clip.fit == "contain":
-            ch.append(f"scale={bw}:{bh}:force_original_aspect_ratio=decrease,pad={bw}:{bh}:(ow-iw)/2:(oh-ih)/2:color=black")
+            ch.append(f"scale={bw}:{bh}{same}:force_original_aspect_ratio=decrease,pad={bw}:{bh}:(ow-iw)/2:(oh-ih)/2:color=black")
         else:
-            ch.append(f"scale={bw}:{bh}")
-        ch.append("setsar=1")
+            ch.append(f"scale={bw}:{bh}{same}")
+        ch += [*hdr, "setsar=1"]
         if reverse and clip.kind == "video":
             ch += ["reverse", "setpts=PTS-STARTPTS"]
         if clip.lens:                                          # اصلاحِ اعوجاجِ لنز (k1 < 0 = بشکه‌ای را صاف می‌کند، k1 > 0 = بالشتکی را)
@@ -512,7 +527,9 @@ class Builder:
                 ch.append(f"format={'rgba' if keyed else 'yuva420p'},colorchannelmixer=aa={clip.opacity:.3f}")
 
         # 6 · into time, then rotate / scale around the centre -------------------
-        ch.append(f"setpts=PTS+{_q(at)}/TB")
+        # the source's own frame rate decides how many frames the piece has: often one too few for its place. The last picture is held; `shown` ends it.
+        ch.append(f"tpad=stop_mode=clone:stop_duration={2.0 / fps:.4f}")
+        ch.append(moved_to(at, fps))
         tvar = f"(t-{_q(at)}+{_q(off_start)})"
         smax = max(0.05, min(8.0, 3.0 * W / bw, 3.0 * H / bh))
         rot_keys, scale_keys = kf.get("rot"), kf.get("scale")
@@ -527,6 +544,8 @@ class Builder:
             else:
                 s = _f(min(smax, clip.scale))
                 ch += ["format=rgba", f"scale=w='max(2,trunc(iw*{s}/2)*2)':h='max(2,trunc(ih*{s}/2)*2)'"]
+        if not self.alpha and (clip.kind == "image" or clip.color or clip.lut_file or clip.effects or any(x.startswith("format=rgba") for x in ch)):
+            ch.append(sourcecolour.BACK)                       # the steps above worked in RGB
         flush()
         return cur
 
@@ -593,7 +612,7 @@ class Builder:
                               f"[{k2}][{m2}]alphamerge[{out}]")
         else:
             lay = self.lab("k")
-            self.parts.append(f"[{cur}]format=yuva420p[{lay}];[{lay}][{m}]alphamerge[{out}]")
+            self.parts.append(f"[{cur}]{sourcecolour.BACK},format=yuva420p[{lay}];[{lay}][{m}]alphamerge[{out}]")
         return out
 
     def bezier_mask(self, clip: Clip, m: str, bw: int, bh: int, off_start: float, length: float) -> str:
@@ -642,7 +661,7 @@ class Builder:
                 ye = f"y='{H}*({_f(cy)}+{pye})-h/2+({_f(ay)})-{sc}*(({_f(ax)})*sin{ang}+({_f(ay)})*cos{ang})'"
         else:
             xe, ye = f"x={int(W * clip.x)}", f"y={int(H * clip.y)}"
-        enable = f"enable='between(t,{_q(t_from)},{_q(t_to)})'"
+        enable = shown(t_from, t_to, self.fps)
         out = self.lab("v")
         fmt = fmt or (":format=auto" if self.alpha else "")
         if clip.blend == "normal" or clip.blend not in _BLEND:
@@ -650,10 +669,10 @@ class Builder:
             return out
         neutral, mode = _BLEND[clip.blend]
         canvas, full, a, b = self.lab("n"), self.lab("f"), self.lab("g"), self.lab("h")
-        self.parts.append(f"color=c={neutral}:s={self.W}x{self.H}:r={self.fps}:d={max(0.1, self.tl.length):.3f}[{canvas}]")
+        self.parts.append(f"color=c={neutral}:s={self.W}x{self.H}:r={self.fps}:d={max(0.1, self.tl.length):.3f},format=yuv420p,{sourcecolour.TAGGED}[{canvas}]")
         self.parts.append(f"[{canvas}][{layer}]overlay={xe}:{ye}:{enable}:eof_action=pass[{full}]")
         self.parts.append(f"[{current}]format=gbrp[{a}];[{full}]format=gbrp[{b}]")
-        self.parts.append(f"[{a}][{b}]blend=all_mode={mode}:{enable},format=yuv420p[{out}]")
+        self.parts.append(f"[{a}][{b}]blend=all_mode={mode}:{enable},{sourcecolour.BACK},format=yuv420p[{out}]")
         return out
 
     # --------------------------------------------------------- transitions
@@ -710,7 +729,7 @@ class Builder:
             piece = self.layer(clip, idx, seek, segs, clip.reverse, at=0.0, off_start=off, length=piece_len, fades=False,
                                pad_head=pad_head, pad_tail=pad_tail, src=nested_src)
             canvas, out = self.lab("w"), self.lab("o")
-            self.parts.append(f"color=c=black:s={W}x{H}:r={fps}:d={_q(d + 0.1)}[{canvas}]")
+            self.parts.append(f"color=c=black:s={W}x{H}:r={fps}:d={_q(d + 0.1)},format=yuv420p,{sourcecolour.TAGGED}[{canvas}]")
             vs, ve = 0.0, d + 0.1
             placed = self.place(canvas, piece, clip, vs, ve, at=0.0, off_start=off)
             self.parts.append(f"[{placed}]trim=duration={_q(d)},setpts=PTS-STARTPTS,format=yuv420p[{out}]")
@@ -730,8 +749,8 @@ class Builder:
                 name = "fade"
                 self.notes.append("برشِ مورف در پیش‌نویسِ سریعِ روی سایت به محو تبدیل می‌شود؛ در خروجیِ نهایی هست.")
             self.parts.append(f"[{labels[0]}][{labels[1]}]xfade=transition={name}:duration={_q(d)}:offset=0[{x}]")
-        self.parts.append(f"[{x}]setpts=PTS+{_q(cut - half)}/TB[{shifted}]")
-        self.parts.append(f"[{current}][{shifted}]overlay=x=0:y=0:enable='between(t,{_q(cut - half)},{_q(cut + half)})':eof_action=pass[{out}]")
+        self.parts.append(f"[{x}]tpad=stop_mode=clone:stop_duration={2.0 / fps:.4f},{moved_to(cut - half, fps)}[{shifted}]")
+        self.parts.append(f"[{current}][{shifted}]overlay=x=0:y=0:{shown(cut - half, cut + half, fps)}:eof_action=pass[{out}]")
         return out
 
     # ---------------------------------------------------------------- text

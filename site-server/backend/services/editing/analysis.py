@@ -260,6 +260,9 @@ def window_stats(path, start: float, end: float, work_dir, *, tag: str = "window
 
     from services.video.ffmpeg import FFMPEG, _run
 
+    from .sourcecolour import look_filter
+
+    pre_filter = ",".join(x for x in (pre_filter, look_filter(path)) if x)       # the light of the picture as the renderer will show it (HDR, missing tag)
     work = Path(work_dir) / "shots"
     work.mkdir(parents=True, exist_ok=True)
     images = []

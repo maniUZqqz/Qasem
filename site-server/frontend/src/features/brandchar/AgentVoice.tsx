@@ -3,7 +3,7 @@
  * نمادهای اصلی: type AgentCard، useBrandAgent()، AgentAvatar()، AgentVoiceBanner().
  * وابسته به: features/brandchar/api.ts.
  * استفاده می‌شود در: features/customers/ChatPage.tsx، features/inbox/InboxLayout.tsx،
- * features/inbox/ThreadPane.tsx، features/stores/InboxPage.tsx.
+ * features/inbox/ThreadPane.tsx.
  */
 
 import { useEffect, useState } from "react";

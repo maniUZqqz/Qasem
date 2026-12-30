@@ -47,7 +47,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       type: "article",
       title: post.title,
       description: post.description,
-      publishedTime: post.date,
       authors: [post.author],
       tags: post.tags,
     },
@@ -107,7 +106,7 @@ export default async function Post({ params }: Props) {
             className="muted mt-md"
             style={{ paddingBottom: 24, borderBottom: "1px solid var(--line)" }}
           >
-            {post.author} · {post.date} · {fa(post.readingMinutes)} دقیقه مطالعه
+            {post.author} · {fa(post.readingMinutes)} دقیقه مطالعه
           </div>
         </div>
       </section>

@@ -26,7 +26,7 @@ function Slider({ label, value, min, max, step, onLive, onCommit, testId, hint }
   label: string; value: number; min: number; max: number; step: number; onLive: (v: number) => void; onCommit: (v: number) => void; testId: string; hint?: string;
 }) {
   return (
-    <label className="fx-row" title={hint}>
+    <label className="fxr-row" title={hint}>
       <span className="fx-label">{label}</span>
       <input type="range" min={min} max={max} step={step} value={value} data-testid={testId}
         onChange={(e) => onLive(Number(e.target.value))}

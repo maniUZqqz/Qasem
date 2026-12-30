@@ -3,7 +3,7 @@
 
 چرا: مدلِ شنیدن (Whisper) هم‌صداها را غلط می‌نویسد و نیم‌فاصله ندارد؛ ویدیوی اباوان «موزره باقو و گل خانه» و ویدیوی چغر «شروع را یگانست»
 زیرنویس شد (۱۴۰۵/۱۰/۰۵). مدلِ متن با واژه‌های خودِ فروشگاه املا را پیشنهاد می‌دهد و این‌جا فقط پیشنهادِ **هم‌صدا** پذیرفته می‌شود؛ واژهٔ تازه،
-حذفِ واژه و عوض شدنِ عدد رد می‌شود. مدل در دسترس نبود ⇒ همان واژه‌های خام (زیرنویس هیچ‌وقت برای این مرحله نمی‌ماند).
+حذفِ واژه و عوض شدنِ عدد، نفی و زمانِ فعل رد می‌شود (قاعده: `respell.pairs`، با InstAI یکی). مدل در دسترس نبود ⇒ همان واژه‌های خام (زیرنویس هیچ‌وقت برای این مرحله نمی‌ماند).
 """
 from __future__ import annotations
 
@@ -11,12 +11,12 @@ import logging
 import re
 from difflib import SequenceMatcher
 
+from . import respell
+
 logger = logging.getLogger(__name__)
 
 #: بیشترین واژه‌ای که یک گفتار برای تصحیح می‌فرستد (گفتارِ خیلی بلند کارت را چند دقیقه می‌گیرد) و اندازهٔ هر پرسش
 MAX_WORDS, BATCH = 900, 130
-#: کمترین شباهتِ صدای «شنیده» و «پیشنهاد» برای پذیرفتنِ یک تکه
-SAME_SOUND = 0.78
 
 #: حرف‌های هم‌صدا و نزدیک به هم یکی می‌شوند؛ ع و همزه خوانده نمی‌شوند
 _SOUND = str.maketrans({"غ": "ق", "ذ": "ز", "ض": "ز", "ظ": "ز", "ص": "س", "ث": "س", "ح": "ه", "ط": "ت", "پ": "ب", "آ": "ا", "أ": "ا", "إ": "ا",
@@ -135,7 +135,9 @@ def hint(store, limit: int = 300) -> str:
 
 
 def _accept(old: list[dict], proposed: str) -> tuple[list[tuple[list[dict], list[str]]], int]:
-    """تکه‌های عوض‌شده را یکی‌یکی می‌سنجد. خروجی: ([(واژه‌های شنیده، واژه‌های نهایی)…]، شمارِ تکه‌های پذیرفته)."""
+    """تکه‌های عوض‌شده را یکی‌یکی می‌سنجد. خروجی: ([(واژه‌های شنیده، واژه‌های نهایی)…]، شمارِ تکه‌های پذیرفته).
+
+    تا ۱۴۰۵/۱۰/۰۸ فقط «۷۸ در صد شباهتِ صدا» لازم بود و «نمی‌تواند ⇐ می‌تواند»، «ندارد ⇐ دارد» و «می‌شود ⇐ می‌شد» هم رد می‌شد؛ یعنی زیرنویس می‌توانست برعکسِ حرفِ گوینده شود."""
     new = [t for t in str(proposed or "").replace("«", "").replace("»", "").split() if sound(t)]
     a = [_NOT_LETTER.sub("", w["w"]) for w in old]
     b = [_NOT_LETTER.sub("", t) for t in new]
@@ -144,11 +146,12 @@ def _accept(old: list[dict], proposed: str) -> tuple[list[tuple[list[dict], list
         heard, wanted = old[i1:i2], new[j1:j2]
         if tag == "equal":
             out += [([w], [t]) for w, t in zip(heard, wanted)]
-        elif tag == "replace" and alike(" ".join(w["w"] for w in heard), " ".join(wanted)) >= SAME_SOUND:
-            out.append((heard, wanted))
-            good += 1
-        elif heard:                                   # حذف یا جایگزینیِ ناهم‌صدا ⇒ همان که شنیده شد
-            out += [([w], [w["w"]]) for w in heard]
+            continue
+        at = i1
+        for k, n, j, m in (respell.pairs([w["w"] for w in old], new, i1, i2, j1, j2) if tag == "replace" else []):
+            out += [([w], [w["w"]]) for w in old[at:k]] + [(old[k:k + n], new[j:j + m])]
+            good, at = good + 1, k + n
+        out += [([w], [w["w"]]) for w in old[at:i2]]      # حذف یا جایگزینیِ ناهم‌صدا ⇒ همان که شنیده شد
     return out, good
 
 

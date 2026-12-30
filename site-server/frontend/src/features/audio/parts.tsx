@@ -6,12 +6,21 @@
  */
 
 import { Alert, Badge } from "../../components/ui";
+import { useAuth } from "../auth/AuthContext";
 import { AudioOverview, EngineKey, VoiceOption } from "./api";
 
-/** Is this engine usable right now? When not, the exact fix (run Download-Models.bat, start the node …). */
+/**
+ * Is this engine usable right now? Staff see the engine, its node, its licence and the exact fix (run
+ * Download-Models.bat, start the node …); a shop only learns that something has to wait, in plain words.
+ */
 export function EngineStatus({ overview, keys }: { overview: AudioOverview; keys: EngineKey[] }) {
   const engines = keys.map((k) => ({ key: k, ...overview.status.engines[k] }));
   const down = engines.filter((e) => !e.ready);
+  const staff = Boolean(useAuth().user?.is_staff);
+  if (!staff)
+    return down.length ? (
+      <Alert tone="info">{down.map((e) => e.what).join(" و ")}: {down[0].message}</Alert>
+    ) : null;
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2 text-xs" style={{ color: "var(--text-3)" }}>
@@ -33,6 +42,12 @@ export function EngineStatus({ overview, keys }: { overview: AudioOverview; keys
   );
 }
 
+/** نامِ هر گروه برای مشتری؛ کلیدها همان نامِ گروه در پاسخِ API است. */
+const GROUP_NAMES: Record<string, string> = {
+  "MOSS-TTS فارسی (تجاری مجاز)": "صداهای فارسی (استفادهٔ تجاری آزاد)",
+  "Piper (آفلاین)": "صداهای ساده و سریع",
+  "Edge (آنلاین)": "صداهای آنلاین (استفادهٔ تجاری نه)",
+};
 const GROUP_ORDER = ["MOSS-TTS فارسی (تجاری مجاز)", "صداهای کلون‌شدهٔ شما", "Piper (آفلاین)", "Edge (آنلاین)"];
 
 /**
@@ -57,7 +72,7 @@ export function VoicePicker({
     return (
       <select className="u-input" value={value} onChange={(e) => onChange(e.target.value)} aria-label="صدا">
         {groups.map(({ g, rows }) => (
-          <optgroup key={g} label={g}>
+          <optgroup key={g} label={GROUP_NAMES[g] ?? g}>
             {rows.map((v) => (
               <option key={v.id} value={v.id} disabled={!v.available}>
                 {v.name}
@@ -76,7 +91,7 @@ export function VoicePicker({
       {groups.map(({ g, rows }) => (
         <div key={g}>
           <div className="mb-1 text-xs font-bold" style={{ color: "var(--text-3)" }}>
-            {g}
+            {GROUP_NAMES[g] ?? g}
           </div>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
             {rows.map((v) => {

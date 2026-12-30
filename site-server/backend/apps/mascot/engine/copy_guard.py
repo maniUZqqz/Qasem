@@ -64,7 +64,7 @@ GENERIC_LINES = ("سلام!", "این را ببین", "نکتهٔ امروز", "
 VERIFIED_LINES: dict[str, list[tuple[str, str]]] = {
     "chagher": [
         ("با چغر چغر تر شو", "brand-facts-fa.md §۱ (شعار)"),
-        ("پیش‌نویسِ برنامه در کمتر از یک دقیقه", "brand-facts-fa.md §۲ و §۴"),
+        ("پیش‌نویسِ برنامه در یکی دو دقیقه", "brand-facts-fa.md §۲ و §۴"),
         ("دستیارِ هوش مصنوعیِ مربی‌ها", "brand-facts-fa.md §۱"),
         ("تصمیمِ نهایی با مربی است", "brand-facts-fa.md §۴ («پیش‌نویس را همیشه بگو»)"),
     ],

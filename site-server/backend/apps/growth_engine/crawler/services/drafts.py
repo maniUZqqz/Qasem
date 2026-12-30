@@ -55,9 +55,11 @@ def pitch_of(mission: CrawlMission) -> dict:
     spec_pitch = {k: v for k, v in dict((mission.spec or {}).get("pitch") or {}).items() if v}
     preset = presets.pitch_for(mission.preset_key)
     if preset is not None:
+        old = {nz.search_key(t) for t in preset.retired}
+        spec_pitch = {k: v for k, v in spec_pitch.items() if nz.search_key(str(v)) not in old}
         # the preset's own words are the base (every field, ``sms`` and ``avoid`` too); what the mission itself wrote on top wins
-        base = {"brand": preset.brand, "what": preset.what, "benefit": preset.benefit, "cta": preset.cta, "voice": preset.voice, "sms": preset.sms, "avoid": list(preset.avoid)}
-        spec_pitch = {**base, **spec_pitch} if not spec_pitch.get("what") else {**{k: v for k, v in base.items() if k in ("sms", "avoid")}, **spec_pitch}
+        base = {"brand": preset.brand, "what": preset.what, "benefit": preset.benefit, "cta": preset.cta, "voice": preset.voice, "sms": preset.sms, "avoid": list(preset.avoid), "link": preset.link}
+        spec_pitch = {**base, **spec_pitch} if not spec_pitch.get("what") else {**{k: v for k, v in base.items() if k in ("sms", "avoid", "link")}, **spec_pitch}
         if preset.sms and preset.sms != spec_pitch.get("sms"):
             spec_pitch["sms_alt"] = preset.sms  # the preset's short line is the fallback when the mission's own line does not fit two SMS parts
     if not spec_pitch.get("what") and mission.store is not None:
@@ -128,7 +130,17 @@ def sms_lines(pitch: dict) -> list[str]:
         for piece in _pieces(source or ""):
             if piece not in lines:
                 lines.append(piece)
+    link = site_link(pitch)
+    if link:
+        # a text without an address leaves the reader nowhere to go: every line first WITH the address, the bare lines only when none of those fits
+        lines = [ln if link in ln else f"{ln.rstrip(' .؛،:')}: {link}" for ln in lines] + [ln for ln in lines if link not in ln]
     return lines
+
+
+def site_link(pitch: dict) -> str:
+    """نشانیِ سایت بی «https://» و بی اسلشِ آخر (در پیامک هر نویسه جا می‌گیرد و خودش پیوند می‌شود)؛ نبود یا نشانیِ نادرست ⇒ متنِ خالی."""
+    link = re.sub(r"^(?:https?://)?(?:www\.)?", "", nz.normalize_text(str(pitch.get("link") or ""), multiline=False), flags=re.I).rstrip("/")
+    return link if re.fullmatch(r"[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?:/[^\s]*)?", link) else ""
 
 
 def fit_sms(brand: str, line, budget: int) -> str:
@@ -141,7 +153,7 @@ def fit_sms(brand: str, line, budget: int) -> str:
         return f"سلام، از تیمِ «{brand}»."
     forms: list[str] = []
     for ln in lines:
-        has_brand = nz.search_key(brand) in nz.search_key(ln)
+        has_brand = nz.search_key(brand) in nz.search_key(ln)  # an address like nmarketing.ir names the brand too
         for text in ((f"سلام، {ln}", ln) if has_brand else (f"سلام، از تیمِ «{brand}». {ln}", f"«{brand}»: {ln}")):
             forms.append(text)
             if units(text) <= budget:
@@ -153,6 +165,9 @@ def template_text(pitch: dict, channel: str, sms_chars: int | None = None) -> tu
     """(subject, body with {placeholders}) for a channel. ``sms_chars``: the room an SMS body has (``sms_budget``)."""
     brand, what, benefit, cta = pitch["brand"], pitch["what"], pitch.get("benefit", ""), pitch["cta"]
     place = "دیدم {business_name} در {city|شهرِ شما} فعالیت می‌کند"
+    link = site_link(pitch)
+    if link and link not in f"{what} {benefit} {cta}":
+        cta = f"{cta}\n{link}"
     if channel == Channel.SMS:
         lines = sms_lines(pitch) or [_short(what, 45)]
         return "", fit_sms(brand, lines, sms_chars) if sms_chars else f"سلام، از تیمِ «{brand}». {lines[0]}"

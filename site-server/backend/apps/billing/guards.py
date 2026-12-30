@@ -11,6 +11,7 @@ from __future__ import annotations
 from rest_framework import status
 from rest_framework.response import Response
 
+from . import services
 from .models import Usage
 from .services import (
     NoSubscription,
@@ -70,3 +71,19 @@ def check_feature(store, feature: str, message: str) -> Response | None:
 VIDEO_SECONDS = Usage.Metric.VIDEO_SECONDS
 IMAGES = Usage.Metric.IMAGES
 CAPTIONS = Usage.Metric.CAPTIONS
+
+
+def require_feature(store, feature: str, user=None) -> Response | None:
+    """`None` اگر این قابلیت برای فروشگاه باز است؛ وگرنه ۴۰۲ با جملهٔ فارسی (کارکنان و دسترسیِ همیشگی آزادند)."""
+    if services.feature_allowed(store, feature, user):
+        return None
+    return _error("feature_not_in_plan", services.feature_message(store, feature), feature=feature, plan_page=True)
+
+
+def check_products(store, user=None) -> Response | None:
+    """`None` اگر پلن جای محصولِ تازه دارد؛ وگرنه ۴۰۲ با جملهٔ فارسی."""
+    try:
+        services.check_product_limit(store, user)
+    except QuotaExceeded as exc:
+        return _error("product_limit", str(exc), plan_page=True)
+    return None

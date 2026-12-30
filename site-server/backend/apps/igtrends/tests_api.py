@@ -11,6 +11,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.ai.trend_models import Trend, TrendIdea
+from apps.common import friendly_errors
 from apps.compute.models import ComputeJob, ComputeNode
 from apps.products.models import Product
 
@@ -61,7 +62,10 @@ class ApiTests(TestCase):
         self.assertTrue(any(s["value"] == "تمرین_در_خانه" for s in d["seeds"]))
         self.assertFalse(d["node"]["ready"])
         self.assertEqual(d["node"]["problem"], "no_node")
-        self.assertIn("START.bat", d["node"]["message"])
+        # a customer reads a plain sentence (apps.common.friendly_errors); the staff see what to run
+        self.assertEqual(d["node"]["message"], friendly_errors.NOT_READY)
+        self.user.is_staff = True
+        self.assertIn("START.bat", self.client.get(self.base).json()["node"]["message"])
         self.assertEqual(d["clusters"], [])
         self.assertTrue(d["can_edit"])
         # the starter pack is applied once, not again
@@ -254,7 +258,9 @@ class ApiTests(TestCase):
         r = self.client.post(self.base + "scan/", {}, format="json")
         self.assertEqual(r.status_code, 503)
         self.assertEqual(r.json()["error"]["code"], "no_node")
-        self.assertIn("START.bat", r.json()["error"]["message"])
+        self.assertEqual(r.json()["error"]["message"], friendly_errors.NOT_READY)
+        self.user.is_staff = True
+        self.assertIn("START.bat", self.client.post(self.base + "scan/", {}, format="json").json()["error"]["message"])
 
     def test_scan_queues_one_small_durable_job(self):
         """آزمون: «scan queues one small durable job»"""

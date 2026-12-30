@@ -172,8 +172,11 @@ class OptOutFeedTests(MobileTestCase):
     """مجموعه آزمون‌های «OptOutFeedTests» (1 تست)"""
     def test_feed_pages_with_a_cursor_and_is_device_only(self):
         """آزمون: «feed pages with a cursor and is device only»"""
+        t0 = timezone.now()
         for i in range(5):
             sms.add_opt_out(f"091200000{i:02d}")
+            # A second apart: a coarse clock (Windows: 16 ms) would otherwise give several of them one time.
+            SmsOptOut.objects.filter(number=f"989120000{i:03d}").update(created_at=t0 + timedelta(seconds=i))
         c = self.device_client()
         first = c.get(BASE + "sms/optouts/?limit=3").data
         self.assertEqual((len(first["numbers"]), first["has_more"]), (3, True))
@@ -188,6 +191,21 @@ class OptOutFeedTests(MobileTestCase):
         from rest_framework.test import APIClient
 
         self.assertEqual(APIClient().get(BASE + "sms/optouts/").status_code, 401)
+
+    def test_numbers_of_one_moment_are_never_split_between_two_pages(self):
+        """آزمون: چند شمارهٔ هم‌زمان بینِ دو صفحه جا نمی‌افتند"""
+        t0 = timezone.now()
+        for i, sec in enumerate((0, 1, 1, 1, 2)):
+            sms.add_opt_out(f"091200000{i:02d}")
+            SmsOptOut.objects.filter(number=f"989120000{i:03d}").update(created_at=t0 + timedelta(seconds=sec))
+        c, seen, since, pages = self.device_client(), [], "", 0
+        while pages < 10:
+            page = c.get(BASE + "sms/optouts/", {"limit": 2, **({"since": since} if since else {})}).data
+            seen, since, pages = seen + page["numbers"], page["next_since"], pages + 1
+            if not page["has_more"]:
+                break
+        self.assertEqual(sorted(seen), [f"989120000{i:03d}" for i in range(5)])      # every number, each once
+        self.assertEqual(pages, 2)
 
 
 class ClaimTests(MobileTestCase):

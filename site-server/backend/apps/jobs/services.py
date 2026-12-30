@@ -22,6 +22,8 @@ from django.conf import settings
 from rest_framework import status
 from rest_framework.response import Response
 
+from apps.common import friendly_errors
+
 from .serializers import JobSerializer
 
 logger = logging.getLogger(__name__)
@@ -121,8 +123,7 @@ def queue_unavailable_response(job=None, message: str = ""):
     payload = {
         "error": {
             "code": "queue_unavailable",
-            "message": message
-            or ("صف پردازش (Redis) در دسترس نیست. " + QUEUE_SETUP_HINT),
+            "message": message or friendly_errors.QUEUE,
         }
     }
     if job is not None:
@@ -146,7 +147,7 @@ def dispatch_job(job, task, *args):
             # Queueing here would leave the job QUEUED for ever behind a
             # spinner that never stops.
             job.mark_failed("کارگر صف روشن نیست، پس این کار اجرا نشد. " + WORKER_SETUP_HINT)
-            return queue_unavailable_response(job, message=WORKER_SETUP_HINT)
+            return queue_unavailable_response(job)
 
     try:
         async_result = task.delay(*args)

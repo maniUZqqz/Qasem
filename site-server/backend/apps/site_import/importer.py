@@ -23,6 +23,7 @@ from typing import Callable
 from django.core.files.base import ContentFile
 from django.db import transaction
 
+from apps.billing import services as billing
 from apps.common.fatext import fa_digits
 from apps.products.models import Category, Product, ProductAttribute, ProductImage, ProductVariant
 from apps.stores.models import Store
@@ -86,6 +87,8 @@ class Importer:
                       "images_missing": 0, "attributes": 0, "product_errors": 0, "site_products": counts.get("products", len(snap.get("products") or [])),
                       "site_variants": counts.get("variants", 0), "site_images": counts.get("images", 0)}
         self.warnings: list[str] = []
+        #: جای خالیِ محصول در پلن؛ None = بی‌سقف
+        self.product_room: int | None = None
         self._cats: dict[str, Category] = {}
         self._index = {}
         if self.crawl and (self.crawl / "index.json").exists():
@@ -264,6 +267,12 @@ class Importer:
                                                                                             "total": lean.variant_count(p), "opts": [self.opts.variant_rows, self.opts.compact_rows]})
         prior = self._item("product", p["url"])
         prod = Product.objects.filter(pk=prior.object_id, store=self.store).first() if prior else None
+        if prod is None and self.product_room is not None:
+            # سقفِ محصولِ پلن: محصول‌های قبلی به‌روز می‌شوند، تازه‌های بیشتر از سقف ساخته نمی‌شوند
+            if self.product_room <= 0:
+                self.stats["products_over_limit"] += 1
+                return
+            self.product_room -= 1
         if prod is not None and prior.fingerprint == fp:
             self.stats["products_unchanged"] += 1
             self._ensure_images_later(prod, p)
@@ -306,6 +315,8 @@ class Importer:
         self.stats["logo"] = int(self.apply_logo())
         self.apply_profile()
         self.build_categories()
+        self.product_room = billing.product_room(self.store)
+        self.stats["products_over_limit"] = 0
         total = len(self.snap["products"])
         self.stats["categories_total"] = len(self.snap["categories"])
         for i, p in enumerate(self.snap["products"], 1):
@@ -319,4 +330,8 @@ class Importer:
                 self.log(f"{i} از {total} محصول")
         self.stats["products"] = self.stats["products_new"] + self.stats["products_updated"] + self.stats["products_unchanged"]
         self.stats["products_skipped"] = max(0, self.stats["site_products"] - total)
+        if self.stats["products_over_limit"]:
+            self.warnings.append(
+                f"{self.stats['products_over_limit']} محصول به‌خاطرِ سقفِ محصولِ پلنِ شما وارد نشد؛ "
+                "از صفحهٔ «پلن و مصرف» پلنِ بالاتر بخرید و دوباره وارد کنید.")
         return {"store_id": self.store.pk, "stats": self.stats, "warnings": self.warnings}

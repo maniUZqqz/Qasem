@@ -21,16 +21,20 @@ to it turns green when it did.
 own account. Whether one is *set* is a yes/no, and that is the only part a
 settings page needs in order to be useful.
 """
+import logging
+
 from rest_framework import serializers
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.customers import webhooks
-from services.publishing import channels
+from services.publishing import channels, novinhub
 
 from . import access
 from .models import StoreProfile
+
+logger = logging.getLogger(__name__)
 
 #: The ones a shop actually writes in. Free-form would mean a typo in a key
 #: becomes a link nobody ever renders.
@@ -78,6 +82,36 @@ class ConnectionsSerializer(serializers.Serializer):
         return value
 
 
+class StoreNovinhubAccountsView(APIView):
+    """فهرستِ حساب‌هایی که با توکنِ خودِ فروشگاه در نوین‌هاب دیده می‌شود، تا مشتری شناسهٔ عددی را دستی پیدا نکند."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk):
+        """حساب‌ها را از نوین‌هاب می‌خواند؛ فقط با توکنِ اختصاصی (توکنِ مشترک حساب‌های دیگران را نشان می‌داد)."""
+        store = access.get_store(request.user, pk, access.SETTINGS)
+        profile = StoreProfile.objects.filter(store=store).first()
+        if not (profile and (profile.novinhub_token or "").strip()):
+            return self._error("novinhub_token_missing", "اول توکن نوین‌هاب را وارد و ذخیره کنید.")
+        try:
+            rows = novinhub.accounts(store=store)
+        except novinhub.NovinHubError as exc:
+            logger.warning("novinhub accounts failed for store %s: %s", store.pk, exc)
+            return self._error(
+                "novinhub_unreachable",
+                "فهرست حساب‌ها از نوین‌هاب خوانده نشد. توکن را بررسی کنید و کمی بعد دوباره امتحان کنید.",
+            )
+        return Response({"accounts": [
+            {"id": str(row.get("id")), "name": str(row.get("username") or row.get("name") or row.get("id"))}
+            for row in rows if isinstance(row, dict) and row.get("id")
+        ]})
+
+    @staticmethod
+    def _error(code: str, message: str) -> Response:
+        """پاسخِ خطای هم‌شکلِ پروژه، تا پنل همان جملهٔ فارسی را نشان دهد."""
+        return Response({"error": {"code": code, "message": message}}, status=400)
+
+
 class StoreConnectionsView(APIView):
     """Read or change how this store reaches its own audience."""
 
@@ -117,6 +151,19 @@ class StoreConnectionsView(APIView):
             store.save(update_fields=["social_links"])
 
         return Response(self._payload(store, profile, request))
+
+    @staticmethod
+    def _instagram_note(has_token: bool, shared: bool, has_accounts: bool) -> str:
+        """جملهٔ راستِ «الان انتشار در اینستاگرام چه می‌شود»، تا قولی که برآورده نمی‌شود داده نشود."""
+        if has_token and has_accounts:
+            return "توکن و حسابِ این فروشگاه ثبت شده؛ کمپینِ تأییدشده از راه نوین‌هاب روی همان حساب منتشر می‌شود."
+        if has_token:
+            return "توکن ثبت شده، ولی هنوز حسابی انتخاب نشده است؛ تا شناسهٔ حساب را وارد نکنید چیزی منتشر نمی‌شود."
+        if shared:
+            return ("اگر توکن خودتان را ندهید، توکن مشترک سرویس به کار می‌رود و انتشار از حساب "
+                    "سرویس انجام می‌شود، نه حساب خودتان.")
+        return ("انتشار خودکار در اینستاگرام از راه سرویس نوین‌هاب است و توکنِ آن هنوز وارد نشده. "
+                "بدون آن هم همه‌چیز ساخته می‌شود؛ فقط خودتان دانلود و منتشر می‌کنید.")
 
     def _payload(self, store, profile, request) -> dict:
         """پاسخِ مشترکِ GET/PATCH را می‌سازد: داشتنِ توکنِ اختصاصی/مشترک، حساب‌ها، لینک‌ها، وضعیتِ
@@ -162,16 +209,8 @@ class StoreConnectionsView(APIView):
                 "هوش مصنوعی فروشگاه را به کار بیندازد. فقط در تنظیمات همان "
                 "پلتفرم بگذارید."
             ),
-            "shared_token_note": (
-                "اگر توکن اختصاصی ندهید، از توکن مشترک NMarketing استفاده می‌شود — "
-                "کار می‌کند، ولی انتشار از حساب ما انجام می‌شود نه حساب خودتان."
-                if shared_instagram
-                else (
-                    "توکن اختصاصی این فروشگاه ثبت شده؛ پست‌ها از حساب خودتان منتشر می‌شوند."
-                    if has_token
-                    else "توکن نوین‌هاب را در کادر پایین وارد کنید؛ بدون آن، پست‌ها از اینجا "
-                         "در اینستاگرام منتشر نمی‌شوند."
-                )
+            "shared_token_note": self._instagram_note(
+                has_token, shared_instagram, bool(profile.novinhub_account_ids),
             ),
             "telegram_note": (
                 ""

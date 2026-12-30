@@ -1,0 +1,39 @@
+{
+  "workflow": "flux2_text",
+  "version": "v1",
+  "description": "FLUX.2 klein 4B (Apache-2.0), 4 steps, from text only: the calm reference picture of a person of a film. Used by apps/content/same_person.py (portrait); the InstAI twin is flux2_klein_refs without a picture.",
+  "inputs": {
+    "positive": [
+      "4",
+      "text"
+    ],
+    "seed": [
+      "8",
+      "noise_seed"
+    ],
+    "width": [
+      [
+        "7",
+        "width"
+      ],
+      [
+        "10",
+        "width"
+      ]
+    ],
+    "height": [
+      [
+        "7",
+        "height"
+      ],
+      [
+        "10",
+        "height"
+      ]
+    ],
+    "filename_prefix": [
+      "13",
+      "filename_prefix"
+    ]
+  }
+}

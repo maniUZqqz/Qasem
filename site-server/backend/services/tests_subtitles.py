@@ -33,6 +33,13 @@ class UprightFrameTests(SimpleTestCase):
         self.assertEqual(sub.size_for_frame(2.0, 720, 1280), 3.0)
         self.assertEqual(sub.size_for_frame(5.5, 0, 0), 5.5)
 
+    def test_the_line_sits_above_the_buttons_of_a_reel(self):
+        """۲۲ درصدِ پایینِ ریلز زیرِ نوشته‌ها و دکمه‌های اینستاگرام است؛ در کادرِ افقی یا نامعلوم جایش عوض نمی‌شود."""
+        self.assertGreaterEqual(sub.margin_for_frame("bottom", 1080, 1920) / 288, 0.22)
+        self.assertEqual({sub.margin_for_frame("bottom", 1920, 1080), sub.margin_for_frame("bottom"), sub.margin_for_frame("middle", 1080, 1920)}, {40})
+        self.assertIn(f"MarginV={sub.margin_for_frame('bottom', 720, 1280)},", sub.style_filter("a.srt", width=720, height=1280))
+        self.assertIn("MarginV=40,", sub.style_filter("a.srt"))
+
 
 class SplittingTests(SimpleTestCase):
     """مجموعهٔ آزمون‌های «Splitting Tests» (پایه: SimpleTestCase)."""

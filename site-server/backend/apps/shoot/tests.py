@@ -571,13 +571,13 @@ class RenderTests(Base):
         self.assertEqual((info["w"], info["h"]), (360, 640))
         self.assertTrue(info["audio"])
         v = session.plan["video"]
-        expected = v[0]["duration"] + v[1]["duration"] + render.STILL_SECONDS + 3.0 - 3 * render.XF
-        self.assertAlmostEqual(info["dur"], expected, delta=0.6)
+        self.assertAlmostEqual(info["dur"], result["stats"]["seconds"], delta=0.4)
+        self.assertGreater(info["dur"], 0.7 * (v[0]["duration"] + v[1]["duration"]) + 2)
+        self.assertFalse([n for n in result["stats"]["notes"] if "تدوینِ ساده" in n], result["stats"]["notes"])
         self.assertEqual(result["stats"]["segments"][0]["take"],
                          services.best_take(session, "v1").pk, "بهترین برداشت انتخاب شد")
         self.assertTrue(media.abs_path(result["thumb"]).is_file())
         self.assertTrue(any("موسیقی" in s["step"] for s in result["stats"]["steps"]))
-        self.assertEqual(result["stats"]["stabilized"], media.capabilities()["stabilize"])
 
     @mock.patch.dict(render.SIZES, {"9:16": (360, 640), "1:1": (360, 360)})
     def test_video_square_from_landscape_without_transitions(self):

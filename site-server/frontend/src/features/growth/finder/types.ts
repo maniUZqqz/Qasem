@@ -67,7 +67,7 @@ export type FinderMeta = {
  * نوع داده «Pitch».
  * فیلدها (6): brand?، what?، benefit?، cta?، voice?، sms?.
  */
-export type Pitch = { brand?: string; what?: string; benefit?: string; cta?: string; voice?: string; sms?: string };
+export type Pitch = { brand?: string; what?: string; benefit?: string; cta?: string; voice?: string; sms?: string; link?: string };
 
 /**
  * نوع داده «MissionSpec».

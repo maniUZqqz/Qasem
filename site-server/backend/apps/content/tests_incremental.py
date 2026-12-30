@@ -156,6 +156,34 @@ class IncrementalGenerationTests(TestCase):
         self.assertEqual(client.generate.call_count, 1)
         mock_concat.assert_not_called()
 
+    @patch("apps.content.tasks.scene_state.people_allowed", return_value=True)
+    @patch("apps.content.tasks.concat_videos")
+    @patch("apps.content.tasks.extract_last_frame")
+    @patch("apps.content.tasks.ComfyUIClient")
+    def test_a_person_who_sleeps_alone_is_filmed_by_the_depth_camera(
+        self, mock_client_cls, mock_extract, mock_concat, _people
+    ):
+        """آزمون: صحنهٔ آدمِ خواب به مدلِ ویدیو نمی‌رود؛ دوربینِ عمقی از قابِ آغاز می‌سازدش و نفسِ آرام دارد."""
+        client = self._wire(mock_client_cls, mock_extract, mock_concat)
+        self.script.scenes.filter(index=1).update(visual_prompt="The man lies asleep on his back in bed")
+        seen = {}
+
+        def film(image, out, **kw):
+            """کلیپِ ساختگی. ورودی: عکس، خروجی، گزینه‌ها."""
+            seen.update(kw)
+            Path(out).parent.mkdir(parents=True, exist_ok=True)
+            Path(out).write_bytes(b"fakemp4")
+            return Path(out)
+
+        with patch("apps.content.tasks.autofix.photo_move", side_effect=film), patch("apps.content.tasks.autofix.run") as guard:
+            job = self._run(self._job())
+        self.assertEqual(job.state, Job.State.WAITING_APPROVAL, job.error)
+        self.assertEqual(seen["seconds"], 5)
+        self.assertGreater(seen["breath"], 0)
+        guard.assert_not_called()
+        self.assertFalse([c for c in client.generate.call_args_list if str(c.kwargs.get("filename", "")).startswith("segment_")])
+        self.assertEqual(self.script.segments.get(index=1).metadata["workflow"], "depth_camera@v1")
+
     @patch("apps.content.tasks.concat_videos")
     @patch("apps.content.tasks.extract_last_frame")
     @patch("apps.content.tasks.ComfyUIClient")

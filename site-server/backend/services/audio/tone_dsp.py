@@ -112,6 +112,29 @@ def scale_pauses(x, sr: int, factor: float, *, min_pause_s: float = 0.12, floor_
 # ---------------------------------------------------------------------------------------- brightness check
 
 
+def voice_hz(x, sr: int) -> float | None:
+    """زیروبمیِ میانهٔ گفتار (هرتز) از حداکثر ۸ ثانیهٔ اول، برای شناختنِ صدای بم (`moss_level`)؛ نامعلوم ⇒ None. اثرِ جانبی ندارد.
+
+    همان کدِ `render/prosody.voice_hz` در InstAI: خودهم‌بستگیِ ساده که به فاصلهٔ کوتاه‌تر گرایش دارد، پس صدای زیر را یک اکتاو پایین‌تر نمی‌شنود."""
+    import numpy as np
+
+    x = np.asarray(x, dtype=np.float32)[: int(8 * sr)]
+    win, hop = int(sr * 0.05), int(sr * 0.02)
+    if x.size < win * 4:
+        return None
+    top, out = float(np.abs(x).max()), []
+    for s in range(0, x.size - win, hop):
+        seg = x[s: s + win] - x[s: s + win].mean()
+        if float(np.sqrt((seg ** 2).mean())) < max(top * 0.05, 1e-4):
+            continue
+        ac = np.fft.irfft(np.abs(np.fft.rfft(seg, 2 * win)) ** 2)[:win]
+        lo, hi = int(sr / 400), int(sr / 65)
+        lag = lo + int(np.argmax(ac[lo:hi]))
+        if ac[lag] > 0.5 * ac[0]:
+            out.append(sr / lag)
+    return round(float(np.median(out)), 1) if len(out) >= 10 else None
+
+
 def spectral_tilt(x, sr: int, *, win: int = 1024) -> float | None:
     """شیبِ طیفیِ بخشِ گفتار (dB): انرژیِ بالای ۳kHz در برابرِ ۸۰Hz تا ۳kHz — همان سنجهٔ `tone_measure.measure` (tilt_db).
 
@@ -301,7 +324,9 @@ def apply(src, dest, spec: ToneSpec, native: Native | None = None, *, use_pitch:
             sf.write(str(staged), np.clip(x, -1.0, 1.0), sr, subtype="FLOAT")
             flt = build_filter(spec, native, use_pitch=use_pitch)
             mid = staged
-            level = moss_level.level_db(text, spectral_tilt(x, sr)) if getattr(native, "level_bright", False) and text else 0.0
+            level = 0.0
+            if getattr(native, "level_bright", False) and text:
+                level = moss_level.level_db(text, spectral_tilt(x, sr), voice_hz(x, sr))
             if flt:
                 mid = work / "filtered.wav"
                 run = subprocess.run([_ffmpeg(), "-nostdin", "-y", "-v", "error", "-i", str(staged), "-af", flt, "-c:a", "pcm_f32le", str(mid)],

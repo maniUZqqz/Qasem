@@ -4,6 +4,7 @@
 """
 
 from datetime import timedelta
+from io import StringIO
 
 from django.contrib.auth import get_user_model
 from django.utils import timezone
@@ -163,6 +164,63 @@ class QuotaTests(APITestCase):
             services.check_product_limit(self.store)
 
 
+class ExistingStoreTests(APITestCase):
+    """روشن شدنِ فروشِ اشتراک برای فروشگاه‌های موجود هیچ چیزی را عوض نمی‌کند."""
+
+    def setUp(self):
+        """یک فروشگاه پیش از هر پلن (مثلِ سرورِ زنده) با محصولاتی بیش از سقفِ آزمایشی."""
+        from django.core.management import call_command
+
+        self.seed = lambda *a: call_command("seed_plans", *a, verbosity=0, stdout=StringIO())
+        self.user = get_user_model().objects.create_user("old", password="x")
+        self.store = Store.objects.create(owner=self.user, name="قدیمی")
+        for i in range(15):
+            Product.objects.create(store=self.store, name=f"p{i}", price=1)
+
+    def test_old_store_gets_permanent_access(self):
+        """فروشگاهِ پیشین دسترسیِ بی‌سقف و بی‌شمارشِ معکوس می‌گیرد؛ فروشگاهِ تازه آزمایشی."""
+        self.seed()
+        sub = Subscription.objects.get(store=self.store)
+        self.assertTrue(sub.complimentary and sub.is_usable)
+        services.reserve(self.store, Usage.Metric.IMAGES, 1000)
+        services.check_product_limit(self.store)
+        self.assertTrue(services.feature_allowed(self.store, "publishing"))
+        snap = services.snapshot(self.store)
+        self.assertTrue(snap["complimentary"])
+        self.assertIsNone(snap["subscription"])
+        fresh = Store.objects.create(owner=self.user, name="تازه")
+        self.assertEqual(fresh.subscription.plan.slug, "trial")
+
+    def test_access_survives_years_and_reruns(self):
+        """اجرای دوباره قیمتِ ویرایش‌شده را نگه می‌دارد و چیزی را دوباره نمی‌دهد."""
+        self.seed()
+        Plan.objects.filter(slug="pro").update(price_toman=999)
+        fresh = Store.objects.create(owner=self.user, name="تازه")
+        self.seed()
+        self.assertEqual(Plan.objects.get(slug="pro").price_toman, 999)
+        self.assertFalse(Subscription.objects.get(store=fresh).complimentary)
+        self.assertEqual(Subscription.objects.filter(complimentary=True).count(), 1)
+        sub = Subscription.objects.get(store=self.store)
+        self.assertGreater(sub.period_end, timezone.now() + timedelta(days=3650))
+        self.seed("--reset")
+        self.assertEqual(Plan.objects.get(slug="pro").price_toman, 1_490_000)
+
+    def test_paid_period_ends_instead_of_rolling_for_ever(self):
+        """اشتراکِ پولی پس از دوره و مهلت منقضی می‌شود؛ قبلاً خودبه‌خود تمدید می‌شد."""
+        self.seed()
+        fresh = Store.objects.create(owner=self.user, name="تازه")
+        past = timezone.now() - timedelta(days=10)
+        Subscription.objects.filter(store=fresh).update(
+            plan=Plan.objects.get(slug="pro"), status=Subscription.Status.ACTIVE,
+            period_start=past - timedelta(days=30), period_end=past)
+        with self.assertRaises(services.NoSubscription):
+            services.subscription_for(fresh)
+        self.assertEqual(Subscription.objects.get(store=fresh).status, Subscription.Status.EXPIRED)
+        snap = services.snapshot(fresh)
+        self.assertTrue(snap["blocked"])
+        self.assertEqual(snap["subscription"]["plan_slug"], "pro")
+
+
 class BillingAPITests(APITestCase):
     """مجموعهٔ آزمون‌های «Billing APITests» (پایه: APITestCase)."""
 
@@ -197,15 +255,14 @@ class BillingAPITests(APITestCase):
         self.assertEqual(response.status_code, 404)
 
     def test_choosing_a_paid_plan_does_not_grant_it_for_free(self):
-        """آزمون: choosing a paid plan does not grant it for free. وضعیتِ مورد انتظار: 200. خطای مورد
-        انتظار: services.NoSubscription.
-        """
+        """انتخابِ پلنِ پولی آن را رایگان نمی‌دهد: آزمایشی همان می‌ماند و فقط «خواسته‌شده» ثبت می‌شود."""
         self.client.force_authenticate(user=self.user)
         response = self.client.post(
             f"/api/v1/stores/{self.store.id}/subscription/", {"plan": "pro"}
         )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["status"], Subscription.Status.PAST_DUE)
-        # and the gate stays shut until a payment moves it to ACTIVE
-        with self.assertRaises(services.NoSubscription):
-            services.subscription_for(self.store)
+        self.assertEqual(response.data["status"], Subscription.Status.TRIALING)
+        # the paid allowance stays shut until a payment moves it to ACTIVE
+        sub = services.subscription_for(self.store)
+        self.assertEqual(sub.plan.slug, "trial")
+        self.assertEqual(sub.wanted_plan.slug, "pro")

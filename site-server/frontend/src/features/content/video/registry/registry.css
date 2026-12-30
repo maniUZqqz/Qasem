@@ -236,8 +236,8 @@
 .bn-sel { max-width: 74px; padding: 1px 4px; font-size: 11px; }
 
 /* ابزارهای قطعه: کلیدِ روشنایی / لنز / نقطهٔ لنگر */
-.fx-row { display: grid; grid-template-columns: minmax(90px, 30%) 1fr 42px; gap: 8px; align-items: center; margin: 6px 0; font-size: 12.5px; }
-.fx-row input[type="range"] { width: 100%; min-height: 28px; }
+.fxr-row { display: grid; grid-template-columns: minmax(90px, 30%) 1fr 42px; gap: 8px; align-items: center; margin: 6px 0; font-size: 12.5px; }
+.fxr-row input[type="range"] { width: 100%; min-height: 28px; }
 .fx-val { font-variant-numeric: tabular-nums; color: var(--text-muted, inherit); text-align: end; }
 .fx-check { display: flex; gap: 8px; align-items: center; margin: 4px 0 8px; font-size: 13px; }
 .fx-anchor-grid { display: grid; grid-template-columns: repeat(3, 36px); gap: 6px; margin: 4px 0 10px; direction: ltr; }

@@ -161,8 +161,9 @@ class OverviewView(APIView):
             "capabilities": media.capabilities() | {"node_online": node["online"]},
             "templates": [{"key": k, "title": v} for k, v in poster.TEMPLATES.items()],
             "aspects": {"video": ["9:16", "1:1"], "poster": ["1:1", "4:5", "9:16"]},
-            "transitions": [{"key": "fade", "title": "محوِ نرم"}, {"key": "slide", "title": "کشویی"},
-                            {"key": "zoom", "title": "زوم"}, {"key": "none", "title": "بی‌گذار (برش)"}],
+            "transitions": [{"key": "none", "title": "برشِ ساده روی ضربِ آهنگ (پیشنهادِ ما)"}, {"key": "fade", "title": "محوِ نرم"},
+                            {"key": "slide", "title": "کشویی"}, {"key": "zoom", "title": "زوم"}],
+            "outros": [{"key": render.FILM_CARD, "title": "روی خودِ فیلم (پیشنهادِ ما)"}, *({"key": k, "title": f"طرحِ پوستر: {v}"} for k, v in poster.TEMPLATES.items())],
             "angles": [{"key": k, "title": v["title"]} for k, v in planmod.ANGLES.items()],
             "moves": [{"key": k, "title": v["title"]} for k, v in planmod.MOVES.items()],
             "categories": [{"key": k, "title": v} for k, v in planmod.CATEGORIES.items()],
@@ -400,9 +401,9 @@ class OutputListView(APIView):
         d = request.data
         kind = str(d.get("kind") or "")
         raw = d.get("options") if isinstance(d.get("options"), dict) else {}
-        template = str(d.get("template") or ("bold" if kind == "video" else "clean"))
-        if template not in poster.TEMPLATES:
-            template = "clean"
+        template = str(d.get("template") or (render.FILM_CARD if kind == "video" else "clean"))
+        if template not in poster.TEMPLATES and not (kind == "video" and template == render.FILM_CARD):
+            template = render.FILM_CARD if kind == "video" else "clean"
         if kind == ShootOutput.Kind.VIDEO:
             allowed = ("9:16", "1:1")
             music = raw.get("music")
@@ -416,7 +417,7 @@ class OutputListView(APIView):
                 level = -24.0
             options = {
                 "stabilize": _bool(raw.get("stabilize"), True),
-                "transition": raw.get("transition") if raw.get("transition") in render.TRANSITIONS else "fade",
+                "transition": raw.get("transition") if raw.get("transition") in render.TRANSITIONS else "none",
                 "music": music, "music_level_db": level,
                 "voiceover": _bool(raw.get("voiceover"), False),
                 "voiceover_text": str(raw.get("voiceover_text") or "").strip()[:600],

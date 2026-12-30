@@ -104,7 +104,7 @@ class Command(BaseCommand):
                 title=meta.get("title", slug),
                 description=meta.get("description", ""),
                 body=body,
-                author=meta.get("author", "تیم آپ‌مارکت"),
+                author=meta.get("author", "تیم NMarketing"),
                 category=category,
                 tags=meta.get("tags", []),
                 status=Article.Status.PUBLISHED,

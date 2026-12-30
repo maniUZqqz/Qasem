@@ -482,6 +482,25 @@ class MossLevelTests(SimpleTestCase):
         self.assertGreater(moss_level.level_db(self.TEXT, typical - 3), 0)
         self.assertEqual(moss_level.level_db(self.TEXT, typical + 60), -moss_level.MAX_DB)
 
+    def test_a_low_voice_keeps_its_own_darkness(self):
+        """صدای بمی که چند dB تیره‌تر است دست نمی‌خورد؛ همان تیرگی در صدای زیر جبران می‌شود؛ اجرای خیلی دور در صدای بم هم فقط تا لبهٔ بازه می‌آید."""
+        typical = moss_level.expected_tilt(self.TEXT)
+        for own in (-1.7, -4.5, -6.5):
+            self.assertEqual(moss_level.level_db(self.TEXT, typical + own, 130.0), 0.0, own)
+        self.assertGreater(moss_level.level_db(self.TEXT, typical - 6.5, 220.0), 3.0)
+        self.assertAlmostEqual(moss_level.level_db(self.TEXT, typical - 9.5, 130.0), 1.0, places=3)
+        self.assertAlmostEqual(moss_level.level_db(self.TEXT, typical + 2.5, 130.0), -2.0, places=3)
+
+    def test_the_pitch_of_a_voice_is_heard(self):
+        """یک زنجیرهٔ هارمونیکِ ۱۲۰ و ۲۲۰ هرتزی درست شناخته می‌شود؛ سکوت ⇒ None."""
+        import numpy as np
+
+        t = np.arange(24000 * 2) / 24000
+        for hz in (120.0, 220.0):
+            x = sum(np.sin(2 * np.pi * hz * k * t) / k for k in range(1, 9)).astype(np.float32) * 0.2
+            self.assertAlmostEqual(tone_dsp.voice_hz(x, 24000), hz, delta=5)
+        self.assertIsNone(tone_dsp.voice_hz(np.zeros(24000, np.float32), 24000))
+
     def test_only_moss_paths_are_levelled(self):
         """فقط `moss` و `clone_moss` تراز می‌شوند؛ کلونِ Pocket و Piper نه؛ کلون هرگز زیروبمی را عوض نمی‌کند."""
         spec = tone.ToneSpec("warm_friendly", "high")

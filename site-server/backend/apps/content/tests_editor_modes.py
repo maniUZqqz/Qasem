@@ -18,6 +18,7 @@ from django.contrib.auth.models import User
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
+from apps.common import friendly_errors
 from apps.compute.models import ComputeNode
 from apps.jobs.models import Job
 from apps.stores.models import Store
@@ -160,9 +161,7 @@ class DirectedRoutingTests(EditorTestBase):
         ai = body["ai"]
         self.assertFalse(ai["ok"])
         self.assertEqual(ai["error_code"], "no_credit")
-        self.assertIn("۴۰۲", ai["error"])
-        self.assertIn("اعتبار", ai["error"])
-        self.assertIn("سرورِ پردازش خاموش است", ai["error"], "علتِ دومِ شکست هم باید گفته شود")
+        self.assertEqual(ai["error"], friendly_errors.AI_DOWN)   # مشتری جملهٔ ساده می‌بیند
         self.assertTrue(ai["used_fallback_plan"])
         self.assertTrue(body["operations"], "بی هوشِ مصنوعی هم پیشنهادِ خودکارِ مبتنی بر اندازه‌گیری می‌آید")
         self.assertEqual(len(api.prompts), 1)

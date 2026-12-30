@@ -43,6 +43,9 @@ class MovesTests(SimpleTestCase):
         self.assertTrue(moves.for_objective("پنج دقیقه گرم کردن پیش از تمرین، سه حرکت", 3))
         for other in ("سه اشتباهِ رایج در اسکات", "یک حرکت برای کمردرد", "یک عادتِ کوچک برای پیوسته ماندنِ تمرین", "سه نکته برای جلوگیری از گرفتگیِ آبپاش", "سه روش برای گرم کردنِ غذا"):
             self.assertEqual(moves.for_objective(other, 3), [], other)
+        story = ("دفترچهٔ سینا سینا بعد از چند هفته تمرین می‌گوید هیچ تغییری نکرده و می‌خواهد ول کند. آرش دفترچهٔ تمرینِ خودِ سینا را باز می‌کند: وزنه‌ای که روزِ اول سنگین بود، امروز گرم کردنش است. بنویس تا ببینی.")
+        self.assertEqual(moves.for_objective(story, 3, "باشگاهِ بدن‌سازی"), [])          # داستان است، نه آموزشِ حرکت
+        self.assertTrue(moves.for_objective(story + " آخرش سه حرکتِ گرم کردن یاد بده.", 3, "باشگاهِ بدن‌سازی"))
 
     def test_the_picture_shows_the_movement_that_is_said(self):
         got = moves.for_objective(ASK, 3)

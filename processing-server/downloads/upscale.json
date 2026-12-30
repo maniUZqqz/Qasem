@@ -11,7 +11,7 @@
   "codeformer": "CodeFormer v0.1.0 (S-Lab, non-commercial) - face restoration"
  },
  "package_info": {
-  "esrgan-x4plus": {
+  "esrgan-x4plus": {"retired": true, 
    "display": "upscale",
    "priority": 10,
    "license": "BSD-3-Clause",
@@ -30,7 +30,7 @@
    "needs": [],
    "auto": true
   },
-  "ultrasharp-4x": {
+  "ultrasharp-4x": {"retired": true, 
    "display": "upscale",
    "priority": 40,
    "license": "CC BY-NC-SA 4.0",
@@ -48,7 +48,7 @@
    "needs": [],
    "auto": false
   },
-  "nmkd-siax-4x": {
+  "nmkd-siax-4x": {"retired": true, 
    "display": "upscale",
    "priority": 41,
    "license": "unverified",
@@ -66,7 +66,7 @@
    "needs": [],
    "auto": false
   },
-  "face-restore": {
+  "face-restore": {"retired": true, 
    "display": "upscale",
    "priority": 20,
    "license": "Apache-2.0",
@@ -84,7 +84,7 @@
    "needs": [],
    "auto": true
   },
-  "codeformer": {
+  "codeformer": {"retired": true, 
    "display": "upscale",
    "priority": 42,
    "license": "S-Lab License 1.0",

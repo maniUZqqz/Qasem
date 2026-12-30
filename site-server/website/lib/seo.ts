@@ -136,7 +136,7 @@ export function howTo(steps: { title: string; desc: string }[]) {
     "@context": "https://schema.org",
     "@type": "HowTo",
     name: "چطور با NMarketing محتوای تبلیغاتی بسازیم",
-    description: "از ثبت فروشگاه تا انتشار خودکار در اینستاگرام.",
+    description: "از ثبت فروشگاه تا انتشار محتوا.",
     step: steps.map((s, i) => ({
       "@type": "HowToStep",
       position: i + 1,
@@ -182,7 +182,6 @@ export function blogPosting(post: {
     "@type": "BlogPosting",
     headline: post.title,
     description: post.description,
-    datePublished: post.date,
     keywords: post.tags.join(", "),
     inLanguage: "fa-IR",
     author: { "@type": "Organization", name: post.author },

@@ -268,6 +268,37 @@ class PeopleRuleTests(SimpleTestCase):
         self.assertIn("coffee cup", positive)
         self.assertIn("warm", positive)
 
+    def test_a_sleeping_person_does_not_move_the_mouth(self):
+        """آزمون: آدمِ خواب بی‌حرکت است و ویدیو نامی از دهانِ باز نمی‌برد (گفتنش خمیازه می‌ساخت)؛ دوربین می‌ماند. کسی که خوابش نمی‌برد خواب نیست."""
+        from services.video import framing
+        scene = FakeScene(visual_prompt="The man lies asleep on his back in bed with his mouth wide open")
+        positive, _negative = scene_state.compile_prompt(scene, None, allow_people=True)
+        self.assertIn("The man is fast asleep and does not move at all", positive)
+        for word in ("mouth", "blanket", "breath", "lips"):                       # مدلِ ویدیو هر چیزی را که نامش بیاید بزرگ حرکت می‌دهد
+            self.assertNotIn(word, framing.asleep(scene.visual_prompt))
+        self.assertTrue(framing.sleeps_alone(scene.visual_prompt))                # تنها خوابیده ⇐ دوربینِ عمقی، نه مدلِ ویدیو
+        self.assertIn("lies asleep on his back in bed", positive)
+        self.assertNotIn("mouth", positive.lower())
+        self.assertIn("The woman is fast asleep", framing.asleep("A woman is sleeping in bed under a blanket"))
+        moved = framing.still("The man's chest rises, his jaw drops, the camera pushes in very slowly", scene.visual_prompt)
+        self.assertTrue(moved.endswith("The camera pushes in very slowly") and "jaw" not in moved, moved)
+        two = "The man sleeps snoring in bed while the woman beside him covers her ears"
+        self.assertIn("She presses", framing.still("She presses the pillow to her ears", two))
+        for awake_one in (two, "A couple is sleeping in bed", "The man lies awake in bed", "A man waters a pot"):
+            self.assertFalse(framing.sleeps_alone(awake_one), awake_one)
+        self.assertIn("The man is fast asleep", framing.asleep("The woman sits beside the bed where the man is sleeping"))
+        self.assertEqual(framing.still("He pours water", "A man waters a pot"), "He pours water")
+        self.assertEqual(framing.unopened("The man sleeps in bed, his mouth slightly open, on a white pillow"), "The man sleeps in bed, on a white pillow")
+        self.assertEqual(framing.unopened("The man opens his mouth at the dentist"), "The man opens his mouth at the dentist")
+        text = "Wide shot. The man lies asleep on his back in bed with his mouth wide open, a slight snore visible. In a simple bedroom."
+        self.assertEqual(framing.scene(text), "The man lies asleep on his back in bed with his mouth wide open. In a simple bedroom.")
+        self.assertIn("a calm face", framing.sentence(text))
+        self.assertNotIn("a calm face", framing.sentence("The man is sleeping in bed, frowning in pain"))
+        self.assertIn("snoring", framing.scene("The man is snoring in bed, one arm out"))
+        for awake in ("The man lies awake in bed", "The man lies in bed and has trouble sleeping", "The woman sits on the bed before sleeping",
+                      "The woman holds a pack of sleeping pills", "A man waters a pot"):
+            self.assertEqual(framing.asleep(awake), "", awake)
+
     def test_allowed_people_keep_the_old_prompt(self):
         """آزمون: allowed people keep the old prompt."""
         scene = FakeScene(visual_prompt="A runner wearing the shoe", state={"characters": ["runner"]})

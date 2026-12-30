@@ -40,8 +40,30 @@ PERSIAN = re.compile(r"[؀-ۿ]")
 TMP = tempfile.mkdtemp(prefix="nm-model-catalog-")
 
 
+#: آزمون‌های سازوکار (مجوز، نیازمندی، خودکار، جاگیری) به نمونه‌های متنوع لازم دارند؛ برچسبِ «retired» در رونوشتی از
+#: manifest ها برداشته می‌شود. رفتارِ خودِ بسته‌های کنارگذاشته در RetiredPackageTests سنجیده می‌شود.
+_UNRETIRED = Path(TMP) / "unretired" / "downloads"
+_SWITCH = None
+
+
+def setUpModule():
+    """رونوشتِ manifest ها بی‌برچسبِ retired و هدایتِ فهرست به آن."""
+    global _SWITCH
+    _UNRETIRED.mkdir(parents=True, exist_ok=True)
+    for f in DOWNLOADS.glob("*.json"):
+        doc = json.loads(f.read_text(encoding="utf-8"))
+        for row in (doc.get("package_info") or {}).values():
+            row.pop("retired", None)
+        (_UNRETIRED / f.name).write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+    _SWITCH = override_settings(NM_PROCESSING_DIR=str(_UNRETIRED.parent))
+    _SWITCH.enable()
+    MP._cache.update(key=None, data=None)
+
+
 def tearDownModule():
     """پاک‌سازیِ یک‌بارهٔ ماژولِ آزمون (پس از همهٔ آزمون‌ها)."""
+    _SWITCH.disable()
+    MP._cache.update(key=None, data=None)
     shutil.rmtree(TMP, ignore_errors=True)
 
 
@@ -158,6 +180,15 @@ class ManifestTests(SimpleTestCase):
         shared = {d for d, r in by_dest.items() if len(r) > 1}
         self.assertIn("{comfyui}\\models\\vae\\ae.safetensors", shared)
 
+    def test_every_model_file_of_a_workflow_can_be_downloaded(self):
+        """آزمون: هر فایلِ مدلی که گردش‌کارِ «همان آدم» می‌خواهد در فهرستِ دانلود هست (وگرنه روی گرهِ تازه کار نمی‌کند)."""
+        from services.comfyui import style_models
+        have = {i["dest"].rsplit("\\", 1)[-1] for _n, i in all_items() if i["kind"] == "file"}
+        graph = json.loads((Path(style_models.__file__).parent / "workflows" / "flux2_face_v1.json").read_text(encoding="utf-8"))
+        want = {v for n in graph.values() for v in n["inputs"].values() if isinstance(v, str) and v.endswith(".safetensors")}
+        self.assertEqual(len(want), 3)
+        self.assertLessEqual(want, have)
+
     def test_the_owners_list_is_complete(self):
         """آزمون: فهرستِ مالک کامل است."""
         pk = {i["package"] for _n, i in all_items()}
@@ -165,7 +196,7 @@ class ManifestTests(SimpleTestCase):
             "flux-schnell", "flux-dev", "flux-common", "flux-fill", "flux-kontext", "sdxl-base", "sdxl-realvis", "zimage-turbo",
             "esrgan-x4plus", "ultrasharp-4x", "nmkd-siax-4x", "face-restore", "codeformer",
             "controlnet-union-sdxl", "controlnet-union-flux", "ipadapter-sdxl", "nodes-ipadapter-plus",
-            "depth-anything-v2-small", "wan22-ti2v-5b", "ltx-video-distilled", "frame-interp",
+            "depth-anything-v2-small", "wan22-ti2v-5b", "ltx-video-distilled", "frame-interp", "flux2-klein",
         }
         self.assertLessEqual(want, pk)
         files = {i["id"]: i for _n, i in all_items()}
@@ -673,3 +704,49 @@ class SelfTestModuleTests(TestCase):
         """آزمون: بلوکِ قدیمیِ docs حذف شده و ماژول تنها تعریف است."""
         text = (Path(settings.BASE_DIR).parent / "docs" / "selftests" / "model-catalog.md").read_text(encoding="utf-8")
         self.assertNotIn("```json", text)
+
+
+class RetiredPackageTests(SimpleTestCase):
+    """بسته‌ای که هیچ موتوری استفاده‌اش نمی‌کند نه پیشنهاد می‌شود و نه خودکار دانلود می‌شود."""
+
+    def setUp(self):
+        """manifest های واقعی (با برچسبِ retired)."""
+        self.real = override_settings(NM_PROCESSING_DIR="")
+        self.real.enable()
+        MP._cache.update(key=None, data=None)
+        self.addCleanup(MP._cache.update, key=None, data=None)
+        self.addCleanup(self.real.disable)
+
+    def test_the_generator_writes_exactly_these_files(self):
+        """آزمون: سازندهٔ فهرست همان چیزی را می‌سازد که در فایل‌هاست (اگر یکی دستی عوض شود، اجرای بعدیِ سازنده آن را پاک نکند)."""
+        import importlib.util
+        path = Path(settings.BASE_DIR) / "tools" / "gen_model_manifests.py"
+        spec = importlib.util.spec_from_file_location("gen_model_manifests", path)
+        gen = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(gen)
+        have = {i["id"]: i for _n, i in all_items()}
+        wrong = []
+
+        def item(pkg, slug, repo, src, dest, title, lic, aliases=(), optional=True):
+            """قلمِ همین فهرست به‌جای پرسیدن از Hugging Face."""
+            i = have.get("%s:%s" % (pkg, slug)) or {}
+            url = (i.get("urls") or [""])[0]
+            if (i.get("dest"), i.get("title"), i.get("license"), list(i.get("aliases", [])), bool(i.get("optional"))) != (dest, title, lic, list(aliases), optional) \
+                    or ("/%s/resolve/" % repo).lower() not in url.lower() or not url.endswith("/" + src):
+                wrong.append("%s:%s" % (pkg, slug))
+            return i
+
+        gen.F = item
+        for name, doc in gen.build().items():
+            real = json.loads((DOWNLOADS / name).read_text(encoding="utf-8"))
+            self.assertEqual(doc, real, name)
+        self.assertEqual(wrong, [])
+
+    def test_retired_packages_are_optional_and_never_automatic(self):
+        """کنارگذاشته‌ها اختیاری و غیرِخودکارند و هیچ بستهٔ دیگری به آن‌ها وابسته نیست."""
+        cat = MP.catalog()
+        retired = {k for k, r in cat.items() if r["retired"]}
+        self.assertTrue({"flux-schnell", "sdxl-base", "sdxl-realvis", "wan22-ti2v-5b", "frame-interp", "face-restore"} <= retired)
+        self.assertTrue(all(cat[k]["optional"] and not cat[k]["auto"] for k in retired))
+        self.assertEqual({d for k, r in cat.items() if k not in retired for d in r["needs"] if d in retired}, set())
+        self.assertFalse(retired & set(AM.wanted(AM.defaults())))

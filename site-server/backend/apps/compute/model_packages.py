@@ -42,7 +42,7 @@ GROUPS = [
      "note": "Wan ۲٫۲ سنگین‌اند (چند ده گیگابایت)؛ بهتر است در بازهٔ شبانه دانلود شوند. Wan ۵B و LTX سبک‌ترند."},
     {"key": "upscale", "title": "بزرگ‌کردن و ترمیمِ عکس", "from": ("upscale",),
      "note": "بزرگ‌کردنِ ۴ برابریِ عکس و ترمیمِ چهره؛ همه کوچک‌اند."},
-    {"key": "control", "title": "کنترل و ثبات (ControlNet و IP-Adapter)", "from": ("control",),
+    {"key": "control", "title": "کنترل و ثبات", "from": ("control",),
      "note": "نگه‌داشتنِ ژست، چیدمان، سبک و چهره از روی عکسِ مرجع."},
     {"key": "depth", "title": "عمق و سه‌بعدی", "from": ("depth", "multiangle"),
      "note": "نقشهٔ عمق برای ویدیوی سه‌بعدی، پارالکس و چندزاویه (حرکتِ دوربینِ ۲٫۵بعدی)."},
@@ -59,7 +59,7 @@ FEATURES = {
     "photo_enhance": ("بزرگ‌کردنِ عکس (ادیتورِ عکس)", True, True),
     "smooth_motion": ("نرم‌کردنِ حرکتِ ویدیو", True, True),
     "depth_3d": ("عمق و ویدیوی سه‌بعدی", True, True),
-    "design_styles": ("سبک‌های طراحی (SDXL، ControlNet، IP-Adapter)", True, False),
+    "design_styles": ("سبک‌های طراحی", True, False),
     "video_ai": ("ویدیوی هوش مصنوعیِ سبک (Wan 5B)", True, False),
     "face_restore": ("ترمیمِ چهره", True, False),
     "thumbnails": ("بندانگشتی و پستِ شبکه‌های اجتماعی", False, False),
@@ -92,6 +92,7 @@ LABELS = {
     "multiangle-runtime": ("چندزاویه — محیطِ پایتون (OpenCV، onnxruntime-directml)", "خودِ سرور آن را نصب می‌کند؛ روی کارتِ گرافیک اجرا می‌شود"),
     "multiangle-detect": ("چندزاویه — تشخیصِ چهره و آدم (YuNet، YOLOS-tiny)", "کوچک؛ می‌داند چه کسی کجای قاب است"),
     "vguard-models": ("نگهبانِ ویدیو — پیدا کردنِ تکهٔ خراب", "آدمِ اضافه، پرش و چهرهٔ عوض‌شده را در ویدیوی ساخته‌شده پیدا می‌کند؛ روی پردازندهٔ معمولی اجرا می‌شود"),
+    "vguard-hands": ("نگهبانِ ویدیو — شمارندهٔ دست (Grounding DINO)", "عکس و ویدیویی را که آدمش دستِ سوم دارد پیدا می‌کند تا دوباره ساخته شود؛ روی پردازندهٔ معمولی"),
     "multiangle-depth": ("چندزاویه — عمق (Depth-Anything-V2-Small، ONNX)", "برای حرکتِ دوربینِ ۲٫۵بعدی"),
 }
 
@@ -112,6 +113,7 @@ _OLD = {
     "wan-i2v-legacy": ("video", "Apache-2.0", "open", "offload", ["video_wan"]),
     "fun-inp": ("video", "Apache-2.0", "open", "full", ["video_wan"]),
     "vguard-models": ("video", "Apache-2.0 / MIT / BSD-3-Clause", "open", "", ["video_wan"]),
+    "vguard-hands": ("video", "Apache-2.0", "open", "", ["video_wan"]),
     "multiangle-runtime": ("depth", "BSD-3-Clause / Apache-2.0 / MIT", "open", "full", ["multiangle"]),
     "multiangle-detect": ("depth", "MIT / Apache-2.0", "open", "full", ["multiangle"]),
     "multiangle-depth": ("depth", "Apache-2.0", "open", "full", ["multiangle", "depth_3d"]),
@@ -209,12 +211,13 @@ def catalog() -> dict:
             "vram": {"fit": str(vram.get("fit") or ""), "gb": vram.get("gb"), "note": str(vram.get("note_fa") or "")},
             "features": [str(x) for x in (info.get("features") or (old[4] if old else []))],
             "needs": [str(x) for x in info.get("needs") or []],
-            "auto": bool(info.get("auto")) and klass == "open",
+            "auto": bool(info.get("auto")) and klass == "open" and not info.get("retired"),
+            "retired": bool(info.get("retired")),              # هیچ موتوری از آن استفاده نمی‌کند
             "priority": int(info.get("priority") or 50),
             "needs_restart": bool(info.get("needs_restart")),
             "provenance": str(info.get("provenance") or ""),
         })
-        if klass != "open":
+        if klass != "open" or row["retired"]:
             row["optional"] = True                       # مجوزِ غیرباز ⇒ هرگز در مجموعهٔ پیش‌فرض
     for row in out.values():
         row["size_with_needs_mb"] = row["size_mb"] + sum(out[d]["size_mb"] for d in _closure(out, row["needs"]) if d in out)
@@ -392,6 +395,8 @@ def for_node(node: ComputeNode) -> dict:
         fa_title = fa_title or c.get("title_fa") or ""
         note = note or c.get("note_fa") or ""
         installed = None if s is None else bool(s.get("installed"))
+        if c.get("retired") and not installed:
+            continue                                        # بستهٔ بی‌مصرف پیشنهاد نمی‌شود (نصب‌شده‌اش دیده می‌شود)
         if key in running_pkgs:
             state = "downloading"
         elif installed:

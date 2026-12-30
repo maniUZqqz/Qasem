@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import functools
 import logging
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -80,11 +81,8 @@ def disk_free() -> int:
 
 
 def _nice() -> list[str]:
-    """پیشوندِ nice -n 10 برای اجرای ffmpeg با اولویتِ کم (اگر nice هست).
-    خروجی: list[str].
-    برمی‌گرداند: ['nice', '-n', '10'] if shutil.which ('nice') else []
-    """
-    return ["nice", "-n", "10"] if shutil.which("nice") else []
+    """پیشوندِ nice -n 10 تا ffmpeg با اولویتِ کم اجرا شود و سایت روان بماند؛ فقط روی لینوکس (nice ِ گیت روی ویندوز نشانیِ فایل‌ها را خراب می‌کند)."""
+    return ["nice", "-n", "10"] if os.name == "posix" and shutil.which("nice") else []
 
 
 def run_ff(args: list, *, timeout: float = FF_TIMEOUT, probe: bool = False) -> subprocess.CompletedProcess:

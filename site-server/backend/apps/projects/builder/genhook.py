@@ -5,11 +5,13 @@
 کاری نمی‌کنند و خروجی بایت‌به‌بایت همان قبلی است (آزمونِ tests_builder_compat این را می‌سنجد).
 """
 import os
+import re
 import shutil
 
 from . import theme as theme_mod
 
-CDN_LINK = '<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">\n  '
+#: قلمِ پروژهٔ ساده (generator._fonts)؛ پروژهٔ دیداری قلم‌هایش را در blocks.css دارد
+CDN_LINK = '<link rel="stylesheet" href="{% static \'css/fonts.css\' %}">\n  '
 BLOCKS_LINK = '<link rel="stylesheet" href="{% static \'css/base.css\' %}">\n  <link rel="stylesheet" href="{% static \'css/blocks.css\' %}">'
 BASE_LINK = '<link rel="stylesheet" href="{% static \'css/base.css\' %}">'
 
@@ -224,7 +226,9 @@ _FA_FMT = ".replace(',', '٬').translate(str.maketrans('0123456789', '۰۱۲۳۴
 
 def persian_shop(root, project):
     """قیمت‌های صفحه‌های آمادهٔ فروشگاه (کارت، جزئیات، سبد، تسویه) روی سایتِ منتشرشده هم فارسی.
-    فقط روی پوشهٔ همان نسخهٔ انتشار کار می‌کند؛ پوشهٔ پروژه، ZIP و پیش‌نمایش بایت‌به‌بایت همان می‌مانند."""
+    فقط روی پوشهٔ همان نسخهٔ انتشار کار می‌کند؛ پوشهٔ پروژه، ZIP و پیش‌نمایش بایت‌به‌بایت همان می‌مانند.
+    مقدارِ داخلِ گیومه (value="{{ row.qty }}") دست نمی‌خورد: خانهٔ عددِ مرورگر رقمِ فارسی را نمی‌پذیرد و خالی دیده می‌شد.
+    فروشگاهِ تازه (از 4.61) عددِ آماده را از config/numbers.py می‌گیرد؛ این تابع برای صفحه‌هایی است که با قالبِ قدیمی ذخیره شده‌اند."""
     if not active(project) or not (project.language_code or 'fa').lower().startswith('fa'):
         return
     for rel, pairs in (('apps/catalog/models.py', [("'{:,.0f}'.format(float(v))", "'{:,.0f}'.format(float(v))" + _FA_FMT)]),
@@ -240,7 +244,7 @@ def persian_shop(root, project):
         new = text
         for old, repl in pairs:
             if repl not in new:
-                new = new.replace(old, repl)
+                new = re.sub('(?<!")' + re.escape(old) + '(?!")', lambda _m, r=repl: r, new)
         if new != text:
             with open(path, 'w', encoding='utf-8', newline='\n') as fh:
                 fh.write(new)

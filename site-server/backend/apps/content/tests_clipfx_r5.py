@@ -181,7 +181,7 @@ class GraphTests(SimpleTestCase):
         """آزمون: لایه آنچه زیرش است را می‌شکند و فقط در مدتِ خودش یک کپی را اصلاح می‌کند."""
         g = self.graph(project([media()], [layer(at=0.5, end=1.0, color={"exposure": 0.4})]))
         self.assertIn("split=2", g)
-        self.assertIn("overlay=x=0:y=0:enable='between(t,0.500,1.500)'", g)
+        self.assertIn("overlay=x=0:y=0:" + compose.shown(0.5, 1.5, 12), g)
         self.assertEqual(g.count("-i"), 0)
 
     def test_a_layer_at_partial_opacity_blends(self):

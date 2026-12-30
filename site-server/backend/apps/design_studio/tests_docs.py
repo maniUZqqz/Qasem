@@ -361,7 +361,7 @@ class DeckTests(Base):
         doc = self.make("deck", use_ai=False)
         r = self.api.post(f"{self.base}/docs/{doc['id']}/video/", {"seconds": 3}, format="json")
         self.assertEqual(r.status_code, 400)                              # هیچ سرورِ پردازشی ثبت نیست
-        self.assertIn("سرورِ پردازش", r.json()["error"]["message"])
+        self.assertIn("هنوز آماده نیست", r.json()["error"]["message"])       # مشتری نامِ فایلِ راه‌اندازی را نمی‌بیند
         node = ComputeNode.objects.create(name="N1", capabilities={"ffmpeg": True, "kinds": [bridges.VIDEO_KIND]}, last_seen=timezone.now() - timedelta(days=3))
         r = self.api.post(f"{self.base}/docs/{doc['id']}/video/", {"seconds": 3, "transition": "fade"}, format="json")
         self.assertEqual(r.status_code, 201, r.content)

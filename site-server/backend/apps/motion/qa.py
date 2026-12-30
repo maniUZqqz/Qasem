@@ -749,7 +749,7 @@ def run_loop(spec: dict, *, measure=None, rounds: int = 3, max_total: float = sp
     states: list = []                  # (score, spec, findings, fixed_so_far): the plan as it stood when it was measured
     fixed_total = 0
     for n in range(1, rounds + 1):
-        if n > 1 and deadline_s is not None and time.monotonic() - t0 > deadline_s:
+        if n > 1 and deadline_s is not None and time.monotonic() - t0 >= deadline_s:
             report["timed_out"] = True
             break
         shots = None

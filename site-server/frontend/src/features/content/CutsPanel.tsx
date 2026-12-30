@@ -120,7 +120,7 @@ export default function CutsPanel({ scriptId }: { scriptId: number }) {
       {!state.ready ? (
         <Alert tone="info" title="اول ویدیوی نهایی">
           وقتی ویدیو ساخته شد، از همان یکی نسخه‌ی ریلز، استوری، فید و افقی درمی‌آید —
-          بدون رندر دوباره‌ی GPU.
+          بدون ساختِ دوباره.
         </Alert>
       ) : (
         <>

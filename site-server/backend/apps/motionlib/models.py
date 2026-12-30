@@ -57,6 +57,8 @@ class MotionClip(TimeStampedModel):
 
     class Meta:
         """مرتب‌سازیِ پیش‌فرض: دسته و نام."""
+        verbose_name = "کلیپِ حرکت"
+        verbose_name_plural = "کلیپ‌های حرکت"
         ordering = ["category", "name_fa"]
         indexes = [models.Index(fields=["store", "visibility"])]
 
@@ -106,6 +108,8 @@ class CharacterModel(TimeStampedModel):
 
     class Meta:
         """مرتب‌سازی: نوع و نام."""
+        verbose_name = "مدلِ شخصیت"
+        verbose_name_plural = "مدل‌های شخصیت"
         ordering = ["kind", "name_fa"]
         indexes = [models.Index(fields=["store", "visibility"])]
 
@@ -130,6 +134,8 @@ class MotionTimeline(TimeStampedModel):
 
     class Meta:
         """جدیدترین اول."""
+        verbose_name = "خطِ زمانِ حرکت"
+        verbose_name_plural = "خط‌های زمانِ حرکت"
         ordering = ["-updated_at"]
 
     def __str__(self):
@@ -158,4 +164,6 @@ class AssetJob(TimeStampedModel):
 
     class Meta:
         """جدیدترین اول."""
+        verbose_name = "کارِ ساختِ حرکت و مدل"
+        verbose_name_plural = "کارهای ساختِ حرکت و مدل"
         ordering = ["-id"]

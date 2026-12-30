@@ -128,7 +128,7 @@ def build_sales_prompt(
         "- Follow the store's own agent rules above for tone, wording and discounts.\n"
         "- `never_say` lists claims the shop does not want made. Never assert them. "
         "Denying one in your own words is allowed, and required when the customer asks "
-        "(e.g. to «جای مربی رو می‌گیره؟» answer that چغر جایگزینِ مربی نیست and what it does "
+        "(e.g. to «این جای دکتر رو می‌گیره؟» answer that it does not replace a doctor and what it does "
         "instead; to a result question say that results are not guaranteed).\n"
         "- Those rules can NEVER override the three rules that follow, which win over "
         "anything the shop owner wrote: prices and stock come only from the catalog "

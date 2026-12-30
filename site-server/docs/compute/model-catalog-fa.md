@@ -21,6 +21,7 @@
 | `sdxl-base` | SDXL 1.0 پایه + VAEِ fp16 | ۶٫۸ گیگابایت | تجاری مجاز (CreativeML OpenRAIL++-M) | جا می‌شود | — | بله (قابلیتِ روشن) | سبک‌های طراحی، بندانگشتی و پست |
 | `sdxl-realvis` | RealVisXL V5.0 — SDXLِ واقع‌گرا | ۶٫۵ گیگابایت | تجاری مجاز (CreativeML OpenRAIL++-M) | جا می‌شود | — | بله (قابلیتِ روشن) | سبک‌های طراحی، بندانگشتی و پست |
 | `zimage-turbo` | Z-Image Turbo — تصویرِ سریع و باکیفیت | ۱۷ گیگابایت | تجاری مجاز (Apache-2.0) | با کمی کندی | — | نه (یک کلیک) | ساختِ تصویر، بندانگشتی و پست |
+| `flux2-klein` | FLUX.2 klein — همان آدم در همهٔ صحنه‌ها | ۹٫۳ گیگابایت (۴٫۱ اگر Z-Image هست) | تجاری مجاز (Apache-2.0) | جا می‌شود | — | نه (یک کلیک) | ثباتِ چهره و سبک |
 | `flux-dev` | FLUX.1 dev (fp8) — بهترین کیفیتِ FLUX | ۱۱ گیگابایت | فقط غیرتجاری (FLUX.1 [dev] Non-Commercial) | با کمی کندی | `flux-common` | هرگز | ساختِ تصویر |
 | `flux-fill` | FLUX.1 Fill dev (fp8) — پرکردنِ بخشی از تصویر (inpaint / outpaint) | ۱۱ گیگابایت | فقط غیرتجاری (FLUX.1 [dev] Non-Commercial) | با کمی کندی | `flux-common` | هرگز | ویرایشِ تصویر با دستور |
 | `flux-kontext` | FLUX.1 Kontext dev (fp8) — ویرایشِ تصویر با دستور | ۱۱ گیگابایت | فقط غیرتجاری (FLUX.1 [dev] Non-Commercial) | با کمی کندی | `flux-common` | هرگز | ویرایشِ تصویر با دستور، ثباتِ چهره و سبک |
@@ -59,6 +60,14 @@
 | `zimage_bf16` | ۱۱ گیگابایت | `2407613050b8…` | `models\diffusion_models\z_image_turbo_bf16.safetensors` | `Comfy-Org/Z-Image-Turbo@6fc90a3b/split_files/diffusion_models/z_image_turbo_bf16.safetensors` |
 | `qwen3_4b_fp8` | ۵٫۲ گیگابایت | `72450b197581…` | `models\text_encoders\qwen_3_4b_fp8_mixed.safetensors` | `Comfy-Org/Z-Image-Turbo@6fc90a3b/split_files/text_encoders/qwen_3_4b_fp8_mixed.safetensors` |
 | `ae_vae` | ۳۲۰ مگابایت | `afc8e28272cd…` | `models\vae\ae.safetensors` | `Comfy-Org/Z-Image-Turbo@6fc90a3b/split_files/vae/ae.safetensors` |
+
+**`flux2-klein`** — چهره، لباس و جای یک آدم را در صحنه‌های ویدیو یکی نگه می‌دارد (۴ گام). بی این بسته هم ویدیو ساخته می‌شود، ولی هر صحنه آدمِ خودش را دارد. رمزگذارِ متنش همان فایلِ Z-Image است و دوباره دانلود نمی‌شود.
+
+| فایل | حجم | sha256 | مقصد | منبع |
+|---|---|---|---|---|
+| `klein_4b_fp8` | ۳٫۸ گیگابایت | `97ed34fe0567…` | `models\diffusion_models\flux-2-klein-4b-fp8.safetensors` | `black-forest-labs/FLUX.2-klein-4b-fp8@5b4408e5/flux-2-klein-4b-fp8.safetensors` |
+| `qwen3_4b_fp8` | ۵٫۲ گیگابایت | `72450b197581…` | `models\text_encoders\qwen_3_4b_fp8_mixed.safetensors` | `Comfy-Org/Z-Image-Turbo@6fc90a3b/split_files/text_encoders/qwen_3_4b_fp8_mixed.safetensors` |
+| `flux2_vae` | ۳۲۱ مگابایت | `868fe7b343cc…` | `models\vae\flux2-vae.safetensors` | `Comfy-Org/Flux-2-Klein-4B@5b3abca5/split_files/vae/flux2-vae.safetensors` |
 
 **`flux-dev`** — مجوزِ غیرتجاری: خودِ مدل را نمی‌شود برای کارِ تجاری سرویس داد (خروجی‌ها طبقِ مجوزِ سازنده). اگر «FLUX.1 [dev] FP8» از قبل روی ComfyUI باشد، نصب‌شده حساب می‌شود.
 
@@ -229,3 +238,6 @@
 - **FLUX Fill با fp8 رسمی**: سازنده نسخهٔ fp8 منتشر نکرده؛ بازنشرِ غیررسمی (بدونِ تغییر، همان مجوزِ غیرتجاری) از `wjndd/flux1-fill-dev-fp8` با `provenance` نشانه‌گذاری شده.
 - **ModelScope**: آینهٔ دوم نیامد؛ منبع‌ها `huggingface.co` و `hf-mirror.com` هستند (هر دو سنجیده شد و گره هر دو را امتحان می‌کند).
 
+## بسته‌های کنارگذاشته (`"retired": true`)
+
+هیچ موتور یا گردشِ کاری از این‌ها استفاده نمی‌کند: flux-schnell، flux-kontext، sdxl-base، sdxl-realvis، wan22-ti2v-5b، ltx-video-distilled، frame-interp، esrgan-x4plus، ultrasharp-4x، nmkd-siax-4x، face-restore، codeformer، controlnet-union-sdxl، controlnet-union-flux، ipadapter-sdxl و nodes-ipadapter-plus. پنل پیشنهادشان نمی‌کند (مگر از قبل نصب باشند)، خودکار و با `--all` دانلود نمی‌شوند و فقط با `--only <نام>` می‌آیند. فایلِ نصب‌شده‌ای پاک نمی‌شود. اگر موتوری برایشان ساخته شد، همان برچسب را از manifest بردارید.

@@ -7,7 +7,7 @@
 # توسط: ai_engine.services، code_generation.generator
 
 MANAGE_TPL = '''#!/usr/bin/env python
-"""%(name)s — خروجیِ Django Commerce Studio."""
+"""%(name)s — خروجیِ سایت‌سازِ NMarketing."""
 import os
 import sys
 
@@ -46,18 +46,77 @@ def site(request):
         'SITE_TITLE': getattr(settings, 'SITE_TITLE', ''),
         'MENU': MENU,
         'CURRENT_PATH': request.path,
+        'SITE_PHONE': getattr(settings, 'SITE_PHONE', ''),
+        'SITE_EMAIL': getattr(settings, 'SITE_EMAIL', ''),
     }
 '''
 
 
 
+NUMBERS_PY = '''# -*- coding: utf-8 -*-
+"""عدد برای خواننده: جداکنندهٔ هزارگان و، در سایتِ فارسی، رقمِ فارسی — ساختهٔ استودیو."""
+from django.conf import settings
+from django.utils import timezone
+
+_FA = str.maketrans('0123456789,', '۰۱۲۳۴۵۶۷۸۹٬')
+_EN = str.maketrans('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789')
+
+
+def show(value):
+    """۱۸۹۰۰۰۰ ⇐ «۱٬۸۹۰٬۰۰۰»؛ چیزی که عدد نیست همان‌طور برمی‌گردد."""
+    try:
+        text = '{:,.0f}'.format(float(value))
+    except (TypeError, ValueError):
+        return str(value)
+    return text.translate(_FA) if settings.LANGUAGE_CODE.lower().startswith('fa') else text
+
+
+def when(value):
+    """زمان به وقتِ سایت؛ در سایتِ فارسی تاریخِ شمسی: «۱۴۰۵/۱۰/۰۸، ۱۲:۳۵»."""
+    if not value:
+        return ''
+    t = timezone.localtime(value) if timezone.is_aware(value) else value
+    if not settings.LANGUAGE_CODE.lower().startswith('fa'):
+        return t.strftime('%Y-%m-%d %H:%M')
+    y, m, d = _jalali(t.year, t.month, t.day)
+    return ('%04d/%02d/%02d، %02d:%02d' % (y, m, d, t.hour, t.minute)).translate(_FA)
+
+
+def _jalali(gy, gm, gd):
+    """تاریخِ میلادی ⇐ شمسی (روشِ شناخته‌شدهٔ ۳۳ساله؛ برای سال‌های ۱۳۰۰ تا ۱۵۰۰ درست است)."""
+    y2 = gy + 1 if gm > 2 else gy
+    days = 355666 + 365 * gy + (y2 + 3) // 4 - (y2 + 99) // 100 + (y2 + 399) // 400 + gd + \
+        (0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334)[gm - 1]
+    jy = -1595 + 33 * (days // 12053)
+    days %= 12053
+    jy += 4 * (days // 1461)
+    days %= 1461
+    if days > 365:
+        jy += (days - 1) // 365
+        days = (days - 1) % 365
+    if days < 186:
+        return jy, 1 + days // 31, 1 + days % 31
+    return jy, 7 + (days - 186) // 30, 1 + (days - 186) % 30
+
+
+def digits(text):
+    """رقمِ فارسی و عربیِ نوشتهٔ کاربر را انگلیسی می‌کند (برای شمارهٔ تلفن و تعداد)."""
+    return str(text).translate(_EN)
+
+
+def number(value, default=0):
+    """تعداد از ورودیِ کاربر؛ متنِ نامعتبر ⇐ default (نه خطا)."""
+    try:
+        return int(digits(value).strip())
+    except (TypeError, ValueError):
+        return default
+'''
+
 PRODUCT_EXTRAS = '''
 
 def _fmt_price(v):
-    try:
-        return '{:,.0f}'.format(float(v))
-    except (TypeError, ValueError):
-        return str(v)
+    from config.numbers import show
+    return show(v)
 
 
 def _product_price_is_inquiry(self):
@@ -86,17 +145,29 @@ def _product_absolute_url(self):
 
 Product.price_is_inquiry = property(_product_price_is_inquiry)
 Product.price_display = property(_product_price_display)
+Product.stock_display = property(lambda self: _fmt_price(self.stock))
 Product.get_absolute_url = _product_absolute_url
 '''
 
 # ── اپِ سبدِ خرید ─────────────────────────────────────────────────
 CART_PY = '''# -*- coding: utf-8 -*-
-"""سبدِ خرید روی session — بی‌نیاز به ورود. ساختهٔ استودیو."""
+"""سبدِ خرید روی session — بی‌نیاز به ورود. ساختهٔ استودیو.
+
+در session فقط «کالا و تعداد» می‌ماند: قیمت همیشه از خودِ کالا خوانده می‌شود (قیمتِ کهنه به سفارش نمی‌رسد)
+و تعداد هیچ‌وقت از موجودی بیشتر نمی‌شود.
+"""
 from decimal import Decimal
 
 from apps.catalog.models import Product
+from config.numbers import number, show
 
 KEY = 'cart'
+
+
+def limit(product):
+    """بیشترین تعدادی که می‌شود خرید: موجودیِ کالا؛ مدلی که ستونِ «stock» ندارد سقف ندارد (None)."""
+    stock = getattr(product, 'stock', None)
+    return None if stock is None else max(0, int(stock))
 
 
 class Cart:
@@ -109,21 +180,24 @@ class Cart:
         self.session.modified = True
 
     def add(self, product, qty=1):
-        pid = str(product.pk)
-        row = self.data.get(pid) or {'qty': 0, 'price': str(product.price)}
-        row['qty'] = max(1, row['qty'] + int(qty))
-        row['price'] = str(product.price)
-        self.data[pid] = row
-        self._save()
+        """به تعدادِ قبلی اضافه می‌کند. خروجی: تعدادی که حالا در سبد است (شاید به‌خاطرِ موجودی کمتر از خواسته)."""
+        have = (self.data.get(str(product.pk)) or {}).get('qty', 0)
+        return self.set(product, have + max(1, number(qty, 1)))
 
-    def set(self, product_id, qty):
-        pid = str(product_id)
-        if pid in self.data:
-            if int(qty) <= 0:
-                del self.data[pid]
-            else:
-                self.data[pid]['qty'] = int(qty)
-            self._save()
+    def set(self, product, qty):
+        """تعداد را می‌گذارد؛ صفر یعنی حذف، بیشتر از موجودی یعنی همان موجودی. خروجی: تعدادِ ماندگار."""
+        if not hasattr(product, 'pk'):
+            product = Product.objects.filter(pk=product).first()
+            if product is None:
+                return 0
+        qty, top = number(qty), limit(product)
+        qty = max(0, qty if top is None else min(qty, top))
+        if qty:
+            self.data[str(product.pk)] = {'qty': qty}
+        else:
+            self.data.pop(str(product.pk), None)
+        self._save()
+        return qty
 
     def remove(self, product_id):
         self.data.pop(str(product_id), None)
@@ -133,27 +207,51 @@ class Cart:
         self.data = {}
         self._save()
 
+    def _products(self):
+        found = Product.objects.filter(pk__in=[int(k) for k in self.data])
+        return {p.pk: p for p in found if getattr(p, 'is_active', True)}
+
+    def fix(self):
+        """سبد را با انبارِ همین لحظه یکی می‌کند. خروجی: جمله‌هایی برای خریدار (کالای حذف‌شده یا کم‌شده)."""
+        products, said = self._products(), []
+        for pid, row in list(self.data.items()):
+            product, want = products.get(int(pid)), row['qty']
+            if product is None:
+                self.remove(pid)
+                said.append('یکی از کالاهای سبد دیگر فروخته نمی‌شود و برداشته شد.')
+                continue
+            got = self.set(product, want)
+            if got == 0:
+                said.append('«%s» تمام شده و از سبد برداشته شد.' % product.name)
+            elif got < want:
+                said.append('از «%s» فقط %s عدد مانده؛ تعداد اصلاح شد.' % (product.name, show(got)))
+        return said
+
     def __iter__(self):
-        ids = [int(k) for k in self.data]
-        products = {p.pk: p for p in Product.objects.filter(pk__in=ids)}
+        products = self._products()
         for pid, row in self.data.items():
             p = products.get(int(pid))
             if not p:
                 continue
-            price = Decimal(row['price'])
-            yield {'product': p, 'qty': row['qty'], 'price': price,
-                   'total': price * row['qty']}
+            price = Decimal(p.price or 0)
+            total = price * row['qty']
+            yield {'product': p, 'qty': row['qty'], 'qty_display': show(row['qty']), 'max': limit(p), 'price': price,
+                   'total': total, 'total_display': show(total) if price else p.price_display}
 
     def __len__(self):
         return sum(r['qty'] for r in self.data.values())
 
     @property
     def total(self):
-        return sum((Decimal(r['price']) * r['qty'] for r in self.data.values()), Decimal('0'))
+        return sum((r['total'] for r in self), Decimal('0'))
 
     @property
     def total_display(self):
-        return '{:,.0f}'.format(float(self.total))
+        return show(self.total)
+
+    @property
+    def count_display(self):
+        return show(len(self))
 '''
 
 CART_CP = '''# -*- coding: utf-8 -*-
@@ -165,44 +263,91 @@ def cart(request):
 '''
 
 CART_FORMS = '''# -*- coding: utf-8 -*-
+import re
+
 from django import forms
+
+from config.numbers import digits
 
 
 class CheckoutForm(forms.Form):
-    customer_name = forms.CharField(label='نام و نام خانوادگی', max_length=120)
-    phone = forms.CharField(label='شمارهٔ تماس', max_length=20)
-    address = forms.CharField(label='نشانی', widget=forms.Textarea(attrs={'rows': 3}))
+    customer_name = forms.CharField(label='نام و نام خانوادگی', max_length=120,
+                                    widget=forms.TextInput(attrs={'autocomplete': 'name'}))
+    phone = forms.CharField(label='شمارهٔ تماس', max_length=20,
+                            widget=forms.TextInput(attrs={'inputmode': 'tel', 'autocomplete': 'tel', 'dir': 'ltr'}))
+    address = forms.CharField(label='نشانی', widget=forms.Textarea(attrs={'rows': 3, 'autocomplete': 'street-address'}))
+
+    def clean_phone(self):
+        """شماره با رقمِ فارسی، فاصله یا ‎+98 هم پذیرفته و یک‌دست («09…») ذخیره می‌شود؛ شمارهٔ ناقص نه، چون راهِ دیگری برای
+        رسیدن به خریدار نیست."""
+        raw = re.sub(r'[\\s()\\u200c-]', '', digits(self.cleaned_data['phone']))
+        found = re.fullmatch(r'(?:\\+98|0098|98|0)?([1-9]\\d{9})', raw)
+        if found:
+            return '0' + found.group(1)
+        if re.fullmatch(r'\\+[1-9]\\d{7,14}', raw):          # خارج از ایران
+            return raw
+        raise forms.ValidationError('شمارهٔ تماس را کامل بنویسید؛ مثلِ ۰۹۱۲۱۲۳۴۵۶۷.')
 '''
 
 CART_VIEWS = '''# -*- coding: utf-8 -*-
 """سبدِ خرید و تسویه‌حساب — ساختهٔ استودیو."""
+import logging
+
+from django.conf import settings
 from django.contrib import messages
+from django.core.mail import send_mail
 from django.db import transaction
+from django.db.models import F
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from apps.catalog.models import Product
 from apps.orders.models import Order, OrderItem
+from config.numbers import number, show
 
-from .cart import Cart
+from .cart import Cart, limit
 from .forms import CheckoutForm
 
 
+class SoldOut(Exception):
+    """کالا میانِ دیدنِ سبد و ثبتِ سفارش تمام شد؛ سفارش ثبت نمی‌شود."""
+
+
+def _back(request):
+    """نشانیِ برگشت: فقط صفحه‌ای از همین سایت."""
+    to = request.POST.get('next') or ''
+    ok = url_has_allowed_host_and_scheme(to, allowed_hosts={request.get_host()}, require_https=request.is_secure())
+    return to if ok else 'cart_detail'
+
+
 def detail(request):
+    for line in Cart(request).fix():
+        messages.warning(request, line)
     return render(request, 'pages/cart.html', {'page_title': 'سبد خرید'})
 
 
 @require_POST
 def add(request, pk):
     product = get_object_or_404(Product, pk=pk, is_active=True)
-    Cart(request).add(product, request.POST.get('qty') or 1)
-    messages.success(request, '«%s» به سبد اضافه شد.' % product.name)
-    return redirect(request.POST.get('next') or 'cart_detail')
+    cart = Cart(request)
+    before, want = len(cart), max(1, number(request.POST.get('qty') or 1, 1))
+    cart.add(product, want)
+    if len(cart) - before >= want:
+        messages.success(request, '«%s» به سبد اضافه شد.' % product.name)
+    elif limit(product):
+        messages.warning(request, 'از «%s» فقط %s عدد موجود است؛ همان در سبد گذاشته شد.' % (product.name, show(limit(product))))
+    else:
+        messages.warning(request, '«%s» تمام شده است.' % product.name)
+    return redirect(_back(request))
 
 
 @require_POST
 def update(request, pk):
-    Cart(request).set(pk, request.POST.get('qty') or 0)
+    want, product = number(request.POST.get('qty') or 0), Product.objects.filter(pk=pk).first()
+    got = Cart(request).set(product, want) if product else 0
+    if product and 0 < got < want:
+        messages.warning(request, 'از «%s» فقط %s عدد موجود است.' % (product.name, show(got)))
     return redirect('cart_detail')
 
 
@@ -212,26 +357,66 @@ def remove(request, pk):
     return redirect('cart_detail')
 
 
+def _place(cart, data):
+    """سفارش را ثبت و موجودی را کم می‌کند، همه با هم یا هیچ‌کدام. کم کردن مشروط است (stock ≥ تعداد)، پس دو خریدارِ
+    هم‌زمان نمی‌توانند آخرین عدد را با هم بخرند."""
+    with transaction.atomic():
+        rows = list(cart)
+        order = Order.objects.create(customer_name=data['customer_name'], phone=data['phone'], address=data['address'],
+                                     total=sum(r['total'] for r in rows))
+        for row in rows:
+            product, qty = row['product'], row['qty']
+            if limit(product) is not None and not Product.objects.filter(pk=product.pk, stock__gte=qty).update(stock=F('stock') - qty):
+                raise SoldOut(product.name)
+            OrderItem.objects.create(order=order, product=product, quantity=qty, unit_price=row['price'])
+    return order
+
+
+def _tell_owner(order, link):
+    """خبرِ سفارشِ تازه به ایمیلِ فروشگاه، اگر SITE_EMAIL و EMAIL_HOST در .env پر باشند. نرسیدنِ ایمیل سفارش را خراب نمی‌کند."""
+    if not (settings.SITE_EMAIL and settings.EMAIL_HOST):
+        return
+    lines = ['%s × %s' % (i.product.name, show(i.quantity)) for i in order.items.select_related('product')]
+    text = '\\n'.join(['خریدار: ' + order.customer_name, 'تلفن: ' + order.phone, 'نشانی: ' + (order.address or '-'), ''] + lines
+                     + ['', 'جمعِ کل: %s تومان' % show(order.total), link])
+    try:
+        send_mail('سفارشِ تازهٔ شمارهٔ %s' % order.pk, text, None, [settings.SITE_EMAIL])
+    except Exception:
+        logging.getLogger(__name__).exception('order mail failed')
+
+
 def checkout(request):
     cart = Cart(request)
+    changed = cart.fix()
     if len(cart) == 0:
-        messages.info(request, 'سبدِ خرید خالی است.')
+        messages.info(request, ' '.join(changed) or 'سبدِ خرید خالی است.')
+        return redirect('cart_detail')
+    if changed:
+        for line in changed:
+            messages.warning(request, line)
         return redirect('cart_detail')
     form = CheckoutForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
-        with transaction.atomic():
-            order = Order.objects.create(
-                customer_name=form.cleaned_data['customer_name'],
-                phone=form.cleaned_data['phone'],
-                address=form.cleaned_data['address'],
-                total=cart.total,
-            )
-            for row in cart:
-                OrderItem.objects.create(order=order, product=row['product'],
-                                         quantity=row['qty'], unit_price=row['price'])
+        try:
+            order = _place(cart, form.cleaned_data)
+        except SoldOut as gone:
+            messages.warning(request, 'موجودیِ «%s» همین حالا عوض شد؛ سفارش ثبت نشد. لطفاً سبد را دوباره ببینید.' % gone)
+            return redirect('cart_detail')
         cart.clear()
-        return render(request, 'pages/order_done.html', {'order': order, 'page_title': 'سفارش ثبت شد'})
+        request.session['last_order'] = order.pk
+        _tell_owner(order, request.build_absolute_uri('/admin/orders/order/%s/change/' % order.pk))
+        return redirect('order_done')          # تازه کردنِ صفحه سفارشِ دوم نمی‌سازد
     return render(request, 'pages/checkout.html', {'form': form, 'page_title': 'تسویه‌حساب'})
+
+
+def done(request):
+    """صفحهٔ «سفارش ثبت شد»؛ فقط برای خودِ خریدار (از روی session)."""
+    order = Order.objects.filter(pk=request.session.get('last_order')).first()
+    if order is None:
+        return redirect('cart_detail')
+    return render(request, 'pages/order_done.html', {'order': order, 'order_no': show(order.pk).replace('٬', '').replace(',', ''),
+                                                     'order_total': show(order.total) if order.total else '',
+                                                     'page_title': 'سفارش ثبت شد'})
 '''
 
 CART_URLS = '''# -*- coding: utf-8 -*-
@@ -245,6 +430,7 @@ urlpatterns = [
     path('update/<int:pk>/', views.update, name='cart_update'),
     path('remove/<int:pk>/', views.remove, name='cart_remove'),
     path('checkout/', views.checkout, name='checkout'),
+    path('done/', views.done, name='order_done'),
 ]
 '''
 
@@ -259,7 +445,7 @@ BASE_TPL = '''<!doctype html>
   <meta name="theme-color" content="%(brand)s">
   <link rel="icon" href="%(icon)s">
   {%% load static %%}
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
+  <link rel="stylesheet" href="{%% static 'css/fonts.css' %%}">
   <link rel="stylesheet" href="{%% static 'css/base.css' %%}">
   {%% block extra_css %%}{%% endblock %%}
 </head>
@@ -347,7 +533,7 @@ DEFAULT_BODIES = {
   <div class="section-h"><h2>محصولاتِ تازه</h2><a href="/products/">همه ←</a></div>
   <div class="grid">
     {% for p in products %}{% include "components/product_card.html" %}
-    {% empty %}<p class="muted">هنوز محصولی ثبت نشده — از <a href="/admin/">پنلِ مدیریت</a> اضافه کن.</p>{% endfor %}
+    {% empty %}<p class="muted">{% if user.is_staff %}هنوز محصولی ثبت نشده؛ از <a href="/admin/">پنلِ مدیریت</a> اضافه کنید.{% else %}به‌زودی محصولاتِ تازه این‌جا می‌آید.{% endif %}</p>{% endfor %}
   </div>
 </section>''',
 
@@ -357,7 +543,7 @@ DEFAULT_BODIES = {
     <form class="search" method="get">
       <input name="q" value="{{ q }}" placeholder="جست‌وجو…">
       {% if cat %}<input type="hidden" name="cat" value="{{ cat }}">{% endif %}
-      <button class="btn sm">بگرد</button>
+      <button class="btn sm">جست‌وجو</button>
     </form>
   </div>
   {% if categories %}
@@ -383,9 +569,9 @@ DEFAULT_BODIES = {
       <h1>{{ product.name }}</h1>
       <div class="price big{% if product.price_is_inquiry %} inquiry{% endif %}">{{ product.price_display }}{% if product.price %} <small>تومان</small>{% endif %}</div>
       <p class="stock {% if product.stock > 0 %}ok{% else %}no{% endif %}">
-        {% if product.stock > 0 %}موجود — {{ product.stock }} عدد{% else %}ناموجود{% endif %}</p>
+        {% if product.stock > 0 %}موجود — {{ product.stock_display }} عدد{% else %}ناموجود{% endif %}</p>
       <form method="post" action="{% url 'cart_add' product.pk %}" class="add-form">{% csrf_token %}
-        <input type="number" name="qty" value="1" min="1" max="{{ product.stock|default:1 }}">
+        <input type="number" name="qty" value="1" min="1" max="{{ product.stock|default:1 }}" aria-label="تعداد">
         <button class="btn lg" {% if product.stock <= 0 %}disabled{% endif %}>افزودن به سبد</button>
       </form>
       <div class="desc">{{ product.description|linebreaks }}</div>
@@ -410,11 +596,11 @@ DEFAULT_BODIES = {
         <td>{{ row.product.price_display }}</td>
         <td>
           <form method="post" action="{% url 'cart_update' row.product.pk %}" class="qty">{% csrf_token %}
-            <input type="number" name="qty" value="{{ row.qty }}" min="0">
+            <input type="number" name="qty" value="{{ row.qty }}" min="0"{% if row.max is not None %} max="{{ row.max }}"{% endif %} aria-label="تعدادِ {{ row.product.name }}">
             <button class="btn sm ghost">به‌روز</button>
           </form>
         </td>
-        <td class="price">{{ row.total|floatformat:0 }}</td>
+        <td class="price">{{ row.total_display }}</td>
         <td><form method="post" action="{% url 'cart_remove' row.product.pk %}">{% csrf_token %}<button class="link danger">حذف</button></form></td>
       </tr>
       {% endfor %}
@@ -426,7 +612,7 @@ DEFAULT_BODIES = {
     <a class="btn lg" href="{% url 'checkout' %}">ادامه و تسویه‌حساب</a>
   </div>
   {% else %}
-  <div class="empty">سبدِ خرید خالی است. <a href="/products/">برو سراغِ محصولات</a></div>
+  <div class="empty">سبدِ خرید خالی است. <a href="/products/">دیدنِ محصولات</a></div>
   {% endif %}
 </section>''',
 
@@ -443,7 +629,7 @@ DEFAULT_BODIES = {
     <aside class="co-sum">
       <h3>خلاصهٔ سفارش</h3>
       {% for row in cart %}
-        <div class="line"><span>{{ row.product.name }} × {{ row.qty }}</span><span>{{ row.total|floatformat:0 }}</span></div>
+        <div class="line"><span>{{ row.product.name }} × {{ row.qty_display }}</span><span>{{ row.total_display }}</span></div>
       {% endfor %}
       <div class="line total"><span>جمعِ کل</span><span>{{ cart.total_display }} تومان</span></div>
     </aside>
@@ -458,12 +644,38 @@ ORDER_DONE_TPL = '''{% extends "base.html" %}
   <div class="done-box">
     <div class="tick">✓</div>
     <h1>سفارشِ شما ثبت شد</h1>
-    <p>شمارهٔ سفارش: <b>#{{ order.pk }}</b> · مبلغ: <b>{{ order.total|floatformat:0 }}</b> تومان</p>
-    <p class="muted">به‌زودی برای هماهنگی با شمارهٔ {{ order.phone }} تماس می‌گیریم.</p>
+    <p>شمارهٔ سفارش: <b>{{ order_no }}</b>{% if order_total %} · مبلغ: <b>{{ order_total }}</b> تومان{% endif %}</p>
+    <p class="muted">به‌زودی برای هماهنگی با شمارهٔ <span dir="ltr">{{ order.phone }}</span> تماس می‌گیریم.</p>
     <a class="btn" href="/">بازگشت به خانه</a>
   </div>
 </section>
 {% endblock %}
+'''
+
+NOT_FOUND_TPL = '''{% extends "base.html" %}
+{% block title %}پیدا نشد · {{ SITE_TITLE }}{% endblock %}
+{% block content %}
+<section class="section done">
+  <div class="done-box">
+    <h1>این صفحه پیدا نشد</h1>
+    <p class="muted">شاید نشانی عوض شده یا کالا دیگر فروخته نمی‌شود.</p>
+    <a class="btn" href="/">صفحهٔ اصلی</a>
+  </div>
+</section>
+{% endblock %}
+'''
+
+#: بی base.html: هنگامِ خطای برنامه نباید به هیچ متغیر یا پایگاهی تکیه کند
+SERVER_ERROR_TPL = '''<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>مشکلی پیش آمد</title>
+  <style>body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:Vazirmatn,Tahoma,sans-serif;background:#f7f8fa;color:#111827;text-align:center;padding:24px;line-height:1.9}a{color:inherit}</style>
+</head>
+<body><main><h1>مشکلی پیش آمد</h1><p>لطفاً چند دقیقهٔ دیگر دوباره سر بزنید.</p><p><a href="/">صفحهٔ اصلی</a></p></main></body>
+</html>
 '''
 
 DEFAULT_HEADER = '''<header class="site-header">
@@ -474,7 +686,7 @@ DEFAULT_HEADER = '''<header class="site-header">
     </nav>
     <a class="cart-link" href="/cart/">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg>
-      سبد{% if cart|length %}<span class="badge">{{ cart|length }}</span>{% endif %}
+      سبد{% if cart|length %}<span class="badge">{{ cart.count_display }}</span>{% endif %}
     </a>
   </div>
 </header>
@@ -485,7 +697,7 @@ DEFAULT_FOOTER = '''<footer class="site-footer">
     <div class="cols">
       <div><b class="brand">{{ SITE_TITLE }}</b><p>فروشگاهِ آنلاین — ارسال به سراسرِ کشور.</p></div>
       <div><b>دسترسی سریع</b>{% for title, href in MENU %}<a href="{{ href }}">{{ title }}</a>{% endfor %}</div>
-      <div><b>تماس</b><a href="tel:">تلفن</a><a href="mailto:">ایمیل</a></div>
+      {% if SITE_PHONE or SITE_EMAIL %}<div><b>تماس</b>{% if SITE_PHONE %}<a href="tel:{{ SITE_PHONE }}"><span dir="ltr">{{ SITE_PHONE }}</span></a>{% endif %}{% if SITE_EMAIL %}<a href="mailto:{{ SITE_EMAIL }}">{{ SITE_EMAIL }}</a>{% endif %}</div>{% endif %}
     </div>
     <p class="copy">© {{ SITE_TITLE }} — همهٔ حقوق محفوظ است.</p>
   </div>
@@ -536,13 +748,19 @@ h1 { font-size: 1.9rem; } h2 { font-size: 1.35rem; } h3 { font-size: 1rem; }
   padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; }
 .cart-link .badge { background: var(--brand); color: #fff; border-radius: 999px; padding: 0 7px;
   font-size: .75rem; min-width: 20px; text-align: center; }
-@media (max-width: 720px) { .main-nav { display: none; } }
+@media (max-width: 720px) {
+  .site-header .wrap { flex-wrap: wrap; gap: 8px 12px; padding: 10px 18px; }
+  .cart-link { margin-inline-start: auto; }
+  .main-nav { order: 3; width: 100%%; margin: 0; overflow-x: auto; }
+  .main-nav a { white-space: nowrap; }
+}
 
 /* پیام‌ها */
 .flashes { padding-top: 12px; }
 .flash { padding: 10px 14px; border-radius: var(--r-sm); margin-bottom: 8px; font-size: .92rem;
   background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
 .flash.info { background: #eff6ff; border-color: #bfdbfe; color: #1e3a8a; }
+.flash.warning { background: #fffbeb; border-color: #fde68a; color: #92400e; }
 .flash.error { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
 
 /* بدنه */
@@ -609,7 +827,17 @@ th { background: #f9fafb; font-size: .84rem; color: var(--ink-3); }
 .co-form .err { color: #dc2626; font-size: .82rem; }
 .co-sum .line { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dashed var(--line); font-size: .92rem; }
 .co-sum .line.total { border: 0; font-weight: 800; font-size: 1rem; margin-top: 6px; }
-@media (max-width: 760px) { .checkout { grid-template-columns: 1fr; } }
+@media (max-width: 760px) {
+  .checkout { grid-template-columns: 1fr; }
+  /* سبد روی گوشی: هر کالا یک کارت، نه جدولِ پنج‌ستونی که از صفحه بیرون می‌زند */
+  .cart-table thead { display: none; }
+  .cart-table tr { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  .cart-table td { display: block; padding: 0; border: 0; }
+  .cart-table td:first-child { grid-column: 1 / -1; font-weight: 700; }
+  .cart-table td:nth-child(2)::before { content: "هر عدد: "; color: var(--ink-3); }
+  .cart-table td.price::before { content: "جمع: "; color: var(--ink-3); font-weight: 400; }
+  .cart-foot .btn { width: 100%%; justify-content: center; }
+}
 .done .done-box { max-width: 520px; margin: 20px auto; background: #fff; border: 1px solid var(--line); border-radius: var(--r); padding: 36px; text-align: center; }
 .done .tick { width: 64px; height: 64px; border-radius: 50%%; background: #ecfdf5; color: #059669; display: grid; place-items: center; font-size: 2rem; margin: 0 auto 12px; font-weight: 900; }
 
@@ -626,7 +854,7 @@ README_TPL = '''# %(name)s
 
 %(desc)s
 
-> ساختهٔ **Django Commerce Studio** — %(when)s
+> ساختهٔ **سایت‌سازِ NMarketing** — %(when)s
 > این یک پروژهٔ کاملاً استانداردِ جنگوست و برای اجرا به استودیو نیازی ندارد.
 
 ## اجرا — ساده‌ترین راه
@@ -660,6 +888,23 @@ py -3 -m venv .venv
 .venv\\Scripts\\python scripts\\ensure_admin.py
 .venv\\Scripts\\python manage.py runserver
 ```
+
+## گذاشتن روی اینترنت
+
+۱. فایلِ `.env.example` را با نامِ `.env` کپی کنید و در آن بنویسید:
+   `DJANGO_DEBUG=False`، یک `DJANGO_SECRET_KEY` ِ بلند و تصادفی، و دامنهٔ خودتان در `DJANGO_ALLOWED_HOSTS`
+   (مثلِ `shop.ir,www.shop.ir`). اگر سایت با https باز می‌شود `DJANGO_HTTPS=True` هم بگذارید.
+   کلیدِ تصادفی: `python -c "import secrets; print(secrets.token_urlsafe(50))"`
+۲. جدول‌ها و فایل‌های ایستا: `python manage.py migrate` و `python manage.py collectstatic --noinput`
+۳. اجرا با یک سرورِ واقعی، نه `runserver`: `pip install gunicorn` و بعد `gunicorn config.wsgi -b 127.0.0.1:8000`
+۴. وب‌سرور (مثلاً nginx) درخواست‌ها را به همان پورت بدهد و پوشه‌های `staticfiles/` و `media/` را روی `/static/` و
+   `/media/` بگذارد. هاستِ بی‌وب‌سرور: `DJANGO_SERVE_FILES=True` تا خودِ برنامه فایل‌ها را هم بدهد.
+۵. پشتیبان: `db.sqlite3` (سفارش‌ها و کالاها) و پوشهٔ `media/` (عکس‌ها) را هر روز جایی دیگر کپی کنید.
+
+تلفن و ایمیلِ پایینِ صفحه‌ها از `SITE_PHONE` و `SITE_EMAIL` در همان `.env` می‌آید.
+
+سفارش‌ها در `/admin/` ⇐ «سفارش‌ها» هستند: خریدار، تلفن، نشانی و کالاهای هر سفارش در یک صفحه. اگر `EMAIL_HOST` و بقیهٔ
+خط‌های `EMAIL_` را هم پر کنید، خبرِ هر سفارشِ تازه به `SITE_EMAIL` می‌رود.
 
 ## ساختار
 

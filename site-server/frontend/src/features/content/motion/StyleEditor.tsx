@@ -9,6 +9,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import FilePick from "../../../components/FilePick";
 import Icon from "../../../components/Icon";
 import { Alert, Badge, Button, Card, Field, Input, Select, Spinner, TextArea, fa } from "../../../components/ui";
 import { Catalog, ContrastReport, KindDef, ParamSpec, StyleCheck, StyleDef, StyleDoc, StyleSchema, Tok, customApi, errText } from "./api";
@@ -1157,8 +1158,7 @@ export default function StyleEditor({
                   </div>
                   <div>
                     <div className="mb-2 text-sm font-bold">ورودی: فایل یا JSON</div>
-                    <input
-                      type="file"
+                    <FilePick
                       accept="application/json,.json"
                       aria-label="فایلِ سبک"
                       onChange={async (e) => {

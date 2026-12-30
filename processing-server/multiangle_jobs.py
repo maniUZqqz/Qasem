@@ -441,7 +441,7 @@ def build_command(kind, p, py, files, out_dir, models, ff, provider):
             "--move", _choice(p.get("move"), MOVES, "dolly_in"), "--amount", "%.3f" % _num(p.get("amount"), 0.0, 1.0, 0.5),
             "--duration", "%.2f" % _num(p.get("duration"), 1.0, 12.0, 4.0), "--fps", "%.1f" % _num(p.get("fps"), 12, 60, 30),
             "--format", _choice(p.get("format"), FORMATS, "source"), "--ease", _choice(p.get("ease"), EASES, "inout"),
-            "--relief", "%.2f" % _num(p.get("relief"), 0.4, 2.5, 1.0), "--max-seconds", "%.1f" % _num(p.get("max_seconds"), 1, 12, 12)]
+            "--relief", "%.2f" % _num(p.get("relief"), 0.4, 2.5, 1.0), "--breath", "%.4f" % _num(p.get("breath"), 0.0, 0.01, 0.0), "--max-seconds", "%.1f" % _num(p.get("max_seconds"), 1, 12, 12)]
         if p.get("out_height"):
             cmd += ["--out-height", str(int(_num(p.get("out_height"), 240, 2160, 0)))]
         focus = str(p.get("focus") or "")

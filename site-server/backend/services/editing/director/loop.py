@@ -25,7 +25,7 @@ from . import ai as ai_mod
 from . import analyze as analyze_mod
 from . import critique as critique_mod
 from . import projectops as ops
-from . import recipes, screen_lines
+from . import narrator, recipes, screen_lines
 from .brief import PLATFORMS, RECIPES, finish_brief, parse_prompt
 from .brief import looks_like_talking_video as brief_looks_talking
 from .runner import apply_steps, describe_step, validate_plan
@@ -98,9 +98,16 @@ def _apply_override(brief: dict, override: dict) -> None:
     if o.get("pace") in ("fast", "normal", "slow"):
         brief["pace"], brief["pace_explicit"] = o["pace"], True
         brief["matched"].append("ریتم")
-    for key in ("music", "captions"):
+    for key in ("music", "captions", "narrator"):
         if isinstance(o.get(key), bool):
             brief[key] = o[key]
+    for key in ("title", "subtitle", "cta", "name", "price", "brand", "accent"):      # words the caller already knows (a product's name and price)
+        if isinstance(o.get(key), str) and o[key].strip():
+            brief[key] = o[key].strip()[:80]
+    if isinstance(o.get("say"), str) and o["say"].strip():               # «متنِ گوینده» که مالک خودش نوشته: دست‌نخورده خوانده می‌شود
+        brief["say"], brief["narrator"] = o["say"].strip()[:narrator.MAX_OWNER_CHARS], brief.get("narrator") is not False
+    if isinstance(o.get("points"), list):
+        brief["points"] = [str(x).strip()[:80] for x in o["points"] if str(x).strip()][:4]
     from .tools import CAPTION_STYLES            # «سبکِ زیرنویس»: هفت ظاهرِ آماده؛ انتخابِ پنل همان‌طور که گفته شده می‌نشیند
 
     if o.get("caption_style") in CAPTION_STYLES:
@@ -111,6 +118,14 @@ def _apply_override(brief: dict, override: dict) -> None:
         ref = str(o.get("background_ref") or "")
         if o["background"] == "image" and re.fullmatch(r"(?:pimg|image):\d{1,12}", ref):
             brief["background_ref"] = ref                           # which picture (a library image); without one the recipe takes an image among the picked media
+
+
+def _shop_colour(store) -> str:
+    """رنگِ برندی که فروشگاه خودش گذاشته («#rrggbb»)؛ نگذاشته ⇒ «» و تدوین‌گر رنگِ خودش را برمی‌دارد."""
+    from apps.shoot.poster import DEFAULT_BRAND, brand_color
+
+    rgb = brand_color(store)
+    return "" if rgb == DEFAULT_BRAND else "#%02x%02x%02x" % rgb
 
 
 def build_variant(key: str, brief: dict, assets: list[dict], an: dict, ctx: Ctx, *, music_ref: str, rounds: int, extra_call=None, store=None,
@@ -194,6 +209,7 @@ def run(prompt: str, assets: list[dict], ctx: Ctx, *, store=None, options: Optio
         if not ai_info.get("ok"):
             degraded.append("فهمیدنِ دستور با کلمه‌های کلیدی انجام شد چون هوش مصنوعی جواب نداد — " + (ai_info.get("error") or "در دسترس نبود"))
     brief = finish_brief(brief, assets, request=request, store_name=str(getattr(store, "name", "") or ""))
+    brief["accent"] = brief.get("accent") or _shop_colour(store)
     if brief["recipe"] == "polish" and not an["has_speech"] and brief.get("captions") is not False and screen_lines.asked(request):
         # on-screen text was asked for but nobody speaks: there is nothing to transcribe, the lines are written from the shots (needs the model even
         # when «use_ai» is off - the request itself is for words that do not exist yet)
@@ -201,6 +217,10 @@ def run(prompt: str, assets: list[dict], ctx: Ctx, *, store=None, options: Optio
         brief["lines"], why = screen_lines.write(store, request, assets, ctx, call=call, job=job)
         if not brief["lines"]:
             degraded.append("در این فیلم کسی حرف نمی‌زند و نوشته‌های روی تصویر را باید هوش مصنوعی بنویسد؛ این بار نوشته نشد — " + (why or "در دسترس نبود"))
+    if brief.get("narrator"):                       # «با گوینده»: one voice for every variant, and the film is as long as what it says
+        tick(0.34, "نوشتن و خواندنِ متنِ گوینده…")
+        # the words need the model even when «use_ai» is off (as the on-screen lines do): the request itself is for words that do not exist yet
+        degraded += narrator.put(store, request, brief, assets, an, ctx, call=call, job=job)
     if brief.get("order"):
         pos = {r: i for i, r in enumerate(brief["order"])}
         assets = sorted(assets, key=lambda a: pos.get(a["ref"], 999))

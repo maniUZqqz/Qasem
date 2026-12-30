@@ -142,6 +142,8 @@ def view() -> dict:
             continue
         pk = sorted((p for p, r in cat.items() if r.get("auto") and r.get("license_class") == "open" and key in (r.get("features") or [])),
                     key=lambda p: (cat[p].get("priority", 50), p))
+        if not pk:
+            continue                                    # قابلیتی که هیچ بستهٔ خودکاری ندارد سوئیچ نمی‌خواهد
         every: list = []
         for p in pk:
             every += [q for q in MP._closure(cat, [p]) if q not in every]

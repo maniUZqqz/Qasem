@@ -394,10 +394,11 @@ export default function ClipInspector({ clip, track, ids, playhead, item, cat, e
       )}
 
       {clip.kind !== "image" && (
-        <Section title="سرعت، وارونه و فریمِ ثابت" testId="sec-speed" badge={ramp || clip.reverse || clip.speed !== 1 ? <span className="ws-dot" /> : undefined}>
+        <Section title="سرعت، لرزش‌گیر و فریمِ ثابت" testId="sec-speed" badge={ramp || clip.reverse || clip.steady || clip.speed !== 1 ? <span className="ws-dot" /> : undefined}>
           {!ramp && !clip.freeze && <Slider label="سرعت" value={clip.speed} min={0.25} max={4} step={0.05} unit="×" def={1} onLive={(v) => live({ speed: v })} onEnd={() => edit.end("سرعت")} />}
           <div className="flex flex-wrap gap-3">
             {!clip.freeze && <Toggle label="وارونه (از آخر به اول)" checked={!!clip.reverse} onChange={(v) => set("وارونه", { reverse: v })} />}
+            {clip.kind === "video" && !clip.freeze && <Toggle label="لرزش‌گیر (در خروجیِ نهایی)" checked={!!clip.steady} onChange={(v) => set("لرزش‌گیر", { steady: v || undefined })} />}
             <button type="button" className="ws-btn" onClick={onFreeze} disabled={!inside || clip.freeze} data-testid="freeze-frame" title="فریمِ سرِ پخش را ۲ ثانیه نگه می‌دارد">❄ فریمِ ثابت در سرِ پخش</button>
           </div>
           {clip.freeze && <p className="ws-hint">این قطعه یک فریمِ ثابت است؛ مدتش را با کشیدنِ لبه‌ها یا «تا منبع» عوض کنید.</p>}

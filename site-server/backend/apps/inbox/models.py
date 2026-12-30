@@ -355,6 +355,8 @@ class CannedReply(TimeStampedModel):
 
     class Meta:
         """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
+        verbose_name = "پاسخِ آماده"
+        verbose_name_plural = "پاسخ‌های آماده"
         ordering = ["title"]
 
 
@@ -432,6 +434,8 @@ class Segment(TimeStampedModel):
 
     class Meta:
         """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
+        verbose_name = "گروهِ مخاطب"
+        verbose_name_plural = "گروه‌های مخاطب"
         ordering = ["name"]
         constraints = [
             models.UniqueConstraint(
@@ -483,6 +487,8 @@ class Broadcast(TimeStampedModel):
 
     class Meta:
         """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
+        verbose_name = "پیامِ گروهی"
+        verbose_name_plural = "پیام‌های گروهی"
         ordering = ["-created_at"]
 
 
@@ -567,6 +573,8 @@ class FollowUp(TimeStampedModel):
 
     class Meta:
         """تنظیماتِ جدولِ مدل (ترتیب، نام، ایندکس و ...)"""
+        verbose_name = "پیگیری"
+        verbose_name_plural = "پیگیری‌ها"
         ordering = ["due_at"]
         indexes = [models.Index(fields=["status", "due_at"])]
 
@@ -588,6 +596,11 @@ class SatisfactionSurvey(TimeStampedModel):
     #: Who handled the conversation when it closed - the survey is about them.
     agent = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
 
+    class Meta:
+        """نامِ فارسی در ادمین."""
+        verbose_name = "نظرسنجیِ رضایت"
+        verbose_name_plural = "نظرسنجی‌های رضایت"
+
 
 # ------------------------------------------------------------- outgoing hooks
 #
@@ -608,6 +621,11 @@ class WebhookEndpoint(TimeStampedModel):
     failure_count = models.PositiveIntegerField(default=0)
     last_status = models.CharField(max_length=60, blank=True)
     last_delivery_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        """نامِ فارسی در ادمین."""
+        verbose_name = "نشانیِ وب‌هوک"
+        verbose_name_plural = "نشانی‌های وب‌هوک"
 
     def save(self, *args, **kwargs):
         """ذخیرهٔ شیء در دیتابیس (با منطقِ اضافه پیش از/پس از ذخیره، در صورتِ وجود)

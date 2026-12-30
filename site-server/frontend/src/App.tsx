@@ -7,10 +7,12 @@
  * استفاده می‌شود در: main.tsx.
  */
 
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import type { ReactNode } from "react";
+import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 
 import Layout from "./components/Layout";
 import { lazyPage } from "./components/lazyPage";
+import { PanelErrorBoundary, Reconnect } from "./components/ServiceGuard";
 import VersionBadge from "./components/VersionBadge";
 import ChangelogPage from "./features/changelog/ChangelogPage";
 import { AuthProvider } from "./features/auth/AuthContext";
@@ -25,6 +27,9 @@ import ProvidersPage from "./features/admin/ProvidersPage";
 import RewardsPage from "./features/admin/RewardsPage";
 import AnalyticsPage from "./features/analytics/AnalyticsPage";
 import PlanPage from "./features/billing/PlanPage";
+import InvoicePage from "./features/billing/InvoicePage";
+import AccountPage from "./features/account/AccountPage";
+import SupportPage from "./features/account/SupportPage";
 import CalendarPage from "./features/campaigns/CalendarPage";
 import CampaignListPage from "./features/campaigns/CampaignListPage";
 import CampaignsLayout from "./features/campaigns/CampaignsLayout";
@@ -96,6 +101,7 @@ import ChannelIdentityPage from "./features/identity/ChannelIdentityPage";
 import StoreVoiceClonePage from "./features/stores/StoreVoiceClonePage";
 import AudioLayout from "./features/audio/AudioLayout";
 import { AudioLibraryPage, AudioMusicPage, AudioSfxPage, AudioSpeechPage } from "./features/audio/AudioPages";
+import { AudioRevoicePage } from "./features/audio/RevoicePage";
 import PronunciationPage from "./features/audio/pronunciation/PronunciationPage";
 import StoreLayout from "./features/stores/StoreLayout";
 import StoreProductsPage from "./features/stores/StoreProductsPage";
@@ -138,9 +144,16 @@ const titled = (path: string, page: JSX.Element) => (
  * گِیت نمی‌شوند — بچه‌هایشان می‌شوند — تا زبانه‌های روشن همچنان در دسترس
  * بمانند.
  */
+/** مرزِ خطای دورِ همهٔ مسیرها که با عوض شدنِ نشانی پاک می‌شود. */
+function RouteGuard({ children }: { children: ReactNode }) {
+  return <PanelErrorBoundary path={useLocation().pathname}>{children}</PanelErrorBoundary>;
+}
+
 export default function App() {
   return (
     <BrowserRouter basename="/panel" future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <RouteGuard>
+      <Reconnect>
       <AuthProvider>
         <FlagsProvider>
           <Routes>
@@ -214,6 +227,10 @@ export default function App() {
               <Route path="/stores/:id/trade/*" element={<TradeRoutes />} />
               <Route path="/stores/:id/analytics" element={<PageGate k="analytics"><AnalyticsPage /></PageGate>} />
               <Route path="/stores/:id/plan" element={<PageGate k="plan"><PlanPage /></PageGate>} />
+              <Route path="/stores/:id/invoices/:number" element={<InvoicePage />} />
+              {/* حساب کاربری و پشتیبانی: برای همه، بیرون از فهرستِ صفحه‌های خاموش‌شدنی */}
+              <Route path="/account" element={<AccountPage />} />
+              <Route path="/support" element={<SupportPage />} />
               <Route path="/stores/:id/competitors" element={<PageGate k="competitors"><CompetitorsPage /></PageGate>} />
               <Route path="/stores/:id/opportunities" element={<PageGate k="opportunities"><OpportunitiesPage /></PageGate>} />
               {/* صندوقِ یکپارچه (نیم‌چت‌مانند): گفتگوها، کانال‌ها، تیم، ربات، مشتریان، ارسال گروهی، پیگیری‌ها، توسعه‌دهندگان */}
@@ -276,6 +293,7 @@ export default function App() {
               <Route path="/stores/:id/audio" element={<AudioLayout />}>
                 <Route index element={<PageGate k="audio_speech"><AudioSpeechPage /></PageGate>} />
                 <Route path="clone" element={<PageGate k="audio_clone"><StoreVoiceClonePage /></PageGate>} />
+                <Route path="revoice" element={<PageGate k="audio_revoice"><AudioRevoicePage /></PageGate>} />
                 <Route path="pronunciation" element={<PageGate k="audio_pronunciation"><PronunciationPage /></PageGate>} />
                 <Route path="sfx" element={<PageGate k="audio_sfx"><AudioSfxPage /></PageGate>} />
                 <Route path="music" element={<PageGate k="audio_music"><AudioMusicPage /></PageGate>} />
@@ -302,6 +320,8 @@ export default function App() {
         {/* «گزارشِ ایراد»: دکمهٔ کوچکِ کنارِ قرصِ نسخه در هر صفحه (فقط واردشده‌ها) */}
         <BugReportButton />
       </AuthProvider>
+      </Reconnect>
+      </RouteGuard>
       {/* نشانِ نسخه: یک بار، بیرون از Routes، تا روی همهٔ صفحه‌ها (ورود، ویرایشگرهای تمام‌صفحه و …) باشد */}
       <VersionBadge />
     </BrowserRouter>

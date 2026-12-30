@@ -345,7 +345,10 @@ register(Tool(
     why="لرزش دوربین دستی را می‌گیرد",
     params=(
         Param("smoothing", "میزان نرمی", default=10, minimum=3, maximum=30),
-        Param("zoom", "بزرگ‌نمایی برای پر کردن لبه‌ها", default=1, minimum=0, maximum=5),
+        Param("zoom", "بزرگ‌نمایی برای پر کردن لبه‌ها، درصد (۰ = خودکار، از روی لرزشِ همین فیلم)", default=0, minimum=0, maximum=12),
+        # Phone footage leans and wobbles while it shakes; moving whole frames cannot undo that. Measured
+        # first, so footage without it is left alone (services/video/rolling_shutter.py).
+        Param("straighten", "رفع کج‌شدن تصویر گوشی (۱ = روشن)", default=1, minimum=0, maximum=1),
     ),
     # Two passes really: the detect pass writes a transform file and the
     # executor substitutes its path for STABILIZE_INPUT below. Without
@@ -354,11 +357,21 @@ register(Tool(
     # path either way.
     build=lambda p: (
         f"vidstabtransform=input=__STABILIZE_INPUT__:smoothing={int(p['smoothing'])}"
-        f":zoom={_f(p['zoom'])}:optzoom=1:interpol=bicubic"
+        f":zoom={_f(p['zoom']) if float(p['zoom']) >= 2 else STABILIZE_ZOOM}:optzoom=0:interpol=bicubic"      # under 2 percent the library has no room to correct anything (steady.crop_needed)
     ),
 ))
 
 STABILIZE_INPUT = "__STABILIZE_INPUT__"
+STABILIZE_ZOOM = "__STABILIZE_ZOOM__"
+
+register(Tool(
+    key="rolling_shutter",
+    title="رفع کج‌شدن تصویر",
+    kind=VIDEO_FILTER,
+    why="در و ستونی را که با حرکت تند گوشی کج یا لرزان شده صاف می‌کند",
+    params=(Param("strength", "شدت", default=1.0, minimum=0.2, maximum=1.0),),
+    build=None,  # a pre-pass on the source, not a filter; see edl.detect_stabilization
+))
 
 register(Tool(
     key="zoom",

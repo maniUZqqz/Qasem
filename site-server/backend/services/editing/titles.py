@@ -93,6 +93,11 @@ _TEMPLATE_DEFAULTS: dict[str, dict] = {
               "anim_out": "fade", "duration": 4.0},
     "sticker": {"size": 7.0, "y": 0.35, "rotation": -4.0, "box": True, "box_color": "#ffd400", "box_opacity": 1.0,
                 "color": "#111111", "box_pad": 28, "anim_in": "pop", "anim_out": "fade", "duration": 3.0},
+    # the two looks of an advert made from real footage: heavy white words straight on the picture, a soft shadow, no box
+    "ad_hook": {"size": 7.6, "y": 0.21, "font": "vazir_black", "bold": False, "box": False, "soft": 20, "anim_in": "slide_up", "anim_out": "fade", "anim_dur": 0.32,
+                "duration": 2.4},
+    "ad_line": {"size": 5.0, "y": 0.70, "font": "vazir_black", "bold": False, "box": False, "soft": 22, "anim_in": "slide_up", "anim_out": "fade", "anim_dur": 0.28,
+                "duration": 2.0},
     "bubble": {"size": 5.4, "y": 0.62, "box": True, "box_color": "#ffffff", "box_opacity": 0.95, "color": "#111111",
                "box_pad": 34, "bold": False, "anim_in": "pop", "anim_out": "fade", "duration": 3.5},
 }
@@ -106,6 +111,8 @@ TEMPLATES: dict[str, dict] = {
     "title_big": {"title": "تیترِ بزرگ", "hint": "متنِ خیلی درشت با لبه و سایه، ورودِ جهشی"},
     "quote": {"title": "نقل‌قول", "hint": "متنِ مورب با علامتِ نقل‌قول و نامِ گوینده"},
     "sticker": {"title": "استیکر", "hint": "برچسبِ زردِ کمی کج"},
+    "ad_hook": {"title": "تیترِ تبلیغ", "hint": "تیترِ درشتِ سفید روی خودِ تصویر، بی کادر"},
+    "ad_line": {"title": "خطِ تبلیغ", "hint": "یک ویژگیِ کوتاه روی تصویر، بی کادر"},
     "bubble": {"title": "حباب", "hint": "حبابِ سفیدِ گفتگو"},
 }
 for _k, _v in TEMPLATES.items():
@@ -114,7 +121,7 @@ for _k, _v in TEMPLATES.items():
 _BASE: dict = {
     "text": "", "text2": "", "at": 0.0, "duration": 2.5, "label": "", "template": "plain", "font": "vazir", "size": 6.0,
     "bold": True, "italic": False, "color": "#ffffff", "opacity": 1.0, "stroke_color": "#000000", "stroke": 0.0,
-    "shadow": 0.0, "shadow_color": "#000000", "box": True, "box_color": "#000000", "box_opacity": 0.45, "box_pad": 20.0,
+    "shadow": 0.0, "shadow_color": "#000000", "soft": 0.0, "box": True, "box_color": "#000000", "box_opacity": 0.45, "box_pad": 20.0,
     "align": "center", "position": "bottom", "x": None, "y": None, "rotation": 0.0, "scale": 1.0, "anim_in": "none",
     "anim_out": "none", "anim_dur": 0.4, "words": [], "hl_color": "#ffd400", "hl_mode": "color", "caption": False,
     "accent": "#ff3d71",
@@ -210,6 +217,7 @@ def clean(raw: dict, index: int = 0) -> dict:
     out["stroke"] = _num(pick("stroke"), 0, 100, 0.0)
     out["shadow"] = _num(pick("shadow"), 0, 100, 0.0)
     out["shadow_color"] = _hex(pick("shadow_color"), "#000000")
+    out["soft"] = _num(pick("soft"), 0, 60, 0.0)
     out["box"] = bool(pick("box"))
     out["box_color"] = _hex(pick("box_color"), "#000000")
     out["box_opacity"] = _num(pick("box_opacity"), 0, 1, 0.45)
@@ -418,6 +426,22 @@ def estimate_lines(text: str, em: float, width: float, font: dict) -> int:
                 line = trial
         count += n
     return max(1, count)
+
+
+def fit_size(text: str, size: float, W: int, H: int, *, font: str = "vazir", share: float = 0.86, lines: int = 2, least: float = 2.0) -> float:
+    """بزرگ‌ترین اندازه (٪ بلندیِ قاب، حداکثر `size`) که متن در `lines` خط و `share` از عرضِ قاب جا شود.
+    اندازه از بلندی حساب می‌شود؛ پس همان «۱۰٪» که در قابِ افقی خوب است در قابِ عمودی از دو طرف بیرون می‌زند یا خط‌خط می‌شود."""
+    look, room = FONTS.get(font, FONTS["vazir"]), share * W
+    words = str(text or "").split()
+    if not words:
+        return size
+    k = float(size)
+    while k > least:
+        em = k / 100.0 * H
+        if max(_text_width(w, em, look) for w in words) <= room and estimate_lines(text, em, room, look) <= lines:
+            break
+        k -= max(0.1, size * 0.03)
+    return round(max(least, k), 2)
 
 
 def _geometry(it: dict, W: int, H: int) -> dict:
@@ -743,7 +767,8 @@ def _item_ass(n: int, it: dict, W: int, H: int) -> tuple[list[str], list[str]]:
 
         def layer_tags(layer: str) -> str:
             """Tags that make a dialogue look like st_a at its start and st_b at its end."""
-            parts = [f"\\an{g['an']}", motion(sa, sb, length_ms, g["anchor_x"], g["y"])]
+            drop = em * 0.035 if layer in ("soft", "halo") else 0.0
+            parts = [f"\\an{g['an']}", motion(sa, sb, length_ms, g["anchor_x"], g["y"] + drop)]
             if it["rotation"]:
                 parts.append(f"\\frz{_f(-it['rotation'])}")
             sc_a, sc_b = base_scale * sa["scale"], base_scale * sb["scale"]
@@ -759,6 +784,17 @@ def _item_ass(n: int, it: dict, W: int, H: int) -> tuple[list[str], list[str]]:
                     tail.append(f"\\fscx{_f(sc_b)}\\fscy{_f(sc_b)}")
                 if fa(sa) != fa(sb):
                     tail.append(f"\\3a{fa(sb)}")
+            elif layer in ("soft", "halo"):
+                # «soft» sits close to the letters; «halo» is wide and faint: it calms bright leaves or white stones behind the words without looking like a box
+                dark, near = _c(it["shadow_color"]), layer == "soft"
+                seen = lambda s: _a((0.62 if near else 0.36) * text_opacity * s["alpha"])  # noqa: E731
+                wide, blur = (0.03, it["soft"] / 100.0 * 0.55) if near else (0.20, it["soft"] / 100.0 * 1.7)
+                parts.append(f"\\1c{dark}\\3c{dark}\\shad0\\bord{_f(em * wide)}\\blur{_f(em * blur)}\\1a{seen(sa)}\\3a{seen(sa)}")
+                tail = []
+                if sc_a != sc_b:
+                    tail.append(f"\\fscx{_f(sc_b)}\\fscy{_f(sc_b)}")
+                if seen(sa) != seen(sb):
+                    tail.append(f"\\1a{seen(sb)}\\3a{seen(sb)}")
             else:
                 parts.append(f"\\1a{_a(text_opacity * sa['alpha'])}\\3a{_a(sa['alpha'])}\\4a{_a(0.6 * sa['alpha'])}")
                 if sa["blur"] or sb["blur"]:
@@ -799,6 +835,9 @@ def _item_ass(n: int, it: dict, W: int, H: int) -> tuple[list[str], list[str]]:
             body = _render(pieces, reveal_chars=reveal_chars, active=None, hl_open="", hl_close="", hide=hide,
                            line2_tags=line2_box or "{\\fs%s\\b0}" % _f(g["em2"] * font["line"]))
             events.append(f"Dialogue: 0,{start},{end},B{n},,{ml},{mr},0,,{layer_tags('box')}{body}")
+        if it["soft"]:                                  # the shadow a photo editor draws: the words themselves, blurred, dark, just below; no hard second copy
+            under = _render(pieces, reveal_chars=reveal_chars, active=None, hl_open="", hl_close="", hide=hide, line2_tags="{\\fs%s\\b0}" % _f(g["em2"] * font["line"]))
+            events += [f"Dialogue: 0,{start},{end},T{n},,{ml},{mr},0,,{layer_tags(name)}{under}" for name in ("halo", "soft")]
         for d in decos:
             alpha_a, alpha_b = _a(d["opacity"] * sa["alpha"]), _a(d["opacity"] * sb["alpha"])
             pos = motion({"dx": sa["dx"], "dy": sa["dy"]}, {"dx": sb["dx"], "dy": sb["dy"]}, length_ms, d["x"], d["y"])
@@ -863,7 +902,7 @@ def preview_spec(item: dict) -> dict:
         "italic": it["italic"], "size": it["size"] / 100.0, "line_height": font["line"],
         "color": it["color"], "opacity": it["opacity"],
         "stroke": {"color": it["stroke_color"], "w": it["stroke"] / 100.0},
-        "shadow": {"color": it["shadow_color"], "d": it["shadow"] / 100.0},
+        "shadow": {"color": it["shadow_color"], "d": it["shadow"] / 100.0, "soft": it["soft"] / 100.0},
         "box": {"on": bool(it["box"] or it["template"] == "lower_box"), "color": it["box_color"],
                 "opacity": it["box_opacity"], "pad": it["box_pad"] / 100.0},
         "accent": it["accent"], "align": it["align"], "anchor": {"x": it["x"], "y": it["y"]}, "region_w": region,

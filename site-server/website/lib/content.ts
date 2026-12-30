@@ -111,7 +111,7 @@ export const sitemapPages = [
 ];
 
 /**
- * ثابتِ عددی «TEAM_COST» = 40000000: cost تیم.
+ * برآوردِ تقریبیِ خودمان (بی منبعِ بیرونی) از هزینهٔ ماهانهٔ یک تیمِ کوچکِ بازاریابی؛ هر جا نشان داده می‌شود کنارش «برآورد» نوشته شود.
  */
 export const TEAM_COST = 40_000_000;
 
@@ -197,7 +197,7 @@ const fa: Content = {
       n: "۶",
       icon: "🚀",
       title: "تأیید و انتشار",
-      desc: "هرچه پسندیدید مستقیم در اینستاگرام منتشر می‌شود.",
+      desc: "دانلود و انتشار دستی، یا انتشار در اینستاگرام از راه حساب نوین‌هاب خودتان.",
       detail: "هیچ چیز بدون تأیید شما منتشر نمی‌شود.",
     },
   ],
@@ -238,7 +238,8 @@ const fa: Content = {
         "پوستر تبلیغاتی با متن فارسی",
         "عکس اینستاگرامی و بهبود عکس موجود",
         "ویدیوی پیوسته با صداگذاری فارسی یا انگلیسی",
-        "اگر قطعه‌ای خراب شد فقط همان دوباره ساخته می‌شود",
+        "همان آدم با همان لباس در همه‌ی صحنه‌ها",
+        "گوینده‌ای که رو به دوربین حرف می‌زند و لبش با صدا هماهنگ است",
       ],
     },
     {
@@ -272,10 +273,79 @@ const fa: Content = {
       title: "کمپین و انتشار",
       lead: "از تولید تا انتشار، در یک جریان.",
       bullets: [
+        "برنامه‌ی بازاریابی، بانک ایده و تقویم انتشار",
         "گروه‌بندی پوستر، ویدیو و کپشن در یک کمپین",
         "تأیید انسانی قبل از هر انتشار",
-        "انتشار مستقیم در اینستاگرام",
-        "گزارش وضعیت تحویل هر پلتفرم",
+        "انتشار در اینستاگرام از راه نوین‌هاب، یا دانلود و انتشار دستی",
+        "گزارش اینکه کدام محتوا جواب داد",
+      ],
+    },
+    {
+      id: "editors",
+      icon: "🖌️",
+      title: "ادیتور ویدیو، عکس و موشن",
+      lead: "هر خروجی را همان‌جا خودتان تغییر می‌دهید.",
+      bullets: [
+        "ادیتور ویدیو با تایم‌لاین، زیرنویس و موسیقی",
+        "ادیتور عکس: حذف پس‌زمینه، لایه و متن فارسی",
+        "موشن برای متن و لوگوی متحرک، و تامنیل‌ساز",
+        "فقط همان تکه‌ای که نپسندیدید دوباره ساخته می‌شود",
+      ],
+    },
+    {
+      id: "voice",
+      icon: "🎙️",
+      title: "صدا و گوینده",
+      lead: "ویدیو با صدای فارسی، نه فقط موسیقی.",
+      bullets: [
+        "گوینده‌ی فارسی، زن یا مرد",
+        "برنامه صدای ساخته‌شده را گوش می‌دهد و جمله‌ی اشتباه را دوباره می‌گوید",
+        "ساخت صدای خودتان از یک نمونه‌ی کوتاه، با اجازه‌ی شما",
+        "موسیقی زمینه و صدای محیط",
+      ],
+    },
+    {
+      id: "brand-character",
+      icon: "🧑‍🎨",
+      title: "شخصیت برند",
+      lead: "یک چهره و یک لحن ثابت برای همه‌ی محتوا.",
+      bullets: [
+        "شخصیت کارتونی اختصاصی با ژست و حالت چهره",
+        "همان شخصیت در پست، استیکر و ویدیو",
+        "همان لحن در کپشن و پاسخ به مشتری",
+      ],
+    },
+    {
+      id: "three-d",
+      icon: "🧊",
+      title: "مدل سه‌بعدی از عکس",
+      lead: "از عکس کالا، مدلی که می‌چرخد.",
+      bullets: [
+        "فایل GLB و USDZ برای وب و واقعیت افزوده",
+        "ویدیوی چرخان کالا",
+        "نمای چندزاویه از یک عکس",
+      ],
+    },
+    {
+      id: "design",
+      icon: "📐",
+      title: "کاتالوگ و ارائه",
+      lead: "از همان محصولاتی که ثبت کرده‌اید.",
+      bullets: [
+        "کاتالوگ محصولات با خروجی PDF",
+        "اسلاید با خروجی PowerPoint، PDF و ویدیو",
+        "قالب آماده با رنگ و لوگوی خودتان",
+      ],
+    },
+    {
+      id: "trade",
+      icon: "🚢",
+      title: "تجارت خارجی",
+      lead: "برای کسی که واردات یا صادرات هم دارد.",
+      bullets: [
+        "پرونده‌ی هر معامله با طرف‌ها، محموله و پرداخت",
+        "ماشین‌حساب هزینه و کد HS",
+        "نمایشگاه‌ها و استعلام‌ها",
       ],
     },
   ],
@@ -298,7 +368,7 @@ const fa: Content = {
       // promise the product cannot keep.
       icon: "🔒",
       title: "پردازش روی سرور خودمان",
-      desc: "تولید تصویر و ویدیو روی سخت‌افزار خودمان است. دو مورد بیرون می‌رود و شفاف می‌گوییم: صداگذاری، و جستجوی قیمت رقبا.",
+      desc: "عکس، ویدیو و صدای گوینده روی دستگاه‌های خودمان ساخته می‌شود. تحلیل رقبا سایت‌های عمومی را می‌خواند، و سرویس بیرونی فقط طبق تنظیمی که خودتان در پنل انتخاب می‌کنید.",
     },
     {
       icon: "👤",
@@ -345,11 +415,11 @@ const fa: Content = {
     },
     {
       q: "به اینستاگرام من وصل می‌شود؟",
-      a: "بله. با اتصال حساب، محتوای تأییدشده مستقیم منتشر می‌شود. اگر ترجیح بدهید می‌توانید خودتان دستی منتشر کنید.",
+      a: "انتشار خودکار از راه سرویس نوین‌هاب است: آنجا حساب می‌سازید (سرویسی جدا با هزینهٔ خودش)، صفحه‌تان را وصل می‌کنید و توکنش را در پنل وارد می‌کنید. بدون آن، تصویر و ویدیوی آماده را دانلود و کپشن را کپی می‌کنید و خودتان منتشر می‌کنید.",
     },
     {
       q: "اطلاعات فروشگاه من امن است؟",
-      a: "هر فروشگاه کاملاً جدا است و فقط صاحبش به داده‌هایش دسترسی دارد. تولید تصویر و ویدیو روی سرور خودمان انجام می‌شود؛ صداگذاری و جستجوی قیمت رقبا به سرویس بیرونی وصل می‌شوند و این را در سیاست حریم خصوصی نوشته‌ایم.",
+      a: "هر فروشگاه کاملاً جدا است و فقط صاحبش به داده‌هایش دسترسی دارد. عکس، ویدیو و صدای گوینده روی دستگاه‌های خودمان ساخته می‌شود؛ جستجوی قیمت رقبا سایت‌های عمومی را می‌خواند. استفاده از سرویس هوش مصنوعی بیرونی هم تنظیمی در پنل است که خودتان انتخاب می‌کنید؛ جزئیاتش در سیاست حریم خصوصی هست.",
     },
   ],
 
@@ -387,9 +457,9 @@ const fa: Content = {
   },
 
   capabilities: [
-    { value: "۴", label: "نوع خروجی", hint: "پوستر · ویدیو · کپشن · پاسخ فروش" },
+    { value: "۸", label: "نوع خروجی", hint: "پوستر · ویدیو · کپشن · صدا · موشن · مدل سه‌بعدی · کاتالوگ · اسلاید" },
     { value: "۳", label: "پلتفرم کپشن", hint: "اینستاگرام · تلگرام · لینکدین" },
-    { value: "۱۰", label: "خروجی تحلیل محصول", hint: "از مخاطب هدف تا لحن پیشنهادی" },
+    { value: "۲۴", label: "ساعت پشتیبان فروش", hint: "فقط از روی قیمت و موجودی خودتان" },
     { value: "۱۱", label: "خروجی تحلیل رقبا", hint: "با منبع و تاریخ هر داده" },
   ],
 
@@ -402,6 +472,7 @@ const fa: Content = {
     { icon: "👟", label: "کفش و کیف" },
     { icon: "📱", label: "لوازم جانبی دیجیتال" },
     { icon: "🌿", label: "گیاه و باغبانی" },
+    { icon: "🏋️", label: "باشگاه، آموزش و خدمات" },
   ],
 
   alternatives: {
@@ -420,7 +491,7 @@ const fa: Content = {
       title: "با NMarketing",
       items: [
         "یک‌بار محصول را ثبت می‌کنید",
-        "بسته‌ی محتوا در چند دقیقه آماده است",
+        "متن در چند دقیقه؛ عکس و ویدیو در صفی که پیشرفتش را می‌بینید",
         "هزینه از پیش مشخص و ثابت",
         "تأیید نهایی همیشه با شماست",
         "خروجی یکدست، ماه به ماه",
@@ -507,7 +578,7 @@ const en: Content = {
       n: "6",
       icon: "🚀",
       title: "Approve and publish",
-      desc: "Whatever you approve goes straight to Instagram.",
+      desc: "Download and post by hand, or publish to Instagram through your own Novinhub account.",
       detail: "Nothing is ever published without your approval.",
     },
   ],
@@ -548,7 +619,8 @@ const en: Content = {
         "Ad posters with text rendered in code, not by the model",
         "Social-ready shots, and clean-up of existing photos",
         "Continuous video with Persian or English narration",
-        "If one segment fails, only that segment is rebuilt",
+        "The same person in the same clothes in every scene",
+        "A presenter who talks to the camera with matching lips",
       ],
     },
     {
@@ -582,10 +654,79 @@ const en: Content = {
       title: "Campaigns and publishing",
       lead: "From generation to publication, in one flow.",
       bullets: [
+        "Marketing plan, idea bank and publishing calendar",
         "Group poster, video and caption into one campaign",
         "Human approval before anything goes out",
-        "Publish straight to Instagram",
-        "Per-platform delivery status",
+        "Publish to Instagram through Novinhub, or download and post by hand",
+        "A report of which content worked",
+      ],
+    },
+    {
+      id: "editors",
+      icon: "🖌️",
+      title: "Video, photo and motion editors",
+      lead: "Change any output yourself, in the same place.",
+      bullets: [
+        "Video editor with a timeline, subtitles and music",
+        "Photo editor: background removal, layers and Persian text",
+        "Motion text and logos, and a thumbnail maker",
+        "Only the piece you did not like is made again",
+      ],
+    },
+    {
+      id: "voice",
+      icon: "🎙️",
+      title: "Voice and narrator",
+      lead: "Video with a Persian voice, not just music.",
+      bullets: [
+        "A Persian narrator, woman or man",
+        "The app listens to what it made and says a wrong sentence again",
+        "Your own voice from a short sample, with your permission",
+        "Background music and ambient sound",
+      ],
+    },
+    {
+      id: "brand-character",
+      icon: "🧑‍🎨",
+      title: "Brand character",
+      lead: "One face and one tone for everything you publish.",
+      bullets: [
+        "Your own cartoon character, with poses and expressions",
+        "The same character in posts, stickers and video",
+        "The same tone in captions and customer replies",
+      ],
+    },
+    {
+      id: "three-d",
+      icon: "🧊",
+      title: "3D model from a photo",
+      lead: "From a product photo to a model that turns.",
+      bullets: [
+        "GLB and USDZ files for the web and AR",
+        "A turntable video of the product",
+        "Several angles from one photo",
+      ],
+    },
+    {
+      id: "design",
+      icon: "📐",
+      title: "Catalogues and slides",
+      lead: "Built from the products you already entered.",
+      bullets: [
+        "Product catalogue as a PDF",
+        "Slides as PowerPoint, PDF or video",
+        "Ready templates in your colours, with your logo",
+      ],
+    },
+    {
+      id: "trade",
+      icon: "🚢",
+      title: "Import and export",
+      lead: "For shops that also trade across borders.",
+      bullets: [
+        "One file per deal: parties, shipments and payments",
+        "Cost calculators and HS codes",
+        "Trade fairs and quotation requests",
       ],
     },
   ],
@@ -604,7 +745,7 @@ const en: Content = {
     {
       icon: "🔒",
       title: "Processing on our own servers",
-      desc: "Image and video generation runs on our own hardware. Two things do leave, and we say so plainly: voice-over, and competitor price lookups.",
+      desc: "Images, video and narration are made on our own machines. Competitor research reads public sites, and an outside service is used only as you choose in the panel's settings.",
     },
     {
       icon: "👤",
@@ -648,11 +789,11 @@ const en: Content = {
     },
     {
       q: "Does it connect to my Instagram?",
-      a: "Yes. Connect the account and approved content publishes directly. If you prefer, you can still publish manually.",
+      a: "Automatic publishing goes through Novinhub, a separate service with its own fees: you create an account there, connect your page and enter its access token in the panel. Without it you download the finished image or video, copy the caption and post it yourself.",
     },
     {
       q: "Is my shop's data safe?",
-      a: "Each shop is fully isolated and only its owner can reach its data. Image and video generation runs on our own servers; voice-over and competitor price lookups use outside services, and our privacy policy says exactly which.",
+      a: "Each shop is fully isolated and only its owner can reach its data. Images, video and narration are made on our own machines; competitor price lookups read public sites. Using an outside AI service is a setting you choose in the panel, and our privacy policy has the details.",
     },
   ],
 
@@ -690,9 +831,9 @@ const en: Content = {
   },
 
   capabilities: [
-    { value: "4", label: "output types", hint: "Poster · Video · Caption · Sales reply" },
+    { value: "8", label: "output types", hint: "Poster · Video · Caption · Voice · Motion · 3D model · Catalogue · Slides" },
     { value: "3", label: "caption platforms", hint: "Instagram · Telegram · LinkedIn" },
-    { value: "10", label: "product-analysis outputs", hint: "From target audience to suggested tone" },
+    { value: "24", label: "hours of sales replies", hint: "Only from your own prices and stock" },
     { value: "11", label: "competitor-analysis outputs", hint: "Each with its source and date" },
   ],
 
@@ -705,6 +846,7 @@ const en: Content = {
     { icon: "👟", label: "Shoes and bags" },
     { icon: "📱", label: "Phone and tech accessories" },
     { icon: "🌿", label: "Plants and gardening" },
+    { icon: "🏋️", label: "Gyms, training and services" },
   ],
 
   alternatives: {
@@ -723,7 +865,7 @@ const en: Content = {
       title: "With NMarketing",
       items: [
         "Add each product once",
-        "A content pack ready in minutes",
+        "Copy in minutes; pictures and video in a queue you can watch",
         "A cost you know in advance",
         "The final approval always yours",
         "Consistent output, month after month",

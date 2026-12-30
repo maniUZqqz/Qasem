@@ -867,7 +867,7 @@ export interface NotificationInfo {
   id: number;
   store: number;
   store_name: string;
-  type: "ESCALATION" | "ORDER" | "RECEIPT" | "TICKET" | "AI_ERROR";
+  type: "ESCALATION" | "ORDER" | "RECEIPT" | "TICKET" | "AI_ERROR" | "BILLING" | "SYSTEM";
   title: string;
   body: string;
   link: string;

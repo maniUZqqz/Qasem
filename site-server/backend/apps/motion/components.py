@@ -186,7 +186,7 @@ _add("countdown", "شمارشِ معکوس", "data",
 
 # ───────────────────────────────────────────── قطعه‌های متن و نمایش
 _add("kinetic_title", "تیترِ کلمه‌به‌کلمه (کینتیک)", "text", {"kicker": S(60), "text": S(140), "title": S(140)},
-     {"type": "kinetic_title", "duration": 4, "kicker": "ویژه", "text": "با چغر، چغر تر شو"},
+     {"type": "kinetic_title", "duration": 4, "kicker": "ویژه", "text": "کیفیت را از نزدیک ببینید"},
      need=("text", "title"), read=("kicker", "text", "title"), use="تیتر کلمه حرکتی کینتیک شعار kinetic title words typography", about="headline whose WORDS pop one by one (never letters); syncs to narration", dur=(3, 4, 6))
 _add("lower_third", "نوارِ نام و عنوان (Lower third)", "text", {"name": S(60), "role": S(60)},
      {"type": "lower_third", "duration": 4, "name": "نامِ شخص", "role": "سمت یا توضیح"},

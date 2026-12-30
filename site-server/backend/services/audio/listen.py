@@ -66,6 +66,14 @@ def heard_of(job) -> dict | None:
         return None
 
 
+def word_error(heard, text: str) -> float | None:
+    """سهمِ واژه‌هایی که درست شنیده نشد (۰ = همه درست)؛ None ⇒ این گفتار شنیده نشده است."""
+    if not heard:
+        return None
+    count = len(re.findall(r"[^\W_]+", _MARKS.sub("", str(text or "").replace("\u200c", ""))))
+    return round(min(1.0, len(heard.get("wrong") or []) / max(1, count)), 3)
+
+
 #: سایت همان درخواست را تا ۷۲ ساعت از انبار پس می‌دهد؛ این سقفِ گشتن میانِ نسخه‌های انبار است، نه شمارِ ساخت (اولین ساختِ تازه کار را تمام می‌کند)
 STALE_TRIES = 12
 

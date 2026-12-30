@@ -198,7 +198,8 @@ section { padding-block: clamp(48px, 7vw, 96px); }
 .icon-lg { font-size: 1.8rem; line-height: 1; }
 .icon-xl { font-size: 2.2rem; line-height: 1; }
 
-.num { font-variant-numeric: tabular-nums; }
+/* رقمِ هم‌عرض فقط در جدول: در تیتر و قیمت، صفرهای فارسی را از هم دور می‌کند */
+.cmp .num { font-variant-numeric: tabular-nums; }
 
 /* کاشی آمار */
 .stat { text-align: center; }
@@ -223,7 +224,8 @@ section { padding-block: clamp(48px, 7vw, 96px); }
 /* کارت قیمت */
 .plan { position: relative; }
 .plan-featured { border-color: var(--color-brand-500); box-shadow: 0 18px 44px -20px var(--color-brand-500); }
-.plan-tag { position: absolute; top: -13px; inset-inline-start: 24px; }
+/* زمینهٔ برچسب نیمه‌شفاف است؛ بی این لایهٔ زیری خطِ کادرِ کارت از میانِ «پیشنهاد ما» رد می‌شد */
+.plan-tag { position: absolute; top: -15px; inset-inline-start: 24px; background: linear-gradient(var(--eyebrow-bg), var(--eyebrow-bg)), var(--bg-card); }
 .plan-price { display: flex; align-items: baseline; gap: 8px; margin-top: 14px; }
 .plan-price .v { font-size: 2.1rem; font-weight: 800; }
 
@@ -266,6 +268,8 @@ section { padding-block: clamp(48px, 7vw, 96px); }
 .hero-float-1 { inset-block-end: 18px; inset-inline-start: -12px; }
 .hero-float-2 { inset-block-start: 18px; inset-inline-end: -12px; }
 @media (max-width: 600px) { .hero-float { display: none; } }
+/* the QR of /app is for somebody at a computer */
+@media (max-width: 620px) { .app-qr { display: none; } }
 
 /* لینک بدون خط */
 .plain { text-decoration: none; color: inherit; }

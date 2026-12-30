@@ -547,8 +547,18 @@ def size_for_frame(size_pct: float, width: int, height: int) -> float:
     return max(3.0, size_pct * (width / height) * 1.35)
 
 
-def style_filter(srt_path, *, position: str = "bottom", size_pct: float = DEFAULT_SIZE_PCT) -> str:
-    """The one `subtitles=` filter string every burn-in path uses.
+def margin_for_frame(position: str, width: int = 0, height: int = 0) -> int:
+    """فاصلهٔ زیرنویس از لبه با واحدِ libass (۲۸۸ سطر). در ویدیوی عمودی بالای نوشته‌ها و دکمه‌های ریلز می‌نشیند (`safezones`)؛ پیش‌تر ۱۴ درصد بود و
+    اینستاگرام ۲۲ درصدِ پایین را می‌پوشاند. ورودی: جا، پهنا، بلندی (نامعلوم ⇒ همان ۴۰)؛ خروجی: عدد."""
+    if not width or not height or width / height >= 0.7 or position not in ("bottom", "top"):
+        return 40
+    from services.editing import safezones
+
+    return round((safezones.margins("reels")[position] + 0.012) * _LIBASS_LINES)
+
+
+def style_filter(srt_path, *, position: str = "bottom", size_pct: float = DEFAULT_SIZE_PCT, width: int = 0, height: int = 0) -> str:
+    """The one `subtitles=` filter string every burn-in path uses. `width`/`height` put it above the interface of a vertical video (`margin_for_frame`).
 
     Persian needs a font that has the glyphs: fontconfig on Windows has no
     configuration, and without `fontsdir` the fallback face draws boxes. The
@@ -560,7 +570,7 @@ def style_filter(srt_path, *, position: str = "bottom", size_pct: float = DEFAUL
     size = max(6, int(round(float(size_pct) * _LIBASS_LINES / 100.0)))
     alignment = _ALIGNMENT.get(str(position), 2)
     style = (
-        f"FontName=Vazirmatn,FontSize={size},Alignment={alignment},MarginV=40,"
+        f"FontName=Vazirmatn,FontSize={size},Alignment={alignment},MarginV={margin_for_frame(str(position), width, height)},"
         # An outline, not a box: Persian subtitles sit over footage of every
         # brightness, and white-on-white is unreadable in exactly the frames
         # that matter.
@@ -598,17 +608,19 @@ def burn_in(video_path, srt_path, out_path, *, position: str = "bottom",
     # Sizes handed in from before the unit change were libass units (42);
     # anything above the percentage range is one of those.
     size_pct = float(size) / _LIBASS_LINES * 100.0 if float(size) > 20 else float(size)
+    width = height = 0
     try:
         from services.video.ffmpeg import probe_video
 
         shape = probe_video(video_path)
-        size_pct = size_for_frame(size_pct, shape["width"], shape["height"])
+        width, height = int(shape["width"]), int(shape["height"])
+        size_pct = size_for_frame(size_pct, width, height)
     except Exception:  # noqa: BLE001 — اندازه خوانده نشد ⇒ همان درصد
         pass
 
     _run([
         FFMPEG, "-y", "-i", str(video_path),
-        "-vf", style_filter(srt_path, position=position, size_pct=size_pct),
+        "-vf", style_filter(srt_path, position=position, size_pct=size_pct, width=width, height=height),
         *AUDIO_DELIVERY, *VIDEO_DELIVERY,
         str(out),
     ])

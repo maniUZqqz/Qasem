@@ -13,6 +13,7 @@ edits `st.project` in place and returns a Persian result sentence (or raises `St
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass, field
 
 from .. import captions, color, reframe as reframe_mod, titles
@@ -337,7 +338,9 @@ def _ramp(st: State, p: dict):
       lambda p: "فاصله‌های خالی را ببند")
 def _close(st: State, p: dict):
     """فاصله‌های خالیِ تراک را می‌بندد."""
+    card = ops.card_at(st.project)
     ops.close_gaps(ops.main_track(st.project) if p["track"] == "main" else ops.overlay_track(st.project))
+    ops.follow_card(st.project, card)
     return "فاصله‌ها بسته شد."
 
 
@@ -347,7 +350,8 @@ def _close(st: State, p: dict):
 def _fit(st: State, p: dict):
     """تراکِ اصلی را با بریدنِ دُمِ نماها (یا تندکردن) به مدتِ هدف می‌رساند."""
     track = ops.main_track(st.project)
-    card = [c for c in track["clips"] if c.get("label") == "کارتِ پایانی"]
+    card = [c for c in track["clips"] if c.get("label") == ops.CARD]
+    was = ops.card_at(st.project)
     clips = sorted([c for c in track["clips"] if c not in card], key=lambda c: float(c["at"]))
     total = sum(ops.clip_length(c) for c in clips)
     target = max(2.0, float(p["seconds"]) - sum(ops.clip_length(c) for c in card))      # the end card keeps its length
@@ -374,6 +378,7 @@ def _fit(st: State, p: dict):
                     else:
                         c["end"] = round(float(c["start"]) + want * float(c.get("speed") or 1), 3)
     ops.close_gaps(track)
+    ops.follow_card(st.project, was)
     return f"مدت به {fa(round(ops.end_of(track), 1))} ثانیه رسید."
 
 
@@ -391,18 +396,21 @@ def _cut_to_beats(st: State, p: dict):
         mc = None
     if mc is not None:
         ref, off_src, at0 = mc["ref"], float(mc["start"]), float(mc["at"])
-        beats_src = list(st.ctx.beats(ref).get("beats") or [])
+        heard = st.ctx.beats(ref) or {}
+        beats_src = list(heard.get("grid") or heard.get("beats") or [])        # the even pulse when the song has one; its single hits otherwise
         beats = [at0 + ops.source_to_timeline(mc, b) - at0 for b in beats_src if float(mc["start"]) <= b <= float(mc["end"])]
     else:
-        beats = list((st.ctx.beats(music) or {}).get("beats") or [])
+        heard = st.ctx.beats(music) or {}
+        beats = list(heard.get("grid") or heard.get("beats") or [])
     if len(beats) < 4:
         raise StepError("ضرب‌های موسیقی پیدا نشد یا کم بود؛ برش روی ضرب انجام نشد.")
     track = ops.main_track(st.project)
     pool_ids = [str(x) for x in (p.get("clips") or [])]
     pool = [c for c in sorted(track["clips"], key=lambda c: float(c["at"])) if c.get("type") == "media" and (not pool_ids or c["id"] in pool_ids or c["id"] in [st.aliases.get(x) for x in pool_ids])]
-    pool = [c for c in pool if not str(c.get("ref", "")).startswith(("shape", "seq:"))]
+    pool = [c for c in pool if not str(c.get("ref", "")).startswith(("shape", "seq:")) and c.get("label") != ops.CARD]
     if not pool:
         raise StepError("نمایی برای چیدن روی ضرب پیدا نشد.")
+    was = ops.card_at(st.project)
     pool_end = max(ops.clip_end(c) for c in pool)             # the picture keeps its length; only WHERE it is cut changes (the end card is not picture)
     end_t = pool_end
     cuts = [0.0] + [b for i, b in enumerate(beats) if ((i + 1) % int(p["every"]) == 0) and 0.4 < b < end_t - 0.4]
@@ -449,6 +457,7 @@ def _cut_to_beats(st: State, p: dict):
                 c["at"] = round(max(0.0, float(c["at"]) + shift), 3)
     track["clips"] = keep_others + made
     ops.sort_track(track)
+    ops.follow_card(st.project, was)
     return f"{fa(len(made))} نما روی ضرب‌های موسیقی چیده شد."
 
 
@@ -481,14 +490,16 @@ def _transition(st: State, p: dict):
       (P("text", "متن", "text", required=True, max_len=160), P("text2", "زیرعنوان", "text", "", max_len=120),
        P("at", "زمان", "num", 0, 0, 86400, unit="ث"), P("duration", "مدت", "num", 2.5, 0.5, 20, unit="ث"),
        P("template", "قالب", "choice", "title_center", choices=tuple(titles.TEMPLATES)),
-       P("position", "جا", "choice", "", choices=("", "top", "middle", "bottom")), P("size", "اندازه", "num", None, 2, 20, unit="٪"),
+       P("position", "جا", "choice", "", choices=("", "top", "middle", "bottom")), P("y", "بلندیِ جای متن", "num", None, 0.05, 0.95), P("size", "اندازه", "num", None, 2, 20, unit="٪"),
        P("color", "رنگ", "text", "", max_len=9), P("id", "نشانی", "text", "")),
       lambda p: f"عنوانِ «{p['text'][:30]}» را در ثانیهٔ {fa(p['at'])} بگذار")
 def _title(st: State, p: dict):
     """عنوانِ متنی با قالب روی تراکِ متن می‌گذارد."""
     extra = {"template": p["template"], "text2": p.get("text2") or None, "size": p.get("size"),
              "position": p.get("position") or None, "color": p.get("color") if str(p.get("color", "")).startswith("#") else None}
-    if not p.get("position"):
+    if p.get("y") is not None:
+        extra["y"], extra["position"] = round(float(p["y"]), 3), None
+    elif not p.get("position"):
         extra["y"] = _title_y(st, p["template"])
     c = ops.text_clip(st.project, p["text"], p["at"], p["duration"], **extra)
     ops.place_free(st.project, "text", c)
@@ -504,6 +515,10 @@ def _title_y(st: State, template: str) -> float | None:
         return 0.5
     if template == "sticker":
         return round(max(0.30, st.safe["top"] + 0.12), 3)
+    if template == "ad_hook":
+        return round(max(0.21, st.safe["top"] + 0.09), 3)
+    if template == "ad_line":
+        return round(min(0.70, 1 - st.safe["bottom"] - 0.10), 3)
     return None
 
 
@@ -584,10 +599,17 @@ def _caption_style(st: State, p: dict):
 
 @tool("end_card", "کارتِ پایانی", "text", "Close the video with a full-frame call-to-action card.",
       (P("text", "متنِ اصلی", "text", "همین حالا سفارش بده", max_len=80), P("text2", "زیرعنوان", "text", "", max_len=100),
-       P("duration", "مدت", "num", 2.5, 1.5, 6, unit="ث"), P("bg", "رنگِ زمینه", "text", "#0f172a", max_len=9), P("accent", "رنگِ تأکید", "text", "#ffd400", max_len=9)),
+       P("duration", "مدت", "num", 2.5, 1.5, 10, unit="ث"), P("bg", "رنگِ زمینه", "text", "#0f172a", max_len=9), P("accent", "رنگِ تأکید", "text", "#ffd400", max_len=9),
+       P("style", "ظاهر", "choice", "plain", choices=("plain", "footage")), P("ref", "فیلمِ زمینه", "ref", ""), P("start", "از ثانیهٔ منبع", "num", 0, 0, 86400, unit="ث"),
+       P("name", "نامِ محصول", "text", "", max_len=60), P("price", "قیمت", "text", "", max_len=40), P("brand", "نامِ فروشگاه", "text", "", max_len=40),
+       P("logo", "لوگو", "ref", "")),
       lambda p: f"کارتِ پایانی با «{p['text'][:30]}» بساز")
 def _end_card(st: State, p: dict):
     """ویدیو را با یک کارتِ تمام‌قابِ دعوت به اقدام می‌بندد."""
+    if p.get("style") == "footage":
+        item = st.ctx.describe(p["ref"]) if p.get("ref") else None
+        if item and item.get("kind") in ("video", "image"):
+            return _footage_card(st, p, item)
     main = ops.main_track(st.project)
     at = round(ops.end_of(main), 3)
     d = float(p["duration"])
@@ -601,6 +623,118 @@ def _end_card(st: State, p: dict):
     if p.get("text2"):
         ops.place_free(st.project, "text", ops.text_clip(st.project, p["text2"], at + 0.45, d - 0.6, template="plain", size=5, y=0.60, box=False, color="#ffffff"))
     return f"کارتِ پایانی ({fa(d)} ثانیه) ساخته شد."
+
+
+def _footage_card(st: State, p: dict, item: dict) -> str:
+    """The end card that is still the film: the product itself, slowed, blurred and dimmed, with the logo, the shop, the name, the price and a button over
+    it, and one small line under the button (`text2`: the site or the phone number)."""
+    main, W, H = ops.main_track(st.project), st.fmt["width"], st.fmt["height"]
+    at, d = round(ops.end_of(main), 3), float(p["duration"])
+    accent = p["accent"] if re.fullmatch(r"#[0-9a-fA-F]{6}", str(p["accent"])) else "#ffd400"
+    back = ops.media_clip(st.project, item, at, start=0, end=d) if item["kind"] == "image" else None
+    if back is None:
+        total = float(item.get("duration") or d)
+        speed = 0.5 if float(item.get("fps") or 0) >= 48 else 1.0
+        s0 = max(0.0, min(float(p.get("start") or 0), total - d * speed))
+        back = ops.media_clip(st.project, item, at, start=s0, end=min(total, s0 + d * speed))
+        if total >= 0.2:
+            ops.set_speed(back, max(0.25, (float(back["end"]) - s0) / d))      # a short take is slowed until it fills the card
+    back.update({"label": ops.CARD, "audio_on": False, "color": {"blur": 16, "exposure": -0.62, "saturation": 96, "vignette": 34}})
+    if item.get("width") and item.get("height"):
+        back["reframe"] = reframe_mod.centred(int(item["width"]), int(item["height"]), W / H, 1.0)
+    ops.set_keys(back, "scale", [ops.key(0, 1.0, "linear"), ops.key(d, 1.07, "linear")])
+    ops.place(main, back, exact=True)
+    for k in (1.0, 0.94, 0.88, 0.82, 0.76, 0.70, 0.64, 0.58):                   # a square or lying frame is short: everything shrinks together until it fits
+        if _card_rows(st, p, at, d, accent, k * min(W, H), dry=True) <= 0.86 * H:
+            break
+    _card_rows(st, p, at, d, accent, k * min(W, H))
+    return f"کارتِ پایانی روی خودِ فیلم ({fa(d)} ثانیه) ساخته شد."
+
+
+def _card_rows(st: State, p: dict, at: float, d: float, accent: str, side: float, dry: bool = False) -> float:
+    """Lays the logo, the lines, the button and the small line of the end card, centred; `side` is the measure every size comes from. Returns the whole height in
+    pixels (`dry`: only that, nothing is placed)."""
+    W, H = st.fmt["width"], st.fmt["height"]
+    black, vazir = titles.FONTS["vazir_black"], titles.FONTS["vazir"]
+    name, price, brand = (str(p.get(k) or "").strip() for k in ("name", "price", "brand"))
+    # every row: (text, size as a share of the short side, most lines, look); its height is measured, so rows can never sit on each other
+    rows = [(brand, 0.052, 1, {"font": "vazir", "opacity": 0.9}, 0.10), (name, 0.150, 2, {"font": "vazir_black"}, 0.16),
+            # a dark brand colour cannot be read on the dimmed film: then the price is white and only the button keeps the colour
+            (price, 0.092, 1, {"font": "vazir_black", "color": accent if titles.ink_on(accent) == titles.INK_DARK else "#ffffff"}, 0.30)]
+    laid, total = [], 0.0
+    for text, share, most, look, delay in rows:
+        if text:
+            size = titles.fit_size(text, share * side / H * 100, W, H, font=look["font"], share=0.84, lines=most)
+            em, font = size / 100 * H, black if look["font"] == "vazir_black" else vazir
+            tall = titles.estimate_lines(text, em, 0.84 * W, font) * em * font["line"]
+            laid.append((text, size, tall, look, delay))
+            total += tall
+    gap, ink = 0.030 * side, titles.ink_on(accent)
+    psize = titles.fit_size(p["text"], 0.066 * side / H * 100, W, H, font="vazir_black", share=0.70, lines=1)
+    pem = psize / 100 * H
+    ptall, pwide = 2.3 * pem, min(0.88 * W, titles._text_width(p["text"], pem, black) + 2.4 * pem)
+    total += gap * len(laid) + ptall + 0.6 * gap
+    logo, lw, lh = st.ctx.describe(p["logo"]) if p.get("logo") else None, 0.0, 0.0
+    if logo and logo.get("width") and logo.get("height"):
+        ratio = float(logo["width"]) / float(logo["height"])               # a wide logo by its width, a square one by its height: both weigh the same
+        lh = min(0.17 * side, 0.46 * side / ratio)
+        lw = lh * ratio
+        total += lh + gap
+    note = str(p.get("text2") or "").strip()
+    nsize = titles.fit_size(note, 0.046 * side / H * 100, W, H, font="vazir", share=0.80, lines=1) if note else 0.0
+    ntall = 1.5 * nsize / 100 * H
+    total += (ntall + 0.7 * gap) if note else 0.0
+    if dry:
+        return total
+    y = max((0.12 if total <= 0.74 * H else 0.06) * H, (0.47 if W < H else 0.5) * H - total / 2)
+    if lh:
+        mark = ops.media_clip(st.project, logo, at + 0.06, start=0, end=d - 0.06, label="لوگو", kind="image")
+        mark.update({"x": round(0.5 - lw / W / 2, 4), "y": round(y / H, 4), "width": round(lw / W, 4), "height": round(lh / H, 4), "fit": "contain", "fade_in": 0.2, "has_audio": False})
+        ops.place_free(st.project, "video", mark)
+        y += lh + gap
+    for text, size, tall, look, delay in laid:
+        ops.place_free(st.project, "text", ops.text_clip(st.project, text, at + delay, d - delay, template="ad_line", y=round((y + tall / 2) / H, 4), size=size, bold=False, anim_out="none", **look))
+        y += tall + gap
+    cy = y + 0.6 * gap + ptall / 2
+    pill = {"id": ops.uid(st.project), "type": "media", "ref": "shape", "label": "دکمه", "kind": "image", "at": round(at + 0.42, 3), "start": 0, "end": round(d - 0.42, 3), "src": 0, "opacity": 1,
+            "x": round(0.5 - pwide / W / 2, 4), "y": round((cy - ptall / 2) / H, 4), "width": round(pwide / W, 4), "height": round(ptall / H, 4), "volume": 1, "speed": 1, "fit": "stretch", "fade_in": 0.12, "fade_out": 0,
+            "audio_on": False, "has_audio": False, "effects": [], "transition": None, "shape": {"shape": "rounded", "fill": accent, "radius": 50}}
+    ops.place_free(st.project, "video", pill)
+    ops.place_free(st.project, "text", ops.text_clip(st.project, p["text"], at + 0.42, d - 0.42, template="ad_line", y=round(cy / H, 4), size=psize, color=ink, font="vazir_black", bold=False,
+                                                     soft=0, anim_in="fade", anim_out="none"))
+    if note:
+        ops.place_free(st.project, "text", ops.text_clip(st.project, note, at + 0.6, d - 0.6, template="ad_line", y=round((cy + ptall / 2 + 0.7 * gap + ntall / 2) / H, 4), size=nsize, font="vazir",
+                                                         bold=False, opacity=0.92, anim_out="none"))
+    return total
+
+
+@tool("ambience", "صدای واقعیِ محل", "audio", "One continuous bed of the footage's own sound under the whole film (each clip's own sound is muted, so the noise does not jump at every cut).",
+      (P("ref", "برداشت", "ref", required=True), P("volume_db", "بلندی", "num", -20, -40, 0, unit="dB"),
+       P("keep", "نماهایی که صدایشان می‌ماند", "text", "", max_len=400, doc="ids of clips in which somebody talks, separated by spaces")),
+      lambda p: "صدای واقعیِ محل را یکدست زیرِ فیلم بگذار")
+def _ambience(st: State, p: dict):
+    """صدای محیطِ یک برداشت را زیرِ همهٔ تصویر می‌گذارد؛ اگر کوتاه بود تکه‌ها روی هم محو می‌شوند تا جایِ وصل شنیده نشود."""
+    item = st.ctx.describe(p["ref"])
+    if not item or not item.get("has_audio"):
+        raise StepError("این برداشت صدا ندارد.")
+    total, dur = ops.end_of(ops.main_track(st.project)), float(item.get("duration") or 0)
+    if dur < 1.5 or total < 1:
+        raise StepError("صدای این برداشت برای زمینه خیلی کوتاه است.")
+    keep = {c["id"] for tok in str(p.get("keep") or "").split() for c in _clips(st, tok, media_only=True)}
+    for c in ops.main_track(st.project)["clips"]:
+        c["audio_on"] = c["id"] in keep
+    at, blend, edge = 0.0, min(0.7, dur / 4), 0.25 if dur > 4 else 0.0           # the first and last quarter second hold the touch on the phone
+    for i in range(20):
+        long = min(dur - 2 * edge, total - at)
+        if long < 0.3:
+            break
+        clip = ops.media_clip(st.project, {**item, "kind": "audio"}, at, start=edge, end=edge + long, label="صدای محل")
+        clip.update({"volume": _db_to_lin(p["volume_db"]), "fade_in": round(min(blend, long / 2), 2), "fade_out": round(min(blend, long / 2), 2)})
+        ops.place_free(st.project, "audio", clip, role="sfx")
+        at += long - blend
+        if at >= total - blend - 0.05:
+            break
+    return "صدای واقعیِ همان محل، یکدست زیرِ همهٔ فیلم نشست."
 
 
 MOTION_KINDS = ("title_card", "stat", "list", "cta", "lower_third", "captions")
@@ -771,6 +905,23 @@ def _reframe(st: State, p: dict):
         raise StepError("قطعه‌ای برای بازتنظیمِ قاب پیدا نشد.")
     names = {"face": "چهره", "motion": "حرکت", "center": "وسطِ قاب", "content": "خودِ تصویر (بدونِ نوارِ سیاه)"}
     return f"قاب {fa(done)} قطعه بازتنظیم شد (سوژه: {'، '.join(names.get(e, e) for e in sorted(engines))})."
+
+
+@tool("steady", "لرزش‌گیرِ قطعه", "visual", "Take the camera shake out of a hand-held clip (applied in the final export; a steady clip does not need it).",
+      (P("clip", "قطعه", "clip", "all"), P("on", "روشن", "bool", True)),
+      lambda p: "لرزشِ دست را از قطعه بگیر" if p["on"] else "لرزش‌گیرِ قطعه را خاموش کن")
+def _steady(st: State, p: dict):
+    """لرزش‌گیرِ قطعه را روشن یا خاموش می‌کند (`services.editing.steady` هنگامِ خروجی انجامش می‌دهد)."""
+    n = 0
+    for c in _clips(st, p["clip"], media_only=True):
+        if c.get("kind") == "video" and not c.get("freeze"):
+            c.pop("steady", None)
+            if p["on"]:
+                c["steady"] = True
+            n += 1
+    if not n:
+        raise StepError("قطعهٔ فیلمی برای لرزش‌گیری پیدا نشد.")
+    return f"لرزشِ {fa(n)} قطعه در خروجی گرفته می‌شود." if p["on"] else "لرزش‌گیر خاموش شد."
 
 
 @tool("zoom", "زومِ آرام", "visual", "Slow push-in or pull-out on a clip (animated scale).",

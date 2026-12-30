@@ -229,6 +229,20 @@ class Cycle(SimpleTestCase):
         self.assertEqual(fixed, self.video)
         self.assertTrue(record["cancelled"])
 
+    def test_a_brand_mark_is_replaced_in_the_same_file_and_told(self):
+        """نودِ گرافیک کلیپِ بی‌نشان را فرستاده: جای همان فایل می‌نشیند، شمرده می‌شود و جمله‌اش به پنل می‌رود."""
+        work = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, work, True)
+        clip, cleaned = work / "with.mp4", work / "clean_0.mp4"
+        clip.write_bytes(b"with the mark")
+        cleaned.write_bytes(b"without the mark")
+        self.assertEqual(autofix._take_clean({"marks": {"count": 1, "cleaned": False}}, cleaned, clip), 0)
+        self.assertEqual(clip.read_bytes(), b"with the mark")
+        self.assertEqual(autofix._take_clean({"marks": {"count": 2, "cleaned": True}}, cleaned, clip), 2)
+        self.assertEqual(clip.read_bytes(), b"without the mark")
+        self.assertEqual(autofix.line_fa({"found": [], "marks": 2}), autofix.MARK_FA)
+        self.assertEqual(autofix.line_fa({"found": [], "marks": 0}), "")
+
     def test_persian_line_joins_the_qc_axes(self):
         out = autofix.attach({"axes": [{"name": "a"}], "overall": 90}, {"line_fa": "جمله"})
         self.assertEqual(out["axes"][-1], {"name": autofix.AXIS_NAME, "score": 100.0, "note": "جمله"})

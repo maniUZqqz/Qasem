@@ -216,13 +216,14 @@ def fail_stuck(now=None) -> int:
 def notify_failure(job, reason: str) -> None:
     """Tell the shop a scheduled post did not go out. Never raises."""
     try:
+        from apps.common import friendly_errors
         from apps.customers.models import Notification, notify
 
         notify(
             job.campaign.store,
             Notification.Type.AI_ERROR,
             "انتشار زمان‌بندی‌شده ناموفق بود",
-            body=f"کمپین «{job.campaign.name}» روی {job.platform}: {reason}"[:500],
+            body=f"کمپین «{job.campaign.name}» روی {job.platform}: {friendly_errors.friendly(reason)}"[:500],
             link=f"/stores/{job.campaign.store_id}/campaigns",
         )
     except Exception:  # noqa: BLE001 — a failed notification must not hide the failure itself

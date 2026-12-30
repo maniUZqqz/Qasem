@@ -43,9 +43,10 @@ def default_provider_key() -> str:
     """What the UI should pre-select."""
     configured = getattr(settings, "UPMARKET_PAYMENT", {}).get("DEFAULT_PROVIDER", "")
     available = {p.key for p in available_providers()}
-    if configured in available:
+    # درگاهِ آزمایشی هیچ‌وقت بر راهِ واقعیِ پرداخت مقدم نمی‌شود
+    if configured in available and (configured != "sandbox" or available == {"sandbox"}):
         return configured
-    for key in ("zarinpal", "sandbox", "manual"):
+    for key in ("zarinpal", "manual", "sandbox"):
         if key in available:
             return key
     return ""

@@ -28,7 +28,7 @@ def _item(key: str, title: str, ok: bool, severity: str, detail: str, fix: list 
 def _main_clips(project: dict) -> list[dict]:
     """کلیپ‌های رسانه‌ایِ تراکِ اصلی (بدونِ شکل‌های تزئینی) به‌ترتیبِ زمان."""
     t = ops.main_track(project)
-    return sorted([c for c in t["clips"] if c.get("type") == "media" and not (c.get("ref") == "shape" and c.get("label") == "کارتِ پایانی")], key=lambda c: float(c["at"]))
+    return sorted([c for c in t["clips"] if c.get("type") == "media" and c.get("label") != ops.CARD], key=lambda c: float(c["at"]))
 
 
 def _fa(x) -> str:
@@ -77,7 +77,7 @@ def critique(project: dict, an: dict, brief: dict) -> dict:
     music = next((c for t in project["tracks"] if t["kind"] == "audio" and t.get("role") == "music" for c in t["clips"]), None)
     row = an["by_ref"].get(music["ref"]) if music else None
     if music and row and len(row.get("beats", [])) >= 8 and len(main) >= 4 and not polish:      # a talk's cuts follow its pauses, never the music (that would chop it into 99 shots)
-        beats = [ops.source_to_timeline(music, b) for b in row["beats"] if float(music["start"]) <= b <= float(music["end"])]
+        beats = [ops.source_to_timeline(music, b) for b in (row.get("grid") or row["beats"]) if float(music["start"]) <= b <= float(music["end"])]
         cuts = [float(c["at"]) for c in main[1:]]
         near = sum(1 for t in cuts if beats and min(abs(t - b) for b in beats) <= 0.12)
         frac = near / max(1, len(cuts))
@@ -183,6 +183,12 @@ def critique(project: dict, an: dict, brief: dict) -> dict:
         cur = max(cur, ops.clip_end(c))
     if gaps:
         items.append(_item("gaps", "فاصلهٔ سیاه", False, "warn", f"{_fa(gaps)} فاصلهٔ خالی (سیاه) بین نماها هست.", [{"tool": "close_gaps", "params": {"track": "main"}, "why": "فاصله‌ها بسته شد"}]))
+
+    # 10 · nothing to look at: the picture is over but the sound (or a lone title) goes on
+    seen = ops.end_of(ops.main_track(project))
+    if main and total > seen + 0.35:
+        items.append(_item("tail", "پایانِ سیاه", False, "bad", f"تصویر در ثانیهٔ {_fa(round(seen, 1))} تمام می‌شود ولی ویدیو تا {_fa(round(total, 1))} ادامه دارد (سیاه).",
+                           [{"tool": "close_gaps", "params": {"track": "main"}, "why": "صدا و نوشته‌ها هم با تصویر تمام می‌شوند"}]))
 
     score = 100 - sum(SEVERITY_COST[i["severity"]] for i in items if not i["ok"])
     bad = [i for i in items if not i["ok"]]

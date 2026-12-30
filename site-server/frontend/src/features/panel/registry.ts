@@ -136,7 +136,7 @@ export const PAGES: PanelPage[] = [
   { key: "tickets", section: "sales", label: "تیکت‌ها", icon: "ticket", to: (id) => `/stores/${id}/sales/tickets` },
   { key: "inbox", section: "sales", label: "صندوق پیام", icon: "inbox", to: (id) => `/stores/${id}/inbox`, end: true },
   { key: "inbox_channels", section: "sales", label: "کانال‌های صندوق", icon: "link", to: (id) => `/stores/${id}/inbox/channels`, menu: false },
-  { key: "inbox_team", section: "sales", label: "تیم و SLA", icon: "users", to: (id) => `/stores/${id}/inbox/team`, menu: false },
+  { key: "inbox_team", section: "sales", label: "تیم و مهلتِ پاسخ", icon: "users", to: (id) => `/stores/${id}/inbox/team`, menu: false },
   { key: "inbox_bot", section: "sales", label: "ربات و تنظیمات صندوق", icon: "sparkle", to: (id) => `/stores/${id}/inbox/bot`, menu: false },
   { key: "inbox_crm", section: "sales", label: "مشتریان و بخش‌ها", icon: "tag", to: (id) => `/stores/${id}/inbox/crm`, menu: false },
   { key: "inbox_broadcasts", section: "sales", label: "ارسال گروهی", icon: "send", to: (id) => `/stores/${id}/inbox/broadcasts`, menu: false },
@@ -203,6 +203,7 @@ export const PAGES: PanelPage[] = [
   // ------------------------------------------------------------------ صدا
   { key: "audio_speech", section: "audio", label: "گفتار", icon: "mic", to: (id) => `/stores/${id}/audio`, end: true },
   { key: "audio_clone", section: "audio", label: "کلونِ صدا", icon: "sparkle", to: (id) => `/stores/${id}/audio/clone` },
+  { key: "audio_revoice", section: "audio", label: "تغییرِ صدا", icon: "refresh", to: (id) => `/stores/${id}/audio/revoice` },
   { key: "audio_pronunciation", section: "audio", label: "تلفظ", icon: "bulb", to: (id) => `/stores/${id}/audio/pronunciation` },
   { key: "audio_sfx", section: "audio", label: "صدای محیط و افکت", icon: "cloud", to: (id) => `/stores/${id}/audio/sfx` },
   { key: "audio_music", section: "audio", label: "موسیقیِ زمینه", icon: "music", to: (id) => `/stores/${id}/audio/music` },

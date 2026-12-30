@@ -52,6 +52,15 @@ test("گام‌ها، کنترلِ کیفیت و دستگاه فارسی", () =>
   assert.equal(logLineFa("مرحله: something_new"), "مرحله: something_new", "گامِ ناشناخته همان می‌ماند");
 });
 
+test("نامِ دارایی، قالب، کارگر و صدا هم فارسی است؛ نامِ ناشناخته همان می‌ماند", () => {
+  assert.equal(logLineFa("پیش‌نمایشِ سه‌بعدیِ «studio_warm» (environment) برای ویرایشگرِ صحنه"), "پیش‌نمایشِ سه‌بعدیِ «استودیوی گرم» (محیط) برای ویرایشگرِ صحنه");
+  assert.equal(logLineFa("پروژه ساخته شد؛ برنامه‌ریزی با قالبِ logo_reveal"), "پروژه ساخته شد؛ برنامه‌ریزی با قالبِ «آشکارسازیِ لوگو»");
+  assert.equal(logLineFa("کارگرِ server-cpu کار را گرفت"), "کارگرِ سرورِ سایت کار را گرفت");
+  assert.equal(logLineFa("صدا: «سلام…» 2.1ث (openai، کش) در 0.0ث"), "صدا: «سلام…» ۲.۱ث (صدای آنلاین، از حافظه) در ۰.۰ث");
+  assert.equal(logLineFa("دستگاهِ رندر: کارتِ گرافیک NVIDIA GeForce RTX 3060 (OptiX)"), "دستگاهِ رندر: کارتِ گرافیک NVIDIA GeForce RTX ۳۰۶۰");
+  assert.equal(logLineFa("پیش‌نمایشِ سه‌بعدیِ «my_shelf» (product)"), "پیش‌نمایشِ سه‌بعدیِ «my_shelf» (کالا)");
+});
+
 test("خطای انگلیسیِ سرویس ⇐ جملهٔ فارسی، بی JSON ِ خام", () => {
   const raw =
     "[FAILED] سرویسِ صدا خطا داد: Error code: 402 - {'timestamp': 1765000000, 'path': '/openai/v1/audio/speech', 'status': 402, 'error': 'Payment Required', 'message': 'x'}";

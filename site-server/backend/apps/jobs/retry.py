@@ -394,7 +394,7 @@ def _queue_problem() -> str:
     if JS.eager_mode():
         return ""
     if not JS.broker_reachable():
-        return "صفِ پردازش (Redis) در دسترس نیست؛ چند دقیقهٔ دیگر دوباره بزنید."
+        return "سرویسِ ساخت موقتاً در دسترس نیست؛ چند دقیقهٔ دیگر دوباره بزنید."
     if not JS.workers_online():
         return "کارگرِ صفِ سایت روشن نیست؛ چند دقیقهٔ دیگر دوباره بزنید."
     return ""

@@ -84,7 +84,7 @@ class Command(BaseCommand):
         self.ai_engines()
         self.media_tools()
 
-        lines = ["گزارش سلامت آپ‌مارکت — " + timezone.localtime().strftime("%Y-%m-%d %H:%M"), ""]
+        lines = ["گزارش سلامت NMarketing — " + timezone.localtime().strftime("%Y-%m-%d %H:%M"), ""]
         for state, title, detail in self.rows:
             lines.append(f"{MARK[state]} {title}")
             if detail:

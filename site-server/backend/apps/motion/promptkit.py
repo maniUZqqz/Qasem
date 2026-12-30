@@ -17,7 +17,7 @@ import re
 
 from services.ai.promise import promised_points
 
-from . import catalog, components, motionlib, specs
+from . import catalog, components, motionlib, said_numbers, specs
 
 MAX_PROMPT_CHARS = 9500
 MAX_COMPONENTS = 8
@@ -82,27 +82,28 @@ def _tokens(text: str) -> set:
     return set(w for w in re.findall(r"[\w؀-ۿ]{2,}", t))
 
 
-def pick_components(idea: str, *, limit: int = MAX_COMPONENTS, must=("title", "cta")) -> list:
+def pick_components(idea: str, *, limit: int = MAX_COMPONENTS, must=("title", "cta"), numbers: bool | None = None) -> list:
     """قطعه‌هایی که به درخواست می‌خورند (امتیازِ هم‌پوشانیِ کلمه‌ها با «use» ِ هر قطعه)؛ همیشه یک شروع و یک پایان؛ بقیه برای تنوع."""
     words = _tokens(idea)
-    has_numbers = bool(re.search(r"[\d۰-۹]", idea or ""))
+    has_numbers = said_numbers.allowed(idea) if numbers is None else numbers
+    offered = {cid: c for cid, c in components.COMPONENTS.items() if has_numbers or cid not in said_numbers.PIECES}
     scored = []
-    for cid, c in components.COMPONENTS.items():
+    for cid, c in offered.items():
         use = _tokens(c["use"])
         score = len(words & use) * 2
         # پیشوند/ریشه‌ای (قیمتِ ⇐ قیمت)
         score += sum(1 for w in words if len(w) > 3 and any(u.startswith(w[:4]) for u in use if len(u) > 3)) * 0.5
-        if cid in ("bar_chart", "line_chart", "donut", "counter", "progress_ring", "stat") and has_numbers:
+        if cid in said_numbers.PIECES:
             score += 1.5
         scored.append((score, cid))
     scored.sort(key=lambda x: (-x[0], list(components.COMPONENTS).index(x[1])))
     out = list(must)
-    core = [c for c in CORE if c not in out]
+    core = [c for c in CORE if c not in out and c in offered]
     for score, cid in scored:                                   # first the pieces the request asks for (keeping room for the core)
         if score > 0 and cid not in out and len(out) < limit - len(core):
             out.append(cid)
     for cid in core:                                            # then the general-purpose pieces every explainer needs
-        if len(out) < limit:
+        if len(out) < limit and cid not in out:                 # one that was already asked for by its words is not listed twice
             out.append(cid)
     for score, cid in scored:                                   # then whatever else fits, up to 6 pieces for variety
         if len(out) >= min(limit, 6):
@@ -239,7 +240,8 @@ def build_prompt(idea: str, *, style: str, aspect: str = "9:16", lang: str = "fa
                  platform: str = "", ids: list | None = None) -> dict:
     """⇒ {system, user, schema, ids}. ids = قطعه‌های مجاز (پیش‌فرض: pick_components)."""
     idea = (idea or "").strip()[:MAX_IDEA_CHARS]
-    ids = [i for i in (ids or pick_components(idea)) if i in components.COMPONENTS][:MAX_COMPONENTS]
+    numbers = said_numbers.allowed(f"{idea}\n{about}")                         # نمودار و شمارنده فقط وقتی عددی برای نشان دادن هست
+    ids = [i for i in (ids or pick_components(idea, numbers=numbers)) if i in components.COMPONENTS][:MAX_COMPONENTS]
     ex = _examples_for(ids)
     plat = platform or motionlib.DEFAULT_PLATFORM.get(aspect, "")
     safe = motionlib.platform_safe(plat)

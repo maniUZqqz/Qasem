@@ -318,6 +318,13 @@ class OptOutsFeedView(MobileAPIView):
         rows = list(qs[:limit + 1])
         more = len(rows) > limit
         rows = rows[:limit]
+        if more:
+            # The cursor is only a time, so a page may never end between two numbers of the SAME time: the next page asks
+            # for «later than», and the second of the two would be skipped for ever (and get a campaign SMS). Such a page
+            # therefore takes all of them and may be a little longer than `limit`.
+            last = rows[-1]
+            rows += list(qs.filter(created_at=last.created_at, id__gt=last.id))
+            more = qs.filter(created_at__gt=last.created_at).exists()
         nxt = rows[-1].created_at if rows else (since or None)
         return Response({"numbers": [r.number for r in rows], "next_since": nxt.isoformat() if nxt else None, "has_more": more})
 

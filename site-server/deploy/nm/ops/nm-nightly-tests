@@ -24,6 +24,10 @@ APP_TIMEOUT="${NM_NIGHTLY_APP_TIMEOUT:-3000}"
 HEAVY_WAIT="${NM_HEAVY_WAIT:-3600}"   # ثانیه؛ اگر قفلِ سنگین این‌قدر پر بود، آن اپ «رد شد» (قرمز نیست)
 SELF_LOCK="${NM_NIGHTLY_LOCK:-/root/nm-nightly.lock}"
 SKIP=" ${NM_NIGHTLY_SKIP:-} "
+MIN_MB="${NM_NIGHTLY_MIN_MB:-600}"    # کمتر از این حافظهٔ آزاد ⇒ تا ۱۰ دقیقه صبر
+# کمبودِ حافظه ⇒ هستهٔ لینوکس همین آزمون را می‌بندد، نه سایتِ زندهٔ کناری را (۱۴۰۵/۱۰/۰۹: آزمون ۸۳۵ مگابایت گرفت و چهار بار سایتِ دیگری قربانی شد)
+FIRST=(); choom -n 1000 -- true 2>/dev/null && FIRST=(choom -n 1000 --)
+free_mb() { awk '/^MemAvailable/{print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 99999; }
 
 exec 9>"$SELF_LOCK"
 flock -n 9 || { echo "nm-nightly-tests: another run is active"; exit 0; }
@@ -73,10 +77,11 @@ for A in $LABELS; do
   # پوشهٔ موقتِ کوتاه: مسیرهای بلندِ TMPDIR ارجاعِ عکسِ «file:<مسیر>» در آزمون‌های design_studio را از ۸۰ نویسه می‌گذراندند (۳ قرمزِ همیشگیِ شبانه)
 T=$(mktemp -d /tmp/nm-nt-XXXXXX)
   echo "{\"app\":\"$A\",\"since\":\"$START_ISO\",\"at\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}" > "$RUNNING"
+  for _ in $(seq 1 "${NM_NIGHTLY_WAITS:-20}"); do [ "$(free_mb)" -ge "$MIN_MB" ] && break; sleep 30; done
   T0=$(date +%s)
   NM_DATA_DIR="$T/data" MEDIA_ROOT="$T/media" TMPDIR="$T" \
     flock -w "$HEAVY_WAIT" -E 99 "$HEAVY" nice -n 10 ionice -c3 timeout "$APP_TIMEOUT" \
-    "$PY" -X utf8 manage.py test "$LABEL" --noinput > "$LOG" 2>&1
+    "${FIRST[@]}" "$PY" -X utf8 manage.py test "$LABEL" --noinput > "$LOG" 2>&1
   RC=$?
   SECS=$(( $(date +%s) - T0 ))
   rm -rf "$T"
@@ -92,7 +97,7 @@ try:
 except OSError:
     text = ""
 # rc 99 = «قفلِ سنگین یک ساعت پر بود و این اپ اجرا نشد» (flock -E 99): قرمز نیست، فقط «رد شد»؛ شبِ بعد دوباره امتحان می‌شود
-res = {"app": app, "version": app_version, "at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "seconds": secs, "tests": 0, "failures": 0, "errors": 0, "skipped": 0, "red": [], "crashed": False, "timeout": rc == 124, "lock_timeout": rc == 99}
+res = {"app": app, "version": app_version, "at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "seconds": secs, "tests": 0, "failures": 0, "errors": 0, "skipped": 0, "red": [], "crashed": False, "timeout": rc == 124, "lock_timeout": rc == 99, "low_memory": rc == 137}
 m = re.search(r"^Ran (\d+) tests? in", text, re.M)
 if m:
     res["tests"] = int(m.group(1))
@@ -117,10 +122,10 @@ for b in blocks:
     lines = [l for l in body.split("\n") if l.strip() and not l.startswith(dash)]
     res["red"].append({"id": mm.group(2)[:240], "kind": mm.group(1).lower(), "message": (lines[-1] if lines else "")[:300]})
 res["red"] = res["red"][:100]
-if not m and not res["lock_timeout"]:
+if not m and not res["lock_timeout"] and not res["low_memory"]:          # بسته‌شدن برای کمبودِ حافظه هم «رد شد» است، نه قرمز
     res["crashed"] = True
     res["tail"] = [l[:300] for l in text.strip().split("\n")[-6:]]
-res["ok"] = res["lock_timeout"] or ((rc == 0) and not res["crashed"] and res["failures"] == 0 and res["errors"] == 0)
+res["ok"] = res["lock_timeout"] or res["low_memory"] or ((rc == 0) and not res["crashed"] and res["failures"] == 0 and res["errors"] == 0)
 print(json.dumps(res, ensure_ascii=False))
 PY
 done
@@ -164,6 +169,7 @@ report = {
         "errors": sum(a["errors"] for a in apps),
         "skipped": sum(a["skipped"] for a in apps),
         "lock_skipped": sum(1 for a in apps if a.get("lock_timeout")),
+        "memory_skipped": sum(1 for a in apps if a.get("low_memory")),
     },
 }
 tmp = out + ".tmp"

@@ -8,7 +8,7 @@ from rest_framework.routers import DefaultRouter
 
 from .views import StoreViewSet
 from .views_automation import StoreContentAutomationView
-from .views_connections import StoreConnectionsView
+from .views_connections import StoreConnectionsView, StoreNovinhubAccountsView, StoreNovinhubAccountsView
 from .views_members import (
     StoreAgentSettingsView,
     StoreMembersView,
@@ -37,6 +37,11 @@ urlpatterns = router.urls + [
         name="store-onboarding",
     ),
     # صفحه ۳ — اتصال شبکه‌های اجتماعی.
+    path(
+        "stores/<int:pk>/connections/accounts/",
+        StoreNovinhubAccountsView.as_view(),
+        name="store-novinhub-accounts",
+    ),
     path(
         "stores/<int:pk>/connections/",
         StoreConnectionsView.as_view(),

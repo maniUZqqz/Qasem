@@ -261,7 +261,7 @@ export default function BotPage() {
       <Card>
         <SectionTitle>خارج از ساعت کاری</SectionTitle>
         <p className="mb-3 text-xs" style={{ color: "var(--text-3)" }}>
-          ساعت کاری را در «تیم و SLA» تنظیم کنید. {cfg.working_hours.days?.length ? (cfg.open_now ? "الان باز هستید." : "الان بسته هستید.") : "هنوز ساعت کاری نگذاشته‌اید؛ همیشه باز حساب می‌شود."}
+          ساعت کاری را در «تیم و مهلتِ پاسخ» تنظیم کنید. {cfg.working_hours.days?.length ? (cfg.open_now ? "الان باز هستید." : "الان بسته هستید.") : "هنوز ساعت کاری نگذاشته‌اید؛ همیشه باز حساب می‌شود."}
         </p>
         <div className="grid gap-3 *:min-w-0">
           <Field label="وقتی بسته‌ایم">

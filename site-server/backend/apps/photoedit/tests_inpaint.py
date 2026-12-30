@@ -21,6 +21,7 @@ from django.utils import timezone
 from PIL import Image, ImageDraw
 from rest_framework.test import APIClient
 
+from apps.common import friendly_errors
 from apps.compute import services as compute
 from apps.compute.models import ComputeJob, ComputeNode
 from apps.stores.models import Store
@@ -692,8 +693,7 @@ class GenFillApiTests(ApiTestBase):
         r = self.post()
         self.assertEqual(r.status_code, 400)
         msg = r.json()["error"]["message"]
-        self.assertIn("FLUX", msg)
-        self.assertIn("sd_xl_base_1.0.safetensors", msg)
+        self.assertEqual(msg, friendly_errors.NOT_READY)   # مشتری جملهٔ ساده می‌بیند
         self.assertEqual(ComputeJob.objects.filter(origin="photogenfill").count(), 0)
 
     def test_missing_comfy_nodes_are_named(self):
@@ -702,7 +702,7 @@ class GenFillApiTests(ApiTestBase):
         self.comfy_node(comfy_nodes=nodes)
         r = self.post()
         self.assertEqual(r.status_code, 400)
-        self.assertIn("DifferentialDiffusion", r.json()["error"]["message"])
+        self.assertEqual(r.json()["error"]["message"], friendly_errors.NOT_READY)   # مشتری جملهٔ ساده می‌بیند
         self.assertEqual(ComputeJob.objects.filter(origin="photogenfill").count(), 0)
 
     def test_complete_makes_asset_and_exact_layer(self):
@@ -775,8 +775,7 @@ class GenFillApiTests(ApiTestBase):
         self.finish(body["job"], error="ComfyUI rejected the graph (HTTP 400): ckpt_name: Value not in list: 'x.safetensors'")
         st = self.api.get(f"{self.url}{body['job']}/").json()
         self.assertEqual(st["state"], "FAILED")
-        self.assertIn("پیدا نشد", st["error"])
-        self.assertIn("Value not in list", st["error"])
+        self.assertEqual(st["error"], friendly_errors.NOT_READY)   # مشتری جملهٔ ساده می‌بیند
         self.assertNotIn("asset", st)
         self.assertEqual(PhotoAsset.objects.filter(title="پرکردن هوشمند").count(), 0)
         self.assertIn("حافظهٔ کارتِ گرافیک", services._genfill_error_text("CUDA out of memory. Tried to allocate"))

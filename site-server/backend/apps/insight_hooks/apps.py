@@ -13,7 +13,8 @@ class InsightHooksConfig(AppConfig):
 
     def ready(self):
         """یک‌بار هنگامِ بالا آمدنِ جنگو: گیرنده‌های سیگنالِ رویدادها (events.connect؛ خودشان اگر اتصال خاموش باشد بی‌اثرند) و
-        post_migrate ِ ساختِ پیش‌فرض‌ها (seed.connect؛ فقط وقتی nm_insight در INSTALLED_APPS است) را وصل می‌کند.
+        post_migrate ِ ساختِ پیش‌فرض‌ها (seed.connect) و خبرِ آزمایش‌های A/B به سایتِ عمومی (ab_api.connect) را وصل می‌کند؛ دو تای آخر فقط وقتی
+        nm_insight در INSTALLED_APPS است.
         """
         from django.conf import settings
 
@@ -21,4 +22,7 @@ class InsightHooksConfig(AppConfig):
 
         events.connect()
         if "nm_insight" in settings.INSTALLED_APPS:
+            from . import ab_api
+
             seed.connect()
+            ab_api.connect()

@@ -8,6 +8,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import FilePick from "../../../components/FilePick";
 import Icon from "../../../components/Icon";
 import { Alert, Badge, Button, Card, EmptyState, ErrorBox, Spinner } from "../../../components/ui";
 import { errMsg, fa, up3d } from "./api";
@@ -234,15 +235,13 @@ export default function PacksPanel({ onChanged }: { onChanged?: () => void }) {
           </div>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <input
+          <FilePick
             ref={input}
-            type="file"
             accept=".zip,application/zip"
             onChange={(e) => {
               setFile(e.target.files?.[0] || null);
               setReport(null);
             }}
-            className="text-sm"
           />
           <label className="flex items-center gap-1.5 text-sm" style={{ color: "var(--text-2)" }}>
             <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />

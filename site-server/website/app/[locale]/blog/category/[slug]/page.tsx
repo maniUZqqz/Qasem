@@ -93,7 +93,7 @@ export default async function CategoryPage({ params }: Props) {
               <h3>{post.title}</h3>
               <p className="muted mt-sm">{post.description}</p>
               <div className="muted mt" style={{ fontSize: ".76rem" }}>
-                {post.date} · {fa(post.readingMinutes)} دقیقه
+                {fa(post.readingMinutes)} دقیقه
               </div>
             </Link>
           ))}

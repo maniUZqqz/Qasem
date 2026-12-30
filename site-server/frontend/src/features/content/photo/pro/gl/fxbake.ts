@@ -7,7 +7,7 @@
  * استفاده می‌شود در: features/content/photo/pro/gl/engine.ts.
  */
 
-import type { FxGlow, FxShadow, FxStroke, LayerFx } from "../types";
+import type { FxBevel, FxGlow, FxOverlay, FxPattern, FxSatin, FxShadow, FxStroke, LayerFx } from "../types";
 import type { GLCtx, Tex } from "./glutil";
 import { SH } from "./shaders";
 
@@ -16,6 +16,10 @@ import { SH } from "./shaders";
  *  • طول‌ها کسری از پهنای بوم W؛ ترتیبِ رسم: سایه، درخشش، دورخط، پیکسل‌های لایه؛ حاشیهٔ متقارن (مرکزِ تایل = محورِ لایه).
  *  • سایه = آلفا جابه‌جا (dx,dy)·W ⇒ محوِ گاوسی σ = blur·W ⇒ × opacity؛ درخشش = دیسکِ dilate(size·W) ⇒ محو ⇒ × opacity؛
  *    دورخط = dilate(w·W) ⇒ × opacity (بیرونی، زیرِ پیکسل‌ها). نقشهٔ هر جلوه پس از opacity به ۸ بیت گرد می‌شود.
+ *  • جلوه‌های درونی (پوششِ رنگ/شیب، درخششِ درونی، سایهٔ درونی) فقط رنگِ پیکسل‌های خودِ لایه را عوض می‌کنند: نقشهٔ سایهٔ درونی همان
+ *    نقشهٔ سایهٔ بیرونی است که در پاسِ آخر وارونه می‌شود؛ درخششِ درونی = محوِ dilate(۱−A).
+ *  • ساتن و لبهٔ برجسته از دو نقشهٔ آلفای جابه‌جا در دو سوی مخالف می‌آیند (a = همان سو، b = سوی مقابل)؛ نقشِ تکرارشونده در پاسِ آخر حساب می‌شود
+ *    و fill فقط آلفای پیکسل‌های خودِ لایه را کم می‌کند.
  *  • همه روی GPU (شیدرهای fx* در shaders.ts)؛ نتیجه پیش‌ضرب‌شده است.
  */
 
@@ -23,7 +27,17 @@ export const FX_MAX_PIXELS = 20_000_000;
 const MAX_SIDE = 8192;
 const STEP = 12;
 
-export type FxEff = { shadow?: FxShadow; glow?: FxGlow; stroke?: FxStroke };
+export type FxEff = {
+  shadow?: FxShadow; glow?: FxGlow; stroke?: FxStroke; overlay?: FxOverlay; inner_glow?: FxGlow; inner?: FxShadow;
+  pattern?: FxPattern; satin?: FxSatin; bevel?: FxBevel; fill?: number;
+};
+/** نقشه‌های آلفا و جلوه‌ای که هر کدام مالِ آن است (پوششِ رنگ و نقش نقشه ندارند) */
+type MapName = "shadow" | "glow" | "stroke" | "inner_glow" | "inner" | "satin_a" | "satin_b" | "bevel_a" | "bevel_b";
+const MAP_OF: Record<MapName, keyof FxEff> = {
+  shadow: "shadow", glow: "glow", stroke: "stroke", inner_glow: "inner_glow", inner: "inner", satin_a: "satin", satin_b: "satin", bevel_a: "bevel", bevel_b: "bevel",
+};
+/** شمارهٔ نقش‌ها در شیدر؛ همان ترتیبِ fx.PATTERNS */
+const PATTERNS = ["stripes", "dots", "checker"];
 
 /** فقط جلوه‌هایی که واقعاً چیزی می‌کشند (opacity > 0؛ برای دورخط w > 0 هم) — مثلِ fx.effective */
 export function effectiveFx(fx: LayerFx | null | undefined): FxEff {
@@ -32,6 +46,13 @@ export function effectiveFx(fx: LayerFx | null | undefined): FxEff {
   if (fx.shadow && fx.shadow.opacity > 0) out.shadow = fx.shadow;
   if (fx.glow && fx.glow.opacity > 0) out.glow = fx.glow;
   if (fx.stroke && fx.stroke.opacity > 0 && fx.stroke.w > 0) out.stroke = fx.stroke;
+  if (fx.overlay && fx.overlay.opacity > 0) out.overlay = fx.overlay;
+  if (fx.inner_glow && fx.inner_glow.opacity > 0) out.inner_glow = fx.inner_glow;
+  if (fx.inner && fx.inner.opacity > 0) out.inner = fx.inner;
+  if (fx.pattern && fx.pattern.opacity > 0) out.pattern = fx.pattern;
+  if (fx.satin && fx.satin.opacity > 0) out.satin = fx.satin;
+  if (fx.bevel && fx.bevel.opacity > 0) out.bevel = fx.bevel;
+  if (fx.fill !== undefined && fx.fill < 1) out.fill = fx.fill;
   return out;
 }
 
@@ -45,9 +66,11 @@ export const fxActive = (fx: LayerFx | null | undefined): boolean => Object.keys
 /** حاشیهٔ پیکسلی از هر چهار طرف (fx.margin) */
 export function fxMargin(e: FxEff, W: number): number {
   let m = 0;
-  if (e.shadow) m = Math.max(m, Math.max(Math.abs(e.shadow.dx), Math.abs(e.shadow.dy)) * W + 4 * e.shadow.blur * W + 2);
-  if (e.glow) m = Math.max(m, e.glow.size * W + 4 * e.glow.blur * W + 2);
+  for (const s of [e.shadow, e.inner]) if (s) m = Math.max(m, Math.max(Math.abs(s.dx), Math.abs(s.dy)) * W + 4 * s.blur * W + 2);
+  for (const l of [e.glow, e.inner_glow]) if (l) m = Math.max(m, l.size * W + 4 * l.blur * W + 2);
   if (e.stroke) m = Math.max(m, e.stroke.w * W + 2);
+  if (e.satin) m = Math.max(m, e.satin.dist * W + 4 * e.satin.blur * W + 2);
+  if (e.bevel) m = Math.max(m, e.bevel.size * W + 4 * e.bevel.soft * W + 2);
   return Math.ceil(m);
 }
 
@@ -121,7 +144,7 @@ const texId = (t: Tex): number => {
 export type FxCache = {
   geom: string;
   pad: Tex | null;
-  maps: { shadow?: { sig: string; tex: Tex }; glow?: { sig: string; tex: Tex }; stroke?: { sig: string; tex: Tex } };
+  maps: Partial<Record<MapName, { sig: string; tex: Tex }>>;
 };
 
 /**
@@ -235,14 +258,14 @@ export function bakeFx(g: GLCtx, s: BakeSrc, e: FxEff, W: number, cache?: FxCach
     g.pass("fxPad", SH.fxPad, pad, { uT: s.tex, uOut: [PW, PH], uM: [m, m], uIn: [cw, ch], uFlip: [s.flipX ? -1 : 1, s.flipY ? -1 : 1] });
     if (keep) cache!.pad = pad;
   }
-  const maps: Partial<Record<"shadow" | "glow" | "stroke", Tex>> = {};
+  const maps: Partial<Record<MapName, Tex>> = {};
   const transient: Tex[] = [];
   /**
    * تابع «got»: got.
-   * ورودی: name: "shadow" | "glow" | "stroke"، sig: string، make: () => Tex.
+   * ورودی: name: MapName، sig: string، make: () => Tex.
    * خروجی: Tex.
    */
-  const got = (name: "shadow" | "glow" | "stroke", sig: string, make: () => Tex): Tex => {
+  const got = (name: MapName, sig: string, make: () => Tex): Tex => {
     const have = keep ? cache!.maps[name] : undefined;
     if (have && have.sig === sig) return have.tex;
     if (have) g.destroy(have.tex);
@@ -266,37 +289,56 @@ export function bakeFx(g: GLCtx, s: BakeSrc, e: FxEff, W: number, cache?: FxCach
     return aMap;
   };
   // اگر نقشه‌ای کَش شده نباشد، ساخته می‌شود؛ نقشهٔ کَش‌شده بی‌هزینه است
-  const dropped = (name: "shadow" | "glow" | "stroke") => {
-    if (keep && cache!.maps[name] && !e[name]) {
+  const dropped = (name: MapName) => {
+    if (keep && cache!.maps[name] && !e[MAP_OF[name]]) {
       g.destroy(cache!.maps[name]!.tex);
       delete cache!.maps[name];
     }
   };
-  (["shadow", "glow", "stroke"] as const).forEach(dropped);
-  if (e.shadow) {
-    const sh = e.shadow;
-    maps.shadow = got("shadow", JSON.stringify([sh.dx, sh.dy, sh.blur]), () => {
-      const a = g.take(PW, PH);
-      g.pass("fxAlpha", SH.fxAlpha, a, { uT: pad!, uOff: [(sh.dx * W) / PW, (sh.dy * W) / PH] });
-      return blur(g, a, sh.blur * W, true);
-    });
-  }
-  if (e.glow) {
-    const gl = e.glow;
-    maps.glow = got("glow", JSON.stringify([gl.size, gl.blur]), () => {
-      // درخشش بعدش محو می‌شود ⇒ وقتی محو روی نسخهٔ ۱/f حساب می‌شود، dilate هم همان‌جا (شعاعِ r/f) انجام شود: ده‌ها برابر سریع‌تر
-      const sigma = gl.blur * W;
-      const r = gl.size * W;
-      let k = 0;
-      while (sigma / 2 ** k > 8) k++;
-      if (k > 0 && r > STEP) {
-        const h = halve(g, alpha(), k);
-        const d = dilate(g, h.tex, r / 2 ** k);
-        if (h.own) g.release(h.tex);
-        return blur(g, d, sigma / 2 ** k, true) as Tex;
-      }
-      const d = dilate(g, alpha(), r);
-      return blur(g, d, sigma, true);
+  (Object.keys(MAP_OF) as MapName[]).forEach(dropped);
+  /** سایهٔ بیرونی و درونی یک نقشه دارند: آلفای جابه‌جا و محوشده (درونی در پاسِ آخر وارونه می‌شود) */
+  const shadowMap = (sh: Pick<FxShadow, "dx" | "dy" | "blur">) => (): Tex => {
+    const a = g.take(PW, PH);
+    g.pass("fxAlpha", SH.fxAlpha, a, { uT: pad!, uOff: [(sh.dx * W) / PW, (sh.dy * W) / PH] });
+    return blur(g, a, sh.blur * W, true);
+  };
+  /** درخشش: src گسترش می‌یابد و محو می‌شود (بیرونی: آلفا؛ درونی: وارونهٔ آلفا) */
+  const glowMap = (gl: FxGlow, src: () => Tex) => (): Tex => {
+    // درخشش بعدش محو می‌شود ⇒ وقتی محو روی نسخهٔ ۱/f حساب می‌شود، dilate هم همان‌جا (شعاعِ r/f) انجام شود: ده‌ها برابر سریع‌تر
+    const sigma = gl.blur * W;
+    const r = gl.size * W;
+    let k = 0;
+    while (sigma / 2 ** k > 8) k++;
+    if (k > 0 && r > STEP) {
+      const h = halve(g, src(), k);
+      const d = dilate(g, h.tex, r / 2 ** k);
+      if (h.own) g.release(h.tex);
+      return blur(g, d, sigma / 2 ** k, true) as Tex;
+    }
+    const d = dilate(g, src(), r);
+    return blur(g, d, sigma, true);
+  };
+  if (e.shadow) maps.shadow = got("shadow", JSON.stringify([e.shadow.dx, e.shadow.dy, e.shadow.blur]), shadowMap(e.shadow));
+  if (e.inner) maps.inner = got("inner", JSON.stringify([e.inner.dx, e.inner.dy, e.inner.blur]), shadowMap(e.inner));
+  /** دو نقشهٔ روبه‌روی هم برای ساتن و لبهٔ برجسته (fx._two_sides) */
+  const twoSides = (name: "satin" | "bevel", off: number, soft: number, angle: number) => {
+    const dx = off * Math.cos((angle * Math.PI) / 180);
+    const dy = off * Math.sin((angle * Math.PI) / 180);
+    const sig = JSON.stringify([off, soft, angle]);
+    maps[`${name}_a`] = got(`${name}_a`, sig, shadowMap({ dx, dy, blur: soft }));
+    maps[`${name}_b`] = got(`${name}_b`, sig, shadowMap({ dx: -dx, dy: -dy, blur: soft }));
+  };
+  if (e.satin) twoSides("satin", e.satin.dist, e.satin.blur, e.satin.angle);
+  if (e.bevel) twoSides("bevel", e.bevel.size, e.bevel.soft, e.bevel.angle);
+  if (e.glow) maps.glow = got("glow", JSON.stringify([e.glow.size, e.glow.blur]), glowMap(e.glow, alpha));
+  if (e.inner_glow) {
+    const ig = e.inner_glow;
+    maps.inner_glow = got("inner_glow", JSON.stringify([ig.size, ig.blur]), () => {
+      const inv = g.take(PW, PH);
+      g.pass("fxInv", SH.fxInv, inv, { uT: pad! });
+      const t = glowMap(ig, () => inv)();
+      g.release(inv);
+      return t;
     });
   }
   if (e.stroke) {
@@ -312,6 +354,14 @@ export function bakeFx(g: GLCtx, s: BakeSrc, e: FxEff, W: number, cache?: FxCach
     uShC: e.shadow ? rgb(e.shadow.color) : c0, uGlC: e.glow ? rgb(e.glow.color) : c0, uStC: e.stroke ? rgb(e.stroke.color) : c0,
     uOp: [e.shadow ? e.shadow.opacity : 0, e.glow ? e.glow.opacity : 0, e.stroke ? e.stroke.opacity : 0],
     uOut: [outW, outH], uOff: s.crop ? [m, m] : [0, 0], uPad: [PW, PH],
+    uIg: maps.inner_glow ?? pad, uIn: maps.inner ?? pad, uIgC: e.inner_glow ? rgb(e.inner_glow.color) : c0, uInC: e.inner ? rgb(e.inner.color) : c0,
+    uIop: [e.overlay?.opacity ?? 0, e.inner_glow?.opacity ?? 0, e.inner?.opacity ?? 0],
+    uOv1: e.overlay ? rgb(e.overlay.color) : c0, uOv2: e.overlay ? rgb(e.overlay.color2 ?? e.overlay.color) : c0,
+    uBox: [m, m, cw, ch], uAng: ((e.overlay?.angle ?? 0) * Math.PI) / 180,
+    uSa: maps.satin_a ?? pad, uSb: maps.satin_b ?? pad, uBa: maps.bevel_a ?? pad, uBb: maps.bevel_b ?? pad,
+    uSaC: e.satin ? rgb(e.satin.color) : c0, uBl: e.bevel ? rgb(e.bevel.light) : c0, uBd: e.bevel ? rgb(e.bevel.dark) : c0, uPtC: e.pattern ? rgb(e.pattern.color) : c0,
+    uPt: e.pattern ? [PATTERNS.indexOf(e.pattern.kind), e.pattern.size * W, Math.cos((e.pattern.angle * Math.PI) / 180), Math.sin((e.pattern.angle * Math.PI) / 180)] : [0, 2, 1, 0],
+    uJop: [e.satin?.opacity ?? 0, e.bevel?.opacity ?? 0, e.pattern?.opacity ?? 0, e.fill ?? 1],
   });
   if (aMap) g.release(aMap);
   for (const t of transient) g.release(t);

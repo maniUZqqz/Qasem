@@ -196,7 +196,7 @@ export default function TeamPage() {
         <Stat value={faNum(stats.waiting_for_person)} label="منتظر پاسخ" tone={stats.waiting_for_person ? "bad" : undefined} />
         <Stat value={faNum(team.unassigned_open)} label="بدون مسئول" tone={team.unassigned_open ? "bad" : undefined} />
         <Stat value={duration(stats.avg_first_response_seconds)} label="میانگین اولین پاسخ" />
-        <Stat value={faNum(stats.sla_breaches)} label="رد شدن SLA" tone={stats.sla_breaches ? "bad" : "ok"} />
+        <Stat value={faNum(stats.sla_breaches)} label="پاسخِ دیرتر از مهلت" tone={stats.sla_breaches ? "bad" : "ok"} />
         <Stat value={faNum(stats.bot_handoffs)} label="واگذاری ربات به تیم" />
         <Stat value={stats.survey.average === null ? "—" : faNum(stats.survey.average)} label={`رضایت (از ۵) · ${faNum(stats.survey.answered)} پاسخ`} />
       </div>
@@ -214,7 +214,7 @@ export default function TeamPage() {
                   <th>پاسخ‌ها</th>
                   <th>میانگین پاسخ</th>
                   <th>اولین پاسخ</th>
-                  <th>رد SLA</th>
+                  <th>دیرتر از مهلت</th>
                   <th />
                 </tr>
               </thead>
@@ -285,21 +285,21 @@ export default function TeamPage() {
         </Card>
 
         <Card>
-          <SectionTitle>SLA — مهلتِ اولین پاسخ</SectionTitle>
+          <SectionTitle>مهلتِ اولین پاسخ</SectionTitle>
           <div className="grid gap-3 *:min-w-0">
             <Field label="مهلت (دقیقه)" hint="از لحظه‌ای که گفتگو به آدم رسید.">
               <Input value={String(cfg.sla_first_response_min)} inputMode="numeric" disabled={!canEdit} style={{ width: 140 }}
                 onChange={(e) => setCfg({ ...cfg, sla_first_response_min: toInt(e.target.value, 15) })}
                 onBlur={() => void saveCfg({ sla_first_response_min: cfg.sla_first_response_min })} />
             </Field>
-            <Field label="هشدار از چند درصدِ مهلت" hint="مثلاً ۸۰٪ یعنی وقتی ۸۰٪ مهلت گذشت هشدار می‌دهد، و وقتی تمام شد «رد شد».">
+            <Field label="هشدار از چند درصدِ مهلت" hint="مثلاً ۸۰٪ یعنی وقتی ۸۰٪ مهلت گذشت هشدار می‌دهد، و وقتی تمام شد «مهلت گذشت».">
               <Input value={String(cfg.sla_warn_percent)} inputMode="numeric" disabled={!canEdit} style={{ width: 140 }}
                 onChange={(e) => setCfg({ ...cfg, sla_warn_percent: toInt(e.target.value, 80) })}
                 onBlur={() => void saveCfg({ sla_warn_percent: cfg.sla_warn_percent })} />
             </Field>
             <label className="flex items-center gap-2 text-sm" style={{ color: "var(--text-2)" }}>
               <input type="checkbox" checked={cfg.sla_pause_off_hours} disabled={!canEdit} onChange={(e) => void saveCfg({ sla_pause_off_hours: e.target.checked })} />
-              بیرون از ساعت کاری ساعتِ SLA متوقف باشد (از اولین ساعت کاری شروع شود)
+              بیرون از ساعت کاری مهلت حساب نشود (از اولین ساعت کاری شروع شود)
             </label>
           </div>
         </Card>
@@ -308,7 +308,7 @@ export default function TeamPage() {
       <Card>
         <SectionTitle>ساعت کاری</SectionTitle>
         <p className="mb-3 text-xs" style={{ color: "var(--text-3)" }}>
-          ربات، پیام «خارج از ساعت کاری» و SLA از این ساعت‌ها می‌دانند الان باز هستید یا نه (به وقت تهران). خالی = همیشه باز.
+          ربات، پیام «خارج از ساعت کاری» و مهلتِ پاسخ از این ساعت‌ها می‌دانند الان باز هستید یا نه (به وقت تهران). خالی = همیشه باز.
           الان: <b>{cfg.open_now ? "باز" : "بسته"}</b>
         </p>
         <div className="flex flex-wrap gap-2">

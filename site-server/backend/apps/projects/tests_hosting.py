@@ -1356,7 +1356,7 @@ class QuickEditApiTests(TestCase):
 
 
 class ShopNumbersTests(TestCase):
-    """مجموعه آزمون‌های «ShopNumbersTests» (3 تست)"""
+    """عددهای فروشگاهِ ساخته‌شده: رقم و جداکنندهٔ درست در ZIP و سایتِ منتشرشده"""
     databases = {'default', 'studio'}
 
     def setUp(self):
@@ -1367,46 +1367,50 @@ class ShopNumbersTests(TestCase):
         self._o.enable()
         self.addCleanup(self._o.disable)
 
-    def _generate(self, slug, active, lang='fa'):
-        """تابعِ کمکیِ آزمون: تولید (متدِ «generate»)"""
+    def _generate(self, slug, active, lang='fa', old_pages=False):
+        """پروژه را می‌سازد و همان کاری را می‌کند که انتشار روی کپیِ نسخه می‌کند؛ old_pages یعنی صفحهٔ سبد از قبل با قالبِ قدیمی ذخیره شده."""
         from apps.code_generation import services
         p = Project.objects.create(name=slug, slug=slug, language_code=lang)
         services.scaffold_shop(p)
+        if old_pages:
+            page = Page.objects.get(project=p, slug='cart')
+            page.body_html = (page.body_html.replace('{{ row.total_display }}', '{{ row.total|floatformat:0 }}')
+                              + '<!-- {{ row.qty }} -->')
+            page.save(update_fields=['body_html'])
         if active:
             SiteTheme.objects.create(project=p, active=True, menu=[], menu_published=[], published={}, draft={})
         generator.ProjectGenerator(p).run()
-        with open(os.path.join(str(p.path), 'templates', 'pages', 'cart.html'), encoding='utf-8') as fh:
-            workspace_cart = fh.read()
-        # همان کاری که انتشار روی کپیِ نسخه می‌کند
+
+        def read(root, rel):
+            """متنِ یک فایلِ خروجی"""
+            with open(os.path.join(str(root), *rel.split('/')), encoding='utf-8') as fh:
+                return fh.read()
+        before = read(p.path, 'templates/pages/cart.html')
         release = os.path.join(self.tmp, 'release-' + slug)
         shutil.copytree(str(p.path), release)
         genhook.persian_shop(release, p)
-        with open(os.path.join(release, 'apps', 'catalog', 'models.py'), encoding='utf-8') as fh:
-            models = fh.read()
-        with open(os.path.join(release, 'templates', 'pages', 'cart.html'), encoding='utf-8') as fh:
-            cart = fh.read()
-        with open(os.path.join(str(p.path), 'templates', 'pages', 'cart.html'), encoding='utf-8') as fh:
-            self.assertEqual(fh.read(), workspace_cart)       # پوشهٔ پروژه و ZIP دست نمی‌خورند
-        self.assertIn('floatformat', workspace_cart)
-        return models, cart
+        self.assertEqual(read(p.path, 'templates/pages/cart.html'), before)       # پوشهٔ پروژه و ZIP دست نمی‌خورند
+        return before, read(release, 'templates/pages/cart.html'), read(release, 'config/settings.py')
 
-    def test_active_fa_project(self):
-        """آزمون: «active fa project»"""
-        models, cart = self._generate('sn1', True)
-        self.assertIn('۰۱۲۳۴۵۶۷۸۹', models)
+    def test_every_shop_has_ready_numbers(self):
+        """سبدِ تازه عدد را از config/numbers.py می‌گیرد: با جداکننده و رقمِ درستِ زبانِ سایت، در ZIP و در نسخهٔ منتشرشده"""
+        for slug, active, lang in (('sn1', True, 'fa'), ('sn2', True, 'en'), ('sn3', False, 'fa')):
+            zip_cart, cart, settings_py = self._generate(slug, active, lang)
+            self.assertEqual(cart, zip_cart)
+            self.assertIn('{{ row.total_display }}', cart)
+            self.assertNotIn('floatformat', cart)
+            self.assertIn("LANGUAGE_CODE = '%s'" % lang, settings_py)
+
+    def test_old_cart_page_gets_persian_numbers_when_published(self):
+        """صفحه‌ای که از قبل با قالبِ قدیمی ذخیره شده، در سایتِ فارسیِ دیداری هنگامِ انتشار فارسی می‌شود؛ انگلیسی و غیرِ دیداری نه"""
+        cart = self._generate('so1', True, old_pages=True)[1]
         self.assertIn('{{ row.total|nb_num }}', cart)
-
-    def test_english_project_untouched(self):
-        """آزمون: «english project untouched»"""
-        models, cart = self._generate('sn2', True, 'en')
-        self.assertNotIn('۰۱۲۳۴۵۶۷۸۹', models)
-        self.assertIn('floatformat', cart)
-
-    def test_old_project_untouched(self):
-        """آزمون: «old project untouched»"""
-        models, cart = self._generate('sn3', False)
-        self.assertNotIn('۰۱۲۳۴۵۶۷۸۹', models)
-        self.assertIn('floatformat', cart)
+        self.assertIn('{{ row.qty|nb_digits }}', cart)
+        self.assertIn('value="{{ row.qty }}"', cart)                  # خانهٔ عددِ مرورگر رقمِ فارسی را نمی‌پذیرد
+        for slug, active, lang in (('so2', True, 'en'), ('so3', False, 'fa')):
+            before, cart, _ = self._generate(slug, active, lang, old_pages=True)
+            self.assertIn('{{ row.total|floatformat:0 }}', cart)
+            self.assertEqual(cart, before)
 
 
 # یک بهره‌برداری برای این‌که import‌ها بی‌استفاده نمانند و نقض‌های سبک دیده شوند

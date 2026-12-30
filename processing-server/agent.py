@@ -151,7 +151,7 @@ import uuid
 import zipfile
 from datetime import datetime, timezone
 
-VERSION = "2.63"  # 2.63: نشانِ برندی که مدل روی لباس کشیده از کلیپ پاک می‌شود (brandmark.py)؛ ضبط سرِ مکث‌ها بریده و هر تکه جدا شنیده می‌شود تا جملهٔ آرام جا نیفتد (asr_pieces.py)؛ 2.62: نوبتِ کارت با InstAI ِ همین رایانه یکی‌درمیان است (gpu_turn.py)؛ نگهبانِ ویدیو دست‌ها را می‌شمارد تا آدمِ سه‌دست پذیرفته نشود (بستهٔ vguard-hands)؛ 2.61: لب‌خوانی ffmpeg ِ خودِ بستهٔ ویدیو را پیدا می‌کند (پیش از این همیشه بی‌خروجی می‌ماند)؛ نامِ کارها در صفحهٔ «الان» می‌گوید عکس برای چیست (قابِ اولِ ویدیو یا عکسِ تبلیغاتی)؛ 2.60: هر جملهٔ گویندگی بعد از گفتن شنیده می‌شود و اگر واژه‌ای غلط بود دوباره گفته می‌شود (hear.py، payload.check)؛ 2.59: مدلی که از قبل روی کارت است دیگر ۱۴ ثانیه منتظرِ خالی‌شدنِ کارت نمی‌ماند (`card_is_ready`)؛ موسیقی فشرده (m4a) فرستاده می‌شود تا کارت پشتِ ارسال نماند؛ 2.58: هنگامِ ارسالِ تکه‌تکهٔ ویدیو کارت برای کارِ بعدی آزاد است؛ سنجشِ تلفظ با MOSS موتورش را روشن می‌کند و موتورِ خاموش زود گفته می‌شود؛ 2.57: نام‌های خودِ فروشگاه به مدلِ شنیدن گفته می‌شود (payload.hint)؛ 2.56: رنگِ پهلو و پشتِ مدلِ سه‌بعدی از خودِ عکس، بی عبورِ عکس از سطحِ جلو؛ ریلزِ چندزاویه با ضلعِ کوتاهِ ۷۲۰ تا ۱۰۸۰
+VERSION = "2.64"  # 2.64: به‌روزرسانیِ پنل با اینترنتِ ضعیف شش بار می‌پرسد و اگر نشد «نشد» می‌گوید؛ 2.63: نشانِ برندی که مدل روی لباس کشیده از کلیپ پاک می‌شود (brandmark.py)؛ ضبط سرِ مکث‌ها بریده و هر تکه جدا شنیده می‌شود تا جملهٔ آرام جا نیفتد (asr_pieces.py)؛ 2.62: نوبتِ کارت با InstAI ِ همین رایانه یکی‌درمیان است (gpu_turn.py)؛ نگهبانِ ویدیو دست‌ها را می‌شمارد تا آدمِ سه‌دست پذیرفته نشود (بستهٔ vguard-hands)؛ 2.61: لب‌خوانی ffmpeg ِ خودِ بستهٔ ویدیو را پیدا می‌کند (پیش از این همیشه بی‌خروجی می‌ماند)؛ نامِ کارها در صفحهٔ «الان» می‌گوید عکس برای چیست (قابِ اولِ ویدیو یا عکسِ تبلیغاتی)؛ 2.60: هر جملهٔ گویندگی بعد از گفتن شنیده می‌شود و اگر واژه‌ای غلط بود دوباره گفته می‌شود (hear.py، payload.check)؛ 2.59: مدلی که از قبل روی کارت است دیگر ۱۴ ثانیه منتظرِ خالی‌شدنِ کارت نمی‌ماند (`card_is_ready`)؛ موسیقی فشرده (m4a) فرستاده می‌شود تا کارت پشتِ ارسال نماند؛ 2.58: هنگامِ ارسالِ تکه‌تکهٔ ویدیو کارت برای کارِ بعدی آزاد است؛ سنجشِ تلفظ با MOSS موتورش را روشن می‌کند و موتورِ خاموش زود گفته می‌شود؛ 2.57: نام‌های خودِ فروشگاه به مدلِ شنیدن گفته می‌شود (payload.hint)؛ 2.56: رنگِ پهلو و پشتِ مدلِ سه‌بعدی از خودِ عکس، بی عبورِ عکس از سطحِ جلو؛ ریلزِ چندزاویه با ضلعِ کوتاهِ ۷۲۰ تا ۱۰۸۰
 # 2.54: ساختِ شخصیتِ برند خودش ComfyUI را روشن می‌کند؛ ComfyUI بعد از ده دقیقه بی‌کاری رم و حافظهٔ کارت را پس می‌دهد
 START_TIME = time.time()                                          # this process started now (the panel checks the agent really restarted)
 HERE = os.path.dirname(os.path.abspath(__file__))                 # the code (replaced by every update)
@@ -5162,10 +5162,13 @@ def cmd_bootstrap():
 
 
 def run_update_now():
-    """The panel's «update»: what Update.bat does (update.py --auto, in place); the agent restarts right after."""
+    """The panel's «update»: what Update.bat does (update.py --auto, in place); the agent restarts right after.
+
+    NM_UPDATE_ASKED=1 ⇒ update.py asks a slow or broken line six times and says «failed» when it failed. Until 2.63 one lost
+    packet was reported as «done», the site saw the old version and gave this PC no work for twenty minutes (1405/10/09)."""
     try:
         p = subprocess.run([sys.executable, os.path.join(HERE, "update.py"), "--auto"], cwd=HERE, stdin=subprocess.DEVNULL,
-                           capture_output=True, timeout=1800)
+                           capture_output=True, timeout=1800, env=dict(os.environ, NM_UPDATE_ASKED="1"))
     except Exception as e:  # noqa: BLE001
         return False, "update.py: %s" % e
     out = (p.stdout + p.stderr).decode("utf-8", "replace").strip()

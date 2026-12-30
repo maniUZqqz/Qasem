@@ -463,6 +463,20 @@ class AutopilotTests(_Base):
         self.assertEqual(len(runs), 1)
         self.assertEqual((runs[0].agent_version, runs[0].trigger, runs[0].state), ("2.11", "version", "RUNNING"))
 
+    def test_a_failed_update_is_tried_again_in_minutes(self):
+        """آزمون: گره گفت «تمام شد» ولی هنوز قدیمی است (خطش قطع بود) ⇒ سه دقیقه بعد دوباره، نه بیست دقیقه بعد."""
+        n = self.old_node()
+        cmd = autopilot.send_update(n)
+        auto = NodeAuto.of(n)
+        auto.update_last_at = timezone.now() - timedelta(minutes=5)
+        auto.save()
+        n.refresh_from_db()
+        self.assertIsNone(autopilot.send_update(n), "the command is still running on the node")
+        C.report(n, cmd["id"], "done", False, "UPDATE FAILED: site not reachable")
+        n.refresh_from_db()
+        self.assertEqual(autopilot.send_update(n)["action"], "update")
+        self.assertEqual(NodeAuto.of(n).update_tries, 2)
+
     def test_a_run_made_for_the_old_version_is_replaced_when_the_new_version_arrives(self):
         """آزمون: اجرای ساخته‌شده برای نسخهٔ قدیم با رسیدنِ نسخهٔ تازه جایگزین می‌شود."""
         ComputeSettings.objects.update_or_create(pk=1, defaults={"auto_update": False})

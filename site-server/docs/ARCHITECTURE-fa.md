@@ -998,3 +998,15 @@ SPA با React 18 + TypeScript + Vite + Tailwind 4، زیرِ `/panel/` (`vite.c
 - **رنگ:** `sourcecolour.py`. هر منبع پیش از تدوین BT.709 می‌شود و خروجی نشانِ رنگ دارد.
 
 آزمون‌ها: `services/tests_adcut.py`، `apps/shoot/tests_cut.py`، `services/tests_autoedit_quality.py`.
+
+## خطِ ضعیف و سیستمِ پردازشِ شلوغ (۱۴۰۵/۱۰/۰۹)
+
+- **نتیجه تکه‌تکه می‌رسد:** `processing/outbox.py` ⇐ `Pace`. خطِ سالم فایل را یک‌جا می‌فرستد. بعد از هر قطعی اندازهٔ تکه یک‌چهارم می‌شود (تا ۶۴ کیلوبایت)، عامل از سایت می‌پرسد چقدر رسیده و از همان‌جا ادامه می‌دهد. پیش‌تر صدای ۳۰۰ کیلوبایتی نُه بار از اول می‌رفت و هیچ‌وقت نمی‌رسید.
+- **به‌روزرسانی روی خطِ ضعیف:** `processing/update.py` وقتی از پنل خواسته شود (`NM_UPDATE_ASKED=1`) شش بار امتحان می‌کند و اگر نشد «نشد» می‌گوید؛ پیش‌تر «انجام شد» می‌گفت و سایت بیست دقیقه به آن سیستم کار نمی‌داد. `apps/compute/autopilot.py` هم بعد از سه دقیقه دوباره می‌خواهد (`RETRY_SOON`).
+- **توضیحِ فارسیِ موسیقی و افکت:** `services/audio/say_english.py` واژه‌های معمولی را همان لحظه انگلیسی می‌کند. مدلِ متن فقط برای واژهٔ ناآشنا صدا زده می‌شود و اگر سرگرم بود، همان واژه‌های شناخته کافی است؛ پیش‌تر مشتری سه دقیقه صبر می‌کرد و خطا می‌گرفت.
+- **جوابِ دیر، «ناموفق» نیست:** `services/ai/routing.py` ⇐ `_all_failed`. وقتی سیستمِ پردازش کارِ متن را برمی‌دارد ولی کارت دستِ کارِ دیگری است و جواب در مهلت نمی‌رسد (`timeout`)، کارِ مشتری مثلِ «خاموش» و «شلوغ» در صفِ `apps/compute/park.py` می‌ماند. سقفش `MAX_BUSY_ROUNDS` است. آزمون: `apps/compute/tests_dbretry.py`.
+- **کپشن برای همین کالا دعوت می‌کند:** `caption_rules.without_foreign_call` فروشِ کالای دیگر («۵۰ توکن را تهیه کنید») را از تهِ متن برمی‌دارد و `shop_call` خواستهٔ صاحبِ فروشگاه را به درخواستِ دوم می‌دهد. `fa_register.reader_verb` فعلِ سوم‌شخص را وسطِ حرف زدن با «شما» درست می‌کند (همتا: `instai/publishing/fa_register.py`).
+- **یک عدد خلاصه نیست:** کاتالوگ و ارائه وقتی فقط یک ردیف دارند کارتِ «آمار» نمی‌سازند (`catalog_doc`، `deck_doc.auto_facts`).
+
+همتای InstAI ۰٫۴۳: `instai/remote/agent.py` ⇐ `Pace` و `_send_file`، `instai/jobs/worker_api.py` ⇐ `_output_piece`.
+آزمون‌ها: `processing/tests/test_outbox.py`، `processing/tests/test_data_and_update.py`، `apps/compute/tests_platform.py`، `apps/content/tests_audio_studio.py`، `apps/design_studio/tests_market2.py`.

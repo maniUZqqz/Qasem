@@ -274,10 +274,16 @@ _PERSIAN = re.compile(r"[؀-ۿ]")
 
 
 def to_english(text: str, store, kind: str) -> str:
-    """A Persian description of a sound / music style -> a short English caption for the model."""
+    """A Persian description of a sound / music style -> a short English caption for the model (ordinary words at once from
+    ``say_english``, anything else by the text model)."""
     text = re.sub(r"\s+", " ", text or "").strip()
     if not _PERSIAN.search(text):
         return text
+    from .say_english import known
+
+    words, all_known = known(text)
+    if all_known:                          # «موسیقیِ شاد برای باشگاه»: no need to wait for a text model
+        return words
     what = "a sound effect or ambience" if kind == "sfx" else "background music (instrumental)"
     try:
         from apps.ai.models import AIRequest
@@ -300,6 +306,8 @@ def to_english(text: str, store, kind: str) -> str:
             return english
     except Exception as exc:  # noqa: BLE001
         logger.info("audio prompt translation failed: %s", exc)
+    if words:                              # the text model did not answer (busy PC): the words we do know describe the sound well enough
+        return words
     raise StudioError("توضیح را نشد به انگلیسی برگرداند (مدل‌ها روی توضیحِ انگلیسی آموزش دیده‌اند). یکی از "
                       "پیشنهادهای آماده را بردارید یا توضیح را انگلیسی بنویسید.", 422, "translate")
 

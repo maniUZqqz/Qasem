@@ -792,6 +792,10 @@ def run(auto=False, check_only=False, out=print, root=None, bat=False, stop_node
     root = _root(root)
     if auto and os.environ.get("NM_AUTO_UPDATE", "").strip() == "0":
         return 0
+    # دستورِ پنل (agent.run_update_now): کسی منتظرِ همین به‌روزرسانی است، پس مثلِ Update.bat با خطِ ضعیف چند بار می‌پرسد و نشدن را
+    # «نشد» می‌گوید. بررسیِ بی‌صدای START.bat همان یک پرسشِ کوتاه می‌ماند تا روشن شدنِ گره پشتِ خطِ قطع نماند.
+    asked = bool(auto and os.environ.get("NM_UPDATE_ASKED", "").strip() == "1")
+    quiet = auto and not asked
     if stall is None:
         stall = STALL_AUTO if auto else (STALL_MANUAL if bat else STALL_PANEL)
     git, top = git_checkout(root)
@@ -828,10 +832,10 @@ def run(auto=False, check_only=False, out=print, root=None, bat=False, stop_node
     save_json(lock, {"pid": os.getpid(), "since": time.time()})
     try:
         try:
-            manifest = fetch_manifest(site, token, timeout=12 if auto else 40, tries=6 if bat else 1, out=out)
+            manifest = fetch_manifest(site, token, timeout=12 if quiet else 40, tries=6 if (bat or asked) else 1, out=out)
         except UpdateError as e:
-            out(("Update check skipped: %s" if auto else "UPDATE FAILED: %s") % e)
-            return 0 if auto else 1
+            out(("Update check skipped: %s" if quiet else "UPDATE FAILED: %s") % e)
+            return 0 if quiet else 1
         write, retire = plan(manifest, root)
         have = local_version(root)
         was = have.get("version") or agent_version(root)
@@ -861,8 +865,8 @@ def run(auto=False, check_only=False, out=print, root=None, bat=False, stop_node
             zpath = download(site, token, manifest, upd_dir(root), out=out, stall=stall)
             backup = apply(manifest, zpath, write, retire, root, out)
         except (UpdateError, OSError, zipfile.BadZipFile) as e:
-            out(("Update not applied: %s" if auto else "UPDATE FAILED: %s") % e)
-            return 0 if auto else 1
+            out(("Update not applied: %s" if quiet else "UPDATE FAILED: %s") % e)
+            return 0 if quiet else 1
         st = load_json(state_path(root), {})
         old_layout = bool(bat and migrate and _vtuple(was) < (2, 0))
         st["pending"] = {"id": manifest["id"], "version": manifest.get("version"), "backup": backup, "failures": 0,

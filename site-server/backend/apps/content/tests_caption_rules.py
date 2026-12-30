@@ -731,6 +731,18 @@ class TipsNotShopTalkTests(SimpleTestCase):
 class ForeignNumberTests(SimpleTestCase):
     """عددِ کالای دیگر در دعوتِ پایانی نمی‌آید (کپشنِ ۹۹ چغر)."""
 
+    def test_an_offer_of_another_product_does_not_stay_at_the_end_of_the_text(self):
+        """«۵۰ توکن را تهیه کنید» از دعوت برداشته می‌شد ولی تهِ متنِ بلند می‌ماند (کپشنِ واقعیِ چغر، ۱۴۰۵/۱۰/۰۹)."""
+        long = "تمرین، هدف، ریکاوری\n• هدف‌گذاری مسیر را روشن می‌کند.\nبرای ساختن برنامه‌ی تمرینی اختصاصی خود، همین حالا ۵۰ توکن را تهیه کنید!"
+        out = rules.without_foreign_call(long, "محتوای آموزشی", rules.PLAIN_CTA)
+        self.assertNotIn("توکن", out)
+        self.assertTrue(out.endswith(rules.PLAIN_CTA))
+        self.assertEqual(rules.without_foreign_call(long, "بستهٔ ۵۰ توکن", rules.PLAIN_CTA), long)                # کالای خودش است
+        tip = "هر شب ۱۰ دقیقه راه بروید."
+        self.assertEqual(rules.without_foreign_call(tip, "", rules.PLAIN_CTA), tip)                                # نکته است، نه فروش
+        self.assertEqual(rules.shop_call("قیمتِ جدا ندارد؛ دعوت به ثبت‌نامِ رایگان در panel.chagher.ir. ادعای پزشکی ممنوع."), "دعوت به ثبت‌نامِ رایگان در panel.chagher.ir")
+        self.assertEqual(rules.shop_call("ادعای پزشکی ممنوع."), "")
+
     def test_only_the_products_own_numbers(self):
         cta = "برای ساختن برنامهٔ ورزشکارانتان، همین حالا ۵۰ توکن را تهیه کنید!"
         self.assertEqual(rules.foreign_number(cta, "محتوای آموزشیِ توسعهٔ فردی"), "50")

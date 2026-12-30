@@ -303,10 +303,17 @@ def validate_captions(parsed, requested_platforms, *, product=None, strict=True,
         if news:
             weak += _tell_news(item, news, platform)
         item["cta"] = item["cta"] or rules.cta_in(item["medium"]) or rules.cta_in(item["long"])
-        odd = rules.foreign_number(item["cta"], f"{known} {words} {allowed_prices or ''}") if product is not None else ""
+        everything = f"{known} {words} {allowed_prices or ''}"
+        odd = rules.foreign_number(item["cta"], everything) if product is not None else ""
+        ask = rules.shop_call(getattr(product, "marketing_notes", "") or "") if product is not None else ""
         if odd:
-            weak.append(f"{platform}: the CTA says «{odd}», a number that belongs to another product; invite the reader without it")
+            weak.append(f"{platform}: the CTA says «{odd}», a number that belongs to another product; invite the reader without it" + (f" and do what the shop asks: «{ask}»" if ask else ""))
             item["cta"] = rules.PLAIN_CTA
+        for key in ("medium", "long") if product is not None else ():
+            told = rules.without_foreign_call(item[key], everything, item["cta"])       # همان دعوتِ کالای دیگر تهِ متن هم نمی‌ماند
+            if told != item[key]:
+                item[key] = told
+                weak.append(f"{platform}: {key} ends with an offer of another product; end with an invitation for this one" + (f": «{ask}»" if ask else ""))
         item["cta"] = rules.asked_cta(item["cta"], said)         # «دعوت به ذخیرهٔ پست» خواسته شده، «ثبت‌نام کنید» جوابش نیست
         if item["long"].startswith("• "):                       # متنِ بلند با قلاب آغاز می‌شود، نه با نقطه‌فهرست
             item["long"] = f"{item['short']}\n{item['long']}"

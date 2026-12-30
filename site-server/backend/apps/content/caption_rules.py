@@ -174,6 +174,30 @@ def foreign_number(cta: str, known: str) -> str:
     return next((n for n in re.findall(r"\d+", text) if n not in mine and len(n) < 7), "")
 
 
+_BUY = re.compile(r"تهیه|خرید|بخرید|سفارش|فعال ?کنید|فعال ?سازی|پرداخت|دریافت")
+
+
+def without_foreign_call(text: str, known: str, cta: str) -> str:
+    """جملهٔ آخرِ متن اگر دعوت به خریدِ کالای دیگری است («همین حالا ۵۰ توکن را تهیه کنید») دعوتِ درست جایش می‌آید.
+    ورودی: متن، همهٔ دانسته‌های کالا و سفارش، دعوتِ پذیرفته؛ خروجی: متن.
+
+    چرا (۱۴۰۵/۱۰/۰۹): `foreign_number` همین جمله را از خانهٔ «دعوت» برمی‌داشت ولی تهِ متنِ بلند می‌ماند و همان به مشتری می‌رسید."""
+    lines = (text or "").rstrip().split("\n")
+    said = _SENTENCES.split(lines[-1])
+    last = said[-1]
+    if last.startswith("• ") or not _BUY.search(last.replace("\u200c", " ")) or not foreign_number(last, known):
+        return text
+    keep = "\n".join([*lines[:-1], " ".join(said[:-1])]).rstrip()
+    if not keep:
+        return text
+    return keep if not cta or cta in keep else f"{keep}{chr(10) if len(lines) > 1 else ' '}{cta}"
+
+
+def shop_call(notes: str) -> str:
+    """کاری که صاحبِ فروشگاه در یادداشتِ کالا خواسته مشتری به آن دعوت شود («دعوت به ثبت‌نامِ رایگان در …»). ورودی: یادداشت؛ خروجی: جمله یا ''."""
+    return next((s.strip(" .") for s in re.split(r"[؛\n]|(?<=[.!])\s", notes or "") if re.search(r"دعوت|هدایت کنید|استعلام", s)), "")[:160]
+
+
 def asked_cta(cta: str, objective: str) -> str:
     """دعوتِ پایانی، همان که سفارش خواسته. ورودی: دعوتِ مدل، سفارش («…؛ دعوت به ذخیرهٔ پست»)؛ خروجی: دعوتِ مدل اگر همان را گفته یا سفارشی نبوده، وگرنه جملهٔ آماده."""
     order = normalize(objective or "").replace("\u200c", " ").lower()

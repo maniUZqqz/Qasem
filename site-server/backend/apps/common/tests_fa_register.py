@@ -105,3 +105,14 @@ class OneSpokenVerbTests(SimpleTestCase):
         out = fa_register.unify({"a": "صبحونه خوردین؟ یک هدفِ کوچک تعیین کنید؛ سپاسگزاری هم مهم است."})["a"]
         self.assertTrue(out.startswith("صبحانه خوردید؟"))
         self.assertEqual(fa_register.to_written("آخرین میوهٔ شیرین را بچینید"), "آخرین میوهٔ شیرین را بچینید")
+
+    def test_the_verb_stays_with_the_reader(self):
+        """وسطِ حرف زدن با «شما» فعل سوم‌شخص نمی‌شود؛ جمله‌ای که فاعل دارد دست نمی‌خورد (کپشنِ واقعیِ چغر، ۱۴۰۵/۱۰/۰۹)."""
+        from apps.common import fa_register
+
+        bad = "چغر به شما کمک می‌کند تا یک برنامهٔ منظم داشته باشید. با ایجاد عادت‌های درست و رعایت نظم روزانه، به اهداف ورزشی خود نزدیک‌تر خواهند شد. برای شروع، یک برنامه بسازید!"
+        self.assertEqual(fa_register.reader_verb(bad), bad.replace("خواهند شد", "خواهید شد"))
+        self.assertEqual(fa_register.unify({"a": bad})["a"], bad.replace("خواهند شد", "خواهید شد"))
+        for good in ("برنامه به شما کمک می‌کند. ورزشکارها با تمرین، به اهداف خود نزدیک‌تر خواهند شد.", "به شما کمک می‌کند. با این روش کاربران به هدف خود خواهند رسید.",
+                     "شما برنامه می‌سازید. در باشگاه، اعضا به هدف خود خواهند رسید.", "بدون هدف، تمرین‌ها بی‌نتیجه خواهند بود."):
+            self.assertEqual(fa_register.reader_verb(good), good)

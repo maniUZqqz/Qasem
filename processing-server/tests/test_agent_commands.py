@@ -117,6 +117,7 @@ class CommandTests(unittest.TestCase):
         self.assertTrue(ok)
         self.assertEqual(run.call_args[0][0][1:], [os.path.join(agent.HERE, "update.py"), "--auto"])
         self.assertIn("up to date", out)
+        self.assertEqual(run.call_args[1]["env"]["NM_UPDATE_ASKED"], "1")   # somebody waits for this one: ask again on a bad line
 
     def test_unknown_commands_answer_with_an_error(self):
         """آزمون: «unknown commands answer with an error»"""

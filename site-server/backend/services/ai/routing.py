@@ -589,7 +589,9 @@ class _Router:
         # (Job.mark_failed ⇒ apps.compute.park). فراخوان‌های بی‌Job (مثلاً چتِ مشتری) مثلِ قبل همین خطا را می‌بینند.
         local = failures.get(LOCAL)
         # «offline» = گره خاموش/قطع؛ «busy» = گره روشن است ولی در ۴۵ثانیه کار را برنداشت (سرش شلوغ است): هر دو یعنی «بعداً»، نه شکست
-        if local is not None and getattr(local, 'kind', '') in ('offline', 'busy'):
+        # «timeout» = کار را برداشت ولی کارت دستِ کارِ دیگری بود و متن در مهلت نرسید (۱۴۰۵/۱۰/۰۹: کپشنِ مشتری کنارِ یک ویدیو «ناموفق» شد).
+        # بی‌پایان نمی‌شود: park.MAX_BUSY_ROUNDS دورهای بی‌نتیجه را می‌شمارد
+        if local is not None and getattr(local, 'kind', '') in ('offline', 'busy', 'timeout'):
             try:
                 from apps.compute import services as compute
                 if compute.known_nodes('ollama'):

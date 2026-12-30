@@ -35,6 +35,9 @@ SMALL_FILE = 4 << 20                      # up to here a file travels in the mul
 CHUNK = 4 << 20
 #: کندترین خطی که هنوز ارسالش را صبر می‌کنیم (بایت در ثانیه)؛ کندتر از این یعنی خط قطع است و فایل باید از نو فرستاده شود
 SLOWEST = 30_000
+#: کوچک‌ترین تکه برای خطی که پشتِ هم قطع می‌شود؛ و این‌که یک ارسال چند قطعیِ پشتِ هم را همان‌جا تاب می‌آورد
+SMALLEST = 64 << 10
+BREAKS = 6
 KEEP_S = 3 * 86400                        # an undeliverable entry is dropped after three days
 FLUSH_WAITS = (15, 30, 60, 120, 300)
 SPOOL_MAX_LINES = 2000
@@ -81,6 +84,34 @@ def send_timeout(size):
 
     چرا: مهلتِ ثابتِ ۳۰ دقیقه‌ای. وای‌فای وسطِ ارسال قطع شد، سایت فایل را گرفته بود ولی جوابش نرسید و عامل با خطِ سالم هم منتظرِ همان جواب ماند (۱۴۰۵/۱۰/۰۶)."""
     return 60 + int(size) // SLOWEST
+
+
+class Pace:
+    """اندازهٔ تکه‌ای که همین خط از پسش برمی‌آید: هر قطعی یک‌چهارم، هر رسیدنِ کامل دو برابر (همتای InstAI ``remote/agent.Pace``).
+
+    ۱۴۰۵/۱۰/۰۹: خطی که ۴۰٪ بسته‌هایش گم می‌شد صدای ۳۰۰ کیلوبایتی را نُه بار از اول فرستاد و هیچ‌وقت نرساند؛ تکهٔ ۶۴ کیلوبایتی
+    از همان خط رد می‌شود و تکه‌ای که رسیده دوباره فرستاده نمی‌شود."""
+
+    def __init__(self):
+        """با تکهٔ بزرگ شروع می‌شود؛ خطِ سالم هیچ فرقی نمی‌بیند."""
+        self.size = CHUNK
+        self.weak = False
+
+    def good(self, sent):
+        """این تکه رسید. ورودی: چند بایت بود."""
+        if sent >= self.size:
+            self.size = min(CHUNK, self.size * 2)
+        if self.size >= CHUNK:
+            self.weak = False
+
+    def bad(self):
+        """خط وسطِ ارسال قطع شد."""
+        self.weak = True
+        self.size = max(min(SMALLEST, CHUNK), self.size // 4)
+
+    def timeout(self, size):
+        """مهلتِ یک تکه: کوتاه برای تکهٔ کوچک، تا قطعیِ بی‌صدا زود فهمیده شود. خروجی: ثانیه."""
+        return min(send_timeout(size), 20 + int(size) // 3000)
 
 
 class Connectivity:
@@ -229,6 +260,8 @@ class Outbox:
         self.agent = agent
         self.lock = threading.Lock()
         self.busy = set()
+        self.pace = Pace()
+        self.sleep = time.sleep
 
     # ---- writing
     def entry_dir(self, uid):
@@ -279,10 +312,10 @@ class Outbox:
         return len(self.pending())
 
     # ---- sending
-    def _upload_chunks(self, site, uid, name, path, say=None):
-        """فایلِ خروجی را تکه‌تکه با sha256 به سرور می‌فرستد (HTTP).
+    def _upload_chunks(self, site, uid, name, path, say=None, breaks=1):
+        """فایلِ خروجی را تکه‌تکه با sha256 به سرور می‌فرستد (HTTP) و بعد از هر قطعی از همان‌جا که سایت دارد ادامه می‌دهد.
 
-        ورودی: site, uid, name, path, say=None.
+        ورودی: site, uid, name, path, say=None, breaks=1 (چندمین قطعیِ پشتِ هم کار را به دورِ بعد می‌سپارد؛ هر تکهٔ رسیده از نو می‌شمارد).
         اثر جانبی: درخواستِ شبکه (HTTP).
         فراخوانی می‌کند: sha256_file.
         فراخوانی‌شده از: متدهای همین کلاس: deliver.
@@ -290,27 +323,40 @@ class Outbox:
         total = os.path.getsize(path)
         sha = sha256_file(path)
         base = "/api/v1/compute/jobs/%s/chunks/%s/" % (uid, urllib.parse.quote(name))
-        try:
-            have = int((site.get_json(base, timeout=60) or {}).get("size") or 0)
-        except self.agent.SiteError:
-            raise
-        offset = have if 0 <= have <= total else 0
+        offset, broken, spoke = None, 0, False
         with open(path, "rb") as fh:
             while True:
-                fh.seek(offset)
-                chunk = fh.read(CHUNK)
-                q = urllib.parse.urlencode({"offset": offset, "total": total, "sha256": sha})
                 try:
-                    r = site._req("PUT", base + "?" + q, chunk, {"Content-Type": "application/octet-stream"}, timeout=send_timeout(len(chunk)))
+                    if offset is None:                     # at the start and after every break: what has really arrived?
+                        r = site.get_json(base, timeout=30) or {}
+                        spoke = True
+                        if r.get("complete") and int(r.get("final_size") or 0) == total:
+                            return                         # everything had arrived, only the answer was lost
+                        offset = int(r.get("size") or 0)
+                        offset = offset if 0 <= offset <= total else 0
+                    fh.seek(offset)
+                    chunk = fh.read(self.pace.size)
+                    q = urllib.parse.urlencode({"offset": offset, "total": total, "sha256": sha})
+                    r = site._req("PUT", base + "?" + q, chunk, {"Content-Type": "application/octet-stream"}, timeout=self.pace.timeout(len(chunk)))
+                except self.agent.JobLost:
+                    raise
                 except self.agent.SiteError as e:
                     if "HTTP 409" in str(e):               # the site has a different amount: ask again and continue from there
-                        r = site.get_json(base, timeout=60)
-                        offset = int((r or {}).get("size") or 0)
+                        offset = None
                         continue
                     if "HTTP 422" in str(e):               # checksum: the site threw the part away, start again
                         offset = 0
                         continue
-                    raise
+                    if "HTTP " in str(e):
+                        raise
+                    self.pace.bad()
+                    broken, offset = broken + 1, None
+                    if broken >= breaks or not spoke:      # not one answer yet: the line is down, not weak
+                        raise
+                    self.sleep(min(20, 2 * broken))
+                    continue
+                broken = 0
+                self.pace.good(len(chunk))
                 offset = int((r or {}).get("size") or offset + len(chunk))
                 if say:
                     say("upload %s %d%%" % (name, int(100 * offset / max(1, total))))
@@ -339,8 +385,10 @@ class Outbox:
             m["tries"] = m.get("tries", 0) + 1
             try:
                 uploaded = set(m.get("uploaded") or [])
-                small = [f for f in m.get("files", []) if f["name"] not in uploaded and f["size"] <= SMALL_FILE]
-                big = [f for f in m.get("files", []) if f["name"] not in uploaded and f["size"] > SMALL_FILE]
+                # بارِ اول روی خطِ سالم فایلِ کوچک یک‌جا می‌رود؛ خطی که قطع می‌شود همه را تکه‌تکه می‌گیرد
+                whole = SMALL_FILE if m["tries"] == 1 and not self.pace.weak else 0
+                small = [f for f in m.get("files", []) if f["name"] not in uploaded and f["size"] <= whole]
+                big = [f for f in m.get("files", []) if f["name"] not in uploaded and f["size"] > whole]
                 for i in range(0, len(small), 4):
                     batch = small[i:i + 4]
                     files = {}
@@ -352,7 +400,8 @@ class Outbox:
                     m["uploaded"] = sorted(uploaded)
                     _jwrite(mpath, m)
                 for f in big:
-                    self._upload_chunks(site, uid, f["name"], os.path.join(d, "outputs", f["name"]), say)
+                    # بارِ اول در نخِ خودِ کار است: زود کنار می‌رود تا کارِ بعدی شروع شود؛ دورهای بعد در پس‌زمینه است و صبر می‌کند
+                    self._upload_chunks(site, uid, f["name"], os.path.join(d, "outputs", f["name"]), say, breaks=1 if m["tries"] == 1 else BREAKS)
                     uploaded.add(f["name"])
                     m["uploaded"] = sorted(uploaded)
                     _jwrite(mpath, m)
@@ -376,6 +425,8 @@ class Outbox:
                     a.warn("outbox: the site refused the result of job %s (%s) - dropped" % (uid[:8], text[:160]))
                     shutil.rmtree(d, ignore_errors=True)
                     return "dropped"
+                if "HTTP " not in text:
+                    self.pace.bad()
                 _jwrite(mpath, m)
                 return "retry"
             except OSError as e:                    # a file vanished: report what we can

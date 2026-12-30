@@ -49,10 +49,10 @@ def auto_facts(items: list[dict], digits: str = "fa", totals: dict | None = None
             out.append({"value": typeset.digits(f"{int(totals['variants']):,}".replace(",", "٬"), digits), "label": "کدِ کالا (ردیفِ جدولِ سایز و کد)", "source": src})
         if int(totals.get("groups") or 0) >= 2:
             out.append({"value": typeset.digits(str(int(totals["groups"])), digits), "label": "گروهِ اصلیِ کالا", "source": src})
-    elif items and rows:                               # فروشگاهِ جدولِ سایز: «خانواده» و «کدِ کالا»ی واقعیِ سایت، نه شمارِ داخلیِ محصولِ NM
+    elif len(items) >= 2 and rows >= 2:                               # فروشگاهِ جدولِ سایز: «خانواده» و «کدِ کالا»ی واقعیِ سایت، نه شمارِ داخلیِ محصولِ NM
         out.append({"value": typeset.digits(str(len(items)), digits), "label": "خانوادهٔ کالا (هر کدام با جدولِ سایز)", "source": "جدولِ سایز و کدِ هر محصول (سایت)"})
         out.append({"value": typeset.digits(f"{rows:,}".replace(",", "٬"), digits), "label": "ردیفِ جدولِ سایز و کد", "source": "جدولِ سایز و کدِ هر محصول (سایت)"})
-    elif items:
+    elif len(items) >= 2:                              # یک کالا «آمار» نیست؛ کارتِ «۱ محصول» جای خالیِ اسلاید را هم نمی‌گیرد
         out.append({"value": typeset.digits(str(len(items)), digits), "label": "محصولِ ثبت‌شده در فروشگاه", "source": "فهرستِ محصولاتِ فروشگاه (پنل)"})
     priced = [p for p in items if p.get("price") and p["price"] > 0]
     if len(priced) >= 2:

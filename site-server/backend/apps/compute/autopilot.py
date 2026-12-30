@@ -36,6 +36,7 @@ from .models import ComputeJob, ComputeNode, ComputeSettings, NodeAuto
 logger = logging.getLogger(__name__)
 
 MAX_AUTO_TRIES = 3
+RETRY_SOON = timedelta(minutes=3)         # گره همان دستور را «تمام شد» گفته و هنوز قدیمی است (خطش قطع بوده) ⇒ لازم نیست بیست دقیقه بی‌کار بماند
 RETRY_AFTER = timedelta(minutes=20)       # دستور رفته ولی گره هنوز قدیمی است ⇒ بعد از این‌قدر یک تلاشِ تازه
 BACKGROUND_KINDS = ("ollama.pull", "node.models")
 
@@ -83,7 +84,10 @@ def send_update(node, force: bool = False) -> dict | None:
     latest = U.latest()
     auto = NodeAuto.of(node)
     now = timezone.now()
-    if auto.update_pkg == latest["id"] and auto.update_last_at and now - auto.update_last_at < RETRY_AFTER and not force:
+    last = C.state(node).get("last") or {}
+    ended = last.get("action") == "update" and last.get("state") == "done"
+    if auto.update_pkg == latest["id"] and auto.update_last_at and not force \
+            and now - auto.update_last_at < (RETRY_SOON if ended else RETRY_AFTER):
         return None                                      # دستورِ قبلی هنوز در جریان است یا تازه رفته
     try:
         last = C.request(node, "update", "به‌روزرسانیِ خودکار")

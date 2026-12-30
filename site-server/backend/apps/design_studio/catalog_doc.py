@@ -120,7 +120,7 @@ def _about_stats(items: list[dict], s: dict) -> list[dict]:
     out = [{"value": typeset.digits(str(fam), mode), "label": "خانوادهٔ کالا در این کاتالوگ"}] if fam >= 2 else []        # «۱ خانوادهٔ کالا» چیزی نمی‌گوید
     if cats >= 2:
         out.append({"value": typeset.digits(str(cats), mode), "label": "گروهِ کالا"})
-    if rows:
+    if rows >= 2:                                          # «۱ ردیفِ جدول» هم برای مشتری عدد نیست (کاتالوگِ یک‌کالاییِ ۱۴۰۵/۱۰/۰۹)
         out.append({"value": typeset.digits(f"{rows:,}".replace(",", "٬"), mode), "label": "ردیفِ جدولِ سایز و کد"})
     return out[:3]
 

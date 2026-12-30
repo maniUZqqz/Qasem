@@ -533,6 +533,14 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(readf(os.path.join(self.data, "models", "keep.bin")), "MODEL")
         self.assertEqual(self.read("agent.py"), AGENT_HEAD % "2.1")
 
+    def test_the_panels_update_asks_a_broken_line_again_and_says_when_it_failed(self):
+        """آزمون: دستورِ پنل با خطِ ضعیف چند بار می‌پرسد و نشدن را «نشد» می‌گوید (۱۴۰۵/۱۰/۰۹: «done» می‌گفت و گره بیست دقیقه بی‌کار ماند)."""
+        write(os.path.join(self.data, "node.json"), json.dumps({"site": "http://127.0.0.1:9", "token": "T"}))
+        with mock.patch.dict(os.environ, {"NM_UPDATE_ASKED": "1"}), mock.patch.object(update.time, "sleep") as nap:
+            rc, lines = self.run_update(auto=True)
+        self.assertEqual((rc, nap.call_count), (1, 5))
+        self.assertIn("UPDATE FAILED", "\n".join(lines))
+
     def test_not_registered_and_unreachable_site(self):
         """آزمون: «not registered and unreachable site»"""
         os.remove(os.path.join(self.data, "node.json"))

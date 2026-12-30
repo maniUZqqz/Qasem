@@ -63,10 +63,12 @@ class FakeSite:
         self._fail()
         return {"size": 0}
 
-    def _req(self, *a, **kw):
-        """تابعِ کمکیِ آزمون: تابعِ «req»"""
+    def _req(self, method, path, data=b"", *a, **kw):
+        """تابعِ کمکیِ آزمون: گرفتنِ یک تکه (``PUT …/chunks/<name>/?offset=N``)؛ خطی که یک بار قطع شده فایل را تکه‌تکه می‌گیرد"""
         self._fail()
-        return {"size": 0, "complete": True}
+        name = path.split("/chunks/")[1].split("/")[0]
+        self.uploaded[name] = self.uploaded.get(name, b"") + data
+        return {"size": len(self.uploaded[name]), "complete": True}
 
 
 class Base(unittest.TestCase):

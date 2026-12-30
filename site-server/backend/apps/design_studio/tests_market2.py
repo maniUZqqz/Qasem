@@ -234,3 +234,15 @@ class ShopLandingTests(TestCase):
         self.assertEqual(Design.objects.get(project=p, target="footer").draft["blocks"][0]["props"]["copy"], "همهٔ حقوق محفوظ است.")    # نامِ سایت دو بار نمی‌آید
         anchors = {b["props"].get("anchor") for b in home["blocks"]}
         self.assertTrue({m["url"][1:] for m in menu} <= anchors)
+
+
+class OneIsNotAFigureTests(SimpleTestCase):
+    """«۱ ردیفِ جدول» و «۱ محصول» آمار نیست: در کاتالوگ و ارائهٔ یک‌کالایی نمی‌آید."""
+
+    def test_a_single_product_makes_no_figures(self):
+        """یک کالا با یک ردیفِ سایز ⇐ هیچ کادری؛ دو کالا ⇐ شمارِ واقعی."""
+        one = {"id": 1, "name": "آبپاش", "images": [], "variants": [{"name": "۱ اینچ", "sku": "A-1"}]}
+        two = {**one, "id": 2, "name": "شیر"}
+        self.assertEqual(catalog_doc._about_stats([one], {}), [])
+        self.assertEqual(deck_doc.auto_facts([one]), [])
+        self.assertEqual(deck_doc.auto_facts([one, two])[0]["value"], "۲")

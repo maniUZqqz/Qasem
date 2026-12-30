@@ -124,6 +124,7 @@ class OutboxTests(unittest.TestCase):
         self.box = ob.Outbox(os.path.join(self.tmp, "outbox"), self.agent)
         self.site = FakeSite()
         self.old = (ob.SMALL_FILE, ob.CHUNK)
+        self.box.sleep = lambda s: None
 
     def tearDown(self):
         """پاک‌سازی پس از هر تست"""
@@ -184,12 +185,13 @@ class OutboxTests(unittest.TestCase):
         manifest = json.load(open(os.path.join(self.box.entry_dir("u3"), "manifest.json")))
         self.assertEqual(manifest["uploaded"], ["a.bin", "b.bin", "c.bin", "d.bin"])
         self.assertEqual(self.box.deliver(self.site, "u3"), "done")
-        self.assertEqual(calls["n"], 3)                               # only e.bin went again
+        self.assertEqual((calls["n"], self.site.chunk_calls), (2, 1))   # only e.bin went again, now in pieces
         self.assertEqual(len(self.site.uploaded), 5)
 
     def test_a_big_file_resumes_from_where_the_site_has_it(self):
         """آزمون: «a big file resumes from where the site has it»"""
         ob.SMALL_FILE, ob.CHUNK = 10, 8
+        self.box.pace = ob.Pace()
         data = bytes(range(60))
         self.box.stash("u4", "edit.render", True, "", {}, self.make_outputs(**{"big.mp4": data}))
         self.site.drop_after_chunks = 3                               # the line breaks after 24 bytes arrived
@@ -201,9 +203,48 @@ class OutboxTests(unittest.TestCase):
         self.assertEqual(self.site.chunk_calls - calls_before, 5)    # only the missing 36 bytes: 5 chunks of 8 (the last is 4)
         self.assertEqual(self.site.finished[-1][1]["ok"], True)
 
+    def test_a_line_that_breaks_every_big_piece_still_delivers(self):
+        """آزمون: خطی که هیچ درخواستِ بزرگ‌تر از ۷۰ کیلوبایت از آن رد نمی‌شود صدای ۳۰۰ کیلوبایتی را در دورِ دوم می‌رساند، بی فرستادنِ
+        دوبارهٔ تکه‌ای که رسیده؛ خطِ سالم بعد از آن دوباره یک‌جا می‌فرستد (۱۴۰۵/۱۰/۰۹)."""
+        data, naps, real, up = os.urandom(300_000), [], self.site._req, self.site.upload
+        self.box.sleep = naps.append
+
+        def weak(method, path, body=None, headers=None, timeout=60, raw=False):
+            """خطی که هر بدنهٔ بزرگ‌تر از ۷۰ کیلوبایت را می‌بُرد."""
+            self.assertLess(timeout, 95, "a dead line is noticed soon")
+            if len(body) > 70_000:
+                raise SiteError("site unreachable (http://x): [WinError 10054] reset")
+            return real(method, path, body, headers, timeout, raw)
+        self.site._req = weak
+
+        def refuse(path, files, timeout=1800, attempts=8, sleep=None):
+            """فرستادنِ یک‌جا همیشه قطع می‌شود."""
+            self.site.upload_calls += 1
+            raise SiteError("site unreachable (http://x): [WinError 10054] reset")
+        self.site.upload = refuse
+        self.box.stash("w1", "voice.tts", True, "", {}, self.make_outputs(**{"say.wav": data}))
+        self.assertEqual(self.box.deliver(self.site, "w1"), "retry")
+        self.assertEqual(self.box.deliver(self.site, "w1"), "done")
+        self.assertEqual(self.site.uploaded["say.wav"], data)
+        self.assertEqual((self.site.upload_calls, self.site.accepted_chunks), (1, 5))
+        self.assertTrue(self.box.pace.weak and naps)
+        self.site._req, self.site.upload = real, up
+        self.box.stash("w2", "edit.render", True, "", {}, self.make_outputs(**{"film.mp4": os.urandom(9 << 20)}))
+        self.assertEqual(self.box.deliver(self.site, "w2"), "done")
+        self.assertFalse(self.box.pace.weak)
+
+    def test_a_lost_answer_of_the_last_piece_is_not_sent_again(self):
+        """آزمون: همهٔ فایل رسیده و فقط جوابِ آخر گم شده ⇒ چیزی دوباره نمی‌رود."""
+        self.box.stash("w3", "x", True, "", {}, self.make_outputs(**{"a.bin": b"12345"}))
+        self.site.get_json = lambda path, timeout=30: {"size": 0, "complete": True, "final_size": 5}
+        self.box.pace.bad()
+        self.assertEqual(self.box.deliver(self.site, "w3"), "done")
+        self.assertEqual((self.site.chunk_calls, self.site.upload_calls), (0, 0))
+
     def test_a_409_makes_it_continue_from_the_sites_size(self):
         """آزمون: «a 409 makes it continue from the sites size»"""
         ob.SMALL_FILE, ob.CHUNK = 10, 8
+        self.box.pace = ob.Pace()
         data = bytes(range(40))
         self.box.stash("u5", "x", True, "", {}, self.make_outputs(**{"f.bin": data}))
         self.site.parts["f.bin"] = data[:16]                          # an earlier try left 16 bytes there

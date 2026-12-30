@@ -333,8 +333,23 @@ class AudioStudioTests(TestCase):
         """آزمون: ترجمه ترجیح می‌دهد رد کند تا حدس بزند."""
         with patch("apps.ai.services.recorded_json_call", side_effect=RuntimeError("no model")):
             with self.assertRaises(studio.StudioError):
-                studio.to_english("صدای باران", self.store, "sfx")
+                studio.to_english("صدای هامبولوپ", self.store, "sfx")
         self.assertEqual(studio.to_english("rain on a roof", self.store, "sfx"), "rain on a roof")
+
+    def test_ordinary_persian_words_need_no_text_model(self):
+        """آزمون: توضیحِ معمولی همان لحظه انگلیسی می‌شود؛ واژهٔ ناآشنا به مدل می‌رود و مدلِ ساکت، واژه‌های شناخته را نمی‌سوزاند."""
+        from services.audio.say_english import known
+
+        with patch("apps.ai.services.recorded_json_call", side_effect=RuntimeError("busy PC")) as asked:
+            for said, english in (("موسیقیِ انگیزشی و پرانرژی برای باشگاه", "motivational, uplifting, energetic, gym"), ("صدای پاشیدنِ آب روی چمن", "splashing, water, on grass"),
+                                  ("صدای بسته شدنِ در", "door closing"), ("صدای پرنده‌های جنگل", "birds chirping, forest"), ("موزیک حماسی برای بدن‌سازی", "epic, powerful, bodybuilding gym workout")):
+                self.assertEqual(studio.to_english(said, self.store, "music"), english)
+            asked.assert_not_called()
+            self.assertEqual(studio.to_english("موسیقیِ لوکس برای هامبولوپ", self.store, "music"), "elegant, luxurious")
+            asked.assert_called_once()
+        self.assertEqual(known("آهنگ"), ("", False))
+        with patch("apps.ai.services.recorded_json_call", return_value=({"prompt": "elegant lounge for a hambolop"}, None)):
+            self.assertEqual(studio.to_english("موسیقیِ لوکس برای هامبولوپ", self.store, "music"), "elegant lounge for a hambolop")
 
     def test_music_style(self):
         """آزمون: سبکِ موسیقی."""

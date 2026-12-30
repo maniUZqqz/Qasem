@@ -309,6 +309,8 @@ class BusyNodeAndTextWakeTests(TransactionTestCase):
                     routing.METIS: priority.Failure("no_credit", "اعتبار تمام شد", provider=routing.METIS)}
         exc = router._all_failed([routing.LOCAL, routing.METIS], failures)
         self.assertEqual(getattr(exc, "node_waiting", ""), "ollama")
+        failures[routing.LOCAL] = priority.Failure("timeout", "در مهلتِ مقرر جواب نداد", provider=routing.LOCAL)
+        self.assertEqual(getattr(router._all_failed([routing.LOCAL, routing.METIS], failures), "node_waiting", ""), "ollama")
         failures[routing.LOCAL] = priority.Failure("error", "خطای واقعیِ مدل", provider=routing.LOCAL)
         self.assertFalse(getattr(router._all_failed([routing.LOCAL, routing.METIS], failures), "node_waiting", ""))
 

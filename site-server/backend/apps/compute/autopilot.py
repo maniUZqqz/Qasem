@@ -50,9 +50,12 @@ def code_key(caps: dict) -> str:
 
 
 def node_idle(node) -> bool:
-    """کاری که گره را مشغول نگه می‌دارد نیست (دانلودِ پس‌زمینه، که بعد از ری‌استارت ادامه پیدا می‌کند، حساب نمی‌شود)."""
+    """کاری که گره را مشغول نگه می‌دارد نیست (دانلودِ پس‌زمینه، که بعد از ری‌استارت ادامه پیدا می‌کند، حساب نمی‌شود).
+
+    کارِ ساخته‌شده‌ای که فقط فایلش در راه است هم حساب نمی‌شود: صفِ فرستادن روی دیسکِ گره است و بعد از ری‌استارت از همان‌جا ادامه
+    می‌دهد. ۱۴۰۵/۱۰/۱۰: روی خطِ ۱۶ کیلوبایتی چهار فایل در راه بود؛ گره نه به‌روز می‌شد و نه کارِ تازه می‌گرفت."""
     return not ComputeJob.objects.filter(node=node, state__in=[ComputeJob.State.CLAIMED, ComputeJob.State.RUNNING]).exclude(
-        kind__in=BACKGROUND_KINDS).exists()
+        kind__in=BACKGROUND_KINDS).exclude(uid__in=SV.outbox_uids(node)).exists()
 
 
 def update_wanted(node, cfg=None) -> tuple[bool, str]:

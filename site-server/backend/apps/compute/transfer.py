@@ -30,6 +30,8 @@ from django.http import StreamingHttpResponse
 from django.utils import timezone
 from rest_framework.response import Response
 
+from apps.common import pieces
+
 from . import packing, services as SV
 from .api import _job_of, node_api
 
@@ -241,8 +243,10 @@ def output_chunks(request, uid, name):
     body = request.body
     if not (0 <= total <= MAX_TOTAL) or len(body) > MAX_CHUNK or offset < 0:
         return Response({"error": "اندازهٔ نامعتبر"}, status=400)
+    if offset == 0 and not have and sha and final.is_file() and final.stat().st_size == total and file_sha256(final) == sha:
+        return Response({"size": total, "complete": True})      # همین فایل پیش‌تر کامل رسیده؛ فقط جوابِ سایت در راه گم شده بود
     if offset != have:
-        if offset == 0 and have:                        # a fresh start of the same file
+        if offset == 0 and have and not pieces.late_first(part, body, total):        # a fresh start of the same file
             part.unlink(missing_ok=True)
             have = 0
         else:
@@ -266,9 +270,9 @@ def output_chunks(request, uid, name):
     if have + len(body) > total:
         part.unlink(missing_ok=True)
         return Response({"size": 0, "error": "بیشتر از اندازهٔ اعلام‌شده"}, status=400)
-    with open(part, "ab") as fh:
-        fh.write(body)
-    size = have + len(body)
+    put, size = pieces.add(part, offset, body)          # اندازه و نوشتن زیرِ یک قفل: تکه‌ای که دوبار فرستاده شده یک بار نوشته می‌شود
+    if not put:
+        return Response({"size": size, "error": "offset"}, status=409)
     job.heartbeat_at = timezone.now()
     job.save(update_fields=["heartbeat_at"])
     if size == total:

@@ -220,6 +220,13 @@ def fetch(url, dest, headers=None, size=None, sha256=None, stall=STALL_DEFAULT, 
         return "downloaded"
 
 
+def some(r, most):
+    """هرچه همین حالا رسیده (حداکثر ``most`` بایت)، نه این‌که صبر کند تا ``most`` بایت کامل شود. ورودی: پاسخِ باز؛ خروجی: بایت، خالی یعنی تمام.
+    ۱۴۰۵/۱۰/۱۰: بستهٔ به‌روزرسانی ۱۷۲ کیلوبایت بود و با ``read(256 KB)`` تا آخرین بایت چیزی روی دیسک نمی‌رفت؛ خطِ ضعیف وسطش می‌برید و هر بار از صفر."""
+    one = getattr(r, "read1", None)
+    return one(most) if callable(one) else r.read(most)
+
+
 def _attempt(url, part, have, total, size, headers, timeout, opener):
     """One connection. Returns the total size when the site delivered everything it promised; raises _Retry /
     URLError / OSError otherwise (what was received stays in part)."""
@@ -247,7 +254,7 @@ def _attempt(url, part, have, total, size, headers, timeout, opener):
         got = have
         with open(part, mode) as fh:
             while True:
-                b = r.read(256 * 1024)
+                b = some(r, 256 * 1024)
                 if not b:
                     break
                 fh.write(b)

@@ -361,6 +361,14 @@ def whole_cards(scenes: list) -> list:
     return out
 
 
+def no_echo(spec: dict, name: str) -> dict:
+    """تیترِ دعوت و دکمه‌اش یک جمله نباشند («شروع کنید» بالای دکمهٔ «شروع کنید»؛ موشنِ ۱۰۸ اباوان): تیتر نامِ کسب‌وکار می‌شود. ورودی: طرحِ صیقل‌خورده، نام؛ خروجی: طرح."""
+    if not name:
+        return spec
+    same = lambda sc: sc.get("type") in ("cta", "social_cta") and _tokens(str(sc.get("title") or "")) == _tokens(str(sc.get("button") or "")) != set()  # noqa: E731
+    return {**spec, "scenes": [{**sc, "title": name} if same(sc) else sc for sc in spec["scenes"]]}
+
+
 def polish(spec: dict) -> dict:
     """«صیقلِ کارگردان» روی هر طرحی (هوش مصنوعی یا قاعده‌ای): پلتفرم، حرکتِ دوربین، تأکیدِ عددها؛ فقط چیزهایی که کاربر نگذاشته."""
     out = dict(spec)
@@ -439,6 +447,67 @@ def hollow_plan(scenes: list, seconds: int) -> str:
     return ("Your plan is hollow: between the opening title and the call to action the viewer gets nothing. Rewrite it with 2 to 4 body scenes that deliver the content itself. "
             "If the idea talks about a habit, tip, exercise or mistake, NAME it as one concrete action (what, how long, how often), then a checklist or steps scene that shows how to do it. "
             "Use only true, general advice or the given facts; no praise of the brand, no invented numbers about it.")
+
+
+def tidy_lists(scenes: list) -> list:
+    """فیلدهای فهرستیِ هر صحنه واقعاً فهرست می‌شوند (`specs.loose_rows`)؛ عدد و چیزِ نامربوط برداشته می‌شود. پیش از هر گامِ دیگر، چون همه روی فهرست راه می‌روند."""
+    out = []
+    for sc in scenes:
+        comp = components.COMPONENTS.get(sc.get("type")) if isinstance(sc, dict) else None
+        if comp:
+            sc = dict(sc)
+            for key, spec in comp["fields"].items():
+                if spec["kind"] in ("strs", "objs") and key in sc:
+                    rows = specs.loose_rows(sc[key], next(iter(spec["fields"])) if spec["kind"] == "objs" else "")
+                    if isinstance(rows, (list, tuple)):
+                        sc[key] = list(rows)
+                    else:
+                        del sc[key]
+        out.append(sc)
+    return out
+
+
+def sound_scenes(scenes: list) -> list:
+    """صحنه‌هایی که از اعتبارسنجی می‌گذرند؛ آنچه در آخر دور انداخته می‌شود، در سنجشِ «توخالی» هم نباید شمرده شود."""
+    out = []
+    for i, sc in enumerate(scenes):
+        try:
+            specs.normalize_scene(sc, i)
+            out.append(sc)
+        except (specs.SpecError, AttributeError, TypeError, KeyError):
+            continue
+    return out
+
+
+_TEACH_SCHEMA = {"type": "object", "required": ["heading", "points"], "properties": {
+    "heading": {"type": "string"}, "points": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "string"}}}}
+
+
+def teach(prov, idea: str, scenes: list, seconds: int, *, facts: str = "", lang: str = "fa") -> list:
+    """وقتی دو بار طرحِ کامل خواسته شد و باز بینِ عنوان و دکمه چیزی نبود: یک پرسشِ کوچک، فقط سه جملهٔ به‌دردبخور، و همان یک صحنهٔ فهرست می‌شود.
+
+    مدلِ کوچک طرحِ ده‌کلیدی را گاهی نصفه می‌نویسد، ولی «سه جمله دربارهٔ این» را خوب جواب می‌دهد. درستیِ جمله‌ها را بعد از این `true_advice` می‌سنجد.
+    ورودی: ارائه‌دهندهٔ متن، ایده، صحنه‌ها، طول، واقعیت‌های کالا؛ خروجی: صحنه‌ها (طرحِ پُر یا هر خطا ⇒ همان ورودی)."""
+    if not hollow_plan(sound_scenes(scenes), seconds):
+        return scenes
+    tongue = "Persian (Farsi)" if lang == "fa" else "English"
+    ask = (f"Topic of a short film: {idea}\n" + (f"Facts you may use, nothing beyond them about the product: {facts}\n" if facts else "")
+           + f"Write in {tongue}. \"points\": exactly 3 complete sentences of 5 to 11 words. Each one tells the viewer something concrete they can do or check about this very topic "
+             "(what, when, how), in the order they would do it. True, general, safe. No praise of any brand, no invented numbers, no repetition. "
+             "\"heading\": 2 to 5 words that say what the three sentences are.")
+    try:
+        data = _call_json(prov, ask, "You are a practitioner who explains things simply. Answer only with the JSON.", _TEACH_SCHEMA, temperature=0.3, num_predict=500)
+    except Exception as exc:  # noqa: BLE001 — این پرسش اضافه است؛ طرحِ کوتاه بهتر از هیچ است
+        logger.info("motion ai: the three sentences did not come (%s)", exc)
+        return scenes
+    data = data if isinstance(data, dict) else {}
+    rows = [re.sub(r"^[\s*•\-–\d۰-۹.)]+", "", tidy(str(p))).strip(" .") for p in data.get("points") or [] if isinstance(p, str)]
+    rows = [p for p in dict.fromkeys(rows) if _POINT_MIN_WORDS <= len(p.split()) <= 16 and (lang != "fa" or not re.search(r"[A-Za-z]{4,}", p))]
+    if len(rows) < 2:
+        return scenes
+    scene = {"type": LIST_SCENE, "duration": round(min(12.0, max(6.0, 1.5 + 0.34 * sum(len(p.split()) for p in rows))), 1), "title": tidy(str(data.get("heading") or ""))[:60], "items": rows}
+    at = len(scenes) - 1 if scenes and scenes[-1].get("type") in ("cta", "social_cta", "logo") else len(scenes)
+    return [*scenes[:max(1, at)], scene, *scenes[max(1, at):]]
 
 
 # ── «اول خودِ نکته‌ها» ─────────────────────────────────────────────────────────
@@ -696,23 +765,26 @@ def script_from_idea(store, idea: str, *, style: str, aspect: str = "9:16", lang
 
         def ready(plan: dict) -> list:
             """صحنه‌های طرح پس از نشاندنِ نکته‌ها و برداشتنِ ادعای بی‌پشتوانه («نصبِ آسان»، «باکیفیت») و سایزِ ناخوانا."""
-            placed = no_contact_cards(no_announcement(one_ending(place_points([s for s in own_contacts_only(plan["scenes"], store, known) if isinstance(s, dict)], plan.get("points"), idea))), idea)
+            placed = no_contact_cards(no_announcement(one_ending(place_points([s for s in own_contacts_only(tidy_lists(plan["scenes"]), store, known) if isinstance(s, dict)], plan.get("points"), idea))), idea)
             told, untold[id(plan)] = said_numbers.true_numbers([s for s in placed if isinstance(s, dict)], known)          # نمودار و شمارنده فقط با عددی که در ایده یا مشخصهٔ کالا هست
             return honest.clean(told, known, product=named, facts=true_facts)
 
         scenes = ready(data)
-        lacking = " ".join(x for x in (missing_points(scenes, idea), hollow_plan(scenes, seconds)) if x)
+        lacking = " ".join(x for x in (missing_points(scenes, idea), hollow_plan(sound_scenes(scenes), seconds)) if x)
         if lacking:                                  # یک بارِ دیگر با گفتنِ دقیقِ کمبود؛ اگر باز هم کم بود همان طرحِ اول می‌ماند
             try:
                 again = _call_json(prov, kit["user"] + "\n\n" + lacking, system, kit["schema"], temperature=0.5, num_predict=2400)
                 if isinstance(again.get("scenes"), list) and again["scenes"]:
                     better = ready(again)
-                    if not missing_points(better, idea) and not hollow_plan(better, seconds):
+                    if not missing_points(better, idea) and not hollow_plan(sound_scenes(better), seconds):
                         data, scenes = again, better
             except Exception as exc:  # noqa: BLE001 — تلاشِ دوم اختیاری است
                 logger.info("motion ai: second try for the missing content failed (%s)", exc)
         if rows:
             scenes = sense.other_news(sense.news_only(sense.news_first(credit_news(scenes, rows), rows), rows, _instructs), rows)
+        else:
+            fuller = teach(prov, idea, scenes, seconds, facts="؛ ".join(map(str, true_facts or [])), lang=lang)
+            scenes = honest.clean(fuller, known, product=named, facts=true_facts) if fuller is not scenes else scenes
         if not rows and (named is None or not _BENEFIT.search(idea)):       # مزیتِ محصول از دادهٔ خودش و خبر از منبعش می‌آید؛ توصیه را متخصص می‌سنجد
             fixed = true_advice(prov, idea, scenes)
             scenes = honest.clean(fixed, known, product=named, facts=true_facts) if fixed is not scenes else scenes
@@ -725,12 +797,12 @@ def script_from_idea(store, idea: str, *, style: str, aspect: str = "9:16", lang
         if untold.get(id(data)):
             notes.append("نموداری که عددش در متنِ شما نبود کنار گذاشته شد؛ برای نمودار، عددها را در ایده بنویسید")
         spec["scenes"] = no_dead_time(fit_seconds(spec["scenes"], seconds, lang=lang, promised=bool(wanted_points(idea))), seconds, lang=lang)
-        return {"spec": polish(spec), "source": "ai", "message": "؛ ".join(notes), "title": str(data.get("title") or "")[:120],
+        return {"spec": no_echo(polish(spec), _brand_name(store)), "source": "ai", "message": "؛ ".join(notes), "title": str(data.get("title") or "")[:120],
                 "components": kit["ids"], "prompt_chars": kit["chars"]}
     except Exception as exc:  # noqa: BLE001 — هر شکستِ مسیر ⇒ پیش‌نویسِ ساده
         logger.info("motion ai: falling back to rules (%s)", exc)
         msg = away(explain(exc)) if not isinstance(exc, (ValueError, specs.SpecError)) else "پاسخِ هوش مصنوعی قابل‌استفاده نبود"
-        spec = polish(specs.normalize_spec({**base, "scenes": with_product_photo(rules_scenes(idea, lang), store, idea)}))
+        spec = no_echo(polish(specs.normalize_spec({**base, "scenes": with_product_photo(rules_scenes(idea, lang), store, idea)})), _brand_name(store))
         return {"spec": spec, "source": "rules", "title": "", "components": (kit or {}).get("ids", []), "prompt_chars": (kit or {}).get("chars", 0),
                 "parkable": not isinstance(exc, (ValueError, specs.SpecError)) and _outage(exc),
                 "message": _then(msg, ". یک پیش‌نویسِ ساده از روی متنِ خودتان ساخته شد؛ ویرایشش کنید یا بعداً دوباره امتحان کنید.")}

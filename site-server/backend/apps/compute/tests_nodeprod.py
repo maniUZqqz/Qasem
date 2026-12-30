@@ -182,6 +182,20 @@ class RestartTests(TestCase):
         self.assertEqual(job.last_node_name, "gpu-1")
         self.assertIn("دوباره راه افتاد", job.message)
 
+    def test_a_file_on_its_way_does_not_hold_back_the_update(self):
+        """آزمون: کارِ ساخته‌شده‌ای که فقط فایلش در راه است گره را «مشغول» نمی‌کند (به‌روزرسانی و کارِ تازه می‌رسد)؛ کارِ در حالِ ساخت می‌کند."""
+        from . import autopilot
+        node = _node("gpu-1", started_at=1000)
+        jobs = [SV.enqueue("comfy.graph", {"x": n}, origin="test", require_online=False) for n in (1, 2)]
+        ComputeJob.objects.filter(pk__in=[j.pk for j in jobs]).update(state=ComputeJob.State.RUNNING, node=node)
+        self.assertFalse(autopilot.node_idle(node))
+        node.capabilities = {**(node.capabilities or {}), "outbox": {"pending": 1, "uids": [str(jobs[0].uid)]}}
+        self.assertFalse(autopilot.node_idle(node))              # دومی هنوز ساخته می‌شود
+        node.capabilities["outbox"]["uids"].append(str(jobs[1].uid))
+        self.assertTrue(autopilot.node_idle(node))
+        node.capabilities["outbox"] = {"pending": 2}             # عاملِ قدیمی فقط شمار می‌فرستد
+        self.assertFalse(autopilot.node_idle(node))
+
     def test_a_made_result_in_the_send_queue_is_neither_lost_nor_given_out_again(self):
         """آزمون: گره می‌گوید «ساخته‌ام، در نوبتِ فرستادن است» ⇒ مهلت تازه می‌شود؛ کارِ برگشته به صف همان لحظه پس می‌آید و دوباره داده نمی‌شود؛
         کارِ لغوشده و کارِ گرهٔ دیگر دست نمی‌خورد."""

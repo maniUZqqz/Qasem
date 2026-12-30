@@ -1001,7 +1001,7 @@ def fetch(urls, dest, size=None, sha256=None, label="", state=None, attempts=Non
                 prog = Progress(label, total, have)
                 with open(part, "ab" if have else "wb") as fh:
                     while True:
-                        b = r.read(1 << 20)
+                        b = r.read1(1 << 20) if hasattr(r, "read1") else r.read(1 << 20)      # هرچه رسید همان لحظه روی دیسک (خطِ ضعیف)
                         if not b:
                             break
                         fh.write(b)

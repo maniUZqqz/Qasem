@@ -166,6 +166,38 @@ class FetchTests(unittest.TestCase):
         with open(self.dest, "rb") as fh:
             return fh.read()
 
+    def test_a_small_package_keeps_what_arrived_before_the_line_broke(self):
+        """آزمون: بستهٔ کوچک‌تر از ۲۵۶ کیلوبایت روی خطی که وسطِ راه می‌بُرد: هرچه رسیده روی دیسک مانده و بارِ دوم فقط بقیه خواسته می‌شود."""
+        asked = []
+
+        class Broken:
+            """پاسخی که نیمه می‌رسد و بعد خط می‌بُرد"""
+            def __init__(self, start):
+                self.status, self.at, self.start = (206 if start else 200), start, start
+                self.headers = {"Content-Length": str(len(BLOB) - start), "Content-Range": "bytes %d-%d/%d" % (start, len(BLOB) - 1, len(BLOB)) if start else ""}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_a):
+                return False
+
+            def read1(self, most):
+                if not self.start and self.at >= 3000:
+                    raise ConnectionResetError("10054")
+                b = BLOB[self.at:self.at + min(most, 1000)]
+                self.at += len(b)
+                return b
+
+            def read(self, *_a):
+                raise AssertionError("waiting for a whole block loses what already arrived")
+
+        def opener(req, timeout=0):
+            asked.append(req.get_header("Range"))
+            return Broken(int(req.get_header("Range")[6:-1]) if req.get_header("Range") else 0)
+        self.assertEqual(self.go(size=len(BLOB), sha256=SHA, opener=opener), "downloaded")
+        self.assertEqual((asked, self.content() == BLOB), ([None, "bytes=3000-"], True))
+
     def test_plain_download_is_verified_and_a_second_run_does_nothing(self):
         """آزمون: «plain download is verified and a second run does nothing»"""
         self.assertEqual(self.go(size=len(BLOB), sha256=SHA), "downloaded")

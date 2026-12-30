@@ -114,6 +114,58 @@ class PlanTests(TestCase):
         self.assertLess(np.abs(blocks(back.astype(float)) - blocks(frame.astype(float))).mean(), 2.0)
 
 
+class SeamTests(TestCase):
+    """درزِ تکهٔ تازه: محو فقط وقتی دو فریم روی هم می‌افتند."""
+
+    @staticmethod
+    def wall(shift=0, tint=0, size=(160, 240)):
+        """دیواری روشن با خط‌های تیره؛ `shift` جابه‌جایی به راست است."""
+        a = np.full((*size, 3), 190, np.uint8)
+        a[:, [x for x in range(size[1]) if (x - shift) % 60 < 8]] = 40
+        a[..., 0] = np.clip(a[..., 0].astype(int) + tint, 0, 255)
+        return a
+
+    def test_a_dissolve_needs_two_frames_that_lie_on_each_other(self):
+        """جابه‌جاییِ چند نقطه‌ای شبح می‌سازد؛ فرقِ کمِ رنگ نه."""
+        self.assertTrue(stitch.same_place(self.wall(), self.wall(tint=8)))
+        self.assertFalse(stitch.same_place(self.wall(), self.wall(5)))
+
+    def test_a_moved_piece_is_joined_without_a_double_picture(self):
+        """تکهٔ جابه‌جاشده خطِ دوتایی ندارد و گزارش می‌گوید کدام درز محو شده است."""
+        class Gen(list):
+            """فریم‌های ساختگیِ مدل."""
+
+        info = {"width": 240, "height": 160, "fps": 24.0}
+        plan = {"G": 12, "start": 5, "end": 15, "count": 11, "blend": 3, "before": 4, "after": 16, "has_start": True, "has_end": True,
+                "positions": list(range(1, 12))}
+        for shift, dissolved in ((0, True), (20, False)):
+            written = []
+
+            class Writer:
+                """نویسنده‌ای که فریم‌ها را نگه می‌دارد."""
+                count = 0
+
+                def __init__(self, *a):
+                    """بی فایل."""
+
+                def write(self, img):
+                    """یک فریم."""
+                    written.append(img)
+                    self.count = len(written)
+
+                def close(self):
+                    """بی کار."""
+
+            with patch.object(stitch.media, "read_frame", return_value=self.wall()), \
+                 patch.object(stitch.media, "read_frames", side_effect=lambda p, i, s, n: [self.wall()] * n), \
+                 patch.object(stitch, "from_model", side_effect=lambda img, *a: img), patch.object(stitch.media, "RawWriter", Writer):
+                said = stitch.build_piece(plan, Gen([self.wall(shift)] * 13), info, "base", "out")
+            self.assertEqual(said["dissolved"], [dissolved, dissolved])
+            for img in (written[0], written[-1]):
+                self.assertAlmostEqual(int((img[80].mean(axis=1) < 165).sum()), 32, delta=8)
+
+
+
 class GraphTests(TestCase):
     """گروهِ آزمون‌های «گراف» — 2 آزمون."""
     def _check_links(self, graph):

@@ -59,8 +59,20 @@ class HomecomingTests(TestCase):
             homecoming.tick()
         self.assertEqual([c.args[0].pk for c in refresh.call_args_list], [old.pk])
 
+    def test_a_motion_film_whose_follower_died_is_delivered(self):
+        """آزمون: ویدیو رسیده ولی پیگیر با نصبِ نسخهٔ تازه مرده ⇒ رندر بسته می‌شود؛ کارِ تازه‌تمام‌شده به پیگیرِ زندهٔ خودش واگذار است؛ کارِ در جریان دست نمی‌خورد."""
+        from apps.motion.models import MotionRender
+
+        def render(state, ago):
+            job = ComputeJob.objects.create(kind="motion.render", state=state, store=self.store, finished_at=timezone.now() - timedelta(minutes=ago) if ago is not None else None)
+            return MotionRender.objects.create(store=self.store, mode="template", target="node", state="RENDERING", job_uid=str(job.uid))
+        dead, _alive, _busy = render("COMPLETED", 10), render("COMPLETED", 0), render("RUNNING", None)
+        with mock.patch("apps.motion.services.refresh") as refresh:
+            self.assertEqual(homecoming.tick(), {"motion": 1})
+        self.assertEqual([c.args[0].pk for c in refresh.call_args_list], [dead.pk])
+
     def test_every_source_lists_without_error(self):
-        """هر سه بخش با پایگاهِ خالی کار می‌کنند (نامِ مدل و فیلدها درست است) و زمان‌بندی ثبت شده."""
+        """همهٔ بخش‌ها با پایگاهِ خالی کار می‌کنند (نامِ مدل و فیلدها درست است) و زمان‌بندی ثبت شده."""
         from django.conf import settings
 
         for name, source in homecoming.SOURCES.items():

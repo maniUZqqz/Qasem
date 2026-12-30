@@ -139,6 +139,21 @@ def _hex(v) -> str | None:
 
 # ───────────────────────────────────────────── یک فیلدِ قطعه
 
+def loose_rows(v, first: str = ""):
+    """فهرستی که مدلِ متن به شکلِ دیگری نوشته: «یک؛ دو» یا چند خط ⇒ چند بند، {"۱": "…"} ⇒ مقدارهایش، خالی ⇒ هیچ. چیزِ دیگر همان می‌ماند.
+    فقط برای پاسخِ مدل (`ai.tidy_lists`)؛ ویرایشِ دستی و patch همچنان فهرستِ واقعی می‌خواهد.
+
+    پیش‌تر یک `items` ِ متنی کلِ صحنه را دور می‌انداخت و موشنِ بیست‌ثانیه‌ایِ چغر فقط عنوان و دکمه ماند (۱۴۰۵/۱۰/۱۰)."""
+    if v is None:
+        return []
+    if isinstance(v, dict):
+        return [v] if first and first in v else list(v.values())
+    if isinstance(v, str):
+        parts = [x.strip(" -–•*\t") for x in re.split(r"[\n؛;•]+", v)]
+        return [x for x in parts if x]
+    return v
+
+
 def _field(spec: dict, v, name: str, notes=None):
     """مقدارِ پاک‌شده، یا None = این فیلد نیاید."""
     k = spec["kind"]

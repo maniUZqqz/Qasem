@@ -37,6 +37,20 @@ class RulesDraftTests(SimpleTestCase):
                 self.assertNotIn("در پایان", s.get("title", ""))
                 self.assertNotIn("دعوت به", s.get("title", ""))
 
+    def test_the_headline_never_repeats_the_button(self):
+        """آزمون (موشنِ ۱۰۸ اباوان): پیش‌نویسِ یک جمله‌ای «شروع کنید» را هم تیتر می‌کرد هم دکمه؛ حالا تیترش نامِ کسب‌وکار است."""
+        from types import SimpleNamespace
+
+        class Down:
+            def generate(self, *a, **k):
+                raise ConnectionError("down")
+
+        res = ai.script_from_idea(SimpleNamespace(pk=0, id=0, name="اباوان", description=""), "انتخابِ آبپاش برای زمینِ بزرگ", style="flat-vector", provider=Down())
+        last = res["spec"]["scenes"][-1]
+        self.assertEqual((res["source"], last["type"], last["title"], last["button"]), ("rules", "cta", "اباوان", "شروع کنید"))
+        kept = {"scenes": [{"type": "cta", "title": "همین حالا ثبت‌نام کنید", "button": "ثبت‌نام"}]}
+        self.assertEqual(ai.no_echo(kept, "چغر"), kept)
+
     def test_numbered_steps_without_commas_before_and(self):
         """آزمون: گام‌های شماره‌دار بدونِ ویرگول قبل از «و»."""
         sc = ai.rules_scenes("چهار قدم تا اولین برنامه: ثبت‌نام، خریدِ توکن، واردکردنِ اطلاعاتِ مجموعه و تولیدِ برنامه.")

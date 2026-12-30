@@ -112,6 +112,42 @@ class TransferTests(TestCase):
         self.assertFalse(final.with_name("render.mp4.part").exists())
         self.assertTrue(self.get("/chunks/render.mp4/").json()["complete"])
 
+    def test_a_late_copy_of_the_first_piece_wipes_nothing(self):
+        """آزمون (۱۴۰۵/۱۰/۱۰): نسخهٔ دیررسیدهٔ تکهٔ اول پیشرفت را پاک نمی‌کند و بعد از پایان هم «کامل است» می‌گیرد؛ شروعِ تازهٔ یک فایلِ دیگر مثلِ قبل از صفر است."""
+        total, sha = len(self.data), hashlib.sha256(self.data).hexdigest()
+        q = lambda off: f"?offset={off}&total={total}&sha256={sha}"  # noqa: E731
+        self.put("/chunks/render.mp4/" + q(0), self.data[:300_000])
+        self.put("/chunks/render.mp4/" + q(300_000), self.data[300_000:700_000])
+        r = self.put("/chunks/render.mp4/" + q(0), self.data[:300_000])
+        self.assertEqual((r.status_code, r.json()["size"]), (409, 700_000))
+        r = self.put("/chunks/render.mp4/" + q(300_000), self.data[300_000:700_000])
+        self.assertEqual((r.status_code, r.json()["size"]), (409, 700_000), "a piece that was sent twice is written once")
+        self.assertTrue(self.put("/chunks/render.mp4/" + q(700_000), self.data[700_000:]).json()["complete"])
+        r = self.put("/chunks/render.mp4/" + q(0), self.data[:300_000])
+        self.assertEqual((r.status_code, r.json()), (200, {"size": total, "complete": True}))
+        self.assertEqual(SV.output_path(self.job, "render.mp4").read_bytes(), self.data)
+        new = b"another film " * 9000                       # همین نام، ولی فایلِ دیگری: از صفر
+        n = lambda off: f"?offset={off}&total={len(new)}&sha256={hashlib.sha256(new).hexdigest()}"  # noqa: E731
+        self.put("/chunks/b.mp4/" + q(0), self.data[:90_000])
+        r = self.put("/chunks/b.mp4/" + n(0), new[:50_000])
+        self.assertEqual((r.status_code, r.json()), (200, {"size": 50_000, "complete": False}))
+
+    def test_two_copies_at_the_same_moment_are_written_once(self):
+        """آزمون: چند نسخهٔ یک تکه که درست با هم می‌رسند فقط یک بار نوشته می‌شوند."""
+        from concurrent.futures import ThreadPoolExecutor
+
+        from apps.common import pieces
+
+        part = Path(TMP) / "same.part"
+        part.unlink(missing_ok=True)
+        with ThreadPoolExecutor(8) as pool:
+            for step in range(20):
+                got = list(pool.map(lambda _: pieces.add(part, step * 5000, bytes([step]) * 5000)[0], range(8)))
+                self.assertEqual(got.count(True), 1)
+        self.assertEqual(part.read_bytes(), b"".join(bytes([s]) * 5000 for s in range(20)))
+        part.unlink()
+        self.assertEqual((pieces.add(part, 100, b"late"), part.exists()), ((False, 0), False))
+
     def test_a_packed_picture_becomes_a_png_again(self):
         """آزمون: عکسی که برای خطِ تنگ WebP شده در سایت PNG ذخیره می‌شود و چکیدهٔ همان PNG برمی‌گردد؛ بستهٔ خراب یا ناشناخته رد می‌شود."""
         import io

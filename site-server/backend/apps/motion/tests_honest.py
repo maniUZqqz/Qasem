@@ -96,6 +96,37 @@ class HonestTests(TestCase):
         self.assertIn("practitioner", asked[2])
         self.assertIn("checklist", [s["type"] for s in out["spec"]["scenes"]])
 
+    def test_two_empty_plans_end_in_three_useful_sentences(self):
+        """موشنِ چغر، ۱۴۰۵/۱۰/۱۰: صحنهٔ فهرست خراب نوشته شد، دور انداخته شد و از بیست ثانیه فقط عنوان و دکمه ماند."""
+        from types import SimpleNamespace as N
+        from unittest import mock
+
+        from apps.motion import ai, specs
+
+        ends = [{"type": "title", "title": "وزنه‌ها را ثبت کنید"}, {"type": "cta", "title": "همین حالا شروع کنید", "button": "ثبت‌نام"}]
+        tips = ["وزنه و تکرارِ هر ست را همان لحظه بنویسید", "هر هفته عددِ همان حرکت را با هفتهٔ قبل بسنجید", "وقتی همهٔ تکرارها کامل شد کمی وزنه اضافه کنید"]
+        asked = []
+
+        def answer(_prov, user, *_a, **_k):
+            asked.append(user)
+            if "exactly 3 complete sentences" in user:
+                return {"heading": "سه قدمِ ساده", "points": tips}
+            return {"tips": []} if "Judge each line" in user else {"title": "ثبت", "scenes": [ends[0], {"type": "checklist", "title": "چطور؟", "items": 3}, ends[1]]}
+
+        with mock.patch.object(ai, "_call_json", side_effect=answer), mock.patch.object(ai, "ensure_available"):
+            out = ai.script_from_idea(self.store, "ثبت کردنِ وزنه‌ها؛ پیشرفتی که در آینه دیده نمی‌شود", style="sport-energy", seconds=20, provider=N())
+        self.assertIn("hollow", asked[1])                                               # صحنه‌ای که دور انداخته می‌شود «محتوا» شمرده نشد
+        kinds = [s["type"] for s in out["spec"]["scenes"]]
+        self.assertEqual((out["source"], kinds), ("ai", ["title", "checklist", "cta"]))
+        self.assertEqual(out["spec"]["scenes"][1]["items"], tips)
+        self.assertEqual(ai.teach(N(), "x", [ends[0], {"type": "checklist", "items": tips}, {"type": "kinetic_title", "text": tips[0]}, ends[1]], 20)[1]["items"], tips)      # طرحِ پُر: بی پرسش
+        # فهرستی که به شکلِ دیگری نوشته شده دور انداخته نمی‌شود
+        one = lambda items: specs.normalize_scene(ai.tidy_lists([{"type": "checklist", "title": "چطور؟", "items": items}])[0], 0)["items"]  # noqa: E731
+        self.assertEqual(one("یک کارِ ساده؛ دو کارِ ساده\n- سه کارِ ساده"), ["یک کارِ ساده", "دو کارِ ساده", "سه کارِ ساده"])
+        self.assertEqual(one({"1": "یک کارِ ساده", "2": "دو کارِ ساده"}), ["یک کارِ ساده", "دو کارِ ساده"])
+        with self.assertRaises(specs.SpecError):
+            one(None)
+
     def test_the_order_s_own_sentence_and_button(self):
         """موشنِ ۱۰۶ اباوان، ۱۲/۲۷: «هر ردیفِ باغ یک شیرِ جدا» و «استعلامِ قیمت» در طرح نبود و سایز و مدل دو بار آمده بود."""
         from apps.motion import ai, sense

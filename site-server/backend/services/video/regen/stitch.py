@@ -12,7 +12,8 @@
 4. **تیزی و دانه.** مدل در ۴۸۰p می‌سازد و تصویرش صاف است؛ انرژیِ جزئیات (واریانسِ لاپلاسین) و نویزِ منبع
    (روشِ Immerkær) در مرزها اندازه گرفته و تکه با unsharp و دانهٔ گاوسی هم‌اندازهٔ منبع می‌شود.
 5. **cross-blend.** چند فریمِ اولِ تکه با فریم‌های اصلیِ همان لحظه آرام (smoothstep) ترکیب می‌شوند و چند
-   فریمِ آخر هم؛ چشم درز را نمی‌بیند.
+   فریمِ آخر هم؛ چشم درز را نمی‌بیند. فقط وقتی دو فریم روی هم می‌افتند (`same_place`): اگر دوربین یا آدم
+   جابه‌جا شده باشد محو کردن خطِ دوتایی (شبح) می‌سازد و تکه بی‌محو دوخته می‌شود.
 """
 from __future__ import annotations
 
@@ -28,6 +29,7 @@ from . import media
 logger = logging.getLogger(__name__)
 
 GAIN_MIN, GAIN_MAX = 0.75, 1.33
+GHOST = 24                                               # اختلافِ روشنایی (از ۲۵۵) که از آن به بالا محو کردنِ دو فریم خطِ دوتایی می‌سازد
 
 
 class StitchError(RuntimeError):
@@ -226,6 +228,16 @@ class GenFrames:
         return self.cache[i]
 
 
+def same_place(a: np.ndarray, b: np.ndarray) -> bool:
+    """آیا دو فریم آن‌قدر روی هم می‌افتند که محو کردنشان در هم شبح نسازد؟
+
+    معیار: نیم‌درصدِ پراختلاف‌ترین نقطه‌ها (روشنایی، نصفِ اندازه) کمتر از `GHOST` باشد. همتای InstAI: `render/retake.same_place`."""
+    h, w = b.shape[:2]
+    size = (max(2, w // 2), max(2, h // 2))
+    ga, gb = (cv2.resize(cv2.cvtColor(x, cv2.COLOR_RGB2GRAY), size, interpolation=cv2.INTER_AREA) for x in (a, b))
+    return float(np.percentile(cv2.absdiff(ga, gb), 99.5)) < GHOST
+
+
 def smoothstep(x: float) -> float:
     """تابعِ هموارِ ۰⇐۱ (۳x²−۲x³) با حصارِ ورودی."""
     x = min(1.0, max(0.0, x))
@@ -278,6 +290,7 @@ def build_piece(plan: dict, gen: GenFrames, info: dict, base_path, out_path, *, 
     interp = Interpolator()
     writer = media.RawWriter(out_path, info)
     exact = interpolated = 0
+    still_head = still_tail = True                       # یک فریمِ جابه‌جاشده محوِ همان درز را تا آخر می‌بندد (روشن و خاموش شدنش چشمک می‌زند)
     try:
         for j in range(count):
             s = float(plan["positions"][j])
@@ -302,13 +315,17 @@ def build_piece(plan: dict, gen: GenFrames, info: dict, base_path, out_path, *, 
             img = sharpen(img, (1 - tau) * sh_s + tau * sh_e)
             img = add_grain(img, (1 - tau) * gr_s + tau * gr_e, rng)
             if head and j < blend:
+                still_head = still_head and same_place(head[j], img)
+            if head and j < blend and still_head:
                 wgen = smoothstep((j + 1) / (blend + 1))
                 img = np.clip(wgen * img.astype(np.float32) + (1 - wgen) * head[j].astype(np.float32) + 0.5,
                               0, 255).astype(np.uint8)
             back = count - 1 - j
             if tail and back < blend:
-                wgen = smoothstep((back + 1) / (blend + 1))
                 orig = tail[blend - 1 - back]
+                still_tail = still_tail and same_place(orig, img)
+            if tail and back < blend and still_tail:
+                wgen = smoothstep((back + 1) / (blend + 1))
                 img = np.clip(wgen * img.astype(np.float32) + (1 - wgen) * orig.astype(np.float32) + 0.5,
                               0, 255).astype(np.uint8)
             writer.write(img)
@@ -323,7 +340,7 @@ def build_piece(plan: dict, gen: GenFrames, info: dict, base_path, out_path, *, 
         "color_start": {"gain": [round(float(x), 3) for x in cp_s[0]], "offset": [round(float(x), 2) for x in cp_s[1]]},
         "color_end": {"gain": [round(float(x), 3) for x in cp_e[0]], "offset": [round(float(x), 2) for x in cp_e[1]]},
         "sharpen": [round(sh_s, 2), round(sh_e, 2)], "grain": [round(gr_s, 2), round(gr_e, 2)],
-        "blend": blend,
+        "blend": blend, "dissolved": [bool(head) and still_head, bool(tail) and still_tail],
     }
 
 

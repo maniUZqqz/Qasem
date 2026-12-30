@@ -420,6 +420,7 @@
 - `numbers.py` — تبدیلِ عددهای فارسی/عربی به عددِ قابل‌خواندن برای کد (`normalize_number_text`، `parse_decimal`) و نمایشِ عدد/پول به فارسی (`fa_digits`، `fa_money`).
 - `staff_notify.py` — خبر دادن به کارکنان: اعلانِ داخلِ پنل و ایمیل (اگر تنظیم شده باشد).
 - `renderers.py` — رندرِ JSON که هرگز بدنهٔ خالی نمی‌دهد: `NullableJSONRenderer` مقدارِ `None` را به `null` تبدیل می‌کند (در REST_FRAMEWORK["DEFAULT_RENDERER_CLASSES"] ثبت شده).
+- `resume_range.py` — ادامهٔ دانلود از وسط پشتِ nginx ِ کَش‌دار (`ResumeRangeMiddleware`، سرآیندِ `X-Resume-Range`)؛ همتای یک‌به‌یکِ `instai/core/resume_range.py`.
 - `tests_bidi.py` — آزمونِ `bidi.isolate_ltr` (قاعده‌ها، تکرارپذیری، حالتِ LRM) و رندرِ واقعیِ Pillow/raqm: کدِ `1111-2222-3333` در متنِ فارسی به همان ترتیب کشیده می‌شود؛ (۱۲/۱۳) تلفن و کسرِ رقمِ فارسی، واحد، «×»، «+98»، رقمِ عربی، استثناها، `content_dir`/`split_words`، رندرِ واقعیِ ترتیبِ گروه‌های تلفن و نقطه‌های شکل‌دهیِ پوستر/تامبنیل/لایهٔ متنِ PDF.
 - `tests_api_errors.py` — آزمون‌های «common» — موضوع: api errors (۶ آزمون در ۳ کلاس)؛ کلاسِ `IntOverflowTests`: عددِ صحیحِ بزرگ در `/jobs/?store=` و `store_id` ِ site-import ⇒ ۴۰۰/۴۰۴ نه ۵۰۰ (سرریز).
 - `tests_autopush_mirror.py` — آزمونِ «ساخت‌های سایت و پنل در آینهٔ عمومی نمی‌مانند»: `git-autopush.sh` را روی ریشه/آینه/راه‌دورِ ساختگی اجرا می‌کند (زبالهٔ `.next.prev-*`، `.next.failed-*`، `dist.*` از آینه می‌رود و به راه‌دور نمی‌رود، کدِ واقعی می‌ماند، اجرای دوم بی‌تغییر است) و می‌بیند مسیرِ `/favicon.ico` پویا (force-dynamic) است (۵ آزمون در ۲ کلاس).
@@ -4447,6 +4448,7 @@
 - `autostart.py` — راه‌اندازیِ خودکارِ نود وقتی کامپیوتر روشن می‌شود.
 - `bootstrap.py` — نصبِ خودکار و idempotentِ هرچه یک قابلیت روی نود لازم دارد.
 - `brandchar_jobs.py` — استودیوی شخصیتِ برند روی نودِ GPU: کارِ brandchar.render (نسخهٔ تصویرسازی‌شده/سه‌بعدی از شخصیتِ مالک).
+- `sound_fill.py` — افکتِ صدا را پیش از فرستادن می‌سنجد: صدای پیوسته‌ای (آب، باران، موتور…) که بیشترش سکوت است دوباره ساخته می‌شود و بلندی یکدست می‌شود.
 - `brandmark.py` — پاک کردنِ نشانِ برندی که مدلِ ویدیو از خودش روی لباس کشیده است.
 - `crawl21_jobs.py` — کارِ نودیِ crawl21.run: خزندهٔ 21st.dev سایت‌ساز با مرورگرِ واقعی.
 - `crawl_jobs.py` — نیمهٔ سنگینِ «مشتری‌یاب» روی نودِ پردازش: کارهای crawl.run / crawl.render / crawl.selftest.

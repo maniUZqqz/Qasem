@@ -518,6 +518,7 @@ class QcTests(SimpleTestCase):
         self.assertEqual(ok["verdict"], "excellent")
         draft = p3d_qc.build_qc(self.BUILD, {"primary_iou": 0.93, "others": []}, self.PREP, 0, "triposr", [], True, quality="draft")
         self.assertEqual(draft["verdict"], "good")
+        self.assertIn("پیش‌نویس", draft["verdict_fa"], "a draft never tells the customer it is ready to use")
         self.assertLess(draft["score"], 80)
         self.assertIn("draft_quality", [r["code"] for r in draft["issues"]])
         self.assertIn("draft", draft["metrics"]["verdict_capped_by"])

@@ -24,6 +24,8 @@ VERDICT_FA = {
     "poor": "ضعیف — پیشنهاد می‌شود دوباره بسازید",
     "failed": "ناموفق — مدل خراب است و نباید منتشر شود",
 }
+#: ساختِ پیش‌نویس هر امتیازی بگیرد همین را می‌گوید: بافت و شکلش سبک است و «خوب، قابل‌استفاده» مشتری را گمراه می‌کرد (۱۴۰۵/۱۰/۰۹، آب‌پاشِ اباوان)
+DRAFT_FA = "پیش‌نویس — فقط برای دیدنِ شکلِ کلی؛ برای سایت با کیفیتِ «استاندارد» بسازید"
 
 #: مشکلِ عکس ← (سطح، متنِ فارسی)
 PHOTO_ISSUES = {
@@ -424,4 +426,4 @@ def build_qc(build, sil, prep_rows, primary, engine, files, dims_given, orient=N
         metrics["orientation_iou"] = orient.get("iou")
     if color:
         metrics["color"] = color
-    return {"metrics": metrics, "score": score, "verdict": verdict, "verdict_fa": VERDICT_FA[verdict], "issues": issues, "actions": actions}
+    return {"metrics": metrics, "score": score, "verdict": verdict, "verdict_fa": DRAFT_FA if quality == "draft" and verdict in ("good", "fair") else VERDICT_FA[verdict], "issues": issues, "actions": actions}

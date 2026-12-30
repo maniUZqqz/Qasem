@@ -57,7 +57,7 @@ def is_verb(word: str) -> bool:
 LIST_NOUNS = frozenset("""اشتباه اشتباهات نکته نکات روش روش‌ها راه راه‌ها ایده ایده‌ها دلیل دلیل‌ها حرکت حرکت‌ها تمرین تمرین‌ها قدم گام ترفند
 ترفندها عادت عادت‌ها غذا غذاها خوراکی خوراکی‌ها مکمل مکمل‌ها مورد موردها باور باورها افسانه افسانه‌ها""".split())
 _LEAD_NUM = re.compile(r"^\s*([۰-۹0-9]{1,3})\s+(\S+)\s*(.*)$", re.S)
-_PREP_LEAD = re.compile(r"^(?:رایج\s+)?(در|برای|از|به|دربارهٔ|درباره|درباره‌ی|برایِ)\s+(.+)$", re.S)
+_PREP_LEAD = re.compile(r"^(رایج\s+)?(در|برای|از|به|دربارهٔ|درباره|درباره‌ی|برایِ)\s+(.+)$", re.S)
 _RISKY = ("درصد", "تومان", "ریال", "تخفیف", "رایگان", "تضمین", "٪", "%", "$", "€")
 _QUOTES = re.compile("[«»\"“”]")
 _PAREN = re.compile(r"\(([^()]*)\)|（([^()]*)）")
@@ -242,6 +242,10 @@ def kind_of(text: str) -> tuple[str, bool]:
     return ("clause" if (q or verb) else "noun"), q
 
 
+#: عددهایی که مردم با حرف می‌نویسند («سه اشتباهِ رایج»)؛ «نه» نیست چون بیشتر یعنی «خیر»
+WORD_NUMBERS = {"دو": "۲", "سه": "۳", "چهار": "۴", "پنج": "۵", "شش": "۶", "هفت": "۷", "هشت": "۸", "ده": "۱۰"}
+
+
 def parse_topic(topic: str) -> Topic:
     """موضوع را به متنِ اصلی و توضیحِ داخلِ پرانتز می‌شکند و Topic می‌سازد.
     ورودی: topic: str؛ خروجی: Topic.
@@ -251,14 +255,18 @@ def parse_topic(topic: str) -> Topic:
     full = main
     kind, q = kind_of(main)
     t = Topic(full=full, main=main, inner=inner, kind=kind, question=q)
+    first, _, tail = main.partition(" ")
+    if first in WORD_NUMBERS and norm(tail.split(" ")[0]) in LIST_NOUNS:      # «سه اشتباهِ رایج …» همان «۳ اشتباهِ رایج …» است
+        main = f"{WORD_NUMBERS[first]} {tail}"
     m = _LEAD_NUM.match(main)
     if m and norm(m.group(2)) in LIST_NOUNS:
         rest = m.group(3).strip()
         pm = _PREP_LEAD.match(rest)
         t.lead_n = typo.to_fa_digits(m.group(1)).translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
         t.lead_noun = m.group(2)
-        if pm:
-            t.lead_prep, t.main = pm.group(1), pm.group(2).strip()
+        if pm:                       # «رایج» می‌ماند؛ بی آن کسرهٔ «اشتباهِ» هم می‌رود («۳ اشتباهِ در تمرین» غلط بود)
+            t.lead_noun = f"{m.group(2)} رایج" if pm.group(1) else m.group(2).rstrip("\u0650")
+            t.lead_prep, t.main = pm.group(2), pm.group(3).strip()
         else:
             t.lead_prep, t.main = "", rest
         t.kind, t.question = "noun", False

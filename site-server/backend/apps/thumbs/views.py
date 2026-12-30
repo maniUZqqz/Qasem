@@ -253,6 +253,7 @@ class IdeasView(APIView):
             result["ideas"] = references.restyle(result["ideas"], ref, fmt=fmt, palette_mode=mode)
             result["reference"] = {"id": ref["id"], "title": ref.get("title", ""), "mood_fa": ref["analysis"]["mood_fa"], "palette_mode": mode}
             result["message"] += f" ایده‌ها با رنگ، حال‌وهوا و چیدمانِ مرجعِ «{ref.get('title') or 'بدون‌نام'}» دوباره پوشانده شد؛ متن‌ها دست‌نخورده‌اند."
+        services.attach_picture(store, request.user, product, result)
         row = services.save_idea_set(store, request.user, product, result)
         result["id"] = row.pk
         if bool(d.get("ai", True)) and result.get("via") == "rules" and (result.get("ai") or {}).get("parkable"):

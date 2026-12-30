@@ -378,3 +378,54 @@ class AccessTests(ThumbsApiBase):
         c.force_authenticate(other_owner)
         self.assertEqual(c.get(f"/api/v1/stores/{other_store.pk}/thumbnails/items/{item['id']}/").status_code, 404)
         self.assertEqual(c.delete(f"/api/v1/stores/{other_store.pk}/thumbnails/items/{item['id']}/").status_code, 404)
+
+class ProductCoverTests(ThumbsApiBase):
+    """کاورِ یک کالا: موضوعِ خودِ کاربر، عکسِ خودِ کالا، و ردِ کاورِ خالی (چکِ نهاییِ ۱۴۰۵/۱۰/۰۹)."""
+
+    def product(self, name="آبپاش گیربکسی"):
+        """کالایی با یک عکسِ واقعی می‌سازد. خروجی: (Product، ProductImage)."""
+        prod = Product.objects.create(store=self.store, name=name, price=1000)
+        pi, buf = ProductImage(product=prod), io.BytesIO()
+        fixtures.scene().save(buf, "JPEG")
+        buf.seek(0)
+        pi.image.save("p.jpg", File(buf), save=True)
+        return prod, pi
+
+    def ideas(self, **body):
+        """ایده‌ها را از راهِ API و بی هوش مصنوعی می‌گیرد."""
+        r = self.api.post(f"{self.base}/ideas/", {"ai": False, "count": 6, **body}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        return r.json()
+
+    def test_the_typed_topic_beats_the_product_name(self):
+        """آزمون: موضوعی که کاربر نوشته در عنوان‌ها می‌آید، نه فقط نامِ کالا."""
+        prod, _ = self.product()
+        titles = " | ".join(i["title"].replace("*", "") for i in self.ideas(topic="سه اشتباهِ رایج در آبیاریِ باغ", product=prod.pk)["ideas"])
+        self.assertIn("آبیاریِ باغ", titles)
+        self.assertIn("۳ اشتباهِ رایج در", titles)
+        alone = " | ".join(i["title"].replace("*", "") for i in self.ideas(topic="", product=prod.pk)["ideas"])
+        self.assertIn("آبپاش", alone)
+
+    def test_the_products_own_photo_becomes_the_subject(self):
+        """آزمون: عکسِ کالا بی هیچ کلیکِ اضافه سوژهٔ کاور می‌شود؛ کالای بی‌عکس هم خطا نمی‌دهد."""
+        prod, pi = self.product()
+        d = self.ideas(topic="", product=prod.pk)
+        aid = d["subject"]["id"]
+        self.assertTrue(all(i["spec_patch"]["subject"]["asset"] == aid for i in d["ideas"]))
+        self.assertEqual(self.ideas(topic="", product=prod.pk)["subject"]["id"], aid)              # بارِ دوم عکسِ تکراری ساخته نمی‌شود
+        item = self.render({**d["ideas"][0]["spec_patch"], "subject": {"asset": aid, "mode": "photo"}})["items"][0]
+        self.assertFalse(any("سوژه انتخاب نشده" in w for w in item["warnings"]), item["warnings"])
+        self.assertNotIn("subject", self.ideas(topic="", product=Product.objects.create(store=self.store, name="بی‌عکس", price=1).pk))
+
+    def test_before_and_after_waits_for_two_pictures(self):
+        """آزمون: «قبل و بعد» بی دو عکس اولین پیشنهاد نیست."""
+        prod, _ = self.product()
+        self.assertNotEqual(self.ideas(topic="", product=prod.pk)["ideas"][0]["style"], "split_ba")
+
+    def test_an_empty_cover_is_refused_with_a_reason(self):
+        """آزمون: کاورِ بی متن و بی عکس ساخته نمی‌شود و دلیلش گفته می‌شود؛ کاورِ عکس‌دارِ بی‌متن ساخته می‌شود."""
+        r = self.api.post(f"{self.base}/render/", {"spec": {"format": "youtube", "style": "face_text", "content": {}}}, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("تیتر", r.json()["error"]["message"])
+        sid = self.upload_subject()
+        self.render({"format": "youtube", "style": "face_text", "content": {}, "subject": {"asset": sid, "mode": "photo"}})

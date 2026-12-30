@@ -341,7 +341,7 @@ class AudioStudioTests(TestCase):
         from services.audio.say_english import known
 
         with patch("apps.ai.services.recorded_json_call", side_effect=RuntimeError("busy PC")) as asked:
-            for said, english in (("موسیقیِ انگیزشی و پرانرژی برای باشگاه", "motivational, uplifting, energetic, gym"), ("صدای پاشیدنِ آب روی چمن", "splashing, water, on grass"),
+            for said, english in (("موسیقیِ انگیزشی و پرانرژی برای باشگاه", "motivational, uplifting, energetic, gym"), ("صدای پاشیدنِ آب روی چمن", "water spraying, on grass"),
                                   ("صدای بسته شدنِ در", "door closing"), ("صدای پرنده‌های جنگل", "birds chirping, forest"), ("موزیک حماسی برای بدن‌سازی", "epic, powerful, bodybuilding gym workout")):
                 self.assertEqual(studio.to_english(said, self.store, "music"), english)
             asked.assert_not_called()

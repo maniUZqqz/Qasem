@@ -88,6 +88,36 @@ def _logo_path(store, kit=None) -> Path | None:
     return photo._store_logo(store)
 
 
+def product_picture(store, user, product) -> PhotoAsset | None:
+    """عکسِ اصلیِ کالا در کتابخانه (اگر هنوز نیست، می‌آوردش)؛ کالای بی‌عکس یا فایلِ خراب ⇒ None.
+
+    برای ایده‌های کاور است: مشتری کالا را انتخاب کرده بود، ولی وسطِ کاور لوگو می‌نشست چون عکس را باید جدا برمی‌داشت (۱۴۰۵/۱۰/۰۹).
+    ورودی: store، user، product؛ خروجی: PhotoAsset | None. اثر: شاید یک ردیف در کتابخانهٔ عکس.
+    """
+    if product is None:
+        return None
+    img = product.images.order_by("-is_main", "order", "id").first()
+    if img is None:
+        return None
+    try:
+        return photo.add_ref(store, user, f"product_image:{img.pk}")[0]
+    except photo.PhotoError:
+        return None
+
+
+def attach_picture(store, user, product, result: dict) -> dict:
+    """عکسِ خودِ کالا را سوژهٔ همهٔ ایده‌های کاور می‌کند (هم جوابِ فوری، هم جوابی که از صفِ سرورِ پردازش می‌رسد).
+
+    ورودی: store، user، product (یا None)، result ِ ideation.ideate؛ خروجی: همان result. پنل اگر کاربر عکسِ دیگری گذاشته باشد به آن دست نمی‌زند.
+    """
+    pic = product_picture(store, user, product)
+    if pic is not None:
+        result["subject"] = library_row(pic)
+        for i in result.get("ideas") or []:
+            i["spec_patch"]["subject"] = {**(i["spec_patch"].get("subject") or {}), "asset": pic.pk}
+    return result
+
+
 def _asset(store, asset_id) -> PhotoAsset | None:
     """دارایی را در همین فروشگاه پیدا می‌کند؛ شناسهٔ خالی یا نبود ⇒ None.
     ورودی: store، asset_id؛ خروجی: PhotoAsset | None.
@@ -362,9 +392,23 @@ def render_thumbnail(t: Thumbnail, *, user=None) -> Thumbnail:
     return t
 
 
+def is_blank(spec: dict) -> bool:
+    """آیا کاور هیچ حرف و هیچ تصویری از خودِ کاربر ندارد؟ (فقط زمینه، نشان و تزئین می‌ماند.)
+
+    ۱۴۰۵/۱۰/۰۹: در چکِ نهایی چنین کاوری «آماده» اعلام شد؛ مشتری با آن کاری نمی‌تواند بکند. قالبی که عکسِ پس‌زمینه یا سوژه دارد، بی‌متن هم درست است.
+    ورودی: spec پاک‌شده (خروجیِ clean)؛ خروجی: bool.
+    """
+    if any(typo.plain(str(v or "")).strip() for v in spec["content"].values()):
+        return False
+    pictured = spec["background"]["kind"] in ("photo", "ai") or any((spec.get(k) or {}).get("asset") for k in ("subject", "subject2")) or spec.get("extra_assets")
+    return not pictured
+
+
 def create(store, user, raw_spec, *, variants: int = 1, title: str = "", ai: dict | None = None) -> list[Thumbnail]:
     """``variants`` نسخهٔ A/B/C… می‌سازد. ``ai`` = {text, preset, prompt_en}: دستورِ پس‌زمینهٔ هوش مصنوعی (فقط وقتی background.kind = ai)."""
     spec = clean(raw_spec)
+    if is_blank(spec):
+        raise ThumbError("این کاور هنوز نه متنی دارد و نه عکسی؛ تیتر را بنویسید یا یک عکس انتخاب کنید.")
     if Thumbnail.objects.filter(store=store).count() >= MAX_ITEMS_PER_STORE:
         raise ThumbError(f"تاریخچهٔ تامنیل‌ها پر است ({hooks.fa_digits(MAX_ITEMS_PER_STORE)} مورد)؛ چند مورد را پاک کنید.")
     plans = variation_plan(spec, variants)

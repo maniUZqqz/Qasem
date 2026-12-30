@@ -288,15 +288,24 @@ def audience_phrase(audience: str) -> str:
     return head if head else ""
 
 
+#: فرمول‌هایی که بی دو عکسِ واقعی معنی ندارند
+NEEDS_TWO = {"before_after"}
+
+
 def rule_ideas(topic: str, *, fmt: str = "youtube", count: int = 6, product: dict | None = None, audience: str = "", store_name: str = "",
-               number: int | str | None = None, other: str = "", variation: int = 0) -> list[dict]:
+               number: int | str | None = None, other: str = "", variation: int = 0, pictures: int = 0) -> list[dict]:
     """ایده‌های قطعی (بدونِ هوش مصنوعی). ⇒ فهرستِ idea ها با سبک‌های گوناگون، به ترتیبِ مناسبِ قالب.
 
     product = {"name", "price_text"?, "short"?} وقتی ایده برای یک محصول است (قیمت فقط اگر داده شده باشد).
     عنوان‌ها هیچ‌وقت وسطِ جمله تمام نمی‌شوند؛ باقیِ موضوعِ بلند (مثلاً «برای مبتدی‌ها در خانه») زیرعنوان می‌شود."""
     prod = product or {}
-    src = prod.get("name") or topic
+    # موضوعی که خودِ کاربر نوشته مهم‌تر از نامِ کالاست (۱۴۰۵/۱۰/۰۹: «سه اشتباهِ رایج در تمرینِ پا» کنار می‌رفت و همهٔ عنوان‌ها نامِ کالا بود)؛
+    # نامِ کالا فقط برای «معرفیِ کالا» می‌ماند، یا وقتی موضوع خالی/یک‌واژه‌ای است.
+    name = prod.get("name") or ""
+    own = bool(name) and len(typo.plain(topic).split()) >= 2 and typo.plain(topic) != typo.plain(name)
+    src = topic if own or not name else name
     tp = phrases.parse_topic(src)
+    tp_prod = phrases.parse_topic(name) if own else tp
     if not tp.main:
         return []
     other = phrases.clip(other, 3)[0] if other else ""
@@ -322,7 +331,7 @@ def rule_ideas(topic: str, *, fmt: str = "youtube", count: int = 6, product: dic
             continue
         if tp.lead_n and f.needs_number and not f.needs_lead:         # «۷ اشتباه در …» ⇒ فقط فهرستِ خودِ کاربر، با همان واژه‌ها
             continue
-        if f.kinds == "noun" and tp.kind == "clause" and not prod:
+        if f.kinds == "noun" and tp.kind == "clause" and (own or not prod):
             continue
         if f.kinds == "clause" and tp.kind != "clause":
             continue
@@ -333,6 +342,8 @@ def rule_ideas(topic: str, *, fmt: str = "youtube", count: int = 6, product: dic
         ورودی: f: Formula؛ خروجی: tuple (2 مقدار).
         """
         pos = [pref.index(s) for s in f.styles if s in pref]
+        if f.key in NEEDS_TWO and pictures < 2:               # «قبل و بعد» بی دو عکس فقط دو دایرهٔ خالی است؛ آخرِ فهرست بماند
+            return (100, 0)
         return (min(pos) if pos else 99, _rot(f"{topic}|{f.key}|{variation}", 1000))
 
     forms.sort(key=rank)
@@ -347,7 +358,7 @@ def rule_ideas(topic: str, *, fmt: str = "youtube", count: int = 6, product: dic
             style = next((s for s in f.styles if s in pref), f.styles[0])
             if f.key in done or used_styles.get(style, 0) >= limit:
                 continue
-            idea = _idea(f, style, tp=tp, n_txt=n_txt, other=other, left=left, aud=aud, prod=prod, store_name=store_name)
+            idea = _idea(f, style, tp=tp_prod if f.product_only else tp, n_txt=n_txt, other=other, left=left, aud=aud, prod=prod, store_name=store_name)
             key = (typo.plain(idea["title"]), style)
             if key in seen:                  # همان عنوان با همان سبک دوباره نیاید
                 continue

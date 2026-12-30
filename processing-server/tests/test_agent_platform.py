@@ -393,7 +393,7 @@ class PackageResumeTests(unittest.TestCase):
 
             def do_GET(self):
                 """تابعِ کمکیِ آزمون: انجامِ «get»"""
-                rng = self.headers.get("Range")
+                rng = self.headers.get("X-Resume-Range" if honour_range == "behind nginx" else "Range")
                 seen["requests"].append(rng)
                 start = 0
                 if rng and honour_range:
@@ -438,6 +438,12 @@ class PackageResumeTests(unittest.TestCase):
         seen = self.run_download(True)
         self.assertEqual(len(seen["requests"]), 2)
         self.assertIsNone(seen["requests"][0])
+        self.assertRegex(seen["requests"][1], r"^bytes=\d{5,6}-$")
+
+    def test_a_web_server_that_drops_range_does_not_restart_the_download(self):
+        """آزمون: وب‌سرورِ سایت `Range` را دور می‌ریزد؛ همان خواسته در `X-Resume-Range` هم هست و دانلود از وسط ادامه پیدا می‌کند."""
+        seen = self.run_download("behind nginx")
+        self.assertEqual((len(seen["requests"]), seen["requests"][0]), (2, None))
         self.assertRegex(seen["requests"][1], r"^bytes=\d{5,6}-$")
 
     def test_a_site_that_ignores_range_just_sends_the_whole_file_again(self):

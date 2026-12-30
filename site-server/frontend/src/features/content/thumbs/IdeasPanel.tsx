@@ -11,7 +11,7 @@ import { useEffect, useState } from "react";
 import { errorMessage } from "../../../api/client";
 import { useQueuedAi } from "../../../components/QueuedAi";
 import { Alert, Badge, Button, Card, EmptyState, ErrorBox, Input, Select, Spinner, fa } from "../../../components/ui";
-import { Archetype, FormatInfo, Idea, IdeasResult, ProductRow, thumbsApi } from "./api";
+import { Archetype, FormatInfo, Idea, IdeasResult, LibraryAsset, ProductRow, thumbsApi } from "./api";
 import ReferenceBoard from "./ReferenceBoard";
 
 /**
@@ -32,7 +32,8 @@ export default function IdeasPanel({
   formats: FormatInfo[];
   products: ProductRow[];
   hasBrand?: boolean;
-  onUse: (idea: Idea) => void;
+  /** subject = عکسِ کالا (وقتی ایده برای یک کالاست) تا صفحه نام و تصویرش را بشناسد */
+  onUse: (idea: Idea, subject?: LibraryAsset) => void;
   onUseStyle: (style: string, format: string) => void;
 }) {
   const [topic, setTopic] = useState("");
@@ -173,7 +174,7 @@ export default function IdeasPanel({
                 {i.subtitle && <div className="dz-muted">{i.subtitle}</div>}
                 <p className="dz-muted" style={{ marginTop: 6 }}>{i.concept}</p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <Button size="sm" onClick={() => onUse(i)}>استفاده از این ایده</Button>
+                  <Button size="sm" onClick={() => onUse(i, result?.subject)}>استفاده از این ایده</Button>
                 </div>
               </div>
             ))}

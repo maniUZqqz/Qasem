@@ -151,7 +151,7 @@ import uuid
 import zipfile
 from datetime import datetime, timezone
 
-VERSION = "2.65"  # 2.65: روی خطِ تنگ عکس با WebP می‌رود و سایت دوباره PNG می‌کندش، فایلی که همین رایانه دارد دوباره فرستاده نمی‌شود (packing.py) و به‌روزرسانی فقط فایل‌های عوض‌شده را می‌گیرد؛ 2.64: به‌روزرسانیِ پنل با اینترنتِ ضعیف شش بار می‌پرسد و اگر نشد «نشد» می‌گوید؛ 2.63: نشانِ برندی که مدل روی لباس کشیده از کلیپ پاک می‌شود (brandmark.py)؛ ضبط سرِ مکث‌ها بریده و هر تکه جدا شنیده می‌شود تا جملهٔ آرام جا نیفتد (asr_pieces.py)؛ 2.62: نوبتِ کارت با InstAI ِ همین رایانه یکی‌درمیان است (gpu_turn.py)؛ نگهبانِ ویدیو دست‌ها را می‌شمارد تا آدمِ سه‌دست پذیرفته نشود (بستهٔ vguard-hands)؛ 2.61: لب‌خوانی ffmpeg ِ خودِ بستهٔ ویدیو را پیدا می‌کند (پیش از این همیشه بی‌خروجی می‌ماند)؛ نامِ کارها در صفحهٔ «الان» می‌گوید عکس برای چیست (قابِ اولِ ویدیو یا عکسِ تبلیغاتی)؛ 2.60: هر جملهٔ گویندگی بعد از گفتن شنیده می‌شود و اگر واژه‌ای غلط بود دوباره گفته می‌شود (hear.py، payload.check)؛ 2.59: مدلی که از قبل روی کارت است دیگر ۱۴ ثانیه منتظرِ خالی‌شدنِ کارت نمی‌ماند (`card_is_ready`)؛ موسیقی فشرده (m4a) فرستاده می‌شود تا کارت پشتِ ارسال نماند؛ 2.58: هنگامِ ارسالِ تکه‌تکهٔ ویدیو کارت برای کارِ بعدی آزاد است؛ سنجشِ تلفظ با MOSS موتورش را روشن می‌کند و موتورِ خاموش زود گفته می‌شود؛ 2.57: نام‌های خودِ فروشگاه به مدلِ شنیدن گفته می‌شود (payload.hint)؛ 2.56: رنگِ پهلو و پشتِ مدلِ سه‌بعدی از خودِ عکس، بی عبورِ عکس از سطحِ جلو؛ ریلزِ چندزاویه با ضلعِ کوتاهِ ۷۲۰ تا ۱۰۸۰
+VERSION = "2.66"  # 2.66: افکتِ صدای پیوسته‌ای که بیشترش سکوت است دوباره ساخته و بلندی‌اش یکدست می‌شود (sound_fill.py)؛ دانلودِ قطع‌شده واقعاً از وسط ادامه پیدا می‌کند (X-Resume-Range)؛ وب‌سرورِ سایت Range را دور می‌ریخت و هر بار از صفر شروع می‌شد؛ 2.65: روی خطِ تنگ عکس با WebP می‌رود و سایت دوباره PNG می‌کندش، فایلی که همین رایانه دارد دوباره فرستاده نمی‌شود (packing.py) و به‌روزرسانی فقط فایل‌های عوض‌شده را می‌گیرد؛ 2.64: به‌روزرسانیِ پنل با اینترنتِ ضعیف شش بار می‌پرسد و اگر نشد «نشد» می‌گوید؛ 2.63: نشانِ برندی که مدل روی لباس کشیده از کلیپ پاک می‌شود (brandmark.py)؛ ضبط سرِ مکث‌ها بریده و هر تکه جدا شنیده می‌شود تا جملهٔ آرام جا نیفتد (asr_pieces.py)؛ 2.62: نوبتِ کارت با InstAI ِ همین رایانه یکی‌درمیان است (gpu_turn.py)؛ نگهبانِ ویدیو دست‌ها را می‌شمارد تا آدمِ سه‌دست پذیرفته نشود (بستهٔ vguard-hands)؛ 2.61: لب‌خوانی ffmpeg ِ خودِ بستهٔ ویدیو را پیدا می‌کند (پیش از این همیشه بی‌خروجی می‌ماند)؛ نامِ کارها در صفحهٔ «الان» می‌گوید عکس برای چیست (قابِ اولِ ویدیو یا عکسِ تبلیغاتی)؛ 2.60: هر جملهٔ گویندگی بعد از گفتن شنیده می‌شود و اگر واژه‌ای غلط بود دوباره گفته می‌شود (hear.py، payload.check)؛ 2.59: مدلی که از قبل روی کارت است دیگر ۱۴ ثانیه منتظرِ خالی‌شدنِ کارت نمی‌ماند (`card_is_ready`)؛ موسیقی فشرده (m4a) فرستاده می‌شود تا کارت پشتِ ارسال نماند؛ 2.58: هنگامِ ارسالِ تکه‌تکهٔ ویدیو کارت برای کارِ بعدی آزاد است؛ سنجشِ تلفظ با MOSS موتورش را روشن می‌کند و موتورِ خاموش زود گفته می‌شود؛ 2.57: نام‌های خودِ فروشگاه به مدلِ شنیدن گفته می‌شود (payload.hint)؛ 2.56: رنگِ پهلو و پشتِ مدلِ سه‌بعدی از خودِ عکس، بی عبورِ عکس از سطحِ جلو؛ ریلزِ چندزاویه با ضلعِ کوتاهِ ۷۲۰ تا ۱۰۸۰
 # 2.54: ساختِ شخصیتِ برند خودش ComfyUI را روشن می‌کند؛ ComfyUI بعد از ده دقیقه بی‌کاری رم و حافظهٔ کارت را پس می‌دهد
 START_TIME = time.time()                                          # this process started now (the panel checks the agent really restarted)
 HERE = os.path.dirname(os.path.abspath(__file__))                 # the code (replaced by every update)
@@ -1039,7 +1039,7 @@ class Site:
                 have = os.path.getsize(tmp) if os.path.isfile(tmp) else 0
                 headers = dict(extra or {}, Authorization="Node " + self.token)
                 if have:
-                    headers["Range"] = "bytes=%d-" % have
+                    headers["Range"] = headers["X-Resume-Range"] = "bytes=%d-" % have      # دومی: nginx ِ سایت اولی را دور می‌ریزد
                 req = urllib.request.Request(self.base + path, headers=headers)
                 with urllib.request.urlopen(req, timeout=45) as r:
                     length = int(r.headers.get("Content-Length") or 0)
@@ -3844,11 +3844,20 @@ def h_voice_sfx(job):
     url = audio_ready("sfx", job)
     note = "MOSS-SoundEffect: generating %.1f s" % seconds
     job.progress(0.2, note)
-    r = audio_run("sfx", url, {"prompt": prompt, "seconds": seconds, "out": job.out(out), "steps": p.get("steps"),
-                               "cfg_scale": p.get("cfg_scale"), "seed": p.get("seed") or 0,
-                               "negative_prompt": p.get("negative_prompt") or ""}, timeout=max(600, int(job.timeout_s or 600)),
-                  job=job, start=0.2, message=note)
-    return {"primary": out, "engine": "audio:moss-sfx", "seconds": (r or {}).get("seconds", seconds), "license": "Apache-2.0"}
+    import sound_fill
+
+    def make(seed):
+        """یک برداشت از همین صدا با این عددِ تصادفی."""
+        return audio_run("sfx", url, {"prompt": sound_fill.caption(prompt), "seconds": seconds, "out": job.out(out), "steps": p.get("steps"),
+                                      "cfg_scale": p.get("cfg_scale"), "seed": seed,
+                                      "negative_prompt": p.get("negative_prompt") or ""}, timeout=max(600, int(job.timeout_s or 600)),
+                         job=job, start=0.2, message=note)
+
+    # 2.66: صدای پیوسته‌ای که بیشترش سکوت است دوباره ساخته می‌شود و بلندی یکدست می‌شود
+    took = sound_fill.best_take(make, job.out(out), prompt, seed=int(p.get("seed") or 0),
+                                note=lambda n, share: job.progress(0.2, "MOSS-SoundEffect: take %d is mostly silent (%d%% sound), again" % (n, round(100 * share))))
+    return {"primary": out, "engine": "audio:moss-sfx", "seconds": (took["result"] or {}).get("seconds", seconds), "license": "Apache-2.0",
+            "takes": took["takes"], "filled": took["filled"], "gain_db": took["gain_db"]}
 
 
 def _ace(url, method, path, body=None, timeout=120):
@@ -4633,6 +4642,7 @@ CODE_FILES = ("agent.py", "nm_data.py", "nm_fetch.py", "update.py", "download_mo
               "outbox.py", "packing.py", "bootstrap.py", "autostart.py", "selftest_jobs.py", "asr_jobs.py", "abagram_jobs.py", "instance_lock.py", "gpu_turn.py", "model_auto.py", "up3d_jobs.py", "instai_jobs.py", "motionlib_jobs.py",
               "now_page.py", "now_info.py", "now_page.html")     # 2.45: «الان چه کاری انجام می‌شود» (node_helper.py restarts itself)
 CODE_FILES += ("asr_worker.py", "asr_pieces.py")  # 2.63: شنیدنِ تکه‌به‌تکه
+CODE_FILES += ("sound_fill.py",)                   # 2.66: افکتِ صدا سنجیده می‌شود
 CODE_FILES += ("node_ready.py", "ollama_guard.py")              # 2.46: سخت‌سازیِ تولید (فایل‌های تازهٔ گره هم با به‌روزرسانیِ خودکار می‌روند)
 
 

@@ -207,7 +207,7 @@ export type Idea = {
   spec_patch: {
     format: string; style: string; content: Partial<Content>;
     colors: { mood: string; primary?: string; secondary?: string; accent?: string; use_brand?: boolean };
-    subject?: { side?: "auto" | "left" | "right" | "center" };
+    subject?: { side?: "auto" | "left" | "right" | "center"; asset?: number };
   };
   /** فقط وقتی ایده از روی یک مرجع ساخته شده */
   reference?: { id: string; title: string; source: string; source_label: string; mood_fa: string; image: string };
@@ -218,6 +218,8 @@ export type Idea = {
  * فیلدها (9): queued?، id?، topic، format، via، ai، message، ideas، reference?.
  */
 export type IdeasResult = {
+  /** عکسِ کالا (ردیفِ کتابخانه) وقتی ایده برای یک کالاست */
+  subject?: LibraryAsset;
   queued?: { uid: string; feature?: string; label?: string; message?: string; state?: string };
   id?: number;
   topic: string;
@@ -614,13 +616,15 @@ export function applyIdea(spec: Spec, idea: Idea, keepFormat = false): Spec {
     colors.accent = pc.accent ?? "";
   }
   const side = idea.spec_patch.subject?.side;
+  // عکسِ کالا که سرور همراهِ ایده فرستاده؛ عکسی که خودِ کاربر گذاشته می‌ماند
+  const subject = !spec.subject.asset && idea.spec_patch.subject?.asset ? { ...spec.subject, asset: idea.spec_patch.subject.asset } : spec.subject;
   return {
     ...spec,
     format: keepFormat ? spec.format : idea.spec_patch.format,
     style: idea.spec_patch.style,
     content: { ...EMPTY_CONTENT, ...idea.spec_patch.content },
     colors,
-    subject: fromRef && side ? { ...spec.subject, side } : spec.subject,
+    subject: fromRef && side ? { ...subject, side } : subject,
   };
 }
 

@@ -98,6 +98,8 @@ def _open(url, headers, timeout, opener):
     """
     h = {"User-Agent": UA}
     h.update(headers or {})
+    if "Range" in h:                 # nginx ِ سایت سرآیندِ Range را دور می‌ریزد؛ همان را با نامی هم که به آن دست نمی‌زند بفرست (سایت: common/resume_range.py)
+        h["X-Resume-Range"] = h["Range"]
     return (opener or urllib.request.urlopen)(urllib.request.Request(url, headers=h), timeout=timeout)
 
 

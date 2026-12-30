@@ -190,6 +190,7 @@ INSTALLED_APPS += ["apps.site_import"]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "apps.common.resume_range.ResumeRangeMiddleware",        # ادامهٔ دانلود از وسط، پشتِ nginx ِ کَش‌دار
     "django.contrib.sessions.middleware.SessionMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.common.CommonMiddleware",

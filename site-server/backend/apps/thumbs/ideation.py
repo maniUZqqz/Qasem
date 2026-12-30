@@ -304,6 +304,7 @@ def deferred_ideas(store, *, topic: str = "", product_id=None, fmt: str = "youtu
     if result.get("via") not in ("ai", "mixed"):
         return result                                       # هنوز بی هوش مصنوعی ⇒ در صف می‌ماند؛ ذخیره‌اش مجموعهٔ تکراری می‌ساخت
     user = get_user_model().objects.filter(pk=_user_id).first() if _user_id else None
+    services.attach_picture(store, user, product, result)
     row = services.save_idea_set(store, user, product, result)
     result["id"] = row.pk
     return result

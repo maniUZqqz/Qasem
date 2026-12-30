@@ -14,6 +14,7 @@
 | `models.py` | مدلِ پایهٔ مشترکِ اپ‌ها: `TimeStampedModel` (فیلدهای `created_at` و `updated_at`). |
 | `numbers.py` | تبدیلِ عددهای فارسی/عربی به عددِ قابل‌خواندن برای کد (`normalize_number_text`، `parse_decimal`) و نمایشِ عدد/پول به فارسی (`fa_digits`، `fa_money`). |
 | `renderers.py` | رندرِ JSON که هرگز بدنهٔ خالی نمی‌دهد: `NullableJSONRenderer` مقدارِ `None` را به `null` تبدیل می‌کند (در REST_FRAMEWORK["DEFAULT_RENDERER_CLASSES"] ثبت شده). |
+| `resume_range.py` | ادامهٔ دانلود از وسط پشتِ nginx ِ کَش‌دار (`ResumeRangeMiddleware`، سرآیندِ `X-Resume-Range`)؛ همتای یک‌به‌یکِ `instai/core/resume_range.py`. |
 | `tests_api_errors.py` | آزمون‌های «common» — موضوع: api errors (۶ آزمون در ۳ کلاس)؛ کلاسِ `IntOverflowTests`: عددِ صحیحِ بزرگ در `/jobs/?store=` و `store_id` ِ site-import ⇒ ۴۰۰/۴۰۴ نه ۵۰۰ (سرریز). |
 | `tests_autopush_mirror.py` | آزمونِ «ساخت‌های سایت و پنل در آینهٔ عمومی نمی‌مانند»: `git-autopush.sh` را روی ریشه/آینه/راه‌دورِ ساختگی اجرا می‌کند (زبالهٔ `.next.prev-*`، `.next.failed-*`، `dist.*` از آینه می‌رود و به راه‌دور نمی‌رود، کدِ واقعی می‌ماند، اجرای دوم بی‌تغییر است) و می‌بیند مسیرِ `/favicon.ico` پویا (force-dynamic) است (۵ آزمون در ۲ کلاس). |
 | `tests_fatext.py` | آزمون‌های «common» — موضوع: fatext (10 آزمون در 3 کلاس). |

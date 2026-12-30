@@ -148,6 +148,8 @@ class UpdatePackageTests(TestCase):
         self.assertEqual(r["Content-Range"], "bytes 100-%d/%d" % (len(whole) - 1, len(whole)))
         self.assertEqual(int(r["Content-Length"]), len(whole) - 100)
         self.assertEqual(whole[:100] + b"".join(r.streaming_content), whole, "the two halves make the zip")
+        r = self.nc.get(url, HTTP_X_RESUME_RANGE="bytes=100-")      # nginx ِ سایت Range را نمی‌رساند؛ این یکی می‌رسد
+        self.assertEqual((r.status_code, b"".join(r.streaming_content), r["X-Accel-Expires"]), (206, whole[100:], "0"))
         r = self.nc.get(url, HTTP_RANGE="bytes=-50")
         self.assertEqual((r.status_code, b"".join(r.streaming_content)), (206, whole[-50:]))
         r = self.nc.get(url, HTTP_RANGE="bytes=10-19")

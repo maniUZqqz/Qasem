@@ -29,6 +29,7 @@ class S:
     fail_status = None        # answer this HTTP status ...
     fails_left = 0            # ... for this many requests
     ignore_range = False
+    drop_range = False        # like the site's nginx: `Range` never reaches the program
     corrupt_first = False     # the first complete body has a flipped byte
     served = 0
     log = []
@@ -37,7 +38,7 @@ class S:
 def reset():
     """تابعِ کمکیِ آزمون: بازنشانی (متدِ «reset»)"""
     S.body, S.cut_after, S.cuts_left, S.fail_status, S.fails_left = BLOB, None, 0, None, 0
-    S.ignore_range, S.corrupt_first, S.served, S.log = False, False, 0, []
+    S.ignore_range, S.corrupt_first, S.served, S.log, S.drop_range = False, False, 0, [], False
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -63,7 +64,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"detail": "no"}, 404)
         body = S.body
         start, code = 0, 200
-        rng = self.headers.get("Range")
+        rng = self.headers.get("X-Resume-Range" if S.drop_range else "Range")
         if rng and not S.ignore_range:
             a, _, b = rng.replace("bytes=", "").partition("-")
             start = int(a)
@@ -183,6 +184,12 @@ class FetchTests(unittest.TestCase):
         self.assertEqual(ranges[:4], ["bytes=%d-" % (i * 100 * 1024) for i in range(1, 5)],
                          "every new connection continues exactly where the last one stopped")
         self.assertTrue(any("connection problem" in ln for ln in self.lines))
+
+    def test_goes_on_even_when_the_web_server_drops_range(self):
+        """آزمون: nginx ِ سایت `Range` را دور می‌ریزد؛ هر اتصالِ تازه با `X-Resume-Range` از همان‌جا ادامه می‌دهد و هیچ بایتی دوباره نمی‌آید."""
+        S.drop_range, S.cut_after, S.cuts_left = True, 100 * 1024, 6
+        self.assertEqual(self.go(size=len(BLOB), sha256=SHA), "downloaded")
+        self.assertEqual((self.content() == BLOB, S.served), (True, 7), "7 pieces of 100 KB, none from the start again")
 
     def test_survives_the_site_being_down_for_a_while_with_growing_waits(self):
         """آزمون: «survives the site being down for a while with growing waits»"""

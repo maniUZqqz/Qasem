@@ -532,6 +532,50 @@ class AgentAudioTests(unittest.TestCase):
         with self.assertRaises(agent.JobError):
             agent.h_voice_sfx(j)
 
+    def test_a_steady_sound_that_is_mostly_silent_is_made_again(self):
+        """آزمون: «پاشیدنِ آب» که یک شالاپِ کوتاه در سکوت شد دوباره ساخته می‌شود؛ ضربه و زنگ یک بار؛ بلندی به هدف می‌رسد و نمی‌شکند."""
+        import array
+        import math
+        import wave
+
+        import sound_fill
+
+        def write(path, loud, level=3000):
+            """۴ ثانیه صدا که فقط در سهمِ ``loud`` از مدت بلند است."""
+            n = 4 * 8000
+            data = array.array("h", (int((level if i < loud * n else 4) * math.sin(i * 0.9)) for i in range(n)))
+            with wave.open(path, "wb") as w:
+                w.setparams((1, 2, 8000, 0, "NONE", ""))
+                w.writeframes(data.tobytes())
+
+        def effect(prompt, shares, level=3000):
+            """کارِ افکت با سروری که برداشت‌هایش این سهم از صدا را دارند؛ خروجی: (نتیجه، درخواست‌ها، نشانیِ فایل)."""
+            asked, left = [], list(shares)
+
+            def run(kind, url, body, **kw):
+                """سرورِ ساختگیِ افکت."""
+                asked.append(body)
+                write(body["out"], left.pop(0), level)
+                return {"seconds": 4.0}
+
+            j, _ = self.job("voice.sfx", {"prompt": prompt, "seconds": 4})
+            with mock.patch.object(agent, "audio_run", run):
+                return agent.h_voice_sfx(j), asked, j.out("sfx.wav")
+
+        meta, asked, path = effect("water spraying, on grass", [0.2, 0.5, 1.0])
+        self.assertEqual((meta["takes"], len(asked), meta["filled"]), (3, 3, 1.0))
+        self.assertEqual(len({b["seed"] for b in asked}), 3)
+        self.assertIn("steady continuous sound", asked[0]["prompt"])
+        self.assertIn("no music", asked[0]["prompt"])
+        self.assertAlmostEqual(sound_fill._loud(sound_fill._levels(*sound_fill._read(path))), sound_fill.STEADY_DB, delta=1.0)
+        self.assertEqual(effect("water spraying", [0.5, 0.2, 0.3])[0]["filled"], 0.5, "none is full: the fullest one stays")
+        meta, asked, path = effect("door closing", [0.1], level=300)
+        self.assertEqual((meta["takes"], len(asked), meta["gain_db"]), (1, 1, sound_fill.MAX_GAIN_DB), "a door closes once; a faint one is only made louder")
+        self.assertNotIn("continuous", asked[0]["prompt"])
+        self.assertFalse(os.path.exists(path + ".best"))
+        self.assertEqual([sound_fill.steady(x) for x in ("light rain on a window", "water drop", "car door closing", "crowd cheering and applause", "bell ringing", "weights clanking, gym")],
+                         [True, False, False, True, False, False])
+
     def test_music_through_the_ace_step_api(self):
         """آزمون: «music through the ace step api»"""
         j, _ = self.job("voice.music", {"prompt": "calm acoustic guitar, warm", "seconds": 30, "bpm": 90})

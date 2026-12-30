@@ -32,7 +32,7 @@ WORDS = {
     "جشن": "celebration", "نوروز": "Persian new year celebration", "یلدا": "cozy winter night", "صبح": "morning", "شب": "night", "بهار": "spring", "تابستان": "summer", "پاییز": "autumn", "زمستان": "winter",
     "مد": "fashion", "زیبایی": "beauty", "آرایشی": "beauty", "فناوری": "technology", "تکنولوژی": "technology", "بازی": "video game", "آموزشی": "educational", "پزشکی": "medical", "غذا": "food", "ماشین": "car", "خودرو": "car",
     # صدا
-    "آب": "water", "پاشیدن": "splashing", "پاشیده": "splashing", "آبپاش": "sprinkler spraying water", "آبیاری": "sprinkler irrigation", "باران": "rain", "رعد": "thunder", "رعد و برق": "thunder and lightning", "باد": "wind",
+    "آب": "water", "پاشیدن آب": "water spraying", "پاشیدن": "splashing", "پاشیده": "splashing", "آبپاش": "sprinkler spraying water", "آبیاری": "sprinkler irrigation", "باران": "rain", "رعد": "thunder", "رعد و برق": "thunder and lightning", "باد": "wind",
     "آتش": "crackling fire", "چمن": "on grass", "برگ": "rustling leaves", "پرنده": "birds chirping", "پرندگان": "birds chirping", "گنجشک": "sparrows chirping", "گربه": "cat meowing", "سگ": "dog barking", "خروس": "rooster crowing",
     "بسته شدن در": "door closing", "باز شدن در": "door opening", "کوبیدن در": "door slam", "در زدن": "knocking on a door", "در چوبی": "wooden door", "در آهنی": "metal door", "زنگ": "bell ringing", "زنگ در": "doorbell", "تلفن": "phone ringing", "پیامک": "message notification", "اعلان": "notification", "کلیک": "click", "کیبورد": "keyboard typing", "تایپ": "keyboard typing",
     "قدم": "footsteps", "پا": "footsteps", "دویدن": "running footsteps", "دست زدن": "applause", "تشویق": "crowd cheering and applause", "جمعیت": "crowd", "خنده": "laughter", "نفس": "breathing", "قلب": "heartbeat",

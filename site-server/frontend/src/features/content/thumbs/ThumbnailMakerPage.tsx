@@ -307,11 +307,12 @@ export default function ThumbnailMakerPage() {
 
   /**
    * هوک React «useIdea»: ایده.
-   * ورودی: idea: Idea.
+   * ورودی: idea: Idea، subject?: LibraryAsset (عکسِ کالا).
    * خروجی: بدون مقدار.
    * اثر جانبی: تغییر state: setSpec، setNotice، setBgNote.
    */
-  function useIdea(idea: Idea) {
+  function useIdea(idea: Idea, subject?: LibraryAsset) {
+    if (subject) setAssets((cur) => ({ ...cur, [subject.id]: subject }));
     setSpec((s) => (s ? applyIdea(s, idea, false) : s));
     setNotice(`ایدهٔ «${idea.title.replace(/\*/g, "")}» اعمال شد؛ متن‌ها را بخوانید و در صورتِ نیاز ویرایش کنید.`);
     if (idea.bg_prompt_en) setBgNote(null);

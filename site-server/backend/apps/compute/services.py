@@ -807,6 +807,33 @@ def adopt_orphan(job: ComputeJob, node: ComputeNode) -> bool:
     return bool(n)
 
 
+def keep_delivering(node: ComputeNode) -> int:
+    """کارهایی که گره ساخته و فایلشان در نوبتِ فرستادن است «بی‌خبر» حساب نمی‌شوند.
+
+    عامل (۲٫۶۷) شناسه‌ها را در ``capabilities.outbox.uids`` می‌گوید. ۱۴۰۵/۱۰/۰۹: روی خطِ ۱۶ کیلوبایتی سه نتیجه پشتِ سرِ هم می‌رفت؛
+    آن‌که در نوبت بود بعد از ۱۵ دقیقه به صف برگشت و همان مدلِ سه‌بعدی از نو ساخته می‌شد. ورودی: گره؛ خروجی: تعدادِ کارهای تازه‌شده.
+    کارِ لغوشده و کارِ گرهٔ دیگر دست نمی‌خورد. هرگز خطا نمی‌دهد (ضربان نباید بخاطرش بشکند)."""
+    box = (node.capabilities or {}).get("outbox")
+    uids = []
+    for u in (box.get("uids") if isinstance(box, dict) else None) or []:
+        try:
+            uids.append(uuid.UUID(str(u)))
+        except ValueError:
+            continue
+    if not uids:
+        return 0
+    try:
+        mine = ComputeJob.objects.filter(uid__in=uids[:60], cancel_requested=False)
+        n = call_with_retry(mine.filter(node=node, state__in=[ComputeJob.State.CLAIMED, ComputeJob.State.RUNNING]).update,
+                            heartbeat_at=timezone.now())
+        for job in mine.filter(state=ComputeJob.State.QUEUED, node__isnull=True, last_node_name=node.name):
+            n += adopt_orphan(job, node)
+        return n
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("compute: keep_delivering failed: %s", exc)
+        return 0
+
+
 def package(job: ComputeJob, known=()) -> Path:
     """بستهٔ کار برای گره: payload.json + فایل‌های ورودی.
 

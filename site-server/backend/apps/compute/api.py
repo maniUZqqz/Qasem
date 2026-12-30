@@ -296,6 +296,7 @@ def heartbeat(request):
         _store_caps(node, request.data)
         _after_restart(node, before, request.data.get("started_at"))
     report_stats.record_heartbeat(node)       # نوبتِ اتصال + نمونهٔ منابع؛ هرگز خطا نمی‌دهد
+    SV.keep_delivering(node)
     try:
         from . import autopilot
 
@@ -358,6 +359,7 @@ def claim(request):
             _after_restart(node, before, request.data["capabilities"].get("started_at"))
     report_stats.record_heartbeat(node)
     lane = str(request.data.get("lane") or "")[:12] if isinstance(request.data, dict) else ""
+    SV.keep_delivering(node)
     job = SV.claim(node, lane=lane)
     control = _control(node)
     control.pop("_errors", None)

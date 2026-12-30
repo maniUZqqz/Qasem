@@ -401,6 +401,22 @@ class OutboxTests(unittest.TestCase):
         done, left = self.box.flush(self.site)
         self.assertEqual((done, left), (3, 0))
 
+    def test_a_made_result_is_known_here_and_the_small_one_goes_first(self):
+        """آزمون: نتیجهٔ ساخته‌شده شناخته می‌شود (دوباره ساخته نشود) و نتیجهٔ کوچک پشتِ فیلمِ بزرگ نمی‌ماند"""
+        for uid, size in (("a-film", 900_000), ("b-text", 40)):
+            out = os.path.join(self.tmp, uid)
+            os.makedirs(out)
+            with open(os.path.join(out, "x.bin"), "wb") as f:
+                f.write(b"x" * size)
+            self.box.stash(uid, "k", True, "", {}, out)
+        self.box.stash("c-failed", "k", False, "boom", {})
+        self.assertTrue(self.box.has("a-film") and self.box.has("b-text"))
+        self.assertFalse(self.box.has("c-failed") or self.box.has("never") or self.box.has(""))
+        order = []
+        self.box.deliver = lambda site, uid, say=None: order.append(uid) or "done"
+        self.box.flush(self.site)
+        self.assertEqual(order, ["c-failed", "b-text", "a-film"])
+
     def test_the_flusher_backs_off_and_then_empties_the_outbox(self):
         """آزمون: «the flusher backs off and then empties the outbox»"""
         self.box.stash("g1", "x", True, "", {}, self.make_outputs(**{"a": b"1"}))

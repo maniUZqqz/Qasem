@@ -326,6 +326,22 @@ class Outbox:
         """
         return len(self.pending())
 
+    def has(self, uid):
+        """آیا نتیجهٔ تمام‌شدهٔ این کار همین‌جاست و فقط فرستادنش مانده؟ (چنین کاری هرگز دوباره ساخته نمی‌شود)
+
+        ورودی: uid؛ خروجی: bool.
+        """
+        return bool(uid) and bool((_jread(os.path.join(self.entry_dir(uid), "manifest.json")) or {}).get("ok"))
+
+    def _left(self, uid):
+        """چند بایت از این نتیجه هنوز نرفته: نتیجهٔ کوچک (متن، صدا) پشتِ فیلمِ بزرگ نمی‌ماند.
+
+        ورودی: uid؛ خروجی: int.
+        """
+        m = _jread(os.path.join(self.entry_dir(uid), "manifest.json")) or {}
+        gone = set(m.get("uploaded") or [])
+        return sum(int(f.get("size") or 0) for f in m.get("files") or [] if f.get("name") not in gone)
+
     # ---- sending
     def _upload_chunks(self, site, uid, name, path, say=None, breaks=1):
         """فایلِ خروجی را تکه‌تکه با sha256 به سرور می‌فرستد (HTTP) و بعد از هر قطعی از همان‌جا که سایت دارد ادامه می‌دهد.
@@ -487,7 +503,7 @@ class Outbox:
     def flush(self, site, say=None):
         """Deliver everything; returns (done, left). Stops at the first 'retry' (the link is probably down)."""
         done = 0
-        for uid in self.pending():
+        for uid in sorted(self.pending(), key=self._left):
             r = self.deliver(site, uid, say)
             if r == "retry":
                 break

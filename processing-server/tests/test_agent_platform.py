@@ -102,6 +102,27 @@ class Base(unittest.TestCase):
         return site
 
 
+class AlreadyMadeTests(unittest.TestCase):
+    """کارِ تمام‌شده‌ای که فقط فرستادنش مانده دوباره ساخته نمی‌شود (۱۴۰۵/۱۰/۰۹: مدلِ سه‌بعدی روی خطِ ۱۶ کیلوبایتی)."""
+
+    def test_a_job_whose_result_waits_here_is_not_run_again(self):
+        """آزمون: شناسه در صندوقِ خروجی ⇒ کارگزار صدا زده نمی‌شود؛ شناسهٔ دیگر ⇒ مثلِ همیشه"""
+        ran, uid = [], "11111111-2222-3333-4444-555555555555"
+        box = mock.Mock()
+        box.has.side_effect = lambda u: u == uid
+        with mock.patch.object(agent, "OUTBOX", box), mock.patch.object(agent, "Job", side_effect=lambda s, d: ran.append(d["uid"]) or (_ for _ in ()).throw(KeyError("stop"))):
+            agent.run_job(None, {"uid": uid, "kind": "product3d.build", "payload": {}})
+            self.assertEqual(ran, [])
+            with self.assertRaises(KeyError):
+                agent.run_job(None, {"uid": "another", "kind": "product3d.build", "payload": {}})
+        self.assertEqual(ran, ["another"])
+
+    def test_the_heartbeat_names_the_results_that_wait(self):
+        """آزمون: ضربان شناسهٔ نتیجه‌های منتظر را می‌گوید تا سایت «بی‌خبر» حسابشان نکند"""
+        with open(agent.__file__, encoding="utf-8") as f:
+            self.assertIn('caps["outbox"] = {"pending": len(mine), "uids": mine[:60]}', f.read())
+
+
 class KindsAndCapsTests(unittest.TestCase):
     """مجموعه آزمون‌های «KindsAndCapsTests» (4 تست)"""
     def test_the_new_modules_registered_their_kinds(self):

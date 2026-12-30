@@ -182,6 +182,40 @@ class RestartTests(TestCase):
         self.assertEqual(job.last_node_name, "gpu-1")
         self.assertIn("دوباره راه افتاد", job.message)
 
+    def test_a_made_result_in_the_send_queue_is_neither_lost_nor_given_out_again(self):
+        """آزمون: گره می‌گوید «ساخته‌ام، در نوبتِ فرستادن است» ⇒ مهلت تازه می‌شود؛ کارِ برگشته به صف همان لحظه پس می‌آید و دوباره داده نمی‌شود؛
+        کارِ لغوشده و کارِ گرهٔ دیگر دست نمی‌خورد."""
+        node = _node("gpu-1", started_at=1000)
+        old = timezone.now() - timedelta(hours=1)
+        R, Q = ComputeJob.State.RUNNING, ComputeJob.State.QUEUED
+
+        def mk(n, **kw):
+            j = SV.enqueue("comfy.graph", {"x": n}, origin="test", require_online=False)
+            ComputeJob.objects.filter(pk=j.pk).update(claimed_at=old, heartbeat_at=old, **kw)
+            return j
+        waiting, back = mk(1, state=R, node=node), mk(2, state=Q, last_node_name="gpu-1")
+        stopped, other = mk(3, state=R, node=node, cancel_requested=True), mk(4, state=Q, last_node_name="gpu-2")
+        uids = [str(j.uid) for j in (waiting, back, stopped, other)] + ["نادرست"]
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION="Node " + node.token)
+        body = {"comfyui": True, "started_at": 1000, "outbox": {"pending": 4, "uids": uids}}
+        self.assertEqual(c.post("/api/v1/compute/heartbeat/", body, format="json").status_code, 200)
+        SV.requeue_stale()
+        for j in (waiting, back, stopped, other):
+            j.refresh_from_db()
+        self.assertEqual((waiting.state, back.state, back.node_id), (R, R, node.pk))
+        self.assertGreater(waiting.heartbeat_at, old)
+        self.assertEqual((stopped.state, other.state), (ComputeJob.State.CANCELLED, Q))
+        # عامل ری‌استارت شد (به‌روزرسانی): کارِ برگشته به صف با همان ضربان دوباره مالِ خودش است
+        self.assertEqual(c.post("/api/v1/compute/heartbeat/", {**body, "started_at": 2000}, format="json").status_code, 200)
+        waiting.refresh_from_db()
+        self.assertEqual((waiting.state, waiting.node_id), (R, node.pk))
+        r = c.post("/api/v1/compute/claim/", {"lane": "main"}, format="json").json()
+        self.assertNotIn((r.get("job") or {}).get("uid"), uids[:3])
+        # نسخهٔ قدیمیِ عامل فقط شمار می‌فرستد
+        node.capabilities = {"outbox": {"pending": 2}}
+        self.assertEqual(SV.keep_delivering(node), 0)
+
 
 @override_settings(NM_DATA_DIR=Path(TMP), IS_TEST=True, NM_NODE_SYS_DISK_LOW_GB=40)
 class HealthTests(TestCase):

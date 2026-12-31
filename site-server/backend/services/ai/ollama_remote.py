@@ -26,6 +26,8 @@ from pathlib import Path
 
 from django.conf import settings
 
+from . import glance
+
 logger = logging.getLogger(__name__)
 
 SCHEME = "agent://"
@@ -142,8 +144,8 @@ def _sniff_ext(head: bytes) -> str:
     return ".bin"
 
 
-def _materialize_images(images, tmp_dir: Path) -> dict[str, str]:
-    """هر تصویر (base64، data:-URL یا مسیرِ فایل) ⇐ {نامِ ورودی: مسیرِ فایل}."""
+def _materialize_images(images, tmp_dir: Path, model: str = "") -> dict[str, str]:
+    """هر تصویر (base64، data:-URL یا مسیرِ فایل) ⇐ {نامِ ورودی: مسیرِ فایل}؛ به اندازه‌ای که همان مدل می‌بیند (``glance.small``)."""
     files: dict[str, str] = {}
     for index, image in enumerate(images or []):
         if isinstance(image, (bytes, bytearray)):
@@ -160,6 +162,7 @@ def _materialize_images(images, tmp_dir: Path) -> dict[str, str]:
                     raw = base64.b64decode(text, validate=False)
                 except Exception as exc:  # noqa: BLE001
                     raise ValueError(f"تصویرِ شمارهٔ {index + 1} نه فایل است نه base64: {exc}") from exc
+        raw = glance.small(raw, model)
         name = f"image_{index + 1}{_sniff_ext(raw[:16])}"
         path = tmp_dir / name
         path.write_bytes(raw)
@@ -196,7 +199,7 @@ def generate(payload: dict, *, base_url: str = "agent://any", timeout_s: int = 6
             logger.info("ollama remote: no model alternatives (%s)", exc)
     tmp_dir = Path(tempfile.mkdtemp(prefix="nm-ollama-"))
     try:
-        files = _materialize_images(images, tmp_dir)
+        files = _materialize_images(images, tmp_dir, str(body.get("model") or ""))
         if files:
             body["images"] = sorted(files)
         from . import background

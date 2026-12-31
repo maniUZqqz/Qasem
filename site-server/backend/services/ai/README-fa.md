@@ -16,6 +16,7 @@
 | `model_pull.py` | دانلودِ مدلِ لوکال از پنل: کارِ `ollama.pull` در صفِ سرورِ پردازش (۱۴۰۵/۰۸/۱۲). |
 | `models_registry.py` | «این ماشین واقعاً چه مدل‌های Ollamaای دارد؟» — نامِ مدل در کد ثابت نیست؛ این ماژول مدل‌های نصب‌شده را می‌خواند و برای هر کار بهترین موجود را برمی‌گرداند: `installed`، `resolve_installed`، `candidates`. |
 | `ollama.py` | تنها جایی که با APIِ Ollama صحبت می‌کند (`OllamaProvider`): تولیدِ متن/JSON، چتِ تصویری، بازیابی از خروجیِ ناقص (`repair_json`، `close_truncated_json`) و حذفِ زنجیرهٔ استدلال. |
+| `glance.py` | عکسی که مدلِ بینایی فقط «می‌بیند» کوچک به سیستمِ پردازش می‌رود (پنج قابِ فیلم: ۲٫۸ مگابایت ⇐ حدودِ ۳۰۰ کیلوبایت)؛ همتای یکسانِ InstAI: `instai/providers/glance.py` |
 | `ollama_remote.py` | Ollama روی سرورِ پردازش (agent://) — همان OllamaProvider، ولی درخواست به‌جای HTTP ِ مستقیم به صفِ apps.compute می‌رود و گره‌ای که Ollama دارد آن را اجرا می‌کند (همان قراردادِ ComfyUI در services/comfyui/remote.py). |
 | `openai_compat.py` | ارائه‌دهندهٔ چتِ سازگار با OpenAI هم‌شکل با OllamaProvider (OpenAI، OpenRouter، Metis، Groq و …): `OpenAICompatProvider`، با تصویر به‌صورت data-URL و بازیابی از خطاهای موقت. |
 | `priority.py` | اولویتِ هوش مصنوعی: «اول لوکال» یا «اول متیس» (تصمیمِ مالک، ۱۴۰۵/۰۸/۱۲). |

@@ -213,6 +213,12 @@ class Geometry(SimpleTestCase):
         out = qa.geometry_findings(self.p, [shot([box(0, "پهن", 20, 700, 1040, 120)], safe=safe)])
         self.assertTrue(next(x for x in out if x["code"] == "safe_zone")["ops"])
 
+    def test_a_few_pixels_of_tilt_or_shadow_do_not_shrink_the_whole_scene(self):
+        """موشنِ ۱۰۹: تیترِ کج ۷ پیکسل از ناحیهٔ امن رد شد و کلِ فهرست ریز شد. ۷ پیکسل هیچ نیست؛ ۲۰ پیکسل هنوز گفته می‌شود."""
+        safe = {"top": 269, "right": 108, "bottom": 422, "left": 65}
+        look = lambda x: [f["code"] for f in qa.geometry_findings(self.p, [shot([box(0, "چطور پیشرفت را بسنجیم؟", x, 700, 894.9, 252)], safe=safe)])]
+        self.assertEqual(("safe_zone" in look(83.7), "safe_zone" in look(97)), (False, True))
+
     def test_text_inside_the_safe_area_passes(self):
         """آزمون: متنِ داخلِ ناحیهٔ امن می‌گذرد."""
         sh = shot([box(0, "امن", 120, 700, 700, 120)], safe={"top": 270, "right": 108, "bottom": 422, "left": 65})

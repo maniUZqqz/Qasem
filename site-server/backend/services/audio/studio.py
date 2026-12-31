@@ -611,7 +611,11 @@ def sync(asset):
             if heard:
                 asset.params = {**(asset.params or {}), "heard": heard, "heard_note": listen.warning(heard)}
                 listen.remember(asset.store, heard, context=asset.text or "")
-            store_file(asset, path, speed=float((asset.params or {}).get("speed") or 1.0))
+            speed = float((asset.params or {}).get("speed") or 1.0)
+            store_file(asset, path, speed=speed)
+            clock, raw = listen.clock_of(job), _probe(path)
+            if clock and raw and abs(asset.duration * speed / raw - 1) < 0.02:      # لحن فایل را کش نداده: زمانِ واژه‌ها هنوز درست است
+                asset.params = {**(asset.params or {}), "clock": [{**w, "s": round(w["s"] / speed, 2), "e": round(w["e"] / speed, 2)} for w in clock]}
             if asset.cloned_voice_id:
                 from . import voice_clone as vc
 

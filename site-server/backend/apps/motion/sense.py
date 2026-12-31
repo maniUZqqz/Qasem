@@ -113,13 +113,16 @@ def _rows(sc: dict) -> list:
 def no_repeats(scenes: list) -> list:
     """اسلایدِ بی‌حرف و اسلایدِ تکراری را برمی‌دارد. ورودی و خروجی: صحنه‌ها؛ همیشه دستِ‌کم سه صحنه می‌ماند و صحنهٔ اول و دعوتِ آخر دست نمی‌خورند.
 
-    توخالی = صحنهٔ «عنوان» در میانهٔ فیلم با سه واژه یا کمتر، بی زیرتیتر و بی عدد. تکراری = فهرستی که دستِ‌کم دو سومِ ردیف‌هایش را بیننده همین حالا در
+    توخالی = صحنهٔ «عنوان» در میانهٔ فیلم با سه واژه یا کمتر، بی زیرتیتر و بی عدد؛ یا «تیترِ متحرک» با دو واژه
+    یا کمتر («مربیِ فعال» وسطِ موشنِ چغر، ۱۴۰۵/۱۰/۱۰: نامِ یک چیز است، نه حرفی دربارهٔ آن). تکراری = فهرستی که دستِ‌کم دو سومِ ردیف‌هایش را بیننده همین حالا در
     صحنهٔ قبلی خوانده است (بیش از نیمی از واژه‌های هر ردیف). چرا: خبرِ قهرمانیِ والیبال یک اسلایدِ ۳٫۵ ثانیه‌ایِ «آمار و ارقام» داشت و سه ردیفِ
     کارت‌ها یک بارِ دیگر در چک‌لیست آمده بود؛ بیننده همان‌جا رد می‌شود."""
     out, seen, left = [], [], len(scenes)
     for at, sc in enumerate(scenes):
-        title, rows = str(sc.get("title") or ""), [_words(r) for r in _rows(sc)]
-        empty = (at and sc.get("type") == "title" and not sc.get("subtitle") and len(title.split()) <= 3 and not re.search(r"\d", title))
+        kinetic = sc.get("type") == "kinetic_title"
+        title, rows = str((kinetic and sc.get("text")) or sc.get("title") or ""), [_words(r) for r in _rows(sc)]
+        empty = (at and (kinetic or sc.get("type") == "title") and not sc.get("subtitle") and not (kinetic and sc.get("kicker"))
+                 and len(title.split()) <= (2 if kinetic else 3) and not re.search(r"\d", title))
         again = bool(rows) and sum(any(len(r & s) > len(r) / 2 for s in seen) for r in rows if r) >= max(2, len(rows) * 2 / 3)
         if (empty or again) and left > 3:
             left -= 1

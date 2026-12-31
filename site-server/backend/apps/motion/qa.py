@@ -431,7 +431,9 @@ def geometry_findings(spec: dict, shots: list) -> list:
                     [{"op": "set", "path": f"scenes/{sc_i}/tokens/font_scale", "value": round(min(1.6, cur_fs * 1.15), 2)}] if (sev == "error" and cur_fs < 1.3) else [])
                 add(_finding("small_text", sev, sc_i, f"صحنهٔ {fa(n)}: متنِ «{label}» فقط {fa(round(size_frac * 100, 1))}٪ ارتفاعِ قاب است (حداقل {fa(round(motionlib.MIN_FONT_FRAC * 100, 1))}٪).", ops, key=label, box=_slim(b)))
             if any(safe.get(k, 0) > 0 for k in ("top", "right", "bottom", "left")) and b.get("overlay") != "ticker":
-                tol = 6
+                # بیرون‌زدگیِ زیرِ ۱٫۲٪ِ عرض (سایه و کجیِ خودِ سبک) را چشم نمی‌بیند؛ پیش‌تر همان چند پیکسل متنِ کلِ صحنه را کوچک می‌کرد و موتور چیدمانِ
+                # بزرگِ قابِ عمودی را کنار می‌گذاشت: فهرستِ ریز وسطِ صفحهٔ خالی (موشنِ ۱۰۹ِ چغر، ۱۴۰۵/۱۰/۱۰)
+                tol = max(6, W * 0.012)
                 bad = []
                 if safe.get("left", 0) and v["x"] < safe["left"] - tol:
                     bad.append("چپ")

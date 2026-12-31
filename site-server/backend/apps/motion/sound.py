@@ -223,7 +223,7 @@ def default_synth(store, user, text: str, voice_id: str, workdir: Path, name: st
     path = studio.asset_path(asset)
     if not path:
         raise SoundError("فایلِ گفتار پیدا نشد.")
-    out = {"path": Path(path), "engine": asset.engine, "voice": voice_id, "asset": asset.pk}
+    out = {"path": Path(path), "engine": asset.engine, "voice": voice_id, "asset": asset.pk, "clock": (getattr(asset, "params", None) or {}).get("clock") or []}
     if note:
         out["note"] = note
     return out
@@ -789,7 +789,12 @@ def prepare(store, user, spec: dict, workdir: Path, *, synth=None, asr=None, bea
             if got.get("cues"):                       # زمانِ کلمه‌ها از خودِ TTS (نسبت به شروعِ فایلِ خام) ⇒ نسبت به کلیپِ بریده
                 off = max(0.0, s0 - 0.04)
                 given = [{"w": c["w"], "s": round(max(0.0, c["s"] - off), 3), "e": round(max(0.0, c["e"] - off), 3)} for c in got["cues"]]
-            cues, src = word_cues(text, clip, secs, store=store, asr=asr, given=given)
+            listen = asr
+            if got.get("clock"):                      # گوشِ سیستمِ پردازش همین فایل را شنیده است: دوباره پرسیدن (یک کارِ تازه در صف) لازم نیست
+                off = max(0.0, s0 - 0.04)
+                known = [{**c, "s": max(0.0, c["s"] - off), "e": max(0.0, c["e"] - off)} for c in got["clock"]]
+                listen = lambda _path, known=known: known      # noqa: E731
+            cues, src = word_cues(text, clip, secs, store=store, asr=listen, given=given)
             clips[i] = {"path": clip, "seconds": secs, "cues": cues}
             sources.append(src)
             engines.add(got.get("engine", ""))

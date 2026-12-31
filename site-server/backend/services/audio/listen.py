@@ -6,6 +6,7 @@
 روند:
     check_for(متن)  ⇒ payload["check"]   پیش از صف (node_audio.NodeMossProvider، voice_clone.enqueue_tts، studio.generate_speech)
     heard_of(job)   ⇒ {"takes","score","wrong","heard"}   بعد از کار؛ عاملِ پیش از ۲٫۶۰ یا نبودِ مدلِ شنیدن ⇒ None و همه‌چیز مثلِ پیش
+    clock_of(job)   ⇒ [{"w","s","e"}]   زمانِ هر واژه برای زیرنویسِ موشن (عاملِ پیش از ۲٫۶۹ ⇒ [])
     warning(heard)  ⇒ جملهٔ هشدار برای پنل          remember(store, heard) ⇒ فهرستِ «مشکل‌دار» (منبعِ ASR)
 
 همتای InstAI: `instai/voicetone/hear.py`. هیچ تابعی اینجا خطا بیرون نمی‌دهد: شنیدن هرگز گفتار را متوقف نمی‌کند.
@@ -64,6 +65,20 @@ def heard_of(job) -> dict | None:
                 "wrong": [str(w)[:80] for w in (row.get("wrong") or [])][:12], "heard": str(row.get("heard") or "")[:600]}
     except (TypeError, ValueError):
         return None
+
+
+def clock_of(job) -> list[dict]:
+    """زمانِ هر واژهٔ گفتار، همان‌طور که سیستمِ پردازش شنید: [{"w", "s", "e"}] به ثانیه از سرِ فایل؛ نبود ⇒ []."""
+    result = getattr(job, "result", None) or {}
+    out = []
+    for row in ((result.get("meta") or {}).get("words") or [] if isinstance(result, dict) else [])[:2000]:
+        try:
+            s, e, w = float(row["s"]), float(row["e"]), str(row["w"]).strip()[:80]
+        except (TypeError, ValueError, KeyError):
+            continue
+        if w and 0 <= s <= e < 3600:
+            out.append({"w": w, "s": round(s, 2), "e": round(e, 2)})
+    return out
 
 
 def word_error(heard, text: str) -> float | None:

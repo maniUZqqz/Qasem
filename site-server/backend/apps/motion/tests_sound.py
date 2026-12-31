@@ -252,6 +252,22 @@ class Real(SimpleTestCase):
         clip = sound.cut_clip(raw, self.work / "c.wav", s, e)
         self.assertAlmostEqual(sound.duration_of(clip), e - s, delta=0.1)
 
+    def test_the_word_times_heard_with_the_speech_need_no_second_job(self):
+        """آزمون: زمانِ واژه‌ها که با خودِ گفتار آمده روی متنِ نوشته‌شده می‌نشیند و تشخیصِ گفتار دوباره صدا زده نمی‌شود."""
+        p = plan({"type": "kinetic_title", "duration": 2, "text": "شروع کنید", "narration": "شروع کنید"}, audio={"voice": {"on": True}})
+        wav = tone(self.work / "n.wav", 1.0, lead=0.5, tail=0.5)
+
+        def never(_path):
+            """کارِ دومی که نباید فرستاده شود."""
+            raise AssertionError("asked again")
+
+        res = sound.prepare(None, None, p, self.work / "o", asr=never,
+                            synth=lambda text, vid, name: {"path": wav, "engine": "moss", "clock": [{"w": "شروع", "s": 0.5, "e": 0.9}, {"w": "کنید", "s": 1.0, "e": 1.4}]})
+        self.assertEqual(res["info"]["voice"]["cue_source"], "asr")
+        cues = res["spec"]["scenes"][0]["cues"]
+        self.assertEqual([c["w"] for c in cues], ["شروع", "کنید"])
+        self.assertAlmostEqual(cues[1]["s"] - cues[0]["s"], 0.5, delta=0.02)
+
     def test_prepare_stretches_scenes_syncs_words_and_masters_at_minus_14_lufs(self):
         """آزمون: prepare صحنه‌ها را می‌کشد، واژه‌ها را هم‌گام می‌کند و روی ۱۴- LUFS مسترینگ می‌کند."""
         p = plan({"type": "kinetic_title", "duration": 2, "text": "برنامهٔ ورزشی شما در چند ثانیه", "narration": "برنامهٔ ورزشی شما در چند ثانیه"},

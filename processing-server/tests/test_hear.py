@@ -14,7 +14,9 @@ FAKE = textwrap.dedent('''
     print("loading"); print("READY cpu", flush=True)
     for line in sys.stdin:
         r = json.loads(line)
-        print("HEARD " + json.dumps({"text": open(r["file"], encoding="utf-8").read()}), flush=True)
+        text = open(r["file"], encoding="utf-8").read()
+        words = [{"w": w, "s": float(i), "e": i + 0.5} for i, w in enumerate(text.split())]
+        print("HEARD " + json.dumps({"text": text, **({"words": words} if r.get("words") else {})}), flush=True)
 ''')
 
 
@@ -117,6 +119,20 @@ class Takes(unittest.TestCase):
         r = hear.speak_checked(self.say_from(["a", "b"]), lambda p: None, "سلام دوست", self.out, texts=["سلام دوست"])
         self.assertEqual((r["takes"], r["score"], len(self.said)), (1, None, 1))
 
+    def test_the_words_of_the_take_that_stayed_are_timed_once(self):
+        """آزمون: زمانِ واژه‌ها فقط یک بار و از فایلِ نهایی گرفته می‌شود؛ گوشِ بی‌زمان کلیدِ words نمی‌گذارد."""
+        asked = []
+
+        def clock(path):
+            """ساعتِ ساختگی: متنِ همان فایلی که مانده."""
+            asked.append(path)
+            return [{"w": self.read(path), "s": 0.1, "e": 0.9}]
+
+        r = hear.speak_checked(self.say_from(["پروتئین کاشی بخور", "پروتئین کافی بخور"]), self.read, "پروتئین کافی بخور", self.out, texts=["x"], seed=1, clock=clock)
+        self.assertEqual((asked, r["words"][0]["w"]), ([self.out], "پروتئین کافی بخور"))
+        r = hear.speak_checked(self.say_from(["", "", "کافی"]), self.read, "کافی", self.out, texts=["x"], takes=1, clock=lambda p: [])
+        self.assertNotIn("words", r)
+
     def test_a_failing_retake_keeps_the_good_file(self):
         """آزمون: خطای برداشتِ دوم گفتار را نمی‌شکند؛ خطای برداشتِ اول خطای واقعی است."""
         r = hear.speak_checked(self.say_from(["کاشی"]), self.read, "کافی", self.out, texts=["کافی"], seed=1)
@@ -149,6 +165,7 @@ class EarProcess(unittest.TestCase):
         first = ear.proc.pid
         self.assertEqual(ear.hear(self.clip), "سلام دنیا")
         self.assertEqual(ear.proc.pid, first)
+        self.assertEqual(ear.clock(self.clip), [{"w": "سلام", "s": 0.0, "e": 0.5}, {"w": "دنیا", "s": 1.0, "e": 1.5}])
         ear.stop()
         self.assertIsNone(ear.proc)
 

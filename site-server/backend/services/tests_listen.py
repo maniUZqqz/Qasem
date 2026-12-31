@@ -46,6 +46,12 @@ class WhatComesBack(SimpleTestCase):
             self.assertIsNone(listen.heard_of(j))
         self.assertEqual(listen.warning(None), "")
 
+    def test_the_word_times_come_back_clean(self):
+        """زمانِ واژه‌ها از پاسخِ کار خوانده می‌شود؛ ردیفِ خراب کنار می‌رود و عاملِ قدیمی چیزی ندارد."""
+        rows = [{"w": "سلام", "s": 0.1, "e": 0.5}, {"w": "", "s": 1, "e": 2}, {"w": "x", "s": 3, "e": 1}, {"w": "y"}, {"w": "دوست", "s": "0.6", "e": 1}]
+        self.assertEqual(listen.clock_of(SimpleNamespace(result={"meta": {"words": rows}})), [{"w": "سلام", "s": 0.1, "e": 0.5}, {"w": "دوست", "s": 0.6, "e": 1.0}])
+        self.assertEqual([listen.clock_of(j) for j in (None, job(), SimpleNamespace(result=None))], [[], [], []])
+
     def test_a_wrong_word_becomes_one_persian_line(self):
         """هشدار نامِ واژه را می‌گوید و راه را نشان می‌دهد."""
         heard = listen.heard_of(job({"takes": 3, "score": 0.81, "wrong": ["کافی"], "heard": "کاشی"}))

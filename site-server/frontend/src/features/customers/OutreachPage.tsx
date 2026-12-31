@@ -12,7 +12,6 @@ import { useParams } from "react-router-dom";
 import { api, errorMessage } from "../../api/client";
 import Icon from "../../components/Icon";
 import {
-  Alert,
   Badge,
   Button,
   Card,
@@ -75,8 +74,6 @@ type Payload = {
   due: Prospect[];
   counts: { total: number; due: number; open: number; by_stage: Record<string, number> };
   stages: { value: string; label: string }[];
-  held: { title: string; why: string }[];
-  built_since: { title: string; note: string }[];
 };
 
 const EMPTY = {
@@ -397,31 +394,6 @@ export default function OutreachPage() {
           </div>
         )}
       </Card>
-
-      {/* --------------------------------------------- چه چیزی عمداً نیست */}
-      {data.built_since?.length > 0 && (
-        <Alert tone="ok" title="آنچه اضافه شد">
-          <ul className="mt-1 grid gap-1 text-sm">
-            {data.built_since.map((b) => (
-              <li key={b.title}>
-                <span className="font-medium">{b.title}</span> — {b.note}
-              </li>
-            ))}
-          </ul>
-        </Alert>
-      )}
-
-      <div className="mt-3">
-        <Alert tone="info" title="آنچه عمداً ساخته نشده">
-          <ul className="mt-1 grid gap-1 text-sm">
-            {data.held.map((h) => (
-              <li key={h.title}>
-                <span className="font-medium">{h.title}</span> — {h.why}
-              </li>
-            ))}
-          </ul>
-        </Alert>
-      </div>
     </div>
   );
 }

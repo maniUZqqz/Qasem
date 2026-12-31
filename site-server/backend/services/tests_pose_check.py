@@ -229,6 +229,21 @@ class ClipOfAPerson(SimpleTestCase):
                     f["people"] = []
             self.assertEqual(guard_core.plan_repair(guard_core.analyze(film)).action, action)
 
+    def test_a_speaker_who_slides_out_of_the_side_is_no_good(self):
+        """نیمی از صورتِ گوینده از کنارِ قاب بریده شد (نمای ۲۰۱ ِ «دفترچهٔ سینا»)؛ کمی جابه‌جا شدن، گذشتن در نمای باز و پشت کردن ایراد نیست."""
+        from services.video import guard_core
+
+        for face, last, turn, found in ((124, 560, False, True), (124, 430, False, True), (124, 330, False, False), (40, 560, False, False), (124, 300, True, False)):
+            film = {"fps": 16.0, "width": 480, "height": 832, "frames": []}
+            for i in range(81):
+                mid = 240 + min(20, max(0, i - 40)) / 20 * (last - 240)
+                seen = mid - face / 2 < 460 and not (turn and i > 60)          # چهره‌ای که کامل بیرون رفت دیگر پیدا نمی‌شود
+                film["frames"].append({"people": [], "faces": [{"box": [mid - face / 2, 100, min(480, mid + face / 2), 100 + face]}] if seen else [], "objects": [], "flow": {"bad": 0.0}})
+            report = guard_core.analyze(film)
+            self.assertEqual(any(w["acting"] and w["kind"] == "head" for w in report["windows"]), found, (face, last, turn))
+            if found:
+                self.assertEqual([guard_core.plan_repair(report, need_seconds=s).action for s in (0, 5)], ["TRIM", "REGENERATE"])
+
     def test_a_third_hand_in_the_middle_is_rebuilt(self):
         plan = self.plan(more=(32, 48))
         self.assertEqual((plan.action, plan.kinds), ("REBUILD", ["more_hands"]))

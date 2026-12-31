@@ -134,6 +134,8 @@ class SenseTests(SimpleTestCase):
         self.assertEqual(sense.no_repeats([head, bare, CTA]), [head, bare, CTA])                       # فیلم زیرِ سه صحنه نمی‌رود
         told = {**bare, "subtitle": "فدراسیونِ جهانی گزارش داد"}
         self.assertEqual(sense.no_repeats([head, told, cards, CTA]), [head, told, cards, CTA])
+        name, said = {"type": "kinetic_title", "duration": 3, "text": "مربیِ فعال"}, {"type": "kinetic_title", "duration": 3, "text": "وزنه‌ات را بنویس"}
+        self.assertEqual(sense.no_repeats([head, cards, name, said, CTA]), [head, cards, said, CTA])           # نامِ یک چیز حرف نیست؛ جمله می‌ماند
 
     def test_one_story_and_the_rest_with_their_own_sources(self):
         """زیرِ خبرِ هاکی، کشتی و پاراگلایدر آمده بود با یک منبع؛ خبرهای دیگر صحنه و منبعِ خودشان را دارند."""

@@ -193,6 +193,7 @@ def build_video_script_prompt(
     """پرامپت را می‌سازد: تعدادِ صحنه از مدتِ کل و مدتِ قطعه، زبانِ گفتار، هدف و دادهٔ محصول."""
     narration_lang = NARRATION_LANGUAGES.get(language, NARRATION_LANGUAGES["fa"])
     scene_count = max(1, min(MAX_SCENES, total_duration // segment_duration))
+    from services.ai.prompts import on_camera
     from services.video.scene_state import is_service
 
     service = is_service(product)
@@ -246,6 +247,7 @@ def build_video_script_prompt(
         "during the shot, starting from that picture: the video model already sees the picture, so do not describe it again.\n"
         + _people_rule(service)
         + ("" if service else _PLACE_RULE)
+        + on_camera.rule(objective, product, scene_count)
         + f"- narration: {narration_lang}, and it MUST fit the scene when spoken. Budget "
         f"2 words per second: at most {max(4, int(segment_duration * 2.1))} "
         f"words (about {max(16, int(segment_duration * 9.5))} letters) for this scene — ONE short sentence. "

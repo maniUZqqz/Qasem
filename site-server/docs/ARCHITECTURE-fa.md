@@ -1023,3 +1023,11 @@ SPA با React 18 + TypeScript + Vite + Tailwind 4، زیرِ `/panel/` (`vite.c
 
 همتای InstAI ۰٫۴۴: `instai/remote/packing.py`، `instai/remote/agent.py` ⇐ `Pace`، `_send_file` و `download_inputs`، `instai/jobs/worker_api.py` ⇐ `_output_piece`.
 آزمون‌ها: `processing/tests/test_outbox.py`، `processing/tests/test_data_and_update.py`، `apps/compute/tests_platform.py`، `apps/content/tests_audio_studio.py`، `apps/design_studio/tests_market2.py`.
+
+## سفارش چه کسی و چه حرکتی را می‌خواهد؟ (۱۴۰۵/۱۰/۱۰)
+
+سه چیز از خودِ جملهٔ سفارش خوانده می‌شود، بی مدل:
+
+- **چه کسی حرف می‌زند؟** `services/video/presenter_look.py` (`seats`، `names_someone`؛ مشترک با InstAI) می‌گوید گوینده در کدام صحنه رو به دوربین است و آیا آدمی نام برده شده. «برای باغداران» مخاطب است، نه آدمِ فیلم. `services/ai/prompts/on_camera.py` همین را به پرامپت می‌گوید و بعد از سناریو، «گوینده در تصویر» را برای همان صحنه روشن می‌کند. دلیل: سناریوی ۶۱ باغدارِ سفارش را حذف کرده بود، چون کالا پوشیدنی نیست.
+- **کدام حرکت؟** `services/ai/prompts/moves.py`: عضوِ نام‌برده («گردن و شانه») جلوتر از موقعیت («پشتِ میز») است، و «یک حرکت» یعنی فقط یکی. دلیل: در سناریوی ۶۰ برای گردن، کششِ لگن آمده بود.
+- **چه چیزی در تصویر نباشد؟** `services/video/framing.py` (مشترک): آینه (بازتاب آدمِ دوم می‌شود) و دستِ یکی روی تنِ دیگری (دستِ سوم می‌آورد) از متنِ صحنه کنار می‌رود.

@@ -648,7 +648,11 @@ def without_people_text(text: str) -> str:
         if len(" ".join(head).split()) >= 2:
             kept.append(" ".join(head).rstrip(".;,!? ") + ("," if clause.rstrip().endswith(",") else ""))
     out = " ".join(kept).strip().rstrip(",;").strip()
-    return out
+    return _LEFT_OVER.sub("", out).strip()
+
+
+#: «A farmer, looking directly at the camera. The sprinkler …»: آدم رفت و «looking directly at the camera.» تنها مانده بود (سناریوی ۶۱ اباوان)
+_LEFT_OVER = re.compile(r"(?:(?<=^)|(?<=[.!?] ))(?:now |then )?(?:looking|facing|smiling|talking|speaking|gesturing|nodding|waving|pointing)\b[^.]*\b(?:camera|viewers?|lens)\b[^.]*(?:\.\s*|$)", re.IGNORECASE)
 
 
 def without_people(state: "SceneState | None") -> "SceneState | None":
@@ -914,6 +918,8 @@ def compile_prompt(
     if attempt > 1 and not on_camera and any(c in _SIMPLIFY_MOTION_FOR for c in causes):
         motion = SIMPLE_MOTION_PERSON if people and is_service(product) else SIMPLE_MOTION
     motion = _trim_words(motion, MOTION_WORD_BUDGET)
+    if people:                                              # دست روی شانهٔ دیگری دستِ سوم می‌کشد: عکس و حرکت هر دو همان متنِ تازه را می‌گیرند
+        scene_text, motion = framing.touching(scene_text), framing.touching(motion)
     if people and motion and not on_camera:                 # گوینده دوربینِ ثابتِ خودش را دارد
         # تکه‌ای که چیزِ نبوده‌ای را می‌آورد (غبار، عینک، حیوان) کنار می‌رود؛ کارِ اصلی، که شاید خودِ کاربر نوشته، می‌ماند
         seen = " ".join(str(x) for x in (getattr(scene, "visual_prompt", ""), visual, state, product_name, getattr(product, "name", "")) if x)

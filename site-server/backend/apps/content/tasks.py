@@ -33,7 +33,7 @@ from services.research import news as real_news
 from services.ai import modest, modest_check, providers
 from services.ai.gateway import text_provider
 from services.ai.prompts import captions as caption_prompts
-from services.ai.prompts import cast, moves
+from services.ai.prompts import cast, moves, on_camera
 from services.ai.prompts.tips import with_tips
 from services.ai.prompts import image_studio as image_prompts
 from services.ai.prompts import video_script as script_prompts
@@ -497,6 +497,11 @@ def generate_video_script_task(self, job_id, product_id, total_duration=30, obje
         cast.fix(parsed["scenes"], lambda text: recorded_json_call(
             job=job, store=product.store, task_type=AIRequest.TaskType.REASONING, prompt_id=cast.PROMPT_ID, prompt_version=cast.PROMPT_VERSION, provider=provider,
             models=reasoning_models, prompt=text, system=cast.SYSTEM, validate=cast.valid, validation_message="فهرستِ آدم‌های فیلم ناقص بود")[0])
+
+        # «در پایان همان مربی رو به دوربین دعوت می‌کند»: گویندهٔ در تصویر از خودِ سفارش روشن می‌شود
+        speaking = on_camera.mark(parsed["scenes"], objective, product)
+        if speaking:
+            parsed["repairs"] = [*(parsed.get("repairs") or []), *speaking]
 
         # گفتاری که از صحنه‌اش بلندتر است همین جا کوتاه می‌شود، تا متنِ پنل همان باشد که گوینده می‌خواند و آخرش بریده نشود
         shortened = narration.fit_script(parsed["scenes"], store=product.store, job=job)
@@ -1229,7 +1234,7 @@ def _flux_anchor(client, scene, out_dir, *, product_image_path=None, state=None,
         shoot = pose_check.natural(shoot, store=scene.script.store)
 
     # همهٔ این کلیپ از روی همین فریم ساخته می‌شود: پوششِ آدمش پیش از ده دقیقه کارِ Wan وارسی می‌شود
-    drawn = positive if guide or speaker or product_image_path else framing.bed(positive)              # آدمِ خوابیده: سر روی بالش و پتو تا سینه
+    drawn = positive if guide or speaker or product_image_path else framing.bed(framing.touching(positive))              # آدمِ خوابیده: سر روی بالش و پتو تا سینه
     made = modest_check.covered_image(shoot, scene.script.store, drawn, loosen=image_prompts.loosens(product))[0]
     if guide or speaker or not product_image_path:
         same_person.keep(out_dir, scene, made)

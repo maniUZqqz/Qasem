@@ -272,6 +272,14 @@ class ClipOfAPerson(SimpleTestCase):
                       "He takes a bottle and pours milk"):
             self.assertEqual(framing.kept("he smiles", scene), "he smiles", scene)
 
+    def test_a_hand_on_another_person_is_two_people_without_a_long_arm(self):
+        """«دست روی شانهٔ او» دستِ سوم می‌کشید؛ عکس و حرکت هر دو همان متنِ تازه را می‌گیرند."""
+        from services.video import framing
+
+        self.assertIn("stand face to face, seen from the side, and shake hands, smiling", framing.touching("The first man puts a hand on the second man's shoulder, smiling."))
+        self.assertIn("their arms relaxed at their sides", framing.scene("The woman rests her hand on the man's shoulder."))
+        self.assertEqual(framing.touching("The coach places one hand on the bar."), "The coach places one hand on the bar.")
+
     def test_a_barbell_is_drawn_whole_in_a_wide_picture(self):
         """هالتر در نمای نزدیک دو تکه کشیده می‌شد (۵ عکس از ۶)؛ در نمای باز با جملهٔ «یک میلهٔ راست» درست می‌آید."""
         from services.video import framing

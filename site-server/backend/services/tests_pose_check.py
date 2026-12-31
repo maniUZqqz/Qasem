@@ -62,6 +62,34 @@ class DrawAgain(SimpleTestCase):
             self.assertIsNone(pose_check.measure("a.png", "b.png"))
 
 
+class SmallOnTheWay(SimpleTestCase):
+    """عکسِ وارسی سبک به سیستمِ پردازش می‌رود (خطِ کند، ۱۴۰۵/۱۰/۱۰)."""
+
+    def test_one_picture_travels_as_a_small_clip_of_two_frames(self):
+        import tempfile
+        from types import SimpleNamespace
+
+        from PIL import Image
+
+        sent = {}
+
+        def enqueue(kind, payload, files, **_k):
+            """کلیپِ فرستاده‌شده را می‌سنجد و بعد کار را می‌اندازد."""
+            clip = Path(files["clip.mp4"])
+            sent.update(size=clip.stat().st_size, frames=len(pose_check._run([pose_check.FFMPEG, "-v", "error", "-i", str(clip), "-f", "framemd5", "-"]).stdout.split("\n0,")) - 1)
+            raise RuntimeError("enough")
+
+        with tempfile.TemporaryDirectory() as d:
+            photo = Path(d) / "a.png"
+            Image.effect_noise((832, 1472), 24).convert("RGB").save(photo)
+            with mock.patch("services.video.autofix.available", return_value=True), mock.patch("apps.compute.services.enqueue", side_effect=enqueue):
+                self.assertIsNone(pose_check.look([photo]))
+            old = Path(d) / "old.mp4"
+            pose_check._run([pose_check.FFMPEG, "-y", "-loop", "1", "-framerate", "16", "-t", "0.125", "-i", str(photo), "-c:v", "libx264", "-crf", "8", "-g", "1", "-pix_fmt", "yuv420p", str(old)])
+            self.assertLess(sent["size"] * 2, old.stat().st_size)
+        self.assertEqual(sent["frames"], 2)
+
+
 class Held(SimpleTestCase):
     """گوینده می‌گوید «نگه دارید»: سر یا دست نباید وسطِ کلیپ به حالتِ عادی برگردد (فیلمِ ۵۶)."""
 

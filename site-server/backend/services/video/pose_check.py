@@ -34,6 +34,9 @@ AGAIN = 2
 UNSURE = 0.5
 #: بیشترین ماندن در صفِ سرورِ پردازش برای یک سنجش (ثانیه)
 QUEUE_S = 600
+#: فشرده‌سازیِ کلیپِ کوتاهِ وارسی: همان کیفیتِ کلیپ‌های واقعی. با «بی‌افت و هر قاب جدا» (crf 8، g 1) یک عکس ۸۵۰ کیلوبایت می‌شد و روی خطِ کند
+#: چند دقیقه در راه بود؛ حالا ۲۳۰ کیلوبایت است و موتور همان را می‌بیند (PSNR ۴۵٫۵، ۱۴۰۵/۱۰/۱۰)
+PACK = ("-c:v", "libx264", "-crf", "16", "-pix_fmt", "yuv420p")
 
 
 def enabled() -> bool:
@@ -57,7 +60,7 @@ def look(pictures, *, store=None) -> list[dict] | None:
             with Image.open(path) as im:
                 im.convert("RGB").resize(size).save(work / f"f{i}.png")
         clip = work / "clip.mp4"
-        _run([FFMPEG, "-y", "-framerate", "16", "-i", str(work / "f%d.png"), "-c:v", "libx264", "-crf", "8", "-g", "1", "-pix_fmt", "yuv420p", str(clip)])
+        _run([FFMPEG, "-y", "-framerate", "16", "-i", str(work / "f%d.png"), *PACK, str(clip)])
         row = compute.enqueue(autofix.KIND, {"videos": ["clip.mp4"]}, {"clip.mp4": str(clip)}, store=store, origin="posecheck",
                               priority=autofix.SCAN_PRIORITY, timeout_s=autofix.SCAN_TIMEOUT_S)
         row = compute.wait(row, row.timeout_s, queue_s=QUEUE_S)

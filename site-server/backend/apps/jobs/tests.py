@@ -98,6 +98,34 @@ class StaleJobReapingTests(APITestCase):
         self.assertEqual(dead.state, Job.State.FAILED)
         self.assertIn("نیمه‌کاره", dead.error)
 
+    def _on_node(self, job, state, finished_ago=None):
+        """کارِ گرهٔ وصل به یک کارِ فروشگاه."""
+        from apps.compute.models import ComputeJob
+
+        done = timezone.now() - timedelta(seconds=finished_ago) if finished_ago is not None else None
+        return ComputeJob.objects.create(kind="comfy.graph", state=state, job_ref=job.id, finished_at=done)
+
+    def test_a_film_still_being_made_on_the_processing_pc_is_not_dead(self):
+        """آزمون: تا کارِ گره باز است یا تازه تمام شده، کارِ ساکت «رها شده» نمی‌خورد (کارِ ۴۷۸، ۱۴۰۵/۱۰/۱۰)."""
+        old = staleness.running_stale_seconds() + 60
+        for state, ago in (("RUNNING", None), ("QUEUED", None), ("COMPLETED", 120)):
+            with self.subTest(state=state):
+                job = self._job(Job.State.PROCESSING, old, Job.Type.VIDEO_GENERATION)
+                self._on_node(job, state, ago)
+                self.assertEqual(staleness.reap(Job.objects.filter(pk=job.pk)), 0)
+                job.refresh_from_db()
+                self.assertEqual(job.state, Job.State.PROCESSING)
+
+    def test_node_work_finished_long_ago_does_not_keep_a_dead_job(self):
+        """آزمون: کارِ گره خیلی وقت پیش تمام شده و کارگر مرده ⇒ مثلِ قبل ناموفق می‌شود؛ کارِ گرهٔ دیگری هم به حسابش نیست."""
+        old = staleness.running_stale_seconds() + 60
+        dead, other = self._job(Job.State.PROCESSING, old), self._job(Job.State.RUNNING, 5)
+        self._on_node(dead, "COMPLETED", old)
+        self._on_node(other, "RUNNING")
+        self.assertEqual(staleness.reap(Job.objects.filter(pk=dead.pk)), 1)
+        dead.refresh_from_db()
+        self.assertEqual(dead.state, Job.State.FAILED)
+
     def test_queued_job_nobody_picked_up_is_failed(self):
         """آزمون: کارِ صف‌مانده که کسی برنداشت ناموفق می‌شود."""
         dead = self._job(Job.State.QUEUED, staleness.queued_stale_seconds() + 60)

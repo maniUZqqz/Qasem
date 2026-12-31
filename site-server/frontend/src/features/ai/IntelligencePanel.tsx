@@ -115,8 +115,7 @@ export default function IntelligencePanel({ productId }: { productId: number }) 
 
       {!intelligence && !running && (
         <p className="text-sm text-slate-400">
-          هنوز تحلیلی انجام نشده. دکمه «تحلیل با هوش مصنوعی» را بزنید (نیازمند اتصال به Ollama در
-          سیستم اصلی).
+          هنوز تحلیلی انجام نشده. دکمه «تحلیل با هوش مصنوعی» را بزنید.
         </p>
       )}
 

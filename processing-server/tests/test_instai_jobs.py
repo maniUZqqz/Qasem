@@ -135,6 +135,21 @@ class Finding(Base):
         self.assertEqual(IJ.find_folders(dict(self.env, NM_INSTAI_DIR=old))[0], old)
         self.assertEqual(IJ.find_folders(self.env, remembered=old)[0], old)            # the remembered one is kept while it is still InstAI
 
+    def test_a_changed_note_is_followed_without_a_restart(self):
+        """آزمون: یادداشتِ عوض‌شده از نگاهِ بعد گرفته می‌شود و عامل آن را با پوشهٔ قبلی بازنویسی نمی‌کند؛ یادداشتِ خراب ⇒ همان پوشهٔ قبلی."""
+        one = make_instai(os.path.join(self.desk, "Instai-try"), "0.12.1")
+        two = make_instai(os.path.join(self.desk, "Instai-live"), "0.12.1")
+        svc = self.service(NM_INSTAI_SYNC="0")
+        svc.remember(one)
+        svc.tick()
+        self.assertEqual(svc.folder, one)
+        svc.remember(two)
+        svc.tick()
+        self.assertEqual((svc.folder, svc.remembered()), (two, two))
+        svc.remember(os.path.join(self.desk, "gone"))
+        svc.tick()
+        self.assertEqual(svc.folder, two)
+
     def test_nothing_found(self):
         """آزمون: «nothing found»"""
         self.assertEqual(IJ.find_folders(self.env), [])

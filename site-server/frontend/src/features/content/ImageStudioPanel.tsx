@@ -108,7 +108,7 @@ export default function ImageStudioPanel({ product, brief = "" }: { product: Pro
 
   return (
     <Card>
-      <SectionTitle>🎨 استودیوی تصویر (FLUX)</SectionTitle>
+      <SectionTitle>🎨 استودیوی تصویر</SectionTitle>
       <ErrorBox message={runner.error} />
       <BrandTemplatesCard storeId={String(product.store)} />
 

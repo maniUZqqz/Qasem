@@ -11,13 +11,15 @@ Nothing can rescue such a row, so it is marked FAILED as soon as anyone looks
 at it. Two different clocks are used:
 
 * RUNNING — the task reported progress at least once; it is dead only after
-  longer than the slowest possible single AI call could take.
+  longer than the slowest possible single AI call could take. Work it sent to a
+  processing PC counts as a sign of life too (`alive_on_a_node`): one film
+  segment behind a busy card and a slow line is quiet for over 40 minutes.
 * QUEUED  — nobody ever picked it up. A worker takes a job in milliseconds, so
   a long QUEUED age means the queue is not being consumed at all.
 """
 # ── نقشهٔ فایل (خودکار؛ با تغییرِ ساختار به‌روز کنید) ──
-# اجزای اصلی: running_stale_seconds، queued_stale_seconds، gpu_queued_stale_seconds، stale_filter، reap، reap_on_start
-# وابسته به: jobs.models
+# اجزای اصلی: running_stale_seconds، queued_stale_seconds، gpu_queued_stale_seconds، stale_filter، alive_on_a_node، reap، reap_on_start
+# وابسته به: compute.models، jobs.models
 # توسط: content.tasks، content.views، jobs.apps، jobs.views
 # آزمون‌ها: compute.tests_queue، content.tests_incremental، jobs.tests، jobs.tests_machine و 1 مورد دیگر
 import logging
@@ -143,6 +145,29 @@ def stale_filter() -> Q:
     return running_too_long | queued_too_long | render_queued_too_long
 
 
+def alive_on_a_node(jobs) -> set:
+    """شناسهٔ کارهایی که نشانهٔ زندگی‌شان روی سیستمِ پردازش است: کارِ گره‌شان هنوز باز است، یا تازه تمام شده.
+    ورودی: jobs (فهرستِ Job)؛ خروجی: set از idها؛ هرگز خطا نمی‌دهد (خطا ⇒ مجموعهٔ خالی، یعنی قاعدهٔ قدیمی).
+
+    چرا (۱۴۰۵/۱۰/۱۰، کارِ ۴۷۸): یک قطعهٔ فیلم با خطِ ضعیف و کارتِ شلوغ بیشتر از چهل دقیقه بی تغییرِ برچسب می‌ماند.
+    سطرِ خودِ کار ساکت بود و «رها شده» خورد، در حالی که سیستمِ پردازش همان لحظه داشت همان قطعه را می‌ساخت."""
+    ids = [job.id for job in jobs]
+    if not ids:
+        return set()
+    try:
+        from apps.compute.models import ComputeJob
+
+        lately = timezone.now() - timedelta(seconds=running_stale_seconds())
+        return set(
+            ComputeJob.objects.filter(job_ref__in=ids)
+            .filter(~Q(state__in=ComputeJob.FINAL) | Q(finished_at__gte=lately))
+            .values_list("job_ref", flat=True)
+        )
+    except Exception as exc:  # noqa: BLE001 — صفِ پردازش نبود ⇒ فقط ساعتِ خودِ کار
+        logger.debug("Node check skipped while reaping: %s", exc)
+        return set()
+
+
 def reap(queryset=None) -> int:
     """Mark every dead job in `queryset` (default: all jobs) as FAILED.
 
@@ -162,6 +187,9 @@ def reap(queryset=None) -> int:
         logger.debug("Job reaping skipped: %s", exc)
         return 0
 
+    # کارِ در صف را هیچ کارگری برنداشته؛ فقط کارِ شروع‌شده می‌تواند روی گره زنده باشد
+    alive = alive_on_a_node([job for job in dead if job.state != Job.State.QUEUED])
+    dead = [job for job in dead if job.id not in alive]
     for job in dead:
         message = (
             QUEUED_STALE_MESSAGE if job.state == Job.State.QUEUED else RUNNING_STALE_MESSAGE

@@ -562,7 +562,9 @@ class Service:
         فراخوانی می‌کند: find_folders, self.remember, inspect_folder, self._derive, _now, self.sync_on….
         """
         now = now if now is not None else _now()
-        folders = find_folders(self.env, self.folder or self.remembered())
+        # اول یادداشت (instai-node.json)، بعد پوشهٔ همین اجرا: رایانه‌ای که دو نسخه دارد (آزمایشی و سایتِ اصلی) با عوض کردنِ همان یک خط، بی خاموش و روشن
+        # کردنِ عامل، از نگاهِ بعد پوشهٔ درست را نگه می‌دارد؛ قبلاً حافظهٔ عامل یادداشت را هر دو دقیقه برمی‌گرداند.
+        folders = find_folders(self.env, next((d for d in (self.remembered(), self.folder) if is_instai_dir(d)), ""))
         self.others = folders[1:]
         self.checked_at = now
         if not folders:

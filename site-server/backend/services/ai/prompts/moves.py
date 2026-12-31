@@ -115,6 +115,31 @@ MOVES: tuple[tuple[str, str, str, str, str], ...] = (
      "stands with his feet apart and turns his upper body to one side, both arms bent in front of his chest, in a bright gym", "twist"),
 )
 
+#: شروعِ فیلمِ «یک حرکت»: چرا این حرکت لازم است. (واژه‌های سفارش، جمله، تصویر، حرکت)؛ اولین ردیفی که بخورد. جمله‌ها ادعای درمان ندارند
+HOOKS: tuple[tuple[str, str, str, str], ...] = (
+    (r"گردن|شانه|کتف|سینه", "ساعت‌ها پشتِ میز، گردن و شانه را خسته می‌کند.",
+     "sits at a wooden desk and rubs the back of his neck with one hand, other hand resting on the desk, in a home office",
+     "he slowly rubs the back of his neck and rolls his shoulders a little, his eyes half closed, he breathes out, the camera pushes in very slowly"),
+    (r"کمر|لگن|ستون فقرات|باسن|پشت ?میز|اداره|نشستن", "ساعت‌ها نشستن، کمر و لگن را خسته می‌کند.",
+     "sits at a wooden desk, one hand on his lower back, other hand resting on the desk, in a home office",
+     "he leans back a little and straightens his back slowly, his eyes half closed, he breathes out, the camera pushes in very slowly"),
+    (r"پا|ران|ساق|زانو|همسترینگ|دویدن", "بعد از تمرین، پاها سنگین و خسته‌اند.",
+     "walks slowly on a path in a green park, both arms relaxed at his sides, a little tired after a run, seen from the front",
+     "he walks slowly toward the camera, breathes out and slows down, leaves move in the wind, the camera stays still"),
+    (r"", "تمرینِ امروز فقط چند دقیقه وقت می‌خواهد.",
+     "stands upright, both arms relaxed at his sides, ready to start, in a bright room with large windows",
+     "he breathes in, rolls his shoulders back and looks ahead, the camera pushes in very slowly"),
+)
+CALM = "آرام انجامش بدهید و نفستان را حبس نکنید."
+
+
+def hook_for(objective: str) -> Tip:
+    """صحنهٔ شروعِ فیلمی که یک حرکت را یاد می‌دهد، با همان مردِ حرکت. ورودی: سفارش؛ خروجی: Tip."""
+    text = _plain(objective)
+    _words, said, picture, motion = next(h for h in HOOKS if re.search(rf"(?<!\w)(?:{h[0]})(?!\w)" if h[0] else "", text))
+    return Tip(said, f"{_MAN} {picture}, {_LOOK}", motion, True)
+
+
 _ASKED = re.compile(r"حرکت|کشش|نرمش|گرم ?کردن|سرد ?کردن|اسکات|پلانک|تمرین\w* (?:های )?(?:خانگی|کششی|قدرتی|بدون|بی)|stretch|warm[- ]?up|exercise", re.I)
 #: سفارشِ بلند وقتی «حرکت می‌خواهد» که یادش بدهد یا چندتا بخواهد؛ داستانی که وسطش «گرم کردن» آمده حرکت نمی‌خواهد (۱۴۰۵/۱۰/۰۹: سه نرمش وسطِ داستان نشسته بود)
 _TEACH = re.compile(r"(?:\d|[۰-۹]|(?<!\w)(?:یک|دو|سه|چهار|پنج|شش|هفت|هشت|ده|چند))\s*(?:تا\s*)?(?:حرکت|تمرین|کشش|نرمش)|آموزش|یاد ?(?:بد|می ?ده)|نشان (?:بد|می ?ده)|چطور|چگونه|بهترین (?:حرکت|تمرین|نرمش)|\b(?:how to|show|teach|\d+ (?:moves|exercises|stretches))\b", re.I)

@@ -4,7 +4,7 @@ from unittest import mock
 
 from django.test import SimpleTestCase
 
-from services.ai.prompts import moves, on_camera
+from services.ai.prompts import moves, on_camera, video_script
 from services.video import framing, presenter_look, scene_state
 
 NECK = "یک حرکتِ کششیِ ساده برای گردن و شانه، برای کارمندی که پشتِ میز می‌نشیند؛ در پایان همان مربی رو به دوربین دعوت می‌کند"
@@ -94,3 +94,48 @@ class LeftoverTests(SimpleTestCase):
                            ("She looks at herself in the bathroom mirror, smiling", "She looks ahead, smiling"), ("A man looks into the mirror and lifts a dumbbell", "A man looks ahead and lifts a dumbbell"),
                            ("A round table in a cafe", "A round table in a cafe")):
             self.assertEqual(framing.scene(text), want)
+
+
+class OneMoveStoryTests(SimpleTestCase):
+    """سناریوی ۶۳ چغر: صحنهٔ وسط از «هدف‌گذاری» می‌گفت و گویندهٔ آخر خانمی بود که حرکت را نشان نداده بود."""
+
+    def _film(self, *said, order=NECK):
+        tip = moves.for_objective(order, 3, "باشگاه", 5)
+        scenes = [_scene("An Iranian woman in a headscarf writes in a notebook, sitting at a table in a bright, airy gym.", s) for s in said]
+        for s in scenes:
+            if s["narration"] == "TIP":
+                s["narration"] = str(tip[0])
+                video_script._show_tip(s, tip[0])
+        return tip, scenes
+
+    def test_the_film_is_why_the_move_and_the_invitation(self):
+        tip, scenes = self._film("TIP", "هدف‌گذاریِ دقیق، اولین قدم برای رسیدن به نتیجه است.", "همین امروز با چغر شروع کنید!")
+        self.assertTrue(video_script._one_move(scenes, tip[0], NECK))
+        self.assertEqual([s["narration"] for s in scenes], ["ساعت‌ها پشتِ میز، گردن و شانه را خسته می‌کند.", str(tip[0]), "همین امروز با چغر شروع کنید!"])
+        self.assertIn("rubs the back of his neck", scenes[0]["visual_prompt"])
+        self.assertIsNotNone(moves.guide_for(scenes[1]["visual_prompt"]))
+        with _kind(True):
+            on_camera.mark(scenes, NECK, SimpleNamespace())
+        self.assertEqual(len({scene_state.person_look(on_camera._Text(s)) for s in scenes}), 1)          # همان مرد در هر سه صحنه
+
+    def test_a_scene_about_the_order_stays(self):
+        tip, scenes = self._film("کارمندی که پشتِ میز می‌نشیند گردن خسته‌ای دارد.", "ریکاوری مهم است.", "با چغر شروع کنید!")
+        video_script._one_move(scenes, tip[0], NECK)
+        self.assertEqual([s["narration"] for s in scenes], ["کارمندی که پشتِ میز می‌نشیند گردن خسته‌ای دارد.", str(tip[0]), "با چغر شروع کنید!"])
+
+    def test_a_longer_film_and_a_move_in_the_last_scene(self):
+        tip, scenes = self._film("ریکاوری مهم است.", "هدف داشته باشید.", "عادت بسازید.", "TIP")
+        video_script._one_move(scenes, tip[0], NECK)
+        self.assertEqual([s["narration"] for s in scenes], [str(moves.hook_for(NECK)), str(tip[0]), moves.CALM, ""])   # جای دعوت خالی می‌ماند؛ `_say_the_invitation` پرش می‌کند
+        self.assertEqual(len({id(s) for s in scenes}), 4)
+
+    def test_every_opening_is_sayable_and_its_picture_fits(self):
+        from services.audio import narration
+
+        for words, said, *_ in moves.HOOKS:
+            order = f"یک حرکتِ ساده برای {(words or 'همه').split('|')[0]}"
+            hook = moves.hook_for(order)
+            self.assertTrue(narration.fits(str(hook), 5.0), hook)
+            self.assertLessEqual(len(hook.picture.split()), scene_state.SCENE_WORD_BUDGET, hook.picture)
+            self.assertIsNone(moves.guide_for(hook.picture))
+        self.assertTrue(narration.fits(moves.CALM, 5.0))

@@ -24,6 +24,13 @@ class SpecValidation(SimpleTestCase):
         self.assertFalse(sc["steps"][0].get("text"))
         self.assertTrue(sc["steps"][1]["text"])
 
+    def test_a_crowded_chart_lies_down(self):
+        """آزمون: شش ستون با «۲۶ خانواده» روی هم می‌افتاد؛ نمودار خوابیده می‌شود. سه ستون با «٪» ایستاده می‌ماند."""
+        chart = lambda n, unit, **kw: specs.normalize_scene({"type": "bar_chart", "duration": 5, "title": "گروه‌ها", "unit": unit, "bars": [{"label": f"گروهِ {i}", "value": 20 + i} for i in range(n)], **kw})      # noqa: E731
+        self.assertTrue(chart(6, "خانواده", horizontal=False)["horizontal"])
+        self.assertFalse(chart(3, "٪", horizontal=False)["horizontal"])
+        self.assertFalse(chart(6, "خانواده", horizontal=False, show_values=False)["horizontal"])
+
     def test_every_template_of_every_style_validates(self):
         """آزمون: هر قالبِ هر سبک اعتبارسنجی می‌شود."""
         for tpl in specs.TEMPLATES:

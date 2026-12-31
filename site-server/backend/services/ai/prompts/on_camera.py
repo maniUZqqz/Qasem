@@ -44,6 +44,20 @@ def rule(objective: str, product, count: int) -> str:
     )
 
 
+def _same_person(scenes: list[dict], at: int) -> str:
+    """جملهٔ ظاهرِ گوینده از صحنه‌های دیگر: اول کسی که حرکت را نشان می‌دهد («همان مربی»)، بعد کسی که بیشتر دیده می‌شود، بعد نزدیک‌ترین؛ نبود ⇒ ''."""
+    from services.video import scene_state
+
+    others = sorted((n for n in range(len(scenes)) if n != at), key=lambda n: (abs(n - at), n))
+    looks = {n: scene_state.person_look(_Text(scenes[n])) for n in (*others, at)}
+    seen = [n for n in others if looks[n]] or [n for n in (at,) if looks[n]]
+    if not seen:
+        return ""
+    shows = [n for n in seen if moves.guide_for(scenes[n].get("visual_prompt") or "")]
+    many = list(looks.values())
+    return looks[shows[0]] if shows else looks[max(seen, key=lambda n: (many.count(looks[n]), looks[n].startswith("Candid photo of")))]
+
+
 def _room(scenes: list[dict], at: int) -> str:
     """جای نزدیک‌ترین صحنهٔ کناری از متنِ تصویرش («in a bright room with large windows»)؛ نبود ⇒ ''."""
     order = sorted((n for n in range(len(scenes)) if n != at), key=lambda n: (abs(n - at), n))
@@ -85,8 +99,7 @@ def mark(scenes: list[dict], objective: str, product=None) -> list[dict]:
         if product_film:
             scene["visual_prompt"] = f"{_TALKS_TO}. No text, no letters, no logos."                  # ظاهر از نقشِ سفارش، جا از state
         else:
-            looks = [scene_state.person_look(_Text(s)) for s in (*reversed(scenes[:n]), *scenes[n + 1:], scene)]
-            look = next((x for x in looks if x.startswith("Candid photo of")), "") or next((x for x in looks if x), "")
+            look = _same_person(scenes, n)
             room = _room(scenes, n)
             scene["visual_prompt"] = ". ".join(p for p in (look.strip(" ."), room[:1].upper() + room[1:], _TALKS_TO, "No text, no letters, no logos") if p) + "."
         scene.update(motion_prompt=MOTION, state=kept, transition="NEW_SCENE", speaker_on_camera=True)

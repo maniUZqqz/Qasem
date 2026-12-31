@@ -13,6 +13,7 @@ import re
 
 from ..modest import MODEST_RULE, modest_people
 from ..promise import promised_points
+from . import moves
 from .product_analysis import brand_context, product_context
 from .spoken import clean_line
 
@@ -548,6 +549,40 @@ def _exact_moves(scenes: list[dict], tips: list) -> int:
     return done
 
 
+#: واژه‌هایی که در هر سفارشی هست و ربطِ صحنه به موضوع را نشان نمی‌دهد
+_ANY_ORDER = {"پایان", "دوربین", "دعوت", "ویدیو", "فیلم", "همین", "همان", "کوتاه", "مربی"}
+
+
+def _one_move(scenes: list[dict], tip, objective: str) -> str:
+    """فیلمِ «یک حرکت»: چرا، خودِ حرکت، دعوت (درجا). ورودی: صحنه‌ها، حرکت (`moves.Tip`)، سفارش؛ خروجی: شرحِ اصلاح یا ''.
+
+    سناریوی ۶۳ چغر: کششِ گردن در صحنهٔ اول بود و صحنهٔ دوم از «هدف‌گذاریِ دقیق» می‌گفت که کسی نخواسته بود. صحنه‌ای که به سفارش ربط دارد می‌ماند."""
+    from services.research.news import words_of
+
+    if len(scenes) < 3 or not getattr(tip, "exact", False):
+        return ""
+    before = [s["narration"] for s in scenes]
+    subject = words_of(objective) - _ANY_ORDER
+    is_move = lambda s: s["narration"].strip() == str(tip)                      # noqa: E731
+    spare = [s for s in scenes[:-1] if not is_move(s)]
+    related = [s for s in spare if words_of(s["narration"]) & subject and not _is_tip(s["narration"], None)]
+    spare = [s for s in spare if s not in related]
+    move = next((s for s in scenes if is_move(s)), None) or (spare.pop() if spare else related.pop())
+    last = scenes[-1] if not is_move(scenes[-1]) else {**(spare.pop() if spare else dict(move)), "narration": ""}
+
+    def played(scene: dict, said) -> dict:
+        """رونوشتِ صحنه با جمله و تصویرِ آماده."""
+        new = {**scene, "narration": str(said)}
+        _show_tip(new, said)
+        return new
+
+    order = [related.pop(0) if related else played(move, moves.hook_for(objective)), played(move, tip), *related]
+    while len(order) < len(scenes) - 1:
+        order.append({**played(move, tip), "narration": moves.CALM})
+    scenes[:] = [*order[:len(scenes) - 1], last]
+    return "" if [s["narration"] for s in scenes] == before else "«یک حرکت»: صحنهٔ بی‌ربط کنار رفت؛ فیلم شد چرا، خودِ حرکت، دعوت"
+
+
 def _tell_tip(scenes: list[dict], points, product, keep: set, checked: list | None = None) -> tuple[str, str]:
     """اگر هیچ صحنه‌ای خودِ نکته را نمی‌گوید، نکتهٔ مشخصِ فهرستِ `points` جای کلی‌گوترین صحنهٔ میانی می‌نشیند (درجا).
 
@@ -761,6 +796,10 @@ def validate_video_script(parsed, segment_duration: int, product=None, language:
             parsed["weak"].append(fault)
     if normalized and language == "fa" and service and tips and _exact_moves(normalized, list(tips)):
         repairs.append({"scene": 0, "fix": "حرکتِ بدنی با متن و تصویرِ درستِ کتابخانه گفته شد"})
+    if normalized and language == "fa" and service and len(tips or []) == 1 and not news:
+        fixed = _one_move(normalized, list(tips)[0], objective)
+        if fixed:
+            repairs.append({"scene": 0, "fix": fixed})
     if normalized and language == "fa":                          # پس از متنِ دقیقِ حرکت‌ها، تا دعوتِ کنارِ حرکتِ آخر پاک نشود
         fixed = _say_the_invitation(normalized, parsed["cta"], stand_ins, objective, product)
         if fixed:

@@ -245,6 +245,33 @@ class ResumeTests(TestCase):
         self.assertEqual(job.state, Job.State.FAILED)
         self.assertIn("نیمه‌کاره", job.error)
 
+    def test_a_new_version_is_not_the_fault_of_the_job(self):
+        """نصبِ نسخه هر چند بار که باشد کار از سر گرفته می‌شود؛ افتادنِ ناگهانی هنوز سقف دارد (فیلمِ باغدار، ۱۴۰۵/۱۰/۱۰)."""
+        job = self.job()
+        fake = _fake_task(self.task["name"], _captions)
+        with mock.patch.object(retry, "_resolve", return_value=fake), mock.patch.object(retry, "_queue_problem", return_value=""):
+            for _ in range(4):
+                self.assertEqual(retry.resume_orphans("node@a", planned=True)["resumed"], 1)
+                Job.objects.filter(pk=job.pk).update(state=Job.State.RUNNING)
+            for expected in (1, 1, 0):
+                self.assertEqual(retry.resume_orphans("node@a")["resumed"], expected)
+                Job.objects.filter(pk=job.pk).update(state=Job.State.RUNNING)
+
+    def test_a_planned_stop_leaves_a_mark_that_is_read_once(self):
+        """خاموش کردنِ خواسته نشانه می‌گذارد؛ قطعِ برق نه. نشانهٔ کهنه حساب نیست."""
+        from tempfile import TemporaryDirectory
+
+        from apps.jobs import inflight
+
+        with TemporaryDirectory() as d, self.settings(NM_DATA_DIR=d):
+            self.assertFalse(inflight.planned("node@a"))
+            retry.on_worker_stopping(sender="node@a")
+            self.assertFalse(inflight.planned("celery@a"))
+            self.assertEqual([inflight.planned("node@a"), inflight.planned("node@a")], [True, False])
+            retry.on_worker_stopping(sender="node@a")
+            with mock.patch.object(inflight.time, "time", return_value=inflight.time.time() + 2 * inflight.PLANNED_FOR):
+                self.assertFalse(inflight.planned("node@a"))
+
     def test_the_worker_name_is_recorded(self):
         """نامِ کارگر هنگامِ شروعِ تسک ثبت می‌شود."""
         job = Job.objects.create(store=self.store, type=Job.Type.CAPTION_GENERATION)

@@ -43,6 +43,8 @@ logger = logging.getLogger(__name__)
 
 TASK_KEY = "_task"
 RETRIES_KEY = "_retries"
+#: چند بار آدم «پردازشِ دوباره» زده است؛ عددِ شروعِ عکس و کلیپ فقط با همین عوض می‌شود (services/comfyui/steady.py)
+ASKED_KEY = "_asked_again"
 FIRST_CREATED_KEY = "_first_created_at"
 #: نامِ کارگرِ صفی که کار را برداشته («node@…»)؛ همان کارگر پس از خاموش/روشن شدن کارهای نیمه‌کارهٔ خودش را با آن می‌شناسد
 WORKER_KEY = "_worker"
@@ -183,9 +185,10 @@ def connect_signals() -> None:
     task_prerun.connect(on_task_prerun, weak=False, dispatch_uid="jobs.retry.prerun")
     task_postrun.connect(on_task_postrun, weak=False, dispatch_uid="jobs.retry.postrun")
     try:
-        from celery.signals import worker_ready
+        from celery.signals import worker_ready, worker_shutting_down
 
         worker_ready.connect(on_worker_ready, weak=False, dispatch_uid="jobs.retry.worker_ready")
+        worker_shutting_down.connect(on_worker_stopping, weak=False, dispatch_uid="jobs.retry.worker_stopping")
     except Exception:  # noqa: BLE001
         pass
 
@@ -400,8 +403,10 @@ def _queue_problem() -> str:
     return ""
 
 
-def retry(job: Job, actor=None) -> Job:
-    """همان تسک با همان ورودی‌ها دوباره فرستاده می‌شود. RetryError با پیامِ فارسی اگر نشود."""
+def retry(job: Job, actor=None, *, auto: str = "") -> Job:
+    """همان تسک با همان ورودی‌ها دوباره فرستاده می‌شود. RetryError با پیامِ فارسی اگر نشود.
+
+    ``auto``: از سر گرفتنِ خودکار؛ «planned» = نصب یا راه‌اندازیِ دوبارهٔ خواسته، «crash» = سرویس ناگهان افتاد. خالی = آدم دکمه را زده است."""
     from apps.compute.dbretry import call_with_retry
 
     if job.state not in RETRYABLE_STATES:
@@ -423,7 +428,9 @@ def retry(job: Job, actor=None) -> Job:
     ctx.setdefault(FIRST_CREATED_KEY, job.created_at.isoformat() if job.created_at else now.isoformat())
     history = list(ctx.get(RETRIES_KEY) or [])[-4:]
     history.append({"at": now.isoformat(), "from": job.state, "error": (job.error or "")[:300],
-                    "by": getattr(actor, "pk", None)})
+                    "by": getattr(actor, "pk", None), **({"auto": auto} if auto else {})})
+    if not auto:
+        ctx[ASKED_KEY] = int(ctx.get(ASKED_KEY) or 0) + 1
     ctx[RETRIES_KEY] = history
     ctx[TASK_KEY] = {"name": name, "args": args, "kwargs": kwargs}
     # created_at هم تازه می‌شود: «در صف ماندنِ بیش از حد» (staleness) از created_at حساب می‌شود و کارِ دیروز را بلافاصله مرده
@@ -449,8 +456,8 @@ def retry(job: Job, actor=None) -> Job:
     return job
 
 
-def resume_orphans(worker: str) -> dict:
-    """کارهایی را که همین کارگر پیش از خاموش شدن در دست داشت از سر می‌گیرد. ورودی: نامِ کارگر؛ خروجی: {resumed, failed}.
+def resume_orphans(worker: str, planned: bool = False) -> dict:
+    """کارهایی را که همین کارگر پیش از خاموش شدن در دست داشت از سر می‌گیرد. ورودی: نامِ کارگر، ``planned`` = خودمان خاموشش کرده بودیم؛ خروجی: {resumed, failed}.
 
     چرا (۱۴۰۵/۱۰/۰۵): با هر نصبِ نسخه یا راه‌اندازیِ دوبارهٔ سرویس، عکس‌های در حالِ ساخت روی «در حالِ اجرا» می‌ماندند، نوبتِ کارِ بعدیِ همان فروشگاه
     هم پشتشان گیر می‌کرد و بعدِ چند ده دقیقه «ناموفق» می‌شدند؛ کاربر باید خودش دوباره می‌زد. حالا همان تسک با همان ورودی خودکار دوباره در صف می‌رود."""
@@ -469,11 +476,12 @@ def resume_orphans(worker: str) -> dict:
         if not taken:                                    # همین حالا کسی به آن دست زد؛ یتیم نیست
             continue
         job.refresh_from_db()
-        auto = sum(1 for r in ctx.get(RETRIES_KEY) or [] if RUNNING_STALE_MESSAGE[:20] in str(r.get("error") or ""))
+        # سقف برای کاری است که خودش سرویس را می‌اندازد؛ نصبِ نسخه به پای کار نوشته نمی‌شود
+        fell = sum(1 for r in ctx.get(RETRIES_KEY) or [] if RUNNING_STALE_MESSAGE[:20] in str(r.get("error") or "") and r.get("auto") != "planned")
         try:
-            if auto >= MAX_AUTO_RESUME:
+            if not planned and fell >= MAX_AUTO_RESUME:
                 raise RetryError("سقفِ از سر گرفتنِ خودکار پر شد")
-            retry(job)
+            retry(job, auto="planned" if planned else "crash")
             out["resumed"] += 1
         except RetryError as exc:
             out["failed"] += 1
@@ -481,6 +489,16 @@ def resume_orphans(worker: str) -> dict:
     if any(out.values()):
         logger.info("resume: worker %s came back; %s", worker, out)
     return out
+
+
+def on_worker_stopping(sender=None, **_extra):
+    """سیگنالِ Celery وقتی از کارگر خواسته شده خاموش شود (نه وقتی کشته می‌شود): نشانهٔ «برنامه‌ریزی‌شده» می‌ماند."""
+    from . import inflight
+
+    try:
+        inflight.note_stop(str(getattr(sender, "hostname", sender) or ""))
+    except Exception as exc:  # noqa: BLE001 — خاموش شدن نباید به خاطرِ یک نشانه بایستد
+        logger.debug("resume: could not note the planned stop: %s", exc)
 
 
 def on_worker_ready(sender=None, **_extra):
@@ -494,8 +512,9 @@ def on_worker_ready(sender=None, **_extra):
         from django.db import connection
 
         try:
-            resume_orphans(worker)
-            inflight.resume(worker)
+            asked = inflight.planned(worker)
+            resume_orphans(worker, asked)
+            inflight.resume(worker, planned=asked)
         except Exception as exc:  # noqa: BLE001
             logger.warning("resume: %s", exc)
         finally:

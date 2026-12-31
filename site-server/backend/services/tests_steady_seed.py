@@ -25,13 +25,23 @@ class SteadySeedTests(TestCase):
     def _in(self, job):
         retry._local.job_id = getattr(job, "pk", None)
 
+    def _again(self, job, auto):
+        """همان کار ناموفق و دوباره فرستاده می‌شود؛ ``auto`` خالی = آدم."""
+        Job.objects.filter(pk=job.pk).update(state=Job.State.FAILED, context={**(Job.objects.get(pk=job.pk).context or {}), "_task": {"name": "t", "args": [job.pk], "kwargs": {}}})
+        with mock.patch.object(retry, "_resolve", return_value=mock.Mock(apply_async=mock.Mock(return_value=SimpleNamespace(id="x")))), mock.patch.object(retry, "_queue_problem", return_value=""):
+            retry.retry(Job.objects.get(pk=job.pk), auto=auto)
+
     def test_the_same_order_draws_the_same_number(self):
         self._in(self.one)
         first = steady.seed("clip", 1)
         self.assertEqual(first, steady.seed("clip", 1))                          # Celery همان کار را از نو اجرا کرد
         self.assertNotEqual(first, steady.seed("clip", 2))                       # نمای بعدی یا تلاشِ بعدی
         self.assertTrue(1 <= first < 2**31)
-        Job.objects.filter(pk=self.one.pk).update(retry_count=1)
+        self._again(self.one, "planned")
+        self._in(self.one)
+        self.assertEqual(first, steady.seed("clip", 1))                          # نصبِ نسخه: همان عدد، همان کلیپ
+        self._again(self.one, "")
+        self._in(self.one)
         self.assertNotEqual(first, steady.seed("clip", 1))                       # کاربر «دوباره» زد
         self._in(self.two)
         self.assertNotEqual(first, steady.seed("clip", 1))

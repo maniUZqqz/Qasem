@@ -13,6 +13,7 @@ import hashlib
 import json
 import logging
 import re
+import time
 from pathlib import Path
 
 from django.conf import settings
@@ -27,6 +28,8 @@ SAFE = frozenset({
     "apps.photoedit.tasks.run_design_task", "apps.photoedit.tasks.run_batch_task", "apps.regen.tasks.prepare_session_task", "apps.regen.tasks.stitch_version_task",
 })
 MAX_AGAIN = 2
+#: خاموش شدنِ خواسته‌شده تا این مدت بعد «برنامه‌ریزی‌شده» حساب می‌شود (ثانیه)
+PLANNED_FOR = 3600
 
 
 def _folder(worker: str) -> Path:
@@ -38,6 +41,27 @@ def _sheet(worker: str, name: str, args, kwargs) -> Path:
     """مسیرِ برگهٔ یک تسک با همین ورودی‌ها (اجرای دوبارهٔ همان کار همان برگه را دارد)."""
     key = json.dumps([name, list(args or []), dict(kwargs or {})], ensure_ascii=False, sort_keys=True, default=str)
     return _folder(worker) / f"{hashlib.sha1(key.encode()).hexdigest()[:20]}.json"
+
+
+def note_stop(worker: str) -> None:
+    """کارگر را خودمان خاموش می‌کنیم (نصبِ نسخه، راه‌اندازیِ دوباره): نشانه‌اش می‌ماند تا کارهای نیمه‌کاره تقصیرکار حساب نشوند.
+
+    چرا (۱۴۰۵/۱۰/۱۰): سه نصبِ پشتِ هم فیلمِ باغدار را «ناموفق» کرد، چون سقفِ دو بار برای کاری است که خودش سرویس را می‌اندازد."""
+    if worker:
+        mark = _folder(worker).with_name(_folder(worker).name + ".stopped")
+        mark.parent.mkdir(parents=True, exist_ok=True)
+        mark.write_text(str(int(time.time())), encoding="utf8")
+
+
+def planned(worker: str) -> bool:
+    """خاموش شدنِ پیشِ این کارگر خواسته بود؟ نشانه یک بار خوانده و پاک می‌شود. ورودی: نامِ کارگر؛ خروجی: بله/نه (قطعِ برق یا کشته شدن ⇒ نه)."""
+    mark = _folder(worker).with_name(_folder(worker).name + ".stopped")
+    try:
+        at = float(mark.read_text(encoding="utf8"))
+        mark.unlink(missing_ok=True)
+    except (OSError, ValueError):
+        return False
+    return time.time() - at < PLANNED_FOR
 
 
 def note(worker: str, name: str, args, kwargs) -> None:
@@ -64,8 +88,8 @@ def _read(path: Path) -> dict:
         return {}
 
 
-def resume(worker: str, send=None) -> int:
-    """برگه‌های مانده از زندگیِ پیشِ همین کارگر را دوباره در صف می‌گذارد. ورودی: نامِ کارگر، `send(name, args, kwargs)` (برای آزمون)؛ خروجی: شمارِ کارهای برگشته.
+def resume(worker: str, send=None, planned: bool = False) -> int:
+    """برگه‌های مانده از زندگیِ پیشِ همین کارگر را دوباره در صف می‌گذارد. ورودی: نامِ کارگر، `send(name, args, kwargs)` (برای آزمون)، `planned` = خودمان خاموشش کرده بودیم (دفعه شمرده نمی‌شود)؛ خروجی: شمارِ کارهای برگشته.
 
     باید پیش از گرفتنِ تسکِ تازه خوانده شود؛ `apps.jobs.retry.on_worker_ready` همان لحظهٔ بالا آمدن فهرست را برمی‌دارد."""
     if send is None:
@@ -79,7 +103,7 @@ def resume(worker: str, send=None) -> int:
             path.unlink(missing_ok=True)
             logger.warning("inflight: %s %s given up", row.get("task"), row.get("args"))
             continue
-        row["again"] = row.get("again", 0) + 1
+        row["again"] = row.get("again", 0) + (0 if planned else 1)
         path.write_text(json.dumps(row, ensure_ascii=False), encoding="utf8")
         try:
             send(row["task"], row.get("args") or [], row.get("kwargs") or {})

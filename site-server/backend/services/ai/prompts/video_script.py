@@ -800,6 +800,7 @@ def validate_video_script(parsed, segment_duration: int, product=None, language:
         fixed = _one_move(normalized, list(tips)[0], objective)
         if fixed:
             repairs.append({"scene": 0, "fix": fixed})
+            parsed["concept"] = " ".join(s["narration"] for s in normalized[:2])      # خلاصهٔ پنل هم همان داستان باشد (سناریوی ۶۴: «برنامهٔ غذایی» مانده بود)
     if normalized and language == "fa":                          # پس از متنِ دقیقِ حرکت‌ها، تا دعوتِ کنارِ حرکتِ آخر پاک نشود
         fixed = _say_the_invitation(normalized, parsed["cta"], stand_ins, objective, product)
         if fixed:

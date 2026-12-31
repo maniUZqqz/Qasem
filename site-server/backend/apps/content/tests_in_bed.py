@@ -84,3 +84,9 @@ class NearFaceTests(SimpleTestCase):
         self.assertEqual(framing.arms("Close-up, head and shoulders. The man nods."), "")
         self.assertIn("two arms", framing.arms("Close-up. The man holds a cup."))
         self.assertIn("two arms", framing.arms("Waist-up shot. The man smiles."))
+
+    def test_nobody_looks_at_a_reflection(self):
+        """بازتابِ آدم در فیلم آدمِ دومِ ناهمگام می‌شود: چه با واژهٔ آینه، چه فقط «بازتابش»؛ بازتاب روی آب می‌ماند."""
+        self.assertEqual(framing.no_mirror("The man stares intently at his reflection in a gym mirror, sad."), "The man looks ahead, sad.")
+        self.assertEqual(framing.tucked("The man continues to gaze intently at his reflection", "The man stands."), "The man continues to look ahead")
+        self.assertEqual(framing.no_mirror("She looks at her reflection in the lake."), "She looks at her reflection in the lake.")

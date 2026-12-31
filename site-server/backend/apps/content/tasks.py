@@ -12,7 +12,6 @@ queue with concurrency 1 (see settings.CELERY_TASK_ROUTES).
 # آزمون‌ها: content.tests، content.tests_caption_rules، content.tests_finishing، content.tests_incremental و 1 مورد دیگر
 import contextlib
 import logging
-import random
 import shutil
 from functools import partial
 from pathlib import Path
@@ -40,7 +39,7 @@ from services.ai.prompts import video_script as script_prompts
 from services.ai.router import TASK_REASONING, models_for
 from services.audio import narration, soundscape
 from services.audio.tts import get_tts_provider
-from services.comfyui import style_models
+from services.comfyui import steady, style_models
 from services.comfyui.client import ComfyUIClient, ComfyUIUnavailable
 from services.comfyui.workflows import both_ends, load_workflow, patch_workflow
 from services.imaging.preprocess import fit_guide, prepare_source_image
@@ -670,7 +669,7 @@ def generate_image_task(self, job_id, product_id, kind, style="", instructions="
         negative = ", ".join(
             part for part in [parsed["negative_en"], NEGATIVE_PROMPT] if part
         )
-        seed = random.randint(1, 2**31)
+        seed = steady.seed("image", kind)
         prefix = f"upmarket/images/product_{product.id}"
         image_path, drawing_note = None, ""
         if use_edit:
@@ -1074,7 +1073,7 @@ def _product_anchor(client, scene, out_dir, product_image_path, state, product=N
     if cut is None:
         return None
     return product_scene.render(client, cut, product_scene.stage_in_film(scene, state, product), "VIDEO", scene.script.frame, out_dir,
-                                random.randint(1, 2**31), f"anchor_{scene.index}")
+                                steady.of_scene(scene, "product"), f"anchor_{scene.index}")
 
 
 def _product_lock(client, scene, out_dir, product_image_path, state, product, *, allow_people, cuts: dict):
@@ -1110,7 +1109,7 @@ def _product_lock(client, scene, out_dir, product_image_path, state, product, *,
             if view:
                 layer, shade, box = product_scene.lock_parts(cut, scene.script.frame, kind, detail=product_lock.DETAIL + 1)
             elif shown := product_scene.result_view(place, product):
-                picture = product_scene.result_plate(client, shown[0], scene.script.frame, out_dir, random.randint(1, 2**31), f"result_{scene.index}")
+                picture = product_scene.result_plate(client, shown[0], scene.script.frame, out_dir, steady.of_scene(scene, "result"), f"result_{scene.index}")
                 return product_lock.Lock(picture, layer, shade, box, stage, result=shown[1])
         # نماها یکی در میان: صحنهٔ ۳ به جای صحنهٔ ۱ برمی‌گردد، صحنهٔ ۴ به جای صحنهٔ ۲
         # … مگر جایش فرق کند: مزرعه و کارگاه یک صحنهٔ خالی ندارند
@@ -1121,7 +1120,7 @@ def _product_lock(client, scene, out_dir, product_image_path, state, product, *,
         if scene.index > 1 and scene.transition != VideoScene.Transition.NEW_SCENE and before is not None and not other_corner:
             shutil.copyfile(before, here)
         else:
-            here, prep = product_scene.plate(client, cut, stage, kind, scene.script.frame, out_dir, random.randint(1, 2**31), name)
+            here, prep = product_scene.plate(client, cut, stage, kind, scene.script.frame, out_dir, steady.of_scene(scene, "plate"), name)
             if kind == "TALL_VIDEO" and not prep.flat:       # مدل سطح را گاهی پایین‌تر می‌کشد؛ کالا نباید روی هوا باشد
                 with Image.open(here) as raw:
                     lifted = product_scene.raise_surface(raw.convert("RGB"), prep.box[1] + prep.box[3])
@@ -1151,7 +1150,7 @@ def _flux_anchor(client, scene, out_dir, *, product_image_path=None, state=None,
         scene, state, product_name=product_name, base_negative=NEGATIVE_PROMPT,
         allow_people=allow_people, product=product,
     )
-    seed = random.randint(1, 2**31)
+    seed = steady.of_scene(scene, "anchor")
     wide, tall = scene.script.frame
     speaker = scene_state.speaks_on_camera(scene)           # گوینده: نمای نزدیکِ خودش؛ نه راهنمای حرکت، نه عکسِ کالا
     guide = None if speaker else moves.guide_for(scene.visual_prompt)            # حرکتِ ورزشی: تن از راهنمای همان حرکت، نه از روی واژه و نه از عکسِ کالا
@@ -1268,7 +1267,7 @@ def _autofix_segment(job, script, scene, chosen, report, *, out_dir, client, gra
         patched = patch_workflow(
             again_graph, manifest, image=uploaded_name, positive=positive, negative=negative,
             length=frames if lock is None else product_lock.plate_frames(frames), width=script.frame[0],
-            height=script.frame[1], seed=random.randint(1, 2**31),
+            height=script.frame[1], seed=steady.of_scene(scene, "again", attempt_no),
             filename_prefix=f"upmarket/script_{script.id}/segment_{scene.index}",
         )
         path = client.generate(patched, out_dir, filename=name if lock is None else f"plate_{name}")
@@ -1699,7 +1698,7 @@ def generate_video_task(self, job_id, script_id):
                     if lock is not None:
                         positive = product_lock.plate_prompt(lock.stage, attempt_no)
                     positive = result or positive
-                    seed = random.randint(1, 2**31)
+                    seed = steady.of_scene(scene, "clip", attempt_no)
                     patched = patch_workflow(
                         graph_template,
                         manifest,

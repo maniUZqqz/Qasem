@@ -14,7 +14,6 @@ from __future__ import annotations
 import json
 import logging
 import os
-import random
 import re
 import shutil
 import time
@@ -23,6 +22,8 @@ from pathlib import Path
 from django.conf import settings
 
 from . import guard_core as core
+from services.comfyui import steady
+
 from .ffmpeg import FFMPEG, VIDEO_DELIVERY, _run, probe_video
 
 logger = logging.getLogger(__name__)
@@ -100,7 +101,7 @@ def inspect(video_path, *, job=None, store=None, allow_people: bool = True, hold
             payload["own"] = "own" + (Path(own).suffix.lower() or ".png")
             files[payload["own"]] = str(own)
         row = compute.enqueue(KIND, payload, files, store=store, origin="autofix",
-                              priority=SCAN_PRIORITY, timeout_s=SCAN_TIMEOUT_S)
+                              priority=SCAN_PRIORITY, timeout_s=SCAN_TIMEOUT_S, reuse_job_ref=steady.job())
         row = _wait(row, job=job, queue_s=SCAN_QUEUE_S)
         data = json.loads(compute.output_path(row, "observations_0.json").read_text(encoding="utf-8"))
         report = core.analyze(data, allow_people=allow_people, acting=acting_kinds(), hold=hold)
@@ -156,7 +157,7 @@ def rebuild_window(video_path, start: int, end: int, work: Path, *, prompt: str,
     timeout = int(900 + 1.5 * planmod.ENGINES["wan22_flf"]["sec_per_frame"][plan["quality"]] * plan["frames_total"] * 3)
     row = compute.enqueue("comfy.graph", {"graph": graph, "uploads": sorted(files)}, files, store=store, origin="regen",
                           node=node_name(getattr(settings, "COMFYUI_BASE_URL", "agent://any")), timeout_s=timeout,
-                          require_online=False, priority=PRIORITY)
+                          require_online=False, priority=PRIORITY, reuse_job_ref=steady.job())
     row = _wait(row, job=job, queue_s=900)
     by_chunk: dict = {}
     for path in (compute.job_root(row) / "outputs").glob("*.png"):
@@ -192,7 +193,7 @@ def photo_move(image_path, out_path, *, width: int, height: int, fps: float, sec
         name = "still" + (Path(image_path).suffix.lower() or ".png")
         row = compute.enqueue("multiangle.move", {"input": name, "move": "dolly_in", "amount": 0.35, "duration": seconds,
                                                   "fps": fps, "format": "source", **({"breath": breath} if breath else {})}, {name: str(image_path)},
-                              store=store, origin="autofix", priority=PRIORITY, timeout_s=900)
+                              store=store, origin="autofix", priority=PRIORITY, timeout_s=900, reuse_job_ref=steady.job())
         row = _wait(row, job=job, queue_s=queue_s)
         _run([FFMPEG, "-y", "-i", str(compute.output_path(row, "move.mp4")), "-an", "-vf",
               f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},fps={fps}",
@@ -271,7 +272,7 @@ def _cycle(source, work_dir, *, job, store, allow_people, need_seconds, anchor_p
             elif action == core.REBUILD:
                 tries += 1
                 made = rebuild_window(best, plan.start, plan.end, out_dir / f"w{tries}", prompt=prompt,
-                                      seed=random.randint(1, 2**31), store=store, job=job, tag=f"af_{tag}_{tries}")
+                                      seed=steady.seed("autofix", tag, tries, source.name), store=store, job=job, tag=f"af_{tag}_{tries}")
                 shutil.move(str(made), str(candidate))
                 shutil.rmtree(out_dir / f"w{tries}", ignore_errors=True)
             elif action == core.REGENERATE:

@@ -101,6 +101,15 @@ class MovesTests(SimpleTestCase):
                     self.assertGreater(skin, 12, size)                       # هر دو دستِ باز هنوز در قاب است
                     self.assertNotIn((0, 0, 0), {im.getpixel(c) for c in ((0, 0), (size[0] - 1, 0), (0, size[1] - 1), (size[0] - 1, size[1] - 1))})
 
+    def test_the_summary_tells_the_story_of_the_film(self):
+        order = "یک حرکتِ کششیِ ساده برای گردن و شانه، برای کارمندی که پشتِ میز می‌نشیند"
+        got = moves.for_objective(order, 3, "باشگاه", 5)
+        parsed = {"concept": "برنامهٔ غذاییِ منظم، کلیدِ پیشرفتِ شماست.", "cta": "امروز شروع کنید!", "points": ["نظم"],
+                  "scenes": scenes(str(got[0]), "برنامهٔ غذاییِ منظم، کلیدِ پیشرفتِ شماست.", "امروز شروع کنید!")}
+        video_script.validate_video_script(parsed, 5, product=SERVICE, language="fa", objective=order, tips=got)
+        self.assertEqual(parsed["concept"], f"{moves.hook_for(order)} {got[0]}")
+        self.assertNotIn("غذایی", " ".join(s["narration"] for s in parsed["scenes"]))
+
     def test_the_models_own_wording_of_a_movement_is_replaced(self):
         got = moves.for_objective(ASK, 3)
         near = got[0].replace("آرام ", "")

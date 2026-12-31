@@ -120,6 +120,7 @@ class RemoteTransport:
     def submit(self, workflow: dict) -> str:
         """گردش‌کار را از طریقِ صفِ پردازش (`apps.compute`) به گره می‌سپارد و شناسهٔ کار را برمی‌گرداند."""
         from apps.compute import services as compute
+        from services.comfyui import steady
         from services.comfyui.client import ComfyUIError
 
         files = {}
@@ -135,6 +136,7 @@ class RemoteTransport:
                 origin="comfyui",
                 node=self.node,
                 timeout_s=int(self.client.timeout),
+                reuse_job_ref=steady.job(),               # همین سفارش بعد از قطع و وصل به کارِ در حالِ اجرای خودش برمی‌گردد
             )
         except compute.ComputeUnavailable as exc:
             raise self.unavailable_error() from exc

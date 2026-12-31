@@ -240,15 +240,17 @@ def same(person: str) -> str:
 
 
 #: آدم جلوی آینه: مدلِ تصویر بازتابِ دیگری می‌کشد و در فیلم دو آدمِ ناهمگام دیده می‌شود
-_SEES_SELF = re.compile(r"\b(?:look|glanc|gaz|star)(s|es|ing|e)? (?:(?:at )?(?:himself|herself|themselves|(?:his|her|their) (?:own )?reflection) )?(?:in|into|at) (?:the|a|his|her) (?:[\w-]+ ){0,2}mirror\b", re.IGNORECASE)
+_SEES_SELF = re.compile(r"\b(?:look|glanc|gaz|star)(s|es|ing|e)?(?: \w+ly)? (?:(?:(?:at|into) )?(?:himself|herself|themselves|(?:his|her|their) (?:own )?reflection)(?: \w+ly)? )?(?:in|into|at) (?:the|a|his|her) (?:[\w-]+ ){0,2}mirror\b"
+                        r"|\b(?:look|glanc|gaz|star)(s|es|ing|e)?(?: \w+ly)? (?:at|into) (?:his|her|their) (?:own )?reflections?\b(?! (?:in|on) )", re.IGNORECASE)
 _MIRROR = re.compile(r",?\s*\b(?:(?:while|and) )?(?:facing|in front of|before|next to|beside|near|with) (?:a|an|the|his|her) (?:[\w-]+ ){0,3}mirrors?\b", re.IGNORECASE)
 
 
 def no_mirror(text: str) -> str:
     """صحنهٔ آدم بی آینه: «standing, facing a mirror» ⇒ «standing». ورودی/خروجی: متنِ انگلیسی؛ بی آینه همان متن."""
-    if "mirror" not in (text or "").lower():
+    if not re.search(r"mirror|reflection", text or "", re.IGNORECASE):
         return text
-    out = _MIRROR.sub("", _SEES_SELF.sub(lambda m: "looking ahead" if (m.group(1) or "").lower() == "ing" else "looks ahead", text))
+    ahead = {"ing": "looking ahead", "": "look ahead", "e": "look ahead"}                  # «continues to gaze at his reflection» ⇒ «continues to look ahead»
+    out = _MIRROR.sub("", _SEES_SELF.sub(lambda m: ahead.get((m.group(1) or m.group(2) or "").lower(), "looks ahead"), text))
     return re.sub(r"\s+([,.])", r"\1", re.sub(r"\s{2,}", " ", out)).strip(" ,")
 
 
@@ -295,6 +297,7 @@ def tucked(motion: str, text: str) -> str:
     """حرکتِ کسی که روسری دارد، بی تکان خوردنِ مو. «a strand of hair falls across her cheek» برای زنِ باحجاب مو را از زیرِ روسری بیرون می‌آورد (فیلمِ خبرِ ورزشی، ۱۴۰۵/۱۰/۰۹).
 
     ``text``: وصفِ صحنه. فقط وقتی در صحنه یک نفر است؛ در صحنهٔ دو نفره شاید موی نفرِ دیگر باشد."""
+    motion = no_mirror(motion)
     if not motion or not _VEIL.search(text or "") or len({w.lower() for w in _ONE.findall(text)}) > 1:
         return motion
     said = re.sub(r"\bhair and (?=clothes\b)", "", motion, flags=re.IGNORECASE)

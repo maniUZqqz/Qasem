@@ -366,10 +366,11 @@ def enqueue(kind: str, payload: dict | None = None, files: dict | None = None, *
             priority: int = 100, timeout_s: int | None = None, node: str = "", dedupe: bool = True,
             dedupe_hours: int | None = None, require_online: bool = True, not_before=None, window: str = "",
             category: str = "", max_wait_s: int = 0, lease_s: int | None = None,
-            max_attempts: int | None = None, reuse_inflight: bool = False) -> ComputeJob:
+            max_attempts: int | None = None, reuse_inflight: bool = False, reuse_job_ref: int | None = None) -> ComputeJob:
     """یک کار در صف می‌گذارد (یا کارِ کاملِ هم‌ارزِ اخیر را برمی‌گرداند).
 
     `reuse_inflight=True`: اگر همان درخواست (هم‌ارز) هنوز QUEUED/CLAIMED/RUNNING است همان کار برمی‌گردد و کارِ تازه صف نمی‌شود.
+    `reuse_job_ref`: همان، ولی فقط کارِ در جریانِ همین سفارشِ فروشگاه (لغوِ یک سفارش به سفارشِ دیگر نمی‌رسد؛ `services/comfyui/steady.py`).
 
     `require_online=True` (پیش‌فرض، برای فراخوان‌هایی که همین الان جواب می‌خواهند) اگر هیچ گرهٔ آنلاینِ توانا نباشد
     ComputeUnavailable می‌دهد؛ `False` یعنی کار در صف می‌ماند تا گره روشن شود (صفِ ماندگار). برای «ثبتِ ماندگار» بهتر است
@@ -397,10 +398,10 @@ def enqueue(kind: str, payload: dict | None = None, files: dict | None = None, *
                                                    for o in previous.outputs()):
             logger.info("compute: reusing %s for identical %s request", previous.uid, kind)
             return previous
-    if reuse_inflight:
+    if reuse_inflight or reuse_job_ref:
         # همان درخواست هنوز در صف/اجراست ⇒ همان کار (کارِ تکراری صف نمی‌شود؛ پولیشِ خودکار هر ۱۰ دقیقه همان پرسش را می‌فرستاد)
         live = (ComputeJob.objects.filter(request_hash=h, state__in=[ComputeJob.State.QUEUED, ComputeJob.State.CLAIMED, ComputeJob.State.RUNNING])
-                .order_by("created_at").first())
+                .filter(**({} if reuse_inflight else {"job_ref": reuse_job_ref})).order_by("created_at").first())
         if live is not None:
             logger.info("compute: reusing in-flight %s for identical %s request", live.uid, kind)
             return live

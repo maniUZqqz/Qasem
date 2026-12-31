@@ -1147,7 +1147,7 @@ def _flux_anchor(client, scene, out_dir, *, product_image_path=None, state=None,
     which is what a "new scene" means.
     """
     positive, negative = scene_state.compile_prompt(
-        scene, state, product_name=product_name, base_negative=NEGATIVE_PROMPT,
+        scene, state, still=True, product_name=product_name, base_negative=NEGATIVE_PROMPT,
         allow_people=allow_people, product=product,
     )
     seed = steady.of_scene(scene, "anchor")

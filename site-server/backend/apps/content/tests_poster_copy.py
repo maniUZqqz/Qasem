@@ -251,3 +251,14 @@ class StageTests(SimpleTestCase):
         self.assertIs(PS.raise_surface(im, 900), im)
         plain = Image.new("RGB", (832, 1216), (60, 120, 40))
         self.assertIs(PS.raise_surface(plain, 669), plain)
+
+    def test_the_front_edge_of_the_table_is_not_doubled(self):
+        """آزمون: سنگی که لبهٔ جلویش پیداست بعد از بالا آمدن همان یک لبه را دارد (نه قرینه‌اش)، و مرزِ پشتِ سطح بی پرش است."""
+        im = Image.new("RGB", (832, 1216), (60, 120, 40))
+        ImageDraw.Draw(im).rectangle([0, 820, 832, 1216], fill=(200, 190, 170))
+        ImageDraw.Draw(im).rectangle([0, 1120, 832, 1216], fill=(70, 70, 80))
+        up = PS.raise_surface(im, 760)
+        column = [up.getpixel((400, y))[0] > 135 for y in range(up.height)]
+        self.assertEqual(sum(a != b for a, b in zip(column, column[1:])), 2)          # سبزه ⇒ سنگ ⇒ لبهٔ جلو، و تا پایین همان
+        self.assertLess(column.index(True), 760 - 40)
+        self.assertEqual(up.getpixel((400, 1215)), (70, 70, 80))

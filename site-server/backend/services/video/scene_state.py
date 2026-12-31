@@ -188,6 +188,9 @@ SPEAKER_WORD_BUDGET = 100
 #: ویدیو از عکسِ صحنه شروع می‌شود؛ پس عکس جا و آدم را خودش نشان می‌دهد و دستورِ ویدیو باید بگوید **چه چیزی تکان می‌خورد**. تا ۱۴۰۵/۱۰/۰۷ برعکس بود
 #: (۵۵ واژه صحنه، ۱۲ واژه حرکت) و آدم‌ها خشک می‌ماندند. صحنه در این دستور کوتاه می‌شود، حرکت جا می‌گیرد و اول می‌آید.
 VIDEO_SCENE_WORD_BUDGET = 28
+#: عکسِ شروع (لنگر) برعکسِ ویدیو باید **همه‌چیز** را نشان بدهد: ظاهر، حالتِ تن، کار، جا و نور. تا ۱۴۰۵/۱۰/۱۰ همان سقفِ ۲۸ واژه را می‌گرفت؛ جملهٔ ظاهر
+#: (که اول می‌آید) جا را پر می‌کرد و «پشتِ میز نشسته، در اتاقِ کار» می‌افتاد: مرد جلوی دیوارِ خاکستریِ استودیو ایستاده بود (فیلمِ کششِ گردن).
+STILL_WORD_BUDGET = 150
 MOTION_WORD_BUDGET = 60
 CONTINUITY_WORD_BUDGET = 28
 
@@ -202,6 +205,8 @@ QUALITY_ANCHORS = (
 )
 #: همان برای صحنه‌ای که آدم دارد: «دوربین حرکت می‌کند» دیگر نمی‌گوییم (مدل فقط همان را می‌ساخت)
 PERSON_ANCHORS = "natural realistic human movement, stable environment and lighting, no sudden transformation, no cuts, sharp documentary footage, no text"
+#: همان جا برای عکسِ شروع: یک لحظه، یک عکس (نه «حرکت» و «بی برش» که حرفِ ویدیوست)
+STILL_ANCHORS = "one moment in one single picture, natural light, realistic skin, hands and fabric, sharp documentary photo, no text"
 
 #: Added to every Wan negative prompt. These are VIDEO failure modes; the
 #: image negative (blurry, text, watermark...) already covers the rest.
@@ -862,10 +867,15 @@ def absorb_observed(state: SceneState, observed: dict | None) -> SceneState:
     return nxt
 
 
+#: «Candid photo of an Iranian man with … . Candid photo of the man. He sits …»: جملهٔ دوم چیزی نمی‌گوید و سقفِ واژه را می‌خورد
+_LOOK_AGAIN = re.compile(r"(?<=[.!?] )(?:candid )?photo of the (?:[a-z]+ ){0,2}(?:man|woman|person|boy|girl|lady|coach|trainer|farmer|gardener|worker)\.\s*", re.IGNORECASE)
+
+
 def compile_prompt(
     scene,
     state: SceneState | None,
     *,
+    still: bool = False,
     product_name: str = "",
     hints=(),
     attempt: int = 1,
@@ -886,6 +896,9 @@ def compile_prompt(
     the person is cut out of the scene's words and the continuity, the motion
     becomes the camera's, and "product only, no people" is said right after
     the scene. None keeps the scene as written (callers that predate the rule).
+
+    `still=True` — دستورِ عکسِ شروع، نه ویدیو: صحنهٔ آدم‌دار کامل می‌ماند (ظاهر، حالتِ تن، جا، نور) و حرکت و قیدهای ویدیو گفته نمی‌شود.
+    گوینده و صحنهٔ بی آدم با هر دو مقدار یکی‌اند.
     """
     causes = [str(c).upper() for c in (hints or []) if c]
     product_only = allow_people is False
@@ -914,7 +927,9 @@ def compile_prompt(
     if on_camera:
         visual, motion = speaker_visual(visual, scene), SPEAKER_MOTION
     people = (not product_only) and (on_camera or has_people(scene, state))
-    scene_text = _trim_words(visual, SPEAKER_WORD_BUDGET if on_camera else VIDEO_SCENE_WORD_BUDGET if people else SCENE_WORD_BUDGET)
+    picture = still and people and not on_camera
+    visual = _LOOK_AGAIN.sub("", visual)
+    scene_text = _trim_words(visual, SPEAKER_WORD_BUDGET if on_camera else STILL_WORD_BUDGET if picture else VIDEO_SCENE_WORD_BUDGET if people else SCENE_WORD_BUDGET)
     if attempt > 1 and not on_camera and any(c in _SIMPLIFY_MOTION_FOR for c in causes):
         motion = SIMPLE_MOTION_PERSON if people and is_service(product) else SIMPLE_MOTION
     motion = _trim_words(motion, MOTION_WORD_BUDGET)
@@ -930,7 +945,7 @@ def compile_prompt(
         motion = motion[0].upper() + motion[1:]
 
     # آدم دارد ⇒ اول حرکت، بعد صحنه؛ کالا دارد ⇒ اول خودِ کالا (که باید همان بماند)
-    parts = [motion, scene_text] if people else [scene_text]
+    parts = [scene_text] if picture else [motion, scene_text] if people else [scene_text]
     if product_only:
         parts.append(PRODUCT_ONLY)
     if screens:
@@ -942,7 +957,9 @@ def compile_prompt(
         # and it outranks the generic anchors.
         parts.append(ON_CAMERA if on_camera else "" if framing.asleep(visual) else MOUTH_CLOSED)      # آدمِ خواب: سکونش در خودِ حرکت گفته شده
     # خدمات کالایی ندارد که «همان بماند»؛ جمله‌اش مدل را به گذاشتنِ یک شیشه یا جعبه وامی‌داشت
-    if people:
+    if picture:
+        parts.append(STILL_ANCHORS)
+    elif people:
         parts.append((_SAME_PERSON if on_camera or is_service(product) else _SAME_PRODUCT) + PERSON_ANCHORS)
     else:
         parts.append(QUALITY_ANCHORS)

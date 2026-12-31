@@ -299,17 +299,27 @@ def surface_edge(scene: Image.Image) -> int | None:
 
 
 def raise_surface(scene: Image.Image, floor: int) -> Image.Image:
-    """صحنهٔ پوستر را آن‌قدر بالا می‌کشد که پایهٔ محصول روی سطح بیفتد، نه بالاتر از لبهٔ آن. ورودی: صحنه، ردیفِ کفِ محصول؛ خروجی: همان اندازه.
+    """صحنه را آن‌قدر بالا می‌کشد که پایهٔ محصول روی سطح بیفتد، نه بالاتر از لبهٔ آن. ورودی: صحنه، ردیفِ کفِ محصول؛ خروجی: همان اندازه.
 
-    مدل سطح را پایین‌تر از خواسته می‌کشد و آبپاشِ اباوان بالای میز روی هوا بود (پوسترِ ۳۳). جای خالیِ پایین با آینهٔ همان سطح پر می‌شود؛ زیرِ تیتر و امضاست."""
+    مدل سطح را پایین‌تر از خواسته می‌کشد و آبپاشِ اباوان بالای میز روی هوا بود (پوسترِ ۳۳). جای خالیِ پایین با کشیده شدنِ خودِ سطح پر می‌شود:
+    کنارِ لبهٔ پشت هیچ، هر چه نزدیک‌تر به بیننده بیشتر (مثلِ میزِ عمیق‌تر). قبلاً آینهٔ همان سطح بود و لبهٔ جلوی سنگ دو بار و قرینه دیده می‌شد
+    (فیلمِ باغدار، ۱۰ دی)."""
     edge = surface_edge(scene)
     lift = 0 if edge is None else edge - (floor - round(scene.height * 0.075))
     if lift <= 0 or lift > scene.height * 0.4:
         return scene
+    deep = scene.height - edge                             # بلندیِ سطح در عکسِ مدل
+    tall = deep + lift                                     # بلندی‌ای که باید پر شود
+    at = np.arange(tall, dtype=np.float32) / tall
+    bend = min(lift / tall, 0.45)                          # بیشتر از این، پایینِ سطح دیگر جلو نمی‌رود؛ بقیه یکنواخت کشیده می‌شود
+    rows = (at - bend * at * at) / (1 - bend) * (deep - 1)
+    ground = np.asarray(scene.convert("RGB"), dtype=np.float32)[edge:]
+    low = np.floor(rows).astype(int)
+    part = (rows - low)[:, None, None]
+    drawn = ground[low] * (1 - part) + ground[np.minimum(low + 1, deep - 1)] * part
     out = Image.new("RGB", scene.size)
     out.paste(scene, (0, -lift))
-    tail = scene.crop((0, scene.height - lift, scene.width, scene.height)).transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-    out.paste(tail, (0, scene.height - lift))
+    out.paste(Image.fromarray((drawn + 0.5).astype(np.uint8)), (0, edge - lift))
     return out
 
 

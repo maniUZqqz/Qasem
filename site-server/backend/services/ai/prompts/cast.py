@@ -82,6 +82,7 @@ def apply(scenes: list[dict], people: list[dict]) -> int:
         for n in seen:
             text = scenes[n - 1]["visual_prompt"].strip()
             text = _short_name(_SAID_AGAIN.sub("", text), p.get("phrases") or [], f"the {short}")      # لباسِ کلیِ قاعدهٔ پوشش با لباسِ دقیقِ جملهٔ ظاهر دعوا نکند
+            text = re.sub(rf"^{MARK}the {re.escape(short)}\.\s+(?=\S)", "", text, flags=re.I)      # از جملهٔ ظاهرِ قبلی فقط «Candid photo of the man.» مانده: چیزی نمی‌گوید
             text = re.sub(r"^([a-z])", lambda m: m.group(1).upper(), text)
             scenes[n - 1]["visual_prompt"] = f"{MARK}{look}. {text}"
         taken.update(seen)
